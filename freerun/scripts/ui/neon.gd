@@ -248,6 +248,10 @@ static func trick_icon(ci: CanvasItem, id: String, c: Vector2, s: float, col: Co
 			athlete(ci, "star", c, s * 0.92, col, deg_to_rad(-75.0))
 		"bhs":
 			athlete(ci, "bridge", c, s, col)
+		"chutada":
+			# Patada al aire, pecho fuera, echándose atrás
+			athlete(ci, "kick", c, s * 0.92, col, deg_to_rad(-35.0))
+			spin_arc(ci, c, s * 0.98, deg_to_rad(-70), deg_to_rad(-190), col, s)
 		"spin_flip":
 			athlete(ci, "star", c, s * 0.9, col, deg_to_rad(-35.0))
 			ci.draw_arc(c, s * 0.75, deg_to_rad(200), deg_to_rad(340), 16, Color(col, 0.8), w, true)

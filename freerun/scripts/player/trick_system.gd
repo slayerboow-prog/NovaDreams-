@@ -371,6 +371,12 @@ func _next_twist_segment() -> void:
 ## La velocidad cambia con aceleración suave (sin saltos) y al soltar decelera de forma natural;
 ## la asistencia solo encaja en un cuarto de vuelta si el giro ya va lento y está cerca.
 const TWIST_DEAD := 0.1
+## Chutada: patada al aire sacando pecho y mirando arriba a un lado; de ahí sale la inclinación
+## (eje fuera de vertical) y el cuerpo gira un poco mientras hace el mortal atrás (empieza recto).
+## Con medio tirabuzón más es un cheat gainer y con uno completo, un cork.
+const CHUTADA_TURN := PI / 4.0         # 45° justo al despegar, girando la cintura (sigue siendo chutada)
+const CHUTADA_TURN_TIME := 0.16        # s: el giro se hace en el despegue, no durante el mortal
+const CHUTADA_TILT := 0.42             # inclinación del eje durante la chutada
 ## Joystick GIRO (modo gestos), dos zonas: inclinarlo un poco = GIRO (gira sin frenar el mortal:
 ## caben dobles, uno con tirabuzón y otro sin); deslizar más allá de TWIST_MODE_AT = TIRABUZÓN
 ## (el cuerpo se estira, el mortal va más despacio y el tirabuzón al máximo: un mortal, muchos giros).
@@ -644,6 +650,8 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 			var cur := move_toward(absf(rate[ax]), want, 65.0 * dt)
 			rate[ax] = s * cur
 			total[ax] += rate[ax] * dt
+	if style == "chutada" and not twist_manual and dir.pitch != 0:
+		total.twist = float(kick_side) * CHUTADA_TURN * smoothstep(0.0, CHUTADA_TURN_TIME, air_time)
 	_update_basis()
 
 ## Tirabuzón del joystick GIRO: mientras está inclinado ya giró en twist_input; al soltarlo
@@ -663,6 +671,10 @@ func _update_basis() -> void:
 	if style == "cork" and dir.twist != 0:
 		var fr := clampf(absf(total.pitch) / (TAU * maxf(goal.pitch, 1)), 0.0, 1.0)
 		tilt = CORK_TILT * float(dir.twist) * sin(PI * fr)
+	elif style == "chutada":
+		# La patada y el pecho fuera inclinan el eje hacia el lado de la mirada
+		var frc := clampf(absf(total.pitch) / (TAU * maxf(goal.pitch, 1)), 0.0, 1.0)
+		tilt = CHUTADA_TILT * float(kick_side) * sin(PI * frc)
 	basis = (Basis(Vector3.UP, total.spin) * Basis(Vector3.BACK, tilt) * Basis(Vector3.RIGHT, total.pitch + lean)
 		* Basis(Vector3.BACK, -total.roll) * Basis(Vector3.UP, total.twist)).orthonormalized()
 
@@ -728,6 +740,8 @@ static func trick_name(pn: int, rn: int, sn: int, th: int, back: bool, moving: b
 				if pn == 2:
 					return "Double Gainer" if moving else "Double Backflip"
 				return "Triple Backflip"
+			if st in ["cork", "chutada"] and th == 1:
+				return "Cheat Gainer"                # chutada + medio giro
 			if cork:
 				if pn >= 3: return "Triple Cork"
 				if pn == 2: return "Double Cork"

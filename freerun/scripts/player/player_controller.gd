@@ -94,6 +94,7 @@ const TAKEOFF := {
 	"aerial": {"load": 0.16, "vy": -0.4, "fwd": 1.6},
 	"butterfly": {"load": 0.13, "vy": -0.3, "fwd": 0.4},
 	"cork": {"load": 0.12, "vy": 0.45, "fwd": 0.0},
+	"chutada": {"load": 0.12, "vy": 0.45, "fwd": 2.0},       # patada y mortal atrás avanzando
 	"gainer": {"load": 0.14, "vy": 0.2, "fwd": 2.6},          # mortal atrás avanzando: empuje adelante
 }
 var land_quality := ""                  # último aterrizaje (para la animación de recepción)
@@ -505,8 +506,9 @@ func _state_ground(dt: float) -> void:
 				return
 			if _try_wall_climb():
 				return
-			if cork_buffer > 0.0 and not chain.active() and t.jump_load_time > 0.0:
+			if cork_buffer > 0.0 and not chain.active() and t.jump_load_time > 0.0 and not (chutada_q and spd > 3.0):
 				# Cork quieto o con un paso: carga, patada de la pierna de atrás y despegue vertical
+				# (la chutada en carrera despega directamente, sin frenar: patada y mortal avanzando)
 				cork_buffer = 0.0
 				flick_timer = 0.0
 				_start_skill("cork_swing", cork_side)
@@ -562,7 +564,7 @@ func _apply_jump_flick(d: Vector2, allow_twist := true) -> void:
 ## Qué mortal sale con este salto (zona/botón pulsado) para elegir su despegue.
 func _flip_kind(spd: float) -> String:
 	if cork_buffer > 0.0:
-		return "cork"
+		return "chutada" if chutada_q else "cork"
 	if mad_stage == 1 and mad_axis != 99:
 		match mad_axis:
 			2: return "front"
@@ -643,6 +645,7 @@ func _takeoff(kind: String) -> void:
 	if cork_buffer > 0.0:
 		if chutada_q:
 			_make_chutada()
+			_aim_flip_at_edge()
 		else:
 			_make_cork()
 		cork_buffer = 0.0
@@ -727,7 +730,7 @@ func _do_jump(kind: String, link := {}) -> void:
 		var slow := 1.0 - clampf(spd / 5.0, 0.0, 1.0)
 		# Mortal en el sitio: sin joystick el empuje de la técnica casi no desplaza (para caer donde
 		# se despega o encima del mismo muro); con el joystick, desplaza. Gainer y aerial siempre avanzan.
-		var aim := 1.0 if takeoff_style in ["gainer", "aerial", "butterfly"] else lerpf(0.15, 1.0, clampf(intent.move.length() / 0.6, 0.0, 1.0))
+		var aim := 1.0 if takeoff_style in ["gainer", "aerial", "butterfly", "chutada"] else lerpf(0.15, 1.0, clampf(intent.move.length() / 0.6, 0.0, 1.0))
 		velocity.x += facing.x * float(tk.fwd) * slow * aim
 		velocity.z += facing.z * float(tk.fwd) * slow * aim
 	takeoff_style = ""
@@ -1347,9 +1350,12 @@ func _land() -> void:
 			_emit_move("Precision Jump", qmult, {})
 		elif prec and air_kind in ["run", "stand", "precision"] and not trick.size():
 			_emit_move("Precision Jump", qmult, {})
+		elif prec and on_target and trick.size():
+			_emit_move("Precision Landing", qmult, {})   # mortal clavado encima del murete
 		if prec:
 			velocity.x *= 0.12                # salto de precisión: clava la recepción, sin pasos
 			velocity.z *= 0.12
+			result["precision"] = on_target or narrow
 
 # ---------------------------------------------------------------- modo gestos
 
@@ -2213,6 +2219,34 @@ func _state_skill(dt: float) -> void:
 			return
 		_finish_skill(true)
 		_set_state(State.GROUND)
+
+## Mortal en carrera hacia un murete o un borde al alcance (chutada de muro a muro): ajusta la
+## trayectoria para caer justo encima y la recepción es de precisión (clavada). Sin borde, nada.
+func _aim_flip_at_edge() -> void:
+	var hv := horizontal_velocity()
+	var dir := hv.normalized() if hv.length() > 1.0 else ObstacleSensor.flat(facing).normalized()
+	var edge := sensor.find_landing_edge(global_position, dir, 1.2, 5.5, 1.0, 2.5)
+	if edge.is_empty() or edge.has("blocked"):
+		return
+	var tp: Vector3 = edge.pos
+	# Muretes estrechos: apunta al centro de la parte de arriba (no al canto)
+	var top_y := tp.y
+	var w := 0.0
+	while w < 0.8:
+		var q := tp + dir * (w + 0.1)
+		if sensor.ground_below(Vector3(q.x, top_y + 0.5, q.z), 1.0) < top_y - 0.15:
+			break
+		w += 0.1
+	tp += dir * minf(w * 0.5, 0.35)
+	var g := t.gravity * t.trick_gravity_mult
+	var v := ObstacleSensor.flat(tp - global_position)
+	var b := _ballistic(v.length(), tp.y - global_position.y, maxf(velocity.y, 6.0), g)
+	var hs := clampf(float(b[1]), 0.5, 9.0)
+	var to := v.normalized()
+	velocity = Vector3(to.x * hs, float(b[0]), to.z * hs)
+	jump_target = tp
+	jump_hs = hs
+	precision_t = 2.0
 
 ## CHUTADA (mortal chutado): patada como a un balón para despegar y después un backflip
 ## normal (agrupado, sobre su eje), sin tirabuzón. El GIRO durante el mortal lo convierte en cork (360, 540, 720...).
