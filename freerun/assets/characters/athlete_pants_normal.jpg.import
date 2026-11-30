@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bsi3q1d61c1im"
-path="res://.godot/imported/athlete_suit_normal.jpg-55bbb87d0117dd58a2d2a043e5592355.ctex"
+uid="uid://byqwrf88y2udq"
+path="res://.godot/imported/athlete_pants_normal.jpg-003969fc13fec56766d880776b426b31.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "285b7c132f3e29c54f6bede14330956a"
+"md5": "419b26a4ab918f54186e11df080f28cd"
 }
 
 [deps]
 
-source_file="res://assets/characters/athlete_suit_normal.jpg"
-dest_files=["res://.godot/imported/athlete_suit_normal.jpg-55bbb87d0117dd58a2d2a043e5592355.ctex"]
+source_file="res://assets/characters/athlete_pants_normal.jpg"
+dest_files=["res://.godot/imported/athlete_pants_normal.jpg-003969fc13fec56766d880776b426b31.ctex"]
 
 [params]
 

@@ -98,10 +98,10 @@ func _tune_materials(mi: MeshInstance3D) -> void:
 			m.rim_enabled = true
 			m.rim = 0.22
 			m.rim_tint = 0.75
-		elif nm.contains("suit"):
+		elif nm.contains("suit") or nm.contains("cargo"):
 			m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-			# Tela gris antracita con su trama y sus pliegues (mapa de normales) y un brillo suave de
-			# tejido en los bordes; la franja y la estrella, blancas
+			# Camiseta de tirantes y pantalón cargo negros: trama y pliegues (mapa de normales) y un
+			# brillo suave de tejido en los bordes; paneles, ribetes y logo P ya van en la textura
 			m.roughness = 0.86
 			m.metallic_specular = 0.3
 			m.albedo_color = Color(1.0, 1.0, 1.0)
@@ -113,19 +113,29 @@ func _tune_materials(mi: MeshInstance3D) -> void:
 			m.rim_tint = 0.25
 		elif nm.contains("shoe"):
 			m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-			m.roughness = 0.58
-			m.metallic_specular = 0.4
-			m.albedo_color = Color(2.1, 2.1, 2.1)
+			# Zapatillas blancas y negras (la textura ya trae el blanco: sin aclarar)
+			m.roughness = 0.5
+			m.metallic_specular = 0.45
+			m.albedo_color = Color(1.0, 1.0, 1.0)
 			m.rim_enabled = true
 			m.rim = 0.2
 			m.rim_tint = 0.3
 		elif nm.contains("short02"):
 			# Pelo: recorte por alfa (sin problemas de orden) y brillo suave
+			# (alfa a cobertura con MSAA: bordes de los mechones suaves, sin parpadeos)
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-			m.alpha_scissor_threshold = 0.35
-			m.roughness = 0.55
-			m.metallic_specular = 0.45
+			m.alpha_scissor_threshold = 0.4
+			m.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE
+			m.roughness = 0.62
+			m.metallic_specular = 0.3
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			m.rim_enabled = true
+			m.rim = 0.3
+			m.rim_tint = 0.6
+		elif nm.contains("brow") or nm.contains("lash"):
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+			m.alpha_scissor_threshold = 0.3
+			m.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE
 		elif nm.contains("eye") and not nm.contains("brow") and not nm.contains("lash"):
 			m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 			m.roughness = 0.15

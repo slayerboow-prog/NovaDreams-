@@ -2,13 +2,13 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://btqk3tr0hgcg8"
+uid="uid://y12twcwyknas"
 path="res://.godot/imported/athlete_shoes_diffuse.png-45f7d9b0efc8cb81bc8a76fc647e948f.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "6047a584292e8d6c1b93b6bd669bf174"
+"md5": "dca9f75b17866ec6e4c1e7fbbf2342e8"
 }
 
 [deps]
@@ -18,9 +18,9 @@ dest_files=["res://.godot/imported/athlete_shoes_diffuse.png-45f7d9b0efc8cb81bc8
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
