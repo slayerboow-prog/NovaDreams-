@@ -2661,9 +2661,14 @@ func t_salto_arrows() -> void:
 					styles.append(player.tricks.style)
 				if k > 30 and player.state == PlayerController.State.GROUND and not moves.is_empty() and player.state_time > 0.2:
 					break
+			var bname := String(TouchControls.FLIP_BTNS[i][0]).replace("\n", " ")
+			if TouchControls.FLIP_BTNS[i][1] is int:
+				# Mortales básicos: solo en su botón; la línea hacia su flecha no hace nada
+				check("Línea hacia %s: no hace el mortal (va solo en su botón)" % bname, moves.is_empty() and styles.is_empty(), "%s %s" % [moves, styles])
+				continue
 			var name_ok := moves.any(func(m): return String(m).containsn(String(expect[id])))
 			var clean: bool = id == "roundoff" or (landings.size() > 0 and landings[-1].quality in ["perfect", "clean"])
-			check("Flecha de SALTO %s (%s) = %s y cae limpio" % [TouchControls.FLIP_BTNS[i][0], "línea" if how == "line" else "botón", expect[id]],
+			check("Flecha de SALTO %s (%s) = %s y cae limpio" % [bname, "línea" if how == "line" else "botón", expect[id]],
 				name_ok and clean, "%s %s %s" % [moves, landings.map(func(l): return l.quality), styles])
 	touch.air_mode = false
 	Settings.trick_controls = old_mode
@@ -2772,20 +2777,21 @@ func t_double_presses() -> void:
 	# Mantener desde el suelo: las vueltas que quepan a un ritmo que se aprecia (una); desde una
 	# altura, más (doble)
 	var expect := {"dos_rapido": "Double Backflip", "dos_tarde": "Double Backflip", "mantener": "Backflip",
-		"mantener_alto": "Double Backflip", "mantener_soltar_pronto": "Backflip"}
+		"mantener_alto": "Double Backflip", "mantener_soltar_pronto": "Backflip", "mantener_alto_soltar": "Backflip"}
 	var label := {"dos_rapido": "dos pulsaciones seguidas", "dos_tarde": "la 2.ª pasada media vuelta",
 		"mantener": "botón mantenido desde el suelo", "mantener_alto": "botón mantenido desde 9 m",
-		"mantener_soltar_pronto": "mantener y soltar pronto"}
+		"mantener_soltar_pronto": "mantener y soltar pronto",
+		"mantener_alto_soltar": "mantenido desde 9 m y soltado tras la 1.ª vuelta"}
 	for cs in expect.keys():
 		await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
 		moves.clear(); landings.clear()
-		if cs == "mantener_alto":
+		if String(cs).begins_with("mantener_alto"):
 			player.global_position.y = 9.0
 			player.velocity = Vector3(0, 6, 0)
 			player._enter_air("stand")
 		else:
 			hold_jump.call(0.3)
-		var st := {"stage": 0, "maxp": 0.0}
+		var st := {"stage": 0, "maxp": 0.0, "rel_k": -1, "tuck_after": 1.0}
 		for k in 300:
 			await get_tree().physics_frame
 			st.maxp = maxf(st.maxp, absf(player.tricks.total_pitch))
@@ -2801,12 +2807,19 @@ func t_double_presses() -> void:
 					press.call(0, true); press.call(0, false); st.stage = 2
 				elif cs == "mantener_soltar_pronto" and at > 0.15:
 					press.call(0, false); st.stage = 2
+				elif cs == "mantener_alto_soltar" and absf(player.tricks.total_pitch) > TAU * 0.8:
+					press.call(0, false); st.stage = 2; st.rel_k = k
+			if st.rel_k >= 0 and k == st.rel_k + 9:
+				st.tuck_after = player.tricks.tuck_amount
 			if player.state == PlayerController.State.GROUND and k > 10:
 				break
 		press.call(0, false)
 		var clean: bool = landings.size() > 0 and landings[-1].quality in ["perfect", "clean"]
-		check("Botón ATRÁS, %s = %s (%d°)" % [label[cs], expect[cs], rad_to_deg(st.maxp)], expect[cs] in moves and clean,
-			"%s %s" % [moves, landings.map(func(l): return l.quality)])
+		var ok_cs: bool = expect[cs] in moves and clean
+		if cs == "mantener_alto_soltar":
+			ok_cs = ok_cs and not ("Double Backflip" in moves) and st.tuck_after < 0.45   # se abre al soltar
+		check("Botón ATRÁS, %s = %s (%d°)" % [label[cs], expect[cs], rad_to_deg(st.maxp)], ok_cs,
+			"%s %s agrupado tras soltar %.2f" % [moves, landings.map(func(l): return l.quality), st.tuck_after])
 	Settings.trick_controls = old_mode
 	game.router.scripted = _drive
 

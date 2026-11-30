@@ -145,6 +145,8 @@ var pending_twists_t := 0.0
 var mad_axis := 99                       # sector del mortal elegido (-2 atrás · 2 adelante · 0/4 lateral)
 var mad_stage := 0                       # 0 nada · 1 cargando / en el aire sin girar · 2 agrupado · 3 abierto
 var mad_charge := 0.0                    # carga extra del salto (s)
+var mad_hold_t := 0.0                    # botón de mortal mantenido en el aire (s)
+const HOLD_OPEN_MIN := 0.2              # mantenido más que esto: al soltar se abre en ese momento
 var super_jump_q := false               # SUPER SALTO (barra de habilidades): el próximo salto, mucho más alto
 const SUPER_JUMP_VY := 3.2
 var super_hold_t := 0.0                 # SUPER SALTO: salto sostenido entero (sin dedo en SALTO)
@@ -1013,6 +1015,18 @@ func _state_air(dt: float) -> void:
 	tricks.twist_input(0.0 if twist_lock else intent.twist, dt, t, intent.twist_held and not twist_lock)
 	# Modo gestos: mantener pulsado el botón de mortal = sigue agrupado y girando mientras haya
 	# altura; al soltar termina la vuelta en curso (o las pedidas) y se abre para caer
+	# Botón de mortal mantenido: sigue agrupado y suma vueltas mientras quepan (dobles, triples).
+	# Al soltarlo (tras mantenerlo un poco) deja de agruparse en ese instante: el jugador decide
+	# cuándo termina el mortal. Un toque corto hace un mortal completo.
+	if gesture_sticks() and mad_stage == 2:
+		if intent.flip_held:
+			mad_hold_t += dt
+		elif mad_hold_t >= HOLD_OPEN_MIN:
+			mad_stage = 3
+			mad_hold_t = 0.0
+			tricks.stop_at_current()
+	else:
+		mad_hold_t = 0.0
 	tricks.keep_spinning = (intent.stick_twist and not gesture_sticks()) or (gesture_sticks() and mad_stage == 2 and intent.flip_held)
 	tricks.auto_open = gesture_sticks() and mad_stage == 2
 	tricks.layout_twist = gesture_sticks()

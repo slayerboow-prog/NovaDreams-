@@ -1003,9 +1003,14 @@ func _salto_execute(res: Dictionary, f: Dictionary) -> void:
 		if id == "front" and float(res.get("len", 1.0)) < PRECISION_LEN and not air_mode and not f.get("committed", false):
 			_await_tap = {"t": _time, "res": res}     # ¿toque enseguida? = salto de precisión
 			return
-		# Línea recta hacia una flecha = el truco de esa flecha (con el salto completo)
+		# Línea recta hacia una flecha = el truco de esa flecha (con el salto completo). Los mortales
+		# básicos (front, back, side) no van en las flechas: solo en sus botones.
 		var dv := sector_dir(sec)
-		_arrow_trick(arrow_index(Vector2(dv.x, -dv.y)))
+		var ai := arrow_index(Vector2(dv.x, -dv.y))
+		if ai >= 0 and FLIP_BTNS[ai][1] is int:
+			_toast("%s: usa su botón" % String(FLIP_BTNS[ai][0]).replace("\n", " "), Color(1, 0.75, 0.4), "gold")
+			return
+		_arrow_trick(ai)
 		return
 	if kind in ["pattern", "parkour"]:
 		if not res.get("ok", false) and not training and id in PREQUEUE_IDS:
@@ -1397,8 +1402,7 @@ func _process(dt: float) -> void:
 	if salto_pages_enabled():
 		_gesture_rest_checks()
 		if not _await_tap.is_empty() and _time - float(_await_tap.t) >= PRECISION_WAIT:
-			_await_tap = {}
-			_arrow_trick(arrow_index(Vector2.UP))     # sin toque: era la flecha de arriba
+			_await_tap = {}                          # sin toque: nada (FRONT FLIP va en su botón)
 	for t in _toasts.duplicate():
 		t.t -= dt
 		if t.t <= 0.0:
@@ -1605,6 +1609,10 @@ func _draw_ring(font: Font, s: float, a: float, white: Color, dark: Color, accen
 			[1, Vector2(0.71, -0.71)], [3, Vector2(-0.71, -0.71)], [-1, Vector2(0.71, 0.71)], [-3, Vector2(-0.71, 0.71)]]:
 		var hot2: bool = js == int(d[0])
 		var dv: Vector2 = d[1]
+		if salto_pages_enabled():
+			var ai := arrow_index(dv)
+			if ai >= 0 and FLIP_BTNS[ai][1] is int:
+				continue                          # mortales básicos: solo botón, sin flecha
 		Neon._chevron(self, jc + dv * jr * 0.8, jr * (0.11 if hot2 else 0.08), dv,
 			Color(Neon.GOLD, al) if hot2 else Color(1, 1, 1, 0.55 * al), jr * (0.05 if hot2 else 0.035))
 	if salto_pages_enabled():

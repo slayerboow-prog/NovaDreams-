@@ -471,6 +471,16 @@ func twist_input(x: float, dt: float, t: MoveTuning, held := false) -> void:
 ## Pide una vuelta más del mortal en curso (botón de mortal pulsado otra vez). Con force, en
 ## cualquier momento; sin él, solo si la vuelta en curso ya pasó de la mitad. Se agrupa a tope:
 ## gira más rápido, hasta un máximo físico (sin altura no se completa).
+## Botón de mortal soltado: el mortal termina en la vuelta en curso (no en las que se habían pedido
+## de más mientras estaba mantenido). Abierto gira más despacio: si no llega, no cae de pie.
+func stop_at_current() -> void:
+	for ax in ["pitch", "roll"]:
+		if dir[ax] == 0:
+			continue
+		var g := maxi(1, int(ceil(absf(total[ax]) / TAU - 0.0001)))
+		if g < goal[ax]:
+			goal[ax] = g
+
 func request_flip(force := false) -> void:
 	for ax in ["pitch", "roll"]:
 		if dir[ax] == 0:
