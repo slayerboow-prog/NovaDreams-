@@ -166,3 +166,147 @@ static func color_for(kind: String, value) -> Color:
 				"td_raiz", "scoot": return GREEN
 				_: return ORANGE
 	return BLUE
+
+# ---------------------------------------------------------------- iconos de atleta
+## Posturas del atleta (x derecha, y abajo, unidades de semitamaño): cabeza, cuello, pelvis, codos,
+## manos, rodillas y pies. Se dibujan como silueta de trazo grueso con extremos redondeados.
+const POSES := {
+	"stand": {"h": [0, -0.78], "n": [0, -0.56], "p": [0, 0.06], "le": [-0.2, -0.28], "lh": [-0.25, 0.02], "re": [0.2, -0.28], "rh": [0.25, 0.02],
+		"lk": [-0.1, 0.46], "lf": [-0.12, 0.88], "rk": [0.1, 0.46], "rf": [0.12, 0.88]},
+	"run": {"h": [0.18, -0.78], "n": [0.1, -0.56], "p": [-0.04, 0.06], "le": [-0.25, -0.32], "lh": [-0.42, -0.08], "re": [0.36, -0.36], "rh": [0.46, -0.62],
+		"lk": [0.32, 0.36], "lf": [0.24, 0.84], "rk": [-0.3, 0.42], "rf": [-0.66, 0.56]},
+	"tuck": {"h": [0.02, -0.72], "n": [-0.02, -0.48], "p": [-0.2, 0.2], "le": [0.2, -0.36], "lh": [0.44, -0.12], "re": [0.14, -0.3], "rh": [0.38, -0.04],
+		"lk": [0.42, -0.06], "lf": [0.22, 0.5], "rk": [0.34, 0.06], "rf": [0.1, 0.58]},
+	"layout": {"h": [0, -0.62], "n": [0, -0.44], "p": [0, 0.18], "le": [-0.12, -0.72], "lh": [-0.16, -0.98], "re": [0.12, -0.72], "rh": [0.16, -0.98],
+		"lk": [-0.04, 0.55], "lf": [-0.05, 0.92], "rk": [0.04, 0.55], "rf": [0.05, 0.92]},
+	"twist": {"h": [0, -0.74], "n": [0, -0.54], "p": [0, 0.1], "le": [-0.2, -0.36], "lh": [0.12, -0.42], "re": [0.2, -0.36], "rh": [-0.12, -0.42],
+		"lk": [-0.04, 0.5], "lf": [-0.05, 0.9], "rk": [0.04, 0.5], "rf": [0.05, 0.9]},
+	"star": {"h": [0, -0.7], "n": [0, -0.5], "p": [0, 0.1], "le": [-0.36, -0.6], "lh": [-0.66, -0.74], "re": [0.36, -0.6], "rh": [0.66, -0.74],
+		"lk": [-0.3, 0.44], "lf": [-0.58, 0.78], "rk": [0.3, 0.44], "rf": [0.58, 0.78]},
+	"handstand": {"h": [0, 0.42], "n": [0, 0.24], "p": [0, -0.36], "le": [-0.15, 0.56], "lh": [-0.2, 0.86], "re": [0.15, 0.56], "rh": [0.2, 0.86],
+		"lk": [-0.26, -0.62], "lf": [-0.5, -0.9], "rk": [0.26, -0.62], "rf": [0.5, -0.9]},
+	"bridge": {"h": [-0.46, 0.22], "n": [-0.36, 0.02], "p": [0.2, -0.26], "le": [-0.56, 0.4], "lh": [-0.62, 0.72], "re": [-0.48, 0.44], "rh": [-0.5, 0.72],
+		"lk": [0.46, 0.14], "lf": [0.56, 0.72], "rk": [0.52, 0.2], "rf": [0.7, 0.72]},
+	"vault": {"h": [-0.52, -0.3], "n": [-0.34, -0.24], "p": [0.24, -0.34], "le": [-0.26, 0.02], "lh": [-0.14, 0.28], "re": [-0.52, -0.02], "rh": [-0.72, 0.08],
+		"lk": [0.56, -0.12], "lf": [0.86, -0.02], "rk": [0.52, -0.46], "rf": [0.84, -0.56]},
+	"dive": {"h": [0.48, 0.06], "n": [0.3, -0.04], "p": [-0.26, -0.36], "le": [0.54, 0.22], "lh": [0.7, 0.46], "re": [0.48, 0.28], "rh": [0.6, 0.52],
+		"lk": [-0.56, -0.5], "lf": [-0.86, -0.6], "rk": [-0.52, -0.4], "rf": [-0.84, -0.46]},
+	"kong": {"h": [0.38, -0.34], "n": [0.2, -0.28], "p": [-0.34, -0.28], "le": [0.32, -0.02], "lh": [0.36, 0.26], "re": [0.24, 0.0], "rh": [0.24, 0.26],
+		"lk": [-0.08, -0.02], "lf": [-0.5, 0.04], "rk": [-0.14, -0.08], "rf": [-0.56, -0.02]},
+	"kick": {"h": [-0.14, -0.76], "n": [-0.1, -0.54], "p": [0, 0.06], "le": [-0.38, -0.44], "lh": [-0.62, -0.5], "re": [0.14, -0.34], "rh": [0.1, -0.08],
+		"lk": [-0.06, 0.46], "lf": [-0.1, 0.88], "rk": [0.4, -0.04], "rf": [0.82, -0.12]},
+}
+
+static func _pose_pt(pose: Dictionary, k: String, c: Vector2, s: float, rot: float, mir: bool) -> Vector2:
+	var v := Vector2(float(pose[k][0]), float(pose[k][1]))
+	if mir:
+		v.x = -v.x
+	return c + v.rotated(rot) * s
+
+## Silueta de atleta: `pose` de POSES, girada `rot` (radianes) y reflejada si `mir`.
+static func athlete(ci: CanvasItem, pose_name: String, c: Vector2, s: float, col: Color, rot := 0.0, mir := false) -> void:
+	var pose: Dictionary = POSES.get(pose_name, POSES.stand)
+	var w := maxf(2.0, s * 0.17)
+	var P := func(k: String) -> Vector2: return _pose_pt(pose, k, c, s, rot, mir)
+	for chain in [["n", "p"], ["n", "le", "lh"], ["n", "re", "rh"], ["p", "lk", "lf"], ["p", "rk", "rf"]]:
+		var pts := PackedVector2Array()
+		for k in chain:
+			pts.append(P.call(k))
+		ci.draw_polyline(pts, col, w if chain[0] != "n" or chain[1] != "p" else w * 1.45, true)
+		for q in pts:
+			ci.draw_circle(q, (w if chain[1] != "p" else w * 1.45) * 0.5, col)
+	ci.draw_circle(P.call("h"), s * 0.17, col)
+
+## Arco con flecha alrededor de un icono (sentido de giro).
+static func spin_arc(ci: CanvasItem, c: Vector2, rad: float, a0: float, a1: float, col: Color, s: float) -> void:
+	_curved_arrow(ci, c, rad, a0, a1, Color(col, 0.85), maxf(1.5, s * 0.1))
+
+## Icono de cada truco / habilidad / menú del modo gestos (estilo de la imagen de referencia).
+static func trick_icon(ci: CanvasItem, id: String, c: Vector2, s: float, col: Color) -> void:
+	var w := maxf(1.5, s * 0.12)
+	match id:
+		"front":
+			athlete(ci, "tuck", c, s * 0.82, col, deg_to_rad(120.0))
+			spin_arc(ci, c, s * 0.98, deg_to_rad(-120), deg_to_rad(20), col, s)
+		"back":
+			athlete(ci, "tuck", c + Vector2(s * 0.05, 0), s * 0.82, col, deg_to_rad(-40.0), true)
+			spin_arc(ci, c, s * 0.95, deg_to_rad(-60), deg_to_rad(-200), col, s)
+		"full":
+			athlete(ci, "twist", c, s * 0.95, col, deg_to_rad(-20.0))
+			ci.draw_arc(c + Vector2(0, s * 0.1), s * 0.6, deg_to_rad(10), deg_to_rad(170), 16, Color(col, 0.8), w, true)
+		"double_back":
+			athlete(ci, "tuck", c, s * 0.85, col, deg_to_rad(110.0), true)
+			spin_arc(ci, c, s * 0.98, deg_to_rad(200), deg_to_rad(330), col, s)
+			spin_arc(ci, c, s * 0.98, deg_to_rad(20), deg_to_rad(150), col, s)
+		"cork":
+			athlete(ci, "kick", c, s * 0.95, col, deg_to_rad(-15.0))
+		"side":
+			athlete(ci, "tuck", c, s * 0.9, col, deg_to_rad(-60.0))
+		"roundoff", "cartwheel":
+			athlete(ci, "handstand", c + Vector2(0, -s * 0.05), s * 0.92, col, deg_to_rad(15.0 if id == "roundoff" else 0.0))
+		"aerial":
+			athlete(ci, "star", c, s * 0.92, col, deg_to_rad(-75.0))
+		"bhs":
+			athlete(ci, "bridge", c, s, col)
+		"spin_flip":
+			athlete(ci, "star", c, s * 0.9, col, deg_to_rad(-35.0))
+			ci.draw_arc(c, s * 0.75, deg_to_rad(200), deg_to_rad(340), 16, Color(col, 0.8), w, true)
+		"vault", "speed":
+			ci.draw_rect(Rect2(c + Vector2(-s * 0.45, s * 0.32), Vector2(s * 0.9, s * 0.55)), Color(col, 0.75))
+			athlete(ci, "vault", c + Vector2(0, -s * 0.12), s * 0.9, col, 0.0, id == "speed")
+		"dive_roll":
+			ci.draw_line(c + Vector2(-s, s * 0.88), c + Vector2(s, s * 0.88), Color(col, 0.7), w, true)
+			athlete(ci, "dive", c, s * 0.95, col)
+		"kong", "kash":
+			ci.draw_rect(Rect2(c + Vector2(-s * 0.1, s * 0.34), Vector2(s * 0.85, s * 0.52)), Color(col, 0.75))
+			athlete(ci, "kong" if id == "kong" else "tuck", c + Vector2(-s * 0.08, -s * 0.1), s * 0.95, col, 0.0 if id == "kong" else deg_to_rad(90.0))
+		"wall_flip", "palm":
+			ci.draw_line(c + Vector2(s * 0.8, -s), c + Vector2(s * 0.8, s), Color(col, 0.75), w * 1.6, true)
+			athlete(ci, "tuck", c + Vector2(-s * 0.1, 0), s * 0.85, col, deg_to_rad(-150.0 if id == "wall_flip" else -60.0), true)
+		"wall_run":
+			ci.draw_line(c + Vector2(s * 0.85, -s), c + Vector2(s * 0.85, s), Color(col, 0.75), w * 1.6, true)
+			athlete(ci, "run", c + Vector2(-s * 0.05, 0), s * 0.9, col, deg_to_rad(-55.0))
+		"webster":
+			athlete(ci, "kick", c, s * 0.9, col, deg_to_rad(140.0))
+		"gainer":
+			athlete(ci, "tuck", c, s * 0.85, col, deg_to_rad(-60.0), true)
+			_chevron(ci, c + Vector2(s * 0.75, s * 0.75), s * 0.25, Vector2.RIGHT, col, w)
+		"precision":
+			ci.draw_rect(Rect2(c + Vector2(-s, s * 0.62), Vector2(s * 0.5, s * 0.38)), Color(col, 0.75))
+			ci.draw_rect(Rect2(c + Vector2(s * 0.5, s * 0.62), Vector2(s * 0.5, s * 0.38)), Color(col, 0.75))
+			athlete(ci, "tuck", c + Vector2(0, -s * 0.15), s * 0.8, col)
+		"spin360":
+			_curved_arrow(ci, c, s * 0.7, deg_to_rad(200), deg_to_rad(340), col, w * 1.6)
+			_curved_arrow(ci, c, s * 0.7, deg_to_rad(20), deg_to_rad(160), col, w * 1.6)
+		"super_jump":
+			icon(ci, "jump", c, s * 0.95, col)
+		"run":
+			athlete(ci, "run", c, s * 0.95, col)
+		"cart":
+			ci.draw_polyline(PackedVector2Array([c + Vector2(-s, -s * 0.6), c + Vector2(-s * 0.7, -s * 0.6), c + Vector2(-s * 0.45, s * 0.35), c + Vector2(s * 0.7, s * 0.35)]), col, w * 1.4, true)
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-s * 0.62, -s * 0.38), c + Vector2(s * 0.9, -s * 0.38), c + Vector2(s * 0.7, s * 0.18), c + Vector2(-s * 0.46, s * 0.18)]), col)
+			ci.draw_circle(c + Vector2(-s * 0.3, s * 0.7), s * 0.14, col)
+			ci.draw_circle(c + Vector2(s * 0.55, s * 0.7), s * 0.14, col)
+		"trophy":
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-s * 0.55, -s * 0.85), c + Vector2(s * 0.55, -s * 0.85), c + Vector2(s * 0.45, -s * 0.2),
+				c + Vector2(s * 0.12, s * 0.15), c + Vector2(-s * 0.12, s * 0.15), c + Vector2(-s * 0.45, -s * 0.2)]), col)
+			ci.draw_arc(c + Vector2(-s * 0.55, -s * 0.5), s * 0.28, deg_to_rad(90), deg_to_rad(270), 10, col, w * 1.2, true)
+			ci.draw_arc(c + Vector2(s * 0.55, -s * 0.5), s * 0.28, deg_to_rad(-90), deg_to_rad(90), 10, col, w * 1.2, true)
+			ci.draw_rect(Rect2(c + Vector2(-s * 0.1, s * 0.12), Vector2(s * 0.2, s * 0.42)), col)
+			ci.draw_rect(Rect2(c + Vector2(-s * 0.45, s * 0.52), Vector2(s * 0.9, s * 0.28)), col)
+		"people":
+			ci.draw_circle(c + Vector2(0, -s * 0.42), s * 0.27, col)
+			ci.draw_colored_polygon(_dome(c + Vector2(0, s * 0.55), s * 0.55, s * 0.62), col)
+			for sx in [-1.0, 1.0]:
+				ci.draw_circle(c + Vector2(sx * s * 0.62, -s * 0.28), s * 0.2, Color(col, 0.85))
+				ci.draw_colored_polygon(_dome(c + Vector2(sx * s * 0.68, s * 0.45), s * 0.38, s * 0.45), Color(col, 0.85))
+		_:
+			icon(ci, id, c, s, col)
+
+## Semielipse rellena (hombros de las siluetas de personas).
+static func _dome(base: Vector2, rx: float, ry: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in 13:
+		var a := PI + PI * float(i) / 12.0
+		pts.append(base + Vector2(cos(a) * rx, sin(a) * ry))
+	return pts

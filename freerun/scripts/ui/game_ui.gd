@@ -442,8 +442,14 @@ func _on_quick_action(id: String) -> void:
 			open_library()
 		"tutorial":
 			start_tutorial()
-		"training":
-			touch.toggle_training()
+		"training", "parkour":
+			touch.toggle_training()          # PARKOUR: práctica de los gestos, con su dibujo de ejemplo
+		"shop":
+			popup("TIENDA: próximamente (aún no hay objetos ni monedas)", Color(1, 0.8, 0.4))
+		"missions":
+			popup("MISIONES: próximamente", Color(1, 0.8, 0.4))
+		"multi":
+			popup("MULTIJUGADOR: próximamente", Color(1, 0.8, 0.4))
 		"settings":
 			game.set_paused(true)
 			open_settings()

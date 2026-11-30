@@ -119,6 +119,8 @@ func _run_all() -> void:
 	await t_one_foot_replay_cameras()
 	await t_twist_layout_tuck()
 	await t_chutada()
+	await t_salto_arrows()
+	await t_gesture_layout()
 	await t_double_presses()
 	await t_parkour_move_stick()
 	await t_vault_gestures()
@@ -2334,7 +2336,7 @@ func t_gesture_patterns() -> void:
 	var jc := touch._jump_center()
 	var jr := touch._jump_radius()
 	var rc := touch._rot_center()
-	check("Joystick morado algo más arriba que el dorado (y a su izquierda)", rc.y < jc.y and rc.x < jc.x, "%s %s" % [rc, jc])
+	check("Joystick morado a la izquierda del dorado y a su misma altura (diseño de referencia)", absf(rc.y - jc.y) < 60.0 and rc.x < jc.x, "%s %s" % [rc, jc])
 	for tc in [["cork", "Cork"], ["webster", "Webster"], ["aerial", "Aerial"]]:
 		await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
 		touch.air_mode = false
@@ -2387,7 +2389,7 @@ func t_gesture_patterns() -> void:
 	var fr2 := touch.collect()
 	check("Un dedo que empieza en un joystick no activa otro", fr2.flick == Vector2.ZERO and fr2.pattern.is_empty() and not fr2.jump_pressed, "flick %s %s" % [fr2.flick, fr2.pattern])
 	# Salto de precisión: línea corta hacia arriba y un toque
-	_draw_on(touch, 2, [jc, jc + Vector2(0, -26), jc + Vector2(0, -52)])
+	_draw_on(touch, 2, [jc, jc + Vector2(0, -jr * 0.27), jc + Vector2(0, -jr * 0.55)])
 	touch._time += 0.1
 	_draw_on(touch, 2, [jc])
 	var fr3 := touch.collect()
@@ -2588,7 +2590,8 @@ func t_chutada() -> void:
 		await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
 		moves.clear(); landings.clear()
 		touch.air_mode = false
-		await _draw_on(touch, 16, _gpts("chutada", touch._jump_center(), touch._jump_radius() * 0.9))
+		# (en el modo gestos la diagonal ↗ es la flecha BACK FLIP: la chutada sale como patrón)
+		touch._salto_execute(GestureRecognizer._result("chutada", "pattern", 1.0, {"side": 1}, {}), {})
 		var st := {"stage": 0, "tw": 0.0, "style": ""}
 		var te := InputEventScreenTouch.new(); te.index = 12
 		for k in 300:
@@ -2616,6 +2619,135 @@ func t_chutada() -> void:
 		else:
 			check("Chutada + GIRO = Cork (%s)" % str(moves), moves.any(func(m): return String(m).begins_with("Cork")) and clean,
 				"%s %s %s" % [moves, landings.map(func(l): return l.quality), st])
+	Settings.trick_controls = old_mode
+	game.router.scripted = _drive
+
+
+## Flechas de SALTO (modo gestos): una línea recta desde SALTO hacia cada flecha, y el botón de
+## esa flecha, hacen su truco con el salto completo y caen limpios.
+func t_salto_arrows() -> void:
+	var touch: TouchControls = game.ui.touch
+	var old_mode := Settings.trick_controls
+	Settings.trick_controls = 5
+	Settings.force_touch_ui = true
+	touch.visible = true
+	touch.size = Vector2(1542, 720)
+	game.router.scripted = Callable()
+	var expect := {"back": "Backflip", "front": "Frontflip", "side": "Sideflip", "full": "Piru",
+		"double_back": "Double Backflip", "cork": "Cork", "roundoff": "Round-off", "aerial": "Aerial"}
+	for how in ["line", "button"]:
+		for i in TouchControls.FLIP_BTNS.size():
+			var id := TouchControls.arrow_id(i)
+			if how == "button" and TouchControls.FLIP_BTNS[i][1] is int:
+				continue                         # los botones de mortal se prueban en t_double_presses
+			await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
+			moves.clear(); landings.clear()
+			touch.air_mode = false
+			var jc := touch._jump_center()
+			if how == "line":
+				var dir := (touch.flip_button_center(i) - jc).normalized()
+				var pts := []
+				for k in 12:
+					pts.append(jc + dir * touch._jump_radius() * 0.9 * float(k) / 11.0)
+				await _draw_on(touch, 16, pts)
+			else:
+				var e := InputEventScreenTouch.new(); e.index = 16; e.position = touch.flip_button_center(i); e.pressed = true
+				touch._on_touch(e)
+				e.pressed = false; touch._on_touch(e)
+			var styles := []
+			for k in 320:
+				await get_tree().physics_frame
+				if player.state == PlayerController.State.AIR and not (player.tricks.style in styles):
+					styles.append(player.tricks.style)
+				if k > 30 and player.state == PlayerController.State.GROUND and not moves.is_empty() and player.state_time > 0.2:
+					break
+			var name_ok := moves.any(func(m): return String(m).containsn(String(expect[id])))
+			var clean: bool = id == "roundoff" or (landings.size() > 0 and landings[-1].quality in ["perfect", "clean"])
+			check("Flecha de SALTO %s (%s) = %s y cae limpio" % [TouchControls.FLIP_BTNS[i][0], "línea" if how == "line" else "botón", expect[id]],
+				name_ok and clean, "%s %s %s" % [moves, landings.map(func(l): return l.quality), styles])
+	touch.air_mode = false
+	Settings.trick_controls = old_mode
+	game.router.scripted = _drive
+
+
+## Diseño del modo gestos (imagen de referencia): menú redondo arriba, MULTI y AGARRAR a la
+## derecha, 8 trucos alrededor de SALTO y barra de habilidades abajo; nada se solapa ni se sale y
+## cada botón responde. SUPER JUMP salta claramente más alto que SALTO.
+func t_gesture_layout() -> void:
+	var touch: TouchControls = game.ui.touch
+	var old_mode := Settings.trick_controls
+	Settings.trick_controls = 5
+	Settings.force_touch_ui = true
+	touch.visible = true
+	var problems := []
+	for sz in [Vector2(1280, 720), Vector2(1560, 720)]:
+		touch.size = sz
+		var s := touch._s()
+		var items := []          # [nombre, centro, radio]
+		items.append(["joy", touch._joy_idle(), TouchControls.JOY_R * s])
+		items.append(["giro", touch._rot_center(), touch._rot_radius()])
+		items.append(["salto", touch._jump_center(), touch._jump_radius()])
+		items.append(["agarrar", touch._grab_center(), TouchControls.PARK_R * s * 0.86])
+		items.append(["multi", touch.multi_center(), 35.0 * s])
+		items.append(["unpie", touch.one_foot_center(), TouchControls.FLIP_R * s])
+		for i in TouchControls.FLIP_BTNS.size():
+			items.append(["truco%d" % i, touch.flip_button_center(i), TouchControls.FLIP_R * s])
+		for i in TouchControls.MENU_BTNS.size():
+			items.append(["menu%d" % i, touch.menu_button_center(i), TouchControls.MENU_R * s])
+		for i in TouchControls.TOP_BTNS.size():
+			items.append(["top%d" % i, touch.top_button_center(i), TouchControls.TOP_R * s])
+		for k in touch.skill_bar_count():
+			items.append(["barra%d" % k, touch.skill_chip_center(k), TouchControls.SKILL_H * 0.5 * s])
+		for a in items:
+			var c: Vector2 = a[1]
+			if c.x - a[2] < -2 or c.y - a[2] < -2 or c.x + a[2] > sz.x + 2 or c.y + a[2] > sz.y + 2:
+				problems.append("%s fuera en %s" % [a[0], sz])
+		for i in items.size():
+			for j in range(i + 1, items.size()):
+				if String(items[i][0]).begins_with("barra") and String(items[j][0]).begins_with("barra"):
+					continue
+				if (items[i][1] as Vector2).distance_to(items[j][1]) < float(items[i][2]) + float(items[j][2]):
+					problems.append("%s/%s se solapan en %s" % [items[i][0], items[j][0], sz])
+		for i in TouchControls.MENU_BTNS.size():
+			if touch.menu_button_at(touch.menu_button_center(i)) != i:
+				problems.append("menú %d no responde" % i)
+		if touch.top_button_at(touch.multi_center()) != TouchControls.TOP_BTNS.size():
+			problems.append("MULTI no responde")
+	touch.size = Vector2(1280, 720)
+	check("Modo gestos: diseño de referencia sin solapes ni botones fuera (16:9 y iPhone)", problems.is_empty(), str(problems))
+	# La barra: ‹ › recorren todas las habilidades y cada hueco es su botón
+	touch.skill_page = 0
+	var seen := {}
+	for pg in touch.skill_pages():
+		for k in touch.skill_bar_count():
+			var hit := touch.skill_bar_at(touch.skill_chip_center(k))
+			if hit.has("chip"):
+				seen[int(hit.chip)] = true
+		var e := InputEventScreenTouch.new(); e.index = 9; e.position = touch.skill_arrow_center(1); e.pressed = true
+		touch._on_touch(e); e.pressed = false; touch._on_touch(e)
+	check("Barra de habilidades: con ‹ › se llega a las %d habilidades y vuelve al principio" % TouchControls.SKILL_BAR.size(),
+		seen.size() == TouchControls.SKILL_BAR.size() and touch.skill_page == 0, "%d vistas, página %d" % [seen.size(), touch.skill_page])
+	# SUPER JUMP contra SALTO normal (altura máxima del salto en el sitio)
+	game.router.scripted = Callable()
+	var peaks := []
+	for which in ["salto", "super"]:
+		await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
+		moves.clear(); landings.clear()
+		touch.air_mode = false
+		touch.skill_page = 0
+		var y0 := player.global_position.y
+		var e := InputEventScreenTouch.new(); e.index = 9
+		e.position = touch._jump_center() if which == "salto" else touch.skill_chip_center(TouchControls.SKILL_BAR.map(func(b): return b[2]).find("super_jump"))
+		e.pressed = true; touch._on_touch(e); e.pressed = false; touch._on_touch(e)
+		var top := y0
+		for k in 200:
+			await get_tree().physics_frame
+			top = maxf(top, player.global_position.y)
+			if k > 20 and player.state == PlayerController.State.GROUND:
+				break
+		peaks.append(top - y0)
+	check("SUPER JUMP salta claramente más alto que SALTO (%.2f m frente a %.2f m)" % [peaks[1], peaks[0]], peaks[1] > peaks[0] + 0.4, str(peaks))
+	touch.air_mode = false
 	Settings.trick_controls = old_mode
 	game.router.scripted = _drive
 

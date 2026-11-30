@@ -315,6 +315,7 @@ static func _cardinal(v: Vector2) -> int:
 ## `pts` en píxeles de pantalla, `radius` = radio del joystick. Opciones:
 ##   ctx: {"obstacle", "wall_front", "wall_any", "ledge", "roll"} → bool (vacío = no se comprueba)
 ##   dirs8: las líneas diagonales también son simples (páginas de habilidades de SALTO)
+##   arrows: flechas de SALTO: toda línea recta es simple, en 8 sectores iguales (sin chutada)
 ## Resultado: {"id": "tap" | "" (nada) | movimiento, "kind": "simple"/"pattern"/"parkour",
 ##   "sector", "side" (+1 derecha / -1 izquierda), "loops", "twist" (+1 horario), "score",
 ##   "ok" (el contexto lo permite), "reason", "name", "len"}
@@ -332,7 +333,12 @@ static func recognize_salto(screen: PackedVector2Array, radius: float, opts := {
 	# 2. Línea recta
 	if straight >= SIMPLE_STRAIGHT and absf(turn) < deg_to_rad(SIMPLE_TURN) and chord.length() >= SIMPLE_MIN:
 		var sec := _cardinal(chord)
-		if sec == 99 and opts.get("dirs8", false):
+		if opts.get("arrows", false):
+			# Flechas de SALTO: 8 direcciones iguales de 45° (cada una es un truco)
+			sec = int(roundf(rad_to_deg(chord.angle()) / 45.0))
+			if sec == -4:
+				sec = 4
+		elif sec == 99 and opts.get("dirs8", false):
 			sec = sector8(chord)
 		if sec != 99:
 			var sid := "front" if sec == 2 else ("back" if sec == -2 else ("side" if sec in [0, 4] else "dir"))

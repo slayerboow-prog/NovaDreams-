@@ -145,6 +145,9 @@ var pending_twists_t := 0.0
 var mad_axis := 99                       # sector del mortal elegido (-2 atrás · 2 adelante · 0/4 lateral)
 var mad_stage := 0                       # 0 nada · 1 cargando / en el aire sin girar · 2 agrupado · 3 abierto
 var mad_charge := 0.0                    # carga extra del salto (s)
+var super_jump_q := false               # SUPER SALTO (barra de habilidades): el próximo salto, mucho más alto
+const SUPER_JUMP_VY := 3.2
+var super_hold_t := 0.0                 # SUPER SALTO: salto sostenido entero (sin dedo en SALTO)
 var mad_pre_extra := 0                  # pulsaciones de mortal extra antes de despegar (vueltas más)
 var mad_twisted := false                # tirabuzón hecho con el cuerpo abierto desde la última agrupación
 var one_foot_q := false                  # botón 1 PIE (interruptor): mientras esté activo, todos los mortales caen a un pie
@@ -220,7 +223,7 @@ func respawn() -> void:
 	tricks.reset()
 	stun = 0.0
 	jump_load = 0.0
-	mad_stage = 0; mad_axis = 99; mad_charge = 0.0; land_flip_t = 0.0; perfect_bonus_t = 0.0; perfect_streak = 0; perfect_ready = 0; mad_twisted = false; chutada_q = false; mad_pre_extra = 0; giro_qs = []
+	mad_stage = 0; mad_axis = 99; mad_charge = 0.0; super_jump_q = false; super_hold_t = 0.0; land_flip_t = 0.0; perfect_bonus_t = 0.0; perfect_streak = 0; perfect_ready = 0; mad_twisted = false; chutada_q = false; mad_pre_extra = 0; giro_qs = []
 	keep_t = 0.0; air_grab_t = 0.0; wallflip_t = 0.0; wallrun_hold_t = 0.0; precision_t = 0.0
 	extra_twist_t = 0.0; cork_more = 0; pending_twists.clear(); vault_pref = ""
 	ground_wait = 0.0
@@ -602,7 +605,7 @@ func _takeoff(kind: String) -> void:
 	# longitud. Los dos buscan un borde al que llegar (muro, bordillo, otra plataforma) y caen en él
 	var plain := target == "jump" and lp.is_empty() and flick_timer <= 0.0 and kick_timer <= 0.0 \
 		and cork_buffer <= 0.0 and mad_stage == 0 and butterfly_buffer <= 0.0 and pending_twists.is_empty() \
-		and takeoff_style in ["", "jump", "run", "stand"]
+		and takeoff_style in ["", "jump", "run", "stand"] and not super_jump_q
 	var fwd := intent.move.length() > 0.2 and wish_dir().normalized().dot(facing) > 0.5   # (dirección, no fuerza: un toque suave también vale)
 	if plain and fwd and kind in ["run", "stand"]:
 		# "stand"/"run" se decide al pulsar SALTO (durante la flexión el atleta aún acelera)
@@ -711,6 +714,9 @@ func _do_jump(kind: String, link := {}) -> void:
 	if mad_charge > 0.0:
 		velocity.y += mad_charge / MAD_CHARGE_MAX * 1.2   # botón mantenido en la carga: más alto
 		mad_charge = 0.0
+	if super_jump_q:
+		velocity.y += SUPER_JUMP_VY                # SUPER SALTO: flexión profunda y extensión completa
+		super_jump_q = false
 	# Despegue propio del mortal: más alto para los dobles, hacia atrás/adelante según la técnica
 	if TAKEOFF.has(takeoff_style):
 		var tk: Dictionary = TAKEOFF[takeoff_style]
@@ -1354,6 +1360,9 @@ func _tick_gestures(dt: float) -> void:
 		intent.flick = Vector2(0, -1)          # wall flip: mortal atrás impulsándose en la pared
 		wallflip_t = 0.0
 	wallrun_hold_t = maxf(0.0, wallrun_hold_t - dt)
+	super_hold_t = maxf(0.0, super_hold_t - dt)
+	if super_hold_t > 0.0:
+		intent.jump_held = true
 	if wallrun_hold_t > 0.0:
 		intent.jump_held = true
 	precision_t = maxf(0.0, precision_t - dt * (0.0 if state == State.AIR else 1.0))
@@ -1592,6 +1601,28 @@ func _apply_pattern(p: Dictionary) -> void:
 	var id := String(p.get("id", ""))
 	var air := state in [State.AIR, State.VAULT, State.WALLRUN, State.WALLCLIMB, State.HANG]
 	match id:
+		"front", "back", "side", "full", "double_back":
+			# Flechas de SALTO: mortal adelante / atrás / lateral, twist (atrás con giro completo)
+			# y doble mortal atrás. En el suelo salta con el despegue de ese mortal.
+			var sec := 2 if id == "front" else (-2 if id != "side" else (0 if int(p.get("side", 1)) >= 0 else 4))
+			var d := TouchControls.sector_dir(sec)
+			flick_buffer = d
+			flick_timer = 0.25
+			intent.flick = d
+			if id == "double_back":
+				double_buffer = 0.6                     # dura toda la flexión del salto
+				intent.double_flip = air
+			if id == "full":
+				extra_twist_halves = 2
+				extra_twist_dir = 1 if int(p.get("side", 1)) >= 0 else -1
+				extra_twist_t = 0.6
+			if not air:
+				jump_buffer = t.jump_buffer_time
+		"super_jump":
+			if not air:
+				super_jump_q = true
+				super_hold_t = 1.4
+				jump_buffer = t.jump_buffer_time
 		"webster", "gainer", "aerial", "aerial_twist":
 			var d := Vector2(-0.71, 0.71)
 			if id == "webster":
