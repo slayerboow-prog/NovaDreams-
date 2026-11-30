@@ -739,17 +739,21 @@ func _idle_pose(p: Dictionary) -> void:
 	# De pie natural (medido en el modelo): oreja, hombro y cadera en la misma vertical. Con la
 	# columna a cero el tórax del atleta queda inclinado hacia delante (cabeza 10 cm por delante
 	# de la cadera, como encorvado con la tripa fuera), así que se endereza un poco.
+	# Postura neutra y simétrica (sin cargar el peso en una pierna ni ladear la columna): solo la
+	# respiración, que sube y baja el pecho
 	p.spine.x = 0.18 + 0.02 * b
-	p.spine.z = 0.025 * sway
+	p.spine.z = 0.0
 	p.neck.x = -0.04 - 0.015 * b
-	# Brazos relajados: caen junto al cuerpo con la mano al lado del muslo (no por delante) y los
-	# codos apenas flexionados
-	p.shoulder_l.x = -0.24 + 0.02 * b; p.shoulder_r.x = -0.22 + 0.02 * b
-	p.shoulder_l.z = -0.035; p.shoulder_r.z = 0.035
-	p.elbow_l.x = 0.16; p.elbow_r.x = 0.14
-	p.hip_l.x = 0.04; p.hip_r.x = 0.08
-	p.hip_l.z = -0.05; p.hip_r.z = 0.04 + 0.02 * sway
-	p.knee_l.x = -0.05; p.knee_r.x = -0.16
+	# Brazos como un atleta de pie: cuelgan rectos a los lados, algo separados del tronco (se ve
+	# hueco entre brazo y costado), codos apenas flexionados y palmas hacia el muslo; igual en los
+	# dos lados (los hombros van atrás y abajo: ver HumanModel._relax_clavicle)
+	p.shoulder_l.x = -0.16 + 0.02 * b; p.shoulder_r.x = -0.16 + 0.02 * b
+	p.shoulder_l.z = -0.15; p.shoulder_r.z = 0.15
+	p.elbow_l.x = 0.1; p.elbow_r.x = 0.1
+	p.hip_l.x = 0.05; p.hip_r.x = 0.05
+	p.hip_l.z = -0.035; p.hip_r.z = 0.035
+	p.knee_l.x = -0.08; p.knee_r.x = -0.08
+	var _unused := sway
 
 func _run_pose(p: Dictionary, spd: float, dt: float) -> void:
 	var step_len := 0.55 + 0.085 * spd

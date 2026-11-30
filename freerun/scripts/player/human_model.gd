@@ -182,6 +182,41 @@ func _process(_dt: float) -> void:
 	# Contraluz: detrás del atleta (visto desde la cámara), alto y al otro lado
 	_rim.global_position = c - to_cam * 1.1 - side * 0.7 + Vector3.UP * 0.9
 
+## Clavícula: el modelo viene en pose de A (clavículas levantadas). Sin esto, con los brazos
+## abajo los hombros quedan encogidos hacia las orejas. Baja ~12° con el brazo colgando, queda
+## neutra con el brazo horizontal y sube al levantarlo por encima de la cabeza (colgarse, agarrar).
+const CLAV_DROP := 0.21
+const CLAV_RAISE := 0.32
+const CLAV_BACK := 0.16                  # hombros atrás: pecho abierto (no caídos hacia delante)
+func _relax_clavicle(shoulder: Node3D, sk_inv: Transform3D) -> void:
+	var side := "l" if shoulder == _joints.get("shoulder_l") else "r"
+	var ci := skeleton.find_bone("clavicle_" + side)
+	var ui := skeleton.find_bone("upperarm_" + side)
+	if ci < 0 or ui < 0:
+		return
+	skeleton.set_bone_pose_rotation(ci, skeleton.get_bone_rest(ci).basis.get_rotation_quaternion())
+	var arm := (shoulder.global_transform.basis.orthonormalized() * Vector3.DOWN).normalized()
+	var elev := arm.angle_to(Vector3.DOWN)                 # 0 colgando · PI/2 horizontal · PI arriba
+	var a := -CLAV_DROP * (1.0 - clampf(elev / (PI * 0.5), 0.0, 1.0)) + CLAV_RAISE * clampf((elev - PI * 0.5) / (PI * 0.5), 0.0, 1.0)
+	if absf(a) < 0.001:
+		return
+	var cg := skeleton.get_bone_global_pose(ci)
+	var tip := skeleton.get_bone_global_pose(ui).origin - cg.origin
+	var down := (sk_inv.basis * Vector3.DOWN).normalized()
+	var axis := tip.cross(down)
+	if axis.length() < 1e-5:
+		return
+	# a < 0 baja el extremo del hombro (hacia abajo), a > 0 lo sube
+	var rot := Basis(axis.normalized(), -a)
+	# Hombro atrás (retracción de la escápula), menos cuanto más alto va el brazo
+	var pel: Node3D = _joints.get("pelvis")
+	if pel != null:
+		var back := (sk_inv.basis * (pel.global_transform.basis.orthonormalized() * Vector3.BACK)).normalized()
+		var ax2 := tip.cross(back)
+		if ax2.length() > 1e-5:
+			rot = Basis(ax2.normalized(), CLAV_BACK * (1.0 - clampf(elev / PI, 0.0, 1.0))) * rot
+	skeleton.set_bone_global_pose(ci, Transform3D((rot * cg.basis).orthonormalized(), cg.origin))
+
 const FINGERS := ["index", "middle", "ring", "pinky"]
 var _finger_bones := []    # [hueso, rotación de reposo, curva]
 
@@ -208,6 +243,8 @@ func sync(grip := 0.0) -> void:
 	for l in _links:
 		var j: Node3D = l[0]
 		var bi: int = l[1]
+		if j == _joints.get("shoulder_l") or j == _joints.get("shoulder_r"):
+			_relax_clavicle(j, sk_inv)
 		var jg := j.global_transform.orthonormalized()
 		var jb := jg.basis
 		var frac: float = l[3]

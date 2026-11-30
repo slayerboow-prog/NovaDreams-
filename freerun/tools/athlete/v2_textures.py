@@ -81,6 +81,18 @@ skin = load(MH + "/skins/young_caucasian_male/young_lightskinned_male_diffuse.pn
 skin = skin * np.array([1.0, 0.9, 0.8], np.float32) ** 0.9          # algo de bronceado (deportista al aire libre)
 ao = blur(load(V2 + "/ao_body.png", N, "L"), 1.0)
 skin *= (1.0 - 0.7 * (1.0 - ao))[..., None]
+# Definición muscular: la curvatura horneada (pointiness) oscurece los surcos entre músculos
+# (deltoides, bíceps, tríceps, antebrazo, pectoral) y aclara los relieves, como en la referencia
+cim = Image.open(V2 + "/curv_body.png")
+cv = np.asarray(cim, np.float32)
+cv = (cv / 65535.0) if cv.max() > 255 else (cv / 255.0)
+if cv.ndim == 3:
+    cv = cv.mean(-1)
+if cv.shape[0] != N:
+    cv = np.asarray(Image.fromarray(cv).resize((N, N), Image.BILINEAR), np.float32)
+cv_band = blur(cv, 2.5) - blur(cv, 22.0)                  # forma de los músculos (no el ruido de la malla)
+cv_band /= (np.abs(cv_band).mean() * 2.5 + 1e-6)
+skin *= np.clip(1.0 + 0.26 * cv_band, 0.7, 1.16)[..., None]
 # Cuero cabelludo oscuro bajo el pelo (entre los mechones no se ve piel clara)
 ez = UV["ez"]
 cy = UV["hc"][1]

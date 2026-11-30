@@ -26,16 +26,23 @@ for o in list(bpy.data.objects):
     bpy.data.objects.remove(o, do_unlink=True)
 
 # ---------------------------------------------------------------- cuerpo
-macro = {"gender": 1.0, "age": 0.5, "muscle": 0.7, "weight": 0.42, "proportions": 0.95, "height": 0.6,
+macro = {"gender": 1.0, "age": 0.5, "muscle": 0.82, "weight": 0.36, "proportions": 0.95, "height": 0.6,
          "cupsize": 0.5, "firmness": 0.5, "race": {"asian": 0.1, "caucasian": 0.75, "african": 0.15}}
 body = HumanService.create_human(macro_detail_dict=macro, feet_on_ground=True, scale=0.1)
 TARGETS = {
     # Hombros y brazos definidos (deltoides, bíceps/tríceps, antebrazo), sin exagerar
-    "l-upperarm-shoulder-muscle-incr": 0.45, "r-upperarm-shoulder-muscle-incr": 0.45,
-    "l-upperarm-muscle-incr": 0.35, "r-upperarm-muscle-incr": 0.35,
-    "l-lowerarm-muscle-incr": 0.3, "r-lowerarm-muscle-incr": 0.3,
+    # Brazos como la referencia de PROFECT FREERUNN: deltoide en tapa, bíceps y tríceps marcados,
+    # antebrazo con volumen (definidos, sin ser un culturista)
+    "l-upperarm-shoulder-muscle-incr": 0.95, "r-upperarm-shoulder-muscle-incr": 0.95,
+    "l-upperarm-muscle-incr": 0.9, "r-upperarm-muscle-incr": 0.9,
+    "l-lowerarm-muscle-incr": 0.8, "r-lowerarm-muscle-incr": 0.8,
+    "l-upperarm-fat-decr": 0.6, "r-upperarm-fat-decr": 0.6,
+    "l-lowerarm-fat-decr": 0.5, "r-lowerarm-fat-decr": 0.5,
+    "measure-upperarm-circ-incr": 0.6,
+    "l-lowerarm-scale-horiz-incr": 0.3, "r-lowerarm-scale-horiz-incr": 0.3,
+    "l-lowerarm-scale-depth-incr": 0.25, "r-lowerarm-scale-depth-incr": 0.25,
     # Espalda en V, pectoral y dorsal marcados, cintura algo más estrecha
-    "torso-vshape-incr": 0.35, "torso-muscle-pectoral-incr": 0.2, "torso-muscle-dorsi-incr": 0.3,
+    "torso-vshape-incr": 0.4, "torso-muscle-pectoral-incr": 0.35, "torso-muscle-dorsi-incr": 0.4,
     "measure-shoulder-dist-incr": 0.2, "measure-waist-circ-decr": 0.25,
     # Cara: mandíbula y mentón más definidos
     "head-square": 0.3, "chin-width-incr": 0.15, "chin-prominent-incr": 0.2, "chin-bones-incr": 0.25,
@@ -272,6 +279,31 @@ scn.render.bake.margin = 8
 occluders = [body, top, pants, pocket, shoes, eyes, hair]
 for o in O:
     o.hide_render = o not in occluders
+# Curvatura de la piel (pointiness): surcos entre músculos más oscuros, relieves con luz
+mat = body.data.materials[0]
+tmp = bpy.data.materials.new("curv_tmp")
+tmp.use_nodes = True
+tn = tmp.node_tree
+for n in list(tn.nodes):
+    tn.nodes.remove(n)
+geo = tn.nodes.new("ShaderNodeNewGeometry")
+emi = tn.nodes.new("ShaderNodeEmission")
+outn = tn.nodes.new("ShaderNodeOutputMaterial")
+tn.links.new(geo.outputs["Pointiness"], emi.inputs["Color"])
+tn.links.new(emi.outputs["Emission"], outn.inputs["Surface"])
+cimg = bpy.data.images.new("curv_body", 2048, 2048, alpha=False, float_buffer=True)
+ti = tn.nodes.new("ShaderNodeTexImage")
+ti.image = cimg
+tn.nodes.active = ti
+body.data.materials[0] = tmp
+activate(body)
+bpy.ops.object.bake(type="EMIT")
+scn.render.image_settings.file_format = "PNG"
+scn.render.image_settings.color_mode = "BW"
+scn.render.image_settings.color_depth = "16"
+cimg.save_render(OUT + "/curv_body.png", scene=scn)
+body.data.materials[0] = mat
+print("BAKED curvature")
 for obj, name, size in [(body, "ao_body", 2048), (top, "ao_top", 1024), (pants, "ao_pants", 1024), (shoes, "ao_shoes", 1024), (pocket, "ao_pocket", 256)]:
     img = bpy.data.images.new(name, size, size, alpha=False)
     mat = obj.data.materials[0]
