@@ -154,6 +154,7 @@ var land_flip_t := 0.0
 var land_flip_now := false
 ## KONG GAINER (kong + mortal atrás) y PLANCHA BACK (plancha en un muro bajo + mortal atrás)
 var gainer_q := 0.0                      # ATRÁS pedido delante de un obstáculo: el próximo vault es kong gainer
+const HANG_REACH := 2.12                 # colgado: de los pies a las manos estiradas sobre el borde
 const GAINER_POP := 0.42                 # fase del kong en la que las manos empujan y empieza el giro atrás
 const PLANCHA_OVER_POP := 0.64           # plancha pasando el muro: la cadera ya ha pasado sobre las manos
 const KONG_KINDS := ["Kong Vault", "Double Kong", "Kash Vault", "Dive Kong"]
@@ -2628,9 +2629,16 @@ func _try_ledge(from_climb := false) -> bool:
 		return true
 	if rel > 1.15 and rel <= 2.35:
 		var wp: Vector3 = info.wall_point
+		# Muro tan bajo que colgado los pies tocarían el suelo: se sube (o no se agarra)
+		var floor_y := sensor.ground_below(Vector3(wp.x, info.top_y - 0.3, wp.z) + n * (CAPSULE_RADIUS + 0.05))
+		if info.top_y - floor_y < HANG_REACH + 0.05:
+			if info.can_stand:
+				_start_climb(info, t.climb_up_time, "Climb Up")
+				return true
+			return false
 		hang = {"top_y": info.top_y, "normal": n, "wall_point": wp, "can_stand": info.can_stand}
 		var grab_speed := hv.length()
-		global_position = Vector3(wp.x, info.top_y - 2.0, wp.z) + n * (CAPSULE_RADIUS + 0.05)
+		global_position = Vector3(wp.x, info.top_y - HANG_REACH, wp.z) + n * (CAPSULE_RADIUS + 0.05)
 		velocity = Vector3.ZERO
 		facing = into
 		tricks.reset("ledge", 0.0)
