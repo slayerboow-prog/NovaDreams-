@@ -671,12 +671,13 @@ func _takeoff(kind: String) -> void:
 ## inclinarlo hacia el sentido del giro agrupa poco a poco, soltarlo abre, en contra frena.
 func trick_push() -> float:
 	var p := 1.0 if intent.tuck else 0.0
-	if gesture_sticks() and tricks.active and absf(intent.twist) >= 0.35 and not twist_lock:
-		# Tirabuzón con el joystick GIRO: el cuerpo se estira (como en la realidad: estirado gana
+	if gesture_sticks() and tricks.active and absf(intent.twist) >= TrickSystem.TWIST_MODE_AT and not twist_lock:
+		# Modo TIRABUZÓN (GIRO deslizado a fondo; inclinarlo poco gira sin cambiar el mortal): el cuerpo se estira (como en la realidad: estirado gana
 		# giro sobre el eje largo y el mortal va más lento). Queda abierto hasta que vuelvas a
 		# pulsar un botón de mortal, que lo agrupa otra vez.
 		if mad_stage == 2:
 			mad_stage = 3
+			tricks.stop_at_current()       # modo tirabuzón: un mortal (el que lleva) con muchos giros
 		mad_twisted = true
 		return -0.25
 	if mad_stage == 2:

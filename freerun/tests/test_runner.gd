@@ -121,6 +121,7 @@ func _run_all() -> void:
 	await t_chutada()
 	await t_salto_arrows()
 	await t_gesture_layout()
+	await t_twist_zones()
 	await t_double_presses()
 	await t_parkour_move_stick()
 	await t_vault_gestures()
@@ -1922,7 +1923,8 @@ func t_salto_giro_sticks() -> void:
 			touch.air_mode = true
 			var rcc := touch._rot_center()
 			te.position = rcc; te.pressed = true; touch._on_touch(te)
-			var td := InputEventScreenDrag.new(); td.index = 12; td.position = rcc + Vector2(90, 0); touch._on_drag(td)
+			# (inclinación suave = zona GIRO: un tirabuzón dentro del mortal)
+			var td := InputEventScreenDrag.new(); td.index = 12; td.position = rcc + Vector2(45, 0); touch._on_drag(td)
 		elif pst.stage == 1 and absf(float(player.tricks.total.twist)) > TAU - 0.4:
 			te.pressed = false; touch._on_touch(te); pst.stage = 2
 		if k > 30 and player.state == PlayerController.State.GROUND and not moves.is_empty():
@@ -2530,12 +2532,13 @@ func t_twist_layout_tuck() -> void:
 				touch.air_mode = true
 				var rc := touch._rot_center()
 				te.position = rc; te.pressed = true; touch._on_touch(te)
-				var td := InputEventScreenDrag.new(); td.index = 12; td.position = rc + Vector2(90, 0); touch._on_drag(td)
+				# piru largo: a fondo (modo TIRABUZÓN) · doble: suave (zona GIRO, no frena el mortal)
+				var td := InputEventScreenDrag.new(); td.index = 12; td.position = rc + Vector2(90 if cs == "piru_largo" else 45, 0); touch._on_drag(td)
 				st.stage = 2
 			elif st.stage == 2:
 				if player.tricks.air_time > 0.35 and player.tricks.tuck_amount > 0.2:
 					st.layout = false                     # girando con GIRO debe ir estirado
-				var stop := 99.0 if cs == "piru_largo" else PI - 0.25
+				var stop := 99.0 if cs == "piru_largo" else PI - 0.6       # (soltar un poco antes: el giro frena hasta el ½)
 				if absf(player.tricks.total_twist) > stop or player.time_to_ground() < 0.15:
 					te.pressed = false; touch._on_touch(te); touch.air_mode = false; st.stage = 3
 					if cs == "doble_front_back":
@@ -2666,6 +2669,9 @@ func t_salto_arrows() -> void:
 				# Mortales básicos: solo en su botón; la línea hacia su flecha no hace nada
 				check("Línea hacia %s: no hace el mortal (va solo en su botón)" % bname, moves.is_empty() and styles.is_empty(), "%s %s" % [moves, styles])
 				continue
+			if id == "":
+				check("Hueco libre %d (%s): sin movimiento, no hace nada" % [i, "línea" if how == "line" else "botón"], moves.is_empty() and styles.is_empty(), "%s %s" % [moves, styles])
+				continue
 			var name_ok := moves.any(func(m): return String(m).containsn(String(expect[id])))
 			var clean: bool = id == "roundoff" or (landings.size() > 0 and landings[-1].quality in ["perfect", "clean"])
 			check("Flecha de SALTO %s (%s) = %s y cae limpio" % [bname, "línea" if how == "line" else "botón", expect[id]],
@@ -2677,7 +2683,7 @@ func t_salto_arrows() -> void:
 
 ## Diseño del modo gestos (imagen de referencia): menú redondo arriba, MULTI y AGARRAR a la
 ## derecha, 8 trucos alrededor de SALTO y barra de habilidades abajo; nada se solapa ni se sale y
-## cada botón responde. SUPER JUMP salta claramente más alto que SALTO.
+## cada botón responde.
 func t_gesture_layout() -> void:
 	var touch: TouchControls = game.ui.touch
 	var old_mode := Settings.trick_controls
@@ -2685,7 +2691,10 @@ func t_gesture_layout() -> void:
 	Settings.force_touch_ui = true
 	touch.visible = true
 	var problems := []
-	for sz in [Vector2(1280, 720), Vector2(1560, 720)]:
+	var old_scale := Settings.control_scale
+	for combo in [[Vector2(1280, 720), 1.0], [Vector2(1560, 720), 1.0], [Vector2(1440, 720), 1.25], [Vector2(1560, 720), 1.4]]:
+		var sz: Vector2 = combo[0]
+		Settings.control_scale = combo[1]
 		touch.size = sz
 		var s := touch._s()
 		var items := []          # [nombre, centro, radio]
@@ -2718,8 +2727,9 @@ func t_gesture_layout() -> void:
 				problems.append("menú %d no responde" % i)
 		if touch.top_button_at(touch.multi_center()) != TouchControls.TOP_BTNS.size():
 			problems.append("MULTI no responde")
+	Settings.control_scale = old_scale
 	touch.size = Vector2(1280, 720)
-	check("Modo gestos: diseño de referencia sin solapes ni botones fuera (16:9 y iPhone)", problems.is_empty(), str(problems))
+	check("Modo gestos: diseño de referencia sin solapes ni botones fuera (16:9, iPhone y controles grandes)", problems.is_empty(), str(problems))
 	# La barra: ‹ › recorren todas las habilidades y cada hueco es su botón
 	touch.skill_page = 0
 	var seen := {}
@@ -2732,29 +2742,64 @@ func t_gesture_layout() -> void:
 		touch._on_touch(e); e.pressed = false; touch._on_touch(e)
 	check("Barra de habilidades: con ‹ › se llega a las %d habilidades y vuelve al principio" % TouchControls.SKILL_BAR.size(),
 		seen.size() == TouchControls.SKILL_BAR.size() and touch.skill_page == 0, "%d vistas, página %d" % [seen.size(), touch.skill_page])
-	# SUPER JUMP contra SALTO normal (altura máxima del salto en el sitio)
-	game.router.scripted = Callable()
-	var peaks := []
-	for which in ["salto", "super"]:
-		await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
-		moves.clear(); landings.clear()
-		touch.air_mode = false
-		touch.skill_page = 0
-		var y0 := player.global_position.y
-		var e := InputEventScreenTouch.new(); e.index = 9
-		e.position = touch._jump_center() if which == "salto" else touch.skill_chip_center(TouchControls.SKILL_BAR.map(func(b): return b[2]).find("super_jump"))
-		e.pressed = true; touch._on_touch(e); e.pressed = false; touch._on_touch(e)
-		var top := y0
-		for k in 200:
-			await get_tree().physics_frame
-			top = maxf(top, player.global_position.y)
-			if k > 20 and player.state == PlayerController.State.GROUND:
-				break
-		peaks.append(top - y0)
-	check("SUPER JUMP salta claramente más alto que SALTO (%.2f m frente a %.2f m)" % [peaks[1], peaks[0]], peaks[1] > peaks[0] + 0.4, str(peaks))
 	touch.air_mode = false
 	Settings.trick_controls = old_mode
 	game.router.scripted = _drive
+
+
+## Joystick GIRO en dos zonas (modo gestos): inclinarlo poco gira sin frenar el mortal; deslizarlo
+## a fondo es el modo TIRABUZÓN: el mortal va más despacio y el tirabuzón mucho más rápido.
+func t_twist_zones() -> void:
+	var old_mode := Settings.trick_controls
+	Settings.trick_controls = 5
+	var res := {}
+	for z in [0.0, 0.5, 1.0]:
+		await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
+		player.global_position.y = 9.0
+		player.velocity = Vector3(0, 6, 0)
+		player._enter_air("stand")
+		var st := {"pr": [], "tr": []}
+		await run(func(i, f):
+			i.flip_press = -2 if f == 1 else 99
+			i.flip_held = true
+			i.twist = z if (f > 8 and f < 40) else 0.0
+			i.twist_held = i.twist != 0.0
+			if f > 16 and f < 36:
+				st.pr.append(absf(player.tricks.rate.pitch))
+				st.tr.append(absf(player.tricks.rate.twist)), 40)
+		var avg := func(a: Array) -> float:
+			var t := 0.0
+			for v in a: t += v
+			return t / maxf(a.size(), 1.0)
+		res[z] = [avg.call(st.pr), avg.call(st.tr)]
+	var info := "mortal %.1f / %.1f / %.1f rad/s · tirabuzón %.1f / %.1f rad/s" % [res[0.0][0], res[0.5][0], res[1.0][0], res[0.5][1], res[1.0][1]]
+	check("GIRO poco inclinado: gira sin frenar el mortal (%s)" % info, res[0.5][0] >= res[0.0][0] * 0.85 and res[0.5][1] > 5.0, "")
+	check("GIRO a fondo = modo TIRABUZÓN: mortal más lento y tirabuzón más rápido (%s)" % info,
+		res[1.0][0] <= res[0.0][0] * 0.7 and res[1.0][1] > res[0.5][1] * 1.3, "")
+	# Se deja caer al suelo antes de la siguiente prueba
+	await run(func(i, f): i.flip_held = false, 200, func(): return player.state == PlayerController.State.GROUND)
+	# Zona GIRO en un doble: tirabuzón completo en el 1.er mortal y el 2.º sin giro
+	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
+	moves.clear(); landings.clear()
+	player.global_position.y = 9.0
+	player.velocity = Vector3(0, 6, 0)
+	player._enter_air("stand")
+	var d := {"twisting": true, "tw_at_2nd": -1.0, "maxp": 0.0}
+	await run(func(i, f):
+		i.flip_press = -2 if f == 1 else 99
+		d.maxp = maxf(d.maxp, absf(player.tricks.total_pitch))
+		i.flip_held = d.maxp < TAU * 1.55 and player.state == PlayerController.State.AIR
+		if d.twisting and absf(player.tricks.total_twist) > TAU - 1.0:
+			d.twisting = false
+		i.twist = 0.68 if (f > 6 and d.twisting) else 0.0
+		i.twist_held = i.twist != 0.0
+		if d.tw_at_2nd < 0.0 and absf(player.tricks.total_pitch) > TAU:
+			d.tw_at_2nd = absf(player.tricks.total_twist), 300,
+		func(): return _f > 20 and player.state == PlayerController.State.GROUND)
+	var clean: bool = landings.size() > 0 and landings[-1].quality in ["perfect", "clean"]
+	check("Zona GIRO: doble mortal con el tirabuzón en el 1.º y el 2.º sin giro = Full In (%s, giro %d° al empezar el 2.º)" % [moves, rad_to_deg(d.tw_at_2nd)],
+		"Full In" in moves and clean, "%s %s" % [moves, landings.map(func(l): return l.quality)])
+	Settings.trick_controls = old_mode
 
 
 ## Dobles con los botones: cada pulsación más en el aire (en cualquier momento) = una vuelta más

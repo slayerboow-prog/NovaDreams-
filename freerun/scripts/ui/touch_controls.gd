@@ -86,6 +86,8 @@ func _s() -> float:
 	var s := Settings.control_scale * clampf(minf(size.y / 720.0, size.x / 1280.0), 0.6, 2.0)
 	if stick_enabled():
 		s = minf(s, size.x / 1100.0)          # joystick + SALTO + joystick deben caber a lo ancho
+	if salto_pages_enabled():
+		s = minf(s, size.y / 660.0)           # modo gestos: AGARRAR no puede montarse sobre los trucos de SALTO
 	return s
 
 ## Joystick izquierdo en reposo (dónde se dibuja; al tocar aparece bajo el pulgar).
@@ -166,9 +168,10 @@ signal gesture_recognized(info: Dictionary)
 ## Tocar el botón = ese truco; trazar una línea recta desde SALTO hacia su flecha = el mismo truco
 ## con el salto completo. ATRÁS, ADELANTE y LATERAL son además los botones de mortal (agrupar,
 ## abrir, otra pulsación en el aire = otra vuelta).
+## Huecos libres (id ""): el botón sigue en su sitio, sin movimiento, a la espera de uno nuevo.
 const FLIP_BTNS := [["BACK\nFLIP", -2, "back", 45.0], ["FRONT\nFLIP", 2, "front", 90.0], ["SIDE\nFLIP", 0, "side", 225.0],
-	["TWIST\nFLIP", "full", "full", 0.0], ["DOUBLE\nFLIP", "double_back", "double_back", -45.0], ["CORKSCREW", "cork", "cork", -90.0],
-	["ROUND\nOFF", "roundoff", "roundoff", 180.0], ["AERIAL\nFLIP", "aerial", "aerial", 135.0]]
+	["", "", "", 0.0], ["", "", "", -45.0], ["", "", "", -90.0],
+	["", "", "", 180.0], ["AERIAL\nFLIP", "aerial", "aerial", 135.0]]
 const FLIP_R := 38.0
 ## Nombre que aparece al hacer cada truco de las flechas.
 const ARROW_NAMES := {"front": "MORTAL ADELANTE", "back": "MORTAL ATRÁS", "side": "MORTAL LATERAL",
@@ -1038,6 +1041,9 @@ func _arrow_trick(i: int) -> void:
 	if i < 0:
 		return
 	var id := arrow_id(i)
+	if id == "":
+		_toast("Hueco libre: aquí irá un movimiento nuevo", Color(1, 0.75, 0.4), "gold")
+		return
 	_flash["flipbtn"] = 0.3
 	_flash["flipbtn_i"] = i
 	_flash["jump_sec"] = sector_of(Vector2(cos(deg_to_rad(float(FLIP_BTNS[i][3]))), sin(deg_to_rad(float(FLIP_BTNS[i][3])))))
@@ -1341,6 +1347,9 @@ func _draw_flip_buttons(font: Font, s: float) -> void:
 		var c := flip_button_center(i)
 		var r := FLIP_R * s
 		var hot: bool = held.has(i) or (_flash.has("flipbtn") and int(_flash.get("flipbtn_i", -1)) == i)
+		if String(FLIP_BTNS[i][0]) == "":
+			_draw_free_slot(font, s, c, r, Neon.GOLD, hot)
+			continue
 		Neon.button(self, c, r, Neon.GOLD, hot, 0.97)
 		Neon.trick_icon(self, String(FLIP_BTNS[i][2]), c + Vector2(0, -r * 0.3), r * 0.44, Color(1, 1, 1, 0.97))
 		var lines := String(FLIP_BTNS[i][0]).split("\n")
@@ -1611,8 +1620,8 @@ func _draw_ring(font: Font, s: float, a: float, white: Color, dark: Color, accen
 		var dv: Vector2 = d[1]
 		if salto_pages_enabled():
 			var ai := arrow_index(dv)
-			if ai >= 0 and FLIP_BTNS[ai][1] is int:
-				continue                          # mortales básicos: solo botón, sin flecha
+			if ai >= 0 and (FLIP_BTNS[ai][1] is int or String(FLIP_BTNS[ai][1]) == ""):
+				continue                          # mortales básicos (solo botón) y huecos libres: sin flecha
 		Neon._chevron(self, jc + dv * jr * 0.8, jr * (0.11 if hot2 else 0.08), dv,
 			Color(Neon.GOLD, al) if hot2 else Color(1, 1, 1, 0.55 * al), jr * (0.05 if hot2 else 0.035))
 	if salto_pages_enabled():
@@ -1686,10 +1695,10 @@ func _draw_menu_row(font: Font, s: float) -> void:
 
 ## Barra de habilidades (modo gestos): abajo, a lo ancho y centrada, con ‹ › para pasar de página.
 ## Cada botón es UN movimiento: [rótulo, tipo, valor, icono]
-const SKILL_BAR := [["FLIC-FLAC", "skill", "bhs", "bhs"], ["360°", "kick", "", "spin360"],
+const SKILL_BAR := [["", "free", "", ""], ["", "free", "", ""],
 	["SPIN FLIP", "pattern", "aerial_twist", "spin_flip"], ["VAULT", "vault", "", "vault"],
 	["DIVE ROLL", "roll", "", "dive_roll"], ["KONG", "pattern", "kong", "kong"],
-	["WALL FLIP", "pattern", "wall_flip", "wall_flip"], ["SUPER JUMP", "pattern", "super_jump", "super_jump"],
+	["WALL FLIP", "pattern", "wall_flip", "wall_flip"], ["", "free", "", ""],
 	["RUEDA", "skill", "cartwheel", "cartwheel"], ["WEBSTER", "pattern", "webster", "webster"],
 	["GAINER", "pattern", "gainer", "gainer"], ["PASAVALLAS", "pattern", "speed", "speed"],
 	["KASH", "pattern", "kash", "kash"], ["WALL RUN", "pattern", "wall_run", "wall_run"],
@@ -1755,6 +1764,8 @@ func _skill_bar_press(i: int) -> void:
 	_flash["skillbar_t"] = 0.3
 	var ctx: Dictionary = _salto_opts().ctx
 	match String(b[1]):
+		"free":
+			_toast("Hueco libre: aquí irá un movimiento nuevo", Color(1, 0.75, 0.4), "gold")
 		"skill":
 			if air_mode:
 				_toast("%s: solo en el suelo" % nm, bad, "gold")
@@ -1785,6 +1796,17 @@ func _skill_bar_press(i: int) -> void:
 				{"side": 1, "loops": 1, "twist": 1}, _salto_opts())
 			res.name = nm
 			_salto_execute(res, {})
+
+## Hueco libre en el anillo de SALTO: botón apagado con un «+».
+func _draw_free_slot(font: Font, s: float, c: Vector2, r: float, col: Color, hot: bool) -> void:
+	draw_circle(c, r, Color(Neon.NAVY, 0.55))
+	draw_arc(c, r, 0, TAU, 48, Color(col, 0.75 if hot else 0.4), maxf(2.0, r * 0.07), true)
+	_draw_plus(c + Vector2(0, -r * 0.18), r * 0.3, Color(1, 1, 1, 0.45), s)
+	_label(font, c + Vector2(0, r * 0.45), "LIBRE", 10.0 * s, Color(1, 1, 1, 0.5))
+
+func _draw_plus(c: Vector2, h: float, col: Color, s: float) -> void:
+	draw_line(c - Vector2(h, 0), c + Vector2(h, 0), col, 3.0 * s, true)
+	draw_line(c - Vector2(0, h), c + Vector2(0, h), col, 3.0 * s, true)
 
 ## Rectángulo con esquinas redondeadas (relleno o solo borde).
 func _round_rect(rect: Rect2, rad: float, col: Color, filled := true, width := 2.0) -> void:
@@ -1825,6 +1847,12 @@ func _draw_skill_bar(font: Font, s: float) -> void:
 			continue
 		var b: Array = SKILL_BAR[i]
 		var hot: bool = held == i or (_flash.has("skillbar_t") and int(_flash.get("skillbar_i", -1)) == i)
+		if String(b[1]) == "free":
+			_round_rect(rect, 10.0 * s, Color(0.2, 0.09, 0.38, 0.6 if not hot else 0.85))
+			_round_rect(rect, 10.0 * s, Color(Neon.PURPLE.lightened(0.25), 0.45), false, 2.0 * s)
+			_draw_plus(c + Vector2(0, -h * 0.12), h * 0.16, Color(1, 1, 1, 0.45), s)
+			_label(font, c + Vector2(0, h * 0.3), "LIBRE", 11.0 * s, Color(1, 1, 1, 0.5))
+			continue
 		_round_rect(rect, 10.0 * s, Color(0.55, 0.25, 0.95, 0.75) if hot else Color(0.2, 0.09, 0.38, 0.95))
 		_round_rect(Rect2(rect.position + Vector2(3, 3) * s, Vector2(w - 6.0 * s, h * 0.45)), 8.0 * s, Color(1, 1, 1, 0.06))
 		_round_rect(rect, 10.0 * s, Color(Neon.PURPLE.lightened(0.25), 1.0 if hot else 0.85), false, (3.0 if hot else 2.0) * s)
@@ -2010,6 +2038,8 @@ func _draw_rot_stick(font: Font, s: float, a: float, white: Color, dark: Color, 
 			_label(font, base + Vector2(side * rr * 0.84, 0), "GIRO", 15 * s, white)
 	if salto_pages_enabled():
 		_draw_giro_bubble(font, s, base, rr, al)
+		if not finger.is_empty() and finger.has("air_origin") and air_mode:
+			_draw_twist_zones(font, s, finger.air_origin, al)
 	elif ring_enabled() and not air_mode:
 		# En el suelo el GIRO hace movimientos: ↑ rondada · ↓ flic-flac · ← → rueda ·
 		# semicírculo desde arriba = macaco
@@ -2036,6 +2066,21 @@ func _draw_rot_stick(font: Font, s: float, a: float, white: Color, dark: Color, 
 	else:
 		draw_circle(knob, 50.0 * s, Color(1, 1, 1, a * (0.95 if not finger.is_empty() else 0.5)) if not _flash.has("kick") else accent)
 		_label(font, knob, "GIRO", 17 * s, Color(0.1, 0.12, 0.15, 0.9))
+
+## En el aire, con el dedo en GIRO: dónde empieza el modo TIRABUZÓN (marcas a los lados del punto
+## donde apoyaste el dedo) y qué zona está activa.
+func _draw_twist_zones(font: Font, s: float, o: Vector2, al: float) -> void:
+	var tr := _rot_travel()
+	var edge := tr * TrickSystem.TWIST_MODE_AT
+	var deep := absf(_rot_vec.x) >= TrickSystem.TWIST_MODE_AT
+	draw_circle(o, 5.0 * s, Color(1, 1, 1, 0.6 * al))
+	for sd in [-1.0, 1.0]:
+		var x: float = o.x + sd * edge
+		draw_line(Vector2(x, o.y - 26 * s), Vector2(x, o.y + 26 * s), Color(Neon.GOLD, 0.8 * al), 3.0 * s, true)
+		draw_line(Vector2(o.x + sd * 8.0 * s, o.y), Vector2(x - sd * 6.0 * s, o.y), Color(1, 1, 1, 0.25 * al), 2.0 * s, true)
+	var txt := "TIRABUZÓN" if deep else ("GIRO" if absf(_rot_vec.x) > TrickSystem.TWIST_DEAD else "")
+	if txt != "":
+		_pill(font, o + Vector2(0, -44 * s), txt, 15 * s, Neon.GOLD if deep else Neon.PURPLE, al, deep)
 
 ## Modo gestos: bocadillo encima del GIRO y estelas de giro a su alrededor (como en el diseño).
 func _draw_giro_bubble(font: Font, s: float, base: Vector2, rr: float, al: float) -> void:
