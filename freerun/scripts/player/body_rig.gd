@@ -370,9 +370,12 @@ func _process(dt: float) -> void:
 			target.spine.x = 0.1
 		PlayerController.State.HANG:
 			var sw := sin(Time.get_ticks_msec() * 0.003) * 0.12
-			target.shoulder_l.x = 3.0; target.shoulder_r.x = 3.0
-			target.shoulder_l.z = -0.15; target.shoulder_r.z = 0.15
-			target.elbow_l.x = 0.25; target.elbow_r.x = 0.25
+			# Brazos estirados por encima de la cabeza: las manos quedan sobre el borde
+			target.shoulder_l.x = 3.12; target.shoulder_r.x = 3.12
+			target.shoulder_l.z = -0.12; target.shoulder_r.z = 0.12
+			target.elbow_l.x = 0.05; target.elbow_r.x = 0.05
+			target.spine.x = 0.05
+			target.neck.x = 0.25                                  # mira al borde
 			target.hip_l.x = 0.25 + sw; target.hip_r.x = 0.1 + sw
 			target.knee_l.x = -0.35; target.knee_r.x = -0.2
 		PlayerController.State.CLIMB_UP:

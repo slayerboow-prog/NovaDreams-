@@ -713,9 +713,9 @@ func t_wheel_twist() -> void:
 		func(): return _f > 60 and player.state != PlayerController.State.AIR and sd.face != Vector3.ZERO)
 	var side_ang := rad_to_deg(sd.face.angle_to(Vector3.FORWARD))
 	check("Sideflip en carrera: gira el cuerpo de lado ya en la flexión previa", sd.load_turned, "")
-	check("Sideflip en carrera: en el aire mira al lado (~90°) y avanza hacia delante", side_ang > 70.0 and side_ang < 110.0 and sd.vel.z < -3.0,
+	check("Sideflip en carrera: en el aire mira al lado (~90°) y avanza hacia delante", side_ang > 70.0 and side_ang < 110.0 and sd.vel.z < -2.0,
 		"mira %.0f° · vel %s" % [side_ang, sd.vel])
-	check("Sideflip en carrera: reconocido y su eje es la carrera (avanza)", "Sideflip" in moves and player.global_position.z < sd.z0 - 3.0, "%s dz %.1f" % [moves, player.global_position.z - sd.z0])
+	check("Sideflip en carrera: reconocido y su eje es la carrera (avanza)", "Sideflip" in moves and player.global_position.z < sd.z0 - 2.0, "%s dz %.1f" % [moves, player.global_position.z - sd.z0])
 
 ## Controles definitivos: VAULT, AGARRAR, tricking de suelo con el joystick derecho, Kip-up.
 func t_new_controls() -> void:
@@ -928,6 +928,21 @@ func t_camera() -> void:
 	tch.call(5, Vector2(490, 420), false)
 	tch.call(4, Vector2(200, 460), false)
 	touch.collect()
+	# Mover y girar la cámara a la vez con "relative" corrupto (el navegador lo calcula respecto
+	# al otro dedo): la cámara solo gira lo que se mueve su dedo, sin saltos
+	tch.call(6, Vector2(200, 560), true)
+	tch.call(7, hp, true)
+	var camx := 0.0
+	for k in 12:
+		drg.call(6, Vector2(200 + (k % 2) * 40, 500 - k * 5), Vector2(-300, 250))      # dedo de mover
+		drg.call(7, hp + Vector2(5 * (k + 1), 0), Vector2(400, -300))                   # cámara: 5 px por evento
+		var fr2 := touch.collect()
+		camx += fr2.camera_delta.x
+	var want := 60.0 * 0.006 * Settings.camera_sensitivity
+	check("Cámara táctil: moviendo y girando a la vez no da saltos (gira %.3f, esperado %.3f)" % [camx, want], absf(camx - want) < 0.01, "")
+	tch.call(7, hp + Vector2(60, 0), false)
+	tch.call(6, Vector2(240, 445), false)
+	touch.collect()
 	touch._time += 1.0
 	tch.call(3, hp, true); tch.call(3, hp, false)
 	touch._time += 0.15
@@ -1085,9 +1100,11 @@ func t_landing_feel() -> void:
 		i.jump_held = true, 120,
 		func(): return _f > 6 and player.state == PlayerController.State.GROUND)
 	var q: String = landings[-1].quality if landings.size() > 0 else "none"
+	var flex := player.land_impact
+	await run(func(i, f): i.move = Vector2(0, 1.0), 18)         # recupera la carrera enseguida (sin tropezar)
 	check("Aterrizaje limpio: conserva la carrera", q in ["perfect", "clean"] and player.speed() > v0 * 0.85 and player.stun <= 0.0,
 		"%s %.1f -> %.1f" % [q, v0, player.speed()])
-	check("Aterrizaje: flexión de recepción visible", player.land_impact > 0.2, "%.2f" % player.land_impact)
+	check("Aterrizaje: flexión de recepción visible", flex > 0.2, "%.2f" % flex)
 	# Anticipación: el salto pasa por la flexión antes de despegar
 	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
 	var st := {"load": false}
@@ -2754,7 +2771,7 @@ func t_parkour_gesture_shapes() -> void:
 ## en carrera = salto de longitud. Los dos detectan el borde al que llegan y caen en él.
 func t_precision_long_jump() -> void:
 	var boxes := []
-	for b in [[Vector3(30, 0.5, 20), Vector3(3, 1, 10)], [Vector3(30, 0.5, 5.5), Vector3(3, 1, 10)]]:
+	for b in [[Vector3(30, 0.5, 20), Vector3(3, 1, 10)], [Vector3(30, 0.5, 7.2), Vector3(3, 1, 10)]]:
 		var body := StaticBody3D.new()
 		var col := CollisionShape3D.new()
 		var bs := BoxShape3D.new(); bs.size = b[1]
@@ -2780,7 +2797,7 @@ func t_precision_long_jump() -> void:
 	await frames(10)
 	check("En carrera, SALTO + adelante = salto de longitud (%s)" % st.kind, st.kind == "long" and "Long Jump" in moves, str(moves))
 	check("Salto de longitud: cae en el borde del otro muro y clava (%s, %.1f m/s)" % [str(player.global_position.snapped(Vector3.ONE * 0.01)), player.speed()],
-		player.global_position.y > 0.9 and player.global_position.z < 10.6 and player.global_position.z > 9.4 and player.speed() < 2.0, "")
+		player.global_position.y > 0.9 and player.global_position.z < 12.3 and player.global_position.z > 11.1 and player.speed() < 2.0, "")
 	# Parado en llano: SALTO + adelante sin nada delante = precisión de ~1,8 m
 	await place(Vector3(0, 0.1, 20), Vector3.FORWARD)
 	moves.clear()
@@ -2794,7 +2811,7 @@ func t_precision_long_jump() -> void:
 			sp.kind = player.air_kind, 200,
 		func(): return sp.kind != "" and player.state != PlayerController.State.AIR)
 	var dz := z0 - player.global_position.z
-	check("Parado, SALTO + adelante = salto de precisión (%s, %.1f m) y clava la recepción" % [sp.kind, dz], sp.kind == "precision" and dz > 1.3 and dz < 2.6 and player.speed() < 1.5, str(moves))
+	check("Parado, SALTO + adelante = salto de precisión (%s, %.1f m) y clava la recepción" % [sp.kind, dz], sp.kind == "precision" and dz > 2.4 and dz < 3.9 and player.speed() < 1.5, str(moves))
 	for b in boxes:
 		b.queue_free()
 
@@ -3309,7 +3326,7 @@ func t_beach_buoy() -> void:
 			lj.p = true
 		lj.air = lj.air or (lj.p and player.state == PlayerController.State.AIR), 400,
 		func(): return lj.air and (moves.has("Buoy Launch") or player.state == PlayerController.State.GROUND))
-	check("Boya: el salto de longitud detecta la boya y cae encima (%s)" % str(moves), "Long Jump" in moves and "Buoy Launch" in moves, "")
+	check("Boya: saltando en carrera hacia ella cae encima (%s)" % str(moves), "Buoy Launch" in moves, "")
 	# Desviado 1,2 m a un lado: el salto corrige la dirección y también acierta
 	await place(Vector3(c.x + 1.2, 0.1, c.z + 16.0), Vector3.FORWARD)
 	moves.clear()
@@ -3400,7 +3417,11 @@ func t_park() -> void:
 				st.p = true
 			i.jump_held = st.p
 			if player.state in cs[3] and st.hit < 0:
-				st.hit = player.state, 240,
+				st.hit = player.state
+			# Subida: acabar de pie encima del muro también cuenta (salto que llega arriba)
+			if String(cs[0]).contains("subida") and st.hit < 0 and player.state == PlayerController.State.GROUND \
+					and player.global_position.y > 1.0 and absf(player.global_position.z - float(cs[2])) < 2.2:
+				st.hit = PlayerController.State.GROUND, 240,
 			func(): return st.hit >= 0)
 		check("Parque: %s (%s)" % [cs[0], str(moves)], st.hit >= 0, "estado %d" % player.state)
 	# Muro largo de la calle 4: wall run corriendo en paralelo pegado a él

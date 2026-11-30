@@ -33,7 +33,7 @@ var alt_cam: Camera3D
 
 # --- Parámetros (ajustados para móvil: suaves pero con respuesta inmediata al control) ---
 const BASE_PITCH := -0.30
-const PITCH_MIN := -1.05          # mirando hacia abajo (desde arriba)
+const PITCH_MIN := -0.9           # mirando hacia abajo (desde arriba, ~52°: nunca en picado)
 const PITCH_MAX := 0.16           # mirando hacia arriba: poco (la cámara no baja al suelo)
 const GROUND_CLEAR := 0.9         # altura mínima de la cámara sobre los pies del atleta
 const BASE_FOV := 64.0
@@ -41,6 +41,8 @@ const BASE_LEN := 3.3
 const FOCUS_H := 1.35             # altura del punto de mira sobre los pies (pecho/cabeza)
 const COLL_RADIUS := 0.24         # radio de la esfera que barre el espacio cámara-atleta
 const MIN_DIST := 1.25            # más cerca que esto: la cámara sube en vez de acercarse
+const RAISE_BELOW := 1.0          # solo sube (un poco) si una pared la dejaría a menos de esto
+const PITCH_FLOOR := -0.9         # inclinación máxima mirando abajo (~52°), también al esquivar
 const LEAD_TIME := 0.12           # anticipación (segundos de velocidad)
 const LEAD_MAX := 0.5
 const FOLLOW_HOLD := [2.5, INF, 0.6]   # segundos sin tocar la cámara antes de alinearse (híbrida, manual, automática)
@@ -93,13 +95,13 @@ func setup(p: PlayerController, r: InputRouter) -> void:
 	_shape.radius = COLL_RADIUS
 	_query = PhysicsShapeQueryParameters3D.new()
 	_query.shape = _shape
-	_query.collision_mask = 1
+	_query.collision_mask = 1 | 2           # capa 2: solo cámara (copas de los árboles)
 	_query.exclude = [p.get_rid()]
 	var wide := SphereShape3D.new()
 	wide.radius = 0.45
 	_soft_query = PhysicsShapeQueryParameters3D.new()
 	_soft_query.shape = wide
-	_soft_query.collision_mask = 1
+	_soft_query.collision_mask = 1 | 2
 	_soft_query.exclude = [p.get_rid()]
 	snap()
 
@@ -284,30 +286,19 @@ func _place_camera(dt: float) -> void:
 		from = chest
 	var need_raise := 0.0
 	var swing := 0.0
-	var free := _cast_dir(from, pitch - _raise, _len, yaw)
-	if free < MIN_DIST * 1.6:
-		# Algo detrás (pared baja, columna): primero solo subir por encima
+	var free := _cast_dir(from, pitch, _len, yaw)
+	if free < RAISE_BELOW:
+		# Algo detrás muy cerca (pared, columna): primero se acerca; solo si quedaría pegada al
+		# atleta sube un poco por encima (como mucho ~20°). Nunca se pone en picado ni gira sola
+		# hacia los lados: el encuadre lo decide el jugador.
 		var best := free
-		for k in [0.35, 0.7, 1.0]:
+		for k in [0.2, 0.35]:
 			var f2 := _cast_dir(from, pitch - k, _len, yaw)
-			if f2 > best + 0.15:
+			if f2 > best + 0.2:
 				best = f2
 				need_raise = k
-			if best >= MIN_DIST * 1.5:
+			if best >= RAISE_BELOW * 1.4:
 				break
-		if best < MIN_DIST:
-			# Atrapada (el atleta pegado a un muro mirando a la cámara): también girada a los lados;
-			# se queda con la que más espacio deja, prefiriendo los cambios pequeños
-			var best_score := best
-			for k in [0.35, 0.7, 1.0]:
-				for sy in [0.6, -0.6, 1.2, -1.2, 1.8, -1.8]:
-					var f3 := _cast_dir(from, pitch - k, _len, yaw + sy)
-					var score: float = f3 - 0.35 * absf(sy) - 0.25 * k
-					if f3 > best + 0.15 and score > best_score:
-						best = f3
-						best_score = score
-						need_raise = k
-						swing = sy
 	if dt <= 0.0 or free < 0.6:
 		_raise = maxf(_raise, need_raise)            # casi dentro del atleta: sin esperar
 		yaw += swing                                 # (la posición barre rápido hasta allí, abajo)
@@ -316,7 +307,7 @@ func _place_camera(dt: float) -> void:
 		_raise = rr[0]; _raise_vel = rr[1]
 		if swing != 0.0:
 			yaw += swing * (1.0 - exp(-4.0 * dt))    # se desliza hacia el hueco libre
-	var eff_pitch := clampf(pitch - _raise, -1.25, PITCH_MAX)
+	var eff_pitch := clampf(pitch - _raise, PITCH_FLOOR, PITCH_MAX)
 	# Nunca a ras de suelo: limita la inclinación para que la cámara quede por encima de los pies
 	var feet_y := player.global_position.y if player.state != PlayerController.State.AIR else minf(player.global_position.y, player.takeoff_y)
 	var room := (from.y - feet_y - GROUND_CLEAR) / maxf(_len, 0.5)

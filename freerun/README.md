@@ -16,6 +16,8 @@ Atajos: `godot --path freerun -- --mode=freerun` salta el menú (`tricking`, `wa
 
 ## Controles
 
+**Distancias de salto**: el salto de precisión (parado + SALTO + adelante) y el de longitud (en carrera + SALTO + adelante) recorren 3 m en llano ("10 pasos"), y buscan bordes donde caer hasta unos 3,3 m (precisión) y 3,75 m (longitud). Con una pared al lado o un obstáculo delante, el salto en carrera es el normal y conserva la velocidad (wall run, kong, subir). Los mortales no salen lanzados: al empezar un mortal la velocidad horizontal se limita a 2,8 m/s (un mortal adelante corriendo recorre ~3 m) y en el aire el joystick dirige pero no acelera.
+
 **Joystick de movimiento preciso**: tiene una pequeña zona muerta en el centro (un roce no mueve) y una curva progresiva. Poco inclinado = paso muy lento (desde 0,4 m/s) para colocarse centímetro a centímetro; a media inclinación anda, desde el 85 % corre y al tope esprinta. A baja velocidad arranca sin tirones y frena enseguida al soltar.
 
 **Móvil (iPhone / Android) — BOTONERA (por defecto)**: abajo a la derecha, **SALTO grande en el centro** y un **arco de 3/4 de círculo con 8 botones grandes por página y CAMBIAR**, que se puede girar. VAULT y AGARRAR van en una fila abajo, entre el joystick de movimiento y el joystick GIRO (no tapan al atleta). Páginas:
