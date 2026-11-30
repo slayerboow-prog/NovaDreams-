@@ -1695,14 +1695,9 @@ func _draw_menu_row(font: Font, s: float) -> void:
 
 ## Barra de habilidades (modo gestos): abajo, a lo ancho y centrada, con ‹ › para pasar de página.
 ## Cada botón es UN movimiento: [rótulo, tipo, valor, icono]
-const SKILL_BAR := [["", "free", "", ""], ["", "free", "", ""],
-	["SPIN FLIP", "pattern", "aerial_twist", "spin_flip"], ["VAULT", "vault", "", "vault"],
-	["DIVE ROLL", "roll", "", "dive_roll"], ["KONG", "pattern", "kong", "kong"],
-	["WALL FLIP", "pattern", "wall_flip", "wall_flip"], ["", "free", "", ""],
-	["RUEDA", "skill", "cartwheel", "cartwheel"], ["WEBSTER", "pattern", "webster", "webster"],
-	["GAINER", "pattern", "gainer", "gainer"], ["PASAVALLAS", "pattern", "speed", "speed"],
-	["KASH", "pattern", "kash", "kash"], ["WALL RUN", "pattern", "wall_run", "wall_run"],
-	["PALM FLIP", "pattern", "palm", "palm"], ["PRECISIÓN", "pattern", "precision", "precision"]]
+## Solo movimientos que no se pueden hacer de otra manera; el resto son huecos libres.
+const SKILL_BAR := [["DIVE ROLL", "roll", "", "dive_roll"], ["", "free", "", ""], ["", "free", "", ""], ["", "free", "", ""],
+	["", "free", "", ""], ["", "free", "", ""], ["", "free", "", ""], ["", "free", "", ""]]
 const SKILL_W := 96.0
 const SKILL_H := 74.0
 const SKILL_ARROW := 44.0

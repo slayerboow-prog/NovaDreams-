@@ -369,12 +369,15 @@ static func recognize_salto(screen: PackedVector2Array, radius: float, opts := {
 		var pre := rs64.slice(0, maxi(int(lp.start), 1) + 1)
 		var r := _loop_move(pre, int(lp.count), int(lp.dir))
 		if not r.is_empty():
+			if opts.get("arrows", false) and String(r.id) == "aerial_twist":
+				return {"id": "", "kind": "none", "ok": false, "reason": "aerial: botón AERIAL FLIP (y GIRO para el tirabuzón)"}
 			return _result(String(r.id), "pattern", 1.0, r, opts)
 		return {"id": "", "kind": "none", "ok": false, "reason": "círculos: van en el joystick morado (tirabuzones)"}
 	# 4. Plantillas
 	# Rodar ya no es un gesto (es automático al caer desde alto) y su forma es la del turn vault;
 	# el cat leap es un círculo solo (ver arriba)
-	return _match_templates(rs, abs_turn, opts, ["roll", "cat_leap"], [])
+	# Con las flechas de SALTO el aerial va en su botón: el arco dibujado no se reconoce
+	return _match_templates(rs, abs_turn, opts, ["roll", "cat_leap", "aerial"] if opts.get("arrows", false) else ["roll", "cat_leap"], [])
 
 ## Variación relativa de la distancia al centro (0 = círculo perfecto).
 static func _roundness(pts: PackedVector2Array) -> float:

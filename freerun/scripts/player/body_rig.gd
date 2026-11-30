@@ -1022,18 +1022,19 @@ func _gather_pose(kind: String, rs: float, ph: float) -> Dictionary:
 		"cork":
 			# Tirabuzón: piernas juntas y casi rectas (eje recto y rápido), brazos cerrados al pecho
 			# y la cabeza mirando por encima del hombro hacia el giro
-			return {"spine": Vector3(-0.08, 0, 0), "neck": Vector3(0.15, 0.45 * rs, 0),
-				"hip_l": Vector3(0.28, 0, 0.07), "hip_r": Vector3(0.3, 0, -0.07),
-				"knee_l": Vector3(-0.22, 0, 0), "knee_r": Vector3(-0.25, 0, 0),
+			return {"spine": Vector3(-0.12, 0, 0), "neck": Vector3(0.15, 0.45 * rs, 0),
+				"hip_l": Vector3(0.52, 0, 0.07), "hip_r": Vector3(0.58, 0, -0.07),
+				"knee_l": Vector3(-0.8, 0, 0), "knee_r": Vector3(-0.9, 0, 0),
 				"shoulder_l": Vector3(0.6, 0, 0.6), "shoulder_r": Vector3(0.6, 0, -0.6),
 				"elbow_l": Vector3(2.35, 0, 0), "elbow_r": Vector3(2.35, 0, 0)}
 		"twist":
 			# Mortal con tirabuzón: cuerpo largo para girar rápido sobre el eje largo, pero no
 			# rígido: cadera y rodillas un poco flexionadas (natural, y desde ahí agruparse otra
 			# vez es inmediato) y brazos cerrados al pecho
-			return {"spine": Vector3(-0.08, 0, 0), "neck": Vector3(0.1, 0, 0),
-				"hip_l": Vector3(0.38, 0, 0.03), "hip_r": Vector3(0.42, 0, -0.03),
-				"knee_l": Vector3(-0.55, 0, 0), "knee_r": Vector3(-0.6, 0, 0),
+			# (piernas algo flexionadas y escalonadas: nada de ir como una tabla)
+			return {"spine": Vector3(-0.12, 0, 0), "neck": Vector3(0.1, 0, 0),
+				"hip_l": Vector3(0.55, 0, 0.04), "hip_r": Vector3(0.72, 0, -0.04),
+				"knee_l": Vector3(-0.95, 0, 0), "knee_r": Vector3(-1.15, 0, 0),
 				"shoulder_l": Vector3(0.55, 0, 0.6), "shoulder_r": Vector3(0.55, 0, -0.6),
 				"elbow_l": Vector3(2.35, 0, 0), "elbow_r": Vector3(2.35, 0, 0)}
 		"kick":

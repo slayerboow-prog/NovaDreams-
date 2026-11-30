@@ -1788,13 +1788,15 @@ func t_cork_piru() -> void:
 				ck.pitch_at_twist = rad_to_deg(pg)
 			if tw > deg_to_rad(90.0) and tw < deg_to_rad(270.0):
 				ck.wrap = maxf(ck.wrap, rig.wrap_w)
-				ck.legs_gap = minf(ck.legs_gap, absf((rig.pose.hip_l as Vector3).x - (rig.pose.hip_r as Vector3).x) + absf((rig.pose.knee_l as Vector3).x))
+				ck.legs_gap = minf(ck.legs_gap, absf((rig.pose.hip_l as Vector3).x - (rig.pose.hip_r as Vector3).x))
+				ck["knee"] = absf((rig.pose.knee_l as Vector3).x)
 			if tr.all_settled() and (rig.pose.hip_l as Vector3).x > (rig.pose.hip_r as Vector3).x + 0.2:
 				ck.open_kick_first = true, 200,
 		func(): return _f > 20 and player.state == PlayerController.State.GROUND)
 	check("Cork quieto: carga y patada de la pierna de atrás antes de despegar (un solo apoyo)", ck.swing and ck.kick > 1.0, str(ck))
 	check("Cork quieto: primero se invierte y luego gira (tirabuzón a partir de ~60°)", ck.early_twist < 0.05 and ck.pitch_at_twist > 50.0, str(ck))
-	check("Cork quieto: gira con piernas juntas y brazos cerrados al pecho", ck.wrap > 0.6 and ck.legs_gap < 0.6, str(ck))
+	check("Cork quieto: gira con piernas juntas, algo flexionadas (no rectas como una tabla), y brazos cerrados al pecho",
+		ck.wrap > 0.6 and ck.legs_gap < 0.2 and float(ck.get("knee", 0.0)) > 0.35 and float(ck.get("knee", 0.0)) < 1.4, str(ck))
 	check("Cork quieto: abre bajando primero la pierna de patada y recibe limpio", ck.open_kick_first and "Cork" in moves and landings[-1].quality in ["perfect", "clean"],
 		"%s %s %s" % [ck, moves, landings.map(func(l): return l.quality)])
 	# Cork desde una altura: cayendo del borde, CORK empieza el cork en ese punto
@@ -2031,6 +2033,8 @@ func t_one_foot_replay_cameras() -> void:
 	var live := player.global_position
 	var rp: Replay = game.replay
 	var started := rp.start()
+	# (salta a los últimos 2,5 s grabados, donde está el mortal: no depende de las pruebas anteriores)
+	rp.seek(maxf(0.0, (rp.duration() - 2.5) / maxf(rp.duration(), 0.01)))
 	var ys := []
 	for k in 50:
 		await get_tree().process_frame
@@ -2342,6 +2346,7 @@ func t_gesture_patterns() -> void:
 	check("Joystick morado a la izquierda del dorado y a su misma altura (diseño de referencia)", absf(rc.y - jc.y) < 60.0 and rc.x < jc.x, "%s %s" % [rc, jc])
 	for tc in [["cork", "Cork"], ["webster", "Webster"], ["aerial", "Aerial"]]:
 		await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
+		moves.clear()
 		touch.air_mode = false
 		jc = touch._jump_center(); jr = touch._jump_radius()
 		_draw_on(touch, 7, _gpts(tc[0], jc, jr * 0.9))
@@ -2349,7 +2354,11 @@ func t_gesture_patterns() -> void:
 			await get_tree().physics_frame
 			if k > 30 and player.state == PlayerController.State.GROUND and not moves.is_empty():
 				break
-		check("Táctil: dibujar %s en el joystick dorado = %s" % [tc[0].to_upper(), tc[1]], tc[1] in moves or (tc[1] == "Webster" and "Frontflip" in moves), str(moves))
+		if tc[0] == "aerial":
+			# El aerial va en su botón AERIAL FLIP: el arco dibujado ya no lo hace (no se repite)
+			check("Táctil: el arco dibujado ya no hace el aerial (va solo en su botón)", not ("Aerial" in moves), str(moves))
+		else:
+			check("Táctil: dibujar %s en el joystick dorado = %s" % [tc[0].to_upper(), tc[1]], tc[1] in moves or (tc[1] == "Webster" and "Frontflip" in moves), str(moves))
 	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
 	rc = touch._rot_center()
 	_draw_on(touch, 8, _circle_pts(rc + Vector2(0, -20), 45, 1.08, 1))
