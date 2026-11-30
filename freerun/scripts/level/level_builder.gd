@@ -271,6 +271,17 @@ func _dressing() -> void:
 		crown.material_override = mat(Color(0.25, 0.5, 0.28))
 		crown.position = p + Vector3(0, 2.8, 0)
 		root.add_child(crown)
+		# La copa frena a la cámara (capa 2) para que no se meta dentro; el atleta no choca con ella
+		var cb := StaticBody3D.new()
+		cb.collision_layer = 2
+		cb.collision_mask = 0
+		var cs := CollisionShape3D.new()
+		var sp := SphereShape3D.new()
+		sp.radius = 1.3
+		cs.shape = sp
+		cb.add_child(cs)
+		cb.position = crown.position
+		root.add_child(cb)
 
 
 # ------------------------------------------------------------------ parque
