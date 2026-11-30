@@ -370,6 +370,11 @@ func _physics_process(dt: float) -> void:
 		State.SKILL: _state_skill(dt)
 	_update_context_hint()
 	if tricks.active and not _trick_was_active and state == State.AIR:
+		if air_kind in ["run", "stand"] and not buoy_air and not buoy_aimed and tricks.air_time < 0.4:
+			# Un mortal convierte la carrera en giro y altura: no sale lanzado hacia delante
+			var hvf := horizontal_velocity().limit_length(FLIP_HS)
+			velocity.x = hvf.x
+			velocity.z = hvf.z
 		if perfect_ready > 0 and tricks.air_time < 0.3:
 			_apply_perfect_bonus(perfect_ready)
 		perfect_ready = 0
@@ -593,7 +598,7 @@ func _takeoff(kind: String) -> void:
 			return
 		# En carrera = salto de longitud (el Dive Kong va en el joystick GIRO: diagonal arriba; con
 		# el gesto de precisión, salto normal clavando la recepción)
-		if speed() >= t.run_speed * 0.8 and precision_t <= 0.0 and dive_q <= 0.0:
+		if speed() >= t.run_speed * 0.8 and precision_t <= 0.0 and dive_q <= 0.0 and not _jump_needs_speed():
 			_long_jump()
 			return
 	dive_q = 0.0
@@ -708,7 +713,9 @@ func _do_jump(kind: String, link := {}) -> void:
 	move_and_slide()
 
 const PRECISION_VY := 6.4               # salto de precisión: arco más bajo que un salto normal
-const PRECISION_FLAT := 1.8             # sin borde delante: distancia de un salto de precisión
+const JUMP_DIST := 3.0                  # precisión y longitud: "10 pasos" (pies de punta a talón)
+const PRECISION_FLAT := JUMP_DIST       # sin borde delante: distancia de un salto de precisión
+const FLIP_HS := 2.8                    # velocidad horizontal máxima al hacer un mortal (no sale volando hacia delante)
 const PRECISION_MAX_HS := 6.0
 var jump_target := Vector3.INF          # borde donde caer (salto de precisión / longitud)
 var jump_hs := 0.0                      # velocidad horizontal del salto de precisión / longitud
@@ -736,11 +743,19 @@ func _ballistic(dist: float, dy: float, vy: float, g_override := 0.0) -> Array:
 ## recepción clavada. Si delante hay un borde al alcance, el salto va justo a ese borde.
 func _precision_jump() -> void:
 	var dir := ObstacleSensor.flat(facing).normalized()
-	var edge := _buoy_target(dir, 0.6, 4.2)
+	var edge := _buoy_target(dir, 0.6, 6.0)
 	if edge.is_empty():
-		edge = sensor.find_landing_edge(global_position, dir, 0.7, 3.8, 1.25, 2.6)
+		edge = sensor.find_landing_edge(global_position, dir, 0.7, JUMP_DIST * 1.1, 1.25, 2.6)
 	if edge.has("blocked"):
 		edge = {}
+	if edge.is_empty():
+		# Delante hay un muro donde no se puede caer (demasiado alto): salto normal, para poder
+		# agarrarse al borde o trepar, en vez de estamparse contra él
+		for h in [0.5, 1.2]:
+			var fr: Vector3 = global_position + Vector3.UP * float(h)
+			if not sensor.ray(fr, fr + dir * (PRECISION_FLAT + 0.5)).is_empty():
+				_do_jump("stand")
+				return
 	var dist := PRECISION_FLAT
 	var dy := 0.0
 	jump_target = Vector3.INF
@@ -811,15 +826,32 @@ func _buoy_target(dir: Vector3, dmin: float, dmax: float) -> Dictionary:
 
 ## Salto de longitud (en carrera + SALTO + joystick adelante): despega a un pie, pedalea en el
 ## aire y cae con los dos pies. Si hay un borde al alcance de la trayectoria, ajusta para caer en él.
+## Salto en carrera que debe conservar la velocidad (no es una longitudinal de 3 m): hay una pared
+## al lado (wall run) o un obstáculo / pared delante (kong, dive kong, subir) al alcance del salto.
+func _jump_needs_speed() -> bool:
+	var dir := ObstacleSensor.flat(horizontal_velocity()).normalized()
+	if dir == Vector3.ZERO:
+		return false
+	for k in [0.0, 1.5, 3.0]:                  # al lado ahora o en los próximos metros (wall run)
+		for side in [1.0, -1.0]:
+			if not sensor.probe_side_wall(global_position + dir * float(k), dir, side, 1.4).is_empty():
+				return true
+	for h in [0.5, 1.2]:
+		var from: Vector3 = global_position + Vector3.UP * float(h)
+		if not sensor.ray(from, from + dir * 4.5).is_empty():
+			return true
+	return false
+
 func _long_jump() -> void:
 	var hv := horizontal_velocity()
 	var spd := hv.length()
 	var dir := hv / spd if spd > 0.5 else ObstacleSensor.flat(facing).normalized()
 	var vy := t.jump_velocity * 0.92 + spd * t.jump_speed_bonus
-	var hs := minf(spd * 1.1 + 0.8, t.sprint_speed * 1.3)
-	var natural := hs * (2.0 * vy / t.gravity)          # distancia en llano
+	# Distancia en llano fija ("10 pasos"); la velocidad horizontal sale de ella
+	var natural := JUMP_DIST
+	var hs := natural / (2.0 * vy / t.gravity)
 	jump_target = Vector3.INF
-	var edge := _buoy_target(dir, natural * 0.35, natural * 1.5)
+	var edge := _buoy_target(dir, 1.0, 9.5)
 	var on_buoy := not edge.is_empty()
 	if not on_buoy:
 		edge = sensor.find_landing_edge(global_position, dir, natural * 0.5, natural * 1.25, 1.25, 3.5)
@@ -920,6 +952,8 @@ func _state_air(dt: float) -> void:
 		# el joystick lleva el cuerpo hacia donde apuntas (adelante, atrás o a un lado) para caer
 		# con precisión encima de otro muro
 		var max_s := maxf(hv.length(), t.run_speed)
+		if tricks.active and air_kind in ["run", "stand"] and not buoy_air:
+			max_s = maxf(hv.length(), FLIP_HS)         # en un mortal el joystick dirige, no acelera
 		if air_kind in ["precision", "long"] or buoy_aimed:
 			max_s = maxf(jump_hs * 1.05, 1.5)       # dirige o frena, pero no acelera: el borde calculado vale
 		var acc := t.air_accel * (1.35 if tricks.active or air_kind in ["precision", "long"] else 1.0)
