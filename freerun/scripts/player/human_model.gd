@@ -5,6 +5,11 @@ extends Node3D
 ## BodyRig, así que usa exactamente las mismas animaciones, IK y físicas que el cuerpo procedural.
 
 const MODEL := "res://assets/characters/athlete.glb"
+## Mapas de la piel (tools/athlete/aaa_textures.py): poros y microrelieve, y brillo de la piel
+const SKIN_NORMAL := "res://assets/characters/athlete_skin_normal.jpg"
+const SKIN_ROUGH := "res://assets/characters/athlete_skin_rough.jpg"
+## Capa de render del atleta: además de la del mundo, la de sus luces propias (relleno y contraluz)
+const CHAR_LAYER := 1 << 9
 ## articulación del BodyRig -> huesos del modelo que la siguen (el resto conserva su pose de reposo)
 const MAP := {
 	"pelvis": ["pelvis"], "spine": ["spine_01", "spine_02", "spine_03"], "neck": ["neck_01", "head"],
@@ -44,7 +49,10 @@ func build(joints: Dictionary) -> bool:
 		inst.scale = Vector3.ONE * (rig_hip / hip_y)
 	for mi in inst.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		(mi as MeshInstance3D).layers |= CHAR_LAYER
 		_tune_materials(mi as MeshInstance3D)
+	if rig_enabled:
+		_build_light_rig()
 	# Calibración en reposo: base del hueso = base de la articulación * C
 	for jn in MAP.keys():
 		var j: Node3D = joints[jn]
@@ -75,20 +83,34 @@ func _tune_materials(mi: MeshInstance3D) -> void:
 		var m := src.duplicate() as StandardMaterial3D
 		var nm := String(src.resource_name).to_lower()
 		if nm.ends_with("body"):
+			# Piel: poros y microrelieve, brillo algo mayor en frente, nariz y pómulos, y un borde
+			# cálido a contraluz (como la luz que atraviesa la piel en orejas y bordes)
 			m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-			m.roughness = 0.6
-			m.metallic_specular = 0.3
+			m.roughness = 1.0
+			m.metallic_specular = 0.42
+			if ResourceLoader.exists(SKIN_ROUGH):
+				m.roughness_texture = load(SKIN_ROUGH)
+				m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+			if ResourceLoader.exists(SKIN_NORMAL):
+				m.normal_enabled = true
+				m.normal_texture = load(SKIN_NORMAL)
+				m.normal_scale = 0.55
+			m.rim_enabled = true
+			m.rim = 0.22
+			m.rim_tint = 0.75
 		elif nm.contains("suit"):
 			m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-			m.roughness = 0.9
-			m.metallic_specular = 0.25
-			# La textura es negro absoluto (silueta plana); una tela negra real refleja algo de luz
-			# y se le ven los pliegues: ~8 veces más clara (la franja y la estrella siguen blancas)
-			m.albedo_color = Color(2.4, 2.4, 2.45)
-			m.normal_scale = 1.4
+			# Tela gris antracita con su trama y sus pliegues (mapa de normales) y un brillo suave de
+			# tejido en los bordes; la franja y la estrella, blancas
+			m.roughness = 0.86
+			m.metallic_specular = 0.3
+			m.albedo_color = Color(1.0, 1.0, 1.0)
+			if m.normal_texture != null:
+				m.normal_enabled = true
+				m.normal_scale = 0.8
 			m.rim_enabled = true
-			m.rim = 0.35
-			m.rim_tint = 0.2
+			m.rim = 0.4
+			m.rim_tint = 0.25
 		elif nm.contains("shoe"):
 			m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 			m.roughness = 0.58
@@ -109,6 +131,46 @@ func _tune_materials(mi: MeshInstance3D) -> void:
 			m.roughness = 0.15
 			m.metallic_specular = 0.7
 		mi.set_surface_override_material(i, m)
+
+## Luces del atleta (como en los juegos AAA): un relleno suave desde el lado de la cámara y un
+## contraluz frío desde detrás que recorta la silueta; solo iluminan al atleta (capa CHAR_LAYER),
+## sin sombras. Siguen a la cámara para que el atleta tenga volumen también en la sombra.
+## (Luces puntuales: en el renderizador de móvil/web las direccionales no respetan la capa.)
+static var rig_enabled := true
+var _fill: OmniLight3D
+var _rim: OmniLight3D
+
+func _mk_light(energy: float, col: Color, rng: float, spec: float) -> OmniLight3D:
+	var l := OmniLight3D.new()
+	l.light_energy = energy
+	l.light_color = col
+	l.omni_range = rng
+	l.omni_attenuation = 0.6
+	l.light_cull_mask = CHAR_LAYER
+	l.shadow_enabled = false
+	l.light_specular = spec
+	add_child(l)
+	return l
+
+func _build_light_rig() -> void:
+	_fill = _mk_light(0.55, Color(1.0, 0.95, 0.88), 4.0, 0.25)
+	_rim = _mk_light(2.6, Color(0.8, 0.88, 1.0), 3.2, 1.0)
+
+func _process(_dt: float) -> void:
+	if _fill == null:
+		return
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var c := global_position + Vector3.UP * 0.95
+	var to_cam := cam.global_position - c
+	to_cam.y = 0.0
+	to_cam = to_cam.normalized() if to_cam.length() > 0.01 else Vector3.BACK
+	var side := to_cam.cross(Vector3.UP)
+	# Relleno: entre el atleta y la cámara, algo a un lado y por encima
+	_fill.global_position = c + to_cam * 1.6 + side * 0.9 + Vector3.UP * 0.8
+	# Contraluz: detrás del atleta (visto desde la cámara), alto y al otro lado
+	_rim.global_position = c - to_cam * 1.1 - side * 0.7 + Vector3.UP * 0.9
 
 const FINGERS := ["index", "middle", "ring", "pinky"]
 var _finger_bones := []    # [hueso, rotación de reposo, curva]

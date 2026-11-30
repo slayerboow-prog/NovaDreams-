@@ -2,13 +2,13 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c6n7oq20q0dk5"
+uid="uid://towlt7yhsukq"
 path="res://.godot/imported/athlete_suit_diffuse.png-cfda52358c9c1478cf9e5b66d6dcfbcf.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "dae919b96bc0a7eb68bd7e0635420fe7"
+"md5": "8fe66379a53d13e1ed45c53d800e9e68"
 }
 
 [deps]
@@ -18,9 +18,9 @@ dest_files=["res://.godot/imported/athlete_suit_diffuse.png-cfda52358c9c1478cf9e
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
