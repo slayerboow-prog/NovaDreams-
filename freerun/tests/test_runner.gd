@@ -119,6 +119,8 @@ func _run_all() -> void:
 	await t_one_foot_replay_cameras()
 	await t_twist_layout_tuck()
 	await t_chutada()
+	await t_salto_arrows()
+	await t_gesture_layout()
 	await t_double_presses()
 	await t_parkour_move_stick()
 	await t_vault_gestures()
@@ -133,6 +135,8 @@ func _run_all() -> void:
 	await t_perfect_bonus()
 	await t_kong_gainer_plancha()
 	await t_gym()
+	await t_air_twist_control()
+	await t_hang_no_clip()
 	await t_mocap_backflip()
 	await t_landing_feel()
 	await t_new_tricks()
@@ -2332,7 +2336,7 @@ func t_gesture_patterns() -> void:
 	var jc := touch._jump_center()
 	var jr := touch._jump_radius()
 	var rc := touch._rot_center()
-	check("Joystick morado algo más arriba que el dorado (y a su izquierda)", rc.y < jc.y and rc.x < jc.x, "%s %s" % [rc, jc])
+	check("Joystick morado a la izquierda del dorado y a su misma altura (diseño de referencia)", absf(rc.y - jc.y) < 60.0 and rc.x < jc.x, "%s %s" % [rc, jc])
 	for tc in [["cork", "Cork"], ["webster", "Webster"], ["aerial", "Aerial"]]:
 		await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
 		touch.air_mode = false
@@ -2385,7 +2389,7 @@ func t_gesture_patterns() -> void:
 	var fr2 := touch.collect()
 	check("Un dedo que empieza en un joystick no activa otro", fr2.flick == Vector2.ZERO and fr2.pattern.is_empty() and not fr2.jump_pressed, "flick %s %s" % [fr2.flick, fr2.pattern])
 	# Salto de precisión: línea corta hacia arriba y un toque
-	_draw_on(touch, 2, [jc, jc + Vector2(0, -26), jc + Vector2(0, -52)])
+	_draw_on(touch, 2, [jc, jc + Vector2(0, -jr * 0.27), jc + Vector2(0, -jr * 0.55)])
 	touch._time += 0.1
 	_draw_on(touch, 2, [jc])
 	var fr3 := touch.collect()
@@ -2586,7 +2590,8 @@ func t_chutada() -> void:
 		await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
 		moves.clear(); landings.clear()
 		touch.air_mode = false
-		await _draw_on(touch, 16, _gpts("chutada", touch._jump_center(), touch._jump_radius() * 0.9))
+		# (en el modo gestos la diagonal ↗ es la flecha BACK FLIP: la chutada sale como patrón)
+		touch._salto_execute(GestureRecognizer._result("chutada", "pattern", 1.0, {"side": 1}, {}), {})
 		var st := {"stage": 0, "tw": 0.0, "style": ""}
 		var te := InputEventScreenTouch.new(); te.index = 12
 		for k in 300:
@@ -2618,6 +2623,140 @@ func t_chutada() -> void:
 	game.router.scripted = _drive
 
 
+## Flechas de SALTO (modo gestos): una línea recta desde SALTO hacia cada flecha, y el botón de
+## esa flecha, hacen su truco con el salto completo y caen limpios.
+func t_salto_arrows() -> void:
+	var touch: TouchControls = game.ui.touch
+	var old_mode := Settings.trick_controls
+	Settings.trick_controls = 5
+	Settings.force_touch_ui = true
+	touch.visible = true
+	touch.size = Vector2(1542, 720)
+	game.router.scripted = Callable()
+	var expect := {"back": "Backflip", "front": "Frontflip", "side": "Sideflip", "full": "Piru",
+		"double_back": "Double Backflip", "cork": "Cork", "roundoff": "Round-off", "aerial": "Aerial"}
+	for how in ["line", "button"]:
+		for i in TouchControls.FLIP_BTNS.size():
+			var id := TouchControls.arrow_id(i)
+			if how == "button" and TouchControls.FLIP_BTNS[i][1] is int:
+				continue                         # los botones de mortal se prueban en t_double_presses
+			await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
+			moves.clear(); landings.clear()
+			touch.air_mode = false
+			var jc := touch._jump_center()
+			if how == "line":
+				var dir := (touch.flip_button_center(i) - jc).normalized()
+				var pts := []
+				for k in 12:
+					pts.append(jc + dir * touch._jump_radius() * 0.9 * float(k) / 11.0)
+				await _draw_on(touch, 16, pts)
+			else:
+				var e := InputEventScreenTouch.new(); e.index = 16; e.position = touch.flip_button_center(i); e.pressed = true
+				touch._on_touch(e)
+				e.pressed = false; touch._on_touch(e)
+			var styles := []
+			for k in 320:
+				await get_tree().physics_frame
+				if player.state == PlayerController.State.AIR and not (player.tricks.style in styles):
+					styles.append(player.tricks.style)
+				if k > 30 and player.state == PlayerController.State.GROUND and not moves.is_empty() and player.state_time > 0.2:
+					break
+			var bname := String(TouchControls.FLIP_BTNS[i][0]).replace("\n", " ")
+			if TouchControls.FLIP_BTNS[i][1] is int:
+				# Mortales básicos: solo en su botón; la línea hacia su flecha no hace nada
+				check("Línea hacia %s: no hace el mortal (va solo en su botón)" % bname, moves.is_empty() and styles.is_empty(), "%s %s" % [moves, styles])
+				continue
+			var name_ok := moves.any(func(m): return String(m).containsn(String(expect[id])))
+			var clean: bool = id == "roundoff" or (landings.size() > 0 and landings[-1].quality in ["perfect", "clean"])
+			check("Flecha de SALTO %s (%s) = %s y cae limpio" % [bname, "línea" if how == "line" else "botón", expect[id]],
+				name_ok and clean, "%s %s %s" % [moves, landings.map(func(l): return l.quality), styles])
+	touch.air_mode = false
+	Settings.trick_controls = old_mode
+	game.router.scripted = _drive
+
+
+## Diseño del modo gestos (imagen de referencia): menú redondo arriba, MULTI y AGARRAR a la
+## derecha, 8 trucos alrededor de SALTO y barra de habilidades abajo; nada se solapa ni se sale y
+## cada botón responde. SUPER JUMP salta claramente más alto que SALTO.
+func t_gesture_layout() -> void:
+	var touch: TouchControls = game.ui.touch
+	var old_mode := Settings.trick_controls
+	Settings.trick_controls = 5
+	Settings.force_touch_ui = true
+	touch.visible = true
+	var problems := []
+	for sz in [Vector2(1280, 720), Vector2(1560, 720)]:
+		touch.size = sz
+		var s := touch._s()
+		var items := []          # [nombre, centro, radio]
+		items.append(["joy", touch._joy_idle(), TouchControls.JOY_R * s])
+		items.append(["giro", touch._rot_center(), touch._rot_radius()])
+		items.append(["salto", touch._jump_center(), touch._jump_radius()])
+		items.append(["agarrar", touch._grab_center(), TouchControls.PARK_R * s * 0.86])
+		items.append(["multi", touch.multi_center(), 35.0 * s])
+		items.append(["unpie", touch.one_foot_center(), TouchControls.FLIP_R * s])
+		for i in TouchControls.FLIP_BTNS.size():
+			items.append(["truco%d" % i, touch.flip_button_center(i), TouchControls.FLIP_R * s])
+		for i in TouchControls.MENU_BTNS.size():
+			items.append(["menu%d" % i, touch.menu_button_center(i), TouchControls.MENU_R * s])
+		for i in TouchControls.TOP_BTNS.size():
+			items.append(["top%d" % i, touch.top_button_center(i), TouchControls.TOP_R * s])
+		for k in touch.skill_bar_count():
+			items.append(["barra%d" % k, touch.skill_chip_center(k), TouchControls.SKILL_H * 0.5 * s])
+		for a in items:
+			var c: Vector2 = a[1]
+			if c.x - a[2] < -2 or c.y - a[2] < -2 or c.x + a[2] > sz.x + 2 or c.y + a[2] > sz.y + 2:
+				problems.append("%s fuera en %s" % [a[0], sz])
+		for i in items.size():
+			for j in range(i + 1, items.size()):
+				if String(items[i][0]).begins_with("barra") and String(items[j][0]).begins_with("barra"):
+					continue
+				if (items[i][1] as Vector2).distance_to(items[j][1]) < float(items[i][2]) + float(items[j][2]):
+					problems.append("%s/%s se solapan en %s" % [items[i][0], items[j][0], sz])
+		for i in TouchControls.MENU_BTNS.size():
+			if touch.menu_button_at(touch.menu_button_center(i)) != i:
+				problems.append("menú %d no responde" % i)
+		if touch.top_button_at(touch.multi_center()) != TouchControls.TOP_BTNS.size():
+			problems.append("MULTI no responde")
+	touch.size = Vector2(1280, 720)
+	check("Modo gestos: diseño de referencia sin solapes ni botones fuera (16:9 y iPhone)", problems.is_empty(), str(problems))
+	# La barra: ‹ › recorren todas las habilidades y cada hueco es su botón
+	touch.skill_page = 0
+	var seen := {}
+	for pg in touch.skill_pages():
+		for k in touch.skill_bar_count():
+			var hit := touch.skill_bar_at(touch.skill_chip_center(k))
+			if hit.has("chip"):
+				seen[int(hit.chip)] = true
+		var e := InputEventScreenTouch.new(); e.index = 9; e.position = touch.skill_arrow_center(1); e.pressed = true
+		touch._on_touch(e); e.pressed = false; touch._on_touch(e)
+	check("Barra de habilidades: con ‹ › se llega a las %d habilidades y vuelve al principio" % TouchControls.SKILL_BAR.size(),
+		seen.size() == TouchControls.SKILL_BAR.size() and touch.skill_page == 0, "%d vistas, página %d" % [seen.size(), touch.skill_page])
+	# SUPER JUMP contra SALTO normal (altura máxima del salto en el sitio)
+	game.router.scripted = Callable()
+	var peaks := []
+	for which in ["salto", "super"]:
+		await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
+		moves.clear(); landings.clear()
+		touch.air_mode = false
+		touch.skill_page = 0
+		var y0 := player.global_position.y
+		var e := InputEventScreenTouch.new(); e.index = 9
+		e.position = touch._jump_center() if which == "salto" else touch.skill_chip_center(TouchControls.SKILL_BAR.map(func(b): return b[2]).find("super_jump"))
+		e.pressed = true; touch._on_touch(e); e.pressed = false; touch._on_touch(e)
+		var top := y0
+		for k in 200:
+			await get_tree().physics_frame
+			top = maxf(top, player.global_position.y)
+			if k > 20 and player.state == PlayerController.State.GROUND:
+				break
+		peaks.append(top - y0)
+	check("SUPER JUMP salta claramente más alto que SALTO (%.2f m frente a %.2f m)" % [peaks[1], peaks[0]], peaks[1] > peaks[0] + 0.4, str(peaks))
+	touch.air_mode = false
+	Settings.trick_controls = old_mode
+	game.router.scripted = _drive
+
+
 ## Dobles con los botones: cada pulsación más en el aire (en cualquier momento) = una vuelta más
 ## y sigue agrupado; mantener el botón = agrupado todo el rato que permita la altura.
 func t_double_presses() -> void:
@@ -2638,20 +2777,21 @@ func t_double_presses() -> void:
 	# Mantener desde el suelo: las vueltas que quepan a un ritmo que se aprecia (una); desde una
 	# altura, más (doble)
 	var expect := {"dos_rapido": "Double Backflip", "dos_tarde": "Double Backflip", "mantener": "Backflip",
-		"mantener_alto": "Double Backflip", "mantener_soltar_pronto": "Backflip"}
+		"mantener_alto": "Double Backflip", "mantener_soltar_pronto": "Backflip", "mantener_alto_soltar": "Backflip"}
 	var label := {"dos_rapido": "dos pulsaciones seguidas", "dos_tarde": "la 2.ª pasada media vuelta",
 		"mantener": "botón mantenido desde el suelo", "mantener_alto": "botón mantenido desde 9 m",
-		"mantener_soltar_pronto": "mantener y soltar pronto"}
+		"mantener_soltar_pronto": "mantener y soltar pronto",
+		"mantener_alto_soltar": "mantenido desde 9 m y soltado tras la 1.ª vuelta"}
 	for cs in expect.keys():
 		await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
 		moves.clear(); landings.clear()
-		if cs == "mantener_alto":
+		if String(cs).begins_with("mantener_alto"):
 			player.global_position.y = 9.0
 			player.velocity = Vector3(0, 6, 0)
 			player._enter_air("stand")
 		else:
 			hold_jump.call(0.3)
-		var st := {"stage": 0, "maxp": 0.0}
+		var st := {"stage": 0, "maxp": 0.0, "rel_k": -1, "tuck_after": 1.0}
 		for k in 300:
 			await get_tree().physics_frame
 			st.maxp = maxf(st.maxp, absf(player.tricks.total_pitch))
@@ -2667,12 +2807,19 @@ func t_double_presses() -> void:
 					press.call(0, true); press.call(0, false); st.stage = 2
 				elif cs == "mantener_soltar_pronto" and at > 0.15:
 					press.call(0, false); st.stage = 2
+				elif cs == "mantener_alto_soltar" and absf(player.tricks.total_pitch) > TAU * 0.8:
+					press.call(0, false); st.stage = 2; st.rel_k = k
+			if st.rel_k >= 0 and k == st.rel_k + 9:
+				st.tuck_after = player.tricks.tuck_amount
 			if player.state == PlayerController.State.GROUND and k > 10:
 				break
 		press.call(0, false)
 		var clean: bool = landings.size() > 0 and landings[-1].quality in ["perfect", "clean"]
-		check("Botón ATRÁS, %s = %s (%d°)" % [label[cs], expect[cs], rad_to_deg(st.maxp)], expect[cs] in moves and clean,
-			"%s %s" % [moves, landings.map(func(l): return l.quality)])
+		var ok_cs: bool = expect[cs] in moves and clean
+		if cs == "mantener_alto_soltar":
+			ok_cs = ok_cs and not ("Double Backflip" in moves) and st.tuck_after < 0.45   # se abre al soltar
+		check("Botón ATRÁS, %s = %s (%d°)" % [label[cs], expect[cs], rad_to_deg(st.maxp)], ok_cs,
+			"%s %s agrupado tras soltar %.2f" % [moves, landings.map(func(l): return l.quality), st.tuck_after])
 	Settings.trick_controls = old_mode
 	game.router.scripted = _drive
 
@@ -3281,6 +3428,130 @@ func t_precise_move() -> void:
 		TouchControls.joy_shape(Vector2(0, 0.08)) == Vector2.ZERO and TouchControls.joy_shape(Vector2(0, 1.0)).y > 0.99
 		and TouchControls.joy_shape(Vector2(0, 0.3)).y < 0.3, "")
 
+## GIRO AÉREO ANALÓGICO (joystick morado): las 10 pruebas pedidas. Mismo motor que el juego.
+func _twist_flight(flick: Vector2, twist_of: Callable, extra := Callable()) -> Dictionary:
+	await place(Vector3(-35, 0.02, 30), Vector3.FORWARD)
+	var st := {"rates": [], "totals": [], "land_rate": 0.0}
+	await run(func(i, f):
+		i.jump_pressed = f == 0; i.flick = flick if f == 0 else Vector2.ZERO; i.jump_held = true
+		i.stick_twist = true
+		var tw: Array = twist_of.call(f)
+		i.twist = float(tw[0]); i.twist_held = bool(tw[1])
+		if extra.is_valid():
+			extra.call(i, f)
+		if player.state == PlayerController.State.AIR:
+			st.rates.append(float(player.tricks.rate.get("twist", 0.0)))
+			st.totals.append(float(player.tricks.total.get("twist", 0.0)))
+			st.land_rate = float(player.tricks.rate.get("twist", 0.0)), 240,
+		func(): return _f > 20 and player.state == PlayerController.State.GROUND)
+	st["moves"] = moves.duplicate()
+	st["q"] = landings.map(func(l): return l.quality)
+	return st
+
+func t_air_twist_control() -> void:
+	var old_mode := Settings.trick_controls
+	Settings.trick_controls = 0
+	var ok_land := func(r: Dictionary) -> bool: return r.q.size() > 0 and r.q[-1] != "crash"
+	# 1-2. Front flip con giro horario y antihorario
+	var cw := await _twist_flight(Vector2(0, 1), func(f): return [1.0, true] if f > 4 and f < 40 else [0.0, false])
+	var ccw := await _twist_flight(Vector2(0, 1), func(f): return [-1.0, true] if f > 4 and f < 40 else [0.0, false])
+	check("Giro aéreo 1: Front Flip + derecha = giro horario (%s %s)" % [cw.moves, cw.q], cw.rates.max() > 10.0 and cw.rates.min() >= -0.01 and ok_land.call(cw), "")
+	check("Giro aéreo 2: Front Flip + izquierda = giro antihorario (%s %s)" % [ccw.moves, ccw.q], ccw.rates.min() < -10.0 and ccw.rates.max() <= 0.01 and ok_land.call(ccw), "")
+	# 3. Inversión a mitad del mortal
+	var inv := await _twist_flight(Vector2(0, 1), func(f): return [1.0 if f < 24 else -1.0, true] if f > 4 else [0.0, false])
+	var flip_at := -1
+	for k in range(1, inv.rates.size()):
+		if inv.rates[k - 1] > 0.0 and inv.rates[k] <= 0.0:
+			flip_at = k
+	check("Giro aéreo 3: inversión a mitad del mortal, inmediata (cambia en %d fotogramas) y aterriza (%s)" % [flip_at - 20, inv.q],
+		flip_at > 0 and flip_at - 20 <= 12 and inv.rates.min() < -8.0 and ok_land.call(inv), "")
+	# 4. Doble mortal con giro
+	var dbl := await _twist_flight(Vector2(0, -1), func(f): return [0.7, true] if f > 6 and f < 30 else [0.0, false],
+		func(i, f): i.double_flip = f == 0)
+	check("Giro aéreo 4: doble mortal combinando giro (%s %s)" % [dbl.moves, dbl.q], dbl.rates.max() > 6.0 and ok_land.call(dbl), "")
+	# 5. Corkscrew con cambios de dirección
+	# (el cork desde parado carga la patada en el suelo: el cambio de sentido va por tiempo de vuelo)
+	var crk := await _twist_flight(Vector2.ZERO, func(f):
+			if player.state != PlayerController.State.AIR:
+				return [0.0, false]
+			var at: float = player.tricks.air_time
+			return [1.0 if at < 0.3 else -1.0, true] if at < 0.7 else [0.0, false],
+		func(i, f): i.cork_request = f == 0)
+	check("Giro aéreo 5: corkscrew con cambios de dirección (%s %s)" % [crk.moves, crk.q], crk.rates.max() > 4.0 and crk.rates.min() < -4.0 and ok_land.call(crk), "")
+	# 6. Frenado antes del aterrizaje: dedo en el centro frena más rápido que soltar
+	var brk := await _twist_flight(Vector2(0, 1), func(f): return [1.0, true] if f > 4 and f < 26 else ([0.0, true] if f >= 26 else [0.0, false]))
+	var rel := await _twist_flight(Vector2(0, 1), func(f): return [1.0, true] if f > 4 and f < 26 else [0.0, false])
+	var stop_b := -1
+	var stop_r := -1
+	for k in range(22, brk.rates.size()):
+		if stop_b < 0 and absf(brk.rates[k]) < 0.5: stop_b = k
+	for k in range(22, rel.rates.size()):
+		if stop_r < 0 and absf(rel.rates[k]) < 0.5: stop_r = k
+	check("Giro aéreo 6: frenado antes de aterrizar (centro frena en %d fotogramas, soltar en %d) y para (%.2f rad/s al caer)" % [stop_b - 22, stop_r - 22, brk.land_rate],
+		stop_b > 0 and stop_r > 0 and stop_b < stop_r and absf(brk.land_rate) < 0.5 and ok_land.call(brk), "")
+	# 8. Soltar el joystick en vuelo: inercia natural (no se corta de golpe ni se encaja a la fuerza)
+	var rel_i := 0
+	for k in range(1, rel.rates.size()):
+		if rel_i == 0 and rel.rates[k] < rel.rates[k - 1] - 0.01 and rel.rates[k - 1] > 10.0:
+			rel_i = k
+	var r3: float = rel.rates[min(rel_i + 3, rel.rates.size() - 1)]
+	var step0: float = rel.rates[rel_i - 1] - rel.rates[rel_i] if rel_i > 0 else 99.0
+	check("Giro aéreo 8: al soltar decelera con inercia y sin saltos (3 fotogramas después aún %.1f rad/s; primer paso %.2f)" % [r3, step0],
+		r3 > 7.0 and step0 < 1.8, "")
+	# 9. Cambios rápidos de dirección sin bloqueos
+	var zig := await _twist_flight(Vector2(0, -1), func(f): return [1.0 if (f / 8) % 2 == 0 else -1.0, true] if f > 4 and f < 52 else [0.0, false])
+	var flips := 0
+	for k in range(1, zig.rates.size()):
+		if signf(zig.rates[k]) != signf(zig.rates[k - 1]) and zig.rates[k] != 0.0 and zig.rates[k - 1] != 0.0:
+			flips += 1
+	check("Giro aéreo 9: cambios rápidos de dirección sin bloqueos (%d cambios de sentido) (%s)" % [flips, zig.q], flips >= 4 and ok_land.call(zig), "")
+	# 10. Velocidad proporcional a la inclinación y aterrizajes con distintas velocidades
+	var half := await _twist_flight(Vector2(0, 1), func(f): return [0.5, true] if f > 4 and f < 40 else [0.0, false])
+	check("Giro aéreo 10: media inclinación gira más despacio (%.1f vs %.1f rad/s) y ambos aterrizan (%s / %s)" % [half.rates.max(), cw.rates.max(), half.q, cw.q],
+		half.rates.max() < cw.rates.max() * 0.75 and half.rates.max() > 2.0 and ok_land.call(half), "")
+	Settings.trick_controls = old_mode
+	# 7. Multitáctil (modo gestos, botones táctiles reales): mover + GIRO + botón de mortal a la vez;
+	# pulsar el mortal no corta el giro
+	var touch: TouchControls = game.ui.touch
+	Settings.trick_controls = 5
+	Settings.force_touch_ui = true
+	touch.visible = true
+	touch.size = Vector2(1542, 720)
+	game.router.scripted = Callable()
+	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
+	var mk := func(idx: int, pos: Vector2, pressed: bool) -> void:
+		var e := InputEventScreenTouch.new(); e.index = idx; e.position = pos; e.pressed = pressed
+		touch._on_touch(e)
+	var dr := func(idx: int, pos: Vector2) -> void:
+		var e := InputEventScreenDrag.new(); e.index = idx; e.position = pos; e.relative = Vector2.ZERO
+		touch._on_drag(e)
+	mk.call(14, touch._jump_center(), true); touch._time += 0.3; mk.call(14, touch._jump_center(), false)
+	var mt := {"stage": 0, "before": 0.0, "after": 0.0}
+	for k in 200:
+		await get_tree().physics_frame
+		touch.air_mode = player.state == PlayerController.State.AIR
+		if mt.stage == 0 and player.state == PlayerController.State.AIR:
+			mk.call(20, Vector2(200, 560), true); dr.call(20, Vector2(200, 480))           # mover
+			var rc := touch._rot_center()
+			mk.call(21, rc, true); dr.call(21, rc + Vector2(90, 0))                           # GIRO a la derecha
+			mk.call(11, touch.flip_button_center(0), true); mk.call(11, touch.flip_button_center(0), false)   # ATRÁS
+			mt.stage = 1
+		elif mt.stage == 1 and player.tricks.air_time > 0.3:
+			mt.before = float(player.tricks.rate.get("twist", 0.0))
+			mk.call(12, touch.flip_button_center(0), true); mk.call(12, touch.flip_button_center(0), false)   # otra pulsación
+			mt.stage = 2
+		elif mt.stage == 2 and player.tricks.air_time > 0.42:
+			mt.after = float(player.tricks.rate.get("twist", 0.0))
+			mt.stage = 3
+		if mt.stage == 3 and player.state != PlayerController.State.AIR:
+			break
+	mk.call(21, touch._rot_center(), false); mk.call(20, Vector2(200, 480), false)
+	touch.air_mode = false
+	check("Giro aéreo 7: mover + GIRO + botón de mortal a la vez; el botón no corta el giro (%.1f → %.1f rad/s)" % [mt.before, mt.after],
+		mt.before > 3.0 and mt.after > 3.0, str(moves))
+	Settings.trick_controls = old_mode
+	game.router.scripted = _drive
+
 func t_beach_buoy() -> void:
 	var li: Dictionary = game.level_info
 	check("Playa: hay arena y una boya trampolín grande", li.get("buoys", []).size() == 1 and li.get("sand", []).size() == 1 and float(li.buoys[0].get("r", 0.0)) > 1.0, "")
@@ -3490,3 +3761,38 @@ func t_slow_motion() -> void:
 		sm.min = 1.0 if f == 0 else minf(sm.min, Engine.time_scale), 60)
 	check("Cámara lenta: desactivada en Ajustes no cambia el tiempo", sm.min == 1.0, "")
 	game.camera.set_process(false)
+
+## Colgado: las manos sobre el borde y NINGUNA parte del cuerpo dentro del muro (medido con el
+## volumen aproximado de cada parte: cabeza, pecho, pelvis, rodillas y puntas de los pies).
+func t_hang_no_clip() -> void:
+	var rig: BodyRig = game.rig
+	for xo in [0.0, 1.5]:
+		await place(Vector3(xo, 0.1, -34.5), Vector3.FORWARD)
+		var st := {"worst": INF, "part": "", "hand": INF, "frames": 0}
+		await run(func(i, f):
+			i.move = Vector2(0, 0.8) if player.state != PlayerController.State.HANG else Vector2.ZERO
+			i.jump_pressed = f == 18
+			i.jump_held = true
+			if player.state == PlayerController.State.HANG and player.state_time > 0.35:
+				st.frames += 1
+				var n: Vector3 = player.hang.normal
+				var wp: Vector3 = player.hang.wall_point
+				var j: Dictionary = rig.joints
+				var parts := {
+					"cabeza": [(j.neck as Node3D).global_transform * Vector3(0, 0.14, 0), 0.12],
+					"pecho": [(j.spine as Node3D).global_transform * Vector3(0, 0.32, 0), 0.15],
+					"pelvis": [(j.pelvis as Node3D).global_position, 0.13],
+					"rodilla_l": [(j.knee_l as Node3D).global_position, 0.07],
+					"rodilla_r": [(j.knee_r as Node3D).global_position, 0.07],
+					"pie_l": [rig.limb_end("fl") - n * 0.12, 0.04],
+					"pie_r": [rig.limb_end("fr") - n * 0.12, 0.04],
+				}
+				for k in parts:
+					var gap: float = (parts[k][0] - wp).dot(n) - float(parts[k][1])
+					if gap < st.worst:
+						st.worst = gap; st.part = k
+				for c in ["hl", "hr"]:
+					st.hand = minf(st.hand, absf(rig.limb_end(c).y - (float(player.hang.top_y) + BodyRig.HAND_R)))
+			, 120, func(): return st.frames >= 30)
+		check("Colgado (x=%.1f): ninguna parte del cuerpo dentro del muro" % xo, st.frames >= 30 and st.worst > -0.005, "peor %s %.3f m (%d fot.)" % [st.part, st.worst, st.frames])
+		check("Colgado (x=%.1f): manos sobre el borde (< 4 cm)" % xo, st.hand < 0.04, "%.3f" % st.hand)

@@ -280,6 +280,12 @@ func _process(dt: float) -> void:
 	var S := PlayerController.State
 	ui.touch.air_mode = player.state in [S.AIR, S.WALLRUN, S.WALLCLIMB, S.HANG, S.VAULT]
 	ui.touch.one_foot_on = player.one_foot_q
+	# Con controles táctiles el atleta se encuadra en el hueco libre entre los joysticks
+	camera.frame_target = Vector2(0.56 if Settings.left_handed else 0.44, 0.42) if ui.touch.is_visible_in_tree() and Settings.camera_framing else Vector2(0.5, 0.5)
+	var tw: float = player.tricks.rate.get("twist", 0.0) if player.state == S.AIR else 0.0
+	ui.touch.twist_rate_ui = clampf(tw / maxf(Settings.twist_max_speed, 1.0), -1.0, 1.0)
+	if absf(ui.touch.twist_rate_ui) > 0.03 or absf(tw) < 0.01:
+		ui.touch.queue_redraw()
 	if mode:
 		mode.tick(dt)
 		ui.update_hud(combo, player, mode.status_text(), GameModes.info(mode.id).get("title", ""), mode.extra_button())

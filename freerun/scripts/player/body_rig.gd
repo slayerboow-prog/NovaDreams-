@@ -376,8 +376,9 @@ func _process(dt: float) -> void:
 			target.elbow_l.x = 0.05; target.elbow_r.x = 0.05
 			target.spine.x = 0.05
 			target.neck.x = 0.25                                  # mira al borde
-			target.hip_l.x = 0.25 + sw; target.hip_r.x = 0.1 + sw
-			target.knee_l.x = -0.35; target.knee_r.x = -0.2
+			# Piernas colgando algo hacia atrás (rodillas flexionadas lejos de la pared, nunca dentro)
+			target.hip_l.x = -0.05 + sw * 0.5; target.hip_r.x = -0.12 + sw * 0.5
+			target.knee_l.x = -0.45; target.knee_r.x = -0.3
 		PlayerController.State.CLIMB_UP:
 			var s := clampf(player.state_time / maxf(player.climb.get("duration", 0.4), 0.01), 0.0, 1.0)
 			target.shoulder_l.x = lerpf(3.0, 0.4, s); target.shoulder_r.x = lerpf(3.0, 0.4, s)
@@ -451,9 +452,15 @@ func _process(dt: float) -> void:
 	_tilt = tilt if direct else _tilt.slerp(tilt, 1.0 - exp(-22.0 * dt))
 	var trick_basis := player.tricks.basis if st in [PlayerController.State.AIR, PlayerController.State.SWIM] else Basis()
 	pivot.basis = (trick_basis * _tilt).orthonormalized()
-	pivot.position.y = COM_HEIGHT - body_drop
+	pivot.position = Vector3(0.0, COM_HEIGHT - body_drop, 0.0)   # (los apoyos desplazan el cuerpo cada fotograma)
+	if st != PlayerController.State.HANG:
+		_hang_off = Vector3.ZERO
+	if st != PlayerController.State.VAULT:
+		_vault_off = Vector3.ZERO
 	if st == PlayerController.State.VAULT:
 		_vault_support()
+	elif st == PlayerController.State.HANG and not player.hang.is_empty():
+		_hang_support(dt)
 	else:
 		_solve_contacts(smp.get("contacts", ground_contacts), dt)
 	if st == PlayerController.State.AIR and grab_w > 0.01:
@@ -512,7 +519,9 @@ const VAULT_HANDS := {
 }
 const VAULT_SHOULDER_H := 0.5
 
+var _vault_off := Vector3.ZERO      # desplazamiento horizontal acumulado del cuerpo sobre las manos (vault)
 func _vault_support() -> void:
+	pivot.global_position += _vault_off
 	var v: Dictionary = player.vault
 	var defs: Array = VAULT_HANDS.get(v.get("kind", ""), [])
 	var s := player.vault_progress()
@@ -560,11 +569,52 @@ func _vault_support() -> void:
 	if sum_w > 0.0:
 		delta = (delta / sum_w).limit_length(0.7) * body_w
 		pivot.global_position += delta
+		_vault_off += Vector3(delta.x, 0.0, delta.z)
 	var ik := {}
 	for c in contacts.keys():
 		if float(contacts[c]) > 0.0:
 			ik[c] = contacts[c]
 	_solve_contacts({}, 0.0, ik, targets)
+
+## Colgado: las manos se clavan SOBRE el borde (dedos por encima de la arista, a la anchura de
+## los hombros) y el cuerpo cuelga de ellas con los brazos casi estirados y el pecho pegado a la
+## pared. Así las manos nunca flotan por debajo del borde ni se meten dentro del muro.
+const HANG_HAND_SPREAD := 0.21
+const HANG_ARM_EXT := 0.95            # brazos casi estirados (sin bloquear el codo)
+const HANG_HAND_IN := 0.04           # centro de la mano un poco por encima del muro (dedos sobre la arista)
+const HANG_SHOULDER_OUT := 0.24       # hombros separados de la pared: el pecho (≈0,15) nunca la toca
+func _hang_support(dt: float) -> void:
+	var hg: Dictionary = player.hang
+	var n: Vector3 = hg.normal
+	var tangent := n.cross(Vector3.UP).normalized()
+	var top: float = hg.top_y
+	var base := player.global_position
+	# Arista del borde a la altura de las manos, justo detrás de la pared (n apunta hacia fuera)
+	var wall: Vector3 = hg.wall_point
+	var edge := Vector3(base.x, top, base.z)
+	edge += n * (n.dot(wall - edge))                 # plano de la pared
+	var targets := {}
+	for side in ["l", "r"]:
+		var sgn := -1.0 if side == "l" else 1.0
+		# tangent = n × UP: con el atleta mirando a la pared (-n), +tangent es su izquierda
+		var pt := edge - tangent * sgn * HANG_HAND_SPREAD - n * HANG_HAND_IN
+		targets["h" + side] = Vector3(pt.x, top + HAND_R * 0.6, pt.z)
+	# El cuerpo cuelga de las manos: hombros bajo ellas y pegados a la pared
+	var delta := Vector3.ZERO
+	for side in ["l", "r"]:
+		var sh := (joints["shoulder_" + side] as Node3D).global_position
+		var hand: Vector3 = targets["h" + side]
+		# Altura de los hombros según el alcance real del brazo (mano en el borde, hombro separado)
+		var horiz: float = HANG_SHOULDER_OUT + HANG_HAND_IN
+		var reach: float = (ARM_L1 + ARM_L2) * HANG_ARM_EXT
+		var want := hand - Vector3.UP * sqrt(maxf(reach * reach - horiz * horiz, 0.04)) + n * HANG_SHOULDER_OUT
+		delta += want - sh
+	delta = (delta * 0.5).limit_length(0.45)
+	# Al agarrarse entra rápido pero sin salto (el cuerpo «cae» hasta quedar colgado de las manos)
+	_hang_off = delta if _hang_off == Vector3.ZERO and player.state_time > 0.3 else _hang_off.lerp(delta, 1.0 - exp(-24.0 * dt))
+	pivot.global_position += _hang_off
+	_solve_contacts({}, 0.0, {"hl": 1.0, "hr": 1.0}, targets)
+var _hang_off := Vector3.ZERO
 
 # ------------------------------------------------------------------ apoyos (IK)
 

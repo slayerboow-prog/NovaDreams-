@@ -24,6 +24,11 @@ var yaw := 0.0
 var pitch := -0.30
 var manual_timer := 10.0
 var slowmo := 0.0                 # 0..1 durante la cámara lenta: el encuadre se cierra un poco
+## Dónde queda el atleta en pantalla (0..1, x derecha, y abajo). En móvil se sube y se desplaza a
+## la izquierda para que los joysticks no lo tapen (encuadre de «tercio», como en los juegos AAA).
+## Se consigue girando un poco la lente (no mueve la cámara: ni colisiones ni órbita cambian).
+var frame_target := Vector2(0.5, 0.5)
+var _frame := Vector2(0.5, 0.5)
 
 ## Vista de juego: 0 normal · 1 POV (cámara de acción en la cabeza) · 2 dron
 const VIEW_NAMES := ["NORMAL", "POV", "DRON"]
@@ -299,14 +304,23 @@ func _place_camera(dt: float) -> void:
 				need_raise = k
 			if best >= RAISE_BELOW * 1.4:
 				break
+		# Aún pegada al atleta (muro detrás y encima, p. ej. al caer junto a un bloque): solo en
+		# ese caso se desliza hacia el lado con hueco, en el suelo y sin tocar la cámara
+		if best < 0.9 and player.state != PlayerController.State.AIR and manual_timer > 0.3:
+			var best_side := best
+			for off: float in [0.5, -0.5, 1.0, -1.0]:
+				var f3 := _cast_dir(from, pitch - need_raise, _len, yaw + off)
+				if f3 > best_side + 0.35:
+					best_side = f3
+					swing = off
 	if dt <= 0.0 or free < 0.6:
 		_raise = maxf(_raise, need_raise)            # casi dentro del atleta: sin esperar
-		yaw += swing                                 # (la posición barre rápido hasta allí, abajo)
+		yaw += swing * (1.0 if dt <= 0.0 else 1.0 - exp(-8.0 * dt))   # (la posición barre rápido hasta allí, abajo)
 	else:
 		var rr := _damp_f(_raise, need_raise, _raise_vel, 0.18 if need_raise > _raise else 0.8, dt)
 		_raise = rr[0]; _raise_vel = rr[1]
 		if swing != 0.0:
-			yaw += swing * (1.0 - exp(-4.0 * dt))    # se desliza hacia el hueco libre
+			yaw += swing * (1.0 - exp(-2.5 * dt))    # se desliza hacia el hueco libre
 	var eff_pitch := clampf(pitch - _raise, PITCH_FLOOR, PITCH_MAX)
 	# Nunca a ras de suelo: limita la inclinación para que la cámara quede por encima de los pies
 	var feet_y := player.global_position.y if player.state != PlayerController.State.AIR else minf(player.global_position.y, player.takeoff_y)
@@ -337,9 +351,27 @@ func _place_camera(dt: float) -> void:
 		pos = from + (sweep - from) * fsw
 		basis = Basis.looking_at(from - pos, Vector3.UP) if from.distance_to(pos) > 0.05 else basis
 	_cam_pos = pos
+	# Si aun así quedara casi dentro de la cabeza, oculta al atleta (nunca se ve el interior)
+	if rig:
+		rig.visible = pos.distance_to(player.global_position + Vector3.UP * 1.55) > 0.42 or view != 0
 	cam.global_transform = Transform3D(basis, pos)
+	_apply_framing(dt)
 	cam.rotate_object_local(Vector3.FORWARD, _roll)
 	rotation = Vector3(eff_pitch, yaw, 0.0)
+
+## Gira la lente para que el punto de mira caiga en frame_target de la pantalla.
+func _apply_framing(dt: float) -> void:
+	_frame = frame_target if dt <= 0.0 else _frame.lerp(frame_target, 1.0 - exp(-4.0 * dt))
+	if _frame.distance_to(Vector2(0.5, 0.5)) < 0.002:
+		return
+	var vp := get_viewport()
+	var sz := vp.get_visible_rect().size if vp else Vector2(16, 9)
+	var aspect := sz.x / maxf(sz.y, 1.0)
+	var ht := tan(deg_to_rad(cam.fov) * 0.5)
+	var ndc := Vector2((_frame.x - 0.5) * 2.0, (_frame.y - 0.5) * 2.0)
+	# Atleta a la izquierda (ndc.x < 0): la lente gira a la derecha. Atleta arriba: la lente baja.
+	cam.rotate_object_local(Vector3.UP, atan(ndc.x * ht * aspect))
+	cam.rotate_object_local(Vector3.RIGHT, atan(ndc.y * ht))
 
 ## Distancia libre en la dirección de la órbita (giro y, inclinación p).
 func _cast_dir(from: Vector3, p: float, length: float, y: float, q: PhysicsShapeQueryParameters3D = null) -> float:

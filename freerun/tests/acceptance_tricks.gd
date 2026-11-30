@@ -283,7 +283,8 @@ func seq(name: String, steps: Array, expect: Array) -> void:
 						_touch(2, rc2, true)
 						_drag(2, tg2, tg2 - rc2)
 						stick_pos = tg2
-					if st.size() > 2 and k == 8 + tfr:
+					# Con la bonificación de recepción perfecta el giro es más rápido: como un jugador, suelta antes
+					if st.size() > 2 and k == 8 + int(roundf(tfr / maxf(player.tricks.spin_bonus, 1.0))):
 						_stick_release()
 					await frames(1)
 					if wheel_on and absf(player.tricks.total_pitch) > TAU - deg_to_rad(110):
