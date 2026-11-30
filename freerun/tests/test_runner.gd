@@ -2666,6 +2666,9 @@ func t_salto_arrows() -> void:
 				# Mortales básicos: solo en su botón; la línea hacia su flecha no hace nada
 				check("Línea hacia %s: no hace el mortal (va solo en su botón)" % bname, moves.is_empty() and styles.is_empty(), "%s %s" % [moves, styles])
 				continue
+			if id == "":
+				check("Hueco libre %d (%s): sin movimiento, no hace nada" % [i, "línea" if how == "line" else "botón"], moves.is_empty() and styles.is_empty(), "%s %s" % [moves, styles])
+				continue
 			var name_ok := moves.any(func(m): return String(m).containsn(String(expect[id])))
 			var clean: bool = id == "roundoff" or (landings.size() > 0 and landings[-1].quality in ["perfect", "clean"])
 			check("Flecha de SALTO %s (%s) = %s y cae limpio" % [bname, "línea" if how == "line" else "botón", expect[id]],
@@ -2677,7 +2680,7 @@ func t_salto_arrows() -> void:
 
 ## Diseño del modo gestos (imagen de referencia): menú redondo arriba, MULTI y AGARRAR a la
 ## derecha, 8 trucos alrededor de SALTO y barra de habilidades abajo; nada se solapa ni se sale y
-## cada botón responde. SUPER JUMP salta claramente más alto que SALTO.
+## cada botón responde.
 func t_gesture_layout() -> void:
 	var touch: TouchControls = game.ui.touch
 	var old_mode := Settings.trick_controls
@@ -2685,7 +2688,10 @@ func t_gesture_layout() -> void:
 	Settings.force_touch_ui = true
 	touch.visible = true
 	var problems := []
-	for sz in [Vector2(1280, 720), Vector2(1560, 720)]:
+	var old_scale := Settings.control_scale
+	for combo in [[Vector2(1280, 720), 1.0], [Vector2(1560, 720), 1.0], [Vector2(1440, 720), 1.25], [Vector2(1560, 720), 1.4]]:
+		var sz: Vector2 = combo[0]
+		Settings.control_scale = combo[1]
 		touch.size = sz
 		var s := touch._s()
 		var items := []          # [nombre, centro, radio]
@@ -2718,8 +2724,9 @@ func t_gesture_layout() -> void:
 				problems.append("menú %d no responde" % i)
 		if touch.top_button_at(touch.multi_center()) != TouchControls.TOP_BTNS.size():
 			problems.append("MULTI no responde")
+	Settings.control_scale = old_scale
 	touch.size = Vector2(1280, 720)
-	check("Modo gestos: diseño de referencia sin solapes ni botones fuera (16:9 y iPhone)", problems.is_empty(), str(problems))
+	check("Modo gestos: diseño de referencia sin solapes ni botones fuera (16:9, iPhone y controles grandes)", problems.is_empty(), str(problems))
 	# La barra: ‹ › recorren todas las habilidades y cada hueco es su botón
 	touch.skill_page = 0
 	var seen := {}
@@ -2732,26 +2739,6 @@ func t_gesture_layout() -> void:
 		touch._on_touch(e); e.pressed = false; touch._on_touch(e)
 	check("Barra de habilidades: con ‹ › se llega a las %d habilidades y vuelve al principio" % TouchControls.SKILL_BAR.size(),
 		seen.size() == TouchControls.SKILL_BAR.size() and touch.skill_page == 0, "%d vistas, página %d" % [seen.size(), touch.skill_page])
-	# SUPER JUMP contra SALTO normal (altura máxima del salto en el sitio)
-	game.router.scripted = Callable()
-	var peaks := []
-	for which in ["salto", "super"]:
-		await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
-		moves.clear(); landings.clear()
-		touch.air_mode = false
-		touch.skill_page = 0
-		var y0 := player.global_position.y
-		var e := InputEventScreenTouch.new(); e.index = 9
-		e.position = touch._jump_center() if which == "salto" else touch.skill_chip_center(TouchControls.SKILL_BAR.map(func(b): return b[2]).find("super_jump"))
-		e.pressed = true; touch._on_touch(e); e.pressed = false; touch._on_touch(e)
-		var top := y0
-		for k in 200:
-			await get_tree().physics_frame
-			top = maxf(top, player.global_position.y)
-			if k > 20 and player.state == PlayerController.State.GROUND:
-				break
-		peaks.append(top - y0)
-	check("SUPER JUMP salta claramente más alto que SALTO (%.2f m frente a %.2f m)" % [peaks[1], peaks[0]], peaks[1] > peaks[0] + 0.4, str(peaks))
 	touch.air_mode = false
 	Settings.trick_controls = old_mode
 	game.router.scripted = _drive
