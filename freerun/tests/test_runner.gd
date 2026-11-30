@@ -928,6 +928,21 @@ func t_camera() -> void:
 	tch.call(5, Vector2(490, 420), false)
 	tch.call(4, Vector2(200, 460), false)
 	touch.collect()
+	# Mover y girar la cámara a la vez con "relative" corrupto (el navegador lo calcula respecto
+	# al otro dedo): la cámara solo gira lo que se mueve su dedo, sin saltos
+	tch.call(6, Vector2(200, 560), true)
+	tch.call(7, hp, true)
+	var camx := 0.0
+	for k in 12:
+		drg.call(6, Vector2(200 + (k % 2) * 40, 500 - k * 5), Vector2(-300, 250))      # dedo de mover
+		drg.call(7, hp + Vector2(5 * (k + 1), 0), Vector2(400, -300))                   # cámara: 5 px por evento
+		var fr2 := touch.collect()
+		camx += fr2.camera_delta.x
+	var want := 60.0 * 0.006 * Settings.camera_sensitivity
+	check("Cámara táctil: moviendo y girando a la vez no da saltos (gira %.3f, esperado %.3f)" % [camx, want], absf(camx - want) < 0.01, "")
+	tch.call(7, hp + Vector2(60, 0), false)
+	tch.call(6, Vector2(240, 445), false)
+	touch.collect()
 	touch._time += 1.0
 	tch.call(3, hp, true); tch.call(3, hp, false)
 	touch._time += 0.15

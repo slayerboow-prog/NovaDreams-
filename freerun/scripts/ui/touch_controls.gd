@@ -757,6 +757,13 @@ func _on_drag(e: InputEventScreenDrag) -> void:
 	var f: Dictionary = _fingers.get(e.index, {})
 	if f.is_empty():
 		return
+	# Desplazamiento de ESTE dedo desde su último evento. No se usa e.relative: en el navegador
+	# del móvil, con dos dedos (mover + cámara), a veces viene calculado respecto al otro dedo y
+	# la cámara pegaba saltos. Un salto imposible entre dos eventos se descarta.
+	var last: Vector2 = f.get("pos", e.position)
+	var cam_d: Vector2 = e.position - last
+	if cam_d.length() > 120.0 * _s():
+		cam_d = Vector2.ZERO
 	f.pos = e.position
 	match f.role:
 		"ringchange":
@@ -801,7 +808,7 @@ func _on_drag(e: InputEventScreenDrag) -> void:
 			_rot_drag(f, e.position)
 		"gesture":
 			if not gestures_enabled():
-				_pending.camera_delta += e.relative * 0.006 * Settings.camera_sensitivity
+				_pending.camera_delta += cam_d * 0.006 * Settings.camera_sensitivity
 				return
 			var disp: Vector2 = e.position - f.anchor
 			if not f.flicked:
@@ -810,11 +817,11 @@ func _on_drag(e: InputEventScreenDrag) -> void:
 					_swipe(f, e.position)
 				elif not fast and not air_mode:
 					f.role = "camera"
-					_pending.camera_delta += e.relative * 0.006 * Settings.camera_sensitivity
+					_pending.camera_delta += cam_d * 0.006 * Settings.camera_sensitivity
 			else:
 				_swipe(f, e.position)
 		"camera":
-			_pending.camera_delta += e.relative * 0.006 * Settings.camera_sensitivity
+			_pending.camera_delta += cam_d * 0.006 * Settings.camera_sensitivity
 			if e.position.distance_to(f.start) > 20.0:
 				cam_used = true
 	queue_redraw()
