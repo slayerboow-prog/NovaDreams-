@@ -36,6 +36,7 @@ class TouchFrame:
 	var grab_held := false
 	var camera_recenter := false
 	var rot_flick := Vector2.ZERO
+	var twist_held := false               # hay un dedo en el joystick morado GIRO
 	var skill := ""
 	var double := false
 	var cork := false
@@ -66,6 +67,7 @@ var _rot_vec := Vector2.ZERO          # joystick derecho (x derecha, y arriba)
 var _cam_tap_t := -9.0                # último toque en la zona de cámara (doble toque = recentrar)
 var _cam_tap_p := Vector2.ZERO
 var cam_used := false
+var twist_rate_ui := 0.0             # velocidad de giro aéreo actual (-1..1, la pone el juego) para el indicador
 var one_foot_on := false               # 1 PIE activado (lo pone el juego): todos los mortales caen a un pie                 # ya se ha movido la cámara: la indicación se atenúa
 
 const FLICK_TIME := 0.22              # en el suelo: un gesto rápido es acrobacia, lento es cámara
@@ -469,6 +471,7 @@ func camera_hint_pos() -> Vector2:
 func collect() -> TouchFrame:
 	var f := _pending
 	f.move = _joy_vec
+	f.twist_held = _has_role("twist") or _has_role("rot")
 	f.jump_held = false
 	f.action_held = false
 	f.grab_held = false
@@ -1278,6 +1281,15 @@ func _draw_gesture_fx(font: Font, s: float) -> void:
 		draw_arc(_jump_center(), _jump_radius() * 1.12, 0, TAU, 64, Color(Neon.GOLD, minf(1.0, _flash.gold_ok * 2.5)), 8.0 * s, true)
 	if _flash.has("twist_ok"):
 		draw_arc(_rot_center(), _rot_radius() * 1.1, 0, TAU, 64, Color(Neon.PURPLE, minf(1.0, _flash.twist_ok * 2.5)), 8.0 * s, true)
+	# Indicador de giro aéreo: arco desde arriba hacia el sentido del giro, más largo cuanto más
+	# rápido (derecha = horario, izquierda = antihorario). Fino, sobre el borde del joystick.
+	if absf(twist_rate_ui) > 0.03:
+		var a0 := -PI * 0.5
+		var a1 := a0 + twist_rate_ui * PI * 0.85
+		var col := Color(1.0, 0.55, 1.0, 0.9)
+		draw_arc(_rot_center(), _rot_radius() * 1.16, minf(a0, a1), maxf(a0, a1), 32, col, 6.0 * s, true)
+		var tip := _rot_center() + Vector2(cos(a1), sin(a1)) * _rot_radius() * 1.16
+		draw_circle(tip, 7.0 * s, col)
 	for t in _toasts:
 		var at: Vector2 = _jump_center() + Vector2(0, -_jump_radius() * 2.65) if t.joy == "gold" else _rot_center() + Vector2(0, -_rot_radius() * 1.75)
 		if t.joy == "move":

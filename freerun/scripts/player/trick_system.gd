@@ -41,6 +41,8 @@ var _recal: Array[String] = []       # ejes con más vueltas pedidas: recalibrar
 var drive := 0.0                     # -1 frenar/abrir · 0 neutro · +1 empujar/agrupar (joystick, botón)
 var twist_manual := false            # tirabuzón controlado con el joystick GIRO (en cuartos de vuelta)
 var twist_hold := false              # el joystick GIRO está inclinado ahora mismo
+var twist_stop_at := INF             # al soltar: cuarto de vuelta donde va a parar (frenada natural)
+var twist_stop_dec := 0.0            # frenada (rad/s²) calculada para llegar justo a ese cuarto
 var tuck_time := 0.0                 # tiempo agrupado (lateral agrupado = sideflip; abierto = aerial)
 var travel_speed := 0.0              # velocidad horizontal total al despegar (takeoff_speed = hacia delante)
 var twist_boost := 1.0               # giro heredado de un enlace (hook, raiz, scoot → cork / b-twist)
@@ -120,6 +122,7 @@ func reset(kind := "run", speed := 0.0) -> void:
 	travel_speed = absf(speed)
 	twist_boost = 1.0
 	spin_bonus = 1.0
+	twist_stop_at = INF
 	linked = false
 	twist_queue.clear()
 	twist_extra_halves = 0
@@ -359,41 +362,111 @@ func _next_twist_segment() -> void:
 ## Joystick GIRO (eje x, -1..1): tirabuzón sobre el eje largo para CUALQUIER mortal.
 ## Mantenerlo inclinado gira (más inclinado = más rápido); al soltarlo el giro termina en el
 ## cuarto de vuelta más cercano: ¼ (hyper), ½, ¾, 1 (full), 1½, 2... Sin mortal = pirueta.
-func twist_input(x: float, dt: float, t: MoveTuning) -> void:
-	var mag := absf(x)
-	if mag < 0.35:
+## GIRO AÉREO ANALÓGICO (joystick morado). x = inclinación horizontal (-1..1): izquierda =
+## antihorario, derecha = horario; más inclinación = más velocidad (curva progresiva). Funciona
+## durante cualquier mortal y en cualquier momento del vuelo: se puede añadir, reducir, frenar o
+## invertir el giro. held = hay un dedo en el joystick (en el centro frena y estabiliza).
+## La velocidad cambia con aceleración suave (sin saltos) y al soltar decelera de forma natural;
+## la asistencia solo encaja en un cuarto de vuelta si el giro ya va lento y está cerca.
+const TWIST_DEAD := 0.1
+func twist_input(x: float, dt: float, t: MoveTuning, held := false) -> void:
+	var u := clampf((absf(x) - TWIST_DEAD) / (1.0 - TWIST_DEAD), 0.0, 1.0)
+	held = held or u > 0.0
+	if u > 0.0:
+		var s := 1 if x > 0.0 else -1
+		if not twist_manual:
+			if dir.twist != 0 and not settled.twist and style == "cork" and s == dir.twist:
+				pass                             # cork: el GIRO en el mismo sentido toma el tirabuzón de la patada
+			twist_manual = true                  # toma el control (también de un giro automático en curso)
+			if absf(rate.twist) < 0.01:
+				dir.twist = s
+			settled.twist = false
+			if style == "":
+				style = "kick"                   # giro sin mortal: pirueta / patada giratoria
+			active = true
+		# Mortal atrás + tirabuzón: suelto es un PIRU; dentro de un combo es un CORK
+		if style == "back" and linked and takeoff_kind in ["run", "stand"]:
+			style = "cork"
+		if style == "chutada":
+			style = "cork"                       # chutada + GIRO = cork (360, 540, 720 según lo mantengas)
+	if not twist_manual:
 		twist_hold = false
 		return
-	var s := 1 if x > 0.0 else -1
-	if not twist_manual:
-		if dir.twist != 0 and not settled.twist:
-			if s != dir.twist or style != "cork":
-				return                   # ya hay un giro automático en curso (rondada, patada)
-			# Cork: el GIRO en el mismo sentido toma el control del tirabuzón de la patada (540, 720...)
-		twist_manual = true
-		dir.twist = s
-		settled.twist = false
-		if style == "":
-			style = "kick"               # giro sin mortal: pirueta / patada giratoria
-		active = true
-	elif s != dir.twist and absf(total.twist) < 0.3:
-		dir.twist = s                    # cambio de idea al principio: cambia el sentido
-	# Mortal atrás con carrera + tirabuzón = Cork (eje inclinado)
-	# Mortal atrás + tirabuzón: suelto es un PIRU; dentro de un combo (tras TD Raiz, raiz, hook,
-	# scoot, rondada/flic-flac... o la entrada de cork) es un CORK.
-	if style == "back" and linked and takeoff_kind in ["run", "stand"]:
-		style = "cork"
-	if style == "chutada":
-		style = "cork"                   # chutada + GIRO = cork (360, 540, 720 según lo mantengas)
-	twist_hold = true
+	twist_hold = held
 	settled.twist = false
-	var r := t.twist_stick_rate * lerpf(0.45, 1.0, clampf((mag - 0.35) / 0.6, 0.0, 1.0)) * twist_boost
-	# Modo gestos: agrupado el tirabuzón cuesta (al girar el cuerpo se estira y gana giro según
-	# se abre). En los modos clásicos se agrupa manteniendo el botón mientras se gira: sin cambio.
-	if layout_twist:
-		r *= lerpf(1.0, 0.4, tuck_amount)
-	rate.twist = dir.twist * r
+	var target := 0.0
+	if u > 0.0 or held:
+		twist_stop_at = INF                      # el jugador manda: se olvida la parada calculada
+	if u > 0.0:
+		var maxs: float = Settings.twist_max_speed * Settings.twist_sensitivity * twist_boost
+		target = signf(x) * maxs * lerpf(0.18, 1.0, pow(u, 1.35))
+		if layout_twist:
+			target *= lerpf(1.0, 0.4, tuck_amount)   # agrupado cuesta girar: al estirarse gana giro
+	var acc: float
+	if u > 0.0 and signf(target) != signf(rate.twist) and absf(rate.twist) > 0.05:
+		acc = Settings.twist_accel * 1.6               # inversión: cambia de sentido enseguida
+	elif u > 0.0 and absf(target) >= absf(rate.twist):
+		acc = Settings.twist_accel
+	elif u > 0.0:
+		acc = Settings.twist_accel * 0.8                # acercando al centro: reduce progresivamente
+	elif held:
+		acc = Settings.twist_decel * 2.2                # dedo en el centro: frena y estabiliza
+	else:
+		acc = Settings.twist_decel                      # soltado: inercia natural
+	if u == 0.0 and not held and Settings.twist_assist > 0.0 and absf(rate.twist) > 0.3:
+		# Soltado con asistencia: frena de forma natural pero calculada para parar justo en el
+		# siguiente cuarto de vuelta en el sentido del giro (nunca vuelve atrás)
+		var sgn := signf(rate.twist)
+		var dec: float = maxf(Settings.twist_decel, 1.0)
+		if twist_stop_at == INF or signf(twist_stop_at - float(total.twist)) != sgn:
+			# Cuarto de vuelta más cercano, alcanzable frenando entre 0,6× y 3× la frenada configurada
+			# (como un atleta que clava el tirabuzón: firme y muy corto, nunca hacia atrás)
+			var stop_d: float = rate.twist * rate.twist / (2.0 * dec)
+			var here: float = float(total.twist) * sgn
+			# (sesgo hacia donde está ahora: al soltar a la altura de un cuarto, para en ese cuarto)
+			var q: float = roundf((here + stop_d * 0.35) / QUARTER) * QUARTER
+			var lo: float = here + rate.twist * rate.twist / (2.0 * dec * lerpf(1.5, 9.0, Settings.twist_assist))
+			var hi: float = here + rate.twist * rate.twist / (2.0 * dec * 0.6)
+			if q < lo:
+				q = ceilf(lo / QUARTER) * QUARTER
+			elif q > hi:
+				q = maxf(floorf(hi / QUARTER) * QUARTER, ceilf(lo / QUARTER) * QUARTER)
+			twist_stop_at = q * sgn
+			twist_stop_dec = 0.0
+		var nxt: float = twist_stop_at
+		var rem: float = (nxt - float(total.twist)) * sgn
+		# Frenada constante calculada para llegar justo al cuarto elegido (perfil suave, sin saltos)
+		if twist_stop_dec <= 0.0:
+			twist_stop_dec = rate.twist * rate.twist / maxf(2.0 * rem, 0.0001)
+		var want: float = sqrt(2.0 * twist_stop_dec * maxf(rem, 0.0))
+		want = clampf(want, minf(2.5, absf(rate.twist)), absf(rate.twist))
+		if rem <= absf(want) * dt:
+			total.twist = nxt
+			rate.twist = 0.0
+			twist_stop_at = INF
+		else:
+			rate.twist = sgn * want
+		target = rate.twist
+		acc = 0.0
+	rate.twist = move_toward(rate.twist, target, acc * dt) if acc > 0.0 else rate.twist
+	# Asistencia: solo si ya no se pide giro y va lento, ayuda a terminar en el cuarto de vuelta
+	# más cercano (nunca contra una orden del jugador)
+	if u == 0.0 and held and Settings.twist_assist > 0.0 and absf(rate.twist) < 2.5:
+		var tq: float = roundf(float(total.twist) / QUARTER) * QUARTER
+		var off: float = tq - float(total.twist)
+		if absf(off) < 0.45:
+			var pull := signf(off) * minf(absf(off) * 8.0, 3.0) * Settings.twist_assist
+			rate.twist = lerpf(rate.twist, pull, 1.0 - exp(-10.0 * dt))
 	total.twist += rate.twist * dt
+	if absf(rate.twist) > 0.01:
+		dir.twist = 1 if rate.twist > 0.0 else -1
+	if u == 0.0 and absf(rate.twist) < 0.05:
+		rate.twist = 0.0
+		settled.twist = true
+		if absf(total.twist) < 0.2 and not held:
+			total.twist = 0.0
+			dir.twist = 0                        # toque accidental: sin tirabuzón
+			twist_manual = false
 
 ## Pide una vuelta más del mortal en curso (botón de mortal pulsado otra vez). Con force, en
 ## cualquier momento; sin él, solo si la vuelta en curso ya pasó de la mitad. Se agrupa a tope:
@@ -544,22 +617,8 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 
 ## Tirabuzón del joystick GIRO: mientras está inclinado ya giró en twist_input; al soltarlo
 ## termina suavemente en el cuarto de vuelta más cercano (puede corregir unos grados atrás).
-func _step_manual_twist(dt: float) -> void:
-	if twist_hold or settled.twist:
-		if settled.twist:
-			rate.twist = 0.0
-		return
-	var target := roundf(total.twist / QUARTER) * QUARTER
-	var spd := maxf(absf(rate.twist) * 0.9, 5.0)
-	total.twist = move_toward(total.twist, target, spd * dt)
-	rate.twist = signf(target - total.twist) * spd if absf(target - total.twist) > 0.0001 else 0.0
-	if absf(total.twist - target) < 0.0001:
-		total.twist = target
-		rate.twist = 0.0
-		settled.twist = true
-		if absf(target) < 0.01:
-			dir.twist = 0                # toque accidental: sin tirabuzón
-			twist_manual = false
+func _step_manual_twist(_dt: float) -> void:
+	pass                                         # el giro manual se integra en twist_input (cada fotograma)
 
 func _update_basis() -> void:
 	var lean := 0.0

@@ -17,6 +17,7 @@ var control_opacity := 0.55
 var left_handed := false          # intercambia joystick y botones
 var force_touch_ui := false       # mostrar controles táctiles en escritorio
 var invert_camera_y := false
+var camera_framing := true       # móvil: el atleta se encuadra arriba a la izquierda (los joysticks no lo tapan)
 ## Acrobacias: 0 doble joystick (rueda) · 1 solo gestos · 2 solo cruceta · 3 gestos + cruceta
 ## · 4 BOTONERA (SALTO grande + arco de botones, uno por movimiento) — por defecto
 var trick_controls := 5
@@ -34,6 +35,12 @@ const BACKFLIP_REAL_UNLOCK := 20         # backflips hechos para desbloquear el 
 var show_fps := false
 ## Cámara lenta de 1,5 s al empezar cada mortal (efecto épico)
 var slow_motion := true
+## Control del giro aéreo con el joystick morado GIRO (valores iniciales probados para móvil)
+var twist_sensitivity := 1.0      # multiplica la velocidad para la misma inclinación
+var twist_max_speed := 14.0       # rad/s con el joystick a fondo (~2,2 vueltas por segundo)
+var twist_accel := 160.0          # rad/s² al acelerar (0 → máx. en ~0,09 s): sin saltos y sin retraso perceptible
+var twist_decel := 90.0           # rad/s² al soltar el joystick (frenada natural: ~60° de inercia a tope)
+var twist_assist := 0.5           # 0..1: ayuda a terminar en un cuarto de vuelta solo si ya va lento y cerca
 
 func _ready() -> void:
 	load_settings()
@@ -57,7 +64,8 @@ func save_settings() -> void:
 
 func _keys() -> Array:
 	return ["camera_sensitivity", "gesture_sensitivity", "control_scale", "camera_distance", "camera_height", "camera_mode", "control_opacity",
-		"left_handed", "force_touch_ui", "invert_camera_y", "trick_controls", "controls_version", "rotation_assist", "graphics_preset", "show_fps", "backflip_style", "slow_motion"]
+		"left_handed", "force_touch_ui", "invert_camera_y", "camera_framing", "trick_controls", "controls_version", "rotation_assist", "graphics_preset", "show_fps", "backflip_style", "slow_motion",
+		"twist_sensitivity", "twist_max_speed", "twist_accel", "twist_decel", "twist_assist"]
 
 func backflips_done() -> int:
 	return int(SaveData.stats.get("move_Backflip", 0)) + int(SaveData.stats.get("move_Gainer", 0))

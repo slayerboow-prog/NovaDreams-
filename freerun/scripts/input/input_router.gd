@@ -137,6 +137,7 @@ func _read_intent(_dt: float) -> void:
 	intent.tuck = trick_vec.length() > 0.1
 	intent.rot = trick_vec.limit_length(1.0)
 	intent.twist = Input.get_action_strength("twist_right") - Input.get_action_strength("twist_left")
+	intent.twist_held = absf(intent.twist) > 0.01
 	intent.stick_twist = false
 
 	var sens := Settings.camera_sensitivity
@@ -191,5 +192,6 @@ func _read_intent(_dt: float) -> void:
 			intent.stick_twist = true
 			if absf(t.rot.x) > absf(intent.twist):
 				intent.twist = t.rot.x
+			intent.twist_held = intent.twist_held or t.twist_held
 			intent.rot_flick = t.rot_flick
 	intent.move = mv.limit_length(1.0)

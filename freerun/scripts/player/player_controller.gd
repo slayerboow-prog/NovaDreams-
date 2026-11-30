@@ -642,7 +642,10 @@ func _takeoff(kind: String) -> void:
 			_make_cork()
 		cork_buffer = 0.0
 	if pre_twist > 0.0 and intent.stick_twist:
-		tricks.twist_input(pre_twist_dir, pre_twist, t)
+		# GIRO ya inclinado en la flexión: el tirabuzón arranca en el despegue con su velocidad
+		tricks.twist_input(pre_twist_dir, 0.0, t, true)
+		tricks.rate.twist = signf(pre_twist_dir) * Settings.twist_max_speed * Settings.twist_sensitivity * clampf(absf(pre_twist_dir), 0.4, 1.0)
+		tricks.total.twist += tricks.rate.twist * pre_twist
 	pre_twist = 0.0
 	if mad_stage == 1 and tricks.active:
 		mad_stage = 2                              # botón de mortal: sale agrupado y girando
@@ -1001,7 +1004,7 @@ func _state_air(dt: float) -> void:
 		tricks.apply_kick(_kick_dir())
 	if twist_lock and absf(intent.twist) < 0.3:
 		twist_lock = false
-	tricks.twist_input(0.0 if twist_lock else intent.twist, dt, t)
+	tricks.twist_input(0.0 if twist_lock else intent.twist, dt, t, intent.twist_held and not twist_lock)
 	# Modo gestos: mantener pulsado el botón de mortal = sigue agrupado y girando mientras haya
 	# altura; al soltar termina la vuelta en curso (o las pedidas) y se abre para caer
 	tricks.keep_spinning = (intent.stick_twist and not gesture_sticks()) or (gesture_sticks() and mad_stage == 2 and intent.flip_held)
@@ -1493,9 +1496,8 @@ func _tick_flip_buttons(dt: float) -> void:
 				mad_stage = 2
 				tricks.request_flip(true)
 				mad_twisted = false
-				# Si el dedo sigue en GIRO, el mortal manda: se agrupa y deja de girar hasta que
-				# levantes ese dedo
-				twist_lock = true
+				# El joystick GIRO sigue mandando sobre el giro (pulsar un mortal no lo bloquea):
+				# agruparse frena el giro de forma natural, sin cortarlo
 
 ## Cola de movimientos de suelo pedidos en el aire: al aterrizar sale el primero; los siguientes
 ## se meten en el enlace de la habilidad en curso (rondada → flic-flac) hasta que arrancan.
@@ -2038,7 +2040,9 @@ func _start_skill(id: String, side: int, start_s := -1.0, strong := false) -> vo
 	if id in DISABLED_SKILLS:
 		return
 	var d := SkillLibrary.get_def(id)
-	twist_lock = true                  # el joystick sigue inclinado: no es un tirabuzón
+	# Solo si la habilidad sale del propio joystick GIRO (rondada, flic-flac, rueda dibujadas) y
+	# sigue inclinado: eso no es un tirabuzón. Un botón (cork, mortal...) nunca bloquea el GIRO.
+	twist_lock = absf(intent.twist) >= 0.35 and (not intent.giro.is_empty() or intent.giro_sector != 99 or not gesture_event.is_empty())
 	jump_load = 0.0
 	ground_wait = 0.0
 	flick_timer = 0.0
