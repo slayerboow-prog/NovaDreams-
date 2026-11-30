@@ -170,13 +170,13 @@ signal gesture_recognized(info: Dictionary)
 ## abrir, otra pulsación en el aire = otra vuelta).
 ## Huecos libres (id ""): el botón sigue en su sitio, sin movimiento, a la espera de uno nuevo.
 const FLIP_BTNS := [["BACK\nFLIP", -2, "back", 45.0], ["FRONT\nFLIP", 2, "front", 90.0], ["SIDE\nFLIP", 0, "side", 225.0],
-	["", "", "", 0.0], ["", "", "", -45.0], ["", "", "", -90.0],
+	["CHUTADA", "chutada", "chutada", 0.0], ["", "", "", -45.0], ["", "", "", -90.0],
 	["", "", "", 180.0], ["AERIAL\nFLIP", "aerial", "aerial", 135.0]]
 const FLIP_R := 38.0
 ## Nombre que aparece al hacer cada truco de las flechas.
 const ARROW_NAMES := {"front": "MORTAL ADELANTE", "back": "MORTAL ATRÁS", "side": "MORTAL LATERAL",
 	"full": "TWIST · PIRU (ATRÁS CON GIRO COMPLETO)", "double_back": "DOBLE MORTAL ATRÁS", "cork": "CORK",
-	"roundoff": "RONDADA", "aerial": "AERIAL"}
+	"roundoff": "RONDADA", "aerial": "AERIAL", "chutada": "CHUTADA"}
 
 func flip_button_center(i: int) -> Vector2:
 	var a := deg_to_rad(float(FLIP_BTNS[i][3]))

@@ -307,6 +307,24 @@ func _process(dt: float) -> void:
 			var c := player.land_impact
 			var big := float(player.last_landing.get("impact", 0.0)) > 9.0 and player.land_timer < 0.7 \
 				and player.land_quality in ["perfect", "clean"]
+			var prec_land: bool = player.last_landing.get("precision", false) and player.land_timer < 0.8 \
+				and player.land_quality in ["perfect", "clean"] and not big
+			if c > 0.0 and prec_land:
+				# Recepción de precisión encima de un murete (chutada de muro a muro): agachado, tronco
+				# adelante, mirada al frente y una mano apoyada en el muro para clavar el equilibrio
+				var kp := _smooth(c / 0.3)
+				drop += 0.52 * kp
+				var hs: String = "hr" if player.cork_side >= 0 else "hl"
+				var sh := "shoulder_r" if hs == "hr" else "shoulder_l"
+				var other := "shoulder_l" if hs == "hr" else "shoulder_r"
+				var pose := {"spine": Vector3(-0.95, 0, 0), "neck": Vector3(0.65, 0, 0),
+					"hip_l": Vector3(1.6, 0, -0.15), "hip_r": Vector3(1.55, 0, 0.15),
+					"knee_l": Vector3(-2.15, 0, 0), "knee_r": Vector3(-2.1, 0, 0)}
+				pose[sh] = Vector3(1.0, 0, 0.15 if hs == "hr" else -0.15)
+				pose[other] = Vector3(0.9, 0, -0.9 if hs == "hr" else 0.9)
+				_apply(target, pose, kp)
+				ground_contacts = {hs: _smooth((c - 0.1) / 0.2)}
+				c = 0.0
 			if c > 0.0 and big:
 				# Caída grande: recepción a cuatro apoyos (como en el vídeo de referencia). Cuclillas
 				# profundas, tronco adelante, mirada al frente y las dos manos clavadas en el suelo.
@@ -1077,6 +1095,12 @@ const CORK_KICK := {"spine": Vector3(0.22, 0, 0), "neck": Vector3(0.35, 0, 0),
 	"shoulder_l": Vector3(2.85, 0, -0.3), "shoulder_r": Vector3(2.85, 0, 0.3),
 	"elbow_l": Vector3(0.1, 0, 0), "elbow_r": Vector3(0.1, 0, 0),
 	"hip_r": Vector3(2.0, 0, -0.25), "knee_r": Vector3(-0.1, 0, 0), "hip_l": Vector3(0.1, 0, 0), "knee_l": Vector3(-0.1, 0, 0)}
+## Chutada: patada al aire con la pierna estirada, pecho fuera (espalda arqueada), brazos abiertos
+## hacia atrás y la mirada arriba y a la izquierda; de ahí sale la inclinación del mortal.
+const CHUTADA_KICK := {"spine": Vector3(0.45, 0.55, 0), "neck": Vector3(0.55, 0.65, 0),
+	"shoulder_l": Vector3(1.5, 0, -1.35), "shoulder_r": Vector3(1.7, 0, 1.25),
+	"elbow_l": Vector3(0.25, 0, 0), "elbow_r": Vector3(0.2, 0, 0),
+	"hip_r": Vector3(2.3, 0, -0.15), "knee_r": Vector3(-0.05, 0, 0), "hip_l": Vector3(-0.3, 0, 0.05), "knee_l": Vector3(-0.35, 0, 0)}
 ## Cork: apertura, la pierna de patada baja primero (estirada al suelo), la otra llega después.
 const CORK_OPEN := {"hip_r": Vector3(0.05, 0, 0.04), "knee_r": Vector3(-0.08, 0, 0),
 	"hip_l": Vector3(0.65, 0, -0.04), "knee_l": Vector3(-0.75, 0, 0),
@@ -1202,6 +1226,15 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 		# Vuelta completada: se abre estirando las piernas hacia el suelo (no se queda "sentado"
 		# en el aire); las rodillas solo se flexionan justo antes de tocar el suelo (RECEPTION).
 	_apply(p, _impulse_pose(kind, rs), imp)
+	var chut := 0.0
+	if kind == "chutada":
+		# Primer tercio del mortal: la patada y el pecho fuera; después se agrupa
+		chut = _smooth(1.0 - prog / (TAU * 0.36)) * (1.0 - rec) * (1.0 - imp)
+		_apply(p, _cork_legs(CHUTADA_KICK), chut)
+		# Giro de cintura en el despegue: los hombros van por delante de la cadera mientras el cuerpo
+		# gira los 45°, y la cintura se recoloca al terminar el giro
+		var tw_k := clampf(tr.air_time / TrickSystem.CHUTADA_TURN_TIME, 0.0, 1.0)
+		p.spine.y += 0.45 * float(player.cork_side) * sin(PI * tw_k)
 	# Mirada: al final del giro la cabeza busca el suelo (atrás en los mortales hacia atrás, el
 	# mentón abajo en los de delante) y se endereza al recibir
 	var spot := open * (1.0 - rec)
@@ -1212,7 +1245,7 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 	_apply(p, RECEPTION, rec)
 	# Agrupado de verdad: las manos agarran las espinillas mientras el cuerpo está cerrado
 	if kind in GRAB_KINDS:
-		grab_w = clampf(gather * (1.0 - open) * (1.0 - imp) * (1.0 - rec), 0.0, 1.0)
+		grab_w = clampf(gather * (1.0 - open) * (1.0 - imp) * (1.0 - rec) * (1.0 - chut), 0.0, 1.0)
 	elif kind in ["twist", "cork"] and tr.dir.get("twist", 0) != 0:
 		# Mientras gira el tirabuzón los brazos se cierran cruzados sobre el pecho (gira más rápido);
 		# se abren al terminar el giro para aterrizar

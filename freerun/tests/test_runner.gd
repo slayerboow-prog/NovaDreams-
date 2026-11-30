@@ -122,6 +122,7 @@ func _run_all() -> void:
 	await t_salto_arrows()
 	await t_gesture_layout()
 	await t_twist_zones()
+	await t_chutada_walls()
 	await t_double_presses()
 	await t_parkour_move_stick()
 	await t_vault_gestures()
@@ -2617,7 +2618,7 @@ func t_chutada() -> void:
 		touch.air_mode = false
 		var clean: bool = landings.size() > 0 and landings[-1].quality in ["perfect", "clean"]
 		if not with_giro:
-			check("Chutada: patada y mortal atrás sin tirabuzón (%s)" % str(moves), "Chutada" in moves and st.tw < 0.3 and st.style == "chutada" and clean,
+			check("Chutada: patada y mortal atrás con solo el giro de 45° del despegue (%s, %d°)" % [str(moves), rad_to_deg(st.tw)], "Chutada" in moves and absf(st.tw - PI / 4.0) < 0.12 and st.style == "chutada" and clean,
 				"%s %s %s" % [moves, landings.map(func(l): return l.quality), st])
 		else:
 			check("Chutada + GIRO = Cork (%s)" % str(moves), moves.any(func(m): return String(m).begins_with("Cork")) and clean,
@@ -2637,7 +2638,7 @@ func t_salto_arrows() -> void:
 	touch.size = Vector2(1542, 720)
 	game.router.scripted = Callable()
 	var expect := {"back": "Backflip", "front": "Frontflip", "side": "Sideflip", "full": "Piru",
-		"double_back": "Double Backflip", "cork": "Cork", "roundoff": "Round-off", "aerial": "Aerial"}
+		"double_back": "Double Backflip", "cork": "Cork", "roundoff": "Round-off", "aerial": "Aerial", "chutada": "Chutada"}
 	for how in ["line", "button"]:
 		for i in TouchControls.FLIP_BTNS.size():
 			var id := TouchControls.arrow_id(i)
@@ -2800,6 +2801,79 @@ func t_twist_zones() -> void:
 	check("Zona GIRO: doble mortal con el tirabuzón en el 1.º y el 2.º sin giro = Full In (%s, giro %d° al empezar el 2.º)" % [moves, rad_to_deg(d.tw_at_2nd)],
 		"Full In" in moves and clean, "%s %s" % [moves, landings.map(func(l): return l.quality)])
 	Settings.trick_controls = old_mode
+
+
+## Chutada en carrera de un murete a otro (como el vídeo de referencia): despega del borde con la
+## patada, gira 45° la cintura justo al despegar, hace el mortal atrás avanzando y cae clavada encima
+## del murete de enfrente. Con medio giro del GIRO es un cheat gainer.
+func t_chutada_walls() -> void:
+	var touch: TouchControls = game.ui.touch
+	var old_mode := Settings.trick_controls
+	Settings.trick_controls = 5
+	Settings.force_touch_ui = true
+	touch.visible = true
+	touch.size = Vector2(1542, 720)
+	game.router.scripted = Callable()
+	var boxes := []
+	for b in [[Vector3(-35, 0.45, 31), Vector3(1.0, 0.9, 8)], [Vector3(-35, 0.45, 24.4), Vector3(3.0, 0.9, 0.45)]]:
+		var body := StaticBody3D.new()
+		var col := CollisionShape3D.new()
+		var bs := BoxShape3D.new(); bs.size = b[1]
+		col.shape = bs
+		body.add_child(col)
+		body.position = b[0]
+		game.add_child(body)
+		boxes.append(body)
+	await frames(2)
+	for cs in ["muro", "cheat"]:
+		await place(Vector3(-35, 1.0, 34.5), Vector3.FORWARD)
+		moves.clear(); landings.clear()
+		touch.air_mode = false
+		var e := InputEventScreenTouch.new(); e.index = 1; e.position = touch._joy_idle(); e.pressed = true
+		touch._on_touch(e)
+		var dd := InputEventScreenDrag.new(); dd.index = 1; dd.position = touch._joy_idle() + Vector2(0, -120); touch._on_drag(dd)
+		var st := {"tapped": false, "tw20": -1.0, "giro": 0, "land": Vector3.ZERO, "hv": 99.0}
+		var tg := InputEventScreenTouch.new(); tg.index = 12
+		for k in 400:
+			await get_tree().physics_frame
+			if not st.tapped and player.global_position.z < 28.4:
+				var t := InputEventScreenTouch.new(); t.index = 2; t.position = touch.flip_button_center(3); t.pressed = true
+				touch._on_touch(t); t.pressed = false; touch._on_touch(t)
+				e.pressed = false; touch._on_touch(e)
+				st.tapped = true
+			if player.state == PlayerController.State.AIR and st.tw20 < 0.0 and player.tricks.air_time >= 0.2:
+				st.tw20 = absf(player.tricks.total_twist)
+			if cs == "cheat" and player.state == PlayerController.State.AIR:
+				# Medio giro más con el GIRO (zona suave) a mitad del mortal
+				if st.giro == 0 and player.tricks.air_time > 0.22:
+					touch.air_mode = true
+					var rc := touch._rot_center()
+					tg.position = rc; tg.pressed = true; touch._on_touch(tg)
+					var td := InputEventScreenDrag.new(); td.index = 12; td.position = rc + Vector2(45, 0); touch._on_drag(td)
+					st.giro = 1
+				elif st.giro == 1 and absf(player.tricks.total_twist) > PI * 0.7:
+					tg.pressed = false; touch._on_touch(tg); touch.air_mode = false; st.giro = 2
+			if st.tapped and k > 20 and player.state == PlayerController.State.GROUND and not moves.is_empty():
+				await frames(3)
+				st.land = player.global_position
+				st.hv = player.horizontal_velocity().length()
+				break
+		if st.giro == 1:
+			tg.pressed = false; touch._on_touch(tg)
+		touch.air_mode = false
+		var clean: bool = landings.size() > 0 and landings[-1].quality in ["perfect", "clean"]
+		if cs == "muro":
+			var on_wall: bool = st.land.y > 0.8 and absf(st.land.z - 24.4) < 0.3
+			check("Chutada en carrera de muro a muro: cae clavada encima del murete (%s, %.2f m de alto, %.1f m/s)" % [moves, st.land.y, st.hv],
+				"Chutada" in moves and on_wall and clean and st.hv < 1.5, "%s %s %s" % [moves, landings.map(func(l): return l.quality), st.land])
+			check("Chutada: gira 45° la cintura justo al despegar (%d° a los 0,2 s)" % rad_to_deg(st.tw20), absf(st.tw20 - PI / 4.0) < 0.1, str(st.tw20))
+		else:
+			check("Chutada + medio giro (GIRO) = Cheat Gainer (%s)" % [moves], "Cheat Gainer" in moves and clean, "%s %s" % [moves, landings.map(func(l): return l.quality)])
+	for b in boxes:
+		b.queue_free()
+	await frames(2)
+	Settings.trick_controls = old_mode
+	game.router.scripted = _drive
 
 
 ## Dobles con los botones: cada pulsación más en el aire (en cualquier momento) = una vuelta más
