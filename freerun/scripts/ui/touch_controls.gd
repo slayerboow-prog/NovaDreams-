@@ -2038,6 +2038,8 @@ func _draw_rot_stick(font: Font, s: float, a: float, white: Color, dark: Color, 
 			_label(font, base + Vector2(side * rr * 0.84, 0), "GIRO", 15 * s, white)
 	if salto_pages_enabled():
 		_draw_giro_bubble(font, s, base, rr, al)
+		if not finger.is_empty() and finger.has("air_origin") and air_mode:
+			_draw_twist_zones(font, s, finger.air_origin, al)
 	elif ring_enabled() and not air_mode:
 		# En el suelo el GIRO hace movimientos: ↑ rondada · ↓ flic-flac · ← → rueda ·
 		# semicírculo desde arriba = macaco
@@ -2064,6 +2066,21 @@ func _draw_rot_stick(font: Font, s: float, a: float, white: Color, dark: Color, 
 	else:
 		draw_circle(knob, 50.0 * s, Color(1, 1, 1, a * (0.95 if not finger.is_empty() else 0.5)) if not _flash.has("kick") else accent)
 		_label(font, knob, "GIRO", 17 * s, Color(0.1, 0.12, 0.15, 0.9))
+
+## En el aire, con el dedo en GIRO: dónde empieza el modo TIRABUZÓN (marcas a los lados del punto
+## donde apoyaste el dedo) y qué zona está activa.
+func _draw_twist_zones(font: Font, s: float, o: Vector2, al: float) -> void:
+	var tr := _rot_travel()
+	var edge := tr * TrickSystem.TWIST_MODE_AT
+	var deep := absf(_rot_vec.x) >= TrickSystem.TWIST_MODE_AT
+	draw_circle(o, 5.0 * s, Color(1, 1, 1, 0.6 * al))
+	for sd in [-1.0, 1.0]:
+		var x: float = o.x + sd * edge
+		draw_line(Vector2(x, o.y - 26 * s), Vector2(x, o.y + 26 * s), Color(Neon.GOLD, 0.8 * al), 3.0 * s, true)
+		draw_line(Vector2(o.x + sd * 8.0 * s, o.y), Vector2(x - sd * 6.0 * s, o.y), Color(1, 1, 1, 0.25 * al), 2.0 * s, true)
+	var txt := "TIRABUZÓN" if deep else ("GIRO" if absf(_rot_vec.x) > TrickSystem.TWIST_DEAD else "")
+	if txt != "":
+		_pill(font, o + Vector2(0, -44 * s), txt, 15 * s, Neon.GOLD if deep else Neon.PURPLE, al, deep)
 
 ## Modo gestos: bocadillo encima del GIRO y estelas de giro a su alrededor (como en el diseño).
 func _draw_giro_bubble(font: Font, s: float, base: Vector2, rr: float, al: float) -> void:

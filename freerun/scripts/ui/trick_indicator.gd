@@ -29,59 +29,73 @@ func _process(dt: float) -> void:
 		_last_name = player.tricks.live_name()
 	queue_redraw()
 
+## Diseño compacto: una pastilla translúcida arriba en el centro (bajo el marcador), con un dial
+## pequeño de orientación, el nombre del truco y los grados; la instrucción va debajo, pequeña.
+## No tapa al atleta ni a los controles.
+const Y := 122.0
+
 func _draw() -> void:
 	if player == null:
 		return
+	var font := get_theme_default_font()
 	if _skill_alpha > 0.01:
-		# Habilidad de suelo: nombre, fase actual y aviso de la ventana de enlace
-		var f := get_theme_default_font()
-		var sx := size.x * 0.17
-		_text(f, Vector2(sx, size.y * 0.2), _skill_text, 40, Color(1, 1, 1, _skill_alpha))
-		_text(f, Vector2(sx, size.y * 0.2 + 40), _skill_phase, 22, Color(1, 0.85, 0.3, _skill_alpha))
-		if _skill_link:
-			_text(f, Vector2(sx, size.y * 0.2 + 74), "¡ENLAZA! rueda = mortal · joystick = siguiente", 20, Color(0.4, 1, 0.6, _skill_alpha))
+		var sub := _skill_phase + ("  ·  ¡ENLAZA!" if _skill_link else "")
+		_pill(font, Vector2(size.x * 0.5, Y), _skill_text, sub, Color(0.4, 1, 0.6) if _skill_link else Color(1, 0.85, 0.3), _skill_alpha, -1.0)
 	if _alpha <= 0.01:
 		return
 	var tr := player.tricks
-	var font := get_theme_default_font()
-	var cx := size.x * 0.17
-	var top := size.y * 0.2
-	var name := MoveNames.es(_last_name).to_upper()
-	_text(font, Vector2(cx, top), name, 44, Color(1, 1, 1, _alpha))
-	# Vueltas del eje principal
 	var ax := tr.primary_axis()
 	var ang: float = absf(tr.total.get(ax, 0.0))
-	var turns := ang / TAU
-	_text(font, Vector2(cx, top + 42), "%d°" % int(rad_to_deg(ang)), 24, Color(1, 0.85, 0.3, _alpha))
-	# Dial
-	var c := Vector2(cx, top + 120)
-	var r := 46.0
-	draw_circle(c, r + 6, Color(0, 0, 0, 0.35 * _alpha))
-	draw_arc(c, r, 0, TAU, 48, Color(1, 1, 1, 0.5 * _alpha), 3.0, true)
-	var zone := deg_to_rad(lerpf(22.0, 60.0, Settings.assist_strength()))
-	draw_arc(c, r, -PI * 0.5 - zone, -PI * 0.5 + zone, 16, Color(0.3, 1.0, 0.55, 0.9 * _alpha), 7.0, true)
 	var up := tr.basis * Vector3.UP
 	var a := 0.0
 	match ax:
 		"pitch": a = -tr.total.pitch
 		"roll": a = tr.total.roll
 		_: a = atan2(up.x, up.y)
-	var needle := Vector2(sin(a), -cos(a)) * r
-	var ok := tr.upright_error() < deg_to_rad(30.0)
-	draw_line(c, c + needle, Color(0.3, 1, 0.55, _alpha) if ok else Color(1, 0.5, 0.3, _alpha), 5.0, true)
-	draw_circle(c + needle, 8.0, Color(1, 1, 1, _alpha))
-	# Instrucción
 	var hint := ""
 	if tr.spotting or tr.all_settled():
-		hint = "ATERRIZANDO"
+		hint = "aterrizando"
+	elif tr.twist_mode:
+		hint = "modo tirabuzón"
 	elif tr.tucked:
-		hint = "SUELTA para abrir y aterrizar"
-	else:
-		hint = "círculo en el morado = tirabuzón" if Settings.trick_controls == 5 else "inclina otra vez = otra vuelta"
-	_text(font, Vector2(cx, c.y + r + 34), hint, 20, Color(0.85, 0.95, 1, _alpha))
-	var _t := turns
+		hint = "suelta para abrir"
+	_pill(font, Vector2(size.x * 0.5, Y), MoveNames.es(_last_name).to_upper(), "%d°" % int(rad_to_deg(ang)), Color(1, 0.85, 0.3), _alpha, a, hint)
 
-func _text(font: Font, center: Vector2, text: String, fs: int, color: Color) -> void:
-	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1, fs).x
-	draw_string_outline(font, center + Vector2(-w * 0.5, fs * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 6, Color(0, 0, 0, 0.6 * color.a))
-	draw_string(font, center + Vector2(-w * 0.5, fs * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, color)
+## Pastilla: [dial] TÍTULO  detalle   (y una línea de ayuda pequeña debajo).
+func _pill(font: Font, c: Vector2, title: String, detail: String, dcol: Color, al: float, dial_a: float, hint := "") -> void:
+	var fs := 17
+	var fd := 14
+	var tw := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var dw := font.get_string_size(detail, HORIZONTAL_ALIGNMENT_LEFT, -1, fd).x if detail != "" else 0.0
+	var dial := dial_a != -1.0                      # -1 = sin dial (habilidades de suelo)
+	var w := tw + (dw + 10.0 if detail != "" else 0.0) + (34.0 if dial else 0.0) + 26.0
+	var h := 30.0
+	var rect := Rect2(c - Vector2(w, h) * 0.5, Vector2(w, h))
+	draw_style_box(_box(al), rect)
+	var x := rect.position.x + 13.0
+	if dial:
+		var dc := Vector2(x + 12.0, c.y)
+		var r := 10.0
+		draw_arc(dc, r, 0, TAU, 24, Color(1, 1, 1, 0.45 * al), 1.5, true)
+		var zone := deg_to_rad(lerpf(22.0, 60.0, Settings.assist_strength()))
+		draw_arc(dc, r, -PI * 0.5 - zone, -PI * 0.5 + zone, 10, Color(0.3, 1.0, 0.55, 0.9 * al), 3.0, true)
+		var ok := player.tricks.upright_error() < deg_to_rad(30.0)
+		var nd := Vector2(sin(dial_a), -cos(dial_a)) * r
+		draw_line(dc, dc + nd, Color(0.3, 1, 0.55, al) if ok else Color(1, 0.5, 0.3, al), 2.5, true)
+		draw_circle(dc + nd, 2.5, Color(1, 1, 1, al))
+		x += 34.0
+	draw_string(font, Vector2(x, c.y + fs * 0.36), title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, al))
+	if detail != "":
+		draw_string(font, Vector2(x + tw + 10.0, c.y + fd * 0.36), detail, HORIZONTAL_ALIGNMENT_LEFT, -1, fd, Color(dcol, al))
+	if hint != "":
+		var hw := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+		draw_string_outline(font, Vector2(c.x - hw * 0.5, c.y + h * 0.5 + 15.0), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, Color(0, 0, 0, 0.5 * al))
+		draw_string(font, Vector2(c.x - hw * 0.5, c.y + h * 0.5 + 15.0), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.85, 0.95, 1, 0.85 * al))
+
+func _box(al: float) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(Neon.NAVY, 0.6 * al)
+	sb.border_color = Color(1, 1, 1, 0.18 * al)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(15)
+	return sb

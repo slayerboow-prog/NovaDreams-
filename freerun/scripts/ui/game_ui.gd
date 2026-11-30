@@ -138,11 +138,12 @@ func _make_theme() -> Theme:
 	th.set_constant("outline_size", "Label", 4)
 	return th
 
-func _label(text: String, size: int, color := Color.WHITE, align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+func _label(text: String, size: int, color := Color.WHITE, align := HORIZONTAL_ALIGNMENT_LEFT, mobile_boost := true) -> Label:
 	var l := Label.new()
 	l.text = text
-	# En móvil los textos se ven mucho más pequeños: se agrandan.
-	var k := 1.3 if (DisplayServer.is_touchscreen_available() or OS.has_feature("mobile") or OS.has_feature("web_ios") or OS.has_feature("web_android")) else 1.0
+	# En móvil los textos de los menús se ven mucho más pequeños: se agrandan (las notificaciones
+	# del juego no: ya están pensadas para la pantalla del móvil y taparían la acción).
+	var k := 1.3 if mobile_boost and (DisplayServer.is_touchscreen_available() or OS.has_feature("mobile") or OS.has_feature("web_ios") or OS.has_feature("web_android")) else 1.0
 	l.add_theme_font_size_override("font_size", int(size * k))
 	l.add_theme_color_override("font_color", color)
 	l.horizontal_alignment = align
@@ -177,36 +178,46 @@ func _build_hud() -> void:
 	# Marcador de combo en un cartel neón (navy + aro dorado).
 	score_banner = PanelContainer.new()
 	var sbx := StyleBoxFlat.new()
-	sbx.bg_color = Color(Neon.NAVY, 0.78)
-	sbx.border_color = Color(Neon.GOLD, 0.9)
-	sbx.set_border_width_all(3)
-	sbx.set_corner_radius_all(22)
-	sbx.shadow_color = Color(Neon.GOLD, 0.25)
-	sbx.shadow_size = 10
-	sbx.content_margin_left = 30; sbx.content_margin_right = 30
-	sbx.content_margin_top = 6; sbx.content_margin_bottom = 8
+	sbx.bg_color = Color(Neon.NAVY, 0.62)
+	sbx.border_color = Color(Neon.GOLD, 0.55)
+	sbx.set_border_width_all(1)
+	sbx.set_corner_radius_all(14)
+	sbx.shadow_color = Color(0, 0, 0, 0.25)
+	sbx.shadow_size = 4
+	sbx.content_margin_left = 16; sbx.content_margin_right = 16
+	sbx.content_margin_top = 2; sbx.content_margin_bottom = 4
 	score_banner.add_theme_stylebox_override("panel", sbx)
 	score_banner.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	score_banner.position.y = 58
+	score_banner.position.y = 42
 	score_banner.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	score_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	score_banner.visible = false
 	hud.add_child(score_banner)
+	# Marcador compacto: puntos y multiplicador en una línea, cadena de movimientos debajo, pequeña
 	var top := VBoxContainer.new()
 	top.alignment = BoxContainer.ALIGNMENT_BEGIN
+	top.add_theme_constant_override("separation", -2)
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	score_banner.add_child(top)
-	combo_value = _label("", 40, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER)
-	combo_mult = _label("", 24, Color(1, 0.85, 0.25), HORIZONTAL_ALIGNMENT_CENTER)
-	combo_chain = _label("", 19, Color(0.85, 0.95, 1), HORIZONTAL_ALIGNMENT_CENTER)
-	combo_chain.custom_minimum_size.x = 560
-	for l in [combo_value, combo_mult, combo_chain]:
-		top.add_child(l)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 8)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_child(row)
+	combo_value = _label("", 22, Color(1, 1, 1), HORIZONTAL_ALIGNMENT_CENTER, false)
+	combo_mult = _label("", 14, Color(1, 0.85, 0.25), HORIZONTAL_ALIGNMENT_CENTER, false)
+	combo_chain = _label("", 12, Color(0.85, 0.95, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, false)
+	row.add_child(combo_value)
+	row.add_child(combo_mult)
+	top.add_child(combo_chain)
 
-	landing_label = _label("", 34, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
-	landing_label.set_anchors_preset(Control.PRESET_CENTER)
-	landing_label.position.y += 60
+	# Calidad de la recepción: pequeña, con contorno, encima del atleta y con un leve "pop"
+	landing_label = _label("", 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, false)
+	landing_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	landing_label.position.y = 168
 	landing_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	landing_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
+	landing_label.add_theme_constant_override("outline_size", 5)
 	hud.add_child(landing_label)
 	tutorial_label = _label("", 24, Color(1, 0.92, 0.55), HORIZONTAL_ALIGNMENT_CENTER)
 	tutorial_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -218,9 +229,11 @@ func _build_hud() -> void:
 	hud.add_child(tutorial_label)
 
 	popups = VBoxContainer.new()
-	popups.set_anchors_preset(Control.PRESET_CENTER)
+	popups.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	popups.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	popups.position.y -= 150
+	popups.position.y = 196
+	popups.alignment = BoxContainer.ALIGNMENT_BEGIN
+	popups.add_theme_constant_override("separation", 4)
 	popups.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(popups)
 
@@ -302,7 +315,7 @@ func update_hud(combo: ComboSystem, player: PlayerController, mode_status: Strin
 	if combo.active:
 		combo_value.text = str(combo.current_value())
 		score_banner.visible = true
-		combo_mult.text = "x%.1f" % combo.multiplier + ("   +%d%% velocidad" % int(combo.speed_bonus() * 100) if combo.speed_bonus() > 0.01 else "")
+		combo_mult.text = "×%.1f" % combo.multiplier + ("  +%d%% vel." % int(combo.speed_bonus() * 100) if combo.speed_bonus() > 0.01 else "")
 		var tail: Array = combo.chain.slice(maxi(0, combo.chain.size() - 5)).map(func(n): return MoveNames.es(n))
 		combo_chain.text = ("… › " if combo.chain.size() > 5 else "") + " › ".join(tail)
 	else:
@@ -328,17 +341,40 @@ func show_landing(text: String, color: Color) -> void:
 	landing_label.add_theme_color_override("font_color", color)
 	landing_label.modulate.a = 1.0
 	_landing_time = 1.1
+	# Pequeño "pop": aparece algo más grande y se asienta
+	landing_label.pivot_offset = landing_label.size * 0.5
+	landing_label.scale = Vector2.ONE * 1.25
+	var tw := landing_label.create_tween()
+	tw.tween_property(landing_label, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
+## Aviso breve (movimiento, bonus, sistema): pastilla pequeña y translúcida con el borde del color
+## del aviso, arriba en el centro; entra deslizándose y se desvanece. Como mucho 3 a la vez.
 func popup(text: String, color := Color.WHITE) -> void:
-	var l := _label(MoveNames.safe(text), 28, color, HORIZONTAL_ALIGNMENT_CENTER)
-	popups.add_child(l)
-	while popups.get_child_count() > 4:
-		popups.get_child(0).queue_free()
-		popups.remove_child(popups.get_child(0))
-	var tw := l.create_tween()
-	tw.tween_interval(2.0)
-	tw.tween_property(l, "modulate:a", 0.0, 0.6)
-	tw.tween_callback(l.queue_free)
+	var pill := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(Neon.NAVY, 0.6)
+	sb.border_color = Color(color, 0.6)
+	sb.set_border_width_all(1)
+	sb.border_width_left = 3
+	sb.set_corner_radius_all(9)
+	sb.content_margin_left = 12; sb.content_margin_right = 12
+	sb.content_margin_top = 1; sb.content_margin_bottom = 2
+	pill.add_theme_stylebox_override("panel", sb)
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var l := _label(MoveNames.safe(text), 15, color.lerp(Color.WHITE, 0.25), HORIZONTAL_ALIGNMENT_CENTER, false)
+	pill.add_child(l)
+	popups.add_child(pill)
+	while popups.get_child_count() > 3:
+		var old := popups.get_child(0)
+		popups.remove_child(old)
+		old.queue_free()
+	pill.modulate.a = 0.0
+	var tw := pill.create_tween()
+	tw.tween_property(pill, "modulate:a", 1.0, 0.12)
+	tw.tween_interval(1.8)
+	tw.tween_property(pill, "modulate:a", 0.0, 0.45)
+	tw.tween_callback(pill.queue_free)
 
 # ------------------------------------------------------------------ menús
 

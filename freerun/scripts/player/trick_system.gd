@@ -53,6 +53,7 @@ var linked := false                  # sale de un enlace (rondada, flic-flac, ho
 ## altura para otra vuelta completa.
 var keep_spinning := false
 var layout_twist := false
+var twist_mode := false               # GIRO inclinado a fondo: modo tirabuzón (mortal más lento, tirabuzón rápido)
 const GESTURE_TUCK_MULT := 1.08     # modo gestos: agrupado gira un 8 % más que la calibración
 const GESTURE_HOLD_RATE := 11.0     # modo gestos: ritmo de giro agrupado con el botón mantenido (rad/s)
 const GESTURE_EXTRA_CAP := 1.3      # modo gestos: tope de velocidad de las vueltas extra (× flip_rate_max)
@@ -117,6 +118,7 @@ func reset(kind := "run", speed := 0.0) -> void:
 	_new_axes.clear()
 	_recal.clear()
 	twist_manual = false
+	twist_mode = false
 	twist_hold = false
 	tuck_time = 0.0
 	travel_speed = absf(speed)
@@ -369,8 +371,16 @@ func _next_twist_segment() -> void:
 ## La velocidad cambia con aceleración suave (sin saltos) y al soltar decelera de forma natural;
 ## la asistencia solo encaja en un cuarto de vuelta si el giro ya va lento y está cerca.
 const TWIST_DEAD := 0.1
+## Joystick GIRO (modo gestos), dos zonas: inclinarlo un poco = GIRO (gira sin frenar el mortal:
+## caben dobles, uno con tirabuzón y otro sin); deslizar más allá de TWIST_MODE_AT = TIRABUZÓN
+## (el cuerpo se estira, el mortal va más despacio y el tirabuzón al máximo: un mortal, muchos giros).
+const TWIST_MODE_AT := 0.72
+const GIRO_FRAC := 1.15                # velocidad de tirabuzón en la zona GIRO (fracción de la máxima)
+const TWIST_MODE_BOOST := 1.5          # zona TIRABUZÓN: tirabuzón por encima de la máxima
+const TWIST_MODE_FLIP := 0.5           # zona TIRABUZÓN: el mortal gira a la mitad
 func twist_input(x: float, dt: float, t: MoveTuning, held := false) -> void:
 	var u := clampf((absf(x) - TWIST_DEAD) / (1.0 - TWIST_DEAD), 0.0, 1.0)
+	twist_mode = layout_twist and absf(x) >= TWIST_MODE_AT
 	held = held or u > 0.0
 	if u > 0.0:
 		var s := 1 if x > 0.0 else -1
@@ -401,7 +411,12 @@ func twist_input(x: float, dt: float, t: MoveTuning, held := false) -> void:
 		var maxs: float = Settings.twist_max_speed * Settings.twist_sensitivity * twist_boost
 		target = signf(x) * maxs * lerpf(0.18, 1.0, pow(u, 1.35))
 		if layout_twist:
-			target *= lerpf(1.0, 0.4, tuck_amount)   # agrupado cuesta girar: al estirarse gana giro
+			if twist_mode:
+				target = signf(x) * maxs * TWIST_MODE_BOOST          # estirado: tirabuzón a tope
+			else:
+				# Zona GIRO: tirabuzón a buen ritmo sin tocar el mortal (aunque vaya agrupado)
+				var g := clampf((absf(x) - TWIST_DEAD) / (TWIST_MODE_AT - TWIST_DEAD), 0.0, 1.0)
+				target = signf(x) * maxs * GIRO_FRAC * lerpf(0.3, 1.0, g)
 	var acc: float
 	if u > 0.0 and signf(target) != signf(rate.twist) and absf(rate.twist) > 0.05:
 		acc = Settings.twist_accel * 1.6               # inversión: cambia de sentido enseguida
@@ -620,6 +635,12 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 				settled[ax] = true
 		else:
 			var want: float = base[ax] * lerpf(open_mult, tuck_m, tuck_amount)
+			if twist_mode and ax != "twist":
+				# Modo tirabuzón: el mortal cede ante el tirabuzón, pero solo hasta donde aún puede
+				# completar su vuelta antes de llegar al suelo (si no, el atleta caería de cabeza)
+				var left_ang: float = goal[ax] * period - prog
+				var need: float = left_ang / maxf(time_left - 0.12, 0.05)
+				want = minf(want, maxf(want * TWIST_MODE_FLIP, need))
 			var cur := move_toward(absf(rate[ax]), want, 65.0 * dt)
 			rate[ax] = s * cur
 			total[ax] += rate[ax] * dt
