@@ -3256,6 +3256,27 @@ func t_precise_move() -> void:
 		dists.append(player.global_position.distance_to(p0))
 	check("Joystick preciso: toque pequeño = centímetros (%.2f m), medio = andar (%.2f m), a fondo = correr (%.2f m) en 0,3 s" % dists,
 		dists[0] < 0.2 and dists[1] > dists[0] * 1.8 and dists[1] < 0.6 and dists[2] > 1.8, "")
+	# Paso preciso: cambiar de dirección despacio va recto (sin curva)
+	await place(Vector3(-35, 0.02, 30), Vector3.FORWARD)
+	var dev := {"m": 0.0}
+	await run(func(i, f):
+		i.move = Vector2(0.35, 0) if f < 30 else Vector2(-0.35, 0)
+		dev.m = maxf(dev.m, absf(player.global_position.z - 30.0)), 60)
+	check("Paso preciso: derecha → izquierda despacio sin curva (desvío %.3f m)" % dev.m, dev.m < 0.03, "")
+	# Junto a un muro (gimnasio): llega a ~10 cm y empujando en diagonal no se desliza haciendo arcos
+	game.start_mode("gym")
+	await frames(5)
+	await place(Vector3(-143.0, 0.02, -28.0), Vector3.LEFT)
+	await run(func(i, f): i.move = Vector2(0, 0.3), 260)
+	var cgap := player.global_position.x + 146.4
+	await place(Vector3(-145.6, 0.02, -28.0), Vector3.LEFT)
+	var zs := player.global_position.z
+	await run(func(i, f): i.move = Vector2(0.25, 0.4), 120)
+	var slide := absf(player.global_position.z - zs)
+	check("Junto a un muro: se acerca hasta tocarlo (centro a %.2f m) y en diagonal solo avanza lo paralelo (%.2f m en 2 s)" % [cgap, slide],
+		cgap < 0.3 and slide < 1.0, "")
+	game.start_mode("freerun")
+	await frames(5)
 	check("Joystick táctil: zona muerta en el centro y recorrido completo al borde",
 		TouchControls.joy_shape(Vector2(0, 0.08)) == Vector2.ZERO and TouchControls.joy_shape(Vector2(0, 1.0)).y > 0.99
 		and TouchControls.joy_shape(Vector2(0, 0.3)).y < 0.3, "")

@@ -18,7 +18,7 @@ signal trick_started(style: String)       # empieza un mortal (para la cámara l
 enum State { GROUND, AIR, VAULT, WALLRUN, WALLCLIMB, HANG, CLIMB_UP, ROLL, CRASH, SWIM, SKILL }
 const STATE_NAMES := ["Suelo", "Aire", "Vault", "Wall Run", "Wall Climb", "Colgado", "Subida", "Rodando", "Caída", "Agua", "Habilidad"]
 
-const CAPSULE_RADIUS := 0.3
+const CAPSULE_RADIUS := 0.24              # ajustada al cuerpo: puede quedar a ~10 cm de un muro
 const CAPSULE_HEIGHT := 1.8
 
 var t: MoveTuning = MoveTuning.new()
@@ -419,7 +419,19 @@ func _state_ground(dt: float) -> void:
 		elif not running:
 			momentum = maxf(0.0, momentum - dt * 0.5)
 		var turn_rate := lerpf(t.turn_rate_slow, t.turn_rate_fast, clampf(spd / t.sprint_speed, 0.0, 1.0))
-		if absf(ang) > 2.3 and spd > t.run_speed * 0.75:
+		# Paso preciso (hasta velocidad de andar): va exactamente hacia donde apunta el joystick,
+		# sin arcos; contra una pared solo avanza la parte paralela a ella (no se desliza con toda
+		# la velocidad haciendo semicírculos). La inercia y el giro abierto, solo corriendo.
+		var precise := target_speed <= t.walk_speed + 0.01 and spd < t.walk_speed + 0.6
+		if precise:
+			heading = desired
+			var acc_p := t.decel if spd > target_speed else lerpf(t.accel_start, t.accel, clampf(spd / t.sprint_speed, 0.0, 1.0))
+			if spd < target_speed and target_speed < t.walk_speed:
+				acc_p = minf(acc_p, 7.0)
+			if pivot and spd < target_speed:
+				acc_p *= 0.25
+			spd = move_toward(spd, target_speed, acc_p * dt)
+		elif absf(ang) > 2.3 and spd > t.run_speed * 0.75:
 			spd = move_toward(spd, 0.0, t.skid_decel * dt)    # derrape antes de girar
 			if spd < 2.0:
 				heading = desired
