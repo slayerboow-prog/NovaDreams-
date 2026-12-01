@@ -550,6 +550,10 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 		if ax == "twist":
 			lo = t.twist_rate_min
 			hi = t.twist_rate_max
+		elif ax == "spin":
+			hi = 22.0                                # patadas giratorias: el giro vertical es muy rápido
+		if ax == "twist" and style == "kick":
+			hi = 22.0
 		# Calibrado por truco (COMPLETE_AT): una vuelta visible, ni borrón ni cámara lenta.
 		var frac: float = COMPLETE_AT.get(style, 0.8)
 		var cal := clampf(period / (time_left * frac), lo, hi)
@@ -598,6 +602,14 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 		var period := twist_period if ax == "twist" else TAU
 		var window := deg_to_rad(lerpf(22.0, 70.0 if ax == "twist" else 120.0, assist) * (1.4 if drive < -0.4 else 1.0))
 		var prog: float = total[ax] * s
+		# Vueltas pedidas ya completadas (o pasadas por un pelo al frenar): queda asentado ahí. Sin
+		# esto, al llegar a la vuelta casi parado se pasaba una milésima y volvía a acelerar.
+		if ax != "twist" and drive <= 0.5 and not settled[ax] and goal[ax] > 0 \
+				and absf(prog - goal[ax] * period) < 0.03 and absf(rate[ax]) < 4.0:
+			total[ax] = s * goal[ax] * period
+			rate[ax] = 0.0
+			settled[ax] = true
+			continue
 		var next_stop := (floorf(prog / period + 0.0001) + 1.0) * period
 		var rem := next_stop - prog
 		# Ayuda alta: al completar las vueltas pedidas el cuerpo se abre aunque sigas agrupado

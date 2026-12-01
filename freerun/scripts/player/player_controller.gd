@@ -177,6 +177,7 @@ const PERFECT_SPIN := 0.22               # +22 % de velocidad de giro por nivel 
 const PERFECT_MAX := 3
 const LAND_FLIP_TIME := 0.3
 const MAD_CHARGE_MAX := 0.12
+const FLIP_ARM_VY := 0.6                 # mortales y patadas: el lanzamiento de brazos sube algo más (~0,7 m parado)
 const HOP_VY := 1.6                      # botón de mortal sin SALTO: saltito sin impulso (13 cm)
 var twist_wait_t := 0.0                  # ventana para combinar el círculo con un mortal del dorado
 const TWIST_WAIT := 0.4
@@ -730,6 +731,8 @@ func _do_jump(kind: String, link := {}) -> void:
 	velocity.y += float(link.get("rebound_vy", 0.0))
 	if mad_charge > 0.0:
 		velocity.y += mad_charge / MAD_CHARGE_MAX * 0.5   # botón mantenido en la carga: algo más alto
+	if kick_timer > 0.0 and not TAKEOFF.has(takeoff_style):
+		velocity.y += FLIP_ARM_VY                    # patada giratoria: brazos lanzados hacia el giro
 		mad_charge = 0.0
 	if super_jump_q:
 		velocity.y += SUPER_JUMP_VY                # SUPER SALTO: flexión profunda y extensión completa
@@ -738,6 +741,8 @@ func _do_jump(kind: String, link := {}) -> void:
 	if TAKEOFF.has(takeoff_style):
 		var tk: Dictionary = TAKEOFF[takeoff_style]
 		velocity.y += float(tk.vy)
+		if takeoff_style != "jump":
+			velocity.y += FLIP_ARM_VY                # lanzamiento de brazos del mortal
 		var slow := 1.0 - clampf(spd / 5.0, 0.0, 1.0)
 		# Mortal en el sitio: sin joystick el empuje de la técnica casi no desplaza (para caer donde
 		# se despega o encima del mismo muro); con el joystick, desplaza. Gainer y aerial siempre avanzan.
