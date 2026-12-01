@@ -4028,3 +4028,22 @@ func t_dive() -> void:
 	for b in made:
 		b.queue_free()
 	await frames(2)
+	# Trampolines de 3 m y 6 m: DIVE = entrada al agua de cabeza, vertical (con GIRO, con tirabuzones)
+	var wres := {"r": {}}
+	var on_w := func(r: Dictionary) -> void: wres.r = r
+	player.entered_water.connect(on_w)
+	for c in [[Vector3(22, 3.1, 9.0), 0.0, "Dive Entry"], [Vector3(17, 6.1, 9.0), 0.0, "Dive Entry"], [Vector3(17, 6.1, 9.0), 1.0, "Twisting Dive Entry"]]:
+		await place(c[0], Vector3.BACK)
+		wres.r = {}
+		var s4 := {"sent": false}
+		await run(func(i, f):
+			if not s4.sent and f > 4:
+				i.pattern = {"id": "dive", "ok": true, "kind": "pattern", "side": 1, "name": "DIVE"}
+				s4.sent = true
+			if c[1] != 0.0 and player.state == PlayerController.State.AIR and player.tricks.air_time < 0.45:
+				i.twist = c[1]; i.twist_held = true, 300,
+			func(): return not wres.r.is_empty())
+		var r: Dictionary = wres.r
+		check("DIVE desde %.0f m%s: entra al agua de cabeza y vertical = %s (%s, %.0f° %s)" % [c[0].y - 0.1, " + GIRO" if c[1] != 0.0 else "", c[2], r.get("quality", "-"), float(r.get("error", -1)), str(moves)],
+			r.get("head_first", false) and r.get("quality", "") in ["perfect", "clean"] and moves.any(func(m): return String(m).ends_with(c[2])), str(r))
+	player.entered_water.disconnect(on_w)

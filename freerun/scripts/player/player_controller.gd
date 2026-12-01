@@ -2058,9 +2058,22 @@ func _dive() -> void:
 ## Plancha en el aire: el cuerpo se tumba de cabeza; el morado lo hace girar (vueltas completas).
 func _dive_step(dt: float) -> void:
 	var want := DIVE_PITCH
-	if velocity.y < 0.0 and time_to_ground() < 0.3:
+	var rate := 7.5
+	var surf := _water_surface_below()
+	if surf > -INF:
+		# Salto al agua de cabeza: de la plancha a vertical (cabeza abajo, brazos por delante) justo
+		# a tiempo de entrar en el agua; el giro se reparte en lo que queda de caída
+		want = DIVE_WATER_PITCH
+		if velocity.y < 0.0:
+			var h := maxf(global_position.y - surf, 0.05)
+			var vy := -velocity.y
+			var t_left := (-vy + sqrt(vy * vy + 2.0 * _air_gravity_base() * h)) / maxf(_air_gravity_base(), 0.1)
+			rate = clampf((want - dive_pitch) / maxf(t_left - 0.06, 0.08), 1.5, 9.0)
+		else:
+			want = DIVE_PITCH
+	elif velocity.y < 0.0 and time_to_ground() < 0.3:
 		want = DIVE_LAND_PITCH
-	dive_pitch = move_toward(dive_pitch, want, 7.5 * dt)
+	dive_pitch = move_toward(dive_pitch, want, rate * dt)
 	var x := intent.twist
 	if absf(x) > 0.25:
 		dive_twist_dir = signf(x)
@@ -2074,6 +2087,17 @@ func _dive_step(dt: float) -> void:
 		dive_twist = move_toward(dive_twist, dive_twist_stop, DIVE_TWIST_RATE * dt)
 		if is_equal_approx(dive_twist, dive_twist_stop):
 			dive_twist_dir = 0.0
+
+## Altura de la superficie del agua justo debajo (o en la trayectoria inmediata); -INF si no hay.
+func _water_surface_below() -> float:
+	var p := global_position + horizontal_velocity() * 0.25
+	for box in water_volumes:
+		var top := box.position.y + box.size.y
+		if p.y > top and p.x > box.position.x and p.x < box.end.x and p.z > box.position.z and p.z < box.end.z:
+			return top
+	return -INF
+
+const DIVE_WATER_PITCH := PI            # vertical, cabeza abajo
 
 ## Orientación visual de la plancha (de cabeza y girando sobre el eje largo).
 func dive_basis() -> Basis:
@@ -3037,7 +3061,8 @@ func _state_crash(dt: float) -> void:
 # ---------------------------------------------------------------- agua
 
 func _enter_water(box: AABB) -> void:
-	var b := tricks.basis
+	var dove := air_kind == "dive" and not tricks.active
+	var b := tricks.basis * (dive_basis() if dove else Basis())
 	var up := b * Vector3.UP
 	var vertical_err := minf(up.angle_to(Vector3.UP), up.angle_to(Vector3.DOWN))
 	var head_first := up.dot(Vector3.DOWN) > 0.5
@@ -3052,6 +3077,18 @@ func _enter_water(box: AABB) -> void:
 	if not trick.is_empty() and quality != "flat":
 		var qmult: float = {"perfect": 1.3, "clean": 1.0, "sloppy": 0.55}[quality]
 		_emit_move(trick.name, qmult, trick)
+	elif dove and quality != "flat":
+		# DIVE al agua: entrada de cabeza (con giros sobre el eje largo si se han hecho)
+		var turns := absi(roundi(dive_twist / TAU))
+		var nm := "Dive Entry" if head_first else "Feet-First Entry"
+		if head_first and turns > 0:
+			nm = "Twisting Dive Entry" if turns == 1 else "Double Twisting Dive Entry"
+		var qm: float = {"perfect": 1.3, "clean": 1.0, "sloppy": 0.55}[quality]
+		_emit_move(nm, qm, {"difficulty": 0.4 + 0.25 * height / 3.0 + 0.5 * turns})
+		result["dive"] = true
+	if dove:
+		roll_on_land = false
+		dive_twist = 0.0
 	entered_water.emit(result)
 	velocity = Vector3(velocity.x * 0.2, maxf(velocity.y * 0.25, -3.0), velocity.z * 0.2)
 	_set_state(State.SWIM)
