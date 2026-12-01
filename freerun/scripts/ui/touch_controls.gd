@@ -1826,7 +1826,7 @@ func _skill_bar_press(i: int) -> void:
 			_recognized({"id": "roll", "name": nm, "kind": "skill"}, "gold")
 		"pattern":
 			var id := String(b[2])
-			if id in ["super_jump", "dive"] and air_mode:
+			if id == "super_jump" and air_mode:
 				_toast("%s: solo en el suelo" % nm, bad, "gold")
 				return
 			var res := GestureRecognizer._result(id, "parkour" if GestureRecognizer.NEEDS.has(id) else "pattern", 1.0,

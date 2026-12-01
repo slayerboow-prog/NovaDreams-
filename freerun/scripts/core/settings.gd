@@ -21,7 +21,7 @@ var camera_framing := true       # móvil: el atleta se encuadra arriba a la izq
 ## Acrobacias: 0 doble joystick (rueda) · 1 solo gestos · 2 solo cruceta · 3 gestos + cruceta
 ## · 4 BOTONERA (SALTO grande + arco de botones, uno por movimiento) — por defecto
 var trick_controls := 5
-var controls_version := 3         # sube cuando cambia el esquema por defecto
+var controls_version := 4         # sube cuando cambia el esquema por defecto
 
 # Jugabilidad
 ## 0 = Pro (sin ayudas), 1 = Media, 2 = Alta. Afecta a la calibración de rotaciones y al "spotting".
@@ -33,8 +33,9 @@ var graphics_preset := 1
 var backflip_style := 0
 const BACKFLIP_REAL_UNLOCK := 20         # backflips hechos para desbloquear el de captura real
 var show_fps := false
-## Cámara lenta de 1,5 s al empezar cada mortal (efecto épico)
-var slow_motion := true
+## Cámara lenta de 1,5 s al empezar cada mortal (efecto épico). Apagada por defecto: a
+## velocidad real el mortal se ve como el de un atleta (en cámara lenta parece que flota)
+var slow_motion := false
 ## Control del giro aéreo con el joystick morado GIRO (valores iniciales probados para móvil)
 var twist_sensitivity := 1.0      # multiplica la velocidad para la misma inclinación
 var twist_max_speed := 14.0       # rad/s con el joystick a fondo (~2,2 vueltas por segundo)
@@ -54,6 +55,9 @@ func load_settings() -> void:
 	if int(cfg.get_value("settings", "controls_version", 0)) < 3:
 		trick_controls = 5            # nuevo esquema por defecto: todo con gestos (SALTO + GIRO)
 		controls_version = 3
+	if int(cfg.get_value("settings", "controls_version", 0)) < 4:
+		slow_motion = false           # los mortales a velocidad real por defecto (se puede activar en Ajustes)
+		controls_version = 4
 
 func save_settings() -> void:
 	var cfg := ConfigFile.new()

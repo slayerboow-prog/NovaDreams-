@@ -3972,19 +3972,28 @@ func t_dive() -> void:
 		made.append(body)
 	# 1 · Zona abierta: plancha y rueda
 	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
-	var st := {"sent": false, "pitch": 0.0, "top": -INF, "y0": player.global_position.y, "z0": player.global_position.z, "state": ""}
+	var st := {"sent": false, "pitch": 0.0, "top": -INF, "y0": player.global_position.y, "z0": player.global_position.z, "state": "",
+		"up_pitch": 0.0, "air_dist": 0.0, "air_t": 0.0, "roll0": -1.0}
 	await run(func(i, f):
 		if not st.sent:
 			i.pattern = {"id": "dive", "ok": true, "kind": "pattern", "side": 1, "name": "DIVE"}
 			st.sent = true
 		if player.state == PlayerController.State.AIR:
 			st.pitch = maxf(st.pitch, player.dive_pitch)
-			st.top = maxf(st.top, player.global_position.y - st.y0), 200,
+			st.top = maxf(st.top, player.global_position.y - st.y0)
+			st.air_dist = st.z0 - player.global_position.z
+			st.air_t = player.tricks.air_time
+			if player.velocity.y > 1.5:
+				st.up_pitch = player.dive_pitch
+		if player.state == PlayerController.State.ROLL and st.roll0 < 0.0:
+			st.roll0 = player.roll_pitch0, 200,
 		func(): return st.sent and _f > 30 and player.state == PlayerController.State.GROUND and player.state_time > 0.3)
 	var dz: float = st.z0 - player.global_position.z
 	check("DIVE: se tira de cabeza (cuerpo casi horizontal, %.0f°), sube poco (%.2f m) y llega lejos (%.1f m)" % [rad_to_deg(st.pitch), st.top, dz],
 		st.pitch > 1.2 and st.top > 0.4 and st.top < 1.2 and dz > 3.0, "")
 	check("DIVE sin nada delante: cae rodando, sin caída (%s)" % str(moves), "Dive" in moves and "Dive Roll" in moves and bails.is_empty(), "%s %s" % [moves, bails])
+	check("DIVE realista: subiendo va inclinado (%.0f°) y no tumbado; vuelo de salto normal (%.1f m en %.2f s, sin planear); la voltereta empieza con las manos abajo (%.0f°)" % [rad_to_deg(st.up_pitch), st.air_dist, st.air_t, rad_to_deg(st.roll0)],
+		st.up_pitch < 1.25 and st.air_dist < 3.2 and st.air_t < 0.85 and st.roll0 > 1.2, "")
 	# Muro lejano (1,1 m de alto, 0,6 de fondo) a ~4 m
 	mk.call(Vector3(-35, 0.55, 30.4), Vector3(3, 1.1, 0.6))
 	# Barra alta (2,25 m) en otro carril
@@ -3995,7 +4004,7 @@ func t_dive() -> void:
 		var s2 := {"sent": 0}
 		await run(func(i, f):
 			i.move = Vector2(0, 0.6)
-			if s2.sent == 0 and f > 8:
+			if s2.sent == 0 and player.global_position.z < 33.4:     # ~2,7 m antes del muro
 				i.pattern = {"id": "dive", "ok": true, "kind": "pattern", "side": 1, "name": "DIVE"}
 				s2.sent = 1
 			elif s2.sent == 1 and player.state == PlayerController.State.AIR:
@@ -4008,12 +4017,44 @@ func t_dive() -> void:
 			func(): return s2.sent == 2 and _f > 30 and player.state == PlayerController.State.GROUND and player.state_time > 0.3)
 		check("DIVE hacia un muro lejano%s = %s (%s)" % ["" if c[0] == "" and c[1] == 0.0 else (" + GIRO" if c[1] != 0.0 else " + PASAVALLAS"), c[2], str(moves)],
 			c[2] in moves and bails.is_empty(), "%s %s" % [moves, bails])
+	# SALTO → DIVE en el aire → KONG (botón) al llegar al muro
+	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
+	var s5 := {"step": 0, "dive_air": false}
+	await run(func(i, f):
+		i.move = Vector2(0, 0.6)
+		if s5.step == 0 and player.global_position.z < 32.9:
+			i.jump_pressed = true
+			s5.step = 1
+		elif s5.step == 1 and player.state == PlayerController.State.AIR and player.tricks.air_time > 0.1:
+			i.pattern = {"id": "dive", "ok": true, "kind": "pattern", "side": 1, "name": "DIVE"}
+			s5.step = 2
+		elif s5.step == 2 and player.air_kind == "dive":
+			s5.dive_air = true
+			i.pattern = {"id": "kong", "ok": true, "kind": "parkour", "side": 1, "name": "KONG"}
+			s5.step = 3, 240,
+		func(): return s5.step == 3 and _f > 30 and player.state == PlayerController.State.GROUND and player.state_time > 0.3)
+	check("SALTO y DIVE en el aire y KONG al llegar al muro = Dive Kong (%s)" % str(moves),
+		s5.dive_air and "Dive" in moves and "Dive Kong" in moves and bails.is_empty(), "%s %s" % [moves, bails])
+	# SALTO normal y KONG en el aire (sin dive) también apoya las manos en el muro
+	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
+	var s6 := {"step": 0}
+	await run(func(i, f):
+		i.move = Vector2(0, 0.6)
+		if s6.step == 0 and player.global_position.z < 32.4:
+			i.jump_pressed = true
+			s6.step = 1
+		elif s6.step == 1 and player.state == PlayerController.State.AIR and player.tricks.air_time > 0.08:
+			i.pattern = {"id": "kong", "ok": true, "kind": "parkour", "side": 1, "name": "KONG"}
+			s6.step = 2, 240,
+		func(): return s6.step == 2 and _f > 30 and player.state == PlayerController.State.GROUND and player.state_time > 0.3)
+	check("SALTO y KONG en el aire hacia el muro = kong (%s)" % str(moves),
+		moves.any(func(m): return String(m).contains("Kong")) and bails.is_empty(), "%s %s" % [moves, bails])
 	# Barra alta: se agarra y se suelta hacia delante
 	await place(Vector3(-29, 0.1, 35), Vector3.FORWARD)
 	var s3 := {"sent": false, "hang": false, "lache": false}
 	await run(func(i, f):
 		i.move = Vector2(0, 0.6)
-		if not s3.sent and f > 8:
+		if not s3.sent and player.global_position.z < 33.2:
 			i.pattern = {"id": "dive", "ok": true, "kind": "pattern", "side": 1, "name": "DIVE"}
 			s3.sent = true
 		if player.state == PlayerController.State.HANG:
@@ -4037,7 +4078,8 @@ func t_dive() -> void:
 		wres.r = {}
 		var s4 := {"sent": false}
 		await run(func(i, f):
-			if not s4.sent and f > 4:
+			i.move = Vector2(0, 0.35) if player.global_position.z < 10.9 and not s4.sent else Vector2.ZERO
+			if not s4.sent and player.global_position.z >= 10.9:     # en la punta del trampolín
 				i.pattern = {"id": "dive", "ok": true, "kind": "pattern", "side": 1, "name": "DIVE"}
 				s4.sent = true
 			if c[1] != 0.0 and player.state == PlayerController.State.AIR and player.tricks.air_time < 0.45:
