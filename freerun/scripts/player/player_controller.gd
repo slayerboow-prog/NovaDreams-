@@ -1018,6 +1018,11 @@ func _state_air(dt: float) -> void:
 		return
 	var wish := wish_dir()
 	var hv := horizontal_velocity()
+	if air_kind == "wall" and tricks.air_time < 0.5:
+		# Recién empujado desde la pared (palm flip, wall flip): no se puede volver hacia ella en el
+		# aire (el cuerpo girando la atravesaría); sí dirigir hacia los lados o alejarse
+		var fw := ObstacleSensor.flat(facing).normalized()
+		wish -= fw * maxf(0.0, wish.dot(fw))
 	if wish.length() > 0.08:
 		# Control en el aire también durante los mortales y los saltos de precisión / longitud:
 		# el joystick lleva el cuerpo hacia donde apuntas (adelante, atrás o a un lado) para caer
