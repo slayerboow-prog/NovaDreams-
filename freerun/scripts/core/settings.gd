@@ -12,7 +12,7 @@ var control_scale := 1.0
 var camera_distance := 1.0       # 0,75 cerca … 1,4 lejos
 var camera_height := 1.0         # 0,7 baja … 1,5 alta (más cenital)
 ## Cámara: 0 híbrida (sigue al atleta, respeta lo que muevas), 1 manual, 2 automática
-var camera_mode := 0
+var camera_mode := 3              # 0 híbrida · 1 manual · 2 automática · 3 pro (por defecto)
 var control_opacity := 0.55
 var left_handed := false          # intercambia joystick y botones
 var force_touch_ui := false       # mostrar controles táctiles en escritorio
@@ -21,7 +21,7 @@ var camera_framing := true       # móvil: el atleta se encuadra arriba a la izq
 ## Acrobacias: 0 doble joystick (rueda) · 1 solo gestos · 2 solo cruceta · 3 gestos + cruceta
 ## · 4 BOTONERA (SALTO grande + arco de botones, uno por movimiento) — por defecto
 var trick_controls := 5
-var controls_version := 4         # sube cuando cambia el esquema por defecto
+var controls_version := 5         # sube cuando cambia el esquema por defecto
 
 # Jugabilidad
 ## 0 = Pro (sin ayudas), 1 = Media, 2 = Alta. Afecta a la calibración de rotaciones y al "spotting".
@@ -60,6 +60,9 @@ func load_settings() -> void:
 	if int(cfg.get_value("settings", "controls_version", 0)) < 4:
 		slow_motion = false           # los mortales a velocidad real por defecto (se puede activar en Ajustes)
 		controls_version = 4
+	if int(cfg.get_value("settings", "controls_version", 0)) < 5:
+		camera_mode = 3               # cámara PRO por defecto
+		controls_version = 5
 
 func save_settings() -> void:
 	var cfg := ConfigFile.new()

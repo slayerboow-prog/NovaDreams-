@@ -651,7 +651,7 @@ func _build_settings() -> void:
 		Settings.backflip_style = i)
 	brow.add_child(bob)
 	left.add_child(brow)
-	_option(left, "Cámara", "camera_mode", ["Híbrida (sigue y respeta lo que muevas)", "Manual", "Automática"])
+	_option(left, "Cámara", "camera_mode", ["Híbrida (sigue y respeta lo que muevas)", "Manual", "Automática", "Pro (detrás de la carrera, como en los juegos profesionales)"])
 	_slider(left, "Distancia cámara", "camera_distance", 0.75, 1.4, 0.05)
 	_slider(left, "Altura cámara", "camera_height", 0.7, 1.5, 0.05)
 	_slider(left, "Sensibilidad cámara", "camera_sensitivity", 0.3, 2.5, 0.05)

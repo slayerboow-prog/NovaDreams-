@@ -50,8 +50,15 @@ const RAISE_BELOW := 1.0          # solo sube (un poco) si una pared la dejaría
 const PITCH_FLOOR := -0.9         # inclinación máxima mirando abajo (~52°), también al esquivar
 const LEAD_TIME := 0.12           # anticipación (segundos de velocidad)
 const LEAD_MAX := 0.5
-const FOLLOW_HOLD := [2.5, INF, 0.6]   # segundos sin tocar la cámara antes de alinearse (híbrida, manual, automática)
-const FOLLOW_MAX_DIFF := [0.7, 0.0, 2.4]   # híbrida: solo corrige desvíos pequeños (corriendo de lado no gira sola)
+const FOLLOW_HOLD := [2.5, INF, 0.6, 0.9]   # segundos sin tocar la cámara antes de alinearse (híbrida, manual, automática, pro)
+const FOLLOW_MAX_DIFF := [0.7, 0.0, 2.4, 3.3]   # híbrida: solo corrige desvíos pequeños (corriendo de lado no gira sola)
+## Modo PRO (por defecto, como en los juegos de parkour profesionales): la cámara va detrás de la
+## carrera siempre (también al dar la vuelta, con un giro amplio y suave), algo más baja y cerca,
+## mira más hacia donde vas y en el aire queda fija para calcular el salto.
+const PRO := 3
+const PRO_LEN := 3.0
+const PRO_LEAD_TIME := 0.22
+const PRO_LEAD_MAX := 1.0
 
 # --- Estado interno (muelles) ---
 var _focus := Vector3.ZERO
@@ -158,7 +165,7 @@ func _process(dt: float) -> void:
 	var hv := player.horizontal_velocity()
 	var lead_want := Vector3.ZERO
 	if st in [S.GROUND, S.WALLRUN, S.VAULT, S.ROLL, S.SKILL]:
-		lead_want = (hv * LEAD_TIME).limit_length(LEAD_MAX)
+		lead_want = (hv * (PRO_LEAD_TIME if Settings.camera_mode == PRO else LEAD_TIME)).limit_length(PRO_LEAD_MAX if Settings.camera_mode == PRO else LEAD_MAX)
 	elif in_air:
 		lead_want = _lead                            # en el aire se congela: trayectoria estable
 	var lr := _damp_v(_lead, lead_want, _lead_vel, 0.35, dt)
@@ -197,7 +204,7 @@ func _process(dt: float) -> void:
 	# --- Distancia y campo de visión: cambian poco y despacio (no alteran la percepción) ---
 	var spd := player.speed()
 	var speed_t := clampf(spd / player.t.sprint_speed, 0.0, 1.2)
-	var len_want := (BASE_LEN + 0.3 * speed_t) * Settings.camera_distance
+	var len_want := ((PRO_LEN + 0.45 * speed_t) if Settings.camera_mode == PRO else (BASE_LEN + 0.3 * speed_t)) * Settings.camera_distance
 	if in_air and player.global_position.y - player.takeoff_y < -2.5:
 		len_want += 0.4                              # caída grande: algo más de campo para el suelo
 	var dr := _damp_f(_len, len_want, _len_vel, 0.5, dt)
@@ -245,7 +252,7 @@ func _auto_align(dt: float, in_air: bool) -> void:
 	var S := PlayerController.State
 	var behind := atan2(-player.facing.x, -player.facing.z)
 	# Tras un tirabuzón que cambia hacia dónde mira: vuelve detrás al aterrizar, sin brusquedad
-	if _was_air and not in_air and Settings.camera_mode == 2 and manual_timer > 0.6 \
+	if _was_air and not in_air and Settings.camera_mode in [2, PRO] and manual_timer > 0.6 \
 			and not player.last_landing.get("trick", {}).is_empty() and absf(angle_difference(yaw, behind)) > 1.0:
 		_recenter = 1.0
 	_was_air = in_air
@@ -257,14 +264,20 @@ func _auto_align(dt: float, in_air: bool) -> void:
 		if absf(angle_difference(yaw, behind)) < 0.02:
 			_recenter = 0.0
 		return
-	var hold: float = FOLLOW_HOLD[clampi(Settings.camera_mode, 0, 2)]
+	var mode := clampi(Settings.camera_mode, 0, 3)
+	var hold: float = FOLLOW_HOLD[mode]
 	var spd := player.speed()
 	if manual_timer > hold and spd > 2.0 and player.state in [S.GROUND, S.WALLRUN, S.VAULT, S.ROLL, S.CLIMB_UP, S.SKILL]:
 		var hv := player.horizontal_velocity()
 		var target := atan2(-hv.x, -hv.z)
 		var diff := absf(angle_difference(yaw, target))
-		var max_diff: float = FOLLOW_MAX_DIFF[clampi(Settings.camera_mode, 0, 2)]
-		if diff < max_diff and diff > 0.03:
+		var max_diff: float = FOLLOW_MAX_DIFF[mode]
+		if mode == PRO and diff > 0.01:
+			# PRO: siempre detrás de la carrera. Desvíos pequeños se corrigen rápido (sigue las
+			# curvas); al dar la vuelta gira amplio y suave, sin latigazo
+			var sm := lerpf(0.75, 0.32, clampf(spd / 8.0, 0.0, 1.0)) * (1.0 + 0.6 * clampf((diff - 1.2) / 1.8, 0.0, 1.0))
+			yaw = _damp_angle(yaw, target, sm, dt)
+		elif diff < max_diff and diff > 0.03:
 			# Más rápido cuanto más corre (en sprint sigue las curvas; andando apenas se mueve).
 			# En híbrida es una corrección suave de deriva: nunca da la vuelta por su cuenta.
 			var slow := 1.6 if Settings.camera_mode == 0 else 1.0
@@ -396,7 +409,7 @@ func _cast(a: Vector3, b: Vector3, q: PhysicsShapeQueryParameters3D = null) -> f
 
 ## Inclinación de reposo según la altura elegida (más alta = algo más cenital).
 func _rest_pitch() -> float:
-	return BASE_PITCH - (Settings.camera_height - 1.0) * 0.35
+	return (-0.24 if Settings.camera_mode == PRO else BASE_PITCH) - (Settings.camera_height - 1.0) * 0.35
 
 # --- Muelles críticamente amortiguados (sin rebote: llegan suaves y no se pasan) ---
 

@@ -3796,6 +3796,21 @@ func t_open_world() -> void:
 				holes.append("%s en (%.0f, %.0f)" % [r[0], q.x, q.z])
 				break
 	check("Mundo: todas las zonas conectadas por suelo (%d rutas)" % routes.size(), holes.is_empty(), str(holes))
+	# 3b · Corriendo de una zona a otra no se traba en bordillos ni juntas de suelo
+	var stuck := []
+	for rt in [["centro→parque", Vector3(-35, 0.1, 40), Vector3.BACK], ["centro→paseo", Vector3(38, 0.1, -2), Vector3.RIGHT],
+			["centro→residencial", Vector3(-40, 0.1, -22), Vector3.LEFT], ["centro→industrial", Vector3(-30, 0.1, -66), Vector3.FORWARD]]:
+		await place(rt[1], rt[2])
+		var wd: Vector3 = rt[2]
+		await run(func(i, f):
+			var y := player.camera_yaw
+			var fwd := Vector3(-sin(y), 0, -cos(y))
+			var rgt := Vector3(cos(y), 0, -sin(y))
+			i.move = Vector2(wd.dot(rgt), wd.dot(fwd)); i.sprint = true, 120)
+		var adv := (player.global_position - (rt[1] as Vector3)).dot(wd)
+		if adv < 9.0:
+			stuck.append("%s (avanza %.1f m)" % [rt[0], adv])
+	check("Mundo: corriendo entre zonas no se traba (bordillos a ras)", stuck.is_empty(), str(stuck))
 	# 4 · Rendimiento: geometría fusionada (pocas mallas para miles de piezas)
 	check("Mundo: geometría fusionada (%d piezas en %d mallas)" % [li.get("world_pieces", 0), li.get("world_meshes", 0)],
 		li.get("world_pieces", 0) > 1500 and li.get("world_meshes", 999) < 320, "")
@@ -3834,6 +3849,30 @@ func t_feel_fixes() -> void:
 	Settings.camera_framing = old_fr
 	game.camera.set_process(false)
 	check("Cámara: con el encuadre del móvil %s el horizonte queda recto (inclinación %.3f)" % [str(ft), worst], worst < 0.01 and ft.x < 0.49, "")
+	# 1b · Cámara PRO: corriendo hacia la cámara (dando la vuelta) acaba detrás de la carrera;
+	# en el aire no gira
+	var old_cm := Settings.camera_mode
+	Settings.camera_mode = 3
+	await place(Vector3(-35, 0.1, 40), Vector3.FORWARD)
+	var cr: CameraRig = game.camera
+	cr.set_process(true)
+	# Corre siempre hacia +Z (el lado contrario a donde miraba la cámara), gire como gire la cámara
+	await run(func(i, f):
+		var y := player.camera_yaw
+		i.move = Vector2(-sin(y), -cos(y)); i.sprint = true, 150)
+	var behind_run := atan2(-player.horizontal_velocity().x, -player.horizontal_velocity().z)
+	var d_run := absf(angle_difference(cr.yaw, behind_run))
+	var y_air := {"y0": 0.0, "max": 0.0}
+	await run(func(i, f):
+		i.move = Vector2(0.8, 0.0)
+		i.jump_pressed = f == 0
+		if f == 6: y_air.y0 = cr.yaw
+		if f > 6 and player.state == PlayerController.State.AIR:
+			y_air.max = maxf(y_air.max, absf(angle_difference(cr.yaw, y_air.y0))), 50)
+	cr.set_process(false)
+	Settings.camera_mode = old_cm
+	check("Cámara PRO: al dar la vuelta corriendo se coloca detrás (desvío %.2f rad) y en el aire queda fija (%.3f)" % [d_run, y_air.max],
+		d_run < 0.35 and y_air.max < 0.02, "")
 	# 2 · Mortal adelante pulsado con un 360 ya en marcha (doble toque de SALTO): sale el mortal
 	var old := Settings.trick_controls
 	Settings.trick_controls = 5
