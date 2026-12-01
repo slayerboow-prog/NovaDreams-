@@ -305,7 +305,7 @@ func _process(dt: float) -> void:
 				drop = _load_pose(target)
 				blend_speed = 34.0
 			var c := player.land_impact
-			var big := float(player.last_landing.get("impact", 0.0)) > 9.0 and player.land_timer < 0.7 \
+			var big := float(player.last_landing.get("impact", 0.0)) > 6.0 and player.land_timer < 0.7 \
 				and player.land_quality in ["perfect", "clean"]
 			var prec_land: bool = player.last_landing.get("precision", false) and player.land_timer < 0.8 \
 				and player.land_quality in ["perfect", "clean"] and not big
@@ -362,7 +362,7 @@ func _process(dt: float) -> void:
 						target.spine.x -= 0.3 * c
 			# Tras recibir: brazos abiertos a los lados buscando el equilibrio (oscilan y se recogen)
 			var lt := player.land_timer
-			var shaky := float(player.last_landing.get("impact", 0.0)) > 9.0 or player.land_quality in ["sloppy", "hard"]
+			var shaky := float(player.last_landing.get("impact", 0.0)) > 6.0 or player.land_quality in ["sloppy", "hard"]
 			if shaky and lt > 0.08 and lt < 1.1 and spd < 4.0 and player.jump_load <= 0.0:
 				var wb := _smooth((lt - 0.08) / 0.18) * _smooth((1.1 - lt) / 0.45)
 				var wob := sin(lt * 9.0) * 0.18 * (1.1 - lt)

@@ -36,13 +36,13 @@ var buoy_press_t := -1.0                 # tiempo desde que se pulsó SALTO lleg
 var buoy_post := 0.0                     # ventana tras el rebote para pulsar SALTO
 var buoy_air := false                    # vuelo lanzado por la boya (sin salto corto al soltar)
 var buoy_aimed := false                  # salto apuntado a una boya (trayectoria calculada: se respeta)
-const BUOY_VY := 12.0                    # rebote de la boya (salto normal 8,4)
+const BUOY_VY := 5.6                     # rebote de la boya (~1,6 m); el impulso perfecto llega al tope de 2 m
 const BUOY_MIN_SPEED := 4.0             # hay que llegar corriendo (andando no rebota)
 const BUOY_PERFECT := 0.12              # SALTO a menos de esto del contacto = impulso perfecto
 const BUOY_GOOD := 0.3                  # hasta esto antes del contacto = impulso extra menor
 const BUOY_POST_WINDOW := 0.25          # SALTO hasta este tiempo después del contacto aún vale
-const BUOY_BONUS_PERFECT := 5.0
-const BUOY_BONUS_GOOD := 2.2
+const BUOY_BONUS_PERFECT := 1.3          # (se limita al tope de 2 m)
+const BUOY_BONUS_GOOD := 0.6
 const BUOY_MAGNET := 1.0
 const SAND_SOFT := 0.8                   # la arena absorbe parte del impacto
 
@@ -148,6 +148,7 @@ var mad_stage := 0                       # 0 nada · 1 cargando / en el aire sin
 var mad_charge := 0.0                    # carga extra del salto (s)
 var mad_hold_t := 0.0                    # botón de mortal mantenido en el aire (s)
 const HOLD_OPEN_MIN := 0.2              # mantenido más que esto: al soltar se abre en ese momento
+var roll_on_land := false               # rodar pedido en el aire: al tocar el suelo
 var super_jump_q := false               # SUPER SALTO (barra de habilidades): el próximo salto, mucho más alto
 const SUPER_JUMP_VY := 3.2
 var super_hold_t := 0.0                 # SUPER SALTO: salto sostenido entero (sin dedo en SALTO)
@@ -171,11 +172,12 @@ var perfect_streak := 0                  # recepciones perfectas seguidas (nivel
 var perfect_ready := 0                   # despegue dentro de la ventana: nivel a aplicar si sale mortal
 const PERFECT_WINDOW := 0.9
 const PERFECT_VY := 0.9                  # m/s de impulso extra por nivel
-const PERFECT_SPIN := 0.15               # +15 % de velocidad de giro por nivel
+const PERFECT_SPIN := 0.22               # +22 % de velocidad de giro por nivel (con gravedad real el
+                                         # salto con bonus dura más: así sigue girando más rápido)
 const PERFECT_MAX := 3
 const LAND_FLIP_TIME := 0.3
 const MAD_CHARGE_MAX := 0.12
-const HOP_VY := 2.6                      # botón de mortal sin SALTO: saltito sin impulso
+const HOP_VY := 1.6                      # botón de mortal sin SALTO: saltito sin impulso (13 cm)
 var twist_wait_t := 0.0                  # ventana para combinar el círculo con un mortal del dorado
 const TWIST_WAIT := 0.4
 
@@ -226,7 +228,7 @@ func respawn() -> void:
 	tricks.reset()
 	stun = 0.0
 	jump_load = 0.0
-	mad_stage = 0; mad_axis = 99; mad_charge = 0.0; super_jump_q = false; super_hold_t = 0.0; land_flip_t = 0.0; perfect_bonus_t = 0.0; perfect_streak = 0; perfect_ready = 0; mad_twisted = false; chutada_q = false; mad_pre_extra = 0; giro_qs = []
+	mad_stage = 0; mad_axis = 99; mad_charge = 0.0; roll_on_land = false; super_jump_q = false; super_hold_t = 0.0; land_flip_t = 0.0; perfect_bonus_t = 0.0; perfect_streak = 0; perfect_ready = 0; mad_twisted = false; chutada_q = false; mad_pre_extra = 0; giro_qs = []
 	keep_t = 0.0; air_grab_t = 0.0; wallflip_t = 0.0; wallrun_hold_t = 0.0; precision_t = 0.0
 	extra_twist_t = 0.0; cork_more = 0; pending_twists.clear(); vault_pref = ""
 	ground_wait = 0.0
@@ -311,7 +313,7 @@ func _physics_process(dt: float) -> void:
 	stun = maxf(0.0, stun - dt)
 	# Las caídas grandes se absorben más despacio (recepción a cuatro apoyos)
 	# Amortiguación de la recepción: dura ~0,35-0,5 s (las rodillas bajan y suben, no es un golpe seco)
-	land_impact = move_toward(land_impact, 0.0, dt * (1.3 if float(last_landing.get("impact", 0.0)) > 9.0 else 1.7))
+	land_impact = move_toward(land_impact, 0.0, dt * (1.3 if float(last_landing.get("impact", 0.0)) > 6.0 else 1.7))
 	land_timer += dt
 	jump_buffer = t.jump_buffer_time if intent.jump_pressed else maxf(0.0, jump_buffer - dt)
 	roll_buffer = t.roll_window if intent.action_pressed else maxf(0.0, roll_buffer - dt)
@@ -363,6 +365,7 @@ func _physics_process(dt: float) -> void:
 	buoy_cd = maxf(0.0, buoy_cd - dt)
 	if (state == State.GROUND or state == State.AIR) and _buoy_check(dt):
 		return
+	_cap_jump()
 	match state:
 		State.GROUND: _state_ground(dt)
 		State.AIR: _state_air(dt)
@@ -375,6 +378,7 @@ func _physics_process(dt: float) -> void:
 		State.CRASH: _state_crash(dt)
 		State.SWIM: _state_swim(dt)
 		State.SKILL: _state_skill(dt)
+	_cap_jump()
 	_update_context_hint()
 	if tricks.active and not _trick_was_active and state == State.AIR:
 		if air_kind in ["run", "stand"] and not buoy_air and not buoy_aimed and tricks.air_time < 0.4:
@@ -708,6 +712,13 @@ func trick_push() -> float:
 func _kick_dir() -> int:
 	return -1 if intent.move.x > 0.3 else 1
 
+## Ningún salto sube más de max_jump_height (2 m con gravedad real): impulsos de carga, mortal,
+## enlaces, rebotes, paredes o boyas se suman, pero la subida se limita.
+func _cap_jump() -> void:
+	var vmax := t.max_jump_velocity()
+	if velocity.y > vmax:
+		velocity.y = vmax
+
 func _do_jump(kind: String, link := {}) -> void:
 	var spd := speed()
 	velocity.y = t.jump_velocity + spd * t.jump_speed_bonus
@@ -740,7 +751,7 @@ func _do_jump(kind: String, link := {}) -> void:
 		_apply_link_to_air(link)
 	move_and_slide()
 
-const PRECISION_VY := 6.4               # salto de precisión: arco más bajo que un salto normal
+const PRECISION_VY := 4.2               # salto de precisión: arco algo más bajo que un salto normal
 const JUMP_DIST := 3.0                  # precisión y longitud: "10 pasos" (pies de punta a talón)
 const PRECISION_FLAT := JUMP_DIST       # sin borde delante: distancia de un salto de precisión
 const FLIP_HS := 2.8                    # velocidad horizontal máxima al hacer un mortal (no sale volando hacia delante)
@@ -1254,7 +1265,8 @@ func _land() -> void:
 		quality = "sloppy"                       # foso de espuma: caer mal no hace daño
 	# Rueda solo al caer desde una altura alta (~4 m o más) si cae de pie: absorbe el golpe
 	var auto_roll := roll_buffer <= 0.0 and quality != "crash" and impact > t.hard_impact * AUTO_ROLL_FRAC
-	var rolled := roll_buffer > 0.0 or auto_roll
+	var rolled := roll_buffer > 0.0 or auto_roll or roll_on_land
+	roll_on_land = false
 	var hard := false
 	if quality != "crash" and not rolled:
 		if impact > t.crash_impact:
@@ -1294,7 +1306,7 @@ func _land() -> void:
 	# 1 PIE activado: toda voltereta cae a un pie (un salto sin voltereta, con los dos)
 	var do_one := one_foot_q and not trick.is_empty() and quality in ["perfect", "clean", "sloppy"] and not hard and not rolled and not do_st
 	tricks.reset()
-	land_impact = clampf(impact / 12.0, 0.3, 1.0)
+	land_impact = clampf(impact / 8.0, 0.3, 1.0)
 	landed.emit(result)
 	if do_st:
 		# ST: cae a un pie tras el cork. El siguiente movimiento (otro cork, un mortal...) lo
@@ -1311,7 +1323,7 @@ func _land() -> void:
 		_start_skill("one_foot", one_foot_side)
 		return
 	var hv := horizontal_velocity()
-	if rolled and (impact > 7.0 or hv.length() > 3.0):
+	if rolled and (impact > 4.7 or hv.length() > 3.0):
 		if impact > t.hard_impact * 0.8:
 			_emit_move("Safety Roll", 1.0, {"impact": impact})
 		_set_state(State.GROUND)
@@ -1338,7 +1350,7 @@ func _land() -> void:
 			hv2 = hv2.normalized() * t.sprint_speed * 1.1
 		velocity.x = hv2.x
 		velocity.z = hv2.z
-		if impact > 11.0:
+		if impact > 7.3:
 			_emit_move("Drop Landing", qmult, {"impact": impact})
 		var narrow := sensor.is_narrow_footing(global_position, facing)
 		var on_target := target_pos != Vector3.INF and ObstacleSensor.flat(global_position - target_pos).length() < 0.7
@@ -1726,6 +1738,8 @@ func _apply_pattern(p: Dictionary) -> void:
 		"roll":
 			roll_buffer = t.roll_window
 			intent.action_pressed = true
+			if air:
+				roll_on_land = true               # pedido en el aire: rueda al tocar el suelo
 
 ## Qué permite el entorno ahora mismo (para validar los patrones de parkour antes de aceptarlos).
 func gesture_context() -> Dictionary:
@@ -2438,7 +2452,7 @@ func _try_gainer_start() -> bool:
 	var dir := hv / spd
 	# Mira algo más lejos que un vault normal: pulsado un poco antes de llegar, queda pedido y
 	# el kong gainer sale al llegar al obstáculo (no un mortal que choca contra la valla)
-	var info := sensor.probe_vault(global_position, dir, maxf(spd, 3.0) + (5.0 if moving else 0.0), t.vault_max_height, t.vault_min_height)
+	var info := sensor.probe_vault(global_position, dir, maxf(spd, 3.0) + (7.0 if moving else 0.0), t.vault_max_height, t.vault_min_height)
 	if not info.is_empty() and not info.mount and float(info.dist) < (3.2 if moving else 1.1):
 		gainer_q = 0.7
 		facing = dir

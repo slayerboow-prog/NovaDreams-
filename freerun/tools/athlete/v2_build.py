@@ -26,7 +26,7 @@ for o in list(bpy.data.objects):
     bpy.data.objects.remove(o, do_unlink=True)
 
 # ---------------------------------------------------------------- cuerpo
-macro = {"gender": 1.0, "age": 0.5, "muscle": 0.82, "weight": 0.36, "proportions": 0.95, "height": 0.6,
+macro = {"gender": 1.0, "age": 0.5, "muscle": 0.85, "weight": 0.52, "proportions": 0.85, "height": 0.6,
          "cupsize": 0.5, "firmness": 0.5, "race": {"asian": 0.1, "caucasian": 0.75, "african": 0.15}}
 body = HumanService.create_human(macro_detail_dict=macro, feet_on_ground=True, scale=0.1)
 TARGETS = {
@@ -38,14 +38,26 @@ TARGETS = {
     "l-lowerarm-muscle-incr": 0.8, "r-lowerarm-muscle-incr": 0.8,
     "l-upperarm-fat-decr": 0.6, "r-upperarm-fat-decr": 0.6,
     "l-lowerarm-fat-decr": 0.5, "r-lowerarm-fat-decr": 0.5,
-    "measure-upperarm-circ-incr": 0.6,
+    "measure-upperarm-circ-incr": 0.85,
     "l-lowerarm-scale-horiz-incr": 0.3, "r-lowerarm-scale-horiz-incr": 0.3,
     "l-lowerarm-scale-depth-incr": 0.25, "r-lowerarm-scale-depth-incr": 0.25,
     # Espalda en V, pectoral y dorsal marcados, cintura algo más estrecha
     "torso-vshape-incr": 0.4, "torso-muscle-pectoral-incr": 0.35, "torso-muscle-dorsi-incr": 0.4,
-    "measure-shoulder-dist-incr": 0.2, "measure-waist-circ-decr": 0.25,
+    # Complexión ancha: tronco más ancho y profundo, hombros separados
+    "measure-shoulder-dist-incr": 0.45, "measure-waist-circ-decr": 0.08,
+    "torso-scale-horiz-incr": 0.3, "torso-scale-depth-incr": 0.22,
+    # Piernas que acompañan: muslos y gemelos musculados
+    "l-upperleg-muscle-incr": 0.6, "r-upperleg-muscle-incr": 0.6, "measure-thigh-circ-incr": 0.4,
+    "l-lowerleg-muscle-incr": 0.45, "r-lowerleg-muscle-incr": 0.45,
     # Cara: mandíbula y mentón más definidos
     "head-square": 0.3, "chin-width-incr": 0.15, "chin-prominent-incr": 0.2, "chin-bones-incr": 0.25,
+    # Rostro trabajado: pómulos marcados, mejillas enjutas, nariz recta y fina, cejas algo más
+    # bajas (mirada intensa) y cuello de atleta
+    "l-cheek-bones-incr": 0.45, "r-cheek-bones-incr": 0.45,
+    "l-cheek-volume-decr": 0.35, "r-cheek-volume-decr": 0.35,
+    "nose-point-width-decr": 0.25, "nose-scale-vert-incr": 0.15, "nose-hump-decr": 0.3,
+    "eyebrows-trans-down": 0.25, "eyebrows-angle-down": 0.15,
+    "measure-neck-circ-incr": 0.55,
 }
 for name, w in TARGETS.items():
     p = TargetService.target_full_path(name)
@@ -206,6 +218,23 @@ for o in (body, top, pants):
     bpy.ops.object.modifier_move_to_index(modifier="Subdiv", index=0)
     bpy.ops.object.modifier_apply(modifier="Subdiv")
     print("SUBDIV", o.name, len(o.data.vertices))
+
+# ---------------------------------------------------------------- pelo con volumen
+# Dos capas más de mechones (algo mayores y giradas) sobre la original: más volumen y densidad,
+# como el pelo de tarjetas de los juegos. Conservan los pesos del esqueleto.
+hb0 = rig.data.bones["head"]
+hcw = rig.matrix_world @ ((hb0.head_local + hb0.tail_local) * 0.5)
+from mathutils import Matrix
+for k, (sc, rz) in enumerate([(1.035, 0.05), (1.07, -0.06)]):
+    h2 = hair.copy()
+    h2.data = hair.data.copy()
+    h2.name = f"Human.short02_layer{k + 1}"
+    bpy.context.collection.objects.link(h2)
+    inv = h2.matrix_world.inverted()
+    xf = Matrix.Translation(hcw) @ Matrix.Rotation(rz, 4, "Z") @ Matrix.Scale(sc, 4) @ Matrix.Translation(-hcw)
+    for v in h2.data.vertices:
+        v.co = inv @ (xf @ (h2.matrix_world @ v.co))
+    print("HAIR LAYER", h2.name)
 
 # ---------------------------------------------------------------- datos UV para las texturas
 dg = bpy.context.evaluated_depsgraph_get()
