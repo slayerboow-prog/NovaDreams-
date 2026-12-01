@@ -139,10 +139,10 @@ const RING_PAGES := [
 		["PATADA\n360", "kick", 0], ["CORK", "cork", -2]]},
 ]
 ## Modo gestos (tres joysticks: movimiento azul, tirabuzones morado, mortales dorado).
-## Joystick dorado (SALTO): tocar = salto · línea recta = mortal básico (↑ adelante, ↓ atrás,
-## ← → lateral) · patrones dibujados = acrobacias (aerial, aerial twist, cork, cork 720, webster,
-## gainer) y parkour (vault, kong, wall run, wall flip, escalada, agarre, cat leap, precisión,
-## rodar, wall climb), ver GestureRecognizer. El botón pequeño junto a SALTO cambia de página:
+## Joystick dorado (SALTO): tocar = salto · alrededor, 8 botones (back, front, side, chutada,
+## webster, gainer, palm flip, wall flip) · patrones dibujados = parkour sin botón propio (vault,
+## thief, turn, reverso, escalada, wall climb, agarre). Cada movimiento se hace de una sola
+## manera: los que tienen botón (anillo o barra morada) no se dibujan (GestureRecognizer.BUTTON_OWNED). El botón pequeño junto a SALTO cambia de página:
 ## en TRICKING las líneas rectas son habilidades de suelo (pino, hook, raiz, touchdown raiz, macaco).
 ## Joystick morado (GIRO): cada círculo = un tirabuzón (horario derecho, antihorario izquierdo;
 ## dos o tres seguidos = doble o triple; uno y otro al revés = combinado). En el suelo, una línea
@@ -170,13 +170,14 @@ signal gesture_recognized(info: Dictionary)
 ## abrir, otra pulsación en el aire = otra vuelta).
 ## Huecos libres (id ""): el botón sigue en su sitio, sin movimiento, a la espera de uno nuevo.
 const FLIP_BTNS := [["BACK\nFLIP", -2, "back", 45.0], ["FRONT\nFLIP", 2, "front", 90.0], ["SIDE\nFLIP", 0, "side", 225.0],
-	["CHUTADA", "chutada", "chutada", 0.0], ["", "", "", -45.0], ["", "", "", -90.0],
-	["", "", "", 180.0], ["AERIAL\nFLIP", "aerial", "aerial", 135.0]]
+	["CHUTADA", "chutada", "chutada", 0.0], ["PALM\nFLIP", "palm", "palm", -45.0], ["WALL\nFLIP", "wall_flip", "wall_flip", -90.0],
+	["GAINER", "gainer", "gainer", 180.0], ["WEBSTER", "webster", "webster", 135.0]]
 const FLIP_R := 38.0
 ## Nombre que aparece al hacer cada truco de las flechas.
 const ARROW_NAMES := {"front": "MORTAL ADELANTE", "back": "MORTAL ATRÁS", "side": "MORTAL LATERAL",
 	"full": "TWIST · PIRU (ATRÁS CON GIRO COMPLETO)", "double_back": "DOBLE MORTAL ATRÁS", "cork": "CORK",
-	"roundoff": "RONDADA", "aerial": "AERIAL", "chutada": "CHUTADA"}
+	"roundoff": "RONDADA", "chutada": "CHUTADA", "webster": "WEBSTER", "gainer": "GAINER",
+	"palm": "PALM FLIP", "wall_flip": "WALL FLIP"}
 
 func flip_button_center(i: int) -> Vector2:
 	var a := deg_to_rad(float(FLIP_BTNS[i][3]))
@@ -368,7 +369,7 @@ func _rot_center() -> Vector2:
 	if salto_pages_enabled():
 		# Modo gestos: el morado pegado al dorado, a su izquierda y algo más arriba
 		# Modo gestos: el morado junto al joystick de movimiento, a su derecha
-		return Vector2(_mirror(451.0 * s), size.y - 284.0 * s)
+		return Vector2(_mirror(430.0 * s), size.y - 268.0 * s)
 	if ring_enabled():
 		# Justo a la izquierda del arco de botones (sin invadir el joystick de movimiento)
 		var off := (RING_R + RING_BTN_R * 1.06 + 112.0 * 1.08 + 14.0) * s
@@ -379,8 +380,11 @@ func _rot_center() -> Vector2:
 
 func _rot_radius() -> float:
 	if salto_pages_enabled():
-		return 115.0 * _s()
+		return GIRO_R * _s()
 	return (112.0 if ring_enabled() else ROT_R) * _s()
+
+## Modo gestos: joystick morado compacto (solo tirabuzones).
+const GIRO_R := 74.0
 
 ## Recorrido del joystick derecho hasta la inclinación máxima (configurable con la sensibilidad).
 func _rot_travel() -> float:
@@ -694,7 +698,7 @@ func _on_touch(e: InputEventScreenTouch) -> void:
 			_toast("1 PIE DESACTIVADO" if one_foot_on else "1 PIE ACTIVADO: mortales a un pie", Neon.CYAN, "gold")
 			one_foot_on = not one_foot_on            # se ve al momento (el juego lo confirma cada fotograma)
 		elif salto_pages_enabled() and flip_button_at(p) >= 0 and not (FLIP_BTNS[flip_button_at(p)][1] is int):
-			# Truco de una flecha (twist, doble, cork, rondada, aerial): un toque = ese truco
+			# Truco de un botón del anillo (chutada, webster, gainer, palm flip, wall flip): un toque = ese truco
 			role = "trickbtn"
 			info.sector = flip_button_at(p)
 			_arrow_trick(flip_button_at(p))
@@ -715,14 +719,9 @@ func _on_touch(e: InputEventScreenTouch) -> void:
 		elif p.distance_to(_jump_center()) < hr.jump:
 			role = "jump"
 			if salto_pages_enabled():
-				# Modo gestos: se dibuja el trazo y se reconoce al soltar (tocar = salto)
-				info["path"] = [p]
-				info["moved_t"] = _time
-				if not _await_tap.is_empty() and _time - float(_await_tap.t) < PRECISION_WAIT:
-					var pr: Dictionary = GestureRecognizer._result("precision", "pattern", 1.0, {}, {})
-					_await_tap = {}
-					info["committed"] = true
-					_salto_execute(pr, info)
+				# Modo gestos: SALTO es solo saltar (sin gestos dibujados); sale al soltar y
+				# mantenerlo pulsado carga el impulso
+				pass
 			else:
 				_pending.jump_pressed = true
 				info["jumped"] = true
@@ -796,10 +795,8 @@ func _on_touch(e: InputEventScreenTouch) -> void:
 			if not f.get("turned", false):
 				ring_turn(1)                      # tocar CAMBIAR = siguiente página
 		elif f.role == "jump" and salto_pages_enabled():
-			if not f.get("committed", false):
-				(f.path as Array).append(p)
-				_salto_execute(GestureRecognizer.recognize_salto(PackedVector2Array(f.path), _jump_radius(), _salto_opts()), f)
-			_add_trail(f.path, Neon.GOLD)
+			# Sin gestos: tocar (o arrastrar) SALTO es siempre un salto
+			_salto_execute({"id": "tap", "kind": "tap", "ok": true}, f)
 		elif f.role == "twist":
 			_rot_vec = Vector2.ZERO
 			if not f.get("committed", false):
@@ -847,10 +844,7 @@ func _on_drag(e: InputEventScreenDrag) -> void:
 			_joy_vec = joy_shape(Vector2(d.x, -d.y) / r)
 		"jump":
 			if salto_pages_enabled():
-				var path: Array = f.path
-				if e.position.distance_to(path[path.size() - 1]) > 1.5:
-					path.append(e.position)
-					f.moved_t = _time
+				pass                                  # sin gestos: arrastrar el dedo no hace nada
 			elif gestures_enabled():
 				_swipe(f, e.position)
 			elif ring_enabled():
@@ -976,7 +970,7 @@ func _salto_opts() -> Dictionary:
 	return {"ctx": ctx, "dirs8": salto_page != 0, "training": training, "prefer_templates": Settings.trick_controls == 5,
 		"arrows": salto_page == 0 and Settings.trick_controls == 5}
 
-const PREQUEUE_IDS := ["vault", "kong", "double_kong", "kash", "thief", "speed", "reverse"]
+const PREQUEUE_IDS := ["vault", "kong", "double_kong", "kash", "thief", "turn", "speed", "reverse"]
 ## Ejecuta lo reconocido en el joystick dorado (al soltar, o antes si el dedo se para tras una línea).
 func _salto_execute(res: Dictionary, f: Dictionary) -> void:
 	var id := String(res.get("id", ""))
@@ -1002,6 +996,14 @@ func _salto_execute(res: Dictionary, f: Dictionary) -> void:
 			_flash["jump_sec"] = sec
 			_flash["jump_swipe"] = 0.35
 			_recognized({"id": String(mv[2]), "name": String(mv[0]), "kind": "skill"}, "gold")
+			return
+		if Settings.trick_controls == 5:
+			# Modo gestos: cada movimiento se hace de una sola manera; los de las flechas
+			# (y el salto de precisión) están en sus botones, así que la línea no hace nada
+			var dv5 := sector_dir(sec)
+			var ai5 := arrow_index(Vector2(dv5.x, -dv5.y))
+			if ai5 >= 0 and String(FLIP_BTNS[ai5][0]) != "":
+				_toast("%s: usa su botón" % String(FLIP_BTNS[ai5][0]).replace("\n", " "), Color(1, 0.75, 0.4), "gold")
 			return
 		if id == "front" and float(res.get("len", 1.0)) < PRECISION_LEN and not air_mode and not f.get("committed", false):
 			_await_tap = {"t": _time, "res": res}     # ¿toque enseguida? = salto de precisión
@@ -1055,7 +1057,15 @@ func _arrow_trick(i: int) -> void:
 		_pending.skill = "roundoff"
 	else:
 		var side := -1 if _joy_vec.x < -0.3 else 1
-		_pending.pattern = GestureRecognizer._result(id, "pattern", 1.0, {"side": side, "loops": 1, "twist": 1}, {})
+		var nm := String(ARROW_NAMES.get(id, id.to_upper()))
+		var kind := "parkour" if GestureRecognizer.NEEDS.has(id) else "pattern"
+		var res := GestureRecognizer._result(id, kind, 1.0, {"side": side, "loops": 1, "twist": 1}, _salto_opts())
+		if not res.get("ok", false):
+			# Palm flip / wall flip: necesitan una pared delante
+			_toast("%s: %s" % [nm, res.get("reason", "")], Color(1, 0.45, 0.4), "gold")
+			return
+		res.name = nm
+		_pending.pattern = res
 	_flash["gold_ok"] = 0.4
 	_recognized({"id": id, "name": String(ARROW_NAMES.get(id, id.to_upper())), "kind": "arrow"}, "gold")
 
@@ -1098,7 +1108,7 @@ func _twist_release(f: Dictionary, p: Vector2) -> void:
 		# (arriba = rondada, abajo = flic-flac) queda pedido para cuando toque el suelo
 		# Se mira la dirección general del trazo (el pulgar no traza recto): basta con que sea
 		# claramente más vertical que horizontal (hasta ~40° de inclinación)
-		var ra := air_giro(f.path, _rot_radius())
+		var ra := {} if salto_pages_enabled() else air_giro(f.path, _rot_radius())
 		if not ra.is_empty():
 			_pending.giro = ra
 			_flash["twist_ok"] = 0.4
@@ -1106,6 +1116,10 @@ func _twist_release(f: Dictionary, p: Vector2) -> void:
 		return
 	var res := GestureRecognizer.recognize_giro(PackedVector2Array(f.path), _rot_radius())
 	var id := String(res.get("id", ""))
+	if salto_pages_enabled() and id != "twist":
+		# Modo gestos: el morado solo hace tirabuzones (rondada, flic-flac, rueda y dive kong
+		# tienen su botón en la barra)
+		return
 	if id in GIRO_DISABLED:
 		_toast("%s: desactivado por ahora" % res.get("name", id), Color(1, 0.75, 0.4), "purple")
 		return
@@ -1236,12 +1250,24 @@ const TRAIN := [
 	["cat_leap", "CAT LEAP", "gold", "Un círculo solo (pared delante)"],
 	["precision", "SALTO DE PRECISIÓN", "gold", "Línea corta hacia arriba y un toque"],
 ]
+## Gestos que se practican (en modo gestos ya no hay gestos dibujados: ninguno).
+func train_items() -> Array:
+	if Settings.trick_controls != 5:
+		return TRAIN
+	return []
+
 var training := false
 var train_i := 0
 var train_done := {}
 var train_last := {}                     # {"ok": bool, "text": String, "t": tiempo}
 
 func toggle_training(on := not training) -> void:
+	if on and Settings.trick_controls == 5:
+		# Modo gestos sin gestos: no hay nada que dibujar, cada truco tiene su botón
+		training = false
+		_toast("Sin gestos: cada truco va en su botón · tirabuzones con el morado", Color(1, 0.75, 0.4), "gold")
+		queue_redraw()
+		return
 	training = on
 	train_last = {}
 	queue_redraw()
@@ -1249,12 +1275,12 @@ func toggle_training(on := not training) -> void:
 func _train_check(res: Dictionary) -> void:
 	if not training:
 		return
-	var want: String = TRAIN[train_i][0]
+	var want: String = train_items()[train_i][0]
 	var got := String(res.get("id", ""))
 	if got == "side":
 		got = "side_r" if int(res.get("side", 1)) > 0 else "side_l"
 	var ok := got == want
-	var txt := "¡Correcto! %s" % TRAIN[train_i][1] if ok else "Has hecho: %s" % String(res.get("name", got))
+	var txt := "¡Correcto! %s" % train_items()[train_i][1] if ok else "Has hecho: %s" % String(res.get("name", got))
 	if ok and not res.get("ok", true):
 		txt += " (%s: aquí no se ejecuta)" % res.get("reason", "")
 	train_last = {"ok": ok, "text": txt, "t": _time}
@@ -1282,14 +1308,14 @@ func _train_button_at(p: Vector2) -> int:
 
 func _train_button(i: int) -> void:
 	match i:
-		0: train_i = posmod(train_i - 1, TRAIN.size())
-		1: train_i = posmod(train_i + 1, TRAIN.size())
+		0: train_i = posmod(train_i - 1, train_items().size())
+		1: train_i = posmod(train_i + 1, train_items().size())
 		2: toggle_training(false)
 	train_last = {}
 
 func _draw_training(font: Font, s: float) -> void:
 	var r := _train_panel_rect()
-	var item: Array = TRAIN[train_i]
+	var item: Array = train_items()[train_i]
 	var col: Color = Neon.GOLD if item[2] == "gold" else (Neon.CYAN if item[2] == "move" else Neon.PURPLE)
 	draw_rect(r, Color(Neon.NAVY, 0.86))
 	draw_rect(r, Color(col, 0.9), false, 2.0 * s)
@@ -1312,7 +1338,7 @@ func _draw_training(font: Font, s: float) -> void:
 			draw_arc(c + Vector2(0, -0.2) * k + Vector2(0, -0.35 * k), 9.0 * s, 0, TAU, 20, Color(1, 1, 1), 2.5 * s, true)
 	var x0 := box.end.x + 14.0 * s
 	var tx := x0 + (r.end.x - x0 - 130.0 * s) * 0.5
-	_label(font, Vector2(tx, r.position.y + 20.0 * s), "PRÁCTICA DE GESTOS  %d/%d  ·  hechos %d" % [train_i + 1, TRAIN.size(), train_done.size()], 14 * s, Color(1, 1, 1, 0.8))
+	_label(font, Vector2(tx, r.position.y + 20.0 * s), "PRÁCTICA DE GESTOS  %d/%d  ·  hechos %d" % [train_i + 1, train_items().size(), train_done.size()], 14 * s, Color(1, 1, 1, 0.8))
 	_label(font, Vector2(tx, r.position.y + 50.0 * s), String(item[1]) + ("  ✓" if train_done.has(item[0]) else ""), 26 * s, col)
 	_label(font, Vector2(tx, r.position.y + 82.0 * s), "Joystick %s: %s" % [{"gold": "dorado", "move": "de movimiento (izquierdo)"}.get(item[2], "morado"), item[3]], 14 * s, Color(1, 1, 1, 0.92))
 	if not train_last.is_empty() and _time - float(train_last.t) < 2.5:
@@ -1620,8 +1646,8 @@ func _draw_ring(font: Font, s: float, a: float, white: Color, dark: Color, accen
 		var dv: Vector2 = d[1]
 		if salto_pages_enabled():
 			var ai := arrow_index(dv)
-			if ai >= 0 and (FLIP_BTNS[ai][1] is int or String(FLIP_BTNS[ai][1]) == ""):
-				continue                          # mortales básicos (solo botón) y huecos libres: sin flecha
+			if ai >= 0:
+				continue                          # cada truco va en su botón: sin flechas de deslizar
 		Neon._chevron(self, jc + dv * jr * 0.8, jr * (0.11 if hot2 else 0.08), dv,
 			Color(Neon.GOLD, al) if hot2 else Color(1, 1, 1, 0.55 * al), jr * (0.05 if hot2 else 0.035))
 	if salto_pages_enabled():
@@ -1696,8 +1722,14 @@ func _draw_menu_row(font: Font, s: float) -> void:
 ## Barra de habilidades (modo gestos): abajo, a lo ancho y centrada, con ‹ › para pasar de página.
 ## Cada botón es UN movimiento: [rótulo, tipo, valor, icono]
 ## Solo movimientos que no se pueden hacer de otra manera; el resto son huecos libres.
-const SKILL_BAR := [["DIVE ROLL", "roll", "", "dive_roll"], ["", "free", "", ""], ["", "free", "", ""], ["", "free", "", ""],
-	["", "free", "", ""], ["", "free", "", ""], ["", "free", "", ""], ["", "free", "", ""]]
+const SKILL_BAR := [["DIVE", "pattern", "dive", "dive"], ["DIVE ROLL", "roll", "", "dive_roll"], ["KONG", "pattern", "kong", "kong"],
+	["DOUBLE KONG", "pattern", "double_kong", "kong"], ["PASAVALLAS", "pattern", "speed", "speed"],
+	["KASH", "pattern", "kash", "kash"], ["WALL RUN", "pattern", "wall_run", "wall_run"],
+	["CAT LEAP", "pattern", "cat_leap", "wall_flip"], ["PRECISIÓN", "pattern", "precision", "precision"],
+	["RONDADA", "skill", "roundoff", "roundoff"], ["FLIC-FLAC", "skill", "bhs", "bhs"],
+	["RUEDA", "skill", "cartwheel", "cartwheel"],
+	["THIEF", "pattern", "thief", "vault"], ["TURN VAULT", "pattern", "turn", "vault"],
+	["REVERSO", "pattern", "reverse", "speed"]]
 const SKILL_W := 96.0
 const SKILL_H := 74.0
 const SKILL_ARROW := 44.0
@@ -1762,10 +1794,20 @@ func _skill_bar_press(i: int) -> void:
 		"free":
 			_toast("Hueco libre: aquí irá un movimiento nuevo", Color(1, 0.75, 0.4), "gold")
 		"skill":
+			const AIR_Q := {"roundoff": "rondada", "bhs": "flicflac", "cartwheel": "rueda"}
+			if air_mode and AIR_Q.has(String(b[2])):
+				# Pulsado en el aire (p. ej. durante un frontflip): sale en cuanto toca el suelo
+				_pending.giro = GestureRecognizer._giro_result(AIR_Q[String(b[2])], -1 if _joy_vec.x < -0.3 else 1, {"air": true})
+				_toast("%s…" % nm, Neon.PURPLE, "gold")
+				return
 			if air_mode:
 				_toast("%s: solo en el suelo" % nm, bad, "gold")
 				return
 			_pending.skill = String(b[2])
+			_recognized({"id": String(b[2]), "name": nm, "kind": "skill"}, "gold")
+		"giro":
+			# Movimiento que antes salía del morado (dive kong): ahora es su botón
+			_pending.giro = GestureRecognizer._giro_result(String(b[2]), 1, {})
 			_recognized({"id": String(b[2]), "name": nm, "kind": "skill"}, "gold")
 		"kick":
 			if not air_mode:
@@ -1784,7 +1826,7 @@ func _skill_bar_press(i: int) -> void:
 			_recognized({"id": "roll", "name": nm, "kind": "skill"}, "gold")
 		"pattern":
 			var id := String(b[2])
-			if id == "super_jump" and air_mode:
+			if id in ["super_jump", "dive"] and air_mode:
 				_toast("%s: solo en el suelo" % nm, bad, "gold")
 				return
 			var res := GestureRecognizer._result(id, "parkour" if GestureRecognizer.NEEDS.has(id) else "pattern", 1.0,
@@ -1955,9 +1997,8 @@ func _draw_ring_hint(font: Font, s: float) -> void:
 	var hc := Vector2(size.x * 0.5, size.y * 0.16)
 	var ha := clampf(1.0 - (_hint_time - 7.0) / 2.0, 0.0, 1.0)
 	if salto_pages_enabled():
-		_label(font, hc, "Dorado: toca = SALTO · línea recta hacia una flecha (o su botón) = ese truco · dibuja parkour = vault, kong, muros...", 20 * s, Color(1, 1, 1, ha))
-		_label(font, hc + Vector2(0, 34 * s), "Morado: rondada, flic-flac, rueda · en el aire, inclinar = tirabuzón · barra de abajo: un movimiento por botón (‹ › más)", 20 * s, Color(1, 1, 1, ha))
-		_label(font, hc + Vector2(0, 68 * s), "Todos los patrones, con dibujo de ejemplo: botón PARKOUR", 20 * s, Color(1, 1, 1, ha * 0.9))
+		_label(font, hc, "SALTO: toca = salto · botones de alrededor y barra de abajo: un truco por botón (‹ › más)", 20 * s, Color(1, 1, 1, ha))
+		_label(font, hc + Vector2(0, 34 * s), "Morado: tirabuzones (inclinar en el aire, círculos)", 20 * s, Color(1, 1, 1, ha))
 		return
 	_label(font, hc, "Dibuja una dirección desde SALTO: cada página (botón dorado junto a SALTO) tiene 8 movimientos", 22 * s, Color(1, 1, 1, ha))
 	_label(font, hc + Vector2(0, 34 * s), "GIRO en el suelo: arriba rondada · abajo flic-flac · lado rueda · semicírculo desde arriba macaco", 22 * s, Color(1, 1, 1, ha))
@@ -2055,9 +2096,10 @@ func _draw_rot_stick(font: Font, s: float, a: float, white: Color, dark: Color, 
 	if not finger.is_empty() and finger.role == "twist":
 		knob = base + (finger.pos - base).limit_length(rr * 0.6)
 	if neon:
-		Neon.button(self, knob, 50.0 * s, Neon.PURPLE, not finger.is_empty() or _flash.has("kick"), al)
-		Neon.icon(self, "spin", knob + Vector2(0, -12 * s), 15 * s, Color(1, 1, 1, al))
-		_label(font, knob + Vector2(0, 20 * s), "GIRO", 15 * s, Color(1, 1, 1, al))
+		var kr := minf(50.0 * s, rr * 0.48)
+		Neon.button(self, knob, kr, Neon.PURPLE, not finger.is_empty() or _flash.has("kick"), al)
+		Neon.icon(self, "spin", knob + Vector2(0, -kr * 0.24), kr * 0.3, Color(1, 1, 1, al))
+		_label(font, knob + Vector2(0, kr * 0.4), "GIRO", kr * 0.3, Color(1, 1, 1, al))
 	else:
 		draw_circle(knob, 50.0 * s, Color(1, 1, 1, a * (0.95 if not finger.is_empty() else 0.5)) if not _flash.has("kick") else accent)
 		_label(font, knob, "GIRO", 17 * s, Color(0.1, 0.12, 0.15, 0.9))
@@ -2079,11 +2121,9 @@ func _draw_twist_zones(font: Font, s: float, o: Vector2, al: float) -> void:
 
 ## Modo gestos: bocadillo encima del GIRO y estelas de giro a su alrededor (como en el diseño).
 func _draw_giro_bubble(font: Font, s: float, base: Vector2, rr: float, al: float) -> void:
-	for k in 2:
-		var off := rr * (1.1 + 0.07 * k)
-		draw_arc(base, off, deg_to_rad(-20), deg_to_rad(40), 16, Color(Neon.PURPLE.lightened(0.3), (0.55 - 0.2 * k) * al), rr * 0.035, true)
-		draw_arc(base, off, deg_to_rad(160), deg_to_rad(220), 16, Color(Neon.PURPLE.lightened(0.3), (0.55 - 0.2 * k) * al), rr * 0.035, true)
-		draw_arc(base, off, deg_to_rad(60), deg_to_rad(100), 12, Color(1, 1, 1, (0.45 - 0.15 * k) * al), rr * 0.03, true)
+	# Compacto: solo una etiqueta pequeña encima (el joystick ocupa lo mínimo)
+	_pill(font, base + Vector2(0, -rr - 13.0 * s), "TIRABUZONES", 11 * s, Neon.PURPLE, al)
+	return
 	var bw := 226.0 * s
 	var bh := 52.0 * s
 	var bc := base + Vector2(30.0 * s, -rr - bh * 0.5 - 22.0 * s)

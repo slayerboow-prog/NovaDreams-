@@ -133,6 +133,7 @@ func _run_all() -> void:
 	await t_slow_motion()
 	await t_air_giro_queue()
 	await t_air_giro_double()
+	await t_dive()
 	await t_one_foot_chain()
 	await t_perfect_bonus()
 	await t_kong_gainer_plancha()
@@ -2366,11 +2367,10 @@ func t_gesture_patterns() -> void:
 			await get_tree().physics_frame
 			if k > 30 and player.state == PlayerController.State.GROUND and not moves.is_empty():
 				break
-		if tc[0] == "aerial":
-			# El aerial va en su botón AERIAL FLIP: el arco dibujado ya no lo hace (no se repite)
-			check("Táctil: el arco dibujado ya no hace el aerial (va solo en su botón)", not ("Aerial" in moves), str(moves))
-		else:
-			check("Táctil: dibujar %s en el joystick dorado = %s" % [tc[0].to_upper(), tc[1]], tc[1] in moves or (tc[1] == "Webster" and "Frontflip" in moves), str(moves))
+		# Modo gestos: cada movimiento se hace de una sola manera. El aerial ya no existe, el cork
+		# es CHUTADA + GIRO y el webster va en su botón: dibujarlos no hace nada
+		check("Táctil: dibujar %s en el joystick dorado no lo hace (botón propio o eliminado)" % tc[0].to_upper(),
+			not (tc[1] in moves) and not ("Frontflip" in moves), str(moves))
 	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
 	rc = touch._rot_center()
 	_draw_on(touch, 8, _circle_pts(rc + Vector2(0, -20), 45, 1.08, 1))
@@ -2382,11 +2382,17 @@ func t_gesture_patterns() -> void:
 	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
 	rc = touch._rot_center()
 	_draw_on(touch, 8, [rc, rc + Vector2(0, -40), rc + Vector2(0, -90)])
+	for k in 60:
+		await get_tree().physics_frame
+	var line_moves := moves.duplicate()
+	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
+	touch._skill_bar_press(TouchControls.SKILL_BAR.map(func(b): return b[2]).find("roundoff"))
 	for k in 120:
 		await get_tree().physics_frame
 		if "Round-off" in moves:
 			break
-	check("Táctil: línea hacia arriba en el morado (suelo) = rondada", "Round-off" in moves, str(moves))
+	check("Táctil: la línea del morado ya no hace la rondada; el botón RONDADA de la barra sí",
+		not ("Round-off" in line_moves) and "Round-off" in moves, "%s / %s" % [line_moves, moves])
 	# Multitáctil: correr, mortal y tirabuzón a la vez, cada dedo en su joystick
 	game.router.enabled = false
 	touch.collect()
@@ -2412,20 +2418,23 @@ func t_gesture_patterns() -> void:
 	_draw_on(touch, 4, [rc, (rc + jc) * 0.5, jc, jc + Vector2(0, -80)])
 	var fr2 := touch.collect()
 	check("Un dedo que empieza en un joystick no activa otro", fr2.flick == Vector2.ZERO and fr2.pattern.is_empty() and not fr2.jump_pressed, "flick %s %s" % [fr2.flick, fr2.pattern])
-	# Salto de precisión: línea corta hacia arriba y un toque
+	# Salto de precisión: ahora va en su botón de la barra (la línea corta + toque ya no lo hace)
 	_draw_on(touch, 2, [jc, jc + Vector2(0, -jr * 0.27), jc + Vector2(0, -jr * 0.55)])
 	touch._time += 0.1
 	_draw_on(touch, 2, [jc])
 	var fr3 := touch.collect()
-	check("Táctil: línea corta + toque = salto de precisión", String(fr3.pattern.get("id", "")) == "precision", str(fr3.pattern))
-	# Práctica de gestos
+	var pi := TouchControls.SKILL_BAR.map(func(b): return b[2]).find("precision")
+	touch._skill_bar_press(pi)
+	var fr3b := touch.collect()
+	check("Táctil: PRECISIÓN es su botón de la barra (línea corta + toque ya no la hace)",
+		String(fr3.pattern.get("id", "")) != "precision" and String(fr3b.pattern.get("id", "")) == "precision", "%s / %s" % [fr3.pattern, fr3b.pattern])
+	# Práctica de gestos: en modo gestos ya no hay gestos dibujados (no se abre)
 	touch.toggle_training(true)
-	touch.train_i = TouchControls.TRAIN.map(func(x): return x[0]).find("cork")
+	check("Modo gestos sin gestos: la práctica de gestos no se abre", not touch.training and touch.train_items().is_empty(), str(touch.training))
+	# Arrastrar el dedo por SALTO = solo un salto (ningún truco dibujado)
 	_draw_on(touch, 2, _gpts("cork", jc, jr * 0.9))
-	var okc: bool = touch.train_done.has("cork") and touch.train_last.ok
-	touch.train_i = TouchControls.TRAIN.map(func(x): return x[0]).find("webster")
-	_draw_on(touch, 2, [jc, jc + Vector2(0, -45), jc + Vector2(0, -95)])
-	check("Práctica: el gesto pedido se marca como hecho y uno distinto se avisa", okc and not touch.train_last.ok and not touch.train_done.has("webster"), str(touch.train_last))
+	var frg := touch.collect()
+	check("Modo gestos: dibujar en SALTO solo salta (sin gestos)", frg.jump_pressed and frg.pattern.is_empty(), "%s %s" % [frg.jump_pressed, frg.pattern])
 	var ids := TouchControls.TRAIN.map(func(x): return x[0])
 	var missing := []
 	for need in ["aerial", "aerial_twist", "cork", "cork720", "webster", "gainer", "palm", "speed", "reverse",
@@ -2664,8 +2673,8 @@ func t_salto_arrows() -> void:
 	touch.visible = true
 	touch.size = Vector2(1542, 720)
 	game.router.scripted = Callable()
-	var expect := {"back": "Backflip", "front": "Frontflip", "side": "Sideflip", "full": "Piru",
-		"double_back": "Double Backflip", "cork": "Cork", "roundoff": "Round-off", "aerial": "Aerial", "chutada": "Chutada"}
+	var expect := {"chutada": "Chutada", "webster": "Webster|Frontflip", "gainer": "Gainer|Backflip",
+		"palm": "", "wall_flip": ""}
 	for how in ["line", "button"]:
 		for i in TouchControls.FLIP_BTNS.size():
 			var id := TouchControls.arrow_id(i)
@@ -2693,16 +2702,20 @@ func t_salto_arrows() -> void:
 				if k > 30 and player.state == PlayerController.State.GROUND and not moves.is_empty() and player.state_time > 0.2:
 					break
 			var bname := String(TouchControls.FLIP_BTNS[i][0]).replace("\n", " ")
-			if TouchControls.FLIP_BTNS[i][1] is int:
-				# Mortales básicos: solo en su botón; la línea hacia su flecha no hace nada
-				check("Línea hacia %s: no hace el mortal (va solo en su botón)" % bname, moves.is_empty() and styles.is_empty(), "%s %s" % [moves, styles])
+			if how == "line":
+				# Cada truco va solo en su botón: la línea hacia su flecha no hace nada
+				check("Línea hacia %s: solo salta, sin truco (va solo en su botón)" % bname, moves.is_empty(), "%s %s" % [moves, styles])
+				continue
+			if String(expect[id]) == "":
+				# Palm flip / wall flip sin pared delante: no salta (avisa de que falta la pared)
+				check("Botón %s sin pared delante: no hace nada" % bname, moves.is_empty() and styles.is_empty(), "%s %s" % [moves, styles])
 				continue
 			if id == "":
 				check("Hueco libre %d (%s): sin movimiento, no hace nada" % [i, "línea" if how == "line" else "botón"], moves.is_empty() and styles.is_empty(), "%s %s" % [moves, styles])
 				continue
-			var name_ok := moves.any(func(m): return String(m).containsn(String(expect[id])))
+			var name_ok := moves.any(func(m): return Array(String(expect[id]).split("|")).any(func(x): return String(m).containsn(x)))
 			var clean: bool = id == "roundoff" or (landings.size() > 0 and landings[-1].quality in ["perfect", "clean"])
-			check("Flecha de SALTO %s (%s) = %s y cae limpio" % [bname, "línea" if how == "line" else "botón", expect[id]],
+			check("Botón de SALTO %s = %s y cae limpio" % [bname, expect[id]],
 				name_ok and clean, "%s %s %s" % [moves, landings.map(func(l): return l.quality), styles])
 	touch.air_mode = false
 	Settings.trick_controls = old_mode
@@ -3005,10 +3018,11 @@ func t_parkour_move_stick() -> void:
 		if not st.drawn and player.global_position.z < -3.0:
 			st.drawn = true
 			await _draw_on(touch, 16, _gpts("vault", touch._jump_center(), touch._jump_radius() * 0.9))
-		if st.drawn and moves.any(func(m): return "Vault" in String(m)):
+		if st.drawn and moves.any(func(m): return "Vault" in String(m) or "Kong" in String(m)):
 			break
 	e.pressed = false; touch._on_touch(e)
-	check("Joystick dorado: la U dibujada delante del muro = vault, mientras se corre con el izquierdo (%s)" % str(moves), moves.any(func(m): return "Vault" in String(m)), str(moves))
+	# Sin gestos: tocar o arrastrar SALTO delante del muro, corriendo, lo supera (vault / kong)
+	check("SALTO delante del muro, corriendo con el izquierdo = lo supera (%s)" % str(moves), moves.any(func(m): return "Vault" in String(m) or "Kong" in String(m)), str(moves))
 	Settings.trick_controls = old_mode
 	game.router.scripted = _drive
 
@@ -3134,13 +3148,8 @@ func t_air_giro_queue() -> void:
 		if st.stage == 0 and player.state == PlayerController.State.AIR:
 			tap.call(touch.flip_button_center(1), 11); st.stage = 1               # ADELANTE
 		elif st.stage == 1 and player.tricks.air_time > 0.25:
-			touch.air_mode = true                                                    # rondada dibujada en el aire
-			var rc := touch._rot_center()
-			var te := InputEventScreenTouch.new(); te.index = 12; te.position = rc + Vector2(0, 50); te.pressed = true
-			touch._on_touch(te)
-			for q in 6:
-				var td := InputEventScreenDrag.new(); td.index = 12; td.position = rc + Vector2(0, 50 - q * 20); touch._on_drag(td)
-			te.position = rc + Vector2(0, -70); te.pressed = false; touch._on_touch(te)
+			touch.air_mode = true                                                    # botón RONDADA pulsado en el aire
+			touch._skill_bar_press(TouchControls.SKILL_BAR.map(func(b): return b[2]).find("roundoff"))
 			st.stage = 2
 		elif st.stage == 2 and player.state == PlayerController.State.SKILL and player.skill.get("id", "") == "roundoff":
 			touch.air_mode = false
@@ -3148,7 +3157,7 @@ func t_air_giro_queue() -> void:
 		if st.stage == 3 and moves.count("Backflip") + moves.count("Round-off Rebound") > 0 and player.state == PlayerController.State.GROUND:
 			break
 	touch.air_mode = false
-	check("Frontflip › rondada dibujada en el aire (sale al tocar el suelo) › backflip (%s)" % str(moves),
+	check("Frontflip › botón RONDADA en el aire (sale al tocar el suelo) › backflip (%s)" % str(moves),
 		moves.find("Frontflip") >= 0 and moves.find("Round-off") > moves.find("Frontflip") and moves.find("Backflip") > moves.find("Round-off"), str(moves))
 	Settings.trick_controls = old_mode
 	game.router.scripted = _drive
@@ -3203,7 +3212,7 @@ func t_air_giro_double() -> void:
 	touch._on_touch(hj); touch._time += 0.3
 	hj.pressed = false; touch._on_touch(hj)
 	var st := {"stage": 0, "twist": 0.0}
-	for k in 600:
+	for k in 300:
 		await get_tree().physics_frame
 		if player.state == PlayerController.State.AIR:
 			st.twist = maxf(st.twist, absf(player.tricks.total_twist))
@@ -3219,13 +3228,12 @@ func t_air_giro_double() -> void:
 		elif st.stage == 3 and player.state != PlayerController.State.AIR:
 			touch.air_mode = false
 			st.stage = 4
-		if st.stage == 4 and "Back Handspring" in moves and player.state == PlayerController.State.GROUND:
+		if st.stage == 4 and player.state == PlayerController.State.GROUND and player.state_time > 0.8:
 			break
 	touch.air_mode = false
-	var i_r := moves.find("Round-off")
-	var i_b := moves.find("Back Handspring")
-	check("Frontflip › rondada + flic-flac dibujados en el aire › salen los dos en orden (%s)" % str(moves),
-		moves.find("Frontflip") >= 0 and i_r > moves.find("Frontflip") and i_b > i_r, str(moves))
+	# Modo gestos: el morado solo hace tirabuzones; rondada y flic-flac van en sus botones
+	check("Modo gestos: trazos verticales del morado en el aire no piden rondada ni flic-flac (%s)" % str(moves),
+		moves.find("Frontflip") >= 0 and not ("Round-off" in moves) and not ("Back Handspring" in moves), str(moves))
 	check("Aire: los trazos verticales no hacen girar el mortal (giro %.2f rad)" % st.twist, st.twist < 0.5, "")
 	Settings.trick_controls = old_mode
 	game.router.scripted = _drive
@@ -3946,3 +3954,96 @@ func t_hang_no_clip() -> void:
 			, 120, func(): return st.frames >= 30)
 		check("Colgado (x=%.1f): ninguna parte del cuerpo dentro del muro" % xo, st.frames >= 30 and st.worst > -0.005, "peor %s %.3f m (%d fot.)" % [st.part, st.worst, st.frames])
 		check("Colgado (x=%.1f): manos sobre el borde (< 4 cm)" % xo, st.hand < 0.04, "%.3f" % st.hand)
+
+
+## DIVE (tirarse de cabeza): plancha horizontal que llega lejos. Sin nada delante cae rodando;
+## hacia un muro lejano apoya las manos (kong, o el vault pedido); con el morado gira sobre el eje
+## largo (Vortex Kong); hacia una barra alta se agarra y desde ahí se suelta hacia delante (lache).
+func t_dive() -> void:
+	var made := []
+	var mk := func(pos: Vector3, size: Vector3) -> void:
+		var body := StaticBody3D.new()
+		var col := CollisionShape3D.new()
+		var bs := BoxShape3D.new(); bs.size = size
+		col.shape = bs
+		body.add_child(col)
+		body.position = pos
+		game.add_child(body)
+		made.append(body)
+	# 1 · Zona abierta: plancha y rueda
+	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
+	var st := {"sent": false, "pitch": 0.0, "top": -INF, "y0": player.global_position.y, "z0": player.global_position.z, "state": ""}
+	await run(func(i, f):
+		if not st.sent:
+			i.pattern = {"id": "dive", "ok": true, "kind": "pattern", "side": 1, "name": "DIVE"}
+			st.sent = true
+		if player.state == PlayerController.State.AIR:
+			st.pitch = maxf(st.pitch, player.dive_pitch)
+			st.top = maxf(st.top, player.global_position.y - st.y0), 200,
+		func(): return st.sent and _f > 30 and player.state == PlayerController.State.GROUND and player.state_time > 0.3)
+	var dz: float = st.z0 - player.global_position.z
+	check("DIVE: se tira de cabeza (cuerpo casi horizontal, %.0f°), sube poco (%.2f m) y llega lejos (%.1f m)" % [rad_to_deg(st.pitch), st.top, dz],
+		st.pitch > 1.2 and st.top > 0.4 and st.top < 1.2 and dz > 3.0, "")
+	check("DIVE sin nada delante: cae rodando, sin caída (%s)" % str(moves), "Dive" in moves and "Dive Roll" in moves and bails.is_empty(), "%s %s" % [moves, bails])
+	# Muro lejano (1,1 m de alto, 0,6 de fondo) a ~4 m
+	mk.call(Vector3(-35, 0.55, 30.4), Vector3(3, 1.1, 0.6))
+	# Barra alta (2,25 m) en otro carril
+	mk.call(Vector3(-29, 2.25, 30.6), Vector3(3, 0.06, 0.06))
+	await frames(2)
+	for c in [["", 0.0, "Dive Kong"], ["", 1.0, "Vortex Kong"], ["speed", 0.0, "Dive Speed Vault"]]:
+		await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
+		var s2 := {"sent": 0}
+		await run(func(i, f):
+			i.move = Vector2(0, 0.6)
+			if s2.sent == 0 and f > 8:
+				i.pattern = {"id": "dive", "ok": true, "kind": "pattern", "side": 1, "name": "DIVE"}
+				s2.sent = 1
+			elif s2.sent == 1 and player.state == PlayerController.State.AIR:
+				if c[0] != "":
+					i.pattern = {"id": c[0], "ok": true, "kind": "parkour", "side": 1, "name": c[0]}
+				s2.sent = 2
+			if c[1] != 0.0 and player.state == PlayerController.State.AIR and player.tricks.air_time < 0.42:
+				i.twist = c[1]
+				i.twist_held = true, 240,
+			func(): return s2.sent == 2 and _f > 30 and player.state == PlayerController.State.GROUND and player.state_time > 0.3)
+		check("DIVE hacia un muro lejano%s = %s (%s)" % ["" if c[0] == "" and c[1] == 0.0 else (" + GIRO" if c[1] != 0.0 else " + PASAVALLAS"), c[2], str(moves)],
+			c[2] in moves and bails.is_empty(), "%s %s" % [moves, bails])
+	# Barra alta: se agarra y se suelta hacia delante
+	await place(Vector3(-29, 0.1, 35), Vector3.FORWARD)
+	var s3 := {"sent": false, "hang": false, "lache": false}
+	await run(func(i, f):
+		i.move = Vector2(0, 0.6)
+		if not s3.sent and f > 8:
+			i.pattern = {"id": "dive", "ok": true, "kind": "pattern", "side": 1, "name": "DIVE"}
+			s3.sent = true
+		if player.state == PlayerController.State.HANG:
+			s3.hang = true
+			if player.state_time > 0.5:
+				i.jump_pressed = true
+		if s3.hang and player.state == PlayerController.State.AIR:
+			s3.lache = true, 300,
+		func(): return s3.lache and player.state == PlayerController.State.GROUND and player.state_time > 0.3)
+	check("DIVE hacia una barra alta: se agarra (Dive Catch) y se suelta hacia delante (Lache) (%s)" % str(moves),
+		s3.hang and "Dive Catch" in moves and "Lache" in moves, str(moves))
+	for b in made:
+		b.queue_free()
+	await frames(2)
+	# Trampolines de 3 m y 6 m: DIVE = entrada al agua de cabeza, vertical (con GIRO, con tirabuzones)
+	var wres := {"r": {}}
+	var on_w := func(r: Dictionary) -> void: wres.r = r
+	player.entered_water.connect(on_w)
+	for c in [[Vector3(22, 3.1, 9.0), 0.0, "Dive Entry"], [Vector3(17, 6.1, 9.0), 0.0, "Dive Entry"], [Vector3(17, 6.1, 9.0), 1.0, "Twisting Dive Entry"]]:
+		await place(c[0], Vector3.BACK)
+		wres.r = {}
+		var s4 := {"sent": false}
+		await run(func(i, f):
+			if not s4.sent and f > 4:
+				i.pattern = {"id": "dive", "ok": true, "kind": "pattern", "side": 1, "name": "DIVE"}
+				s4.sent = true
+			if c[1] != 0.0 and player.state == PlayerController.State.AIR and player.tricks.air_time < 0.45:
+				i.twist = c[1]; i.twist_held = true, 300,
+			func(): return not wres.r.is_empty())
+		var r: Dictionary = wres.r
+		check("DIVE desde %.0f m%s: entra al agua de cabeza y vertical = %s (%s, %.0f° %s)" % [c[0].y - 0.1, " + GIRO" if c[1] != 0.0 else "", c[2], r.get("quality", "-"), float(r.get("error", -1)), str(moves)],
+			r.get("head_first", false) and r.get("quality", "") in ["perfect", "clean"] and moves.any(func(m): return String(m).ends_with(c[2])), str(r))
+	player.entered_water.disconnect(on_w)

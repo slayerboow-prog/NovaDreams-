@@ -258,6 +258,12 @@ static func trick_icon(ci: CanvasItem, id: String, c: Vector2, s: float, col: Co
 		"vault", "speed":
 			ci.draw_rect(Rect2(c + Vector2(-s * 0.45, s * 0.32), Vector2(s * 0.9, s * 0.55)), Color(col, 0.75))
 			athlete(ci, "vault", c + Vector2(0, -s * 0.12), s * 0.9, col, 0.0, id == "speed")
+		"dive":
+			# Tirarse de cabeza: cuerpo horizontal, brazos por delante, y una barra al frente
+			ci.draw_line(c + Vector2(s * 0.85, -s * 0.75), c + Vector2(s * 0.85, s * 0.2), Color(col, 0.75), w * 1.4, true)
+			ci.draw_line(c + Vector2(-s * 0.95, s * 0.5), c + Vector2(-s * 0.45, s * 0.5), Color(col, 0.55), w, true)
+			ci.draw_line(c + Vector2(-s * 0.9, s * 0.72), c + Vector2(-s * 0.55, s * 0.72), Color(col, 0.4), w, true)
+			athlete(ci, "layout", c + Vector2(-s * 0.05, -s * 0.12), s * 0.8, col, deg_to_rad(90.0))
 		"dive_roll":
 			ci.draw_line(c + Vector2(-s, s * 0.88), c + Vector2(s, s * 0.88), Color(col, 0.7), w, true)
 			athlete(ci, "dive", c, s * 0.95, col)
