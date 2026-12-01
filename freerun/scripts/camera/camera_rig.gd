@@ -370,7 +370,11 @@ func _apply_framing(dt: float) -> void:
 	var ht := tan(deg_to_rad(cam.fov) * 0.5)
 	var ndc := Vector2((_frame.x - 0.5) * 2.0, (_frame.y - 0.5) * 2.0)
 	# Atleta a la izquierda (ndc.x < 0): la lente gira a la derecha. Atleta arriba: la lente baja.
-	cam.rotate_object_local(Vector3.UP, atan(ndc.x * ht * aspect))
+	# Giro horizontal sobre la VERTICAL DEL MUNDO (no sobre el eje de la lente, que va inclinado
+	# hacia abajo): así el horizonte nunca se tuerce hacia los lados
+	var xf := cam.global_transform
+	xf.basis = Basis(Vector3.UP, atan(ndc.x * ht * aspect)) * xf.basis
+	cam.global_transform = xf
 	cam.rotate_object_local(Vector3.RIGHT, atan(ndc.y * ht))
 
 ## Distancia libre en la dirección de la órbita (giro y, inclinación p).

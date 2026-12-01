@@ -131,6 +131,7 @@ func _run_all() -> void:
 	await t_precision_long_jump()
 	await t_beach_buoy()
 	await t_open_world()
+	await t_feel_fixes()
 	await t_park()
 	await t_slow_motion()
 	await t_air_giro_queue()
@@ -3812,6 +3813,62 @@ func t_open_world() -> void:
 		swam and player.state == S().GROUND and player.global_position.x < 155.0, str(player.state))
 	game.start_mode("freerun")
 	game.camera.set_process(false)
+
+## Arreglos de sensación: horizonte recto con el encuadre del móvil, mortal sobre un giro en
+## marcha y apertura del mortal atrás (ni sentado en el aire ni como una tabla).
+func t_feel_fixes() -> void:
+	# 1 · Encuadre desplazado (móvil): la cámara nunca se inclina hacia los lados
+	await place(Vector3(-35, 0.1, 30), Vector3.FORWARD)
+	var old_vis: bool = game.ui.touch.visible
+	var old_fr: bool = Settings.camera_framing
+	game.ui.touch.visible = true
+	Settings.camera_framing = true
+	game.camera.set_process(true)
+	var worst := 0.0
+	for k in 40:
+		await get_tree().process_frame
+		if k > 20:
+			worst = maxf(worst, absf(game.camera.cam.global_basis.x.y))
+	var ft: Vector2 = game.camera.frame_target
+	game.ui.touch.visible = old_vis
+	Settings.camera_framing = old_fr
+	game.camera.set_process(false)
+	check("Cámara: con el encuadre del móvil %s el horizonte queda recto (inclinación %.3f)" % [str(ft), worst], worst < 0.01 and ft.x < 0.49, "")
+	# 2 · Mortal adelante pulsado con un 360 ya en marcha (doble toque de SALTO): sale el mortal
+	var old := Settings.trick_controls
+	Settings.trick_controls = 5
+	await place(Vector3(-35, 0.1, 30), Vector3.FORWARD)
+	var st := {"step": 0, "pitch": 0}
+	await run(func(i, f):
+		if f == 2:
+			i.jump_pressed = true
+		elif st.step == 0 and player.state == PlayerController.State.AIR and player.tricks.air_time > 0.08:
+			i.kick = true
+			st.step = 1
+		elif st.step == 1:
+			i.pattern = {"id": "front", "ok": true, "kind": "pattern", "side": 1}
+			st.step = 2
+		elif st.step == 2:
+			st.pitch = mini(st.pitch, int(player.tricks.dir.pitch)), 200,
+		func(): return st.step == 2 and player.state != PlayerController.State.AIR)
+	check("Mortal adelante sobre un giro en marcha: arranca el mortal (%s)" % str(moves), st.pitch == -1, "")
+	# 3 · Mortal atrás parado: se abre antes y con las piernas bajo el cuerpo
+	await place(Vector3(-35, 0.1, 30), Vector3.FORWARD)
+	var sh := {"done": false, "tuck_late": 0.0, "plank": 9.0}
+	await run(func(i, f):
+		if not sh.done and f > 2:
+			i.pattern = {"id": "back", "ok": true, "kind": "pattern", "side": 1}
+			sh.done = true
+		var deg := rad_to_deg(absf(player.tricks.total_pitch))
+		if player.state == PlayerController.State.AIR:
+			if deg > 275.0 and deg < 300.0:
+				sh.tuck_late = maxf(sh.tuck_late, -float(game.rig.pose.knee_l.x))
+			if deg > 285.0 and deg < 335.0:
+				sh.plank = minf(sh.plank, float(game.rig.pose.hip_l.x)), 160,
+		func(): return sh.done and _f > 20 and player.state == PlayerController.State.GROUND)
+	check("Backflip: a los 275-300° ya saca las piernas (rodilla %.2f rad, no sentado)" % sh.tuck_late, sh.tuck_late < 1.3, "")
+	check("Backflip: al abrirse la cadera queda en L, nunca como una tabla (cadera mín. %.2f rad)" % sh.plank, sh.plank > 0.3, "")
+	Settings.trick_controls = old
 
 func t_beach_buoy() -> void:
 	var li: Dictionary = game.level_info

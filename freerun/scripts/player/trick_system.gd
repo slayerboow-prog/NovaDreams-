@@ -175,6 +175,13 @@ func apply_flick(d: Vector2, allow_twist := true) -> void:
 	for ax in AXES:
 		if dir[ax] != 0:
 			any = true
+	if any and _only_twist() and not horizontal:
+		# Solo había giro sobre el eje largo (360, pirueta con GIRO): el botón de mortal arranca el
+		# mortal y el giro sigue con él (Back Full, Front Full...). Antes se ignoraba en silencio.
+		_flip_over_twist(sector)
+		flicks += 1
+		active = true
+		return
 	if not any:
 		match sector:
 			-2:
@@ -217,6 +224,21 @@ func apply_flick(d: Vector2, allow_twist := true) -> void:
 	flicks += 1
 	active = true
 
+func _only_twist() -> bool:
+	return dir.twist != 0 and dir.pitch == 0 and dir.roll == 0 and dir.spin == 0
+
+## Mortal que empieza sobre un giro ya en marcha: atrás (y diagonales de atrás) o adelante.
+func _flip_over_twist(sector: int) -> void:
+	if sector in [-2, -1, -3]:
+		_start_axis("pitch", 1)
+		style = "back"
+	elif sector == 3:
+		_start_axis("roll", -1)
+		style = "aerial"
+	else:
+		_start_axis("pitch", -1)
+		style = "front"
+
 ## Joystick SALTO (modo gestos): solo mortales, nunca tirabuzones. Por ángulo (x derecha, y arriba):
 ##   ↑ mortal adelante · ↗ webster (adelante a una pierna) · ↖ aerial
 ##   ← → mortal lateral · ↓ mortal atrás · ↘ ↙ gainer (mortal atrás avanzando)
@@ -231,6 +253,11 @@ func apply_salto(d: Vector2) -> void:
 	for ax in AXES:
 		if dir[ax] != 0:
 			any = true
+	if any and _only_twist() and sector not in [0, 4]:
+		_flip_over_twist(sector)
+		flicks += 1
+		active = true
+		return
 	if any:
 		var ax := primary_axis()
 		var same: bool = (ax == "pitch" and ((sector in [-2, -1, -3] and dir.pitch == 1) or (sector == 2 and dir.pitch == -1))) \

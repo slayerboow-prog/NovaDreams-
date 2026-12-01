@@ -1500,8 +1500,11 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 		var next_stop := (floorf(prog / period + 0.0001) + 1.0) * period
 		if next_stop >= goal_turns * period - 0.001 or tr.spotting:
 			# Se abre solo en el último tramo de la vuelta (~290°-330°): agrupado durante casi todo el giro
-			var o0 := 0.24 if kind in OPEN_KINDS else 0.2
-			open = _smooth((period * o0 - (next_stop - prog)) / (period * (0.15 if kind in OPEN_KINDS else 0.11)))
+			# Mortales hacia atrás: se abren antes (~230°-290°), como un atleta que ve el suelo y saca
+			# las piernas; si siguiera agrupado boca abajo parecería sentado en el aire
+			var back_like := kind in ["back", "gainer", "chutada"]
+			var o0 := 0.36 if back_like else (0.24 if kind in OPEN_KINDS else 0.2)
+			open = _smooth((period * o0 - (next_stop - prog)) / (period * (0.17 if back_like else (0.15 if kind in OPEN_KINDS else 0.11))))
 	var imp := _smooth(1.0 - tr.air_time / (0.1 if early else 0.13))
 	if tr.takeoff_kind == "vault" and kind in ["back", "gainer"]:
 		# Mortal que sale del apoyo de un vault (kong gainer): ya viene agrupado de las manos,
@@ -1528,6 +1531,13 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 		_apply(p, g, 1.0 - open * 0.6)       # la tijera sigue hasta casi aterrizar
 	else:
 		_apply(p, g, gather * (1.0 - open))
+		if kind in ["back", "gainer"] and g.has("knee_l"):
+			# Al agruparse las rodillas suben primero (al pecho) y la cadera las sigue: nunca un
+			# instante con las piernas estiradas al frente y el tronco tumbado (parecería sentado)
+			var kg := _smooth(gather * 1.8) * (1.0 - open)
+			for kk in ["knee_l", "knee_r"]:
+				var kv: Vector3 = p[kk]
+				p[kk] = Vector3(minf(kv.x, lerpf(kv.x, (g[kk] as Vector3).x, kg)), kv.y, kv.z)
 		if kind in ["twist", "cork"] and tr.tuck_amount > 0.01:
 			# Botón de mortal durante un tirabuzón: se agrupa (rodillas al pecho) para ganar
 			# velocidad de mortal; al girar con GIRO vuelve a estirarse
@@ -1541,18 +1551,20 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 		# delante y a los lados para frenar el giro y equilibrar
 		_apply(p, OPEN_KINDS[kind], open * (1.0 - rec))
 	if open > 0.0 and rem_r > 0.0 and tr.style in ["back", "chutada", "cork"]:
-		# Mortal hacia atrás abriéndose: el tronco va aún inclinado hacia atrás, así que la cadera
-		# se extiende lo que falta de giro para que las piernas caigan rectas hacia el suelo (los
-		# pies bajo el cuerpo, como un atleta buscando el suelo), sin rodillas dobladas al frente
+		# Mortal hacia atrás abriéndose: en el último cuarto de vuelta el TRONCO VA INCLINADO HACIA
+		# DELANTE (pecho hacia el suelo) y se va enderezando. Para que las piernas caigan rectas al
+		# suelo la cadera se flexiona lo que falta de giro (forma de "L", rodillas casi estiradas):
+		# los pies van bajo el cuerpo. Extenderla dejaría el cuerpo como una tabla boca abajo y
+		# seguir agrupado lo dejaría sentado en el aire.
 		var wl := open * (1.0 - rec)
 		for sd in ["l", "r"]:
 			var hk: String = "hip_" + sd
 			var kk: String = "knee_" + sd
 			var hv: Vector3 = p[hk]
 			var kv: Vector3 = p[kk]
-			p[hk] = Vector3(lerpf(hv.x, minf(hv.x, 0.22 - rem_r * 0.95), wl), hv.y, hv.z)
-			p[kk] = Vector3(lerpf(kv.x, maxf(kv.x, -0.28), wl), kv.y, kv.z)
-		p["spine"] = (p["spine"] as Vector3) + Vector3(0.12 * rem_r * wl, 0, 0)
+			p[hk] = Vector3(lerpf(hv.x, 0.12 + rem_r * 0.82, wl), hv.y, hv.z)
+			p[kk] = Vector3(lerpf(kv.x, -0.3 - rem_r * 0.18, wl), kv.y, kv.z)
+		p["spine"] = (p["spine"] as Vector3) - Vector3(0.1 * rem_r * wl, 0, 0)
 	elif open > 0.0 and rem_r > 0.0 and tr.style == "front":
 		# Mortal adelante: el cuerpo va inclinado hacia delante; la cadera flexiona lo justo para
 		# llevar los pies bajo el cuerpo (no quedan detrás)
