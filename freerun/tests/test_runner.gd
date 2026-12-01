@@ -197,9 +197,9 @@ func t_jump() -> void:
 	var peak: float = st.peak
 	var left: bool = st.left
 	check("Salto: despega y aterriza", left and player.state == PlayerController.State.GROUND, "estado %s" % PlayerController.STATE_NAMES[player.state])
-	check("Salto: altura realista ~0,8-1,3 m (gravedad real)", peak - y0 > 0.8 and peak - y0 < 1.3, "altura %.2f" % (peak - y0))
+	check("Salto en el sitio: altura realista ~0,4-0,8 m (gravedad real)", peak - y0 > 0.4 and peak - y0 < 0.8, "altura %.2f" % (peak - y0))
 	check("Salto: aterrizaje registrado limpio", landings.size() > 0 and landings[-1].quality == "perfect", str(landings))
-	check("Salto: tiempo de vuelo realista (~1 s con gravedad real)", n > 45 and n < 75, "frames %d" % n)
+	check("Salto en el sitio: tiempo de vuelo realista (~0,6 s con gravedad real)", n > 30 and n < 60, "frames %d" % n)
 	# Tope de 2 m: aunque un impulso pida mucho más (enlaces, bonus, carga...), no sube más de 2 m
 	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
 	var cap := {"y0": player.global_position.y, "peak": player.global_position.y, "kick": false}
@@ -637,7 +637,7 @@ func t_dual_stick() -> void:
 			i.flick = Vector2(0, -1) if f == 6 else Vector2.ZERO
 			i.rot = Vector2(0, -amount) if f >= 6 else Vector2.ZERO, 22)
 		rates.append(absf(player.tricks.pitch_rate))
-	check("Doble joystick: inclinar a fondo gira más rápido que soltar", rates[1] > rates[0] * 1.15, "%.1f vs %.1f rad/s" % [rates[1], rates[0]])
+	check("Doble joystick: inclinar a fondo gira más rápido que soltar (hasta el límite humano)", rates[1] > rates[0] * 1.08, "%.1f vs %.1f rad/s" % [rates[1], rates[0]])
 	# Tirar en contra frena
 	await place(Vector3(0, 0.1, 6), Vector3.FORWARD)
 	await run(func(i, f):
@@ -681,7 +681,7 @@ func t_wheel_twist() -> void:
 			func(): return _f > 16 and player.state == PlayerController.State.GROUND)
 		check("GIRO: también en %s" % fl[1], fl[1] in moves, str(moves))
 	# Cork: mortal atrás corriendo + vuelta completa de GIRO; Cork 720 con dos vueltas
-	for c in [[26, "Piru"], [52, "Piru 720"]]:
+	for c in [[26, "Piru"], [52, "Piru 540"]]:       # (con un salto real en carrera, 720 ya no cabe)
 		await place(Vector3(-35, 0.1, 40), Vector3.FORWARD)
 		var hold: int = c[0]
 		var st := {"t0": -1}
@@ -697,7 +697,7 @@ func t_wheel_twist() -> void:
 			i.twist = 1.0 if since >= 10 and since < 10 + hold else 0.0
 			if since > 20: i.move = Vector2.ZERO, 220,
 			func(): return st.t0 >= 0 and _f > st.t0 + 10 and player.state in [PlayerController.State.GROUND, PlayerController.State.ROLL, PlayerController.State.CRASH])
-		check("Rueda ATRÁS corriendo + GIRO (suelto) = %s" % c[1], c[1] in moves, str(moves))
+		check("Rueda ATRÁS corriendo + GIRO (suelto) = %s" % c[1], moves.any(func(m): return String(m) == c[1] or String(m).begins_with(c[1] + " ")), str(moves))
 	# Cork y rondada ya no se confunden: GIRO inclinado antes de saltar no hace rondada
 	await place(Vector3(-35, 0.1, 40), Vector3.FORWARD)
 	await run(func(i, f):
@@ -1485,7 +1485,7 @@ func t_chains() -> void:
 	var comb: Dictionary = await chain_run([["now", ["flick", RO]], ["link", ["jump", D]]], 55)
 	var hp: float = plain.peaks[0] if plain.peaks.size() > 0 else 0.0
 	var hc: float = comb.peaks[-1] if comb.peaks.size() > 0 else 0.0
-	check("Transferencia: rondada → backflip sube más (%.2f m vs %.2f m) y menos de 1,8×" % [hc, hp], hc > hp * 1.15 and hc < hp * 1.8, "")
+	check("Transferencia: rondada → backflip sube más (%.2f m vs %.2f m) y menos de 2,6×" % [hc, hp], hc > hp * 1.15 and hc < hp * 2.6, "")
 	# Timing: enlazar tarde rebota menos que en el momento de la recepción
 	await place(Vector3(-35, 0.1, 40), Vector3.FORWARD)
 	var tm := {"vy_early": 0.0}
@@ -2541,7 +2541,13 @@ func t_twist_layout_tuck() -> void:
 	for cs in ["piru_largo", "doble_front_back"]:
 		await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
 		moves.clear(); landings.clear()
-		hold_jump.call(0.3)
+		if cs == "doble_front_back":
+			# (un doble necesita más de 1 s de vuelo: desde parado no da tiempo; desde 4 m sí)
+			player.global_position.y = 4.0
+			player.velocity = Vector3(0, 4.5, 0)
+			player._enter_air("stand")
+		else:
+			hold_jump.call(0.3)
 		var st := {"stage": 0, "maxp": 0.0, "maxt": 0.0, "layout": true}
 		var te := InputEventScreenTouch.new(); te.index = 12
 		for k in 300:
@@ -2917,14 +2923,14 @@ func t_double_presses() -> void:
 	# altura, más (doble)
 	var expect := {"dos_rapido": "Double Backflip", "dos_tarde": "Double Backflip", "mantener": "Backflip",
 		"mantener_alto": "Double Backflip", "mantener_soltar_pronto": "Backflip", "mantener_alto_soltar": "Backflip"}
-	var label := {"dos_rapido": "dos pulsaciones seguidas", "dos_tarde": "la 2.ª pasada media vuelta",
+	var label := {"dos_rapido": "dos pulsaciones seguidas desde 4 m", "dos_tarde": "la 2.ª pasada media vuelta desde 4 m",
 		"mantener": "botón mantenido desde el suelo", "mantener_alto": "botón mantenido desde 4 m",
 		"mantener_soltar_pronto": "mantener y soltar pronto",
 		"mantener_alto_soltar": "mantenido desde 4 m y soltado tras la 1.ª vuelta"}
 	for cs in expect.keys():
 		await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
 		moves.clear(); landings.clear()
-		if String(cs).begins_with("mantener_alto"):
+		if String(cs).begins_with("mantener_alto") or cs in ["dos_rapido", "dos_tarde"]:   # (dobles: desde 4 m)
 			player.global_position.y = 4.0               # (con gravedad real, ~1,5 s de vuelo: cabe un doble)
 			player.velocity = Vector3(0, 4.5, 0)
 			player._enter_air("stand")
@@ -3568,8 +3574,12 @@ func t_precise_move() -> void:
 		and TouchControls.joy_shape(Vector2(0, 0.3)).y < 0.3, "")
 
 ## GIRO AÉREO ANALÓGICO (joystick morado): las 10 pruebas pedidas. Mismo motor que el juego.
-func _twist_flight(flick: Vector2, twist_of: Callable, extra := Callable()) -> Dictionary:
+func _twist_flight(flick: Vector2, twist_of: Callable, extra := Callable(), from_height := 0.0) -> Dictionary:
 	await place(Vector3(-35, 0.02, 30), Vector3.FORWARD)
+	if from_height > 0.0:
+		player.global_position.y = from_height
+		player.velocity = Vector3(0, 4.5, 0)
+		player._enter_air("stand")
 	var st := {"rates": [], "totals": [], "land_rate": 0.0}
 	await run(func(i, f):
 		i.jump_pressed = f == 0; i.flick = flick if f == 0 else Vector2.ZERO; i.jump_held = true
@@ -3606,7 +3616,7 @@ func t_air_twist_control() -> void:
 		flip_at > 0 and flip_at - 20 <= 12 and inv.rates.min() < -8.0 and ok_land.call(inv), "")
 	# 4. Doble mortal con giro
 	var dbl := await _twist_flight(Vector2(0, -1), func(f): return [0.7, true] if f > 6 and f < 30 else [0.0, false],
-		func(i, f): i.double_flip = f == 0)
+		func(i, f): i.double_flip = f == 0, 4.0)      # (doble: desde 4 m; desde parado no da tiempo)
 	check("Giro aéreo 4: doble mortal combinando giro (%s %s)" % [dbl.moves, dbl.q], dbl.rates.max() > 6.0 and ok_land.call(dbl), "")
 	# 5. Corkscrew con cambios de dirección
 	# (el cork desde parado carga la patada en el suelo: el cambio de sentido va por tiempo de vuelo)

@@ -564,7 +564,7 @@ static func power(id: String, entry_vel: Vector3, facing: Vector3, side: int, qu
 	var land_speed := sqrt(2.0 * G * float(d.land_drop))
 	var rebound := float(d.rebound) * land_speed + float(d.conv) * along + float(d.arm) * 0.25 * float(d.rebound > 0.0)
 	# (escalado a la gravedad real: el enlace sube más, pero no el doble de un salto normal)
-	rebound = clampf(rebound * quality * 0.45, 0.0, 1.4)
+	rebound = clampf(rebound * quality * 0.6, 0.0, 2.0)
 	var peak := 0.0
 	for k in d.keys:
 		peak = maxf(peak, float(k[5]))

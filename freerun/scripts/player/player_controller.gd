@@ -729,7 +729,7 @@ func _do_jump(kind: String, link := {}) -> void:
 	# piernas. No es un multiplicador: sale de la velocidad de recepción y de la técnica.
 	velocity.y += float(link.get("rebound_vy", 0.0))
 	if mad_charge > 0.0:
-		velocity.y += mad_charge / MAD_CHARGE_MAX * 1.2   # botón mantenido en la carga: más alto
+		velocity.y += mad_charge / MAD_CHARGE_MAX * 0.5   # botón mantenido en la carga: algo más alto
 		mad_charge = 0.0
 	if super_jump_q:
 		velocity.y += SUPER_JUMP_VY                # SUPER SALTO: flexión profunda y extensión completa

@@ -23,8 +23,8 @@ extends Resource
 ## max_jump_height (2 m): la velocidad de subida se limita a sqrt(2·g·h).
 @export var gravity := 9.81
 @export var trick_gravity_mult := 1.0
-@export var jump_velocity := 4.4        # salto en el sitio de ~1 m (atleta de parkour)
-@export var jump_speed_bonus := 0.06    # salto ligeramente más alto cuanto más rápido
+@export var jump_velocity := 3.1        # salto en el sitio de ~0,5 m (como un atleta real)
+@export var jump_speed_bonus := 0.12    # la carrera da impulso: a sprint, ~1 m
 @export var max_jump_height := 2.0      # lo máximo que sube cualquier salto (m)
 @export var low_jump_mult := 2.2        # soltar salto pronto = salto corto
 @export var max_fall := 53.0            # velocidad terminal real de una persona
@@ -65,7 +65,7 @@ extends Resource
 
 # Acrobacias (rad/s)
 @export var flip_rate_min := 6.0
-@export var flip_rate_max := 13.0
+@export var flip_rate_max := 12.0       # ~2 vueltas por segundo agrupado: el límite de un cuerpo humano
 @export var flip_rate_pro := 10.5
 @export var twist_rate_min := 7.0
 @export var twist_rate_max := 16.0
