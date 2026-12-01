@@ -2366,11 +2366,10 @@ func t_gesture_patterns() -> void:
 			await get_tree().physics_frame
 			if k > 30 and player.state == PlayerController.State.GROUND and not moves.is_empty():
 				break
-		if tc[0] == "aerial":
-			# El aerial va en su botón AERIAL FLIP: el arco dibujado ya no lo hace (no se repite)
-			check("Táctil: el arco dibujado ya no hace el aerial (va solo en su botón)", not ("Aerial" in moves), str(moves))
-		else:
-			check("Táctil: dibujar %s en el joystick dorado = %s" % [tc[0].to_upper(), tc[1]], tc[1] in moves or (tc[1] == "Webster" and "Frontflip" in moves), str(moves))
+		# Modo gestos: cada movimiento se hace de una sola manera. El aerial ya no existe, el cork
+		# es CHUTADA + GIRO y el webster va en su botón: dibujarlos no hace nada
+		check("Táctil: dibujar %s en el joystick dorado no lo hace (botón propio o eliminado)" % tc[0].to_upper(),
+			not (tc[1] in moves) and not ("Frontflip" in moves), str(moves))
 	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
 	rc = touch._rot_center()
 	_draw_on(touch, 8, _circle_pts(rc + Vector2(0, -20), 45, 1.08, 1))
@@ -2412,20 +2411,26 @@ func t_gesture_patterns() -> void:
 	_draw_on(touch, 4, [rc, (rc + jc) * 0.5, jc, jc + Vector2(0, -80)])
 	var fr2 := touch.collect()
 	check("Un dedo que empieza en un joystick no activa otro", fr2.flick == Vector2.ZERO and fr2.pattern.is_empty() and not fr2.jump_pressed, "flick %s %s" % [fr2.flick, fr2.pattern])
-	# Salto de precisión: línea corta hacia arriba y un toque
+	# Salto de precisión: ahora va en su botón de la barra (la línea corta + toque ya no lo hace)
 	_draw_on(touch, 2, [jc, jc + Vector2(0, -jr * 0.27), jc + Vector2(0, -jr * 0.55)])
 	touch._time += 0.1
 	_draw_on(touch, 2, [jc])
 	var fr3 := touch.collect()
-	check("Táctil: línea corta + toque = salto de precisión", String(fr3.pattern.get("id", "")) == "precision", str(fr3.pattern))
+	var pi := TouchControls.SKILL_BAR.map(func(b): return b[2]).find("precision")
+	touch._skill_bar_press(pi)
+	var fr3b := touch.collect()
+	check("Táctil: PRECISIÓN es su botón de la barra (línea corta + toque ya no la hace)",
+		String(fr3.pattern.get("id", "")) != "precision" and String(fr3b.pattern.get("id", "")) == "precision", "%s / %s" % [fr3.pattern, fr3b.pattern])
 	# Práctica de gestos
 	touch.toggle_training(true)
-	touch.train_i = TouchControls.TRAIN.map(func(x): return x[0]).find("cork")
-	_draw_on(touch, 2, _gpts("cork", jc, jr * 0.9))
-	var okc: bool = touch.train_done.has("cork") and touch.train_last.ok
-	touch.train_i = TouchControls.TRAIN.map(func(x): return x[0]).find("webster")
-	_draw_on(touch, 2, [jc, jc + Vector2(0, -45), jc + Vector2(0, -95)])
-	check("Práctica: el gesto pedido se marca como hecho y uno distinto se avisa", okc and not touch.train_last.ok and not touch.train_done.has("webster"), str(touch.train_last))
+	touch.train_i = touch.train_items().map(func(x): return x[0]).find("vault")
+	_draw_on(touch, 2, _gpts("vault", jc, jr * 0.9))
+	var okc: bool = touch.train_done.has("vault") and touch.train_last.ok
+	touch.train_i = touch.train_items().map(func(x): return x[0]).find("climb")
+	_draw_on(touch, 2, _gpts("vault", jc, jr * 0.9))
+	check("Práctica: el gesto pedido se marca como hecho y uno distinto se avisa", okc and not touch.train_last.ok and not touch.train_done.has("climb"), str(touch.train_last))
+	var owned := touch.train_items().filter(func(x): return GestureRecognizer.BUTTON_OWNED.has(String(x[0])))
+	check("Práctica (modo gestos): no pide dibujar movimientos que tienen botón", owned.is_empty(), str(owned))
 	var ids := TouchControls.TRAIN.map(func(x): return x[0])
 	var missing := []
 	for need in ["aerial", "aerial_twist", "cork", "cork720", "webster", "gainer", "palm", "speed", "reverse",
@@ -2664,8 +2669,8 @@ func t_salto_arrows() -> void:
 	touch.visible = true
 	touch.size = Vector2(1542, 720)
 	game.router.scripted = Callable()
-	var expect := {"back": "Backflip", "front": "Frontflip", "side": "Sideflip", "full": "Piru",
-		"double_back": "Double Backflip", "cork": "Cork", "roundoff": "Round-off", "aerial": "Aerial", "chutada": "Chutada"}
+	var expect := {"chutada": "Chutada", "webster": "Webster|Frontflip", "gainer": "Gainer|Backflip",
+		"palm": "", "wall_flip": ""}
 	for how in ["line", "button"]:
 		for i in TouchControls.FLIP_BTNS.size():
 			var id := TouchControls.arrow_id(i)
@@ -2693,16 +2698,20 @@ func t_salto_arrows() -> void:
 				if k > 30 and player.state == PlayerController.State.GROUND and not moves.is_empty() and player.state_time > 0.2:
 					break
 			var bname := String(TouchControls.FLIP_BTNS[i][0]).replace("\n", " ")
-			if TouchControls.FLIP_BTNS[i][1] is int:
-				# Mortales básicos: solo en su botón; la línea hacia su flecha no hace nada
-				check("Línea hacia %s: no hace el mortal (va solo en su botón)" % bname, moves.is_empty() and styles.is_empty(), "%s %s" % [moves, styles])
+			if how == "line":
+				# Cada truco va solo en su botón: la línea hacia su flecha no hace nada
+				check("Línea hacia %s: no hace nada (va solo en su botón)" % bname, moves.is_empty() and styles.is_empty(), "%s %s" % [moves, styles])
+				continue
+			if String(expect[id]) == "":
+				# Palm flip / wall flip sin pared delante: no salta (avisa de que falta la pared)
+				check("Botón %s sin pared delante: no hace nada" % bname, moves.is_empty() and styles.is_empty(), "%s %s" % [moves, styles])
 				continue
 			if id == "":
 				check("Hueco libre %d (%s): sin movimiento, no hace nada" % [i, "línea" if how == "line" else "botón"], moves.is_empty() and styles.is_empty(), "%s %s" % [moves, styles])
 				continue
-			var name_ok := moves.any(func(m): return String(m).containsn(String(expect[id])))
+			var name_ok := moves.any(func(m): return Array(String(expect[id]).split("|")).any(func(x): return String(m).containsn(x)))
 			var clean: bool = id == "roundoff" or (landings.size() > 0 and landings[-1].quality in ["perfect", "clean"])
-			check("Flecha de SALTO %s (%s) = %s y cae limpio" % [bname, "línea" if how == "line" else "botón", expect[id]],
+			check("Botón de SALTO %s = %s y cae limpio" % [bname, expect[id]],
 				name_ok and clean, "%s %s %s" % [moves, landings.map(func(l): return l.quality), styles])
 	touch.air_mode = false
 	Settings.trick_controls = old_mode

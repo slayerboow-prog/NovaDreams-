@@ -320,6 +320,30 @@ static func _cardinal(v: Vector2) -> int:
 ##   "sector", "side" (+1 derecha / -1 izquierda), "loops", "twist" (+1 horario), "score",
 ##   "ok" (el contexto lo permite), "reason", "name", "len"}
 static func recognize_salto(screen: PackedVector2Array, radius: float, opts := {}) -> Dictionary:
+	var r := _recognize_salto_raw(screen, radius, opts)
+	if opts.get("arrows", false) and BUTTON_OWNED.has(String(r.get("id", ""))):
+		# Modo gestos: estos movimientos tienen su botón (anillo de SALTO o barra morada);
+		# cada movimiento se hace de una sola manera, así que el dibujo no cuenta
+		return {"id": "", "kind": "none", "ok": false, "reason": "%s: va en su botón" % String(BUTTON_OWNED[String(r.id)])}
+	return r
+
+## Movimientos que en modo gestos (flechas de SALTO) van en un botón y no se dibujan.
+## aerial / aerial twist ya no existen en ese modo; el cork es CHUTADA + GIRO.
+const BUTTON_OWNED := {"aerial": "AERIAL (eliminado)", "aerial_twist": "AERIAL TWIST (eliminado)",
+	"cork": "CORK (CHUTADA + GIRO)", "cork720": "CORK 720 (CHUTADA + GIRO)",
+	"webster": "WEBSTER", "gainer": "GAINER", "palm": "PALM FLIP", "wall_flip": "WALL FLIP",
+	"kong": "KONG", "double_kong": "DOUBLE KONG", "speed": "PASAVALLAS", "kash": "KASH",
+	"wall_run": "WALL RUN", "precision": "PRECISIÓN", "cat_leap": "CAT LEAP"}
+
+## Plantillas que no se comparan en modo gestos (las de los movimientos con botón).
+static func _arrow_skip() -> Array:
+	var out := ["roll", "cat_leap"]
+	for id in TEMPLATES.keys():
+		if BUTTON_OWNED.has(String(TEMPLATE_ALIAS.get(id, id))):
+			out.append(id)
+	return out
+
+static func _recognize_salto_raw(screen: PackedVector2Array, radius: float, opts := {}) -> Dictionary:
 	var pts := smooth(to_units(screen, radius))
 	if pts.size() < 2 or path_length(pts) < TAP_MAX:
 		return {"id": "tap", "kind": "tap", "ok": true}
@@ -345,7 +369,7 @@ static func recognize_salto(screen: PackedVector2Array, radius: float, opts := {
 			if opts.get("prefer_templates", false) and chord.length() >= PRECISION_MAX_LEN:
 				# Modo gestos: las líneas largas no hacen mortales (van en los botones); si el
 				# trazo se parece mucho a un movimiento de parkour (wall run curvado), gana ese
-				var tm := _match_templates(rs, abs_turn, opts, ["roll", "cat_leap"], [])
+				var tm := _match_templates(rs, abs_turn, opts, _arrow_skip() if opts.get("arrows", false) else ["roll", "cat_leap"], [])
 				if tm.get("ok", false) and float(tm.get("score", 0.0)) >= MATCH_MIN:
 					return tm
 			return _result(sid, "simple", 1.0, {"sector": sec, "side": 1 if chord.x >= 0.0 else -1, "len": chord.length()}, opts)
@@ -369,15 +393,14 @@ static func recognize_salto(screen: PackedVector2Array, radius: float, opts := {
 		var pre := rs64.slice(0, maxi(int(lp.start), 1) + 1)
 		var r := _loop_move(pre, int(lp.count), int(lp.dir))
 		if not r.is_empty():
-			if opts.get("arrows", false) and String(r.id) == "aerial_twist":
-				return {"id": "", "kind": "none", "ok": false, "reason": "aerial: botón AERIAL FLIP (y GIRO para el tirabuzón)"}
 			return _result(String(r.id), "pattern", 1.0, r, opts)
 		return {"id": "", "kind": "none", "ok": false, "reason": "círculos: van en el joystick morado (tirabuzones)"}
 	# 4. Plantillas
 	# Rodar ya no es un gesto (es automático al caer desde alto) y su forma es la del turn vault;
 	# el cat leap es un círculo solo (ver arriba)
-	# Con las flechas de SALTO el aerial va en su botón: el arco dibujado no se reconoce
-	return _match_templates(rs, abs_turn, opts, ["roll", "cat_leap", "aerial"] if opts.get("arrows", false) else ["roll", "cat_leap"], [])
+	# Con las flechas de SALTO los movimientos con botón no se dibujan: se saltan sus plantillas
+	# para que el trazo pueda caer en otro gesto que sí exista
+	return _match_templates(rs, abs_turn, opts, _arrow_skip() if opts.get("arrows", false) else ["roll", "cat_leap"], [])
 
 ## Variación relativa de la distancia al centro (0 = círculo perfecto).
 static func _roundness(pts: PackedVector2Array) -> float:
