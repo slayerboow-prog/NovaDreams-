@@ -178,7 +178,7 @@ func _streets() -> void:
 	kit.block(Vector3(-45, -3, 45), Vector3(100, 0, 105), "grass")
 	# Aceras a lo largo de las calles principales (bordillo de 15 cm)
 	for r in [[-45, -82, 99.5, -78], [-110, 46, 45, 50], [45, 41, 99.5, 45], [-49, -78, -45, 46]]:
-		kit.block(Vector3(r[0], 0, r[1]), Vector3(r[2], 0.15, r[3]), "sidewalk")
+		kit.block(Vector3(r[0], 0, r[1]), Vector3(r[2], 0.03, r[3]), "sidewalk")   # a ras (sin bordillo que trabe)
 
 # ------------------------------------------------------------------ azoteas (este)
 
@@ -228,14 +228,14 @@ func _azoteas() -> void:
 ## Paseo desde el centro hasta la playa (z −22..22): bancos, farolas, jardineras, barandillas y
 ## escalones; plaza de la boya junto a la arena.
 func _promenade() -> void:
-	kit.block(Vector3(45, 0, -22), Vector3(103, 0.12, 22), "sidewalk")
+	kit.block(Vector3(45, 0, -22), Vector3(103, 0.03, 22), "sidewalk")
 	for x in range(50, 100, 8):
-		bench(Vector3(x, 0.12, -12), 0.0)
-		bench(Vector3(x + 4, 0.12, 12), 0.0)
-		planter(Vector3(x, 0.12, 0), Vector3(2.0, 0.7, 2.0))
+		bench(Vector3(x, 0.03, -12), 0.0)
+		bench(Vector3(x + 4, 0.03, 12), 0.0)
+		planter(Vector3(x, 0.03, 0), Vector3(2.0, 0.7, 2.0))
 		kit.cyl(Vector3(x + 2, 2.2, -16), 0.08, 4.4, "metal", true, Basis(), 6)       # farola
-		bollard(Vector3(x + 6, 0.12, -6))
-		bollard(Vector3(x + 6, 0.12, 6))
+		bollard(Vector3(x + 6, 0.03, -6))
+		bollard(Vector3(x + 6, 0.03, 6))
 	# Escalinata hacia la arena y muros escalonados (tic-tac, precisiones)
 	for i in 3:
 		kit.block(Vector3(96 + i * 1.5, 0, -18), Vector3(97.5 + i * 1.5, 0.9 - i * 0.3, 18), "concrete")
@@ -708,8 +708,8 @@ func _boundaries() -> void:
 ## El tronco tiene colisión (fino); la copa solo frena a la cámara.
 func _vegetation(parent: Node3D) -> void:
 	for x in range(52, 98, 12):
-		tree(Vector3(x, 0.12, 18), "palm", 1.0)
-		tree(Vector3(x + 6, 0.12, -18), "palm", 1.1)
+		tree(Vector3(x, 0.03, 18), "palm", 1.0)
+		tree(Vector3(x + 6, 0.03, -18), "palm", 1.1)
 	if trees.is_empty():
 		return
 	var trunk := CylinderMesh.new()

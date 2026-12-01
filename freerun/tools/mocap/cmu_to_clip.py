@@ -155,7 +155,9 @@ def limb(parent_basis_world, a, b, c, bend_sign):
     ang = math.acos(max(-1.0, min(1.0, float(np.dot(u, f)))))
     return parent_basis_world.T @ B, ang
 
-def convert(asf, amc, start=0, end=None):
+def convert(asf, amc, start=0, end=None, axis="pitch"):
+    """axis: "pitch" acumula el giro de mortal (eje lateral); "roll" el de mortal lateral (eje
+    delante-atrás)."""
     bones, hier, root_order = parse_asf(asf)
     frames = parse_amc(amc)[start:end]
     out = []
@@ -198,7 +200,7 @@ def convert(asf, amc, start=0, end=None):
         # Giro acumulado de la pelvis alrededor de su eje lateral (mortal)
         if prevP is not None:
             dR = prevP.T @ P
-            cum += math.atan2(dR[2, 1], dR[1, 1])
+            cum += math.atan2(dR[2, 1], dR[1, 1]) if axis == "pitch" else math.atan2(dR[1, 0], dR[0, 0])
         prevP = P
         feet = min(lank[1], rank[1])
         out.append({"pitch": round(cum, 4), "h": round(float(root[1]), 3), "feet": round(float(feet), 3), "j": j})
