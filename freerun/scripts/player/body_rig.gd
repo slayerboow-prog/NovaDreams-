@@ -1172,7 +1172,7 @@ const FRONT_OPEN := {"spine": Vector3(-0.3, 0, 0), "neck": Vector3(-0.1, 0, 0),
 	"hip_l": Vector3(0.7, 0, -0.07), "hip_r": Vector3(0.64, 0, 0.07), "knee_l": Vector3(-0.7, 0, 0), "knee_r": Vector3(-0.64, 0, 0),
 	"shoulder_l": Vector3(1.75, 0, -0.4), "shoulder_r": Vector3(1.75, 0, 0.4),
 	"elbow_l": Vector3(0.3, 0, 0), "elbow_r": Vector3(0.3, 0, 0)}
-const OPEN_KINDS := {"back": BACK_OPEN, "chutada": BACK_OPEN, "front": FRONT_OPEN, "side": FRONT_OPEN}
+const OPEN_KINDS := {"back": BACK_OPEN, "gainer": BACK_OPEN, "chutada": BACK_OPEN, "front": FRONT_OPEN, "webster": FRONT_OPEN, "side": FRONT_OPEN}
 
 ## Fase 6 · RECEPCIÓN: piernas flexionadas listas para absorber, brazos delante para equilibrar.
 const RECEPTION := {"spine": Vector3(-0.3, 0, 0), "neck": Vector3(0.15, 0, 0),
@@ -1253,8 +1253,13 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 		gather = maxf(gather, 0.8)
 	var ttg := player.time_to_ground()
 	var rec := 0.0
+	# Giro que aún falta hasta la vertical (rad): mientras el cuerpo siga inclinado las piernas
+	# apuntan al suelo; la recepción (cadera y rodillas flexionadas) llega al estar casi vertical.
+	# Si no, con el cuerpo aún tumbado hacia atrás la cadera flexionada lo deja "sentado" en el aire.
+	var rem_r := clampf(goal_turns * period - prog, 0.0, 1.4) if ax in ["pitch", "roll"] else 0.0
 	if open >= 0.99 and player.velocity.y < 0.0:
 		rec = _smooth(1.0 - ttg / (0.3 if kind in OPEN_KINDS else 0.24))   # las rodillas se preparan antes de tocar
+		rec *= clampf(1.0 - rem_r / 0.45, 0.0, 1.0)
 
 	var ph := absf(tr.total_spin) * 2.0 + tr.air_time * 9.0
 	if kind == "kick":
@@ -1278,6 +1283,27 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 		# las rodillas, la cadera queda algo flexionada y los brazos salen de las espinillas hacia
 		# delante y a los lados para frenar el giro y equilibrar
 		_apply(p, OPEN_KINDS[kind], open * (1.0 - rec))
+	if open > 0.0 and rem_r > 0.0 and tr.style in ["back", "chutada", "cork"]:
+		# Mortal hacia atrás abriéndose: el tronco va aún inclinado hacia atrás, así que la cadera
+		# se extiende lo que falta de giro para que las piernas caigan rectas hacia el suelo (los
+		# pies bajo el cuerpo, como un atleta buscando el suelo), sin rodillas dobladas al frente
+		var wl := open * (1.0 - rec)
+		for sd in ["l", "r"]:
+			var hk: String = "hip_" + sd
+			var kk: String = "knee_" + sd
+			var hv: Vector3 = p[hk]
+			var kv: Vector3 = p[kk]
+			p[hk] = Vector3(lerpf(hv.x, minf(hv.x, 0.22 - rem_r * 0.95), wl), hv.y, hv.z)
+			p[kk] = Vector3(lerpf(kv.x, maxf(kv.x, -0.28), wl), kv.y, kv.z)
+		p["spine"] = (p["spine"] as Vector3) + Vector3(0.12 * rem_r * wl, 0, 0)
+	elif open > 0.0 and rem_r > 0.0 and tr.style == "front":
+		# Mortal adelante: el cuerpo va inclinado hacia delante; la cadera flexiona lo justo para
+		# llevar los pies bajo el cuerpo (no quedan detrás)
+		var wf := open * (1.0 - rec)
+		for sd in ["l", "r"]:
+			var hk: String = "hip_" + sd
+			var fv: Vector3 = p[hk]
+			p[hk] = Vector3(lerpf(fv.x, maxf(fv.x, 0.3 + rem_r * 0.6), wf), fv.y, fv.z)
 	_apply(p, _impulse_pose(kind, rs), imp)
 	var chut := 0.0
 	if kind == "chutada":

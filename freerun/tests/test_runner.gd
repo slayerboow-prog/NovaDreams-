@@ -2312,6 +2312,8 @@ func t_gesture_patterns() -> void:
 	check("Patrón PALM FLIP junto a la pared = manos a la pared y mortal atrás", "Palm Flip" in moves and not ("Wall Climb" in moves), str(moves))
 	await park.call(Vector3(0, 0.1, 2), 0.8, false, {"id": "speed"}, -4.0)
 	check("Patrón PASAVALLAS con obstáculo = Speed Vault", "Speed Vault" in moves, str(moves))
+	await park.call(Vector3(0, 0.1, 2), 0.5, false, {"id": "kong"}, -4.6)
+	check("Botón KONG yendo despacio (donde por defecto sale pasavallas) = siempre Kong Vault", "Kong Vault" in moves and not ("Speed Vault" in moves), str(moves))
 	await park.call(Vector3(0, 0.1, 2), 0.8, false, {"id": "reverse"}, -4.0)
 	check("Patrón REVERSO con obstáculo = Reverse Vault", "Reverse Vault" in moves, str(moves))
 	await park.call(Vector3(0, 0.1, -34.5), 0.8, false, {"id": "wall_flip"}, -34.0)
