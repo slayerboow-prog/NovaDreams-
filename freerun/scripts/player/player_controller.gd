@@ -1966,7 +1966,7 @@ func _try_vault() -> bool:
 	var duration := clampf(maxf(length / maxf(exit_speed, 4.0) * (1.25 if info.mount else 1.0), float(VAULT_MIN_DUR.get(kind, 0.6))), 0.3, 1.2)
 	if kind == "Turn Vault":
 		# Apoyo en dos manos y media vuelta: más lento, el cuerpo queda pegado al obstáculo
-		length = d + depth + 0.45
+		length = d + depth + 0.62           # cae a un paso del muro, mirándolo (las rodillas no lo rozan)
 		exit_speed = 0.2
 		duration = clampf(length / maxf(spd, 3.0) * 1.6, 0.5, 0.8)
 	var y0 := global_position.y
