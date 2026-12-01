@@ -2303,7 +2303,33 @@ func t_gesture_patterns() -> void:
 				st.f = f, 300,
 			func(): return st.p and _f > st.f + 70 and player.state in [PlayerController.State.GROUND, PlayerController.State.HANG])
 	await park.call(Vector3(0, 0.1, -8), 1.0, true, {"id": "kong"}, -11.0)
+	var hands_kong: Array = player.vault.get("hands", [])
 	check("Patrón KONG (dos arcos) con obstáculo = Kong Vault", "Kong Vault" in moves, str(moves))
+	check("Kong en un muro ancho: las manos apoyan en el centro o hacia el final (no al principio)",
+		hands_kong.size() == 2 and float(hands_kong[0][3]) >= 0.5, str(hands_kong))
+	await place(Vector3(0, 0.1, -8), Vector3.FORWARD)
+	var ku := {"p": false, "top": -INF, "done": false}
+	await run(func(i, f):
+		if ku.done:
+			return                              # ya encima: se queda quieto
+		i.move = Vector2(0, 1.0); i.sprint = true
+		if not ku.p and player.global_position.z <= -11.0:
+			i.pattern = {"id": "kong_up"}
+			ku.p = true
+		if ku.p and player.state == PlayerController.State.GROUND and "Kong Up" in moves:
+			ku.top = player.global_position.y
+			ku.done = true, 300,
+		func(): return ku.done and _f > 40)
+	check("Botón KONG UP: kong para subirse al obstáculo y quedar de pie encima, sin pasarlo (y=%.2f)" % float(ku.top),
+		"Kong Up" in moves and float(ku.top) > 0.8, str(moves))
+	await park.call(Vector3(0, 0.1, -8), 1.0, true, {"id": "double_kong"}, -11.0)
+	var hands_dk: Array = player.vault.get("hands", [])
+	var dk_spots := []
+	for h in hands_dk:
+		if not float(h[3]) in dk_spots:
+			dk_spots.append(float(h[3]))
+	check("Doble kong en un muro ancho: un apoyo al principio y otro cerca del final (%s)" % str(dk_spots),
+		"Double Kong" in moves and dk_spots.size() == 2 and dk_spots.min() <= 0.2 and dk_spots.max() >= 0.8, str(moves))
 	await park.call(Vector3(0, 0.1, 2), 0.8, false, {"id": "vault"}, -4.0)
 	check("Patrón VAULT (U invertida) con obstáculo = vault", moves.any(func(m): return String(m).ends_with("Vault")), str(moves))
 	await park.call(Vector3(0, 0.1, -34.5), 0.8, false, {"id": "climb"}, -34.0)

@@ -970,7 +970,7 @@ func _salto_opts() -> Dictionary:
 	return {"ctx": ctx, "dirs8": salto_page != 0, "training": training, "prefer_templates": Settings.trick_controls == 5,
 		"arrows": salto_page == 0 and Settings.trick_controls == 5}
 
-const PREQUEUE_IDS := ["vault", "kong", "double_kong", "kash", "thief", "turn", "speed", "reverse"]
+const PREQUEUE_IDS := ["vault", "kong", "double_kong", "kong_up", "kash", "thief", "turn", "speed", "reverse"]
 ## Ejecuta lo reconocido en el joystick dorado (al soltar, o antes si el dedo se para tras una línea).
 func _salto_execute(res: Dictionary, f: Dictionary) -> void:
 	var id := String(res.get("id", ""))
@@ -1723,7 +1723,8 @@ func _draw_menu_row(font: Font, s: float) -> void:
 ## Cada botón es UN movimiento: [rótulo, tipo, valor, icono]
 ## Solo movimientos que no se pueden hacer de otra manera; el resto son huecos libres.
 const SKILL_BAR := [["DIVE", "pattern", "dive", "dive"], ["DIVE ROLL", "roll", "", "dive_roll"], ["KONG", "pattern", "kong", "kong"],
-	["DOUBLE KONG", "pattern", "double_kong", "kong"], ["PASAVALLAS", "pattern", "speed", "speed"],
+	["DOUBLE KONG", "pattern", "double_kong", "kong"], ["KONG UP", "pattern", "kong_up", "kong"],
+	["PASAVALLAS", "pattern", "speed", "speed"],
 	["KASH", "pattern", "kash", "kash"], ["WALL RUN", "pattern", "wall_run", "wall_run"],
 	["CAT LEAP", "pattern", "cat_leap", "wall_flip"], ["PRECISIÓN", "pattern", "precision", "precision"],
 	["RONDADA", "skill", "roundoff", "roundoff"], ["FLIC-FLAC", "skill", "bhs", "bhs"],

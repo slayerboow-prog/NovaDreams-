@@ -1760,7 +1760,7 @@ func _apply_pattern(p: Dictionary) -> void:
 			keep_buf = "grab"
 			keep_t = 0.9
 			palm_t = 1.4
-		"speed", "reverse", "double_kong", "kash", "thief", "turn":
+		"speed", "reverse", "double_kong", "kong_up", "kash", "thief", "turn":
 			vault_buffer = 0.3
 			vault_pref = id
 			vault_pref_t = 1.3
@@ -1863,8 +1863,19 @@ func _try_vault() -> bool:
 		ideal = Vector2(0.15, 1.0)
 	# Botón KONG: siempre un kong (nunca otro vault). Sin carrera, los pasos de impulso le dan la
 	# velocidad mínima de un kong; en un obstáculo largo o alto apoya las manos y cae encima.
-	var kong_family := vault_pref in ["kong", "double_kong", "kash"]
-	if kong_family and info.mount:
+	var kong_family := vault_pref in ["kong", "double_kong", "kash", "kong_up"]
+	var kup_len := -1.0
+	if vault_pref == "kong_up" and (info.mount or depth >= 0.45) and h >= 0.4:
+		# KONG UP: manos como en un kong y cae de pie encima del obstáculo (no lo pasa). La
+		# recepción queda dentro de la superficie de arriba, aunque el muro sea estrecho.
+		if not info.mount:
+			kup_len = d + clampf(depth * 0.55, 0.28, 0.95)
+		info.mount = true
+		kind = "Kong Up"
+		ideal = Vector2(0.4, 2.0)
+		speed_mult = 0.75
+		spd = maxf(spd, 4.2)
+	elif kong_family and info.mount:
 		if h >= 0.45:
 			kind = "Kong Up"
 			ideal = Vector2(0.5, 1.9)
@@ -1872,7 +1883,7 @@ func _try_vault() -> bool:
 			spd = maxf(spd, 4.2)
 	elif kong_family:
 		spd = maxf(spd, 4.2)
-	if vault_pref == "kong" and not info.mount:
+	if vault_pref in ["kong", "kong_up"] and not info.mount:     # KONG UP sin sitio encima: kong
 		kind = "Kong Vault"
 		ideal = Vector2(0.6, 2.0)
 		speed_mult = 1.05
@@ -1943,6 +1954,8 @@ func _try_vault() -> bool:
 	var length := d + depth + 0.85
 	if info.mount:
 		length = d + (0.95 if kind == "Kong Up" else 0.55)
+		if kup_len > 0.0:
+			length = kup_len
 	var exit_speed := maxf(spd * speed_mult, 3.5)
 	# Duración con un mínimo real por técnica: a sprint el paso por encima se veía en un parpadeo
 	var duration := clampf(maxf(length / maxf(exit_speed, 4.0) * (1.25 if info.mount else 1.0), float(VAULT_MIN_DUR.get(kind, 0.6))), 0.3, 1.2)
@@ -1959,7 +1972,7 @@ func _try_vault() -> bool:
 	elif kind == "Turn Vault":
 		peak = top_y + 0.32          # cadera alta sobre las manos para girar
 	if info.mount:
-		peak = top_y + (0.25 if kind == "Kong Up" else 0.12)
+		peak = top_y + (0.1 if kind == "Kong Up" else 0.12)     # rasante: las piernas van recogidas
 	# Kong: las piernas pasan recogidas bajo el pecho (los pies a la altura de la cadera), así que
 	# el cuerpo va bajo y rasante sobre las manos, no flotando por encima del obstáculo
 	var tucked_pass := kind in ["Kong Vault", "Double Kong", "Kash Vault"] and not gainer
@@ -1972,12 +1985,46 @@ func _try_vault() -> bool:
 		"y0": y0, "y1": y1, "ctrl": ctrl, "exit_speed": exit_speed,
 		"mount": info.mount, "jump_queued": false, "flick": Vector2.ZERO, "top_y": top_y,
 		"front": d, "depth": depth, "land_y": float(info.land_y), "gainer": gainer and not info.mount}
+	if not info.mount and not gainer:
+		_kong_hands(vault)
 	gainer_q = 0.0
 	facing = dir
 	tricks.reset("vault", spd)
 	_set_state(State.VAULT)
 	_emit_move(kind, timing, {"timing": timing, "height": h})
 	return true
+
+## Apoyos de manos de los kong según el fondo del obstáculo. En un muro ancho el kong simple se
+## lanza en plancha y apoya las manos en el centro (o hacia el final si es muy largo); el doble
+## kong apoya al principio y otra vez cerca del final. Guarda en el vault los apoyos (momento del
+## vault y punto exacto sobre el obstáculo) para la animación.
+const KONG_HAND_LEAD := 0.55        # las manos van por delante de los pies en la plancha (m)
+
+func _kong_hands(v: Dictionary) -> void:
+	var kind := String(v.kind)
+	var depth: float = v.depth
+	var front: float = v.front
+	var length: float = v.length
+	var spots := []
+	if kind in ["Kong Vault", "Kash Vault"] and depth >= 1.0:
+		spots = [0.5 if depth < 1.5 else 0.68]
+	elif kind == "Double Kong":
+		spots = [0.15, 0.85]
+	if spots.is_empty():
+		return
+	var hands := []
+	var first := 1.0
+	for a: float in spots:
+		var along := front + depth * a
+		var mid := clampf((along - KONG_HAND_LEAD) / maxf(length, 0.1), 0.22, 0.72)
+		var half := 0.065 if spots.size() > 1 else 0.13     # doble: apoyos cortos con vuelo entre ellos
+		var s0 := maxf(mid - half, 0.08)
+		first = minf(first, s0)
+		for side in [["hl", -0.17], ["hr", 0.17]]:
+			hands.append([side[0], s0, mid + half, a, side[1]])
+	v["hands"] = hands
+	v["hand_exact"] = true
+	v["k0"] = first
 
 ## DIVE KONG: en el aire (salto con carrera, sin acrobacia), si el obstáculo queda al alcance de
 ## los brazos (delante y con la parte de arriba entre los pies y la cabeza), se apoya en él en
@@ -2025,6 +2072,10 @@ func _try_dive_kong() -> bool:
 		return false
 	var mount: bool = info.mount
 	var depth: float = info.depth
+	var kup_land := 0.95
+	if not mount and vault_pref_t > 0.0 and vault_pref == "kong_up" and depth >= 0.45:
+		mount = true                 # KONG UP desde el aire: cae de pie encima (dentro de la superficie)
+		kup_land = clampf(depth * 0.55, 0.28, 0.95)
 	if not mount and depth > LONG_TOP:
 		mount = true                 # obstáculo muy largo: kong y de pie encima
 		depth = 0.9
@@ -2044,7 +2095,7 @@ func _try_dive_kong() -> bool:
 		dive_twist = 0.0
 	# Técnica: manos a la altura buena (ni rozando con los pies ni con los brazos al límite)
 	var timing := 1.0 if above > 0.25 and above < 1.15 else 0.7
-	var length := d + (0.95 if mount else depth + 0.85)
+	var length := d + (kup_land if mount else depth + 0.85)
 	var exit_speed := maxf(spd * 1.04, 4.0)
 	var duration := clampf(maxf(length / maxf(exit_speed, 4.0) * (1.15 if mount else 1.0), float(VAULT_MIN_DUR.get(kind, 0.7))), 0.3, 1.1)
 	var y0 := global_position.y
