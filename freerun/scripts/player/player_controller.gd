@@ -1980,7 +1980,7 @@ func _try_vault() -> bool:
 		peak = top_y - 0.12 if kind != "Double Kong" else top_y + 0.05
 	var ctrl := 2.0 * peak - 0.5 * (y0 + y1)
 	if not info.mount and kind not in ["Step Vault", "Turn Vault"]:
-		ctrl = _clear_ctrl(ctrl, y0, y1, top_y - (0.32 if tucked_pass else 0.0), d, depth, length)
+		ctrl = _clear_ctrl(ctrl, y0, y1, top_y - (0.08 if tucked_pass else 0.0), d, depth, length)
 	vault = {"kind": kind, "p0": global_position, "dir": dir, "length": length, "duration": duration,
 		"y0": y0, "y1": y1, "ctrl": ctrl, "exit_speed": exit_speed,
 		"mount": info.mount, "jump_queued": false, "flick": Vector2.ZERO, "top_y": top_y,

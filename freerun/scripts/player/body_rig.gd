@@ -1549,6 +1549,20 @@ const KONG_TAKEOFF := {"spine": Vector3(-0.18, 0.08, 0), "neck": Vector3(0.3, 0,
 	"hip_r": Vector3(0.95, 0, 0.05), "knee_r": Vector3(-1.15, 0, 0),
 	"shoulder_l": Vector3(2.2, 0, -0.25), "shoulder_r": Vector3(2.05, 0, 0.22),
 	"elbow_l": Vector3(0.4, 0, 0), "elbow_r": Vector3(0.48, 0, 0)}
+## Paso de las piernas en el kong (no es el agrupado de un mortal): la cadera flexionada ~85° (las
+## rodillas no suben al pecho), las rodillas plegadas con los talones hacia los glúteos para que
+## los pies pasen por encima del borde, algo separadas, y el tronco más erguido; los brazos, tras
+## empujar, vuelven al frente para equilibrar.
+const KONG_PASS := {"spine": Vector3(-0.28, 0.04, 0), "neck": Vector3(0.18, 0, 0),
+	"hip_l": Vector3(1.42, 0, -0.14), "hip_r": Vector3(1.55, 0, 0.12),
+	"knee_l": Vector3(-2.1, 0, 0), "knee_r": Vector3(-2.25, 0, 0),
+	"shoulder_l": Vector3(1.25, 0, -0.28), "shoulder_r": Vector3(1.15, 0, 0.26),
+	"elbow_l": Vector3(0.45, 0, 0), "elbow_r": Vector3(0.55, 0, 0)}
+
+func _kong_pass(p: Dictionary, w: float) -> void:
+	for k in KONG_PASS.keys():
+		p[k] = (KONG_PASS[k] as Vector3) * w
+
 const KONG_EXIT_LEGS := {"hip_l": Vector3(1.0, 0, -0.06), "hip_r": Vector3(0.9, 0, 0.06),
 	"knee_l": Vector3(-0.9, 0, 0), "knee_r": Vector3(-0.8, 0, 0), "spine": Vector3(-0.35, 0, 0)}
 
@@ -1627,7 +1641,7 @@ func _vault_pose(p: Dictionary) -> Basis:
 				return Basis(Vector3.RIGHT, -0.95 * tg + 0.25 * _smooth((s - 0.3) / 0.12))
 			var tk := _smooth((s - 0.15) / 0.2) * (1.0 - _smooth((s - 0.62) / 0.22))
 			tk = maxf(tk, _smooth((s - 0.15) / 0.2) * hold)
-			_tuck_pose(p, tk)
+			_kong_pass(p, tk)
 			var arms := lerpf(2.6, 1.55, _smooth((s - 0.2) / 0.2))
 			arms = lerpf(arms, 1.15, _smooth((s - 0.55) / 0.25))
 			p.shoulder_l.x = arms; p.shoulder_r.x = arms
@@ -1687,8 +1701,8 @@ func _vault_pose(p: Dictionary) -> Basis:
 			_apply(p, KONG_PLANCHA, reach_u * (1.0 - tk_u))
 			_apply(p, KONG_TAKEOFF, 1.0 - _smooth(s / 0.2))
 			var tku := tk_u * (1.0 - 0.35 * _smooth((s - 0.82) / 0.18))
-			_tuck_pose(p, tku)
-			_vdrop = 0.5 * tku                 # recogido: el cuerpo baja y los pies pasan a ras del borde
+			_kong_pass(p, tku)
+			_vdrop = 0.48 * tku                # recogido: el cuerpo baja y los pies pasan a ras del borde
 			p.shoulder_l.x = lerpf(lerpf(1.2, 2.7, reach_u), 1.0, _smooth((s - 0.35) / 0.4)); p.shoulder_r.x = p.shoulder_l.x
 			p.shoulder_l.z = -0.2; p.shoulder_r.z = 0.2
 			p.elbow_l.x = lerpf(0.15, 0.5, _smooth((s - 0.4) / 0.3)); p.elbow_r.x = p.elbow_l.x
@@ -1698,7 +1712,7 @@ func _vault_pose(p: Dictionary) -> Basis:
 		"Dive Kong":
 			# Llega en plancha con los brazos estirados por delante; recoge las piernas entre los
 			# brazos sobre el obstáculo y se endereza para caer (o quedar de pie arriba)
-			_tuck_pose(p, sin(clampf(s * 1.25, 0.0, 1.0) * PI) * 0.95)
+			_kong_pass(p, sin(clampf(s * 1.25, 0.0, 1.0) * PI) * 0.95)
 			p.shoulder_l.x = lerpf(3.0, 0.4, _smooth(s / 0.7)); p.shoulder_r.x = p.shoulder_l.x
 			p.elbow_l.x = 0.12; p.elbow_r.x = 0.12
 			p.neck.x = 0.45 * (1.0 - s)
@@ -1733,8 +1747,7 @@ func _vault_pose(p: Dictionary) -> Basis:
 				var tp := {}
 				for k in ["spine", "neck", "hip_l", "hip_r", "knee_l", "knee_r", "shoulder_l", "shoulder_r", "elbow_l", "elbow_r"]:
 					tp[k] = p[k]
-				_tuck_pose(tp, 1.0)
-				tp.shoulder_l = Vector3(1.4, 0, -0.18); tp.shoulder_r = Vector3(1.4, 0, 0.18)
+				_kong_pass(tp, 1.0)
 				_apply(p, tp, tk2)
 			_apply(p, KONG_EXIT_LEGS, ext)
 			_apply(p, {"shoulder_l": Vector3(1.2, 0, -0.3), "shoulder_r": Vector3(1.2, 0, 0.3),
