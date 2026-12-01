@@ -56,7 +56,10 @@ var layout_twist := false
 var twist_mode := false               # GIRO inclinado a fondo: modo tirabuzón (mortal más lento, tirabuzón rápido)
 const GESTURE_TUCK_MULT := 1.08     # modo gestos: agrupado gira un 8 % más que la calibración
 const GESTURE_HOLD_RATE := 11.0     # modo gestos: ritmo de giro agrupado con el botón mantenido (rad/s)
-const GESTURE_EXTRA_CAP := 1.3      # modo gestos: tope de velocidad de las vueltas extra (× flip_rate_max)
+const GESTURE_EXTRA_CAP := 1.0      # modo gestos: tope de velocidad de las vueltas extra (× flip_rate_max)
+## Límite físico de giro de un mortal (rad/s, ~2 vueltas por segundo agrupado): un doble necesita
+## más de 1 s de vuelo, así que desde parado no da tiempo (como en la realidad).
+const HUMAN_FLIP_MAX := 13.5          # (gimnasta de élite agrupado; el giro vertical de las patadas no se limita)
 var auto_open := false               # agrupado por botón: completa las vueltas pedidas y se abre solo
 var kick_side := 1                   # chutada: lado de la pierna de patada            # modo gestos: girar estira el cuerpo (agrupado gira poco)
 var twist_queue: Array[int] = []     # tirabuzón combinado: sentidos pendientes tras la vuelta actual
@@ -547,6 +550,10 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 		if ax == "twist":
 			lo = t.twist_rate_min
 			hi = t.twist_rate_max
+		elif ax == "spin":
+			hi = 22.0                                # patadas giratorias: el giro vertical es muy rápido
+		if ax == "twist" and style == "kick":
+			hi = 22.0
 		# Calibrado por truco (COMPLETE_AT): una vuelta visible, ni borrón ni cámara lenta.
 		var frac: float = COMPLETE_AT.get(style, 0.8)
 		var cal := clampf(period / (time_left * frac), lo, hi)
@@ -560,6 +567,8 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 		var left: float = goal[ax] * per - absf(total[ax])
 		var need := left / maxf(time_left * 0.75, 0.05)
 		var cap := (t.twist_rate_max if ax == "twist" else t.flip_rate_max) * (GESTURE_EXTRA_CAP if layout_twist and ax != "twist" else 1.6) * spin_bonus
+		if ax in ["pitch", "roll"]:
+			cap = minf(cap, HUMAN_FLIP_MAX * minf(spin_bonus, 1.1))
 		base[ax] = clampf(maxf(base[ax], need), 0.0, cap)
 		rate[ax] = dir[ax] * maxf(absf(rate[ax]), base[ax] * 0.9)
 	_recal.clear()
@@ -593,6 +602,15 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 		var period := twist_period if ax == "twist" else TAU
 		var window := deg_to_rad(lerpf(22.0, 70.0 if ax == "twist" else 120.0, assist) * (1.4 if drive < -0.4 else 1.0))
 		var prog: float = total[ax] * s
+		# Vueltas pedidas ya completadas (o pasadas por un pelo al frenar): queda asentado ahí. Sin
+		# esto, al llegar a la vuelta casi parado se pasaba una milésima y volvía a acelerar.
+		var no_room := time_left < period / HUMAN_FLIP_MAX + 0.12        # ya no cabe otra vuelta
+		if ax != "twist" and (drive <= 0.5 or no_room) and not settled[ax] and goal[ax] > 0 \
+				and absf(prog - goal[ax] * period) < 0.03 and absf(rate[ax]) < 4.0:
+			total[ax] = s * goal[ax] * period
+			rate[ax] = 0.0
+			settled[ax] = true
+			continue
 		var next_stop := (floorf(prog / period + 0.0001) + 1.0) * period
 		var rem := next_stop - prog
 		# Ayuda alta: al completar las vueltas pedidas el cuerpo se abre aunque sigas agrupado
@@ -613,7 +631,7 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 		elif keep_spinning and held and ax != "twist":
 			# ¿Cabe otra vuelta entera después de esta (agrupándose al máximo)? Si cabe, se pide
 			# al acercarse al final de la vuelta; si no, con ayuda se abre ya para aterrizar.
-			var cap := t.flip_rate_max * (GESTURE_EXTRA_CAP if layout_twist else 1.6) * spin_bonus
+			var cap := minf(t.flip_rate_max * (GESTURE_EXTRA_CAP if layout_twist else 1.6) * spin_bonus, HUMAN_FLIP_MAX * minf(spin_bonus, 1.1))
 			var can_more := time_left > (rem + period) / cap + 0.16
 			if can_more and next_stop >= goal[ax] * period - 0.001 and rem < deg_to_rad(40.0):
 				goal[ax] += 1
@@ -622,7 +640,7 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 			elif not can_more and (assist > 0.25 or auto_open):
 				force_spot = true
 		if settled[ax]:
-			if held and not force_spot and ax != "twist":   # el tirabuzón hace solo las vueltas pedidas
+			if held and not force_spot and ax != "twist" and not no_room:   # el tirabuzón hace solo las vueltas pedidas
 				settled[ax] = false
 			else:
 				rate[ax] = 0.0
@@ -642,6 +660,8 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 				settled[ax] = true
 		else:
 			var want: float = base[ax] * lerpf(open_mult, tuck_m, tuck_amount)
+			if ax in ["pitch", "roll"]:
+				want = minf(want, HUMAN_FLIP_MAX * minf(spin_bonus, 1.1))   # límite humano de giro
 			if twist_mode and ax != "twist":
 				# Modo tirabuzón: el mortal cede ante el tirabuzón, pero solo hasta donde aún puede
 				# completar su vuelta antes de llegar al suelo (si no, el atleta caería de cabeza)
