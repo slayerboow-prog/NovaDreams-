@@ -1528,7 +1528,7 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 		_apply(p, g, 1.0 - open * 0.6)       # la tijera sigue hasta casi aterrizar
 	else:
 		_apply(p, g, gather * (1.0 - open))
-		if kind == "twist" and tr.tuck_amount > 0.01:
+		if kind in ["twist", "cork"] and tr.tuck_amount > 0.01:
 			# Botón de mortal durante un tirabuzón: se agrupa (rodillas al pecho) para ganar
 			# velocidad de mortal; al girar con GIRO vuelve a estirarse
 			var bk: String = {"front": "front", "side": "side"}.get(tr.style, "back")

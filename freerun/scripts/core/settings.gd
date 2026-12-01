@@ -36,6 +36,8 @@ var show_fps := false
 ## Cámara lenta de 1,5 s al empezar cada mortal (efecto épico). Apagada por defecto: a
 ## velocidad real el mortal se ve como el de un atleta (en cámara lenta parece que flota)
 var slow_motion := false
+## Tiempo algo más lento mientras se gira con el joystick morado en el aire (tirabuzones precisos)
+var twist_slowmo := true
 ## Control del giro aéreo con el joystick morado GIRO (valores iniciales probados para móvil)
 var twist_sensitivity := 1.0      # multiplica la velocidad para la misma inclinación
 var twist_max_speed := 14.0       # rad/s con el joystick a fondo (~2,2 vueltas por segundo)
@@ -68,7 +70,7 @@ func save_settings() -> void:
 
 func _keys() -> Array:
 	return ["camera_sensitivity", "gesture_sensitivity", "control_scale", "camera_distance", "camera_height", "camera_mode", "control_opacity",
-		"left_handed", "force_touch_ui", "invert_camera_y", "camera_framing", "trick_controls", "controls_version", "rotation_assist", "graphics_preset", "show_fps", "backflip_style", "slow_motion",
+		"left_handed", "force_touch_ui", "invert_camera_y", "camera_framing", "trick_controls", "controls_version", "rotation_assist", "graphics_preset", "show_fps", "backflip_style", "slow_motion", "twist_slowmo",
 		"twist_sensitivity", "twist_max_speed", "twist_accel", "twist_decel", "twist_assist"]
 
 func backflips_done() -> int:

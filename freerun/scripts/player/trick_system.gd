@@ -386,7 +386,7 @@ const TWIST_TILT := 0.32               # mortal con tirabuzón: el eje va algo e
 ## (el cuerpo se estira, el mortal va más despacio y el tirabuzón al máximo: un mortal, muchos giros).
 const TWIST_MODE_AT := 0.72
 const GIRO_FRAC := 1.15                # velocidad de tirabuzón en la zona GIRO (fracción de la máxima)
-const TWIST_MODE_BOOST := 1.5          # zona TIRABUZÓN: tirabuzón por encima de la máxima
+const TWIST_MODE_BOOST := 1.15         # zona TIRABUZÓN: algo por encima de la máxima (controlable)
 const TWIST_MODE_FLIP := 0.5           # zona TIRABUZÓN: el mortal gira a la mitad
 func twist_input(x: float, dt: float, t: MoveTuning, held := false) -> void:
 	var u := clampf((absf(x) - TWIST_DEAD) / (1.0 - TWIST_DEAD), 0.0, 1.0)
@@ -418,7 +418,9 @@ func twist_input(x: float, dt: float, t: MoveTuning, held := false) -> void:
 	if u > 0.0 or held:
 		twist_stop_at = INF                      # el jugador manda: se olvida la parada calculada
 	if u > 0.0:
-		var maxs: float = Settings.twist_max_speed * Settings.twist_sensitivity * twist_boost
+		# El giro manual no acumula el bonus de los enlaces (antes cada truco enlazado lo aceleraba
+		# más y costaba decidir cuándo parar): siempre la misma velocidad para la misma inclinación
+		var maxs: float = Settings.twist_max_speed * Settings.twist_sensitivity * minf(twist_boost, 1.1)
 		target = signf(x) * maxs * lerpf(0.18, 1.0, pow(u, 1.35))
 		if layout_twist:
 			if twist_mode:

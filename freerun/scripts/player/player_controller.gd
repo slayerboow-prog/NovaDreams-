@@ -1681,6 +1681,39 @@ func _apply_giro(g: Dictionary) -> void:
 		gestures.cancel()
 		_start_skill(skill_id, sd, -1.0, strong)
 
+## Botón de mortal pulsado EN MITAD de otro mortal (lleve o no tirabuzón): si va en el mismo
+## sentido, el atleta se agrupa y suma una vuelta (si hay altura la completa; si no, no llega). El
+## tirabuzón se clava en el cuarto de vuelta más cercano mientras está agrupado. Antes, con un
+## tirabuzón en curso, la pulsación se ignoraba y seguía estirado.
+func _air_flip_button(id: String, sec: int) -> bool:
+	var want_pitch := 1 if id in ["back", "double_back"] else (-1 if id == "front" else 0)
+	var same := false
+	if want_pitch != 0:
+		same = tricks.dir.pitch == want_pitch
+	else:
+		same = tricks.dir.roll != 0
+	if not same:
+		return false                          # otro sentido: lo gestiona el flujo normal
+	if velocity.y < 0.0 and time_to_ground() < LAND_FLIP_TIME:
+		land_flip_q = sec                     # ya no cabe otra vuelta: sale al recepcionar
+		land_flip_t = 0.5
+		return true
+	mad_stage = 2
+	mad_hold_t = 0.0
+	# ¿Hay altura (inercia) para otra vuelta agrupado a tope? Si la hay, se suma; si no, se agrupa
+	# igual para terminar limpia la vuelta en curso y caer de pie (no fuerza una vuelta imposible)
+	var ax := "pitch" if want_pitch != 0 else "roll"
+	var extra := 2 if id == "double_back" else 1
+	for k in extra:
+		var left: float = (float(tricks.goal[ax]) + 1.0) * TAU - absf(float(tricks.total[ax]))
+		var need := left / TrickSystem.HUMAN_FLIP_MAX + 0.16
+		if time_to_ground() > need:
+			tricks.request_flip(true)
+	if tricks.dir.twist != 0:
+		twist_lock = true                     # el tirabuzón se clava; el joystick GIRO no manda hasta soltarlo
+	mad_twisted = false
+	return true
+
 ## Ejecuta un patrón reconocido en el joystick dorado (GestureRecognizer) con las mismas
 ## mecánicas que los botones: el jugador solo hace lo que es físicamente posible ahora.
 func _apply_pattern(p: Dictionary) -> void:
@@ -1692,6 +1725,8 @@ func _apply_pattern(p: Dictionary) -> void:
 			# y doble mortal atrás. En el suelo salta con el despegue de ese mortal.
 			var sec := 2 if id == "front" else (-2 if id != "side" else (0 if int(p.get("side", 1)) >= 0 else 4))
 			var d := TouchControls.sector_dir(sec)
+			if state == State.AIR and tricks.active and id in ["front", "back", "side", "double_back"] and _air_flip_button(id, sec):
+				return
 			flick_buffer = d
 			flick_timer = 0.25
 			intent.flick = d
