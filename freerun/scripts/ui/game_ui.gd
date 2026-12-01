@@ -671,6 +671,7 @@ func _build_settings() -> void:
 	_check(right, "Forzar controles táctiles", "force_touch_ui")
 	_check(right, "Mostrar FPS", "show_fps")
 	_check(right, "Cámara lenta al empezar un mortal", "slow_motion")
+	_check(right, "Tiempo más lento al girar tirabuzones", "twist_slowmo")
 	settings_panel.visible = false
 
 func open_settings() -> void:

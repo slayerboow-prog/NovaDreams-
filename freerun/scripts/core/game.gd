@@ -270,8 +270,31 @@ func _tick_slowmo(dt: float) -> void:
 	Engine.time_scale = sc
 	camera.slowmo = (1.0 - sc) / (1.0 - SLOWMO_SCALE)
 
+## Cámara lenta suave al girar: mientras el joystick morado gira un tirabuzón en el aire el tiempo
+## va al 62 % (entra y sale con suavidad), para clavar el 360/540 y decidir cuándo parar.
+const TWIST_SLOW := 0.62
+var twist_slow := 1.0
+
+func _tick_twist_slow(dt: float) -> void:
+	if slowmo_t >= 0.0 or paused or in_menu or player == null:
+		if twist_slow != 1.0:
+			twist_slow = 1.0
+			if slowmo_t < 0.0:
+				Engine.time_scale = 1.0
+		return
+	var want := 1.0
+	if Settings.twist_slowmo and player.state == PlayerController.State.AIR and player.tricks.twist_manual \
+			and router and absf(router.intent.twist) > 0.25 and not player.twist_lock:
+		want = TWIST_SLOW
+	if want == 1.0 and twist_slow == 1.0:
+		return                                   # no toca el tiempo (otros efectos pueden usarlo)
+	var real_dt := dt / maxf(Engine.time_scale, 0.01)
+	twist_slow = move_toward(twist_slow, want, real_dt * (3.0 if want < twist_slow else 5.0))
+	Engine.time_scale = twist_slow
+
 func _process(dt: float) -> void:
 	_tick_slowmo(dt)
+	_tick_twist_slow(dt)
 	if in_menu:
 		_menu_orbit += dt * 0.08
 		camera.yaw = _menu_orbit

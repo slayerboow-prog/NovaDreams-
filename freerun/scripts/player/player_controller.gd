@@ -173,6 +173,7 @@ var roll_on_land := false               # rodar pedido en el aire: al tocar el s
 var super_jump_q := false               # SUPER SALTO (barra de habilidades): el próximo salto, mucho más alto
 const SUPER_JUMP_VY := 3.2
 var super_hold_t := 0.0                 # SUPER SALTO: salto sostenido entero (sin dedo en SALTO)
+var queued_flip_btn := []               # botón de mortal repetido durante la flexión: [id, sector]
 var mad_pre_extra := 0                  # pulsaciones de mortal extra antes de despegar (vueltas más)
 var mad_twisted := false                # tirabuzón hecho con el cuerpo abierto desde la última agrupación
 var one_foot_q := false                  # botón 1 PIE (interruptor): mientras esté activo, todos los mortales caen a un pie
@@ -315,14 +316,38 @@ func _air_gravity_base() -> float:
 	return t.gravity
 
 func time_to_ground() -> float:
-	var gy := sensor.ground_below(global_position)
-	var h := global_position.y - gy
-	if gy == -INF or h > 60.0:
+	# Predictivo: se mira el suelo donde se va a caer (según la velocidad horizontal), no solo el
+	# de debajo; saltando desde un borde (plataforma, azotea) el vuelo dura hasta el suelo de abajo
+	var p := global_position
+	var hv := horizontal_velocity()
+	var gy := _ground_y_at(p)
+	if gy == -INF or p.y - gy > 60.0:
 		return 1.2
+	var tt := _fall_time(p.y - gy)
+	for it in 2:
+		if hv.length() < 0.3:
+			break
+		var g2 := _ground_y_at(p + hv * tt)
+		if g2 == -INF or g2 >= gy - 0.25:
+			break
+		gy = g2
+		tt = _fall_time(p.y - gy)
+	return tt
+
+func _fall_time(h: float) -> float:
 	var vy := velocity.y
 	var g := _air_gravity_base()
 	var disc := vy * vy + 2.0 * g * maxf(h, 0.0)
 	return (vy + sqrt(disc)) / g
+
+## Altura del suelo en un punto (sobre la piscina, la superficie del agua).
+func _ground_y_at(p: Vector3) -> float:
+	var gy := sensor.ground_below(p)
+	for box in water_volumes:
+		var top: float = box.position.y + box.size.y
+		if p.y > top and p.x > box.position.x and p.x < box.end.x and p.z > box.position.z and p.z < box.end.z:
+			gy = maxf(gy, top)
+	return gy
 
 # ---------------------------------------------------------------- bucle
 
@@ -692,6 +717,9 @@ func _takeoff(kind: String) -> void:
 		for i in mad_pre_extra:
 			tricks.request_flip(true)              # pulsado varias veces antes de despegar: doble...
 	mad_pre_extra = 0
+	if not queued_flip_btn.is_empty() and tricks.active and state == State.AIR:
+		_air_flip_button(String(queued_flip_btn[0]), int(queued_flip_btn[1]))
+	queued_flip_btn = []
 	if extra_twist_t > 0.0 and tricks.active:
 		tricks.add_twist_halves(extra_twist_halves, extra_twist_dir)      # aerial twist
 	extra_twist_t = 0.0
@@ -1681,6 +1709,56 @@ func _apply_giro(g: Dictionary) -> void:
 		gestures.cancel()
 		_start_skill(skill_id, sd, -1.0, strong)
 
+## Botón de mortal pulsado EN MITAD de otro mortal (lleve o no tirabuzón): si va en el mismo
+## sentido, el atleta se agrupa y suma una vuelta (si hay altura la completa; si no, no llega). El
+## tirabuzón se clava en el cuarto de vuelta más cercano mientras está agrupado. Antes, con un
+## tirabuzón en curso, la pulsación se ignoraba y seguía estirado.
+const DOUBLE_TAKEOFF_WIN := 0.15        # s tras despegar en los que la 2.ª pulsación aún es "despegue de doble"
+const DOUBLE_TAKEOFF_BOOST := 1.6       # m/s de impulso extra como mucho (solo para el doble desde el suelo)
+
+func _air_flip_button(id: String, sec: int) -> bool:
+	var want_pitch := 1 if id in ["back", "double_back"] else (-1 if id == "front" else 0)
+	var same := false
+	if want_pitch != 0:
+		same = tricks.dir.pitch == want_pitch
+	else:
+		same = tricks.dir.roll != 0
+	if not same:
+		return false                          # otro sentido: lo gestiona el flujo normal
+	if velocity.y < 0.0 and time_to_ground() < LAND_FLIP_TIME:
+		land_flip_q = sec                     # ya no cabe otra vuelta: sale al recepcionar
+		land_flip_t = 0.5
+		return true
+	mad_stage = 2
+	mad_hold_t = 0.0
+	# ¿Hay altura (inercia) para otra vuelta agrupado a tope? Si la hay, se suma; si no, se agrupa
+	# igual para terminar limpia la vuelta en curso y caer de pie (no fuerza una vuelta imposible)
+	var ax := "pitch" if want_pitch != 0 else "roll"
+	var extra := 2 if id == "double_back" else 1
+	for k in extra:
+		var left: float = (float(tricks.goal[ax]) + 1.0) * TAU - absf(float(tricks.total[ax]))
+		var need := left / TrickSystem.HUMAN_FLIP_MAX + 0.1
+		var ttg := time_to_ground()
+		if ttg <= need and air_kind in ["run", "stand"] and tricks.air_time < DOUBLE_TAKEOFF_WIN and velocity.y > 0.0 \
+				and int(tricks.goal[ax]) == 1:
+			# Segunda pulsación justo al despegar = despegue de doble mortal: brazos y piernas
+			# empujan más (salto más alto, como un gimnasta que va a por el doble). Solo da para un
+			# doble desde el suelo; triples y cuádruples necesitan altura (trampolín, boya, muros)
+			var g := _air_gravity_base()
+			var h := global_position.y - sensor.ground_below(global_position)
+			var want_t := need + 0.14          # margen para abrirse y caer limpio
+			var vy_need := (g * want_t * want_t * 0.5 - maxf(h, 0.0)) / maxf(want_t, 0.1)
+			var vy_new := minf(maxf(velocity.y, vy_need), velocity.y + DOUBLE_TAKEOFF_BOOST)
+			if vy_new > velocity.y:
+				velocity.y = vy_new
+				ttg = time_to_ground()
+		if ttg > need:
+			tricks.request_flip(true)
+	if tricks.dir.twist != 0:
+		twist_lock = true                     # el tirabuzón se clava; el joystick GIRO no manda hasta soltarlo
+	mad_twisted = false
+	return true
+
 ## Ejecuta un patrón reconocido en el joystick dorado (GestureRecognizer) con las mismas
 ## mecánicas que los botones: el jugador solo hace lo que es físicamente posible ahora.
 func _apply_pattern(p: Dictionary) -> void:
@@ -1692,6 +1770,12 @@ func _apply_pattern(p: Dictionary) -> void:
 			# y doble mortal atrás. En el suelo salta con el despegue de ese mortal.
 			var sec := 2 if id == "front" else (-2 if id != "side" else (0 if int(p.get("side", 1)) >= 0 else 4))
 			var d := TouchControls.sector_dir(sec)
+			if state == State.AIR and tricks.active and id in ["front", "back", "side", "double_back"] and _air_flip_button(id, sec):
+				return
+			if state == State.GROUND and jump_load > 0.0 and flick_timer > 0.0 and id in ["front", "back", "side"] \
+					and TouchControls.sector_of(flick_buffer) == sec:
+				queued_flip_btn = [id, sec]           # 2.ª pulsación en la flexión: doble al despegar
+				return
 			flick_buffer = d
 			flick_timer = 0.25
 			intent.flick = d
@@ -1966,7 +2050,7 @@ func _try_vault() -> bool:
 	var duration := clampf(maxf(length / maxf(exit_speed, 4.0) * (1.25 if info.mount else 1.0), float(VAULT_MIN_DUR.get(kind, 0.6))), 0.3, 1.2)
 	if kind == "Turn Vault":
 		# Apoyo en dos manos y media vuelta: más lento, el cuerpo queda pegado al obstáculo
-		length = d + depth + 0.45
+		length = d + depth + 0.62           # cae a un paso del muro, mirándolo (las rodillas no lo rozan)
 		exit_speed = 0.2
 		duration = clampf(length / maxf(spd, 3.0) * 1.6, 0.5, 0.8)
 	var y0 := global_position.y

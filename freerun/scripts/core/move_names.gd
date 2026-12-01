@@ -9,6 +9,11 @@ const ES := {
 	"Backflip": "Mortal atrás", "Back Tuck": "Mortal atrás agrupado",
 	"Frontflip": "Mortal adelante", "Front Tuck": "Mortal adelante agrupado",
 	"Double Backflip": "Doble mortal atrás", "Triple Backflip": "Triple mortal atrás",
+	# Triples, cuádruples... (botón de mortal repetido con altura)
+	"Triple Gainer": "Triple mortal atrás en carrera", "Triple Sideflip": "Triple mortal lateral", "Triple Aerial": "Triple rueda sin manos", "Triple Chutada": "Triple chutada", "Triple Arabian": "Triple árabe", "Triple Full": "Triple mortal con doble tirabuzón", "Triple Full In": "Triple mortal con tirabuzón",
+	"Quadruple Backflip": "Cuádruple mortal atrás", "Quadruple Gainer": "Cuádruple mortal atrás en carrera", "Quadruple Front": "Cuádruple mortal adelante", "Quadruple Sideflip": "Cuádruple mortal lateral", "Quadruple Aerial": "Cuádruple rueda sin manos", "Quadruple Chutada": "Cuádruple chutada", "Quadruple Cork": "Cuádruple sacacorchos", "Quadruple Arabian": "Cuádruple árabe", "Quadruple Full": "Cuádruple mortal con doble tirabuzón", "Quadruple Full In": "Cuádruple mortal con tirabuzón",
+	"Quintuple Backflip": "Quíntuple mortal atrás", "Quintuple Gainer": "Quíntuple mortal atrás en carrera", "Quintuple Front": "Quíntuple mortal adelante", "Quintuple Sideflip": "Quíntuple mortal lateral", "Quintuple Aerial": "Quíntuple rueda sin manos", "Quintuple Chutada": "Quíntuple chutada", "Quintuple Cork": "Quíntuple sacacorchos", "Quintuple Arabian": "Quíntuple árabe", "Quintuple Full": "Quíntuple mortal con doble tirabuzón", "Quintuple Full In": "Quíntuple mortal con tirabuzón",
+	"Sextuple Backflip": "Séxtuple mortal atrás", "Sextuple Gainer": "Séxtuple mortal atrás en carrera", "Sextuple Front": "Séxtuple mortal adelante", "Sextuple Sideflip": "Séxtuple mortal lateral", "Sextuple Aerial": "Séxtuple rueda sin manos", "Sextuple Chutada": "Séxtuple chutada", "Sextuple Cork": "Séxtuple sacacorchos", "Sextuple Arabian": "Séxtuple árabe", "Sextuple Full": "Séxtuple mortal con doble tirabuzón", "Sextuple Full In": "Séxtuple mortal con tirabuzón",
 	"Double Front": "Doble mortal adelante", "Triple Front": "Triple mortal adelante",
 	"Back Half": "Mortal atrás con medio giro", "Back Full": "Mortal atrás con tirabuzón",
 	"Back 1.5": "Mortal atrás con tirabuzón y medio", "Double Full": "Mortal con doble tirabuzón",

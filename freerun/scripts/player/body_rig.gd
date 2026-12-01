@@ -270,6 +270,8 @@ func _process(dt: float) -> void:
 		_accel = lerpf(_accel, (spd - _prev_spd) / dt, 1.0 - exp(-8.0 * dt))
 	_prev_spd = spd
 	var target := _base_pose()
+	if not _dry:
+		_nat_t += dt
 	var tilt := Basis()
 	var drop := 0.0
 	var blend_speed := 14.0
@@ -390,6 +392,8 @@ func _process(dt: float) -> void:
 			tilt = _vault_pose(target)
 			drop = _vdrop
 			blend_speed = 20.0
+			if float(player.vault.get("front", 1.0)) < 0.7 and player.vault_progress() < 0.2:
+				blend_speed = 42.0          # pegado al obstáculo: la zancada de carrera se recoge ya (sin rozar la cara)
 		PlayerController.State.WALLRUN:
 			_run_pose(target, maxf(spd, 6.0) * 1.15, dt)
 			var side: float = player.wall.get("side", 1.0)
@@ -511,13 +515,9 @@ func _process(dt: float) -> void:
 	if st == PlayerController.State.VAULT and (lift > 0.0 or depen_offset != Vector3.ZERO) and not _last_ik.is_empty():
 		# Las manos siguen apoyadas en la tapa; si el cuerpo tiene que ir más alto de lo que llegan
 		# los brazos estirados, la mano se suelta (en ese instante el atleta va en el aire)
-		var up := lift + maxf(depen_offset.y, 0.0)
-		var keep := clampf(1.0 - (up - 0.12) / 0.08, 0.0, 1.0)     # ~12 cm de margen: brazo estirado
-		var ik2 := {}
-		for k in _last_ik.keys():
-			ik2[k] = float(_last_ik[k]) * keep
-			if keep < 1.0:
-				contact_w[k] = minf(float(contact_w.get(k, 0.0)), keep)
+		var ik2 := _reachable(_last_ik, _last_targets)
+		for k in ik2.keys():
+			contact_w[k] = float(ik2[k])
 		_solve_contacts({}, 0.0, ik2, _last_targets)
 	if st == PlayerController.State.AIR and grab_w > 0.01:
 		_grab_shins(grab_w)
@@ -584,7 +584,7 @@ func _depenetrate(st: int) -> void:
 			var push := _exit_push(space, p, dirs, st == PlayerController.State.VAULT and total.y < 0.25)
 			if push.length() > best.length():
 				best = push
-				depen_info = "punto %d" % pi
+				depen_info = "punto %d en %s" % [pi, str(p.snapped(Vector3.ONE * 0.01))]
 		if best == Vector3.ZERO:
 			break
 		total += best
@@ -661,7 +661,7 @@ const VAULT_HANDS := {
 	"Lazy Vault": [["hl", 0.25, 0.52, 0.35, -0.15], ["hr", 0.48, 0.74, 0.7, 0.1]],
 	"Step Vault": [["hr", 0.22, 0.55, 0.3, 0.15]],
 	"Thief Vault": [["hr", 0.35, 0.66, 0.2, 0.15]],
-	"Turn Vault": [["hl", 0.25, 0.85, 0.5, -0.2], ["hr", 0.25, 0.85, 0.5, 0.2]],
+	"Turn Vault": [["hl", 0.22, 0.68, 0.5, -0.2], ["hr", 0.22, 0.68, 0.5, 0.2]],
 	"Reverse Vault": [["hl", 0.3, 0.65, 0.45, -0.1]],
 	"Plancha Back": [["hl", 0.14, 0.7, 0.15, -0.17], ["hr", 0.14, 0.7, 0.15, 0.17]],
 	"Plancha Over": [["hl", 0.14, 0.6, 0.15, -0.17], ["hr", 0.14, 0.6, 0.15, 0.17]],
@@ -680,13 +680,30 @@ func _vault_support() -> void:
 	if delta != Vector3.ZERO:
 		pivot.global_position += delta
 		_vault_off += Vector3(delta.x, 0.0, delta.z)
+	elif _vault_off != Vector3.ZERO:
+		# Sin manos apoyadas: el cuerpo vuelve con suavidad a su trayectoria (antes se quedaba
+		# desplazado hacia el apoyo y saltaba de golpe al terminar el vault)
+		var back := _vault_off * (1.0 - exp(-14.0 * get_process_delta_time()))
+		_vault_off -= back
+		pivot.global_position -= back
 	var ik := {}
 	for k in contacts.keys():
 		if float(contacts[k]) > 0.0:
 			ik[k] = contacts[k]
-	_solve_contacts({}, 0.0, ik, targets)
+	_solve_contacts({}, 0.0, _reachable(ik, targets), targets)
 	_last_ik = ik
 	_last_targets = targets
+
+## Una mano solo se apoya si el brazo llega: si el hombro queda más lejos que el brazo estirado,
+## el apoyo se suelta (en ese instante el cuerpo va en el aire), sin manos estiradas en el vacío.
+func _reachable(ik: Dictionary, targets: Dictionary) -> Dictionary:
+	var out := {}
+	for k in ik.keys():
+		var sh := (joints["shoulder_" + String(k).substr(1, 1)] as Node3D).global_position
+		var dist := sh.distance_to(targets[k] as Vector3)
+		var keep := clampf(1.0 - (dist - (ARM_L1 + ARM_L2 + 0.08)) / 0.1, 0.0, 1.0)   # +8 cm: el hombro también sube
+		out[k] = float(ik[k]) * keep
+	return out
 
 ## El cuerpo se apoya en los brazos: desplazamiento para que los hombros queden sobre las manos.
 func _vault_body_shift(c: Array) -> Vector3:
@@ -702,7 +719,8 @@ func _vault_body_shift(c: Array) -> Vector3:
 		sum_w += 1.0
 	if sum_w <= 0.0:
 		return Vector3.ZERO
-	return (delta / sum_w).limit_length(0.7) * body_w
+	delta = delta / sum_w
+	return delta.limit_length(0.7) * body_w
 
 ## Apoyos de manos del vault en el progreso s: [pesos de contacto, puntos, peso del cuerpo].
 func _vault_contacts(s: float) -> Array:
@@ -1510,7 +1528,7 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 		_apply(p, g, 1.0 - open * 0.6)       # la tijera sigue hasta casi aterrizar
 	else:
 		_apply(p, g, gather * (1.0 - open))
-		if kind == "twist" and tr.tuck_amount > 0.01:
+		if kind in ["twist", "cork"] and tr.tuck_amount > 0.01:
 			# Botón de mortal durante un tirabuzón: se agrupa (rodillas al pecho) para ganar
 			# velocidad de mortal; al girar con GIRO vuelve a estirarse
 			var bk: String = {"front": "front", "side": "side"}.get(tr.style, "back")
@@ -1690,6 +1708,10 @@ func _kong_pass(p: Dictionary, w: float) -> void:
 	for k in KONG_PASS.keys():
 		p[k] = (KONG_PASS[k] as Vector3) * w
 
+const KONG_CLOSE_TAKEOFF := {"spine": Vector3(-0.1, 0, 0), "neck": Vector3(0.35, 0, 0),
+	"hip_l": Vector3(-0.28, 0, -0.05), "knee_l": Vector3(-0.35, 0, 0),
+	"hip_r": Vector3(-0.18, 0, 0.05), "knee_r": Vector3(-0.5, 0, 0),
+	"shoulder_l": Vector3(2.3, 0, -0.22), "shoulder_r": Vector3(2.2, 0, 0.2)}
 const KONG_EXIT_LEGS := {"hip_l": Vector3(1.0, 0, -0.06), "hip_r": Vector3(0.9, 0, 0.06),
 	"knee_l": Vector3(-0.9, 0, 0), "knee_r": Vector3(-0.8, 0, 0), "spine": Vector3(-0.35, 0, 0)}
 
@@ -1708,8 +1730,10 @@ var _vdrop := 0.0                          # descenso del cuerpo en el vault (pi
 const NAT_KNEE := [-0.16, -0.24]          # flexión mínima de rodilla (izq, der)
 const NAT_ELBOW := [0.2, 0.28]            # flexión mínima de codo (izq, der)
 
+var _nat_t := 0.0                         # reloj del micro-movimiento (tiempo de juego: reproducible)
+
 func _naturalize(p: Dictionary, st: int) -> void:
-	var t := Time.get_ticks_msec() * 0.001
+	var t := _nat_t
 	var k_l: Vector3 = p.knee_l
 	var k_r: Vector3 = p.knee_r
 	p.knee_l = Vector3(minf(k_l.x, NAT_KNEE[0]), k_l.y, k_l.z)
@@ -1773,7 +1797,7 @@ func _precompute_lift() -> void:
 		"phase": phase, "gy": ground_y, "fb": _force_blend, "mr": _mocap_recent, "lp": last_phase, "lk": last_kind,
 		"pos": player.global_position, "st_t": player.state_time, "dep": depen_offset}
 	var dur: float = maxf(float(player.vault.get("duration", 0.7)), 0.1)
-	var frames := maxi(int(ceil(dur * 30.0)), 4)          # a 30 pasos por segundo: barato en el móvil
+	var frames := clampi(int(ceil(dur * 60.0)), 4, 60)    # mismo paso que el juego (como mucho 60)
 	var dt := dur / float(frames)
 	var ys := PackedFloat32Array()
 	_dry = true
@@ -1825,6 +1849,17 @@ func _finish_lift(raw: PackedFloat32Array) -> void:
 
 ## Despegue pegado al obstáculo: no hay sitio para adelantar la rodilla (chocaría con la cara del
 ## muro); desde cerca se salta con las piernas atrás. Lejos (≥1,3 m), rodilla adelantada completa.
+## Ventana de cruce del obstáculo (0..1): sube un poco antes de que los pies lleguen al borde de
+## delante y baja al pasar el de detrás. Para que las piernas vayan arriba justo mientras cruzan.
+func _cross_w(s: float) -> float:
+	var v: Dictionary = player.vault
+	var length: float = maxf(float(v.get("length", 1.0)), 0.1)
+	var fr: float = float(v.get("front", 0.5))
+	var dp: float = float(v.get("depth", 0.6))
+	var s_in := clampf((fr - 0.15) / length, 0.0, 1.0)
+	var s_out := clampf((fr + dp + 0.15) / length, 0.0, 1.0)
+	return _smooth((s - (s_in - 0.14)) / 0.14) * (1.0 - _smooth((s - s_out) / 0.1))
+
 func _knee_room() -> float:
 	return clampf((float(player.vault.get("front", 1.0)) - 0.45) / 0.85, 0.0, 1.0)
 
@@ -1871,6 +1906,9 @@ func _vault_pose(p: Dictionary) -> Basis:
 			# Pegado al obstáculo: las dos piernas estiradas atrás (la recogida rozaría la cara del muro)
 			_apply(p, {"hip_r": Vector3(-0.06, 0, 0.06), "knee_r": Vector3(-0.28, 0, 0)}, dive * (1.0 - tk) * (1.0 - _knee_room()))
 			_apply(p, KONG_TAKEOFF, (1.0 - _smooth(s / 0.24)) * _knee_room())
+			# Despegue pegado al muro: las dos piernas atrás desde el primer instante (la de delante de
+			# la zancada de carrera rozaría la cara del obstáculo)
+			_apply(p, KONG_CLOSE_TAKEOFF, (1.0 - _smooth(s / 0.3)) * (1.0 - _knee_room()))
 			_apply(p, KONG_EXIT_LEGS, _smooth((s - 0.55) / 0.3) * (1.0 - hold))
 			p.spine.x -= 0.15 * _smooth((s - 0.6) / 0.3)          # sale algo inclinado hacia delante, no echado atrás
 			return Basis(Vector3.RIGHT, -1.05 * maxf(dive, 0.55 * hold * _smooth((s - 0.2) / 0.1)) - 0.22 * _smooth((s - 0.6) / 0.3))
@@ -1982,16 +2020,24 @@ func _vault_pose(p: Dictionary) -> Basis:
 			tilt2 = lerpf(tilt2, 0.0, ext)
 			return Basis(Vector3.RIGHT, tilt2)
 		"Kash Vault":
-			# Kong al principio, dash (piernas delante) al final
-			if s < 0.5:
-				_tuck_pose(p, sin(s * TAU) * 0.9)
-				p.shoulder_l.x = 2.7; p.shoulder_r.x = 2.7
-				return Basis(Vector3.RIGHT, -0.9 * sin(s * TAU))
-			var k2 := sin((s - 0.5) * TAU)
-			p.hip_l.x = 1.5 * k2; p.hip_r.x = 1.4 * k2
-			p.knee_l.x = -0.2; p.knee_r.x = -0.3
-			p.shoulder_l.x = -0.6 * k2; p.shoulder_r.x = -0.6 * k2
-			return Basis(Vector3.RIGHT, 0.5 * k2)
+			# KASH: kong (manos al borde y piernas recogidas bajo el pecho) y, aún encima del
+			# obstáculo, las piernas se lanzan juntas al frente por encima (dash) y las manos empujan
+			# atrás; las piernas nunca cuelgan sobre la caja y bajan al pasar el borde de detrás
+			var cw := _cross_w(s)
+			var pre_k := _smooth(s / 0.22)
+			var pass_k := _smooth((s - 0.18) / 0.16) * (1.0 - _smooth((s - 0.42) / 0.14))
+			var dash := _smooth((s - 0.4) / 0.16) * (1.0 - _smooth((s - _kong_clear_s()) / 0.12))
+			_apply(p, KONG_PLANCHA, pre_k * (1.0 - pass_k) * (1.0 - dash))
+			_apply(p, KONG_PASS, pass_k)
+			_apply(p, {"spine": Vector3(-0.45, 0, 0), "neck": Vector3(0.25, 0, 0),
+				"hip_l": Vector3(1.55, 0, -0.06), "hip_r": Vector3(1.45, 0, 0.06),
+				"knee_l": Vector3(-0.22, 0, 0), "knee_r": Vector3(-0.32, 0, 0),
+				"shoulder_l": Vector3(-0.55, 0, -0.25), "shoulder_r": Vector3(-0.5, 0, 0.25),
+				"elbow_l": Vector3(0.3, 0, 0), "elbow_r": Vector3(0.3, 0, 0)}, dash)
+			_apply(p, KONG_EXIT_LEGS, _smooth((s - _kong_clear_s()) / 0.12))
+			_apply(p, {"hip_l": Vector3(0.9, 0, 0), "hip_r": Vector3(0.85, 0, 0)}, cw * (1.0 - maxf(pass_k, dash)))
+			# Tronco inclinado mientras las piernas pasan bajo el pecho (cadera alta sobre las manos)
+			return Basis(Vector3.RIGHT, -0.95 * pre_k * (1.0 - _smooth((s - 0.42) / 0.18)) + 0.3 * dash)
 		"Reverse Vault":
 			# Giro completo de espaldas sobre el obstáculo, apoyando una mano
 			p.hip_l.x = 1.0 * arc; p.hip_r.x = 0.8 * arc
@@ -2011,16 +2057,22 @@ func _vault_pose(p: Dictionary) -> Basis:
 			p.spine.x = 0.2 * arc
 			return Basis(Vector3.UP, 0.45 * arc) * Basis(Vector3.RIGHT, 0.32 * arc)
 		"Turn Vault":
-			# Dos manos sobre el obstáculo, cadera arriba y piernas recogidas a un lado mientras el
-			# cuerpo gira media vuelta; cae mirando al obstáculo
-			arc = clampf(sin(s * PI) * 1.7, 0.0, 1.0)
+			# TURN VAULT: dos manos sobre el obstáculo, la cadera sube y las piernas van recogidas a un
+			# lado (por encima de la tapa) mientras el cuerpo gira media vuelta; las piernas solo
+			# bajan pasado el borde, y al final quedan bajo el cuerpo (sin meterse en la pared)
+			var cw2 := _cross_w(s)
 			var turn := _ease_in_out(clampf((s - 0.15) / 0.7, 0.0, 1.0))
+			var up_t := maxf(clampf(sin(s * PI) * 1.7, 0.0, 1.0), cw2)
 			p.shoulder_l.x = 1.25; p.shoulder_r.x = 1.25
-			p.elbow_l.x = 0.15; p.elbow_r.x = 0.15
-			p.hip_l.x = 1.3 * arc; p.hip_r.x = 1.15 * arc
-			p.knee_l.x = -1.5 * arc; p.knee_r.x = -1.3 * arc
-			p.spine.x = -0.35 * arc
-			return Basis(Vector3.UP, PI * turn) * Basis(Vector3.RIGHT, -0.55 * arc) * Basis(Vector3.BACK, 0.35 * arc)
+			p.elbow_l.x = 0.25; p.elbow_r.x = 0.25
+			p.hip_l.x = 1.55 * up_t; p.hip_r.x = 1.4 * up_t
+			p.hip_l.z = -0.15 * up_t; p.hip_r.z = -0.05 * up_t
+			p.knee_l.x = -1.9 * up_t; p.knee_r.x = -1.75 * up_t
+			p.spine.x = -0.4 * up_t
+			var end_t := _smooth((s - 0.82) / 0.18)
+			_apply(p, {"hip_l": Vector3(0.12, 0, 0), "hip_r": Vector3(0.08, 0, 0), "knee_l": Vector3(-0.35, 0, 0),
+				"knee_r": Vector3(-0.3, 0, 0), "spine": Vector3(0.1, 0, 0)}, end_t * (1.0 - cw2))
+			return Basis(Vector3.UP, PI * turn) * Basis(Vector3.RIGHT, -0.55 * up_t) * Basis(Vector3.BACK, 0.35 * up_t)
 		"Dash Vault":
 			p.hip_l.x = 1.5 * arc; p.hip_r.x = 1.4 * arc
 			p.knee_l.x = -0.2; p.knee_r.x = -0.3
@@ -2033,10 +2085,15 @@ func _vault_pose(p: Dictionary) -> Basis:
 			p.spine.x = -0.35 * arc
 			return Basis()
 		_:
-			# Speed / Lazy vault: cuerpo de lado, mano de apoyo abajo, piernas por encima
-			p.hip_l.x = 1.3 * arc; p.hip_r.x = 1.1 * arc
-			p.knee_l.x = -0.35 * arc; p.knee_r.x = -0.6 * arc
+			# Speed / Lazy vault: cuerpo de lado, mano de apoyo abajo y las piernas juntas casi
+			# estiradas por encima del obstáculo mientras lo cruzan (se elevan antes de llegar al
+			# borde y solo bajan al pasarlo)
+			var cw3 := _cross_w(s)
+			arc = maxf(clampf(sin(s * PI) * 1.4, 0.0, 1.0), cw3)
+			p.hip_l.x = 1.45 * arc; p.hip_r.x = 1.3 * arc
+			p.knee_l.x = -0.3 * arc; p.knee_r.x = -0.55 * arc
 			p.shoulder_l.z = -0.2 * arc; p.shoulder_r.z = 1.4 * arc
 			p.shoulder_l.x = 0.4 * arc
+			p.spine.x = -0.25 * arc
 			var roll := 0.85 if kind == "Speed Vault" else 1.05
 			return Basis(Vector3.BACK, roll * arc) * Basis(Vector3.UP, (0.5 if kind == "Lazy Vault" else 0.2) * arc)

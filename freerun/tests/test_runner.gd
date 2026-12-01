@@ -25,6 +25,7 @@ func _ready() -> void:
 	game.router.scripted = _drive
 	Settings.trick_controls = 0             # las pruebas de doble joystick lo necesitan; la botonera se prueba aparte
 	Settings.slow_motion = false            # la cámara lenta se prueba aparte (cambia el tiempo de física)
+	Settings.twist_slowmo = false
 	player.move_performed.connect(func(n, _q, _i): moves.append(n))
 	player.landed.connect(func(r): landings.append(r))
 	player.bailed.connect(func(r): bails.append(r))
@@ -135,6 +136,8 @@ func _run_all() -> void:
 	await t_air_giro_double()
 	await t_dive()
 	await t_no_clipping()
+	await t_air_flip_button()
+	await t_multi_flips()
 	await t_one_foot_chain()
 	await t_perfect_bonus()
 	await t_kong_gainer_plancha()
@@ -4212,3 +4215,108 @@ func t_no_clipping() -> void:
 		_clip_check = Callable()
 		check("Sin atravesar objetos: %s (%s, %d fotogramas revisados)" % [cs[0], str(moves), st.n],
 			st.hits.is_empty() and st.n > 30 and not moves.is_empty(), str(st.hits))
+
+
+## Botón de mortal en mitad de otro mortal (con o sin tirabuzón): se agrupa y suma la vuelta; el
+## tirabuzón se clava. Y el tiempo algo más lento mientras se gira con el joystick morado.
+func t_air_flip_button() -> void:
+	var old := Settings.trick_controls
+	Settings.trick_controls = 5
+	# Desde el suelo (poca altura): se agrupa y termina limpia la vuelta en curso, cae de pie.
+	# Desde el trampolín de 3 m (altura de sobra): se agrupa y suma la vuelta.
+	for cs in [[true, false], [false, false], [true, true], [false, true]]:
+		var with_twist: bool = cs[0]
+		var high: bool = cs[1]
+		if high:
+			await place(Vector3(26.6, 10.1, 10.6), Vector3.BACK)      # plataforma de 10 m
+		else:
+			await place(Vector3(-35, 0.1, 30), Vector3.FORWARD)
+		var st := {"step": 0, "tuck": 0.0, "goal0": 0, "goal1": 0, "tw_rate": 99.0}
+		await run(func(i, f):
+			if high and st.step == 0:
+				i.move = Vector2(0, 0.6)
+			if st.step == 0 and f > 3 and (not high or (player.state == PlayerController.State.AIR and player.global_position.y < 9.9)):
+				# Con altura: el mortal empieza ya cayendo desde el borde del trampolín
+				i.pattern = {"id": ("back" if high else "chutada") if with_twist else "back", "ok": true, "kind": "pattern", "side": 1}
+				st.step = 1
+			elif st.step == 1 and player.state == PlayerController.State.AIR and player.tricks.air_time > (0.06 if (high or with_twist) else 0.3):
+				# (sin altura y sin tirabuzón se pulsa ya en el aire: justo al despegar sería un doble)
+				if with_twist and player.tricks.air_time < 0.24:
+					i.twist = 1.0; i.twist_held = true
+				else:
+					st.goal0 = int(player.tricks.goal.get("pitch", 1))
+					i.pattern = {"id": "back", "ok": true, "kind": "pattern", "side": 1}
+					st.step = 2
+			elif st.step == 2 and player.state == PlayerController.State.AIR:
+				st.goal1 = maxi(st.goal1, int(player.tricks.goal.get("pitch", 1)))
+				st.tuck = maxf(st.tuck, player.tricks.tuck_amount)
+				if player.tricks.air_time > 0.4:
+					st.tw_rate = minf(st.tw_rate, absf(float(player.tricks.rate.twist))), 260,
+			func(): return st.step == 2 and player.state in [PlayerController.State.GROUND, PlayerController.State.SWIM] and _f > 20)
+		var nm := " mortal con tirabuzón" if with_twist else " backflip"
+		if high:
+			check("Botón BACKFLIP en mitad de un%s con altura: se agrupa (%.2f) y suma la vuelta (%d -> %d)%s" % [nm, st.tuck, st.goal0, st.goal1, " y el tirabuzón se clava" if with_twist else ""],
+				st.tuck > 0.8 and st.goal1 > st.goal0 and (not with_twist or st.tw_rate < 0.5), str(moves))
+		else:
+			var q: String = landings[-1].quality if not landings.is_empty() else "-"
+			check("Botón BACKFLIP en mitad de un%s sin altura: se agrupa (%.2f) y cae de pie (%s) sin forzar otra vuelta" % [nm, st.tuck, q],
+				st.tuck > 0.8 and q in ["perfect", "clean", "sloppy"] and st.goal1 == st.goal0, str(moves))
+	Settings.trick_controls = old
+	# Tiempo más lento mientras se gira con el morado (y vuelve a la normalidad al soltar)
+	Settings.twist_slowmo = true
+	await place(Vector3(-35, 0.1, 30), Vector3.FORWARD)
+	var ts := {"step": 0, "min": 1.0, "after": 0.0}
+	await run(func(i, f):
+		if ts.step == 0 and f > 3:
+			i.jump_pressed = true
+			ts.step = 1
+		elif ts.step == 1 and player.state == PlayerController.State.AIR:
+			if player.tricks.air_time < 0.35:
+				i.twist = 1.0; i.twist_held = true
+				ts.min = minf(ts.min, Engine.time_scale)
+			else:
+				ts.step = 2
+		elif ts.step == 2:
+			ts.after = Engine.time_scale, 240,
+		func(): return ts.step == 2 and player.state == PlayerController.State.GROUND and _f > 30)
+	await frames(30)
+	Settings.twist_slowmo = false
+	var after_land := Engine.time_scale
+	Engine.time_scale = 1.0
+	check("Girando con el morado el tiempo va más lento (%.2f) y vuelve a la normalidad (%.2f)" % [ts.min, after_land],
+		ts.min < 0.8 and after_land > 0.98, "")
+
+
+## Dobles, triples y cuádruples a base de pulsar el botón de mortal: desde el suelo sale el doble
+## (despegue de doble); con altura (trampolín de 6 m, plataforma de 10 m) triples y cuádruples.
+func t_multi_flips() -> void:
+	var old := Settings.trick_controls
+	Settings.trick_controls = 5
+	var cases := [
+		["back", 2, "suelo", Vector3(-35, 0.1, 30), Vector3.FORWARD, 0.0, [-1.0, 0.0], "Double Backflip"],
+		["front", 2, "suelo", Vector3(-35, 0.1, 30), Vector3.FORWARD, 0.0, [-1.0, 0.0], "Double Front"],
+		["back", 3, "trampolín de 6 m", Vector3(17, 6.1, 11.4), Vector3.FORWARD, -0.6, [-1.0, 0.0, 0.05], "Triple Backflip"],
+		["back", 3, "plataforma de 10 m", Vector3(26.6, 10.1, 11.2), Vector3.FORWARD, -0.6, [-1.0, 0.0, 0.05], "Triple Backflip"],
+		["back", 4, "plataforma de 10 m", Vector3(26.6, 10.1, 11.2), Vector3.FORWARD, -0.6, [-1.0, 0.0, 0.05, 0.1], "Quadruple Backflip"],
+		["front", 4, "plataforma de 10 m", Vector3(26.6, 10.1, 10.2), Vector3.BACK, 0.6, [-1.0, 0.0, 0.05, 0.1], "Quadruple Front"],
+	]
+	for cs in cases:
+		await place(cs[3], cs[4])
+		var presses: Array = cs[6]
+		var st := {"n": 0, "pitch": 0.0}
+		await run(func(i, f):
+			i.move = Vector2(0, cs[5])
+			if st.n < presses.size() and f > 3:
+				var at := player.tricks.air_time if player.state == PlayerController.State.AIR else -1.0
+				var p: float = presses[st.n]
+				if (p < 0.0 and st.n == 0) or (p >= 0.0 and at >= p):
+					i.pattern = {"id": cs[0], "ok": true, "kind": "pattern", "side": 1}
+					st.n += 1
+			if player.state == PlayerController.State.AIR:
+				st.pitch = maxf(st.pitch, absf(float(player.tricks.total.pitch))), 400,
+			func(): return st.n >= presses.size() and player.state in [PlayerController.State.GROUND, PlayerController.State.SWIM, PlayerController.State.CRASH] and _f > 10)
+		var turns: float = st.pitch / TAU
+		var ok_land: bool = player.state == PlayerController.State.SWIM or (not landings.is_empty() and landings[-1].quality in ["perfect", "clean"])
+		check("%s x%d desde %s: %.2f vueltas = %s (%s)" % [String(cs[0]).to_upper(), cs[1], cs[2], turns, cs[7], str(moves)],
+			turns > float(cs[1]) - 0.05 and cs[7] in moves and ok_land, str(landings.map(func(l): return l.quality)))
+	Settings.trick_controls = old
