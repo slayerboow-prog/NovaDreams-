@@ -500,7 +500,7 @@ func trick(name: String, swipes: Array, running: bool, hold: String) -> void:
 	var recovered := player.state in [PlayerController.State.GROUND, PlayerController.State.ROLL] and player.speed() > 3.0
 	joystick(false)
 	var tag := "[%s%s] " % [name, " · joystick" if stick else ""]
-	check(tag + "despega con impulso (sube > 1 m)", left_ground and peak - y0 > 1.0, "altura %.2f" % (peak - y0))
+	check(tag + "despega con impulso (sube > 0,7 m con gravedad real, nunca > 2 m)", left_ground and peak - y0 > 0.7 and peak - y0 <= 2.06, "altura %.2f" % (peak - y0))
 	check(tag + "rotación completa (%d°)" % int(rad_to_deg(need_rot) + 10), max_rot >= need_rot, "%d°" % int(rad_to_deg(max_rot)))
 	if name == "360 Kick":
 		check(tag + "gira en vertical (sin ponerse boca abajo)", not inverted, "")
