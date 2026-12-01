@@ -369,7 +369,7 @@ func _rot_center() -> Vector2:
 	if salto_pages_enabled():
 		# Modo gestos: el morado pegado al dorado, a su izquierda y algo más arriba
 		# Modo gestos: el morado junto al joystick de movimiento, a su derecha
-		return Vector2(_mirror(451.0 * s), size.y - 284.0 * s)
+		return Vector2(_mirror(430.0 * s), size.y - 236.0 * s)
 	if ring_enabled():
 		# Justo a la izquierda del arco de botones (sin invadir el joystick de movimiento)
 		var off := (RING_R + RING_BTN_R * 1.06 + 112.0 * 1.08 + 14.0) * s
@@ -380,8 +380,11 @@ func _rot_center() -> Vector2:
 
 func _rot_radius() -> float:
 	if salto_pages_enabled():
-		return 115.0 * _s()
+		return GIRO_R * _s()
 	return (112.0 if ring_enabled() else ROT_R) * _s()
+
+## Modo gestos: joystick morado compacto (solo tirabuzones).
+const GIRO_R := 74.0
 
 ## Recorrido del joystick derecho hasta la inclinación máxima (configurable con la sensibilidad).
 func _rot_travel() -> float:
@@ -716,14 +719,9 @@ func _on_touch(e: InputEventScreenTouch) -> void:
 		elif p.distance_to(_jump_center()) < hr.jump:
 			role = "jump"
 			if salto_pages_enabled():
-				# Modo gestos: se dibuja el trazo y se reconoce al soltar (tocar = salto)
-				info["path"] = [p]
-				info["moved_t"] = _time
-				if not _await_tap.is_empty() and _time - float(_await_tap.t) < PRECISION_WAIT:
-					var pr: Dictionary = GestureRecognizer._result("precision", "pattern", 1.0, {}, {})
-					_await_tap = {}
-					info["committed"] = true
-					_salto_execute(pr, info)
+				# Modo gestos: SALTO es solo saltar (sin gestos dibujados); sale al soltar y
+				# mantenerlo pulsado carga el impulso
+				pass
 			else:
 				_pending.jump_pressed = true
 				info["jumped"] = true
@@ -797,10 +795,8 @@ func _on_touch(e: InputEventScreenTouch) -> void:
 			if not f.get("turned", false):
 				ring_turn(1)                      # tocar CAMBIAR = siguiente página
 		elif f.role == "jump" and salto_pages_enabled():
-			if not f.get("committed", false):
-				(f.path as Array).append(p)
-				_salto_execute(GestureRecognizer.recognize_salto(PackedVector2Array(f.path), _jump_radius(), _salto_opts()), f)
-			_add_trail(f.path, Neon.GOLD)
+			# Sin gestos: tocar (o arrastrar) SALTO es siempre un salto
+			_salto_execute({"id": "tap", "kind": "tap", "ok": true}, f)
 		elif f.role == "twist":
 			_rot_vec = Vector2.ZERO
 			if not f.get("committed", false):
@@ -848,10 +844,7 @@ func _on_drag(e: InputEventScreenDrag) -> void:
 			_joy_vec = joy_shape(Vector2(d.x, -d.y) / r)
 		"jump":
 			if salto_pages_enabled():
-				var path: Array = f.path
-				if e.position.distance_to(path[path.size() - 1]) > 1.5:
-					path.append(e.position)
-					f.moved_t = _time
+				pass                                  # sin gestos: arrastrar el dedo no hace nada
 			elif gestures_enabled():
 				_swipe(f, e.position)
 			elif ring_enabled():
@@ -1115,7 +1108,7 @@ func _twist_release(f: Dictionary, p: Vector2) -> void:
 		# (arriba = rondada, abajo = flic-flac) queda pedido para cuando toque el suelo
 		# Se mira la dirección general del trazo (el pulgar no traza recto): basta con que sea
 		# claramente más vertical que horizontal (hasta ~40° de inclinación)
-		var ra := air_giro(f.path, _rot_radius())
+		var ra := {} if salto_pages_enabled() else air_giro(f.path, _rot_radius())
 		if not ra.is_empty():
 			_pending.giro = ra
 			_flash["twist_ok"] = 0.4
@@ -1123,6 +1116,10 @@ func _twist_release(f: Dictionary, p: Vector2) -> void:
 		return
 	var res := GestureRecognizer.recognize_giro(PackedVector2Array(f.path), _rot_radius())
 	var id := String(res.get("id", ""))
+	if salto_pages_enabled() and id != "twist":
+		# Modo gestos: el morado solo hace tirabuzones (rondada, flic-flac, rueda y dive kong
+		# tienen su botón en la barra)
+		return
 	if id in GIRO_DISABLED:
 		_toast("%s: desactivado por ahora" % res.get("name", id), Color(1, 0.75, 0.4), "purple")
 		return
@@ -1253,11 +1250,11 @@ const TRAIN := [
 	["cat_leap", "CAT LEAP", "gold", "Un círculo solo (pared delante)"],
 	["precision", "SALTO DE PRECISIÓN", "gold", "Línea corta hacia arriba y un toque"],
 ]
-## Gestos que se practican: en modo gestos, solo los que no tienen botón propio.
+## Gestos que se practican (en modo gestos ya no hay gestos dibujados: ninguno).
 func train_items() -> Array:
 	if Settings.trick_controls != 5:
 		return TRAIN
-	return TRAIN.filter(func(x): return not GestureRecognizer.BUTTON_OWNED.has(String(x[0])))
+	return []
 
 var training := false
 var train_i := 0
@@ -1265,6 +1262,12 @@ var train_done := {}
 var train_last := {}                     # {"ok": bool, "text": String, "t": tiempo}
 
 func toggle_training(on := not training) -> void:
+	if on and Settings.trick_controls == 5:
+		# Modo gestos sin gestos: no hay nada que dibujar, cada truco tiene su botón
+		training = false
+		_toast("Sin gestos: cada truco va en su botón · tirabuzones con el morado", Color(1, 0.75, 0.4), "gold")
+		queue_redraw()
+		return
 	training = on
 	train_last = {}
 	queue_redraw()
@@ -1722,7 +1725,11 @@ func _draw_menu_row(font: Font, s: float) -> void:
 const SKILL_BAR := [["DIVE ROLL", "roll", "", "dive_roll"], ["KONG", "pattern", "kong", "kong"],
 	["DOUBLE KONG", "pattern", "double_kong", "kong"], ["PASAVALLAS", "pattern", "speed", "speed"],
 	["KASH", "pattern", "kash", "kash"], ["WALL RUN", "pattern", "wall_run", "wall_run"],
-	["CAT LEAP", "pattern", "cat_leap", "wall_flip"], ["PRECISIÓN", "pattern", "precision", "precision"]]
+	["CAT LEAP", "pattern", "cat_leap", "wall_flip"], ["PRECISIÓN", "pattern", "precision", "precision"],
+	["RONDADA", "skill", "roundoff", "roundoff"], ["FLIC-FLAC", "skill", "bhs", "bhs"],
+	["RUEDA", "skill", "cartwheel", "cartwheel"], ["DIVE KONG", "giro", "dive_kong", "kong"],
+	["THIEF", "pattern", "thief", "vault"], ["TURN VAULT", "pattern", "turn", "vault"],
+	["REVERSO", "pattern", "reverse", "speed"]]
 const SKILL_W := 96.0
 const SKILL_H := 74.0
 const SKILL_ARROW := 44.0
@@ -1787,10 +1794,20 @@ func _skill_bar_press(i: int) -> void:
 		"free":
 			_toast("Hueco libre: aquí irá un movimiento nuevo", Color(1, 0.75, 0.4), "gold")
 		"skill":
+			const AIR_Q := {"roundoff": "rondada", "bhs": "flicflac", "cartwheel": "rueda"}
+			if air_mode and AIR_Q.has(String(b[2])):
+				# Pulsado en el aire (p. ej. durante un frontflip): sale en cuanto toca el suelo
+				_pending.giro = GestureRecognizer._giro_result(AIR_Q[String(b[2])], -1 if _joy_vec.x < -0.3 else 1, {"air": true})
+				_toast("%s…" % nm, Neon.PURPLE, "gold")
+				return
 			if air_mode:
 				_toast("%s: solo en el suelo" % nm, bad, "gold")
 				return
 			_pending.skill = String(b[2])
+			_recognized({"id": String(b[2]), "name": nm, "kind": "skill"}, "gold")
+		"giro":
+			# Movimiento que antes salía del morado (dive kong): ahora es su botón
+			_pending.giro = GestureRecognizer._giro_result(String(b[2]), 1, {})
 			_recognized({"id": String(b[2]), "name": nm, "kind": "skill"}, "gold")
 		"kick":
 			if not air_mode:
@@ -1980,9 +1997,8 @@ func _draw_ring_hint(font: Font, s: float) -> void:
 	var hc := Vector2(size.x * 0.5, size.y * 0.16)
 	var ha := clampf(1.0 - (_hint_time - 7.0) / 2.0, 0.0, 1.0)
 	if salto_pages_enabled():
-		_label(font, hc, "Dorado: toca = SALTO · línea recta hacia una flecha (o su botón) = ese truco · dibuja parkour = vault, kong, muros...", 20 * s, Color(1, 1, 1, ha))
-		_label(font, hc + Vector2(0, 34 * s), "Morado: rondada, flic-flac, rueda · en el aire, inclinar = tirabuzón · barra de abajo: un movimiento por botón (‹ › más)", 20 * s, Color(1, 1, 1, ha))
-		_label(font, hc + Vector2(0, 68 * s), "Todos los patrones, con dibujo de ejemplo: botón PARKOUR", 20 * s, Color(1, 1, 1, ha * 0.9))
+		_label(font, hc, "SALTO: toca = salto · botones de alrededor y barra de abajo: un truco por botón (‹ › más)", 20 * s, Color(1, 1, 1, ha))
+		_label(font, hc + Vector2(0, 34 * s), "Morado: tirabuzones (inclinar en el aire, círculos)", 20 * s, Color(1, 1, 1, ha))
 		return
 	_label(font, hc, "Dibuja una dirección desde SALTO: cada página (botón dorado junto a SALTO) tiene 8 movimientos", 22 * s, Color(1, 1, 1, ha))
 	_label(font, hc + Vector2(0, 34 * s), "GIRO en el suelo: arriba rondada · abajo flic-flac · lado rueda · semicírculo desde arriba macaco", 22 * s, Color(1, 1, 1, ha))
@@ -2080,9 +2096,10 @@ func _draw_rot_stick(font: Font, s: float, a: float, white: Color, dark: Color, 
 	if not finger.is_empty() and finger.role == "twist":
 		knob = base + (finger.pos - base).limit_length(rr * 0.6)
 	if neon:
-		Neon.button(self, knob, 50.0 * s, Neon.PURPLE, not finger.is_empty() or _flash.has("kick"), al)
-		Neon.icon(self, "spin", knob + Vector2(0, -12 * s), 15 * s, Color(1, 1, 1, al))
-		_label(font, knob + Vector2(0, 20 * s), "GIRO", 15 * s, Color(1, 1, 1, al))
+		var kr := minf(50.0 * s, rr * 0.48)
+		Neon.button(self, knob, kr, Neon.PURPLE, not finger.is_empty() or _flash.has("kick"), al)
+		Neon.icon(self, "spin", knob + Vector2(0, -kr * 0.24), kr * 0.3, Color(1, 1, 1, al))
+		_label(font, knob + Vector2(0, kr * 0.4), "GIRO", kr * 0.3, Color(1, 1, 1, al))
 	else:
 		draw_circle(knob, 50.0 * s, Color(1, 1, 1, a * (0.95 if not finger.is_empty() else 0.5)) if not _flash.has("kick") else accent)
 		_label(font, knob, "GIRO", 17 * s, Color(0.1, 0.12, 0.15, 0.9))
@@ -2104,11 +2121,9 @@ func _draw_twist_zones(font: Font, s: float, o: Vector2, al: float) -> void:
 
 ## Modo gestos: bocadillo encima del GIRO y estelas de giro a su alrededor (como en el diseño).
 func _draw_giro_bubble(font: Font, s: float, base: Vector2, rr: float, al: float) -> void:
-	for k in 2:
-		var off := rr * (1.1 + 0.07 * k)
-		draw_arc(base, off, deg_to_rad(-20), deg_to_rad(40), 16, Color(Neon.PURPLE.lightened(0.3), (0.55 - 0.2 * k) * al), rr * 0.035, true)
-		draw_arc(base, off, deg_to_rad(160), deg_to_rad(220), 16, Color(Neon.PURPLE.lightened(0.3), (0.55 - 0.2 * k) * al), rr * 0.035, true)
-		draw_arc(base, off, deg_to_rad(60), deg_to_rad(100), 12, Color(1, 1, 1, (0.45 - 0.15 * k) * al), rr * 0.03, true)
+	# Compacto: solo una etiqueta pequeña encima (el joystick ocupa lo mínimo)
+	_pill(font, base + Vector2(0, -rr - 13.0 * s), "TIRABUZONES", 11 * s, Neon.PURPLE, al)
+	return
 	var bw := 226.0 * s
 	var bh := 52.0 * s
 	var bc := base + Vector2(30.0 * s, -rr - bh * 0.5 - 22.0 * s)
