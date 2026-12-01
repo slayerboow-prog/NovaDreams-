@@ -55,6 +55,10 @@ const COL_CAP := Color(0.95, 0.95, 0.92)
 
 ## Capturas de movimiento reales (CMU) que sustituyen a la animación hecha a mano.
 const MOCAP_FLIPS := {"back": "res://assets/mocap/backflip.json"}
+## Salto corriendo de captura real (CMU 127_25, tools/mocap/make_jumps.py): la forma del cuerpo
+## sigue el progreso real del vuelo (tiempo en el aire / tiempo total), sirva para la altura que sea
+const MOCAP_RUN_JUMP := "res://assets/mocap/run_jump.json"
+var run_jump_clip: MocapClip
 const MOCAP_PREP := 30.0                  # fotogramas de la captura que dura la flexión antes de despegar
 var mocap := {}                           # tipo de mortal -> MocapClip
 var mocap_active := ""                    # clip que manda en la pose este fotograma
@@ -73,6 +77,7 @@ func setup(p: PlayerController) -> void:
 		if c:
 			mocap[k] = c
 	_load_locomotion()
+	run_jump_clip = MocapClip.load_clip(MOCAP_RUN_JUMP)
 	# El muñeco se anima en cada fotograma (_process): sin interpolación física, para que las piezas
 	# rígidas (cabeza, manos, zapatillas) y la piel se dibujen en la misma pose. Con interpolación
 	# las piezas iban un paso por detrás de la piel y en movimientos rápidos se separaban.
@@ -1056,6 +1061,9 @@ func _air_pose(p: Dictionary) -> void:
 	if player.air_kind == "vault":
 		_vault_exit_air(p)
 		return
+	if player.air_kind == "run" and run_jump_clip:
+		_run_jump_mocap(p, tr)
+		return
 	var vy := player.velocity.y
 	var rising := clampf(vy / 8.0, -1.0, 1.0)
 	# Despegue sin truco: extensión explosiva y brazos arriba; después piernas preparadas.
@@ -1076,6 +1084,24 @@ func _air_pose(p: Dictionary) -> void:
 	var ttg := player.time_to_ground()
 	if vy < 0.0 and ttg < 0.25:
 		_apply(p, RECEPTION, clampf(1.0 - ttg / 0.25, 0.0, 1.0) * 0.8)
+
+## Salto corriendo sin truco con la captura real: impulso de una pierna, rodilla libre arriba,
+## brazos que equilibran y piernas que se adelantan para recibir. El fotograma sale del progreso
+## del vuelo, así un salto corto o una caída desde un tejado usan la misma forma natural.
+func _run_jump_mocap(p: Dictionary, tr: TrickSystem) -> void:
+	var c := run_jump_clip
+	var ttg := player.time_to_ground()
+	var prog := clampf(tr.air_time / maxf(tr.air_time + ttg, 0.05), 0.0, 1.0)
+	var f := lerpf(float(c.takeoff), float(c.land), prog)
+	var mp := c.pose_at(f)
+	for k in mp.keys():
+		if p.has(k):
+			p[k] = mp[k]
+	if player.velocity.y < 0.0 and ttg < 0.12:
+		_apply(p, RECEPTION, _smooth(1.0 - ttg / 0.12) * 0.6)
+	mocap_active = "run_jump"
+	_force_blend = 20.0
+	last_phase = "vuelo"
 
 ## Saliendo de un vault (kong, pasavallas...): las piernas siguen por delante buscando el suelo,
 ## el tronco algo adelantado y los brazos al frente para equilibrar; cerca del suelo se preparan

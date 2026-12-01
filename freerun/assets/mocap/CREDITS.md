@@ -9,3 +9,8 @@ Convertido al esqueleto del juego con `tools/mocap/cmu_to_clip.py`.
 Lab Motion Capture Database (http://mocap.cs.cmu.edu). The data used in this project was obtained from
 mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. Uso libre, también en
 productos comerciales. Generado con `tools/mocap/make_locomotion.py`.
+
+`run_jump.json`: carrera, salto por encima de un obstáculo y recepción (sujeto 127, toma 25) del CMU
+Graphics Lab Motion Capture Database (http://mocap.cs.cmu.edu). The data used in this project was
+obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. Uso libre,
+también en productos comerciales. Generado con `tools/mocap/make_jumps.py`.
