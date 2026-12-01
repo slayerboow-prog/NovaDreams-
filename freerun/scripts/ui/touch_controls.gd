@@ -369,7 +369,7 @@ func _rot_center() -> Vector2:
 	if salto_pages_enabled():
 		# Modo gestos: el morado pegado al dorado, a su izquierda y algo más arriba
 		# Modo gestos: el morado junto al joystick de movimiento, a su derecha
-		return Vector2(_mirror(430.0 * s), size.y - 236.0 * s)
+		return Vector2(_mirror(430.0 * s), size.y - 268.0 * s)
 	if ring_enabled():
 		# Justo a la izquierda del arco de botones (sin invadir el joystick de movimiento)
 		var off := (RING_R + RING_BTN_R * 1.06 + 112.0 * 1.08 + 14.0) * s
