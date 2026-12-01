@@ -137,6 +137,7 @@ func _run_all() -> void:
 	await t_dive()
 	await t_no_clipping()
 	await t_air_flip_button()
+	await t_multi_flips()
 	await t_one_foot_chain()
 	await t_perfect_bonus()
 	await t_kong_gainer_plancha()
@@ -4227,18 +4228,19 @@ func t_air_flip_button() -> void:
 		var with_twist: bool = cs[0]
 		var high: bool = cs[1]
 		if high:
-			await place(Vector3(17, 6.1, 10.6), Vector3.BACK)         # trampolín de 6 m
+			await place(Vector3(26.6, 10.1, 10.6), Vector3.BACK)      # plataforma de 10 m
 		else:
 			await place(Vector3(-35, 0.1, 30), Vector3.FORWARD)
 		var st := {"step": 0, "tuck": 0.0, "goal0": 0, "goal1": 0, "tw_rate": 99.0}
 		await run(func(i, f):
 			if high and st.step == 0:
 				i.move = Vector2(0, 0.6)
-			if st.step == 0 and f > 3 and (not high or (player.state == PlayerController.State.AIR and player.global_position.y < 5.9)):
+			if st.step == 0 and f > 3 and (not high or (player.state == PlayerController.State.AIR and player.global_position.y < 9.9)):
 				# Con altura: el mortal empieza ya cayendo desde el borde del trampolín
 				i.pattern = {"id": ("back" if high else "chutada") if with_twist else "back", "ok": true, "kind": "pattern", "side": 1}
 				st.step = 1
-			elif st.step == 1 and player.state == PlayerController.State.AIR and player.tricks.air_time > 0.06:
+			elif st.step == 1 and player.state == PlayerController.State.AIR and player.tricks.air_time > (0.06 if (high or with_twist) else 0.3):
+				# (sin altura y sin tirabuzón se pulsa ya en el aire: justo al despegar sería un doble)
 				if with_twist and player.tricks.air_time < 0.24:
 					i.twist = 1.0; i.twist_held = true
 				else:
@@ -4283,3 +4285,38 @@ func t_air_flip_button() -> void:
 	Engine.time_scale = 1.0
 	check("Girando con el morado el tiempo va más lento (%.2f) y vuelve a la normalidad (%.2f)" % [ts.min, after_land],
 		ts.min < 0.8 and after_land > 0.98, "")
+
+
+## Dobles, triples y cuádruples a base de pulsar el botón de mortal: desde el suelo sale el doble
+## (despegue de doble); con altura (trampolín de 6 m, plataforma de 10 m) triples y cuádruples.
+func t_multi_flips() -> void:
+	var old := Settings.trick_controls
+	Settings.trick_controls = 5
+	var cases := [
+		["back", 2, "suelo", Vector3(-35, 0.1, 30), Vector3.FORWARD, 0.0, [-1.0, 0.0], "Double Backflip"],
+		["front", 2, "suelo", Vector3(-35, 0.1, 30), Vector3.FORWARD, 0.0, [-1.0, 0.0], "Double Front"],
+		["back", 3, "trampolín de 6 m", Vector3(17, 6.1, 11.4), Vector3.FORWARD, -0.6, [-1.0, 0.0, 0.05], "Triple Backflip"],
+		["back", 3, "plataforma de 10 m", Vector3(26.6, 10.1, 11.2), Vector3.FORWARD, -0.6, [-1.0, 0.0, 0.05], "Triple Backflip"],
+		["back", 4, "plataforma de 10 m", Vector3(26.6, 10.1, 11.2), Vector3.FORWARD, -0.6, [-1.0, 0.0, 0.05, 0.1], "Quadruple Backflip"],
+		["front", 4, "plataforma de 10 m", Vector3(26.6, 10.1, 10.2), Vector3.BACK, 0.6, [-1.0, 0.0, 0.05, 0.1], "Quadruple Front"],
+	]
+	for cs in cases:
+		await place(cs[3], cs[4])
+		var presses: Array = cs[6]
+		var st := {"n": 0, "pitch": 0.0}
+		await run(func(i, f):
+			i.move = Vector2(0, cs[5])
+			if st.n < presses.size() and f > 3:
+				var at := player.tricks.air_time if player.state == PlayerController.State.AIR else -1.0
+				var p: float = presses[st.n]
+				if (p < 0.0 and st.n == 0) or (p >= 0.0 and at >= p):
+					i.pattern = {"id": cs[0], "ok": true, "kind": "pattern", "side": 1}
+					st.n += 1
+			if player.state == PlayerController.State.AIR:
+				st.pitch = maxf(st.pitch, absf(float(player.tricks.total.pitch))), 400,
+			func(): return st.n >= presses.size() and player.state in [PlayerController.State.GROUND, PlayerController.State.SWIM, PlayerController.State.CRASH] and _f > 10)
+		var turns: float = st.pitch / TAU
+		var ok_land: bool = player.state == PlayerController.State.SWIM or (not landings.is_empty() and landings[-1].quality in ["perfect", "clean"])
+		check("%s x%d desde %s: %.2f vueltas = %s (%s)" % [String(cs[0]).to_upper(), cs[1], cs[2], turns, cs[7], str(moves)],
+			turns > float(cs[1]) - 0.05 and cs[7] in moves and ok_land, str(landings.map(func(l): return l.quality)))
+	Settings.trick_controls = old

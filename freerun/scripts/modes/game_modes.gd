@@ -112,12 +112,16 @@ class Water:
 	var best := 0.0
 	var last := 0.0
 	var respawn_timer := -1.0
-	var high := false
+	var level := 0                      # 0 = trampolín de 3 m · 1 = trampolín de 6 m · 2 = plataforma de 10 m
+	var high: bool:
+		get: return level == 1
+		set(v): level = 1 if v else 0
+	const LEVEL_NAMES := ["3 m", "6 m", "10 m"]
 	func _init() -> void:
 		id = "water"
 
 	func spawn_key() -> String:
-		return "water_high" if high else "water"
+		return ["water", "water_high", "water_10"][level]
 
 	func start() -> void:
 		super.start()
@@ -146,14 +150,14 @@ class Water:
 				game.respawn_player()
 
 	func extra_button() -> String:
-		return "Trampolín 6 m" if not high else "Trampolín 3 m"
+		return ["Trampolín 6 m", "Plataforma 10 m", "Trampolín 3 m"][level]
 
 	func on_extra_button() -> void:
-		high = not high
+		level = (level + 1) % 3
 		game.respawn_player()
 
 	func status_text() -> String:
-		return "Último salto %.1f   ·   Mejor %.1f   ·   Trampolín %s" % [last, best, "6 m" if high else "3 m"]
+		return "Último salto %.1f   ·   Mejor %.1f   ·   %s %s" % [last, best, "Plataforma" if level == 2 else "Trampolín", LEVEL_NAMES[level]]
 
 
 class Challenge:

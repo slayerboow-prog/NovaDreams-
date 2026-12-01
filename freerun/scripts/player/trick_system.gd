@@ -56,10 +56,10 @@ var layout_twist := false
 var twist_mode := false               # GIRO inclinado a fondo: modo tirabuzón (mortal más lento, tirabuzón rápido)
 const GESTURE_TUCK_MULT := 1.08     # modo gestos: agrupado gira un 8 % más que la calibración
 const GESTURE_HOLD_RATE := 11.0     # modo gestos: ritmo de giro agrupado con el botón mantenido (rad/s)
-const GESTURE_EXTRA_CAP := 1.0      # modo gestos: tope de velocidad de las vueltas extra (× flip_rate_max)
+const GESTURE_EXTRA_CAP := 1.34     # botones: las vueltas extra giran lo que haga falta, hasta ~16 rad/s (élite)
 ## Límite físico de giro de un mortal (rad/s, ~2 vueltas por segundo agrupado): un doble necesita
 ## más de 1 s de vuelo, así que desde parado no da tiempo (como en la realidad).
-const HUMAN_FLIP_MAX := 13.5          # (gimnasta de élite agrupado; el giro vertical de las patadas no se limita)
+const HUMAN_FLIP_MAX := 16.0          # ~2,5 vueltas/s: gimnasta o saltador de élite bien agrupado (dobles, triples...)
 var auto_open := false               # agrupado por botón: completa las vueltas pedidas y se abre solo
 var kick_side := 1                   # chutada: lado de la pierna de patada            # modo gestos: girar estira el cuerpo (agrupado gira poco)
 var twist_queue: Array[int] = []     # tirabuzón combinado: sentidos pendientes tras la vuelta actual
@@ -739,6 +739,10 @@ func counts() -> Dictionary:
 		"th": int(floor((absf(total.twist) + deg_to_rad(40.0)) / PI)) + twist_extra_halves,
 	}
 
+## Prefijo de vueltas: 2 = Double, 3 = Triple, 4 = Quadruple, 5 = Quintuple...
+static func mult(n: int) -> String:
+	return ["", "", "Double", "Triple", "Quadruple", "Quintuple", "Sextuple"][clampi(n, 0, 6)]
+
 static func trick_name(pn: int, rn: int, sn: int, th: int, back: bool, moving: bool, wall: bool,
 		st := "", kind := "", detail := "") -> String:
 	var cork := st in ["cork", "chutada"] and th >= 2   # cork = mortal atrás en carrera con tirabuzón completo
@@ -756,7 +760,7 @@ static func trick_name(pn: int, rn: int, sn: int, th: int, back: bool, moving: b
 		if back:
 			if th == 0:
 				if st == "chutada":
-					return "Double Chutada" if pn >= 2 else "Chutada"
+					return (mult(pn) + " Chutada") if pn >= 2 else "Chutada"
 				if pn == 1:
 					if wall:
 						if detail == "palm": return "Palm Flip"
@@ -771,14 +775,11 @@ static func trick_name(pn: int, rn: int, sn: int, th: int, back: bool, moving: b
 					if kind == "ledge": return "Ledge Backflip"
 					if detail in ["crescent", "reverse_crescent"]: return "Swing Gainer"
 					return "Gainer" if moving else "Backflip"
-				if pn == 2:
-					return "Double Gainer" if moving else "Double Backflip"
-				return "Triple Backflip"
+				return mult(pn) + (" Gainer" if moving else " Backflip")
 			if st in ["cork", "chutada"] and th == 1:
 				return "Cheat Gainer"                # chutada + medio giro
 			if cork:
-				if pn >= 3: return "Triple Cork"
-				if pn == 2: return "Double Cork"
+				if pn >= 2: return mult(pn) + " Cork"
 				if th >= 6: return "Cork 1080"
 				if th >= 4: return "Cork 720"
 				return "Cork" if th <= 2 else "Cork 540"
@@ -786,6 +787,8 @@ static func trick_name(pn: int, rn: int, sn: int, th: int, back: bool, moving: b
 				if detail == "palm":
 					return "Palm Double Full" if th >= 4 else ("Palm Full" if th >= 2 else "Palm Half")
 				return "Wall Full" if th >= 2 else "Wall Half"
+			if pn >= 3:
+				return mult(pn) + (" Full" if th >= 4 else " Full In")
 			if pn >= 2:
 				return "Double Full" if th >= 4 else "Full In"
 			match th:
@@ -800,8 +803,8 @@ static func trick_name(pn: int, rn: int, sn: int, th: int, back: bool, moving: b
 				if vaulted:
 					return "Dash Bomb" if detail == "Dash Vault" else "Kong Front"
 				return "Webster" if moving else "Frontflip"
-			return "Double Front" if pn == 2 else "Triple Front"
-		if pn >= 2: return "Double Arabian"
+			return mult(pn) + " Front"
+		if pn >= 2: return mult(pn) + " Arabian"
 		match th:
 			1: return "Arabian"
 			2: return "Front Full"
@@ -809,11 +812,11 @@ static func trick_name(pn: int, rn: int, sn: int, th: int, back: bool, moving: b
 			_: return "Front Double Full"
 	if rn >= 1:
 		if st == "aerial" and th == 0:
-			return "Double Aerial" if rn >= 2 else "Aerial"
+			return (mult(rn) + " Aerial") if rn >= 2 else "Aerial"
 		if th >= 4: return "Aerial Double Twist"
 		if th >= 2: return "Sideflip Twist" if st == "side" else "Aerial Twist"
 		if th == 1: return "Sideflip Half"
-		if rn >= 2: return "Double Sideflip"
+		if rn >= 2: return mult(rn) + " Sideflip"
 		if wall: return "Wall Sideflip"
 		return "Sideflip"
 	if sn >= 1:

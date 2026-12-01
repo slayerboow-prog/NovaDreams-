@@ -52,6 +52,7 @@ func build(parent: Node3D) -> Dictionary:
 	info.spawns["freestyle"] = [Vector3(3, 0.1, 6), Vector3.FORWARD]
 	info.spawns["water"] = [Vector3(22, 3.05, 8.8), Vector3.BACK]
 	info.spawns["water_high"] = [Vector3(17, 6.05, 8.8), Vector3.BACK]
+	info.spawns["water_10"] = [Vector3(26.6, 10.05, 8.8), Vector3.BACK]
 	info.spawns["gym"] = [GYM_C + Vector3(0, 0.1, 11), Vector3.FORWARD]
 	info.spawns["plaza"] = [Vector3(28, 0.1, -16), Vector3.FORWARD]
 	info.spawns["park"] = [Vector3(30, 0.1, -38), Vector3.FORWARD]
@@ -238,6 +239,9 @@ func _pool() -> void:
 	box(Vector3(22, 2.95, 10.4), Vector3(1.0, 0.1, 2.2), C_TILE)
 	block(Vector3(16, 0, 7.6), Vector3(18, 6.0, 9.4), C_CONCRETE)
 	box(Vector3(17, 5.95, 10.4), Vector3(1.0, 0.1, 2.2), C_TILE)
+	# Plataforma de 10 m (como en los saltos de competición): da vuelo para triples y cuádruples
+	block(Vector3(25.6, 0, 7.2), Vector3(27.6, 10.0, 9.4), C_CONCRETE)
+	block(Vector3(25.6, 9.8, 9.4), Vector3(27.6, 10.0, 11.4), C_TILE)
 	# Cajas para subir al trampolín de 3 m
 	block(Vector3(23, 0, 7.8), Vector3(24.4, 1.2, 9.2), C_OBSTACLE)
 	block(Vector3(24.4, 0, 7.8), Vector3(25.8, 2.1, 9.2), C_OBSTACLE)
