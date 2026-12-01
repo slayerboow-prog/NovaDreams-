@@ -147,11 +147,7 @@ func _ground() -> void:
 	block(Vector3(-45, -5, 10), Vector3(16, 0, 45), C_GROUND)
 	block(Vector3(28, -5, 10), Vector3(45, 0, 45), C_GROUND)
 	block(Vector3(16, -5, 26), Vector3(28, 0, 45), C_GROUND)
-	# Muros perimetrales bajos para no salir del mapa corriendo
-	block(Vector3(-45, 0, -75), Vector3(45, 1.2, -74), C_CONCRETE)
-	block(Vector3(-45, 0, 44), Vector3(45, 1.2, 45), C_CONCRETE)
-	block(Vector3(-45, 0, -75), Vector3(-44, 1.2, 45), C_CONCRETE)
-	block(Vector3(44, 0, -75), Vector3(45, 1.2, 45), C_CONCRETE)
+	# Sin muros perimetrales: el centro se abre al mundo (WorldBuilder: distritos y costa)
 
 func _vault_lane() -> void:
 	# Línea de vaults (eje -Z desde la salida)
@@ -251,17 +247,7 @@ func _pool() -> void:
 		block(r[0], r[1], C_CONCRETE, false)
 
 func _dressing() -> void:
-	# Edificios de fondo (sin colisión) para dar contexto urbano
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	var palette := [Color(0.62, 0.66, 0.74), Color(0.74, 0.68, 0.6), Color(0.55, 0.6, 0.68), Color(0.78, 0.55, 0.45)]
-	for i in 26:
-		var a := float(i) / 26.0 * TAU
-		var r := rng.randf_range(62.0, 80.0)
-		var w := rng.randf_range(8, 16)
-		var h := rng.randf_range(12, 34)
-		box(Vector3(cos(a) * r, h * 0.5 - 0.5, sin(a) * r - 15.0), Vector3(w, h, w), palette[i % palette.size()],
-			rad_to_deg(-a), false)
+	# (Los edificios de fondo los sustituye la ciudad jugable de WorldBuilder.)
 	# Árboles simples alrededor del césped
 	for p in [Vector3(-8.5, 0, 17), Vector3(-8.5, 0, 25), Vector3(9, 0, 27), Vector3(-2, 0, 29)]:
 		box(p + Vector3(0, 1.0, 0), Vector3(0.3, 2.0, 0.3), Color(0.4, 0.28, 0.2), 0.0, true)
@@ -422,7 +408,10 @@ func _gym() -> void:
 	block(_g(-20.6, 0, -20.6), _g(20.6, 4.5, -20), C_TILE)
 	block(_g(-20.6, 0, 20), _g(20.6, 4.5, 20.6), C_TILE)
 	block(_g(-20.6, 0, -20), _g(-20, 4.5, 20), C_TILE)
-	block(_g(20, 0, -20), _g(20.6, 4.5, 20), C_TILE)
+	# Pared este con puerta (5 m) a la calle del barrio residencial
+	block(_g(20, 0, -20), _g(20.6, 4.5, -9.5), C_TILE)
+	block(_g(20, 0, -4.5), _g(20.6, 4.5, 20), C_TILE)
+	block(_g(20, 3.0, -9.5), _g(20.6, 4.5, -4.5), C_TILE)
 	# A · Calle de vaults (x -12): barra a 1 m · caja de kong 1,1 m · muro fino 1 m (plancha) ·
 	# muro de 1,3 m con 2 m de fondo · muro bajo de 0,6 m
 	_post(_g(-13.3, 0, 11), 1.0); _post(_g(-10.7, 0, 11), 1.0)
