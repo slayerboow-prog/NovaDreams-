@@ -457,6 +457,9 @@ func _process(dt: float) -> void:
 			target.hip_l.x = sin(phase * 1.3) * 0.4; target.hip_r.x = -sin(phase * 1.3) * 0.4
 			tilt = Basis(Vector3.RIGHT, -0.9 if player.speed() > 0.6 else -0.2)
 
+	if st in [PlayerController.State.AIR, PlayerController.State.VAULT, PlayerController.State.WALLRUN,
+			PlayerController.State.WALLCLIMB, PlayerController.State.HANG, PlayerController.State.CLIMB_UP] and mocap_active == "":
+		_naturalize(target, st)
 	if mocap_active != "":
 		_mocap_recent = 0.25
 	elif _mocap_recent > 0.0:
@@ -1531,6 +1534,21 @@ func _load_pose(p: Dictionary) -> float:
 	_apply(p, vals, 1.0)
 	return (0.24 * depth) * down
 ## Salida del kong: las piernas pasan por delante recogidas, listas para recibir.
+## Plancha de un kong real: brazos por delante con los codos sueltos, mirada al obstáculo, espalda
+## algo arqueada, cadera ligeramente flexionada y las piernas escalonadas (la de impulso estirada
+## atrás y la otra algo recogida), no una línea recta de las manos a los pies.
+const KONG_PLANCHA := {"spine": Vector3(0.12, 0.06, 0), "neck": Vector3(0.5, 0, 0),
+	"hip_l": Vector3(-0.08, 0, -0.05), "hip_r": Vector3(0.42, 0, 0.06),
+	"knee_l": Vector3(-0.3, 0, 0), "knee_r": Vector3(-0.75, 0, 0),
+	"shoulder_l": Vector3(2.65, 0, -0.22), "shoulder_r": Vector3(2.55, 0, 0.2),
+	"elbow_l": Vector3(0.3, 0, 0), "elbow_r": Vector3(0.38, 0, 0)}
+## Despegue del kong: la pierna de impulso empuja estirada atrás, la otra rodilla sube al frente,
+## el tronco se lanza hacia el obstáculo y los brazos van por delante (no sale como un palo).
+const KONG_TAKEOFF := {"spine": Vector3(-0.18, 0.08, 0), "neck": Vector3(0.3, 0, 0),
+	"hip_l": Vector3(-0.3, 0, -0.04), "knee_l": Vector3(-0.22, 0, 0),
+	"hip_r": Vector3(0.95, 0, 0.05), "knee_r": Vector3(-1.15, 0, 0),
+	"shoulder_l": Vector3(2.2, 0, -0.25), "shoulder_r": Vector3(2.05, 0, 0.22),
+	"elbow_l": Vector3(0.4, 0, 0), "elbow_r": Vector3(0.48, 0, 0)}
 const KONG_EXIT_LEGS := {"hip_l": Vector3(1.0, 0, -0.06), "hip_r": Vector3(0.9, 0, 0.06),
 	"knee_l": Vector3(-0.9, 0, 0), "knee_r": Vector3(-0.8, 0, 0), "spine": Vector3(-0.35, 0, 0)}
 
@@ -1541,6 +1559,41 @@ func _kong_clear_s() -> float:
 	return clampf((float(v.get("front", 0.5)) + float(v.get("depth", 0.6)) + 0.12) / length, 0.45, 0.95)
 
 var _vdrop := 0.0                          # descenso del cuerpo en el vault (piernas recogidas: pies a ras)
+
+## Capa de naturalidad (después de la pose de cada movimiento): un cuerpo real nunca forma líneas
+## rectas perfectas ni es simétrico. Rodillas y codos nunca quedan bloqueados, la pierna y el brazo
+## de un lado van un poco distintos que los del otro, la cintura gira y se curva levemente y hay un
+## micro-movimiento vivo (tensión muscular, respiración) que evita la pose de estatua.
+const NAT_KNEE := [-0.16, -0.24]          # flexión mínima de rodilla (izq, der)
+const NAT_ELBOW := [0.2, 0.28]            # flexión mínima de codo (izq, der)
+
+func _naturalize(p: Dictionary, st: int) -> void:
+	var t := Time.get_ticks_msec() * 0.001
+	var k_l: Vector3 = p.knee_l
+	var k_r: Vector3 = p.knee_r
+	p.knee_l = Vector3(minf(k_l.x, NAT_KNEE[0]), k_l.y, k_l.z)
+	p.knee_r = Vector3(minf(k_r.x, NAT_KNEE[1]), k_r.y, k_r.z)
+	var e_l: Vector3 = p.elbow_l
+	var e_r: Vector3 = p.elbow_r
+	p.elbow_l = Vector3(maxf(e_l.x, NAT_ELBOW[0]), e_l.y, e_l.z)
+	p.elbow_r = Vector3(maxf(e_r.x, NAT_ELBOW[1]), e_r.y, e_r.z)
+	# Asimetría: la pierna derecha algo adelantada y más flexionada, el brazo izquierdo algo más alto
+	# (menos cuanto más recogido va el cuerpo, donde las dos piernas van juntas al pecho)
+	var tuck := clampf(((p.hip_l as Vector3).x + (p.hip_r as Vector3).x) * 0.5 / 2.2, 0.0, 1.0)
+	var asym := 1.0 - tuck
+	p.hip_r = (p.hip_r as Vector3) + Vector3(0.07 * asym, 0, 0.02 * asym)
+	p.hip_l = (p.hip_l as Vector3) + Vector3(-0.03 * asym, 0, -0.02 * asym)
+	p.knee_r = (p.knee_r as Vector3) + Vector3(-0.08 * asym, 0, 0)
+	p.shoulder_l = (p.shoulder_l as Vector3) + Vector3(0.06 * asym, 0, -0.03)
+	p.shoulder_r = (p.shoulder_r as Vector3) + Vector3(-0.04 * asym, 0, 0.03)
+	# Cintura: leve giro y curva (la cadera no va alineada con los hombros como un bloque)
+	p.spine = (p.spine as Vector3) + Vector3(-0.04, 0.07 * asym, 0.03 * asym)
+	p.pelvis = (p.pelvis as Vector3) + Vector3(0, -0.04 * asym, -0.02 * asym)
+	# Micro-movimiento vivo
+	p.spine = (p.spine as Vector3) + Vector3(0.015 * sin(t * 2.1), 0.012 * sin(t * 1.3 + 1.0), 0.01 * sin(t * 1.7))
+	p.neck = (p.neck as Vector3) + Vector3(0.02 * sin(t * 1.9 + 0.5), 0.03 * sin(t * 1.1), 0.0)
+	p.shoulder_l = (p.shoulder_l as Vector3) + Vector3(0.025 * sin(t * 2.6), 0, 0.02 * sin(t * 1.4))
+	p.shoulder_r = (p.shoulder_r as Vector3) + Vector3(0.025 * sin(t * 2.3 + 1.2), 0, 0.02 * sin(t * 1.6 + 0.4))
 
 func _vault_pose(p: Dictionary) -> Basis:
 	_vdrop = 0.0
@@ -1581,6 +1634,8 @@ func _vault_pose(p: Dictionary) -> Basis:
 			p.shoulder_l.z = -0.18; p.shoulder_r.z = 0.18
 			p.elbow_l.x = lerpf(0.15, 0.45, _smooth((s - 0.5) / 0.3)); p.elbow_r.x = p.elbow_l.x
 			p.neck.x = 0.4 * dive + 0.05
+			_apply(p, KONG_PLANCHA, dive * (1.0 - tk))
+			_apply(p, KONG_TAKEOFF, 1.0 - _smooth(s / 0.24))
 			_apply(p, KONG_EXIT_LEGS, _smooth((s - 0.55) / 0.3) * (1.0 - hold))
 			p.spine.x -= 0.15 * _smooth((s - 0.6) / 0.3)          # sale algo inclinado hacia delante, no echado atrás
 			return Basis(Vector3.RIGHT, -1.05 * maxf(dive, 0.55 * hold * _smooth((s - 0.2) / 0.1)) - 0.22 * _smooth((s - 0.6) / 0.3))
@@ -1629,6 +1684,8 @@ func _vault_pose(p: Dictionary) -> Basis:
 			# una precisión), sin estirarse en el aire
 			var reach_u := _smooth(s / 0.25)
 			var tk_u := _smooth((s - 0.18) / 0.22)
+			_apply(p, KONG_PLANCHA, reach_u * (1.0 - tk_u))
+			_apply(p, KONG_TAKEOFF, 1.0 - _smooth(s / 0.2))
 			var tku := tk_u * (1.0 - 0.35 * _smooth((s - 0.82) / 0.18))
 			_tuck_pose(p, tku)
 			_vdrop = 0.5 * tku                 # recogido: el cuerpo baja y los pies pasan a ras del borde
@@ -1666,12 +1723,9 @@ func _vault_pose(p: Dictionary) -> Basis:
 			var mid := _smooth((s - m0) / maxf(a2 - m0, 0.05))
 			var tk2 := _smooth((s - a2 - 0.06) / 0.12) * (1.0 - _smooth((s - clr) / 0.1))
 			var ext := _smooth((s - clr) / 0.12)
-			# Cuerpo estirado: brazos al frente, piernas juntas atrás (ligera extensión de cadera)
-			_apply(p, {"spine": Vector3(0.05, 0, 0), "neck": Vector3(0.45, 0, 0),
-				"hip_l": Vector3(-0.12, 0, -0.03), "hip_r": Vector3(-0.08, 0, 0.03),
-				"knee_l": Vector3(-0.12, 0, 0), "knee_r": Vector3(-0.18, 0, 0),
-				"shoulder_l": Vector3(2.75, 0, -0.18), "shoulder_r": Vector3(2.75, 0, 0.18),
-				"elbow_l": Vector3(0.12, 0, 0), "elbow_r": Vector3(0.12, 0, 0)}, 1.0)
+			# Cuerpo lanzado: brazos al frente, piernas atrás algo escalonadas (no un tablón)
+			_apply(p, KONG_PLANCHA, 1.0)
+			_apply(p, KONG_TAKEOFF, 1.0 - _smooth(s / maxf(a1, 0.08)))
 			# Llegando al segundo apoyo casi vertical: cadera algo carpada y la mirada a las manos
 			_apply(p, {"hip_l": Vector3(0.55, 0, -0.03), "hip_r": Vector3(0.5, 0, 0.03), "neck": Vector3(0.7, 0, 0),
 				"shoulder_l": Vector3(2.95, 0, -0.15), "shoulder_r": Vector3(2.95, 0, 0.15)}, mid * (1.0 - tk2))
