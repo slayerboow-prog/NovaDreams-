@@ -33,7 +33,7 @@ const NAMES := {
 	"front": "MORTAL ADELANTE", "back": "MORTAL ATRÁS", "side": "MORTAL LATERAL",
 	"aerial": "AERIAL", "aerial_twist": "AERIAL TWIST", "cork": "CORK", "cork720": "CORK 720", "chutada": "CHUTADA",
 	"webster": "WEBSTER", "gainer": "GAINER",
-	"vault": "VAULT", "kong": "KONG VAULT", "double_kong": "DOBLE KONG", "kash": "KASH VAULT",
+	"vault": "VAULT", "kong": "KONG VAULT", "double_kong": "DOBLE KONG", "kash": "KASH VAULT", "kong_up": "KONG UP",
 	"thief": "THIEF VAULT", "turn": "TURN VAULT", "wall_run": "WALL RUN", "wall_flip": "WALL FLIP",
 	"climb": "ESCALADA", "ledge_grab": "AGARRE DE BORDE", "cat_leap": "CAT LEAP",
 	"precision": "SALTO DE PRECISIÓN", "roll": "RODAR", "wall_climb": "WALL CLIMB",
@@ -45,7 +45,7 @@ const TEMPLATE_ALIAS := {"kong_v": "kong", "kong_d": "kong", "double_kong_d": "d
 
 ## Contexto que necesita cada movimiento de parkour (lo comprueba el jugador).
 const NEEDS := {
-	"vault": "obstacle", "kong": "obstacle", "double_kong": "obstacle", "kash": "obstacle", "thief": "obstacle",
+	"vault": "obstacle", "kong": "obstacle", "double_kong": "obstacle", "kash": "obstacle", "thief": "obstacle", "kong_up": "obstacle",
 	"turn": "obstacle", "wall_run": "wall_any", "wall_flip": "wall_front",
 	"climb": "wall_front", "wall_climb": "wall_front", "cat_leap": "wall_front",
 	"ledge_grab": "ledge", "roll": "roll", "palm": "wall_front", "speed": "obstacle", "reverse": "obstacle",

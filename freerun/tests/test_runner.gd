@@ -134,6 +134,7 @@ func _run_all() -> void:
 	await t_air_giro_queue()
 	await t_air_giro_double()
 	await t_dive()
+	await t_no_clipping()
 	await t_one_foot_chain()
 	await t_perfect_bonus()
 	await t_kong_gainer_plancha()
@@ -2303,7 +2304,33 @@ func t_gesture_patterns() -> void:
 				st.f = f, 300,
 			func(): return st.p and _f > st.f + 70 and player.state in [PlayerController.State.GROUND, PlayerController.State.HANG])
 	await park.call(Vector3(0, 0.1, -8), 1.0, true, {"id": "kong"}, -11.0)
+	var hands_kong: Array = player.vault.get("hands", [])
 	check("Patrón KONG (dos arcos) con obstáculo = Kong Vault", "Kong Vault" in moves, str(moves))
+	check("Kong en un muro ancho: las manos apoyan en el centro o hacia el final (no al principio)",
+		hands_kong.size() == 2 and float(hands_kong[0][3]) >= 0.5, str(hands_kong))
+	await place(Vector3(0, 0.1, -8), Vector3.FORWARD)
+	var ku := {"p": false, "top": -INF, "done": false}
+	await run(func(i, f):
+		if ku.done:
+			return                              # ya encima: se queda quieto
+		i.move = Vector2(0, 1.0); i.sprint = true
+		if not ku.p and player.global_position.z <= -11.0:
+			i.pattern = {"id": "kong_up"}
+			ku.p = true
+		if ku.p and player.state == PlayerController.State.GROUND and "Kong Up" in moves:
+			ku.top = player.global_position.y
+			ku.done = true, 300,
+		func(): return ku.done and _f > 40)
+	check("Botón KONG UP: kong para subirse al obstáculo y quedar de pie encima, sin pasarlo (y=%.2f)" % float(ku.top),
+		"Kong Up" in moves and float(ku.top) > 0.8, str(moves))
+	await park.call(Vector3(0, 0.1, -8), 1.0, true, {"id": "double_kong"}, -11.0)
+	var hands_dk: Array = player.vault.get("hands", [])
+	var dk_spots := []
+	for h in hands_dk:
+		if not float(h[3]) in dk_spots:
+			dk_spots.append(float(h[3]))
+	check("Doble kong en un muro ancho: un apoyo al principio y otro cerca del final (%s)" % str(dk_spots),
+		"Double Kong" in moves and dk_spots.size() == 2 and dk_spots.min() <= 0.2 and dk_spots.max() >= 0.8, str(moves))
 	await park.call(Vector3(0, 0.1, 2), 0.8, false, {"id": "vault"}, -4.0)
 	check("Patrón VAULT (U invertida) con obstáculo = vault", moves.any(func(m): return String(m).ends_with("Vault")), str(moves))
 	await park.call(Vector3(0, 0.1, -34.5), 0.8, false, {"id": "climb"}, -34.0)
@@ -2312,6 +2339,8 @@ func t_gesture_patterns() -> void:
 	check("Patrón PALM FLIP junto a la pared = manos a la pared y mortal atrás", "Palm Flip" in moves and not ("Wall Climb" in moves), str(moves))
 	await park.call(Vector3(0, 0.1, 2), 0.8, false, {"id": "speed"}, -4.0)
 	check("Patrón PASAVALLAS con obstáculo = Speed Vault", "Speed Vault" in moves, str(moves))
+	await park.call(Vector3(0, 0.1, 2), 0.5, false, {"id": "kong"}, -4.6)
+	check("Botón KONG yendo despacio (donde por defecto sale pasavallas) = siempre Kong Vault", "Kong Vault" in moves and not ("Speed Vault" in moves), str(moves))
 	await park.call(Vector3(0, 0.1, 2), 0.8, false, {"id": "reverse"}, -4.0)
 	check("Patrón REVERSO con obstáculo = Reverse Vault", "Reverse Vault" in moves, str(moves))
 	await park.call(Vector3(0, 0.1, -34.5), 0.8, false, {"id": "wall_flip"}, -34.0)
@@ -4089,3 +4118,97 @@ func t_dive() -> void:
 		check("DIVE desde %.0f m%s: entra al agua de cabeza y vertical = %s (%s, %.0f° %s)" % [c[0].y - 0.1, " + GIRO" if c[1] != 0.0 else "", c[2], r.get("quality", "-"), float(r.get("error", -1)), str(moves)],
 			r.get("head_first", false) and r.get("quality", "") in ["perfect", "clean"] and moves.any(func(m): return String(m).ends_with(c[2])), str(r))
 	player.entered_water.disconnect(on_w)
+
+
+# ---------------------------------------------------------------- sin atravesar objetos
+
+## Ninguna parte del cuerpo entra en obstáculos, paredes ni suelo durante los movimientos: piernas
+## con su grosor (5,5 cm bajo el hueso), cadera, pecho, cabeza y codos; un pie solo cuenta si entra
+## de verdad (no si apoya). Se mira la pose tal y como se dibuja (después del rig).
+var _clip_check := Callable()
+var _clip_ground := {}
+
+func _process(_dt: float) -> void:
+	if _clip_check.is_valid():
+		_clip_check.call()
+
+func _clip_inside(p: Vector3, skip_ground: bool) -> bool:
+	var q := PhysicsPointQueryParameters3D.new()
+	q.exclude = [player.get_rid()]
+	q.position = p
+	for h in player.get_world_3d().direct_space_state.intersect_point(q, 8):
+		if skip_ground and _clip_ground.has("%s_%d" % [str(h.rid), int(h.shape)]):
+			continue
+		return true
+	return false
+
+func _clip_parts(rig: BodyRig) -> Array:
+	var J: Dictionary = rig.joints
+	var out := []
+	for sd in ["l", "r"]:
+		var hp := (J["hip_" + sd] as Node3D).global_position
+		var kn: Node3D = J["knee_" + sd]
+		var kp := kn.global_position
+		var foot: Vector3 = kn.global_transform * Vector3(0, -BodyRig.LEG_L2, 0)
+		for pt in [["muslo", hp.lerp(kp, 0.5)], ["rodilla", kp], ["espinilla", kp.lerp(foot, 0.5)]]:
+			out.append([String(pt[0]) + "_" + sd, (pt[1] as Vector3) + Vector3(0, -0.055, 0), false])
+		out.append(["pie_" + sd, foot, true])
+		out.append(["codo_" + sd, (J["elbow_" + sd] as Node3D).global_position, false])
+	out.append(["pelvis", (J.pelvis as Node3D).global_position, false])
+	var nk: Node3D = J.neck
+	out.append(["pecho", nk.global_position.lerp((J.spine as Node3D).global_position, 0.5), false])
+	out.append(["cabeza", nk.global_transform * Vector3(0, 0.12, 0), false])
+	return out
+
+func t_no_clipping() -> void:
+	process_priority = 100000
+	var rig: BodyRig = null
+	for c in player.find_children("*", "", true, false):
+		if c is BodyRig:
+			rig = c
+	var cases := [
+		["kong", Vector3(0, 0.1, -8), 1.0, true, {"id": "kong"}, func(): return player.global_position.z <= -11.0],
+		["doble kong", Vector3(0, 0.1, -8), 1.0, true, {"id": "double_kong"}, func(): return player.global_position.z <= -11.0],
+		["kong up", Vector3(0, 0.1, -8), 1.0, true, {"id": "kong_up"}, func(): return player.global_position.z <= -11.0],
+		["kash", Vector3(0, 0.1, -8), 1.0, true, {"id": "kash"}, func(): return player.global_position.z <= -11.0],
+		["pasavallas", Vector3(0, 0.1, 2), 0.8, false, {"id": "speed"}, func(): return player.global_position.z <= -4.0],
+		["turn vault", Vector3(0, 0.1, -8), 1.0, true, {"id": "turn"}, func(): return player.global_position.z <= -11.0],
+		["reverso", Vector3(0, 0.1, 2), 0.8, false, {"id": "reverse"}, func(): return player.global_position.z <= -4.0],
+		["palm flip", Vector3(0, 0.1, -34.5), 0.8, false, {"id": "palm", "loops": 1}, func(): return player.global_position.z <= -34.0],
+		["wall flip", Vector3(0, 0.1, -34.5), 0.8, false, {"id": "wall_flip"}, func(): return player.global_position.z <= -34.0],
+		["rodar", Vector3(-35, 0.1, 35), 1.0, true, {"id": "roll"}, func(): return _f > 30],
+		["dive", Vector3(-35, 0.1, 35), 0.6, false, {"id": "dive"}, func(): return _f > 3],
+	]
+	for cs in cases:
+		await place(cs[1], Vector3.FORWARD)
+		_clip_ground.clear()
+		var rq := PhysicsRayQueryParameters3D.create(player.global_position + Vector3.UP * 0.5, player.global_position - Vector3.UP * 0.5)
+		rq.exclude = [player.get_rid()]
+		var gh := player.get_world_3d().direct_space_state.intersect_ray(rq)
+		if not gh.is_empty():
+			_clip_ground["%s_%d" % [str(gh.rid), int(gh.shape)]] = true
+		var st := {"p": false, "hits": {}, "n": 0}
+		var trig: Callable = cs[5]
+		_clip_check = func():
+			if not st.p:
+				return
+			st.n += 1
+			for part in _clip_parts(rig):
+				var nm: String = part[0]
+				var pt: Vector3 = part[1]
+				var bad := false
+				if part[2]:
+					bad = _clip_inside(pt + Vector3(0, -0.0275, 0), true) and _clip_inside(pt + Vector3(0, 0.05, 0), true)
+				else:
+					bad = _clip_inside(pt, false)
+				if bad:
+					st.hits[nm] = int(st.hits.get(nm, 0)) + 1
+		await run(func(i, f):
+			i.move = Vector2(0, cs[2]); i.sprint = cs[3]
+			if not st.p and trig.call():
+				i.pattern = cs[4]
+				st.p = true, 260,
+			func(): return st.p and _f > 150)
+		_clip_check = Callable()
+		check("Sin atravesar objetos: %s (%s, %d fotogramas revisados)" % [cs[0], str(moves), st.n],
+			st.hits.is_empty() and st.n > 30 and not moves.is_empty(), str(st.hits))

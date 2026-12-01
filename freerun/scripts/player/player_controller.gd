@@ -1018,6 +1018,11 @@ func _state_air(dt: float) -> void:
 		return
 	var wish := wish_dir()
 	var hv := horizontal_velocity()
+	if air_kind == "wall" and tricks.air_time < 0.5:
+		# Recién empujado desde la pared (palm flip, wall flip): no se puede volver hacia ella en el
+		# aire (el cuerpo girando la atravesaría); sí dirigir hacia los lados o alejarse
+		var fw := ObstacleSensor.flat(facing).normalized()
+		wish -= fw * maxf(0.0, wish.dot(fw))
 	if wish.length() > 0.08:
 		# Control en el aire también durante los mortales y los saltos de precisión / longitud:
 		# el joystick lleva el cuerpo hacia donde apuntas (adelante, atrás o a un lado) para caer
@@ -1743,7 +1748,7 @@ func _apply_pattern(p: Dictionary) -> void:
 		"vault", "kong":
 			vault_buffer = 0.3
 			vault_pref = id
-			vault_pref_t = 1.0
+			vault_pref_t = 1.3                # dura al menos lo que el vault queda pedido (keep_t)
 			keep_buf = "vault"
 			keep_t = 0.9
 		"wall_run":
@@ -1760,10 +1765,10 @@ func _apply_pattern(p: Dictionary) -> void:
 			keep_buf = "grab"
 			keep_t = 0.9
 			palm_t = 1.4
-		"speed", "reverse", "double_kong", "kash", "thief", "turn":
+		"speed", "reverse", "double_kong", "kong_up", "kash", "thief", "turn":
 			vault_buffer = 0.3
 			vault_pref = id
-			vault_pref_t = 1.0
+			vault_pref_t = 1.3
 			keep_buf = "vault"
 			keep_t = 0.9
 		"climb", "wall_climb":
@@ -1861,8 +1866,29 @@ func _try_vault() -> bool:
 		kind = "Step Vault"
 		speed_mult = 0.85
 		ideal = Vector2(0.15, 1.0)
-	# Patrón de dos arcos (modo gestos): Kong Vault si el obstáculo tiene fondo y hay carrera
-	if vault_pref == "kong" and not info.mount and depth >= 0.5 and spd >= 3.5:
+	# Botón KONG: siempre un kong (nunca otro vault). Sin carrera, los pasos de impulso le dan la
+	# velocidad mínima de un kong; en un obstáculo largo o alto apoya las manos y cae encima.
+	var kong_family := vault_pref in ["kong", "double_kong", "kash", "kong_up"]
+	var kup_len := -1.0
+	if vault_pref == "kong_up" and (info.mount or depth >= 0.45) and h >= 0.4:
+		# KONG UP: manos como en un kong y cae de pie encima del obstáculo (no lo pasa). La
+		# recepción queda dentro de la superficie de arriba, aunque el muro sea estrecho.
+		if not info.mount:
+			kup_len = d + clampf(depth * 0.55, 0.28, 0.95)
+		info.mount = true
+		kind = "Kong Up"
+		ideal = Vector2(0.4, 2.0)
+		speed_mult = 0.75
+		spd = maxf(spd, 4.2)
+	elif kong_family and info.mount:
+		if h >= 0.45:
+			kind = "Kong Up"
+			ideal = Vector2(0.5, 1.9)
+			speed_mult = 0.8
+			spd = maxf(spd, 4.2)
+	elif kong_family:
+		spd = maxf(spd, 4.2)
+	if vault_pref in ["kong", "kong_up"] and not info.mount:     # KONG UP sin sitio encima: kong
 		kind = "Kong Vault"
 		ideal = Vector2(0.6, 2.0)
 		speed_mult = 1.05
@@ -1873,12 +1899,12 @@ func _try_vault() -> bool:
 	elif vault_pref == "reverse" and not info.mount:
 		kind = "Reverse Vault"             # reverso: entra de espaldas a una mano y media vuelta
 		speed_mult = 0.92
-	elif vault_pref == "double_kong" and not info.mount and spd >= 3.5:
+	elif vault_pref == "double_kong" and not info.mount:
 		# Doble monkey (tres picos): dos apoyos de manos; en un obstáculo corto sale un kong
 		kind = "Double Kong" if depth >= 0.9 else "Kong Vault"
 		ideal = Vector2(0.6, 2.0)
 		speed_mult = 1.1 if depth >= 0.9 else 1.05
-	elif vault_pref == "kash" and not info.mount and spd >= 3.5:
+	elif vault_pref == "kash" and not info.mount:
 		kind = "Kash Vault"                # kong y, en el aire, paso de piernas tipo pasavallas
 		ideal = Vector2(0.6, 2.0)
 		speed_mult = 1.05
@@ -1933,6 +1959,8 @@ func _try_vault() -> bool:
 	var length := d + depth + 0.85
 	if info.mount:
 		length = d + (0.95 if kind == "Kong Up" else 0.55)
+		if kup_len > 0.0:
+			length = kup_len
 	var exit_speed := maxf(spd * speed_mult, 3.5)
 	# Duración con un mínimo real por técnica: a sprint el paso por encima se veía en un parpadeo
 	var duration := clampf(maxf(length / maxf(exit_speed, 4.0) * (1.25 if info.mount else 1.0), float(VAULT_MIN_DUR.get(kind, 0.6))), 0.3, 1.2)
@@ -1949,20 +1977,59 @@ func _try_vault() -> bool:
 	elif kind == "Turn Vault":
 		peak = top_y + 0.32          # cadera alta sobre las manos para girar
 	if info.mount:
-		peak = top_y + (0.25 if kind == "Kong Up" else 0.12)
+		peak = top_y + (0.1 if kind == "Kong Up" else 0.12)     # rasante: las piernas van recogidas
+	# Kong: las piernas pasan recogidas bajo el pecho (los pies a la altura de la cadera), así que
+	# el cuerpo va bajo y rasante sobre las manos, no flotando por encima del obstáculo
+	var tucked_pass := kind in ["Kong Vault", "Double Kong", "Kash Vault"] and not gainer
+	if tucked_pass:
+		peak = top_y - 0.12 if kind != "Double Kong" else top_y + 0.05
 	var ctrl := 2.0 * peak - 0.5 * (y0 + y1)
 	if not info.mount and kind not in ["Step Vault", "Turn Vault"]:
-		ctrl = _clear_ctrl(ctrl, y0, y1, top_y, d, depth, length)
+		ctrl = _clear_ctrl(ctrl, y0, y1, top_y - (0.08 if tucked_pass else 0.0), d, depth, length)
 	vault = {"kind": kind, "p0": global_position, "dir": dir, "length": length, "duration": duration,
 		"y0": y0, "y1": y1, "ctrl": ctrl, "exit_speed": exit_speed,
 		"mount": info.mount, "jump_queued": false, "flick": Vector2.ZERO, "top_y": top_y,
 		"front": d, "depth": depth, "land_y": float(info.land_y), "gainer": gainer and not info.mount}
+	if not info.mount and not gainer:
+		_kong_hands(vault)
 	gainer_q = 0.0
 	facing = dir
 	tricks.reset("vault", spd)
 	_set_state(State.VAULT)
 	_emit_move(kind, timing, {"timing": timing, "height": h})
 	return true
+
+## Apoyos de manos de los kong según el fondo del obstáculo. En un muro ancho el kong simple se
+## lanza en plancha y apoya las manos en el centro (o hacia el final si es muy largo); el doble
+## kong apoya al principio y otra vez cerca del final. Guarda en el vault los apoyos (momento del
+## vault y punto exacto sobre el obstáculo) para la animación.
+const KONG_HAND_LEAD := 0.55        # las manos van por delante de los pies en la plancha (m)
+
+func _kong_hands(v: Dictionary) -> void:
+	var kind := String(v.kind)
+	var depth: float = v.depth
+	var front: float = v.front
+	var length: float = v.length
+	var spots := []
+	if kind in ["Kong Vault", "Kash Vault"] and depth >= 1.0:
+		spots = [0.5 if depth < 1.5 else 0.68]
+	elif kind == "Double Kong":
+		spots = [0.15, 0.85]
+	if spots.is_empty():
+		return
+	var hands := []
+	var first := 1.0
+	for a: float in spots:
+		var along := front + depth * a
+		var mid := clampf((along - KONG_HAND_LEAD) / maxf(length, 0.1), 0.22, 0.72)
+		var half := 0.065 if spots.size() > 1 else 0.13     # doble: apoyos cortos con vuelo entre ellos
+		var s0 := maxf(mid - half, 0.08)
+		first = minf(first, s0)
+		for side in [["hl", -0.17], ["hr", 0.17]]:
+			hands.append([side[0], s0, mid + half, a, side[1]])
+	v["hands"] = hands
+	v["hand_exact"] = true
+	v["k0"] = first
 
 ## DIVE KONG: en el aire (salto con carrera, sin acrobacia), si el obstáculo queda al alcance de
 ## los brazos (delante y con la parte de arriba entre los pies y la cabeza), se apoya en él en
@@ -2010,6 +2077,10 @@ func _try_dive_kong() -> bool:
 		return false
 	var mount: bool = info.mount
 	var depth: float = info.depth
+	var kup_land := 0.95
+	if not mount and vault_pref_t > 0.0 and vault_pref == "kong_up" and depth >= 0.45:
+		mount = true                 # KONG UP desde el aire: cae de pie encima (dentro de la superficie)
+		kup_land = clampf(depth * 0.55, 0.28, 0.95)
 	if not mount and depth > LONG_TOP:
 		mount = true                 # obstáculo muy largo: kong y de pie encima
 		depth = 0.9
@@ -2029,7 +2100,7 @@ func _try_dive_kong() -> bool:
 		dive_twist = 0.0
 	# Técnica: manos a la altura buena (ni rozando con los pies ni con los brazos al límite)
 	var timing := 1.0 if above > 0.25 and above < 1.15 else 0.7
-	var length := d + (0.95 if mount else depth + 0.85)
+	var length := d + (kup_land if mount else depth + 0.85)
 	var exit_speed := maxf(spd * 1.04, 4.0)
 	var duration := clampf(maxf(length / maxf(exit_speed, 4.0) * (1.15 if mount else 1.0), float(VAULT_MIN_DUR.get(kind, 0.7))), 0.3, 1.1)
 	var y0 := global_position.y
@@ -2905,12 +2976,14 @@ func _state_wallclimb(dt: float) -> void:
 	if jump_buffer > 0.0 or intent.flick != Vector2.ZERO:
 		jump_buffer = 0.0
 		var palm := palm_t > 0.0
-		velocity = n * (3.4 if palm else 4.6) + Vector3.UP * (6.3 if palm else 7.2)
+		# Impulso de un atleta real (~0,8-0,9 s en el aire): antes salía a 6-7 m/s y flotaba
+		velocity = n * (1.9 if palm else 3.0) + Vector3.UP * (4.5 if palm else 5.3)
 		var wish := wish_dir()
 		if wish.dot(n) > 0.4 and not palm:
 			facing = n                     # gira y sale de cara
 		_enter_air("wall")
 		tricks.takeoff_detail = "palm" if palm else "wallclimb"
+		ledge_cooldown = maxf(ledge_cooldown, 0.6)   # el mortal sale de la pared: no se agarra al borde
 		if not palm:
 			_emit_move("Wall Kick", 1.0, {})
 		palm_t = 0.0

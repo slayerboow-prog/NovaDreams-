@@ -4,3 +4,8 @@
 toma 01 (backflip). The data used in this project was obtained from mocap.cs.cmu.edu. The database
 was created with funding from NSF EIA-0196217. Uso libre, también en productos comerciales.
 Convertido al esqueleto del juego con `tools/mocap/cmu_to_clip.py`.
+
+`locomotion.json`: ciclos de andar (sujeto 35, toma 01) y correr (sujeto 9, toma 01) del CMU Graphics
+Lab Motion Capture Database (http://mocap.cs.cmu.edu). The data used in this project was obtained from
+mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. Uso libre, también en
+productos comerciales. Generado con `tools/mocap/make_locomotion.py`.
