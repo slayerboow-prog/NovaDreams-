@@ -1960,9 +1960,14 @@ func _try_vault() -> bool:
 		peak = top_y + 0.32          # cadera alta sobre las manos para girar
 	if info.mount:
 		peak = top_y + (0.25 if kind == "Kong Up" else 0.12)
+	# Kong: las piernas pasan recogidas bajo el pecho (los pies a la altura de la cadera), así que
+	# el cuerpo va bajo y rasante sobre las manos, no flotando por encima del obstáculo
+	var tucked_pass := kind in ["Kong Vault", "Double Kong", "Kash Vault"] and not gainer
+	if tucked_pass:
+		peak = top_y - 0.12 if kind != "Double Kong" else top_y + 0.05
 	var ctrl := 2.0 * peak - 0.5 * (y0 + y1)
 	if not info.mount and kind not in ["Step Vault", "Turn Vault"]:
-		ctrl = _clear_ctrl(ctrl, y0, y1, top_y, d, depth, length)
+		ctrl = _clear_ctrl(ctrl, y0, y1, top_y - (0.32 if tucked_pass else 0.0), d, depth, length)
 	vault = {"kind": kind, "p0": global_position, "dir": dir, "length": length, "duration": duration,
 		"y0": y0, "y1": y1, "ctrl": ctrl, "exit_speed": exit_speed,
 		"mount": info.mount, "jump_queued": false, "flick": Vector2.ZERO, "top_y": top_y,

@@ -60,6 +60,11 @@ var mocap := {}                           # tipo de mortal -> MocapClip
 var mocap_active := ""                    # clip que manda en la pose este fotograma
 var _force_blend := 0.0
 var _mocap_recent := 0.0                  # tras una captura, la pose siguiente entra deprisa (sin arrastrar la pierna)
+## Andar y correr de captura real (CMU, tools/mocap/make_locomotion.py): un ciclo de zancada de
+## cada uno que se mezcla según la velocidad (andar → trotar → correr → esprintar)
+const LOCOMOTION := "res://assets/mocap/locomotion.json"
+var loco := {}                            # "walk"/"run" -> {"q": Array[Dictionary joint->Quaternion], "bob": PackedFloat32Array, "speed"}
+var run_bob := 0.0                        # sube-baja del cuerpo en la zancada (m, + = más alto)
 
 func setup(p: PlayerController) -> void:
 	player = p
@@ -67,6 +72,7 @@ func setup(p: PlayerController) -> void:
 		var c := MocapClip.load_clip(MOCAP_FLIPS[k])
 		if c:
 			mocap[k] = c
+	_load_locomotion()
 	# El muñeco se anima en cada fotograma (_process): sin interpolación física, para que las piezas
 	# rígidas (cabeza, manos, zapatillas) y la piel se dibujen en la misma pose. Con interpolación
 	# las piezas iban un paso por detrás de la piel y en movimientos rápidos se separaban.
@@ -293,7 +299,11 @@ func _process(dt: float) -> void:
 				# zancada sube y baja un poco el cuerpo (más cuanto más rápido)
 				var amt := clampf(spd / 9.0, 0.0, 1.0)
 				target.spine.x -= clampf(_accel * 0.035, -0.35, 0.4)
-				drop += 0.045 * amt * (0.5 + 0.5 * cos(phase * 2.0))      # más bajo a mitad del apoyo
+				if loco.size() == 2:
+					drop -= run_bob                                     # sube-baja de la captura
+					target.spine.x -= 0.12 * clampf((spd - 3.6) / 4.4, 0.0, 1.0)   # esprint: más inclinado
+				else:
+					drop += 0.045 * amt * (0.5 + 0.5 * cos(phase * 2.0))      # más bajo a mitad del apoyo
 			else:
 				_idle_pose(target)
 			if player.stun > 0.0:
@@ -763,7 +773,87 @@ func _idle_pose(p: Dictionary) -> void:
 	p.knee_l.x = -0.08; p.knee_r.x = -0.08
 	var _unused := sway
 
+func _load_locomotion() -> void:
+	if not FileAccess.file_exists(LOCOMOTION):
+		return
+	var data = JSON.parse_string(FileAccess.get_file_as_string(LOCOMOTION))
+	if typeof(data) != TYPE_DICTIONARY:
+		return
+	for name in ["walk", "run"]:
+		if not data.has(name):
+			return
+		var qs := []
+		var bob := PackedFloat32Array()
+		for f in data[name].frames:
+			var d := {}
+			for k in (f.j as Dictionary).keys():
+				var q: Array = f.j[k]
+				d[String(k)] = Quaternion(q[0], q[1], q[2], q[3]).normalized()
+			qs.append(d)
+			bob.append(float(f.bob))
+		loco[name] = {"q": qs, "bob": bob, "speed": float(data[name].speed)}
+
+## Pasos por segundo de un corredor real según la velocidad (m/s): andando ~1,8, trotando ~2,8 y
+## esprintando ~4,3. La longitud del paso sale de aquí (velocidad / cadencia), así las piernas no
+## pedalean deprisa con pasos cortos.
+const CADENCE := [[0.0, 1.5], [1.26, 1.8], [2.4, 2.45], [3.65, 2.82], [5.2, 3.35], [8.0, 4.3], [12.0, 4.8]]
+
+static func cadence(spd: float) -> float:
+	for i in range(1, CADENCE.size()):
+		if spd <= CADENCE[i][0]:
+			var a: Array = CADENCE[i - 1]
+			var b: Array = CADENCE[i]
+			return lerpf(a[1], b[1], (spd - a[0]) / (b[0] - a[0]))
+	return CADENCE[-1][1]
+
+## Pose de un ciclo de locomoción en la fase `cyc` (0..1 desde el apoyo del pie izquierdo).
+func _loco_at(name: String, cyc: float, joint: String) -> Quaternion:
+	var qs: Array = loco[name].q
+	var n := qs.size()
+	var f := fposmod(cyc, 1.0) * n
+	var i := int(f) % n
+	var j := (i + 1) % n
+	return (qs[i][joint] as Quaternion).slerp(qs[j][joint], f - floorf(f))
+
+func _loco_bob(name: String, cyc: float) -> float:
+	var b: PackedFloat32Array = loco[name].bob
+	var n := b.size()
+	var f := fposmod(cyc, 1.0) * n
+	var i := int(f) % n
+	return lerpf(b[i], b[(i + 1) % n], f - floorf(f))
+
 func _run_pose(p: Dictionary, spd: float, dt: float) -> void:
+	if loco.size() == 2:
+		_mocap_run_pose(p, spd, dt)
+		return
+	_procedural_run_pose(p, spd, dt)
+
+## Carrera de captura real: andar ↔ correr mezclados por velocidad (por encima de la carrera
+## capturada se acentúa la diferencia hacia un esprint: más zancada y rodillas más altas).
+func _mocap_run_pose(p: Dictionary, spd: float, dt: float) -> void:
+	var prev_half := floori(phase / PI)
+	phase += PI * cadence(spd) * dt
+	if floori(phase / PI) != prev_half:
+		footstep.emit(clampf(spd / 9.0, 0.2, 1.0))
+	var ws: float = loco.walk.speed
+	var rs: float = loco.run.speed
+	var t := clampf((spd - ws) / (rs - ws), 0.0, 1.0)
+	if spd > rs:
+		t = 1.0 + 0.32 * clampf((spd - rs) / (8.0 - rs), 0.0, 1.0)
+	var cyc := fposmod(phase, TAU) / TAU
+	for k in (loco.run.q[0] as Dictionary).keys():
+		if not p.has(k):
+			continue
+		var q := _loco_at("walk", cyc, k).slerp(_loco_at("run", cyc, k), t)
+		p[k] = MocapClip.canonical_euler(Basis(q).get_euler())
+	# Andando muy despacio, menos amplitud (pasitos)
+	if spd < ws:
+		var k0 := clampf(spd / ws, 0.0, 1.0)
+		for k in ["hip_l", "hip_r", "knee_l", "knee_r", "shoulder_l", "shoulder_r"]:
+			p[k] = (p[k] as Vector3) * lerpf(0.55, 1.0, k0)
+	run_bob = lerpf(_loco_bob("walk", cyc), _loco_bob("run", cyc), clampf(t, 0.0, 1.25))
+
+func _procedural_run_pose(p: Dictionary, spd: float, dt: float) -> void:
 	var step_len := 0.55 + 0.085 * spd
 	var prev_half := floori(phase / PI)
 	phase += TAU * spd / (2.0 * step_len) * dt
@@ -813,6 +903,9 @@ func _air_pose(p: Dictionary) -> void:
 	if player.air_kind == "long":
 		_long_jump_air(p, tr)
 		return
+	if player.air_kind == "vault":
+		_vault_exit_air(p)
+		return
 	var vy := player.velocity.y
 	var rising := clampf(vy / 8.0, -1.0, 1.0)
 	# Despegue sin truco: extensión explosiva y brazos arriba; después piernas preparadas.
@@ -833,6 +926,20 @@ func _air_pose(p: Dictionary) -> void:
 	var ttg := player.time_to_ground()
 	if vy < 0.0 and ttg < 0.25:
 		_apply(p, RECEPTION, clampf(1.0 - ttg / 0.25, 0.0, 1.0) * 0.8)
+
+## Saliendo de un vault (kong, pasavallas...): las piernas siguen por delante buscando el suelo,
+## el tronco algo adelantado y los brazos al frente para equilibrar; cerca del suelo se preparan
+## para recibir. Antes se ponía de pie con las piernas rectas y bajaba "flotando".
+func _vault_exit_air(p: Dictionary) -> void:
+	_apply(p, {"spine": Vector3(-0.32, 0, 0), "neck": Vector3(0.2, 0, 0),
+		"hip_l": Vector3(0.95, 0, -0.06), "hip_r": Vector3(0.85, 0, 0.06),
+		"knee_l": Vector3(-0.75, 0, 0), "knee_r": Vector3(-0.68, 0, 0),
+		"shoulder_l": Vector3(1.3, 0, -0.35), "shoulder_r": Vector3(1.3, 0, 0.35),
+		"elbow_l": Vector3(0.4, 0, 0), "elbow_r": Vector3(0.4, 0, 0)}, 1.0)
+	var ttg := player.time_to_ground()
+	if player.velocity.y < 0.0 and ttg < 0.22:
+		_apply(p, RECEPTION, _smooth(1.0 - ttg / 0.22))
+	last_phase = "salida"
 
 ## DIVE (tirarse de cabeza): impulso con una pierna, después cuerpo recto y estirado, brazos por
 ## delante de la cabeza (las manos buscan la barra o el muro) y la mirada al frente; al llegar al
@@ -1434,7 +1541,9 @@ func _vault_pose(p: Dictionary) -> Basis:
 			# Tres fases como un kong real: se lanza con los brazos al frente (tronco a ~60°),
 			# apoya y empuja mientras las piernas recogidas pasan entre los brazos, y sale con las
 			# piernas delante, el tronco enderezándose y los brazos al frente para equilibrar
-			var dive := _smooth(s / 0.3) * (1.0 - _smooth((s - 0.4) / 0.45))
+			# El tronco sigue inclinado hacia delante mientras las piernas pasan bajo el pecho y solo
+			# se endereza al final (no queda erguido y "sentado" encima del obstáculo)
+			var dive := _smooth(s / 0.3) * (1.0 - _smooth((s - 0.5) / 0.45))
 			if player.vault.get("gainer", false):
 				# Kong gainer: tras el apoyo sube las rodillas al pecho y se endereza ya agrupado
 				# para empezar el giro atrás encima del obstáculo
@@ -1456,7 +1565,7 @@ func _vault_pose(p: Dictionary) -> Basis:
 			p.neck.x = 0.4 * dive + 0.05
 			_apply(p, KONG_EXIT_LEGS, _smooth((s - 0.55) / 0.3))
 			p.spine.x -= 0.15 * _smooth((s - 0.6) / 0.3)          # sale algo inclinado hacia delante, no echado atrás
-			return Basis(Vector3.RIGHT, -1.05 * dive)
+			return Basis(Vector3.RIGHT, -1.05 * dive - 0.22 * _smooth((s - 0.6) / 0.3))
 		"Plancha Over":
 			# Igual que la plancha back hasta la plancha; después empuja y la cadera pasa sobre las
 			# manos: se agrupa y se endereza encima del muro para el mortal atrás al otro lado
