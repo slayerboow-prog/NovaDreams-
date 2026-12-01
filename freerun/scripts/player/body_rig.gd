@@ -412,7 +412,11 @@ func _process(dt: float) -> void:
 		PlayerController.State.ROLL:
 			_tuck_pose(target, 1.0)
 			var s := player.roll_progress()
-			tilt = Basis(Vector3.RIGHT, -TAU * _ease_in_out(s))
+			# Tras un dive la voltereta sigue desde la inclinación con que llegan las manos (sin
+			# volver a ponerse de pie de golpe); si no, la voltereta normal desde de pie
+			var p0 := player.roll_pitch0
+			var e := _ease_in_out(s) if p0 < 0.2 else 1.0 - pow(1.0 - s, 1.6)
+			tilt = Basis(Vector3.RIGHT, -(p0 + (TAU - p0) * e))
 			drop = sin(s * PI) * 0.45
 			blend_speed = 25.0
 		PlayerController.State.SKILL:
@@ -845,9 +849,12 @@ func _dive_air(p: Dictionary) -> void:
 		"knee_l": Vector3(-0.2, 0, 0), "knee_r": Vector3(-0.35, 0, 0)}, 1.0)
 	_apply(p, {"hip_l": Vector3(0.9, 0, 0), "knee_l": Vector3(-1.2, 0, 0), "hip_r": Vector3(-0.3, 0, 0),
 		"knee_r": Vector3(-0.1, 0, 0), "spine": Vector3(-0.2, 0, 0)}, imp)
-	_apply(p, {"shoulder_l": Vector3(2.2, 0, -0.3), "shoulder_r": Vector3(2.2, 0, 0.3),
-		"elbow_l": Vector3(0.35, 0, 0), "elbow_r": Vector3(0.35, 0, 0), "neck": Vector3(-0.2, 0, 0),
-		"hip_l": Vector3(0.6, 0, 0), "hip_r": Vector3(0.6, 0, 0), "knee_l": Vector3(-1.0, 0, 0), "knee_r": Vector3(-1.0, 0, 0)}, land)
+	# Llegando al suelo: brazos por delante buscando el suelo (codos algo flexionados para
+	# amortiguar), barbilla al pecho y piernas que empiezan a recogerse para la voltereta
+	_apply(p, {"shoulder_l": Vector3(2.75, 0, -0.32), "shoulder_r": Vector3(2.75, 0, 0.32),
+		"elbow_l": Vector3(0.55, 0, 0), "elbow_r": Vector3(0.55, 0, 0), "neck": Vector3(-0.45, 0, 0),
+		"spine": Vector3(-0.3, 0, 0),
+		"hip_l": Vector3(0.45, 0, 0), "hip_r": Vector3(0.45, 0, 0), "knee_l": Vector3(-0.8, 0, 0), "knee_r": Vector3(-0.8, 0, 0)}, land)
 	last_phase = "impulso" if imp > 0.5 else ("recepcion" if land > 0.5 else "plancha")
 
 ## Salto de precisión: brazos lanzados al frente en el despegue (pies juntos), rodillas recogidas

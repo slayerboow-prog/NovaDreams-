@@ -136,11 +136,15 @@ var dive_pitch := 0.0                   # inclinación hacia delante del cuerpo 
 var dive_twist := 0.0                   # giro acumulado sobre el eje largo (rad)
 var dive_twist_dir := 0.0
 var dive_twist_stop := INF              # al soltar el morado: vuelta completa en la que se para
-const DIVE_SPEED_MIN := 4.8             # m/s hacia delante aunque salgas parado
-const DIVE_SPEED_MAX := 9.5
-const DIVE_VY := 3.8                    # ~0,75 m de subida: vuelo largo y rasante
+var dive_air_buffer := 0.0              # DIVE pulsado en el aire durante un mortal: sale al terminarlo
+var roll_pitch0 := 0.0                  # voltereta que empieza ya inclinada (viene de un dive)
+const DIVE_SPEED_MIN := 3.2             # m/s hacia delante saliendo parado (impulso de piernas)
+const DIVE_SPEED_MAX := 8.0             # nunca más rápido que un sprint: el dive no da velocidad
+const DIVE_VY := 3.4                    # ~0,6 m de subida: parábola de un salto real, sin planear
 const DIVE_PITCH := 1.42                # cuerpo casi horizontal, de cabeza
-const DIVE_LAND_PITCH := 0.55           # al llegar al suelo: manos abajo y rueda
+const DIVE_LAND_PITCH := 1.45           # al llegar al suelo: manos abajo (la voltereta sigue desde aquí)
+const DIVE_PITCH_MAX := 1.95            # cayendo: de cabeza como mucho ~110° (las manos buscan el suelo)
+const DIVE_AIR_SPEED_MIN := 1.2         # dive desde un salto en el sitio: los brazos lanzan algo el cuerpo
 const DIVE_TWIST_RATE := 14.0           # rad/s con el morado inclinado a fondo
 const DIVE_KIND := {"speed": "Speed Vault", "kash": "Kash Vault", "thief": "Thief Vault", "turn": "Turn Vault",
 	"reverse": "Reverse Vault", "double_kong": "Double Kong"}
@@ -343,6 +347,7 @@ func _physics_process(dt: float) -> void:
 	vault_buffer = 0.3 if intent.vault_pressed else maxf(0.0, vault_buffer - dt)
 	grab_buffer = 0.3 if intent.grab_pressed else maxf(0.0, grab_buffer - dt)
 	dive_buffer = maxf(0.0, dive_buffer - dt)
+	dive_air_buffer = maxf(0.0, dive_air_buffer - dt) if state == State.AIR else 0.0
 	chain.tick(dt)
 	roundoff_timer = chain.time_left()
 	# Gestos del joystick derecho: solo cuentan los que empiezan en el suelo (o durante una
@@ -1078,6 +1083,8 @@ func _state_air(dt: float) -> void:
 
 	# Dive Kong: saltando hacia un obstáculo desde lejos, las manos solo llegan si la trayectoria
 	# da para ello (distancia y altura). Si te quedas corto o bajo, no hay kong.
+	if dive_air_buffer > 0.0 and _dive_in_air():
+		dive_air_buffer = 0.0
 	if air_kind == "dive" and not tricks.active:
 		_dive_step(dt)
 		if _try_bar_grab():
@@ -1359,8 +1366,10 @@ func _land() -> void:
 			_emit_move("Safety Roll", 1.0, {"impact": impact})
 		elif air_kind == "dive":
 			_emit_move("Dive Roll", 1.0, {"difficulty": 0.3})     # plancha: manos al suelo y rueda
+		var p0 := dive_pitch if air_kind == "dive" else 0.0
 		_set_state(State.GROUND)
 		_start_roll(true)
+		roll_pitch0 = clampf(p0, 0.0, DIVE_PITCH_MAX)
 		return
 	_set_state(State.GROUND)
 	if hard:
@@ -1765,7 +1774,9 @@ func _apply_pattern(p: Dictionary) -> void:
 			keep_t = 0.7
 			air_grab_t = 0.7
 		"dive":
-			if not air:
+			if state == State.AIR:
+				dive_air_buffer = 0.45           # tras SALTO: se tira de cabeza en el aire
+			elif not air:
 				dive_buffer = 0.3
 		"precision":
 			if not air:
@@ -1956,8 +1967,10 @@ const DIVE_MAX_ABOVE := 1.45        # la parte de arriba como mucho a la altura 
 const DIVE_MIN_ABOVE := -0.7        # pasando por encima: las manos aún llegan abajo hasta ~0,7 m
 
 func _try_dive_kong() -> bool:
-	if state != State.AIR or tricks.has_rotation() or air_kind not in ["run", "stand", "dive"]:
+	if state != State.AIR or tricks.has_rotation() or air_kind not in ["run", "stand", "dive", "fall", "long", "precision"]:
 		return false
+	if air_kind in ["fall", "long", "precision"] and (vault_pref_t <= 0.0 or vault_pref == ""):
+		return false                 # cayendo o en salto de longitud: solo si pides el kong / vault
 	var dove := air_kind == "dive"
 	var turns := roundi(dive_twist / TAU) if dove else 0
 	if dove and absf(dive_twist - turns * TAU) > 0.9:
@@ -1999,14 +2012,14 @@ func _try_dive_kong() -> bool:
 		return false
 	var kind := "Kong Up" if mount else "Dive Kong"
 	var shown := kind
-	if dove and not mount:
-		# DIVE: el vault pedido con su botón (antes o durante la plancha) sale al llegar; si no, kong.
-		# Con giros completos sobre el eje largo antes de apoyar las manos = Vortex Kong
-		if vault_pref_t > 0.0 and DIVE_KIND.has(vault_pref):
-			kind = DIVE_KIND[vault_pref]
-			shown = "Dive " + kind
-		elif turns != 0:
-			shown = "Vortex Kong" if absi(turns) == 1 else "%s Vortex Kong" % ["Double", "Triple"][mini(absi(turns), 3) - 2]
+	if not mount and vault_pref_t > 0.0 and DIVE_KIND.has(vault_pref):
+		# El vault pedido con su botón (en el suelo, en el salto o durante la plancha) sale al llegar
+		kind = DIVE_KIND[vault_pref]
+		shown = ("Dive " + kind) if dove else kind
+	elif dove and not mount and turns != 0:
+		# Giros completos sobre el eje largo antes de apoyar las manos = Vortex Kong
+		shown = "Vortex Kong" if absi(turns) == 1 else "%s Vortex Kong" % ["Double", "Triple"][mini(absi(turns), 3) - 2]
+	if dove:
 		dive_twist = 0.0
 	# Técnica: manos a la altura buena (ni rozando con los pies ni con los brazos al límite)
 	var timing := 1.0 if above > 0.25 and above < 1.15 else 0.7
@@ -2043,7 +2056,9 @@ func _dive() -> void:
 	var w := wish_dir()
 	if w.length() > 0.3 and spd <= 1.0:
 		dir = w.normalized()
-	var hs := clampf(spd * 1.05 + 1.6, DIVE_SPEED_MIN, DIVE_SPEED_MAX)
+	# Como un salto de verdad: sale con la velocidad que traes (un poco más por el impulso de
+	# piernas) y una parábola normal; no planea ni acelera en el aire
+	var hs := clampf(spd * 0.95 + 0.7, DIVE_SPEED_MIN, DIVE_SPEED_MAX)
 	velocity = dir * hs + Vector3.UP * minf(DIVE_VY, t.max_jump_velocity())
 	facing = dir
 	dive_pitch = 0.0
@@ -2055,10 +2070,40 @@ func _dive() -> void:
 	_enter_air("dive")
 	_emit_move("Dive", 1.0, {"difficulty": 0.3})
 
+## DIVE en el aire (después de SALTO, al caer de un borde o al acabar un mortal): el cuerpo se
+## lanza de cabeza conservando la trayectoria que traía (en el aire no se gana impulso). Desde
+## ahí valen el kong / vault de su botón al llegar al muro, agarrar una barra o entrar al agua.
+func _dive_in_air() -> bool:
+	if state != State.AIR or air_kind == "dive" or tricks.active or buoy_air:
+		return false
+	var hv := horizontal_velocity()
+	var f := ObstacleSensor.flat(facing).normalized()
+	if hv.dot(f) < DIVE_AIR_SPEED_MIN:
+		hv += f * (DIVE_AIR_SPEED_MIN - hv.dot(f))
+	velocity.x = hv.x
+	velocity.z = hv.z
+	if hv.length() > 0.5:
+		facing = hv.normalized()
+	dive_pitch = 0.0
+	dive_twist = 0.0
+	dive_twist_dir = 0.0
+	dive_twist_stop = INF
+	roll_on_land = true
+	air_kind = "dive"
+	tricks.reset("dive", hv.dot(facing))
+	tricks.travel_speed = speed()
+	_emit_move("Dive", 1.0, {"difficulty": 0.35, "air": true})
+	return true
+
 ## Plancha en el aire: el cuerpo se tumba de cabeza; el morado lo hace girar (vueltas completas).
 func _dive_step(dt: float) -> void:
-	var want := DIVE_PITCH
-	var rate := 7.5
+	# El cuerpo sigue la trayectoria (como un saltador de verdad): subiendo va inclinado hacia
+	# delante, en lo alto queda horizontal y al caer la cabeza baja para que las manos lleguen
+	# primero. No se queda tumbado "volando".
+	var hs := horizontal_velocity().length()
+	var path := atan2(-velocity.y, maxf(hs, 1.0))
+	var want := clampf(PI * 0.5 + path * 0.85, 0.75, DIVE_PITCH_MAX)
+	var rate := 9.0 if tricks.air_time < 0.15 else 4.5
 	var surf := _water_surface_below()
 	if surf > -INF:
 		# Salto al agua de cabeza: de la plancha a vertical (cabeza abajo, brazos por delante) justo
@@ -2070,9 +2115,9 @@ func _dive_step(dt: float) -> void:
 			var t_left := (-vy + sqrt(vy * vy + 2.0 * _air_gravity_base() * h)) / maxf(_air_gravity_base(), 0.1)
 			rate = clampf((want - dive_pitch) / maxf(t_left - 0.06, 0.08), 1.5, 9.0)
 		else:
-			want = DIVE_PITCH
+			want = maxf(want, DIVE_PITCH)
 	elif velocity.y < 0.0 and time_to_ground() < 0.3:
-		want = DIVE_LAND_PITCH
+		want = clampf(want, DIVE_LAND_PITCH, DIVE_PITCH_MAX)     # manos al suelo para rodar
 	dive_pitch = move_toward(dive_pitch, want, rate * dt)
 	var x := intent.twist
 	if absf(x) > 0.25:
@@ -3005,6 +3050,7 @@ func _start_roll(from_landing: bool) -> void:
 	velocity = Vector3(roll_dir.x * spd, -1.0, roll_dir.z * spd)
 	facing = roll_dir
 	roll_buffer = 0.0
+	roll_pitch0 = 0.0
 	_set_state(State.ROLL)
 	if not from_landing:
 		_emit_move("Roll", 1.0, {})
