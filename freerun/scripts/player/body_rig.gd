@@ -392,6 +392,8 @@ func _process(dt: float) -> void:
 			tilt = _vault_pose(target)
 			drop = _vdrop
 			blend_speed = 20.0
+			if float(player.vault.get("front", 1.0)) < 0.7 and player.vault_progress() < 0.2:
+				blend_speed = 42.0          # pegado al obstáculo: la zancada de carrera se recoge ya (sin rozar la cara)
 		PlayerController.State.WALLRUN:
 			_run_pose(target, maxf(spd, 6.0) * 1.15, dt)
 			var side: float = player.wall.get("side", 1.0)
@@ -1706,6 +1708,10 @@ func _kong_pass(p: Dictionary, w: float) -> void:
 	for k in KONG_PASS.keys():
 		p[k] = (KONG_PASS[k] as Vector3) * w
 
+const KONG_CLOSE_TAKEOFF := {"spine": Vector3(-0.1, 0, 0), "neck": Vector3(0.35, 0, 0),
+	"hip_l": Vector3(-0.28, 0, -0.05), "knee_l": Vector3(-0.35, 0, 0),
+	"hip_r": Vector3(-0.18, 0, 0.05), "knee_r": Vector3(-0.5, 0, 0),
+	"shoulder_l": Vector3(2.3, 0, -0.22), "shoulder_r": Vector3(2.2, 0, 0.2)}
 const KONG_EXIT_LEGS := {"hip_l": Vector3(1.0, 0, -0.06), "hip_r": Vector3(0.9, 0, 0.06),
 	"knee_l": Vector3(-0.9, 0, 0), "knee_r": Vector3(-0.8, 0, 0), "spine": Vector3(-0.35, 0, 0)}
 
@@ -1900,6 +1906,9 @@ func _vault_pose(p: Dictionary) -> Basis:
 			# Pegado al obstáculo: las dos piernas estiradas atrás (la recogida rozaría la cara del muro)
 			_apply(p, {"hip_r": Vector3(-0.06, 0, 0.06), "knee_r": Vector3(-0.28, 0, 0)}, dive * (1.0 - tk) * (1.0 - _knee_room()))
 			_apply(p, KONG_TAKEOFF, (1.0 - _smooth(s / 0.24)) * _knee_room())
+			# Despegue pegado al muro: las dos piernas atrás desde el primer instante (la de delante de
+			# la zancada de carrera rozaría la cara del obstáculo)
+			_apply(p, KONG_CLOSE_TAKEOFF, (1.0 - _smooth(s / 0.3)) * (1.0 - _knee_room()))
 			_apply(p, KONG_EXIT_LEGS, _smooth((s - 0.55) / 0.3) * (1.0 - hold))
 			p.spine.x -= 0.15 * _smooth((s - 0.6) / 0.3)          # sale algo inclinado hacia delante, no echado atrás
 			return Basis(Vector3.RIGHT, -1.05 * maxf(dive, 0.55 * hold * _smooth((s - 0.2) / 0.1)) - 0.22 * _smooth((s - 0.6) / 0.3))
