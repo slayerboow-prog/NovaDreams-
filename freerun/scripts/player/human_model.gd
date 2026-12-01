@@ -5,6 +5,11 @@ extends Node3D
 ## BodyRig, así que usa exactamente las mismas animaciones, IK y físicas que el cuerpo procedural.
 
 const MODEL := "res://assets/characters/athlete.glb"
+## Mapas de la piel (tools/athlete/aaa_textures.py): poros y microrelieve, y brillo de la piel
+const SKIN_NORMAL := "res://assets/characters/athlete_skin_normal.jpg"
+const SKIN_ROUGH := "res://assets/characters/athlete_skin_rough.jpg"
+## Capa de render del atleta: además de la del mundo, la de sus luces propias (relleno y contraluz)
+const CHAR_LAYER := 1 << 9
 ## articulación del BodyRig -> huesos del modelo que la siguen (el resto conserva su pose de reposo)
 const MAP := {
 	"pelvis": ["pelvis"], "spine": ["spine_01", "spine_02", "spine_03"], "neck": ["neck_01", "head"],
@@ -44,7 +49,10 @@ func build(joints: Dictionary) -> bool:
 		inst.scale = Vector3.ONE * (rig_hip / hip_y)
 	for mi in inst.find_children("*", "MeshInstance3D", true, false):
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		(mi as MeshInstance3D).layers |= CHAR_LAYER
 		_tune_materials(mi as MeshInstance3D)
+	if rig_enabled:
+		_build_light_rig()
 	# Calibración en reposo: base del hueso = base de la articulación * C
 	for jn in MAP.keys():
 		var j: Node3D = joints[jn]
@@ -75,40 +83,139 @@ func _tune_materials(mi: MeshInstance3D) -> void:
 		var m := src.duplicate() as StandardMaterial3D
 		var nm := String(src.resource_name).to_lower()
 		if nm.ends_with("body"):
+			# Piel: poros y microrelieve, brillo algo mayor en frente, nariz y pómulos, y un borde
+			# cálido a contraluz (como la luz que atraviesa la piel en orejas y bordes)
 			m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-			m.roughness = 0.6
-			m.metallic_specular = 0.3
-		elif nm.contains("suit"):
-			m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-			m.roughness = 0.9
-			m.metallic_specular = 0.25
-			# La textura es negro absoluto (silueta plana); una tela negra real refleja algo de luz
-			# y se le ven los pliegues: ~8 veces más clara (la franja y la estrella siguen blancas)
-			m.albedo_color = Color(2.4, 2.4, 2.45)
-			m.normal_scale = 1.4
+			m.roughness = 1.0
+			m.metallic_specular = 0.42
+			if ResourceLoader.exists(SKIN_ROUGH):
+				m.roughness_texture = load(SKIN_ROUGH)
+				m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+			if ResourceLoader.exists(SKIN_NORMAL):
+				m.normal_enabled = true
+				m.normal_texture = load(SKIN_NORMAL)
+				m.normal_scale = 0.55
 			m.rim_enabled = true
-			m.rim = 0.35
-			m.rim_tint = 0.2
+			m.rim = 0.22
+			m.rim_tint = 0.75
+		elif nm.contains("suit") or nm.contains("cargo"):
+			m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+			# Camiseta de tirantes y pantalón cargo negros: trama y pliegues (mapa de normales) y un
+			# brillo suave de tejido en los bordes; paneles, ribetes y logo P ya van en la textura
+			m.roughness = 0.86
+			m.metallic_specular = 0.3
+			m.albedo_color = Color(1.0, 1.0, 1.0)
+			if m.normal_texture != null:
+				m.normal_enabled = true
+				m.normal_scale = 0.8
+			m.rim_enabled = true
+			m.rim = 0.4
+			m.rim_tint = 0.25
 		elif nm.contains("shoe"):
 			m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-			m.roughness = 0.58
-			m.metallic_specular = 0.4
-			m.albedo_color = Color(2.1, 2.1, 2.1)
+			# Zapatillas blancas y negras (la textura ya trae el blanco: sin aclarar)
+			m.roughness = 0.5
+			m.metallic_specular = 0.45
+			m.albedo_color = Color(1.0, 1.0, 1.0)
 			m.rim_enabled = true
 			m.rim = 0.2
 			m.rim_tint = 0.3
 		elif nm.contains("short02"):
 			# Pelo: recorte por alfa (sin problemas de orden) y brillo suave
+			# (alfa a cobertura con MSAA: bordes de los mechones suaves, sin parpadeos)
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-			m.alpha_scissor_threshold = 0.35
-			m.roughness = 0.55
-			m.metallic_specular = 0.45
+			m.alpha_scissor_threshold = 0.4
+			m.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE
+			m.roughness = 0.62
+			m.metallic_specular = 0.3
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			m.rim_enabled = true
+			m.rim = 0.3
+			m.rim_tint = 0.6
+		elif nm.contains("brow") or nm.contains("lash"):
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+			m.alpha_scissor_threshold = 0.3
+			m.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE
 		elif nm.contains("eye") and not nm.contains("brow") and not nm.contains("lash"):
 			m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 			m.roughness = 0.15
 			m.metallic_specular = 0.7
 		mi.set_surface_override_material(i, m)
+
+## Luces del atleta (como en los juegos AAA): un relleno suave desde el lado de la cámara y un
+## contraluz frío desde detrás que recorta la silueta; solo iluminan al atleta (capa CHAR_LAYER),
+## sin sombras. Siguen a la cámara para que el atleta tenga volumen también en la sombra.
+## (Luces puntuales: en el renderizador de móvil/web las direccionales no respetan la capa.)
+static var rig_enabled := true
+var _fill: OmniLight3D
+var _rim: OmniLight3D
+
+func _mk_light(energy: float, col: Color, rng: float, spec: float) -> OmniLight3D:
+	var l := OmniLight3D.new()
+	l.light_energy = energy
+	l.light_color = col
+	l.omni_range = rng
+	l.omni_attenuation = 0.6
+	l.light_cull_mask = CHAR_LAYER
+	l.shadow_enabled = false
+	l.light_specular = spec
+	add_child(l)
+	return l
+
+func _build_light_rig() -> void:
+	_fill = _mk_light(0.55, Color(1.0, 0.95, 0.88), 4.0, 0.25)
+	_rim = _mk_light(2.6, Color(0.8, 0.88, 1.0), 3.2, 1.0)
+
+func _process(_dt: float) -> void:
+	if _fill == null:
+		return
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var c := global_position + Vector3.UP * 0.95
+	var to_cam := cam.global_position - c
+	to_cam.y = 0.0
+	to_cam = to_cam.normalized() if to_cam.length() > 0.01 else Vector3.BACK
+	var side := to_cam.cross(Vector3.UP)
+	# Relleno: entre el atleta y la cámara, algo a un lado y por encima
+	_fill.global_position = c + to_cam * 1.6 + side * 0.9 + Vector3.UP * 0.8
+	# Contraluz: detrás del atleta (visto desde la cámara), alto y al otro lado
+	_rim.global_position = c - to_cam * 1.1 - side * 0.7 + Vector3.UP * 0.9
+
+## Clavícula: el modelo viene en pose de A (clavículas levantadas). Sin esto, con los brazos
+## abajo los hombros quedan encogidos hacia las orejas. Baja ~12° con el brazo colgando, queda
+## neutra con el brazo horizontal y sube al levantarlo por encima de la cabeza (colgarse, agarrar).
+const CLAV_DROP := 0.21
+const CLAV_RAISE := 0.32
+const CLAV_BACK := 0.16                  # hombros atrás: pecho abierto (no caídos hacia delante)
+func _relax_clavicle(shoulder: Node3D, sk_inv: Transform3D) -> void:
+	var side := "l" if shoulder == _joints.get("shoulder_l") else "r"
+	var ci := skeleton.find_bone("clavicle_" + side)
+	var ui := skeleton.find_bone("upperarm_" + side)
+	if ci < 0 or ui < 0:
+		return
+	skeleton.set_bone_pose_rotation(ci, skeleton.get_bone_rest(ci).basis.get_rotation_quaternion())
+	var arm := (shoulder.global_transform.basis.orthonormalized() * Vector3.DOWN).normalized()
+	var elev := arm.angle_to(Vector3.DOWN)                 # 0 colgando · PI/2 horizontal · PI arriba
+	var a := -CLAV_DROP * (1.0 - clampf(elev / (PI * 0.5), 0.0, 1.0)) + CLAV_RAISE * clampf((elev - PI * 0.5) / (PI * 0.5), 0.0, 1.0)
+	if absf(a) < 0.001:
+		return
+	var cg := skeleton.get_bone_global_pose(ci)
+	var tip := skeleton.get_bone_global_pose(ui).origin - cg.origin
+	var down := (sk_inv.basis * Vector3.DOWN).normalized()
+	var axis := tip.cross(down)
+	if axis.length() < 1e-5:
+		return
+	# a < 0 baja el extremo del hombro (hacia abajo), a > 0 lo sube
+	var rot := Basis(axis.normalized(), -a)
+	# Hombro atrás (retracción de la escápula), menos cuanto más alto va el brazo
+	var pel: Node3D = _joints.get("pelvis")
+	if pel != null:
+		var back := (sk_inv.basis * (pel.global_transform.basis.orthonormalized() * Vector3.BACK)).normalized()
+		var ax2 := tip.cross(back)
+		if ax2.length() > 1e-5:
+			rot = Basis(ax2.normalized(), CLAV_BACK * (1.0 - clampf(elev / PI, 0.0, 1.0))) * rot
+	skeleton.set_bone_global_pose(ci, Transform3D((rot * cg.basis).orthonormalized(), cg.origin))
 
 const FINGERS := ["index", "middle", "ring", "pinky"]
 var _finger_bones := []    # [hueso, rotación de reposo, curva]
@@ -136,6 +243,8 @@ func sync(grip := 0.0) -> void:
 	for l in _links:
 		var j: Node3D = l[0]
 		var bi: int = l[1]
+		if j == _joints.get("shoulder_l") or j == _joints.get("shoulder_r"):
+			_relax_clavicle(j, sk_inv)
 		var jg := j.global_transform.orthonormalized()
 		var jb := jg.basis
 		var frac: float = l[3]

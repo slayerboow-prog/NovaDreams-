@@ -2,27 +2,27 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c6n7oq20q0dk5"
-path="res://.godot/imported/athlete_suit_diffuse.png-cfda52358c9c1478cf9e5b66d6dcfbcf.ctex"
+uid="uid://byqwrf88y2udq"
+path="res://.godot/imported/athlete_pants_normal.jpg-003969fc13fec56766d880776b426b31.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "dae919b96bc0a7eb68bd7e0635420fe7"
+"md5": "419b26a4ab918f54186e11df080f28cd"
 }
 
 [deps]
 
-source_file="res://assets/characters/athlete_suit_diffuse.png"
-dest_files=["res://.godot/imported/athlete_suit_diffuse.png-cfda52358c9c1478cf9e5b66d6dcfbcf.ctex"]
+source_file="res://assets/characters/athlete_pants_normal.jpg"
+dest_files=["res://.godot/imported/athlete_pants_normal.jpg-003969fc13fec56766d880776b426b31.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

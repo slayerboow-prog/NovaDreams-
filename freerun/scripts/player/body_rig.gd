@@ -305,7 +305,7 @@ func _process(dt: float) -> void:
 				drop = _load_pose(target)
 				blend_speed = 34.0
 			var c := player.land_impact
-			var big := float(player.last_landing.get("impact", 0.0)) > 9.0 and player.land_timer < 0.7 \
+			var big := float(player.last_landing.get("impact", 0.0)) > 6.0 and player.land_timer < 0.7 \
 				and player.land_quality in ["perfect", "clean"]
 			var prec_land: bool = player.last_landing.get("precision", false) and player.land_timer < 0.8 \
 				and player.land_quality in ["perfect", "clean"] and not big
@@ -362,7 +362,7 @@ func _process(dt: float) -> void:
 						target.spine.x -= 0.3 * c
 			# Tras recibir: brazos abiertos a los lados buscando el equilibrio (oscilan y se recogen)
 			var lt := player.land_timer
-			var shaky := float(player.last_landing.get("impact", 0.0)) > 9.0 or player.land_quality in ["sloppy", "hard"]
+			var shaky := float(player.last_landing.get("impact", 0.0)) > 6.0 or player.land_quality in ["sloppy", "hard"]
 			if shaky and lt > 0.08 and lt < 1.1 and spd < 4.0 and player.jump_load <= 0.0:
 				var wb := _smooth((lt - 0.08) / 0.18) * _smooth((1.1 - lt) / 0.45)
 				var wob := sin(lt * 9.0) * 0.18 * (1.1 - lt)
@@ -739,17 +739,21 @@ func _idle_pose(p: Dictionary) -> void:
 	# De pie natural (medido en el modelo): oreja, hombro y cadera en la misma vertical. Con la
 	# columna a cero el tórax del atleta queda inclinado hacia delante (cabeza 10 cm por delante
 	# de la cadera, como encorvado con la tripa fuera), así que se endereza un poco.
+	# Postura neutra y simétrica (sin cargar el peso en una pierna ni ladear la columna): solo la
+	# respiración, que sube y baja el pecho
 	p.spine.x = 0.18 + 0.02 * b
-	p.spine.z = 0.025 * sway
+	p.spine.z = 0.0
 	p.neck.x = -0.04 - 0.015 * b
-	# Brazos relajados: caen junto al cuerpo con la mano al lado del muslo (no por delante) y los
-	# codos apenas flexionados
-	p.shoulder_l.x = -0.24 + 0.02 * b; p.shoulder_r.x = -0.22 + 0.02 * b
-	p.shoulder_l.z = -0.035; p.shoulder_r.z = 0.035
-	p.elbow_l.x = 0.16; p.elbow_r.x = 0.14
-	p.hip_l.x = 0.04; p.hip_r.x = 0.08
-	p.hip_l.z = -0.05; p.hip_r.z = 0.04 + 0.02 * sway
-	p.knee_l.x = -0.05; p.knee_r.x = -0.16
+	# Brazos como un atleta de pie: cuelgan rectos a los lados, algo separados del tronco (se ve
+	# hueco entre brazo y costado), codos apenas flexionados y palmas hacia el muslo; igual en los
+	# dos lados (los hombros van atrás y abajo: ver HumanModel._relax_clavicle)
+	p.shoulder_l.x = -0.16 + 0.02 * b; p.shoulder_r.x = -0.16 + 0.02 * b
+	p.shoulder_l.z = -0.15; p.shoulder_r.z = 0.15
+	p.elbow_l.x = 0.1; p.elbow_r.x = 0.1
+	p.hip_l.x = 0.05; p.hip_r.x = 0.05
+	p.hip_l.z = -0.035; p.hip_r.z = 0.035
+	p.knee_l.x = -0.08; p.knee_r.x = -0.08
+	var _unused := sway
 
 func _run_pose(p: Dictionary, spd: float, dt: float) -> void:
 	var step_len := 0.55 + 0.085 * spd
@@ -1022,18 +1026,19 @@ func _gather_pose(kind: String, rs: float, ph: float) -> Dictionary:
 		"cork":
 			# Tirabuzón: piernas juntas y casi rectas (eje recto y rápido), brazos cerrados al pecho
 			# y la cabeza mirando por encima del hombro hacia el giro
-			return {"spine": Vector3(-0.08, 0, 0), "neck": Vector3(0.15, 0.45 * rs, 0),
-				"hip_l": Vector3(0.28, 0, 0.07), "hip_r": Vector3(0.3, 0, -0.07),
-				"knee_l": Vector3(-0.22, 0, 0), "knee_r": Vector3(-0.25, 0, 0),
+			return {"spine": Vector3(-0.12, 0, 0), "neck": Vector3(0.15, 0.45 * rs, 0),
+				"hip_l": Vector3(0.52, 0, 0.07), "hip_r": Vector3(0.58, 0, -0.07),
+				"knee_l": Vector3(-0.8, 0, 0), "knee_r": Vector3(-0.9, 0, 0),
 				"shoulder_l": Vector3(0.6, 0, 0.6), "shoulder_r": Vector3(0.6, 0, -0.6),
 				"elbow_l": Vector3(2.35, 0, 0), "elbow_r": Vector3(2.35, 0, 0)}
 		"twist":
 			# Mortal con tirabuzón: cuerpo largo para girar rápido sobre el eje largo, pero no
 			# rígido: cadera y rodillas un poco flexionadas (natural, y desde ahí agruparse otra
 			# vez es inmediato) y brazos cerrados al pecho
-			return {"spine": Vector3(-0.08, 0, 0), "neck": Vector3(0.1, 0, 0),
-				"hip_l": Vector3(0.38, 0, 0.03), "hip_r": Vector3(0.42, 0, -0.03),
-				"knee_l": Vector3(-0.55, 0, 0), "knee_r": Vector3(-0.6, 0, 0),
+			# (piernas algo flexionadas y escalonadas: nada de ir como una tabla)
+			return {"spine": Vector3(-0.12, 0, 0), "neck": Vector3(0.1, 0, 0),
+				"hip_l": Vector3(0.55, 0, 0.04), "hip_r": Vector3(0.72, 0, -0.04),
+				"knee_l": Vector3(-0.95, 0, 0), "knee_r": Vector3(-1.15, 0, 0),
 				"shoulder_l": Vector3(0.55, 0, 0.6), "shoulder_r": Vector3(0.55, 0, -0.6),
 				"elbow_l": Vector3(2.35, 0, 0), "elbow_r": Vector3(2.35, 0, 0)}
 		"kick":

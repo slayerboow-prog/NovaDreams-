@@ -2,29 +2,26 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dnvv5ina0hkmj"
-path="res://.godot/imported/athlete_eyebrow001.png-ea8a412cf638a1055afcfc7e0c08a319.ctex"
+uid="uid://dply1ukdseeks"
+path="res://.godot/imported/athlete_skin_normal.jpg-d834b9b300ace20241e4c2909948a197.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "67bd4a6045281c2f8aa7f28610223c5c"
 }
 
 [deps]
 
-source_file="res://assets/characters/athlete_eyebrow001.png"
-dest_files=["res://.godot/imported/athlete_eyebrow001.png-ea8a412cf638a1055afcfc7e0c08a319.ctex"]
+source_file="res://assets/characters/athlete_skin_normal.jpg"
+dest_files=["res://.godot/imported/athlete_skin_normal.jpg-d834b9b300ace20241e4c2909948a197.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

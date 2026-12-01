@@ -4,9 +4,9 @@ extends Resource
 ## Las cinco disciplinas comparten este mismo controlador y estos valores.
 
 # Locomoción
-@export var walk_speed := 2.6
-@export var run_speed := 6.4
-@export var sprint_speed := 9.4
+@export var walk_speed := 1.6           # andar (m/s, como una persona)
+@export var run_speed := 5.2            # trote/carrera
+@export var sprint_speed := 8.0         # sprint de un atleta de parkour
 @export var accel := 18.0              # aceleración cerca de la velocidad máxima
 @export var accel_start := 38.0        # aceleración al arrancar (explosiva)
 @export var overspeed_decel := 6.0      # pierde exceso de velocidad suavemente (conserva momentum)
@@ -19,12 +19,15 @@ extends Resource
 @export var flow_speed_bonus := 0.06    # en flow máximo, +6 % de velocidad punta (nada imposible)
 
 # Salto y aire
-@export var gravity := 22.0
-@export var trick_gravity_mult := 0.8  # en acrobacia: ~0,95 s de vuelo (menos flotante, más real)
-@export var jump_velocity := 8.4
+## Gravedad real (9,81 m/s²), también en las acrobacias. Ningún salto sube más de
+## max_jump_height (2 m): la velocidad de subida se limita a sqrt(2·g·h).
+@export var gravity := 9.81
+@export var trick_gravity_mult := 1.0
+@export var jump_velocity := 4.4        # salto en el sitio de ~1 m (atleta de parkour)
 @export var jump_speed_bonus := 0.06    # salto ligeramente más alto cuanto más rápido
+@export var max_jump_height := 2.0      # lo máximo que sube cualquier salto (m)
 @export var low_jump_mult := 2.2        # soltar salto pronto = salto corto
-@export var max_fall := 30.0
+@export var max_fall := 53.0            # velocidad terminal real de una persona
 @export var air_accel := 7.0
 @export var coyote_time := 0.12
 @export var jump_buffer_time := 0.14
@@ -34,8 +37,8 @@ extends Resource
 @export var perfect_angle := 14.0       # grados de error permitidos
 @export var clean_angle := 30.0
 @export var sloppy_angle := 58.0
-@export var hard_impact := 13.5         # m/s de caída (~4 m): sin rodar = recepción dura
-@export var crash_impact := 21.0        # m/s (~10 m): sin rodar = caída
+@export var hard_impact := 8.9          # m/s de caída (~4 m con gravedad real): sin rodar = recepción dura
+@export var crash_impact := 14.0        # m/s (~10 m): sin rodar = caída
 @export var roll_window := 0.32
 @export var roll_time := 0.55
 @export var crash_time := 1.5
@@ -71,3 +74,7 @@ extends Resource
 @export var open_mult_pro := 0.55
 
 @export var kill_y := -25.0
+
+## Velocidad de subida máxima para no pasar de max_jump_height con la gravedad real.
+func max_jump_velocity() -> float:
+	return sqrt(2.0 * gravity * max_jump_height)

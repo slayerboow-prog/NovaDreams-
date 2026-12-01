@@ -377,6 +377,7 @@ const TWIST_DEAD := 0.1
 const CHUTADA_TURN := PI / 4.0         # 45° justo al despegar, girando la cintura (sigue siendo chutada)
 const CHUTADA_TURN_TIME := 0.16        # s: el giro se hace en el despegue, no durante el mortal
 const CHUTADA_TILT := 0.42             # inclinación del eje durante la chutada
+const TWIST_TILT := 0.32               # mortal con tirabuzón: el eje va algo en diagonal (no tan recto)
 ## Joystick GIRO (modo gestos), dos zonas: inclinarlo un poco = GIRO (gira sin frenar el mortal:
 ## caben dobles, uno con tirabuzón y otro sin); deslizar más allá de TWIST_MODE_AT = TIRABUZÓN
 ## (el cuerpo se estira, el mortal va más despacio y el tirabuzón al máximo: un mortal, muchos giros).
@@ -671,6 +672,10 @@ func _update_basis() -> void:
 	if style == "cork" and dir.twist != 0:
 		var fr := clampf(absf(total.pitch) / (TAU * maxf(goal.pitch, 1)), 0.0, 1.0)
 		tilt = CORK_TILT * float(dir.twist) * sin(PI * fr)
+	elif dir.twist != 0 and dir.pitch != 0:
+		# Mortal con tirabuzón: gira un poco en diagonal y se endereza para caer
+		var frt := clampf(absf(total.pitch) / (TAU * maxf(goal.pitch, 1)), 0.0, 1.0)
+		tilt = TWIST_TILT * float(dir.twist) * sin(PI * frt)
 	elif style == "chutada":
 		# La patada y el pecho fuera inclinan el eje hacia el lado de la mirada
 		var frc := clampf(absf(total.pitch) / (TAU * maxf(goal.pitch, 1)), 0.0, 1.0)

@@ -2,13 +2,13 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://k5u5tnnapr1a"
+uid="uid://clwamygpuo2km"
 path="res://.godot/imported/athlete_skin_diffuse.png-1a0d7a82af0b0c837ca008b68ec92b7b.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "946ec6280cd27d7a5c9576cbc2f15310"
+"md5": "acb6055049b3305230b1687203d57aad"
 }
 
 [deps]
@@ -18,9 +18,9 @@ dest_files=["res://.godot/imported/athlete_skin_diffuse.png-1a0d7a82af0b0c837ca0
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.85
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
