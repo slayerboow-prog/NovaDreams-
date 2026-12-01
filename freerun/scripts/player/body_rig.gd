@@ -1121,8 +1121,8 @@ func _gather_pose(kind: String, rs: float, ph: float) -> Dictionary:
 	# Backflip real: espalda algo redonda, rodillas a un palmo del pecho (muslo-tronco ~30°),
 	# rodillas flexionadas ~123° y las manos agarrando rodillas / espinillas con los codos
 	# flexionados; la cabeza neutra
-	return {"spine": Vector3(-0.45, 0, 0), "neck": Vector3(0.05, 0, 0),
-		"hip_l": Vector3(2.1, 0, -0.1), "hip_r": Vector3(2.07, 0, 0.1), "knee_l": Vector3(-2.15, 0, 0), "knee_r": Vector3(-2.12, 0, 0),
+	return {"spine": Vector3(-0.55, 0, 0), "neck": Vector3(0.05, 0, 0),
+		"hip_l": Vector3(2.3, 0, -0.1), "hip_r": Vector3(2.27, 0, 0.1), "knee_l": Vector3(-2.3, 0, 0), "knee_r": Vector3(-2.27, 0, 0),
 		"shoulder_l": Vector3(0.75, 0, -0.2), "shoulder_r": Vector3(0.75, 0, 0.2),
 		"elbow_l": Vector3(1.4, 0, 0), "elbow_r": Vector3(1.4, 0, 0)}
 
@@ -1162,6 +1162,17 @@ const OPEN_POSE := {"spine": Vector3(-0.05, 0, 0), "neck": Vector3(0.1, 0, 0),
 	"hip_l": Vector3(0.22, 0, -0.05), "hip_r": Vector3(0.18, 0, 0.05), "knee_l": Vector3(-0.22, 0, 0), "knee_r": Vector3(-0.18, 0, 0),
 	"shoulder_l": Vector3(0.95, 0, -1.0), "shoulder_r": Vector3(0.95, 0, 1.0),
 	"elbow_l": Vector3(0.45, 0, 0), "elbow_r": Vector3(0.45, 0, 0)}
+
+## Fase 5 · APERTURA de los mortales hacia atrás / adelante (ver _trick_pose).
+const BACK_OPEN := {"spine": Vector3(-0.18, 0, 0), "neck": Vector3(0.05, 0, 0),
+	"hip_l": Vector3(0.62, 0, -0.07), "hip_r": Vector3(0.55, 0, 0.07), "knee_l": Vector3(-0.62, 0, 0), "knee_r": Vector3(-0.55, 0, 0),
+	"shoulder_l": Vector3(1.55, 0, -0.55), "shoulder_r": Vector3(1.55, 0, 0.55),
+	"elbow_l": Vector3(0.35, 0, 0), "elbow_r": Vector3(0.35, 0, 0)}
+const FRONT_OPEN := {"spine": Vector3(-0.3, 0, 0), "neck": Vector3(-0.1, 0, 0),
+	"hip_l": Vector3(0.7, 0, -0.07), "hip_r": Vector3(0.64, 0, 0.07), "knee_l": Vector3(-0.7, 0, 0), "knee_r": Vector3(-0.64, 0, 0),
+	"shoulder_l": Vector3(1.75, 0, -0.4), "shoulder_r": Vector3(1.75, 0, 0.4),
+	"elbow_l": Vector3(0.3, 0, 0), "elbow_r": Vector3(0.3, 0, 0)}
+const OPEN_KINDS := {"back": BACK_OPEN, "chutada": BACK_OPEN, "front": FRONT_OPEN, "side": FRONT_OPEN}
 
 ## Fase 6 · RECEPCIÓN: piernas flexionadas listas para absorber, brazos delante para equilibrar.
 const RECEPTION := {"spine": Vector3(-0.3, 0, 0), "neck": Vector3(0.15, 0, 0),
@@ -1232,7 +1243,8 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 		var next_stop := (floorf(prog / period + 0.0001) + 1.0) * period
 		if next_stop >= goal_turns * period - 0.001 or tr.spotting:
 			# Se abre solo en el último tramo de la vuelta (~290°-330°): agrupado durante casi todo el giro
-			open = _smooth((period * 0.2 - (next_stop - prog)) / (period * 0.11))
+			var o0 := 0.24 if kind in OPEN_KINDS else 0.2
+			open = _smooth((period * o0 - (next_stop - prog)) / (period * (0.15 if kind in OPEN_KINDS else 0.11)))
 	var imp := _smooth(1.0 - tr.air_time / (0.1 if early else 0.13))
 	if tr.takeoff_kind == "vault" and kind in ["back", "gainer"]:
 		# Mortal que sale del apoyo de un vault (kong gainer): ya viene agrupado de las manos,
@@ -1242,7 +1254,7 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 	var ttg := player.time_to_ground()
 	var rec := 0.0
 	if open >= 0.99 and player.velocity.y < 0.0:
-		rec = _smooth(1.0 - ttg / 0.24)
+		rec = _smooth(1.0 - ttg / (0.3 if kind in OPEN_KINDS else 0.24))   # las rodillas se preparan antes de tocar
 
 	var ph := absf(tr.total_spin) * 2.0 + tr.air_time * 9.0
 	if kind == "kick":
@@ -1261,6 +1273,11 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 			_apply(p, _gather_pose(bk, rs, ph), tr.tuck_amount * gather * (1.0 - open))
 		# Vuelta completada: se abre estirando las piernas hacia el suelo (no se queda "sentado"
 		# en el aire); las rodillas solo se flexionan justo antes de tocar el suelo (RECEPTION).
+	if kind in OPEN_KINDS and open > 0.0:
+		# Apertura de verdad (no un tablón): las piernas se estiran hacia el suelo sin bloquear
+		# las rodillas, la cadera queda algo flexionada y los brazos salen de las espinillas hacia
+		# delante y a los lados para frenar el giro y equilibrar
+		_apply(p, OPEN_KINDS[kind], open * (1.0 - rec))
 	_apply(p, _impulse_pose(kind, rs), imp)
 	var chut := 0.0
 	if kind == "chutada":

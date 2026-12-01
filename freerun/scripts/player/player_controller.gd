@@ -138,6 +138,7 @@ var dive_twist_dir := 0.0
 var dive_twist_stop := INF              # al soltar el morado: vuelta completa en la que se para
 var dive_air_buffer := 0.0              # DIVE pulsado en el aire durante un mortal: sale al terminarlo
 var roll_pitch0 := 0.0                  # voltereta que empieza ya inclinada (viene de un dive)
+var land_trick := false                 # la última recepción venía de un mortal (amortigua más)
 const DIVE_SPEED_MIN := 3.2             # m/s hacia delante saliendo parado (impulso de piernas)
 const DIVE_SPEED_MAX := 8.0             # nunca más rápido que un sprint: el dive no da velocidad
 const DIVE_VY := 3.4                    # ~0,6 m de subida: parábola de un salto real, sin planear
@@ -334,7 +335,7 @@ func _physics_process(dt: float) -> void:
 	stun = maxf(0.0, stun - dt)
 	# Las caídas grandes se absorben más despacio (recepción a cuatro apoyos)
 	# Amortiguación de la recepción: dura ~0,35-0,5 s (las rodillas bajan y suben, no es un golpe seco)
-	land_impact = move_toward(land_impact, 0.0, dt * (1.3 if float(last_landing.get("impact", 0.0)) > 6.0 else 1.7))
+	land_impact = move_toward(land_impact, 0.0, dt * (1.3 if float(last_landing.get("impact", 0.0)) > 6.0 else (1.6 if land_trick else 1.7)))
 	land_timer += dt
 	jump_buffer = t.jump_buffer_time if intent.jump_pressed else maxf(0.0, jump_buffer - dt)
 	roll_buffer = t.roll_window if intent.action_pressed else maxf(0.0, roll_buffer - dt)
@@ -1345,6 +1346,11 @@ func _land() -> void:
 	var do_one := one_foot_q and not trick.is_empty() and quality in ["perfect", "clean", "sloppy"] and not hard and not rolled and not do_st
 	tricks.reset()
 	land_impact = clampf(impact / 8.0, 0.3, 1.0)
+	land_trick = not trick.is_empty() and not rolled
+	if land_trick:
+		# Tras un mortal las piernas absorben de verdad: rodillas bien flexionadas y cadera atrás
+		# (no cae tieso); cuanto más alto, más profunda
+		land_impact = maxf(land_impact, 0.9)
 	landed.emit(result)
 	if do_st:
 		# ST: cae a un pie tras el cork. El siguiente movimiento (otro cork, un mortal...) lo

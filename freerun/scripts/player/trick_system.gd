@@ -542,6 +542,7 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 		tuck_time += dt
 	if not twist_queue.is_empty() and dir.twist != 0 and settled.twist:
 		_next_twist_segment()
+	var raw_left := time_left
 	time_left = maxf(time_left, 0.25)
 	for ax in _new_axes:
 		var period := TAU
@@ -651,7 +652,13 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 			spotting = true
 			# Frenado suave hasta quedar exactamente en vertical
 			var mag := minf(absf(rate[ax]), rem / 0.09 + 0.8)
-			var adv := minf(maxf(mag, 1.5) * dt, rem)
+			var floor_mag := 1.5
+			if ax in ["pitch", "roll"] and raw_left < 0.6 and dir.get("twist", 0) == 0:
+				# Como un atleta: abierto sigue girando (más despacio) y llega a la vertical un instante antes de
+				# tocar el suelo, sin quedarse "colgado" de pie bajando como en un ascensor
+				mag = minf(mag, maxf(rem / maxf(raw_left - 0.09, 0.05), 1.0))
+				floor_mag = 1.0
+			var adv := minf(maxf(mag, floor_mag) * dt, rem)
 			total[ax] += s * adv
 			rate[ax] = s * mag
 			if rem - adv <= 0.0005:
