@@ -130,6 +130,7 @@ func _run_all() -> void:
 	await t_parkour_gesture_shapes()
 	await t_precision_long_jump()
 	await t_beach_buoy()
+	await t_open_world()
 	await t_park()
 	await t_slow_motion()
 	await t_air_giro_queue()
@@ -3742,9 +3743,79 @@ func t_air_twist_control() -> void:
 	Settings.trick_controls = old_mode
 	game.router.scripted = _drive
 
+func _ray_y(x: float, z: float, from_y := 60.0) -> float:
+	var q := PhysicsRayQueryParameters3D.create(Vector3(x, from_y, z), Vector3(x, -40, z), 1)
+	var hit := player.get_world_3d().direct_space_state.intersect_ray(q)
+	return hit.position.y if not hit.is_empty() else -999.0
+
+## Mundo abierto (WorldBuilder): alturas de salto 3-30 m con agua profunda, suelo continuo entre
+## distritos (sin agujeros), salida del agua andando por la orilla, salto real de 30 m y coste.
+func t_open_world() -> void:
+	var li: Dictionary = game.level_info
+	var lp: Dictionary = li.get("launch_points", {})
+	# 1 · Alturas de acantilado pedidas: 3, 5, 8, 10, 15, 20, 25 y 30 m sobre el mar
+	var missing := []
+	for h in [3.0, 5.0, 8.0, 10.0, 15.0, 20.0, 25.0, 30.0]:
+		var found := false
+		for k in lp:
+			if absf(lp[k].h - h) < 0.6 and not k.begins_with("Cascada") and not k.begins_with("Poza"):
+				found = true
+		if not found:
+			missing.append(h)
+	check("Mundo: acantilados de 3, 5, 8, 10, 15, 20, 25 y 30 m", missing.is_empty(), "faltan %s" % str(missing))
+	# 2 · Cada saliente es roca firme (colisión justo a su altura) y tiene agua profunda al lado
+	var bad := []
+	for k in lp:
+		var p: Vector3 = lp[k].pos
+		var gy := _ray_y(p.x, p.z, p.y + 3.0)
+		var deep := false
+		for w in li.water:
+			var depth: float = w.size.y
+			var drop: float = p.y - w.end.y
+			var dx := maxf(maxf(w.position.x - p.x, p.x - w.end.x), 0.0)
+			var dz := maxf(maxf(w.position.z - p.z, p.z - w.end.z), 0.0)
+			# profundidad necesaria según la caída: 3,5 m para saltos bajos, 8 m desde 18 m o más
+			if drop > 0.0 and sqrt(dx * dx + dz * dz) < 4.0 and depth >= clampf(drop * 0.45, 3.5, 8.0):
+				deep = true
+		if absf(gy - p.y) > 0.35 or not deep:
+			bad.append("%s (suelo %.2f, agua %s)" % [k, gy, deep])
+	check("Mundo: salientes firmes con agua profunda debajo (%d)" % lp.size(), bad.is_empty() and lp.size() >= 12, str(bad))
+	# 3 · Suelo continuo del centro a cada distrito (ningún agujero ni caída al vacío)
+	var routes := [["industrial", Vector3(0, 0, -60), Vector3(20, 0, -100)], ["puerto", Vector3(40, 0, -80), Vector3(98, 0, -100)],
+		["residencial", Vector3(-30, 0, -20), Vector3(-100, 0, -21)], ["gimnasio", Vector3(-100, 0, -22), Vector3(-125, 0, -22)],
+		["azoteas", Vector3(30, 0, -40), Vector3(97, 0, -50)], ["paseo y playa", Vector3(30, 0, -2), Vector3(140, 0, -2)],
+		["parque", Vector3(0, 0, 30), Vector3(0, 0, 103)], ["sendero costa", Vector3(70, 0, 80), Vector3(70, 0, 95)],
+		["prado al mar", Vector3(60, 0, 52), Vector3(98, 0, 52)]]
+	var holes := []
+	for r in routes:
+		var n := int(r[1].distance_to(r[2]) / 1.5)
+		for i in n + 1:
+			var q: Vector3 = r[1].lerp(r[2], float(i) / n)
+			if _ray_y(q.x, q.z) < -0.2:
+				holes.append("%s en (%.0f, %.0f)" % [r[0], q.x, q.z])
+				break
+	check("Mundo: todas las zonas conectadas por suelo (%d rutas)" % routes.size(), holes.is_empty(), str(holes))
+	# 4 · Rendimiento: geometría fusionada (pocas mallas para miles de piezas)
+	check("Mundo: geometría fusionada (%d piezas en %d mallas)" % [li.get("world_pieces", 0), li.get("world_meshes", 0)],
+		li.get("world_pieces", 0) > 1500 and li.get("world_meshes", 999) < 320, "")
+	# 5 · Salto de 30 m desde la Punta: cae al agua de la cala 3 y nada
+	await place(Vector3(125, 29.6, 195.5), Vector3.FORWARD)
+	var land_y: float = player.global_position.y
+	await run(func(i, f): i.move = Vector2(0, 1), 400, func(): return waters.size() > 0)
+	check("Mundo: salto de 30 m desde la Punta al agua (sale de y=%.1f)" % land_y,
+		waters.size() > 0 and player.state == S().SWIM and waters[0].height > 28.0, str(waters))
+	# 6 · Nadando hacia la playa se sale andando por la rampa de arena (sin trepar)
+	await place(Vector3(156, -1.7, 0), Vector3.LEFT)
+	var swam: bool = player.state == S().SWIM
+	await run(func(i, f): i.move = Vector2(0, 1), 600, func(): return player.state == S().GROUND)
+	check("Mundo: sale del mar andando por la orilla (nadaba: %s, x=%.1f)" % [swam, player.global_position.x],
+		swam and player.state == S().GROUND and player.global_position.x < 155.0, str(player.state))
+	game.start_mode("freerun")
+	game.camera.set_process(false)
+
 func t_beach_buoy() -> void:
 	var li: Dictionary = game.level_info
-	check("Playa: hay arena y una boya trampolín grande", li.get("buoys", []).size() == 1 and li.get("sand", []).size() == 1 and float(li.buoys[0].get("r", 0.0)) > 1.0, "")
+	check("Playa: hay arena y una boya trampolín grande", li.get("buoys", []).size() == 1 and li.get("sand", []).size() >= 1 and float(li.buoys[0].get("r", 0.0)) > 1.0, "")
 	var c: Vector3 = li.buoys[0].pos
 	var r: float = li.buoys[0].r
 	var start := Vector3(c.x, 0.1, c.z + 9.0)

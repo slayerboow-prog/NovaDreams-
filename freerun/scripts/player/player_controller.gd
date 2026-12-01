@@ -415,6 +415,8 @@ func _physics_process(dt: float) -> void:
 	if (state == State.GROUND or state == State.AIR) and _buoy_check(dt):
 		return
 	_cap_jump()
+	if state == State.GROUND and _wade_too_deep():
+		return
 	match state:
 		State.GROUND: _state_ground(dt)
 		State.AIR: _state_air(dt)
@@ -3269,6 +3271,19 @@ func _state_crash(dt: float) -> void:
 
 # ---------------------------------------------------------------- agua
 
+## Andando hacia el agua por una orilla en pendiente: al dejar de hacer pie (más de 1,3 m de
+## agua) se pasa a nadar sin salpicadura de entrada.
+func _wade_too_deep() -> bool:
+	var p := global_position
+	for box in water_volumes:
+		var top: float = box.position.y + box.size.y
+		if box.has_point(p + Vector3.UP * 0.05) and top - p.y > 1.3:
+			velocity.y = 0.0
+			_set_state(State.SWIM)
+			hang = {"surface": top}
+			return true
+	return false
+
 func _enter_water(box: AABB) -> void:
 	var dove := air_kind == "dive" and not tricks.active
 	var b := tricks.basis * (dive_basis() if dove else Basis())
@@ -3306,8 +3321,16 @@ func _enter_water(box: AABB) -> void:
 func _state_swim(dt: float) -> void:
 	var surface: float = hang.get("surface", global_position.y)
 	var target_y := surface - 1.35
-	velocity.y = lerpf(velocity.y, (target_y - global_position.y) * 3.0, 1.0 - exp(-3.0 * dt))
 	var wish := wish_dir()
+	# Fondo que sube (orilla, rampa de arena, roca baja): se apoya en él en vez de chocar
+	var probe := global_position + Vector3.UP * 1.2 + horizontal_velocity().limit_length(1.0) * 0.4
+	var rq := PhysicsRayQueryParameters3D.create(probe, probe + Vector3.DOWN * 3.2, 1)
+	rq.exclude = [get_rid()]
+	var fh := get_world_3d().direct_space_state.intersect_ray(rq)
+	var floor_y: float = fh.position.y if not fh.is_empty() else -INF
+	if floor_y > target_y:
+		target_y = floor_y + 0.02
+	velocity.y = lerpf(velocity.y, (target_y - global_position.y) * (8.0 if floor_y > surface - 1.35 else 3.0), 1.0 - exp(-3.0 * dt))
 	var hv := horizontal_velocity().lerp(wish * 2.6, 1.0 - exp(-2.5 * dt))
 	velocity.x = hv.x
 	velocity.z = hv.z
@@ -3315,6 +3338,12 @@ func _state_swim(dt: float) -> void:
 		_turn_facing(hv, 4.0, dt)
 	tricks.basis = tricks.basis.slerp(Basis(), 1.0 - exp(-6.0 * dt))
 	move_and_slide()
+	# Salir andando por la orilla: el fondo sube (playa, rampa de arena, roca baja) y se hace pie
+	if state_time > 0.4 and surface - floor_y < 1.25 and global_position.y - floor_y < 0.25:
+		velocity.y = 0.0
+		tricks.reset()
+		_set_state(State.GROUND)
+		return
 	if state_time > 0.7 and jump_buffer > 0.0:
 		# Salir del agua si hay borde cerca
 		var info := sensor.probe_ledge(global_position, facing)

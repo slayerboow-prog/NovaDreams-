@@ -25,6 +25,7 @@ var _menu_orbit := 0.0
 func _ready() -> void:
 	_build_environment()
 	level_info = LevelBuilder.new().build(self)
+	level_info = WorldBuilder.new().build(self, level_info)
 
 	router = InputRouter.new()
 	router.name = "Input"
