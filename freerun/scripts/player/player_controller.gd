@@ -128,6 +128,22 @@ var cork_side := 1
 # Modo gestos: patrones del joystick dorado y círculos del joystick morado
 var vault_pref := ""                     # técnica pedida con un gesto: kong, double_kong, kash, thief, turn, speed, reverse
 var vault_pref_t := 0.0
+## DIVE (tirarse de cabeza): plancha horizontal con los brazos por delante. Llega lejos para
+## agarrar una barra o apoyar las manos en un muro lejano (kong o el vault pedido); el joystick
+## morado lo hace girar sobre el eje largo (Vortex Kong). Sin nada delante, cae rodando.
+var dive_buffer := 0.0
+var dive_pitch := 0.0                   # inclinación hacia delante del cuerpo (0 = de pie, ~1,4 = horizontal)
+var dive_twist := 0.0                   # giro acumulado sobre el eje largo (rad)
+var dive_twist_dir := 0.0
+var dive_twist_stop := INF              # al soltar el morado: vuelta completa en la que se para
+const DIVE_SPEED_MIN := 4.8             # m/s hacia delante aunque salgas parado
+const DIVE_SPEED_MAX := 9.5
+const DIVE_VY := 3.8                    # ~0,75 m de subida: vuelo largo y rasante
+const DIVE_PITCH := 1.42                # cuerpo casi horizontal, de cabeza
+const DIVE_LAND_PITCH := 0.55           # al llegar al suelo: manos abajo y rueda
+const DIVE_TWIST_RATE := 14.0           # rad/s con el morado inclinado a fondo
+const DIVE_KIND := {"speed": "Speed Vault", "kash": "Kash Vault", "thief": "Thief Vault", "turn": "Turn Vault",
+	"reverse": "Reverse Vault", "double_kong": "Double Kong"}
 var keep_buf := ""                       # "vault" / "grab": el patrón sigue pidiendo esa acción un rato
 var keep_t := 0.0                        # (da tiempo a llegar al obstáculo o a la pared)
 var air_grab_t := 0.0                    # cat leap / agarre: agarrar en cuanto haya borde o pared en el aire
@@ -326,6 +342,7 @@ func _physics_process(dt: float) -> void:
 	kick_timer = 0.25 if intent.kick else maxf(0.0, kick_timer - dt)
 	vault_buffer = 0.3 if intent.vault_pressed else maxf(0.0, vault_buffer - dt)
 	grab_buffer = 0.3 if intent.grab_pressed else maxf(0.0, grab_buffer - dt)
+	dive_buffer = maxf(0.0, dive_buffer - dt)
 	chain.tick(dt)
 	roundoff_timer = chain.time_left()
 	# Gestos del joystick derecho: solo cuentan los que empiezan en el suelo (o durante una
@@ -501,6 +518,10 @@ func _state_ground(dt: float) -> void:
 			return
 		if grab_buffer > 0.0 and _try_wall_climb():
 			grab_buffer = 0.0
+			return
+		if dive_buffer > 0.0:
+			dive_buffer = 0.0
+			_dive()
 			return
 		if not gesture_event.is_empty() and jump_buffer <= 0.0 and vault_buffer <= 0.0 and not _obstacle_ahead():
 			if _ground_gesture(gesture_event):
@@ -1032,7 +1053,8 @@ func _state_air(dt: float) -> void:
 		tricks.apply_kick(_kick_dir())
 	if twist_lock and absf(intent.twist) < 0.3:
 		twist_lock = false
-	tricks.twist_input(0.0 if twist_lock else intent.twist, dt, t, intent.twist_held and not twist_lock)
+	var dive_air := air_kind == "dive" and not tricks.active
+	tricks.twist_input(0.0 if (twist_lock or dive_air) else intent.twist, dt, t, intent.twist_held and not twist_lock and not dive_air)
 	# Modo gestos: mantener pulsado el botón de mortal = sigue agrupado y girando mientras haya
 	# altura; al soltar termina la vuelta en curso (o las pedidas) y se abre para caer
 	# Botón de mortal mantenido: sigue agrupado y suma vueltas mientras quepan (dobles, triples).
@@ -1056,6 +1078,10 @@ func _state_air(dt: float) -> void:
 
 	# Dive Kong: saltando hacia un obstáculo desde lejos, las manos solo llegan si la trayectoria
 	# da para ello (distancia y altura). Si te quedas corto o bajo, no hay kong.
+	if air_kind == "dive" and not tricks.active:
+		_dive_step(dt)
+		if _try_bar_grab():
+			return
 	if _try_dive_kong():
 		return
 	# AGARRAR / VAULT en el aire: agarrar el borde (o subirlo) aunque vengas de un giro,
@@ -1331,6 +1357,8 @@ func _land() -> void:
 	if rolled and (impact > 4.7 or hv.length() > 3.0):
 		if impact > t.hard_impact * 0.8:
 			_emit_move("Safety Roll", 1.0, {"impact": impact})
+		elif air_kind == "dive":
+			_emit_move("Dive Roll", 1.0, {"difficulty": 0.3})     # plancha: manos al suelo y rueda
 		_set_state(State.GROUND)
 		_start_roll(true)
 		return
@@ -1736,6 +1764,9 @@ func _apply_pattern(p: Dictionary) -> void:
 			keep_buf = "grab"
 			keep_t = 0.7
 			air_grab_t = 0.7
+		"dive":
+			if not air:
+				dive_buffer = 0.3
 		"precision":
 			if not air:
 				jump_buffer = t.jump_buffer_time
@@ -1925,8 +1956,12 @@ const DIVE_MAX_ABOVE := 1.45        # la parte de arriba como mucho a la altura 
 const DIVE_MIN_ABOVE := -0.7        # pasando por encima: las manos aún llegan abajo hasta ~0,7 m
 
 func _try_dive_kong() -> bool:
-	if state != State.AIR or tricks.has_rotation() or air_kind not in ["run", "stand"]:
+	if state != State.AIR or tricks.has_rotation() or air_kind not in ["run", "stand", "dive"]:
 		return false
+	var dove := air_kind == "dive"
+	var turns := roundi(dive_twist / TAU) if dove else 0
+	if dove and absf(dive_twist - turns * TAU) > 0.9:
+		return false                 # de lado o de espaldas a mitad de giro: las manos no llegan
 	var hv := horizontal_velocity()
 	var spd := hv.length()
 	if spd < t.vault_min_speed:
@@ -1963,6 +1998,16 @@ func _try_dive_kong() -> bool:
 	if dist < 0.9:
 		return false
 	var kind := "Kong Up" if mount else "Dive Kong"
+	var shown := kind
+	if dove and not mount:
+		# DIVE: el vault pedido con su botón (antes o durante la plancha) sale al llegar; si no, kong.
+		# Con giros completos sobre el eje largo antes de apoyar las manos = Vortex Kong
+		if vault_pref_t > 0.0 and DIVE_KIND.has(vault_pref):
+			kind = DIVE_KIND[vault_pref]
+			shown = "Dive " + kind
+		elif turns != 0:
+			shown = "Vortex Kong" if absi(turns) == 1 else "%s Vortex Kong" % ["Double", "Triple"][mini(absi(turns), 3) - 2]
+		dive_twist = 0.0
 	# Técnica: manos a la altura buena (ni rozando con los pies ni con los brazos al límite)
 	var timing := 1.0 if above > 0.25 and above < 1.15 else 0.7
 	var length := d + (0.95 if mount else depth + 0.85)
@@ -1983,11 +2028,101 @@ func _try_dive_kong() -> bool:
 	tricks.reset("vault", spd)
 	_set_state(State.VAULT)
 	last_dive_kong = dist
-	_emit_move(kind, timing, {"timing": timing, "height": above, "distance": dist, "dive": true,
-		"difficulty": 0.4 + 0.25 * dist})
+	roll_on_land = false
+	_emit_move(shown, timing, {"timing": timing, "height": above, "distance": dist, "dive": true,
+		"difficulty": 0.4 + 0.25 * dist + 0.5 * absi(turns)})
 	return true
 
 var last_dive_kong := 0.0
+
+## DIVE: despegue de cabeza hacia delante (más lejos y más rasante que un salto).
+func _dive() -> void:
+	var hv := horizontal_velocity()
+	var spd := hv.length()
+	var dir := hv / spd if spd > 1.0 else ObstacleSensor.flat(facing).normalized()
+	var w := wish_dir()
+	if w.length() > 0.3 and spd <= 1.0:
+		dir = w.normalized()
+	var hs := clampf(spd * 1.05 + 1.6, DIVE_SPEED_MIN, DIVE_SPEED_MAX)
+	velocity = dir * hs + Vector3.UP * minf(DIVE_VY, t.max_jump_velocity())
+	facing = dir
+	dive_pitch = 0.0
+	dive_twist = 0.0
+	dive_twist_dir = 0.0
+	dive_twist_stop = INF
+	roll_on_land = true                  # sin barra ni muro: manos al suelo y rueda
+	jump_buffer = 0.0
+	_enter_air("dive")
+	_emit_move("Dive", 1.0, {"difficulty": 0.3})
+
+## Plancha en el aire: el cuerpo se tumba de cabeza; el morado lo hace girar (vueltas completas).
+func _dive_step(dt: float) -> void:
+	var want := DIVE_PITCH
+	if velocity.y < 0.0 and time_to_ground() < 0.3:
+		want = DIVE_LAND_PITCH
+	dive_pitch = move_toward(dive_pitch, want, 7.5 * dt)
+	var x := intent.twist
+	if absf(x) > 0.25:
+		dive_twist_dir = signf(x)
+		dive_twist += dive_twist_dir * DIVE_TWIST_RATE * clampf(absf(x), 0.45, 1.0) * dt
+		dive_twist_stop = INF
+	elif dive_twist_dir != 0.0:
+		# Al soltar termina la vuelta en curso (nunca queda de lado al llegar)
+		if dive_twist_stop == INF:
+			var k := dive_twist / TAU
+			dive_twist_stop = (ceil(k - 0.02) if dive_twist_dir > 0.0 else floor(k + 0.02)) * TAU
+		dive_twist = move_toward(dive_twist, dive_twist_stop, DIVE_TWIST_RATE * dt)
+		if is_equal_approx(dive_twist, dive_twist_stop):
+			dive_twist_dir = 0.0
+
+## Orientación visual de la plancha (de cabeza y girando sobre el eje largo).
+func dive_basis() -> Basis:
+	return Basis(Vector3.RIGHT, -dive_pitch) * Basis(Vector3.UP, dive_twist)
+
+## DIVE hacia una barra: si las manos llegan a una barra fina por delante, se agarra (colgado).
+func _try_bar_grab() -> bool:
+	if ledge_cooldown > 0.0:
+		return false
+	var turns := roundi(dive_twist / TAU)
+	if absf(dive_twist - turns * TAU) > 0.9:
+		return false
+	var hv := horizontal_velocity()
+	if hv.length() < 1.0:
+		return false
+	var dir := hv.normalized()
+	var pos := global_position
+	for hgt: float in [1.9, 1.6, 1.3, 1.0, 0.7]:
+		var from := pos + Vector3.UP * hgt
+		var hit := sensor.ray(from, from + dir * 1.5)
+		if hit.is_empty() or absf((hit.normal as Vector3).y) > 0.3:
+			continue
+		var p: Vector3 = hit.position
+		# Fina en profundidad (la cara de detrás está a pocos cm) y en altura (arriba y abajo)
+		var back := sensor.ray(p + dir * 0.22, p + dir * 0.005)
+		if back.is_empty():
+			continue
+		var mid := p + dir * (p.distance_to(back.position) * 0.5)
+		var top := sensor.ray(mid + Vector3.UP * 0.2, mid - Vector3.UP * 0.02)
+		var bot := sensor.ray(mid - Vector3.UP * 0.2, mid + Vector3.UP * 0.02)
+		if top.is_empty() or bot.is_empty():
+			continue
+		var top_y := float(top.position.y)
+		if top_y - float(bot.position.y) > 0.16:
+			continue
+		var floor_y := sensor.ground_below(Vector3(mid.x, top_y - 0.3, mid.z))
+		if top_y - floor_y < 1.95:
+			return false                 # barra baja: no hay sitio para colgarse (se pasa por encima)
+		hang = {"top_y": top_y, "normal": -dir, "wall_point": p, "can_stand": false, "bar": true}
+		global_position = Vector3(mid.x, maxf(top_y - HANG_REACH, floor_y + 0.03), mid.z)
+		velocity = Vector3.ZERO
+		facing = dir
+		dive_twist = 0.0
+		roll_on_land = false
+		tricks.reset("ledge", 0.0)
+		_set_state(State.HANG)
+		_emit_move("Dive Catch", 1.0, {"difficulty": 0.5})
+		return true
+	return false
 
 ## Obstáculo más largo que esto (m): no se pasa entero por encima, el vault termina arriba.
 const LONG_TOP := 2.2
@@ -2777,7 +2912,19 @@ func _state_hang(dt: float) -> void:
 	var tangent := n.cross(Vector3.UP).normalized()
 	var wish := wish_dir()
 	var lateral := wish.dot(tangent)
-	if absf(lateral) > 0.3:
+	var bar: bool = hang.get("bar", false)
+	if bar and (jump_buffer > 0.0 or intent.flick != Vector2.ZERO) and state_time > 0.08:
+		# Barra: soltarse balanceando hacia delante (lache), con mortal si hay botón de mortal
+		jump_buffer = 0.0
+		velocity = -n * 5.0 + Vector3.UP * 4.2
+		ledge_cooldown = 0.45
+		_enter_air("ledge")
+		tricks.takeoff_kind = "wall"
+		_emit_move("Lache", 1.0, {"difficulty": 0.5})
+		if intent.flick != Vector2.ZERO:
+			tricks.apply_flick(intent.flick)
+		return
+	if absf(lateral) > 0.3 and not bar:
 		var test_pos := global_position + tangent * signf(lateral) * 0.45
 		var info := sensor.probe_ledge(test_pos, -n)
 		if not info.is_empty() and absf(info.top_y - hang.top_y) < 0.35:

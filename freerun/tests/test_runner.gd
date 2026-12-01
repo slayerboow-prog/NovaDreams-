@@ -133,6 +133,7 @@ func _run_all() -> void:
 	await t_slow_motion()
 	await t_air_giro_queue()
 	await t_air_giro_double()
+	await t_dive()
 	await t_one_foot_chain()
 	await t_perfect_bonus()
 	await t_kong_gainer_plancha()
@@ -3953,3 +3954,77 @@ func t_hang_no_clip() -> void:
 			, 120, func(): return st.frames >= 30)
 		check("Colgado (x=%.1f): ninguna parte del cuerpo dentro del muro" % xo, st.frames >= 30 and st.worst > -0.005, "peor %s %.3f m (%d fot.)" % [st.part, st.worst, st.frames])
 		check("Colgado (x=%.1f): manos sobre el borde (< 4 cm)" % xo, st.hand < 0.04, "%.3f" % st.hand)
+
+
+## DIVE (tirarse de cabeza): plancha horizontal que llega lejos. Sin nada delante cae rodando;
+## hacia un muro lejano apoya las manos (kong, o el vault pedido); con el morado gira sobre el eje
+## largo (Vortex Kong); hacia una barra alta se agarra y desde ahí se suelta hacia delante (lache).
+func t_dive() -> void:
+	var made := []
+	var mk := func(pos: Vector3, size: Vector3) -> void:
+		var body := StaticBody3D.new()
+		var col := CollisionShape3D.new()
+		var bs := BoxShape3D.new(); bs.size = size
+		col.shape = bs
+		body.add_child(col)
+		body.position = pos
+		game.add_child(body)
+		made.append(body)
+	# 1 · Zona abierta: plancha y rueda
+	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
+	var st := {"sent": false, "pitch": 0.0, "top": -INF, "y0": player.global_position.y, "z0": player.global_position.z, "state": ""}
+	await run(func(i, f):
+		if not st.sent:
+			i.pattern = {"id": "dive", "ok": true, "kind": "pattern", "side": 1, "name": "DIVE"}
+			st.sent = true
+		if player.state == PlayerController.State.AIR:
+			st.pitch = maxf(st.pitch, player.dive_pitch)
+			st.top = maxf(st.top, player.global_position.y - st.y0), 200,
+		func(): return st.sent and _f > 30 and player.state == PlayerController.State.GROUND and player.state_time > 0.3)
+	var dz: float = st.z0 - player.global_position.z
+	check("DIVE: se tira de cabeza (cuerpo casi horizontal, %.0f°), sube poco (%.2f m) y llega lejos (%.1f m)" % [rad_to_deg(st.pitch), st.top, dz],
+		st.pitch > 1.2 and st.top > 0.4 and st.top < 1.2 and dz > 3.0, "")
+	check("DIVE sin nada delante: cae rodando, sin caída (%s)" % str(moves), "Dive" in moves and "Dive Roll" in moves and bails.is_empty(), "%s %s" % [moves, bails])
+	# Muro lejano (1,1 m de alto, 0,6 de fondo) a ~4 m
+	mk.call(Vector3(-35, 0.55, 30.4), Vector3(3, 1.1, 0.6))
+	# Barra alta (2,25 m) en otro carril
+	mk.call(Vector3(-29, 2.25, 30.6), Vector3(3, 0.06, 0.06))
+	await frames(2)
+	for c in [["", 0.0, "Dive Kong"], ["", 1.0, "Vortex Kong"], ["speed", 0.0, "Dive Speed Vault"]]:
+		await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
+		var s2 := {"sent": 0}
+		await run(func(i, f):
+			i.move = Vector2(0, 0.6)
+			if s2.sent == 0 and f > 8:
+				i.pattern = {"id": "dive", "ok": true, "kind": "pattern", "side": 1, "name": "DIVE"}
+				s2.sent = 1
+			elif s2.sent == 1 and player.state == PlayerController.State.AIR:
+				if c[0] != "":
+					i.pattern = {"id": c[0], "ok": true, "kind": "parkour", "side": 1, "name": c[0]}
+				s2.sent = 2
+			if c[1] != 0.0 and player.state == PlayerController.State.AIR and player.tricks.air_time < 0.42:
+				i.twist = c[1]
+				i.twist_held = true, 240,
+			func(): return s2.sent == 2 and _f > 30 and player.state == PlayerController.State.GROUND and player.state_time > 0.3)
+		check("DIVE hacia un muro lejano%s = %s (%s)" % ["" if c[0] == "" and c[1] == 0.0 else (" + GIRO" if c[1] != 0.0 else " + PASAVALLAS"), c[2], str(moves)],
+			c[2] in moves and bails.is_empty(), "%s %s" % [moves, bails])
+	# Barra alta: se agarra y se suelta hacia delante
+	await place(Vector3(-29, 0.1, 35), Vector3.FORWARD)
+	var s3 := {"sent": false, "hang": false, "lache": false}
+	await run(func(i, f):
+		i.move = Vector2(0, 0.6)
+		if not s3.sent and f > 8:
+			i.pattern = {"id": "dive", "ok": true, "kind": "pattern", "side": 1, "name": "DIVE"}
+			s3.sent = true
+		if player.state == PlayerController.State.HANG:
+			s3.hang = true
+			if player.state_time > 0.5:
+				i.jump_pressed = true
+		if s3.hang and player.state == PlayerController.State.AIR:
+			s3.lache = true, 300,
+		func(): return s3.lache and player.state == PlayerController.State.GROUND and player.state_time > 0.3)
+	check("DIVE hacia una barra alta: se agarra (Dive Catch) y se suelta hacia delante (Lache) (%s)" % str(moves),
+		s3.hang and "Dive Catch" in moves and "Lache" in moves, str(moves))
+	for b in made:
+		b.queue_free()
+	await frames(2)

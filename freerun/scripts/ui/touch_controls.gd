@@ -970,7 +970,7 @@ func _salto_opts() -> Dictionary:
 	return {"ctx": ctx, "dirs8": salto_page != 0, "training": training, "prefer_templates": Settings.trick_controls == 5,
 		"arrows": salto_page == 0 and Settings.trick_controls == 5}
 
-const PREQUEUE_IDS := ["vault", "kong", "double_kong", "kash", "thief", "speed", "reverse"]
+const PREQUEUE_IDS := ["vault", "kong", "double_kong", "kash", "thief", "turn", "speed", "reverse"]
 ## Ejecuta lo reconocido en el joystick dorado (al soltar, o antes si el dedo se para tras una línea).
 func _salto_execute(res: Dictionary, f: Dictionary) -> void:
 	var id := String(res.get("id", ""))
@@ -1722,12 +1722,12 @@ func _draw_menu_row(font: Font, s: float) -> void:
 ## Barra de habilidades (modo gestos): abajo, a lo ancho y centrada, con ‹ › para pasar de página.
 ## Cada botón es UN movimiento: [rótulo, tipo, valor, icono]
 ## Solo movimientos que no se pueden hacer de otra manera; el resto son huecos libres.
-const SKILL_BAR := [["DIVE ROLL", "roll", "", "dive_roll"], ["KONG", "pattern", "kong", "kong"],
+const SKILL_BAR := [["DIVE", "pattern", "dive", "dive"], ["DIVE ROLL", "roll", "", "dive_roll"], ["KONG", "pattern", "kong", "kong"],
 	["DOUBLE KONG", "pattern", "double_kong", "kong"], ["PASAVALLAS", "pattern", "speed", "speed"],
 	["KASH", "pattern", "kash", "kash"], ["WALL RUN", "pattern", "wall_run", "wall_run"],
 	["CAT LEAP", "pattern", "cat_leap", "wall_flip"], ["PRECISIÓN", "pattern", "precision", "precision"],
 	["RONDADA", "skill", "roundoff", "roundoff"], ["FLIC-FLAC", "skill", "bhs", "bhs"],
-	["RUEDA", "skill", "cartwheel", "cartwheel"], ["DIVE KONG", "giro", "dive_kong", "kong"],
+	["RUEDA", "skill", "cartwheel", "cartwheel"],
 	["THIEF", "pattern", "thief", "vault"], ["TURN VAULT", "pattern", "turn", "vault"],
 	["REVERSO", "pattern", "reverse", "speed"]]
 const SKILL_W := 96.0
@@ -1826,7 +1826,7 @@ func _skill_bar_press(i: int) -> void:
 			_recognized({"id": "roll", "name": nm, "kind": "skill"}, "gold")
 		"pattern":
 			var id := String(b[2])
-			if id == "super_jump" and air_mode:
+			if id in ["super_jump", "dive"] and air_mode:
 				_toast("%s: solo en el suelo" % nm, bad, "gold")
 				return
 			var res := GestureRecognizer._result(id, "parkour" if GestureRecognizer.NEEDS.has(id) else "pattern", 1.0,

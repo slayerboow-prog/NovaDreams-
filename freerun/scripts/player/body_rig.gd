@@ -370,7 +370,11 @@ func _process(dt: float) -> void:
 					"elbow_l": Vector3(0.25, 0, 0), "elbow_r": Vector3(0.25, 0, 0)}, wb)
 				target.spine.z += wob * 0.4 * wb
 		PlayerController.State.AIR:
-			_air_pose(target)
+			if player.air_kind == "dive" and not player.tricks.active:
+				_dive_air(target)
+				tilt = player.dive_basis()
+			else:
+				_air_pose(target)
 			blend_speed = 22.0
 		PlayerController.State.VAULT:
 			tilt = _vault_pose(target)
@@ -825,6 +829,26 @@ func _air_pose(p: Dictionary) -> void:
 	var ttg := player.time_to_ground()
 	if vy < 0.0 and ttg < 0.25:
 		_apply(p, RECEPTION, clampf(1.0 - ttg / 0.25, 0.0, 1.0) * 0.8)
+
+## DIVE (tirarse de cabeza): impulso con una pierna, después cuerpo recto y estirado, brazos por
+## delante de la cabeza (las manos buscan la barra o el muro) y la mirada al frente; al llegar al
+## suelo los brazos se preparan para apoyar y rodar.
+func _dive_air(p: Dictionary) -> void:
+	var tr := player.tricks
+	var imp := _smooth(1.0 - tr.air_time / 0.16)
+	var ttg := player.time_to_ground()
+	var land := _smooth(1.0 - ttg / 0.3) if player.velocity.y < 0.0 else 0.0
+	_apply(p, {"spine": Vector3(0.12, 0, 0), "neck": Vector3(0.55, 0, 0),
+		"shoulder_l": Vector3(2.95, 0, -0.18), "shoulder_r": Vector3(2.95, 0, 0.18),
+		"elbow_l": Vector3(0.12, 0, 0), "elbow_r": Vector3(0.12, 0, 0),
+		"hip_l": Vector3(-0.12, 0, -0.06), "hip_r": Vector3(-0.05, 0, 0.06),
+		"knee_l": Vector3(-0.2, 0, 0), "knee_r": Vector3(-0.35, 0, 0)}, 1.0)
+	_apply(p, {"hip_l": Vector3(0.9, 0, 0), "knee_l": Vector3(-1.2, 0, 0), "hip_r": Vector3(-0.3, 0, 0),
+		"knee_r": Vector3(-0.1, 0, 0), "spine": Vector3(-0.2, 0, 0)}, imp)
+	_apply(p, {"shoulder_l": Vector3(2.2, 0, -0.3), "shoulder_r": Vector3(2.2, 0, 0.3),
+		"elbow_l": Vector3(0.35, 0, 0), "elbow_r": Vector3(0.35, 0, 0), "neck": Vector3(-0.2, 0, 0),
+		"hip_l": Vector3(0.6, 0, 0), "hip_r": Vector3(0.6, 0, 0), "knee_l": Vector3(-1.0, 0, 0), "knee_r": Vector3(-1.0, 0, 0)}, land)
+	last_phase = "impulso" if imp > 0.5 else ("recepcion" if land > 0.5 else "plancha")
 
 ## Salto de precisión: brazos lanzados al frente en el despegue (pies juntos), rodillas recogidas
 ## en el vuelo y, al llegar, piernas adelante buscando el borde y brazos al frente para equilibrar.
