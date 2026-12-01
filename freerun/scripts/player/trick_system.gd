@@ -604,7 +604,8 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 		var prog: float = total[ax] * s
 		# Vueltas pedidas ya completadas (o pasadas por un pelo al frenar): queda asentado ahí. Sin
 		# esto, al llegar a la vuelta casi parado se pasaba una milésima y volvía a acelerar.
-		if ax != "twist" and drive <= 0.5 and not settled[ax] and goal[ax] > 0 \
+		var no_room := time_left < period / HUMAN_FLIP_MAX + 0.12        # ya no cabe otra vuelta
+		if ax != "twist" and (drive <= 0.5 or no_room) and not settled[ax] and goal[ax] > 0 \
 				and absf(prog - goal[ax] * period) < 0.03 and absf(rate[ax]) < 4.0:
 			total[ax] = s * goal[ax] * period
 			rate[ax] = 0.0
@@ -639,7 +640,7 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 			elif not can_more and (assist > 0.25 or auto_open):
 				force_spot = true
 		if settled[ax]:
-			if held and not force_spot and ax != "twist":   # el tirabuzón hace solo las vueltas pedidas
+			if held and not force_spot and ax != "twist" and not no_room:   # el tirabuzón hace solo las vueltas pedidas
 				settled[ax] = false
 			else:
 				rate[ax] = 0.0

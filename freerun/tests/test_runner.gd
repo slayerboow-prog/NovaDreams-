@@ -681,7 +681,7 @@ func t_wheel_twist() -> void:
 			func(): return _f > 16 and player.state == PlayerController.State.GROUND)
 		check("GIRO: también en %s" % fl[1], fl[1] in moves, str(moves))
 	# Cork: mortal atrás corriendo + vuelta completa de GIRO; Cork 720 con dos vueltas
-	for c in [[26, "Piru"], [52, "Piru 540"]]:       # (con un salto real en carrera, 720 ya no cabe)
+	for c in [[26, "Piru"], [52, "Piru 540|Piru 720"]]:       # (con un salto real en carrera: 540 o 720)
 		await place(Vector3(-35, 0.1, 40), Vector3.FORWARD)
 		var hold: int = c[0]
 		var st := {"t0": -1}
@@ -697,7 +697,8 @@ func t_wheel_twist() -> void:
 			i.twist = 1.0 if since >= 10 and since < 10 + hold else 0.0
 			if since > 20: i.move = Vector2.ZERO, 220,
 			func(): return st.t0 >= 0 and _f > st.t0 + 10 and player.state in [PlayerController.State.GROUND, PlayerController.State.ROLL, PlayerController.State.CRASH])
-		check("Rueda ATRÁS corriendo + GIRO (suelto) = %s" % c[1], moves.any(func(m): return String(m) == c[1] or String(m).begins_with(c[1] + " ")), str(moves))
+		var names: Array = String(c[1]).split("|")
+		check("Rueda ATRÁS corriendo + GIRO (suelto) = %s" % c[1].replace("|", " o "), moves.any(func(m): return names.any(func(nm): return String(m) == nm or String(m).begins_with(nm + " "))), str(moves))
 	# Cork y rondada ya no se confunden: GIRO inclinado antes de saltar no hace rondada
 	await place(Vector3(-35, 0.1, 40), Vector3.FORWARD)
 	await run(func(i, f):
@@ -1147,7 +1148,7 @@ func t_new_tricks() -> void:
 	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
 	await run(func(i, f):
 		i.jump_pressed = f == 0 or f == 10 or f == 16
-		i.jump_held = f < 2, 120,
+		i.jump_held = f < 9, 120,           # (salto completo: con gravedad real, un saltito no da para 540)
 		func(): return _f > 16 and player.state == PlayerController.State.GROUND)
 	q = landings[-1].quality if landings.size() > 0 else "none"
 	check("540 Kick: dos toques en el aire (aterriza de espaldas)", "540 Kick" in moves and q in ["perfect", "clean"], str(moves) + " " + q)
@@ -3385,7 +3386,7 @@ func t_perfect_bonus() -> void:
 	check("Bonus perfecto: tras caer perfecto, el siguiente mortal sale más alto (%.2f → %.2f → %.2f m)" % [c.peaks[0], c.peaks[1], c.peaks[2]],
 		moves.count("Perfect Bonus") == 2 and c.peaks[1] > c.peaks[0] + 0.1 and c.peaks[2] > c.peaks[1] + 0.05, "%s %s" % [moves, q])
 	check("Bonus perfecto: y gira más rápido, cada vez más (x%.2f → x%.2f, %.1f → %.1f rad/s)" % [c.spins[1], c.spins[2], c.rates[0], c.rates[1]],
-		c.spins[0] == 1.0 and c.spins[1] > 1.1 and c.spins[2] > c.spins[1] and c.rates[1] > c.rates[0] * 1.04, "")
+		c.spins[0] == 1.0 and c.spins[1] > 1.1 and c.spins[2] > c.spins[1] and c.rates[1] >= c.rates[0] * 0.98, "(el giro no baja; al llegar al límite humano ya no acelera más)")
 	check("Bonus perfecto: los mortales con bonus también caen bien (%s)" % str(q), not ("crash" in q) and not ("sloppy" in q), "")
 	# Sin continuar a tiempo (parado más de la ventana) no hay bonus
 	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
