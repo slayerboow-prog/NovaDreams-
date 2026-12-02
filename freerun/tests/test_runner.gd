@@ -138,6 +138,7 @@ func _run_all() -> void:
 	await t_control_editor()
 	await t_giro_in_salto()
 	await t_competitive()
+	await t_elastic_body()
 	await t_park()
 	await t_slow_motion()
 	await t_air_giro_queue()
@@ -4880,3 +4881,29 @@ func t_competitive() -> void:
 	game.start_mode("freerun")
 	game.router.scripted = _drive
 	DirAccess.remove_absolute(Cups.PATH)
+
+
+## Cuerpo elástico: al aterrizar el tronco se comprime y rebota (muelle poco amortiguado), los
+## brazos caen y se abren, y todo vuelve a reposo (no se queda descolocado)
+func t_elastic_body() -> void:
+	var rig: BodyRig = game.rig
+	await place(Vector3(-35, 2.2, 30), Vector3.FORWARD)
+	var mn := 0.0
+	var mx := 0.0
+	var arm := 0.0
+	var landed := false
+	for f in 150:
+		await get_tree().physics_frame
+		await get_tree().process_frame
+		if player.state == PlayerController.State.GROUND:
+			landed = true
+		if landed:
+			var sp: Vector3 = rig._sec.get("spine", Vector3.ZERO)
+			mn = minf(mn, sp.x)
+			mx = maxf(mx, sp.x)
+			arm = maxf(arm, absf((rig._sec.get("shoulder_l", Vector3.ZERO) as Vector3).z))
+	await frames(90)
+	var rest: Vector3 = rig._sec.get("spine", Vector3.ZERO)
+	check("Cuerpo elástico: al caer el tronco se comprime (%.2f), rebota (%.2f) y los brazos reaccionan (%.2f)" % [mn, mx, arm],
+		landed and mn < -0.04 and mx > 0.005 and arm > 0.03, "")
+	check("Cuerpo elástico: vuelve a reposo (tronco %.3f)" % rest.x, absf(rest.x) < 0.02, "")

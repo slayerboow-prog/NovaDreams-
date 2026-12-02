@@ -372,10 +372,15 @@ func _process(dt: float) -> void:
 				c = 0.0
 			if c > 0.0:
 				# Recepción: piernas y tronco absorben el impacto (más profunda cuanto más fuerte).
-				drop += 0.34 * c
+				# Curva elástica: aguanta abajo un instante, se incorpora con suavidad y, justo al
+				# terminar, las piernas y el tronco se extienden un poco de más y vuelven (rebote)
+				var c_raw := c
+				c = c * c * (3.0 - 2.0 * c)
+				var reb := sin(PI * clampf(c_raw / 0.22, 0.0, 1.0)) if c_raw < 0.22 else 0.0
+				drop += 0.34 * c - 0.03 * reb
 				target.hip_l.x += 1.15 * c; target.hip_r.x += 1.1 * c
-				target.knee_l.x -= 2.0 * c; target.knee_r.x -= 1.95 * c
-				target.spine.x -= 0.6 * c
+				target.knee_l.x -= 2.0 * c - 0.12 * reb; target.knee_r.x -= 1.95 * c - 0.12 * reb
+				target.spine.x -= 0.6 * c - 0.08 * reb
 				target.neck.x += 0.25 * c
 				match player.land_quality:
 					"perfect":
@@ -509,6 +514,7 @@ func _process(dt: float) -> void:
 		_force_blend = maxf(_force_blend, 38.0)
 	if _force_blend > 0.0:
 		blend_speed = _force_blend          # captura real: se sigue casi al instante
+	_secondary(st, dt)
 	# Mezcla hacia la pose objetivo con un muelle amortiguado por articulación: arranca y frena
 	# con suavidad (sin tirones de velocidad) y se pasa un pelín al final, como un cuerpo real.
 	# Codos, rodillas, cuello y muñecas van un instante por detrás del tronco (inercia de las
@@ -528,7 +534,7 @@ func _process(dt: float) -> void:
 			cur += vel * h
 		pose[name] = cur
 		_pose_vel[name] = vel
-		(joints[name] as Node3D).rotation = cur
+		(joints[name] as Node3D).rotation = cur + (_sec.get(name, Vector3.ZERO) as Vector3)
 	var direct := st in [PlayerController.State.ROLL, PlayerController.State.VAULT, PlayerController.State.SKILL]
 	body_drop = drop if st == PlayerController.State.SKILL else lerpf(body_drop, drop, 1.0 - exp(-18.0 * dt))
 	_tilt = tilt if direct else _tilt.slerp(tilt, 1.0 - exp(-22.0 * dt))
@@ -1986,6 +1992,90 @@ func _dynamics(p: Dictionary, st: int, dt: float) -> void:
 			p[sd[0]] = v + Vector3(0.25 * fall + 0.15 * rise, 0, float(sd[1]) * (0.3 * fall + 0.1 * absf(_dyn_yawv)))
 		p.elbow_l = (p.elbow_l as Vector3) + Vector3(0.15 * fall, 0, 0)
 		p.elbow_r = (p.elbow_r as Vector3) + Vector3(0.2 * fall, 0, 0)
+
+# ------------------------------------------------------------------ movimiento secundario
+
+## CUERPO ELÁSTICO: capa de movimiento secundario encima de la pose. Muelles poco amortiguados
+## (rebotan un poco antes de asentarse) que responden a la aceleración real del atleta:
+##   · tronco: al arrancar se queda un instante atrás, al frenar se va adelante; al aterrizar se
+##     comprime (flexiona) y rebota; al despegar se estira
+##   · cabeza: compensa el tronco (la mirada se mantiene estable) y se adelanta en los giros
+##   · brazos: inercia propia; al frenar siguen hacia delante, al aterrizar caen y rebotan, en las
+##     curvas se abren un poco hacia fuera; los codos se doblan con la velocidad del brazo
+## No toca piernas ni caderas (apoyos y contactos con el suelo siguen exactos).
+var _sec := {}
+var _sec_v := {}                           # canal -> [posición, velocidad]
+var _sec_prev_v := Vector3.ZERO
+var _sec_acc := Vector3.ZERO               # aceleración suavizada (adelante, lado, arriba)
+var _sec_ready := false
+const SEC_CH := {
+	# canal: [frecuencia (rad/s), amortiguamiento]
+	"torso_p": [9.0, 0.38], "torso_r": [8.0, 0.42], "head_p": [12.0, 0.45], "head_y": [10.0, 0.5],
+	"arm_f": [7.0, 0.32], "arm_out": [7.5, 0.34], "elbow": [11.0, 0.4],
+}
+
+func _sec_spring(ch: String, drive: float, dt: float) -> float:
+	var d: Array = SEC_CH[ch]
+	var w: float = d[0]
+	var z: float = d[1]
+	var sv: Array = _sec_v.get(ch, [0.0, 0.0])
+	var x: float = sv[0]
+	var v: float = sv[1]
+	var steps := maxi(1, int(ceil(dt * w / 0.3)))
+	var h := dt / steps
+	for i in steps:
+		var a := (drive - x) * w * w - v * 2.0 * z * w
+		v += a * h
+		x += v * h
+	_sec_v[ch] = [x, v]
+	return x
+
+func _secondary(st: int, dt: float) -> void:
+	if dt <= 0.0 or player == null:
+		return
+	var vel := player.velocity
+	if not _sec_ready:
+		_sec_prev_v = vel
+		_sec_ready = true
+	var a := (vel - _sec_prev_v) / dt
+	_sec_prev_v = vel
+	var fwd := player.facing
+	fwd.y = 0.0
+	fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.FORWARD
+	var right := Vector3(-fwd.z, 0.0, fwd.x)
+	var loc := Vector3(a.dot(fwd), a.dot(right), a.y)
+	loc = loc.clamp(Vector3(-40, -30, -60), Vector3(40, 30, 120))
+	_sec_acc = _sec_acc.lerp(loc, 1.0 - exp(-25.0 * dt))
+	var S := PlayerController.State
+	# Cuánto se nota: entero en carrera, suelo y aire normal; poco en mortales, vaults y colgado
+	var k := 1.0
+	if st in [S.VAULT, S.CLIMB_UP, S.HANG, S.WALLCLIMB, S.SWIM]:
+		k = 0.3
+	elif st == S.AIR and player.tricks.active:
+		k = 0.25
+	elif st in [S.SKILL, S.ROLL, S.CRASH]:
+		k = 0.2
+	if mocap_active != "":
+		k *= 0.4
+	var af := _sec_acc.x
+	var al := _sec_acc.y
+	var au := _sec_acc.z
+	# al aterrizar la aceleración vertical es un pico hacia arriba: compresión del tronco
+	var land := clampf(au / 60.0, 0.0, 1.0) if st != S.AIR else 0.0
+	var tp := _sec_spring("torso_p", k * clampf(af * 0.012 - land * 0.32 + clampf(-au, 0.0, 30.0) * 0.0, -0.3, 0.25), dt)
+	var tr := _sec_spring("torso_r", k * clampf(-al * 0.01, -0.18, 0.18), dt)
+	var hp := _sec_spring("head_p", -tp * 0.55 + k * land * 0.12, dt)
+	var hy := _sec_spring("head_y", k * clampf(_dyn_yawv * 0.06, -0.2, 0.2), dt)
+	var arm_f := _sec_spring("arm_f", k * clampf(-af * 0.03 + land * 0.35, -0.45, 0.5), dt)
+	var arm_out := _sec_spring("arm_out", k * clampf(land * 0.45 + absf(al) * 0.012, 0.0, 0.55), dt)
+	var arm_v: float = (_sec_v["arm_f"] as Array)[1]
+	var el := _sec_spring("elbow", k * clampf(absf(arm_v) * 0.08 + land * 0.25, 0.0, 0.5), dt)
+	_sec["spine"] = Vector3(tp, 0.0, tr)
+	_sec["neck"] = Vector3(hp, hy, -tr * 0.5)
+	_sec["shoulder_l"] = Vector3(arm_f, 0.0, -arm_out - tr * 0.3)
+	_sec["shoulder_r"] = Vector3(arm_f * 0.9, 0.0, arm_out - tr * 0.3)
+	_sec["elbow_l"] = Vector3(el, 0.0, 0.0)
+	_sec["elbow_r"] = Vector3(el * 0.85, 0.0, 0.0)
 
 func _naturalize(p: Dictionary, st: int) -> void:
 	var t := _nat_t
