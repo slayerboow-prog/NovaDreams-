@@ -497,7 +497,12 @@ func _state_ground(dt: float) -> void:
 			if spd < 2.0:
 				heading = desired
 		else:
-			heading = heading.rotated(Vector3.UP, clampf(ang, -turn_rate * dt, turn_rate * dt))
+			# Giro proporcional a lo que falta (rápido al empezar, suave al llegar), con el límite de
+			# la inercia a esa velocidad: sin giros a ritmo constante que se sienten de robot
+			var turn_step := ang * (1.0 - exp(-t.turn_response * dt))
+			# Los ajustes finos de puntería (pocos grados) se completan enseguida: precisión al apuntar
+			turn_step = signf(ang) * minf(absf(ang), maxf(absf(turn_step), 2.5 * dt))
+			heading = heading.rotated(Vector3.UP, clampf(turn_step, -turn_rate * dt, turn_rate * dt))
 			# Arranque explosivo: acelera mucho al salir y menos cerca de la velocidad máxima.
 			var acc := t.overspeed_decel
 			if spd < target_speed:
