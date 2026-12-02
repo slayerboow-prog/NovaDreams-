@@ -1766,12 +1766,16 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 	var kind := trick_kind(tr)
 	var mk := ""
 	if tr.air_time < _fv_air:
-		_front_mix = _var_rng.randf() < front_mixamo_chance     # mortal nuevo: elige variación
+		# Mortal nuevo: estilo según Ajustes (clásico, capturado o al azar)
+		match Settings.flip_anim_style:
+			0: _front_mix = false
+			1: _front_mix = true
+			_: _front_mix = _var_rng.randf() < front_mixamo_chance
 	_fv_air = tr.air_time
 	if not tr.all_settled():
 		if kind in ["back", "gainer"]:
 			mk = "back"
-		elif kind == "chutada" and use_mixamo:
+		elif kind == "chutada" and use_mixamo and _front_mix:
 			mk = "chutada"
 		elif kind == "front" and use_mixamo and _front_mix:
 			mk = "front"

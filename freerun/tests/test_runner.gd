@@ -4919,6 +4919,8 @@ func t_mixamo_clips() -> void:
 	check("Mixamo: clips cargados (chutada, mortal adelante, voltereta, zambullida, 4 saltos corriendo, reposo, frenada)",
 		rig.mocap.has("chutada") and rig.mocap.has("front") and rig.roll_clip != null and rig.dive_clip != null and rig.run_jump_clips.size() == 4 and rig.idle_clips.size() == 4 and rig.stop_clips.size() == 2, "")
 	rig.front_mixamo_chance = 1.0
+	var keep_style := Settings.flip_anim_style
+	Settings.flip_anim_style = 1                  # estilo capturado (Mixamo)
 	for c in [["front", "Frontflip"], ["chutada", "Chutada"]]:
 		await place(Vector3(-35, 0.1, 30), Vector3.FORWARD)
 		player.camera_yaw = 0.0
@@ -4931,3 +4933,4 @@ func t_mixamo_clips() -> void:
 		var q: String = landings[-1].quality if not landings.is_empty() else "-"
 		check("Mixamo: %s con su animación y recepción limpia (%s)" % [c[1], q], used.m and q in ["perfect", "clean"] and c[1] in moves, str(moves))
 	rig.front_mixamo_chance = 0.5
+	Settings.flip_anim_style = keep_style
