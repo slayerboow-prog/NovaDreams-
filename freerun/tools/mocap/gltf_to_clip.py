@@ -97,9 +97,7 @@ def convert(path, anim_name, fps=30):
         chans[(ch["target"]["node"], ch["target"]["path"])] = (tm, vv)
         dur = max(dur, float(tm[-1]))
     idx = {k: names.index(v) for k, v in mp.items()}
-    out = []
-    prevP = None
-    cum = 0.0
+    pts = []
     nfr = int(dur * fps) + 1
     for f in range(nfr):
         t = f / fps
@@ -124,6 +122,16 @@ def convert(path, anim_name, fps=30):
             world[i] = m
             return m
         P3 = {k: W(i)[:3, 3].copy() for k, i in idx.items()}
+        pts.append(P3)
+    return clip_from_points(pts)
+
+def clip_from_points(pts):
+    """Fotogramas del BodyRig a partir de las posiciones de las articulaciones (dicts con root,
+    lhip, rhip, lknee, rknee, lank, rank, chest, head, lsh, rsh, lel, rel, lwr, rwr)."""
+    out = []
+    prevP = None
+    cum = 0.0
+    for P3 in pts:
         root, chest, head = P3["root"], P3["chest"], P3["head"]
         left = nrm(P3["lhip"] - P3["rhip"])
         P = basis_from(chest - root, np.cross(-left, nrm(chest - root)))

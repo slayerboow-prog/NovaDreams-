@@ -54,10 +54,41 @@ const COL_SOLE := Color(0.95, 0.95, 0.92)
 const COL_CAP := Color(0.95, 0.95, 0.92)
 
 ## Capturas de movimiento reales (CMU) que sustituyen a la animación hecha a mano.
-const MOCAP_FLIPS := {"back": "res://assets/mocap/backflip.json"}
+const MOCAP_FLIPS := {"back": "res://assets/mocap/backflip.json", "chutada": "res://assets/mocap/mixamo_flip_kick.json",
+	"front": "res://assets/mocap/mixamo_front_flip.json"}
+const MOCAP_ROLL := "res://assets/mocap/mixamo_roll.json"
+var roll_clip: MocapClip
+## Zambullida con voltereta (Mixamo «Jump Over»): vuelo del dive (16→42) y voltereta (42→58)
+const MOCAP_DIVE := "res://assets/mocap/mixamo_dive_roll.json"
+var dive_clip: MocapClip
+## Mortal adelante: variación clásica (agrupado, manos a las espinillas) o la de Mixamo, al azar
+var front_mixamo_chance := 0.5
+var _front_mix := false
+var _fv_air := 99.0
+var _var_rng := RandomNumberGenerator.new()
+var use_mixamo := true                    # clips de Mixamo (chutada, mortal adelante, voltereta)
 ## Salto corriendo de captura real (CMU 127_25, tools/mocap/make_jumps.py): la forma del cuerpo
 ## sigue el progreso real del vuelo (tiempo en el aire / tiempo total), sirva para la altura que sea
 const MOCAP_RUN_JUMP := "res://assets/mocap/run_jump.json"
+## Variaciones del salto corriendo (Mixamo): en cada salto se elige una al azar
+const MOCAP_RUN_JUMP_VARIANTS := ["res://assets/mocap/mixamo_run_jump_2.json", "res://assets/mocap/mixamo_run_jump_3.json",
+	"res://assets/mocap/mixamo_run_jump_4.json"]
+## Más capturas de Mixamo: voltereta al caer de altura, recepción dura, caída larga, salto desde
+## pared y posturas de reposo (se alternan con fundido)
+var fall_roll_clip: MocapClip
+var hard_clip: MocapClip
+var falling_clip: MocapClip
+var wall_jump_clip: MocapClip
+var idle_clips: Array[MocapClip] = []
+## Frenada al dejar de correr (dos variaciones): se dispara al pasar de correr a casi parado
+var stop_clips: Array[MocapClip] = []
+var _stop_clip: MocapClip
+var _stop_t := -1.0
+var _prev_speed := 0.0
+var run_jump_clips: Array[MocapClip] = []
+var _rj_clip: MocapClip
+var _rj_air := 99.0
+var _rj_rng := RandomNumberGenerator.new()
 const MOCAP_CLIMB := "res://assets/mocap/ual_climb.json"
 var climb_clip: MocapClip
 var run_jump_clip: MocapClip
@@ -80,7 +111,29 @@ func setup(p: PlayerController) -> void:
 			mocap[k] = c
 	_load_locomotion()
 	run_jump_clip = MocapClip.load_clip(MOCAP_RUN_JUMP)
+	if run_jump_clip:
+		run_jump_clips.append(run_jump_clip)
+	for vp in MOCAP_RUN_JUMP_VARIANTS:
+		var vc := MocapClip.load_clip(vp)
+		if vc:
+			run_jump_clips.append(vc)
+	_rj_rng.randomize()
 	climb_clip = MocapClip.load_clip(MOCAP_CLIMB)
+	roll_clip = MocapClip.load_clip(MOCAP_ROLL)
+	dive_clip = MocapClip.load_clip(MOCAP_DIVE)
+	fall_roll_clip = MocapClip.load_clip("res://assets/mocap/mixamo_fall_roll.json")
+	hard_clip = MocapClip.load_clip("res://assets/mocap/mixamo_hard_landing.json")
+	falling_clip = MocapClip.load_clip("res://assets/mocap/mixamo_falling.json")
+	wall_jump_clip = MocapClip.load_clip("res://assets/mocap/mixamo_wall_jump.json")
+	for k in range(1, 3):
+		var sc := MocapClip.load_clip("res://assets/mocap/mixamo_stop_%d.json" % k)
+		if sc:
+			stop_clips.append(sc)
+	for k in range(1, 5):
+		var ic := MocapClip.load_clip("res://assets/mocap/mixamo_idle_%d.json" % k)
+		if ic:
+			idle_clips.append(ic)
+	_var_rng.randomize()
 	# El muñeco se anima en cada fotograma (_process): sin interpolación física, para que las piezas
 	# rígidas (cabeza, manos, zapatillas) y la piel se dibujen en la misma pose. Con interpolación
 	# las piezas iban un paso por detrás de la piel y en movimientos rápidos se separaban.
@@ -385,6 +438,9 @@ func _process(dt: float) -> void:
 				target.knee_l.x -= 2.0 * c - 0.12 * reb; target.knee_r.x -= 1.95 * c - 0.12 * reb
 				target.spine.x -= 0.6 * c - 0.08 * reb
 				target.neck.x += 0.25 * c
+				if hard_clip and use_mixamo and bool(player.last_landing.get("hard", false)) and not bool(player.last_landing.get("rolled", false)):
+					# Recepción dura capturada: cae a fondo, aguanta y se levanta con el cuerpo entero
+					_apply(target, hard_clip.pose_at(lerpf(3.0, 48.0, 1.0 - c_raw)), 0.8)
 				match player.land_quality:
 					"perfect":
 						# Clavada: brazos delante, quieto y firme
@@ -485,6 +541,19 @@ func _process(dt: float) -> void:
 			tilt = Basis(Vector3.RIGHT, -ang)
 			drop = sin(s * PI) * 0.45
 			blend_speed = 25.0
+			if dive_clip and use_mixamo and p0 >= 0.2:
+				# Voltereta que sigue a la zambullida (misma captura): manos, rodar y levantarse
+				_apply(target, dive_clip.pose_at(lerpf(42.0, 58.0, clampf(s, 0.0, 1.0))), 0.85)
+				blend_speed = 30.0
+			if use_mixamo and p0 < 0.2:
+				# Voltereta capturada (Mixamo) siguiendo su avance: tras una caída desde altura, la
+				# voltereta de seguridad ("Falling To Roll"); si no, la voltereta rápida que sale corriendo
+				var big := float(player.last_landing.get("impact", 0.0)) > 7.0 and player.state_time < 1.5
+				var rc: MocapClip = fall_roll_clip if (big and fall_roll_clip) else roll_clip
+				if rc:
+					var rf := lerpf(float(rc.takeoff), float(rc.land), clampf(s, 0.0, 1.0))
+					_apply(target, rc.pose_at(rf), 0.85)
+					blend_speed = 30.0
 		PlayerController.State.SKILL:
 			smp = player.skill_sample()
 			if not smp.is_empty():
@@ -523,6 +592,7 @@ func _process(dt: float) -> void:
 		_force_blend = maxf(_force_blend, 38.0)
 	if _force_blend > 0.0:
 		blend_speed = _force_blend          # captura real: se sigue casi al instante
+	_stop_layer(target, st, dt)
 	_secondary(st, dt)
 	# Mezcla hacia la pose objetivo con un muelle amortiguado por articulación: arranca y frena
 	# con suavidad (sin tirones de velocidad) y se pasa un pelín al final, como un cuerpo real.
@@ -986,6 +1056,34 @@ func _idle_pose(p: Dictionary) -> void:
 	var look := sin(tm * 0.37) * _smooth(absf(sin(tm * 0.21)) * 1.6 - 0.4)
 	p.neck = (p.neck as Vector3) + Vector3(0.05 * sin(tm * 0.53), 0.45 * look, 0)
 	p.spine = (p.spine as Vector3) + Vector3(0, 0.1 * look, 0)
+	# Posturas de reposo capturadas (Mixamo): entran poco a poco al quedarse quieto y se van
+	# alternando con fundido (peso que cambia de pierna, brazos y cabeza vivos)
+	if use_mixamo and not idle_clips.is_empty() and idle_t > 0.4:
+		var wi := _smooth((idle_t - 0.4) / 1.0) * 0.85
+		var tt := idle_t - 0.4
+		var acc := 0.0
+		var k := 0
+		var lens: Array[float] = []
+		for ic in idle_clips:
+			lens.append(float(ic.frame_count()) / 30.0)
+		while true:
+			var L: float = lens[k % lens.size()]
+			if tt < acc + L:
+				break
+			acc += L
+			k += 1
+		var ca: MocapClip = idle_clips[k % idle_clips.size()]
+		var lt2 := tt - acc
+		var pa := ca.pose_at(lt2 * 30.0)
+		var L2: float = lens[k % lens.size()]
+		var fade := _smooth((lt2 - (L2 - 0.6)) / 0.6)
+		if fade > 0.0:
+			var cb: MocapClip = idle_clips[(k + 1) % idle_clips.size()]
+			var pb := cb.pose_at((lt2 - L2 + 0.6) * 30.0)
+			for jn in pa.keys():
+				if pb.has(jn):
+					pa[jn] = (pa[jn] as Vector3).lerp(pb[jn], fade)
+		_apply(p, pa, wi)
 	# Acciones (tras 2,5 s parado): una cada 6 s, 2,6 s cada una, con fundido de entrada y salida
 	idle_action = ""
 	if idle_t < 2.5:
@@ -1244,6 +1342,15 @@ func _air_pose(p: Dictionary) -> void:
 			"knee_r": Vector3(-0.3, 0, 0), "shoulder_l": Vector3(2.4, 0, -0.3), "shoulder_r": Vector3(2.4, 0, 0.3),
 			"spine": Vector3(0.1, 0, 0)}, imp)
 	var ttg := player.time_to_ground()
+	if use_mixamo:
+		if player.air_kind == "wall" and wall_jump_clip:
+			# Salto desde la pared capturado, según el avance del vuelo
+			var pr := clampf(tr.air_time / maxf(tr.air_time + ttg, 0.05), 0.0, 1.0)
+			_apply(p, wall_jump_clip.pose_at(pr * float(wall_jump_clip.frame_count() - 1)), 0.8)
+		elif falling_clip and vy < -4.0 and ttg > 0.3:
+			# Caída larga: brazos arriba y piernas que buscan el suelo (bucle capturado)
+			var lf := fmod(tr.air_time * 30.0, float(falling_clip.frame_count() - 1))
+			_apply(p, falling_clip.pose_at(lf), clampf((-vy - 4.0) / 5.0, 0.0, 0.8))
 	if vy < 0.0 and ttg < 0.25:
 		_apply(p, RECEPTION, clampf(1.0 - ttg / 0.25, 0.0, 1.0) * 0.8)
 
@@ -1251,7 +1358,11 @@ func _air_pose(p: Dictionary) -> void:
 ## brazos que equilibran y piernas que se adelantan para recibir. El fotograma sale del progreso
 ## del vuelo, así un salto corto o una caída desde un tejado usan la misma forma natural.
 func _run_jump_mocap(p: Dictionary, tr: TrickSystem) -> void:
-	var c := run_jump_clip
+	# Salto nuevo (el tiempo en el aire vuelve a empezar): elige una de las variaciones
+	if tr.air_time < _rj_air or _rj_clip == null:
+		_rj_clip = run_jump_clips[_rj_rng.randi() % run_jump_clips.size()] if not run_jump_clips.is_empty() else run_jump_clip
+	_rj_air = tr.air_time
+	var c := _rj_clip
 	var ttg := player.time_to_ground()
 	var prog := clampf(tr.air_time / maxf(tr.air_time + ttg, 0.05), 0.0, 1.0)
 	var f := lerpf(float(c.takeoff), float(c.land), prog)
@@ -1300,6 +1411,10 @@ func _dive_air(p: Dictionary) -> void:
 		"elbow_l": Vector3(0.55, 0, 0), "elbow_r": Vector3(0.55, 0, 0), "neck": Vector3(-0.45, 0, 0),
 		"spine": Vector3(-0.3, 0, 0),
 		"hip_l": Vector3(0.45, 0, 0), "hip_r": Vector3(0.45, 0, 0), "knee_l": Vector3(-0.8, 0, 0), "knee_r": Vector3(-0.8, 0, 0)}, land)
+	if dive_clip and use_mixamo:
+		# Forma del cuerpo de una zambullida capturada (Mixamo), según el avance real del vuelo
+		var prog := clampf(tr.air_time / maxf(tr.air_time + ttg, 0.05), 0.0, 1.0)
+		_apply(p, dive_clip.pose_at(lerpf(16.0, 42.0, prog)), 0.75)
 	last_phase = "impulso" if imp > 0.5 else ("recepcion" if land > 0.5 else "plancha")
 
 ## Salto de precisión: brazos lanzados al frente en el despegue (pies juntos), rodillas recogidas
@@ -1649,7 +1764,18 @@ func _mocap_for_kind(kind: String) -> MocapClip:
 
 func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 	var kind := trick_kind(tr)
-	var mc := _mocap_for_kind("back" if kind in ["back", "gainer"] and not tr.all_settled() else "")
+	var mk := ""
+	if tr.air_time < _fv_air:
+		_front_mix = _var_rng.randf() < front_mixamo_chance     # mortal nuevo: elige variación
+	_fv_air = tr.air_time
+	if not tr.all_settled():
+		if kind in ["back", "gainer"]:
+			mk = "back"
+		elif kind == "chutada" and use_mixamo:
+			mk = "chutada"
+		elif kind == "front" and use_mixamo and _front_mix:
+			mk = "front"
+	var mc := _mocap_for_kind(mk)
 	if mc and absf(tr.total_pitch) < float(maxi(int(tr.goal.get("pitch", 1)), 1)) * TAU - 0.12:
 		# Captura real: la forma del cuerpo sigue el giro del mortal (agrupa y abre en el mismo
 		# ángulo que el atleta de verdad). En dobles, las primeras vueltas van agrupadas.
@@ -1671,7 +1797,7 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 		var lean_m := clampf(atan2(-up_m.z, up_m.y), 0.0, 1.4)
 		last_lean = lean_m
 		var wo := _smooth((prog - 0.55) / 0.2)
-		if wo > 0.0:
+		if wo > 0.0 and mk == "back":
 			for sd in ["l", "r"]:
 				var hk: String = "hip_" + sd
 				var kk: String = "knee_" + sd
@@ -2022,6 +2148,34 @@ const SEC_CH := {
 	"torso_p": [9.0, 0.38], "torso_r": [8.0, 0.42], "head_p": [12.0, 0.45], "head_y": [10.0, 0.5],
 	"arm_f": [7.0, 0.32], "arm_out": [7.5, 0.34], "elbow": [11.0, 0.4],
 }
+
+## FRENADA: al soltar el joystick corriendo, el cuerpo frena de verdad (tronco atrás, pasos de
+## freno, brazos que compensan) con una de las dos frenadas capturadas
+func _stop_layer(p: Dictionary, st: int, dt: float) -> void:
+	var spd := player.speed()
+	var S := PlayerController.State
+	if st != S.GROUND or not use_mixamo or stop_clips.is_empty():
+		_stop_t = -1.0
+		_prev_speed = spd
+		return
+	var want: float = player.router.intent.move.length() if player.router else 1.0
+	if _stop_t < 0.0 and _prev_speed > 4.5 and spd < _prev_speed - 0.05 and want < 0.15:
+		_stop_t = 0.0
+		_stop_clip = stop_clips[_var_rng.randi() % stop_clips.size()]
+	_prev_speed = spd
+	if _stop_t < 0.0:
+		return
+	if want > 0.3:
+		_stop_t = -1.0                        # vuelve a correr: se corta la frenada
+		return
+	_stop_t += dt
+	var n := float(_stop_clip.frame_count() - 1)
+	var f := _stop_t * 30.0
+	if f >= n + 6.0:
+		_stop_t = -1.0
+		return
+	var w := 0.85 * (1.0 - _smooth((f - (n - 6.0)) / 12.0))
+	_apply(p, _stop_clip.pose_at(minf(f, n)), w)
 
 func _sec_spring(ch: String, drive: float, dt: float) -> float:
 	var d: Array = SEC_CH[ch]
