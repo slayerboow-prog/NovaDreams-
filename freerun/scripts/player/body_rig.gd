@@ -422,12 +422,29 @@ func _process(dt: float) -> void:
 			target.hip_l.x = -0.05 + sw * 0.5; target.hip_r.x = -0.12 + sw * 0.5
 			target.knee_l.x = -0.45; target.knee_r.x = -0.3
 		PlayerController.State.CLIMB_UP:
+			# Subida por fases: TIRÓN (codos doblados, el pecho sube al borde) · EMPUJE (brazos
+			# estirándose hacia abajo junto a la cadera, el tronco se inclina por encima del borde y una
+			# rodilla sube a la tapa) · DE PIE (la pierna empuja, se endereza y los brazos se
+			# adelantan para equilibrar). El cuerpo se inclina de verdad sobre el borde.
 			var s := clampf(player.state_time / maxf(player.climb.get("duration", 0.4), 0.01), 0.0, 1.0)
-			target.shoulder_l.x = lerpf(3.0, 0.4, s); target.shoulder_r.x = lerpf(3.0, 0.4, s)
-			target.elbow_l.x = sin(s * PI) * 1.6; target.elbow_r.x = sin(s * PI) * 1.6
-			target.hip_l.x = sin(s * PI) * 1.7; target.hip_r.x = sin(s * PI) * 0.6
-			target.knee_l.x = -sin(s * PI) * 2.0; target.knee_r.x = -sin(s * PI) * 1.0
-			target.spine.x = -sin(s * PI) * 0.6
+			var pull := _smooth(s / 0.3)
+			var press := _smooth((s - 0.25) / 0.3)
+			var stand := _smooth((s - 0.65) / 0.3)
+			var arm := lerpf(lerpf(3.0, 1.6, pull), -0.25, press)
+			arm = lerpf(arm, 0.5, stand)
+			target.shoulder_l.x = arm; target.shoulder_r.x = arm - 0.08
+			target.shoulder_l.z = -0.2 - 0.25 * press * (1.0 - stand); target.shoulder_r.z = 0.2 + 0.25 * press * (1.0 - stand)
+			var elb := lerpf(lerpf(0.15, 1.7, pull), 0.25, press)
+			target.elbow_l.x = lerpf(elb, 0.5, stand); target.elbow_r.x = target.elbow_l.x + 0.08
+			# Rodilla de delante a la tapa y la otra cuelga y luego empuja
+			var knee_up := _smooth((s - 0.3) / 0.25) * (1.0 - stand)
+			target.hip_l.x = lerpf(0.15 + 0.3 * pull, 1.9, knee_up)
+			target.knee_l.x = lerpf(-0.4, -2.1, knee_up)
+			target.hip_r.x = lerpf(-0.1, 0.35, press) * (1.0 - stand) + 0.05
+			target.knee_r.x = lerpf(-0.3, -0.7, press) * (1.0 - stand) - 0.15
+			target.spine.x = lerpf(0.05, -0.55, press) * (1.0 - stand) - 0.05
+			target.neck.x = lerpf(0.3, 0.1, press)
+			tilt = Basis(Vector3.RIGHT, -0.5 * press * (1.0 - stand))
 			blend_speed = 22.0
 		PlayerController.State.ROLL:
 			_tuck_pose(target, 1.0)
@@ -1022,19 +1039,22 @@ func _athletic_run(p: Dictionary, spd: float) -> void:
 	var hr: Vector3 = p.hip_r
 	var hd := clampf((hl.x - hr.x) / 1.1, -1.0, 1.0)        # +1 = pierna izquierda delante
 	# Brazos: el contrario a la pierna que va delante; adelante más que atrás (como un velocista)
-	var g := lerpf(0.55, 1.0, amt)
-	var arm_l := clampf(-hd * g, -0.75, 1.05) + 0.12
-	var arm_r := clampf(hd * g, -0.75, 1.05) + 0.12
+	# Brazo que va atrás: llega bien atrás (codo por detrás de la espalda) y se abre hacia fuera en
+	# horizontal; el que va delante sube hasta la altura del pecho
+	var g := lerpf(0.65, 1.2, amt)
+	var arm_l := clampf(-hd * g, -1.1, 0.9) - 0.05
+	var arm_r := clampf(hd * g, -1.1, 0.9) - 0.05
 	var w := _smooth(amt * 2.5)
 	for sd in [["l", arm_l, -1.0], ["r", arm_r, 1.0]]:
 		var sk: String = "shoulder_" + String(sd[0])
 		var ek: String = "elbow_" + String(sd[0])
 		var sv: Vector3 = p[sk]
 		var a: float = sd[1]
-		p[sk] = Vector3(lerpf(sv.x, a, w), lerpf(sv.y, 0.0, w), lerpf(sv.z, 0.1 * float(sd[2]), w))
-		# Codo ~90°: algo más cerrado con el brazo delante, se abre un poco atrás
+		var back := maxf(-a, 0.0)
+		p[sk] = Vector3(lerpf(sv.x, a, w), lerpf(sv.y, 0.0, w), lerpf(sv.z, float(sd[2]) * (0.1 + 0.38 * back), w))
+		# Codo ~90° delante; atrás se abre (el antebrazo sale hacia atrás, no queda pegado)
 		var ev: Vector3 = p[ek]
-		p[ek] = Vector3(lerpf(ev.x, lerpf(1.25, 1.5, amt) + 0.25 * maxf(a, 0.0) - 0.15 * maxf(-a, 0.0), w), ev.y, ev.z)
+		p[ek] = Vector3(lerpf(ev.x, lerpf(1.25, 1.5, amt) + 0.2 * maxf(a, 0.0) - 0.45 * back, w), ev.y, ev.z)
 	last_arm_swing = absf(arm_l - arm_r)
 	# Hombros contra cadera
 	p.spine = (p.spine as Vector3) + Vector3(0, 0.22 * amt * hd, 0)
@@ -1809,9 +1829,11 @@ const KONG_TAKEOFF := {"spine": Vector3(-0.18, 0.08, 0), "neck": Vector3(0.3, 0,
 ## rodillas no suben al pecho), las rodillas plegadas con los talones hacia los glúteos para que
 ## los pies pasen por encima del borde, algo separadas, y el tronco más erguido; los brazos, tras
 ## empujar, vuelven al frente para equilibrar.
-const KONG_PASS := {"spine": Vector3(-0.28, 0.04, 0), "neck": Vector3(0.18, 0, 0),
-	"hip_l": Vector3(1.42, 0, -0.14), "hip_r": Vector3(1.55, 0, 0.12),
-	"knee_l": Vector3(-2.1, 0, 0), "knee_r": Vector3(-2.25, 0, 0),
+## Rodillas al pecho ENTRE los brazos con la espalda redondeada (con el tronco casi horizontal, una
+## cadera de solo ~1,5 rad dejaba los muslos verticales: parecía ir a cuatro patas sobre la caja)
+const KONG_PASS := {"spine": Vector3(-0.5, 0.04, 0), "neck": Vector3(0.28, 0, 0),
+	"hip_l": Vector3(2.2, 0, -0.12), "hip_r": Vector3(2.32, 0, 0.1),
+	"knee_l": Vector3(-2.3, 0, 0), "knee_r": Vector3(-2.38, 0, 0),
 	"shoulder_l": Vector3(1.25, 0, -0.28), "shoulder_r": Vector3(1.15, 0, 0.26),
 	"elbow_l": Vector3(0.45, 0, 0), "elbow_r": Vector3(0.55, 0, 0)}
 
@@ -2199,12 +2221,25 @@ func _vault_pose(p: Dictionary) -> Basis:
 			# Speed / Lazy vault: cuerpo de lado, mano de apoyo abajo y las piernas juntas casi
 			# estiradas por encima del obstáculo mientras lo cruzan (se elevan antes de llegar al
 			# borde y solo bajan al pasarlo)
+			# Por fases (no una postura fija que se desplaza):
+			#  despegue: la pierna de dentro sube flexionada y la de fuera empuja · cruce: las piernas
+			#  se estiran juntas por encima, el tronco de lado sobre la mano de apoyo · salida: la
+			#  pierna de delante baja primero a buscar el suelo y el tronco se endereza para seguir
+			#  corriendo. El brazo libre sale hacia fuera en horizontal para equilibrar (nunca al cielo)
 			var cw3 := _cross_w(s)
 			arc = maxf(clampf(sin(s * PI) * 1.4, 0.0, 1.0), cw3)
-			p.hip_l.x = 1.45 * arc; p.hip_r.x = 1.3 * arc
-			p.knee_l.x = -0.3 * arc; p.knee_r.x = -0.55 * arc
-			p.shoulder_l.z = -0.2 * arc; p.shoulder_r.z = 1.4 * arc
-			p.shoulder_l.x = 0.4 * arc
-			p.spine.x = -0.25 * arc
-			var roll := 0.85 if kind == "Speed Vault" else 1.05
-			return Basis(Vector3.BACK, roll * arc) * Basis(Vector3.UP, (0.5 if kind == "Lazy Vault" else 0.2) * arc)
+			var tk3 := 1.0 - _smooth((s - 0.12) / 0.25)                  # recogidas al despegar
+			var out3 := _smooth((s - 0.62) / 0.3) * (1.0 - cw3)          # bajan al pasar el borde
+			p.hip_l.x = lerpf(1.45 * arc, 0.55, out3)
+			p.hip_r.x = lerpf(1.3 * arc, 0.15, out3)
+			p.knee_l.x = lerpf(-0.3 - 0.9 * tk3, -0.45, out3) * maxf(arc, out3)
+			p.knee_r.x = lerpf(-0.55 - 0.7 * tk3, -0.25, out3) * maxf(arc, out3)
+			p.shoulder_l.z = -0.2 * arc; p.shoulder_l.x = 0.4 * arc
+			# Brazo libre: delante y fuera al despegar → fuera y algo atrás en el cruce → delante al salir
+			p.shoulder_r.x = lerpf(lerpf(0.9, -0.2, _smooth((s - 0.15) / 0.35)), 0.7, out3)
+			p.shoulder_r.z = (0.55 + 0.15 * cw3) * maxf(arc, out3 * 0.5)
+			p.elbow_r.x = lerpf(0.7, 0.35, cw3)
+			p.spine.x = -0.25 * arc - 0.2 * out3
+			p.neck.x = 0.15 * arc
+			var roll := (0.6 if kind == "Speed Vault" else 0.8) * arc * (1.0 - 0.6 * out3)
+			return Basis(Vector3.BACK, roll) * Basis(Vector3.UP, (0.5 if kind == "Lazy Vault" else 0.2) * arc)
