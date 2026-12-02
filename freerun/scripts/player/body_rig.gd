@@ -257,8 +257,10 @@ const SPRING_ZETA := 0.86
 # salen estiradas hacia delante); codos y cuello van un poco por detrás del tronco.
 ## Cada articulación con su propia inercia, y distinta en cada lado: brazos y piernas nunca se
 ## mueven como un bloque (un lado va un instante por detrás del otro, codos y cuello más lentos)
-const JOINT_LAG := {"elbow_l": 0.8, "elbow_r": 0.7, "knee_l": 1.25, "knee_r": 1.12, "neck": 0.72,
-	"shoulder_l": 1.0, "shoulder_r": 0.88, "hip_l": 1.0, "hip_r": 0.93, "spine": 0.9}
+## (Piernas iguales en los dos lados: el orden en que se mueven lo decide cada movimiento, p. ej.
+## en el cork baja primero la pierna de patada)
+const JOINT_LAG := {"elbow_l": 0.8, "elbow_r": 0.7, "knee_l": 1.25, "knee_r": 1.25, "neck": 0.72,
+	"shoulder_l": 1.0, "shoulder_r": 0.88, "spine": 0.9}
 var _pose_vel := {}
 
 func _base_pose() -> Dictionary:
@@ -2003,8 +2005,6 @@ func _naturalize(p: Dictionary, st: int) -> void:
 	p.neck = (p.neck as Vector3) + Vector3(0.035 * sin(t * 1.9 + 0.5), 0.05 * sin(t * 1.1), 0.0)
 	p.shoulder_l = (p.shoulder_l as Vector3) + Vector3(0.05 * sin(t * 2.6), 0, 0.04 * sin(t * 1.4))
 	p.shoulder_r = (p.shoulder_r as Vector3) + Vector3(0.05 * sin(t * 2.3 + 1.2), 0, 0.04 * sin(t * 1.6 + 0.4))
-	p.hip_l = (p.hip_l as Vector3) + Vector3(0.03 * sin(t * 1.8 + 0.3), 0, 0)
-	p.hip_r = (p.hip_r as Vector3) + Vector3(0.03 * sin(t * 2.0 + 2.1), 0, 0)
 
 var _s_override := -1.0                    # progreso simulado (cálculo anticipado del despeje)
 
