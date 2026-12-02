@@ -32,9 +32,10 @@ var extra_btn: Button
 var help_label: Label
 var rotate_overlay: Control
 var trick_indicator: TrickIndicator
+var comp: CompUI
 
 var main_menu: Control
-var menu_back_btn: Button
+var menu_back_btn: Control
 var pause_menu: Control
 var settings_panel: Control
 var library_panel: Control
@@ -81,6 +82,10 @@ func setup(g: Node) -> void:
 	_build_replay()
 	_build_settings()
 	_build_library()
+	comp = CompUI.new()
+	comp.name = "Competitive"
+	add_child(comp)
+	comp.setup(g)
 	_build_rotate_overlay()
 	Settings.changed.connect(_apply_settings)
 	_apply_settings()
@@ -312,7 +317,12 @@ func update_flow(v: float, flowing: bool) -> void:
 func update_hud(combo: ComboSystem, player: PlayerController, mode_status: String, mode_name: String, extra: String) -> void:
 	mode_title.text = mode_name
 	status.text = mode_status
-	if combo.active:
+	var in_comp: bool = game.mode != null and game.mode.is_comp()
+	mode_title.visible = not in_comp           # el marcador competitivo ya lo dice todo
+	status.visible = not in_comp
+	flow_bg.visible = not in_comp
+	flow_label.visible = not in_comp
+	if combo.active and not in_comp:
 		combo_value.text = str(combo.current_value())
 		score_banner.visible = true
 		combo_mult.text = "×%.1f" % combo.multiplier + ("  +%d%% vel." % int(combo.speed_bonus() * 100) if combo.speed_bonus() > 0.01 else "")
@@ -398,31 +408,12 @@ func _centered_panel() -> Array:
 	return [root, box]
 
 func _build_main_menu() -> void:
-	var r := _centered_panel()
-	main_menu = r[0]
-	var box: VBoxContainer = r[1]
-	var title := _label("FREERUN", 64, ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
-	box.add_child(title)
-	box.add_child(_label("Parkour · Freerunning · Tricking · Water Tricks", 18, Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_CENTER))
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 10)
-	box.add_child(grid)
-	for id in GameModes.LIST:
-		var inf := GameModes.info(id)
-		var b := _button(inf.title, func(): mode_selected.emit(id), 330)
-		b.tooltip_text = inf.desc
-		b.custom_minimum_size.y = 64
-		grid.add_child(b)
-	grid.add_child(_button("Ajustes", func(): open_settings(), 330))
-	# Volver a la partida que se estaba jugando (si se entró al menú desde el juego)
-	menu_back_btn = _button("Volver al juego", func():
-		if game and String(game.last_mode) != "":
-			mode_selected.emit(String(game.last_mode)), 330)
-	menu_back_btn.visible = false
-	box.add_child(menu_back_btn)
-	box.add_child(_label("Elige una disciplina. Todas comparten el mismo sistema de movimiento.", 15, Color(1, 1, 1, 0.6), HORIZONTAL_ALIGNMENT_CENTER))
+	var mm := MainMenuArena.new()
+	mm.name = "MainMenu"
+	add_child(mm)
+	mm.setup(self)
+	main_menu = mm
+	menu_back_btn = mm.back_btn
 
 func _build_pause() -> void:
 	var r := _centered_panel()
@@ -485,7 +476,12 @@ func _on_quick_action(id: String) -> void:
 		"missions":
 			popup("MISIONES: próximamente", Color(1, 0.8, 0.4))
 		"multi":
-			popup("MULTIJUGADOR: próximamente", Color(1, 0.8, 0.4))
+			# Competitivo 1 vs 1 (CUP SYSTEM)
+			if game.mode and game.mode.is_comp() and not game.mode.finished:
+				popup("Ya estás en una partida competitiva", Color(1, 0.8, 0.4))
+			else:
+				game.show_menu()
+				comp.open_hub()
 		"settings":
 			game.set_paused(true)
 			open_settings()
