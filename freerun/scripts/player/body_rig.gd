@@ -308,7 +308,7 @@ func _process(dt: float) -> void:
 				target.spine.x -= clampf(_accel * 0.035, -0.35, 0.4)
 				if loco.size() == 2:
 					drop -= run_bob                                     # sube-baja de la captura
-					target.spine.x -= 0.12 * clampf((spd - 3.6) / 4.4, 0.0, 1.0)   # esprint: más inclinado
+					target.spine.x -= 0.05 * clampf((spd - 3.6) / 4.4, 0.0, 1.0)   # esprint: algo más inclinado
 				else:
 					drop += 0.045 * amt * (0.5 + 0.5 * cos(phase * 2.0))      # más bajo a mitad del apoyo
 			else:
@@ -1007,6 +1007,51 @@ func _mocap_run_pose(p: Dictionary, spd: float, dt: float) -> void:
 		for k in ["hip_l", "hip_r", "knee_l", "knee_r", "shoulder_l", "shoulder_r"]:
 			p[k] = (p[k] as Vector3) * lerpf(0.55, 1.0, k0)
 	run_bob = lerpf(_loco_bob("walk", cyc), _loco_bob("run", cyc), clampf(t, 0.0, 1.25))
+	_athletic_run(p, spd)
+
+## Capa atlética sobre la captura (la toma de carrera es un trote suave con los brazos casi
+## quietos): braceo amplio contrario a las piernas con los codos a ~90°, giro de hombros contra la
+## cadera en cada zancada (la cabeza compensa y mira al frente) y, al esprintar, rodillas más
+## altas. Todo sale de la fase de las piernas de la propia captura: siempre sincronizado.
+var last_arm_swing := 0.0     # amplitud del braceo (pruebas)
+func _athletic_run(p: Dictionary, spd: float) -> void:
+	var amt := clampf((spd - 1.8) / 6.2, 0.0, 1.0)          # 0 andando · 1 esprint
+	if amt <= 0.0:
+		return
+	var hl: Vector3 = p.hip_l
+	var hr: Vector3 = p.hip_r
+	var hd := clampf((hl.x - hr.x) / 1.1, -1.0, 1.0)        # +1 = pierna izquierda delante
+	# Brazos: el contrario a la pierna que va delante; adelante más que atrás (como un velocista)
+	var g := lerpf(0.55, 1.0, amt)
+	var arm_l := clampf(-hd * g, -0.75, 1.05) + 0.12
+	var arm_r := clampf(hd * g, -0.75, 1.05) + 0.12
+	var w := _smooth(amt * 2.5)
+	for sd in [["l", arm_l, -1.0], ["r", arm_r, 1.0]]:
+		var sk: String = "shoulder_" + String(sd[0])
+		var ek: String = "elbow_" + String(sd[0])
+		var sv: Vector3 = p[sk]
+		var a: float = sd[1]
+		p[sk] = Vector3(lerpf(sv.x, a, w), lerpf(sv.y, 0.0, w), lerpf(sv.z, 0.1 * float(sd[2]), w))
+		# Codo ~90°: algo más cerrado con el brazo delante, se abre un poco atrás
+		var ev: Vector3 = p[ek]
+		p[ek] = Vector3(lerpf(ev.x, lerpf(1.25, 1.5, amt) + 0.25 * maxf(a, 0.0) - 0.15 * maxf(-a, 0.0), w), ev.y, ev.z)
+	last_arm_swing = absf(arm_l - arm_r)
+	# Hombros contra cadera
+	p.spine = (p.spine as Vector3) + Vector3(0, 0.22 * amt * hd, 0)
+	p.pelvis = (p.pelvis as Vector3) + Vector3(0, -0.12 * amt * hd, 0)
+	p.neck = (p.neck as Vector3) + Vector3(0, -0.15 * amt * hd, 0)
+	# Esprint: la rodilla que avanza sube más y el talón se recoge más en el balanceo
+	var sp := clampf((spd - 5.0) / 3.0, 0.0, 1.0)
+	if sp > 0.0:
+		for sd2 in ["l", "r"]:
+			var hk: String = "hip_" + sd2
+			var kk: String = "knee_" + sd2
+			var hv: Vector3 = p[hk]
+			var kv: Vector3 = p[kk]
+			if hv.x > 0.2:
+				p[hk] = Vector3(hv.x * (1.0 + 0.22 * sp), hv.y, hv.z)
+			if kv.x < -0.9:
+				p[kk] = Vector3(maxf(kv.x * (1.0 + 0.2 * sp), -2.3), kv.y, kv.z)
 
 func _procedural_run_pose(p: Dictionary, spd: float, dt: float) -> void:
 	var step_len := 0.55 + 0.085 * spd
