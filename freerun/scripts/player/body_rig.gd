@@ -1052,10 +1052,6 @@ func _idle_pose(p: Dictionary) -> void:
 	p.hip_r = (p.hip_r as Vector3) + Vector3(0.06 * maxf(-wsh, 0.0), 0, -0.05 * wsh)
 	p.knee_l = (p.knee_l as Vector3) + Vector3(-0.18 * maxf(wsh, 0.0), 0, 0)
 	p.knee_r = (p.knee_r as Vector3) + Vector3(-0.18 * maxf(-wsh, 0.0), 0, 0)
-	# Mirar alrededor: giros de cabeza lentos con pausas
-	var look := sin(tm * 0.37) * _smooth(absf(sin(tm * 0.21)) * 1.6 - 0.4)
-	p.neck = (p.neck as Vector3) + Vector3(0.05 * sin(tm * 0.53), 0.45 * look, 0)
-	p.spine = (p.spine as Vector3) + Vector3(0, 0.1 * look, 0)
 	# Posturas de reposo capturadas (Mixamo): entran poco a poco al quedarse quieto y se van
 	# alternando con fundido (peso que cambia de pierna, brazos y cabeza vivos)
 	if use_mixamo and not idle_clips.is_empty() and idle_t > 0.4:
@@ -1084,6 +1080,10 @@ func _idle_pose(p: Dictionary) -> void:
 				if pb.has(jn):
 					pa[jn] = (pa[jn] as Vector3).lerp(pb[jn], fade)
 		_apply(p, pa, wi)
+	# Mirar alrededor: giros de cabeza lentos con pausas
+	var look := sin(tm * 0.37) * _smooth(absf(sin(tm * 0.21)) * 1.6 - 0.4)
+	p.neck = (p.neck as Vector3) + Vector3(0.05 * sin(tm * 0.53), 0.45 * look, 0)
+	p.spine = (p.spine as Vector3) + Vector3(0, 0.1 * look, 0)
 	# Acciones (tras 2,5 s parado): una cada 6 s, 2,6 s cada una, con fundido de entrada y salida
 	idle_action = ""
 	if idle_t < 2.5:
@@ -2174,7 +2174,7 @@ func _stop_layer(p: Dictionary, st: int, dt: float) -> void:
 	if f >= n + 6.0:
 		_stop_t = -1.0
 		return
-	var w := 0.85 * (1.0 - _smooth((f - (n - 6.0)) / 12.0))
+	var w := 0.6 * (1.0 - _smooth((f - (n - 6.0)) / 12.0))
 	_apply(p, _stop_clip.pose_at(minf(f, n)), w)
 
 func _sec_spring(ch: String, drive: float, dt: float) -> float:

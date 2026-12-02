@@ -4916,8 +4916,8 @@ func t_elastic_body() -> void:
 ## variación de Mixamo, chutada, salto corriendo con variaciones, voltereta y zambullida)
 func t_mixamo_clips() -> void:
 	var rig: BodyRig = game.rig
-	check("Mixamo: clips cargados (chutada, mortal adelante, voltereta, zambullida, 3 saltos corriendo)",
-		rig.mocap.has("chutada") and rig.mocap.has("front") and rig.roll_clip != null and rig.dive_clip != null and rig.run_jump_clips.size() == 3, "")
+	check("Mixamo: clips cargados (chutada, mortal adelante, voltereta, zambullida, 4 saltos corriendo, reposo, frenada)",
+		rig.mocap.has("chutada") and rig.mocap.has("front") and rig.roll_clip != null and rig.dive_clip != null and rig.run_jump_clips.size() == 4 and rig.idle_clips.size() == 4 and rig.stop_clips.size() == 2, "")
 	rig.front_mixamo_chance = 1.0
 	for c in [["front", "Frontflip"], ["chutada", "Chutada"]]:
 		await place(Vector3(-35, 0.1, 30), Vector3.FORWARD)
