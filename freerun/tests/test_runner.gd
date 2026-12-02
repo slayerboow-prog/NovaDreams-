@@ -132,6 +132,8 @@ func _run_all() -> void:
 	await t_beach_buoy()
 	await t_open_world()
 	await t_feel_fixes()
+	await t_run_arms()
+	await t_idle_alive()
 	await t_park()
 	await t_slow_motion()
 	await t_air_giro_queue()
@@ -3958,6 +3960,57 @@ func t_feel_fixes() -> void:
 	Settings.backflip_style = old_style
 	SaveData.stats["move_Backflip"] = old_bf
 	Settings.trick_controls = old
+
+## Carrera atlética: al esprintar los brazos bracean amplio y contrarios a las piernas (brazo
+## izquierdo atrás cuando la pierna izquierda va delante) y los hombros giran contra la cadera.
+func t_run_arms() -> void:
+	await place(Vector3(-36, 0.1, 44), Vector3.FORWARD)
+	var m := {"n": 0, "corr": 0.0, "arm": 0.0, "leg": 0.0, "amin": 9.0, "amax": -9.0}
+	await run(func(i, f):
+		i.move = Vector2(0, 1); i.sprint = true
+		if f > 90 and player.state == PlayerController.State.GROUND:
+			var r: BodyRig = game.rig
+			var arm: float = r.pose.shoulder_l.x - r.pose.shoulder_r.x
+			var leg: float = r.pose.hip_l.x - r.pose.hip_r.x
+			m.corr += arm * leg
+			m.arm += arm * arm
+			m.leg += leg * leg
+			m.amin = minf(m.amin, float(r.pose.shoulder_l.x))
+			m.amax = maxf(m.amax, float(r.pose.shoulder_l.x))
+			m.n += 1, 150)
+	var c: float = m.corr / maxf(sqrt(m.arm * m.leg), 0.0001)
+	check("Carrera: braceo amplio (hombro de %.2f a %.2f rad) y contrario a las piernas (correlación %.2f)" % [m.amin, m.amax, c],
+		m.n > 30 and m.amax - m.amin > 1.2 and c < -0.6, "")
+	# Articulaciones humanas: las rodillas nunca quedan bloqueadas (de pie ≥ 10°, corriendo ≥ 18°)
+	var kn := {}
+	for cs in [["de pie", 0.0], ["corriendo", 1.0]]:
+		await place(Vector3(-36, 0.1, 44), Vector3.FORWARD)
+		var km := {"min": 9.0}
+		await run(func(i, f):
+			i.move = Vector2(0, cs[1]); i.sprint = cs[1] > 0.5
+			if f > 80 and player.state == PlayerController.State.GROUND:
+				km.min = minf(km.min, minf(-float(game.rig.pose.knee_l.x), -float(game.rig.pose.knee_r.x))), 150)
+		kn[cs[0]] = rad_to_deg(km.min)
+	check("Piernas: rodillas siempre algo flexionadas (de pie %.0f°, corriendo %.0f° como mínimo)" % [kn["de pie"], kn["corriendo"]],
+		kn["de pie"] >= 10.0 and kn["corriendo"] >= 18.0, "")
+
+## Parado: el atleta no queda como una estatua (respira, cambia el peso, mira) y, si sigue
+## parado, hace acciones de atleta distintas (soltar brazos, hombros, botar, mirar atrás).
+func t_idle_alive() -> void:
+	await place(Vector3(-36, 0.1, 44), Vector3.FORWARD)
+	var seen := {}
+	var mn := {"neck": 9.0, "knee": 9.0}
+	var mx := {"neck": -9.0, "knee": -9.0}
+	await run(func(i, f):
+		var r: BodyRig = game.rig
+		if r.idle_action != "":
+			seen[r.idle_action] = true
+		var nk: float = r.pose.neck.y
+		var kn: float = r.pose.knee_l.x
+		mn.neck = minf(mn.neck, nk); mx.neck = maxf(mx.neck, nk)
+		mn.knee = minf(mn.knee, kn); mx.knee = maxf(mx.knee, kn), 60 * 16)
+	check("Parado: acciones de atleta (%s) y cuerpo vivo (cabeza %.2f rad, rodilla %.2f rad de recorrido)" % [str(seen.keys()), mx.neck - mn.neck, mx.knee - mn.knee],
+		seen.size() >= 2 and mx.neck - mn.neck > 0.3 and mx.knee - mn.knee > 0.1, "")
 
 func t_beach_buoy() -> void:
 	var li: Dictionary = game.level_info
