@@ -2685,7 +2685,18 @@ func _vault_pose(p: Dictionary) -> Basis:
 				# Captura real del pasavallas: mano de apoyo, brazo libre fuera y piernas juntas de
 				# lado. Se mezcla con la pose propia, que mantiene las piernas sobre la tapa.
 				var vf := lerpf(float(speed_vault_clip.takeoff), float(speed_vault_clip.land), s)
-				_apply_clip(p, speed_vault_clip.pose_at(vf), speed_vault_mocap_w)
+				var mpv := speed_vault_clip.pose_at(vf)
+				for k in ["spine", "shoulder_l", "elbow_l"]:
+					mpv.erase(k)      # tronco y brazo de apoyo propios: la mano llega a la tapa
+				# Piernas: mientras cruzan por encima de la tapa manda la pose propia (si bajan, el
+				# cuerpo se levanta para no tocar y la mano de apoyo ya no llega)
+				var legs := {}
+				for k in ["hip_l", "hip_r", "knee_l", "knee_r"]:
+					if mpv.has(k):
+						legs[k] = mpv[k]
+						mpv.erase(k)
+				_apply_clip(p, mpv, speed_vault_mocap_w)
+				_apply_clip(p, legs, speed_vault_mocap_w * (1.0 - _smooth((s - 0.08) / 0.12)) * (1.0 - cw3) + speed_vault_mocap_w * out3)
 				vault_mocap = true
 			var roll := (0.6 if kind == "Speed Vault" else 0.8) * arc * (1.0 - 0.6 * out3)
 			return Basis(Vector3.BACK, roll) * Basis(Vector3.UP, (0.5 if kind == "Lazy Vault" else 0.2) * arc)
