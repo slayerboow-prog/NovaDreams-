@@ -3907,6 +3907,33 @@ func t_feel_fixes() -> void:
 		func(): return sh.done and _f > 20 and player.state == PlayerController.State.GROUND)
 	check("Backflip: a los 275-300° ya saca las piernas (rodilla %.2f rad, no sentado)" % sh.tuck_late, sh.tuck_late < 1.3, "")
 	check("Backflip: al abrirse la cadera queda en L, nunca como una tabla (cadera mín. %.2f rad)" % sh.plank, sh.plank > 0.3, "")
+	# 3b · Los dos estilos (normal y de captura real): con el tronco ya casi vertical (inclinación
+	# visible < 35°) las piernas van bajo el cuerpo, nunca al frente como sentado en una silla
+	var old_style := Settings.backflip_style
+	var old_bf: int = int(SaveData.stats.get("move_Backflip", 0))
+	SaveData.stats["move_Backflip"] = maxi(old_bf, Settings.BACKFLIP_REAL_UNLOCK)
+	for style in [0, 1]:
+		Settings.backflip_style = style
+		await place(Vector3(-35, 0.1, 30), Vector3.FORWARD)
+		var sit := {"done": false, "max": 0.0, "n": 0}
+		await run(func(i, f):
+			if not sit.done and f > 2:
+				i.pattern = {"id": "back", "ok": true, "kind": "pattern", "side": 1}
+				sit.done = true
+			var deg := rad_to_deg(absf(player.tricks.total_pitch))
+			if player.state == PlayerController.State.AIR and deg > 290.0 and player.time_to_ground() > 0.1:
+				var up: Vector3 = player.tricks.basis * Vector3.UP
+				var lean := rad_to_deg(atan2(-up.z, up.y))
+				if lean < 35.0 and lean > -10.0:
+					# ángulo del muslo respecto a la vertical = flexión de cadera − inclinación del tronco
+					var thigh := rad_to_deg(float(game.rig.pose.hip_l.x)) - lean
+					sit.max = maxf(sit.max, thigh)
+					sit.n += 1, 160,
+			func(): return sit.done and _f > 20 and player.state == PlayerController.State.GROUND)
+		check("Backflip %s: con el tronco casi vertical el muslo baja hacia el suelo (máx. %.0f° adelantado, %d muestras), nunca sentado" % ["normal" if style == 0 else "de captura real", sit.max, sit.n],
+			sit.n > 2 and sit.max < 45.0, "")
+	Settings.backflip_style = old_style
+	SaveData.stats["move_Backflip"] = old_bf
 	Settings.trick_controls = old
 
 func t_beach_buoy() -> void:

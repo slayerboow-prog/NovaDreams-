@@ -1477,6 +1477,7 @@ func _smooth(x: float) -> float:
 ## Pose de acrobacia por fases: impulso → agrupación → rotación → apertura → recepción.
 ## Las fases salen del estado físico real del giro (no de una animación fija).
 var last_phase := ""          # para pruebas/depuración: fase visible actual
+var last_lean := 0.0          # inclinación visible del tronco en el último mortal (pruebas)
 var last_kind := ""
 
 func _mocap_for_kind(kind: String) -> MocapClip:
@@ -1500,6 +1501,23 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 		var mp := mc.pose_at(mc.flight_frame(prog))
 		for k in mp.keys():
 			p[k] = mp[k]
+		# Segunda mitad del giro: la captura deja las piernas al frente con el tronco ya vertical
+		# (parece sentado en el aire). Se sacan las piernas hacia el suelo según la inclinación REAL
+		# del tronco que se ve: cadera en L mientras va inclinado, piernas rectas bajo el cuerpo
+		# al quedar vertical (rodillas apenas flexionadas hasta la recepción)
+		var up_m := tr.basis * Vector3.UP
+		var lean_m := clampf(atan2(-up_m.z, up_m.y), 0.0, 1.4)
+		last_lean = lean_m
+		var wo := _smooth((prog - 0.55) / 0.2)
+		if wo > 0.0:
+			for sd in ["l", "r"]:
+				var hk: String = "hip_" + sd
+				var kk: String = "knee_" + sd
+				var hv: Vector3 = p[hk]
+				var kv: Vector3 = p[kk]
+				p[hk] = hv.lerp(Vector3(0.12 + lean_m * 0.82, 0.0, -0.06 if sd == "l" else 0.06), wo)
+				p[kk] = kv.lerp(Vector3(-0.3 - lean_m * 0.18, 0.0, 0.0), wo)
+			p["spine"] = (p["spine"] as Vector3).lerp(Vector3(-0.1 - 0.1 * lean_m, 0, 0), wo * 0.6)
 		# Cerca del suelo pasa a la recepción con las dos piernas (la captura cae a un pie)
 		if player.velocity.y < 0.0 and prog > 0.6:
 			_apply(p, RECEPTION, _smooth(1.0 - player.time_to_ground() / 0.25))
@@ -1543,6 +1561,16 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 	# apuntan al suelo; la recepción (cadera y rodillas flexionadas) llega al estar casi vertical.
 	# Si no, con el cuerpo aún tumbado hacia atrás la cadera flexionada lo deja "sentado" en el aire.
 	var rem_r := clampf(goal_turns * period - prog, 0.0, 1.4) if ax in ["pitch", "roll"] else 0.0
+	# Inclinación REAL del tronco hacia delante (rad, + = pecho hacia el suelo), de la rotación que
+	# se ve en pantalla. El contador de grados del mortal y el giro visible pueden no ir a la par
+	# (asistencias, frenada de la mirada): las piernas se colocan según lo que se ve, nunca según
+	# el contador. Así con el tronco ya vertical las piernas van rectas bajo el cuerpo (no "sentado").
+	var up_b := tr.basis * Vector3.UP
+	var lean := atan2(-up_b.z, up_b.y)
+	last_lean = lean
+	var back_style := tr.style in ["back", "chutada", "cork"]
+	if back_style and ax == "pitch":
+		rem_r = clampf(lean, 0.0, 1.4) if open > 0.0 else rem_r
 	if open >= 0.99 and player.velocity.y < 0.0:
 		rec = _smooth(1.0 - ttg / (0.3 if kind in OPEN_KINDS else 0.24))   # las rodillas se preparan antes de tocar
 		rec *= clampf(1.0 - rem_r / 0.45, 0.0, 1.0)
