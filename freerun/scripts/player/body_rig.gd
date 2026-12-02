@@ -255,7 +255,10 @@ const SPRING_W := 1.9
 const SPRING_ZETA := 0.86
 # Las rodillas van algo por DELANTE de la cadera (en un mortal suben dobladas hacia el pecho, no
 # salen estiradas hacia delante); codos y cuello van un poco por detrás del tronco.
-const JOINT_LAG := {"elbow_l": 0.8, "elbow_r": 0.8, "knee_l": 1.25, "knee_r": 1.25, "neck": 0.75}
+## Cada articulación con su propia inercia, y distinta en cada lado: brazos y piernas nunca se
+## mueven como un bloque (un lado va un instante por detrás del otro, codos y cuello más lentos)
+const JOINT_LAG := {"elbow_l": 0.8, "elbow_r": 0.7, "knee_l": 1.25, "knee_r": 1.12, "neck": 0.72,
+	"shoulder_l": 1.0, "shoulder_r": 0.88, "hip_l": 1.0, "hip_r": 0.93, "spine": 0.9}
 var _pose_vel := {}
 
 func _base_pose() -> Dictionary:
@@ -277,6 +280,7 @@ func _process(dt: float) -> void:
 	var target := _base_pose()
 	if not _dry:
 		_nat_t += dt
+		idle_t = idle_t + dt if (player.state == PlayerController.State.GROUND and player.speed() <= 0.3) else 0.0
 	var tilt := Basis()
 	var drop := 0.0
 	var blend_speed := 14.0
@@ -312,7 +316,9 @@ func _process(dt: float) -> void:
 				else:
 					drop += 0.045 * amt * (0.5 + 0.5 * cos(phase * 2.0))      # más bajo a mitad del apoyo
 			else:
+				idle_bounce = 0.0
 				_idle_pose(target)
+				drop += idle_bounce
 			if player.stun > 0.0:
 				drop = 0.18
 				target.spine.x = -0.5
@@ -411,7 +417,7 @@ func _process(dt: float) -> void:
 			target.shoulder_l.x = 2.6 - sin(phase) * 0.4; target.shoulder_r.x = 2.6 + sin(phase) * 0.4
 			target.spine.x = 0.1
 		PlayerController.State.HANG:
-			var sw := sin(Time.get_ticks_msec() * 0.003) * 0.12
+			var sw := sin(_nat_t * 2.4) * 0.22 + sin(_nat_t * 1.1) * 0.08
 			# Brazos estirados por encima de la cabeza: las manos quedan sobre el borde
 			target.shoulder_l.x = 3.12; target.shoulder_r.x = 3.12
 			target.shoulder_l.z = -0.12; target.shoulder_r.z = 0.12
@@ -485,6 +491,7 @@ func _process(dt: float) -> void:
 
 	if st in [PlayerController.State.AIR, PlayerController.State.VAULT, PlayerController.State.WALLRUN,
 			PlayerController.State.WALLCLIMB, PlayerController.State.HANG, PlayerController.State.CLIMB_UP] and mocap_active == "":
+		_dynamics(target, st, dt)
 		_naturalize(target, st)
 	if mocap_active != "":
 		_mocap_recent = 0.25
@@ -922,29 +929,76 @@ func _ease_in_out(s: float) -> float:
 
 ## De pie relajado: respiración, peso algo más en una pierna, brazos sueltos con los codos
 ## ligeramente flexionados y un leve balanceo.
+## Parado: postura de atleta relajado con vida. Siempre: respiración (pecho y hombros), cambio
+## lento del peso de una pierna a otra y mirar alrededor de vez en cuando. Si sigue parado, cada
+## pocos segundos hace una acción de atleta que se mantiene caliente: soltar los brazos, girar los
+## hombros o botar en el sitio. Tiempo de juego (reproducible), sin tirones (todo con fundidos).
+var idle_t := 0.0                # segundos parado (lo pone _process)
+var idle_action := ""            # acción en curso (pruebas)
+const IDLE_ACTIONS := ["brazos", "hombros", "botar", "mirar"]
+
 func _idle_pose(p: Dictionary) -> void:
-	var tm := Time.get_ticks_msec() * 0.001
-	var b := sin(tm * 2.5)
-	var sway := sin(tm * 0.7)
-	# De pie natural (medido en el modelo): oreja, hombro y cadera en la misma vertical. Con la
-	# columna a cero el tórax del atleta queda inclinado hacia delante (cabeza 10 cm por delante
-	# de la cadera, como encorvado con la tripa fuera), así que se endereza un poco.
-	# Postura neutra y simétrica (sin cargar el peso en una pierna ni ladear la columna): solo la
-	# respiración, que sube y baja el pecho
-	p.spine.x = 0.18 + 0.02 * b
-	p.spine.z = 0.0
-	p.neck.x = -0.04 - 0.015 * b
-	# Brazos como un atleta de pie: cuelgan rectos a los lados, algo separados del tronco (se ve
-	# hueco entre brazo y costado), codos apenas flexionados y palmas hacia el muslo; igual en los
-	# dos lados (los hombros van atrás y abajo: ver HumanModel._relax_clavicle)
-	p.shoulder_l.x = -0.16 + 0.02 * b; p.shoulder_r.x = -0.16 + 0.02 * b
-	p.shoulder_l.z = -0.15; p.shoulder_r.z = 0.15
-	p.elbow_l.x = 0.1; p.elbow_r.x = 0.1
-	# Rodillas y cadera algo flexionadas (de pie relajado una persona nunca las bloquea)
+	var tm := _nat_t
+	var b := sin(tm * 2.3)                                  # respiración
+	# Base: de pie natural (oreja, hombro y cadera en la vertical), rodillas algo flexionadas
+	p.spine.x = 0.18 + 0.025 * b
+	p.neck.x = -0.04 - 0.02 * b
+	p.shoulder_l.x = -0.16 + 0.025 * b; p.shoulder_r.x = -0.16 + 0.025 * b
+	p.shoulder_l.z = -0.15 - 0.02 * b; p.shoulder_r.z = 0.15 + 0.02 * b
+	p.elbow_l.x = 0.12; p.elbow_r.x = 0.15
 	p.hip_l.x = 0.17; p.hip_r.x = 0.2
 	p.hip_l.z = -0.035; p.hip_r.z = 0.035
 	p.knee_l.x = -0.32; p.knee_r.x = -0.36
-	var _unused := sway
+	# Cambio de peso (ciclo de ~9 s): la cadera cae hacia la pierna de apoyo, la otra se relaja con
+	# la rodilla más flexionada; el tronco compensa al otro lado
+	var wsh := _smooth(0.5 + 0.5 * sin(tm * 0.7)) * 2.0 - 1.0        # -1 izquierda .. +1 derecha
+	p.pelvis = (p.pelvis as Vector3) + Vector3(0, 0.04 * wsh, 0.07 * wsh)
+	p.spine = (p.spine as Vector3) + Vector3(0, -0.03 * wsh, -0.06 * wsh)
+	p.hip_l = (p.hip_l as Vector3) + Vector3(0.06 * maxf(wsh, 0.0), 0, -0.05 * wsh)
+	p.hip_r = (p.hip_r as Vector3) + Vector3(0.06 * maxf(-wsh, 0.0), 0, -0.05 * wsh)
+	p.knee_l = (p.knee_l as Vector3) + Vector3(-0.18 * maxf(wsh, 0.0), 0, 0)
+	p.knee_r = (p.knee_r as Vector3) + Vector3(-0.18 * maxf(-wsh, 0.0), 0, 0)
+	# Mirar alrededor: giros de cabeza lentos con pausas
+	var look := sin(tm * 0.37) * _smooth(absf(sin(tm * 0.21)) * 1.6 - 0.4)
+	p.neck = (p.neck as Vector3) + Vector3(0.05 * sin(tm * 0.53), 0.45 * look, 0)
+	p.spine = (p.spine as Vector3) + Vector3(0, 0.1 * look, 0)
+	# Acciones (tras 2,5 s parado): una cada 6 s, 2,6 s cada una, con fundido de entrada y salida
+	idle_action = ""
+	if idle_t < 2.5:
+		return
+	var slot := int((idle_t - 2.5) / 6.0)
+	var lt := fmod(idle_t - 2.5, 6.0)
+	if lt > 2.6:
+		return
+	var w := _smooth(lt / 0.35) * (1.0 - _smooth((lt - 2.2) / 0.4))
+	idle_action = IDLE_ACTIONS[slot % IDLE_ACTIONS.size()]
+	match idle_action:
+		"brazos":
+			# Suelta los brazos sacudiendo las manos (como antes de entrenar)
+			var sh := sin(lt * 22.0)
+			_apply(p, {"shoulder_l": Vector3(0.05 + 0.12 * sh, 0, -0.32), "shoulder_r": Vector3(0.05 - 0.12 * sh, 0, 0.32),
+				"elbow_l": Vector3(0.35 + 0.2 * sh, 0, 0), "elbow_r": Vector3(0.35 - 0.2 * sh, 0, 0)}, w)
+		"hombros":
+			# Círculos de hombros hacia atrás con los brazos sueltos
+			var a := lt * 5.0
+			_apply(p, {"shoulder_l": Vector3(-0.1 + 0.25 * sin(a), 0, -0.22 - 0.12 * cos(a)),
+				"shoulder_r": Vector3(-0.1 + 0.25 * sin(a + 0.5), 0, 0.22 + 0.12 * cos(a + 0.5)),
+				"spine": Vector3(0.22 + 0.04 * cos(a), 0, 0), "neck": Vector3(0.05, 0, 0)}, w)
+		"botar":
+			# Botar suave en el sitio con las rodillas, brazos sueltos (listo para moverse)
+			var bo := 0.5 + 0.5 * sin(lt * 12.0)
+			_apply(p, {"knee_l": Vector3(-0.35 - 0.3 * bo, 0, 0), "knee_r": Vector3(-0.38 - 0.3 * bo, 0, 0),
+				"hip_l": Vector3(0.2 + 0.15 * bo, 0, -0.04), "hip_r": Vector3(0.22 + 0.15 * bo, 0, 0.04),
+				"shoulder_l": Vector3(0.1 + 0.15 * bo, 0, -0.25), "shoulder_r": Vector3(0.1 + 0.15 * bo, 0, 0.25),
+				"elbow_l": Vector3(0.5, 0, 0), "elbow_r": Vector3(0.5, 0, 0), "spine": Vector3(0.1 - 0.05 * bo, 0, 0)}, w)
+			idle_bounce = 0.05 * bo * w
+		"mirar":
+			# Mira atrás por encima del hombro y vuelve (el tronco acompaña)
+			var lk := sin(lt / 2.6 * PI)
+			p.neck = (p.neck as Vector3) + Vector3(0, 0.6 * lk * w, 0)
+			p.spine = (p.spine as Vector3) + Vector3(0, 0.3 * lk * w, 0)
+			p.pelvis = (p.pelvis as Vector3) + Vector3(0, 0.1 * lk * w, 0)
+var idle_bounce := 0.0
 
 func _load_locomotion() -> void:
 	if not FileAccess.file_exists(LOCOMOTION):
@@ -1883,6 +1937,44 @@ const NAT_KNEE := [-0.3, -0.38]           # flexión mínima de rodilla (izq, de
 const NAT_ELBOW := [0.2, 0.28]            # flexión mínima de codo (izq, der)
 
 var _nat_t := 0.0                         # reloj del micro-movimiento (tiempo de juego: reproducible)
+var _dyn_vy := 0.0
+var _dyn_ay := 0.0
+var _dyn_yaw := 0.0
+var _dyn_yawv := 0.0
+
+## Movimiento secundario de todos los movimientos de parkour y del aire (lo que hace que no parezca
+## una figura rígida): reacciona a la física real del atleta.
+##   · impulso hacia arriba: el tronco se estira y los brazos siguen subiendo un instante
+##   · caída: los brazos se abren para equilibrar y la cabeza busca el suelo
+##   · giro del cuerpo (cambio de dirección): los brazos se abren por la inercia
+## En los vaults no toca los brazos (las manos van apoyadas en el obstáculo).
+func _dynamics(p: Dictionary, st: int, dt: float) -> void:
+	if dt <= 0.0:
+		return
+	var vy := player.velocity.y
+	var ay := (vy - _dyn_vy) / dt
+	_dyn_vy = vy
+	_dyn_ay = lerpf(_dyn_ay, clampf(ay, -40.0, 40.0), 1.0 - exp(-10.0 * dt))
+	var yw := rotation.y
+	_dyn_yawv = lerpf(_dyn_yawv, clampf(angle_difference(_dyn_yaw, yw) / dt, -8.0, 8.0), 1.0 - exp(-8.0 * dt))
+	_dyn_yaw = yw
+	var tricking := player.tricks.active
+	var vault := st == PlayerController.State.VAULT
+	# Cabeza: busca el suelo al caer, mira al frente al subir
+	if not tricking:
+		p.neck = (p.neck as Vector3) + Vector3(clampf(-vy * 0.03, -0.12, 0.22), -0.06 * _dyn_yawv, 0)
+	# Tronco: se estira con el impulso hacia arriba y se recoge un poco al frenar la subida
+	p.spine = (p.spine as Vector3) + Vector3(clampf(_dyn_ay * 0.004, -0.08, 0.12), 0.04 * _dyn_yawv, 0)
+	if vault or tricking:
+		return
+	if st == PlayerController.State.AIR:
+		var fall := clampf(-vy / 7.0, 0.0, 1.0)
+		var rise := clampf(vy / 5.0, 0.0, 1.0)
+		for sd in [["shoulder_l", -1.0], ["shoulder_r", 1.0]]:
+			var v: Vector3 = p[sd[0]]
+			p[sd[0]] = v + Vector3(0.25 * fall + 0.15 * rise, 0, float(sd[1]) * (0.3 * fall + 0.1 * absf(_dyn_yawv)))
+		p.elbow_l = (p.elbow_l as Vector3) + Vector3(0.15 * fall, 0, 0)
+		p.elbow_r = (p.elbow_r as Vector3) + Vector3(0.2 * fall, 0, 0)
 
 func _naturalize(p: Dictionary, st: int) -> void:
 	var t := _nat_t
@@ -1907,10 +1999,12 @@ func _naturalize(p: Dictionary, st: int) -> void:
 	p.spine = (p.spine as Vector3) + Vector3(-0.04, 0.07 * asym, 0.03 * asym)
 	p.pelvis = (p.pelvis as Vector3) + Vector3(0, -0.04 * asym, -0.02 * asym)
 	# Micro-movimiento vivo
-	p.spine = (p.spine as Vector3) + Vector3(0.015 * sin(t * 2.1), 0.012 * sin(t * 1.3 + 1.0), 0.01 * sin(t * 1.7))
-	p.neck = (p.neck as Vector3) + Vector3(0.02 * sin(t * 1.9 + 0.5), 0.03 * sin(t * 1.1), 0.0)
-	p.shoulder_l = (p.shoulder_l as Vector3) + Vector3(0.025 * sin(t * 2.6), 0, 0.02 * sin(t * 1.4))
-	p.shoulder_r = (p.shoulder_r as Vector3) + Vector3(0.025 * sin(t * 2.3 + 1.2), 0, 0.02 * sin(t * 1.6 + 0.4))
+	p.spine = (p.spine as Vector3) + Vector3(0.03 * sin(t * 2.1), 0.025 * sin(t * 1.3 + 1.0), 0.02 * sin(t * 1.7))
+	p.neck = (p.neck as Vector3) + Vector3(0.035 * sin(t * 1.9 + 0.5), 0.05 * sin(t * 1.1), 0.0)
+	p.shoulder_l = (p.shoulder_l as Vector3) + Vector3(0.05 * sin(t * 2.6), 0, 0.04 * sin(t * 1.4))
+	p.shoulder_r = (p.shoulder_r as Vector3) + Vector3(0.05 * sin(t * 2.3 + 1.2), 0, 0.04 * sin(t * 1.6 + 0.4))
+	p.hip_l = (p.hip_l as Vector3) + Vector3(0.03 * sin(t * 1.8 + 0.3), 0, 0)
+	p.hip_r = (p.hip_r as Vector3) + Vector3(0.03 * sin(t * 2.0 + 2.1), 0, 0)
 
 var _s_override := -1.0                    # progreso simulado (cálculo anticipado del despeje)
 
