@@ -940,9 +940,10 @@ func _idle_pose(p: Dictionary) -> void:
 	p.shoulder_l.x = -0.16 + 0.02 * b; p.shoulder_r.x = -0.16 + 0.02 * b
 	p.shoulder_l.z = -0.15; p.shoulder_r.z = 0.15
 	p.elbow_l.x = 0.1; p.elbow_r.x = 0.1
-	p.hip_l.x = 0.05; p.hip_r.x = 0.05
+	# Rodillas y cadera algo flexionadas (de pie relajado una persona nunca las bloquea)
+	p.hip_l.x = 0.17; p.hip_r.x = 0.2
 	p.hip_l.z = -0.035; p.hip_r.z = 0.035
-	p.knee_l.x = -0.08; p.knee_r.x = -0.08
+	p.knee_l.x = -0.32; p.knee_r.x = -0.36
 	var _unused := sway
 
 func _load_locomotion() -> void:
@@ -1025,6 +1026,24 @@ func _mocap_run_pose(p: Dictionary, spd: float, dt: float) -> void:
 			p[k] = (p[k] as Vector3) * lerpf(0.55, 1.0, k0)
 	run_bob = lerpf(_loco_bob("walk", cyc), _loco_bob("run", cyc), clampf(t, 0.0, 1.25))
 	_athletic_run(p, spd)
+	_human_legs_run(p, spd)
+
+## Piernas humanas al andar y correr: la rodilla nunca se bloquea (≥ 12° andando, ≥ 20° corriendo)
+## y a mitad de apoyo, con el pie bajo el cuerpo, se flexiona más para amortiguar el peso (~40°
+## corriendo), como un corredor de verdad. La cadera acompaña (pie bajo el cuerpo, no adelantado).
+func _human_legs_run(p: Dictionary, spd: float) -> void:
+	var amt := clampf((spd - 1.2) / 5.0, 0.0, 1.0)
+	var kmin := lerpf(0.21, 0.36, amt)
+	for sd in ["l", "r"]:
+		var hk: String = "hip_" + sd
+		var kk: String = "knee_" + sd
+		var hv: Vector3 = p[hk]
+		var kv: Vector3 = p[kk]
+		# Apoyo: muslo cerca de la vertical y rodilla aún poco doblada (no es el balanceo)
+		var stance := exp(-pow((hv.x - 0.08) / 0.32, 2.0)) * clampf((kv.x + 1.1) / 0.6, 0.0, 1.0)
+		var kx := minf(kv.x, -kmin) - lerpf(0.12, 0.38, amt) * stance
+		p[kk] = Vector3(kx, kv.y, kv.z)
+		p[hk] = Vector3(hv.x + 0.4 * (kv.x - kx), hv.y, hv.z)
 
 ## Capa atlética sobre la captura (la toma de carrera es un trote suave con los brazos casi
 ## quietos): braceo amplio contrario a las piernas con los codos a ~90°, giro de hombros contra la
@@ -1860,7 +1879,7 @@ var _vdrop := 0.0                          # descenso del cuerpo en el vault (pi
 ## rectas perfectas ni es simétrico. Rodillas y codos nunca quedan bloqueados, la pierna y el brazo
 ## de un lado van un poco distintos que los del otro, la cintura gira y se curva levemente y hay un
 ## micro-movimiento vivo (tensión muscular, respiración) que evita la pose de estatua.
-const NAT_KNEE := [-0.16, -0.24]          # flexión mínima de rodilla (izq, der)
+const NAT_KNEE := [-0.3, -0.38]           # flexión mínima de rodilla (izq, der): nunca bloqueada
 const NAT_ELBOW := [0.2, 0.28]            # flexión mínima de codo (izq, der)
 
 var _nat_t := 0.0                         # reloj del micro-movimiento (tiempo de juego: reproducible)
