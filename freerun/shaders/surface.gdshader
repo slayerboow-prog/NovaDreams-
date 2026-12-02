@@ -4,6 +4,8 @@ shader_type spatial;
 //   0 pintura/estuco · 1 hormigón (juntas de panel) · 2 asfalto · 3 roca caliza (estratos)
 //   4 arena · 5 ladrillo · 6 fachada de cristal con ventanas · 7 césped/hojas · 8 metal
 //   9 madera · 10 baldosa · 11 acento morado (brilla un poco)
+//   12 fachada mediterránea: estuco con ventanas (cristal oscuro, marco claro, contraventanas de
+//      color), zócalo más oscuro y cornisa por planta · 13 losas de plaza grandes (piedra clara)
 
 uniform vec4 albedo : source_color = vec4(0.8, 0.8, 0.8, 1.0);
 uniform vec4 albedo2 : source_color = vec4(0.6, 0.6, 0.6, 1.0);
@@ -11,6 +13,7 @@ uniform int pattern = 0;
 uniform float scale = 1.0;
 uniform float roughness_value = 0.85;
 uniform float metallic_value = 0.0;
+uniform vec4 shutter : source_color = vec4(0.25, 0.42, 0.36, 1.0);   // contraventanas (patrón 12)
 
 varying vec3 wpos;
 varying vec3 wnorm;
@@ -74,8 +77,8 @@ void fragment() {
 		float strata = fbm(vec2(y * 1.7, (wpos.x + wpos.z) * 0.05));
 		c = mix(albedo2.rgb, albedo.rgb, smoothstep(0.25, 0.8, strata));
 		c *= 0.86 + 0.18 * fbm(uv * 1.3);
-		float crack = 1.0 - smoothstep(0.0, 0.035, abs(fbm(uv * 0.7) - 0.5));
-		c *= 1.0 - crack * 0.25;
+		float crack = 1.0 - smoothstep(0.0, 0.02, abs(fbm(uv * 1.6) - 0.5));
+		c *= 1.0 - crack * 0.12;
 		if (topf) c = mix(c, c * vec3(1.04, 1.03, 0.98), 0.6);
 		// Línea de humedad cerca del mar
 		c *= mix(0.72, 1.0, smoothstep(-0.6, 1.2, wpos.y));
@@ -122,6 +125,42 @@ void fragment() {
 		float j = max(joint(uv.x, 0.6, 0.008), joint(uv.y, 0.6, 0.008));
 		c = mix(albedo.rgb, albedo2.rgb, hash21(floor(uv / 0.6)) * 0.35);
 		c *= 1.0 - j * 0.3;
+	} else if (pattern == 12) {
+		c = mix(albedo.rgb, albedo2.rgb, fbm(uv * 0.35) * 0.55);
+		c *= 0.95 + 0.05 * vnoise(uv * 7.0);
+		if (!topf && wnorm.y > -0.6) {
+			float hx = (n.x > n.z ? wpos.z : wpos.x);
+			float yy = wpos.y;
+			// Plantas de 3 m: ventana de 1,1 × 1,5 m centrada en cada hueco de 3,2 m
+			float fx = fract(hx / 3.2);
+			float fy = fract(yy / 3.0);
+			float cell = hash21(floor(vec2(hx / 3.2, yy / 3.0)) + 7.0);
+			float win = step(0.33, fx) * step(fx, 0.67) * step(0.3, fy) * step(fy, 0.8) * step(1.0, yy);
+			float frame = step(0.3, fx) * step(fx, 0.7) * step(0.27, fy) * step(fy, 0.83) * step(1.0, yy) * (1.0 - win);
+			// Contraventanas a los lados (algunas cerradas: tapan la ventana)
+			float sh = (step(0.21, fx) * step(fx, 0.3) + step(0.7, fx) * step(fx, 0.79)) * step(0.3, fy) * step(fy, 0.8) * step(1.0, yy);
+			float closed = step(0.78, cell);
+			vec3 glass = mix(vec3(0.1, 0.12, 0.15), vec3(0.45, 0.55, 0.66), smoothstep(0.45, 0.8, fy));
+			vec3 slats = shutter.rgb * (0.8 + 0.2 * step(0.5, fract(yy * 9.0)));
+			c = mix(c, vec3(0.93, 0.92, 0.88), frame);
+			c = mix(c, closed > 0.5 ? slats : glass, win);
+			c = mix(c, slats, sh * (1.0 - closed));
+			rough = mix(rough, 0.12, win * (1.0 - closed));
+			emit = vec3(1.0, 0.85, 0.6) * win * (1.0 - closed) * step(0.93, cell) * 0.08;
+			// Cornisa fina en cada forjado y zócalo oscuro a pie de calle
+			float sd = abs(fract(yy / 3.0 + 0.5) - 0.5) * 3.0;
+			float slab = 1.0 - smoothstep(0.04, 0.1, sd);
+			c *= 1.0 - slab * 0.12 * step(1.0, yy);
+			c = mix(c, albedo2.rgb * 0.7, (1.0 - step(0.75, yy)) * 0.8);
+		}
+	} else if (pattern == 13) {
+		vec2 q = uv / vec2(1.2, 0.8);
+		q.x += step(1.0, mod(floor(q.y), 2.0)) * 0.5;
+		float j = max(joint(q.x * 1.2, 1.2, 0.01), joint(uv.y, 0.8, 0.008));
+		float stn = hash21(floor(q));
+		c = mix(albedo.rgb, albedo2.rgb, stn * 0.6 + fbm(uv * 0.8) * 0.3);
+		c *= 0.93 + 0.07 * vnoise(uv * 12.0);
+		c *= 1.0 - j * 0.35;
 	} else if (pattern == 11) {
 		float band = 0.5 + 0.5 * sin(wpos.y * 3.0 + TIME * 1.5);
 		c = mix(albedo.rgb, albedo2.rgb, band * 0.4);

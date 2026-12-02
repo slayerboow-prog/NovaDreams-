@@ -16,7 +16,7 @@ const C_ROOF := Color(0.45, 0.5, 0.6)
 const C_METAL := Color(0.3, 0.34, 0.4)
 const C_CONTAINER_A := Color(0.2, 0.45, 0.75)
 const C_CONTAINER_B := Color(0.8, 0.25, 0.22)
-const C_GRASS := Color(0.36, 0.62, 0.3)
+const C_GRASS := Color(0.36, 0.62, 0.3)   # (se dibuja con el césped del mundo)
 const C_TILE := Color(0.85, 0.9, 0.92)
 const C_ACCENT := Color(0.98, 0.85, 0.2)
 
@@ -63,13 +63,29 @@ func build(parent: Node3D) -> Dictionary:
 
 # ------------------------------------------------------------------ utilidades
 
+## Colores del núcleo de pruebas -> materiales reales del mundo (mismos que la ciudad): losas de
+## plaza, hormigón, ladrillo, fachadas con ventanas, metal, madera... Un color sin equivalente usa
+## hormigón pintado de ese color.
 func mat(c: Color) -> ShaderMaterial:
 	var key := c.to_html()
 	if _mats.has(key):
 		return _mats[key]
-	var m := ShaderMaterial.new()
-	m.shader = SHADER
-	m.set_shader_parameter("albedo", c)
+	var core_mats := [[C_GROUND, "plaza"], [C_CONCRETE, "concrete"], [C_OBSTACLE, "obstacle"], [C_WALL, "facade_b"],
+		[C_BRICK, "brick"], [C_ROOF, "concrete_d"], [C_METAL, "metal"], [C_CONTAINER_A, "cont_b"],
+		[C_CONTAINER_B, "cont_r"], [C_GRASS, "grass"], [C_TILE, "tile"], [C_ACCENT, "metal_y"],
+		[C_SAND, "sand"], [C_WOOD, "wood"], [C_WOOD_D, "wood"], [C_GYM_FLOOR, "rubber"], [C_BAR, "metal"]]
+	var m: ShaderMaterial = null
+	for cm in core_mats:
+		if (cm[0] as Color).is_equal_approx(c):
+			m = WorldKit.make_material(cm[1])
+			break
+	if m == null:
+		m = ShaderMaterial.new()
+		m.shader = WorldKit.SURFACE
+		m.set_shader_parameter("albedo", c)
+		m.set_shader_parameter("albedo2", c.darkened(0.15))
+		m.set_shader_parameter("pattern", 1)
+		m.set_shader_parameter("roughness_value", 0.85)
 	_mats[key] = m
 	return m
 

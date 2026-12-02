@@ -3767,6 +3767,8 @@ func t_open_world() -> void:
 	# 2 · Cada saliente es roca firme (colisión justo a su altura) y tiene agua profunda al lado
 	var bad := []
 	for k in lp:
+		if lp[k].get("land", false):
+			continue                         # saltos a tierra del spot (con foso de arena)
 		var p: Vector3 = lp[k].pos
 		var gy := _ray_y(p.x, p.z, p.y + 3.0)
 		var deep := false
@@ -3811,6 +3813,27 @@ func t_open_world() -> void:
 		if adv < 9.0:
 			stuck.append("%s (avanza %.1f m)" % [rt[0], adv])
 	check("Mundo: corriendo entre zonas no se traba (bordillos a ras)", stuck.is_empty(), str(stuck))
+	# 3c · TODO el mapa se recorre haciendo parkour: cada tejado, plataforma, contenedor, muro o
+	# mueble pisable se alcanza desde el suelo con los movimientos del atleta (ParkourGraph)
+	var pg := ParkourGraph.new()
+	pg.build(li.world_solids, li.world_ramps, li.water)
+	var n_ok := pg.flood()
+	var unreach := pg.unreachable(2.0).filter(func(t): return t.area < 3000.0)   # (las colinas del borde no cuentan)
+	var shown := unreach.slice(0, 6).map(func(t): return "(%.0f, %.1f, %.0f) %.0f m²" % [(t.x0 + t.x1) * 0.5, t.y, (t.z0 + t.z1) * 0.5, t.area])
+	check("Mundo: todo recorrible haciendo parkour (%d de %d superficies alcanzables desde el suelo)" % [n_ok, pg.tops.size()],
+		unreach.is_empty(), "inalcanzables: %s" % str(shown))
+	# 3d · Spot de parkour: torres de 2,5 y 4 m con foso de arena; un mortal desde la de 4 m cae bien
+	await place(Vector3(85.0, 4.1, 84.5), Vector3.LEFT)
+	var flip := {"done": false}
+	await run(func(i, f):
+		i.move = Vector2(0, 0.7)
+		if not flip.done and player.state == PlayerController.State.AIR:
+			i.pattern = {"id": "back", "ok": true, "kind": "pattern", "side": 1}
+			flip.done = true, 240,
+		func(): return flip.done and player.state != PlayerController.State.AIR and _f > 10)
+	var lq: String = landings[-1].quality if not landings.is_empty() else "-"
+	check("Spot de parkour: mortal desde la torre de 4 m al foso de arena (%s, %s)" % [str(moves), lq],
+		flip.done and lq != "crash" and lq != "-", "")
 	# 4 · Rendimiento: geometría fusionada (pocas mallas para miles de piezas)
 	check("Mundo: geometría fusionada (%d piezas en %d mallas)" % [li.get("world_pieces", 0), li.get("world_meshes", 0)],
 		li.get("world_pieces", 0) > 1500 and li.get("world_meshes", 999) < 320, "")
@@ -3907,6 +3930,33 @@ func t_feel_fixes() -> void:
 		func(): return sh.done and _f > 20 and player.state == PlayerController.State.GROUND)
 	check("Backflip: a los 275-300° ya saca las piernas (rodilla %.2f rad, no sentado)" % sh.tuck_late, sh.tuck_late < 1.3, "")
 	check("Backflip: al abrirse la cadera queda en L, nunca como una tabla (cadera mín. %.2f rad)" % sh.plank, sh.plank > 0.3, "")
+	# 3b · Los dos estilos (normal y de captura real): con el tronco ya casi vertical (inclinación
+	# visible < 35°) las piernas van bajo el cuerpo, nunca al frente como sentado en una silla
+	var old_style := Settings.backflip_style
+	var old_bf: int = int(SaveData.stats.get("move_Backflip", 0))
+	SaveData.stats["move_Backflip"] = maxi(old_bf, Settings.BACKFLIP_REAL_UNLOCK)
+	for style in [0, 1]:
+		Settings.backflip_style = style
+		await place(Vector3(-35, 0.1, 30), Vector3.FORWARD)
+		var sit := {"done": false, "max": 0.0, "n": 0}
+		await run(func(i, f):
+			if not sit.done and f > 2:
+				i.pattern = {"id": "back", "ok": true, "kind": "pattern", "side": 1}
+				sit.done = true
+			var deg := rad_to_deg(absf(player.tricks.total_pitch))
+			if player.state == PlayerController.State.AIR and deg > 290.0 and player.time_to_ground() > 0.1:
+				var up: Vector3 = player.tricks.basis * Vector3.UP
+				var lean := rad_to_deg(atan2(-up.z, up.y))
+				if lean < 35.0 and lean > -10.0:
+					# ángulo del muslo respecto a la vertical = flexión de cadera − inclinación del tronco
+					var thigh := rad_to_deg(float(game.rig.pose.hip_l.x)) - lean
+					sit.max = maxf(sit.max, thigh)
+					sit.n += 1, 160,
+			func(): return sit.done and _f > 20 and player.state == PlayerController.State.GROUND)
+		check("Backflip %s: con el tronco casi vertical el muslo baja hacia el suelo (máx. %.0f° adelantado, %d muestras), nunca sentado" % ["normal" if style == 0 else "de captura real", sit.max, sit.n],
+			sit.n > 2 and sit.max < 45.0, "")
+	Settings.backflip_style = old_style
+	SaveData.stats["move_Backflip"] = old_bf
 	Settings.trick_controls = old
 
 func t_beach_buoy() -> void:

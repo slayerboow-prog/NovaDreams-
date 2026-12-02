@@ -18,7 +18,7 @@ const MATS := {
 	"concrete": [Color(0.74, 0.72, 0.68), Color(0.6, 0.58, 0.55), 1, 1.0, 0.9, 0.0],
 	"concrete_d": [Color(0.55, 0.54, 0.52), Color(0.45, 0.44, 0.42), 1, 1.0, 0.92, 0.0],
 	"asphalt": [Color(0.2, 0.21, 0.23), Color(0.3, 0.3, 0.32), 2, 1.0, 0.95, 0.0],
-	"sidewalk": [Color(0.66, 0.64, 0.6), Color(0.56, 0.54, 0.5), 10, 1.0, 0.88, 0.0],
+	"sidewalk": [Color(0.7, 0.66, 0.6), Color(0.6, 0.56, 0.5), 13, 0.8, 0.88, 0.0],
 	"rock": [Color(0.78, 0.7, 0.57), Color(0.58, 0.5, 0.4), 3, 1.0, 0.95, 0.0],
 	"rock_d": [Color(0.56, 0.5, 0.43), Color(0.42, 0.37, 0.32), 3, 1.0, 0.97, 0.0],
 	"sand": [Color(0.9, 0.8, 0.6), Color(0.8, 0.7, 0.52), 4, 1.0, 1.0, 0.0],
@@ -30,7 +30,7 @@ const MATS := {
 	"stucco_b": [Color(0.62, 0.74, 0.82), Color(0.52, 0.64, 0.72), 0, 1.0, 0.85, 0.0],
 	"glass": [Color(0.32, 0.42, 0.5), Color(0.75, 0.78, 0.8), 6, 1.0, 0.15, 0.6],
 	"glass_w": [Color(0.9, 0.9, 0.88), Color(0.3, 0.42, 0.52), 6, 1.0, 0.5, 0.1],
-	"grass": [Color(0.4, 0.58, 0.28), Color(0.32, 0.48, 0.22), 7, 1.0, 1.0, 0.0],
+	"grass": [Color(0.42, 0.5, 0.27), Color(0.5, 0.52, 0.3), 7, 1.0, 1.0, 0.0],
 	"metal": [Color(0.4, 0.43, 0.47), Color(0.3, 0.32, 0.35), 8, 1.0, 0.45, 0.8],
 	"metal_r": [Color(0.55, 0.36, 0.24), Color(0.38, 0.27, 0.2), 8, 1.0, 0.7, 0.4],
 	"metal_y": [Color(0.92, 0.72, 0.14), Color(0.7, 0.55, 0.12), 8, 1.0, 0.55, 0.5],
@@ -45,26 +45,23 @@ const MATS := {
 	"foliage": [Color(0.3, 0.46, 0.22), Color(0.22, 0.36, 0.16), 7, 1.0, 1.0, 0.0],
 	"pine": [Color(0.2, 0.36, 0.2), Color(0.16, 0.3, 0.16), 7, 1.0, 1.0, 0.0],
 	"bark": [Color(0.42, 0.32, 0.24), Color(0.34, 0.26, 0.2), 9, 1.0, 0.95, 0.0],
+	# Fachadas mediterráneas (ventanas, contraventanas de color y zócalo): el 7.º valor es el color
+	# de las contraventanas
+	"facade_w": [Color(0.95, 0.93, 0.88), Color(0.8, 0.78, 0.72), 12, 1.0, 0.85, 0.0, Color(0.2, 0.4, 0.34)],
+	"facade_o": [Color(0.93, 0.76, 0.55), Color(0.78, 0.6, 0.42), 12, 1.0, 0.85, 0.0, Color(0.36, 0.25, 0.16)],
+	"facade_t": [Color(0.82, 0.52, 0.4), Color(0.66, 0.4, 0.3), 12, 1.0, 0.85, 0.0, Color(0.22, 0.3, 0.42)],
+	"facade_b": [Color(0.66, 0.77, 0.84), Color(0.52, 0.62, 0.7), 12, 1.0, 0.85, 0.0, Color(0.93, 0.92, 0.88)],
+	"facade_p": [Color(0.86, 0.8, 0.9), Color(0.7, 0.62, 0.76), 12, 1.0, 0.85, 0.0, Color(0.42, 0.2, 0.62)],
+	"plaza": [Color(0.76, 0.71, 0.62), Color(0.64, 0.59, 0.51), 13, 1.0, 0.85, 0.0],
+	"obstacle": [Color(0.93, 0.6, 0.26), Color(0.8, 0.5, 0.22), 1, 1.0, 0.8, 0.0],
+	"rubber": [Color(0.24, 0.24, 0.27), Color(0.3, 0.3, 0.33), 2, 1.0, 0.95, 0.0],
 }
+static var _shared := {}
 
-var root: Node3D
-var _surf := {}                        # Vector3i(cx, cz, mat_index) -> SurfaceTool
-var _bodies := {}                      # Vector2i chunk -> StaticBody3D
-var _mats := {}
-var _mat_names: Array = []
-var rng := RandomNumberGenerator.new()
-var piece_count := 0                   # piezas añadidas (estadística)
-
-func _init(parent: Node3D, name := "World") -> void:
-	root = Node3D.new()
-	root.name = name
-	parent.add_child(root)
-	rng.seed = 20261201
-	_mat_names = MATS.keys()
-
-func material(name: String) -> ShaderMaterial:
-	if _mats.has(name):
-		return _mats[name]
+## Material del mundo por nombre (compartido por todo el juego: núcleo de pruebas y mundo abierto).
+static func make_material(name: String) -> ShaderMaterial:
+	if _shared.has(name):
+		return _shared[name]
 	var d: Array = MATS[name]
 	var m := ShaderMaterial.new()
 	m.shader = SURFACE
@@ -74,8 +71,32 @@ func material(name: String) -> ShaderMaterial:
 	m.set_shader_parameter("scale", d[3])
 	m.set_shader_parameter("roughness_value", d[4])
 	m.set_shader_parameter("metallic_value", d[5])
-	_mats[name] = m
+	if d.size() > 6:
+		m.set_shader_parameter("shutter", d[6])
+	_shared[name] = m
 	return m
+
+var root: Node3D
+var _surf := {}                        # Vector3i(cx, cz, mat_index) -> SurfaceTool
+var _bodies := {}                      # Vector2i chunk -> StaticBody3D
+var _mats := {}
+var _mat_names: Array = []
+var rng := RandomNumberGenerator.new()
+var piece_count := 0                   # piezas añadidas (estadística)
+## Volúmenes sólidos (AABB) y escaleras construidos: los usa ParkourGraph para comprobar que todo
+## el mapa se puede recorrer haciendo parkour (cada tejado y plataforma alcanzable desde el suelo).
+var solids: Array[AABB] = []
+var ramps: Array = []                  # [Vector3 inicio (abajo), Vector3 fin (arriba), ancho]
+
+func _init(parent: Node3D, name := "World") -> void:
+	root = Node3D.new()
+	root.name = name
+	parent.add_child(root)
+	rng.seed = 20261201
+	_mat_names = MATS.keys()
+
+func material(name: String) -> ShaderMaterial:
+	return make_material(name)
 
 func _chunk_of(p: Vector3) -> Vector2i:
 	return Vector2i(int(floor(p.x / CHUNK)), int(floor(p.z / CHUNK)))
@@ -129,7 +150,15 @@ func box(pos: Vector3, size: Vector3, mat_name: String, yaw_deg := 0.0, collide 
 		var sh := BoxShape3D.new()
 		sh.size = size
 		_add_shape(pos, sh, xf)
+		solids.append(_aabb_of(xf, size))
 	piece_count += 1
+
+func _aabb_of(xf: Transform3D, size: Vector3) -> AABB:
+	var h := size * 0.5
+	var a := AABB(xf * -h, Vector3.ZERO)
+	for i in 8:
+		a = a.expand(xf * Vector3(h.x * (1 if i & 1 else -1), h.y * (1 if i & 2 else -1), h.z * (1 if i & 4 else -1)))
+	return a
 
 ## Caja por límites mínimo y máximo (sin giro).
 func block(a: Vector3, b: Vector3, mat_name: String, collide := true) -> void:
@@ -143,6 +172,13 @@ func box_basis(pos: Vector3, size: Vector3, basis: Basis, mat_name: String, coll
 		var sh := BoxShape3D.new()
 		sh.size = size
 		_add_shape(pos, sh, xf)
+		# Pieza inclinada (rampa): los dos extremos de su cara de arriba se unen andando
+		var e0 := xf * Vector3(-size.x * 0.5, size.y * 0.5, 0)
+		var e1 := xf * Vector3(size.x * 0.5, size.y * 0.5, 0)
+		if absf(e1.y - e0.y) > 0.05:
+			ramps.append([e0 if e0.y < e1.y else e1, e1 if e0.y < e1.y else e0, size.z])
+		else:
+			solids.append(_aabb_of(xf, size))
 	piece_count += 1
 
 ## Rampa desde `a` (abajo) hasta `b` (arriba), con ancho y grosor.
@@ -174,6 +210,7 @@ func stairs(start: Vector3, dir: Vector3, run: float, rise: float, width: float,
 	var sh := BoxShape3D.new()
 	sh.size = Vector3(width, 0.2, len)
 	_add_shape(mid, sh, Transform3D(basis, mid))
+	ramps.append([start, start + d * run + Vector3.UP * rise, width])
 
 ## Cilindro vertical (o con base dada): postes, tuberías, troncos, bolardos.
 func cyl(pos: Vector3, radius: float, height: float, mat_name: String, collide := true, basis := Basis(), seg := 10) -> void:
@@ -184,6 +221,7 @@ func cyl(pos: Vector3, radius: float, height: float, mat_name: String, collide :
 		sh.radius = radius
 		sh.height = height
 		_add_shape(pos, sh, xf)
+		solids.append(_aabb_of(xf, Vector3(radius * 1.4, height, radius * 1.4)))
 	piece_count += 1
 
 ## Tubería horizontal entre dos puntos.
@@ -206,6 +244,7 @@ func rock(pos: Vector3, size: Vector3, mat_name := "rock", yaw_deg := 0.0, colli
 		var inset := Vector3(minf(size.x * 0.06, 0.25), 0.0, minf(size.z * 0.06, 0.25))
 		sh.size = size - inset * 2.0
 		_add_shape(pos, sh, xf)
+		solids.append(_aabb_of(xf, sh.size))
 	piece_count += 1
 
 ## Colisión sin malla (barreras invisibles mínimas, rampas de física).
