@@ -137,6 +137,7 @@ func _run_all() -> void:
 	await t_idle_alive()
 	await t_control_editor()
 	await t_giro_in_salto()
+	await t_competitive()
 	await t_park()
 	await t_slow_motion()
 	await t_air_giro_queue()
@@ -4706,3 +4707,176 @@ func t_multi_flips() -> void:
 		check("%s x%d desde %s: %.2f vueltas = %s (%s)" % [String(cs[0]).to_upper(), cs[1], cs[2], turns, cs[7], str(moves)],
 			turns > float(cs[1]) - 0.05 and cs[7] in moves and ok_land, str(landings.map(func(l): return l.quality)))
 	Settings.trick_controls = old
+
+
+# ------------------------------------------------------------------ competitivo (CUP SYSTEM)
+
+func t_competitive() -> void:
+	player.camera_yaw = 0.0                 # los pilotos de abajo dan el movimiento en coordenadas del mundo
+	Settings.rotation_assist = 2
+	Cups.PATH = "user://competitive_test.cfg"
+	Cups._defaults()
+	# 1 · Copas: dificultad, rival más fuerte, protección de novato
+	var w_e := Cups.delta_for("win", 0, 500, 500)
+	var w_h := Cups.delta_for("win", 2, 500, 500)
+	var w_strong := Cups.delta_for("win", 1, 500, 700)
+	var w_weak := Cups.delta_for("win", 1, 500, 300)
+	var l_new := Cups.delta_for("loss", 1, 50, 50)
+	var l_mid := Cups.delta_for("loss", 1, 500, 500)
+	check("Copas: más en juego en DIFÍCIL que en FÁCIL (%+d / %+d)" % [w_h, w_e], w_h > w_e and w_e > 0, "")
+	check("Copas: ganar a un rival con más copas da más (%+d vs %+d)" % [w_strong, w_weak], w_strong > w_weak, "")
+	check("Copas: derrota resta y el novato pierde menos (%d / %d)" % [l_new, l_mid], l_mid < l_new and l_new < 0, "")
+	# 2 · Validación de resultados
+	var bad := Cups.validate({"mode": "race", "tier": 0, "result": "win", "duration": 2.0, "my_score": 1.0})
+	var good := Cups.validate({"mode": "flip", "tier": 1, "result": "win", "duration": 60.0, "my_score": 20.0, "opp_score": 15.0})
+	check("Copas: rechaza un tiempo de carrera imposible y acepta uno válido (%s)" % bad, bad != "" and good == "", good)
+	Cups.cups = 500
+	Cups.best_cups = 500
+	var r := Cups.apply_result({"mode": "flip", "tier": 1, "result": "win", "duration": 60.0, "my_score": 20.0, "opp_score": 15.0, "opp_cups": 500, "opp_name": "X"})
+	check("Copas: victoria aplicada (%d → %d), historial y estadísticas" % [r.before, r.after],
+		r.valid and r.after > r.before and Cups.wins("flip") == 1 and Cups.history.size() == 1, str(r))
+	var before := Cups.cups
+	var ab := Cups.apply_abandon({"mode": "race", "tier": 1, "opp_cups": 500, "opp_name": "Y"})
+	check("Copas: abandonar = derrota con más castigo (%+d)" % int(ab.delta), Cups.cups < before and int(ab.delta) < Cups.delta_for("loss", 1, before, 500), str(ab))
+	# 3 · Archivo editado a mano: se detecta y vuelve al último estado válido
+	var valid_cups := Cups.cups
+	Cups.save()
+	var cfg := ConfigFile.new()
+	cfg.load(Cups.PATH)
+	var d: Dictionary = cfg.get_value("cups", "data")
+	d["cups"] = 99999
+	cfg.set_value("cups", "data", d)
+	cfg.save(Cups.PATH)
+	Cups.load_data()
+	check("Copas: edición del archivo detectada (copas %d, no 99999)" % Cups.cups, Cups.tamper_detected and Cups.cups == valid_cups, "")
+	Cups.tamper_detected = false
+	# 4 · Temporada nueva: reinicio suave y premio
+	Cups.cups = 1300
+	Cups.season_best = 1300
+	var s0 := Cups.season
+	Cups.check_season(CompData.season_end(s0) + 100.0)
+	check("Temporada: nueva temporada (%d → %d), copas 1300 → %d y premio" % [s0, Cups.season, Cups.cups],
+		Cups.season == s0 + 1 and Cups.cups == 900 and not Cups.season_log.is_empty(), "")
+	# 5 · Ligas
+	check("Ligas: 0 Bronce I · 650 Oro I · 3200 Leyenda", CompData.league_name(0) == "BRONCE I" and CompData.league_name(650) == "ORO I" and CompData.league_name(3500) == "LEYENDA", "")
+	# 6 · Juez del Flip Challenge
+	var trick := {"name": "Backflip", "difficulty": 1.0, "flips": 1}
+	var sand: Dictionary = CompData.SURFACES[0]
+	var asph: Dictionary = CompData.SURFACES[2]
+	var tg := Vector3.ZERO
+	var perf := CompJudge.flip_score({"quality": "perfect", "error": 3.0, "trick": trick}, asph, Vector3(0.2, 0, 0), tg)
+	var slop_a := CompJudge.flip_score({"quality": "sloppy", "error": 30.0, "trick": trick}, asph, Vector3(0.2, 0, 0), tg)
+	var slop_s := CompJudge.flip_score({"quality": "sloppy", "error": 30.0, "trick": trick}, sand, Vector3(0.2, 0, 0), tg)
+	var crash_a := CompJudge.flip_score({"quality": "crash", "error": 80.0, "trick": trick}, asph, Vector3(0.2, 0, 0), tg)
+	var crash_s := CompJudge.flip_score({"quality": "crash", "error": 80.0, "trick": trick}, sand, Vector3(0.2, 0, 0), tg)
+	var far := CompJudge.flip_score({"quality": "perfect", "error": 3.0, "trick": trick}, asph, Vector3(5, 0, 0), tg)
+	var dbl := CompJudge.flip_score({"quality": "perfect", "error": 3.0, "trick": {"name": "Double Backflip", "difficulty": 2.8, "flips": 2}}, asph, Vector3(0.2, 0, 0), tg)
+	check("Juez flip: perfecto %.1f > forzado (asfalto %.1f < playa %.1f) > caída (asfalto %.1f < playa %.1f)" % [perf.score, slop_a.score, slop_s.score, crash_a.score, crash_s.score],
+		perf.score > slop_s.score and slop_s.score > slop_a.score and crash_a.score < crash_s.score and crash_a.score < 0.0, "")
+	check("Juez flip: precisión (%.1f lejos de la diana < %.1f) y dificultad (doble %.1f)" % [far.score, perf.score, dbl.score],
+		far.score < perf.score and dbl.score > perf.score, "")
+	# 7 · Juez freestyle: repetir vale menos, caer resta
+	var fj := CompJudge.Freestyle.new()
+	var pts := []
+	for k in 4:
+		pts.append(fj.on_land({"quality": "perfect", "trick": trick}, k * 5.0))
+	var other := fj.on_land({"quality": "perfect", "trick": {"name": "Frontflip", "difficulty": 1.0, "flips": 1}}, 30.0)
+	var fall := fj.on_land({"quality": "crash", "trick": trick}, 40.0)
+	check("Juez freestyle: repetir puntúa cada vez menos %s, truco nuevo %d, caída %d" % [str(pts), other, fall],
+		pts[0] > pts[1] and pts[1] > pts[2] and pts[2] > pts[3] and other > pts[1] and fall < 0, "")
+	# 8 · Flip Challenge real: el jugador salta de su torre con un mortal atrás y puntúa
+	Cups._defaults()
+	var opp := {"name": "BOT", "cups": 0, "skill": 0.6, "seed": 11}
+	game.start_comp("flip", 1, opp)
+	var m = game.mode
+	var st := {"air": false}
+	await run(func(i, f):
+		if m.phase != "play" or m.round_t < 0.3:
+			return
+		i.move = Vector2(0, -0.75)
+		if not st.air and player.state == PlayerController.State.AIR:
+			i.pattern = {"id": "back", "ok": true, "kind": "pattern", "side": 1}
+			st.air = true, 900,
+		func(): return not m.mine.is_empty())
+	var mine: Dictionary = m.mine
+	check("Flip Challenge: tu salto desde la torre puntúa (%s · %s · %.1f, a %.1f m de la diana)" % [mine.get("name", "-"), mine.get("quality", "-"), float(mine.get("score", 0)), float(mine.get("dist", 99))],
+		float(mine.get("score", 0.0)) > 3.0 and str(mine.get("quality")) in ["perfect", "clean"], str(mine))
+	await run(func(_i, _f): pass, 4000, func(): return m.finished)
+	check("Flip Challenge: 3 rondas, resultado %s (%.1f – %.1f) y copas aplicadas (%d)" % [m.result, m.my_score, m.opp_score, Cups.cups],
+		m.finished and m.my_rounds.size() == 3 and m.opp_rounds.size() == 3 and Cups.history.size() == 1, "")
+	# 9 · Race: atajar no vale (llegar a la meta sin pasar los checkpoints no termina)
+	game.start_comp("race", 0, opp)
+	m = game.mode
+	await run(func(_i, _f): pass, 400, func(): return m.phase == "play")
+	var fin: Vector3 = m.gates[-1]
+	game.place_player_at(fin + Vector3.UP * 0.1, Vector3.LEFT)
+	await frames(30)
+	check("Race: llegar a la meta saltándose checkpoints no cuenta (CP %d)" % m.my_next, m.my_time <= 0.0 and m.my_next == 0, "")
+	# ... y recorriéndolo entero, sí: el jugador sigue el circuito y termina con su tiempo real
+	game.place_player_at(m.circuit.start[0], m.circuit.dir)
+	var path: Array = m.circuit.path
+	var pi := {"i": 0}
+	await run(func(i, f):
+		if pi.i >= path.size():
+			return
+		var to: Vector3 = path[pi.i] - player.global_position
+		to.y = 0.0
+		if to.length() < 2.2:
+			pi.i += 1
+			return
+		var dir := to.normalized()
+		i.move = RivalAthlete.world_to_stick(dir)
+		i.sprint = true
+		if player.state == PlayerController.State.GROUND and player.speed() > 2.5:
+			var h := RivalAthlete.obstacle_ahead(player, dir)
+			if h > 0.0 and h < 1.35:
+				i.vault_pressed = true
+				i.jump_pressed = true
+				i.jump_held = true, 5000,
+		func(): return m.my_time > 0.0 or m.finished)
+	check("Race: circuito completo en orden, tiempo real %s (rival %s) → %s" % [CompModes.Race.fmt(m.my_time), CompModes.Race.fmt(m.opp_time), m.result],
+		m.my_time > 10.0 and m.my_next == m.gates.size() and m.finished, "CP %d/%d" % [m.my_next, m.gates.size()])
+	# 10 · Freestyle Battle: dura 60 s y el rival puntúa con el mismo juez
+	game.start_comp("freestyle", 1, opp)
+	m = game.mode
+	await run(func(_i, _f): pass, 4500, func(): return m.finished)
+	check("Freestyle Battle: 60 s exactos (%.1f) y el rival puntúa con trucos variados (%d pts, %d distintos)" % [m.elapsed, m.judge_opp.score, m.judge_opp.variety()],
+		m.finished and absf(m.elapsed - 60.0) < 0.2 and m.judge_opp.score > 0 and m.judge_opp.variety() >= 3, "")
+	# 11 · Desconexión del rival al principio: no cuenta; abandonar tú: derrota
+	var c0 := Cups.cups
+	game.start_comp("freestyle", 1, opp)
+	m = game.mode
+	await run(func(_i, _f): pass, 400, func(): return m.phase == "play")
+	m.opponent_disconnected()
+	check("Desconexión temprana del rival: sin resultado y sin cambiar copas", m.result == "no_contest" and Cups.cups == c0 and Cups.pending.is_empty(), m.result)
+	Cups.cups = 300
+	game.start_comp("race", 1, opp)
+	await frames(10)
+	game.show_menu()
+	check("Salir a mitad de partida = derrota por abandono (300 → %d)" % Cups.cups, Cups.cups < 300 and bool(Cups.history[0].get("abandon", false)), "")
+	# 12 · Rival online: la pose que se envía (todas las articulaciones) se reproduce igual al otro lado
+	game.start_comp("freestyle", 1, opp)
+	m = game.mode
+	await frames(20)
+	var pose := Online.pack_pose(player, game.rig)
+	var bytes := JSON.stringify({"pose": pose}).length()
+	m.rival.set_remote()
+	m.rival.push_pose(pose)
+	m.rival.push_pose(pose)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var dp: float = m.rival.player.global_position.distance_to(player.global_position)
+	var jn: String = game.rig.joints.keys()[5]
+	var dq: float = ((m.rival.rig.joints[jn] as Node3D).quaternion as Quaternion).angle_to((game.rig.joints[jn] as Node3D).quaternion)
+	check("Online: la pose del rival llega completa y se reproduce (%.3f m, %.3f rad, %d bytes por envío)" % [dp, dq, bytes],
+		dp < 0.01 and dq < 0.01 and bytes < 2500, "")
+	game.show_menu()
+	# Pantallas de la interfaz competitiva
+	var ui: CompUI = game.ui.comp
+	ui.open_hub()
+	await frames(3)
+	check("Interfaz competitiva: pantalla principal con 3 modos y 3 dificultades", ui.hub.visible and ui.hub.cards.size() == 3 and ui.hub.tier_btns.size() == 9, "")
+	ui.close_hub()
+	game.start_mode("freerun")
+	game.router.scripted = _drive
+	DirAccess.remove_absolute(Cups.PATH)

@@ -79,6 +79,9 @@ func _ready() -> void:
 	ui.resume_requested.connect(func(): set_paused(false))
 	ui.restart_requested.connect(func():
 		set_paused(false)
+		if mode and mode.is_comp() and not mode.finished:
+			ui.popup("En una partida competitiva no se puede reiniciar", Color(1, 0.6, 0.4))
+			return
 		start_mode(mode.id if mode else "freerun"))
 	ui.menu_requested.connect(func():
 		set_paused(false)
@@ -182,9 +185,19 @@ func stop_replay() -> void:
 	replay.stop()
 	ui.show_replay(false)                   # modo que se estaba jugando (botón «Volver al juego» del menú)
 
+## Salir de una partida competitiva empezada = abandono (cuenta como derrota)
+func _leave_comp() -> void:
+	if mode and mode.is_comp() and not mode.finished:
+		var sb: Dictionary = mode.summary_base()
+		if sb.has("match_id") and Online.connected:
+			Online.report(String(sb.match_id), {"result": "loss", "abandon": true, "my": 0.0, "duration": mode.elapsed, "progress": mode.progress()})
+		var r := Cups.apply_abandon(sb)
+		ui.popup("Partida abandonada: derrota (%+d copas)" % int(r.get("delta", 0)), Color(1, 0.45, 0.35))
+
 func show_menu() -> void:
+	_leave_comp()
 	if mode:
-		last_mode = mode.id
+		last_mode = mode.id if not mode.is_comp() else last_mode
 		mode.stop()
 		mode = null
 	in_menu = true
@@ -198,6 +211,7 @@ func show_menu() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func start_mode(id: String) -> void:
+	_leave_comp()
 	if mode:
 		mode.stop()
 	mode = GameModes.create(id)
@@ -212,6 +226,49 @@ func start_mode(id: String) -> void:
 	mode.start()
 	ui.popup(GameModes.info(id).get("title", id), Color(0.6, 1, 0.9))
 
+## Partida competitiva 1 vs 1 contra `opp` ({name, cups, skill, seed, ...})
+func start_comp(mode_id: String, tier: int, opp: Dictionary) -> void:
+	_leave_comp()
+	if mode:
+		mode.stop()
+	stop_slowmo()
+	var m := CompModes.create(mode_id)
+	m.configure(tier, opp)
+	mode = m
+	mode.setup(self)
+	in_menu = false
+	ui.show_main_menu(false)
+	ui.comp.close_all()
+	ui.show_hud(true)
+	combo.reset_all()
+	flow.reset()
+	mode.start()
+	camera.snap()
+
+## Final de una partida competitiva: valida y aplica las copas y muestra el resultado
+func comp_finished(m: GameModes.Base, summary: Dictionary) -> void:
+	var res := {}
+	if summary.has("match_id") and Online.connected:
+		# Partida registrada en el servidor: él valida y decide las copas
+		ui.comp.show_result(m, summary, {"pending": true, "before": Cups.cups, "after": Cups.cups})
+		var rep := {"result": summary.result, "my": summary.my_score, "duration": summary.duration, "progress": summary.progress}
+		if bool(summary.get("online", false)):
+			rep["opp_seen"] = summary.opp_score
+		var d: Dictionary = await Online.report(String(summary.match_id), rep)
+		res = Cups.apply_server_result(summary, d)
+		if String(d.get("mine", "")) != "" and m.get("result") != null:
+			m.set("result", String(d.mine))         # el servidor tiene la última palabra
+		ui.comp.result.set_res(res)
+		return
+	if not summary.is_empty():
+		res = Cups.apply_result(summary)
+	ui.comp.show_result(m, summary, res)
+
+func place_player_at(pos: Vector3, dir: Vector3) -> void:
+	player.set_spawn(Transform3D(Basis(), pos), dir)
+	player.respawn()
+	camera.snap()
+
 func _place_player(key: String) -> void:
 	var sp: Array = level_info.spawns.get(key, level_info.spawns.freerun)
 	var dir: Vector3 = sp[1]
@@ -221,7 +278,9 @@ func _place_player(key: String) -> void:
 	camera.snap()
 
 func respawn_player() -> void:
-	if mode:
+	if mode and mode.is_comp():
+		player.respawn()
+	elif mode:
 		_place_player(mode.spawn_key())
 
 func set_paused(v: bool) -> void:
@@ -250,6 +309,8 @@ var slowmo_t := -1.0                  # segundos (sin escalar) desde que empezó
 func _on_trick_started(_style: String) -> void:
 	if not Settings.slow_motion or slowmo_t >= 0.0 or paused or in_menu:
 		return
+	if mode and mode.is_comp():
+		return                                   # competitivo: el tiempo corre igual para los dos
 	slowmo_t = 0.0
 
 func slowmo_scale(t: float) -> float:
@@ -293,7 +354,7 @@ func _tick_twist_slow(dt: float) -> void:
 				Engine.time_scale = 1.0
 		return
 	var want := 1.0
-	if Settings.twist_slowmo and player.state == PlayerController.State.AIR and player.tricks.twist_manual \
+	if Settings.twist_slowmo and not (mode and mode.id == "race" and mode.is_comp()) and player.state == PlayerController.State.AIR and player.tricks.twist_manual \
 			and router and absf(router.intent.twist) > 0.25 and not player.twist_lock:
 		want = TWIST_SLOW
 	if want == 1.0 and twist_slow == 1.0:
@@ -321,7 +382,10 @@ func _process(dt: float) -> void:
 		ui.touch.queue_redraw()
 	if mode:
 		mode.tick(dt)
-		ui.update_hud(combo, player, mode.status_text(), GameModes.info(mode.id).get("title", ""), mode.extra_button())
+		var title: String = GameModes.info(mode.id).get("title", "") if not mode.is_comp() else CompData.MODE_INFO[mode.id].title
+		ui.update_hud(combo, player, mode.status_text(), title, mode.extra_button())
+		if mode.is_comp():
+			ui.comp.update_match(mode)
 
 func _physics_process(dt: float) -> void:
 	if in_menu:
@@ -371,7 +435,9 @@ func _on_landed(result: Dictionary) -> void:
 	if mode:
 		mode.on_land(result)
 
-func _on_bailed(_reason: String) -> void:
+func _on_bailed(reason: String) -> void:
+	if mode:
+		mode.on_bail(reason)
 	combo.bail()
 	flow.on_land("crash", false, false)
 	SaveData.add_stat("bails")

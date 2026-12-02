@@ -17,6 +17,8 @@ boot_splash/bg_color=Color(0.08, 0.09, 0.12, 1)
 
 Settings="*res://scripts/core/settings.gd"
 SaveData="*res://scripts/core/save_data.gd"
+Cups="*res://scripts/competitive/cups.gd"
+Online="*res://scripts/competitive/online.gd"
 
 [display]
 

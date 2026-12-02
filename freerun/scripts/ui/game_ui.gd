@@ -32,6 +32,7 @@ var extra_btn: Button
 var help_label: Label
 var rotate_overlay: Control
 var trick_indicator: TrickIndicator
+var comp: CompUI
 
 var main_menu: Control
 var menu_back_btn: Button
@@ -81,6 +82,10 @@ func setup(g: Node) -> void:
 	_build_replay()
 	_build_settings()
 	_build_library()
+	comp = CompUI.new()
+	comp.name = "Competitive"
+	add_child(comp)
+	comp.setup(g)
 	_build_rotate_overlay()
 	Settings.changed.connect(_apply_settings)
 	_apply_settings()
@@ -312,7 +317,12 @@ func update_flow(v: float, flowing: bool) -> void:
 func update_hud(combo: ComboSystem, player: PlayerController, mode_status: String, mode_name: String, extra: String) -> void:
 	mode_title.text = mode_name
 	status.text = mode_status
-	if combo.active:
+	var in_comp: bool = game.mode != null and game.mode.is_comp()
+	mode_title.visible = not in_comp           # el marcador competitivo ya lo dice todo
+	status.visible = not in_comp
+	flow_bg.visible = not in_comp
+	flow_label.visible = not in_comp
+	if combo.active and not in_comp:
 		combo_value.text = str(combo.current_value())
 		score_banner.visible = true
 		combo_mult.text = "×%.1f" % combo.multiplier + ("  +%d%% vel." % int(combo.speed_bonus() * 100) if combo.speed_bonus() > 0.01 else "")
@@ -404,6 +414,10 @@ func _build_main_menu() -> void:
 	var title := _label("FREERUN", 64, ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
 	box.add_child(title)
 	box.add_child(_label("Parkour · Freerunning · Tricking · Water Tricks", 18, Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_CENTER))
+	var cb := _button("COMPETITIVO  ·  COPAS  (1 vs 1)", func(): comp.open_hub(), 672)
+	cb.custom_minimum_size.y = 72
+	cb.add_theme_color_override("font_color", Color(1, 0.86, 0.35))
+	box.add_child(cb)
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 12)
@@ -485,7 +499,12 @@ func _on_quick_action(id: String) -> void:
 		"missions":
 			popup("MISIONES: próximamente", Color(1, 0.8, 0.4))
 		"multi":
-			popup("MULTIJUGADOR: próximamente", Color(1, 0.8, 0.4))
+			# Competitivo 1 vs 1 (CUP SYSTEM)
+			if game.mode and game.mode.is_comp() and not game.mode.finished:
+				popup("Ya estás en una partida competitiva", Color(1, 0.8, 0.4))
+			else:
+				game.show_menu()
+				comp.open_hub()
 		"settings":
 			game.set_paused(true)
 			open_settings()

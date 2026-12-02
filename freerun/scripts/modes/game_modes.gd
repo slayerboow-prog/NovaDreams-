@@ -61,6 +61,13 @@ class Base:
 	func on_respawn() -> void:
 		pass
 
+	func on_bail(_reason: String) -> void:
+		pass
+
+	## Modos competitivos 1 vs 1 (CompModes.CompBase)
+	func is_comp() -> bool:
+		return false
+
 	func tick(_dt: float) -> void:
 		pass
 

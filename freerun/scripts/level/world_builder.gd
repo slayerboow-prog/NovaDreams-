@@ -32,6 +32,7 @@ func build(parent: Node3D, level_info: Dictionary) -> Dictionary:
 	_cascades()
 	_coast()
 	_parkour_spot()
+	CompArena.build(self)
 	_sea()
 	_boundaries()
 	_vegetation(parent)
