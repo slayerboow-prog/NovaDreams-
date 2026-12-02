@@ -61,3 +61,7 @@ static func build(w: WorldBuilder) -> void:
 		kit.box(pos, sz, "obstacle")
 		w.purple_edge(pos + Vector3(-sz.x * 0.5, sz.y * 0.5 - 0.04, -sz.z * 0.5), pos + Vector3(sz.x * 0.5, sz.y * 0.5, sz.z * 0.5))
 	w.info.spawns["arena"] = [Vector3(-56, 0.1, -105), Vector3.LEFT]
+	# Vestido de la arena (pórticos, marcadores, focos, vallas, rótulos)
+	var decor := ArenaDecor.new()
+	w.kit.root.add_child(decor)
+	decor.build(w)

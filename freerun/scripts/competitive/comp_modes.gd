@@ -274,16 +274,27 @@ class Flip:
 	const TARGET_SHADER := """
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+uniform vec3 accent = vec3(1.0, 0.54, 0.16);
 void fragment() {
 	float d = length(UV - vec2(0.5)) * 2.0;
 	if (d > 1.0) discard;
+	float a = 0.0;
 	vec3 c = vec3(1.0);
-	float a = 0.92;
-	if (d < 0.22) c = vec3(1.0, 0.25, 0.2);
-	else if (d < 0.3) c = vec3(1.0);
-	else if (d < 0.55) c = vec3(1.0, 0.6, 0.18);
-	else if (d < 0.63) c = vec3(1.0);
-	else if (d < 0.9) { c = vec3(0.1, 0.12, 0.18); a = 0.55; }
+	// anillos: borde exterior blanco, banda de color, anillo blanco, diana roja
+	if (d > 0.92) { c = vec3(1.0); a = 0.95; }
+	else if (d > 0.62) { c = accent * 0.35; a = 0.55; }
+	else if (d > 0.56) { c = vec3(1.0); a = 0.95; }
+	else if (d > 0.3) { c = accent; a = 0.92; }
+	else if (d > 0.24) { c = vec3(1.0); a = 0.95; }
+	else { c = vec3(1.0, 0.22, 0.2); a = 0.95; }
+	// onda que sale del centro
+	float w = fract(TIME * 0.6);
+	float ring = smoothstep(0.04, 0.0, abs(d - w)) * (1.0 - w);
+	c = mix(c, vec3(1.0), ring * 0.8);
+	a = max(a, ring * 0.7);
+	// marcas en cruz
+	vec2 q = abs(UV - vec2(0.5));
+	if ((q.x < 0.006 || q.y < 0.006) && d > 0.62 && d < 0.92) { c = vec3(1.0); a = 0.8; }
 	ALBEDO = c;
 	ALPHA = a;
 }
@@ -464,6 +475,9 @@ class Race:
 			if is_instance_valid(g):
 				g.queue_free()
 		gate_nodes.clear()
+		if ring and is_instance_valid(ring):
+			ring.queue_free()
+		ring = null
 		super.stop()
 
 	func _place_both() -> void:
@@ -477,7 +491,28 @@ class Race:
 			rival.set_pilot("race", {"route": path})
 		event("¡YA!", Color(0.5, 1, 0.7))
 
+	var gate_mats: Array = []             # [material de luz de cada arco]
+	var ring: MeshInstance3D
+
+	## Arcos de checkpoint con la identidad de la arena: pilonos oscuros con franja de luz,
+	## pancarta con el número y la meta a cuadros. El siguiente se ilumina en verde y tiene un
+	## anillo en el suelo que late. Sin colisión (no estorban).
 	func _build_gates() -> void:
+		var frame := StandardMaterial3D.new()
+		frame.albedo_color = Color("1a2133")
+		frame.metallic = 0.6
+		frame.roughness = 0.5
+		var banner := StandardMaterial3D.new()
+		banner.albedo_color = Color("0d1426")
+		var white := StandardMaterial3D.new()
+		white.albedo_color = Color("eef1f6")
+		white.emission_enabled = true
+		white.emission = Color("eef1f6")
+		white.emission_energy_multiplier = 0.4
+		var black := StandardMaterial3D.new()
+		black.albedo_color = Color("10131a")
+		var font := ArenaStyle.font("display")
+		var R := CompData.GATE_R
 		for i in gates.size():
 			var g := Node3D.new()
 			var pos: Vector3 = gates[i]
@@ -487,64 +522,99 @@ class Race:
 			dir.y = 0.0
 			g.rotation.y = atan2(dir.x, dir.z)
 			var last := i == gates.size() - 1
-			var col := Color(1, 1, 1) if last else Color(0.25, 0.85, 1.0)
+			var lm := StandardMaterial3D.new()
+			lm.albedo_color = Color("22d3ee")
+			lm.emission_enabled = true
+			lm.emission = Color("22d3ee")
+			lm.emission_energy_multiplier = 0.6
+			gate_mats.append(lm)
 			for sx in [-1.0, 1.0]:
-				var post := MeshInstance3D.new()
-				var bm := BoxMesh.new()
-				bm.size = Vector3(0.22, 3.2, 0.22)
-				post.mesh = bm
-				post.position = Vector3(sx * CompData.GATE_R, 1.6, 0)
-				post.material_override = _mat(col, 1.2)
-				post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				g.add_child(post)
-			var top := MeshInstance3D.new()
-			var tm := BoxMesh.new()
-			tm.size = Vector3(CompData.GATE_R * 2.0 + 0.22, 0.5, 0.14)
-			top.mesh = tm
-			top.position = Vector3(0, 3.2, 0)
-			top.material_override = _mat(col, 0.8)
-			top.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			g.add_child(top)
+				_gbox(g, Vector3(sx * R, 1.75, 0), Vector3(0.34, 3.5, 0.34), frame)
+				_gbox(g, Vector3(sx * R, 0.12, 0), Vector3(0.7, 0.24, 0.7), frame)
+				for face in [-1.0, 1.0]:
+					_gbox(g, Vector3(sx * R, 1.75, face * 0.18), Vector3(0.1, 3.0, 0.02), lm)
+			_gbox(g, Vector3(0, 3.6, 0), Vector3(R * 2.0 + 0.5, 0.8, 0.3), frame)
+			if last:
+				for k in 24:
+					for j in 2:
+						var m: StandardMaterial3D = white if (k + j) % 2 == 0 else black
+						for face in [-1.0, 1.0]:
+							_gbox(g, Vector3(-R + (k + 0.5) * (R * 2.0 / 24.0), 3.42 + j * 0.36, face * 0.16), Vector3(R * 2.0 / 24.0, 0.36, 0.02), m)
+			else:
+				for face in [-1.0, 1.0]:
+					_gbox(g, Vector3(0, 3.6, face * 0.16), Vector3(R * 2.0 + 0.3, 0.64, 0.02), banner)
+					_gbox(g, Vector3(0, 3.25, face * 0.17), Vector3(R * 2.0 + 0.3, 0.06, 0.02), lm)
+					_gbox(g, Vector3(0, 3.95, face * 0.17), Vector3(R * 2.0 + 0.3, 0.06, 0.02), lm)
 			for face in [1.0, -1.0]:
 				var lab := Label3D.new()
-				lab.text = "META" if last else str(i + 1)
-				lab.font_size = 64
-				lab.outline_size = 0
-				lab.pixel_size = 0.006
-				lab.position = Vector3(0, 3.2, 0.09 * face)
+				lab.text = "META" if last else "%d" % (i + 1)
+				lab.font = font
+				lab.font_size = 96
+				lab.pixel_size = 0.0058
+				lab.outline_size = 12 if last else 0
+				lab.outline_modulate = Color(0, 0, 0, 0.9)
+				lab.modulate = Color.WHITE
+				lab.shaded = false
+				lab.position = Vector3(0, 3.6, 0.19 * face)
 				lab.rotation.y = 0.0 if face < 0.0 else PI
-				lab.modulate = Color(0.05, 0.08, 0.12)
 				lab.double_sided = false
 				g.add_child(lab)
 			game.add_child(g)
 			gate_nodes.append(g)
+		# anillo que late en el suelo del siguiente checkpoint
+		ring = MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = R - 0.22
+		tm.outer_radius = R
+		tm.rings = 48
+		tm.ring_segments = 6
+		ring.mesh = tm
+		ring.scale = Vector3(1, 0.05, 1)
+		var rmat := StandardMaterial3D.new()
+		rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		rmat.albedo_color = Color(0.25, 1.0, 0.55, 0.8)
+		rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		ring.material_override = rmat
+		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		game.add_child(ring)
 
-	static func _mat(c: Color, energy: float) -> StandardMaterial3D:
-		var m := StandardMaterial3D.new()
-		m.albedo_color = c
-		m.emission_enabled = true
-		m.emission = c
-		m.emission_energy_multiplier = energy * 0.35
-		return m
+	func _gbox(parent: Node3D, c: Vector3, sz: Vector3, m: Material) -> void:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = sz
+		mi.mesh = bm
+		mi.position = c
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(mi)
 
 	func _update_gates() -> void:
 		for i in gate_nodes.size():
 			var g := gate_nodes[i]
 			g.visible = i >= my_next
-			var s := 1.0 if i == my_next else 0.92
-			g.scale = Vector3.ONE * s
-			for c in g.get_children():
-				if c is MeshInstance3D:
-					var m: StandardMaterial3D = c.material_override
-					var base := Color(1, 1, 1) if i == gates.size() - 1 else (Color(0.3, 1.0, 0.55) if i == my_next else Color(0.25, 0.85, 1.0, 0.7))
-					m.albedo_color = base
-					m.emission = base
+			var lm: StandardMaterial3D = gate_mats[i]
+			var c := Color("3ef08a") if i == my_next else (Color("ffc83d") if i == gates.size() - 1 else Color("22d3ee"))
+			lm.albedo_color = c
+			lm.emission = c
+			lm.emission_energy_multiplier = 0.9 if i == my_next else 0.5
+		if ring:
+			ring.visible = my_next < gates.size()
+			if ring.visible:
+				ring.position = (gates[my_next] as Vector3) + Vector3.UP * 0.06
+
+	func _pulse_ring() -> void:
+		if ring and ring.visible:
+			var k := fmod(elapsed * 1.3, 1.0)
+			var sc := 0.7 + 0.45 * k
+			ring.scale = Vector3(sc, 0.05, sc)
+			(ring.material_override as StandardMaterial3D).albedo_color.a = 0.85 * (1.0 - k)
 
 	static func passed(pos: Vector3, gate: Vector3) -> bool:
 		var h := Vector2(pos.x - gate.x, pos.z - gate.z).length()
 		return h < CompData.GATE_R and pos.y > gate.y - 1.0 and pos.y < gate.y + CompData.GATE_UP
 
 	func play_tick(_dt: float) -> void:
+		_pulse_ring()
 		var p: Vector3 = game.player.global_position
 		if my_time <= 0.0:
 			if my_next < gates.size() and passed(p, gates[my_next]):

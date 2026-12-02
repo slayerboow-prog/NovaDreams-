@@ -52,3 +52,18 @@ atletas no chocan entre sí (nadie puede bloquear al otro).
 Limitación conocida: el servidor no puede repetir la física de la partida, así que no puede
 comprobar cada truco. Se protege con límites de puntuación y tiempo y con el cruce de los dos
 marcadores.
+
+## Identidad visual (PROFECT ARENA)
+
+- Código: `scripts/ui/arena_style.gd` (paleta, tipografías, formas, iconos, insignias, fondo animado),
+  `scripts/ui/comp_ui.gd` (pantallas), `scripts/ui/main_menu_arena.gd` (menú principal) y
+  `scripts/competitive/arena_decor.gd` (vestido 3D de la arena).
+- Formas chaflanadas e inclinadas; azul noche profundo con haces de luz diagonales; cada modo con
+  su color (FLIP ámbar, RACE cian, BATTLE magenta), oro para las copas, verde/rojo solo para
+  victoria y derrota, cian para ti y rojo para el rival.
+- Tipografía Barlow Condensed (titulares y cifras) y Barlow (textos), licencia OFL
+  (`assets/fonts/CREDITS.md`).
+- Todo entra animado: tarjetas que suben, cifras que cuentan, destello en el botón principal,
+  presentación VS a pantalla partida, cuenta atrás con onda, confeti en la victoria.
+- La decoración 3D de la arena se fusiona en una malla por material (pocas llamadas de dibujo);
+  los paneles luminosos usan emisión suave, sin efectos de posprocesado.
