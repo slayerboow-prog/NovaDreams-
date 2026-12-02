@@ -299,6 +299,7 @@ func _process(dt: float) -> void:
 		_yaw = yaw_target
 		if st != PlayerController.State.SKILL:
 			_tilt = Basis()
+	_bank_yaw = _yaw
 	_yaw = lerp_angle(_yaw, yaw_target, 1.0 - exp(-20.0 * dt))
 	rotation.y = _yaw
 	var smp := {}
@@ -312,6 +313,12 @@ func _process(dt: float) -> void:
 				# zancada sube y baja un poco el cuerpo (más cuanto más rápido)
 				var amt := clampf(spd / 9.0, 0.0, 1.0)
 				target.spine.x -= clampf(_accel * 0.035, -0.35, 0.4)
+				# En las curvas el cuerpo entero se inclina hacia dentro (como un corredor real),
+				# más cuanto más rápido y más cerrada es la curva; la cabeza se mantiene nivelada
+				var yr := angle_difference(_bank_yaw, _yaw) / maxf(dt, 0.001)
+				_bank = lerpf(_bank, clampf(yr * spd * 0.022, -0.26, 0.26), 1.0 - exp(-6.0 * dt))
+				tilt = Basis(Vector3.BACK, _bank)
+				target.neck.z -= _bank * 0.6
 				if loco.size() == 2:
 					drop -= run_bob                                     # sube-baja de la captura
 					target.spine.x -= 0.05 * clampf((spd - 3.6) / 4.4, 0.0, 1.0)   # esprint: algo más inclinado
@@ -1940,6 +1947,8 @@ const NAT_ELBOW := [0.2, 0.28]            # flexión mínima de codo (izq, der)
 
 var _nat_t := 0.0                         # reloj del micro-movimiento (tiempo de juego: reproducible)
 var _dyn_vy := 0.0
+var _bank := 0.0                          # inclinación en las curvas (rad)
+var _bank_yaw := 0.0
 var _dyn_ay := 0.0
 var _dyn_yaw := 0.0
 var _dyn_yawv := 0.0

@@ -217,6 +217,16 @@ func _relax_clavicle(shoulder: Node3D, sk_inv: Transform3D) -> void:
 			rot = Basis(ax2.normalized(), CLAV_BACK * (1.0 - clampf(elev / PI, 0.0, 1.0))) * rot
 	skeleton.set_bone_global_pose(ci, Transform3D((rot * cg.basis).orthonormalized(), cg.origin))
 
+## Grosor de algunas partes (eje Y = largo del hueso, sin cambiar): antebrazos y muñecas más
+## fuertes, y pantalón ancho (muslo y pierna holgados, el bajo cae amplio sobre la zapatilla)
+const THICK := {"lowerarm_l": Vector3(1.12, 1.0, 1.1), "lowerarm_r": Vector3(1.12, 1.0, 1.1),
+	"thigh_l": Vector3(1.4, 1.0, 1.4), "thigh_r": Vector3(1.4, 1.0, 1.4),
+	"calf_l": Vector3(1.5, 1.0, 1.5), "calf_r": Vector3(1.5, 1.0, 1.5)}
+## Hijos de esos huesos: manos algo compensadas (un poco más fuertes también), pies y zapatillas iguales
+const COMPENSATE := {"hand_l": 1.0, "hand_r": 1.0, "foot_l": 1.0, "foot_r": 1.0}
+
+const ELBOW_MIN := 0.45      # flexión mínima visible del codo (rad, ~26°): el pico del codo siempre se marca
+
 const FINGERS := ["index", "middle", "ring", "pinky"]
 var _finger_bones := []    # [hueso, rotación de reposo, curva]
 
@@ -257,4 +267,22 @@ func sync(grip := 0.0) -> void:
 		var origin := skeleton.get_bone_global_pose(bi).origin
 		if bi == _pelvis_bone:
 			origin = sk_inv * (jg * _pelvis_off)
-		skeleton.set_bone_global_pose(bi, Transform3D(b.orthonormalized(), origin))
+		# Codo: la malla está esculpida con el codo algo doblado; más recto que ELBOW_MIN se "pasa"
+		# (detrás del codo se hunde en vez de marcar el pico del hueso y el bíceps sale por delante).
+		# Nunca se muestra más recto que eso: se dobla lo que falte alrededor del eje del codo.
+		if j == _joints.get("elbow_l") or j == _joints.get("elbow_r"):
+			var flex := j.rotation.x
+			if flex < ELBOW_MIN:
+				b = Basis((sk_rot * jb.x).normalized(), ELBOW_MIN - flex) * b
+		var bt := Transform3D(b.orthonormalized(), origin)
+		var thick: Vector3 = THICK.get(skeleton.get_bone_name(bi), Vector3.ONE)
+		if thick != Vector3.ONE:
+			bt.basis = bt.basis * Basis.from_scale(thick)     # más grueso sin cambiar la longitud
+		skeleton.set_bone_global_pose(bi, bt)
+	# Las piezas que cuelgan de un hueso engrosado (manos, pies) heredan el grosor: se compensa
+	# (en el espacio del esqueleto: el pie mira hacia delante, no en el eje del gemelo)
+	for bn in COMPENSATE:
+		var ci := skeleton.find_bone(bn)
+		if ci >= 0:
+			var gp := skeleton.get_bone_global_pose(ci)
+			skeleton.set_bone_global_pose(ci, Transform3D(gp.basis.orthonormalized() * Basis.from_scale(Vector3.ONE * float(COMPENSATE[bn])), gp.origin))

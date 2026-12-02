@@ -497,7 +497,8 @@ static func joy_shape(v: Vector2) -> Vector2:
 	var l := v.length()
 	if l <= JOY_DEAD:
 		return Vector2.ZERO
-	return v / l * minf((l - JOY_DEAD) / (1.0 - JOY_DEAD), 1.0)
+	# Curva de respuesta: cerca del centro más fino (pasos precisos), a fondo respuesta completa
+	return v / l * pow(minf((l - JOY_DEAD) / (1.0 - JOY_DEAD), 1.0), 1.3)
 
 func _has_role(r: String) -> bool:
 	for f in _fingers.values():
