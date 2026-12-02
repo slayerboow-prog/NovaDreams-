@@ -24,3 +24,5 @@ de Quaternius
 juego con su cuenta y convertidas al esqueleto del atleta con `tools/mocap/mixamo_dump.gd` y
 `tools/mocap/mixamo_to_clip.py` (solo rotaciones de las articulaciones; los archivos FBX originales
 no se incluyen en el proyecto). Uso en el juego según las condiciones de Mixamo.
+`mixamo_speed_vault.json` (de "Jumping_2") es el pasavallas y `mixamo_butterfly.json` (de "Jumping_3") el giro
+horizontal de la patada 360 en estilo capturado.

@@ -71,8 +71,12 @@ var use_mixamo := true                    # clips de Mixamo (chutada, mortal ade
 ## sigue el progreso real del vuelo (tiempo en el aire / tiempo total), sirva para la altura que sea
 const MOCAP_RUN_JUMP := "res://assets/mocap/run_jump.json"
 ## Variaciones del salto corriendo (Mixamo): en cada salto se elige una al azar
-const MOCAP_RUN_JUMP_VARIANTS := ["res://assets/mocap/mixamo_run_jump_2.json", "res://assets/mocap/mixamo_run_jump_3.json",
-	"res://assets/mocap/mixamo_run_jump_4.json"]
+const MOCAP_RUN_JUMP_VARIANTS := ["res://assets/mocap/mixamo_run_jump_4.json"]
+## Pasavallas (speed vault) y mariposa capturados (Mixamo "Jumping_2" y "Jumping_3")
+var speed_vault_clip: MocapClip
+var butterfly_clip: MocapClip
+## Peso de la captura sobre la pose del pasavallas (el resto evita rozar el obstáculo)
+var speed_vault_mocap_w := 0.7
 ## Más capturas de Mixamo: voltereta al caer de altura, recepción dura, caída larga, salto desde
 ## pared y posturas de reposo (se alternan con fundido)
 var fall_roll_clip: MocapClip
@@ -95,6 +99,7 @@ var run_jump_clip: MocapClip
 const MOCAP_PREP := 30.0                  # fotogramas de la captura que dura la flexión antes de despegar
 var mocap := {}                           # tipo de mortal -> MocapClip
 var mocap_active := ""                    # clip que manda en la pose este fotograma
+var vault_mocap := false                  # el vault de este fotograma usa una captura mezclada
 var _force_blend := 0.0
 var _mocap_recent := 0.0                  # tras una captura, la pose siguiente entra deprisa (sin arrastrar la pierna)
 ## Andar y correr de captura real (CMU, tools/mocap/make_locomotion.py): un ciclo de zancada de
@@ -119,6 +124,8 @@ func setup(p: PlayerController) -> void:
 			run_jump_clips.append(vc)
 	_rj_rng.randomize()
 	climb_clip = MocapClip.load_clip(MOCAP_CLIMB)
+	speed_vault_clip = MocapClip.load_clip("res://assets/mocap/mixamo_speed_vault.json")
+	butterfly_clip = MocapClip.load_clip("res://assets/mocap/mixamo_butterfly.json")
 	roll_clip = MocapClip.load_clip(MOCAP_ROLL)
 	dive_clip = MocapClip.load_clip(MOCAP_DIVE)
 	fall_roll_clip = MocapClip.load_clip("res://assets/mocap/mixamo_fall_roll.json")
@@ -343,6 +350,7 @@ func _process(dt: float) -> void:
 	var drop := 0.0
 	var blend_speed := 14.0
 	mocap_active = ""
+	vault_mocap = false
 	_force_blend = 0.0
 
 	# Orientación horizontal
@@ -1747,6 +1755,12 @@ func _apply(p: Dictionary, vals: Dictionary, w: float) -> void:
 	for k in vals.keys():
 		p[k] = (p[k] as Vector3).lerp(vals[k], w)
 
+## Mezcla una pose de captura (rotaciones Euler) con peso w; ignora articulaciones que no existan.
+func _apply_clip(p: Dictionary, mp: Dictionary, w: float) -> void:
+	for k in mp.keys():
+		if p.has(k):
+			p[k] = (p[k] as Vector3).lerp(mp[k], clampf(w, 0.0, 1.0))
+
 func _smooth(x: float) -> float:
 	x = clampf(x, 0.0, 1.0)
 	return x * x * (3.0 - 2.0 * x)
@@ -1779,6 +1793,29 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 			mk = "chutada"
 		elif kind == "front" and use_mixamo and _front_mix:
 			mk = "front"
+	if kind in ["butterfly", "kick"] and use_mixamo and _front_mix and butterfly_clip and not tr.all_settled():
+		# Giro capturado (patada 360 / mariposa): cuerpo tumbado y piernas en tijera; la forma sigue el progreso del vuelo
+		var ttg_b := player.time_to_ground()
+		var prog_b := clampf(tr.air_time / maxf(tr.air_time + ttg_b, 0.05), 0.0, 1.0)
+		var mp_b := butterfly_clip.pose_at(lerpf(float(butterfly_clip.takeoff), float(butterfly_clip.land), prog_b))
+		for k in mp_b.keys():
+			if p.has(k):
+				p[k] = mp_b[k]
+		if player.velocity.y < 0.0 and ttg_b < 0.25:
+			_apply(p, RECEPTION, _smooth(1.0 - ttg_b / 0.25))
+		grab_w = 0.0
+		last_kind = kind
+		if tr.air_time < 0.12:
+			last_phase = "impulso"
+		elif player.velocity.y < 0.0 and ttg_b < 0.12:
+			last_phase = "recepcion"
+		elif prog_b < 0.5:
+			last_phase = "agrupado"
+		else:
+			last_phase = "apertura"
+		mocap_active = kind
+		_force_blend = 40.0
+		return
 	var mc := _mocap_for_kind(mk)
 	if mc and absf(tr.total_pitch) < float(maxi(int(tr.goal.get("pitch", 1)), 1)) * TAU - 0.12:
 		# Captura real: la forma del cuerpo sigue el giro del mortal (agrupa y abre en el mismo
@@ -2644,5 +2681,11 @@ func _vault_pose(p: Dictionary) -> Basis:
 			p.elbow_r.x = lerpf(0.7, 0.35, cw3)
 			p.spine.x = -0.25 * arc - 0.2 * out3
 			p.neck.x = 0.15 * arc
+			if kind == "Speed Vault" and speed_vault_clip and speed_vault_mocap_w > 0.0:
+				# Captura real del pasavallas: mano de apoyo, brazo libre fuera y piernas juntas de
+				# lado. Se mezcla con la pose propia, que mantiene las piernas sobre la tapa.
+				var vf := lerpf(float(speed_vault_clip.takeoff), float(speed_vault_clip.land), s)
+				_apply_clip(p, speed_vault_clip.pose_at(vf), speed_vault_mocap_w)
+				vault_mocap = true
 			var roll := (0.6 if kind == "Speed Vault" else 0.8) * arc * (1.0 - 0.6 * out3)
 			return Basis(Vector3.BACK, roll) * Basis(Vector3.UP, (0.5 if kind == "Lazy Vault" else 0.2) * arc)
