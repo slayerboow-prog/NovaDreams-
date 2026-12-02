@@ -6,3 +6,4 @@ export/
 
 # FBX de Mixamo de trabajo (no se publican; solo los clips convertidos)
 _mixamo/
+__pycache__/
