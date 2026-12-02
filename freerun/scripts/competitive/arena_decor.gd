@@ -150,16 +150,18 @@ func _flip_park() -> void:
 	var z0 := CompData.FLIP_Z + 2.0
 	for s in CompData.SURFACES:
 		var x: float = s.x
-		# pórtico sobre las dos torres con el nombre de la superficie
-		var gy := CompData.TOWER_H + 3.2
-		box(Vector3(x - 5.6, gy * 0.5, CompData.FLIP_Z - 2.6), Vector3(0.35, gy, 0.35), "frame", 0.0, true)
-		box(Vector3(x + 5.6, gy * 0.5, CompData.FLIP_Z - 2.6), Vector3(0.35, gy, 0.35), "frame", 0.0, true)
-		box(Vector3(x, gy, CompData.FLIP_Z - 2.6), Vector3(11.6, 1.5, 0.35), "frame")
-		box(Vector3(x, gy, CompData.FLIP_Z - 2.42), Vector3(11.3, 1.25, 0.03), "banner")
-		box(Vector3(x, gy - 0.66, CompData.FLIP_Z - 2.4), Vector3(11.3, 0.1, 0.03), "flip")
-		box(Vector3(x, gy + 0.66, CompData.FLIP_Z - 2.4), Vector3(11.3, 0.1, 0.03), "flip")
-		label(String(s.name), Vector3(x, gy + 0.05, CompData.FLIP_Z - 2.36), 0.0, 96, Color.WHITE, 0.0105)
-		label("FLIP CHALLENGE  ·  " + CompData.TIERS[int(s.tier)].name, Vector3(x, gy - 0.44, CompData.FLIP_Z - 2.36), 0.0, 40, Color(1, 0.75, 0.45), 0.006)
+		# pórtico al FONDO de la zona de recepción (enmarca la caída y nunca se cruza entre la
+		# cámara y el atleta, que mira hacia aquí desde la torre)
+		var gy := 5.6
+		var gz := z0 + 17.4
+		box(Vector3(x - 7.6, gy * 0.5, gz), Vector3(0.35, gy, 0.35), "frame", 0.0, true)
+		box(Vector3(x + 7.6, gy * 0.5, gz), Vector3(0.35, gy, 0.35), "frame", 0.0, true)
+		box(Vector3(x, gy, gz), Vector3(15.6, 1.5, 0.35), "frame")
+		box(Vector3(x, gy, gz - 0.18), Vector3(15.3, 1.25, 0.03), "banner")
+		box(Vector3(x, gy - 0.66, gz - 0.2), Vector3(15.3, 0.1, 0.03), "flip")
+		box(Vector3(x, gy + 0.66, gz - 0.2), Vector3(15.3, 0.1, 0.03), "flip")
+		label(String(s.name), Vector3(x, gy + 0.05, gz - 0.22), 180.0, 96, Color.WHITE, 0.0105)
+		label("FLIP CHALLENGE  ·  " + CompData.TIERS[int(s.tier)].name, Vector3(x, gy - 0.44, gz - 0.22), 180.0, 40, Color(1, 0.75, 0.45), 0.006)
 		# frente de cada torre: franja luminosa y letra de la torre
 		for side in 2:
 			var tx := CompData.tower_x(s, side)

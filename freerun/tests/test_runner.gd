@@ -138,6 +138,8 @@ func _run_all() -> void:
 	await t_control_editor()
 	await t_giro_in_salto()
 	await t_competitive()
+	await t_elastic_body()
+	await t_mixamo_clips()
 	await t_park()
 	await t_slow_motion()
 	await t_air_giro_queue()
@@ -2534,6 +2536,7 @@ func t_skin_body() -> void:
 
 ## Agrupado real: en los mortales agrupados las manos agarran las espinillas.
 func t_tuck_grab() -> void:
+	game.rig.front_mixamo_chance = 0.0       # variación clásica del mortal adelante (agrupado)
 	var rig: BodyRig = game.rig
 	for c in [["Backflip", Vector2(0, -1)], ["Frontflip", Vector2(0, 1)], ["Sideflip", Vector2(1, 0)]]:
 		await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
@@ -2549,6 +2552,7 @@ func t_tuck_grab() -> void:
 			func(): return _f > 16 and player.state == PlayerController.State.GROUND)
 		check("Agrupado real en %s: las manos agarran las espinillas (%d fotogramas)" % [c[0], r.frames],
 			c[0] in moves and r.frames >= 6, "%s mejor %.3f" % [moves, r.best])
+	game.rig.front_mixamo_chance = 0.5
 
 ## Tirabuzón real: mientras gira, los brazos se cruzan pegados al pecho.
 func t_twist_wrap() -> void:
@@ -4880,3 +4884,50 @@ func t_competitive() -> void:
 	game.start_mode("freerun")
 	game.router.scripted = _drive
 	DirAccess.remove_absolute(Cups.PATH)
+
+
+## Cuerpo elástico: al aterrizar el tronco se comprime y rebota (muelle poco amortiguado), los
+## brazos caen y se abren, y todo vuelve a reposo (no se queda descolocado)
+func t_elastic_body() -> void:
+	var rig: BodyRig = game.rig
+	await place(Vector3(-35, 2.2, 30), Vector3.FORWARD)
+	var mn := 0.0
+	var mx := 0.0
+	var arm := 0.0
+	var landed := false
+	for f in 150:
+		await get_tree().physics_frame
+		await get_tree().process_frame
+		if player.state == PlayerController.State.GROUND:
+			landed = true
+		if landed:
+			var sp: Vector3 = rig._sec.get("spine", Vector3.ZERO)
+			mn = minf(mn, sp.x)
+			mx = maxf(mx, sp.x)
+			arm = maxf(arm, absf((rig._sec.get("shoulder_l", Vector3.ZERO) as Vector3).z))
+	await frames(90)
+	var rest: Vector3 = rig._sec.get("spine", Vector3.ZERO)
+	check("Cuerpo elástico: al caer el tronco se comprime (%.2f), rebota (%.2f) y los brazos reaccionan (%.2f)" % [mn, mx, arm],
+		landed and mn < -0.04 and mx > 0.005 and arm > 0.03, "")
+	check("Cuerpo elástico: vuelve a reposo (tronco %.3f)" % rest.x, absf(rest.x) < 0.02, "")
+
+
+## Animaciones de Mixamo: cargan, se usan en su movimiento y caen bien (mortal adelante en su
+## variación de Mixamo, chutada, salto corriendo con variaciones, voltereta y zambullida)
+func t_mixamo_clips() -> void:
+	var rig: BodyRig = game.rig
+	check("Mixamo: clips cargados (chutada, mortal adelante, voltereta, zambullida, 4 saltos corriendo, reposo, frenada)",
+		rig.mocap.has("chutada") and rig.mocap.has("front") and rig.roll_clip != null and rig.dive_clip != null and rig.run_jump_clips.size() == 4 and rig.idle_clips.size() == 4 and rig.stop_clips.size() == 2, "")
+	rig.front_mixamo_chance = 1.0
+	for c in [["front", "Frontflip"], ["chutada", "Chutada"]]:
+		await place(Vector3(-35, 0.1, 30), Vector3.FORWARD)
+		player.camera_yaw = 0.0
+		var used := {"m": false}
+		await run(func(i, f):
+			if f == 2:
+				i.pattern = {"id": c[0], "ok": true, "kind": "pattern", "side": 1}
+			used.m = used.m or rig.mocap_active == c[0], 200,
+			func(): return _f > 10 and player.state == PlayerController.State.GROUND)
+		var q: String = landings[-1].quality if not landings.is_empty() else "-"
+		check("Mixamo: %s con su animación y recepción limpia (%s)" % [c[1], q], used.m and q in ["perfect", "clean"] and c[1] in moves, str(moves))
+	rig.front_mixamo_chance = 0.5
