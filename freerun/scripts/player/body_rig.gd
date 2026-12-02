@@ -1810,6 +1810,16 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 		if player.velocity.y < 0.0 and prog > 0.6:
 			_apply(p, RECEPTION, _smooth(1.0 - player.time_to_ground() / 0.25))
 		grab_w = 0.0                         # las manos ya van donde las llevaba el atleta
+		# Fases del mortal (mismas que la versión clásica): impulso, agrupado, apertura, recepción
+		last_kind = kind
+		if tr.air_time < 0.12:
+			last_phase = "impulso"
+		elif player.velocity.y < 0.0 and player.time_to_ground() < 0.12:
+			last_phase = "recepcion"
+		elif prog > 0.55:
+			last_phase = "apertura"
+		else:
+			last_phase = "agrupado"
 		mocap_active = kind
 		_force_blend = 60.0
 		return
