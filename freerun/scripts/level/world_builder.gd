@@ -53,7 +53,9 @@ func water(a: Vector3, b: Vector3) -> void:
 ## poder saltar) y equipos en la azotea. Devuelve la altura del tejado.
 func building(x0: float, z0: float, x1: float, z1: float, h: float, facade: String, opts := {}) -> float:
 	var base_y: float = opts.get("base", 0.0)
-	kit.block(Vector3(x0, base_y, z0), Vector3(x1, h - 0.2, z1), facade)
+	# Estuco liso -> fachada con ventanas, contraventanas y zócalo
+	var fac: String = {"stucco_w": "facade_w", "stucco_o": "facade_o", "stucco_t": "facade_t", "stucco_b": "facade_b"}.get(facade, facade)
+	kit.block(Vector3(x0, base_y, z0), Vector3(x1, h - 0.2, z1), fac)
 	kit.block(Vector3(x0 - 0.15, h - 0.2, z0 - 0.15), Vector3(x1 + 0.15, h, z1 + 0.15), opts.get("roof", "concrete"))
 	# Pretil a trozos (0,5 m): deja huecos de 3 m para salir corriendo hacia el tejado de al lado
 	if opts.get("parapet", true):
@@ -710,6 +712,14 @@ func _vegetation(parent: Node3D) -> void:
 	for x in range(52, 98, 12):
 		tree(Vector3(x, 0.03, 18), "palm", 1.0)
 		tree(Vector3(x + 6, 0.03, -18), "palm", 1.1)
+	# Calles del barrio residencial: palmeras y pinos alternos entre los contenedores
+	for zr in [-60, -41, -3, 16, 35]:
+		for i in range(6):
+			var xx := -104 + i * 9 + 7.5
+			tree(Vector3(xx, 0.0, zr + 2.4), "palm" if i % 2 == 0 else "pine", rng.randf_range(0.85, 1.15))
+	# Acera entre el centro y el barrio: fila de palmeras
+	for z in range(2, 42, 8):
+		tree(Vector3(-47.0, 0.03, z), "palm", rng.randf_range(0.9, 1.2))
 	if trees.is_empty():
 		return
 	var trunk := CylinderMesh.new()

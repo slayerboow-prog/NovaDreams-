@@ -107,30 +107,39 @@ func _build_environment() -> void:
 	var e := Environment.new()
 	var sky := Sky.new()
 	var sm := ProceduralSkyMaterial.new()
-	sm.sky_top_color = Color(0.32, 0.55, 0.88)
-	sm.sky_horizon_color = Color(0.78, 0.84, 0.92)
-	sm.ground_horizon_color = Color(0.7, 0.72, 0.75)
-	sm.ground_bottom_color = Color(0.35, 0.36, 0.4)
+	# Cielo mediterráneo de mediodía: azul intenso arriba, horizonte claro algo cálido
+	sm.sky_top_color = Color(0.16, 0.4, 0.82)
+	sm.sky_horizon_color = Color(0.66, 0.79, 0.93)
+	sm.sky_curve = 0.12
+	sm.ground_horizon_color = Color(0.62, 0.7, 0.78)
+	sm.ground_bottom_color = Color(0.3, 0.33, 0.38)
 	sm.sun_angle_max = 20.0
 	sky.sky_material = sm
 	e.background_mode = Environment.BG_SKY
 	e.sky = sky
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.58, 0.64, 0.76)
-	e.ambient_light_energy = 0.45
+	# Luz de relleno del propio cielo (las sombras quedan azuladas y las caras al sol cálidas)
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	e.ambient_light_color = Color(0.66, 0.66, 0.66)
+	e.ambient_light_sky_contribution = 0.3
+	e.ambient_light_energy = 0.55
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
 	e.tonemap_white = 6.0
-	e.tonemap_exposure = 0.9
+	e.tonemap_exposure = 0.92
+	# Perspectiva aérea suave, del color del horizonte (sin velo blanco encima de todo)
 	e.fog_enabled = true
-	e.fog_light_color = Color(0.75, 0.82, 0.9)
-	e.fog_density = 0.0035
+	e.fog_light_color = Color(0.64, 0.76, 0.9)
+	e.fog_density = 0.0016
+	e.fog_aerial_perspective = 0.35
 	e.fog_sky_affect = 0.0
+	e.adjustment_enabled = true
+	e.adjustment_contrast = 1.06
+	e.adjustment_saturation = 1.04
 	env.environment = e
 	add_child(env)
 	sun = DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-52, -35, 0)
-	sun.light_energy = 1.3
-	sun.light_color = Color(1.0, 0.96, 0.88)
+	sun.rotation_degrees = Vector3(-48, -35, 0)
+	sun.light_energy = 1.45
+	sun.light_color = Color(1.0, 0.93, 0.82)
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 45.0
