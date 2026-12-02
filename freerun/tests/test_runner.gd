@@ -4916,9 +4916,11 @@ func t_elastic_body() -> void:
 ## variación de Mixamo, chutada, salto corriendo con variaciones, voltereta y zambullida)
 func t_mixamo_clips() -> void:
 	var rig: BodyRig = game.rig
-	check("Mixamo: clips cargados (chutada, mortal adelante, voltereta, zambullida, 4 saltos corriendo, reposo, frenada)",
-		rig.mocap.has("chutada") and rig.mocap.has("front") and rig.roll_clip != null and rig.dive_clip != null and rig.run_jump_clips.size() == 4 and rig.idle_clips.size() == 4 and rig.stop_clips.size() == 2, "")
+	check("Mixamo: clips cargados (chutada, mortal adelante, voltereta, zambullida, pasavallas, giro, 2 saltos corriendo, reposo, frenada)",
+		rig.mocap.has("chutada") and rig.mocap.has("front") and rig.roll_clip != null and rig.dive_clip != null and rig.run_jump_clips.size() == 2 and rig.speed_vault_clip != null and rig.butterfly_clip != null and rig.idle_clips.size() == 4 and rig.stop_clips.size() == 2, "")
 	rig.front_mixamo_chance = 1.0
+	var keep_style := Settings.flip_anim_style
+	Settings.flip_anim_style = 1                  # estilo capturado (Mixamo)
 	for c in [["front", "Frontflip"], ["chutada", "Chutada"]]:
 		await place(Vector3(-35, 0.1, 30), Vector3.FORWARD)
 		player.camera_yaw = 0.0
@@ -4930,4 +4932,26 @@ func t_mixamo_clips() -> void:
 			func(): return _f > 10 and player.state == PlayerController.State.GROUND)
 		var q: String = landings[-1].quality if not landings.is_empty() else "-"
 		check("Mixamo: %s con su animación y recepción limpia (%s)" % [c[1], q], used.m and q in ["perfect", "clean"] and c[1] in moves, str(moves))
+	# Patada 360 con el giro capturado (estilo capturado)
+	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
+	var usedk := {"m": false}
+	await run(func(i, f):
+		i.jump_pressed = f == 0 or f == 9
+		i.jump_held = f < 2 or (f >= 9 and f < 11)
+		usedk.m = usedk.m or rig.mocap_active == "kick", 120,
+		func(): return _f > 12 and player.state == PlayerController.State.GROUND)
+	var qk: String = landings[-1].quality if not landings.is_empty() else "-"
+	check("Mixamo: 360 Kick con el giro capturado y recepción limpia (%s)" % qk, usedk.m and qk in ["perfect", "clean"] and "360 Kick" in moves, str(moves))
 	rig.front_mixamo_chance = 0.5
+	Settings.flip_anim_style = keep_style
+	# Pasavallas con la captura (mano de apoyo, brazo libre fuera) y supera el muro
+	var usedv := {"m": false}
+	await place(Vector3(0, 0.1, 2), Vector3.FORWARD)
+	var stv := {"pressed": false}
+	await run(func(i, f):
+		i.move = Vector2(0, 0.8)
+		i.jump_pressed = not stv.pressed and player.global_position.z <= -4.85
+		stv.pressed = stv.pressed or i.jump_pressed
+		usedv.m = usedv.m or rig.vault_mocap, 200,
+		func(): return stv.pressed and _f > 16 and player.state == PlayerController.State.GROUND)
+	check("Mixamo: el pasavallas usa su captura y supera el muro", usedv.m and "Speed Vault" in moves and player.global_position.z < -6.5, "%s z %.2f" % [moves, player.global_position.z])
