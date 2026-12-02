@@ -3767,6 +3767,8 @@ func t_open_world() -> void:
 	# 2 · Cada saliente es roca firme (colisión justo a su altura) y tiene agua profunda al lado
 	var bad := []
 	for k in lp:
+		if lp[k].get("land", false):
+			continue                         # saltos a tierra del spot (con foso de arena)
 		var p: Vector3 = lp[k].pos
 		var gy := _ray_y(p.x, p.z, p.y + 3.0)
 		var deep := false
@@ -3811,6 +3813,27 @@ func t_open_world() -> void:
 		if adv < 9.0:
 			stuck.append("%s (avanza %.1f m)" % [rt[0], adv])
 	check("Mundo: corriendo entre zonas no se traba (bordillos a ras)", stuck.is_empty(), str(stuck))
+	# 3c · TODO el mapa se recorre haciendo parkour: cada tejado, plataforma, contenedor, muro o
+	# mueble pisable se alcanza desde el suelo con los movimientos del atleta (ParkourGraph)
+	var pg := ParkourGraph.new()
+	pg.build(li.world_solids, li.world_ramps, li.water)
+	var n_ok := pg.flood()
+	var unreach := pg.unreachable(2.0).filter(func(t): return t.area < 3000.0)   # (las colinas del borde no cuentan)
+	var shown := unreach.slice(0, 6).map(func(t): return "(%.0f, %.1f, %.0f) %.0f m²" % [(t.x0 + t.x1) * 0.5, t.y, (t.z0 + t.z1) * 0.5, t.area])
+	check("Mundo: todo recorrible haciendo parkour (%d de %d superficies alcanzables desde el suelo)" % [n_ok, pg.tops.size()],
+		unreach.is_empty(), "inalcanzables: %s" % str(shown))
+	# 3d · Spot de parkour: torres de 2,5 y 4 m con foso de arena; un mortal desde la de 4 m cae bien
+	await place(Vector3(85.0, 4.1, 84.5), Vector3.LEFT)
+	var flip := {"done": false}
+	await run(func(i, f):
+		i.move = Vector2(0, 0.7)
+		if not flip.done and player.state == PlayerController.State.AIR:
+			i.pattern = {"id": "back", "ok": true, "kind": "pattern", "side": 1}
+			flip.done = true, 240,
+		func(): return flip.done and player.state != PlayerController.State.AIR and _f > 10)
+	var lq: String = landings[-1].quality if not landings.is_empty() else "-"
+	check("Spot de parkour: mortal desde la torre de 4 m al foso de arena (%s, %s)" % [str(moves), lq],
+		flip.done and lq != "crash" and lq != "-", "")
 	# 4 · Rendimiento: geometría fusionada (pocas mallas para miles de piezas)
 	check("Mundo: geometría fusionada (%d piezas en %d mallas)" % [li.get("world_pieces", 0), li.get("world_meshes", 0)],
 		li.get("world_pieces", 0) > 1500 and li.get("world_meshes", 999) < 320, "")

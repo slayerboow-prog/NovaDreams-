@@ -83,6 +83,10 @@ var _mats := {}
 var _mat_names: Array = []
 var rng := RandomNumberGenerator.new()
 var piece_count := 0                   # piezas añadidas (estadística)
+## Volúmenes sólidos (AABB) y escaleras construidos: los usa ParkourGraph para comprobar que todo
+## el mapa se puede recorrer haciendo parkour (cada tejado y plataforma alcanzable desde el suelo).
+var solids: Array[AABB] = []
+var ramps: Array = []                  # [Vector3 inicio (abajo), Vector3 fin (arriba), ancho]
 
 func _init(parent: Node3D, name := "World") -> void:
 	root = Node3D.new()
@@ -146,7 +150,15 @@ func box(pos: Vector3, size: Vector3, mat_name: String, yaw_deg := 0.0, collide 
 		var sh := BoxShape3D.new()
 		sh.size = size
 		_add_shape(pos, sh, xf)
+		solids.append(_aabb_of(xf, size))
 	piece_count += 1
+
+func _aabb_of(xf: Transform3D, size: Vector3) -> AABB:
+	var h := size * 0.5
+	var a := AABB(xf * -h, Vector3.ZERO)
+	for i in 8:
+		a = a.expand(xf * Vector3(h.x * (1 if i & 1 else -1), h.y * (1 if i & 2 else -1), h.z * (1 if i & 4 else -1)))
+	return a
 
 ## Caja por límites mínimo y máximo (sin giro).
 func block(a: Vector3, b: Vector3, mat_name: String, collide := true) -> void:
@@ -160,6 +172,13 @@ func box_basis(pos: Vector3, size: Vector3, basis: Basis, mat_name: String, coll
 		var sh := BoxShape3D.new()
 		sh.size = size
 		_add_shape(pos, sh, xf)
+		# Pieza inclinada (rampa): los dos extremos de su cara de arriba se unen andando
+		var e0 := xf * Vector3(-size.x * 0.5, size.y * 0.5, 0)
+		var e1 := xf * Vector3(size.x * 0.5, size.y * 0.5, 0)
+		if absf(e1.y - e0.y) > 0.05:
+			ramps.append([e0 if e0.y < e1.y else e1, e1 if e0.y < e1.y else e0, size.z])
+		else:
+			solids.append(_aabb_of(xf, size))
 	piece_count += 1
 
 ## Rampa desde `a` (abajo) hasta `b` (arriba), con ancho y grosor.
@@ -191,6 +210,7 @@ func stairs(start: Vector3, dir: Vector3, run: float, rise: float, width: float,
 	var sh := BoxShape3D.new()
 	sh.size = Vector3(width, 0.2, len)
 	_add_shape(mid, sh, Transform3D(basis, mid))
+	ramps.append([start, start + d * run + Vector3.UP * rise, width])
 
 ## Cilindro vertical (o con base dada): postes, tuberías, troncos, bolardos.
 func cyl(pos: Vector3, radius: float, height: float, mat_name: String, collide := true, basis := Basis(), seg := 10) -> void:
@@ -201,6 +221,7 @@ func cyl(pos: Vector3, radius: float, height: float, mat_name: String, collide :
 		sh.radius = radius
 		sh.height = height
 		_add_shape(pos, sh, xf)
+		solids.append(_aabb_of(xf, Vector3(radius * 1.4, height, radius * 1.4)))
 	piece_count += 1
 
 ## Tubería horizontal entre dos puntos.
@@ -223,6 +244,7 @@ func rock(pos: Vector3, size: Vector3, mat_name := "rock", yaw_deg := 0.0, colli
 		var inset := Vector3(minf(size.x * 0.06, 0.25), 0.0, minf(size.z * 0.06, 0.25))
 		sh.size = size - inset * 2.0
 		_add_shape(pos, sh, xf)
+		solids.append(_aabb_of(xf, sh.size))
 	piece_count += 1
 
 ## Colisión sin malla (barreras invisibles mínimas, rampas de física).

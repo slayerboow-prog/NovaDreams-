@@ -31,12 +31,15 @@ func build(parent: Node3D, level_info: Dictionary) -> Dictionary:
 	_urban_park()
 	_cascades()
 	_coast()
+	_parkour_spot()
 	_sea()
 	_boundaries()
 	_vegetation(parent)
 	var meshes := kit.commit()
 	info["world_meshes"] = meshes
 	info["world_pieces"] = kit.piece_count
+	info["world_solids"] = kit.solids
+	info["world_ramps"] = kit.ramps
 	info["launch_points"] = launch_points
 	info.spawns["city_cliff"] = [Vector3(94, 18.1, -47), Vector3.RIGHT]
 	info.spawns["punta"] = [Vector3(125, 29.6, 205), Vector3.FORWARD]
@@ -111,9 +114,45 @@ func fire_escape_x(x: float, z0: float, z1: float, top: float, side: float, floo
 
 ## Puente / tablón entre dos puntos a la misma altura (ancho w).
 func bridge(a: Vector3, b: Vector3, w: float, mat := "metal") -> void:
+	if absf(a.y - b.y) > 0.05:
+		# Entre tejados de distinta altura: rampa que une los dos bordes (antes era un tablón plano
+		# a media altura que no tocaba ninguno)
+		kit.ramp(a if a.y < b.y else b, b if a.y < b.y else a, w, mat, 0.2)
+		return
 	var d := b - a
 	var yaw := rad_to_deg(atan2(d.x, d.z))
 	kit.box((a + b) * 0.5 - Vector3(0, 0.1, 0), Vector3(w, 0.2, Vector2(d.x, d.z).length()), mat, yaw)
+
+## Accesos entre tejados vecinos de distinta altura (homogéneo en toda la ciudad): en el tejado bajo,
+## junto al borde que mira al alto, casetas de escalera / aparatos de aire en escalón (cada uno
+## ≤ 2 m) hasta quedar a la altura del alto (hueco > 1,9 m: se salta a nivel) o 1,1 m por debajo
+## (hueco ≤ 1,9 m: salto de brazo al borde). roofs: [x0, z0, x1, z1, h] en una misma fila (x).
+func roof_steps(roofs: Array) -> void:
+	for a in roofs:
+		for b in roofs:
+			var lo: Array = a
+			var hi: Array = b
+			if hi[4] - lo[4] <= 1.3:
+				continue
+			var east: bool = hi[0] >= lo[2] - 0.01
+			var gap: float = (hi[0] - lo[2]) if east else (lo[0] - hi[2])
+			if gap < 0.0 or gap > 3.0:
+				continue
+			var z0 := maxf(lo[1], hi[1])
+			var z1 := minf(lo[3], hi[3])
+			if z1 - z0 < 2.5:
+				continue
+			var dh: float = hi[4] - lo[4]
+			var target := dh if gap > 1.9 else dh - 1.1
+			var n := int(ceil(target / 2.0))
+			if n * 1.5 > (lo[2] - lo[0]) - 0.8:
+				continue
+			var zc := (z0 + z1) * 0.5
+			for i in n:
+				var top: float = lo[4] + target * float(i + 1) / n
+				var k := n - 1 - i                       # 0 = el escalón pegado al borde
+				var xa: float = (lo[2] - 0.05 - 1.5 * (k + 1)) if east else (lo[0] + 0.05 + 1.5 * k)
+				kit.block(Vector3(xa, lo[4], zc - 1.1), Vector3(xa + 1.5, top, zc + 1.1), "concrete" if i == n - 1 else "metal")
 
 ## Barandilla: barra a 1 m sobre postes (se puede saltar, hacer precisión encima o pasavallas).
 func railing(a: Vector3, b: Vector3, mat := "metal") -> void:
@@ -130,6 +169,16 @@ func railing(a: Vector3, b: Vector3, mat := "metal") -> void:
 func bench(p: Vector3, yaw := 0.0) -> void:
 	kit.box(p + Vector3(0, 0.45, 0), Vector3(1.8, 0.08, 0.5), "wood", yaw)
 	kit.box(p + Vector3(0, 0.22, 0), Vector3(1.6, 0.44, 0.35), "concrete_d", yaw)
+
+## Mesa de terraza (tapa maciza a 0,75 m) con dos sillas (asiento a 0,45 m y respaldo bajo).
+func cafe_table(p: Vector3) -> void:
+	kit.box(p + Vector3(0, 0.72, 0), Vector3(0.8, 0.06, 0.8), "wood")
+	kit.box(p + Vector3(0, 0.35, 0), Vector3(0.5, 0.7, 0.5), "metal")
+	for sd in [-1.0, 1.0]:
+		var c := p + Vector3(0, 0, sd * 0.85)
+		kit.box(c + Vector3(0, 0.42, 0), Vector3(0.45, 0.06, 0.45), "wood")
+		kit.box(c + Vector3(0, 0.2, 0), Vector3(0.36, 0.4, 0.36), "metal")
+		kit.box(c + Vector3(0, 0.72, sd * 0.2), Vector3(0.45, 0.55, 0.05), "wood", 0.0, false)
 
 func planter(p: Vector3, size: Vector3) -> void:
 	kit.box(p + Vector3(0, size.y * 0.5, 0), size, "concrete")
@@ -191,9 +240,17 @@ func _azoteas() -> void:
 	# Fila norte (z −72..−28), del centro hacia el mar: alturas que suben y bajan
 	var row_n := [[48, 56, 4.5, "stucco_w"], [58, 64, 7.5, "stucco_o"], [66.5, 74, 6.0, "brick"],
 		[76.5, 83.4, 10.5, "glass"], [86, 92, 13.5, "stucco_w"], [93.5, 99.5, 18.0, "concrete"]]
+	var r1 := []
+	var r2 := []
 	for b in row_n:
-		building(b[0], -72, b[1], -52, b[2], b[3])
-		building(b[0], -48, b[1], -28, maxf(b[2] - 3.0, 3.0) if b[2] < 18.0 else 15.0, b[3] if b[3] != "glass" else "glass_w")
+		var h1: float = b[2]
+		var h2: float = maxf(b[2] - 3.0, 3.0) if b[2] < 18.0 else 15.0
+		building(b[0], -72, b[1], -52, h1, b[3])
+		building(b[0], -48, b[1], -28, h2, b[3] if b[3] != "glass" else "glass_w")
+		r1.append([b[0], -72.0, b[1], -52.0, h1])
+		r2.append([b[0], -48.0, b[1], -28.0, h2])
+	roof_steps(r1)
+	roof_steps(r2)
 	# Escaleras de emergencia: suben del suelo al primer tejado de cada manzana
 	fire_escape_x(48, -71, -60, 4.5, -1.0)
 	fire_escape_x(48, -46, -34, 3.0, -1.0)
@@ -214,8 +271,11 @@ func _azoteas() -> void:
 			kit.box(Vector3(x, y * 0.5, -73.6), Vector3(0.08, y, 0.08), "metal", 0.0, false)
 	kit.stairs(Vector3(76.8, 0, -74.5), Vector3.RIGHT, 3.5, 2.5, 1.0, "metal")
 	# Fila sur (z −18..−4 y 4..18 junto al paseo): edificios bajos con terrazas
+	var r3 := []
 	for b in [[48, 55, 3.5, "stucco_b"], [57.5, 64, 6.5, "stucco_w"], [66, 71.4, 5.0, "stucco_o"], [74, 82, 8.5, "glass_w"], [84, 90, 4.0, "stucco_t"]]:
 		building(b[0], 26, b[1], 42, b[2], b[3])
+		r3.append([b[0], 26.0, b[1], 42.0, b[2]])
+	roof_steps(r3)
 	fire_escape_x(74, 27, 38, 8.5, -1.0)
 	bridge(Vector3(64, 6.5, 33), Vector3(66, 5.0, 33), 1.2)
 	# Acantilado urbano: el muelle de piedra baja al mar en x = 100 (z −75..−22)
@@ -243,6 +303,14 @@ func _promenade() -> void:
 		kit.block(Vector3(96 + i * 1.5, 0, -18), Vector3(97.5 + i * 1.5, 0.9 - i * 0.3, 18), "concrete")
 	for z in [-19.0, 19.0]:
 		kit.block(Vector3(55, 0, z - 0.4), Vector3(95, 1.1, z + 0.4), "concrete")
+	# Terrazas de café: mesas (0,75 m) y sillas (0,45 m) macizas, para precisiones y saltos encima;
+	# sombrillas moradas (el palo no estorba: sin colisión)
+	for tc in [[62.0, -6.0], [70.0, 6.5], [78.0, -6.0], [86.0, 6.5]]:
+		for k in 3:
+			var c := Vector3(tc[0] + k * 2.6, 0.03, tc[1])
+			cafe_table(c)
+		kit.cyl(Vector3(tc[0] + 2.6, 1.3, tc[1]), 0.04, 2.6, "metal", false, Basis(), 6)
+		kit.cyl(Vector3(tc[0] + 2.6, 2.55, tc[1]), 1.6, 0.12, "purple", false, Basis(), 12)
 	land_rects.append([45, -22, 103, 22])
 	land_rects.append([103, -22, 147, 22])        # playa (LevelBuilder)
 
@@ -270,8 +338,9 @@ func _industrial() -> void:
 		railing(a + Vector3(0, 0, 0.55), b + Vector3(0, 0, 0.55))
 	# Pilas de contenedores: del suelo (2,6 m) a 3 alturas (7,8 m), escalonadas para subir
 	var mats := ["cont_b", "cont_r", "cont_g", "cont_w"]
-	var stacks := [[-36, -100, 1], [-32.5, -100, 2], [-29, -100, 3], [-22, -92, 1], [-8, -100, 2], [-4.5, -100, 1],
-		[20, -96, 1], [23.5, -96, 2], [27, -96, 2], [44, -100, 1], [47.5, -100, 2], [51, -100, 3], [56, -92, 1]]
+	# (pilas vecinas a 0,3 m: se trepa de una a otra pegado a la pared, 2,6 m cada vez)
+	var stacks := [[-36, -100, 1], [-33.3, -100, 2], [-30.6, -100, 3], [-22, -92, 1], [-8, -100, 2], [-5.3, -100, 1],
+		[20, -96, 1], [22.7, -96, 2], [25.4, -96, 2], [44, -100, 1], [46.7, -100, 2], [49.4, -100, 3], [56, -92, 1]]
 	var k := 0
 	for s in stacks:
 		for lvl in int(s[2]):
@@ -297,6 +366,7 @@ func _industrial() -> void:
 	kit.box(Vector3(80, 12.3, -134), Vector3(26, 0.6, 2.0), "metal_y")
 	kit.box(Vector3(107, 12.3, -134), Vector3(28, 0.6, 1.4), "metal_y")      # pluma sobre el mar
 	fire_escape_x(68.5, -140, -128, 12.0, 1.0, 3.0)
+	kit.block(Vector3(68.6, 11.88, -138.6), Vector3(70.9, 12.0, -135.0), "metal")   # de la escalera a la pasarela
 	launch("Grúa 12 m", Vector3(119, 12.6, -134))
 
 # ------------------------------------------------------------------ puerto
@@ -311,7 +381,7 @@ func _port() -> void:
 			kit.cyl(Vector3(x, -4.0, z + 1.6), 0.18, 9.0, "wood", false)
 		bollard(Vector3(130, 0.5, z))
 	# Barcos amarrados (cubierta pisable a 1,2 m, cabina a 3 m)
-	for bt in [[116, -143], [122, -112], [110, -99]]:
+	for bt in [[116, -146.6], [122, -114.6], [110, -95.4]]:       # atracados pegados a los pantalanes
 		kit.box(Vector3(bt[0], 0.4, bt[1]), Vector3(9.0, 1.6, 3.4), "stucco_w")
 		kit.box(Vector3(bt[0] - 1.0, 2.1, bt[1]), Vector3(3.5, 1.8, 2.4), "glass_w")
 	# Bolardos y barandilla del muelle
@@ -392,6 +462,76 @@ func _urban_park() -> void:
 		bench(b, 0.0)
 	for t in [Vector3(-42, 0, 54), Vector3(-26, 0, 98), Vector3(10, 0, 100), Vector3(40, 0, 60), Vector3(28, 0, 102)]:
 		tree(t, "pine", rng.randf_range(0.9, 1.3))
+
+# ------------------------------------------------------------------ spot de parkour
+
+## Borde morado (identidad del juego) pegado a la cara de una pieza: tira fina sin colisión.
+func purple_edge(a: Vector3, b: Vector3) -> void:
+	kit.block(a, b, "purple", false)
+
+## Foso de arena a ras de suelo para caer de los mortales (recepción blanda).
+func sand_pit(x0: float, z0: float, x1: float, z1: float) -> void:
+	kit.block(Vector3(x0, -0.4, z0), Vector3(x1, 0.02, z1), "sand")
+	kit.block(Vector3(x0 - 0.25, 0, z0 - 0.25), Vector3(x1 + 0.25, 0.12, z0), "wood", false)
+	kit.block(Vector3(x0 - 0.25, 0, z1), Vector3(x1 + 0.25, 0.12, z1 + 0.25), "wood", false)
+	info.sand.append(AABB(Vector3(x0, -1.0, z0), Vector3(x1 - x0, 2.0, z1 - z0)))
+
+## SPOT DE PARKOUR del mirador (x 50..94, z 54..92, junto a la costa): zonas pensadas para cada
+## movimiento, con carrerilla y espacio para caer. De norte a sur:
+##   A · línea de Kong (cajas de 1,1 m) y barandilla · B · precisiones (bloques que se separan y
+##   suben) · C · mortales: caja de 1 m, torre de 2,5 m y torre de 4 m con fosos de arena ·
+##   D · muro de 3,2 m (wall run, wall flip, tic-tac), muro de 2 m para subir y hueco de 3 m entre
+##   plataformas con arena debajo.
+func _parkour_spot() -> void:
+	# Suelo de hormigón del spot (se distingue del prado) con borde morado
+	kit.block(Vector3(50, -0.2, 53), Vector3(94, 0.02, 93), "concrete")
+	# A · Kong: cuatro cajas en línea (se pueden encadenar kongs y dobles kongs) y barandilla
+	for i in 4:
+		var x := 55.0 + i * 4.2
+		kit.block(Vector3(x, 0, 56.5), Vector3(x + 1.2 + (0.6 if i == 2 else 0.0), 1.1, 59.5), "obstacle")
+		purple_edge(Vector3(x, 1.1, 56.48), Vector3(x + 1.2 + (0.6 if i == 2 else 0.0), 1.14, 56.5))
+	railing(Vector3(74, 0, 56.8), Vector3(74, 0, 59.2))
+	railing(Vector3(77, 0, 56.8), Vector3(77, 0, 59.2))
+	kit.block(Vector3(81, 0, 56.5), Vector3(85, 1.6, 59.5), "concrete")        # muro para kong up / subir
+	# B · Precisión: bloques de 0,7 m que se separan cada vez más y luego suben
+	var px := [54.0, 56.0, 58.4, 61.2, 64.4, 67.2, 69.8, 72.6]
+	var ph := [0.8, 0.8, 0.8, 0.8, 0.8, 1.3, 1.8, 1.3]
+	for i in px.size():
+		kit.block(Vector3(px[i], 0, 63.5), Vector3(px[i] + 0.7, ph[i], 64.2), "concrete")
+		purple_edge(Vector3(px[i], ph[i] - 0.05, 63.48), Vector3(px[i] + 0.7, ph[i], 63.5))
+	# C1 · Caja de mortales de 1 m con foso de arena delante (mortales parado y con carrerilla)
+	kit.block(Vector3(52, 0, 69), Vector3(57, 1.0, 77), "concrete")
+	purple_edge(Vector3(56.98, 0.0, 69), Vector3(57.02, 1.0, 77))
+	kit.stairs(Vector3(52, 0, 79.5), Vector3(0, 0, -1), 2.5, 1.0, 2.0, "concrete")
+	sand_pit(57.2, 69, 66, 77)
+	# C2 · Torre de 2,5 m: se sube por la escalera de atrás y se salta al foso (dobles con altura)
+	kit.block(Vector3(72, 0, 69.5), Vector3(76, 2.5, 76.5), "concrete")
+	purple_edge(Vector3(71.98, 2.3, 69.5), Vector3(72.02, 2.5, 76.5))
+	kit.stairs(Vector3(81, 0, 73), Vector3.LEFT, 5.0, 2.5, 2.0, "metal")
+	sand_pit(66.4, 69, 71.8, 77)
+	# C3 · Torre de 4 m (mortales dobles y triples) con foso grande
+	kit.block(Vector3(84, 0, 81), Vector3(88, 4.0, 88), "concrete")
+	purple_edge(Vector3(83.98, 3.8, 81), Vector3(84.02, 4.0, 88))
+	kit.stairs(Vector3(93.5, 0, 84.5), Vector3.LEFT, 5.5, 4.0, 2.0, "metal")
+	sand_pit(74, 80.5, 83.8, 88.5)
+	launch_points["Spot 4 m"] = {"pos": Vector3(84.3, 4.0, 84.5), "h": 4.0, "land": true}
+	launch_points["Spot 2,5 m"] = {"pos": Vector3(72.3, 2.5, 73), "h": 2.5, "land": true}
+	# D · Muros: 3,2 m largo (wall run a lo largo, wall flip de cara), 2 m (subir) y tic-tac
+	kit.block(Vector3(52, 0, 90.6), Vector3(66, 3.2, 91.2), "facade_w")
+	purple_edge(Vector3(52, 3.2, 90.6), Vector3(66, 3.24, 91.2))
+	kit.block(Vector3(52, 0, 83), Vector3(53.2, 2.0, 87), "concrete")
+	kit.block(Vector3(60, 0, 85.5), Vector3(64, 0.9, 86.1), "concrete")      # muro bajo junto al alto (tic-tac)
+	# Hueco de 3 m entre dos plataformas de 2 m con arena debajo
+	kit.block(Vector3(56, 0, 81.5), Vector3(59, 2.0, 84.5), "concrete")
+	kit.stairs(Vector3(57.5, 0, 89.5), Vector3(0, 0, -1), 5.0, 2.0, 1.6, "metal")
+	kit.block(Vector3(62, 0, 81.5), Vector3(65, 2.0, 84.5), "concrete")
+	sand_pit(59.2, 81.5, 61.8, 84.5)
+	purple_edge(Vector3(58.98, 1.8, 81.5), Vector3(59.02, 2.0, 84.5))
+	purple_edge(Vector3(61.98, 1.8, 81.5), Vector3(62.02, 2.0, 84.5))
+	# Bancos y farolas alrededor
+	for z in [55.0, 67.0, 79.0]:
+		bench(Vector3(91.5, 0.02, z), 90.0)
+	info.spawns["spot"] = [Vector3(70, 0.1, 66.5), Vector3.LEFT]
 
 # ------------------------------------------------------------------ cascadas y pozas
 
@@ -523,7 +663,7 @@ func _coast() -> void:
 	water(Vector3(103, SEABED_Y, 68), Vector3(140, SEA_Y, 96))
 	land_rects.append([100, 68, 106, 96])
 	info.sand.append(AABB(Vector3(100, -3.0, 68), Vector3(12, 4.0, 28)))
-	for r in [[125, 80, 1.3], [132, 86, 2.1], [118, 90, 0.8]]:
+	for r in [[125, 80, 1.3], [132, 86, 1.3], [118, 90, 0.8]]:
 		kit.rock(Vector3(r[0], (r[2] + SEABED_Y) * 0.5, r[1]), Vector3(2.2, r[2] - SEABED_Y, 2.4), "rock_d", rng.randf() * 60.0)
 	# Sur de la cala 1: macizo de 10 m con una cueva marina debajo (hueco de 4 m de alto)
 	massif(96, 96, 120, 112, 9.5)
