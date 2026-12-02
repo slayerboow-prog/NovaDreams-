@@ -58,6 +58,8 @@ const MOCAP_FLIPS := {"back": "res://assets/mocap/backflip.json"}
 ## Salto corriendo de captura real (CMU 127_25, tools/mocap/make_jumps.py): la forma del cuerpo
 ## sigue el progreso real del vuelo (tiempo en el aire / tiempo total), sirva para la altura que sea
 const MOCAP_RUN_JUMP := "res://assets/mocap/run_jump.json"
+const MOCAP_CLIMB := "res://assets/mocap/ual_climb.json"
+var climb_clip: MocapClip
 var run_jump_clip: MocapClip
 const MOCAP_PREP := 30.0                  # fotogramas de la captura que dura la flexión antes de despegar
 var mocap := {}                           # tipo de mortal -> MocapClip
@@ -78,6 +80,7 @@ func setup(p: PlayerController) -> void:
 			mocap[k] = c
 	_load_locomotion()
 	run_jump_clip = MocapClip.load_clip(MOCAP_RUN_JUMP)
+	climb_clip = MocapClip.load_clip(MOCAP_CLIMB)
 	# El muñeco se anima en cada fotograma (_process): sin interpolación física, para que las piezas
 	# rígidas (cabeza, manos, zapatillas) y la piel se dibujen en la misma pose. Con interpolación
 	# las piezas iban un paso por detrás de la piel y en movimientos rápidos se separaban.
@@ -466,6 +469,11 @@ func _process(dt: float) -> void:
 			target.neck.x = lerpf(0.3, 0.1, press)
 			tilt = Basis(Vector3.RIGHT, -0.5 * press * (1.0 - stand))
 			blend_speed = 22.0
+			if climb_clip:
+				# Brazos, tronco y piernas de una subida animada (CC0) siguiendo la fase de la subida
+				# (mezclada con la pose propia, que mantiene las manos en el borde)
+				var cf := clampf(s, 0.0, 1.0) * float(climb_clip.frame_count() - 1)
+				_apply(target, climb_clip.pose_at(cf), 0.6)
 		PlayerController.State.ROLL:
 			_tuck_pose(target, 1.0)
 			var s := player.roll_progress()
@@ -473,7 +481,8 @@ func _process(dt: float) -> void:
 			# volver a ponerse de pie de golpe); si no, la voltereta normal desde de pie
 			var p0 := player.roll_pitch0
 			var e := _ease_in_out(s) if p0 < 0.2 else 1.0 - pow(1.0 - s, 1.6)
-			tilt = Basis(Vector3.RIGHT, -(p0 + (TAU - p0) * e))
+			var ang := p0 + (TAU - p0) * e
+			tilt = Basis(Vector3.RIGHT, -ang)
 			drop = sin(s * PI) * 0.45
 			blend_speed = 25.0
 		PlayerController.State.SKILL:
@@ -2076,6 +2085,20 @@ func _secondary(st: int, dt: float) -> void:
 	_sec["shoulder_r"] = Vector3(arm_f * 0.9, 0.0, arm_out - tr * 0.3)
 	_sec["elbow_l"] = Vector3(el, 0.0, 0.0)
 	_sec["elbow_r"] = Vector3(el * 0.85, 0.0, 0.0)
+
+## Fotograma de un clip cuyo giro acumulado de cadera es `ang` (radianes, creciente)
+func _clip_frame_for_angle(c: MocapClip, ang: float) -> float:
+	var n := c.pitch.size()
+	if n < 2:
+		return 0.0
+	if ang <= c.pitch[0]:
+		return 0.0
+	for i in range(1, n):
+		if c.pitch[i] >= ang:
+			var a := c.pitch[i - 1]
+			var b := c.pitch[i]
+			return float(i - 1) + (ang - a) / maxf(b - a, 0.0001)
+	return float(n - 1)
 
 func _naturalize(p: Dictionary, st: int) -> void:
 	var t := _nat_t

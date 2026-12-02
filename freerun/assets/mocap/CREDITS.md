@@ -14,3 +14,8 @@ productos comerciales. Generado con `tools/mocap/make_locomotion.py`.
 Graphics Lab Motion Capture Database (http://mocap.cs.cmu.edu). The data used in this project was
 obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. Uso libre,
 también en productos comerciales. Generado con `tools/mocap/make_jumps.py`.
+
+`ual_climb.json` (subida a un borde): animación `ClimbUp_1m_RM` de la Universal Animation Library 2,
+de Quaternius
+(https://quaternius.com), licencia CC0 1.0 (dominio público). Convertida al esqueleto del juego con
+`tools/mocap/gltf_to_clip.py`. En el juego se mezcla con la pose propia siguiendo la fase de la subida.
