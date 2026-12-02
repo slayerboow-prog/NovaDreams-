@@ -832,7 +832,7 @@ func _reachable(ik: Dictionary, targets: Dictionary) -> Dictionary:
 	for k in ik.keys():
 		var sh := (joints["shoulder_" + String(k).substr(1, 1)] as Node3D).global_position
 		var dist := sh.distance_to(targets[k] as Vector3)
-		var keep := clampf(1.0 - (dist - (ARM_L1 + ARM_L2 + 0.08)) / 0.1, 0.0, 1.0)   # +8 cm: el hombro también sube
+		var keep := clampf(1.0 - (dist - (ARM_L1 + ARM_L2 + 0.06)) / 0.1, 0.0, 1.0)   # +6 cm: el hombro también sube (más, y el brazo se estira de más)
 		out[k] = float(ik[k]) * keep
 	return out
 
