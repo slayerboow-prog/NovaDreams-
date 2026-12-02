@@ -664,7 +664,17 @@ func _build_settings() -> void:
 	# Columna derecha: controles y pantalla
 	_slider(right, "Sensibilidad joystick/gestos", "gesture_sensitivity", 0.4, 2.0, 0.05)
 	_slider(right, "Tamaño controles", "control_scale", 0.7, 1.4, 0.05)
+	# Editor de controles: mover cada botón y elegir qué movimiento lleva
+	var eb := _button("EDITAR CONTROLES (mover botones y cambiar movimientos)", func():
+		settings_panel.visible = false
+		if game:
+			game.set_paused(false)
+			show_pause(false)
+		touch.visible = true
+		touch.start_edit(), 300.0)
+	right.add_child(eb)
 	_slider(right, "Opacidad controles", "control_opacity", 0.2, 1.0, 0.05)
+	_check(right, "GIRO dentro de SALTO (en el aire SALTO hace de GIRO)", "giro_in_salto")
 	_check(right, "Modo zurdo (joystick a la derecha)", "left_handed")
 	_check(right, "Invertir eje Y de cámara", "invert_camera_y")
 	_check(right, "Encuadre libre de controles (atleta arriba a la izquierda)", "camera_framing")

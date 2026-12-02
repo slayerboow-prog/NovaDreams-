@@ -88,6 +88,7 @@ func S(): return PlayerController.State
 # ------------------------------------------------------------------ pruebas
 
 func _run_all() -> void:
+	Settings.giro_in_salto = false         # casi todas usan el joystick GIRO aparte (t_giro_in_salto prueba la opción)
 	await t_locomotion()
 	await t_precise_move()
 	await t_jump()
@@ -134,6 +135,8 @@ func _run_all() -> void:
 	await t_feel_fixes()
 	await t_run_arms()
 	await t_idle_alive()
+	await t_control_editor()
+	await t_giro_in_salto()
 	await t_park()
 	await t_slow_motion()
 	await t_air_giro_queue()
@@ -2783,12 +2786,15 @@ func t_gesture_layout() -> void:
 		items.append(["unpie", touch.one_foot_center(), TouchControls.FLIP_R * s])
 		for i in TouchControls.FLIP_BTNS.size():
 			items.append(["truco%d" % i, touch.flip_button_center(i), TouchControls.FLIP_R * s])
+		touch.menu_open = true                 # el menú desplegado tampoco puede pisar nada
+		items.append(["menu", touch.menu_toggle_center(), TouchControls.MENU_R * s])
 		for i in TouchControls.MENU_BTNS.size():
 			items.append(["menu%d" % i, touch.menu_button_center(i), TouchControls.MENU_R * s])
 		for i in TouchControls.TOP_BTNS.size():
 			items.append(["top%d" % i, touch.top_button_center(i), TouchControls.TOP_R * s])
 		for k in touch.skill_bar_count():
-			items.append(["barra%d" % k, touch.skill_chip_center(k), TouchControls.SKILL_H * 0.5 * s])
+			items.append(["barra%d" % k, touch.skill_chip_center(k), TouchControls.SKILL_R * s])
+		items.append(["pagina", touch.skill_arrow_center(), TouchControls.SKILL_PAGE_R * s])
 		for a in items:
 			var c: Vector2 = a[1]
 			if c.x - a[2] < -2 or c.y - a[2] < -2 or c.x + a[2] > sz.x + 2 or c.y + a[2] > sz.y + 2:
@@ -2799,9 +2805,12 @@ func t_gesture_layout() -> void:
 					continue
 				if (items[i][1] as Vector2).distance_to(items[j][1]) < float(items[i][2]) + float(items[j][2]):
 					problems.append("%s/%s se solapan en %s" % [items[i][0], items[j][0], sz])
+		if touch.menu_button_at(touch.menu_toggle_center()) != TouchControls.MENU_TOGGLE:
+			problems.append("MENÚ no responde")
 		for i in TouchControls.MENU_BTNS.size():
 			if touch.menu_button_at(touch.menu_button_center(i)) != i:
 				problems.append("menú %d no responde" % i)
+		touch.menu_open = false
 		if touch.top_button_at(touch.multi_center()) != TouchControls.TOP_BTNS.size():
 			problems.append("MULTI no responde")
 	Settings.control_scale = old_scale
@@ -4011,6 +4020,113 @@ func t_idle_alive() -> void:
 		mn.knee = minf(mn.knee, kn); mx.knee = maxf(mx.knee, kn), 60 * 16)
 	check("Parado: acciones de atleta (%s) y cuerpo vivo (cabeza %.2f rad, rodilla %.2f rad de recorrido)" % [str(seen.keys()), mx.neck - mn.neck, mx.knee - mn.knee],
 		seen.size() >= 2 and mx.neck - mn.neck > 0.3 and mx.knee - mn.knee > 0.1, "")
+
+## Editor de controles: mover un botón arrastrándolo, cambiar el movimiento de un botón de truco y
+## de un hueco de la barra (se intercambian, no se pierde ninguno), y restablecer.
+func t_control_editor() -> void:
+	var touch: TouchControls = game.ui.touch
+	var old_mode := Settings.trick_controls
+	Settings.trick_controls = 5
+	touch.visible = true
+	touch.size = Vector2(1560, 720)
+	var keep := [Settings.ui_layout.duplicate(), Settings.ui_flip.duplicate(), Settings.ui_bar.duplicate(), Settings.control_scale]
+	Settings.ui_layout = {}; Settings.ui_flip = []; Settings.ui_bar = []
+	touch.rebuild_moves()
+	touch.start_edit()
+	var ev := func(pos: Vector2, pressed: bool) -> void:
+		var e := InputEventScreenTouch.new(); e.index = 3; e.position = pos; e.pressed = pressed
+		touch._on_touch(e)
+	var dr := func(pos: Vector2) -> void:
+		var d := InputEventScreenDrag.new(); d.index = 3; d.position = pos
+		touch._on_drag(d)
+	# 1 · Arrastrar SALTO 200 px a la izquierda
+	var j0 := touch._jump_center()
+	ev.call(j0, true); dr.call(j0 + Vector2(-60, 0)); dr.call(j0 + Vector2(-200, 0)); ev.call(j0 + Vector2(-200, 0), false)
+	var moved := touch._jump_center().distance_to(j0 + Vector2(-200, 0)) < 2.0
+	# 2 · Tocar el botón de truco 0 (BACK FLIP) y elegir CHUTADA: se intercambian
+	ev.call(touch.flip_button_center(0), true); ev.call(touch.flip_button_center(0), false)
+	var opts := touch.edit_pick_options()
+	var k := -1
+	for i in opts.size():
+		if String(opts[i][1]) == "chutada":
+			k = i
+	ev.call(touch.edit_pick_rect(k).get_center(), true); ev.call(touch.edit_pick_rect(k).get_center(), false)
+	var f0 := TouchControls.flip_move_id(touch.flip_btns[0])
+	var has_back := touch.flip_btns.any(func(b): return TouchControls.flip_move_id(b) == "back")
+	# 3 · Primer hueco de la barra: poner RONDADA
+	touch.skill_page = 0
+	ev.call(touch.skill_chip_center(0), true); ev.call(touch.skill_chip_center(0), false)
+	var bopts := touch.edit_pick_options()
+	var kb := -1
+	for i in bopts.size():
+		if String(bopts[i][1]) == "roundoff":
+			kb = i
+	ev.call(touch.edit_pick_rect(kb).get_center(), true); ev.call(touch.edit_pick_rect(kb).get_center(), false)
+	var b0 := TouchControls.bar_move_id(touch.skill_bar[0])
+	var bar_n := touch.skill_bar.size()
+	# 4 · LISTO guarda y vuelve al juego; RESTABLECER deja todo de serie
+	touch.end_edit()
+	var saved_ok := not touch.edit_mode and Settings.ui_flip.size() == TouchControls.FLIP_BTNS.size()
+	check("Editor de controles: mover SALTO (%s), truco 0 = %s (BACK FLIP sigue en otro botón: %s), barra 0 = %s (%d movimientos), guardado %s" % [moved, f0, has_back, b0, bar_n, saved_ok],
+		moved and f0 == "chutada" and has_back and b0 == "roundoff" and bar_n == TouchControls.SKILL_BAR.size() and saved_ok, "")
+	touch.start_edit()
+	ev.call(touch.edit_button_rect(3).get_center(), true); ev.call(touch.edit_button_rect(3).get_center(), false)
+	var reset_ok := Settings.ui_layout.is_empty() and TouchControls.flip_move_id(touch.flip_btns[0]) == "back" and touch._jump_center().distance_to(j0) < 2.0
+	touch.end_edit()
+	check("Editor de controles: RESTABLECER vuelve al diseño de serie", reset_ok, "")
+	Settings.ui_layout = keep[0]; Settings.ui_flip = keep[1]; Settings.ui_bar = keep[2]; Settings.control_scale = keep[3]
+	touch.rebuild_moves()
+	Settings.trick_controls = old_mode
+	touch.size = Vector2(1280, 720)
+
+## GIRO dentro de SALTO (por defecto): en el aire SALTO se dibuja como GIRO, arrastrar desde él
+## hace el tirabuzón y un toque sigue siendo salto; en el suelo no gira; no hay joystick aparte.
+func t_giro_in_salto() -> void:
+	var touch: TouchControls = game.ui.touch
+	var old_mode := Settings.trick_controls
+	Settings.trick_controls = 5
+	Settings.giro_in_salto = true
+	touch.visible = true
+	touch.size = Vector2(1560, 720)
+	var mk := func(idx: int, pos: Vector2, pressed: bool) -> void:
+		var e := InputEventScreenTouch.new(); e.index = idx; e.position = pos; e.pressed = pressed
+		touch._on_touch(e)
+	var drag := func(idx: int, pos: Vector2) -> void:
+		var d := InputEventScreenDrag.new(); d.index = idx; d.position = pos
+		touch._on_drag(d)
+	# Suelo: arrastrar desde SALTO no gira
+	await place(Vector3(-35, 0.1, 30), Vector3.FORWARD)
+	touch.air_mode = false
+	var jc := touch._jump_center()
+	mk.call(5, jc, true); drag.call(5, jc + Vector2(60, 0))
+	var ground_twist: bool = touch.collect().twist_held
+	mk.call(5, jc + Vector2(60, 0), false)
+	touch.collect()
+	# Aire (cayendo desde la plataforma de 10 m): SALTO = GIRO
+	await place(Vector3(26.6, 10.1, 10.6), Vector3.BACK)
+	await run(func(i, f): i.move = Vector2(0, 0.6), 60, func(): return player.state == PlayerController.State.AIR)
+	game.router.scripted = Callable()
+	touch.air_mode = true
+	var is_giro := touch.salto_is_giro()
+	var sep_hidden := not touch.giro_separate()
+	mk.call(6, jc, true)
+	var rate := 0.0
+	for k in 12:
+		drag.call(6, jc + Vector2(10 + k * 8, 0))
+		await get_tree().physics_frame
+		rate = maxf(rate, absf(float(player.tricks.rate.get("twist", 0.0))))
+	mk.call(6, jc + Vector2(110, 0), false)
+	await frames(2)
+	# Toque corto en el aire = salto (pulsación)
+	mk.call(7, jc, true); mk.call(7, jc, false)
+	var tap_jump: bool = touch.collect().jump_pressed
+	game.router.scripted = _drive
+	check("GIRO dentro de SALTO: en el aire SALTO es GIRO (%s), arrastrar gira (%.1f rad/s), toque = salto (%s), en el suelo no gira (%s), sin joystick aparte (%s)" % [is_giro, rate, tap_jump, not ground_twist, sep_hidden],
+		is_giro and rate > 1.0 and tap_jump and not ground_twist and sep_hidden, "")
+	touch.air_mode = false
+	Settings.giro_in_salto = false
+	Settings.trick_controls = old_mode
+	touch.size = Vector2(1280, 720)
 
 func t_beach_buoy() -> void:
 	var li: Dictionary = game.level_info

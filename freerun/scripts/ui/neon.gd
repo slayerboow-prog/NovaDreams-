@@ -11,16 +11,45 @@ const CYAN := Color(0.25, 0.92, 0.88)
 const ORANGE := Color(1.0, 0.6, 0.22)
 const GREEN := Color(0.35, 0.95, 0.5)
 
-## Botón redondo con halo. `pressed` lo ilumina entero.
+## Botón redondo con volumen (estilo de juego de móvil cuidado, sin halos que ocupen sitio):
+## sombra suave debajo, relleno en degradado de su color (claro arriba, oscuro abajo), contorno
+## oscuro definido, reflejo de cristal arriba y aro interior claro. Pulsado: se hunde y brilla.
 static func button(ci: CanvasItem, c: Vector2, r: float, col: Color, pressed: bool, alpha := 1.0) -> void:
-	for i in 4:
-		ci.draw_arc(c, r + (i + 1) * r * 0.06, 0, TAU, 48, Color(col, 0.13 * (4 - i) * alpha * (1.6 if pressed else 1.0)), r * 0.07, true)
-	ci.draw_circle(c, r, Color(NAVY, 0.86 * alpha))
-	ci.draw_circle(c + Vector2(0, -r * 0.1), r * 0.84, Color(col.r * 0.22 + 0.04, col.g * 0.22 + 0.05, col.b * 0.22 + 0.1, 0.7 * alpha))
+	var a := alpha
+	var cc := c + Vector2(0, r * 0.05) if pressed else c
+	var dark := col.darkened(0.62)
+	ci.draw_circle(c + Vector2(0, r * 0.1), r * 1.02, Color(0, 0, 0, 0.32 * a))          # sombra
+	ci.draw_circle(cc, r, Color(dark, 0.92 * a))                                           # contorno
+	# Degradado vertical (capas desplazadas hacia arriba, cada vez más claras)
+	var base := col.darkened(0.25) if not pressed else col.lightened(0.15)
+	ci.draw_circle(cc, r * 0.9, Color(base.darkened(0.25), 0.9 * a))
+	for k in 5:
+		var t := float(k + 1) / 5.0
+		ci.draw_circle(cc + Vector2(0, -r * 0.06 * t), r * (0.88 - 0.1 * t), Color(base.lerp(base.lightened(0.35), t), 0.22 * a))
+	# Reflejo de cristal arriba y aro interior claro
+	ci.draw_arc(cc + Vector2(0, -r * 0.08), r * 0.62, PI * 1.12, PI * 1.88, 24, Color(1, 1, 1, 0.3 * a), maxf(1.5, r * 0.09), true)
+	ci.draw_arc(cc, r * 0.9, 0, TAU, 56, Color(base.lightened(0.5), 0.55 * a), maxf(1.2, r * 0.035), true)
 	if pressed:
-		ci.draw_circle(c, r, Color(col, 0.5 * alpha))
-	ci.draw_arc(c, r, 0, TAU, 56, Color(col, alpha), maxf(2.5, r * 0.085), true)
-	ci.draw_arc(c, r * 0.83, PI * 1.15, PI * 1.85, 20, Color(1, 1, 1, 0.22 * alpha), maxf(1.5, r * 0.04), true)
+		ci.draw_arc(cc, r * 1.06, 0, TAU, 48, Color(col.lightened(0.3), 0.7 * a), maxf(2.0, r * 0.07), true)
+
+## Rectángulo redondeado con el mismo estilo (barra de habilidades).
+static func panel_button(ci: CanvasItem, rect: Rect2, rad: float, col: Color, pressed: bool, alpha := 1.0) -> void:
+	var a := alpha
+	var rr := rect.grow(-1.0) if not pressed else Rect2(rect.position + Vector2(0, 2), rect.size)
+	_rrect(ci, Rect2(rect.position + Vector2(0, rect.size.y * 0.07), rect.size), rad, Color(0, 0, 0, 0.3 * a))
+	_rrect(ci, rr, rad, Color(col.darkened(0.62), 0.92 * a))
+	var base := col.darkened(0.25) if not pressed else col.lightened(0.15)
+	var inner := rr.grow(-maxf(2.0, rad * 0.22))
+	_rrect(ci, inner, rad * 0.8, Color(base.darkened(0.2), 0.92 * a))
+	_rrect(ci, Rect2(inner.position, Vector2(inner.size.x, inner.size.y * 0.55)), rad * 0.8, Color(base.lightened(0.25), 0.45 * a))
+	_rrect(ci, Rect2(inner.position + Vector2(inner.size.x * 0.1, inner.size.y * 0.08), Vector2(inner.size.x * 0.8, inner.size.y * 0.16)), rad * 0.5, Color(1, 1, 1, 0.16 * a))
+
+static func _rrect(ci: CanvasItem, r: Rect2, rad: float, col: Color) -> void:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = col
+	sb.set_corner_radius_all(int(maxf(rad, 1.0)))
+	sb.anti_aliasing = true
+	ci.draw_style_box(sb, r)
 
 ## Flecha curva (arco con punta). ccw = sentido antihorario en pantalla.
 static func _curved_arrow(ci: CanvasItem, c: Vector2, rad: float, a0: float, a1: float, col: Color, w: float) -> void:

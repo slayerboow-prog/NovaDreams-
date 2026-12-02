@@ -76,6 +76,7 @@ const PAD_LABELS := {0: "LATERAL", 1: "ADEL.+GIRO", 2: "ADELANTE", 3: "RUEDA AÉ
 	-1: "SACACORCHOS", -2: "ATRÁS", -3: "SACACORCHOS"}
 
 func _ready() -> void:
+	rebuild_moves()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
@@ -94,7 +95,7 @@ func _s() -> float:
 func _joy_idle() -> Vector2:
 	var s := _s()
 	if salto_pages_enabled():
-		return Vector2(_mirror(170.0 * s), size.y - 283.0 * s)
+		return _lay("joy", Vector2(_mirror(160.0 * s), size.y - 250.0 * s))
 	return Vector2(_mirror(JOY_R * s + 50.0 * s), size.y - JOY_R * s - 70.0 * s)
 
 func _mirror(x: float) -> float:
@@ -172,7 +173,53 @@ signal gesture_recognized(info: Dictionary)
 const FLIP_BTNS := [["BACK\nFLIP", -2, "back", 45.0], ["FRONT\nFLIP", 2, "front", 90.0], ["SIDE\nFLIP", 0, "side", 225.0],
 	["CHUTADA", "chutada", "chutada", 0.0], ["PALM\nFLIP", "palm", "palm", -45.0], ["WALL\nFLIP", "wall_flip", "wall_flip", -90.0],
 	["GAINER", "gainer", "gainer", 180.0], ["WEBSTER", "webster", "webster", 135.0]]
-const FLIP_R := 38.0
+const FLIP_R := 33.0
+## Botones de truco tal como están configurados (Settings.ui_flip): cada hueco conserva su sitio
+## (ángulo alrededor de SALTO) y lleva el movimiento elegido por el jugador
+var flip_btns: Array = FLIP_BTNS.duplicate(true)
+var skill_bar: Array = []
+
+## Id de movimiento de un botón de truco (front/back/side o el del truco).
+static func flip_move_id(b: Array) -> String:
+	var v = b[1]
+	if v is int:
+		return {2: "front", -2: "back", 0: "side"}[v]
+	return String(v)
+
+## Id de un movimiento de la barra.
+static func bar_move_id(b: Array) -> String:
+	return String(b[2]) if String(b[2]) != "" else String(b[1])
+
+## Aplica la configuración del jugador (qué movimiento en cada botón).
+func rebuild_moves() -> void:
+	flip_btns = []
+	for i in FLIP_BTNS.size():
+		var slot: Array = FLIP_BTNS[i].duplicate()
+		if i < Settings.ui_flip.size():
+			var want := String(Settings.ui_flip[i])
+			for m in FLIP_BTNS:
+				if flip_move_id(m) == want:
+					slot = [m[0], m[1], m[2], FLIP_BTNS[i][3]]
+		flip_btns.append(slot)
+	skill_bar = []
+	var used := {}
+	for want in Settings.ui_bar:
+		for m in SKILL_BAR:
+			if bar_move_id(m) == String(want) and not used.has(want):
+				skill_bar.append(m)
+				used[want] = true
+	for m in SKILL_BAR:
+		if not used.has(bar_move_id(m)):
+			skill_bar.append(m)
+
+## Posición elegida por el jugador en el editor (fracción de la pantalla) o la de serie.
+func _lay(id: String, def: Vector2) -> Vector2:
+	if not salto_pages_enabled():
+		return def
+	var l = Settings.ui_layout.get(id, null)
+	if l == null or size.x < 1.0:
+		return def
+	return Vector2(float(l[0]) * size.x, float(l[1]) * size.y)
 ## Nombre que aparece al hacer cada truco de las flechas.
 const ARROW_NAMES := {"front": "MORTAL ADELANTE", "back": "MORTAL ATRÁS", "side": "MORTAL LATERAL",
 	"full": "TWIST · PIRU (ATRÁS CON GIRO COMPLETO)", "double_back": "DOBLE MORTAL ATRÁS", "cork": "CORK",
@@ -181,10 +228,10 @@ const ARROW_NAMES := {"front": "MORTAL ADELANTE", "back": "MORTAL ATRÁS", "side
 
 func flip_button_center(i: int) -> Vector2:
 	var a := deg_to_rad(float(FLIP_BTNS[i][3]))
-	var v := Vector2(cos(a), -sin(a)) * _jump_radius() * 1.75
+	var v := Vector2(cos(a), -sin(a)) * _jump_radius() * 1.85
 	if Settings.left_handed:
 		v.x = -v.x
-	return _jump_center() + v
+	return _lay("flip_%d" % i, _jump_center() + v)
 
 ## Truco de la flecha más cercana a una dirección de pantalla (x derecha, y abajo).
 func arrow_index(screen_dir: Vector2) -> int:
@@ -208,7 +255,7 @@ static func arrow_id(i: int) -> String:
 ## Botón 1 PIE: abajo a la izquierda, en la esquina junto al joystick de movimiento.
 func one_foot_center() -> Vector2:
 	var s := _s()
-	return Vector2(_mirror(56.0 * s), size.y - 139.0 * s)
+	return _lay("unpie", Vector2(_mirror(46.0 * s), size.y - 118.0 * s))
 
 func flip_button_at(p: Vector2) -> int:
 	for i in FLIP_BTNS.size():
@@ -218,6 +265,15 @@ func flip_button_at(p: Vector2) -> int:
 
 func salto_pages_enabled() -> bool:
 	return Settings.trick_controls == 5
+
+## Joystick GIRO aparte. Con «GIRO dentro de SALTO» (por defecto) no hay joystick morado: en el
+## aire el propio SALTO se convierte en GIRO (arrastrar = tirabuzón, tocar = salto).
+func giro_separate() -> bool:
+	return not (salto_pages_enabled() and Settings.giro_in_salto)
+
+## SALTO hace ahora de GIRO (en el aire, con la opción activada).
+func salto_is_giro() -> bool:
+	return air_mode and not giro_separate()
 
 ## Botón pequeño para cambiar de página de SALTO (arriba a la izquierda de SALTO).
 func salto_swap_center() -> Vector2:
@@ -317,7 +373,7 @@ func _park_center(i: int) -> Vector2:
 	if salto_pages_enabled():
 		# Modo gestos: AGARRAR debajo de MULTI, en la columna derecha (VAULT va en la barra de abajo)
 		if i == 1:
-			return Vector2(_mirror(size.x - 57.0 * s), 210.0 * s)
+			return _lay("agarrar", Vector2(_mirror(size.x - 50.0 * s), 196.0 * s))
 		return Vector2(-100000.0, -100000.0)
 	var rc := _rot_center()
 	var r := PARK_R * s * 1.1
@@ -351,6 +407,8 @@ const SMALL_R := 62.0                 # VAULT, AGARRAR, RODAR
 
 func _jump_center() -> Vector2:
 	var s := _s()
+	if salto_pages_enabled():
+		return _lay("salto", _ring_center())
 	if ring_enabled():
 		return _ring_center()
 	if stick_enabled():
@@ -359,7 +417,7 @@ func _jump_center() -> Vector2:
 
 func _jump_radius() -> float:
 	if salto_pages_enabled():
-		return 78.0 * _s()
+		return 70.0 * _s()
 	if ring_enabled():
 		return RING_JUMP_R * _s()
 	return (STICK_JUMP_R if stick_enabled() else JUMP_R) * _s()
@@ -369,7 +427,9 @@ func _rot_center() -> Vector2:
 	if salto_pages_enabled():
 		# Modo gestos: el morado pegado al dorado, a su izquierda y algo más arriba
 		# Modo gestos: el morado junto al joystick de movimiento, a su derecha
-		return Vector2(_mirror(430.0 * s), size.y - 268.0 * s)
+		# Junto a SALTO, a la izquierda de la columna de botones morados
+		var dx := -315.0 if not Settings.left_handed else 315.0
+		return _lay("giro", _ring_center() + Vector2(dx, 0.0) * s)
 	if ring_enabled():
 		# Justo a la izquierda del arco de botones (sin invadir el joystick de movimiento)
 		var off := (RING_R + RING_BTN_R * 1.06 + 112.0 * 1.08 + 14.0) * s
@@ -384,7 +444,7 @@ func _rot_radius() -> float:
 	return (112.0 if ring_enabled() else ROT_R) * _s()
 
 ## Modo gestos: joystick morado compacto (solo tirabuzones).
-const GIRO_R := 74.0
+const GIRO_R := 66.0
 
 ## Recorrido del joystick derecho hasta la inclinación máxima (configurable con la sensibilidad).
 func _rot_travel() -> float:
@@ -607,6 +667,9 @@ func _flick_px() -> float:
 	return FLICK_PX * _s() / maxf(Settings.gesture_sensitivity, 0.2)
 
 func _on_touch(e: InputEventScreenTouch) -> void:
+	if edit_mode:
+		_edit_touch(e)
+		return
 	var p := e.position
 	if e.pressed:
 		var role := ""
@@ -617,10 +680,14 @@ func _on_touch(e: InputEventScreenTouch) -> void:
 		var tb := top_button_at(p)
 		var mb := menu_button_at(p)
 		var sb := skill_bar_at(p)
-		if mb >= 0:
+		if mb == MENU_TOGGLE:
+			role = "quick"
+			menu_open = not menu_open
+		elif mb >= 0:
 			role = "quick"
 			_flash["menu_i"] = mb
 			_flash["menu_t"] = 0.25
+			menu_open = false
 			quick_action.emit(String(MENU_BTNS[mb][2]))
 		elif not sb.is_empty():
 			role = "skillbar"
@@ -698,7 +765,7 @@ func _on_touch(e: InputEventScreenTouch) -> void:
 			_flash["onefoot"] = 0.3
 			_toast("1 PIE DESACTIVADO" if one_foot_on else "1 PIE ACTIVADO: mortales a un pie", Neon.CYAN, "gold")
 			one_foot_on = not one_foot_on            # se ve al momento (el juego lo confirma cada fotograma)
-		elif salto_pages_enabled() and flip_button_at(p) >= 0 and not (FLIP_BTNS[flip_button_at(p)][1] is int):
+		elif salto_pages_enabled() and flip_button_at(p) >= 0 and not (flip_btns[flip_button_at(p)][1] is int):
 			# Truco de un botón del anillo (chutada, webster, gainer, palm flip, wall flip): un toque = ese truco
 			role = "trickbtn"
 			info.sector = flip_button_at(p)
@@ -706,7 +773,7 @@ func _on_touch(e: InputEventScreenTouch) -> void:
 		elif salto_pages_enabled() and flip_button_at(p) >= 0:
 			# Botón de mortal (estilo Madness): carga · agrupa · abre
 			role = "flipbtn"
-			var fb: Array = FLIP_BTNS[flip_button_at(p)]
+			var fb: Array = flip_btns[flip_button_at(p)]
 			var fsec: int = fb[1]
 			if fsec == 0 and _joy_vec.x < -0.3:
 				fsec = 4                          # lateral hacia la izquierda si empujas a la izquierda
@@ -739,7 +806,7 @@ func _on_touch(e: InputEventScreenTouch) -> void:
 			role = "grab"
 			_pending.grab_pressed = true
 			_flash["grab"] = 0.15
-		elif salto_pages_enabled() and p.distance_to(_rot_center()) < hr.rot:
+		elif salto_pages_enabled() and giro_separate() and p.distance_to(_rot_center()) < hr.rot:
 			# Joystick morado: se dibujan círculos (cada vuelta = un tirabuzón) o una línea recta
 			role = "twist"
 			var lc := GestureRecognizer.LoopCounter.new(_rot_radius())
@@ -818,6 +885,9 @@ func _on_touch(e: InputEventScreenTouch) -> void:
 	queue_redraw()
 
 func _on_drag(e: InputEventScreenDrag) -> void:
+	if edit_mode:
+		_edit_drag(e)
+		return
 	var f: Dictionary = _fingers.get(e.index, {})
 	if f.is_empty():
 		return
@@ -845,7 +915,19 @@ func _on_drag(e: InputEventScreenDrag) -> void:
 			_joy_vec = joy_shape(Vector2(d.x, -d.y) / r)
 		"jump":
 			if salto_pages_enabled():
-				pass                                  # sin gestos: arrastrar el dedo no hace nada
+				# GIRO dentro de SALTO: en el aire, al deslizar el pulgar desde SALTO se convierte en
+				# el joystick de tirabuzón (centro donde se apoyó el dedo); un toque sigue siendo salto
+				if salto_is_giro() and e.position.distance_to(f.start) > 16.0 * _s():
+					f.role = "twist"
+					f["air_origin"] = f.start
+					var lc2 := GestureRecognizer.LoopCounter.new(_jump_radius())
+					lc2.feed(f.start)
+					f["lc"] = lc2
+					f["path"] = [f.start, e.position]
+					f["from_salto"] = true
+					var dv0: Vector2 = e.position - (f.start as Vector2)
+					_rot_vec = (Vector2(dv0.x, 0.0) / _rot_travel()).limit_length(1.0)
+					f["air_used"] = true
 			elif gestures_enabled():
 				_swipe(f, e.position)
 			elif ring_enabled():
@@ -1003,8 +1085,8 @@ func _salto_execute(res: Dictionary, f: Dictionary) -> void:
 			# (y el salto de precisión) están en sus botones, así que la línea no hace nada
 			var dv5 := sector_dir(sec)
 			var ai5 := arrow_index(Vector2(dv5.x, -dv5.y))
-			if ai5 >= 0 and String(FLIP_BTNS[ai5][0]) != "":
-				_toast("%s: usa su botón" % String(FLIP_BTNS[ai5][0]).replace("\n", " "), Color(1, 0.75, 0.4), "gold")
+			if ai5 >= 0 and String(flip_btns[ai5][0]) != "":
+				_toast("%s: usa su botón" % String(flip_btns[ai5][0]).replace("\n", " "), Color(1, 0.75, 0.4), "gold")
 			return
 		if id == "front" and float(res.get("len", 1.0)) < PRECISION_LEN and not air_mode and not f.get("committed", false):
 			_await_tap = {"t": _time, "res": res}     # ¿toque enseguida? = salto de precisión
@@ -1013,8 +1095,8 @@ func _salto_execute(res: Dictionary, f: Dictionary) -> void:
 		# básicos (front, back, side) no van en las flechas: solo en sus botones.
 		var dv := sector_dir(sec)
 		var ai := arrow_index(Vector2(dv.x, -dv.y))
-		if ai >= 0 and FLIP_BTNS[ai][1] is int:
-			_toast("%s: usa su botón" % String(FLIP_BTNS[ai][0]).replace("\n", " "), Color(1, 0.75, 0.4), "gold")
+		if ai >= 0 and flip_btns[ai][1] is int:
+			_toast("%s: usa su botón" % String(flip_btns[ai][0]).replace("\n", " "), Color(1, 0.75, 0.4), "gold")
 			return
 		_arrow_trick(ai)
 		return
@@ -1043,7 +1125,7 @@ func _salto_execute(res: Dictionary, f: Dictionary) -> void:
 func _arrow_trick(i: int) -> void:
 	if i < 0:
 		return
-	var id := arrow_id(i)
+	var id := flip_move_id(flip_btns[i])
 	if id == "":
 		_toast("Hueco libre: aquí irá un movimiento nuevo", Color(1, 0.75, 0.4), "gold")
 		return
@@ -1374,12 +1456,12 @@ func _draw_flip_buttons(font: Font, s: float) -> void:
 		var c := flip_button_center(i)
 		var r := FLIP_R * s
 		var hot: bool = held.has(i) or (_flash.has("flipbtn") and int(_flash.get("flipbtn_i", -1)) == i)
-		if String(FLIP_BTNS[i][0]) == "":
+		if String(flip_btns[i][0]) == "":
 			_draw_free_slot(font, s, c, r, Neon.GOLD, hot)
 			continue
 		Neon.button(self, c, r, Neon.GOLD, hot, 0.97)
-		Neon.trick_icon(self, String(FLIP_BTNS[i][2]), c + Vector2(0, -r * 0.3), r * 0.44, Color(1, 1, 1, 0.97))
-		var lines := String(FLIP_BTNS[i][0]).split("\n")
+		Neon.trick_icon(self, String(flip_btns[i][2]), c + Vector2(0, -r * 0.3), r * 0.44, Color(1, 1, 1, 0.97))
+		var lines := String(flip_btns[i][0]).split("\n")
 		var fs := 11.5 * s if lines.size() > 1 else 10.5 * s
 		for li in lines.size():
 			_label(font, c + Vector2(0, r * 0.22 + (float(li) - (lines.size() - 1) * 0.5 + (0.5 if lines.size() > 1 else 0.3)) * fs * 1.05), lines[li], fs, Color(1, 1, 1, 0.97))
@@ -1476,6 +1558,11 @@ func _process(dt: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
+	_draw_controls()
+	if edit_mode:
+		_draw_editor()
+
+func _draw_controls() -> void:
 	var a := Settings.control_opacity
 	var s := _s()
 	var white := Color(1, 1, 1, minf(a + 0.3, 1.0))
@@ -1631,14 +1718,24 @@ func _draw_ring(font: Font, s: float, a: float, white: Color, dark: Color, accen
 	# SALTO: aro dorado, corona y doble flecha
 	var jr := _jump_radius()
 	var jhot := jheld or _flash.has("jump")
-	for k in 3:
-		draw_arc(jc, jr * (1.1 + k * 0.07), 0, TAU, 64, Color(Neon.GOLD, 0.18 * (3 - k) * al), jr * 0.06, true)
-	Neon.button(self, jc, jr, Neon.BLUE, jhot, al)
-	draw_arc(jc, jr * 1.02, 0, TAU, 72, Color(Neon.GOLD, al), jr * 0.1, true)
+	var giro_now := salto_is_giro()
+	var twisting := false
+	for fd in _fingers.values():
+		if fd.role == "twist" and fd.get("from_salto", false):
+			twisting = true
+	Neon.button(self, jc, jr, Neon.PURPLE if giro_now else Neon.GOLD, jhot or twisting, al)
+	if giro_now:
+		# Flechas de giro a los lados (izquierda / derecha = sentido del tirabuzón)
+		Neon._curved_arrow(self, jc, jr * 0.78, PI * 0.72, PI * 1.28, Color(1, 1, 1, 0.85 * al), maxf(2.0, jr * 0.05))
+		Neon._curved_arrow(self, jc, jr * 0.78, PI * 0.28, -PI * 0.28, Color(1, 1, 1, 0.85 * al), maxf(2.0, jr * 0.05))
 	if not salto_pages_enabled():
 		Neon.icon(self, "crown", jc + Vector2(0, -jr * 1.12), jr * 0.26, Color(Neon.GOLD, al))
-	Neon.icon(self, "jump", jc + Vector2(0, -jr * 0.22), jr * 0.32, Color(1, 1, 1, al))
-	_label(font, jc + Vector2(0, jr * 0.36), "SALTO", 30 * s, Color(1, 1, 1, al))
+	if giro_now:
+		Neon.trick_icon(self, "twist", jc + Vector2(0, -jr * 0.22), jr * 0.32, Color(1, 1, 1, al))
+		_label(font, jc + Vector2(0, jr * 0.36), "GIRO", 30 * s, Color(1, 1, 1, al))
+	else:
+		Neon.icon(self, "jump", jc + Vector2(0, -jr * 0.22), jr * 0.32, Color(1, 1, 1, al))
+		_label(font, jc + Vector2(0, jr * 0.36), "SALTO", 30 * s, Color(1, 1, 1, al))
 	# Deslizar desde SALTO: ↑ mortal adelante · ← → lateral · ↓ atrás (marcas en el borde)
 	var js: int = int(_flash.get("jump_sec", 99))
 	for d in [[2, Vector2.UP], [0, Vector2.RIGHT], [4, Vector2.LEFT], [-2, Vector2.DOWN],
@@ -1696,14 +1793,30 @@ func _draw_salto_page(font: Font, s: float, al: float, jc: Vector2, jr: float) -
 ## Menú de arriba a la izquierda (modo gestos), botones redondos bajo los puntos: [rótulo, icono, acción]
 const MENU_BTNS := [["MOVIMIENTO", "run", "library"], ["TIENDA", "cart", "shop"], ["MISIONES", "trophy", "missions"],
 	["AJUSTES", "gear", "settings"], ["PARKOUR", "star", "parkour"]]
-const MENU_R := 35.0
+const MENU_R := 30.0
+## El menú va plegado en un solo botón (MENÚ); al tocarlo se despliega en fila a su lado
+var menu_open := false
+const MENU_TOGGLE := -2
+
+func menu_toggle_center() -> Vector2:
+	var s := _s()
+	return _lay("menu", Vector2(_mirror(46.0 * s), 118.0 * s))
 
 func menu_button_center(i: int) -> Vector2:
 	var s := _s()
-	return Vector2(_mirror((61.0 + 84.5 * float(i)) * s), 134.0 * s)
+	var t := menu_toggle_center()
+	var dir := 1.0 if not Settings.left_handed else -1.0
+	if t.x > size.x * 0.5:
+		dir = -dir
+	return t + Vector2(dir * (68.0 + 64.0 * float(i)) * s, 0.0)
 
+## Botón del menú bajo el dedo: MENU_TOGGLE (plegar/desplegar), índice de opción (desplegado) o -1.
 func menu_button_at(p: Vector2) -> int:
 	if not salto_pages_enabled():
+		return -1
+	if p.distance_to(menu_toggle_center()) < MENU_R * 1.1 * _s():
+		return MENU_TOGGLE
+	if not menu_open:
 		return -1
 	for i in MENU_BTNS.size():
 		if p.distance_to(menu_button_center(i)) < MENU_R * 1.1 * _s():
@@ -1711,14 +1824,26 @@ func menu_button_at(p: Vector2) -> int:
 	return -1
 
 func _draw_menu_row(font: Font, s: float) -> void:
-	var cols: Array[Color] = [Neon.ORANGE, Neon.GREEN, Neon.CYAN, Neon.PURPLE, Neon.BLUE]
+	var r := MENU_R * s
+	var tc := menu_toggle_center()
+	Neon.button(self, tc, r, Neon.PURPLE, menu_open, 0.97)
+	# Icono de menú (tres rayas) o aspa si está abierto
+	if menu_open:
+		draw_line(tc + Vector2(-0.3, -0.42) * r, tc + Vector2(0.3, 0.18) * r, Color.WHITE, 3.0 * s, true)
+		draw_line(tc + Vector2(0.3, -0.42) * r, tc + Vector2(-0.3, 0.18) * r, Color.WHITE, 3.0 * s, true)
+	else:
+		for k in 3:
+			var y := (-0.42 + 0.22 * k) * r
+			draw_line(tc + Vector2(-0.34 * r, y), tc + Vector2(0.34 * r, y), Color.WHITE, 3.0 * s, true)
+	_label(font, tc + Vector2(0, r * 0.55), "MENÚ", 10.5 * s, Color(1, 1, 1, 0.97))
+	if not menu_open:
+		return
 	for i in MENU_BTNS.size():
 		var c := menu_button_center(i)
-		var r := MENU_R * s
 		var hot: bool = _flash.has("menu_t") and int(_flash.get("menu_i", -1)) == i
-		Neon.button(self, c, r, cols[i], hot, 0.97)
+		Neon.button(self, c, r, Neon.PURPLE, hot, 0.97)
 		Neon.trick_icon(self, String(MENU_BTNS[i][1]), c + Vector2(0, -r * 0.2), r * 0.38, Color(1, 1, 1, 0.97))
-		_label(font, c + Vector2(0, r * 0.55), String(MENU_BTNS[i][0]), (10.0 if String(MENU_BTNS[i][0]).length() > 8 else 11.5) * s, Color(1, 1, 1, 0.97))
+		_label(font, c + Vector2(0, r * 0.55), String(MENU_BTNS[i][0]), (9.0 if String(MENU_BTNS[i][0]).length() > 8 else 10.5) * s, Color(1, 1, 1, 0.97))
 
 ## Barra de habilidades (modo gestos): abajo, a lo ancho y centrada, con ‹ › para pasar de página.
 ## Cada botón es UN movimiento: [rótulo, tipo, valor, icono]
@@ -1732,61 +1857,63 @@ const SKILL_BAR := [["DIVE", "pattern", "dive", "dive"], ["DIVE ROLL", "roll", "
 	["RUEDA", "skill", "cartwheel", "cartwheel"],
 	["THIEF", "pattern", "thief", "vault"], ["TURN VAULT", "pattern", "turn", "vault"],
 	["REVERSO", "pattern", "reverse", "speed"]]
-const SKILL_W := 96.0
-const SKILL_H := 74.0
-const SKILL_ARROW := 44.0
+const SKILL_W := 80.0
+const SKILL_H := 60.0
+const SKILL_ARROW := 36.0
 var skill_page := 0
 
-## Botones visibles a la vez (los que quepan a lo ancho, como mucho 8).
+## Botones de habilidad (modo gestos): redondos y morados, alrededor de los trucos dorados: una
+## fila de 5 debajo y una columna de 3 a su lado (hacia el centro de la pantalla). Un botón
+## pequeño en la esquina pasa de página. Cada uno se puede mover en el editor.
+const SKILL_R := 30.0
+const SKILL_ROW := 5
+
 func skill_bar_count() -> int:
-	var s := _s()
-	var room := size.x - 2.0 * 112.0 * s - 2.0 * (SKILL_ARROW + 10.0) * s
-	return clampi(int((room + 8.0 * s) / ((SKILL_W + 8.0) * s)), 1, 8)
+	return 8
 
 func skill_pages() -> int:
-	return int(ceil(float(SKILL_BAR.size()) / float(skill_bar_count())))
-
-func _skill_y() -> float:
-	return size.y - 72.0 * _s()
+	return int(ceil(float(skill_bar.size()) / float(skill_bar_count())))
 
 func skill_chip_center(k: int) -> Vector2:
 	var s := _s()
-	var n := skill_bar_count()
-	var w := float(n) * (SKILL_W + 8.0) * s - 8.0 * s
-	return Vector2(size.x * 0.5 - w * 0.5 + (SKILL_W * 0.5 + float(k) * (SKILL_W + 8.0)) * s, _skill_y())
+	var sc := _ring_center()
+	var side := -1.0 if not Settings.left_handed else 1.0
+	var def: Vector2
+	if k < SKILL_ROW:
+		def = sc + Vector2(float(k - 2) * 68.0, 205.0) * s
+	else:
+		def = sc + Vector2(side * 205.0, float(k - SKILL_ROW - 1) * 68.0) * s
+	return _lay("skill_%d" % k, def)
 
-## Flechas de la barra: -1 = ‹ (página anterior), +1 = › (siguiente).
-func skill_arrow_center(d: int) -> Vector2:
+## Botón de página de los botones morados (en la esquina entre la fila y la columna).
+func skill_arrow_center(_d := 1) -> Vector2:
 	var s := _s()
-	var off := (SKILL_W * 0.5 + 10.0 + SKILL_ARROW * 0.5) * s
-	if d < 0:
-		return Vector2(skill_chip_center(0).x - off, _skill_y())
-	return Vector2(skill_chip_center(skill_bar_count() - 1).x + off, _skill_y())
+	var side := -1.0 if not Settings.left_handed else 1.0
+	return _lay("skill_page", _ring_center() + Vector2(side * 205.0, 205.0) * s)
+
+const SKILL_PAGE_R := 24.0
 
 ## Índice en SKILL_BAR del hueco visible k (-1 si está vacío en la última página).
 func skill_index(k: int) -> int:
 	var i := skill_page * skill_bar_count() + k
-	return i if i < SKILL_BAR.size() else -1
+	return i if i < skill_bar.size() else -1
 
-## Qué hay bajo el dedo: {"chip": índice en SKILL_BAR} o {"arrow": ±1}; {} si nada.
+## Qué hay bajo el dedo: {"chip": índice en la lista} o {"arrow": 1} (página); {} si nada.
 func skill_bar_at(p: Vector2) -> Dictionary:
 	if not salto_pages_enabled():
 		return {}
 	var s := _s()
-	if absf(p.y - _skill_y()) > (SKILL_H * 0.5 + 6.0) * s:
-		return {}
-	for d in [-1, 1]:
-		if absf(p.x - skill_arrow_center(d).x) < (SKILL_ARROW * 0.5 + 5.0) * s:
-			return {"arrow": d}
+	if p.distance_to(skill_arrow_center()) < SKILL_PAGE_R * 1.15 * s:
+		return {"arrow": 1}
 	for k in skill_bar_count():
-		if absf(p.x - skill_chip_center(k).x) < (SKILL_W * 0.5 + 4.0) * s:
+		if p.distance_to(skill_chip_center(k)) < SKILL_R * 1.1 * s:
 			var i := skill_index(k)
 			return {"chip": i} if i >= 0 else {}
 	return {}
 
 ## Botón de la barra pulsado: un solo movimiento (los de parkour solo si el entorno lo permite).
 func _skill_bar_press(i: int) -> void:
-	var b: Array = SKILL_BAR[i]
+	var b: Array = skill_bar[i]
 	var nm := String(b[0])
 	var bad := Color(1, 0.45, 0.4)
 	_flash["skillbar_i"] = i
@@ -1867,45 +1994,23 @@ func _draw_skill_bar(font: Font, s: float) -> void:
 	for fd in _fingers.values():
 		if fd.role == "skillbar":
 			held = int(fd.sector)
-	var w := SKILL_W * s
-	var h := SKILL_H * s
-	# Panel morado con halo, de flecha a flecha
-	var l := skill_arrow_center(-1).x - SKILL_ARROW * 0.5 * s - 6.0 * s
-	var r := skill_arrow_center(1).x + SKILL_ARROW * 0.5 * s + 6.0 * s
-	var panel := Rect2(Vector2(l, _skill_y() - h * 0.5 - 9.0 * s), Vector2(r - l, h + 18.0 * s))
-	for k in 3:
-		_round_rect(panel.grow(float(k + 1) * 3.0 * s), 16.0 * s, Color(Neon.PURPLE, 0.12 * float(3 - k)), false, 3.0 * s)
-	_round_rect(panel, 16.0 * s, Color(0.1, 0.04, 0.2, 0.82))
-	_round_rect(panel, 16.0 * s, Color(Neon.PURPLE, 0.95), false, 2.5 * s)
+	var r := SKILL_R * s
 	for k in skill_bar_count():
 		var i := skill_index(k)
 		var c := skill_chip_center(k)
-		var rect := Rect2(c - Vector2(w, h) * 0.5, Vector2(w, h))
 		if i < 0:
-			_round_rect(rect, 10.0 * s, Color(0.16, 0.08, 0.3, 0.4))
 			continue
-		var b: Array = SKILL_BAR[i]
+		var b: Array = skill_bar[i]
 		var hot: bool = held == i or (_flash.has("skillbar_t") and int(_flash.get("skillbar_i", -1)) == i)
-		if String(b[1]) == "free":
-			_round_rect(rect, 10.0 * s, Color(0.2, 0.09, 0.38, 0.6 if not hot else 0.85))
-			_round_rect(rect, 10.0 * s, Color(Neon.PURPLE.lightened(0.25), 0.45), false, 2.0 * s)
-			_draw_plus(c + Vector2(0, -h * 0.12), h * 0.16, Color(1, 1, 1, 0.45), s)
-			_label(font, c + Vector2(0, h * 0.3), "LIBRE", 11.0 * s, Color(1, 1, 1, 0.5))
-			continue
-		_round_rect(rect, 10.0 * s, Color(0.55, 0.25, 0.95, 0.75) if hot else Color(0.2, 0.09, 0.38, 0.95))
-		_round_rect(Rect2(rect.position + Vector2(3, 3) * s, Vector2(w - 6.0 * s, h * 0.45)), 8.0 * s, Color(1, 1, 1, 0.06))
-		_round_rect(rect, 10.0 * s, Color(Neon.PURPLE.lightened(0.25), 1.0 if hot else 0.85), false, (3.0 if hot else 2.0) * s)
-		Neon.trick_icon(self, String(b[3]), c + Vector2(0, -h * 0.12), h * 0.29, Color(1, 1, 1, 0.97))
-		_label(font, c + Vector2(0, h * 0.3), String(b[0]), (12.5 if String(b[0]).length() <= 9 else 11.0) * s, Color(1, 1, 1, 0.97))
-	for d in [-1, 1]:
-		var c := skill_arrow_center(d)
-		var hot: bool = _flash.has("skill_arrow_t") and int(_flash.get("skill_arrow", 0)) == d
-		var dv := Vector2(float(d), 0.0)
-		var col := Color(Neon.PURPLE.lightened(0.45), 1.0) if hot else Color(Neon.PURPLE.lightened(0.2), 0.95)
-		Neon._chevron(self, c - dv * 6.0 * s, 22.0 * s, dv, col, 9.0 * s)
-		Neon._chevron(self, c + dv * 8.0 * s, 16.0 * s, dv, Color(col, 0.6), 5.0 * s)
-	if skill_pages() > 1:
-		_label(font, Vector2(size.x * 0.5, panel.position.y - 10.0 * s), "%d/%d" % [skill_page + 1, skill_pages()], 11.0 * s, Color(Neon.PURPLE.lightened(0.4), 0.9))
+		Neon.button(self, c, r, Neon.PURPLE, hot, 0.97)
+		Neon.trick_icon(self, String(b[3]), c + Vector2(0, -r * 0.24), r * 0.4, Color(1, 1, 1, 0.97))
+		var nm := String(b[0])
+		_label(font, c + Vector2(0, r * 0.5), nm, (9.0 if nm.length() > 8 else 10.0) * s, Color(1, 1, 1, 0.97))
+	var pc := skill_arrow_center()
+	var phot: bool = _flash.has("skill_arrow_t")
+	Neon.button(self, pc, SKILL_PAGE_R * s, Neon.PURPLE.darkened(0.2), phot, 0.95)
+	Neon._chevron(self, pc + Vector2(0, -4.0 * s), 9.0 * s, Vector2.RIGHT, Color.WHITE, 3.0 * s)
+	_label(font, pc + Vector2(0, SKILL_PAGE_R * 0.55 * s), "%d/%d" % [skill_page + 1, skill_pages()], 9.0 * s, Color(1, 1, 1, 0.9))
 
 ## Accesos rápidos (botonera): columna a la izquierda si cabe sobre el joystick; si no, fila arriba.
 const QUICK := [["MOVIMIENTOS", "list", "library"], ["PRÁCTICA", "hand", "training"], ["TUTORIAL", "star", "tutorial"], ["AJUSTES", "gear", "settings"], ["REAPARECER", "respawn", "respawn"]]
@@ -1930,13 +2035,13 @@ func quick_center(i: int) -> Vector2:
 
 func top_button_center(i: int) -> Vector2:
 	var s := _s()
-	return Vector2(_mirror(size.x - 145.0 * s - float(i) * 90.0 * s), 52.0 * s)
+	return _lay("top_%d" % i, Vector2(_mirror(size.x - 135.0 * s - float(i) * 78.0 * s), 46.0 * s))
 
-const TOP_R := 37.0
+const TOP_R := 32.0
 
 ## MULTI: columna derecha, debajo de la pausa.
 func multi_center() -> Vector2:
-	return Vector2(_mirror(size.x - 57.0 * _s()), 124.0 * _s())
+	return _lay("multi", Vector2(_mirror(size.x - 50.0 * _s()), 118.0 * _s()))
 
 ## -1 si no hay botón; TOP_BTNS.size() = MULTI.
 func top_button_at(p: Vector2) -> int:
@@ -1945,7 +2050,7 @@ func top_button_at(p: Vector2) -> int:
 	for i in TOP_BTNS.size():
 		if p.distance_to(top_button_center(i)) < TOP_R * 1.05 * _s():
 			return i
-	if p.distance_to(multi_center()) < 35.0 * 1.08 * _s():
+	if p.distance_to(multi_center()) < 31.0 * 1.08 * _s():
 		return TOP_BTNS.size()
 	return -1
 
@@ -1978,18 +2083,15 @@ func _draw_quick(font: Font, s: float, a: float) -> void:
 
 ## Joystick de movimiento en estilo neón (con las cuatro flechas).
 func _draw_neon_joy(font: Font, s: float, a: float, base: Vector2, active: bool) -> void:
-	var jr := JOY_R * s
+	var jr := JOY_R * s * (0.85 if salto_pages_enabled() else 1.0)
 	var al := clampf(a + 0.35, 0.5, 1.0)
-	for k in 3:
-		draw_arc(base, jr * (1.04 + k * 0.05), 0, TAU, 64, Color(Neon.BLUE, 0.16 * (3 - k) * al), jr * 0.05, true)
-	draw_circle(base, jr, Color(Neon.NAVY, 0.7 * al))
-	draw_arc(base, jr, 0, TAU, 64, Color(Neon.BLUE, al), jr * 0.05, true)
-	draw_arc(base, jr * 0.72, 0, TAU, 48, Color(Neon.BLUE, 0.35 * al), jr * 0.02, true)
+	draw_circle(base, jr, Color(0.03, 0.05, 0.12, 0.5 * al))
+	draw_arc(base, jr, 0, TAU, 64, Color(Neon.BLUE.darkened(0.55), 0.9 * al), maxf(2.0, jr * 0.07), true)
+	draw_arc(base, jr * 0.97, 0, TAU, 64, Color(Neon.BLUE, 0.9 * al), maxf(1.5, jr * 0.03), true)
 	for d in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 		Neon._chevron(self, base + d * jr * 0.8, jr * 0.12, d, Color(1, 1, 1, 0.8 * al), jr * 0.04)
 	var knob := base + Vector2(_joy_vec.x, -_joy_vec.y) * jr * 0.8
-	draw_circle(knob, 46.0 * s, Color(0.75, 0.8, 0.9, (0.95 if active else 0.7) * al))
-	draw_circle(knob + Vector2(-8, -10) * s, 30.0 * s, Color(1, 1, 1, 0.25 * al))
+	Neon.button(self, knob, 44.0 * s, Neon.BLUE, active, (0.95 if active else 0.85) * al)
 	if _joy_vec.length() > 0.93:
 		_label(font, base + Vector2(0, -jr - 26 * s), "SPRINT", 26 * s, Color(Neon.CYAN, al))
 
@@ -2040,6 +2142,8 @@ func _draw_wheel(font: Font, s: float, a: float, white: Color, dark: Color, acce
 
 ## Joystick derecho de rotación: base con las 8 direcciones rotuladas y mando analógico.
 func _draw_rot_stick(font: Font, s: float, a: float, white: Color, dark: Color, accent: Color) -> void:
+	if salto_pages_enabled() and not giro_separate():
+		return                                       # GIRO va dentro de SALTO
 	var rc := _rot_center()
 	var rr := _rot_radius()
 	var finger := {}
@@ -2052,9 +2156,8 @@ func _draw_rot_stick(font: Font, s: float, a: float, white: Color, dark: Color, 
 	var neon := ring_enabled()
 	var al := clampf(a + 0.35, 0.5, 1.0)
 	if neon:
-		for k in 3:
-			draw_arc(base, rr * (1.04 + k * 0.05), 0, TAU, 64, Color(Neon.PURPLE, 0.16 * (3 - k) * al), rr * 0.05, true)
-		draw_circle(base, rr, Color(Neon.NAVY, 0.7 * al))
+		draw_circle(base, rr, Color(0.06, 0.03, 0.12, 0.5 * al))
+		draw_arc(base, rr, 0, TAU, 64, Color(Neon.PURPLE.darkened(0.55), 0.9 * al), maxf(2.0, rr * 0.07), true)
 	else:
 		draw_circle(base, rr, Color(dark, dark.a * 0.85))
 	# Joystick GIRO: mitades izquierda / derecha = sentido del tirabuzón (analógico).
@@ -2092,7 +2195,7 @@ func _draw_rot_stick(font: Font, s: float, a: float, white: Color, dark: Color, 
 		_label(font, base + Vector2(0, -rr * 0.82), "¼ · ½ · 1", 14 * s, Color(1, 1, 1, white.a * 0.8))
 	if not ring_enabled():
 		_label(font, base + Vector2(0, rr + 18 * s), "suelo: soltar · mantener · arco", 13 * s, Color(1, 1, 1, white.a * 0.75))
-	draw_arc(base, rr, 0, TAU, 64, Color(Neon.PURPLE, al) if neon else Color(white, white.a * 0.8), (rr * 0.05) if neon else 3.0 * s, true)
+	draw_arc(base, rr, 0, TAU, 64, Color(Color(1, 1, 1).lerp(Neon.PURPLE, 0.35), 0.6 * al) if neon else Color(white, white.a * 0.8), maxf(1.5, rr * 0.035) if neon else 3.0 * s, true)
 	# Mando (modo gestos: sigue al dedo dentro del joystick)
 	var knob := base + Vector2(_rot_vec.x, -_rot_vec.y) * _rot_travel()
 	if not finger.is_empty() and finger.role == "twist":
@@ -2174,3 +2277,203 @@ func _label(font: Font, center: Vector2, text: String, fsize: float, color: Colo
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1, fs).x
 	draw_string_outline(font, center + Vector2(-w * 0.5, fs * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(2, int(fs * 0.18)), Color(0, 0, 0, color.a * 0.55))
 	draw_string(font, center + Vector2(-w * 0.5, fs * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, color)
+
+
+# ---------------------------------------------------------------- editor de controles
+
+## EDITOR DE CONTROLES (modo gestos): arrastrar cualquier botón o joystick lo mueve; tocar un
+## botón de truco o un hueco de la barra abre la lista para elegir qué movimiento lleva (se
+## intercambia con el botón que lo tenía, así ningún movimiento se pierde). TAMAÑO − / + cambia
+## el tamaño de todos, RESTABLECER vuelve al diseño de serie y LISTO guarda.
+var edit_mode := false
+var _edit_pick := {}                      # lista abierta: {"kind": "flip"/"bar", "slot": i}
+signal edit_finished
+const EDIT_BTNS := [["LISTO", "done"], ["TAMAÑO −", "smaller"], ["TAMAÑO +", "bigger"], ["RESTABLECER", "reset"]]
+
+func start_edit() -> void:
+	edit_mode = true
+	menu_open = false
+	_fingers.clear()
+	_joy_vec = Vector2.ZERO
+	_rot_vec = Vector2.ZERO
+	_edit_pick = {}
+	queue_redraw()
+
+func end_edit() -> void:
+	edit_mode = false
+	_edit_pick = {}
+	_fingers.clear()
+	Settings.save_settings()
+	edit_finished.emit()
+	queue_redraw()
+
+## Elementos que se pueden mover: [id, centro, radio de toque]
+func edit_items() -> Array:
+	var s := _s()
+	var it := []
+	for i in FLIP_BTNS.size():
+		it.append(["flip_%d" % i, flip_button_center(i), FLIP_R * s])
+	if giro_separate():
+		it.append(["giro", _rot_center(), _rot_radius()])
+	it.append_array([["salto", _jump_center(), _jump_radius()],
+		["joy", _joy_idle(), JOY_R * s * 0.85], ["agarrar", _park_center(1), PARK_R * s],
+		["multi", multi_center(), 31.0 * s], ["unpie", one_foot_center(), FLIP_R * s], ["menu", menu_toggle_center(), MENU_R * s]])
+	for i in TOP_BTNS.size():
+		it.append(["top_%d" % i, top_button_center(i), TOP_R * s])
+	for k in skill_bar_count():
+		it.append(["skill_%d" % k, skill_chip_center(k), SKILL_R * s])
+	it.append(["skill_page", skill_arrow_center(), SKILL_PAGE_R * s])
+	return it
+
+func edit_button_rect(i: int) -> Rect2:
+	var s := _s()
+	var w := 150.0 * s
+	var h := 46.0 * s
+	var total := float(EDIT_BTNS.size()) * w + float(EDIT_BTNS.size() - 1) * 12.0 * s
+	return Rect2(Vector2(size.x * 0.5 - total * 0.5 + float(i) * (w + 12.0 * s), 70.0 * s), Vector2(w, h))
+
+## Opciones de la lista abierta: [rótulo, id]
+func edit_pick_options() -> Array:
+	var out := []
+	if _edit_pick.get("kind", "") == "flip":
+		for m in FLIP_BTNS:
+			out.append([String(m[0]).replace("\n", " "), flip_move_id(m)])
+	elif _edit_pick.get("kind", "") == "bar":
+		for m in SKILL_BAR:
+			out.append([String(m[0]), bar_move_id(m)])
+	return out
+
+func edit_pick_rect(k: int) -> Rect2:
+	var s := _s()
+	var cols := 4
+	var w := 190.0 * s
+	var h := 50.0 * s
+	var n := edit_pick_options().size()
+	var rows := int(ceil(float(n) / float(cols)))
+	var total := Vector2(float(cols) * w + float(cols - 1) * 10.0 * s, float(rows) * h + float(rows - 1) * 10.0 * s)
+	var o := size * 0.5 - total * 0.5 + Vector2(0, 20.0 * s)
+	return Rect2(o + Vector2(float(k % cols) * (w + 10.0 * s), float(k / cols) * (h + 10.0 * s)), Vector2(w, h))
+
+## Asigna el movimiento `id` al hueco abierto (intercambiándolo con el botón que lo tenía).
+func edit_assign(id: String) -> void:
+	var kind := String(_edit_pick.get("kind", ""))
+	var slot := int(_edit_pick.get("slot", -1))
+	if kind == "flip":
+		var cur := []
+		for b in flip_btns:
+			cur.append(flip_move_id(b))
+		var j := cur.find(id)
+		if slot >= 0 and j >= 0:
+			var t = cur[slot]; cur[slot] = cur[j]; cur[j] = t
+		Settings.ui_flip = cur
+	elif kind == "bar":
+		var curb := []
+		for b in skill_bar:
+			curb.append(bar_move_id(b))
+		var jb := curb.find(id)
+		if slot >= 0 and jb >= 0:
+			var tb = curb[slot]; curb[slot] = curb[jb]; curb[jb] = tb
+		Settings.ui_bar = curb
+	rebuild_moves()
+	_edit_pick = {}
+	queue_redraw()
+
+func _edit_touch(e: InputEventScreenTouch) -> void:
+	var p := e.position
+	if e.pressed:
+		if not _edit_pick.is_empty():
+			var opts := edit_pick_options()
+			for k in opts.size():
+				if edit_pick_rect(k).has_point(p):
+					edit_assign(String(opts[k][1]))
+					return
+			_edit_pick = {}
+			queue_redraw()
+			return
+		for i in EDIT_BTNS.size():
+			if edit_button_rect(i).has_point(p):
+				match String(EDIT_BTNS[i][1]):
+					"done": end_edit()
+					"smaller": Settings.control_scale = clampf(Settings.control_scale - 0.05, 0.6, 1.5)
+					"bigger": Settings.control_scale = clampf(Settings.control_scale + 0.05, 0.6, 1.5)
+					"reset":
+						Settings.ui_layout = {}
+						Settings.ui_flip = []
+						Settings.ui_bar = []
+						Settings.control_scale = 1.0
+						rebuild_moves()
+				queue_redraw()
+				return
+		var hit := {}
+		for it in edit_items():
+			if p.distance_to(it[1]) < float(it[2]) * 1.1:
+				hit = {"id": it[0], "c": it[1]}
+				break
+		if hit.is_empty():
+			return
+		_fingers[e.index] = {"role": "edit", "id": hit.id, "off": (hit.c as Vector2) - p, "start": p, "moved": false,
+			"chip": hit.get("chip", -1)}
+	else:
+		var f: Dictionary = _fingers.get(e.index, {})
+		_fingers.erase(e.index)
+		if f.is_empty() or f.get("moved", false):
+			queue_redraw()
+			return
+		var id := String(f.id)
+		if id.begins_with("flip_"):
+			_edit_pick = {"kind": "flip", "slot": int(id.substr(5))}
+		elif id.begins_with("skill_") and id != "skill_page":
+			var si := skill_index(int(id.substr(6)))
+			if si >= 0:
+				_edit_pick = {"kind": "bar", "slot": si}
+		elif id == "skill_page":
+			skill_page = posmod(skill_page + 1, skill_pages())
+		queue_redraw()
+
+func _edit_drag(e: InputEventScreenDrag) -> void:
+	var f: Dictionary = _fingers.get(e.index, {})
+	if f.is_empty() or f.get("role", "") != "edit":
+		return
+	if e.position.distance_to(f.start) > 12.0 * _s():
+		f.moved = true
+	if not f.moved:
+		return
+	var c: Vector2 = e.position + (f.off as Vector2)
+	var m := 30.0 * _s()
+	c = Vector2(clampf(c.x, m, size.x - m), clampf(c.y, m, size.y - m))
+	Settings.ui_layout[String(f.id)] = [c.x / size.x, c.y / size.y]
+	queue_redraw()
+
+func _draw_editor() -> void:
+	var s := _s()
+	var font := get_theme_default_font()
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.28))
+	_label(font, Vector2(size.x * 0.5, 38.0 * s), "EDITAR CONTROLES · arrastra para mover · toca un truco o la barra para cambiar su movimiento", 15.0 * s, Color(1, 1, 1, 0.95))
+	for it in edit_items():
+		var c: Vector2 = it[1]
+		var r: float = it[2]
+		for k in 16:
+			var a0 := TAU * float(k) / 16.0
+			draw_arc(c, r * 1.12, a0, a0 + TAU / 32.0, 4, Color(1, 1, 1, 0.9), 2.0 * s, true)
+	for i in EDIT_BTNS.size():
+		var r := edit_button_rect(i)
+		Neon.panel_button(self, r, 12.0 * s, Neon.GREEN if i == 0 else Neon.PURPLE, false, 0.97)
+		_label(font, r.get_center() + Vector2(0, 5.0 * s), String(EDIT_BTNS[i][0]), 15.0 * s, Color.WHITE)
+	if _edit_pick.is_empty():
+		return
+	var opts := edit_pick_options()
+	var r0 := edit_pick_rect(0)
+	var r1 := edit_pick_rect(opts.size() - 1)
+	var panel := Rect2(r0.position, Vector2(edit_pick_rect(mini(3, opts.size() - 1)).end.x - r0.position.x, r1.end.y - r0.position.y)).grow(16.0 * s)
+	_round_rect(panel, 16.0 * s, Color(0.05, 0.05, 0.1, 0.92))
+	_label(font, Vector2(panel.get_center().x, panel.position.y - 12.0 * s), "Elige el movimiento para este botón", 16.0 * s, Color.WHITE)
+	var cur_id := ""
+	var slot := int(_edit_pick.get("slot", -1))
+	if _edit_pick.kind == "flip" and slot >= 0:
+		cur_id = flip_move_id(flip_btns[slot])
+	elif _edit_pick.kind == "bar" and slot >= 0 and slot < skill_bar.size():
+		cur_id = bar_move_id(skill_bar[slot])
+	for k in opts.size():
+		var r := edit_pick_rect(k)
+		Neon.panel_button(self, r, 10.0 * s, Neon.GOLD if String(opts[k][1]) == cur_id else Neon.PURPLE, false, 0.97)
+		_label(font, r.get_center() + Vector2(0, 5.0 * s), String(opts[k][0]), 14.0 * s, Color.WHITE)

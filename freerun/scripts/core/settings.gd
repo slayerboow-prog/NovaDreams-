@@ -9,6 +9,12 @@ const PATH := "user://settings.cfg"
 var camera_sensitivity := 1.0
 var gesture_sensitivity := 1.0
 var control_scale := 1.0
+## Editor de controles (modo gestos): posición de cada botón (fracción de pantalla) y qué
+## movimiento lleva cada botón de truco (8 alrededor de SALTO) y cada hueco de la barra
+var ui_layout := {}
+var giro_in_salto := true          # en el aire SALTO se convierte en GIRO (sin joystick morado aparte)
+var ui_flip: Array = []
+var ui_bar: Array = []
 var camera_distance := 1.0       # 0,75 cerca … 1,4 lejos
 var camera_height := 1.0         # 0,7 baja … 1,5 alta (más cenital)
 ## Cámara: 0 híbrida (sigue al atleta, respeta lo que muevas), 1 manual, 2 automática
@@ -72,7 +78,7 @@ func save_settings() -> void:
 	changed.emit()
 
 func _keys() -> Array:
-	return ["camera_sensitivity", "gesture_sensitivity", "control_scale", "camera_distance", "camera_height", "camera_mode", "control_opacity",
+	return ["ui_layout", "ui_flip", "ui_bar", "giro_in_salto", "camera_sensitivity", "gesture_sensitivity", "control_scale", "camera_distance", "camera_height", "camera_mode", "control_opacity",
 		"left_handed", "force_touch_ui", "invert_camera_y", "camera_framing", "trick_controls", "controls_version", "rotation_assist", "graphics_preset", "show_fps", "backflip_style", "slow_motion", "twist_slowmo",
 		"twist_sensitivity", "twist_max_speed", "twist_accel", "twist_decel", "twist_assist"]
 
