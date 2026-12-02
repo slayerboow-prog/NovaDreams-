@@ -24,6 +24,7 @@ const SPOT := Vector3(0, 0.1, 27)
 func _ready() -> void:
 	Settings.slow_motion = false
 	Settings.twist_slowmo = false
+	Settings.giro_in_salto = false         # estas pruebas usan el joystick GIRO aparte
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--capture="):
 			capture_dir = a.substr(10)
