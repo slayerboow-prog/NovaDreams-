@@ -62,6 +62,11 @@ var wall_cooldown := 0.0
 var last_wall_normal := Vector3.ZERO
 var air_kind := "fall"
 var takeoff_y := 0.0
+## Trucos del entorno (sin botón): equilibrio sobre apoyos estrechos (muretes, barandillas)
+var balance_w := 0.0                    # 0..1: brazos en cruz del rig
+var balance_t := 0.0
+var balance_dist := 0.0
+var balance_done := false
 var takeoff_pos := Vector3.ZERO        # punto de despegue (distancia del Dive Kong)
 var peak_y := 0.0
 var prev_velocity := Vector3.ZERO
@@ -247,6 +252,9 @@ func set_spawn(xform: Transform3D, dir: Vector3) -> void:
 func respawn() -> void:
 	global_transform = spawn_transform
 	velocity = Vector3.ZERO
+	balance_dist = 0.0
+	balance_done = false
+	balance_w = 0.0
 	facing = spawn_facing
 	tricks.reset()
 	stun = 0.0
@@ -430,6 +438,7 @@ func _physics_process(dt: float) -> void:
 		State.SWIM: _state_swim(dt)
 		State.SKILL: _state_skill(dt)
 	_cap_jump()
+	_tick_balance(dt)
 	_update_context_hint()
 	if tricks.active and not _trick_was_active and state == State.AIR:
 		if air_kind in ["run", "stand"] and not buoy_air and not buoy_aimed and tricks.air_time < 0.4:
@@ -1449,15 +1458,79 @@ func _land() -> void:
 			if on_target or narrow:
 				prec = true                   # cae en el borde: clava la recepción
 		elif air_kind in ["run", "stand", "wall", "ledge", "vault", "precision"] and tricks.air_time >= 0.0 and narrow:
-			_emit_move("Precision Jump", qmult, {})
+			_emit_move("Rail Precision" if _on_rail() else "Precision Jump", qmult, {})
 		elif prec and air_kind in ["run", "stand", "precision"] and not trick.size():
-			_emit_move("Precision Jump", qmult, {})
+			_emit_move("Rail Precision" if _on_rail() else "Precision Jump", qmult, {})
 		elif prec and on_target and trick.size():
 			_emit_move("Precision Landing", qmult, {})   # mortal clavado encima del murete
+		_check_roof_gap()
 		if prec:
 			velocity.x *= 0.12                # salto de precisión: clava la recepción, sin pasos
 			velocity.z *= 0.12
 			result["precision"] = on_target or narrow
+
+# ---------------------------------------------------------------- trucos del entorno
+
+## Apoyo de barandilla o barra (más estrecho que ~12 cm en alguna dirección): a los dos lados,
+## a 6 cm, no hay suelo a la altura de los pies (una viga de 30 cm es precisión normal).
+func _on_rail() -> bool:
+	# Se mide alrededor del punto donde la cápsula toca el apoyo (no del centro: al caer en un
+	# canto el centro queda fuera aunque el apoyo sea ancho)
+	var c := global_position
+	for k in get_slide_collision_count():
+		var col := get_slide_collision(k)
+		if col.get_normal().y > 0.5:
+			c = Vector3(col.get_position().x, global_position.y, col.get_position().z)
+			break
+	if sensor.ray(c + Vector3.UP * 0.2, c - Vector3.UP * 0.3).is_empty():
+		return false
+	var right := facing.cross(Vector3.UP).normalized()
+	for axis: Vector3 in [right, facing]:
+		var miss := 0
+		for sd in [-1.0, 1.0]:
+			var p: Vector3 = c + axis * 0.06 * sd
+			if sensor.ray(p + Vector3.UP * 0.2, p - Vector3.UP * 0.3).is_empty():
+				miss += 1
+		if miss == 2:
+			return true
+	return false
+
+## Roof Gap: salto de un apoyo alto a otro por encima de un vacío de 2,5 m o más (entre
+## azoteas, de un muro a otro sobre una calle, sobre un hueco de escalera...).
+func _check_roof_gap() -> void:
+	if air_kind in ["fall", "dive"]:
+		return
+	var a := takeoff_pos
+	var b := global_position
+	var d := ObstacleSensor.flat(b - a).length()
+	if d < 2.0:
+		return
+	var low := minf(a.y, b.y)
+	var deepest := INF
+	for f in [0.3, 0.5, 0.7]:
+		var m: Vector3 = a.lerp(b, f)
+		var gy := sensor.ground_below(Vector3(m.x, low + 0.3, m.z), 60.0)
+		var drop := low - gy if gy != -INF else 60.0
+		if drop < 2.5:
+			return
+		deepest = minf(deepest, drop)
+	_emit_move("Roof Gap", 1.0, {"gap": d, "drop": deepest, "difficulty": clampf(d / 4.0 + deepest / 20.0, 0.5, 2.0)})
+
+## Equilibrio: andar sobre un apoyo estrecho (murete, barandilla, bordillo alto) abre los
+## brazos; recorrer 2 m seguidos cuenta como Rail Balance (una vez por apoyo).
+func _tick_balance(dt: float) -> void:
+	var on := state == State.GROUND and stun <= 0.0 and sensor.is_narrow_footing(global_position, facing)
+	if on:
+		balance_t += dt
+		balance_dist += speed() * dt
+		if balance_dist >= 2.0 and not balance_done:
+			balance_done = true
+			_emit_move("Rail Balance", 1.0, {"length": balance_dist})
+	else:
+		balance_t = 0.0
+		balance_dist = 0.0
+		balance_done = false
+	balance_w = move_toward(balance_w, 1.0 if on and balance_t > 0.15 else 0.0, dt * 4.0)
 
 # ---------------------------------------------------------------- modo gestos
 

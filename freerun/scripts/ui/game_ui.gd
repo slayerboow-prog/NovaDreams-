@@ -457,6 +457,43 @@ func _build_library() -> void:
 	box.add_child(_button("Volver", func(): library_panel.visible = false))
 	library_panel.visible = false
 
+## Distritos del mundo abierto a los que se puede viajar desde la pausa (clave de aparición, nombre, color)
+const TRAVEL := [
+	["freerun", "URBAN CITY · plaza central", Color(0.85, 0.9, 1.0)],
+	["origins", "ORIGINS · hormigón y precisión", Color(0.9, 0.82, 0.66)],
+	["neon", "NEON DISTRICT · azoteas de noche", Color(1.0, 0.3, 0.75)],
+	["skyline", "SKYLINE · rascacielos", Color(1.0, 0.75, 0.4)],
+	["sky_core", "SKYLINE · cima de la torre (48 m)", Color(1.0, 0.75, 0.4)],
+	["academy", "FREERUNNING ACADEMY", Color(0.62, 0.42, 1.0)],
+	["meeting", "PUNTO DE ENCUENTRO", Color(1.0, 0.85, 0.55)],
+	["punta", "MEDITERRANEAN COAST · acantilado", Color(0.4, 0.85, 1.0)],
+]
+var travel_panel: Control
+
+func _build_travel() -> void:
+	var r := _centered_panel()
+	travel_panel = r[0]
+	var box: VBoxContainer = r[1]
+	box.add_child(_label("VIAJAR", 40, ACCENT, HORIZONTAL_ALIGNMENT_CENTER))
+	for t in TRAVEL:
+		var key: String = t[0]
+		var b := _button(t[1], func():
+			travel_panel.visible = false
+			game.travel_to(key))
+		b.add_theme_color_override("font_color", t[2])
+		box.add_child(b)
+	box.add_child(_button("Volver", func(): travel_panel.visible = false))
+	travel_panel.visible = false
+
+func open_travel() -> void:
+	if game.mode and game.mode.is_comp():
+		popup("En una partida competitiva no se puede viajar", Color(1, 0.6, 0.4))
+		return
+	if travel_panel == null:
+		_build_travel()
+	travel_panel.visible = true
+	move_child(travel_panel, get_child_count() - 1)
+
 func open_library() -> void:
 	library_panel.visible = true
 	move_child(library_panel, get_child_count() - 1)

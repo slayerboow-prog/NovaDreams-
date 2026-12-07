@@ -9,6 +9,11 @@ extends RefCounted
 
 const CHUNK := 48.0
 const VIS_END := 300.0                 # distancia a la que se oculta un trozo
+## Copas de árbol que se mecen con el viento (vértices, sin coste de CPU)
+const WIND_MATS := ["foliage", "pine"]
+## Materiales planos, emisivos o de cristal: no proyectan sombra (ahorran el pase de sombras en móvil)
+const NO_SHADOW := ["asphalt", "sidewalk", "sand", "seabed", "plaza", "grass", "glass", "glass_w",
+	"neon_pink", "neon_cyan", "neon_amber", "neon_violet", "wet_asphalt", "gym_floor", "tile"]
 const SURFACE := preload("res://shaders/surface.gdshader")
 
 ## Materiales del mundo: [color, color 2, patrón, escala, rugosidad, metálico]
@@ -55,6 +60,27 @@ const MATS := {
 	"plaza": [Color(0.76, 0.71, 0.62), Color(0.64, 0.59, 0.51), 13, 1.0, 0.85, 0.0],
 	"obstacle": [Color(0.93, 0.6, 0.26), Color(0.8, 0.5, 0.22), 1, 1.0, 0.8, 0.0],
 	"rubber": [Color(0.24, 0.24, 0.27), Color(0.3, 0.3, 0.33), 2, 1.0, 0.95, 0.0],
+	# Distritos del norte (ver DistrictBuilder): 14 neón · 15 hormigón brutalista encofrado ·
+	# 16 muro cortina · 17 fachada de barrio de neón · 18 colchoneta de gimnasio
+	"brutal": [Color(0.56, 0.55, 0.52), Color(0.44, 0.43, 0.41), 15, 1.0, 0.92, 0.0],
+	"brutal_d": [Color(0.42, 0.42, 0.41), Color(0.33, 0.33, 0.33), 15, 1.0, 0.94, 0.0],
+	"brutal_w": [Color(0.66, 0.62, 0.55), Color(0.54, 0.5, 0.44), 15, 1.0, 0.9, 0.0],
+	"neon_pink": [Color(1.0, 0.18, 0.62), Color(1.0, 0.3, 0.7), 14, 1.0, 0.3, 0.0],
+	"neon_cyan": [Color(0.15, 0.9, 1.0), Color(0.2, 0.8, 1.0), 14, 1.0, 0.3, 0.0],
+	"neon_amber": [Color(1.0, 0.62, 0.12), Color(1.0, 0.5, 0.1), 14, 1.0, 0.3, 0.0],
+	"neon_violet": [Color(0.62, 0.32, 1.0), Color(0.55, 0.3, 1.0), 14, 1.0, 0.3, 0.0],
+	"tower_glass": [Color(0.3, 0.42, 0.55), Color(0.7, 0.8, 0.9), 16, 1.0, 0.1, 0.7],
+	"tower_glass_g": [Color(0.36, 0.44, 0.42), Color(0.75, 0.82, 0.78), 16, 1.0, 0.1, 0.7],
+	"tower_glass_c": [Color(0.5, 0.42, 0.34), Color(0.92, 0.78, 0.6), 16, 1.0, 0.1, 0.7],
+	"neon_facade": [Color(0.27, 0.27, 0.31), Color(0.2, 0.2, 0.24), 17, 1.0, 0.7, 0.1],
+	"neon_facade_r": [Color(0.4, 0.22, 0.22), Color(0.28, 0.16, 0.17), 17, 1.0, 0.7, 0.1],
+	"neon_facade_b": [Color(0.22, 0.29, 0.36), Color(0.16, 0.21, 0.27), 17, 1.0, 0.7, 0.1],
+	"wet_asphalt": [Color(0.14, 0.14, 0.17), Color(0.22, 0.22, 0.26), 2, 1.0, 0.22, 0.3],
+	"steel": [Color(0.24, 0.26, 0.29), Color(0.18, 0.19, 0.21), 8, 1.0, 0.35, 0.85],
+	"mat_blue": [Color(0.12, 0.34, 0.74), Color(0.1, 0.3, 0.66), 18, 1.0, 0.95, 0.0],
+	"mat_red": [Color(0.78, 0.16, 0.14), Color(0.6, 0.12, 0.1), 18, 1.0, 0.95, 0.0],
+	"mat_grey": [Color(0.32, 0.33, 0.36), Color(0.26, 0.27, 0.3), 18, 1.0, 0.95, 0.0],
+	"gym_floor": [Color(0.56, 0.4, 0.26), Color(0.46, 0.32, 0.2), 9, 1.4, 0.55, 0.0],
 }
 static var _shared := {}
 
@@ -73,6 +99,8 @@ static func make_material(name: String) -> ShaderMaterial:
 	m.set_shader_parameter("metallic_value", d[5])
 	if d.size() > 6:
 		m.set_shader_parameter("shutter", d[6])
+	if name in WIND_MATS:
+		m.set_shader_parameter("wind", 1.0)
 	_shared[name] = m
 	return m
 
@@ -98,8 +126,12 @@ func _init(parent: Node3D, name := "World") -> void:
 func material(name: String) -> ShaderMaterial:
 	return make_material(name)
 
+## Tamaño del trozo de fusión: más grande = menos llamadas de dibujo, recorte más grueso
+var chunk_size := CHUNK
+var vis_end := VIS_END
+
 func _chunk_of(p: Vector3) -> Vector2i:
-	return Vector2i(int(floor(p.x / CHUNK)), int(floor(p.z / CHUNK)))
+	return Vector2i(int(floor(p.x / chunk_size)), int(floor(p.z / chunk_size)))
 
 func _st(p: Vector3, mat_name: String) -> SurfaceTool:
 	var c := _chunk_of(p)
@@ -378,9 +410,10 @@ func commit() -> int:
 		var mi := MeshInstance3D.new()
 		mi.mesh = mesh
 		mi.material_override = material(_mat_names[key.z])
-		mi.visibility_range_end = VIS_END
+		mi.visibility_range_end = vis_end
 		mi.visibility_range_end_margin = 20.0
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		var mname: String = _mat_names[key.z]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if mname in NO_SHADOW else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		root.add_child(mi)
 		n += 1
 	_surf.clear()

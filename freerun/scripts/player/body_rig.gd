@@ -476,6 +476,13 @@ func _process(dt: float) -> void:
 				_apply(target, {"shoulder_l": Vector3(0.35 + wob, 0, -1.2 - wob), "shoulder_r": Vector3(0.3 - wob, 0, 1.2 - wob),
 					"elbow_l": Vector3(0.25, 0, 0), "elbow_r": Vector3(0.25, 0, 0)}, wb)
 				target.spine.z += wob * 0.4 * wb
+			# Equilibrio sobre un apoyo estrecho: brazos en cruz que corrigen poco a poco
+			if player.balance_w > 0.01:
+				var bw: float = player.balance_w
+				var bwob := sin(player.balance_t * 3.1) * 0.22
+				_apply(target, {"shoulder_l": Vector3(0.2 + bwob, 0, -1.3 + bwob * 0.4), "shoulder_r": Vector3(0.2 - bwob, 0, 1.3 + bwob * 0.4),
+					"elbow_l": Vector3(0.2, 0, 0), "elbow_r": Vector3(0.2, 0, 0)}, bw)
+				target.spine.z += bwob * 0.25 * bw
 		PlayerController.State.AIR:
 			if player.air_kind == "dive" and not player.tricks.active:
 				_dive_air(target)

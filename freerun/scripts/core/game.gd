@@ -19,6 +19,7 @@ var mode: GameModes.Base
 var sun: DirectionalLight3D
 var env: WorldEnvironment
 var in_menu := true
+var atmosphere: ZoneAtmosphere
 var paused := false
 var _menu_orbit := 0.0
 
@@ -64,6 +65,10 @@ func _ready() -> void:
 	add_child(ui)
 	ui.setup(self)
 	router.touch = ui.touch
+	atmosphere = ZoneAtmosphere.new()
+	atmosphere.name = "Atmosphere"
+	add_child(atmosphere)
+	atmosphere.setup(self)
 	ui.touch.context_provider = player.gesture_context   # los patrones de parkour comprueban el entorno
 	ui.trick_indicator.player = player
 
@@ -134,6 +139,13 @@ func _build_environment() -> void:
 	e.fog_density = 0.0016
 	e.fog_aerial_perspective = 0.35
 	e.fog_sky_affect = 0.0
+	# Resplandor (bloom) solo de lo muy brillante: neones, ventanas encendidas, sol en el agua
+	e.glow_enabled = true
+	e.glow_intensity = 0.45
+	e.glow_strength = 1.0
+	e.glow_bloom = 0.0
+	e.glow_hdr_threshold = 1.7
+	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	e.adjustment_enabled = true
 	e.adjustment_contrast = 1.06
 	e.adjustment_saturation = 1.04
@@ -161,18 +173,21 @@ func apply_graphics() -> void:
 			vp.scaling_3d_scale = 0.75
 			vp.msaa_3d = Viewport.MSAA_DISABLED
 			env.environment.fog_enabled = false
+			env.environment.glow_enabled = false
 		1:
 			sun.shadow_enabled = true
 			sun.directional_shadow_max_distance = 35.0
 			vp.scaling_3d_scale = 0.9
 			vp.msaa_3d = Viewport.MSAA_DISABLED
 			env.environment.fog_enabled = true
+			env.environment.glow_enabled = true
 		_:
 			sun.shadow_enabled = true
 			sun.directional_shadow_max_distance = 60.0
 			vp.scaling_3d_scale = 1.0
 			vp.msaa_3d = Viewport.MSAA_2X
 			env.environment.fog_enabled = true
+			env.environment.glow_enabled = true
 
 var last_mode := ""
 
@@ -276,6 +291,13 @@ func _place_player(key: String) -> void:
 	player.set_spawn(xf, dir)
 	player.respawn()
 	camera.snap()
+
+## Viaje desde la pausa a la aparición de un distrito (solo fuera del competitivo).
+func travel_to(key: String) -> void:
+	if not level_info.spawns.has(key) or (mode and mode.is_comp()):
+		return
+	set_paused(false)
+	_place_player(key)
 
 func respawn_player() -> void:
 	if mode and mode.is_comp():

@@ -32,6 +32,14 @@ func build(parent: Node3D, level_info: Dictionary) -> Dictionary:
 	_cascades()
 	_coast()
 	_parkour_spot()
+	# Distritos del norte y academia (DistrictBuilder) en su propio kit: mismas reglas de
+	# fusión y colisión, contados aparte
+	var main_kit := kit
+	var dkit := WorldKit.new(parent, "Districts")
+	dkit.chunk_size = 96.0
+	kit = dkit
+	DistrictBuilder.new().build(self)
+	kit = main_kit
 	CompArena.build(self)
 	_sea()
 	_boundaries()
@@ -39,13 +47,21 @@ func build(parent: Node3D, level_info: Dictionary) -> Dictionary:
 	var meshes := kit.commit()
 	info["world_meshes"] = meshes
 	info["world_pieces"] = kit.piece_count
-	info["world_solids"] = kit.solids
-	info["world_ramps"] = kit.ramps
+	info["district_meshes"] = dkit.commit()
+	info["district_pieces"] = dkit.piece_count
+	var solids: Array[AABB] = kit.solids.duplicate()
+	solids.append_array(dkit.solids)
+	info["world_solids"] = solids
+	info["world_ramps"] = kit.ramps + dkit.ramps
 	info["launch_points"] = launch_points
 	info.spawns["city_cliff"] = [Vector3(94, 18.1, -47), Vector3.RIGHT]
 	info.spawns["punta"] = [Vector3(125, 29.6, 205), Vector3.FORWARD]
 	info.spawns["cascades"] = [Vector3(0, 0.1, 104), Vector3.BACK]
 	info.spawns["industrial"] = [Vector3(10, 0.1, -80), Vector3.FORWARD]
+	info.spawns["origins"] = [Vector3(-127.5, 0.1, -196.0), Vector3.FORWARD]
+	info.spawns["neon"] = [Vector3(-40.0, 0.1, -196.0), Vector3.FORWARD]
+	info.spawns["skyline"] = [Vector3(52.0, 0.1, -232.0), Vector3.FORWARD]
+	info.spawns["sky_core"] = [Vector3(47.2, 48.1, -322.0), Vector3.FORWARD]
 	return info
 
 # ------------------------------------------------------------------ utilidades
@@ -110,8 +126,8 @@ func fire_escape_x(x: float, z0: float, z1: float, top: float, side: float, floo
 	# Postes y barandilla exterior (solo visual)
 	var ox := x + side * (2.0 * w + 0.08)
 	for zz in [z0, z1]:
-		kit.box(Vector3(ox, top * 0.5 + 0.5, zz), Vector3(0.08, top + 1.0, 0.08), "metal", 0.0, false)
-	kit.box(Vector3(ox, top + 1.0, (z0 + z1) * 0.5), Vector3(0.06, 0.06, z1 - z0), "metal", 0.0, false)
+		kit.box(Vector3(ox, top * 0.5 + 0.5, zz), Vector3(0.08, top + 1.0, 0.08), "metal", 0.0, true)
+	kit.box(Vector3(ox, top + 1.0, (z0 + z1) * 0.5), Vector3(0.06, 0.06, z1 - z0), "metal", 0.0, true)
 
 ## Puente / tablón entre dos puntos a la misma altura (ancho w).
 func bridge(a: Vector3, b: Vector3, w: float, mat := "metal") -> void:
@@ -330,7 +346,7 @@ func _industrial() -> void:
 		for y in [2.5, 5.0]:
 			kit.box(Vector3(tw[0], y - 0.06, tw[1]), Vector3(3.0, 0.12, 3.0), "metal")
 		for c in [Vector2(-1.4, -1.4), Vector2(1.4, -1.4), Vector2(-1.4, 1.4), Vector2(1.4, 1.4)]:
-			kit.box(Vector3(tw[0] + c.x, 2.5, tw[1] + c.y), Vector3(0.1, 5.0, 0.1), "metal_y", 0.0, false)
+			kit.box(Vector3(tw[0] + c.x, 2.5, tw[1] + c.y), Vector3(0.1, 5.0, 0.1), "metal_y", 0.0, true)
 		kit.stairs(Vector3(tw[0], 0, tw[1] + 8.5), Vector3.FORWARD, 7.0, 5.0, 1.2, "metal")
 	for i in 3:
 		var a := Vector3([-17, 11, 37][i] + 1.5, 5.0, [-110, -112, -110][i])
@@ -355,7 +371,7 @@ func _industrial() -> void:
 	kit.pipe(Vector3(34, 2.2, -120), Vector3(40, 2.2, -120), 0.12, "metal")
 	kit.pipe(Vector3(-45, 4.0, -126), Vector3(-40, 4.0, -126), 0.35, "metal_r")
 	for x in [-10, -4, 2]:
-		kit.box(Vector3(x, 1.6, -118), Vector3(0.3, 3.2, 0.3), "metal", 0.0, false)
+		kit.box(Vector3(x, 1.6, -118), Vector3(0.3, 3.2, 0.3), "metal", 0.0, true)
 	# Rampa y muelles de carga (1,2 m)
 	kit.block(Vector3(-40, 0, -121), Vector3(-20, 1.2, -118.5), "concrete")
 	kit.ramp(Vector3(-46, 0, -119.75), Vector3(-40, 1.2, -119.75), 2.5, "concrete")
@@ -411,7 +427,7 @@ func _residential() -> void:
 			for f in range(1, floors):
 				var by := 3.0 * f
 				kit.box(Vector3(x + w * 0.5, by - 0.1, z + d + 0.6), Vector3(w * 0.5, 0.2, 1.2), "concrete")
-				kit.box(Vector3(x + w * 0.5, by + 0.45, z + d + 1.15), Vector3(w * 0.5, 0.7, 0.06), "metal", 0.0, false)
+				kit.box(Vector3(x + w * 0.5, by + 0.45, z + d + 1.15), Vector3(w * 0.5, 0.7, 0.06), "metal", 0.0, true)
 			# Garaje / anexo bajo (2,6 m) y muro de patio (1,2 m) entre casas
 			kit.block(Vector3(x + w, 0, z + 1.0), Vector3(x + w + 2.2, 2.6, z + 6.0), "concrete")
 			kit.block(Vector3(x + w, 0, z + 6.0), Vector3(x + w + 0.3, 1.2, z + d), "stucco_w")
@@ -451,7 +467,7 @@ func _urban_park() -> void:
 		var x := 24.0 + i * 3.0
 		kit.box(Vector3(x, 2.2 + i * 0.25, 70), Vector3(0.06, 0.06, 2.4), "metal")
 		for zz in [68.8, 71.2]:
-			kit.box(Vector3(x, (2.2 + i * 0.25) * 0.5, zz), Vector3(0.08, 2.2 + i * 0.25, 0.08), "metal", 0.0, false)
+			kit.box(Vector3(x, (2.2 + i * 0.25) * 0.5, zz), Vector3(0.08, 2.2 + i * 0.25, 0.08), "metal", 0.0, true)
 	# Estructura de juego: plataformas a 1,5 y 3 m con tobogán (rampa) y red (muro)
 	kit.block(Vector3(-6, 0, 86), Vector3(-2, 1.5, 90), "wood")
 	kit.block(Vector3(-2, 0, 86), Vector3(2, 3.0, 90), "wood")
@@ -730,9 +746,9 @@ func _coast() -> void:
 
 func _sea() -> void:
 	# Fondo marino y volúmenes de agua (profundidad 11,5 m bajo los saltos altos)
-	kit.block(Vector3(100.5, SEABED_Y - 1.0, -170), Vector3(330, SEABED_Y, 270), "seabed")
+	kit.block(Vector3(100.5, SEABED_Y - 1.0, DistrictBuilder.WORLD_NORTH - 5.0), Vector3(330, SEABED_Y, 270), "seabed")
 	kit.block(Vector3(100.5, SEABED_Y - 1.0, 22), Vector3(140, SEABED_Y, 45), "seabed")
-	water(Vector3(100.5, SEABED_Y, -170), Vector3(330, SEA_Y, -22))
+	water(Vector3(100.5, SEABED_Y, DistrictBuilder.WORLD_NORTH - 5.0), Vector3(330, SEA_Y, -22))
 	water(Vector3(147, SEABED_Y, -22), Vector3(330, SEA_Y, 22))
 	water(Vector3(100.5, SEABED_Y, 22), Vector3(330, SEA_Y, 45))
 	water(Vector3(128, SEABED_Y, 45), Vector3(330, SEA_Y, 68))
@@ -741,7 +757,7 @@ func _sea() -> void:
 	kit.ramp(Vector3(147, 0.0, 0), Vector3(160, -3.5, 0), 44.0, "sand", 0.8)
 	kit.ramp(Vector3(125, 0.0, 22), Vector3(125, -3.5, 32), 44.0, "sand", 0.8)
 	_shore_rocks()
-	_sea_surface(Rect2(100.5, -170, 229.5, 440), 4.0)
+	_sea_surface(Rect2(100.5, DistrictBuilder.WORLD_NORTH - 5.0, 229.5, 270.0 - DistrictBuilder.WORLD_NORTH + 5.0), 4.0)
 
 ## Rocas al pie de los acantilados, a ras de agua (asoman 0,2-1,2 m): dan textura a la costa y
 ## sirven para salir del mar subiéndose a ellas.
@@ -830,19 +846,21 @@ func _dist_land(x: float, z: float) -> float:
 ## alta sobre ellos. El mar sí se puede cruzar nadando hasta el horizonte cercano.
 func _boundaries() -> void:
 	# Colinas de roca alrededor de la tierra (norte, oeste, suroeste y sur)
-	massif(-175, -180, 100, -165, 12.0, false, "rock_d")
-	massif(-185, -180, -170, 232, 14.0, false, "rock_d")
+	# (el borde norte de antes, z −180..−165, es ahora la Avenida Norte hacia los distritos)
+	var nz: float = DistrictBuilder.WORLD_NORTH
+	massif(-185, nz - 15.0, 100, nz, 14.0, false, "rock_d")
+	massif(-185, nz, -170, 232, 14.0, false, "rock_d")
 	massif(-170, 50, -46, 232, 8.0, false, "rock_d")
 	massif(-46, 214, 145, 232, 34.0, false, "rock_d")
 	# Muros invisibles altos sobre las colinas (no se sale del mapa)
-	kit.collider(Vector3(-40, 30, -176), Vector3(280, 60, 1))
-	kit.collider(Vector3(-176, 30, 26), Vector3(1, 60, 412))
+	kit.collider(Vector3(-40, 30, nz - 1.0), Vector3(290, 60, 1))
+	kit.collider(Vector3(-176, 30, (nz + 232.0) * 0.5), Vector3(1, 60, 232.0 - nz))
 	kit.collider(Vector3(-108, 30, 52), Vector3(124, 60, 1))
 	kit.collider(Vector3(-47, 30, 132), Vector3(1, 60, 164))
 	kit.collider(Vector3(50, 50, 223), Vector3(190, 100, 1))
 	# Mar adentro: colisión invisible lejos (no se pierde nadando)
 	kit.collider(Vector3(320, 5, 50), Vector3(1, 30, 440))
-	kit.collider(Vector3(215, 5, -170), Vector3(230, 30, 1))
+	kit.collider(Vector3(215, 5, nz - 6.0), Vector3(230, 30, 1))
 	kit.collider(Vector3(230, 5, 268), Vector3(200, 30, 1))
 
 # ------------------------------------------------------------------ vegetación
