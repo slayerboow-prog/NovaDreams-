@@ -187,7 +187,7 @@ comprobando que cada superficie pisable se alcanza (2 164 superficies).
 | Truco | Cuándo | Puntos |
 |---|---|---|
 | **Rail Balance** | Andar 2 m seguidos sobre un murete o barandilla estrecha. Brazos en cruz que corrigen el equilibrio. | 200 × 1,1 |
-| **Rail Precision** | Salto de precisión que cae sobre una barandilla o barra (apoyo < 24 cm). | 320 × 1,5 |
+| **Rail Precision** | Salto clavado sobre una barandilla o barra (apoyo < 12 cm, medido en el punto de contacto): saltar estando encima y volver a caer en ella. Caer en una viga de 30 cm sigue siendo Precision Jump. | 320 × 1,5 |
 | **Roof Gap** | Salto de un apoyo alto a otro por encima de un vacío de 2,5 m o más (entre azoteas, sobre una calle). Dificultad según distancia y caída. | 300 × 1,4 |
 
 ## Gráficos

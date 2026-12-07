@@ -1471,14 +1471,24 @@ func _land() -> void:
 
 # ---------------------------------------------------------------- trucos del entorno
 
-## Apoyo de barandilla o barra (más estrecho que ~24 cm en alguna dirección): a los dos lados,
-## a 12 cm, no hay suelo a la altura de los pies.
+## Apoyo de barandilla o barra (más estrecho que ~12 cm en alguna dirección): a los dos lados,
+## a 6 cm, no hay suelo a la altura de los pies (una viga de 30 cm es precisión normal).
 func _on_rail() -> bool:
+	# Se mide alrededor del punto donde la cápsula toca el apoyo (no del centro: al caer en un
+	# canto el centro queda fuera aunque el apoyo sea ancho)
+	var c := global_position
+	for k in get_slide_collision_count():
+		var col := get_slide_collision(k)
+		if col.get_normal().y > 0.5:
+			c = Vector3(col.get_position().x, global_position.y, col.get_position().z)
+			break
+	if sensor.ray(c + Vector3.UP * 0.2, c - Vector3.UP * 0.3).is_empty():
+		return false
 	var right := facing.cross(Vector3.UP).normalized()
 	for axis: Vector3 in [right, facing]:
 		var miss := 0
 		for sd in [-1.0, 1.0]:
-			var p: Vector3 = global_position + axis * 0.12 * sd
+			var p: Vector3 = c + axis * 0.06 * sd
 			if sensor.ray(p + Vector3.UP * 0.2, p - Vector3.UP * 0.3).is_empty():
 				miss += 1
 		if miss == 2:

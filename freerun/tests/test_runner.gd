@@ -3984,11 +3984,18 @@ func t_env_tricks() -> void:
 	moves.clear()
 	await walk.call(Vector3.RIGHT, 120)
 	check("Entorno: andar 2 m por un murete estrecho = Rail Balance", "Rail Balance" in moves, str(moves))
-	# 3 · Salto de precisión a la barandilla
-	await place(Vector3(97.6, 0.1, -36), Vector3.RIGHT)
+	# 3 · Salto de precisión sobre la barandilla del parque (salta y vuelve a clavar en ella)
+	await place(Vector3(74, 1.15, 58), Vector3.FORWARD)
+	await run(func(i, f): pass, 20)
 	moves.clear()
-	await run(func(i, f): i.jump_pressed = f == 2, 120, func(): return _f > 10 and player.state != PlayerController.State.AIR)
-	check("Entorno: salto de precisión que cae sobre la barandilla = Rail Precision", "Rail Precision" in moves, str(moves))
+	var hop := {"air": false}
+	await run(func(i, f):
+		i.jump_pressed = f == 2
+		hop.air = hop.air or player.state == PlayerController.State.AIR, 150,
+		func(): return hop.air and player.state != PlayerController.State.AIR)
+	await run(func(i, f): pass, 10)
+	check("Entorno: salto clavado sobre la barandilla = Rail Precision (sigue encima: y=%.2f)" % player.global_position.y,
+		"Rail Precision" in moves and player.global_position.y > 0.95, str(moves))
 	# 4 · Roof Gap: de una azotea a otra por encima de 5 m de vacío
 	var tmp := []
 	for b in [[Vector3(45, 2.5, -480), Vector3(10, 5, 4)], [Vector3(57.2, 2.5, -480), Vector3(9.6, 5, 4)]]:
