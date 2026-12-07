@@ -173,7 +173,7 @@ signal gesture_recognized(info: Dictionary)
 const FLIP_BTNS := [["BACK\nFLIP", -2, "back", 45.0], ["FRONT\nFLIP", 2, "front", 90.0], ["SIDE\nFLIP", 0, "side", 225.0],
 	["CHUTADA", "chutada", "chutada", 0.0], ["PALM\nFLIP", "palm", "palm", -45.0], ["WALL\nFLIP", "wall_flip", "wall_flip", -90.0],
 	["GAINER", "gainer", "gainer", 180.0], ["WEBSTER", "webster", "webster", 135.0]]
-const FLIP_R := 33.0
+const FLIP_R := 38.0                  # trucos dorados: más grandes y con más aire entre ellos
 ## Botones de truco tal como están configurados (Settings.ui_flip): cada hueco conserva su sitio
 ## (ángulo alrededor de SALTO) y lleva el movimiento elegido por el jugador
 var flip_btns: Array = FLIP_BTNS.duplicate(true)
@@ -240,7 +240,7 @@ const ARROW_NAMES := {"front": "MORTAL ADELANTE", "back": "MORTAL ATRÁS", "side
 
 func flip_button_center(i: int) -> Vector2:
 	var a := deg_to_rad(float(FLIP_BTNS[i][3]))
-	var v := Vector2(cos(a), -sin(a)) * _jump_radius() * 1.85
+	var v := Vector2(cos(a), -sin(a)) * _jump_radius() * 1.95
 	if Settings.left_handed:
 		v.x = -v.x
 	return _lay("flip_%d" % i, _jump_center() + v)
@@ -346,7 +346,7 @@ func _ring_center() -> Vector2:
 	var s := _s()
 	if salto_pages_enabled():
 		# Dorado a la derecha, con los 8 trucos a su alrededor y la barra de habilidades debajo
-		return Vector2(_mirror(size.x - 217.0 * s), size.y - 299.0 * s)
+		return Vector2(_mirror(size.x - 217.0 * s), size.y - 250.0 * s)
 	return Vector2(_mirror(size.x - 255.0 * s), size.y - 195.0 * s)
 
 func ring_button_center(i: int, animated := false) -> Vector2:
@@ -429,7 +429,7 @@ func _jump_center() -> Vector2:
 
 func _jump_radius() -> float:
 	if salto_pages_enabled():
-		return 70.0 * _s()
+		return 72.0 * _s()
 	if ring_enabled():
 		return RING_JUMP_R * _s()
 	return (STICK_JUMP_R if stick_enabled() else JUMP_R) * _s()
@@ -440,7 +440,7 @@ func _rot_center() -> Vector2:
 		# Modo gestos: el morado pegado al dorado, a su izquierda y algo más arriba
 		# Modo gestos: el morado junto al joystick de movimiento, a su derecha
 		# Junto a SALTO, a la izquierda de la columna de botones morados
-		var dx := -315.0 if not Settings.left_handed else 315.0
+		var dx := -352.0 if not Settings.left_handed else 352.0
 		return _lay("giro", _ring_center() + Vector2(dx, 0.0) * s)
 	if ring_enabled():
 		# Justo a la izquierda del arco de botones (sin invadir el joystick de movimiento)
@@ -1885,8 +1885,9 @@ var skill_page := 0
 ## Botones de habilidad (modo gestos): redondos y morados, alrededor de los trucos dorados: una
 ## fila de 5 debajo y una columna de 3 a su lado (hacia el centro de la pantalla). Un botón
 ## pequeño en la esquina pasa de página. Cada uno se puede mover en el editor.
-const SKILL_R := 30.0
+const SKILL_R := 34.0
 const SKILL_ROW := 5
+const SKILL_GAP := 84.0               # separación entre botones morados (antes 68: casi se tocaban)
 
 func skill_bar_count() -> int:
 	return 8
@@ -1900,16 +1901,17 @@ func skill_chip_center(k: int) -> Vector2:
 	var side := -1.0 if not Settings.left_handed else 1.0
 	var def: Vector2
 	if k < SKILL_ROW:
-		def = sc + Vector2(float(k - 2) * 68.0, 205.0) * s
+		# Fila abajo, a la izquierda del anillo dorado (la parte baja central estaba vacía)
+		def = sc + Vector2(side * SKILL_GAP * float(SKILL_ROW - k), 198.0) * s
 	else:
-		def = sc + Vector2(side * 205.0, float(k - SKILL_ROW - 1) * 68.0) * s
+		def = sc + Vector2(side * 236.0, float(k - SKILL_ROW - 1) * SKILL_GAP) * s
 	return _lay("skill_%d" % k, def)
 
 ## Botón de página de los botones morados (en la esquina entre la fila y la columna).
 func skill_arrow_center(_d := 1) -> Vector2:
 	var s := _s()
 	var side := -1.0 if not Settings.left_handed else 1.0
-	return _lay("skill_page", _ring_center() + Vector2(side * 205.0, 205.0) * s)
+	return _lay("skill_page", _ring_center() + Vector2(side * (SKILL_GAP * float(SKILL_ROW) + 72.0), 198.0) * s)
 
 const SKILL_PAGE_R := 24.0
 
