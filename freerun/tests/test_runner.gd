@@ -3870,7 +3870,7 @@ func t_open_world() -> void:
 				and s2.position.x > -170.0 and s2.end.x < -112.0 and s2.position.z > -80.0 and s2.end.z < 48.0:
 			tall += 1
 	check("Mundo: barrio oeste denso (%d edificios, %d nuevos, %d barras, %d muebles)" % [tall, li.get("fill_buildings", 0), li.get("fill_bars", 0), li.get("fill_props", 0)],
-		tall >= 12 and li.get("fill_buildings", 0) >= 20 and li.get("fill_bars", 0) >= 6 and li.get("fill_props", 0) >= 120, "")
+		tall >= 10 and li.get("fill_buildings", 0) >= 16 and li.get("fill_bars", 0) >= 6 and li.get("fill_props", 0) >= 120, "")
 	# 5 · Salto de 30 m desde la Punta: cae al agua de la cala 3 y nada
 	await place(Vector3(125, 29.6, 195.5), Vector3.FORWARD)
 	var land_y: float = player.global_position.y

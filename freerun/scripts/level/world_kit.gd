@@ -57,6 +57,11 @@ const MATS := {
 	"facade_t": [Color(0.82, 0.52, 0.4), Color(0.66, 0.4, 0.3), 12, 1.0, 0.85, 0.0, Color(0.22, 0.3, 0.42)],
 	"facade_b": [Color(0.66, 0.77, 0.84), Color(0.52, 0.62, 0.7), 12, 1.0, 0.85, 0.0, Color(0.93, 0.92, 0.88)],
 	"facade_p": [Color(0.86, 0.8, 0.9), Color(0.7, 0.62, 0.76), 12, 1.0, 0.85, 0.0, Color(0.42, 0.2, 0.62)],
+	# Pastel art déco de costa tropical (menta, coral, cielo, limón) con contraventanas blancas
+	"facade_mint": [Color(0.66, 0.88, 0.8), Color(0.54, 0.76, 0.68), 12, 1.0, 0.85, 0.0, Color(0.96, 0.96, 0.93)],
+	"facade_coral": [Color(0.96, 0.66, 0.6), Color(0.82, 0.54, 0.5), 12, 1.0, 0.85, 0.0, Color(0.96, 0.96, 0.93)],
+	"facade_sky": [Color(0.6, 0.8, 0.94), Color(0.5, 0.68, 0.82), 12, 1.0, 0.85, 0.0, Color(0.96, 0.96, 0.93)],
+	"facade_lemon": [Color(0.97, 0.9, 0.62), Color(0.84, 0.77, 0.5), 12, 1.0, 0.85, 0.0, Color(0.2, 0.55, 0.55)],
 	"plaza": [Color(0.76, 0.71, 0.62), Color(0.64, 0.59, 0.51), 13, 1.0, 0.85, 0.0],
 	"obstacle": [Color(0.93, 0.6, 0.26), Color(0.8, 0.5, 0.22), 1, 1.0, 0.8, 0.0],
 	"rubber": [Color(0.24, 0.24, 0.27), Color(0.3, 0.3, 0.33), 2, 1.0, 0.95, 0.0],

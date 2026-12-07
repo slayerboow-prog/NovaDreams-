@@ -11,7 +11,8 @@ extends RefCounted
 ## (rejilla de 8 m) y se respetan las rutas y puntos que usa el juego.
 
 const CELL := 8.0
-const FACADES := ["stucco_w", "stucco_o", "stucco_t", "stucco_b", "facade_p", "stucco_w", "brick"]
+const FACADES := ["facade_mint", "facade_coral", "facade_sky", "facade_lemon", "facade_p", "stucco_w", "facade_mint", "facade_coral"]
+const NEONS := ["neon_pink", "neon_cyan", "neon_violet", "neon_amber"]
 const AWNINGS := ["cont_r", "cont_g", "cont_b", "metal_y", "terracotta"]
 const CARS := ["cont_r", "cont_b", "cont_w", "metal", "cont_g", "mat_grey"]
 
@@ -24,7 +25,7 @@ var buildings := 0
 var props := 0
 var bars := 0
 
-func build(w: WorldBuilder, solids: Array) -> void:
+func build(w: WorldBuilder, solids: Array, stairs: Array = []) -> void:
 	wb = w
 	kit = w.kit
 	rng.seed = 2207
@@ -32,6 +33,21 @@ func build(w: WorldBuilder, solids: Array) -> void:
 		if s.end.y <= 0.06 or s.position.y > 40.0 or s.size.x > 150.0 or s.size.z > 150.0:
 			continue
 		_occupy(Rect2(s.position.x, s.position.z, s.size.x, s.size.z))
+	# Escaleras y rampas (sus peldaños no tienen colisión propia): huella + 2 m de acceso
+	for r in stairs:
+		var a: Vector3 = r[0]
+		var b: Vector3 = r[1]
+		var hw: float = float(r[2]) * 0.5 + 0.3
+		var d := Vector3(b.x - a.x, 0, b.z - a.z)
+		if d.length() < 0.1:
+			continue
+		var u := d.normalized()
+		var p0 := a - u * 2.0
+		var p1 := b + u * 2.0
+		var side := Vector3(u.z, 0, -u.x) * hw
+		var xs := [p0.x + side.x, p0.x - side.x, p1.x + side.x, p1.x - side.x]
+		var zs := [p0.z + side.z, p0.z - side.z, p1.z + side.z, p1.z - side.z]
+		_occupy(Rect2(xs.min(), zs.min(), xs.max() - xs.min(), zs.max() - zs.min()))
 	for k in w.info.spawns:
 		var sp: Vector3 = w.info.spawns[k][0]
 		keep.append([Vector2(sp.x, sp.z), 6.0])
@@ -45,6 +61,7 @@ func build(w: WorldBuilder, solids: Array) -> void:
 	_west_quarter()
 	_industrial_fill()
 	_yard()
+	_avenue_lights()
 	_dress(Rect2(-83, -422, 86, 230), 70)          # Neón
 	_dress(Rect2(-168, -422, 80, 230), 40)         # Origins
 	_dress(Rect2(-44, -140, 140, 60), 50)          # polígono
@@ -168,9 +185,13 @@ func _west_quarter() -> void:
 	kit.block(Vector3(-170, 0, -36.2), Vector3(-151.2, 0.015, 6.2), "asphalt")
 	# Manzanas (calles de 8 m entre ellas; la calle x −140 cruza el barrio de norte a sur)
 	_block(-166.0, -74.0, -144.0, -43.0)
-	_block(-136.0, -74.0, -115.0, -43.0)
+	# Aparcamiento de varias plantas (manzana entera) y gasolinera en la esquina del sur
+	kit.block(Vector3(-138.4, 0, -76.4), Vector3(-112.6, 0.03, -40.6), "sidewalk")
+	_parking(Rect2(-136.0, -73.0, 21.0, 28.0))
 	_block(-166.0, -32.0, -155.0, 2.0)
-	_block(-166.0, 13.0, -144.0, 44.0)
+	kit.block(Vector3(-168.4, 0, 10.6), Vector3(-141.6, 0.03, 31.0), "sidewalk")
+	_gas_station(Rect2(-166.0, 13.0, 22.0, 16.0))
+	_block(-166.0, 33.0, -144.0, 44.0)
 	_plaza(-136.0, 13.0, -115.0, 44.0)
 
 ## Manzana compacta: parcelas de 7 a 12 m de fachada, una o dos filas, edificios pegados.
@@ -212,6 +233,7 @@ func _block(x0: float, z0: float, x1: float, z1: float) -> void:
 			if is_equal_approx(lx1, x1): sides.append(Vector3.RIGHT)
 			for out: Vector3 in sides:
 				_dress_facade(lx0, lz0, lx1, lz1, h, floors, out)
+			_deco_trim(lx0, lz0, lx1, lz1, h, floors, sides)
 			# Escalera de incendios en las fachadas laterales altas
 			if floors >= 3 and lz1 - lz0 >= 9.0:
 				if Vector3.LEFT in sides:
@@ -267,7 +289,7 @@ func _street_furniture(x0: float, z0: float, x1: float, z1: float) -> void:
 					props += 1
 			elif k == 3:
 				if _claim(Rect2(p.x - 0.4, p.z - 0.4, 0.8, 0.8), 0.2):
-					wb.tree(p, "palm" if rng.randf() < 0.5 else "pine", rng.randf_range(0.8, 1.05))
+					wb.tree(p, "palm" if rng.randf() < 0.85 else "pine", rng.randf_range(1.0, 1.4))
 			elif k == 2 and rng.randf() < 0.6:
 				var q := p - out * 0.6
 				var yaw2 := 90.0 if absf(out.x) > 0.5 else 0.0
@@ -282,6 +304,10 @@ func _street_furniture(x0: float, z0: float, x1: float, z1: float) -> void:
 				if _claim(cr, 0.3):
 					_car(cp, cyaw, CARS[rng.randi_range(0, CARS.size() - 1)])
 					props += 1
+		# Semáforo en la primera esquina de cada lado
+		var tl := a + dir * 0.6 + out * 2.0
+		if _claim(Rect2(tl.x - 0.3, tl.z - 0.3, 0.6, 0.6), 0.2):
+			_traffic_light(tl, out)
 		# Papeleras y bolardos en las esquinas
 		for t in [0.04, 0.96]:
 			var bp := a.lerp(b, t) + out * 1.6
@@ -339,6 +365,137 @@ func _car(p: Vector3, yaw: float, mat: String) -> void:
 		for f in [-1.3, 1.3]:
 			var o := Basis(Vector3.UP, deg_to_rad(yaw)) * Vector3(s * 0.85, 0, f)
 			kit.cyl(p + o + Vector3(0, 0.32, 0), 0.32, 0.22, "rubber", false, Basis(Vector3.FORWARD, PI * 0.5) * Basis(Vector3.UP, deg_to_rad(yaw)), 8)
+
+## Remate art déco: franja de neón bajo la cornisa y, en los altos, una aleta vertical con
+## escalones en la fachada principal que sobresale del tejado (sirve para correr por la pared).
+func _deco_trim(x0: float, z0: float, x1: float, z1: float, h: float, floors: int, sides: Array) -> void:
+	if sides.is_empty():
+		return
+	var neon: String = NEONS[rng.randi_range(0, NEONS.size() - 1)]
+	for out: Vector3 in sides:
+		var along_x := absf(out.z) > 0.5
+		var w := (x1 - x0) if along_x else (z1 - z0)
+		var c := Vector3((x0 + x1) * 0.5, 0, (z0 + z1) * 0.5)
+		var face := c + Vector3(out.x * (x1 - x0) * 0.5, 0, out.z * (z1 - z0) * 0.5)
+		var sz := Vector3(w - 0.4, 0.14, 0.06) if along_x else Vector3(0.06, 0.14, w - 0.4)
+		kit.box(face + out * 0.05 + Vector3(0, h - 0.65, 0), sz, neon, 0.0, false)
+	if floors >= 5 and rng.randf() < 0.7:
+		var out: Vector3 = sides[0]
+		var along_x := absf(out.z) > 0.5
+		var c := Vector3((x0 + x1) * 0.5, 0, (z0 + z1) * 0.5)
+		var face := c + Vector3(out.x * (x1 - x0) * 0.5, 0, out.z * (z1 - z0) * 0.5)
+		var top := h + 2.4
+		var fsz := Vector3(1.0, top - 3.2, 0.5) if along_x else Vector3(0.5, top - 3.2, 1.0)
+		kit.box(face + out * 0.25 + Vector3(0, 3.2 + (top - 3.2) * 0.5, 0), fsz, "stucco_w", 0.0, true)
+		kit.box(face + out * 0.52 + Vector3(0, 3.2 + (top - 3.2) * 0.5, 0), Vector3(0.12, top - 3.4, 0.04) if along_x else Vector3(0.04, top - 3.4, 0.12), neon, 0.0, false)
+		for i in 3:
+			var st := Vector3(1.0 + 0.6 * (2 - i), 0.3, 0.6) if along_x else Vector3(0.6, 0.3, 1.0 + 0.6 * (2 - i))
+			kit.box(face + Vector3(0, h + 0.15 + 0.6 * i, 0) - out * 0.3, st, "stucco_w", 0.0, true)
+
+func _traffic_light(p: Vector3, out: Vector3) -> void:
+	kit.cyl(p + Vector3(0, 2.4, 0), 0.08, 4.8, "steel", true, Basis(), 6)
+	var arm := -out * 2.6
+	kit.box(p + Vector3(0, 4.7, 0) + arm * 0.5, Vector3(absf(arm.x) + 0.08, 0.08, absf(arm.z) + 0.08), "steel", 0.0, false)
+	var hd := p + Vector3(0, 4.25, 0) + arm
+	kit.box(hd, Vector3(0.34, 0.95, 0.34), "rubber", 0.0, false)
+	var lights := ["neon_pink", "neon_amber", "neon_cyan"]
+	for i in 3:
+		kit.box(hd + Vector3(0, 0.3 - 0.3 * i, 0) + out * 0.18, Vector3(0.18, 0.18, 0.18), lights[i], 0.0, false)
+
+## Semáforos en los pasos de cebra de la Avenida Norte.
+func _avenue_lights() -> void:
+	for cx: float in [-127.0, -40.0, 52.0]:
+		for sd: float in [-1.0, 1.0]:
+			var p := Vector3(cx + sd * 5.0, 0, -177.5 + sd * 9.6)
+			if _claim(Rect2(p.x - 0.3, p.z - 0.3, 0.6, 0.6), 0.2):
+				_traffic_light(p, Vector3(0, 0, sd))
+
+## Aparcamiento de tres plantas abierto: forjados a 3,2 / 6,4 / 9,6 m sobre pilares, rampas
+## alternas a los lados, antepechos de 1 m (precisiones, saltos de planta a planta) y coches.
+func _parking(r: Rect2) -> void:
+	_occupy(r.grow(1.0))
+	var x0 := r.position.x
+	var z0 := r.position.y
+	var x1 := r.end.x
+	var z1 := r.end.y
+	var lh := 3.2
+	kit.block(Vector3(x0, 0, z0), Vector3(x1, 0.03, z1), "concrete")
+	for k in range(1, 4):
+		var y := lh * k
+		var east := k % 2 == 1
+		# rampa de la planta k-1 a la k por una franja lateral de 4,5 m
+		var rx := (x1 - 2.5) if east else (x0 + 2.5)
+		var za := z0 + 2.0 if east else z1 - 2.0
+		var zb := z0 + 14.0 if east else z1 - 14.0
+		kit.ramp(Vector3(rx, y - lh, za), Vector3(rx, y, zb), 4.5, "concrete_d", 0.3)
+		# forjado: todo menos la franja de la rampa hasta donde llega
+		var sx0 := (x1 - 4.8) if east else x0
+		var sx1 := x1 if east else (x0 + 4.8)
+		kit.block(Vector3(x0 if east else sx1, y - 0.3, z0), Vector3(sx0 if east else x1, y, z1), "concrete")
+		if east:
+			kit.block(Vector3(sx0, y - 0.3, zb), Vector3(sx1, y, z1), "concrete")
+		else:
+			kit.block(Vector3(sx0, y - 0.3, z0), Vector3(sx1, y, zb), "concrete")
+		# pilares (hasta la cara de abajo del forjado)
+		var xx := x0 + 0.3
+		while xx < x1:
+			for zz: float in [z0 + 0.3, (z0 + z1) * 0.5, z1 - 0.3]:
+				var inside_ramp: bool = (east and xx > sx0 - 0.4 and zz < zb) or (not east and xx < sx1 + 0.4 and zz > zb)
+				if not inside_ramp:
+					kit.box(Vector3(xx, y - lh + (lh - 0.3) * 0.5, zz), Vector3(0.5, lh - 0.3, 0.5), "concrete_d")
+			xx += 6.4
+		# antepechos de 1 m en los lados largos (con un hueco de 3 m en el centro)
+		for zz: float in [z0 + 0.15, z1 - 0.15]:
+			var mid := (x0 + x1) * 0.5
+			# sin antepecho sobre el hueco de la rampa
+			var px0 := sx1 if (not east and zz > z0 + 1.0) else x0
+			var px1 := sx0 if (east and zz < z0 + 1.0) else x1
+			kit.block(Vector3(px0, y, zz - 0.15), Vector3(mid - 1.5, y + 1.0, zz + 0.15), "concrete")
+			kit.block(Vector3(mid + 1.5, y, zz - 0.15), Vector3(px1, y + 1.0, zz + 0.15), "concrete")
+			kit.box(Vector3((x0 + x1) * 0.5, y + 0.6, zz + (0.17 if zz > z0 + 1.0 else -0.17)), Vector3(x1 - x0 - 1.0, 0.08, 0.02), "neon_cyan", 0.0, false)
+		# coches aparcados
+		for i in 2:
+			var cxp := lerpf(x0 + 6.0, x1 - 7.0, float(i))
+			_car(Vector3(cxp, y, (z0 + z1) * 0.5 + (2.8 if i == 0 else -2.8)), 0.0, CARS[rng.randi_range(0, CARS.size() - 1)])
+	# farolas en la azotea
+	for p in [Vector3(x0 + 1.0, lh * 3.0 + 1.0, z0 + 0.15), Vector3(x1 - 1.0, lh * 3.0 + 1.0, z1 - 0.15)]:
+		wb.street_lamp(p, 90.0)
+	buildings += 1
+
+## Gasolinera: marquesina de 4,6 m sobre pilares, dos islas de surtidores, tienda con neón,
+## escalera a su tejado (desde ahí se salta a la marquesina) y tótem de precios.
+func _gas_station(r: Rect2) -> void:
+	_occupy(r.grow(1.0))
+	var x0 := r.position.x
+	var z0 := r.position.y
+	kit.block(Vector3(x0, 0, z0), Vector3(r.end.x, 0.03, r.end.y), "concrete")
+	# marquesina
+	var cz := z0 + 5.0
+	var cx0 := x0 + 1.0
+	var cx1 := x0 + 14.0
+	kit.block(Vector3(cx0, 4.1, cz - 4.0), Vector3(cx1, 4.6, cz + 4.0), "stucco_w")
+	kit.box(Vector3((cx0 + cx1) * 0.5, 4.35, cz - 4.03), Vector3(cx1 - cx0, 0.12, 0.04), "neon_pink", 0.0, false)
+	kit.box(Vector3((cx0 + cx1) * 0.5, 4.35, cz + 4.03), Vector3(cx1 - cx0, 0.12, 0.04), "neon_pink", 0.0, false)
+	for px: float in [cx0 + 1.5, cx1 - 1.5]:
+		for pz: float in [cz - 2.5, cz + 2.5]:
+			kit.box(Vector3(px, 2.05, pz), Vector3(0.4, 4.1, 0.4), "steel")
+	# islas de surtidores (bordillo + dos surtidores de 1,6 m)
+	for ix: float in [cx0 + 4.5, cx1 - 4.5]:
+		kit.block(Vector3(ix - 0.7, 0, cz - 2.0), Vector3(ix + 0.7, 0.25, cz + 2.0), "concrete_d")
+		for pz: float in [cz - 1.0, cz + 1.0]:
+			kit.box(Vector3(ix, 0.25 + 0.8, pz), Vector3(0.6, 1.6, 0.9), "cont_r")
+	# tienda (tejado a 4 m, junto a la marquesina con 1,4 m de hueco)
+	var sx0 := cx1 + 1.4
+	wb.building(sx0, z0 + 1.0, sx0 + 6.5, z0 + 9.0, 4.0, "facade_mint", {"roof": "concrete", "parapet": false})
+	kit.box(Vector3(sx0 - 0.04, 1.3, z0 + 5.0), Vector3(0.08, 2.2, 6.0), "glass", 0.0, false)
+	kit.box(Vector3(sx0 - 0.06, 3.3, z0 + 5.0), Vector3(0.06, 0.25, 7.0), "neon_cyan", 0.0, false)
+	kit.stairs(Vector3(sx0 + 3.25, 0, z0 + 9.0 + 4.8), Vector3(0, 0, -1), 4.8, 4.0, 1.8, "metal_y")
+	# tótem de precios
+	var tp := Vector3(x0 + 0.8, 0, z0 + 13.5)
+	kit.box(tp + Vector3(0, 2.5, 0), Vector3(0.3, 5.0, 0.3), "steel", 0.0, true)
+	kit.box(tp + Vector3(0, 5.6, 0), Vector3(0.3, 2.0, 2.2), "cont_b", 0.0, false)
+	kit.box(tp + Vector3(0.17, 6.2, 0), Vector3(0.02, 0.5, 1.8), "neon_amber", 0.0, false)
+	buildings += 1
 
 # ------------------------------------------------------------------ polígono
 

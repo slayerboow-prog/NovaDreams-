@@ -48,7 +48,7 @@ func build(parent: Node3D, level_info: Dictionary) -> Dictionary:
 	prev.append_array(dkit.solids)
 	kit = fkit
 	var fill := CityFill.new()
-	fill.build(self, prev)
+	fill.build(self, prev, main_kit.stair_runs + dkit.stair_runs + main_kit.ramps + dkit.ramps)
 	kit = main_kit
 	_sea()
 	_boundaries()
