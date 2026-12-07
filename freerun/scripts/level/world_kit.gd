@@ -7,13 +7,17 @@ extends RefCounted
 ##
 ## Uso: kit.box(...), kit.rock(...), kit.cyl(...)... y al final kit.commit().
 
-const CHUNK := 48.0
+const CHUNK := 96.0                    # trozos grandes: menos mallas y llamadas de dibujo en móvil
 const VIS_END := 300.0                 # distancia a la que se oculta un trozo
 ## Copas de árbol que se mecen con el viento (vértices, sin coste de CPU)
 const WIND_MATS := ["foliage", "pine"]
 ## Materiales planos, emisivos o de cristal: no proyectan sombra (ahorran el pase de sombras en móvil)
 const NO_SHADOW := ["asphalt", "sidewalk", "sand", "seabed", "plaza", "grass", "glass", "glass_w",
 	"neon_pink", "neon_cyan", "neon_amber", "neon_violet", "wet_asphalt", "gym_floor", "tile"]
+## Piezas pequeñas (ruedas, tubos, neones, cristales, madera): se dejan de dibujar antes y sin sombra
+const DETAIL := ["rubber", "steel", "metal_r", "wood", "glass", "glass_w", "neon_pink", "neon_cyan",
+	"neon_amber", "neon_violet"]
+const DETAIL_VIS := 140.0
 const SURFACE := preload("res://shaders/surface.gdshader")
 
 ## Materiales del mundo: [color, color 2, patrón, escala, rugosidad, metálico]
@@ -417,10 +421,10 @@ func commit() -> int:
 		var mi := MeshInstance3D.new()
 		mi.mesh = mesh
 		mi.material_override = material(_mat_names[key.z])
-		mi.visibility_range_end = vis_end
-		mi.visibility_range_end_margin = 20.0
 		var mname: String = _mat_names[key.z]
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if mname in NO_SHADOW else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		mi.visibility_range_end = minf(vis_end, DETAIL_VIS) if mname in DETAIL else vis_end
+		mi.visibility_range_end_margin = 20.0
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if (mname in NO_SHADOW or mname in DETAIL) else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		root.add_child(mi)
 		n += 1
 	_surf.clear()

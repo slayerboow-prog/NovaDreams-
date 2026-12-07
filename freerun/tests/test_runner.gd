@@ -152,6 +152,7 @@ func _run_all() -> void:
 	await t_bar_hang_swing()
 	await t_city_bar()
 	await t_stair_assist()
+	await t_crowd()
 	await t_air_giro_queue()
 	await t_air_giro_double()
 	await t_dive()
@@ -4581,6 +4582,38 @@ func t_bar_hang_swing() -> void:
 	check("Barra: puntúa y tiene nombre", ComboSystem.MOVES.has("Giant Swing") and MoveNames.es("Bar Catch") == "Agarre a barra", "")
 	body.queue_free()
 	await get_tree().physics_frame
+
+## Peatones: aparecen alrededor, pisan suelo libre (nunca dentro de un muro) y se apartan
+func t_crowd() -> void:
+	var cr: Crowd = game.crowd
+	await place(Vector3(-20, 0.1, -10), Vector3.FORWARD)
+	cr.visible = true
+	cr.clear()
+	cr.build_now(player.global_position, 40.0)
+	await run(func(i, f): pass, 120)
+	var space := game.get_viewport().world_3d.direct_space_state
+	var bad := 0
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.4, 1.0, 0.4)
+	for n in cr.npcs:
+		var sq := PhysicsShapeQueryParameters3D.new()
+		sq.shape = box
+		sq.transform = Transform3D(Basis(), n.pos + Vector3(0, 0.9, 0))
+		sq.exclude = [player.get_rid()]
+		if not space.intersect_shape(sq, 1).is_empty():
+			bad += 1
+	check("Peatones: aparecen por la ciudad sin meterse en muros (%d, %d dentro)" % [cr.npcs.size(), bad], cr.npcs.size() >= 20 and bad <= 1, "")
+	# Se apartan cuando el atleta se les echa encima
+	var target: Dictionary = {}
+	for n in cr.npcs:
+		if n.wait <= 0.0:
+			target = n
+			break
+	var f0 := cr.fled
+	if not target.is_empty():
+		await place(target.pos + Vector3(0, 0.1, 0), Vector3.FORWARD)
+		await run(func(i, f): pass, 10)
+	check("Peatones: se apartan corriendo si se les echa encima", cr.fled > f0 and float(target.get("speed", 0.0)) > 3.0, "")
 
 ## Escaleras: con el joystick torcido 35° se sube igualmente sin caerse por el lado
 func t_stair_assist() -> void:
