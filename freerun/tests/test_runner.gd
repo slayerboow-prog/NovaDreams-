@@ -148,6 +148,7 @@ func _run_all() -> void:
 	await t_park()
 	await t_slow_motion()
 	await t_edge_and_takeoff()
+	await t_smooth_visual()
 	await t_air_giro_queue()
 	await t_air_giro_double()
 	await t_dive()
@@ -4532,6 +4533,18 @@ func t_park() -> void:
 
 
 ## Cámara lenta: al empezar un mortal el tiempo va más despacio ~1,5 s y vuelve a la normalidad.
+## El muñeco se dibuja interpolado entre pasos de física (móvil a 30-45 FPS sin tirones)
+func t_smooth_visual() -> void:
+	await place(Vector3(-35, 0.1, 30), Vector3.FORWARD)
+	await run(func(i, f): i.move = Vector2(0, 1), 40)
+	var r: BodyRig = game.rig
+	var a: Vector3 = r._phys_prev
+	var b: Vector3 = r._phys_cur
+	var mid := r.visual_origin()
+	var on_seg := a.distance_to(b) > 0.05 and absf(a.distance_to(mid) + mid.distance_to(b) - a.distance_to(b)) < 0.001 and b == player.global_position
+	check("Movimiento suave: el muñeco se dibuja entre los dos últimos pasos de física (%.3f m entre pasos)" % a.distance_to(b), on_seg, "%s %s %s" % [a, mid, b])
+	check("Movimiento suave: la cámara no usa interpolación propia (sigue al muñeco)", game.camera.physics_interpolation_mode == Node.PHYSICS_INTERPOLATION_MODE_OFF, "")
+
 func t_edge_and_takeoff() -> void:
 	# Plataforma de 3 m con borde en z = 38
 	var body := StaticBody3D.new()

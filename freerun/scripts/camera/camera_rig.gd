@@ -97,6 +97,9 @@ func setup(p: PlayerController, r: InputRouter) -> void:
 	player = p
 	router = r
 	top_level = true
+	# La cámara se coloca en cada fotograma (_process) a partir de la posición ya interpolada del
+	# atleta: sin interpolación física propia (si no, a FPS distintos de 60 va a tirones)
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	cam = Camera3D.new()
 	cam.fov = BASE_FOV
 	cam.near = 0.08
@@ -164,7 +167,7 @@ func _process(dt: float) -> void:
 	_auto_align(dt, in_air)
 
 	# --- Punto de mira: posición del atleta + anticipación, con el eje vertical tranquilo ---
-	var ppos := player.get_global_transform_interpolated().origin
+	var ppos := rig.visual_origin() if rig else player.get_global_transform_interpolated().origin
 	if ppos.distance_to(_focus) > 9.0:
 		snap()                                       # reaparición o teletransporte: sin barrido
 		return
