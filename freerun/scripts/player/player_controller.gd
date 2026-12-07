@@ -525,6 +525,7 @@ func _state_ground(dt: float) -> void:
 				acc = t.decel                          # al aflojar el joystick frena enseguida a la nueva velocidad
 			spd = move_toward(spd, target_speed, acc * dt)
 		hv = heading * spd
+		hv = _stair_assist(hv, wish)
 		if not running and stun <= 0.0 and jump_load <= 0.0:
 			hv = _edge_stop(hv, dt)
 		else:
@@ -844,6 +845,52 @@ const EDGE_DROP := 1.1
 const EDGE_PUSH := 0.6
 var edge_push_t := 0.0
 var at_edge := false
+var stair_runs: Array = []          # [inicio, fin, ancho] de cada escalera del mundo
+var on_stairs := false
+
+## Asistencia en escaleras: si se avanza a lo largo de una escalera (aunque el joystick vaya
+## torcido hasta 55°), el atleta sube o baja recto por ella y se recoloca hacia el centro en vez
+## de salirse por el lado. Empujando claramente hacia un lado (o saltando) se sale sin problema.
+func _stair_assist(hv: Vector3, wish: Vector3) -> Vector3:
+	on_stairs = false
+	var spd := hv.length()
+	if stair_runs.is_empty() or spd < 0.3:
+		return hv
+	var p := global_position
+	for r in stair_runs:
+		var w: float = r[2]
+		if w > 3.2:
+			continue
+		var a: Vector3 = r[0]
+		var b: Vector3 = r[1]
+		var hd := Vector3(b.x - a.x, 0, b.z - a.z)
+		var len := hd.length()
+		if len < 0.5:
+			continue
+		var u := hd / len
+		var rel := Vector3(p.x - a.x, 0, p.z - a.z)
+		var s := rel.dot(u)
+		if s < -0.2 or s > len + 0.1:
+			continue
+		var side := Vector3(u.z, 0, -u.x)
+		var lat := rel.dot(side)
+		if absf(lat) > w * 0.5 + 0.35:
+			continue
+		var y_on := a.y + (b.y - a.y) * clampf(s / len, 0.0, 1.0)
+		if absf(p.y - y_on) > 0.7:
+			continue
+		on_stairs = true
+		var dir := wish if wish.length() > 0.1 else hv / spd
+		var along := dir.normalized().dot(u)
+		if absf(along) < 0.57:                 # más de 55° de la escalera: quiere salir de lado
+			return hv
+		var safe := maxf(w * 0.5 - 0.35, 0.0)
+		var back := 0.0
+		if absf(lat) > safe:
+			back = -signf(lat) * minf((absf(lat) - safe) * 6.0, 2.5)
+		return u * signf(along) * spd + side * back
+	return hv
+
 
 func _edge_unsafe(dir: Vector3, spd: float) -> bool:
 	var p := global_position + dir * (0.2 + spd * 0.06) + Vector3.UP * 0.6

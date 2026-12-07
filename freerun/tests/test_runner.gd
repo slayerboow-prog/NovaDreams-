@@ -151,6 +151,7 @@ func _run_all() -> void:
 	await t_smooth_visual()
 	await t_bar_hang_swing()
 	await t_city_bar()
+	await t_stair_assist()
 	await t_air_giro_queue()
 	await t_air_giro_double()
 	await t_dive()
@@ -4580,6 +4581,22 @@ func t_bar_hang_swing() -> void:
 	check("Barra: puntúa y tiene nombre", ComboSystem.MOVES.has("Giant Swing") and MoveNames.es("Bar Catch") == "Agarre a barra", "")
 	body.queue_free()
 	await get_tree().physics_frame
+
+## Escaleras: con el joystick torcido 35° se sube igualmente sin caerse por el lado
+func t_stair_assist() -> void:
+	await place(Vector3(-17.3, 0.1, -100.6), Vector3.FORWARD)
+	player.camera_yaw = 0.0
+	var best := {"y": 0.0}
+	await run(func(i, f):
+		i.move = Vector2(sin(deg_to_rad(35.0)), cos(deg_to_rad(35.0))) * 0.75
+		best.y = maxf(best.y, player.global_position.y), 420)
+	check("Escaleras: subiendo con el joystick torcido no se cae por el lado (llega a %.1f m)" % best.y, best.y > 4.6, str(player.global_position))
+	var wide := 0
+	for r in game.level_info.get("world_stairs", []):
+		if float(r[2]) >= 1.5:
+			wide += 1
+	check("Escaleras: todas de 1,5 m o más (%d de %d)" % [wide, game.level_info.get("world_stairs", []).size()],
+		wide == game.level_info.get("world_stairs", []).size(), "")
 
 ## Las barras del mundo (parque de barras de la plaza del barrio oeste) sirven para colgarse
 func t_city_bar() -> void:

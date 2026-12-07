@@ -37,6 +37,7 @@ func _ready() -> void:
 	add_child(player)
 	player.router = router
 	player.water_volumes = level_info.water
+	player.stair_runs = level_info.get("world_stairs", [])
 	player.buoys = level_info.get("buoys", [])
 	player.sand_zones = level_info.get("sand", [])
 	player.foam_zones = level_info.get("foam", [])

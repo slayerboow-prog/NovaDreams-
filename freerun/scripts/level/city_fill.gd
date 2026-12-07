@@ -41,6 +41,7 @@ func build(w: WorldBuilder, solids: Array) -> void:
 			[-30.0, -90.0, 5.0], [20.0, -100.0, 4.0], [98.0, -100.0, 5.0], [10.0, -80.0, 7.0],
 			[-40.0, -100.0, 4.0], [0.0, -60.0, 6.0], [40.0, -80.0, 5.0]]:
 		keep.append([Vector2(p[0], p[1]), p[2]])
+	_freeway()
 	_west_quarter()
 	_industrial_fill()
 	_yard()
@@ -82,6 +83,81 @@ func _claim(r: Rect2, margin := 0.5) -> bool:
 		return false
 	_occupy(r)
 	return true
+
+# ------------------------------------------------------------------ autopista elevada
+
+const FW_Z := -177.5        # eje (mediana de la Avenida Norte)
+const FW_Y := 7.0           # cota del tablero
+const FW_X0 := -112.0       # tramo elevado; rampas de 45 m a cada lado
+const FW_X1 := 44.0
+
+## Autopista elevada sobre la Avenida Norte: tablero de 11 m a 7 m de altura sobre pilas en la
+## mediana, rampas de acceso de 45 m en los dos extremos (se sube corriendo), New Jersey a los
+## lados, coches parados, farolas y pórticos de señalización. Por debajo se cruza la avenida.
+func _freeway() -> void:
+	var hw := 5.5
+	# Los árboles de la mediana bajo el tablero y las rampas se quitan
+	var keep_trees := []
+	for t in wb.trees:
+		var tp: Vector3 = t[0]
+		if not (absf(tp.z - FW_Z) < 2.0 and tp.x > FW_X0 - 50.0 and tp.x < FW_X1 + 50.0):
+			keep_trees.append(t)
+	wb.trees = keep_trees
+	# Tablero y pretiles
+	kit.block(Vector3(FW_X0, FW_Y - 0.8, FW_Z - hw), Vector3(FW_X1, FW_Y, FW_Z + hw), "asphalt")
+	for sd: float in [-1.0, 1.0]:
+		var zb := FW_Z + sd * (hw - 0.22)
+		kit.box(Vector3((FW_X0 + FW_X1) * 0.5, FW_Y + 0.45, zb), Vector3(FW_X1 - FW_X0, 0.9, 0.44), "concrete")
+		kit.box(Vector3((FW_X0 + FW_X1) * 0.5, FW_Y - 0.4, FW_Z + sd * (hw + 0.05)), Vector3(FW_X1 - FW_X0, 0.8, 0.1), "metal_y", 0.0, false)
+	# Marcas viales: discontinua central y líneas de borde
+	var x := FW_X0 + 2.0
+	while x < FW_X1 - 3.0:
+		kit.box(Vector3(x + 1.5, FW_Y + 0.012, FW_Z), Vector3(3.0, 0.02, 0.18), "stucco_w", 0.0, false)
+		x += 7.0
+	for sd: float in [-1.0, 1.0]:
+		kit.box(Vector3((FW_X0 + FW_X1) * 0.5, FW_Y + 0.012, FW_Z + sd * (hw - 0.75)), Vector3(FW_X1 - FW_X0, 0.02, 0.14), "metal_y", 0.0, false)
+	# Rampas de acceso (ancho 9 m)
+	var ramps := [[Vector3(FW_X0 - 45.0, 0.0, FW_Z), Vector3(FW_X0, FW_Y, FW_Z)], [Vector3(FW_X1 + 45.0, 0.0, FW_Z), Vector3(FW_X1, FW_Y, FW_Z)]]
+	for r in ramps:
+		kit.ramp(r[0], r[1], 9.0, "asphalt", 0.6)
+	# Pilas en los huecos de la mediana (cada 14 m), con dintel bajo el tablero
+	var px := -160.0 + 11.5
+	while px < 95.0:
+		var top := FW_Y - 0.8
+		if px < FW_X0:
+			top = FW_Y * (px - (FW_X0 - 45.0)) / 45.0 - 0.6
+		elif px > FW_X1:
+			top = FW_Y * ((FW_X1 + 45.0) - px) / 45.0 - 0.6
+		if top > 2.4:
+			var visual_only := px < FW_X0 or px > FW_X1
+			kit.box(Vector3(px, top * 0.5, FW_Z), Vector3(1.4, top, 1.4), "concrete_d", 0.0, not visual_only)
+			if visual_only:
+				kit.collider(Vector3(px, top * 0.5, FW_Z), Vector3(1.4, top, 1.4))
+			else:
+				kit.box(Vector3(px, top - 0.3, FW_Z), Vector3(1.6, 0.6, 2.0 * hw - 1.0), "concrete_d")
+			_occupy(Rect2(px - 0.7, FW_Z - 0.7, 1.4, 1.4))
+		px += 14.0
+	# Coches parados en los carriles (obstáculos para vaults y kongs)
+	for i in 7:
+		var cx := FW_X0 + 12.0 + i * 21.0 + rng.randf_range(-3.0, 3.0)
+		var cz := FW_Z + (2.4 if i % 2 == 0 else -2.4)
+		_car(Vector3(cx, FW_Y, cz), 90.0, CARS[rng.randi_range(0, CARS.size() - 1)])
+	# Farolas sobre el pretil
+	x = FW_X0 + 6.0
+	var k := 0
+	while x < FW_X1:
+		var sd := 1.0 if k % 2 == 0 else -1.0
+		wb.street_lamp(Vector3(x, FW_Y + 0.9, FW_Z + sd * (hw - 0.22)), 0.0 if sd > 0.0 else 180.0)
+		x += 18.0
+		k += 1
+	# Pórticos de señalización (postes con colisión, panel visual)
+	for gx: float in [-70.0, 12.0]:
+		for sd: float in [-1.0, 1.0]:
+			kit.box(Vector3(gx, FW_Y + 3.2, FW_Z + sd * (hw - 0.22)), Vector3(0.35, 6.4, 0.35), "steel")
+		kit.box(Vector3(gx, FW_Y + 6.2, FW_Z), Vector3(0.4, 0.4, 2.0 * hw), "steel", 0.0, false)
+		for sd: float in [-1.0, 1.0]:
+			kit.box(Vector3(gx + 0.25, FW_Y + 5.4, FW_Z + sd * 2.5), Vector3(0.08, 1.4, 3.8), "cont_g", 0.0, false)
+			kit.box(Vector3(gx + 0.3, FW_Y + 5.4, FW_Z + sd * 2.5), Vector3(0.02, 0.1, 3.0), "stucco_w", 0.0, false)
 
 # ------------------------------------------------------------------ barrio oeste
 
@@ -140,10 +216,10 @@ func _block(x0: float, z0: float, x1: float, z1: float) -> void:
 			if floors >= 3 and lz1 - lz0 >= 9.0:
 				if Vector3.LEFT in sides:
 					wb.fire_escape_x(lx0, lz0 + 0.8, lz1 - 0.8, h, -1.0, 3.0)
-					_occupy(Rect2(lx0 - 2.6, lz0, 2.6, lz1 - lz0))
+					_occupy(Rect2(lx0 - 3.2, lz0, 3.2, lz1 - lz0))
 				elif Vector3.RIGHT in sides:
 					wb.fire_escape_x(lx1, lz0 + 0.8, lz1 - 0.8, h, 1.0, 3.0)
-					_occupy(Rect2(lx1, lz0, 2.6, lz1 - lz0))
+					_occupy(Rect2(lx1, lz0, 3.2, lz1 - lz0))
 	wb.roof_steps(roofs)
 	_street_furniture(x0, z0, x1, z1)
 
@@ -275,15 +351,15 @@ func _industrial_fill() -> void:
 		tries += 1
 		var w := rng.randf_range(9.0, 18.0)
 		var d := rng.randf_range(7.0, 12.0)
-		var x := rng.randf_range(-42.0, 92.0 - w)
+		var x := rng.randf_range(-42.0, 90.0 - w)
 		var z := rng.randf_range(-139.0, -84.0 - d)
 		var r := Rect2(x, z, w, d)
 		if not _free(r, 2.6):
 			continue
-		_occupy(r.grow(1.8))
+		_occupy(r.grow(2.0))
 		var h := rng.randf_range(6.5, 10.0)
 		wb.building(x, z, x + w, z + d, h, "metal", {"roof": "metal", "parapet_mat": "metal"})
-		kit.stairs(Vector3(x + w + 0.75, 0, z + d - 0.6), Vector3(0, 0, -1), d - 1.2, h, 1.3, "metal_y")
+		kit.stairs(Vector3(x + w + 0.95, 0, z + d - 0.6), Vector3(0, 0, -1), d - 1.2, h, 1.8, "metal_y")
 		# Portón y muelle de carga (1,2 m) en la fachada sur
 		kit.box(Vector3(x + w * 0.4, 1.9, z + d + 0.04), Vector3(4.0, 3.8, 0.08), "metal_r", 0.0, false)
 		kit.block(Vector3(x + 1.0, 0, z + d), Vector3(x + w * 0.4 + 2.4, 1.2, z + d + 1.6), "concrete")
@@ -298,13 +374,13 @@ func _yard() -> void:
 		var x := -42.0
 		while x < 92.0:
 			var w := rng.randf_range(8.0, 12.0)
-			var r := Rect2(x - 1.5, z, w + 1.5, 6.5)
+			var r := Rect2(x - 1.9, z, w + 1.9, 6.5)
 			if placed < 7 and _free(r, 1.6):
 				_occupy(r.grow(1.0))
 				var h := rng.randf_range(4.4, 6.2)
 				wb.building(x, z, x + w, z + 6.5, h, "brick" if rng.randf() < 0.5 else "concrete", {"roof": "metal", "parapet": false})
 				kit.box(Vector3(x + w * 0.5, 1.6, z + 6.54), Vector3(3.2, 3.2, 0.08), "metal_r", 0.0, false)
-				kit.stairs(Vector3(x - 0.75, 0, z + 6.2), Vector3(0, 0, -1), 5.9, h, 1.3, "metal_y")
+				kit.stairs(Vector3(x - 0.95, 0, z + 6.2), Vector3(0, 0, -1), 5.9, h, 1.8, "metal_y")
 				kit.box(Vector3(x + w * 0.5, 3.45, z + 7.2), Vector3(w - 1.0, 0.08, 1.4), AWNINGS[rng.randi_range(0, 3)], 0.0, true)
 				buildings += 1
 				placed += 1

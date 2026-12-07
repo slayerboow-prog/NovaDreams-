@@ -114,7 +114,8 @@ var piece_count := 0                   # piezas añadidas (estadística)
 ## Volúmenes sólidos (AABB) y escaleras construidos: los usa ParkourGraph para comprobar que todo
 ## el mapa se puede recorrer haciendo parkour (cada tejado y plataforma alcanzable desde el suelo).
 var solids: Array[AABB] = []
-var ramps: Array = []                  # [Vector3 inicio (abajo), Vector3 fin (arriba), ancho]
+var ramps: Array = []
+var stair_runs: Array = []             # escaleras: [inicio, fin, ancho] (asistencia al subir)                  # [Vector3 inicio (abajo), Vector3 fin (arriba), ancho]
 
 func _init(parent: Node3D, name := "World") -> void:
 	root = Node3D.new()
@@ -243,6 +244,7 @@ func stairs(start: Vector3, dir: Vector3, run: float, rise: float, width: float,
 	sh.size = Vector3(width, 0.2, len)
 	_add_shape(mid, sh, Transform3D(basis, mid))
 	ramps.append([start, start + d * run + Vector3.UP * rise, width])
+	stair_runs.append([start, start + d * run + Vector3.UP * rise, width])
 
 ## Cilindro vertical (o con base dada): postes, tuberías, troncos, bolardos.
 func cyl(pos: Vector3, radius: float, height: float, mat_name: String, collide := true, basis := Basis(), seg := 10) -> void:
