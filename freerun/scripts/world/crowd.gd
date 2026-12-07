@@ -29,6 +29,10 @@ var mm: MultiMesh               # de cerca: persona detallada (cuerpo redondeado
 var mmi: MultiMeshInstance3D
 var mm_far: MultiMesh           # de lejos (> NEAR m): versión simple de pocos polígonos
 const NEAR := 28.0
+const HERO_R := 22.0            # de cerca (los más próximos): el modelo realista del jugador
+var heroes: Array = []          # NpcActor
+var max_heroes := 4
+var _next_id := 1
 var rng := RandomNumberGenerator.new()
 var fled := 0                   # estadística (pruebas)
 var _probe_cursor := 0
@@ -65,11 +69,29 @@ func _make_mm(mesh: Mesh, mat: Material) -> MultiMesh:
 	add_child(inst)
 	return m
 
+## Crea de antemano los peatones realistas (instanciar en mitad de la partida daría tirones).
+func set_heroes(count: int) -> void:
+	max_heroes = clampi(count, 0, 12)
+	while heroes.size() < max_heroes:
+		var h := NpcActor.new()
+		add_child(h)
+		var r := RandomNumberGenerator.new()
+		r.seed = 777 + heroes.size() * 31
+		if not h.build(r):
+			h.queue_free()
+			max_heroes = heroes.size()
+			return
+		h.visible = false
+		heroes.append(h)
+
 func set_count(count: int) -> void:
 	max_npcs = clampi(count, 0, 200)
 
 func clear() -> void:
 	npcs.clear()
+	for h in heroes:
+		h.visible = false
+		h.npc_ref = null
 	mm.visible_instance_count = 0
 	mm_far.visible_instance_count = 0
 
@@ -203,8 +225,9 @@ func _spawn_some() -> void:
 			"base": 0.0, "off": rng.randf_range(-0.8, 0.8),
 			"flee": 0.0, "wait": 0.0 if walking else rng.randf_range(4.0, 14.0),
 			"pos": _key_pos(k) + Vector3(0, nav[k], 0), "yaw": rng.randf() * TAU,
-			"seed": rng.randf(), "hue": rng.randf(), "phase": rng.randf(),
+			"seed": rng.randf(), "hue": rng.randf(), "phase": rng.randf(), "id": _next_id,
 		}
+		_next_id += 1
 		n.base = n.speed
 		npcs.append(n)
 
@@ -295,8 +318,47 @@ func _update(dt: float) -> void:
 	var eye: Vector3 = cam.global_position if cam else pp
 	var near_n := 0
 	var far_n := 0
+	# Los más próximos a la cámara llevan el cuerpo realista
+	var cand: Array = []
+	for n in npcs:
+		var d2: float = (n.pos as Vector3).distance_squared_to(eye)
+		if d2 < HERO_R * HERO_R:
+			cand.append([d2, n])
+	cand.sort_custom(func(x, y): return x[0] < y[0])
+	var hero_of := {}                 # id del peatón -> NpcActor (o true si aún no tiene)
+	var by_id := {}
+	for k in mini(cand.size(), max_heroes):
+		hero_of[cand[k][1].id] = true
+		by_id[cand[k][1].id] = cand[k][1]
+	# los que ya tenían cuerpo lo conservan (sin cambiar de ropa de golpe)
+	var free_h: Array = []
+	for h: NpcActor in heroes:
+		if h.npc_ref != null and hero_of.has(h.npc_ref):
+			hero_of[h.npc_ref] = h
+		else:
+			h.npc_ref = null
+			free_h.append(h)
+	for id in hero_of.keys():
+		if hero_of[id] is bool:
+			if free_h.is_empty():
+				hero_of.erase(id)
+				continue
+			var h: NpcActor = free_h.pop_back()
+			h.npc_ref = id
+			h.phase = float(by_id[id].phase) * TAU
+			hero_of[id] = h
+	for h: NpcActor in free_h:
+		h.visible = false
+	for id in hero_of.keys():
+		var h: NpcActor = hero_of[id]
+		var n: Dictionary = by_id[id]
+		h.visible = true
+		h.global_transform = Transform3D(Basis(Vector3.UP, n.yaw), n.pos)
+		h.animate(0.0 if n.wait > 0.0 else float(n.speed), dt)
 	for j in npcs.size():
 		var n: Dictionary = npcs[j]
+		if hero_of.has(n.id):
+			continue
 		var sc := 0.94 + 0.12 * float(n.seed)
 		var xf := Transform3D(Basis(Vector3.UP, n.yaw).scaled(Vector3(sc, sc, sc)), n.pos)
 		var rate: float = 0.0 if n.wait > 0.0 else float(n.speed) * 1.25

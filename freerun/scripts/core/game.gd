@@ -20,6 +20,7 @@ var sun: DirectionalLight3D
 var env: WorldEnvironment
 var crowd: Crowd
 const CROWD_COUNT := [30, 60, 110]       # peatones por calidad gráfica
+const CROWD_HEROES := [2, 4, 8]          # de ellos, con el modelo realista (los más cercanos)
 const VIS_SCALE := [0.55, 0.75, 1.0]     # distancia de dibujado por calidad gráfica
 const RES_MAX := [0.75, 0.9, 1.0]        # escala de render máxima por calidad
 var _fps_avg := 60.0
@@ -51,6 +52,7 @@ func _ready() -> void:
 	crowd.name = "Crowd"
 	add_child(crowd)
 	crowd.setup(player, CROWD_COUNT[clampi(Settings.graphics_preset, 0, 2)])
+	crowd.set_heroes(CROWD_HEROES[clampi(Settings.graphics_preset, 0, 2)])
 	rig = BodyRig.new()
 	rig.name = "Rig"
 	player.add_child(rig)
@@ -181,6 +183,7 @@ func apply_graphics() -> void:
 	_apply_draw_distance(VIS_SCALE[clampi(p, 0, 2)])
 	if crowd:
 		crowd.set_count(CROWD_COUNT[clampi(p, 0, 2)])
+		crowd.set_heroes(CROWD_HEROES[clampi(p, 0, 2)])
 	match p:
 		0:
 			sun.shadow_enabled = false

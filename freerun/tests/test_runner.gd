@@ -4603,6 +4603,17 @@ func t_crowd() -> void:
 		if not space.intersect_shape(sq, 1).is_empty():
 			bad += 1
 	check("Peatones: aparecen por la ciudad sin meterse en muros (%d, %d dentro)" % [cr.npcs.size(), bad], cr.npcs.size() >= 20 and bad <= 1, "")
+	# Los más cercanos llevan el modelo realista del jugador, animado
+	cr.set_heroes(4)
+	await run(func(i, f): pass, 30)
+	var vis: Array = cr.heroes.filter(func(h): return h.visible)
+	var moved := false
+	if not vis.is_empty():
+		var h: NpcActor = vis[0]
+		var q0: Quaternion = (h.joints["hip_l"] as Node3D).quaternion
+		await run(func(i, f): pass, 20)
+		moved = h.visible and not (h.joints["hip_l"] as Node3D).quaternion.is_equal_approx(q0)
+	check("Peatones: los cercanos usan el modelo realista y se animan (%d visibles)" % vis.size(), vis.size() >= 1 and moved, "")
 	# Se apartan cuando el atleta se les echa encima
 	var target: Dictionary = {}
 	for n in cr.npcs:
