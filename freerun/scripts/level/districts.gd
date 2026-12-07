@@ -111,16 +111,16 @@ func escape(x: float, z0: float, z1: float, y0: float, top: float, side: float, 
 		up = not up
 	var ox := x + side * (2.0 * w + 0.08)
 	for zz in [z0, z1]:
-		kit.box(Vector3(ox, (y0 + top) * 0.5 + 0.5, zz), Vector3(0.08, top - y0 + 1.0, 0.08), mat, 0.0, false)
+		kit.box(Vector3(ox, (y0 + top) * 0.5 + 0.5, zz), Vector3(0.08, top - y0 + 1.0, 0.08), mat, 0.0, true)
 	return landings
 
-## Pasamanos inclinado (visual) entre dos puntos del suelo de una escalera, a 0,95 m.
+## Pasamanos inclinado (con colisión: barandilla para vaults y precisiones) entre dos puntos del suelo de una escalera, a 0,95 m.
 func handrail(a: Vector3, b: Vector3, mat := "steel") -> void:
-	kit.pipe(a + Vector3.UP * 0.95, b + Vector3.UP * 0.95, 0.03, mat, false)
+	kit.pipe(a + Vector3.UP * 0.95, b + Vector3.UP * 0.95, 0.03, mat, true)
 	var n := maxi(int(a.distance_to(b) / 2.0), 1)
 	for i in n + 1:
 		var p := a.lerp(b, float(i) / n)
-		kit.box(p + Vector3(0, 0.47, 0), Vector3(0.04, 0.95, 0.04), mat, 0.0, false)
+		kit.box(p + Vector3(0, 0.47, 0), Vector3(0.04, 0.95, 0.04), mat, 0.0, true)
 
 ## Farola (sin colisión arriba; el poste sí, fino): brazo y luminaria.
 func lamp(p: Vector3, yaw := 0.0, mat := "steel", light := "neon_amber") -> void:
@@ -130,18 +130,18 @@ func lamp(p: Vector3, yaw := 0.0, mat := "steel", light := "neon_amber") -> void
 	kit.box(p + Vector3(0, 5.1, 0) + d, Vector3(0.36, 0.08, 0.36), light, 0.0, false)
 
 ## Rótulo vertical de neón perpendicular a una fachada: `p` es el punto de la fachada, `out` la
-## normal hacia la calle. Solo visual.
+## normal hacia la calle. Con colisión: se puede trepar, correr por la pared o agarrarse.
 func vsign(p: Vector3, out: Vector3, h: float, mat: String) -> void:
 	var yaw := rad_to_deg(atan2(out.x, out.z))
-	kit.box(p + out * 0.75, Vector3(0.22, h, 1.2), mat, yaw, false)
-	kit.box(p + out * 0.75 + Vector3(0, h * 0.5 + 0.05, 0), Vector3(0.3, 0.1, 1.3), "steel", yaw, false)
+	kit.box(p + out * 0.75, Vector3(0.22, h, 1.2), mat, yaw, true)
+	kit.box(p + out * 0.75 + Vector3(0, h * 0.5 + 0.05, 0), Vector3(0.3, 0.1, 1.3), "steel", yaw, true)
 	kit.box(p + out * 0.08 + Vector3(0, h * 0.3, 0), Vector3(0.1, 0.1, 0.16), "steel", yaw, false)
 	signs += 1
 
 ## Rótulo plano sobre una fachada (escaparate, cartel de azotea).
 func fsign(p: Vector3, out: Vector3, w: float, h: float, mat: String) -> void:
 	var yaw := rad_to_deg(atan2(out.x, out.z)) + 90.0
-	kit.box(p + out * 0.12, Vector3(w, h, 0.12), mat, yaw, false)
+	kit.box(p + out * 0.12, Vector3(w, h, 0.12), mat, yaw, true)
 	signs += 1
 
 func label(text: String, p: Vector3, size: int, color: Color, yaw := 0.0) -> void:
@@ -150,7 +150,7 @@ func label(text: String, p: Vector3, size: int, color: Color, yaw := 0.0) -> voi
 ## Coche aparcado: carrocería maciza (obstáculo de 1,4 m para vaults y kongs) y cabina de cristal.
 func car(p: Vector3, yaw: float, mat: String) -> void:
 	kit.box(p + Vector3(0, 0.45, 0), Vector3(1.8, 0.7, 4.2), mat, yaw)
-	kit.box(p + Vector3(0, 1.08, 0) + Basis(Vector3.UP, deg_to_rad(yaw)) * Vector3(0, 0, -0.2), Vector3(1.6, 0.56, 2.2), "glass", yaw, false)
+	kit.box(p + Vector3(0, 1.08, 0) + Basis(Vector3.UP, deg_to_rad(yaw)) * Vector3(0, 0, -0.2), Vector3(1.6, 0.56, 2.2), "glass", yaw, true)
 	for s in [-1.0, 1.0]:
 		for f in [-1.3, 1.3]:
 			var o := Basis(Vector3.UP, deg_to_rad(yaw)) * Vector3(s * 0.85, 0, f)
@@ -325,13 +325,13 @@ func _slab(x0: float, z0: float, x1: float, z1: float, base: float, top: float) 
 	while y < top - 0.5:
 		for s in [-1.0, 1.0]:
 			var zf := z1 + 0.2 if s > 0 else z0 - 0.2
-			kit.box(Vector3((x0 + x1) * 0.5, y, zf), Vector3(x1 - x0 + 0.6, 0.22, 0.45), "brutal_d", 0.0, false)
-			kit.box(Vector3((x0 + x1) * 0.5, y + 1.3, zf + s * -0.17), Vector3(x1 - x0 - 1.0, 1.4, 0.06), "glass", 0.0, false)
+			kit.box(Vector3((x0 + x1) * 0.5, y, zf), Vector3(x1 - x0 + 0.6, 0.22, 0.45), "brutal_d", 0.0, true)
+			kit.box(Vector3((x0 + x1) * 0.5, y + 1.3, zf + s * -0.17), Vector3(x1 - x0 - 1.0, 1.4, 0.06), "glass", 0.0, true)
 		y += 3.0
 	var fx := x0 + 1.5
 	while fx < x1 - 1.0:
 		for zf in [z0 - 0.35, z1 + 0.35]:
-			kit.box(Vector3(fx, (base + top) * 0.5, zf), Vector3(0.25, top - base, 0.5), "brutal", 0.0, false)
+			kit.box(Vector3(fx, (base + top) * 0.5, zf), Vector3(0.25, top - base, 0.5), "brutal", 0.0, true)
 		fx += 3.0
 
 ## Pilares de precisión (0,7 × 0,7 m) en retícula, de 0,8 a 2,2 m, a 2,2–2,6 m entre centros.
@@ -439,7 +439,7 @@ func _neon_block(x0: float, z0: float, x1: float, z1: float, street_side: float,
 			var ax := x0 + (i + 1) * (bw + alley) - alley * 0.5
 			for k in 5:
 				var zz := za + 3.0 + k * (zb - za - 6.0) / 4.0
-				kit.pipe(Vector3(ax - alley * 0.5, 6.0 + k * 0.4, zz), Vector3(ax + alley * 0.5, 6.0 + k * 0.4, zz), 0.015, "rubber", false)
+				kit.pipe(Vector3(ax - alley * 0.5, 6.0 + k * 0.4, zz), Vector3(ax + alley * 0.5, 6.0 + k * 0.4, zz), 0.015, "rubber", true)
 				kit.box(Vector3(ax, 5.6 + k * 0.4, zz), Vector3(0.28, 0.4, 0.28), "neon_amber" if k % 2 == 0 else "neon_pink", 0.0, false)
 
 ## Rótulos, toldos (con colisión: se escalan), persianas y equipos de cada edificio de neón.
@@ -469,8 +469,8 @@ func _neon_dress(x0: float, z0: float, x1: float, z1: float, h: float, street_si
 	if h >= 17.0 and rng.randf() < 0.6:
 		var cxz := Vector3((x0 + x1) * 0.5, h, z0 + 2.0)
 		for lx in [-2.5, 2.5]:
-			kit.box(cxz + Vector3(lx, 1.6, 0), Vector3(0.15, 3.2, 0.15), "steel", 0.0, false)
-		kit.box(cxz + Vector3(0, 4.6, 0), Vector3(7.0, 2.8, 0.25), neons[rng.randi() % neons.size()], 0.0, false)
+			kit.box(cxz + Vector3(lx, 1.6, 0), Vector3(0.15, 3.2, 0.15), "steel", 0.0, true)
+		kit.box(cxz + Vector3(0, 4.6, 0), Vector3(7.0, 2.8, 0.25), neons[rng.randi() % neons.size()], 0.0, true)
 		signs += 1
 	# Máquinas expendedoras junto a la puerta (1,8 m: se suben)
 	if rng.randf() < 0.5:
@@ -489,7 +489,7 @@ func _neon_viaduct() -> void:
 		z -= 16.0
 	# Barandillas de la vía (a los lados)
 	for sx in [-42.4, -37.6]:
-		kit.box(Vector3(sx, y + 0.5, (NORTH_Z + 2.0 - 196.0) * 0.5), Vector3(0.08, 1.0, -196.0 - NORTH_Z - 2.0), "steel", 0.0, false)
+		kit.box(Vector3(sx, y + 0.5, (NORTH_Z + 2.0 - 196.0) * 0.5), Vector3(0.08, 1.0, -196.0 - NORTH_Z - 2.0), "steel", 0.0, true)
 	# Estación (z −330..−350): andenes a los lados del viaducto y escaleras al suelo
 	for s in [-1.0, 1.0]:
 		var px: float = -40.0 + s * 4.5
@@ -499,8 +499,8 @@ func _neon_viaduct() -> void:
 		fsign(Vector3(px, y + 2.6, -330.0), Vector3(0, 0, 1), 3.4, 0.6, "neon_cyan")
 	# Tren parado en la estación
 	kit.block(Vector3(-41.6, y, -349.0), Vector3(-38.4, y + 3.4, -331.0), "cont_w")
-	kit.box(Vector3(-41.62, y + 2.0, -340.0), Vector3(0.04, 0.9, 17.0), "glass", 0.0, false)
-	kit.box(Vector3(-38.38, y + 2.0, -340.0), Vector3(0.04, 0.9, 17.0), "glass", 0.0, false)
+	kit.box(Vector3(-41.62, y + 2.0, -340.0), Vector3(0.04, 0.9, 17.0), "glass", 0.0, true)
+	kit.box(Vector3(-38.38, y + 2.0, -340.0), Vector3(0.04, 0.9, 17.0), "glass", 0.0, true)
 	kit.box(Vector3(-41.63, y + 0.8, -340.0), Vector3(0.03, 0.12, 17.6), "neon_pink", 0.0, false)
 	kit.box(Vector3(-38.37, y + 0.8, -340.0), Vector3(0.03, 0.12, 17.6), "neon_pink", 0.0, false)
 	label("STATION", Vector3(-40.0, y + 4.2, -329.8), 80, Color(0.6, 0.95, 1.0), 0.0)
@@ -513,7 +513,7 @@ func _neon_bridge(c: Vector3) -> void:
 		kit.stairs(Vector3(c.x + s * 6.0, 0, c.z + 1.5 + 12.0), Vector3(0, 0, -1), 12.0, y, 2.5, "metal")
 		kit.block(Vector3(c.x + s * 6.0 - 1.25, y - 0.3, c.z - 1.5), Vector3(c.x + s * 6.0 + 1.25, y, c.z + 1.5), "metal")
 		for zz in [c.z - 1.5, c.z + 1.5]:
-			kit.box(Vector3(c.x, y + 0.5, zz), Vector3(12.0, 1.0, 0.05), "glass_w", 0.0, false)
+			kit.box(Vector3(c.x, y + 0.5, zz), Vector3(12.0, 1.0, 0.05), "glass_w", 0.0, true)
 	fsign(Vector3(c.x, y - 0.8, c.z + 1.5), Vector3(0, 0, 1), 10.0, 0.9, "neon_violet")
 
 # ------------------------------------------------------------------ SKYLINE
@@ -541,7 +541,7 @@ func _skyline() -> void:
 	_tower(28.0, -305.0, 46.0, -275.0, 12.0, "tower_glass_g")
 	var lands := escape(46.0, -305.0, -275.0, 0.0, 48.0, 1.0, 6.0, "steel")
 	for k in 4:
-		kit.box(Vector3(46.15, 30.0, -305.0 + k * 10.0), Vector3(0.3, 60.0, 0.3), "steel", 0.0, false)
+		kit.box(Vector3(46.15, 30.0, -305.0 + k * 10.0), Vector3(0.3, 60.0, 0.3), "steel", 0.0, true)
 	label("SKY CORE", Vector3(49.0, 49.5, -304.3), 90, Color(1.0, 0.85, 0.6), 90.0)
 	# Torres que salen de los rellanos (rellanos en z −304,3; x 46..48,5)
 	_tower(56.0, -312.0, 72.0, -296.0, 24.0, "tower_glass")          # T2 · 24 m
@@ -607,12 +607,12 @@ func _tower(x0: float, z0: float, x1: float, z1: float, h: float, glass: String)
 	var x := x0 + step
 	while x < x1 - 0.5:
 		for zf in [z0 - 0.18, z1 + 0.18]:
-			kit.box(Vector3(x, (4.0 + h) * 0.5, zf), Vector3(0.12, h - 4.0, 0.36), "steel", 0.0, false)
+			kit.box(Vector3(x, (4.0 + h) * 0.5, zf), Vector3(0.12, h - 4.0, 0.36), "steel", 0.0, true)
 		x += step
 	var z := z0 + step
 	while z < z1 - 0.5:
 		for xf in [x0 - 0.18, x1 + 0.18]:
-			kit.box(Vector3(xf, (4.0 + h) * 0.5, z), Vector3(0.36, h - 4.0, 0.12), "steel", 0.0, false)
+			kit.box(Vector3(xf, (4.0 + h) * 0.5, z), Vector3(0.36, h - 4.0, 0.12), "steel", 0.0, true)
 		z += step
 	# Corona (marco sobre la azotea) y antena
 	if h >= 20.0:
@@ -629,13 +629,13 @@ func _truss(a: Vector3, b: Vector3) -> void:
 	var side := Vector3(-d.z, 0, d.x).normalized()
 	for s in [-1.0, 1.0]:
 		var o: Vector3 = side * s * 0.9
-		kit.pipe(a + o - Vector3.UP * 1.2, b + o - Vector3.UP * 1.2, 0.06, "steel", false)
-		kit.pipe(a + o + Vector3.UP * 1.05, b + o + Vector3.UP * 1.05, 0.04, "steel", false)
+		kit.pipe(a + o - Vector3.UP * 1.2, b + o - Vector3.UP * 1.2, 0.06, "steel", true)
+		kit.pipe(a + o + Vector3.UP * 1.05, b + o + Vector3.UP * 1.05, 0.04, "steel", true)
 		for i in n:
 			var p0: Vector3 = a.lerp(b, float(i) / n) + o
 			var p1: Vector3 = a.lerp(b, float(i + 1) / n) + o
-			kit.pipe(p0 - Vector3.UP * 1.2, p1 + Vector3.UP * 0.0, 0.035, "steel", false)
-			kit.box(p0 + Vector3.UP * 0.5, Vector3(0.05, 1.05, 0.05), "steel", 0.0, false)
+			kit.pipe(p0 - Vector3.UP * 1.2, p1 + Vector3.UP * 0.0, 0.035, "steel", true)
+			kit.box(p0 + Vector3.UP * 0.5, Vector3(0.05, 1.05, 0.05), "steel", 0.0, true)
 
 func _helipad(c: Vector3) -> void:
 	kit.cyl(c + Vector3(0, 0.03, 0), 6.0, 0.06, "concrete_d", false, Basis(), 24)
@@ -760,8 +760,8 @@ func _academy_trampolines(c: Vector3) -> void:
 		for lx in [-1.4, 1.4]:
 			for lz in [-1.4, 1.4]:
 				kit.box(p + Vector3(lx, 0.25, lz), Vector3(0.08, 0.5, 0.08), "steel", 0.0, false)
-		kit.box(p + Vector3(3.2, 0.12, 0), Vector3(2.4, 0.2, 3.4), "mat_grey", 0.0, false)
-		kit.box(p + Vector3(-3.2, 0.12, 0), Vector3(2.4, 0.2, 3.4), "mat_grey", 0.0, false)
+		kit.box(p + Vector3(3.2, 0.12, 0), Vector3(2.4, 0.2, 3.4), "mat_grey", 0.0, true)
+		kit.box(p + Vector3(-3.2, 0.12, 0), Vector3(2.4, 0.2, 3.4), "mat_grey", 0.0, true)
 	wb.info.sand.append(AABB(c + Vector3(-5.0, -1.0, -3.0), Vector3(10.0, 3.0, 28.0)))
 	label("TRAMPOLINES", Vector3(c.x, 5.5, c.z - 3.5), 70, Color(0.75, 0.6, 1.0), 0.0)
 
@@ -826,7 +826,7 @@ func _academy_mezzanine(o: Vector3) -> void:
 	for z in range(-144, -96, 8):
 		kit.box(Vector3(-166.8, (y - 0.3) * 0.5, z) + o, Vector3(0.3, y - 0.3, 0.3), "steel")
 	kit.stairs(Vector3(-168.2, 0, -84.5) + o, Vector3(0, 0, -1), 10.0, y, 2.4, "steel")
-	kit.box(Vector3(-166.55, y + 0.5, -121.0) + o, Vector3(0.05, 1.0, 50.0), "glass_w", 0.0, false)
+	kit.box(Vector3(-166.55, y + 0.5, -121.0) + o, Vector3(0.05, 1.0, 50.0), "glass_w", 0.0, true)
 
 ## PUNTO DE ENCUENTRO (franja norte, entre la Academia y el borde del mundo): plaza circular con
 ## fuente de dos alturas (0,5 · 1,1 m), bancos, anillo de árboles, muretes medidos para calentar

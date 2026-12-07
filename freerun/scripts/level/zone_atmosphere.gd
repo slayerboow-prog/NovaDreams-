@@ -15,7 +15,7 @@ const PRESETS := {
 		"top": Color(0.025, 0.02, 0.07), "hor": Color(0.2, 0.09, 0.28), "ghor": Color(0.12, 0.07, 0.16),
 		"gbot": Color(0.03, 0.03, 0.05), "sun_e": 0.38, "sun_c": Color(0.55, 0.62, 1.0),
 		"sun_r": Vector3(-62, 25, 0), "amb": 1.25, "amb_c": Color(0.5, 0.46, 0.78), "amb_sky": 0.0, "fog_c": Color(0.24, 0.11, 0.3), "fog_d": 0.0042,
-		"exp": 1.3, "sat": 1.18,
+		"exp": 1.3, "sat": 1.18, "glow": 1.1, "glow_t": 1.0,
 	},
 	"skyline": {   # hora dorada: sol bajo y cálido, horizonte anaranjado
 		"top": Color(0.2, 0.3, 0.58), "hor": Color(1.0, 0.66, 0.4), "ghor": Color(0.8, 0.6, 0.48),
@@ -52,7 +52,7 @@ func setup(g: Node) -> void:
 		"top": sm.sky_top_color, "hor": sm.sky_horizon_color, "ghor": sm.ground_horizon_color,
 		"gbot": sm.ground_bottom_color, "sun_e": g.sun.light_energy, "sun_c": g.sun.light_color,
 		"sun_r": g.sun.rotation_degrees, "amb": e.ambient_light_energy, "fog_c": e.fog_light_color,
-		"fog_d": e.fog_density, "amb_c": e.ambient_light_color, "amb_sky": e.ambient_light_sky_contribution, "exp": e.tonemap_exposure, "sat": e.adjustment_saturation,
+		"glow": e.glow_intensity, "glow_t": e.glow_hdr_threshold, "fog_d": e.fog_density, "amb_c": e.ambient_light_color, "amb_sky": e.ambient_light_sky_contribution, "exp": e.tonemap_exposure, "sat": e.adjustment_saturation,
 	}
 	for z in ZONES:
 		_w_smooth[z] = 0.0
@@ -119,6 +119,8 @@ func _process(dt: float) -> void:
 	e.fog_light_color = v.fog_c
 	e.fog_density = v.fog_d
 	e.tonemap_exposure = v.exp
+	e.glow_intensity = v.glow
+	e.glow_hdr_threshold = v.glow_t
 	e.adjustment_saturation = v.sat
 	_tick_audio()
 	_tick_label(p)

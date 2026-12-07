@@ -38,6 +38,9 @@ const MOVES := [
 	{"name": "Dive Kong", "cat": "Vaults", "lvl": 2, "input": "SALTO con carrera lejos del obstáculo: las manos llegan solo si la distancia y la altura dan (récord de distancia)", "status": "ok"},
 	# --- Precision ---
 	{"name": "Precision Jump", "cat": "Precision", "lvl": 1, "input": "SALTO y caer en un apoyo estrecho", "status": "ok"},
+	{"name": "Rail Precision", "cat": "Precision", "lvl": 2, "input": "SALTO y caer sobre una barandilla o una barra (sale solo según el apoyo)", "status": "ok"},
+	{"name": "Roof Gap", "cat": "Precision", "lvl": 2, "input": "SALTO de un apoyo alto a otro por encima de un vacío de 2,5 m o más (sale solo)", "status": "ok"},
+	{"name": "Rail Balance", "cat": "Precision", "lvl": 1, "input": "Andar 2 m sobre un murete o barandilla estrecha (brazos en cruz, sale solo)", "status": "ok"},
 	{"name": "Running Precision", "cat": "Precision", "lvl": 1, "input": "SALTO corriendo a un apoyo estrecho", "status": "ok"},
 	{"name": "Stride", "cat": "Precision", "lvl": 1, "input": "-", "status": "pendiente", "note": "zancadas encadenadas a una pierna"},
 	{"name": "Plyo", "cat": "Precision", "lvl": 1, "input": "SALTO justo al aterrizar (rebote)", "status": "ok"},

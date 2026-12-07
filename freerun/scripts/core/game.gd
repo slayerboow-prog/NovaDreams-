@@ -139,6 +139,13 @@ func _build_environment() -> void:
 	e.fog_density = 0.0016
 	e.fog_aerial_perspective = 0.35
 	e.fog_sky_affect = 0.0
+	# Resplandor (bloom) solo de lo muy brillante: neones, ventanas encendidas, sol en el agua
+	e.glow_enabled = true
+	e.glow_intensity = 0.45
+	e.glow_strength = 1.0
+	e.glow_bloom = 0.0
+	e.glow_hdr_threshold = 1.7
+	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	e.adjustment_enabled = true
 	e.adjustment_contrast = 1.06
 	e.adjustment_saturation = 1.04
@@ -166,18 +173,21 @@ func apply_graphics() -> void:
 			vp.scaling_3d_scale = 0.75
 			vp.msaa_3d = Viewport.MSAA_DISABLED
 			env.environment.fog_enabled = false
+			env.environment.glow_enabled = false
 		1:
 			sun.shadow_enabled = true
 			sun.directional_shadow_max_distance = 35.0
 			vp.scaling_3d_scale = 0.9
 			vp.msaa_3d = Viewport.MSAA_DISABLED
 			env.environment.fog_enabled = true
+			env.environment.glow_enabled = true
 		_:
 			sun.shadow_enabled = true
 			sun.directional_shadow_max_distance = 60.0
 			vp.scaling_3d_scale = 1.0
 			vp.msaa_3d = Viewport.MSAA_2X
 			env.environment.fog_enabled = true
+			env.environment.glow_enabled = true
 
 var last_mode := ""
 

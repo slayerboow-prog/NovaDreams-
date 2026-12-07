@@ -10,6 +10,7 @@ shader_type spatial;
 uniform vec4 albedo : source_color = vec4(0.8, 0.8, 0.8, 1.0);
 uniform vec4 albedo2 : source_color = vec4(0.6, 0.6, 0.6, 1.0);
 uniform int pattern = 0;
+uniform float wind = 0.0;              // copas de árboles: vaivén con el viento (0 = quieto)
 uniform float scale = 1.0;
 uniform float roughness_value = 0.85;
 uniform float metallic_value = 0.0;
@@ -49,6 +50,14 @@ float joint(float x, float period, float width) {
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnorm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	if (wind > 0.0) {
+		// Vaivén lento de toda la copa + rachas + temblor de hojas que cambia de un vértice a otro
+		float ph = wpos.x * 0.21 + wpos.z * 0.17;
+		float gust = 0.6 + 0.4 * sin(TIME * 0.37 + wpos.x * 0.013);
+		vec2 sway = vec2(sin(TIME * 1.3 + ph), cos(TIME * 1.1 + ph * 1.3)) * 0.07 * gust;
+		sway += vec2(sin(TIME * 6.1 + wpos.y * 3.0 + ph * 4.0), cos(TIME * 5.3 + wpos.y * 2.0)) * 0.018;
+		VERTEX.xz += sway * wind;
+	}
 }
 
 void fragment() {
@@ -247,6 +256,10 @@ void fragment() {
 	}
 	// Oclusión barata: la base de las piezas (color de vértice) y las caras de abajo, más oscuras
 	c *= mix(0.78, 1.0, COLOR.r);
+	// Sombra de contacto con la calle: el pie de muros, bancos y obstáculos (a ras de suelo, y = 0)
+	if (abs(wnorm.y) < 0.4 && pattern != 14 && wpos.y > -0.3) {
+		c *= mix(0.72, 1.0, smoothstep(-0.05, 0.75, wpos.y));
+	}
 	ALBEDO = c;
 	ROUGHNESS = rough;
 	METALLIC = metal;

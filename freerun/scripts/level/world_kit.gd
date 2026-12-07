@@ -9,6 +9,8 @@ extends RefCounted
 
 const CHUNK := 48.0
 const VIS_END := 300.0                 # distancia a la que se oculta un trozo
+## Copas de árbol que se mecen con el viento (vértices, sin coste de CPU)
+const WIND_MATS := ["foliage", "pine"]
 ## Materiales planos, emisivos o de cristal: no proyectan sombra (ahorran el pase de sombras en móvil)
 const NO_SHADOW := ["asphalt", "sidewalk", "sand", "seabed", "plaza", "grass", "glass", "glass_w",
 	"neon_pink", "neon_cyan", "neon_amber", "neon_violet", "wet_asphalt", "gym_floor", "tile"]
@@ -97,6 +99,8 @@ static func make_material(name: String) -> ShaderMaterial:
 	m.set_shader_parameter("metallic_value", d[5])
 	if d.size() > 6:
 		m.set_shader_parameter("shutter", d[6])
+	if name in WIND_MATS:
+		m.set_shader_parameter("wind", 1.0)
 	_shared[name] = m
 	return m
 

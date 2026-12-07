@@ -170,3 +170,32 @@ Skyline (48 m), Academy, Punto de encuentro y la costa (no disponible en el comp
 - Ambiente sonoro en bucle; viaje desde la pausa.
 - `t_open_world` sigue comprobando que **todas** las superficies pisables del mapa (incluidos
   los distritos) se alcanzan desde el suelo con los movimientos del atleta.
+
+# Entorno interactivo
+
+Todo lo que se ve a la altura del juego tiene colisión y se usa con los movimientos de siempre
+(vaults, kong, wall run, tic tac, subidas, agarres, barras, precisiones): barandillas y
+pasamanos, rótulos de neón, balcones y sus barandillas de cristal, aletas de los rascacielos,
+carteles de azotea (wall run), cables entre azoteas de Neon (barras a 6 m), barandillas de
+puentes y del viaducto, celosías bajo los puentes, techos de coche, postes, colchonetas de la
+academia. Sin colisión quedan solo la pintura del suelo, las luminarias, los cubos de espuma,
+el agua de la fuente, las cubiertas a más de 9 m y el fondo lejano. El grafo de parkour sigue
+comprobando que cada superficie pisable se alcanza (2 164 superficies).
+
+## Trucos del entorno (salen solos, sin botón)
+
+| Truco | Cuándo | Puntos |
+|---|---|---|
+| **Rail Balance** | Andar 2 m seguidos sobre un murete o barandilla estrecha. Brazos en cruz que corrigen el equilibrio. | 200 × 1,1 |
+| **Rail Precision** | Salto de precisión que cae sobre una barandilla o barra (apoyo < 24 cm). | 320 × 1,5 |
+| **Roof Gap** | Salto de un apoyo alto a otro por encima de un vacío de 2,5 m o más (entre azoteas, sobre una calle). Dificultad según distancia y caída. | 300 × 1,4 |
+
+## Gráficos
+
+- Resplandor (bloom) del neón: umbral alto de día (solo brilla lo muy luminoso) y bajo de noche
+  en Neon; desactivado en el preset bajo.
+- Copas de árbol que se mecen con el viento (rachas y temblor de hojas en el shader, sin CPU).
+- Sombra de contacto a ras de calle en el pie de muros, bancos y obstáculos.
+- Coronaciones y azoteas de hormigón envejecido (manchas de humedad).
+
+Prueba automática: `t_env_tricks`.

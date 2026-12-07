@@ -135,6 +135,7 @@ func _run_all() -> void:
 	await t_beach_buoy()
 	await t_open_world()
 	await t_districts()
+	await t_env_tricks()
 	await t_feel_fixes()
 	await t_run_arms()
 	await t_idle_alive()
@@ -3954,6 +3955,91 @@ func t_districts() -> void:
 	await get_tree().physics_frame
 	var d: float = player.global_position.distance_to(li.spawns.skyline[0])
 	check("Viaje: desde la pausa al distrito Skyline (a %.2f m de la aparición)" % d, d < 1.0 and not game.paused, "")
+	game.start_mode("freerun")
+	game.camera.set_process(false)
+
+## Entorno interactivo: barandillas, muretes y azoteas dan trucos solos (sin botón) y los
+## gráficos nuevos (viento en las copas, resplandor del neón) respetan los presets.
+func t_env_tricks() -> void:
+	var walk := func(wd: Vector3, frames: int, sc := 0.5):
+		await run(func(i, f):
+			var y := player.camera_yaw
+			i.move = Vector2(wd.dot(Vector3(cos(y), 0, -sin(y))), wd.dot(Vector3(-sin(y), 0, -cos(y)))) * sc, frames)
+	# 1 · Andar por la barandilla del paseo (1 m): equilibrio con brazos en cruz
+	await place(Vector3(100.2, 1.15, -36), Vector3.FORWARD)
+	await run(func(i, f): pass, 30)
+	var stays: bool = player.global_position.y > 0.95 and player._on_rail()
+	moves.clear()
+	var bw := {"max": 0.0}
+	await run(func(i, f):
+		var y := player.camera_yaw
+		var wd := Vector3.FORWARD
+		i.move = Vector2(wd.dot(Vector3(cos(y), 0, -sin(y))), wd.dot(Vector3(-sin(y), 0, -cos(y)))) * 0.5
+		bw.max = maxf(bw.max, player.balance_w), 120)
+	check("Entorno: de pie en la barandilla (%s) y andando por ella sale Rail Balance con brazos en cruz (%.2f)" % [stays, bw.max],
+		stays and "Rail Balance" in moves and bw.max > 0.8, str(moves))
+	# 2 · Murete de 0,4 m de Origins: también es equilibrio
+	await place(Vector3(-164, 1.6, -225.8), Vector3.RIGHT)
+	await run(func(i, f): pass, 20)
+	moves.clear()
+	await walk.call(Vector3.RIGHT, 120)
+	check("Entorno: andar 2 m por un murete estrecho = Rail Balance", "Rail Balance" in moves, str(moves))
+	# 3 · Salto de precisión a la barandilla
+	await place(Vector3(97.6, 0.1, -36), Vector3.RIGHT)
+	moves.clear()
+	await run(func(i, f): i.jump_pressed = f == 2, 120, func(): return _f > 10 and player.state != PlayerController.State.AIR)
+	check("Entorno: salto de precisión que cae sobre la barandilla = Rail Precision", "Rail Precision" in moves, str(moves))
+	# 4 · Roof Gap: de una azotea a otra por encima de 5 m de vacío
+	var tmp := []
+	for b in [[Vector3(45, 2.5, -480), Vector3(10, 5, 4)], [Vector3(57.2, 2.5, -480), Vector3(9.6, 5, 4)]]:
+		var sb := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var sh := BoxShape3D.new()
+		sh.size = b[1]
+		cs.shape = sh
+		sb.add_child(cs)
+		sb.position = b[0]
+		add_child(sb)
+		tmp.append(sb)
+	await get_tree().physics_frame
+	await place(Vector3(42, 5.1, -480), Vector3.RIGHT)
+	moves.clear()
+	var st := {"j": false, "air": false}
+	await run(func(i, f):
+		var y := player.camera_yaw
+		var wd := Vector3.RIGHT
+		i.move = Vector2(wd.dot(Vector3(cos(y), 0, -sin(y))), wd.dot(Vector3(-sin(y), 0, -cos(y)))); i.sprint = true
+		i.jump_pressed = not st.j and player.global_position.x >= 49.2
+		st.j = st.j or i.jump_pressed
+		st.air = st.air or player.state == PlayerController.State.AIR, 300,
+		func(): return st.air and player.state != PlayerController.State.AIR)
+	var landed_x: float = player.global_position.x
+	for sb in tmp:
+		sb.queue_free()
+	check("Entorno: salto entre azoteas sobre el vacío = Roof Gap (cae en x=%.1f)" % landed_x, "Roof Gap" in moves and landed_x > 52.4, str(moves))
+	# 5 · Un salto normal en el suelo no es Roof Gap
+	await place(Vector3(-35, 0.1, 30), Vector3.FORWARD)
+	moves.clear()
+	await walk.call(Vector3.FORWARD, 20, 1.0)
+	await run(func(i, f): i.move = Vector2(0, 1); i.jump_pressed = f == 2, 90, func(): return _f > 10 and player.state == PlayerController.State.GROUND)
+	check("Entorno: un salto en llano no cuenta como Roof Gap", not ("Roof Gap" in moves), str(moves))
+	# 6 · Los trucos nuevos puntúan, tienen nombre y salen en la biblioteca
+	var ok := true
+	for m in ["Roof Gap", "Rail Precision", "Rail Balance"]:
+		ok = ok and ComboSystem.MOVES.has(m) and MoveNames.es(m) != m and MoveLibrary.MOVES.any(func(e): return e.name == m)
+	check("Entorno: Roof Gap, Rail Precision y Rail Balance puntúan y están en la biblioteca", ok, "")
+	# 7 · Gráficos: copas de árbol con viento, resplandor activo salvo en el preset bajo
+	var wind: float = WorldKit.make_material("foliage").get_shader_parameter("wind")
+	var old_p := Settings.graphics_preset
+	Settings.graphics_preset = 0
+	game.apply_graphics()
+	var glow_low: bool = game.env.environment.glow_enabled
+	Settings.graphics_preset = 2
+	game.apply_graphics()
+	var glow_high: bool = game.env.environment.glow_enabled
+	Settings.graphics_preset = old_p
+	game.apply_graphics()
+	check("Gráficos: viento en las copas (%.1f) y resplandor solo en presets medio/alto" % wind, wind > 0.0 and not glow_low and glow_high, "")
 	game.start_mode("freerun")
 	game.camera.set_process(false)
 
