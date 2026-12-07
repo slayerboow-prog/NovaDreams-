@@ -671,6 +671,7 @@ func _build_settings() -> void:
 		touch.start_edit(), 300.0)
 	right.add_child(eb)
 	_slider(right, "Opacidad controles", "control_opacity", 0.2, 1.0, 0.05)
+	_check(right, "Parkour automático con SALTO (según el obstáculo)", "parkour_auto")
 	_check(right, "GIRO dentro de SALTO (en el aire SALTO hace de GIRO)", "giro_in_salto")
 	_check(right, "Modo zurdo (joystick a la derecha)", "left_handed")
 	_check(right, "Invertir eje Y de cámara", "invert_camera_y")

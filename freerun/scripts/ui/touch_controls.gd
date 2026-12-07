@@ -203,6 +203,9 @@ func rebuild_moves() -> void:
 		flip_btns.append(slot)
 	skill_bar = []
 	var used := {}
+	if Settings.parkour_auto:
+		for pid in PARKOUR_AUTO_IDS:
+			used[pid] = true          # parkour automático: estos movimientos salen solos con SALTO
 	for want in Settings.ui_bar:
 		for m in SKILL_BAR:
 			if bar_move_id(m) == String(want) and not used.has(want):
@@ -1857,6 +1860,10 @@ const SKILL_BAR := [["DIVE", "pattern", "dive", "dive"], ["DIVE ROLL", "roll", "
 	["RUEDA", "skill", "cartwheel", "cartwheel"],
 	["THIEF", "pattern", "thief", "vault"], ["TURN VAULT", "pattern", "turn", "vault"],
 	["REVERSO", "pattern", "reverse", "speed"]]
+## Movimientos de parkour que con el parkour automático salen solos al saltar a un obstáculo
+## (no ocupan botón)
+const PARKOUR_AUTO_IDS := ["kong", "double_kong", "kong_up", "speed", "kash", "wall_run", "cat_leap",
+	"precision", "thief", "turn", "reverse"]
 const SKILL_W := 80.0
 const SKILL_H := 60.0
 const SKILL_ARROW := 36.0

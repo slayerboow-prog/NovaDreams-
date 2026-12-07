@@ -170,7 +170,7 @@ func _vault_lane() -> void:
 	flat(Vector3(0, 0, -25), Vector2(5, 64), Color(0.33, 0.35, 0.4))
 	box(Vector3(0, 0.45, -6), Vector3(3.5, 0.9, 0.35), C_OBSTACLE)           # Speed vault
 	box(Vector3(0, 0.5, -14), Vector3(3.0, 1.0, 1.3), C_OBSTACLE)            # Kong vault
-	box(Vector3(0, 0.28, -20), Vector3(3.0, 0.56, 0.5), C_OBSTACLE)          # Step vault
+	box(Vector3(0, 0.23, -20), Vector3(3.0, 0.46, 0.5), C_OBSTACLE)          # Step vault (muro bajo)
 	box(Vector3(0, 0.52, -27), Vector3(3.5, 1.05, 0.15), C_METAL)            # Barandilla maciza
 	box(Vector3(-1.85, 0.6, -27), Vector3(0.12, 1.2, 0.12), C_ACCENT)
 	box(Vector3(1.85, 0.6, -27), Vector3(0.12, 1.2, 0.12), C_ACCENT)
@@ -296,12 +296,16 @@ func _dressing() -> void:
 ## para practicar todos los movimientos. Se corre hacia -z (de cara al fondo del mapa).
 func _park() -> void:
 	flat(Vector3(31, 0, -56.5), Vector2(25, 34), Color(0.3, 0.32, 0.36))
-	# Calle 1 (x 22): vaults. Barandilla baja (speed, lazy, reverse, turn), caja (kong, kash,
-	# dash), caja larga (double kong), murete bajo (step, thief) y barandilla alta con postes.
-	box(Vector3(22, 0.4, -44), Vector3(3.0, 0.8, 0.15), C_METAL)
+	# Calle 1 (x 22): un obstáculo para cada vault automático (SALTO al llegar):
+	# barandilla baja 0,65 m = pasavallas · caja 1,1 × 1 m = kong · caja 1 × 1,6 m = kash ·
+	# barandilla 0,85 m = rompe (thief) · barandilla alta 1 m con postes = reverso.
+	# (Llegando en diagonal a una barandilla sale el lazy vault.)
+	box(Vector3(22, 0.325, -44), Vector3(3.0, 0.65, 0.15), C_METAL)
 	box(Vector3(22, 0.55, -50), Vector3(3.0, 1.1, 1.0), C_OBSTACLE)
-	box(Vector3(22, 0.5, -57), Vector3(3.0, 1.0, 2.6), C_CONCRETE)
-	box(Vector3(22, 0.3, -62.5), Vector3(3.0, 0.6, 0.5), C_OBSTACLE)
+	box(Vector3(22, 0.5, -56.5), Vector3(3.0, 1.0, 1.6), C_CONCRETE)
+	box(Vector3(22, 0.425, -62.5), Vector3(3.0, 0.85, 0.12), C_METAL)
+	for px in [20.6, 23.4]:
+		box(Vector3(px, 0.42, -62.5), Vector3(0.08, 0.84, 0.08), C_METAL)
 	box(Vector3(22, 1.0, -67), Vector3(3.0, 0.08, 0.08), C_ACCENT)
 	for px in [20.6, 22.0, 23.4]:
 		box(Vector3(px, 0.5, -67), Vector3(0.08, 1.0, 0.08), C_METAL)
@@ -310,7 +314,7 @@ func _park() -> void:
 	var hs := [0.7, 1.3, 1.9, 2.6, 3.4]
 	for k in hs.size():
 		var z0 := -44.0 - k * 6.0
-		block(Vector3(27, 0, z0 - 2.0), Vector3(30, hs[k], z0), C_BRICK if k % 2 == 0 else C_ROOF)
+		block(Vector3(27, 0, z0 - 3.0), Vector3(30, hs[k], z0), C_BRICK if k % 2 == 0 else C_ROOF)   # 3 m de fondo: se sube
 		box(Vector3(28.5, hs[k] + 0.02, z0 - 0.15), Vector3(3.0, 0.04, 0.3), C_ACCENT, 0.0, false)
 	# Calle 3 (x 35): precisiones entre pilares de alturas variadas y huecos de salto de longitud
 	var pillars := [[-44.0, 0.8], [-46.4, 1.0], [-49.2, 1.4], [-52.0, 1.0], [-55.2, 0.6], [-58.0, 1.2]]
@@ -435,7 +439,7 @@ func _gym() -> void:
 	box(_g(-12, 0.55, 5), Vector3(2.6, 1.1, 1.0), C_WOOD)
 	box(_g(-12, 0.5, -1), Vector3(2.6, 1.0, 0.3), C_WOOD_D)
 	block(_g(-13.3, 0, -9), _g(-10.7, 1.3, -7), C_WOOD)
-	box(_g(-12, 0.3, -14), Vector3(2.6, 0.6, 0.4), C_WOOD_D)
+	box(_g(-12, 0.23, -14), Vector3(2.6, 0.46, 0.4), C_WOOD_D)
 	# B · Muros escalonados (x -5): 0,7 · 1,3 · 1,9 · 2,5 · 3,2 m con huecos de 2 m
 	var steps := [0.7, 1.3, 1.9, 2.5, 3.2]
 	for k in steps.size():

@@ -74,6 +74,7 @@ const MOCAP_RUN_JUMP := "res://assets/mocap/run_jump.json"
 const MOCAP_RUN_JUMP_VARIANTS := ["res://assets/mocap/mixamo_run_jump_4.json"]
 ## Pasavallas (speed vault) y mariposa capturados (Mixamo "Jumping_2" y "Jumping_3")
 var speed_vault_clip: MocapClip
+var bar_swing_clip: MocapClip            # balanceo en barra (Mixamo "Run_And_Swing")
 var butterfly_clip: MocapClip
 ## Peso de la captura sobre la pose del pasavallas (el resto evita rozar el obstáculo)
 var speed_vault_mocap_w := 0.7
@@ -99,7 +100,8 @@ var run_jump_clip: MocapClip
 const MOCAP_PREP := 30.0                  # fotogramas de la captura que dura la flexión antes de despegar
 var mocap := {}                           # tipo de mortal -> MocapClip
 var mocap_active := ""                    # clip que manda en la pose este fotograma
-var vault_mocap := false                  # el vault de este fotograma usa una captura mezclada
+var vault_mocap := false
+var bar_swing_pitch_sign := 1.0             # sentido del balanceo (piernas hacia delante)                  # el vault de este fotograma usa una captura mezclada
 var _force_blend := 0.0
 var _mocap_recent := 0.0                  # tras una captura, la pose siguiente entra deprisa (sin arrastrar la pierna)
 ## Andar y correr de captura real (CMU, tools/mocap/make_locomotion.py): un ciclo de zancada de
@@ -126,6 +128,7 @@ func setup(p: PlayerController) -> void:
 	climb_clip = MocapClip.load_clip(MOCAP_CLIMB)
 	speed_vault_clip = MocapClip.load_clip("res://assets/mocap/mixamo_speed_vault.json")
 	butterfly_clip = MocapClip.load_clip("res://assets/mocap/mixamo_butterfly.json")
+	bar_swing_clip = MocapClip.load_clip(PlayerController.BAR_SWING_CLIP)
 	roll_clip = MocapClip.load_clip(MOCAP_ROLL)
 	dive_clip = MocapClip.load_clip(MOCAP_DIVE)
 	fall_roll_clip = MocapClip.load_clip("res://assets/mocap/mixamo_fall_roll.json")
@@ -2347,6 +2350,8 @@ var _dry := false                        # ensayo en seco (no se dibuja ni suena
 
 func _vault_lift(s: float) -> float:
 	var v: Dictionary = player.vault
+	if String(v.get("kind", "")) == "Bar Swing":
+		return 0.0                          # pasa POR DEBAJO de la barra: no se levanta el cuerpo
 	var key := "%s|%s|%s" % [str(v.get("p0", Vector3.ZERO)), String(v.get("kind", "")), str(v.get("duration", 0.0))]
 	if key != _lift_key:
 		_lift_key = key
@@ -2441,6 +2446,18 @@ func _vault_pose(p: Dictionary) -> Basis:
 	var s := _s_override if _s_override >= 0.0 else player.vault_progress()
 	var kind: String = player.vault.get("kind", "Speed Vault")
 	var arc := sin(s * PI)
+	if kind == "Bar Swing" and bar_swing_clip:
+		# Captura completa: agarre con los brazos arriba, piernas por delante bajo la barra y suelta
+		var bf := lerpf(float(PlayerController.BAR_SWING_F0), float(PlayerController.BAR_SWING_F1), s)
+		var mp := bar_swing_clip.pose_at(bf)
+		for k in mp.keys():
+			if p.has(k):
+				p[k] = mp[k]
+		mocap_active = "bar_swing"
+		_force_blend = 40.0
+		var bi := mini(int(bf), bar_swing_clip.pitch.size() - 2)
+		var bp := lerpf(bar_swing_clip.pitch[bi], bar_swing_clip.pitch[bi + 1], bf - float(bi))
+		return Basis(Vector3.RIGHT, bar_swing_pitch_sign * bp)
 	match kind:
 		"Kong Vault":
 			# Tres fases como un kong real: se lanza con los brazos al frente (tronco a ~60°),
