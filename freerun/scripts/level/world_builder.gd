@@ -306,13 +306,24 @@ func _azoteas() -> void:
 
 ## Paseo desde el centro hasta la playa (z −22..22): bancos, farolas, jardineras, barandillas y
 ## escalones; plaza de la boya junto a la arena.
+## Farola: poste fino con colisión (se puede agarrar para el giro en farola) y, de decoración,
+## base, brazo curvo y luminaria con el difusor encendido. `yaw` orienta el brazo.
+func street_lamp(p: Vector3, yaw := 0.0) -> void:
+	kit.cyl(p + Vector3(0, 2.2, 0), 0.08, 4.4, "metal", true, Basis(), 6)
+	kit.cyl(p + Vector3(0, 0.15, 0), 0.13, 0.3, "metal", false, Basis(), 6)
+	var b := Basis(Vector3.UP, deg_to_rad(yaw))
+	var d := b * Vector3(0, 0, -1)
+	kit.box_basis(p + Vector3(0, 4.42, 0) + d * 0.42, Vector3(0.05, 0.05, 0.84), b, "metal", false)
+	kit.box_basis(p + Vector3(0, 4.36, 0) + d * 0.86, Vector3(0.26, 0.1, 0.46), b, "metal", false)
+	kit.box_basis(p + Vector3(0, 4.3, 0) + d * 0.86, Vector3(0.22, 0.03, 0.4), b, "neon_amber", false)
+
 func _promenade() -> void:
 	kit.block(Vector3(45, 0, -22), Vector3(103, 0.03, 22), "sidewalk")
 	for x in range(50, 100, 8):
 		bench(Vector3(x, 0.03, -12), 0.0)
 		bench(Vector3(x + 4, 0.03, 12), 0.0)
 		planter(Vector3(x, 0.03, 0), Vector3(2.0, 0.7, 2.0))
-		kit.cyl(Vector3(x + 2, 2.2, -16), 0.08, 4.4, "metal", true, Basis(), 6)       # farola
+		street_lamp(Vector3(x + 2, 0.03, -16), 180.0)
 		bollard(Vector3(x + 6, 0.03, -6))
 		bollard(Vector3(x + 6, 0.03, 6))
 	# Escalinata hacia la arena y muros escalonados (tic-tac, precisiones)
@@ -373,9 +384,9 @@ func _industrial() -> void:
 	for x in [-10, -4, 2]:
 		kit.box(Vector3(x, 1.6, -118), Vector3(0.3, 3.2, 0.3), "metal", 0.0, true)
 	# Rampa y muelles de carga (1,2 m)
-	kit.block(Vector3(-40, 0, -121), Vector3(-20, 1.2, -118.5), "concrete")
+	kit.block(Vector3(-40, 0, -122), Vector3(-20, 1.2, -118.5), "concrete")
 	kit.ramp(Vector3(-46, 0, -119.75), Vector3(-40, 1.2, -119.75), 2.5, "concrete")
-	kit.block(Vector3(14, 0, -125), Vector3(34, 1.2, -122.5), "concrete")
+	kit.block(Vector3(14, 0, -126), Vector3(34, 1.2, -122.5), "concrete")
 	# Grúa pórtico (pasarela a 12 m que cruza sobre el puerto): patas con escalera
 	for x in [68.0, 92.0]:
 		kit.box(Vector3(x, 6.0, -140), Vector3(1.0, 12.0, 1.0), "metal_y")
@@ -548,6 +559,8 @@ func _parkour_spot() -> void:
 	# Bancos y farolas alrededor
 	for z in [55.0, 67.0, 79.0]:
 		bench(Vector3(91.5, 0.02, z), 90.0)
+	for z in [61.0, 73.0]:
+		street_lamp(Vector3(92.6, 0.02, z), -90.0)
 	info.spawns["spot"] = [Vector3(70, 0.1, 66.5), Vector3.LEFT]
 
 # ------------------------------------------------------------------ cascadas y pozas

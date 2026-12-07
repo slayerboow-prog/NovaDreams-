@@ -2370,7 +2370,7 @@ var _s_override := -1.0                    # progreso simulado (cálculo anticip
 ## esa bajada se devuelve poco a poco hasta la recepción (sin saltos hacia arriba).
 const SNAP_CLEAR := 0.2                   # holgura que se deja entre el cuerpo y la tapa (m)
 const SNAP_MAX := 0.6
-const SNAP_SKIP := ["Bar Swing", "Turn Vault", "Plancha Back", "Plancha Over", "Kong Up", "Step Up", "Climb Up"]
+const SNAP_SKIP := ["Bar Swing", "Pole Spin", "Turn Vault", "Plancha Back", "Plancha Over", "Kong Up", "Step Up", "Climb Up"]
 var _snap := 0.0
 var _snap_hold := 0.0
 var _snap_exit := -1.0
@@ -2411,7 +2411,7 @@ var _dry := false                        # ensayo en seco (no se dibuja ni suena
 
 func _vault_lift(s: float) -> float:
 	var v: Dictionary = player.vault
-	if String(v.get("kind", "")) == "Bar Swing":
+	if String(v.get("kind", "")) in ["Bar Swing", "Pole Spin"]:
 		return 0.0                          # pasa POR DEBAJO de la barra: no se levanta el cuerpo
 	var key := "%s|%s|%s" % [str(v.get("p0", Vector3.ZERO)), String(v.get("kind", "")), str(v.get("duration", 0.0))]
 	if key != _lift_key:
@@ -2507,6 +2507,36 @@ func _cross_w(s: float) -> float:
 func _knee_room() -> float:
 	return clampf((float(player.vault.get("front", 1.0)) - 0.45) / 0.85, 0.0, 1.0)
 
+## Giro en farola: el brazo del lado del poste estirado agarrándolo a la altura del pecho, el
+## otro abierto para equilibrar, piernas juntas que se recogen al despegar del suelo y el cuerpo
+## inclinado hacia fuera por la fuerza del giro.
+func _pole_spin_pose(p: Dictionary, s: float) -> Basis:
+	var v: Dictionary = player.vault
+	var sa: float = v.get("sa", 0.0)
+	var side: float = v.get("side", 1.0)
+	var reach := _smooth(s / maxf(sa, 0.05))                       # el brazo va al poste al llegar
+	var k := clampf((s - sa) / maxf(1.0 - sa, 0.001), 0.0, 1.0)
+	var swing := sin(PI * k)                                       # pies en el aire a mitad de vuelta
+	var out := _smooth((k - 0.82) / 0.18)                          # suelta y vuelve a correr
+	var grip := reach * (1.0 - out)
+	var inner := "r" if side > 0.0 else "l"
+	var outer := "l" if side > 0.0 else "r"
+	var zs := side                                                 # z positiva abre el brazo derecho
+	p["shoulder_" + inner].x = 0.15 * grip
+	p["shoulder_" + inner].z = 1.0 * zs * grip                       # horizontal con el cuerpo inclinado
+	p["elbow_" + inner].x = 0.25 * grip
+	p["shoulder_" + outer].x = 0.25 * grip
+	p["shoulder_" + outer].z = -0.85 * zs * grip
+	p["elbow_" + outer].x = 0.45 * grip
+	p.hip_l.x = lerpf(p.hip_l.x, 0.55 * swing + 0.1, grip)
+	p.hip_r.x = lerpf(p.hip_r.x, 0.45 * swing + 0.1, grip)
+	p.knee_l.x = lerpf(p.knee_l.x, -0.9 * swing - 0.15, grip)
+	p.knee_r.x = lerpf(p.knee_r.x, -0.75 * swing - 0.15, grip)
+	p.spine.x = 0.12 * grip
+	p.spine.z = 0.15 * zs * grip
+	_vdrop = 0.06 * swing
+	return Basis(Vector3.BACK, 0.38 * side * grip * (0.5 + 0.5 * swing)) * Basis(Vector3.RIGHT, -0.12 * swing * grip)
+
 func _vault_pose(p: Dictionary) -> Basis:
 	_vdrop = 0.0
 	var s := _s_override if _s_override >= 0.0 else player.vault_progress()
@@ -2524,6 +2554,8 @@ func _vault_pose(p: Dictionary) -> Basis:
 		var bi := mini(int(bf), bar_swing_clip.pitch.size() - 2)
 		var bp := lerpf(bar_swing_clip.pitch[bi], bar_swing_clip.pitch[bi + 1], bf - float(bi))
 		return Basis(Vector3.RIGHT, bar_swing_pitch_sign * bp)
+	if kind == "Pole Spin":
+		return _pole_spin_pose(p, s)
 	match kind:
 		"Kong Vault":
 			# Tres fases como un kong real: se lanza con los brazos al frente (tronco a ~60°),
