@@ -24,6 +24,12 @@ var yaw := 0.0
 var pitch := -0.30
 var manual_timer := 10.0
 var slowmo := 0.0                 # 0..1 durante la cámara lenta: el encuadre se cierra un poco
+## Plano de despegue (0..1): al empezar un mortal la cámara se abre ~40° hacia un lado y baja un
+## poco para ver el giro de perfil. Solo visual: el joystick sigue usando `yaw` (controles estables).
+var takeoff := 0.0
+var takeoff_side := 1.0
+const TAKEOFF_YAW := 0.7
+const TAKEOFF_PITCH := 0.14
 ## Dónde queda el atleta en pantalla (0..1, x derecha, y abajo). En móvil se sube y se desplaza a
 ## la izquierda para que los joysticks no lo tapen (encuadre de «tercio», como en los juegos AAA).
 ## Se consigue girando un poco la lente (no mueve la cámara: ni colisiones ni órbita cambian).
@@ -304,6 +310,8 @@ func _place_camera(dt: float) -> void:
 		from = chest
 	var need_raise := 0.0
 	var swing := 0.0
+	var yaw0 := yaw
+	yaw += TAKEOFF_YAW * takeoff * takeoff_side      # plano de despegue (se restaura al final)
 	var free := _cast_dir(from, pitch, _len, yaw)
 	if free < RAISE_BELOW:
 		# Algo detrás muy cerca (pared, columna): primero se acerca; solo si quedaría pegada al
@@ -334,7 +342,7 @@ func _place_camera(dt: float) -> void:
 		_raise = rr[0]; _raise_vel = rr[1]
 		if swing != 0.0:
 			yaw += swing * (1.0 - exp(-2.5 * dt))    # se desliza hacia el hueco libre
-	var eff_pitch := clampf(pitch - _raise, PITCH_FLOOR, PITCH_MAX)
+	var eff_pitch := clampf(pitch - _raise + TAKEOFF_PITCH * takeoff, PITCH_FLOOR, PITCH_MAX)
 	# Nunca a ras de suelo: limita la inclinación para que la cámara quede por encima de los pies
 	var feet_y := player.global_position.y if player.state != PlayerController.State.AIR else minf(player.global_position.y, player.takeoff_y)
 	var room := (from.y - feet_y - GROUND_CLEAR) / maxf(_len, 0.5)
@@ -370,7 +378,17 @@ func _place_camera(dt: float) -> void:
 	cam.global_transform = Transform3D(basis, pos)
 	_apply_framing(dt)
 	cam.rotate_object_local(Vector3.FORWARD, _roll)
+	yaw = yaw0 + (yaw - yaw0 - TAKEOFF_YAW * takeoff * takeoff_side)   # solo el giro de esquivar queda
 	rotation = Vector3(eff_pitch, yaw, 0.0)
+
+## Lado del plano de despegue: el que tenga más hueco libre detrás del atleta.
+func side_for_takeoff() -> float:
+	if player == null:
+		return 1.0
+	var from := player.global_position + Vector3.UP * 1.2
+	var l := _cast_dir(from, pitch, _len, yaw - TAKEOFF_YAW)
+	var r := _cast_dir(from, pitch, _len, yaw + TAKEOFF_YAW)
+	return 1.0 if r >= l else -1.0
 
 ## Gira la lente para que el punto de mira caiga en frame_target de la pantalla.
 func _apply_framing(dt: float) -> void:
