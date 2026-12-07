@@ -156,6 +156,30 @@ func setup(p: PlayerController) -> void:
 	pivot.add_child(body)
 	_build()
 
+## El muñeco no usa interpolación física (ver _ready), así que se coloca a mano en la posición
+## suavizada del atleta: se guardan las dos últimas posiciones de física y en cada fotograma se
+## interpola entre ellas. Con el móvil a 30-45 FPS y la física a 60 Hz, cada fotograma avanza lo
+## mismo (sin esto el personaje iba a saltos: unos fotogramas 1 paso de física y otros 2).
+var _phys_prev := Vector3.INF
+var _phys_cur := Vector3.INF
+
+func _physics_process(_dt: float) -> void:
+	if player == null:
+		return
+	var p := player.global_position                 # el atleta (padre) ya se movió en este paso
+	_phys_prev = p if _phys_cur == Vector3.INF or _phys_cur.distance_to(p) > 2.0 else _phys_cur
+	_phys_cur = p
+
+## Posición del atleta para dibujar (interpolada entre pasos de física). La usa también la cámara.
+func visual_origin() -> Vector3:
+	var p := player.global_position
+	if _phys_cur == Vector3.INF or _phys_cur.distance_to(p) > 0.001:
+		return p                                     # recolocado fuera de la física: sin suavizar
+	return _phys_prev.lerp(_phys_cur, Engine.get_physics_interpolation_fraction())
+
+func _follow_interpolated() -> void:
+	position = player.global_transform.basis.inverse() * (visual_origin() - player.global_position)
+
 var _mats := {}
 func _mat(c: Color, rough := 0.7) -> StandardMaterial3D:
 	var key := "%s_%.2f" % [c.to_html(), rough]
@@ -338,6 +362,7 @@ func _base_pose() -> Dictionary:
 func _process(dt: float) -> void:
 	if player == null:
 		return
+	_follow_interpolated()
 	var st := player.state
 	var spd := player.speed()
 	grab_w = 0.0
