@@ -328,14 +328,39 @@ const SLOWMO_IN := 0.12
 const SLOWMO_HOLD := 1.0
 var slowmo_t := -1.0                  # segundos (sin escalar) desde que empezó (-1 = inactiva)
 
+## Cámara de despegue: al despegar cualquier mortal (adelante, lado o atrás) el tiempo va al 30 %
+## un instante y la cámara se abre hacia un lado para ver el giro: da tiempo a meter los
+## tirabuzones justo al comienzo del mortal (el momento perfecto) sin perder la sensación de juego.
+const TAKEOFF_TIME := 0.95
+const TAKEOFF_SCALE := 0.3
+const TAKEOFF_IN := 0.05
+const TAKEOFF_HOLD := 0.5
+var slowmo_kind := ""                 # "long" (cámara lenta completa) · "takeoff"
+
 func _on_trick_started(_style: String) -> void:
-	if not Settings.slow_motion or slowmo_t >= 0.0 or paused or in_menu:
+	if slowmo_t >= 0.0 or paused or in_menu:
 		return
 	if mode and mode.is_comp():
 		return                                   # competitivo: el tiempo corre igual para los dos
+	if Settings.slow_motion:
+		slowmo_kind = "long"
+	elif Settings.takeoff_cam and player and player.tricks.air_time < 0.3:
+		slowmo_kind = "takeoff"
+		camera.takeoff_side = camera.side_for_takeoff()
+	else:
+		return
 	slowmo_t = 0.0
 
 func slowmo_scale(t: float) -> float:
+	if slowmo_kind == "takeoff":
+		if t < 0.0 or t >= TAKEOFF_TIME:
+			return 1.0
+		if t < TAKEOFF_IN:
+			return lerpf(1.0, TAKEOFF_SCALE, t / TAKEOFF_IN)
+		if t < TAKEOFF_HOLD:
+			return TAKEOFF_SCALE
+		var q := (t - TAKEOFF_HOLD) / (TAKEOFF_TIME - TAKEOFF_HOLD)
+		return lerpf(TAKEOFF_SCALE, 1.0, q * q * (3.0 - 2.0 * q))
 	if t < 0.0 or t >= SLOWMO_TIME:
 		return 1.0
 	if t < SLOWMO_IN:
@@ -347,8 +372,10 @@ func slowmo_scale(t: float) -> float:
 
 func stop_slowmo() -> void:
 	slowmo_t = -1.0
+	slowmo_kind = ""
 	Engine.time_scale = 1.0
 	camera.slowmo = 0.0
+	camera.takeoff = 0.0
 
 func _tick_slowmo(dt: float) -> void:
 	if slowmo_t < 0.0 or paused:
@@ -356,12 +383,19 @@ func _tick_slowmo(dt: float) -> void:
 	# Tiempo de juego sin escalar (dt viene frenado por la cámara lenta): no depende del reloj
 	# del dispositivo ni de lo rápido que vaya (las pruebas automáticas van más rápido que el real)
 	slowmo_t += dt / maxf(Engine.time_scale, 0.01)
-	if slowmo_t >= SLOWMO_TIME:
+	var tk := slowmo_kind == "takeoff"
+	if slowmo_t >= (TAKEOFF_TIME + 0.5 if tk else SLOWMO_TIME) or (tk and player and player.state != PlayerController.State.AIR):
 		stop_slowmo()
 		return
 	var sc := slowmo_scale(slowmo_t)
 	Engine.time_scale = sc
-	camera.slowmo = (1.0 - sc) / (1.0 - SLOWMO_SCALE)
+	if tk:
+		# El plano lateral se queda un poco más que la cámara lenta y vuelve suave detrás
+		var k := clampf(slowmo_t / 0.12, 0.0, 1.0) * (1.0 - smoothstep(TAKEOFF_HOLD, TAKEOFF_TIME + 0.5, slowmo_t))
+		camera.takeoff = k
+		camera.slowmo = (1.0 - sc) / (1.0 - TAKEOFF_SCALE) * 0.5
+	else:
+		camera.slowmo = (1.0 - sc) / (1.0 - SLOWMO_SCALE)
 
 ## Cámara lenta suave al girar: mientras el joystick morado gira un tirabuzón en el aire el tiempo
 ## va al 62 % (entra y sale con suavidad), para clavar el 360/540 y decidir cuándo parar.

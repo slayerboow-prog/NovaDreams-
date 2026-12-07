@@ -26,6 +26,7 @@ func _ready() -> void:
 	Settings.trick_controls = 0             # las pruebas de doble joystick lo necesitan; la botonera se prueba aparte
 	Settings.slow_motion = false            # la cámara lenta se prueba aparte (cambia el tiempo de física)
 	Settings.twist_slowmo = false
+	Settings.takeoff_cam = false
 	player.move_performed.connect(func(n, _q, _i): moves.append(n))
 	player.landed.connect(func(r): landings.append(r))
 	player.bailed.connect(func(r): bails.append(r))
@@ -146,6 +147,7 @@ func _run_all() -> void:
 	await t_mixamo_clips()
 	await t_park()
 	await t_slow_motion()
+	await t_edge_and_takeoff()
 	await t_air_giro_queue()
 	await t_air_giro_double()
 	await t_dive()
@@ -4530,6 +4532,65 @@ func t_park() -> void:
 
 
 ## Cámara lenta: al empezar un mortal el tiempo va más despacio ~1,5 s y vuelve a la normalidad.
+func t_edge_and_takeoff() -> void:
+	# Plataforma de 3 m con borde en z = 38
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(4, 3, 4)
+	cs.shape = bx
+	body.add_child(cs)
+	game.add_child(body)
+	body.global_position = Vector3(-35, 1.5, 40)
+	await get_tree().physics_frame
+	# 1) Andando hacia el borde se para en él; si sigue empujando, baja
+	await place(Vector3(-35, 3.05, 39.2), Vector3.FORWARD)
+	player.camera_yaw = 0.0
+	var e := {"edge": 0, "minz": 99.0, "y_hold": 99.0}
+	await run(func(i, f):
+		i.move = Vector2(0, 0.4)
+		if player.at_edge:
+			e.edge += 1
+		e.minz = minf(e.minz, player.global_position.z)
+		e.y_hold = minf(e.y_hold, player.global_position.y), 200, func(): return e.edge >= 20)
+	check("Borde: andando se para con las puntas en el borde (z mín %.2f, altura %.2f)" % [e.minz, e.y_hold],
+		e.edge >= 20 and e.minz > 37.55 and e.y_hold > 2.9, str(e))
+	await run(func(i, f): i.move = Vector2(0, 0.4), 150, func(): return player.global_position.y < 0.5 or player.state == PlayerController.State.HANG)
+	check("Borde: si sigue empujando hacia el vacío, baja (%s, altura %.2f)" % [player.state, player.global_position.y], player.global_position.y < 0.5 or player.state == PlayerController.State.HANG, "")
+	# 2) De espaldas al borde, mortal atrás desde parado: cae abajo (no en el mismo borde)
+	await place(Vector3(-35, 3.05, 38.6), Vector3.BACK)
+	moves.clear(); landings.clear()
+	await run(func(i, f):
+		i.jump_pressed = f == 0; i.flick = Vector2(0, -1) if f == 0 else Vector2.ZERO
+		i.tuck = f > 3 and f < 26; i.jump_held = i.tuck, 240,
+		func(): return _f > 10 and player.state == PlayerController.State.GROUND)
+	var gp := player.global_position
+	check("Borde: mortal atrás de espaldas al borde cae abajo (y %.2f, z %.2f, %s)" % [gp.y, gp.z, str(landings.map(func(l): return l.quality))],
+		"Backflip" in moves and gp.y < 0.5 and gp.z < 37.6, str(moves))
+	body.queue_free()
+	await get_tree().physics_frame
+	# 3) Cámara de despegue: cámara lenta corta + plano lateral, sin tocar el control
+	Settings.takeoff_cam = true
+	game.camera.set_process(true)
+	await place(Vector3(-35, 0.1, 30), Vector3.FORWARD)
+	await run(func(i, f): pass, 10)
+	var yaw0: float = player.camera_yaw
+	var tk := {"min": 1.0, "cam": 0.0, "yaw": 0.0, "end_air": false}
+	moves.clear(); landings.clear()
+	await run(func(i, f):
+		i.jump_pressed = f == 0; i.flick = Vector2(0, -1) if f == 0 else Vector2.ZERO
+		i.tuck = f > 3 and f < 26; i.jump_held = i.tuck
+		tk.min = minf(tk.min, Engine.time_scale)
+		tk.cam = maxf(tk.cam, game.camera.takeoff)
+		tk.yaw = maxf(tk.yaw, absf(player.camera_yaw - yaw0)), 600,
+		func(): return _f > 10 and player.state == PlayerController.State.GROUND)
+	await run(func(i, f): pass, 20)
+	check("Cámara de despegue: tiempo al %.2f, plano lateral %.2f, control estable (yaw %.3f)" % [tk.min, tk.cam, tk.yaw],
+		tk.min < 0.4 and tk.cam > 0.8 and tk.yaw < 0.01, "")
+	check("Cámara de despegue: el mortal sale y cae limpio, y todo vuelve a la normalidad",
+		"Backflip" in moves and landings.size() > 0 and landings[-1].quality in ["perfect", "clean"] and Engine.time_scale == 1.0 and game.camera.takeoff == 0.0, str(landings.map(func(l): return l.quality)))
+	Settings.takeoff_cam = false
+
 func t_slow_motion() -> void:
 	Settings.slow_motion = true
 	game.camera.set_process(true)

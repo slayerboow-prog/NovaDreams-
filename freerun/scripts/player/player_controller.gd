@@ -524,6 +524,10 @@ func _state_ground(dt: float) -> void:
 				acc = t.decel                          # al aflojar el joystick frena enseguida a la nueva velocidad
 			spd = move_toward(spd, target_speed, acc * dt)
 		hv = heading * spd
+		if not running and stun <= 0.0 and jump_load <= 0.0:
+			hv = _edge_stop(hv, dt)
+		else:
+			edge_push_t = 0.0
 	elif jump_load <= 0.0 and not chain.active():   # flexión del salto o rebote de un enlace: conserva el impulso
 		hv = hv.move_toward(Vector3.ZERO, t.decel * dt)
 		momentum = maxf(0.0, momentum - dt * 2.5)
@@ -824,12 +828,68 @@ func _do_jump(kind: String, link := {}) -> void:
 		var aim := 1.0 if takeoff_style in ["gainer", "aerial", "butterfly", "chutada"] else lerpf(0.15, 1.0, clampf(intent.move.length() / 0.6, 0.0, 1.0))
 		velocity.x += facing.x * float(tk.fwd) * slow * aim
 		velocity.z += facing.z * float(tk.fwd) * slow * aim
+		_edge_flip_assist(takeoff_style, spd)
 	takeoff_style = ""
 	_aim_at_buoy()
 	_enter_air(kind)
 	if not link.is_empty():
 		_apply_link_to_air(link)
 	move_and_slide()
+
+## BORDE: andando (joystick a menos de la mitad, sin correr) el atleta se para con las puntas en el borde de una caída en vez
+## de caerse; si sigue empujando el joystick hacia el vacío un momento, baja. Así es fácil
+## colocarse en el borde de cualquier sitio para lanzarse con un mortal.
+const EDGE_DROP := 1.1
+const EDGE_PUSH := 0.6
+var edge_push_t := 0.0
+var at_edge := false
+
+func _edge_unsafe(dir: Vector3, spd: float) -> bool:
+	var p := global_position + dir * (0.2 + spd * 0.06) + Vector3.UP * 0.6
+	return sensor.ground_below(p, 4.0) < global_position.y - EDGE_DROP
+
+func _edge_stop(hv: Vector3, dt: float) -> Vector3:
+	at_edge = false
+	var spd := hv.length()
+	if spd < 0.05 or spd > t.walk_speed + 0.3 or not is_on_floor():
+		edge_push_t = 0.0
+		return hv
+	if not _edge_unsafe(hv / spd, spd):
+		edge_push_t = 0.0
+		return hv
+	edge_push_t += dt
+	if edge_push_t > EDGE_PUSH:
+		return hv                                  # sigue empujando hacia el vacío: baja
+	at_edge = true
+	# Se desliza a lo largo del borde (componente segura), nunca hacia la caída
+	var out := Vector3.ZERO
+	for c: Vector3 in [Vector3(hv.x, 0, 0), Vector3(0, 0, hv.z)]:
+		if c.length() > 0.05 and not _edge_unsafe(c.normalized(), c.length()):
+			out += c
+	return out
+
+## Mortal desde parado al borde de una caída (de espaldas al vacío con el mortal atrás, o de
+## cara con el mortal adelante): el empuje lleva al atleta por encima del borde para caer abajo,
+## en vez de volver a caer en el mismo borde.
+func _edge_flip_assist(style: String, spd: float) -> void:
+	if spd > 3.0:
+		return
+	var sgn := 0.0
+	if style in ["back", "double_back"]:
+		sgn = -1.0
+	elif style in ["front", "double_front"]:
+		sgn = 1.0
+	if sgn == 0.0:
+		return
+	var dir := facing * sgn
+	for d: float in [0.25, 0.5, 0.75, 1.0, 1.3]:
+		if sensor.ground_below(global_position + dir * d + Vector3.UP * 0.6, 4.0) < global_position.y - EDGE_DROP:
+			var need := clampf((d + 0.75) / 0.8, 1.6, 3.4)
+			var along := Vector3(velocity.x, 0, velocity.z).dot(dir)
+			if along < need:
+				velocity.x += dir.x * (need - along)
+				velocity.z += dir.z * (need - along)
+			return
 
 const PRECISION_VY := 4.2               # salto de precisión: arco algo más bajo que un salto normal
 const JUMP_DIST := 3.0                  # precisión y longitud: "10 pasos" (pies de punta a talón)
