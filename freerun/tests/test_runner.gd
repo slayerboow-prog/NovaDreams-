@@ -4931,7 +4931,7 @@ func t_parkour_auto() -> void:
 		["caja 1 × 1,6 m", Vector3(22, 0.1, -52), Vector3.FORWARD, false, 3.0, "Kash Vault"],
 		["barandilla 0,85 m", Vector3(22, 0.1, -58.5), Vector3.FORWARD, false, 3.1, "Thief Vault"],
 		["barandilla en diagonal", Vector3(19.6, 0.1, -40.6), ang, false, 3.4, "Lazy Vault"],
-		["muro 1,3 m con 2 m de fondo", gc + Vector3(-12, 0.1, -3.0), Vector3.FORWARD, false, 3.3, "Double Kong"],
+		["caja 1 × 2 m", gc + Vector3(-12, 0.1, -3.0), Vector3.FORWARD, false, 3.3, "Double Kong"],
 		["valla en el borde de una plataforma", gc + Vector3(4, 1.7, -1.5), Vector3.FORWARD, false, 3.6, "Turn Vault"],
 		["muro 1,3 m para subir", Vector3(28.5, 0.1, -46.3), Vector3.FORWARD, false, 2.9, "Kong Up"],
 		["barra alta 1,9 m", gc + Vector3(16, 0.1, 3.0), Vector3.BACK, false, 5.0, "Bar Swing"],

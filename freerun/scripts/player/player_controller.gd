@@ -2021,7 +2021,9 @@ func _bar_swing_point(s: float) -> Vector3:
 ## | caja (despegando lejos, a sprint) | ≥ 0,55 m        | Dash Vault        |
 ## | caja                              | ≥ 0,55 m        | Kong Vault        |
 ## | caja larga                        | < 1,8 m de fondo | Kash Vault       |
-## | caja larga                        | ≥ 1,8 m de fondo | Double Kong      |
+## | caja de 2 m de fondo o más        | < 0,75 m        | Step Up           |
+## | caja de 2 m de fondo o más        | 0,75 – 1,2 m    | Double Kong       |
+## | caja de 2 m de fondo o más        | ≥ 1,2 m         | Kong Up           |
 ## | muro para subir                   | < 0,75 m        | Step Up           |
 ## | muro para subir                   | ≥ 0,75 m        | Kong Up           |
 const AUTO_RAIL := 0.3
@@ -2062,6 +2064,11 @@ func auto_vault_kind(info: Dictionary, feet_y: float) -> Dictionary:
 		return {"kind": "Kong Vault", "ideal": Vector2(0.6, 2.0), "mult": 1.05, "boost": true}
 	if depth < 1.9:
 		return {"kind": "Kash Vault", "ideal": Vector2(0.6, 2.0), "mult": 1.05, "boost": true}
+	# Caja de 2 m o más: baja se sube con un paso, media se pasa con doble kong, alta se sube
+	if h < 0.75:
+		return {"kind": "Step Up", "ideal": Vector2(0.1, 1.2), "mult": 0.75}
+	if h >= 1.2:
+		return {"kind": "Kong Up", "ideal": Vector2(0.4, 2.0), "mult": 0.8, "boost": true}
 	return {"kind": "Double Kong", "ideal": Vector2(0.6, 2.0), "mult": 1.1, "boost": true}
 
 func _try_vault() -> bool:
@@ -2122,7 +2129,7 @@ func _try_vault() -> bool:
 		speed_mult = float(ak.mult)
 		if ak.get("boost", false):
 			spd = maxf(spd, 4.2)     # la técnica da el impulso que necesita (pasos de impulso del kong)
-		if kind == "Kong Up":
+		if kind in ["Kong Up", "Step Up"]:
 			info.mount = true
 	# Botón KONG: siempre un kong (nunca otro vault). Sin carrera, los pasos de impulso le dan la
 	# velocidad mínima de un kong; en un obstáculo largo o alto apoya las manos y cae encima.
@@ -2897,6 +2904,14 @@ func _vault_point(s: float) -> Vector3:
 		var hp: Vector3 = p0 + vault.dir * x
 		return Vector3(hp.x, y, hp.z)
 	var horiz: Vector3 = p0 + vault.dir * vault.length * s
+	if vault.kind == "Step Vault" and not vault.mount:
+		# Paso encima: el pie de apoyo llega a la tapa (los pies a su altura al apoyar), cruza a
+		# ras y baja al otro lado. Con la curva simple el pie quedaba por debajo de la tapa al
+		# apoyar y había que levantar todo el cuerpo, que luego salía "saltando" de más.
+		var ty: float = float(vault.top_y) + 0.02
+		var sy: float = float(vault.y0) + (ty - float(vault.y0)) * _sm(s / 0.34)
+		sy += (float(vault.y1) - ty) * _sm((s - 0.6) / 0.4) * _sm((s - 0.6) / 0.4)
+		return Vector3(horiz.x, sy, horiz.z)
 	var y: float = (1.0 - s) * (1.0 - s) * vault.y0 + 2.0 * s * (1.0 - s) * vault.ctrl + s * s * vault.y1
 	return Vector3(horiz.x, y, horiz.z)
 

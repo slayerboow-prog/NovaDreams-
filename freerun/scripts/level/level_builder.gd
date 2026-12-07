@@ -314,7 +314,7 @@ func _park() -> void:
 	var hs := [0.7, 1.3, 1.9, 2.6, 3.4]
 	for k in hs.size():
 		var z0 := -44.0 - k * 6.0
-		block(Vector3(27, 0, z0 - 3.0), Vector3(30, hs[k], z0), C_BRICK if k % 2 == 0 else C_ROOF)   # 3 m de fondo: se sube
+		block(Vector3(27, 0, z0 - 2.0), Vector3(30, hs[k], z0), C_BRICK if k % 2 == 0 else C_ROOF)
 		box(Vector3(28.5, hs[k] + 0.02, z0 - 0.15), Vector3(3.0, 0.04, 0.3), C_ACCENT, 0.0, false)
 	# Calle 3 (x 35): precisiones entre pilares de alturas variadas y huecos de salto de longitud
 	var pillars := [[-44.0, 0.8], [-46.4, 1.0], [-49.2, 1.4], [-52.0, 1.0], [-55.2, 0.6], [-58.0, 1.2]]
@@ -438,7 +438,7 @@ func _gym() -> void:
 	_bar(_g(-13.3, 0, 11), _g(-10.7, 0, 11), 1.0)
 	box(_g(-12, 0.55, 5), Vector3(2.6, 1.1, 1.0), C_WOOD)
 	box(_g(-12, 0.5, -1), Vector3(2.6, 1.0, 0.3), C_WOOD_D)
-	block(_g(-13.3, 0, -9), _g(-10.7, 1.3, -7), C_WOOD)
+	block(_g(-13.3, 0, -9), _g(-10.7, 1.0, -7), C_WOOD)          # caja larga 1 × 2 m = doble kong
 	box(_g(-12, 0.23, -14), Vector3(2.6, 0.46, 0.4), C_WOOD_D)
 	# B · Muros escalonados (x -5): 0,7 · 1,3 · 1,9 · 2,5 · 3,2 m con huecos de 2 m
 	var steps := [0.7, 1.3, 1.9, 2.5, 3.2]

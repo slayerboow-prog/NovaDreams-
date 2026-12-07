@@ -178,6 +178,7 @@ const FLIP_R := 33.0
 ## (ángulo alrededor de SALTO) y lleva el movimiento elegido por el jugador
 var flip_btns: Array = FLIP_BTNS.duplicate(true)
 var skill_bar: Array = []
+var _bar_auto := true                 # con qué modo de parkour se montó la barra
 
 ## Id de movimiento de un botón de truco (front/back/side o el del truco).
 static func flip_move_id(b: Array) -> String:
@@ -202,6 +203,7 @@ func rebuild_moves() -> void:
 					slot = [m[0], m[1], m[2], FLIP_BTNS[i][3]]
 		flip_btns.append(slot)
 	skill_bar = []
+	_bar_auto = Settings.parkour_auto
 	var used := {}
 	if Settings.parkour_auto:
 		for pid in PARKOUR_AUTO_IDS:
@@ -1517,6 +1519,8 @@ func _draw_gesture_fx(font: Font, s: float) -> void:
 		_pill(font, at + Vector2(0, -(1.1 - float(t.t)) * 18.0 * s), String(t.text), fs, t.col, a2, true)
 
 func _process(dt: float) -> void:
+	if _bar_auto != Settings.parkour_auto:
+		rebuild_moves()               # parkour automático activado o quitado en Ajustes
 	if not visible:
 		return
 	_time += dt
