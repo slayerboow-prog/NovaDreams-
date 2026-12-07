@@ -95,3 +95,78 @@ un borde (SALTO) o andando por las orillas en pendiente (playa, cala 1, rocas a 
 - Geometría fusionada (miles de piezas en ~200 mallas).
 - Salto real de 30 m desde la Punta: entra en el agua y nada.
 - Salida del mar andando por la orilla.
+
+---
+
+# Mundo principal: distritos del norte (scripts/level/districts.gd)
+
+Al norte de la ciudad, cruzando la **Avenida Norte** (bulevar de 25 m, z −190..−165, con
+mediana arbolada, farolas, pasos de cebra, coches y arcos de entrada), el mundo crece hasta
+z −515 con cuatro zonas nuevas y un punto de encuentro. Se construyen con su propio WorldKit
+(trozos de fusión de 96 m) y se suman al grafo de parkour del mundo.
+
+```
+            x: -170          -85             5               100
+  z -515  ┌──────────────────────────────────────────────────────┐  macizo norte + rascacielos de fondo
+          │   ┌ ACADEMY ┐          PUNTO DE                       │
+          │   │ x −140  │          ENCUENTRO  (−30, −470)         │
+  z -430  │   └─ −82 ───┘ entrada sur ↓   ↑ calle de Neon         │
+  z -425  ├──────────────┬───────────────┬────────────────────────┤
+          │   ORIGINS    │ NEON DISTRICT │  SKYLINE               │
+          │   hormigón   │ noche, neón,  │  torres 12–48 m,       │  mar
+          │   encofrado  │ azoteas 8–20m │  puentes, helipuerto   │
+  z -190  ├──────────────┴───────────────┴────────────────────────┤
+          │                 AVENIDA NORTE                          │
+  z -165  └──────────────────────────────────────────────────────┘  (ciudad, industrial y competitivo al sur)
+```
+
+| Distrito | Rango (x, z) | Identidad y contenido |
+|---|---|---|
+| **Origins** | −170..−85, −425..−190 | Hormigón brutalista encofrado (patrón de tablas, latiguillos, manchas). «Le Mur» de muros medidos (0,46–3,4 m), «La Torre» de 6 cuerpos de 2,2 m para trepar, gran escalinata con barandillas hasta una plataforma a 6 m sobre pilotes con bloques de viviendas (18 y 15 m) y jardín secreto en la azotea, pilares de precisión, anfiteatro, parque de barandillas. Cielo cubierto suave. |
+| **Neon District** | −85..5, −425..−190 | Ciudad vertical de noche: calle principal con viaducto de tren a 9 m y estación, manzanas de 8–20 m con callejones de 2,4 m (saltos entre azoteas), escaleras de emergencia, rótulos verticales y de fachada que parpadean, toldos, cables con farolillos, máquinas expendedoras, asfalto mojado con reflejos, puente entre azoteas a 6 m. |
+| **Skyline** | 5..100, −425..−190 | Rascacielos de muro cortina (oficinas iluminadas) con base de piedra y aletas; torres de 15–48 m enlazadas por puentes de celosía a 24, 36 y 48 m, helipuerto, escalones de acero, escaleras de emergencia, fuentes, torre del puerto con salto de 30 m al mar. Hora dorada. |
+| **Freerunning Academy** | −140..−82, −506..−430 | Nave de 58 × 76 m con lucernarios: 2 fosos de espuma con plataformas de 1,5 · 3 · 4,5 m, 4 camas elásticas, pista de tumbling y zona de mortales sobre colchoneta, barras a 1 · 1,6 · 2,2 m y de balanceo, «Parkour Lab» (calle de vaults medida, escalones, torre de 4,5 m), entreplanta a 4 m. Se llega desde Origins. |
+| **Punto de encuentro** | (−30, −470) | Plaza con fuente de dos alturas, bancos, anillo de palmeras y pinos, muretes de calentamiento y plano de distritos. Se llega por la calle principal de Neon. |
+
+La Academia se diseñó en coordenadas locales y se coloca con `ACADEMY_OFS` en la franja norte:
+**no pisa el parque competitivo** (x −170..−45, z −165..−80), que se conserva intacto.
+
+## Atmósfera por zona (scripts/level/zone_atmosphere.gd)
+
+Mezcla cielo, sol (color, energía y dirección), luz ambiente, niebla, exposición y saturación
+según la distancia del jugador a cada distrito, con 40 m de transición y suavizado temporal
+(sin saltos al viajar). Neon: noche morada con relleno azulado. Skyline: hora dorada (sol a
+−17°). Origins: cubierto suave. Academia: más luz de relleno. El resto del mundo queda con el
+mediodía mediterráneo de siempre. No cambia la activación de niebla ni sombras (presets
+gráficos). Al entrar en un distrito aparece su nombre (fuera del competitivo) y suena un
+ambiente procedural en bucle de 4 s: zumbido y sintetizador (Neon), viento en altura (Skyline),
+ciudad sorda (Origins), tono de nave (Academia).
+
+## Viaje
+
+Pausa › **Viajar a un distrito**: Urban City, Origins, Neon, Skyline, cima de la torre de
+Skyline (48 m), Academy, Punto de encuentro y la costa (no disponible en el competitivo).
+
+## Rendimiento
+
+- Una malla por trozo de 96 m y material en los distritos (~226 mallas para ~6 600 piezas);
+  ocultación por distancia a 300 m.
+- Materiales planos, de cristal y emisivos sin sombra proyectada (suelos, neones, cristal).
+- Rótulos de texto con distancia de visibilidad; fondo de rascacielos sin colisión.
+- Medido con el renderizador (software, 1280 × 720): 1 100–1 450 llamadas de dibujo según la
+  vista, del mismo orden que la parte antigua del mapa (1 100–1 500). Los FPS de esa máquina
+  no son representativos de un móvil: queda pendiente medir en un dispositivo real.
+
+## Pruebas automáticas (t_districts)
+
+- Las 6 apariciones (Origins, Neon, Skyline, cima, Academy, encuentro) sobre suelo firme.
+- Suelo continuo de la ciudad a cada distrito, a la Academia y al punto de encuentro.
+- Se entra corriendo desde la avenida a Origins, Neon y Skyline sin trabarse.
+- Geometría de distritos fusionada (< 260 mallas).
+- La Academia no se solapa con el parque competitivo.
+- Cama elástica: corriendo hacia ella lanza (~1,7 m, como la boya).
+- Mortal desde la plataforma de 4,5 m al foso de espuma sin recepción dura.
+- Atmósfera: Neon de noche, Skyline con sol bajo, la ciudad sin cambios; transición suave.
+- Ambiente sonoro en bucle; viaje desde la pausa.
+- `t_open_world` sigue comprobando que **todas** las superficies pisables del mapa (incluidos
+  los distritos) se alcanzan desde el suelo con los movimientos del atleta.

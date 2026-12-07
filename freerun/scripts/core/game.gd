@@ -19,6 +19,7 @@ var mode: GameModes.Base
 var sun: DirectionalLight3D
 var env: WorldEnvironment
 var in_menu := true
+var atmosphere: ZoneAtmosphere
 var paused := false
 var _menu_orbit := 0.0
 
@@ -64,6 +65,10 @@ func _ready() -> void:
 	add_child(ui)
 	ui.setup(self)
 	router.touch = ui.touch
+	atmosphere = ZoneAtmosphere.new()
+	atmosphere.name = "Atmosphere"
+	add_child(atmosphere)
+	atmosphere.setup(self)
 	ui.touch.context_provider = player.gesture_context   # los patrones de parkour comprueban el entorno
 	ui.trick_indicator.player = player
 
@@ -276,6 +281,13 @@ func _place_player(key: String) -> void:
 	player.set_spawn(xf, dir)
 	player.respawn()
 	camera.snap()
+
+## Viaje desde la pausa a la aparición de un distrito (solo fuera del competitivo).
+func travel_to(key: String) -> void:
+	if not level_info.spawns.has(key) or (mode and mode.is_comp()):
+		return
+	set_paused(false)
+	_place_player(key)
 
 func respawn_player() -> void:
 	if mode and mode.is_comp():

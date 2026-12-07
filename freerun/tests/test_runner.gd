@@ -134,6 +134,7 @@ func _run_all() -> void:
 	await t_precision_long_jump()
 	await t_beach_buoy()
 	await t_open_world()
+	await t_districts()
 	await t_feel_fixes()
 	await t_run_arms()
 	await t_idle_alive()
@@ -3870,6 +3871,92 @@ func t_open_world() -> void:
 	game.start_mode("freerun")
 	game.camera.set_process(false)
 
+## Distritos del mundo principal (Origins, Neon, Skyline, Academy): suelo y apariciones firmes,
+## se entra corriendo desde la avenida, coste acotado, cama elástica, foso de espuma, atmósfera
+## propia de cada zona y viaje desde la pausa.
+func t_districts() -> void:
+	var li: Dictionary = game.level_info
+	# 1 · Cada aparición de distrito está sobre suelo firme
+	var bad := []
+	for k in ["origins", "neon", "skyline", "sky_core", "academy", "meeting"]:
+		var sp: Vector3 = li.spawns[k][0]
+		var gy := _ray_y(sp.x, sp.z, sp.y + 1.0)
+		if absf(gy - (sp.y - 0.1)) > 0.3:
+			bad.append("%s (suelo %.2f)" % [k, gy])
+	check("Distritos: las 6 apariciones están sobre suelo firme", bad.is_empty(), str(bad))
+	# 2 · Suelo continuo de la ciudad a cada distrito cruzando la avenida (sin agujeros)
+	var holes := []
+	for r in [["origins", Vector3(-127.5, 0, -150), Vector3(-127.5, 0, -410)], ["neon", Vector3(-40, 0, -150), Vector3(-40, 0, -410)],
+			["skyline", Vector3(9.5, 0, -150), Vector3(9.5, 0, -410)], ["academy", Vector3(-111, 0, -400), Vector3(-111, 0, -434)],
+			["encuentro", Vector3(-40, 0, -400), Vector3(-30, 0, -461)]]:
+		var n := int(r[1].distance_to(r[2]) / 1.5)
+		for i in n + 1:
+			var q: Vector3 = r[1].lerp(r[2], float(i) / n)
+			if _ray_y(q.x, q.z) < -0.2:
+				holes.append("%s en (%.0f, %.0f)" % [r[0], q.x, q.z])
+				break
+	check("Distritos: suelo continuo desde la ciudad (5 rutas)", holes.is_empty(), str(holes))
+	# 3 · Desde la avenida se entra corriendo en cada distrito sin trabarse
+	var stuck := []
+	for rt in [["origins", Vector3(-127.5, 0.1, -185)], ["neon", Vector3(-40, 0.1, -185)], ["skyline", Vector3(9.5, 0.1, -185)]]:
+		await place(rt[1], Vector3.FORWARD)
+		await run(func(i, f):
+			var y := player.camera_yaw
+			i.move = Vector2(Vector3.FORWARD.dot(Vector3(cos(y), 0, -sin(y))), Vector3.FORWARD.dot(Vector3(-sin(y), 0, -cos(y))))
+			i.sprint = true, 120)
+		var adv: float = (rt[1] as Vector3).z - player.global_position.z
+		if adv < 9.0:
+			stuck.append("%s (avanza %.1f m)" % [rt[0], adv])
+	check("Distritos: se entra corriendo desde la avenida", stuck.is_empty(), str(stuck))
+	# 4 · Coste: geometría de los distritos fusionada por trozos de 96 m
+	check("Distritos: geometría fusionada (%d piezas en %d mallas)" % [li.get("district_pieces", 0), li.get("district_meshes", 0)],
+		li.get("district_pieces", 0) > 4000 and li.get("district_meshes", 999) < 260, "")
+	# 5 · Academia: corriendo hacia una cama elástica lanza alto
+	check("Academia: 4 camas elásticas", li.get("trampolines", 0) == 4, "")
+	var ar: Array = DistrictBuilder.DISTRICTS.filter(func(d): return d.id == "academy")[0].rect
+	check("Academia: no pisa el parque competitivo (x −170..−45, z −165..−80)",
+		Rect2(ar[0], ar[1], ar[2] - ar[0], ar[3] - ar[1]).intersection(Rect2(-170, -165, 125, 85)).get_area() == 0.0, str(ar))
+	await place(Vector3(-94, 0.1, -469), Vector3.FORWARD)
+	moves.clear()
+	var st := {"y0": player.global_position.y, "peak": 0.0}
+	await run(func(i, f):
+		i.move = Vector2(0, 1.0) if not moves.has("Buoy Launch") else Vector2.ZERO
+		st.peak = maxf(st.peak, player.global_position.y - st.y0), 300,
+		func(): return moves.has("Buoy Launch") and _f > 30 and player.state == PlayerController.State.GROUND)
+	# (referencia: un salto normal en el suelo sube ~0,3 m; la boya de la playa, ~1,7 m)
+	check("Academia: la cama elástica lanza alto (%.1f m)" % st.peak, "Buoy Launch" in moves and st.peak > 1.2, str(moves))
+	# 6 · Foso de espuma: mortal desde la plataforma de 4,5 m, nunca recepción dura
+	await place(Vector3(-127.3, 4.6, -491.6), Vector3.FORWARD)
+	landings.clear()
+	var fl := {"done": false}
+	await run(func(i, f):
+		i.move = Vector2(0, 0.8)
+		if not fl.done and player.state == PlayerController.State.AIR:
+			i.pattern = {"id": "front", "ok": true, "kind": "pattern", "side": 1}
+			fl.done = true, 240,
+		func(): return fl.done and player.state != PlayerController.State.AIR and _f > 10)
+	var lq: String = landings[-1].quality if not landings.is_empty() else "-"
+	check("Academia: mortal al foso de espuma sin recepción dura (%s)" % lq, fl.done and lq != "crash" and lq != "-", "")
+	# 7 · Atmósfera: Neon de noche, Skyline con sol bajo, la ciudad igual que siempre
+	var atm: ZoneAtmosphere = game.atmosphere
+	var vn := atm.blend_at(Vector3(-40, 0, -300))
+	var vs := atm.blend_at(Vector3(50, 0, -300))
+	var vc := atm.blend_at(Vector3(0, 0, 0))
+	check("Atmósfera: Neon de noche (sol %.2f), Skyline hora dorada (sol a %.0f°), ciudad sin cambios" % [vn.sun_e, vs.sun_r.x],
+		vn.sun_e < 0.5 and vs.sun_r.x > -25.0 and is_equal_approx(vc.sun_e, atm.base.sun_e) and (vn.top as Color).v < 0.15, "")
+	check("Atmósfera: transición suave en el borde (peso a 20 m fuera = %.2f)" % ZoneAtmosphere.zone_weight("neon", Vector3(-40, 0, -170)),
+		ZoneAtmosphere.zone_weight("neon", Vector3(-40, 0, -170)) > 0.2 and ZoneAtmosphere.zone_weight("neon", Vector3(-40, 0, -170)) < 0.8
+		and ZoneAtmosphere.zone_weight("neon", Vector3(-40, 0, -100)) == 0.0, "")
+	var loop := ZoneAtmosphere.make_loop("neon")
+	check("Atmósfera: ambiente sonoro en bucle por distrito", loop.loop_mode == AudioStreamWAV.LOOP_FORWARD and loop.data.size() > 40000, "")
+	# 8 · Viaje desde la pausa a un distrito
+	game.travel_to("skyline")
+	await get_tree().physics_frame
+	var d: float = player.global_position.distance_to(li.spawns.skyline[0])
+	check("Viaje: desde la pausa al distrito Skyline (a %.2f m de la aparición)" % d, d < 1.0 and not game.paused, "")
+	game.start_mode("freerun")
+	game.camera.set_process(false)
+
 ## Arreglos de sensación: horizonte recto con el encuadre del móvil, mortal sobre un giro en
 ## marcha y apertura del mortal atrás (ni sentado en el aire ni como una tabla).
 func t_feel_fixes() -> void:
@@ -4137,7 +4224,8 @@ func t_giro_in_salto() -> void:
 
 func t_beach_buoy() -> void:
 	var li: Dictionary = game.level_info
-	check("Playa: hay arena y una boya trampolín grande", li.get("buoys", []).size() == 1 and li.get("sand", []).size() >= 1 and float(li.buoys[0].get("r", 0.0)) > 1.0, "")
+	var beach_buoys: Array = li.get("buoys", []).filter(func(b): return b.get("kind", "") != "trampoline")
+	check("Playa: hay arena y una boya trampolín grande", beach_buoys.size() == 1 and li.get("sand", []).size() >= 1 and float(li.buoys[0].get("r", 0.0)) > 1.0, "")
 	var c: Vector3 = li.buoys[0].pos
 	var r: float = li.buoys[0].r
 	var start := Vector3(c.x, 0.1, c.z + 9.0)

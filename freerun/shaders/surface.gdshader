@@ -161,6 +161,85 @@ void fragment() {
 		c = mix(albedo.rgb, albedo2.rgb, stn * 0.6 + fbm(uv * 0.8) * 0.3);
 		c *= 0.93 + 0.07 * vnoise(uv * 12.0);
 		c *= 1.0 - j * 0.35;
+	} else if (pattern == 14) {
+		// Rótulo de neón: tubos luminosos formando signos (rejilla de trazos aleatorios por celda)
+		// sobre fondo oscuro, con un parpadeo leve de algunos rótulos
+		vec2 g = uv * vec2(1.6, 1.6);
+		vec2 cell = floor(g);
+		vec2 f = fract(g);
+		float h = hash21(cell + floor(wpos.xz * 0.05));
+		float hb = step(0.32, h) * (1.0 - step(0.15, abs(f.y - (0.25 + 0.5 * step(0.6, h)))));
+		float vb = step(0.55, fract(h * 7.3)) * (1.0 - step(0.12, abs(f.x - (0.3 + 0.4 * fract(h * 3.1)))));
+		float tube = max(hb, vb);
+		float flick = 0.82 + 0.18 * step(0.08, fract(sin(TIME * 7.0 + h * 40.0) * 43758.5));
+		c = mix(vec3(0.02, 0.02, 0.03), albedo.rgb, tube);
+		rough = 0.25;
+		emit = albedo.rgb * tube * 3.2 * flick + albedo2.rgb * 0.06;
+	} else if (pattern == 15) {
+		// Hormigón brutalista encofrado con tablas: vetas horizontales de tabla, agujeros de los
+		// latiguillos, manchas de agua que bajan desde arriba y zonas más oscuras de humedad
+		c = mix(albedo.rgb, albedo2.rgb, fbm(uv * 0.45) * 0.75);
+		float board = joint(wpos.y, 0.16, 0.006) * (topf ? 0.0 : 1.0);
+		float grain = vnoise(vec2(uv.x * 2.5, wpos.y * 26.0));
+		c *= (0.93 + 0.07 * grain) * (1.0 - board * 0.18);
+		vec2 tie = abs(fract(uv / vec2(0.8, 0.64)) - 0.5);
+		float hole = 1.0 - smoothstep(0.035, 0.05, length(tie * vec2(0.8, 0.64)));
+		c *= 1.0 - hole * 0.45 * (topf ? 0.0 : 1.0);
+		float streak = smoothstep(0.55, 0.9, vnoise(vec2((n.x > n.z ? wpos.z : wpos.x) * 3.0, 0.5))) * (topf ? 0.0 : 1.0);
+		c *= 1.0 - streak * 0.22 * (0.6 + 0.4 * fbm(vec2(uv.x * 2.0, wpos.y * 0.3)));
+		c *= mix(0.82, 1.0, smoothstep(0.0, 1.2, wpos.y));
+		// Coronaciones y azoteas: hormigón envejecido más oscuro, con manchas de humedad y líquenes
+		if (topf) {
+			float wet = smoothstep(0.45, 0.75, fbm(uv * 0.35));
+			c *= 0.74 * (0.88 + 0.24 * fbm(uv * 1.7));
+			c = mix(c, c * vec3(0.78, 0.82, 0.74), wet * 0.6);
+		}
+	} else if (pattern == 16) {
+		// Muro cortina de rascacielos: montantes verticales, franja opaca en cada forjado, cristal
+		// que refleja el cielo (más claro arriba) y alguna oficina encendida
+		if (!topf && wnorm.y > -0.6) {
+			float hx = (n.x > n.z ? wpos.z : wpos.x);
+			float mull = joint(hx, 1.5, 0.04);
+			float fy = fract(wpos.y / 3.6);
+			float spandrel = step(0.78, fy);
+			float cellh = hash21(floor(vec2(hx / 1.5, wpos.y / 3.6)));
+			vec3 sky = mix(albedo.rgb, albedo2.rgb, smoothstep(0.0, 1.0, fy) * 0.5 + clamp(wpos.y / 120.0, 0.0, 0.5));
+			c = mix(sky * (0.85 + 0.3 * cellh), vec3(0.18, 0.2, 0.23), max(mull, spandrel));
+			rough = mix(0.06, 0.6, max(mull, spandrel));
+			metal = mix(metallic_value, 0.4, max(mull, spandrel));
+			emit = vec3(1.0, 0.92, 0.78) * step(0.9, cellh) * (1.0 - spandrel) * (1.0 - mull) * 0.18;
+		} else {
+			c = vec3(0.26, 0.27, 0.29);
+			rough = 0.8; metal = 0.1;
+		}
+	} else if (pattern == 17) {
+		// Fachada de barrio de neón: paneles oscuros, ventanas pequeñas y densas con luces de
+		// colores (cálidas, frías, alguna magenta), máquinas de aire bajo algunas ventanas
+		c = mix(albedo.rgb, albedo2.rgb, fbm(uv * 0.6) * 0.6);
+		if (!topf && wnorm.y > -0.6) {
+			float hx = (n.x > n.z ? wpos.z : wpos.x);
+			vec2 w = vec2(hx / 2.2, wpos.y / 3.0);
+			vec2 f = fract(w);
+			float h = hash21(floor(w) + 3.0);
+			float win = step(0.2, f.x) * step(f.x, 0.8) * step(0.3, f.y) * step(f.y, 0.82) * step(3.0, wpos.y);
+			float ac = step(0.6, h) * step(0.62, f.x) * step(f.x, 0.88) * step(0.08, f.y) * step(f.y, 0.26) * step(3.0, wpos.y);
+			vec3 lc = h < 0.35 ? vec3(1.0, 0.78, 0.5) : (h < 0.6 ? vec3(0.55, 0.85, 1.0) : (h < 0.7 ? vec3(1.0, 0.35, 0.8) : vec3(0.0)));
+			float lit = step(0.0001, lc.r + lc.g);
+			c = mix(c, mix(vec3(0.05, 0.06, 0.08), lc * 0.6, lit), win);
+			c = mix(c, vec3(0.6, 0.62, 0.64), ac);
+			rough = mix(rough, 0.1, win);
+			emit = lc * win * lit * 0.9;
+			// Persianas metálicas en la planta baja (tiendas), con rayas
+			float shop = 1.0 - step(3.0, wpos.y);
+			c = mix(c, vec3(0.32, 0.33, 0.36) * (0.8 + 0.2 * step(0.5, fract(wpos.y * 8.0))), shop * step(0.4, wpos.y) * 0.85);
+		}
+	} else if (pattern == 18) {
+		// Colchoneta / espuma de gimnasio: tela con costuras y relleno abombado
+		vec2 q = fract(uv / 1.0);
+		float seam = max(joint(uv.x, 1.0, 0.012), joint(uv.y, 1.0, 0.012));
+		float puff = 1.0 - 0.18 * dot(q - 0.5, q - 0.5) * 4.0;
+		c = albedo.rgb * puff * (1.0 - seam * 0.35);
+		c *= 0.96 + 0.04 * vnoise(uv * 24.0);
 	} else if (pattern == 11) {
 		float band = 0.5 + 0.5 * sin(wpos.y * 3.0 + TIME * 1.5);
 		c = mix(albedo.rgb, albedo2.rgb, band * 0.4);

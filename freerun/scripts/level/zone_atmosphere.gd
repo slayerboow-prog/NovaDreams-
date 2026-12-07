@@ -1,0 +1,197 @@
+class_name ZoneAtmosphere
+extends Node
+## Atmósfera por distrito: mezcla cielo, sol, luz ambiente, niebla y exposición según la distancia
+## del jugador a cada distrito (transición de 40 m), anuncia el distrito al entrar y pone un
+## ambiente sonoro procedural en bucle por zona. No toca la activación de niebla ni sombras:
+## eso sigue siendo cosa de los presets gráficos.
+
+const BLEND := 40.0                     # metros de transición fuera del borde del distrito
+const AUDIO_RATE := 11025
+const LOOP_S := 4.0
+
+## Presets: los campos que no aparecen se quedan como el cielo base (mediodía mediterráneo)
+const PRESETS := {
+	"neon": {   # noche: cielo morado oscuro, luna fría, niebla densa que recoge el neón
+		"top": Color(0.025, 0.02, 0.07), "hor": Color(0.2, 0.09, 0.28), "ghor": Color(0.12, 0.07, 0.16),
+		"gbot": Color(0.03, 0.03, 0.05), "sun_e": 0.38, "sun_c": Color(0.55, 0.62, 1.0),
+		"sun_r": Vector3(-62, 25, 0), "amb": 1.25, "amb_c": Color(0.5, 0.46, 0.78), "amb_sky": 0.0, "fog_c": Color(0.24, 0.11, 0.3), "fog_d": 0.0042,
+		"exp": 1.3, "sat": 1.18,
+	},
+	"skyline": {   # hora dorada: sol bajo y cálido, horizonte anaranjado
+		"top": Color(0.2, 0.3, 0.58), "hor": Color(1.0, 0.66, 0.4), "ghor": Color(0.8, 0.6, 0.48),
+		"gbot": Color(0.3, 0.26, 0.26), "sun_e": 1.65, "sun_c": Color(1.0, 0.7, 0.42),
+		"sun_r": Vector3(-17, -62, 0), "amb": 0.5, "fog_c": Color(0.95, 0.7, 0.52), "fog_d": 0.0022,
+		"exp": 0.95, "sat": 1.1,
+	},
+	"origins": {   # cielo cubierto suave: hormigón sin brillos, sombras difusas
+		"top": Color(0.4, 0.46, 0.54), "hor": Color(0.68, 0.71, 0.74), "ghor": Color(0.66, 0.68, 0.7),
+		"gbot": Color(0.34, 0.35, 0.37), "sun_e": 0.85, "sun_c": Color(0.94, 0.96, 1.0),
+		"sun_r": Vector3(-64, -30, 0), "amb": 0.6, "fog_c": Color(0.66, 0.7, 0.74), "fog_d": 0.0026,
+		"exp": 0.84, "sat": 0.88,
+	},
+	"academy": {   # nave cubierta: luz de lucernario, más relleno ambiente
+		"amb": 0.8, "sun_e": 1.1, "exp": 1.0,
+	},
+}
+const ZONES := ["neon", "skyline", "origins", "academy"]
+
+var game: Node
+var sm: ProceduralSkyMaterial
+var base := {}
+var weights := {}
+var current_id := ""
+var _players := {}
+var _streams := {}
+var _w_smooth := {}
+
+func setup(g: Node) -> void:
+	game = g
+	var e: Environment = g.env.environment
+	sm = e.sky.sky_material
+	base = {
+		"top": sm.sky_top_color, "hor": sm.sky_horizon_color, "ghor": sm.ground_horizon_color,
+		"gbot": sm.ground_bottom_color, "sun_e": g.sun.light_energy, "sun_c": g.sun.light_color,
+		"sun_r": g.sun.rotation_degrees, "amb": e.ambient_light_energy, "fog_c": e.fog_light_color,
+		"fog_d": e.fog_density, "amb_c": e.ambient_light_color, "amb_sky": e.ambient_light_sky_contribution, "exp": e.tonemap_exposure, "sat": e.adjustment_saturation,
+	}
+	for z in ZONES:
+		_w_smooth[z] = 0.0
+		var a := AudioStreamPlayer.new()
+		a.bus = "Master"
+		a.volume_db = -80.0
+		add_child(a)
+		_players[z] = a
+
+## Peso 0..1 de un distrito en `p`: 1 dentro, cae suave hasta 0 a BLEND metros fuera.
+static func zone_weight(id: String, p: Vector3) -> float:
+	for d in DistrictBuilder.DISTRICTS:
+		if d.id == id:
+			var r: Array = d.rect
+			var dx := maxf(maxf(r[0] - p.x, p.x - r[2]), 0.0)
+			var dz := maxf(maxf(r[1] - p.z, p.z - r[3]), 0.0)
+			return smoothstep(0.0, 1.0, 1.0 - sqrt(dx * dx + dz * dz) / BLEND)
+	return 0.0
+
+## Valores mezclados para una posición (los usa _process y las pruebas).
+func blend_at(p: Vector3) -> Dictionary:
+	var w := {}
+	for z in ZONES:
+		w[z] = zone_weight(z, p)
+	return _mix(w)
+
+func _mix(w: Dictionary) -> Dictionary:
+	var total := 0.0
+	for z in ZONES:
+		total += w[z]
+	var k_base := maxf(1.0 - total, 0.0)
+	var norm := k_base + total
+	var out := {}
+	for key in base:
+		var acc = base[key] * (k_base / norm)
+		for z in ZONES:
+			if w[z] <= 0.0:
+				continue
+			var pr: Dictionary = PRESETS[z]
+			acc += pr.get(key, base[key]) * (w[z] / norm)
+		out[key] = acc
+	return out
+
+func _process(dt: float) -> void:
+	if game == null or game.player == null or game.in_menu:
+		return
+	var p: Vector3 = game.player.global_position
+	var k := 1.0 - exp(-dt * 2.5)        # suavizado: sin saltos al respawnear ni al viajar
+	for z in ZONES:
+		_w_smooth[z] = lerpf(_w_smooth[z], zone_weight(z, p), k)
+	weights = _w_smooth.duplicate()
+	var v := _mix(weights)
+	sm.sky_top_color = v.top
+	sm.sky_horizon_color = v.hor
+	sm.ground_horizon_color = v.ghor
+	sm.ground_bottom_color = v.gbot
+	game.sun.light_energy = v.sun_e
+	game.sun.light_color = v.sun_c
+	game.sun.rotation_degrees = v.sun_r
+	var e: Environment = game.env.environment
+	e.ambient_light_energy = v.amb
+	e.ambient_light_color = v.amb_c
+	e.ambient_light_sky_contribution = v.amb_sky
+	e.fog_light_color = v.fog_c
+	e.fog_density = v.fog_d
+	e.tonemap_exposure = v.exp
+	e.adjustment_saturation = v.sat
+	_tick_audio()
+	_tick_label(p)
+
+func _tick_label(p: Vector3) -> void:
+	var d: Dictionary = DistrictBuilder.district_at(p)
+	if d.id == current_id:
+		return
+	var first := current_id == ""
+	current_id = d.id
+	var comp: bool = game.mode != null and game.mode.is_comp()
+	if not first and not comp and game.ui:
+		game.ui.popup(d.name, d.color)
+
+func _tick_audio() -> void:
+	for z in ZONES:
+		var a: AudioStreamPlayer = _players[z]
+		var w: float = weights[z]
+		if w < 0.02:
+			if a.playing:
+				a.stop()
+			continue
+		if not _streams.has(z):
+			_streams[z] = make_loop(z)
+		if not a.playing:
+			a.stream = _streams[z]
+			a.play()
+		a.volume_db = linear_to_db(w * 0.32)
+
+## Bucle de ambiente de 4 s sin corte (fundido cruzado del final con el principio).
+static func make_loop(id: String) -> AudioStreamWAV:
+	var n := int(LOOP_S * AUDIO_RATE)
+	var m := int(0.4 * AUDIO_RATE)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(id)
+	var x := PackedFloat32Array()
+	x.resize(n + m)
+	var brown := 0.0
+	var lp := 0.0
+	var bp := 0.0
+	for i in n + m:
+		var t := float(i) / AUDIO_RATE
+		var wn := rng.randf_range(-1.0, 1.0)
+		brown = clampf(brown + wn * 0.02, -1.0, 1.0) * 0.998
+		lp += (wn - lp) * 0.08
+		bp += (lp - bp) * 0.3
+		var s := 0.0
+		match id:
+			"neon":   # zumbido eléctrico, tráfico lejano y acorde de sintetizador que respira
+				s = 0.12 * sin(TAU * 60.0 * t) + 0.05 * sin(TAU * 120.0 * t) + 0.5 * brown
+				var pad := sin(TAU * 110.0 * t) + 0.7 * sin(TAU * 165.0 * t) + 0.5 * sin(TAU * 220.0 * t)
+				s += 0.07 * pad * (0.6 + 0.4 * sin(TAU * 0.25 * t))
+			"skyline":   # viento en altura con rachas
+				s = (lp - bp) * 2.4 * (0.55 + 0.45 * sin(TAU * 0.25 * t) * sin(TAU * 0.5 * t + 1.0)) + 0.25 * brown
+			"origins":   # ciudad lejana, sorda
+				s = 0.7 * brown + 0.3 * lp * (0.7 + 0.3 * sin(TAU * 0.5 * t))
+			_:   # nave cubierta: tono de sala grave
+				s = 0.45 * brown + 0.04 * sin(TAU * 50.0 * t)
+		x[i] = s
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	for i in n:
+		var v := x[i]
+		if i < m:
+			var f := float(i) / m
+			v = x[i] * f + x[n + i] * (1.0 - f)
+		data.encode_s16(i * 2, int(clampf(v, -1.0, 1.0) * 26000.0))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = AUDIO_RATE
+	w.stereo = false
+	w.data = data
+	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	w.loop_begin = 0
+	w.loop_end = n
+	return w
