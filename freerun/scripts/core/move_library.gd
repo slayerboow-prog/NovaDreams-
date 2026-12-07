@@ -41,6 +41,7 @@ const MOVES := [
 	{"name": "Rail Precision", "cat": "Precision", "lvl": 2, "input": "SALTO estando sobre una barandilla y volver a clavar en ella (sale solo según el apoyo)", "status": "ok"},
 	{"name": "Roof Gap", "cat": "Precision", "lvl": 2, "input": "SALTO de un apoyo alto a otro por encima de un vacío de 2,5 m o más (sale solo)", "status": "ok"},
 	{"name": "Rail Balance", "cat": "Precision", "lvl": 1, "input": "Andar 2 m sobre un murete o barandilla estrecha (brazos en cruz, sale solo)", "status": "ok"},
+	{"name": "Pole Spin", "cat": "Precision", "lvl": 2, "input": "SALTO corriendo hacia una farola o poste fino: lo agarra, da una vuelta completa y sigue corriendo", "status": "ok"},
 	{"name": "Running Precision", "cat": "Precision", "lvl": 1, "input": "SALTO corriendo a un apoyo estrecho", "status": "ok"},
 	{"name": "Stride", "cat": "Precision", "lvl": 1, "input": "-", "status": "pendiente", "note": "zancadas encadenadas a una pierna"},
 	{"name": "Plyo", "cat": "Precision", "lvl": 1, "input": "SALTO justo al aterrizar (rebote)", "status": "ok"},

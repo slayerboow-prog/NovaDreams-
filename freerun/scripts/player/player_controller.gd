@@ -575,6 +575,8 @@ func _state_ground(dt: float) -> void:
 				return
 		if jump_buffer > 0.0:
 			jump_buffer = 0.0
+			if _try_pole_spin():
+				return
 			if _try_vault():
 				return
 			if _try_bar_swing():
@@ -2066,6 +2068,120 @@ func _start_bar_swing(dir: Vector3, d: float, top_y: float, spd: float) -> void:
 	_set_state(State.VAULT)
 	_emit_move("Bar Swing", 1.0, {"timing": 1.0, "height": top_y - global_position.y})
 
+## POLE SPIN (giro en farola): corriendo hacia un poste fino (farola, señal, mástil) y pulsando
+## SALTO, el atleta lo agarra con la mano del lado del poste, da una vuelta completa a su
+## alrededor con los pies despegados y sale corriendo en la dirección en que venía, pasando junto
+## al poste. Un botón = un movimiento: no encadena nada más.
+const POLE_R := 0.55                 # radio de la órbita (hombro al poste con el brazo estirado)
+const POLE_MAX_THICK := 0.26         # grosor máximo del poste (m)
+const POLE_ORBIT_T := 0.72           # duración de la vuelta (s)
+
+func _try_pole_spin() -> bool:
+	var hv := horizontal_velocity()
+	var spd := hv.length()
+	if spd < 2.5 or flick_timer > 0.0:
+		return false
+	var dir := hv / spd
+	var right := dir.cross(Vector3.UP).normalized()
+	var pos := global_position
+	# Abanico de rayos paralelos a la altura del pecho: un poste fino se escapa a un solo rayo
+	var a := pos + Vector3.UP * 1.2
+	var hit := {}
+	for o: float in [0.0, 0.08, -0.08, 0.16, -0.16, 0.24, -0.24, 0.32, -0.32, 0.4, -0.4]:
+		var hh := sensor.ray(a + right * o, a + right * o + dir * 2.4)
+		if not hh.is_empty() and (hit.is_empty() or (hh.position as Vector3).distance_to(a) < (hit.position as Vector3).distance_to(a)):
+			hit = hh
+	if hit.is_empty():
+		return false
+	var h: Vector3 = hit.position
+	# Fino: desde el otro lado se ve su cara de atrás muy cerca
+	var back := sensor.ray(h + dir * 0.45, h - dir * 0.02)
+	if back.is_empty():
+		return false
+	var thick := ObstacleSensor.flat((back.position as Vector3) - h).length()
+	if thick > POLE_MAX_THICK:
+		return false
+	var c := (h + (back.position as Vector3)) * 0.5
+	# Afinar el centro de lado a lado (el rayo puede rozar el poste por un lateral)
+	var l1 := sensor.ray(c - right * 0.4, c + right * 0.02)
+	var l2 := sensor.ray(c + right * 0.4, c - right * 0.02)
+	if l1.is_empty() or l2.is_empty():
+		return false
+	var wide := ObstacleSensor.flat((l2.position as Vector3) - (l1.position as Vector3)).length()
+	if wide > POLE_MAX_THICK:
+		return false
+	c = ((l1.position as Vector3) + (l2.position as Vector3)) * 0.5
+	c = Vector3(c.x, pos.y, c.z)
+	var to_c := c - pos
+	var d := to_c.dot(dir)
+	var lat := to_c.dot(right)
+	if d < 0.75 or d > 2.3 or absf(lat) > 0.45:
+		return false
+	# Poste vertical y alto: sigue ahí abajo y por encima de la cabeza, y libre a los lados
+	for yy: float in [0.4, 2.1]:
+		var q := c + Vector3.UP * yy
+		if sensor.ray(q - dir * 0.4, q + dir * 0.02).is_empty():
+			return false
+		for sd: float in [-1.0, 1.0]:
+			var o := q + right * sd * 0.2
+			if not sensor.ray(o - dir * 0.4, o + dir * 0.4).is_empty():
+				return false
+	# Sitio para la vuelta: el círculo libre a varias alturas y suelo a nivel debajo
+	var side := 1.0 if lat <= 0.0 else -1.0        # el poste queda a la derecha (1) o a la izquierda (-1)
+	var start := c - right * side * POLE_R
+	var prev := Vector3.ZERO
+	for k in 13:
+		var o := (start - c).rotated(Vector3.UP, -side * TAU * float(k) / 12.0)
+		var pt := c + o
+		var gy := sensor.ground_below(Vector3(pt.x, pos.y + 1.0, pt.z), 2.0)
+		if gy == -INF or absf(gy - pos.y) > 0.35:
+			return false
+		if k > 0:
+			for yy: float in [0.35, 1.0, 1.7]:
+				if not sensor.ray(prev + Vector3.UP * yy, pt + Vector3.UP * yy).is_empty():
+					return false
+		prev = pt
+	# Llegada y salida despejadas
+	for yy: float in [0.5, 1.2]:
+		if not sensor.ray(pos + Vector3.UP * yy, start + Vector3.UP * yy).is_empty():
+			return false
+		if not sensor.ray(start + Vector3.UP * yy, start + dir * 1.6 + Vector3.UP * yy).is_empty():
+			return false
+	var ta := (start - pos).length() / maxf(spd, 3.0)
+	var dur := ta + POLE_ORBIT_T
+	vault = {"kind": "Pole Spin", "p0": pos, "dir": dir, "length": 0.0, "duration": dur,
+		"y0": pos.y, "y1": pos.y, "ctrl": pos.y, "exit_speed": maxf(spd * 0.9, 4.0), "mount": true,
+		"jump_queued": false, "flick": Vector2.ZERO, "top_y": pos.y + 1.2, "front": d, "depth": 0.05,
+		"land_y": pos.y, "gainer": false, "hands": [], "pole": c, "start": start, "side": side,
+		"sa": ta / dur}
+	facing = dir
+	tricks.reset("vault", spd)
+	_set_state(State.VAULT)
+	_emit_move("Pole Spin", 1.0, {"timing": 1.0, "height": 1.2})
+	return true
+
+## Trayectoria del giro en farola: llegada en línea al punto junto al poste y vuelta completa
+## (los pies se despegan del suelo a mitad de vuelta). Devuelve también hacia dónde mira.
+func _pole_spin_point(s: float) -> Vector3:
+	var sa: float = vault.sa
+	var p0: Vector3 = vault.p0
+	var st: Vector3 = vault.start
+	if s <= sa:
+		return p0.lerp(st, s / maxf(sa, 0.001))
+	var u := _sm((s - sa) / maxf(1.0 - sa, 0.001)) * 0.35 + clampf((s - sa) / maxf(1.0 - sa, 0.001), 0.0, 1.0) * 0.65
+	var c: Vector3 = vault.pole
+	var o := (st - c).rotated(Vector3.UP, -float(vault.side) * TAU * u)
+	var q := c + o
+	return Vector3(q.x, float(vault.y0) + 0.32 * sin(PI * u), q.z)
+
+func pole_spin_angle() -> float:
+	var sa: float = vault.get("sa", 0.0)
+	var s := vault_progress()
+	if s <= sa:
+		return 0.0
+	var k := clampf((s - sa) / maxf(1.0 - sa, 0.001), 0.0, 1.0)
+	return TAU * (_sm(k) * 0.35 + k * 0.65)
+
 ## Punto de la trayectoria del balanceo en el progreso s (la cadera de la captura, escalada).
 func _bar_swing_point(s: float) -> Vector3:
 	var tr := bar_swing_track()
@@ -2959,6 +3075,8 @@ func _vault_point(s: float) -> Vector3:
 	var p0: Vector3 = vault.p0
 	if vault.kind == "Bar Swing":
 		return _bar_swing_point(s)
+	if vault.kind == "Pole Spin":
+		return _pole_spin_point(s)
 	if vault.kind == "Plancha Over":
 		# Plancha y, empujando, la cadera pasa por encima de las manos hacia el otro lado
 		var ap: float = clampf(float(vault.front) - 0.42, 0.0, 0.5)
@@ -3143,6 +3261,9 @@ func _state_vault(dt: float) -> void:
 	var p := _vault_point(s)
 	global_position = p
 	velocity = (p - prev) / maxf(dt, 0.001)
+	if vault.kind == "Pole Spin":
+		# Mira siempre en la dirección de la vuelta (tangente al círculo)
+		facing = (vault.dir as Vector3).rotated(Vector3.UP, -float(vault.side) * pole_spin_angle()).normalized()
 	if vault.get("gainer", false) and s >= float(vault.get("pop", GAINER_POP)):
 		_gainer_exit()
 		return

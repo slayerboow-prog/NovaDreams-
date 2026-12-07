@@ -216,6 +216,13 @@ func rebuild_moves() -> void:
 	for m in SKILL_BAR:
 		if not used.has(bar_move_id(m)):
 			skill_bar.append(m)
+	if Settings.parkour_auto:
+		# La columna de 3 botones morados sale siempre: con el parkour automático se rellena con
+		# PASAVALLAS, KASH y WALL RUN (también salen solos con SALTO, pero así se pueden pedir)
+		for want in ALWAYS_COLUMN:
+			for m in SKILL_BAR:
+				if bar_move_id(m) == want:
+					skill_bar.append(m)
 
 ## Posición elegida por el jugador en el editor (fracción de la pantalla) o la de serie.
 func _lay(id: String, def: Vector2) -> Vector2:
@@ -1866,6 +1873,8 @@ const SKILL_BAR := [["DIVE", "pattern", "dive", "dive"], ["DIVE ROLL", "roll", "
 	["REVERSO", "pattern", "reverse", "speed"]]
 ## Movimientos de parkour que con el parkour automático salen solos al saltar a un obstáculo
 ## (no ocupan botón)
+## Los 3 botones de la columna morada (siempre visibles, también con el parkour automático)
+const ALWAYS_COLUMN := ["speed", "kash", "wall_run"]
 const PARKOUR_AUTO_IDS := ["kong", "double_kong", "kong_up", "speed", "kash", "wall_run", "cat_leap",
 	"precision", "thief", "turn", "reverse"]
 const SKILL_W := 80.0

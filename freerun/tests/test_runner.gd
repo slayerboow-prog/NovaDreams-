@@ -4049,6 +4049,41 @@ func t_env_tricks() -> void:
 	check("Gráficos: viento en las copas (%.1f) y resplandor solo en presets medio/alto" % wind, wind > 0.0 and not glow_low and glow_high, "")
 	game.start_mode("freerun")
 	game.camera.set_process(false)
+	await t_pole_spin()
+
+## Giro en farola: corriendo hacia la farola del paseo y pulsando SALTO, la agarra, da una vuelta
+## completa alrededor (sin atravesarla) y sale corriendo hacia delante, pasando el poste.
+func t_pole_spin() -> void:
+	var pole := Vector3(52.0, 0.0, -16.0)
+	for lat: float in [0.15, -0.2]:
+		await place(Vector3(52.0 + lat, 0.1, -9.0), Vector3.FORWARD)
+		player.camera_yaw = 0.0
+		moves.clear()
+		var st := {"p": false, "turn": 0.0, "prev": player.facing, "min_d": INF, "max_y": 0.0, "f0": -1}
+		await run(func(i, f):
+			i.move = Vector2(0, 1.0)
+			if not st.p and player.global_position.z <= pole.z + 1.5:
+				i.jump_pressed = true
+				st.p = true
+			if player.state == PlayerController.State.VAULT and String(player.vault.get("kind", "")) == "Pole Spin":
+				st.turn += absf((st.prev as Vector3).signed_angle_to(player.facing, Vector3.UP))
+				var gp := player.global_position
+				st.min_d = minf(st.min_d, Vector2(gp.x - pole.x, gp.z - pole.z).length())
+				st.max_y = maxf(st.max_y, gp.y)
+			st.prev = player.facing, 200,
+			func(): return st.p and _f > 40 and player.state == PlayerController.State.GROUND and player.global_position.z < pole.z - 2.5)
+		var gp := player.global_position
+		var fw: bool = player.facing.dot(Vector3.FORWARD) > 0.9
+		check("Giro en farola (lado %+.2f): vuelta de %.0f°, a %.2f m del poste, pies a %.2f m, sale hacia delante (z %.1f)" % [lat, rad_to_deg(st.turn), st.min_d, st.max_y, gp.z],
+			"Pole Spin" in moves and st.turn > deg_to_rad(330) and st.turn < deg_to_rad(400) and st.min_d > 0.4 and st.max_y > 0.2 and fw and gp.z < pole.z - 2.5 and player.state == PlayerController.State.GROUND, str(moves))
+	# Sin poste delante, SALTO es un salto normal (no aparece el giro)
+	await place(Vector3(56.0, 0.1, -9.0), Vector3.FORWARD)
+	moves.clear()
+	await run(func(i, f):
+		i.move = Vector2(0, 1.0)
+		i.jump_pressed = f == 20, 90)
+	check("Giro en farola: sin poste delante no se activa", not ("Pole Spin" in moves), str(moves))
+	check("Giro en farola: puntúa, nombre y biblioteca", ComboSystem.MOVES.has("Pole Spin") and MoveNames.es("Pole Spin") == "Giro en farola", "")
 
 ## Arreglos de sensación: horizonte recto con el encuadre del móvil, mortal sobre un giro en
 ## marcha y apertura del mortal atrás (ni sentado en el aire ni como una tabla).
@@ -5099,6 +5134,15 @@ func t_elastic_body() -> void:
 ## forma, la altura y el fondo (sin botones). Recorre los obstáculos del mapa uno a uno.
 func t_parkour_auto() -> void:
 	Settings.parkour_auto = true
+	# La columna de 3 botones morados no se queda vacía con el parkour automático
+	var touch_a: TouchControls = game.ui.touch
+	touch_a.rebuild_moves()
+	touch_a.skill_page = 0
+	var col := []
+	for k in [5, 6, 7]:
+		var ci := touch_a.skill_index(k)
+		col.append(TouchControls.bar_move_id(touch_a.skill_bar[ci]) if ci >= 0 else "-")
+	check("Parkour automático: la columna morada sale siempre (%s)" % str(col), col == ["speed", "kash", "wall_run"], "")
 	var gc: Vector3 = LevelBuilder.GYM_C
 	var ang := Vector3(0.574, 0, -0.819)
 	# [obstáculo, inicio, dirección, sprint, dónde pulsar SALTO (distancia recorrida), movimiento esperado]
