@@ -4590,6 +4590,7 @@ func t_edge_and_takeoff() -> void:
 	check("Cámara de despegue: el mortal sale y cae limpio, y todo vuelve a la normalidad",
 		"Backflip" in moves and landings.size() > 0 and landings[-1].quality in ["perfect", "clean"] and Engine.time_scale == 1.0 and game.camera.takeoff == 0.0, str(landings.map(func(l): return l.quality)))
 	Settings.takeoff_cam = false
+	game.camera.set_process(false)
 
 func t_slow_motion() -> void:
 	Settings.slow_motion = true
