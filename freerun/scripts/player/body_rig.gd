@@ -74,6 +74,7 @@ const MOCAP_RUN_JUMP := "res://assets/mocap/run_jump.json"
 const MOCAP_RUN_JUMP_VARIANTS := ["res://assets/mocap/mixamo_run_jump_4.json"]
 ## Pasavallas (speed vault) y mariposa capturados (Mixamo "Jumping_2" y "Jumping_3")
 var speed_vault_clip: MocapClip
+var bar_swing_clip: MocapClip            # balanceo en barra (Mixamo "Run_And_Swing")
 var butterfly_clip: MocapClip
 ## Peso de la captura sobre la pose del pasavallas (el resto evita rozar el obstáculo)
 var speed_vault_mocap_w := 0.7
@@ -99,7 +100,8 @@ var run_jump_clip: MocapClip
 const MOCAP_PREP := 30.0                  # fotogramas de la captura que dura la flexión antes de despegar
 var mocap := {}                           # tipo de mortal -> MocapClip
 var mocap_active := ""                    # clip que manda en la pose este fotograma
-var vault_mocap := false                  # el vault de este fotograma usa una captura mezclada
+var vault_mocap := false
+var bar_swing_pitch_sign := 1.0             # sentido del balanceo (piernas hacia delante)                  # el vault de este fotograma usa una captura mezclada
 var _force_blend := 0.0
 var _mocap_recent := 0.0                  # tras una captura, la pose siguiente entra deprisa (sin arrastrar la pierna)
 ## Andar y correr de captura real (CMU, tools/mocap/make_locomotion.py): un ciclo de zancada de
@@ -126,6 +128,7 @@ func setup(p: PlayerController) -> void:
 	climb_clip = MocapClip.load_clip(MOCAP_CLIMB)
 	speed_vault_clip = MocapClip.load_clip("res://assets/mocap/mixamo_speed_vault.json")
 	butterfly_clip = MocapClip.load_clip("res://assets/mocap/mixamo_butterfly.json")
+	bar_swing_clip = MocapClip.load_clip(PlayerController.BAR_SWING_CLIP)
 	roll_clip = MocapClip.load_clip(MOCAP_ROLL)
 	dive_clip = MocapClip.load_clip(MOCAP_DIVE)
 	fall_roll_clip = MocapClip.load_clip("res://assets/mocap/mixamo_fall_roll.json")
@@ -639,11 +642,17 @@ func _process(dt: float) -> void:
 	else:
 		_solve_contacts(smp.get("contacts", ground_contacts), dt)
 	var lift := 0.0
+	var snap := 0.0
 	if st == PlayerController.State.VAULT:
+		snap = _vault_snap(player.vault_progress(), dt)
+		pivot.global_position -= Vector3.UP * snap
 		lift = _vault_lift(player.vault_progress())
 		pivot.global_position += Vector3.UP * lift
+	else:
+		_snap = 0.0
+		_snap_exit = -1.0
 	_depenetrate(st)
-	if st == PlayerController.State.VAULT and (lift > 0.0 or depen_offset != Vector3.ZERO) and not _last_ik.is_empty():
+	if st == PlayerController.State.VAULT and (lift > 0.0 or snap > 0.0 or depen_offset != Vector3.ZERO) and not _last_ik.is_empty():
 		# Las manos siguen apoyadas en la tapa; si el cuerpo tiene que ir más alto de lo que llegan
 		# los brazos estirados, la mano se suelta (en ese instante el atleta va en el aire)
 		var ik2 := _reachable(_last_ik, _last_targets)
@@ -684,6 +693,8 @@ func _body_check_points(st: int) -> Array:
 		pts.append(kp.lerp(foot, 0.5) + low)
 		if st != PlayerController.State.GROUND:
 			pts.append(foot + low * 0.5)             # de pie, el pie apoya en el suelo
+		else:
+			pts.append(foot + Vector3(0, 0.08, 0))  # corriendo contra un muro bajo: el pie no entra en él
 		pts.append((joints["elbow_" + sd] as Node3D).global_position)
 	pts.append((joints.pelvis as Node3D).global_position)
 	var nk: Node3D = joints.neck
@@ -851,12 +862,18 @@ func _vault_body_shift(c: Array) -> Vector3:
 	if sum_w <= 0.0:
 		return Vector3.ZERO
 	delta = delta / sum_w
+	if String(player.vault.get("kind", "")) == "Step Vault":
+		# En el step la mano solo toca de paso (el peso va en el pie que pisa la tapa): no se
+		# hunde el cuerpo hasta la mano, que con un muro bajo lo metía dentro del obstáculo
+		delta *= 0.6
 	return delta.limit_length(0.7) * body_w
 
 ## Apoyos de manos del vault en el progreso s: [pesos de contacto, puntos, peso del cuerpo].
 func _vault_contacts(s: float) -> Array:
 	var v: Dictionary = player.vault
 	var defs: Array = v.get("hands", VAULT_HANDS.get(v.get("kind", ""), []))
+	if String(v.get("kind", "")) == "Step Vault" and _step_low():
+		defs = []          # muro bajo (por debajo de la rodilla alta): se pasa pisando, sin mano
 	var exact: bool = v.get("hand_exact", false)
 	var dir: Vector3 = v.get("dir", player.facing)
 	var right := dir.cross(Vector3.UP).normalized()
@@ -2340,6 +2357,46 @@ var _s_override := -1.0                    # progreso simulado (cálculo anticip
 ## ninguna parte (rodillas, espinillas, pies, cadera...) entre en el obstáculo. La curva se
 ## ensancha y suaviza: el cuerpo empieza a subir antes de que las piernas lleguen (como un atleta
 ## que levanta la cadera para pasar) en vez de corregirse de golpe.
+## PEGADO AL OBSTÁCULO: al pasar por encima de una caja o un muro ancho, la parte más baja del
+## cuerpo (pies, rodillas, cadera) va a ras de la tapa, no flotando a la altura de estar de pie.
+## Si la pose deja el cuerpo más alto de lo necesario, se baja lo que sobra; al salir del borde
+## esa bajada se devuelve poco a poco hasta la recepción (sin saltos hacia arriba).
+const SNAP_CLEAR := 0.2                   # holgura que se deja entre el cuerpo y la tapa (m)
+const SNAP_MAX := 0.6
+const SNAP_SKIP := ["Bar Swing", "Turn Vault", "Plancha Back", "Plancha Over", "Kong Up", "Step Up", "Climb Up"]
+var _snap := 0.0
+var _snap_hold := 0.0
+var _snap_exit := -1.0
+
+func _vault_snap(s: float, dt: float) -> float:
+	var v: Dictionary = player.vault
+	var kind := String(v.get("kind", ""))
+	if kind in SNAP_SKIP or bool(v.get("mount", false)) or bool(v.get("gainer", false)) or float(v.get("depth", 0.0)) < 0.5:
+		return 0.0
+	var p0: Vector3 = v.p0
+	var dir: Vector3 = v.dir
+	var front: float = v.front
+	var depth: float = v.depth
+	var top: float = v.top_y
+	var lo := INF
+	for p: Vector3 in _body_check_points(PlayerController.State.VAULT):
+		var al := ObstacleSensor.flat(p - p0).dot(dir)
+		if al > front - 0.05 and al < front + depth + 0.05:
+			lo = minf(lo, p.y - top)
+	var want := 0.0
+	if lo != INF:
+		want = clampf(lo - SNAP_CLEAR, 0.0, SNAP_MAX)
+		_snap_hold = want
+		_snap_exit = s
+	elif _snap_exit >= 0.0 and s > _snap_exit:
+		want = _snap_hold * (1.0 - _sm01((s - _snap_exit) / maxf(1.0 - _snap_exit, 0.05)))
+	_snap = lerpf(_snap, want, 1.0 - exp(-25.0 * maxf(dt, 0.0)))
+	return _snap
+
+static func _sm01(x: float) -> float:
+	x = clampf(x, 0.0, 1.0)
+	return x * x * (3.0 - 2.0 * x)
+
 const LIFT_SAMPLES := 32
 var _lift_curve := PackedFloat32Array()
 var _lift_key := ""
@@ -2347,6 +2404,8 @@ var _dry := false                        # ensayo en seco (no se dibuja ni suena
 
 func _vault_lift(s: float) -> float:
 	var v: Dictionary = player.vault
+	if String(v.get("kind", "")) == "Bar Swing":
+		return 0.0                          # pasa POR DEBAJO de la barra: no se levanta el cuerpo
 	var key := "%s|%s|%s" % [str(v.get("p0", Vector3.ZERO)), String(v.get("kind", "")), str(v.get("duration", 0.0))]
 	if key != _lift_key:
 		_lift_key = key
@@ -2368,7 +2427,7 @@ func _precompute_lift() -> void:
 		"voff": _vault_off, "yaw": _yaw, "rot": rotation, "piv": pivot.transform, "grab": grab_w, "wrap": wrap_w,
 		"cw": contact_w.duplicate(), "plants": plants.duplicate(), "acc": _accel, "pspd": _prev_spd,
 		"phase": phase, "gy": ground_y, "fb": _force_blend, "mr": _mocap_recent, "lp": last_phase, "lk": last_kind,
-		"pos": player.global_position, "st_t": player.state_time, "dep": depen_offset}
+		"pos": player.global_position, "st_t": player.state_time, "dep": depen_offset, "snap": [_snap, _snap_hold, _snap_exit]}
 	var dur: float = maxf(float(player.vault.get("duration", 0.7)), 0.1)
 	var frames := clampi(int(ceil(dur * 60.0)), 4, 60)    # mismo paso que el juego (como mucho 60)
 	var dt := dur / float(frames)
@@ -2388,6 +2447,7 @@ func _precompute_lift() -> void:
 	for k in joints.keys():
 		(joints[k] as Node3D).rotation = pose[k]
 	_tilt = saved.tilt; body_drop = saved.drop; _vault_off = saved.voff; _yaw = saved.yaw
+	_snap = saved.snap[0]; _snap_hold = saved.snap[1]; _snap_exit = saved.snap[2]
 	rotation = saved.rot; pivot.transform = saved.piv; grab_w = saved.grab; wrap_w = saved.wrap
 	contact_w = saved.cw; plants = saved.plants; _accel = saved.acc; _prev_spd = saved.pspd
 	phase = saved.phase; ground_y = saved.gy; _force_blend = saved.fb; _mocap_recent = saved.mr
@@ -2424,6 +2484,10 @@ func _finish_lift(raw: PackedFloat32Array) -> void:
 ## muro); desde cerca se salta con las piernas atrás. Lejos (≥1,3 m), rodilla adelantada completa.
 ## Ventana de cruce del obstáculo (0..1): sube un poco antes de que los pies lleguen al borde de
 ## delante y baja al pasar el de detrás. Para que las piernas vayan arriba justo mientras cruzan.
+func _step_low() -> bool:
+	var v: Dictionary = player.vault
+	return float(v.get("top_y", 0.0)) - float(v.get("y0", 0.0)) < 0.6
+
 func _cross_w(s: float) -> float:
 	var v: Dictionary = player.vault
 	var length: float = maxf(float(v.get("length", 1.0)), 0.1)
@@ -2441,6 +2505,18 @@ func _vault_pose(p: Dictionary) -> Basis:
 	var s := _s_override if _s_override >= 0.0 else player.vault_progress()
 	var kind: String = player.vault.get("kind", "Speed Vault")
 	var arc := sin(s * PI)
+	if kind == "Bar Swing" and bar_swing_clip:
+		# Captura completa: agarre con los brazos arriba, piernas por delante bajo la barra y suelta
+		var bf := lerpf(float(PlayerController.BAR_SWING_F0), float(PlayerController.BAR_SWING_F1), s)
+		var mp := bar_swing_clip.pose_at(bf)
+		for k in mp.keys():
+			if p.has(k):
+				p[k] = mp[k]
+		mocap_active = "bar_swing"
+		_force_blend = 40.0
+		var bi := mini(int(bf), bar_swing_clip.pitch.size() - 2)
+		var bp := lerpf(bar_swing_clip.pitch[bi], bar_swing_clip.pitch[bi + 1], bf - float(bi))
+		return Basis(Vector3.RIGHT, bar_swing_pitch_sign * bp)
 	match kind:
 		"Kong Vault":
 			# Tres fases como un kong real: se lanza con los brazos al frente (tronco a ~60°),
@@ -2651,7 +2727,36 @@ func _vault_pose(p: Dictionary) -> Basis:
 			p.knee_l.x = -0.2; p.knee_r.x = -0.3
 			p.shoulder_l.x = -0.7 * arc; p.shoulder_r.x = -0.7 * arc
 			return Basis(Vector3.RIGHT, 0.6 * arc)
-		"Step Vault", "Step Up", "Climb Up":
+		"Step Vault":
+			# Por fases, según dónde está el obstáculo: la pierna de delante sube y pisa la tapa
+			# con el tronco inclinado y la mano de apoyo abajo · encima, esa pierna se estira y
+			# empuja mientras la de atrás pasa recogida por delante · al salir, la de atrás baja a
+			# buscar el suelo y el tronco se endereza para seguir corriendo
+			var sl: float = maxf(float(player.vault.get("length", 1.0)), 0.1)
+			var sf := clampf(float(player.vault.get("front", 0.5)) / sl, 0.12, 0.6)
+			var sb := clampf((float(player.vault.get("front", 0.5)) + float(player.vault.get("depth", 0.5))) / sl, sf + 0.12, 0.88)
+			var up := _smooth(s / sf)
+			var push := _smooth((s - sf) / (sb - sf))
+			var swing := _smooth((s - sf - 0.04) / (sb - sf))
+			var out := _smooth((s - sb) / (1.0 - sb))
+			p.hip_r.x = lerpf(lerpf(1.45 * up, -0.3, push), 0.25, out)
+			p.knee_r.x = lerpf(lerpf(-1.7 * up, -0.2, push), -0.55, out)
+			p.hip_l.x = lerpf(lerpf(-0.25 * up, 1.35, swing), 0.55, out)
+			p.knee_l.x = lerpf(-0.45 * up - 1.25 * sin(swing * PI), -0.3, out)
+			if _step_low():
+				# Sin mano: los dos brazos delante y algo abiertos para equilibrar el paso
+				p.shoulder_r.x = 0.7 * up * (1.0 - out) + 0.45 * out
+				p.shoulder_r.z = 0.35 * up * (1.0 - out)
+				p.elbow_r.x = 0.6
+			else:
+				p.shoulder_r.x = 0.75 * up * (1.0 - out) + 0.45 * out
+			p.shoulder_l.x = 0.9 * up * (1.0 - out) + 0.5 * out
+			p.shoulder_l.z = -0.3 * up * (1.0 - out)
+			p.elbow_l.x = 0.5
+			p.spine.x = -0.3 * up * (1.0 - out)
+			p.neck.x = 0.15 * up
+			return Basis(Vector3.RIGHT, -0.55 * up * (1.0 - 0.6 * push) - 0.12 * out * (1.0 - _smooth((s - 0.9) / 0.1)))
+		"Step Up", "Climb Up":
 			p.hip_r.x = 1.6 * arc; p.knee_r.x = -1.9 * arc
 			p.hip_l.x = 0.6 * arc; p.knee_l.x = -0.9 * arc
 			p.shoulder_l.x = 1.0 * arc; p.shoulder_r.x = 0.6 * arc

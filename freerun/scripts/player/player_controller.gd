@@ -568,6 +568,8 @@ func _state_ground(dt: float) -> void:
 			jump_buffer = 0.0
 			if _try_vault():
 				return
+			if _try_bar_swing():
+				return
 			if _try_wall_climb():
 				return
 			if cork_buffer > 0.0 and not chain.active() and t.jump_load_time > 0.0 and not (chutada_q and spd > 3.0):
@@ -1910,6 +1912,165 @@ func gesture_context() -> Dictionary:
 
 # ---------------------------------------------------------------- vaults
 
+## BALANCEO EN BARRA (captura Mixamo "Run_And_Swing"): saltando con carrera hacia una barra alta
+## (1,5 – 2,4 m) con sitio por debajo, se agarra, pasa por debajo con las piernas por delante y se
+## suelta al otro lado. La trayectoria es la de la captura (avance y altura de la cadera),
+## adaptada a la distancia y a la altura de la barra.
+const BAR_SWING_CLIP := "res://assets/mocap/mixamo_bar_swing.json"
+const BAR_SWING_F0 := 12          # despegue en la captura
+const BAR_SWING_F1 := 64          # recepción
+const BAR_SWING_UNDER := 34       # la cadera pasa justo bajo la barra
+const BAR_SWING_HAND_H := 2.12    # altura de las manos (barra) en la captura
+static var _bar_swing_track: Array = []
+
+static func bar_swing_track() -> Array:
+	if _bar_swing_track.is_empty():
+		var f := FileAccess.open(BAR_SWING_CLIP, FileAccess.READ)
+		if f:
+			var d: Dictionary = JSON.parse_string(f.get_as_text())
+			for fr in d.get("frames", []):
+				_bar_swing_track.append(Vector2(float(fr.get("fwd", 0.0)), float(fr.get("h", 0.0))))
+	return _bar_swing_track
+
+func _try_bar_swing() -> bool:
+	var hv := horizontal_velocity()
+	var spd := hv.length()
+	if spd < 3.0 or flick_timer > 0.0 or bar_swing_track().size() <= BAR_SWING_F1:
+		return false
+	var dir := hv / spd
+	var pos := global_position
+	# Barra fina: se busca con rayos verticales delante (de arriba abajo y de abajo arriba)
+	var k := 0.7
+	while k <= 2.5:
+		var c := pos + dir * k
+		var top := sensor.ray(c + Vector3.UP * 2.55, c + Vector3.UP * 1.45)
+		k += 0.1
+		if top.is_empty() or (top.normal as Vector3).y < 0.7:
+			continue
+		var top_y := float(top.position.y)
+		var bot := sensor.ray(c + Vector3.UP * 1.3, Vector3(c.x, top_y + 0.05, c.z))
+		if bot.is_empty() or top_y - float(bot.position.y) > 0.16:
+			return false                             # tabla gruesa o muro: no es una barra
+		# Fina también de delante a atrás
+		var front_free := sensor.ray(c - dir * 0.18 + Vector3.UP * 2.55, c - dir * 0.18 + Vector3.UP * 1.45).is_empty()
+		var back_free := sensor.ray(c + dir * 0.18 + Vector3.UP * 2.55, c + dir * 0.18 + Vector3.UP * 1.45).is_empty()
+		if not (front_free and back_free):
+			return false
+		var mid := Vector3(c.x, top_y, c.z)
+		var bar_h := top_y - pos.y
+		var d := Vector2(mid.x - pos.x, mid.z - pos.z).length()
+		if bar_h < 1.5 or bar_h > 2.4 or d < 0.8 or d > 2.5:
+			return false
+		# Sitio por debajo de la barra para pasar el cuerpo
+		for yy: float in [0.35, 0.8, bar_h - 0.35]:
+			var a := pos + Vector3.UP * yy
+			if not sensor.ray(a, a + dir * (d + 0.5)).is_empty():
+				return false
+		# Al otro lado: suelo a la misma altura y sin pared
+		var land := mid + dir * 2.3
+		var gy := sensor.ground_below(Vector3(land.x, pos.y + 1.2, land.z), 3.0)
+		if gy == -INF or absf(gy - pos.y) > 0.6:
+			return false
+		var la := Vector3(mid.x, pos.y + 0.9, mid.z) + dir * 0.15
+		if not sensor.ray(la, Vector3(land.x, pos.y + 0.9, land.z)).is_empty():
+			return false
+		_start_bar_swing(dir, d, top_y, spd)
+		return true
+	return false
+
+func _start_bar_swing(dir: Vector3, d: float, top_y: float, spd: float) -> void:
+	var tr := bar_swing_track()
+	var under: float = tr[BAR_SWING_UNDER].x - tr[BAR_SWING_F0].x
+	var kx := clampf(d / maxf(under, 0.1), 0.7, 1.6)
+	var dur := float(BAR_SWING_F1 - BAR_SWING_F0) / 30.0 * clampf(4.2 / maxf(spd, 0.1), 0.75, 1.0)
+	vault = {"kind": "Bar Swing", "p0": global_position, "dir": dir, "length": kx * (tr[BAR_SWING_F1].x - tr[BAR_SWING_F0].x),
+		"duration": dur, "y0": global_position.y, "y1": global_position.y, "ctrl": global_position.y,
+		"exit_speed": maxf(spd * 0.85, 3.5), "mount": false, "jump_queued": false, "flick": Vector2.ZERO,
+		"top_y": top_y, "front": d, "depth": 0.06, "land_y": global_position.y, "gainer": false,
+		"kx": kx, "bar_off": (top_y - global_position.y) - BAR_SWING_HAND_H}
+	facing = dir
+	tricks.reset("vault", spd)
+	_set_state(State.VAULT)
+	_emit_move("Bar Swing", 1.0, {"timing": 1.0, "height": top_y - global_position.y})
+
+## Punto de la trayectoria del balanceo en el progreso s (la cadera de la captura, escalada).
+func _bar_swing_point(s: float) -> Vector3:
+	var tr := bar_swing_track()
+	var f := lerpf(float(BAR_SWING_F0), float(BAR_SWING_F1), clampf(s, 0.0, 1.0))
+	var i := mini(int(f), tr.size() - 2)
+	var c: Vector2 = (tr[i] as Vector2).lerp(tr[i + 1], f - float(i))
+	var c0: Vector2 = tr[BAR_SWING_F0]
+	# Colgado de la barra: las manos siguen a la barra real (más alta o más baja que en la captura)
+	var hang := _sm((f - 15.0) / 6.0) * (1.0 - _sm((f - 54.0) / 6.0))
+	var y := float(vault.y0) + (c.y - c0.y) + float(vault.bar_off) * hang
+	var h: Vector3 = vault.p0 + vault.dir * ((c.x - c0.x) * float(vault.kx))
+	return Vector3(h.x, maxf(y, float(vault.y0)), h.z)
+
+## Tabla del parkour automático. Tipos de obstáculo (fondo = lo que mide de delante a atrás):
+##   barandilla / valla / barra (fondo ≤ 0,3 m) · muro estrecho (≤ 0,6 m) · caja (≤ 1,4 m) ·
+##   caja larga (≤ 2,2 m) · muro largo o plataforma (no se puede pasar: se sube).
+## | obstáculo                         | altura          | movimiento        |
+## | cualquiera con caída detrás       | —               | Turn Vault        |
+## | barandilla o muro estrecho        | llegando en diagonal (> 28°) | Lazy Vault |
+## | barandilla                        | < 0,75 m        | Speed Vault (pasavallas) |
+## | barandilla                        | 0,75 – 0,95 m   | Thief Vault (rompe) |
+## | barandilla                        | ≥ 0,95 m        | Reverse Vault     |
+## | muro estrecho                     | < 0,55 m        | Step Vault        |
+## | muro estrecho                     | ≥ 0,55 m        | Speed Vault       |
+## | caja                              | < 0,55 m        | Step Vault        |
+## | caja (despegando lejos, a sprint) | ≥ 0,55 m        | Dash Vault        |
+## | caja                              | ≥ 0,55 m        | Kong Vault        |
+## | caja larga                        | < 1,8 m de fondo | Kash Vault       |
+## | caja de 2 m de fondo o más        | < 0,75 m        | Step Up           |
+## | caja de 2 m de fondo o más        | 0,75 – 1,2 m    | Double Kong       |
+## | caja de 2 m de fondo o más        | ≥ 1,2 m         | Kong Up           |
+## | muro para subir                   | < 0,75 m        | Step Up           |
+## | muro para subir                   | ≥ 0,75 m        | Kong Up           |
+const AUTO_RAIL := 0.3
+const AUTO_NARROW := 0.65
+const AUTO_BOX := 1.5
+
+func auto_vault_kind(info: Dictionary, feet_y: float) -> Dictionary:
+	var h: float = info.height
+	var depth: float = info.depth
+	var d: float = info.dist
+	var spd := horizontal_velocity().length()
+	var angle := rad_to_deg(float(info.approach))
+	var drop := feet_y - float(info.land_y)
+	if info.mount or depth > LONG_TOP:
+		if h < 0.75:
+			return {"kind": "Step Up", "ideal": Vector2(0.1, 1.2), "mult": 0.75}
+		return {"kind": "Kong Up", "ideal": Vector2(0.4, 2.0), "mult": 0.8, "boost": true}
+	if drop > 1.2 and depth <= AUTO_BOX:
+		# Al otro lado hay caída: paso con giro, queda de cara al obstáculo (para bajar con control)
+		return {"kind": "Turn Vault", "ideal": Vector2(0.1, 1.2), "mult": 0.0}
+	if depth <= AUTO_NARROW and angle > 28.0:
+		return {"kind": "Lazy Vault", "ideal": Vector2(0.25, 1.3), "mult": 0.9}
+	if depth <= AUTO_RAIL:
+		if h < 0.75:
+			return {"kind": "Speed Vault", "ideal": Vector2(0.25, 1.3), "mult": 1.0}
+		if h < 0.95:
+			return {"kind": "Thief Vault", "ideal": Vector2(0.5, 1.6), "mult": 0.95, "boost": true}
+		return {"kind": "Reverse Vault", "ideal": Vector2(0.25, 1.3), "mult": 0.92}
+	if depth <= AUTO_NARROW:
+		if h < 0.55:
+			return {"kind": "Step Vault", "ideal": Vector2(0.15, 1.0), "mult": 0.85}
+		return {"kind": "Speed Vault", "ideal": Vector2(0.25, 1.3), "mult": 1.0}
+	if depth <= AUTO_BOX:
+		if h < 0.55:
+			return {"kind": "Step Vault", "ideal": Vector2(0.15, 1.0), "mult": 0.85}
+		if spd > t.run_speed + 1.2 and d > 1.1:
+			return {"kind": "Dash Vault", "ideal": Vector2(1.0, 2.2), "mult": 1.0}
+		return {"kind": "Kong Vault", "ideal": Vector2(0.6, 2.0), "mult": 1.05, "boost": true}
+	if depth < 1.9:
+		return {"kind": "Kash Vault", "ideal": Vector2(0.6, 2.0), "mult": 1.05, "boost": true}
+	# Caja de 2 m o más: baja se sube con un paso, media se pasa con doble kong, alta se sube
+	if h < 0.75:
+		return {"kind": "Step Up", "ideal": Vector2(0.1, 1.2), "mult": 0.75}
+	if h >= 1.2:
+		return {"kind": "Kong Up", "ideal": Vector2(0.4, 2.0), "mult": 0.8, "boost": true}
+	return {"kind": "Double Kong", "ideal": Vector2(0.6, 2.0), "mult": 1.1, "boost": true}
+
 func _try_vault() -> bool:
 	var hv := horizontal_velocity()
 	var spd := hv.length()
@@ -1957,6 +2118,19 @@ func _try_vault() -> bool:
 		kind = "Step Vault"
 		speed_mult = 0.85
 		ideal = Vector2(0.15, 1.0)
+	# PARKOUR AUTOMÁTICO: el movimiento sale de la forma del obstáculo (barandilla, muro estrecho,
+	# caja, caja larga, muro para subir), de su altura, su fondo, el ángulo de llegada y lo que hay
+	# detrás. Siempre el mismo movimiento en el mismo obstáculo; los botones/gestos no hacen falta.
+	var auto := Settings.parkour_auto and vault_pref == "" and not gainer
+	if auto:
+		var ak := auto_vault_kind(info, global_position.y)
+		kind = String(ak.kind)
+		ideal = ak.ideal
+		speed_mult = float(ak.mult)
+		if ak.get("boost", false):
+			spd = maxf(spd, 4.2)     # la técnica da el impulso que necesita (pasos de impulso del kong)
+		if kind in ["Kong Up", "Step Up"]:
+			info.mount = true
 	# Botón KONG: siempre un kong (nunca otro vault). Sin carrera, los pasos de impulso le dan la
 	# velocidad mínima de un kong; en un obstáculo largo o alto apoya las manos y cae encima.
 	var kong_family := vault_pref in ["kong", "double_kong", "kash", "kong_up"]
@@ -2014,6 +2188,8 @@ func _try_vault() -> bool:
 	#   ↖ ↗ en obstáculo estrecho = Thief Vault (paso de ladrón: piernas primero, una mano detrás)
 	#   ↙ ↘ = Turn Vault (paso con giro: dos manos, media vuelta y cae mirando al obstáculo, frenado)
 	var vdir := flick_buffer if flick_timer > 0.0 else (intent.rot if intent.rot.length() > 0.55 else Vector2.ZERO)
+	if auto:
+		vdir = Vector2.ZERO          # automático: la técnica la decide el obstáculo
 	if vdir != Vector2.ZERO and not info.mount:
 		var sec := TouchControls.sector_of(vdir)
 		if sec in [0, 4]:
@@ -2708,6 +2884,8 @@ func _finish_skill(keep_speed: bool) -> void:
 
 func _vault_point(s: float) -> Vector3:
 	var p0: Vector3 = vault.p0
+	if vault.kind == "Bar Swing":
+		return _bar_swing_point(s)
 	if vault.kind == "Plancha Over":
 		# Plancha y, empujando, la cadera pasa por encima de las manos hacia el otro lado
 		var ap: float = clampf(float(vault.front) - 0.42, 0.0, 0.5)
@@ -2726,6 +2904,14 @@ func _vault_point(s: float) -> Vector3:
 		var hp: Vector3 = p0 + vault.dir * x
 		return Vector3(hp.x, y, hp.z)
 	var horiz: Vector3 = p0 + vault.dir * vault.length * s
+	if vault.kind == "Step Vault" and not vault.mount:
+		# Paso encima: el pie de apoyo llega a la tapa (los pies a su altura al apoyar), cruza a
+		# ras y baja al otro lado. Con la curva simple el pie quedaba por debajo de la tapa al
+		# apoyar y había que levantar todo el cuerpo, que luego salía "saltando" de más.
+		var ty: float = float(vault.top_y) + 0.02
+		var sy: float = float(vault.y0) + (ty - float(vault.y0)) * _sm(s / 0.34)
+		sy += (float(vault.y1) - ty) * _sm((s - 0.6) / 0.4) * _sm((s - 0.6) / 0.4)
+		return Vector3(horiz.x, sy, horiz.z)
 	var y: float = (1.0 - s) * (1.0 - s) * vault.y0 + 2.0 * s * (1.0 - s) * vault.ctrl + s * s * vault.y1
 	return Vector3(horiz.x, y, horiz.z)
 

@@ -89,6 +89,8 @@ func S(): return PlayerController.State
 
 func _run_all() -> void:
 	Settings.giro_in_salto = false         # casi todas usan el joystick GIRO aparte (t_giro_in_salto prueba la opción)
+	Settings.parkour_auto = false          # las pruebas antiguas usan botones y gestos (t_parkour_auto prueba el automático)
+	await t_parkour_auto()
 	await t_locomotion()
 	await t_precise_move()
 	await t_jump()
@@ -4911,6 +4913,42 @@ func t_elastic_body() -> void:
 		landed and mn < -0.04 and mx > 0.005 and arm > 0.03, "")
 	check("Cuerpo elástico: vuelve a reposo (tronco %.3f)" % rest.x, absf(rest.x) < 0.02, "")
 
+
+## Parkour automático: SALTO al llegar a cada obstáculo saca siempre su movimiento según la
+## forma, la altura y el fondo (sin botones). Recorre los obstáculos del mapa uno a uno.
+func t_parkour_auto() -> void:
+	Settings.parkour_auto = true
+	var gc: Vector3 = LevelBuilder.GYM_C
+	var ang := Vector3(0.574, 0, -0.819)
+	# [obstáculo, inicio, dirección, sprint, dónde pulsar SALTO (distancia recorrida), movimiento esperado]
+	var cases := [
+		["muro estrecho 0,9 m", Vector3(0, 0.1, 2), Vector3.FORWARD, false, 6.85, "Speed Vault"],
+		["caja 1 × 1,3 m", Vector3(0, 0.1, -8), Vector3.FORWARD, true, 4.9, "Kong Vault"],
+		["muro bajo 0,46 m", Vector3(0, 0.1, -16), Vector3.FORWARD, false, 3.0, "Step Vault"],
+		["barandilla 1,05 m", Vector3(0, 0.1, -22), Vector3.FORWARD, false, 3.9, "Reverse Vault"],
+		["barandilla 0,65 m", Vector3(22, 0.1, -38), Vector3.FORWARD, false, 5.0, "Speed Vault"],
+		["caja 1,1 × 1 m", Vector3(22, 0.1, -45.5), Vector3.FORWARD, false, 3.4, "Kong Vault"],
+		["caja 1 × 1,6 m", Vector3(22, 0.1, -52), Vector3.FORWARD, false, 3.0, "Kash Vault"],
+		["barandilla 0,85 m", Vector3(22, 0.1, -58.5), Vector3.FORWARD, false, 3.1, "Thief Vault"],
+		["barandilla en diagonal", Vector3(19.6, 0.1, -40.6), ang, false, 3.4, "Lazy Vault"],
+		["caja 1 × 2 m", gc + Vector3(-12, 0.1, -3.0), Vector3.FORWARD, false, 3.3, "Double Kong"],
+		["valla en el borde de una plataforma", gc + Vector3(4, 1.7, -1.5), Vector3.FORWARD, false, 3.6, "Turn Vault"],
+		["muro 1,3 m para subir", Vector3(28.5, 0.1, -46.3), Vector3.FORWARD, false, 2.9, "Kong Up"],
+		["barra alta 1,9 m", gc + Vector3(16, 0.1, 3.0), Vector3.BACK, false, 5.0, "Bar Swing"],
+	]
+	for cs in cases:
+		await place(cs[1], cs[2])
+		moves.clear()
+		var st := {"p": false, "start": cs[1]}
+		await run(func(i, f):
+			i.move = Vector2(0, 1.0); i.sprint = cs[3]
+			var gone: float = Vector2(player.global_position.x - st.start.x, player.global_position.z - st.start.z).length()
+			if not st.p and gone >= float(cs[4]):
+				i.jump_pressed = true
+				st.p = true, 260,
+			func(): return st.p and _f > 30 and player.state == PlayerController.State.GROUND and player.state_time > 0.15)
+		check("Parkour automático: %s → %s" % [cs[0], cs[5]], cs[5] in moves, str(moves))
+	Settings.parkour_auto = false
 
 ## Animaciones de Mixamo: cargan, se usan en su movimiento y caen bien (mortal adelante en su
 ## variación de Mixamo, chutada, salto corriendo con variaciones, voltereta y zambullida)

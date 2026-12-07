@@ -39,6 +39,9 @@ var graphics_preset := 1
 var backflip_style := 0
 ## Estilo de mortales (chutada y mortal adelante): 0 clásico agrupado · 1 capturado (Mixamo) · 2 variado (al azar)
 var flip_anim_style := 0
+## Parkour automático: SALTO elige el movimiento según la forma, altura y fondo del obstáculo
+## (sin botones de parkour). Los mortales no cambian.
+var parkour_auto := true
 const BACKFLIP_REAL_UNLOCK := 20         # backflips hechos para desbloquear el de captura real
 var show_fps := false
 ## Cámara lenta de 1,5 s al empezar cada mortal (efecto épico). Apagada por defecto: a
@@ -81,7 +84,7 @@ func save_settings() -> void:
 
 func _keys() -> Array:
 	return ["ui_layout", "ui_flip", "ui_bar", "giro_in_salto", "camera_sensitivity", "gesture_sensitivity", "control_scale", "camera_distance", "camera_height", "camera_mode", "control_opacity",
-		"left_handed", "force_touch_ui", "invert_camera_y", "camera_framing", "trick_controls", "controls_version", "rotation_assist", "graphics_preset", "show_fps", "backflip_style", "flip_anim_style", "slow_motion", "twist_slowmo",
+		"left_handed", "force_touch_ui", "invert_camera_y", "camera_framing", "trick_controls", "controls_version", "rotation_assist", "graphics_preset", "show_fps", "backflip_style", "flip_anim_style", "parkour_auto", "slow_motion", "twist_slowmo",
 		"twist_sensitivity", "twist_max_speed", "twist_accel", "twist_decel", "twist_assist"]
 
 func backflips_done() -> int:

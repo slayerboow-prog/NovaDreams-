@@ -178,6 +178,7 @@ const FLIP_R := 33.0
 ## (ángulo alrededor de SALTO) y lleva el movimiento elegido por el jugador
 var flip_btns: Array = FLIP_BTNS.duplicate(true)
 var skill_bar: Array = []
+var _bar_auto := true                 # con qué modo de parkour se montó la barra
 
 ## Id de movimiento de un botón de truco (front/back/side o el del truco).
 static func flip_move_id(b: Array) -> String:
@@ -202,7 +203,11 @@ func rebuild_moves() -> void:
 					slot = [m[0], m[1], m[2], FLIP_BTNS[i][3]]
 		flip_btns.append(slot)
 	skill_bar = []
+	_bar_auto = Settings.parkour_auto
 	var used := {}
+	if Settings.parkour_auto:
+		for pid in PARKOUR_AUTO_IDS:
+			used[pid] = true          # parkour automático: estos movimientos salen solos con SALTO
 	for want in Settings.ui_bar:
 		for m in SKILL_BAR:
 			if bar_move_id(m) == String(want) and not used.has(want):
@@ -1514,6 +1519,8 @@ func _draw_gesture_fx(font: Font, s: float) -> void:
 		_pill(font, at + Vector2(0, -(1.1 - float(t.t)) * 18.0 * s), String(t.text), fs, t.col, a2, true)
 
 func _process(dt: float) -> void:
+	if _bar_auto != Settings.parkour_auto:
+		rebuild_moves()               # parkour automático activado o quitado en Ajustes
 	if not visible:
 		return
 	_time += dt
@@ -1857,6 +1864,10 @@ const SKILL_BAR := [["DIVE", "pattern", "dive", "dive"], ["DIVE ROLL", "roll", "
 	["RUEDA", "skill", "cartwheel", "cartwheel"],
 	["THIEF", "pattern", "thief", "vault"], ["TURN VAULT", "pattern", "turn", "vault"],
 	["REVERSO", "pattern", "reverse", "speed"]]
+## Movimientos de parkour que con el parkour automático salen solos al saltar a un obstáculo
+## (no ocupan botón)
+const PARKOUR_AUTO_IDS := ["kong", "double_kong", "kong_up", "speed", "kash", "wall_run", "cat_leap",
+	"precision", "thief", "turn", "reverse"]
 const SKILL_W := 80.0
 const SKILL_H := 60.0
 const SKILL_ARROW := 36.0
