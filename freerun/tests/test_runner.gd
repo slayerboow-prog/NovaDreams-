@@ -149,6 +149,10 @@ func _run_all() -> void:
 	await t_slow_motion()
 	await t_edge_and_takeoff()
 	await t_smooth_visual()
+	await t_bar_hang_swing()
+	await t_city_bar()
+	await t_stair_assist()
+	await t_crowd()
 	await t_air_giro_queue()
 	await t_air_giro_double()
 	await t_dive()
@@ -3860,6 +3864,14 @@ func t_open_world() -> void:
 	# 4 · Rendimiento: geometría fusionada (pocas mallas para miles de piezas)
 	check("Mundo: geometría fusionada (%d piezas en %d mallas)" % [li.get("world_pieces", 0), li.get("world_meshes", 0)],
 		li.get("world_pieces", 0) > 1500 and li.get("world_meshes", 999) < 320, "")
+	# Ciudad sin descampados: barrio oeste con manzanas (edificios de más de 5 m) y barras
+	var tall := 0
+	for s2: AABB in li.world_solids:
+		if s2.end.y > 5.0 and s2.position.y < 0.5 and s2.size.x > 5.0 and s2.size.z > 5.0 \
+				and s2.position.x > -170.0 and s2.end.x < -112.0 and s2.position.z > -80.0 and s2.end.z < 48.0:
+			tall += 1
+	check("Mundo: barrio oeste denso (%d edificios, %d nuevos, %d barras, %d muebles)" % [tall, li.get("fill_buildings", 0), li.get("fill_bars", 0), li.get("fill_props", 0)],
+		tall >= 10 and li.get("fill_buildings", 0) >= 16 and li.get("fill_bars", 0) >= 6 and li.get("fill_props", 0) >= 120, "")
 	# 5 · Salto de 30 m desde la Punta: cae al agua de la cala 3 y nada
 	await place(Vector3(125, 29.6, 195.5), Vector3.FORWARD)
 	var land_y: float = player.global_position.y
@@ -4533,6 +4545,116 @@ func t_park() -> void:
 
 
 ## Cámara lenta: al empezar un mortal el tiempo va más despacio ~1,5 s y vuelve a la normalidad.
+## Barras: saltar bajo una barra = colgarse; joystick ↑ impulsa el balanceo; SALTO suelta lejos
+func t_bar_hang_swing() -> void:
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(3.0, 0.05, 0.05)
+	cs.shape = bx
+	body.add_child(cs)
+	game.add_child(body)
+	body.global_position = Vector3(-35, 2.35, 26)
+	await get_tree().physics_frame
+	await place(Vector3(-35, 0.1, 28.5), Vector3.FORWARD)
+	player.camera_yaw = 0.0
+	moves.clear()
+	await run(func(i, f):
+		i.move = Vector2(0, 0.5) if player.global_position.z > 26.5 else Vector2.ZERO
+		i.jump_pressed = player.global_position.z < 26.5 and player.state == PlayerController.State.GROUND
+		i.jump_held = i.jump_pressed, 150, func(): return player.state == PlayerController.State.HANG)
+	var caught: bool = player.state == PlayerController.State.HANG and player.hang.get("bar", false)
+	check("Barra: saltando bajo la barra se cuelga (%s)" % str(moves), caught and "Bar Catch" in moves, str(player.state))
+	var amp := {"max": 0.0}
+	await run(func(i, f):
+		i.move = Vector2(0, 1)
+		amp.max = maxf(amp.max, absf(float(player.hang.get("phi", 0.0)))), 300, func(): return player.state != PlayerController.State.HANG)
+	check("Barra: el joystick ↑ impulsa el balanceo (amplitud %.0f°)" % rad_to_deg(amp.max), player.state == PlayerController.State.HANG and amp.max > deg_to_rad(60), "")
+	# Suelta en la subida hacia delante
+	var z0 := player.global_position.z
+	await run(func(i, f):
+		i.move = Vector2(0, 1)
+		var ph := float(player.hang.get("phi", 0.0)); var om := float(player.hang.get("omega", 0.0))
+		i.jump_pressed = player.state == PlayerController.State.HANG and ph > 0.5 and om > 0.0, 200,
+		func(): return player.state == PlayerController.State.GROUND and _f > 5)
+	var dz := z0 - player.global_position.z
+	check("Barra: SALTO suelta con el impulso (lache, %.1f m hacia delante)" % dz, "Lache" in moves and dz > 2.0 and dz < 7.0 and player.state == PlayerController.State.GROUND, str(moves))
+	check("Barra: puntúa y tiene nombre", ComboSystem.MOVES.has("Giant Swing") and MoveNames.es("Bar Catch") == "Agarre a barra", "")
+	body.queue_free()
+	await get_tree().physics_frame
+
+## Peatones: aparecen alrededor, pisan suelo libre (nunca dentro de un muro) y se apartan
+func t_crowd() -> void:
+	var cr: Crowd = game.crowd
+	await place(Vector3(-20, 0.1, -10), Vector3.FORWARD)
+	cr.visible = true
+	cr.clear()
+	cr.build_now(player.global_position, 40.0)
+	await run(func(i, f): pass, 120)
+	var space := game.get_viewport().world_3d.direct_space_state
+	var bad := 0
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.4, 1.0, 0.4)
+	for n in cr.npcs:
+		var sq := PhysicsShapeQueryParameters3D.new()
+		sq.shape = box
+		sq.transform = Transform3D(Basis(), n.pos + Vector3(0, 0.9, 0))
+		sq.exclude = [player.get_rid()]
+		if not space.intersect_shape(sq, 1).is_empty():
+			bad += 1
+	check("Peatones: aparecen por la ciudad sin meterse en muros (%d, %d dentro)" % [cr.npcs.size(), bad], cr.npcs.size() >= 20 and bad <= 1, "")
+	# Los más cercanos llevan el modelo realista del jugador, animado
+	cr.set_heroes(4)
+	await run(func(i, f): pass, 30)
+	var vis: Array = cr.heroes.filter(func(h): return h.visible)
+	var moved := false
+	if not vis.is_empty():
+		var h: NpcActor = vis[0]
+		var q0: Quaternion = (h.joints["hip_l"] as Node3D).quaternion
+		await run(func(i, f): pass, 20)
+		moved = h.visible and not (h.joints["hip_l"] as Node3D).quaternion.is_equal_approx(q0)
+	check("Peatones: los cercanos usan el modelo realista y se animan (%d visibles)" % vis.size(), vis.size() >= 1 and moved, "")
+	# Se apartan cuando el atleta se les echa encima
+	var target: Dictionary = {}
+	for n in cr.npcs:
+		if n.wait <= 0.0:
+			target = n
+			break
+	var f0 := cr.fled
+	if not target.is_empty():
+		await place(target.pos + Vector3(0, 0.1, 0), Vector3.FORWARD)
+		await run(func(i, f): pass, 10)
+	check("Peatones: se apartan corriendo si se les echa encima", cr.fled > f0 and float(target.get("speed", 0.0)) > 3.0, "")
+
+## Escaleras: con el joystick torcido 35° se sube igualmente sin caerse por el lado
+func t_stair_assist() -> void:
+	await place(Vector3(-17.3, 0.1, -100.6), Vector3.FORWARD)
+	player.camera_yaw = 0.0
+	var best := {"y": 0.0}
+	await run(func(i, f):
+		i.move = Vector2(sin(deg_to_rad(35.0)), cos(deg_to_rad(35.0))) * 0.75
+		best.y = maxf(best.y, player.global_position.y), 420)
+	check("Escaleras: subiendo con el joystick torcido no se cae por el lado (llega a %.1f m)" % best.y, best.y > 4.6, str(player.global_position))
+	var wide := 0
+	for r in game.level_info.get("world_stairs", []):
+		if float(r[2]) >= 1.5:
+			wide += 1
+	check("Escaleras: todas de 1,5 m o más (%d de %d)" % [wide, game.level_info.get("world_stairs", []).size()],
+		wide == game.level_info.get("world_stairs", []).size(), "")
+
+## Las barras del mundo (parque de barras de la plaza del barrio oeste) sirven para colgarse
+func t_city_bar() -> void:
+	await place(Vector3(-125.5, 0.1, 21.6), Vector3.BACK)
+	player.camera_yaw = PI
+	moves.clear()
+	await run(func(i, f):
+		i.move = Vector2(0, 0.5) if player.global_position.z < 23.6 else Vector2.ZERO
+		i.jump_pressed = player.global_position.z >= 23.6 and player.state == PlayerController.State.GROUND
+		i.jump_held = i.jump_pressed, 150, func(): return player.state == PlayerController.State.HANG)
+	check("Ciudad: las barras del parque de la plaza se agarran (%s)" % str(moves),
+		player.state == PlayerController.State.HANG and player.hang.get("bar", false), str(player.state))
+	await place(Vector3(-125.5, 0.1, 21.6), Vector3.BACK)
+
 ## El muñeco se dibuja interpolado entre pasos de física (móvil a 30-45 FPS sin tirones)
 func t_smooth_visual() -> void:
 	await place(Vector3(-35, 0.1, 30), Vector3.FORWARD)

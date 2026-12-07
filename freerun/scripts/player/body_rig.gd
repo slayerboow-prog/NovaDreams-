@@ -14,6 +14,9 @@ var player: PlayerController
 var pivot: Node3D
 var body: Node3D
 var joints := {}
+var wrists := {}                   # muñecas (la mano cuelga de ellas)
+const WRIST_Y := 0.262
+const WRIST_MAX := 1.4             # flexión máxima de la muñeca (~80°)
 var pose := {}            # rotación actual por articulación
 var phase := 0.0
 var body_drop := 0.0
@@ -286,12 +289,19 @@ func _build() -> void:
 		var x: float = side[1]
 		var sh := _joint("shoulder_" + sd, spine, Vector3(0.23 * x, 0.47, 0))
 		var el := _joint("elbow_" + sd, sh, Vector3(0, -0.29, 0))
-		_ellipsoid(el, Vector3(0.037, 0.048, 0.017), COL_SKIN, Vector3(0, -0.282, -0.002), Vector3.ZERO, skin_mat_r, 12)   # palma
+		# Muñeca: la mano gira sobre ella para apoyarse plana (palma abajo, dedos al frente)
+		var wr := Node3D.new()
+		wr.name = "wrist_" + sd
+		wr.position = Vector3(0, -WRIST_Y, 0)
+		el.add_child(wr)
+		wrists[sd] = wr
+		var wo := Vector3(0, WRIST_Y, 0)
+		_ellipsoid(wr, Vector3(0.037, 0.048, 0.017), COL_SKIN, Vector3(0, -0.282, -0.002) + wo, Vector3.ZERO, skin_mat_r, 12)   # palma
 		for f in 4:
 			var fx := (-0.024 + 0.016 * f) * x
 			var fl := 0.05 if f in [1, 2] else 0.042
-			details.append(_capsule(el, 0.0085, fl, COL_SKIN, Vector3(fx, -0.335 - (0.004 if f in [1, 2] else 0.0), -0.01), Vector3.ONE, Vector3(0.35, 0, 0), skin_mat_r))
-		details.append(_capsule(el, 0.01, 0.05, COL_SKIN, Vector3(-0.038 * x, -0.275, -0.02), Vector3.ONE, Vector3(0.4, 0, 0.55 * x), skin_mat_r))   # pulgar
+			details.append(_capsule(wr, 0.0085, fl, COL_SKIN, Vector3(fx, -0.335 - (0.004 if f in [1, 2] else 0.0), -0.01) + wo, Vector3.ONE, Vector3(0.35, 0, 0), skin_mat_r))
+		details.append(_capsule(wr, 0.01, 0.05, COL_SKIN, Vector3(-0.038 * x, -0.275, -0.02) + wo, Vector3.ONE, Vector3(0.4, 0, 0.55 * x), skin_mat_r))   # pulgar
 	# Piernas y zapatillas (pantalón y piernas son la malla con piel; la zapatilla va en la rodilla)
 	for side in [["l", -1.0], ["r", 1.0]]:
 		var sd: String = side[0]
@@ -327,6 +337,7 @@ func _build() -> void:
 	human = HumanModel.new()
 	human.name = "Human"
 	body.add_child(human)
+	human.wrists = wrists
 	if human.build(joints):
 		for mi in find_children("*", "MeshInstance3D", true, false):
 			if not human.is_ancestor_of(mi):
@@ -363,6 +374,8 @@ func _process(dt: float) -> void:
 	if player == null:
 		return
 	_follow_interpolated()
+	for w in wrists.values():
+		(w as Node3D).basis = Basis()           # la muñeca vuelve recta; los apoyos la doblan
 	var st := player.state
 	var spd := player.speed()
 	grab_w = 0.0
@@ -663,12 +676,20 @@ func _process(dt: float) -> void:
 	var trick_basis := player.tricks.basis if st in [PlayerController.State.AIR, PlayerController.State.SWIM] else Basis()
 	pivot.basis = (trick_basis * _tilt).orthonormalized()
 	pivot.position = Vector3(0.0, COM_HEIGHT - body_drop, 0.0)   # (los apoyos desplazan el cuerpo cada fotograma)
+	var bar_swing := st == PlayerController.State.HANG and player.hang.has("pivot")
+	if bar_swing:
+		# Balanceo en barra: el cuerpo entero gira alrededor de las manos (los pies van en el péndulo)
+		var rb := Basis(Vector3.RIGHT, float(player.hang.get("phi", 0.0)))
+		pivot.basis = rb * pivot.basis
+		pivot.position = rb * pivot.position
 	if st != PlayerController.State.HANG:
 		_hang_off = Vector3.ZERO
 	if st != PlayerController.State.VAULT:
 		_vault_off = Vector3.ZERO
 	if st == PlayerController.State.VAULT:
 		_vault_support()
+	elif bar_swing:
+		_bar_support()
 	elif st == PlayerController.State.HANG and not player.hang.is_empty():
 		_hang_support(dt)
 	else:
@@ -1044,10 +1065,48 @@ func _limb_ik(c: String, target: Vector3, w: float) -> void:
 		var spine: Node3D = joints.spine
 		# El codo apunta hacia atrás del tronco (el antebrazo se flexiona hacia delante)
 		_ik(joints["shoulder_" + side], joints["elbow_" + side], target, ARM_L1, ARM_L2, spine.global_basis.z, 1.0, w)
+		_flat_hand(side, w)
 	else:
 		var pelvis: Node3D = joints.pelvis
 		# La rodilla apunta hacia delante (la pierna se flexiona hacia atrás)
 		_ik(joints["hip_" + side], joints["knee_" + side], target, LEG_L1, LEG_L2, -pelvis.global_basis.z, -1.0, w)
+
+## Manos en la barra: agarradas a la anchura de los hombros sobre el eje de la barra.
+func _bar_support() -> void:
+	var hg: Dictionary = player.hang
+	var piv: Vector3 = hg.pivot
+	var axis: Vector3 = hg.get("axis", player.facing.cross(Vector3.UP))
+	var right := player.facing.cross(Vector3.UP).normalized()
+	if axis.dot(right) < 0.0:
+		axis = -axis
+	for sd in ["l", "r"]:
+		var sgn := -1.0 if sd == "l" else 1.0
+		_limb_ik("h" + sd, piv + axis.normalized() * 0.2 * sgn - Vector3.UP * 0.02, 1.0)
+		contact_w["h" + sd] = 1.0
+
+## Mano apoyada: la muñeca se dobla para que la palma quede plana sobre la superficie y los dedos
+## apunten hacia delante (como en un kong o un apoyo real). Sin esto la mano seguía la línea del
+## antebrazo y apoyaba con la palma mirando al frente (parecía al revés).
+func _flat_hand(side: String, w: float) -> void:
+	var wr: Node3D = wrists.get(side)
+	if wr == null or w <= 0.0 or player.state == PlayerController.State.HANG:
+		return                                   # colgado: la mano agarra (no se apoya plana)
+	var fwd := player.vault.get("dir", player.facing) as Vector3 if player.state == PlayerController.State.VAULT else player.facing
+	fwd = Vector3(fwd.x, 0.0, fwd.z)
+	if fwd.length() < 0.01:
+		return
+	fwd = fwd.normalized()
+	# Mano: los dedos van por -Y local y la palma mira a -Z local
+	var y := -fwd
+	var z := Vector3.UP
+	var target := Basis(y.cross(z).normalized(), y, z)
+	var cur := (joints["elbow_" + side] as Node3D).global_basis.orthonormalized()   # el codo ya resuelto por la IK
+	var rel := cur.inverse() * target
+	var q := rel.get_rotation_quaternion()
+	var ang := q.get_angle()
+	if ang > WRIST_MAX:
+		q = Quaternion().slerp(q, WRIST_MAX / ang)
+	wr.basis = Basis(Quaternion().slerp(q, clampf(w, 0.0, 1.0)))
 
 ## IK analítico de dos huesos. bend_sign +1: el segundo hueso se dobla hacia -Z local (codo);
 ## -1: hacia +Z (rodilla). El resultado se mezcla con la pose (peso w).

@@ -364,6 +364,7 @@ func _physics_process(dt: float) -> void:
 		intent = router.intent
 	state_time += dt
 	ledge_cooldown = maxf(0.0, ledge_cooldown - dt)
+	bar_catch_cd = maxf(0.0, bar_catch_cd - dt)
 	wall_cooldown = maxf(0.0, wall_cooldown - dt)
 	stun = maxf(0.0, stun - dt)
 	# Las caídas grandes se absorben más despacio (recepción a cuatro apoyos)
@@ -524,6 +525,7 @@ func _state_ground(dt: float) -> void:
 				acc = t.decel                          # al aflojar el joystick frena enseguida a la nueva velocidad
 			spd = move_toward(spd, target_speed, acc * dt)
 		hv = heading * spd
+		hv = _stair_assist(hv, wish)
 		if not running and stun <= 0.0 and jump_load <= 0.0:
 			hv = _edge_stop(hv, dt)
 		else:
@@ -843,6 +845,52 @@ const EDGE_DROP := 1.1
 const EDGE_PUSH := 0.6
 var edge_push_t := 0.0
 var at_edge := false
+var stair_runs: Array = []          # [inicio, fin, ancho] de cada escalera del mundo
+var on_stairs := false
+
+## Asistencia en escaleras: si se avanza a lo largo de una escalera (aunque el joystick vaya
+## torcido hasta 55°), el atleta sube o baja recto por ella y se recoloca hacia el centro en vez
+## de salirse por el lado. Empujando claramente hacia un lado (o saltando) se sale sin problema.
+func _stair_assist(hv: Vector3, wish: Vector3) -> Vector3:
+	on_stairs = false
+	var spd := hv.length()
+	if stair_runs.is_empty() or spd < 0.3:
+		return hv
+	var p := global_position
+	for r in stair_runs:
+		var w: float = r[2]
+		if w > 3.2:
+			continue
+		var a: Vector3 = r[0]
+		var b: Vector3 = r[1]
+		var hd := Vector3(b.x - a.x, 0, b.z - a.z)
+		var len := hd.length()
+		if len < 0.5:
+			continue
+		var u := hd / len
+		var rel := Vector3(p.x - a.x, 0, p.z - a.z)
+		var s := rel.dot(u)
+		if s < -0.2 or s > len + 0.1:
+			continue
+		var side := Vector3(u.z, 0, -u.x)
+		var lat := rel.dot(side)
+		if absf(lat) > w * 0.5 + 0.35:
+			continue
+		var y_on := a.y + (b.y - a.y) * clampf(s / len, 0.0, 1.0)
+		if absf(p.y - y_on) > 0.7:
+			continue
+		on_stairs = true
+		var dir := wish if wish.length() > 0.1 else hv / spd
+		var along := dir.normalized().dot(u)
+		if absf(along) < 0.57:                 # más de 55° de la escalera: quiere salir de lado
+			return hv
+		var safe := maxf(w * 0.5 - 0.35, 0.0)
+		var back := 0.0
+		if absf(lat) > safe:
+			back = -signf(lat) * minf((absf(lat) - safe) * 6.0, 2.5)
+		return u * signf(along) * spd + side * back
+	return hv
+
 
 func _edge_unsafe(dir: Vector3, spd: float) -> bool:
 	var p := global_position + dir * (0.2 + spd * 0.06) + Vector3.UP * 0.6
@@ -1204,6 +1252,8 @@ func _state_air(dt: float) -> void:
 		if _try_bar_grab():
 			return
 	if _try_dive_kong():
+		return
+	if _try_bar_catch():
 		return
 	# AGARRAR / VAULT en el aire: agarrar el borde (o subirlo) aunque vengas de un giro,
 	# si el cuerpo ya está casi vertical; si no hay borde, agarrarse a la pared.
@@ -2741,6 +2791,131 @@ const DIVE_WATER_PITCH := PI            # vertical, cabeza abajo
 func dive_basis() -> Basis:
 	return Basis(Vector3.RIGHT, -dive_pitch) * Basis(Vector3.UP, dive_twist)
 
+## BARRAS: saltando hacia/bajo una barra fina a la altura de las manos, el atleta se cuelga.
+## Colgado, el joystick hacia delante impulsa el balanceo (como un péndulo: cada vaivén sube
+## más), hacia atrás frena; SALTO suelta con el impulso del balanceo (lache, con mortal si se
+## pide) y con mucho impulso da la vuelta entera (gigante). AGARRAR suelta y cae.
+const BAR_LC := 1.1                      # barra-centro de masas (m): ritmo del péndulo
+const BAR_PUMP := 1.5                    # impulso del joystick (rad/s²)
+const BAR_DAMP := 0.12
+var bar_catch_cd := 0.0
+
+func _try_bar_catch() -> bool:
+	if ledge_cooldown > 0.0 or bar_catch_cd > 0.0 or velocity.y > 3.0 or tricks.upright_error() > deg_to_rad(50.0):
+		return false
+	var hv := horizontal_velocity()
+	var fwd := hv.normalized() if hv.length() > 0.5 else facing
+	var pos := global_position
+	for d: float in [0.0, 0.2, -0.2, 0.4, 0.6]:
+		var c := pos + fwd * d
+		var top := sensor.ray(c + Vector3.UP * 2.6, c + Vector3.UP * 1.75)
+		if top.is_empty() or (top.normal as Vector3).y < 0.7:
+			continue
+		var top_y := float(top.position.y)
+		var hh := top_y - pos.y
+		if hh < 1.85 or hh > 2.45:
+			continue
+		var bot := sensor.ray(c + Vector3.UP * 1.6, Vector3(c.x, top_y + 0.02, c.z))
+		if bot.is_empty() or top_y - float(bot.position.y) > 0.14:
+			continue                                   # no es fina: viga o tabla
+		# Eje de la barra: hacia donde continúa (a los lados del punto) y libre en perpendicular
+		var right := fwd.cross(Vector3.UP).normalized()
+		var axis := Vector3.ZERO
+		for ax: Vector3 in [right, fwd, (right + fwd).normalized(), (right - fwd).normalized()]:
+			var perp := ax.cross(Vector3.UP).normalized()
+			var along := not sensor.ray(c + ax * 0.3 + Vector3.UP * 2.6, c + ax * 0.3 + Vector3.UP * 1.75).is_empty() \
+				and not sensor.ray(c - ax * 0.3 + Vector3.UP * 2.6, c - ax * 0.3 + Vector3.UP * 1.75).is_empty()
+			var free := sensor.ray(c + perp * 0.2 + Vector3.UP * (hh + 0.1), c + perp * 0.2 + Vector3.UP * (hh - 0.1)).is_empty() \
+				and sensor.ray(c - perp * 0.2 + Vector3.UP * (hh + 0.1), c - perp * 0.2 + Vector3.UP * (hh - 0.1)).is_empty()
+			if along and free:
+				axis = ax
+				break
+		if axis == Vector3.ZERO:
+			continue
+		var sfwd := axis.cross(Vector3.UP).normalized()
+		if sfwd.dot(fwd) < 0.0:
+			sfwd = -sfwd
+		var piv := Vector3(c.x, top_y, c.z)
+		var floor_y := sensor.ground_below(piv - Vector3.UP * 0.3)
+		if top_y - floor_y < 1.95:
+			continue
+		var v_f := hv.dot(sfwd)
+		hang = {"top_y": top_y, "normal": -sfwd, "wall_point": piv, "can_stand": false, "bar": true,
+			"pivot": piv, "axis": axis, "phi": 0.0, "omega": clampf(v_f / BAR_LC, -4.0, 4.0) * 0.8, "giants": 0, "acc": 0.0}
+		global_position = Vector3(piv.x, top_y - HANG_REACH, piv.z)
+		velocity = Vector3.ZERO
+		facing = sfwd
+		jump_buffer = 0.0                         # el SALTO que llevó a la barra no la suelta
+		tricks.reset("ledge", 0.0)
+		_set_state(State.HANG)
+		_emit_move("Bar Catch", 1.0, {"difficulty": 0.4})
+		return true
+	return false
+
+## Péndulo en la barra: devuelve true si se soltó (estado ya cambiado).
+func _bar_swing(dt: float) -> bool:
+	if not hang.has("pivot"):
+		return false
+	var piv: Vector3 = hang.pivot
+	var fwd: Vector3 = -(hang.normal as Vector3)
+	var phi: float = hang.phi
+	var om: float = hang.omega
+	var m := wish_dir().dot(fwd) if intent.move.length() > 0.2 else 0.0
+	var alpha := -9.8 / BAR_LC * sin(phi) - BAR_DAMP * om
+	if m > 0.3:
+		alpha += BAR_PUMP * m * (signf(om) if absf(om) > 0.15 else 1.0)    # impulsar: a favor del vaivén
+	elif m < -0.3:
+		alpha -= 2.2 * signf(om) * absf(m) if absf(om) > 0.05 else 0.0     # frenar
+	om += alpha * dt
+	var nphi := phi + om * dt
+	# Sin chocar: si el cuerpo fuera a entrar en algo, rebota suave
+	var feet := piv + _bar_rot(nphi, fwd) * Vector3(0, -HANG_REACH, 0)
+	var mid := piv + _bar_rot(nphi, fwd) * Vector3(0, -HANG_REACH * 0.6, 0)
+	var below := piv + _bar_rot(nphi, fwd) * Vector3(0, -0.3, 0)          # por debajo de la propia barra
+	if not sensor.ray(below, feet).is_empty() or not sensor.ray(mid, feet).is_empty():
+		om = -om * 0.3
+		nphi = phi
+	# Vuelta entera (gigante)
+	if absf(nphi) > PI:
+		nphi -= signf(nphi) * TAU
+		hang.giants = int(hang.giants) + 1
+		_emit_move("Giant Swing", 1.0, {"difficulty": 0.8})
+	hang.phi = nphi
+	hang.omega = om
+	global_position = piv + _bar_rot(nphi, fwd) * Vector3(0, -HANG_REACH, 0)
+	velocity = Vector3.ZERO
+	if (jump_buffer > 0.0 or intent.flick != Vector2.ZERO) and state_time > 0.1:
+		jump_buffer = 0.0
+		# Suelta con la velocidad del centro de masas en ese punto del vaivén (más un tirón de brazos)
+		var tang := (fwd * cos(nphi) + Vector3.UP * sin(nphi))
+		var v := (tang * om * BAR_LC * 1.05).limit_length(7.0) + Vector3.UP * 2.0
+		if v.dot(fwd) < 1.5 and absf(om) < 1.0:
+			v += fwd * 2.5                            # sin balanceo: lache corto hacia delante
+		velocity = v
+		# Sale con los pies en su sitio (no dentro de la barra)
+		global_position = piv + _bar_rot(nphi, fwd) * Vector3(0, -HANG_REACH * 0.55, 0) - Vector3.UP * 0.9
+		ledge_cooldown = 0.45
+		bar_catch_cd = 0.6
+		_enter_air("ledge")
+		tricks.takeoff_kind = "wall"
+		_emit_move("Lache", 1.0, {"difficulty": clampf(0.4 + absf(om) * 0.12, 0.4, 1.0)})
+		if intent.flick != Vector2.ZERO:
+			tricks.apply_flick(intent.flick)
+		elif absf(nphi) > 1.2 and om * nphi > 0.0:
+			tricks.apply_flick(Vector2(0, -1) if nphi > 0.0 else Vector2(0, 1))   # salida en mortal
+		return true
+	if intent.action_pressed or intent.grab_pressed:
+		ledge_cooldown = 0.5
+		bar_catch_cd = 0.8
+		velocity = (fwd * cos(nphi) + Vector3.UP * sin(nphi)) * om * BAR_LC
+		global_position = piv - Vector3.UP * HANG_REACH
+		_enter_air("fall")
+		return true
+	return false
+
+func _bar_rot(phi: float, fwd: Vector3) -> Basis:
+	return Basis(fwd.cross(Vector3.UP).normalized(), phi)   # phi > 0: pies hacia delante
+
 ## DIVE hacia una barra: si las manos llegan a una barra fina por delante, se agarra (colgado).
 func _try_bar_grab() -> bool:
 	if ledge_cooldown > 0.0:
@@ -3592,6 +3767,9 @@ func _state_hang(dt: float) -> void:
 	var wish := wish_dir()
 	var lateral := wish.dot(tangent)
 	var bar: bool = hang.get("bar", false)
+	if bar and hang.has("pivot"):
+		_bar_swing(dt)
+		return
 	if bar and (jump_buffer > 0.0 or intent.flick != Vector2.ZERO) and state_time > 0.08:
 		# Barra: soltarse balanceando hacia delante (lache), con mortal si hay botón de mortal
 		jump_buffer = 0.0

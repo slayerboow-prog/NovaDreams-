@@ -66,7 +66,7 @@ const MOVES := [
 	{"name": "Underbar", "cat": "Barras", "lvl": 1, "input": "-", "status": "pendiente", "note": "no hay barras en el mapa (fase de escenarios)"},
 	{"name": "Bar Swing / Kickstart", "cat": "Barras", "lvl": 1, "input": "-", "status": "pendiente", "note": "requiere barras"},
 	{"name": "Muscle Up", "cat": "Barras", "lvl": 1, "input": "-", "status": "pendiente", "note": "requiere barras"},
-	{"name": "Lache", "cat": "Barras", "lvl": 2, "input": "-", "status": "pendiente", "note": "requiere barras"},
+	{"name": "Lache", "cat": "Barras", "lvl": 2, "input": "Colgado en barra: joystick ↑ impulsa, SALTO suelta", "status": "ok", "note": "balanceo de péndulo; gigante con mucho impulso"},
 	{"name": "Fly Away / Bar Gainer", "cat": "Barras", "lvl": 2, "input": "-", "status": "pendiente", "note": "requiere barras"},
 	# --- Rolls y recepciones ---
 	{"name": "Parkour Roll", "cat": "Rolls y recepciones", "lvl": 1, "input": "RODAR corriendo", "status": "ok"},

@@ -7,13 +7,17 @@ extends RefCounted
 ##
 ## Uso: kit.box(...), kit.rock(...), kit.cyl(...)... y al final kit.commit().
 
-const CHUNK := 48.0
+const CHUNK := 96.0                    # trozos grandes: menos mallas y llamadas de dibujo en móvil
 const VIS_END := 300.0                 # distancia a la que se oculta un trozo
 ## Copas de árbol que se mecen con el viento (vértices, sin coste de CPU)
 const WIND_MATS := ["foliage", "pine"]
 ## Materiales planos, emisivos o de cristal: no proyectan sombra (ahorran el pase de sombras en móvil)
 const NO_SHADOW := ["asphalt", "sidewalk", "sand", "seabed", "plaza", "grass", "glass", "glass_w",
 	"neon_pink", "neon_cyan", "neon_amber", "neon_violet", "wet_asphalt", "gym_floor", "tile"]
+## Piezas pequeñas (ruedas, tubos, neones, cristales, madera): se dejan de dibujar antes y sin sombra
+const DETAIL := ["rubber", "steel", "metal_r", "wood", "glass", "glass_w", "neon_pink", "neon_cyan",
+	"neon_amber", "neon_violet"]
+const DETAIL_VIS := 140.0
 const SURFACE := preload("res://shaders/surface.gdshader")
 
 ## Materiales del mundo: [color, color 2, patrón, escala, rugosidad, metálico]
@@ -57,6 +61,11 @@ const MATS := {
 	"facade_t": [Color(0.82, 0.52, 0.4), Color(0.66, 0.4, 0.3), 12, 1.0, 0.85, 0.0, Color(0.22, 0.3, 0.42)],
 	"facade_b": [Color(0.66, 0.77, 0.84), Color(0.52, 0.62, 0.7), 12, 1.0, 0.85, 0.0, Color(0.93, 0.92, 0.88)],
 	"facade_p": [Color(0.86, 0.8, 0.9), Color(0.7, 0.62, 0.76), 12, 1.0, 0.85, 0.0, Color(0.42, 0.2, 0.62)],
+	# Pastel art déco de costa tropical (menta, coral, cielo, limón) con contraventanas blancas
+	"facade_mint": [Color(0.66, 0.88, 0.8), Color(0.54, 0.76, 0.68), 12, 1.0, 0.85, 0.0, Color(0.96, 0.96, 0.93)],
+	"facade_coral": [Color(0.96, 0.66, 0.6), Color(0.82, 0.54, 0.5), 12, 1.0, 0.85, 0.0, Color(0.96, 0.96, 0.93)],
+	"facade_sky": [Color(0.6, 0.8, 0.94), Color(0.5, 0.68, 0.82), 12, 1.0, 0.85, 0.0, Color(0.96, 0.96, 0.93)],
+	"facade_lemon": [Color(0.97, 0.9, 0.62), Color(0.84, 0.77, 0.5), 12, 1.0, 0.85, 0.0, Color(0.2, 0.55, 0.55)],
 	"plaza": [Color(0.76, 0.71, 0.62), Color(0.64, 0.59, 0.51), 13, 1.0, 0.85, 0.0],
 	"obstacle": [Color(0.93, 0.6, 0.26), Color(0.8, 0.5, 0.22), 1, 1.0, 0.8, 0.0],
 	"rubber": [Color(0.24, 0.24, 0.27), Color(0.3, 0.3, 0.33), 2, 1.0, 0.95, 0.0],
@@ -114,7 +123,8 @@ var piece_count := 0                   # piezas añadidas (estadística)
 ## Volúmenes sólidos (AABB) y escaleras construidos: los usa ParkourGraph para comprobar que todo
 ## el mapa se puede recorrer haciendo parkour (cada tejado y plataforma alcanzable desde el suelo).
 var solids: Array[AABB] = []
-var ramps: Array = []                  # [Vector3 inicio (abajo), Vector3 fin (arriba), ancho]
+var ramps: Array = []
+var stair_runs: Array = []             # escaleras: [inicio, fin, ancho] (asistencia al subir)                  # [Vector3 inicio (abajo), Vector3 fin (arriba), ancho]
 
 func _init(parent: Node3D, name := "World") -> void:
 	root = Node3D.new()
@@ -243,6 +253,7 @@ func stairs(start: Vector3, dir: Vector3, run: float, rise: float, width: float,
 	sh.size = Vector3(width, 0.2, len)
 	_add_shape(mid, sh, Transform3D(basis, mid))
 	ramps.append([start, start + d * run + Vector3.UP * rise, width])
+	stair_runs.append([start, start + d * run + Vector3.UP * rise, width])
 
 ## Cilindro vertical (o con base dada): postes, tuberías, troncos, bolardos.
 func cyl(pos: Vector3, radius: float, height: float, mat_name: String, collide := true, basis := Basis(), seg := 10) -> void:
@@ -410,10 +421,10 @@ func commit() -> int:
 		var mi := MeshInstance3D.new()
 		mi.mesh = mesh
 		mi.material_override = material(_mat_names[key.z])
-		mi.visibility_range_end = vis_end
-		mi.visibility_range_end_margin = 20.0
 		var mname: String = _mat_names[key.z]
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if mname in NO_SHADOW else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		mi.visibility_range_end = minf(vis_end, DETAIL_VIS) if mname in DETAIL else vis_end
+		mi.visibility_range_end_margin = 20.0
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if (mname in NO_SHADOW or mname in DETAIL) else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		root.add_child(mi)
 		n += 1
 	_surf.clear()

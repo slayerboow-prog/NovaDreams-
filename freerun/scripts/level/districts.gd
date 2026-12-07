@@ -93,7 +93,7 @@ func paint(x0: float, z0: float, x1: float, z1: float, mat: String) -> void:
 ## Escalera de emergencia en zigzag sobre una fachada este/oeste desde la altura y0 (como
 ## WorldBuilder.fire_escape_x, pero puede arrancar de una plataforma). floor_h: altura por tramo.
 func escape(x: float, z0: float, z1: float, y0: float, top: float, side: float, floor_h := 3.0, mat := "metal") -> Array:
-	var w := 1.2
+	var w := 1.5
 	var run := (z1 - z0) - 2.8
 	var y := y0
 	var up := true

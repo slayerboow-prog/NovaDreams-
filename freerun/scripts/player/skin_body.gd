@@ -51,7 +51,7 @@ func build(joints: Dictionary, colors: Dictionary) -> void:
 		att.bone_name = n
 		skeleton.add_child(att)
 		for c in j.get_children():
-			if c is MeshInstance3D:
+			if c is MeshInstance3D or String(c.name).begins_with("wrist_"):
 				var xf: Transform3D = (c as Node3D).transform
 				j.remove_child(c)
 				att.add_child(c)

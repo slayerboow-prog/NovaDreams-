@@ -41,6 +41,15 @@ func build(parent: Node3D, level_info: Dictionary) -> Dictionary:
 	DistrictBuilder.new().build(self)
 	kit = main_kit
 	CompArena.build(self)
+	# Relleno urbano de los descampados (kit propio; se comprueba contra todo lo anterior)
+	var fkit := WorldKit.new(parent, "CityFill")
+	fkit.chunk_size = 96.0
+	var prev: Array = kit.solids.duplicate()
+	prev.append_array(dkit.solids)
+	kit = fkit
+	var fill := CityFill.new()
+	fill.build(self, prev, main_kit.stair_runs + dkit.stair_runs + main_kit.ramps + dkit.ramps)
+	kit = main_kit
 	_sea()
 	_boundaries()
 	_vegetation(parent)
@@ -49,10 +58,17 @@ func build(parent: Node3D, level_info: Dictionary) -> Dictionary:
 	info["world_pieces"] = kit.piece_count
 	info["district_meshes"] = dkit.commit()
 	info["district_pieces"] = dkit.piece_count
+	info["fill_meshes"] = fkit.commit()
+	info["fill_pieces"] = fkit.piece_count
+	info["fill_buildings"] = fill.buildings
+	info["fill_props"] = fill.props
+	info["fill_bars"] = fill.bars
 	var solids: Array[AABB] = kit.solids.duplicate()
 	solids.append_array(dkit.solids)
+	solids.append_array(fkit.solids)
 	info["world_solids"] = solids
-	info["world_ramps"] = kit.ramps + dkit.ramps
+	info["world_ramps"] = kit.ramps + dkit.ramps + fkit.ramps
+	info["world_stairs"] = kit.stair_runs + dkit.stair_runs + fkit.stair_runs
 	info["launch_points"] = launch_points
 	info.spawns["city_cliff"] = [Vector3(94, 18.1, -47), Vector3.RIGHT]
 	info.spawns["punta"] = [Vector3(125, 29.6, 205), Vector3.FORWARD]
@@ -109,7 +125,7 @@ func building(x0: float, z0: float, x1: float, z1: float, h: float, facade: Stri
 ## hacia fuera): tramos alternos en dos carriles (no se pisan la cabeza) y rellanos en los
 ## extremos cada `floor_h`, hasta `top`.
 func fire_escape_x(x: float, z0: float, z1: float, top: float, side: float, floor_h := 3.0) -> void:
-	var w := 1.2
+	var w := 1.5
 	var run := (z1 - z0) - 2.8
 	var y := 0.0
 	var up := true
@@ -286,7 +302,7 @@ func _azoteas() -> void:
 		kit.box(Vector3(79.95, y - 0.06, -73.0), Vector3(6.9, 0.12, 1.4), "wood")
 		for x in [76.8, 83.1]:
 			kit.box(Vector3(x, y * 0.5, -73.6), Vector3(0.08, y, 0.08), "metal", 0.0, false)
-	kit.stairs(Vector3(76.8, 0, -74.5), Vector3.RIGHT, 3.5, 2.5, 1.0, "metal")
+	kit.stairs(Vector3(76.8, 0, -74.5), Vector3.RIGHT, 3.5, 2.5, 1.5, "metal")
 	# Fila sur (z −18..−4 y 4..18 junto al paseo): edificios bajos con terrazas
 	var r3 := []
 	for b in [[48, 55, 3.5, "stucco_b"], [57.5, 64, 6.5, "stucco_w"], [66, 71.4, 5.0, "stucco_o"], [74, 82, 8.5, "glass_w"], [84, 90, 4.0, "stucco_t"]]:
@@ -351,14 +367,14 @@ func _industrial() -> void:
 	var naves := [[-40, -150, -20, -122, 9.0], [-14, -152, 8, -128, 11.5], [14, -150, 34, -126, 8.0], [40, -152, 62, -130, 12.0]]
 	for nv in naves:
 		building(nv[0], nv[1], nv[2], nv[3], nv[4], "metal", {"roof": "metal", "parapet_mat": "metal"})
-		kit.stairs(Vector3(nv[2] + 0.8, 0, nv[3] + 1.0), Vector3(0, 0, -1), (nv[3] - nv[1]) * 0.75, nv[4], 1.4, "metal_y")
+		kit.stairs(Vector3(nv[2] + 0.8, 0, nv[3] + 1.0), Vector3(0, 0, -1), (nv[3] - nv[1]) * 0.75, nv[4], 1.8, "metal_y")
 	# Pasarelas elevadas a 5 m entre naves y torres de andamio
 	for tw in [[-17, -110], [11, -112], [37, -110], [65, -112]]:
 		for y in [2.5, 5.0]:
 			kit.box(Vector3(tw[0], y - 0.06, tw[1]), Vector3(3.0, 0.12, 3.0), "metal")
 		for c in [Vector2(-1.4, -1.4), Vector2(1.4, -1.4), Vector2(-1.4, 1.4), Vector2(1.4, 1.4)]:
 			kit.box(Vector3(tw[0] + c.x, 2.5, tw[1] + c.y), Vector3(0.1, 5.0, 0.1), "metal_y", 0.0, true)
-		kit.stairs(Vector3(tw[0], 0, tw[1] + 8.5), Vector3.FORWARD, 7.0, 5.0, 1.2, "metal")
+		kit.stairs(Vector3(tw[0], 0, tw[1] + 8.5), Vector3.FORWARD, 7.0, 5.0, 1.8, "metal")
 	for i in 3:
 		var a := Vector3([-17, 11, 37][i] + 1.5, 5.0, [-110, -112, -110][i])
 		var b := Vector3([11, 37, 65][i] - 1.5, 5.0, [-112, -110, -112][i])
@@ -445,7 +461,7 @@ func _residential() -> void:
 			# Escalera exterior en las casas de 2 o más plantas
 			# Escalera exterior hasta la azotea (casas de 2 plantas, típica mediterránea)
 			if floors == 2:
-				kit.stairs(Vector3(x + 0.3, 0, z - 0.65), Vector3.RIGHT, w - 0.6, h, 1.1, "stucco_w")
+				kit.stairs(Vector3(x + 0.3, 0, z - 0.85), Vector3.RIGHT, w - 0.6, h, 1.5, "stucco_w")
 			x += w + 3.0
 			col += 1
 		# Calle entre manzanas: vallas, contenedores de basura, bancos, bolardos

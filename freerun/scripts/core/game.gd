@@ -18,6 +18,13 @@ var ui: GameUI
 var mode: GameModes.Base
 var sun: DirectionalLight3D
 var env: WorldEnvironment
+var crowd: Crowd
+const CROWD_COUNT := [30, 60, 110]       # peatones por calidad gráfica
+const CROWD_HEROES := [2, 4, 8]          # de ellos, con el modelo realista (los más cercanos)
+const VIS_SCALE := [0.55, 0.75, 1.0]     # distancia de dibujado por calidad gráfica
+const RES_MAX := [0.75, 0.9, 1.0]        # escala de render máxima por calidad
+var _fps_avg := 60.0
+var _res_t := 0.0
 var in_menu := true
 var atmosphere: ZoneAtmosphere
 var paused := false
@@ -37,9 +44,15 @@ func _ready() -> void:
 	add_child(player)
 	player.router = router
 	player.water_volumes = level_info.water
+	player.stair_runs = level_info.get("world_stairs", [])
 	player.buoys = level_info.get("buoys", [])
 	player.sand_zones = level_info.get("sand", [])
 	player.foam_zones = level_info.get("foam", [])
+	crowd = Crowd.new()
+	crowd.name = "Crowd"
+	add_child(crowd)
+	crowd.setup(player, CROWD_COUNT[clampi(Settings.graphics_preset, 0, 2)])
+	crowd.set_heroes(CROWD_HEROES[clampi(Settings.graphics_preset, 0, 2)])
 	rig = BodyRig.new()
 	rig.name = "Rig"
 	player.add_child(rig)
@@ -167,6 +180,10 @@ func apply_graphics() -> void:
 		return
 	var p := Settings.graphics_preset
 	var vp := get_viewport()
+	_apply_draw_distance(VIS_SCALE[clampi(p, 0, 2)])
+	if crowd:
+		crowd.set_count(CROWD_COUNT[clampi(p, 0, 2)])
+		crowd.set_heroes(CROWD_HEROES[clampi(p, 0, 2)])
 	match p:
 		0:
 			sun.shadow_enabled = false
@@ -188,6 +205,36 @@ func apply_graphics() -> void:
 			vp.msaa_3d = Viewport.MSAA_2X
 			env.environment.fog_enabled = true
 			env.environment.glow_enabled = true
+
+## Distancia de dibujado de los trozos del mundo (se guarda la original de cada malla).
+func _apply_draw_distance(f: float) -> void:
+	for root_name in ["OpenWorld", "Districts", "CityFill"]:
+		var r := find_child(root_name, true, false)
+		if r == null:
+			continue
+		for c in r.get_children():
+			if c is MeshInstance3D:
+				var mi := c as MeshInstance3D
+				if not mi.has_meta("vis0"):
+					mi.set_meta("vis0", mi.visibility_range_end)
+				mi.visibility_range_end = float(mi.get_meta("vis0")) * f
+
+## Resolución dinámica: si los FPS caen por debajo de 28 se baja la escala de render (hasta 0,6)
+## y se recupera poco a poco cuando sobra (por encima de 50).
+func _tick_resolution(dt: float) -> void:
+	if dt <= 0.0:
+		return
+	_fps_avg = lerpf(_fps_avg, 1.0 / dt, minf(1.0, dt * 2.0))
+	_res_t += dt
+	if _res_t < 1.5:
+		return
+	_res_t = 0.0
+	var vp := get_viewport()
+	var top: float = RES_MAX[clampi(Settings.graphics_preset, 0, 2)]
+	if _fps_avg < 28.0 and vp.scaling_3d_scale > 0.61:
+		vp.scaling_3d_scale = maxf(0.6, vp.scaling_3d_scale - 0.08)
+	elif _fps_avg > 50.0 and vp.scaling_3d_scale < top - 0.01:
+		vp.scaling_3d_scale = minf(top, vp.scaling_3d_scale + 0.05)
 
 var last_mode := ""
 
@@ -231,6 +278,8 @@ func start_mode(id: String) -> void:
 		mode.stop()
 	mode = GameModes.create(id)
 	mode.setup(self)
+	if crowd:
+		crowd.visible = true
 	in_menu = false
 	ui.show_main_menu(false)
 	ui.show_hud(true)
@@ -247,6 +296,9 @@ func start_comp(mode_id: String, tier: int, opp: Dictionary) -> void:
 	if mode:
 		mode.stop()
 	stop_slowmo()
+	if crowd:
+		crowd.visible = false
+		crowd.clear()
 	var m := CompModes.create(mode_id)
 	m.configure(tier, opp)
 	mode = m
@@ -421,6 +473,8 @@ func _tick_twist_slow(dt: float) -> void:
 
 func _process(dt: float) -> void:
 	_tick_slowmo(dt)
+	if Engine.time_scale > 0.99:
+		_tick_resolution(dt)
 	_tick_twist_slow(dt)
 	if in_menu:
 		_menu_orbit += dt * 0.08
