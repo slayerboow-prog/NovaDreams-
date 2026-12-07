@@ -41,6 +41,15 @@ func build(parent: Node3D, level_info: Dictionary) -> Dictionary:
 	DistrictBuilder.new().build(self)
 	kit = main_kit
 	CompArena.build(self)
+	# Relleno urbano de los descampados (kit propio; se comprueba contra todo lo anterior)
+	var fkit := WorldKit.new(parent, "CityFill")
+	fkit.chunk_size = 96.0
+	var prev: Array = kit.solids.duplicate()
+	prev.append_array(dkit.solids)
+	kit = fkit
+	var fill := CityFill.new()
+	fill.build(self, prev)
+	kit = main_kit
 	_sea()
 	_boundaries()
 	_vegetation(parent)
@@ -49,10 +58,16 @@ func build(parent: Node3D, level_info: Dictionary) -> Dictionary:
 	info["world_pieces"] = kit.piece_count
 	info["district_meshes"] = dkit.commit()
 	info["district_pieces"] = dkit.piece_count
+	info["fill_meshes"] = fkit.commit()
+	info["fill_pieces"] = fkit.piece_count
+	info["fill_buildings"] = fill.buildings
+	info["fill_props"] = fill.props
+	info["fill_bars"] = fill.bars
 	var solids: Array[AABB] = kit.solids.duplicate()
 	solids.append_array(dkit.solids)
+	solids.append_array(fkit.solids)
 	info["world_solids"] = solids
-	info["world_ramps"] = kit.ramps + dkit.ramps
+	info["world_ramps"] = kit.ramps + dkit.ramps + fkit.ramps
 	info["launch_points"] = launch_points
 	info.spawns["city_cliff"] = [Vector3(94, 18.1, -47), Vector3.RIGHT]
 	info.spawns["punta"] = [Vector3(125, 29.6, 205), Vector3.FORWARD]

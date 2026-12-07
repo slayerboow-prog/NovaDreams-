@@ -150,6 +150,7 @@ func _run_all() -> void:
 	await t_edge_and_takeoff()
 	await t_smooth_visual()
 	await t_bar_hang_swing()
+	await t_city_bar()
 	await t_air_giro_queue()
 	await t_air_giro_double()
 	await t_dive()
@@ -3861,6 +3862,14 @@ func t_open_world() -> void:
 	# 4 · Rendimiento: geometría fusionada (pocas mallas para miles de piezas)
 	check("Mundo: geometría fusionada (%d piezas en %d mallas)" % [li.get("world_pieces", 0), li.get("world_meshes", 0)],
 		li.get("world_pieces", 0) > 1500 and li.get("world_meshes", 999) < 320, "")
+	# Ciudad sin descampados: barrio oeste con manzanas (edificios de más de 5 m) y barras
+	var tall := 0
+	for s2: AABB in li.world_solids:
+		if s2.end.y > 5.0 and s2.position.y < 0.5 and s2.size.x > 5.0 and s2.size.z > 5.0 \
+				and s2.position.x > -170.0 and s2.end.x < -112.0 and s2.position.z > -80.0 and s2.end.z < 48.0:
+			tall += 1
+	check("Mundo: barrio oeste denso (%d edificios, %d nuevos, %d barras, %d muebles)" % [tall, li.get("fill_buildings", 0), li.get("fill_bars", 0), li.get("fill_props", 0)],
+		tall >= 12 and li.get("fill_buildings", 0) >= 20 and li.get("fill_bars", 0) >= 6 and li.get("fill_props", 0) >= 120, "")
 	# 5 · Salto de 30 m desde la Punta: cae al agua de la cala 3 y nada
 	await place(Vector3(125, 29.6, 195.5), Vector3.FORWARD)
 	var land_y: float = player.global_position.y
@@ -4571,6 +4580,19 @@ func t_bar_hang_swing() -> void:
 	check("Barra: puntúa y tiene nombre", ComboSystem.MOVES.has("Giant Swing") and MoveNames.es("Bar Catch") == "Agarre a barra", "")
 	body.queue_free()
 	await get_tree().physics_frame
+
+## Las barras del mundo (parque de barras de la plaza del barrio oeste) sirven para colgarse
+func t_city_bar() -> void:
+	await place(Vector3(-125.5, 0.1, 21.6), Vector3.BACK)
+	player.camera_yaw = PI
+	moves.clear()
+	await run(func(i, f):
+		i.move = Vector2(0, 0.5) if player.global_position.z < 23.6 else Vector2.ZERO
+		i.jump_pressed = player.global_position.z >= 23.6 and player.state == PlayerController.State.GROUND
+		i.jump_held = i.jump_pressed, 150, func(): return player.state == PlayerController.State.HANG)
+	check("Ciudad: las barras del parque de la plaza se agarran (%s)" % str(moves),
+		player.state == PlayerController.State.HANG and player.hang.get("bar", false), str(player.state))
+	await place(Vector3(-125.5, 0.1, 21.6), Vector3.BACK)
 
 ## El muñeco se dibuja interpolado entre pasos de física (móvil a 30-45 FPS sin tirones)
 func t_smooth_visual() -> void:
