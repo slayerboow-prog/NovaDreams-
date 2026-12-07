@@ -18,7 +18,7 @@ const MOVES := {
 	"Mantle": [80, 0.5], "Wall Run": [200, 1.2], "Wall Jump": [120, 0.8], "Wall Climb": [140, 0.8],
 	"Wall Kick": [120, 0.8], "Tic Tac": [180, 1.1], "Cat Leap": [220, 1.2], "Ledge Grab": [90, 0.5],
 	"Precision Jump": [250, 1.3], "Drop Landing": [120, 0.7], "Safety Roll": [180, 0.9],
-	"Roll": [60, 0.3], "Bar Swing": [220, 1.2], "Pole Spin": [260, 1.3],
+	"Roll": [60, 0.3], "Bar Swing": [220, 1.2], "Bar Catch": [80, 0.4], "Giant Swing": [450, 1.6], "Lache": [240, 1.2], "Pole Spin": [260, 1.3],
 	"Roof Gap": [300, 1.4], "Rail Precision": [320, 1.5], "Rail Balance": [200, 1.1],
 }
 const TRICK_BASE := 300.0

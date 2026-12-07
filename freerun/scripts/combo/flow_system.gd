@@ -11,7 +11,7 @@ signal flow_changed(value: float)
 
 const ENVIRONMENT := ["Speed Vault", "Lazy Vault", "Step Vault", "Kong Vault", "Dash Vault", "Double Kong",
 	"Kash Vault", "Reverse Vault", "Thief Vault", "Turn Vault", "Wall Run", "Wall Jump", "Wall Climb", "Wall Kick", "Tic Tac", "Cat Leap",
-	"Ledge Grab", "Climb Up", "Precision Jump", "Safety Roll", "Wall Flip", "Wall Gainer", "Step Up", "Mantle", "Bar Swing", "Roof Gap", "Rail Precision", "Rail Balance", "Pole Spin"]
+	"Ledge Grab", "Climb Up", "Precision Jump", "Safety Roll", "Wall Flip", "Wall Gainer", "Step Up", "Mantle", "Bar Swing", "Roof Gap", "Rail Precision", "Rail Balance", "Pole Spin", "Giant Swing", "Lache"]
 ## Movimientos de preparación que dan potencia al siguiente (cuentan como enlace si se encadenan)
 const SETUPS := ["Round-off", "Back Handspring", "Macaco", "Hook Kick", "Raiz", "Touchdown Raiz", "Scoot",
 	"Handstand Push-off", "Cartwheel"]

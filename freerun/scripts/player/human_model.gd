@@ -24,6 +24,7 @@ const DIR := {"pelvis": Vector3.UP, "spine": Vector3.UP, "neck": Vector3.UP}
 var skeleton: Skeleton3D
 const FINGER_SIGN := 1.0
 var _joints: Dictionary
+var wrists := {}          # muñecas del BodyRig: giro de la mano respecto al antebrazo (apoyos)
 var _links := []          # [articulación, hueso, base de corrección C]
 var _pelvis_off := Vector3.ZERO
 var _pelvis_bone := -1
@@ -286,3 +287,16 @@ func sync(grip := 0.0) -> void:
 		if ci >= 0:
 			var gp := skeleton.get_bone_global_pose(ci)
 			skeleton.set_bone_global_pose(ci, Transform3D(gp.basis.orthonormalized() * Basis.from_scale(Vector3.ONE * float(COMPENSATE[bn])), gp.origin))
+	# Muñeca: la mano gira sobre el antebrazo lo que diga el BodyRig (palma plana en los apoyos)
+	for sd in wrists:
+		var wr: Node3D = wrists[sd]
+		var wb := wr.basis
+		if wb.is_equal_approx(Basis()):
+			continue
+		var hi := skeleton.find_bone("hand_" + sd)
+		if hi < 0:
+			continue
+		var eb := (_joints["elbow_" + sd] as Node3D).global_basis.orthonormalized()
+		var rs := sk_rot * (eb * wb.orthonormalized() * eb.inverse()) * sk_rot.inverse()
+		var hp := skeleton.get_bone_global_pose(hi)
+		skeleton.set_bone_global_pose(hi, Transform3D(rs * hp.basis, hp.origin))

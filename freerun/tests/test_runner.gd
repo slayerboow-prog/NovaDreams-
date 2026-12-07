@@ -149,6 +149,7 @@ func _run_all() -> void:
 	await t_slow_motion()
 	await t_edge_and_takeoff()
 	await t_smooth_visual()
+	await t_bar_hang_swing()
 	await t_air_giro_queue()
 	await t_air_giro_double()
 	await t_dive()
@@ -4533,6 +4534,44 @@ func t_park() -> void:
 
 
 ## Cámara lenta: al empezar un mortal el tiempo va más despacio ~1,5 s y vuelve a la normalidad.
+## Barras: saltar bajo una barra = colgarse; joystick ↑ impulsa el balanceo; SALTO suelta lejos
+func t_bar_hang_swing() -> void:
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(3.0, 0.05, 0.05)
+	cs.shape = bx
+	body.add_child(cs)
+	game.add_child(body)
+	body.global_position = Vector3(-35, 2.35, 26)
+	await get_tree().physics_frame
+	await place(Vector3(-35, 0.1, 28.5), Vector3.FORWARD)
+	player.camera_yaw = 0.0
+	moves.clear()
+	await run(func(i, f):
+		i.move = Vector2(0, 0.5) if player.global_position.z > 26.5 else Vector2.ZERO
+		i.jump_pressed = player.global_position.z < 26.5 and player.state == PlayerController.State.GROUND
+		i.jump_held = i.jump_pressed, 150, func(): return player.state == PlayerController.State.HANG)
+	var caught: bool = player.state == PlayerController.State.HANG and player.hang.get("bar", false)
+	check("Barra: saltando bajo la barra se cuelga (%s)" % str(moves), caught and "Bar Catch" in moves, str(player.state))
+	var amp := {"max": 0.0}
+	await run(func(i, f):
+		i.move = Vector2(0, 1)
+		amp.max = maxf(amp.max, absf(float(player.hang.get("phi", 0.0)))), 300, func(): return player.state != PlayerController.State.HANG)
+	check("Barra: el joystick ↑ impulsa el balanceo (amplitud %.0f°)" % rad_to_deg(amp.max), player.state == PlayerController.State.HANG and amp.max > deg_to_rad(60), "")
+	# Suelta en la subida hacia delante
+	var z0 := player.global_position.z
+	await run(func(i, f):
+		i.move = Vector2(0, 1)
+		var ph := float(player.hang.get("phi", 0.0)); var om := float(player.hang.get("omega", 0.0))
+		i.jump_pressed = player.state == PlayerController.State.HANG and ph > 0.5 and om > 0.0, 200,
+		func(): return player.state == PlayerController.State.GROUND and _f > 5)
+	var dz := z0 - player.global_position.z
+	check("Barra: SALTO suelta con el impulso (lache, %.1f m hacia delante)" % dz, "Lache" in moves and dz > 2.0 and dz < 7.0 and player.state == PlayerController.State.GROUND, str(moves))
+	check("Barra: puntúa y tiene nombre", ComboSystem.MOVES.has("Giant Swing") and MoveNames.es("Bar Catch") == "Agarre a barra", "")
+	body.queue_free()
+	await get_tree().physics_frame
+
 ## El muñeco se dibuja interpolado entre pasos de física (móvil a 30-45 FPS sin tirones)
 func t_smooth_visual() -> void:
 	await place(Vector3(-35, 0.1, 30), Vector3.FORWARD)
