@@ -5531,6 +5531,10 @@ func t_courses() -> void:
 	check("Recorridos construidos", built.size() == Courses.all().size(), "%d/%d" % [built.size(), Courses.all().size()])
 	var cl: Array = game.level_info.get("course_clashes", [])
 	check("Recorridos: ninguno choca con edificios, rocas, árboles ni agua (%d choques)" % cl.size(), cl.is_empty(), str(cl.slice(0, 6)))
+	# los recorridos se cronometran en juego libre (t_modes deja el modo challenge y la cámara parada)
+	game.start_mode("freerun")
+	game.camera.set_process(true)
+	await frames(5)
 	for c in Courses.all():
 		var bot := CourseBot.new(self)
 		var r: Dictionary = await bot.run_course(c.id)
