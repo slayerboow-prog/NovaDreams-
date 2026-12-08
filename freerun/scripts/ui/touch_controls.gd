@@ -218,7 +218,13 @@ func rebuild_moves() -> void:
 			skill_bar.append(m)
 	if Settings.parkour_auto:
 		# La columna de 3 botones morados sale siempre: con el parkour automático se rellena con
-		# PASAVALLAS, KASH y WALL RUN (también salen solos con SALTO, pero así se pueden pedir)
+		# PASAVALLAS, KASH y WALL RUN (también salen solos con SALTO, pero así se pueden pedir).
+		# Empieza en el hueco 5: si hay pocos botones antes, se rellenan con otros de parkour
+		for m in SKILL_BAR:
+			if skill_bar.size() >= ALWAYS_COLUMN_AT:
+				break
+			if not bar_move_id(m) in ALWAYS_COLUMN and not skill_bar.has(m):
+				skill_bar.append(m)
 		for want in ALWAYS_COLUMN:
 			for m in SKILL_BAR:
 				if bar_move_id(m) == want:
@@ -1886,6 +1892,7 @@ const SKILL_BAR := [["DIVE ROLL", "roll", "", "dive_roll"], ["KONG", "pattern", 
 ## (no ocupan botón)
 ## Los 3 botones de la columna morada (siempre visibles, también con el parkour automático)
 const ALWAYS_COLUMN := ["speed", "kash", "wall_run"]
+const ALWAYS_COLUMN_AT := 5
 const PARKOUR_AUTO_IDS := ["kong", "double_kong", "kong_up", "speed", "kash", "wall_run", "cat_leap",
 	"precision", "thief", "turn", "reverse"]
 const SKILL_W := 80.0

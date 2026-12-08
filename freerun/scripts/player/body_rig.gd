@@ -1224,7 +1224,16 @@ func _idle_pose(p: Dictionary) -> void:
 			for jn in pa.keys():
 				if pb.has(jn):
 					pa[jn] = (pa[jn] as Vector3).lerp(pb[jn], fade)
+		# Brazos: las capturas de reposo los separan y los giran hacia atrás (codos abiertos y palmas
+		# hacia fuera, como si los brazos fueran más largos): en reposo cuelgan con la postura natural
+		# y de la captura solo se toma un poco de vida
+		var arms := {}
+		for aj in ["shoulder_l", "shoulder_r", "elbow_l", "elbow_r"]:
+			if pa.has(aj):
+				arms[aj] = pa[aj]
+				pa.erase(aj)
 		_apply(p, pa, wi)
+		_apply(p, arms, wi * 0.2)
 	# Mirar alrededor: giros de cabeza lentos con pausas
 	var look := sin(tm * 0.37) * _smooth(absf(sin(tm * 0.21)) * 1.6 - 0.4)
 	p.neck = (p.neck as Vector3) + Vector3(0.05 * sin(tm * 0.53), 0.45 * look, 0)

@@ -157,6 +157,10 @@ var dive_pitch := 0.0                   # inclinación hacia delante del cuerpo 
 var dive_twist := 0.0                   # giro acumulado sobre el eje largo (rad)
 var dive_twist_dir := 0.0
 var dive_twist_stop := INF              # al soltar el morado: vuelta completa en la que se para
+var flip_over_q := false                # este salto lleva un mortal pedido con un obstáculo delante
+var flip_over_hs := 0.0                 # avance que necesita ese mortal para pasar el obstáculo
+var stick_t := 0.0                      # tras subirse a una superficie corta: no acelera hasta soltar o pasar el tiempo
+var stick_cap := 0.0
 var dive_up := false                    # dive desde el suelo (SALTO mantenido): horizontal (90°) mientras sube
 var dive_air_buffer := 0.0              # DIVE pulsado en el aire durante un mortal: sale al terminarlo
 var roll_pitch0 := 0.0                  # voltereta que empieza ya inclinada (viene de un dive)
@@ -401,6 +405,7 @@ func _physics_process(dt: float) -> void:
 	vault_buffer = 0.3 if intent.vault_pressed else maxf(0.0, vault_buffer - dt)
 	grab_buffer = 0.3 if intent.grab_pressed else maxf(0.0, grab_buffer - dt)
 	dive_buffer = maxf(0.0, dive_buffer - dt)
+	stick_t = maxf(0.0, stick_t - dt) if intent.move.length() > 0.2 else 0.0
 	dive_air_buffer = maxf(0.0, dive_air_buffer - dt) if state == State.AIR else 0.0
 	chain.tick(dt)
 	roundoff_timer = chain.time_left()
@@ -465,12 +470,13 @@ func _physics_process(dt: float) -> void:
 	if tricks.active and not _trick_was_active and state == State.AIR:
 		if air_kind in ["run", "stand"] and not buoy_air and not buoy_aimed and tricks.air_time < 0.4:
 			# Un mortal convierte la carrera en giro y altura: no sale lanzado hacia delante
-			var hvf := horizontal_velocity().limit_length(FLIP_HS)
+			var hvf := horizontal_velocity().limit_length(maxf(FLIP_HS, flip_over_hs))   # (salvo para pasar un obstáculo)
 			velocity.x = hvf.x
 			velocity.z = hvf.z
 		if perfect_ready > 0 and tricks.air_time < 0.3:
 			_apply_perfect_bonus(perfect_ready)
 		perfect_ready = 0
+		flip_over_hs = 0.0
 		trick_started.emit(tricks.style)
 	if perfect_ready > 0 and (state != State.AIR or tricks.air_time >= 0.3):
 		perfect_ready = 0
@@ -499,6 +505,8 @@ func _state_ground(dt: float) -> void:
 			target_speed = lerpf(t.run_speed + 0.6, t.sprint_speed, momentum) * (1.0 + t.flow_speed_bonus * flow_boost)
 		if stun > 0.0:
 			target_speed *= 0.35
+		if stick_t > 0.0:
+			target_speed = minf(target_speed, stick_cap)   # recién subido a algo corto: clava los pies
 		var desired := wish.normalized()
 		var heading := hv / spd if spd > 0.4 else desired
 		var ang := heading.signed_angle_to(desired, Vector3.UP)
@@ -604,8 +612,9 @@ func _state_ground(dt: float) -> void:
 			jump_buffer = 0.0
 			if _try_pole_spin():
 				return
-			if _try_vault():
-				return
+			flip_over_q = _flip_requested()
+			if not flip_over_q and _try_vault():
+				return                         # con un mortal pedido salta el obstáculo con el mortal
 			if _try_bar_swing():
 				return
 			if _try_wall_climb():
@@ -664,6 +673,19 @@ func _apply_jump_flick(d: Vector2, allow_twist := true) -> void:
 		tricks.apply_salto(d)
 	else:
 		tricks.apply_flick(d, allow_twist)
+
+## Hay un mortal pedido con este salto (gesto, botón de mortal, cork...) y ningún vault pedido:
+## el obstáculo se salta con el mortal en vez de pasarlo con un vault.
+func _flip_requested() -> bool:
+	if vault_pref != "" or gainer_q > 0.0:
+		return false
+	if _flip_kind(speed()) == "jump":
+		return false
+	# Pegado al obstáculo el gesto elige la variante del vault (Reverse, Double Kong, Kash...);
+	# desde más lejos es un mortal que pasa por encima
+	var hv := horizontal_velocity()
+	var dir := hv.normalized() if hv.length() > 0.3 else ObstacleSensor.flat(facing).normalized()
+	return sensor.probe_vault(global_position, dir, hv.length(), t.vault_max_height, t.vault_min_height).is_empty()
 
 ## Qué mortal sale con este salto (zona/botón pulsado) para elegir su despegue.
 func _flip_kind(spd: float) -> String:
@@ -775,6 +797,33 @@ func _takeoff(kind: String) -> void:
 	pending_twists.clear()
 	flick_timer = 0.0
 	kick_timer = 0.0
+	flip_over_hs = 0.0
+	if flip_over_q:
+		flip_over_q = false
+		_flip_over_obstacle()
+
+## Mortal pedido delante de un obstáculo (sin vault): el despegue lleva la altura y el avance justos
+## para pasar por encima (como un atleta que salta el muro con el mortal), sin pasar del salto máximo.
+func _flip_over_obstacle() -> void:
+	var hv := horizontal_velocity()
+	var dir := hv.normalized() if hv.length() > 0.5 else ObstacleSensor.flat(facing).normalized()
+	var info := sensor.probe_vault(global_position, dir, 12.0, t.vault_max_height, t.vault_min_height)   # mira ~2,6 m
+	if info.is_empty() or info.mount:
+		return
+	var g := _air_gravity_base()
+	var h: float = float(info.top_y) - global_position.y
+	var vy := minf(sqrt(2.0 * g * (h + 0.45)), t.max_jump_velocity())
+	velocity.y = maxf(velocity.y, vy)
+	var disc := vy * vy - 2.0 * g * h
+	if disc <= 0.0:
+		return
+	var t_cross := (vy + sqrt(disc)) / g                  # momento en que vuelve a la altura del muro
+	var need := (float(info.dist) + float(info.depth) + 0.45) / maxf(t_cross, 0.1)
+	var vh := clampf(need, minf(hv.dot(dir), FLIP_HS), t.sprint_speed)   # el justo: no sale lanzado
+	velocity.x = dir.x * vh
+	velocity.z = dir.z * vh
+	tricks.travel_speed = maxf(tricks.travel_speed, vh)
+	flip_over_hs = vh
 
 ## Cuánto empuja el jugador la rotación (0..1), o -1 si tira en contra para abrirse y frenar.
 ## AGRUPAR (o el dedo en SALTO) = agrupado total; el joystick derecho es analógico:
@@ -1708,6 +1757,36 @@ func _land() -> void:
 			velocity.x *= 0.12                # salto de precisión: clava la recepción, sin pasos
 			velocity.z *= 0.12
 			result["precision"] = on_target or narrow
+		elif global_position.y > takeoff_y + 0.25:
+			# Subido de un salto a algo más alto: no se pasa del borde de delante (frena lo justo)
+			var hv3 := horizontal_velocity()
+			if hv3.length() > 0.5:
+				var keep_v := _stick_speed(_room_ahead(hv3.normalized()), hv3.length())
+				if keep_v < hv3.length() - 0.3:
+					stick_t = STICK_TIME
+					stick_cap = keep_v
+				var hv4 := hv3.normalized() * keep_v
+				velocity.x = hv4.x
+				velocity.z = hv4.z
+
+## Distancia (m) que queda hasta el borde de delante sobre la superficie en la que está (99 si
+## sigue más de 3 m).
+func _room_ahead(dir: Vector3) -> float:
+	var p0 := global_position
+	var k := 0.2
+	while k <= 3.0:
+		var p := p0 + dir * k
+		if sensor.ray(p + Vector3.UP * 0.4, p - Vector3.UP * 0.35).is_empty():
+			return k - 0.2
+		k += 0.2
+	return 99.0
+
+## Velocidad con la que se puede seguir sobre una superficie de `room` m sin pasarse del borde
+## (frenando con los pies; en superficies largas no cambia nada).
+const STICK_TIME := 0.45
+
+func _stick_speed(room: float, v: float) -> float:
+	return minf(v, maxf(0.0, room - 0.35) * 2.2)
 
 # ---------------------------------------------------------------- trucos del entorno
 
@@ -2516,6 +2595,7 @@ func _try_vault() -> bool:
 	var h: float = info.height
 	var d: float = info.dist
 	var depth: float = info.depth
+	var top_depth: float = INF if info.mount else depth      # fondo real de la superficie (INF: más de 3,4 m)
 	if not info.mount and depth > LONG_TOP:
 		# Obstáculo muy largo: no se puede pasar entero por encima, se sube arriba
 		info.mount = true
@@ -2656,6 +2736,12 @@ func _try_vault() -> bool:
 		if kup_len > 0.0:
 			length = kup_len
 	var exit_speed := maxf(spd * speed_mult, 3.5)
+	var mount_exit := exit_speed
+	if info.mount and top_depth < INF:
+		# Encima de una superficie corta: cae dentro y sale con la velocidad que cabe antes del borde
+		var off := minf(length - d, maxf(top_depth * 0.55, 0.28))
+		length = d + off
+		mount_exit = _stick_speed(top_depth - off, exit_speed)
 	# Duración con un mínimo real por técnica: a sprint el paso por encima se veía en un parpadeo
 	var duration := clampf(maxf(length / maxf(exit_speed, 4.0) * (1.25 if info.mount else 1.0), float(VAULT_MIN_DUR.get(kind, 0.6))), 0.3, 1.2)
 	if kind == "Turn Vault":
@@ -2681,7 +2767,7 @@ func _try_vault() -> bool:
 	if not info.mount and kind not in ["Step Vault", "Turn Vault"]:
 		ctrl = _clear_ctrl(ctrl, y0, y1, top_y - (0.08 if tucked_pass else 0.0), d, depth, length)
 	vault = {"kind": kind, "p0": global_position, "dir": dir, "length": length, "duration": duration,
-		"y0": y0, "y1": y1, "ctrl": ctrl, "exit_speed": exit_speed,
+		"y0": y0, "y1": y1, "ctrl": ctrl, "exit_speed": mount_exit if info.mount else exit_speed,
 		"mount": info.mount, "jump_queued": false, "flick": Vector2.ZERO, "top_y": top_y,
 		"front": d, "depth": depth, "land_y": float(info.land_y), "gainer": gainer and not info.mount}
 	if not info.mount and not gainer:
@@ -2771,6 +2857,7 @@ func _try_dive_kong() -> bool:
 		return false
 	var mount: bool = info.mount
 	var depth: float = info.depth
+	var top_depth: float = INF if info.mount else depth
 	var kup_land := 0.95
 	if not mount and vault_pref_t > 0.0 and vault_pref == "kong_up" and depth >= 0.45:
 		mount = true                 # KONG UP desde el aire: cae de pie encima (dentro de la superficie)
@@ -2797,6 +2884,8 @@ func _try_dive_kong() -> bool:
 	var length := d + (kup_land if mount else depth + 0.85)
 	var exit_speed := maxf(spd * 1.04, 4.0)
 	var duration := clampf(maxf(length / maxf(exit_speed, 4.0) * (1.15 if mount else 1.0), float(VAULT_MIN_DUR.get(kind, 0.7))), 0.3, 1.1)
+	if mount and top_depth < INF:
+		exit_speed = _stick_speed(top_depth - kup_land, exit_speed)    # no se pasa del borde de delante
 	var y0 := global_position.y
 	var y1: float = top_y + 0.02 if mount else maxf(top_y - 0.35, float(info.land_y) + 0.02)
 	# La trayectoria sigue el vuelo que traía (misma velocidad vertical al apoyar las manos) y
@@ -3646,6 +3735,9 @@ func _state_vault(dt: float) -> void:
 			ledge_cooldown = 0.6         # no se vuelve a agarrar al borde que acaba de pasar
 		velocity = Vector3(exit.x, 0.0 if vault.mount else -1.0, exit.z)
 		if vault.mount:
+			if float(vault.exit_speed) < 3.4:
+				stick_t = STICK_TIME             # encima de una superficie corta: clava los pies
+				stick_cap = float(vault.exit_speed)
 			_set_state(State.GROUND)
 			move_and_slide()
 			if not is_on_floor():

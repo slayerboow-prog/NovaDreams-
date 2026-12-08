@@ -158,6 +158,7 @@ func _run_all() -> void:
 	await t_air_giro_queue()
 	await t_air_giro_double()
 	await t_dive()
+	await t_stick_and_flip_over()
 	await t_dive_hold_touch()
 	await t_no_clipping()
 	await t_air_flip_button()
@@ -4986,6 +4987,77 @@ func t_hang_no_clip() -> void:
 		check("Colgado (x=%.1f): ninguna parte del cuerpo dentro del muro" % xo, st.frames >= 30 and st.worst > -0.005, "peor %s %.3f m (%d fot.)" % [st.part, st.worst, st.frames])
 		check("Colgado (x=%.1f): manos sobre el borde (< 4 cm)" % xo, st.hand < 0.04, "%.3f" % st.hand)
 
+
+## Subirse a algo corto sin pasarse del borde (Kong Up y salto encima de una caja de 1,2 m de
+## fondo: se queda arriba al soltar el joystick) y saltar un obstáculo con un mortal pedido (no sale
+## el vault automático).
+func t_stick_and_flip_over() -> void:
+	var made := []
+	var mk := func(pos: Vector3, size: Vector3) -> void:
+		var body := StaticBody3D.new()
+		var col := CollisionShape3D.new()
+		var bs := BoxShape3D.new(); bs.size = size
+		col.shape = bs
+		body.add_child(col)
+		body.position = pos
+		game.add_child(body)
+		made.append(body)
+	var old_auto := Settings.parkour_auto
+	var old_mode := Settings.trick_controls
+	# Caja de 1,2 m de alto y 1,2 m de fondo; cara delantera a 7 m de la salida
+	mk.call(Vector3(-35, 0.6, 37.4), Vector3(3, 1.2, 1.2))
+	await frames(2)
+	for case in [["KONG UP", "kong_up", true]]:
+		Settings.parkour_auto = case[2]
+		await place(Vector3(-35, 0.1, 45), Vector3.FORWARD)
+		player.camera_yaw = 0.0
+		var st := {"sent": false, "top": false, "release": -1}
+		await run(func(i, f):
+			var z := player.global_position.z
+			if st.release < 0:
+				i.move = Vector2(0, 1); i.sprint = true
+			if String(case[1]) != "" and not st.sent and z < 40.6:
+				i.pattern = {"id": case[1], "ok": true, "kind": "parkour", "side": 1, "name": case[0]}
+				i.jump_pressed = true
+				st.sent = true
+			elif String(case[1]) == "" and not st.sent and z < 41.0:
+				i.jump_pressed = true; i.jump_held = true
+				st.sent = true
+			if st.sent and player.state == PlayerController.State.GROUND and player.global_position.y > 1.0 and st.release < 0:
+				st.release = f                  # ya encima: suelta el joystick
+			, 400, func(): return st.release >= 0 and _f > st.release + 70)
+		var p := player.global_position
+		check("%s a una caja de 1,2 m de fondo: se queda encima, sin pasarse del borde (y %.2f, z %.2f, %s)" % [case[0], p.y, p.z, str(moves)],
+			p.y > 1.1 and p.z > 36.8 and p.z < 38.0, "")
+	# Mortal pedido delante de un muro de 1 m: lo salta con el mortal (sin vault automático)
+	Settings.parkour_auto = true
+	Settings.trick_controls = 0
+	mk.call(Vector3(-28, 0.5, 39.8), Vector3(3, 1.0, 0.35))
+	await frames(2)
+	await place(Vector3(-28, 0.1, 46), Vector3.FORWARD)
+	player.camera_yaw = 0.0
+	var fs := {"f0": -1}
+	await run(func(i, f):
+		if fs.f0 < 0:
+			i.move = Vector2(0, 1); i.sprint = true
+			if player.global_position.z < 43.2:
+				fs.f0 = f
+				i.jump_pressed = true
+				i.flick = Vector2(0, 1)
+		elif f < fs.f0 + 24:
+			i.tuck = f > fs.f0 + 3
+			i.jump_held = true, 300,
+		func(): return fs.f0 >= 0 and _f > fs.f0 + 20 and player.state == PlayerController.State.GROUND and landings.size() > 0)
+	var vaulted := false
+	for m in moves:
+		vaulted = vaulted or String(m).contains("Vault") or String(m).contains("Kong")
+	check("Mortal adelante delante de un muro de 1 m: lo salta con el mortal, sin vault (%s, z %.1f)" % [str(moves), player.global_position.z],
+		not vaulted and moves.size() > 0 and player.global_position.z < 39.4 and landings[-1].quality != "crash", str(landings.map(func(l): return l.quality)))
+	Settings.parkour_auto = old_auto
+	Settings.trick_controls = old_mode
+	for b in made:
+		b.queue_free()
+	await frames(2)
 
 ## DIVE (tirarse de cabeza): plancha horizontal que llega lejos. Sin nada delante cae rodando;
 ## hacia un muro lejano apoya las manos (kong, o el vault pedido); con el morado gira sobre el eje
