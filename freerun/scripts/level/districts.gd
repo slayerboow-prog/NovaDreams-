@@ -67,7 +67,6 @@ func build(world: WorldBuilder) -> void:
 	_skyline()
 	_academy()
 	_meeting_point(Vector3(-30.0, 0, -470.0))
-	_backdrop()
 	_labels()
 	wb.info["district_signs"] = signs
 	wb.info["trampolines"] = trampolines
@@ -859,21 +858,6 @@ func _meeting_point(c: Vector3) -> void:
 	wb.info.spawns["meeting"] = [c + Vector3(0, 0.1, 20.5), Vector3.FORWARD]
 
 # ------------------------------------------------------------------ fondo y rótulos
-
-## Horizonte: rascacielos lejanos (60–160 m, sin colisión) detrás del borde norte y al otro lado
-## del mar: dan escala y silueta a la ciudad. Fuera del área de juego.
-func _backdrop() -> void:
-	var mats := ["tower_glass", "tower_glass_g", "tower_glass_c", "neon_facade_b"]
-	var x := -165.0
-	while x < 95.0:
-		var w := rng.randf_range(14.0, 26.0)
-		var h := rng.randf_range(55.0, 160.0) * (1.25 if x > 0.0 else 0.8)
-		var z := WORLD_NORTH - 20.0 - rng.randf_range(0.0, 40.0)
-		var m: String = mats[rng.randi() % mats.size()]
-		kit.box(Vector3(x + w * 0.5, h * 0.5, z), Vector3(w, h, rng.randf_range(14.0, 24.0)), m, 0.0, false)
-		if rng.randf() < 0.5:
-			kit.box(Vector3(x + w * 0.5, h + 6.0, z), Vector3(w * 0.6, 12.0, 10.0), m, 0.0, false)
-		x += w + rng.randf_range(2.0, 10.0)
 
 func _labels() -> void:
 	for l in labels:

@@ -50,6 +50,8 @@ const GROUND_CLEAR := 0.9         # altura mínima de la cámara sobre los pies 
 const BASE_FOV := 64.0
 const BASE_LEN := 3.3
 const FOCUS_H := 1.35             # altura del punto de mira sobre los pies (pecho/cabeza)
+const BAR_FOCUS_DROP := 0.8       # en barra: punto de mira bajo la barra (pecho del atleta colgado)
+const BAR_LEN := 4.6              # en barra: más lejos que barra→pies (2,1 m) + el punto de mira
 const COLL_RADIUS := 0.24         # radio de la esfera que barre el espacio cámara-atleta
 const MIN_DIST := 1.25            # más cerca que esto: la cámara sube en vez de acercarse
 const RAISE_BELOW := 1.0          # solo sube (un poco) si una pared la dejaría a menos de esto
@@ -168,6 +170,12 @@ func _process(dt: float) -> void:
 
 	# --- Punto de mira: posición del atleta + anticipación, con el eje vertical tranquilo ---
 	var ppos := rig.visual_origin() if rig else player.get_global_transform_interpolated().origin
+	# Balanceo en barra: los pies giran alrededor de la barra (en un gigante pasan por encima). Se
+	# mira a un punto fijo bajo la barra y desde más lejos que lo que mide el cuerpo colgado: la
+	# cámara nunca entra en el atleta ni da tirones siguiendo el péndulo.
+	var on_bar := st == S.HANG and player.hang.has("pivot")
+	if on_bar:
+		ppos = (player.hang.pivot as Vector3) - Vector3.UP * (BAR_FOCUS_DROP + FOCUS_H)
 	if ppos.distance_to(_focus) > 9.0:
 		snap()                                       # reaparición o teletransporte: sin barrido
 		return
@@ -197,6 +205,8 @@ func _process(dt: float) -> void:
 		ref_smooth = 0.2
 	var yr := _damp_f(_ref_y, ref_want, _ref_y_vel, ref_smooth, dt)
 	_ref_y = yr[0]; _ref_y_vel = yr[1]
+	if on_bar:
+		_ref_y = ref_want; _ref_y_vel = 0.0
 	_dip = lerpf(_dip, player.land_impact * 0.1 if st == S.GROUND else 0.0, 1.0 - exp(-18.0 * dt))
 	var height := FOCUS_H + (Settings.camera_height - 1.0) * 0.6
 	var focus_want := Vector3(ppos.x, _ref_y + height - _dip, ppos.z) + _lead
@@ -204,6 +214,10 @@ func _process(dt: float) -> void:
 		focus_want.y -= 0.5
 	var fr := _damp_v(_focus, focus_want, _focus_vel, 0.05 if not in_air else 0.13, dt)
 	_focus = fr[0]; _focus_vel = fr[1]
+	if on_bar:
+		# Punto fijo bajo la barra: directo (un retraso lo haría cruzar la propia barra)
+		_focus = Vector3(focus_want.x, _focus.y, focus_want.z)
+		_focus_vel = Vector3.ZERO
 	# En vertical ya va suavizado (_ref_y): sin un segundo retraso encima (al caer rápido el
 	# atleta se saldría del cuadro)
 	_focus.y = focus_want.y
@@ -214,6 +228,8 @@ func _process(dt: float) -> void:
 	var spd := player.speed()
 	var speed_t := clampf(spd / player.t.sprint_speed, 0.0, 1.2)
 	var len_want := ((PRO_LEN + 0.45 * speed_t) if Settings.camera_mode == PRO else (BASE_LEN + 0.3 * speed_t)) * Settings.camera_distance
+	if on_bar:
+		len_want = maxf(len_want, BAR_LEN)
 	if in_air and player.global_position.y - player.takeoff_y < -2.5:
 		len_want += 0.4                              # caída grande: algo más de campo para el suelo
 	var dr := _damp_f(_len, len_want, _len_vel, 0.5, dt)
@@ -308,6 +324,8 @@ func _auto_align(dt: float, in_air: bool) -> void:
 func _place_camera(dt: float) -> void:
 	var from := _focus
 	var chest := player.global_position + Vector3.UP * 1.1    # siempre libre (dentro de la cápsula)
+	if player.state == PlayerController.State.HANG and player.hang.has("pivot"):
+		chest = _focus                           # en barra (cabeza abajo en un gigante) el pecho no vale
 	# Si el punto de mira quedara dentro de algo (techo bajo), se barre desde el pecho
 	if _cast(chest, from) < 0.999:
 		from = chest
@@ -348,6 +366,8 @@ func _place_camera(dt: float) -> void:
 	var eff_pitch := clampf(pitch - _raise + TAKEOFF_PITCH * takeoff, PITCH_FLOOR, PITCH_MAX)
 	# Nunca a ras de suelo: limita la inclinación para que la cámara quede por encima de los pies
 	var feet_y := player.global_position.y if player.state != PlayerController.State.AIR else minf(player.global_position.y, player.takeoff_y)
+	if player.state == PlayerController.State.HANG and player.hang.has("pivot"):
+		feet_y = (player.hang.pivot as Vector3).y - PlayerController.HANG_REACH   # en un gigante los pies van arriba
 	var room := (from.y - feet_y - GROUND_CLEAR) / maxf(_len, 0.5)
 	eff_pitch = minf(eff_pitch, asin(clampf(room, -1.0, 1.0)))
 	var hit := _cast_dir(from, eff_pitch, _len, yaw)

@@ -25,6 +25,10 @@ var skeleton: Skeleton3D
 const FINGER_SIGN := 1.0
 var _joints: Dictionary
 var wrists := {}          # muñecas del BodyRig: giro de la mano respecto al antebrazo (apoyos)
+## Agarres (colgado): lado -> [punto del mundo donde va la muñeca, polo del codo]. El brazo de la
+## malla no mide lo mismo que el del BodyRig ni sale del mismo sitio: sin este ajuste final la mano
+## quedaba a ~20 cm de la barra (flotando delante) y el brazo se veía estirado de más.
+var hand_goals := {}
 var _links := []          # [articulación, hueso, base de corrección C]
 var _pelvis_off := Vector3.ZERO
 var _pelvis_bone := -1
@@ -300,3 +304,42 @@ func sync(grip := 0.0) -> void:
 		var rs := sk_rot * (eb * wb.orthonormalized() * eb.inverse()) * sk_rot.inverse()
 		var hp := skeleton.get_bone_global_pose(hi)
 		skeleton.set_bone_global_pose(hi, Transform3D(rs * hp.basis, hp.origin))
+
+	if not hand_goals.is_empty():
+		_hand_ik(sk_inv)
+
+## IK de dos huesos sobre la malla: brazo y antebrazo giran lo justo para que la muñeca llegue al
+## punto de agarre (el codo dobla hacia su polo; la mano conserva su giro sobre el antebrazo).
+func _hand_ik(sk_inv: Transform3D) -> void:
+	for sd in hand_goals:
+		var g: Array = hand_goals[sd]
+		var ui := skeleton.find_bone("upperarm_" + sd)
+		var li := skeleton.find_bone("lowerarm_" + sd)
+		var hi := skeleton.find_bone("hand_" + sd)
+		if ui < 0 or li < 0 or hi < 0:
+			continue
+		var t: Vector3 = sk_inv * (g[0] as Vector3)
+		var pole: Vector3 = (sk_inv.basis * (g[1] as Vector3)).normalized()
+		var up := skeleton.get_bone_global_pose(ui)
+		var sh := up.origin
+		var el := skeleton.get_bone_global_pose(li).origin
+		var wr := skeleton.get_bone_global_pose(hi).origin
+		var a := sh.distance_to(el)
+		var b := el.distance_to(wr)
+		var v := t - sh
+		if v.length() < 0.01 or a < 0.01 or b < 0.01:
+			continue
+		var dir := v.normalized()
+		var d := clampf(v.length(), absf(a - b) + 0.01, (a + b) * 0.998)
+		var pn := pole - dir * pole.dot(dir)
+		if pn.length() < 0.001:
+			pn = (el - sh) - dir * (el - sh).dot(dir)
+		pn = pn.normalized()
+		var ca := clampf((a * a + d * d - b * b) / (2.0 * a * d), -1.0, 1.0)
+		var el2 := sh + dir * a * ca + pn * a * sqrt(1.0 - ca * ca)
+		var r1 := Quaternion((el - sh).normalized(), (el2 - sh).normalized())
+		skeleton.set_bone_global_pose(ui, Transform3D(Basis(r1) * up.basis, sh))
+		var lp := skeleton.get_bone_global_pose(li)
+		var wr2 := skeleton.get_bone_global_pose(hi).origin
+		var r2 := Quaternion((wr2 - lp.origin).normalized(), (sh + dir * d - lp.origin).normalized())
+		skeleton.set_bone_global_pose(li, Transform3D(Basis(r2) * lp.basis, lp.origin))

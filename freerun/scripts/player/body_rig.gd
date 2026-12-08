@@ -376,6 +376,8 @@ func _process(dt: float) -> void:
 	_follow_interpolated()
 	for w in wrists.values():
 		(w as Node3D).basis = Basis()           # la muñeca vuelve recta; los apoyos la doblan
+	if human:
+		human.hand_goals.clear()                # agarres de la malla: solo los del fotograma actual
 	var st := player.state
 	var spd := player.speed()
 	grab_w = 0.0
@@ -721,7 +723,8 @@ func _process(dt: float) -> void:
 	if skin_body:
 		skin_body.sync()
 	if human:
-		human.sync(grab_w)
+		var hang_grip := 1.0 if st == PlayerController.State.HANG else 0.0
+		human.sync(maxf(grab_w, hang_grip))      # colgado: puños cerrados alrededor de la barra/borde
 
 ## ANTI-ATRAVESAMIENTO: tras colocar la pose, ninguna parte del cuerpo puede quedar dentro de un
 ## obstáculo, una pared o el suelo (rodillas, espinillas, pies con el grosor de la pierna, cadera,
@@ -1001,6 +1004,10 @@ func _hang_support(dt: float) -> void:
 	_hang_off = delta if _hang_off == Vector3.ZERO and player.state_time > 0.3 else _hang_off.lerp(delta, 1.0 - exp(-24.0 * dt))
 	pivot.global_position += _hang_off
 	_solve_contacts({}, 0.0, {"hl": 1.0, "hr": 1.0}, targets)
+	if human:
+		for side in ["l", "r"]:
+			# Muñeca justo por debajo de la arista y separada de la pared: los dedos van por encima
+			human.hand_goals[side] = [(targets["h" + side] as Vector3) - Vector3.UP * 0.07 + n * 0.035, n]
 var _hang_off := Vector3.ZERO
 
 # ------------------------------------------------------------------ apoyos (IK)
@@ -1071,7 +1078,11 @@ func _limb_ik(c: String, target: Vector3, w: float) -> void:
 		# La rodilla apunta hacia delante (la pierna se flexiona hacia atrás)
 		_ik(joints["hip_" + side], joints["knee_" + side], target, LEG_L1, LEG_L2, -pelvis.global_basis.z, -1.0, w)
 
-## Manos en la barra: agarradas a la anchura de los hombros sobre el eje de la barra.
+## Manos en la barra: agarradas a la anchura de los hombros sobre el eje de la barra. El cuerpo
+## cuelga de ellas: los hombros se colocan bajo la barra a la distancia que llega el brazo (codos
+## apenas doblados), así el brazo nunca se estira de más ni las manos flotan lejos de la barra.
+const BAR_GRIP_W := 0.2
+const BAR_SHOULDER := 0.56              # barra → línea de hombros (brazo casi estirado, codo sin bloquear)
 func _bar_support() -> void:
 	var hg: Dictionary = player.hang
 	var piv: Vector3 = hg.pivot
@@ -1079,10 +1090,25 @@ func _bar_support() -> void:
 	var right := player.facing.cross(Vector3.UP).normalized()
 	if axis.dot(right) < 0.0:
 		axis = -axis
+	axis = axis.normalized()
+	var rb := Basis(Vector3.RIGHT, float(hg.get("phi", 0.0)))
+	var pb := (pivot.get_parent() as Node3D).global_basis.orthonormalized()
+	var radial := (pb * rb * Vector3.UP).normalized()      # del cuerpo hacia la barra
+	var front := (pb * rb * Vector3.FORWARD).normalized()  # hacia donde mira el pecho
+	var mid := ((joints.shoulder_l as Node3D).global_position + (joints.shoulder_r as Node3D).global_position) * 0.5
+	var want := piv - radial * BAR_SHOULDER - front * 0.1     # (los hombros de la malla van ~10 cm por delante)
+	var delta := want - mid
+	delta -= axis * delta.dot(axis)                        # a lo largo de la barra no se mueve
+	pivot.global_position += delta.limit_length(0.4)
+	var pole := -front                                     # codos hacia atrás (el pecho delante)
 	for sd in ["l", "r"]:
 		var sgn := -1.0 if sd == "l" else 1.0
-		_limb_ik("h" + sd, piv + axis.normalized() * 0.2 * sgn - Vector3.UP * 0.02, 1.0)
+		var grip := piv + axis * BAR_GRIP_W * sgn
+		_limb_ik("h" + sd, grip - radial * 0.02, 1.0)
 		contact_w["h" + sd] = 1.0
+		if human:
+			# Muñeca por debajo y detrás de la barra: la palma apoya en la cara de atrás y los dedos pasan por encima
+			human.hand_goals[sd] = [grip - radial * 0.065 - front * 0.05, pole]
 
 ## Mano apoyada: la muñeca se dobla para que la palma quede plana sobre la superficie y los dedos
 ## apunten hacia delante (como en un kong o un apoyo real). Sin esto la mano seguía la línea del

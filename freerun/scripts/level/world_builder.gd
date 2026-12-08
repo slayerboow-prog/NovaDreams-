@@ -50,8 +50,9 @@ func build(parent: Node3D, level_info: Dictionary) -> Dictionary:
 	var fill := CityFill.new()
 	fill.build(self, prev, main_kit.stair_runs + dkit.stair_runs + main_kit.ramps + dkit.ramps)
 	kit = main_kit
-	_sea()
+	IslandBuilder.new().build(self)
 	_boundaries()
+	_sea()
 	_vegetation(parent)
 	var meshes := kit.commit()
 	info["world_meshes"] = meshes
@@ -874,23 +875,11 @@ func _dist_land(x: float, z: float) -> float:
 ## Bordes del mundo: colinas/muros donde acaba el mapa (no se cae al vacío) y colisión invisible
 ## alta sobre ellos. El mar sí se puede cruzar nadando hasta el horizonte cercano.
 func _boundaries() -> void:
-	# Colinas de roca alrededor de la tierra (norte, oeste, suroeste y sur)
-	# (el borde norte de antes, z −180..−165, es ahora la Avenida Norte hacia los distritos)
-	var nz: float = DistrictBuilder.WORLD_NORTH
-	massif(-185, nz - 15.0, 100, nz, 14.0, false, "rock_d")
-	massif(-185, nz, -170, 232, 14.0, false, "rock_d")
-	massif(-170, 50, -46, 232, 8.0, false, "rock_d")
-	massif(-46, 214, 145, 232, 34.0, false, "rock_d")
-	# Muros invisibles altos sobre las colinas (no se sale del mapa)
-	kit.collider(Vector3(-40, 30, nz - 1.0), Vector3(290, 60, 1))
-	kit.collider(Vector3(-176, 30, (nz + 232.0) * 0.5), Vector3(1, 60, 232.0 - nz))
+	# La ciudad es una isla (IslandBuilder): costa y mar alrededor; aquí solo quedan los muros
+	# invisibles sobre las colinas del suroeste y del sur (no se sube a ellas desde la ciudad).
 	kit.collider(Vector3(-108, 30, 52), Vector3(124, 60, 1))
 	kit.collider(Vector3(-47, 30, 132), Vector3(1, 60, 164))
 	kit.collider(Vector3(50, 50, 223), Vector3(190, 100, 1))
-	# Mar adentro: colisión invisible lejos (no se pierde nadando)
-	kit.collider(Vector3(320, 5, 50), Vector3(1, 30, 440))
-	kit.collider(Vector3(215, 5, nz - 6.0), Vector3(230, 30, 1))
-	kit.collider(Vector3(230, 5, 268), Vector3(200, 30, 1))
 
 # ------------------------------------------------------------------ vegetación
 

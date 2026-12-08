@@ -6,7 +6,7 @@ extends Control
 ## Se mueve arrastrando, se acerca con el pellizco, la rueda o los botones; tocando un distrito se
 ## abre su ficha y desde ella se viaja.
 
-const AREA := Rect2(-200.0, -540.0, 400.0, 770.0)    # x, z del mundo que abarca la foto
+const AREA := Rect2(-240.0, -590.0, 420.0, 860.0)    # x, z del mundo que abarca la foto
 const TEX_H := 2048
 const PURPLE := Color("9b4dff")
 const PURPLE_L := Color("c79bff")

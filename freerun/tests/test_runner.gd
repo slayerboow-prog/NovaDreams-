@@ -4571,6 +4571,31 @@ func t_bar_hang_swing() -> void:
 		i.move = Vector2(0, 1)
 		amp.max = maxf(amp.max, absf(float(player.hang.get("phi", 0.0)))), 300, func(): return player.state != PlayerController.State.HANG)
 	check("Barra: el joystick ↑ impulsa el balanceo (amplitud %.0f°)" % rad_to_deg(amp.max), player.state == PlayerController.State.HANG and amp.max > deg_to_rad(60), "")
+	# Agarre de la malla y cámara: las muñecas del modelo en la barra (no flotando ni con el brazo
+	# estirado de más) y, dando vueltas enteras, la cámara nunca entra en el cuerpo
+	var hm: HumanModel = game.rig.human if game.rig else null
+	if hm and hm.skeleton:
+		var sk := hm.skeleton
+		var gm := {"gap": 0.0, "cam": 99.0, "inv": false}
+		player.hang.omega = 6.0
+		game.camera.set_process(true)
+		game.camera.snap()
+		await run(func(i, f):
+			i.move = Vector2(0, 1)
+			if player.state != PlayerController.State.HANG:
+				return
+			gm.inv = gm.inv or absf(float(player.hang.phi)) > 2.6
+			var cp: Vector3 = game.camera.cam.global_position
+			for bn in ["head", "hand_l", "hand_r", "pelvis", "foot_l", "foot_r", "spine_03"]:
+				gm.cam = minf(gm.cam, cp.distance_to(sk.global_transform * sk.get_bone_global_pose(sk.find_bone(bn)).origin))
+			for sd in ["l", "r"]:
+				if hm.hand_goals.has(sd):
+					var hw := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("hand_" + sd)).origin
+					gm.gap = maxf(gm.gap, hw.distance_to(hm.hand_goals[sd][0])), 90)
+		check("Barra: las manos de la malla agarran la barra (máx. %.0f cm del agarre)" % (gm.gap * 100.0), gm.gap < 0.12 and hm.hand_goals.size() == 2, "")
+		check("Barra: dando vueltas la cámara no entra en el cuerpo (mín. %.1f m, vuelta %s)" % [gm.cam, gm.inv], gm.cam > 1.5 and gm.inv, "")
+		game.camera.set_process(false)
+		player.hang.omega = 2.0
 	# Suelta en la subida hacia delante
 	var z0 := player.global_position.z
 	await run(func(i, f):
