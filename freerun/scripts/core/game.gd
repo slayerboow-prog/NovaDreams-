@@ -7,6 +7,7 @@ extends Node3D
 ##   --touch                                               fuerza controles táctiles
 
 var level_info := {}
+var course_tracker: CourseTracker      # cronómetro de los recorridos de parkour (modo libre)
 var player: PlayerController
 var rig: BodyRig
 var camera: CameraRig
@@ -73,6 +74,10 @@ func _ready() -> void:
 	replay.name = "Replay"
 	add_child(replay)
 	replay.setup(self)
+	course_tracker = CourseTracker.new()
+	course_tracker.name = "Courses"
+	add_child(course_tracker)
+	course_tracker.setup(self)
 
 	ui = GameUI.new()
 	ui.process_mode = Node.PROCESS_MODE_ALWAYS

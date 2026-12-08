@@ -1,0 +1,211 @@
+class_name CourseBot
+extends RefCounted
+## Recorre un recorrido de parkour con el personaje real, a través del mismo InputIntent que los
+## controles táctiles (botonera de serie: SALTO con parkour automático y botones de mortal), y
+## devuelve lo que pasó: tramos superados, meta, movimientos, recepciones y dónde se quedó.
+##
+## El guion de cada recorrido está en sus datos (Courses: c.bot): [z local, acción, carril x].
+## Acciones: jump (SALTO), precision (SALTO andando hasta el borde), wallrun (SALTO mantenido
+## junto a la pared), walljump (SALTO durante el wall run), flip_front / flip_back / flip_side
+## (botón de mortal en el borde), double_front / double_back (mortal mantenido hasta dos vueltas).
+
+var t: Node                     # tests/test_runner.gd (place, run, player, moves, landings)
+var log_lines: Array = []
+
+func _init(runner: Node) -> void:
+	t = runner
+
+func run_course(id: String, max_frames := 2400) -> Dictionary:
+	var c: Dictionary = Courses.by_id(id)
+	var info: Dictionary = {}
+	for ci in t.game.level_info.courses:
+		if ci.id == id:
+			info = ci
+	var player: PlayerController = t.player
+	var keep_mode := Settings.trick_controls
+	var keep_auto := Settings.parkour_auto
+	Settings.trick_controls = 5
+	Settings.parkour_auto = true
+	var dir: Vector3 = Courses.dir_of(c)
+	await t.place(Courses.to_world(c, Vector3(float(c.bot[0][2]), Courses.FLOOR_Y + 0.1, 3.0)), dir)
+	var tracker: CourseTracker = t.game.course_tracker
+	tracker.last_result = {}
+	var st := {"i": 0, "lane": float(c.bot[0][2]), "phase": "", "pt": 0, "maxz": 0.0, "pitch": 0.0, "target": 0.0,
+		"was_air": false, "done": false, "trace": [], "twists": 0, "amp": 0.0, "water": false}
+	var steps: Array = c.bot
+	var frames: int = await t.run(func(i: InputIntent, f: int):
+		var l := Courses.to_local(c, player.global_position)
+		st.maxz = minf(st.maxz, l.z)
+		st.water = st.water or player.state == PlayerController.State.SWIM
+		i.sprint = not st.get("walk", false)
+		var fwd := (0.8 if st.get("jog", false) else 0.5) if st.get("walk", false) else 1.0
+		# Carril: corrige hacia la x del guion
+		var lv := Courses.basis_of(c).inverse() * player.velocity
+		# tras el salto de pared se amortigua la vuelta al carril (sin pasarse de lado a lado)
+		var damp := 0.25 if f < st.get("damp_until", 0) else 0.0
+		i.move = Vector2(clampf((st.lane - l.x) * 0.6 - lv.x * damp, -0.5, 0.5), fwd)
+		if f % (10 if OS.has_environment("BOT_TRACE") else 30) == 0:
+			st.trace.append("z %.1f x %.1f y %.2f %s" % [l.z, l.x, l.y, PlayerController.STATE_NAMES[player.state]])
+		var S := PlayerController.State
+		i.stick_twist = true
+		match st.phase:
+			"climb":
+				# Salto a la pared: agarra el borde (o trepa) y SALTO otra vez para subir
+				i.jump_held = true
+				i.move = Vector2(0, 0.8)
+				if player.state == S.HANG and player.state_time > 0.2:
+					i.jump_pressed = true
+				if player.state == S.CLIMB_UP or l.y > st.climb_y0 + 1.0:
+					st.climbed = true
+				if st.get("climbed", false) and player.state == S.GROUND:
+					st.phase = ""
+			"bar":
+				# Barra: colgarse, balancearse con el joystick adelante y soltar en la subida (lache)
+				i.move = Vector2(0, 1) if player.state == S.HANG else Vector2(0, 0.5)
+				i.sprint = false
+				if player.state == S.HANG:
+					st.hung = true
+					var ph := float(player.hang.get("phi", 0.0))
+					st.amp = maxf(st.amp, absf(ph))
+					i.jump_pressed = st.amp > 0.9 and ph > 0.55 and float(player.hang.get("omega", 0.0)) > 0.0
+				elif st.get("hung", false) and player.state == S.GROUND:
+					st.phase = ""
+				elif not st.get("hung", false) and player.state == S.GROUND:
+					# salta justo antes de la barra; si se pasó por debajo, vuelve atrás
+					var dz: float = l.z - st.bar_z
+					if dz < 0.15:
+						i.move = Vector2(0, -0.6)
+					elif dz < 0.6:
+						i.move = Vector2.ZERO        # salto vertical bajo la barra (como el jugador)
+						i.jump_pressed = true
+						i.jump_held = true
+					else:
+						i.move = Vector2(0, 0.5)
+			"pat":
+				if player.state == S.AIR:
+					st.was_air = true
+					_twist(i, st)
+				elif st.was_air and player.state in [S.GROUND, S.ROLL]:
+					st.phase = ""
+			"wallrun":
+				i.jump_held = true
+				if player.state == S.WALLRUN:
+					st.phase = "on_wall"
+					st.pt = f
+			"on_wall":
+				i.jump_held = true
+				if player.state != S.WALLRUN:
+					st.phase = ""
+			"flip":
+				# Agrupado hasta completar las vueltas pedidas; abre para caer
+				st.pitch = maxf(st.pitch, absf(player.tricks.total_pitch))
+				i.flip_held = player.state == S.AIR and st.pitch < st.target - 0.9
+				i.tuck = i.flip_held
+				# Doble: otra pulsación del mismo botón en el aire = otra vuelta
+				if st.target > TAU and player.state == S.AIR and not st.get("again", false) and st.pitch > TAU * 0.45:
+					i.flip_press = st.sector
+					st.again = true
+				if player.state == S.AIR:
+					st.was_air = true
+					_twist(i, st)
+				elif st.was_air:
+					st.phase = ""
+		if st.i < steps.size():
+			var s: Array = steps[st.i]
+			var act: String = s[1]
+			if act == "walljump":
+				if player.state == S.WALLRUN and player.state_time > 0.42:
+					i.jump_pressed = true
+					st.damp_until = f + 150
+					st.phase = ""
+					st.i += 1
+				elif st.phase == "" and player.state == S.GROUND and f - st.pt > 20:
+					st.i += 1           # se bajó de la pared sin saltar: sigue el guion
+			elif st.phase == "" and l.z <= float(s[0]) and (player.state == S.GROUND or act in ["jump", "walk", "jog", "run"] or (act.begins_with("pat:") and st.phase == "")):
+				st.lane = float(s[2])
+				match act:
+					"walk", "jog":
+						st.walk = true
+						st.jog = act == "jog"
+					"jump", "precision":
+						i.jump_pressed = true
+						i.jump_held = true
+						if act == "precision":
+							st.walk = false
+					"wallrun":
+						i.jump_pressed = true
+						i.jump_held = true
+						st.phase = "wallrun"
+					"climb":
+						i.jump_pressed = true
+						i.jump_held = true
+						st.phase = "climb"
+						st.climbed = false
+						st.climb_y0 = l.y
+					"bar":
+						st.phase = "bar"
+						st.bar_z = float(s[0]) - 0.5
+						st.hung = false
+						st.amp = 0.0
+						st.walk = false
+					"run":
+						st.walk = false
+					_ when act.begins_with("pat:"):
+						# Botón de truco de la botonera (mismo patrón que los botones): pat:id[+giros]
+						var parts := act.substr(4).split("+")
+						i.pattern = {"id": parts[0], "loops": 1}
+						st.twists = int(parts[1]) if parts.size() > 1 else 0
+						st.phase = "pat"
+						st.was_air = false
+					"flip_front", "flip_back", "flip_side", "double_front", "double_back", "flip_front_full", "flip_back_full":
+						i.flip_press = {"flip_front": 2, "flip_back": -2, "flip_side": 0, "double_front": 2, "double_back": -2, "flip_front_full": 2, "flip_back_full": -2}[act]
+						st.twists = 1 if act.ends_with("_full") else 0
+						st.sector = i.flip_press
+						st.again = false
+						i.flip_held = true
+						i.tuck = true
+						st.phase = "flip"
+						st.pitch = 0.0
+						st.was_air = false
+						st.target = TAU * (2.0 if act.begins_with("double") else 1.0)
+				st.i += 1
+		# El joystick es relativo a la cámara: el guion va en el marco del recorrido
+		var mv := Basis(Vector3.UP, deg_to_rad(float(c.yaw)) - player.camera_yaw) * Vector3(i.move.x, 0, -i.move.y)
+		i.move = Vector2(mv.x, -mv.z)
+		if not tracker.last_result.is_empty() and (st.water or not c.get("water", false) or f - st.get("fin", f) > 150):
+			st.done = true
+		if not tracker.last_result.is_empty() and not st.has("fin"):
+			st.fin = f, max_frames,
+		func(): return st.done or player.global_position.y < -6.0)
+	await t.frames(10)
+	Settings.trick_controls = keep_mode
+	Settings.parkour_auto = keep_auto
+	var quals: Array = t.landings.map(func(r): return r.quality)
+	var missing: Array = []
+	for m in c.expect:
+		var ok := false
+		for alt in String(m).split("|"):
+			for got in t.moves:
+				if String(got).begins_with(alt):
+					ok = true
+		if not ok:
+			missing.append(m)
+	if c.get("water", false) and not st.water:
+		missing.append("entrada al agua")
+	return {"finished": not tracker.last_result.is_empty(), "time": float(tracker.last_result.get("time", 0.0)),
+		"gates": tracker.next_gate if tracker.last_result.is_empty() else c.gates.size(),
+		"moves": t.moves.duplicate(), "landings": quals, "water": st.water, "missing": missing, "crash": "crash" in quals,
+		"steps_done": st.i, "steps": steps.size(), "reached_z": st.maxz, "frames": frames, "trace": st.trace}
+
+## Tirabuzón en el aire con la botonera: SALTO mantenido en el aire es el joystick GIRO. Se mantiene
+## a la derecha hasta completar las vueltas pedidas y se suelta para que frene en el cuarto justo.
+func _twist(i: InputIntent, st: Dictionary) -> void:
+	var player: PlayerController = t.player
+	if st.twists <= 0 or player.tricks.air_time < 0.1:
+		return
+	var tw := absf(float(player.tricks.total.get("twist", 0.0)))
+	if tw < TAU * st.twists - 0.5:
+		i.twist = 1.0
+		i.twist_held = true
+	else:
+		st.twists = 0

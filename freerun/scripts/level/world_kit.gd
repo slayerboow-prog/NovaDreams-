@@ -93,6 +93,50 @@ const MATS := {
 }
 static var _shared := {}
 
+## Textura de cada patrón: [archivo, repeticiones por metro, intensidad, modo (1 detalle, 2 color)].
+## Los materiales concretos pueden cambiarla (TEX_BY_NAME).
+const TEX_BY_PATTERN := {
+	0: ["plaster", 0.45, 0.55, 1], 1: ["concrete", 0.3, 0.75, 1], 2: ["asphalt", 0.22, 0.85, 1],
+	3: ["rock", 0.18, 0.75, 1], 4: ["sand", 0.35, 0.7, 1], 5: ["brick", 0.6, 0.5, 1],
+	7: ["leaves", 0.9, 0.8, 1], 8: ["metal", 0.4, 0.6, 1], 9: ["wood", 0.55, 0.75, 1],
+	10: ["stone", 0.5, 0.45, 1], 12: ["plaster", 0.45, 0.5, 1], 13: ["stone", 0.45, 0.7, 1],
+	15: ["concrete", 0.3, 0.6, 1], 17: ["concrete", 0.3, 0.4, 1], 18: ["fabric", 1.0, 0.5, 1],
+}
+const TEX_BY_NAME := {
+	"grass": ["grass", 0.32, 0.95, 2], "seabed": ["sand", 0.3, 0.6, 1], "rubber": ["asphalt", 0.5, 0.6, 1],
+	"bark": ["wood", 0.8, 0.8, 1], "gym_floor": ["wood", 0.4, 0.6, 1], "obstacle": ["concrete", 0.3, 0.5, 1],
+}
+static var _tex_cache := {}
+
+## [Texture2D, color medio] de una textura del mundo (se carga una vez).
+static func world_texture(file: String) -> Array:
+	if _tex_cache.has(file):
+		return _tex_cache[file]
+	var t: Texture2D = load("res://assets/textures/world/%s.png" % file)
+	var avg := Color(0.5, 0.5, 0.5)
+	if t != null:
+		var img := t.get_image()
+		if img != null:
+			if img.is_compressed():
+				img.decompress()
+			img.resize(1, 1, Image.INTERPOLATE_BILINEAR)
+			avg = img.get_pixel(0, 0)
+	_tex_cache[file] = [t, avg]
+	return _tex_cache[file]
+
+static func _apply_texture(m: ShaderMaterial, name: String, pattern: int) -> void:
+	var spec: Array = TEX_BY_NAME.get(name, TEX_BY_PATTERN.get(pattern, []))
+	if spec.is_empty():
+		return
+	var tx: Array = world_texture(spec[0])
+	if tx[0] == null:
+		return
+	m.set_shader_parameter("tex", tx[0])
+	m.set_shader_parameter("tex_avg", Vector3(tx[1].r, tx[1].g, tx[1].b))
+	m.set_shader_parameter("tex_scale", spec[1])
+	m.set_shader_parameter("tex_strength", spec[2])
+	m.set_shader_parameter("tex_mode", spec[3])
+
 ## Material del mundo por nombre (compartido por todo el juego: núcleo de pruebas y mundo abierto).
 static func make_material(name: String) -> ShaderMaterial:
 	if _shared.has(name):
@@ -110,6 +154,7 @@ static func make_material(name: String) -> ShaderMaterial:
 		m.set_shader_parameter("shutter", d[6])
 	if name in WIND_MATS:
 		m.set_shader_parameter("wind", 1.0)
+	_apply_texture(m, name, d[2])
 	_shared[name] = m
 	return m
 
@@ -186,13 +231,16 @@ func _add_shape(p: Vector3, shape: Shape3D, xf: Transform3D, layer := 1) -> void
 ## Caja (centro, tamaño, material, giro en grados alrededor de Y). collide: colisión exacta.
 func box(pos: Vector3, size: Vector3, mat_name: String, yaw_deg := 0.0, collide := true) -> void:
 	var b := Basis(Vector3.UP, deg_to_rad(yaw_deg))
-	var xf := Transform3D(b, pos)
-	_box_mesh(_st(pos, mat_name), xf, size)
+	var lt: Variant = WorldLayout.piece_xf(pos)
+	if lt != null:
+		var xf: Transform3D = lt * Transform3D(b, pos)
+		_box_mesh(_st(xf.origin, mat_name), xf, size)
+		if collide:
+			var sh := BoxShape3D.new()
+			sh.size = size
+			_add_shape(xf.origin, sh, xf)
 	if collide:
-		var sh := BoxShape3D.new()
-		sh.size = size
-		_add_shape(pos, sh, xf)
-		solids.append(_aabb_of(xf, size))
+		solids.append(_aabb_of(Transform3D(b, pos), size))
 	piece_count += 1
 
 func _aabb_of(xf: Transform3D, size: Vector3) -> AABB:
@@ -209,11 +257,15 @@ func block(a: Vector3, b: Vector3, mat_name: String, collide := true) -> void:
 ## Caja con una base arbitraria (inclinada: rampas, tejados, vigas).
 func box_basis(pos: Vector3, size: Vector3, basis: Basis, mat_name: String, collide := true) -> void:
 	var xf := Transform3D(basis, pos)
-	_box_mesh(_st(pos, mat_name), xf, size)
+	var lt: Variant = WorldLayout.piece_xf(pos)
+	var wxf: Transform3D = lt * xf if lt != null else xf
+	if lt != null:
+		_box_mesh(_st(wxf.origin, mat_name), wxf, size)
 	if collide:
-		var sh := BoxShape3D.new()
-		sh.size = size
-		_add_shape(pos, sh, xf)
+		if lt != null:
+			var sh := BoxShape3D.new()
+			sh.size = size
+			_add_shape(wxf.origin, sh, wxf)
 		# Pieza inclinada (rampa): los dos extremos de su cara de arriba se unen andando
 		var e0 := xf * Vector3(-size.x * 0.5, size.y * 0.5, 0)
 		var e1 := xf * Vector3(size.x * 0.5, size.y * 0.5, 0)
@@ -251,19 +303,29 @@ func stairs(start: Vector3, dir: Vector3, run: float, rise: float, width: float,
 	var mid := start + d * run * 0.5 + Vector3.UP * rise * 0.5 - basis.y * 0.1
 	var sh := BoxShape3D.new()
 	sh.size = Vector3(width, 0.2, len)
-	_add_shape(mid, sh, Transform3D(basis, mid))
+	var lt: Variant = WorldLayout.piece_xf(mid)
+	if lt != null:
+		var sxf: Transform3D = lt * Transform3D(basis, mid)
+		_add_shape(sxf.origin, sh, sxf)
 	ramps.append([start, start + d * run + Vector3.UP * rise, width])
 	stair_runs.append([start, start + d * run + Vector3.UP * rise, width])
 
 ## Cilindro vertical (o con base dada): postes, tuberías, troncos, bolardos.
 func cyl(pos: Vector3, radius: float, height: float, mat_name: String, collide := true, basis := Basis(), seg := 10) -> void:
 	var xf := Transform3D(basis, pos)
-	_cyl_mesh(_st(pos, mat_name), xf, radius, height, seg)
+	var lt: Variant = WorldLayout.piece_xf(pos)
+	if lt == null:
+		if collide:
+			solids.append(_aabb_of(xf, Vector3(radius * 1.4, height, radius * 1.4)))
+		piece_count += 1
+		return
+	var wxf: Transform3D = lt * xf
+	_cyl_mesh(_st(wxf.origin, mat_name), wxf, radius, height, seg)
 	if collide:
 		var sh := CylinderShape3D.new()
 		sh.radius = radius
 		sh.height = height
-		_add_shape(pos, sh, xf)
+		_add_shape(wxf.origin, sh, wxf)
 		solids.append(_aabb_of(xf, Vector3(radius * 1.4, height, radius * 1.4)))
 	piece_count += 1
 
@@ -281,12 +343,16 @@ func pipe(a: Vector3, b: Vector3, radius: float, mat_name: String, collide := tr
 func rock(pos: Vector3, size: Vector3, mat_name := "rock", yaw_deg := 0.0, collide := true, rough := 0.18, flat_top := true) -> void:
 	var b := Basis(Vector3.UP, deg_to_rad(yaw_deg))
 	var xf := Transform3D(b, pos)
-	_rock_mesh(_st(pos, mat_name), xf, size, rough, flat_top)
+	var lt: Variant = WorldLayout.piece_xf(pos)
+	var wxf: Transform3D = lt * xf if lt != null else xf
+	if lt != null:
+		_rock_mesh(_st(wxf.origin, mat_name), wxf, size, rough, flat_top)
 	if collide:
 		var sh := BoxShape3D.new()
 		var inset := Vector3(minf(size.x * 0.06, 0.25), 0.0, minf(size.z * 0.06, 0.25))
 		sh.size = size - inset * 2.0
-		_add_shape(pos, sh, xf)
+		if lt != null:
+			_add_shape(wxf.origin, sh, wxf)
 		solids.append(_aabb_of(xf, sh.size))
 	piece_count += 1
 
@@ -294,7 +360,10 @@ func rock(pos: Vector3, size: Vector3, mat_name := "rock", yaw_deg := 0.0, colli
 func collider(pos: Vector3, size: Vector3, yaw_deg := 0.0, layer := 1) -> void:
 	var sh := BoxShape3D.new()
 	sh.size = size
-	_add_shape(pos, sh, Transform3D(Basis(Vector3.UP, deg_to_rad(yaw_deg)), pos), layer)
+	var lt: Variant = WorldLayout.piece_xf(pos)
+	if lt != null:
+		var cxf: Transform3D = lt * Transform3D(Basis(Vector3.UP, deg_to_rad(yaw_deg)), pos)
+		_add_shape(cxf.origin, sh, cxf, layer)
 
 # ------------------------------------------------------------------ mallas
 
@@ -411,6 +480,35 @@ func _rock_mesh(st: SurfaceTool, xf: Transform3D, size: Vector3, rough: float, f
 			face.call(a, c, b); face.call(a, d, c)
 
 # ------------------------------------------------------------------ cierre
+
+## Traslada los datos de huella (colisiones, rampas, escaleras) del bloque norte a su sitio final
+## y los nodos sueltos (rótulos, lonas, láminas de agua…) creados con coordenadas de diseño.
+func move_layout() -> void:
+	var keep: Array[AABB] = []
+	for a in solids:
+		if WorldLayout.region_of(a.get_center()) != -2:
+			keep.append(WorldLayout.move_data(a))
+	solids = keep
+	for lst in [ramps, stair_runs]:
+		var out := []
+		for r in lst:
+			var mid: Vector3 = (r[0] + r[1]) * 0.5
+			var ri := WorldLayout.region_of(mid)
+			if ri == -2:
+				continue
+			var t := WorldLayout.xf_at(mid)
+			out.append([t * r[0], t * r[1], r[2]])
+		lst.clear()
+		lst.append_array(out)
+	var bodies := _bodies.values()
+	for ch in root.get_children():
+		if not (ch is Node3D) or ch in bodies:
+			continue
+		var ri := WorldLayout.region_of(ch.position)
+		if ri == -2:
+			ch.queue_free()
+		elif ri >= 0:
+			ch.transform = WorldLayout.xf_at(ch.position) * ch.transform
 
 ## Crea las mallas fusionadas (una por trozo y material) y devuelve cuántas hay.
 func commit() -> int:

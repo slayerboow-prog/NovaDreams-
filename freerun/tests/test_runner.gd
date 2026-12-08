@@ -183,6 +183,7 @@ func _run_all() -> void:
 	await t_glyphs()
 	await t_respawn_repeat()
 	await t_modes()
+	await t_courses()
 
 func t_locomotion() -> void:
 	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
@@ -5522,3 +5523,20 @@ func t_mixamo_clips() -> void:
 		usedv.m = usedv.m or rig.vault_mocap, 200,
 		func(): return stv.pressed and _f > 16 and player.state == PlayerController.State.GROUND)
 	check("Mixamo: el pasavallas usa su captura y supera el muro", usedv.m and "Speed Vault" in moves and player.global_position.z < -6.5, "%s z %.2f" % [moves, player.global_position.z])
+
+## Recorridos profesionales: el personaje real completa cada uno (todos los tramos, la meta, los
+## movimientos previstos y sin caídas) con la botonera de serie, mediante tests/course_bot.gd.
+func t_courses() -> void:
+	var built: Array = game.level_info.get("courses", [])
+	check("Recorridos construidos", built.size() == Courses.all().size(), "%d/%d" % [built.size(), Courses.all().size()])
+	var cl: Array = game.level_info.get("course_clashes", [])
+	check("Recorridos: ninguno choca con edificios, rocas, árboles ni agua (%d choques)" % cl.size(), cl.is_empty(), str(cl.slice(0, 6)))
+	# los recorridos se cronometran en juego libre (t_modes deja el modo challenge y la cámara parada)
+	game.start_mode("freerun")
+	game.camera.set_process(true)
+	await frames(5)
+	for c in Courses.all():
+		var bot := CourseBot.new(self)
+		var r: Dictionary = await bot.run_course(c.id)
+		check("Recorrido %s (%s) completo" % [c.id, c.name], r.finished and r.missing.is_empty() and not r.crash,
+			"meta=%s tramos=%d guion=%d/%d z=%.1f faltan=%s mov=%s" % [r.finished, r.gates, r.steps_done, r.steps, r.reached_z, r.missing, r.moves])

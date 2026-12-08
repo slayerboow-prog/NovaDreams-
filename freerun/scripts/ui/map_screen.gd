@@ -6,7 +6,7 @@ extends Control
 ## Se mueve arrastrando, se acerca con el pellizco, la rueda o los botones; tocando un distrito se
 ## abre su ficha y desde ella se viaja.
 
-const AREA := Rect2(-240.0, -590.0, 420.0, 860.0)    # x, z del mundo que abarca la foto
+const AREA := Rect2(-590.0, -330.0, 820.0, 640.0)    # x, z del mundo que abarca la foto (toda la isla)
 const TEX_H := 2048
 const PURPLE := Color("9b4dff")
 const PURPLE_L := Color("c79bff")
@@ -33,9 +33,10 @@ signal closed
 var game: Node
 var tex: Texture2D
 var zoom := 1.0
-var center := Vector2(0.0, -155.0)            # punto del mundo (x, z) en el centro de la pantalla
+var center := Vector2(-180.0, -30.0)           # punto del mundo (x, z) en el centro de la pantalla
 var badges: Array = []                          # [{key, pos: Vector2, name, sub, icon, col, desc, rect: Rect2}]
 var jumps: Array = []                           # [[pos: Vector2, altura]]
+var courses: Array = []                         # [[salida: Vector2, código, tipo, dirección: Vector2]]
 var selected := ""                              # clave del distrito con la ficha abierta
 var rendering := false
 var _touches := {}
@@ -103,6 +104,10 @@ func _build_badges() -> void:
 		var w: Vector3 = sp[d[0]][0]
 		badges.append({"key": d[0], "pos": Vector2(w.x, w.z), "name": d[1], "sub": d[2], "icon": d[3], "col": d[4],
 			"desc": d[5], "rect": Rect2()})
+	courses.clear()
+	for c in game.level_info.get("courses", []):
+		var st: Vector3 = c.start
+		courses.append([Vector2(st.x, st.z), String(c.id).to_upper(), String(c.kind), Vector2(c.dir.x, c.dir.z)])
 	jumps.clear()
 	var lp: Dictionary = game.level_info.get("launch_points", {})
 	for k in lp:
@@ -350,6 +355,8 @@ func _draw() -> void:
 		_draw_fallback()
 	_draw_vignette()
 	_draw_jumps()
+	_draw_courses()
+	_draw_landmarks()
 	_layout_badges()
 	for b in badges:
 		if b.key != selected:
@@ -405,6 +412,28 @@ func _draw_fallback() -> void:
 		draw_rect(Rect2(a, b - a).abs(), Color(0.86, 0.82, 0.72))
 
 ## Saltos al agua: rombo cian con la altura (la altura solo se lee de cerca)
+## Lugares emblemáticos de la isla: la rotonda de la corona y el faro.
+func _draw_landmarks() -> void:
+	var s := _s()
+	var cw = game.level_info.get("crown") if game else null
+	if cw is Vector3:
+		var p := w2s(Vector2(cw.x, cw.z))
+		ArenaStyle.halo(self, p, 22 * s, PURPLE, 0.5)
+		crown_icon(self, p, 13 * s, PURPLE_L)
+	var lh = game.level_info.get("lighthouse") if game else null
+	if lh is Vector3:
+		var q := w2s(Vector2(lh.x, lh.z))
+		draw_circle(q, 9 * s, Color(0.95, 0.95, 0.95))
+		draw_rect(Rect2(q + Vector2(-3, -6) * s, Vector2(6, 12) * s), Color(0.85, 0.15, 0.15))
+		draw_arc(q, 9 * s, 0, TAU, 20, INK, 1.6 * s, true)
+
+## Corona del juego (cinco puntas sobre un aro).
+static func crown_icon(ci: CanvasItem, c: Vector2, r: float, col: Color) -> void:
+	var pts := PackedVector2Array([c + Vector2(-1.0, 0.55) * r, c + Vector2(-1.0, -0.45) * r, c + Vector2(-0.5, 0.05) * r,
+		c + Vector2(0.0, -0.75) * r, c + Vector2(0.5, 0.05) * r, c + Vector2(1.0, -0.45) * r, c + Vector2(1.0, 0.55) * r])
+	ci.draw_colored_polygon(pts, col)
+	ci.draw_polyline(pts + PackedVector2Array([pts[0]]), Color.WHITE, maxf(1.0, r * 0.12), true)
+
 func _draw_jumps() -> void:
 	var s := _s()
 	var show_h := zoom >= 2.2
@@ -422,6 +451,29 @@ func _draw_jumps() -> void:
 			var tr := Rect2(p + Vector2(9 * s, -9 * s), Vector2(tw + 10 * s, 18 * s))
 			draw_rect(tr, Color(0, 0.05, 0.12, 0.8))
 			ArenaStyle.text(self, tr.position + Vector2(5 * s, 14 * s), txt, "head", int(14 * s), CYAN, HORIZONTAL_ALIGNMENT_LEFT, -1, false)
+
+## Salidas de los recorridos: banderín del color de su tipo con el código (U1, M2...) y una flecha
+## hacia donde se corre. Con zoom se lee el código.
+const COURSE_COL := {"urbano": Color(0.98, 0.72, 0.2), "vertical": Color(0.35, 0.85, 0.5), "mortales": Color(0.95, 0.35, 0.45),
+	"acro": Color(0.4, 0.75, 1.0), "mixto": Color(0.85, 0.55, 1.0)}
+func _draw_courses() -> void:
+	var s := _s()
+	for c in courses:
+		var p := w2s(c[0])
+		if p.x < -30 or p.y < -30 or p.x > size.x + 30 or p.y > size.y + 30:
+			continue
+		var col: Color = COURSE_COL.get(c[2], PURPLE_L)
+		var d: Vector2 = (c[3] as Vector2).normalized()
+		draw_line(p, p + d * 16 * s, Color(col, 0.9), 3.0 * s)
+		draw_colored_polygon(PackedVector2Array([p + d * 22 * s, p + d * 13 * s + d.orthogonal() * 5 * s, p + d * 13 * s - d.orthogonal() * 5 * s]), col)
+		draw_circle(p, 6.5 * s, Color(0.05, 0.02, 0.12, 0.95))
+		draw_circle(p, 4.5 * s, col)
+		if zoom >= 1.6:
+			var txt: String = c[1]
+			var tw := ArenaStyle.text_w(txt, "head", int(13 * s))
+			var tr := Rect2(p + Vector2(-tw * 0.5 - 4 * s, -24 * s), Vector2(tw + 8 * s, 16 * s))
+			draw_rect(tr, Color(0.05, 0.02, 0.12, 0.85))
+			ArenaStyle.text(self, tr.position + Vector2(4 * s, 13 * s), txt, "head", int(13 * s), col, HORIZONTAL_ALIGNMENT_LEFT, -1, false)
 
 ## Coloca los rótulos sin que se pisen ni tapen la interfaz: encima del punto, y si choca, debajo,
 ## a un lado o más lejos (de arriba abajo en pantalla).
@@ -570,7 +622,7 @@ func _crown(c: Vector2, r: float) -> void:
 
 func _draw_legend() -> void:
 	var s := _s()
-	var items := [["player", "Tu posición"], ["pin", "Distrito · toca para ver"], ["jump", "Salto al agua"], ["home", "Punto de encuentro"]]
+	var items := [["player", "Tu posición"], ["pin", "Distrito · toca para ver"], ["jump", "Salto al agua"], ["course", "Recorrido (salida)"], ["home", "Punto de encuentro"], ["crown", "Rotonda de la Corona"]]
 	var w := 238.0 * s
 	var r := Rect2(Vector2(size.x - w - 20 * s, 20 * s), Vector2(w, (52 + items.size() * 38) * s))
 	var pts := ArenaStyle.chamfer(r, 12 * s)
@@ -594,9 +646,15 @@ func _draw_legend() -> void:
 			"jump":
 				var d := 7.0 * s
 				draw_colored_polygon(PackedVector2Array([c + Vector2(0, -d), c + Vector2(d, 0), c + Vector2(0, d), c + Vector2(-d, 0)]), CYAN)
+			"course":
+				draw_circle(c, 6.5 * s, Color(0.05, 0.02, 0.12, 0.95))
+				draw_circle(c, 4.5 * s, COURSE_COL.urbano)
+				draw_line(c, c + Vector2(14, 0) * s, COURSE_COL.urbano, 3.0 * s)
 			"home":
 				draw_circle(c, 13 * s, PURPLE_D)
 				district_icon(self, "home", c, 18 * s, Color.WHITE)
+			"crown":
+				crown_icon(self, c, 11 * s, PURPLE_L)
 		ArenaStyle.text(self, c + Vector2(26 * s, 6 * s), String(items[i][1]), "cond", int(17 * s), Color(1, 1, 1, 0.92), HORIZONTAL_ALIGNMENT_LEFT, -1, false)
 
 func _draw_compass() -> void:

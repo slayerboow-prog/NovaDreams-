@@ -8,6 +8,12 @@ var out := "user://shots"
 var _script: Callable
 var _f := 0
 
+## Las capturas muestran los controles de serie del jugador (GIRO dentro de SALTO), aunque las
+## pruebas automáticas hayan dejado guardado el joystick morado aparte.
+func _init() -> void:
+	Settings.trick_controls = 5
+	Settings.giro_in_salto = true
+
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):

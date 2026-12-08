@@ -1,0 +1,301 @@
+class_name Courses
+extends RefCounted
+## RECORRIDOS DE PARKOUR Y ACROBACIAS. Cada recorrido se diseña pieza a pieza: posición, medidas,
+## movimiento previsto, alternativas y superficie de aterrizaje. Las distancias salen de las
+## capacidades reales del personaje (MoveTuning y PlayerController):
+##   · sprint 8 m/s (se alcanza en ~1,1 s, unos 8 m de carrera); salto corriendo a 6 m/s como
+##     mucho, ningún salto sube más de 1,6 m (gravedad real 9,81).
+##   · vault automático con SALTO entre 0,30 y 1,35 m: muro fino 0,9 m = speed vault · caja
+##     1 × 1,3 m = kong · barandilla 0,65 m en diagonal = lazy · muro largo 0,7 m = subida.
+##   · precisión: 3 m en llano; busca borde entre 1,5 y 3,75 m.
+##   · wall run desde 5 m/s, 1,15 s como mucho; colgarse llega a 2,12 m sobre los pies.
+## Cada recorrido lleva su prueba (tests/course_bot.gd): el personaje real lo completa con los
+## mismos controles que el jugador.
+##
+## Coordenadas locales de un recorrido: origen en la línea de salida, x a la derecha, se corre
+## hacia -z (de cara al recorrido), y sobre el suelo del recorrido. En el mundo:
+## mundo = ancla + giro(yaw) · local.
+
+const FLOOR_Y := 0.02                  # cara de arriba del pavimento del recorrido
+const KIND_NAMES := {"urbano": "Parkour urbano", "vertical": "Parkour vertical", "mortales": "Saltos mortales",
+	"acro": "Acrobacias avanzadas", "mixto": "Parkour + mortales"}
+const DIFF_NAMES := ["Fácil", "Normal", "Difícil"]
+
+static var _all: Array = []
+
+## Todos los recorridos (definiciones con las piezas en coordenadas locales).
+static func all() -> Array:
+	if _all.is_empty():
+		_all = [_u1_calle_estuco(), _m1_escalera_mortales()]
+		_all.append_array(CourseDesigns.all())
+	return _all
+
+static func by_id(id: String) -> Dictionary:
+	for c in all():
+		if c.id == id:
+			return c
+	return {}
+
+# ------------------------------------------------------------------ geometría
+
+static func basis_of(c: Dictionary) -> Basis:
+	return Basis(Vector3.UP, deg_to_rad(float(c.yaw)))
+
+static func to_world(c: Dictionary, local: Vector3) -> Vector3:
+	return c.anchor + basis_of(c) * local
+
+static func to_local(c: Dictionary, world: Vector3) -> Vector3:
+	return basis_of(c).inverse() * (world - c.anchor)
+
+static func dir_of(c: Dictionary) -> Vector3:
+	return basis_of(c) * Vector3.FORWARD
+
+## Rectángulo del mundo (x0, z0, x1, z1) que ocupa cada recorrido (el terreno se aplana ahí).
+static func footprints() -> Array:
+	var out: Array = []
+	for c in all():
+		var hw: float = c.width * 0.5
+		var ln := float(c.get("land", c.length))
+		var pts := [Vector3(-hw, 0, 4.0), Vector3(hw, 0, 4.0), Vector3(-hw, 0, -ln), Vector3(hw, 0, -ln)]
+		var mn := Vector2(INF, INF)
+		var mx := Vector2(-INF, -INF)
+		for p in pts:
+			var w := to_world(c, p)
+			mn = Vector2(minf(mn.x, w.x), minf(mn.y, w.z))
+			mx = Vector2(maxf(mx.x, w.x), maxf(mx.y, w.z))
+		out.append([mn.x, mn.y, mx.x, mx.y])
+	return out
+
+## Choques de la huella de cada recorrido (carril + 1 m de margen) con lo que ya hay en el mundo:
+## cualquier sólido que asome más de 25 cm sobre el suelo o agua que no sea del propio recorrido.
+## Devuelve ["id: AABB", ...]; vacío = el recorrido cabe limpio.
+static func clashes(solids: Array, water: Array, roads: Array = []) -> Array:
+	var out: Array = []
+	var fps := footprints()
+	var cs := all()
+	for k in cs.size():
+		var f: Array = fps[k]
+		var c: Dictionary = cs[k]
+		var box := AABB(Vector3(f[0] - 1.0, c.anchor.y + 0.25, f[1] - 1.0), Vector3(f[2] - f[0] + 2.0, 6.0, f[3] - f[1] + 2.0))
+		for s: AABB in solids:
+			if s.intersects(box) and s.end.y > c.anchor.y + 0.25:
+				out.append("%s: sólido %s" % [c.id, str(s)])
+		for w: AABB in water:
+			if c.get("water", false):
+				continue
+			if w.intersects(box.grow(0.0)) and w.end.y > c.anchor.y - 2.0:
+				out.append("%s: agua %s" % [c.id, str(w)])
+		# Calles: el eje de la calzada (media calzada: 4-6 m) a menos de 7 m del carril
+		for pts: PackedVector2Array in roads:
+			for q in pts:
+				var dx := maxf(maxf(f[0] - q.x, q.x - f[2]), 0.0)
+				var dz := maxf(maxf(f[1] - q.y, q.y - f[3]), 0.0)
+				if Vector2(dx, dz).length() < 7.0:
+					out.append("%s: calle en %s" % [c.id, str(q)])
+					break
+		# Otros recorridos
+		for k2 in range(k + 1, cs.size()):
+			var g: Array = fps[k2]
+			if Rect2(f[0], f[1], f[2] - f[0], f[3] - f[1]).intersects(Rect2(g[0], g[1], g[2] - g[0], g[3] - g[1])):
+				out.append("%s: se solapa con %s" % [c.id, cs[k2].id])
+	return out
+
+# ------------------------------------------------------------------ piezas
+
+## Pieza: caja de `size` con la base en `base` (centro de la cara de abajo, coordenadas locales).
+static func _p(id: String, base: Vector3, size: Vector3, mat: String, move: String, land: String, alt: String, yaw := 0.0, kind := "box") -> Dictionary:
+	return {"id": id, "k": kind, "base": base, "size": size, "mat": mat, "yaw": yaw, "move": move, "land": land, "alt": alt}
+
+## Bloque por límites locales (x0..x1, z0..z1, altura h desde y0).
+static func _blk(id: String, x0: float, z0: float, x1: float, z1: float, h: float, mat: String, move: String, land: String, alt: String, y0 := 0.0) -> Dictionary:
+	return _p(id, Vector3((x0 + x1) * 0.5, y0, (z0 + z1) * 0.5), Vector3(absf(x1 - x0), h, absf(z1 - z0)), mat, move, land, alt)
+
+## Escalera (peldaños + rampa física) desde z0 hasta z1 subiendo de y0 a y1.
+static func _stairs(id: String, x: float, z0: float, z1: float, y0: float, y1: float, w: float, mat: String) -> Dictionary:
+	var p := _p(id, Vector3(x, y0, z0), Vector3(w, y1 - y0, absf(z1 - z0)), mat, "Subir corriendo", "escalones", "", 0.0, "stairs")
+	return p
+
+## Colchonetas de recepción, a ras del suelo (4 cm: no frenan la carrera al salir de ellas).
+static func _mats(id: String, x0: float, z0: float, x1: float, z1: float, mat := "mat_blue") -> Dictionary:
+	var p := _blk(id, x0, z0, x1, z1, 0.04, mat, "Recepción", "colchoneta", "")
+	p.k = "mat"
+	return p
+
+## Foso de espuma: recepción muy blanda (cualquier caída).
+static func _foam(id: String, x0: float, z0: float, x1: float, z1: float) -> Dictionary:
+	var p := _blk(id, x0, z0, x1, z1, 0.04, "mat_red", "Recepción libre", "foso de espuma (recepción blanda)", "")
+	p.k = "foam"
+	return p
+
+# ------------------------------------------------------------------ recorridos
+
+## U1 · CALLE DEL ESTUCO (urbano, normal). La secuencia del diseño: carrerilla, speed vault, kong,
+## lazy por una barandilla en diagonal, subida a una plataforma, wall run con salto de pared,
+## dos muros seguidos, escalones hasta la terraza y precisión final entre dos plataformas.
+static func _u1_calle_estuco() -> Dictionary:
+	var c := {"id": "u1", "name": "Calle del Estuco", "kind": "urbano", "diff": 1, "env": "Calle urbana",
+		"anchor": Vector3(-240.0, 0.0, 252.0), "yaw": 0.0, "length": 110.0, "width": 10.0, "floor": "sidewalk",
+		"desc": "Fluidez en la calle: dos vaults, lazy, subida, wall run y precisión sin dejar de correr."}
+	c.pieces = [
+		_p("1 · Muro bajo", Vector3(0, 0, -16.0), Vector3(3.5, 0.9, 0.35), "stucco_w", "Speed Vault",
+			"calle (pavimento)", "Kash o salto directo; por los lados se rodea"),
+		_p("2 · Jardinera", Vector3(0, 0, -25.0), Vector3(3.0, 1.0, 1.3), "concrete", "Kong Vault",
+			"calle", "Dive kong saltando desde más lejos; subirse y saltar"),
+		_p("3 · Barandilla en diagonal", Vector3(0, 0, -33.5), Vector3(4.2, 0.65, 0.15), "steel", "Lazy Vault",
+			"calle", "Speed vault de frente; precisión sobre la barra", 35.0),
+		_blk("4 · Plataforma", -2.0, -39.0, 1.0, -47.0, 0.7, "brutal_w", "Subida (step up)",
+			"plataforma 3 × 8 m", "Kong up; precisión desde la barandilla"),
+		_blk("5 · Pared de wall run", 1.3, -44.5, 1.9, -58.5, 4.0, "brick", "Wall Run + Wall Jump",
+			"calle, a la izquierda de la pared", "Tic-tac; seguir corriendo por la plataforma y saltar"),
+		_p("6a · Muro", Vector3(-0.75, 0, -69.0), Vector3(4.5, 0.8, 0.35), "concrete", "Speed Vault",
+			"calle", "Step vault o kash"),
+		_p("6b · Muro", Vector3(-0.75, 0, -74.5), Vector3(4.5, 0.8, 0.35), "concrete", "Speed Vault",
+			"calle", "Dash vault o salto directo"),
+		_blk("7a · Escalón", -1.5, -82.0, 1.5, -84.0, 0.6, "concrete_d", "Subida", "escalón 0,6 m", "Salto directo al 2.º"),
+		_blk("7b · Escalón", -1.5, -84.0, 1.5, -86.0, 1.2, "concrete_d", "Subida", "escalón 1,2 m", "Kong up desde el suelo"),
+		_blk("7c · Terraza", -1.5, -86.0, 1.5, -96.0, 1.8, "brutal", "Subida", "terraza 3 × 10 m a 1,8 m", "Escalada lateral (borde a 1,8 m)"),
+		_blk("8 · Plataforma de precisión", -0.8, -98.6, 0.8, -101.0, 1.8, "brutal_w", "Precision Jump (2,6 m)",
+			"plataforma 1,6 × 2,4 m", "Salto largo en carrera (también cae dentro); bajar con mortal o rodando"),
+	]
+	# Guion del bot (y del diseño): [z local donde actuar, acción, carril x]
+	c.bot = [[-14.5, "jump", 0.0], [-23.6, "jump", 0.0], [-32.2, "jump", 0.0], [-37.9, "jump", 0.0],
+		[-45.6, "wallrun", 0.2], [0.0, "walljump", 0.0], [-67.6, "jump", -0.5], [-73.1, "jump", -0.5],
+		[-81.2, "jump", 0.0], [-83.6, "jump", 0.0], [-85.6, "jump", 0.0], [-92.0, "walk", 0.0], [-95.6, "precision", 0.0]]
+	c.expect = ["Speed Vault", "Kong Vault", "Lazy Vault", "Wall Run", "Precision Jump"]
+	c.gates = [-20.0, -40.0, -62.0, -90.0]
+	return c
+
+## M1 · ESCALERA DE MORTALES (mortales, normal). Plataformas cada vez más altas con recepción en
+## colchonetas: mortal adelante (1 m), mortal atrás en carrera (1,2 m), mortal lateral (0,8 m),
+## doble mortal desde 3 m y combinación libre desde 4 m al foso de espuma.
+static func _m1_escalera_mortales() -> Dictionary:
+	var c := {"id": "m1", "name": "Escalera de Mortales", "kind": "mortales", "diff": 1, "env": "Zona deportiva",
+		"anchor": Vector3(-213.5, 0.0, 250.0), "yaw": 0.0, "length": 133.0, "width": 9.0, "floor": "rubber",
+		"desc": "Cinco saltos con el aire justo para cada mortal: adelante, atrás, lateral, doble y libre."}
+	c.pieces = [
+		_stairs("Subida 1", 0.0, -7.0, -10.0, 0.0, 1.0, 4.0, "concrete"),
+		_blk("1 · Plataforma 1 m", -2.0, -10.0, 2.0, -16.0, 1.0, "concrete", "Frontflip (salto en carrera)",
+			"colchonetas a 3-11 m del borde", "Mortal lateral o backflip parado"),
+		_mats("Colchonetas 1", -3.0, -18.5, 3.0, -27.5),
+		_stairs("Subida 2", 0.0, -29.0, -32.0, 0.0, 1.2, 4.0, "concrete"),
+		_blk("2 · Plataforma 1,2 m", -2.0, -32.0, 2.0, -38.0, 1.2, "concrete", "Gainer (mortal atrás en carrera)",
+			"colchonetas a 2-10 m del borde", "Backflip parado en la plataforma (6 m de fondo)"),
+		_mats("Colchonetas 2", -3.0, -40.0, 3.0, -49.0),
+		_blk("3 · Bloque 0,8 m", -1.5, -56.0, 1.5, -60.0, 0.8, "brutal_w", "Sideflip",
+			"colchonetas laterales y al frente", "Aerial o mortal adelante"),
+		_mats("Colchonetas 3", -3.5, -61.5, 3.5, -70.0),
+		_stairs("Subida 4", 0.0, -71.0, -79.0, 0.0, 4.0, 3.5, "concrete"),
+		_blk("4 · Torre 4 m", -2.0, -79.0, 2.0, -82.0, 4.0, "brutal", "Double Front (doble mortal adelante)",
+			"colchonetas grandes 7 × 14 m", "Mortal con tirabuzón (Full) o simple con caída larga y rodada"),
+		_mats("Colchonetas 4", -3.5, -84.0, 3.5, -98.0),
+		_stairs("Subida 5", 0.0, -100.0, -110.0, 0.0, 5.0, 3.5, "concrete"),
+		_blk("5 · Torre 5 m", -2.0, -110.0, 2.0, -113.0, 5.0, "brutal", "Combinación libre (doble con tirabuzón, cork...)",
+			"foso de espuma 8 × 14 m", "Triple mortal en el foso; caída con rodada"),
+		_foam("Foso de espuma", -4.0, -115.0, 4.0, -129.0),
+	]
+	c.bot = [[-15.2, "flip_front", 0.0], [-36.9, "flip_back", 0.0], [-55.0, "jump", 0.0], [-59.2, "flip_side", 0.0],
+		[-81.2, "double_front", 0.0], [-112.2, "double_back", 0.0]]
+	c.expect = ["Frontflip|Webster", "Backflip|Gainer|Kong Gainer", "Sideflip", "Double"]
+	c.gates = [-29.0, -52.0, -71.0, -100.0]
+	return c
+
+# ------------------------------------------------------------------ construcción
+
+## Construye todos los recorridos en el kit del mundo y devuelve los datos para el juego.
+func build(wb: WorldBuilder) -> Array:
+	var out: Array = []
+	for c in all():
+		out.append(_build_one(wb, c))
+	return out
+
+func _build_one(wb: WorldBuilder, c: Dictionary) -> Dictionary:
+	var kit: WorldKit = wb.kit
+	var yaw: float = c.yaw
+	var hw: float = c.width * 0.5
+	var L: float = c.length
+	var LL := float(c.get("land", L))
+	# Pavimento del recorrido (con bordillo); en los de costa, solo la parte en tierra
+	var mid := to_world(c, Vector3(0, -0.25 + FLOOR_Y * 0.5, (4.0 - LL) * 0.5))
+	kit.box(mid, Vector3(c.width, 0.5 + FLOOR_Y, LL + 4.0), c.floor, yaw)
+	for sd in [-1.0, 1.0]:
+		kit.box(to_world(c, Vector3(sd * (hw + 0.15), 0.06, (4.0 - LL) * 0.5)), Vector3(0.3, 0.12, LL + 4.0), "concrete_d", yaw, false)
+	# Arcos de salida y meta (postes fuera del carril, travesaño alto)
+	_gate(kit, c, 0.0, "purple")
+	_gate(kit, c, -L + 2.0, "neon_violet")
+	# Marcas de tramo (franjas en el suelo, sin colisión)
+	for gz in c.gates:
+		kit.box(to_world(c, Vector3(0, FLOOR_Y + 0.01, gz)), Vector3(c.width - 0.6, 0.02, 0.3), "purple", yaw, false)
+	var base_y := FLOOR_Y
+	for p in c.pieces:
+		var size: Vector3 = p.size
+		var b: Vector3 = p.base
+		match p.k:
+			"stairs":
+				var start := to_world(c, Vector3(b.x, base_y + b.y, b.z))
+				kit.stairs(start, basis_of(c) * Vector3.FORWARD, size.z, size.y, size.x, p.mat)
+			_:
+				var center := to_world(c, Vector3(b.x, base_y + b.y + size.y * 0.5, b.z))
+				kit.box(center, size, p.mat, yaw + float(p.yaw))
+				# Borde marcado en lo alto de las plataformas (lectura del salto)
+				if p.k == "box" and size.y >= 0.6 and size.z >= 1.5:
+					var edge := to_world(c, Vector3(b.x, base_y + b.y + size.y + 0.01, b.z - size.z * 0.5 + 0.15))
+					kit.box(edge, Vector3(size.x, 0.02, 0.3), "purple", yaw, false)
+				if p.k == "foam":
+					wb.info.foam.append(_rot_aabb(c, Vector3(b.x, base_y + b.y, b.z), size))
+	var gates_w: Array = []
+	for gz in c.gates:
+		gates_w.append(to_world(c, Vector3(0, base_y, gz)))
+	return {"id": c.id, "name": c.name, "kind": c.kind, "diff": c.diff, "start": to_world(c, Vector3(0, base_y, 0)),
+		"dir": dir_of(c), "yaw": yaw, "width": c.width, "length": L, "gates": gates_w,
+		"finish": to_world(c, Vector3(0, base_y, -L + 2.0)), "anchor": c.anchor}
+
+func _rot_aabb(c: Dictionary, b: Vector3, size: Vector3) -> AABB:
+	var a := AABB(to_world(c, b + Vector3(-size.x * 0.5, 0, -size.z * 0.5)), Vector3.ZERO)
+	for corner in [Vector3(size.x * 0.5, size.y, -size.z * 0.5), Vector3(-size.x * 0.5, size.y, size.z * 0.5), Vector3(size.x * 0.5, size.y, size.z * 0.5)]:
+		a = a.expand(to_world(c, b + corner))
+	a.position.y -= 1.0
+	a.size.y += 3.0
+	return a
+
+func _gate(kit: WorldKit, c: Dictionary, z: float, accent: String) -> void:
+	var hw: float = c.width * 0.5 + 0.6
+	for sd in [-1.0, 1.0]:
+		kit.box(to_world(c, Vector3(sd * hw, 1.9, z)), Vector3(0.3, 3.8, 0.3), "steel", c.yaw)
+	kit.box(to_world(c, Vector3(0, 3.9, z)), Vector3(hw * 2.0 + 0.3, 0.3, 0.3), "steel", c.yaw, false)
+	kit.box(to_world(c, Vector3(0, 3.62, z)), Vector3(hw * 2.0 - 0.4, 0.18, 0.06), accent, c.yaw, false)
+
+# ------------------------------------------------------------------ ficha técnica
+
+## Ficha técnica de un recorrido (Markdown): cada pieza con su posición en el mundo, medidas,
+## distancias al anterior y al siguiente, movimiento previsto, aterrizaje y alternativas.
+static func sheet(c: Dictionary) -> String:
+	var s := "## %s · %s · %s\n\n" % [c.name, KIND_NAMES[c.kind], DIFF_NAMES[c.diff]]
+	s += "%s\n\nEntorno: %s · Salida en (%.1f, %.1f) mirando a %s · Longitud %d m · Ancho %d m\n\n" % [c.desc, c.env,
+		c.anchor.x, c.anchor.z, _heading(dir_of(c)), int(c.length), int(c.width)]
+	s += "| Pieza | Posición (x, y, z) | Ancho × alto × fondo | Desde la anterior | Hasta la siguiente | Movimiento | Aterrizaje | Alternativas |\n"
+	s += "|---|---|---|---|---|---|---|---|\n"
+	var ps: Array = c.pieces.filter(func(q): return String(q.id) != "")
+	for i in ps.size():
+		var p: Dictionary = ps[i]
+		var w := to_world(c, p.base + Vector3(0, FLOOR_Y, 0))
+		var prev := "salida %.1f m" % absf(_near_z(p)) if i == 0 else "%.1f m" % _gap(ps[i - 1], p)
+		var nxt := "meta %.1f m" % absf(-float(c.length) + 2.0 - _far_z(p)) if i == ps.size() - 1 else "%.1f m" % _gap(p, ps[i + 1])
+		s += "| %s | (%.1f, %.2f, %.1f) | %.2f × %.2f × %.2f | %s | %s | %s | %s | %s |\n" % [p.id, w.x, w.y, w.z,
+			p.size.x, p.size.y, p.size.z, prev, nxt, p.move, p.land, p.alt]
+	s += "\nColisión: cajas exactas (BoxShape3D) en todas las piezas; escaleras con rampa física.\n"
+	s += "Espacio libre: carril de %d m de ancho sin elementos fuera de las piezas; arcos de salida y meta fuera del carril.\n\n" % int(c.width)
+	return s
+
+static func _near_z(p: Dictionary) -> float:
+	return float(p.base.z) + float(p.size.z) * 0.5 if p.k != "stairs" else float(p.base.z)
+
+static func _far_z(p: Dictionary) -> float:
+	return float(p.base.z) - float(p.size.z) * 0.5 if p.k != "stairs" else float(p.base.z) - float(p.size.z)
+
+static func _gap(a: Dictionary, b: Dictionary) -> float:
+	return maxf(_far_z(a) - _near_z(b), 0.0)
+
+static func _heading(d: Vector3) -> String:
+	var a := rad_to_deg(atan2(d.x, -d.z))
+	var names := ["norte", "noreste", "este", "sureste", "sur", "suroeste", "oeste", "noroeste"]
+	return names[int(round(fposmod(a, 360.0) / 45.0)) % 8]
