@@ -894,7 +894,7 @@ func _on_touch(e: InputEventScreenTouch) -> void:
 			if not f.get("turned", false):
 				ring_turn(1)                      # tocar CAMBIAR = siguiente página
 		elif f.role == "jump" and salto_pages_enabled() and f.get("dive_hold", false):
-			pass                                  # ya salió el DIVE al mantenerlo: soltar no salta
+			_salto_execute(f.dive_res, f)         # mantenido y soltado: sale el DIVE (no un salto)
 		elif f.role == "jump" and salto_pages_enabled():
 			# Sin gestos: tocar (o arrastrar) SALTO es siempre un salto
 			_salto_execute({"id": "tap", "kind": "tap", "ok": true}, f)
@@ -1323,12 +1323,13 @@ func _gesture_rest_checks() -> void:
 			continue
 		if fd.role == "jump" and salto_pages_enabled() and not air_mode and not fd.get("committed", false) \
 				and _time - float(fd.time) >= DIVE_HOLD and (fd.pos as Vector2).distance_to(fd.start) < _jump_radius() * 0.35:
-			# SALTO mantenido (sin dibujar): DIVE hacia delante y arriba; al soltar ya no salta
+			# SALTO mantenido (sin dibujar): el DIVE queda preparado y sale AL SOLTAR el botón
 			fd["committed"] = true
 			fd["dive_hold"] = true
 			var dres := GestureRecognizer._result("dive", "pattern", 1.0, {"side": 1, "loops": 1, "twist": 1}, _salto_opts())
 			dres.name = "DIVE"
-			_salto_execute(dres, fd)
+			fd["dive_res"] = dres
+			_flash["jump"] = 0.4
 			continue
 		if fd.role != "jump" or fd.get("committed", false) or not fd.has("path"):
 			continue
