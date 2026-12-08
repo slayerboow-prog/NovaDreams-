@@ -250,6 +250,14 @@ func sync(grip := 0.0) -> void:
 				var tb := skeleton.find_bone("thumb_0%d_%s" % [k, sd])
 				if tb >= 0:
 					_finger_bones.append([tb, skeleton.get_bone_rest(tb).basis.get_rotation_quaternion(), 0.6])
+	# Manos y pies no los mueve ninguna articulación del BodyRig: su giro sobre el antebrazo / la
+	# pierna vuelve cada fotograma al de reposo. Sin esto, la muñeca doblada de un apoyo (kong,
+	# vault, palm) o del agarre se quedaba así para siempre (mano girada con la palma hacia fuera).
+	for bn in COMPENSATE:
+		var hb := skeleton.find_bone(bn)
+		if hb >= 0:
+			skeleton.set_bone_pose_rotation(hb, skeleton.get_bone_rest(hb).basis.get_rotation_quaternion())
+			skeleton.set_bone_pose_scale(hb, skeleton.get_bone_rest(hb).basis.get_scale())
 	var g := clampf(grip, 0.0, 1.0) * 0.72 + 0.28        # en reposo, dedos algo curvados (mano relajada)
 	for fb in _finger_bones:
 		skeleton.set_bone_pose_rotation(fb[0], (fb[1] as Quaternion) * Quaternion(Vector3.RIGHT, FINGER_SIGN * float(fb[2]) * g))

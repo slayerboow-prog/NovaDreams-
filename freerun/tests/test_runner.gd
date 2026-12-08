@@ -120,6 +120,7 @@ func _run_all() -> void:
 	await t_salto_giro_sticks()
 	await t_gesture_patterns()
 	await t_human_model()
+	await t_wrist_reset()
 	await t_air_control()
 	await t_one_foot_replay_cameras()
 	await t_twist_layout_tuck()
@@ -2268,6 +2269,29 @@ func t_air_control() -> void:
 		check("Mortal atrás %s (%.2f m adelante, %.2f m lateral)" % [cc[0], fwd, lat], ok and landings[-1].quality in ["perfect", "clean"], "%s %s" % [moves, landings.map(func(l): return l.quality)])
 
 ## Atleta realista: el modelo carga y sus huesos siguen a las articulaciones (mismas animaciones).
+## La muñeca doblada por un apoyo (kong, vault, palm) vuelve recta cuando el apoyo termina
+func t_wrist_reset() -> void:
+	var rig: BodyRig = game.rig
+	if rig.human == null:
+		return
+	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
+	await run(func(i, f): pass, 20)
+	var sk := rig.human.skeleton
+	var bend := func(sd: String) -> float:
+		var la := sk.get_bone_global_pose(sk.find_bone("lowerarm_" + sd))
+		var ha := sk.get_bone_global_pose(sk.find_bone("hand_" + sd))
+		var hd: Vector3 = (sk.get_bone_global_pose(sk.find_bone("middle_01_" + sd)).origin - ha.origin).normalized()
+		return rad_to_deg((ha.origin - la.origin).normalized().angle_to(hd))
+	var b0: float = bend.call("l")
+	# Un fotograma de apoyo con la muñeca muy doblada (como en un kong)
+	(rig.wrists["l"] as Node3D).basis = Basis(Vector3.RIGHT, 1.3)
+	rig.human.sync()
+	var b1: float = bend.call("l")
+	await run(func(i, f): pass, 10)
+	var b2: float = bend.call("l")
+	check("Muñecas: tras un apoyo la mano vuelve recta (reposo %.0f°, apoyo %.0f°, después %.0f°)" % [b0, b1, b2],
+		b1 > b0 + 25.0 and absf(b2 - b0) < 4.0, "")
+
 func t_human_model() -> void:
 	var rig: BodyRig = game.rig
 	check("Atleta realista cargado (malla con esqueleto)", rig.human != null and rig.human.skeleton != null and rig.human.skeleton.get_bone_count() > 40, "")
@@ -4768,6 +4792,9 @@ func t_bar_hang_swing() -> void:
 
 ## Peatones: aparecen alrededor, pisan suelo libre (nunca dentro de un muro) y se apartan
 func t_crowd() -> void:
+	if not game.PEDESTRIANS:
+		check("Peatones: quitados del juego (no hay ningún NPC en el mundo)", game.crowd == null and game.find_child("Crowd", true, false) == null, "")
+		return
 	var cr: Crowd = game.crowd
 	await place(Vector3(-20, 0.1, -10), Vector3.FORWARD)
 	cr.visible = true
