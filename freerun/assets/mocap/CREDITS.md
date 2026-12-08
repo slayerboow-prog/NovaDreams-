@@ -38,3 +38,8 @@ horizontal de la patada 360 en estilo capturado.
 Capture Database (http://mocap.cs.cmu.edu). The data used in this project was obtained from mocap.cs.cmu.edu.
 The database was created with funding from NSF EIA-0196217. Uso libre, también en productos comerciales.
 Generados con `tools/mocap/make_jumps.py`.
+
+`cmu_cartwheel.json` (rueda lateral; sujeto 90, toma 02): CMU Graphics Lab Motion Capture Database
+(http://mocap.cs.cmu.edu). The data used in this project was obtained from mocap.cs.cmu.edu. The database was
+created with funding from NSF EIA-0196217. Uso libre, también en productos comerciales. Generado con
+`tools/mocap/make_cartwheel.py` (cada fotograma lleva el ángulo real del cuerpo en la rueda).

@@ -119,6 +119,7 @@ func _run_all() -> void:
 	await t_new_controls()
 	await t_wheel_twist()
 	await t_sideflip_air()
+	await t_cartwheel_mocap()
 	await t_wheel_no_twist()
 	await t_touch_layout()
 	await t_ring_buttons()
@@ -6215,3 +6216,29 @@ func t_neon_props() -> void:
 		i.jump_pressed = f == 25
 		st.wr = st.wr or player.state == PlayerController.State.WALLRUN, 150)
 	check("Neon: corriendo junto a una pared marcada sale el wall run", st.wr, str(moves))
+
+## Rueda de captura real (CMU 90_02): carga, va sincronizada con el ángulo del cuerpo y en la
+## inversión apoya las manos en el suelo con los pies arriba, hacia los dos lados.
+func t_cartwheel_mocap() -> void:
+	var rig = game.rig
+	check("Rueda: captura real cargada", rig.cartwheel_clip != null and rig.cartwheel_clip.frame_count() > 50, "")
+	if rig.cartwheel_clip == null:
+		return
+	for side in [1, -1]:
+		await place(Vector3(0, 0.1, 2), Vector3.FORWARD)
+		for i in 10: await get_tree().physics_frame
+		moves.clear()
+		player._start_skill("cartwheel", side)
+		var st := {"hand": 9.0, "foot": -9.0, "lat": 0.0}
+		var p0 := player.global_position
+		for f in 80:
+			await get_tree().physics_frame
+			if player.state == PlayerController.State.SKILL and absf(absf(float(player.skill_sample().roll)) - PI) < 0.5:
+				var sk: Skeleton3D = rig.human.skeleton
+				var bp := func(n: String) -> Vector3: return sk.global_transform * sk.get_bone_global_pose(sk.find_bone(n)).origin
+				var g := player.global_position.y - 0.1
+				st.hand = minf(st.hand, minf(bp.call("hand_l").y, bp.call("hand_r").y) - g)
+				st.foot = maxf(st.foot, maxf(bp.call("foot_l").y, bp.call("foot_r").y) - g)
+		st.lat = (player.global_position - p0).dot(player.facing.cross(Vector3.UP).normalized()) * float(side)
+		check("Rueda %s: en la inversión manos al suelo (%.2f m) y pies arriba (%.2f m)" % ["derecha" if side > 0 else "izquierda", st.hand, st.foot],
+			st.hand < 0.35 and st.foot > 1.3 and "Cartwheel" in moves, str(moves))

@@ -100,3 +100,20 @@ func flight_frame(progress: float) -> float:
 			hi = mid
 	var span := pitch[hi] - pitch[lo]
 	return float(lo) + (0.0 if span <= 1e-5 else clampf((target - pitch[lo]) / span, 0.0, 1.0))
+
+## Fotograma (de toda la captura) en el que el giro acumulado llega a `a` (radianes).
+func frame_at_pitch(a: float) -> float:
+	var lo := 0
+	var hi := pitch.size() - 1
+	if a <= pitch[lo]:
+		return 0.0
+	if a >= pitch[hi]:
+		return float(hi)
+	while hi - lo > 1:
+		var mid := (lo + hi) / 2
+		if pitch[mid] <= a:
+			lo = mid
+		else:
+			hi = mid
+	var span := pitch[hi] - pitch[lo]
+	return float(lo) + (0.0 if span <= 1e-5 else clampf((a - pitch[lo]) / span, 0.0, 1.0))

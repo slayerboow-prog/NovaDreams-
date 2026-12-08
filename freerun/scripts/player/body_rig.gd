@@ -105,6 +105,9 @@ const MOCAP_SLIDE := "res://assets/mocap/ual_slide.json"   # slide (Quaternius U
 var slide_tilt := 0.5                       # escala del giro de la pelvis de la captura
 var slide_drop_max := 0.85               # sentado en el suelo, tronco ~45° atrás
 var slide_clip: MocapClip
+var cartwheel_clip: MocapClip            # rueda real (CMU 90_02)
+const CARTWHEEL_SIDE := 1.0              # lado hacia el que gira la captura (dir.roll)
+var cartwheel_w := 0.55                  # peso de la captura sobre la pose propia de la rueda
 var climb_clip: MocapClip
 var run_jump_clip: MocapClip
 const MOCAP_PREP := 30.0                  # fotogramas de la captura que dura la flexión antes de despegar
@@ -137,6 +140,7 @@ func setup(p: PlayerController) -> void:
 	_rj_rng.randomize()
 	climb_clip = MocapClip.load_clip(MOCAP_CLIMB)
 	slide_clip = MocapClip.load_clip(MOCAP_SLIDE)
+	cartwheel_clip = MocapClip.load_clip("res://assets/mocap/cmu_cartwheel.json")
 	speed_vault_clip = MocapClip.load_clip("res://assets/mocap/mixamo_speed_vault.json")
 	butterfly_clip = MocapClip.load_clip("res://assets/mocap/mixamo_butterfly.json")
 	bar_swing_clip = MocapClip.load_clip(PlayerController.BAR_SWING_CLIP)
@@ -638,6 +642,9 @@ func _process(dt: float) -> void:
 			smp = player.skill_sample()
 			if not smp.is_empty():
 				_apply(target, smp.pose, 1.0)
+				if player.skill.get("id", "") == "cartwheel" and cartwheel_clip:
+					# Rueda de captura real: brazos y piernas siguen el ángulo del cuerpo en la rueda
+					_apply(target, cartwheel_pose(absf(float(smp.roll)), int(player.skill.get("side", 1))), cartwheel_w)
 				tilt = smp.basis
 				drop = COM_HEIGHT - float(smp.com)
 				last_phase = String(smp.phase)
@@ -1934,6 +1941,24 @@ func _apply(p: Dictionary, vals: Dictionary, w: float) -> void:
 	w = minf(w, 1.0)
 	for k in vals.keys():
 		p[k] = (p[k] as Vector3).lerp(vals[k], w)
+
+## Pose de la rueda capturada para un ángulo del cuerpo (0..2π) y un lado (dir.roll / side).
+func cartwheel_pose(angle: float, side: int) -> Dictionary:
+	var mp := cartwheel_clip.pose_at(cartwheel_clip.frame_at_pitch(angle))
+	return mirror_pose(mp) if float(side) * CARTWHEEL_SIDE < 0.0 else mp
+
+## Pose en espejo (izquierda <-> derecha): se cambian los lados y se invierten los giros en Y y Z.
+static func mirror_pose(mp: Dictionary) -> Dictionary:
+	var out := {}
+	for k in mp.keys():
+		var v: Vector3 = mp[k]
+		var key := String(k)
+		if key.ends_with("_l"):
+			key = key.left(-2) + "_r"
+		elif key.ends_with("_r"):
+			key = key.left(-2) + "_l"
+		out[key] = Vector3(v.x, -v.y, -v.z)
+	return out
 
 ## Mezcla una pose de captura (rotaciones Euler) con peso w; ignora articulaciones que no existan.
 func _apply_clip(p: Dictionary, mp: Dictionary, w: float) -> void:
