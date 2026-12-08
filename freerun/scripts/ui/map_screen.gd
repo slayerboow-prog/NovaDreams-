@@ -1,26 +1,31 @@
 class_name MapScreen
 extends Control
 ## Mapa del mundo: vista aérea REAL del mundo (se fotografía una vez desde arriba con una cámara
-## ortográfica), los distritos con su icono y rótulo, tu posición y la brújula. Se mueve
-## arrastrando, se acerca con el pellizco, la rueda o los botones, y tocando un distrito se viaja a él.
+## ortográfica), los distritos con su icono y
+## rótulo, los saltos al agua, tu posición y hacia dónde miras, la escala y la brújula.
+## Se mueve arrastrando, se acerca con el pellizco, la rueda o los botones; tocando un distrito se
+## abre su ficha y desde ella se viaja.
 
 const AREA := Rect2(-200.0, -540.0, 400.0, 770.0)    # x, z del mundo que abarca la foto
 const TEX_H := 2048
 const PURPLE := Color("9b4dff")
+const PURPLE_L := Color("c79bff")
 const PURPLE_D := Color("5a1fb8")
+const INK := Color(0.035, 0.025, 0.09, 0.9)
+const CYAN := Color("38e1ff")
 const ZOOM_MIN := 1.0
 const ZOOM_MAX := 6.0
 
-## Distritos: clave de aparición, nombre, subtítulo, icono, color
+## Distritos: clave de aparición, nombre, subtítulo, icono, color, descripción
 const DISTRICTS := [
-	["freerun", "URBAN CITY", "Ciudad Principal", "city", Color(0.85, 0.9, 1.0)],
-	["origins", "ORIGINS", "El Origen", "mountain", Color(0.95, 0.85, 0.66)],
-	["neon", "NEON DISTRICT", "Distrito Futurista", "gate", Color(1.0, 0.4, 0.85)],
-	["skyline", "SKYLINE", "Rascacielos", "skyline", Color(1.0, 0.78, 0.45)],
-	["academy", "FREERUNNING ACADEMY", "Centro de Entrenamiento", "runner", Color(0.72, 0.55, 1.0)],
-	["beach", "MEDITERRANEAN COAST", "Costa y Playa", "palm", Color(0.45, 0.88, 1.0)],
-	["punta", "LA PUNTA", "Acantilado", "cliff", Color(0.45, 0.88, 1.0)],
-	["meeting", "PUNTO DE ENCUENTRO", "Refugio", "home", Color(1.0, 0.85, 0.55)],
+	["freerun", "URBAN CITY", "Ciudad Principal", "city", Color(0.85, 0.9, 1.0), "Plazas, escaleras, bancos y azoteas del centro"],
+	["origins", "ORIGINS", "El Origen", "mountain", Color(0.95, 0.85, 0.66), "Hormigón y precisión: muros, pilares y anfiteatro"],
+	["neon", "NEON DISTRICT", "Distrito Futurista", "gate", Color(1.0, 0.45, 0.88), "Azoteas de noche entre rótulos de neón y pasarelas"],
+	["skyline", "SKYLINE", "Rascacielos", "skyline", Color(1.0, 0.78, 0.45), "Rascacielos, helipuerto y la cima de la torre (48 m)"],
+	["academy", "FREERUNNING ACADEMY", "Centro de Entrenamiento", "runner", Color(0.75, 0.6, 1.0), "Camas elásticas, foso de espuma, barras y circuito"],
+	["beach", "MEDITERRANEAN COAST", "Costa y Playa", "palm", Color(0.45, 0.88, 1.0), "Playa, paseo marítimo y saltos al mar"],
+	["punta", "LA PUNTA", "Acantilado", "cliff", Color(0.45, 0.88, 1.0), "Acantilado con salientes de salto de 3 a 30 m"],
+	["meeting", "PUNTO DE ENCUENTRO", "Refugio", "home", Color(1.0, 0.85, 0.55), "Plaza con fuente para quedar con otros jugadores"],
 ]
 
 signal closed
@@ -29,15 +34,16 @@ var game: Node
 var tex: Texture2D
 var zoom := 1.0
 var center := Vector2(0.0, -155.0)            # punto del mundo (x, z) en el centro de la pantalla
-var badges: Array = []                          # [{key, pos: Vector2, name, sub, icon, col, rect: Rect2}]
+var badges: Array = []                          # [{key, pos: Vector2, name, sub, icon, col, desc, rect: Rect2}]
+var jumps: Array = []                           # [[pos: Vector2, altura]]
+var selected := ""                              # clave del distrito con la ficha abierta
 var rendering := false
 var _touches := {}
-var _press_pos := Vector2.ZERO
-var _press_t := 0
 var _moved := 0.0
 var _pinch0 := 0.0
 var _zoom0 := 1.0
 var _t := 0.0
+var _open_t := 0.0                              # para la animación de entrada
 var _btns: Array = []                           # [Rect2, id]
 var _bg: ColorRect
 var _img: TextureRect
@@ -51,7 +57,7 @@ func setup(g: Node) -> void:
 	z_index = 10              # por encima del HUD aunque sus hijos (mar y foto) vayan por debajo de él
 	# fondo (mar) y foto del mapa por debajo de lo que dibuja este nodo (rótulos, leyenda…)
 	_bg = ColorRect.new()
-	_bg.color = Color("0b2a4a")
+	_bg.color = Color("08223f")
 	_bg.z_index = -2
 	_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -72,6 +78,8 @@ func is_open() -> bool:
 
 func open() -> void:
 	visible = true
+	selected = ""
+	_open_t = 0.0
 	_build_badges()
 	zoom = 1.6
 	var p: Vector3 = game.player.global_position
@@ -83,6 +91,7 @@ func open() -> void:
 
 func close() -> void:
 	visible = false
+	selected = ""
 	closed.emit()
 
 func _build_badges() -> void:
@@ -92,12 +101,25 @@ func _build_badges() -> void:
 		if not sp.has(d[0]):
 			continue
 		var w: Vector3 = sp[d[0]][0]
-		badges.append({"key": d[0], "pos": Vector2(w.x, w.z), "name": d[1], "sub": d[2], "icon": d[3], "col": d[4], "rect": Rect2()})
+		badges.append({"key": d[0], "pos": Vector2(w.x, w.z), "name": d[1], "sub": d[2], "icon": d[3], "col": d[4],
+			"desc": d[5], "rect": Rect2()})
+	jumps.clear()
+	var lp: Dictionary = game.level_info.get("launch_points", {})
+	for k in lp:
+		var q: Vector3 = lp[k].pos
+		jumps.append([Vector2(q.x, q.z), float(lp[k].h)])
+
+func badge(key: String) -> Dictionary:
+	for b in badges:
+		if b.key == key:
+			return b
+	return {}
 
 # ------------------------------------------------------------------ foto aérea
 
 ## Fotografía el mundo desde arriba (una sola vez) con una cámara ortográfica en un SubViewport que
-## comparte el mundo 3D. Se quitan un momento las distancias de dibujado para que salga todo.
+## comparte el mundo 3D. Durante esa foto se quitan las distancias de dibujado, se esconden el
+## jugador, los peatones y los rótulos 3D, y se amplía la distancia de sombras del sol.
 func render_aerial() -> void:
 	if DisplayServer.get_name() == "headless" or game == null:
 		return
@@ -108,14 +130,15 @@ func render_aerial() -> void:
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	vp.mesh_lod_threshold = 0.0
 	vp.transparent_bg = true
+	vp.msaa_3d = Viewport.MSAA_2X
 	vp.positional_shadow_atlas_size = 0
 	var cam := Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
 	cam.keep_aspect = Camera3D.KEEP_HEIGHT
 	cam.size = AREA.size.y
 	cam.near = 1.0
-	cam.far = 900.0
-	cam.position = Vector3(AREA.get_center().x, 600.0, AREA.get_center().y)
+	cam.far = 260.0
+	cam.position = Vector3(AREA.get_center().x, 215.0, AREA.get_center().y)
 	cam.rotation_degrees = Vector3(-90, 0, 0)
 	var we: Environment = game.get_viewport().world_3d.environment
 	if we:
@@ -128,28 +151,46 @@ func render_aerial() -> void:
 	add_child(vp)
 	cam.current = true
 	var saved := []
+	var hide := []
 	for gi: GeometryInstance3D in game.find_children("*", "GeometryInstance3D", true, false):
 		if gi is Label3D or gi is SpriteBase3D:
-			if gi.visible:
-				saved.append([gi, -1.0])
-				gi.visible = false
+			hide.append(gi)
 			continue
 		if gi.visibility_range_end > 0.0:
 			saved.append([gi, gi.visibility_range_end])
 			gi.visibility_range_end = 0.0
+	for n in [game.player, game.get("crowd")]:
+		if n is Node3D:
+			hide.append(n)
+	var hidden := []
+	for n: Node3D in hide:
+		if n.visible:
+			hidden.append(n)
+			n.visible = false
+	var sun: DirectionalLight3D = game.get("sun")
+	var sun_d := 0.0
+	var sun_sh := false
+	if sun:
+		sun_d = sun.directional_shadow_max_distance
+		sun_sh = sun.shadow_enabled
+		sun.directional_shadow_max_distance = 600.0
+		sun.shadow_enabled = true
 	for i in 3:
 		await RenderingServer.frame_post_draw
 	var img := vp.get_texture().get_image()
 	for s in saved:
 		if is_instance_valid(s[0]):
-			if s[1] < 0.0:
-				s[0].visible = true
-			else:
-				s[0].visibility_range_end = s[1]
+			s[0].visibility_range_end = s[1]
+	for n in hidden:
+		if is_instance_valid(n):
+			n.visible = true
+	if sun:
+		sun.directional_shadow_max_distance = sun_d
+		sun.shadow_enabled = sun_sh
 	vp.queue_free()
 	rendering = false
 	if img and not img.is_empty():
-		img.adjust_bcs(1.03, 1.08, 1.12)
+		img.adjust_bcs(1.04, 1.1, 1.15)
 		img.generate_mipmaps()
 		tex = ImageTexture.create_from_image(img)
 	queue_redraw()
@@ -188,6 +229,7 @@ func set_zoom(z: float, pivot: Vector2) -> void:
 func _process(dt: float) -> void:
 	if visible:
 		_t += dt
+		_open_t = minf(_open_t + dt, 1.0)
 		queue_redraw()
 
 func _gui_input(ev: InputEvent) -> void:
@@ -217,7 +259,6 @@ func _press(id: int, p: Vector2, down: bool) -> void:
 	if down:
 		_touches[id] = p
 		if _touches.size() == 1:
-			_press_pos = p
 			_moved = 0.0
 		elif _touches.size() == 2:
 			var v: Array = _touches.values()
@@ -246,10 +287,11 @@ func _drag(id: int, p: Vector2) -> void:
 	_clamp_center()
 	queue_redraw()
 
-## Toque: botones, y si no, el distrito bajo el dedo (viaja a él).
+## Toque: botones; si no, el distrito bajo el dedo (abre su ficha); si no, cierra la ficha.
 func tap(p: Vector2) -> void:
-	for b in _btns:
-		if (b[0] as Rect2).grow(6.0).has_point(p):
+	for i in range(_btns.size() - 1, -1, -1):        # lo último dibujado (encima) primero
+		var b: Array = _btns[i]
+		if (b[0] as Rect2).grow(6.0 if b[1] != "card" else 0.0).has_point(p):
 			match String(b[1]):
 				"close": close()
 				"plus": set_zoom(zoom * 1.4, size * 0.5)
@@ -258,11 +300,21 @@ func tap(p: Vector2) -> void:
 					var pp: Vector3 = game.player.global_position
 					center = Vector2(pp.x, pp.z)
 					_clamp_center()
+				"travel":
+					if selected != "":
+						travel(selected)
+				"deselect":
+					selected = ""
 			return
 	for b in badges:
 		if (b.rect as Rect2).has_point(p) or w2s(b.pos).distance_to(p) < 22.0 * _s():
-			travel(String(b.key))
+			select(String(b.key))
 			return
+	selected = ""
+
+func select(key: String) -> void:
+	selected = key
+	queue_redraw()
 
 func travel(key: String) -> void:
 	if game.mode and game.mode.is_comp():
@@ -274,33 +326,54 @@ func travel(key: String) -> void:
 
 # ------------------------------------------------------------------ dibujo
 
+func _ease() -> float:
+	return 1.0 - pow(1.0 - clampf(_open_t / 0.35, 0.0, 1.0), 3.0)
+
 func _draw() -> void:
 	var s := _s()
+	var a := _ease()
 	_draw_sea_pattern()
+	# la foto entra con un pequeño zoom suave
+	var k := lerpf(0.94, 1.0, a)
 	var r := Rect2(w2s(AREA.position), AREA.size * _ppm())
+	r = Rect2(size * 0.5 + (r.position - size * 0.5) * k, r.size * k)
 	_img.visible = tex != null
+	_img.modulate.a = a
 	if tex:
 		_img.texture = tex
 		_img.position = r.position
 		_img.size = r.size
+		# marco: resplandor morado y borde fino alrededor de la tierra fotografiada
+		for i in 4:
+			draw_rect(r.grow((4 - i) * 5.0 * s), Color(PURPLE, 0.04 * a), false, 5.0 * s)
 	else:
 		_draw_fallback()
-	# viñeta suave en los bordes para que el mapa "flote" en el mar
-	ArenaStyle.vgrad(self, PackedVector2Array([Vector2(0, 0), Vector2(size.x, 0), Vector2(size.x, 110 * s), Vector2(0, 110 * s)]),
-		Color(0.02, 0.03, 0.08, 0.75), Color(0.02, 0.03, 0.08, 0.0))
-	ArenaStyle.vgrad(self, PackedVector2Array([Vector2(0, size.y - 90 * s), Vector2(size.x, size.y - 90 * s), Vector2(size.x, size.y), Vector2(0, size.y)]),
-		Color(0.02, 0.03, 0.08, 0.0), Color(0.02, 0.03, 0.08, 0.7))
+	_draw_vignette()
+	_draw_jumps()
 	_layout_badges()
 	for b in badges:
-		_draw_badge(b)
+		if b.key != selected:
+			_draw_badge(b, false)
+	var sb := badge(selected)
+	if not sb.is_empty():
+		_draw_badge(sb, true)
 	_draw_player()
 	_btns.clear()
 	_draw_title()
 	_draw_legend()
 	_draw_compass()
+	_draw_scale()
 	_draw_controls()
+	if not sb.is_empty():
+		_draw_card(sb)
 	if rendering:
-		ArenaStyle.text(self, size * 0.5 + Vector2(0, 0), "Cargando mapa…", "head", int(30 * s), Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_CENTER, -1)
+		var cr := Rect2(size * 0.5 - Vector2(150, 34) * s, Vector2(300, 68) * s)
+		draw_colored_polygon(ArenaStyle.chamfer(cr, 12 * s), INK)
+		draw_arc(cr.position + Vector2(36, 34) * s, 14 * s, _t * 6.0, _t * 6.0 + 4.2, 24, PURPLE, 3.5 * s, true)
+		ArenaStyle.text(self, cr.position + Vector2(64, 43) * s, "Fotografiando el mapa…", "head", int(24 * s), Color.WHITE)
+	# fundido de entrada
+	if a < 1.0:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.01, 0.05, 1.0 - a))
 
 func _draw_sea_pattern() -> void:
 	var s := _s()
@@ -314,6 +387,15 @@ func _draw_sea_pattern() -> void:
 			x += step
 		y += step * 0.5
 
+func _draw_vignette() -> void:
+	var s := _s()
+	var dark := Color(0.02, 0.02, 0.07, 0.8)
+	var clear := Color(0.02, 0.02, 0.07, 0.0)
+	ArenaStyle.vgrad(self, PackedVector2Array([Vector2(0, 0), Vector2(size.x, 0), Vector2(size.x, 120 * s), Vector2(0, 120 * s)]), dark, clear)
+	ArenaStyle.vgrad(self, PackedVector2Array([Vector2(0, size.y - 100 * s), Vector2(size.x, size.y - 100 * s), size, Vector2(0, size.y)]), clear, dark)
+	ArenaStyle.hgrad(self, PackedVector2Array([Vector2(0, 0), Vector2(90 * s, 0), Vector2(90 * s, size.y), Vector2(0, size.y)]), Color(dark, 0.5), clear)
+	ArenaStyle.hgrad(self, PackedVector2Array([Vector2(size.x - 90 * s, 0), Vector2(size.x, 0), size, Vector2(size.x - 90 * s, size.y)]), clear, Color(dark, 0.5))
+
 ## Sin foto (servidor sin pantalla o mientras carga): tierra a partir de los rectángulos del mundo.
 func _draw_fallback() -> void:
 	var lr: Array = game.level_info.get("land_rects", []) if game else []
@@ -322,22 +404,41 @@ func _draw_fallback() -> void:
 		var b := w2s(Vector2(q[2], q[3]))
 		draw_rect(Rect2(a, b - a).abs(), Color(0.86, 0.82, 0.72))
 
-## Coloca los rótulos sin que se pisen: encima del punto, y si choca con otro, debajo, a un lado
-## o más lejos (de arriba abajo en pantalla).
+## Saltos al agua: rombo cian con la altura (la altura solo se lee de cerca)
+func _draw_jumps() -> void:
+	var s := _s()
+	var show_h := zoom >= 2.2
+	for j in jumps:
+		var p := w2s(j[0])
+		if p.x < -20 or p.y < -20 or p.x > size.x + 20 or p.y > size.y + 20:
+			continue
+		var d := 6.5 * s
+		var pts := PackedVector2Array([p + Vector2(0, -d), p + Vector2(d, 0), p + Vector2(0, d), p + Vector2(-d, 0)])
+		draw_colored_polygon(pts, Color(CYAN, 0.95))
+		ArenaStyle.outline(self, pts, Color(0, 0.05, 0.12, 0.9), 1.6 * s)
+		if show_h:
+			var txt := "%d m" % roundi(j[1])
+			var tw := ArenaStyle.text_w(txt, "head", int(14 * s))
+			var tr := Rect2(p + Vector2(9 * s, -9 * s), Vector2(tw + 10 * s, 18 * s))
+			draw_rect(tr, Color(0, 0.05, 0.12, 0.8))
+			ArenaStyle.text(self, tr.position + Vector2(5 * s, 14 * s), txt, "head", int(14 * s), CYAN, HORIZONTAL_ALIGNMENT_LEFT, -1, false)
+
+## Coloca los rótulos sin que se pisen ni tapen la interfaz: encima del punto, y si choca, debajo,
+## a un lado o más lejos (de arriba abajo en pantalla).
 func _layout_badges() -> void:
 	var s := _s()
 	var f_name := ArenaStyle.font("display")
 	var order := badges.duplicate()
 	order.sort_custom(func(a, b): return w2s(a.pos).y < w2s(b.pos).y)
-	var placed: Array[Rect2] = [Rect2(size.x - 270 * s, 0, 270 * s, 210 * s), Rect2(size.x - 300 * s, size.y - 320 * s, 300 * s, 320 * s),
-		Rect2(0, size.y - 72 * s, size.x, 72 * s), Rect2(0, 0, 300 * s, 125 * s)]
+	var placed: Array[Rect2] = [Rect2(size.x - 270 * s, 0, 270 * s, 250 * s), Rect2(size.x - 300 * s, size.y - 330 * s, 300 * s, 330 * s),
+		Rect2(0, size.y - 110 * s, size.x, 110 * s), Rect2(0, 0, 320 * s, 125 * s)]
 	for b in order:
 		var p := w2s(b.pos)
-		var tw := maxf(f_name.get_string_size(String(b.name), HORIZONTAL_ALIGNMENT_LEFT, -1, int(19 * s)).x,
-			ArenaStyle.text_w(String(b.sub), "cond", int(13 * s)))
-		var sz := Vector2(40.0 * s + tw + 30 * s, 50 * s)
-		var cands := [Vector2(-sz.x * 0.5, -66 * s), Vector2(-sz.x * 0.5, 16 * s), Vector2(16 * s, -sz.y * 0.5),
-			Vector2(-sz.x - 16 * s, -sz.y * 0.5), Vector2(-sz.x * 0.5, -122 * s), Vector2(-sz.x * 0.5, 72 * s)]
+		var tw := maxf(f_name.get_string_size(String(b.name), HORIZONTAL_ALIGNMENT_LEFT, -1, int(20 * s)).x,
+			ArenaStyle.text_w(String(b.sub), "cond", int(14 * s)))
+		var sz := Vector2(52.0 * s + tw + 26 * s, 54 * s)
+		var cands := [Vector2(-sz.x * 0.5, -72 * s), Vector2(-sz.x * 0.5, 18 * s), Vector2(18 * s, -sz.y * 0.5),
+			Vector2(-sz.x - 18 * s, -sz.y * 0.5), Vector2(-sz.x * 0.5, -130 * s), Vector2(-sz.x * 0.5, 76 * s)]
 		var best := Rect2(p + cands[0], sz)
 		for o: Vector2 in cands:
 			var r := Rect2(p + o, sz)
@@ -352,30 +453,66 @@ func _layout_badges() -> void:
 		placed.append(best)
 		b.rect = best
 
-func _draw_badge(b: Dictionary) -> void:
+func _draw_badge(b: Dictionary, sel: bool) -> void:
 	var s := _s()
 	var p := w2s(b.pos)
 	var col: Color = b.col
-	var f_name := ArenaStyle.font("display")
-	var fs_n := int(19 * s)
-	var fs_s := int(13 * s)
-	var ic := 40.0 * s
 	var r: Rect2 = b.rect
-	# pincho hacia el punto real (desde el borde del rótulo más cercano)
-	var e := Vector2(clampf(p.x, r.position.x + 14 * s, r.end.x - 14 * s), clampf(p.y, r.position.y + 14 * s, r.end.y - 14 * s))
+	var lift := sin(_t * 2.0 + p.x * 0.01) * 1.5 * s
+	r.position.y += lift
+	var edge := PURPLE_L if sel else PURPLE
+	# punto real en el mapa: anillo que late
+	var ring := fposmod(_t * 0.8 + p.y * 0.003, 1.0)
+	draw_circle(p, 5.5 * s, Color(edge, 1.0))
+	draw_circle(p, 2.5 * s, Color.WHITE)
+	draw_arc(p, (8.0 + ring * 14.0) * s, 0, TAU, 24, Color(edge, 0.7 * (1.0 - ring)), 2.0 * s, true)
+	# pincho desde el borde del rótulo más cercano
+	var e := Vector2(clampf(p.x, r.position.x + 16 * s, r.end.x - 16 * s), clampf(p.y, r.position.y + 14 * s, r.end.y - 14 * s))
 	var side := (p - e).normalized().orthogonal() * 8 * s
-	draw_colored_polygon(PackedVector2Array([e - side, e + side, p]), Color(0.04, 0.03, 0.1, 0.88))
-	var pts := ArenaStyle.chamfer(r, 12 * s)
-	ArenaStyle.shadow(self, pts, 0.9, 6 * s)
-	draw_colored_polygon(pts, Color(0.04, 0.03, 0.1, 0.88))
-	ArenaStyle.outline(self, pts, Color(PURPLE, 0.85), 1.8 * s)
-	draw_circle(p, 4.5 * s, Color(PURPLE, 0.95))
-	draw_arc(p, 8.0 * s + sin(_t * 3.0) * 1.5 * s, 0, TAU, 20, Color(PURPLE, 0.6), 1.5 * s, true)
-	var ic_c := r.position + Vector2(12 * s + ic * 0.5, r.size.y * 0.5)
-	district_icon(self, String(b.icon), ic_c, ic * 0.78, Color(1, 1, 1, 0.97))
-	var tx := r.position.x + 18 * s + ic
-	draw_string(f_name, Vector2(tx, r.position.y + 23 * s), String(b.name), HORIZONTAL_ALIGNMENT_LEFT, -1, fs_n, col)
-	ArenaStyle.text(self, Vector2(tx, r.position.y + 41 * s), String(b.sub), "cond", fs_s, Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_LEFT, -1, false)
+	draw_colored_polygon(PackedVector2Array([e - side, e + side, p.move_toward(e, 7 * s)]), Color(INK, 0.95))
+	var pts := ArenaStyle.chamfer(r, 13 * s)
+	ArenaStyle.shadow(self, pts, 1.0, 7 * s)
+	ArenaStyle.vgrad(self, pts, Color(0.12, 0.06, 0.24, 0.95), Color(0.03, 0.02, 0.08, 0.95))
+	if sel:
+		ArenaStyle.halo(self, r.get_center(), r.size.x * 0.6, PURPLE, 0.6)
+	ArenaStyle.outline(self, pts, Color(edge, 0.95), (2.6 if sel else 1.8) * s)
+	# acento de color del distrito (raya fina arriba)
+	draw_line(r.position + Vector2(16 * s, 1.5 * s), r.position + Vector2(r.size.x * 0.55, 1.5 * s), col, 2.5 * s)
+	# icono en un disco morado
+	var ic := r.position + Vector2(29 * s, r.size.y * 0.5)
+	draw_circle(ic, 19 * s, Color(PURPLE_D, 0.95))
+	draw_arc(ic, 19 * s, 0, TAU, 28, Color(PURPLE_L, 0.8), 1.5 * s, true)
+	district_icon(self, String(b.icon), ic, 26 * s, Color.WHITE)
+	var tx := r.position.x + 56 * s
+	draw_string(ArenaStyle.font("display"), Vector2(tx, r.position.y + 25 * s), String(b.name), HORIZONTAL_ALIGNMENT_LEFT, -1, int(20 * s), col)
+	ArenaStyle.text(self, Vector2(tx, r.position.y + 44 * s), String(b.sub), "cond", int(14 * s), Color(1, 1, 1, 0.88), HORIZONTAL_ALIGNMENT_LEFT, -1, false)
+
+## Ficha del distrito elegido: icono, nombre, descripción, distancia y botón VIAJAR.
+func _draw_card(b: Dictionary) -> void:
+	var s := _s()
+	var w := 470.0 * s
+	var h := 132.0 * s
+	var r := Rect2(Vector2((size.x - w) * 0.5, size.y - h - 84 * s), Vector2(w, h))
+	_btns.append([r, "card"])
+	var pts := ArenaStyle.chamfer(r, 16 * s)
+	ArenaStyle.shadow(self, pts, 1.2, 10 * s)
+	ArenaStyle.vgrad(self, pts, Color(0.14, 0.07, 0.28, 0.97), Color(0.03, 0.02, 0.08, 0.97))
+	ArenaStyle.outline(self, pts, PURPLE_L, 2.2 * s)
+	var col: Color = b.col
+	var ic := r.position + Vector2(52 * s, 52 * s)
+	draw_circle(ic, 34 * s, PURPLE_D)
+	draw_arc(ic, 34 * s, 0, TAU, 32, PURPLE_L, 2.0 * s, true)
+	district_icon(self, String(b.icon), ic, 46 * s, Color.WHITE)
+	var tx := r.position.x + 100 * s
+	draw_string(ArenaStyle.font("display"), Vector2(tx, r.position.y + 36 * s), String(b.name), HORIZONTAL_ALIGNMENT_LEFT, -1, int(28 * s), col)
+	ArenaStyle.caps(self, Vector2(tx, r.position.y + 56 * s), String(b.sub).to_upper(), int(12 * s), Color(1, 1, 1, 0.7), 2.0)
+	ArenaStyle.text(self, Vector2(tx, r.position.y + 80 * s), String(b.desc), "cond", int(17 * s), Color(1, 1, 1, 0.92), HORIZONTAL_ALIGNMENT_LEFT, w - 120 * s, false)
+	var pp: Vector3 = game.player.global_position
+	var dist := Vector2(pp.x, pp.z).distance_to(b.pos)
+	var dtxt := "Estás aquí" if dist < 25.0 else "A %d m de ti" % roundi(dist)
+	ArenaStyle.text(self, Vector2(tx, r.position.y + 114 * s), dtxt, "head", int(16 * s), PURPLE_L, HORIZONTAL_ALIGNMENT_LEFT, -1, false)
+	_button(Rect2(r.end - Vector2(150, 50) * s, Vector2(136, 38) * s), "travel", "VIAJAR")
+	_button(Rect2(r.position + Vector2(w - 40 * s, 8 * s), Vector2(32, 32) * s), "deselect", "×")
 
 func _draw_player() -> void:
 	if game == null or game.player == null:
@@ -385,83 +522,137 @@ func _draw_player() -> void:
 	var p := w2s(Vector2(pp.x, pp.z))
 	var f: Vector3 = game.player.facing
 	var ang := atan2(f.x, -f.z)          # 0 = norte (arriba)
+	# cono de visión
+	var cone := PackedVector2Array([p])
+	var cols := PackedColorArray([Color(PURPLE_L, 0.45)])
+	for i in 9:
+		var a := ang - 0.5 + i / 8.0
+		cone.append(p + Vector2(sin(a), -cos(a)) * 70.0 * s)
+		cols.append(Color(PURPLE_L, 0.0))
+	draw_polygon(cone, cols)
 	var pulse := 0.5 + 0.5 * sin(_t * 4.0)
-	draw_circle(p, (18.0 + pulse * 6.0) * s, Color(PURPLE, 0.18 + 0.12 * (1.0 - pulse)))
-	var tri := PackedVector2Array([Vector2(0, -17), Vector2(12, 12), Vector2(0, 6), Vector2(-12, 12)])
+	draw_circle(p, (19.0 + pulse * 6.0) * s, Color(PURPLE, 0.16 + 0.12 * (1.0 - pulse)))
+	draw_circle(p, 14.0 * s, Color(0.05, 0.02, 0.12, 0.85))
+	var tri := PackedVector2Array([Vector2(0, -16), Vector2(11, 11), Vector2(0, 5), Vector2(-11, 11)])
 	var out := PackedVector2Array()
 	for v in tri:
 		out.append(p + (v * s).rotated(ang))
-	draw_colored_polygon(out, PURPLE)
-	ArenaStyle.outline(self, out, Color.WHITE, 2.2 * s)
+	draw_colored_polygon(out, PURPLE_L)
+	ArenaStyle.outline(self, out, Color.WHITE, 2.0 * s)
 
 func _draw_title() -> void:
 	var s := _s()
-	var o := Vector2(24 * s, 20 * s)
-	_crown(o + Vector2(22 * s, 18 * s), 22 * s)
+	var o := Vector2(22 * s, 18 * s)
+	# trazo de pincel morado detrás de FREERUNN
+	var br := Rect2(o + Vector2(44 * s, 44 * s), Vector2(250 * s, 44 * s))
+	var brush := PackedVector2Array()
+	for i in 13:
+		var x := br.position.x + br.size.x * i / 12.0
+		brush.append(Vector2(x, br.position.y + sin(i * 2.1) * 4.0 * s))
+	for i in 13:
+		var x := br.end.x - br.size.x * i / 12.0 - 14 * s
+		brush.append(Vector2(x, br.end.y + cos(i * 1.7) * 5.0 * s))
+	draw_colored_polygon(brush, Color(PURPLE_D, 0.75))
+	_crown(o + Vector2(22 * s, 18 * s), 21 * s)
 	var fd := ArenaStyle.font("display")
-	var t1 := "PROFECT"
-	draw_string(fd, o + Vector2(52 * s, 34 * s) + Vector2(2, 3) * s, t1, HORIZONTAL_ALIGNMENT_LEFT, -1, int(34 * s), Color(0, 0, 0, 0.6))
-	draw_string(fd, o + Vector2(52 * s, 34 * s), t1, HORIZONTAL_ALIGNMENT_LEFT, -1, int(34 * s), Color.WHITE)
-	var t2 := "FREERUNN"
-	draw_string(fd, o + Vector2(52 * s, 78 * s) + Vector2(2, 3) * s, t2, HORIZONTAL_ALIGNMENT_LEFT, -1, int(52 * s), Color(0, 0, 0, 0.6))
-	draw_string(fd, o + Vector2(52 * s, 78 * s), t2, HORIZONTAL_ALIGNMENT_LEFT, -1, int(52 * s), PURPLE)
-	ArenaStyle.caps(self, o + Vector2(54 * s, 100 * s), "MAPA DEL MUNDO", int(13 * s), Color(1, 1, 1, 0.8), 3.0)
+	draw_string(fd, o + Vector2(52 * s, 34 * s) + Vector2(2, 3) * s, "PROFECT", HORIZONTAL_ALIGNMENT_LEFT, -1, int(34 * s), Color(0, 0, 0, 0.6))
+	draw_string(fd, o + Vector2(52 * s, 34 * s), "PROFECT", HORIZONTAL_ALIGNMENT_LEFT, -1, int(34 * s), Color.WHITE)
+	draw_string(fd, o + Vector2(52 * s, 80 * s) + Vector2(2, 3) * s, "FREERUNN", HORIZONTAL_ALIGNMENT_LEFT, -1, int(52 * s), Color(0, 0, 0, 0.6))
+	draw_string(fd, o + Vector2(52 * s, 80 * s), "FREERUNN", HORIZONTAL_ALIGNMENT_LEFT, -1, int(52 * s), PURPLE_L)
+	ArenaStyle.caps(self, o + Vector2(54 * s, 104 * s), "MAPA DEL MUNDO", int(13 * s), Color(1, 1, 1, 0.8), 3.0)
 
 func _crown(c: Vector2, r: float) -> void:
 	var pts := PackedVector2Array([c + Vector2(-r, r * 0.5), c + Vector2(-r, -r * 0.5), c + Vector2(-r * 0.45, 0),
 		c + Vector2(0, -r * 0.8), c + Vector2(r * 0.45, 0), c + Vector2(r, -r * 0.5), c + Vector2(r, r * 0.5)])
-	ArenaStyle.outline(self, pts, PURPLE, maxf(2.0, r * 0.16))
-	draw_line(pts[6], pts[0], PURPLE, maxf(2.0, r * 0.16), true)
+	ArenaStyle.halo(self, c, r * 1.6, PURPLE, 0.5)
+	ArenaStyle.outline(self, pts, PURPLE_L, maxf(2.0, r * 0.16))
+	draw_line(pts[6], pts[0], PURPLE_L, maxf(2.0, r * 0.16), true)
 
 func _draw_legend() -> void:
 	var s := _s()
-	var items := [["player", "Tu posición"], ["pin", "Distrito · toca para viajar"], ["home", "Punto de encuentro"]]
-	var w := 236.0 * s
-	var r := Rect2(Vector2(size.x - w - 20 * s, 20 * s), Vector2(w, (52 + items.size() * 40) * s))
+	var items := [["player", "Tu posición"], ["pin", "Distrito · toca para ver"], ["jump", "Salto al agua"], ["home", "Punto de encuentro"]]
+	var w := 238.0 * s
+	var r := Rect2(Vector2(size.x - w - 20 * s, 20 * s), Vector2(w, (52 + items.size() * 38) * s))
 	var pts := ArenaStyle.chamfer(r, 12 * s)
-	draw_colored_polygon(pts, Color(0.04, 0.03, 0.1, 0.85))
-	ArenaStyle.outline(self, pts, Color(PURPLE, 0.7), 1.5 * s)
+	ArenaStyle.shadow(self, pts, 0.8, 6 * s)
+	draw_colored_polygon(pts, INK)
+	ArenaStyle.outline(self, pts, Color(PURPLE, 0.75), 1.5 * s)
 	ArenaStyle.hgrad(self, PackedVector2Array([r.position, r.position + Vector2(w, 0), r.position + Vector2(w, 42 * s), r.position + Vector2(0, 42 * s)]),
-		Color(PURPLE_D, 0.95), Color(PURPLE_D, 0.25))
+		Color(PURPLE_D, 0.95), Color(PURPLE_D, 0.2))
 	draw_string(ArenaStyle.font("display"), r.position + Vector2(14 * s, 31 * s), "LEYENDA", HORIZONTAL_ALIGNMENT_LEFT, -1, int(26 * s), Color.WHITE)
 	for i in items.size():
-		var c := r.position + Vector2(30 * s, (68 + i * 40) * s)
+		var c := r.position + Vector2(30 * s, (68 + i * 38) * s)
 		match String(items[i][0]):
 			"player":
-				var tri := PackedVector2Array([c + Vector2(0, -13) * s, c + Vector2(10, 10) * s, c + Vector2(0, 5) * s, c + Vector2(-10, 10) * s])
-				draw_colored_polygon(tri, PURPLE)
+				var tri := PackedVector2Array([c + Vector2(0, -12) * s, c + Vector2(9, 9) * s, c + Vector2(0, 4) * s, c + Vector2(-9, 9) * s])
+				draw_colored_polygon(tri, PURPLE_L)
 				ArenaStyle.outline(self, tri, Color.WHITE, 1.6 * s)
 			"pin":
-				draw_circle(c, 5 * s, PURPLE)
+				draw_circle(c, 5.5 * s, PURPLE)
+				draw_circle(c, 2.5 * s, Color.WHITE)
 				draw_arc(c, 10 * s, 0, TAU, 20, Color(PURPLE, 0.7), 1.5 * s, true)
+			"jump":
+				var d := 7.0 * s
+				draw_colored_polygon(PackedVector2Array([c + Vector2(0, -d), c + Vector2(d, 0), c + Vector2(0, d), c + Vector2(-d, 0)]), CYAN)
 			"home":
-				district_icon(self, "home", c, 24 * s, Color.WHITE)
+				draw_circle(c, 13 * s, PURPLE_D)
+				district_icon(self, "home", c, 18 * s, Color.WHITE)
 		ArenaStyle.text(self, c + Vector2(26 * s, 6 * s), String(items[i][1]), "cond", int(17 * s), Color(1, 1, 1, 0.92), HORIZONTAL_ALIGNMENT_LEFT, -1, false)
 
 func _draw_compass() -> void:
 	var s := _s()
-	var c := Vector2(size.x - 78 * s, size.y - 150 * s)
+	var c := Vector2(size.x - 78 * s, size.y - 160 * s)
 	var r := 50.0 * s
-	draw_circle(c, r, Color(0.04, 0.03, 0.1, 0.8))
-	draw_arc(c, r, 0, TAU, 40, Color(1, 1, 1, 0.75), 2.0 * s, true)
-	for i in 4:
-		var a := i * PI * 0.5
-		draw_line(c + Vector2.from_angle(a) * r * 0.82, c + Vector2.from_angle(a) * r * 1.12, Color(1, 1, 1, 0.8), 2.0 * s)
-	var tri := PackedVector2Array([c + Vector2(0, -r * 0.78), c + Vector2(r * 0.3, r * 0.42), c + Vector2(0, r * 0.22), c + Vector2(-r * 0.3, r * 0.42)])
-	draw_colored_polygon(tri, PURPLE)
-	ArenaStyle.outline(self, tri, Color(1, 1, 1, 0.9), 1.5 * s)
+	ArenaStyle.halo(self, c, r * 1.3, PURPLE, 0.35)
+	draw_circle(c, r, INK)
+	draw_arc(c, r, 0, TAU, 48, Color(1, 1, 1, 0.75), 2.0 * s, true)
+	draw_arc(c, r * 0.72, 0, TAU, 40, Color(1, 1, 1, 0.18), 1.0 * s, true)
+	for i in 16:
+		var a := i * TAU / 16.0
+		var l := 0.12 if i % 4 == 0 else (0.07 if i % 2 == 0 else 0.04)
+		draw_line(c + Vector2.from_angle(a) * r * (1.0 - l), c + Vector2.from_angle(a) * r, Color(1, 1, 1, 0.8), 1.5 * s)
+	var f := ArenaStyle.font("head")
+	for d in [["E", Vector2(1, 0)], ["S", Vector2(0, 1)], ["O", Vector2(-1, 0)]]:
+		var q: Vector2 = c + (d[1] as Vector2) * r * 0.55
+		draw_string(f, q + Vector2(-5, 5) * s, String(d[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(13 * s), Color(1, 1, 1, 0.6))
+	var north := PackedVector2Array([c + Vector2(0, -r * 0.8), c + Vector2(r * 0.2, 0), c + Vector2(-r * 0.2, 0)])
+	var south := PackedVector2Array([c + Vector2(0, r * 0.8), c + Vector2(r * 0.2, 0), c + Vector2(-r * 0.2, 0)])
+	draw_colored_polygon(south, Color(1, 1, 1, 0.35))
+	draw_colored_polygon(north, PURPLE_L)
+	ArenaStyle.outline(self, north, Color(1, 1, 1, 0.9), 1.3 * s)
+	draw_circle(c, 3.5 * s, Color.WHITE)
 	draw_string(ArenaStyle.font("display"), c + Vector2(-8 * s, -r - 8 * s), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, int(26 * s), Color.WHITE)
+
+## Barra de escala (50, 100 o 200 m según el zoom)
+func _draw_scale() -> void:
+	var s := _s()
+	var m := 200.0
+	for c in [25.0, 50.0, 100.0, 200.0]:
+		if c * _ppm() >= 70.0 * s:
+			m = c
+			break
+	var len := m * _ppm()
+	var o := Vector2(26 * s, size.y - 80 * s)
+	draw_rect(Rect2(o + Vector2(-6, -22) * s, Vector2(len + 12 * s, 30 * s)), Color(INK, 0.7))
+	draw_line(o, o + Vector2(len, 0), Color.WHITE, 3.0 * s)
+	draw_line(o + Vector2(0, -6 * s), o + Vector2(0, 2 * s), Color.WHITE, 2.0 * s)
+	draw_line(o + Vector2(len, -6 * s), o + Vector2(len, 2 * s), Color.WHITE, 2.0 * s)
+	draw_line(o + Vector2(len * 0.5, -4 * s), o + Vector2(len * 0.5, 0), Color(1, 1, 1, 0.7), 1.5 * s)
+	ArenaStyle.text(self, o + Vector2(len * 0.5, -9 * s), "%d m" % roundi(m), "head", int(14 * s), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, -1)
 
 func _draw_controls() -> void:
 	var s := _s()
 	# barra inferior de ayuda
-	var hints := [["drag", "Mover"], ["pinch", "Zoom"], ["tap", "Viajar"]]
+	var hints := [["drag", "Mover"], ["pinch", "Zoom"], ["tap", "Ver distrito"]]
 	var x := 24.0 * s
 	var y := size.y - 58 * s
-	var bar := Rect2(Vector2(x, y), Vector2(410 * s, 42 * s))
+	var bw := 18.0 * s
+	for h in hints:
+		bw += 56 * s + ArenaStyle.text_w(String(h[1]), "cond", int(19 * s))
+	var bar := Rect2(Vector2(x, y), Vector2(bw, 42 * s))
 	var pts := ArenaStyle.chamfer(bar, 10 * s)
-	draw_colored_polygon(pts, Color(0.04, 0.03, 0.1, 0.82))
-	ArenaStyle.outline(self, pts, Color(1, 1, 1, 0.25), 1.2 * s)
+	draw_colored_polygon(pts, INK)
+	ArenaStyle.outline(self, pts, Color(1, 1, 1, 0.22), 1.2 * s)
 	var hx := x + 18 * s
 	for h in hints:
 		var c := Vector2(hx + 10 * s, y + 21 * s)
@@ -469,7 +660,7 @@ func _draw_controls() -> void:
 			"drag":
 				for d in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 					draw_line(c, c + d * 9 * s, Color.WHITE, 2.0 * s)
-				draw_circle(c, 3.5 * s, Color.WHITE)
+					draw_colored_polygon(PackedVector2Array([c + d * 12 * s, c + d * 7 * s + d.orthogonal() * 3.5 * s, c + d * 7 * s - d.orthogonal() * 3.5 * s]), Color.WHITE)
 			"pinch":
 				draw_line(c + Vector2(-9, 9) * s, c + Vector2(-3, 3) * s, Color.WHITE, 2.0 * s)
 				draw_line(c + Vector2(9, -9) * s, c + Vector2(3, -3) * s, Color.WHITE, 2.0 * s)
@@ -478,24 +669,30 @@ func _draw_controls() -> void:
 				draw_circle(c, 9 * s, Color.WHITE)
 				draw_circle(c, 5 * s, Color(0.04, 0.03, 0.1))
 		ArenaStyle.text(self, Vector2(hx + 26 * s, y + 28 * s), String(h[1]), "cond", int(19 * s), Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, -1, false)
-		hx += 26 * s + ArenaStyle.text_w(String(h[1]), "cond", int(19 * s)) + 30 * s
+		hx += 56 * s + ArenaStyle.text_w(String(h[1]), "cond", int(19 * s))
 	# botones: volver, centrar en mí, acercar, alejar
-	_button(Rect2(Vector2(x + 424 * s, y), Vector2(130 * s, 42 * s)), "close", "VOLVER")
+	_button(Rect2(Vector2(x + bw + 12 * s, y), Vector2(130 * s, 42 * s)), "close", "VOLVER")
 	var bx := size.x - 146 * s
-	_button(Rect2(Vector2(bx - 52 * s, size.y - 290 * s), Vector2(44 * s, 44 * s)), "me", "")
-	_button(Rect2(Vector2(bx, size.y - 290 * s), Vector2(44 * s, 44 * s)), "plus", "+")
-	_button(Rect2(Vector2(bx + 52 * s, size.y - 290 * s), Vector2(44 * s, 44 * s)), "minus", "−")
-	# lema
+	_button(Rect2(Vector2(bx - 52 * s, size.y - 296 * s), Vector2(44 * s, 44 * s)), "me", "")
+	_button(Rect2(Vector2(bx, size.y - 296 * s), Vector2(44 * s, 44 * s)), "plus", "+")
+	_button(Rect2(Vector2(bx + 52 * s, size.y - 296 * s), Vector2(44 * s, 44 * s)), "minus", "−")
+	# lema en trazo de pincel
 	var lr := Rect2(Vector2(size.x - 420 * s, size.y - 58 * s), Vector2(300 * s, 42 * s))
-	draw_colored_polygon(ArenaStyle.skew(lr, 14 * s), Color(PURPLE_D, 0.9))
+	draw_colored_polygon(ArenaStyle.skew(lr.grow_individual(10 * s, 3 * s, 10 * s, 3 * s), 16 * s), Color(PURPLE, 0.35))
+	draw_colored_polygon(ArenaStyle.skew(lr, 14 * s), Color(PURPLE_D, 0.95))
 	ArenaStyle.text(self, lr.position + Vector2(lr.size.x * 0.5, 29 * s), "EXPLORA · ENTRENA · SUPERA", "display", int(22 * s), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, -1)
 
 func _button(r: Rect2, id: String, label: String) -> void:
 	var s := _s()
 	_btns.append([r, id])
 	var pts := ArenaStyle.chamfer(r, 8 * s)
-	draw_colored_polygon(pts, Color(PURPLE_D, 0.92) if id == "close" else Color(0.04, 0.03, 0.1, 0.85))
-	ArenaStyle.outline(self, pts, Color(PURPLE, 0.9), 1.6 * s)
+	var hot := id == "close" or id == "travel"
+	ArenaStyle.shadow(self, pts, 0.7, 4 * s)
+	if hot:
+		ArenaStyle.vgrad(self, pts, Color(PURPLE, 0.98), Color(PURPLE_D, 0.98))
+	else:
+		draw_colored_polygon(pts, INK)
+	ArenaStyle.outline(self, pts, PURPLE_L if hot else Color(PURPLE, 0.9), 1.6 * s)
 	if id == "me":
 		var c := r.get_center()
 		draw_arc(c, 10 * s, 0, TAU, 20, Color.WHITE, 2.0 * s, true)

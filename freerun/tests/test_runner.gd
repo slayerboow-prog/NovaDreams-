@@ -4654,9 +4654,18 @@ func t_world_map() -> void:
 	ms.queue_redraw()
 	await get_tree().process_frame
 	ms.tap(ms.w2s(neon.pos))
+	ms.queue_redraw()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var travel_r := Rect2()
+	for b in ms._btns:
+		if b[1] == "travel":
+			travel_r = b[0]
+	check("Mapa: tocar un distrito abre su ficha con VIAJAR (sin viajar aún)", ms.selected == "neon" and ms.visible and travel_r.size.x > 0.0, ms.selected)
+	ms.tap(travel_r.get_center())
 	await run(func(i, f): pass, 5)
 	var sp: Vector3 = game.level_info.spawns["neon"][0]
-	check("Mapa: tocar un distrito viaja a él y cierra el mapa", not ms.visible and not get_tree().paused and player.global_position.distance_to(sp) < 3.0,
+	check("Mapa: VIAJAR lleva al distrito y cierra el mapa", not ms.visible and not get_tree().paused and player.global_position.distance_to(sp) < 3.0,
 		str(player.global_position))
 
 ## Escaleras: con el joystick torcido 35° se sube igualmente sin caerse por el lado
