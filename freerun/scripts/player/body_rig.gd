@@ -386,6 +386,7 @@ func _process(dt: float) -> void:
 		(w as Node3D).basis = Basis()           # la muñeca vuelve recta; los apoyos la doblan
 	if human:
 		human.hand_goals.clear()                # agarres de la malla: solo los del fotograma actual
+		human.wrist_aim.clear()
 	var st := player.state
 	var spd := player.speed()
 	grab_w = 0.0
@@ -1154,6 +1155,8 @@ func _flat_hand(side: String, w: float) -> void:
 	if ang > WRIST_MAX:
 		q = Quaternion().slerp(q, WRIST_MAX / ang)
 	wr.basis = Basis(Quaternion().slerp(q, clampf(w, 0.0, 1.0)))
+	if human:
+		human.wrist_aim[side] = [fwd, w]
 
 ## IK analítico de dos huesos. bend_sign +1: el segundo hueso se dobla hacia -Z local (codo);
 ## -1: hacia +Z (rodilla). El resultado se mezcla con la pose (peso w).

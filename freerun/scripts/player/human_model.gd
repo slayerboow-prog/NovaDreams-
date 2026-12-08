@@ -24,6 +24,8 @@ const DIR := {"pelvis": Vector3.UP, "spine": Vector3.UP, "neck": Vector3.UP}
 var skeleton: Skeleton3D
 const FINGER_SIGN := 1.0
 var _joints: Dictionary
+var wrist_aim := {}      # lado -> [dirección de los dedos en el mundo, peso] (mano apoyada)
+const AIM_MAX := 0.9
 var wrists := {}          # muñecas del BodyRig: giro de la mano respecto al antebrazo (apoyos)
 ## Agarres (colgado): lado -> [punto del mundo donde va la muñeca, polo del codo]. El brazo de la
 ## malla no mide lo mismo que el del BodyRig ni sale del mismo sitio: sin este ajuste final la mano
@@ -309,7 +311,19 @@ func sync(grip := 0.0) -> void:
 		var eb := (_joints["elbow_" + sd] as Node3D).global_basis.orthonormalized()
 		var rs := sk_rot * (eb * wb.orthonormalized() * eb.inverse()) * sk_rot.inverse()
 		var hp := skeleton.get_bone_global_pose(hi)
-		skeleton.set_bone_global_pose(hi, Transform3D(rs * hp.basis, hp.origin))
+		var hb := rs * hp.basis
+		# El giro relativo deja los dedos según cómo esté esculpida la mano: se corrige lo que falte
+		# para que apunten hacia donde pide el BodyRig (en un apoyo, al frente y no hacia la otra mano)
+		var aim: Array = wrist_aim.get(sd, [])
+		var mi := skeleton.find_bone("middle_01_" + sd)
+		if aim.size() == 2 and mi >= 0:
+			var f := (hb * skeleton.get_bone_rest(mi).origin).normalized()
+			var d := (sk_rot * (aim[0] as Vector3)).normalized()
+			var ax := f.cross(d)
+			if ax.length() > 0.001:
+				var ang := minf(f.angle_to(d), AIM_MAX) * clampf(float(aim[1]), 0.0, 1.0)
+				hb = Basis(ax.normalized(), ang) * hb
+		skeleton.set_bone_global_pose(hi, Transform3D(hb, hp.origin))
 
 	if not hand_goals.is_empty():
 		_hand_ik(sk_inv)
