@@ -90,7 +90,7 @@ const MOVES := [
 	{"name": "Layout · Pike", "cat": "Mortales adelante y atrás", "lvl": 4, "input": "-", "status": "pendiente", "note": "formas extendida y carpada"},
 	{"name": "Ledge Backflip", "cat": "Mortales adelante y atrás", "lvl": 2, "input": "Backflip saliendo de un borde", "status": "ok"},
 	# --- Laterales ---
-	{"name": "Sideflip", "cat": "Laterales", "lvl": 2, "input": "Rueda: LATERAL (corriendo se pone de lado y avanza girando)", "status": "ok"},
+	{"name": "Sideflip", "cat": "Laterales", "lvl": 2, "input": "Rueda: LATERAL (se pone de lado y gira hacia delante, parado o corriendo)", "status": "ok"},
 	{"name": "Double Sideflip", "cat": "Laterales", "lvl": 4, "input": "Sideflip + volver a inclinar", "status": "ok"},
 	{"name": "Wall Sideflip", "cat": "Laterales", "lvl": 2, "input": "Desde la pared: rueda LATERAL", "status": "parcial"},
 	{"name": "Touchdown Raiz", "cat": "Tricking", "lvl": 3, "input": "MANTÉN el joystick GIRO ↖ o ↗ en el suelo", "status": "ok", "note": "una mano toca el suelo antes que los pies"},

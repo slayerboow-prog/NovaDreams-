@@ -810,6 +810,45 @@ func t_wheel_twist() -> void:
 	check("Sideflip en carrera: en el aire mira al lado (~90°) y avanza hacia delante", side_ang > 70.0 and side_ang < 110.0 and sd.vel.z < -2.0,
 		"mira %.0f° · vel %s" % [side_ang, sd.vel])
 	check("Sideflip en carrera: reconocido y su eje es la carrera (avanza)", "Sideflip" in moves and player.global_position.z < sd.z0 - 2.0, "%s dz %.1f" % [moves, player.global_position.z - sd.z0])
+	# Sideflip parado: también se pone de lado y gira hacia delante (como un mortal adelante de lado)
+	for fl in [Vector2(-1, 0), Vector2(1, 0)]:
+		await place(Vector3(-35, 0.1, 40), Vector3.FORWARD)
+		var sp := {"face": Vector3.ZERO, "head": 0.0, "x0": player.global_position.x}
+		await run(func(i, f):
+			i.jump_pressed = f == 20
+			i.flick = fl if f == 20 else Vector2.ZERO
+			i.tuck = f >= 20 and f < 50; i.jump_held = i.tuck
+			if player.state == PlayerController.State.AIR:
+				var sk: Skeleton3D = game.rig.human.skeleton
+				var hp: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("head")).origin
+				var pp: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("pelvis")).origin
+				if absf(player.tricks.total_roll) > 1.2 and sp.face == Vector3.ZERO:
+					sp.face = player.facing; sp.head = (hp - pp).z, 200,
+			func(): return _f > 30 and player.state != PlayerController.State.AIR and sp.face != Vector3.ZERO)
+		var ang := rad_to_deg(sp.face.angle_to(Vector3.FORWARD))
+		check("Sideflip parado (%s): de lado (%.0f°), la cabeza va hacia delante y no se desplaza al lado" % ["izq." if fl.x < 0 else "der.", ang],
+			"Sideflip" in moves and ang > 70.0 and ang < 110.0 and sp.head < -0.2 and absf(player.global_position.x - sp.x0) < 0.3,
+			"%s cabeza %.2f dx %.2f" % [moves, sp.head, player.global_position.x - sp.x0])
+	# Sideflip hacia donde se dirige al personaje: mirando al frente, joystick a la derecha = avanza a la derecha
+	await place(Vector3(-35, 0.1, 40), Vector3.FORWARD)
+	var sj := {"p0": Vector3.ZERO, "face": Vector3.ZERO, "head": Vector3.ZERO}
+	await run(func(i, f):
+		var y := player.camera_yaw
+		var wd := Vector3.RIGHT
+		i.move = Vector2(wd.dot(Vector3(cos(y), 0, -sin(y))), wd.dot(Vector3(-sin(y), 0, -cos(y)))) if f >= 20 and f < 40 else Vector2.ZERO
+		i.jump_pressed = f == 20
+		i.flick = Vector2(-1, 0) if f == 20 else Vector2.ZERO
+		i.tuck = f >= 20 and f < 50; i.jump_held = i.tuck
+		if f == 20: sj.p0 = player.global_position
+		if player.state == PlayerController.State.AIR and absf(player.tricks.total_roll) > 1.2 and sj.face == Vector3.ZERO:
+			var sk: Skeleton3D = game.rig.human.skeleton
+			sj.face = player.facing
+			sj.head = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("head")).origin - sk.global_transform * sk.get_bone_global_pose(sk.find_bone("pelvis")).origin, 200,
+		func(): return _f > 30 and player.state != PlayerController.State.AIR and sj.face != Vector3.ZERO)
+	var dj: Vector3 = player.global_position - sj.p0
+	check("Sideflip con el joystick a la derecha: gira y avanza hacia la derecha (de lado, cabeza delante)",
+		"Sideflip" in moves and dj.x > 1.0 and absf(dj.z) < 0.6 and absf(sj.face.x) < 0.35 and sj.head.x > 0.2,
+		"%s desplaz (%.2f, %.2f) mira %s cabeza %s" % [moves, dj.x, dj.z, sj.face, sj.head])
 
 ## Controles definitivos: VAULT, AGARRAR, tricking de suelo con el joystick derecho, Kip-up.
 func t_new_controls() -> void:

@@ -110,8 +110,8 @@ const TAKEOFF := {
 	"double_back": {"load": 0.17, "vy": 1.1, "fwd": -0.6},
 	"front": {"load": 0.12, "vy": -0.2, "fwd": 1.3},
 	"double_front": {"load": 0.16, "vy": 0.9, "fwd": 1.2},
-	"side": {"load": 0.14, "vy": 0.0, "fwd": 0.0},
-	"double_side": {"load": 0.17, "vy": 0.9, "fwd": 0.0},
+	"side": {"load": 0.14, "vy": 0.0, "fwd": 1.3},           # avanza como el mortal adelante (de lado)
+	"double_side": {"load": 0.17, "vy": 0.9, "fwd": 1.2},
 	"aerial": {"load": 0.16, "vy": -0.4, "fwd": 1.6},
 	"butterfly": {"load": 0.13, "vy": -0.3, "fwd": 0.4},
 	"cork": {"load": 0.12, "vy": 0.45, "fwd": 0.0},
@@ -129,6 +129,7 @@ var roundoff_timer := 0.0               # rebote tras una rondada: el siguiente 
 var twist_lock := false                 # el joystick derecho hizo un movimiento de suelo: no gira hasta soltarlo
 var side_turn := 0.0                    # > 0: girando el cuerpo de lado antes de un sideflip en carrera
 var side_target := Vector3.ZERO
+var side_travel := Vector3.ZERO         # sideflip: dirección en la que avanza (la que miraba al empezar)
 var momentum := 0.0                     # carrera acumulada 0..1: el sprint completo se gana corriendo
 var flow_boost := 0.0                   # 0..1 lo fija el FlowSystem (algo más de velocidad y recuperación)
 var gestures := GestureInterpreter.new() # flick, mantener, arco, cambio de dirección... del joystick derecho
@@ -650,17 +651,29 @@ func _state_ground(dt: float) -> void:
 		coyote = t.coyote_time
 		_enter_air("fall")
 
-## Si el salto lleva un mortal lateral y el atleta corre: alarga un poco la flexión y gira el
-## cuerpo de lado (el lado hacia el que gira el mortal mira en la dirección de la carrera).
+## Si el salto lleva un mortal lateral: alarga un poco la flexión y gira el cuerpo de lado (el
+## lado hacia el que gira el mortal mira hacia delante). Así el sideflip avanza hacia donde se dirige
+## al personaje, como un mortal adelante pero de lado, también parado o andando.
 func _prepare_side_turn(spd: float) -> void:
 	side_turn = 0.0
-	if flick_timer <= 0.0 or spd < 2.5:
+	side_travel = Vector3.ZERO
+	if flick_timer <= 0.0:
 		return
 	var sec := TouchControls.sector_of(flick_buffer)
 	if sec != 0 and sec != 4:
 		return
 	var hs := 1.0 if sec == 0 else -1.0
-	var v := horizontal_velocity().normalized()
+	# Dirección del mortal: hacia donde el jugador dirige al personaje con el joystick; sin
+	# joystick, hacia donde va (o hacia donde mira si está parado).
+	var v := horizontal_velocity()
+	var wd := wish_dir()
+	wd.y = 0.0
+	if intent.move.length() > 0.2 and wd.length() > 0.01:
+		v = wd
+	elif spd < 1.0 or v.length() < 0.5:
+		v = Vector3(facing.x, 0.0, facing.z)
+	v = v.normalized()
+	side_travel = v
 	side_target = Vector3.UP.cross(v) * hs
 	side_turn = 1.0
 
@@ -907,10 +920,14 @@ func _do_jump(kind: String, link := {}) -> void:
 		# Mortal en el sitio: sin joystick el empuje de la técnica casi no desplaza (para caer donde
 		# se despega o encima del mismo muro); con el joystick, desplaza. Gainer y aerial siempre avanzan.
 		var aim := 1.0 if takeoff_style in ["gainer", "aerial", "butterfly", "chutada"] else lerpf(0.15, 1.0, clampf(intent.move.length() / 0.6, 0.0, 1.0))
-		velocity.x += facing.x * float(tk.fwd) * slow * aim
-		velocity.z += facing.z * float(tk.fwd) * slow * aim
+		var push_dir := facing
+		if takeoff_style in ["side", "double_side"] and side_travel != Vector3.ZERO:
+			push_dir = side_travel                   # de lado, pero avanzando hacia donde miraba
+		velocity.x += push_dir.x * float(tk.fwd) * slow * aim
+		velocity.z += push_dir.z * float(tk.fwd) * slow * aim
 		_edge_flip_assist(takeoff_style, spd)
 	takeoff_style = ""
+	side_travel = Vector3.ZERO
 	_aim_at_buoy()
 	var td := _tramp_under()
 	var on_tramp := not td.is_empty() and absf(global_position.y - float(td.y)) < 0.2
