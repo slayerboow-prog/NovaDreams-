@@ -88,31 +88,29 @@ func _tune_materials(mi: MeshInstance3D) -> void:
 		var m := src.duplicate() as StandardMaterial3D
 		var nm := String(src.resource_name).to_lower()
 		if nm.ends_with("body"):
-			# Piel: poros y microrelieve, brillo algo mayor en frente, nariz y pómulos, y un borde
-			# cálido a contraluz (como la luz que atraviesa la piel en orejas y bordes)
+			# Piel pintada (estilo cartoon, tools/athlete/v3_style.py): suave, brillo amplio y uniforme,
+			# relieve solo de los volúmenes grandes y un borde cálido a contraluz
 			m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-			m.roughness = 1.0
-			m.metallic_specular = 0.42
-			if ResourceLoader.exists(SKIN_ROUGH):
-				m.roughness_texture = load(SKIN_ROUGH)
-				m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+			m.roughness = 0.62
+			m.metallic_specular = 0.35
+			m.roughness_texture = null
 			if ResourceLoader.exists(SKIN_NORMAL):
 				m.normal_enabled = true
 				m.normal_texture = load(SKIN_NORMAL)
-				m.normal_scale = 0.55
+				m.normal_scale = 0.3
 			m.rim_enabled = true
-			m.rim = 0.22
+			m.rim = 0.3
 			m.rim_tint = 0.75
 		elif nm.contains("suit") or nm.contains("cargo"):
 			m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-			# Camiseta de tirantes y pantalón cargo negros: trama y pliegues (mapa de normales) y un
-			# brillo suave de tejido en los bordes; paneles, ribetes y logo P ya van en la textura
-			m.roughness = 0.86
+			# Camiseta azul con paneles naranjas y pantalón cargo carbón (v3): pliegues grandes y un
+			# brillo suave en los bordes; paneles, ribetes y logo P ya van en la textura
+			m.roughness = 0.8
 			m.metallic_specular = 0.3
 			m.albedo_color = Color(1.0, 1.0, 1.0)
 			if m.normal_texture != null:
 				m.normal_enabled = true
-				m.normal_scale = 0.8
+				m.normal_scale = 0.6
 			m.rim_enabled = true
 			m.rim = 0.4
 			m.rim_tint = 0.25
