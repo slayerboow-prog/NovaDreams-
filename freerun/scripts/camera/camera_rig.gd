@@ -193,7 +193,11 @@ func _process(dt: float) -> void:
 	var ref_smooth := 0.12
 	if in_air:
 		var t0 := player.takeoff_y
-		if ppos.y >= t0:
+		if player.tramp_air:
+			# Cama elástica: sube y baja varios metros en el sitio; la cámara le acompaña
+			ref_want = ppos.y - 0.35
+			ref_smooth = 0.1
+		elif ppos.y >= t0:
 			# Saltos muy altos (boya): nunca más de ~1 m por debajo del atleta, para no perderlo por arriba
 			ref_want = maxf(t0 + (ppos.y - t0) * 0.35, ppos.y - 1.0)
 			ref_smooth = 0.16

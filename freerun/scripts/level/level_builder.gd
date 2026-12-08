@@ -27,6 +27,7 @@ var info := {
 	"water": [] as Array[AABB],
 	"checkpoints": [],
 	"buoys": [],          # boyas de playa (trampolín): {"pos": centro, "node": malla}
+	"trampolines_list": [],   # camas elásticas: {"rect": Rect2 (x, z), "y": lona, "node", "rest_y"}
 	"sand": [] as Array[AABB],   # zonas de arena (recepciones más suaves)
 	"foam": [] as Array[AABB],   # fosos de espuma del gimnasio (recepciones muy blandas)
 }

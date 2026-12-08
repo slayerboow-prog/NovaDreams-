@@ -35,7 +35,23 @@ var _trick_was_active := false
 var buoy_press_t := -1.0                 # tiempo desde que se pulsó SALTO llegando a la boya
 var buoy_post := 0.0                     # ventana tras el rebote para pulsar SALTO
 var buoy_air := false                    # vuelo lanzado por la boya (sin salto corto al soltar)
+## Camas elásticas: {"rect": Rect2 (x, z) de la lona, "y": altura de la lona, "node": malla}.
+## Rebote real: cada caída devuelve parte de la velocidad con la que llega; SALTO en el contacto
+## suma impulso (la altura crece rebote a rebote hasta ~4 m); sin pulsar, se apaga y queda de pie.
+var trampolines: Array = []
+var tramp_air := false                    # vuelo de cama elástica (su tope de altura es otro)
+var tramp_press_t := -1.0                 # SALTO pulsado antes de tocar la lona (s desde la pulsación)
+var tramp_post := 0.0                     # ventana tras el contacto en la que SALTO aún vale
+var tramp_bounces := 0                    # rebotes seguidos en la cama
+const TRAMP_REST := 0.8                   # parte de la velocidad que devuelve la lona
+const TRAMP_PUMP := 2.6                   # impulso de piernas con SALTO a tiempo
+const TRAMP_START_VY := 4.0               # primer bote desde de pie en la lona (~0,8 m)
+const TRAMP_STOP_VY := 3.2                # sin pulsar y por debajo de esto: se clava de pie
+const TRAMP_MAX_VY := 9.0                 # techo: ~4,1 m (una cama elástica de competición)
+const TRAMP_PRESS := 0.28                 # SALTO hasta este tiempo antes del contacto
+const TRAMP_POST := 0.12                  # o hasta este después
 var buoy_aimed := false                  # salto apuntado a una boya (trayectoria calculada: se respeta)
+const BUOY_MAX_VY := 6.26                # tope de la boya y del lache: 2 m
 const BUOY_VY := 5.6                     # rebote de la boya (~1,6 m); el impulso perfecto llega al tope de 2 m
 const BUOY_MIN_SPEED := 4.0             # hay que llegar corriendo (andando no rebota)
 const BUOY_PERFECT := 0.12              # SALTO a menos de esto del contacto = impulso perfecto
@@ -302,6 +318,9 @@ func _set_state(s: int) -> void:
 	if s != State.AIR:
 		buoy_air = false
 		buoy_aimed = false
+		tramp_air = false
+		if s != State.GROUND or _tramp_under().is_empty():
+			tramp_bounces = 0
 	state_changed.emit(old, s)
 
 func _turn_facing(dir: Vector3, rate: float, dt: float) -> void:
@@ -421,6 +440,8 @@ func _physics_process(dt: float) -> void:
 		return
 	prev_velocity = velocity
 	buoy_cd = maxf(0.0, buoy_cd - dt)
+	if (state == State.GROUND or state == State.AIR) and _tramp_check(dt):
+		return
 	if (state == State.GROUND or state == State.AIR) and _buoy_check(dt):
 		return
 	_cap_jump()
@@ -798,12 +819,21 @@ func _kick_dir() -> int:
 ## enlaces, rebotes, paredes o boyas se suman, pero la subida se limita.
 func _cap_jump() -> void:
 	var vmax := t.max_jump_velocity()
+	if tramp_air:
+		vmax = TRAMP_MAX_VY
+	elif buoy_air:
+		vmax = BUOY_MAX_VY                        # boya de la playa y suelta de barra: algo más de vuelo
 	if velocity.y > vmax:
 		velocity.y = vmax
 
+const RUN_JUMP_MAX_HS := 6.0            # al saltar corriendo se frena en la batida: ~4,5 m de salto a sprint
 func _do_jump(kind: String, link := {}) -> void:
 	var spd := speed()
 	velocity.y = t.jump_velocity + spd * t.jump_speed_bonus
+	if kind == "run" and spd > RUN_JUMP_MAX_HS:
+		var hk := RUN_JUMP_MAX_HS / spd
+		velocity.x *= hk
+		velocity.z *= hk
 	if flow_boost > 0.0:
 		velocity.x *= 1.0 + 0.04 * flow_boost     # en flow el salto llega un poco más lejos
 		velocity.z *= 1.0 + 0.04 * flow_boost
@@ -833,7 +863,18 @@ func _do_jump(kind: String, link := {}) -> void:
 		_edge_flip_assist(takeoff_style, spd)
 	takeoff_style = ""
 	_aim_at_buoy()
+	var td := _tramp_under()
+	var on_tramp := not td.is_empty() and absf(global_position.y - float(td.y)) < 0.2
+	if on_tramp:
+		# Desde de pie en la lona: la cama devuelve el impulso (también para los mortales)
+		velocity.y = maxf(velocity.y + 0.9, TRAMP_START_VY)
+		velocity.x *= 0.4
+		velocity.z *= 0.4
 	_enter_air(kind)
+	if on_tramp:
+		tramp_air = true
+		buoy_air = true
+		tramp_bounces += 1
 	if not link.is_empty():
 		_apply_link_to_air(link)
 	move_and_slide()
@@ -1350,6 +1391,93 @@ func _buoy_check(dt: float) -> bool:
 		_buoy_launch(bd, hv)
 		return true
 	return false
+
+## Cama elástica bajo el atleta (dentro de la lona, por encima o a su altura). {} si no.
+func _tramp_under() -> Dictionary:
+	var p := global_position
+	for td in trampolines:
+		var r: Rect2 = td.rect
+		if r.grow(-0.1).has_point(Vector2(p.x, p.z)) and p.y > float(td.y) - 0.3:
+			return td
+	return {}
+
+## Rebote en cama elástica. Devuelve true si rebotó (estado ya cambiado).
+func _tramp_check(dt: float) -> bool:
+	if trampolines.is_empty():
+		return false
+	if tramp_press_t >= 0.0:
+		tramp_press_t += dt
+		if tramp_press_t > TRAMP_PRESS:
+			tramp_press_t = -1.0
+	var td := _tramp_under()
+	# Ventana tras el contacto: SALTO un instante tarde aún impulsa
+	if tramp_post > 0.0:
+		tramp_post -= dt
+		if intent.jump_pressed and state == State.AIR and tramp_air:
+			velocity.y = minf(velocity.y + TRAMP_PUMP * 0.85, TRAMP_MAX_VY)
+			_emit_move("Trampoline Boost", 1.0, {})
+			tramp_post = 0.0
+			jump_buffer = 0.0
+			intent.jump_pressed = false
+	if td.is_empty():
+		return false
+	var y: float = td.y
+	var p := global_position
+	if state == State.AIR and velocity.y < 0.0 and intent.jump_pressed and p.y < y + 3.0:
+		tramp_press_t = 0.0                      # cayendo hacia la lona: el impulso se guarda
+		jump_buffer = 0.0
+		intent.jump_pressed = false
+	if state == State.GROUND:
+		if (intent.jump_pressed or jump_buffer > 0.0) and absf(p.y - y) < 0.15:
+			jump_buffer = 0.0
+			intent.jump_pressed = false
+			_tramp_bounce(td, TRAMP_START_VY, true)
+			return true
+		return false
+	if state != State.AIR or velocity.y >= 0.0:
+		return false
+	# Contacto (previsto este fotograma: a mucha velocidad la lona no se atraviesa ni se "aterriza")
+	if p.y + velocity.y * dt > y + 0.03:
+		return false
+	var incoming := -velocity.y
+	var pumped := tramp_press_t >= 0.0 and tramp_press_t <= TRAMP_PRESS
+	tramp_press_t = -1.0
+	if not _buoy_credit_trick():
+		# Cae mal (de espaldas o de cabeza): la lona lo devuelve flojo y sin puntos
+		_tramp_bounce(td, clampf(incoming * 0.35, 1.5, 3.0), false)
+		return true
+	var vy := incoming * TRAMP_REST + (TRAMP_PUMP if pumped else 0.0)
+	if not pumped and vy < TRAMP_STOP_VY:
+		global_position.y = y
+		return false                             # se clava: recepción normal de pie sobre la lona
+	_tramp_bounce(td, minf(vy, TRAMP_MAX_VY), pumped)
+	return true
+
+func _tramp_bounce(td: Dictionary, vy: float, pumped: bool) -> void:
+	var y: float = td.y
+	var r: Rect2 = td.rect
+	global_position.y = maxf(global_position.y, y)
+	# La lona frena casi todo el desplazamiento y empuja un poco hacia el centro: se rebota en el sitio
+	var hv := horizontal_velocity() * 0.3
+	var to_c := Vector3(r.get_center().x - global_position.x, 0.0, r.get_center().y - global_position.z)
+	hv += to_c * 0.6
+	velocity = Vector3(hv.x, vy, hv.z)
+	precision_t = 0.0
+	jump_target = Vector3.INF
+	tramp_bounces += 1
+	_enter_air("run")
+	tramp_air = true
+	buoy_air = true                              # sin salto corto al soltar SALTO
+	tramp_post = 0.0 if pumped else TRAMP_POST
+	_emit_move("Trampoline Boost" if pumped else "Trampoline Bounce", 1.0, {"vy": vy, "bounces": tramp_bounces})
+	var node = td.get("node")
+	if node is Node3D and (node as Node3D).is_inside_tree():
+		var n := node as Node3D                  # la lona se hunde y recupera
+		n.scale = Vector3(1.0, 1.0, 1.0)
+		n.position.y = float(td.get("rest_y", n.position.y)) - clampf(vy * 0.03, 0.05, 0.3)
+		var tw := n.create_tween()
+		tw.tween_property(n, "position:y", float(td.get("rest_y", n.position.y + 0.1)), 0.35).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+	move_and_slide()
 
 ## Boya justo bajo los pies (encima de su superficie). {} si no.
 func _buoy_below() -> Dictionary:
@@ -2897,6 +3025,7 @@ func _bar_swing(dt: float) -> bool:
 		ledge_cooldown = 0.45
 		bar_catch_cd = 0.6
 		_enter_air("ledge")
+		buoy_air = true                           # el balanceo da el vuelo (tope de 2 m, como la boya)
 		tricks.takeoff_kind = "wall"
 		_emit_move("Lache", 1.0, {"difficulty": clampf(0.4 + absf(om) * 0.12, 0.4, 1.0)})
 		if intent.flick != Vector2.ZERO:

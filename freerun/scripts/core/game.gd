@@ -46,6 +46,7 @@ func _ready() -> void:
 	player.water_volumes = level_info.water
 	player.stair_runs = level_info.get("world_stairs", [])
 	player.buoys = level_info.get("buoys", [])
+	player.trampolines = level_info.get("trampolines_list", [])
 	player.sand_zones = level_info.get("sand", [])
 	player.foam_zones = level_info.get("foam", [])
 	crowd = Crowd.new()

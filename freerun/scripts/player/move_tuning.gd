@@ -21,15 +21,15 @@ extends Resource
 
 # Salto y aire
 ## Gravedad real (9,81 m/s²), también en las acrobacias. Ningún salto sube más de
-## max_jump_height (2 m): la velocidad de subida se limita a sqrt(2·g·h).
+## max_jump_height (1,6 m; las camas elásticas aparte): la velocidad de subida se limita a sqrt(2·g·h).
 @export var gravity := 9.81
 @export var trick_gravity_mult := 1.0
 @export var jump_velocity := 3.1        # salto en el sitio de ~0,5 m (como un atleta real)
-@export var jump_speed_bonus := 0.12    # la carrera da impulso: a sprint, ~1 m
-@export var max_jump_height := 2.0      # lo máximo que sube cualquier salto (m)
+@export var jump_speed_bonus := 0.08    # la carrera da algo de impulso: a sprint, ~0,7 m
+@export var max_jump_height := 1.6      # lo máximo que sube cualquier salto (m), como un atleta real
 @export var low_jump_mult := 2.2        # soltar salto pronto = salto corto
 @export var max_fall := 53.0            # velocidad terminal real de una persona
-@export var air_accel := 7.0
+@export var air_accel := 5.0            # en el aire apenas se corrige (no se alarga el salto)
 @export var coyote_time := 0.12
 @export var jump_buffer_time := 0.14
 @export var jump_load_time := 0.07     # flexión previa al despegue (anticipación visible)
