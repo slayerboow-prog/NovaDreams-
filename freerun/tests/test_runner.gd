@@ -94,6 +94,8 @@ func _run_all() -> void:
 	await t_parkour_auto()
 	await t_locomotion()
 	await t_sprint_mocap()
+	await t_slide()
+	await t_slide_lane()
 	await t_precise_move()
 	await t_jump()
 	await t_backflip()
@@ -116,6 +118,7 @@ func _run_all() -> void:
 	await t_dual_stick()
 	await t_new_controls()
 	await t_wheel_twist()
+	await t_sideflip_air()
 	await t_wheel_no_twist()
 	await t_touch_layout()
 	await t_ring_buttons()
@@ -224,6 +227,75 @@ func t_locomotion() -> void:
 
 ## Esprint de captura real (Mixamo "Sprint"): a velocidad de sprint la pose de carrera es la del
 ## esprint capturado (rodillas altas), y al trote no entra.
+## SLIDE: corriendo hacia una viga baja (paso libre por debajo de ~1 m) se desliza solo por debajo,
+## pasa al otro lado y se levanta corriendo; con una barra alta o una caja no se desliza.
+func _slide_beam(bottom: float, size := Vector3(2.4, 0.3, 0.3), y_center := -1.0) -> StaticBody3D:
+	var b := StaticBody3D.new()
+	var col := CollisionShape3D.new()
+	var bs := BoxShape3D.new(); bs.size = size
+	col.shape = bs
+	b.add_child(col)
+	b.position = Vector3(-35, y_center if y_center >= 0.0 else bottom + size.y * 0.5, 26)
+	game.add_child(b)
+	return b
+
+func t_slide() -> void:
+	check("Slide: captura cargada", game.rig.slide_clip != null and game.rig.slide_clip.frame_count() > 60, "")
+	var beam := _slide_beam(1.02)
+	await frames(2)
+	await place(Vector3(-35, 0.1, 36), Vector3.FORWARD)
+	var st := {"slid": false, "low": 9.0, "h": 9.0}
+	await run(func(i, f):
+		i.move = Vector2(0, 1.0); i.sprint = true
+		if player.state == PlayerController.State.SLIDE:
+			st.slid = true
+			st.h = minf(st.h, player._cap.height)
+			st.low = minf(st.low, game.rig.get_node("Hips").global_position.y - player.global_position.y if game.rig.has_node("Hips") else 0.0), 200,
+		func(): return player.global_position.z < 22.0 and player.state == PlayerController.State.GROUND)
+	check("Slide: entra solo corriendo hacia la viga baja y pasa por debajo", st.slid and "Slide" in moves and player.global_position.z < 23.0,
+		"z %.2f %s %s" % [player.global_position.z, moves, PlayerController.STATE_NAMES[player.state]])
+	check("Slide: cápsula baja debajo (%.2f m) y de pie al salir (%.2f m)" % [st.h, player._cap.height],
+		st.h <= 1.0 and is_equal_approx(player._cap.height, PlayerController.CAPSULE_HEIGHT), "")
+	check("Slide: sale corriendo (%.1f m/s)" % player.speed(), player.speed() > 3.0 and player.state == PlayerController.State.GROUND, "")
+	beam.queue_free()
+	# Barra alta (pasa de pie) y caja (se salta, no se desliza): no hay slide
+	for cfg in [[2.0, Vector3(2.4, 0.3, 0.3), -1.0], [0.0, Vector3(2.4, 1.0, 0.6), 0.5]]:
+		var o := _slide_beam(cfg[0], cfg[1], cfg[2])
+		await frames(2)
+		await place(Vector3(-35, 0.1, 36), Vector3.FORWARD)
+		var s2 := {"slid": false}
+		await run(func(i, f):
+			i.move = Vector2(0, 1.0); i.sprint = true
+			s2.slid = s2.slid or player.state == PlayerController.State.SLIDE, 110)
+		check("Slide: no se desliza %s" % ("bajo una barra alta" if cfg[0] > 1.5 else "contra una caja"), not s2.slid, "")
+		o.queue_free()
+	await frames(2)
+
+## Calle de SLIDE de la Academia: corriendo recto pasa por debajo de las tres vigas deslizándose.
+func t_slide_lane() -> void:
+	var sl: Dictionary = game.level_info.get("slide_lane", {})
+	check("Slide: calle de la Academia construida", not sl.is_empty(), "")
+	if sl.is_empty():
+		return
+	var a: Vector3 = sl.start
+	var b: Vector3 = sl.end
+	var dir := Vector3(b.x - a.x, 0, b.z - a.z).normalized()
+	var total := Vector2(b.x - a.x, b.z - a.z).length()
+	await place(a, dir)
+	var st := {"n": 0, "was": false}
+	var past := func() -> float: return Vector3(player.global_position.x - a.x, 0, player.global_position.z - a.z).dot(dir)
+	await run(func(i, f):
+		var y := player.camera_yaw
+		i.move = Vector2(dir.dot(Vector3(cos(y), 0, -sin(y))), dir.dot(Vector3(-sin(y), 0, -cos(y))))
+		i.sprint = true
+		var now := player.state == PlayerController.State.SLIDE
+		if now and not st.was: st.n += 1
+		st.was = now, 400,
+		func(): return past.call() > total and player.state == PlayerController.State.GROUND)
+	st.n = moves.count("Slide")
+	check("Slide: pasa las 3 vigas de la Academia deslizándose (%d slides)" % st.n,
+		st.n == 3 and past.call() > total - 0.5, "avanza %.1f/%.1f %s" % [past.call(), total, moves])
+
 func t_sprint_mocap() -> void:
 	var rig: BodyRig = game.rig
 	check("Esprint capturado cargado", rig.loco.has("sprint") and float(rig.loco.sprint.speed) > 5.5, str(rig.loco.keys()))
@@ -897,6 +969,39 @@ func t_wheel_twist() -> void:
 	check("Sideflip con el joystick a la derecha: gira y avanza hacia la derecha (de lado, cabeza delante)",
 		"Sideflip" in moves and dj.x > 1.0 and absf(dj.z) < 0.6 and absf(sj.face.x) < 0.35 and sj.head.x > 0.2,
 		"%s desplaz (%.2f, %.2f) mira %s cabeza %s" % [moves, dj.x, dj.z, sj.face, sj.head])
+
+## Sideflip pedido ya en el aire (SALTO y luego el botón SIDE FLIP, como se juega en el móvil):
+## el cuerpo se pone de lado enseguida y el mortal avanza hacia delante, como un mortal adelante de
+## lado, hacia donde se dirige al personaje (corriendo recto = recto; joystick a la derecha = derecha).
+func t_sideflip_air() -> void:
+	for cfg in [[Vector2(-1, 0), Vector3.FORWARD], [Vector2(1, 0), Vector3.FORWARD], [Vector2(-1, 0), Vector3.RIGHT]]:
+		await place(Vector3(-35, 0.1, 40), Vector3.FORWARD)
+		var wd: Vector3 = cfg[1]
+		var sa := {"p0": Vector3.ZERO, "face": Vector3.ZERO, "head": Vector3.ZERO, "air_f": -1}
+		await run(func(i, f):
+			var y := player.camera_yaw
+			var mv := wd if f < 75 else Vector3.ZERO
+			i.move = Vector2(mv.dot(Vector3(cos(y), 0, -sin(y))), mv.dot(Vector3(-sin(y), 0, -cos(y))))
+			if wd == Vector3.RIGHT and f < 40: i.move = Vector2(0, 1)          # corre recto y gira el joystick en el aire
+			i.jump_pressed = f == 40
+			if player.state == PlayerController.State.AIR and sa.air_f < 0: sa.air_f = f
+			var fl: bool = sa.air_f >= 0 and f == sa.air_f + 3
+			i.flick = cfg[0] if fl else Vector2.ZERO
+			if fl: sa.p0 = player.global_position
+			if player.state == PlayerController.State.AIR and absf(player.tricks.total_roll) > 1.2 and sa.face == Vector3.ZERO:
+				var sk: Skeleton3D = game.rig.human.skeleton
+				sa.face = player.facing
+				sa.head = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("head")).origin - sk.global_transform * sk.get_bone_global_pose(sk.find_bone("pelvis")).origin, 240,
+			func(): return sa.air_f >= 0 and _f > sa.air_f + 10 and player.state != PlayerController.State.AIR)
+		var dir: Vector3 = Vector3.FORWARD if wd == Vector3.FORWARD else (Vector3.FORWARD + Vector3.RIGHT).normalized()
+		var d: Vector3 = player.global_position - sa.p0
+		d.y = 0.0
+		var side_ang := rad_to_deg(sa.face.angle_to(d.normalized())) if d.length() > 0.3 else 0.0
+		var head_fwd: float = Vector3(sa.head.x, 0, sa.head.z).dot(d.normalized()) if d.length() > 0.3 else 0.0
+		check("Sideflip en el aire (%s%s): de lado (%.0f° respecto al avance), cabeza hacia delante (%.2f), avanza %.1f m" % [
+			"izq." if cfg[0].x < 0 else "der.", ", joystick a la derecha" if wd == Vector3.RIGHT else "", side_ang, head_fwd, d.length()],
+			"Sideflip" in moves and side_ang > 65.0 and side_ang < 115.0 and head_fwd > 0.2 and d.length() > 1.5
+			and (wd == Vector3.FORWARD or d.x > 0.8), "%s desplaz %s" % [moves, d])
 
 ## Controles definitivos: VAULT, AGARRAR, tricking de suelo con el joystick derecho, Kip-up.
 func t_new_controls() -> void:

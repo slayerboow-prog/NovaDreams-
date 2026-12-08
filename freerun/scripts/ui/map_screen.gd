@@ -160,6 +160,7 @@ func render_aerial() -> void:
 		e.fog_enabled = false
 		e.volumetric_fog_enabled = false
 		e.ssao_enabled = false
+		e.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED   # el mar no refleja el sol del cielo
 		cam.environment = e
 	vp.add_child(cam)
 	add_child(vp)
@@ -184,11 +185,14 @@ func render_aerial() -> void:
 	var sun: DirectionalLight3D = game.get("sun")
 	var sun_d := 0.0
 	var sun_sh := false
+	var sun_spec := 1.0
 	if sun:
 		sun_d = sun.directional_shadow_max_distance
 		sun_sh = sun.shadow_enabled
+		sun_spec = sun.light_specular
 		sun.directional_shadow_max_distance = 600.0
 		sun.shadow_enabled = true
+		sun.light_specular = 0.0          # sin el reflejo blanco del sol sobre el mar en la foto cenital
 	for i in 3:
 		await RenderingServer.frame_post_draw
 	var img := vp.get_texture().get_image()
@@ -201,6 +205,7 @@ func render_aerial() -> void:
 	if sun:
 		sun.directional_shadow_max_distance = sun_d
 		sun.shadow_enabled = sun_sh
+		sun.light_specular = sun_spec
 	vp.queue_free()
 	rendering = false
 	if img and not img.is_empty():
@@ -359,9 +364,6 @@ func _draw() -> void:
 		_img.texture = tex
 		_img.position = r.position
 		_img.size = r.size
-		# marco: resplandor morado y borde fino alrededor de la tierra fotografiada
-		for i in 4:
-			draw_rect(r.grow((4 - i) * 5.0 * s), Color(PURPLE, 0.04 * a), false, 5.0 * s)
 	else:
 		_draw_fallback()
 	_draw_vignette()
@@ -542,9 +544,11 @@ func _layout_badges() -> void:
 		Rect2(0, size.y - 110 * s, size.x, 110 * s), Rect2(0, 0, 320 * s, 125 * s)]
 	for b in order:
 		var p := w2s(b.pos)
-		var tw := maxf(f_name.get_string_size(String(b.name), HORIZONTAL_ALIGNMENT_LEFT, -1, int(20 * s)).x,
-			ArenaStyle.text_w(String(b.sub), "cond", int(14 * s)))
-		var sz := Vector2(52.0 * s + tw + 26 * s, 54 * s)
+		var cp := _compact(b)
+		var tw := f_name.get_string_size(String(b.name), HORIZONTAL_ALIGNMENT_LEFT, -1, int((16 if cp else 20) * s)).x
+		if not cp:
+			tw = maxf(tw, ArenaStyle.text_w(String(b.sub), "cond", int(14 * s)))
+		var sz := Vector2((40.0 if cp else 52.0) * s + tw + (16 if cp else 26) * s, (36 if cp else 54) * s)
 		var cands := [Vector2(-sz.x * 0.5, -72 * s), Vector2(-sz.x * 0.5, 18 * s), Vector2(18 * s, -sz.y * 0.5),
 			Vector2(-sz.x - 18 * s, -sz.y * 0.5), Vector2(-sz.x * 0.5, -130 * s), Vector2(-sz.x * 0.5, 76 * s)]
 		var best := Rect2(p + cands[0], sz)
@@ -560,6 +564,10 @@ func _layout_badges() -> void:
 				break
 		placed.append(best)
 		b.rect = best
+
+## Con el mapa alejado los rótulos van en pequeño (icono y nombre); al acercar, con subtítulo.
+func _compact(b: Dictionary) -> bool:
+	return zoom < 2.4 and b.key != selected
 
 func _draw_badge(b: Dictionary, sel: bool) -> void:
 	var s := _s()
@@ -587,10 +595,16 @@ func _draw_badge(b: Dictionary, sel: bool) -> void:
 	# acento de color del distrito (raya fina arriba)
 	draw_line(r.position + Vector2(16 * s, 1.5 * s), r.position + Vector2(r.size.x * 0.55, 1.5 * s), col, 2.5 * s)
 	# icono en un disco morado
-	var ic := r.position + Vector2(29 * s, r.size.y * 0.5)
-	draw_circle(ic, 19 * s, Color(PURPLE_D, 0.95))
-	draw_arc(ic, 19 * s, 0, TAU, 28, Color(PURPLE_L, 0.8), 1.5 * s, true)
-	district_icon(self, String(b.icon), ic, 26 * s, Color.WHITE)
+	var cp := _compact(b)
+	var ir := (13.0 if cp else 19.0) * s
+	var ic := r.position + Vector2(ir + 10 * s, r.size.y * 0.5)
+	draw_circle(ic, ir, Color(PURPLE_D, 0.95))
+	draw_arc(ic, ir, 0, TAU, 28, Color(PURPLE_L, 0.8), 1.5 * s, true)
+	district_icon(self, String(b.icon), ic, ir * 1.37, Color.WHITE)
+	if cp:
+		draw_string(ArenaStyle.font("display"), Vector2(r.position.x + 40 * s, r.position.y + r.size.y * 0.5 + 6 * s), String(b.name),
+			HORIZONTAL_ALIGNMENT_LEFT, -1, int(16 * s), col)
+		return
 	var tx := r.position.x + 56 * s
 	draw_string(ArenaStyle.font("display"), Vector2(tx, r.position.y + 25 * s), String(b.name), HORIZONTAL_ALIGNMENT_LEFT, -1, int(20 * s), col)
 	ArenaStyle.text(self, Vector2(tx, r.position.y + 44 * s), String(b.sub), "cond", int(14 * s), Color(1, 1, 1, 0.88), HORIZONTAL_ALIGNMENT_LEFT, -1, false)

@@ -15,8 +15,8 @@ signal entered_water(result: Dictionary)
 signal respawned
 signal trick_started(style: String)       # empieza un mortal (para la cámara lenta)
 
-enum State { GROUND, AIR, VAULT, WALLRUN, WALLCLIMB, HANG, CLIMB_UP, ROLL, CRASH, SWIM, SKILL }
-const STATE_NAMES := ["Suelo", "Aire", "Vault", "Wall Run", "Wall Climb", "Colgado", "Subida", "Rodando", "Caída", "Agua", "Habilidad"]
+enum State { GROUND, AIR, VAULT, WALLRUN, WALLCLIMB, HANG, CLIMB_UP, ROLL, CRASH, SWIM, SKILL, SLIDE }
+const STATE_NAMES := ["Suelo", "Aire", "Vault", "Wall Run", "Wall Climb", "Colgado", "Subida", "Rodando", "Caída", "Agua", "Habilidad", "Slide"]
 
 const CAPSULE_RADIUS := 0.24              # ajustada al cuerpo: puede quedar a ~10 cm de un muro
 const CAPSULE_HEIGHT := 1.8
@@ -130,6 +130,8 @@ var twist_lock := false                 # el joystick derecho hizo un movimiento
 var side_turn := 0.0                    # > 0: girando el cuerpo de lado antes de un sideflip en carrera
 var side_target := Vector3.ZERO
 var side_travel := Vector3.ZERO         # sideflip: dirección en la que avanza (la que miraba al empezar)
+var air_side_t := 0.0                    # sideflip pedido ya en el aire: tiempo que queda para ponerse de lado
+const AIR_SIDE_TURN := 0.12
 var momentum := 0.0                     # carrera acumulada 0..1: el sprint completo se gana corriendo
 var flow_boost := 0.0                   # 0..1 lo fija el FlowSystem (algo más de velocidad y recuperación)
 var gestures := GestureInterpreter.new() # flick, mantener, arco, cambio de dirección... del joystick derecho
@@ -164,6 +166,16 @@ var stick_t := 0.0                      # tras subirse a una superficie corta: n
 var stick_cap := 0.0
 var dive_up := false                    # dive desde el suelo (SALTO mantenido): horizontal (90°) mientras sube
 var dive_air_buffer := 0.0              # DIVE pulsado en el aire durante un mortal: sale al terminarlo
+## SLIDE: corriendo hacia un hueco bajo (barra, tubo o mesa a la altura del pecho con el paso libre
+## por debajo) el atleta se desliza solo por debajo, sentado y con una pierna por delante.
+const SLIDE_CAP_H := 0.9                  # cápsula durante el slide (cabe por huecos de ~1 m)
+const SLIDE_MIN_T := 0.45                 # tiempo mínimo tumbado
+const SLIDE_MAX_T := 1.1                  # sin nada encima, se levanta a lo sumo a este tiempo
+const SLIDE_EXIT_T := 0.32                # levantarse
+const SLIDE_MIN_SPEED := 3.0              # velocidad desde la que entra solo
+var slide_exit_t := -1.0                  # momento (state_time) en que empezó a levantarse
+var _cap: CapsuleShape3D
+var _cap_node: CollisionShape3D
 var roll_pitch0 := 0.0                  # voltereta que empieza ya inclinada (viene de un dive)
 var land_trick := false                 # la última recepción venía de un mortal (amortigua más)
 const DIVE_SPEED_MIN := 3.2             # m/s hacia delante saliendo parado (impulso de piernas)
@@ -256,6 +268,8 @@ func _ready() -> void:
 	shape.shape = cap
 	shape.position = Vector3(0, CAPSULE_HEIGHT * 0.5, 0)
 	add_child(shape)
+	_cap = cap
+	_cap_node = shape
 	sensor = ObstacleSensor.new(self)
 	spawn_transform = global_transform
 
@@ -321,7 +335,10 @@ func _set_state(s: int) -> void:
 	var old := state
 	state = s
 	state_time = 0.0
+	if old == State.SLIDE:
+		_set_capsule(CAPSULE_HEIGHT)
 	if s != State.AIR:
+		air_side_t = 0.0
 		buoy_air = false
 		buoy_aimed = false
 		tramp_air = false
@@ -466,6 +483,7 @@ func _physics_process(dt: float) -> void:
 		State.CRASH: _state_crash(dt)
 		State.SWIM: _state_swim(dt)
 		State.SKILL: _state_skill(dt)
+		State.SLIDE: _state_slide(dt)
 	_cap_jump()
 	_tick_balance(dt)
 	_update_context_hint()
@@ -644,6 +662,9 @@ func _state_ground(dt: float) -> void:
 		if intent.action_pressed and spd > 3.0:
 			_start_roll(false)
 			return
+		if spd > SLIDE_MIN_SPEED and mag > 0.5 and _slide_gap_ahead(hv / spd, spd):
+			_start_slide()
+			return
 	move_and_slide()
 	if not is_on_floor():
 		if jump_load > 0.0:
@@ -655,6 +676,34 @@ func _state_ground(dt: float) -> void:
 ## Si el salto lleva un mortal lateral: alarga un poco la flexión y gira el cuerpo de lado (el
 ## lado hacia el que gira el mortal mira hacia delante). Así el sideflip avanza hacia donde se dirige
 ## al personaje, como un mortal adelante pero de lado, también parado o andando.
+## Sideflip pedido en el aire (botón SIDE FLIP tras SALTO, o rueda en el aire): como un mortal
+## adelante pero de lado. El cuerpo se pone de lado en un instante y el mortal avanza hacia donde el
+## jugador dirige al personaje (joystick); sin joystick, hacia donde iba o miraba.
+func _begin_air_side(d: Vector2) -> void:
+	var sec := TouchControls.sector_of(d)
+	if sec != 0 and sec != 4:
+		return
+	var hs := 1.0 if sec == 0 else -1.0
+	var hv := horizontal_velocity()
+	var v := hv
+	var wd := wish_dir()
+	wd.y = 0.0
+	var steering := intent.move.length() > 0.2 and wd.length() > 0.01
+	if steering:
+		v = wd
+	elif v.length() < 0.5:
+		v = Vector3(facing.x, 0.0, facing.z)
+	v.y = 0.0
+	v = v.normalized()
+	var tgt := Vector3.UP.cross(v) * hs
+	if absf(facing.signed_angle_to(tgt, Vector3.UP)) < 0.25:
+		return                                    # ya despegó de lado (rueda en la flexión)
+	side_target = tgt
+	air_side_t = AIR_SIDE_TURN
+	if steering and hv.length() > 0.5:
+		velocity.x = v.x * hv.length()            # avanza hacia donde se le dirige
+		velocity.z = v.z * hv.length()
+
 func _prepare_side_turn(spd: float) -> void:
 	side_turn = 0.0
 	side_travel = Vector3.ZERO
@@ -1307,6 +1356,9 @@ func _state_air(dt: float) -> void:
 	velocity.y = maxf(velocity.y - g * dt, -t.max_fall)
 	peak_y = maxf(peak_y, global_position.y)
 
+	if air_side_t > 0.0:
+		_turn_facing(side_target, PI / AIR_SIDE_TURN, dt)
+		air_side_t -= dt
 	if intent.cork_request:
 		# Botón CORK en el aire: durante un cork = ST (caer a un pie, sin enlazar nada solo); si no hay
 		# mortal (cayendo de una altura, desde el borde) empieza el cork justo en ese punto; durante
@@ -1318,7 +1370,10 @@ func _state_air(dt: float) -> void:
 	elif intent.flick != Vector2.ZERO:
 		if intent.butterfly_request and not tricks.active:
 			tricks.takeoff_speed = maxf(tricks.takeoff_speed, 4.5)
+		var was_side := tricks.active and tricks.style in ["side", "double_side"]
 		_apply_jump_flick(intent.flick, not intent.stick_twist)
+		if not was_side and tricks.active and tricks.style in ["side", "double_side"]:
+			_begin_air_side(intent.flick)
 		if intent.double_flip:
 			tricks.apply_flick(intent.flick, false)            # botón DOBLE en el aire: dos vueltas
 		if extra_twist_t > 0.0 and tricks.active:
@@ -4107,6 +4162,116 @@ func _state_roll(dt: float) -> void:
 		jump_buffer = 0.0
 		_set_state(State.GROUND)
 		_do_jump("run")
+
+# ---------------------------------------------------------------- slide
+
+func _set_capsule(h: float) -> void:
+	if _cap == null or is_equal_approx(_cap.height, h):
+		return
+	_cap.height = h
+	_cap_node.position = Vector3(0, h * 0.5, 0)
+
+## Hueco bajo delante por el que se pasa deslizándose: algo a la altura del pecho, paso libre por
+## debajo (en todo el ancho del cuerpo) y suelo al mismo nivel al otro lado. Una barandilla al
+## borde de un desnivel no cuenta (al otro lado no hay suelo al mismo nivel).
+func _slide_gap_ahead(dir: Vector3, spd: float) -> bool:
+	var feet := global_position
+	var reach := clampf(spd * 0.2, 0.7, 1.6)
+	var hi := sensor.ray(feet + Vector3.UP * 1.3, feet + Vector3.UP * 1.3 + dir * reach)
+	if hi.is_empty() or absf((hi.normal as Vector3).y) > 0.5:
+		return false
+	var dist := ObstacleSensor.flat(hi.position - feet).length()
+	var side := dir.cross(Vector3.UP).normalized()
+	# Altura libre bajo el obstáculo
+	var under: Vector3 = hi.position + dir * 0.12
+	var up := sensor.ray(Vector3(under.x, feet.y + 0.25, under.z), Vector3(under.x, feet.y + 1.45, under.z))
+	if up.is_empty():
+		return false
+	var clear: float = (up.position as Vector3).y - feet.y
+	if clear < SLIDE_CAP_H + 0.06 or clear > 1.5:
+		return false
+	# Paso libre por debajo, a lo ancho y a lo largo (hasta 1,4 m pasado el borde)
+	var span := dist + 1.4
+	for o in [-0.2, 0.0, 0.2]:
+		for hy in [0.3, 0.6]:
+			var a: Vector3 = feet + side * o + Vector3.UP * hy
+			if not sensor.ray(a, a + dir * span).is_empty():
+				return false
+	var gy := sensor.ground_below(feet + dir * span + Vector3.UP * 0.5, 2.0)
+	return gy != -INF and absf(gy - feet.y) < 0.3
+
+func _can_stand() -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	var c := CapsuleShape3D.new()
+	c.radius = CAPSULE_RADIUS * 0.95
+	c.height = CAPSULE_HEIGHT - 0.06
+	q.shape = c
+	q.transform = Transform3D(Basis(), global_position + Vector3.UP * (CAPSULE_HEIGHT * 0.5 + 0.05))
+	q.collision_mask = 1
+	q.exclude = [get_rid()]
+	return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+func _start_slide() -> void:
+	var hv := horizontal_velocity()
+	var spd := hv.length()
+	facing = hv / spd
+	velocity = Vector3(hv.x, -1.0, hv.z)
+	slide_exit_t = -1.0
+	momentum = maxf(0.0, momentum - 0.3)
+	_set_state(State.SLIDE)
+	_set_capsule(SLIDE_CAP_H)
+	_emit_move("Slide", 1.0, {})
+
+func _state_slide(dt: float) -> void:
+	var hv := horizontal_velocity()
+	var spd := hv.length()
+	var standing := slide_exit_t >= 0.0
+	var blocked := not standing and not _can_stand()
+	# Frena poco a poco; mientras tiene algo encima nunca se queda parado debajo
+	spd = move_toward(spd, 0.0, (2.2 if not standing else 5.0) * dt)
+	if blocked:
+		spd = maxf(spd, 2.4)
+	var dir := hv / hv.length() if hv.length() > 0.1 else facing
+	var wish := wish_dir()
+	if wish.length() > 0.2:
+		dir = dir.rotated(Vector3.UP, clampf(dir.signed_angle_to(wish, Vector3.UP), -1.2 * dt, 1.2 * dt))
+	velocity.x = dir.x * spd
+	velocity.z = dir.z * spd
+	velocity.y = -1.0 if is_on_floor() else maxf(velocity.y - t.gravity * dt, -t.max_fall)
+	facing = dir
+	move_and_slide()
+	if not standing and state_time > SLIDE_MIN_T and not blocked \
+			and (state_time > SLIDE_MAX_T or spd < 3.0 or jump_buffer > 0.0 or not is_on_floor()):
+		slide_exit_t = state_time
+		_set_capsule(CAPSULE_HEIGHT)
+		standing = true
+	if not standing:
+		return
+	if spd > SLIDE_MIN_SPEED * 0.8 and is_on_floor() and _slide_gap_ahead(dir, maxf(spd, SLIDE_MIN_SPEED)):
+		# Otra viga baja mientras se levanta: vuelve a tumbarse y sigue deslizándose
+		slide_exit_t = -1.0
+		state_time = 0.28
+		_set_capsule(SLIDE_CAP_H)
+		_emit_move("Slide", 1.0, {})
+		return
+	if not is_on_floor():
+		_enter_air("fall")
+	elif jump_buffer > 0.0 and state_time - slide_exit_t > 0.08:
+		jump_buffer = 0.0
+		_set_state(State.GROUND)
+		_do_jump("run")
+	elif state_time - slide_exit_t > SLIDE_EXIT_T:
+		_set_state(State.GROUND)
+
+## Fase del slide para la animación: 0-1 al tumbarse, 1-2 deslizándose, 2-3 al levantarse.
+func slide_phase() -> float:
+	if state != State.SLIDE:
+		return 0.0
+	if slide_exit_t >= 0.0:
+		return 2.0 + clampf((state_time - slide_exit_t) / SLIDE_EXIT_T, 0.0, 1.0)
+	if state_time < 0.28:
+		return state_time / 0.28
+	return 1.0 + fmod(state_time - 0.28, 1.0)
 
 func roll_progress() -> float:
 	return clampf(state_time / t.roll_time, 0.0, 1.0) if state == State.ROLL else 0.0

@@ -101,6 +101,10 @@ var _rj_clip: MocapClip
 var _rj_air := 99.0
 var _rj_rng := RandomNumberGenerator.new()
 const MOCAP_CLIMB := "res://assets/mocap/ual_climb.json"
+const MOCAP_SLIDE := "res://assets/mocap/ual_slide.json"   # slide (Quaternius UAL 2, CC0)
+var slide_tilt := 0.5                       # escala del giro de la pelvis de la captura
+var slide_drop_max := 0.85               # sentado en el suelo, tronco ~45° atrás
+var slide_clip: MocapClip
 var climb_clip: MocapClip
 var run_jump_clip: MocapClip
 const MOCAP_PREP := 30.0                  # fotogramas de la captura que dura la flexión antes de despegar
@@ -132,6 +136,7 @@ func setup(p: PlayerController) -> void:
 			run_jump_clips.append(vc)
 	_rj_rng.randomize()
 	climb_clip = MocapClip.load_clip(MOCAP_CLIMB)
+	slide_clip = MocapClip.load_clip(MOCAP_SLIDE)
 	speed_vault_clip = MocapClip.load_clip("res://assets/mocap/mixamo_speed_vault.json")
 	butterfly_clip = MocapClip.load_clip("res://assets/mocap/mixamo_butterfly.json")
 	bar_swing_clip = MocapClip.load_clip(PlayerController.BAR_SWING_CLIP)
@@ -615,6 +620,19 @@ func _process(dt: float) -> void:
 					var rf := lerpf(float(rc.takeoff), float(rc.land), clampf(s, 0.0, 1.0))
 					_apply(target, rc.pose_at(rf), 0.85)
 					blend_speed = 30.0
+		PlayerController.State.SLIDE:
+			# Tumbarse (inicio de la captura), deslizarse (bucle) y levantarse (salida)
+			blend_speed = 30.0
+			if slide_clip:
+				var ph := player.slide_phase()
+				var a := float(slide_clip.takeoff)
+				var b := float(slide_clip.land)
+				var n := float(slide_clip.frame_count() - 1)
+				var f := a * ph if ph < 1.0 else (lerpf(a, b, ph - 1.0) if ph < 2.0 else lerpf(b, n, ph - 2.0))
+				_apply(target, slide_clip.pose_at(f), 1.0)
+				tilt = Basis(Vector3.RIGHT, slide_clip.pitch_at(f) * slide_tilt)
+				drop = minf(slide_clip.drop_at(f), slide_drop_max)
+				last_phase = "slide"
 		PlayerController.State.SKILL:
 			smp = player.skill_sample()
 			if not smp.is_empty():

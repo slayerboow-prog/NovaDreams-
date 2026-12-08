@@ -2,6 +2,9 @@ shader_type canvas_item;
 // Mapa del mundo: lo que la foto aérea deja vacío o casi negro (laderas de las colinas del borde,
 // fuera del mundo) se pinta como monte: verde oscuro y roca con ruido suave.
 uniform vec2 meters = vec2(400.0, 770.0);
+// Borde de la foto: se funde con el mar de fondo (agua honda) en vez de cortar en recto
+uniform vec3 deep_sea = vec3(0.031, 0.133, 0.247);
+uniform float edge = 0.06;
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) {
@@ -23,5 +26,7 @@ void fragment() {
 		g *= 0.85 + 0.3 * noise(p * 6.0);
 		c = vec4(g, 1.0);
 	}
-	COLOR = c;
+	vec2 d = min(UV, 1.0 - UV);
+	float f = smoothstep(0.0, edge, d.x) * smoothstep(0.0, edge * 1.3, d.y);
+	COLOR = vec4(mix(deep_sea, c.rgb, f), c.a);
 }

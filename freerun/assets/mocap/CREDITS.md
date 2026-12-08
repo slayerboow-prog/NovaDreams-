@@ -22,6 +22,10 @@ de Quaternius
 (https://quaternius.com), licencia CC0 1.0 (dominio público). Convertida al esqueleto del juego con
 `tools/mocap/gltf_to_clip.py`. En el juego se mezcla con la pose propia siguiendo la fase de la subida.
 
+`ual_slide.json` (slide por debajo de vigas bajas): animaciones `Slide_Start`, `Slide_Loop` y `Slide_Exit` de la
+Universal Animation Library 2, de Quaternius (https://quaternius.com), licencia CC0 1.0 (dominio público).
+Convertidas con `tools/mocap/gltf_to_clip.py` y unidas con `tools/mocap/make_slide.py`.
+
 `mixamo_*.json`: animaciones de Mixamo (Adobe, https://www.mixamo.com), descargadas por el autor del
 juego con su cuenta y convertidas al esqueleto del atleta con `tools/mocap/mixamo_dump.gd` y
 `tools/mocap/mixamo_to_clip.py` (solo rotaciones de las articulaciones; los archivos FBX originales
