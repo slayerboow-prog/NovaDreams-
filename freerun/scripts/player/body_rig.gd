@@ -429,6 +429,7 @@ func _process(dt: float) -> void:
 		PlayerController.State.GROUND:
 			if spd > 0.3:
 				_run_pose(target, spd, dt)
+				_short_stride(target)
 				# Naturalidad: el tronco se inclina al acelerar y se echa atrás al frenar, y cada
 				# zancada sube y baja un poco el cuerpo (más cuanto más rápido)
 				var amt := clampf(spd / 9.0, 0.0, 1.0)
@@ -1138,6 +1139,31 @@ func _bar_support() -> void:
 		if human:
 			# Muñeca por debajo y detrás de la barra: la palma apoya en la cara de atrás y los dedos pasan por encima
 			human.hand_goals[sd] = [grip - radial * 0.065 - front * 0.05, pole]
+
+## Corriendo contra una pared o una caja alta: la zancada se acorta para que el pie de delante no
+## se meta dentro (la pierna no se adelanta más de lo que deja el hueco hasta el obstáculo).
+func _short_stride(p: Dictionary) -> void:
+	var f := Vector3(player.facing.x, 0.0, player.facing.z)
+	if f.length() < 0.01:
+		return
+	f = f.normalized()
+	var space := player.get_world_3d().direct_space_state
+	var o := player.global_position + Vector3.UP * 0.4
+	var q := PhysicsRayQueryParameters3D.create(o, o + f * 0.8)
+	q.exclude = [player.get_rid()]
+	q.collision_mask = 1
+	var h := space.intersect_ray(q)
+	if h.is_empty() or (h.normal as Vector3).y > 0.6:
+		return
+	var d := (h.position as Vector3).distance_to(o)
+	# Hueco libre delante de la cadera -> flexión máxima de cadera (pie a ~0,9 m de la cadera)
+	var mx := asin(clampf((d - 0.12) / 0.9, 0.0, 1.0))
+	for sd in ["l", "r"]:
+		var hk: String = "hip_" + sd
+		var hv: Vector3 = p[hk]
+		if hv.x > mx:
+			hv.x = mx
+			p[hk] = hv
 
 ## Mano apoyada: la muñeca se dobla para que la palma quede plana sobre la superficie y los dedos
 ## apunten hacia delante (como en un kong o un apoyo real). Sin esto la mano seguía la línea del

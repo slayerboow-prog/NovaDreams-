@@ -599,7 +599,9 @@ func _draw_spots() -> void:
 		return
 	var s := _s()
 	var drawn: Array = []
-	var gap := 15.0 * s
+	# Agrupa los del mismo tipo que caen juntos en pantalla (una manzana con 20 barandillas = un
+	# icono con su número); al acercar se separan solos
+	var gap := 64.0 * s
 	for e in spots:
 		var p := w2s(e[0])
 		if p.x < -20 or p.y < -20 or p.x > size.x + 20 or p.y > size.y + 20:
@@ -607,12 +609,22 @@ func _draw_spots() -> void:
 		var near := false
 		for q in drawn:
 			if q[1] == e[1] and (q[0] as Vector2).distance_to(p) < gap:
+				q[2] += 1
 				near = true
 				break
-		if near:
-			continue
-		drawn.append([p, e[1]])
-		spot_icon(self, String(e[1]), p, s)
+		if not near:
+			drawn.append([p, e[1], 1])
+	var font := get_theme_default_font()
+	for q in drawn:
+		spot_icon(self, String(q[1]), q[0], s)
+		if q[2] > 1:
+			var tp: Vector2 = q[0] + Vector2(8, -8) * s
+			draw_circle(tp, 7.0 * s, Color(0.08, 0.06, 0.14, 0.95))
+			draw_arc(tp, 7.0 * s, 0, TAU, 20, SPOT_COL.get(String(q[1]), Color.WHITE), 1.4 * s, true)
+			var t := str(q[2]) if q[2] < 100 else "99+"
+			var fs := int(9 * s)
+			var tw := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			draw_string(font, tp + Vector2(-tw * 0.5, fs * 0.36), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
 
 ## Icono de un spot: círculo oscuro con el dibujo del elemento en su color.
 static func spot_icon(ci: CanvasItem, kind: String, c: Vector2, s: float) -> void:
