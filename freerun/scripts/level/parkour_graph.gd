@@ -70,6 +70,42 @@ func build(solids: Array, ramps: Array, water: Array, min_area := 0.25) -> void:
 
 var _ramps: Array = []
 var _water: Array = []
+## Terreno de la isla (rejilla de alturas de IslandBuilder: {grid, cell, nx, nz, h}). La tierra
+## firme (colinas, prados, playas, calles) se recorre andando: las caras que se alcanzan desde ella
+## cuentan como alcanzables desde el suelo.
+var terrain := {}
+
+func terrain_h(x: float, z: float) -> float:
+	if terrain.is_empty():
+		return -INF
+	var g: Rect2 = terrain.grid
+	var c: float = terrain.cell
+	var nx: int = terrain.nx
+	var nz: int = terrain.nz
+	var fi := (x - g.position.x) / c
+	var fj := (z - g.position.y) / c
+	if fi < 0.0 or fj < 0.0 or fi > nx - 1 or fj > nz - 1:
+		return -INF
+	var i := clampi(int(floor(fi)), 0, nx - 2)
+	var j := clampi(int(floor(fj)), 0, nz - 2)
+	var u := fi - i
+	var v := fj - j
+	var h: PackedFloat32Array = terrain.h
+	return lerpf(lerpf(h[j * nx + i], h[j * nx + i + 1], u), lerpf(h[(j + 1) * nx + i], h[(j + 1) * nx + i + 1], u), v)
+
+## ¿Se sube a esta cara desde la tierra firme de alrededor?
+func _from_terrain(t: Dictionary) -> bool:
+	if terrain.is_empty():
+		return false
+	var cx: float = (t.x0 + t.x1) * 0.5
+	var cz: float = (t.z0 + t.z1) * 0.5
+	var pts := [Vector2(t.x0 - 0.6, cz), Vector2(t.x1 + 0.6, cz), Vector2(cx, t.z0 - 0.6), Vector2(cx, t.z1 + 0.6),
+		Vector2(t.x0 - 0.6, t.z0 - 0.6), Vector2(t.x1 + 0.6, t.z0 - 0.6), Vector2(t.x0 - 0.6, t.z1 + 0.6), Vector2(t.x1 + 0.6, t.z1 + 0.6)]
+	for q: Vector2 in pts:
+		var th := terrain_h(q.x, q.y)
+		if th > -0.4 and can_move(0.6, t.y - th):        # tierra seca (sobre el mar)
+			return true
+	return false
 
 func _grid(list: Array) -> Dictionary:
 	var g := {}
@@ -121,6 +157,10 @@ func flood(seed_y := 0.0) -> int:
 	for i in tops.size():
 		var t: Dictionary = tops[i]
 		if absf(t.y - seed_y) < 0.25 and t.area > 40.0:
+			reached[i] = 1
+			queue.append(i)
+	for i in tops.size():
+		if not reached[i] and _from_terrain(tops[i]):
 			reached[i] = 1
 			queue.append(i)
 	# escaleras / rampas: índices de caras cerca de cada extremo

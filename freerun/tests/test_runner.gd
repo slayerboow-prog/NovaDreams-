@@ -3896,8 +3896,20 @@ func t_open_world() -> void:
 			# profundidad necesaria según la caída: 3,5 m para saltos bajos, 8 m desde 18 m o más
 			if drop > 0.0 and sqrt(dx * dx + dz * dz) < 4.0 and depth >= clampf(drop * 0.45, 3.5, 8.0):
 				deep = true
-		if absf(gy - p.y) > 0.35 or not deep:
-			bad.append("%s (suelo %.2f, agua %s)" % [k, gy, deep])
+		# y el fondo real (rayo) es hondo en algún punto a 3-9 m del borde: se cae en agua, no en tierra
+		var real := false
+		var near_w := (li.water as Array).filter(func(w: AABB): return w.grow(10.0).has_point(Vector3(p.x, w.get_center().y, p.z)))
+		for r in [3.0, 5.0, 7.0, 9.0]:
+			for a in 16:
+				if real:
+					break
+				var q: Vector3 = p + Vector3(cos(TAU * a / 16.0), 0, sin(TAU * a / 16.0)) * r
+				for w: AABB in near_w:
+					if w.has_point(Vector3(q.x, w.end.y - 0.2, q.z)) and _ray_y(q.x, q.z, w.end.y - 0.1) < w.end.y - 3.0:
+						real = true
+						break
+		if absf(gy - p.y) > 0.35 or not deep or not real:
+			bad.append("%s (suelo %.2f, agua %s, fondo hondo %s)" % [k, gy, deep, real])
 	check("Mundo: salientes firmes con agua profunda debajo (%d)" % lp.size(), bad.is_empty() and lp.size() >= 12, str(bad))
 	# 3 · Suelo continuo del centro a cada distrito (ningún agujero ni caída al vacío)
 	var routes := [["industrial", Vector3(0, 0, -60), Vector3(20, 0, -100)], ["puerto", Vector3(40, 0, -80), Vector3(98, 0, -100)],
@@ -3933,6 +3945,7 @@ func t_open_world() -> void:
 	# mueble pisable se alcanza desde el suelo con los movimientos del atleta (ParkourGraph)
 	var pg := ParkourGraph.new()
 	pg.build(li.world_solids, li.world_ramps, li.water)
+	pg.terrain = li.get("terrain", {})
 	var n_ok := pg.flood()
 	var unreach := pg.unreachable(2.0).filter(func(t): return t.area < 3000.0)   # (las colinas del borde no cuentan)
 	var shown := unreach.slice(0, 6).map(func(t): return "(%.0f, %.1f, %.0f) %.0f m²" % [(t.x0 + t.x1) * 0.5, t.y, (t.z0 + t.z1) * 0.5, t.area])
@@ -3951,8 +3964,25 @@ func t_open_world() -> void:
 	check("Spot de parkour: mortal desde la torre de 4 m al foso de arena (%s, %s)" % [str(moves), lq],
 		flip.done and lq != "crash" and lq != "-", "")
 	# 4 · Rendimiento: geometría fusionada (pocas mallas para miles de piezas)
-	check("Mundo: geometría fusionada (%d piezas en %d mallas)" % [li.get("world_pieces", 0), li.get("world_meshes", 0)],
-		li.get("world_pieces", 0) > 1500 and li.get("world_meshes", 999) < 320, "")
+	# (la isla entera tiene más mallas que la ciudad sola: lo que cuesta en el móvil es lo que se
+	# dibuja a la vez, así que se cuentan las mallas visibles desde cada aparición)
+	var mis := []
+	for kn in ["OpenWorld", "Districts", "CityFill"]:
+		for nd in game.find_children(kn, "Node3D", true, false):
+			for mi in nd.get_children():
+				if mi is MeshInstance3D:
+					mis.append(mi)
+	var worst := {"n": 0, "at": ""}
+	for k in li.spawns:
+		var sp: Vector3 = li.spawns[k][0]
+		var c := 0
+		for mi: MeshInstance3D in mis:
+			if (mi.global_transform * mi.get_aabb()).get_center().distance_to(sp) < mi.visibility_range_end:
+				c += 1
+		if c > worst.n:
+			worst = {"n": c, "at": k}
+	check("Mundo: geometría fusionada (%d piezas en %d mallas; como mucho %d visibles a la vez, en %s)" % [li.get("world_pieces", 0), li.get("world_meshes", 0), worst.n, worst.at],
+		li.get("world_pieces", 0) > 1500 and worst.n < 320, "")
 	# Ciudad sin descampados: barrio oeste con manzanas (edificios de más de 5 m) y barras
 	var tall := 0
 	for s2: AABB in li.world_solids:
@@ -3968,9 +3998,9 @@ func t_open_world() -> void:
 	check("Mundo: salto de 30 m desde la Punta al agua (sale de y=%.1f)" % land_y,
 		waters.size() > 0 and player.state == S().SWIM and waters[0].height > 28.0, str(waters))
 	# 6 · Nadando hacia la playa se sale andando por la rampa de arena (sin trepar)
-	await place(Vector3(156, -1.7, 0), Vector3.LEFT)
+	await place(Vector3(172, -1.7, 0), Vector3.LEFT)        # (mar adentro: la playa de la isla sube suave hasta x≈146)
 	var swam: bool = player.state == S().SWIM
-	await run(func(i, f): i.move = Vector2(0, 1), 600, func(): return player.state == S().GROUND)
+	await run(func(i, f): i.move = Vector2(0, 1), 900, func(): return player.state == S().GROUND and player.global_position.x < 155.0)
 	check("Mundo: sale del mar andando por la orilla (nadaba: %s, x=%.1f)" % [swam, player.global_position.x],
 		swam and player.state == S().GROUND and player.global_position.x < 155.0, str(player.state))
 	game.start_mode("freerun")
@@ -3991,9 +4021,13 @@ func t_districts() -> void:
 	check("Distritos: las 6 apariciones están sobre suelo firme", bad.is_empty(), str(bad))
 	# 2 · Suelo continuo de la ciudad a cada distrito cruzando la avenida (sin agujeros)
 	var holes := []
-	for r in [["origins", Vector3(-127.5, 0, -150), Vector3(-127.5, 0, -410)], ["neon", Vector3(-40, 0, -150), Vector3(-40, 0, -410)],
-			["skyline", Vector3(9.5, 0, -150), Vector3(9.5, 0, -410)], ["academy", Vector3(-111, 0, -400), Vector3(-111, 0, -434)],
-			["encuentro", Vector3(-40, 0, -400), Vector3(-30, 0, -461)]]:
+	# (los distritos están colocados alrededor de la rotonda de la Corona: rutas desde su borde)
+	var dr := []
+	for k in ["origins", "neon", "skyline", "academy", "meeting"]:
+		var sp: Vector3 = li.spawns[k][0]
+		var dd := Vector3(sp.x - WorldLayout.CENTER.x, 0, sp.z - WorldLayout.CENTER.z).normalized()
+		dr.append([k, WorldLayout.CENTER + dd * (WorldLayout.CROWN_R + 3.0), Vector3(sp.x, 0, sp.z)])
+	for r in dr:
 		var n := int(r[1].distance_to(r[2]) / 1.5)
 		for i in n + 1:
 			var q: Vector3 = r[1].lerp(r[2], float(i) / n)
@@ -4023,7 +4057,7 @@ func t_districts() -> void:
 		Rect2(ar[0], ar[1], ar[2] - ar[0], ar[3] - ar[1]).intersection(Rect2(-170, -165, 125, 85)).get_area() == 0.0, str(ar))
 	# (el rebote de las camas elásticas se comprueba en t_trampolines)
 	# 6 · Foso de espuma: mortal desde la plataforma de 4,5 m, nunca recepción dura
-	await place(Vector3(-127.3, 4.6, -491.6), Vector3.FORWARD)
+	await place(WorldLayout.to_final(Vector3(-127.3, 4.6, -491.6)), Vector3.FORWARD)   # (Academia colocada en la isla)
 	landings.clear()
 	var fl := {"done": false}
 	await run(func(i, f):
@@ -4075,7 +4109,7 @@ func t_env_tricks() -> void:
 	check("Entorno: de pie en la barandilla (%s) y andando por ella sale Rail Balance con brazos en cruz (%.2f)" % [stays, bw.max],
 		stays and "Rail Balance" in moves and bw.max > 0.8, str(moves))
 	# 2 · Murete de 0,4 m de Origins: también es equilibrio
-	await place(Vector3(-164, 1.6, -225.8), Vector3.RIGHT)
+	await place(WorldLayout.to_final(Vector3(-164, 1.6, -225.8)), Vector3.RIGHT)   # (Origins colocado en la isla)
 	await run(func(i, f): pass, 20)
 	moves.clear()
 	await walk.call(Vector3.RIGHT, 120)
