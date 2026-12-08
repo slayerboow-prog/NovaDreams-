@@ -22,6 +22,9 @@ func build(parent: Node3D, level_info: Dictionary) -> Dictionary:
 	info = level_info
 	rng.seed = 911
 	kit = WorldKit.new(parent, "OpenWorld")
+	# La ciudad se construye con coordenadas de diseño; el bloque norte se coloca al oeste del
+	# bloque sur al crearse (WorldLayout). La geografía de la isla va después, en coordenadas finales.
+	WorldLayout.active = true
 	_streets()
 	_azoteas()
 	_promenade()
@@ -50,7 +53,12 @@ func build(parent: Node3D, level_info: Dictionary) -> Dictionary:
 	var fill := CityFill.new()
 	fill.build(self, prev, main_kit.stair_runs + dkit.stair_runs + main_kit.ramps + dkit.ramps)
 	kit = main_kit
-	IslandBuilder.new().build(self)
+	var island := IslandBuilder.new()
+	island.build_north(self)
+	WorldLayout.active = false
+	_apply_layout([main_kit, dkit, fkit])
+	island.city_solids = main_kit.solids + dkit.solids + fkit.solids
+	island.build_geography(self)
 	_boundaries()
 	_sea()
 	_vegetation(parent)
@@ -75,13 +83,43 @@ func build(parent: Node3D, level_info: Dictionary) -> Dictionary:
 	info.spawns["punta"] = [Vector3(125, 29.6, 205), Vector3.FORWARD]
 	info.spawns["cascades"] = [Vector3(0, 0.1, 104), Vector3.BACK]
 	info.spawns["industrial"] = [Vector3(10, 0.1, -80), Vector3.FORWARD]
-	info.spawns["origins"] = [Vector3(-127.5, 0.1, -196.0), Vector3.FORWARD]
-	info.spawns["neon"] = [Vector3(-40.0, 0.1, -196.0), Vector3.FORWARD]
-	info.spawns["skyline"] = [Vector3(52.0, 0.1, -232.0), Vector3.FORWARD]
-	info.spawns["sky_core"] = [Vector3(47.2, 48.1, -322.0), Vector3.FORWARD]
+	info.spawns["origins"] = WorldLayout.spawn(Vector3(-127.5, 0.1, -196.0), Vector3.FORWARD)
+	info.spawns["neon"] = WorldLayout.spawn(Vector3(-40.0, 0.1, -196.0), Vector3.FORWARD)
+	info.spawns["skyline"] = WorldLayout.spawn(Vector3(52.0, 0.1, -232.0), Vector3.FORWARD)
+	info.spawns["sky_core"] = WorldLayout.spawn(Vector3(47.2, 48.1, -322.0), Vector3.FORWARD)
 	return info
 
 # ------------------------------------------------------------------ utilidades
+
+## Coloca en su sitio final los datos del bloque norte (las mallas ya se trasladaron al crearse).
+func _apply_layout(kits: Array) -> void:
+	for k: WorldKit in kits:
+		k.move_layout()
+	# Apariciones: posición y dirección giran con su distrito
+	var sp: Dictionary = info.spawns
+	var moved_sp := {}
+	for key in sp.keys():
+		var pos: Vector3 = sp[key][0]
+		var t := WorldLayout.xf_at(pos)
+		moved_sp[key] = [t * pos, (t.basis * Vector3(sp[key][1])).normalized()]
+	info.erase("spawns")
+	trees = trees.filter(func(tr): return WorldLayout.region_of(tr[0]) != -2)
+	for k in launch_points.keys():
+		if WorldLayout.region_of(launch_points[k].pos) == -2:
+			launch_points.erase(k)
+	WorldLayout.move_data(info)
+	info["spawns"] = moved_sp
+	WorldLayout.move_data(launch_points)
+	WorldLayout.move_data(trees)
+	var lrs := []
+	for lr in land_rects:
+		var c := Vector3((lr[0] + lr[2]) * 0.5, 0.0, (lr[1] + lr[3]) * 0.5)
+		var ri := WorldLayout.region_of(c)
+		if ri == -2:
+			continue
+		var a := WorldLayout.xf_at(c) * AABB(Vector3(lr[0], 0, lr[1]), Vector3(lr[2] - lr[0], 0, lr[3] - lr[1]))
+		lrs.append([a.position.x, a.position.z, a.end.x, a.end.z])
+	land_rects = lrs
 
 func water(a: Vector3, b: Vector3) -> void:
 	info.water.append(AABB(a, b - a))
@@ -236,6 +274,9 @@ func massif(x0: float, z0: float, x1: float, z1: float, top: float, sea_side := 
 	var pos := Vector3((x0 + x1) * 0.5, (top + bottom) * 0.5, (z0 + z1) * 0.5)
 	var rough := clampf(1.6 / maxf(minf(size.x, size.z), 1.0), 0.04, 0.16)
 	kit.rock(pos, size, mat, 0.0, true, rough, true)
+	# Mesetas interiores grandes: cima de prado (no una losa de roca oscura vista desde arriba)
+	if not sea_side and minf(size.x, size.z) >= 12.0:
+		kit.box(Vector3(pos.x, top + 0.03, pos.z), Vector3(size.x - 3.0, 0.06, size.z - 3.0), "grass", 0.0, false)
 	if sea_side:
 		land_rects.append([x0, z0, x1, z1])
 
@@ -775,19 +816,12 @@ func _coast() -> void:
 # ------------------------------------------------------------------ mar
 
 func _sea() -> void:
-	# Fondo marino y volúmenes de agua (profundidad 11,5 m bajo los saltos altos)
-	kit.block(Vector3(100.5, SEABED_Y - 1.0, DistrictBuilder.WORLD_NORTH - 5.0), Vector3(330, SEABED_Y, 270), "seabed")
+	# El fondo, el agua y la superficie del mar alrededor de la isla los pone IslandBuilder (terreno
+	# de la costa); aquí quedan la rampa de arena de la playa del este y las rocas de los acantilados.
 	kit.block(Vector3(100.5, SEABED_Y - 1.0, 22), Vector3(140, SEABED_Y, 45), "seabed")
-	water(Vector3(100.5, SEABED_Y, DistrictBuilder.WORLD_NORTH - 5.0), Vector3(330, SEA_Y, -22))
-	water(Vector3(147, SEABED_Y, -22), Vector3(330, SEA_Y, 22))
-	water(Vector3(100.5, SEABED_Y, 22), Vector3(330, SEA_Y, 45))
-	water(Vector3(128, SEABED_Y, 45), Vector3(330, SEA_Y, 68))
-	water(Vector3(140, SEABED_Y, 68), Vector3(330, SEA_Y, 270))
-	# Rampa de arena bajo el agua junto a la playa (se puede salir andando)
 	kit.ramp(Vector3(147, 0.0, 0), Vector3(160, -3.5, 0), 44.0, "sand", 0.8)
 	kit.ramp(Vector3(125, 0.0, 22), Vector3(125, -3.5, 32), 44.0, "sand", 0.8)
 	_shore_rocks()
-	_sea_surface(Rect2(100.5, DistrictBuilder.WORLD_NORTH - 5.0, 229.5, 270.0 - DistrictBuilder.WORLD_NORTH + 5.0), 4.0)
 
 ## Rocas al pie de los acantilados, a ras de agua (asoman 0,2-1,2 m): dan textura a la costa y
 ## sirven para salir del mar subiéndose a ellas.
@@ -875,11 +909,9 @@ func _dist_land(x: float, z: float) -> float:
 ## Bordes del mundo: colinas/muros donde acaba el mapa (no se cae al vacío) y colisión invisible
 ## alta sobre ellos. El mar sí se puede cruzar nadando hasta el horizonte cercano.
 func _boundaries() -> void:
-	# La ciudad es una isla (IslandBuilder): costa y mar alrededor; aquí solo quedan los muros
-	# invisibles sobre las colinas del suroeste y del sur (no se sube a ellas desde la ciudad).
-	kit.collider(Vector3(-108, 30, 52), Vector3(124, 60, 1))
-	kit.collider(Vector3(-47, 30, 132), Vector3(1, 60, 164))
-	kit.collider(Vector3(50, 50, 223), Vector3(190, 100, 1))
+	# La ciudad es una isla (IslandBuilder): costa y mar alrededor, colisión invisible solo mar
+	# adentro. Las colinas del sur son prados de la isla y se recorren.
+	pass
 
 # ------------------------------------------------------------------ vegetación
 

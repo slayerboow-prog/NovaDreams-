@@ -35,7 +35,8 @@ const DISTRICTS := [
 	{"id": "urban", "name": "URBAN CITY", "rect": [-170.0, -190.0, 330.0, 232.0], "color": Color(0.85, 0.9, 1.0)},
 ]
 
-static func district_at(p: Vector3) -> Dictionary:
+static func district_at(world_p: Vector3) -> Dictionary:
+	var p := WorldLayout.design(world_p)      # los rectángulos están en coordenadas de diseño
 	for d in DISTRICTS:
 		var r: Array = d.rect
 		if p.x >= r[0] and p.x <= r[2] and p.z >= r[1] and p.z <= r[3]:
@@ -533,10 +534,10 @@ func _skyline() -> void:
 	_tower(44.0, -222.0, 62.0, -200.0, 21.0, "tower_glass_g")
 	_tower(64.5, -222.0, 80.0, -200.0, 21.0, "tower_glass_c")
 	escape(80.0, -221.0, -207.0, 0.0, 21.0, 1.0)
-	# Torre del puerto (30 m) con salto al mar
+	# Torre del puerto (30 m), asomada al Bulevar Central
 	_tower(86.0, -246.0, 99.5, -228.0, 30.0, "tower_glass")
 	escape(86.0, -245.0, -229.0, 0.0, 30.0, -1.0, 3.0, "steel")
-	wb.launch("Torre del puerto 30 m", Vector3(99.0, 30.0, -237.0))
+	# (la torre ya no da al mar: queda sobre el Bulevar Central, sin salto al agua)
 	# Núcleo de escaleras (fachada este de la torre 1, x = 46) hasta 48 m
 	_tower(28.0, -305.0, 46.0, -275.0, 12.0, "tower_glass_g")
 	var lands := escape(46.0, -305.0, -275.0, 0.0, 48.0, 1.0, 6.0, "steel")

@@ -63,7 +63,8 @@ func setup(g: Node) -> void:
 		_players[z] = a
 
 ## Peso 0..1 de un distrito en `p`: 1 dentro, cae suave hasta 0 a BLEND metros fuera.
-static func zone_weight(id: String, p: Vector3) -> float:
+static func zone_weight(id: String, world_p: Vector3) -> float:
+	var p := WorldLayout.design(world_p)
 	for d in DistrictBuilder.DISTRICTS:
 		if d.id == id:
 			var r: Array = d.rect

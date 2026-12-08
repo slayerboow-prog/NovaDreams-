@@ -6,7 +6,7 @@ extends Control
 ## Se mueve arrastrando, se acerca con el pellizco, la rueda o los botones; tocando un distrito se
 ## abre su ficha y desde ella se viaja.
 
-const AREA := Rect2(-280.0, -620.0, 500.0, 910.0)    # x, z del mundo que abarca la foto
+const AREA := Rect2(-590.0, -330.0, 820.0, 640.0)    # x, z del mundo que abarca la foto (toda la isla)
 const TEX_H := 2048
 const PURPLE := Color("9b4dff")
 const PURPLE_L := Color("c79bff")
@@ -33,7 +33,7 @@ signal closed
 var game: Node
 var tex: Texture2D
 var zoom := 1.0
-var center := Vector2(0.0, -155.0)            # punto del mundo (x, z) en el centro de la pantalla
+var center := Vector2(-180.0, -30.0)           # punto del mundo (x, z) en el centro de la pantalla
 var badges: Array = []                          # [{key, pos: Vector2, name, sub, icon, col, desc, rect: Rect2}]
 var jumps: Array = []                           # [[pos: Vector2, altura]]
 var selected := ""                              # clave del distrito con la ficha abierta
