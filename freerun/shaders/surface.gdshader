@@ -16,6 +16,16 @@ uniform float roughness_value = 0.85;
 uniform float metallic_value = 0.0;
 uniform vec4 shutter : source_color = vec4(0.25, 0.42, 0.36, 1.0);   // contraventanas (patrón 12)
 
+// Textura (assets/textures/world, ver tools/gen_world_textures.py): grano, poros, vetas, briznas.
+// tex_mode 0 = sin textura · 1 = detalle (multiplica el color por su luminancia relativa)
+// · 2 = color (césped: la textura manda y el color del material la tiñe). Dos escalas mezcladas
+// y giradas para que no se note la repetición.
+uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform int tex_mode = 0;
+uniform float tex_scale = 0.5;          // repeticiones por metro
+uniform float tex_strength = 0.7;
+uniform vec3 tex_avg = vec3(0.5);        // color medio de la textura
+
 varying vec3 wpos;
 varying vec3 wnorm;
 
@@ -79,7 +89,7 @@ void fragment() {
 		c *= 1.0 - j * 0.25;
 	} else if (pattern == 2) {
 		float s = vnoise(uv * 14.0);
-		c = mix(albedo.rgb, albedo2.rgb, step(0.78, s) * 0.8 + fbm(uv * 0.3) * 0.3);
+		c = mix(albedo.rgb, albedo2.rgb, step(0.82, s) * 0.3 + fbm(uv * 0.3) * 0.3);
 	} else if (pattern == 3) {
 		// Caliza: estratos horizontales ondulados + manchas; las caras de arriba algo más claras
 		float y = wpos.y + fbm(wpos.xz * 0.12) * 1.6;
@@ -253,6 +263,21 @@ void fragment() {
 		float band = 0.5 + 0.5 * sin(wpos.y * 3.0 + TIME * 1.5);
 		c = mix(albedo.rgb, albedo2.rgb, band * 0.4);
 		emit = albedo2.rgb * 0.35;
+	}
+	if (tex_mode > 0) {
+		vec2 tuv = topf || wnorm.y < -0.6 ? wpos.xz : (n.x > n.z ? wpos.zy : wpos.xy);
+		tuv *= tex_scale;
+		vec2 tuv2 = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * tuv * 0.31 + vec2(0.37, 0.71);
+		vec3 t1 = texture(tex, tuv).rgb;
+		vec3 t2 = texture(tex, tuv2).rgb;
+		vec3 t = mix(t1, t2, 0.35);
+		if (tex_mode == 2) {
+			vec3 tint = c / max(albedo.rgb, vec3(0.02));
+			c = mix(c, t * tint * (albedo.rgb / max(tex_avg, vec3(0.02))), tex_strength);
+		} else {
+			float d = dot(t, vec3(0.333)) / max(dot(tex_avg, vec3(0.333)), 0.02);
+			c *= mix(1.0, d, tex_strength);
+		}
 	}
 	// Oclusión barata: la base de las piezas (color de vértice) y las caras de abajo, más oscuras
 	c *= mix(0.78, 1.0, COLOR.r);

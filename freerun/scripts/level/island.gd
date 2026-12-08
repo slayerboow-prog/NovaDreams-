@@ -478,6 +478,11 @@ func _terrain_mesh(sand: PackedFloat32Array, rockw: PackedFloat32Array, deep: Pa
 	mi.mesh = st.commit()
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/terrain.gdshader")
+	for t in ["grass", "sand", "rock", "dirt"]:
+		var tx: Array = WorldKit.world_texture(t)
+		if tx[0] != null:
+			m.set_shader_parameter(t + "_tex", tx[0])
+	m.set_shader_parameter("use_tex", 1.0)
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	kit.root.add_child(mi)

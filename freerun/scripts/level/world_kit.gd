@@ -93,6 +93,50 @@ const MATS := {
 }
 static var _shared := {}
 
+## Textura de cada patrón: [archivo, repeticiones por metro, intensidad, modo (1 detalle, 2 color)].
+## Los materiales concretos pueden cambiarla (TEX_BY_NAME).
+const TEX_BY_PATTERN := {
+	0: ["plaster", 0.45, 0.55, 1], 1: ["concrete", 0.3, 0.75, 1], 2: ["asphalt", 0.22, 0.85, 1],
+	3: ["rock", 0.18, 0.75, 1], 4: ["sand", 0.35, 0.7, 1], 5: ["brick", 0.6, 0.5, 1],
+	7: ["leaves", 0.9, 0.8, 1], 8: ["metal", 0.4, 0.6, 1], 9: ["wood", 0.55, 0.75, 1],
+	10: ["stone", 0.5, 0.45, 1], 12: ["plaster", 0.45, 0.5, 1], 13: ["stone", 0.45, 0.7, 1],
+	15: ["concrete", 0.3, 0.6, 1], 17: ["concrete", 0.3, 0.4, 1], 18: ["fabric", 1.0, 0.5, 1],
+}
+const TEX_BY_NAME := {
+	"grass": ["grass", 0.32, 0.95, 2], "seabed": ["sand", 0.3, 0.6, 1], "rubber": ["asphalt", 0.5, 0.6, 1],
+	"bark": ["wood", 0.8, 0.8, 1], "gym_floor": ["wood", 0.4, 0.6, 1], "obstacle": ["concrete", 0.3, 0.5, 1],
+}
+static var _tex_cache := {}
+
+## [Texture2D, color medio] de una textura del mundo (se carga una vez).
+static func world_texture(file: String) -> Array:
+	if _tex_cache.has(file):
+		return _tex_cache[file]
+	var t: Texture2D = load("res://assets/textures/world/%s.png" % file)
+	var avg := Color(0.5, 0.5, 0.5)
+	if t != null:
+		var img := t.get_image()
+		if img != null:
+			if img.is_compressed():
+				img.decompress()
+			img.resize(1, 1, Image.INTERPOLATE_BILINEAR)
+			avg = img.get_pixel(0, 0)
+	_tex_cache[file] = [t, avg]
+	return _tex_cache[file]
+
+static func _apply_texture(m: ShaderMaterial, name: String, pattern: int) -> void:
+	var spec: Array = TEX_BY_NAME.get(name, TEX_BY_PATTERN.get(pattern, []))
+	if spec.is_empty():
+		return
+	var tx: Array = world_texture(spec[0])
+	if tx[0] == null:
+		return
+	m.set_shader_parameter("tex", tx[0])
+	m.set_shader_parameter("tex_avg", Vector3(tx[1].r, tx[1].g, tx[1].b))
+	m.set_shader_parameter("tex_scale", spec[1])
+	m.set_shader_parameter("tex_strength", spec[2])
+	m.set_shader_parameter("tex_mode", spec[3])
+
 ## Material del mundo por nombre (compartido por todo el juego: núcleo de pruebas y mundo abierto).
 static func make_material(name: String) -> ShaderMaterial:
 	if _shared.has(name):
@@ -110,6 +154,7 @@ static func make_material(name: String) -> ShaderMaterial:
 		m.set_shader_parameter("shutter", d[6])
 	if name in WIND_MATS:
 		m.set_shader_parameter("wind", 1.0)
+	_apply_texture(m, name, d[2])
 	_shared[name] = m
 	return m
 
