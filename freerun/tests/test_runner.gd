@@ -5681,6 +5681,41 @@ func t_parkour_auto() -> void:
 		var ci := touch_a.skill_index(k)
 		col.append(TouchControls.bar_move_id(touch_a.skill_bar[ci]) if ci >= 0 else "-")
 	check("Parkour automático: la columna morada sale siempre (%s)" % str(col), col == ["speed", "kash", "wall_run"], "")
+	# Editor: los botones morados de la columna se mueven y se cambian a gusto (también con el
+	# parkour automático) y se quedan así al volver a cargar los ajustes
+	var keep_e := [Settings.ui_layout.duplicate(), Settings.ui_bar.duplicate(), Settings.trick_controls]
+	Settings.trick_controls = 5               # controles de serie (botones morados + SALTO)
+	touch_a.rebuild_moves()
+	touch_a.start_edit()
+	var c6 := touch_a.skill_chip_center(6)
+	var tgt := c6 + Vector2(-140, -60)
+	var ev := InputEventScreenTouch.new(); ev.index = 3; ev.position = c6; ev.pressed = true
+	touch_a._edit_touch(ev)
+	var dr := InputEventScreenDrag.new(); dr.index = 3; dr.position = tgt
+	touch_a._edit_drag(dr)
+	ev = InputEventScreenTouch.new(); ev.index = 3; ev.position = tgt; ev.pressed = false
+	touch_a._edit_touch(ev)
+	var moved := touch_a.skill_chip_center(6).distance_to(tgt) < 2.0
+	# Tocar el botón (sin arrastrar) abre la lista: se elige KONG
+	ev = InputEventScreenTouch.new(); ev.index = 4; ev.position = tgt; ev.pressed = true
+	touch_a._edit_touch(ev)
+	ev = InputEventScreenTouch.new(); ev.index = 4; ev.position = tgt; ev.pressed = false
+	touch_a._edit_touch(ev)
+	var opts := touch_a.edit_pick_options()
+	var kong_k := -1
+	for k in opts.size():
+		if String(opts[k][1]) == "kong": kong_k = k
+	if kong_k >= 0:
+		touch_a.edit_assign("kong")
+	touch_a.end_edit()
+	Settings.load_settings()
+	touch_a.rebuild_moves()
+	var now6 := TouchControls.bar_move_id(touch_a.skill_bar[touch_a.skill_index(6)])
+	check("Editor: un botón morado de la columna se mueve (%s) y se cambia a KONG (%s), y se guarda" % [moved, now6],
+		moved and now6 == "kong" and touch_a.skill_chip_center(6).distance_to(tgt) < 2.0, "")
+	Settings.ui_layout = keep_e[0]; Settings.ui_bar = keep_e[1]; Settings.trick_controls = keep_e[2]
+	Settings.save_settings()
+	touch_a.rebuild_moves()
 	var gc: Vector3 = LevelBuilder.GYM_C
 	var ang := Vector3(0.574, 0, -0.819)
 	# [obstáculo, inicio, dirección, sprint, dónde pulsar SALTO (distancia recorrida), movimiento esperado]

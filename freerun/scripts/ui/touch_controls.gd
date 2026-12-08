@@ -205,6 +205,19 @@ func rebuild_moves() -> void:
 	skill_bar = []
 	_bar_auto = Settings.parkour_auto
 	var used := {}
+	if not Settings.ui_bar.is_empty():
+		# Botones elegidos por el jugador en el editor: se respetan tal cual (también los de
+		# parkour que con el modo automático salen solos con SALTO), en el hueco que eligió.
+		for want in Settings.ui_bar:
+			for m in SKILL_BAR:
+				if bar_move_id(m) == String(want) and not used.has(String(want)):
+					skill_bar.append(m)
+					used[String(want)] = true
+		for m in SKILL_BAR:
+			if not used.has(bar_move_id(m)) and not (Settings.parkour_auto and bar_move_id(m) in PARKOUR_AUTO_IDS):
+				skill_bar.append(m)
+				used[bar_move_id(m)] = true
+		return
 	if Settings.parkour_auto:
 		for pid in PARKOUR_AUTO_IDS:
 			used[pid] = true          # parkour automático: estos movimientos salen solos con SALTO
@@ -2415,6 +2428,8 @@ func edit_assign(id: String) -> void:
 		var jb := curb.find(id)
 		if slot >= 0 and jb >= 0:
 			var tb = curb[slot]; curb[slot] = curb[jb]; curb[jb] = tb
+		elif slot >= 0 and slot < curb.size():
+			curb[slot] = id                     # movimiento que no estaba en la barra: ocupa el hueco
 		Settings.ui_bar = curb
 	rebuild_moves()
 	_edit_pick = {}
@@ -2446,11 +2461,15 @@ func _edit_touch(e: InputEventScreenTouch) -> void:
 						rebuild_moves()
 				queue_redraw()
 				return
+		# El más cercano al dedo (en proporción a su tamaño): un botón pequeño encima de uno
+		# grande (los morados junto a SALTO o GIRO) se puede coger siempre
 		var hit := {}
+		var best := INF
 		for it in edit_items():
-			if p.distance_to(it[1]) < float(it[2]) * 1.1:
+			var q := p.distance_to(it[1]) / maxf(float(it[2]), 1.0)
+			if q < 1.1 and q < best:
+				best = q
 				hit = {"id": it[0], "c": it[1]}
-				break
 		if hit.is_empty():
 			return
 		_fingers[e.index] = {"role": "edit", "id": hit.id, "off": (hit.c as Vector2) - p, "start": p, "moved": false,

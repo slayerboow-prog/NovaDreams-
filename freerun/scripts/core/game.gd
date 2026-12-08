@@ -20,10 +20,10 @@ var mode: GameModes.Base
 var sun: DirectionalLight3D
 var env: WorldEnvironment
 var crowd: Crowd
-const CROWD_COUNT := [30, 60, 110]       # peatones por calidad gráfica
-const CROWD_HEROES := [2, 4, 8]          # de ellos, con el modelo realista (los más cercanos)
-const VIS_SCALE := [0.55, 0.75, 1.0]     # distancia de dibujado por calidad gráfica
-const RES_MAX := [0.75, 0.9, 1.0]        # escala de render máxima por calidad
+const CROWD_COUNT := [20, 60, 110]       # peatones por calidad gráfica
+const CROWD_HEROES := [1, 4, 8]          # de ellos, con el modelo realista (los más cercanos)
+const VIS_SCALE := [0.42, 0.75, 1.0]     # distancia de dibujado por calidad gráfica
+const RES_MAX := [0.6, 0.9, 1.0]        # escala de render máxima por calidad
 var _fps_avg := 60.0
 var _res_t := 0.0
 var in_menu := true
@@ -186,6 +186,9 @@ func apply_graphics() -> void:
 		return
 	var p := Settings.graphics_preset
 	var vp := get_viewport()
+	# Móvil: si un fotograma va lento no se recuperan hasta 8 pasos de física de golpe (eso
+	# lo hace aún más lento); como mucho 3 y el juego va un poco más despacio en vez de trabarse.
+	Engine.max_physics_steps_per_frame = 3 if Settings.is_mobile() else 8
 	_apply_draw_distance(VIS_SCALE[clampi(p, 0, 2)])
 	if crowd:
 		crowd.set_count(CROWD_COUNT[clampi(p, 0, 2)])
@@ -193,7 +196,7 @@ func apply_graphics() -> void:
 	match p:
 		0:
 			sun.shadow_enabled = false
-			vp.scaling_3d_scale = 0.75
+			vp.scaling_3d_scale = 0.6               # (móvil: pantallas de 3× píxeles; se nota poco y pesa mucho)
 			vp.msaa_3d = Viewport.MSAA_DISABLED
 			env.environment.fog_enabled = false
 			env.environment.glow_enabled = false
@@ -237,8 +240,9 @@ func _tick_resolution(dt: float) -> void:
 	_res_t = 0.0
 	var vp := get_viewport()
 	var top: float = RES_MAX[clampi(Settings.graphics_preset, 0, 2)]
-	if _fps_avg < 28.0 and vp.scaling_3d_scale > 0.61:
-		vp.scaling_3d_scale = maxf(0.6, vp.scaling_3d_scale - 0.08)
+	var low := 0.4 if Settings.is_mobile() else 0.6
+	if _fps_avg < 28.0 and vp.scaling_3d_scale > low + 0.01:
+		vp.scaling_3d_scale = maxf(low, vp.scaling_3d_scale - 0.08)
 	elif _fps_avg > 50.0 and vp.scaling_3d_scale < top - 0.01:
 		vp.scaling_3d_scale = minf(top, vp.scaling_3d_scale + 0.05)
 
