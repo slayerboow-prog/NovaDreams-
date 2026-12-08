@@ -1,4 +1,4 @@
-"""PROFECT FREERUNN · protagonista v3: estilo cartoon de acción (pintado, limpio, colores vivos).
+"""PROFECT FREERUNN · protagonista v3: estilo cartoon pintado y limpio con los colores de la referencia maestra.
 
   python3 tools/athlete/v3_style.py
 
@@ -21,10 +21,12 @@ MH = "/opt/mh/assets"
 V2 = "/opt/mh/out/v2"
 OUT = os.path.join(os.path.dirname(__file__), "..", "..", "assets", "characters")
 
-BLUE = np.array([0.06, 0.42, 0.95], np.float32)       # azul eléctrico
-ORANGE = np.array([1.0, 0.42, 0.06], np.float32)      # naranja
+# Paleta de la referencia maestra del protagonista: camiseta de tirantes negra con la P blanca,
+# cargo negro, zapatillas blancas con negro, pelo castaño y piel morena
+BLACK = np.array([0.045, 0.045, 0.055], np.float32)
+GREY = np.array([0.2, 0.2, 0.23], np.float32)          # franja lateral y costuras
 WHITE = np.array([0.95, 0.95, 0.93], np.float32)
-CHAR = np.array([0.16, 0.18, 0.24], np.float32)       # carbón azulado
+CHAR = np.array([0.06, 0.06, 0.07], np.float32)       # negro del cargo
 NAVY = np.array([0.06, 0.09, 0.2], np.float32)
 
 
@@ -94,7 +96,7 @@ N = 2048
 skin = load(V2 + "/skin_diffuse.jpg", N)
 base = blur(skin, 9.0)                                          # sin poros ni manchas
 lum = base.mean(-1, keepdims=True)
-tone = np.array([0.86, 0.56, 0.4], np.float32)                  # moreno cálido y limpio
+tone = np.array([0.8, 0.5, 0.33], np.float32)                   # moreno cálido (referencia)
 shade = np.clip(lum / (lum.mean() + 1e-6), 0.55, 1.25)
 col = tone * (0.45 + 0.55 * shade)
 curv = blur(load(V2 + "/curv_body.png", N, "L"), 4.0)          # relieve muscular (suave)
@@ -117,9 +119,9 @@ trim = np.clip((blur(uv_mask(UV["top"], N, "trim"), 1.0) - 0.35) * 2.5, 0, 1)
 logo = smoothstep(0.55, 0.8, src[..., :3].mean(-1)) * (1 - trim) * (1 - panel)   # logo P blanco de la v2
 ao = painted_ao("ao_top.png", N, 0.62)
 yy = np.linspace(1.08, 0.92, N, dtype=np.float32)[:, None, None]                # degradado suave
-col = BLUE * yy
-col = col * (1 - panel[..., None]) + ORANGE * panel[..., None]
-col = col * (1 - trim[..., None]) + WHITE * trim[..., None]
+col = BLACK * yy
+col = col * (1 - panel[..., None]) + GREY * panel[..., None]
+col = col * (1 - trim[..., None]) + (BLACK * 1.6) * trim[..., None]
 col = col * (1 - logo[..., None]) + WHITE * logo[..., None]
 col *= ao[..., None]
 save_png(col, "athlete_top_diffuse.png", alpha)
@@ -132,7 +134,7 @@ seams = np.clip((L - blur(L, 3.0)) * 5.0, 0, 1)                 # costuras del o
 alpha = load(OUT + "/athlete_pants_diffuse.png", N, "RGBA")[..., 3]
 ao = painted_ao("ao_pants.png", N, 0.55)
 col = CHAR * ao[..., None]
-col = col * (1 - seams[..., None]) + (CHAR * 1.9) * seams[..., None]
+col = col * (1 - seams[..., None]) + GREY * seams[..., None]
 save_png(col, "athlete_pants_diffuse.png", alpha)
 save_jpg(soften_normal(load(V2 + "/pants_normal.jpg", N), 0.6), "athlete_pants_normal.jpg")
 
@@ -144,10 +146,10 @@ d = ImageDraw.Draw(img)
 for half in (0, 1):
     x0 = half * N // 2
     w = N // 2
-    d.rectangle([x0 + 6, 6, x0 + w - 7, N - 7], outline=tuple(int(v * 255) for v in CHAR * 1.9), width=2)
+    d.rectangle([x0 + 6, 6, x0 + w - 7, N - 7], outline=tuple(int(v * 255) for v in GREY * 1.5), width=2)
     d.rectangle([x0 + 2, int(N * 0.62), x0 + w - 3, N - 3], fill=tuple(int(v * 255) for v in CHAR * 0.75))
     d.line([(x0 + 2, int(N * 0.62)), (x0 + w - 3, int(N * 0.62))], fill=(20, 22, 30), width=3)
-    d.ellipse([x0 + w // 2 - 7, int(N * 0.70), x0 + w // 2 + 7, int(N * 0.70) + 14], fill=tuple(int(v * 255) for v in ORANGE))
+    d.ellipse([x0 + w // 2 - 7, int(N * 0.70), x0 + w // 2 + 7, int(N * 0.70) + 14], fill=tuple(int(v * 255) for v in GREY * 2.0))
 col = np.asarray(img, np.float32)[::-1] / 255.0
 col = col * (0.7 + 0.3 * blur(load(V2 + "/ao_pocket.png", N, "L"), 2.0))[..., None]
 save_jpg(col, "athlete_pocket_diffuse.jpg")
@@ -162,8 +164,8 @@ lum = blur(s.mean(-1), 1.5)
 green = blur(((s[..., 1] > s[..., 0] * 1.15) & (sat > 0.25)).astype(np.float32), 1.0)[..., None]
 dark = blur((s.mean(-1) < 0.42).astype(np.float32), 1.0)[..., None]
 col = WHITE * (0.82 + 0.18 * smoothstep(0.3, 0.9, lum))[..., None]
-col = col * (1 - dark) + NAVY * dark
-col = col * (1 - green) + ORANGE * green
+col = col * (1 - dark) + BLACK * dark
+col = col * (1 - green) + BLACK * green
 col *= painted_ao("ao_shoes.png", N, 0.6)[..., None]
 alpha = load(OUT + "/athlete_shoes_diffuse.png", N, "RGBA")[..., 3]
 save_png(col, "athlete_shoes_diffuse.png", alpha)
@@ -174,8 +176,8 @@ lum = blur(hp[..., :3].mean(-1), 1.2)
 inside = hp[..., 3] > 0.5
 ln = (lum - lum[inside].mean()) / (lum[inside].std() + 1e-6)
 band = smoothstep(0.2, 1.2, ln)                                  # mechones claros pintados
-tone = np.array([0.11, 0.065, 0.04], np.float32)
-hi = np.array([0.34, 0.2, 0.1], np.float32)
+tone = np.array([0.15, 0.095, 0.06], np.float32)           # castaño chocolate de la referencia
+hi = np.array([0.38, 0.25, 0.15], np.float32)
 rgb = tone[None, None] * (1 - band[..., None]) + hi * band[..., None]
 save_png(rgb, "athlete_hair_diffuse.png", hp[..., 3])
 print("v3 style ok")

@@ -145,7 +145,40 @@ func _tune_materials(mi: MeshInstance3D) -> void:
 			m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 			m.roughness = 0.15
 			m.metallic_specular = 0.7
+		_cartoon(m, nm)
 		mi.set_surface_override_material(i, m)
+
+## Estilo cartoon: luz en pocos tonos (cel shading), brillo en mancha, menos relieve fino y un
+## contorno negro (casco invertido algo hinchado) en piel, ropa y zapatillas.
+const CARTOON_SCALE := {"head": 1.13, "hand_l": 1.12, "hand_r": 1.12}
+const OUTLINE := 0.011                # ropa y zapatillas
+const OUTLINE_SKIN := 0.0045          # piel: fino (con más se cuela por nariz y labios)
+const TOON_SKIN := Color(0.74, 0.64, 0.58)   # la luz en un solo tono quema la piel: se baja
+static var _outline_mats := {}
+
+static func _outline(amount: float) -> StandardMaterial3D:
+	if not _outline_mats.has(amount):
+		var o := StandardMaterial3D.new()
+		o.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		o.albedo_color = Color(0.03, 0.025, 0.04)
+		o.cull_mode = BaseMaterial3D.CULL_FRONT
+		o.grow = true
+		o.grow_amount = amount
+		_outline_mats[amount] = o
+	return _outline_mats[amount]
+
+func _cartoon(m: StandardMaterial3D, nm: String) -> void:
+	m.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+	m.specular_mode = BaseMaterial3D.SPECULAR_TOON
+	if m.normal_enabled:
+		m.normal_scale *= 0.5
+	m.rim = minf(m.rim, 0.25)
+	if nm.ends_with("body"):
+		m.albedo_color = TOON_SKIN
+		m.metallic_specular = 0.2
+		m.next_pass = _outline(OUTLINE_SKIN)
+	elif nm.contains("suit") or nm.contains("cargo") or nm.contains("shoe"):
+		m.next_pass = _outline(OUTLINE)
 
 ## Luces del atleta (como en los juegos AAA): un relleno suave desde el lado de la cámara y un
 ## contraluz frío desde detrás que recorta la silueta; solo iluminan al atleta (capa CHAR_LAYER),
@@ -327,6 +360,12 @@ func sync(grip := 0.0) -> void:
 
 	if not hand_goals.is_empty():
 		_hand_ik(sk_inv)
+	# Proporciones cartoon: cabeza y manos algo mayores (el cuerpo no cambia)
+	for bn in CARTOON_SCALE:
+		var bi := skeleton.find_bone(bn)
+		if bi >= 0:
+			var gp := skeleton.get_bone_global_pose(bi)
+			skeleton.set_bone_global_pose(bi, Transform3D(gp.basis * Basis.from_scale(Vector3.ONE * float(CARTOON_SCALE[bn])), gp.origin))
 
 ## IK de dos huesos sobre la malla: brazo y antebrazo giran lo justo para que la muñeca llegue al
 ## punto de agarre (el codo dobla hacia su polo; la mano conserva su giro sobre el antebrazo).
