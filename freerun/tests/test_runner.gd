@@ -158,6 +158,8 @@ func _run_all() -> void:
 	await t_air_giro_queue()
 	await t_air_giro_double()
 	await t_dive()
+	await t_stick_and_flip_over()
+	await t_dive_hold_touch()
 	await t_no_clipping()
 	await t_air_flip_button()
 	await t_multi_flips()
@@ -168,6 +170,7 @@ func _run_all() -> void:
 	await t_air_twist_control()
 	await t_hang_no_clip()
 	await t_mocap_backflip()
+	await t_mocap_cmu_flips()
 	await t_landing_feel()
 	await t_new_tricks()
 	await t_gestures()
@@ -549,6 +552,47 @@ func t_touch() -> void:
 	touch._on_touch(c)
 	touch.visible = false
 	Settings.trick_controls = old_mode
+
+## Botonera de serie (modo 5): tocar SALTO = salto; mantenerlo pulsado sin dibujar = DIVE (y al
+## soltar no salta otra vez). El botón DIVE ya no está en la barra.
+func t_dive_hold_touch() -> void:
+	var touch: TouchControls = game.ui.touch
+	var old_mode := Settings.trick_controls
+	Settings.trick_controls = 5
+	touch.visible = true
+	touch.size = Vector2(1560, 720)
+	touch.rebuild_moves()
+	var in_bar := false
+	for m in touch.skill_bar:
+		in_bar = in_bar or String(m[0]) == "DIVE"
+	check("Barra de habilidades sin botón DIVE (va en SALTO mantenido)", not in_bar, str(touch.skill_bar.map(func(m): return m[0])))
+	var jc := touch._jump_center()
+	var ev := InputEventScreenTouch.new()
+	ev.index = 0; ev.position = jc; ev.pressed = true
+	# Toque corto
+	touch._on_touch(ev)
+	touch._time += 0.1
+	touch._gesture_rest_checks()
+	ev.pressed = false
+	touch._on_touch(ev)
+	var fr := touch.collect()
+	check("SALTO tocado = salto (sin dive)", fr.jump_pressed and String(fr.pattern.get("id", "")) != "dive", "%s %s" % [fr.jump_pressed, fr.pattern])
+	# Mantenido
+	ev.pressed = true
+	touch._on_touch(ev)
+	var dive := false
+	for k in 30:
+		touch._time += 1.0 / 60.0
+		touch._gesture_rest_checks()
+		var f2 := touch.collect()
+		dive = dive or String(f2.pattern.get("id", "")) == "dive"
+	ev.pressed = false
+	touch._on_touch(ev)
+	var after := touch.collect()
+	check("SALTO mantenido 0,5 s = DIVE y al soltar no salta", dive and not after.jump_pressed, "dive %s salto al soltar %s" % [dive, after.jump_pressed])
+	touch.visible = false
+	Settings.trick_controls = old_mode
+	touch.rebuild_moves()
 
 ## Doble joystick: los dos pulgares a la vez, joystick derecho analógico, AGRUPAR y GIRO.
 func t_dual_stick() -> void:
@@ -2034,6 +2078,48 @@ func t_mocap_backflip() -> void:
 	SaveData.stats["move_Backflip"] = old_stats
 	SaveData.stats["move_Gainer"] = old_gainer
 	Settings.backflip_style = old_style
+
+## Capturas nuevas del CMU: webster (85_06) con el estilo «capturado» y backflip agrupado (88_05)
+## como variación del backflip real; los dos acaban en recepción limpia.
+func t_mocap_cmu_flips() -> void:
+	var rig: BodyRig = game.rig
+	check("Capturas CMU del webster y del backflip agrupado cargadas", rig.mocap.has("webster") and rig.mocap.has("back_tuck"), str(rig.mocap.keys()))
+	var old_style := Settings.flip_anim_style
+	var old_bstyle := Settings.backflip_style
+	var old_stats: int = int(SaveData.stats.get("move_Backflip", 0))
+	SaveData.stats["move_Backflip"] = 999
+	Settings.backflip_style = 1
+	# [nombre, gesto, fotogramas de carrera, estilo de animación, backflip agrupado, captura esperada, movimiento]
+	for case in [["webster", Vector2(0, 1), 90, 1, false, "webster", "Webster"], ["webster clásico", Vector2(0, 1), 90, 0, false, "", "Webster"],
+			["backflip agrupado", Vector2(0, -1), 0, 1, true, "back_tuck", "Backflip"]]:
+		Settings.flip_anim_style = int(case[3])
+		await place(Vector3(-35, 0.1, 45), Vector3.FORWARD)
+		player.camera_yaw = 0.0
+		var used := {"clip": false, "web": false}
+		var mk: String = case[5]
+		var rf: int = case[2]
+		await run(func(i, f):
+			i.move = Vector2(0, 1) if f < rf else Vector2.ZERO
+			i.sprint = f < rf
+			i.jump_pressed = f == rf
+			i.flick = case[1] if f == rf else Vector2.ZERO
+			i.tuck = f > rf + 3 and f < rf + 26
+			i.jump_held = i.tuck
+			if player.state == PlayerController.State.AIR and player.tricks.air_time > 0.02:
+				rig._back_alt = bool(case[4])
+				used.web = used.web or rig.mocap_active == "webster"
+				var c: MocapClip = rig._mocap_for_kind(rig.mocap_active) if rig.mocap_active in ["back", "webster"] else null
+				if mk != "" and c != null and c == rig.mocap[mk]:
+					used.clip = true, rf + 200,
+			func(): return _f > rf + 20 and player.state == PlayerController.State.GROUND and landings.size() > 0)
+		var want := mk != ""
+		var got: bool = used.clip if want else used.web
+		check("Mortal %s: %s la captura y recepción limpia" % [case[0], "usa" if want else "no usa"],
+			got == want and case[6] in moves and landings.size() > 0 and landings[-1].quality in ["perfect", "clean"],
+			"captura %s %s %s" % [got, moves, landings.map(func(l): return l.quality)])
+	Settings.flip_anim_style = old_style
+	Settings.backflip_style = old_bstyle
+	SaveData.stats["move_Backflip"] = old_stats
 
 ## Botón 1 PIE (recepción a un pie y combos a un pie), repetición con cámara libre y cámaras.
 func t_one_foot_replay_cameras() -> void:
@@ -4902,6 +4988,77 @@ func t_hang_no_clip() -> void:
 		check("Colgado (x=%.1f): manos sobre el borde (< 4 cm)" % xo, st.hand < 0.04, "%.3f" % st.hand)
 
 
+## Subirse a algo corto sin pasarse del borde (Kong Up y salto encima de una caja de 1,2 m de
+## fondo: se queda arriba al soltar el joystick) y saltar un obstáculo con un mortal pedido (no sale
+## el vault automático).
+func t_stick_and_flip_over() -> void:
+	var made := []
+	var mk := func(pos: Vector3, size: Vector3) -> void:
+		var body := StaticBody3D.new()
+		var col := CollisionShape3D.new()
+		var bs := BoxShape3D.new(); bs.size = size
+		col.shape = bs
+		body.add_child(col)
+		body.position = pos
+		game.add_child(body)
+		made.append(body)
+	var old_auto := Settings.parkour_auto
+	var old_mode := Settings.trick_controls
+	# Caja de 1,2 m de alto y 1,2 m de fondo; cara delantera a 7 m de la salida
+	mk.call(Vector3(-35, 0.6, 37.4), Vector3(3, 1.2, 1.2))
+	await frames(2)
+	for case in [["KONG UP", "kong_up", true]]:
+		Settings.parkour_auto = case[2]
+		await place(Vector3(-35, 0.1, 45), Vector3.FORWARD)
+		player.camera_yaw = 0.0
+		var st := {"sent": false, "top": false, "release": -1}
+		await run(func(i, f):
+			var z := player.global_position.z
+			if st.release < 0:
+				i.move = Vector2(0, 1); i.sprint = true
+			if String(case[1]) != "" and not st.sent and z < 40.6:
+				i.pattern = {"id": case[1], "ok": true, "kind": "parkour", "side": 1, "name": case[0]}
+				i.jump_pressed = true
+				st.sent = true
+			elif String(case[1]) == "" and not st.sent and z < 41.0:
+				i.jump_pressed = true; i.jump_held = true
+				st.sent = true
+			if st.sent and player.state == PlayerController.State.GROUND and player.global_position.y > 1.0 and st.release < 0:
+				st.release = f                  # ya encima: suelta el joystick
+			, 400, func(): return st.release >= 0 and _f > st.release + 70)
+		var p := player.global_position
+		check("%s a una caja de 1,2 m de fondo: se queda encima, sin pasarse del borde (y %.2f, z %.2f, %s)" % [case[0], p.y, p.z, str(moves)],
+			p.y > 1.1 and p.z > 36.8 and p.z < 38.0, "")
+	# Mortal pedido delante de un muro de 1 m: lo salta con el mortal (sin vault automático)
+	Settings.parkour_auto = true
+	Settings.trick_controls = 0
+	mk.call(Vector3(-28, 0.5, 39.8), Vector3(3, 1.0, 0.35))
+	await frames(2)
+	await place(Vector3(-28, 0.1, 46), Vector3.FORWARD)
+	player.camera_yaw = 0.0
+	var fs := {"f0": -1}
+	await run(func(i, f):
+		if fs.f0 < 0:
+			i.move = Vector2(0, 1); i.sprint = true
+			if player.global_position.z < 43.2:
+				fs.f0 = f
+				i.jump_pressed = true
+				i.flick = Vector2(0, 1)
+		elif f < fs.f0 + 24:
+			i.tuck = f > fs.f0 + 3
+			i.jump_held = true, 300,
+		func(): return fs.f0 >= 0 and _f > fs.f0 + 20 and player.state == PlayerController.State.GROUND and landings.size() > 0)
+	var vaulted := false
+	for m in moves:
+		vaulted = vaulted or String(m).contains("Vault") or String(m).contains("Kong")
+	check("Mortal adelante delante de un muro de 1 m: lo salta con el mortal, sin vault (%s, z %.1f)" % [str(moves), player.global_position.z],
+		not vaulted and moves.size() > 0 and player.global_position.z < 39.4 and landings[-1].quality != "crash", str(landings.map(func(l): return l.quality)))
+	Settings.parkour_auto = old_auto
+	Settings.trick_controls = old_mode
+	for b in made:
+		b.queue_free()
+	await frames(2)
+
 ## DIVE (tirarse de cabeza): plancha horizontal que llega lejos. Sin nada delante cae rodando;
 ## hacia un muro lejano apoya las manos (kong, o el vault pedido); con el morado gira sobre el eje
 ## largo (Vortex Kong); hacia una barra alta se agarra y desde ahí se suelta hacia delante (lache).
@@ -4935,11 +5092,11 @@ func t_dive() -> void:
 			st.roll0 = player.roll_pitch0, 200,
 		func(): return st.sent and _f > 30 and player.state == PlayerController.State.GROUND and player.state_time > 0.3)
 	var dz: float = st.z0 - player.global_position.z
-	check("DIVE: se tira de cabeza (cuerpo casi horizontal, %.0f°), sube poco (%.2f m) y llega lejos (%.1f m)" % [rad_to_deg(st.pitch), st.top, dz],
-		st.pitch > 1.2 and st.top > 0.4 and st.top < 1.2 and dz > 3.0, "")
+	check("DIVE: hacia delante y arriba (sube %.2f m, como un salto) y llega lejos (%.1f m)" % [st.top, dz],
+		st.pitch > 1.4 and st.top > 0.9 and st.top < 1.7 and dz > 3.0, "")
 	check("DIVE sin nada delante: cae rodando, sin caída (%s)" % str(moves), "Dive" in moves and "Dive Roll" in moves and bails.is_empty(), "%s %s" % [moves, bails])
-	check("DIVE realista: subiendo va inclinado (%.0f°) y no tumbado; vuelo de salto normal (%.1f m en %.2f s, sin planear); la voltereta empieza con las manos abajo (%.0f°)" % [rad_to_deg(st.up_pitch), st.air_dist, st.air_t, rad_to_deg(st.roll0)],
-		st.up_pitch < 1.25 and st.air_dist < 3.2 and st.air_t < 0.85 and st.roll0 > 1.2, "")
+	check("DIVE a 90°: subiendo va tumbado en horizontal (%.0f°), sin planear (%.2f s en el aire); la voltereta empieza con las manos abajo (%.0f°)" % [rad_to_deg(st.up_pitch), st.air_t, rad_to_deg(st.roll0)],
+		absf(st.up_pitch - PI * 0.5) < 0.12 and st.air_t < 1.3 and st.roll0 > 1.2, "")
 	# Muro lejano (1,1 m de alto, 0,6 de fondo) a ~4 m
 	mk.call(Vector3(-35, 0.55, 30.4), Vector3(3, 1.1, 0.6))
 	# Barra alta (2,25 m) en otro carril

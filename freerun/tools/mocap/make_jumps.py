@@ -15,6 +15,8 @@ UNIT = 0.0254 / 0.45
 # nombre -> (sujeto, toma, fotogramas antes del despegue, fotogramas tras el aterrizaje)
 CLIPS = {
     "run_jump": ("127", "127_25", 24, 30),     # carrera, salto por encima y recepción
+    "back_tuck": ("88", "88_05", 36, 40),      # mortal atrás agrupado (tras la rueda): variación del backflip
+    "webster": ("85", "85_06", 36, 40),        # «KickFlip»: mortal adelante con patada y piernas abiertas
 }
 # (90_08 «side flip» se probó y no vale: el actor gira sobre sí mismo a la vez que voltea)
 AXIS = {}

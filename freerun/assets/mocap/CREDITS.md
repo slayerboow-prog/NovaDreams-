@@ -26,3 +26,9 @@ juego con su cuenta y convertidas al esqueleto del atleta con `tools/mocap/mixam
 no se incluyen en el proyecto). Uso en el juego según las condiciones de Mixamo.
 `mixamo_speed_vault.json` (de "Jumping_2") es el pasavallas y `mixamo_butterfly.json` (de "Jumping_3") el giro
 horizontal de la patada 360 en estilo capturado.
+
+`cmu_back_tuck.json` (backflip agrupado, variación del backflip real; sujeto 88, toma 05) y `cmu_webster.json`
+(«KickFlip»: mortal adelante con patada, usado en el webster; sujeto 85, toma 06): CMU Graphics Lab Motion
+Capture Database (http://mocap.cs.cmu.edu). The data used in this project was obtained from mocap.cs.cmu.edu.
+The database was created with funding from NSF EIA-0196217. Uso libre, también en productos comerciales.
+Generados con `tools/mocap/make_jumps.py`.

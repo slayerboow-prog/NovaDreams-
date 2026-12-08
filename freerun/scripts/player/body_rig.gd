@@ -58,7 +58,9 @@ const COL_CAP := Color(0.95, 0.95, 0.92)
 
 ## Capturas de movimiento reales (CMU) que sustituyen a la animación hecha a mano.
 const MOCAP_FLIPS := {"back": "res://assets/mocap/backflip.json", "chutada": "res://assets/mocap/mixamo_flip_kick.json",
-	"front": "res://assets/mocap/mixamo_front_flip.json"}
+	"front": "res://assets/mocap/mixamo_front_flip.json",
+	"back_tuck": "res://assets/mocap/cmu_back_tuck.json",       # CMU 88_05: backflip agrupado (variación)
+	"webster": "res://assets/mocap/cmu_webster.json"}           # CMU 85_06: mortal adelante con patada
 const MOCAP_ROLL := "res://assets/mocap/mixamo_roll.json"
 var roll_clip: MocapClip
 ## Zambullida con voltereta (Mixamo «Jump Over»): vuelo del dive (16→42) y voltereta (42→58)
@@ -67,6 +69,7 @@ var dive_clip: MocapClip
 ## Mortal adelante: variación clásica (agrupado, manos a las espinillas) o la de Mixamo, al azar
 var front_mixamo_chance := 0.5
 var _front_mix := false
+var _back_alt := false                    # este backflip usa la segunda captura (agrupado, CMU 88_05)
 var _fv_air := 99.0
 var _var_rng := RandomNumberGenerator.new()
 var use_mixamo := true                    # clips de Mixamo (chutada, mortal adelante, voltereta)
@@ -1221,7 +1224,16 @@ func _idle_pose(p: Dictionary) -> void:
 			for jn in pa.keys():
 				if pb.has(jn):
 					pa[jn] = (pa[jn] as Vector3).lerp(pb[jn], fade)
+		# Brazos: las capturas de reposo los separan y los giran hacia atrás (codos abiertos y palmas
+		# hacia fuera, como si los brazos fueran más largos): en reposo cuelgan con la postura natural
+		# y de la captura solo se toma un poco de vida
+		var arms := {}
+		for aj in ["shoulder_l", "shoulder_r", "elbow_l", "elbow_r"]:
+			if pa.has(aj):
+				arms[aj] = pa[aj]
+				pa.erase(aj)
 		_apply(p, pa, wi)
+		_apply(p, arms, wi * 0.2)
 	# Mirar alrededor: giros de cabeza lentos con pausas
 	var look := sin(tm * 0.37) * _smooth(absf(sin(tm * 0.21)) * 1.6 - 0.4)
 	p.neck = (p.neck as Vector3) + Vector3(0.05 * sin(tm * 0.53), 0.45 * look, 0)
@@ -1908,6 +1920,8 @@ var last_kind := ""
 func _mocap_for_kind(kind: String) -> MocapClip:
 	if kind == "back" and not Settings.backflip_real():
 		return null                          # el de captura real es una versión desbloqueable
+	if kind == "back" and _back_alt and mocap.has("back_tuck"):
+		return mocap["back_tuck"]
 	return mocap.get(kind, null)
 
 func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
@@ -1919,6 +1933,7 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 			0: _front_mix = false
 			1: _front_mix = true
 			_: _front_mix = _var_rng.randf() < front_mixamo_chance
+		_back_alt = _var_rng.randf() < 0.5
 	_fv_air = tr.air_time
 	if not tr.all_settled():
 		if kind in ["back", "gainer"]:
@@ -1927,6 +1942,8 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 			mk = "chutada"
 		elif kind == "front" and use_mixamo and _front_mix:
 			mk = "front"
+		elif kind == "webster" and _front_mix:
+			mk = "webster"
 	if kind in ["butterfly", "kick"] and use_mixamo and _front_mix and butterfly_clip and not tr.all_settled():
 		# Giro capturado (patada 360 / mariposa): cuerpo tumbado y piernas en tijera; la forma sigue el progreso del vuelo
 		var ttg_b := player.time_to_ground()

@@ -218,7 +218,13 @@ func rebuild_moves() -> void:
 			skill_bar.append(m)
 	if Settings.parkour_auto:
 		# La columna de 3 botones morados sale siempre: con el parkour automático se rellena con
-		# PASAVALLAS, KASH y WALL RUN (también salen solos con SALTO, pero así se pueden pedir)
+		# PASAVALLAS, KASH y WALL RUN (también salen solos con SALTO, pero así se pueden pedir).
+		# Empieza en el hueco 5: si hay pocos botones antes, se rellenan con otros de parkour
+		for m in SKILL_BAR:
+			if skill_bar.size() >= ALWAYS_COLUMN_AT:
+				break
+			if not bar_move_id(m) in ALWAYS_COLUMN and not skill_bar.has(m):
+				skill_bar.append(m)
 		for want in ALWAYS_COLUMN:
 			for m in SKILL_BAR:
 				if bar_move_id(m) == want:
@@ -874,6 +880,8 @@ func _on_touch(e: InputEventScreenTouch) -> void:
 		elif f.role == "ringchange":
 			if not f.get("turned", false):
 				ring_turn(1)                      # tocar CAMBIAR = siguiente página
+		elif f.role == "jump" and salto_pages_enabled() and f.get("dive_hold", false):
+			pass                                  # ya salió el DIVE al mantenerlo: soltar no salta
 		elif f.role == "jump" and salto_pages_enabled():
 			# Sin gestos: tocar (o arrastrar) SALTO es siempre un salto
 			_salto_execute({"id": "tap", "kind": "tap", "ok": true}, f)
@@ -1299,6 +1307,15 @@ func _gesture_rest_checks() -> void:
 						_flash["twist_ok"] = 0.4
 						_toast("PINO", Neon.PURPLE, "purple")
 						_train_check({"id": "g_pino", "name": "PINO"})
+			continue
+		if fd.role == "jump" and salto_pages_enabled() and not air_mode and not fd.get("committed", false) \
+				and _time - float(fd.time) >= DIVE_HOLD and (fd.pos as Vector2).distance_to(fd.start) < _jump_radius() * 0.35:
+			# SALTO mantenido (sin dibujar): DIVE hacia delante y arriba; al soltar ya no salta
+			fd["committed"] = true
+			fd["dive_hold"] = true
+			var dres := GestureRecognizer._result("dive", "pattern", 1.0, {"side": 1, "loops": 1, "twist": 1}, _salto_opts())
+			dres.name = "DIVE"
+			_salto_execute(dres, fd)
 			continue
 		if fd.role != "jump" or fd.get("committed", false) or not fd.has("path"):
 			continue
@@ -1862,7 +1879,7 @@ func _draw_menu_row(font: Font, s: float) -> void:
 ## Barra de habilidades (modo gestos): abajo, a lo ancho y centrada, con ‹ › para pasar de página.
 ## Cada botón es UN movimiento: [rótulo, tipo, valor, icono]
 ## Solo movimientos que no se pueden hacer de otra manera; el resto son huecos libres.
-const SKILL_BAR := [["DIVE", "pattern", "dive", "dive"], ["DIVE ROLL", "roll", "", "dive_roll"], ["KONG", "pattern", "kong", "kong"],
+const SKILL_BAR := [["DIVE ROLL", "roll", "", "dive_roll"], ["KONG", "pattern", "kong", "kong"],
 	["DOUBLE KONG", "pattern", "double_kong", "kong"], ["KONG UP", "pattern", "kong_up", "kong"],
 	["PASAVALLAS", "pattern", "speed", "speed"],
 	["KASH", "pattern", "kash", "kash"], ["WALL RUN", "pattern", "wall_run", "wall_run"],
@@ -1875,9 +1892,12 @@ const SKILL_BAR := [["DIVE", "pattern", "dive", "dive"], ["DIVE ROLL", "roll", "
 ## (no ocupan botón)
 ## Los 3 botones de la columna morada (siempre visibles, también con el parkour automático)
 const ALWAYS_COLUMN := ["speed", "kash", "wall_run"]
+const ALWAYS_COLUMN_AT := 5
 const PARKOUR_AUTO_IDS := ["kong", "double_kong", "kong_up", "speed", "kash", "wall_run", "cat_leap",
 	"precision", "thief", "turn", "reverse"]
 const SKILL_W := 80.0
+## SALTO mantenido este tiempo sin dibujar = DIVE (la carga del salto llega hasta 0,3 s)
+const DIVE_HOLD := 0.45
 const SKILL_H := 60.0
 const SKILL_ARROW := 36.0
 var skill_page := 0
