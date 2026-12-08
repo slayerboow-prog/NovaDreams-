@@ -429,7 +429,7 @@ func _process(dt: float) -> void:
 				_bank = lerpf(_bank, clampf(yr * spd * 0.022, -0.26, 0.26), 1.0 - exp(-6.0 * dt))
 				tilt = Basis(Vector3.BACK, _bank)
 				target.neck.z -= _bank * 0.6
-				if loco.size() == 2:
+				if loco.has("run"):
 					drop -= run_bob                                     # sube-baja de la captura
 					target.spine.x -= 0.05 * clampf((spd - 3.6) / 4.4, 0.0, 1.0)   # esprint: algo más inclinado
 				else:
@@ -1282,8 +1282,10 @@ func _load_locomotion() -> void:
 	var data = JSON.parse_string(FileAccess.get_file_as_string(LOCOMOTION))
 	if typeof(data) != TYPE_DICTIONARY:
 		return
-	for name in ["walk", "run"]:
+	for name in ["walk", "run", "sprint"]:
 		if not data.has(name):
+			if name == "sprint":
+				break                             # el esprint capturado es opcional
 			return
 		var qs := []
 		var bob := PackedFloat32Array()
@@ -1326,13 +1328,15 @@ func _loco_bob(name: String, cyc: float) -> float:
 	return lerpf(b[i], b[(i + 1) % n], f - floorf(f))
 
 func _run_pose(p: Dictionary, spd: float, dt: float) -> void:
-	if loco.size() == 2:
+	if loco.has("walk") and loco.has("run"):
 		_mocap_run_pose(p, spd, dt)
 		return
 	_procedural_run_pose(p, spd, dt)
 
-## Carrera de captura real: andar ↔ correr mezclados por velocidad (por encima de la carrera
-## capturada se acentúa la diferencia hacia un esprint: más zancada y rodillas más altas).
+## Carrera de captura real: andar ↔ correr ↔ esprintar mezclados por velocidad. Por encima de la
+## carrera capturada (~3,6 m/s) entra el esprint real (Mixamo "Sprint", ~6,2 m/s: rodillas altas,
+## braceo fuerte, tronco adelantado); sin él se acentúa la carrera hacia un esprint.
+var last_sprint_mix := 0.0    # peso del esprint capturado en la pose de carrera (pruebas)
 func _mocap_run_pose(p: Dictionary, spd: float, dt: float) -> void:
 	var prev_half := floori(phase / PI)
 	phase += PI * cadence(spd) * dt
@@ -1341,13 +1345,20 @@ func _mocap_run_pose(p: Dictionary, spd: float, dt: float) -> void:
 	var ws: float = loco.walk.speed
 	var rs: float = loco.run.speed
 	var t := clampf((spd - ws) / (rs - ws), 0.0, 1.0)
+	var st := 0.0                                     # cuánto esprint capturado entra
 	if spd > rs:
-		t = 1.0 + 0.32 * clampf((spd - rs) / (8.0 - rs), 0.0, 1.0)
+		if loco.has("sprint"):
+			st = clampf((spd - rs) / (float(loco.sprint.speed) - rs), 0.0, 1.0)
+		else:
+			t = 1.0 + 0.32 * clampf((spd - rs) / (8.0 - rs), 0.0, 1.0)
+	last_sprint_mix = st
 	var cyc := fposmod(phase, TAU) / TAU
 	for k in (loco.run.q[0] as Dictionary).keys():
 		if not p.has(k):
 			continue
 		var q := _loco_at("walk", cyc, k).slerp(_loco_at("run", cyc, k), t)
+		if st > 0.0:
+			q = q.slerp(_loco_at("sprint", cyc, k), st)
 		p[k] = MocapClip.canonical_euler(Basis(q).get_euler())
 	# Andando muy despacio, menos amplitud (pasitos)
 	if spd < ws:
@@ -1355,6 +1366,8 @@ func _mocap_run_pose(p: Dictionary, spd: float, dt: float) -> void:
 		for k in ["hip_l", "hip_r", "knee_l", "knee_r", "shoulder_l", "shoulder_r"]:
 			p[k] = (p[k] as Vector3) * lerpf(0.55, 1.0, k0)
 	run_bob = lerpf(_loco_bob("walk", cyc), _loco_bob("run", cyc), clampf(t, 0.0, 1.25))
+	if st > 0.0:
+		run_bob = lerpf(run_bob, _loco_bob("sprint", cyc), st)
 	_athletic_run(p, spd)
 	_human_legs_run(p, spd)
 

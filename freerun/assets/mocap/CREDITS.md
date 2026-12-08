@@ -8,7 +8,9 @@ Convertido al esqueleto del juego con `tools/mocap/cmu_to_clip.py`.
 `locomotion.json`: ciclos de andar (sujeto 35, toma 01) y correr (sujeto 9, toma 01) del CMU Graphics
 Lab Motion Capture Database (http://mocap.cs.cmu.edu). The data used in this project was obtained from
 mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. Uso libre, también en
-productos comerciales. Generado con `tools/mocap/make_locomotion.py`.
+productos comerciales. Generado con `tools/mocap/make_locomotion.py`. El ciclo `sprint` es la animación
+"Sprint" de Mixamo (Adobe, https://www.mixamo.com), descargada por el autor del juego, volcada con
+`tools/mocap/mixamo_dump_blender.py` y añadida con `tools/mocap/make_sprint.py` (pelvis del ciclo de correr).
 
 `run_jump.json`: carrera, salto por encima de un obstáculo y recepción (sujeto 127, toma 25) del CMU
 Graphics Lab Motion Capture Database (http://mocap.cs.cmu.edu). The data used in this project was

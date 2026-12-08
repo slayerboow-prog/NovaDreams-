@@ -93,6 +93,7 @@ func _run_all() -> void:
 	Settings.parkour_auto = false          # las pruebas antiguas usan botones y gestos (t_parkour_auto prueba el automático)
 	await t_parkour_auto()
 	await t_locomotion()
+	await t_sprint_mocap()
 	await t_precise_move()
 	await t_jump()
 	await t_backflip()
@@ -220,6 +221,24 @@ func t_locomotion() -> void:
 			pv.spd = player.speed(); pv.ang = player.facing.angle_to(Vector3.BACK), 30)
 	check("Giro sobre sí mismo: primero se orienta y luego acelera", pv.spd < 2.0 and player.facing.angle_to(Vector3.BACK) < 0.3 and player.speed() > 4.0,
 		"a 0,12 s vel %.2f ang %.2f · final vel %.2f" % [pv.spd, pv.ang, player.speed()])
+
+## Esprint de captura real (Mixamo "Sprint"): a velocidad de sprint la pose de carrera es la del
+## esprint capturado (rodillas altas), y al trote no entra.
+func t_sprint_mocap() -> void:
+	var rig: BodyRig = game.rig
+	check("Esprint capturado cargado", rig.loco.has("sprint") and float(rig.loco.sprint.speed) > 5.5, str(rig.loco.keys()))
+	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
+	var st := {"mix": 0.0, "knee": 0.0, "trot_mix": 1.0}
+	await run(func(i, f):
+		i.move = Vector2(0, 1); i.sprint = true
+		if f > 60:
+			st.mix = maxf(st.mix, rig.last_sprint_mix)
+			st.knee = maxf(st.knee, maxf((rig.pose.hip_l as Vector3).x, (rig.pose.hip_r as Vector3).x)), 110)
+	await run(func(i, f):
+		i.move = Vector2(0, 0.45)
+		if f > 50: st.trot_mix = minf(st.trot_mix, rig.last_sprint_mix), 80)
+	check("Esprint: a toda velocidad manda la captura (peso %.2f) con rodillas altas (cadera %.0f°)" % [st.mix, rad_to_deg(st.knee)], st.mix > 0.6 and st.knee > 0.9, "")
+	check("Esprint: al trote no entra (peso %.2f)" % st.trot_mix, st.trot_mix < 0.05, "")
 
 func t_jump() -> void:
 	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
