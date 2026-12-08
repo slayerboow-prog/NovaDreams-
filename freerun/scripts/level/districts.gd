@@ -173,9 +173,10 @@ func _avenue() -> void:
 	# Mediana con jardineras bajas (0,46 m: se pasan con un step) y árboles
 	var x := -160.0
 	while x < 95.0:
+		var ts := rng.randf_range(0.9, 1.2)
 		kit.block(Vector3(x, 0, -178.4), Vector3(x + 9.0, 0.46, -176.6), "concrete")
 		kit.block(Vector3(x + 0.3, 0.46, -178.1), Vector3(x + 8.7, 0.5, -176.9), "grass", false)
-		wb.tree(Vector3(x + 4.5, 0.46, -177.5), "pine" if int(x) % 2 == 0 else "palm", rng.randf_range(0.9, 1.2))
+		wb.tree(Vector3(x + 4.5, 0.46, -177.5), "pine" if int(x) % 2 == 0 else "palm", ts)
 		x += 14.0
 	for xx in range(-165, 100, 18):
 		lamp(Vector3(xx, 0, -187.5), 90.0)
