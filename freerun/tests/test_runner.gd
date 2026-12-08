@@ -104,6 +104,7 @@ func _run_all() -> void:
 	await t_overrotation_crash()
 	await t_speed_vault()
 	await t_kong_vault()
+	await t_kong_hands()
 	await t_wall_run()
 	await t_ledge_climb()
 	await t_drop_hard_vs_roll()
@@ -120,6 +121,7 @@ func _run_all() -> void:
 	await t_salto_giro_sticks()
 	await t_gesture_patterns()
 	await t_human_model()
+	await t_wrist_reset()
 	await t_air_control()
 	await t_one_foot_replay_cameras()
 	await t_twist_layout_tuck()
@@ -343,6 +345,32 @@ func t_speed_vault() -> void:
 	check("Speed Vault: reconocido", "Speed Vault" in moves or "Step Vault" in moves, str(moves))
 	check("Speed Vault: supera el muro", player.global_position.z < -6.5, "z %.2f" % player.global_position.z)
 	check("Speed Vault: conserva velocidad", player.speed() > 4.5, "vel %.2f" % player.speed())
+
+## Kong: cada mano en su lado (la izquierda nunca pasa a la derecha) y, en el apoyo, los dedos
+## miran hacia delante, no hacia la otra mano. Se hace tras un Speed Vault para que una muñeca
+## doblada de un apoyo anterior no se arrastre al kong.
+func t_kong_hands() -> void:
+	await _run_at_obstacle(Vector3(0, 0.1, 2), 0.8, false, -4.85)
+	var st := {"pressed": false, "gap": 9.0, "fwd": 9.0, "n": 0}
+	await place(Vector3(0, 0.1, -8), Vector3.FORWARD)
+	await run(func(i, f):
+		i.move = Vector2(0, 1.0); i.sprint = true
+		i.jump_pressed = not st.pressed and player.global_position.z <= -12.9
+		st.pressed = st.pressed or i.jump_pressed
+		if player.state == PlayerController.State.VAULT:
+			var sk: Skeleton3D = game.rig.human.skeleton
+			var bp := func(n: String) -> Vector3: return sk.global_transform * sk.get_bone_global_pose(sk.find_bone(n)).origin
+			var right := player.facing.cross(Vector3.UP).normalized()
+			st.gap = minf(st.gap, ((bp.call("hand_r") - bp.call("hand_l")) as Vector3).dot(right))
+			var s := player.vault_progress()
+			if s > 0.15 and s < 0.4:
+				st.n += 1
+				for sd in ["l", "r"]:
+					var d: Vector3 = ((bp.call("middle_01_" + sd) - bp.call("hand_" + sd)) as Vector3).normalized()
+					st.fwd = minf(st.fwd, d.dot(player.facing)), 200,
+		func(): return st.pressed and _f > 16 and player.state == PlayerController.State.GROUND)
+	check("Kong: cada mano en su lado, sin cruzarse (separación mín %.2f m)" % st.gap, "Kong Vault" in moves and st.gap > 0.2, str(moves))
+	check("Kong: en el apoyo los dedos miran al frente (mín %.2f)" % st.fwd, st.n > 3 and st.fwd > 0.3, "frames %d" % st.n)
 
 func t_kong_vault() -> void:
 	await _run_at_obstacle(Vector3(0, 0.1, -8), 1.0, true, -12.9)
@@ -2268,6 +2296,29 @@ func t_air_control() -> void:
 		check("Mortal atrás %s (%.2f m adelante, %.2f m lateral)" % [cc[0], fwd, lat], ok and landings[-1].quality in ["perfect", "clean"], "%s %s" % [moves, landings.map(func(l): return l.quality)])
 
 ## Atleta realista: el modelo carga y sus huesos siguen a las articulaciones (mismas animaciones).
+## La muñeca doblada por un apoyo (kong, vault, palm) vuelve recta cuando el apoyo termina
+func t_wrist_reset() -> void:
+	var rig: BodyRig = game.rig
+	if rig.human == null:
+		return
+	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
+	await run(func(i, f): pass, 20)
+	var sk := rig.human.skeleton
+	var bend := func(sd: String) -> float:
+		var la := sk.get_bone_global_pose(sk.find_bone("lowerarm_" + sd))
+		var ha := sk.get_bone_global_pose(sk.find_bone("hand_" + sd))
+		var hd: Vector3 = (sk.get_bone_global_pose(sk.find_bone("middle_01_" + sd)).origin - ha.origin).normalized()
+		return rad_to_deg((ha.origin - la.origin).normalized().angle_to(hd))
+	var b0: float = bend.call("l")
+	# Un fotograma de apoyo con la muñeca muy doblada (como en un kong)
+	(rig.wrists["l"] as Node3D).basis = Basis(Vector3.RIGHT, 1.3)
+	rig.human.sync()
+	var b1: float = bend.call("l")
+	await run(func(i, f): pass, 10)
+	var b2: float = bend.call("l")
+	check("Muñecas: tras un apoyo la mano vuelve recta (reposo %.0f°, apoyo %.0f°, después %.0f°)" % [b0, b1, b2],
+		b1 > b0 + 25.0 and absf(b2 - b0) < 4.0, "")
+
 func t_human_model() -> void:
 	var rig: BodyRig = game.rig
 	check("Atleta realista cargado (malla con esqueleto)", rig.human != null and rig.human.skeleton != null and rig.human.skeleton.get_bone_count() > 40, "")
@@ -4768,6 +4819,9 @@ func t_bar_hang_swing() -> void:
 
 ## Peatones: aparecen alrededor, pisan suelo libre (nunca dentro de un muro) y se apartan
 func t_crowd() -> void:
+	if not game.PEDESTRIANS:
+		check("Peatones: quitados del juego (no hay ningún NPC en el mundo)", game.crowd == null and game.find_child("Crowd", true, false) == null, "")
+		return
 	var cr: Crowd = game.crowd
 	await place(Vector3(-20, 0.1, -10), Vector3.FORWARD)
 	cr.visible = true
@@ -4872,6 +4926,25 @@ func t_world_map() -> void:
 	ms._drag(0, Vector2(700, 340))
 	ms._press(0, Vector2(700, 340), false)
 	check("Mapa: se acerca y se arrastra", ms.zoom > z0 * 1.9 and ms.center.distance_to(c0) > 5.0 and ms.visible, "zoom %.2f centro %s" % [ms.zoom, ms.center])
+	# Capa de spots de parkour: barandillas, barras, cajas/andamios y paredes de wall run, en su
+	# sitio final (los de Neon dentro de Neon) y con interruptor en la leyenda
+	var kinds := {}
+	for e in ms.spots:
+		kinds[e[1]] = kinds.get(e[1], 0) + 1
+	var nr: Rect2 = WorldLayout.placed_rect("neon")
+	var np_w: Dictionary = game.level_info.get("neon_props", {})
+	var wall_ok := ms.spots.any(func(e): return e[1] == "wall" and nr.grow(2.0).has_point(e[0]) and (e[0] as Vector2).distance_to(Vector2(np_w.wall_at.x, np_w.wall_at.z)) < 12.0)
+	ms.queue_redraw()
+	await get_tree().process_frame
+	var sw := Rect2()
+	for b in ms._btns:
+		if b[1] == "spots":
+			sw = b[0]
+	ms.tap(sw.get_center())
+	var off := not ms.show_spots
+	ms.tap(sw.get_center())
+	check("Mapa: capa de spots de parkour %s, los de Neon en Neon, y se quita/pone desde la leyenda" % str(kinds),
+		kinds.get("rail", 0) >= 20 and kinds.get("bar", 0) >= 12 and kinds.get("box", 0) >= 12 and kinds.get("wall", 0) >= 12 and wall_ok and off and ms.show_spots, "")
 	ms.queue_redraw()
 	await get_tree().process_frame
 	var neon: Dictionary = {}

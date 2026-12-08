@@ -35,7 +35,7 @@ var rotation_assist := 2
 
 # Gráficos: 0 bajo, 1 medio, 2 alto
 var graphics_preset := 1
-var gfx_auto_done := false        # móvil: la primera vez se elige la calidad Baja automáticamente
+var gfx_auto_mobile := false      # móvil: la primera vez se elige la calidad Baja (clave nueva: la anterior pudo guardarse sin detectar el iPhone)
 ## Estilo del backflip: 0 clásico (por defecto) · 1 captura real (desbloqueable)
 var backflip_style := 0
 ## Estilo de mortales (chutada y mortal adelante): 0 clásico agrupado · 1 capturado (Mixamo) · 2 variado (al azar)
@@ -60,17 +60,26 @@ var twist_assist := 0.5           # 0..1: ayuda a terminar en un cuarto de vuelt
 
 func _ready() -> void:
 	load_settings()
-	if not gfx_auto_done:
+	if not gfx_auto_mobile:
 		# En el móvil (app o navegador) la calidad Media va lenta: se empieza en Baja
 		# (sin sombras, sin brillo ni niebla, menos peatones). Se puede subir en Ajustes.
 		if is_mobile():
 			graphics_preset = 0
-		gfx_auto_done = true
+		print("Calidad gráfica inicial: ", ["Baja", "Media", "Alta"][clampi(graphics_preset, 0, 2)], " (móvil: ", is_mobile(), ")")
+		gfx_auto_mobile = true
 		save_settings()
 
-## Móvil: app Android/iOS o el juego abierto en el navegador de un móvil.
+## Móvil: app Android/iOS o el juego abierto en el navegador de un móvil o tableta. En el
+## navegador se mira también el propio navegador (el iPad y algunos iPhone se presentan como Mac).
+static var _mobile := -1
 static func is_mobile() -> bool:
-	return OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
+	if _mobile < 0:
+		var m := OS.has_feature("mobile") or OS.has_feature("web_android") or OS.has_feature("web_ios")
+		if not m and OS.has_feature("web"):
+			var r = JavaScriptBridge.eval("(/iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent))) ? 1 : 0", true)
+			m = int(r) == 1 if r != null else false
+		_mobile = 1 if m else 0
+	return _mobile == 1
 
 func load_settings() -> void:
 	var cfg := ConfigFile.new()
@@ -97,7 +106,7 @@ func save_settings() -> void:
 
 func _keys() -> Array:
 	return ["ui_layout", "ui_flip", "ui_bar", "giro_in_salto", "camera_sensitivity", "gesture_sensitivity", "control_scale", "camera_distance", "camera_height", "camera_mode", "control_opacity",
-		"left_handed", "force_touch_ui", "invert_camera_y", "camera_framing", "trick_controls", "controls_version", "rotation_assist", "graphics_preset", "gfx_auto_done", "show_fps", "backflip_style", "flip_anim_style", "parkour_auto", "slow_motion", "twist_slowmo", "takeoff_cam",
+		"left_handed", "force_touch_ui", "invert_camera_y", "camera_framing", "trick_controls", "controls_version", "rotation_assist", "graphics_preset", "gfx_auto_mobile", "show_fps", "backflip_style", "flip_anim_style", "parkour_auto", "slow_motion", "twist_slowmo", "takeoff_cam",
 		"twist_sensitivity", "twist_max_speed", "twist_accel", "twist_decel", "twist_assist"]
 
 func backflips_done() -> int:

@@ -357,6 +357,7 @@ func _bar(a: Vector3, b: Vector3, top: float) -> void:
 	for e in [a, b]:
 		kit.box(e + Vector3(0, top * 0.5, 0), Vector3(0.08, top, 0.08), "metal_y", 0.0, true)
 	bars += 1
+	wb.spot("bar", (a + b) * 0.5)
 
 func _car(p: Vector3, yaw: float, mat: String) -> void:
 	kit.box(p + Vector3(0, 0.45, 0), Vector3(1.8, 0.7, 4.2), mat, yaw)

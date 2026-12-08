@@ -57,6 +57,7 @@ func build(parent: Node3D, level_info: Dictionary) -> Dictionary:
 	var island := IslandBuilder.new()
 	island.build_north(self)
 	WorldLayout.active = false
+	info["spots"] = spots
 	_apply_layout([main_kit, dkit, fkit])
 	island.city_solids = main_kit.solids + dkit.solids + fkit.solids
 	island.build_geography(self)
@@ -123,6 +124,12 @@ func _apply_layout(kits: Array) -> void:
 		var a := WorldLayout.xf_at(c) * AABB(Vector3(lr[0], 0, lr[1]), Vector3(lr[2] - lr[0], 0, lr[3] - lr[1]))
 		lrs.append([a.position.x, a.position.z, a.end.x, a.end.z])
 	land_rects = lrs
+
+## Spots de parkour para el mapa: [tipo, posición] (tipos: rail, bar, box, wall). Se guardan en
+## coordenadas de diseño y el reparto de distritos los lleva a su sitio final como el resto.
+var spots: Array = []
+func spot(kind: String, p: Vector3) -> void:
+	spots.append([kind, p])
 
 func water(a: Vector3, b: Vector3) -> void:
 	info.water.append(AABB(a, b - a))
@@ -240,6 +247,7 @@ func railing(a: Vector3, b: Vector3, mat := "metal") -> void:
 		var p := a.lerp(b, float(i) / n)
 		kit.box(p + Vector3(0, 0.5, 0), Vector3(0.05, 1.0, 0.05), mat, 0.0, false)
 	kit.collider((a + b) * 0.5 + Vector3(0, 0.5, 0), Vector3(0.08, 1.0, len), yaw)
+	spot("rail", (a + b) * 0.5)
 
 func bench(p: Vector3, yaw := 0.0) -> void:
 	kit.box(p + Vector3(0, 0.45, 0), Vector3(1.8, 0.08, 0.5), "wood", yaw)
@@ -579,6 +587,7 @@ func _parkour_spot() -> void:
 		var x := 55.0 + i * 4.2
 		kit.block(Vector3(x, 0, 56.5), Vector3(x + 1.2 + (0.6 if i == 2 else 0.0), 1.1, 59.5), "obstacle")
 		purple_edge(Vector3(x, 1.1, 56.48), Vector3(x + 1.2 + (0.6 if i == 2 else 0.0), 1.14, 56.5))
+		spot("box", Vector3(x + 0.6, 0, 58.0))
 	railing(Vector3(74, 0, 56.8), Vector3(74, 0, 59.2))
 	railing(Vector3(77, 0, 56.8), Vector3(77, 0, 59.2))
 	kit.block(Vector3(81, 0, 56.5), Vector3(85, 1.6, 59.5), "concrete")        # muro para kong up / subir
@@ -607,6 +616,7 @@ func _parkour_spot() -> void:
 	launch_points["Spot 2,5 m"] = {"pos": Vector3(72.3, 2.5, 73), "h": 2.5, "land": true}
 	# D · Muros: 3,2 m largo (wall run a lo largo, wall flip de cara), 2 m (subir) y tic-tac
 	kit.block(Vector3(52, 0, 90.6), Vector3(66, 3.2, 91.2), "facade_w")
+	spot("wall", Vector3(59, 0, 90.0))
 	purple_edge(Vector3(52, 3.2, 90.6), Vector3(66, 3.24, 91.2))
 	kit.block(Vector3(52, 0, 83), Vector3(53.2, 2.0, 87), "concrete")
 	kit.block(Vector3(60, 0, 85.5), Vector3(64, 0.9, 86.1), "concrete")      # muro bajo junto al alto (tic-tac)

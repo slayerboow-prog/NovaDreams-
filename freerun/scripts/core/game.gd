@@ -20,6 +20,7 @@ var mode: GameModes.Base
 var sun: DirectionalLight3D
 var env: WorldEnvironment
 var crowd: Crowd
+const PEDESTRIANS := false               # peatones (NPC) quitados del juego: el código sigue en Crowd
 const CROWD_COUNT := [20, 60, 110]       # peatones por calidad gráfica
 const CROWD_HEROES := [1, 4, 8]          # de ellos, con el modelo realista (los más cercanos)
 const VIS_SCALE := [0.42, 0.75, 1.0]     # distancia de dibujado por calidad gráfica
@@ -50,11 +51,12 @@ func _ready() -> void:
 	player.trampolines = level_info.get("trampolines_list", [])
 	player.sand_zones = level_info.get("sand", [])
 	player.foam_zones = level_info.get("foam", [])
-	crowd = Crowd.new()
-	crowd.name = "Crowd"
-	add_child(crowd)
-	crowd.setup(player, CROWD_COUNT[clampi(Settings.graphics_preset, 0, 2)])
-	crowd.set_heroes(CROWD_HEROES[clampi(Settings.graphics_preset, 0, 2)])
+	if PEDESTRIANS:
+		crowd = Crowd.new()
+		crowd.name = "Crowd"
+		add_child(crowd)
+		crowd.setup(player, CROWD_COUNT[clampi(Settings.graphics_preset, 0, 2)])
+		crowd.set_heroes(CROWD_HEROES[clampi(Settings.graphics_preset, 0, 2)])
 	rig = BodyRig.new()
 	rig.name = "Rig"
 	player.add_child(rig)

@@ -37,6 +37,11 @@ var center := Vector2(-180.0, -30.0)           # punto del mundo (x, z) en el ce
 var badges: Array = []                          # [{key, pos: Vector2, name, sub, icon, col, desc, rect: Rect2}]
 var jumps: Array = []                           # [[pos: Vector2, altura]]
 var courses: Array = []                         # [[salida: Vector2, código, tipo, dirección: Vector2]]
+var spots: Array = []                           # [[pos: Vector2, tipo]] barandillas, barras, cajas, paredes
+var show_spots := true                          # capa de spots de parkour (se quita desde la leyenda)
+const SPOTS_ZOOM := 2.0                         # los spots salen al acercar (con el mapa entero serían ruido)
+const SPOT_COL := {"rail": Color(0.4, 0.95, 0.55), "bar": Color(1.0, 0.62, 0.2), "box": Color(0.95, 0.82, 0.35), "wall": Color(1.0, 0.42, 0.85)}
+const SPOT_NAMES := {"rail": "Barandilla", "bar": "Barra", "box": "Cajas · andamio", "wall": "Pared de wall run"}
 var selected := ""                              # clave del distrito con la ficha abierta
 var rendering := false
 var _touches := {}
@@ -108,6 +113,10 @@ func _build_badges() -> void:
 	for c in game.level_info.get("courses", []):
 		var st: Vector3 = c.start
 		courses.append([Vector2(st.x, st.z), String(c.id).to_upper(), String(c.kind), Vector2(c.dir.x, c.dir.z)])
+	spots.clear()
+	for e in game.level_info.get("spots", []):
+		var q: Vector3 = e[1]
+		spots.append([Vector2(q.x, q.z), String(e[0])])
 	jumps.clear()
 	var lp: Dictionary = game.level_info.get("launch_points", {})
 	for k in lp:
@@ -310,6 +319,8 @@ func tap(p: Vector2) -> void:
 						travel(selected)
 				"deselect":
 					selected = ""
+				"spots":
+					show_spots = not show_spots
 			return
 	for b in badges:
 		if (b.rect as Rect2).has_point(p) or w2s(b.pos).distance_to(p) < 22.0 * _s():
@@ -354,6 +365,7 @@ func _draw() -> void:
 	else:
 		_draw_fallback()
 	_draw_vignette()
+	_draw_spots()
 	_draw_jumps()
 	_draw_courses()
 	_draw_landmarks()
@@ -433,6 +445,50 @@ static func crown_icon(ci: CanvasItem, c: Vector2, r: float, col: Color) -> void
 		c + Vector2(0.0, -0.75) * r, c + Vector2(0.5, 0.05) * r, c + Vector2(1.0, -0.45) * r, c + Vector2(1.0, 0.55) * r])
 	ci.draw_colored_polygon(pts, col)
 	ci.draw_polyline(pts + PackedVector2Array([pts[0]]), Color.WHITE, maxf(1.0, r * 0.12), true)
+
+## Spots de parkour: un icono por tipo (barandilla, barra, cajas/andamio, pared de wall run).
+## Solo al acercar el zoom; los que se taparían entre sí se dibujan una vez.
+func _draw_spots() -> void:
+	if not show_spots or zoom < SPOTS_ZOOM:
+		return
+	var s := _s()
+	var drawn: Array = []
+	var gap := 15.0 * s
+	for e in spots:
+		var p := w2s(e[0])
+		if p.x < -20 or p.y < -20 or p.x > size.x + 20 or p.y > size.y + 20:
+			continue
+		var near := false
+		for q in drawn:
+			if q[1] == e[1] and (q[0] as Vector2).distance_to(p) < gap:
+				near = true
+				break
+		if near:
+			continue
+		drawn.append([p, e[1]])
+		spot_icon(self, String(e[1]), p, s)
+
+## Icono de un spot: círculo oscuro con el dibujo del elemento en su color.
+static func spot_icon(ci: CanvasItem, kind: String, c: Vector2, s: float) -> void:
+	var col: Color = SPOT_COL.get(kind, Color.WHITE)
+	ci.draw_circle(c, 7.5 * s, Color(0.03, 0.02, 0.08, 0.9))
+	ci.draw_arc(c, 7.5 * s, 0, TAU, 18, col, 1.4 * s, true)
+	match kind:
+		"rail":
+			ci.draw_line(c + Vector2(-4.5, -1.5) * s, c + Vector2(4.5, -1.5) * s, col, 1.8 * s)
+			for x in [-3.5, 0.0, 3.5]:
+				ci.draw_line(c + Vector2(x, -1.5) * s, c + Vector2(x, 4.0) * s, col, 1.2 * s)
+		"bar":
+			ci.draw_line(c + Vector2(-4.5, -3.0) * s, c + Vector2(4.5, -3.0) * s, col, 1.8 * s)
+			ci.draw_line(c + Vector2(-4.0, -3.0) * s, c + Vector2(-4.0, 4.5) * s, col, 1.4 * s)
+			ci.draw_line(c + Vector2(4.0, -3.0) * s, c + Vector2(4.0, 4.5) * s, col, 1.4 * s)
+		"box":
+			ci.draw_rect(Rect2(c + Vector2(-4.0, -1.0) * s, Vector2(8.0, 5.0) * s), col)
+			ci.draw_rect(Rect2(c + Vector2(-1.5, -4.5) * s, Vector2(3.0, 3.5) * s), col)
+		"wall":
+			ci.draw_rect(Rect2(c + Vector2(-1.8, -4.8) * s, Vector2(3.6, 9.6) * s), col)
+		_:
+			ci.draw_circle(c, 2.5 * s, col)
 
 func _draw_jumps() -> void:
 	var s := _s()
@@ -622,9 +678,10 @@ func _crown(c: Vector2, r: float) -> void:
 
 func _draw_legend() -> void:
 	var s := _s()
-	var items := [["player", "Tu posición"], ["pin", "Distrito · toca para ver"], ["jump", "Salto al agua"], ["course", "Recorrido (salida)"], ["home", "Punto de encuentro"], ["crown", "Rotonda de la Corona"]]
+	var items := [["player", "Tu posición"], ["pin", "Distrito · toca para ver"], ["jump", "Salto al agua"], ["course", "Recorrido (salida)"], ["home", "Punto de encuentro"], ["crown", "Rotonda de la Corona"],
+		["spots", "Spots de parkour: " + ("SÍ" if show_spots else "NO")]]
 	var w := 238.0 * s
-	var r := Rect2(Vector2(size.x - w - 20 * s, 20 * s), Vector2(w, (52 + items.size() * 38) * s))
+	var r := Rect2(Vector2(size.x - w - 20 * s, 20 * s), Vector2(w, (62 + items.size() * 38) * s))
 	var pts := ArenaStyle.chamfer(r, 12 * s)
 	ArenaStyle.shadow(self, pts, 0.8, 6 * s)
 	draw_colored_polygon(pts, INK)
@@ -655,6 +712,15 @@ func _draw_legend() -> void:
 				district_icon(self, "home", c, 18 * s, Color.WHITE)
 			"crown":
 				crown_icon(self, c, 11 * s, PURPLE_L)
+			"spots":
+				# los cuatro tipos en miniatura; toda la fila es un interruptor
+				spot_icon(self, "rail", c + Vector2(-6, -6) * s, s * 0.62)
+				spot_icon(self, "bar", c + Vector2(6, -6) * s, s * 0.62)
+				spot_icon(self, "box", c + Vector2(-6, 6) * s, s * 0.62)
+				spot_icon(self, "wall", c + Vector2(6, 6) * s, s * 0.62)
+				_btns.append([Rect2(r.position.x, c.y - 18 * s, w, 36 * s), "spots"])
+				if show_spots and zoom < SPOTS_ZOOM:
+					ArenaStyle.text(self, c + Vector2(26 * s, 22 * s), "acerca el zoom para verlos", "cond", int(13 * s), Color(1, 1, 1, 0.6), HORIZONTAL_ALIGNMENT_LEFT, -1, false)
 		ArenaStyle.text(self, c + Vector2(26 * s, 6 * s), String(items[i][1]), "cond", int(17 * s), Color(1, 1, 1, 0.92), HORIZONTAL_ALIGNMENT_LEFT, -1, false)
 
 func _draw_compass() -> void:
