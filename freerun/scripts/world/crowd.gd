@@ -134,11 +134,18 @@ func _edge_ok(a: Vector2i, b: Vector2i) -> bool:
 	var ok := true
 	var space := get_world_3d().direct_space_state
 	if space:
-		var pa := _key_pos(a) + Vector3(0, ya + 0.5, 0)
-		var pb := _key_pos(b) + Vector3(0, yb + 0.5, 0)
-		var q := PhysicsRayQueryParameters3D.create(pa, pb)
-		q.exclude = _exclude
-		ok = space.intersect_ray(q).is_empty()
+		# a la cintura y a la cabeza, por el centro y por los dos lados del carril (el peatón va
+		# desplazado hasta 0,8 m): sin barras, toldos ni ramas bajas a mitad de camino
+		var side := Vector3(float(b.y - a.y), 0, float(a.x - b.x)).normalized() * 0.85
+		for hy in [0.5, 1.6]:
+			for so in [-1.0, 0.0, 1.0]:
+				if not ok:
+					break
+				var pa: Vector3 = _key_pos(a) + Vector3(0, ya + hy, 0) + side * so
+				var pb: Vector3 = _key_pos(b) + Vector3(0, yb + hy, 0) + side * so
+				var q := PhysicsRayQueryParameters3D.create(pa, pb)
+				q.exclude = _exclude
+				ok = space.intersect_ray(q).is_empty()
 	edges[key] = ok
 	return ok
 

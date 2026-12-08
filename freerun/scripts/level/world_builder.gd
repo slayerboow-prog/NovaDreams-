@@ -22,6 +22,7 @@ func build(parent: Node3D, level_info: Dictionary) -> Dictionary:
 	info = level_info
 	rng.seed = 911
 	kit = WorldKit.new(parent, "OpenWorld")
+	kit.chunk_size = 144.0
 	# La ciudad se construye con coordenadas de diseño; el bloque norte se coloca al oeste del
 	# bloque sur al crearse (WorldLayout). La geografía de la isla va después, en coordenadas finales.
 	WorldLayout.active = true
@@ -39,7 +40,7 @@ func build(parent: Node3D, level_info: Dictionary) -> Dictionary:
 	# fusión y colisión, contados aparte
 	var main_kit := kit
 	var dkit := WorldKit.new(parent, "Districts")
-	dkit.chunk_size = 96.0
+	dkit.chunk_size = 128.0
 	kit = dkit
 	DistrictBuilder.new().build(self)
 	kit = main_kit

@@ -21,7 +21,7 @@ const WEST_X := -170.0                                    # borde oeste de Origi
 const BEACH_Z := Vector2(-352.0, -262.0)                  # tramo de la playa oeste (z, diseño)
 const BEACH_W := 22.0
 const CAPE := Rect2(-206.0, -556.0, 42.0, 41.0)          # cabo del faro (diseño)
-const LIGHTHOUSE := Vector3(-188.0, 0.0, -547.0)          # (diseño)
+const LIGHTHOUSE := Vector3(-188.0, 0.0, -551.5)          # (diseño; pegado al borde norte del cabo: el salto cae al agua honda)
 const LH_GALLERY := 18.0
 const PIER_Z := -307.0                                    # muelle largo (diseño)
 const PIER_END := -240.0
@@ -95,6 +95,7 @@ func build_geography(world: WorldBuilder) -> void:
 	wb.info["island_roads"] = roads.map(func(r): return r.pts)
 	wb.info["island_parkour"] = parkour_spots
 	wb.info["lighthouse"] = WorldLayout.to_final(LIGHTHOUSE)
+	wb.info["terrain"] = {"grid": GRID, "cell": CELL, "nx": gnx, "nz": gnz, "h": heights}
 	wb.info["boats"] = boats
 	wb.info["crown"] = WorldLayout.CENTER
 
@@ -430,9 +431,44 @@ func _terrain() -> void:
 			var sr := clampf(1.0 - (ci.x + 1.0) / 2.0, 0.0, 1.0) * 0.5
 			sand[k] = lerpf(sr, sb, ci.y)
 			rockw[k] = lerpf(clampf(1.0 - (ci.x - 8.0) / 8.0, 0.0, 1.0), 0.0, ci.y)
+	_deep_under_launches(deep)
 	_terrain_collision(_terrain_mesh(sand, rockw, deep))
 	_sea_water(deep)
+	for lp in wb.launch_points.values():
+		if not lp.get("land", false):
+			# agua también en la franja pegada al muro (las celdas que tocan la ciudad no la llevan)
+			var c: Vector3 = lp.pos
+			wb.water(Vector3(c.x - 9.0, DEEP, c.z - 9.0), Vector3(c.x + 9.0, WorldBuilder.SEA_Y, c.z + 9.0))
 	_sea_surface(dist, deep)
+
+## Delante de cada salto al mar el fondo cae a pico (no una playa que baja poco a poco): el agua
+## es honda justo al pie del muro o de la roca.
+func _deep_under_launches(deep: PackedByteArray) -> void:
+	for lp in wb.launch_points.values():
+		if lp.get("land", false):
+			continue
+		var c: Vector3 = lp.pos
+		var i0 := maxi(int(floor((c.x - 14.0 - GRID.position.x) / CELL)), 0)
+		var i1 := mini(int(ceil((c.x + 14.0 - GRID.position.x) / CELL)), gnx - 1)
+		var j0 := maxi(int(floor((c.z - 14.0 - GRID.position.y) / CELL)), 0)
+		var j1 := mini(int(ceil((c.z + 14.0 - GRID.position.y) / CELL)), gnz - 1)
+		for j in range(j0, j1 + 1):
+			for i in range(i0, i1 + 1):
+				var k := j * gnx + i
+				var q := Vector2(GRID.position.x + i * CELL, GRID.position.y + j * CELL)
+				if deep[k] == 1 or q.distance_to(Vector2(c.x, c.z)) >= 16.0:
+					continue
+				# hacia donde se salta, todo lo que queda fuera de la roca/muro (también la franja pegada)
+				var outward: bool = lp.has("out") and (q - Vector2(c.x, c.z)).dot(lp.out) > 0.5 and not _on_land_rect(q, 0.0)
+				if (deep[k] == 0 and heights[k] < WorldBuilder.SEA_Y) or outward:
+					heights[k] = WorldBuilder.SEABED_Y
+					deep[k] = 0
+
+func _on_land_rect(q: Vector2, m := 0.5) -> bool:
+	for lr in wb.land_rects:
+		if q.x > lr[0] - m and q.x < lr[2] + m and q.y > lr[1] - m and q.y < lr[3] + m:
+			return true
+	return false
 
 func _hk(i: int, j: int) -> float:
 	return heights[clampi(j, 0, gnz - 1) * gnx + clampi(i, 0, gnx - 1)]
@@ -947,7 +983,7 @@ func _cliff_jump(a: Vector2, out: Vector2) -> bool:
 	# escalón de subida desde el prado
 	var st := top_q - out * 4.5
 	kit.rock(Vector3(st.x, _sample(st) + 0.4, st.y), Vector3(2.2, 0.8 + maxf(h - _sample(st), 0.0), 2.2), "rock", 0.0, true, 0.1)
-	var edge := plat + Vector3(out.x, 0, out.y) * 2.9
+	var edge := plat + Vector3(out.x, 0, out.y) * 2.2           # (dentro de la roca aunque esté girada)
 	wb.launch("Costa %d m" % int(round(edge.y - WorldBuilder.SEA_Y)), edge)
 	rocks += 2
 	parkour_spots += 1
@@ -978,7 +1014,8 @@ func _hill_parkour() -> void:
 		for j in n:
 			var p := q + dir * (j * (gap + 1.6))
 			var gy := _sample(p)
-			var hh := clampf(0.8 + j * 0.45 + rng.randf_range(-0.2, 0.3), 0.8, 3.0)
+			# (hasta 2,3 m sobre su suelo: cualquier poste se trepa desde la colina aunque falle el salto)
+			var hh := clampf(0.8 + j * 0.45 + rng.randf_range(-0.2, 0.3), 0.8, 2.3)
 			if j == n - 1:
 				hh = 1.0
 			var sz := rng.randf_range(1.5, 2.3)
@@ -1108,6 +1145,7 @@ func _cape() -> void:
 	kit.box(Vector3(c3.x, LH_GALLERY - 0.1, c3.z + 2.4), Vector3(2.0, 0.2, 2.2), "steel")
 	# borde de salto hacia el mar (norte)
 	wb.launch("Faro 18 m", c3 + Vector3(0, LH_GALLERY, -3.4))
+	wb.launch_points["Faro 18 m"]["out"] = Vector2(0, -1)       # hacia dónde se salta (se cava agua honda)
 	# farolas en el cabo
 	for q in [Vector3(r.end.x - 6.0, 0, r.end.y - 6.0), Vector3(r.position.x + 6.0, 0, r.end.y - 6.0)]:
 		wb.street_lamp(q)
