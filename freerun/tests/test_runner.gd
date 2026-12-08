@@ -104,6 +104,7 @@ func _run_all() -> void:
 	await t_overrotation_crash()
 	await t_speed_vault()
 	await t_kong_vault()
+	await t_kong_hands()
 	await t_wall_run()
 	await t_ledge_climb()
 	await t_drop_hard_vs_roll()
@@ -344,6 +345,32 @@ func t_speed_vault() -> void:
 	check("Speed Vault: reconocido", "Speed Vault" in moves or "Step Vault" in moves, str(moves))
 	check("Speed Vault: supera el muro", player.global_position.z < -6.5, "z %.2f" % player.global_position.z)
 	check("Speed Vault: conserva velocidad", player.speed() > 4.5, "vel %.2f" % player.speed())
+
+## Kong: cada mano en su lado (la izquierda nunca pasa a la derecha) y, en el apoyo, los dedos
+## miran hacia delante, no hacia la otra mano. Se hace tras un Speed Vault para que una muñeca
+## doblada de un apoyo anterior no se arrastre al kong.
+func t_kong_hands() -> void:
+	await _run_at_obstacle(Vector3(0, 0.1, 2), 0.8, false, -4.85)
+	var st := {"pressed": false, "gap": 9.0, "fwd": 9.0, "n": 0}
+	await place(Vector3(0, 0.1, -8), Vector3.FORWARD)
+	await run(func(i, f):
+		i.move = Vector2(0, 1.0); i.sprint = true
+		i.jump_pressed = not st.pressed and player.global_position.z <= -12.9
+		st.pressed = st.pressed or i.jump_pressed
+		if player.state == PlayerController.State.VAULT:
+			var sk: Skeleton3D = game.rig.human.skeleton
+			var bp := func(n: String) -> Vector3: return sk.global_transform * sk.get_bone_global_pose(sk.find_bone(n)).origin
+			var right := player.facing.cross(Vector3.UP).normalized()
+			st.gap = minf(st.gap, ((bp.call("hand_r") - bp.call("hand_l")) as Vector3).dot(right))
+			var s := player.vault_progress()
+			if s > 0.15 and s < 0.4:
+				st.n += 1
+				for sd in ["l", "r"]:
+					var d: Vector3 = ((bp.call("middle_01_" + sd) - bp.call("hand_" + sd)) as Vector3).normalized()
+					st.fwd = minf(st.fwd, d.dot(player.facing)), 200,
+		func(): return st.pressed and _f > 16 and player.state == PlayerController.State.GROUND)
+	check("Kong: cada mano en su lado, sin cruzarse (separación mín %.2f m)" % st.gap, "Kong Vault" in moves and st.gap > 0.2, str(moves))
+	check("Kong: en el apoyo los dedos miran al frente (mín %.2f)" % st.fwd, st.n > 3 and st.fwd > 0.3, "frames %d" % st.n)
 
 func t_kong_vault() -> void:
 	await _run_at_obstacle(Vector3(0, 0.1, -8), 1.0, true, -12.9)
