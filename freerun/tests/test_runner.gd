@@ -160,6 +160,7 @@ func _run_all() -> void:
 	await t_stair_assist()
 	await t_crowd()
 	await t_world_map()
+	await t_map_interactive()
 	await t_trampolines()
 	await t_air_giro_queue()
 	await t_air_giro_double()
@@ -5035,6 +5036,76 @@ func t_trampolines() -> void:
 			i.flick = Vector2(0, 1); fl.done = true
 		, 600, func(): return fl.done and moves.any(func(m): return "flip" in m.to_lower()))
 	check("Camas elásticas: mortal en el aire y recepción en la lona (%s)" % str(moves.slice(0, 8)), moves.any(func(m): return "flip" in m.to_lower()), "")
+
+## Mapa estilo GTA: tocar un icono (recorrido) abre su ficha y VIAJAR lleva a su salida; tocar el
+## mapa marca un destino (ruta en el mapa, flecha y haz de luz en el juego) que se quita al llegar.
+func _map_btn(ms: MapScreen, id: String) -> bool:
+	for b in ms._btns:
+		if b[1] == id:
+			ms.tap((b[0] as Rect2).get_center())
+			return true
+	return false
+
+func t_map_interactive() -> void:
+	await place(Vector3(0, 0.1, 6), Vector3.FORWARD)
+	game.ui.open_map()
+	await run(func(i, f): pass, 3)
+	var ms: MapScreen = game.ui.map_screen
+	var course := {}
+	for e in ms.pois:
+		if e.kind == "course":
+			course = e
+			break
+	check("Mapa interactivo: recorridos, saltos, spots, Corona y faro tocables (%d puntos)" % ms.pois.size(),
+		not course.is_empty() and ms.pois.any(func(e): return e.kind == "jump") and ms.pois.any(func(e): return e.kind == "spot")
+		and ms.pois.any(func(e): return e.kind == "crown"), "")
+	var cq: Vector3 = course.pos
+	ms.center = Vector2(cq.x, cq.z)
+	ms.queue_redraw()
+	await run(func(i, f): pass, 2)
+	ms.tap(ms.w2s(Vector2(cq.x, cq.z)))
+	await run(func(i, f): pass, 2)
+	check("Mapa interactivo: tocar la salida de un recorrido abre su ficha", ms.sel_poi.get("kind", "") == "course" and String(ms.sel_poi.name) == String(course.name), str(ms.sel_poi.get("name", "")))
+	var ok := _map_btn(ms, "poi_travel")
+	await run(func(i, f): pass, 10)
+	var d := Vector2(player.global_position.x - cq.x, player.global_position.z - cq.z).length()
+	check("Mapa interactivo: VIAJAR lleva a la salida del recorrido (%.1f m) y vuelve al juego" % d, ok and d < 1.5 and not ms.visible and not get_tree().paused, "")
+	# Destino: tocar un punto vacío del mapa a ~40 m
+	await place(Vector3(0, 0.1, 6), Vector3.FORWARD)
+	game.ui.open_map()
+	await run(func(i, f): pass, 3)
+	ms.sel_poi = {}; ms.selected = ""
+	var target_w := Vector2(-35, 35)
+	ms.center = target_w
+	ms.queue_redraw()
+	await run(func(i, f): pass, 2)
+	ms.tap(ms.w2s(target_w))
+	var wp: Waypoint = game.waypoint
+	var wt: Vector3 = wp.target if wp.has_target() else Vector3.INF
+	check("Mapa interactivo: tocar el mapa marca un destino en ese punto (ficha de DESTINO abierta)",
+		wp.has_target() and Vector2(wt.x - target_w.x, wt.z - target_w.y).length() < 1.0 and ms.sel_poi.get("kind", "") == "wp", str(wt))
+	ms.close()
+	get_tree().paused = false
+	await run(func(i, f): pass, 3)
+	check("Destino: en el juego se ven la flecha y el haz de luz (%.0f m)" % wp.distance(), wp.hud.visible and wp.beacon.visible and wp.distance() > 20.0, "")
+	await place(Vector3(-35, 0.1, 37), Vector3.FORWARD)
+	await run(func(i, f): pass, 5)
+	check("Destino: al llegar se quita solo", not wp.has_target() and not wp.beacon.visible, "")
+	# QUITAR desde su ficha
+	wp.set_target(Vector3(-35, 0.0, 20))
+	game.ui.open_map()
+	await run(func(i, f): pass, 3)
+	ms.center = Vector2(-35, 20)
+	ms.queue_redraw()
+	await run(func(i, f): pass, 2)
+	ms.tap(ms.w2s(Vector2(-35, 20)))
+	await run(func(i, f): pass, 2)
+	var opened: bool = ms.sel_poi.get("kind", "") == "wp"
+	_map_btn(ms, "wp_clear")
+	check("Destino: tocarlo en el mapa abre su ficha y QUITAR lo borra", opened and not wp.has_target(), "")
+	ms.close()
+	get_tree().paused = false
+	await run(func(i, f): pass, 2)
 
 func t_world_map() -> void:
 	await place(Vector3(0, 0.1, 6), Vector3.FORWARD)

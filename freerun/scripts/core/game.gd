@@ -30,6 +30,7 @@ var _res_t := 0.0
 var in_menu := true
 var atmosphere: ZoneAtmosphere
 var paused := false
+var waypoint: Waypoint                 # destino marcado en el mapa
 var _menu_orbit := 0.0
 
 func _ready() -> void:
@@ -92,6 +93,10 @@ func _ready() -> void:
 	atmosphere.setup(self)
 	ui.touch.context_provider = player.gesture_context   # los patrones de parkour comprueban el entorno
 	ui.trick_indicator.player = player
+	waypoint = Waypoint.new()
+	waypoint.name = "Waypoint"
+	add_child(waypoint)
+	waypoint.setup(self)
 
 	player.move_performed.connect(_on_move)
 	player.landed.connect(_on_landed)
@@ -362,6 +367,14 @@ func travel_to(key: String) -> void:
 		return
 	set_paused(false)
 	_place_player(key)
+
+## Viaje desde el mapa a un punto concreto (recorrido, salto al agua, spot, destino marcado).
+func travel_to_point(pos: Vector3, dir: Vector3) -> void:
+	if mode and mode.is_comp():
+		return
+	set_paused(false)
+	get_tree().paused = false
+	place_player_at(pos + Vector3.UP * 0.1, dir)
 
 func respawn_player() -> void:
 	if mode and mode.is_comp():
