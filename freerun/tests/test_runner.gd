@@ -5529,6 +5529,8 @@ func t_mixamo_clips() -> void:
 func t_courses() -> void:
 	var built: Array = game.level_info.get("courses", [])
 	check("Recorridos construidos", built.size() == Courses.all().size(), "%d/%d" % [built.size(), Courses.all().size()])
+	var cl: Array = game.level_info.get("course_clashes", [])
+	check("Recorridos: ninguno choca con edificios, rocas, árboles ni agua (%d choques)" % cl.size(), cl.is_empty(), str(cl.slice(0, 6)))
 	for c in Courses.all():
 		var bot := CourseBot.new(self)
 		var r: Dictionary = await bot.run_course(c.id)

@@ -27,6 +27,7 @@ static var _all: Array = []
 static func all() -> Array:
 	if _all.is_empty():
 		_all = [_u1_calle_estuco(), _m1_escalera_mortales()]
+		_all.append_array(CourseDesigns.all())
 	return _all
 
 static func by_id(id: String) -> Dictionary:
@@ -54,7 +55,8 @@ static func footprints() -> Array:
 	var out: Array = []
 	for c in all():
 		var hw: float = c.width * 0.5
-		var pts := [Vector3(-hw, 0, 4.0), Vector3(hw, 0, 4.0), Vector3(-hw, 0, -float(c.length)), Vector3(hw, 0, -float(c.length))]
+		var ln := float(c.get("land", c.length))
+		var pts := [Vector3(-hw, 0, 4.0), Vector3(hw, 0, 4.0), Vector3(-hw, 0, -ln), Vector3(hw, 0, -ln)]
 		var mn := Vector2(INF, INF)
 		var mx := Vector2(-INF, -INF)
 		for p in pts:
@@ -62,6 +64,40 @@ static func footprints() -> Array:
 			mn = Vector2(minf(mn.x, w.x), minf(mn.y, w.z))
 			mx = Vector2(maxf(mx.x, w.x), maxf(mx.y, w.z))
 		out.append([mn.x, mn.y, mx.x, mx.y])
+	return out
+
+## Choques de la huella de cada recorrido (carril + 1 m de margen) con lo que ya hay en el mundo:
+## cualquier sólido que asome más de 25 cm sobre el suelo o agua que no sea del propio recorrido.
+## Devuelve ["id: AABB", ...]; vacío = el recorrido cabe limpio.
+static func clashes(solids: Array, water: Array, roads: Array = []) -> Array:
+	var out: Array = []
+	var fps := footprints()
+	var cs := all()
+	for k in cs.size():
+		var f: Array = fps[k]
+		var c: Dictionary = cs[k]
+		var box := AABB(Vector3(f[0] - 1.0, c.anchor.y + 0.25, f[1] - 1.0), Vector3(f[2] - f[0] + 2.0, 6.0, f[3] - f[1] + 2.0))
+		for s: AABB in solids:
+			if s.intersects(box) and s.end.y > c.anchor.y + 0.25:
+				out.append("%s: sólido %s" % [c.id, str(s)])
+		for w: AABB in water:
+			if c.get("water", false):
+				continue
+			if w.intersects(box.grow(0.0)) and w.end.y > c.anchor.y - 2.0:
+				out.append("%s: agua %s" % [c.id, str(w)])
+		# Calles: el eje de la calzada (media calzada: 4-6 m) a menos de 7 m del carril
+		for pts: PackedVector2Array in roads:
+			for q in pts:
+				var dx := maxf(maxf(f[0] - q.x, q.x - f[2]), 0.0)
+				var dz := maxf(maxf(f[1] - q.y, q.y - f[3]), 0.0)
+				if Vector2(dx, dz).length() < 7.0:
+					out.append("%s: calle en %s" % [c.id, str(q)])
+					break
+		# Otros recorridos
+		for k2 in range(k + 1, cs.size()):
+			var g: Array = fps[k2]
+			if Rect2(f[0], f[1], f[2] - f[0], f[3] - f[1]).intersects(Rect2(g[0], g[1], g[2] - g[0], g[3] - g[1])):
+				out.append("%s: se solapa con %s" % [c.id, cs[k2].id])
 	return out
 
 # ------------------------------------------------------------------ piezas
@@ -134,7 +170,7 @@ static func _u1_calle_estuco() -> Dictionary:
 ## doble mortal desde 3 m y combinación libre desde 4 m al foso de espuma.
 static func _m1_escalera_mortales() -> Dictionary:
 	var c := {"id": "m1", "name": "Escalera de Mortales", "kind": "mortales", "diff": 1, "env": "Zona deportiva",
-		"anchor": Vector3(-212.0, 0.0, 254.0), "yaw": 0.0, "length": 133.0, "width": 9.0, "floor": "rubber",
+		"anchor": Vector3(-213.5, 0.0, 250.0), "yaw": 0.0, "length": 133.0, "width": 9.0, "floor": "rubber",
 		"desc": "Cinco saltos con el aire justo para cada mortal: adelante, atrás, lateral, doble y libre."}
 	c.pieces = [
 		_stairs("Subida 1", 0.0, -7.0, -10.0, 0.0, 1.0, 4.0, "concrete"),
@@ -177,11 +213,12 @@ func _build_one(wb: WorldBuilder, c: Dictionary) -> Dictionary:
 	var yaw: float = c.yaw
 	var hw: float = c.width * 0.5
 	var L: float = c.length
-	# Pavimento del recorrido (con bordillo) y franjas de ritmo cada 10 m
-	var mid := to_world(c, Vector3(0, -0.25 + FLOOR_Y * 0.5, (4.0 - L) * 0.5))
-	kit.box(mid, Vector3(c.width, 0.5 + FLOOR_Y, L + 4.0), c.floor, yaw)
+	var LL := float(c.get("land", L))
+	# Pavimento del recorrido (con bordillo); en los de costa, solo la parte en tierra
+	var mid := to_world(c, Vector3(0, -0.25 + FLOOR_Y * 0.5, (4.0 - LL) * 0.5))
+	kit.box(mid, Vector3(c.width, 0.5 + FLOOR_Y, LL + 4.0), c.floor, yaw)
 	for sd in [-1.0, 1.0]:
-		kit.box(to_world(c, Vector3(sd * (hw + 0.15), 0.06, (4.0 - L) * 0.5)), Vector3(0.3, 0.12, L + 4.0), "concrete_d", yaw, false)
+		kit.box(to_world(c, Vector3(sd * (hw + 0.15), 0.06, (4.0 - LL) * 0.5)), Vector3(0.3, 0.12, LL + 4.0), "concrete_d", yaw, false)
 	# Arcos de salida y meta (postes fuera del carril, travesaño alto)
 	_gate(kit, c, 0.0, "purple")
 	_gate(kit, c, -L + 2.0, "neon_violet")
@@ -237,7 +274,7 @@ static func sheet(c: Dictionary) -> String:
 		c.anchor.x, c.anchor.z, _heading(dir_of(c)), int(c.length), int(c.width)]
 	s += "| Pieza | Posición (x, y, z) | Ancho × alto × fondo | Desde la anterior | Hasta la siguiente | Movimiento | Aterrizaje | Alternativas |\n"
 	s += "|---|---|---|---|---|---|---|---|\n"
-	var ps: Array = c.pieces
+	var ps: Array = c.pieces.filter(func(q): return String(q.id) != "")
 	for i in ps.size():
 		var p: Dictionary = ps[i]
 		var w := to_world(c, p.base + Vector3(0, FLOOR_Y, 0))
