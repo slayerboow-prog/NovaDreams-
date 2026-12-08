@@ -168,6 +168,7 @@ func _run_all() -> void:
 	await t_air_twist_control()
 	await t_hang_no_clip()
 	await t_mocap_backflip()
+	await t_mocap_cmu_flips()
 	await t_landing_feel()
 	await t_new_tricks()
 	await t_gestures()
@@ -2034,6 +2035,48 @@ func t_mocap_backflip() -> void:
 	SaveData.stats["move_Backflip"] = old_stats
 	SaveData.stats["move_Gainer"] = old_gainer
 	Settings.backflip_style = old_style
+
+## Capturas nuevas del CMU: webster (85_06) con el estilo «capturado» y backflip agrupado (88_05)
+## como variación del backflip real; los dos acaban en recepción limpia.
+func t_mocap_cmu_flips() -> void:
+	var rig: BodyRig = game.rig
+	check("Capturas CMU del webster y del backflip agrupado cargadas", rig.mocap.has("webster") and rig.mocap.has("back_tuck"), str(rig.mocap.keys()))
+	var old_style := Settings.flip_anim_style
+	var old_bstyle := Settings.backflip_style
+	var old_stats: int = int(SaveData.stats.get("move_Backflip", 0))
+	SaveData.stats["move_Backflip"] = 999
+	Settings.backflip_style = 1
+	# [nombre, gesto, fotogramas de carrera, estilo de animación, backflip agrupado, captura esperada, movimiento]
+	for case in [["webster", Vector2(0, 1), 90, 1, false, "webster", "Webster"], ["webster clásico", Vector2(0, 1), 90, 0, false, "", "Webster"],
+			["backflip agrupado", Vector2(0, -1), 0, 1, true, "back_tuck", "Backflip"]]:
+		Settings.flip_anim_style = int(case[3])
+		await place(Vector3(-35, 0.1, 45), Vector3.FORWARD)
+		player.camera_yaw = 0.0
+		var used := {"clip": false, "web": false}
+		var mk: String = case[5]
+		var rf: int = case[2]
+		await run(func(i, f):
+			i.move = Vector2(0, 1) if f < rf else Vector2.ZERO
+			i.sprint = f < rf
+			i.jump_pressed = f == rf
+			i.flick = case[1] if f == rf else Vector2.ZERO
+			i.tuck = f > rf + 3 and f < rf + 26
+			i.jump_held = i.tuck
+			if player.state == PlayerController.State.AIR and player.tricks.air_time > 0.02:
+				rig._back_alt = bool(case[4])
+				used.web = used.web or rig.mocap_active == "webster"
+				var c: MocapClip = rig._mocap_for_kind(rig.mocap_active) if rig.mocap_active in ["back", "webster"] else null
+				if mk != "" and c != null and c == rig.mocap[mk]:
+					used.clip = true, rf + 200,
+			func(): return _f > rf + 20 and player.state == PlayerController.State.GROUND and landings.size() > 0)
+		var want := mk != ""
+		var got: bool = used.clip if want else used.web
+		check("Mortal %s: %s la captura y recepción limpia" % [case[0], "usa" if want else "no usa"],
+			got == want and case[6] in moves and landings.size() > 0 and landings[-1].quality in ["perfect", "clean"],
+			"captura %s %s %s" % [got, moves, landings.map(func(l): return l.quality)])
+	Settings.flip_anim_style = old_style
+	Settings.backflip_style = old_bstyle
+	SaveData.stats["move_Backflip"] = old_stats
 
 ## Botón 1 PIE (recepción a un pie y combos a un pie), repetición con cámara libre y cámaras.
 func t_one_foot_replay_cameras() -> void:
