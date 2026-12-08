@@ -67,7 +67,6 @@ func build(world: WorldBuilder) -> void:
 	_skyline()
 	_academy()
 	_meeting_point(Vector3(-30.0, 0, -470.0))
-	_backdrop()
 	_labels()
 	wb.info["district_signs"] = signs
 	wb.info["trampolines"] = trampolines
@@ -726,44 +725,61 @@ func _academy_foam(c: Vector3) -> void:
 	kit.stairs(Vector3(c.x + 2.7, 0, pz + 12.0), Vector3(0, 0, -1), 9.0, 4.5, 2.2, "steel")
 	label("FOAM PIT", Vector3(c.x, 6.0, mn.z - 0.3), 70, Color(0.75, 0.6, 1.0), 0.0)
 
-## Camas elásticas: rebotan como la boya de la playa (correr hacia ellas o caer encima lanza
-## alto; SALTO en el momento da más). La forma de rebote es una esfera enterrada (casquete de
-## 0,55 m) bajo una cama visual con su marco.
+## PARQUE DE CAMAS ELÁSTICAS: plataforma acolchada de 0,6 m con nueve camas cuadradas (3,4 m)
+## encastradas y una pista larga de acrobacias elástica (16 m). Las camas son funcionales: cada
+## caída rebota según la velocidad con la que llega, SALTO en el contacto suma impulso (hasta
+## ~4 m) y sin pulsar el bote se apaga hasta quedar de pie. Se suben por el escalón del frente.
+const TRAMP_DECK := 0.6
 func _academy_trampolines(c: Vector3) -> void:
-	var r := 1.8
-	for k in 4:
-		var p := c + Vector3(0, 0, k * 7.0)
-		var center := p + Vector3(0, 0.55 - r, 0)
-		var body := StaticBody3D.new()
-		body.position = center
-		var col := CollisionShape3D.new()
-		var sh := SphereShape3D.new()
-		sh.radius = r
-		col.shape = sh
-		body.add_child(col)
-		var bed := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(2.6, 0.06, 2.6)
-		bed.mesh = bm
-		bed.position = Vector3(0, r - 0.03, 0)
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(0.06, 0.06, 0.08)
-		m.roughness = 0.6
-		bed.material_override = m
-		body.add_child(bed)
-		kit.root.add_child(body)
-		wb.info.buoys.append({"pos": center, "node": bed, "r": r, "kind": "trampoline"})
-		trampolines += 1
-		# Marco y protecciones (visual) y colchonetas alrededor
-		for s in [[0, 1.45, 3.1, 0.2], [0, -1.45, 3.1, 0.2], [1.45, 0, 0.2, 3.1], [-1.45, 0, 0.2, 3.1]]:
-			kit.box(p + Vector3(s[0], 0.5, s[1]), Vector3(s[2], 0.12, s[3]), "mat_blue", 0.0, false)
-		for lx in [-1.4, 1.4]:
-			for lz in [-1.4, 1.4]:
-				kit.box(p + Vector3(lx, 0.25, lz), Vector3(0.08, 0.5, 0.08), "steel", 0.0, false)
-		kit.box(p + Vector3(3.2, 0.12, 0), Vector3(2.4, 0.2, 3.4), "mat_grey", 0.0, true)
-		kit.box(p + Vector3(-3.2, 0.12, 0), Vector3(2.4, 0.2, 3.4), "mat_grey", 0.0, true)
-	wb.info.sand.append(AABB(c + Vector3(-5.0, -1.0, -3.0), Vector3(10.0, 3.0, 28.0)))
-	label("TRAMPOLINES", Vector3(c.x, 5.5, c.z - 3.5), 70, Color(0.75, 0.6, 1.0), 0.0)
+	var o := c + Vector3(-4.0, 0, 0)               # centro de la cuadrícula
+	var size := 3.4
+	var pitch := 4.2
+	var x0 := o.x - pitch - size * 0.5 - 0.6
+	var x1 := o.x + pitch + size * 0.5 + 0.6
+	var z0 := o.z - 6.5 - pitch - size * 0.5 - 0.6
+	var z1 := o.z - 6.5 + pitch + size * 0.5 + 0.6
+	kit.block(Vector3(x0, 0, z0), Vector3(x1, TRAMP_DECK, z1), "mat_blue")
+	kit.block(Vector3(x0, 0, z1), Vector3(x1, TRAMP_DECK * 0.5, z1 + 0.8), "mat_grey")   # escalón
+	for i in 3:
+		for j in 3:
+			var p := Vector3(o.x + (i - 1) * pitch, TRAMP_DECK, o.z - 6.5 + (j - 1) * pitch)
+			_trampoline_bed(p, Vector2(size, size))
+	# Pista elástica de acrobacias (16 × 2,2 m) en su propia plataforma
+	var tx := o.x + 10.5
+	var tz0 := z0
+	var tz1 := z0 + 18.0
+	kit.block(Vector3(tx - 1.7, 0, tz0), Vector3(tx + 1.7, TRAMP_DECK, tz1), "mat_blue")
+	kit.block(Vector3(tx - 1.7, 0, tz1), Vector3(tx + 1.7, TRAMP_DECK * 0.5, tz1 + 0.8), "mat_grey")
+	_trampoline_bed(Vector3(tx, TRAMP_DECK, (tz0 + tz1) * 0.5), Vector2(2.2, 16.0))
+	# Colchonetas de recepción alrededor (blandas)
+	kit.block(Vector3(x0 - 2.0, 0.04, z0), Vector3(x0, 0.24, z1), "mat_grey")
+	wb.info.sand.append(AABB(Vector3(x0 - 2.0, -1.0, z0 - 0.5), Vector3(tx + 2.0 - x0 + 2.0, 6.0, z1 - z0 + 1.5)))
+	label("TRAMPOLINE PARK", Vector3(o.x + 3.0, 6.5, z0 - 0.2), 80, Color(0.75, 0.6, 1.0), 0.0)
+	label("SALTO al tocar la lona = más alto", Vector3(o.x, 1.6, z1 + 1.4), 36, Color(1, 1, 1), 0.0)
+
+## Una cama elástica: lona negra encastrada a ras de la plataforma, marco de colchoneta de colores
+## y la red de muelles. Se registra para el rebote del atleta.
+func _trampoline_bed(p: Vector3, sz: Vector2) -> void:
+	var bed := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(sz.x, 0.04, sz.y)
+	bed.mesh = bm
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.05, 0.05, 0.07)
+	m.roughness = 0.45
+	m.metallic_specular = 0.6
+	bed.material_override = m
+	bed.position = p + Vector3(0, 0.012, 0)
+	kit.root.add_child(bed)
+	# franja de muelles (gris) y marco acolchado (rojo) alrededor de la lona
+	var hx := sz.x * 0.5
+	var hz := sz.y * 0.5
+	for e in [[0, hz + 0.12, sz.x + 0.48, 0.24], [0, -hz - 0.12, sz.x + 0.48, 0.24], [hx + 0.12, 0, 0.24, sz.y], [-hx - 0.12, 0, 0.24, sz.y]]:
+		kit.box(p + Vector3(e[0], 0.01, e[1]), Vector3(e[2], 0.03, e[3]), "steel", 0.0, false)
+	for e in [[0, hz + 0.42, sz.x + 1.08, 0.36], [0, -hz - 0.42, sz.x + 1.08, 0.36], [hx + 0.42, 0, 0.36, sz.y + 0.48], [-hx - 0.42, 0, 0.36, sz.y + 0.48]]:
+		kit.box(p + Vector3(e[0], 0.03, e[1]), Vector3(e[2], 0.06, e[3]), "mat_red", 0.0, false)
+	wb.info.trampolines_list.append({"rect": Rect2(p.x - hx, p.z - hz, sz.x, sz.y), "y": p.y, "node": bed, "rest_y": bed.position.y})
+	trampolines += 1
 
 ## Pista de acrobacias (2 × 24 m de colchoneta, recepción blanda) y zona de mortales: plataformas
 ## de 1,2 · 2 · 3 m sobre colchoneta gruesa.
@@ -859,21 +875,6 @@ func _meeting_point(c: Vector3) -> void:
 	wb.info.spawns["meeting"] = [c + Vector3(0, 0.1, 20.5), Vector3.FORWARD]
 
 # ------------------------------------------------------------------ fondo y rótulos
-
-## Horizonte: rascacielos lejanos (60–160 m, sin colisión) detrás del borde norte y al otro lado
-## del mar: dan escala y silueta a la ciudad. Fuera del área de juego.
-func _backdrop() -> void:
-	var mats := ["tower_glass", "tower_glass_g", "tower_glass_c", "neon_facade_b"]
-	var x := -165.0
-	while x < 95.0:
-		var w := rng.randf_range(14.0, 26.0)
-		var h := rng.randf_range(55.0, 160.0) * (1.25 if x > 0.0 else 0.8)
-		var z := WORLD_NORTH - 20.0 - rng.randf_range(0.0, 40.0)
-		var m: String = mats[rng.randi() % mats.size()]
-		kit.box(Vector3(x + w * 0.5, h * 0.5, z), Vector3(w, h, rng.randf_range(14.0, 24.0)), m, 0.0, false)
-		if rng.randf() < 0.5:
-			kit.box(Vector3(x + w * 0.5, h + 6.0, z), Vector3(w * 0.6, 12.0, 10.0), m, 0.0, false)
-		x += w + rng.randf_range(2.0, 10.0)
 
 func _labels() -> void:
 	for l in labels:

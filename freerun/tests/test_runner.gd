@@ -153,6 +153,8 @@ func _run_all() -> void:
 	await t_city_bar()
 	await t_stair_assist()
 	await t_crowd()
+	await t_world_map()
+	await t_trampolines()
 	await t_air_giro_queue()
 	await t_air_giro_double()
 	await t_dive()
@@ -226,7 +228,7 @@ func t_jump() -> void:
 	check("Salto en el sitio: altura realista ~0,4-0,8 m (gravedad real)", peak - y0 > 0.4 and peak - y0 < 0.8, "altura %.2f" % (peak - y0))
 	check("Salto: aterrizaje registrado limpio", landings.size() > 0 and landings[-1].quality == "perfect", str(landings))
 	check("Salto en el sitio: tiempo de vuelo realista (~0,6 s con gravedad real)", n > 30 and n < 60, "frames %d" % n)
-	# Tope de 2 m: aunque un impulso pida mucho más (enlaces, bonus, carga...), no sube más de 2 m
+	# Tope de 1,6 m: aunque un impulso pida mucho más (enlaces, bonus, carga...), no sube más
 	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
 	var cap := {"y0": player.global_position.y, "peak": player.global_position.y, "kick": false}
 	await run(func(i, f):
@@ -235,8 +237,8 @@ func t_jump() -> void:
 			player.velocity.y = 15.0; cap.kick = true
 		cap.peak = maxf(cap.peak, player.global_position.y), 200,
 		func(): return cap.kick and player.state == PlayerController.State.GROUND)
-	check("Gravedad real (%.2f m/s²) y ningún salto sube más de 2 m (%.2f m con un impulso de 15 m/s)" % [player.t.gravity, cap.peak - cap.y0],
-		absf(player.t.gravity - 9.81) < 0.01 and cap.peak - cap.y0 <= 2.06 and cap.peak - cap.y0 > 1.8, "")
+	check("Gravedad real (%.2f m/s²) y ningún salto sube más de 1,6 m (%.2f m con un impulso de 15 m/s)" % [player.t.gravity, cap.peak - cap.y0],
+		absf(player.t.gravity - 9.81) < 0.01 and cap.peak - cap.y0 <= 1.66 and cap.peak - cap.y0 > 1.4, "")
 
 func t_backflip() -> void:
 	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
@@ -3928,19 +3930,11 @@ func t_districts() -> void:
 	check("Distritos: geometría fusionada (%d piezas en %d mallas)" % [li.get("district_pieces", 0), li.get("district_meshes", 0)],
 		li.get("district_pieces", 0) > 4000 and li.get("district_meshes", 999) < 260, "")
 	# 5 · Academia: corriendo hacia una cama elástica lanza alto
-	check("Academia: 4 camas elásticas", li.get("trampolines", 0) == 4, "")
+	check("Academia: parque de camas elásticas (9 camas + pista larga)", li.get("trampolines", 0) == 10 and li.get("trampolines_list", []).size() == 10, "")
 	var ar: Array = DistrictBuilder.DISTRICTS.filter(func(d): return d.id == "academy")[0].rect
 	check("Academia: no pisa el parque competitivo (x −170..−45, z −165..−80)",
 		Rect2(ar[0], ar[1], ar[2] - ar[0], ar[3] - ar[1]).intersection(Rect2(-170, -165, 125, 85)).get_area() == 0.0, str(ar))
-	await place(Vector3(-94, 0.1, -469), Vector3.FORWARD)
-	moves.clear()
-	var st := {"y0": player.global_position.y, "peak": 0.0}
-	await run(func(i, f):
-		i.move = Vector2(0, 1.0) if not moves.has("Buoy Launch") else Vector2.ZERO
-		st.peak = maxf(st.peak, player.global_position.y - st.y0), 300,
-		func(): return moves.has("Buoy Launch") and _f > 30 and player.state == PlayerController.State.GROUND)
-	# (referencia: un salto normal en el suelo sube ~0,3 m; la boya de la playa, ~1,7 m)
-	check("Academia: la cama elástica lanza alto (%.1f m)" % st.peak, "Buoy Launch" in moves and st.peak > 1.2, str(moves))
+	# (el rebote de las camas elásticas se comprueba en t_trampolines)
 	# 6 · Foso de espuma: mortal desde la plataforma de 4,5 m, nunca recepción dura
 	await place(Vector3(-127.3, 4.6, -491.6), Vector3.FORWARD)
 	landings.clear()
@@ -4570,6 +4564,32 @@ func t_bar_hang_swing() -> void:
 		i.move = Vector2(0, 1)
 		amp.max = maxf(amp.max, absf(float(player.hang.get("phi", 0.0)))), 300, func(): return player.state != PlayerController.State.HANG)
 	check("Barra: el joystick ↑ impulsa el balanceo (amplitud %.0f°)" % rad_to_deg(amp.max), player.state == PlayerController.State.HANG and amp.max > deg_to_rad(60), "")
+	# Agarre de la malla y cámara: las muñecas del modelo en la barra (no flotando ni con el brazo
+	# estirado de más) y, dando vueltas enteras, la cámara nunca entra en el cuerpo
+	var hm: HumanModel = game.rig.human if game.rig else null
+	if hm and hm.skeleton:
+		var sk := hm.skeleton
+		var gm := {"gap": 0.0, "cam": 99.0, "inv": false}
+		player.hang.omega = 6.0
+		game.camera.set_process(true)
+		game.camera.snap()
+		await run(func(i, f):
+			i.move = Vector2(0, 1)
+			if player.state != PlayerController.State.HANG:
+				return
+			gm.inv = gm.inv or absf(float(player.hang.phi)) > 2.6
+			var cp: Vector3 = game.camera.cam.global_position
+			for bn in ["head", "hand_l", "hand_r", "pelvis", "foot_l", "foot_r", "spine_03"]:
+				gm.cam = minf(gm.cam, cp.distance_to(sk.global_transform * sk.get_bone_global_pose(sk.find_bone(bn)).origin))
+			for sd in ["l", "r"]:
+				if hm.hand_goals.has(sd):
+					var hw := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("hand_" + sd)).origin
+					gm.gap = maxf(gm.gap, hw.distance_to(hm.hand_goals[sd][0])), 90)
+		check("Barra: las manos de la malla agarran la barra (máx. %.0f cm del agarre)" % (gm.gap * 100.0), gm.gap < 0.12 and hm.hand_goals.size() == 2, "")
+		check("Barra: dando vueltas la cámara no entra en el cuerpo (mín. %.1f m, vuelta %s)" % [gm.cam, gm.inv], gm.cam > 1.5 and gm.inv, "")
+		game.camera.set_process(false)
+		player.hang.phi = 0.0
+		player.hang.omega = 3.5               # vuelve a un balanceo normal (sin vueltas enteras)
 	# Suelta en la subida hacia delante
 	var z0 := player.global_position.z
 	await run(func(i, f):
@@ -4625,6 +4645,93 @@ func t_crowd() -> void:
 		await place(target.pos + Vector3(0, 0.1, 0), Vector3.FORWARD)
 		await run(func(i, f): pass, 10)
 	check("Peatones: se apartan corriendo si se les echa encima", cr.fled > f0 and float(target.get("speed", 0.0)) > 3.0, "")
+
+## Mapa del mundo: se abre pausando, muestra los distritos, se mueve y acerca, y tocando un
+## distrito se viaja a él (y se cierra quitando la pausa).
+## Camas elásticas funcionales: el bote crece con SALTO a tiempo (hasta ~4 m, nunca más), sin
+## pulsar se apaga hasta quedar de pie en la lona, y se puede hacer un mortal en el aire.
+func t_trampolines() -> void:
+	var tl: Array = game.level_info.get("trampolines_list", [])
+	check("Camas elásticas: hay parque de camas", tl.size() >= 9, str(tl.size()))
+	if tl.is_empty():
+		return
+	var td: Dictionary = tl[4]
+	var r: Rect2 = td.rect
+	var y: float = td.y
+	await place(Vector3(r.get_center().x, y + 0.05, r.get_center().y), Vector3.FORWARD)
+	moves.clear()
+	var st := {"peaks": [], "cur": -99.0, "up": false, "off": false}
+	await run(func(i, f):
+		var p := player.global_position
+		st.off = st.off or not r.grow(0.2).has_point(Vector2(p.x, p.z))
+		# SALTO al empezar y cada vez que cae cerca de la lona
+		i.jump_pressed = f == 2 or (player.state == PlayerController.State.AIR and player.velocity.y < 0.0 and p.y < y + 0.25 and p.y > y + 0.1)
+		if player.state == PlayerController.State.AIR:
+			if player.velocity.y > 0.0:
+				st.up = true
+			elif st.up:
+				st.up = false
+				st.peaks.append(p.y - y)
+		, 600, func(): return st.peaks.size() >= 9)
+	var pk: Array = st.peaks
+	var top := 0.0
+	for v in pk: top = maxf(top, v)
+	var grows: bool = pk.size() >= 5 and pk[3] > pk[0] + 0.8
+	check("Camas elásticas: SALTO a tiempo sube rebote a rebote (%s m)" % ", ".join(pk.map(func(v): return "%.1f" % v)), grows and top > 3.3 and top < 4.4 and not st.off, "")
+	check("Camas elásticas: puntúa el rebote", "Trampoline Boost" in moves, str(moves.slice(0, 6)))
+	# Sin pulsar: el bote se apaga y queda de pie sobre la lona
+	var f_stop := await run(func(i, f): pass, 600, func(): return player.state == PlayerController.State.GROUND and player.state_time > 0.3)
+	check("Camas elásticas: sin pulsar el bote se apaga y queda de pie (%.1f s)" % (f_stop / 60.0),
+		player.state == PlayerController.State.GROUND and absf(player.global_position.y - y) < 0.1 and f_stop < 480, "")
+	# Mortal atrás desde un bote alto: cae de pie y sigue rebotando
+	moves.clear()
+	var fl := {"done": false}
+	await run(func(i, f):
+		var p := player.global_position
+		i.jump_pressed = f == 2 or (player.state == PlayerController.State.AIR and player.velocity.y < 0.0 and p.y < y + 0.25 and p.y > y + 0.1)
+		if not fl.done and player.state == PlayerController.State.AIR and player.velocity.y > 6.0:
+			i.flick = Vector2(0, 1); fl.done = true
+		, 600, func(): return fl.done and moves.any(func(m): return "flip" in m.to_lower()))
+	check("Camas elásticas: mortal en el aire y recepción en la lona (%s)" % str(moves.slice(0, 8)), moves.any(func(m): return "flip" in m.to_lower()), "")
+
+func t_world_map() -> void:
+	await place(Vector3(0, 0.1, 6), Vector3.FORWARD)
+	game.ui.open_map()
+	await run(func(i, f): pass, 3)
+	var ms: MapScreen = game.ui.map_screen
+	var names := ms.badges.map(func(b): return b.name)
+	check("Mapa: se abre, pausa el juego y muestra los distritos (%d)" % ms.badges.size(),
+		ms.visible and get_tree().paused and ms.badges.size() >= 6 and names.has("NEON DISTRICT") and names.has("FREERUNNING ACADEMY"), str(names))
+	var z0 := ms.zoom
+	ms.set_zoom(z0 * 2.0, ms.size * 0.5)
+	var c0 := ms.center
+	ms._press(0, Vector2(600, 300), true)
+	ms._drag(0, Vector2(700, 340))
+	ms._press(0, Vector2(700, 340), false)
+	check("Mapa: se acerca y se arrastra", ms.zoom > z0 * 1.9 and ms.center.distance_to(c0) > 5.0 and ms.visible, "zoom %.2f centro %s" % [ms.zoom, ms.center])
+	ms.queue_redraw()
+	await get_tree().process_frame
+	var neon: Dictionary = {}
+	for b in ms.badges:
+		if b.key == "neon":
+			neon = b
+	ms.center = neon.pos
+	ms.queue_redraw()
+	await get_tree().process_frame
+	ms.tap(ms.w2s(neon.pos))
+	ms.queue_redraw()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var travel_r := Rect2()
+	for b in ms._btns:
+		if b[1] == "travel":
+			travel_r = b[0]
+	check("Mapa: tocar un distrito abre su ficha con VIAJAR (sin viajar aún)", ms.selected == "neon" and ms.visible and travel_r.size.x > 0.0, ms.selected)
+	ms.tap(travel_r.get_center())
+	await run(func(i, f): pass, 5)
+	var sp: Vector3 = game.level_info.spawns["neon"][0]
+	check("Mapa: VIAJAR lleva al distrito y cierra el mapa", not ms.visible and not get_tree().paused and player.global_position.distance_to(sp) < 3.0,
+		str(player.global_position))
 
 ## Escaleras: con el joystick torcido 35° se sube igualmente sin caerse por el lado
 func t_stair_assist() -> void:
