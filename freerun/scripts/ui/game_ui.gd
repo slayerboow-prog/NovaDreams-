@@ -508,11 +508,13 @@ func open_map() -> void:
 		add_child(map_screen)
 		map_screen.setup(game)
 		map_screen.closed.connect(func():
+			touch.visible = _touch_wanted() and not game.paused
 			if not game.paused:
 				game.get_tree().paused = false)
 	move_child(map_screen, get_child_count() - 1)
 	if not game.paused:
 		game.get_tree().paused = true
+	touch.visible = false                   # los toques van al mapa (botones, fichas, cerrar)
 	map_screen.open()
 
 func open_library() -> void:

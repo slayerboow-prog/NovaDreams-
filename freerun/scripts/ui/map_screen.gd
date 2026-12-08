@@ -365,7 +365,18 @@ func _process(dt: float) -> void:
 		_open_t = minf(_open_t + dt, 1.0)
 		queue_redraw()
 
-func _gui_input(ev: InputEvent) -> void:
+## La entrada se lee en _input (no en _gui_input) para que ningún otro Control encima
+## ni los controles táctiles del juego puedan quedarse con los toques mientras el mapa está abierto.
+func _input(event: InputEvent) -> void:
+	if not is_visible_in_tree():
+		return
+	if not (event is InputEventMouse or event is InputEventScreenTouch or event is InputEventScreenDrag):
+		return
+	var ev := event.xformed_by(get_global_transform_with_canvas().affine_inverse())
+	_handle(ev)
+	get_viewport().set_input_as_handled()
+
+func _handle(ev: InputEvent) -> void:
 	if ev is InputEventMouseButton:
 		var mb := ev as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
@@ -374,19 +385,15 @@ func _gui_input(ev: InputEvent) -> void:
 			set_zoom(zoom / 1.15, mb.position)
 		elif mb.button_index == MOUSE_BUTTON_LEFT and not DisplayServer.is_touchscreen_available():
 			_press(0, mb.position, mb.pressed)
-		accept_event()
 	elif ev is InputEventMouseMotion and not DisplayServer.is_touchscreen_available():
 		if (ev as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT:
 			_drag(0, (ev as InputEventMouseMotion).position)
-		accept_event()
 	elif ev is InputEventScreenTouch:
 		var st := ev as InputEventScreenTouch
 		_press(st.index, st.position, st.pressed)
-		accept_event()
 	elif ev is InputEventScreenDrag:
 		var sd := ev as InputEventScreenDrag
 		_drag(sd.index, sd.position)
-		accept_event()
 
 func _press(id: int, p: Vector2, down: bool) -> void:
 	if down:

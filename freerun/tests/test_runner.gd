@@ -162,6 +162,7 @@ func _run_all() -> void:
 	await t_crowd()
 	await t_world_map()
 	await t_map_interactive()
+	await t_map_real_touch()
 	await t_trampolines()
 	await t_air_giro_queue()
 	await t_air_giro_double()
@@ -6242,3 +6243,41 @@ func t_cartwheel_mocap() -> void:
 		st.lat = (player.global_position - p0).dot(player.facing.cross(Vector3.UP).normalized()) * float(side)
 		check("Rueda %s: en la inversión manos al suelo (%.2f m) y pies arriba (%.2f m)" % ["derecha" if side > 0 else "izquierda", st.hand, st.foot],
 			st.hand < 0.35 and st.foot > 1.3 and "Cartwheel" in moves, str(moves))
+
+## Mapa con toques de verdad (como en el móvil, con los controles táctiles visibles): arrastrar lo
+## mueve y tocar la X lo cierra. Antes los controles táctiles se quedaban todos los toques y el
+## mapa no respondía a nada (ni se podía cerrar).
+func _real_touch(p: Vector2, down: bool, idx := 0) -> void:
+	var ev := InputEventScreenTouch.new()
+	ev.index = idx
+	ev.position = get_viewport().get_final_transform() * p   # push_input espera coordenadas de ventana
+	ev.pressed = down
+	get_viewport().push_input(ev)
+
+func t_map_real_touch() -> void:
+	await place(Vector3(0, 0.1, 6), Vector3.FORWARD)
+	game.ui.touch.visible = true
+	game.ui.open_map()
+	await run(func(i, f): pass, 3)
+	var ms: MapScreen = game.ui.map_screen
+	check("Mapa táctil: al abrirlo los controles del juego se ocultan", ms.visible and not game.ui.touch.visible, "")
+	var c0 := ms.center
+	var a := ms.size * 0.5
+	_real_touch(a, true)
+	for k in 6:
+		var dr := InputEventScreenDrag.new()
+		dr.index = 0
+		dr.position = get_viewport().get_final_transform() * (a + Vector2(20 * (k + 1), 0))
+		dr.relative = get_viewport().get_final_transform().basis_xform(Vector2(20, 0))
+		get_viewport().push_input(dr)
+	_real_touch(a + Vector2(120, 0), false)
+	await run(func(i, f): pass, 2)
+	check("Mapa táctil: arrastrar con el dedo lo mueve", ms.center.distance_to(c0) > 1.0, str(ms.center - c0))
+	var close_r := Rect2()
+	for b in ms._btns:
+		if String(b[1]) == "close":
+			close_r = b[0]
+	_real_touch(close_r.get_center(), true)
+	_real_touch(close_r.get_center(), false)
+	await run(func(i, f): pass, 3)
+	check("Mapa táctil: tocar VOLVER lo cierra y vuelven los controles", close_r.size.x > 0 and not ms.visible and not get_tree().paused, "rect %s" % close_r)
