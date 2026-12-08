@@ -340,7 +340,7 @@ func _place_camera(dt: float) -> void:
 	var free := _cast_dir(from, pitch, _len, yaw)
 	if free < RAISE_BELOW:
 		# Algo detrás muy cerca (pared, columna): primero se acerca; solo si quedaría pegada al
-		# atleta sube un poco por encima (como mucho ~20°). Nunca se pone en picado ni gira sola
+		# atleta sube un poco por encima (~20°; en un hueco estrecho, más). Nunca se pone en picado ni gira sola
 		# hacia los lados: el encuadre lo decide el jugador.
 		var best := free
 		for k in [0.2, 0.35]:
@@ -350,6 +350,16 @@ func _place_camera(dt: float) -> void:
 				need_raise = k
 			if best >= RAISE_BELOW * 1.4:
 				break
+		# Espacio estrecho (paredes detrás y a los lados) y arriba libre: sube por encima del
+		# atleta en vez de meterse en su cabeza (sin pasar del límite de ~52° mirando abajo)
+		if best < MIN_DIST:
+			for k in [0.5, 0.65]:
+				var f2 := _cast_dir(from, pitch - k, _len, yaw)
+				if f2 > best + 0.2:
+					best = f2
+					need_raise = k
+				if best >= MIN_DIST:
+					break
 		# Aún pegada al atleta (muro detrás y encima, p. ej. al caer junto a un bloque): solo en
 		# ese caso se desliza hacia el lado con hueco, en el suelo y sin tocar la cámara
 		if best < 0.9 and player.state != PlayerController.State.AIR and manual_timer > 0.3:

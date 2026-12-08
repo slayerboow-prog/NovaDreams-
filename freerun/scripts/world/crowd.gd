@@ -135,8 +135,8 @@ func _edge_ok(a: Vector2i, b: Vector2i) -> bool:
 	var space := get_world_3d().direct_space_state
 	if space:
 		# a la cintura y a la cabeza, por el centro y por los dos lados del carril (el peatón va
-		# desplazado hasta 0,8 m): sin barras, toldos ni ramas bajas a mitad de camino
-		var side := Vector3(float(b.y - a.y), 0, float(a.x - b.x)).normalized() * 0.85
+		# desplazado hasta 0,8 m y su cuerpo ocupa otros 0,25): sin barras, toldos ni ramas bajas a mitad de camino
+		var side := Vector3(float(b.y - a.y), 0, float(a.x - b.x)).normalized() * 1.05   # (0,8 de carril + cuerpo)
 		for hy in [0.5, 1.6]:
 			for so in [-1.0, 0.0, 1.0]:
 				if not ok:

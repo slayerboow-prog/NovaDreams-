@@ -405,6 +405,7 @@ func _neon() -> void:
 			_neon_block(half[0], r[0], half[1], r[1], half[2], heights)
 	_neon_viaduct()
 	_neon_bridge(Vector3(-40.0, 0, -296.0))
+	_neon_street(rows)
 	label("NEON", Vector3(-40.0, 10.5, -205.0), 300, Color(1.0, 0.4, 0.85), 0.0)
 
 ## Media manzana: 3 edificios en x separados por callejones de 2,4 m y dos filas en z separadas
@@ -478,6 +479,85 @@ func _neon_dress(x0: float, z0: float, x1: float, z1: float, h: float, street_si
 		var vz := z0 - 0.45 if rng.randf() < 0.5 else z1 + 0.45
 		kit.box(Vector3(x0 + 1.5, 0.9, vz), Vector3(1.0, 1.8, 0.8), "cont_w")
 		kit.box(Vector3(x0 + 1.5, 1.2, vz + (0.41 if vz > z1 else -0.41)), Vector3(0.8, 0.9, 0.02), "neon_cyan", 0.0, false)
+
+## Mobiliario de juego de Neon: farolas y barandillas por tramos en las aceras de la calle
+## principal; en las calles transversales, andamios de dos niveles (2,2 y 4,4 m, con un cajón para
+## pasar de uno a otro), pilas de cajas de 1 y 2 m, barras alta y baja y franjas de neón que marcan
+## las paredes para correr por ellas (wall run). Nada en los callejones (no deja rendijas).
+var neon_props := {"lamps": 0, "railings": 0, "crates": 0, "scaffolds": 0, "bars": 0, "wallrun": 0}
+func _neon_street(rows: Array) -> void:
+	# Zonas de la acera ocupadas: escaleras de emergencia (15 primeros m de cada fila), escaleras
+	# de la pasarela y de la estación
+	var busy := [[-299.0, -278.0], [-353.0, -307.0]]
+	for r in rows:
+		var za: float = minf(r[0], r[1])
+		var zb: float = maxf(r[0], r[1])
+		var zrows := [[za, zb]] if zb - za < 30.0 else [[za, (za + zb) * 0.5 - 1.5], [(za + zb) * 0.5 + 1.5, zb]]
+		for zr in zrows:
+			busy.append([zr[0], zr[0] + 15.5])
+	var free_at := func(z: float, m: float) -> bool:
+		for b in busy:
+			if z > b[0] - m and z < b[1] + m:
+				return false
+		return true
+	# Calle principal: farolas (brazo hacia la calzada) y barandillas junto al bordillo
+	var z := -204.0
+	while z > NORTH_Z + 6.0:
+		for sd in [[-45.3, 90.0], [-34.7, -90.0]]:
+			if free_at.call(z, 0.6):
+				lamp(Vector3(sd[0], 0, z), sd[1], "steel", "neon_pink" if neon_props.lamps % 3 == 0 else "neon_cyan")
+				neon_props.lamps += 1
+		z -= 16.0
+	z = -206.0
+	while z > NORTH_Z + 10.0:
+		for rx in [-44.85, -35.15]:
+			if free_at.call(z, 0.5) and free_at.call(z - 6.0, 0.5):
+				wb.railing(Vector3(rx, 0, z), Vector3(rx, 0, z - 6.0), "steel")
+				if neon_props.railings == 0:
+					neon_props["rail_at"] = Vector3(rx, 1.15, z - 0.8)     # (pruebas: encima, al principio)
+				neon_props.railings += 1
+		z -= 16.0
+	# Calles transversales (entre filas): por cada media calle, andamio, cajas, barras y franjas
+	for ri in rows.size() - 1:
+		var zn: float = rows[ri][1]           # fachada norte de la fila (mira a −z)
+		var zs: float = rows[ri + 1][0]       # fachada sur de la fila siguiente (mira a +z)
+		for xh0 in [-83.0, -33.0]:
+			_neon_scaffold(xh0 + 3.0, zs)
+			# Cajas pegadas a la otra fachada: 2 de 1 m y una encima (2 m)
+			var cx: float = xh0 + 30.0
+			for k in 2:
+				kit.box(Vector3(cx + k * 1.05, 0.5, zn - 0.75), Vector3(1.0, 1.0, 1.0), "wood", 0.0, true)
+			kit.box(Vector3(cx + 1.05, 1.5, zn - 0.75), Vector3(1.0, 1.0, 1.0), "wood", 0.0, true)
+			kit.box(Vector3(cx + 3.2, 0.4, zn - 0.65), Vector3(1.2, 0.8, 0.8), "cont_r", 0.0, true)
+			neon_props.crates += 4
+			# Barras: alta (2,3 m) cruzando media calle y baja (1,1 m) para precisiones
+			var bx: float = xh0 + 19.0
+			_academy_bar(Vector3(bx, 0, (zn + zs) * 0.5 - 2.0), Vector3(bx, 0, (zn + zs) * 0.5 + 2.0), 2.3)
+			_academy_bar(Vector3(bx + 4.0, 0, (zn + zs) * 0.5 - 1.5), Vector3(bx + 4.0, 0, (zn + zs) * 0.5 + 1.5), 1.1)
+			neon_props.bars += 2
+			# Franjas de neón (sin colisión) en la fachada lisa: aquí se corre por la pared
+			for fx in [xh0 + 2.0, xh0 + 14.8]:
+				kit.box(Vector3(fx + 3.5, 1.7, zn - 0.03), Vector3(7.0, 0.12, 0.04), "neon_cyan", 0.0, false)
+				if neon_props.wallrun == 0:
+					neon_props["wall_at"] = Vector3(fx - 3.0, 0.1, zn - 0.6)   # (pruebas: salida de la carrera junto a la pared)
+				kit.box(Vector3(fx + 3.5, 2.6, zn - 0.03), Vector3(7.0, 0.06, 0.04), "neon_pink", 0.0, false)
+				neon_props.wallrun += 1
+	wb.info["neon_props"] = neon_props
+
+## Andamio contra la fachada (que mira a +z) de `z`, desde x0 y 6,5 m de largo: plataforma a 2,2 m
+## (se sube agarrándose al borde) y otra a 4,4 m en la segunda mitad, con un cajón de paso.
+func _neon_scaffold(x0: float, zf: float) -> void:
+	var z0 := zf + 0.25
+	var z1 := zf + 1.55
+	var x1 := x0 + 6.5
+	kit.block(Vector3(x0, 2.1, z0), Vector3(x1, 2.2, z1), "wood")
+	kit.block(Vector3(x0 + 3.6, 4.3, z0), Vector3(x1, 4.4, z1), "wood")
+	kit.block(Vector3(x0 + 2.4, 2.2, z0 + 0.1), Vector3(x0 + 3.5, 3.3, z0 + 1.1), "metal")      # cajón de paso
+	for xx in [x0, x0 + 3.25, x1]:
+		for zz in [z0 + 0.05, z1 - 0.05]:
+			kit.box(Vector3(xx, 2.75, zz), Vector3(0.06, 5.5, 0.06), "metal_y", 0.0, true)
+	kit.box(Vector3((x0 + x1) * 0.5, 3.2, z1 - 0.05), Vector3(6.5, 0.05, 0.05), "metal_y", 0.0, false)   # barandilla visual
+	neon_props.scaffolds += 1
 
 ## Viaducto del tren a 9 m sobre la calle principal, con estación (andén, escaleras a los dos
 ## lados) y un tren parado (su techo, a 12,4 m, se alcanza desde el andén).

@@ -159,6 +159,9 @@ func _run_all() -> void:
 	await t_air_giro_double()
 	await t_dive()
 	await t_stick_and_flip_over()
+	await t_slots()
+	await t_camera_narrow()
+	await t_neon_props()
 	await t_dive_hold_touch()
 	await t_no_clipping()
 	await t_air_flip_button()
@@ -807,6 +810,45 @@ func t_wheel_twist() -> void:
 	check("Sideflip en carrera: en el aire mira al lado (~90°) y avanza hacia delante", side_ang > 70.0 and side_ang < 110.0 and sd.vel.z < -2.0,
 		"mira %.0f° · vel %s" % [side_ang, sd.vel])
 	check("Sideflip en carrera: reconocido y su eje es la carrera (avanza)", "Sideflip" in moves and player.global_position.z < sd.z0 - 2.0, "%s dz %.1f" % [moves, player.global_position.z - sd.z0])
+	# Sideflip parado: también se pone de lado y gira hacia delante (como un mortal adelante de lado)
+	for fl in [Vector2(-1, 0), Vector2(1, 0)]:
+		await place(Vector3(-35, 0.1, 40), Vector3.FORWARD)
+		var sp := {"face": Vector3.ZERO, "head": 0.0, "x0": player.global_position.x}
+		await run(func(i, f):
+			i.jump_pressed = f == 20
+			i.flick = fl if f == 20 else Vector2.ZERO
+			i.tuck = f >= 20 and f < 50; i.jump_held = i.tuck
+			if player.state == PlayerController.State.AIR:
+				var sk: Skeleton3D = game.rig.human.skeleton
+				var hp: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("head")).origin
+				var pp: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("pelvis")).origin
+				if absf(player.tricks.total_roll) > 1.2 and sp.face == Vector3.ZERO:
+					sp.face = player.facing; sp.head = (hp - pp).z, 200,
+			func(): return _f > 30 and player.state != PlayerController.State.AIR and sp.face != Vector3.ZERO)
+		var ang := rad_to_deg(sp.face.angle_to(Vector3.FORWARD))
+		check("Sideflip parado (%s): de lado (%.0f°), la cabeza va hacia delante y no se desplaza al lado" % ["izq." if fl.x < 0 else "der.", ang],
+			"Sideflip" in moves and ang > 70.0 and ang < 110.0 and sp.head < -0.2 and absf(player.global_position.x - sp.x0) < 0.3,
+			"%s cabeza %.2f dx %.2f" % [moves, sp.head, player.global_position.x - sp.x0])
+	# Sideflip hacia donde se dirige al personaje: mirando al frente, joystick a la derecha = avanza a la derecha
+	await place(Vector3(-35, 0.1, 40), Vector3.FORWARD)
+	var sj := {"p0": Vector3.ZERO, "face": Vector3.ZERO, "head": Vector3.ZERO}
+	await run(func(i, f):
+		var y := player.camera_yaw
+		var wd := Vector3.RIGHT
+		i.move = Vector2(wd.dot(Vector3(cos(y), 0, -sin(y))), wd.dot(Vector3(-sin(y), 0, -cos(y)))) if f >= 20 and f < 40 else Vector2.ZERO
+		i.jump_pressed = f == 20
+		i.flick = Vector2(-1, 0) if f == 20 else Vector2.ZERO
+		i.tuck = f >= 20 and f < 50; i.jump_held = i.tuck
+		if f == 20: sj.p0 = player.global_position
+		if player.state == PlayerController.State.AIR and absf(player.tricks.total_roll) > 1.2 and sj.face == Vector3.ZERO:
+			var sk: Skeleton3D = game.rig.human.skeleton
+			sj.face = player.facing
+			sj.head = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("head")).origin - sk.global_transform * sk.get_bone_global_pose(sk.find_bone("pelvis")).origin, 200,
+		func(): return _f > 30 and player.state != PlayerController.State.AIR and sj.face != Vector3.ZERO)
+	var dj: Vector3 = player.global_position - sj.p0
+	check("Sideflip con el joystick a la derecha: gira y avanza hacia la derecha (de lado, cabeza delante)",
+		"Sideflip" in moves and dj.x > 1.0 and absf(dj.z) < 0.6 and absf(sj.face.x) < 0.35 and sj.head.x > 0.2,
+		"%s desplaz (%.2f, %.2f) mira %s cabeza %s" % [moves, dj.x, dj.z, sj.face, sj.head])
 
 ## Controles definitivos: VAULT, AGARRAR, tricking de suelo con el joystick derecho, Kip-up.
 func t_new_controls() -> void:
@@ -5639,6 +5681,41 @@ func t_parkour_auto() -> void:
 		var ci := touch_a.skill_index(k)
 		col.append(TouchControls.bar_move_id(touch_a.skill_bar[ci]) if ci >= 0 else "-")
 	check("Parkour automático: la columna morada sale siempre (%s)" % str(col), col == ["speed", "kash", "wall_run"], "")
+	# Editor: los botones morados de la columna se mueven y se cambian a gusto (también con el
+	# parkour automático) y se quedan así al volver a cargar los ajustes
+	var keep_e := [Settings.ui_layout.duplicate(), Settings.ui_bar.duplicate(), Settings.trick_controls]
+	Settings.trick_controls = 5               # controles de serie (botones morados + SALTO)
+	touch_a.rebuild_moves()
+	touch_a.start_edit()
+	var c6 := touch_a.skill_chip_center(6)
+	var tgt := c6 + Vector2(-140, -60)
+	var ev := InputEventScreenTouch.new(); ev.index = 3; ev.position = c6; ev.pressed = true
+	touch_a._edit_touch(ev)
+	var dr := InputEventScreenDrag.new(); dr.index = 3; dr.position = tgt
+	touch_a._edit_drag(dr)
+	ev = InputEventScreenTouch.new(); ev.index = 3; ev.position = tgt; ev.pressed = false
+	touch_a._edit_touch(ev)
+	var moved := touch_a.skill_chip_center(6).distance_to(tgt) < 2.0
+	# Tocar el botón (sin arrastrar) abre la lista: se elige KONG
+	ev = InputEventScreenTouch.new(); ev.index = 4; ev.position = tgt; ev.pressed = true
+	touch_a._edit_touch(ev)
+	ev = InputEventScreenTouch.new(); ev.index = 4; ev.position = tgt; ev.pressed = false
+	touch_a._edit_touch(ev)
+	var opts := touch_a.edit_pick_options()
+	var kong_k := -1
+	for k in opts.size():
+		if String(opts[k][1]) == "kong": kong_k = k
+	if kong_k >= 0:
+		touch_a.edit_assign("kong")
+	touch_a.end_edit()
+	Settings.load_settings()
+	touch_a.rebuild_moves()
+	var now6 := TouchControls.bar_move_id(touch_a.skill_bar[touch_a.skill_index(6)])
+	check("Editor: un botón morado de la columna se mueve (%s) y se cambia a KONG (%s), y se guarda" % [moved, now6],
+		moved and now6 == "kong" and touch_a.skill_chip_center(6).distance_to(tgt) < 2.0, "")
+	Settings.ui_layout = keep_e[0]; Settings.ui_bar = keep_e[1]; Settings.trick_controls = keep_e[2]
+	Settings.save_settings()
+	touch_a.rebuild_moves()
 	var gc: Vector3 = LevelBuilder.GYM_C
 	var ang := Vector3(0.574, 0, -0.819)
 	# [obstáculo, inicio, dirección, sprint, dónde pulsar SALTO (distancia recorrida), movimiento esperado]
@@ -5731,3 +5808,141 @@ func t_courses() -> void:
 		var r: Dictionary = await bot.run_course(c.id)
 		check("Recorrido %s (%s) completo" % [c.id, c.name], r.finished and r.missing.is_empty() and not r.crash,
 			"meta=%s tramos=%d guion=%d/%d z=%.1f faltan=%s mov=%s" % [r.finished, r.gates, r.steps_done, r.steps, r.reached_z, r.missing, r.moves])
+
+## Rendijas: por toda la ciudad y los distritos se buscan puntos con suelo donde cabe el atleta
+## pero el hueco entre paredes es estrecho (< 1,3 m); en cada zona el atleta real tiene que poder
+## salir andando o saltando en alguna de 8 direcciones (nunca queda atrapado).
+func t_slots() -> void:
+	var space := game.get_viewport().world_3d.direct_space_state
+	var cap := CapsuleShape3D.new()
+	cap.radius = PlayerController.CAPSULE_RADIUS
+	cap.height = PlayerController.CAPSULE_HEIGHT
+	var cand := []
+	var areas := [Rect2(-180, -200, 330, 430)]
+	for k in ["origins", "neon", "skyline", "academy", "meeting"]:
+		areas.append(WorldLayout.placed_rect(k))
+	var t0 := Time.get_ticks_msec()
+	for ar: Rect2 in areas:
+		var x := ar.position.x
+		while x < ar.end.x:
+			var z := ar.position.y
+			while z < ar.end.y:
+				var q := PhysicsRayQueryParameters3D.create(Vector3(x, 40, z), Vector3(x, -3, z))
+				var r := space.intersect_ray(q)
+				if not r.is_empty() and r.normal.y > 0.9 and r.position.y > -0.3:
+					var fy: float = r.position.y
+					var free := []
+					for d in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
+						var best := 3.0
+						for hy in [0.4, 1.3]:
+							var o := Vector3(x, fy + hy, z)
+							var rq := PhysicsRayQueryParameters3D.create(o, o + d * 3.0)
+							var rr := space.intersect_ray(rq)
+							if not rr.is_empty():
+								best = minf(best, o.distance_to(rr.position))
+						free.append(best)
+					var wx: float = free[0] + free[1]
+					var wz: float = free[2] + free[3]
+					if (wx < 1.3 and wz > 1.0) or (wz < 1.3 and wx > 1.0) or (wx < 1.3 and wz < 1.3):
+						var sq := PhysicsShapeQueryParameters3D.new()
+						sq.shape = cap
+						sq.transform = Transform3D(Basis(), Vector3(x, fy + cap.height * 0.5 + 0.03, z))
+						if space.intersect_shape(sq, 1).is_empty():
+							cand.append(Vector3(x, fy, z))
+				z += 0.5
+			x += 0.5
+	# agrupar a 3 m
+	var clusters := []
+	for c: Vector3 in cand:
+		var hit := false
+		for cl in clusters:
+			if (cl.p as Vector3).distance_to(c) < 3.0:
+				cl.n += 1
+				hit = true
+				break
+		if not hit:
+			clusters.append({"p": c, "n": 1})
+	var stuck := []
+	var dirs := []
+	for a in 8:
+		dirs.append(Vector3(cos(TAU * a / 8.0), 0, sin(TAU * a / 8.0)))
+	for cl in clusters:
+		var p: Vector3 = cl.p
+		var escaped := false
+		for d: Vector3 in dirs:
+			await place(p + Vector3(0, 0.05, 0), d)
+			await run(func(i, f):
+				var y := player.camera_yaw
+				i.move = Vector2(d.dot(Vector3(cos(y), 0, -sin(y))), d.dot(Vector3(-sin(y), 0, -cos(y))))
+				i.jump_pressed = f == 20 or f == 50
+				i.jump_held = f > 18 and f < 40, 80)
+			var dd := Vector2(player.global_position.x - p.x, player.global_position.z - p.z).length()
+			if dd > 2.0 or player.global_position.y > p.y + 1.0:
+				escaped = true
+				break
+		if not escaped:
+			stuck.append("(%.1f, %.1f, %.1f) x%d" % [p.x, p.y, p.z, cl.n])
+	check("Rendijas: ningún hueco estrecho atrapa al atleta (%d zonas estrechas probadas)" % clusters.size(),
+		stuck.is_empty() and clusters.size() > 50, str(stuck.slice(0, 8)))
+	print("  (rendijas: %d s)" % ((Time.get_ticks_msec() - t0) / 1000))
+
+## Cámara en un hueco estrecho (pasillo de 1,2 m con pared detrás): no se mete en la cabeza del
+## atleta, sube por encima y el atleta se sigue viendo.
+func t_camera_narrow() -> void:
+	var made := []
+	var mk := func(pos: Vector3, size: Vector3) -> void:
+		var body := StaticBody3D.new()
+		var col := CollisionShape3D.new()
+		var bs := BoxShape3D.new(); bs.size = size
+		col.shape = bs
+		body.add_child(col)
+		body.position = pos
+		game.add_child(body)
+		made.append(body)
+	var c := Vector3(-35, 0, 40)
+	mk.call(c + Vector3(-0.75, 2.0, 0), Vector3(0.3, 4.0, 8.0))
+	mk.call(c + Vector3(0.75, 2.0, 0), Vector3(0.3, 4.0, 8.0))
+	mk.call(c + Vector3(0, 2.0, 1.35), Vector3(1.8, 4.0, 0.3))
+	await frames(2)
+	await place(c + Vector3(0, 0.1, 0), Vector3.FORWARD)
+	game.camera.set_process(true)
+	game.camera.snap()
+	await run(func(i, f): pass, 90)
+	var cam: Camera3D = game.camera.cam
+	var head := player.global_position + Vector3.UP * 1.55
+	var d := cam.global_position.distance_to(head)
+	var up := cam.global_position.y - head.y
+	check("Cámara en un pasillo estrecho con pared detrás: lejos de la cabeza (%.2f m), por encima (+%.2f m) y el atleta visible" % [d, up],
+		d > 0.9 and up > 0.3 and game.rig.visible, "")
+	for b in made:
+		b.queue_free()
+	game.camera.set_process(false)
+	await frames(2)
+
+## Neon con elementos de juego: farolas, barandillas, cajas, andamios, barras y paredes marcadas;
+## andando por una barandilla sale Rail Balance y junto a una pared marcada sale el wall run.
+func t_neon_props() -> void:
+	var np: Dictionary = game.level_info.get("neon_props", {})
+	check("Neon: farolas %d, barandillas %d, cajas %d, andamios %d, barras %d, paredes de wall run %d" % [np.get("lamps", 0), np.get("railings", 0), np.get("crates", 0), np.get("scaffolds", 0), np.get("bars", 0), np.get("wallrun", 0)],
+		np.get("lamps", 0) >= 12 and np.get("railings", 0) >= 8 and np.get("crates", 0) >= 24 and np.get("scaffolds", 0) >= 6 and np.get("bars", 0) >= 12 and np.get("wallrun", 0) >= 12, "")
+	# Barandilla de la calle principal: equilibrio
+	await place(np.rail_at, Vector3.FORWARD)
+	await run(func(i, f): pass, 20)
+	moves.clear()
+	await run(func(i, f):
+		var y := player.camera_yaw
+		var wd := Vector3.FORWARD
+		i.move = Vector2(wd.dot(Vector3(cos(y), 0, -sin(y))), wd.dot(Vector3(-sin(y), 0, -cos(y)))) * 0.5, 120)
+	check("Neon: andando por una barandilla de la calle principal = Rail Balance", "Rail Balance" in moves, str(moves))
+	# Pared marcada de una calle transversal: wall run
+	await place(np.wall_at, Vector3.RIGHT)
+	var st := {"wr": false}
+	await run(func(i, f):
+		var y := player.camera_yaw
+		var wd := Vector3.RIGHT
+		i.move = Vector2(wd.dot(Vector3(cos(y), 0, -sin(y))), wd.dot(Vector3(-sin(y), 0, -cos(y))))
+		i.sprint = true
+		i.jump_held = f >= 25
+		i.jump_pressed = f == 25
+		st.wr = st.wr or player.state == PlayerController.State.WALLRUN, 150)
+	check("Neon: corriendo junto a una pared marcada sale el wall run", st.wr, str(moves))
