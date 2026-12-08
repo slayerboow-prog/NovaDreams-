@@ -153,6 +153,7 @@ func _run_all() -> void:
 	await t_city_bar()
 	await t_stair_assist()
 	await t_crowd()
+	await t_world_map()
 	await t_air_giro_queue()
 	await t_air_giro_double()
 	await t_dive()
@@ -4625,6 +4626,38 @@ func t_crowd() -> void:
 		await place(target.pos + Vector3(0, 0.1, 0), Vector3.FORWARD)
 		await run(func(i, f): pass, 10)
 	check("Peatones: se apartan corriendo si se les echa encima", cr.fled > f0 and float(target.get("speed", 0.0)) > 3.0, "")
+
+## Mapa del mundo: se abre pausando, muestra los distritos, se mueve y acerca, y tocando un
+## distrito se viaja a él (y se cierra quitando la pausa).
+func t_world_map() -> void:
+	await place(Vector3(0, 0.1, 6), Vector3.FORWARD)
+	game.ui.open_map()
+	await run(func(i, f): pass, 3)
+	var ms: MapScreen = game.ui.map_screen
+	var names := ms.badges.map(func(b): return b.name)
+	check("Mapa: se abre, pausa el juego y muestra los distritos (%d)" % ms.badges.size(),
+		ms.visible and get_tree().paused and ms.badges.size() >= 6 and names.has("NEON DISTRICT") and names.has("FREERUNNING ACADEMY"), str(names))
+	var z0 := ms.zoom
+	ms.set_zoom(z0 * 2.0, ms.size * 0.5)
+	var c0 := ms.center
+	ms._press(0, Vector2(600, 300), true)
+	ms._drag(0, Vector2(700, 340))
+	ms._press(0, Vector2(700, 340), false)
+	check("Mapa: se acerca y se arrastra", ms.zoom > z0 * 1.9 and ms.center.distance_to(c0) > 5.0 and ms.visible, "zoom %.2f centro %s" % [ms.zoom, ms.center])
+	ms.queue_redraw()
+	await get_tree().process_frame
+	var neon: Dictionary = {}
+	for b in ms.badges:
+		if b.key == "neon":
+			neon = b
+	ms.center = neon.pos
+	ms.queue_redraw()
+	await get_tree().process_frame
+	ms.tap(ms.w2s(neon.pos))
+	await run(func(i, f): pass, 5)
+	var sp: Vector3 = game.level_info.spawns["neon"][0]
+	check("Mapa: tocar un distrito viaja a él y cierra el mapa", not ms.visible and not get_tree().paused and player.global_position.distance_to(sp) < 3.0,
+		str(player.global_position))
 
 ## Escaleras: con el joystick torcido 35° se sube igualmente sin caerse por el lado
 func t_stair_assist() -> void:

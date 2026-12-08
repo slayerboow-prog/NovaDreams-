@@ -1805,7 +1805,7 @@ func _draw_salto_page(font: Font, s: float, al: float, jc: Vector2, jr: float) -
 # ---------------------------------------------------------------- modo gestos: menú y barra
 
 ## Menú de arriba a la izquierda (modo gestos), botones redondos bajo los puntos: [rótulo, icono, acción]
-const MENU_BTNS := [["MOVIMIENTO", "run", "library"], ["TIENDA", "cart", "shop"], ["MISIONES", "trophy", "missions"],
+const MENU_BTNS := [["MAPA", "map", "map"], ["MOVIMIENTO", "run", "library"], ["TIENDA", "cart", "shop"], ["MISIONES", "trophy", "missions"],
 	["AJUSTES", "gear", "settings"], ["PARKOUR", "star", "parkour"]]
 const MENU_R := 30.0
 ## El menú va plegado en un solo botón (MENÚ); al tocarlo se despliega en fila a su lado

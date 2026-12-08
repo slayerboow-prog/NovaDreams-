@@ -368,7 +368,15 @@ func set_paused(v: bool) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE and not in_menu:
-		set_paused(not paused)
+		if ui.map_screen and ui.map_screen.visible:
+			ui.map_screen.close()
+		else:
+			set_paused(not paused)
+	elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_M and not in_menu:
+		if ui.map_screen and ui.map_screen.visible:
+			ui.map_screen.close()
+		elif not (mode and mode.is_comp()):
+			ui.open_map()
 
 # ------------------------------------------------------------------ cámara lenta
 

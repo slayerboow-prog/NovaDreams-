@@ -423,6 +423,7 @@ func _build_pause() -> void:
 	box.add_child(_button("Volver al juego", func(): resume_requested.emit()))
 	box.add_child(_button("Reaparecer", func(): respawn_requested.emit()))
 	box.add_child(_button("Reiniciar", func(): restart_requested.emit()))
+	box.add_child(_button("Mapa", func(): open_map()))
 	box.add_child(_button("Movimientos", func(): open_library()))
 	box.add_child(_button("Tutorial de controles", func(): start_tutorial()))
 	box.add_child(_button("Práctica de gestos", func():
@@ -494,6 +495,23 @@ func open_travel() -> void:
 	travel_panel.visible = true
 	move_child(travel_panel, get_child_count() - 1)
 
+var map_screen: MapScreen
+
+## Mapa del mundo a pantalla completa (pausa el juego mientras está abierto).
+func open_map() -> void:
+	if map_screen == null:
+		map_screen = MapScreen.new()
+		map_screen.name = "MapScreen"
+		add_child(map_screen)
+		map_screen.setup(game)
+		map_screen.closed.connect(func():
+			if not game.paused:
+				game.get_tree().paused = false)
+	move_child(map_screen, get_child_count() - 1)
+	if not game.paused:
+		game.get_tree().paused = true
+	map_screen.open()
+
 func open_library() -> void:
 	library_panel.visible = true
 	move_child(library_panel, get_child_count() - 1)
@@ -501,6 +519,8 @@ func open_library() -> void:
 ## Accesos rápidos neón de la botonera (columna izquierda).
 func _on_quick_action(id: String) -> void:
 	match id:
+		"map":
+			open_map()
 		"library":
 			game.set_paused(true)
 			open_library()

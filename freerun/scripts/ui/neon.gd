@@ -333,6 +333,16 @@ static func trick_icon(ci: CanvasItem, id: String, c: Vector2, s: float, col: Co
 			ci.draw_arc(c + Vector2(s * 0.55, -s * 0.5), s * 0.28, deg_to_rad(-90), deg_to_rad(90), 10, col, w * 1.2, true)
 			ci.draw_rect(Rect2(c + Vector2(-s * 0.1, s * 0.12), Vector2(s * 0.2, s * 0.42)), col)
 			ci.draw_rect(Rect2(c + Vector2(-s * 0.45, s * 0.52), Vector2(s * 0.9, s * 0.28)), col)
+		"map":
+			# plano plegado en tres con un pin
+			var pts := PackedVector2Array([c + Vector2(-s * 0.9, -s * 0.55), c + Vector2(-s * 0.3, -s * 0.75), c + Vector2(s * 0.3, -s * 0.55),
+				c + Vector2(s * 0.9, -s * 0.75), c + Vector2(s * 0.9, s * 0.6), c + Vector2(s * 0.3, s * 0.8), c + Vector2(-s * 0.3, s * 0.6), c + Vector2(-s * 0.9, s * 0.8)])
+			pts.append(pts[0])
+			ci.draw_polyline(pts, col, w * 1.3, true)
+			ci.draw_line(c + Vector2(-s * 0.3, -s * 0.75), c + Vector2(-s * 0.3, s * 0.6), col, w, true)
+			ci.draw_line(c + Vector2(s * 0.3, -s * 0.55), c + Vector2(s * 0.3, s * 0.8), col, w, true)
+			ci.draw_circle(c + Vector2(0, -s * 0.12), s * 0.26, col)
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-s * 0.2, 0), c + Vector2(s * 0.2, 0), c + Vector2(0, s * 0.42)]), col)
 		"people":
 			ci.draw_circle(c + Vector2(0, -s * 0.42), s * 0.27, col)
 			ci.draw_colored_polygon(_dome(c + Vector2(0, s * 0.55), s * 0.55, s * 0.62), col)
