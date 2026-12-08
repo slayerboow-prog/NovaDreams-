@@ -528,6 +528,7 @@ func _neon_street(rows: Array) -> void:
 			for k in 2:
 				kit.box(Vector3(cx + k * 1.05, 0.5, zn - 0.75), Vector3(1.0, 1.0, 1.0), "wood", 0.0, true)
 			kit.box(Vector3(cx + 1.05, 1.5, zn - 0.75), Vector3(1.0, 1.0, 1.0), "wood", 0.0, true)
+			wb.spot("box", Vector3(cx + 1.0, 0, zn - 0.75))
 			kit.box(Vector3(cx + 3.2, 0.4, zn - 0.65), Vector3(1.2, 0.8, 0.8), "cont_r", 0.0, true)
 			neon_props.crates += 4
 			# Barras: alta (2,3 m) cruzando media calle y baja (1,1 m) para precisiones
@@ -542,11 +543,13 @@ func _neon_street(rows: Array) -> void:
 					neon_props["wall_at"] = Vector3(fx - 3.0, 0.1, zn - 0.6)   # (pruebas: salida de la carrera junto a la pared)
 				kit.box(Vector3(fx + 3.5, 2.6, zn - 0.03), Vector3(7.0, 0.06, 0.04), "neon_pink", 0.0, false)
 				neon_props.wallrun += 1
+				wb.spot("wall", Vector3(fx + 3.5, 0, zn - 0.6))
 	wb.info["neon_props"] = neon_props
 
 ## Andamio contra la fachada (que mira a +z) de `z`, desde x0 y 6,5 m de largo: plataforma a 2,2 m
 ## (se sube agarrándose al borde) y otra a 4,4 m en la segunda mitad, con un cajón de paso.
 func _neon_scaffold(x0: float, zf: float) -> void:
+	wb.spot("box", Vector3(x0 + 3.25, 0, zf + 0.9))
 	var z0 := zf + 0.25
 	var z1 := zf + 1.55
 	var x1 := x0 + 6.5
@@ -877,6 +880,7 @@ func _academy_tumble(c: Vector3) -> void:
 	label("TUMBLING", Vector3(c.x + 1.2, 3.5, c.z + 0.5), 70, Color(0.75, 0.6, 1.0), 0.0)
 
 func _academy_bar(a: Vector3, b: Vector3, y: float) -> void:
+	wb.spot("bar", (a + b) * 0.5)
 	kit.pipe(Vector3(a.x, y, a.z), Vector3(b.x, y, b.z), 0.03, "steel")
 	for p in [a, b]:
 		kit.box(Vector3(p.x, y * 0.5, p.z), Vector3(0.09, y, 0.09), "steel")

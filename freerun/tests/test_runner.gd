@@ -4872,6 +4872,25 @@ func t_world_map() -> void:
 	ms._drag(0, Vector2(700, 340))
 	ms._press(0, Vector2(700, 340), false)
 	check("Mapa: se acerca y se arrastra", ms.zoom > z0 * 1.9 and ms.center.distance_to(c0) > 5.0 and ms.visible, "zoom %.2f centro %s" % [ms.zoom, ms.center])
+	# Capa de spots de parkour: barandillas, barras, cajas/andamios y paredes de wall run, en su
+	# sitio final (los de Neon dentro de Neon) y con interruptor en la leyenda
+	var kinds := {}
+	for e in ms.spots:
+		kinds[e[1]] = kinds.get(e[1], 0) + 1
+	var nr: Rect2 = WorldLayout.placed_rect("neon")
+	var np_w: Dictionary = game.level_info.get("neon_props", {})
+	var wall_ok := ms.spots.any(func(e): return e[1] == "wall" and nr.grow(2.0).has_point(e[0]) and (e[0] as Vector2).distance_to(Vector2(np_w.wall_at.x, np_w.wall_at.z)) < 12.0)
+	ms.queue_redraw()
+	await get_tree().process_frame
+	var sw := Rect2()
+	for b in ms._btns:
+		if b[1] == "spots":
+			sw = b[0]
+	ms.tap(sw.get_center())
+	var off := not ms.show_spots
+	ms.tap(sw.get_center())
+	check("Mapa: capa de spots de parkour %s, los de Neon en Neon, y se quita/pone desde la leyenda" % str(kinds),
+		kinds.get("rail", 0) >= 20 and kinds.get("bar", 0) >= 12 and kinds.get("box", 0) >= 12 and kinds.get("wall", 0) >= 12 and wall_ok and off and ms.show_spots, "")
 	ms.queue_redraw()
 	await get_tree().process_frame
 	var neon: Dictionary = {}
