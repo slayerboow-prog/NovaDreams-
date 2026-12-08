@@ -176,8 +176,8 @@ lum = blur(hp[..., :3].mean(-1), 1.2)
 inside = hp[..., 3] > 0.5
 ln = (lum - lum[inside].mean()) / (lum[inside].std() + 1e-6)
 band = smoothstep(0.2, 1.2, ln)                                  # mechones claros pintados
-tone = np.array([0.15, 0.095, 0.06], np.float32)           # castaño chocolate de la referencia
-hi = np.array([0.38, 0.25, 0.15], np.float32)
+tone = np.array([0.1, 0.06, 0.04], np.float32)             # castaño chocolate de la referencia
+hi = np.array([0.27, 0.17, 0.1], np.float32)
 rgb = tone[None, None] * (1 - band[..., None]) + hi * band[..., None]
 save_png(rgb, "athlete_hair_diffuse.png", hp[..., 3])
 print("v3 style ok")

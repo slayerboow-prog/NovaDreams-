@@ -58,6 +58,7 @@ func build(joints: Dictionary) -> bool:
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		(mi as MeshInstance3D).layers |= CHAR_LAYER
 		_tune_materials(mi as MeshInstance3D)
+	_add_wristband("hand_l")
 	if rig_enabled:
 		_build_light_rig()
 	# Calibración en reposo: base del hueso = base de la articulación * C
@@ -147,6 +148,30 @@ func _tune_materials(mi: MeshInstance3D) -> void:
 			m.metallic_specular = 0.7
 		_cartoon(m, nm)
 		mi.set_surface_override_material(i, m)
+
+## Muñequera negra de la referencia (muñeca izquierda): un aro grueso que sigue al hueso de la mano.
+func _add_wristband(bone: String) -> void:
+	if skeleton.find_bone(bone) < 0:
+		return
+	var ba := BoneAttachment3D.new()
+	ba.bone_name = bone
+	skeleton.add_child(ba)
+	var mi := MeshInstance3D.new()
+	var cy := CylinderMesh.new()
+	cy.top_radius = 0.034
+	cy.bottom_radius = 0.037
+	cy.height = 0.045
+	cy.radial_segments = 20
+	cy.rings = 1
+	mi.mesh = cy
+	mi.position = Vector3(0, -0.012, 0)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.05, 0.05, 0.06)
+	m.roughness = 0.7
+	_cartoon(m, "wristband_cargo")
+	mi.material_override = m
+	mi.layers |= CHAR_LAYER
+	ba.add_child(mi)
 
 ## Estilo cartoon: luz en pocos tonos (cel shading), brillo en mancha, menos relieve fino y un
 ## contorno negro (casco invertido algo hinchado) en piel, ropa y zapatillas.

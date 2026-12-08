@@ -26,7 +26,7 @@ for o in list(bpy.data.objects):
     bpy.data.objects.remove(o, do_unlink=True)
 
 # ---------------------------------------------------------------- cuerpo
-macro = {"gender": 1.0, "age": 0.5, "muscle": 0.85, "weight": 0.52, "proportions": 0.85, "height": 0.6,
+macro = {"gender": 1.0, "age": 0.3, "muscle": 0.95, "weight": 0.52, "proportions": 0.85, "height": 0.6,
          "cupsize": 0.5, "firmness": 0.5, "race": {"asian": 0.1, "caucasian": 0.75, "african": 0.15}}
 body = HumanService.create_human(macro_detail_dict=macro, feet_on_ground=True, scale=0.1)
 TARGETS = {
@@ -34,7 +34,7 @@ TARGETS = {
     # Brazos como la referencia de PROFECT FREERUNN: deltoide en tapa, bíceps y tríceps marcados,
     # antebrazo con volumen (definidos, sin ser un culturista)
     "l-upperarm-shoulder-muscle-incr": 0.95, "r-upperarm-shoulder-muscle-incr": 0.95,
-    "l-upperarm-muscle-incr": 0.9, "r-upperarm-muscle-incr": 0.9,
+    "l-upperarm-muscle-incr": 1.0, "r-upperarm-muscle-incr": 1.0,
     "l-lowerarm-muscle-incr": 0.8, "r-lowerarm-muscle-incr": 0.8,
     "l-upperarm-fat-decr": 0.6, "r-upperarm-fat-decr": 0.6,
     "l-lowerarm-fat-decr": 0.5, "r-lowerarm-fat-decr": 0.5,
@@ -44,20 +44,22 @@ TARGETS = {
     # Espalda en V, pectoral y dorsal marcados, cintura algo más estrecha
     "torso-vshape-incr": 0.4, "torso-muscle-pectoral-incr": 0.35, "torso-muscle-dorsi-incr": 0.4,
     # Complexión ancha: tronco más ancho y profundo, hombros separados
-    "measure-shoulder-dist-incr": 0.45, "measure-waist-circ-decr": 0.08,
+    "measure-shoulder-dist-incr": 0.6, "measure-waist-circ-decr": 0.08,
     "torso-scale-horiz-incr": 0.3, "torso-scale-depth-incr": 0.22,
     # Piernas que acompañan: muslos y gemelos musculados
     "l-upperleg-muscle-incr": 0.6, "r-upperleg-muscle-incr": 0.6, "measure-thigh-circ-incr": 0.4,
     "l-lowerleg-muscle-incr": 0.45, "r-lowerleg-muscle-incr": 0.45,
     # Cara: mandíbula y mentón más definidos
-    "head-square": 0.3, "chin-width-incr": 0.15, "chin-prominent-incr": 0.2, "chin-bones-incr": 0.25,
+    # Protagonista adolescente (~16 años, como la referencia): mandíbula suave, mejillas llenas,
+    # ojos algo mayores y nariz más pequeña
+    "head-square": 0.05,
     # Rostro trabajado: pómulos marcados, mejillas enjutas, nariz recta y fina, cejas algo más
     # bajas (mirada intensa) y cuello de atleta
-    "l-cheek-bones-incr": 0.45, "r-cheek-bones-incr": 0.45,
-    "l-cheek-volume-decr": 0.35, "r-cheek-volume-decr": 0.35,
-    "nose-point-width-decr": 0.25, "nose-scale-vert-incr": 0.15, "nose-hump-decr": 0.3,
-    "eyebrows-trans-down": 0.25, "eyebrows-angle-down": 0.15,
-    "measure-neck-circ-incr": 0.55,
+    "l-cheek-volume-incr": 0.25, "r-cheek-volume-incr": 0.25,
+    "nose-point-width-decr": 0.3, "nose-scale-vert-decr": 0.25, "nose-scale-horiz-decr": 0.15, "nose-hump-decr": 0.4,
+    "l-eye-scale-incr": 0.35, "r-eye-scale-incr": 0.35,
+    "eyebrows-angle-down": 0.1,
+    "measure-neck-circ-incr": 0.2,
 }
 for name, w in TARGETS.items():
     p = TargetService.target_full_path(name)
