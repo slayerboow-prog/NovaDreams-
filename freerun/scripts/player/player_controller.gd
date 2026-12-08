@@ -157,12 +157,12 @@ var dive_pitch := 0.0                   # inclinación hacia delante del cuerpo 
 var dive_twist := 0.0                   # giro acumulado sobre el eje largo (rad)
 var dive_twist_dir := 0.0
 var dive_twist_stop := INF              # al soltar el morado: vuelta completa en la que se para
+var dive_up := false                    # dive desde el suelo (SALTO mantenido): horizontal (90°) mientras sube
 var dive_air_buffer := 0.0              # DIVE pulsado en el aire durante un mortal: sale al terminarlo
 var roll_pitch0 := 0.0                  # voltereta que empieza ya inclinada (viene de un dive)
 var land_trick := false                 # la última recepción venía de un mortal (amortigua más)
 const DIVE_SPEED_MIN := 3.2             # m/s hacia delante saliendo parado (impulso de piernas)
 const DIVE_SPEED_MAX := 8.0             # nunca más rápido que un sprint: el dive no da velocidad
-const DIVE_VY := 3.4                    # ~0,6 m de subida: parábola de un salto real, sin planear
 const DIVE_PITCH := 1.42                # cuerpo casi horizontal, de cabeza
 const DIVE_LAND_PITCH := 1.45           # al llegar al suelo: manos abajo (la voltereta sigue desde aquí)
 const DIVE_PITCH_MAX := 1.95            # cayendo: de cabeza como mucho ~110° (las manos buscan el suelo)
@@ -2830,7 +2830,9 @@ func _dive() -> void:
 	# Como un salto de verdad: sale con la velocidad que traes (un poco más por el impulso de
 	# piernas) y una parábola normal; no planea ni acelera en el aire
 	var hs := clampf(spd * 0.95 + 0.7, DIVE_SPEED_MIN, DIVE_SPEED_MAX)
-	velocity = dir * hs + Vector3.UP * minf(DIVE_VY, t.max_jump_velocity())
+	# Hacia delante y arriba: sube como un salto completo, con el cuerpo tumbado a 90°
+	velocity = dir * hs + Vector3.UP * t.max_jump_velocity()
+	dive_up = true
 	facing = dir
 	dive_pitch = 0.0
 	dive_twist = 0.0
@@ -2860,6 +2862,7 @@ func _dive_in_air() -> bool:
 	dive_twist_dir = 0.0
 	dive_twist_stop = INF
 	roll_on_land = true
+	dive_up = false
 	air_kind = "dive"
 	tricks.reset("dive", hv.dot(facing))
 	tricks.travel_speed = speed()
@@ -2874,6 +2877,8 @@ func _dive_step(dt: float) -> void:
 	var hs := horizontal_velocity().length()
 	var path := atan2(-velocity.y, maxf(hs, 1.0))
 	var want := clampf(PI * 0.5 + path * 0.85, 0.75, DIVE_PITCH_MAX)
+	if dive_up:
+		want = maxf(want, PI * 0.5)          # subiendo va tumbado del todo (90°); cayendo baja la cabeza
 	var rate := 9.0 if tricks.air_time < 0.15 else 4.5
 	var surf := _water_surface_below()
 	if surf > -INF:

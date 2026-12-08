@@ -158,6 +158,7 @@ func _run_all() -> void:
 	await t_air_giro_queue()
 	await t_air_giro_double()
 	await t_dive()
+	await t_dive_hold_touch()
 	await t_no_clipping()
 	await t_air_flip_button()
 	await t_multi_flips()
@@ -550,6 +551,47 @@ func t_touch() -> void:
 	touch._on_touch(c)
 	touch.visible = false
 	Settings.trick_controls = old_mode
+
+## Botonera de serie (modo 5): tocar SALTO = salto; mantenerlo pulsado sin dibujar = DIVE (y al
+## soltar no salta otra vez). El botón DIVE ya no está en la barra.
+func t_dive_hold_touch() -> void:
+	var touch: TouchControls = game.ui.touch
+	var old_mode := Settings.trick_controls
+	Settings.trick_controls = 5
+	touch.visible = true
+	touch.size = Vector2(1560, 720)
+	touch.rebuild_moves()
+	var in_bar := false
+	for m in touch.skill_bar:
+		in_bar = in_bar or String(m[0]) == "DIVE"
+	check("Barra de habilidades sin botón DIVE (va en SALTO mantenido)", not in_bar, str(touch.skill_bar.map(func(m): return m[0])))
+	var jc := touch._jump_center()
+	var ev := InputEventScreenTouch.new()
+	ev.index = 0; ev.position = jc; ev.pressed = true
+	# Toque corto
+	touch._on_touch(ev)
+	touch._time += 0.1
+	touch._gesture_rest_checks()
+	ev.pressed = false
+	touch._on_touch(ev)
+	var fr := touch.collect()
+	check("SALTO tocado = salto (sin dive)", fr.jump_pressed and String(fr.pattern.get("id", "")) != "dive", "%s %s" % [fr.jump_pressed, fr.pattern])
+	# Mantenido
+	ev.pressed = true
+	touch._on_touch(ev)
+	var dive := false
+	for k in 30:
+		touch._time += 1.0 / 60.0
+		touch._gesture_rest_checks()
+		var f2 := touch.collect()
+		dive = dive or String(f2.pattern.get("id", "")) == "dive"
+	ev.pressed = false
+	touch._on_touch(ev)
+	var after := touch.collect()
+	check("SALTO mantenido 0,5 s = DIVE y al soltar no salta", dive and not after.jump_pressed, "dive %s salto al soltar %s" % [dive, after.jump_pressed])
+	touch.visible = false
+	Settings.trick_controls = old_mode
+	touch.rebuild_moves()
 
 ## Doble joystick: los dos pulgares a la vez, joystick derecho analógico, AGRUPAR y GIRO.
 func t_dual_stick() -> void:
@@ -4978,11 +5020,11 @@ func t_dive() -> void:
 			st.roll0 = player.roll_pitch0, 200,
 		func(): return st.sent and _f > 30 and player.state == PlayerController.State.GROUND and player.state_time > 0.3)
 	var dz: float = st.z0 - player.global_position.z
-	check("DIVE: se tira de cabeza (cuerpo casi horizontal, %.0f°), sube poco (%.2f m) y llega lejos (%.1f m)" % [rad_to_deg(st.pitch), st.top, dz],
-		st.pitch > 1.2 and st.top > 0.4 and st.top < 1.2 and dz > 3.0, "")
+	check("DIVE: hacia delante y arriba (sube %.2f m, como un salto) y llega lejos (%.1f m)" % [st.top, dz],
+		st.pitch > 1.4 and st.top > 0.9 and st.top < 1.7 and dz > 3.0, "")
 	check("DIVE sin nada delante: cae rodando, sin caída (%s)" % str(moves), "Dive" in moves and "Dive Roll" in moves and bails.is_empty(), "%s %s" % [moves, bails])
-	check("DIVE realista: subiendo va inclinado (%.0f°) y no tumbado; vuelo de salto normal (%.1f m en %.2f s, sin planear); la voltereta empieza con las manos abajo (%.0f°)" % [rad_to_deg(st.up_pitch), st.air_dist, st.air_t, rad_to_deg(st.roll0)],
-		st.up_pitch < 1.25 and st.air_dist < 3.2 and st.air_t < 0.85 and st.roll0 > 1.2, "")
+	check("DIVE a 90°: subiendo va tumbado en horizontal (%.0f°), sin planear (%.2f s en el aire); la voltereta empieza con las manos abajo (%.0f°)" % [rad_to_deg(st.up_pitch), st.air_t, rad_to_deg(st.roll0)],
+		absf(st.up_pitch - PI * 0.5) < 0.12 and st.air_t < 1.3 and st.roll0 > 1.2, "")
 	# Muro lejano (1,1 m de alto, 0,6 de fondo) a ~4 m
 	mk.call(Vector3(-35, 0.55, 30.4), Vector3(3, 1.1, 0.6))
 	# Barra alta (2,25 m) en otro carril
