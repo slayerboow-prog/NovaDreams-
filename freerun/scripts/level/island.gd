@@ -106,6 +106,7 @@ func _footprints() -> void:
 	var c := WorldLayout.CENTER
 	var cr := CROWN_R + 3.0
 	foot_level = [_r2a(WorldLayout.placed_rect("academy")), _r2a(WorldLayout.placed_rect("meeting")), [c.x - cr, c.z - cr, c.x + cr, c.z + cr]]
+	foot_level.append_array(Courses.footprints())      # recorridos de parkour: suelo llano
 	foot_flat = [BEACH, _r2a(WorldLayout.placed_rect("cape")), [100.5, -22.0, 147.0, 22.0]]
 
 # ------------------------------------------------------------------ costa

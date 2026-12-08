@@ -59,6 +59,7 @@ func build(parent: Node3D, level_info: Dictionary) -> Dictionary:
 	_apply_layout([main_kit, dkit, fkit])
 	island.city_solids = main_kit.solids + dkit.solids + fkit.solids
 	island.build_geography(self)
+	info["courses"] = Courses.new().build(self)
 	_boundaries()
 	_sea()
 	_vegetation(parent)
