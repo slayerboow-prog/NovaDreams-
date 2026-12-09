@@ -2064,6 +2064,8 @@ func _tick_flip_buttons(dt: float) -> void:
 	if intent.flip_press == 99:
 		land_flip_now = false
 		return
+	if state == State.GROUND and not rail.is_empty():
+		return                                     # encima de una valla: lo hace _rail_tick
 	var sec := intent.flip_press
 	if state == State.GROUND and sec == -2 and jump_load <= 0.0 and not land_flip_now:
 		# ATRÁS junto a un obstáculo: plancha back (parado, pegado a un muro bajo), kong gainer
@@ -3635,6 +3637,24 @@ func _rail_tick(dt: float) -> bool:
 	if vault_buffer > 0.0:
 		rail = {}
 		return false
+	if intent.flip_press != 99:
+		# Botón de mortal encima de la valla: despega con fuerza (la valla da el impulso) hacia donde
+		# se empuja o hacia delante y hace ese mortal; si cae otra vez en la valla, se queda encima
+		var fd := wish_dir()
+		fd.y = 0.0
+		if fd.length() < 0.2:
+			fd = ObstacleSensor.flat(facing)
+		fd = fd.normalized()
+		var sec := intent.flip_press
+		intent.flip_press = 99                     # (ya no lo procesa el suelo: sería un saltito)
+		rail = {}
+		velocity = fd * 2.6 + Vector3.UP * t.jump_velocity * 1.05
+		facing = fd
+		_enter_air("stand")
+		_apply_jump_flick(TouchControls.sector_dir(sec))
+		mad_stage = 2
+		mad_axis = sec
+		return true
 	if jump_buffer > 0.0:
 		# Salto desde la valla: hacia donde se empuja o, sin joystick, hacia delante de la cámara
 		# (bajando al otro lado); nunca en vertical, que volvería a caer encima.

@@ -5315,6 +5315,35 @@ func t_rail_precision_land() -> void:
 	await run(func(i, f): pass, 30)
 	check("Precisión: trotando, SALTO desde 1,6 m sube encima de la valla y se queda (y=%.2f, %s)" % [player.global_position.y, str(moves)],
 		player.state == S.GROUND and absf(player.global_position.y - 1.025) < 0.06 and "Rail Precision" in moves, str(player.state))
+	# 3b) Encima de la valla: un mortal (botón) la deja y cae al suelo sin volver a pegarse a ella
+	moves.clear()
+	await run(func(i, f): i.flip_press = 2 if f == 2 else 99, 150, func(): return _f > 20 and player.state == S.GROUND)
+	await run(func(i, f): pass, 20)
+	check("Valla: encima, el botón de mortal hace el mortal y cae de pie (y=%.2f, %s)" % [player.global_position.y, str(moves)],
+		player.global_position.y < 0.3 and player.rail.is_empty() and moves.any(func(m): return String(m).contains("lip") or String(m).contains("Front")) and player.state == S.GROUND, str(player.state))
+	# 3c) Andando por la valla hasta pasar el extremo: cae (no se vuelve a subir sola)
+	await place(Vector3(-34.0, 1.6, 26.0), Vector3.RIGHT)
+	player.velocity = Vector3(0, -0.5, 0)
+	player._enter_air("jump")
+	await run(func(i, f): pass, 60, func(): return player.state == S.GROUND and _f > 3)
+	var on0: bool = not player.rail.is_empty()
+	var wk := {"y": 9.0}
+	await run(func(i, f):
+		var y := player.camera_yaw
+		var wd := Vector3.RIGHT
+		i.move = Vector2(wd.dot(Vector3(cos(y), 0, -sin(y))), wd.dot(Vector3(-sin(y), 0, -cos(y))))
+		wk.y = player.global_position.y, 200, func(): return player.global_position.y < 0.3 and player.state == S.GROUND)
+	check("Valla: andando por ella hasta el extremo se cae al suelo (encima al empezar: %s, y=%.2f)" % [on0, player.global_position.y],
+		on0 and player.global_position.y < 0.3, str(player.state))
+	# 3d) Muro de 30 cm: es precisión normal, no equilibrio en valla
+	var wall: StaticBody3D = mk.call(Vector3(3.0, 1.0, 0.3), Vector3(-30, 0.5, 26))
+	await get_tree().physics_frame
+	await place(Vector3(-30, 2.0, 26.1), Vector3.FORWARD)
+	player.velocity = Vector3(0, -0.5, 0)
+	player._enter_air("jump")
+	await run(func(i, f): pass, 90, func(): return player.state != S.AIR and _f > 3)
+	check("Precisión: en un muro de 30 cm no se trata como valla (rail vacío)", player.rail.is_empty() and player.state == S.GROUND, str(player.rail))
+	wall.queue_free()
 	# 4) Soltándose de una barra con salto de precisión encima de una valla (a lo largo del vuelo)
 	for b in made:
 		b.queue_free()
