@@ -73,38 +73,91 @@ dark = lum < DARK
 ang = np.degrees(np.abs(np.arctan2(co[:, 0], -(co[:, 1] - 0.05))))
 # por debajo de "lo" siempre piel, por encima de "hi" siempre pelo; entre medias decide el
 # color del dibujo (suavizado), así el borde sigue el nacimiento real del pelo y no una recta
-A = [0, 55, 75, 105, 130, 180]
-lo = np.interp(ang, A, [-0.13, -0.13, -0.24, -0.28, -0.6, -0.6])
+A = [0, 50, 75, 105, 130, 180]
 z_ = co[:, 2]
-SOFT = np.interp(ang, A, [0.06, 0.06, 0.1, 0.1, 0.1, 0.1])
-skin = z_ < lo + SOFT
-t_hl = ramp(z_, lo, lo + SOFT)       # 0 piel ... 1 pelo: el nacimiento del pelo se difumina
-t_hl[(ang < 50) & (nr[:, 1] < -0.35)] = 0.0   # de frente lo decide el dibujo (abajo)
-# mechones finos y oscuros por delante de la piel (flequillo, patillas, mechones de la nuca)
-skin &= ~(thin & vox_major(dark, 0.02, 1) & ((co[:, 2] > -0.6) | ((ang > 110) & (co[:, 2] > -0.7))))
-# orejas: color piel a los lados, hasta la parte de arriba de la oreja
+# capa interior: distancia al eje comparada con la mínima en su "gajo" (ángulo, altura). La piel
+# es la capa de dentro; los mechones que caen por delante de la frente, las sienes o la nuca
+# quedan por fuera y son pelo aunque estén por debajo del nacimiento del pelo
+r_ax = np.hypot(co[:, 0], co[:, 1] - 0.05)
+ab = np.floor((np.degrees(np.arctan2(co[:, 0], -(co[:, 1] - 0.05))) + 180) / 4).astype(np.int64)
+zb = np.clip(np.floor((z_ + 1.2) / 0.02), 0, 199).astype(np.int64)
+key = ab * 200 + zb
+order = np.argsort(key, kind="stable"); ks = key[order]; rs = r_ax[order]
+u, st = np.unique(ks, return_index=True)
+en = np.append(st[1:], len(ks))
+rmin = np.full(100 * 200, 9.0)
+for k_, a_, b_ in zip(u, st, en):
+    rmin[k_] = np.percentile(rs[a_:b_], 2)
+# suavizado entre gajos vecinos (sin escalones de un gajo a otro)
+R = rmin.reshape(100, 200)
+Rp = np.pad(R, 1, mode="edge")
+R2 = np.min(np.stack([Rp[1 + da:101 + da, 1 + dz:201 + dz] for da in (-1, 0, 1) for dz in (-1, 0, 1)]), 0)
+rmin = R2.ravel()
+dr = r_ax - rmin[key]
+def vox_mean(val, s_):
+    k = np.floor((co - co.min(0)) / s_).astype(np.int64)
+    kk = (k[:, 0] * 4096 + k[:, 1]) * 4096 + k[:, 2]
+    u_, inv_ = np.unique(kk, return_inverse=True)
+    return (np.bincount(inv_, val, len(u_)) / np.bincount(inv_, None, len(u_)))[inv_]
+ne = len(me.edges)
+E = np.empty(ne * 2, np.int64); me.edges.foreach_get('vertices', E); E = E.reshape(-1, 2)
+deg = np.bincount(E.ravel(), minlength=n).astype(np.float64) + 1.0
+def mesh_smooth(val, it):
+    # media con los vecinos de la malla (sin la cuadrícula de los vóxeles: bordes suaves)
+    v = val.astype(np.float64)
+    for _ in range(it):
+        acc = v.copy()
+        acc += np.bincount(E[:, 0], v[E[:, 1]], n) + np.bincount(E[:, 1], v[E[:, 0]], n)
+        v = acc / deg
+    return v
+w_in = mesh_smooth(1 - ramp(dr, 0.03, 0.06), 25)     # 1 = capa de piel, 0 = mechón por fuera
+inner = w_in > 0.5
+lo = np.interp(ang, A, [0.1, 0.1, -0.18, -0.2, -0.56, -0.56])
+SOFT = np.interp(ang, A, [0.05, 0.05, 0.08, 0.08, 0.08, 0.08])
+t_hl = ramp(z_, lo - SOFT, lo)       # 0 piel ... 1 pelo: el nacimiento del pelo se difumina
 warm = (c[:, 0] > c[:, 2] * 1.6) & (lum > 0.06)
 side = (ang > 60) & (ang < 125)
-ear = side & (co[:, 2] > -0.55) & (co[:, 2] < 0.05) & warm & (np.hypot(co[:, 0], co[:, 1] - 0.05) > 0.45)
-skin |= vox_major(ear, 0.025, 1, 0.4) & side & (co[:, 2] < 0.05)
-
+# orejas (posición medida en el modelo): piel entera
+ear_e = ((np.abs(co[:, 0]) - 0.5) / 0.14) ** 2 + ((co[:, 1] - 0.11) / 0.085) ** 2 + ((z_ + 0.3) / 0.16) ** 2
+ear = (ear_e < 1.0) & side
+ear = ear & (warm | (r_ax - rmin[key] > 0.03))
+face_core = (ang < 55) & (z_ < -0.28) & (z_ > -0.72) & (co[:, 1] < -0.1)
+neck = (z_ < -0.7) | ((z_ < -0.5) & (ang > 55) & (ang < 140))
+skin = (z_ < lo) & (inner | face_core | neck) | ear
+# mechones finos y oscuros por delante de la piel (flequillo, patillas, mechones de la nuca)
+strand = thin & vox_major(dark, 0.02, 1) & (z_ > -0.72) & ~ear & (w_in < 0.7)
+skin &= ~strand
+# peso continuo de piel (0..1) para que el borde pelo/piel no haga escalones
+sk_w = np.where(face_core | neck | ear, 1.0, ramp(w_in, 0.3, 0.7) * (1 - t_hl))
+sk_w = np.maximum(sk_w, ear.astype(float))
+sk_w[strand] = 0.0
+sk_w = np.clip(mesh_smooth(sk_w, 30), 0, 1)
+skin = sk_w > 0.02
 # ---- rasgos con el dibujo original: franja de ojos y cejas, y nariz y boca en el centro
 front = skin & (nr[:, 1] < -0.2) & (co[:, 1] < -0.2)
 ax_ = np.abs(co[:, 0])
 # ojos: elipse alrededor de cada ojo (blanco, iris, pestañas), con borde suave
 w_eye = np.zeros(n)
+w_brow = np.zeros(n)
 for cx in (-0.265, 0.22):
     e = ((co[:, 0] - cx) / 0.13) ** 2 + ((z_ + 0.245) / 0.068) ** 2
     w_eye = np.maximum(w_eye, 1 - ramp(e, 0.7, 1.0))
     # cejas: sólo el trazo negro encima del ojo (no la sombra del flequillo, que es marrón medio)
     # (peso suave según lo oscuro: el trazo negro se queda, la sombra marrón pasa a piel)
     bb = (1 - ramp(np.abs(co[:, 0] - cx), 0.13, 0.17)) * ramp(z_, -0.22, -0.2) * (1 - ramp(z_, -0.13, -0.11))
-    w_eye = np.maximum(w_eye, bb * (1 - ramp(lum, 0.03, 0.1)))
+    # ceja dibujada: trazo grueso y recto, más bajo junto a la nariz (gesto serio, como el dibujo)
+    sg = np.sign(cx)
+    t = (co[:, 0] - cx) * sg                      # >0 hacia fuera, <0 hacia la nariz
+    zc = -0.162 + 0.12 * np.clip(t, -0.13, 0.15) - 0.6 * np.clip(t, -0.13, 0.15) ** 2
+    half = 0.024 - 0.07 * np.clip(t - 0.05, 0, 0.1)    # se afina hacia fuera
+    db = np.abs(z_ - zc) / np.maximum(half, 0.008)
+    along = (1 - ramp(t, 0.12, 0.15)) * ramp(t, -0.14, -0.11)
+    w_brow = np.maximum(w_brow, (1 - ramp(db, 0.75, 1.0)) * along)
 # nariz y boca: sólo las líneas oscuras del dibujo (la sombra suave se queda en piel)
 w_mouth = ramp(z_, -0.64, -0.6) * (1 - ramp(z_, -0.36, -0.32)) * (1 - ramp(ax_, 0.12, 0.16))
 wf = np.where(front, w_eye, 0.0)
 feat = wf > 0.0
-face_front = front & (z_ > -0.66) & (z_ < -0.13)
+face_front = front & (z_ > -0.66) & (z_ < 0.05) & inner
 cheek = front & (z_ > -0.56) & (z_ < -0.42) & (ax_ > 0.18) & (ax_ < 0.34)
 print("feat", feat.sum(), "cheek", cheek.sum())
 
@@ -125,24 +178,23 @@ out[skin] = sb * r_s[skin, None]
 # en la cara, sin las sombras pintadas de los mechones (la luz la pone el juego)
 r_f = np.clip(lum / max(sl, 1e-4), 0.95, 1.05)
 out[face_front] = sb * r_f[face_front, None]
+# mezcla suave pelo/piel en el borde
+hair_col = hb * r_h[:, None]
+bw = skin & (sk_w < 0.999)
+out[bw] = hair_col[bw] * (1 - sk_w[bw, None]) + out[bw] * sk_w[bw, None]
 # nacimiento del pelo difuminado: la piel se oscurece hacia el color del pelo
 hcol = hb * 0.8
-out[skin] = out[skin] * (1 - t_hl[skin, None]) + hcol * t_hl[skin, None]
+
 # rasgos: el dibujo original, pero lo que es "pelo" pintado dentro de la piel de la cara
 # (sombra de mechones) se aclara hacia la piel salvo ojos y cejas (oscuros y muy contrastados)
 out[feat] = out[feat] * (1 - wf[feat, None]) + c[feat] * wf[feat, None]
+wb = np.where(front, w_brow, 0.0)
+bm = wb > 0
+out[bm] = out[bm] * (1 - wb[bm, None]) + np.array([0.022, 0.012, 0.009]) * wb[bm, None]
 ml = front & (w_mouth > 0) & (lum < sl * 0.45)
 out[ml] = out[ml] * (1 - w_mouth[ml, None]) + c[ml] * w_mouth[ml, None]
-# frente bajo el flequillo, vista de frente: el dibujo original es fiel (se proyectó desde la
-# imagen frontal), así que se respeta su reparto pelo/piel, pero recoloreado y sin bloques: cada
-# punto mezcla piel y pelo según lo claro que era en el dibujo
-fh = (co[:, 1] < -0.25) & (nr[:, 1] < -0.35) & (ax_ < 0.44) & (z_ > -0.14) & (z_ < 0.28)
-wfh = ramp(z_, -0.14, -0.1) * (1 - ramp(z_, 0.2, 0.28)) * (1 - ramp(ax_, 0.38, 0.44))
-ws = ramp(lum, 0.15, 0.32)[fh]
-mix = hb[None, :] * r_h[fh, None] * (1 - ws[:, None]) + sb[None, :] * ws[:, None]
-out[fh] = out[fh] * (1 - wfh[fh, None]) + mix * wfh[fh, None]
 # ---- pendiente de aro plateado en el lóbulo de cada oreja (como en las imágenes de referencia)
-earv = skin & side & (np.hypot(co[:, 0], co[:, 1] - 0.05) > 0.45) & (co[:, 2] > -0.55) & (co[:, 2] < 0.05)
+earv = ear
 for sg in (-1, 1):
     k = earv & (np.sign(co[:, 0]) == sg)
     if k.sum() < 50:
@@ -151,8 +203,8 @@ for sg in (-1, 1):
     lobe_z = np.percentile(zs, 3)
     low = k & (co[:, 2] < lobe_z + 0.03)
     lobe = co[low].mean(0)
-    ring = np.linalg.norm(co - lobe, axis=1) < 0.028
-    out[ring] = np.array([0.55, 0.56, 0.6])
+    ring = np.linalg.norm(co - lobe, axis=1) < 0.034
+    out[ring] = np.array([0.75, 0.76, 0.8])
     print("earring", sg, lobe.round(3), ring.sum())
 C[:, :3] = out
 att.data.foreach_set('color', C.ravel())
