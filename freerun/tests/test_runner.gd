@@ -157,6 +157,7 @@ func _run_all() -> void:
 	await t_edge_and_takeoff()
 	await t_smooth_visual()
 	await t_bar_hang_swing()
+	await t_rail_and_bar_side()
 	await t_city_bar()
 	await t_stair_assist()
 	await t_crowd()
@@ -4887,6 +4888,65 @@ func t_park() -> void:
 
 ## Cámara lenta: al empezar un mortal el tiempo va más despacio ~1,5 s y vuelve a la normalidad.
 ## Barras: saltar bajo una barra = colgarse; joystick ↑ impulsa el balanceo; SALTO suelta lejos
+## Vídeos del jugador: SALTO junto a una valla fina sube encima (no la pasa) y se anda por ella;
+## SALTO al lado de una barra alta llega a colgarse; el joystick impulsa hacia delante y hacia
+## atrás aunque la cámara mire a lo largo de la barra; SALTO suelta al momento.
+func t_rail_and_bar_side() -> void:
+	var made: Array[Node] = []
+	for spec in [[Vector3(4.0, 0.06, 0.06), Vector3(-35, 0.97, 22)], [Vector3(4.0, 0.06, 0.06), Vector3(-35, 2.6, 34)]]:
+		var body := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var bx := BoxShape3D.new()
+		bx.size = spec[0]
+		cs.shape = bx
+		body.add_child(cs)
+		game.add_child(body)
+		body.global_position = spec[1]
+		made.append(body)
+	await get_tree().physics_frame
+	# 1) Valla a 1 m: parado delante, SALTO
+	await place(Vector3(-35, 0.1, 22.9), Vector3.FORWARD)
+	player.camera_yaw = 0.0
+	moves.clear()
+	await run(func(i, f): i.jump_pressed = f == 3; i.jump_held = f >= 3 and f < 8, 90)
+	var on_top: bool = player.state == PlayerController.State.GROUND and absf(player.global_position.y - 1.0) < 0.08 and not player.rail.is_empty()
+	check("Valla: SALTO a su lado sube encima y queda de pie (y=%.2f, %s)" % [player.global_position.y, str(moves)], on_top and "Rail Precision" in moves, str(player.state))
+	var x0 := player.global_position.x
+	await run(func(i, f): i.move = Vector2(1, 0), 60)
+	var walked := player.global_position.x - x0
+	check("Valla: se anda por encima en equilibrio (%.2f m)" % walked, walked > 0.8 and absf(player.global_position.y - 1.0) < 0.08 and player.balance_w > 0.3, "")
+	await run(func(i, f): i.jump_pressed = f == 2; i.jump_held = f >= 2 and f < 8, 80, func(): return player.state == PlayerController.State.GROUND and player.rail.is_empty() and _f > 20)
+	check("Valla: SALTO salta desde ella", player.rail.is_empty() and player.global_position.y < 0.5, str(player.global_position))
+	# VAULT la sigue pasando
+	await place(Vector3(-35, 0.1, 24.5), Vector3.FORWARD)
+	moves.clear()
+	await run(func(i, f): i.move = Vector2(0, 1); i.vault_pressed = player.global_position.z < 23.6 and player.state == PlayerController.State.GROUND, 120, func(): return player.global_position.z < 21.0 and player.state == PlayerController.State.GROUND)
+	check("Valla: VAULT la sigue pasando por encima (%s)" % str(moves), player.global_position.z < 21.5 and player.rail.is_empty(), str(player.global_position))
+	# 2) Barra alta (2,63 m) a 1 m delante: SALTO llega y se cuelga
+	await place(Vector3(-35, 0.1, 35.0), Vector3.FORWARD)
+	moves.clear()
+	await run(func(i, f): i.jump_pressed = f == 3; i.jump_held = f >= 3 and f < 10, 90, func(): return player.state == PlayerController.State.HANG)
+	check("Barra: SALTO a 1 m de ella llega y se cuelga (%s)" % str(moves), player.state == PlayerController.State.HANG and player.hang.get("bar", false), str(player.state))
+	if player.state == PlayerController.State.HANG:
+		# Cámara mirando a lo largo de la barra: ↑ impulsa igual
+		player.camera_yaw = PI * 0.5
+		var amp := {"f": 0.0, "b": 0.0}
+		await run(func(i, f):
+			i.move = Vector2(0, 1)
+			amp.f = maxf(amp.f, float(player.hang.get("phi", 0.0))), 240)
+		check("Barra: joystick ↑ balancea hacia delante con la cámara de lado (%.0f°)" % rad_to_deg(amp.f), amp.f > deg_to_rad(55), "")
+		await run(func(i, f): pass, 120)
+		await run(func(i, f):
+			i.move = Vector2(0, -1)
+			amp.b = minf(amp.b, float(player.hang.get("phi", 0.0))), 240)
+		check("Barra: joystick ↓ balancea hacia atrás (%.0f°)" % rad_to_deg(-amp.b), amp.b < -deg_to_rad(55), "")
+		await run(func(i, f): i.jump_pressed = f == 1, 4)
+		check("Barra: SALTO suelta al momento", player.state != PlayerController.State.HANG, str(player.state))
+		await run(func(i, f): pass, 90, func(): return player.state == PlayerController.State.GROUND)
+	for b in made:
+		b.queue_free()
+	await get_tree().physics_frame
+
 func t_bar_hang_swing() -> void:
 	var body := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
