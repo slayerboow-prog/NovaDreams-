@@ -40,6 +40,14 @@ var courses: Array = []                         # [[salida: Vector2, código, ti
 var spots: Array = []                           # [[pos: Vector2, tipo]] barandillas, barras, cajas, paredes
 var show_spots := true                          # capa de spots de parkour (se quita desde la leyenda)
 const SPOTS_ZOOM := 2.0                         # los spots salen al acercar (con el mapa entero serían ruido)
+## Modos del mapa: EXPLORAR (todo), ENTRENAR (spots por tipo, desde el mapa entero) y COMPETIR
+## (recorridos con su trazado completo). Cada capa además se enciende y apaga desde la leyenda.
+const MODES := [["explore", "EXPLORAR"], ["train", "ENTRENAR"], ["compete", "COMPETIR"]]
+var mode := "explore"
+var filters := {"course": true, "jump": true, "rail": true, "bar": true, "box": true, "wall": true}
+## Distrito del mapa -> distrito del mundo (DistrictBuilder.DISTRICTS: el mismo que avisa al entrar)
+const BADGE_DISTRICT := {"freerun": "urban", "origins": "origins", "neon": "neon", "skyline": "skyline", "academy": "academy", "beach": "coast"}
+var areas := {}                                 # clave del distrito -> PackedVector2Array (x, z) de su zona real
 const SPOT_COL := {"rail": Color(0.4, 0.95, 0.55), "bar": Color(1.0, 0.62, 0.2), "box": Color(0.95, 0.82, 0.35), "wall": Color(1.0, 0.42, 0.85)}
 const SPOT_NAMES := {"rail": "Barandilla", "bar": "Barra", "box": "Cajas · andamio", "wall": "Pared de wall run"}
 var selected := ""                              # clave del distrito con la ficha abierta
@@ -128,6 +136,11 @@ func _build_badges() -> void:
 		var q: Vector3 = lp[k].pos
 		jumps.append([Vector2(q.x, q.z), float(lp[k].h)])
 	_build_pois()
+	areas.clear()
+	for b in badges:
+		var poly := district_area(String(b.key))
+		if poly.size() >= 3:
+			areas[b.key] = poly
 
 const COURSE_NAMES := {"urbano": "Recorrido urbano", "vertical": "Recorrido vertical", "mortales": "Recorrido de mortales",
 	"acro": "Recorrido acrobático", "mixto": "Recorrido mixto"}
@@ -137,7 +150,13 @@ func _build_pois() -> void:
 	sel_poi = {}
 	for c in game.level_info.get("courses", []):
 		var d: Vector3 = c.dir
-		pois.append({"kind": "course", "pos": c.start, "name": "%s · %s" % [String(c.id).to_upper(), String(c.name)],
+		var route := PackedVector2Array([Vector2(c.start.x, c.start.z)])
+		for g in c.get("gates", []):
+			route.append(Vector2(g.x, g.z))
+		if c.has("finish"):
+			route.append(Vector2(c.finish.x, c.finish.z))
+		pois.append({"kind": "course", "route": route, "diff": int(c.get("diff", 1)), "len": float(c.get("length", 0.0)),
+			"pos": c.start, "name": "%s · %s" % [String(c.id).to_upper(), String(c.name)],
 			"sub": COURSE_NAMES.get(String(c.kind), "Recorrido"), "col": COURSE_COL.get(String(c.kind), PURPLE_L),
 			"desc": "Salida del recorrido. Dificultad %d de 5: corre hacia la flecha y el cronómetro arranca solo." % int(c.get("diff", 1)), "dir": d})
 	var lp: Dictionary = game.level_info.get("launch_points", {})
@@ -162,12 +181,74 @@ func _build_pois() -> void:
 		pois.append({"kind": "lighthouse", "pos": lh, "name": "EL FARO", "sub": "Cabo", "col": Color(1, 0.85, 0.55),
 			"desc": "Faro al borde del cabo, con salto de 18 m al mar.", "dir": Vector3.FORWARD})
 
+func spots_on() -> bool:
+	return show_spots and mode != "compete" and zoom >= (1.0 if mode == "train" else SPOTS_ZOOM)
+
+func spot_on(t: String) -> bool:
+	return spots_on() and bool(filters.get(t, true))
+
+func courses_on() -> bool:
+	return mode != "train" and bool(filters.course)
+
+func jumps_on() -> bool:
+	return mode != "compete" and bool(filters.jump)
+
+func set_mode(m: String) -> void:
+	mode = m
+	sel_poi = {}
+	queue_redraw()
+
+## Zona real de un distrito en el mundo (x, z): los rectángulos de DistrictBuilder (los mismos que
+## deciden en qué distrito estás) llevados a su sitio en la isla; el Punto de Encuentro usa su región.
+func district_area(key: String) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var region := {"origins": "origins", "neon": "neon", "skyline": "skyline", "academy": "academy", "meeting": "meeting"}
+	if region.has(key):
+		# distritos colocados alrededor de la Corona: su bloque tal como está construido
+		var mr := WorldLayout.placed_rect(region[key])
+		if mr.size != Vector2.ZERO:
+			out = PackedVector2Array([mr.position, Vector2(mr.end.x, mr.position.y), mr.end, Vector2(mr.position.x, mr.end.y)])
+		return out
+	var id: String = BADGE_DISTRICT.get(key, "")
+	var rects := {}
+	for d in DistrictBuilder.DISTRICTS:
+		rects[d.id] = d.rect
+	if not rects.has(id):
+		return out
+	var r: Array = rects[id]
+	var pts: Array
+	if id == "urban":
+		# Urban City: su rectángulo menos la costa (la costa va antes en la búsqueda de distrito)
+		var c: Array = rects["coast"]
+		pts = [Vector2(r[0], r[1]), Vector2(r[2], r[1]), Vector2(r[2], c[1]), Vector2(c[0], c[1]), Vector2(c[0], r[3]), Vector2(r[0], r[3])]
+	else:
+		pts = [Vector2(r[0], r[1]), Vector2(r[2], r[1]), Vector2(r[2], r[3]), Vector2(r[0], r[3])]
+	# recortado a la isla que abarca el mapa (los rectángulos siguen mar adentro)
+	var box := PackedVector2Array([AREA.position, Vector2(AREA.end.x, AREA.position.y), AREA.end, Vector2(AREA.position.x, AREA.end.y)])
+	var cut := Geometry2D.intersect_polygons(PackedVector2Array(pts), box)
+	return cut[0] if cut.size() > 0 else out
+
+## Recorridos, spots y saltos dentro de la zona de un distrito (datos reales del nivel).
+func area_counts(key: String) -> Dictionary:
+	var n := {"course": 0, "spot": 0, "jump": 0}
+	if not areas.has(key):
+		return n
+	var poly: PackedVector2Array = areas[key]
+	for e in pois:
+		if n.has(String(e.kind)):
+			var q: Vector3 = e.pos
+			if Geometry2D.is_point_in_polygon(Vector2(q.x, q.z), poly):
+				n[e.kind] += 1
+	return n
+
 ## Punto tocable visible en pantalla bajo el dedo (los spots solo con el zoom que los muestra).
 func poi_at(p: Vector2) -> Dictionary:
 	var best := {}
 	var bd := 18.0 * _s()
 	for e in pois:
-		if e.kind == "spot" and (not show_spots or zoom < SPOTS_ZOOM):
+		if e.kind == "spot" and not spot_on(String(e.spot)):
+			continue
+		if (e.kind == "course" and not courses_on()) or (e.kind == "jump" and not jumps_on()):
 			continue
 		var q: Vector3 = e.pos
 		var d := w2s(Vector2(q.x, q.z)).distance_to(p)
@@ -459,6 +540,14 @@ func tap(p: Vector2) -> void:
 					sel_poi = {}
 				"spots":
 					show_spots = not show_spots
+				var other:
+					var o := String(other)
+					if o.begins_with("mode_"):
+						set_mode(o.substr(5))
+					elif o.begins_with("f_"):
+						filters[o.substr(2)] = not filters[o.substr(2)]
+						sel_poi = {}
+			queue_redraw()
 			return
 	for b in badges:
 		if (b.rect as Rect2).has_point(p) or w2s(b.pos).distance_to(p) < 22.0 * _s():
@@ -515,8 +604,10 @@ func _draw() -> void:
 	else:
 		_draw_fallback()
 	_draw_vignette()
+	_draw_areas()
 	_draw_spots()
 	_draw_jumps()
+	_draw_routes()
 	_draw_courses()
 	_draw_landmarks()
 	_draw_waypoint()
@@ -530,6 +621,7 @@ func _draw() -> void:
 	_draw_player()
 	_btns.clear()
 	_draw_title()
+	_draw_modes()
 	_draw_legend()
 	_draw_compass()
 	_draw_scale()
@@ -578,6 +670,112 @@ func _draw_fallback() -> void:
 
 ## Saltos al agua: rombo cian con la altura (la altura solo se lee de cerca)
 ## Lugares emblemáticos de la isla: la rotonda de la corona y el faro.
+## Zonas de los distritos: contorno tenue de todas (en EXPLORAR) y la del distrito abierto
+## resaltada con relleno y un trazo discontinuo que avanza.
+func _draw_areas() -> void:
+	var s := _s()
+	for k in areas:
+		var sel: bool = k == selected
+		if not sel:
+			continue
+		var b := badge(String(k))
+		var col: Color = b.col if not b.is_empty() else PURPLE_L
+		var poly := PackedVector2Array()
+		for q in areas[k]:
+			poly.append(w2s(q))
+		var closed := poly.duplicate()
+		closed.append(poly[0])
+		if sel:
+			draw_colored_polygon(poly, Color(col, 0.16))
+			draw_polyline(closed, Color(col, 0.35), 7.0 * s, true)
+			_dashed(closed, Color.WHITE, 2.4 * s, 14.0 * s, 9.0 * s, _t * 40.0 * s)
+		else:
+			draw_polyline(closed, Color(col, 0.28), 1.6 * s, true)
+
+## Línea discontinua sobre una polilínea (desplazada `phase` píxeles: así parece que avanza).
+func _dashed(pts: PackedVector2Array, col: Color, w: float, on: float, off: float, phase := 0.0) -> void:
+	var per := on + off
+	var acc := per - fmod(absf(phase), per)     # el trazo avanza hacia el final de la línea
+	for i in pts.size() - 1:
+		var a := pts[i]
+		var d := pts[i + 1] - a
+		var L := d.length()
+		if L < 0.01:
+			continue
+		var u := d / L
+		var x := -fmod(acc, per)
+		while x < L:
+			var x0 := maxf(x, 0.0)
+			var x1 := minf(x + on, L)
+			if x1 > x0:
+				draw_line(a + u * x0, a + u * x1, col, w, true)
+			x += per
+		acc += L
+
+## Trazado de los recorridos: en COMPETIR todos (tenues) y el elegido resaltado, con salida,
+## puertas numeradas y meta.
+func _draw_routes() -> void:
+	if not courses_on():
+		return
+	var s := _s()
+	for e in pois:
+		if e.kind != "course" or not e.has("route"):
+			continue
+		var sel: bool = not sel_poi.is_empty() and sel_poi.get("kind") == "course" and sel_poi.name == e.name
+		if not sel and mode != "compete":
+			continue
+		var col: Color = e.col
+		var pts := PackedVector2Array()
+		for q in e.route:
+			pts.append(w2s(q))
+		if pts.size() < 2:
+			continue
+		if sel:
+			draw_polyline(pts, Color(0, 0, 0, 0.55), 9.0 * s, true)
+			draw_polyline(pts, Color(col, 0.95), 5.0 * s, true)
+			_dashed(pts, Color.WHITE, 2.0 * s, 10.0 * s, 10.0 * s, _t * 60.0 * s)
+			for i in range(1, pts.size() - 1):
+				draw_circle(pts[i], 8.0 * s, Color(0.05, 0.02, 0.12, 0.95))
+				draw_arc(pts[i], 8.0 * s, 0, TAU, 20, col, 2.0 * s, true)
+				var t := str(i)
+				var fs := int(11 * s)
+				var tw := ArenaStyle.text_w(t, "head", fs)
+				ArenaStyle.text(self, pts[i] + Vector2(-tw * 0.5, fs * 0.38), t, "head", fs, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, -1, false)
+			_finish_flag(pts[pts.size() - 1], s)
+		else:
+			draw_polyline(pts, Color(col, 0.55), 3.0 * s, true)
+			draw_circle(pts[pts.size() - 1], 3.5 * s, Color(col, 0.8))
+
+func _finish_flag(p: Vector2, s: float) -> void:
+	draw_line(p, p + Vector2(0, -26) * s, Color.WHITE, 2.4 * s)
+	var o := p + Vector2(1, -26) * s
+	for i in 4:
+		for j in 3:
+			var c := Color.WHITE if (i + j) % 2 == 0 else Color(0.05, 0.02, 0.12)
+			draw_rect(Rect2(o + Vector2(i * 4.5, j * 4.5) * s, Vector2(4.5, 4.5) * s), c)
+	draw_circle(p, 4.0 * s, Color.WHITE)
+
+## Pestañas de modo arriba en el centro.
+func _draw_modes() -> void:
+	var s := _s()
+	var bw := 150.0 * s
+	var gap := 8.0 * s
+	var x := (size.x - (bw * 3 + gap * 2)) * 0.5
+	for m in MODES:
+		var r := Rect2(Vector2(x, 20 * s), Vector2(bw, 42 * s))
+		var on: bool = mode == m[0]
+		_btns.append([r, "mode_" + String(m[0])])
+		var pts := ArenaStyle.skew(r, 12 * s)
+		ArenaStyle.shadow(self, pts, 0.7, 4 * s)
+		if on:
+			ArenaStyle.vgrad(self, pts, Color(PURPLE, 0.98), Color(PURPLE_D, 0.98))
+		else:
+			draw_colored_polygon(pts, INK)
+		ArenaStyle.outline(self, pts, PURPLE_L if on else Color(PURPLE, 0.7), 1.6 * s)
+		ArenaStyle.text(self, r.position + Vector2(bw * 0.5, 29 * s), String(m[1]), "display", int(21 * s),
+			Color.WHITE if on else Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_CENTER, -1)
+		x += bw + gap
+
 func _draw_landmarks() -> void:
 	var s := _s()
 	var cw = game.level_info.get("crown") if game else null
@@ -602,7 +800,7 @@ static func crown_icon(ci: CanvasItem, c: Vector2, r: float, col: Color) -> void
 ## Spots de parkour: un icono por tipo (barandilla, barra, cajas/andamio, pared de wall run).
 ## Solo al acercar el zoom; los que se taparían entre sí se dibujan una vez.
 func _draw_spots() -> void:
-	if not show_spots or zoom < SPOTS_ZOOM:
+	if not spots_on():
 		return
 	var s := _s()
 	var drawn: Array = []
@@ -610,6 +808,8 @@ func _draw_spots() -> void:
 	# icono con su número); al acercar se separan solos
 	var gap := 64.0 * s
 	for e in spots:
+		if not filters.get(e[1], true):
+			continue
 		var p := w2s(e[0])
 		if p.x < -20 or p.y < -20 or p.x > size.x + 20 or p.y > size.y + 20:
 			continue
@@ -656,6 +856,8 @@ static func spot_icon(ci: CanvasItem, kind: String, c: Vector2, s: float) -> voi
 			ci.draw_circle(c, 2.5 * s, col)
 
 func _draw_jumps() -> void:
+	if not jumps_on():
+		return
 	var s := _s()
 	var show_h := zoom >= 2.2
 	for j in jumps:
@@ -678,6 +880,8 @@ func _draw_jumps() -> void:
 const COURSE_COL := {"urbano": Color(0.98, 0.72, 0.2), "vertical": Color(0.35, 0.85, 0.5), "mortales": Color(0.95, 0.35, 0.45),
 	"acro": Color(0.4, 0.75, 1.0), "mixto": Color(0.85, 0.55, 1.0)}
 func _draw_courses() -> void:
+	if not courses_on():
+		return
 	var s := _s()
 	for c in courses:
 		var p := w2s(c[0])
@@ -790,7 +994,11 @@ func _draw_card(b: Dictionary) -> void:
 	district_icon(self, String(b.icon), ic, 46 * s, Color.WHITE)
 	var tx := r.position.x + 100 * s
 	draw_string(ArenaStyle.font("display"), Vector2(tx, r.position.y + 36 * s), String(b.name), HORIZONTAL_ALIGNMENT_LEFT, -1, int(28 * s), col)
-	ArenaStyle.caps(self, Vector2(tx, r.position.y + 56 * s), String(b.sub).to_upper(), int(12 * s), Color(1, 1, 1, 0.7), 2.0)
+	var sub := String(b.sub).to_upper()
+	if areas.has(String(b.key)):
+		var n := area_counts(String(b.key))
+		sub = "%d RECORRIDOS · %d SPOTS · %d SALTOS AL AGUA" % [n.course, n.spot, n.jump]
+	ArenaStyle.caps(self, Vector2(tx, r.position.y + 56 * s), sub, int(12 * s), Color(1, 1, 1, 0.7), 2.0)
 	ArenaStyle.text(self, Vector2(tx, r.position.y + 80 * s), String(b.desc), "cond", int(17 * s), Color(1, 1, 1, 0.92), HORIZONTAL_ALIGNMENT_LEFT, w - 120 * s, false)
 	var pp: Vector3 = game.player.global_position
 	var dist := Vector2(pp.x, pp.z).distance_to(b.pos)
@@ -935,10 +1143,22 @@ func _crown(c: Vector2, r: float) -> void:
 
 func _draw_legend() -> void:
 	var s := _s()
-	var items := [["player", "Tu posición"], ["pin", "Distrito · toca para ver"], ["jump", "Salto al agua"], ["course", "Recorrido (salida)"], ["home", "Punto de encuentro"], ["crown", "Rotonda de la Corona"],
-		["spots", "Spots de parkour: " + ("SÍ" if show_spots else "NO")]]
+	# las filas de capas son interruptores (toca la fila para mostrarla u ocultarla)
+	var yes := func(on: bool) -> String: return "SÍ" if on else "NO"
+	var items := [["player", "Tu posición"], ["pin", "Distrito · toca para ver"]]
+	if mode != "compete":
+		items.append(["jump", "Saltos al agua: " + yes.call(filters.jump)])
+	if mode != "train":
+		items.append(["course", ("Recorridos (trazado)" if mode == "compete" else "Recorridos (salida)") + ": " + yes.call(filters.course)])
+	items += [["home", "Punto de encuentro"], ["crown", "Rotonda de la Corona"]]
+	if mode != "compete":
+		items.append(["spots", "Spots de parkour: " + yes.call(show_spots)])
+	if mode == "train" and show_spots:
+		for t in ["rail", "bar", "box", "wall"]:
+			items.append(["s_" + t, "   " + String(SPOT_NAMES[t]) + ": " + yes.call(filters[t])])
 	var w := 238.0 * s
-	var r := Rect2(Vector2(size.x - w - 20 * s, 20 * s), Vector2(w, (62 + items.size() * 38) * s))
+	var rh := 38.0 if items.size() <= 7 else 31.0
+	var r := Rect2(Vector2(size.x - w - 20 * s, 20 * s), Vector2(w, (62 + items.size() * rh) * s))
 	var pts := ArenaStyle.chamfer(r, 12 * s)
 	ArenaStyle.shadow(self, pts, 0.8, 6 * s)
 	draw_colored_polygon(pts, INK)
@@ -947,7 +1167,7 @@ func _draw_legend() -> void:
 		Color(PURPLE_D, 0.95), Color(PURPLE_D, 0.2))
 	draw_string(ArenaStyle.font("display"), r.position + Vector2(14 * s, 31 * s), "LEYENDA", HORIZONTAL_ALIGNMENT_LEFT, -1, int(26 * s), Color.WHITE)
 	for i in items.size():
-		var c := r.position + Vector2(30 * s, (68 + i * 38) * s)
+		var c := r.position + Vector2(30 * s, (68 + i * rh) * s)
 		match String(items[i][0]):
 			"player":
 				var tri := PackedVector2Array([c + Vector2(0, -12) * s, c + Vector2(9, 9) * s, c + Vector2(0, 4) * s, c + Vector2(-9, 9) * s])
@@ -960,10 +1180,12 @@ func _draw_legend() -> void:
 			"jump":
 				var d := 7.0 * s
 				draw_colored_polygon(PackedVector2Array([c + Vector2(0, -d), c + Vector2(d, 0), c + Vector2(0, d), c + Vector2(-d, 0)]), CYAN)
+				_btns.append([Rect2(r.position.x, c.y - 18 * s, w, 36 * s), "f_jump"])
 			"course":
 				draw_circle(c, 6.5 * s, Color(0.05, 0.02, 0.12, 0.95))
 				draw_circle(c, 4.5 * s, COURSE_COL.urbano)
 				draw_line(c, c + Vector2(14, 0) * s, COURSE_COL.urbano, 3.0 * s)
+				_btns.append([Rect2(r.position.x, c.y - 18 * s, w, 36 * s), "f_course"])
 			"home":
 				draw_circle(c, 13 * s, PURPLE_D)
 				district_icon(self, "home", c, 18 * s, Color.WHITE)
@@ -976,9 +1198,15 @@ func _draw_legend() -> void:
 				spot_icon(self, "box", c + Vector2(-6, 6) * s, s * 0.62)
 				spot_icon(self, "wall", c + Vector2(6, 6) * s, s * 0.62)
 				_btns.append([Rect2(r.position.x, c.y - 18 * s, w, 36 * s), "spots"])
-				if show_spots and zoom < SPOTS_ZOOM:
+				if show_spots and not spots_on() and mode == "explore":
 					ArenaStyle.text(self, c + Vector2(26 * s, 22 * s), "acerca el zoom para verlos", "cond", int(13 * s), Color(1, 1, 1, 0.6), HORIZONTAL_ALIGNMENT_LEFT, -1, false)
-		ArenaStyle.text(self, c + Vector2(26 * s, 6 * s), String(items[i][1]), "cond", int(17 * s), Color(1, 1, 1, 0.92), HORIZONTAL_ALIGNMENT_LEFT, -1, false)
+			var sk:
+				var kk := String(sk)
+				if kk.begins_with("s_"):
+					spot_icon(self, kk.substr(2), c + Vector2(14, 0) * s, s)
+					_btns.append([Rect2(r.position.x, c.y - 18 * s, w, 36 * s), "f_" + kk.substr(2)])
+		var off_row := String(items[i][1]).ends_with(": NO")
+		ArenaStyle.text(self, c + Vector2(26 * s, 6 * s), String(items[i][1]), "cond", int(17 * s), Color(1, 1, 1, 0.45 if off_row else 0.92), HORIZONTAL_ALIGNMENT_LEFT, -1, false)
 
 func _draw_compass() -> void:
 	var s := _s()
