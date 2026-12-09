@@ -943,7 +943,7 @@ func t_wheel_twist() -> void:
 			i.tuck = f >= 20 and f < 50; i.jump_held = i.tuck
 			if player.state == PlayerController.State.AIR:
 				var sk: Skeleton3D = game.rig.human.skeleton
-				var hp: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("head")).origin
+				var hp: Vector3 = sk.global_transform * sk.get_bone_global_pose(_head_bone(sk)).origin
 				var pp: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("pelvis")).origin
 				if absf(player.tricks.total_roll) > 1.2 and sp.face == Vector3.ZERO:
 					sp.face = player.facing; sp.head = (hp - pp).z, 200,
@@ -966,7 +966,7 @@ func t_wheel_twist() -> void:
 		if player.state == PlayerController.State.AIR and absf(player.tricks.total_roll) > 1.2 and sj.face == Vector3.ZERO:
 			var sk: Skeleton3D = game.rig.human.skeleton
 			sj.face = player.facing
-			sj.head = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("head")).origin - sk.global_transform * sk.get_bone_global_pose(sk.find_bone("pelvis")).origin, 200,
+			sj.head = sk.global_transform * sk.get_bone_global_pose(_head_bone(sk)).origin - sk.global_transform * sk.get_bone_global_pose(sk.find_bone("pelvis")).origin, 200,
 		func(): return _f > 30 and player.state != PlayerController.State.AIR and sj.face != Vector3.ZERO)
 	var dj: Vector3 = player.global_position - sj.p0
 	check("Sideflip con el joystick a la derecha: gira y avanza hacia la derecha (de lado, cabeza delante)",
@@ -976,6 +976,10 @@ func t_wheel_twist() -> void:
 ## Sideflip pedido ya en el aire (SALTO y luego el botón SIDE FLIP, como se juega en el móvil):
 ## el cuerpo se pone de lado enseguida y el mortal avanza hacia delante, como un mortal adelante de
 ## lado, hacia donde se dirige al personaje (corriendo recto = recto; joystick a la derecha = derecha).
+func _head_bone(sk: Skeleton3D) -> int:
+	var b := sk.find_bone("head")
+	return b if b >= 0 else sk.find_bone("Head")
+
 func t_sideflip_air() -> void:
 	for cfg in [[Vector2(-1, 0), Vector3.FORWARD], [Vector2(1, 0), Vector3.FORWARD], [Vector2(-1, 0), Vector3.RIGHT]]:
 		await place(Vector3(-35, 0.1, 40), Vector3.FORWARD)
@@ -994,7 +998,7 @@ func t_sideflip_air() -> void:
 			if player.state == PlayerController.State.AIR and absf(player.tricks.total_roll) > 1.2 and sa.face == Vector3.ZERO:
 				var sk: Skeleton3D = game.rig.human.skeleton
 				sa.face = player.facing
-				sa.head = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("head")).origin - sk.global_transform * sk.get_bone_global_pose(sk.find_bone("pelvis")).origin, 240,
+				sa.head = sk.global_transform * sk.get_bone_global_pose(_head_bone(sk)).origin - sk.global_transform * sk.get_bone_global_pose(sk.find_bone("pelvis")).origin, 240,
 			func(): return sa.air_f >= 0 and _f > sa.air_f + 10 and player.state != PlayerController.State.AIR)
 		var dir: Vector3 = Vector3.FORWARD if wd == Vector3.FORWARD else (Vector3.FORWARD + Vector3.RIGHT).normalized()
 		var d: Vector3 = player.global_position - sa.p0
