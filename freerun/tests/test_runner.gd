@@ -6290,14 +6290,14 @@ func t_map_real_touch() -> void:
 
 ## Mapa: pestañas EXPLORAR / ENTRENAR / COMPETIR, filtros de la leyenda, zona del distrito y
 ## trazado del recorrido, todo con toques de dedo de verdad.
-func _map_btn(ms: MapScreen, id: String) -> Rect2:
+func _mm_btn(ms: MapScreen, id: String) -> Rect2:
 	for b in ms._btns:
 		if String(b[1]) == id:
 			return b[0]
 	return Rect2()
 
-func _map_tap(ms: MapScreen, id: String) -> bool:
-	var r := _map_btn(ms, id)
+func _mm_tap(ms: MapScreen, id: String) -> bool:
+	var r := _mm_btn(ms, id)
 	if r.size.x <= 0:
 		return false
 	_real_touch(r.get_center(), true)
@@ -6311,17 +6311,17 @@ func t_map_modes() -> void:
 	var ms: MapScreen = game.ui.map_screen
 	ms.set_zoom(1.0, ms.size * 0.5)
 	await run(func(i, f): pass, 2)
-	var ok_t := _map_tap(ms, "mode_train")
+	var ok_t := _mm_tap(ms, "mode_train")
 	await run(func(i, f): pass, 2)
 	var train := ms.mode == "train" and ms.spots_on() and not ms.courses_on()
-	var ok_f := _map_tap(ms, "f_rail")
+	var ok_f := _mm_tap(ms, "f_rail")
 	await run(func(i, f): pass, 2)
 	var rail_off := not ms.spot_on("rail") and ms.spot_on("bar")
-	_map_tap(ms, "f_rail")
+	_mm_tap(ms, "f_rail")
 	await run(func(i, f): pass, 2)
 	check("Mapa: ENTRENAR muestra los spots con el mapa entero y la leyenda filtra por tipo",
 		ok_t and train and ok_f and rail_off and ms.spot_on("rail"), "%s %s %s %s" % [ok_t, train, ok_f, rail_off])
-	_map_tap(ms, "mode_compete")
+	_mm_tap(ms, "mode_compete")
 	await run(func(i, f): pass, 2)
 	var route := {}
 	for e in ms.pois:
@@ -6330,7 +6330,7 @@ func t_map_modes() -> void:
 			break
 	check("Mapa: COMPETIR enseña los recorridos con su trazado (salida, puertas y meta) y oculta spots",
 		ms.mode == "compete" and ms.courses_on() and not ms.spots_on() and not route.is_empty(), "")
-	_map_tap(ms, "mode_explore")
+	_mm_tap(ms, "mode_explore")
 	await run(func(i, f): pass, 2)
 	ms.select("neon")
 	var n := ms.area_counts("neon")
