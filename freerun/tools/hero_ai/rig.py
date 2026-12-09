@@ -87,6 +87,85 @@ if face.sum() > 20:
     ca_.data.foreach_set("color", Cc.ravel())
     print("cheek fix", int(cheek.sum()), "skin", skin)
 
+# ---- brazos y costados: la proyección del dibujo deja en los brazos las líneas de contorno y
+# el hueco brazo-cuerpo (rayas y manchas negras) y en los costados de la camiseta el fondo blanco.
+# Brazo = lo que queda fuera del tronco en cada corte horizontal (con los brazos bajados hay hueco
+# entre brazo y cuerpo). En el brazo: piel limpia (salvo la muñequera, banda oscura en el antebrazo);
+# en los costados del tronco a la altura de la camiseta: lo blanco pasa a negro camiseta.
+Cc = np.zeros(len(dense.data.vertices) * 4, dtype=np.float32); ca_.data.foreach_get("color", Cc); Cc = Cc.reshape(-1, 4)
+lum = Cc[:, :3] @ np.array([0.3, 0.55, 0.15])
+pelx = bone_head("pelvis").x
+sh_z = min(bone_head("upperarm_l").z, bone_head("upperarm_r").z)
+hip_z = bone_head("pelvis").z
+armm = np.zeros(len(DVn), dtype=bool)
+BIN = 0.01
+# En cada corte horizontal (de abajo arriba) se buscan los tramos ocupados en x. Si hay 3 o más
+# (brazo, tronco o piernas, brazo), el primero y el último, si son estrechos, son los brazos.
+# Más arriba, donde el brazo ya toca el tronco (axila), se sigue el brazo por continuidad: su
+# mitad exterior (la que se ve) es brazo.
+last = {-1: None, 1: None}
+for z0 in np.arange(hip_z - 0.65, sh_z + 0.02, 0.015):
+    sl = (DVn[:, 2] >= z0) & (DVn[:, 2] < z0 + 0.015)
+    if sl.sum() < 10:
+        continue
+    idx = np.nonzero(sl)[0]
+    xs = DVn[idx, 0]
+    bins = np.floor((xs - pelx) / BIN).astype(int)
+    occ = sorted(set(bins.tolist()))
+    runs = []
+    for b_ in occ:
+        if runs and b_ - runs[-1][1] <= 2:
+            runs[-1][1] = b_
+        else:
+            runs.append([b_, b_])
+    for side, run in ((-1, runs[0]), (1, runs[-1])):
+        wid = (run[1] - run[0] + 1) * BIN
+        if len(runs) >= 3 and wid < 0.14:
+            m_ = (bins >= run[0]) & (bins <= run[1])
+            armm[idx[m_]] = True
+            last[side] = ((run[0] + run[1] + 1) * 0.5 * BIN + pelx, wid * 0.5)
+        elif last[side] is not None and z0 > hip_z:
+            c_, r_ = last[side]
+            m_ = side * (xs - c_) > -0.35 * r_
+            armm[idx[m_]] = True
+print("arm vertices", int(armm.sum()))
+if armm.any() and face.sum() > 20:
+    askin = skin * 0.97
+    for side in (-1, 1):
+        a_ = armm & (np.sign(DVn[:, 0] - pelx) == side)
+        if not a_.any():
+            continue
+        za, zb_ = DVn[a_, 2].min(), DVn[a_, 2].max()
+        L = zb_ - za
+        # muñequera: banda oscura entre el 12 % y el 35 % de la altura del brazo (antebrazo bajo)
+        band = a_ & (DVn[:, 2] > za + 0.12 * L) & (DVn[:, 2] < za + 0.35 * L)
+        dark_band = band & (lum < 0.1)
+        keep = np.zeros_like(a_)
+        if dark_band.sum() > 0.35 * max(1, band.sum()):
+            zz = DVn[dark_band, 2]; zlo, zhi = np.percentile(zz, 15), np.percentile(zz, 85)
+            if zhi - zlo < 0.09:
+                keep = a_ & (DVn[:, 2] > zlo) & (DVn[:, 2] < zhi)
+                Cc[keep, :3] = np.array([0.02, 0.02, 0.022])
+                print("wristband side", side, zlo, zhi)
+        fix = a_ & ~keep
+        Cc[fix, :3] = askin
+    shirt = (~armm) & (DVn[:, 2] > hip_z + 0.05) & (DVn[:, 2] < sh_z - 0.02)
+    sdark = shirt & (lum < 0.08)
+    if sdark.sum() > 50:
+        sc_ = np.median(Cc[sdark, :3], 0)
+        side_w = shirt & (np.abs(DVn[:, 0] - pelx) > 0.11) & (lum > 0.35) & (np.abs(Nn[:, 0]) > 0.35)
+        # costados bajo la axila: la camiseta de tirantes los cubre enteros (ahí la proyección
+        # mezclaba piel del brazo y contorno del dibujo)
+        side_w |= shirt & (DVn[:, 2] < sh_z - 0.12) & (np.abs(Nn[:, 0]) > 0.45) & (np.abs(DVn[:, 0] - pelx) > 0.08)
+        Cc[side_w, :3] = sc_
+        print("shirt side fix", int(side_w.sum()))
+    ca_.data.foreach_set("color", Cc.ravel())
+# máscara para que la proyección del dibujo no vuelva a pintar los brazos
+mk = dense.data.color_attributes.new("ArmMask", 'FLOAT_COLOR', 'POINT')
+M = np.zeros((len(DVn), 4), dtype=np.float32); M[:, 3] = 1.0; M[armm, :3] = 1.0
+mk.data.foreach_set("color", M.ravel())
+dense.data.color_attributes.active_color = ca_
+
 # ---- copia ligera con UV
 low = dense.copy(); low.data = dense.data.copy(); low.name = "Hero"
 bpy.context.scene.collection.objects.link(low)
@@ -99,8 +178,8 @@ for p in low.data.polygons:
 bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
 bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.003)
 bpy.ops.object.mode_set(mode='OBJECT')
-for a in list(low.data.color_attributes):
-    low.data.color_attributes.remove(a)
+for nm_ca in [a.name for a in low.data.color_attributes]:
+    low.data.color_attributes.remove(low.data.color_attributes[nm_ca])
 
 # ---- horneado: color por vértice de la densa -> textura de la ligera
 img = bpy.data.images.new("hero_tex", 4096, 4096)
@@ -182,8 +261,13 @@ if VIEWS:
                 m3 = nt.nodes.new("ShaderNodeMath"); m3.operation = 'MULTIPLY'; nt.links.new(m2.outputs[0], m3.inputs[0]); nt.links.new(inn.outputs[0], m3.inputs[1])
                 mxw = nt.nodes.new("ShaderNodeMath"); mxw.operation = 'MAXIMUM'; nt.links.new(mr.outputs[0], mxw.inputs[0]); nt.links.new(m3.outputs[0], mxw.inputs[1])
                 wsrc = mxw.outputs[0]
+        am = nt.nodes.new("ShaderNodeVertexColor"); am.layer_name = "ArmMask"
+        nm_ = nt.nodes.new("ShaderNodeMath"); nm_.operation = 'SUBTRACT'; nm_.inputs[0].default_value = 1.0
+        nt.links.new(am.outputs[0], nm_.inputs[1])
+        w0 = nt.nodes.new("ShaderNodeMath"); w0.operation = 'MULTIPLY'
+        nt.links.new(wsrc, w0.inputs[0]); nt.links.new(nm_.outputs[0], w0.inputs[1])
         wt = nt.nodes.new("ShaderNodeMath"); wt.operation = 'MULTIPLY'
-        nt.links.new(wsrc, wt.inputs[0]); nt.links.new(pw.outputs[0], wt.inputs[1])
+        nt.links.new(w0.outputs[0], wt.inputs[0]); nt.links.new(pw.outputs[0], wt.inputs[1])
         mx_ = nt.nodes.new("ShaderNodeMix"); mx_.data_type = 'RGBA'
         nt.links.new(wt.outputs[0], mx_.inputs[0]); nt.links.new(col_out, mx_.inputs[6]); nt.links.new(tx_.outputs[0], mx_.inputs[7])
         col_out = mx_.outputs[2]
