@@ -125,13 +125,33 @@ face_core = (ang < 55) & (z_ < -0.28) & (z_ > -0.72) & (co[:, 1] < -0.1)
 neck = (z_ < -0.7) | ((z_ < -0.5) & (ang > 55) & (ang < 140))
 skin = (z_ < lo) & (inner | face_core | neck) | ear
 # mechones finos y oscuros por delante de la piel (flequillo, patillas, mechones de la nuca)
-strand = thin & vox_major(dark, 0.02, 1) & (z_ > -0.72) & ~ear & (w_in < 0.7)
+# cualquier capa fina por encima de la boca es un mechón (también los que vienen pintados color
+# piel en el dibujo): fuera la nariz y las orejas, que también son finas
+nose = (np.abs(co[:, 0]) < 0.09) & (z_ < -0.27) & (z_ > -0.52) & (co[:, 1] < -0.55)
+# delante (flequillo) vale cualquier capa fina; a los lados y detrás sólo si queda por fuera de
+# la piel o el dibujo ya es oscuro (si no, la piel bajo el pelo se llenaba de manchas)
+strand = vox_major(thin, 0.015, 1) & (z_ > -0.6) & ~ear & ~nose
+strand &= (ang < 50) | (w_in < 0.35)
+strand_w = np.clip(mesh_smooth(strand.astype(float), 4) * 1.6, 0, 1)
+print("strand", strand.sum())
 skin &= ~strand
 # peso continuo de piel (0..1) para que el borde pelo/piel no haga escalones
-sk_w = np.where(face_core | neck | ear, 1.0, ramp(w_in, 0.3, 0.7) * (1 - t_hl))
+# por debajo del nacimiento del pelo todo es piel salvo los mechones finos que cuelgan por fuera
+# (los bultos de mandíbula y sienes quedaban "por fuera" del gajo y salían como manchas de pelo)
+thin_v = vox_major(thin, 0.015, 1)
+low_side = (ang >= 50) & (z_ < np.minimum(lo, -0.38))     # mandíbula, bajo la oreja y nuca
+base = ramp(w_in, 0.3, 0.7) * (1 - t_hl)
+solid = (1 - t_hl) * np.where(thin_v, ramp(w_in, 0.3, 0.7), 1.0)
+# sienes y patillas: la capa interior muy suavizada, para que el borde salga en una pieza y no a manchas
+temple = (ang >= 50) & (ang < 135) & ~low_side
+w_in2 = mesh_smooth(w_in, 80)
+base = np.where(temple, ramp(w_in2, 0.4, 0.6) * (1 - t_hl), base)
+sk_w = np.where(face_core | neck | ear, 1.0, np.where(low_side, solid, base))
 sk_w = np.maximum(sk_w, ear.astype(float))
 sk_w[strand] = 0.0
 sk_w = np.clip(mesh_smooth(sk_w, 30), 0, 1)
+# el suavizado no puede devolver piel a los mechones; los restos débiles de piel en el pelo fuera
+sk_w = ramp(sk_w, 0.25, 0.75) * (1 - strand_w)
 skin = sk_w > 0.02
 # ---- rasgos con el dibujo original: franja de ojos y cejas, y nariz y boca en el centro
 front = skin & (nr[:, 1] < -0.2) & (co[:, 1] < -0.2)
@@ -155,9 +175,9 @@ for cx in (-0.265, 0.22):
     w_brow = np.maximum(w_brow, (1 - ramp(db, 0.75, 1.0)) * along)
 # nariz y boca: sólo las líneas oscuras del dibujo (la sombra suave se queda en piel)
 w_mouth = ramp(z_, -0.64, -0.6) * (1 - ramp(z_, -0.36, -0.32)) * (1 - ramp(ax_, 0.12, 0.16))
-wf = np.where(front, w_eye, 0.0)
+wf = np.where(front, w_eye, 0.0) * (1 - strand_w)
 feat = wf > 0.0
-face_front = front & (z_ > -0.66) & (z_ < 0.05) & inner
+face_front = front & (z_ > -0.66) & (z_ < 0.05) & inner & (strand_w < 0.5)
 cheek = front & (z_ > -0.56) & (z_ < -0.42) & (ax_ > 0.18) & (ax_ < 0.34)
 print("feat", feat.sum(), "cheek", cheek.sum())
 
@@ -171,7 +191,8 @@ hb = np.array([0.060, 0.031, 0.022])    # castaño (lineal), el sombreado sale d
 print("hair base", hb, "skin base", sb)
 
 out = c.copy()
-r_h = np.clip(lum / max(hl, 1e-4), 0.7, 2.4)
+# luz del pelo: sólo variación suave (sin las manchas claras del dibujo)
+r_h = np.clip(mesh_smooth(np.minimum(lum, hl * 1.6), 12) / max(hl, 1e-4), 0.75, 1.35)
 out[hair] = hb * r_h[hair, None]
 r_s = np.clip(lum / max(sl, 1e-4), 0.88, 1.12)
 out[skin] = sb * r_s[skin, None]
@@ -188,7 +209,7 @@ hcol = hb * 0.8
 # rasgos: el dibujo original, pero lo que es "pelo" pintado dentro de la piel de la cara
 # (sombra de mechones) se aclara hacia la piel salvo ojos y cejas (oscuros y muy contrastados)
 out[feat] = out[feat] * (1 - wf[feat, None]) + c[feat] * wf[feat, None]
-wb = np.where(front, w_brow, 0.0)
+wb = np.where(front, w_brow, 0.0) * (1 - strand_w)
 bm = wb > 0
 out[bm] = out[bm] * (1 - wb[bm, None]) + np.array([0.022, 0.012, 0.009]) * wb[bm, None]
 ml = front & (w_mouth > 0) & (lum < sl * 0.45)
