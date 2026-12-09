@@ -3333,9 +3333,29 @@ func _rail_hop_tick(dt: float) -> void:
 ## De pie sobre la barandilla: se anda a lo largo (joystick), SALTO salta desde ella y pasado un
 ## extremo se cae. Devuelve false para que el suelo normal procese el salto.
 func _rail_tick(dt: float) -> bool:
-	if jump_buffer > 0.0 or vault_buffer > 0.0:
+	if vault_buffer > 0.0:
 		rail = {}
 		return false
+	if jump_buffer > 0.0:
+		# Salto desde la valla: hacia donde se empuja o, sin joystick, hacia delante de la cámara
+		# (bajando al otro lado); nunca en vertical, que volvería a caer encima.
+		var jd := wish_dir()
+		jd.y = 0.0
+		if jd.length() < 0.2:
+			jd = Vector3(-sin(camera_yaw), 0.0, -cos(camera_yaw))
+		jd = jd.normalized()
+		var ax3: Vector3 = rail.axis
+		var side := jd - ax3 * jd.dot(ax3)
+		if side.length() < 0.35:            # empujando a lo largo de la valla: sale un poco de lado
+			side = ax3.cross(Vector3.UP) * (1.0 if ax3.cross(Vector3.UP).dot(Vector3(-sin(camera_yaw), 0.0, -cos(camera_yaw))) >= 0.0 else -1.0)
+			jd = (jd * 0.7 + side.normalized() * 0.7).normalized()
+		rail = {}
+		jump_buffer = 0.0
+		velocity = jd * 3.2 + Vector3.UP * t.jump_velocity * 0.85
+		facing = jd
+		_enter_air("jump")
+		_emit_move("Rail Hop")
+		return true
 	var a: Vector3 = rail.a
 	var axis: Vector3 = rail.axis
 	var s := (global_position - a).dot(axis)
@@ -3370,8 +3390,10 @@ func _try_bar_jump() -> bool:
 	dirs.append(ObstacleSensor.flat(facing).normalized())
 	var pos := global_position
 	for dir in dirs:
-		for d: float in [0.25, 0.45, 0.65, 0.85, 1.05, 1.25, 1.5]:
+		var d := 0.2
+		while d <= 1.6:                      # cada 4 cm: una barra de 5 cm no se escapa
 			var c := pos + dir * d
+			d += 0.04
 			var top := sensor.ray(c + Vector3.UP * 3.4, c + Vector3.UP * 1.9)
 			if top.is_empty() or (top.normal as Vector3).y < 0.7:
 				continue

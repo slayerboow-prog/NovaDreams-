@@ -27,10 +27,11 @@ func probe_vault(feet: Vector3, dir: Vector3, speed: float, max_h: float, min_h:
 	var from := feet + Vector3.UP * 0.4
 	var hit := ray(from, from + dir * look)
 	# Barras sueltas (hueco por debajo): se buscan también más arriba, hasta la altura máxima
-	for hy in [0.6, 0.75, 0.88, 1.0, 1.12, 1.25]:
-		if not hit.is_empty() or hy > max_h:
-			break
+	# (cada 4 cm: una valla de 6 cm no se escapa entre dos rayos)
+	var hy := 0.56
+	while hit.is_empty() and hy <= minf(max_h, 1.32):
 		from = feet + Vector3.UP * hy
+		hy += 0.04
 		hit = ray(from, from + dir * look)
 	if hit.is_empty():
 		return {}
