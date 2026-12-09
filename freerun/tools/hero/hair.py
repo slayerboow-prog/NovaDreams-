@@ -68,14 +68,14 @@ def build_hair():
         if not has_hair(d, margin=0.12) or d.z< -0.45: continue
         root=surf(d,1.02); n=normal_at(d)
         top=max(0,d.z)
-        L=0.050+0.028*top+random.uniform(-0.004,0.022)   # pelo con volumen, mechones desiguales
+        L=0.042+0.022*top+random.uniform(-0.004,0.016)   # pelo con volumen, mechones desiguales
         flow=(BACK*0.8+UP*(0.5 if d.z>0.1 else -0.9)+Vector((d.x*0.6,0,0))); flow=(flow-n*flow.dot(n)).normalized()
-        dirv=(flow*0.70+n*(0.55+0.15*top))
+        dirv=(flow*0.85+n*(0.36+0.12*top))
         dirv+=Vector((random.uniform(-0.32,0.32),random.uniform(-0.25,0.25),random.uniform(-0.05,0.25)))   # despeinado
         dirv.normalize()
         tip=root+dirv*L
-        ctrl=root+n*0.018+flow*L*0.5
-        w=0.030+0.008*top+random.uniform(-0.004,0.004); strand(bm,root-n*0.016,ctrl,tip,w,w*0.5,n)
+        ctrl=root+n*0.030+flow*L*0.5
+        w=0.040+0.008*top+random.uniform(-0.005,0.005); strand(bm,root-n*0.016,ctrl,tip,w,w*0.38,n)   # mechón ancho y plano
     # flequillo: picos que caen sobre la frente
     for k in range(9):
         x=-0.62+k*(1.24/8)+random.uniform(-0.04,0.04)

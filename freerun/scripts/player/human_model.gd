@@ -99,6 +99,7 @@ func _tune_materials(mi: MeshInstance3D) -> void:
 			m.albedo_color = TOON_SKIN if nm.begins_with("body") else Color(1, 1, 1)
 			m.metallic_specular = 0.15
 		elif nm == "hair":
+			m.albedo_color = Color(0.30, 0.16, 0.08)   # castaño oscuro como la referencia
 			m.roughness = 0.45
 			m.metallic_specular = 0.5
 		elif nm.contains("shoe_white"):

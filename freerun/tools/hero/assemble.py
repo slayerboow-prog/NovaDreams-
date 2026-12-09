@@ -25,14 +25,16 @@ def mat(name, col, rough=0.7, tex=None):
         m.node_tree.links.new(t.outputs[0],b.inputs["Base Color"])
     return m
 
-def from_region(src, name, keep, offset):
+def from_region(src, name, keep, offset, inner=1.0):
     """copia de las caras de src cuyos 3 vértices cumplen keep(p), empujada offset(p) por la normal"""
     bm=bmesh.new(); bm.from_mesh(src.data); bm.normal_update()
     dele=[f for f in bm.faces if not all(keep(v.co) for v in f.verts)]
     bmesh.ops.delete(bm,geom=dele,context='FACES')
     loose=[v for v in bm.verts if not v.link_faces]; bmesh.ops.delete(bm,geom=loose,context='VERTS')
     bm.normal_update()
-    for v in bm.verts: v.co=v.co+v.normal*offset(v.co)
+    for v in bm.verts:
+        k=inner if (v.normal.x*v.co.x<0 and v.co.z<0.80) else 1.0   # entrepierna: no juntar las perneras
+        v.co=v.co+v.normal*offset(v.co)*k
     me=bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
     ob=bpy.data.objects.new(name,me); bpy.context.scene.collection.objects.link(ob)
     for p in me.polygons: p.use_smooth=True
@@ -110,7 +112,7 @@ def build():
     top.data.materials.append(mat("suit_top",(1,1,1),0.8,SP+"/top.png"))
     # pantalón cargo holgado: más ancho hacia el tobillo
     def pants_keep(p): return 0.10<p.z<1.01 and abs(p.x)<0.24
-    pants=from_region(dense,"Pants",pants_keep,lambda p:0.022+0.05*max(0,min(1,(0.8-p.z)/0.6))**1.1)
+    pants=from_region(dense,"Pants",pants_keep,lambda p:0.020+0.045*max(0,min(1,(0.8-p.z)/0.6))**1.1, inner=0.3)
     smooth_border(pants); snap_hem(pants,0.2,0.075); snap_hem(pants,2.0,1.0) if False else None
     # franja blanca lateral: textura con proyección de lado (u = fondo y, v = altura)
     me=pants.data; uvl=me.uv_layers.new(name="UVMap")
@@ -135,7 +137,7 @@ def build():
     # proporción anime suave: cabeza ~10 % mayor (desde la base del cuello) y algo más baja
     piv=Vector((0,0.0,1.555))
     for ob in (head,hair):
-        for v in ob.data.vertices: v.co=piv+(v.co-piv)*1.04+Vector((0,0,-0.008))
+        for v in ob.data.vertices: v.co=piv+(v.co-piv)*1.04+Vector((0,0,-0.03))
     # zapatillas: puntera redondeada blanca y suela negra
     shoes=[]
     for s in (1,-1):
