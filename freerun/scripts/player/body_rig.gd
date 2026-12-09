@@ -706,8 +706,11 @@ func _process(dt: float) -> void:
 		_force_blend = maxf(_force_blend, 38.0)
 	var source := "%d|%s|%s" % [st, mocap_active, last_kind if st == PlayerController.State.SKILL else ""]
 	if not _dry:
-		if source != _prev_source and _prev_source != "":
+		# En los vaults las manos tienen que llegar ya colocadas al apoyo: sin rampa
+		if source != _prev_source and _prev_source != "" and st != PlayerController.State.VAULT:
 			_source_switch_t = SOURCE_SWITCH_TIME
+		elif st == PlayerController.State.VAULT:
+			_source_switch_t = 0.0
 		_prev_source = source
 	if _force_blend > 0.0:
 		blend_speed = _force_blend          # captura real: se sigue casi al instante
