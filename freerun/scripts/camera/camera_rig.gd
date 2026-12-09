@@ -264,8 +264,8 @@ func _process(dt: float) -> void:
 	var len_want := ((PRO_LEN + 0.45 * speed_t) if Settings.camera_mode == PRO else (BASE_LEN + 0.3 * speed_t)) * Settings.camera_distance
 	if not on_bar:
 		len_want *= lerpf(1.0, float(cp.len), cf)   # sprint: más cerca · salto y mortal: más lejos
-	if on_bar:
-		len_want = maxf(len_want, BAR_LEN)
+	if on_bar or (st == S.VAULT and String(player.vault.get("kind", "")) == "Bar Swing"):
+		len_want = maxf(len_want, BAR_LEN)        # (Bar Swing: el cuerpo gira bajo la barra, más lejos)
 	if in_air and player.global_position.y - player.takeoff_y < -2.5:
 		len_want += 0.4                              # caída grande: algo más de campo para el suelo
 	var dr := _damp_f(_len, len_want, _len_vel, 0.5, dt)

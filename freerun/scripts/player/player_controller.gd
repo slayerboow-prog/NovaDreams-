@@ -624,7 +624,9 @@ func _state_ground(dt: float) -> void:
 	elif stun <= 0.0:
 		# VAULT: supera el obstáculo con la técnica viable (variante = dirección del joystick derecho);
 		# si es una pared alta, trepa. AGARRAR junto a una pared: escalada.
-		if vault_buffer > 0.0 and (_try_vault() or _try_wall_climb()):
+		# VAULT junto a una barra alta corriendo: pasa por debajo (Bar Swing, movimiento automático).
+		# SALTO en cambio se cuelga de ella para balancearse a mano.
+		if vault_buffer > 0.0 and (_try_vault() or _try_bar_swing() or _try_wall_climb()):
 			vault_buffer = 0.0
 			ground_wait = 0.0
 			return
@@ -647,10 +649,10 @@ func _state_ground(dt: float) -> void:
 				return                         # SALTO junto a una valla fina: arriba de ella (VAULT la pasa)
 			if not flip_over_q and _try_vault():
 				return                         # con un mortal pedido salta el obstáculo con el mortal
-			if _try_bar_swing():
-				return
 			if _try_bar_jump():
-				return                         # barra alta al lado: salta hacia ella y se cuelga
+				return                         # barra alta delante: salta hacia ella y se cuelga (balanceo a mano)
+			if _try_bar_swing():
+				return                         # barra baja (no da para colgarse estirado): pasa por debajo
 			if _try_wall_climb():
 				return
 			if cork_buffer > 0.0 and not chain.active() and t.jump_load_time > 0.0 and not (chutada_q and spd > 3.0):
@@ -3118,7 +3120,11 @@ func _try_bar_catch() -> bool:
 	var hv := horizontal_velocity()
 	var fwd := hv.normalized() if hv.length() > 0.5 else facing
 	var pos := global_position
-	for d: float in [0.0, 0.2, -0.2, 0.4, 0.6]:
+	# Cada 4 cm (corriendo avanza 10 cm por fotograma: con pasos de 20 cm una barra fina se escapaba)
+	var dd := -0.2
+	while dd <= 0.6:
+		var d := dd
+		dd += 0.04
 		var c := pos + fwd * d
 		var top := sensor.ray(c + Vector3.UP * 2.6, c + Vector3.UP * 1.75)
 		if top.is_empty() or (top.normal as Vector3).y < 0.7:
@@ -3391,7 +3397,8 @@ func _try_bar_jump() -> bool:
 	var pos := global_position
 	for dir in dirs:
 		var d := 0.2
-		while d <= 1.6:                      # cada 4 cm: una barra de 5 cm no se escapa
+		var d_max := 2.6 if speed() > 2.0 else 1.6   # corriendo, la barra puede estar más lejos
+		while d <= d_max:                    # cada 4 cm: una barra de 5 cm no se escapa
 			var c := pos + dir * d
 			d += 0.04
 			var top := sensor.ray(c + Vector3.UP * 3.4, c + Vector3.UP * 1.9)
@@ -3405,10 +3412,16 @@ func _try_bar_jump() -> bool:
 				continue
 			# Llega con los pies a la altura de colgarse, en lo alto del salto
 			var dy := top_y - HANG_REACH + 0.1 - pos.y
-			var vy := sqrt(2.0 * t.gravity * maxf(dy, 0.05)) + 0.6
+			# Velocidad horizontal: la que lleva (parado, un paso suave); llega a la barra en tt con
+			# las manos a su altura, ya casi sin subir (si no, corriendo pasaba de largo)
 			var g := t.gravity
-			var tt := (vy - sqrt(maxf(vy * vy - 2.0 * g * dy, 0.0))) / g      # subiendo, casi en lo alto
-			tt = maxf(tt, 0.18)
+			var vy := sqrt(2.0 * g * maxf(dy, 0.05)) + 0.6
+			var tt := maxf((vy - sqrt(maxf(vy * vy - 2.0 * g * dy, 0.0))) / g, 0.18)
+			if speed() > 2.5:
+				# Corriendo: conserva su velocidad (hasta 6 m/s) y llega con las manos a la barra ya
+				# casi sin subir; con el cálculo de parado salía disparado y pasaba de largo
+				tt = maxf(d / clampf(speed(), 2.5, 6.0), 0.3)
+				vy = minf(maxf(dy, 0.05) / tt + 0.5 * g * tt + 0.15, t.max_jump_velocity() * 1.15)
 			velocity = dir * (d / tt) + Vector3.UP * vy
 			facing = dir
 			_enter_air("stand")

@@ -5025,6 +5025,16 @@ func t_rail_and_bar_side() -> void:
 		await run(func(i, f): i.jump_pressed = f == 1, 4)
 		check("Barra: SALTO suelta al momento", player.state != PlayerController.State.HANG, str(player.state))
 		await run(func(i, f): pass, 90, func(): return player.state == PlayerController.State.GROUND)
+	# 3) Corriendo hacia la barra alta y SALTO: se cuelga (no pasa por debajo solo)
+	await place(Vector3(-35, 0.1, 41.0), Vector3.FORWARD)
+	moves.clear()
+	await run(func(i, f):
+		i.move = Vector2(0, 1) if player.state == PlayerController.State.GROUND else Vector2.ZERO
+		i.jump_pressed = player.global_position.z < 36.2 and player.state == PlayerController.State.GROUND
+		i.jump_held = i.jump_pressed, 150, func(): return player.state == PlayerController.State.HANG)
+	check("Barra: corriendo hacia ella, SALTO se cuelga (%s)" % str(moves), player.state == PlayerController.State.HANG and not ("Bar Swing" in moves), str(player.state))
+	await run(func(i, f): i.jump_pressed = f == 1, 4)
+	await run(func(i, f): pass, 90, func(): return player.state == PlayerController.State.GROUND)
 	for b in made:
 		b.queue_free()
 	await get_tree().physics_frame
@@ -6150,7 +6160,7 @@ func t_parkour_auto() -> void:
 		["caja 1 × 2 m", gc + Vector3(-12, 0.1, -3.0), Vector3.FORWARD, false, 3.3, "Double Kong"],
 		["valla en el borde de una plataforma", gc + Vector3(4, 1.7, -1.5), Vector3.FORWARD, false, 3.6, "Turn Vault"],
 		["muro 1,3 m para subir", Vector3(28.5, 0.1, -46.3), Vector3.FORWARD, false, 2.9, "Kong Up"],
-		["barra alta 1,9 m", gc + Vector3(16, 0.1, 3.0), Vector3.BACK, false, 5.0, "Bar Swing"],
+		["barra a 1,9 m (baja para colgarse: pasa por debajo)", gc + Vector3(16, 0.1, 3.0), Vector3.BACK, false, 5.0, "Bar Swing"],
 	]
 	for cs in cases:
 		await place(cs[1], cs[2])
