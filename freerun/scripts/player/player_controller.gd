@@ -3421,10 +3421,10 @@ func _bar_release(piv: Vector3, fwd: Vector3, phi: float, om: float, flip_d: Vec
 	var v_sw := sqrt(om * om * BAR_LC * BAR_LC + 2.0 * 9.8 * BAR_LC * (1.0 - cos(phi)))
 	var good := om > 0.3 and phi > 0.2                 # suelta subiendo hacia delante: más lejos
 	var vf := clampf(1.4 + 0.35 * v_sw, 1.6, 4.6) * (1.12 if good else 1.0)
-	var vy := 3.7 + 0.12 * v_sw
+	var vy := 2.7 + 0.1 * v_sw                       # soltarse sin subir de más
 	var flip := flip_d != Vector2.ZERO
 	if flip:
-		vy = 5.3 + 0.15 * v_sw                         # altura para que dé la vuelta entera
+		vy = 4.4 + 0.12 * v_sw                         # lo justo para que dé la vuelta entera
 		vf = clampf(1.8 + 0.4 * v_sw, 1.8, 5.0)
 		if flip_d.y < -0.5 and om < -0.5:
 			vf = -clampf(1.5 + 0.3 * v_sw, 1.5, 3.5)   # mortal atrás con el balanceo hacia atrás: viaja atrás
