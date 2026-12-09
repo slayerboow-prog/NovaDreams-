@@ -13,9 +13,9 @@ def shape(p):
     if z<0:
         t=(-z)
         # mandíbula: se estrecha hacia la barbilla, la barbilla avanza un poco
-        x*=1-0.42*smooth(t**1.6)
+        x*=1-0.30*smooth(t**2.6)        # mandíbula cuadrada y barbilla ancha (como la referencia)
         if y>0: y*=1-0.55*smooth(t*1.1)       # nuca recogida hacia el cuello
-        else:   y*=1-0.18*smooth(t)
+        else:   y*=1-0.10*smooth(t)
     else:
         x*=1.0+0.03*z-0.06*z*z
     # cara algo plana por delante

@@ -97,12 +97,12 @@ def build():
     dense=BD.build_body(3); dense.name='Dense'
     # camiseta de tirantes: tronco con sisas amplias y escote redondo
     def top_keep(p):
-        if p.z<0.93 or p.z>1.475: return False
+        if p.z<0.93 or p.z>1.53: return False
         ax=abs(p.x)
-        if ax>0.215: return False
-        if ((ax-0.228)/0.098)**2+((p.z-1.46)/0.18)**2<1: return False             # sisa amplia (deja el tirante)
-        if p.y<0.02 and (ax/0.072)**2+((p.z-1.49)/0.085)**2<1: return False        # escote redondo delante
-        if p.y>=0.02 and (ax/0.07)**2+((p.z-1.49)/0.05)**2<1: return False        # escote detrás
+        if ax>0.235: return False
+        if ((ax-0.250)/0.075)**2+((p.z-1.40)/0.16)**2<1: return False             # sisa de camiseta sin mangas
+        if p.y<0.02 and (ax/0.062)**2+((p.z-1.50)/0.05)**2<1: return False        # cuello redondo delante
+        if p.y>=0.02 and (ax/0.062)**2+((p.z-1.51)/0.04)**2<1: return False        # cuello detrás
         return True
     top=from_region(dense,"Top",top_keep,lambda p:0.009+0.012*max(0,(1.08-p.z)/0.15))
     smooth_border(top,6); snap_hem(top,1.0,0.945)
@@ -110,7 +110,7 @@ def build():
     top.data.materials.append(mat("suit_top",(1,1,1),0.8,SP+"/top.png"))
     # pantalón cargo holgado: más ancho hacia el tobillo
     def pants_keep(p): return 0.10<p.z<1.01 and abs(p.x)<0.24
-    pants=from_region(dense,"Pants",pants_keep,lambda p:0.014+0.03*max(0,min(1,(0.7-p.z)/0.55))**1.3)
+    pants=from_region(dense,"Pants",pants_keep,lambda p:0.022+0.05*max(0,min(1,(0.8-p.z)/0.6))**1.1)
     smooth_border(pants); snap_hem(pants,0.2,0.075); snap_hem(pants,2.0,1.0) if False else None
     # franja blanca lateral: textura con proyección de lado (u = fondo y, v = altura)
     me=pants.data; uvl=me.uv_layers.new(name="UVMap")
@@ -132,10 +132,10 @@ def build():
     body.data.validate()
     body.data.materials.append(mat("body_skin",(0.86,0.58,0.42),0.7))
     head=HM.build_head(); hair=HR.build_hair()
-    # proporción anime: cabeza ~22 % mayor (desde la base del cuello)
+    # proporción anime suave: cabeza ~10 % mayor (desde la base del cuello) y algo más baja
     piv=Vector((0,0.0,1.555))
     for ob in (head,hair):
-        for v in ob.data.vertices: v.co=piv+(v.co-piv)*1.22
+        for v in ob.data.vertices: v.co=piv+(v.co-piv)*1.04+Vector((0,0,-0.008))
     # zapatillas: puntera redondeada blanca y suela negra
     shoes=[]
     for s in (1,-1):

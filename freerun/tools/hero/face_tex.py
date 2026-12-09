@@ -19,7 +19,7 @@ def make(out):
     for s in (1,-1):
         # ojo: forma anime (párpado superior grueso y recto-curvo, inferior fino)
         cx=U(0.40*s); cy=V(-0.17)
-        w=98; h=112
+        w=92; h=90
         # blanco del ojo
         d.polygon([(cx-w*s*1.0,cy-h*0.15),(cx-w*s*0.4,cy-h*0.55),(cx+w*s*0.5,cy-h*0.55),(cx+w*s*1.0,cy-h*0.05),(cx+w*s*0.75,cy+h*0.45),(cx-w*s*0.6,cy+h*0.5)],fill=(250,248,245,255))
         # iris marrón con degradado y pupila

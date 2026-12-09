@@ -54,13 +54,13 @@ def build_hair():
     for v in cap.verts:
         d=v.co.copy()
         if not has_hair(d, margin=0.0): kill.append(v)
-        v.co=surf(d,1.075)
+        v.co=surf(d,1.10)
     bmesh.ops.delete(cap,geom=kill,context='VERTS')
     me_cap=bpy.data.meshes.new("cap"); cap.to_mesh(me_cap); cap.free()
     bm.from_mesh(me_cap)
     UP=Vector((0,0,1)); BACK=Vector((0,1,0)); FRONT=Vector((0,-1,0))
     # mechones de arriba, laterales y nuca (esfera de Fibonacci)
-    N=46; ga=math.pi*(3-math.sqrt(5))
+    N=84; ga=math.pi*(3-math.sqrt(5))
     for i in range(N):
         z=1-(i+0.5)/N*2
         r=math.sqrt(max(0,1-z*z)); th=ga*i
@@ -68,21 +68,21 @@ def build_hair():
         if not has_hair(d, margin=0.12) or d.z< -0.45: continue
         root=surf(d,1.02); n=normal_at(d)
         top=max(0,d.z)
-        L=0.048+0.03*top+random.uniform(-0.006,0.012)
+        L=0.050+0.028*top+random.uniform(-0.004,0.022)   # pelo con volumen, mechones desiguales
         flow=(BACK*0.8+UP*(0.5 if d.z>0.1 else -0.9)+Vector((d.x*0.6,0,0))); flow=(flow-n*flow.dot(n)).normalized()
-        dirv=(flow*0.78+n*(0.42+0.15*top))
-        dirv+=Vector((random.uniform(-0.15,0.15),random.uniform(-0.15,0.15),random.uniform(-0.05,0.15)))
+        dirv=(flow*0.70+n*(0.55+0.15*top))
+        dirv+=Vector((random.uniform(-0.32,0.32),random.uniform(-0.25,0.25),random.uniform(-0.05,0.25)))   # despeinado
         dirv.normalize()
         tip=root+dirv*L
         ctrl=root+n*0.018+flow*L*0.5
-        w=0.036+0.01*top; strand(bm,root-n*0.016,ctrl,tip,w,w*0.42,n)
+        w=0.030+0.008*top+random.uniform(-0.004,0.004); strand(bm,root-n*0.016,ctrl,tip,w,w*0.5,n)
     # flequillo: picos que caen sobre la frente
-    for k in range(7):
-        x=-0.6+k*(1.2/6)+random.uniform(-0.04,0.04)
+    for k in range(9):
+        x=-0.62+k*(1.24/8)+random.uniform(-0.04,0.04)
         d=Vector((x,-0.80,0.48)).normalized()
         root=surf(d,1.04); n=normal_at(d)
-        L=0.055+random.uniform(0,0.018)-0.02*abs(x)
-        dirv=(Vector((0,0,-1))*0.85+FRONT*0.25+Vector((x*0.35,0,0))).normalized()
+        L=0.065+random.uniform(0,0.025)-0.02*abs(x)
+        dirv=(Vector((0,0,-1))*0.80+FRONT*0.30+Vector((x*0.5+random.uniform(-0.2,0.2),0,0))).normalized()
         tip=root+dirv*L+n*0.012
         ctrl=root+n*0.035+dirv*L*0.3
         strand(bm,root-n*0.01,ctrl,tip,0.026,0.011,n)
@@ -95,7 +95,7 @@ def build_hair():
     ob=bpy.data.objects.new("Hair",me); bpy.context.scene.collection.objects.link(ob)
     for p in me.polygons: p.use_smooth=True
     mat=bpy.data.materials.new("hair"); mat.use_nodes=True
-    b=mat.node_tree.nodes["Principled BSDF"]; b.inputs["Base Color"].default_value=(0.16,0.075,0.035,1); b.inputs["Roughness"].default_value=0.55
+    b=mat.node_tree.nodes["Principled BSDF"]; b.inputs["Base Color"].default_value=(0.20,0.10,0.045,1); b.inputs["Roughness"].default_value=0.55
     me.materials.append(mat)
     return ob
 def has_hair(d, margin=0.0):
