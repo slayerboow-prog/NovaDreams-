@@ -2080,7 +2080,7 @@ func t_cork_piru() -> void:
 			if ck.pitch_at_twist < 0.0 and tw > 0.05:
 				ck.pitch_at_twist = rad_to_deg(pg)
 			if tw > deg_to_rad(90.0) and tw < deg_to_rad(270.0):
-				ck.wrap = maxf(ck.wrap, rig.wrap_w)
+				ck.wrap = maxf(ck.wrap, rig._wrap_s)
 				ck.legs_gap = minf(ck.legs_gap, absf((rig.pose.hip_l as Vector3).x - (rig.pose.hip_r as Vector3).x))
 				ck["knee"] = absf((rig.pose.knee_l as Vector3).x)
 			if tr.all_settled() and (rig.pose.hip_l as Vector3).x > (rig.pose.hip_r as Vector3).x + 0.2:
@@ -2876,7 +2876,7 @@ func t_tuck_grab() -> void:
 			i.stick_twist = true
 			i.jump_pressed = f == 0; i.flick = c[1] if f == 0 else Vector2.ZERO
 			i.tuck = f < 40; i.jump_held = i.tuck
-			if player.state == PlayerController.State.AIR and rig.grab_w > 0.95:
+			if player.state == PlayerController.State.AIR and rig._grab_s > 0.95:
 				var d := maxf(rig.limb_end("hl").distance_to(rig.shin_grip("l")), rig.limb_end("hr").distance_to(rig.shin_grip("r")))
 				r.best = minf(r.best, d)
 				if d < 0.05: r.frames += 1, 160,
@@ -2895,7 +2895,7 @@ func t_twist_wrap() -> void:
 		i.jump_pressed = f == 0; i.flick = Vector2(0, -1) if f == 0 else Vector2.ZERO
 		i.tuck = f < 12; i.jump_held = i.tuck
 		i.twist = 1.0 if f >= 10 and f < 36 else 0.0
-		if player.state == PlayerController.State.AIR and rig.wrap_w > 0.95:
+		if player.state == PlayerController.State.AIR and rig._wrap_s > 0.95:
 			var d := maxf(rig.limb_end("hl").distance_to(rig.chest_grip("l")), rig.limb_end("hr").distance_to(rig.chest_grip("r")))
 			r.best = minf(r.best, d)
 			if d < 0.05: r.frames += 1, 160,

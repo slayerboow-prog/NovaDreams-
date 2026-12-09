@@ -25,6 +25,9 @@ var _yaw := 0.0
 var _serial := -1
 var _prev_spd := 0.0
 var grab_w := 0.0                 # agrupado: cuánto se agarran las manos a las espinillas (IK)
+const GRAB_RATE := 5.0
+var _grab_s := 0.0
+var _wrap_s := 0.0
 var wrap_w := 0.0                 # tirabuzón: brazos cruzados pegados al pecho (IK)
 const GRAB_KINDS := ["back", "front", "side", "gainer", "chutada"]
 var _accel := 0.0                 # aceleración suavizada (inclinación al arrancar/frenar)
@@ -790,10 +793,15 @@ func _process(dt: float) -> void:
 		for k in ik2.keys():
 			contact_w[k] = float(ik2[k])
 		_solve_contacts({}, 0.0, ik2, _last_targets)
-	if st == PlayerController.State.AIR and grab_w > 0.01:
-		_grab_shins(grab_w)
-	if st == PlayerController.State.AIR and wrap_w > 0.01:
-		_wrap_chest(wrap_w)
+	# Las manos van a las espinillas (y al pecho) en ~0,2 s, no de golpe al cerrar el agrupado
+	if not _dry:
+		var air := st == PlayerController.State.AIR
+		_grab_s = move_toward(_grab_s, grab_w if air else 0.0, dt * GRAB_RATE)
+		_wrap_s = move_toward(_wrap_s, wrap_w if air else 0.0, dt * GRAB_RATE)
+	if st == PlayerController.State.AIR and _grab_s > 0.01:
+		_grab_shins(_grab_s)
+	if st == PlayerController.State.AIR and _wrap_s > 0.01:
+		_wrap_chest(_wrap_s)
 	if _dry:
 		return
 	if skin_body:
