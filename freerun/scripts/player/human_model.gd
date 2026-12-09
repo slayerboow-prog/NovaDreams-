@@ -1,10 +1,11 @@
 class_name HumanModel
 extends Node3D
-## Atleta realista (malla esculpida, piel, pelo, ropa y texturas CC0 de MakeHuman, montado con
-## MPFB en Blender: assets/characters/athlete.glb). Sus huesos siguen a las articulaciones del
-## BodyRig, así que usa exactamente las mismas animaciones, IK y físicas que el cuerpo procedural.
+## Protagonista anime propio (tools/hero/: cuerpo, cabeza con cara pintada, pelo en mechones, tirantes
+## con la P, cargo y zapatillas, montado sobre el esqueleto del maniquí UAL de Quaternius, CC0:
+## assets/characters/hero.glb). Sus huesos siguen a las articulaciones del BodyRig, así que usa
+## exactamente las mismas animaciones, IK y físicas que el cuerpo procedural.
 
-const MODEL := "res://assets/characters/athlete.glb"
+const MODEL := "res://assets/characters/hero.glb"
 ## Mapas de la piel (tools/athlete/aaa_textures.py): poros y microrelieve, y brillo de la piel
 const SKIN_NORMAL := "res://assets/characters/athlete_skin_normal.jpg"
 const SKIN_ROUGH := "res://assets/characters/athlete_skin_rough.jpg"
@@ -12,7 +13,7 @@ const SKIN_ROUGH := "res://assets/characters/athlete_skin_rough.jpg"
 const CHAR_LAYER := 1 << 9
 ## articulación del BodyRig -> huesos del modelo que la siguen (el resto conserva su pose de reposo)
 const MAP := {
-	"pelvis": ["pelvis"], "spine": ["spine_01", "spine_02", "spine_03"], "neck": ["neck_01", "head"],
+	"pelvis": ["pelvis"], "spine": ["spine_01", "spine_02", "spine_03"], "neck": ["neck_01", "Head"],
 	"shoulder_l": ["upperarm_l"], "elbow_l": ["lowerarm_l"], "shoulder_r": ["upperarm_r"], "elbow_r": ["lowerarm_r"],
 	"hip_l": ["thigh_l"], "knee_l": ["calf_l"], "hip_r": ["thigh_r"], "knee_r": ["calf_r"],
 }
@@ -58,7 +59,6 @@ func build(joints: Dictionary) -> bool:
 		(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		(mi as MeshInstance3D).layers |= CHAR_LAYER
 		_tune_materials(mi as MeshInstance3D)
-	_add_wristband("hand_l")
 	if rig_enabled:
 		_build_light_rig()
 	# Calibración en reposo: base del hueso = base de la articulación * C
@@ -90,62 +90,22 @@ func _tune_materials(mi: MeshInstance3D) -> void:
 			continue
 		var m := src.duplicate() as StandardMaterial3D
 		var nm := String(src.resource_name).to_lower()
-		if nm.ends_with("body"):
-			# Piel pintada (estilo cartoon, tools/athlete/v3_style.py): suave, brillo amplio y uniforme,
-			# relieve solo de los volúmenes grandes y un borde cálido a contraluz
-			m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-			m.roughness = 0.62
-			m.metallic_specular = 0.35
-			m.roughness_texture = null
-			if ResourceLoader.exists(SKIN_NORMAL):
-				m.normal_enabled = true
-				m.normal_texture = load(SKIN_NORMAL)
-				m.normal_scale = 0.3
-			m.rim_enabled = true
-			m.rim = 0.3
-			m.rim_tint = 0.75
-		elif nm.contains("suit") or nm.contains("cargo"):
-			m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-			# Camiseta azul con paneles naranjas y pantalón cargo carbón (v3): pliegues grandes y un
-			# brillo suave en los bordes; paneles, ribetes y logo P ya van en la textura
-			m.roughness = 0.8
-			m.metallic_specular = 0.3
-			m.albedo_color = Color(1.0, 1.0, 1.0)
-			if m.normal_texture != null:
-				m.normal_enabled = true
-				m.normal_scale = 0.6
-			m.rim_enabled = true
-			m.rim = 0.4
-			m.rim_tint = 0.25
-		elif nm.contains("shoe"):
-			m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-			# Zapatillas blancas y negras (la textura ya trae el blanco: sin aclarar)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+		m.metallic = 0.0
+		m.roughness = 0.75
+		m.metallic_specular = 0.25
+		if nm.contains("skin"):
+			# cuerpo: tono liso; cara: la textura pintada ya lleva la piel
+			m.albedo_color = TOON_SKIN if nm.begins_with("body") else Color(1, 1, 1)
+			m.metallic_specular = 0.15
+		elif nm == "hair":
+			m.roughness = 0.45
+			m.metallic_specular = 0.5
+		elif nm.contains("shoe_white"):
 			m.roughness = 0.5
-			m.metallic_specular = 0.45
-			m.albedo_color = Color(1.0, 1.0, 1.0)
-			m.rim_enabled = true
-			m.rim = 0.2
-			m.rim_tint = 0.3
-		elif nm.contains("short02"):
-			# Pelo: recorte por alfa (sin problemas de orden) y brillo suave
-			# (alfa a cobertura con MSAA: bordes de los mechones suaves, sin parpadeos)
-			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-			m.alpha_scissor_threshold = 0.4
-			m.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE
-			m.roughness = 0.62
-			m.metallic_specular = 0.3
-			m.cull_mode = BaseMaterial3D.CULL_DISABLED
-			m.rim_enabled = true
-			m.rim = 0.3
-			m.rim_tint = 0.6
-		elif nm.contains("brow") or nm.contains("lash"):
-			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-			m.alpha_scissor_threshold = 0.3
-			m.alpha_antialiasing_mode = BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE
-		elif nm.contains("eye") and not nm.contains("brow") and not nm.contains("lash"):
-			m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
-			m.roughness = 0.15
-			m.metallic_specular = 0.7
+		m.rim_enabled = true
+		m.rim = 0.2
+		m.rim_tint = 0.5
 		_cartoon(m, nm)
 		mi.set_surface_override_material(i, m)
 
@@ -175,10 +135,10 @@ func _add_wristband(bone: String) -> void:
 
 ## Estilo cartoon: luz en pocos tonos (cel shading), brillo en mancha, menos relieve fino y un
 ## contorno negro (casco invertido algo hinchado) en piel, ropa y zapatillas.
-const CARTOON_SCALE := {"head": 1.13, "hand_l": 1.12, "hand_r": 1.12}
+const CARTOON_SCALE := {"hand_l": 1.08, "hand_r": 1.08}   # la cabeza ya es grande en el modelo
 const OUTLINE := 0.011                # ropa y zapatillas
 const OUTLINE_SKIN := 0.0045          # piel: fino (con más se cuela por nariz y labios)
-const TOON_SKIN := Color(0.74, 0.64, 0.58)   # la luz en un solo tono quema la piel: se baja
+const TOON_SKIN := Color(0.86, 0.62, 0.48)   # mismo tono que la cara pintada (tools/hero/face_tex.py)
 static var _outline_mats := {}
 
 static func _outline(amount: float) -> StandardMaterial3D:
@@ -198,11 +158,9 @@ func _cartoon(m: StandardMaterial3D, nm: String) -> void:
 	if m.normal_enabled:
 		m.normal_scale *= 0.5
 	m.rim = minf(m.rim, 0.25)
-	if nm.ends_with("body"):
-		m.albedo_color = TOON_SKIN
-		m.metallic_specular = 0.2
+	if nm.contains("skin"):
 		m.next_pass = _outline(OUTLINE_SKIN)
-	elif nm.contains("suit") or nm.contains("cargo") or nm.contains("shoe"):
+	elif nm == "hair" or nm.contains("suit") or nm.contains("cargo") or nm.contains("shoe") or nm.contains("band"):
 		m.next_pass = _outline(OUTLINE)
 
 ## Luces del atleta (como en los juegos AAA): un relleno suave desde el lado de la cámara y un
@@ -282,9 +240,7 @@ func _relax_clavicle(shoulder: Node3D, sk_inv: Transform3D) -> void:
 
 ## Grosor de algunas partes (eje Y = largo del hueso, sin cambiar): antebrazos y muñecas más
 ## fuertes, y pantalón ancho (muslo y pierna holgados, el bajo cae amplio sobre la zapatilla)
-const THICK := {"lowerarm_l": Vector3(1.12, 1.0, 1.1), "lowerarm_r": Vector3(1.12, 1.0, 1.1),
-	"thigh_l": Vector3(1.4, 1.0, 1.4), "thigh_r": Vector3(1.4, 1.0, 1.4),
-	"calf_l": Vector3(1.5, 1.0, 1.5), "calf_r": Vector3(1.5, 1.0, 1.5)}
+const THICK := {}      # el modelo nuevo ya trae el pantalón holgado y los brazos fuertes
 ## Hijos de esos huesos: manos algo compensadas (un poco más fuertes también), pies y zapatillas iguales
 const COMPENSATE := {"hand_l": 1.0, "hand_r": 1.0, "foot_l": 1.0, "foot_r": 1.0}
 

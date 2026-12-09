@@ -1330,6 +1330,11 @@ func _idle_pose(p: Dictionary) -> void:
 			p.pelvis = (p.pelvis as Vector3) + Vector3(0, 0.1 * lk * w, 0)
 var idle_bounce := 0.0
 
+## Origen de los ciclos: "ual" (Quaternius, hechos para juego) o "cmu" (tomas en bruto). En los dos
+## el juego añade su capa atlética (el esprint de la librería bracea poco: ~34°).
+var loco_style := "cmu"
+const UAL_BOB := 0.55          # el trote de la librería sube y baja mucho (24 cm): se suaviza
+
 func _load_locomotion() -> void:
 	if not FileAccess.file_exists(LOCOMOTION):
 		return
@@ -1351,6 +1356,7 @@ func _load_locomotion() -> void:
 			qs.append(d)
 			bob.append(float(f.bob))
 		loco[name] = {"q": qs, "bob": bob, "speed": float(data[name].speed)}
+	loco_style = String(data.get("style", "cmu"))
 
 ## Pasos por segundo de un corredor real según la velocidad (m/s): andando ~1,8, trotando ~2,8 y
 ## esprintando ~4,3. La longitud del paso sale de aquí (velocidad / cadencia), así las piernas no
@@ -1422,6 +1428,8 @@ func _mocap_run_pose(p: Dictionary, spd: float, dt: float) -> void:
 	run_bob = lerpf(_loco_bob("walk", cyc), _loco_bob("run", cyc), clampf(t, 0.0, 1.25))
 	if st > 0.0:
 		run_bob = lerpf(run_bob, _loco_bob("sprint", cyc), st)
+	if loco_style == "ual":
+		run_bob *= UAL_BOB
 	_athletic_run(p, spd)
 	_human_legs_run(p, spd)
 

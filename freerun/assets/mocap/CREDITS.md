@@ -5,12 +5,14 @@ toma 01 (backflip). The data used in this project was obtained from mocap.cs.cmu
 was created with funding from NSF EIA-0196217. Uso libre, también en productos comerciales.
 Convertido al esqueleto del juego con `tools/mocap/cmu_to_clip.py`.
 
-`locomotion.json`: ciclos de andar (sujeto 35, toma 01) y correr (sujeto 9, toma 01) del CMU Graphics
-Lab Motion Capture Database (http://mocap.cs.cmu.edu). The data used in this project was obtained from
-mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. Uso libre, también en
-productos comerciales. Generado con `tools/mocap/make_locomotion.py`. El ciclo `sprint` es la animación
-"Sprint" de Mixamo (Adobe, https://www.mixamo.com), descargada por el autor del juego, volcada con
-`tools/mocap/mixamo_dump_blender.py` y añadida con `tools/mocap/make_sprint.py` (pelvis del ciclo de correr).
+`locomotion.json`: ciclos de andar (`Walk_Loop`), correr (`Jog_Fwd_Loop`) y esprintar (`Sprint_Loop`) de la
+Universal Animation Library de Quaternius (https://quaternius.com), licencia CC0 1.0 (dominio público), incluida
+en `ual/UAL1_Standard.glb`. Generado con `tools/mocap/make_locomotion_ual.py` (el tronco se endereza a la
+inclinación de un corredor real; la velocidad de cada ciclo sale de la versión con desplazamiento de la librería).
+Los ciclos anteriores del CMU se pueden regenerar con `tools/mocap/make_locomotion.py`.
+
+`ual/UAL1_Standard.glb`: Universal Animation Library (Standard) de Quaternius, CC0 1.0. Su esqueleto es también el
+del protagonista (`assets/characters/hero.glb`, hecho con `tools/hero/`).
 
 `run_jump.json`: carrera, salto por encima de un obstáculo y recepción (sujeto 127, toma 25) del CMU
 Graphics Lab Motion Capture Database (http://mocap.cs.cmu.edu). The data used in this project was
