@@ -444,6 +444,34 @@ def chain(n):
     if any(k in n for k in ("thigh", "calf", "pelvis", "spine_01")):
         return "leg"
     return "other"
+# ---- Dorsales: los pesos automáticos daban peso de brazo a la espalda y al pecho, por dentro de
+# la línea del hombro. Al levantar los brazos la espalda se estiraba hacia los lados (dorsales
+# enormes y la P de la camiseta deformada). Dentro del hombro el peso del brazo se desvanece y
+# pasa a la columna.
+sh_x = (abs(bone_head("upperarm_l").x) + abs(bone_head("upperarm_r").x)) * 0.5
+spine_g = low.vertex_groups.get("spine_03") or low.vertex_groups.new(name="spine_03")
+mw = low.matrix_world
+lat_fixed = 0
+for v in low.data.vertices:
+    p = mw @ v.co
+    if p.z > sh_z + 0.06 or p.z < sh_z - 0.5:
+        continue
+    ax = abs(p.x)
+    f = min(1.0, max(0.0, (ax - (sh_x - 0.09)) / 0.1))   # 0 dentro del torso, 1 en el hombro
+    f = f * f * (3 - 2 * f)
+    if f >= 0.999:
+        continue
+    moved = 0.0
+    for ge in list(v.groups):
+        n = gname[ge.group]
+        if chain(n).startswith("arm") and ("upperarm" in n or "lowerarm" in n):
+            nw = ge.weight * f
+            moved += ge.weight - nw
+            low.vertex_groups[ge.group].add([v.index], nw, 'REPLACE')
+    if moved > 0.01:
+        spine_g.add([v.index], moved, 'ADD')
+        lat_fixed += 1
+print("lat weights moved to spine", lat_fixed)
 vert_chain = {}
 fixed = 0
 for v in low.data.vertices:
