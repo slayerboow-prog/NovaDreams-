@@ -71,8 +71,8 @@ const MOVES := [
 	{"name": "Cast", "cat": "Barras", "lvl": 1, "input": "En apoyo sobre la barra: joystick ↓ (AGARRAR baja quieto)", "status": "ok"},
 	{"name": "Pirouette", "cat": "Barras", "lvl": 2, "input": "Colgado en barra: joystick GIRO", "status": "ok", "note": "medio giro y cambio de manos"},
 	{"name": "Back Giant", "cat": "Barras", "lvl": 3, "input": "Colgado en barra: joystick ↓ hasta dar la vuelta", "status": "ok"},
-	{"name": "Lache", "cat": "Barras", "lvl": 2, "input": "Colgado en barra: joystick ↑ impulsa, SALTO suelta", "status": "ok", "note": "balanceo de péndulo; gigante con mucho impulso"},
-	{"name": "Fly Away / Bar Gainer", "cat": "Barras", "lvl": 2, "input": "Colgado en barra: SALTO en lo alto del balanceo o con la rueda de mortal", "status": "ok"},
+	{"name": "Lache", "cat": "Barras", "lvl": 2, "input": "Colgado en barra: joystick ↑ impulsa, SALTO suelta en salto de precisión", "status": "ok", "note": "más balanceo = más lejos; clava la recepción"},
+	{"name": "Fly Away / Bar Gainer", "cat": "Barras", "lvl": 2, "input": "Colgado en barra: botón de mortal (adelante, atrás o lateral)", "status": "ok"},
 	# --- Rolls y recepciones ---
 	{"name": "Parkour Roll", "cat": "Rolls y recepciones", "lvl": 1, "input": "RODAR corriendo", "status": "ok"},
 	{"name": "Safety Roll", "cat": "Rolls y recepciones", "lvl": 1, "input": "RODAR justo antes de caer desde alto", "status": "ok"},

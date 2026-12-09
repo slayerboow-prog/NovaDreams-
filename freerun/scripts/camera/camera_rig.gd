@@ -543,7 +543,45 @@ func _cast(a: Vector3, b: Vector3, q: PhysicsShapeQueryParameters3D = null) -> f
 	q.transform = Transform3D(Basis(), a)
 	q.motion = b - a
 	var r := space.cast_motion(q)
+	if r.size() == 0 or float(r[0]) >= 1.0:
+		return 1.0
+	# Barras, vallas y farolas finas no apartan la cámara: se ve el cuerpo a través de ellas (antes,
+	# soltándose de una barra, la cámara chocaba con la propia barra y se metía dentro del cuerpo)
+	var orig := q.exclude
+	var ex := orig.duplicate()
+	for _i in 3:
+		q.transform = Transform3D(Basis(), a + (b - a) * float(r[1]))
+		var info := space.get_rest_info(q)
+		if info.is_empty() or not _thin_shape(info):
+			break
+		ex.append(info.rid)
+		q.exclude = ex
+		q.transform = Transform3D(Basis(), a)
+		r = space.cast_motion(q)
+		if r.size() == 0 or float(r[0]) >= 1.0:
+			r = [1.0, 1.0]
+			break
+	q.exclude = orig
+	q.transform = Transform3D(Basis(), a)
 	return float(r[0]) if r.size() > 0 else 1.0
+
+## Forma fina como un palo (barra, tubo de valla, farola): dos de sus medidas por debajo de 20 cm.
+static func _thin_shape(info: Dictionary) -> bool:
+	var rid: RID = info.get("rid", RID())
+	if not rid.is_valid():
+		return false
+	var sh := PhysicsServer3D.body_get_shape(rid, int(info.get("shape", 0)))
+	if not sh.is_valid():
+		return false
+	var data: Variant = PhysicsServer3D.shape_get_data(sh)
+	match PhysicsServer3D.shape_get_type(sh):
+		PhysicsServer3D.SHAPE_BOX:
+			var he: Vector3 = data
+			var small := int(he.x < 0.1) + int(he.y < 0.1) + int(he.z < 0.1)
+			return small >= 2
+		PhysicsServer3D.SHAPE_CYLINDER, PhysicsServer3D.SHAPE_CAPSULE:
+			return float((data as Dictionary).get("radius", 1.0)) < 0.1
+	return false
 
 ## Inclinación de reposo según la altura elegida (más alta = algo más cenital).
 func _rest_pitch() -> float:
