@@ -562,6 +562,10 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 	tucked = held and active
 	# Agrupación progresiva: el cuerpo tarda ~0,25 s en cerrarse del todo (y se abre algo más rápido)
 	var tuck_target := maxf(drive, 0.0) if active else 0.0
+	if active and style == "side" and not all_settled():
+		# Sideflip: siempre en bola (rodillas al pecho) y girando rápido hasta casi la vertical.
+		# Abierto y lento parecía una hélice tumbada en el aire.
+		tuck_target = 1.0
 	# Modo gestos: el botón de mortal agrupa de golpe (~0,12 s), como un atleta que se encoge
 	var close_rate := 8.5 if layout_twist else 4.0
 	tuck_amount = move_toward(tuck_amount, tuck_target, dt * (close_rate if tuck_target > tuck_amount else 6.0))
@@ -631,6 +635,8 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 			base.twist = clampf(tleft / maxf(tt, 0.08), base.twist, t.twist_rate_max * 1.8)
 		var period := twist_period if ax == "twist" else TAU
 		var window := deg_to_rad(lerpf(22.0, 70.0 if ax == "twist" else 120.0, assist) * (1.4 if drive < -0.4 else 1.0))
+		if style == "side" and ax == "roll":
+			window = deg_to_rad(40.0)            # sideflip: frena solo al final, ya casi de pie
 		var prog: float = total[ax] * s
 		# Vueltas pedidas ya completadas (o pasadas por un pelo al frenar): queda asentado ahí. Sin
 		# esto, al llegar a la vuelta casi parado se pasaba una milésima y volvía a acelerar.
@@ -676,13 +682,13 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 				rate[ax] = 0.0
 				continue
 		var goal_ok: bool = next_stop >= goal[ax] * period - 0.001
-		var spot: bool = (not held or force_spot or ax == "twist") and rem < window and goal_ok
+		var spot: bool = (not held or force_spot or ax == "twist" or (style == "side" and ax == "roll")) and rem < window and goal_ok
 		if spot:
 			spotting = true
 			# Frenado suave hasta quedar exactamente en vertical
 			var mag := minf(absf(rate[ax]), rem / 0.09 + 0.8)
 			var floor_mag := 1.5
-			if ax in ["pitch", "roll"] and raw_left < 0.6 and dir.get("twist", 0) == 0:
+			if ax in ["pitch", "roll"] and raw_left < 0.6 and dir.get("twist", 0) == 0 and style != "side":
 				# Como un atleta: abierto sigue girando (más despacio) y llega a la vertical un instante antes de
 				# tocar el suelo, sin quedarse "colgado" de pie bajando como en un ascensor
 				mag = minf(mag, maxf(rem / maxf(raw_left - 0.09, 0.05), 1.0))
