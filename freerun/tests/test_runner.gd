@@ -158,6 +158,7 @@ func _run_all() -> void:
 	await t_smooth_visual()
 	await t_bar_hang_swing()
 	await t_rail_and_bar_side()
+	await t_cinematic_camera()
 	await t_city_bar()
 	await t_stair_assist()
 	await t_crowd()
@@ -4891,6 +4892,87 @@ func t_park() -> void:
 ## Vídeos del jugador: SALTO junto a una valla fina sube encima (no la pasa) y se anda por ella;
 ## SALTO al lado de una barra alta llega a colgarse; el joystick impulsa hacia delante y hacia
 ## atrás aunque la cámara mire a lo largo de la barra; SALTO suelta al momento.
+func t_cinematic_camera() -> void:
+	var cr: CameraRig = game.camera
+	var gp0 := Settings.graphics_preset
+	Settings.graphics_preset = 1
+	Settings.camera_fx = 1.0
+	Settings.motion_blur = true
+	cr.set_process(true)
+	# Valla baja para el vault
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(3.0, 0.9, 0.5)
+	cs.shape = bx
+	body.add_child(cs)
+	game.add_child(body)
+	body.global_position = Vector3(-35, 0.45, 18)
+	await get_tree().physics_frame
+	await place(Vector3(-35, 0.1, 44), Vector3.FORWARD)
+	cr.snap()
+	await run(func(i, f): pass, 30)
+	var idle_fov := cr.cam.fov
+	var idle_len := cr._len
+	var seen := {}
+	var m := {"near": 99.0, "fov": 0.0, "sh": 0.0, "blur": false, "len_s": 0.0, "kick": 0.0, "len_air": 0.0}
+	var rec := func():
+		seen[CameraDirector.NAMES[cr.director.state]] = true
+		var head := player.global_position + Vector3.UP * 1.55
+		m.near = minf(m.near, cr.cam.global_position.distance_to(head))
+	# 1) Sprint hacia la valla y VAULT
+	await run(func(i, f):
+		i.move = Vector2(0, 1)
+		rec.call()
+		if cr.director.state == CameraDirector.Cam.SPRINT:
+			m.fov = maxf(m.fov, cr.cam.fov); m.sh = maxf(m.sh, absf(cr._shoulder)); m.len_s = cr._len
+			m.blur = m.blur or cr._blur_rect.visible
+		i.vault_pressed = player.global_position.z < 19.6 and player.state == PlayerController.State.GROUND, 200,
+		func(): return player.global_position.z < 15.5 and player.state == PlayerController.State.GROUND)
+	check("Cámara: en sprint baja, se acerca y va al hombro (FOV %.1f→%.1f, hombro %.2f m, dist. %.2f→%.2f)" % [idle_fov, m.fov, m.sh, idle_len, m.len_s],
+		seen.has("SPRINT") and m.fov > idle_fov + 6.0 and m.sh > 0.3 and m.len_s < idle_len, str(seen.keys()))
+	check("Cámara: desenfoque de velocidad activo en sprint", m.blur, "")
+	check("Cámara: el vault tiene su propio encuadre (%s)" % str(seen.keys()), seen.has("VAULT") or seen.has("KONG") or seen.has("MONKEY"), str(moves))
+	# 2) Salto en carrera: se aleja; al aterrizar, impulso
+	await place(Vector3(-35, 0.1, 44), Vector3.FORWARD)
+	seen.clear()
+	await run(func(i, f):
+		i.move = Vector2(0, 1)
+		i.jump_pressed = f == 70; i.jump_held = f >= 70 and f < 80
+		rec.call()
+		if cr.director.state in [CameraDirector.Cam.JUMP, CameraDirector.Cam.FALL]:
+			m.len_air = maxf(m.len_air, cr._len)
+		m.kick = minf(m.kick, cr.director._kick), 160)
+	check("Cámara: en el salto se aleja (%.2f m) y al caer da un impulso (%.3f)" % [m.len_air, m.kick],
+		seen.has("JUMP") and seen.has("LANDING") and m.len_air > m.len_s + 0.15 and m.kick < -0.01, str(seen.keys()))
+	# 3) Mortal atrás parado: encuadre abierto (cuerpo entero)
+	await place(Vector3(-35, 0.1, 44), Vector3.FORWARD)
+	await run(func(i, f): pass, 40)
+	seen.clear()
+	var lf := {"len": 0.0, "sh": 9.0}
+	await run(func(i, f):
+		i.jump_pressed = f == 0; i.flick = Vector2(0, -1) if f == 0 else Vector2.ZERO
+		i.tuck = f > 3 and f < 26; i.jump_held = i.tuck
+		rec.call()
+		if cr.director.state == CameraDirector.Cam.FLIP:
+			lf.len = maxf(lf.len, cr._len); lf.sh = minf(lf.sh, absf(cr._shoulder)), 240,
+		func(): return _f > 10 and player.state == PlayerController.State.GROUND)
+	check("Cámara: en el mortal se abre el plano (dist. %.2f > %.2f) y se centra (hombro %.2f)" % [lf.len, idle_len, lf.sh],
+		seen.has("FLIP") and lf.len > idle_len + 0.2 and lf.sh < 0.3, str(seen.keys()))
+	check("Cámara: nunca se mete en el atleta (mín. %.2f m de la cabeza)" % m.near, m.near > 1.2, "")
+	# 4) Parado: vuelve a la normalidad; con intensidad 0, la cámara clásica
+	await run(func(i, f): pass, 150)
+	check("Cámara: parado vuelve al encuadre normal (FOV %.1f, sin desenfoque)" % cr.cam.fov,
+		absf(cr.cam.fov - CameraRig.BASE_FOV * Settings.camera_fov) < 1.5 and not cr._blur_rect.visible and cr.director.state == CameraDirector.Cam.IDLE, CameraDirector.NAMES[cr.director.state])
+	Settings.camera_fx = 0.0
+	await run(func(i, f): i.move = Vector2(0, 1), 90)
+	check("Cámara: con intensidad 0 no hay hombro ni balanceo (hombro %.3f)" % cr._shoulder, absf(cr._shoulder) < 0.02, "")
+	Settings.camera_fx = 1.0
+	Settings.graphics_preset = gp0
+	cr.set_process(false)
+	body.queue_free()
+	await get_tree().physics_frame
+
 func t_rail_and_bar_side() -> void:
 	var made: Array[Node] = []
 	for spec in [[Vector3(4.0, 0.06, 0.06), Vector3(-35, 0.97, 22)], [Vector3(4.0, 0.06, 0.06), Vector3(-35, 2.6, 34)]]:

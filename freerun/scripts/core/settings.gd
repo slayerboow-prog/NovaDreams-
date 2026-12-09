@@ -24,6 +24,11 @@ var left_handed := false          # intercambia joystick y botones
 var force_touch_ui := false       # mostrar controles táctiles en escritorio
 var invert_camera_y := false
 var camera_framing := true       # móvil: el atleta se encuadra arriba a la izquierda (los joysticks no lo tapan)
+var camera_fx := 1.0               # intensidad de la cámara cinematográfica (hombro, impulsos, balanceo): 0 apagada … 1,5
+var camera_response := 1.0         # rapidez con la que la cámara cambia de encuadre entre acciones
+var camera_fov := 1.0              # campo de visión: 0,85 cerrado … 1,2 abierto
+var motion_blur := true            # desenfoque de velocidad en los bordes (el atleta siempre nítido)
+var motion_blur_amount := 1.0      # cantidad de desenfoque
 ## Acrobacias: 0 doble joystick (rueda) · 1 solo gestos · 2 solo cruceta · 3 gestos + cruceta
 ## · 4 BOTONERA (SALTO grande + arco de botones, uno por movimiento) — por defecto
 var trick_controls := 5
@@ -106,7 +111,7 @@ func save_settings() -> void:
 
 func _keys() -> Array:
 	return ["ui_layout", "ui_flip", "ui_bar", "giro_in_salto", "camera_sensitivity", "gesture_sensitivity", "control_scale", "camera_distance", "camera_height", "camera_mode", "control_opacity",
-		"left_handed", "force_touch_ui", "invert_camera_y", "camera_framing", "trick_controls", "controls_version", "rotation_assist", "graphics_preset", "gfx_auto_mobile", "show_fps", "backflip_style", "flip_anim_style", "parkour_auto", "slow_motion", "twist_slowmo", "takeoff_cam",
+		"left_handed", "force_touch_ui", "invert_camera_y", "camera_framing", "camera_fx", "camera_response", "camera_fov", "motion_blur", "motion_blur_amount", "trick_controls", "controls_version", "rotation_assist", "graphics_preset", "gfx_auto_mobile", "show_fps", "backflip_style", "flip_anim_style", "parkour_auto", "slow_motion", "twist_slowmo", "takeoff_cam",
 		"twist_sensitivity", "twist_max_speed", "twist_accel", "twist_decel", "twist_assist"]
 
 func backflips_done() -> int:
