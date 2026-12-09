@@ -97,6 +97,8 @@ func _tune_materials(mi: MeshInstance3D) -> void:
 		if nm.contains("skin") and nm != "hero_skin_suit":
 			# cuerpo: tono liso; cara: la textura pintada ya lleva la piel
 			m.albedo_color = TOON_SKIN if nm.begins_with("body") else Color(1, 1, 1)
+			if nm == "body_skin_neck":
+				m.albedo_color = Color(0.86, 0.6, 0.45) * 0.8   # mismo tono que la piel de la cara
 			m.metallic_specular = 0.15
 		elif nm == "hair":
 			m.albedo_color = Color(0.30, 0.16, 0.08)   # castaño oscuro como la referencia
@@ -104,9 +106,10 @@ func _tune_materials(mi: MeshInstance3D) -> void:
 			m.metallic_specular = 0.5
 		elif nm.contains("shoe_white"):
 			m.roughness = 0.5
-		elif nm == "hero_skin_suit":
+		elif nm == "hero_skin_suit" or nm == "hero_head":
 			# personaje generado desde las imágenes: una sola textura pintada (piel y ropa), mate
-			m.albedo_color = Color(1, 1, 1)
+			# (a 1,0 la piel se quemaba de blanco con el sol y la luz del personaje)
+			m.albedo_color = Color(0.8, 0.8, 0.8)
 			m.roughness = 0.9
 			m.metallic_specular = 0.05
 		m.rim_enabled = true
@@ -164,9 +167,9 @@ func _cartoon(m: StandardMaterial3D, nm: String) -> void:
 	if m.normal_enabled:
 		m.normal_scale *= 0.5
 	m.rim = minf(m.rim, 0.25)
-	if nm == "hero_skin_suit":
+	if nm == "hero_skin_suit" or nm == "hero_head" or nm == "body_skin_neck":
 		m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED   # la textura ya trae sus brillos dibujados
-		m.rim = 0.12
+		m.rim = 0.06
 	if nm.contains("skin"):
 		m.next_pass = _outline(OUTLINE_SKIN)
 	elif nm == "hair" or nm.contains("suit") or nm.contains("cargo") or nm.contains("shoe") or nm.contains("band"):
@@ -194,7 +197,7 @@ func _mk_light(energy: float, col: Color, rng: float, spec: float) -> OmniLight3
 
 func _build_light_rig() -> void:
 	_fill = _mk_light(0.55, Color(1.0, 0.95, 0.88), 4.0, 0.25)
-	_rim = _mk_light(2.6, Color(0.8, 0.88, 1.0), 3.2, 1.0)
+	_rim = _mk_light(1.1, Color(0.8, 0.88, 1.0), 3.2, 0.3)   # (más fuerte quemaba de blanco los bordes)
 
 func _process(_dt: float) -> void:
 	if _fill == null:

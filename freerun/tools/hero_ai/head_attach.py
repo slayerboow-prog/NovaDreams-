@@ -10,7 +10,7 @@ argv = sys.argv[sys.argv.index("--") + 1:]
 HEAD, BODY, OUT, TEX = argv[:4]
 FACES = 15000
 CUT_Z = 1.445         # el cuerpo se corta en la base del cuello; el cuello es nuevo (tubo liso)
-CHIN_Z = 1.506        # barbilla de la cabeza nueva (el ancho del pelo como la vieja)
+CHIN_Z = 1.472        # barbilla de la cabeza nueva (más abajo y mayor: cuello corto, sin efecto tubo)
 TOP_Z = 1.83          # coronilla (puntas del pelo) de la cabeza vieja
 NECK_Y = 0.038        # centro del cuello del cuerpo (fondo)
 
@@ -96,16 +96,16 @@ print("body cut", len(cut_local))
 # ---- cuello nuevo: tubo liso de piel desde la base del cuello del cuerpo hasta dentro de la cabeza
 # (el cuello viejo llevaba pintada la mandíbula de la cabeza vieja y no casaba con la nueva)
 def neck_ring(z):
-    t = (z - 1.425) / (1.545 - 1.425); t = min(max(t, 0.0), 1.0); e = t * t * (3 - 2 * t)
-    rx = 0.090 + (0.047 - 0.090) * e
-    ry = 0.105 + (0.056 - 0.105) * e
+    t = (z - 1.425) / (1.505 - 1.425); t = min(max(t, 0.0), 1.0); e = t * t * (3 - 2 * t)
+    rx = 0.088 + (0.052 - 0.088) * e
+    ry = 0.102 + (0.062 - 0.102) * e
     cy = NECK_Y + (0.03 - NECK_Y) * e
     return rx, ry, cy
 nb = bmesh.new()
 SEG, RINGS = 28, 14
 rows = []
 for r in range(RINGS + 1):
-    z = 1.425 + (1.545 - 1.425) * r / RINGS
+    z = 1.425 + (1.505 - 1.425) * r / RINGS
     rx, ry, cy = neck_ring(z)
     rows.append([nb.verts.new((math.cos(2 * math.pi * k / SEG) * rx, cy + math.sin(2 * math.pi * k / SEG) * ry, z)) for k in range(SEG)])
 for r in range(RINGS):
