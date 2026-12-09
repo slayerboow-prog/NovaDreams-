@@ -1,9 +1,8 @@
 ## Monta el modelo pintado (paint.py) en el esqueleto UAL del juego:
 ##  1. copia ligera de la malla con UV y la textura horneada desde el color por vértice de la densa;
 ##  2. la escala y centra sobre el maniquí UAL;
-##  3. baja los brazos del esqueleto hasta los de la malla (está con los brazos caídos), pesa con
-##     pesos automáticos en esa pose y vuelve a la pose T de reposo del juego, de modo que el
-##     esqueleto queda idéntico al del maniquí y la malla, en pose T.
+##  3. baja los brazos del esqueleto hasta los de la malla (está con los brazos caídos) y pesa
+##     con pesos automáticos en esa pose, que queda como reposo.
 ## Uso: blender -b --python rig.py -- painted.blend UAL1_Standard.glb out.glb tex.png
 import bpy, bmesh, sys, math
 import numpy as np
@@ -21,7 +20,8 @@ dense.name = "Dense"
 bpy.ops.import_scene.gltf(filepath=UAL)
 arm = [o for o in bpy.context.scene.objects if o.type == 'ARMATURE'][0]
 ual_meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH' and o is not dense]
-zs = [(o.matrix_world @ v.co).z for o in ual_meshes for v in o.data.vertices]
+body_meshes = [o for o in ual_meshes if o.name.startswith('Mannequin')] or ual_meshes   # (el glb trae también una esfera)
+zs = [(o.matrix_world @ v.co).z for o in body_meshes for v in o.data.vertices]
 ual_h = max(zs) - min(zs)
 ual_z0 = min(zs)
 for o in ual_meshes:
@@ -46,6 +46,47 @@ for v in dense.data.vertices:
 dense.data.update()
 print("scale", s)
 
+# ---- mejillas: las vistas laterales dejan mechones oscuros pintados sobre la piel de los lados
+# de la cara. Entre la barbilla y los ojos, en la mitad delantera de la cabeza, lo oscuro de los
+# lados pasa a color piel (ojos y cejas miran al frente y no se tocan).
+hz = bone_head("Head").z
+ca_ = dense.data.color_attributes["Col"]
+Cc = np.zeros(len(dense.data.vertices) * 4, dtype=np.float32); ca_.data.foreach_get("color", Cc); Cc = Cc.reshape(-1, 4)
+DVn = np.array([v.co[:] for v in dense.data.vertices]); Nn = np.array([v.normal[:] for v in dense.data.vertices])
+head = (DVn[:, 2] > hz - 0.2) & (DVn[:, 2] < hz + 0.05)
+hy = DVn[head, 1].mean() if head.any() else 0.0
+lum = Cc[:, :3] @ np.array([0.3, 0.55, 0.15])
+face = head & (Nn[:, 1] < -0.85) & (lum > 0.25)
+if face.sum() > 20:
+    skin = np.median(Cc[face, :3], 0)
+    cheek = head & (DVn[:, 1] < hy) & (np.abs(Nn[:, 0]) > 0.45) & (Nn[:, 1] < 0.25) & (lum < 0.12)
+    VW = next((a[8:] for a in sys.argv if a.startswith("--views=")), "")
+    if VW:
+        # Debajo de los ojos y fuera del centro de la cara solo hay piel: lo oscuro ahí es la
+        # línea de contorno del dibujo, que la vista de frente pinta en las mejillas al girar.
+        im0 = bpy.data.images.load(f"{VW}/front_rgba.png"); W0, H0 = im0.size
+        Ci = np.array(im0.pixels[:], dtype=np.float32).reshape(H0, W0, 4)[::-1]
+        Ai = Ci[:, :, 3] > 0.5; ys0, xs0 = np.nonzero(Ai); ix0, ix1, iy0, iy1 = xs0.min(), xs0.max(), ys0.min(), ys0.max()
+        ski = (Ci[:, :, 0] > 0.55) & (Ci[:, :, 0] - Ci[:, :, 2] > 0.25) & (Ci[:, :, 1] > Ci[:, :, 2]) & Ai
+        cn = ski.sum(1)
+        ft = next(y for y in range(iy0, iy1) if cn[y] > 30)
+        fb = next((y for y in range(ft + 20, iy1) if cn[y] < 5), ft + 150)
+        dmn0, dmx0 = DVn.min(0), DVn.max(0)
+        zof = lambda y: dmx0[2] - (y - iy0) / (iy1 - iy0) * (dmx0[2] - dmn0[2])
+        xof = lambda x: dmn0[0] + (x - ix0) / (ix1 - ix0) * (dmx0[0] - dmn0[0])
+        md = [y for y in range(ft + (fb - ft) // 4, ft + 3 * (fb - ft) // 4) if cn[y] > 4]
+        fx0 = xof(np.median([np.nonzero(ski[y])[0].min() for y in md])); fx1 = xof(np.median([np.nonzero(ski[y])[0].max() for y in md]))
+        fcx, fhw = (fx0 + fx1) / 2, (fx1 - fx0) / 2
+        zt0, zb0 = zof(ft), zof(fb)
+        zeye = zt0 - 0.45 * (zt0 - zb0)
+        low = (DVn[:, 2] > zb0) & (DVn[:, 2] < zeye) & (np.abs(DVn[:, 0] - fcx) > 0.42 * fhw) & (np.abs(DVn[:, 0] - fcx) < 1.15 * fhw) \
+            & (DVn[:, 1] < hy) & (lum < 0.2)
+        cheek |= low
+        print("outline fix", int(low.sum()))
+    Cc[cheek, :3] = skin
+    ca_.data.foreach_set("color", Cc.ravel())
+    print("cheek fix", int(cheek.sum()), "skin", skin)
+
 # ---- copia ligera con UV
 low = dense.copy(); low.data = dense.data.copy(); low.name = "Hero"
 bpy.context.scene.collection.objects.link(low)
@@ -62,12 +103,180 @@ for a in list(low.data.color_attributes):
     low.data.color_attributes.remove(a)
 
 # ---- horneado: color por vértice de la densa -> textura de la ligera
-img = bpy.data.images.new("hero_tex", 2048, 2048)
+img = bpy.data.images.new("hero_tex", 4096, 4096)
 mat_d = bpy.data.materials.new("bake_src"); mat_d.use_nodes = True
 nt = mat_d.node_tree; nt.nodes.clear()
 ca = nt.nodes.new("ShaderNodeVertexColor"); ca.layer_name = "Col"
 em = nt.nodes.new("ShaderNodeEmission"); out = nt.nodes.new("ShaderNodeOutputMaterial")
-nt.links.new(ca.outputs[0], em.inputs[0]); nt.links.new(em.outputs[0], out.inputs[0])
+col_out = ca.outputs[0]
+# Frente y espalda: la imagen de referencia proyectada a resolución completa (el color por
+# vértice solo tiene la resolución de la malla: ojos y pelo salían borrosos). Pesa según lo
+# de frente que mire cada punto; los costados siguen con el color por vértice (con oclusión).
+VIEWS = next((a[8:] for a in sys.argv if a.startswith("--views=")), "")
+zb = zt = None
+if VIEWS:
+    DV = np.array([v.co[:] for v in dense.data.vertices]); dmn, dmx = DV.min(0), DV.max(0)
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    tc = nt.nodes.new("ShaderNodeTexCoord"); sx = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(tc.outputs["Object"], sx.inputs[0])
+    sn = nt.nodes.new("ShaderNodeSeparateXYZ"); nt.links.new(geo.outputs["Normal"], sn.inputs[0])
+    def lin(inp, a_, b_):
+        m1 = nt.nodes.new("ShaderNodeMath"); m1.operation = 'MULTIPLY_ADD'
+        nt.links.new(inp, m1.inputs[0]); m1.inputs[1].default_value = a_; m1.inputs[2].default_value = b_
+        return m1.outputs[0]
+    for name, sg, ny in (("front", 1, -1), ("back", -1, 1)):
+        im = bpy.data.images.load(f"{VIEWS}/{name}_rgba.png")
+        W, H = im.size
+        A = np.array(im.pixels[:], dtype=np.float32).reshape(H, W, 4)[::-1][:, :, 3] > 0.5
+        ys, xs = np.nonzero(A); x0, x1, y0, y1 = xs.min(), xs.max(), ys.min(), ys.max()
+        # u: +X (frente) o -X (espalda) a la derecha de la imagen; v: arriba = z máx
+        hmin = dmn[0] if sg > 0 else -dmx[0]; hw = dmx[0] - dmn[0]
+        ku = sg * (x1 - x0) / hw / W; bu = (x0 - hmin * (x1 - x0) / hw) / W
+        kv = (y1 - y0) / (dmx[2] - dmn[2]) / H; bv = 1.0 - (y0 + dmx[2] * (y1 - y0) / (dmx[2] - dmn[2])) / H
+        cmb = nt.nodes.new("ShaderNodeCombineXYZ")
+        nt.links.new(lin(sx.outputs[0], ku, bu), cmb.inputs[0]); nt.links.new(lin(sx.outputs[2], kv, bv), cmb.inputs[1])
+        tx_ = nt.nodes.new("ShaderNodeTexImage"); tx_.image = im; tx_.interpolation = 'Cubic'; tx_.extension = 'CLIP'
+        nt.links.new(cmb.outputs[0], tx_.inputs[0])
+        # peso: normal hacia la cámara (0,45 -> 0,85) * alfa^4
+        f = lin(sn.outputs[1], float(ny), 0.0)
+        # solo lo que mira de frente: en los lados, la línea de contorno del dibujo se estiraba sobre la mejilla
+        mr = nt.nodes.new("ShaderNodeMapRange")
+        mr.inputs[1].default_value = 0.5; mr.inputs[2].default_value = 0.85
+        nt.links.new(f, mr.inputs[0])
+        pw = nt.nodes.new("ShaderNodeMath"); pw.operation = 'POWER'; pw.inputs[1].default_value = 4.0
+        nt.links.new(tx_.outputs["Alpha"], pw.inputs[0])
+        wsrc = mr.outputs[0]
+        if name == "front":
+            # Interior de la cara (ojos, nariz, boca) siempre del dibujo, aunque esté algo girado;
+            # el contorno del dibujo (línea negra de la mandíbula) queda fuera y no se estira.
+            hz_ = bone_head("Head").z
+            Cim = np.array(im.pixels[:], dtype=np.float32).reshape(H, W, 4)[::-1]
+            sk = (Cim[:, :, 0] > 0.55) & (Cim[:, :, 0] - Cim[:, :, 2] > 0.25) & (Cim[:, :, 1] > Cim[:, :, 2]) & A
+            # filas de la cara en el dibujo: desde la primera fila con bastante piel hasta el cuello
+            cnt = sk.sum(1)
+            ftop = next(y for y in range(y0, y1) if cnt[y] > 30)
+            fbot = next((y for y in range(ftop + 20, y1) if cnt[y] < 5), ftop + 150)
+            mid = range(ftop + (fbot - ftop) // 4, ftop + 3 * (fbot - ftop) // 4)
+            xs_ = [(np.nonzero(sk[y])[0].min(), np.nonzero(sk[y])[0].max()) for y in mid if cnt[y] > 4]
+            zt = dmx[2] - (ftop - y0) / (y1 - y0) * (dmx[2] - dmn[2])
+            zb = dmx[2] - (fbot - y0) / (y1 - y0) * (dmx[2] - dmn[2])
+            print("face rows", ftop, fbot, "z", zb, zt)
+            if xs_:
+                px0 = np.median([c[0] for c in xs_]); px1 = np.median([c[1] for c in xs_])
+                X0 = dmn[0] + (px0 - x0) / (x1 - x0) * hw; X1 = dmn[0] + (px1 - x0) / (x1 - x0) * hw
+                cx = (X0 + X1) / 2; hwf = (X1 - X0) / 2
+                print("face x", X0, X1)
+                d = lin(sx.outputs[0], 1.0 / hwf, -cx / hwf)
+                ab = nt.nodes.new("ShaderNodeMath"); ab.operation = 'ABSOLUTE'; nt.links.new(d, ab.inputs[0])
+                ix = nt.nodes.new("ShaderNodeMapRange"); ix.inputs[1].default_value = 0.8; ix.inputs[2].default_value = 0.62
+                nt.links.new(ab.outputs[0], ix.inputs[0])
+                iz = nt.nodes.new("ShaderNodeMapRange"); iz.interpolation_type = 'SMOOTHSTEP'
+                iz.inputs[1].default_value = zb + 0.01; iz.inputs[2].default_value = zb + 0.04
+                nt.links.new(sx.outputs[2], iz.inputs[0])
+                iz2 = nt.nodes.new("ShaderNodeMapRange"); iz2.inputs[1].default_value = zt + 0.03; iz2.inputs[2].default_value = zt
+                nt.links.new(sx.outputs[2], iz2.inputs[0])
+                inn = nt.nodes.new("ShaderNodeMapRange"); inn.inputs[1].default_value = 0.15; inn.inputs[2].default_value = 0.4
+                nt.links.new(f, inn.inputs[0])
+                m1 = nt.nodes.new("ShaderNodeMath"); m1.operation = 'MULTIPLY'; nt.links.new(ix.outputs[0], m1.inputs[0]); nt.links.new(iz.outputs[0], m1.inputs[1])
+                m2 = nt.nodes.new("ShaderNodeMath"); m2.operation = 'MULTIPLY'; nt.links.new(m1.outputs[0], m2.inputs[0]); nt.links.new(iz2.outputs[0], m2.inputs[1])
+                m3 = nt.nodes.new("ShaderNodeMath"); m3.operation = 'MULTIPLY'; nt.links.new(m2.outputs[0], m3.inputs[0]); nt.links.new(inn.outputs[0], m3.inputs[1])
+                mxw = nt.nodes.new("ShaderNodeMath"); mxw.operation = 'MAXIMUM'; nt.links.new(mr.outputs[0], mxw.inputs[0]); nt.links.new(m3.outputs[0], mxw.inputs[1])
+                wsrc = mxw.outputs[0]
+        wt = nt.nodes.new("ShaderNodeMath"); wt.operation = 'MULTIPLY'
+        nt.links.new(wsrc, wt.inputs[0]); nt.links.new(pw.outputs[0], wt.inputs[1])
+        mx_ = nt.nodes.new("ShaderNodeMix"); mx_.data_type = 'RGBA'
+        nt.links.new(wt.outputs[0], mx_.inputs[0]); nt.links.new(col_out, mx_.inputs[6]); nt.links.new(tx_.outputs[0], mx_.inputs[7])
+        col_out = mx_.outputs[2]
+HEAD = next((a[7:] for a in sys.argv if a.startswith("--head=")), "")
+if HEAD and VIEWS:
+    # Cabeza con las vistas de detalle (frente, perfil y nuca): más resolución y el perfil real de
+    # la cara y del pelo. Cada vista se encaja por la coronilla y la barbilla (anchors.json, en
+    # píxeles de la vista) y, en horizontal, por el ancho de la cara/orejas o nariz-nuca entre la
+    # altura de los ojos y la barbilla.
+    import json
+    anc = json.load(open(f"{HEAD}/anchors.json"))
+    ztop = dmx[2]; zch = zb
+    # línea de los ojos en el dibujo de cuerpo entero: filas con blanco de ojo dentro de la cara
+    imf = bpy.data.images.load(f"{VIEWS}/front_rgba.png"); Wf, Hf = imf.size
+    Cf = np.array(imf.pixels[:], dtype=np.float32).reshape(Hf, Wf, 4)[::-1]
+    Af = Cf[:, :, 3] > 0.5; ysf, xsf = np.nonzero(Af); fy0, fy1 = ysf.min(), ysf.max()
+    wh = (Cf[:, :, :3].min(2) > 0.8) & Af
+    rows = [y for y in range(int(fy0 + (fy1 - fy0) * 0.08), int(fy0 + (fy1 - fy0) * 0.25)) if wh[y].sum() >= 2]
+    ey = np.median(rows) if rows else fy0 + 0.14 * (fy1 - fy0)
+    zey = dmx[2] - (ey - fy0) / (fy1 - fy0) * (dmx[2] - dmn[2])
+    print("eye row", ey, "z", zey, "chin z", zch)
+    band = (DV[:, 2] > zch) & (DV[:, 2] < zey)
+    mx0, mx1 = DV[band, 0].min(), DV[band, 0].max()
+    my0, my1 = DV[band, 1].min(), DV[band, 1].max()
+    def rgba(name):
+        im = bpy.data.images.load(f"{HEAD}/{name}_rgba.png"); W, H = im.size
+        return im, W, H, np.array(im.pixels[:], dtype=np.float32).reshape(H, W, 4)[::-1][:, :, 3] > 0.5
+    def proj(name, top, k, haxis, h0, h1, p0, p1):
+        # v (píxel) = top + (ztop - z) * k ; u (píxel) lineal en el eje haxis: h0 -> p0, h1 -> p1
+        # (top: píxel que corresponde a ztop, aunque caiga fuera de la vista)
+        im, W, H, _ = rgba(name)
+        ku = (p1 - p0) / (h1 - h0) / W; bu = (p0 - h0 * (p1 - p0) / (h1 - h0)) / W
+        kv = k / H; bv = 1.0 - (top + ztop * k) / H
+        cmb = nt.nodes.new("ShaderNodeCombineXYZ")
+        nt.links.new(lin(sx.outputs[haxis], ku, bu), cmb.inputs[0]); nt.links.new(lin(sx.outputs[2], kv, bv), cmb.inputs[1])
+        t = nt.nodes.new("ShaderNodeTexImage"); t.image = im; t.interpolation = 'Cubic'; t.extension = 'CLIP'
+        nt.links.new(cmb.outputs[0], t.inputs[0])
+        return t
+    def rows_extent(name, r0, r1):
+        _, W, H, A = rgba(name)
+        xs = [np.nonzero(A[y])[0] for y in range(int(r0), int(r1)) if A[y].any()]
+        return np.median([x.min() for x in xs]), np.median([x.max() for x in xs])
+    # encaje vertical por los ojos y la barbilla (las vistas de detalle tienen otra proporción de pelo)
+    kf = (anc["front"]["chin"] - anc["front"]["eye"]) / (zey - zch)
+    ks = (anc["side"]["chin"] - anc["side"]["eye"]) / (zey - zch)
+    topf = anc["front"]["eye"] - (ztop - zey) * kf
+    tops = anc["side"]["eye"] - (ztop - zey) * ks
+    rf = (anc["front"]["eye"], anc["front"]["chin"])
+    rs = (anc["side"]["eye"], anc["side"]["chin"])
+    fx0, fx1 = rows_extent("front", *rf)
+    sx0, sx1 = rows_extent("side", *rs)          # perfil mirando a la derecha: nuca -> nariz
+    bx0, bx1 = rows_extent("back", *rs)
+    print("head front", fx0, fx1, "side", sx0, sx1, "back", bx0, bx1)
+    tf = proj("front", topf, kf, 0, mx0, mx1, fx0, fx1)
+    ts = proj("side", tops, ks, 1, my1, my0, sx0, sx1)
+    tb = proj("back", tops, ks, 0, mx1, mx0, bx0, bx1)
+    def mul(a_, b_):
+        m = nt.nodes.new("ShaderNodeMath"); m.operation = 'MULTIPLY'; nt.links.new(a_, m.inputs[0]); nt.links.new(b_, m.inputs[1]); return m.outputs[0]
+    def addf(a_, b_):
+        m = nt.nodes.new("ShaderNodeMath"); m.operation = 'ADD'; nt.links.new(a_, m.inputs[0]); nt.links.new(b_, m.inputs[1]); return m.outputs[0]
+    def powc(a_, e, sgn=1.0, absolute=False):
+        x = lin(a_, sgn, 0.0)
+        if absolute:
+            ab_ = nt.nodes.new("ShaderNodeMath"); ab_.operation = 'ABSOLUTE'; nt.links.new(x, ab_.inputs[0]); x = ab_.outputs[0]
+        mxn = nt.nodes.new("ShaderNodeMath"); mxn.operation = 'MAXIMUM'; nt.links.new(x, mxn.inputs[0]); mxn.inputs[1].default_value = 0.0
+        pw_ = nt.nodes.new("ShaderNodeMath"); pw_.operation = 'POWER'; nt.links.new(mxn.outputs[0], pw_.inputs[0]); pw_.inputs[1].default_value = e
+        return pw_.outputs[0]
+    def a4(t):
+        pw_ = nt.nodes.new("ShaderNodeMath"); pw_.operation = 'POWER'; nt.links.new(t.outputs["Alpha"], pw_.inputs[0]); pw_.inputs[1].default_value = 4.0
+        return pw_.outputs[0]
+    wf = mul(powc(sn.outputs[1], 3.0, -1.0), a4(tf))
+    ws = mul(powc(sn.outputs[0], 3.0, 1.0, True), a4(ts))
+    wb = mul(powc(sn.outputs[1], 3.0, 1.0), a4(tb))
+    wsum = addf(addf(wf, ws), wb)
+    def vscale(c, w):
+        v = nt.nodes.new("ShaderNodeVectorMath"); v.operation = 'SCALE'; nt.links.new(c, v.inputs[0]); nt.links.new(w, v.inputs["Scale"]); return v.outputs[0]
+    def vadd(a_, b_):
+        v = nt.nodes.new("ShaderNodeVectorMath"); v.operation = 'ADD'; nt.links.new(a_, v.inputs[0]); nt.links.new(b_, v.inputs[1]); return v.outputs[0]
+    acc = vadd(vadd(vscale(tf.outputs[0], wf), vscale(ts.outputs[0], ws)), vscale(tb.outputs[0], wb))
+    inv = nt.nodes.new("ShaderNodeMath"); inv.operation = 'DIVIDE'; inv.inputs[0].default_value = 1.0
+    mxs = nt.nodes.new("ShaderNodeMath"); mxs.operation = 'MAXIMUM'; nt.links.new(wsum, mxs.inputs[0]); mxs.inputs[1].default_value = 1e-4
+    nt.links.new(mxs.outputs[0], inv.inputs[1])
+    hc = vscale(acc, inv.outputs[0])
+    # cuánto manda la cabeza: por altura (desde el cuello) y por lo bien cubierto que esté el punto
+    hz_m = nt.nodes.new("ShaderNodeMapRange"); hz_m.inputs[1].default_value = zch - 0.01; hz_m.inputs[2].default_value = zch + 0.02
+    nt.links.new(sx.outputs[2], hz_m.inputs[0])
+    cov = nt.nodes.new("ShaderNodeMapRange"); cov.inputs[1].default_value = 0.0; cov.inputs[2].default_value = 0.25
+    nt.links.new(wsum, cov.inputs[0])
+    hm = mul(hz_m.outputs[0], cov.outputs[0])
+    mxh = nt.nodes.new("ShaderNodeMix"); mxh.data_type = 'RGBA'
+    nt.links.new(hm, mxh.inputs[0]); nt.links.new(col_out, mxh.inputs[6]); nt.links.new(hc, mxh.inputs[7])
+    col_out = mxh.outputs[2]
+nt.links.new(col_out, em.inputs[0]); nt.links.new(em.outputs[0], out.inputs[0])
 dense.data.materials.clear(); dense.data.materials.append(mat_d)
 mat = bpy.data.materials.new("hero_skin_suit"); mat.use_nodes = True
 nt2 = mat.node_tree; bsdf = nt2.nodes["Principled BSDF"]
@@ -82,6 +291,16 @@ sc.render.bake.margin = 8
 bpy.ops.object.select_all(action='DESELECT')
 dense.select_set(True); low.select_set(True); bpy.context.view_layer.objects.active = low
 bpy.ops.object.bake(type='EMIT')
+# Pelo: en el juego, con sombreado cartoon, el castaño oscuro de la referencia se veía negro.
+# Aclara los tonos marrones oscuros (no toca la ropa negra, que es gris neutro).
+P = np.array(img.pixels[:], dtype=np.float32).reshape(-1, 4)
+r, g, bl = P[:, 0], P[:, 1], P[:, 2]
+mxc = np.maximum(np.maximum(r, g), bl); mnc = np.minimum(np.minimum(r, g), bl)
+sat = (mxc - mnc) / np.maximum(mxc, 1e-4)
+hair = (r > g) & (g >= bl * 0.9) & (sat > 0.3) & (mxc < 0.22) & (mxc > 0.03)
+P[hair, :3] = np.minimum(P[hair, :3] * 1.4, 1.0)
+img.pixels.foreach_set(P.ravel())
+print("hair texels", int(hair.sum()))
 img.filepath_raw = TEX; img.file_format = 'PNG'; img.save()
 print("BAKED", TEX)
 bpy.data.objects.remove(dense)
@@ -129,35 +348,18 @@ low.select_set(True); arm.select_set(True); bpy.context.view_layer.objects.activ
 bpy.ops.object.parent_set(type='ARMATURE_AUTO')
 print("groups", len(low.vertex_groups))
 
-# ---- de vuelta a la pose T: deshacer el giro y aplicar la deformación a la malla
-bpy.context.view_layer.objects.active = arm
-bpy.ops.object.mode_set(mode='POSE')
-for side, q in rots.items():
-    pb = arm.pose.bones["upperarm_" + side]; pb.rotation_quaternion = q.inverted()
-bpy.ops.object.mode_set(mode='OBJECT')
-bpy.context.view_layer.update()
-bpy.context.view_layer.objects.active = low
-mod = [m for m in low.modifiers if m.type == 'ARMATURE'][0]
-bpy.ops.object.modifier_apply(modifier=mod.name)
-# esqueleto exactamente como el original
-bpy.context.view_layer.objects.active = arm
-bpy.ops.object.mode_set(mode='POSE')
-for pb in arm.pose.bones:
-    pb.rotation_quaternion = Quaternion(); pb.location = Vector(); pb.scale = Vector((1, 1, 1))
-bpy.ops.object.mode_set(mode='EDIT')
-for eb in arm.data.edit_bones:
-    h, t, r = store[eb.name]; eb.head = h; eb.tail = t; eb.roll = r
-bpy.ops.object.mode_set(mode='OBJECT')
-m = low.modifiers.new("arm", 'ARMATURE'); m.object = arm
+# La malla se queda con los brazos caídos y el esqueleto con esa pose como reposo: el juego
+# calibra cada hueso con su dirección de reposo, así que no hace falta la pose T (forzarla
+# estiraba la piel del costado, pegada al brazo).
 low.parent = arm; low.matrix_parent_inverse = arm.matrix_world.inverted()
 
 for o in list(bpy.data.objects):
     if o.type == 'MESH' and o is not low:
         bpy.data.objects.remove(o)
 bpy.ops.object.select_all(action='SELECT')
-bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_animations=False, export_skins=True, export_apply=False)
+bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_animations=False, export_skins=True, export_apply=False, export_image_format='JPEG', export_jpeg_quality=92)
 print("EXPORTED", OUT)
 if "--render" in sys.argv:
     sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(__file__)) + "/../hero")
     from render_util import setup_render
-    setup_render(OUT[:-4], target=(0, 0, 0.95), dist=3.4, views=((0, 'front'), (35, 'tq'), (90, 'side'), (180, 'back')), res=(500, 700), lens=45)
+    setup_render(OUT[:-4], target=(0, 0, 0.92), dist=3.6, views=((0, 'front'), (35, 'tq'), (90, 'side'), (180, 'back')), res=(500, 700), lens=45)

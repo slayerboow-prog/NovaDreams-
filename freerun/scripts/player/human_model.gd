@@ -5,7 +5,7 @@ extends Node3D
 ## assets/characters/hero.glb). Sus huesos siguen a las articulaciones del BodyRig, así que usa
 ## exactamente las mismas animaciones, IK y físicas que el cuerpo procedural.
 
-const MODEL := "res://assets/characters/hero.glb"
+const MODEL := "res://assets/characters/hero_ai.glb"
 ## Mapas de la piel (tools/athlete/aaa_textures.py): poros y microrelieve, y brillo de la piel
 const SKIN_NORMAL := "res://assets/characters/athlete_skin_normal.jpg"
 const SKIN_ROUGH := "res://assets/characters/athlete_skin_rough.jpg"
@@ -94,7 +94,7 @@ func _tune_materials(mi: MeshInstance3D) -> void:
 		m.metallic = 0.0
 		m.roughness = 0.75
 		m.metallic_specular = 0.25
-		if nm.contains("skin"):
+		if nm.contains("skin") and nm != "hero_skin_suit":
 			# cuerpo: tono liso; cara: la textura pintada ya lleva la piel
 			m.albedo_color = TOON_SKIN if nm.begins_with("body") else Color(1, 1, 1)
 			m.metallic_specular = 0.15
@@ -104,6 +104,11 @@ func _tune_materials(mi: MeshInstance3D) -> void:
 			m.metallic_specular = 0.5
 		elif nm.contains("shoe_white"):
 			m.roughness = 0.5
+		elif nm == "hero_skin_suit":
+			# personaje generado desde las imágenes: una sola textura pintada (piel y ropa), mate
+			m.albedo_color = Color(1, 1, 1)
+			m.roughness = 0.9
+			m.metallic_specular = 0.05
 		m.rim_enabled = true
 		m.rim = 0.2
 		m.rim_tint = 0.5
@@ -159,6 +164,9 @@ func _cartoon(m: StandardMaterial3D, nm: String) -> void:
 	if m.normal_enabled:
 		m.normal_scale *= 0.5
 	m.rim = minf(m.rim, 0.25)
+	if nm == "hero_skin_suit":
+		m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED   # la textura ya trae sus brillos dibujados
+		m.rim = 0.12
 	if nm.contains("skin"):
 		m.next_pass = _outline(OUTLINE_SKIN)
 	elif nm == "hair" or nm.contains("suit") or nm.contains("cargo") or nm.contains("shoe") or nm.contains("band"):
