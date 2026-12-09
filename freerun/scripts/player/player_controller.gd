@@ -1348,6 +1348,8 @@ func _state_air(dt: float) -> void:
 		jump_buffer = 0.0
 		_do_jump("run")
 		return
+	if _try_rail_land(dt):
+		return
 	var wish := wish_dir()
 	var hv := horizontal_velocity()
 	if bar_release_t > 0.0:
@@ -1843,9 +1845,14 @@ func _land() -> void:
 		velocity.z = hv2.z
 		if impact > 7.3:
 			_emit_move("Drop Landing", qmult, {"impact": impact})
+		var railed := rail.is_empty() and not trick.size() and _snap_to_rail_contact()
+		if railed:
+			_emit_move("Rail Precision", qmult, {})   # en equilibrio encima de la valla o barra
 		var narrow := sensor.is_narrow_footing(global_position, facing)
 		var on_target := target_pos != Vector3.INF and ObstacleSensor.flat(global_position - target_pos).length() < 0.7
-		if air_kind == "long" and not trick.size():
+		if railed:
+			prec = true
+		elif air_kind == "long" and not trick.size():
 			_emit_move("Long Jump", qmult, {"precision": on_target})
 			if on_target or narrow:
 				prec = true                   # cae en el borde: clava la recepción
@@ -3432,8 +3439,12 @@ func _bar_release(piv: Vector3, fwd: Vector3, phi: float, om: float, flip_d: Vec
 ## Barandilla o valla fina delante (o al lado, hacia donde se empuja): SALTO sube encima de ella
 ## y queda de pie en equilibrio. Corriendo muy rápido sigue pasándola (y VAULT la pasa siempre).
 func _try_rail_hop() -> bool:
-	if speed() > t.run_speed + 0.5:
+	# Con el parkour automático, corriendo a tope SALTO pasa la valla (vault) y trotando o parado
+	# sube encima. Sin parkour automático SALTO siempre sube encima, también desde más lejos.
+	# (Un salto normal que cae encima de una valla o barra también se queda en equilibrio.)
+	if Settings.parkour_auto and speed() > t.run_speed - 0.6:
 		return false
+	var reach := 1.8 if Settings.parkour_auto or speed() < 1.5 else 3.0
 	var dirs: Array[Vector3] = []
 	var wd := wish_dir()
 	wd.y = 0.0
@@ -3446,7 +3457,7 @@ func _try_rail_hop() -> bool:
 		var hy := 0.3
 		while hy <= 1.45 and hit.is_empty():
 			var fr := global_position + Vector3.UP * hy
-			var hh := sensor.ray(fr, fr + dir * 1.8)
+			var hh := sensor.ray(fr, fr + dir * reach)
 			if not hh.is_empty() and absf((hh.normal as Vector3).y) < 0.35:
 				hit = hh
 			hy += 0.05
@@ -3496,6 +3507,104 @@ func _try_rail_hop() -> bool:
 			"arc": 0.25 + 0.75 * maxf(dy, 0.0), "rail": {"a": center, "axis": axis, "s0": ext[0], "s1": ext[1], "y": top_y}}
 		facing = into
 		_enter_air("precision")
+		return true
+	return false
+
+## Apoyo fino (valla, barandilla, barra) cuya parte de arriba está en `p`: devuelve la barandilla
+## (centro, eje, extremos, altura) o {} si no es fina (más de ~16 cm de ancho) o es muy corta.
+func _rail_from_top(p: Vector3) -> Dictionary:
+	var top_y := p.y
+	var has_top := func(q: Vector3) -> bool:
+		var h := sensor.ray(Vector3(q.x, top_y + 0.25, q.z), Vector3(q.x, top_y - 0.2, q.z))
+		return not h.is_empty() and absf(float(h.position.y) - top_y) < 0.06
+	for k in 8:
+		var ang := k * PI / 8.0
+		var ax := Vector3(cos(ang), 0.0, sin(ang))
+		var perp := ax.cross(Vector3.UP).normalized()
+		if not (has_top.call(p + ax * 0.25) and has_top.call(p - ax * 0.25)):
+			continue
+		if has_top.call(p + perp * 0.1) or has_top.call(p - perp * 0.1):
+			continue
+		# Centro exacto a lo ancho (rayos desde los dos lados justo bajo la parte de arriba)
+		var yy := top_y - 0.025
+		var e1 := sensor.ray(Vector3(p.x, yy, p.z) + perp * 0.3, Vector3(p.x, yy, p.z))
+		var e2 := sensor.ray(Vector3(p.x, yy, p.z) - perp * 0.3, Vector3(p.x, yy, p.z))
+		var center := Vector3(p.x, top_y, p.z)
+		if not e1.is_empty() and not e2.is_empty():
+			center = ((e1.position as Vector3) + (e2.position as Vector3)) * 0.5
+			center.y = top_y
+		var ext := [0.0, 0.0]
+		for sg in [1, -1]:
+			var d := 0.2
+			while d <= 12.0 and has_top.call(center + ax * (d * sg)):
+				d += 0.2
+			ext[0 if sg < 0 else 1] = (d - 0.2) * sg
+		if float(ext[1]) - float(ext[0]) < 0.6:
+			continue
+		return {"a": center, "axis": ax, "s0": ext[0], "s1": ext[1], "y": top_y}
+	return {}
+
+## Ha caído con la cápsula apoyada en el canto de una valla o barra fina (los pies un poco a un
+## lado): se coloca encima de ella, en equilibrio, en vez de quedarse de pie en el borde.
+func _snap_to_rail_contact() -> bool:
+	for k in get_slide_collision_count():
+		var col := get_slide_collision(k)
+		if col.get_normal().y < 0.3:
+			continue
+		var cp := col.get_position()
+		var h := sensor.ray(Vector3(cp.x, global_position.y + 0.25, cp.z), Vector3(cp.x, global_position.y - 0.3, cp.z))
+		if h.is_empty():
+			continue
+		var r := _rail_from_top(h.position)
+		if r.is_empty():
+			continue
+		var ax: Vector3 = r.axis
+		var a: Vector3 = r.a
+		var sp := clampf((global_position - a).dot(ax), float(r.s0) + 0.2, float(r.s1) - 0.2)
+		var to := a + ax * sp
+		if not sensor.ray(to + Vector3.UP * 0.1, to + Vector3.UP * 1.7).is_empty():
+			continue
+		global_position = Vector3(to.x, float(r.y), to.z)
+		rail = r
+		velocity = Vector3.ZERO
+		var hf := ObstacleSensor.flat(facing).normalized()
+		if absf(hf.dot(ax)) > 0.5:
+			facing = ax if hf.dot(ax) >= 0.0 else -ax
+		return true
+	return false
+
+## Cayendo encima de una valla, barandilla o barra (salto de precisión, desde un muro, soltándose
+## de otra barra...): los pies se posan en ella y queda de pie en equilibrio.
+func _try_rail_land(dt: float) -> bool:
+	if velocity.y > 0.0 or state_time < 0.12 or tricks.upright_error() > deg_to_rad(40.0) or air_kind == "dive":
+		return false
+	var nxt := global_position + velocity * dt
+	for q: Vector3 in [nxt, global_position]:
+		var h := sensor.ray(Vector3(q.x, global_position.y + 0.25, q.z), Vector3(q.x, nxt.y - 0.04, q.z))
+		if h.is_empty() or (h.normal as Vector3).y < 0.7:
+			continue
+		var r := _rail_from_top(h.position)
+		if r.is_empty():
+			continue
+		var ax: Vector3 = r.axis
+		var a: Vector3 = r.a
+		var s_hit := (q - a).dot(ax)
+		if s_hit < float(r.s0) or s_hit > float(r.s1):
+			continue                                # pasado el extremo: cae
+		var sp := clampf(s_hit, float(r.s0) + 0.2, float(r.s1) - 0.2)
+		# Sitio para el cuerpo encima
+		var to := a + ax * sp
+		if not sensor.ray(to + Vector3.UP * 0.1, to + Vector3.UP * 1.7).is_empty():
+			continue
+		global_position = Vector3(to.x, float(r.y), to.z)
+		rail = r
+		velocity = Vector3.ZERO
+		var hf := ObstacleSensor.flat(facing)
+		var along := ax if hf.dot(ax) >= 0.0 else -ax
+		if absf(hf.normalized().dot(ax)) > 0.5:
+			facing = along                       # mirando a lo largo: sigue en esa dirección
+		_set_state(State.GROUND)
+		_emit_move("Rail Precision", 1.0, {})
 		return true
 	return false
 

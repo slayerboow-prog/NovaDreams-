@@ -159,6 +159,7 @@ func _run_all() -> void:
 	await t_bar_hang_swing()
 	await t_bar_moves()
 	await t_bar_release()
+	await t_rail_precision_land()
 	await t_rail_and_bar_side()
 	await t_cinematic_camera()
 	await t_city_bar()
@@ -5267,6 +5268,82 @@ func t_bar_release() -> void:
 				"Fly Away" in moves and info.style == want and info.pitch > deg_to_rad(300) and player.state != S.CRASH, str(player.state))
 		await run(func(i, f): pass, 30)
 	body.queue_free()
+	await get_tree().physics_frame
+
+## Saltos de precisión encima de vallas y barras: cayendo encima se posa y queda en equilibrio
+## (desde arriba, corriendo desde lejos y soltándose de una barra)
+func t_rail_precision_land() -> void:
+	var S := PlayerController.State
+	var mk := func(size: Vector3, pos: Vector3) -> StaticBody3D:
+		var b := StaticBody3D.new()
+		var c := CollisionShape3D.new()
+		var x := BoxShape3D.new()
+		x.size = size
+		c.shape = x
+		b.add_child(c)
+		game.add_child(b)
+		b.global_position = pos
+		return b
+	var made := []
+	# 1) Cayendo encima de una valla (perpendicular al camino)
+	made.append(mk.call(Vector3(3.0, 0.05, 0.05), Vector3(-35, 1.0, 26)))
+	# 2) Barra alta
+	made.append(mk.call(Vector3(3.0, 0.05, 0.05), Vector3(-40, 2.35, 26)))
+	await get_tree().physics_frame
+	for c in [["valla", Vector3(-35, 2.2, 26.15), 1.025], ["barra alta", Vector3(-40, 3.4, 26.15), 2.375]]:
+		await place(c[1], Vector3.FORWARD)
+		player.velocity = Vector3(0, -0.5, -0.3)
+		player._enter_air("jump")
+		moves.clear()
+		await run(func(i, f): pass, 90, func(): return player.state != S.AIR and _f > 3)
+		await run(func(i, f): pass, 30)
+		check("Precisión: cayendo encima de la %s se queda de pie en equilibrio (y=%.2f, %s)" % [c[0], player.global_position.y, str(moves)],
+			player.state == S.GROUND and absf(player.global_position.y - float(c[2])) < 0.06 and player._on_rail() and "Rail Precision" in moves, str(player.state))
+	# 3) Corriendo hacia la valla, SALTO desde 2,5 m: sube encima y se queda
+	await place(Vector3(-35, 0.1, 33.0), Vector3.FORWARD)
+	player.camera_yaw = 0.0
+	moves.clear()
+	var st := {"j": false, "air": false}
+	await run(func(i, f):
+		i.move = Vector2(0, 0.6) if not st.j else Vector2.ZERO        # trotando
+		var jp: bool = not st.j and player.global_position.z < 27.6 and player.state == S.GROUND
+		if jp:
+			st.j = true
+		st.air = st.air or (st.j and player.state == S.AIR)
+		i.jump_pressed = jp
+		i.jump_held = jp, 200, func(): return st.air and player.state != S.AIR)
+	await run(func(i, f): pass, 30)
+	check("Precisión: trotando, SALTO desde 1,6 m sube encima de la valla y se queda (y=%.2f, %s)" % [player.global_position.y, str(moves)],
+		player.state == S.GROUND and absf(player.global_position.y - 1.025) < 0.06 and "Rail Precision" in moves, str(player.state))
+	# 4) Soltándose de una barra con salto de precisión encima de una valla (a lo largo del vuelo)
+	for b in made:
+		b.queue_free()
+	made.clear()
+	made.append(mk.call(Vector3(3.0, 0.05, 0.05), Vector3(-35, 2.35, 26)))
+	made.append(mk.call(Vector3(0.05, 0.05, 7.0), Vector3(-35, 0.9, 20.5)))
+	await get_tree().physics_frame
+	await place(Vector3(-35, 0.5, 26.7), Vector3.FORWARD)
+	player.camera_yaw = 0.0
+	player.velocity = Vector3(0, 1.5, -1.2)
+	player._enter_air("jump")
+	await run(func(i, f): i.jump_pressed = f == 2; i.jump_held = f == 2, 12, func(): return player.state == S.HANG)
+	var ok_hang: bool = player.state == S.HANG
+	if ok_hang:
+		player.hang.phi = 0.0
+		player.hang.omega = 3.0
+	moves.clear()
+	var rel := {"r": false}
+	await run(func(i, f):
+		var go: bool = player.state == S.HANG and float(player.hang.phi) > 0.4 and float(player.hang.omega) > 0.0 and f > 20 and not rel.r
+		if go:
+			rel.r = true
+		i.jump_pressed = go
+		i.jump_held = go, 300, func(): return rel.r and player.state != S.AIR and player.state != S.HANG)
+	await run(func(i, f): pass, 30)
+	check("Precisión: soltándose de la barra cae encima de la valla y se queda (y=%.2f, %s)" % [player.global_position.y, str(moves)],
+		ok_hang and player.state == S.GROUND and absf(player.global_position.y - 0.925) < 0.06 and "Rail Precision" in moves, str(player.state))
+	for b in made:
+		b.queue_free()
 	await get_tree().physics_frame
 
 ## Peatones: aparecen alrededor, pisan suelo libre (nunca dentro de un muro) y se apartan
