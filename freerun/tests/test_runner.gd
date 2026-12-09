@@ -158,6 +158,7 @@ func _run_all() -> void:
 	await t_smooth_visual()
 	await t_bar_hang_swing()
 	await t_bar_moves()
+	await t_bar_release()
 	await t_rail_and_bar_side()
 	await t_cinematic_camera()
 	await t_city_bar()
@@ -5210,6 +5211,61 @@ func t_bar_moves() -> void:
 	var dz := (player.global_position - p0).dot(fw)
 	check("Barra: SALTO en apoyo sale por debajo de la barra (%.1f m hacia delante, %s)" % [dz, str(moves)], "Underswing" in moves and player.state == S.GROUND and dz > 1.2 and dz < 5.0, "")
 	check("Barra: los balanceos nuevos puntúan y tienen nombre", ComboSystem.MOVES.has("Hip Circle") and ComboSystem.MOVES.has("Back Giant") and MoveNames.es("Underswing") == "Salida por debajo de la barra", "")
+	body.queue_free()
+	await get_tree().physics_frame
+
+## Soltarse de la barra balanceando: SALTO = salto de precisión hacia delante (clava la recepción);
+## botón de mortal ADELANTE / ATRÁS = se suelta y hace ese mortal
+func t_bar_release() -> void:
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(3.0, 0.05, 0.05)
+	cs.shape = bx
+	body.add_child(cs)
+	game.add_child(body)
+	body.global_position = Vector3(-35, 2.35, 26)
+	await get_tree().physics_frame
+	var S := PlayerController.State
+	for case in [["precision", 99], ["mortal adelante", 2], ["mortal atrás", -2]]:
+		await place(Vector3(-35, 0.5, 26.7), Vector3.FORWARD)
+		player.camera_yaw = 0.0
+		player.velocity = Vector3(0, 1.5, -1.2)
+		player._enter_air("jump")
+		await run(func(i, f): i.jump_pressed = f == 2; i.jump_held = f == 2, 12, func(): return player.state == S.HANG)
+		if player.state != S.HANG:
+			check("Barra (%s): se agarra para soltarse" % case[0], false, str(player.state))
+			continue
+		player.hang.phi = 0.0
+		player.hang.omega = 3.0
+		moves.clear()
+		var p0 := player.global_position
+		var info := {"pitch": 0.0, "rel": false, "style": ""}
+		var sec: int = case[1]
+		await run(func(i, f):
+			i.move = Vector2(0, 1) if player.state == S.HANG else Vector2.ZERO
+			var go: bool = player.state == S.HANG and float(player.hang.phi) > 0.4 and float(player.hang.omega) > 0.0 and f > 30
+			if go and not info.rel:
+				info.rel = true
+				if sec == 99:
+					i.jump_pressed = true
+					i.jump_held = true
+				else:
+					i.flip_press = sec
+			if player.state == S.AIR:
+				info.pitch = maxf(info.pitch, absf(float(player.tricks.total.get("pitch", 0.0))))
+				if player.tricks.style != "":
+					info.style = player.tricks.style, 300,
+			func(): return info.rel and player.state in [S.GROUND, S.ROLL, S.CRASH] and _f > 5)
+		var dz := p0.z - player.global_position.z
+		if sec == 99:
+			check("Barra: balanceando, SALTO hace un salto de precisión hacia delante y clava (%.1f m, %s)" % [dz, str(moves)],
+				"Lache" in moves and "Precision Jump" in moves and player.state == S.GROUND and dz > 2.0 and dz < 8.0, str(player.state))
+		else:
+			var want := "front" if sec == 2 else "back"
+			check("Barra: balanceando, botón de %s se suelta y hace el mortal (%.0f°, estilo %s, %s)" % [case[0], rad_to_deg(info.pitch), info.style, str(moves)],
+				"Fly Away" in moves and info.style == want and info.pitch > deg_to_rad(300) and player.state != S.CRASH, str(player.state))
+		await run(func(i, f): pass, 30)
 	body.queue_free()
 	await get_tree().physics_frame
 

@@ -1350,6 +1350,11 @@ func _state_air(dt: float) -> void:
 		return
 	var wish := wish_dir()
 	var hv := horizontal_velocity()
+	if bar_release_t > 0.0:
+		# Recién soltado de la barra: el joystick venía empujando el balanceo (con la cámara de lado
+		# eso apuntaba a un lado o atrás); no desvía ni frena el salto hasta pasado un momento
+		bar_release_t -= dt
+		wish = Vector3.ZERO
 	if air_kind == "wall" and tricks.air_time < 0.5:
 		# Recién empujado desde la pared (palm flip, wall flip): no se puede volver hacia ella en el
 		# aire (el cuerpo girando la atravesaría); sí dirigir hacia los lados o alejarse
@@ -3119,6 +3124,7 @@ const BAR_LC := 1.1                      # barra-centro de masas (m): ritmo del 
 const BAR_PUMP := 3.2                    # impulso del joystick (rad/s²)
 const BAR_DAMP := 0.12
 var bar_catch_cd := 0.0
+var bar_release_t := 0.0
 
 func _try_bar_catch(wide := false) -> bool:
 	if ledge_cooldown > 0.0 or bar_catch_cd > 0.0 or velocity.y > (7.0 if wide else 3.0) \
@@ -3240,27 +3246,15 @@ func _bar_swing(dt: float) -> bool:
 	hang.omega = om
 	global_position = piv + _bar_rot(nphi, fwd) * Vector3(0, -HANG_REACH, 0)
 	velocity = Vector3.ZERO
-	if (jump_buffer > 0.0 or intent.flick != Vector2.ZERO) and state_time > 0.05:
+	# Botones de mortal colgado (ADELANTE, ATRÁS, LATERAL): se suelta y hace ese mortal
+	var flip_d := Vector2.ZERO
+	if intent.flip_press != 99:
+		flip_d = TouchControls.sector_dir(intent.flip_press)
+	elif intent.flick != Vector2.ZERO:
+		flip_d = intent.flick
+	if (jump_buffer > 0.0 or flip_d != Vector2.ZERO) and state_time > 0.05:
 		jump_buffer = 0.0
-		# Suelta con la velocidad del centro de masas en ese punto del vaivén (más un tirón de brazos)
-		var tang := (fwd * cos(nphi) + Vector3.UP * sin(nphi))
-		var v := (tang * om * BAR_LC * 1.05).limit_length(7.0) + Vector3.UP * 2.0
-		if v.dot(fwd) < 1.5 and absf(om) < 1.0:
-			v += fwd * 2.5                            # sin balanceo: lache corto hacia delante
-		velocity = v
-		# Sale con los pies en su sitio (no dentro de la barra)
-		global_position = piv + _bar_rot(nphi, fwd) * Vector3(0, -HANG_REACH * 0.55, 0) - Vector3.UP * 0.9
-		ledge_cooldown = 0.45
-		bar_catch_cd = 0.6
-		_enter_air("ledge")
-		buoy_air = true                           # el balanceo da el vuelo (tope de 2 m, como la boya)
-		tricks.takeoff_kind = "wall"
-		var fly := intent.flick != Vector2.ZERO or (absf(nphi) > 1.2 and om * nphi > 0.0)
-		_emit_move("Fly Away" if fly else "Lache", 1.0, {"difficulty": clampf(0.4 + absf(om) * 0.12, 0.4, 1.0)})
-		if intent.flick != Vector2.ZERO:
-			tricks.apply_flick(intent.flick)
-		elif fly:
-			tricks.apply_flick(Vector2(0, -1) if nphi > 0.0 else Vector2(0, 1))   # salida en mortal
+		_bar_release(piv, fwd, nphi, om, flip_d)
 		return true
 	# VAULT colgado: sube por encima de la barra hasta quedar en apoyo (dominada con subida o, con
 	# balanceo, kip). Necesita sitio encima de la barra.
@@ -3330,8 +3324,9 @@ func _bar_support_tick(dt: float) -> bool:
 			hang.circ = 0.0
 			global_position = _bar_support_pos(piv, fwd, 0.0)
 			var mv := clampf(intent.move.y, -1.0, 1.0) if intent.move.length() > 0.3 else 0.0
-			if (jump_buffer > 0.0 or intent.flick != Vector2.ZERO) and tt > 0.12:
-				hang.flip = intent.flick
+			var sfl := TouchControls.sector_dir(intent.flip_press) if intent.flip_press != 99 else intent.flick
+			if (jump_buffer > 0.0 or sfl != Vector2.ZERO) and tt > 0.12:
+				hang.flip = sfl
 				jump_buffer = 0.0
 				hang.mode = "under"
 				hang.t = 0.0
@@ -3392,12 +3387,47 @@ func _bar_support_tick(dt: float) -> bool:
 				bar_catch_cd = 0.6
 				_enter_air("ledge")
 				buoy_air = true
-				tricks.takeoff_kind = "wall"
+				tricks.takeoff_kind = "ledge"
 				_emit_move("Underswing", 1.0, {"difficulty": 0.6})
 				if fl != Vector2.ZERO:
 					tricks.apply_flick(fl)
 				return true
 	return false
+
+## Suelta la barra desde el balanceo. Sin mortal: salto de PRECISIÓN hacia delante (llega más lejos
+## cuanto más balanceo lleve y si suelta subiendo hacia delante) y clava la recepción. Con botón de
+## mortal: sale más alto y hace ese mortal (adelante viaja hacia delante; atrás, hacia donde vaya
+## el balanceo; lateral, hacia delante).
+func _bar_release(piv: Vector3, fwd: Vector3, phi: float, om: float, flip_d: Vector2) -> void:
+	# Velocidad del cuerpo en lo más bajo del vaivén (energía del balanceo)
+	var v_sw := sqrt(om * om * BAR_LC * BAR_LC + 2.0 * 9.8 * BAR_LC * (1.0 - cos(phi)))
+	var good := om > 0.3 and phi > 0.2                 # suelta subiendo hacia delante: más lejos
+	var vf := clampf(1.4 + 0.35 * v_sw, 1.6, 4.6) * (1.12 if good else 1.0)
+	var vy := 3.7 + 0.12 * v_sw
+	var flip := flip_d != Vector2.ZERO
+	if flip:
+		vy = 5.3 + 0.15 * v_sw                         # altura para que dé la vuelta entera
+		vf = clampf(1.8 + 0.4 * v_sw, 1.8, 5.0)
+		if flip_d.y < -0.5 and om < -0.5:
+			vf = -clampf(1.5 + 0.3 * v_sw, 1.5, 3.5)   # mortal atrás con el balanceo hacia atrás: viaja atrás
+	velocity = fwd * vf + Vector3.UP * vy
+	# Sale con los pies en su sitio (no dentro de la barra)
+	global_position = piv + _bar_rot(phi, fwd) * Vector3(0, -HANG_REACH * 0.55, 0) - Vector3.UP * 0.9
+	ledge_cooldown = 0.45
+	bar_catch_cd = 0.6
+	facing = fwd
+	_enter_air("ledge" if flip else "precision")
+	bar_release_t = 0.45
+	buoy_air = true                                    # el balanceo da el vuelo (tope de 2 m, como la boya)
+	tricks.takeoff_kind = "ledge"
+	var diff := clampf(0.4 + v_sw * 0.1, 0.4, 1.0)
+	if flip:
+		_emit_move("Fly Away", 1.0, {"difficulty": diff})
+		tricks.apply_flick(flip_d)
+		mad_stage = 2
+	else:
+		precision_t = 2.0                              # recepción de precisión: clava sin pasos
+		_emit_move("Lache", 1.0, {"difficulty": diff})
 
 ## Barandilla o valla fina delante (o al lado, hacia donde se empuja): SALTO sube encima de ella
 ## y queda de pie en equilibrio. Corriendo muy rápido sigue pasándola (y VAULT la pasa siempre).
