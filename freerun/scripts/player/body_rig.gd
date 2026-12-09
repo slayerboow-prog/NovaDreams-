@@ -421,6 +421,8 @@ func _process(dt: float) -> void:
 			_tilt = Basis()
 	_bank_yaw = _yaw
 	_yaw = lerp_angle(_yaw, yaw_target, 1.0 - exp(-20.0 * dt))
+	if st == PlayerController.State.HANG and player.hang.has("pivot"):
+		_yaw = yaw_target                  # en la barra el giro lo hace la pirueta (sobre el eje del cuerpo)
 	rotation.y = _yaw
 	var smp := {}
 	var ground_contacts := {}
@@ -572,6 +574,9 @@ func _process(dt: float) -> void:
 			# Piernas colgando algo hacia atrás (rodillas flexionadas lejos de la pared, nunca dentro)
 			target.hip_l.x = -0.05 + sw * 0.5; target.hip_r.x = -0.12 + sw * 0.5
 			target.knee_l.x = -0.45; target.knee_r.x = -0.3
+			if player.hang.has("pivot"):
+				_bar_pose(target)
+				blend_speed = 18.0
 		PlayerController.State.CLIMB_UP:
 			# Subida por fases: TIRÓN (codos doblados, el pecho sube al borde) · EMPUJE (brazos
 			# estirándose hacia abajo junto a la cadera, el tronco se inclina por encima del borde y una
@@ -710,8 +715,9 @@ func _process(dt: float) -> void:
 	pivot.position = Vector3(0.0, COM_HEIGHT - body_drop, 0.0)   # (los apoyos desplazan el cuerpo cada fotograma)
 	var bar_swing := st == PlayerController.State.HANG and player.hang.has("pivot")
 	if bar_swing:
-		# Balanceo en barra: el cuerpo entero gira alrededor de las manos (los pies van en el péndulo)
-		var rb := Basis(Vector3.RIGHT, float(player.hang.get("phi", 0.0)))
+		# Balanceo en barra: el cuerpo entero gira alrededor de las manos (los pies van en el péndulo);
+		# en apoyo / vuelta de cadera gira alrededor de la barra a la altura de la cadera
+		var rb := Basis(Vector3.RIGHT, _bar_angle()) * Basis(Vector3.UP, PI * float(player.hang.get("turn", 0.0)))
 		pivot.basis = rb * pivot.basis
 		pivot.position = rb * pivot.position
 	if st != PlayerController.State.HANG:
@@ -1121,24 +1127,82 @@ func _bar_support() -> void:
 	if axis.dot(right) < 0.0:
 		axis = -axis
 	axis = axis.normalized()
-	var rb := Basis(Vector3.RIGHT, float(hg.get("phi", 0.0)))
+	var w := clampf(float(hg.get("sup_w", 0.0)), 0.0, 1.0)
+	var rb := Basis(Vector3.RIGHT, _bar_angle())
 	var pb := (pivot.get_parent() as Node3D).global_basis.orthonormalized()
-	var radial := (pb * rb * Vector3.UP).normalized()      # del cuerpo hacia la barra
+	var radial := (pb * rb * Vector3.UP).normalized()      # del cuerpo hacia la barra (colgado)
 	var front := (pb * rb * Vector3.FORWARD).normalized()  # hacia donde mira el pecho
 	var mid := ((joints.shoulder_l as Node3D).global_position + (joints.shoulder_r as Node3D).global_position) * 0.5
 	var want := piv - radial * BAR_SHOULDER - front * 0.1     # (los hombros de la malla van ~10 cm por delante)
+	# En apoyo los hombros quedan por encima de la barra y algo por delante (brazos estirados abajo)
+	var want_sup := piv + radial * BAR_SUP_SHOULDER + front * 0.06
+	want = want.lerp(want_sup, w)
 	var delta := want - mid
 	delta -= axis * delta.dot(axis)                        # a lo largo de la barra no se mueve
-	pivot.global_position += delta.limit_length(0.4)
+	pivot.global_position += delta.limit_length(0.6)
 	var pole := -front                                     # codos hacia atrás (el pecho delante)
 	for sd in ["l", "r"]:
 		var sgn := -1.0 if sd == "l" else 1.0
 		var grip := piv + axis * BAR_GRIP_W * sgn
-		_limb_ik("h" + sd, grip - radial * 0.02, 1.0)
+		_limb_ik("h" + sd, grip - radial * 0.02 * (1.0 - w) + radial * 0.02 * w, 1.0)
 		contact_w["h" + sd] = 1.0
 		if human:
-			# Muñeca por debajo y detrás de la barra: la palma apoya en la cara de atrás y los dedos pasan por encima
-			human.hand_goals[sd] = [grip - radial * 0.065 - front * 0.05, pole]
+			# Colgado: muñeca por debajo y detrás de la barra (la palma en la cara de atrás, los dedos
+			# por encima). En apoyo: la palma encima de la barra, muñeca por encima
+			var hang_goal := grip - radial * 0.065 - front * 0.05
+			var sup_goal := grip + radial * 0.05 - front * 0.02
+			human.hand_goals[sd] = [hang_goal.lerp(sup_goal, w), pole]
+
+const BAR_SUP_SHOULDER := 0.5           # apoyo: barra → línea de hombros (brazos estirados hacia abajo)
+
+## Ángulo del cuerpo alrededor de la barra: el del péndulo colgado o, en apoyo, el de la vuelta de cadera
+func _bar_angle() -> float:
+	var hg: Dictionary = player.hang
+	var w := clampf(float(hg.get("sup_w", 0.0)), 0.0, 1.0)
+	return lerpf(float(hg.get("phi", 0.0)), float(hg.get("circ", 0.0)), w)
+
+## Pose en la barra. Colgado: balanceo de gimnasta (arqueado detrás, carpado y patada delante) que
+## sigue al péndulo. En apoyo: brazos estirados abajo, tronco algo inclinado sobre la barra; en la
+## vuelta de cadera y la salida por debajo se carpa (piernas pegadas a la barra).
+func _bar_pose(target: Dictionary) -> void:
+	var hg: Dictionary = player.hang
+	var phi := float(hg.get("phi", 0.0))
+	var om := float(hg.get("omega", 0.0))
+	var w := clampf(float(hg.get("sup_w", 0.0)), 0.0, 1.0)
+	var mode: String = hg.get("mode", "hang")
+	# Colgado
+	var hip := clampf(-0.18 * om + 0.45 * sin(phi), -0.55, 1.0)
+	var knee := -0.12 - 0.35 * clampf(absf(om) * 0.15, 0.0, 1.0) * clampf(0.5 - 0.5 * signf(om * phi), 0.0, 1.0)
+	var h_spine := hip * 0.25
+	var h_sh := 3.12
+	var h_elb := 0.05
+	if mode == "up":
+		# Tirón: codos doblados a mitad de la dominada
+		var u := clampf(float(hg.get("t", 0.0)) / PlayerController.BAR_UP_TIME, 0.0, 1.0)
+		h_elb = lerpf(0.05, 1.9, sin(u * PI))
+		hip = lerpf(hip, 0.35, u)
+	# Apoyo
+	var s_hip := 0.3
+	var s_spine := 0.18
+	var s_knee := -0.08
+	if mode == "circle":
+		var u := clampf(float(hg.get("t", 0.0)) / PlayerController.BAR_CIRCLE_TIME, 0.0, 1.0)
+		var pk := sin(u * PI)
+		s_hip = lerpf(0.3, 1.45, pk)
+		s_spine = lerpf(0.18, 0.45, pk)
+	elif mode == "under":
+		var u := clampf(float(hg.get("t", 0.0)) / PlayerController.BAR_UNDER_TIME, 0.0, 1.0)
+		s_hip = lerpf(1.3, 0.2, u * u)               # carpado y se abre al soltar
+		s_spine = lerpf(0.4, -0.1, u)
+	elif mode == "cast":
+		s_hip = -0.35                                # piernas atrás al bajar
+		s_spine = -0.1
+	target.hip_l.x = lerpf(hip, s_hip, w); target.hip_r.x = lerpf(hip, s_hip, w)
+	target.knee_l.x = lerpf(knee, s_knee, w); target.knee_r.x = lerpf(knee - 0.05, s_knee, w)
+	target.spine.x = lerpf(h_spine, s_spine, w)
+	target.neck.x = lerpf(0.15 - hip * 0.15, -0.05, w)
+	target.shoulder_l.x = lerpf(h_sh, 0.2, w); target.shoulder_r.x = lerpf(h_sh, 0.2, w)
+	target.elbow_l.x = lerpf(h_elb, 0.05, w); target.elbow_r.x = lerpf(h_elb, 0.05, w)
 
 ## Corriendo contra una pared o una caja alta: la zancada se acorta para que el pie de delante no
 ## se meta dentro (la pierna no se adelanta más de lo que deja el hueco hasta el obstáculo).

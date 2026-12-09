@@ -157,6 +157,9 @@ func _run_all() -> void:
 	await t_edge_and_takeoff()
 	await t_smooth_visual()
 	await t_bar_hang_swing()
+	await t_bar_moves()
+	await t_rail_and_bar_side()
+	await t_cinematic_camera()
 	await t_city_bar()
 	await t_stair_assist()
 	await t_crowd()
@@ -4887,6 +4890,156 @@ func t_park() -> void:
 
 ## Cámara lenta: al empezar un mortal el tiempo va más despacio ~1,5 s y vuelve a la normalidad.
 ## Barras: saltar bajo una barra = colgarse; joystick ↑ impulsa el balanceo; SALTO suelta lejos
+## Vídeos del jugador: SALTO junto a una valla fina sube encima (no la pasa) y se anda por ella;
+## SALTO al lado de una barra alta llega a colgarse; el joystick impulsa hacia delante y hacia
+## atrás aunque la cámara mire a lo largo de la barra; SALTO suelta al momento.
+func t_cinematic_camera() -> void:
+	var cr: CameraRig = game.camera
+	var gp0 := Settings.graphics_preset
+	Settings.graphics_preset = 1
+	Settings.camera_fx = 1.0
+	Settings.motion_blur = true
+	cr.set_process(true)
+	# Valla baja para el vault
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(3.0, 0.9, 0.5)
+	cs.shape = bx
+	body.add_child(cs)
+	game.add_child(body)
+	body.global_position = Vector3(-35, 0.45, 18)
+	await get_tree().physics_frame
+	await place(Vector3(-35, 0.1, 44), Vector3.FORWARD)
+	cr.snap()
+	await run(func(i, f): pass, 30)
+	var idle_fov := cr.cam.fov
+	var idle_len := cr._len
+	var seen := {}
+	var m := {"near": 99.0, "fov": 0.0, "sh": 0.0, "blur": false, "len_s": 0.0, "kick": 0.0, "len_air": 0.0}
+	var rec := func():
+		seen[CameraDirector.NAMES[cr.director.state]] = true
+		var head := player.global_position + Vector3.UP * 1.55
+		m.near = minf(m.near, cr.cam.global_position.distance_to(head))
+	# 1) Sprint hacia la valla y VAULT
+	await run(func(i, f):
+		i.move = Vector2(0, 1)
+		rec.call()
+		if cr.director.state == CameraDirector.Cam.SPRINT:
+			m.fov = maxf(m.fov, cr.cam.fov); m.sh = maxf(m.sh, absf(cr._shoulder)); m.len_s = cr._len
+			m.blur = m.blur or cr._blur_rect.visible
+		i.vault_pressed = player.global_position.z < 19.6 and player.state == PlayerController.State.GROUND, 200,
+		func(): return player.global_position.z < 15.5 and player.state == PlayerController.State.GROUND)
+	check("Cámara: en sprint baja, se acerca y va al hombro (FOV %.1f→%.1f, hombro %.2f m, dist. %.2f→%.2f)" % [idle_fov, m.fov, m.sh, idle_len, m.len_s],
+		seen.has("SPRINT") and m.fov > idle_fov + 6.0 and m.sh > 0.3 and m.len_s < idle_len, str(seen.keys()))
+	check("Cámara: desenfoque de velocidad activo en sprint", m.blur, "")
+	check("Cámara: el vault tiene su propio encuadre (%s)" % str(seen.keys()), seen.has("VAULT") or seen.has("KONG") or seen.has("MONKEY"), str(moves))
+	# 2) Salto en carrera: se aleja; al aterrizar, impulso
+	await place(Vector3(-35, 0.1, 44), Vector3.FORWARD)
+	seen.clear()
+	await run(func(i, f):
+		i.move = Vector2(0, 1)
+		i.jump_pressed = f == 70; i.jump_held = f >= 70 and f < 80
+		rec.call()
+		if cr.director.state in [CameraDirector.Cam.JUMP, CameraDirector.Cam.FALL]:
+			m.len_air = maxf(m.len_air, cr._len)
+		m.kick = minf(m.kick, cr.director._kick), 160)
+	check("Cámara: en el salto se aleja (%.2f m) y al caer da un impulso (%.3f)" % [m.len_air, m.kick],
+		seen.has("JUMP") and seen.has("LANDING") and m.len_air > m.len_s + 0.15 and m.kick < -0.01, str(seen.keys()))
+	# 3) Mortal atrás parado: encuadre abierto (cuerpo entero)
+	await place(Vector3(-35, 0.1, 44), Vector3.FORWARD)
+	await run(func(i, f): pass, 40)
+	seen.clear()
+	var lf := {"len": 0.0, "sh": 9.0}
+	await run(func(i, f):
+		i.jump_pressed = f == 0; i.flick = Vector2(0, -1) if f == 0 else Vector2.ZERO
+		i.tuck = f > 3 and f < 26; i.jump_held = i.tuck
+		rec.call()
+		if cr.director.state == CameraDirector.Cam.FLIP:
+			lf.len = maxf(lf.len, cr._len); lf.sh = minf(lf.sh, absf(cr._shoulder)), 240,
+		func(): return _f > 10 and player.state == PlayerController.State.GROUND)
+	check("Cámara: en el mortal se abre el plano (dist. %.2f > %.2f) y se centra (hombro %.2f)" % [lf.len, idle_len, lf.sh],
+		seen.has("FLIP") and lf.len > idle_len + 0.2 and lf.sh < 0.3, str(seen.keys()))
+	check("Cámara: nunca se mete en el atleta (mín. %.2f m de la cabeza)" % m.near, m.near > 1.2, "")
+	# 4) Parado: vuelve a la normalidad; con intensidad 0, la cámara clásica
+	await run(func(i, f): pass, 150)
+	check("Cámara: parado vuelve al encuadre normal (FOV %.1f, sin desenfoque)" % cr.cam.fov,
+		absf(cr.cam.fov - CameraRig.BASE_FOV * Settings.camera_fov) < 1.5 and not cr._blur_rect.visible and cr.director.state == CameraDirector.Cam.IDLE, CameraDirector.NAMES[cr.director.state])
+	Settings.camera_fx = 0.0
+	await run(func(i, f): i.move = Vector2(0, 1), 90)
+	check("Cámara: con intensidad 0 no hay hombro ni balanceo (hombro %.3f)" % cr._shoulder, absf(cr._shoulder) < 0.02, "")
+	Settings.camera_fx = 1.0
+	Settings.graphics_preset = gp0
+	cr.set_process(false)
+	body.queue_free()
+	await get_tree().physics_frame
+
+func t_rail_and_bar_side() -> void:
+	var made: Array[Node] = []
+	for spec in [[Vector3(4.0, 0.06, 0.06), Vector3(-35, 0.97, 22)], [Vector3(4.0, 0.06, 0.06), Vector3(-35, 2.6, 34)]]:
+		var body := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var bx := BoxShape3D.new()
+		bx.size = spec[0]
+		cs.shape = bx
+		body.add_child(cs)
+		game.add_child(body)
+		body.global_position = spec[1]
+		made.append(body)
+	await get_tree().physics_frame
+	# 1) Valla a 1 m: parado delante, SALTO
+	await place(Vector3(-35, 0.1, 22.9), Vector3.FORWARD)
+	player.camera_yaw = 0.0
+	moves.clear()
+	await run(func(i, f): i.jump_pressed = f == 3; i.jump_held = f >= 3 and f < 8, 90)
+	var on_top: bool = player.state == PlayerController.State.GROUND and absf(player.global_position.y - 1.0) < 0.08 and not player.rail.is_empty()
+	check("Valla: SALTO a su lado sube encima y queda de pie (y=%.2f, %s)" % [player.global_position.y, str(moves)], on_top and "Rail Precision" in moves, str(player.state))
+	var x0 := player.global_position.x
+	await run(func(i, f): i.move = Vector2(1, 0), 60)
+	var walked := player.global_position.x - x0
+	check("Valla: se anda por encima en equilibrio (%.2f m)" % walked, walked > 0.8 and absf(player.global_position.y - 1.0) < 0.08 and player.balance_w > 0.3, "")
+	await run(func(i, f): i.jump_pressed = f == 2; i.jump_held = f >= 2 and f < 8, 80, func(): return player.state == PlayerController.State.GROUND and player.rail.is_empty() and _f > 20)
+	check("Valla: SALTO salta desde ella", player.rail.is_empty() and player.global_position.y < 0.5, str(player.global_position))
+	# VAULT la sigue pasando
+	await place(Vector3(-35, 0.1, 24.5), Vector3.FORWARD)
+	moves.clear()
+	await run(func(i, f): i.move = Vector2(0, 1); i.vault_pressed = player.global_position.z < 23.6 and player.state == PlayerController.State.GROUND, 120, func(): return player.global_position.z < 21.0 and player.state == PlayerController.State.GROUND)
+	check("Valla: VAULT la sigue pasando por encima (%s)" % str(moves), player.global_position.z < 21.5 and player.rail.is_empty(), str(player.global_position))
+	# 2) Barra alta (2,63 m) a 1 m delante: SALTO llega y se cuelga
+	await place(Vector3(-35, 0.1, 35.0), Vector3.FORWARD)
+	moves.clear()
+	await run(func(i, f): i.jump_pressed = f == 3; i.jump_held = f >= 3 and f < 10, 90, func(): return player.state == PlayerController.State.HANG)
+	check("Barra: SALTO a 1 m de ella llega y se cuelga (%s)" % str(moves), player.state == PlayerController.State.HANG and player.hang.get("bar", false), str(player.state))
+	if player.state == PlayerController.State.HANG:
+		# Cámara mirando a lo largo de la barra: ↑ impulsa igual
+		player.camera_yaw = PI * 0.5
+		var amp := {"f": 0.0, "b": 0.0}
+		await run(func(i, f):
+			i.move = Vector2(0, 1)
+			amp.f = maxf(amp.f, float(player.hang.get("phi", 0.0))), 240)
+		check("Barra: joystick ↑ balancea hacia delante con la cámara de lado (%.0f°)" % rad_to_deg(amp.f), amp.f > deg_to_rad(55), "")
+		await run(func(i, f): pass, 120)
+		await run(func(i, f):
+			i.move = Vector2(0, -1)
+			amp.b = minf(amp.b, float(player.hang.get("phi", 0.0))), 240)
+		check("Barra: joystick ↓ balancea hacia atrás (%.0f°)" % rad_to_deg(-amp.b), amp.b < -deg_to_rad(55), "")
+		await run(func(i, f): i.jump_pressed = f == 1, 4)
+		check("Barra: SALTO suelta al momento", player.state != PlayerController.State.HANG, str(player.state))
+		await run(func(i, f): pass, 90, func(): return player.state == PlayerController.State.GROUND)
+	# 3) Corriendo hacia la barra alta y SALTO: se cuelga (no pasa por debajo solo)
+	await place(Vector3(-35, 0.1, 41.0), Vector3.FORWARD)
+	moves.clear()
+	await run(func(i, f):
+		i.move = Vector2(0, 1) if player.state == PlayerController.State.GROUND else Vector2.ZERO
+		i.jump_pressed = player.global_position.z < 36.2 and player.state == PlayerController.State.GROUND
+		i.jump_held = i.jump_pressed, 150, func(): return player.state == PlayerController.State.HANG)
+	check("Barra: corriendo hacia ella, SALTO se cuelga (%s)" % str(moves), player.state == PlayerController.State.HANG and not ("Bar Swing" in moves), str(player.state))
+	await run(func(i, f): i.jump_pressed = f == 1, 4)
+	await run(func(i, f): pass, 90, func(): return player.state == PlayerController.State.GROUND)
+	for b in made:
+		b.queue_free()
+	await get_tree().physics_frame
+
 func t_bar_hang_swing() -> void:
 	var body := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
@@ -4926,7 +5079,7 @@ func t_bar_hang_swing() -> void:
 				return
 			gm.inv = gm.inv or absf(float(player.hang.phi)) > 2.6
 			var cp: Vector3 = game.camera.cam.global_position
-			for bn in ["head", "hand_l", "hand_r", "pelvis", "foot_l", "foot_r", "spine_03"]:
+			for bn in ["Head", "hand_l", "hand_r", "pelvis", "foot_l", "foot_r", "spine_03"]:
 				gm.cam = minf(gm.cam, cp.distance_to(sk.global_transform * sk.get_bone_global_pose(sk.find_bone(bn)).origin))
 			for sd in ["l", "r"]:
 				if hm.hand_goals.has(sd):
@@ -4947,6 +5100,116 @@ func t_bar_hang_swing() -> void:
 	var dz := z0 - player.global_position.z
 	check("Barra: SALTO suelta con el impulso (lache, %.1f m hacia delante)" % dz, "Lache" in moves and dz > 2.0 and dz < 7.0 and player.state == PlayerController.State.GROUND, str(moves))
 	check("Barra: puntúa y tiene nombre", ComboSystem.MOVES.has("Giant Swing") and MoveNames.es("Bar Catch") == "Agarre a barra", "")
+	body.queue_free()
+	await get_tree().physics_frame
+
+## Balanceos en la barra: agarrarse pulsando SALTO en el aire, pirueta, gigante atrás, dominada a
+## apoyo, vuelta de cadera, bajada con impulso y salida por debajo
+func t_bar_moves() -> void:
+	var body := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(3.0, 0.05, 0.05)
+	cs.shape = bx
+	body.add_child(cs)
+	game.add_child(body)
+	body.global_position = Vector3(-35, 2.35, 26)
+	await get_tree().physics_frame
+	var bar_top := 2.375
+	var S := PlayerController.State
+	# 1) En el aire, cerca de la barra pero sin llegar con las manos: pulsando SALTO se agarra
+	await place(Vector3(-35, 0.5, 26.7), Vector3.FORWARD)
+	player.camera_yaw = 0.0
+	player.velocity = Vector3(0, 1.5, -1.2)
+	player._enter_air("jump")
+	moves.clear()
+	await run(func(i, f): i.jump_pressed = f == 2; i.jump_held = f == 2, 12, func(): return player.state == S.HANG)
+	check("Barra: en el aire cerca de la barra, SALTO se agarra (%s)" % str(moves), player.state == S.HANG and player.hang.has("pivot") and "Bar Catch" in moves, str(player.state))
+	if player.state != S.HANG:
+		body.queue_free()
+		return
+	# 1b) Lanzándose desde lejos (salto normal corriendo) y pulsando SALTO al llegar: se agarra
+	await run(func(i, f): i.action_pressed = f == 1, 4)
+	await run(func(i, f): pass, 90, func(): return player.state == S.GROUND)
+	await place(Vector3(-35, 0.1, 32.0), Vector3.FORWARD)
+	player.camera_yaw = 0.0
+	moves.clear()
+	var jumped := {"j": false, "air": false}
+	await run(func(i, f):
+		i.move = Vector2(0, 1)
+		i.sprint = true
+		var z := player.global_position.z
+		jumped.air = jumped.air or (jumped.j and player.state == S.AIR)
+		var jp := false
+		if not jumped.j and z < 29.6 and player.state == S.GROUND:
+			jp = true
+			jumped.j = true
+		elif jumped.j and player.state == S.AIR and z < 27.2:
+			jp = true
+		i.jump_pressed = jp
+		i.jump_held = jp, 200, func(): return player.state == S.HANG or (jumped.air and player.state == S.GROUND))
+	check("Barra: lanzándose desde lejos y pulsando SALTO al llegar se agarra (%s)" % str(moves), player.state == S.HANG and "Bar Catch" in moves, str(player.state))
+	if player.state != S.HANG:
+		body.queue_free()
+		return
+	# 2) Pirueta: GIRO colgado da medio giro, cambia de lado y sigue colgado
+	player.hang.omega = 1.5
+	var f0: Vector3 = player.facing
+	moves.clear()
+	await run(func(i, f): i.twist = 1.0 if f >= 12 and f < 15 else 0.0; i.twist_held = f >= 12 and f < 15, 40)
+	check("Barra: GIRO hace la pirueta (medio giro, %s)" % str(moves), "Pirouette" in moves and player.facing.dot(f0) < -0.9 and player.state == S.HANG, "")
+	# 3) Gigante atrás: empujando ↓ con mucho impulso hacia atrás da la vuelta entera
+	player.hang.phi = 0.0
+	player.hang.omega = -6.5
+	moves.clear()
+	# (la cámara mira a -Z: hacia atrás del atleta según hacia dónde mire tras la pirueta)
+	var back_stick := Vector2(0, 1) if player.facing.z > 0.0 else Vector2(0, -1)
+	await run(func(i, f): i.move = back_stick, 120, func(): return "Back Giant" in moves)
+	check("Barra: ↓ con impulso da el gigante atrás (%s)" % str(moves), "Back Giant" in moves and player.state == S.HANG, "")
+	# 4) Dominada: quieto, VAULT sube al apoyo (cadera en la barra, hombros por encima)
+	player.hang.phi = 0.0
+	player.hang.omega = 0.0
+	moves.clear()
+	await run(func(i, f): i.vault_pressed = f == 1, 60, func(): return player.hang.get("mode", "") == "support")
+	var feet_y := player.global_position.y
+	check("Barra: VAULT colgado sube al apoyo (dominada, pies a %.2f m de la barra)" % (bar_top - feet_y),
+		"Muscle Up" in moves and player.hang.get("mode", "") == "support" and absf(bar_top - feet_y - 0.98) < 0.1, str(moves))
+	var hm: HumanModel = game.rig.human if game.rig else null
+	if hm and hm.skeleton:
+		await run(func(i, f): pass, 10)
+		var sk := hm.skeleton
+		var gap := 0.0
+		for sd in ["l", "r"]:
+			if hm.hand_goals.has(sd):
+				var hw := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("hand_" + sd)).origin
+				gap = maxf(gap, hw.distance_to(hm.hand_goals[sd][0]))
+		var hd := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Head")).origin
+		check("Barra: en apoyo las manos agarran la barra y la cabeza queda por encima (%.0f cm, cabeza +%.2f m)" % [gap * 100.0, hd.y - bar_top],
+			gap < 0.15 and hd.y > bar_top + 0.5, "")
+	# 5) Vuelta de cadera: ↑ en apoyo da la vuelta entera y vuelve al apoyo
+	moves.clear()
+	var circ := {"max": 0.0}
+	await run(func(i, f):
+		i.move = Vector2(0, 1) if f < 4 else Vector2.ZERO
+		circ.max = maxf(circ.max, float(player.hang.get("circ", 0.0))), 90, func(): return _f > 10 and player.hang.get("mode", "") == "support")
+	check("Barra: ↑ en apoyo hace la vuelta de cadera (%.0f°)" % rad_to_deg(circ.max), "Hip Circle" in moves and circ.max > deg_to_rad(300) and player.hang.get("mode", "") == "support", "")
+	# 6) Bajada con impulso: ↓ en apoyo vuelve a colgar balanceándose
+	moves.clear()
+	await run(func(i, f): i.move = Vector2(0, -1) if f < 20 else Vector2.ZERO, 60, func(): return player.hang.get("mode", "") == "hang")
+	var amp := {"max": 0.0}
+	await run(func(i, f): amp.max = maxf(amp.max, absf(float(player.hang.get("phi", 0.0)))), 40)
+	check("Barra: ↓ en apoyo baja con impulso al balanceo (%.0f°)" % rad_to_deg(amp.max), "Cast" in moves and player.state == S.HANG and amp.max > deg_to_rad(45), "")
+	# 7) Salida por debajo: desde el apoyo, SALTO vuela hacia delante y cae de pie
+	player.hang.phi = 0.0
+	player.hang.omega = 0.0
+	await run(func(i, f): i.vault_pressed = f == 1, 60, func(): return player.hang.get("mode", "") == "support")
+	moves.clear()
+	var p0 := player.global_position
+	var fw: Vector3 = player.facing
+	await run(func(i, f): i.jump_pressed = f == 3; i.jump_held = f == 3, 150, func(): return player.state == S.GROUND and _f > 10)
+	var dz := (player.global_position - p0).dot(fw)
+	check("Barra: SALTO en apoyo sale por debajo de la barra (%.1f m hacia delante, %s)" % [dz, str(moves)], "Underswing" in moves and player.state == S.GROUND and dz > 1.2 and dz < 5.0, "")
+	check("Barra: los balanceos nuevos puntúan y tienen nombre", ComboSystem.MOVES.has("Hip Circle") and ComboSystem.MOVES.has("Back Giant") and MoveNames.es("Underswing") == "Salida por debajo de la barra", "")
 	body.queue_free()
 	await get_tree().physics_frame
 
@@ -6008,7 +6271,7 @@ func t_parkour_auto() -> void:
 		["caja 1 × 2 m", gc + Vector3(-12, 0.1, -3.0), Vector3.FORWARD, false, 3.3, "Double Kong"],
 		["valla en el borde de una plataforma", gc + Vector3(4, 1.7, -1.5), Vector3.FORWARD, false, 3.6, "Turn Vault"],
 		["muro 1,3 m para subir", Vector3(28.5, 0.1, -46.3), Vector3.FORWARD, false, 2.9, "Kong Up"],
-		["barra alta 1,9 m", gc + Vector3(16, 0.1, 3.0), Vector3.BACK, false, 5.0, "Bar Swing"],
+		["barra a 1,9 m (baja para colgarse: pasa por debajo)", gc + Vector3(16, 0.1, 3.0), Vector3.BACK, false, 5.0, "Bar Swing"],
 	]
 	for cs in cases:
 		await place(cs[1], cs[2])

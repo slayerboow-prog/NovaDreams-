@@ -94,6 +94,14 @@ var _cam_pos := Vector3.INF
 var _shape: SphereShape3D
 var _query: PhysicsShapeQueryParameters3D
 var _soft_query: PhysicsShapeQueryParameters3D
+# Cámara cinematográfica: el director decide el encuadre de cada acción (ver camera_director.gd)
+var director := CameraDirector.new()
+var _cine_pitch := 0.0
+var _shoulder := 0.0
+var _blur_layer: CanvasLayer
+var _blur_rect: ColorRect
+var _blur_mat: ShaderMaterial
+const SPEED_BLUR := preload("res://shaders/speed_blur.gdshader")
 
 func setup(p: PlayerController, r: InputRouter) -> void:
 	player = p
@@ -126,6 +134,18 @@ func setup(p: PlayerController, r: InputRouter) -> void:
 	_soft_query.shape = wide
 	_soft_query.collision_mask = 1 | 2
 	_soft_query.exclude = [p.get_rid()]
+	director.setup(p)
+	_blur_layer = CanvasLayer.new()
+	_blur_layer.layer = -1                     # por debajo de la interfaz: solo el mundo se desenfoca
+	add_child(_blur_layer)
+	_blur_rect = ColorRect.new()
+	_blur_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_blur_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_blur_mat = ShaderMaterial.new()
+	_blur_mat.shader = SPEED_BLUR
+	_blur_rect.material = _blur_mat
+	_blur_rect.visible = false
+	_blur_layer.add_child(_blur_rect)
 	snap()
 
 func cycle_view() -> void:
@@ -154,6 +174,11 @@ func snap() -> void:
 	_dist_vel = 0.0
 	_raise = 0.0
 	_yaw_vel = 0.0
+	_cine_pitch = 0.0
+	_shoulder = 0.0
+	_fov = BASE_FOV * clampf(Settings.camera_fov, 0.8, 1.25)
+	_fov_vel = 0.0
+	cam.fov = _fov
 	_cam_pos = Vector3.INF
 	global_position = _focus
 	rotation = Vector3(pitch, yaw, 0)
@@ -167,6 +192,9 @@ func _process(dt: float) -> void:
 	var in_air := st == S.AIR
 	_read_input(dt)
 	_auto_align(dt, in_air)
+	director.update(dt, _side_room)
+	var cf := minf(CameraDirector.fx(), 1.0) * (0.0 if view != 0 else 1.0)   # 0: cámara clásica
+	var cp: Dictionary = director.p
 
 	# --- Punto de mira: posición del atleta + anticipación, con el eje vertical tranquilo ---
 	var ppos := rig.visual_origin() if rig else player.get_global_transform_interpolated().origin
@@ -213,6 +241,8 @@ func _process(dt: float) -> void:
 		_ref_y = ref_want; _ref_y_vel = 0.0
 	_dip = lerpf(_dip, player.land_impact * 0.1 if st == S.GROUND else 0.0, 1.0 - exp(-18.0 * dt))
 	var height := FOCUS_H + (Settings.camera_height - 1.0) * 0.6
+	if not on_bar:
+		height += float(cp.height) * cf          # corriendo baja un poco; en el cat leap sube
 	var focus_want := Vector3(ppos.x, _ref_y + height - _dip, ppos.z) + _lead
 	if st == S.CRASH:
 		focus_want.y -= 0.5
@@ -232,16 +262,27 @@ func _process(dt: float) -> void:
 	var spd := player.speed()
 	var speed_t := clampf(spd / player.t.sprint_speed, 0.0, 1.2)
 	var len_want := ((PRO_LEN + 0.45 * speed_t) if Settings.camera_mode == PRO else (BASE_LEN + 0.3 * speed_t)) * Settings.camera_distance
-	if on_bar:
-		len_want = maxf(len_want, BAR_LEN)
+	if not on_bar:
+		len_want *= lerpf(1.0, float(cp.len), cf)   # sprint: más cerca · salto y mortal: más lejos
+	if on_bar or (st == S.VAULT and String(player.vault.get("kind", "")) == "Bar Swing"):
+		len_want = maxf(len_want, BAR_LEN)        # (Bar Swing: el cuerpo gira bajo la barra, más lejos)
 	if in_air and player.global_position.y - player.takeoff_y < -2.5:
 		len_want += 0.4                              # caída grande: algo más de campo para el suelo
 	var dr := _damp_f(_len, len_want, _len_vel, 0.5, dt)
 	_len = dr[0]; _len_vel = dr[1]
-	var fv := _damp_f(_fov, BASE_FOV + 6.0 * speed_t, _fov_vel, 0.6, dt)
+	var fov_want := BASE_FOV * clampf(Settings.camera_fov, 0.8, 1.25) + lerpf(6.0 * speed_t, float(cp.fov) * CameraDirector.fx(), cf)
+	var fv := _damp_f(_fov, fov_want, _fov_vel, 0.6 if cf < 0.01 else 0.35, dt)
 	_fov = fv[0]; _fov_vel = fv[1]
 	cam.fov = _fov - 9.0 * slowmo                    # cámara lenta: acercamiento suave al atleta
 	_roll = lerpf(_roll, -0.05 * float(player.wall.get("side", 1.0)) if st == S.WALLRUN else 0.0, 1.0 - exp(-5.0 * dt))
+	# Inclinación: corriendo, la cámara baja; en el aire sigue la trayectoria (sube al subir, mira
+	# hacia abajo al caer) sin pasarse
+	var cpw := float(cp.pitch)
+	if in_air and not player.tramp_air:
+		cpw += clampf(player.velocity.y * 0.012, -0.09, 0.05)
+	_cine_pitch = lerpf(_cine_pitch, cpw * cf, 1.0 - exp(-4.0 * dt))
+	var sh_want := 0.0 if on_bar or view != 0 else director.shoulder_offset()
+	_shoulder = lerpf(_shoulder, sh_want, 1.0 - exp(-5.0 * dt))
 
 	_place_camera(dt)
 	player.camera_yaw = yaw
@@ -333,6 +374,12 @@ func _place_camera(dt: float) -> void:
 	# Si el punto de mira quedara dentro de algo (techo bajo), se barre desde el pecho
 	if _cast(chest, from) < 0.999:
 		from = chest
+	# Hombro: el pivote se desplaza a un lado (el atleta queda a un lado de la pantalla, como en
+	# los juegos de tercera persona); nunca dentro de una pared
+	if absf(_shoulder) > 0.005:
+		var right := Vector3(cos(yaw), 0.0, -sin(yaw))
+		var to := from + right * _shoulder
+		from = from + (to - from) * _cast(from, to)
 	var need_raise := 0.0
 	var swing := 0.0
 	var yaw0 := yaw
@@ -377,7 +424,7 @@ func _place_camera(dt: float) -> void:
 		_raise = rr[0]; _raise_vel = rr[1]
 		if swing != 0.0:
 			yaw += swing * (1.0 - exp(-2.5 * dt))    # se desliza hacia el hueco libre
-	var eff_pitch := clampf(pitch - _raise + TAKEOFF_PITCH * takeoff, PITCH_FLOOR, PITCH_MAX)
+	var eff_pitch := clampf(pitch - _raise + TAKEOFF_PITCH * takeoff + _cine_pitch, PITCH_FLOOR, PITCH_MAX + 0.08)
 	# Nunca a ras de suelo: limita la inclinación para que la cámara quede por encima de los pies
 	var feet_y := player.global_position.y if player.state != PlayerController.State.AIR else minf(player.global_position.y, player.takeoff_y)
 	if player.state == PlayerController.State.HANG and player.hang.has("pivot"):
@@ -415,8 +462,44 @@ func _place_camera(dt: float) -> void:
 	cam.global_transform = Transform3D(basis, pos)
 	_apply_framing(dt)
 	cam.rotate_object_local(Vector3.FORWARD, _roll)
+	# Impulso de aterrizaje, vibración y balanceo de carrera (pequeños: sin marear)
+	if view == 0 and dt > 0.0:
+		var so := director.shake_offset()
+		var mv := cam.global_basis * Vector3(so.x, so.y, 0.0)
+		var fr := _cast(from, pos + mv) if mv.length() > 0.001 else 1.0
+		if fr > 0.999:
+			cam.global_position += mv
+		cam.rotate_object_local(Vector3.FORWARD, so.z)
+	_update_blur()
 	yaw = yaw0 + (yaw - yaw0 - TAKEOFF_YAW * takeoff * takeoff_side)   # solo el giro de esquivar queda
 	rotation = Vector3(eff_pitch, yaw, 0.0)
+
+## Espacio libre detrás del atleta hacia un hombro (fracción 0..1), para elegir el lado.
+func _side_room(side: float) -> float:
+	if player == null:
+		return 1.0
+	var right := Vector3(cos(yaw), 0.0, -sin(yaw))
+	var back := Vector3(sin(yaw), 0.0, cos(yaw))
+	var from := player.global_position + Vector3.UP * 1.3
+	return _cast(from, from + right * side * 0.9 + back * 1.6)
+
+## Desenfoque de velocidad en los bordes (no en calidad gráfica Baja: rendimiento en móvil).
+func _update_blur() -> void:
+	if _blur_rect == null:
+		return
+	var amt := director.blur_amount() if view == 0 and Settings.graphics_preset > 0 else 0.0
+	_blur_rect.visible = amt > 0.02
+	if not _blur_rect.visible:
+		return
+	var vp := get_viewport()
+	var sz := vp.get_visible_rect().size if vp else Vector2(16, 9)
+	var c := Vector2(0.5, 0.45)
+	var chest := player.global_position + Vector3.UP * 1.1
+	if not cam.is_position_behind(chest):
+		c = cam.unproject_position(chest) / sz
+	_blur_mat.set_shader_parameter("amount", amt)
+	_blur_mat.set_shader_parameter("center", c)
+	_blur_mat.set_shader_parameter("aspect", sz.x / maxf(sz.y, 1.0))
 
 ## Lado del plano de despegue: el que tenga más hueco libre detrás del atleta.
 func side_for_takeoff() -> float:

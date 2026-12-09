@@ -497,7 +497,7 @@ func open_travel() -> void:
 	travel_panel.visible = true
 	move_child(travel_panel, get_child_count() - 1)
 
-const VERSION := "2026.12.09-c"          # se sube en cada publicación (se ve en el menú de pausa)
+const VERSION := "2026.12.09-d"          # se sube en cada publicación (se ve en el menú de pausa)
 var map_screen: MapScreen
 
 ## Mapa del mundo a pantalla completa (pausa el juego mientras está abierto).
@@ -714,6 +714,11 @@ func _build_settings() -> void:
 	_slider(left, "Distancia cámara", "camera_distance", 0.75, 1.4, 0.05)
 	_slider(left, "Altura cámara", "camera_height", 0.7, 1.5, 0.05)
 	_slider(left, "Sensibilidad cámara", "camera_sensitivity", 0.3, 2.5, 0.05)
+	_slider(left, "Cámara cinematográfica: intensidad", "camera_fx", 0.0, 1.5, 0.05)
+	_slider(left, "Cámara: rapidez de reacción", "camera_response", 0.4, 2.0, 0.05)
+	_slider(left, "Campo de visión (FOV)", "camera_fov", 0.85, 1.2, 0.01)
+	_check(left, "Desenfoque de velocidad", "motion_blur")
+	_slider(left, "Cantidad de desenfoque", "motion_blur_amount", 0.0, 1.5, 0.05)
 	# Giro aéreo (joystick morado GIRO)
 	_slider(left, "Giro: sensibilidad", "twist_sensitivity", 0.5, 2.0, 0.05)
 	_slider(left, "Giro: velocidad máxima", "twist_max_speed", 8.0, 22.0, 0.5)
