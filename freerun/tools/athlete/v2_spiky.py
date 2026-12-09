@@ -11,7 +11,7 @@ O = bpy.data.objects
 rig = next(o for o in O if o.type == "ARMATURE")
 hb = rig.data.bones["head"]
 c = rig.matrix_world @ (hb.head_local * 0.35 + hb.tail_local * 0.65)   # centro del cráneo
-N_TUFT = 30
+N_TUFT = 22
 tufts = []
 ga = math.pi * (3 - math.sqrt(5))
 for i in range(N_TUFT * 2):
@@ -25,7 +25,7 @@ for i in range(N_TUFT * 2):
         continue
     tufts.append(d.normalized())
 print("TUFTS", len(tufts))
-SPREAD = 0.17
+SPREAD = 0.24
 for o in O:
     if o.type != "MESH" or not o.name.startswith("Human.short02"):
         continue
@@ -43,7 +43,7 @@ for o in O:
             a = dn.angle(t)
             w = max(w, math.exp(-(a / SPREAD) ** 2))
         up = max(0.0, min(1.0, (dn.z + 0.15) / 0.8))      # más largo arriba, corto en nuca y sienes
-        k = 0.1 * (w ** 2.4) * up                       # pico afilado (anime)
+        k = 0.06 * (w ** 2.0) * up                      # pico afilado (anime)
         if k <= 1e-4:
             continue
         back = Vector((0, 0.35, 0.15)) * k                # caída hacia atrás (y+ = detrás)
