@@ -128,17 +128,84 @@ for z0 in np.arange(hip_z - 0.65, sh_z + 0.02, 0.015):
             c_, r_ = last[side]
             m_ = side * (xs - c_) > -0.35 * r_
             armm[idx[m_]] = True
+armm0 = armm.copy()
+# piel y líneas marrones del dibujo (tono cálido); la tela del pantalón es negra o gris neutra
+warm = (Cc[:, 0] > 0.035) & (Cc[:, 0] > Cc[:, 2] * 1.35)
+# El puño toca el muslo: ahí los tramos se juntan y la pasada anterior no lo marcaba, así que la
+# palma se pintaba con la tela negra del pantalón. Se baja desde el antebrazo siguiendo su centro
+# (x, y) y se marca lo que queda dentro de su radio.
+for side in (-1, 1):
+    cen = None; zmerge = None; added = 0
+    for z0 in np.arange(hip_z + 0.1, hip_z - 0.75, -0.015):
+        if zmerge is not None and z0 < zmerge - 0.32:      # puño y dedos
+            break
+        sl = (DVn[:, 2] >= z0) & (DVn[:, 2] < z0 + 0.015) & (np.sign(DVn[:, 0] - pelx) == side)
+        idx = np.nonzero(sl)[0]
+        if len(idx) == 0:
+            continue
+        am = armm0[idx]
+        if am.sum() >= 8 and zmerge is None:
+            P = DVn[idx[am], :2]; c = P.mean(0)
+            r = min(0.07, float(np.percentile(np.linalg.norm(P - c, axis=1), 90)))
+            cen = (c, r)
+        elif cen is not None:
+            if zmerge is None:
+                zmerge = z0
+            c, r = cen
+            d = np.linalg.norm(DVn[idx, :2] - c, axis=1)
+            # dentro del radio del puño, y algo más allá lo que no es tela negra (dedos con líneas
+            # del dibujo o grises del muslo)
+            # Por debajo de la muñeca, solo lo que no es tela negra (la piel y los dedos); el núcleo
+            # del puño entero. Cuando ya casi no queda piel en el corte, el puño ha terminado.
+            cand = d < 0.14
+            lit = cand & warm[idx]
+            if z0 < zmerge - 0.08 and lit.sum() < 15:
+                break
+            m_ = (d < r * 1.1) | lit
+            armm[idx[m_]] = True; added += int(m_.sum())
+    # Dedos curvados que quedan fuera del radio: se crece desde lo ya marcado por vóxeles de 1,5 cm,
+    # solo sobre lo que no es tela negra, dentro de la zona del puño.
+    if zmerge is not None:
+        zone = (np.sign(DVn[:, 0] - pelx) == side) & (DVn[:, 2] < zmerge + 0.03) & (DVn[:, 2] > zmerge - 0.32)
+        zi_ = np.nonzero(zone)[0]
+        key = np.floor(DVn[zi_] / 0.015).astype(np.int64)
+        kid = (key[:, 0] + 1000) * 4000000 + (key[:, 1] + 1000) * 2000 + (key[:, 2] + 1000)
+        litz = warm[zi_]
+        for _ in range(5):
+            occ = np.unique(kid[armm[zi_]])
+            offs = np.array([dx * 4000000 + dy * 2000 + dz for dx in (-1, 0, 1) for dy in (-1, 0, 1) for dz in (-1, 0, 1)])
+            dil = np.unique((occ[:, None] + offs[None, :]).ravel())
+            new = np.isin(kid, dil) & litz & ~armm[zi_]
+            if not new.any():
+                break
+            armm[zi_[new]] = True; added += int(new.sum())
+        # líneas del dibujo y puntas sueltas dentro de la mano: un vértice sin marcar cuyo vóxel
+        # (y vecinos) es mayoritariamente mano pasa a mano
+        for _ in range(2):
+            mk_ = armm[zi_]
+            uk, inv = np.unique(kid, return_inverse=True)
+            tot = np.bincount(inv); mar = np.bincount(inv, weights=mk_.astype(float))
+            frac = dict(zip(uk.tolist(), (mar / np.maximum(tot, 1)).tolist()))
+            offs6 = [0, 4000000, -4000000, 2000, -2000, 1, -1]
+            nb = np.array([np.mean([frac.get(k + o, 0.0) for o in offs6]) for k in uk])
+            fill = (nb[inv] > 0.55) & ~mk_
+            armm[zi_[fill]] = True; added += int(fill.sum())
+    print("fist pass", side, "merge z", zmerge, "added", added)
 print("arm vertices", int(armm.sum()))
+if __import__("os").environ.get("RIG_DUMP"):
+    np.savez(__import__("os").environ["RIG_DUMP"], V=DVn, C=Cc, A=armm, A0=armm0, pelx=pelx, hip=hip_z)
+    if __import__("os").environ.get("RIG_DUMP_ONLY"): sys.exit(0)
 if armm.any() and face.sum() > 20:
     askin = skin * 0.97
     for side in (-1, 1):
         a_ = armm & (np.sign(DVn[:, 0] - pelx) == side)
         if not a_.any():
             continue
-        za, zb_ = DVn[a_, 2].min(), DVn[a_, 2].max()
+        a0 = armm0 & (np.sign(DVn[:, 0] - pelx) == side)
+        za, zb_ = (DVn[a0, 2].min(), DVn[a0, 2].max()) if a0.any() else (DVn[a_, 2].min(), DVn[a_, 2].max())
         L = zb_ - za
         # muñequera: banda oscura entre el 12 % y el 35 % de la altura del brazo (antebrazo bajo)
-        band = a_ & (DVn[:, 2] > za + 0.12 * L) & (DVn[:, 2] < za + 0.35 * L)
+        band = (a0 if a0.any() else a_) & (DVn[:, 2] > za + 0.12 * L) & (DVn[:, 2] < za + 0.35 * L)
         dark_band = band & (lum < 0.1)
         keep = np.zeros_like(a_)
         if dark_band.sum() > 0.35 * max(1, band.sum()):
@@ -472,6 +539,35 @@ for v in low.data.vertices:
         spine_g.add([v.index], moved, 'ADD')
         lat_fixed += 1
 print("lat weights moved to spine", lat_fixed)
+
+# ---- Brazos y hombros más finos: la malla generada exageraba deltoides y tríceps. Cada vértice
+# del brazo se acerca al eje del hueso (brazo 0.82, antebrazo 0.9), en proporción a su peso de brazo.
+def _seg_closest(p, a, b):
+    ab = b - a; t = max(0.0, min(1.0, (p - a).dot(ab) / max(ab.length_squared, 1e-9)))
+    return a + ab * t, t
+mwi = mw.inverted()
+slim = 0
+for side in ("l", "r"):
+    sa = bone_head("upperarm_" + side); el = bone_head("lowerarm_" + side); ha = bone_head("hand_" + side)
+    for v in low.data.vertices:
+        wu = wl = 0.0
+        for ge in v.groups:
+            n = gname[ge.group]
+            if n == "upperarm_" + side: wu += ge.weight
+            elif n == "lowerarm_" + side: wl += ge.weight
+        w = min(1.0, wu + wl)
+        if w < 0.05:
+            continue
+        p = mw @ v.co
+        c1, t1 = _seg_closest(p, sa, el); c2, t2 = _seg_closest(p, el, ha)
+        if (p - c1).length <= (p - c2).length:
+            c, k = c1, 0.82
+        else:
+            c, k = c2, 0.90
+        f = 1.0 - (1.0 - k) * w
+        v.co = mwi @ (c + (p - c) * f)
+        slim += 1
+print("arm verts slimmed", slim)
 vert_chain = {}
 fixed = 0
 for v in low.data.vertices:
@@ -482,7 +578,9 @@ for v in low.data.vertices:
     leg_w = acc.get("leg", 0.0)
     armc = "arm_l" if acc.get("arm_l", 0.0) >= acc.get("arm_r", 0.0) else "arm_r"
     if arm_w > 0.15 and leg_w > 0.15:
-        keep = armc if arm_w >= leg_w else "leg"
+        # Los vértices del puente son tela del pantalón pegada a la mano: van con la pierna salvo
+        # que sean claramente de la mano. Si iban con la mano quedaban jirones negros colgando.
+        keep = armc if arm_w >= 0.8 else "leg"
         for ge in list(v.groups):
             c = chain(gname[ge.group])
             if (keep == "leg" and c.startswith("arm")) or (keep.startswith("arm") and c == "leg"):
@@ -494,8 +592,24 @@ for v in low.data.vertices:
 bm = bmesh.new(); bm.from_mesh(low.data)
 bad = [f for f in bm.faces if any(vert_chain[v.index].startswith("arm") for v in f.verts) and any(vert_chain[v.index] == "leg" for v in f.verts)]
 bmesh.ops.delete(bm, geom=bad, context='FACES_ONLY')
+# Trozos sueltos que quedan tras cortar el puente (jirones): se borran las islas pequeñas.
+bm.verts.ensure_lookup_table()
+seen = set(); small = []
+for v0 in bm.verts:
+    if v0.index in seen:
+        continue
+    comp = []; stack = [v0]; seen.add(v0.index)
+    while stack:
+        v = stack.pop(); comp.append(v)
+        for e in v.link_edges:
+            o = e.other_vert(v)
+            if o.index not in seen:
+                seen.add(o.index); stack.append(o)
+    if len(comp) < 400:
+        small.extend(comp)
+bmesh.ops.delete(bm, geom=small, context='VERTS')
 bm.to_mesh(low.data); bm.free()
-print("arm/leg weights split", fixed, "bridge faces removed", len(bad))
+print("arm/leg weights split", fixed, "bridge faces removed", len(bad), "loose verts removed", len(small))
 
 # La malla se queda con los brazos caídos y el esqueleto con esa pose como reposo: el juego
 # calibra cada hueso con su dirección de reposo, así que no hace falta la pose T (forzarla
