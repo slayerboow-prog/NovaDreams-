@@ -117,6 +117,13 @@ var vault_mocap := false
 var bar_swing_pitch_sign := 1.0             # sentido del balanceo (piernas hacia delante)                  # el vault de este fotograma usa una captura mezclada
 var _force_blend := 0.0
 var _mocap_recent := 0.0                  # tras una captura, la pose siguiente entra deprisa (sin arrastrar la pierna)
+## Cambio de pose fuente (carrera → flexión → mortal → recepción…): durante unas centésimas la
+## pose nueva entra con el muelle normal en vez de "casi al instante", para que brazos y piernas
+## no salten 50° de un fotograma al siguiente al cambiar de captura.
+const SOURCE_SWITCH_TIME := 0.14
+const SOURCE_SWITCH_BLEND := 15.0
+var _prev_source := ""
+var _source_switch_t := 0.0
 ## Andar y correr de captura real (CMU, tools/mocap/make_locomotion.py): un ciclo de zancada de
 ## cada uno que se mezcla según la velocidad (andar → trotar → correr → esprintar)
 const LOCOMOTION := "res://assets/mocap/locomotion.json"
@@ -375,6 +382,11 @@ const SPRING_ZETA := 0.86
 const JOINT_LAG := {"elbow_l": 0.8, "elbow_r": 0.7, "knee_l": 1.25, "knee_r": 1.25, "neck": 0.72,
 	"shoulder_l": 1.0, "shoulder_r": 0.88, "spine": 0.9}
 var _pose_vel := {}
+## Velocidad angular máxima de cada articulación (rad/s). Un brazo de atleta bracea a ~1500°/s
+## como mucho; sin tope, al cambiar de pose (flexión → despegue → agrupado) brazos y tronco
+## saltaban 50° de un fotograma al siguiente y el movimiento se veía a tirones.
+const JOINT_MAX_SPEED := {"shoulder_l": 24.0, "shoulder_r": 24.0, "elbow_l": 26.0, "elbow_r": 26.0,
+	"hip_l": 24.0, "hip_r": 24.0, "knee_l": 28.0, "knee_r": 28.0, "spine": 13.0, "neck": 13.0}
 
 func _base_pose() -> Dictionary:
 	var d := {}
@@ -689,8 +701,19 @@ func _process(dt: float) -> void:
 	elif _mocap_recent > 0.0:
 		_mocap_recent -= dt
 		_force_blend = maxf(_force_blend, 38.0)
+	var source := "%d|%s|%s" % [st, mocap_active, last_kind if st == PlayerController.State.SKILL else ""]
+	if not _dry:
+		if source != _prev_source and _prev_source != "":
+			_source_switch_t = SOURCE_SWITCH_TIME
+		_prev_source = source
 	if _force_blend > 0.0:
 		blend_speed = _force_blend          # captura real: se sigue casi al instante
+	if _source_switch_t > 0.0:
+		# recién cambiada la pose fuente: entra con el muelle normal y acelera hasta seguirla al instante
+		var k := 1.0 - _source_switch_t / SOURCE_SWITCH_TIME
+		blend_speed = minf(blend_speed, lerpf(SOURCE_SWITCH_BLEND, maxf(blend_speed, SOURCE_SWITCH_BLEND), k * k))
+		if not _dry:
+			_source_switch_t -= dt
 	_stop_layer(target, st, dt)
 	_secondary(st, dt)
 	# Mezcla hacia la pose objetivo con un muelle amortiguado por articulación: arranca y frena
@@ -705,10 +728,13 @@ func _process(dt: float) -> void:
 		if dt <= 0.0:
 			continue
 		var steps := maxi(1, int(ceil(dt * wj / 0.45)))
+		var vmax: float = JOINT_MAX_SPEED.get(name, 0.0)
 		var h := dt / float(steps)
 		for i in steps:
 			var acc := (tgt - cur) * (wj * wj) - vel * (2.0 * SPRING_ZETA * wj)
 			vel += acc * h
+			if vmax > 0.0 and vel.length() > vmax:
+				vel = vel.normalized() * vmax
 			cur += vel * h
 		pose[name] = cur
 		_pose_vel[name] = vel
