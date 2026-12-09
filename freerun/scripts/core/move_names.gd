@@ -77,7 +77,8 @@ const ES := {
 	# Barras
 	"Underbar": "Paso bajo barra", "Bar Swing": "Balanceo en barra", "Bar Catch": "Agarre a barra", "Giant Swing": "Gigante en barra", "Pole Spin": "Giro en farola", "Kickstart": "Impulso de piernas",
 	"Muscle Up": "Dominada con subida", "Lache": "Lache (soltar y agarrar)", "Fly Away": "Salida en mortal",
-	"Bar Gainer": "Mortal atrás desde barra",
+	"Bar Gainer": "Mortal atrás desde barra", "Back Giant": "Gigante atrás", "Pirouette": "Pirueta en barra",
+	"Bar Kip": "Kip a la barra", "Hip Circle": "Vuelta de cadera", "Cast": "Bajada con impulso", "Underswing": "Salida por debajo de la barra",
 	# Rolls y recepciones
 	"Roll": "Voltereta", "Parkour Roll": "Voltereta de parkour", "Safety Roll": "Voltereta de seguridad",
 	"Drop Landing": "Recepción de caída", "Hard Landing": "Recepción dura", "Dive Roll": "Voltereta en plancha",
