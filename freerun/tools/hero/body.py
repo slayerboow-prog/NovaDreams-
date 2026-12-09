@@ -21,8 +21,9 @@ def build_body(levels=2):
     sp3=v((0,-0.005,1.33),0.188,0.118)
     chest=v((0,0.005,1.41),0.180,0.105)
     neck0=v((0,0.012,1.47),0.070)
-    neck1=v((0,0.0,1.56),0.064)
-    chain([pel,sp1,sp2,lat,sp3,chest,neck0,neck1])
+    neck1=v((0,-0.004,1.56),0.066,0.064)
+    neck2=v((0,-0.012,1.65),0.056)   # se mete dentro de la cabeza: sin hueco bajo la barbilla
+    chain([pel,sp1,sp2,lat,sp3,chest,neck0,neck1,neck2])
     for s in (1,-1):
         X=lambda p:(p[0]*s,p[1],p[2])
         sfx='_l' if s==1 else '_r'
