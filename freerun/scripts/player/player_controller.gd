@@ -3294,6 +3294,15 @@ const BAR_CIRCLE_TIME := 0.85             # vuelta de cadera (s)
 const BAR_UNDER_TIME := 0.42              # salida por debajo: hasta soltar (s)
 const BAR_SUP_FEET := Vector3(0.0, -0.98, 0.14)   # apoyo: pies respecto a la barra (y, z hacia atrás)
 
+## Posición de salida de la barra: la cápsula (vertical desde los pies) no puede contener la barra
+func _bar_safe_pos(piv: Vector3, fwd: Vector3, p: Vector3) -> Vector3:
+	var off := ObstacleSensor.flat(p - piv)
+	var d := off.length()
+	if p.y < piv.y + 0.05 and p.y > piv.y - CAPSULE_HEIGHT - 0.05 and d < CAPSULE_RADIUS + 0.12:
+		var away := off.normalized() if d > 0.01 else fwd
+		p += away * (CAPSULE_RADIUS + 0.12 - d)
+	return p
+
 func _bar_room_above(piv: Vector3, fwd: Vector3) -> bool:
 	var c := piv + fwd * -0.15 + Vector3.UP * 0.12
 	return sensor.ray(c, c + Vector3.UP * 1.0).is_empty()
@@ -3390,7 +3399,7 @@ func _bar_support_tick(dt: float) -> bool:
 			global_position = _bar_support_pos(piv, fwd, float(hang.circ))
 			if u >= 1.0:
 				var fl: Vector2 = hang.get("flip", Vector2.ZERO)
-				global_position = piv + fwd * 0.5 - Vector3.UP * 0.95
+				global_position = _bar_safe_pos(piv, fwd, global_position)
 				velocity = fwd * 3.6 + Vector3.UP * 3.4
 				ledge_cooldown = 0.45
 				bar_catch_cd = 0.6
@@ -3420,8 +3429,9 @@ func _bar_release(piv: Vector3, fwd: Vector3, phi: float, om: float, flip_d: Vec
 		if flip_d.y < -0.5 and om < -0.5:
 			vf = -clampf(1.5 + 0.3 * v_sw, 1.5, 3.5)   # mortal atrás con el balanceo hacia atrás: viaja atrás
 	velocity = fwd * vf + Vector3.UP * vy
-	# Sale con los pies en su sitio (no dentro de la barra)
-	global_position = piv + _bar_rot(phi, fwd) * Vector3(0, -HANG_REACH * 0.55, 0) - Vector3.UP * 0.9
+	# Sale desde donde está (sin saltos de posición); solo si la cápsula quedara dentro de la barra
+	# (cuerpo casi invertido) se aparta lo justo
+	global_position = _bar_safe_pos(piv, fwd, piv + _bar_rot(phi, fwd) * Vector3(0, -HANG_REACH, 0))
 	ledge_cooldown = 0.45
 	bar_catch_cd = 0.6
 	facing = fwd

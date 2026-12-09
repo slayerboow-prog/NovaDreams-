@@ -432,6 +432,43 @@ low.select_set(True); arm.select_set(True); bpy.context.view_layer.objects.activ
 bpy.ops.object.parent_set(type='ARMATURE_AUTO')
 print("groups", len(low.vertex_groups))
 
+# ---- La mano de la malla generada quedó pegada al muslo: esos vértices tenían peso de brazo Y
+# de pierna, y al mover el brazo la piel se estiraba como una barra de la mano a la cadera.
+# Cada vértice va entero con el brazo o con el cuerpo (el mayor) y se quitan las caras que unen
+# un vértice del brazo con uno de la pierna/cadera.
+import bmesh
+gname = {g.index: g.name for g in low.vertex_groups}
+def chain(n):
+    if any(k in n for k in ("upperarm", "lowerarm", "hand", "thumb", "index", "middle", "ring", "pinky")):
+        return "arm_l" if n.endswith("_l") else "arm_r"
+    if any(k in n for k in ("thigh", "calf", "pelvis", "spine_01")):
+        return "leg"
+    return "other"
+vert_chain = {}
+fixed = 0
+for v in low.data.vertices:
+    acc = {}
+    for ge in v.groups:
+        c = chain(gname[ge.group]); acc[c] = acc.get(c, 0.0) + ge.weight
+    arm_w = max(acc.get("arm_l", 0.0), acc.get("arm_r", 0.0))
+    leg_w = acc.get("leg", 0.0)
+    armc = "arm_l" if acc.get("arm_l", 0.0) >= acc.get("arm_r", 0.0) else "arm_r"
+    if arm_w > 0.15 and leg_w > 0.15:
+        keep = armc if arm_w >= leg_w else "leg"
+        for ge in list(v.groups):
+            c = chain(gname[ge.group])
+            if (keep == "leg" and c.startswith("arm")) or (keep.startswith("arm") and c == "leg"):
+                low.vertex_groups[ge.group].remove([v.index])
+        fixed += 1
+        vert_chain[v.index] = keep
+    else:
+        vert_chain[v.index] = armc if arm_w > 0.5 else ("leg" if leg_w > 0.5 else "other")
+bm = bmesh.new(); bm.from_mesh(low.data)
+bad = [f for f in bm.faces if any(vert_chain[v.index].startswith("arm") for v in f.verts) and any(vert_chain[v.index] == "leg" for v in f.verts)]
+bmesh.ops.delete(bm, geom=bad, context='FACES_ONLY')
+bm.to_mesh(low.data); bm.free()
+print("arm/leg weights split", fixed, "bridge faces removed", len(bad))
+
 # La malla se queda con los brazos caídos y el esqueleto con esa pose como reposo: el juego
 # calibra cada hueso con su dirección de reposo, así que no hace falta la pose T (forzarla
 # estiraba la piel del costado, pegada al brazo).

@@ -539,6 +539,12 @@ func _process(dt: float) -> void:
 				_apply(target, {"shoulder_l": Vector3(0.2 + bwob, 0, -1.3 + bwob * 0.4), "shoulder_r": Vector3(0.2 - bwob, 0, 1.3 + bwob * 0.4),
 					"elbow_l": Vector3(0.2, 0, 0), "elbow_r": Vector3(0.2, 0, 0)}, bw)
 				target.spine.z += bwob * 0.25 * bw
+			if not player.rail.is_empty():
+				drop += _rail_pose(target, dt)
+				tilt = Basis(Vector3.BACK, clampf(_rail_sway, -1.0, 1.0) * 0.13)
+				blend_speed = 12.0
+			else:
+				_rail_was = false
 		PlayerController.State.AIR:
 			if player.air_kind == "dive" and not player.tricks.active:
 				_dive_air(target)
@@ -714,7 +720,13 @@ func _process(dt: float) -> void:
 	pivot.basis = (trick_basis * _tilt).orthonormalized()
 	pivot.position = Vector3(0.0, COM_HEIGHT - body_drop, 0.0)   # (los apoyos desplazan el cuerpo cada fotograma)
 	var bar_swing := st == PlayerController.State.HANG and player.hang.has("pivot")
+	if _was_bar and not bar_swing:
+		# Recién soltado de la barra: el cuerpo vuelve a vertical en unas décimas (no de golpe)
+		_tilt = Basis(Vector3.RIGHT, _last_bar_angle)
+		pivot.basis = (trick_basis * _tilt).orthonormalized()
+	_was_bar = bar_swing
 	if bar_swing:
+		_last_bar_angle = _bar_angle()
 		# Balanceo en barra: el cuerpo entero gira alrededor de las manos (los pies van en el péndulo);
 		# en apoyo / vuelta de cadera gira alrededor de la barra a la altura de la cadera
 		var rb := Basis(Vector3.RIGHT, _bar_angle()) * Basis(Vector3.UP, PI * float(player.hang.get("turn", 0.0)))
@@ -730,6 +742,8 @@ func _process(dt: float) -> void:
 		_bar_support()
 	elif st == PlayerController.State.HANG and not player.hang.is_empty():
 		_hang_support(dt)
+	elif st == PlayerController.State.GROUND and not player.rail.is_empty() and ik_enabled:
+		_rail_feet()
 	else:
 		_solve_contacts(smp.get("contacts", ground_contacts), dt)
 	var lift := 0.0
@@ -1153,6 +1167,126 @@ func _bar_support() -> void:
 			var sup_goal := grip + radial * 0.05 - front * 0.02
 			human.hand_goals[sd] = [hang_goal.lerp(sup_goal, w), pole]
 
+## EQUILIBRIO EN VALLA O BARRA. Mirando a lo largo: un pie delante del otro sobre la línea,
+## rodillas flexionadas, tronco algo adelantado, mirada a la barra y brazos abiertos que corrigen
+## despacio (el cuerpo oscila a los lados y los brazos compensan al revés); andando, pasos cortos
+## de talón a punta. Mirando de través (recién caído de un salto de precisión): pies juntos sobre
+## la barra, agachado y brazos delante, como en una precisión clavada.
+const RAIL_STEP := 0.3
+var _rail_sway := 0.0
+var _rail_sway_v := 0.0
+var _rail_t := 0.0
+var _rail_kick_t := 1.5                  # próximo desequilibrio (s)
+var _rail_lift := 0.0                    # pierna libre levantada para compensar (signo = lado)
+var _rail_was := false
+
+func _rail_along() -> float:
+	var ax: Vector3 = player.rail.get("axis", Vector3.RIGHT)
+	var f := Vector3(player.facing.x, 0.0, player.facing.z).normalized()
+	return absf(f.dot(ax))
+
+func _rail_pose(target: Dictionary, dt: float) -> float:
+	_rail_t += dt
+	var spd := player.speed()
+	if not _rail_was or player.state_time < 0.05:
+		# Recién posado: el impacto lo desequilibra (más si venía de lejos o rápido)
+		var imp := float(player.last_landing.get("impact", 3.0))
+		_rail_sway = 0.0
+		_rail_sway_v = (1.0 if randf() < 0.5 else -1.0) * clampf(1.2 + imp * 0.25, 1.2, 3.2)
+		_rail_kick_t = randf_range(1.5, 3.0)
+	_rail_was = true
+	# De vez en cuando pierde un poco el equilibrio (más a menudo andando) y lo recupera
+	_rail_kick_t -= dt * (1.0 + spd * 1.5)
+	if _rail_kick_t <= 0.0:
+		_rail_kick_t = randf_range(2.0, 4.5)
+		_rail_sway_v += (1.0 if randf() < 0.5 else -1.0) * randf_range(1.2, 2.4)
+	# Balanceo lateral: muelle con pequeños empujones irregulares (no una onda perfecta)
+	var push := sin(_rail_t * 1.7) * 0.6 + sin(_rail_t * 2.9 + 1.3) * 0.4 + spd * 0.4 * sin(_rail_t * 5.0)
+	_rail_sway_v += (push * 2.5 - _rail_sway * 9.0 - _rail_sway_v * 2.2) * dt
+	_rail_sway += _rail_sway_v * dt
+	var sw := clampf(_rail_sway, -1.0, 1.0)
+	# Desequilibrio grande: la pierna del lado contrario sale hacia fuera como contrapeso
+	var big := _smooth((absf(sw) - 0.45) / 0.3)
+	_rail_lift = move_toward(_rail_lift, -signf(sw) * big, dt * 5.0)
+	var along := _smooth((_rail_along() - 0.45) / 0.3)
+	var w := clampf(player.state_time / 0.25, 0.0, 1.0)      # entra desde la recepción
+	var p := {}
+	# Brazos: abiertos casi en cruz, el del lado al que cae sube y el otro baja (compensan)
+	var arm_up_l := 0.15 + 0.35 * maxf(sw, 0.0)
+	var arm_up_r := 0.15 + 0.35 * maxf(-sw, 0.0)
+	var a_al := {"shoulder_l": Vector3(0.25 + 0.1 * sw, 0, -1.25 - arm_up_l), "shoulder_r": Vector3(0.25 - 0.1 * sw, 0, 1.25 + arm_up_r),
+		"elbow_l": Vector3(0.35, 0, 0), "elbow_r": Vector3(0.35, 0, 0),
+		"spine": Vector3(0.18, 0, -0.12 * sw), "neck": Vector3(0.45, 0, 0.1 * sw),
+		"hip_l": Vector3(0.35, 0, 0), "hip_r": Vector3(0.35, 0, 0),
+		"knee_l": Vector3(-0.6, 0, 0), "knee_r": Vector3(-0.6, 0, 0)}
+	# De través: pies juntos, agachado, brazos delante
+	var a_cr := {"shoulder_l": Vector3(1.15 + 0.15 * sw, 0, -0.35), "shoulder_r": Vector3(1.15 - 0.15 * sw, 0, 0.35),
+		"elbow_l": Vector3(0.3, 0, 0), "elbow_r": Vector3(0.3, 0, 0),
+		"spine": Vector3(0.35, 0, -0.08 * sw), "neck": Vector3(0.35, 0, 0),
+		"hip_l": Vector3(0.95, 0, 0.05), "hip_r": Vector3(0.95, 0, -0.05),
+		"knee_l": Vector3(-1.45, 0, 0), "knee_r": Vector3(-1.45, 0, 0)}
+	for k in a_al.keys():
+		p[k] = (a_cr[k] as Vector3).lerp(a_al[k] as Vector3, along)
+	# Recuperación: el brazo del lado al que cae da molinetes rápidos y el tronco se dobla al
+	# lado contrario; la pierna libre se abre (el pie se separa de la barra)
+	if big > 0.01:
+		var mill := sin(_rail_t * 14.0) * 0.9 * big
+		var side_l := sw > 0.0
+		var ks := "shoulder_l" if side_l else "shoulder_r"
+		var v: Vector3 = p[ks]
+		p[ks] = v + Vector3(mill, 0.0, (-0.4 if side_l else 0.4) * big)
+		var sp: Vector3 = p.spine
+		p.spine = sp + Vector3(0.1 * big, 0.0, -0.25 * sw * big)
+		var lk := "hip_r" if _rail_lift > 0.0 else "hip_l"
+		var lv: Vector3 = p[lk]
+		p[lk] = lv + Vector3(0.25, 0.0, (0.55 if _rail_lift > 0.0 else -0.55)) * absf(_rail_lift)
+		var kk := "knee_r" if _rail_lift > 0.0 else "knee_l"
+		var kv: Vector3 = p[kk]
+		p[kk] = kv + Vector3(-0.4, 0.0, 0.0) * absf(_rail_lift)
+	_apply(target, p, w)
+	return lerpf(0.2, 0.07, along) * w
+
+func _rail_feet() -> void:
+	var r: Dictionary = player.rail
+	var ax: Vector3 = r.axis
+	var a: Vector3 = r.a
+	var y := float(r.y) + SOLE
+	var f := Vector3(player.facing.x, 0.0, player.facing.z).normalized()
+	var dir := ax if f.dot(ax) >= 0.0 else -ax
+	var along := _smooth((_rail_along() - 0.45) / 0.3)
+	var s := (player.global_position - a).dot(dir)
+	var spd := player.speed()
+	var feet := {}
+	# A lo largo: cada pie se planta en la línea y avanza un paso entero mientras el otro apoya
+	for k in 2:
+		var v := (s / RAIL_STEP + k) * 0.5
+		var i := floorf(v)
+		var fr := v - i
+		var sw := _smooth((fr - 0.5) * 2.0) if fr > 0.5 else 0.0
+		var sk := (2.0 * i + 2.0 * sw - k + 0.5) * RAIL_STEP
+		var lift := sin(PI * sw) * 0.09 * clampf(spd / 0.3, 0.0, 1.0)
+		var pa := a + dir * sk
+		feet["fl" if k == 0 else "fr"] = Vector3(pa.x, y + lift, pa.z)
+	# De través: los dos pies juntos sobre la barra, a los lados del cuerpo
+	var right := f.cross(Vector3.UP).normalized()
+	var rs := ax if right.dot(ax) >= 0.0 else -ax
+	var c := a + dir * s
+	var cross := {"fl": c - rs * 0.1, "fr": c + rs * 0.1}
+	for k in ["fl", "fr"]:
+		var cr: Vector3 = cross[k]
+		var tgt: Vector3 = Vector3(cr.x, y, cr.z).lerp(feet[k], along)
+		var wk := 1.0
+		if (k == "fr" and _rail_lift > 0.0) or (k == "fl" and _rail_lift < 0.0):
+			wk = 1.0 - absf(_rail_lift)                # pierna de contrapeso: suelta de la barra
+		contact_w[k] = wk
+		plants[k] = tgt
+		if wk > 0.0:
+			_limb_ik(k, tgt, wk)
+	contact_w["hl"] = 0.0
+	contact_w["hr"] = 0.0
+
+var _was_bar := false
+var _last_bar_angle := 0.0
 const BAR_SUP_SHOULDER := 0.5           # apoyo: barra → línea de hombros (brazos estirados hacia abajo)
 
 ## Ángulo del cuerpo alrededor de la barra: el del péndulo colgado o, en apoyo, el de la vuelta de cadera
