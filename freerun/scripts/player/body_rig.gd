@@ -101,6 +101,13 @@ var _rj_clip: MocapClip
 var _rj_air := 99.0
 var _rj_rng := RandomNumberGenerator.new()
 const MOCAP_CLIMB := "res://assets/mocap/ual_climb.json"
+const MOCAP_SLIDE := "res://assets/mocap/ual_slide.json"   # slide (Quaternius UAL 2, CC0)
+var slide_tilt := 0.5                       # escala del giro de la pelvis de la captura
+var slide_drop_max := 0.85               # sentado en el suelo, tronco ~45° atrás
+var slide_clip: MocapClip
+var cartwheel_clip: MocapClip            # rueda real (CMU 90_02)
+const CARTWHEEL_SIDE := 1.0              # lado hacia el que gira la captura (dir.roll)
+var cartwheel_w := 0.55                  # peso de la captura sobre la pose propia de la rueda
 var climb_clip: MocapClip
 var run_jump_clip: MocapClip
 const MOCAP_PREP := 30.0                  # fotogramas de la captura que dura la flexión antes de despegar
@@ -132,6 +139,8 @@ func setup(p: PlayerController) -> void:
 			run_jump_clips.append(vc)
 	_rj_rng.randomize()
 	climb_clip = MocapClip.load_clip(MOCAP_CLIMB)
+	slide_clip = MocapClip.load_clip(MOCAP_SLIDE)
+	cartwheel_clip = MocapClip.load_clip("res://assets/mocap/cmu_cartwheel.json")
 	speed_vault_clip = MocapClip.load_clip("res://assets/mocap/mixamo_speed_vault.json")
 	butterfly_clip = MocapClip.load_clip("res://assets/mocap/mixamo_butterfly.json")
 	bar_swing_clip = MocapClip.load_clip(PlayerController.BAR_SWING_CLIP)
@@ -381,6 +390,7 @@ func _process(dt: float) -> void:
 		(w as Node3D).basis = Basis()           # la muñeca vuelve recta; los apoyos la doblan
 	if human:
 		human.hand_goals.clear()                # agarres de la malla: solo los del fotograma actual
+		human.wrist_aim.clear()
 	var st := player.state
 	var spd := player.speed()
 	grab_w = 0.0
@@ -419,6 +429,7 @@ func _process(dt: float) -> void:
 		PlayerController.State.GROUND:
 			if spd > 0.3:
 				_run_pose(target, spd, dt)
+				_short_stride(target)
 				# Naturalidad: el tronco se inclina al acelerar y se echa atrás al frenar, y cada
 				# zancada sube y baja un poco el cuerpo (más cuanto más rápido)
 				var amt := clampf(spd / 9.0, 0.0, 1.0)
@@ -429,7 +440,7 @@ func _process(dt: float) -> void:
 				_bank = lerpf(_bank, clampf(yr * spd * 0.022, -0.26, 0.26), 1.0 - exp(-6.0 * dt))
 				tilt = Basis(Vector3.BACK, _bank)
 				target.neck.z -= _bank * 0.6
-				if loco.size() == 2:
+				if loco.has("run"):
 					drop -= run_bob                                     # sube-baja de la captura
 					target.spine.x -= 0.05 * clampf((spd - 3.6) / 4.4, 0.0, 1.0)   # esprint: algo más inclinado
 				else:
@@ -615,10 +626,26 @@ func _process(dt: float) -> void:
 					var rf := lerpf(float(rc.takeoff), float(rc.land), clampf(s, 0.0, 1.0))
 					_apply(target, rc.pose_at(rf), 0.85)
 					blend_speed = 30.0
+		PlayerController.State.SLIDE:
+			# Tumbarse (inicio de la captura), deslizarse (bucle) y levantarse (salida)
+			blend_speed = 30.0
+			if slide_clip:
+				var ph := player.slide_phase()
+				var a := float(slide_clip.takeoff)
+				var b := float(slide_clip.land)
+				var n := float(slide_clip.frame_count() - 1)
+				var f := a * ph if ph < 1.0 else (lerpf(a, b, ph - 1.0) if ph < 2.0 else lerpf(b, n, ph - 2.0))
+				_apply(target, slide_clip.pose_at(f), 1.0)
+				tilt = Basis(Vector3.RIGHT, slide_clip.pitch_at(f) * slide_tilt)
+				drop = minf(slide_clip.drop_at(f), slide_drop_max)
+				last_phase = "slide"
 		PlayerController.State.SKILL:
 			smp = player.skill_sample()
 			if not smp.is_empty():
 				_apply(target, smp.pose, 1.0)
+				if player.skill.get("id", "") == "cartwheel" and cartwheel_clip:
+					# Rueda de captura real: brazos y piernas siguen el ángulo del cuerpo en la rueda
+					_apply(target, cartwheel_pose(absf(float(smp.roll)), int(player.skill.get("side", 1))), cartwheel_w)
 				tilt = smp.basis
 				drop = COM_HEIGHT - float(smp.com)
 				last_phase = String(smp.phase)
@@ -1113,6 +1140,31 @@ func _bar_support() -> void:
 			# Muñeca por debajo y detrás de la barra: la palma apoya en la cara de atrás y los dedos pasan por encima
 			human.hand_goals[sd] = [grip - radial * 0.065 - front * 0.05, pole]
 
+## Corriendo contra una pared o una caja alta: la zancada se acorta para que el pie de delante no
+## se meta dentro (la pierna no se adelanta más de lo que deja el hueco hasta el obstáculo).
+func _short_stride(p: Dictionary) -> void:
+	var f := Vector3(player.facing.x, 0.0, player.facing.z)
+	if f.length() < 0.01:
+		return
+	f = f.normalized()
+	var space := player.get_world_3d().direct_space_state
+	var o := player.global_position + Vector3.UP * 0.4
+	var q := PhysicsRayQueryParameters3D.create(o, o + f * 0.8)
+	q.exclude = [player.get_rid()]
+	q.collision_mask = 1
+	var h := space.intersect_ray(q)
+	if h.is_empty() or (h.normal as Vector3).y > 0.6:
+		return
+	var d := (h.position as Vector3).distance_to(o)
+	# Hueco libre delante de la cadera -> flexión máxima de cadera (pie a ~0,9 m de la cadera)
+	var mx := asin(clampf((d - 0.12) / 0.9, 0.0, 1.0))
+	for sd in ["l", "r"]:
+		var hk: String = "hip_" + sd
+		var hv: Vector3 = p[hk]
+		if hv.x > mx:
+			hv.x = mx
+			p[hk] = hv
+
 ## Mano apoyada: la muñeca se dobla para que la palma quede plana sobre la superficie y los dedos
 ## apunten hacia delante (como en un kong o un apoyo real). Sin esto la mano seguía la línea del
 ## antebrazo y apoyaba con la palma mirando al frente (parecía al revés).
@@ -1136,6 +1188,8 @@ func _flat_hand(side: String, w: float) -> void:
 	if ang > WRIST_MAX:
 		q = Quaternion().slerp(q, WRIST_MAX / ang)
 	wr.basis = Basis(Quaternion().slerp(q, clampf(w, 0.0, 1.0)))
+	if human:
+		human.wrist_aim[side] = [fwd, w]
 
 ## IK analítico de dos huesos. bend_sign +1: el segundo hueso se dobla hacia -Z local (codo);
 ## -1: hacia +Z (rodilla). El resultado se mezcla con la pose (peso w).
@@ -1276,14 +1330,21 @@ func _idle_pose(p: Dictionary) -> void:
 			p.pelvis = (p.pelvis as Vector3) + Vector3(0, 0.1 * lk * w, 0)
 var idle_bounce := 0.0
 
+## Origen de los ciclos: "ual" (Quaternius, hechos para juego) o "cmu" (tomas en bruto). En los dos
+## el juego añade su capa atlética (el esprint de la librería bracea poco: ~34°).
+var loco_style := "cmu"
+const UAL_BOB := 0.55          # el trote de la librería sube y baja mucho (24 cm): se suaviza
+
 func _load_locomotion() -> void:
 	if not FileAccess.file_exists(LOCOMOTION):
 		return
 	var data = JSON.parse_string(FileAccess.get_file_as_string(LOCOMOTION))
 	if typeof(data) != TYPE_DICTIONARY:
 		return
-	for name in ["walk", "run"]:
+	for name in ["walk", "run", "sprint"]:
 		if not data.has(name):
+			if name == "sprint":
+				break                             # el esprint capturado es opcional
 			return
 		var qs := []
 		var bob := PackedFloat32Array()
@@ -1295,6 +1356,7 @@ func _load_locomotion() -> void:
 			qs.append(d)
 			bob.append(float(f.bob))
 		loco[name] = {"q": qs, "bob": bob, "speed": float(data[name].speed)}
+	loco_style = String(data.get("style", "cmu"))
 
 ## Pasos por segundo de un corredor real según la velocidad (m/s): andando ~1,8, trotando ~2,8 y
 ## esprintando ~4,3. La longitud del paso sale de aquí (velocidad / cadencia), así las piernas no
@@ -1326,13 +1388,15 @@ func _loco_bob(name: String, cyc: float) -> float:
 	return lerpf(b[i], b[(i + 1) % n], f - floorf(f))
 
 func _run_pose(p: Dictionary, spd: float, dt: float) -> void:
-	if loco.size() == 2:
+	if loco.has("walk") and loco.has("run"):
 		_mocap_run_pose(p, spd, dt)
 		return
 	_procedural_run_pose(p, spd, dt)
 
-## Carrera de captura real: andar ↔ correr mezclados por velocidad (por encima de la carrera
-## capturada se acentúa la diferencia hacia un esprint: más zancada y rodillas más altas).
+## Carrera de captura real: andar ↔ correr ↔ esprintar mezclados por velocidad. Por encima de la
+## carrera capturada (~3,6 m/s) entra el esprint real (Mixamo "Sprint", ~6,2 m/s: rodillas altas,
+## braceo fuerte, tronco adelantado); sin él se acentúa la carrera hacia un esprint.
+var last_sprint_mix := 0.0    # peso del esprint capturado en la pose de carrera (pruebas)
 func _mocap_run_pose(p: Dictionary, spd: float, dt: float) -> void:
 	var prev_half := floori(phase / PI)
 	phase += PI * cadence(spd) * dt
@@ -1341,13 +1405,20 @@ func _mocap_run_pose(p: Dictionary, spd: float, dt: float) -> void:
 	var ws: float = loco.walk.speed
 	var rs: float = loco.run.speed
 	var t := clampf((spd - ws) / (rs - ws), 0.0, 1.0)
+	var st := 0.0                                     # cuánto esprint capturado entra
 	if spd > rs:
-		t = 1.0 + 0.32 * clampf((spd - rs) / (8.0 - rs), 0.0, 1.0)
+		if loco.has("sprint"):
+			st = clampf((spd - rs) / (float(loco.sprint.speed) - rs), 0.0, 1.0)
+		else:
+			t = 1.0 + 0.32 * clampf((spd - rs) / (8.0 - rs), 0.0, 1.0)
+	last_sprint_mix = st
 	var cyc := fposmod(phase, TAU) / TAU
 	for k in (loco.run.q[0] as Dictionary).keys():
 		if not p.has(k):
 			continue
 		var q := _loco_at("walk", cyc, k).slerp(_loco_at("run", cyc, k), t)
+		if st > 0.0:
+			q = q.slerp(_loco_at("sprint", cyc, k), st)
 		p[k] = MocapClip.canonical_euler(Basis(q).get_euler())
 	# Andando muy despacio, menos amplitud (pasitos)
 	if spd < ws:
@@ -1355,6 +1426,10 @@ func _mocap_run_pose(p: Dictionary, spd: float, dt: float) -> void:
 		for k in ["hip_l", "hip_r", "knee_l", "knee_r", "shoulder_l", "shoulder_r"]:
 			p[k] = (p[k] as Vector3) * lerpf(0.55, 1.0, k0)
 	run_bob = lerpf(_loco_bob("walk", cyc), _loco_bob("run", cyc), clampf(t, 0.0, 1.25))
+	if st > 0.0:
+		run_bob = lerpf(run_bob, _loco_bob("sprint", cyc), st)
+	if loco_style == "ual":
+		run_bob *= UAL_BOB
 	_athletic_run(p, spd)
 	_human_legs_run(p, spd)
 
@@ -1900,6 +1975,24 @@ func _apply(p: Dictionary, vals: Dictionary, w: float) -> void:
 	w = minf(w, 1.0)
 	for k in vals.keys():
 		p[k] = (p[k] as Vector3).lerp(vals[k], w)
+
+## Pose de la rueda capturada para un ángulo del cuerpo (0..2π) y un lado (dir.roll / side).
+func cartwheel_pose(angle: float, side: int) -> Dictionary:
+	var mp := cartwheel_clip.pose_at(cartwheel_clip.frame_at_pitch(angle))
+	return mirror_pose(mp) if float(side) * CARTWHEEL_SIDE < 0.0 else mp
+
+## Pose en espejo (izquierda <-> derecha): se cambian los lados y se invierten los giros en Y y Z.
+static func mirror_pose(mp: Dictionary) -> Dictionary:
+	var out := {}
+	for k in mp.keys():
+		var v: Vector3 = mp[k]
+		var key := String(k)
+		if key.ends_with("_l"):
+			key = key.left(-2) + "_r"
+		elif key.ends_with("_r"):
+			key = key.left(-2) + "_l"
+		out[key] = Vector3(v.x, -v.y, -v.z)
+	return out
 
 ## Mezcla una pose de captura (rotaciones Euler) con peso w; ignora articulaciones que no existan.
 func _apply_clip(p: Dictionary, mp: Dictionary, w: float) -> void:

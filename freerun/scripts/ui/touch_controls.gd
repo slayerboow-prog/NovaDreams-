@@ -652,8 +652,16 @@ func collect() -> TouchFrame:
 	_pending = TouchFrame.new()
 	return f
 
+## Con el mapa (u otra pantalla encima) abierto los toques son suyos: aquí no se capturan.
+func _modal_open() -> bool:
+	var ui := get_parent()
+	if ui == null:
+		return false
+	var ms = ui.get("map_screen")
+	return ms is Control and (ms as Control).visible
+
 func _input(event: InputEvent) -> void:
-	if not visible:
+	if not visible or _modal_open():
 		return
 	if event is InputEventScreenTouch:
 		_on_touch(event)

@@ -93,6 +93,9 @@ func _run_all() -> void:
 	Settings.parkour_auto = false          # las pruebas antiguas usan botones y gestos (t_parkour_auto prueba el automático)
 	await t_parkour_auto()
 	await t_locomotion()
+	await t_sprint_mocap()
+	await t_slide()
+	await t_slide_lane()
 	await t_precise_move()
 	await t_jump()
 	await t_backflip()
@@ -115,6 +118,8 @@ func _run_all() -> void:
 	await t_dual_stick()
 	await t_new_controls()
 	await t_wheel_twist()
+	await t_sideflip_air()
+	await t_cartwheel_mocap()
 	await t_wheel_no_twist()
 	await t_touch_layout()
 	await t_ring_buttons()
@@ -156,6 +161,8 @@ func _run_all() -> void:
 	await t_stair_assist()
 	await t_crowd()
 	await t_world_map()
+	await t_map_interactive()
+	await t_map_real_touch()
 	await t_trampolines()
 	await t_air_giro_queue()
 	await t_air_giro_double()
@@ -220,6 +227,93 @@ func t_locomotion() -> void:
 			pv.spd = player.speed(); pv.ang = player.facing.angle_to(Vector3.BACK), 30)
 	check("Giro sobre sí mismo: primero se orienta y luego acelera", pv.spd < 2.0 and player.facing.angle_to(Vector3.BACK) < 0.3 and player.speed() > 4.0,
 		"a 0,12 s vel %.2f ang %.2f · final vel %.2f" % [pv.spd, pv.ang, player.speed()])
+
+## Esprint de captura real (Mixamo "Sprint"): a velocidad de sprint la pose de carrera es la del
+## esprint capturado (rodillas altas), y al trote no entra.
+## SLIDE: corriendo hacia una viga baja (paso libre por debajo de ~1 m) se desliza solo por debajo,
+## pasa al otro lado y se levanta corriendo; con una barra alta o una caja no se desliza.
+func _slide_beam(bottom: float, size := Vector3(2.4, 0.3, 0.3), y_center := -1.0) -> StaticBody3D:
+	var b := StaticBody3D.new()
+	var col := CollisionShape3D.new()
+	var bs := BoxShape3D.new(); bs.size = size
+	col.shape = bs
+	b.add_child(col)
+	b.position = Vector3(-35, y_center if y_center >= 0.0 else bottom + size.y * 0.5, 26)
+	game.add_child(b)
+	return b
+
+func t_slide() -> void:
+	check("Slide: captura cargada", game.rig.slide_clip != null and game.rig.slide_clip.frame_count() > 60, "")
+	var beam := _slide_beam(1.02)
+	await frames(2)
+	await place(Vector3(-35, 0.1, 36), Vector3.FORWARD)
+	var st := {"slid": false, "low": 9.0, "h": 9.0}
+	await run(func(i, f):
+		i.move = Vector2(0, 1.0); i.sprint = true
+		if player.state == PlayerController.State.SLIDE:
+			st.slid = true
+			st.h = minf(st.h, player._cap.height)
+			st.low = minf(st.low, game.rig.get_node("Hips").global_position.y - player.global_position.y if game.rig.has_node("Hips") else 0.0), 200,
+		func(): return player.global_position.z < 22.0 and player.state == PlayerController.State.GROUND)
+	check("Slide: entra solo corriendo hacia la viga baja y pasa por debajo", st.slid and "Slide" in moves and player.global_position.z < 23.0,
+		"z %.2f %s %s" % [player.global_position.z, moves, PlayerController.STATE_NAMES[player.state]])
+	check("Slide: cápsula baja debajo (%.2f m) y de pie al salir (%.2f m)" % [st.h, player._cap.height],
+		st.h <= 1.0 and is_equal_approx(player._cap.height, PlayerController.CAPSULE_HEIGHT), "")
+	check("Slide: sale corriendo (%.1f m/s)" % player.speed(), player.speed() > 3.0 and player.state == PlayerController.State.GROUND, "")
+	beam.queue_free()
+	# Barra alta (pasa de pie) y caja (se salta, no se desliza): no hay slide
+	for cfg in [[2.0, Vector3(2.4, 0.3, 0.3), -1.0], [0.0, Vector3(2.4, 1.0, 0.6), 0.5]]:
+		var o := _slide_beam(cfg[0], cfg[1], cfg[2])
+		await frames(2)
+		await place(Vector3(-35, 0.1, 36), Vector3.FORWARD)
+		var s2 := {"slid": false}
+		await run(func(i, f):
+			i.move = Vector2(0, 1.0); i.sprint = true
+			s2.slid = s2.slid or player.state == PlayerController.State.SLIDE, 110)
+		check("Slide: no se desliza %s" % ("bajo una barra alta" if cfg[0] > 1.5 else "contra una caja"), not s2.slid, "")
+		o.queue_free()
+	await frames(2)
+
+## Calle de SLIDE de la Academia: corriendo recto pasa por debajo de las tres vigas deslizándose.
+func t_slide_lane() -> void:
+	var sl: Dictionary = game.level_info.get("slide_lane", {})
+	check("Slide: calle de la Academia construida", not sl.is_empty(), "")
+	if sl.is_empty():
+		return
+	var a: Vector3 = sl.start
+	var b: Vector3 = sl.end
+	var dir := Vector3(b.x - a.x, 0, b.z - a.z).normalized()
+	var total := Vector2(b.x - a.x, b.z - a.z).length()
+	await place(a, dir)
+	var st := {"n": 0, "was": false}
+	var past := func() -> float: return Vector3(player.global_position.x - a.x, 0, player.global_position.z - a.z).dot(dir)
+	await run(func(i, f):
+		var y := player.camera_yaw
+		i.move = Vector2(dir.dot(Vector3(cos(y), 0, -sin(y))), dir.dot(Vector3(-sin(y), 0, -cos(y))))
+		i.sprint = true
+		var now := player.state == PlayerController.State.SLIDE
+		if now and not st.was: st.n += 1
+		st.was = now, 400,
+		func(): return past.call() > total and player.state == PlayerController.State.GROUND)
+	st.n = moves.count("Slide")
+	check("Slide: pasa las 3 vigas de la Academia deslizándose (%d slides)" % st.n,
+		st.n == 3 and past.call() > total - 0.5, "avanza %.1f/%.1f %s" % [past.call(), total, moves])
+
+func t_sprint_mocap() -> void:
+	var rig: BodyRig = game.rig
+	check("Esprint capturado cargado", rig.loco.has("sprint") and float(rig.loco.sprint.speed) > 5.5, str(rig.loco.keys()))
+	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
+	var st := {"mix": 0.0, "knee": 0.0, "trot_mix": 1.0}
+	await run(func(i, f):
+		i.move = Vector2(0, 1); i.sprint = true
+		if f > 60:
+			st.mix = maxf(st.mix, rig.last_sprint_mix)
+			st.knee = maxf(st.knee, maxf((rig.pose.hip_l as Vector3).x, (rig.pose.hip_r as Vector3).x)), 110)
+	await run(func(i, f):
+		i.move = Vector2(0, 0.45)
+		if f > 50: st.trot_mix = minf(st.trot_mix, rig.last_sprint_mix), 80)
+	check("Esprint: a toda velocidad manda la captura (peso %.2f) con rodillas altas (cadera %.0f°)" % [st.mix, rad_to_deg(st.knee)], st.mix > 0.6 and st.knee > 0.9, "")
+	check("Esprint: al trote no entra (peso %.2f)" % st.trot_mix, st.trot_mix < 0.05, "")
 
 func t_jump() -> void:
 	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
@@ -849,7 +943,7 @@ func t_wheel_twist() -> void:
 			i.tuck = f >= 20 and f < 50; i.jump_held = i.tuck
 			if player.state == PlayerController.State.AIR:
 				var sk: Skeleton3D = game.rig.human.skeleton
-				var hp: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("head")).origin
+				var hp: Vector3 = sk.global_transform * sk.get_bone_global_pose(_head_bone(sk)).origin
 				var pp: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("pelvis")).origin
 				if absf(player.tricks.total_roll) > 1.2 and sp.face == Vector3.ZERO:
 					sp.face = player.facing; sp.head = (hp - pp).z, 200,
@@ -872,12 +966,49 @@ func t_wheel_twist() -> void:
 		if player.state == PlayerController.State.AIR and absf(player.tricks.total_roll) > 1.2 and sj.face == Vector3.ZERO:
 			var sk: Skeleton3D = game.rig.human.skeleton
 			sj.face = player.facing
-			sj.head = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("head")).origin - sk.global_transform * sk.get_bone_global_pose(sk.find_bone("pelvis")).origin, 200,
+			sj.head = sk.global_transform * sk.get_bone_global_pose(_head_bone(sk)).origin - sk.global_transform * sk.get_bone_global_pose(sk.find_bone("pelvis")).origin, 200,
 		func(): return _f > 30 and player.state != PlayerController.State.AIR and sj.face != Vector3.ZERO)
 	var dj: Vector3 = player.global_position - sj.p0
 	check("Sideflip con el joystick a la derecha: gira y avanza hacia la derecha (de lado, cabeza delante)",
 		"Sideflip" in moves and dj.x > 1.0 and absf(dj.z) < 0.6 and absf(sj.face.x) < 0.35 and sj.head.x > 0.2,
 		"%s desplaz (%.2f, %.2f) mira %s cabeza %s" % [moves, dj.x, dj.z, sj.face, sj.head])
+
+## Sideflip pedido ya en el aire (SALTO y luego el botón SIDE FLIP, como se juega en el móvil):
+## el cuerpo se pone de lado enseguida y el mortal avanza hacia delante, como un mortal adelante de
+## lado, hacia donde se dirige al personaje (corriendo recto = recto; joystick a la derecha = derecha).
+func _head_bone(sk: Skeleton3D) -> int:
+	var b := sk.find_bone("head")
+	return b if b >= 0 else sk.find_bone("Head")
+
+func t_sideflip_air() -> void:
+	for cfg in [[Vector2(-1, 0), Vector3.FORWARD], [Vector2(1, 0), Vector3.FORWARD], [Vector2(-1, 0), Vector3.RIGHT]]:
+		await place(Vector3(-35, 0.1, 40), Vector3.FORWARD)
+		var wd: Vector3 = cfg[1]
+		var sa := {"p0": Vector3.ZERO, "face": Vector3.ZERO, "head": Vector3.ZERO, "air_f": -1}
+		await run(func(i, f):
+			var y := player.camera_yaw
+			var mv := wd if f < 75 else Vector3.ZERO
+			i.move = Vector2(mv.dot(Vector3(cos(y), 0, -sin(y))), mv.dot(Vector3(-sin(y), 0, -cos(y))))
+			if wd == Vector3.RIGHT and f < 40: i.move = Vector2(0, 1)          # corre recto y gira el joystick en el aire
+			i.jump_pressed = f == 40
+			if player.state == PlayerController.State.AIR and sa.air_f < 0: sa.air_f = f
+			var fl: bool = sa.air_f >= 0 and f == sa.air_f + 3
+			i.flick = cfg[0] if fl else Vector2.ZERO
+			if fl: sa.p0 = player.global_position
+			if player.state == PlayerController.State.AIR and absf(player.tricks.total_roll) > 1.2 and sa.face == Vector3.ZERO:
+				var sk: Skeleton3D = game.rig.human.skeleton
+				sa.face = player.facing
+				sa.head = sk.global_transform * sk.get_bone_global_pose(_head_bone(sk)).origin - sk.global_transform * sk.get_bone_global_pose(sk.find_bone("pelvis")).origin, 240,
+			func(): return sa.air_f >= 0 and _f > sa.air_f + 10 and player.state != PlayerController.State.AIR)
+		var dir: Vector3 = Vector3.FORWARD if wd == Vector3.FORWARD else (Vector3.FORWARD + Vector3.RIGHT).normalized()
+		var d: Vector3 = player.global_position - sa.p0
+		d.y = 0.0
+		var side_ang := rad_to_deg(sa.face.angle_to(d.normalized())) if d.length() > 0.3 else 0.0
+		var head_fwd: float = Vector3(sa.head.x, 0, sa.head.z).dot(d.normalized()) if d.length() > 0.3 else 0.0
+		check("Sideflip en el aire (%s%s): de lado (%.0f° respecto al avance), cabeza hacia delante (%.2f), avanza %.1f m" % [
+			"izq." if cfg[0].x < 0 else "der.", ", joystick a la derecha" if wd == Vector3.RIGHT else "", side_ang, head_fwd, d.length()],
+			"Sideflip" in moves and side_ang > 65.0 and side_ang < 115.0 and head_fwd > 0.2 and d.length() > 1.5
+			and (wd == Vector3.FORWARD or d.x > 0.8), "%s desplaz %s" % [moves, d])
 
 ## Controles definitivos: VAULT, AGARRAR, tricking de suelo con el joystick derecho, Kip-up.
 func t_new_controls() -> void:
@@ -4912,6 +5043,76 @@ func t_trampolines() -> void:
 		, 600, func(): return fl.done and moves.any(func(m): return "flip" in m.to_lower()))
 	check("Camas elásticas: mortal en el aire y recepción en la lona (%s)" % str(moves.slice(0, 8)), moves.any(func(m): return "flip" in m.to_lower()), "")
 
+## Mapa estilo GTA: tocar un icono (recorrido) abre su ficha y VIAJAR lleva a su salida; tocar el
+## mapa marca un destino (ruta en el mapa, flecha y haz de luz en el juego) que se quita al llegar.
+func _map_btn(ms: MapScreen, id: String) -> bool:
+	for b in ms._btns:
+		if b[1] == id:
+			ms.tap((b[0] as Rect2).get_center())
+			return true
+	return false
+
+func t_map_interactive() -> void:
+	await place(Vector3(0, 0.1, 6), Vector3.FORWARD)
+	game.ui.open_map()
+	await run(func(i, f): pass, 3)
+	var ms: MapScreen = game.ui.map_screen
+	var course := {}
+	for e in ms.pois:
+		if e.kind == "course":
+			course = e
+			break
+	check("Mapa interactivo: recorridos, saltos, spots, Corona y faro tocables (%d puntos)" % ms.pois.size(),
+		not course.is_empty() and ms.pois.any(func(e): return e.kind == "jump") and ms.pois.any(func(e): return e.kind == "spot")
+		and ms.pois.any(func(e): return e.kind == "crown"), "")
+	var cq: Vector3 = course.pos
+	ms.center = Vector2(cq.x, cq.z)
+	ms.queue_redraw()
+	await run(func(i, f): pass, 2)
+	ms.tap(ms.w2s(Vector2(cq.x, cq.z)))
+	await run(func(i, f): pass, 2)
+	check("Mapa interactivo: tocar la salida de un recorrido abre su ficha", ms.sel_poi.get("kind", "") == "course" and String(ms.sel_poi.name) == String(course.name), str(ms.sel_poi.get("name", "")))
+	var ok := _map_btn(ms, "poi_travel")
+	await run(func(i, f): pass, 10)
+	var d := Vector2(player.global_position.x - cq.x, player.global_position.z - cq.z).length()
+	check("Mapa interactivo: VIAJAR lleva a la salida del recorrido (%.1f m) y vuelve al juego" % d, ok and d < 1.5 and not ms.visible and not get_tree().paused, "")
+	# Destino: tocar un punto vacío del mapa a ~40 m
+	await place(Vector3(0, 0.1, 6), Vector3.FORWARD)
+	game.ui.open_map()
+	await run(func(i, f): pass, 3)
+	ms.sel_poi = {}; ms.selected = ""
+	var target_w := Vector2(-35, 35)
+	ms.center = target_w
+	ms.queue_redraw()
+	await run(func(i, f): pass, 2)
+	ms.tap(ms.w2s(target_w))
+	var wp: Waypoint = game.waypoint
+	var wt: Vector3 = wp.target if wp.has_target() else Vector3.INF
+	check("Mapa interactivo: tocar el mapa marca un destino en ese punto (ficha de DESTINO abierta)",
+		wp.has_target() and Vector2(wt.x - target_w.x, wt.z - target_w.y).length() < 1.0 and ms.sel_poi.get("kind", "") == "wp", str(wt))
+	ms.close()
+	get_tree().paused = false
+	await run(func(i, f): pass, 3)
+	check("Destino: en el juego se ven la flecha y el haz de luz (%.0f m)" % wp.distance(), wp.hud.visible and wp.beacon.visible and wp.distance() > 20.0, "")
+	await place(Vector3(-35, 0.1, 37), Vector3.FORWARD)
+	await run(func(i, f): pass, 5)
+	check("Destino: al llegar se quita solo", not wp.has_target() and not wp.beacon.visible, "")
+	# QUITAR desde su ficha
+	wp.set_target(Vector3(-35, 0.0, 20))
+	game.ui.open_map()
+	await run(func(i, f): pass, 3)
+	ms.center = Vector2(-35, 20)
+	ms.queue_redraw()
+	await run(func(i, f): pass, 2)
+	ms.tap(ms.w2s(Vector2(-35, 20)))
+	await run(func(i, f): pass, 2)
+	var opened: bool = ms.sel_poi.get("kind", "") == "wp"
+	_map_btn(ms, "wp_clear")
+	check("Destino: tocarlo en el mapa abre su ficha y QUITAR lo borra", opened and not wp.has_target(), "")
+	ms.close()
+	get_tree().paused = false
+	await run(func(i, f): pass, 2)
+
 func t_world_map() -> void:
 	await place(Vector3(0, 0.1, 6), Vector3.FORWARD)
 	game.ui.open_map()
@@ -6020,3 +6221,67 @@ func t_neon_props() -> void:
 		i.jump_pressed = f == 25
 		st.wr = st.wr or player.state == PlayerController.State.WALLRUN, 150)
 	check("Neon: corriendo junto a una pared marcada sale el wall run", st.wr, str(moves))
+
+## Rueda de captura real (CMU 90_02): carga, va sincronizada con el ángulo del cuerpo y en la
+## inversión apoya las manos en el suelo con los pies arriba, hacia los dos lados.
+func t_cartwheel_mocap() -> void:
+	var rig = game.rig
+	check("Rueda: captura real cargada", rig.cartwheel_clip != null and rig.cartwheel_clip.frame_count() > 50, "")
+	if rig.cartwheel_clip == null:
+		return
+	for side in [1, -1]:
+		await place(Vector3(0, 0.1, 2), Vector3.FORWARD)
+		for i in 10: await get_tree().physics_frame
+		moves.clear()
+		player._start_skill("cartwheel", side)
+		var st := {"hand": 9.0, "foot": -9.0, "lat": 0.0}
+		var p0 := player.global_position
+		for f in 80:
+			await get_tree().physics_frame
+			if player.state == PlayerController.State.SKILL and absf(absf(float(player.skill_sample().roll)) - PI) < 0.5:
+				var sk: Skeleton3D = rig.human.skeleton
+				var bp := func(n: String) -> Vector3: return sk.global_transform * sk.get_bone_global_pose(sk.find_bone(n)).origin
+				var g := player.global_position.y - 0.1
+				st.hand = minf(st.hand, minf(bp.call("hand_l").y, bp.call("hand_r").y) - g)
+				st.foot = maxf(st.foot, maxf(bp.call("foot_l").y, bp.call("foot_r").y) - g)
+		st.lat = (player.global_position - p0).dot(player.facing.cross(Vector3.UP).normalized()) * float(side)
+		check("Rueda %s: en la inversión manos al suelo (%.2f m) y pies arriba (%.2f m)" % ["derecha" if side > 0 else "izquierda", st.hand, st.foot],
+			st.hand < 0.35 and st.foot > 1.3 and "Cartwheel" in moves, str(moves))
+
+## Mapa con toques de verdad (como en el móvil, con los controles táctiles visibles): arrastrar lo
+## mueve y tocar la X lo cierra. Antes los controles táctiles se quedaban todos los toques y el
+## mapa no respondía a nada (ni se podía cerrar).
+func _real_touch(p: Vector2, down: bool, idx := 0) -> void:
+	var ev := InputEventScreenTouch.new()
+	ev.index = idx
+	ev.position = get_viewport().get_final_transform() * p   # push_input espera coordenadas de ventana
+	ev.pressed = down
+	get_viewport().push_input(ev)
+
+func t_map_real_touch() -> void:
+	await place(Vector3(0, 0.1, 6), Vector3.FORWARD)
+	game.ui.touch.visible = true
+	game.ui.open_map()
+	await run(func(i, f): pass, 3)
+	var ms: MapScreen = game.ui.map_screen
+	check("Mapa táctil: al abrirlo los controles del juego se ocultan", ms.visible and not game.ui.touch.visible, "")
+	var c0 := ms.center
+	var a := ms.size * 0.5
+	_real_touch(a, true)
+	for k in 6:
+		var dr := InputEventScreenDrag.new()
+		dr.index = 0
+		dr.position = get_viewport().get_final_transform() * (a + Vector2(20 * (k + 1), 0))
+		dr.relative = get_viewport().get_final_transform().basis_xform(Vector2(20, 0))
+		get_viewport().push_input(dr)
+	_real_touch(a + Vector2(120, 0), false)
+	await run(func(i, f): pass, 2)
+	check("Mapa táctil: arrastrar con el dedo lo mueve", ms.center.distance_to(c0) > 1.0, str(ms.center - c0))
+	var close_r := Rect2()
+	for b in ms._btns:
+		if String(b[1]) == "close":
+			close_r = b[0]
+	_real_touch(close_r.get_center(), true)
+	_real_touch(close_r.get_center(), false)
+	await run(func(i, f): pass, 3)
+	check("Mapa táctil: tocar VOLVER lo cierra y vuelven los controles", close_r.size.x > 0 and not ms.visible and not get_tree().paused, "rect %s" % close_r)

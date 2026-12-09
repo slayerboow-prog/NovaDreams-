@@ -234,6 +234,7 @@ static func _pov(c: Camera3D, r: BodyRig) -> void:
 		# Atleta realista: a la altura de los ojos de su cabeza, por delante de la frente y el pelo
 		var sk := r.human.skeleton
 		var hb := sk.find_bone("head")
+		if hb < 0: hb = sk.find_bone("Head")
 		if hb >= 0:
 			var hp := (sk.global_transform * sk.get_bone_global_pose(hb)).origin
 			eye = hp + g.basis.y * 0.08 - g.basis.z * 0.2

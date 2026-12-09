@@ -786,6 +786,7 @@ func _academy() -> void:
 	_academy_tumble(Vector3(-166.0, 0, -106.0) + o)
 	_academy_bars(Vector3(-128.0, 0, -122.0) + o)
 	_academy_parkour(Vector3(-140.0, 0, -96.0) + o)
+	_academy_slide(Vector3(-142.0, 0, -114.0) + o)
 	_academy_mezzanine(o)
 	wb.info.spawns["academy"] = [Vector3(-141.0, 0.1, -88.0) + o, Vector3.FORWARD]
 	# Paseo de acceso desde Origins (franja libre x −135..−90) hasta la entrada
@@ -920,6 +921,20 @@ func _academy_parkour(c: Vector3) -> void:
 		var p := Vector3(c.x - 6.0 + k * 2.2, 0, c.z - 16.0)
 		kit.box(p + Vector3(0, 0.6 + k * 0.3, 0), Vector3(0.6, 1.2 + k * 0.6, 0.6), "wood")
 	label("PARKOUR LAB", Vector3(c.x - 4.0, 4.0, c.z + 0.6), 70, Color(0.75, 0.6, 1.0), 0.0)
+
+## Calle de SLIDE: tres vigas con el paso libre por debajo a ~1 m; corriendo hacia ellas el atleta
+## se desliza solo por debajo (sentado, una pierna por delante) y se levanta corriendo.
+func _academy_slide(c: Vector3) -> void:
+	var zs := []
+	for k in 3:
+		var z := c.z - 3.0 - k * 6.0
+		zs.append(z)
+		kit.box(Vector3(c.x, 1.32, z), Vector3(3.4, 0.5, 0.3), "purple" if k % 2 == 0 else "gym_floor")
+		for sx in [-1.78, 1.78]:
+			kit.box(Vector3(c.x + sx, 0.75, z), Vector3(0.14, 1.5, 0.3), "steel")
+	kit.block(Vector3(c.x - 1.6, 0.04, c.z - 17.0), Vector3(c.x + 1.6, 0.06, c.z + 1.0), "mat_blue")
+	wb.info["slide_lane"] = {"start": Vector3(c.x, 0.1, c.z + 4.5), "end": Vector3(c.x, 0.1, zs[2] - 2.5)}
+	label("SLIDE", Vector3(c.x, 2.4, c.z + 0.5), 70, Color(0.75, 0.6, 1.0), 0.0)
 
 ## Entreplanta de 4 m a lo largo de la pared oeste con escalera, barandilla y gradas.
 func _academy_mezzanine(o: Vector3) -> void:

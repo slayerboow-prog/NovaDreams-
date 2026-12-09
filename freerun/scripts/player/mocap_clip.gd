@@ -9,6 +9,7 @@ extends RefCounted
 var joints: Array[String] = []
 var rots: Array = []              # por fotograma: Array[Quaternion] en el orden de `joints`
 var pitch := PackedFloat32Array()
+var pitch_raw := PackedFloat32Array()   # giro tal cual (puede bajar: tumbarse y levantarse)
 var drop := PackedFloat32Array()
 var takeoff := 0
 var land := 0
@@ -38,6 +39,7 @@ static func load_clip(path: String) -> MocapClip:
 		c.rots.append(qs)
 		best = maxf(best, float(f.pitch))     # giro monótono (para buscar por ángulo)
 		c.pitch.append(best)
+		c.pitch_raw.append(float(f.pitch))
 		c.drop.append(float(f.get("drop", 0.0)))
 	_cache[path] = c
 	return c
@@ -70,6 +72,12 @@ static func canonical_euler(e: Vector3) -> Vector3:
 		return alt
 	return e
 
+func pitch_at(f: float) -> float:
+	var n := pitch_raw.size()
+	var fc := clampf(f, 0.0, float(n - 1))
+	var i := int(floor(fc))
+	return lerpf(pitch_raw[i], pitch_raw[mini(i + 1, n - 1)], fc - float(i))
+
 func drop_at(f: float) -> float:
 	var n := drop.size()
 	var fc := clampf(f, 0.0, float(n - 1))
@@ -92,3 +100,20 @@ func flight_frame(progress: float) -> float:
 			hi = mid
 	var span := pitch[hi] - pitch[lo]
 	return float(lo) + (0.0 if span <= 1e-5 else clampf((target - pitch[lo]) / span, 0.0, 1.0))
+
+## Fotograma (de toda la captura) en el que el giro acumulado llega a `a` (radianes).
+func frame_at_pitch(a: float) -> float:
+	var lo := 0
+	var hi := pitch.size() - 1
+	if a <= pitch[lo]:
+		return 0.0
+	if a >= pitch[hi]:
+		return float(hi)
+	while hi - lo > 1:
+		var mid := (lo + hi) / 2
+		if pitch[mid] <= a:
+			lo = mid
+		else:
+			hi = mid
+	var span := pitch[hi] - pitch[lo]
+	return float(lo) + (0.0 if span <= 1e-5 else clampf((a - pitch[lo]) / span, 0.0, 1.0))

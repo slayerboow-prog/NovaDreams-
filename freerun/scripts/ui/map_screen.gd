@@ -43,6 +43,10 @@ const SPOTS_ZOOM := 2.0                         # los spots salen al acercar (co
 const SPOT_COL := {"rail": Color(0.4, 0.95, 0.55), "bar": Color(1.0, 0.62, 0.2), "box": Color(0.95, 0.82, 0.35), "wall": Color(1.0, 0.42, 0.85)}
 const SPOT_NAMES := {"rail": "Barandilla", "bar": "Barra", "box": "Cajas · andamio", "wall": "Pared de wall run"}
 var selected := ""                              # clave del distrito con la ficha abierta
+## Puntos tocables (estilo GTA): recorridos, saltos al agua, spots, Corona, faro y el destino marcado.
+## {kind, pos: Vector3, name, sub, desc, col, dir: Vector3, spot}
+var pois: Array = []
+var sel_poi := {}                               # punto con la ficha abierta
 var rendering := false
 var _touches := {}
 var _moved := 0.0
@@ -85,6 +89,7 @@ func is_open() -> bool:
 func open() -> void:
 	visible = true
 	selected = ""
+	sel_poi = {}
 	_open_t = 0.0
 	_build_badges()
 	zoom = 1.6
@@ -122,6 +127,111 @@ func _build_badges() -> void:
 	for k in lp:
 		var q: Vector3 = lp[k].pos
 		jumps.append([Vector2(q.x, q.z), float(lp[k].h)])
+	_build_pois()
+
+const COURSE_NAMES := {"urbano": "Recorrido urbano", "vertical": "Recorrido vertical", "mortales": "Recorrido de mortales",
+	"acro": "Recorrido acrobático", "mixto": "Recorrido mixto"}
+
+func _build_pois() -> void:
+	pois.clear()
+	sel_poi = {}
+	for c in game.level_info.get("courses", []):
+		var d: Vector3 = c.dir
+		pois.append({"kind": "course", "pos": c.start, "name": "%s · %s" % [String(c.id).to_upper(), String(c.name)],
+			"sub": COURSE_NAMES.get(String(c.kind), "Recorrido"), "col": COURSE_COL.get(String(c.kind), PURPLE_L),
+			"desc": "Salida del recorrido. Dificultad %d de 5: corre hacia la flecha y el cronómetro arranca solo." % int(c.get("diff", 1)), "dir": d})
+	var lp: Dictionary = game.level_info.get("launch_points", {})
+	for k in lp:
+		var q: Vector3 = lp[k].pos
+		var o = lp[k].get("out")
+		var od := Vector3(o.x, 0, o.y) if o is Vector2 else Vector3.FORWARD
+		pois.append({"kind": "jump", "pos": q, "name": String(k).to_upper(), "sub": "Salto al agua", "col": CYAN,
+			"desc": "Plataforma a %d m sobre el mar, con agua honda al pie: mortales y zambullidas." % roundi(float(lp[k].h)), "dir": od})
+	for e in game.level_info.get("spots", []):
+		var t := String(e[0])
+		var spot_desc := {"rail": "Barandilla para equilibrios, precisiones y pasavallas.", "bar": "Barra para balanceos y salidas en vuelo.",
+			"box": "Cajas y andamio para subir, saltar y encadenar vaults.", "wall": "Pared lisa para correr por ella (wall run)."}
+		pois.append({"kind": "spot", "spot": t, "pos": e[1], "name": SPOT_NAMES.get(t, "Spot").to_upper(), "sub": "Spot de parkour",
+			"col": SPOT_COL.get(t, Color.WHITE), "desc": spot_desc.get(t, ""), "dir": Vector3.FORWARD})
+	var cw = game.level_info.get("crown")
+	if cw is Vector3:
+		pois.append({"kind": "crown", "pos": cw, "name": "ROTONDA DE LA CORONA", "sub": "Centro de la isla", "col": PURPLE_L,
+			"desc": "La gran rotonda central: de aquí salen las avenidas a todos los distritos.", "dir": Vector3.FORWARD})
+	var lh = game.level_info.get("lighthouse")
+	if lh is Vector3:
+		pois.append({"kind": "lighthouse", "pos": lh, "name": "EL FARO", "sub": "Cabo", "col": Color(1, 0.85, 0.55),
+			"desc": "Faro al borde del cabo, con salto de 18 m al mar.", "dir": Vector3.FORWARD})
+
+## Punto tocable visible en pantalla bajo el dedo (los spots solo con el zoom que los muestra).
+func poi_at(p: Vector2) -> Dictionary:
+	var best := {}
+	var bd := 18.0 * _s()
+	for e in pois:
+		if e.kind == "spot" and (not show_spots or zoom < SPOTS_ZOOM):
+			continue
+		var q: Vector3 = e.pos
+		var d := w2s(Vector2(q.x, q.z)).distance_to(p)
+		if d < bd:
+			bd = d
+			best = e
+	return best
+
+## Suelo en un punto del mundo (x, z); null si no hay (mar).
+func ground_at(x: float, z: float) -> Variant:
+	var space := game.get_viewport().world_3d.direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(Vector3(x, 150.0, z), Vector3(x, -4.0, z))
+	q.collision_mask = 1
+	var r := space.intersect_ray(q)
+	if r.is_empty() or (r.normal as Vector3).y < 0.6:
+		return null
+	return r.position
+
+func waypoint_poi() -> Dictionary:
+	var wp = game.get("waypoint")
+	if wp == null or not wp.has_target():
+		return {}
+	return {"kind": "wp", "pos": wp.target, "name": "DESTINO", "sub": "Marcado en el mapa", "col": PURPLE_L,
+		"desc": "Sigue la flecha y el haz de luz morado en el juego. Al llegar se quita solo.", "dir": Vector3.FORWARD}
+
+## Marca el destino en un punto del mapa (pantalla).
+func mark_waypoint(p: Vector2) -> void:
+	var w := s2w(p)
+	var g = ground_at(w.x, w.y)
+	var t: Vector3 = g if g is Vector3 else Vector3(w.x, 0.0, w.y)
+	game.waypoint.set_target(t)
+	sel_poi = waypoint_poi()
+	selected = ""
+	queue_redraw()
+
+func select_poi(e: Dictionary) -> void:
+	sel_poi = e
+	selected = ""
+	queue_redraw()
+
+## Viajar al punto de la ficha: a su suelo (los saltos al agua, al borde mirando al mar).
+func travel_poi(e: Dictionary) -> void:
+	if game.mode and game.mode.is_comp():
+		if game.ui:
+			game.ui.popup("En una partida competitiva no se puede viajar", Color(1, 0.6, 0.4))
+		return
+	var q: Vector3 = e.pos
+	var dir: Vector3 = e.get("dir", Vector3.FORWARD)
+	var pos: Variant = q
+	if e.kind in ["spot", "crown", "lighthouse", "wp"] or q.y < 0.05:
+		var g = ground_at(q.x, q.z)
+		if g == null:
+			for k in 12:                                 # en el mar o dentro de algo: el suelo libre más cerca
+				var a := TAU * k / 12.0
+				g = ground_at(q.x + cos(a) * 4.0, q.z + sin(a) * 4.0)
+				if g != null:
+					break
+		if g == null:
+			if game.ui:
+				game.ui.popup("Ahí no se puede viajar (mar)", Color(1, 0.6, 0.4))
+			return
+		pos = g
+	close()
+	game.travel_to_point(pos, dir.normalized() if dir.length() > 0.01 else Vector3.FORWARD)
 
 func badge(key: String) -> Dictionary:
 	for b in badges:
@@ -160,6 +270,8 @@ func render_aerial() -> void:
 		e.fog_enabled = false
 		e.volumetric_fog_enabled = false
 		e.ssao_enabled = false
+		e.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED   # el mar no refleja el sol del cielo
+		e.glow_enabled = false
 		cam.environment = e
 	vp.add_child(cam)
 	add_child(vp)
@@ -176,6 +288,9 @@ func render_aerial() -> void:
 	for n in [game.player, game.get("crowd")]:
 		if n is Node3D:
 			hide.append(n)
+	for l: Light3D in game.find_children("*", "Light3D", true, false):
+		if not l is DirectionalLight3D:
+			hide.append(l)                    # farolas y focos: en la foto cenital son manchas blancas
 	var hidden := []
 	for n: Node3D in hide:
 		if n.visible:
@@ -184,11 +299,14 @@ func render_aerial() -> void:
 	var sun: DirectionalLight3D = game.get("sun")
 	var sun_d := 0.0
 	var sun_sh := false
+	var sun_spec := 1.0
 	if sun:
 		sun_d = sun.directional_shadow_max_distance
 		sun_sh = sun.shadow_enabled
+		sun_spec = sun.light_specular
 		sun.directional_shadow_max_distance = 600.0
 		sun.shadow_enabled = true
+		sun.light_specular = 0.0          # sin el reflejo blanco del sol sobre el mar en la foto cenital
 	for i in 3:
 		await RenderingServer.frame_post_draw
 	var img := vp.get_texture().get_image()
@@ -201,6 +319,7 @@ func render_aerial() -> void:
 	if sun:
 		sun.directional_shadow_max_distance = sun_d
 		sun.shadow_enabled = sun_sh
+		sun.light_specular = sun_spec
 	vp.queue_free()
 	rendering = false
 	if img and not img.is_empty():
@@ -246,7 +365,18 @@ func _process(dt: float) -> void:
 		_open_t = minf(_open_t + dt, 1.0)
 		queue_redraw()
 
-func _gui_input(ev: InputEvent) -> void:
+## La entrada se lee en _input (no en _gui_input) para que ningún otro Control encima
+## ni los controles táctiles del juego puedan quedarse con los toques mientras el mapa está abierto.
+func _input(event: InputEvent) -> void:
+	if not is_visible_in_tree():
+		return
+	if not (event is InputEventMouse or event is InputEventScreenTouch or event is InputEventScreenDrag):
+		return
+	var ev := event.xformed_by(get_global_transform_with_canvas().affine_inverse())
+	_handle(ev)
+	get_viewport().set_input_as_handled()
+
+func _handle(ev: InputEvent) -> void:
 	if ev is InputEventMouseButton:
 		var mb := ev as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
@@ -255,19 +385,15 @@ func _gui_input(ev: InputEvent) -> void:
 			set_zoom(zoom / 1.15, mb.position)
 		elif mb.button_index == MOUSE_BUTTON_LEFT and not DisplayServer.is_touchscreen_available():
 			_press(0, mb.position, mb.pressed)
-		accept_event()
 	elif ev is InputEventMouseMotion and not DisplayServer.is_touchscreen_available():
 		if (ev as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT:
 			_drag(0, (ev as InputEventMouseMotion).position)
-		accept_event()
 	elif ev is InputEventScreenTouch:
 		var st := ev as InputEventScreenTouch
 		_press(st.index, st.position, st.pressed)
-		accept_event()
 	elif ev is InputEventScreenDrag:
 		var sd := ev as InputEventScreenDrag
 		_drag(sd.index, sd.position)
-		accept_event()
 
 func _press(id: int, p: Vector2, down: bool) -> void:
 	if down:
@@ -319,6 +445,18 @@ func tap(p: Vector2) -> void:
 						travel(selected)
 				"deselect":
 					selected = ""
+					sel_poi = {}
+				"poi_travel":
+					if not sel_poi.is_empty():
+						travel_poi(sel_poi)
+				"poi_wp":
+					if not sel_poi.is_empty():
+						var q: Vector3 = sel_poi.pos
+						game.waypoint.set_target(q)
+						sel_poi = waypoint_poi()
+				"wp_clear":
+					game.waypoint.clear()
+					sel_poi = {}
 				"spots":
 					show_spots = not show_spots
 			return
@@ -326,10 +464,25 @@ func tap(p: Vector2) -> void:
 		if (b.rect as Rect2).has_point(p) or w2s(b.pos).distance_to(p) < 22.0 * _s():
 			select(String(b.key))
 			return
-	selected = ""
+	var wpp := waypoint_poi()
+	if not wpp.is_empty():
+		var wq: Vector3 = wpp.pos
+		if w2s(Vector2(wq.x, wq.z)).distance_to(p) < 22.0 * _s():
+			select_poi(wpp)
+			return
+	var e := poi_at(p)
+	if not e.is_empty():
+		select_poi(e)
+		return
+	if selected != "" or not sel_poi.is_empty():
+		selected = ""                     # con una ficha abierta, tocar fuera la cierra
+		sel_poi = {}
+		return
+	mark_waypoint(p)                      # tocar el mapa: marcar destino (estilo GTA)
 
 func select(key: String) -> void:
 	selected = key
+	sel_poi = {}
 	queue_redraw()
 
 func travel(key: String) -> void:
@@ -359,9 +512,6 @@ func _draw() -> void:
 		_img.texture = tex
 		_img.position = r.position
 		_img.size = r.size
-		# marco: resplandor morado y borde fino alrededor de la tierra fotografiada
-		for i in 4:
-			draw_rect(r.grow((4 - i) * 5.0 * s), Color(PURPLE, 0.04 * a), false, 5.0 * s)
 	else:
 		_draw_fallback()
 	_draw_vignette()
@@ -369,6 +519,7 @@ func _draw() -> void:
 	_draw_jumps()
 	_draw_courses()
 	_draw_landmarks()
+	_draw_waypoint()
 	_layout_badges()
 	for b in badges:
 		if b.key != selected:
@@ -385,6 +536,8 @@ func _draw() -> void:
 	_draw_controls()
 	if not sb.is_empty():
 		_draw_card(sb)
+	elif not sel_poi.is_empty():
+		_draw_poi_card(sel_poi)
 	if rendering:
 		var cr := Rect2(size * 0.5 - Vector2(150, 34) * s, Vector2(300, 68) * s)
 		draw_colored_polygon(ArenaStyle.chamfer(cr, 12 * s), INK)
@@ -453,7 +606,9 @@ func _draw_spots() -> void:
 		return
 	var s := _s()
 	var drawn: Array = []
-	var gap := 15.0 * s
+	# Agrupa los del mismo tipo que caen juntos en pantalla (una manzana con 20 barandillas = un
+	# icono con su número); al acercar se separan solos
+	var gap := 64.0 * s
 	for e in spots:
 		var p := w2s(e[0])
 		if p.x < -20 or p.y < -20 or p.x > size.x + 20 or p.y > size.y + 20:
@@ -461,12 +616,22 @@ func _draw_spots() -> void:
 		var near := false
 		for q in drawn:
 			if q[1] == e[1] and (q[0] as Vector2).distance_to(p) < gap:
+				q[2] += 1
 				near = true
 				break
-		if near:
-			continue
-		drawn.append([p, e[1]])
-		spot_icon(self, String(e[1]), p, s)
+		if not near:
+			drawn.append([p, e[1], 1])
+	var font := get_theme_default_font()
+	for q in drawn:
+		spot_icon(self, String(q[1]), q[0], s)
+		if q[2] > 1:
+			var tp: Vector2 = q[0] + Vector2(8, -8) * s
+			draw_circle(tp, 7.0 * s, Color(0.08, 0.06, 0.14, 0.95))
+			draw_arc(tp, 7.0 * s, 0, TAU, 20, SPOT_COL.get(String(q[1]), Color.WHITE), 1.4 * s, true)
+			var t := str(q[2]) if q[2] < 100 else "99+"
+			var fs := int(9 * s)
+			var tw := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			draw_string(font, tp + Vector2(-tw * 0.5, fs * 0.36), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
 
 ## Icono de un spot: círculo oscuro con el dibujo del elemento en su color.
 static func spot_icon(ci: CanvasItem, kind: String, c: Vector2, s: float) -> void:
@@ -542,9 +707,11 @@ func _layout_badges() -> void:
 		Rect2(0, size.y - 110 * s, size.x, 110 * s), Rect2(0, 0, 320 * s, 125 * s)]
 	for b in order:
 		var p := w2s(b.pos)
-		var tw := maxf(f_name.get_string_size(String(b.name), HORIZONTAL_ALIGNMENT_LEFT, -1, int(20 * s)).x,
-			ArenaStyle.text_w(String(b.sub), "cond", int(14 * s)))
-		var sz := Vector2(52.0 * s + tw + 26 * s, 54 * s)
+		var cp := _compact(b)
+		var tw := f_name.get_string_size(String(b.name), HORIZONTAL_ALIGNMENT_LEFT, -1, int((16 if cp else 20) * s)).x
+		if not cp:
+			tw = maxf(tw, ArenaStyle.text_w(String(b.sub), "cond", int(14 * s)))
+		var sz := Vector2((40.0 if cp else 52.0) * s + tw + (16 if cp else 26) * s, (36 if cp else 54) * s)
 		var cands := [Vector2(-sz.x * 0.5, -72 * s), Vector2(-sz.x * 0.5, 18 * s), Vector2(18 * s, -sz.y * 0.5),
 			Vector2(-sz.x - 18 * s, -sz.y * 0.5), Vector2(-sz.x * 0.5, -130 * s), Vector2(-sz.x * 0.5, 76 * s)]
 		var best := Rect2(p + cands[0], sz)
@@ -560,6 +727,10 @@ func _layout_badges() -> void:
 				break
 		placed.append(best)
 		b.rect = best
+
+## Con el mapa alejado los rótulos van en pequeño (icono y nombre); al acercar, con subtítulo.
+func _compact(b: Dictionary) -> bool:
+	return zoom < 2.4 and b.key != selected
 
 func _draw_badge(b: Dictionary, sel: bool) -> void:
 	var s := _s()
@@ -587,10 +758,16 @@ func _draw_badge(b: Dictionary, sel: bool) -> void:
 	# acento de color del distrito (raya fina arriba)
 	draw_line(r.position + Vector2(16 * s, 1.5 * s), r.position + Vector2(r.size.x * 0.55, 1.5 * s), col, 2.5 * s)
 	# icono en un disco morado
-	var ic := r.position + Vector2(29 * s, r.size.y * 0.5)
-	draw_circle(ic, 19 * s, Color(PURPLE_D, 0.95))
-	draw_arc(ic, 19 * s, 0, TAU, 28, Color(PURPLE_L, 0.8), 1.5 * s, true)
-	district_icon(self, String(b.icon), ic, 26 * s, Color.WHITE)
+	var cp := _compact(b)
+	var ir := (13.0 if cp else 19.0) * s
+	var ic := r.position + Vector2(ir + 10 * s, r.size.y * 0.5)
+	draw_circle(ic, ir, Color(PURPLE_D, 0.95))
+	draw_arc(ic, ir, 0, TAU, 28, Color(PURPLE_L, 0.8), 1.5 * s, true)
+	district_icon(self, String(b.icon), ic, ir * 1.37, Color.WHITE)
+	if cp:
+		draw_string(ArenaStyle.font("display"), Vector2(r.position.x + 40 * s, r.position.y + r.size.y * 0.5 + 6 * s), String(b.name),
+			HORIZONTAL_ALIGNMENT_LEFT, -1, int(16 * s), col)
+		return
 	var tx := r.position.x + 56 * s
 	draw_string(ArenaStyle.font("display"), Vector2(tx, r.position.y + 25 * s), String(b.name), HORIZONTAL_ALIGNMENT_LEFT, -1, int(20 * s), col)
 	ArenaStyle.text(self, Vector2(tx, r.position.y + 44 * s), String(b.sub), "cond", int(14 * s), Color(1, 1, 1, 0.88), HORIZONTAL_ALIGNMENT_LEFT, -1, false)
@@ -620,6 +797,86 @@ func _draw_card(b: Dictionary) -> void:
 	var dtxt := "Estás aquí" if dist < 25.0 else "A %d m de ti" % roundi(dist)
 	ArenaStyle.text(self, Vector2(tx, r.position.y + 114 * s), dtxt, "head", int(16 * s), PURPLE_L, HORIZONTAL_ALIGNMENT_LEFT, -1, false)
 	_button(Rect2(r.end - Vector2(150, 50) * s, Vector2(136, 38) * s), "travel", "VIAJAR")
+	_button(Rect2(r.position + Vector2(w - 40 * s, 8 * s), Vector2(32, 32) * s), "deselect", "×")
+
+## Destino marcado: ruta discontinua desde el jugador, pin morado y distancia.
+func _draw_waypoint() -> void:
+	var wp = game.get("waypoint") if game else null
+	if wp == null or not wp.has_target():
+		return
+	var s := _s()
+	var t: Vector3 = wp.target
+	var pp: Vector3 = game.player.global_position
+	var a := w2s(Vector2(pp.x, pp.z))
+	var b := w2s(Vector2(t.x, t.z))
+	var L := a.distance_to(b)
+	if L > 1.0:
+		var dir := (b - a) / L
+		var dash := 12.0 * s
+		var k := fposmod(-_t * 30.0 * s, dash * 2.0)
+		while k < L:
+			var e0 := a + dir * maxf(k, 0.0)
+			var e1 := a + dir * minf(k + dash, L)
+			draw_line(e0, e1, Color(0.05, 0.02, 0.12, 0.85), 7.0 * s)
+			draw_line(e0, e1, PURPLE_L, 4.0 * s)
+			k += dash * 2.0
+	var pulse := fposmod(_t * 0.9, 1.0)
+	draw_arc(b, (10.0 + pulse * 16.0) * s, 0, TAU, 28, Color(PURPLE_L, 0.8 * (1.0 - pulse)), 2.5 * s, true)
+	draw_colored_polygon(PackedVector2Array([b, b + Vector2(-9, -16) * s, b + Vector2(9, -16) * s]), PURPLE_L)
+	draw_circle(b + Vector2(0, -20) * s, 11 * s, PURPLE_L)
+	draw_circle(b + Vector2(0, -20) * s, 5 * s, Color(0.05, 0.02, 0.12))
+	var txt := "%d m" % roundi(wp.distance())
+	var tw := ArenaStyle.text_w(txt, "head", int(15 * s))
+	var tr := Rect2(b + Vector2(14 * s, -30 * s), Vector2(tw + 12 * s, 20 * s))
+	draw_rect(tr, Color(0.05, 0.02, 0.12, 0.85))
+	ArenaStyle.text(self, tr.position + Vector2(6 * s, 15 * s), txt, "head", int(15 * s), PURPLE_L, HORIZONTAL_ALIGNMENT_LEFT, -1, false)
+
+## Ficha de un punto (recorrido, salto, spot, Corona, faro o destino): nombre, tipo, descripción,
+## distancia y botones VIAJAR y DESTINO (o QUITAR en el destino marcado).
+func _draw_poi_card(e: Dictionary) -> void:
+	var s := _s()
+	var w := 500.0 * s
+	var h := 172.0 * s
+	var r := Rect2(Vector2((size.x - w) * 0.5, size.y - h - 84 * s), Vector2(w, h))
+	_btns.append([r, "card"])
+	var pts := ArenaStyle.chamfer(r, 16 * s)
+	ArenaStyle.shadow(self, pts, 1.2, 10 * s)
+	ArenaStyle.vgrad(self, pts, Color(0.14, 0.07, 0.28, 0.97), Color(0.03, 0.02, 0.08, 0.97))
+	ArenaStyle.outline(self, pts, PURPLE_L, 2.2 * s)
+	var col: Color = e.col
+	var ic := r.position + Vector2(52 * s, 52 * s)
+	draw_circle(ic, 34 * s, PURPLE_D)
+	draw_arc(ic, 34 * s, 0, TAU, 32, PURPLE_L, 2.0 * s, true)
+	match String(e.kind):
+		"spot": spot_icon(self, String(e.spot), ic, s * 2.4)
+		"jump":
+			var d := 16.0 * s
+			draw_colored_polygon(PackedVector2Array([ic + Vector2(0, -d), ic + Vector2(d, 0), ic + Vector2(0, d), ic + Vector2(-d, 0)]), CYAN)
+		"course":
+			draw_circle(ic, 13 * s, col)
+			draw_line(ic, ic + Vector2(22, 0) * s, col, 5.0 * s)
+		"crown": crown_icon(self, ic, 20 * s, PURPLE_L)
+		"lighthouse":
+			draw_rect(Rect2(ic + Vector2(-6, -16) * s, Vector2(12, 30) * s), Color(0.95, 0.95, 0.95))
+			draw_rect(Rect2(ic + Vector2(-6, -4) * s, Vector2(12, 7) * s), Color(0.85, 0.15, 0.15))
+		_:
+			draw_circle(ic + Vector2(0, -4) * s, 13 * s, PURPLE_L)
+			draw_colored_polygon(PackedVector2Array([ic + Vector2(0, 18) * s, ic + Vector2(-11, 2) * s, ic + Vector2(11, 2) * s]), PURPLE_L)
+			draw_circle(ic + Vector2(0, -4) * s, 5 * s, PURPLE_D)
+	var tx := r.position.x + 100 * s
+	draw_string(ArenaStyle.font("display"), Vector2(tx, r.position.y + 36 * s), String(e.name), HORIZONTAL_ALIGNMENT_LEFT, w - 150 * s, int(26 * s), col)
+	var pp: Vector3 = game.player.global_position
+	var q: Vector3 = e.pos
+	var dist := Vector2(pp.x, pp.z).distance_to(Vector2(q.x, q.z))
+	var dtxt := "ESTÁS AQUÍ" if dist < 8.0 else "A %d M DE TI" % roundi(dist)
+	ArenaStyle.caps(self, Vector2(tx, r.position.y + 56 * s), "%s  ·  %s" % [String(e.sub).to_upper(), dtxt], int(12 * s), Color(1, 1, 1, 0.75), 2.0)
+	draw_multiline_string(ArenaStyle.font("cond"), Vector2(tx, r.position.y + 80 * s), String(e.desc), HORIZONTAL_ALIGNMENT_LEFT,
+		w - 116 * s, int(16 * s), 2, Color(1, 1, 1, 0.92))
+	_button(Rect2(r.end - Vector2(150, 50) * s, Vector2(136, 38) * s), "poi_travel", "VIAJAR")
+	if e.kind == "wp":
+		_button(Rect2(r.end - Vector2(294, 50) * s, Vector2(136, 38) * s), "wp_clear", "QUITAR")
+	else:
+		_button(Rect2(r.end - Vector2(294, 50) * s, Vector2(136, 38) * s), "poi_wp", "DESTINO")
 	_button(Rect2(r.position + Vector2(w - 40 * s, 8 * s), Vector2(32, 32) * s), "deselect", "×")
 
 func _draw_player() -> void:
@@ -767,7 +1024,7 @@ func _draw_scale() -> void:
 func _draw_controls() -> void:
 	var s := _s()
 	# barra inferior de ayuda
-	var hints := [["drag", "Mover"], ["pinch", "Zoom"], ["tap", "Ver distrito"]]
+	var hints := [["drag", "Mover"], ["pinch", "Zoom"], ["tap", "Ver · marcar destino"]]
 	var x := 24.0 * s
 	var y := size.y - 58 * s
 	var bw := 18.0 * s
@@ -810,7 +1067,7 @@ func _button(r: Rect2, id: String, label: String) -> void:
 	var s := _s()
 	_btns.append([r, id])
 	var pts := ArenaStyle.chamfer(r, 8 * s)
-	var hot := id == "close" or id == "travel"
+	var hot := id == "close" or id == "travel" or id == "poi_travel"
 	ArenaStyle.shadow(self, pts, 0.7, 4 * s)
 	if hot:
 		ArenaStyle.vgrad(self, pts, Color(PURPLE, 0.98), Color(PURPLE_D, 0.98))
