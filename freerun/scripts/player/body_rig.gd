@@ -2130,7 +2130,7 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 			# Mortales hacia atrás: se abren antes (~230°-290°), como un atleta que ve el suelo y saca
 			# las piernas; si siguiera agrupado boca abajo parecería sentado en el aire
 			var back_like := kind in ["back", "gainer", "chutada"]
-			var o0 := 0.36 if back_like else (0.24 if kind in OPEN_KINDS else 0.2)
+			var o0 := 0.36 if back_like else (0.13 if kind == "side" else (0.24 if kind in OPEN_KINDS else 0.2))
 			open = _smooth((period * o0 - (next_stop - prog)) / (period * (0.17 if back_like else (0.15 if kind in OPEN_KINDS else 0.11))))
 	var imp := _smooth(1.0 - tr.air_time / (0.1 if early else 0.13))
 	if tr.takeoff_kind == "vault" and kind in ["back", "gainer"]:

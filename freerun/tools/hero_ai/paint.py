@@ -16,7 +16,11 @@ ob = [o for o in bpy.context.scene.objects if o.type == 'MESH'][0]
 bpy.context.view_layer.objects.active = ob
 ob.select_set(True)
 bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+# Más vértices = más detalle de color (ojos, logo): una subdivisión plana, sin cambiar la forma
+sub = ob.modifiers.new("sub", 'SUBSURF'); sub.subdivision_type = 'SIMPLE'; sub.levels = 1
+bpy.ops.object.modifier_apply(modifier="sub")
 me = ob.data
+print("verts", len(me.vertices), flush=True)
 
 
 def load(name):
@@ -84,7 +88,11 @@ for name, horiz, d, flip in CAMS:
         o = Vector(p) + d * 0.004
         hit = tree.ray_cast(o, d, 5.0)
         vis[i] = 0.0 if hit[0] is not None else 1.0
-    w = (facing ** 2.5) * vis * col[:, 3] * (1.6 if name in ("front", "back") else 1.0)
+    w = (facing ** 2.5) * vis * col[:, 3] ** 4 * (1.6 if name in ("front", "back") else 1.0)
+    # Borde del recorte: el cielo azul del fondo se cuela en el pelo. El personaje no tiene
+    # ningún color azul claro, así que esos píxeles no cuentan.
+    blue = (col[:, 2] > 0.3) & (col[:, 2] > col[:, 0] + 0.1) & (col[:, 2] > col[:, 1] + 0.03)
+    w[blue] = 0.0
     acc += col[:, :3] * w[:, None]; wsum += w
     print("view", name, flip, "visible", int(vis.sum()), flush=True)
 
@@ -102,6 +110,9 @@ for _ in range(40):
 C = np.nan_to_num(C, nan=0.1)
 bm.free()
 
+# Las imágenes están en sRGB y el atributo de color es lineal: sin convertir, el negro sale gris
+C = np.clip(C, 0.0, 1.0)
+C = np.where(C <= 0.04045, C / 12.92, ((C + 0.055) / 1.055) ** 2.4)
 attr = me.color_attributes.new("Col", 'FLOAT_COLOR', 'POINT')
 cols = np.concatenate([C, np.ones((len(C), 1))], 1).astype(np.float32)
 attr.data.foreach_set("color", cols.ravel())
