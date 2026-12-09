@@ -1168,7 +1168,7 @@ func _limb_ik(c: String, target: Vector3, w: float) -> void:
 ## Manos en la barra: agarradas a la anchura de los hombros sobre el eje de la barra. El cuerpo
 ## cuelga de ellas: los hombros se colocan bajo la barra a la distancia que llega el brazo (codos
 ## apenas doblados), así el brazo nunca se estira de más ni las manos flotan lejos de la barra.
-const BAR_GRIP_W := 0.2
+const BAR_GRIP_W := 0.3          # agarre algo más ancho que los hombros: brazos en V (estirados del todo se deformaban)
 const BAR_SHOULDER := 0.56              # barra → línea de hombros (brazo casi estirado, codo sin bloquear)
 func _bar_support() -> void:
 	var hg: Dictionary = player.hang

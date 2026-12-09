@@ -4410,7 +4410,6 @@ func t_env_tricks() -> void:
 	check("Gráficos: viento en las copas (%.1f) y resplandor solo en presets medio/alto" % wind, wind > 0.0 and not glow_low and glow_high, "")
 	game.start_mode("freerun")
 	game.camera.set_process(false)
-	await t_pole_spin()
 
 ## Giro en farola: corriendo hacia la farola del paseo y pulsando SALTO, la agarra, da una vuelta
 ## completa alrededor (sin atravesarla) y sale corriendo hacia delante, pasando el poste.

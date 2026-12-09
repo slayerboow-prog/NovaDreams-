@@ -642,8 +642,7 @@ func _state_ground(dt: float) -> void:
 				return
 		if jump_buffer > 0.0:
 			jump_buffer = 0.0
-			if _try_pole_spin():
-				return
+			# (el giro en farola agarrando el poste se quitó: saltaba solo al pasar junto a postes)
 			flip_over_q = _flip_requested()
 			if not flip_over_q and _try_rail_hop():
 				return                         # SALTO junto a una valla fina: arriba de ella (VAULT la pasa)
@@ -3420,12 +3419,12 @@ func _bar_release(piv: Vector3, fwd: Vector3, phi: float, om: float, flip_d: Vec
 	# Velocidad del cuerpo en lo más bajo del vaivén (energía del balanceo)
 	var v_sw := sqrt(om * om * BAR_LC * BAR_LC + 2.0 * 9.8 * BAR_LC * (1.0 - cos(phi)))
 	var good := om > 0.3 and phi > 0.2                 # suelta subiendo hacia delante: más lejos
-	var vf := clampf(1.4 + 0.35 * v_sw, 1.6, 4.6) * (1.12 if good else 1.0)
-	var vy := 2.7 + 0.1 * v_sw                       # soltarse sin subir de más
+	var vf := clampf(1.0 + 0.28 * v_sw, 1.2, 3.4) * (1.1 if good else 1.0)
+	var vy := 1.9 + 0.08 * v_sw                      # soltarse sin subir de más
 	var flip := flip_d != Vector2.ZERO
 	if flip:
-		vy = 4.4 + 0.12 * v_sw                         # lo justo para que dé la vuelta entera
-		vf = clampf(1.8 + 0.4 * v_sw, 1.8, 5.0)
+		vy = 4.0 + 0.1 * v_sw                          # lo justo para que dé la vuelta entera
+		vf = clampf(1.4 + 0.3 * v_sw, 1.4, 3.6)
 		if flip_d.y < -0.5 and om < -0.5:
 			vf = -clampf(1.5 + 0.3 * v_sw, 1.5, 3.5)   # mortal atrás con el balanceo hacia atrás: viaja atrás
 	velocity = fwd * vf + Vector3.UP * vy
