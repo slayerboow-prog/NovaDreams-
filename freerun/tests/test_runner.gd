@@ -163,6 +163,7 @@ func _run_all() -> void:
 	await t_world_map()
 	await t_map_interactive()
 	await t_map_real_touch()
+	await t_map_modes()
 	await t_trampolines()
 	await t_air_giro_queue()
 	await t_air_giro_double()
@@ -6285,3 +6286,57 @@ func t_map_real_touch() -> void:
 	_real_touch(close_r.get_center(), false)
 	await run(func(i, f): pass, 3)
 	check("Mapa táctil: tocar VOLVER lo cierra y vuelven los controles", close_r.size.x > 0 and not ms.visible and not get_tree().paused, "rect %s" % close_r)
+
+
+## Mapa: pestañas EXPLORAR / ENTRENAR / COMPETIR, filtros de la leyenda, zona del distrito y
+## trazado del recorrido, todo con toques de dedo de verdad.
+func _map_btn(ms: MapScreen, id: String) -> Rect2:
+	for b in ms._btns:
+		if String(b[1]) == id:
+			return b[0]
+	return Rect2()
+
+func _map_tap(ms: MapScreen, id: String) -> bool:
+	var r := _map_btn(ms, id)
+	if r.size.x <= 0:
+		return false
+	_real_touch(r.get_center(), true)
+	_real_touch(r.get_center(), false)
+	return true
+
+func t_map_modes() -> void:
+	await place(Vector3(0, 0.1, 6), Vector3.FORWARD)
+	game.ui.open_map()
+	await run(func(i, f): pass, 3)
+	var ms: MapScreen = game.ui.map_screen
+	ms.set_zoom(1.0, ms.size * 0.5)
+	await run(func(i, f): pass, 2)
+	var ok_t := _map_tap(ms, "mode_train")
+	await run(func(i, f): pass, 2)
+	var train := ms.mode == "train" and ms.spots_on() and not ms.courses_on()
+	var ok_f := _map_tap(ms, "f_rail")
+	await run(func(i, f): pass, 2)
+	var rail_off := not ms.spot_on("rail") and ms.spot_on("bar")
+	_map_tap(ms, "f_rail")
+	await run(func(i, f): pass, 2)
+	check("Mapa: ENTRENAR muestra los spots con el mapa entero y la leyenda filtra por tipo",
+		ok_t and train and ok_f and rail_off and ms.spot_on("rail"), "%s %s %s %s" % [ok_t, train, ok_f, rail_off])
+	_map_tap(ms, "mode_compete")
+	await run(func(i, f): pass, 2)
+	var route := {}
+	for e in ms.pois:
+		if e.kind == "course" and e.route.size() >= 3:
+			route = e
+			break
+	check("Mapa: COMPETIR enseña los recorridos con su trazado (salida, puertas y meta) y oculta spots",
+		ms.mode == "compete" and ms.courses_on() and not ms.spots_on() and not route.is_empty(), "")
+	_map_tap(ms, "mode_explore")
+	await run(func(i, f): pass, 2)
+	ms.select("neon")
+	var n := ms.area_counts("neon")
+	var poly: PackedVector2Array = ms.areas.get("neon", PackedVector2Array())
+	var b := ms.badge("neon")
+	check("Mapa: cada distrito tiene su zona real (Neon contiene su aparición y sus spots: %s)" % str(n),
+		ms.mode == "explore" and poly.size() >= 4 and Geometry2D.is_point_in_polygon(b.pos, poly) and n.spot > 10, "")
+	ms.close()
+	await run(func(i, f): pass, 2)
