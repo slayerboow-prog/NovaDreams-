@@ -61,6 +61,7 @@ var _joy_vec := Vector2.ZERO
 var _pending := TouchFrame.new()
 var _flash := {}
 var _hint_time := 0.0
+var _redraw_t := 0.0
 var _time := 0.0
 var _last_flick := Vector2.ZERO
 var _rot_vec := Vector2.ZERO          # joystick derecho (x derecha, y arriba)
@@ -1608,7 +1609,16 @@ func _process(dt: float) -> void:
 		if not _flash.has(pair[0]):
 			_flash.erase(pair[1])
 	_ring_anim = move_toward(_ring_anim, 0.0, dt * 5.0)
-	queue_redraw()
+	# Redibujar los controles es caro (círculos, arcos y textos en GDScript): cada fotograma solo
+	# mientras hay algo que se mueve (dedos, destellos, avisos, estelas, pistas); en reposo, a 10 Hz
+	# (lo que dependa del estado del juego se actualiza igual, con como mucho 0,1 s de retraso).
+	_redraw_t -= dt
+	var busy := not _fingers.is_empty() or not _flash.is_empty() or not _toasts.is_empty() or not _trails.is_empty() \
+		or _ring_anim > 0.0 or _hint_time < 9.0 or not _await_tap.is_empty() or edit_mode \
+		or (not train_last.is_empty() and _time - float(train_last.t) < 2.6)
+	if busy or _redraw_t <= 0.0:
+		_redraw_t = 0.1
+		queue_redraw()
 
 func _draw() -> void:
 	_draw_controls()

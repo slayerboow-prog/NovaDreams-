@@ -330,12 +330,15 @@ func render_aerial() -> void:
 		return
 	rendering = true
 	var vp := SubViewport.new()
-	vp.size = Vector2i(int(TEX_H * AREA.size.x / AREA.size.y), TEX_H)
+	# Móvil: foto de 1536 px de alto y sin MSAA (a 2048 con MSAA 2× pedía de golpe ~100 MB de memoria
+	# gráfica y Safari podía cerrar la pestaña y recargar el juego)
+	var th := 1536 if Settings.is_mobile() else TEX_H
+	vp.size = Vector2i(int(th * AREA.size.x / AREA.size.y), th)
 	vp.world_3d = game.get_viewport().world_3d
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	vp.mesh_lod_threshold = 0.0
 	vp.transparent_bg = true
-	vp.msaa_3d = Viewport.MSAA_2X
+	vp.msaa_3d = Viewport.MSAA_DISABLED if Settings.is_mobile() else Viewport.MSAA_2X
 	vp.positional_shadow_atlas_size = 0
 	var cam := Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL

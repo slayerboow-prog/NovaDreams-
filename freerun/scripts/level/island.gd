@@ -512,6 +512,7 @@ func _terrain_mesh(sand: PackedFloat32Array, rockw: PackedFloat32Array, deep: Pa
 				st.add_vertex(Vector3(GRID.position.x + g.x * CELL, heights[k], GRID.position.y + g.y * CELL))
 	var mi := MeshInstance3D.new()
 	mi.name = "IslandTerrain"
+	st.index()   # vértices compartidos (sin índice, cada vértice se repetía ~6 veces)
 	mi.mesh = st.commit()
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/terrain.gdshader")
@@ -639,6 +640,7 @@ func _sea_surface(dist: PackedFloat32Array, deep: PackedByteArray) -> void:
 					st.set_normal(Vector3.UP)
 					st.add_vertex(quad[t])
 	var mi := MeshInstance3D.new()
+	st.index()   # vértices compartidos (sin índice, cada vértice se repetía ~6 veces)
 	mi.mesh = st.commit()
 	var m := ShaderMaterial.new()
 	m.shader = WorldBuilder.SEA_MAT
@@ -748,6 +750,7 @@ func _ribbon(st: SurfaceTool, ri: int, o0: float, o1: float, dy: float) -> void:
 func _mesh_node(st: SurfaceTool, mat: String, nm: String) -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = nm
+	st.index()   # vértices compartidos (sin índice, cada vértice se repetía ~6 veces)
 	mi.mesh = st.commit()
 	mi.material_override = WorldKit.make_material(mat)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
