@@ -11,12 +11,12 @@ horneado en Blender (/opt/mh/out/v2): oclusión ambiental y datos UV (v2_uv.json
   shoes    zapatillas blancas y negras (1024)
   hair     pelo castaño oscuro (conserva el alfa de los mechones)
 """
-import json, math
+import json, math, os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 MH = "/opt/mh/assets"
-V2 = "/opt/mh/out/v2"
+V2 = os.environ.get("ATH_OUT", "/opt/mh/out/v2")
 rng = np.random.default_rng(11)
 
 def load(p, size, mode="RGB"):

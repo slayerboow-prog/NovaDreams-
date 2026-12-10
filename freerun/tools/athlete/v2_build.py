@@ -20,7 +20,8 @@ from bl_ext.user_default.mpfb.services.targetservice import TargetService
 from bl_ext.user_default.mpfb.services.locationservice import LocationService
 
 D = LocationService.get_user_data()
-OUT = "/opt/mh/out/v2"
+OUT = os.environ.get("ATH_OUT", "/opt/mh/out/v2")
+REAL = os.environ.get("ATH_REAL") == "1"   # atleta adulto realista (sin rasgos de adolescente)
 os.makedirs(OUT, exist_ok=True)
 for o in list(bpy.data.objects):
     bpy.data.objects.remove(o, do_unlink=True)
@@ -28,6 +29,8 @@ for o in list(bpy.data.objects):
 # ---------------------------------------------------------------- cuerpo
 macro = {"gender": 1.0, "age": 0.3, "muscle": 0.95, "weight": 0.52, "proportions": 0.85, "height": 0.6,
          "cupsize": 0.5, "firmness": 0.5, "race": {"asian": 0.1, "caucasian": 0.75, "african": 0.15}}
+if REAL:
+    macro.update({"age": 0.5, "muscle": 0.78, "weight": 0.5, "proportions": 0.95, "height": 0.62})
 body = HumanService.create_human(macro_detail_dict=macro, feet_on_ground=True, scale=0.1)
 TARGETS = {
     # Hombros y brazos definidos (deltoides, bíceps/tríceps, antebrazo), sin exagerar
@@ -61,6 +64,14 @@ TARGETS = {
     "eyebrows-angle-down": 0.1,
     "measure-neck-circ-incr": 0.2,
 }
+if REAL:
+    # Adulto normal: sin ojos agrandados, brazos y tronco algo menos exagerados, mandíbula marcada
+    for k in ("l-eye-scale-incr", "r-eye-scale-incr", "l-cheek-volume-incr", "r-cheek-volume-incr", "nose-scale-vert-decr"):
+        TARGETS.pop(k, None)
+    for k in list(TARGETS):
+        if "muscle" in k or "scale" in k or "measure" in k:
+            TARGETS[k] *= 0.7
+    TARGETS.update({"head-square": 0.3, "chin-prominent-incr": 0.2, "measure-neck-circ-incr": 0.3})
 for name, w in TARGETS.items():
     p = TargetService.target_full_path(name)
     if p:

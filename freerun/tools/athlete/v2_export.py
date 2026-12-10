@@ -1,7 +1,7 @@
 ## PROFECT FREERUNN · protagonista v2. Paso 3 de 3 (Blender): texturas nuevas y glTF para Godot.
 ##   blender -b --python tools/athlete/v2_export.py
 import bpy, os
-V2 = "/opt/mh/out/v2"
+V2 = os.environ.get("ATH_OUT", "/opt/mh/out/v2")
 bpy.ops.wm.open_mainfile(filepath=V2 + "/v2.blend")
 O = bpy.data.objects
 
@@ -39,6 +39,10 @@ tex.image = img(V2 + "/pocket_diffuse.jpg")
 nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
 bsdf.inputs["Roughness"].default_value = 0.9
 
+# El juego busca la cabeza como "Head" (mismo nombre que el maniquí UAL)
+for o in O:
+    if o.type == "ARMATURE" and "head" in o.data.bones:
+        o.data.bones["head"].name = "Head"
 bpy.ops.object.select_all(action="DESELECT")
 for o in O:
     o.select_set(o.type in ("MESH", "ARMATURE"))

@@ -5,7 +5,10 @@ extends Node3D
 ## assets/characters/hero.glb). Sus huesos siguen a las articulaciones del BodyRig, así que usa
 ## exactamente las mismas animaciones, IK y físicas que el cuerpo procedural.
 
-const MODEL := "res://assets/characters/hero_ai.glb"
+const MODEL := "res://assets/characters/athlete_real.glb"
+## Atleta humano realista (MakeHuman, CC0: tools/athlete/v2_build.py con ATH_REAL=1): sombreado
+## normal con sus texturas, sin cel shading ni contorno.
+const REALISTIC := true
 ## Mapas de la piel (tools/athlete/aaa_textures.py): poros y microrelieve, y brillo de la piel
 const SKIN_NORMAL := "res://assets/characters/athlete_skin_normal.jpg"
 const SKIN_ROUGH := "res://assets/characters/athlete_skin_rough.jpg"
@@ -90,6 +93,10 @@ func _tune_materials(mi: MeshInstance3D) -> void:
 			continue
 		var m := src.duplicate() as StandardMaterial3D
 		var nm := String(src.resource_name).to_lower()
+		if REALISTIC:
+			_tune_real(m, nm)
+			mi.set_surface_override_material(i, m)
+			continue
 		m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 		m.metallic = 0.0
 		m.roughness = 0.75
@@ -117,6 +124,32 @@ func _tune_materials(mi: MeshInstance3D) -> void:
 		m.rim_tint = 0.5
 		_cartoon(m, nm)
 		mi.set_surface_override_material(i, m)
+
+func _tune_real(m: StandardMaterial3D, nm: String) -> void:
+	m.metallic = 0.0
+	m.rim_enabled = false
+	m.cull_mode = BaseMaterial3D.CULL_BACK
+	if nm.contains("short") or nm.contains("eyebrow") or nm.contains("eyelash") or nm.contains("high-poly"):
+		# pelo, cejas y pestañas: tarjetas con alfa recortado (sin problemas de orden de dibujo)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		m.alpha_scissor_threshold = 0.4
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.roughness = 0.6
+		m.metallic_specular = 0.3
+	else:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+	if nm.contains("body"):
+		m.roughness = 0.7
+		m.metallic_specular = 0.25
+	elif nm.contains("high-poly"):
+		m.roughness = 0.15
+		m.metallic_specular = 0.5
+	elif nm.contains("suit") or nm.contains("pocket"):
+		m.roughness = 0.88
+		m.metallic_specular = 0.15
+	elif nm.contains("shoe"):
+		m.roughness = 0.55
+		m.metallic_specular = 0.3
 
 ## Muñequera negra de la referencia (muñeca izquierda): un aro grueso que sigue al hueso de la mano.
 func _add_wristband(bone: String) -> void:
@@ -162,6 +195,8 @@ static func _outline(amount: float) -> StandardMaterial3D:
 	return _outline_mats[amount]
 
 func _cartoon(m: StandardMaterial3D, nm: String) -> void:
+	if REALISTIC:
+		return
 	m.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
 	m.specular_mode = BaseMaterial3D.SPECULAR_TOON
 	if m.normal_enabled:
