@@ -515,6 +515,7 @@ func commit() -> int:
 	var n := 0
 	for key in _surf.keys():
 		var st: SurfaceTool = _surf[key]
+		st.index()   # vértices compartidos (sin índice, cada vértice se repetía ~6 veces)
 		var mesh := st.commit()
 		var mi := MeshInstance3D.new()
 		mi.mesh = mesh

@@ -901,6 +901,7 @@ func _sea_surface(r: Rect2, step: float) -> void:
 				st.set_color(c[k]); st.set_normal(Vector3.UP)
 				st.add_vertex(p[k])
 	var mi := MeshInstance3D.new()
+	st.index()   # vértices compartidos (sin índice, cada vértice se repetía ~6 veces)
 	mi.mesh = st.commit()
 	var m := ShaderMaterial.new()
 	m.shader = SEA_MAT
@@ -1013,4 +1014,5 @@ func _palm_fronds() -> ArrayMesh:
 			for v in [a, b, c, a, c, d, a, c, b, a, d, c]:
 				st.set_color(Color.WHITE); st.set_normal(n)
 				st.add_vertex(v)
+	st.index()   # vértices compartidos (sin índice, cada vértice se repetía ~6 veces)
 	return st.commit()
