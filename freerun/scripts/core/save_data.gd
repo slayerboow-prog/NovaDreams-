@@ -63,6 +63,7 @@ func reset_progress_for_tests() -> void:
 	progress = Progression.default_progress()
 	progress.unlock_all = true               # las pruebas antiguas usan todos los movimientos
 	Settings.rpg_survival = false            # sin daño ni agotamiento (t_rpg lo activa)
+	Settings.rpg_skill_locks = false         # todo desbloqueado (t_rpg prueba el bloqueo aparte)
 	progress_changed.emit()
 
 func add_stat(key: String, amount := 1) -> void:

@@ -6957,11 +6957,13 @@ func t_rpg() -> void:
 	rpg.full_restore()
 	# --- Habilidades: un atleta nuevo hace mortales simples y se desbloquean al subir
 	var fresh := Progression.default_progress()
+	check("RPG: de momento todo viene desbloqueado de serie (para probar)", not Settings.rpg_skill_locks and player.tricks.skill_max_flips == 0, "")
 	check("RPG: nivel 1 → solo mortal simple; doble a nivel 3 con VOLTERETA 2",
 		Skills.max_flips(fresh) == 1 and not Skills.unlocked(fresh, "double_flip") and Skills.unlocked(fresh, "front_flip") and Skills.unlocked(fresh, "kong"), "")
 	fresh.level = 3
 	fresh.stats.giro_volteta = 2
 	check("RPG: doble mortal desbloqueado a nivel 3 con VOLTERETA 2", Skills.max_flips(fresh) == 2 and Skills.missing(fresh, "triple_flip").contains("nivel 12"), Skills.missing(fresh, "triple_flip"))
+	Settings.rpg_skill_locks = true
 	SaveData.progress = Progression.default_progress()
 	SaveData.progress_changed.emit()
 	check("RPG: con habilidades bloqueadas, el jugador tiene tope de 1 vuelta y sin mortal con tirabuzón",
@@ -6969,7 +6971,6 @@ func t_rpg() -> void:
 	Settings.rpg_skill_locks = false
 	SaveData.progress_changed.emit()
 	check("RPG: desactivando el bloqueo en Ajustes vuelven todos los movimientos", player.tricks.skill_max_flips == 0 and not player.tricks.lock_flip_twist and player.skill_check.call("wall_flip"), "")
-	Settings.rpg_skill_locks = true
 	SaveData.reset_progress_for_tests()
 	Settings.rpg_survival = true
 	# --- Coleccionables

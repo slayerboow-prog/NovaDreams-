@@ -54,7 +54,7 @@ var show_fps := false
 ## velocidad real el mortal se ve como el de un atleta (en cámara lenta parece que flota)
 var slow_motion := false
 var rpg_survival := true           # vida, daño por caídas, resistencia y lesiones (modo RPG)
-var rpg_skill_locks := true        # algunos movimientos avanzados se desbloquean por nivel/atributos
+var rpg_skill_locks := false       # (de momento todo desbloqueado para probar) movimientos avanzados por nivel/atributos
 ## Tiempo algo más lento mientras se gira con el joystick morado en el aire (tirabuzones precisos)
 var twist_slowmo := true
 var takeoff_cam := true            # cámara lenta corta y plano lateral al despegar un mortal
