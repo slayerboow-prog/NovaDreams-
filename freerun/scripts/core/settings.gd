@@ -53,6 +53,8 @@ var show_fps := false
 ## Cámara lenta de 1,5 s al empezar cada mortal (efecto épico). Apagada por defecto: a
 ## velocidad real el mortal se ve como el de un atleta (en cámara lenta parece que flota)
 var slow_motion := false
+var rpg_survival := true           # vida, daño por caídas, resistencia y lesiones (modo RPG)
+var rpg_skill_locks := true        # algunos movimientos avanzados se desbloquean por nivel/atributos
 ## Tiempo algo más lento mientras se gira con el joystick morado en el aire (tirabuzones precisos)
 var twist_slowmo := true
 var takeoff_cam := true            # cámara lenta corta y plano lateral al despegar un mortal
@@ -112,7 +114,7 @@ func save_settings() -> void:
 func _keys() -> Array:
 	return ["ui_layout", "ui_flip", "ui_bar", "giro_in_salto", "camera_sensitivity", "gesture_sensitivity", "control_scale", "camera_distance", "camera_height", "camera_mode", "control_opacity",
 		"left_handed", "force_touch_ui", "invert_camera_y", "camera_framing", "camera_fx", "camera_response", "camera_fov", "motion_blur", "motion_blur_amount", "trick_controls", "controls_version", "rotation_assist", "graphics_preset", "gfx_auto_mobile", "show_fps", "backflip_style", "flip_anim_style", "parkour_auto", "slow_motion", "twist_slowmo", "takeoff_cam",
-		"twist_sensitivity", "twist_max_speed", "twist_accel", "twist_decel", "twist_assist"]
+		"twist_sensitivity", "twist_max_speed", "twist_accel", "twist_decel", "twist_assist", "rpg_survival", "rpg_skill_locks"]
 
 func backflips_done() -> int:
 	return int(SaveData.stats.get("move_Backflip", 0)) + int(SaveData.stats.get("move_Gainer", 0))

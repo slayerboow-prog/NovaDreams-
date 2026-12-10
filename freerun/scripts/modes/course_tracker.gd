@@ -12,6 +12,8 @@ var next_gate := 0
 var moves_in_run := 0
 var last_result := {}                  # último recorrido terminado (para las pruebas y la interfaz)
 
+signal course_finished(result: Dictionary)
+
 func setup(g: Node) -> void:
 	game = g
 	courses = g.level_info.get("courses", [])
@@ -66,7 +68,8 @@ func _finish() -> void:
 	var key := "course_" + String(c.id)
 	var best = SaveData.get_record(key, null)
 	var rec := SaveData.submit_record(key, time, false)
-	last_result = {"id": c.id, "time": time, "moves": moves_in_run, "record": rec}
+	last_result = {"id": c.id, "time": time, "moves": moves_in_run, "record": rec, "kind": c.kind}
+	course_finished.emit(last_result)
 	if rec:
 		game.ui.popup("¡RÉCORD!  %s  ·  %s  ·  %d movimientos" % [c.name, _fmt(time), moves_in_run], Color(1, 0.85, 0.2))
 	else:
