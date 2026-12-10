@@ -771,6 +771,28 @@ func _build_athlete() -> void:
 	athlete_panel.visible = false
 	SaveData.progress_changed.connect(func(): if athlete_panel.visible: _refresh_athlete())
 
+## Barra simple (fondo oscuro + relleno de color) que se ve igual en todos los temas
+func _bar(sz: Vector2, frac: float, col: Color) -> Control:
+	var bg := Panel.new()
+	bg.custom_minimum_size = sz
+	bg.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(1, 1, 1, 0.12)
+	sb.set_corner_radius_all(int(sz.y * 0.5))
+	bg.add_theme_stylebox_override("panel", sb)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if frac > 0.0:
+		var fill := Panel.new()
+		var fs := StyleBoxFlat.new()
+		fs.bg_color = col
+		fs.set_corner_radius_all(int(sz.y * 0.5))
+		fill.add_theme_stylebox_override("panel", fs)
+		fill.position = Vector2.ZERO
+		fill.size = Vector2(maxf(sz.x * clampf(frac, 0.0, 1.0), sz.y), sz.y)
+		fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bg.add_child(fill)
+	return bg
+
 func open_athlete() -> void:
 	_refresh_athlete()
 	athlete_panel.visible = true
@@ -783,15 +805,8 @@ func _refresh_athlete() -> void:
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 18)
 	top.add_child(_label("NIVEL %d" % lv, 30, Color(0.75, 0.6, 1.0)))
-	var xpbar := ProgressBar.new()
-	xpbar.custom_minimum_size = Vector2(420, 26)
-	xpbar.show_percentage = false
-	xpbar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	if lv >= Progression.MAX_LEVEL:
-		xpbar.max_value = 1; xpbar.value = 1
-	else:
-		xpbar.max_value = Progression.xp_needed(lv); xpbar.value = int(p.xp)
-	top.add_child(xpbar)
+	var frac := 1.0 if lv >= Progression.MAX_LEVEL else float(p.xp) / float(Progression.xp_needed(lv))
+	top.add_child(_bar(Vector2(420, 22), frac, Color(0.75, 0.6, 1.0)))
 	top.add_child(_label("MÁX" if lv >= Progression.MAX_LEVEL else "%d / %d XP" % [int(p.xp), Progression.xp_needed(lv)], 18, Color(1, 1, 1, 0.75)))
 	_ath_box.add_child(top)
 	var pts := int(p.points)
@@ -805,13 +820,7 @@ func _refresh_athlete() -> void:
 		col.add_child(_label(Progression.NAMES[k], 22))
 		col.add_child(_label(Progression.INFO[k], 15, Color(1, 1, 1, 0.6)))
 		row.add_child(col)
-		var bar := ProgressBar.new()
-		bar.max_value = Progression.MAX_STAT
-		bar.value = v
-		bar.show_percentage = false
-		bar.custom_minimum_size = Vector2(300, 22)
-		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(bar)
+		row.add_child(_bar(Vector2(300, 18), float(v) / Progression.MAX_STAT, ACCENT))
 		row.add_child(_label("%d / %d" % [v, Progression.MAX_STAT], 20))
 		var plus := _button("+", func():
 			if not SaveData.spend_point(k):
