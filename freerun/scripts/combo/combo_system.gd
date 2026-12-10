@@ -38,6 +38,8 @@ var total_score := 0
 var best_combo := 0
 var last_bank := 0
 var sloppy_count := 0
+var score_mult := 1.0               # TÉCNICA (RPG): más puntos por combo
+var grace_mult := 1.0               # TÉCNICA (RPG): más tiempo para enlazar
 
 func reset_all() -> void:
 	_clear()
@@ -89,7 +91,7 @@ func add_move(move_name: String, quality := 1.0, info := {}) -> float:
 	points += pts
 	chain.append(move_name)
 	active = true
-	grace = GRACE
+	grace = GRACE * grace_mult
 	combo_changed.emit(self)
 	return pts
 
@@ -128,7 +130,7 @@ func bank() -> int:
 	if not active:
 		return 0
 	var continuity := 1.0 + 0.05 * maxf(0.0, chain.size() - 3)
-	var value := int(points * multiplier * (1.0 + speed_bonus()) * minf(continuity, 1.75))
+	var value := int(points * multiplier * (1.0 + speed_bonus()) * minf(continuity, 1.75) * score_mult)
 	var summary := {"chain": chain.duplicate(), "multiplier": multiplier, "speed_bonus": speed_bonus(),
 		"variety": variety_ratio(), "moves": chain.size(), "unique": counts.size(), "continuity": continuity}
 	total_score += value

@@ -22,6 +22,13 @@ const CAPSULE_RADIUS := 0.24              # ajustada al cuerpo: puede quedar a ~
 const CAPSULE_HEIGHT := 1.8
 
 var t: MoveTuning = MoveTuning.new()
+## Habilidades del árbol RPG: (id) -> bool. Por defecto todo desbloqueado (rivales, pruebas).
+var skill_check: Callable = func(_id: String) -> bool: return true
+## Resistencia (RPG): 0 = agotado (no puede esprintar), 1 = normal
+var sprint_allow := 1.0
+
+func _skill(id: String) -> bool:
+	return skill_check.call(id)
 var router: InputRouter
 var intent := InputIntent.new()
 var camera_yaw := 0.0                    # la cámara lo actualiza: el stick es relativo a cámara
@@ -532,7 +539,7 @@ func _state_ground(dt: float) -> void:
 		var running := intent.sprint or mag > 0.93
 		if running:
 			# El sprint no es instantáneo: se acumula corriendo recto (y en flow se va algo más rápido).
-			target_speed = lerpf(t.run_speed + 0.6, t.sprint_speed, momentum) * (1.0 + t.flow_speed_bonus * flow_boost)
+			target_speed = lerpf(t.run_speed + 0.6, t.sprint_speed, momentum * sprint_allow) * (1.0 + t.flow_speed_bonus * flow_boost)
 		if stun > 0.0:
 			target_speed *= 0.35
 		if stick_t > 0.0:
@@ -2784,7 +2791,7 @@ func _try_vault() -> bool:
 		speed_mult = 0.92
 	elif vault_pref == "double_kong" and not info.mount:
 		# Doble monkey (tres picos): dos apoyos de manos; en un obstáculo corto sale un kong
-		kind = "Double Kong" if depth >= 0.9 else "Kong Vault"
+		kind = "Double Kong" if depth >= 0.9 and _skill("double_kong") else "Kong Vault"
 		ideal = Vector2(0.6, 2.0)
 		speed_mult = 1.1 if depth >= 0.9 else 1.05
 	elif vault_pref == "kash" and not info.mount:
@@ -2813,7 +2820,7 @@ func _try_vault() -> bool:
 		if sec in [0, 4]:
 			kind = "Reverse Vault"
 			speed_mult = 0.92
-		elif kind == "Kong Vault" and sec == 2 and depth >= 1.2:
+		elif kind == "Kong Vault" and sec == 2 and depth >= 1.2 and _skill("double_kong"):
 			kind = "Double Kong"
 			speed_mult = 1.1
 		elif kind == "Kong Vault" and sec == -2:
@@ -3258,6 +3265,9 @@ func _bar_swing(dt: float) -> bool:
 		om = -om * 0.3
 		nphi = phi
 	# Vuelta entera (gigante)
+	if absf(nphi) > PI and not _skill("giant"):
+		nphi = signf(nphi) * PI * 0.97            # gigante aún bloqueado: llega arriba y vuelve
+		om = -om * 0.2
 	if absf(nphi) > PI:
 		nphi -= signf(nphi) * TAU
 		hang.giants = int(hang.giants) + 1
@@ -3610,10 +3620,16 @@ func _snap_to_rail_contact() -> bool:
 ## Cayendo encima de una valla, barandilla o barra (salto de precisión, desde un muro, soltándose
 ## de otra barra...): los pies se posan en ella y queda de pie en equilibrio.
 func _try_rail_land(dt: float) -> bool:
-	if velocity.y > 0.0 or state_time < 0.12 or tricks.upright_error() > deg_to_rad(40.0) or air_kind == "dive":
+	# EQUILIBRIO: acepta caer más torcido (hasta 60°) y algo desviado del tubo (hasta 15 cm)
+	if velocity.y > 0.0 or state_time < 0.12 or tricks.upright_error() > deg_to_rad(40.0 + 20.0 * t.balance_skill) or air_kind == "dive":
 		return false
 	var nxt := global_position + velocity * dt
-	for q: Vector3 in [nxt, global_position]:
+	var probes: Array[Vector3] = [nxt, global_position]
+	if t.balance_skill > 0.0:
+		var o := 0.15 * t.balance_skill
+		for d in [Vector3(o, 0, 0), Vector3(-o, 0, 0), Vector3(0, 0, o), Vector3(0, 0, -o)]:
+			probes.append(nxt + d)
+	for q: Vector3 in probes:
 		var h := sensor.ray(Vector3(q.x, global_position.y + 0.25, q.z), Vector3(q.x, nxt.y - 0.04, q.z))
 		if h.is_empty() or (h.normal as Vector3).y < 0.7:
 			continue
@@ -4270,6 +4286,8 @@ func _try_plancha_back() -> bool:
 ## Muro demasiado alto para un vault o una plancha: ATRÁS corriendo = wall flip (sube un paso por
 ## la pared y mortal atrás); parado pegado = palm flip. Nunca un saltito que se estrella.
 func _try_high_wall_flip(moving: bool) -> bool:
+	if not _skill("wall_flip"):
+		return false
 	var dir := ObstacleSensor.flat(horizontal_velocity() if moving else facing).normalized()
 	if dir == Vector3.ZERO:
 		return false

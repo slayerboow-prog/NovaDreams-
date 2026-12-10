@@ -8,6 +8,7 @@ extends Node3D
 
 var level_info := {}
 var course_tracker: CourseTracker      # cronómetro de los recorridos de parkour (modo libre)
+var rpg: RpgSystem                     # progresión RPG: vida, resistencia, Focus, XP, coleccionables
 var player: PlayerController
 var rig: BodyRig
 var camera: CameraRig
@@ -44,9 +45,8 @@ func _ready() -> void:
 
 	player = PlayerController.new()
 	player.name = "Player"
-	# Atributos del atleta (niveles): solo el jugador, los rivales no
+	# Atributos del atleta (niveles): solo el jugador, los rivales no (RpgSystem los mantiene al día)
 	player.t = Progression.tuned(SaveData.progress)
-	SaveData.progress_changed.connect(func(): player.t = Progression.tuned(SaveData.progress))
 	add_child(player)
 	player.router = router
 	player.water_volumes = level_info.water
@@ -84,6 +84,10 @@ func _ready() -> void:
 	course_tracker.name = "Courses"
 	add_child(course_tracker)
 	course_tracker.setup(self)
+	rpg = RpgSystem.new()
+	rpg.name = "Rpg"
+	add_child(rpg)
+	rpg.setup(self)
 
 	ui = GameUI.new()
 	ui.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -507,11 +511,28 @@ func _tick_twist_slow(dt: float) -> void:
 	twist_slow = move_toward(twist_slow, want, real_dt * (3.0 if want < twist_slow else 5.0))
 	Engine.time_scale = twist_slow
 
+## FOCUS MODE (RPG): el tiempo va al 60 % mientras dura, con el mismo mecanismo que la cámara
+## lenta de los mortales (gestionado aquí, en un solo sitio; nunca en competitivo ni en pausa).
+## Si otra cámara lenta está activa, manda esa.
+const FOCUS_SCALE := 0.6
+var focus_slow := 1.0
+
+func _tick_focus(dt: float) -> void:
+	var want := FOCUS_SCALE if rpg and rpg.focus_active and not paused and not in_menu and not (mode and mode.is_comp()) else 1.0
+	if want == 1.0 and focus_slow == 1.0:
+		return
+	var real_dt := dt / maxf(Engine.time_scale, 0.01)
+	focus_slow = move_toward(focus_slow, want, real_dt * 3.0)
+	if slowmo_t < 0.0 and twist_slow == 1.0:
+		Engine.time_scale = focus_slow
+		camera.slowmo = (1.0 - focus_slow) / (1.0 - FOCUS_SCALE) * 0.6
+
 func _process(dt: float) -> void:
 	_tick_slowmo(dt)
 	if Engine.time_scale > 0.99:
 		_tick_resolution(dt)
 	_tick_twist_slow(dt)
+	_tick_focus(dt)
 	if in_menu:
 		_menu_orbit += dt * 0.08
 		camera.yaw = _menu_orbit
@@ -608,10 +629,6 @@ func _on_banked(points: int, summary: Dictionary) -> void:
 	if summary.moves >= 3:
 		txt += "   (%d movimientos, %d distintos)" % [summary.moves, summary.unique]
 	ui.popup(txt, Color(1, 0.88, 0.3))
-	# Experiencia del atleta: cada combo cobrado da XP; al subir de nivel, 1 punto de atributo
-	var ups := SaveData.add_xp(Progression.xp_for_points(points))
-	if ups > 0:
-		ui.popup("¡NIVEL %d!  +%d punto%s de atributo (menú de pausa → Atleta)" % [int(SaveData.progress.level), ups, "" if ups == 1 else "s"], Color(0.7, 0.55, 1.0))
 	if mode:
 		mode.on_combo_banked(points)
 

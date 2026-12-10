@@ -35,13 +35,7 @@ func get_record(key: String, default_value = null):
 	return records.get(key, default_value)
 
 func _fix_progress() -> void:
-	var d := Progression.default_progress()
-	for k in d:
-		if not progress.has(k):
-			progress[k] = d[k]
-	for k in Progression.STATS:
-		if not progress.stats.has(k):
-			progress.stats[k] = 0
+	progress = Progression.migrate(progress)
 
 ## XP de un combo; devuelve los niveles subidos
 func add_xp(amount: int) -> int:
@@ -67,6 +61,9 @@ func reset_stat_points() -> void:
 ## Solo pruebas: atleta de nivel 1 sin atributos (no se guarda)
 func reset_progress_for_tests() -> void:
 	progress = Progression.default_progress()
+	progress.unlock_all = true               # las pruebas antiguas usan todos los movimientos
+	Settings.rpg_survival = false            # sin daño ni agotamiento (t_rpg lo activa)
+	Settings.rpg_skill_locks = false         # todo desbloqueado (t_rpg prueba el bloqueo aparte)
 	progress_changed.emit()
 
 func add_stat(key: String, amount := 1) -> void:

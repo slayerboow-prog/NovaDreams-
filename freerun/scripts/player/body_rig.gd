@@ -1239,7 +1239,9 @@ func _rail_pose(target: Dictionary, dt: float) -> float:
 		_rail_sway_v += (1.0 if randf() < 0.5 else -1.0) * randf_range(1.2, 2.4)
 	# Balanceo lateral: muelle con pequeños empujones irregulares (no una onda perfecta)
 	var push := sin(_rail_t * 1.7) * 0.6 + sin(_rail_t * 2.9 + 1.3) * 0.4 + spd * 0.4 * sin(_rail_t * 5.0)
-	_rail_sway_v += (push * 2.5 - _rail_sway * 9.0 - _rail_sway_v * 2.2) * dt
+	# EQUILIBRIO (atributo): con más nivel se tambalea menos y se recupera antes
+	var bal := player.t.balance_skill
+	_rail_sway_v += (push * 2.5 * (1.0 - 0.6 * bal) - _rail_sway * 9.0 * (1.0 + 0.5 * bal) - _rail_sway_v * 2.2 * (1.0 + 0.8 * bal)) * dt
 	_rail_sway += _rail_sway_v * dt
 	var sw := clampf(_rail_sway, -1.0, 1.0)
 	# Desequilibrio grande: la pierna del lado contrario sale hacia fuera como contrapeso

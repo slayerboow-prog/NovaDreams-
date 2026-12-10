@@ -24,6 +24,10 @@ var dir := {}                        # -1, 0, +1 (eje en uso)
 var base := {}                       # velocidad "abierta" calibrada por eje
 var settled := {}                    # eje frenado en vertical
 var max_flips := 0                     # tope de vueltas del salto (0 = sin tope); salir de barra: 2
+# Habilidades (árbol RPG; no se borran al resetear): vueltas máximas desbloqueadas (0 = sin tope) y
+# si se puede meter tirabuzón durante un mortal (combinaciones volteta + tirabuzón)
+var skill_max_flips := 0
+var lock_flip_twist := false
 var goal := {}                       # vueltas pedidas con gestos (no se abre antes de cumplirlas)
 var active := false
 var flicks := 0
@@ -177,6 +181,8 @@ func apply_flick(d: Vector2, allow_twist := true) -> void:
 	for ax in AXES:
 		if dir[ax] != 0:
 			any = true
+	if any and _only_twist() and not horizontal and lock_flip_twist:
+		return                               # tirabuzón + mortal: habilidad aún bloqueada
 	if any and _only_twist() and not horizontal:
 		# Solo había giro sobre el eje largo (360, pirueta con GIRO): el botón de mortal arranca el
 		# mortal y el giro sigue con él (Back Full, Front Full...). Antes se ignoraba en silencio.
@@ -193,14 +199,18 @@ func apply_flick(d: Vector2, allow_twist := true) -> void:
 			0, 4:
 				_start_axis("roll", hs); style = "side"
 			-1, -3:
-				_start_axis("pitch", 1); _start_axis("twist", 1 if sector == -1 else -1); style = "cork"
+				_start_axis("pitch", 1); style = "back"
+				if not lock_flip_twist:
+					_start_axis("twist", 1 if sector == -1 else -1); style = "cork"
 			1:
-				_start_axis("pitch", -1); _start_axis("twist", 1); twist_period = PI
-				goal.twist = 2; style = "front"
+				_start_axis("pitch", -1); style = "front"
+				if not lock_flip_twist:
+					_start_axis("twist", 1); twist_period = PI
+					goal.twist = 2
 			3:
 				_start_axis("roll", -1); style = "aerial"      # (sin butterfly: eliminado)
 	else:
-		if not allow_twist and horizontal and dir.roll == 0:
+		if (not allow_twist or lock_flip_twist) and horizontal and dir.roll == 0:
 			return                           # zona LATERAL durante un mortal adelante/atrás: no gira
 		if horizontal and (dir.pitch != 0 or dir.spin != 0):
 			if dir.twist == 0:
@@ -212,6 +222,8 @@ func apply_flick(d: Vector2, allow_twist := true) -> void:
 				settled.twist = false
 			else:
 				settled.twist = false
+		elif sector in [-1, -3] and dir.pitch == 1 and dir.twist == 0 and lock_flip_twist:
+			pass                             # cork en pleno mortal: habilidad aún bloqueada
 		elif sector in [-1, -3] and dir.pitch == 1 and dir.twist == 0:
 			_start_axis("twist", 1 if sector == -1 else -1)
 			style = "cork"
@@ -225,6 +237,10 @@ func apply_flick(d: Vector2, allow_twist := true) -> void:
 						_recal.append(ax)
 	flicks += 1
 	active = true
+
+## Combinación volteta + tirabuzón aún no desbloqueada y hay un mortal en marcha
+func _twist_locked() -> bool:
+	return lock_flip_twist and (dir.pitch != 0 or dir.roll != 0)
 
 func _only_twist() -> bool:
 	return dir.twist != 0 and dir.pitch == 0 and dir.roll == 0 and dir.spin == 0
@@ -337,6 +353,8 @@ func apply_kick(d := 1) -> void:
 ## El mismo sentido otra vez = doble, triple...; el sentido contrario = tirabuzón combinado (al
 ## terminar la vuelta en curso cambia de sentido). Solo se acepta si da tiempo antes de caer.
 func add_twist_turn(d: int, time_left: float, t: MoveTuning) -> bool:
+	if _twist_locked():
+		return false
 	var any := false
 	for ax in AXES:
 		if dir[ax] != 0:
@@ -366,7 +384,7 @@ func add_twist_turn(d: int, time_left: float, t: MoveTuning) -> bool:
 
 ## Medias vueltas de tirabuzón añadidas (aerial twist, cork 720).
 func add_twist_halves(n: int, d: int) -> void:
-	if n <= 0:
+	if n <= 0 or _twist_locked():
 		return
 	if dir.twist == 0:
 		twist_period = PI
@@ -418,6 +436,8 @@ const GIRO_FRAC := 1.15                # velocidad de tirabuzón en la zona GIRO
 const TWIST_MODE_BOOST := 1.15         # zona TIRABUZÓN: algo por encima de la máxima (controlable)
 const TWIST_MODE_FLIP := 0.5           # zona TIRABUZÓN: el mortal gira a la mitad
 func twist_input(x: float, dt: float, t: MoveTuning, held := false) -> void:
+	if _twist_locked():
+		x = 0.0
 	var u := clampf((absf(x) - TWIST_DEAD) / (1.0 - TWIST_DEAD), 0.0, 1.0)
 	twist_mode = layout_twist and absf(x) >= TWIST_MODE_AT
 	held = held or u > 0.0
@@ -558,9 +578,12 @@ func twist_quarters() -> int:
 ## `push`: 0..1 cuánto se agrupa/empuja el jugador (botón AGRUPAR, dedo en SALTO, joystick
 ## derecho inclinado hacia el giro); negativo = tirar en contra: abrirse y frenar.
 func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning) -> void:
-	if max_flips > 0:
+	var flip_cap := max_flips
+	if skill_max_flips > 0:
+		flip_cap = skill_max_flips if flip_cap <= 0 else mini(flip_cap, skill_max_flips)
+	if flip_cap > 0:
 		for ax in ["pitch", "roll"]:
-			goal[ax] = mini(goal[ax], max_flips)
+			goal[ax] = mini(goal[ax], flip_cap)
 	air_time += dt
 	drive = clampf(push, -1.0, 1.0)
 	var held := drive > 0.5

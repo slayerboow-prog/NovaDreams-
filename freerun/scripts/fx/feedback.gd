@@ -139,6 +139,12 @@ func _build_sounds() -> void:
 	sounds["whoosh"] = _synth(0.32, func(t, i): return _noise() * sin(PI * t / 0.32) * 0.6, 0.08, true)
 	sounds["splash"] = _synth(0.75, func(t, i): return (_noise() * 0.8 + sin(TAU * 70.0 * t) * 0.3 * exp(-t * 10.0)) * _env(t, 0.004, 0.74), 0.3, true)
 	sounds["chime"] = _synth(0.45, func(t, i): return (sin(TAU * 880.0 * t) * 0.35 + sin(TAU * 1320.0 * t) * 0.25 * float(t > 0.08)) * exp(-t * 7.0), 1.0)
+	# RPG: recoger (arpegio brillante), curar, subir de nivel, golpe y Focus
+	sounds["pickup"] = _synth(0.35, func(t, i): return sin(TAU * (1046.0 if t < 0.08 else (1318.0 if t < 0.16 else 1568.0)) * t) * 0.4 * exp(-t * 6.0), 1.0)
+	sounds["heal"] = _synth(0.6, func(t, i): return (sin(TAU * 523.0 * t) + sin(TAU * 784.0 * t) * 0.6) * 0.25 * sin(PI * t / 0.6), 0.5)
+	sounds["levelup"] = _synth(0.9, func(t, i): return (sin(TAU * 523.0 * t) * float(t < 0.3) + sin(TAU * 659.0 * t) * float(t >= 0.15 and t < 0.5) + sin(TAU * 784.0 * t) * float(t >= 0.3) + sin(TAU * 1046.0 * t) * float(t >= 0.45)) * 0.25 * exp(-maxf(t - 0.45, 0.0) * 3.0), 1.0)
+	sounds["hurt"] = _synth(0.3, func(t, i): return (sin(TAU * (180.0 - 200.0 * t) * t) * 0.7 + _noise() * 0.3) * _env(t, 0.003, 0.28), 0.2)
+	sounds["focus"] = _synth(0.7, func(t, i): return sin(TAU * (220.0 + 140.0 * t) * t) * 0.3 * sin(PI * t / 0.7), 0.6)
 	sounds["bail"] = _synth(0.4, func(t, i): return (sin(TAU * 60.0 * t) * 0.8 + _noise() * 0.5 * exp(-t * 12.0)) * _env(t, 0.002, 0.38), 0.2)
 
 var _lp := 0.0

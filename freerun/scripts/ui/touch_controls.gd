@@ -155,7 +155,8 @@ const SALTO_PAGES := [
 var salto_page := 0
 var view_label := "NORMAL"              # vista de cámara actual (botón CÁMARA)
 ## Botones pequeños arriba a la derecha (junto a la pausa): [rótulo, acción]
-const TOP_BTNS := [["CÁMARA", "camera"], ["REPETIR", "replay"]]
+const TOP_BTNS := [["CÁMARA", "camera"], ["REPETIR", "replay"], ["FOCUS", "focus"]]
+var focus_label := ""          # lo rellena el HUD RPG (energía / ON)
 var context_provider: Callable          # () -> Dictionary: qué permite el entorno (PlayerController.gesture_context)
 var _toasts := []                       # nombres de los movimientos reconocidos (encima del joystick)
 var _trails := []                       # estelas de los trazos ya soltados (se desvanecen)
@@ -1487,10 +1488,10 @@ func _draw_top_buttons(font: Font, s: float) -> void:
 	for i in TOP_BTNS.size():
 		var c := top_button_center(i)
 		var r := TOP_R * s
-		Neon.button(self, c, r, [Neon.CYAN, Neon.ORANGE][i], false, 0.95)
+		Neon.button(self, c, r, [Neon.CYAN, Neon.ORANGE, Color(0.3, 0.95, 1.0)][i], focus_label.begins_with("ON") and i == 2, 0.95)
 		var t1 := String(TOP_BTNS[i][0])
 		_label(font, c + Vector2(0, -7 * s), t1, 14 * s, Color(1, 1, 1, 0.97))
-		_label(font, c + Vector2(0, 11 * s), [view_label, "15 s"][i], 11 * s, Color(1, 1, 1, 0.9))
+		_label(font, c + Vector2(0, 11 * s), [view_label, "15 s", focus_label][i], 11 * s, Color(1, 1, 1, 0.9))
 	var mc := multi_center()
 	Neon.button(self, mc, 35.0 * s, Neon.BLUE, false, 0.95)
 	Neon.trick_icon(self, "people", mc + Vector2(0, -9 * s), 13.0 * s, Color(1, 1, 1, 0.97))
@@ -1854,7 +1855,7 @@ func _draw_salto_page(font: Font, s: float, al: float, jc: Vector2, jr: float) -
 # ---------------------------------------------------------------- modo gestos: menú y barra
 
 ## Menú de arriba a la izquierda (modo gestos), botones redondos bajo los puntos: [rótulo, icono, acción]
-const MENU_BTNS := [["MAPA", "map", "map"], ["MOVIMIENTO", "run", "library"], ["TIENDA", "cart", "shop"], ["MISIONES", "trophy", "missions"],
+const MENU_BTNS := [["MAPA", "map", "map"], ["MOVIMIENTO", "run", "library"], ["ATLETA", "people", "athlete"], ["MISIONES", "trophy", "missions"],
 	["AJUSTES", "gear", "settings"], ["PARKOUR", "star", "parkour"]]
 const MENU_R := 30.0
 ## El menú va plegado en un solo botón (MENÚ); al tocarlo se despliega en fila a su lado
