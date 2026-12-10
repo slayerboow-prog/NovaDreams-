@@ -23,6 +23,7 @@ var total := {}                      # ángulo acumulado con signo
 var dir := {}                        # -1, 0, +1 (eje en uso)
 var base := {}                       # velocidad "abierta" calibrada por eje
 var settled := {}                    # eje frenado en vertical
+var max_flips := 0                     # tope de vueltas del salto (0 = sin tope); salir de barra: 2
 var goal := {}                       # vueltas pedidas con gestos (no se abre antes de cumplirlas)
 var active := false
 var flicks := 0
@@ -105,6 +106,7 @@ func reset(kind := "run", speed := 0.0) -> void:
 		base[ax] = 0.0
 		settled[ax] = false
 		goal[ax] = 0
+	max_flips = 0
 	active = false
 	flicks = 0
 	tucked = false
@@ -556,6 +558,9 @@ func twist_quarters() -> int:
 ## `push`: 0..1 cuánto se agrupa/empuja el jugador (botón AGRUPAR, dedo en SALTO, joystick
 ## derecho inclinado hacia el giro); negativo = tirar en contra: abrirse y frenar.
 func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning) -> void:
+	if max_flips > 0:
+		for ax in ["pitch", "roll"]:
+			goal[ax] = mini(goal[ax], max_flips)
 	air_time += dt
 	drive = clampf(push, -1.0, 1.0)
 	var held := drive > 0.5

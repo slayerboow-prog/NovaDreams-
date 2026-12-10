@@ -1344,6 +1344,10 @@ func _bar_pose(target: Dictionary) -> void:
 	# Colgado
 	var hip := clampf(-0.18 * om + 0.45 * sin(phi), -0.55, 1.0)
 	var knee := -0.12 - 0.35 * clampf(absf(om) * 0.15, 0.0, 1.0) * clampf(0.5 - 0.5 * signf(om * phi), 0.0, 1.0)
+	# Barra baja: piernas encogidas (rodillas atrás) para no arrastrar los pies por el suelo
+	var legs := clampf(float(hg.get("legs", 0.0)), 0.0, 1.0)
+	hip += 0.35 * legs
+	knee -= 1.7 * legs
 	var h_spine := hip * 0.25
 	var h_sh := 3.12
 	var h_elb := 0.05

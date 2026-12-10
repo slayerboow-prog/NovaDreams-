@@ -3193,6 +3193,16 @@ func _try_bar_catch(wide := false) -> bool:
 		return true
 	return false
 
+## Largo del cuerpo colgado (pies-manos): estirado si la barra es alta; en una barra baja (≈2 m)
+## encoge las piernas para no tocar el suelo. Guarda en hang.legs cuánto encoge (0..1) para la pose.
+func _bar_reach(piv: Vector3) -> float:
+	if not hang.has("floor_y"):
+		var gy := _ground_y_at(piv)
+		hang.floor_y = gy if gy > -INF else piv.y - 10.0
+	var r := clampf(piv.y - float(hang.floor_y) - 0.12, 1.25, HANG_REACH)
+	hang.legs = clampf((HANG_REACH - r) / 0.75, 0.0, 1.0)
+	return r
+
 ## Péndulo en la barra: devuelve true si se soltó (estado ya cambiado).
 func _bar_swing(dt: float) -> bool:
 	if not hang.has("pivot"):
@@ -3237,9 +3247,12 @@ func _bar_swing(dt: float) -> bool:
 		alpha -= 0.6 * om                               # sin joystick se va calmando
 	om += alpha * dt
 	var nphi := phi + om * dt
+	# Barra baja (≈2 m): no da para colgarse con el cuerpo estirado; encoge las piernas (rodillas
+	# atrás) lo justo para que los pies no toquen el suelo y se balancea igual
+	var reach := _bar_reach(piv)
 	# Sin chocar: si el cuerpo fuera a entrar en algo, rebota suave
-	var feet := piv + _bar_rot(nphi, fwd) * Vector3(0, -HANG_REACH, 0)
-	var mid := piv + _bar_rot(nphi, fwd) * Vector3(0, -HANG_REACH * 0.6, 0)
+	var feet := piv + _bar_rot(nphi, fwd) * Vector3(0, -reach, 0)
+	var mid := piv + _bar_rot(nphi, fwd) * Vector3(0, -reach * 0.6, 0)
 	var below := piv + _bar_rot(nphi, fwd) * Vector3(0, -0.3, 0)          # por debajo de la propia barra
 	if not sensor.ray(below, feet).is_empty() or not sensor.ray(mid, feet).is_empty():
 		om = -om * 0.3
@@ -3399,7 +3412,7 @@ func _bar_support_tick(dt: float) -> bool:
 			if u >= 1.0:
 				var fl: Vector2 = hang.get("flip", Vector2.ZERO)
 				global_position = _bar_safe_pos(piv, fwd, global_position)
-				velocity = fwd * 3.6 + Vector3.UP * 3.4
+				velocity = fwd * 2.6 + Vector3.UP * 2.4      # salida por debajo: sale hacia delante, sin volar
 				ledge_cooldown = 0.45
 				bar_catch_cd = 0.6
 				_enter_air("ledge")
@@ -3419,18 +3432,27 @@ func _bar_release(piv: Vector3, fwd: Vector3, phi: float, om: float, flip_d: Vec
 	# Velocidad del cuerpo en lo más bajo del vaivén (energía del balanceo)
 	var v_sw := sqrt(om * om * BAR_LC * BAR_LC + 2.0 * 9.8 * BAR_LC * (1.0 - cos(phi)))
 	var good := om > 0.3 and phi > 0.2                 # suelta subiendo hacia delante: más lejos
-	var vf := clampf(1.0 + 0.28 * v_sw, 1.2, 3.4) * (1.1 if good else 1.0)
-	var vy := 1.9 + 0.08 * v_sw                      # soltarse sin subir de más
+	# Como una persona: al soltarse el cuerpo apenas sube sobre el punto de suelta (el balanceo ya
+	# lo ha subido) y avanza 1-3 m. Soltando en lo alto del vaivén ya se está arriba: aún menos impulso.
+	var h_sw := BAR_LC * (1.0 - cos(clampf(phi, -PI, PI)))   # altura ganada con el balanceo
+	var vf := clampf(0.8 + 0.2 * v_sw, 1.0, 2.6) * (1.1 if good else 1.0)
+	var vy := clampf(1.3 - 0.4 * h_sw, 0.6, 1.3)
 	var flip := flip_d != Vector2.ZERO
+	var rel_pos := _bar_safe_pos(piv, fwd, piv + _bar_rot(phi, fwd) * Vector3(0, -_bar_reach(piv), 0))
 	if flip:
-		vy = 4.0 + 0.1 * v_sw                          # lo justo para que dé la vuelta entera
-		vf = clampf(1.4 + 0.3 * v_sw, 1.4, 3.6)
+		# Tiempo de vuelo según el balanceo: poco balanceo = un mortal; balanceo grande (soltando
+		# arriba) = da para un doble, nunca para un triple (a ~2 vueltas/s haría falta >1,5 s)
+		var gy := _ground_y_at(rel_pos)
+		var h := clampf(rel_pos.y - gy, 0.0, 3.0) if gy > -INF else 0.5
+		var tt := lerpf(0.88, 1.18, clampf(h_sw / 1.1, 0.0, 1.0))
+		vy = clampf(9.81 * tt * 0.5 - h / tt, 2.0, 4.2)
+		vf = clampf(1.0 + 0.2 * v_sw, 1.0, 2.6)
 		if flip_d.y < -0.5 and om < -0.5:
-			vf = -clampf(1.5 + 0.3 * v_sw, 1.5, 3.5)   # mortal atrás con el balanceo hacia atrás: viaja atrás
+			vf = -clampf(1.0 + 0.2 * v_sw, 1.0, 2.4)   # mortal atrás con el balanceo hacia atrás: viaja atrás
 	velocity = fwd * vf + Vector3.UP * vy
 	# Sale desde donde está (sin saltos de posición); solo si la cápsula quedara dentro de la barra
 	# (cuerpo casi invertido) se aparta lo justo
-	global_position = _bar_safe_pos(piv, fwd, piv + _bar_rot(phi, fwd) * Vector3(0, -HANG_REACH, 0))
+	global_position = rel_pos
 	ledge_cooldown = 0.45
 	bar_catch_cd = 0.6
 	facing = fwd
@@ -3442,6 +3464,7 @@ func _bar_release(piv: Vector3, fwd: Vector3, phi: float, om: float, flip_d: Vec
 	if flip:
 		_emit_move("Fly Away", 1.0, {"difficulty": diff})
 		tricks.apply_flick(flip_d)
+		tricks.max_flips = 2                           # desde una barra a 2 m: doble como mucho, nunca triple
 		mad_stage = 2
 	else:
 		precision_t = 2.0                              # recepción de precisión: clava sin pasos

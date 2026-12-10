@@ -5099,7 +5099,7 @@ func t_bar_hang_swing() -> void:
 		i.jump_pressed = player.state == PlayerController.State.HANG and ph > 0.5 and om > 0.0, 200,
 		func(): return player.state == PlayerController.State.GROUND and _f > 5)
 	var dz := z0 - player.global_position.z
-	check("Barra: SALTO suelta con el impulso (lache, %.1f m hacia delante)" % dz, "Lache" in moves and dz > 2.0 and dz < 7.0 and player.state == PlayerController.State.GROUND, str(moves))
+	check("Barra: SALTO suelta con el impulso (lache, %.1f m hacia delante)" % dz, "Lache" in moves and dz > 1.2 and dz < 4.0 and player.state == PlayerController.State.GROUND, str(moves))
 	check("Barra: puntúa y tiene nombre", ComboSystem.MOVES.has("Giant Swing") and MoveNames.es("Bar Catch") == "Agarre a barra", "")
 	body.queue_free()
 	await get_tree().physics_frame
@@ -5348,7 +5348,8 @@ func t_rail_precision_land() -> void:
 		b.queue_free()
 	made.clear()
 	made.append(mk.call(Vector3(3.0, 0.05, 0.05), Vector3(-35, 2.35, 26)))
-	made.append(mk.call(Vector3(0.05, 0.05, 7.0), Vector3(-35, 0.9, 20.5)))
+	# la salida de precisión es corta (humana: ~1 m), así que la valla empieza cerca de la barra
+	made.append(mk.call(Vector3(0.05, 0.05, 8.0), Vector3(-35, 0.9, 20.8)))
 	await get_tree().physics_frame
 	await place(Vector3(-35, 0.5, 26.7), Vector3.FORWARD)
 	player.camera_yaw = 0.0
