@@ -65,6 +65,7 @@ extends Resource
 @export var shimmy_speed := 1.6
 
 # Acrobacias (rad/s)
+@export var bar_pump_mult := 1.0       # impulso en la barra (FUERZA lo sube)
 @export var flip_rate_min := 6.0
 @export var flip_rate_max := 12.0       # ~2 vueltas por segundo agrupado: el límite de un cuerpo humano
 @export var flip_rate_pro := 10.5

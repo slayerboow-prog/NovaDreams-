@@ -44,6 +44,9 @@ func _ready() -> void:
 
 	player = PlayerController.new()
 	player.name = "Player"
+	# Atributos del atleta (niveles): solo el jugador, los rivales no
+	player.t = Progression.tuned(SaveData.progress)
+	SaveData.progress_changed.connect(func(): player.t = Progression.tuned(SaveData.progress))
 	add_child(player)
 	player.router = router
 	player.water_volumes = level_info.water
@@ -605,6 +608,10 @@ func _on_banked(points: int, summary: Dictionary) -> void:
 	if summary.moves >= 3:
 		txt += "   (%d movimientos, %d distintos)" % [summary.moves, summary.unique]
 	ui.popup(txt, Color(1, 0.88, 0.3))
+	# Experiencia del atleta: cada combo cobrado da XP; al subir de nivel, 1 punto de atributo
+	var ups := SaveData.add_xp(Progression.xp_for_points(points))
+	if ups > 0:
+		ui.popup("¡NIVEL %d!  +%d punto%s de atributo (menú de pausa → Atleta)" % [int(SaveData.progress.level), ups, "" if ups == 1 else "s"], Color(0.7, 0.55, 1.0))
 	if mode:
 		mode.on_combo_banked(points)
 

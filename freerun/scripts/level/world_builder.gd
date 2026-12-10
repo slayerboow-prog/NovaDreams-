@@ -36,6 +36,7 @@ func build(parent: Node3D, level_info: Dictionary) -> Dictionary:
 	_cascades()
 	_coast()
 	_parkour_spot()
+	_bar_rail_park()
 	# Distritos del norte y academia (DistrictBuilder) en su propio kit: mismas reglas de
 	# fusión y colisión, contados aparte
 	var main_kit := kit
@@ -579,6 +580,86 @@ func sand_pit(x0: float, z0: float, x1: float, z1: float) -> void:
 ##   suben) · C · mortales: caja de 1 m, torre de 2,5 m y torre de 4 m con fosos de arena ·
 ##   D · muro de 3,2 m (wall run, wall flip, tic-tac), muro de 2 m para subir y hueco de 3 m entre
 ##   plataformas con arena debajo.
+# ------------------------------------------------------------------ parque de barras y vallas
+
+## PARQUE DE BARRAS Y VALLAS (plaza vacía de Urban City, x −46..−4, z −78..−16): filas largas para
+## practicar lanzarse de una barra a otra (lache), soltarse con mortal y saltos de precisión encima
+## de vallas y barras. Barras convencionales de 2 m; vallas finas de 1 m y 0,6 m. Cada fila con su
+## separación (fija o creciente) para medir hasta dónde llegas.
+const PARK_BAR_H := 2.0
+func _bar_rail_park() -> void:
+	kit.block(Vector3(-46, -0.2, -78), Vector3(-4, 0.02, -16), "concrete")
+	# Mitad norte: filas de barras (x −41, −34, −27) y de vallas de 1 m (x −20, −14, −8)
+	_park_row(-41.0, -74.0, [2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5], "bar")
+	_park_row(-34.0, -74.0, [3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0], "bar")
+	_park_row(-27.0, -74.0, [2.5, 3.0, 3.5, 4.0, 4.5, 5.0], "bar")
+	_park_row(-20.0, -74.0, [1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5], "rail", 1.0)
+	_park_row(-14.0, -74.0, [2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0], "rail", 1.0)
+	_park_row(-8.0, -74.0, [1.5, 2.0, 2.0, 2.5, 2.5, 3.0, 3.0, 3.5], "rail", 1.0)
+	# Mitad sur: vallas bajas, valla-barra alternas, vallas largas de equilibrio, vallas a 2,5 y
+	# 3 m y barras a 4 m (lache largo). Termina en z −27: deja libre la calle del centro al
+	# residencial (z −26..−16)
+	_park_row(-41.0, -44.0, [2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0], "rail", 0.6)
+	var z := -44.0
+	for i in 6:
+		if i % 2 == 0:
+			_park_bar(Vector3(-35.5, 0, z), Vector3(-32.5, 0, z))
+		else:
+			_park_rail(Vector3(-35.25, 0, z), Vector3(-32.75, 0, z), 1.0)
+		z += 3.0
+	for xx in [-29.0, -27.0, -25.0]:
+		_park_rail(Vector3(xx, 0, -44.0), Vector3(xx, 0, -36.0), 1.0 if xx != -27.0 else 0.6)
+		_park_rail(Vector3(xx, 0, -34.0), Vector3(xx, 0, -28.0), 1.2 if xx != -27.0 else 0.8)
+	_park_row(-20.0, -44.0, [2.5, 2.5, 2.5, 2.5, 2.5, 2.5], "rail", 1.0)
+	_park_row(-14.0, -44.0, [3.0, 3.0, 3.0, 3.0, 3.0], "rail", 1.0)
+	_park_row(-8.0, -44.0, [4.0, 4.0, 4.0, 4.0], "bar")
+	var lb := Label3D.new()
+	lb.text = "BAR & RAIL PARK"
+	lb.font_size = 160
+	lb.pixel_size = 0.01
+	lb.modulate = Color(0.75, 0.6, 1.0)
+	lb.outline_size = 24
+	lb.position = Vector3(-25.0, 4.2, -15.6)
+	lb.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y       # se lee bien desde cualquier lado
+	kit.root.add_child(lb)
+
+## Fila de barras o vallas atravesadas al camino (a lo largo de x, 3 m / 2,5 m de ancho) que
+## avanza en +z; `gaps` = separación hasta la siguiente.
+func _park_row(x: float, z0: float, gaps: Array, kind: String, h := PARK_BAR_H) -> void:
+	var z := z0
+	var n := gaps.size() + 1
+	if kind == "bar":
+		kit.block(Vector3(x - 2.2, 0.02, z0 - 1.5), Vector3(x + 2.2, 0.06, z0 + _sum(gaps) + 1.5), "rubber")
+	for i in n:
+		if kind == "bar":
+			_park_bar(Vector3(x - 1.5, 0, z), Vector3(x + 1.5, 0, z))
+		else:
+			_park_rail(Vector3(x - 1.25, 0, z), Vector3(x + 1.25, 0, z), h)
+		if i < gaps.size():
+			z += float(gaps[i])
+
+func _sum(a: Array) -> float:
+	var t := 0.0
+	for v in a:
+		t += float(v)
+	return t
+
+## Barra de 2 m (tubo de acero de 3 cm) con dos postes amarillos.
+func _park_bar(a: Vector3, b: Vector3) -> void:
+	kit.pipe(a + Vector3.UP * (PARK_BAR_H - 0.03), b + Vector3.UP * (PARK_BAR_H - 0.03), 0.03, "steel", true)
+	for e in [a, b]:
+		kit.box(e + Vector3(0, PARK_BAR_H * 0.5, 0), Vector3(0.08, PARK_BAR_H, 0.08), "metal_y", 0.0, true)
+	spot("bar", (a + b) * 0.5)
+
+## Valla fina a la altura `h`: tubo de 3 cm arriba (para posarse y caminar en equilibrio) y postes.
+func _park_rail(a: Vector3, b: Vector3, h: float) -> void:
+	kit.pipe(a + Vector3.UP * (h - 0.03), b + Vector3.UP * (h - 0.03), 0.03, "steel", true)
+	var n := maxi(int(a.distance_to(b) / 2.0), 1)
+	for i in n + 1:
+		var p := a.lerp(b, float(i) / n)
+		kit.box(p + Vector3(0, (h - 0.06) * 0.5, 0), Vector3(0.05, h - 0.06, 0.05), "steel", 0.0, true)
+	spot("rail", (a + b) * 0.5)
+
 func _parkour_spot() -> void:
 	# Suelo de hormigón del spot (se distingue del prado) con borde morado
 	kit.block(Vector3(50, -0.2, 53), Vector3(94, 0.02, 93), "concrete")

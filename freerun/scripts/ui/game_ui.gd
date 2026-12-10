@@ -38,6 +38,8 @@ var main_menu: Control
 var menu_back_btn: Control
 var pause_menu: Control
 var settings_panel: Control
+var athlete_panel: Control
+var _ath_box: VBoxContainer
 var library_panel: Control
 var tutorial_label: Label
 var theme_res: Theme
@@ -82,6 +84,7 @@ func setup(g: Node) -> void:
 	_build_replay()
 	_build_settings()
 	_build_library()
+	_build_athlete()
 	comp = CompUI.new()
 	comp.name = "Competitive"
 	add_child(comp)
@@ -424,6 +427,7 @@ func _build_pause() -> void:
 	box.add_child(_button("Reaparecer", func(): respawn_requested.emit()))
 	box.add_child(_button("Reiniciar", func(): restart_requested.emit()))
 	box.add_child(_button("Mapa", func(): open_map()))
+	box.add_child(_button("Atleta (nivel y atributos)", func(): open_athlete()))
 	box.add_child(_button("Movimientos", func(): open_library()))
 	box.add_child(_button("Tutorial de controles", func(): start_tutorial()))
 	box.add_child(_button("Práctica de gestos", func():
@@ -497,7 +501,7 @@ func open_travel() -> void:
 	travel_panel.visible = true
 	move_child(travel_panel, get_child_count() - 1)
 
-const VERSION := "2026.12.10-d"          # se sube en cada publicación (se ve en el menú de pausa)
+const VERSION := "2026.12.10-e"          # se sube en cada publicación (se ve en el menú de pausa)
 var map_screen: MapScreen
 
 ## Mapa del mundo a pantalla completa (pausa el juego mientras está abierto).
@@ -749,6 +753,82 @@ func _build_settings() -> void:
 	_check(right, "Tiempo más lento al girar tirabuzones", "twist_slowmo")
 	_check(right, "Cámara de despegue en los mortales", "takeoff_cam")
 	settings_panel.visible = false
+
+## ATLETA: nivel, experiencia y puntos para subir GIRO, FUERZA, AGILIDAD, CONCENTRACIÓN y SALUD.
+func _build_athlete() -> void:
+	var r := _centered_panel()
+	athlete_panel = r[0]
+	var box: VBoxContainer = r[1]
+	var head := HBoxContainer.new()
+	var title := _label("ATLETA", 34, ACCENT)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	head.add_child(_button("Volver", func(): athlete_panel.visible = false, 200.0))
+	box.add_child(head)
+	_ath_box = VBoxContainer.new()
+	_ath_box.add_theme_constant_override("separation", 8)
+	box.add_child(_ath_box)
+	athlete_panel.visible = false
+	SaveData.progress_changed.connect(func(): if athlete_panel.visible: _refresh_athlete())
+
+## Barra simple (fondo oscuro + relleno de color) que se ve igual en todos los temas
+func _bar(sz: Vector2, frac: float, col: Color) -> Control:
+	var bg := Panel.new()
+	bg.custom_minimum_size = sz
+	bg.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(1, 1, 1, 0.12)
+	sb.set_corner_radius_all(int(sz.y * 0.5))
+	bg.add_theme_stylebox_override("panel", sb)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if frac > 0.0:
+		var fill := Panel.new()
+		var fs := StyleBoxFlat.new()
+		fs.bg_color = col
+		fs.set_corner_radius_all(int(sz.y * 0.5))
+		fill.add_theme_stylebox_override("panel", fs)
+		fill.position = Vector2.ZERO
+		fill.size = Vector2(maxf(sz.x * clampf(frac, 0.0, 1.0), sz.y), sz.y)
+		fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bg.add_child(fill)
+	return bg
+
+func open_athlete() -> void:
+	_refresh_athlete()
+	athlete_panel.visible = true
+
+func _refresh_athlete() -> void:
+	for c in _ath_box.get_children():
+		c.queue_free()
+	var p: Dictionary = SaveData.progress
+	var lv := int(p.level)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 18)
+	top.add_child(_label("NIVEL %d" % lv, 30, Color(0.75, 0.6, 1.0)))
+	var frac := 1.0 if lv >= Progression.MAX_LEVEL else float(p.xp) / float(Progression.xp_needed(lv))
+	top.add_child(_bar(Vector2(420, 22), frac, Color(0.75, 0.6, 1.0)))
+	top.add_child(_label("MÁX" if lv >= Progression.MAX_LEVEL else "%d / %d XP" % [int(p.xp), Progression.xp_needed(lv)], 18, Color(1, 1, 1, 0.75)))
+	_ath_box.add_child(top)
+	var pts := int(p.points)
+	_ath_box.add_child(_label("Puntos para gastar: %d   ·   la experiencia se gana cobrando combos" % pts, 20, Color(1, 0.88, 0.3) if pts > 0 else Color(1, 1, 1, 0.6)))
+	for k in Progression.STATS:
+		var v := int(p.stats.get(k, 0))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 14)
+		var col := VBoxContainer.new()
+		col.custom_minimum_size.x = 470
+		col.add_child(_label(Progression.NAMES[k], 22))
+		col.add_child(_label(Progression.INFO[k], 15, Color(1, 1, 1, 0.6)))
+		row.add_child(col)
+		row.add_child(_bar(Vector2(300, 18), float(v) / Progression.MAX_STAT, ACCENT))
+		row.add_child(_label("%d / %d" % [v, Progression.MAX_STAT], 20))
+		var plus := _button("+", func():
+			if not SaveData.spend_point(k):
+				popup("Sin puntos: sube de nivel cobrando combos" if int(SaveData.progress.points) <= 0 else "Ya está al máximo", Color(1, 0.7, 0.4)), 70.0)
+		plus.disabled = pts <= 0 or v >= Progression.MAX_STAT
+		row.add_child(plus)
+		_ath_box.add_child(row)
+	_ath_box.add_child(_button("Repartir de nuevo (devuelve todos los puntos)", func(): SaveData.reset_stat_points(), 520.0))
 
 func open_settings() -> void:
 	settings_panel.visible = true
