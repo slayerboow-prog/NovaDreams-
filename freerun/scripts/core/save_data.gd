@@ -7,6 +7,9 @@ const PATH := "user://save.cfg"
 var records := {}       # clave -> valor (mejor puntuación, mejor tiempo...)
 var stats := {}         # clave -> contador (movimientos realizados, caídas...)
 var ghosts := {}        # clave de reto -> Array de muestras del mejor recorrido
+var progress := {}      # nivel, XP, puntos y atributos del atleta (ver Progression)
+
+signal progress_changed
 var _dirty := false
 
 func _ready() -> void:
@@ -15,6 +18,8 @@ func _ready() -> void:
 		records = cfg.get_value("data", "records", {})
 		stats = cfg.get_value("data", "stats", {})
 		ghosts = cfg.get_value("data", "ghosts", {})
+		progress = cfg.get_value("data", "progress", {})
+	_fix_progress()
 
 ## Guarda un récord si mejora. higher_is_better=false para tiempos.
 func submit_record(key: String, value: float, higher_is_better := true) -> bool:
@@ -29,6 +34,41 @@ func submit_record(key: String, value: float, higher_is_better := true) -> bool:
 func get_record(key: String, default_value = null):
 	return records.get(key, default_value)
 
+func _fix_progress() -> void:
+	var d := Progression.default_progress()
+	for k in d:
+		if not progress.has(k):
+			progress[k] = d[k]
+	for k in Progression.STATS:
+		if not progress.stats.has(k):
+			progress.stats[k] = 0
+
+## XP de un combo; devuelve los niveles subidos
+func add_xp(amount: int) -> int:
+	var ups := Progression.add_xp(progress, amount)
+	_dirty = true
+	if ups > 0:
+		save()
+	progress_changed.emit()
+	return ups
+
+func spend_point(stat: String) -> bool:
+	var ok := Progression.spend(progress, stat)
+	if ok:
+		save()
+		progress_changed.emit()
+	return ok
+
+func reset_stat_points() -> void:
+	Progression.reset_stats(progress)
+	save()
+	progress_changed.emit()
+
+## Solo pruebas: atleta de nivel 1 sin atributos (no se guarda)
+func reset_progress_for_tests() -> void:
+	progress = Progression.default_progress()
+	progress_changed.emit()
+
 func add_stat(key: String, amount := 1) -> void:
 	stats[key] = stats.get(key, 0) + amount
 	_dirty = true
@@ -38,6 +78,7 @@ func save() -> void:
 	cfg.set_value("data", "records", records)
 	cfg.set_value("data", "stats", stats)
 	cfg.set_value("data", "ghosts", ghosts)
+	cfg.set_value("data", "progress", progress)
 	cfg.save(PATH)
 	_dirty = false
 

@@ -15,6 +15,7 @@ var _script: Callable
 var _f := 0
 
 func _ready() -> void:
+	SaveData.reset_progress_for_tests()     # atleta de nivel 1 sin atributos: el comportamiento base
 	game = load("res://scenes/main.tscn").instantiate()
 	add_child(game)
 	await get_tree().process_frame
@@ -161,6 +162,7 @@ func _run_all() -> void:
 	await t_bar_release()
 	await t_rail_precision_land()
 	await t_rail_and_bar_side()
+	await t_progression()
 	await t_cinematic_camera()
 	await t_city_bar()
 	await t_stair_assist()
@@ -1259,7 +1261,8 @@ func t_camera() -> void:
 	var acc: Dictionary = game.router.take_camera()
 	check("Cámara: no pierde arrastres aunque la física dé varios pasos por fotograma", absf(acc.delta.x - 0.3) < 0.001, "acumulado %s (esperado 0.3)" % acc.delta)
 	cam.set_process(true)
-	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
+	# carrera larga hacia −Z por el pasillo libre del parque de barras (x −30), sin chocar con nada
+	await place(Vector3(-30.5, 0.1, 35), Vector3.FORWARD)
 	cam.snap()
 	var behind := cam.yaw
 	# El atleta corre siempre hacia el mismo punto del mundo (−Z), gire como gire la cámara.
@@ -6765,3 +6768,55 @@ func t_map_modes() -> void:
 		ms.mode == "explore" and poly.size() >= 4 and Geometry2D.is_point_in_polygon(b.pos, poly) and n.spot > 10, "")
 	ms.close()
 	await run(func(i, f): pass, 2)
+
+
+## Niveles y atributos: los combos dan XP, se sube de nivel, se gastan puntos y cada atributo cambia
+## el movimiento de verdad (y con todo a 0 el atleta es el de siempre).
+func t_progression() -> void:
+	var p := Progression.default_progress()
+	var base := Progression.tuned(p)
+	var ref := MoveTuning.new()
+	check("Atleta: con atributos a 0 se mueve igual que siempre",
+		base.sprint_speed == ref.sprint_speed and base.flip_rate_max == ref.flip_rate_max and base.jump_velocity == ref.jump_velocity
+		and base.hard_impact == ref.hard_impact and base.clean_angle == ref.clean_angle and base.bar_pump_mult == 1.0, "")
+	check("Atleta: un combo de 1.000 puntos da 40 XP (máx. %d)" % Progression.XP_PER_COMBO_MAX,
+		Progression.xp_for_points(1000) == 40 and Progression.xp_for_points(10000000) == Progression.XP_PER_COMBO_MAX, "")
+	var ups := Progression.add_xp(p, 300)
+	check("Atleta: 300 XP = nivel 2 y 1 punto", ups == 1 and int(p.level) == 2 and int(p.points) == 1 and int(p.xp) == 0, str(p))
+	Progression.add_xp(p, Progression.xp_needed(2) + Progression.xp_needed(3) + 10)
+	check("Atleta: sube varios niveles de golpe y guarda la XP que sobra", int(p.level) == 4 and int(p.points) == 3 and int(p.xp) == 10, str(p))
+	var ok1 := Progression.spend(p, "giro")
+	var ok2 := Progression.spend(p, "fuerza")
+	var ok3 := Progression.spend(p, "salud")
+	var ok4 := Progression.spend(p, "agilidad")
+	check("Atleta: gasta un punto por atributo y no más de los que tiene", ok1 and ok2 and ok3 and not ok4 and int(p.points) == 0, str(p))
+	p.stats.giro = Progression.MAX_STAT
+	p.points = 1
+	check("Atleta: un atributo no pasa del máximo (%d)" % Progression.MAX_STAT, not Progression.spend(p, "giro"), "")
+	Progression.reset_stats(p)
+	check("Atleta: repartir de nuevo devuelve todos los puntos", int(p.points) == 1 + Progression.MAX_STAT + 2 and int(p.stats.giro) == 0, str(p))
+	var mx := Progression.default_progress()
+	for k in Progression.STATS:
+		mx.stats[k] = Progression.MAX_STAT
+	var full := Progression.tuned(mx)
+	check("Atleta: GIRO al máximo gira un 35 %% más rápido (%.1f → %.1f rad/s)" % [ref.flip_rate_max, full.flip_rate_max], absf(full.flip_rate_max / ref.flip_rate_max - 1.35) < 0.01, "")
+	check("Atleta: FUERZA sube el salto y el impulso en la barra", full.jump_velocity > ref.jump_velocity * 1.1 and full.bar_pump_mult > 1.5 and full.climb_up_time < ref.climb_up_time, "")
+	check("Atleta: AGILIDAD sube el sprint un 15 %", absf(full.sprint_speed / ref.sprint_speed - 1.15) < 0.01 and full.air_accel > ref.air_accel, "")
+	check("Atleta: CONCENTRACIÓN da más margen de recepción", full.clean_angle > ref.clean_angle * 1.4 and full.roll_window > ref.roll_window, "")
+	check("Atleta: SALUD aguanta caídas más fuertes y se recupera antes", full.hard_impact > ref.hard_impact * 1.3 and full.crash_time < ref.crash_time, "")
+	# En el juego: al cambiar los atributos, el jugador usa los valores nuevos al momento (y vuelve)
+	SaveData.progress = mx
+	SaveData.progress_changed.emit()
+	var fast := player.t.sprint_speed
+	SaveData.reset_progress_for_tests()
+	check("Atleta: en el juego el jugador recibe los atributos al momento (sprint %.2f → %.2f)" % [fast, player.t.sprint_speed],
+		absf(fast - ref.sprint_speed * 1.15) < 0.01 and player.t.sprint_speed == ref.sprint_speed, "")
+	# El panel del menú se abre y muestra las 5 filas
+	game.ui.open_athlete()
+	await get_tree().process_frame
+	var rows := 0
+	for c in game.ui._ath_box.get_children():
+		if c is HBoxContainer and c.get_child_count() >= 4:
+			rows += 1
+	check("Atleta: el panel muestra nivel, XP y los 5 atributos", game.ui.athlete_panel.visible and rows == 5, "filas %d" % rows)
+	game.ui.athlete_panel.visible = false

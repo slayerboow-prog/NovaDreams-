@@ -3240,9 +3240,9 @@ func _bar_swing(dt: float) -> bool:
 		# Impulso como un gimnasta: empuja mientras el cuerpo va hacia el lado pedido (cada vaivén
 		# crece); quieto, el primer empujón ya lo pone en marcha hacia ese lado
 		if absf(om) < 0.25 or signf(om) == signf(m):
-			alpha += BAR_PUMP * m
+			alpha += BAR_PUMP * t.bar_pump_mult * m
 		else:
-			alpha += BAR_PUMP * 0.35 * m
+			alpha += BAR_PUMP * t.bar_pump_mult * 0.35 * m
 	else:
 		alpha -= 0.6 * om                               # sin joystick se va calmando
 	om += alpha * dt
