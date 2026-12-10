@@ -389,6 +389,8 @@ func _process(dt: float) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_F:
 		toggle_focus()
+	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_C and game.ui and not game.paused:
+		game.ui.open_athlete()          # C: ventana de atributos (se cierra con C, Esc o la X)
 
 func _snd(name: String, vol := 1.0, pitch := 1.0) -> void:
 	var fb := game.get_node_or_null("Feedback")

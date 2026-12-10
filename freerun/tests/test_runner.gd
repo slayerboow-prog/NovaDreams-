@@ -6835,13 +6835,49 @@ func t_progression() -> void:
 	SaveData.reset_progress_for_tests()
 	check("Atleta: en el juego el jugador recibe los atributos al momento (mortal %.2f → %.2f)" % [quick, player.t.flip_rate_max],
 		absf(quick - ref.flip_rate_max * 1.35) < 0.01 and player.t.flip_rate_max == ref.flip_rate_max, "")
-	# El panel del menú se abre con sus 4 pestañas
-	for tab in ["stats", "skills", "daily", "records"]:
-		game.ui.open_athlete(tab)
+	# La ventana de atributos: se abre en plena partida sin pausar el menú, los + suben de verdad y al
+	# cerrar todo sigue igual
+	var w: AttributesWindow = game.ui.athlete_panel
+	SaveData.progress = Progression.default_progress()
+	SaveData.progress.points = 3
+	SaveData.progress_changed.emit()
+	await place(Vector3(-30.5, 0.1, 35), Vector3.FORWARD)
+	var pos0 := player.global_position
+	game.ui.open_athlete()
+	await get_tree().process_frame
+	check("Atleta: la ventana se abre en la partida, la congela y no abre el menú de pausa",
+		w.visible and game.paused and get_tree().paused and not game.ui.pause_menu.visible, "")
+	var rows := w._list.get_children().filter(func(c): return String(c.name).begins_with("Row_"))
+	check("Atleta: lista con los 9 atributos (Voltereta y Tirabuzón por separado)", rows.size() == 9 and w._list.has_node("Row_giro_volteta") and w._list.has_node("Row_giro_tirabuzon"), "filas %d" % rows.size())
+	var plus: Button = w._list.get_node("Row_fuerza").find_child("Plus_fuerza", true, false)
+	plus.pressed.emit()
+	await get_tree().process_frame
+	check("Atleta: el + de FUERZA sube el atributo y gasta 1 punto (fuerza %d, puntos %d)" % [int(SaveData.progress.stats.fuerza), int(SaveData.progress.points)],
+		int(SaveData.progress.stats.fuerza) == 1 and int(SaveData.progress.points) == 2 and w.selected == "fuerza", "")
+	var row: Button = w._list.get_node("Row_giro_tirabuzon")
+	row.pressed.emit()
+	await get_tree().process_frame
+	var up: Button = w._detail.find_child("Upgrade", true, false)
+	up.pressed.emit()
+	await get_tree().process_frame
+	check("Atleta: seleccionar TIRABUZÓN muestra su ficha y MEJORAR lo sube", w.selected == "giro_tirabuzon" and int(SaveData.progress.stats.giro_tirabuzon) == 1 and int(SaveData.progress.points) == 1, "")
+	(w._detail.find_child("Reset", true, false) as Button).pressed.emit()
+	await get_tree().process_frame
+	check("Atleta: repartir de nuevo devuelve los puntos", int(SaveData.progress.points) == 3 and int(SaveData.progress.stats.fuerza) == 0, "")
+	for tb in ["skills", "records"]:
+		w._set_tab(tb)
 		await get_tree().process_frame
-		check("Atleta: la pestaña «%s» del panel se abre con contenido" % tab, game.ui.athlete_panel.visible and game.ui._ath_box.get_child_count() > 2, "hijos %d" % game.ui._ath_box.get_child_count())
-	game.ui.athlete_panel.visible = false
+		check("Atleta: la pestaña «%s» tiene contenido" % tb, w._list.get_child_count() > 5 and w._detail.get_child_count() > 2, "")
+	w.close()
+	await get_tree().process_frame
+	check("Atleta: al cerrar la partida sigue donde estaba", not w.visible and not game.paused and not get_tree().paused and player.global_position.distance_to(pos0) < 0.05, "")
+	# Desde el menú de pausa: al cerrar vuelve a la pausa
+	game.set_paused(true)
+	game.ui.open_athlete()
+	w.close()
+	check("Atleta: abierta desde la pausa, al cerrar sigue en pausa", game.paused and game.ui.pause_menu.visible, "")
 	game.set_paused(false)
+	SaveData.reset_progress_for_tests()
 
 func t_rpg() -> void:
 	var rpg: RpgSystem = game.rpg

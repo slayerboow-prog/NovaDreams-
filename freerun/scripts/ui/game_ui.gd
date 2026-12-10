@@ -40,7 +40,6 @@ var menu_back_btn: Control
 var pause_menu: Control
 var settings_panel: Control
 var athlete_panel: Control
-var _ath_box: VBoxContainer
 var library_panel: Control
 var tutorial_label: Label
 var theme_res: Theme
@@ -547,6 +546,8 @@ func _on_quick_action(id: String) -> void:
 		"missions":
 			game.set_paused(true)
 			open_athlete("daily")
+		"athlete":
+			open_athlete()
 		"focus":
 			if game.rpg:
 				game.rpg.toggle_focus()
@@ -765,178 +766,15 @@ func _build_settings() -> void:
 	_check(right, "Cámara de despegue en los mortales", "takeoff_cam")
 	settings_panel.visible = false
 
-## ATLETA (RPG): pestañas ATRIBUTOS · HABILIDADES · DESAFÍOS · RÉCORDS.
-var _ath_tab := "stats"
-var _ath_tabs: HBoxContainer
-var _ath_scroll: ScrollContainer
+## ATLETA (RPG): ventana de atributos/habilidades/récords que se abre durante la partida
 func _build_athlete() -> void:
-	var r := _centered_panel()
-	athlete_panel = r[0]
-	var box: VBoxContainer = r[1]
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 10)
-	var title := _label("ATLETA", 32, ACCENT)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(title)
-	head.add_child(_button("Volver", func(): athlete_panel.visible = false, 170.0))
-	box.add_child(head)
-	_ath_tabs = HBoxContainer.new()
-	_ath_tabs.add_theme_constant_override("separation", 8)
-	for t in [["stats", "ATRIBUTOS"], ["skills", "HABILIDADES"], ["daily", "DESAFÍOS"], ["records", "RÉCORDS"]]:
-		var b := _button(t[1], func(): _ath_tab = t[0]; _refresh_athlete(), 230.0)
-		b.set_meta("tab", t[0])
-		_ath_tabs.add_child(b)
-	box.add_child(_ath_tabs)
-	_ath_scroll = ScrollContainer.new()
-	_ath_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_ath_scroll.custom_minimum_size = Vector2(1120, 430)
-	box.add_child(_ath_scroll)
-	_ath_box = VBoxContainer.new()
-	_ath_box.add_theme_constant_override("separation", 6)
-	_ath_box.custom_minimum_size.x = 1100
-	_ath_scroll.add_child(_ath_box)
-	athlete_panel.visible = false
-	SaveData.progress_changed.connect(func(): if athlete_panel.visible: _refresh_athlete())
-
-## Barra simple (fondo oscuro + relleno de color) que se ve igual en todos los temas
-func _bar(sz: Vector2, frac: float, col: Color) -> Control:
-	var bg := Panel.new()
-	bg.custom_minimum_size = sz
-	bg.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(1, 1, 1, 0.12)
-	sb.set_corner_radius_all(int(sz.y * 0.5))
-	bg.add_theme_stylebox_override("panel", sb)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if frac > 0.0:
-		var fill := Panel.new()
-		var fs := StyleBoxFlat.new()
-		fs.bg_color = col
-		fs.set_corner_radius_all(int(sz.y * 0.5))
-		fill.add_theme_stylebox_override("panel", fs)
-		fill.position = Vector2.ZERO
-		fill.size = Vector2(maxf(sz.x * clampf(frac, 0.0, 1.0), sz.y), sz.y)
-		fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bg.add_child(fill)
-	return bg
+	var w := AttributesWindow.new()
+	add_child(w)
+	w.setup(game, theme_res)
+	athlete_panel = w
 
 func open_athlete(tab := "") -> void:
-	if tab != "":
-		_ath_tab = tab
-	# El alto de la lista se ajusta a la pantalla (el botón de volver siempre a la vista)
-	_ath_scroll.custom_minimum_size.y = clampf(get_viewport().get_visible_rect().size.y - 300.0, 220.0, 460.0)
-	_refresh_athlete()
-	athlete_panel.visible = true
-
-func _refresh_athlete() -> void:
-	for c in _ath_box.get_children():
-		c.queue_free()
-	for b in _ath_tabs.get_children():
-		b.modulate = Color(1, 1, 1) if b.get_meta("tab") == _ath_tab else Color(1, 1, 1, 0.5)
-	var p: Dictionary = SaveData.progress
-	var lv := int(p.level)
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 16)
-	top.add_child(_label("NIVEL %d" % lv, 28, Color(0.75, 0.6, 1.0)))
-	var frac := 1.0 if lv >= Progression.MAX_LEVEL else float(p.xp) / float(Progression.xp_needed(lv))
-	top.add_child(_bar(Vector2(380, 20), frac, Color(0.75, 0.6, 1.0)))
-	top.add_child(_label("MÁX" if lv >= Progression.MAX_LEVEL else "%d / %d XP" % [int(p.xp), Progression.xp_needed(lv)], 17, Color(1, 1, 1, 0.75)))
-	_ath_box.add_child(top)
-	match _ath_tab:
-		"stats":
-			_ath_stats(p)
-		"skills":
-			_ath_skills(p)
-		"daily":
-			_ath_daily(p)
-		_:
-			_ath_records(p)
-
-func _ath_stats(p: Dictionary) -> void:
-	var pts := int(p.points)
-	_ath_box.add_child(_label("Puntos: %d   ·   cada nivel da %d   ·   subir cuesta más cuanto más alto (1, 1, 1, 1, 2, 2...)" % [pts, Progression.POINTS_PER_LEVEL], 18, Color(1, 0.88, 0.3) if pts > 0 else Color(1, 1, 1, 0.6)))
-	for k in Progression.STATS:
-		var v := int(p.stats.get(k, 0))
-		var mx := Progression.stat_max(k)
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
-		var col := VBoxContainer.new()
-		col.custom_minimum_size.x = 520
-		col.add_child(_label(Progression.stat_name(k), 19))
-		col.add_child(_label(Progression.stat_info(k), 14, Color(1, 1, 1, 0.6)))
-		row.add_child(col)
-		row.add_child(_bar(Vector2(260, 16), float(v) / mx, ACCENT))
-		row.add_child(_label("%d / %d" % [v, mx], 18))
-		var plus := _button("+%d" % Progression.cost(v) if v < mx else "MÁX", func():
-			if not SaveData.spend_point(k):
-				popup("Te faltan puntos: sube de nivel" if v < mx else "Ya está al máximo", Color(1, 0.7, 0.4)), 86.0)
-		plus.disabled = not Progression.can_raise(p, k)
-		row.add_child(plus)
-		_ath_box.add_child(row)
-	_ath_box.add_child(_button("Repartir de nuevo (devuelve todos los puntos)", func(): SaveData.reset_stat_points(), 520.0))
-
-func _ath_skills(p: Dictionary) -> void:
-	if not Settings.rpg_skill_locks:
-		_ath_box.add_child(_label("Desbloqueos desactivados en Ajustes: tienes todos los movimientos", 17, Color(1, 0.8, 0.4)))
-	var branch := ""
-	for id in Skills.ORDER:
-		var d: Array = Skills.TREE[id]
-		if String(d[1]) != branch:
-			branch = String(d[1])
-			_ath_box.add_child(_label(branch.to_upper(), 20, ACCENT))
-		var ok := Skills.unlocked(p, id)
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
-		var icon := _label("✓" if ok else "✗", 20, Color(0.45, 1, 0.6) if ok else Color(1, 1, 1, 0.45))
-		icon.custom_minimum_size.x = 34
-		row.add_child(icon)
-		var nm := _label(String(d[0]), 18, Color.WHITE if ok else Color(1, 1, 1, 0.6))
-		nm.custom_minimum_size.x = 330
-		row.add_child(nm)
-		row.add_child(_label(String(d[5]) if ok else Skills.missing(p, id), 15, Color(1, 1, 1, 0.65) if ok else Color(1, 0.75, 0.45)))
-		_ath_box.add_child(row)
-
-func _ath_daily(p: Dictionary) -> void:
-	_ath_box.add_child(_label("DESAFÍOS DE HOY (%s) · se renuevan cada día" % Challenges.today(), 19, ACCENT))
-	for c in Challenges.ensure(p):
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
-		var nm := _label(("✓  " if c.done else "") + Challenges.text(c), 18, Color(0.45, 1, 0.6) if c.done else Color.WHITE)
-		nm.custom_minimum_size.x = 560
-		row.add_child(nm)
-		row.add_child(_bar(Vector2(240, 16), float(c.n) / maxf(float(c.target), 1.0), Color(1, 0.8, 0.3)))
-		row.add_child(_label("%d / %d   ·   +%d XP" % [int(c.n), int(c.target), int(c.xp)], 16, Color(1, 1, 1, 0.75)))
-		_ath_box.add_child(row)
-	_ath_box.add_child(_label("Más experiencia: trucos, combos, recepciones perfectas, recorridos, zonas nuevas y coleccionables (fragmentos azules 10 XP, cristales dorados 50, núcleos morados 150)", 14, Color(1, 1, 1, 0.6)))
-
-func _ath_records(p: Dictionary) -> void:
-	var st: Dictionary = SaveData.stats
-	var col: Node = game.rpg.collectibles if game and game.rpg else null
-	var lines := [
-		["Puntuación guardada (total)", str(int(SaveData.get_record("saved_score", 0)))],
-		["Mejor combo (modo libre)", str(int(SaveData.get_record("freerun_best_combo", 0)))],
-		["Experiencia total", str(int(p.get("total_xp", 0)))],
-		["Mayor caída superada", "%.1f m" % float(SaveData.get_record("max_drop", 0.0))],
-		["Más tiempo en el aire", "%.2f s" % float(SaveData.get_record("max_air", 0.0))],
-		["Movimientos hechos", str(int(st.get("moves_total", 0)))],
-		["Mortales", str(int(st.get("flips_total", 0)))],
-		["Recepciones perfectas", str(int(st.get("perfect_landings", 0)))],
-		["Recorridos terminados", str(int(st.get("courses_done", 0)))],
-		["Zonas descubiertas", str(int(st.get("discovered", 0)))],
-		["Desafíos diarios completados", str(int(st.get("daily_done", 0)))],
-		["Game over", str(int(st.get("game_overs", 0)))],
-	]
-	if col:
-		lines.append(["Coleccionables", "%d / %d  (azules %d/%d · dorados %d/%d · morados %d/%d)" % [col.taken_count(), col.total(),
-			col.taken_count("fragment"), col.total("fragment"), col.taken_count("crystal"), col.total("crystal"), col.taken_count("core"), col.total("core")]])
-	for l in lines:
-		var row := HBoxContainer.new()
-		var a := _label(l[0], 18, Color(1, 1, 1, 0.75))
-		a.custom_minimum_size.x = 460
-		row.add_child(a)
-		row.add_child(_label(l[1], 18))
-		_ath_box.add_child(row)
-	_ath_box.add_child(_label("Clasificaciones online: todavía no (el servidor online solo gestiona las partidas competitivas).", 14, Color(1, 1, 1, 0.5)))
+	(athlete_panel as AttributesWindow).open(tab)
 
 func open_settings() -> void:
 	settings_panel.visible = true

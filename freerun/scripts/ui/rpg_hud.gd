@@ -37,6 +37,8 @@ func _process(dt: float) -> void:
 func _draw() -> void:
 	if rpg == null or not is_visible_in_tree() or rpg.game.in_menu:
 		return
+	if rpg.game.ui and rpg.game.ui.athlete_panel and rpg.game.ui.athlete_panel.visible:
+		return
 	var s := _scale()
 	var font := get_theme_default_font()
 	var o := Vector2(100.0, 92.0) * s
