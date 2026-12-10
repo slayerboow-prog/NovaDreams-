@@ -5,13 +5,13 @@ class_name Skills
 ##
 ## id -> [nombre, rama, nivel, {atributo: mínimo}, requisito previo ("" = ninguno), descripción]
 const TREE := {
-	"front_flip":   ["Mortal delantero", "Volteta", 1, {}, "", "Mortal adelante agrupado"],
-	"back_flip":    ["Mortal trasero", "Volteta", 1, {}, "", "Mortal atrás (backflip)"],
-	"double_flip":  ["Doble mortal", "Volteta", 3, {"giro_volteta": 2}, "back_flip", "Dos vueltas en el aire"],
-	"triple_flip":  ["Triple mortal", "Volteta", 12, {"giro_volteta": 5}, "double_flip", "Tres vueltas en el aire"],
-	"quad_flip":    ["Cuádruple mortal", "Volteta", 25, {"giro_volteta": 9}, "triple_flip", "Cuatro vueltas: élite mundial"],
+	"front_flip":   ["Mortal delantero", "Voltereta", 1, {}, "", "Mortal adelante agrupado"],
+	"back_flip":    ["Mortal trasero", "Voltereta", 1, {}, "", "Mortal atrás (backflip)"],
+	"double_flip":  ["Doble mortal", "Voltereta", 3, {"giro_volteta": 2}, "back_flip", "Dos vueltas en el aire"],
+	"triple_flip":  ["Triple mortal", "Voltereta", 12, {"giro_volteta": 5}, "double_flip", "Tres vueltas en el aire"],
+	"quad_flip":    ["Cuádruple mortal", "Voltereta", 25, {"giro_volteta": 9}, "triple_flip", "Cuatro vueltas: élite mundial"],
 	"twist":        ["Tirabuzón", "Tirabuzón", 1, {}, "", "Giros sobre el eje del cuerpo (360, 540...)"],
-	"flip_twist":   ["Volteta + tirabuzón", "Tirabuzón", 5, {"giro_tirabuzon": 2}, "twist", "Cork, Full, mortal con giro"],
+	"flip_twist":   ["Voltereta + tirabuzón", "Tirabuzón", 5, {"giro_tirabuzon": 2}, "twist", "Cork, Full, mortal con giro"],
 	"kong":         ["Kong / Monkey Vault", "Parkour", 1, {}, "", "Paso de cajas con las dos manos"],
 	"double_kong":  ["Kong avanzado (doble)", "Parkour", 4, {"fuerza": 2}, "kong", "Dos apoyos de manos en cajas largas"],
 	"cat_leap":     ["Cat Leap", "Parkour", 1, {}, "", "Saltar a un borde y quedar colgado"],

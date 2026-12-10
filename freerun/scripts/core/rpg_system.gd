@@ -102,6 +102,8 @@ func full_restore() -> void:
 # ------------------------------------------------------------------ atributos -> jugador
 
 func _on_progress_changed() -> void:
+	if collectibles and collectibles.ready_:
+		collectibles.resync()
 	health = minf(health, max_health())
 	focus = minf(focus, max_focus())
 	stamina = minf(stamina, max_stamina())

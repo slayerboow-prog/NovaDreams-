@@ -163,6 +163,7 @@ func _run_all() -> void:
 	await t_rail_precision_land()
 	await t_rail_and_bar_side()
 	await t_progression()
+	await t_rpg()
 	await t_cinematic_camera()
 	await t_city_bar()
 	await t_stair_assist()
@@ -6777,46 +6778,196 @@ func t_progression() -> void:
 	var base := Progression.tuned(p)
 	var ref := MoveTuning.new()
 	check("Atleta: con atributos a 0 se mueve igual que siempre",
-		base.sprint_speed == ref.sprint_speed and base.flip_rate_max == ref.flip_rate_max and base.jump_velocity == ref.jump_velocity
-		and base.hard_impact == ref.hard_impact and base.clean_angle == ref.clean_angle and base.bar_pump_mult == 1.0, "")
-	check("Atleta: un combo de 1.000 puntos da 40 XP (máx. %d)" % Progression.XP_PER_COMBO_MAX,
-		Progression.xp_for_points(1000) == 40 and Progression.xp_for_points(10000000) == Progression.XP_PER_COMBO_MAX, "")
-	var ups := Progression.add_xp(p, 300)
-	check("Atleta: 300 XP = nivel 2 y 1 punto", ups == 1 and int(p.level) == 2 and int(p.points) == 1 and int(p.xp) == 0, str(p))
+		base.sprint_speed == ref.sprint_speed and base.flip_rate_max == ref.flip_rate_max and base.twist_rate_max == ref.twist_rate_max
+		and base.jump_velocity == ref.jump_velocity and base.hard_impact == ref.hard_impact and base.clean_angle == ref.clean_angle
+		and base.bar_pump_mult == 1.0 and base.balance_skill == 0.0, "")
+	check("Atleta: curva de XP progresiva (nivel 1 → 2: %d XP; 10 → 11: %d XP)" % [Progression.xp_needed(1), Progression.xp_needed(10)],
+		Progression.xp_needed(1) == 300 and Progression.xp_needed(10) > Progression.xp_needed(5) * 2.0 * 0.9 and Progression.xp_needed(2) > 300, "")
+	var ups := Progression.add_xp(p, Progression.xp_needed(1))
+	check("Atleta: subir de nivel da %d puntos" % Progression.POINTS_PER_LEVEL, ups == 1 and int(p.level) == 2 and int(p.points) == Progression.POINTS_PER_LEVEL and int(p.xp) == 0, str(p))
 	Progression.add_xp(p, Progression.xp_needed(2) + Progression.xp_needed(3) + 10)
-	check("Atleta: sube varios niveles de golpe y guarda la XP que sobra", int(p.level) == 4 and int(p.points) == 3 and int(p.xp) == 10, str(p))
-	var ok1 := Progression.spend(p, "giro")
-	var ok2 := Progression.spend(p, "fuerza")
-	var ok3 := Progression.spend(p, "salud")
-	var ok4 := Progression.spend(p, "agilidad")
-	check("Atleta: gasta un punto por atributo y no más de los que tiene", ok1 and ok2 and ok3 and not ok4 and int(p.points) == 0, str(p))
-	p.stats.giro = Progression.MAX_STAT
-	p.points = 1
-	check("Atleta: un atributo no pasa del máximo (%d)" % Progression.MAX_STAT, not Progression.spend(p, "giro"), "")
+	check("Atleta: sube varios niveles de golpe y guarda la XP que sobra", int(p.level) == 4 and int(p.points) == 6 and int(p.xp) == 10, str(p))
+	# Coste creciente: 1 punto hasta el nivel 4 del atributo, 2 hasta el 8, 3 después
+	check("Atleta: el coste de mejora sube con el atributo (1, 2, 3)", Progression.cost(0) == 1 and Progression.cost(4) == 2 and Progression.cost(8) == 3, "")
+	var n := 0
+	while Progression.spend(p, "fuerza"):
+		n += 1
+	check("Atleta: con 6 puntos FUERZA llega a 5 (1+1+1+1+2) y no pasa de ahí", n == 5 and int(p.stats.fuerza) == 5 and int(p.points) == 0, str(p.stats))
+	p.points = 100
+	while Progression.spend(p, "fuerza"):
+		pass
+	check("Atleta: un atributo no pasa del máximo (%d)" % Progression.stat_max("fuerza"), int(p.stats.fuerza) == Progression.stat_max("fuerza"), "")
+	var spent_total := 0
+	for v in Progression.stat_max("fuerza"):
+		spent_total += Progression.cost(v)
+	var pts_before := int(p.points)
 	Progression.reset_stats(p)
-	check("Atleta: repartir de nuevo devuelve todos los puntos", int(p.points) == 1 + Progression.MAX_STAT + 2 and int(p.stats.giro) == 0, str(p))
+	check("Atleta: repartir de nuevo devuelve todo lo gastado", int(p.points) == pts_before + spent_total and int(p.stats.fuerza) == 0, str(p))
+	# Partida antigua (v1, 5 atributos): se convierte sin perder el nivel
+	var old := {"level": 5, "xp": 40, "points": 0, "stats": {"giro": 3, "agilidad": 1}}
+	var mg := Progression.migrate(old)
+	check("Atleta: una partida antigua conserva el nivel y recibe sus puntos para repartir",
+		int(mg.level) == 5 and int(mg.points) == 4 * Progression.POINTS_PER_LEVEL and not mg.stats.has("giro") and mg.stats.has("giro_volteta") and int(mg.v) == Progression.VERSION, str(mg))
 	var mx := Progression.default_progress()
 	for k in Progression.STATS:
-		mx.stats[k] = Progression.MAX_STAT
+		mx.stats[k] = Progression.stat_max(k)
 	var full := Progression.tuned(mx)
-	check("Atleta: GIRO al máximo gira un 35 %% más rápido (%.1f → %.1f rad/s)" % [ref.flip_rate_max, full.flip_rate_max], absf(full.flip_rate_max / ref.flip_rate_max - 1.35) < 0.01, "")
-	check("Atleta: FUERZA sube el salto y el impulso en la barra", full.jump_velocity > ref.jump_velocity * 1.1 and full.bar_pump_mult > 1.5 and full.climb_up_time < ref.climb_up_time, "")
-	check("Atleta: AGILIDAD sube el sprint un 15 %", absf(full.sprint_speed / ref.sprint_speed - 1.15) < 0.01 and full.air_accel > ref.air_accel, "")
-	check("Atleta: CONCENTRACIÓN da más margen de recepción", full.clean_angle > ref.clean_angle * 1.4 and full.roll_window > ref.roll_window, "")
-	check("Atleta: SALUD aguanta caídas más fuertes y se recupera antes", full.hard_impact > ref.hard_impact * 1.3 and full.crash_time < ref.crash_time, "")
+	check("Atleta: GIRO VOLTERETA al máximo: mortales un 35 %% más rápidos (%.1f → %.1f rad/s)" % [ref.flip_rate_max, full.flip_rate_max],
+		absf(full.flip_rate_max / ref.flip_rate_max - 1.35) < 0.01 and full.twist_rate_max != ref.twist_rate_max, "")
+	var only_v := Progression.default_progress()
+	only_v.stats.giro_volteta = 10
+	var tv := Progression.tuned(only_v)
+	check("Atleta: VOLTERETA y TIRABUZÓN son independientes", tv.flip_rate_max > ref.flip_rate_max and tv.twist_rate_max == ref.twist_rate_max, "")
+	check("Atleta: GIRO TIRABUZÓN al máximo: tirabuzones un 35 % más rápidos", absf(full.twist_rate_max / ref.twist_rate_max - 1.35) < 0.01, "")
+	check("Atleta: FUERZA sube el salto, la distancia y el impulso en la barra sin exagerar (+12 %)",
+		absf(full.jump_velocity / ref.jump_velocity - 1.12) < 0.01 and full.jump_speed_bonus > ref.jump_speed_bonus * 1.3 and full.bar_pump_mult > 1.5 and full.climb_up_time < ref.climb_up_time, "")
+	check("Atleta: ATERRIZAJE y CONCENTRACIÓN dan más margen de recepción", full.clean_angle > ref.clean_angle * 1.4 and full.roll_window > ref.roll_window and full.hard_impact > ref.hard_impact * 1.25, "")
+	check("Atleta: SALUD, CONCENTRACIÓN y RESISTENCIA amplían sus barras (vida %d, conc. %d, resist. %d)" % [Progression.max_health(mx), Progression.max_focus(mx), Progression.max_stamina(mx)],
+		Progression.max_health(mx) > 200 and Progression.max_focus(mx) >= 200 and Progression.max_stamina(mx) >= 200, "")
+	check("Atleta: TÉCNICA sube los puntos de combo y ATERRIZAJE reduce el daño", Progression.combo_mult(mx) > 1.2 and Progression.damage_mult(mx) < 0.6, "")
+	check("Atleta: EQUILIBRIO llega al controlador (vallas)", full.balance_skill == 1.0, "")
+	var inj := Progression.tuned(Progression.default_progress(), 1.0)
+	check("Atleta: una lesión baja temporalmente la carrera y el salto", inj.sprint_speed < ref.sprint_speed and inj.jump_velocity < ref.jump_velocity, "")
 	# En el juego: al cambiar los atributos, el jugador usa los valores nuevos al momento (y vuelve)
 	SaveData.progress = mx
 	SaveData.progress_changed.emit()
-	var fast := player.t.sprint_speed
+	var quick := player.t.flip_rate_max
 	SaveData.reset_progress_for_tests()
-	check("Atleta: en el juego el jugador recibe los atributos al momento (sprint %.2f → %.2f)" % [fast, player.t.sprint_speed],
-		absf(fast - ref.sprint_speed * 1.15) < 0.01 and player.t.sprint_speed == ref.sprint_speed, "")
-	# El panel del menú se abre y muestra las 5 filas
-	game.ui.open_athlete()
-	await get_tree().process_frame
-	var rows := 0
-	for c in game.ui._ath_box.get_children():
-		if c is HBoxContainer and c.get_child_count() >= 4:
-			rows += 1
-	check("Atleta: el panel muestra nivel, XP y los 5 atributos", game.ui.athlete_panel.visible and rows == 5, "filas %d" % rows)
+	check("Atleta: en el juego el jugador recibe los atributos al momento (mortal %.2f → %.2f)" % [quick, player.t.flip_rate_max],
+		absf(quick - ref.flip_rate_max * 1.35) < 0.01 and player.t.flip_rate_max == ref.flip_rate_max, "")
+	# El panel del menú se abre con sus 4 pestañas
+	for tab in ["stats", "skills", "daily", "records"]:
+		game.ui.open_athlete(tab)
+		await get_tree().process_frame
+		check("Atleta: la pestaña «%s» del panel se abre con contenido" % tab, game.ui.athlete_panel.visible and game.ui._ath_box.get_child_count() > 2, "hijos %d" % game.ui._ath_box.get_child_count())
 	game.ui.athlete_panel.visible = false
+	game.set_paused(false)
+
+func t_rpg() -> void:
+	var rpg: RpgSystem = game.rpg
+	SaveData.reset_progress_for_tests()
+	Settings.rpg_survival = true
+	await place(Vector3(-30.5, 0.1, 50), Vector3(0, 0, -1))
+	rpg.full_restore()
+	# --- Daño por caídas
+	var small := rpg.landing_damage({"impact": 5.0, "quality": "clean"})
+	var mid := rpg.landing_damage({"impact": 10.0, "quality": "clean"})
+	var big := rpg.landing_damage({"impact": 16.0, "quality": "clean", "hard": true})
+	var rolled := rpg.landing_damage({"impact": 16.0, "quality": "clean", "hard": true, "rolled": true})
+	var crash := rpg.landing_damage({"impact": 7.0, "quality": "crash"})
+	check("RPG: caída pequeña sin daño, media poco, grave mucho (%.0f / %.0f / %.0f)" % [small, mid, big], small == 0.0 and mid > 5.0 and mid < 40.0 and big > 80.0, "")
+	check("RPG: rodar reduce el daño (%.0f → %.0f) y caer mal siempre duele (%.0f)" % [big, rolled, crash], rolled < big * 0.5 and crash >= 15.0, "")
+	# Caída real desde 9 m sin rodar: hace daño
+	rpg.full_restore()
+	var h0 := rpg.health
+	await place(Vector3(-30.5, 9.0, 50), Vector3(0, 0, -1))
+	await run(func(_i, _f): pass, 120, func(): return player.state == S().GROUND)
+	await frames(5)
+	check("RPG: caer de 9 m quita vida en el juego (%.0f → %.0f)" % [h0, rpg.health], rpg.health < h0 - 10.0, "")
+	# --- Lesión con un golpe fuerte
+	rpg.full_restore()
+	rpg.injury = 0.0
+	rpg.damage(45.0, "test")
+	check("RPG: un golpe fuerte (45) lesiona y baja la carrera (%.2f)" % rpg.injury, rpg.injury > 0.3 and player.t.sprint_speed < MoveTuning.new().sprint_speed, "")
+	rpg.injury = 0.0
+	rpg._apply_tuning()
+	# --- Puntuación en riesgo, consolidación y game over
+	rpg.full_restore()
+	var saved0 := rpg.saved_score()
+	game.combo.bank()
+	rpg.banked_base = game.combo.total_score
+	game.combo.total_score += 5000
+	check("RPG: los puntos nuevos están EN RIESGO (%d)" % rpg.temp_score(), rpg.temp_score() >= 5000, "")
+	rpg.consolidate("Prueba")
+	check("RPG: al consolidar pasan a GUARDADOS (+%d)" % (rpg.saved_score() - saved0), rpg.saved_score() - saved0 >= 5000 and rpg.temp_score() == 0, "")
+	game.combo.total_score += 3000
+	var lv := int(SaveData.progress.level)
+	var txp := int(SaveData.progress.total_xp)
+	var saved1 := rpg.saved_score()
+	rpg.damage(9999.0, "test")
+	check("RPG: vida 0 = GAME OVER: pierde lo que estaba en riesgo y conserva nivel, XP y guardado",
+		rpg.health == 0.0 and rpg.temp_score() == 0 and int(SaveData.progress.level) == lv and int(SaveData.progress.total_xp) >= txp and rpg.saved_score() == saved1, "temp %d" % rpg.temp_score())
+	await run(func(_i, _f): pass, 140, func(): return rpg._go_t < 0.0 and rpg.health > 0.0)
+	check("RPG: tras el game over reaparece con la vida llena", rpg.health == rpg.max_health() and rpg._go_t < 0.0, "vida %.0f" % rpg.health)
+	# --- Resistencia: agotado no esprinta
+	rpg.injury = 0.0
+	rpg._apply_tuning()
+	await place(Vector3(-30.5, 0.1, 35), Vector3.FORWARD)
+	rpg.stamina = 3.0
+	await run(func(i, _f): i.move = Vector2(0, 1); i.sprint = true, 90)
+	check("RPG: sin resistencia se agota y no puede esprintar (velocidad %.1f, sprint %.1f)" % [player.speed(), player.t.sprint_speed],
+		rpg.exhausted and player.sprint_allow == 0.0 and player.speed() < player.t.sprint_speed - 0.5, "resist %.1f" % rpg.stamina)
+	rpg.full_restore()
+	await place(Vector3(-30.5, 0.1, 35), Vector3.FORWARD)
+	await run(func(i, _f): i.move = Vector2(0, 1); i.sprint = true, 90)
+	check("RPG: con resistencia vuelve a esprintar y la gasta", not rpg.exhausted and rpg.stamina < rpg.max_stamina(), "")
+	# --- Focus
+	rpg.full_restore()
+	await place(Vector3(-30.5, 0.1, 50), Vector3(0, 0, -1))
+	var clean0 := player.t.clean_angle
+	rpg.toggle_focus()
+	for k in 40:
+		await get_tree().process_frame
+	check("RPG: FOCUS ralentiza el tiempo (%.2f) y da más margen de recepción" % Engine.time_scale,
+		rpg.focus_active and Engine.time_scale < 0.8 and Engine.time_scale > 0.5 and player.t.clean_angle > clean0, "")
+	check("RPG: FOCUS gasta concentración (%.0f)" % rpg.focus, rpg.focus < rpg.max_focus() - 5.0, "")
+	rpg.toggle_focus()
+	for k in 60:
+		await get_tree().process_frame
+	check("RPG: al quitar el FOCUS el tiempo vuelve a la normalidad (%.2f)" % Engine.time_scale, not rpg.focus_active and Engine.time_scale > 0.99, "")
+	rpg.focus = 5.0
+	rpg.toggle_focus()
+	check("RPG: sin concentración suficiente no se activa", not rpg.focus_active, "")
+	rpg.full_restore()
+	# --- Habilidades: un atleta nuevo hace mortales simples y se desbloquean al subir
+	var fresh := Progression.default_progress()
+	check("RPG: nivel 1 → solo mortal simple; doble a nivel 3 con VOLTERETA 2",
+		Skills.max_flips(fresh) == 1 and not Skills.unlocked(fresh, "double_flip") and Skills.unlocked(fresh, "front_flip") and Skills.unlocked(fresh, "kong"), "")
+	fresh.level = 3
+	fresh.stats.giro_volteta = 2
+	check("RPG: doble mortal desbloqueado a nivel 3 con VOLTERETA 2", Skills.max_flips(fresh) == 2 and Skills.missing(fresh, "triple_flip").contains("nivel 12"), Skills.missing(fresh, "triple_flip"))
+	SaveData.progress = Progression.default_progress()
+	SaveData.progress_changed.emit()
+	check("RPG: con habilidades bloqueadas, el jugador tiene tope de 1 vuelta y sin mortal con tirabuzón",
+		player.tricks.skill_max_flips == 1 and player.tricks.lock_flip_twist and not player.skill_check.call("wall_flip"), "")
+	Settings.rpg_skill_locks = false
+	SaveData.progress_changed.emit()
+	check("RPG: desactivando el bloqueo en Ajustes vuelven todos los movimientos", player.tricks.skill_max_flips == 0 and not player.tricks.lock_flip_twist and player.skill_check.call("wall_flip"), "")
+	Settings.rpg_skill_locks = true
+	SaveData.reset_progress_for_tests()
+	Settings.rpg_survival = true
+	# --- Coleccionables
+	var col: Collectibles = rpg.collectibles
+	check("RPG: hay coleccionables por el mapa (%d fragmentos, %d cristales, %d núcleos) y zonas seguras (%d)" % [col.total("fragment"), col.total("crystal"), col.total("core"), col.safe_zones.size()],
+		col.ready_ and col.total("fragment") >= 30 and col.total("crystal") >= 5 and col.total("core") >= 2 and col.safe_zones.size() >= 3, "")
+	var it: Dictionary = col.items.filter(func(e): return e.kind == "crystal")[0]
+	var xp0 := int(SaveData.progress.total_xp)
+	await place((it.pos as Vector3) + Vector3(0, -1.0, 0), Vector3(0, 0, -1))
+	await frames(5)
+	var gained := int(SaveData.progress.total_xp) - xp0
+	check("RPG: recoger un cristal dorado da 50 XP (+%d) y queda recogido" % gained, it.taken and gained >= 50 and SaveData.progress.collected.has(it.id), "")
+	await place((it.pos as Vector3) + Vector3(0, -1.0, 6), Vector3(0, 0, -1))
+	var xp1 := int(SaveData.progress.total_xp)
+	await place((it.pos as Vector3) + Vector3(0, -1.0, 0), Vector3(0, 0, -1))
+	await frames(5)
+	check("RPG: no se puede recoger otra vez", int(SaveData.progress.total_xp) - xp1 < 50, "+%d" % (int(SaveData.progress.total_xp) - xp1))
+	# --- Zona segura: cura y consolida
+	var z: Dictionary = col.safe_zones[0]
+	rpg.health = 20.0
+	rpg.banked_base = game.combo.total_score
+	game.combo.total_score += 1000
+	var s0 := rpg.saved_score()
+	await place((z.pos as Vector3) + Vector3(1, 0.2, 0), Vector3(0, 0, -1))
+	await frames(60)
+	check("RPG: en una zona segura recupera vida (%.0f) y guarda los puntos en riesgo" % rpg.health, rpg.health > 30.0 and rpg.saved_score() >= s0 + 1000 and rpg.in_safe, "")
+	# --- Desafíos diarios
+	var pd := Progression.default_progress()
+	var list := Challenges.ensure(pd)
+	var c0: Dictionary = list[0]
+	var done := Challenges.progress(pd, String(c0.type), int(c0.target), true)
+	check("RPG: tres desafíos diarios por fecha, iguales para todos, y se completan una vez",
+		list.size() == 3 and str(Challenges.for_date("2026-01-01")) == str(Challenges.for_date("2026-01-01")) and done.size() == 1 and Challenges.progress(pd, String(c0.type), 999999, true).is_empty(), "")
+	Settings.rpg_survival = false
+	SaveData.reset_progress_for_tests()
+	rpg.full_restore()
+

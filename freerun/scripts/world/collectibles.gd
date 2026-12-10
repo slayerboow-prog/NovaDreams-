@@ -11,9 +11,9 @@ signal collected(kind: String, id: String, pos: Vector3)
 signal healed(amount: float, pos: Vector3)
 
 const KINDS := {
-	"fragment": [Color(0.3, 0.7, 1.0), 0.16],
-	"crystal": [Color(1.0, 0.8, 0.25), 0.22],
-	"core": [Color(0.75, 0.35, 1.0), 0.3],
+	"fragment": [Color(0.3, 0.7, 1.0), 0.26],
+	"crystal": [Color(1.0, 0.8, 0.25), 0.34],
+	"core": [Color(0.75, 0.35, 1.0), 0.32],
 }
 const PICK_R := 1.5
 const HEAL_RESPAWN := 90.0
@@ -110,6 +110,13 @@ func _build(level_info: Dictionary) -> void:
 	add_child(_burst)
 	ready_ = true
 
+## Tras cambiar la partida guardada (repartir de nuevo, pruebas): vuelve a leer qué está recogido
+func resync() -> void:
+	var col: Dictionary = SaveData.progress.get("collected", {})
+	for it in items:
+		it.taken = col.has(it.id)
+		_place(_mm[it.kind], it.idx, it.pos, not it.taken)
+
 func total(kind := "") -> int:
 	return items.filter(func(it): return kind == "" or it.kind == kind).size()
 
@@ -154,9 +161,10 @@ func _make_mm(kind: String, n: int) -> MultiMeshInstance3D:
 			pm.size = Vector3(1, 1.6, 1) * float(d[1])
 			mesh = pm
 		"crystal":
-			var bx := BoxMesh.new()
-			bx.size = Vector3.ONE * float(d[1])
-			mesh = bx
+			# Diamante (octaedro alargado)
+			var dm := SphereMesh.new()
+			dm.radius = float(d[1]) * 0.6; dm.height = float(d[1]) * 1.8; dm.radial_segments = 4; dm.rings = 1
+			mesh = dm
 		_:
 			var sm := SphereMesh.new()
 			sm.radius = float(d[1]); sm.height = float(d[1]) * 2.0; sm.radial_segments = 12; sm.rings = 6
@@ -232,7 +240,7 @@ func _physics_process(dt: float) -> void:
 			continue
 		if c.distance_squared_to(it.pos) < PICK_R * PICK_R:
 			it.taken = true
-			saved[it.id] = true
+			SaveData.progress.collected[it.id] = true
 			_place(_mm[it.kind], it.idx, it.pos, false)
 			_pop(it.pos, KINDS[it.kind][0])
 			collected.emit(it.kind, it.id, it.pos)

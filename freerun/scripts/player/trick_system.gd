@@ -578,12 +578,12 @@ func twist_quarters() -> int:
 ## `push`: 0..1 cuánto se agrupa/empuja el jugador (botón AGRUPAR, dedo en SALTO, joystick
 ## derecho inclinado hacia el giro); negativo = tirar en contra: abrirse y frenar.
 func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning) -> void:
-	var cap := max_flips
+	var flip_cap := max_flips
 	if skill_max_flips > 0:
-		cap = skill_max_flips if cap <= 0 else mini(cap, skill_max_flips)
-	if cap > 0:
+		flip_cap = skill_max_flips if flip_cap <= 0 else mini(flip_cap, skill_max_flips)
+	if flip_cap > 0:
 		for ax in ["pitch", "roll"]:
-			goal[ax] = mini(goal[ax], cap)
+			goal[ax] = mini(goal[ax], flip_cap)
 	air_time += dt
 	drive = clampf(push, -1.0, 1.0)
 	var held := drive > 0.5

@@ -19,6 +19,7 @@ var combo_value: Label
 var score_banner: PanelContainer
 var combo_mult: Label
 var status: Label
+var rpg_hud: RpgHud
 var mode_title: Label
 var speed_label: Label
 var flow_bg: ColorRect
@@ -182,6 +183,10 @@ func _build_hud() -> void:
 	status = _label("", 18)
 	status.position = Vector2(24, 38)
 	hud.add_child(status)
+	rpg_hud = RpgHud.new()
+	hud.add_child(rpg_hud)
+	if game.get("rpg") != null:
+		rpg_hud.setup(game.rpg)
 
 	# Marcador de combo en un cartel neón (navy + aro dorado).
 	score_banner = PanelContainer.new()
@@ -540,7 +545,11 @@ func _on_quick_action(id: String) -> void:
 		"shop":
 			popup("TIENDA: próximamente (aún no hay objetos ni monedas)", Color(1, 0.8, 0.4))
 		"missions":
-			popup("MISIONES: próximamente", Color(1, 0.8, 0.4))
+			game.set_paused(true)
+			open_athlete("daily")
+		"focus":
+			if game.rpg:
+				game.rpg.toggle_focus()
 		"multi":
 			# Competitivo 1 vs 1 (CUP SYSTEM)
 			if game.mode and game.mode.is_comp() and not game.mode.finished:
@@ -749,6 +758,8 @@ func _build_settings() -> void:
 	_check(right, "Encuadre libre de controles (atleta arriba a la izquierda)", "camera_framing")
 	_check(right, "Forzar controles táctiles", "force_touch_ui")
 	_check(right, "Mostrar FPS", "show_fps")
+	_check(right, "Modo supervivencia (daño por caídas, vida y game over)", "rpg_survival")
+	_check(right, "Bloquear trucos avanzados hasta desbloquearlos (habilidades)", "rpg_skill_locks")
 	_check(right, "Cámara lenta al empezar un mortal", "slow_motion")
 	_check(right, "Tiempo más lento al girar tirabuzones", "twist_slowmo")
 	_check(right, "Cámara de despegue en los mortales", "takeoff_cam")
@@ -876,7 +887,7 @@ func _ath_skills(p: Dictionary) -> void:
 		var ok := Skills.unlocked(p, id)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
-		var icon := _label("✓" if ok else "🔒", 20, Color(0.45, 1, 0.6) if ok else Color(1, 1, 1, 0.45))
+		var icon := _label("✓" if ok else "✗", 20, Color(0.45, 1, 0.6) if ok else Color(1, 1, 1, 0.45))
 		icon.custom_minimum_size.x = 34
 		row.add_child(icon)
 		var nm := _label(String(d[0]), 18, Color.WHITE if ok else Color(1, 1, 1, 0.6))
