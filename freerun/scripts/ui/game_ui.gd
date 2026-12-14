@@ -447,6 +447,11 @@ func _build_pause() -> void:
 	box.add_child(_button("Menú principal", func(): menu_requested.emit()))
 	# Versión y calidad (para comprobar en el móvil que ha llegado la última)
 	box.add_child(_label("Versión %s · calidad %s" % [VERSION, ["Baja", "Media", "Alta"][clampi(Settings.graphics_preset, 0, 2)]], 16, Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_CENTER))
+	var lr := str(SaveData.records.get("last_reload", ""))
+	if lr != "":
+		var ll := _label("Última recarga: " + lr.trim_prefix("La página se recargó sola: "), 13, Color(1, 0.75, 0.4, 0.8), HORIZONTAL_ALIGNMENT_CENTER)
+		ll.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		box.add_child(ll)
 	pause_menu.visible = false
 
 ## Biblioteca de movimientos: solo en el menú, nunca ocupa la pantalla de juego.
@@ -507,7 +512,7 @@ func open_travel() -> void:
 	travel_panel.visible = true
 	move_child(travel_panel, get_child_count() - 1)
 
-const VERSION := "2026.12.14-b"          # se sube en cada publicación (se ve en el menú de pausa)
+const VERSION := "2026.12.14-c"          # se sube en cada publicación (se ve en el menú de pausa)
 var map_screen: MapScreen
 
 ## Mapa del mundo a pantalla completa (pausa el juego mientras está abierto).
