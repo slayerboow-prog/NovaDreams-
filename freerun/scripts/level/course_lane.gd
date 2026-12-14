@@ -82,7 +82,7 @@ func rail(id: String, h: float, yaw: float, alt: String, move := "Lazy Vault", e
 func block(id: String, h: float, d: float, mat: String, move: String, land: String, alt: String, off := 1.1, w := 3.0, x := 0.0) -> CourseLane:
 	_add(Courses._blk(id, x - w * 0.5, z, x + w * 0.5, z - d, h, mat, move, land, alt))
 	if h > y + 0.25:
-		_bot(z + off, "jump")
+		_bot(z + off, "jump", x)
 	y = h
 	pw = w
 	pmat = mat
@@ -112,6 +112,14 @@ func drop(gap: float) -> CourseLane:
 	z -= gap
 	return self
 
+## Bajar del borde actual al suelo rodando (botón de rodar justo antes de tocar el suelo).
+func roll_drop(gap: float) -> CourseLane:
+	_bot(z + 0.5, "roll")
+	_exp("Safety Roll|Roll")
+	y = 0.0
+	z -= gap
+	return self
+
 ## Salto de precisión andando hasta el borde (gap m) a una plataforma de altura h y fondo d.
 func precision(id: String, gap: float, h: float, d: float, mat: String, alt: String, w := 1.6) -> CourseLane:
 	_bot(z + 4.0, "walk")
@@ -127,10 +135,10 @@ func precision(id: String, gap: float, h: float, d: float, mat: String, alt: Str
 
 ## Pared lateral de wall run a la derecha (x 1,3..1,9), 4 m de alto, len m. El bot entra pegado
 ## a la pared y salta de ella (wall jump) hacia la izquierda.
-func wallrun(id: String, len_m: float, mat: String, alt: String, start_back := 0.0) -> CourseLane:
+func wallrun(id: String, len_m: float, mat: String, alt: String, start_back := 0.0, wx := 1.3) -> CourseLane:
 	var z0 := z + start_back
-	_add(Courses._blk(id, 1.3, z0, 1.9, z0 - len_m, 4.0, mat, "Wall Run + Wall Jump", "suelo, a la izquierda de la pared", alt))
-	_bot(z0 - 1.1, "wallrun", 0.2)
+	_add(Courses._blk(id, wx, z0, wx + 0.6, z0 - len_m, 4.0, mat, "Wall Run + Wall Jump", "suelo, a la izquierda de la pared", alt))
+	_bot(z0 - 1.1, "wallrun", 0.2 if is_equal_approx(wx, 1.3) else wx - 0.75)   # el sensor alcanza 0,95 m
 	_bot(0.0, "walljump")
 	_exp("Wall Run")
 	z = z0 - len_m
@@ -214,6 +222,23 @@ func deco(x0: float, x1: float, z0: float, z1: float, h: float, mat: String, y0 
 	var p := Courses._blk("", x0, z + z0, x1, z + z1, h, mat, "", "", "", y0)
 	p.k = "deco"
 	_add(p)
+	return self
+
+## Decoración del entorno (sin ficha ni paso del bot). `kind`: box · cyl (size.x = radio) · tree
+## (size.x = copa, size.y = altura) · mural (pared con grafiti geométrico; size.x = largo, size.y =
+## alto, size.z = grosor) · planter (jardinera con césped y arbustos) · lamp (farola). x y z relativos
+## al cursor (z0 negativo = más adelante). Sin colisión salvo `collide`.
+func scenery(kind: String, x: float, z0: float, size: Vector3, mat := "concrete", collide := false, yaw := 0.0, y0 := 0.0) -> CourseLane:
+	c.pieces.append({"id": "", "k": "scn_" + kind, "base": Vector3(x, y0, z + z0), "size": size, "mat": mat,
+		"yaw": yaw, "collide": collide, "move": "", "land": "", "alt": ""})
+	return self
+
+## Tramo de un circuito: datos para encadenarlo con el anterior y el siguiente.
+func leg_of(circuit: String, circuit_name: String, leg: int, legs: int) -> CourseLane:
+	c.circuit = circuit
+	c.circuit_name = circuit_name
+	c.leg = leg
+	c.legs = legs
 	return self
 
 ## Cierra el recorrido: meta `extra` m después del cursor.

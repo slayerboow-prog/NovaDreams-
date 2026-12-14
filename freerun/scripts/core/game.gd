@@ -120,6 +120,9 @@ func _ready() -> void:
 		if mode and mode.is_comp() and not mode.finished:
 			ui.popup("En una partida competitiva no se puede reiniciar", Color(1, 0.6, 0.4))
 			return
+		# En el modo libre, si hace poco que se empezó un recorrido, REINICIAR vuelve a su salida
+		if mode and mode.id == "freerun" and course_tracker.restart():
+			return
 		start_mode(mode.id if mode else "freerun"))
 	ui.menu_requested.connect(func():
 		set_paused(false)

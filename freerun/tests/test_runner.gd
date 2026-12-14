@@ -6509,10 +6509,23 @@ func t_courses() -> void:
 	game.camera.set_process(true)
 	await frames(5)
 	for c in Courses.all():
+		if int(c.get("leg", 0)) > 0:
+			continue                      # los tramos siguientes se recorren desde el primero
 		var bot := CourseBot.new(self)
 		var r: Dictionary = await bot.run_course(c.id)
-		check("Recorrido %s (%s) completo" % [c.id, c.name], r.finished and r.missing.is_empty() and not r.crash,
+		check("Recorrido %s (%s) completo" % [c.id, c.get("circuit_name", c.name)], r.finished and r.missing.is_empty() and not r.crash,
 			"meta=%s tramos=%d guion=%d/%d z=%.1f faltan=%s mov=%s" % [r.finished, r.gates, r.steps_done, r.steps, r.reached_z, r.missing, r.moves])
+		if c.has("circuit") and r.finished:
+			# Circuito por tramos: un solo cronómetro de la salida a la meta final, con puntos de
+			# acrobacias, y REINICIAR (menú de pausa) vuelve a la salida del primer tramo
+			var tr: CourseTracker = game.course_tracker
+			var lr: Dictionary = tr.last_result
+			check("Circuito %s: un solo tiempo de salida a meta (%.1f s) y puntos de acrobacias (%d)" % [c.circuit_name, float(lr.get("time", 0.0)), int(lr.get("points", 0))],
+				String(lr.get("id", "")) == String(c.circuit) and float(lr.get("time", 0.0)) > 15.0 and int(lr.get("points", 0)) > 0, str(lr))
+			var ok_r := tr.restart()
+			await frames(5)
+			var to_start := player.global_position.distance_to(Courses.to_world(c, Vector3(0, 0, 4.0)))
+			check("Circuito %s: REINICIAR vuelve a la salida (%.1f m)" % [c.circuit_name, to_start], ok_r and to_start < 2.0, "")
 
 ## Rendijas: por toda la ciudad y los distritos se buscan puntos con suelo donde cabe el atleta
 ## pero el hueco entre paredes es estrecho (< 1,3 m); en cada zona el atleta real tiene que poder

@@ -108,6 +108,7 @@ func _footprints() -> void:
 	var cr := CROWN_R + 3.0
 	foot_level = [_r2a(WorldLayout.placed_rect("academy")), _r2a(WorldLayout.placed_rect("meeting")), [c.x - cr, c.z - cr, c.x + cr, c.z + cr]]
 	foot_level.append_array(Courses.footprints())      # recorridos de parkour: suelo llano
+	foot_level.append_array(Courses.circuit_rects())   # circuitos por tramos: también el interior
 	foot_flat = [BEACH, _r2a(WorldLayout.placed_rect("cape")), [100.5, -22.0, 147.0, 22.0]]
 
 # ------------------------------------------------------------------ costa
@@ -1022,7 +1023,10 @@ func _hill_parkour() -> void:
 			if j == n - 1:
 				hh = 1.0
 			var sz := rng.randf_range(1.5, 2.3)
-			kit.rock(Vector3(p.x, gy + hh * 0.5 - 0.3, p.y), Vector3(sz, hh + 0.6, sz), "rock", rng.randf() * 90.0, true, 0.1)
+			var ry := rng.randf() * 90.0
+			if _dist_foot(p) < sz:
+				continue                  # nunca dentro de un recorrido (la fila sigue igual)
+			kit.rock(Vector3(p.x, gy + hh * 0.5 - 0.3, p.y), Vector3(sz, hh + 0.6, sz), "rock", ry, true, 0.1)
 			rocks += 1
 		if placed.size() % 3 == 0:
 			var wq := q + Vector2(dir.y, -dir.x) * 6.0

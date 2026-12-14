@@ -15,7 +15,7 @@ static func all() -> Array:
 		_v1(), _v2(), _v3(), _v4(), _v5(),
 		_m2(), _m3(), _m4(), _m5(),
 		_a1(), _a2(), _a3(), _a4(), _a5(),
-		_x1(), _x2(), _x3()]
+		_x1(), _x2(), _x3()] + playground(PG_ORIGIN, PG_YAW, PG_TURN)
 
 static func _def(id: String, name: String, kind: String, diff: int, env: String, anchor: Vector3, yaw: float, floor_mat: String, desc: String, width := 10.0) -> CourseLane:
 	return CourseLane.new({"id": id, "name": name, "kind": kind, "diff": diff, "env": env, "anchor": anchor,
@@ -373,3 +373,125 @@ static func _x3() -> Dictionary:
 	L.flip("double_front", 2.0, 14.0, "Double")
 	L.gate()
 	return L.run(4).finish()
+
+
+# ================================================================== CIRCUITOS (FASE 1)
+
+## URBAN PLAYGROUND (30-40 s): plaza urbana de entrenamiento en cuadrado (48 × 48 m), cuatro tramos
+## encadenados con giros a la izquierda; la meta queda junto a la salida. En el centro, un jardín.
+## Hormigón, madera, barras, grafiti, jardineras, farolas y contenedores.
+##   A: carrera · kong sobre muro de hormigón · escalera a la plataforma de madera · frontflip
+##   B: wall run en el muro de grafiti · barra (balanceo y lache)
+##   C: backflip desde la plataforma · precisión
+##   D: torre y bajada rodando · sprint a la meta
+const PG_ORIGIN := Vector3(-120, 0, 68)         # salida del tramo A: campo entre la Corona y el encuentro
+const PG_YAW := 90.0                        # rumbo del tramo A (0 = norte, 90 = oeste…)
+const PG_TURN := 1.0                        # 1: los giros son a la izquierda · -1: a la derecha
+const PG_W := 12.0                          # carril con decoración a los lados
+const PG_PAD := 12.0                        # esquina al final de cada tramo (extra 10 + 2)
+
+static func playground(o: Vector3, r := 0.0, s := 1.0) -> Array:
+	var hw := PG_W * 0.5
+	# --- Tramo A: kong · escalera y plataforma de madera · frontflip
+	var A := _def("pg1", "Urban Playground · 1", "urbano", 1, "Plaza de entrenamiento", o, r, "plaza",
+		"Plaza de parkour urbano en cuadrado: kong, frontflip, wall run, barras, backflip, precisión y rodada.", PG_W)
+	A.leg_of("pg", "Urban Playground", 0, 4)
+	A.c.corner = PG_PAD
+	A.run(9).box("1 · Muro de hormigón", 1.3, "concrete", "Rodearlo por los lados", "Kong Vault", "Kong Vault")
+	A.run(4.5).stairs("Escalera de madera", 1.5, 3.0, "wood")
+	A.block("2 · Plataforma de madera", 1.5, 4.5, "wood", "Correr hasta el borde", "plataforma 3 × 4,5 m a 1,5 m", "Bajar por la escalera")
+	A.flip("flip_front", 1.8, 6.0, "Frontflip|Webster", false, "rubber")
+	A.gate()
+	A.run(1.9)
+	_pg_side_dressing(A, 0.0, -30.0, hw, true)
+	_pg_garden(A, Vector2(-19.0, -19.0))
+	var a: Dictionary = A.finish(10.0)
+	# --- Tramo B: wall run en el muro de grafiti · barras
+	var B := _def("pg2", "Urban Playground · 2", "urbano", 1, "Plaza de entrenamiento", _pg_next(a, s), r + 90.0 * s, "plaza", "", PG_W)
+	B.leg_of("pg", "Urban Playground", 1, 4)
+	B.c.corner = PG_PAD
+	B.run(7).wallrun("3 · Muro de grafiti (wall run)", 8.0, "brutal_w", "Correr por el suelo junto al muro", 0.0, hw - 1.6)
+	B.scenery("paint", hw - 1.6, 4.0, Vector3(7.6, 3.8, 0.0), "brutal_w", false, 90.0)
+	# Bloque de 2 m pegado al final del muro: desde él se trepa a lo alto del muro (4 m)
+	B.scenery("box", hw - 1.3, -0.6, Vector3(1.2, 2.0, 1.2), "concrete", true)
+	B.run(7).bar("4 · Barras metálicas", "Pasar por debajo")
+	B.gate()
+	B.run(4)
+	_pg_side_dressing(B, -1.0, -24.0, hw, false, -1.0)
+	var bb: Dictionary = B.finish(10.0)
+	# --- Tramo C: backflip desde la plataforma · precisión
+	var C := _def("pg3", "Urban Playground · 3", "urbano", 1, "Plaza de entrenamiento", _pg_next(bb, s), r + 180.0 * s, "plaza", "", PG_W)
+	C.leg_of("pg", "Urban Playground", 2, 4)
+	C.c.corner = PG_PAD
+	C.run(8).block("5 · Plataforma del backflip", 1.2, 3.0, "wood", "Subida", "plataforma a 1,2 m", "Rodearla", 1.1, 4.0, 3.0)
+	C.flip("flip_back", 1.2, 5.0, "Backflip|Gainer|Kong Gainer", false, "rubber", 1.1)
+	C.gate()
+	C.run(2).precision("6 · Bloque de precisión", 2.2, 0.6, 1.4, "concrete", "Saltar al suelo")
+	C.drop(2.0).run(1.0)
+	_pg_side_dressing(C, 0.0, -24.0, hw, true)
+	var cc: Dictionary = C.finish(10.0)
+	# --- Tramo D: torre y bajada rodando · sprint a la meta (junto a la salida)
+	var D := _def("pg4", "Urban Playground · 4", "urbano", 1, "Plaza de entrenamiento", _pg_next(cc, s), r + 270.0 * s, "plaza", "", PG_W)
+	D.leg_of("pg", "Urban Playground", 3, 4)
+	D.run(4.0).stairs("Escalera de la torre", 3.0, 5.5, "metal")
+	D.block("7 · Torre", 3.0, 2.5, "metal_y", "Correr hasta el borde", "torre 3 × 2,5 m a 3 m", "Bajar por la escalera")
+	D.roll_drop(3.0)
+	D.run(4.0)
+	_pg_side_dressing(D, -1.0, -14.0, hw, false)
+	var dd: Dictionary = D.finish(3.0)
+	return [a, bb, cc, dd]
+
+## Jardín en el centro del cuadrado (coordenadas locales del tramo A): fuente, árboles,
+## jardineras, bancos y farolas. Solo los troncos y bancos tienen colisión (fuera del recorrido).
+static func _pg_garden(L: CourseLane, c: Vector2) -> void:
+	var zc := L.z
+	L.z = 0.0
+	L.scenery("cyl", c.x, c.y, Vector3(2.4, 0.55, 0.0), "concrete_d", true)
+	L.scenery("cyl", c.x, c.y, Vector3(2.1, 0.04, 0.0), "glass", false, 0.0, 0.53)
+	L.scenery("cyl", c.x, c.y, Vector3(0.35, 1.6, 0.0), "concrete", true)
+	L.scenery("cyl", c.x, c.y, Vector3(0.7, 0.12, 0.0), "neon_cyan", false, 0.0, 1.6)
+	for k in 4:
+		var ang := PI * 0.25 + k * PI * 0.5
+		var d := Vector2(cos(ang), sin(ang))
+		var t := c + d * 8.5
+		L.scenery("tree", t.x, t.y, Vector3(3.0, 6.0, 3.0), "foliage", true)
+		var pl := c + Vector2(cos(ang + PI * 0.25), sin(ang + PI * 0.25)) * 6.0
+		L.scenery("planter", pl.x, pl.y, Vector3(3.2, 0.5, 1.4), "concrete_d", true, rad_to_deg(-(ang + PI * 0.25)) + 90.0)
+		var bn := c + Vector2(cos(ang + PI * 0.25), sin(ang + PI * 0.25)) * 3.8
+		L.scenery("box", bn.x, bn.y, Vector3(1.8, 0.45, 0.5), "wood", true, rad_to_deg(-(ang + PI * 0.25)) + 90.0)
+		var lp := c + d * 11.5
+		L.scenery("lamp", lp.x, lp.y, Vector3(0.2, 4.6, 0.2), "steel")
+	L.z = zc
+
+## Salida del tramo siguiente: en el borde (lado del giro) de la esquina del tramo anterior.
+static func _pg_next(prev: Dictionary, s: float) -> Vector3:
+	return Courses.to_world(prev, Vector3(-s * PG_W * 0.5, 0, -float(prev.length) + PG_PAD * 0.5))
+
+## Decoración de los lados de un tramo del playground (fuera del carril central, dentro de la plaza):
+## murales de grafiti, jardineras con árboles, farolas, contenedores y bancos. Se coloca desde la
+## salida del tramo (z0 a z1, coordenadas locales absolutas).
+static func _pg_side_dressing(L: CourseLane, z0: float, z1: float, hw: float, long: bool, only := 0.0) -> void:
+	var zc := L.z
+	L.z = 0.0
+	var x := hw - 1.2
+	var z := z0 - 3.0
+	var i := 0
+	while z > z1:
+		var sd := 1.0 if i % 2 == 0 else -1.0
+		if only != 0.0:
+			sd = only                     # un solo lado (el otro lo ocupa el muro de wall run)
+		match i % 4:
+			0:
+				L.scenery("mural", sd * x, z, Vector3(6.0, 2.6, 0.4), "concrete", true, 90.0)
+			1:
+				L.scenery("planter", sd * x, z, Vector3(2.0, 0.5, 4.5), "concrete_d", true, 90.0)
+				L.scenery("tree", sd * (x - 0.1), z - 1.0, Vector3(2.4, 5.0, 2.4), "foliage")
+			2:
+				L.scenery("box", sd * (x + 0.1), z, Vector3(2.0, 2.6, 5.0), "cont_r" if sd > 0 else "cont_b", true)
+			3:
+				L.scenery("planter", sd * x, z, Vector3(1.6, 0.5, 3.0), "concrete_d", true, 90.0)
+		if long or i % 2 == 0:
+			L.scenery("lamp", -sd * (hw - 0.4), z - 2.0, Vector3(0.2, 4.6, 0.2), "steel")
+		z -= 9.5 if long else 7.0
+		i += 1
+	L.z = zc
