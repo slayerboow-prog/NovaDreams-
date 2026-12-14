@@ -115,6 +115,7 @@ func _ready() -> void:
 	combo.combo_bailed.connect(_on_combo_bailed)
 	ui.mode_selected.connect(start_mode)
 	ui.resume_requested.connect(func(): set_paused(false))
+	_diag_start.call_deferred()
 	ui.restart_requested.connect(func():
 		set_paused(false)
 		if mode and mode.is_comp() and not mode.finished:
@@ -580,7 +581,63 @@ func _try_resume(id: String) -> void:
 	place_player_at(Vector3(float(r.x), float(r.y) + 0.1, float(r.z)), Vector3(-sin(yaw), 0, -cos(yaw)))
 	ui.popup("Sigues donde lo dejaste", Color(0.6, 1, 0.9))
 
+# ------------------------------------------------------------------ diagnóstico de recargas (web)
+## En el navegador, cada 5 s se apunta en localStorage cuánto llevas jugando y cuánta memoria usa el
+## juego. Si la pestaña se cierra sola (Safari en iPhone la mata sin avisar cuando falta memoria y
+## la vuelve a abrir), al volver a entrar no hubo «pagehide» y se enseña lo apuntado: así se sabe
+## a qué minuto y con cuánta memoria ocurrió.
+const DIAG_EVERY := 5.0
+var _diag_t := 0.0
+var _diag_play := 0.0
+var last_reload_report := ""
+
+func _diag_start() -> void:
+	if not OS.has_feature("web"):
+		return
+	var js := """(function(){var r={};try{r.hb=localStorage.getItem('freerun_hb')||'';r.clean=localStorage.getItem('freerun_clean')||'1';
+r.bg=localStorage.getItem('freerun_bg')||'0';localStorage.setItem('freerun_clean','0');localStorage.setItem('freerun_bg','0');}catch(e){}
+if(!window.__frDiag){window.__frDiag=1;window.addEventListener('pagehide',function(){try{localStorage.setItem('freerun_clean','1')}catch(e){}});
+document.addEventListener('visibilitychange',function(){try{localStorage.setItem('freerun_bg',document.hidden?'1':'0')}catch(e){}});}
+return JSON.stringify(r);})()"""
+	var res = JavaScriptBridge.eval(js, true)
+	if not (res is String):
+		return
+	var r = JSON.parse_string(res)
+	if not (r is Dictionary) or str(r.get("clean", "1")) == "1" or str(r.get("hb", "")) == "":
+		return
+	var hb = JSON.parse_string(str(r.hb))
+	if not (hb is Dictionary):
+		return
+	if int(Time.get_unix_time_from_system()) - int(hb.get("t", 0)) > 1800:
+		return
+	last_reload_report = "La página se recargó sola: llevabas %.1f min · memoria %d MB (pico %d) · vídeo %d MB · %d FPS · %s%s · v%s" % [
+		float(hb.get("min", 0.0)), int(hb.get("mem", 0)), int(hb.get("peak", 0)), int(hb.get("vmem", 0)), int(hb.get("fps", 0)),
+		str(hb.get("where", "")), " · con la app en segundo plano" if str(r.get("bg", "0")) == "1" else "", str(hb.get("v", ""))]
+	SaveData.records["last_reload"] = last_reload_report
+	SaveData.save()
+	for k in 3:
+		ui.popup(last_reload_report, Color(1, 0.75, 0.4))
+		await get_tree().create_timer(6.0).timeout
+
+func _tick_diag(dt: float) -> void:
+	if not OS.has_feature("web"):
+		return
+	_diag_play += dt
+	_diag_t += dt
+	if _diag_t < DIAG_EVERY:
+		return
+	_diag_t = 0.0
+	var where := "menú" if in_menu else (mode.id if mode else "")
+	if ui.map_screen and ui.map_screen.visible:
+		where += " · mapa abierto"
+	var hb := {"t": int(Time.get_unix_time_from_system()), "min": snappedf(_diag_play / 60.0, 0.1),
+		"mem": OS.get_static_memory_usage() / 1048576, "peak": OS.get_static_memory_peak_usage() / 1048576,
+		"vmem": int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0),
+		"fps": int(Engine.get_frames_per_second()), "where": where, "v": GameUI.VERSION}
+	JavaScriptBridge.eval("try{localStorage.setItem('freerun_hb'," + JSON.stringify(JSON.stringify(hb)) + ")}catch(e){}", true)
+
 func _process(dt: float) -> void:
+	_tick_diag(dt)
 	_tick_slowmo(dt)
 	if not in_menu:
 		_tick_resume(dt)

@@ -111,6 +111,8 @@ func open() -> void:
 func close() -> void:
 	visible = false
 	selected = ""
+	if Settings.is_mobile() and not rendering:
+		tex = null                        # móvil: suelta la foto aérea (~20-30 MB); se rehace al abrir
 	closed.emit()
 
 func _build_badges() -> void:

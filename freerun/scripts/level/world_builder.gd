@@ -60,6 +60,13 @@ func build(parent: Node3D, level_info: Dictionary) -> Dictionary:
 	WorldLayout.active = false
 	info["spots"] = spots
 	_apply_layout([main_kit, dkit, fkit])
+	# Los distritos y el relleno ya no cambian: sus mallas se crean ya, antes de la isla, y se
+	# libera su geometría en bruto. Así el pico de memoria al cargar es menor (en la web la
+	# memoria del juego no se devuelve nunca y Safari en iPhone cierra la pestaña si sube mucho).
+	info["district_meshes"] = dkit.commit()
+	info["district_pieces"] = dkit.piece_count
+	info["fill_meshes"] = fkit.commit()
+	info["fill_pieces"] = fkit.piece_count
 	island.city_solids = main_kit.solids + dkit.solids + fkit.solids
 	island.build_geography(self)
 	info["course_clashes"] = Courses.clashes(main_kit.solids + dkit.solids + fkit.solids, info.water, info.get("island_roads", []))
@@ -72,10 +79,6 @@ func build(parent: Node3D, level_info: Dictionary) -> Dictionary:
 	var meshes := kit.commit()
 	info["world_meshes"] = meshes
 	info["world_pieces"] = kit.piece_count
-	info["district_meshes"] = dkit.commit()
-	info["district_pieces"] = dkit.piece_count
-	info["fill_meshes"] = fkit.commit()
-	info["fill_pieces"] = fkit.piece_count
 	info["fill_buildings"] = fill.buildings
 	info["fill_props"] = fill.props
 	info["fill_bars"] = fill.bars
