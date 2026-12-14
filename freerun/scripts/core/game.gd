@@ -326,6 +326,7 @@ func start_mode(id: String) -> void:
 	_place_player(mode.spawn_key())
 	mode.start()
 	ui.popup(GameModes.info(id).get("title", id), Color(0.6, 1, 0.9))
+	_try_resume(id)
 
 ## Partida competitiva 1 vs 1 contra `opp` ({name, cups, skill, seed, ...})
 func start_comp(mode_id: String, tier: int, opp: Dictionary) -> void:
@@ -540,8 +541,46 @@ func _tick_focus(dt: float) -> void:
 		Engine.time_scale = focus_slow
 		camera.slowmo = (1.0 - focus_slow) / (1.0 - FOCUS_SCALE) * 0.6
 
+# ------------------------------------------------------------------ seguir donde estabas
+## Si el navegador recarga la página (en iPhone, Safari la cierra sin avisar cuando le falta
+## memoria), al volver a entrar en el mismo modo el atleta aparece donde estaba. Se guarda la
+## posición cada RESUME_EVERY segundos mientras está de pie en el suelo, y vale RESUME_MAX_AGE.
+const RESUME_EVERY := 12.0
+const RESUME_MAX_AGE := 3600
+var _resume_t := 0.0
+
+func _resume_enabled() -> bool:
+	return DisplayServer.get_name() != "headless"
+
+func _tick_resume(dt: float) -> void:
+	if not _resume_enabled() or mode == null or mode.is_comp():
+		return
+	_resume_t += dt
+	if _resume_t < RESUME_EVERY:
+		return
+	if player.state != PlayerController.State.GROUND or not player.is_on_floor():
+		return
+	_resume_t = 0.0
+	var p := player.global_position
+	SaveData.records["resume"] = {"mode": mode.id, "x": p.x, "y": p.y, "z": p.z, "yaw": player.camera_yaw, "t": int(Time.get_unix_time_from_system())}
+	SaveData.save()
+
+func _try_resume(id: String) -> void:
+	if not _resume_enabled():
+		return
+	var r = SaveData.records.get("resume", null)
+	if not (r is Dictionary) or str(r.get("mode", "")) != id:
+		return
+	if int(Time.get_unix_time_from_system()) - int(r.get("t", 0)) > RESUME_MAX_AGE:
+		return
+	var yaw := float(r.get("yaw", 0.0))
+	place_player_at(Vector3(float(r.x), float(r.y) + 0.1, float(r.z)), Vector3(-sin(yaw), 0, -cos(yaw)))
+	ui.popup("Sigues donde lo dejaste", Color(0.6, 1, 0.9))
+
 func _process(dt: float) -> void:
 	_tick_slowmo(dt)
+	if not in_menu:
+		_tick_resume(dt)
 	if Engine.time_scale > 0.99:
 		_tick_resolution(dt)
 	_tick_twist_slow(dt)
