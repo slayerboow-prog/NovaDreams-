@@ -156,6 +156,9 @@ func _build_environment() -> void:
 	sm.ground_bottom_color = Color(0.3, 0.33, 0.38)
 	sm.sun_angle_max = 20.0
 	sky.sky_material = sm
+	# Mapa de reflejos del cielo pequeño: el cielo es un degradado suave y un mapa grande solo
+	# cuesta (sobre todo en el móvil) cada vez que el cielo cambia.
+	sky.radiance_size = Sky.RADIANCE_SIZE_32 if Settings.is_mobile() else Sky.RADIANCE_SIZE_64
 	e.background_mode = Environment.BG_SKY
 	e.sky = sky
 	# Luz de relleno del propio cielo (las sombras quedan azuladas y las caras al sol cálidas)
@@ -244,6 +247,7 @@ func _apply_draw_distance(f: float) -> void:
 
 ## Resolución dinámica: si los FPS caen por debajo de 28 se baja la escala de render (hasta 0,6)
 ## y se recupera poco a poco cuando sobra (por encima de 50).
+var _emergency := 0
 func _tick_resolution(dt: float) -> void:
 	if dt <= 0.0:
 		return
@@ -257,6 +261,15 @@ func _tick_resolution(dt: float) -> void:
 	var low := 0.4 if Settings.is_mobile() else 0.6
 	if _fps_avg < 28.0 and vp.scaling_3d_scale > low + 0.01:
 		vp.scaling_3d_scale = maxf(low, vp.scaling_3d_scale - 0.08)
+	elif _fps_avg < 22.0 and Settings.is_mobile() and _emergency < 2:
+		# Móvil muy justo aun con la resolución al mínimo: menos peatones y menos distancia
+		# de dibujado (dos escalones). Se nota poco y libera mucho a la gráfica.
+		_emergency += 1
+		_apply_draw_distance(VIS_SCALE[0] * (0.75 if _emergency == 1 else 0.55))
+		if crowd:
+			crowd.set_count(10 if _emergency == 1 else 0)
+			crowd.set_heroes(0)
+		print("Rendimiento: modo de emergencia ", _emergency, " (", snappedf(_fps_avg, 0.1), " FPS)")
 	elif _fps_avg > 50.0 and vp.scaling_3d_scale < top - 0.01:
 		vp.scaling_3d_scale = minf(top, vp.scaling_3d_scale + 0.05)
 
@@ -313,6 +326,7 @@ func start_mode(id: String) -> void:
 	_place_player(mode.spawn_key())
 	mode.start()
 	ui.popup(GameModes.info(id).get("title", id), Color(0.6, 1, 0.9))
+	_try_resume(id)
 
 ## Partida competitiva 1 vs 1 contra `opp` ({name, cups, skill, seed, ...})
 func start_comp(mode_id: String, tier: int, opp: Dictionary) -> void:
@@ -527,8 +541,46 @@ func _tick_focus(dt: float) -> void:
 		Engine.time_scale = focus_slow
 		camera.slowmo = (1.0 - focus_slow) / (1.0 - FOCUS_SCALE) * 0.6
 
+# ------------------------------------------------------------------ seguir donde estabas
+## Si el navegador recarga la página (en iPhone, Safari la cierra sin avisar cuando le falta
+## memoria), al volver a entrar en el mismo modo el atleta aparece donde estaba. Se guarda la
+## posición cada RESUME_EVERY segundos mientras está de pie en el suelo, y vale RESUME_MAX_AGE.
+const RESUME_EVERY := 12.0
+const RESUME_MAX_AGE := 3600
+var _resume_t := 0.0
+
+func _resume_enabled() -> bool:
+	return DisplayServer.get_name() != "headless"
+
+func _tick_resume(dt: float) -> void:
+	if not _resume_enabled() or mode == null or mode.is_comp():
+		return
+	_resume_t += dt
+	if _resume_t < RESUME_EVERY:
+		return
+	if player.state != PlayerController.State.GROUND or not player.is_on_floor():
+		return
+	_resume_t = 0.0
+	var p := player.global_position
+	SaveData.records["resume"] = {"mode": mode.id, "x": p.x, "y": p.y, "z": p.z, "yaw": player.camera_yaw, "t": int(Time.get_unix_time_from_system())}
+	SaveData.save()
+
+func _try_resume(id: String) -> void:
+	if not _resume_enabled():
+		return
+	var r = SaveData.records.get("resume", null)
+	if not (r is Dictionary) or str(r.get("mode", "")) != id:
+		return
+	if int(Time.get_unix_time_from_system()) - int(r.get("t", 0)) > RESUME_MAX_AGE:
+		return
+	var yaw := float(r.get("yaw", 0.0))
+	place_player_at(Vector3(float(r.x), float(r.y) + 0.1, float(r.z)), Vector3(-sin(yaw), 0, -cos(yaw)))
+	ui.popup("Sigues donde lo dejaste", Color(0.6, 1, 0.9))
+
 func _process(dt: float) -> void:
 	_tick_slowmo(dt)
+	if not in_menu:
+		_tick_resume(dt)
 	if Engine.time_scale > 0.99:
 		_tick_resolution(dt)
 	_tick_twist_slow(dt)

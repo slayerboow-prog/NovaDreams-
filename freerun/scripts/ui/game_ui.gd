@@ -342,7 +342,9 @@ func update_hud(combo: ComboSystem, player: PlayerController, mode_status: Strin
 		combo_chain.text = ""
 	speed_label.text = "%d km/h  ·  %s" % [int(player.speed() * 3.6), PlayerController.STATE_NAMES[player.state]]
 	fps_label.visible = Settings.show_fps
-	fps_label.text = "%d FPS" % Engine.get_frames_per_second()
+	if fps_label.visible:
+		# Datos para diagnosticar el rendimiento en el móvil: FPS, calidad, escala 3D y emergencia
+		fps_label.text = "%d FPS · %s · 3D %d%%%s" % [Engine.get_frames_per_second(), ["Baja", "Media", "Alta"][clampi(Settings.graphics_preset, 0, 2)], int(round(get_viewport().scaling_3d_scale * 100.0)), (" · E%d" % game._emergency) if game._emergency > 0 else ""]
 	touch.context_label = player.context_hint
 	touch.grab_label = "SOLTAR" if player.state == PlayerController.State.HANG else "AGARRAR"
 	_tutorial_tick(player)
@@ -505,7 +507,7 @@ func open_travel() -> void:
 	travel_panel.visible = true
 	move_child(travel_panel, get_child_count() - 1)
 
-const VERSION := "2026.12.10-f"          # se sube en cada publicación (se ve en el menú de pausa)
+const VERSION := "2026.12.14-a"          # se sube en cada publicación (se ve en el menú de pausa)
 var map_screen: MapScreen
 
 ## Mapa del mundo a pantalla completa (pausa el juego mientras está abierto).

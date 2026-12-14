@@ -13,6 +13,7 @@ extends Node
 ## Con Settings.rpg_survival = false no hay daño, ni agotamiento, ni game over (solo progresión).
 
 signal vitals_changed
+var _vit_sig := Vector4i(-1, -1, -1, -1)
 signal xp_gained(amount: int, reason: String)
 signal game_over
 
@@ -384,7 +385,11 @@ func _process(dt: float) -> void:
 	else:
 		focus = minf(focus + Progression.focus_regen(p()) * real_dt, max_focus())
 	_check_discovery(pos)
-	vitals_changed.emit()
+	# El panel solo se redibuja si algo visible ha cambiado (antes, cada fotograma).
+	var sig := Vector4i(int(health), int(200.0 * stamina / maxf(max_stamina(), 1.0)), int(200.0 * focus / maxf(max_focus(), 1.0)), int(exhausted))
+	if sig != _vit_sig:
+		_vit_sig = sig
+		vitals_changed.emit()
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_F:
