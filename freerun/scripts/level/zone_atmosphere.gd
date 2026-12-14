@@ -105,26 +105,71 @@ func _process(dt: float) -> void:
 	for z in ZONES:
 		_w_smooth[z] = lerpf(_w_smooth[z], zone_weight(z, p), k)
 	weights = _w_smooth.duplicate()
-	var v := _mix(weights)
-	sm.sky_top_color = v.top
-	sm.sky_horizon_color = v.hor
-	sm.ground_horizon_color = v.ghor
-	sm.ground_bottom_color = v.gbot
-	game.sun.light_energy = v.sun_e
-	game.sun.light_color = v.sun_c
-	game.sun.rotation_degrees = v.sun_r
-	var e: Environment = game.env.environment
-	e.ambient_light_energy = v.amb
-	e.ambient_light_color = v.amb_c
-	e.ambient_light_sky_contribution = v.amb_sky
-	e.fog_light_color = v.fog_c
-	e.fog_density = v.fog_d
-	e.tonemap_exposure = v.exp
-	e.glow_intensity = v.glow
-	e.glow_hdr_threshold = v.glow_t
-	e.adjustment_saturation = v.sat
+	# Rendimiento (móvil): cambiar el cielo o el sol obliga a la gráfica a redibujar y filtrar
+	# el cielo entero (mapa de reflejos). Antes se hacía en CADA fotograma y en un móvil eso
+	# hundía el juego a ~6 FPS. Ahora el ambiente solo se toca si cambia de verdad, y como
+	# mucho unas pocas veces por segundo (menos en el móvil).
+	_env_t -= dt
+	if _env_t <= 0.0:
+		_env_t = ENV_STEP_MOBILE if Settings.is_mobile() else ENV_STEP
+		_apply_mix(_mix(weights))
 	_tick_audio()
 	_tick_label(p)
+
+const ENV_STEP := 0.12           # segundos entre retoques del ambiente (ordenador)
+const ENV_STEP_MOBILE := 0.5     # móvil: menos veces (cada cambio de cielo cuesta mucho)
+var _env_t := 0.0
+var _applied := {}
+
+## Aplica la mezcla solo en lo que ha cambiado de forma apreciable. Cielo y sol (lo caro)
+## con un umbral algo mayor; el resto (niebla, exposición…) es barato.
+func _apply_mix(v: Dictionary) -> void:
+	var sky_dirty := false
+	for k in ["top", "hor", "ghor", "gbot"]:
+		if _changed(k, v[k], 0.006):
+			sky_dirty = true
+	if sky_dirty:
+		sm.sky_top_color = v.top
+		sm.sky_horizon_color = v.hor
+		sm.ground_horizon_color = v.ghor
+		sm.ground_bottom_color = v.gbot
+		for k in ["top", "hor", "ghor", "gbot"]:
+			_applied[k] = v[k]
+	if _changed("sun_r", v.sun_r, 0.4):
+		game.sun.rotation_degrees = v.sun_r
+		_applied["sun_r"] = v.sun_r
+	if _changed("sun_e", v.sun_e, 0.01):
+		game.sun.light_energy = v.sun_e
+		_applied["sun_e"] = v.sun_e
+	if _changed("sun_c", v.sun_c, 0.006):
+		game.sun.light_color = v.sun_c
+		_applied["sun_c"] = v.sun_c
+	var e: Environment = game.env.environment
+	for k in ["amb", "amb_c", "amb_sky", "fog_c", "fog_d", "exp", "glow", "glow_t", "sat"]:
+		if not _changed(k, v[k], 0.0005 if k == "fog_d" else 0.005):
+			continue
+		_applied[k] = v[k]
+		match k:
+			"amb": e.ambient_light_energy = v.amb
+			"amb_c": e.ambient_light_color = v.amb_c
+			"amb_sky": e.ambient_light_sky_contribution = v.amb_sky
+			"fog_c": e.fog_light_color = v.fog_c
+			"fog_d": e.fog_density = v.fog_d
+			"exp": e.tonemap_exposure = v.exp
+			"glow": e.glow_intensity = v.glow
+			"glow_t": e.glow_hdr_threshold = v.glow_t
+			"sat": e.adjustment_saturation = v.sat
+
+func _changed(k: String, val, eps: float) -> bool:
+	if not _applied.has(k):
+		return true
+	var old = _applied[k]
+	if val is Color:
+		var a: Color = old; var b: Color = val
+		return absf(a.r - b.r) > eps or absf(a.g - b.g) > eps or absf(a.b - b.b) > eps
+	if val is Vector3:
+		return (old as Vector3).distance_to(val) > eps
+	return absf(float(old) - float(val)) > eps
 
 func _tick_label(p: Vector3) -> void:
 	var d: Dictionary = DistrictBuilder.district_at(p)

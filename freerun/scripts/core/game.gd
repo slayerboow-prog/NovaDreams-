@@ -156,6 +156,9 @@ func _build_environment() -> void:
 	sm.ground_bottom_color = Color(0.3, 0.33, 0.38)
 	sm.sun_angle_max = 20.0
 	sky.sky_material = sm
+	# Mapa de reflejos del cielo pequeño: el cielo es un degradado suave y un mapa grande solo
+	# cuesta (sobre todo en el móvil) cada vez que el cielo cambia.
+	sky.radiance_size = Sky.RADIANCE_SIZE_32 if Settings.is_mobile() else Sky.RADIANCE_SIZE_64
 	e.background_mode = Environment.BG_SKY
 	e.sky = sky
 	# Luz de relleno del propio cielo (las sombras quedan azuladas y las caras al sol cálidas)
@@ -244,6 +247,7 @@ func _apply_draw_distance(f: float) -> void:
 
 ## Resolución dinámica: si los FPS caen por debajo de 28 se baja la escala de render (hasta 0,6)
 ## y se recupera poco a poco cuando sobra (por encima de 50).
+var _emergency := 0
 func _tick_resolution(dt: float) -> void:
 	if dt <= 0.0:
 		return
@@ -257,6 +261,15 @@ func _tick_resolution(dt: float) -> void:
 	var low := 0.4 if Settings.is_mobile() else 0.6
 	if _fps_avg < 28.0 and vp.scaling_3d_scale > low + 0.01:
 		vp.scaling_3d_scale = maxf(low, vp.scaling_3d_scale - 0.08)
+	elif _fps_avg < 22.0 and Settings.is_mobile() and _emergency < 2:
+		# Móvil muy justo aun con la resolución al mínimo: menos peatones y menos distancia
+		# de dibujado (dos escalones). Se nota poco y libera mucho a la gráfica.
+		_emergency += 1
+		_apply_draw_distance(VIS_SCALE[0] * (0.75 if _emergency == 1 else 0.55))
+		if crowd:
+			crowd.set_count(10 if _emergency == 1 else 0)
+			crowd.set_heroes(0)
+		print("Rendimiento: modo de emergencia ", _emergency, " (", snappedf(_fps_avg, 0.1), " FPS)")
 	elif _fps_avg > 50.0 and vp.scaling_3d_scale < top - 0.01:
 		vp.scaling_3d_scale = minf(top, vp.scaling_3d_scale + 0.05)
 
