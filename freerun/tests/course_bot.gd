@@ -33,14 +33,33 @@ func run_course(id: String, max_frames := 2400) -> Dictionary:
 	var st := {"i": 0, "lane": float(c.bot[0][2]), "phase": "", "pt": 0, "maxz": 0.0, "pitch": 0.0, "target": 0.0,
 		"was_air": false, "done": false, "trace": [], "twists": 0, "amp": 0.0, "water": false}
 	var steps: Array = c.bot
+	# Circuito por tramos: el bot sigue el guion de cada tramo y, pasada la línea de final de uno,
+	# gira la cámara hacia el siguiente (como haría el jugador) y sigue con su guion.
+	var legs: Array = [c]
+	if c.has("circuit"):
+		legs = Courses.all().filter(func(k): return k.get("circuit", "") == c.circuit)
+		legs.sort_custom(func(a, b): return int(a.leg) < int(b.leg))
+	st.c = c
+	st.leg = 0
+	st.steps = steps
 	var frames: int = await t.run(func(i: InputIntent, f: int):
-		var l := Courses.to_local(c, player.global_position)
+		var l := Courses.to_local(st.c, player.global_position)
+		if st.leg < legs.size() - 1 and l.z <= -float(st.c.length) + 1.0 and st.phase == "" and player.state == PlayerController.State.GROUND:
+			st.leg += 1
+			st.c = legs[st.leg]
+			st.steps = st.c.bot
+			st.i = 0
+			st.lane = float(st.c.bot[0][2]) if not st.c.bot.is_empty() else 0.0
+			st.walk = false
+			var dn := Courses.dir_of(st.c)
+			player.camera_yaw = atan2(-dn.x, -dn.z)
+			l = Courses.to_local(st.c, player.global_position)
 		st.maxz = minf(st.maxz, l.z)
 		st.water = st.water or player.state == PlayerController.State.SWIM
 		i.sprint = not st.get("walk", false)
 		var fwd := (0.8 if st.get("jog", false) else 0.5) if st.get("walk", false) else 1.0
 		# Carril: corrige hacia la x del guion
-		var lv := Courses.basis_of(c).inverse() * player.velocity
+		var lv := Courses.basis_of(st.c).inverse() * player.velocity
 		# tras el salto de pared se amortigua la vuelta al carril (sin pasarse de lado a lado)
 		var damp := 0.25 if f < st.get("damp_until", 0) else 0.0
 		i.move = Vector2(clampf((st.lane - l.x) * 0.6 - lv.x * damp, -0.5, 0.5), fwd)
@@ -87,6 +106,13 @@ func run_course(id: String, max_frames := 2400) -> Dictionary:
 					_twist(i, st)
 				elif st.was_air and player.state in [S.GROUND, S.ROLL]:
 					st.phase = ""
+			"roll":
+				# Se deja caer del borde corriendo y pulsa rodar justo antes de tocar el suelo
+				if player.state == S.AIR:
+					st.was_air = true
+					i.action_pressed = player.velocity.y < -1.5
+				elif st.was_air:
+					st.phase = ""
 			"wallrun":
 				i.jump_held = true
 				if player.state == S.WALLRUN:
@@ -110,8 +136,8 @@ func run_course(id: String, max_frames := 2400) -> Dictionary:
 					_twist(i, st)
 				elif st.was_air:
 					st.phase = ""
-		if st.i < steps.size():
-			var s: Array = steps[st.i]
+		if st.i < st.steps.size():
+			var s: Array = st.steps[st.i]
 			var act: String = s[1]
 			if act == "walljump":
 				if player.state == S.WALLRUN and player.state_time > 0.42:
@@ -150,6 +176,10 @@ func run_course(id: String, max_frames := 2400) -> Dictionary:
 						st.walk = false
 					"run":
 						st.walk = false
+					"roll":
+						st.phase = "roll"
+						st.was_air = false
+						st.walk = false
 					_ when act.begins_with("pat:"):
 						# Botón de truco de la botonera (mismo patrón que los botones): pat:id[+giros]
 						var parts := act.substr(4).split("+")
@@ -170,7 +200,7 @@ func run_course(id: String, max_frames := 2400) -> Dictionary:
 						st.target = TAU * (2.0 if act.begins_with("double") else 1.0)
 				st.i += 1
 		# El joystick es relativo a la cámara: el guion va en el marco del recorrido
-		var mv := Basis(Vector3.UP, deg_to_rad(float(c.yaw)) - player.camera_yaw) * Vector3(i.move.x, 0, -i.move.y)
+		var mv := Basis(Vector3.UP, deg_to_rad(float(st.c.yaw)) - player.camera_yaw) * Vector3(i.move.x, 0, -i.move.y)
 		i.move = Vector2(mv.x, -mv.z)
 		if not tracker.last_result.is_empty() and (st.water or not c.get("water", false) or f - st.get("fin", f) > 150):
 			st.done = true
@@ -182,7 +212,12 @@ func run_course(id: String, max_frames := 2400) -> Dictionary:
 	Settings.parkour_auto = keep_auto
 	var quals: Array = t.landings.map(func(r): return r.quality)
 	var missing: Array = []
-	for m in c.expect:
+	var expect: Array = []
+	for lg in legs:
+		for m in lg.expect:
+			if not m in expect:
+				expect.append(m)
+	for m in expect:
 		var ok := false
 		for alt in String(m).split("|"):
 			for got in t.moves:
@@ -193,7 +228,7 @@ func run_course(id: String, max_frames := 2400) -> Dictionary:
 	if c.get("water", false) and not st.water:
 		missing.append("entrada al agua")
 	return {"finished": not tracker.last_result.is_empty(), "time": float(tracker.last_result.get("time", 0.0)),
-		"gates": tracker.next_gate if tracker.last_result.is_empty() else c.gates.size(),
+		"gates": tracker.next_gate if tracker.last_result.is_empty() else c.gates.size(), "leg": st.leg,
 		"moves": t.moves.duplicate(), "landings": quals, "water": st.water, "missing": missing, "crash": "crash" in quals,
 		"steps_done": st.i, "steps": steps.size(), "reached_z": st.maxz, "frames": frames, "trace": st.trace}
 

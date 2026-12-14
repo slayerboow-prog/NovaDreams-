@@ -63,6 +63,8 @@ func build(parent: Node3D, level_info: Dictionary) -> Dictionary:
 	island.city_solids = main_kit.solids + dkit.solids + fkit.solids
 	island.build_geography(self)
 	info["course_clashes"] = Courses.clashes(main_kit.solids + dkit.solids + fkit.solids, info.water, info.get("island_roads", []))
+	if OS.has_environment("FREERUN_KEEP_SOLIDS"):
+		info["_solids"] = main_kit.solids + dkit.solids + fkit.solids     # (búsqueda de sitio para recorridos)
 	info["courses"] = Courses.new().build(self)
 	_boundaries()
 	_sea()

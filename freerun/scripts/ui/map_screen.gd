@@ -124,6 +124,8 @@ func _build_badges() -> void:
 			"desc": d[5], "rect": Rect2()})
 	courses.clear()
 	for c in game.level_info.get("courses", []):
+		if int(c.get("leg", 0)) > 0:
+			continue                      # circuito por tramos: una sola salida en el mapa
 		var st: Vector3 = c.start
 		courses.append([Vector2(st.x, st.z), String(c.id).to_upper(), String(c.kind), Vector2(c.dir.x, c.dir.z)])
 	spots.clear()
@@ -148,15 +150,30 @@ const COURSE_NAMES := {"urbano": "Recorrido urbano", "vertical": "Recorrido vert
 func _build_pois() -> void:
 	pois.clear()
 	sel_poi = {}
-	for c in game.level_info.get("courses", []):
+	var all_c: Array = game.level_info.get("courses", [])
+	for c in all_c:
+		if int(c.get("leg", 0)) > 0:
+			continue
 		var d: Vector3 = c.dir
 		var route := PackedVector2Array([Vector2(c.start.x, c.start.z)])
-		for g in c.get("gates", []):
-			route.append(Vector2(g.x, g.z))
-		if c.has("finish"):
-			route.append(Vector2(c.finish.x, c.finish.z))
-		pois.append({"kind": "course", "route": route, "diff": int(c.get("diff", 1)), "len": float(c.get("length", 0.0)),
-			"pos": c.start, "name": "%s · %s" % [String(c.id).to_upper(), String(c.name)],
+		var total := 0.0
+		var title := "%s · %s" % [String(c.id).to_upper(), String(c.name)]
+		var legs := [c]
+		if c.has("circuit"):
+			# Circuito por tramos: la ruta sigue todos los tramos, de la salida a la meta final
+			legs = all_c.filter(func(k): return k.get("circuit", "") == c.circuit)
+			legs.sort_custom(func(a, b): return int(a.leg) < int(b.leg))
+			title = String(c.get("circuit_name", c.name))
+		for lg in legs:
+			if lg != c:
+				route.append(Vector2(lg.start.x, lg.start.z))
+			for g in lg.get("gates", []):
+				route.append(Vector2(g.x, g.z))
+			if lg.has("finish"):
+				route.append(Vector2(lg.finish.x, lg.finish.z))
+			total += float(lg.get("length", 0.0))
+		pois.append({"kind": "course", "route": route, "diff": int(c.get("diff", 1)), "len": total,
+			"pos": c.start, "name": title,
 			"sub": COURSE_NAMES.get(String(c.kind), "Recorrido"), "col": COURSE_COL.get(String(c.kind), PURPLE_L),
 			"desc": "Salida del recorrido. Dificultad %d de 5: corre hacia la flecha y el cronómetro arranca solo." % int(c.get("diff", 1)), "dir": d})
 	var lp: Dictionary = game.level_info.get("launch_points", {})

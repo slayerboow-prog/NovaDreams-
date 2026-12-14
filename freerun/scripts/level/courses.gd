@@ -51,12 +51,13 @@ static func dir_of(c: Dictionary) -> Vector3:
 	return basis_of(c) * Vector3.FORWARD
 
 ## Rectángulo del mundo (x0, z0, x1, z1) que ocupa cada recorrido (el terreno se aplana ahí).
-static func footprints() -> Array:
+static func footprints(cs: Array = []) -> Array:
 	var out: Array = []
-	for c in all():
+	for c in (cs if not cs.is_empty() else all()):
 		var hw: float = c.width * 0.5
 		var ln := float(c.get("land", c.length))
-		var pts := [Vector3(-hw, 0, 4.0), Vector3(hw, 0, 4.0), Vector3(-hw, 0, -ln), Vector3(hw, 0, -ln)]
+		var rear := 4.0 if int(c.get("leg", 0)) == 0 else 0.0
+		var pts := [Vector3(-hw, 0, rear), Vector3(hw, 0, rear), Vector3(-hw, 0, -ln), Vector3(hw, 0, -ln)]
 		var mn := Vector2(INF, INF)
 		var mx := Vector2(-INF, -INF)
 		for p in pts:
@@ -66,13 +67,30 @@ static func footprints() -> Array:
 		out.append([mn.x, mn.y, mx.x, mx.y])
 	return out
 
+## Huella conjunta de cada circuito por tramos (el interior del cuadrado también queda llano).
+static func circuit_rects(cs: Array = []) -> Array:
+	var src := cs if not cs.is_empty() else all()
+	var fps := footprints(src)
+	var by := {}
+	for k in src.size():
+		var cid := String(src[k].get("circuit", ""))
+		if cid == "":
+			continue
+		var f: Array = fps[k]
+		if not by.has(cid):
+			by[cid] = f.duplicate()
+		else:
+			var u: Array = by[cid]
+			by[cid] = [minf(u[0], f[0]), minf(u[1], f[1]), maxf(u[2], f[2]), maxf(u[3], f[3])]
+	return by.values()
+
 ## Choques de la huella de cada recorrido (carril + 1 m de margen) con lo que ya hay en el mundo:
 ## cualquier sólido que asome más de 25 cm sobre el suelo o agua que no sea del propio recorrido.
 ## Devuelve ["id: AABB", ...]; vacío = el recorrido cabe limpio.
-static func clashes(solids: Array, water: Array, roads: Array = []) -> Array:
+static func clashes(solids: Array, water: Array, roads: Array = [], only: Array = []) -> Array:
 	var out: Array = []
-	var fps := footprints()
-	var cs := all()
+	var cs := all() if only.is_empty() else only
+	var fps := footprints(cs)
 	for k in cs.size():
 		var f: Array = fps[k]
 		var c: Dictionary = cs[k]
@@ -95,6 +113,8 @@ static func clashes(solids: Array, water: Array, roads: Array = []) -> Array:
 					break
 		# Otros recorridos
 		for k2 in range(k + 1, cs.size()):
+			if c.has("circuit") and cs[k2].get("circuit", "") == c.circuit:
+				continue                  # los tramos de un circuito se tocan en las esquinas
 			var g: Array = fps[k2]
 			if Rect2(f[0], f[1], f[2] - f[0], f[3] - f[1]).intersects(Rect2(g[0], g[1], g[2] - g[0], g[3] - g[1])):
 				out.append("%s: se solapa con %s" % [c.id, cs[k2].id])
@@ -215,13 +235,27 @@ func _build_one(wb: WorldBuilder, c: Dictionary) -> Dictionary:
 	var L: float = c.length
 	var LL := float(c.get("land", L))
 	# Pavimento del recorrido (con bordillo); en los de costa, solo la parte en tierra
-	var mid := to_world(c, Vector3(0, -0.25 + FLOOR_Y * 0.5, (4.0 - LL) * 0.5))
-	kit.box(mid, Vector3(c.width, 0.5 + FLOOR_Y, LL + 4.0), c.floor, yaw)
+	# (tramo intermedio de un circuito: sin los 4 m de detrás, que ya son la esquina del anterior)
+	var rear := 4.0 if int(c.get("leg", 0)) == 0 else 0.0
+	var mid := to_world(c, Vector3(0, -0.25 + FLOOR_Y * 0.5, (rear - LL) * 0.5))
+	kit.box(mid, Vector3(c.width, 0.5 + FLOOR_Y, LL + rear), c.floor, yaw)
+	# Bordillos; si el circuito sigue, se cortan antes de la esquina (para girar sin tropezar)
+	var curb_end := LL - float(c.get("corner", 0.0))
 	for sd in [-1.0, 1.0]:
-		kit.box(to_world(c, Vector3(sd * (hw + 0.15), 0.06, (4.0 - LL) * 0.5)), Vector3(0.3, 0.12, LL + 4.0), "concrete_d", yaw, false)
-	# Arcos de salida y meta (postes fuera del carril, travesaño alto)
-	_gate(kit, c, 0.0, "purple")
-	_gate(kit, c, -L + 2.0, "neon_violet")
+		kit.box(to_world(c, Vector3(sd * (hw + 0.15), 0.06, (rear - curb_end) * 0.5)), Vector3(0.3, 0.12, curb_end + rear), "concrete_d", yaw, false)
+	# Arcos de salida y meta (postes fuera del carril, travesaño alto). En un circuito por tramos,
+	# solo la salida del primero y la meta del último; en las esquinas, flechas de giro en el suelo.
+	var leg := int(c.get("leg", 0))
+	var legs := int(c.get("legs", 1))
+	if leg == 0:
+		_gate(kit, c, 0.0, "purple")
+	else:
+		_turn_arrow(kit, c, 1.2)
+	if leg == legs - 1:
+		_gate(kit, c, -L + 2.0, "neon_violet")
+	else:
+		for k in 3:
+			kit.box(to_world(c, Vector3(0, FLOOR_Y + 0.012, -L + 2.0 - k * 0.6)), Vector3(c.width - 2.0, 0.02, 0.22), "neon_cyan", yaw, false)
 	# Marcas de tramo (franjas en el suelo, sin colisión)
 	for gz in c.gates:
 		kit.box(to_world(c, Vector3(0, FLOOR_Y + 0.01, gz)), Vector3(c.width - 0.6, 0.02, 0.3), "purple", yaw, false)
@@ -229,6 +263,9 @@ func _build_one(wb: WorldBuilder, c: Dictionary) -> Dictionary:
 	for p in c.pieces:
 		var size: Vector3 = p.size
 		var b: Vector3 = p.base
+		if String(p.k).begins_with("scn_"):
+			_scenery(kit, c, p, base_y)
+			continue
 		match p.k:
 			"stairs":
 				var start := to_world(c, Vector3(b.x, base_y + b.y, b.z))
@@ -245,9 +282,75 @@ func _build_one(wb: WorldBuilder, c: Dictionary) -> Dictionary:
 	var gates_w: Array = []
 	for gz in c.gates:
 		gates_w.append(to_world(c, Vector3(0, base_y, gz)))
-	return {"id": c.id, "name": c.name, "kind": c.kind, "diff": c.diff, "start": to_world(c, Vector3(0, base_y, 0)),
+	var out := {"id": c.id, "name": c.name, "kind": c.kind, "diff": c.diff, "start": to_world(c, Vector3(0, base_y, 0)),
 		"dir": dir_of(c), "yaw": yaw, "width": c.width, "length": L, "gates": gates_w,
 		"finish": to_world(c, Vector3(0, base_y, -L + 2.0)), "anchor": c.anchor}
+	for k in ["circuit", "circuit_name", "leg", "legs"]:
+		if c.has(k):
+			out[k] = c[k]
+	return out
+
+## Flecha de giro en el suelo a la entrada de un tramo intermedio (marca por dónde seguir).
+func _turn_arrow(kit: WorldKit, c: Dictionary, z: float) -> void:
+	var yaw: float = c.yaw
+	kit.box(to_world(c, Vector3(0, FLOOR_Y + 0.012, z)), Vector3(c.width - 2.0, 0.02, 0.3), "neon_cyan", yaw, false)
+	for k in 3:
+		var zz := z - 1.2 - k * 1.1
+		for sd in [-1.0, 1.0]:
+			kit.box(to_world(c, Vector3(sd * 0.45, FLOOR_Y + 0.012, zz)), Vector3(1.2, 0.02, 0.28), "neon_cyan", yaw - sd * 40.0, false)
+
+## Decoración de un recorrido (CourseLane.scenery): grafiti geométrico, jardineras, árboles,
+## farolas, contenedores… Barata (pocas cajas, sin luces) y casi toda sin colisión.
+func _scenery(kit: WorldKit, c: Dictionary, p: Dictionary, base_y: float) -> void:
+	var b: Vector3 = p.base
+	var size: Vector3 = p.size
+	var yaw: float = float(c.yaw) + float(p.yaw)
+	var col: bool = p.get("collide", false)
+	var kind := String(p.k).substr(4)
+	var bas := Basis(Vector3.UP, deg_to_rad(yaw))
+	var at := func(local: Vector3) -> Vector3: return to_world(c, b + Vector3(0, base_y, 0)) + bas * local
+	match kind:
+		"box":
+			kit.box(at.call(Vector3(0, size.y * 0.5, 0)), size, p.mat, yaw, col)
+		"cyl":
+			kit.cyl(at.call(Vector3(0, size.y * 0.5, 0)), size.x, size.y, p.mat, col, Basis(), 10)
+		"tree":
+			kit.cyl(at.call(Vector3(0, size.y * 0.3, 0)), 0.16, size.y * 0.6, "bark", col, Basis(), 6)
+			kit.rock(at.call(Vector3(0, size.y * 0.72, 0)), Vector3(size.x, size.y * 0.5, size.x), "foliage", yaw, false, 0.35, false)
+			kit.rock(at.call(Vector3(size.x * 0.22, size.y * 0.92, -size.x * 0.12)), Vector3(size.x * 0.65, size.y * 0.32, size.x * 0.65), "foliage", yaw + 40.0, false, 0.35, false)
+		"planter":
+			kit.box(at.call(Vector3(0, 0.25, 0)), Vector3(size.x, 0.5, size.z), "concrete_d", yaw, col)
+			kit.box(at.call(Vector3(0, 0.51, 0)), Vector3(size.x - 0.2, 0.04, size.z - 0.2), "grass", yaw, false)
+			var nb := maxi(1, int(size.x / 1.4))
+			for i in nb:
+				var xo := -size.x * 0.5 + (i + 0.5) * size.x / nb
+				kit.rock(at.call(Vector3(xo, 0.85, 0)), Vector3(0.9, 0.7, minf(size.z - 0.3, 0.9)), "foliage", yaw + i * 33.0, false, 0.35, false)
+		"lamp":
+			kit.cyl(at.call(Vector3(0, 2.3, 0)), 0.07, 4.6, "steel", col, Basis(), 6)
+			kit.box(at.call(Vector3(0, 4.62, -0.45)), Vector3(0.22, 0.1, 1.0), "steel", yaw, false)
+			kit.box(at.call(Vector3(0, 4.55, -0.85)), Vector3(0.3, 0.05, 0.4), "neon_amber", yaw, false)
+		"mural", "paint":
+			# Pared de hormigón con grafiti geométrico de colores por las dos caras ("paint": solo el
+			# grafiti, sobre la cara de una pared que ya existe, hacia -z local)
+			if kind == "mural":
+				kit.box(at.call(Vector3(0, size.y * 0.5, 0)), size, p.mat, yaw, col)
+			var rng := RandomNumberGenerator.new()
+			rng.seed = hash(str(c.id) + str(b))
+			var cols := ["neon_pink", "neon_cyan", "neon_amber", "neon_violet", "metal_y", "cont_g", "cont_r", "facade_sky"]
+			for face in ([-1.0, 1.0] if kind == "mural" else [-1.0]):
+				var zf: float = face * (size.z * 0.5 + 0.015)
+				var n := int(size.x / 1.1) + 2
+				for i in n:
+					var w := rng.randf_range(0.6, 2.2)
+					var h := rng.randf_range(0.4, size.y * 0.75)
+					var xo := rng.randf_range(-size.x * 0.5 + w * 0.5, size.x * 0.5 - w * 0.5)
+					var yo := rng.randf_range(0.25 + h * 0.5, size.y - 0.15 - h * 0.5)
+					var rot := rng.randf_range(-35.0, 35.0)
+					var m: String = cols[rng.randi() % cols.size()]
+					kit.box_basis(at.call(Vector3(xo, yo, zf)), Vector3(w, h, 0.02), bas * Basis(Vector3.BACK, deg_to_rad(rot)), m, false)
+				# Franja de firma (trazo largo y fino de otro color)
+				var sm: String = cols[rng.randi() % cols.size()]
+				kit.box_basis(at.call(Vector3(0, size.y * 0.35, zf * 1.02)), Vector3(size.x * 0.8, 0.12, 0.02), bas * Basis(Vector3.BACK, deg_to_rad(rng.randf_range(-8.0, 8.0))), sm, false)
 
 func _rot_aabb(c: Dictionary, b: Vector3, size: Vector3) -> AABB:
 	var a := AABB(to_world(c, b + Vector3(-size.x * 0.5, 0, -size.z * 0.5)), Vector3.ZERO)
