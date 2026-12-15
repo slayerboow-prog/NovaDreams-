@@ -432,6 +432,7 @@ const TWIST_DEAD := 0.1
 const CHUTADA_TURN := PI / 4.0         # 45° justo al despegar, girando la cintura (sigue siendo chutada)
 const CHUTADA_TURN_TIME := 0.16        # s: el giro se hace en el despegue, no durante el mortal
 const CHUTADA_TILT := 0.42             # inclinación del eje durante la chutada
+const DOUBLE_SET_RATE := 3.0          # rad/s de giro al subir antes de agruparse en un doble
 const TWIST_TILT := 0.32               # mortal con tirabuzón: el eje va algo en diagonal (no tan recto)
 ## Joystick GIRO (modo gestos), dos zonas: inclinarlo un poco = GIRO (gira sin frenar el mortal:
 ## caben dobles, uno con tirabuzón y otro sin); deslizar más allá de TWIST_MODE_AT = TIRABUZÓN
@@ -744,6 +745,14 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 			var want: float = base[ax] * lerpf(open_mult, tuck_m, tuck_amount)
 			if ax in ["pitch", "roll"]:
 				want = minf(want, HUMAN_FLIP_MAX * minf(spin_bonus, 1.1))   # límite humano de giro
+				if goal[ax] >= 2 and style != "side" and ground_cap > 0 and dir.twist == 0:
+					# Doble (o más): como un gimnasta, sale del suelo abierto y gira despacio mientras
+					# sube, y se agrupa cuando justo le da el tiempo; así la 1.ª vuelta pasa por lo
+					# más alto y la 2.ª va bajando (antes la 2.ª era la que se veía más alta)
+					var left_ang: float = goal[ax] * period - prog
+					var fast := HUMAN_FLIP_MAX * minf(spin_bonus, 1.1)
+					if raw_left - 0.12 > left_ang / fast + 0.03:
+						want = minf(want, DOUBLE_SET_RATE)
 			if twist_mode and ax != "twist":
 				# Modo tirabuzón: el mortal cede ante el tirabuzón, pero solo hasta donde aún puede
 				# completar su vuelta antes de llegar al suelo (si no, el atleta caería de cabeza)
