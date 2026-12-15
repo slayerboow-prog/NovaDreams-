@@ -2165,7 +2165,7 @@ func _gather_pose(kind: String, rs: float, ph: float) -> Dictionary:
 		"front":
 			# Agrupado cerrado, cabeza metida, manos abrazando las espinillas
 			return {"spine": Vector3(-0.6, 0, 0), "neck": Vector3(-0.6, 0, 0),
-				"hip_l": Vector3(2.0, 0, -0.06), "hip_r": Vector3(1.98, 0, 0.06), "knee_l": Vector3(-2.2, 0, 0), "knee_r": Vector3(-2.18, 0, 0),
+				"hip_l": Vector3(1.8, 0, -0.36), "hip_r": Vector3(1.77, 0, 0.36), "knee_l": Vector3(-1.55, 0, 0), "knee_r": Vector3(-1.52, 0, 0),
 				"shoulder_l": Vector3(0.75, 0, 0.12), "shoulder_r": Vector3(0.75, 0, -0.12),
 				"elbow_l": Vector3(1.75, 0, 0), "elbow_r": Vector3(1.75, 0, 0)}
 		"webster":
@@ -2267,10 +2267,12 @@ func _gather_pose(kind: String, rs: float, ph: float) -> Dictionary:
 	# Backflip real: espalda algo redonda, rodillas a un palmo del pecho (muslo-tronco ~30°),
 	# rodillas flexionadas ~123° y las manos agarrando rodillas / espinillas con los codos
 	# flexionados; la cabeza neutra
-	return {"spine": Vector3(-0.55, 0, 0), "neck": Vector3(0.05, 0, 0),
-		"hip_l": Vector3(2.3, 0, -0.1), "hip_r": Vector3(2.27, 0, 0.1), "knee_l": Vector3(-2.3, 0, 0), "knee_r": Vector3(-2.27, 0, 0),
-		"shoulder_l": Vector3(0.75, 0, -0.2), "shoulder_r": Vector3(0.75, 0, 0.2),
-		"elbow_l": Vector3(1.4, 0, 0), "elbow_r": Vector3(1.4, 0, 0)}
+	# (Como un traceur: piernas abiertas, rodillas hacia delante a un palmo y medio del pecho (~30 cm),
+	# sin doblarlas del todo, manos en las espinillas y la cabeza metida hacia abajo, entre las piernas)
+	return {"spine": Vector3(-0.60, 0, 0), "neck": Vector3(-0.55, 0, 0),
+		"hip_l": Vector3(1.80, 0, -0.38), "hip_r": Vector3(1.77, 0, 0.38), "knee_l": Vector3(-1.5, 0, 0), "knee_r": Vector3(-1.47, 0, 0),
+		"shoulder_l": Vector3(0.85, 0, -0.3), "shoulder_r": Vector3(0.85, 0, 0.3),
+		"elbow_l": Vector3(1.2, 0, 0), "elbow_r": Vector3(1.2, 0, 0)}
 
 ## Cork: patada de la pierna de atrás (derecha si cork_side = 1) con los brazos arriba.
 const CORK_KICK := {"spine": Vector3(0.22, 0, 0), "neck": Vector3(0.35, 0, 0),

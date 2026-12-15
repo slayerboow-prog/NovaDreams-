@@ -27,6 +27,7 @@ var camera_framing := true       # móvil: el atleta se encuadra arriba a la izq
 var camera_fx := 1.0               # intensidad de la cámara cinematográfica (hombro, impulsos, balanceo): 0 apagada … 1,5
 var camera_response := 1.0         # rapidez con la que la cámara cambia de encuadre entre acciones
 var camera_fov := 1.0              # campo de visión: 0,85 cerrado … 1,2 abierto
+var fps_target := 60                # (no se guarda) 60 en gama alta; 30 estables si el móvil no llega
 var motion_blur := true            # desenfoque de velocidad en los bordes (el atleta siempre nítido)
 var motion_blur_amount := 1.0      # cantidad de desenfoque
 ## Acrobacias: 0 doble joystick (rueda) · 1 solo gestos · 2 solo cruceta · 3 gestos + cruceta

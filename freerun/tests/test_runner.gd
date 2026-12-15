@@ -194,6 +194,7 @@ func _run_all() -> void:
 	await t_hang_thin_wall()
 	await t_flip_rules()
 	await t_double_shape()
+	await t_knee_probe()
 	await t_hang_no_clip()
 	await t_mocap_backflip()
 	await t_mocap_cmu_flips()
@@ -3482,6 +3483,22 @@ func t_auto_quality_mobile() -> void:
 		game._tick_resolution(0.2)
 	check("Móvil a 5 FPS en Alta: baja la calidad sola hasta Baja (al principio %d, al final %d, sombras %s)" % [early, Settings.graphics_preset, str(game.sun.shadow_enabled)],
 		early == 2 and Settings.graphics_preset == 0 and not game.sun.shadow_enabled and get_viewport().msaa_3d == Viewport.MSAA_DISABLED, "")
+	# Gama media-alta a 45 FPS en Alta: baja resolución buscando 60 y, si no llega, se fija en 30
+	# FPS estables (recupera la resolución y apaga el desenfoque); la calidad no baja
+	Settings.graphics_preset = 2
+	game.apply_graphics()
+	var top: float = game.res_top()
+	var ws := DisplayServer.window_get_size()
+	game._res_play_t = 0.0
+	game._fps_avg = 45.0
+	var min_scale := 9.0
+	for k in 1800:                     # 40 s a 45 FPS
+		game._tick_resolution(1.0 / 45.0)
+		min_scale = minf(min_scale, get_viewport().scaling_3d_scale)
+	check("Móvil a 45 FPS en Alta: baja resolución (%.2f → %.2f) y se fija en 30 FPS estables (%d), sin bajar la calidad (%d)" % [top, min_scale, Settings.fps_target, Settings.graphics_preset],
+		min_scale < top - 0.05 and Settings.fps_target == 30 and Engine.max_fps == 30 and Settings.graphics_preset == 2 and absf(get_viewport().scaling_3d_scale - top) < 0.01, "ventana %s" % str(ws))
+	check("Móvil en Alta: límite de píxeles por pantalla (%.2f MP a escala %.2f)" % [ws.x * ws.y * top * top / 1000000.0, top],
+		ws.x * ws.y * top * top <= 1.5e6 * 1.01 or absf(top - 1.0) < 0.001, "")
 	Settings._mobile = mob0
 	Settings.graphics_preset = pre0
 	Settings.save_settings()
@@ -5975,6 +5992,35 @@ func t_double_shape() -> void:
 	check("Doble tras rondada: 1.ª vuelta en lo más alto (%.2f m de %.2f) y 2.ª bajando (%.2f m)" % [st.y1, st.apex, st.y2],
 		"Double Backflip" in moves and st.apex - st.y1 < 0.12 and st.y2 < st.y1 - 0.2, str(moves))
 	check("Doble tras rondada: la 2.ª vuelta no se ve más alta (pies %.2f m → %.2f m)" % [st.f1, st.f2], st.f2 <= st.f1 + 0.02, "")
+	Settings.trick_controls = old
+
+## Agrupado del doble (rondada + doble atrás): piernas abiertas, rodillas a un palmo y medio del
+## pecho (no lo tocan) y las manos agarrando las espinillas.
+func t_knee_probe() -> void:
+	var old := Settings.trick_controls
+	Settings.trick_controls = 5
+	var rig: BodyRig = game.rig
+	await place(Vector3(-35, 0.1, 40), Vector3.FORWARD)
+	player._start_skill("roundoff", 1)
+	var st := {"n": 0, "kc": [], "hand": [], "gs": 0.0}
+	await run(func(i, f):
+		var air := player.state == PlayerController.State.AIR
+		if st.n == 0 and player.state == PlayerController.State.SKILL and player.skill.get("linked", false):
+			i.pattern = {"id": "back", "ok": true, "kind": "pattern", "side": 1}; st.n = 1
+		elif st.n == 1 and air:
+			i.pattern = {"id": "back", "ok": true, "kind": "pattern", "side": 1}; st.n = 2
+		if air and player.tricks.tuck_amount > 0.9:
+			var j: Dictionary = rig.joints
+			var chest := (j.spine as Node3D).global_transform * Vector3(0, 0.32, 0)
+			var kn := ((j.knee_l as Node3D).global_position + (j.knee_r as Node3D).global_position) * 0.5
+			st.kc.append(kn.distance_to(chest))
+			st.hand.append(maxf(rig.limb_end("hl").distance_to(rig.shin_grip("l")), rig.limb_end("hr").distance_to(rig.shin_grip("r"))))
+			st.gs = maxf(st.gs, rig._grab_s), 300,
+		func(): return st.n == 2 and _f > 40 and player.state == PlayerController.State.GROUND)
+	var kc: Array = st.kc; var hd: Array = st.hand
+	kc.sort(); hd.sort()
+	check("Agrupado del doble: rodillas a un palmo y medio del pecho (%.2f m) y manos en las espinillas (%.3f m)" % [kc[kc.size() / 2], hd[hd.size() / 2]],
+		kc.size() > 10 and kc[kc.size() / 2] > 0.22 and kc[kc.size() / 2] < 0.4 and hd[hd.size() / 2] < 0.05, "")
 	Settings.trick_controls = old
 
 func t_hang_no_clip() -> void:
