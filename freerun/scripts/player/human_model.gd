@@ -35,6 +35,7 @@ var wrists := {}          # muñecas del BodyRig: giro de la mano respecto al an
 ## malla no mide lo mismo que el del BodyRig ni sale del mismo sitio: sin este ajuste final la mano
 ## quedaba a ~20 cm de la barra (flotando delante) y el brazo se veía estirado de más.
 var hand_goals := {}
+var foot_dirs := {}         # lado -> hacia dónde apuntan los dedos del pie (mundo); solo este fotograma
 var _links := []          # [articulación, hueso, base de corrección C]
 var _pelvis_off := Vector3.ZERO
 var _pelvis_bone := -1
@@ -388,6 +389,18 @@ func sync(grip := 0.0) -> void:
 
 	if not hand_goals.is_empty():
 		_hand_ik(sk_inv)
+	# Pie apoyado en una pared: la puntera (media planta) contra el muro, no el pie colgando
+	for sd in foot_dirs.keys():
+		var fi := skeleton.find_bone("foot_" + sd)
+		var bi2 := skeleton.find_bone("ball_" + sd)
+		if fi < 0 or bi2 < 0:
+			continue
+		var fp := skeleton.get_bone_global_pose(fi)
+		var fv := (fp.basis * skeleton.get_bone_rest(bi2).origin).normalized()
+		var want := (sk_inv.basis * (foot_dirs[sd] as Vector3)).normalized()
+		var ax := fv.cross(want)
+		if ax.length() > 0.001:
+			skeleton.set_bone_global_pose(fi, Transform3D(Basis(ax.normalized(), fv.angle_to(want)) * fp.basis, fp.origin))
 	# Proporciones cartoon: cabeza y manos algo mayores (el cuerpo no cambia)
 	for bn in CARTOON_SCALE:
 		var bi := skeleton.find_bone(bn)
@@ -430,3 +443,15 @@ func _hand_ik(sk_inv: Transform3D) -> void:
 		var wr2 := skeleton.get_bone_global_pose(hi).origin
 		var r2 := Quaternion((wr2 - lp.origin).normalized(), (sh + dir * d - lp.origin).normalized())
 		skeleton.set_bone_global_pose(li, Transform3D(Basis(r2) * lp.basis, lp.origin))
+		# Tercer dato opcional: hacia dónde apuntan los dedos (mano apoyada sobre un borde: palma
+		# encima y dedos por encima de la arista, no siguiendo la línea del antebrazo hacia el aire)
+		if g.size() > 2:
+			var mi := skeleton.find_bone("middle_01_" + sd)
+			if mi >= 0:
+				var hp := skeleton.get_bone_global_pose(hi)
+				var f := (hp.basis * skeleton.get_bone_rest(mi).origin).normalized()
+				var want := (sk_inv.basis * (g[2] as Vector3)).normalized()
+				var ax := f.cross(want)
+				if ax.length() > 0.001:
+					var rot := Basis(ax.normalized(), f.angle_to(want))
+					skeleton.set_bone_global_pose(hi, Transform3D(rot * hp.basis, hp.origin))

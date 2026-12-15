@@ -192,8 +192,8 @@ static func tuned(p: Dictionary, injury := 0.0) -> MoveTuning:
 	t.walljump_up *= 1.0 + 0.015 * f
 	t.tictac_up *= 1.0 + 0.015 * f
 	t.wallrun_up_boost *= 1.0 + 0.015 * f
-	t.climb_up_time *= 1.0 - 0.03 * f
-	t.mantle_time *= 1.0 - 0.03 * f
+	t.climb_up_time *= 1.0 - 0.02 * f
+	t.mantle_time *= 1.0 - 0.02 * f
 	t.bar_pump_mult = 1.0 + 0.06 * f
 	# CONCENTRACIÓN: algo más de precisión al girar (margen de recepción +2 %/punto)
 	t.perfect_angle *= 1.0 + 0.02 * c
