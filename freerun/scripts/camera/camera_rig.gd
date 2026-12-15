@@ -578,7 +578,21 @@ static func _thin_shape(info: Dictionary) -> bool:
 		PhysicsServer3D.SHAPE_BOX:
 			var he: Vector3 = data
 			var small := int(he.x < 0.1) + int(he.y < 0.1) + int(he.z < 0.1)
-			return small >= 2
+			if small >= 2:
+				return true
+			# Postes y columnas estrechas (hasta ~70 cm de lado y más altos que anchos): la cámara no
+			# se mete en la espalda del atleta por un poste que queda detrás; se ve a través
+			var bt: Transform3D = PhysicsServer3D.body_get_state(rid, PhysicsServer3D.BODY_STATE_TRANSFORM)
+			var st: Transform3D = PhysicsServer3D.body_get_shape_transform(rid, int(info.get("shape", 0)))
+			var basis: Basis = (bt.basis * st.basis).orthonormalized()
+			var up: Vector3 = basis.inverse() * Vector3.UP
+			var ax := 1 if absf(up.y) > 0.9 else (0 if absf(up.x) > 0.9 else (2 if absf(up.z) > 0.9 else -1))
+			if ax < 0:
+				return false
+			var tall: float = he[ax]
+			var w1: float = he[(ax + 1) % 3]
+			var w2: float = he[(ax + 2) % 3]
+			return w1 < 0.36 and w2 < 0.36 and tall > maxf(w1, w2) * 1.5
 		PhysicsServer3D.SHAPE_CYLINDER, PhysicsServer3D.SHAPE_CAPSULE:
 			return float((data as Dictionary).get("radius", 1.0)) < 0.1
 	return false

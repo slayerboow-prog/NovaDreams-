@@ -6704,6 +6704,19 @@ func t_camera_narrow() -> void:
 		d > 0.9 and up > 0.3 and game.rig.visible, "")
 	for b in made:
 		b.queue_free()
+	made.clear()
+	# Poste de madera (0,6 × 1,8 m) justo detrás del atleta en campo abierto: la cámara no se
+	# acerca a la espalda por él (se ve a través del poste)
+	var c2 := Vector3(-35, 0, 52)
+	mk.call(c2 + Vector3(0, 0.9, 1.3), Vector3(0.6, 1.8, 0.6))
+	await frames(2)
+	await place(c2 + Vector3(0, 0.1, 0), Vector3.FORWARD)
+	game.camera.snap()
+	await run(func(i, f): pass, 90)
+	var d2 := cam.global_position.distance_to(player.global_position + Vector3.UP * 1.55)
+	check("Cámara con un poste estrecho detrás: no se pega a la espalda (%.2f m)" % d2, d2 > 2.2, "")
+	for b in made:
+		b.queue_free()
 	game.camera.set_process(false)
 	await frames(2)
 
