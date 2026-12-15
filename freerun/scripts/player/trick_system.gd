@@ -446,6 +446,13 @@ const TWIST_MODE_FLIP := 0.5           # zona TIRABUZÓN: el mortal gira a la mi
 func twist_input(x: float, dt: float, t: MoveTuning, held := false) -> void:
 	if _twist_locked():
 		x = 0.0
+	# El tirabuzón va dentro del mortal: al acabar el mortal (o a punto de tocar el suelo) se da
+	# por soltado GIRO y para en el medio tirabuzón siguiente; nunca gira de pie
+	if active and int(dir.get("pitch", 0)) != 0 and float(goal.get("pitch", 0)) > 0.0:
+		var fp := absf(float(total.pitch)) / (TAU * float(goal.pitch))
+		if fp > 0.97 or _time_left < 0.15:
+			x = 0.0
+			held = false
 	var u := clampf((absf(x) - TWIST_DEAD) / (1.0 - TWIST_DEAD), 0.0, 1.0)
 	twist_mode = layout_twist and absf(x) >= TWIST_MODE_AT
 	held = held or u > 0.0

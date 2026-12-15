@@ -2216,7 +2216,7 @@ func _gather_pose(kind: String, rs: float, ph: float) -> Dictionary:
 			# Estirado al 90 % y con las piernas juntas (el 35 % de agrupado con 1 tirabuzón lo
 			# añade la forma del tirabuzón en TrickSystem)
 			return {"spine": Vector3(-0.06, 0, 0), "neck": Vector3(0.1, 0, 0),
-				"hip_l": Vector3(0.18, 0, 0.03), "hip_r": Vector3(0.18, 0, -0.03),
+				"hip_l": Vector3(0.18, 0, 0.1), "hip_r": Vector3(0.18, 0, -0.1),
 				"knee_l": Vector3(-0.22, 0, 0), "knee_r": Vector3(-0.22, 0, 0),
 				"shoulder_l": Vector3(0.55, 0, 0.6), "shoulder_r": Vector3(0.55, 0, -0.6),
 				"elbow_l": Vector3(2.35, 0, 0), "elbow_r": Vector3(2.35, 0, 0)}
@@ -2602,7 +2602,7 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 				# Piernas juntas (nada de rodillas abiertas como en el backflip) y las dos iguales
 				for sd in ["_l", "_r"]:
 					var hv: Vector3 = gp.get("hip" + sd, Vector3.ZERO)
-					gp["hip" + sd] = Vector3(hv.x, 0.0, 0.03 if sd == "_l" else -0.03)
+					gp["hip" + sd] = Vector3(hv.x, 0.0, 0.1 if sd == "_l" else -0.1)   # rodillas y pies tocándose
 				gp["knee_r"] = gp.get("knee_l", Vector3.ZERO)
 			_apply(p, gp, tr.tuck_amount * gather * (1.0 - open))
 		# Vuelta completada: se abre estirando las piernas hacia el suelo (no se queda "sentado"
@@ -2669,6 +2669,19 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 			_apply(p, _cork_legs(CORK_OPEN), open * (1.0 - rec))
 		wrap_w = clampf(gather * (1.0 - imp) * (1.0 - rec) * (1.0 - pre) * maxf(twisting, 1.0 - open), 0.0, 1.0)
 		if kind == "twist":
+			# Piernas juntas durante todo el vuelo (también en el impulso), iguales y sin escalonar;
+			# solo se separan para recibir
+			var lt := clampf((1.0 - rec) * maxf(gather, 1.0 - imp * 0.5), 0.0, 1.0)
+			var hl: Vector3 = p.get("hip_l", Vector3.ZERO)
+			var hr: Vector3 = p.get("hip_r", Vector3.ZERO)
+			var hx := (hl.x + hr.x) * 0.5
+			p["hip_l"] = Vector3(lerpf(hl.x, hx, lt), lerpf(hl.y, 0.0, lt), lerpf(hl.z, 0.1, lt))
+			p["hip_r"] = Vector3(lerpf(hr.x, hx, lt), lerpf(hr.y, 0.0, lt), lerpf(hr.z, -0.1, lt))
+			var kl: Vector3 = p.get("knee_l", Vector3.ZERO)
+			var kr: Vector3 = p.get("knee_r", Vector3.ZERO)
+			var kx := (kl.x + kr.x) * 0.5
+			p["knee_l"] = Vector3(lerpf(kl.x, kx, lt), kl.y, kl.z)
+			p["knee_r"] = Vector3(lerpf(kr.x, kx, lt), kr.y, kr.z)
 			# Agrupado: las manos pasan del pecho a las espinillas
 			var tk := tr.tuck_amount * gather * (1.0 - open) * (1.0 - imp) * (1.0 - rec)
 			if tr.tucked:

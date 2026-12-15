@@ -4158,7 +4158,7 @@ func t_air_twist_control() -> void:
 	check("Giro aéreo 8: al soltar decelera con inercia y sin saltos (3 fotogramas después aún %.1f rad/s; primer paso %.2f)" % [r3, step0],
 		r3 > 7.0 and step0 < 1.8, "")
 	# 9. Cambios rápidos de dirección sin bloqueos
-	var zig := await _twist_flight(Vector2(0, -1), func(f): return [1.0 if (f / 8) % 2 == 0 else -1.0, true] if f > 4 and f < 52 else [0.0, false])
+	var zig := await _twist_flight(Vector2(0, -1), func(f): return [1.0 if (f / 6) % 2 == 0 else -1.0, true] if f > 4 and f < 52 else [0.0, false])   # (el giro va dentro del mortal: cambios cada 6 fotogramas)
 	var flips := 0
 	for k in range(1, zig.rates.size()):
 		if signf(zig.rates[k]) != signf(zig.rates[k - 1]) and zig.rates[k] != 0.0 and zig.rates[k - 1] != 0.0:
