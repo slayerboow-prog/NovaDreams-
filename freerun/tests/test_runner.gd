@@ -193,7 +193,9 @@ func _run_all() -> void:
 	await t_air_twist_control()
 	await t_hang_thin_wall()
 	await t_flip_rules()
+	await t_flip_over_fence()
 	await t_double_shape()
+	await t_knee_probe()
 	await t_hang_no_clip()
 	await t_mocap_backflip()
 	await t_mocap_cmu_flips()
@@ -3482,6 +3484,22 @@ func t_auto_quality_mobile() -> void:
 		game._tick_resolution(0.2)
 	check("Móvil a 5 FPS en Alta: baja la calidad sola hasta Baja (al principio %d, al final %d, sombras %s)" % [early, Settings.graphics_preset, str(game.sun.shadow_enabled)],
 		early == 2 and Settings.graphics_preset == 0 and not game.sun.shadow_enabled and get_viewport().msaa_3d == Viewport.MSAA_DISABLED, "")
+	# Gama media-alta a 45 FPS en Alta: baja resolución buscando 60 y, si no llega, se fija en 30
+	# FPS estables (recupera la resolución y apaga el desenfoque); la calidad no baja
+	Settings.graphics_preset = 2
+	game.apply_graphics()
+	var top: float = game.res_top()
+	var ws := DisplayServer.window_get_size()
+	game._res_play_t = 0.0
+	game._fps_avg = 45.0
+	var min_scale := 9.0
+	for k in 1800:                     # 40 s a 45 FPS
+		game._tick_resolution(1.0 / 45.0)
+		min_scale = minf(min_scale, get_viewport().scaling_3d_scale)
+	check("Móvil a 45 FPS en Alta: baja resolución (%.2f → %.2f) y se fija en 30 FPS estables (%d), sin bajar la calidad (%d)" % [top, min_scale, Settings.fps_target, Settings.graphics_preset],
+		min_scale < top - 0.05 and Settings.fps_target == 30 and Engine.max_fps == 30 and Settings.graphics_preset == 2 and absf(get_viewport().scaling_3d_scale - top) < 0.01, "ventana %s" % str(ws))
+	check("Móvil en Alta: límite de píxeles por pantalla (%.2f MP a escala %.2f)" % [ws.x * ws.y * top * top / 1000000.0, top],
+		ws.x * ws.y * top * top <= 1.5e6 * 1.01 or absf(top - 1.0) < 0.001, "")
 	Settings._mobile = mob0
 	Settings.graphics_preset = pre0
 	Settings.save_settings()
@@ -5947,34 +5965,115 @@ func t_flip_rules() -> void:
 	await frames(2)
 	Settings.trick_controls = old
 
-## Rondada + doble mortal atrás: la 1.ª vuelta pasa cabeza abajo en lo más alto del salto y la
-## 2.ª bajando (antes giraba a tope desde el despegue y la 2.ª se veía más alta).
+## Mortal hacia una valla con el joystick empujado: la pasa por encima y cae al otro lado
+## (sin joystick cae encima, ver t_flip_rules). Mortal adelante y lateral, al trote y corriendo.
+func t_flip_over_fence() -> void:
+	var old := Settings.trick_controls
+	Settings.trick_controls = 5
+	var cases: Array = [["front", 0.6, 28.4], ["side", 0.6, 28.4], ["front", 1.0, 29.5], ["side", 1.0, 29.5], ["side", 0.6, 27.6]]
+	for k in cases.size():
+		var cfg: Array = cases[k]
+		var fence := _slide_beam(0.0, Vector3(4.0, 0.06, 0.06), 1.0)
+		await frames(2)
+		await place(Vector3(-35, 0.1, float(cfg[2])), Vector3.FORWARD)
+		moves.clear()
+		var st := {"crash": false, "maxy": 0.0}
+		await run(func(i, f):
+			i.move = Vector2(0, float(cfg[1]))
+			if f == 24:
+				i.pattern = {"id": String(cfg[0]), "ok": true, "kind": "pattern", "side": 1}
+			st.maxy = maxf(st.maxy, player.global_position.y)
+			st.crash = st.crash or player.state == PlayerController.State.CRASH, 170,
+			func(): return _f > 60 and player.state == PlayerController.State.GROUND and player.global_position.z < 25.0)
+		var z := player.global_position.z
+		check("Mortal %s hacia una valla con joystick (%.1f, a %.1f m): la pasa" % [cfg[0], cfg[1], float(cfg[2]) - 26.0],
+			z < 25.4 and not st.crash and player.rail.is_empty(), "z %.2f crash %s %s" % [z, st.crash, str(moves)])
+		fence.queue_free()
+		await frames(2)
+	Settings.trick_controls = old
+
+## Rondada + mortales atrás: se agrupa enseguida al despegar (no sale abierto) y la 1.ª vuelta
+## se hace subiendo. Desde una altura da para el triple: 1.ª subiendo, 2.ª en lo más alto y 3.ª
+## en la caída.
 func t_double_shape() -> void:
 	var old := Settings.trick_controls
 	Settings.trick_controls = 5
+	var plat := StaticBody3D.new()
+	var pc := CollisionShape3D.new()
+	var pb := BoxShape3D.new(); pb.size = Vector3(6.0, 3.0, 8.0)
+	pc.shape = pb
+	plat.add_child(pc)
+	game.add_child(plat)
+	plat.global_position = Vector3(-60, 1.5, 44)
+	await frames(2)
+	for cfg in [[Vector3(-35, 0.1, 40), 2], [Vector3(-60, 3.1, 42.6), 3]]:
+		await place(cfg[0], Vector3.FORWARD)
+		player._start_skill("roundoff", 1)
+		moves.clear()
+		var want_n: int = cfg[1]
+		var st := {"n": 0, "air": 0, "tuck15": 0.0, "tapex": -1.0, "apex": -99.0, "t": [-1.0, -1.0, -1.0], "turns": 0.0}
+		await run(func(i, f):
+			var air := player.state == PlayerController.State.AIR
+			if st.n == 0 and player.state == PlayerController.State.SKILL and player.skill.get("linked", false):
+				i.pattern = {"id": "back", "ok": true, "kind": "pattern", "side": 1}; st.n = 1
+			elif st.n >= 1 and st.n < want_n and air:
+				i.pattern = {"id": "back", "ok": true, "kind": "pattern", "side": 1}; st.n += 1
+			if air:
+				st.air += 1
+				var tt: float = st.air / 60.0
+				if st.air == 9:
+					st.tuck15 = player.tricks.tuck_amount
+				var y := player.global_position.y
+				if y > st.apex:
+					st.apex = y; st.tapex = tt
+				var turns := absf(float(player.tricks.total.pitch)) / TAU
+				st.turns = maxf(st.turns, turns)
+				for k in 3:
+					if st.t[k] < 0.0 and turns >= k + 0.5:
+						st.t[k] = tt, 360,
+			func(): return st.n >= want_n and player.state in [PlayerController.State.GROUND, PlayerController.State.ROLL, PlayerController.State.CRASH] and _f > 60)
+		var tag := "doble" if want_n == 2 else "triple desde 3 m"
+		check("Rondada + %s: se agrupa enseguida (%.0f %% a 0,15 s)" % [tag, st.tuck15 * 100.0], st.tuck15 > 0.6, str(moves))
+		check("Rondada + %s: 1.ª vuelta subiendo (cabeza abajo a %.2f s, lo más alto a %.2f s)" % [tag, st.t[0], st.tapex],
+			st.t[0] > 0.0 and st.t[0] < st.tapex, "")
+		if want_n == 3:
+			check("Rondada + triple desde 3 m: 2.ª en lo más alto (%.2f s) y 3.ª cayendo (%.2f s), %.2f vueltas, %s, cae a y=%.2f" % [st.t[1], st.t[2], st.turns, str(moves), player.global_position.y],
+				st.turns > 2.9 and absf(st.t[1] - st.tapex) < 0.22 and st.t[2] > st.tapex + 0.15 and player.state != PlayerController.State.CRASH, "")
+		else:
+			check("Rondada + doble: completa las dos vueltas y cae (%.2f, %s)" % [st.turns, str(moves)],
+				"Double Backflip" in moves and st.turns > 1.9 and player.state != PlayerController.State.CRASH, "")
+		await run(func(i, f): pass, 20)
+	plat.queue_free()
+	await frames(2)
+	Settings.trick_controls = old
+
+## Agrupado del doble (rondada + doble atrás): piernas abiertas, rodillas a un palmo y medio del
+## pecho (no lo tocan) y las manos agarrando las espinillas.
+func t_knee_probe() -> void:
+	var old := Settings.trick_controls
+	Settings.trick_controls = 5
+	var rig: BodyRig = game.rig
 	await place(Vector3(-35, 0.1, 40), Vector3.FORWARD)
 	player._start_skill("roundoff", 1)
-	moves.clear()
-	var st := {"n": 0, "apex": -9.0, "y1": -9.0, "y2": -9.0, "f1": -9.0, "f2": -9.0}
+	var st := {"n": 0, "kc": [], "hand": [], "gs": 0.0}
 	await run(func(i, f):
 		var air := player.state == PlayerController.State.AIR
 		if st.n == 0 and player.state == PlayerController.State.SKILL and player.skill.get("linked", false):
 			i.pattern = {"id": "back", "ok": true, "kind": "pattern", "side": 1}; st.n = 1
 		elif st.n == 1 and air:
 			i.pattern = {"id": "back", "ok": true, "kind": "pattern", "side": 1}; st.n = 2
-		if air:
-			var turns := absf(float(player.tricks.total.pitch)) / TAU
-			var y := player.global_position.y
-			var feet: float = maxf(game.rig.limb_end("fl").y, game.rig.limb_end("fr").y)
-			st.apex = maxf(st.apex, y)
-			if turns > 0.4 and turns < 0.6:
-				st.y1 = maxf(st.y1, y); st.f1 = maxf(st.f1, feet)
-			elif turns > 1.4 and turns < 1.6:
-				st.y2 = maxf(st.y2, y); st.f2 = maxf(st.f2, feet), 300,
-		func(): return st.n == 2 and player.state == PlayerController.State.GROUND and _f > 60)
-	check("Doble tras rondada: 1.ª vuelta en lo más alto (%.2f m de %.2f) y 2.ª bajando (%.2f m)" % [st.y1, st.apex, st.y2],
-		"Double Backflip" in moves and st.apex - st.y1 < 0.12 and st.y2 < st.y1 - 0.2, str(moves))
-	check("Doble tras rondada: la 2.ª vuelta no se ve más alta (pies %.2f m → %.2f m)" % [st.f1, st.f2], st.f2 <= st.f1 + 0.02, "")
+		if air and player.tricks.tuck_amount > 0.9:
+			var j: Dictionary = rig.joints
+			var chest := (j.spine as Node3D).global_transform * Vector3(0, 0.32, 0)
+			var kn := ((j.knee_l as Node3D).global_position + (j.knee_r as Node3D).global_position) * 0.5
+			st.kc.append(kn.distance_to(chest))
+			st.hand.append(maxf(rig.limb_end("hl").distance_to(rig.shin_grip("l")), rig.limb_end("hr").distance_to(rig.shin_grip("r"))))
+			st.gs = maxf(st.gs, rig._grab_s), 300,
+		func(): return st.n == 2 and _f > 40 and player.state == PlayerController.State.GROUND)
+	var kc: Array = st.kc; var hd: Array = st.hand
+	kc.sort(); hd.sort()
+	check("Agrupado del doble: rodillas a un palmo y medio del pecho (%.2f m) y manos en las espinillas (%.3f m)" % [kc[kc.size() / 2], hd[hd.size() / 2]],
+		kc.size() > 10 and kc[kc.size() / 2] > 0.22 and kc[kc.size() / 2] < 0.4 and hd[hd.size() / 2] < 0.05, "")
 	Settings.trick_controls = old
 
 func t_hang_no_clip() -> void:

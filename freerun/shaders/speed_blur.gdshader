@@ -8,6 +8,7 @@ uniform float amount = 0.0;            // 0..1
 uniform vec2 center = vec2(0.5, 0.45); // atleta en la pantalla (0..1)
 uniform float aspect = 1.78;
 uniform float clear_radius = 0.20;     // radio nítido alrededor del atleta
+uniform int samples = 6;               // móvil: 4 (cada muestra lee toda la pantalla)
 
 void fragment() {
 	vec2 uv = SCREEN_UV;
@@ -17,11 +18,12 @@ void fragment() {
 	if (m < 0.004) {
 		COLOR = vec4(0.0);
 	} else {
-		vec2 step_uv = d * 0.075 * m / 5.0;
+		float n = float(samples);
+		vec2 step_uv = d * 0.075 * m / (n - 1.0);
 		vec3 c = vec3(0.0);
-		for (int i = 0; i < 6; i++) {
+		for (int i = 0; i < samples; i++) {
 			c += texture(screen_tex, uv - step_uv * float(i)).rgb;
 		}
-		COLOR = vec4(c / 6.0, 1.0);
+		COLOR = vec4(c / n, 1.0);
 	}
 }
