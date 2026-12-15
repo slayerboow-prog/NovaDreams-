@@ -403,6 +403,17 @@ async function leaderboard() {
   return json({ top: data ?? [], now: Date.now() });
 }
 
+// Informe de una recarga del navegador (la pestaña se cerró sola): datos técnicos del juego
+// (minutos, memoria, FPS, zona, versión, navegador). Se guardan los 200 últimos por dispositivo.
+async function diag(p: any, body: any) {
+  const raw = JSON.stringify(body.data ?? {}).slice(0, 4000);
+  await db.from("diag_reports").insert({ profile_id: p.id, data: JSON.parse(raw.length < 4000 ? raw : "{}") });
+  const { data: old } = await db.from("diag_reports").select("id").eq("profile_id", p.id)
+    .order("created_at", { ascending: false }).range(200, 400);
+  if (old && old.length) await db.from("diag_reports").delete().in("id", old.map((r: any) => r.id));
+  return json({ ok: true });
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "solo POST" }, 405);
@@ -425,6 +436,7 @@ Deno.serve(async (req: Request) => {
       case "cancel": return await cancel(p);
       case "bot_match": return await botMatch(p, body);
       case "report": return await report(p, body);
+      case "diag": return await diag(p, body);
     }
     return json({ error: "acción desconocida" }, 400);
   } catch (e) {

@@ -615,9 +615,27 @@ return JSON.stringify(r);})()"""
 		str(hb.get("where", "")), " · con la app en segundo plano" if str(r.get("bg", "0")) == "1" else "", str(hb.get("v", ""))]
 	SaveData.records["last_reload"] = last_reload_report
 	SaveData.save()
+	_diag_send(hb, str(r.get("bg", "0")) == "1")
 	for k in 3:
 		ui.popup(last_reload_report, Color(1, 0.75, 0.4))
 		await get_tree().create_timer(6.0).timeout
+
+## Manda el informe de la recarga al servidor del modo online (sin datos personales: minutos,
+## memoria, FPS, zona, versión y navegador) para poder ver qué la provoca sin pedir capturas.
+func _diag_send(hb: Dictionary, bg: bool) -> void:
+	var info = JavaScriptBridge.eval("JSON.stringify({ua:navigator.userAgent,dpr:window.devicePixelRatio,w:screen.width,h:screen.height,standalone:!!(navigator.standalone||matchMedia('(display-mode: standalone)').matches)})", true)
+	var data := hb.duplicate()
+	data["bg"] = bg
+	data["quality"] = Settings.graphics_preset
+	var pi = JSON.parse_string(str(info)) if info is String else null
+	if pi is Dictionary:
+		data.merge(pi)
+	for k in 8:
+		await get_tree().create_timer(5.0).timeout
+		if Online.connected:
+			var d: Dictionary = await Online.api("diag", {"data": data})
+			if not d.has("error"):
+				return
 
 func _tick_diag(dt: float) -> void:
 	if not OS.has_feature("web"):
@@ -633,7 +651,9 @@ func _tick_diag(dt: float) -> void:
 	var hb := {"t": int(Time.get_unix_time_from_system()), "min": snappedf(_diag_play / 60.0, 0.1),
 		"mem": OS.get_static_memory_usage() / 1048576, "peak": OS.get_static_memory_peak_usage() / 1048576,
 		"vmem": int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0),
-		"fps": int(Engine.get_frames_per_second()), "where": where, "v": GameUI.VERSION}
+		"fps": int(Engine.get_frames_per_second()), "where": where, "v": GameUI.VERSION,
+		"pos": str(player.global_position.snapped(Vector3.ONE)) if player and not in_menu else "",
+		"scale": snappedf(get_viewport().scaling_3d_scale, 0.01)}
 	JavaScriptBridge.eval("try{localStorage.setItem('freerun_hb'," + JSON.stringify(JSON.stringify(hb)) + ")}catch(e){}", true)
 
 func _process(dt: float) -> void:
