@@ -57,7 +57,8 @@ static func footprints(cs: Array = []) -> Array:
 		var hw: float = c.width * 0.5
 		var ln := float(c.get("land", c.length))
 		var rear := 4.0 if int(c.get("leg", 0)) == 0 else 0.0
-		var pts := [Vector3(-hw, 0, rear), Vector3(hw, 0, rear), Vector3(-hw, 0, -ln), Vector3(hw, 0, -ln)]
+		var ho: float = hw + float(c.get("outer", 0.0))      # banda exterior con edificios (a la derecha)
+		var pts := [Vector3(-hw, 0, rear), Vector3(ho, 0, rear), Vector3(-hw, 0, -ln), Vector3(ho, 0, -ln)]
 		var mn := Vector2(INF, INF)
 		var mx := Vector2(-INF, -INF)
 		for p in pts:
@@ -243,16 +244,25 @@ func _build_one(wb: WorldBuilder, c: Dictionary) -> Dictionary:
 	var curb_end := LL - float(c.get("corner", 0.0))
 	for sd in [-1.0, 1.0]:
 		kit.box(to_world(c, Vector3(sd * (hw + 0.15), 0.06, (rear - curb_end) * 0.5)), Vector3(0.3, 0.12, curb_end + rear), "concrete_d", yaw, false)
+		if c.has("circuit"):
+			# Línea de luz que marca la ruta a los dos lados (como un circuito iluminado)
+			kit.box(to_world(c, Vector3(sd * (hw - 0.35), FLOOR_Y + 0.012, (rear - curb_end) * 0.5)), Vector3(0.14, 0.02, curb_end + rear), "neon_cyan", yaw, false)
 	# Arcos de salida y meta (postes fuera del carril, travesaño alto). En un circuito por tramos,
 	# solo la salida del primero y la meta del último; en las esquinas, flechas de giro en el suelo.
 	var leg := int(c.get("leg", 0))
 	var legs := int(c.get("legs", 1))
 	if leg == 0:
-		_gate(kit, c, 0.0, "purple")
+		if c.has("circuit"):
+			_arch(kit, c, 0.0, "INICIO")
+		else:
+			_gate(kit, c, 0.0, "purple")
 	else:
 		_turn_arrow(kit, c, 1.2)
 	if leg == legs - 1:
-		_gate(kit, c, -L + 2.0, "neon_violet")
+		if c.has("circuit"):
+			_arch(kit, c, -L + 2.0, "META")
+		else:
+			_gate(kit, c, -L + 2.0, "neon_violet")
 	else:
 		for k in 3:
 			kit.box(to_world(c, Vector3(0, FLOOR_Y + 0.012, -L + 2.0 - k * 0.6)), Vector3(c.width - 2.0, 0.02, 0.22), "neon_cyan", yaw, false)
@@ -276,7 +286,7 @@ func _build_one(wb: WorldBuilder, c: Dictionary) -> Dictionary:
 				# Borde marcado en lo alto de las plataformas (lectura del salto)
 				if p.k == "box" and size.y >= 0.6 and size.z >= 1.5:
 					var edge := to_world(c, Vector3(b.x, base_y + b.y + size.y + 0.01, b.z - size.z * 0.5 + 0.15))
-					kit.box(edge, Vector3(size.x, 0.02, 0.3), "purple", yaw, false)
+					kit.box(edge, Vector3(size.x, 0.02, 0.3), String(c.get("edge", "purple")), yaw, false)
 				if p.k == "foam":
 					wb.info.foam.append(_rot_aabb(c, Vector3(b.x, base_y + b.y, b.z), size))
 	var gates_w: Array = []
@@ -329,6 +339,12 @@ func _scenery(kit: WorldKit, c: Dictionary, p: Dictionary, base_y: float) -> voi
 			kit.cyl(at.call(Vector3(0, 2.3, 0)), 0.07, 4.6, "steel", col, Basis(), 6)
 			kit.box(at.call(Vector3(0, 4.62, -0.45)), Vector3(0.22, 0.1, 1.0), "steel", yaw, false)
 			kit.box(at.call(Vector3(0, 4.55, -0.85)), Vector3(0.3, 0.05, 0.4), "neon_amber", yaw, false)
+		"building":
+			_building(kit, c, p, at, bas, yaw)
+		"banner":
+			_banner_tower(kit, c, p, at, bas, yaw)
+		"sign":
+			_sign(kit, c, p, at, bas, yaw)
 		"mural", "paint":
 			# Pared de hormigón con grafiti geométrico de colores por las dos caras ("paint": solo el
 			# grafiti, sobre la cara de una pared que ya existe, hacia -z local)
@@ -351,6 +367,143 @@ func _scenery(kit: WorldKit, c: Dictionary, p: Dictionary, base_y: float) -> voi
 				# Franja de firma (trazo largo y fino de otro color)
 				var sm: String = cols[rng.randi() % cols.size()]
 				kit.box_basis(at.call(Vector3(0, size.y * 0.35, zf * 1.02)), Vector3(size.x * 0.8, 0.12, 0.02), bas * Basis(Vector3.BACK, deg_to_rad(rng.randf_range(-8.0, 8.0))), sm, false)
+
+## Edificio de hormigón de 2-3 plantas junto al circuito (size: frente × alto × fondo; la fachada
+## mira a -z local). Escalonado para que todos sus tejados se alcancen desde el suelo: anexo de 3 m
+## en un extremo, cuerpo de `alto` m y, si es alto, una planta retranqueada encima. Ventanas por
+## planta, remates amarillos de seguridad en los bordes, depósito de agua y barandilla.
+func _building(kit: WorldKit, c: Dictionary, p: Dictionary, at: Callable, bas: Basis, yaw: float) -> void:
+	var w: float = p.size.x
+	var h: float = p.size.y
+	var d: float = p.size.z
+	var bury := 2.0                                   # enterrado: el terreno de alrededor no es llano
+	var mat := String(p.mat)
+	var aw := 3.0                                     # anexo de 3 m (primer escalón)
+	var mw := w - aw
+	var mx := aw * 0.5                                # el cuerpo, desplazado hacia +x
+	kit.box(at.call(Vector3(-w * 0.5 + aw * 0.5, (3.0 - bury) * 0.5, 0)), Vector3(aw, 3.0 + bury, d), "concrete_d", yaw, true)
+	# Cajón de madera de 1,2 m pegado al anexo: escalón para subir desde la acera
+	kit.box(at.call(Vector3(-w * 0.5 + aw * 0.5, 0.6, -d * 0.5 - 0.45)), Vector3(aw - 0.4, 1.2, 0.9), "wood", yaw, true)
+	kit.box(at.call(Vector3(mx, (h - bury) * 0.5, 0)), Vector3(mw, h + bury, d), mat, yaw, true)
+	var top := h
+	if h >= 6.0:
+		# Planta retranqueada (3 m más) sobre la mitad de atrás del cuerpo
+		kit.box(at.call(Vector3(mx + mw * 0.15, h + 1.5, d * 0.2)), Vector3(mw * 0.6, 3.0, d * 0.5), mat, yaw, true)
+		top = h + 3.0
+	# Ventanas: una banda de cristal por planta en la fachada (y en el anexo)
+	var floors := int(h / 3.0)
+	for f in floors:
+		kit.box(at.call(Vector3(mx, f * 3.0 + 1.7, -d * 0.5 - 0.03)), Vector3(mw - 1.2, 1.2, 0.05), "glass", yaw, false)
+		for k in int((mw - 1.2) / 2.4):
+			kit.box(at.call(Vector3(mx - (mw - 1.2) * 0.5 + 2.4 * (k + 1), f * 3.0 + 1.7, -d * 0.5 - 0.06)), Vector3(0.14, 1.3, 0.06), mat, yaw, false)
+	# Remates amarillos de seguridad en el borde de los tejados (frente y lados)
+	for e in [[Vector3(mx, h + 0.06, -d * 0.5 + 0.15), Vector3(mw, 0.12, 0.3)],
+			[Vector3(-w * 0.5 + aw * 0.5, 3.06, -d * 0.5 + 0.15), Vector3(aw, 0.12, 0.3)],
+			[Vector3(mx - mw * 0.5 + 0.15, h + 0.06, 0), Vector3(0.3, 0.12, d)],
+			[Vector3(mx + mw * 0.5 - 0.15, h + 0.06, 0), Vector3(0.3, 0.12, d)]]:
+		kit.box(at.call(e[0]), e[1], "metal_y", yaw, false)
+	# Barandilla en el borde del tejado alto y depósito de agua
+	for k in 2:
+		kit.box(at.call(Vector3(mx, top + 0.5 + k * 0.45, -d * 0.5 + 0.3 + (d * 0.2 if top > h else 0.0) + (d * 0.0))), Vector3(mw * (0.6 if top > h else 1.0) - 0.4, 0.06, 0.06), "steel", yaw, false)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(str(c.id) + str(p.base))
+	var tx := mx + rng.randf_range(-mw * 0.3, mw * 0.3)
+	kit.cyl(at.call(Vector3(tx, top + 0.25, d * 0.15)), 0.5, 0.5, "steel", false, Basis(), 6)
+	kit.cyl(at.call(Vector3(tx, top + 1.3, d * 0.15)), 1.0, 1.6, "cont_w" if rng.randf() < 0.5 else "metal", false, Basis(), 10)
+	# Grafiti en la planta baja (a veces)
+	if rng.randf() < 0.6:
+		var cols := ["neon_pink", "neon_cyan", "neon_amber", "neon_violet", "cont_g", "facade_sky"]
+		for i in 4:
+			var gw := rng.randf_range(0.8, 2.0)
+			kit.box_basis(at.call(Vector3(mx + rng.randf_range(-mw * 0.35, mw * 0.35), rng.randf_range(0.5, 1.2), -d * 0.5 - 0.04)),
+				Vector3(gw, rng.randf_range(0.3, 0.8), 0.02), bas * Basis(Vector3.BACK, deg_to_rad(rng.randf_range(-30.0, 30.0))), cols[rng.randi() % cols.size()], false)
+
+## Torre con pancarta morada de un corredor (hito visual del circuito). Escalonada como los
+## edificios (3 / 6 / 9 m) para que su azotea también se alcance; la pancarta no tiene colisión.
+func _banner_tower(kit: WorldKit, c: Dictionary, p: Dictionary, at: Callable, bas: Basis, yaw: float) -> void:
+	var w: float = p.size.x
+	var d: float = p.size.z
+	var bury := 2.0
+	for k in 3:
+		var hh := 3.0 * (k + 1)
+		var ww := w - k * 1.0
+		kit.box(at.call(Vector3(k * 0.5, (hh - bury) * 0.5, k * 0.6)), Vector3(ww, hh + bury, d - k * 1.2), "brutal", yaw, true)
+		kit.box(at.call(Vector3(k * 0.5, hh + 0.06, k * 0.6 - (d - k * 1.2) * 0.5 + 0.15)), Vector3(ww, 0.12, 0.3), "metal_y", yaw, false)
+	# Pancarta: tela morada colgada de la fachada con la silueta blanca de un corredor
+	var bz := -d * 0.5 - 0.06
+	var bh := 6.0
+	var cy := 5.2
+	kit.box(at.call(Vector3(0, cy, bz)), Vector3(w * 0.7, bh, 0.04), "purple", yaw, false)
+	kit.box(at.call(Vector3(0, cy + bh * 0.5 + 0.1, bz - 0.05)), Vector3(w * 0.8, 0.14, 0.14), "steel", yaw, false)
+	var fz := bz - 0.04
+	var limb := func(a: Vector2, b: Vector2, t: float) -> void:
+		var m := (a + b) * 0.5
+		var v := b - a
+		kit.box_basis(at.call(Vector3(m.x, cy + m.y, fz)), Vector3(v.length(), t, 0.02), bas * Basis(Vector3.BACK, atan2(v.y, v.x)), "cont_w", false)
+	kit.cyl(at.call(Vector3(0.55, cy + 2.05, fz)), 0.32, 0.03, "cont_w", false, Basis(Vector3.RIGHT, PI * 0.5), 10)
+	limb.call(Vector2(0.4, 1.65), Vector2(-0.2, 0.2), 0.42)       # tronco inclinado hacia delante
+	limb.call(Vector2(0.35, 1.45), Vector2(1.2, 1.0), 0.2)        # brazo delantero
+	limb.call(Vector2(1.2, 1.0), Vector2(1.6, 1.5), 0.18)
+	limb.call(Vector2(0.3, 1.4), Vector2(-0.5, 1.0), 0.2)         # brazo de atrás
+	limb.call(Vector2(-0.5, 1.0), Vector2(-0.9, 0.55), 0.18)
+	limb.call(Vector2(-0.2, 0.2), Vector2(0.7, -0.6), 0.24)       # pierna delantera
+	limb.call(Vector2(0.7, -0.6), Vector2(0.6, -1.6), 0.2)
+	limb.call(Vector2(-0.2, 0.2), Vector2(-1.0, -0.4), 0.24)      # pierna de atrás
+	limb.call(Vector2(-1.0, -0.4), Vector2(-1.7, -0.1), 0.2)
+
+## Letrero grande pintado en una pared (Label3D sobre la fachada que mira a -z local), con una
+## corona encima. p.mat = texto.
+func _sign(kit: WorldKit, c: Dictionary, p: Dictionary, at: Callable, bas: Basis, yaw: float) -> void:
+	var lb := Label3D.new()
+	lb.text = String(p.mat)
+	lb.font_size = 256
+	lb.pixel_size = p.size.y / 256.0 * 0.9
+	lb.modulate = Color(0.25, 0.75, 1.0)
+	lb.outline_size = 40
+	lb.outline_modulate = Color(0.05, 0.1, 0.35)
+	lb.uppercase = true
+	lb.double_sided = false
+	lb.no_depth_test = false
+	lb.position = at.call(Vector3(0, p.size.y * 0.5, -0.05))
+	lb.basis = bas * Basis(Vector3.UP, PI)            # el texto se lee desde -z (la fachada)
+	kit.root.add_child(lb)
+	# Corona amarilla encima de las letras
+	var cy: float = p.size.y + 0.5
+	kit.box(at.call(Vector3(0, cy, -0.04)), Vector3(2.2, 0.35, 0.03), "neon_amber", yaw, false)
+	for k in 3:
+		var xo := (k - 1) * 0.9
+		kit.box_basis(at.call(Vector3(xo, cy + 0.45, -0.04)), Vector3(0.5, 0.5, 0.03), bas * Basis(Vector3.BACK, PI * 0.25), "neon_amber", false)
+
+## Arco de salida o meta de un circuito: postes de neón azul, banda de cuadros y letrero.
+func _arch(kit: WorldKit, c: Dictionary, z: float, text: String) -> void:
+	var hw: float = c.width * 0.5 + 0.6
+	var yaw: float = c.yaw
+	for sd in [-1.0, 1.0]:
+		kit.box(to_world(c, Vector3(sd * hw, 2.1, z)), Vector3(0.5, 4.2, 0.5), "brutal_d", yaw)
+		kit.box(to_world(c, Vector3(sd * (hw - 0.27), 2.1, z)), Vector3(0.06, 3.9, 0.2), "neon_cyan", yaw, false)
+	kit.box(to_world(c, Vector3(0, 4.45, z)), Vector3(hw * 2.0 + 0.5, 0.9, 0.5), "brutal_d", yaw, false)
+	kit.box(to_world(c, Vector3(0, 3.98, z)), Vector3(hw * 2.0 - 0.5, 0.06, 0.55), "neon_cyan", yaw, false)
+	# Banda de cuadros blancos y negros por las dos caras
+	var n := int(hw * 2.0 / 0.5)
+	for i in n:
+		for r in 2:
+			var m := "cont_w" if (i + r) % 2 == 0 else "brutal_d"
+			if m == "brutal_d":
+				continue
+			for f in [-1.0, 1.0]:
+				kit.box(to_world(c, Vector3(-hw + 0.25 + i * 0.5, 4.2 + r * 0.45, z + f * 0.27)), Vector3(0.5, 0.45, 0.02), m, yaw, false)
+	for f in [-1.0, 1.0]:
+		var lb := Label3D.new()
+		lb.text = text
+		lb.font_size = 200
+		lb.pixel_size = 0.006
+		lb.modulate = Color(0.3, 0.85, 1.0)
+		lb.outline_size = 30
+		lb.outline_modulate = Color(0.02, 0.08, 0.25)
+		lb.double_sided = false
+		lb.position = to_world(c, Vector3(0, 5.35, z + f * 0.3))
+		lb.basis = basis_of(c) * Basis(Vector3.UP, 0.0 if f > 0 else PI)
+		kit.root.add_child(lb)
 
 func _rot_aabb(c: Dictionary, b: Vector3, size: Vector3) -> AABB:
 	var a := AABB(to_world(c, b + Vector3(-size.x * 0.5, 0, -size.z * 0.5)), Vector3.ZERO)
