@@ -382,6 +382,8 @@ func _building(kit: WorldKit, c: Dictionary, p: Dictionary, at: Callable, bas: B
 	var mw := w - aw
 	var mx := aw * 0.5                                # el cuerpo, desplazado hacia +x
 	kit.box(at.call(Vector3(-w * 0.5 + aw * 0.5, (3.0 - bury) * 0.5, 0)), Vector3(aw, 3.0 + bury, d), "concrete_d", yaw, true)
+	# Cajón de madera de 1,2 m pegado al anexo: escalón para subir desde la acera
+	kit.box(at.call(Vector3(-w * 0.5 + aw * 0.5, 0.6, -d * 0.5 - 0.45)), Vector3(aw - 0.4, 1.2, 0.9), "wood", yaw, true)
 	kit.box(at.call(Vector3(mx, (h - bury) * 0.5, 0)), Vector3(mw, h + bury, d), mat, yaw, true)
 	var top := h
 	if h >= 6.0:
