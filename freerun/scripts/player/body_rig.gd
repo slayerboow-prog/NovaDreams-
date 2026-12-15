@@ -591,7 +591,7 @@ func _process(dt: float) -> void:
 			target.shoulder_l.x = 3.12; target.shoulder_r.x = 3.12
 			target.shoulder_l.z = -0.12; target.shoulder_r.z = 0.12
 			target.elbow_l.x = 0.05; target.elbow_r.x = 0.05
-			target.spine.x = -0.35                                # cadera hacia fuera del muro (cat hang)
+			target.spine.x = -0.6                                 # cadera hacia fuera del muro (cat hang)
 			target.neck.x = 0.25                                  # mira al borde
 			# Piernas colgando algo hacia atrás (rodillas flexionadas lejos de la pared, nunca dentro)
 			target.hip_l.x = -0.05 + sw * 0.5; target.hip_r.x = -0.12 + sw * 0.5
@@ -1089,12 +1089,12 @@ func _vault_contacts(s: float) -> Array:
 ## los hombros) y el cuerpo cuelga de ellas con los brazos casi estirados y el pecho pegado a la
 ## pared. Así las manos nunca flotan por debajo del borde ni se meten dentro del muro.
 const HANG_HAND_SPREAD := 0.22
-const HANG_ARM_EXT := 0.67            # brazos doblados (codos abajo y abiertos): cabeza a la altura del borde
-const HANG_FOOT_DOWN := 1.4           # pie apoyado en la pared: tanto por debajo del borde
+const HANG_ARM_EXT := 0.74            # brazos doblados (codos abajo y abiertos): cabeza a la altura del borde
+const HANG_FOOT_DOWN := 1.6           # pie apoyado en la pared: tanto por debajo del borde
 const HANG_FOOT_OUT := 0.16           # suela sobre la pared (la rodilla no entra en el muro)
 const HANG_HAND_IN := 0.04           # centro de la mano un poco por encima del muro (dedos sobre la arista)
-const HANG_SHOULDER_OUT := 0.25      # hombros separados de la pared: el pecho (≈0,15) nunca la toca
-const HANG_FOOT_HI := 1.15            # pie izquierdo alto (rodilla recogida); el derecho más bajo
+const HANG_SHOULDER_OUT := 0.37      # hombros separados de la pared: el pecho (≈0,15) nunca la toca
+const HANG_FOOT_HI := 1.4            # pie izquierdo alto (rodilla recogida); el derecho más bajo
 func _hang_support(dt: float) -> void:
 	var hg: Dictionary = player.hang
 	var n: Vector3 = hg.normal
@@ -1188,7 +1188,7 @@ func _climb_support() -> void:
 func _wall_foot(edge: Vector3, n: Vector3, tangent: Vector3, y: float, w: float, side := "r") -> void:
 	var out := -tangent if side == "r" else tangent     # +tangent es la izquierda del atleta
 	var foot := Vector3(edge.x, y, edge.z) + out * 0.09 + n * HANG_FOOT_OUT   # piernas juntas
-	_ik(joints["hip_" + side], joints["knee_" + side], foot, LEG_L1, LEG_L2, (Vector3.UP * 0.7 + out * 0.06 + n * 0.55).normalized(), -1.0, w)
+	_ik(joints["hip_" + side], joints["knee_" + side], foot, LEG_L1, LEG_L2, (Vector3.UP * 0.6 + out * 0.06 - n * 0.8).normalized(), -1.0, w)
 	plants["f" + side] = foot
 	contact_w["f" + side] = w
 	if human and w > 0.5:
