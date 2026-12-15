@@ -1467,11 +1467,11 @@ func _draw_training(font: Font, s: float) -> void:
 			poly.append(c + Vector2(q.x, -q.y) * k)
 		draw_polyline(poly, Color(col, 0.35), 9.0 * s, true)
 		draw_polyline(poly, col, 3.5 * s, true)
-		draw_circle(poly[0], 6.0 * s, Color(1, 1, 1))
+		Neon.disc(self, poly[0], 6.0 * s, Color(1, 1, 1))
 		var dv := (poly[poly.size() - 1] - poly[maxi(poly.size() - 3, 0)]).normalized()
 		Neon._chevron(self, poly[poly.size() - 1], 9.0 * s, dv, Color(1, 1, 1), 3.0 * s)
 		if item[0] == "precision":
-			draw_arc(c + Vector2(0, -0.2) * k + Vector2(0, -0.35 * k), 9.0 * s, 0, TAU, 20, Color(1, 1, 1), 2.5 * s, true)
+			Neon.ring(self, c + Vector2(0, -0.2) * k + Vector2(0, -0.35 * k), 9.0 * s, 2.5 * s, Color(1, 1, 1))
 	var x0 := box.end.x + 14.0 * s
 	var tx := x0 + (r.end.x - x0 - 130.0 * s) * 0.5
 	_label(font, Vector2(tx, r.position.y + 20.0 * s), "PRÁCTICA DE GESTOS  %d/%d  ·  hechos %d" % [train_i + 1, train_items().size(), train_done.size()], 14 * s, Color(1, 1, 1, 0.8))
@@ -1539,16 +1539,16 @@ func _draw_gesture_fx(font: Font, s: float) -> void:
 				var poly := PackedVector2Array(path)
 				draw_polyline(poly, Color(col, 0.28), 16.0 * s, true)
 				draw_polyline(poly, Color(col, 0.95), 5.0 * s, true)
-				draw_circle(poly[poly.size() - 1], 9.0 * s, Color(1, 1, 1, 0.9))
+				Neon.disc(self, poly[poly.size() - 1], 9.0 * s, Color(1, 1, 1, 0.9))
 	for tr in _trails:
 		var a: float = clampf(float(tr.t) / 0.45, 0.0, 1.0)
 		draw_polyline(tr.pts, Color(tr.col, 0.22 * a), 16.0 * s, true)
 		draw_polyline(tr.pts, Color(tr.col, 0.8 * a), 5.0 * s, true)
 	# Joystick iluminado y nombre del movimiento reconocido
 	if _flash.has("gold_ok"):
-		draw_arc(_jump_center(), _jump_radius() * 1.12, 0, TAU, 64, Color(Neon.GOLD, minf(1.0, _flash.gold_ok * 2.5)), 8.0 * s, true)
+		Neon.ring(self, _jump_center(), _jump_radius() * 1.12, 8.0 * s, Color(Neon.GOLD, minf(1.0, _flash.gold_ok * 2.5)))
 	if _flash.has("twist_ok"):
-		draw_arc(_rot_center(), _rot_radius() * 1.1, 0, TAU, 64, Color(Neon.PURPLE, minf(1.0, _flash.twist_ok * 2.5)), 8.0 * s, true)
+		Neon.ring(self, _rot_center(), _rot_radius() * 1.1, 8.0 * s, Color(Neon.PURPLE, minf(1.0, _flash.twist_ok * 2.5)))
 	# Indicador de giro aéreo: arco desde arriba hacia el sentido del giro, más largo cuanto más
 	# rápido (derecha = horario, izquierda = antihorario). Fino, sobre el borde del joystick.
 	if absf(twist_rate_ui) > 0.03:
@@ -1557,7 +1557,7 @@ func _draw_gesture_fx(font: Font, s: float) -> void:
 		var col := Color(1.0, 0.55, 1.0, 0.9)
 		draw_arc(_rot_center(), _rot_radius() * 1.16, minf(a0, a1), maxf(a0, a1), 32, col, 6.0 * s, true)
 		var tip := _rot_center() + Vector2(cos(a1), sin(a1)) * _rot_radius() * 1.16
-		draw_circle(tip, 7.0 * s, col)
+		Neon.disc(self, tip, 7.0 * s, col)
 	for t in _toasts:
 		var at: Vector2 = _jump_center() + Vector2(0, -_jump_radius() * 2.65) if t.joy == "gold" else _rot_center() + Vector2(0, -_rot_radius() * 1.75)
 		if t.joy == "move":
@@ -1644,10 +1644,10 @@ func _draw_controls() -> void:
 		_draw_neon_joy(font, s, a, base, joy_active)
 		_draw_quick(font, s, a)
 	else:
-		draw_circle(base, jr, dark)
-		draw_arc(base, jr, 0, TAU, 56, white, 4.0 * s, true)
+		Neon.disc(self, base, jr, dark)
+		Neon.ring(self, base, jr, 4.0 * s, white)
 		var knob := base + Vector2(_joy_vec.x, -_joy_vec.y) * jr * 0.8
-		draw_circle(knob, 48.0 * s, Color(1, 1, 1, a * (0.95 if joy_active else 0.55)))
+		Neon.disc(self, knob, 48.0 * s, Color(1, 1, 1, a * (0.95 if joy_active else 0.55)))
 		if _joy_vec.length() > 0.93:
 			_label(font, base + Vector2(0, -jr - 26 * s), "SPRINT", 26 * s, accent)
 	# Salto (con pista de deslizamiento)
@@ -1661,8 +1661,8 @@ func _draw_controls() -> void:
 	elif stick_enabled():
 		_draw_wheel(font, s, a, white, dark, accent)
 	else:
-		draw_circle(jc, _jump_radius(), accent if (jheld or _flash.has("jump")) else dark)
-		draw_arc(jc, _jump_radius(), 0, TAU, 64, white, 4.0 * s, true)
+		Neon.disc(self, jc, _jump_radius(), accent if (jheld or _flash.has("jump")) else dark)
+		Neon.ring(self, jc, _jump_radius(), 4.0 * s, white)
 		_label(font, jc + Vector2(0, -10 * s), "SALTO", 40 * s, white)
 		if gestures_enabled():
 			_label(font, jc + Vector2(0, 36 * s), "desliza = truco", 19 * s, Color(1, 1, 1, a + 0.15))
@@ -1691,8 +1691,8 @@ func _draw_controls() -> void:
 	# RODAR (y, en los modos clásicos, acción contextual)
 	var ac := _action_center()
 	var roll_ring := Color(0.35, 0.95, 0.45, white.a) if stick_enabled() else white
-	draw_circle(ac, _action_radius(), accent if _flash.has("action") else dark)
-	draw_arc(ac, _action_radius(), 0, TAU, 48, roll_ring, 4.0 * s, true)
+	Neon.disc(self, ac, _action_radius(), accent if _flash.has("action") else dark)
+	Neon.ring(self, ac, _action_radius(), 4.0 * s, roll_ring)
 	var alabel := "RODAR" if stick_enabled() else (context_label if context_label != "" else "RODAR")
 	_label(font, ac, alabel, 22 * s, white)
 	if stick_enabled():
@@ -1700,12 +1700,12 @@ func _draw_controls() -> void:
 		for f in _fingers.values():
 			held[f.role] = true
 		var vc := _vault_center()
-		draw_circle(vc, _small_radius(), accent if (held.has("vault") or _flash.has("vault")) else dark)
-		draw_arc(vc, _small_radius(), 0, TAU, 48, Color(0.35, 0.65, 1.0, white.a), 4.0 * s, true)
+		Neon.disc(self, vc, _small_radius(), accent if (held.has("vault") or _flash.has("vault")) else dark)
+		Neon.ring(self, vc, _small_radius(), 4.0 * s, Color(0.35, 0.65, 1.0, white.a))
 		_label(font, vc, "VAULT", 22 * s, white)
 		var gc := _grab_center()
-		draw_circle(gc, _small_radius(), accent if (held.has("grab") or _flash.has("grab")) else dark)
-		draw_arc(gc, _small_radius(), 0, TAU, 48, white, 4.0 * s, true)
+		Neon.disc(self, gc, _small_radius(), accent if (held.has("grab") or _flash.has("grab")) else dark)
+		Neon.ring(self, gc, _small_radius(), 4.0 * s, white)
 		_label(font, gc, grab_label, 20 * s, white)
 	# Cruceta de acrobacias
 	if pad_enabled():
@@ -1729,7 +1729,7 @@ func _draw_controls() -> void:
 	if _flash.has("flick"):
 		for f in _fingers.values():
 			if f.role in ["gesture", "jump"]:
-				draw_circle(f.pos, 40.0 * s, Color(accent, 0.45))
+				Neon.disc(self, f.pos, 40.0 * s, Color(accent, 0.45))
 
 ## Cámara: cualquier zona libre de la pantalla se arrastra para girarla. Se indica con un
 ## rótulo tenue (más visible hasta que se usa) y un anillo bajo el dedo mientras se arrastra.
@@ -1739,7 +1739,7 @@ func _draw_camera_hint(font: Font, s: float, a: float) -> void:
 		if f.role == "camera":
 			cam_finger = f
 	if not cam_finger.is_empty():
-		draw_arc(cam_finger.pos, 46.0 * s, 0, TAU, 40, Color(1, 1, 1, 0.5), 3.0 * s, true)
+		Neon.ring(self, cam_finger.pos, 46.0 * s, 3.0 * s, Color(1, 1, 1, 0.5))
 		draw_line(cam_finger.start, cam_finger.pos, Color(1, 1, 1, 0.25), 3.0 * s, true)
 	if _flash.has("recenter"):
 		_label(font, camera_hint_pos(), "CÁMARA DETRÁS", 24 * s, Color(0.4, 1, 0.9, minf(1.0, _flash.recenter * 2.0)))
@@ -2040,8 +2040,8 @@ func _skill_bar_press(i: int) -> void:
 
 ## Hueco libre en el anillo de SALTO: botón apagado con un «+».
 func _draw_free_slot(font: Font, s: float, c: Vector2, r: float, col: Color, hot: bool) -> void:
-	draw_circle(c, r, Color(Neon.NAVY, 0.55))
-	draw_arc(c, r, 0, TAU, 48, Color(col, 0.75 if hot else 0.4), maxf(2.0, r * 0.07), true)
+	Neon.disc(self, c, r, Color(Neon.NAVY, 0.55))
+	Neon.ring(self, c, r, maxf(2.0, r * 0.07), Color(col, 0.75 if hot else 0.4))
 	_draw_plus(c + Vector2(0, -r * 0.18), r * 0.3, Color(1, 1, 1, 0.45), s)
 	_label(font, c + Vector2(0, r * 0.45), "LIBRE", 10.0 * s, Color(1, 1, 1, 0.5))
 
@@ -2160,9 +2160,9 @@ func _draw_quick(font: Font, s: float, a: float) -> void:
 func _draw_neon_joy(font: Font, s: float, a: float, base: Vector2, active: bool) -> void:
 	var jr := JOY_R * s * (0.85 if salto_pages_enabled() else 1.0)
 	var al := clampf(a + 0.35, 0.5, 1.0)
-	draw_circle(base, jr, Color(0.03, 0.05, 0.12, 0.5 * al))
-	draw_arc(base, jr, 0, TAU, 64, Color(Neon.BLUE.darkened(0.55), 0.9 * al), maxf(2.0, jr * 0.07), true)
-	draw_arc(base, jr * 0.97, 0, TAU, 64, Color(Neon.BLUE, 0.9 * al), maxf(1.5, jr * 0.03), true)
+	Neon.disc(self, base, jr, Color(0.03, 0.05, 0.12, 0.5 * al))
+	Neon.ring(self, base, jr, maxf(2.0, jr * 0.07), Color(Neon.BLUE.darkened(0.55), 0.9 * al))
+	Neon.ring(self, base, jr * 0.97, maxf(1.5, jr * 0.03), Color(Neon.BLUE, 0.9 * al))
 	for d in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 		Neon._chevron(self, base + d * jr * 0.8, jr * 0.12, d, Color(1, 1, 1, 0.8 * al), jr * 0.04)
 	var knob := base + Vector2(_joy_vec.x, -_joy_vec.y) * jr * 0.8
@@ -2196,7 +2196,7 @@ func _draw_wheel(font: Font, s: float, a: float, white: Color, dark: Color, acce
 			core_held = true
 	if held_sec == 99 and _flash.has("wheel"):
 		held_sec = _flash.get("wheel_sec", 99)
-	draw_circle(jc, r, Color(dark, dark.a * 0.85))
+	Neon.disc(self, jc, r, Color(dark, dark.a * 0.85))
 	for sec in [2, -2, 0, 4]:
 		var c := -deg_to_rad(sec * 45.0)
 		var pts := PackedVector2Array()
@@ -2210,9 +2210,9 @@ func _draw_wheel(font: Font, s: float, a: float, white: Color, dark: Color, acce
 		var d := sector_dir(sec)
 		var lbl: String = WHEEL_LABELS[sec]
 		_label(font, jc + Vector2(d.x, -d.y) * r * 0.71, lbl, (15.0 if sec % 4 == 0 else 17.0) * s, white)
-	draw_arc(jc, r, 0, TAU, 64, white, 4.0 * s, true)
-	draw_circle(jc, r * WHEEL_CORE, accent if (core_held or _flash.has("jump")) else Color(dark, minf(dark.a + 0.25, 1.0)))
-	draw_arc(jc, r * WHEEL_CORE, 0, TAU, 48, Color(white, white.a * 0.8), 3.0 * s, true)
+	Neon.ring(self, jc, r, 4.0 * s, white)
+	Neon.disc(self, jc, r * WHEEL_CORE, accent if (core_held or _flash.has("jump")) else Color(dark, minf(dark.a + 0.25, 1.0)))
+	Neon.ring(self, jc, r * WHEEL_CORE, 3.0 * s, Color(white, white.a * 0.8))
 	_label(font, jc, "SALTO", 20 * s, white)
 
 ## Joystick derecho de rotación: base con las 8 direcciones rotuladas y mando analógico.
@@ -2231,10 +2231,10 @@ func _draw_rot_stick(font: Font, s: float, a: float, white: Color, dark: Color, 
 	var neon := ring_enabled()
 	var al := clampf(a + 0.35, 0.5, 1.0)
 	if neon:
-		draw_circle(base, rr, Color(0.06, 0.03, 0.12, 0.5 * al))
-		draw_arc(base, rr, 0, TAU, 64, Color(Neon.PURPLE.darkened(0.55), 0.9 * al), maxf(2.0, rr * 0.07), true)
+		Neon.disc(self, base, rr, Color(0.06, 0.03, 0.12, 0.5 * al))
+		Neon.ring(self, base, rr, maxf(2.0, rr * 0.07), Color(Neon.PURPLE.darkened(0.55), 0.9 * al))
 	else:
-		draw_circle(base, rr, Color(dark, dark.a * 0.85))
+		Neon.disc(self, base, rr, Color(dark, dark.a * 0.85))
 	# Joystick GIRO: mitades izquierda / derecha = sentido del tirabuzón (analógico).
 	for side in [1, -1]:
 		var hot: bool = not finger.is_empty() and _rot_vec.x * side > 0.35
@@ -2270,7 +2270,7 @@ func _draw_rot_stick(font: Font, s: float, a: float, white: Color, dark: Color, 
 		_label(font, base + Vector2(0, -rr * 0.82), "¼ · ½ · 1", 14 * s, Color(1, 1, 1, white.a * 0.8))
 	if not ring_enabled():
 		_label(font, base + Vector2(0, rr + 18 * s), "suelo: soltar · mantener · arco", 13 * s, Color(1, 1, 1, white.a * 0.75))
-	draw_arc(base, rr, 0, TAU, 64, Color(Color(1, 1, 1).lerp(Neon.PURPLE, 0.35), 0.6 * al) if neon else Color(white, white.a * 0.8), maxf(1.5, rr * 0.035) if neon else 3.0 * s, true)
+	Neon.ring(self, base, rr, maxf(1.5, rr * 0.035) if neon else 3.0 * s, Color(Color(1, 1, 1).lerp(Neon.PURPLE, 0.35), 0.6 * al) if neon else Color(white, white.a * 0.8))
 	# Mando (modo gestos: sigue al dedo dentro del joystick)
 	var knob := base + Vector2(_rot_vec.x, -_rot_vec.y) * _rot_travel()
 	if not finger.is_empty() and finger.role == "twist":
@@ -2281,7 +2281,7 @@ func _draw_rot_stick(font: Font, s: float, a: float, white: Color, dark: Color, 
 		Neon.icon(self, "spin", knob + Vector2(0, -kr * 0.24), kr * 0.3, Color(1, 1, 1, al))
 		_label(font, knob + Vector2(0, kr * 0.4), "GIRO", kr * 0.3, Color(1, 1, 1, al))
 	else:
-		draw_circle(knob, 50.0 * s, Color(1, 1, 1, a * (0.95 if not finger.is_empty() else 0.5)) if not _flash.has("kick") else accent)
+		Neon.disc(self, knob, 50.0 * s, Color(1, 1, 1, a * (0.95 if not finger.is_empty() else 0.5)) if not _flash.has("kick") else accent)
 		_label(font, knob, "GIRO", 17 * s, Color(0.1, 0.12, 0.15, 0.9))
 
 ## En el aire, con el dedo en GIRO: dónde empieza el modo TIRABUZÓN (marcas a los lados del punto
@@ -2290,7 +2290,7 @@ func _draw_twist_zones(font: Font, s: float, o: Vector2, al: float) -> void:
 	var tr := _rot_travel()
 	var edge := tr * TrickSystem.TWIST_MODE_AT
 	var deep := absf(_rot_vec.x) >= TrickSystem.TWIST_MODE_AT
-	draw_circle(o, 5.0 * s, Color(1, 1, 1, 0.6 * al))
+	Neon.disc(self, o, 5.0 * s, Color(1, 1, 1, 0.6 * al))
 	for sd in [-1.0, 1.0]:
 		var x: float = o.x + sd * edge
 		draw_line(Vector2(x, o.y - 26 * s), Vector2(x, o.y + 26 * s), Color(Neon.GOLD, 0.8 * al), 3.0 * s, true)
@@ -2323,7 +2323,7 @@ func _draw_pad(font: Font, s: float, a: float, white: Color, dark: Color, accent
 	for f in _fingers.values():
 		if f.role == "pad":
 			active_sec = f.sector
-	draw_circle(pc, pr, Color(dark, dark.a * 0.85))
+	Neon.disc(self, pc, pr, Color(dark, dark.a * 0.85))
 	for sec in [0, 1, 2, 3, 4, -1, -2, -3]:
 		var hot: bool = sec == active_sec or (_flash.has("sector") and _flash.sector == sec)
 		# Cuña del sector (ángulo de pantalla: y hacia abajo)
@@ -2343,8 +2343,8 @@ func _draw_pad(font: Font, s: float, a: float, white: Color, dark: Color, accent
 		var lbl: String = PAD_LABELS[sec]
 		var fs := (13.0 if lbl.length() > 5 else 16.0) if sec % 2 != 0 else (17.0 if lbl.length() > 5 else 20.0)
 		_label(font, pc + Vector2(d.x, -d.y) * pr * 0.68, lbl, fs * s, white)
-	draw_arc(pc, pr, 0, TAU, 64, Color(white, white.a * 0.8), 3.0 * s, true)
-	draw_circle(pc, pr * 0.28, accent if _flash.has("kick") else Color(1, 1, 1, a * 0.22))
+	Neon.ring(self, pc, pr, 3.0 * s, Color(white, white.a * 0.8))
+	Neon.disc(self, pc, pr * 0.28, accent if _flash.has("kick") else Color(1, 1, 1, a * 0.22))
 	_label(font, pc, "GIRO", 19 * s, Color(1, 1, 1, a + 0.25))
 
 func _label(font: Font, center: Vector2, text: String, fsize: float, color: Color) -> void:

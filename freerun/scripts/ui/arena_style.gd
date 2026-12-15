@@ -168,7 +168,7 @@ static func glow_line(ci: CanvasItem, a: Vector2, b: Vector2, col: Color, streng
 static func halo(ci: CanvasItem, c: Vector2, r: float, col: Color, strength := 1.0) -> void:
 	for k in 6:
 		var f := 1.0 - k / 6.0
-		ci.draw_circle(c, r * (0.35 + 0.65 * f), Color(col, 0.05 * strength * (1.0 + k * 0.3)))
+		Neon.disc(ci, c, r * (0.35 + 0.65 * f), Color(col, 0.05 * strength * (1.0 + k * 0.3)))
 
 ## Barra de progreso inclinada con segmentos y brillo
 static func progress(ci: CanvasItem, r: Rect2, f: float, col: Color, segments := 0, t := 0.0) -> void:
@@ -188,7 +188,7 @@ static func progress(ci: CanvasItem, r: Rect2, f: float, col: Color, segments :=
 		if sx > 0.0 and sx < 1.0 and sx * r.size.x < w:
 			var x := r.position.x + sx * r.size.x
 			ci.draw_colored_polygon(skew(Rect2(Vector2(x, r.position.y), Vector2(14, r.size.y)), k), Color(1, 1, 1, 0.22))
-		ci.draw_circle(Vector2(r.position.x + w - k * 0.5, r.get_center().y), r.size.y * 0.75, Color(col.lightened(0.4), 0.35))
+		Neon.disc(ci, Vector2(r.position.x + w - k * 0.5, r.get_center().y), r.size.y * 0.75, Color(col.lightened(0.4), 0.35))
 	for s in range(1, segments):
 		var x := r.position.x + r.size.x * float(s) / segments
 		ci.draw_line(Vector2(x + k * 0.5, r.position.y + 1), Vector2(x - k * 0.5, r.end.y - 1), Color(0, 0, 0, 0.5), 2.0)
@@ -222,7 +222,7 @@ static func backdrop(ci: CanvasItem, size: Vector2, t: float, tint: Color, alpha
 		px = absf(px)
 		var py := fmod(absf(sin(k * 78.233) * 12345.6789) + t * (0.01 + 0.004 * (k % 5)), 1.0)
 		var a := 0.08 + 0.1 * absf(sin(t * 0.8 + k))
-		ci.draw_circle(Vector2(px * size.x, (1.0 - py) * size.y), 1.2 + (k % 3) * 0.6, Color(tint.lerp(Color.WHITE, 0.6), a))
+		Neon.disc(ci, Vector2(px * size.x, (1.0 - py) * size.y), 1.2 + (k % 3) * 0.6, Color(tint.lerp(Color.WHITE, 0.6), a))
 	# viñeta
 	var vg := 0.5
 	ci.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(size.x * 0.25, 0), Vector2(size.x * 0.25, size.y), Vector2(0, size.y)]),
@@ -334,7 +334,7 @@ static func mode_emblem(ci: CanvasItem, mode: String, c: Vector2, s: float, t :=
 			# atleta agrupado girando con el arco de rotación
 			ci.draw_arc(c, s * 0.3, -PI * 0.2 + t, PI * 1.25 + t, 28, Color(1, 1, 1, 0.35), maxf(2.0, s * 0.04), true)
 			var tip := c + Vector2(cos(PI * 1.25 + t), sin(PI * 1.25 + t)) * s * 0.3
-			ci.draw_circle(tip, s * 0.035, Color(1, 1, 1, 0.6))
+			Neon.disc(ci, tip, s * 0.035, Color(1, 1, 1, 0.6))
 			Neon.athlete(ci, "tuck", c + Vector2(-0.02, 0.03) * s, s * 0.27, w, -0.5)
 		"race":
 			Neon.athlete(ci, "run", c + Vector2(s * 0.05, 0), s * 0.26, w)
@@ -352,14 +352,14 @@ static func icon(ci: CanvasItem, name: String, c: Vector2, s: float, col: Color)
 	var w := maxf(1.6, s * 0.11)
 	match name:
 		"timer":
-			ci.draw_arc(c + Vector2(0, s * 0.05), s * 0.4, 0, TAU, 24, col, w, true)
+			Neon.ring(ci, c + Vector2(0, s * 0.05), s * 0.4, w, col)
 			ci.draw_line(c + Vector2(0, s * 0.05), c + Vector2(0, -s * 0.2), col, w, true)
 			ci.draw_line(c + Vector2(0, s * 0.05), c + Vector2(s * 0.15, s * 0.12), col, w, true)
 			ci.draw_line(c + Vector2(-s * 0.12, -s * 0.48), c + Vector2(s * 0.12, -s * 0.48), col, w, true)
 		"target":
-			ci.draw_arc(c, s * 0.42, 0, TAU, 24, col, w, true)
-			ci.draw_arc(c, s * 0.22, 0, TAU, 18, col, w, true)
-			ci.draw_circle(c, s * 0.07, col)
+			Neon.ring(ci, c, s * 0.42, w, col)
+			Neon.ring(ci, c, s * 0.22, w, col)
+			Neon.disc(ci, c, s * 0.07, col)
 		"tower":
 			ci.draw_rect(Rect2(c + Vector2(-0.18, -0.45) * s, Vector2(0.36, 0.9) * s), col, false, w)
 			ci.draw_line(c + Vector2(0.18, -0.45) * s, c + Vector2(0.45, -0.2) * s, col, w, true)
@@ -378,8 +378,8 @@ static func icon(ci: CanvasItem, name: String, c: Vector2, s: float, col: Color)
 		"route":
 			var pts := PackedVector2Array([c + Vector2(-0.45, 0.35) * s, c + Vector2(-0.1, 0.0) * s, c + Vector2(0.15, 0.25) * s, c + Vector2(0.45, -0.35) * s])
 			ci.draw_polyline(pts, col, w, true)
-			ci.draw_circle(pts[0], s * 0.08, col)
-			ci.draw_circle(pts[3], s * 0.08, col)
+			Neon.disc(ci, pts[0], s * 0.08, col)
+			Neon.disc(ci, pts[3], s * 0.08, col)
 		"combo":
 			for k in 3:
 				ci.draw_colored_polygon(skew(Rect2(c + Vector2((-0.45 + k * 0.3) * s, -0.3 * s), Vector2(0.22, 0.6) * s), s * 0.12), Color(col, 0.5 + k * 0.25))
@@ -397,7 +397,7 @@ static func icon(ci: CanvasItem, name: String, c: Vector2, s: float, col: Color)
 			ci.draw_arc(c + Vector2(-0.14, -0.38) * s, s * 0.12, PI * 0.9, PI * 2.0, 10, col, w, true)
 			ci.draw_arc(c + Vector2(0.14, -0.38) * s, s * 0.12, PI * 1.0, PI * 2.1, 10, col, w, true)
 		"history":
-			ci.draw_arc(c, s * 0.42, 0, TAU, 24, col, w, true)
+			Neon.ring(ci, c, s * 0.42, w, col)
 			ci.draw_line(c, c + Vector2(0, -0.26) * s, col, w, true)
 			ci.draw_line(c, c + Vector2(0.2, 0.08) * s, col, w, true)
 		"back":
@@ -421,12 +421,12 @@ static func icon(ci: CanvasItem, name: String, c: Vector2, s: float, col: Color)
 			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0.1, -0.5) * s, c + Vector2(-0.3, 0.08) * s, c + Vector2(-0.02, 0.08) * s,
 				c + Vector2(-0.12, 0.5) * s, c + Vector2(0.3, -0.1) * s, c + Vector2(0.02, -0.1) * s]), col)
 		"globe":
-			ci.draw_arc(c, s * 0.42, 0, TAU, 24, col, w, true)
+			Neon.ring(ci, c, s * 0.42, w, col)
 			ci.draw_line(c + Vector2(-0.42, 0) * s, c + Vector2(0.42, 0) * s, col, w * 0.7)
 			ci.draw_arc(c, s * 0.42, -PI * 0.5, PI * 0.5, 12, col, w * 0.7)
 			draw_ellipse_arc(ci, c, Vector2(0.18, 0.42) * s, col, w * 0.7)
 		_:
-			ci.draw_circle(c, s * 0.2, col)
+			Neon.disc(ci, c, s * 0.2, col)
 
 static func draw_ellipse_arc(ci: CanvasItem, c: Vector2, r: Vector2, col: Color, w: float) -> void:
 	var pts := PackedVector2Array()

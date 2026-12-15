@@ -252,6 +252,7 @@ func _apply_draw_distance(f: float) -> void:
 ## Resolución dinámica: si los FPS caen por debajo de 28 se baja la escala de render (hasta 0,6)
 ## y se recupera poco a poco cuando sobra (por encima de 50).
 var _emergency := 0
+var _res_play_t := 0.0          # segundos medidos (los primeros, con la carga, no bajan la calidad)
 func _tick_resolution(dt: float) -> void:
 	if dt <= 0.0:
 		return
@@ -263,7 +264,19 @@ func _tick_resolution(dt: float) -> void:
 	var vp := get_viewport()
 	var top: float = RES_MAX[clampi(Settings.graphics_preset, 0, 2)]
 	var low := 0.4 if Settings.is_mobile() else 0.6
-	if _fps_avg < 28.0 and vp.scaling_3d_scale > low + 0.01:
+	_res_play_t += 1.5
+	if _fps_avg < 22.0 and Settings.is_mobile() and Settings.graphics_preset > 0 and _res_play_t > 8.0:
+		# Móvil que no puede con la calidad elegida (sombras, antialiasing, niebla y brillo):
+		# baja un nivel al momento y se queda guardado, en vez de jugar a 5 FPS
+		Settings.graphics_preset -= 1
+		Settings.save_settings()
+		apply_graphics()
+		_fps_avg = 30.0
+		var nm: String = ["Baja", "Media", "Alta"][Settings.graphics_preset]
+		print("Rendimiento: calidad bajada a ", nm)
+		if ui:
+			ui.popup("Calidad gráfica bajada a %s para que vaya fluido (Ajustes › Gráficos)" % nm, Color(1.0, 0.8, 0.35))
+	elif _fps_avg < 28.0 and vp.scaling_3d_scale > low + 0.01:
 		vp.scaling_3d_scale = maxf(low, vp.scaling_3d_scale - 0.08)
 	elif _fps_avg < 22.0 and Settings.is_mobile() and _emergency < 2:
 		# Móvil muy justo aun con la resolución al mínimo: menos peatones y menos distancia

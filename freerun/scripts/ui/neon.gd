@@ -11,26 +11,146 @@ const CYAN := Color(0.25, 0.92, 0.88)
 const ORANGE := Color(1.0, 0.6, 0.22)
 const GREEN := Color(0.35, 0.95, 0.5)
 
+# --- Círculos y aros como cuadros con textura compartida: en el renderizador de móvil cada
+# draw_circle / draw_arc es una llamada de dibujo aparte (~1000 por fotograma con la botonera, a
+# 7 FPS en un Android); los cuadros con la misma textura se agrupan en muy pocas.
+static var _disc_tex: Texture2D
+static var _ring_tex := {}
+const _TEX := 128
+
+static func _disc() -> Texture2D:
+	if _disc_tex == null:
+		var img := Image.create(_TEX, _TEX, false, Image.FORMAT_LA8)
+		var h := _TEX * 0.5
+		for y in _TEX:
+			for x in _TEX:
+				var d := Vector2(x + 0.5 - h, y + 0.5 - h).length()
+				img.set_pixel(x, y, Color(1, 1, 1, clampf(h - d, 0.0, 1.0)))
+		_disc_tex = ImageTexture.create_from_image(img)
+	return _disc_tex
+
+static func _ring(t: float) -> Texture2D:
+	var key := clampi(int(round(t * 50.0)), 1, 50)
+	if not _ring_tex.has(key):
+		var img := Image.create(_TEX, _TEX, false, Image.FORMAT_LA8)
+		var h := _TEX * 0.5
+		var tt := float(key) / 50.0
+		var ro := h
+		var ri := h * (1.0 - 0.5 * tt) / (1.0 + 0.5 * tt)   # borde interior del trazo (r - w/2) / (r + w/2)
+		for y in _TEX:
+			for x in _TEX:
+				var d := Vector2(x + 0.5 - h, y + 0.5 - h).length()
+				img.set_pixel(x, y, Color(1, 1, 1, clampf(minf(ro - d, d - ri), 0.0, 1.0)))
+		_ring_tex[key] = ImageTexture.create_from_image(img)
+	return _ring_tex[key]
+
+## Círculo relleno (como draw_circle).
+static func disc(ci: CanvasItem, c: Vector2, r: float, col: Color) -> void:
+	if r <= 0.0:
+		return
+	ci.draw_texture_rect(_disc(), Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false, col)
+
+## Aro completo de radio r y grosor w (como draw_arc de 0 a TAU).
+static func ring(ci: CanvasItem, c: Vector2, r: float, w: float, col: Color) -> void:
+	if r <= 0.0:
+		return
+	var ro := r + w * 0.5
+	ci.draw_texture_rect(_ring(w / r), Rect2(c - Vector2(ro, ro), Vector2(ro, ro) * 2.0), false, col)
+
 ## Botón redondo con volumen (estilo de juego de móvil cuidado, sin halos que ocupen sitio):
 ## sombra suave debajo, relleno en degradado de su color (claro arriba, oscuro abajo), contorno
 ## oscuro definido, reflejo de cristal arriba y aro interior claro. Pulsado: se hunde y brilla.
 static func button(ci: CanvasItem, c: Vector2, r: float, col: Color, pressed: bool, alpha := 1.0) -> void:
+	# El botón entero va horneado en una textura (una por color y estado): una sola llamada de
+	# dibujo en vez de ~10 círculos y arcos sueltos, que en Android costaban fotogramas.
+	var tex := _button_tex(col, pressed)
+	if tex == null:
+		_button_draw(ci, c, r, col, pressed, alpha)   # aún sin hornear (como mucho una por fotograma)
+		return
+	var e := r * BTN_EXT
+	ci.draw_texture_rect(tex, Rect2(c - Vector2(e, e), Vector2(e, e) * 2.0), false, Color(1, 1, 1, alpha))
+
+const BTN_EXT := 1.16      # la textura cubre hasta 1,16·r (sombra y aro de pulsado)
+const BTN_PX := 112
+static var _btn_cache := {}
+static var _btn_bake_frame := -1
+
+static func _button_tex(col: Color, pressed: bool) -> Texture2D:
+	var key := col.to_html() + ("p" if pressed else "n")
+	if _btn_cache.has(key):
+		return _btn_cache[key]
+	var f := Engine.get_process_frames()
+	if f == _btn_bake_frame:
+		return null
+	_btn_bake_frame = f
+	var tex := ImageTexture.create_from_image(_bake_button(col, pressed))
+	_btn_cache[key] = tex
+	return tex
+
+# Mismas capas que _button_draw, rasterizadas en CPU (r = 1 en unidades de la textura).
+static func _bake_button(col: Color, pressed: bool) -> Image:
+	var n := BTN_PX
+	var px := float(n) * 0.5 / BTN_EXT          # píxeles por unidad de radio
+	var ctr := Vector2(n, n) * 0.5
+	var oy := 0.05 if pressed else 0.0
+	var dark := col.darkened(0.62)
+	var base := col.darkened(0.25) if not pressed else col.lightened(0.15)
+	# capas: [tipo, centro_y, radio, color, grosor]; tipo 0 = disco, 1 = aro, 2 = arco de reflejo
+	var L := []
+	L.append([0, 0.1, 1.02, Color(0, 0, 0, 0.32), 0.0])
+	L.append([0, oy, 1.0, Color(dark, 0.92), 0.0])
+	L.append([0, oy, 0.9, Color(base.darkened(0.25), 0.9), 0.0])
+	for k in 5:
+		var t := float(k + 1) / 5.0
+		L.append([0, oy - 0.06 * t, 0.88 - 0.1 * t, Color(base.lerp(base.lightened(0.35), t), 0.22), 0.0])
+	L.append([2, oy - 0.08, 0.62, Color(1, 1, 1, 0.3), 0.09])
+	L.append([1, oy, 0.9, Color(base.lightened(0.5), 0.55), 0.04])
+	if pressed:
+		L.append([1, oy, 1.06, Color(col.lightened(0.3), 0.7), 0.07])
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var q := (Vector2(x + 0.5, y + 0.5) - ctr) / px
+			var acc := Color(0, 0, 0, 0)
+			for l in L:
+				var d := Vector2(q.x, q.y - float(l[1])).length()
+				var cov := 0.0
+				if l[0] == 0:
+					cov = clampf((float(l[2]) - d) * px + 0.5, 0.0, 1.0)
+				else:
+					cov = clampf((float(l[4]) * 0.5 - absf(d - float(l[2]))) * px + 0.5, 0.0, 1.0)
+					if l[0] == 2 and cov > 0.0:
+						var ang := fposmod(atan2(q.y - float(l[1]), q.x), TAU)
+						if ang < PI * 1.12 or ang > PI * 1.88:
+							cov = 0.0
+				if cov <= 0.0:
+					continue
+				var lc: Color = l[3]
+				var sa := lc.a * cov
+				var oa := sa + acc.a * (1.0 - sa)
+				if oa > 0.0:
+					acc = Color((lc.r * sa + acc.r * acc.a * (1.0 - sa)) / oa, (lc.g * sa + acc.g * acc.a * (1.0 - sa)) / oa,
+						(lc.b * sa + acc.b * acc.a * (1.0 - sa)) / oa, oa)
+			img.set_pixel(x, y, acc)
+	return img
+
+static func _button_draw(ci: CanvasItem, c: Vector2, r: float, col: Color, pressed: bool, alpha := 1.0) -> void:
 	var a := alpha
 	var cc := c + Vector2(0, r * 0.05) if pressed else c
 	var dark := col.darkened(0.62)
-	ci.draw_circle(c + Vector2(0, r * 0.1), r * 1.02, Color(0, 0, 0, 0.32 * a))          # sombra
-	ci.draw_circle(cc, r, Color(dark, 0.92 * a))                                           # contorno
+	disc(ci, c + Vector2(0, r * 0.1), r * 1.02, Color(0, 0, 0, 0.32 * a))          # sombra
+	disc(ci, cc, r, Color(dark, 0.92 * a))                                           # contorno
 	# Degradado vertical (capas desplazadas hacia arriba, cada vez más claras)
 	var base := col.darkened(0.25) if not pressed else col.lightened(0.15)
-	ci.draw_circle(cc, r * 0.9, Color(base.darkened(0.25), 0.9 * a))
+	disc(ci, cc, r * 0.9, Color(base.darkened(0.25), 0.9 * a))
 	for k in 5:
 		var t := float(k + 1) / 5.0
-		ci.draw_circle(cc + Vector2(0, -r * 0.06 * t), r * (0.88 - 0.1 * t), Color(base.lerp(base.lightened(0.35), t), 0.22 * a))
+		disc(ci, cc + Vector2(0, -r * 0.06 * t), r * (0.88 - 0.1 * t), Color(base.lerp(base.lightened(0.35), t), 0.22 * a))
 	# Reflejo de cristal arriba y aro interior claro
 	ci.draw_arc(cc + Vector2(0, -r * 0.08), r * 0.62, PI * 1.12, PI * 1.88, 24, Color(1, 1, 1, 0.3 * a), maxf(1.5, r * 0.09), true)
-	ci.draw_arc(cc, r * 0.9, 0, TAU, 56, Color(base.lightened(0.5), 0.55 * a), maxf(1.2, r * 0.035), true)
+	ring(ci, cc, r * 0.9, maxf(1.2, r * 0.035), Color(base.lightened(0.5), 0.55 * a))
 	if pressed:
-		ci.draw_arc(cc, r * 1.06, 0, TAU, 48, Color(col.lightened(0.3), 0.7 * a), maxf(2.0, r * 0.07), true)
+		ring(ci, cc, r * 1.06, maxf(2.0, r * 0.07), Color(col.lightened(0.3), 0.7 * a))
 
 ## Rectángulo redondeado con el mismo estilo (barra de habilidades).
 static func panel_button(ci: CanvasItem, rect: Rect2, rad: float, col: Color, pressed: bool, alpha := 1.0) -> void:
@@ -88,7 +208,7 @@ static func icon(ci: CanvasItem, name: String, c: Vector2, s: float, col: Color)
 				var a := t * TAU * 1.3
 				pts.append(c + Vector2(cos(a), sin(a)) * s * lerpf(0.25, 0.9, t))
 			ci.draw_polyline(pts, col, w, true)
-			ci.draw_circle(pts[pts.size() - 1], w * 1.1, col)
+			disc(ci, pts[pts.size() - 1], w * 1.1, col)
 		"piru":
 			_curved_arrow(ci, c, s * 0.8, deg_to_rad(40), deg_to_rad(320), col, w)
 			ci.draw_line(c + Vector2(-s * 0.35, -s * 0.1), c + Vector2(s * 0.35, s * 0.25), col, w, true)
@@ -100,7 +220,7 @@ static func icon(ci: CanvasItem, name: String, c: Vector2, s: float, col: Color)
 			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(s * 0.25, -s), c + Vector2(-s * 0.55, s * 0.15), c + Vector2(-s * 0.05, s * 0.15),
 				c + Vector2(-s * 0.3, s), c + Vector2(s * 0.55, -s * 0.2), c + Vector2(s * 0.05, -s * 0.2)]), col)
 		"wheel":
-			ci.draw_arc(c, s * 0.8, 0, TAU, 28, col, w, true)
+			ring(ci, c, s * 0.8, w, col)
 			for i in 4:
 				var a := i * PI * 0.25
 				ci.draw_line(c - Vector2(cos(a), sin(a)) * s * 0.8, c + Vector2(cos(a), sin(a)) * s * 0.8, col, w * 0.6, true)
@@ -112,7 +232,7 @@ static func icon(ci: CanvasItem, name: String, c: Vector2, s: float, col: Color)
 			ci.draw_line(c + Vector2(-s * 0.45, s * 0.3), c + Vector2(-s * 0.85, -s * 0.05), col, w * 0.9, true)
 		"spin":
 			_curved_arrow(ci, c, s * 0.75, deg_to_rad(200), deg_to_rad(520), col, w)
-			ci.draw_circle(c, w * 0.9, col)
+			disc(ci, c, w * 0.9, col)
 		"run":
 			_chevron(ci, c + Vector2(-s * 0.35, 0), s * 0.8, Vector2.RIGHT, col, w * 1.2)
 			_chevron(ci, c + Vector2(s * 0.35, 0), s * 0.8, Vector2.RIGHT, col, w * 1.2)
@@ -135,7 +255,7 @@ static func icon(ci: CanvasItem, name: String, c: Vector2, s: float, col: Color)
 		"list":
 			for i in 3:
 				var y := (i - 1) * s * 0.55
-				ci.draw_circle(c + Vector2(-s * 0.7, y), w * 0.8, col)
+				disc(ci, c + Vector2(-s * 0.7, y), w * 0.8, col)
 				ci.draw_line(c + Vector2(-s * 0.35, y), c + Vector2(s * 0.8, y), col, w, true)
 		"star":
 			var st := PackedVector2Array()
@@ -144,7 +264,7 @@ static func icon(ci: CanvasItem, name: String, c: Vector2, s: float, col: Color)
 				st.append(c + Vector2(cos(a), sin(a)) * s * (0.95 if i % 2 == 0 else 0.42))
 			ci.draw_colored_polygon(st, col)
 		"gear":
-			ci.draw_arc(c, s * 0.55, 0, TAU, 24, col, w * 1.3, true)
+			ring(ci, c, s * 0.55, w * 1.3, col)
 			for i in 8:
 				var a := i * TAU / 8.0
 				ci.draw_line(c + Vector2(cos(a), sin(a)) * s * 0.6, c + Vector2(cos(a), sin(a)) * s * 0.95, col, w * 1.4, true)
@@ -237,14 +357,18 @@ static func athlete(ci: CanvasItem, pose_name: String, c: Vector2, s: float, col
 	var pose: Dictionary = POSES.get(pose_name, POSES.stand)
 	var w := maxf(2.0, s * 0.17)
 	var P := func(k: String) -> Vector2: return _pose_pt(pose, k, c, s, rot, mir)
+	var joints := []
 	for chain in [["n", "p"], ["n", "le", "lh"], ["n", "re", "rh"], ["p", "lk", "lf"], ["p", "rk", "rf"]]:
 		var pts := PackedVector2Array()
 		for k in chain:
 			pts.append(P.call(k))
 		ci.draw_polyline(pts, col, w if chain[0] != "n" or chain[1] != "p" else w * 1.45, true)
-		for q in pts:
-			ci.draw_circle(q, (w if chain[1] != "p" else w * 1.45) * 0.5, col)
-	ci.draw_circle(P.call("h"), s * 0.17, col)
+		joints.append([pts, (w if chain[1] != "p" else w * 1.45) * 0.5])
+	# Las articulaciones después de todos los trazos: así los discos (misma textura) van juntos.
+	for j in joints:
+		for q in j[0]:
+			disc(ci, q, j[1], col)
+	disc(ci, P.call("h"), s * 0.17, col)
 
 ## Arco con flecha alrededor de un icono (sentido de giro).
 static func spin_arc(ci: CanvasItem, c: Vector2, rad: float, a0: float, a1: float, col: Color, s: float) -> void:
@@ -252,6 +376,53 @@ static func spin_arc(ci: CanvasItem, c: Vector2, rad: float, a0: float, a1: floa
 
 ## Icono de cada truco / habilidad / menú del modo gestos (estilo de la imagen de referencia).
 static func trick_icon(ci: CanvasItem, id: String, c: Vector2, s: float, col: Color) -> void:
+	# Horneado en una textura blanca por icono (se tiñe con `col`): una llamada de dibujo en vez
+	# de las ~15 líneas y discos sueltos de la silueta (era lo que más cargaba la botonera).
+	var tex: Texture2D = _icon_cache.get(id)
+	if tex != null:
+		var e := s * ICON_EXT
+		ci.draw_texture_rect(tex, Rect2(c - Vector2(e, e), Vector2(e, e) * 2.0), false, col)
+		return
+	if not _icon_cache.has(id) and ci.is_inside_tree():
+		_icon_cache[id] = null
+		var b := _IconBaker.new()
+		b.id = id
+		ci.get_tree().root.add_child.call_deferred(b)
+	_trick_icon_draw(ci, id, c, s, col)
+
+const ICON_EXT := 1.3      # la textura cubre hasta 1,3·s alrededor del centro
+const ICON_PX := 128
+static var _icon_cache := {}
+
+class _IconBaker extends SubViewport:
+	var id := ""
+	func _ready() -> void:
+		size = Vector2i(Neon.ICON_PX, Neon.ICON_PX)
+		transparent_bg = true
+		disable_3d = true
+		render_target_update_mode = SubViewport.UPDATE_ONCE
+		var n := _IconCanvas.new()
+		n.id = id
+		add_child(n)
+		await RenderingServer.frame_post_draw
+		var img := get_texture().get_image()
+		img.convert(Image.FORMAT_RGBA8)
+		# El fondo es transparente negro: los bordes suavizados salen grises; el icono es todo
+		# blanco, así que se deja el color en blanco y solo se conserva la opacidad.
+		for y in img.get_height():
+			for x in img.get_width():
+				var a := img.get_pixel(x, y).a
+				img.set_pixel(x, y, Color(1, 1, 1, a))
+		Neon._icon_cache[id] = ImageTexture.create_from_image(img)
+		queue_free()
+
+class _IconCanvas extends Node2D:
+	var id := ""
+	func _draw() -> void:
+		var h := float(Neon.ICON_PX) * 0.5
+		Neon._trick_icon_draw(self, id, Vector2(h, h), h / Neon.ICON_EXT, Color.WHITE)
+
+static func _trick_icon_draw(ci: CanvasItem, id: String, c: Vector2, s: float, col: Color) -> void:
 	var w := maxf(1.5, s * 0.12)
 	match id:
 		"front":
@@ -324,8 +495,8 @@ static func trick_icon(ci: CanvasItem, id: String, c: Vector2, s: float, col: Co
 		"cart":
 			ci.draw_polyline(PackedVector2Array([c + Vector2(-s, -s * 0.6), c + Vector2(-s * 0.7, -s * 0.6), c + Vector2(-s * 0.45, s * 0.35), c + Vector2(s * 0.7, s * 0.35)]), col, w * 1.4, true)
 			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-s * 0.62, -s * 0.38), c + Vector2(s * 0.9, -s * 0.38), c + Vector2(s * 0.7, s * 0.18), c + Vector2(-s * 0.46, s * 0.18)]), col)
-			ci.draw_circle(c + Vector2(-s * 0.3, s * 0.7), s * 0.14, col)
-			ci.draw_circle(c + Vector2(s * 0.55, s * 0.7), s * 0.14, col)
+			disc(ci, c + Vector2(-s * 0.3, s * 0.7), s * 0.14, col)
+			disc(ci, c + Vector2(s * 0.55, s * 0.7), s * 0.14, col)
 		"trophy":
 			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-s * 0.55, -s * 0.85), c + Vector2(s * 0.55, -s * 0.85), c + Vector2(s * 0.45, -s * 0.2),
 				c + Vector2(s * 0.12, s * 0.15), c + Vector2(-s * 0.12, s * 0.15), c + Vector2(-s * 0.45, -s * 0.2)]), col)
@@ -341,13 +512,13 @@ static func trick_icon(ci: CanvasItem, id: String, c: Vector2, s: float, col: Co
 			ci.draw_polyline(pts, col, w * 1.3, true)
 			ci.draw_line(c + Vector2(-s * 0.3, -s * 0.75), c + Vector2(-s * 0.3, s * 0.6), col, w, true)
 			ci.draw_line(c + Vector2(s * 0.3, -s * 0.55), c + Vector2(s * 0.3, s * 0.8), col, w, true)
-			ci.draw_circle(c + Vector2(0, -s * 0.12), s * 0.26, col)
+			disc(ci, c + Vector2(0, -s * 0.12), s * 0.26, col)
 			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-s * 0.2, 0), c + Vector2(s * 0.2, 0), c + Vector2(0, s * 0.42)]), col)
 		"people":
-			ci.draw_circle(c + Vector2(0, -s * 0.42), s * 0.27, col)
+			disc(ci, c + Vector2(0, -s * 0.42), s * 0.27, col)
 			ci.draw_colored_polygon(_dome(c + Vector2(0, s * 0.55), s * 0.55, s * 0.62), col)
 			for sx in [-1.0, 1.0]:
-				ci.draw_circle(c + Vector2(sx * s * 0.62, -s * 0.28), s * 0.2, Color(col, 0.85))
+				disc(ci, c + Vector2(sx * s * 0.62, -s * 0.28), s * 0.2, Color(col, 0.85))
 				ci.draw_colored_polygon(_dome(c + Vector2(sx * s * 0.68, s * 0.45), s * 0.38, s * 0.45), Color(col, 0.85))
 		_:
 			icon(ci, id, c, s, col)

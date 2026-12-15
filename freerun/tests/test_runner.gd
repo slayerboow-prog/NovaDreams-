@@ -141,6 +141,7 @@ func _run_all() -> void:
 	await t_vault_gestures()
 	await t_parkour_gesture_shapes()
 	await t_precision_long_jump()
+	await t_auto_quality_mobile()
 	await t_beach_buoy()
 	await t_open_world()
 	await t_districts()
@@ -3462,6 +3463,28 @@ func t_parkour_gesture_shapes() -> void:
 
 ## SALTO + joystick adelante: parado = salto de precisión (pies juntos, recepción clavada);
 ## en carrera = salto de longitud. Los dos detectan el borde al que llegan y caen en él.
+## Móvil lento (como un Oppo a 5 FPS en calidad Alta): el juego baja la calidad solo, nivel a
+## nivel, hasta ir fluido (sin sombras ni antialiasing), pero no durante los primeros segundos.
+func t_auto_quality_mobile() -> void:
+	var pre0 := Settings.graphics_preset
+	var mob0: int = Settings._mobile
+	Settings._mobile = 1
+	Settings.graphics_preset = 2
+	game.apply_graphics()
+	game._res_play_t = 0.0
+	for k in 20:                       # 4 s a 5 FPS: aún cargando, no baja
+		game._tick_resolution(0.2)
+	var early := Settings.graphics_preset
+	for k in 120:                      # 24 s más a 5 FPS
+		game._tick_resolution(0.2)
+	check("Móvil a 5 FPS en Alta: baja la calidad sola hasta Baja (al principio %d, al final %d, sombras %s)" % [early, Settings.graphics_preset, str(game.sun.shadow_enabled)],
+		early == 2 and Settings.graphics_preset == 0 and not game.sun.shadow_enabled and get_viewport().msaa_3d == Viewport.MSAA_DISABLED, "")
+	Settings._mobile = mob0
+	Settings.graphics_preset = pre0
+	Settings.save_settings()
+	game._emergency = 0
+	game.apply_graphics()
+
 func t_precision_long_jump() -> void:
 	var boxes := []
 	for b in [[Vector3(30, 0.5, 20), Vector3(3, 1, 10)], [Vector3(30, 0.5, 7.2), Vector3(3, 1, 10)]]:

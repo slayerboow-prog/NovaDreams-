@@ -757,8 +757,8 @@ func _draw_routes() -> void:
 			draw_polyline(pts, Color(col, 0.95), 5.0 * s, true)
 			_dashed(pts, Color.WHITE, 2.0 * s, 10.0 * s, 10.0 * s, _t * 60.0 * s)
 			for i in range(1, pts.size() - 1):
-				draw_circle(pts[i], 8.0 * s, Color(0.05, 0.02, 0.12, 0.95))
-				draw_arc(pts[i], 8.0 * s, 0, TAU, 20, col, 2.0 * s, true)
+				Neon.disc(self, pts[i], 8.0 * s, Color(0.05, 0.02, 0.12, 0.95))
+				Neon.ring(self, pts[i], 8.0 * s, 2.0 * s, col)
 				var t := str(i)
 				var fs := int(11 * s)
 				var tw := ArenaStyle.text_w(t, "head", fs)
@@ -766,7 +766,7 @@ func _draw_routes() -> void:
 			_finish_flag(pts[pts.size() - 1], s)
 		else:
 			draw_polyline(pts, Color(col, 0.55), 3.0 * s, true)
-			draw_circle(pts[pts.size() - 1], 3.5 * s, Color(col, 0.8))
+			Neon.disc(self, pts[pts.size() - 1], 3.5 * s, Color(col, 0.8))
 
 func _finish_flag(p: Vector2, s: float) -> void:
 	draw_line(p, p + Vector2(0, -26) * s, Color.WHITE, 2.4 * s)
@@ -775,7 +775,7 @@ func _finish_flag(p: Vector2, s: float) -> void:
 		for j in 3:
 			var c := Color.WHITE if (i + j) % 2 == 0 else Color(0.05, 0.02, 0.12)
 			draw_rect(Rect2(o + Vector2(i * 4.5, j * 4.5) * s, Vector2(4.5, 4.5) * s), c)
-	draw_circle(p, 4.0 * s, Color.WHITE)
+	Neon.disc(self, p, 4.0 * s, Color.WHITE)
 
 ## Pestañas de modo arriba en el centro.
 func _draw_modes() -> void:
@@ -808,9 +808,9 @@ func _draw_landmarks() -> void:
 	var lh = game.level_info.get("lighthouse") if game else null
 	if lh is Vector3:
 		var q := w2s(Vector2(lh.x, lh.z))
-		draw_circle(q, 9 * s, Color(0.95, 0.95, 0.95))
+		Neon.disc(self, q, 9 * s, Color(0.95, 0.95, 0.95))
 		draw_rect(Rect2(q + Vector2(-3, -6) * s, Vector2(6, 12) * s), Color(0.85, 0.15, 0.15))
-		draw_arc(q, 9 * s, 0, TAU, 20, INK, 1.6 * s, true)
+		Neon.ring(self, q, 9 * s, 1.6 * s, INK)
 
 ## Corona del juego (cinco puntas sobre un aro).
 static func crown_icon(ci: CanvasItem, c: Vector2, r: float, col: Color) -> void:
@@ -848,8 +848,8 @@ func _draw_spots() -> void:
 		spot_icon(self, String(q[1]), q[0], s)
 		if q[2] > 1:
 			var tp: Vector2 = q[0] + Vector2(8, -8) * s
-			draw_circle(tp, 7.0 * s, Color(0.08, 0.06, 0.14, 0.95))
-			draw_arc(tp, 7.0 * s, 0, TAU, 20, SPOT_COL.get(String(q[1]), Color.WHITE), 1.4 * s, true)
+			Neon.disc(self, tp, 7.0 * s, Color(0.08, 0.06, 0.14, 0.95))
+			Neon.ring(self, tp, 7.0 * s, 1.4 * s, SPOT_COL.get(String(q[1]), Color.WHITE))
 			var t := str(q[2]) if q[2] < 100 else "99+"
 			var fs := int(9 * s)
 			var tw := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
@@ -858,8 +858,8 @@ func _draw_spots() -> void:
 ## Icono de un spot: círculo oscuro con el dibujo del elemento en su color.
 static func spot_icon(ci: CanvasItem, kind: String, c: Vector2, s: float) -> void:
 	var col: Color = SPOT_COL.get(kind, Color.WHITE)
-	ci.draw_circle(c, 7.5 * s, Color(0.03, 0.02, 0.08, 0.9))
-	ci.draw_arc(c, 7.5 * s, 0, TAU, 18, col, 1.4 * s, true)
+	Neon.disc(ci, c, 7.5 * s, Color(0.03, 0.02, 0.08, 0.9))
+	Neon.ring(ci, c, 7.5 * s, 1.4 * s, col)
 	match kind:
 		"rail":
 			ci.draw_line(c + Vector2(-4.5, -1.5) * s, c + Vector2(4.5, -1.5) * s, col, 1.8 * s)
@@ -875,7 +875,7 @@ static func spot_icon(ci: CanvasItem, kind: String, c: Vector2, s: float) -> voi
 		"wall":
 			ci.draw_rect(Rect2(c + Vector2(-1.8, -4.8) * s, Vector2(3.6, 9.6) * s), col)
 		_:
-			ci.draw_circle(c, 2.5 * s, col)
+			Neon.disc(ci, c, 2.5 * s, col)
 
 func _draw_jumps() -> void:
 	if not jumps_on():
@@ -913,8 +913,8 @@ func _draw_courses() -> void:
 		var d: Vector2 = (c[3] as Vector2).normalized()
 		draw_line(p, p + d * 16 * s, Color(col, 0.9), 3.0 * s)
 		draw_colored_polygon(PackedVector2Array([p + d * 22 * s, p + d * 13 * s + d.orthogonal() * 5 * s, p + d * 13 * s - d.orthogonal() * 5 * s]), col)
-		draw_circle(p, 6.5 * s, Color(0.05, 0.02, 0.12, 0.95))
-		draw_circle(p, 4.5 * s, col)
+		Neon.disc(self, p, 6.5 * s, Color(0.05, 0.02, 0.12, 0.95))
+		Neon.disc(self, p, 4.5 * s, col)
 		if zoom >= 1.6:
 			var txt: String = c[1]
 			var tw := ArenaStyle.text_w(txt, "head", int(13 * s))
@@ -968,9 +968,9 @@ func _draw_badge(b: Dictionary, sel: bool) -> void:
 	var edge := PURPLE_L if sel else PURPLE
 	# punto real en el mapa: anillo que late
 	var ring := fposmod(_t * 0.8 + p.y * 0.003, 1.0)
-	draw_circle(p, 5.5 * s, Color(edge, 1.0))
-	draw_circle(p, 2.5 * s, Color.WHITE)
-	draw_arc(p, (8.0 + ring * 14.0) * s, 0, TAU, 24, Color(edge, 0.7 * (1.0 - ring)), 2.0 * s, true)
+	Neon.disc(self, p, 5.5 * s, Color(edge, 1.0))
+	Neon.disc(self, p, 2.5 * s, Color.WHITE)
+	Neon.ring(self, p, (8.0 + ring * 14.0) * s, 2.0 * s, Color(edge, 0.7 * (1.0 - ring)))
 	# pincho desde el borde del rótulo más cercano
 	var e := Vector2(clampf(p.x, r.position.x + 16 * s, r.end.x - 16 * s), clampf(p.y, r.position.y + 14 * s, r.end.y - 14 * s))
 	var side := (p - e).normalized().orthogonal() * 8 * s
@@ -987,8 +987,8 @@ func _draw_badge(b: Dictionary, sel: bool) -> void:
 	var cp := _compact(b)
 	var ir := (13.0 if cp else 19.0) * s
 	var ic := r.position + Vector2(ir + 10 * s, r.size.y * 0.5)
-	draw_circle(ic, ir, Color(PURPLE_D, 0.95))
-	draw_arc(ic, ir, 0, TAU, 28, Color(PURPLE_L, 0.8), 1.5 * s, true)
+	Neon.disc(self, ic, ir, Color(PURPLE_D, 0.95))
+	Neon.ring(self, ic, ir, 1.5 * s, Color(PURPLE_L, 0.8))
 	district_icon(self, String(b.icon), ic, ir * 1.37, Color.WHITE)
 	if cp:
 		draw_string(ArenaStyle.font("display"), Vector2(r.position.x + 40 * s, r.position.y + r.size.y * 0.5 + 6 * s), String(b.name),
@@ -1011,8 +1011,8 @@ func _draw_card(b: Dictionary) -> void:
 	ArenaStyle.outline(self, pts, PURPLE_L, 2.2 * s)
 	var col: Color = b.col
 	var ic := r.position + Vector2(52 * s, 52 * s)
-	draw_circle(ic, 34 * s, PURPLE_D)
-	draw_arc(ic, 34 * s, 0, TAU, 32, PURPLE_L, 2.0 * s, true)
+	Neon.disc(self, ic, 34 * s, PURPLE_D)
+	Neon.ring(self, ic, 34 * s, 2.0 * s, PURPLE_L)
 	district_icon(self, String(b.icon), ic, 46 * s, Color.WHITE)
 	var tx := r.position.x + 100 * s
 	draw_string(ArenaStyle.font("display"), Vector2(tx, r.position.y + 36 * s), String(b.name), HORIZONTAL_ALIGNMENT_LEFT, -1, int(28 * s), col)
@@ -1051,10 +1051,10 @@ func _draw_waypoint() -> void:
 			draw_line(e0, e1, PURPLE_L, 4.0 * s)
 			k += dash * 2.0
 	var pulse := fposmod(_t * 0.9, 1.0)
-	draw_arc(b, (10.0 + pulse * 16.0) * s, 0, TAU, 28, Color(PURPLE_L, 0.8 * (1.0 - pulse)), 2.5 * s, true)
+	Neon.ring(self, b, (10.0 + pulse * 16.0) * s, 2.5 * s, Color(PURPLE_L, 0.8 * (1.0 - pulse)))
 	draw_colored_polygon(PackedVector2Array([b, b + Vector2(-9, -16) * s, b + Vector2(9, -16) * s]), PURPLE_L)
-	draw_circle(b + Vector2(0, -20) * s, 11 * s, PURPLE_L)
-	draw_circle(b + Vector2(0, -20) * s, 5 * s, Color(0.05, 0.02, 0.12))
+	Neon.disc(self, b + Vector2(0, -20) * s, 11 * s, PURPLE_L)
+	Neon.disc(self, b + Vector2(0, -20) * s, 5 * s, Color(0.05, 0.02, 0.12))
 	var txt := "%d m" % roundi(wp.distance())
 	var tw := ArenaStyle.text_w(txt, "head", int(15 * s))
 	var tr := Rect2(b + Vector2(14 * s, -30 * s), Vector2(tw + 12 * s, 20 * s))
@@ -1075,24 +1075,24 @@ func _draw_poi_card(e: Dictionary) -> void:
 	ArenaStyle.outline(self, pts, PURPLE_L, 2.2 * s)
 	var col: Color = e.col
 	var ic := r.position + Vector2(52 * s, 52 * s)
-	draw_circle(ic, 34 * s, PURPLE_D)
-	draw_arc(ic, 34 * s, 0, TAU, 32, PURPLE_L, 2.0 * s, true)
+	Neon.disc(self, ic, 34 * s, PURPLE_D)
+	Neon.ring(self, ic, 34 * s, 2.0 * s, PURPLE_L)
 	match String(e.kind):
 		"spot": spot_icon(self, String(e.spot), ic, s * 2.4)
 		"jump":
 			var d := 16.0 * s
 			draw_colored_polygon(PackedVector2Array([ic + Vector2(0, -d), ic + Vector2(d, 0), ic + Vector2(0, d), ic + Vector2(-d, 0)]), CYAN)
 		"course":
-			draw_circle(ic, 13 * s, col)
+			Neon.disc(self, ic, 13 * s, col)
 			draw_line(ic, ic + Vector2(22, 0) * s, col, 5.0 * s)
 		"crown": crown_icon(self, ic, 20 * s, PURPLE_L)
 		"lighthouse":
 			draw_rect(Rect2(ic + Vector2(-6, -16) * s, Vector2(12, 30) * s), Color(0.95, 0.95, 0.95))
 			draw_rect(Rect2(ic + Vector2(-6, -4) * s, Vector2(12, 7) * s), Color(0.85, 0.15, 0.15))
 		_:
-			draw_circle(ic + Vector2(0, -4) * s, 13 * s, PURPLE_L)
+			Neon.disc(self, ic + Vector2(0, -4) * s, 13 * s, PURPLE_L)
 			draw_colored_polygon(PackedVector2Array([ic + Vector2(0, 18) * s, ic + Vector2(-11, 2) * s, ic + Vector2(11, 2) * s]), PURPLE_L)
-			draw_circle(ic + Vector2(0, -4) * s, 5 * s, PURPLE_D)
+			Neon.disc(self, ic + Vector2(0, -4) * s, 5 * s, PURPLE_D)
 	var tx := r.position.x + 100 * s
 	draw_string(ArenaStyle.font("display"), Vector2(tx, r.position.y + 36 * s), String(e.name), HORIZONTAL_ALIGNMENT_LEFT, w - 150 * s, int(26 * s), col)
 	var pp: Vector3 = game.player.global_position
@@ -1126,8 +1126,8 @@ func _draw_player() -> void:
 		cols.append(Color(PURPLE_L, 0.0))
 	draw_polygon(cone, cols)
 	var pulse := 0.5 + 0.5 * sin(_t * 4.0)
-	draw_circle(p, (19.0 + pulse * 6.0) * s, Color(PURPLE, 0.16 + 0.12 * (1.0 - pulse)))
-	draw_circle(p, 14.0 * s, Color(0.05, 0.02, 0.12, 0.85))
+	Neon.disc(self, p, (19.0 + pulse * 6.0) * s, Color(PURPLE, 0.16 + 0.12 * (1.0 - pulse)))
+	Neon.disc(self, p, 14.0 * s, Color(0.05, 0.02, 0.12, 0.85))
 	var tri := PackedVector2Array([Vector2(0, -16), Vector2(11, 11), Vector2(0, 5), Vector2(-11, 11)])
 	var out := PackedVector2Array()
 	for v in tri:
@@ -1196,20 +1196,20 @@ func _draw_legend() -> void:
 				draw_colored_polygon(tri, PURPLE_L)
 				ArenaStyle.outline(self, tri, Color.WHITE, 1.6 * s)
 			"pin":
-				draw_circle(c, 5.5 * s, PURPLE)
-				draw_circle(c, 2.5 * s, Color.WHITE)
-				draw_arc(c, 10 * s, 0, TAU, 20, Color(PURPLE, 0.7), 1.5 * s, true)
+				Neon.disc(self, c, 5.5 * s, PURPLE)
+				Neon.disc(self, c, 2.5 * s, Color.WHITE)
+				Neon.ring(self, c, 10 * s, 1.5 * s, Color(PURPLE, 0.7))
 			"jump":
 				var d := 7.0 * s
 				draw_colored_polygon(PackedVector2Array([c + Vector2(0, -d), c + Vector2(d, 0), c + Vector2(0, d), c + Vector2(-d, 0)]), CYAN)
 				_btns.append([Rect2(r.position.x, c.y - 18 * s, w, 36 * s), "f_jump"])
 			"course":
-				draw_circle(c, 6.5 * s, Color(0.05, 0.02, 0.12, 0.95))
-				draw_circle(c, 4.5 * s, COURSE_COL.urbano)
+				Neon.disc(self, c, 6.5 * s, Color(0.05, 0.02, 0.12, 0.95))
+				Neon.disc(self, c, 4.5 * s, COURSE_COL.urbano)
 				draw_line(c, c + Vector2(14, 0) * s, COURSE_COL.urbano, 3.0 * s)
 				_btns.append([Rect2(r.position.x, c.y - 18 * s, w, 36 * s), "f_course"])
 			"home":
-				draw_circle(c, 13 * s, PURPLE_D)
+				Neon.disc(self, c, 13 * s, PURPLE_D)
 				district_icon(self, "home", c, 18 * s, Color.WHITE)
 			"crown":
 				crown_icon(self, c, 11 * s, PURPLE_L)
@@ -1235,9 +1235,9 @@ func _draw_compass() -> void:
 	var c := Vector2(size.x - 78 * s, size.y - 160 * s)
 	var r := 50.0 * s
 	ArenaStyle.halo(self, c, r * 1.3, PURPLE, 0.35)
-	draw_circle(c, r, INK)
-	draw_arc(c, r, 0, TAU, 48, Color(1, 1, 1, 0.75), 2.0 * s, true)
-	draw_arc(c, r * 0.72, 0, TAU, 40, Color(1, 1, 1, 0.18), 1.0 * s, true)
+	Neon.disc(self, c, r, INK)
+	Neon.ring(self, c, r, 2.0 * s, Color(1, 1, 1, 0.75))
+	Neon.ring(self, c, r * 0.72, 1.0 * s, Color(1, 1, 1, 0.18))
 	for i in 16:
 		var a := i * TAU / 16.0
 		var l := 0.12 if i % 4 == 0 else (0.07 if i % 2 == 0 else 0.04)
@@ -1251,7 +1251,7 @@ func _draw_compass() -> void:
 	draw_colored_polygon(south, Color(1, 1, 1, 0.35))
 	draw_colored_polygon(north, PURPLE_L)
 	ArenaStyle.outline(self, north, Color(1, 1, 1, 0.9), 1.3 * s)
-	draw_circle(c, 3.5 * s, Color.WHITE)
+	Neon.disc(self, c, 3.5 * s, Color.WHITE)
 	draw_string(ArenaStyle.font("display"), c + Vector2(-8 * s, -r - 8 * s), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, int(26 * s), Color.WHITE)
 
 ## Barra de escala (50, 100 o 200 m según el zoom)
@@ -1295,10 +1295,10 @@ func _draw_controls() -> void:
 			"pinch":
 				draw_line(c + Vector2(-9, 9) * s, c + Vector2(-3, 3) * s, Color.WHITE, 2.0 * s)
 				draw_line(c + Vector2(9, -9) * s, c + Vector2(3, -3) * s, Color.WHITE, 2.0 * s)
-				draw_arc(c, 10 * s, 0, TAU, 20, Color(1, 1, 1, 0.6), 1.5 * s, true)
+				Neon.ring(self, c, 10 * s, 1.5 * s, Color(1, 1, 1, 0.6))
 			"tap":
-				draw_circle(c, 9 * s, Color.WHITE)
-				draw_circle(c, 5 * s, Color(0.04, 0.03, 0.1))
+				Neon.disc(self, c, 9 * s, Color.WHITE)
+				Neon.disc(self, c, 5 * s, Color(0.04, 0.03, 0.1))
 		ArenaStyle.text(self, Vector2(hx + 26 * s, y + 28 * s), String(h[1]), "cond", int(19 * s), Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, -1, false)
 		hx += 56 * s + ArenaStyle.text_w(String(h[1]), "cond", int(19 * s))
 	# botones: volver, centrar en mí, acercar, alejar
@@ -1326,8 +1326,8 @@ func _button(r: Rect2, id: String, label: String) -> void:
 	ArenaStyle.outline(self, pts, PURPLE_L if hot else Color(PURPLE, 0.9), 1.6 * s)
 	if id == "me":
 		var c := r.get_center()
-		draw_arc(c, 10 * s, 0, TAU, 20, Color.WHITE, 2.0 * s, true)
-		draw_circle(c, 3.5 * s, Color.WHITE)
+		Neon.ring(self, c, 10 * s, 2.0 * s, Color.WHITE)
+		Neon.disc(self, c, 3.5 * s, Color.WHITE)
 		for d in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 			draw_line(c + d * 12 * s, c + d * 16 * s, Color.WHITE, 2.0 * s)
 		return
@@ -1356,7 +1356,7 @@ static func district_icon(ci: CanvasItem, id: String, c: Vector2, s: float, col:
 			for b in [[-0.46, 0.1], [-0.26, -0.3], [-0.04, -0.44], [0.18, -0.16], [0.36, -0.32]]:
 				ci.draw_rect(Rect2(c + Vector2(b[0], b[1]) * s, Vector2(0.17, 0.42 - b[1]) * s), col)
 		"runner":
-			ci.draw_circle(c + Vector2(0.14, -0.36) * s, s * 0.1, col)
+			Neon.disc(ci, c + Vector2(0.14, -0.36) * s, s * 0.1, col)
 			ci.draw_polyline(PackedVector2Array([c + Vector2(0.06, -0.22) * s, c + Vector2(-0.06, 0.08) * s, c + Vector2(0.18, 0.22) * s, c + Vector2(0.12, 0.44) * s]), col, w * 1.3, true)
 			ci.draw_polyline(PackedVector2Array([c + Vector2(-0.06, 0.08) * s, c + Vector2(-0.22, 0.26) * s, c + Vector2(-0.42, 0.24) * s]), col, w * 1.3, true)
 			ci.draw_polyline(PackedVector2Array([c + Vector2(-0.3, -0.06) * s, c + Vector2(0.02, -0.16) * s, c + Vector2(0.3, -0.02) * s]), col, w * 1.2, true)
@@ -1376,4 +1376,4 @@ static func district_icon(ci: CanvasItem, id: String, c: Vector2, s: float, col:
 			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-0.46, -0.02) * s, c + Vector2(0, -0.42) * s, c + Vector2(0.46, -0.02) * s]), col)
 			ci.draw_rect(Rect2(c + Vector2(-0.32, -0.04) * s, Vector2(0.64, 0.44) * s), col)
 		_:
-			ci.draw_circle(c, s * 0.3, col)
+			Neon.disc(ci, c, s * 0.3, col)
