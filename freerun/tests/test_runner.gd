@@ -119,6 +119,7 @@ func _run_all() -> void:
 	await t_dual_stick()
 	await t_new_controls()
 	await t_wheel_twist()
+	await t_twist_halves()
 	await t_sideflip_air()
 	await t_cartwheel_mocap()
 	await t_wheel_no_twist()
@@ -862,6 +863,38 @@ func t_dual_stick() -> void:
 		i.rot = Vector2(0, 1) if f >= 9 else Vector2.ZERO, 22)
 	check("Doble joystick: tirar en contra frena el giro", absf(player.tricks.pitch_rate) < rates[0], "%.1f rad/s" % absf(player.tricks.pitch_rate))
 	await run(func(i, f): i.rot = Vector2.ZERO, 90, func(): return player.state != PlayerController.State.AIR)
+
+## Soltar GIRO a mitad de tirabuzón: para en medios tirabuzones exactos (½, 1, 1½, 2...), nunca en
+## ¾ o 1¼ (un toque corto sigue siendo el ¼ del Hyper, ver t_wheel_twist)
+func t_twist_halves() -> void:
+	var old_mode := Settings.trick_controls
+	var old_touch := Settings.force_touch_ui
+	Settings.trick_controls = 0
+	Settings.force_touch_ui = false
+	var outs := []
+	for hold in [16, 20, 24, 30, 34, 40]:
+		await place(Vector3(-35, 0.1, 30), Vector3.FORWARD)
+		var st := {"tw": 0.0}
+		await run(func(i, f):
+			i.stick_twist = true
+			i.jump_pressed = f == 0
+			i.flick = Vector2(0, -1) if f == 0 else Vector2.ZERO
+			i.tuck = f < 25
+			i.jump_held = f < 25
+			i.twist = 1.0 if f >= 10 and f < 10 + hold else 0.0
+			if f == 0: i.rot = Vector2.ZERO
+			if player.state == PlayerController.State.AIR:
+				st.tw = absf(float(player.tricks.total.twist)), 150,
+			func(): return _f > 16 and player.state == PlayerController.State.GROUND)
+		outs.append(st.tw / TAU)
+	var ok := true
+	for v in outs:
+		var halves: float = v * 2.0
+		if absf(halves - roundf(halves)) > 0.03 or v < 0.4:
+			ok = false
+	check("GIRO: al soltarlo para en medios tirabuzones exactos (%s)" % str(outs.map(func(x): return snappedf(x, 0.01))), ok, "")
+	Settings.trick_controls = old_mode
+	Settings.force_touch_ui = old_touch
 
 ## Rueda de mortales + joystick GIRO (doble joystick): un solo joystick para los giros de
 ## todos los mortales, en cuartos de vuelta; cork; sideflip de lado en carrera.
