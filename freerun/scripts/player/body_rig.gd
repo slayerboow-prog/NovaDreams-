@@ -2213,9 +2213,11 @@ func _gather_pose(kind: String, rs: float, ph: float) -> Dictionary:
 			# rígido: cadera y rodillas un poco flexionadas (natural, y desde ahí agruparse otra
 			# vez es inmediato) y brazos cerrados al pecho
 			# (piernas algo flexionadas y escalonadas: nada de ir como una tabla)
-			return {"spine": Vector3(-0.12, 0, 0), "neck": Vector3(0.1, 0, 0),
-				"hip_l": Vector3(0.55, 0, 0.04), "hip_r": Vector3(0.72, 0, -0.04),
-				"knee_l": Vector3(-0.95, 0, 0), "knee_r": Vector3(-1.15, 0, 0),
+			# Estirado al 90 % y con las piernas juntas (el 35 % de agrupado con 1 tirabuzón lo
+			# añade la forma del tirabuzón en TrickSystem)
+			return {"spine": Vector3(-0.06, 0, 0), "neck": Vector3(0.1, 0, 0),
+				"hip_l": Vector3(0.18, 0, 0.03), "hip_r": Vector3(0.18, 0, -0.03),
+				"knee_l": Vector3(-0.22, 0, 0), "knee_r": Vector3(-0.22, 0, 0),
 				"shoulder_l": Vector3(0.55, 0, 0.6), "shoulder_r": Vector3(0.55, 0, -0.6),
 				"elbow_l": Vector3(2.35, 0, 0), "elbow_r": Vector3(2.35, 0, 0)}
 		"kick":
@@ -2597,6 +2599,11 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 				# los brazos siguen cruzados al pecho para girar
 				for k in ["shoulder_l", "shoulder_r", "elbow_l", "elbow_r"]:
 					gp.erase(k)
+				# Piernas juntas (nada de rodillas abiertas como en el backflip) y las dos iguales
+				for sd in ["_l", "_r"]:
+					var hv: Vector3 = gp.get("hip" + sd, Vector3.ZERO)
+					gp["hip" + sd] = Vector3(hv.x, 0.0, 0.03 if sd == "_l" else -0.03)
+				gp["knee_r"] = gp.get("knee_l", Vector3.ZERO)
 			_apply(p, gp, tr.tuck_amount * gather * (1.0 - open))
 		# Vuelta completada: se abre estirando las piernas hacia el suelo (no se queda "sentado"
 		# en el aire); las rodillas solo se flexionan justo antes de tocar el suelo (RECEPTION).

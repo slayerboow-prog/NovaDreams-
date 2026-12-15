@@ -50,6 +50,8 @@ var twist_manual := false            # tirabuzón controlado con el joystick GIR
 var twist_hold := false              # el joystick GIRO está inclinado ahora mismo
 var twist_stop_at := INF             # al soltar: cuarto de vuelta donde va a parar (frenada natural)
 var twist_stop_dec := 0.0            # frenada (rad/s²) calculada para llegar justo a ese cuarto
+var _time_left := INF                # tiempo hasta el suelo (del último paso)
+var _rel_rate := 0.0                 # velocidad del tirabuzón al soltar GIRO
 var tuck_time := 0.0                 # tiempo agrupado (lateral agrupado = sideflip; abierto = aerial)
 var travel_speed := 0.0              # velocidad horizontal total al despegar (takeoff_speed = hacia delante)
 var twist_boost := 1.0               # giro heredado de un enlace (hook, raiz, scoot → cork / b-twist)
@@ -506,15 +508,19 @@ func twist_input(x: float, dt: float, t: MoveTuning, held := false) -> void:
 			var stop_d: float = rate.twist * rate.twist / (2.0 * dec)
 			var here: float = float(total.twist) * sgn
 			# (sesgo hacia donde está ahora: al soltar a la altura de un cuarto, para en ese cuarto)
-			var q: float = roundf((here + stop_d * 0.35) / QUARTER) * QUARTER
+			# Pasado el primer cuarto, para en medios tirabuzones (½, 1, 1½, 2...): es mucho más fácil
+			# clavar 1, 2 o 3 exactos (un toque corto sigue dando el ¼ del Hyper)
+			var stp: float = QUARTER if here < QUARTER * 0.8 else PI
+			var q: float = roundf((here + stop_d * 0.35) / stp) * stp
 			var lo: float = here + rate.twist * rate.twist / (2.0 * dec * lerpf(1.5, 9.0, Settings.twist_assist))
 			var hi: float = here + rate.twist * rate.twist / (2.0 * dec * 0.6)
 			if q < lo:
-				q = ceilf(lo / QUARTER) * QUARTER
+				q = ceilf(lo / stp) * stp
 			elif q > hi:
-				q = maxf(floorf(hi / QUARTER) * QUARTER, ceilf(lo / QUARTER) * QUARTER)
+				q = maxf(floorf(hi / stp) * stp, ceilf(lo / stp) * stp)
 			twist_stop_at = q * sgn
 			twist_stop_dec = 0.0
+			_rel_rate = absf(rate.twist)
 		var nxt: float = twist_stop_at
 		var rem: float = (nxt - float(total.twist)) * sgn
 		# Frenada constante calculada para llegar justo al cuarto elegido (perfil suave, sin saltos)
@@ -522,6 +528,9 @@ func twist_input(x: float, dt: float, t: MoveTuning, held := false) -> void:
 			twist_stop_dec = rate.twist * rate.twist / maxf(2.0 * rem, 0.0001)
 		var want: float = sqrt(2.0 * twist_stop_dec * maxf(rem, 0.0))
 		want = clampf(want, minf(2.5, absf(rate.twist)), absf(rate.twist))
+		# Que llegue antes de tocar el suelo (si no, aterrizaría a medio tirabuzón): frena menos
+		if _time_left < INF:
+			want = maxf(want, minf(maxf(rem, 0.0) / maxf(_time_left - 0.1, 0.05), _rel_rate * 1.15))
 		if rem <= absf(want) * dt:
 			total.twist = nxt
 			rate.twist = 0.0
@@ -534,9 +543,10 @@ func twist_input(x: float, dt: float, t: MoveTuning, held := false) -> void:
 	# Asistencia: solo si ya no se pide giro y va lento, ayuda a terminar en el cuarto de vuelta
 	# más cercano (nunca contra una orden del jugador)
 	if u == 0.0 and held and Settings.twist_assist > 0.0 and absf(rate.twist) < 2.5:
-		var tq: float = roundf(float(total.twist) / QUARTER) * QUARTER
+		var stp2: float = QUARTER if absf(float(total.twist)) < QUARTER * 0.8 else PI
+		var tq: float = roundf(float(total.twist) / stp2) * stp2
 		var off: float = tq - float(total.twist)
-		if absf(off) < 0.45:
+		if absf(off) < (0.45 if stp2 == QUARTER else 0.9):
 			var pull := signf(off) * minf(absf(off) * 8.0, 3.0) * Settings.twist_assist
 			rate.twist = lerpf(rate.twist, pull, 1.0 - exp(-10.0 * dt))
 	total.twist += rate.twist * dt
@@ -584,6 +594,7 @@ func twist_quarters() -> int:
 ## `push`: 0..1 cuánto se agrupa/empuja el jugador (botón AGRUPAR, dedo en SALTO, joystick
 ## derecho inclinado hacia el giro); negativo = tirar en contra: abrirse y frenar.
 func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning) -> void:
+	_time_left = time_left
 	var flip_cap := max_flips
 	if ground_cap > 0:
 		flip_cap = ground_cap if flip_cap <= 0 else mini(flip_cap, ground_cap)
@@ -603,10 +614,10 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 		# Abierto y lento parecía una hélice tumbada en el aire.
 		tuck_target = 1.0
 	if active and drive <= 0.5 and dir.twist != 0 and (dir.pitch != 0 or dir.roll != 0) and style != "side" and not all_settled():
-		# Mortal con tirabuzón, como un gimnasta: con 1 tirabuzón va medio agrupado (50 %); a partir
-		# de 1,5 se estira casi del todo (90 %) para girar más rápido
+		# Mortal con tirabuzón, como un gimnasta: con 1 tirabuzón va agrupado al 35 % con las piernas
+		# juntas; con más de 1 se estira al 90 % (postura base del tirabuzón), piernas juntas
 		var ntw := maxf(float(goal.twist) * twist_period, absf(total.twist)) / TAU
-		tuck_target = lerpf(0.5, 0.1, clampf((ntw - 1.0) / 0.5, 0.0, 1.0))
+		tuck_target = lerpf(0.35, 0.0, clampf((ntw - 1.0) / 0.25, 0.0, 1.0))
 	# Modo gestos: el botón de mortal agrupa de golpe (~0,12 s), como un atleta que se encoge
 	var close_rate := 9.5 if layout_twist else 9.0
 	tuck_amount = move_toward(tuck_amount, tuck_target, dt * (close_rate if tuck_target > tuck_amount else 6.0))

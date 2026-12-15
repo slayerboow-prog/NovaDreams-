@@ -329,9 +329,18 @@ func update_hud(combo: ComboSystem, player: PlayerController, mode_status: Strin
 	status.visible = not in_comp
 	flow_bg.visible = not in_comp
 	flow_label.visible = not in_comp
+	trick_indicator.combo = combo
+	trick_indicator.combo_on = combo.active and not in_comp
+	trick_indicator.mode_name = mode_name if mode_name != "" else "Freerunning"
+	var banner_on: bool = trick_indicator._alpha > 0.01 or trick_indicator._skill_alpha > 0.01
+	mode_title.visible = false                 # el modo va en la etiqueta bajo el cartel
+	if banner_on:
+		status.visible = false
+		flow_bg.visible = false
+		flow_label.visible = false
 	if combo.active and not in_comp:
 		combo_value.text = str(combo.current_value())
-		score_banner.visible = true
+		score_banner.visible = false            # COMBO y PUNTOS van en brochas (TrickIndicator)
 		combo_mult.text = "×%.1f" % combo.multiplier + ("  +%d%% vel." % int(combo.speed_bonus() * 100) if combo.speed_bonus() > 0.01 else "")
 		var tail: Array = combo.chain.slice(maxi(0, combo.chain.size() - 5)).map(func(n): return MoveNames.es(n))
 		combo_chain.text = ("… › " if combo.chain.size() > 5 else "") + " › ".join(tail)
@@ -512,7 +521,7 @@ func open_travel() -> void:
 	travel_panel.visible = true
 	move_child(travel_panel, get_child_count() - 1)
 
-const VERSION := "2026.12.15-j"          # se sube en cada publicación (se ve en el menú de pausa)
+const VERSION := "2026.12.15-k"          # se sube en cada publicación (se ve en el menú de pausa)
 var map_screen: MapScreen
 
 ## Mapa del mundo a pantalla completa (pausa el juego mientras está abierto).

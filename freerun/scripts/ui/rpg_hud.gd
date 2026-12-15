@@ -39,7 +39,7 @@ func _draw() -> void:
 		return
 	var s := _scale()
 	var font := get_theme_default_font()
-	var o := Vector2(100.0, 88.0) * s
+	var o := Vector2(24.0, 0.0) * s + Vector2(0.0, size.y * 0.47)   # bajo el bloque COMBO de la referencia
 	var w := W * s
 	var p := SaveData.progress
 	var lv := int(p.level)

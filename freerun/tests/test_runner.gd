@@ -119,6 +119,8 @@ func _run_all() -> void:
 	await t_dual_stick()
 	await t_new_controls()
 	await t_wheel_twist()
+	await t_twist_halves()
+	await t_twist_shape()
 	await t_sideflip_air()
 	await t_cartwheel_mocap()
 	await t_wheel_no_twist()
@@ -862,6 +864,75 @@ func t_dual_stick() -> void:
 		i.rot = Vector2(0, 1) if f >= 9 else Vector2.ZERO, 22)
 	check("Doble joystick: tirar en contra frena el giro", absf(player.tricks.pitch_rate) < rates[0], "%.1f rad/s" % absf(player.tricks.pitch_rate))
 	await run(func(i, f): i.rot = Vector2.ZERO, 90, func(): return player.state != PlayerController.State.AIR)
+
+## Soltar GIRO a mitad de tirabuzón: para en medios tirabuzones exactos (½, 1, 1½, 2...), nunca en
+## ¾ o 1¼ (un toque corto sigue siendo el ¼ del Hyper, ver t_wheel_twist)
+## Tirabuzones: con 1 tirabuzón va agrupado al 35 % con las piernas juntas; con más de 1 se estira
+## (90 %) con las piernas juntas. Nada de rodillas abiertas como en el backflip.
+func t_twist_shape() -> void:
+	var old_mode := Settings.trick_controls
+	var old_touch := Settings.force_touch_ui
+	Settings.trick_controls = 0
+	Settings.force_touch_ui = false
+	var rig: BodyRig = game.rig
+	var res := []
+	for hold in [26, 46]:
+		await place(Vector3(-35, 0.1, 30), Vector3.FORWARD)
+		var st := {"tk": [], "kn": [], "tw": 0.0}
+		await run(func(i, f):
+			i.stick_twist = true
+			i.jump_pressed = f == 0
+			i.flick = Vector2(0, -1) if f == 0 else Vector2.ZERO
+			i.tuck = f < 8
+			i.jump_held = f < 8
+			i.twist = 1.0 if f >= 8 and f < 8 + hold else 0.0
+			if f == 0: i.rot = Vector2.ZERO
+			if player.state == PlayerController.State.AIR and player.tricks.air_time > 0.3 and not player.tricks.settled.get("twist", false):
+				var j: Dictionary = rig.joints
+				if hold < 40 or absf(float(player.tricks.total.twist)) > TAU * 1.1:
+					st.tk.append(player.tricks.tuck_amount)
+				st.kn.append((j.knee_l as Node3D).global_position.distance_to((j.knee_r as Node3D).global_position))
+			if player.state == PlayerController.State.AIR:
+				st.tw = absf(float(player.tricks.total.twist)), 150,
+			func(): return _f > 16 and player.state == PlayerController.State.GROUND)
+		var tk: Array = st.tk; var kn: Array = st.kn
+		tk.sort(); kn.sort()
+		res.append([st.tw / TAU, tk[tk.size() / 2] if tk.size() > 0 else -1.0, kn[kn.size() / 2] if kn.size() > 0 else 9.0])
+	var one: Array = res[0]; var more: Array = res[1]
+	check("Tirabuzón: 1 giro al 35 %% agrupado (%.1f tb, %.2f) y más de 1 estirado (%.1f tb, %.2f), rodillas juntas (%.2f / %.2f m)" % [one[0], one[1], more[0], more[1], one[2], more[2]],
+		absf(float(one[1]) - 0.35) < 0.1 and float(more[0]) > 1.2 and float(more[1]) < 0.15 and float(one[2]) < 0.24 and float(more[2]) < 0.24, "")
+	Settings.trick_controls = old_mode
+	Settings.force_touch_ui = old_touch
+
+func t_twist_halves() -> void:
+	var old_mode := Settings.trick_controls
+	var old_touch := Settings.force_touch_ui
+	Settings.trick_controls = 0
+	Settings.force_touch_ui = false
+	var outs := []
+	for hold in [16, 20, 24, 30, 34, 40]:
+		await place(Vector3(-35, 0.1, 30), Vector3.FORWARD)
+		var st := {"tw": 0.0}
+		await run(func(i, f):
+			i.stick_twist = true
+			i.jump_pressed = f == 0
+			i.flick = Vector2(0, -1) if f == 0 else Vector2.ZERO
+			i.tuck = f < 25
+			i.jump_held = f < 25
+			i.twist = 1.0 if f >= 10 and f < 10 + hold else 0.0
+			if f == 0: i.rot = Vector2.ZERO
+			if player.state == PlayerController.State.AIR:
+				st.tw = absf(float(player.tricks.total.twist)), 150,
+			func(): return _f > 16 and player.state == PlayerController.State.GROUND)
+		outs.append(st.tw / TAU)
+	var ok := true
+	for v in outs:
+		var halves: float = v * 2.0
+		if absf(halves - roundf(halves)) > 0.03 or v < 0.4:
+			ok = false
+	check("GIRO: al soltarlo para en medios tirabuzones exactos (%s)" % str(outs.map(func(x): return snappedf(x, 0.01))), ok, "")
+	Settings.trick_controls = old_mode
+	Settings.force_touch_ui = old_touch
 
 ## Rueda de mortales + joystick GIRO (doble joystick): un solo joystick para los giros de
 ## todos los mortales, en cuartos de vuelta; cork; sideflip de lado en carrera.
@@ -5946,7 +6017,7 @@ func t_flip_rules() -> void:
 		func(): return player.state == PlayerController.State.GROUND and _f > 30)
 	check("Tirabuzón: no gira de pie al despegar (%.0f° antes del 10 %% del mortal)" % rad_to_deg(tw.early), tw.early < deg_to_rad(15.0), "")
 	check("Tirabuzón: gira dentro del mortal (%.0f° a mitad)" % rad_to_deg(tw.mid), tw.mid > deg_to_rad(60.0), "")
-	var want := 0.5 if tw.n <= 1.05 else (0.1 if tw.n >= 1.5 else -1.0)
+	var want := 0.35 if tw.n <= 1.05 else (0.0 if tw.n >= 1.25 else -1.0)
 	check("Tirabuzón: %.1f tirabuzón(es) → agrupado %.0f %%" % [tw.n, tw.tuck * 100.0], want < 0.0 or absf(tw.tuck - want) < 0.12, "esperado %.0f %%" % (want * 100.0))
 	# 3 · Mortal adelante hacia una valla a 2 m: cae encima en equilibrio
 	var fence := _slide_beam(0.0, Vector3(4.0, 0.06, 0.06), 1.0)
