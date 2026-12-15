@@ -27,6 +27,8 @@ var max_flips := 0                     # tope de vueltas del salto (0 = sin tope
 # Habilidades (árbol RPG; no se borran al resetear): vueltas máximas desbloqueadas (0 = sin tope) y
 # si se puede meter tirabuzón durante un mortal (combinaciones volteta + tirabuzón)
 var skill_max_flips := 0
+var twist_in_flip := false             # el tirabuzón se reparte dentro del mortal
+var ground_cap := 0                   # suelo a suelo (sin caída grande): 2 mortales como mucho
 var lock_flip_twist := false
 var goal := {}                       # vueltas pedidas con gestos (no se abre antes de cumplirlas)
 var active := false
@@ -111,6 +113,7 @@ func reset(kind := "run", speed := 0.0) -> void:
 		settled[ax] = false
 		goal[ax] = 0
 	max_flips = 0
+	twist_in_flip = false
 	active = false
 	flicks = 0
 	tucked = false
@@ -156,6 +159,8 @@ func all_settled() -> bool:
 	return true
 
 func _start_axis(ax: String, s: int) -> void:
+	if ax in ["pitch", "roll"] and dir[ax] == 0 and absf(total.twist) < 0.05:
+		twist_in_flip = true
 	dir[ax] = s
 	settled[ax] = false
 	goal[ax] = maxi(goal[ax], 1)
@@ -579,6 +584,8 @@ func twist_quarters() -> int:
 ## derecho inclinado hacia el giro); negativo = tirar en contra: abrirse y frenar.
 func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning) -> void:
 	var flip_cap := max_flips
+	if ground_cap > 0:
+		flip_cap = ground_cap if flip_cap <= 0 else mini(flip_cap, ground_cap)
 	if skill_max_flips > 0:
 		flip_cap = skill_max_flips if flip_cap <= 0 else mini(flip_cap, skill_max_flips)
 	if flip_cap > 0:
@@ -594,6 +601,11 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 		# Sideflip: siempre en bola (rodillas al pecho) y girando rápido hasta casi la vertical.
 		# Abierto y lento parecía una hélice tumbada en el aire.
 		tuck_target = 1.0
+	if active and drive <= 0.5 and dir.twist != 0 and (dir.pitch != 0 or dir.roll != 0) and style != "side" and not all_settled():
+		# Mortal con tirabuzón, como un gimnasta: con 1 tirabuzón va medio agrupado (50 %); a partir
+		# de 1,5 se estira casi del todo (90 %) para girar más rápido
+		var ntw := maxf(float(goal.twist) * twist_period, absf(total.twist)) / TAU
+		tuck_target = lerpf(0.5, 0.1, clampf((ntw - 1.0) / 0.5, 0.0, 1.0))
 	# Modo gestos: el botón de mortal agrupa de golpe (~0,12 s), como un atleta que se encoge
 	var close_rate := 8.5 if layout_twist else 4.0
 	tuck_amount = move_toward(tuck_amount, tuck_target, dt * (close_rate if tuck_target > tuck_amount else 6.0))
@@ -771,7 +783,17 @@ func _update_basis() -> void:
 		var frc := clampf(absf(total.pitch) / (TAU * maxf(goal.pitch, 1)), 0.0, 1.0)
 		tilt = CHUTADA_TILT * float(kick_side) * sin(PI * frc)
 	basis = (Basis(Vector3.UP, total.spin) * Basis(Vector3.BACK, tilt) * Basis(Vector3.RIGHT, total.pitch + lean)
-		* Basis(Vector3.BACK, -total.roll) * Basis(Vector3.UP, total.twist)).orthonormalized()
+		* Basis(Vector3.BACK, -total.roll) * Basis(Vector3.UP, shown_twist())).orthonormalized()
+
+## Tirabuzón que se ve: en un mortal con tirabuzón el giro ocurre dentro del mortal (con el cuerpo
+## ya invertido), nunca de pie al despegar ni al llegar al suelo. Se reparte entre el 12 % y el
+## 85 % del mortal; al final coincide con el tirabuzón real (la recepción no cambia).
+func shown_twist() -> float:
+	var fax := "pitch" if dir.pitch != 0 else ("roll" if dir.roll != 0 else "")
+	if fax == "" or not twist_in_flip or style in ["chutada", "side"] or absf(total.twist) < 0.001:
+		return total.twist
+	var fp := clampf(absf(float(total[fax])) / (TAU * maxf(float(goal[fax]), 1.0)), 0.0, 1.0)
+	return total.twist * smoothstep(0.12, 0.85, fp)
 
 ## Ángulo entre el "arriba" del cuerpo y la vertical.
 func upright_error() -> float:

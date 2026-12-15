@@ -57,6 +57,7 @@ const TRAMP_STOP_VY := 3.2                # sin pulsar y por debajo de esto: se 
 const TRAMP_MAX_VY := 9.0                 # techo: ~4,1 m (una cama elástica de competición)
 const TRAMP_PRESS := 0.28                 # SALTO hasta este tiempo antes del contacto
 const TRAMP_POST := 0.12                  # o hasta este después
+var rail_aim_y := -INF                   # altura de la valla a la que va apuntado el mortal
 var buoy_aimed := false                  # salto apuntado a una boya (trayectoria calculada: se respeta)
 const BUOY_MAX_VY := 6.26                # tope de la boya y del lache: 2 m
 const BUOY_VY := 5.6                     # rebote de la boya (~1,6 m); el impulso perfecto llega al tope de 2 m
@@ -356,6 +357,7 @@ func _set_state(s: int) -> void:
 		air_side_t = 0.0
 		buoy_air = false
 		buoy_aimed = false
+		rail_aim_y = -INF
 		tramp_air = false
 		if s != State.GROUND or _tramp_under().is_empty():
 			tramp_bounces = 0
@@ -385,6 +387,8 @@ func time_to_ground() -> float:
 	# de debajo; saltando desde un borde (plataforma, azotea) el vuelo dura hasta el suelo de abajo
 	var p := global_position
 	var hv := horizontal_velocity()
+	if buoy_aimed and rail_aim_y > -INF and state == State.AIR and p.y > rail_aim_y - 0.15:
+		return _fall_time(p.y - rail_aim_y)   # mortal apuntado a una valla: aterriza a su altura
 	var gy := _ground_y_at(p)
 	if gy == -INF or p.y - gy > 60.0:
 		return 1.2
@@ -503,7 +507,10 @@ func _physics_process(dt: float) -> void:
 	_tick_balance(dt)
 	_update_context_hint()
 	if tricks.active and not _trick_was_active and state == State.AIR:
-		if air_kind in ["run", "stand"] and not buoy_air and not buoy_aimed and tricks.air_time < 0.4:
+		if air_kind in ["run", "stand"] and not buoy_air and not buoy_aimed and tricks.air_time < 0.4 \
+				and velocity.y > 0.0 and _aim_flip_at_rail():
+			pass                                   # mortal hacia una valla/barra: cae encima
+		elif air_kind in ["run", "stand"] and not buoy_air and not buoy_aimed and tricks.air_time < 0.4:
 			# Un mortal convierte la carrera en giro y altura: no sale lanzado hacia delante
 			var hvf := horizontal_velocity().limit_length(maxf(FLIP_HS, flip_over_hs))   # (salvo para pasar un obstáculo)
 			velocity.x = hvf.x
@@ -1446,7 +1453,12 @@ func _state_air(dt: float) -> void:
 	tricks.keep_spinning = (intent.stick_twist and not gesture_sticks()) or (gesture_sticks() and mad_stage == 2 and intent.flip_held)
 	tricks.auto_open = gesture_sticks() and mad_stage == 2
 	tricks.layout_twist = gesture_sticks()
-	tricks.step(dt, trick_push(), time_to_ground(), Settings.assist_strength(), t)
+	var ttg_now := time_to_ground()
+	# Como una persona: de suelo a suelo (sin caer desde muy alto) dan para un doble como mucho,
+	# también con tirabuzones; triples solo desde altura (trampolín, plataforma, azotea)
+	var land_y := _ground_y_at(global_position + horizontal_velocity() * ttg_now)
+	tricks.ground_cap = 2 if (land_y > -INF and takeoff_y - land_y < 2.0 and not buoy_air) else 0
+	tricks.step(dt, trick_push(), ttg_now, Settings.assist_strength(), t)
 	if not tricks.active and hv.length() > 1.0:
 		_turn_facing(hv, 4.0, dt)
 
@@ -2248,7 +2260,7 @@ func _apply_giro(g: Dictionary) -> void:
 ## sentido, el atleta se agrupa y suma una vuelta (si hay altura la completa; si no, no llega). El
 ## tirabuzón se clava en el cuarto de vuelta más cercano mientras está agrupado. Antes, con un
 ## tirabuzón en curso, la pulsación se ignoraba y seguía estirado.
-const DOUBLE_TAKEOFF_WIN := 0.15        # s tras despegar en los que la 2.ª pulsación aún es "despegue de doble"
+const DOUBLE_TAKEOFF_WIN := 0.07        # s tras despegar en los que la 2.ª pulsación aún es "despegue de doble"
 const DOUBLE_TAKEOFF_BOOST := 1.6       # m/s de impulso extra como mucho (solo para el doble desde el suelo)
 
 func _air_flip_button(id: String, sec: int) -> bool:
@@ -3630,6 +3642,60 @@ func _try_rail_hop(air := false, only_find := false) -> bool:
 		return true
 	return false
 
+## Mortal hacia una valla, barandilla o barra delante (a 0,7-3,6 m, de -0,5 a +1,3 m de altura):
+## el vuelo se ajusta para caer de pie encima de ella (como apuntar la recepción); al tocarla,
+## _try_rail_land deja al atleta en equilibrio. Sin valla delante no cambia nada.
+func _aim_flip_at_rail() -> bool:
+	var hv := horizontal_velocity()
+	var dir := ObstacleSensor.flat(hv).normalized() if hv.length() > 0.4 else ObstacleSensor.flat(facing).normalized()
+	var wd := wish_dir()
+	wd.y = 0.0
+	if intent.move.length() > 0.3 and wd.length() > 0.01:
+		dir = wd.normalized()
+	var y0 := takeoff_y
+	var g := _air_gravity_base()
+	var d := 0.7
+	while d <= 3.6:
+		var q := Vector3(global_position.x, 0.0, global_position.z) + dir * d
+		d += 0.1
+		var h := sensor.ray(Vector3(q.x, y0 + 1.9, q.z), Vector3(q.x, y0 - 0.6, q.z))
+		if h.is_empty() or (h.normal as Vector3).y < 0.7:
+			continue
+		var top_y := float(h.position.y)
+		var dy := top_y - y0
+		if dy < -0.5 or dy > 1.3 or absf(dy) < 0.25:
+			continue
+		var r := _rail_from_top(h.position)
+		if r.is_empty():
+			continue
+		var ax: Vector3 = r.axis
+		if absf(ax.dot(dir)) > 0.6:
+			continue                               # va a lo largo de la valla, no hacia ella
+		var a: Vector3 = r.a
+		var sp := clampf((Vector3(q.x, top_y, q.z) - a).dot(ax), float(r.s0) + 0.25, float(r.s1) - 0.25)
+		var to := a + ax * sp
+		if not sensor.ray(to + Vector3.UP * 0.1, to + Vector3.UP * 1.7).is_empty():
+			continue
+		# Tiempo hasta bajar a la altura de la valla (en la bajada) con el impulso de este salto
+		var py := global_position.y
+		var vy := velocity.y
+		var disc := vy * vy - 2.0 * g * (top_y - py)
+		if disc <= 0.0:
+			return false                           # no llega tan alto: mortal normal
+		var tt := (vy + sqrt(disc)) / g
+		var dist := ObstacleSensor.flat(to - global_position).length()
+		var hs := dist / maxf(tt, 0.1)
+		if hs > 6.5:
+			return false
+		var to_dir := ObstacleSensor.flat(to - global_position).normalized()
+		velocity.x = to_dir.x * hs
+		velocity.z = to_dir.z * hs
+		jump_hs = hs
+		buoy_aimed = true
+		rail_aim_y = top_y
+		return true
+	return false
+
 ## SALTO de precisión a un apoyo pequeño (poste, pilar, bloque estrecho de hasta 1,5 m) que está
 ## delante a 1-3,2 m, separado por un hueco y de -1,6 a +1 m de altura: salto guiado que cae en su
 ## centro (como hace un traceur: mira el punto, salta y clava los pies). Corriendo a tope no se usa
@@ -4793,8 +4859,31 @@ func _try_ledge(from_climb := false) -> bool:
 func _start_climb(info: Dictionary, duration: float, name: String) -> void:
 	var n: Vector3 = info.normal
 	var wp: Vector3 = info.wall_point
-	var target := Vector3(wp.x, info.top_y + 0.02, wp.z) - n * 0.45
-	climb = {"from": global_position, "to": target, "duration": duration, "top_y": info.top_y, "normal": n}
+	var top_y: float = info.top_y
+	# Fondo real de la parte de arriba (justo donde apoya las manos): un muro fino o una valla no
+	# da para meterse 45 cm; acaba de pie encima, en el centro, sin caerse por el otro lado
+	var depth := 0.0
+	var dd := 0.05
+	while dd <= 1.2:
+		var q := Vector3(wp.x, 0.0, wp.z) - n * dd
+		var h := sensor.ray(Vector3(q.x, top_y + 0.3, q.z), Vector3(q.x, top_y - 0.15, q.z))
+		if h.is_empty() or absf(float(h.position.y) - top_y) > 0.08:
+			break
+		depth = dd
+		dd += 0.05
+	var inset := clampf(depth * 0.5, 0.06, 0.45) if depth < 0.9 else 0.45
+	var target := Vector3(wp.x, top_y + 0.02, wp.z) - n * inset
+	var r := {}
+	if depth < 0.6:
+		r = _rail_from_top(Vector3(target.x, top_y, target.z))
+		if not r.is_empty():
+			var ax: Vector3 = r.axis
+			var a: Vector3 = r.a
+			var sp := clampf((target - a).dot(ax), float(r.s0) + 0.2, float(r.s1) - 0.2)
+			var on := a + ax * sp
+			target = Vector3(on.x, float(r.y), on.z)
+	climb = {"from": global_position, "to": target, "duration": duration, "top_y": top_y, "normal": n,
+		"depth": depth, "rail": r}
 	velocity = Vector3.ZERO
 	facing = -n
 	_set_state(State.CLIMB_UP)
@@ -4827,16 +4916,25 @@ func _state_hang(dt: float) -> void:
 			global_position += tangent * lateral * t.shimmy_speed * dt
 			hang.can_stand = info.can_stand
 			hang.wall_point = info.wall_point
-	if intent.flick != Vector2.ZERO or (jump_buffer > 0.0 and wish.dot(n) > 0.45):
-		# Salto hacia atrás desde el borde (con mortal si hay gesto).
+	if jump_buffer > 0.0 and wish.dot(n) > 0.45 and state_time > 0.08:
+		# Joystick atrás + SALTO: empuja con los pies, se da la vuelta y salta hacia atrás (como un
+		# tic tac) para llegar a otro muro detrás
 		jump_buffer = 0.0
+		velocity = n * 5.2 + Vector3.UP * 6.0
+		facing = n
+		ledge_cooldown = 0.45
+		_enter_air("ledge")
+		tricks.takeoff_kind = "wall"
+		_emit_move("Tic Tac", 1.0, {})
+		return
+	if intent.flick != Vector2.ZERO:
+		# Botón de mortal colgado: salto hacia atrás desde el borde con ese mortal
 		velocity = n * 5.0 + Vector3.UP * 6.8
 		ledge_cooldown = 0.45
 		_enter_air("ledge")
 		tricks.takeoff_kind = "wall"
 		_emit_move("Wall Jump", 1.0, {})
-		if intent.flick != Vector2.ZERO:
-			tricks.apply_flick(intent.flick)
+		tricks.apply_flick(intent.flick)
 		return
 	if jump_buffer > 0.0 and state_time > 0.08:
 		jump_buffer = 0.0
@@ -4855,6 +4953,17 @@ func _state_hang(dt: float) -> void:
 func _state_climb_up(_dt: float) -> void:
 	var dur: float = climb.duration
 	var s := clampf(state_time / dur, 0.0, 1.0)
+	if intent.flick != Vector2.ZERO and s < 0.55:
+		# SALTO y enseguida un mortal: plancha (empuja con las manos en el borde) y sale hacia
+		# atrás con el mortal (plancha back), sin terminar de subir
+		var n0: Vector3 = climb.normal
+		velocity = n0 * 2.2 + Vector3.UP * 6.4
+		ledge_cooldown = 0.45
+		_enter_air("ledge")
+		tricks.takeoff_kind = "wall"
+		_emit_move("Plancha Back", 1.0, {"difficulty": 0.6})
+		tricks.apply_flick(intent.flick)
+		return
 	var from: Vector3 = climb.from
 	var to: Vector3 = climb.to
 	# Como una persona: el pie empuja en la pared y los brazos tiran (sube el pecho al borde), luego
@@ -4867,7 +4976,15 @@ func _state_climb_up(_dt: float) -> void:
 	velocity = Vector3.ZERO
 	if s >= 1.0:
 		var n: Vector3 = climb.normal
-		velocity = -n * 2.5
+		var r: Dictionary = climb.get("rail", {})
+		if not r.is_empty():
+			# Encima de un muro fino o una valla: de pie en equilibrio, como al subirse a una valla
+			rail = r
+			velocity = Vector3.ZERO
+			_set_state(State.GROUND)
+			return
+		# Arriba con sitio: avanza un poco; si la parte de arriba es estrecha, se queda quieto
+		velocity = -n * (2.5 if float(climb.get("depth", 1.0)) >= 0.9 else 0.0)
 		_set_state(State.GROUND)
 
 # ---------------------------------------------------------------- rodar / caída

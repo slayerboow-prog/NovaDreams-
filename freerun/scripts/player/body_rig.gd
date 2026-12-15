@@ -2585,7 +2585,13 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 			# Botón de mortal durante un tirabuzón: se agrupa (rodillas al pecho) para ganar
 			# velocidad de mortal; al girar con GIRO vuelve a estirarse
 			var bk: String = {"front": "front", "side": "side"}.get(tr.style, "back")
-			_apply(p, _gather_pose(bk, rs, ph), tr.tuck_amount * gather * (1.0 - open))
+			var gp := _gather_pose(bk, rs, ph)
+			if not tr.tucked:
+				# Medio agrupado por la forma del tirabuzón (no por el botón): solo piernas y cadera;
+				# los brazos siguen cruzados al pecho para girar
+				for k in ["shoulder_l", "shoulder_r", "elbow_l", "elbow_r"]:
+					gp.erase(k)
+			_apply(p, gp, tr.tuck_amount * gather * (1.0 - open))
 		# Vuelta completada: se abre estirando las piernas hacia el suelo (no se queda "sentado"
 		# en el aire); las rodillas solo se flexionan justo antes de tocar el suelo (RECEPTION).
 	if kind in OPEN_KINDS and open > 0.0:
@@ -2652,8 +2658,10 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 		if kind == "twist":
 			# Agrupado: las manos pasan del pecho a las espinillas
 			var tk := tr.tuck_amount * gather * (1.0 - open) * (1.0 - imp) * (1.0 - rec)
-			grab_w = clampf(tk, 0.0, 1.0)
-			wrap_w *= 1.0 - tr.tuck_amount
+			if tr.tucked:
+				grab_w = clampf(tk, 0.0, 1.0)
+				wrap_w *= 1.0 - tr.tuck_amount
+			# (medio agrupado por la forma del tirabuzón: los brazos siguen cruzados al pecho)
 	last_kind = kind
 	if imp > 0.5:
 		last_phase = "impulso"
@@ -2682,7 +2690,9 @@ func _load_pose(p: Dictionary) -> float:
 		for k in mp.keys():
 			p[k] = mp[k]
 		mocap_active = kind
-		_force_blend = 60.0
+		# Entra en la flexión con un muelle (sin latigazo de brazos desde la carrera) y acaba
+		# siguiendo la captura al instante en el impulso
+		_force_blend = lerpf(16.0, 60.0, _smooth(prog / 0.3))
 		return mc.drop_at(fr)
 	var down := _smooth(prog / 0.65)                    # bajada (flexión)
 	var swing := _smooth((prog - 0.6) / 0.4)            # brazos lanzados arriba al final

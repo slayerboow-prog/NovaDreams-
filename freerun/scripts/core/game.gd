@@ -684,7 +684,7 @@ func _process(dt: float) -> void:
 		camera.pitch = -0.25
 		return
 	var S := PlayerController.State
-	ui.touch.air_mode = player.state in [S.AIR, S.WALLRUN, S.WALLCLIMB, S.HANG, S.VAULT]
+	ui.touch.air_mode = player.state in [S.AIR, S.WALLRUN, S.WALLCLIMB, S.VAULT] or (player.state == S.HANG and bool(player.hang.get("bar", false)))
 	ui.touch.one_foot_on = player.one_foot_q
 	# Con controles táctiles el atleta se encuadra en el hueco libre entre los joysticks
 	camera.frame_target = Vector2(0.56 if Settings.left_handed else 0.44, 0.42) if ui.touch.is_visible_in_tree() and Settings.camera_framing else Vector2(0.5, 0.5)
