@@ -976,8 +976,35 @@ func _vault_support() -> void:
 		if float(contacts[k]) > 0.0:
 			ik[k] = contacts[k]
 	_solve_contacts({}, 0.0, _reachable(ik, targets), targets)
+	_vault_no_clip()
 	_last_ik = ik
 	_last_targets = targets
+
+## Manos y pies nunca dentro del obstáculo que se está pasando: si un extremo queda por debajo de
+## la superficie de arriba (al bajar la mano al apoyo o al recoger los pies), se sube justo encima.
+func _vault_no_clip() -> void:
+	var v: Dictionary = player.vault
+	if v.is_empty() or not ik_enabled:
+		return
+	# Barras, farolas y planchas se agarran por el lado o por debajo: no aplica
+	if String(v.get("kind", "")) in ["Bar Swing", "Pole Spin", "Plancha Back", "Plancha Over", "Turn Vault"]:
+		return
+	var dir: Vector3 = v.get("dir", player.facing)
+	dir = Vector3(dir.x, 0.0, dir.z).normalized()
+	var p0: Vector3 = v.get("p0", player.global_position)
+	var top: float = v.get("top_y", 0.0)
+	var front: float = v.get("front", 0.5)
+	var depth: float = v.get("depth", 0.6)
+	if v.get("mount", false):
+		depth = maxf(depth, 3.0)
+	for c in ["hl", "hr", "fl", "fr"]:
+		var end := limb_end(c)
+		var along := (end - p0).dot(dir)
+		if along < front - 0.03 or along > front + depth + 0.03:
+			continue
+		var lift := HAND_R if c.begins_with("h") else SOLE
+		if end.y < top + lift - 0.005 and end.y > top - 0.6:
+			_limb_ik(c, Vector3(end.x, top + lift, end.z), 1.0)
 
 ## Una mano solo se apoya si el brazo llega: si el hombro queda más lejos que el brazo estirado,
 ## el apoyo se suelta (en ese instante el cuerpo va en el aire), sin manos estiradas en el vacío.
