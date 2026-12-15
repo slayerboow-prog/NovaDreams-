@@ -427,7 +427,7 @@ class Hub:
 		ArenaStyle.vgrad(self, pts, Color(ArenaStyle.PANEL_HI, 0.9), Color(ArenaStyle.PANEL, 0.9))
 		ArenaStyle.outline(self, pts, Color(col, 0.45), 1.5)
 		var dc := r.position + Vector2(26, 20)
-		draw_circle(dc, 9 + 3 * absf(sin(t * 2.0)), Color(col, 0.18))
+		Neon.disc(self, dc, 9 + 3 * absf(sin(t * 2.0)), Color(col, 0.18))
 		ArenaStyle.icon(self, "globe", dc, 16, col)
 		ArenaStyle.text(self, r.position + Vector2(42, 26), txt, "label", 15, ArenaStyle.TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, false)
 
@@ -473,7 +473,7 @@ class Hub:
 		# anillo de días restantes
 		var rc := r.position + Vector2(r.size.x - 58, 54)
 		var f := Cups.season_progress()
-		draw_arc(rc, 30, 0, TAU, 40, Color(1, 1, 1, 0.08), 6, true)
+		Neon.ring(self, rc, 30, 6, Color(1, 1, 1, 0.08))
 		draw_arc(rc, 30, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - f) * CompUI.ease_in(t, 0.3, 0.8), 40, pc, 6, true)
 		ArenaStyle.text(self, rc + Vector2(-30, 8), str(ceili(Cups.season_days_left())), "display", 24, ArenaStyle.TEXT, HORIZONTAL_ALIGNMENT_CENTER, 60)
 		ArenaStyle.caps(self, rc + Vector2(-30, 48), "DÍAS", 10, ArenaStyle.DIM, 1.5, HORIZONTAL_ALIGNMENT_CENTER, 60)
@@ -489,9 +489,9 @@ class Hub:
 			var fc: Color = CompData.LEAGUES[mini(k * 3, 16)][2]
 			if k <= cur and k > 0:
 				draw_line(Vector2(lerpf(x0, x1, (k - 1) / 6.0), ty), Vector2(x, ty), Color(fc, 0.9), 3)
-			draw_circle(Vector2(x, ty), 8 if k == cur else 6, Color(fc, 1.0 if k <= fam else 0.3))
+			Neon.disc(self, Vector2(x, ty), 8 if k == cur else 6, Color(fc, 1.0 if k <= fam else 0.3))
 			if k == cur:
-				draw_arc(Vector2(x, ty), 12 + 2 * sin(t * 4.0), 0, TAU, 24, Color(fc, 0.6), 2, true)
+				Neon.ring(self, Vector2(x, ty), 12 + 2 * sin(t * 4.0), 2, Color(fc, 0.6))
 		if r.size.y > 150:
 			var fcol: Color = CompData.LEAGUES[mini(fam * 3, 16)][2]
 			ArenaStyle.reward_icon(self, "emblem", r.position + Vector2(44, r.size.y - 40), 42, fcol)
@@ -536,7 +536,7 @@ class Hub:
 		for k in facts.size():
 			var fy := fy0 + k * 32
 			var ic := Vector2(r.position.x + 32, fy - 5)
-			draw_circle(ic, 13, Color(col, 0.14))
+			Neon.disc(self, ic, 13, Color(col, 0.14))
 			ArenaStyle.icon(self, String(facts[k][0]), ic, 16, col.lightened(0.3))
 			ArenaStyle.text(self, Vector2(r.position.x + 54, fy + 1), String(facts[k][1]), "body", 15, Color(ArenaStyle.TEXT, 0.9), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 64, false)
 		var st: Dictionary = Cups.stats.get(mode, {})
@@ -554,7 +554,7 @@ class Hub:
 			# punto de luz que recorre el borde de la tarjeta elegida
 			var p := _perimeter_point(pts, fmod(t * 0.22, 1.0))
 			ArenaStyle.halo(self, p, 22, col.lightened(0.4), sa)
-			draw_circle(p, 3, Color(1, 1, 1, 0.9 * sa))
+			Neon.disc(self, p, 3, Color(1, 1, 1, 0.9 * sa))
 
 	func _perimeter_point(pts: PackedVector2Array, f: float) -> Vector2:
 		var total := 0.0
@@ -712,7 +712,7 @@ class Search:
 		var R := minf(170.0, size.y * 0.24)
 		for k in 4:
 			var rr := R * (0.38 + k * 0.207)
-			draw_arc(c, rr, 0, TAU, 64, Color(col, 0.12 + 0.04 * (3 - k)), 1.5, true)
+			Neon.ring(self, c, rr, 1.5, Color(col, 0.12 + 0.04 * (3 - k)))
 		var sweep := t * 2.2
 		for k in 18:
 			var a0 := sweep - k * 0.045
@@ -726,8 +726,8 @@ class Search:
 			var fade := clampf(1.0 - since / 2.5, 0.0, 1.0)
 			if fade > 0.0:
 				var p := c + Vector2(cos(ang), sin(ang)) * dist
-				draw_circle(p, 4.0 + 3.0 * fade, Color(col.lightened(0.4), 0.8 * fade))
-				draw_arc(p, 8.0 + 10.0 * (1.0 - fade), 0, TAU, 16, Color(col, 0.5 * fade), 1.5, true)
+				Neon.disc(self, p, 4.0 + 3.0 * fade, Color(col.lightened(0.4), 0.8 * fade))
+				Neon.ring(self, p, 8.0 + 10.0 * (1.0 - fade), 1.5, Color(col, 0.5 * fade))
 		ArenaStyle.badge(self, c, R * 0.52, Cups.cups, t)
 		var a := CompUI.ease_in(t, 0.1)
 		ArenaStyle.text(self, Vector2(0, c.y - R - 50), "BUSCANDO RIVAL", "display", 50, Color(ArenaStyle.TEXT, a), HORIZONTAL_ALIGNMENT_CENTER, size.x)
@@ -1035,7 +1035,7 @@ class MatchHud:
 			var k := clampf(_cd_t, 0.0, 1.0)
 			var s := 1.0 + 0.8 * pow(1.0 - minf(k * 2.5, 1.0), 2.0)
 			var a := clampf(1.3 - k, 0.0, 1.0)
-			draw_arc(c, 90 + 160 * k, 0, TAU, 64, Color(col, 0.6 * (1.0 - k)), 6 * (1.0 - k) + 1, true)
+			Neon.ring(self, c, 90 + 160 * k, 6 * (1.0 - k) + 1, Color(col, 0.6 * (1.0 - k)))
 			ArenaStyle.halo(self, c, 120, col, 0.6 * a)
 			draw_set_transform(c * (1.0 - s), 0.0, Vector2.ONE * s)
 			ArenaStyle.text(self, c + Vector2(-150, 62), str(cd), "display", 176, Color(ArenaStyle.TEXT, a), HORIZONTAL_ALIGNMENT_CENTER, 300)
@@ -1186,7 +1186,7 @@ class Result:
 			var dots := ".".repeat(1 + int(t * 3.0) % 3)
 			for j in 3:
 				var ang := t * 4.0 + j * 2.1
-				draw_circle(rect.position + Vector2(54, 62) + Vector2(cos(ang), sin(ang)) * 16, 4, Color(ArenaStyle.GOLD, 0.4 + 0.2 * j))
+				Neon.disc(self, rect.position + Vector2(54, 62) + Vector2(cos(ang), sin(ang)) * 16, 4, Color(ArenaStyle.GOLD, 0.4 + 0.2 * j))
 			ArenaStyle.text(self, rect.position + Vector2(96, 58), "VALIDANDO EN EL SERVIDOR" + dots, "head", 24, Color(ArenaStyle.TEXT, a))
 			ArenaStyle.text(self, rect.position + Vector2(96, 86), "Las copas online las decide el servidor tras comprobar los dos marcadores", "body", 14, Color(ArenaStyle.MUTED, a), HORIZONTAL_ALIGNMENT_LEFT, w - 120, false)
 			return
@@ -1385,8 +1385,8 @@ class Rewards:
 		ArenaStyle.outline(self, pts, Color(ArenaStyle.GOLD if eq else col, (0.9 if eq else (0.4 if un else 0.12)) * a), 2.5 if eq else 1.2)
 		var mc := r.position + Vector2(r.size.y * 0.5, r.size.y * 0.5)
 		var mr := r.size.y * 0.34
-		draw_circle(mc, mr, Color(0, 0, 0, 0.35))
-		draw_arc(mc, mr, 0, TAU, 32, Color(col, 0.5 if un else 0.15), 2, true)
+		Neon.disc(self, mc, mr, Color(0, 0, 0, 0.35))
+		Neon.ring(self, mc, mr, 2, Color(col, 0.5 if un else 0.15))
 		ArenaStyle.reward_icon(self, String(rw.type), mc, mr * 1.25, col if un else Color(0.35, 0.38, 0.46))
 		if not un:
 			ArenaStyle.icon(self, "lock", mc + Vector2(mr * 0.75, mr * 0.65), 16, Color(1, 1, 1, 0.7))

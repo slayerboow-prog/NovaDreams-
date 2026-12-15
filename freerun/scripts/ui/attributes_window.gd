@@ -636,7 +636,7 @@ class IconRect extends Control:
 		var c := size * 0.5
 		if glow:
 			for i in 5:
-				draw_circle(c, r * (1.0 - i * 0.1), Color(col, 0.04 + i * 0.025))
+				Neon.disc(self, c, r * (1.0 - i * 0.1), Color(col, 0.04 + i * 0.025))
 			r *= 0.68
 		UiIcons.draw(self, kind, c, r, col)
 
@@ -683,11 +683,11 @@ class Emblem extends Control:
 		for i in 12:
 			var a := TAU * i / 12.0
 			draw_line(c, c + Vector2(cos(a), sin(a)) * r * 1.6, Color(1, 0.85, 0.4, 0.18), 3.0)
-		draw_circle(c, r + 8.0, Color(1, 0.8, 0.3, 0.25))
-		draw_circle(c, r + 3.0, gold)
-		draw_circle(c, r - 2.0, Color(0.35, 0.18, 0.02))
-		draw_circle(c, r - 6.0, Color(0.12, 0.06, 0.02))
-		draw_arc(c, r - 6.0, 0, TAU, 40, gold2, 2.0)
+		Neon.disc(self, c, r + 8.0, Color(1, 0.8, 0.3, 0.25))
+		Neon.disc(self, c, r + 3.0, gold)
+		Neon.disc(self, c, r - 2.0, Color(0.35, 0.18, 0.02))
+		Neon.disc(self, c, r - 6.0, Color(0.12, 0.06, 0.02))
+		Neon.ring(self, c, r - 6.0, 2.0, gold2)
 		var f: Font = bold if bold else ThemeDB.fallback_font
 		var ls := 40 if level < 10 else (34 if level < 100 else 26)
 		var lt := str(level)

@@ -76,13 +76,13 @@ func _pill(font: Font, c: Vector2, title: String, detail: String, dcol: Color, a
 	if dial:
 		var dc := Vector2(x + 12.0, c.y)
 		var r := 10.0
-		draw_arc(dc, r, 0, TAU, 24, Color(1, 1, 1, 0.45 * al), 1.5, true)
+		Neon.ring(self, dc, r, 1.5, Color(1, 1, 1, 0.45 * al))
 		var zone := deg_to_rad(lerpf(22.0, 60.0, Settings.assist_strength()))
 		draw_arc(dc, r, -PI * 0.5 - zone, -PI * 0.5 + zone, 10, Color(0.3, 1.0, 0.55, 0.9 * al), 3.0, true)
 		var ok := player.tricks.upright_error() < deg_to_rad(30.0)
 		var nd := Vector2(sin(dial_a), -cos(dial_a)) * r
 		draw_line(dc, dc + nd, Color(0.3, 1, 0.55, al) if ok else Color(1, 0.5, 0.3, al), 2.5, true)
-		draw_circle(dc + nd, 2.5, Color(1, 1, 1, al))
+		Neon.disc(self, dc + nd, 2.5, Color(1, 1, 1, al))
 		x += 34.0
 	draw_string(font, Vector2(x, c.y + fs * 0.36), title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, al))
 	if detail != "":

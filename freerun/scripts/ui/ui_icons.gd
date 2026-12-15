@@ -7,16 +7,16 @@ static func draw(ci: CanvasItem, kind: String, c: Vector2, r: float, col: Color)
 	match kind:
 		"heart":
 			var hi := col.lightened(0.35)
-			ci.draw_circle(c + Vector2(-r * 0.36, -r * 0.18), r * 0.42, col)
-			ci.draw_circle(c + Vector2(r * 0.36, -r * 0.18), r * 0.42, col)
+			Neon.disc(ci, c + Vector2(-r * 0.36, -r * 0.18), r * 0.42, col)
+			Neon.disc(ci, c + Vector2(r * 0.36, -r * 0.18), r * 0.42, col)
 			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.77, -r * 0.05), c + Vector2(r * 0.77, -r * 0.05), c + Vector2(0, r * 0.8)]), col)
-			ci.draw_circle(c + Vector2(-r * 0.42, -r * 0.3), r * 0.13, Color(hi, 0.8))
+			Neon.disc(ci, c + Vector2(-r * 0.42, -r * 0.3), r * 0.13, Color(hi, 0.8))
 		"target":
-			ci.draw_arc(c, r * 0.72, 0, TAU, 32, col, w)
-			ci.draw_arc(c, r * 0.36, 0, TAU, 24, col, w)
+			Neon.ring(ci, c, r * 0.72, w, col)
+			Neon.ring(ci, c, r * 0.36, w, col)
 			for d in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 				ci.draw_line(c + d * r, c + d * r * 0.5, col, w)
-			ci.draw_circle(c, r * 0.12, col)
+			Neon.disc(ci, c, r * 0.12, col)
 		"gem":
 			var top := PackedVector2Array([c + Vector2(-r * 0.8, -r * 0.2), c + Vector2(-r * 0.4, -r * 0.7), c + Vector2(r * 0.4, -r * 0.7), c + Vector2(r * 0.8, -r * 0.2)])
 			ci.draw_colored_polygon(top, col.lightened(0.3))
@@ -67,7 +67,7 @@ static func draw(ci: CanvasItem, kind: String, c: Vector2, r: float, col: Color)
 				c + Vector2(0, -r * 0.65), c + Vector2(r * 0.4, 0), c + Vector2(r * 0.85, -r * 0.45), c + Vector2(r * 0.8, r * 0.5)]), col)
 			ci.draw_rect(Rect2(c + Vector2(-r * 0.8, r * 0.58), Vector2(r * 1.6, r * 0.2)), col)
 		"run":
-			ci.draw_circle(c + Vector2(r * 0.25, -r * 0.65), r * 0.17, col)
+			Neon.disc(ci, c + Vector2(r * 0.25, -r * 0.65), r * 0.17, col)
 			var lw := w * 1.2
 			ci.draw_line(c + Vector2(r * 0.12, -r * 0.4), c + Vector2(-r * 0.1, r * 0.15), col, lw)
 			ci.draw_polyline(PackedVector2Array([c + Vector2(-r * 0.1, r * 0.15), c + Vector2(r * 0.3, r * 0.4), c + Vector2(r * 0.2, r * 0.85)]), col, lw)
