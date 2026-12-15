@@ -591,7 +591,7 @@ func _process(dt: float) -> void:
 			target.shoulder_l.x = 3.12; target.shoulder_r.x = 3.12
 			target.shoulder_l.z = -0.12; target.shoulder_r.z = 0.12
 			target.elbow_l.x = 0.05; target.elbow_r.x = 0.05
-			target.spine.x = -0.35                                # cadera hacia fuera del muro (cat hang)
+			target.spine.x = 0.1
 			target.neck.x = 0.25                                  # mira al borde
 			# Piernas colgando algo hacia atrás (rodillas flexionadas lejos de la pared, nunca dentro)
 			target.hip_l.x = -0.05 + sw * 0.5; target.hip_r.x = -0.12 + sw * 0.5
@@ -1089,12 +1089,13 @@ func _vault_contacts(s: float) -> Array:
 ## los hombros) y el cuerpo cuelga de ellas con los brazos casi estirados y el pecho pegado a la
 ## pared. Así las manos nunca flotan por debajo del borde ni se meten dentro del muro.
 const HANG_HAND_SPREAD := 0.22
-const HANG_ARM_EXT := 0.67            # brazos doblados (codos abajo y abiertos): cabeza a la altura del borde
-const HANG_FOOT_DOWN := 1.4           # pie apoyado en la pared: tanto por debajo del borde
+const HANG_ARM_EXT := 0.8            # brazos doblados (codos abajo y abiertos): cabeza a la altura del borde
+const HANG_FOOT_DOWN := 1.15           # pie apoyado en la pared: tanto por debajo del borde
 const HANG_FOOT_OUT := 0.16           # suela sobre la pared (la rodilla no entra en el muro)
 const HANG_HAND_IN := 0.04           # centro de la mano un poco por encima del muro (dedos sobre la arista)
-const HANG_SHOULDER_OUT := 0.25      # hombros separados de la pared: el pecho (≈0,15) nunca la toca
-const HANG_FOOT_HI := 1.15            # pie izquierdo alto (rodilla recogida); el derecho más bajo
+const HANG_SHOULDER_OUT := 0.34      # hombros separados de la pared: el pecho (≈0,15) nunca la toca
+const HANG_TILT := 0.45               # inclinación del cuerpo desde los hombros (rad)
+const HANG_FOOT_HI := 0.98            # pie izquierdo alto (rodilla recogida); el derecho más bajo
 func _hang_support(dt: float) -> void:
 	var hg: Dictionary = player.hang
 	var n: Vector3 = hg.normal
@@ -1125,6 +1126,11 @@ func _hang_support(dt: float) -> void:
 	# Al agarrarse entra rápido pero sin salto (el cuerpo «cae» hasta quedar colgado de las manos)
 	_hang_off = delta if _hang_off == Vector3.ZERO and player.state_time > 0.3 else _hang_off.lerp(delta, 1.0 - exp(-24.0 * dt))
 	pivot.global_position += _hang_off
+	# Cat hang: el cuerpo se inclina hacia atrás desde los hombros (cadera fuera del muro, en
+	# cuclillas contra la pared), como un atleta real; no cuelga recto pegado a la pared
+	var shc := ((joints.shoulder_l as Node3D).global_position + (joints.shoulder_r as Node3D).global_position) * 0.5
+	var tilt := Transform3D(Basis(tangent, HANG_TILT), shc) * Transform3D(Basis(), -shc)
+	pivot.global_transform = tilt * pivot.global_transform
 	# Un pie apoyado en la pared con la rodilla doblada (como un atleta: no cuelga con el cuerpo
 	# pegado al muro); la otra pierna cuelga
 	_solve_contacts({}, 0.0, {"hl": 1.0, "hr": 1.0}, targets)
@@ -1188,7 +1194,7 @@ func _climb_support() -> void:
 func _wall_foot(edge: Vector3, n: Vector3, tangent: Vector3, y: float, w: float, side := "r") -> void:
 	var out := -tangent if side == "r" else tangent     # +tangent es la izquierda del atleta
 	var foot := Vector3(edge.x, y, edge.z) + out * 0.09 + n * HANG_FOOT_OUT   # piernas juntas
-	_ik(joints["hip_" + side], joints["knee_" + side], foot, LEG_L1, LEG_L2, (Vector3.UP * 0.7 + out * 0.06 + n * 0.55).normalized(), -1.0, w)
+	_ik(joints["hip_" + side], joints["knee_" + side], foot, LEG_L1, LEG_L2, (Vector3.UP * 0.85 + out * 0.06 - n * 0.35).normalized(), -1.0, w)
 	plants["f" + side] = foot
 	contact_w["f" + side] = w
 	if human and w > 0.5:
