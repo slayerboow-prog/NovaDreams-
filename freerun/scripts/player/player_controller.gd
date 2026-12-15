@@ -58,6 +58,8 @@ const TRAMP_MAX_VY := 9.0                 # techo: ~4,1 m (una cama elástica de
 const TRAMP_PRESS := 0.28                 # SALTO hasta este tiempo antes del contacto
 const TRAMP_POST := 0.12                  # o hasta este después
 var rail_aim_y := -INF                   # altura de la valla a la que va apuntado el mortal
+var rail_clear_v := Vector3.ZERO          # mortal que pasa una valla: avance que mantiene hasta pasarla
+var rail_clear_p := Vector3.ZERO          # (punto de la valla que pasa)
 var buoy_aimed := false                  # salto apuntado a una boya (trayectoria calculada: se respeta)
 const BUOY_MAX_VY := 6.26                # tope de la boya y del lache: 2 m
 const BUOY_VY := 5.6                     # rebote de la boya (~1,6 m); el impulso perfecto llega al tope de 2 m
@@ -358,6 +360,7 @@ func _set_state(s: int) -> void:
 		buoy_air = false
 		buoy_aimed = false
 		rail_aim_y = -INF
+		rail_clear_v = Vector3.ZERO
 		tramp_air = false
 		if s != State.GROUND or _tramp_under().is_empty():
 			tramp_bounces = 0
@@ -787,7 +790,11 @@ func _flip_requested() -> bool:
 	# desde más lejos es un mortal que pasa por encima
 	var hv := horizontal_velocity()
 	var dir := hv.normalized() if hv.length() > 0.3 else ObstacleSensor.flat(facing).normalized()
-	return sensor.probe_vault(global_position, dir, hv.length(), t.vault_max_height, t.vault_min_height).is_empty()
+	var info := sensor.probe_vault(global_position, dir, hv.length(), t.vault_max_height, t.vault_min_height)
+	if info.is_empty():
+		return true
+	# Valla o barandilla fina: el botón de mortal la pasa con el mortal (o cae encima sin joystick)
+	return flick_buffer != Vector2.ZERO and float(info.get("depth", 1.0)) < 0.25 and not bool(info.get("mount", false))
 
 ## Qué mortal sale con este salto (zona/botón pulsado) para elegir su despegue.
 func _flip_kind(spd: float) -> String:
@@ -1365,6 +1372,17 @@ func _enter_air(kind: String) -> void:
 # ---------------------------------------------------------------- aire
 
 func _state_air(dt: float) -> void:
+	if rail_clear_v != Vector3.ZERO:
+		# Pasando una valla con un mortal: si despegó pegado a ella, la valla frena el avance
+		# mientras los pies están por debajo; en cuanto suben por encima sigue hacia el otro lado
+		if tricks.air_time < 1.0:
+			var cd := rail_clear_v.normalized()
+			var ahead := (rail_clear_p - global_position).dot(cd)
+			var low := global_position.y < rail_clear_p.y + 0.15 and ahead > -0.1 and ahead < 0.5
+			velocity.x = 0.0 if low else rail_clear_v.x      # pegado y aún por debajo: sube sin chocar
+			velocity.z = 0.0 if low else rail_clear_v.z
+		else:
+			rail_clear_v = Vector3.ZERO
 	if not rail_hop.is_empty():
 		_rail_hop_tick(dt)
 		return
@@ -2260,7 +2278,7 @@ func _apply_giro(g: Dictionary) -> void:
 ## sentido, el atleta se agrupa y suma una vuelta (si hay altura la completa; si no, no llega). El
 ## tirabuzón se clava en el cuarto de vuelta más cercano mientras está agrupado. Antes, con un
 ## tirabuzón en curso, la pulsación se ignoraba y seguía estirado.
-const DOUBLE_SET_TIME := 0.13           # s abierto al subir antes de agruparse (la 1.ª vuelta pasa por lo más alto)
+const DOUBLE_SET_TIME := 0.0           # (sin fase abierta: se agrupa al despegar; 1.ª vuelta subiendo)
 const DOUBLE_TAKEOFF_WIN := 0.07        # s tras despegar en los que la 2.ª pulsación aún es "despegue de doble"
 const DOUBLE_TAKEOFF_BOOST := 1.0       # m/s de impulso extra como mucho (solo para el doble desde el suelo)
 
@@ -3526,7 +3544,7 @@ func _bar_release(piv: Vector3, fwd: Vector3, phi: float, om: float, flip_d: Vec
 		# arriba) = da para un doble, nunca para un triple (a ~2 vueltas/s haría falta >1,5 s)
 		var gy := _ground_y_at(rel_pos)
 		var h := clampf(rel_pos.y - gy, 0.0, 3.0) if gy > -INF else 0.5
-		var tt := lerpf(0.88, 1.18, clampf(h_sw / 1.1, 0.0, 1.0))
+		var tt := lerpf(0.88, 1.0, clampf(h_sw / 1.1, 0.0, 1.0))      # da para un doble sin subir mucho
 		vy = clampf(9.81 * tt * 0.5 - h / tt, 2.0, 4.2)
 		vf = clampf(1.0 + 0.2 * v_sw, 1.0, 2.6)
 		if flip_d.y < -0.5 and om < -0.5:
@@ -3559,6 +3577,11 @@ func _bar_release(piv: Vector3, fwd: Vector3, phi: float, om: float, flip_d: Vec
 		tricks.apply_flick(flip_d)
 		tricks.max_flips = 2                           # desde una barra a 2 m: doble como mucho, nunca triple
 		mad_stage = 2
+		# El balanceo ya lleva el cuerpo inclinado: el mortal sigue desde ese ángulo (no se endereza
+		# primero para empezar a girar desde cero, que lo hacía lento)
+		var pd := int(tricks.dir.get("pitch", 0))
+		if pd != 0 and signf(phi) == float(pd):
+			tricks.total.pitch = float(pd) * minf(absf(phi), 1.1)
 	else:
 		precision_t = 2.0                              # recepción de precisión: clava sin pasos
 		_emit_move("Lache", 1.0, {"difficulty": diff})
@@ -3655,10 +3678,10 @@ func _aim_flip_at_rail() -> bool:
 		dir = wd.normalized()
 	var y0 := takeoff_y
 	var g := _air_gravity_base()
-	var d := 0.7
+	var d := 0.15 if intent.move.length() > 0.3 else 0.7
 	while d <= 3.6:
 		var q := Vector3(global_position.x, 0.0, global_position.z) + dir * d
-		d += 0.1
+		d += 0.04                                  # (una valla de 6 cm no se escapa entre dos rayos)
 		var h := sensor.ray(Vector3(q.x, y0 + 1.9, q.z), Vector3(q.x, y0 - 0.6, q.z))
 		if h.is_empty() or (h.normal as Vector3).y < 0.7:
 			continue
@@ -3680,15 +3703,37 @@ func _aim_flip_at_rail() -> bool:
 		# Tiempo hasta bajar a la altura de la valla (en la bajada) con el impulso de este salto
 		var py := global_position.y
 		var vy := velocity.y
+		var dist := ObstacleSensor.flat(to - global_position).length()
+		var to_dir := ObstacleSensor.flat(to - global_position).normalized()
+		if intent.move.length() > 0.3:
+			# Con el joystick empujado el mortal PASA la valla y cae al otro lado (sin joystick cae
+			# encima, en equilibrio): sube lo justo para que los pies pasen por encima y avanza
+			var clear_y := top_y + 0.4
+			var vy_c := maxf(vy, sqrt(maxf(2.0 * g * (clear_y + 0.1 - py), 0.0)))
+			if vy_c > t.max_jump_velocity() * 1.08:
+				return false
+			var disc_c := vy_c * vy_c - 2.0 * g * (clear_y - py)
+			if disc_c <= 0.0:
+				return false
+			var tc := (vy_c + sqrt(disc_c)) / g             # bajando, todavía por encima de la valla
+			var hs_c := maxf(maxf((dist + 0.45) / maxf(tc, 0.1), 2.0), minf(horizontal_velocity().length(), 6.5))
+			if hs_c > 6.5:
+				return false
+			velocity.y = vy_c
+			velocity.x = to_dir.x * hs_c
+			velocity.z = to_dir.z * hs_c
+			jump_hs = hs_c
+			tricks.travel_speed = maxf(tricks.travel_speed, hs_c)
+			rail_clear_v = to_dir * hs_c
+			rail_clear_p = to
+			return true
 		var disc := vy * vy - 2.0 * g * (top_y - py)
 		if disc <= 0.0:
 			return false                           # no llega tan alto: mortal normal
 		var tt := (vy + sqrt(disc)) / g
-		var dist := ObstacleSensor.flat(to - global_position).length()
 		var hs := dist / maxf(tt, 0.1)
 		if hs > 6.5:
 			return false
-		var to_dir := ObstacleSensor.flat(to - global_position).normalized()
 		velocity.x = to_dir.x * hs
 		velocity.z = to_dir.z * hs
 		jump_hs = hs

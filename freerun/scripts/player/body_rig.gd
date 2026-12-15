@@ -567,7 +567,7 @@ func _process(dt: float) -> void:
 				tilt = player.dive_basis()
 			else:
 				_air_pose(target)
-			blend_speed = 22.0
+			blend_speed = 34.0 if player.tricks.active and player.tricks.air_time < 0.3 else 22.0   # se agrupa ya
 		PlayerController.State.VAULT:
 			tilt = _vault_pose(target)
 			drop = _vdrop
@@ -2479,6 +2479,9 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 			prog = 0.45
 		else:
 			prog = clampf((tot - float(goal - 1) * TAU) / TAU, 0.0, 1.0)
+			if goal == 1 and prog < 0.45 and tr.tuck_amount > 0.0:
+				# Agrupado pedido (botón de mortal): se encoge nada más despegar, no a mitad de subida
+				prog = lerpf(prog, 0.45 * pow(prog / 0.45, 0.35), clampf(tr.tuck_amount, 0.0, 1.0))
 		var mp := mc.pose_at(mc.flight_frame(prog))
 		for k in mp.keys():
 			p[k] = mp[k]
@@ -2526,7 +2529,8 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 	var goal_turns := maxi(int(tr.goal.get(ax, 1)), 1)
 	# Agrupación: empieza en cuanto termina el impulso; manteniendo el dedo es inmediata y más cerrada.
 	var early := kind in ["side", "back", "front", "gainer", "cartwheel", "roundoff", "bhs", "fhs"]
-	var gather := _smooth((tr.air_time - (0.03 if early else 0.06)) / (0.07 if tr.tucked or early else 0.1))
+	# (mortales de suelo: se encoge nada más despegar, a las ~0,07 s ya va en bola)
+	var gather := _smooth((tr.air_time - (0.01 if early else 0.06)) / (0.06 if tr.tucked or early else 0.1))
 	# Apertura: al acercarse la última vuelta pedida (sin mantener) el cuerpo se alarga y frena.
 	var open := 0.0
 	if tr.all_settled():
@@ -2540,7 +2544,7 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 			var back_like := kind in ["back", "gainer", "chutada"]
 			var o0 := 0.36 if back_like else (0.13 if kind == "side" else (0.24 if kind in OPEN_KINDS else 0.2))
 			open = _smooth((period * o0 - (next_stop - prog)) / (period * (0.17 if back_like else (0.15 if kind in OPEN_KINDS else 0.11))))
-	var imp := _smooth(1.0 - tr.air_time / (0.1 if early else 0.13))
+	var imp := _smooth(1.0 - tr.air_time / (0.06 if early else 0.13))
 	if tr.takeoff_kind == "vault" and kind in ["back", "gainer"]:
 		# Mortal que sale del apoyo de un vault (kong gainer): ya viene agrupado de las manos,
 		# sin estirarse con los brazos arriba como en un despegue desde el suelo

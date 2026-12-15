@@ -432,8 +432,8 @@ const TWIST_DEAD := 0.1
 const CHUTADA_TURN := PI / 4.0         # 45° justo al despegar, girando la cintura (sigue siendo chutada)
 const CHUTADA_TURN_TIME := 0.16        # s: el giro se hace en el despegue, no durante el mortal
 const CHUTADA_TILT := 0.42             # inclinación del eje durante la chutada
-const DOUBLE_SET_RATE := 3.0          # rad/s de giro al subir antes de agruparse en un doble
 const TWIST_TILT := 0.32               # mortal con tirabuzón: el eje va algo en diagonal (no tan recto)
+const BACK_TWIST_TILT := deg_to_rad(50.0)   # mortal ATRÁS con tirabuzón (suelo, barra, muro...): eje a 50°
 ## Joystick GIRO (modo gestos), dos zonas: inclinarlo un poco = GIRO (gira sin frenar el mortal:
 ## caben dobles, uno con tirabuzón y otro sin); deslizar más allá de TWIST_MODE_AT = TIRABUZÓN
 ## (el cuerpo se estira, el mortal va más despacio y el tirabuzón al máximo: un mortal, muchos giros).
@@ -608,7 +608,7 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 		var ntw := maxf(float(goal.twist) * twist_period, absf(total.twist)) / TAU
 		tuck_target = lerpf(0.5, 0.1, clampf((ntw - 1.0) / 0.5, 0.0, 1.0))
 	# Modo gestos: el botón de mortal agrupa de golpe (~0,12 s), como un atleta que se encoge
-	var close_rate := 8.5 if layout_twist else 4.0
+	var close_rate := 9.5 if layout_twist else 9.0
 	tuck_amount = move_toward(tuck_amount, tuck_target, dt * (close_rate if tuck_target > tuck_amount else 6.0))
 	if not active:
 		return
@@ -745,14 +745,6 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 			var want: float = base[ax] * lerpf(open_mult, tuck_m, tuck_amount)
 			if ax in ["pitch", "roll"]:
 				want = minf(want, HUMAN_FLIP_MAX * minf(spin_bonus, 1.1))   # límite humano de giro
-				if goal[ax] >= 2 and style != "side" and ground_cap > 0 and dir.twist == 0:
-					# Doble (o más): como un gimnasta, sale del suelo abierto y gira despacio mientras
-					# sube, y se agrupa cuando justo le da el tiempo; así la 1.ª vuelta pasa por lo
-					# más alto y la 2.ª va bajando (antes la 2.ª era la que se veía más alta)
-					var left_ang: float = goal[ax] * period - prog
-					var fast := HUMAN_FLIP_MAX * minf(spin_bonus, 1.1)
-					if raw_left - 0.12 > left_ang / fast + 0.03:
-						want = minf(want, DOUBLE_SET_RATE)
 			if twist_mode and ax != "twist":
 				# Modo tirabuzón: el mortal cede ante el tirabuzón, pero solo hasta donde aún puede
 				# completar su vuelta antes de llegar al suelo (si no, el atleta caería de cabeza)
@@ -786,7 +778,7 @@ func _update_basis() -> void:
 	elif dir.twist != 0 and dir.pitch != 0:
 		# Mortal con tirabuzón: gira un poco en diagonal y se endereza para caer
 		var frt := clampf(absf(total.pitch) / (TAU * maxf(goal.pitch, 1)), 0.0, 1.0)
-		tilt = TWIST_TILT * float(dir.twist) * sin(PI * frt)
+		tilt = (BACK_TWIST_TILT if dir.pitch > 0 else TWIST_TILT) * float(dir.twist) * sin(PI * frt)
 	elif style == "chutada":
 		# La patada y el pecho fuera inclinan el eje hacia el lado de la mirada
 		var frc := clampf(absf(total.pitch) / (TAU * maxf(goal.pitch, 1)), 0.0, 1.0)
@@ -795,14 +787,14 @@ func _update_basis() -> void:
 		* Basis(Vector3.BACK, -total.roll) * Basis(Vector3.UP, shown_twist())).orthonormalized()
 
 ## Tirabuzón que se ve: en un mortal con tirabuzón el giro ocurre dentro del mortal (con el cuerpo
-## ya invertido), nunca de pie al despegar ni al llegar al suelo. Se reparte entre el 12 % y el
-## 85 % del mortal; al final coincide con el tirabuzón real (la recepción no cambia).
+## ya invertido), nunca de pie al despegar. Empieza enseguida (al 2 % del mortal) y desde el 28 %
+## va con el tirabuzón real; al final coincide con el tirabuzón real (la recepción no cambia).
 func shown_twist() -> float:
 	var fax := "pitch" if dir.pitch != 0 else ("roll" if dir.roll != 0 else "")
 	if fax == "" or not twist_in_flip or style in ["chutada", "side"] or absf(total.twist) < 0.001:
 		return total.twist
 	var fp := clampf(absf(float(total[fax])) / (TAU * maxf(float(goal[fax]), 1.0)), 0.0, 1.0)
-	return total.twist * smoothstep(0.12, 0.85, fp)
+	return total.twist * smoothstep(0.02, 0.28, fp)
 
 ## Ángulo entre el "arriba" del cuerpo y la vertical.
 func upright_error() -> float:
