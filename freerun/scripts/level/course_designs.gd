@@ -383,12 +383,16 @@ static func _x3() -> Dictionary:
 ##   A: carrera · kong sobre muro de hormigón · escalera a la plataforma de madera · frontflip
 ##   B: wall run en el muro de grafiti · barra (balanceo y lache)
 ##   C: backflip desde la plataforma · precisión
-##   D: torre y bajada rodando · sprint a la meta
+##   D: escalera a la azotea · precisión entre tejados · bajada rodando · sprint a la meta
+## Alrededor, una manzana de edificios de hormigón de 2-3 plantas (con callejones para salir),
+## remates amarillos de seguridad, depósitos de agua, el grafiti «RUN», la torre con la pancarta
+## del corredor, líneas de luz a lo largo de la ruta y arcos de neón azul en INICIO y META.
 const PG_ORIGIN := Vector3(-120, 0, 68)         # salida del tramo A: campo entre la Corona y el encuentro
 const PG_YAW := 90.0                        # rumbo del tramo A (0 = norte, 90 = oeste…)
 const PG_TURN := 1.0                        # 1: los giros son a la izquierda · -1: a la derecha
 const PG_W := 12.0                          # carril con decoración a los lados
 const PG_PAD := 12.0                        # esquina al final de cada tramo (extra 10 + 2)
+const PG_OUTER := 8.0                       # banda exterior con los edificios de la manzana
 
 static func playground(o: Vector3, r := 0.0, s := 1.0) -> Array:
 	var hw := PG_W * 0.5
@@ -397,6 +401,7 @@ static func playground(o: Vector3, r := 0.0, s := 1.0) -> Array:
 		"Plaza de parkour urbano en cuadrado: kong, frontflip, wall run, barras, backflip, precisión y rodada.", PG_W)
 	A.leg_of("pg", "Urban Playground", 0, 4)
 	A.c.corner = PG_PAD
+	_pg_style(A)
 	A.run(9).box("1 · Muro de hormigón", 1.3, "concrete", "Rodearlo por los lados", "Kong Vault", "Kong Vault")
 	A.run(4.5).stairs("Escalera de madera", 1.5, 3.0, "wood")
 	A.block("2 · Plataforma de madera", 1.5, 4.5, "wood", "Correr hasta el borde", "plataforma 3 × 4,5 m a 1,5 m", "Bajar por la escalera")
@@ -410,6 +415,7 @@ static func playground(o: Vector3, r := 0.0, s := 1.0) -> Array:
 	var B := _def("pg2", "Urban Playground · 2", "urbano", 1, "Plaza de entrenamiento", _pg_next(a, s), r + 90.0 * s, "plaza", "", PG_W)
 	B.leg_of("pg", "Urban Playground", 1, 4)
 	B.c.corner = PG_PAD
+	_pg_style(B, 6.5)                        # (al oeste pasa una calle: manzana menos honda)
 	B.run(7).wallrun("3 · Muro de grafiti (wall run)", 8.0, "brutal_w", "Correr por el suelo junto al muro", 0.0, hw - 1.6)
 	B.scenery("paint", hw - 1.6, 4.0, Vector3(7.6, 3.8, 0.0), "brutal_w", false, 90.0)
 	# Bloque de 2 m pegado al final del muro: desde él se trepa a lo alto del muro (4 m)
@@ -423,6 +429,7 @@ static func playground(o: Vector3, r := 0.0, s := 1.0) -> Array:
 	var C := _def("pg3", "Urban Playground · 3", "urbano", 1, "Plaza de entrenamiento", _pg_next(bb, s), r + 180.0 * s, "plaza", "", PG_W)
 	C.leg_of("pg", "Urban Playground", 2, 4)
 	C.c.corner = PG_PAD
+	_pg_style(C)
 	C.run(8).block("5 · Plataforma del backflip", 1.2, 3.0, "wood", "Subida", "plataforma a 1,2 m", "Rodearla", 1.1, 4.0, 3.0)
 	C.flip("flip_back", 1.2, 5.0, "Backflip|Gainer|Kong Gainer", false, "rubber", 1.1)
 	C.gate()
@@ -433,13 +440,59 @@ static func playground(o: Vector3, r := 0.0, s := 1.0) -> Array:
 	# --- Tramo D: torre y bajada rodando · sprint a la meta (junto a la salida)
 	var D := _def("pg4", "Urban Playground · 4", "urbano", 1, "Plaza de entrenamiento", _pg_next(cc, s), r + 270.0 * s, "plaza", "", PG_W)
 	D.leg_of("pg", "Urban Playground", 3, 4)
-	D.run(4.0).stairs("Escalera de la torre", 3.0, 5.5, "metal")
-	D.block("7 · Torre", 3.0, 2.5, "metal_y", "Correr hasta el borde", "torre 3 × 2,5 m a 3 m", "Bajar por la escalera")
+	_pg_style(D)
+	D.run(4.0).stairs("Escalera de la azotea", 3.0, 5.5, "metal")
+	D.block("7 · Azotea", 3.0, 3.0, "brutal", "Correr hasta el borde", "azotea 4,5 × 3 m a 3 m", "Bajar por la escalera", 1.1, 4.5)
+	D.precision("8 · Tejado de enfrente", 1.8, 3.0, 2.5, "brutal", "Volver a la azotea", 3.5)
 	D.roll_drop(3.0)
-	D.run(4.0)
+	D.run(3.0)
 	_pg_side_dressing(D, -1.0, -14.0, hw, false)
-	var dd: Dictionary = D.finish(3.0)
+	var dd: Dictionary = D.finish(1.5)
+	_pg_block(A, a, hw, "A")
+	_pg_block(B, bb, hw, "B")
+	_pg_block(C, cc, hw, "C")
+	_pg_block(D, dd, hw, "D")
 	return [a, bb, cc, dd]
+
+## Estilo común de los tramos del playground: banda exterior con edificios y bordes amarillos.
+static func _pg_style(L: CourseLane, outer := PG_OUTER) -> void:
+	L.c.outer = outer
+	L.c.edge = "metal_y"
+
+## Manzana de edificios en el lado exterior (+x) de un tramo, con callejones entre ellos (por
+## donde se sale de la plaza) y árboles en los huecos. En el tramo A, el grafiti «RUN» y la torre
+## con la pancarta del corredor; las fachadas miran a la plaza.
+static func _pg_block(L: CourseLane, c: Dictionary, hw: float, which: String) -> void:
+	var zc := L.z
+	L.z = 0.0
+	var x := hw + 1.0                              # plano de las fachadas
+	var d := float(c.outer) - 2.0                  # fondo de los edificios (1 m de acera delante y detrás)
+	var len_m := float(c.length)
+	var z := 3.5 if which == "A" else 0.5
+	var i := 0
+	var mats := ["brutal_w", "concrete", "brutal", "stucco_w"]
+	while z - 6.0 > -len_m:
+		var w := 11.0 if i % 2 == 0 else 9.0
+		w = minf(w, z + len_m - 0.5)
+		if w < 6.0:
+			break
+		var zm := z - w * 0.5
+		if which == "A" and i == 1:
+			# Muro con el grafiti «RUN» y su corona (3,3 m: se puede trepar)
+			L.scenery("box", x + 0.3, zm, Vector3(0.6, 3.3, w), "brutal_w", true)
+			L.scenery("sign", x - 0.02, zm, Vector3(w, 2.6, 0.1), "RUN", false, 90.0, 0.25)
+		elif which == "B" and i == 0:
+			L.scenery("banner", x + d * 0.5, zm, Vector3(w, 9.0, d), "brutal", true, 90.0)
+		else:
+			var h := 6.0 if (i + which.unicode_at(0)) % 3 != 0 else 5.4
+			L.scenery("building", x + d * 0.5, zm, Vector3(w, h, d), mats[(i + which.unicode_at(0)) % mats.size()], true, 90.0)
+		# Callejón de 3 m con un árbol y una farola
+		var za := z - w - 1.5
+		if za > -len_m + 1.0:
+			L.scenery("tree", x + 2.5, za, Vector3(2.4, 5.5, 2.4), "foliage", true)
+		z -= w + 3.0
+		i += 1
+	L.z = zc
 
 ## Jardín en el centro del cuadrado (coordenadas locales del tramo A): fuente, árboles,
 ## jardineras, bancos y farolas. Solo los troncos y bancos tienen colisión (fuera del recorrido).
