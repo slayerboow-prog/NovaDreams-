@@ -57,11 +57,11 @@ extends Resource
 @export var wallrun_gravity := 0.3
 @export var walljump_push := 5.5
 @export var walljump_up := 7.6
-@export var tictac_up := 7.4
+@export var tictac_up := 4.6           # patada a la pared: ~1 m de subida
 @export var wallclimb_speed := 6.2
 @export var wallclimb_time := 0.55
-@export var climb_up_time := 0.6
-@export var mantle_time := 0.45
+@export var climb_up_time := 0.95      # subida desde colgado: pie a la pared, tirón, plancha y pierna arriba
+@export var mantle_time := 0.6
 @export var shimmy_speed := 1.6
 
 # Acrobacias (rad/s)

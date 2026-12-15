@@ -597,12 +597,12 @@ func _bar_rail_park() -> void:
 	# Mitad norte: filas de barras (x −41, −34, −27) y de vallas de 1 m (x −20, −14, −8)
 	_park_row(-41.0, -74.0, [2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5], "bar")
 	_park_row(-34.0, -74.0, [3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0], "bar")
-	_park_row(-27.0, -74.0, [2.5, 3.0, 3.5, 4.0, 4.5, 5.0], "bar")
+	_park_row(-27.0, -74.0, [2.0, 2.5, 3.0, 3.5, 3.0, 2.5], "bar")
 	_park_row(-20.0, -74.0, [1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5], "rail", 1.0)
 	_park_row(-14.0, -74.0, [2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0], "rail", 1.0)
 	_park_row(-8.0, -74.0, [1.5, 2.0, 2.0, 2.5, 2.5, 3.0, 3.0, 3.5], "rail", 1.0)
 	# Mitad sur: vallas bajas, valla-barra alternas, vallas largas de equilibrio, vallas a 2,5 y
-	# 3 m y barras a 4 m (lache largo). Termina en z −27: deja libre la calle del centro al
+	# 3 m y barras a 3,5 m (lache largo). Termina en z −27: deja libre la calle del centro al
 	# residencial (z −26..−16)
 	_park_row(-41.0, -44.0, [2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0], "rail", 0.6)
 	var z := -44.0
@@ -617,7 +617,7 @@ func _bar_rail_park() -> void:
 		_park_rail(Vector3(xx, 0, -34.0), Vector3(xx, 0, -28.0), 1.2 if xx != -27.0 else 0.8)
 	_park_row(-20.0, -44.0, [2.5, 2.5, 2.5, 2.5, 2.5, 2.5], "rail", 1.0)
 	_park_row(-14.0, -44.0, [3.0, 3.0, 3.0, 3.0, 3.0], "rail", 1.0)
-	_park_row(-8.0, -44.0, [4.0, 4.0, 4.0, 4.0], "bar")
+	_park_row(-8.0, -44.0, [3.5, 3.5, 3.5, 3.5], "bar")
 	var lb := Label3D.new()
 	lb.text = "BAR & RAIL PARK"
 	lb.font_size = 160
