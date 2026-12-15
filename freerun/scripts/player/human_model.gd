@@ -430,8 +430,8 @@ func _limit_speed() -> void:
 	if not limit_enabled or dt <= 0.0 or dt > 0.1:
 		_limit_prev.clear()
 		return
-	var mx := MAX_BONE_SPEED * dt
 	var active := limit_t > 0.0
+	var mx := MAX_BONE_SPEED * dt
 	limit_t = maxf(limit_t - dt, 0.0)
 	for bi in _limit_ids:
 		var q := skeleton.get_bone_pose_rotation(bi)

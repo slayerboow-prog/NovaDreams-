@@ -191,6 +191,8 @@ func _run_all() -> void:
 	await t_kong_gainer_plancha()
 	await t_gym()
 	await t_air_twist_control()
+	await t_hang_thin_wall()
+	await t_flip_rules()
 	await t_hang_no_clip()
 	await t_mocap_backflip()
 	await t_mocap_cmu_flips()
@@ -2954,8 +2956,8 @@ func t_twist_layout_tuck() -> void:
 				var td := InputEventScreenDrag.new(); td.index = 12; td.position = rc + Vector2(90 if cs == "piru_largo" else 45, 0); touch._on_drag(td)
 				st.stage = 2
 			elif st.stage == 2:
-				if player.tricks.air_time > 0.35 and player.tricks.tuck_amount > 0.2:
-					st.layout = false                     # girando con GIRO debe ir estirado
+				if player.tricks.air_time > 0.35 and player.tricks.tuck_amount > 0.55:
+					st.layout = false                     # girando con GIRO: como mucho medio agrupado (1 tirabuzón = 50 %)
 				var stop := 99.0 if cs == "piru_largo" else PI - 0.6       # (soltar un poco antes: el giro frena hasta el ½)
 				if absf(player.tricks.total_twist) > stop or player.time_to_ground() < 0.15:
 					te.pressed = false; touch._on_touch(te); touch.air_mode = false; st.stage = 3
@@ -5843,6 +5845,107 @@ func t_slow_motion() -> void:
 
 ## Colgado: las manos sobre el borde y NINGUNA parte del cuerpo dentro del muro (medido con el
 ## volumen aproximado de cada parte: cabeza, pecho, pelvis, rodillas y puntas de los pies).
+## Colgado de un muro fino (panel de 25 cm): SALTO sube y queda de pie encima sin caerse por el
+## otro lado; joystick atrás + SALTO = salto hacia atrás dándose la vuelta (tic tac); SALTO y
+## enseguida mortal atrás = plancha back.
+func _hang_panel(mode: String) -> Dictionary:
+	await place(Vector3(-35, 0.1, 27.4), Vector3.FORWARD)
+	var st := {"hung": false, "jf": -1, "top": 0.0, "end": 0, "fz": 0.0, "z0": 0.0, "fdot": 0.0}
+	await run(func(i, f):
+		var hanging := player.state == PlayerController.State.HANG
+		if hanging and not st.hung and player.state_time > 0.3:
+			st.hung = true; st.jf = f; st.z0 = player.global_position.z
+		i.move = Vector2(0, 0.8) if not st.hung else (Vector2(0, -1) if mode == "back" else Vector2.ZERO)
+		i.jump_held = true
+		i.jump_pressed = f == 8 or (st.hung and f == st.jf)
+		if mode == "plancha" and st.hung and f == st.jf + 4:
+			i.flick = Vector2(0, -1)
+		if st.hung and f == st.jf + 12:
+			st.fdot = ObstacleSensor.flat(player.facing).normalized().dot(Vector3.BACK)
+		if st.hung and player.state == PlayerController.State.GROUND:
+			st.end += 1
+			st.top = player.global_position.y
+		, 300, func(): return st.end >= 70)
+	st["z"] = player.global_position.z
+	return st
+
+func t_hang_thin_wall() -> void:
+	var panel := _slide_beam(0.0, Vector3(4.0, 2.4, 0.25), 1.2)
+	await frames(2)
+	moves.clear()
+	var a := await _hang_panel("up")
+	check("Muro fino: se cuelga", a.hung, str(moves))
+	check("Muro fino: SALTO sube y se queda encima (no se cae)", a.hung and "Climb Up" in moves and a.top > 2.3 and player.global_position.y > 2.3,
+		"y final %.2f %s" % [player.global_position.y, str(moves)])
+	moves.clear()
+	var b := await _hang_panel("back")
+	check("Colgado: joystick atrás + SALTO = salto atrás dándose la vuelta (tic tac)", b.hung and "Tic Tac" in moves and b.fdot > 0.5 and float(b.z) > float(b.z0) + 1.0,
+		"mira %.2f z %.2f→%.2f %s" % [b.fdot, b.z0, b.z, str(moves)])
+	moves.clear()
+	var c := await _hang_panel("plancha")
+	check("Colgado: SALTO y mortal atrás = plancha back", c.hung and "Plancha Back" in moves and not ("Climb Up" in moves and player.global_position.y > 2.3),
+		str(moves))
+	panel.queue_free()
+	await frames(2)
+
+## Mortales: de suelo a suelo 2 vueltas como mucho (aunque se pulse más); en un mortal con
+## tirabuzón el giro va dentro del mortal (de pie no gira) y la forma del cuerpo depende de los
+## tirabuzones; un mortal hacia una valla cae encima en equilibrio.
+func t_flip_rules() -> void:
+	var old := Settings.trick_controls
+	Settings.trick_controls = 5
+	# 1 · Tres pulsaciones desde el suelo: doble como mucho
+	await place(Vector3(-35, 0.1, 30), Vector3.FORWARD)
+	var st := {"n": 0, "pitch": 0.0}
+	var presses := [-1.0, 0.0, 0.05, 0.12]
+	await run(func(i, f):
+		if st.n < presses.size() and f > 3:
+			var at := player.tricks.air_time if player.state == PlayerController.State.AIR else -1.0
+			var pr: float = presses[st.n]
+			if (pr < 0.0 and st.n == 0) or (pr >= 0.0 and at >= pr):
+				i.pattern = {"id": "back", "ok": true, "kind": "pattern", "side": 1}
+				st.n += 1
+		if player.state == PlayerController.State.AIR:
+			st.pitch = maxf(st.pitch, absf(float(player.tricks.total.pitch))), 300,
+		func(): return st.n >= presses.size() and player.state == PlayerController.State.GROUND and _f > 10)
+	check("Mortales: desde el suelo como mucho doble (%.2f vueltas)" % (st.pitch / TAU), st.pitch / TAU < 2.1 and st.pitch / TAU > 1.9, str(moves))
+	# 2 · Mortal atrás con tirabuzón: no gira de pie al despegar; forma según tirabuzones
+	await place(Vector3(-35, 0.1, 30), Vector3.FORWARD)
+	var tw := {"early": 0.0, "mid": 0.0, "tuck": -1.0, "n": 0}
+	await run(func(i, f):
+		if f == 4:
+			i.pattern = {"id": "full", "ok": true, "kind": "pattern", "side": 1}
+		var tr: TrickSystem = player.tricks
+		if player.state == PlayerController.State.AIR and tr.dir.pitch != 0 and tr.dir.twist != 0:
+			var fp := absf(float(tr.total.pitch)) / (TAU * maxf(float(tr.goal.pitch), 1.0))
+			if fp < 0.1:
+				tw.early = maxf(tw.early, absf(tr.shown_twist()))
+			elif fp > 0.35 and fp < 0.65:
+				tw.mid = maxf(tw.mid, absf(tr.shown_twist()))
+				tw.tuck = tr.tuck_amount
+				tw.n = maxf(float(tr.goal.twist) * tr.twist_period, absf(tr.total.twist)) / TAU, 200,
+		func(): return player.state == PlayerController.State.GROUND and _f > 30)
+	check("Tirabuzón: no gira de pie al despegar (%.0f° antes del 10 %% del mortal)" % rad_to_deg(tw.early), tw.early < deg_to_rad(15.0), "")
+	check("Tirabuzón: gira dentro del mortal (%.0f° a mitad)" % rad_to_deg(tw.mid), tw.mid > deg_to_rad(60.0), "")
+	var want := 0.5 if tw.n <= 1.05 else (0.1 if tw.n >= 1.5 else -1.0)
+	check("Tirabuzón: %.1f tirabuzón(es) → agrupado %.0f %%" % [tw.n, tw.tuck * 100.0], want < 0.0 or absf(tw.tuck - want) < 0.12, "esperado %.0f %%" % (want * 100.0))
+	# 3 · Mortal adelante hacia una valla a 2 m: cae encima en equilibrio
+	var fence := _slide_beam(0.0, Vector3(4.0, 0.06, 0.06), 1.0)
+	await frames(2)
+	await place(Vector3(-35, 0.1, 28.2), Vector3.FORWARD)
+	moves.clear()
+	var fs := {"on": false}
+	await run(func(i, f):
+		i.move = Vector2(0, 0.6) if f < 30 else Vector2.ZERO
+		if f == 30:
+			i.pattern = {"id": "front", "ok": true, "kind": "pattern", "side": 1}
+		fs.on = fs.on or (player.state == PlayerController.State.GROUND and not player.rail.is_empty() and player.global_position.y > 0.9), 200,
+		func(): return fs.on and _f > 40)
+	check("Mortal hacia una valla: cae encima en equilibrio", fs.on, "y %.2f estado %d %s" % [player.global_position.y, player.state, str(moves)])
+	fence.queue_free()
+	await frames(2)
+	Settings.trick_controls = old
+
 func t_hang_no_clip() -> void:
 	var rig: BodyRig = game.rig
 	for xo in [0.0, 1.5]:
