@@ -162,6 +162,7 @@ func _run_all() -> void:
 	await t_bar_release()
 	await t_rail_precision_land()
 	await t_rail_and_bar_side()
+	await t_post_precision()
 	await t_progression()
 	await t_rpg()
 	await t_cinematic_camera()
@@ -4992,13 +4993,46 @@ func t_rail_and_bar_side() -> void:
 		body.global_position = spec[1]
 		made.append(body)
 	await get_tree().physics_frame
-	# 1) Valla a 1 m: parado delante, SALTO
+	# 1) Valla a 1 m: parado delante, SALTO la pasa con parkour (parkour automático, como en el juego)
+	var auto0 := Settings.parkour_auto
+	Settings.parkour_auto = true
 	await place(Vector3(-35, 0.1, 22.9), Vector3.FORWARD)
 	player.camera_yaw = 0.0
 	moves.clear()
-	await run(func(i, f): i.jump_pressed = f == 3; i.jump_held = f >= 3 and f < 8, 90)
+	await run(func(i, f): i.jump_pressed = f == 3; i.jump_held = f >= 3 and f < 8, 120, func(): return player.global_position.z < 21.6 and player.state == PlayerController.State.GROUND)
+	check("Valla: parado, SALTO a su lado la pasa con parkour (%s)" % str(moves), player.global_position.z < 21.8 and player.rail.is_empty() and not ("Rail Precision" in moves), str(player.global_position))
+	# Corriendo hacia ella, SALTO cerca: también la pasa
+	await place(Vector3(-35, 0.1, 27.0), Vector3.FORWARD)
+	moves.clear()
+	await run(func(i, f):
+		i.move = Vector2(0, 1)
+		i.jump_pressed = player.global_position.z < 23.4 and player.global_position.z > 22.6 and player.state == PlayerController.State.GROUND
+		i.jump_held = i.jump_pressed, 150, func(): return player.global_position.z < 20.5 and player.state == PlayerController.State.GROUND)
+	check("Valla: corriendo, SALTO cerca la pasa con parkour (%s)" % str(moves), player.global_position.z < 21.0 and player.rail.is_empty() and not ("Rail Precision" in moves), str(player.global_position))
+	# Corriendo: salta antes de llegar y vuelve a pulsar SALTO en el aire → arriba de la valla
+	await place(Vector3(-35, 0.1, 28.0), Vector3.FORWARD)
+	moves.clear()
+	var air := {"t": false}
+	await run(func(i, f):
+		i.move = Vector2(0, 1) if player.state == PlayerController.State.GROUND else Vector2.ZERO
+		i.jump_pressed = false
+		if player.state == PlayerController.State.GROUND and player.global_position.z < 24.9 and not air.t:
+			i.jump_pressed = true
+			air.t = true
+		elif air.t and not air.get("p", false) and player.state == PlayerController.State.AIR and player.global_position.z < 24.0:
+			i.jump_pressed = true              # una sola pulsación en el aire
+			air.p = true
+		i.jump_held = i.jump_pressed, 150, func(): return not player.rail.is_empty() and player.state == PlayerController.State.GROUND)
+	check("Valla: corriendo, saltar y SALTO otra vez en el aire sube encima (y=%.2f, %s)" % [player.global_position.y, str(moves)],
+		not player.rail.is_empty() and absf(player.global_position.y - 1.0) < 0.08, str(player.state))
+	# Parado: SALTO y SALTO otra vez enseguida (durante el paso de la valla) → arriba
+	await place(Vector3(-35, 0.1, 22.9), Vector3.FORWARD)
+	moves.clear()
+	await run(func(i, f): i.jump_pressed = f == 3 or f == 12; i.jump_held = (f >= 3 and f < 6) or (f >= 12 and f < 15), 90, func(): return not player.rail.is_empty() and player.state == PlayerController.State.GROUND)
 	var on_top: bool = player.state == PlayerController.State.GROUND and absf(player.global_position.y - 1.0) < 0.08 and not player.rail.is_empty()
-	check("Valla: SALTO a su lado sube encima y queda de pie (y=%.2f, %s)" % [player.global_position.y, str(moves)], on_top and "Rail Precision" in moves, str(player.state))
+	check("Valla: parado, SALTO y otra vez SALTO sube encima y queda de pie (y=%.2f, %s)" % [player.global_position.y, str(moves)], on_top and "Rail Precision" in moves, str(player.state))
+	Settings.parkour_auto = auto0
+	player.camera_yaw = 0.0
 	var x0 := player.global_position.x
 	await run(func(i, f): i.move = Vector2(1, 0), 60)
 	var walked := player.global_position.x - x0
@@ -5041,6 +5075,42 @@ func t_rail_and_bar_side() -> void:
 	check("Barra: corriendo hacia ella, SALTO se cuelga (%s)" % str(moves), player.state == PlayerController.State.HANG and not ("Bar Swing" in moves), str(player.state))
 	await run(func(i, f): i.jump_pressed = f == 1, 4)
 	await run(func(i, f): pass, 90, func(): return player.state == PlayerController.State.GROUND)
+	for b in made:
+		b.queue_free()
+	await get_tree().physics_frame
+
+## Postes de madera (0,6 × 0,6 m) separados 1,6 m y 0,6 m más altos: desde uno, SALTO hacia el
+## siguiente cae de pie en su centro con un salto de precisión (sin agarrarse al borde ni trepar).
+func t_post_precision() -> void:
+	var auto0 := Settings.parkour_auto
+	Settings.parkour_auto = true
+	var made: Array[Node] = []
+	for spec in [[1.2, 22.0], [1.8, 19.8], [1.2, 17.6]]:
+		var body := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var bx := BoxShape3D.new()
+		bx.size = Vector3(0.6, spec[0], 0.6)
+		cs.shape = bx
+		body.add_child(cs)
+		game.add_child(body)
+		body.global_position = Vector3(-29.0, spec[0] * 0.5, spec[1])
+		made.append(body)
+	await get_tree().physics_frame
+	await place(Vector3(-29.0, 1.3, 22.0), Vector3.FORWARD)
+	player.camera_yaw = 0.0
+	await run(func(i, f): pass, 20)
+	for k in 2:
+		moves.clear()
+		var ty := 1.8 if k == 0 else 1.2
+		var tz := 19.8 if k == 0 else 17.6
+		await run(func(i, f):
+			i.move = Vector2(0, 0.3) if f < 4 else Vector2.ZERO
+			i.jump_pressed = f == 4; i.jump_held = f >= 4 and f < 9, 120, func(): return player.state == PlayerController.State.GROUND and _f > 15)
+		var p := player.global_position
+		check("Postes: SALTO de precisión al poste %d (%.1f m) cae en su centro (%.2f, %.2f · %s)" % [k + 2, ty, p.y, p.z, str(moves)],
+			absf(p.y - ty) < 0.1 and absf(p.z - tz) < 0.2 and absf(p.x + 29.0) < 0.2 and "Precision Jump" in moves and not ("Climb Up" in moves or "Ledge Grab" in moves), str(player.state))
+		await run(func(i, f): pass, 20)
+	Settings.parkour_auto = auto0
 	for b in made:
 		b.queue_free()
 	await get_tree().physics_frame

@@ -591,7 +591,7 @@ func sand_pit(x0: float, z0: float, x1: float, z1: float) -> void:
 ## practicar lanzarse de una barra a otra (lache), soltarse con mortal y saltos de precisión encima
 ## de vallas y barras. Barras convencionales de 2 m; vallas finas de 1 m y 0,6 m. Cada fila con su
 ## separación (fija o creciente) para medir hasta dónde llegas.
-const PARK_BAR_H := 2.0
+const PARK_BAR_H := 2.5
 func _bar_rail_park() -> void:
 	kit.block(Vector3(-46, -0.2, -78), Vector3(-4, 0.02, -16), "concrete")
 	# Mitad norte: filas de barras (x −41, −34, −27) y de vallas de 1 m (x −20, −14, −8)

@@ -651,8 +651,18 @@ func _state_ground(dt: float) -> void:
 			jump_buffer = 0.0
 			# (el giro en farola agarrando el poste se quitó: saltaba solo al pasar junto a postes)
 			flip_over_q = _flip_requested()
-			if not flip_over_q and _try_rail_hop():
-				return                         # SALTO junto a una valla fina: arriba de ella (VAULT la pasa)
+			if not flip_over_q and not Settings.parkour_auto and _try_rail_hop():
+				return                         # sin parkour automático: SALTO junto a una valla fina, arriba de ella
+			if not flip_over_q and Settings.parkour_auto and _try_rail_hop(false, true):
+				# SALTO cerca de una valla fina (corriendo o parado): la pasa con parkour. Para subirse
+				# encima: saltar y volver a pulsar SALTO en el aire (o durante el vault)
+				force_vault = true
+				var ok := _try_vault()
+				force_vault = false
+				if ok:
+					return
+			if not flip_over_q and _try_precision_hop():
+				return                         # poste o bloque pequeño delante: salto de precisión a su centro
 			if not flip_over_q and _try_vault():
 				return                         # con un mortal pedido salta el obstáculo con el mortal
 			if _try_bar_jump():
@@ -1455,6 +1465,10 @@ func _state_air(dt: float) -> void:
 		grab_buffer = 0.0
 		return
 	if _try_bar_catch():
+		return
+	# Volver a pulsar SALTO en el aire cerca de una valla fina: se sube encima de ella (equilibrio)
+	if jump_buffer > 0.0 and air_kind != "dive" and not tricks.has_rotation() and _try_rail_hop(true):
+		jump_buffer = 0.0
 		return
 	# AGARRAR / VAULT en el aire: agarrar el borde (o subirlo) aunque vengas de un giro,
 	# si el cuerpo ya está casi vertical; si no hay borde, agarrarse a la pared.
@@ -2695,13 +2709,15 @@ func auto_vault_kind(info: Dictionary, feet_y: float) -> Dictionary:
 		return {"kind": "Kong Up", "ideal": Vector2(0.4, 2.0), "mult": 0.8, "boost": true}
 	return {"kind": "Double Kong", "ideal": Vector2(0.6, 2.0), "mult": 1.1, "boost": true}
 
+var force_vault := false        # SALTO junto a una valla fina: vault también parado (pasos de impulso)
+
 func _try_vault() -> bool:
 	var hv := horizontal_velocity()
 	var spd := hv.length()
 	var dir := hv / spd if spd > 0.3 else ObstacleSensor.flat(facing).normalized()
 	var gainer := gainer_q > 0.0
 	if spd < t.vault_min_speed:
-		if vault_pref == "" and not gainer:
+		if vault_pref == "" and not gainer and not force_vault:
 			return false
 		# Vault dibujado con el gesto andando o parado delante del obstáculo: un par de pasos de
 		# impulso y sale igual (antes no hacía nada sin carrera)
@@ -3251,7 +3267,7 @@ func _bar_swing(dt: float) -> bool:
 		else:
 			alpha += BAR_PUMP * t.bar_pump_mult * 0.35 * m
 	else:
-		alpha -= 0.6 * om                               # sin joystick se va calmando
+		alpha -= 0.25 * om                              # sin joystick se va calmando (poco a poco)
 	om += alpha * dt
 	var nphi := phi + om * dt
 	# Barra baja (≈2 m): no da para colgarse con el cuerpo estirado; encoge las piernas (rodillas
@@ -3482,13 +3498,14 @@ func _bar_release(piv: Vector3, fwd: Vector3, phi: float, om: float, flip_d: Vec
 
 ## Barandilla o valla fina delante (o al lado, hacia donde se empuja): SALTO sube encima de ella
 ## y queda de pie en equilibrio. Corriendo muy rápido sigue pasándola (y VAULT la pasa siempre).
-func _try_rail_hop() -> bool:
-	# Con el parkour automático, corriendo a tope SALTO pasa la valla (vault) y trotando o parado
-	# sube encima. Sin parkour automático SALTO siempre sube encima, también desde más lejos.
+func _try_rail_hop(air := false, only_find := false) -> bool:
+	# En el suelo (sin parkour automático): SALTO sube encima de la valla. Con el parkour
+	# automático SALTO junto a la valla la pasa (vault) y para subirse encima se salta y se vuelve a
+	# pulsar SALTO en el aire (o durante el vault): `air` busca la valla también por debajo de los pies.
 	# (Un salto normal que cae encima de una valla o barra también se queda en equilibrio.)
-	if Settings.parkour_auto and speed() > t.run_speed - 0.6:
-		return false
-	var reach := 1.8 if Settings.parkour_auto or speed() < 1.5 else 3.0
+	# only_find: solo comprueba si hay una valla fina delante (no salta).
+	var reach := 2.4 if air else (1.3 if only_find else 3.0)
+	var lo := -1.4 if air else 0.3                   # altura mínima de la valla respecto a los pies
 	var dirs: Array[Vector3] = []
 	var wd := wish_dir()
 	wd.y = 0.0
@@ -3498,7 +3515,7 @@ func _try_rail_hop() -> bool:
 	for dir in dirs:
 		# Barrido fino de alturas: un tubo de 5 cm cae entre las alturas del sensor de vaults
 		var hit := {}
-		var hy := 0.3
+		var hy := lo
 		while hy <= 1.45 and hit.is_empty():
 			var fr := global_position + Vector3.UP * hy
 			var hh := sensor.ray(fr, fr + dir * reach)
@@ -3510,11 +3527,11 @@ func _try_rail_hop() -> bool:
 		var into := -ObstacleSensor.flat(hit.normal).normalized()
 		var edge: Vector3 = hit.position
 		var probe := edge + into * 0.025
-		var tp := sensor.ray(Vector3(probe.x, global_position.y + 1.7, probe.z), Vector3(probe.x, global_position.y + 0.2, probe.z))
+		var tp := sensor.ray(Vector3(probe.x, global_position.y + 1.7, probe.z), Vector3(probe.x, global_position.y + lo - 0.1, probe.z))
 		if tp.is_empty() or (tp.normal as Vector3).y < 0.7:
 			continue
 		var top_y := float(tp.position.y)
-		if top_y - global_position.y < 0.3 or top_y - global_position.y > 1.45:
+		if top_y - global_position.y < lo or top_y - global_position.y > 1.45:
 			continue
 		# Fina: a 25 cm hacia dentro ya no hay superficie a esa altura
 		var bey := edge + into * 0.25
@@ -3541,17 +3558,91 @@ func _try_rail_hop() -> bool:
 			ext[0 if sg < 0 else 1] = (k - 0.2) * sg
 		if ext[1] - ext[0] < 0.6:
 			continue
+		if only_find:
+			return true
 		# El punto de llegada no puede quedar en un extremo
 		var s_here := (global_position - center).dot(axis)
 		var s_to := clampf(s_here, float(ext[0]) + 0.25, float(ext[1]) - 0.25)
 		var to := center + axis * s_to
 		var dy := top_y - global_position.y
 		var dist := ObstacleSensor.flat(to - global_position).length()
-		rail_hop = {"from": global_position, "to": to, "t": 0.0, "dur": clampf(0.38 + dist * 0.1 + dy * 0.12, 0.4, 0.7),
-			"arc": 0.25 + 0.75 * maxf(dy, 0.0), "rail": {"a": center, "axis": axis, "s0": ext[0], "s1": ext[1], "y": top_y}}
+		var dur := clampf(0.38 + dist * 0.1 + dy * 0.12, 0.4, 0.7)
+		if air:
+			dur = clampf(0.22 + dist * 0.1 + maxf(dy, 0.0) * 0.12, 0.25, 0.55)
+		rail_hop = {"from": global_position, "to": to, "t": 0.0, "dur": dur,
+			"arc": (0.15 if air else 0.25) + 0.75 * maxf(dy, 0.0), "rail": {"a": center, "axis": axis, "s0": ext[0], "s1": ext[1], "y": top_y}}
 		facing = into
 		_enter_air("precision")
 		return true
+	return false
+
+## SALTO de precisión a un apoyo pequeño (poste, pilar, bloque estrecho de hasta 1,5 m) que está
+## delante a 1-3,2 m, separado por un hueco y de -1,6 a +1 m de altura: salto guiado que cae en su
+## centro (como hace un traceur: mira el punto, salta y clava los pies). Corriendo a tope no se usa
+## (ahí manda el salto normal).
+func _try_precision_hop() -> bool:
+	if not is_on_floor() or speed() > t.run_speed - 0.6:
+		return false
+	var dirs: Array[Vector3] = []
+	var wd := wish_dir()
+	wd.y = 0.0
+	if intent.move.length() > 0.2 and wd.length() > 0.01:
+		dirs.append(wd.normalized())
+	dirs.append(ObstacleSensor.flat(facing).normalized())
+	var y0 := global_position.y
+	for dir in dirs:
+		var d := 1.0
+		while d <= 3.2:
+			var q := global_position + dir * d
+			var h := sensor.ray(Vector3(q.x, y0 + 1.6, q.z), Vector3(q.x, y0 - 1.7, q.z))
+			d += 0.15
+			if h.is_empty() or (h.normal as Vector3).y < 0.8:
+				continue
+			var top_y := float(h.position.y)
+			var dy := top_y - y0
+			if dy < -1.6 or dy > 1.0 or absf(dy) < 0.05 and d < 1.3:
+				continue
+			# Tiene que haber hueco entre medias (si no, es el mismo suelo o un escalón seguido)
+			var gap := false
+			var k := 0.35
+			while k < d - 0.3:
+				var m := global_position + dir * k
+				var hm := sensor.ray(Vector3(m.x, y0 + 0.2, m.z), Vector3(m.x, minf(y0, top_y) - 0.45, m.z))
+				if hm.is_empty():
+					gap = true
+					break
+				k += 0.15
+			if not gap:
+				continue                  # suelo seguido (o el mismo apoyo): se sigue buscando
+			# Medidas del apoyo: pequeño en las dos direcciones
+			var c: Vector3 = h.position
+			var side := Vector3.UP.cross(dir).normalized()
+			var ext := {}
+			for ax in [[dir, "f"], [-dir, "b"], [side, "r"], [-side, "l"]]:
+				var e := 0.0
+				while e < 0.9:
+					var pp: Vector3 = c + (ax[0] as Vector3) * (e + 0.05)
+					var hp := sensor.ray(Vector3(pp.x, top_y + 0.3, pp.z), Vector3(pp.x, top_y - 0.15, pp.z))
+					if hp.is_empty() or absf(float(hp.position.y) - top_y) > 0.08:
+						break
+					e += 0.05
+				ext[ax[1]] = e
+			var depth := float(ext.f) + float(ext.b)
+			var width := float(ext.r) + float(ext.l)
+			if depth > 1.5 or width > 1.5 or depth < 0.25 or width < 0.25:
+				continue
+			var to := c + dir * (float(ext.f) - float(ext.b)) * 0.5 + side * (float(ext.r) - float(ext.l)) * 0.5
+			to.y = top_y
+			# Sitio para el cuerpo encima
+			if not sensor.ray(to + Vector3.UP * 0.1, to + Vector3.UP * 1.7).is_empty():
+				break
+			var dist := ObstacleSensor.flat(to - global_position).length()
+			var dur := clampf(0.42 + dist * 0.07 + maxf(dy, 0.0) * 0.12, 0.45, 0.75)
+			rail_hop = {"from": global_position, "to": to, "t": 0.0, "dur": dur,
+				"arc": 0.35 + dist * 0.08 + maxf(dy, 0.0), "rail": {}}
+			facing = dir
+			_enter_air("precision")
+			return true
 	return false
 
 ## Apoyo fino (valla, barandilla, barra) cuya parte de arriba está en `p`: devuelve la barandilla
@@ -3675,9 +3766,14 @@ func _rail_hop_tick(dt: float) -> void:
 	if u >= 1.0:
 		rail = h.rail
 		rail_hop = {}
+		jump_buffer = 0.0                          # (pulsaciones de SALTO durante el salto: no saltar al llegar)
 		velocity = Vector3.ZERO
 		_set_state(State.GROUND)
-		_emit_move("Rail Precision", 1.0, {})
+		if rail.is_empty():
+			land_impact = 0.35                     # recepción de precisión: flexión suave
+			_emit_move("Precision Jump", 1.0, {"difficulty": 0.3})
+		else:
+			_emit_move("Rail Precision", 1.0, {})
 
 ## De pie sobre la barandilla: se anda a lo largo (joystick), SALTO salta desde ella y pasado un
 ## extremo se cae. Devuelve false para que el suelo normal procese el salto.
@@ -4359,6 +4455,9 @@ func vault_progress() -> float:
 
 func _state_vault(dt: float) -> void:
 	var s := vault_progress()
+	if jump_buffer > 0.0 and s < 0.5 and Settings.parkour_auto and _try_rail_hop(true):
+		jump_buffer = 0.0                          # SALTO otra vez al empezar el vault: arriba de la valla
+		return
 	if jump_buffer > 0.0 and s > 0.55:
 		vault.jump_queued = true
 		jump_buffer = 0.0
