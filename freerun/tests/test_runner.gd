@@ -5031,6 +5031,21 @@ func t_rail_and_bar_side() -> void:
 	await run(func(i, f): i.jump_pressed = f == 3 or f == 12; i.jump_held = (f >= 3 and f < 6) or (f >= 12 and f < 15), 90, func(): return not player.rail.is_empty() and player.state == PlayerController.State.GROUND)
 	var on_top: bool = player.state == PlayerController.State.GROUND and absf(player.global_position.y - 1.0) < 0.08 and not player.rail.is_empty()
 	check("Valla: parado, SALTO y otra vez SALTO sube encima y queda de pie (y=%.2f, %s)" % [player.global_position.y, str(moves)], on_top and "Rail Precision" in moves, str(player.state))
+	# Corriendo: SALTO cerca de la valla y otra vez SALTO enseguida (durante el paso) → arriba
+	await place(Vector3(-35, 0.1, 27.0), Vector3.FORWARD)
+	moves.clear()
+	var rr := {"t": -1}
+	await run(func(i, f):
+		i.move = Vector2(0, 1) if rr.t < 0 else Vector2.ZERO
+		i.jump_pressed = false
+		if rr.t < 0 and player.global_position.z < 23.4 and player.state == PlayerController.State.GROUND:
+			i.jump_pressed = true
+			rr.t = f
+		elif rr.t >= 0 and f == rr.t + 9:
+			i.jump_pressed = true
+		i.jump_held = i.jump_pressed, 150, func(): return not player.rail.is_empty() and player.state == PlayerController.State.GROUND)
+	check("Valla: corriendo, SALTO y otra vez SALTO sube encima y queda de pie (y=%.2f, %s)" % [player.global_position.y, str(moves)],
+		player.state == PlayerController.State.GROUND and absf(player.global_position.y - 1.0) < 0.08 and not player.rail.is_empty(), str(player.state))
 	Settings.parkour_auto = auto0
 	player.camera_yaw = 0.0
 	var x0 := player.global_position.x
