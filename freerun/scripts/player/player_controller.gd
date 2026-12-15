@@ -2260,8 +2260,9 @@ func _apply_giro(g: Dictionary) -> void:
 ## sentido, el atleta se agrupa y suma una vuelta (si hay altura la completa; si no, no llega). El
 ## tirabuzón se clava en el cuarto de vuelta más cercano mientras está agrupado. Antes, con un
 ## tirabuzón en curso, la pulsación se ignoraba y seguía estirado.
+const DOUBLE_SET_TIME := 0.13           # s abierto al subir antes de agruparse (la 1.ª vuelta pasa por lo más alto)
 const DOUBLE_TAKEOFF_WIN := 0.07        # s tras despegar en los que la 2.ª pulsación aún es "despegue de doble"
-const DOUBLE_TAKEOFF_BOOST := 1.6       # m/s de impulso extra como mucho (solo para el doble desde el suelo)
+const DOUBLE_TAKEOFF_BOOST := 1.0       # m/s de impulso extra como mucho (solo para el doble desde el suelo)
 
 func _air_flip_button(id: String, sec: int) -> bool:
 	var want_pitch := 1 if id in ["back", "double_back"] else (-1 if id == "front" else 0)
@@ -2286,14 +2287,14 @@ func _air_flip_button(id: String, sec: int) -> bool:
 		var left: float = (float(tricks.goal[ax]) + 1.0) * TAU - absf(float(tricks.total[ax]))
 		var need := left / TrickSystem.HUMAN_FLIP_MAX + 0.1
 		var ttg := time_to_ground()
-		if ttg <= need and air_kind in ["run", "stand"] and tricks.air_time < DOUBLE_TAKEOFF_WIN and velocity.y > 0.0 \
+		if ttg <= need + DOUBLE_SET_TIME and air_kind in ["run", "stand"] and tricks.air_time < DOUBLE_TAKEOFF_WIN and velocity.y > 0.0 \
 				and int(tricks.goal[ax]) == 1:
 			# Segunda pulsación justo al despegar = despegue de doble mortal: brazos y piernas
 			# empujan más (salto más alto, como un gimnasta que va a por el doble). Solo da para un
 			# doble desde el suelo; triples y cuádruples necesitan altura (trampolín, boya, muros)
 			var g := _air_gravity_base()
 			var h := global_position.y - sensor.ground_below(global_position)
-			var want_t := need + 0.14          # margen para abrirse y caer limpio
+			var want_t := need + 0.14 + DOUBLE_SET_TIME   # margen para salir abierto, agruparse y caer limpio
 			var vy_need := (g * want_t * want_t * 0.5 - maxf(h, 0.0)) / maxf(want_t, 0.1)
 			var vy_new := minf(maxf(velocity.y, vy_need), velocity.y + DOUBLE_TAKEOFF_BOOST)
 			if vy_new > velocity.y:

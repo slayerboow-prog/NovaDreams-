@@ -193,6 +193,7 @@ func _run_all() -> void:
 	await t_air_twist_control()
 	await t_hang_thin_wall()
 	await t_flip_rules()
+	await t_double_shape()
 	await t_hang_no_clip()
 	await t_mocap_backflip()
 	await t_mocap_cmu_flips()
@@ -5944,6 +5945,36 @@ func t_flip_rules() -> void:
 	check("Mortal hacia una valla: cae encima en equilibrio", fs.on, "y %.2f estado %d %s" % [player.global_position.y, player.state, str(moves)])
 	fence.queue_free()
 	await frames(2)
+	Settings.trick_controls = old
+
+## Rondada + doble mortal atrás: la 1.ª vuelta pasa cabeza abajo en lo más alto del salto y la
+## 2.ª bajando (antes giraba a tope desde el despegue y la 2.ª se veía más alta).
+func t_double_shape() -> void:
+	var old := Settings.trick_controls
+	Settings.trick_controls = 5
+	await place(Vector3(-35, 0.1, 40), Vector3.FORWARD)
+	player._start_skill("roundoff", 1)
+	moves.clear()
+	var st := {"n": 0, "apex": -9.0, "y1": -9.0, "y2": -9.0, "f1": -9.0, "f2": -9.0}
+	await run(func(i, f):
+		var air := player.state == PlayerController.State.AIR
+		if st.n == 0 and player.state == PlayerController.State.SKILL and player.skill.get("linked", false):
+			i.pattern = {"id": "back", "ok": true, "kind": "pattern", "side": 1}; st.n = 1
+		elif st.n == 1 and air:
+			i.pattern = {"id": "back", "ok": true, "kind": "pattern", "side": 1}; st.n = 2
+		if air:
+			var turns := absf(float(player.tricks.total.pitch)) / TAU
+			var y := player.global_position.y
+			var feet: float = maxf(game.rig.limb_end("fl").y, game.rig.limb_end("fr").y)
+			st.apex = maxf(st.apex, y)
+			if turns > 0.4 and turns < 0.6:
+				st.y1 = maxf(st.y1, y); st.f1 = maxf(st.f1, feet)
+			elif turns > 1.4 and turns < 1.6:
+				st.y2 = maxf(st.y2, y); st.f2 = maxf(st.f2, feet), 300,
+		func(): return st.n == 2 and player.state == PlayerController.State.GROUND and _f > 60)
+	check("Doble tras rondada: 1.ª vuelta en lo más alto (%.2f m de %.2f) y 2.ª bajando (%.2f m)" % [st.y1, st.apex, st.y2],
+		"Double Backflip" in moves and st.apex - st.y1 < 0.12 and st.y2 < st.y1 - 0.2, str(moves))
+	check("Doble tras rondada: la 2.ª vuelta no se ve más alta (pies %.2f m → %.2f m)" % [st.f1, st.f2], st.f2 <= st.f1 + 0.02, "")
 	Settings.trick_controls = old
 
 func t_hang_no_clip() -> void:
