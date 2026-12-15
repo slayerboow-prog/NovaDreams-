@@ -446,6 +446,13 @@ const TWIST_MODE_FLIP := 0.5           # zona TIRABUZÓN: el mortal gira a la mi
 func twist_input(x: float, dt: float, t: MoveTuning, held := false) -> void:
 	if _twist_locked():
 		x = 0.0
+	# El tirabuzón va dentro del mortal: al acabar el mortal (o a punto de tocar el suelo) se da
+	# por soltado GIRO y para en el medio tirabuzón siguiente; nunca gira de pie
+	if active and int(dir.get("pitch", 0)) != 0 and float(goal.get("pitch", 0)) > 0.0:
+		var fp := absf(float(total.pitch)) / (TAU * float(goal.pitch))
+		if fp > 0.97 or _time_left < 0.15:
+			x = 0.0
+			held = false
 	var u := clampf((absf(x) - TWIST_DEAD) / (1.0 - TWIST_DEAD), 0.0, 1.0)
 	twist_mode = layout_twist and absf(x) >= TWIST_MODE_AT
 	held = held or u > 0.0
@@ -613,7 +620,9 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 		# Sideflip: siempre en bola (rodillas al pecho) y girando rápido hasta casi la vertical.
 		# Abierto y lento parecía una hélice tumbada en el aire.
 		tuck_target = 1.0
-	if active and drive <= 0.5 and dir.twist != 0 and (dir.pitch != 0 or dir.roll != 0) and style != "side" and not all_settled():
+	if active and dir.twist != 0 and (dir.pitch != 0 or dir.roll != 0) and style != "side" and not all_settled():
+		# (aunque se mantenga el botón de mortal: en el tirabuzón nunca va en bola)
+		tucked = false
 		# Mortal con tirabuzón, como un gimnasta: con 1 tirabuzón va agrupado al 35 % con las piernas
 		# juntas; con más de 1 se estira al 90 % (postura base del tirabuzón), piernas juntas
 		var ntw := maxf(float(goal.twist) * twist_period, absf(total.twist)) / TAU

@@ -82,11 +82,12 @@ const MAGENTA := Color(1.0, 0.15, 0.75)
 const REF_H := 510.0
 
 func _k() -> float:
-	return clampf(size.y / REF_H, 0.7, 2.2)
+	return clampf(size.y / REF_H * 0.68, 0.55, 1.5)       # algo más pequeño que la maqueta: no tapa el juego
 
 func _ref(x: float, y: float) -> Vector2:
 	# Posición de la referencia: x relativa al ancho (1024), y y tamaños según la altura
-	return Vector2(x / 1024.0 * size.x, y * _k())
+	# (centrado en la pantalla; las distancias horizontales escalan como el resto)
+	return Vector2(size.x * 0.5 + (x - 500.0) * _k(), y * _k())
 
 func _draw() -> void:
 	if player == null:
@@ -239,7 +240,7 @@ func _combo_block() -> void:
 func _points_block() -> void:
 	var k := _k()
 	var pop := 1.0 + 0.1 * _combo_pop
-	var right := size.x - 92.0 * k
+	var right := size.x - 100.0                   # deja libre el botón de pausa
 	var pv := _thousands(combo.current_value())
 	var vfs := int(44 * k)
 	var vw := _fi.get_string_size(pv, HORIZONTAL_ALIGNMENT_LEFT, -1, vfs).x
