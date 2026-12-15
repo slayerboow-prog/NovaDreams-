@@ -1131,7 +1131,7 @@ func _edge_flip_assist(style: String, spd: float) -> void:
 const PRECISION_VY := 4.2               # salto de precisión: arco algo más bajo que un salto normal
 const JUMP_DIST := 3.0                  # precisión y longitud: "10 pasos" (pies de punta a talón)
 const PRECISION_FLAT := JUMP_DIST       # sin borde delante: distancia de un salto de precisión
-const FLIP_HS := 2.8                    # velocidad horizontal máxima al hacer un mortal (no sale volando hacia delante)
+const FLIP_HS := 3.8                    # velocidad horizontal máxima al hacer un mortal: conserva algo de la carrera (no se para) sin salir lanzado
 const PRECISION_MAX_HS := 6.0
 var jump_target := Vector3.INF          # borde donde caer (salto de precisión / longitud)
 var jump_hs := 0.0                      # velocidad horizontal del salto de precisión / longitud
