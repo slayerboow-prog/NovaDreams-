@@ -815,6 +815,13 @@ func _process(dt: float) -> void:
 	if skin_body:
 		skin_body.sync()
 	if human:
+		# Agarrarse a un borde o barra, subir y soltarse: el cuerpo pasa a otra pose muy distinta.
+		# Durante un instante ningún hueso gira de golpe (se reparte en unos fotogramas)
+		if st != _lim_state:
+			var S := PlayerController.State
+			if st in [S.HANG, S.CLIMB_UP] or _lim_state in [S.HANG, S.CLIMB_UP] or (_lim_state == S.AIR and st == S.GROUND):
+				human.limit_t = 0.3
+			_lim_state = st
 		var hang_grip := 1.0 if st == PlayerController.State.HANG else 0.0
 		human.sync(maxf(grab_w, hang_grip))      # colgado: puños cerrados alrededor de la barra/borde
 
@@ -1151,6 +1158,7 @@ func _hang_support(dt: float) -> void:
 			human.hand_goals[side] = [(targets["h" + side] as Vector3) - Vector3.UP * 0.03 + n * 0.06,
 				(-Vector3.UP * 0.75 + out * 0.55 + n * 0.35).normalized(), (-n - Vector3.UP * 0.35).normalized()]
 var _hang_off := Vector3.ZERO
+var _lim_state := -1
 
 ## Subida a un borde: las manos se quedan apoyadas encima del muro (empujan) mientras el cuerpo
 ## sube y se sueltan al ponerse de pie. Antes los brazos seguían solo la pose y se abrían al aire.
