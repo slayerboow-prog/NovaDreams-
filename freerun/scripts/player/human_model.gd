@@ -35,7 +35,18 @@ var wrists := {}          # muñecas del BodyRig: giro de la mano respecto al an
 ## malla no mide lo mismo que el del BodyRig ni sale del mismo sitio: sin este ajuste final la mano
 ## quedaba a ~20 cm de la barra (flotando delante) y el brazo se veía estirado de más.
 var hand_goals := {}
-var foot_dirs := {}         # lado -> hacia dónde apuntan los dedos del pie (mundo); solo este fotograma
+var foot_dirs := {}
+## Fluidez: ningún hueso de la malla gira más deprisa que esto entre dos fotogramas. Los cambios
+## de golpe (agarrarse a un borde, empezar a subir, soltarse) se reparten en unos pocos fotogramas
+## en vez de saltar; los movimientos normales (carrera, mortales, apoyos) van muy por debajo.
+const MAX_BONE_SPEED := deg_to_rad(900.0)
+const LIMIT_BONES := ["spine_01", "spine_02", "spine_03", "neck_01", "Head", "clavicle_l", "clavicle_r",
+	"upperarm_l", "upperarm_r", "lowerarm_l", "lowerarm_r", "hand_l", "hand_r",
+	"thigh_l", "thigh_r", "calf_l", "calf_r", "foot_l", "foot_r"]
+var _limit_prev := {}
+var _limit_ids := []
+var limit_enabled := true
+var limit_t := 0.0          # segundos que queda activo el límite (lo abre el BodyRig en los cambios bruscos)         # lado -> hacia dónde apuntan los dedos del pie (mundo); solo este fotograma
 var _links := []          # [articulación, hueso, base de corrección C]
 var _pelvis_off := Vector3.ZERO
 var _pelvis_bone := -1
@@ -401,12 +412,36 @@ func sync(grip := 0.0) -> void:
 		var ax := fv.cross(want)
 		if ax.length() > 0.001:
 			skeleton.set_bone_global_pose(fi, Transform3D(Basis(ax.normalized(), fv.angle_to(want)) * fp.basis, fp.origin))
+	_limit_speed()
 	# Proporciones cartoon: cabeza y manos algo mayores (el cuerpo no cambia)
 	for bn in CARTOON_SCALE:
 		var bi := skeleton.find_bone(bn)
 		if bi >= 0:
 			var gp := skeleton.get_bone_global_pose(bi)
 			skeleton.set_bone_global_pose(bi, Transform3D(gp.basis * Basis.from_scale(Vector3.ONE * float(CARTOON_SCALE[bn])), gp.origin))
+
+func _limit_speed() -> void:
+	if _limit_ids.is_empty():
+		for bn in LIMIT_BONES:
+			var bi := skeleton.find_bone(bn)
+			if bi >= 0:
+				_limit_ids.append(bi)
+	var dt := get_process_delta_time()
+	if not limit_enabled or dt <= 0.0 or dt > 0.1:
+		_limit_prev.clear()
+		return
+	var mx := MAX_BONE_SPEED * dt
+	var active := limit_t > 0.0
+	limit_t = maxf(limit_t - dt, 0.0)
+	for bi in _limit_ids:
+		var q := skeleton.get_bone_pose_rotation(bi)
+		if active and _limit_prev.has(bi):
+			var pq: Quaternion = _limit_prev[bi]
+			var ang := pq.angle_to(q)
+			if ang > mx:
+				q = pq.slerp(q, mx / ang)
+				skeleton.set_bone_pose_rotation(bi, q)
+		_limit_prev[bi] = q
 
 ## IK de dos huesos sobre la malla: brazo y antebrazo giran lo justo para que la muñeca llegue al
 ## punto de agarre (el codo dobla hacia su polo; la mano conserva su giro sobre el antebrazo).
