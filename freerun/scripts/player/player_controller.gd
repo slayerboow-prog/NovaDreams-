@@ -1263,14 +1263,15 @@ func _long_jump() -> void:
 	var spd := hv.length()
 	var dir := hv / spd if spd > 0.5 else ObstacleSensor.flat(facing).normalized()
 	var vy := t.jump_velocity * 0.92 + spd * t.jump_speed_bonus
-	# Distancia en llano fija ("10 pasos"); la velocidad horizontal sale de ella
-	var natural := JUMP_DIST
-	var hs := natural / (2.0 * vy / t.gravity)
+	# Salto de longitud real: arco bajo y rápido que conserva casi toda la carrera (no frena en
+	# el aire ni flota a cámara lenta). La distancia sale de la velocidad que llevas.
+	var hs := clampf(spd * 0.9, 3.5, 7.5)
+	var natural := hs * 2.0 * vy / t.gravity
 	jump_target = Vector3.INF
 	var edge := _buoy_target(dir, 1.0, 9.5)
 	var on_buoy := not edge.is_empty()
 	if not on_buoy:
-		edge = sensor.find_landing_edge(global_position, dir, natural * 0.5, natural * 1.25, 1.25, 3.5)
+		edge = sensor.find_landing_edge(global_position, dir, natural * 0.5, natural * 1.15, 1.25, 3.5)
 	if edge.has("blocked"):
 		_do_jump("run")                              # obstáculo muy cerca: salto normal (kong / vault)
 		return
@@ -1285,16 +1286,16 @@ func _long_jump() -> void:
 			vy = float(b[0])                         # boya delante: el salto va justo encima
 			hs = float(b[1])
 			jump_target = tp
-		elif float(b[1]) >= hs * 0.75 and float(b[1]) < hs * 1.25:
+		elif float(b[1]) >= hs * 0.65 and float(b[1]) < hs * 1.12:
 			vy = float(b[0])
 			hs = float(b[1])
 			jump_target = tp
-		elif float(b[1]) < hs * 0.75:
-			# Borde más cerca: frena algo y salta más alto (arco más largo) para caer justo en él
-			var hs2 := hs * 0.75
+		elif float(b[1]) < hs * 0.65:
+			# Borde más cerca: frena algo y salta un poco más alto para caer justo en él
+			var hs2 := hs * 0.65
 			var tt := dist / hs2
 			var vy2 := (dy + 0.5 * t.gravity * tt * tt) / tt
-			if vy2 <= vy * 1.4:
+			if vy2 <= vy * 1.25:
 				vy = vy2
 				hs = hs2
 				jump_target = tp
