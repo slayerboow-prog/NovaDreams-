@@ -542,7 +542,8 @@ func trick(name: String, swipes: Array, running: bool, hold: String) -> void:
 			# Tirabuzón: cuerpo largo para girar, con cadera y rodillas algo flexionadas (nunca rígido)
 			shape_ok = max_tuck > 0.3; shape_txt = "piernas algo flexionadas, nunca rígido %.2f" % max_tuck
 		_:
-			shape_ok = max_tuck > 1.9; shape_txt = "agrupado real (cadera %.2f rad)" % max_tuck
+			# Agrupado abierto de traceur: rodillas a un palmo y medio del pecho (cadera ~1,8 rad), no bola
+			shape_ok = max_tuck > 1.7; shape_txt = "agrupado real (cadera %.2f rad)" % max_tuck
 	check(tag + "forma corporal: " + shape_txt.split(" %")[0].split(" (")[0], shape_ok, shape_txt + " " + str(kinds.keys()))
 	check(tag + "aterriza limpio y orientado", q in ["perfect", "clean"], "%s error %.0f°" % [q, landed.get("error", -1.0)])
 	check(tag + "reconocido como " + name, name in moves, str(moves))
