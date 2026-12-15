@@ -620,7 +620,9 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 		# Sideflip: siempre en bola (rodillas al pecho) y girando rápido hasta casi la vertical.
 		# Abierto y lento parecía una hélice tumbada en el aire.
 		tuck_target = 1.0
-	if active and drive <= 0.5 and dir.twist != 0 and (dir.pitch != 0 or dir.roll != 0) and style != "side" and not all_settled():
+	if active and dir.twist != 0 and (dir.pitch != 0 or dir.roll != 0) and style != "side" and not all_settled():
+		# (aunque se mantenga el botón de mortal: en el tirabuzón nunca va en bola)
+		tucked = false
 		# Mortal con tirabuzón, como un gimnasta: con 1 tirabuzón va agrupado al 35 % con las piernas
 		# juntas; con más de 1 se estira al 90 % (postura base del tirabuzón), piernas juntas
 		var ntw := maxf(float(goal.twist) * twist_period, absf(total.twist)) / TAU
