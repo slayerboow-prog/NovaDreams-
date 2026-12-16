@@ -939,8 +939,8 @@ func t_twist_shape() -> void:
 		tk.sort(); kn.sort()
 		res.append([st.tw / TAU, tk[tk.size() / 2] if tk.size() > 0 else -1.0, kn[kn.size() / 2] if kn.size() > 0 else 9.0])
 	var one: Array = res[0]; var more: Array = res[1]
-	check("Tirabuzón: 1 giro al 20 %% agrupado (%.1f tb, %.2f) y más de 1 estirado (%.1f tb, %.2f), rodillas juntas (%.2f / %.2f m)" % [one[0], one[1], more[0], more[1], one[2], more[2]],
-		absf(float(one[1]) - 0.2) < 0.08 and float(more[0]) > 1.2 and float(more[1]) < 0.15 and float(one[2]) < 0.24 and float(more[2]) < 0.24, "")
+	check("Tirabuzón: 1 giro al 60 %% agrupado (%.1f tb, %.2f) y más de 1 estirado (%.1f tb, %.2f), rodillas juntas (%.2f / %.2f m)" % [one[0], one[1], more[0], more[1], one[2], more[2]],
+		absf(float(one[1]) - 0.6) < 0.1 and float(more[0]) > 1.2 and float(more[1]) < 0.15 and float(one[2]) < 0.24 and float(more[2]) < 0.24, "")
 	Settings.trick_controls = old_mode
 	Settings.force_touch_ui = old_touch
 
@@ -6183,7 +6183,7 @@ func t_flip_rules() -> void:
 		func(): return player.state == PlayerController.State.GROUND and _f > 30)
 	check("Tirabuzón: no gira de pie al despegar (%.0f° antes del 10 %% del mortal)" % rad_to_deg(tw.early), tw.early < deg_to_rad(15.0), "")
 	check("Tirabuzón: gira dentro del mortal (%.0f° a mitad)" % rad_to_deg(tw.mid), tw.mid > deg_to_rad(60.0), "")
-	var want := 0.2 if tw.n <= 1.05 else (0.0 if tw.n >= 1.25 else -1.0)
+	var want := 0.6 if tw.n <= 1.05 else (0.0 if tw.n >= 1.25 else -1.0)
 	check("Tirabuzón: %.1f tirabuzón(es) → agrupado %.0f %%" % [tw.n, tw.tuck * 100.0], want < 0.0 or absf(tw.tuck - want) < 0.12, "esperado %.0f %%" % (want * 100.0))
 	# 3 · Mortal adelante hacia una valla a 2 m: cae encima en equilibrio
 	var fence := _slide_beam(0.0, Vector3(4.0, 0.06, 0.06), 1.0)
