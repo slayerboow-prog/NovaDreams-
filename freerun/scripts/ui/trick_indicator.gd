@@ -302,27 +302,12 @@ func _energy(r: Rect2) -> void:
 			col = Color(1.0, 0.4, 0.2)
 		draw_rect(Rect2(Vector2(inner.position.x, y), Vector2(inner.size.x, sh)), col if i < lit else Color(0.12, 0.14, 0.2, 0.8))
 
-## Efectos sobre el atleta: aro cian que gira con el mortal, anillo en la cintura durante los
-## tirabuzones y destello en los pies al aterrizar.
+## Efectos sobre el atleta: destello en los pies al aterrizar.
 func _athlete_fx() -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
 		return
-	if _alpha > 0.01 and player.tricks.active:
-		var ctr := player.global_position + Vector3.UP * 0.9
-		if not cam.is_position_behind(ctr):
-			var c2 := cam.unproject_position(ctr)
-			var rr := (cam.unproject_position(ctr + cam.global_transform.basis.x * 1.15) - c2).length()
-			var tr := player.tricks
-			var twisting := absf(float(tr.total.twist)) > 0.05 or absf(float(tr.rate.twist)) > 0.1
-			if twisting:
-				_ellipse(c2 + Vector2(0, rr * 0.05), rr * 0.75, rr * 0.2, float(tr.total.twist), _alpha)
-			else:
-				var ang := -float(tr.total.get(tr.primary_axis(), 0.0))
-				for i in 3:
-					draw_arc(c2, rr, 0.0, TAU, 64, Color(CYAN, 0.12 * _alpha), (10.0 - i * 3.0), true)
-				draw_arc(c2, rr, 0.0, TAU, 64, Color(0.6, 0.95, 1.0, 0.55 * _alpha), 2.0, true)
-				draw_arc(c2, rr, ang - 1.2, ang + 0.2, 24, Color(0.8, 1.0, 1.0, 0.9 * _alpha), 4.0, true)
+	# (sin aro alrededor del atleta durante el mortal ni anillo en el tirabuzón: no gustaba)
 	if _land_t < 0.35:
 		var p := _land_pos
 		if not cam.is_position_behind(p):
@@ -333,19 +318,6 @@ func _athlete_fx() -> void:
 				var a := PI + float(i) / 9.0 * PI
 				var d := Vector2(cos(a), sin(a) * 0.45)
 				draw_line(c3 + d * rr2 * (0.3 + t * 0.5), c3 + d * rr2 * (0.6 + t * 0.9), Color(0.85, 0.97, 1.0, (1.0 - t) * 0.9), 3.0, true)
-
-func _ellipse(c: Vector2, rx: float, ry: float, phase: float, al: float) -> void:
-	var pts := PackedVector2Array()
-	for i in 49:
-		var a := float(i) / 48.0 * TAU
-		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
-	draw_polyline(pts, Color(CYAN, 0.25 * al), 9.0, true)
-	draw_polyline(pts, Color(0.7, 0.97, 1.0, 0.85 * al), 2.5, true)
-	var hp := PackedVector2Array()
-	for i in 13:
-		var a := phase + float(i) / 12.0 * 1.4
-		hp.append(c + Vector2(cos(a) * rx, sin(a) * ry))
-	draw_polyline(hp, Color(1, 1, 1, 0.95 * al), 4.0, true)
 
 static func _thousands(v: int) -> String:
 	var s := str(absi(v))
