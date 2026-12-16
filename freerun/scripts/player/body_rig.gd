@@ -2050,8 +2050,16 @@ func _long_jump_air(p: Dictionary, tr: TrickSystem) -> void:
 ## Variante visual de la acrobacia en curso (cada truco tiene su propia ejecución).
 func trick_kind(tr: TrickSystem) -> String:
 	var moving := tr.takeoff_speed > 4.0
-	var twisting: bool = tr.dir.get("twist", 0) != 0
-	match tr.style:
+	var after_tw: bool = tr.post_twist_flip and tr.dir.get("twist", 0) != 0 and tr.settled.get("twist", false)
+	var twisting: bool = tr.dir.get("twist", 0) != 0 and not after_tw
+	var sty := tr.style
+	if after_tw and sty in ["front", "back"] and int(round(absf(tr.total_twist) / PI)) % 2 == 1:
+		# Tras medio tirabuzón (o 1½) el cuerpo mira al revés: el mismo giro es el mortal contrario
+		# (front + 1½ tirabuzón y luego mortal = backflip): agrupado de backflip
+		sty = "back" if sty == "front" else "front"
+	if after_tw:
+		moving = false                         # en el aire: mortal agrupado, no webster/gainer de carrera
+	match sty:
 		"back":
 			if twisting:
 				return "twist"

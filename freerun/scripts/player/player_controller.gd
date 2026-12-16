@@ -955,6 +955,11 @@ func trick_push() -> float:
 		return 1.0                # botón: agrupado y girando hasta la 3.ª pulsación
 	if mad_stage == 3:
 		return -0.6               # botón: abierto, frena y prepara el aterrizaje
+	if gesture_sticks() and mad_stage == 0 and tricks.active and tricks.style in ["back", "front"] \
+			and not tricks.twist_shape() and (int(tricks.dir.get("pitch", 0)) != 0):
+		# Mortal de SALTO + gesto (sin botón de mortal): va agrupado igual que con el botón (antes
+		# quedaba abierto y el backflip no se encogía nunca)
+		return 1.0
 	if intent.stick_twist:
 		return p                  # rueda de SALTO mantenida = agrupado; el joystick derecho es el GIRO
 	var r := intent.rot
@@ -2224,6 +2229,10 @@ func _tick_flip_buttons(dt: float) -> void:
 				mad_stage = 2
 				tricks.request_flip(true)
 				mad_twisted = false
+				if tricks.dir.get("twist", 0) != 0:
+					# Mortal pedido durante/tras el tirabuzón: el tirabuzón termina en su medio giro y el
+					# mortal sale agrupado (el GIRO mantenido ya no lo vuelve a estirar hasta soltarlo)
+					twist_lock = true
 				# El joystick GIRO sigue mandando sobre el giro (pulsar un mortal no lo bloquea):
 				# agruparse frena el giro de forma natural, sin cortarlo
 
@@ -2362,6 +2371,7 @@ func _air_flip_button(id: String, sec: int) -> bool:
 			tricks.request_flip(true)
 	if tricks.dir.twist != 0:
 		twist_lock = true                     # el tirabuzón se clava; el joystick GIRO no manda hasta soltarlo
+		tricks.post_twist_flip = true         # y al clavarse, el resto del mortal va agrupado
 	mad_twisted = false
 	return true
 
