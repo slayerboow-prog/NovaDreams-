@@ -62,6 +62,7 @@ var linked := false                  # sale de un enlace (rondada, flic-flac, ho
 ## altura para otra vuelta completa.
 var keep_spinning := false
 var layout_twist := false
+var post_twist_flip := false         # mortal pedido después del tirabuzón (sale agrupado, sin forma de tirabuzón)
 var twist_mode := false               # GIRO inclinado a fondo: modo tirabuzón (mortal más lento, tirabuzón rápido)
 const GESTURE_TUCK_MULT := 1.08     # modo gestos: agrupado gira un 8 % más que la calibración
 const GESTURE_HOLD_RATE := 11.0     # modo gestos: ritmo de giro agrupado con el botón mantenido (rad/s)
@@ -143,6 +144,7 @@ func reset(kind := "run", speed := 0.0) -> void:
 	twist_queue.clear()
 	twist_extra_halves = 0
 	twist_combined = false
+	post_twist_flip = false
 
 func has_rotation() -> bool:
 	if not active:
@@ -580,7 +582,16 @@ func stop_at_current() -> void:
 		if g < goal[ax]:
 			goal[ax] = g
 
+## Forma de tirabuzón (piernas juntas, poco agrupado): mientras gira el tirabuzón. Un mortal pedido
+## después (doble + front con tirabuzón y medio + backflip) vuelve a ser un mortal agrupado.
+func twist_shape() -> bool:
+	if dir.twist == 0 or (dir.pitch == 0 and dir.roll == 0):
+		return false
+	return not (post_twist_flip and settled.twist)
+
 func request_flip(force := false) -> void:
+	if dir.twist != 0:
+		post_twist_flip = true
 	for ax in ["pitch", "roll"]:
 		if dir[ax] == 0:
 			continue
@@ -620,13 +631,13 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 		# Sideflip: siempre en bola (rodillas al pecho) y girando rápido hasta casi la vertical.
 		# Abierto y lento parecía una hélice tumbada en el aire.
 		tuck_target = 1.0
-	if active and dir.twist != 0 and (dir.pitch != 0 or dir.roll != 0) and style != "side" and not all_settled():
+	if active and twist_shape() and style != "side" and not all_settled():
 		# (aunque se mantenga el botón de mortal: en el tirabuzón nunca va en bola)
 		tucked = false
-		# Mortal con tirabuzón, como un gimnasta: con 1 tirabuzón va agrupado al 35 % con las piernas
-		# juntas; con más de 1 se estira al 90 % (postura base del tirabuzón), piernas juntas
+		# Mortal con tirabuzón, como un gimnasta: con 1 tirabuzón (piru) va 80 % estirado y 20 %
+		# agrupado con las piernas juntas; con más de 1 se estira del todo (90 %), piernas juntas
 		var ntw := maxf(float(goal.twist) * twist_period, absf(total.twist)) / TAU
-		tuck_target = lerpf(0.35, 0.0, clampf((ntw - 1.0) / 0.25, 0.0, 1.0))
+		tuck_target = lerpf(0.2, 0.0, clampf((ntw - 1.0) / 0.25, 0.0, 1.0))
 	# Modo gestos: el botón de mortal agrupa de golpe (~0,12 s), como un atleta que se encoge
 	var close_rate := 9.5 if layout_twist else 9.0
 	tuck_amount = move_toward(tuck_amount, tuck_target, dt * (close_rate if tuck_target > tuck_amount else 6.0))

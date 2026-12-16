@@ -2228,6 +2228,10 @@ func _tick_flip_buttons(dt: float) -> void:
 				mad_stage = 2
 				tricks.request_flip(true)
 				mad_twisted = false
+				if tricks.dir.get("twist", 0) != 0:
+					# Mortal pedido durante/tras el tirabuzón: el tirabuzón termina en su medio giro y el
+					# mortal sale agrupado (el GIRO mantenido ya no lo vuelve a estirar hasta soltarlo)
+					twist_lock = true
 				# El joystick GIRO sigue mandando sobre el giro (pulsar un mortal no lo bloquea):
 				# agruparse frena el giro de forma natural, sin cortarlo
 

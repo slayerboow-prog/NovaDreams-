@@ -906,7 +906,7 @@ func t_dual_stick() -> void:
 
 ## Soltar GIRO a mitad de tirabuzón: para en medios tirabuzones exactos (½, 1, 1½, 2...), nunca en
 ## ¾ o 1¼ (un toque corto sigue siendo el ¼ del Hyper, ver t_wheel_twist)
-## Tirabuzones: con 1 tirabuzón va agrupado al 35 % con las piernas juntas; con más de 1 se estira
+## Tirabuzones: con 1 tirabuzón (piru) va agrupado al 20 % con las piernas juntas; con más de 1 se estira
 ## (90 %) con las piernas juntas. Nada de rodillas abiertas como en el backflip.
 func t_twist_shape() -> void:
 	var old_mode := Settings.trick_controls
@@ -938,8 +938,8 @@ func t_twist_shape() -> void:
 		tk.sort(); kn.sort()
 		res.append([st.tw / TAU, tk[tk.size() / 2] if tk.size() > 0 else -1.0, kn[kn.size() / 2] if kn.size() > 0 else 9.0])
 	var one: Array = res[0]; var more: Array = res[1]
-	check("Tirabuzón: 1 giro al 35 %% agrupado (%.1f tb, %.2f) y más de 1 estirado (%.1f tb, %.2f), rodillas juntas (%.2f / %.2f m)" % [one[0], one[1], more[0], more[1], one[2], more[2]],
-		absf(float(one[1]) - 0.35) < 0.1 and float(more[0]) > 1.2 and float(more[1]) < 0.15 and float(one[2]) < 0.24 and float(more[2]) < 0.24, "")
+	check("Tirabuzón: 1 giro al 20 %% agrupado (%.1f tb, %.2f) y más de 1 estirado (%.1f tb, %.2f), rodillas juntas (%.2f / %.2f m)" % [one[0], one[1], more[0], more[1], one[2], more[2]],
+		absf(float(one[1]) - 0.2) < 0.08 and float(more[0]) > 1.2 and float(more[1]) < 0.15 and float(one[2]) < 0.24 and float(more[2]) < 0.24, "")
 	Settings.trick_controls = old_mode
 	Settings.force_touch_ui = old_touch
 
@@ -5296,6 +5296,42 @@ func t_flick_tuck_after_twist() -> void:
 		if not tw:
 			check("Backflip de SALTO + gesto tras un tirabuzón: se agrupa (%.0f %%)" % (st.tk * 100.0), st.tk > 0.8, str(moves))
 		await run(func(i, f): pass, 30)
+	# Front con tirabuzón y medio y, en el mismo vuelo, ATRÁS: el mortal que sigue va agrupado
+	# (rodillas al pecho, postura de backflip) aunque se siga manteniendo GIRO
+	var plat := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(4, 6, 4)
+	cs.shape = bx
+	plat.add_child(cs)
+	game.add_child(plat)
+	plat.global_position = Vector3(-60, 3.0, 44)
+	await frames(2)
+	await place(Vector3(-60, 6.1, 42.6), Vector3.FORWARD)
+	await run(func(i, f): pass, 20)
+	var rig: BodyRig = game.rig
+	var s2 := {"ph": 0, "air": 0, "tk": 0.0, "kinds": [], "pf": -1}
+	await run(func(i, f):
+		i.move = Vector2(0, 1) if f < 25 else Vector2.ZERO
+		i.jump_pressed = f == 20
+		i.jump_held = f >= 20 and f < 28
+		if f == 22: i.flip_press = 2
+		if player.state == PlayerController.State.AIR:
+			s2.air += 1
+			var tw := absf(float(player.tricks.total.twist))
+			if player.tricks.air_time > 0.12 and tw < TAU * 1.5 - 0.5 and s2.ph == 0:
+				i.twist = 1.0; i.twist_held = true
+			if s2.ph == 0 and tw > TAU * 1.3:
+				i.flip_press = -2; s2.ph = 1; s2.pf = f
+			if s2.ph == 1 and f > s2.pf + 8:
+				s2.tk = maxf(s2.tk, player.tricks.tuck_amount)
+				var k := rig.trick_kind(player.tricks)
+				if not (k in s2.kinds): s2.kinds.append(k), 300,
+		func(): return s2.air > 5 and player.state != PlayerController.State.AIR)
+	check("Front con tirabuzón y medio + ATRÁS en el aire: el backflip va agrupado (%.0f %%, %s)" % [s2.tk * 100.0, str(s2.kinds)],
+		s2.ph == 1 and s2.tk > 0.8 and "back" in s2.kinds, "")
+	plat.queue_free()
+	await frames(2)
 	Settings.trick_controls = old
 
 ## Postes de madera (0,6 × 0,6 m) separados 1,6 m y 0,6 m más altos: desde uno, SALTO hacia el
