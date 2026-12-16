@@ -779,6 +779,10 @@ func gesture_sticks() -> bool:
 func _apply_jump_flick(d: Vector2, allow_twist := true) -> void:
 	if gesture_sticks():
 		tricks.apply_salto(d)
+		# SALTO deslizado hacia un mortal: sale agrupado y girando, igual que con el botón de mortal
+		# (antes quedaba abierto: el backflip de SALTO + gesto no se encogía nunca)
+		if mad_stage < 2 and tricks.active and (int(tricks.dir.get("pitch", 0)) != 0 or int(tricks.dir.get("roll", 0)) != 0):
+			mad_stage = 2
 	else:
 		tricks.apply_flick(d, allow_twist)
 

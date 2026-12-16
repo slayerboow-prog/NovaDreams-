@@ -168,6 +168,7 @@ func _run_all() -> void:
 	await t_rail_precision_land()
 	await t_rail_and_bar_side()
 	await t_rail_more()
+	await t_flick_tuck_after_twist()
 	await t_post_precision()
 	await t_progression()
 	await t_rpg()
@@ -5271,6 +5272,31 @@ func t_rail_more() -> void:
 	for b in made:
 		b.queue_free()
 	await get_tree().physics_frame
+
+## Modo gestos: un mortal con tirabuzón y después un backflip de SALTO + gesto atrás: el backflip
+## sale agrupado (rodillas al pecho), no abierto.
+func t_flick_tuck_after_twist() -> void:
+	var old := Settings.trick_controls
+	Settings.trick_controls = 5
+	await place(Vector3(-35, 0.1, 40), Vector3.FORWARD)
+	await run(func(i, f): pass, 20)
+	for k in 2:
+		var tw := k == 0
+		var st := {"tk": 0.0, "air": 0}
+		await run(func(i, f):
+			i.jump_pressed = f == 2
+			i.jump_held = f >= 2 and f < 10
+			if f == 2: i.flick = TouchControls.sector_dir(-2)
+			if player.state == PlayerController.State.AIR:
+				st.air += 1
+				if tw and absf(float(player.tricks.total.twist)) < TAU - 0.4 and player.tricks.air_time > 0.1:
+					i.twist = 1.0; i.twist_held = true
+				st.tk = maxf(st.tk, player.tricks.tuck_amount), 200,
+			func(): return st.air > 5 and player.state == PlayerController.State.GROUND)
+		if not tw:
+			check("Backflip de SALTO + gesto tras un tirabuzón: se agrupa (%.0f %%)" % (st.tk * 100.0), st.tk > 0.8, str(moves))
+		await run(func(i, f): pass, 30)
+	Settings.trick_controls = old
 
 ## Postes de madera (0,6 × 0,6 m) separados 1,6 m y 0,6 m más altos: desde uno, SALTO hacia el
 ## siguiente cae de pie en su centro con un salto de precisión (sin agarrarse al borde ni trepar).
