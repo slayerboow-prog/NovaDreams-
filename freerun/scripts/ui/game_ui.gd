@@ -426,41 +426,22 @@ func _centered_panel() -> Array:
 	return [root, box]
 
 func _build_main_menu() -> void:
-	var mm := MainMenuArena.new()
+	var mm := KitMenu.new()
 	mm.name = "MainMenu"
 	add_child(mm)
 	mm.setup(self)
+	mm.shop_requested.connect(func(): popup("Tienda: próximamente", KitUI.YEL))
+	mm.achievements_requested.connect(func(): popup("Logros: próximamente", KitUI.YEL))
 	main_menu = mm
 	menu_back_btn = mm.back_btn
 
 func _build_pause() -> void:
-	var r := _centered_panel()
-	pause_menu = r[0]
-	var box: VBoxContainer = r[1]
-	box.add_child(_label("PAUSA", 44, ACCENT, HORIZONTAL_ALIGNMENT_CENTER))
-	box.add_child(_button("Volver al juego", func(): resume_requested.emit()))
-	box.add_child(_button("Reaparecer", func(): respawn_requested.emit()))
-	box.add_child(_button("Reiniciar", func(): restart_requested.emit()))
-	box.add_child(_button("Mapa", func(): open_map()))
-	box.add_child(_button("Atleta (nivel y atributos)", func(): open_athlete()))
-	box.add_child(_button("Movimientos", func(): open_library()))
-	box.add_child(_button("Tutorial de controles", func(): start_tutorial()))
-	box.add_child(_button("Práctica de gestos", func():
-		resume_requested.emit()
-		Settings.trick_controls = 5
-		touch.toggle_training(true)))
-	box.add_child(_button("Ver repetición", func():
-		resume_requested.emit()
-		_on_quick_action("replay")))
-	box.add_child(_button("Ajustes", func(): open_settings()))
-	box.add_child(_button("Menú principal", func(): menu_requested.emit()))
-	# Versión y calidad (para comprobar en el móvil que ha llegado la última)
-	box.add_child(_label("Versión %s · calidad %s" % [VERSION, ["Baja", "Media", "Alta"][clampi(Settings.graphics_preset, 0, 2)]], 16, Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_CENTER))
-	var lr := str(SaveData.records.get("last_reload", ""))
-	if lr != "":
-		var ll := _label("Última recarga: " + lr.trim_prefix("La página se recargó sola: "), 13, Color(1, 0.75, 0.4, 0.8), HORIZONTAL_ALIGNMENT_CENTER)
-		ll.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		box.add_child(ll)
+	var kp := KitPause.new()
+	kp.name = "PauseMenu"
+	kp.theme = theme_res
+	add_child(kp)
+	kp.setup(self)
+	pause_menu = kp
 	pause_menu.visible = false
 
 ## Biblioteca de movimientos: solo en el menú, nunca ocupa la pantalla de juego.
@@ -690,97 +671,13 @@ func _check(box: VBoxContainer, text: String, key: String) -> void:
 
 ## Ajustes en horizontal: dos columnas que caben en la pantalla del móvil (con desplazamiento si
 ## hace falta) y el botón de volver siempre visible arriba.
-var _settings_scroll: ScrollContainer
 func _build_settings() -> void:
-	var r := _centered_panel()
-	settings_panel = r[0]
-	var box: VBoxContainer = r[1]
-	var head := HBoxContainer.new()
-	var title := _label("AJUSTES", 34, ACCENT)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(title)
-	head.add_child(_button("Guardar y volver", func():
-		Settings.save_settings()
-		settings_panel.visible = false))
-	box.add_child(head)
-	_settings_scroll = ScrollContainer.new()
-	_settings_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_settings_scroll.custom_minimum_size = Vector2(1160, 460)
-	box.add_child(_settings_scroll)
-	var cols := HBoxContainer.new()
-	cols.add_theme_constant_override("separation", 34)
-	_settings_scroll.add_child(cols)
-	var left := VBoxContainer.new()
-	left.add_theme_constant_override("separation", 8)
-	var right := VBoxContainer.new()
-	right.add_theme_constant_override("separation", 8)
-	cols.add_child(left)
-	cols.add_child(right)
-	# Columna izquierda: juego y cámara
-	_option(left, "Ayuda de rotación", "rotation_assist", ["Pro (sin ayudas)", "Media", "Alta"])
-	_option(left, "Controles de trucos", "trick_controls", ["Doble joystick (rueda)", "Solo gestos", "Solo cruceta", "Gestos + cruceta", "Botonera de botones", "Gestos: SALTO + GIRO (por defecto)"])
-	_option(left, "Gráficos", "graphics_preset", ["Bajo", "Medio", "Alto"])
-	# Backflip de captura real: versión desbloqueable (con N backflips hechos)
-	var brow := HBoxContainer.new()
-	var bl := _label("Estilo de backflip", 18)
-	bl.custom_minimum_size.x = SET_LABEL_W
-	brow.add_child(bl)
-	var bob := OptionButton.new()
-	bob.add_item("Clásico")
-	bob.add_item("Captura real" if Settings.backflip_real_unlocked() else "Captura real (bloqueado)")
-	bob.selected = Settings.backflip_style
-	bob.custom_minimum_size = Vector2(SET_CTRL_W, 44)
-	bob.clip_text = true
-	bob.item_selected.connect(func(i):
-		if i == 1 and not Settings.backflip_real_unlocked():
-			bob.selected = 0
-			popup("Te faltan %d backflips para desbloquearlo" % (Settings.BACKFLIP_REAL_UNLOCK - Settings.backflips_done()), Color(1, 0.7, 0.4))
-			return
-		Settings.backflip_style = i)
-	brow.add_child(bob)
-	left.add_child(brow)
-	_option(left, "Estilo de mortales", "flip_anim_style", ["Clásico (agrupado)", "Capturado (Mixamo, más abierto)", "Variado (al azar)"])
-	_option(left, "Cámara", "camera_mode", ["Híbrida (sigue y respeta lo que muevas)", "Manual", "Automática", "Pro (detrás de la carrera, como en los juegos profesionales)"])
-	_slider(left, "Distancia cámara", "camera_distance", 0.75, 1.4, 0.05)
-	_slider(left, "Altura cámara", "camera_height", 0.7, 1.5, 0.05)
-	_slider(left, "Sensibilidad cámara", "camera_sensitivity", 0.3, 2.5, 0.05)
-	_slider(left, "Cámara cinematográfica: intensidad", "camera_fx", 0.0, 1.5, 0.05)
-	_slider(left, "Cámara: rapidez de reacción", "camera_response", 0.4, 2.0, 0.05)
-	_slider(left, "Campo de visión (FOV)", "camera_fov", 0.85, 1.2, 0.01)
-	_check(left, "Desenfoque de velocidad", "motion_blur")
-	_slider(left, "Cantidad de desenfoque", "motion_blur_amount", 0.0, 1.5, 0.05)
-	# Giro aéreo (joystick morado GIRO)
-	_slider(left, "Giro: sensibilidad", "twist_sensitivity", 0.5, 2.0, 0.05)
-	_slider(left, "Giro: velocidad máxima", "twist_max_speed", 8.0, 22.0, 0.5)
-	_slider(left, "Giro: aceleración", "twist_accel", 40.0, 240.0, 5.0)
-	_slider(left, "Giro: frenada al soltar", "twist_decel", 20.0, 160.0, 2.0)
-	_slider(left, "Giro: asistencia", "twist_assist", 0.0, 1.0, 0.05)
-	# Columna derecha: controles y pantalla
-	_slider(right, "Sensibilidad joystick/gestos", "gesture_sensitivity", 0.4, 2.0, 0.05)
-	_slider(right, "Tamaño controles", "control_scale", 0.7, 1.4, 0.05)
-	# Editor de controles: mover cada botón y elegir qué movimiento lleva
-	var eb := _button("EDITAR CONTROLES (mover botones y cambiar movimientos)", func():
-		settings_panel.visible = false
-		if game:
-			game.set_paused(false)
-			show_pause(false)
-		touch.visible = true
-		touch.start_edit(), 300.0)
-	right.add_child(eb)
-	_slider(right, "Opacidad controles", "control_opacity", 0.2, 1.0, 0.05)
-	_check(right, "Parkour automático con SALTO (según el obstáculo)", "parkour_auto")
-	_check(right, "GIRO dentro de SALTO (en el aire SALTO hace de GIRO)", "giro_in_salto")
-	_check(right, "Modo zurdo (joystick a la derecha)", "left_handed")
-	_check(right, "Invertir eje Y de cámara", "invert_camera_y")
-	_check(right, "Encuadre libre de controles (atleta arriba a la izquierda)", "camera_framing")
-	_check(right, "Forzar controles táctiles", "force_touch_ui")
-	_check(right, "Mostrar FPS", "show_fps")
-	_check(right, "Modo supervivencia (daño por caídas, vida y game over)", "rpg_survival")
-	_check(right, "Bloquear trucos avanzados hasta desbloquearlos (habilidades)", "rpg_skill_locks")
-	_check(right, "Cámara lenta al empezar un mortal", "slow_motion")
-	_check(right, "Tiempo más lento al girar tirabuzones", "twist_slowmo")
-	_check(right, "Cámara de despegue en los mortales", "takeoff_cam")
-	settings_panel.visible = false
+	var ks := KitSettings.new()
+	ks.name = "Settings"
+	ks.theme = theme_res
+	add_child(ks)
+	ks.setup(self)
+	settings_panel = ks
 
 ## ATLETA (RPG): ventana de atributos/habilidades/récords que se abre durante la partida
 func _build_athlete() -> void:
@@ -793,12 +690,7 @@ func open_athlete(tab := "") -> void:
 	(athlete_panel as AttributesWindow).open(tab)
 
 func open_settings() -> void:
-	settings_panel.visible = true
-	# El alto del área de ajustes se ajusta a la pantalla (el botón de volver siempre se ve)
-	if _settings_scroll:
-		var vh: float = get_viewport().get_visible_rect().size.y
-		_settings_scroll.custom_minimum_size.y = clampf(vh - 170.0, 220.0, 520.0)
-	move_child(settings_panel, get_child_count() - 1)
+	(settings_panel as KitSettings).open()
 
 func show_main_menu(v: bool) -> void:
 	main_menu.visible = v
@@ -891,6 +783,7 @@ func show_pause(v: bool) -> void:
 	pause_menu.visible = v
 
 func _apply_settings() -> void:
+	Settings.apply_audio()
 	if hud.visible:
 		touch.visible = _touch_wanted()
 	if game and game.has_method("apply_graphics"):

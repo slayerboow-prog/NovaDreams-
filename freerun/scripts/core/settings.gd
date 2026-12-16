@@ -51,6 +51,8 @@ var flip_anim_style := 0
 var parkour_auto := true
 const BACKFLIP_REAL_UNLOCK := 20         # backflips hechos para desbloquear el de captura real
 var show_fps := false
+var master_volume := 0.8          # volumen general (bus Master)
+var vibration := true             # vibración del móvil al caer o recibir daño
 ## Cámara lenta de 1,5 s al empezar cada mortal (efecto épico). Apagada por defecto: a
 ## velocidad real el mortal se ve como el de un atleta (en cámara lenta parece que flota)
 var slow_motion := false
@@ -68,6 +70,7 @@ var twist_assist := 0.5           # 0..1: ayuda a terminar en un cuarto de vuelt
 
 func _ready() -> void:
 	load_settings()
+	apply_audio()
 	if not gfx_auto_mobile:
 		# En el móvil (app o navegador) la calidad Media va lenta: se empieza en Baja
 		# (sin sombras, sin brillo ni niebla, menos peatones). Se puede subir en Ajustes.
@@ -105,6 +108,15 @@ func load_settings() -> void:
 		camera_mode = 3               # cámara PRO por defecto
 		controls_version = 5
 
+func apply_audio() -> void:
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(master_volume, 0.0001)))
+	AudioServer.set_bus_mute(0, master_volume <= 0.001)
+
+## Vibración corta (solo móvil y si está activada en Ajustes)
+func vibrate(ms := 40) -> void:
+	if vibration and is_mobile():
+		Input.vibrate_handheld(ms)
+
 func save_settings() -> void:
 	var cfg := ConfigFile.new()
 	for key in _keys():
@@ -115,7 +127,7 @@ func save_settings() -> void:
 func _keys() -> Array:
 	return ["ui_layout", "ui_flip", "ui_bar", "giro_in_salto", "camera_sensitivity", "gesture_sensitivity", "control_scale", "camera_distance", "camera_height", "camera_mode", "control_opacity",
 		"left_handed", "force_touch_ui", "invert_camera_y", "camera_framing", "camera_fx", "camera_response", "camera_fov", "motion_blur", "motion_blur_amount", "trick_controls", "controls_version", "rotation_assist", "graphics_preset", "gfx_auto_mobile", "show_fps", "backflip_style", "flip_anim_style", "parkour_auto", "slow_motion", "twist_slowmo", "takeoff_cam",
-		"twist_sensitivity", "twist_max_speed", "twist_accel", "twist_decel", "twist_assist", "rpg_survival", "rpg_skill_locks"]
+		"twist_sensitivity", "twist_max_speed", "twist_accel", "twist_decel", "twist_assist", "rpg_survival", "rpg_skill_locks", "master_volume", "vibration"]
 
 func backflips_done() -> int:
 	return int(SaveData.stats.get("move_Backflip", 0)) + int(SaveData.stats.get("move_Gainer", 0))
