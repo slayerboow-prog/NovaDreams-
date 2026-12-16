@@ -109,6 +109,7 @@ func _run_all() -> void:
 	await t_speed_vault()
 	await t_kong_vault()
 	await t_kong_hands()
+	await t_no_magic_after_vault()
 	await t_wall_run()
 	await t_ledge_climb()
 	await t_drop_hard_vs_roll()
@@ -461,6 +462,41 @@ func t_speed_vault() -> void:
 ## Kong: cada mano en su lado (la izquierda nunca pasa a la derecha) y, en el apoyo, los dedos
 ## miran hacia delante, no hacia la otra mano. Se hace tras un Speed Vault para que una muñeca
 ## doblada de un apoyo anterior no se arrastre al kong.
+## Sin «salto mágico»: pulsar SALTO otra vez mientras se pasa una caja no lanza al atleta por los
+## aires al soltarla (antes salía un salto completo a casi 8 m/s y parecía que volaba).
+func t_no_magic_after_vault() -> void:
+	var old := Settings.parkour_auto
+	Settings.parkour_auto = true
+	var b := StaticBody3D.new()
+	var col := CollisionShape3D.new()
+	var bs := BoxShape3D.new(); bs.size = Vector3(0.9, 0.9, 0.9)
+	col.shape = bs
+	b.add_child(col)
+	b.position = Vector3(-35, 0.45, 22)
+	game.add_child(b)
+	await place(Vector3(-35, 0.1, 30), Vector3.FORWARD)
+	var st := {"p": 0, "t": 0.0, "vault": false, "maxy_after": 0.0, "out": false}
+	await run(func(i, f):
+		i.move = Vector2(0, 1.0); i.sprint = true
+		var press := false
+		if st.p == 0 and player.global_position.z <= 23.9:
+			press = true; st.p = 1
+		elif st.p == 1:
+			st.t += 1.0 / 60.0
+			if st.t > 0.45:
+				press = true; st.p = 2
+		i.jump_pressed = press
+		if player.state == PlayerController.State.VAULT:
+			st.vault = true
+		elif st.vault:
+			st.out = true
+			st.maxy_after = maxf(st.maxy_after, player.global_position.y), 200,
+		func(): return st.out and player.state == PlayerController.State.GROUND)
+	b.queue_free()
+	Settings.parkour_auto = old
+	check("Vault: pasa la caja", st.vault and player.global_position.z < 21.0, "z %.2f" % player.global_position.z)
+	check("Vault: SALTO en el apoyo no hace volar al salir", st.maxy_after < 0.7, "altura tras la caja %.2f m" % st.maxy_after)
+
 func t_kong_hands() -> void:
 	await _run_at_obstacle(Vector3(0, 0.1, 2), 0.8, false, -4.85)
 	var st := {"pressed": false, "gap": 9.0, "fwd": 9.0, "n": 0}
