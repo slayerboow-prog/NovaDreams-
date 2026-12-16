@@ -665,7 +665,7 @@ func _state_ground(dt: float) -> void:
 			jump_buffer = 0.0
 			# (el giro en farola agarrando el poste se quitó: saltaba solo al pasar junto a postes)
 			flip_over_q = _flip_requested()
-			if not flip_over_q and Settings.parkour_auto and spd > 3.0 and _try_rail_hop(false, true):
+			if not flip_over_q and Settings.parkour_auto and spd > 3.0 and _try_rail_hop(true):
 				# Corriendo y SALTO ya pegado a una valla fina: la pasa con parkour
 				force_vault = true
 				var ok := _try_vault()
@@ -3633,83 +3633,86 @@ func _bar_release(piv: Vector3, fwd: Vector3, phi: float, om: float, flip_d: Vec
 
 ## Barandilla o valla fina delante (o al lado, hacia donde se empuja): SALTO sube encima de ella
 ## y queda de pie en equilibrio. Corriendo muy rápido sigue pasándola (y VAULT la pasa siempre).
-func _try_rail_hop(air := false, only_find := false) -> bool:
-	# En el suelo (sin parkour automático): SALTO sube encima de la valla. Con el parkour
-	# automático SALTO junto a la valla la pasa (vault) y para subirse encima se salta y se vuelve a
-	# pulsar SALTO en el aire (o durante el vault): `air` busca la valla también por debajo de los pies.
-	# (Un salto normal que cae encima de una valla o barra también se queda en equilibrio.)
-	# only_find: solo comprueba si hay una valla fina delante (no salta).
-	var reach := 2.4 if air else (1.3 if only_find else 3.0)
-	var lo := -1.4 if air else 0.3                   # altura mínima de la valla respecto a los pies
+func _try_rail_hop(only_find := false) -> bool:
+	# SALTO hacia una valla fina: salto guiado que cae de pie encima de ella. Parado desde 0,2-3 m;
+	# corriendo llega más lejos (hasta ~4,6 m a tope), como una precisión a la valla.
+	# only_find: solo comprueba si hay una valla fina pegada delante (no salta).
+	var spd := horizontal_velocity().length()
+	var reach := 1.3 if only_find else lerpf(3.0, 4.6, clampf((spd - 2.0) / 4.5, 0.0, 1.0))
 	var dirs: Array[Vector3] = []
 	var wd := wish_dir()
 	wd.y = 0.0
 	if intent.move.length() > 0.2 and wd.length() > 0.01:
 		dirs.append(wd.normalized())
-	dirs.append(ObstacleSensor.flat(facing).normalized())
+	var ff := ObstacleSensor.flat(facing).normalized()
+	if dirs.is_empty() or dirs[0].dot(ff) < 0.95:
+		dirs.append(ff)
 	for dir in dirs:
-		# Barrido fino de alturas: un tubo de 5 cm cae entre las alturas del sensor de vaults
-		var hit := {}
-		var hy := lo
-		while hy <= 1.45 and hit.is_empty():
-			var fr := global_position + Vector3.UP * hy
-			var hh := sensor.ray(fr, fr + dir * reach)
-			if not hh.is_empty() and absf((hh.normal as Vector3).y) < 0.35:
-				hit = hh
-			hy += 0.05
-		if hit.is_empty():
-			continue
-		var into := -ObstacleSensor.flat(hit.normal).normalized()
-		var edge: Vector3 = hit.position
-		var probe := edge + into * 0.025
-		var tp := sensor.ray(Vector3(probe.x, global_position.y + 1.7, probe.z), Vector3(probe.x, global_position.y + lo - 0.1, probe.z))
-		if tp.is_empty() or (tp.normal as Vector3).y < 0.7:
-			continue
-		var top_y := float(tp.position.y)
-		if top_y - global_position.y < lo or top_y - global_position.y > 1.45:
-			continue
-		# Fina: a 25 cm hacia dentro ya no hay superficie a esa altura
-		var bey := edge + into * 0.25
-		if not sensor.ray(Vector3(bey.x, top_y + 0.3, bey.z), Vector3(bey.x, top_y - 0.25, bey.z)).is_empty():
-			continue
-		# Sitio para el cuerpo encima
-		if not sensor.ray(Vector3(probe.x, top_y + 0.1, probe.z), Vector3(probe.x, top_y + 1.8, probe.z)).is_empty():
-			continue
-		var center := edge + into * 0.03
-		var back := sensor.ray(edge + into * 0.3, edge + into * 0.002)
-		if not back.is_empty():
-			center = (edge + (back.position as Vector3)) * 0.5
-		center.y = top_y
-		var axis := Vector3.UP.cross(into).normalized()
-		var ext := [0.0, 0.0]
-		for sg in [1, -1]:
-			var k := 0.2
-			while k <= 12.0:
-				var q: Vector3 = center + axis * (k * sg)
-				var h := sensor.ray(q + Vector3.UP * 0.3, q - Vector3.UP * 0.12)
-				if h.is_empty() or absf(float(h.position.y) - top_y) > 0.06:
-					break
-				k += 0.2
-			ext[0 if sg < 0 else 1] = (k - 0.2) * sg
-		if ext[1] - ext[0] < 0.6:
+		var f := _find_rail(global_position, dir, 0.15, reach, 0.3, 1.45)
+		if f.is_empty():
 			continue
 		if only_find:
 			return true
-		# El punto de llegada no puede quedar en un extremo
-		var s_here := (global_position - center).dot(axis)
-		var s_to := clampf(s_here, float(ext[0]) + 0.25, float(ext[1]) - 0.25)
-		var to := center + axis * s_to
-		var dy := top_y - global_position.y
-		var dist := ObstacleSensor.flat(to - global_position).length()
-		var dur := clampf(0.38 + dist * 0.1 + dy * 0.12, 0.4, 0.7)
-		if air:
-			dur = clampf(0.22 + dist * 0.1 + maxf(dy, 0.0) * 0.12, 0.25, 0.55)
-		rail_hop = {"from": global_position, "to": to, "t": 0.0, "dur": dur,
-			"arc": (0.15 if air else 0.25) + 0.75 * maxf(dy, 0.0), "rail": {"a": center, "axis": axis, "s0": ext[0], "s1": ext[1], "y": top_y}}
-		facing = into
-		_enter_air("precision")
+		_start_rail_hop(f, 0.25)
 		return true
 	return false
+
+## Valla fina en la dirección `dir` desde `from` (los pies), a d0-d1 m y con la parte de arriba de
+## dy_lo a dy_hi sobre los pies. Barrido de rayos verticales cada 4 cm (una valla de 6 cm no se
+## escapa) que sirve con vallas giradas en cualquier ángulo. `skip`: valla en la que ya se está.
+## Devuelve {"to": punto de llegada encima, "r": la valla} o {}.
+func _find_rail(from: Vector3, dir: Vector3, d0: float, d1: float, dy_lo: float, dy_hi: float, skip := {}) -> Dictionary:
+	var y0 := from.y
+	var d := d0
+	while d <= d1:
+		var q := from + dir * d
+		d += 0.04
+		var h := sensor.ray(Vector3(q.x, y0 + dy_hi + 0.3, q.z), Vector3(q.x, y0 + dy_lo - 0.1, q.z))
+		if h.is_empty() or (h.normal as Vector3).y < 0.7:
+			continue
+		var top_y := float(h.position.y)
+		var dy := top_y - y0
+		if dy < dy_lo or dy > dy_hi:
+			continue
+		var r := _rail_from_top(h.position)
+		if r.is_empty():
+			continue
+		var ax: Vector3 = r.axis
+		if absf(ax.dot(dir)) > 0.8:
+			continue                               # va a lo largo de la valla, no hacia ella
+		if not skip.is_empty():
+			var rel: Vector3 = (r.a as Vector3) - (skip.a as Vector3)
+			rel.y = 0.0
+			var sa: Vector3 = skip.axis
+			if (rel - sa * rel.dot(sa)).length() < 0.25:
+				continue                           # es la misma valla
+		var a: Vector3 = r.a
+		var sp := clampf((Vector3(q.x, top_y, q.z) - a).dot(ax), float(r.s0) + 0.25, float(r.s1) - 0.25)
+		var to := a + ax * sp
+		if not sensor.ray(to + Vector3.UP * 0.1, to + Vector3.UP * 1.7).is_empty():
+			continue                               # sin sitio para el cuerpo encima
+		# Nada en medio (una pared entre el atleta y la valla)
+		var fr := from + dir * 0.45 + Vector3.UP * maxf(1.0, dy + 0.6)
+		if not sensor.ray(fr, to + Vector3.UP * 0.35).is_empty():
+			continue
+		return {"to": to, "r": r}
+	return {}
+
+## Salto guiado hasta encima de la valla encontrada con _find_rail (sube y avanza sin rozarla).
+func _start_rail_hop(f: Dictionary, arc0: float) -> void:
+	var to: Vector3 = f.to
+	var r: Dictionary = f.r
+	var dy := to.y - global_position.y
+	var dist := ObstacleSensor.flat(to - global_position).length()
+	var dur := clampf(0.38 + dist * 0.09 + maxf(dy, 0.0) * 0.12, 0.4, 0.8)
+	rail_hop = {"from": global_position, "to": to, "t": 0.0, "dur": dur,
+		"arc": arc0 + 0.75 * maxf(dy, 0.0) + 0.04 * dist, "rail": r}
+	var ax: Vector3 = r.axis
+	var into := ax.cross(Vector3.UP).normalized()
+	if into.dot(to - global_position) < 0.0:
+		into = -into
+	facing = into
+	_enter_air("precision")
 
 ## Mortal hacia una valla, barandilla o barra delante (a 0,7-3,6 m, de -0,5 a +1,3 m de altura):
 ## el vuelo se ajusta para caer de pie encima de ella (como apuntar la recepción); al tocarla,
@@ -3863,9 +3866,21 @@ func _rail_from_top(p: Vector3) -> Dictionary:
 	var has_top := func(q: Vector3) -> bool:
 		var h := sensor.ray(Vector3(q.x, top_y + 0.25, q.z), Vector3(q.x, top_y - 0.2, q.z))
 		return not h.is_empty() and absf(float(h.position.y) - top_y) < 0.06
-	for k in 8:
-		var ang := k * PI / 8.0
-		var ax := Vector3(cos(ang), 0.0, sin(ang))
+	# Eje exacto: la normal de la cara lateral (vallas giradas en cualquier ángulo); si no, 16 ángulos
+	var axes: Array[Vector3] = []
+	var o := Vector3(p.x, top_y - 0.03, p.z)
+	for v: Vector3 in [Vector3.RIGHT, Vector3.BACK, Vector3(1, 0, 1).normalized(), Vector3(1, 0, -1).normalized()]:
+		for sg in [1.0, -1.0]:
+			var hs := sensor.ray(o + v * (0.3 * sg), o)
+			if not hs.is_empty() and absf((hs.normal as Vector3).y) < 0.3:
+				axes.append(ObstacleSensor.flat(hs.normal).normalized().cross(Vector3.UP).normalized())
+				break
+		if not axes.is_empty():
+			break
+	for k in 16:
+		var ang := k * PI / 16.0
+		axes.append(Vector3(cos(ang), 0.0, sin(ang)))
+	for ax: Vector3 in axes:
 		var perp := ax.cross(Vector3.UP).normalized()
 		if not (has_top.call(p + ax * 0.25) and has_top.call(p - ax * 0.25)):
 			continue
@@ -3927,8 +3942,8 @@ func _try_rail_land(dt: float) -> bool:
 		return false
 	var nxt := global_position + velocity * dt
 	var probes: Array[Vector3] = [nxt, global_position]
-	if t.balance_skill > 0.0:
-		var o := 0.15 * t.balance_skill
+	if true:
+		var o := 0.12 + 0.15 * t.balance_skill
 		for d in [Vector3(o, 0, 0), Vector3(-o, 0, 0), Vector3(0, 0, o), Vector3(0, 0, -o)]:
 			probes.append(nxt + d)
 	for q: Vector3 in probes:
@@ -4018,6 +4033,20 @@ func _rail_tick(dt: float) -> bool:
 		if jd.length() < 0.2:
 			jd = Vector3(-sin(camera_yaw), 0.0, -cos(camera_yaw))
 		jd = jd.normalized()
+		# Otra valla hacia donde salta (hasta 3,6 m, de 1,3 m más baja a 1 m más alta): salto guiado
+		# de valla a valla que cae de pie encima de ella
+		var nr := _find_rail(global_position, jd, 0.3, 3.6, -1.3, 1.0, rail)
+		if nr.is_empty():
+			var ax2: Vector3 = rail.axis
+			var pd := jd - ax2 * jd.dot(ax2)
+			if pd.length() > 0.2:
+				nr = _find_rail(global_position, pd.normalized(), 0.3, 3.6, -1.3, 1.0, rail)
+		if not nr.is_empty():
+			rail = {}
+			jump_buffer = 0.0
+			_start_rail_hop(nr, 0.35)
+			_emit_move("Rail Hop")
+			return true
 		var ax3: Vector3 = rail.axis
 		var side := jd - ax3 * jd.dot(ax3)
 		if side.length() < 0.35:            # empujando a lo largo de la valla: sale un poco de lado
