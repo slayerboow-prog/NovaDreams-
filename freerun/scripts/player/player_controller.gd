@@ -4621,6 +4621,8 @@ func _start_edge_gainer(dir: Vector3, k: float, land_y: float, spd: float) -> vo
 	tricks.reset("vault", spd)
 	_set_state(State.VAULT)
 
+const VAULT_POP_MAX_HS := 4.6     # velocidad horizontal máxima del empuje para un mortal al salir de un vault
+
 func vault_progress() -> float:
 	return clampf(state_time / maxf(vault.get("duration", 1.0), 0.01), 0.0, 1.0) if state == State.VAULT else 0.0
 
@@ -4673,10 +4675,16 @@ func _state_vault(dt: float) -> void:
 		var cork_q: bool = vault.get("cork", false)
 		var kick_q: bool = vault.get("kick", false)
 		var twq: Array = vault.get("twists", [])
-		if vault.jump_queued or vault.flick != Vector2.ZERO or cork_q or kick_q or not twq.is_empty():
+		if vault.flick != Vector2.ZERO or cork_q or kick_q or not twq.is_empty():
 			# Empuje de brazos al salir del obstáculo: vuelo para un mortal antes de caer
-			# (Kong → mortal atrás, Speed → lateral, Dive Kong → cork...)
+			# (Kong → mortal atrás, Speed → lateral, Dive Kong → cork...). El empuje es hacia
+			# arriba: no se sale disparado hacia delante (antes parecía que volaba).
 			velocity.y = t.jump_velocity * (1.05 if String(vault.kind).contains("Kong") else 0.95)
+			var hx := Vector2(velocity.x, velocity.z)
+			if hx.length() > VAULT_POP_MAX_HS:
+				hx = hx.normalized() * VAULT_POP_MAX_HS
+				velocity.x = hx.x
+				velocity.z = hx.y
 			air_kind = "vault"
 			tricks.reset("vault", vault.exit_speed)
 			tricks.takeoff_detail = vault.kind
