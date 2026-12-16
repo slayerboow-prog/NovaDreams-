@@ -167,6 +167,7 @@ func _run_all() -> void:
 	await t_bar_release()
 	await t_rail_precision_land()
 	await t_rail_and_bar_side()
+	await t_rail_more()
 	await t_post_precision()
 	await t_progression()
 	await t_rpg()
@@ -5211,6 +5212,62 @@ func t_rail_and_bar_side() -> void:
 	check("Barra: corriendo hacia ella, SALTO se cuelga (%s)" % str(moves), player.state == PlayerController.State.HANG and not ("Bar Swing" in moves), str(player.state))
 	await run(func(i, f): i.jump_pressed = f == 1, 4)
 	await run(func(i, f): pass, 90, func(): return player.state == PlayerController.State.GROUND)
+	for b in made:
+		b.queue_free()
+	await get_tree().physics_frame
+
+## Vallas giradas, precisión corriendo desde lejos y de valla a valla.
+func t_rail_more() -> void:
+	var auto0 := Settings.parkour_auto
+	Settings.parkour_auto = true
+	var made: Array[Node] = []
+	for spec in [[Vector3(-35, 0.97, 22.0), 30.0], [Vector3(-35, 0.97, 19.6), 30.0], [Vector3(-35, 0.67, 16.9), 0.0]]:
+		var body := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var bx := BoxShape3D.new()
+		bx.size = Vector3(4.0, 0.06, 0.06)
+		cs.shape = bx
+		body.add_child(cs)
+		game.add_child(body)
+		body.global_position = spec[0]
+		body.rotation.y = deg_to_rad(spec[1])
+		made.append(body)
+	await get_tree().physics_frame
+	var on_rail := func(y: float) -> bool:
+		return player.state == PlayerController.State.GROUND and not player.rail.is_empty() and absf(player.global_position.y - y) < 0.08
+	# 1) Valla girada 30°: parado a 1 m, un SALTO → encima
+	for k in 3:
+		await place(Vector3(-35 + (k - 1) * 0.6, 0.1, 23.1 + k * 0.4), Vector3.FORWARD)
+		player.camera_yaw = 0.0
+		moves.clear()
+		await run(func(i, f): i.jump_pressed = f == 3; i.jump_held = f >= 3 and f < 8, 90, func(): return on_rail.call(1.0))
+		check("Valla girada: parado, SALTO sube encima (prueba %d, y=%.2f, %s)" % [k + 1, player.global_position.y, str(moves)], on_rail.call(1.0), str(player.state))
+	# 2) Corriendo desde lejos (~3,8 m): precisión encima de la valla
+	await place(Vector3(-35, 0.1, 30.0), Vector3.FORWARD)
+	player.camera_yaw = 0.0
+	moves.clear()
+	var rr := {"t": -1}
+	await run(func(i, f):
+		i.move = Vector2(0, 1) if rr.t < 0 else Vector2.ZERO
+		i.jump_pressed = false
+		if rr.t < 0 and player.global_position.z < 25.9 and player.state == PlayerController.State.GROUND:
+			i.jump_pressed = true
+			rr.t = f
+		i.jump_held = i.jump_pressed, 160, func(): return on_rail.call(1.0))
+	check("Valla: corriendo, SALTO desde ~3,8 m cae encima (y=%.2f, %s)" % [player.global_position.y, str(moves)], on_rail.call(1.0), str(player.state))
+	# 3) De valla a valla: empujando hacia la siguiente (a ~2,1 m) y SALTO → encima de la otra
+	if on_rail.call(1.0):
+		var z0 := player.global_position.z
+		await run(func(i, f): i.move = Vector2(0, 1) if f < 12 else Vector2.ZERO; i.jump_pressed = f == 4; i.jump_held = f >= 4 and f < 9, 120,
+			func(): return _f > 10 and on_rail.call(1.0) and player.global_position.z < z0 - 1.0)
+		check("Valla a valla: SALTO llega a la siguiente y queda encima (z %.2f→%.2f, %s)" % [z0, player.global_position.z, str(moves)],
+			on_rail.call(1.0) and player.global_position.z < z0 - 1.0, str(player.state))
+		# Y a una valla más baja (0,7 m) a ~2,5 m, sin joystick (dirección de la cámara)
+		var z1 := player.global_position.z
+		await run(func(i, f): i.jump_pressed = f == 4; i.jump_held = f >= 4 and f < 9, 120,
+			func(): return _f > 10 and on_rail.call(0.7))
+		check("Valla a valla más baja: SALTO llega y queda encima (z %.2f→%.2f)" % [z1, player.global_position.z], on_rail.call(0.7), str(player.state))
+	Settings.parkour_auto = auto0
 	for b in made:
 		b.queue_free()
 	await get_tree().physics_frame
