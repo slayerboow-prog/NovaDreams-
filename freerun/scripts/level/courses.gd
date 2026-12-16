@@ -319,6 +319,13 @@ func _scenery(kit: WorldKit, c: Dictionary, p: Dictionary, base_y: float) -> voi
 	var kind := String(p.k).substr(4)
 	var bas := Basis(Vector3.UP, deg_to_rad(yaw))
 	var at := func(local: Vector3) -> Vector3: return to_world(c, b + Vector3(0, base_y, 0)) + bas * local
+	# la decoración de la costa no consume números del generador del mundo (no cambia lo demás)
+	var rng_state := kit.rng.state
+	_scenery_kind(kit, c, p, kind, size, yaw, col, at, bas, b)
+	if kind in ["palm", "rocks", "falls"]:
+		kit.rng.state = rng_state
+
+func _scenery_kind(kit: WorldKit, c: Dictionary, p: Dictionary, kind: String, size: Vector3, yaw: float, col: bool, at: Callable, bas: Basis, b: Vector3) -> void:
 	match kind:
 		"box":
 			kit.box(at.call(Vector3(0, size.y * 0.5, 0)), size, p.mat, yaw, col)
@@ -335,6 +342,34 @@ func _scenery(kit: WorldKit, c: Dictionary, p: Dictionary, base_y: float) -> voi
 			for i in nb:
 				var xo := -size.x * 0.5 + (i + 0.5) * size.x / nb
 				kit.rock(at.call(Vector3(xo, 0.85, 0)), Vector3(0.9, 0.7, minf(size.z - 0.3, 0.9)), "foliage", yaw + i * 33.0, false, 0.35, false)
+		"palm":
+			# Palmera: tronco algo inclinado y copa de hojas en abanico
+			var lean := Basis(Vector3(1, 0, 0).rotated(Vector3.UP, deg_to_rad(yaw)), 0.12)
+			kit.cyl(at.call(Vector3(0, size.y * 0.5, 0)), 0.17, size.y, "bark", col, lean, 6)
+			var top: Vector3 = at.call(Vector3(0, size.y, 0)) + lean * Vector3(0, size.y * 0.5, 0) - Vector3(0, size.y * 0.5, 0)
+			for k in 6:
+				var ang := float(k) * TAU / 6.0 + deg_to_rad(yaw)
+				var dirv := Vector3(cos(ang), 0, sin(ang))
+				kit.rock(top + dirv * size.x * 0.32 + Vector3(0, -0.15, 0), Vector3(size.x * 0.55, 0.22, 0.7), "foliage", rad_to_deg(-ang), false, 0.25, false)
+			kit.rock(top, Vector3(0.9, 0.6, 0.9), "foliage", yaw, false, 0.3, false)
+		"rocks":
+			kit.rock(at.call(Vector3(0, size.y * 0.45, 0)), size, p.mat, yaw + 17.0, col, 0.2, false)
+		"falls":
+			# Pared de roca con una cascada y su poza (agua de adorno, sin colisión)
+			kit.box(at.call(Vector3(0, (size.y + 0.3) * 0.5, 1.2)), Vector3(size.x + 3.0, size.y + 0.3, 2.0), p.mat, yaw, true)
+			var mi := MeshInstance3D.new()
+			var qm := QuadMesh.new()
+			qm.size = Vector2(size.x * 0.6, size.y)
+			mi.mesh = qm
+			var wm := ShaderMaterial.new()
+			wm.shader = preload("res://shaders/waterfall.gdshader")
+			mi.material_override = wm
+			mi.position = at.call(Vector3(0, size.y * 0.5 + 0.1, 0.15))
+			mi.rotation_degrees.y = yaw + 180.0
+			kit.root.add_child(mi)
+			kit.cyl(at.call(Vector3(0, 0.07, -1.4)), size.x * 0.55, 0.12, "glass", false, Basis(), 14)
+			kit.rock(at.call(Vector3(-size.x * 0.6, 0.3, -1.6)), Vector3(1.4, 0.7, 1.2), "rock", yaw, false, 0.2, false)
+			kit.rock(at.call(Vector3(size.x * 0.65, 0.25, -1.3)), Vector3(1.1, 0.6, 1.0), "rock_d", yaw, false, 0.2, false)
 		"lamp":
 			kit.cyl(at.call(Vector3(0, 2.3, 0)), 0.07, 4.6, "steel", col, Basis(), 6)
 			kit.box(at.call(Vector3(0, 4.62, -0.45)), Vector3(0.22, 0.1, 1.0), "steel", yaw, false)

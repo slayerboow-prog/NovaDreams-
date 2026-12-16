@@ -678,6 +678,9 @@ func _coast_rocks() -> void:
 				if rng.randf() < 0.45:
 					var c2 := q + out * rng.randf_range(3.0, 8.0)
 					var top := WorldBuilder.SEA_Y + rng.randf_range(-0.3, 1.1)
+					# a ras de agua no: o asoma (se sube nadando) o queda bien hundida
+					if top < WorldBuilder.SEA_Y + 0.1:
+						top = WorldBuilder.SEA_Y + 0.1 if top > WorldBuilder.SEA_Y - 0.15 else WorldBuilder.SEA_Y - 0.35
 					var sz2 := Vector3(rng.randf_range(2.0, 4.5), top - WorldBuilder.SEABED_Y, rng.randf_range(2.0, 4.0))
 					kit.rock(Vector3(c2.x, top - sz2.y * 0.5, c2.y), sz2, "rock_d", rng.randf() * 90.0, true, 0.24)
 					rocks += 1
