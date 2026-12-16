@@ -20,6 +20,13 @@ var _land_t := 9.0                   # tiempo desde el último aterrizaje (deste
 var _was_air := false
 var _land_pos := Vector3.ZERO
 var _combo_pop := 0.0
+const TRAIL_LIFE := 0.32              # estela de luz de manos y pies (s)
+const TRAIL_LIMBS := ["hl", "hr", "fl", "fr"]
+var _trail := {}                      # extremo → [[posición, edad], ...]
+var _rig: BodyRig
+var _rev_last := 0                    # vueltas de mortal completadas (destello al cerrar cada una)
+var _rev_flash := 0.0
+var _rev_pos := Vector3.ZERO
 var _last_pts := 0
 var _last_mult := 1.0
 var _brush: Texture2D = preload("res://assets/ui/hud_brush.png")
@@ -69,7 +76,39 @@ func _process(dt: float) -> void:
 			_land_pos = player.global_position
 		_was_air = air
 	_land_t += dt
+	_tick_trail(dt)
 	queue_redraw()
+
+## Estela: guarda dónde van las manos y los pies mientras gira (mortales, tirabuzones, rondadas...)
+## y envejece los puntos; dibuja el giro en el aire y se desvanece al aterrizar.
+func _tick_trail(dt: float) -> void:
+	if player == null:
+		return
+	if _rig == null:
+		_rig = player.get_node_or_null("Rig") as BodyRig
+		if _rig == null:
+			return
+	var spinning := (player.state == PlayerController.State.AIR and player.tricks.active and player.tricks.has_rotation()) \
+		or player.state == PlayerController.State.SKILL
+	for k in TRAIL_LIMBS:
+		var arr: Array = _trail.get(k, [])
+		for e in arr:
+			e[1] = float(e[1]) + dt
+		while not arr.is_empty() and float(arr[0][1]) > TRAIL_LIFE:
+			arr.pop_front()
+		if spinning:
+			arr.append([_rig.limb_end(k), 0.0])
+		_trail[k] = arr
+	# Destello al cerrar cada vuelta de mortal
+	var revs := 0
+	if player.state == PlayerController.State.AIR and player.tricks.active:
+		var tr := player.tricks
+		revs = int(floor((absf(float(tr.total.pitch)) + absf(float(tr.total.roll))) / TAU + 0.03))
+		if revs > _rev_last:
+			_rev_flash = 1.0
+			_rev_pos = player.global_position + Vector3.UP * 0.9
+	_rev_last = revs
+	_rev_flash = move_toward(_rev_flash, 0.0, dt * 4.0)
 
 ## Marcador de partida copiado de la hoja de referencia (escena 1190×544):
 ## arriba a la izquierda pausa + cronómetro, PUNTUACIÓN con el multiplicador en brocha amarilla y
@@ -308,6 +347,20 @@ func _athlete_fx() -> void:
 	if cam == null:
 		return
 	# (sin aro alrededor del atleta durante el mortal ni anillo en el tirabuzón: no gustaba)
+	_draw_trail(cam)
+	if _rev_flash > 0.01 and not cam.is_position_behind(_rev_pos):
+		# Vuelta cerrada: destello en estrella (rayos cortos que salen del cuerpo)
+		var c := cam.unproject_position(_rev_pos)
+		var rr := (cam.unproject_position(_rev_pos + cam.global_transform.basis.x * 0.9) - c).length()
+		var t := 1.0 - _rev_flash
+		var col := _trail_color()
+		for i in 8:
+			var a := float(i) / 8.0 * TAU + 0.2
+			var d := Vector2(cos(a), sin(a))
+			var r0 := rr * (0.55 + t * 0.5)
+			var r1 := r0 + rr * (0.25 + (0.2 if i % 2 == 0 else 0.0)) * (1.0 - t * 0.5)
+			draw_line(c + d * r0, c + d * r1, Color(col, 0.35 * _rev_flash), 7.0, true)
+			draw_line(c + d * r0, c + d * r1, Color(1, 1, 1, 0.9 * _rev_flash), 2.5, true)
 	if _land_t < 0.35:
 		var p := _land_pos
 		if not cam.is_position_behind(p):
@@ -318,6 +371,37 @@ func _athlete_fx() -> void:
 				var a := PI + float(i) / 9.0 * PI
 				var d := Vector2(cos(a), sin(a) * 0.45)
 				draw_line(c3 + d * rr2 * (0.3 + t * 0.5), c3 + d * rr2 * (0.6 + t * 0.9), Color(0.85, 0.97, 1.0, (1.0 - t) * 0.9), 3.0, true)
+
+## Color de la estela según el multiplicador del combo: cian → magenta → dorado.
+func _trail_color() -> Color:
+	var m := combo.multiplier if combo != null and combo_on else 1.0
+	if m >= 2.5:
+		return YELLOW
+	if m >= 1.5:
+		return MAGENTA
+	return CYAN
+
+func _draw_trail(cam: Camera3D) -> void:
+	var col := _trail_color()
+	for k in TRAIL_LIMBS:
+		var arr: Array = _trail.get(k, [])
+		if arr.size() < 3:
+			continue
+		var pts := PackedVector2Array()
+		var cols := PackedColorArray()
+		var glow := PackedColorArray()
+		for e in arr:
+			var wp: Vector3 = e[0]
+			if cam.is_position_behind(wp):
+				continue
+			var a := clampf(1.0 - float(e[1]) / TRAIL_LIFE, 0.0, 1.0)
+			pts.append(cam.unproject_position(wp))
+			cols.append(Color(col.lerp(Color.WHITE, a * 0.6), a * a * 0.95))
+			glow.append(Color(col, a * a * 0.3))
+		if pts.size() < 3:
+			continue
+		draw_polyline_colors(pts, glow, 14.0, true)
+		draw_polyline_colors(pts, cols, 4.0, true)
 
 static func _thousands(v: int) -> String:
 	var s := str(absi(v))
