@@ -18,6 +18,7 @@ var art_over: Texture2D
 func setup(g: GameUI) -> void:
 	ui = g
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS   # el arte grande se reduce sin dientes
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	if ResourceLoader.exists("res://assets/ui/thumbs/levelup.jpg"):
 		art_level = load("res://assets/ui/thumbs/levelup.jpg")

@@ -802,7 +802,7 @@ func _on_landed(result: Dictionary) -> void:
 	flow.on_land(q, not trick.is_empty(), result.hard)
 	if not trick.is_empty() or q == "crash" or result.hard:
 		match q:
-			"perfect": ui.show_landing("PERFECTO", Color(0.4, 1, 0.7))
+			"perfect": ui.show_landing("¡PERFECTO!", Color(1, 0.85, 0.2))
 			"clean": ui.show_landing("LIMPIO", Color(0.8, 0.95, 1))
 			"sloppy":
 				ui.show_landing("FORZADO", Color(1, 0.75, 0.3))
