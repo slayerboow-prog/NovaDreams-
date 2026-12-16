@@ -177,18 +177,43 @@ static func icon(ci: CanvasItem, name: String, c: Vector2, s: float, col: Color)
 			ArenaStyle.icon(ci, name, c, s, col)
 
 ## Contador de monedas (esquina superior derecha)
-static func coin_chip(ci: CanvasItem, right: Vector2, coins: int) -> Rect2:
+static func coin_chip(ci: CanvasItem, right: Vector2, coins: int, h := 42.0) -> Rect2:
+	# Monedas + gemas + «+» sobre una pincelada negra (como la hoja)
+	var k := h / 42.0
+	var fs := int(26 * k)
 	var s := fmt_int(coins)
-	var w := tw(s, 26) + 76.0
-	var r := Rect2(right - Vector2(w, 0), Vector2(w, 42))
-	brush(ci, r.grow(6), Color(INK, 0.85))
-	coin(ci, r.position + Vector2(22, 21), 14)
-	txt(ci, r.position + Vector2(42, 31), s, 26, WHITE)
-	var p := Rect2(r.end.x - 30, r.position.y + 7, 28, 28)
+	var g := fmt_int(int(SaveData.get("gems")) if SaveData.get("gems") != null else 0)
+	var w := tw(s, fs) + tw(g, fs) + 150.0 * k
+	var r := Rect2(right - Vector2(w, 0), Vector2(w, h))
+	brush(ci, r.grow(6 * k), Color(INK, 0.88))
+	coin(ci, r.position + Vector2(22, 21) * k, 15 * k)
+	txt(ci, r.position + Vector2(44 * k, 31 * k), s, fs, WHITE)
+	var gx := r.position.x + 58 * k + tw(s, fs)
+	gem(ci, Vector2(gx + 14 * k, r.position.y + 21 * k), 14 * k)
+	txt(ci, Vector2(gx + 34 * k, r.position.y + 31 * k), g, fs, WHITE)
+	var p := Rect2(r.end.x - 34 * k, r.position.y + 5 * k, 32 * k, 32 * k)
 	ci.draw_rect(p, YEL)
-	ci.draw_rect(Rect2(p.position + Vector2(12, 6), Vector2(4, 16)), INK)
-	ci.draw_rect(Rect2(p.position + Vector2(6, 12), Vector2(16, 4)), INK)
+	ci.draw_rect(Rect2(p.position + Vector2(14, 7) * k, Vector2(4, 18) * k), INK)
+	ci.draw_rect(Rect2(p.position + Vector2(7, 14) * k, Vector2(18, 4) * k), INK)
 	return r
+
+## Gema morada (moneda premium)
+static func gem(ci: CanvasItem, c: Vector2, r: float) -> void:
+	var pts := PackedVector2Array([c + Vector2(-r, -r * 0.35), c + Vector2(-r * 0.5, -r * 0.85), c + Vector2(r * 0.5, -r * 0.85), c + Vector2(r, -r * 0.35), c + Vector2(0, r)])
+	ci.draw_colored_polygon(pts, Color("a43cff"))
+	ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-r * 0.5, -r * 0.85), c + Vector2(r * 0.5, -r * 0.85), c + Vector2(r * 0.25, -r * 0.35), c + Vector2(-r * 0.25, -r * 0.35)]), Color("e9a8ff"))
+	ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-r, -r * 0.35), c + Vector2(-r * 0.25, -r * 0.35), c + Vector2(0, r)]), Color("d07bff"))
+
+## Fondo ilustrado a pantalla completa (recorte de la hoja): cubre la pantalla anclado a la izquierda
+static func art_bg(ci: CanvasItem, size: Vector2, tex: Texture2D, anchor_x := 0.0) -> void:
+	if tex == null:
+		backdrop(ci, size)
+		return
+	var ts := tex.get_size()
+	var sc := maxf(size.y / ts.y, size.x / ts.x)
+	var w := ts.x * sc
+	var h := ts.y * sc
+	ci.draw_texture_rect(tex, Rect2(Vector2((size.x - w) * anchor_x, (size.y - h) * 0.5), Vector2(w, h)), false)
 
 static func fmt_int(n: int) -> String:
 	var s := str(absi(n))
@@ -301,6 +326,7 @@ class Card:
 	var down := false
 	var t := 0.0
 	var skew := 26.0
+	var art_top := false           # el arte ocupa solo la parte de arriba (miniaturas de la hoja)
 
 	func _init(t_ := "", c := YEL, a := "") -> void:
 		title = t_
@@ -332,6 +358,7 @@ class Card:
 		return PackedVector2Array([r.position + Vector2(skew, 0), Vector2(r.end.x, r.position.y), Vector2(r.end.x - skew, r.end.y), Vector2(r.position.x, r.end.y)])
 
 	func _draw() -> void:
+		skew = size.y * 0.15
 		var lift := -6.0 if hover and not locked else 0.0
 		var r := Rect2(Vector2(0, lift), size)
 		if down:
@@ -339,9 +366,10 @@ class Card:
 		var outer := _pts(r.grow(3))
 		ArenaStyle.shadow(self, outer, 1.0, 10.0)
 		var bc := col if not locked else Color(0.45, 0.47, 0.55)
-		var gl := 0.18 + (0.22 + 0.1 * sin(t * 4.0) if hover and not locked else 0.0)
-		for k in 3:
-			draw_colored_polygon(_pts(r.grow(6 + k * 5)), Color(bc, gl / (k + 1.5)))
+		var gl := 0.32 + (0.25 + 0.1 * sin(t * 4.0) if hover and not locked else 0.0)
+		for k in 4:
+			draw_colored_polygon(_pts(r.grow(5 + k * 5)), Color(bc, gl / (k + 1.6)))
+		draw_colored_polygon(_pts(r.grow(4.5)), bc.lightened(0.35))
 		draw_colored_polygon(outer, bc)
 		var inner := _pts(r)
 		draw_colored_polygon(inner, KitUI.INK)

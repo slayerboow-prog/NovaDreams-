@@ -63,7 +63,7 @@ func setup(g: GameUI) -> void:
 	next_btn = KitUI.Btn.new("", "chev_r", false)
 	next_btn.pressed.connect(func(): _page(1))
 	add_child(next_btn)
-	for k in ["story", "free", "challenge", "online", "city", "industrial", "beach", "mountain", "tricking", "water", "gym", "freestyle", "circuit"]:
+	for k in ["story", "free", "challenge", "online", "city", "industrial", "beach", "mountain", "tricking", "water", "gym", "freestyle", "circuit", "story1", "story2", "story3", "story4", "bg_main", "bg_sub"]:
 		var p := "res://assets/ui/thumbs/%s.jpg" % k
 		if ResourceLoader.exists(p):
 			_thumbs[k] = load(p)
@@ -131,7 +131,7 @@ func _build_cards() -> void:
 			for i in range(page * PER_PAGE, mini((page + 1) * PER_PAGE, cs.size())):
 				var c: Dictionary = cs[i]
 				var nm := String(c.get("circuit_name", c.name)).to_upper()
-				var card := _card(_two_lines(nm), Courses_color(String(c.get("kind", ""))), "circuit", _circuit_cb(c))
+				var card := _card(_two_lines(nm), Courses_color(String(c.get("kind", ""))), "story%d" % (i % 4 + 1), _circuit_cb(c))
 				card.foot = "%d/3" % circuit_stars(c)
 
 func _world_cb(w: Array) -> Callable:
@@ -187,22 +187,28 @@ func stars() -> Array:
 		n += circuit_stars(c)
 	return [n, cs.size() * 3]
 
+## Escala de la hoja: el panel del menú principal mide 834×346 (fondo anclado a la izquierda)
+func _f() -> float:
+	return size.y / 346.0
+
 func _layout() -> void:
 	if main_btns.is_empty():
 		return
 	var main := screen == "main"
+	var f := _f()
 	var m := 40.0
-	var bh := clampf(size.y * 0.08, 46.0, 62.0)
-	var y := clampf(size.y * 0.42, 250.0, 330.0)
+	# Lista del menú principal en el sitio exacto de la hoja (x 22, filas cada 29 desde y 178)
+	var bh := 27.0 * f
 	for i in main_btns.size():
 		var b: KitUI.Btn = main_btns[i]
 		b.visible = main
-		b.size = Vector2(380 if i == 0 else 330, bh * (1.15 if i == 0 else 1.0))
-		b.position = Vector2(m, y)
-		y += b.size.y + 8
+		b.font_size = int(15.5 * f) if i > 0 else int(17.0 * f)
+		b.size = Vector2((190.0 if i == 0 else 168.0) * f, bh)
+		b.position = Vector2(14.0 * f, (178.0 + 29.0 * i) * f - bh * 0.5)
 	back_btn.visible = main and ui != null and ui.game != null and String(ui.game.get("last_mode")) != ""
-	back_btn.size = Vector2(330, bh)
-	back_btn.position = Vector2(size.x - m - 330, size.y - m - bh)
+	back_btn.size = Vector2(110, 26) * f
+	back_btn.position = Vector2(size.x - 210.0 * f, 312.0 * f)
+	back_btn.modulate.a = 0.0                     # se dibuja como la pista «◉ VOLVER» de la hoja
 	nav_back.visible = not main
 	nav_back.size = Vector2(170, 46)
 	nav_back.position = Vector2(m - 10, size.y - m - 46)
@@ -212,21 +218,23 @@ func _layout() -> void:
 	if cards.is_empty():
 		return
 	var n := cards.size()
-	var gap := 22.0
-	var top := 120.0
-	var avail_h := size.y - top - 110.0
-	var cw := minf((size.x - 2 * m - 120 - gap * (PER_PAGE - 1)) / PER_PAGE, avail_h * 0.6)
-	var ch := minf(cw * 1.75, avail_h)
+	var gap := 30.0
+	var asp := 1.55 if screen == "modes" else 1.24
+	var top := 108.0
+	var avail_h := size.y - top - (70.0 if screen == "modes" else 110.0)
+	var cw := minf((size.x - 2 * m - 130 - gap * (PER_PAGE - 1)) / PER_PAGE, avail_h / asp)
+	var ch := cw * asp
+	top = maxf(top, (size.y - ch) * 0.5 + (24.0 if screen == "modes" else 0.0))
 	var total := n * cw + (n - 1) * gap
 	var x0 := (size.x - total) * 0.5
 	for i in n:
 		var c: KitUI.Card = cards[i]
 		c.size = Vector2(cw, ch)
 		c.position = Vector2(x0 + i * (cw + gap), top)
-	prev_btn.size = Vector2(54, 54)
-	next_btn.size = Vector2(54, 54)
-	prev_btn.position = Vector2(x0 - 80, top + ch * 0.5 - 27)
-	next_btn.position = Vector2(x0 + total + 26, top + ch * 0.5 - 27)
+	prev_btn.size = Vector2(54, 64)
+	next_btn.size = Vector2(54, 64)
+	prev_btn.position = Vector2(x0 - 84, top + ch * 0.5 - 32)
+	next_btn.position = Vector2(x0 + total + 30, top + ch * 0.5 - 32)
 
 func _process(dt: float) -> void:
 	if visible:
@@ -238,24 +246,58 @@ func coins() -> int:
 	return int(v) if v != null else 0
 
 func _draw() -> void:
-	KitUI.backdrop(self, size, 0.8 if screen == "main" else 0.55)
-	if screen != "main":
-		ArenaStyle.vgrad(self, PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)]), Color(0.03, 0.01, 0.08, 0.55), Color(0.03, 0.01, 0.08, 0.75))
-	KitUI.coin_chip(self, Vector2(size.x - 30, 24), coins())
+	var f := _f()
+	if screen == "main":
+		KitUI.art_bg(self, size, _thumbs.get("bg_main"), 0.0)
+		# columna oscura detrás de la lista (como las pinceladas de la hoja)
+		KitUI.brush(self, Rect2(Vector2(-20, 150) * f, Vector2(250, 196) * f), Color(0.01, 0.01, 0.05, 0.55))
+		KitUI.coin_chip(self, Vector2(size.x - 14.0 * f, 8.0 * f), coins(), 19.0 * f)
+		_hints(f, back_btn.visible)
+		return
+	KitUI.art_bg(self, size, _thumbs.get("bg_sub"), 0.5)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.02, 0.1, 0.25))
+	KitUI.coin_chip(self, Vector2(size.x - 24, 22), coins(), 46.0)
 	match screen:
-		"main":
-			_draw_menu_art()
-			_draw_logo(Vector2(40, 34))
 		"modes":
-			KitUI.header(self, Vector2(48, 82), "SELECCIONA UN MODO", 52)
+			_head("SELECCIONA UN MODO")
 		"worlds":
-			KitUI.header(self, Vector2(40, 82), "SELECCIONA UN MUNDO", 52, "crown")
+			_head("SELECCIONA UN MUNDO")
 			_star_pill()
 		"challenges":
-			KitUI.header(self, Vector2(48, 82), "DESAFÍOS", 52)
+			_head("DESAFÍOS")
 		"story":
-			KitUI.header(self, Vector2(48, 82), "MODO HISTORIA", 52)
+			_head("MODO HISTORIA")
 			_star_pill()
+
+## Cabecera «» TÍTULO «» sobre una pincelada negra (arriba a la izquierda)
+func _head(title: String) -> void:
+	var fs := 46
+	var w := KitUI.tw(title, fs) + 150
+	KitUI.brush(self, Rect2(Vector2(22, 18), Vector2(w, 70)), Color(0.01, 0.01, 0.04, 0.92))
+	var y := 70.0
+	var xr := 98.0 + KitUI.tw(title, fs) + 14.0
+	for side in 2:
+		for k in 2:
+			var xx := (52.0 if side == 0 else xr) + k * 15.0
+			var pts := PackedVector2Array([Vector2(xx, y - 34), Vector2(xx + 13, y - 19), Vector2(xx, y - 4)]) if side == 0 else PackedVector2Array([Vector2(xx + 13, y - 34), Vector2(xx, y - 19), Vector2(xx + 13, y - 4)])
+			draw_polyline(pts, KitUI.YEL, 6.0, true)
+	KitUI.txt(self, Vector2(98, y), title, fs, KitUI.WHITE, 6)
+
+## Pistas de mando abajo a la derecha: «◉ VOLVER  ✕ SELECCIONAR»
+func _hints(f: float, can_back: bool) -> void:
+	var fs := int(10.5 * f)
+	var r := Rect2(Vector2(size.x - 210.0 * f, 312.0 * f), Vector2(198, 26) * f)
+	KitUI.brush(self, r, Color(0.01, 0.01, 0.04, 0.85))
+	var al := 1.0 if can_back else 0.5
+	var x := r.position.x + 14.0 * f
+	var cy := r.position.y + 13.0 * f
+	draw_arc(Vector2(x + 6.0 * f, cy), 6.0 * f, 0, TAU, 24, Color(1, 1, 1, al), 1.6 * f, true)
+	draw_circle(Vector2(x + 6.0 * f, cy), 2.4 * f, Color(1, 1, 1, al))
+	KitUI.txt(self, Vector2(x + 16.0 * f, cy + 4.5 * f), "VOLVER", fs, Color(1, 1, 1, al))
+	var x2 := x + 22.0 * f + KitUI.tw("VOLVER", fs) + 12.0 * f
+	draw_line(Vector2(x2, cy - 5 * f), Vector2(x2 + 10 * f, cy + 5 * f), Color.WHITE, 2.0 * f)
+	draw_line(Vector2(x2 + 10 * f, cy - 5 * f), Vector2(x2, cy + 5 * f), Color.WHITE, 2.0 * f)
+	KitUI.txt(self, Vector2(x2 + 16.0 * f, cy + 4.5 * f), "SELECCIONAR", fs, Color.WHITE)
 
 func _star_pill() -> void:
 	var st := stars()

@@ -8,6 +8,7 @@ var records := {}       # clave -> valor (mejor puntuación, mejor tiempo...)
 var stats := {}         # clave -> contador (movimientos realizados, caídas...)
 var ghosts := {}        # clave de reto -> Array de muestras del mejor recorrido
 var progress := {}      # nivel, XP, puntos y atributos del atleta (ver Progression)
+var gems := 0           # moneda premium (para el pase de batalla; de momento solo se muestra)
 var coins := 0          # monedas ganadas jugando (tienda de equipaciones, sin dinero real)
 var shop := {}          # owned: equipaciones compradas · equipped · claimed: logros cobrados
 var _coin_frac := 0.0
@@ -26,6 +27,7 @@ func _ready() -> void:
 		ghosts = cfg.get_value("data", "ghosts", {})
 		progress = cfg.get_value("data", "progress", {})
 		coins = int(cfg.get_value("data", "coins", 0))
+		gems = int(cfg.get_value("data", "gems", 0))
 		shop = cfg.get_value("data", "shop", {})
 	_fix_progress()
 
@@ -99,6 +101,7 @@ func save() -> void:
 	cfg.set_value("data", "ghosts", ghosts)
 	cfg.set_value("data", "progress", progress)
 	cfg.set_value("data", "coins", coins)
+	cfg.set_value("data", "gems", gems)
 	cfg.set_value("data", "shop", shop)
 	cfg.save(PATH)
 	_dirty = false

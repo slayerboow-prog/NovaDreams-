@@ -822,6 +822,9 @@ func show_replay(v: bool) -> void:
 
 func show_pause(v: bool) -> void:
 	pause_menu.visible = v
+	# En pausa solo se ve el juego detrás (sin marcador ni botones), como en la hoja
+	hud.modulate.a = 0.0 if v else 1.0
+	touch.modulate.a = 0.0 if v else 1.0
 
 func _apply_settings() -> void:
 	Settings.apply_audio()
