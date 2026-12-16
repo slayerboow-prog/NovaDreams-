@@ -169,6 +169,7 @@ func _run_all() -> void:
 	await t_rail_and_bar_side()
 	await t_rail_more()
 	await t_flick_tuck_after_twist()
+	await t_flip_wall_to_wall()
 	await t_post_precision()
 	await t_progression()
 	await t_rpg()
@@ -5332,6 +5333,46 @@ func t_flick_tuck_after_twist() -> void:
 		s2.ph == 1 and s2.tk > 0.8 and "back" in s2.kinds, "")
 	plat.queue_free()
 	await frames(2)
+	Settings.trick_controls = old
+
+## De murito estrecho a murito (0,35 m de ancho y 0,6 m de alto, a 2,5 m): un mortal desde uno cae
+## de pie encima del otro (con y sin joystick).
+func t_flip_wall_to_wall() -> void:
+	var old := Settings.trick_controls
+	Settings.trick_controls = 5
+	var made: Array[Node] = []
+	for z in [22.0, 19.5]:
+		var body := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var bx := BoxShape3D.new()
+		bx.size = Vector3(4.0, 0.6, 0.35)
+		cs.shape = bx
+		body.add_child(cs)
+		game.add_child(body)
+		body.global_position = Vector3(-35, 0.3, z)
+		made.append(body)
+	await get_tree().physics_frame
+	for cfg in [[2, 0.0, "front sin joystick"], [2, 1.0, "front con joystick"], [0, 1.0, "lateral con joystick"]]:
+		await place(Vector3(-35, 0.7, 22.0), Vector3.FORWARD)
+		player.camera_yaw = 0.0
+		await run(func(i, f): pass, 20)
+		moves.clear(); landings.clear()
+		var st := {"air": 0}
+		await run(func(i, f):
+			i.move = Vector2(0, float(cfg[1])) if f < 12 else Vector2.ZERO
+			i.jump_pressed = f == 2
+			i.jump_held = f >= 2 and f < 10
+			if f == 4: i.flip_press = int(cfg[0])
+			if player.state == PlayerController.State.AIR: st.air += 1, 200,
+			func(): return st.air > 5 and player.state != PlayerController.State.AIR)
+		await run(func(i, f): pass, 20)
+		var p := player.global_position
+		var q: String = landings[-1].quality if not landings.is_empty() else "-"
+		check("De murito a murito con mortal (%s): cae encima del otro (z=%.2f, y=%.2f, %s, %s)" % [cfg[2], p.z, p.y, q, str(moves)],
+			absf(p.z - 19.5) < 0.2 and absf(p.y - 0.6) < 0.1 and q != "crash", "")
+	for b in made:
+		b.queue_free()
+	await get_tree().physics_frame
 	Settings.trick_controls = old
 
 ## Postes de madera (0,6 × 0,6 m) separados 1,6 m y 0,6 m más altos: desde uno, SALTO hacia el
