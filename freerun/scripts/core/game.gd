@@ -118,6 +118,8 @@ func _ready() -> void:
 	combo.combo_bailed.connect(_on_combo_bailed)
 	ui.mode_selected.connect(start_mode)
 	SaveData.outfit_changed.connect(apply_outfit)
+	course_tracker.course_finished.connect(_on_course_result)
+	rpg.game_over.connect(_on_game_over_screen)
 	apply_outfit()
 	ui.resume_requested.connect(func(): set_paused(false))
 	_diag_start.call_deferred()
@@ -362,6 +364,28 @@ func show_menu() -> void:
 	router.enabled = false
 	_place_player("freerun")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+## ¡NIVEL SUPERADO!: premio en monedas por terminar el circuito y estrellas conseguidas
+func _on_course_result(res: Dictionary) -> void:
+	var pts := int(res.get("points", 0))
+	var coins := 50 + pts / 200
+	SaveData.add_coins(coins)
+	SaveData.save()
+	var nm := String(res.get("id", ""))
+	for c in level_info.get("courses", []):
+		if String(c.get("circuit", c.id)) == nm:
+			nm = String(c.get("circuit_name", c.name))
+			break
+	ui.result_panel.show_result("level", {"name": nm, "points": pts, "coins": coins, "record": bool(res.get("record", false)),
+		"stars": KitMenu.circuit_stars({"id": String(res.get("id", ""))}), "time_txt": CourseTracker._fmt(float(res.get("time", 0.0)))})
+
+## PARTIDA TERMINADA (game over del modo supervivencia)
+func _on_game_over_screen() -> void:
+	var score := int(combo.total_score)
+	var rec := SaveData.submit_record("session_best_score", score)
+	ui.result_panel.show_result("over", {"score": score, "combo": int(combo.best_combo), "record": rec and score > 0,
+		"time_txt": CourseTracker._fmt(ui.play_time)})
+	ui.play_time = 0.0
 
 ## Equipación comprada en la tienda (color de la ropa del atleta)
 func apply_outfit() -> void:

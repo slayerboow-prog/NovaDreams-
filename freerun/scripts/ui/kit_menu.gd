@@ -5,6 +5,7 @@ extends Control
 ## La ciudad sigue viéndose detrás.
 
 signal shop_requested
+signal online_requested
 signal achievements_requested
 
 var ui: GameUI
@@ -36,7 +37,7 @@ func setup(g: GameUI) -> void:
 	ui = g
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var items := [["JUGAR", "play", func(): _go("modes")], ["ONLINE", "globe", func(): ui.comp.open_hub()],
+	var items := [["JUGAR", "play", func(): _go("modes")], ["ONLINE", "globe", func(): online_requested.emit()],
 		["AJUSTES", "gear", func(): ui.open_settings()], ["TIENDA", "cart", func(): shop_requested.emit()],
 		["LOGROS", "trophy", func(): achievements_requested.emit()]]
 	if not OS.has_feature("web"):

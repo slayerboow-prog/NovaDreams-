@@ -173,7 +173,7 @@ func _gui_input(e: InputEvent) -> void:
 		scroll = clampf(scroll + (-row_h if e.button_index == MOUSE_BUTTON_WHEEL_UP else row_h), 0.0, max_scroll)
 		accept_event()
 		return
-	var pressed_ev := (e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT) or e is InputEventScreenTouch
+	var pressed_ev: bool = (e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT) or e is InputEventScreenTouch
 	if pressed_ev:
 		if e.pressed:
 			_press_pos = e.position

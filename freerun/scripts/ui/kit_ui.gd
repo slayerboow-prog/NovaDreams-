@@ -222,6 +222,7 @@ class Btn:
 	var icon := ""
 	var primary := false
 	var accent := YEL
+	var tag := ""                 # etiqueta a la derecha (p. ej. PRÓXIMAMENTE)
 	var font_size := 0
 	var hover := false
 	var down := false
@@ -278,6 +279,11 @@ class Btn:
 			KitUI.icon(self, icon, Vector2(x + size.y * 0.32, size.y * 0.5), size.y * 0.56, fg)
 			x += size.y * 0.78
 		KitUI.txt(self, Vector2(x, size.y * 0.5 + fs * 0.36), text, fs, fg, 0)
+		if tag != "":
+			var tw_ := KitUI.tw(tag, 15) + 18
+			var tr := Rect2(size.x - tw_ - 12, size.y * 0.5 - 12, tw_, 24)
+			KitUI.brush(self, tr, KitUI.MAG)
+			KitUI.txt(self, tr.position + Vector2(9, 18), tag, 15, KitUI.WHITE, 0)
 
 
 ## Tarjeta inclinada (modos y mundos): ilustración, borde de color, título en dos líneas y pie opcional.

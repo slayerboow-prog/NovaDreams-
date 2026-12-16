@@ -38,6 +38,11 @@ var comp: CompUI
 var main_menu: Control
 var menu_back_btn: Control
 var pause_menu: Control
+var shop_panel: KitShop
+var achievements_panel: KitAchievements
+var result_panel: KitResult
+var online_panel: KitOnline
+var play_time := 0.0                 # tiempo de juego desde que empezó la partida (para PARTIDA TERMINADA)
 var settings_panel: Control
 var athlete_panel: Control
 var library_panel: Control
@@ -107,6 +112,8 @@ func _build_rotate_overlay() -> void:
 	add_child(rotate_overlay)
 
 func _process(_dt: float) -> void:
+	if hud and hud.visible and not get_tree().paused:
+		play_time += _dt
 	if replay_ui and replay_ui.visible and game and game.replay.playing:
 		_rp_sync = true
 		_rp_slider.value = game.replay.progress()
@@ -430,8 +437,25 @@ func _build_main_menu() -> void:
 	mm.name = "MainMenu"
 	add_child(mm)
 	mm.setup(self)
-	mm.shop_requested.connect(func(): popup("Tienda: próximamente", KitUI.YEL))
-	mm.achievements_requested.connect(func(): popup("Logros: próximamente", KitUI.YEL))
+	shop_panel = KitShop.new()
+	shop_panel.theme = theme_res
+	add_child(shop_panel)
+	shop_panel.setup(self)
+	achievements_panel = KitAchievements.new()
+	achievements_panel.theme = theme_res
+	add_child(achievements_panel)
+	achievements_panel.setup(self)
+	result_panel = KitResult.new()
+	result_panel.theme = theme_res
+	add_child(result_panel)
+	result_panel.setup(self)
+	online_panel = KitOnline.new()
+	online_panel.theme = theme_res
+	add_child(online_panel)
+	online_panel.setup(self)
+	mm.online_requested.connect(func(): online_panel.open())
+	mm.shop_requested.connect(func(): shop_panel.open())
+	mm.achievements_requested.connect(func(): achievements_panel.open())
 	main_menu = mm
 	menu_back_btn = mm.back_btn
 
@@ -694,6 +718,7 @@ func open_settings() -> void:
 
 func show_main_menu(v: bool) -> void:
 	main_menu.visible = v
+	play_time = 0.0
 	if menu_back_btn:
 		menu_back_btn.visible = v and game != null and String(game.get("last_mode")) != ""
 
