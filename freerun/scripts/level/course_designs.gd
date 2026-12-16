@@ -15,7 +15,7 @@ static func all() -> Array:
 		_v1(), _v2(), _v3(), _v4(), _v5(),
 		_m2(), _m3(), _m4(), _m5(),
 		_a1(), _a2(), _a3(), _a4(), _a5(),
-		_x1(), _x2(), _x3()] + playground(PG_ORIGIN, PG_YAW, PG_TURN)
+		_x1(), _x2(), _x3()] + playground(PG_ORIGIN, PG_YAW, PG_TURN) + cliffside(CS_ORIGIN)
 
 static func _def(id: String, name: String, kind: String, diff: int, env: String, anchor: Vector3, yaw: float, floor_mat: String, desc: String, width := 10.0) -> CourseLane:
 	return CourseLane.new({"id": id, "name": name, "kind": kind, "diff": diff, "env": env, "anchor": anchor,
@@ -547,4 +547,100 @@ static func _pg_side_dressing(L: CourseLane, z0: float, z1: float, hw: float, lo
 			L.scenery("lamp", -sd * (hw - 0.4), z - 2.0, Vector3(0.2, 4.6, 0.2), "steel")
 		z -= 9.5 if long else 7.0
 		i += 1
+	L.z = zc
+
+## CLIFFSIDE ADVENTURE (45-60 s): circuito en U por la costa oeste, junto al mar. Rocas, madera,
+## palmeras, una cascada y el horizonte. Tres tramos:
+##   A (hacia el sur): carrera por la roca · salto de longitud · kong sobre una estructura de
+##     madera · wall run en el muro de piedra · escalera a la plataforma · frontflip
+##   B (hacia el este): kong (monkey) sobre el bloque de roca · barras entre dos estructuras
+##   C (hacia el norte): rampa a la plataforma elevada · salto y rodada · wall flip en el muro de
+##     piedra · sprint final por el puente de madera
+const CS_ORIGIN := Vector3(-468, 0, 174)
+const CS_YAW := 180.0
+const CS_W := 10.0
+const CS_PAD := 12.0
+
+static func cliffside(o: Vector3, r := CS_YAW) -> Array:
+	var hw := CS_W * 0.5
+	var A := _def("cs1", "Cliffside Adventure · 1", "mixto", 1, "Costa", o, r, "rock",
+		"Circuito por la costa: salto largo, kong, wall run, frontflip, barras, salto con rodada, wall flip y puente.", CS_W)
+	A.leg_of("cs", "Cliffside Adventure", 0, 3)
+	A.c.corner = CS_PAD
+	A.run(5).block("1 · Plataforma de roca", 1.0, 6.0, "rock", "Subir corriendo", "roca a 1 m", "Rodearla")
+	A.leap(3.0).block("2 · Roca del salto largo", 1.0, 5.0, "rock_d", "Salto de longitud (3 m)", "roca a 1 m", "Bajar y volver a subir")
+	A.drop(3.0)
+	A.run(5).box("3 · Estructura de madera", 1.3, "wood", "Rodearla", "Kong Vault", "Kong Vault")
+	A.run(4.0).stairs("Escalera de madera", 1.5, 3.0, "wood")
+	A.block("4 · Plataforma de madera", 1.5, 4.5, "wood", "Correr hasta el borde", "plataforma a 1,5 m", "Bajar por la escalera")
+	A.flip("flip_front", 1.8, 6.0, "Frontflip|Webster", false, "sand")
+	A.gate()
+	A.run(1.9)
+	_cs_dressing(A, -2.0, -50.0, hw, 1.0)
+	_cs_terrace(A, A.z - 10.0)
+	var a: Dictionary = A.finish(10.0)
+	var B := _def("cs2", "Cliffside Adventure · 2", "mixto", 1, "Costa", _cs_next(a), r + 90.0, "rock", "", CS_W)
+	B.leg_of("cs", "Cliffside Adventure", 1, 3)
+	B.c.corner = CS_PAD
+	B.run(7).wallrun("5 · Muro de piedra (wall run)", 8.0, "rock_d", "Correr por el suelo junto al muro", 0.0, hw - 1.6)
+	B.run(7).bar("6 · Barras entre estructuras", "Pasar por debajo")
+	B.scenery("box", -2.4, 0.0, Vector3(1.2, 3.0, 1.2), "wood", true)
+	B.scenery("box", 2.4, 0.0, Vector3(1.2, 3.0, 1.2), "wood", true)
+	B.gate()
+	B.run(4)
+	_cs_terrace(B, B.z - 10.0)
+	var bb: Dictionary = B.finish(10.0)
+	var C := _def("cs3", "Cliffside Adventure · 3", "mixto", 1, "Costa", _cs_next(bb), r + 180.0, "rock", "", CS_W)
+	C.leg_of("cs", "Cliffside Adventure", 2, 3)
+	C.run(6).box("7 · Bloque de roca (monkey)", 1.2, "rock", "Rodearlo", "Kong Vault", "Kong Vault")
+	C.run(6).stairs("Rampa de roca", 3.0, 6.0, "rock")
+	C.block("8 · Plataforma elevada", 3.0, 3.0, "rock_d", "Correr hasta el borde", "plataforma a 3 m", "Bajar por la rampa")
+	C.roll_drop(3.0)
+	C.run(6).wall_trick("9 · Muro de piedra (wall flip)", "wall_flip", "Wall Flip", 3.0, 1.0, "rock_d", "Palm flip; rodearlo", 1.0)
+	C.gate()
+	C.run(6).block("10 · Puente de madera", 0.5, 12.0, "wood", "Sprint final", "puente de 12 m", "Por el lado")
+	C.drop(2.0).run(2.0)
+	_cs_dressing(C, -2.0, -80.0, hw, -1.0)
+	_cs_falls(C)
+	var cc: Dictionary = C.finish(2.0)
+	return [a, bb, cc]
+
+## Salida del tramo siguiente (giro a la izquierda en la esquina del anterior).
+static func _cs_next(prev: Dictionary) -> Vector3:
+	return Courses.to_world(prev, Vector3(-CS_W * 0.5, 0, -float(prev.length) + CS_PAD * 0.5))
+
+## Decoración costera a los lados: palmeras, rocas, vegetación y faroles de madera.
+static func _cs_dressing(L: CourseLane, z0: float, z1: float, hw: float, sea: float) -> void:
+	var zc := L.z
+	L.z = 0.0
+	var z := z0 - 2.0
+	var i := 0
+	while z > z1:
+		var sd := sea if i % 2 == 0 else -sea
+		match i % 3:
+			0:
+				L.scenery("palm", sd * (hw + 0.8), z, Vector3(3.2, 7.0 + float(i % 2) * 1.5, 0.0), "bark")
+			1:
+				L.scenery("rocks", sd * (hw + 1.0), z, Vector3(2.6, 1.2, 2.2), "rock")
+				L.scenery("planter", sd * (hw + 1.0), z - 3.0, Vector3(1.6, 0.5, 2.4), "rock_d", false, 90.0)
+			2:
+				L.scenery("palm", sd * (hw + 1.2), z, Vector3(3.0, 6.0, 0.0), "bark")
+				L.scenery("rocks", sd * (hw + 2.0), z + 2.0, Vector3(1.6, 0.8, 1.4), "rock_d")
+		z -= 7.5
+		i += 1
+	L.z = zc
+
+## Cascada pequeña sobre una pared de roca, con su poza, en el lado de tierra del tramo C.
+static func _cs_falls(L: CourseLane) -> void:
+	var zc := L.z
+	L.z = 0.0
+	L.scenery("falls", CS_W * 0.5 + 3.5, -40.0, Vector3(4.0, 5.0, 0.0), "rock_d", true, 90.0)
+	L.z = zc
+
+## Terraza de roca más allá de la esquina (el suelo de la costa baja hacia la playa): al girar
+## hacia el tramo siguiente el atleta no cae por el desnivel aunque se pase un par de metros.
+static func _cs_terrace(L: CourseLane, z_end: float) -> void:
+	var zc := L.z
+	L.z = 0.0
+	L.scenery("box", 0.0, z_end - 2.0, Vector3(CS_W + 8.0, 3.0, 10.0), "rock", true, 0.0, -3.0)
 	L.z = zc
