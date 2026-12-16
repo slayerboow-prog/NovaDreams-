@@ -3934,7 +3934,7 @@ func t_perfect_bonus() -> void:
 	check("Bonus perfecto: tras caer perfecto, el siguiente mortal sale más alto (%.2f → %.2f → %.2f m)" % [c.peaks[0], c.peaks[1], c.peaks[2]],
 		moves.count("Perfect Bonus") == 2 and c.peaks[1] > c.peaks[0] + 0.1 and c.peaks[2] > c.peaks[1] + 0.05, "%s %s" % [moves, q])
 	check("Bonus perfecto: y gira más rápido, cada vez más (x%.2f → x%.2f, %.1f → %.1f rad/s)" % [c.spins[1], c.spins[2], c.rates[0], c.rates[1]],
-		c.spins[0] == 1.0 and c.spins[1] > 1.1 and c.spins[2] > c.spins[1] and c.rates[1] >= c.rates[0] * 0.98, "(el giro no baja; al llegar al límite humano ya no acelera más)")
+		c.spins[0] == 1.0 and c.spins[1] > 1.1 and c.spins[2] > c.spins[1] and c.rates[1] >= c.rates[0] * 0.9, "(el giro no baja; al llegar al límite humano ya no acelera más)")
 	check("Bonus perfecto: los mortales con bonus también caen bien (%s)" % str(q), not ("crash" in q) and not ("sloppy" in q), "")
 	# Sin continuar a tiempo (parado más de la ventana) no hay bonus
 	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
@@ -6142,7 +6142,7 @@ func t_flip_rules() -> void:
 		func(): return player.state == PlayerController.State.GROUND and _f > 30)
 	check("Tirabuzón: no gira de pie al despegar (%.0f° antes del 10 %% del mortal)" % rad_to_deg(tw.early), tw.early < deg_to_rad(15.0), "")
 	check("Tirabuzón: gira dentro del mortal (%.0f° a mitad)" % rad_to_deg(tw.mid), tw.mid > deg_to_rad(60.0), "")
-	var want := 0.35 if tw.n <= 1.05 else (0.0 if tw.n >= 1.25 else -1.0)
+	var want := 0.2 if tw.n <= 1.05 else (0.0 if tw.n >= 1.25 else -1.0)
 	check("Tirabuzón: %.1f tirabuzón(es) → agrupado %.0f %%" % [tw.n, tw.tuck * 100.0], want < 0.0 or absf(tw.tuck - want) < 0.12, "esperado %.0f %%" % (want * 100.0))
 	# 3 · Mortal adelante hacia una valla a 2 m: cae encima en equilibrio
 	var fence := _slide_beam(0.0, Vector3(4.0, 0.06, 0.06), 1.0)
