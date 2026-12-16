@@ -79,6 +79,7 @@ const PAD_LABELS := {0: "LATERAL", 1: "ADEL.+GIRO", 2: "ADELANTE", 3: "RUEDA AÉ
 func _ready() -> void:
 	rebuild_moves()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS   # botones horneados nítidos al reducirse
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 ## Escala de los controles. El diseño está en unidades de una pantalla de 720 de alto
@@ -1513,7 +1514,7 @@ func _draw_flip_buttons(font: Font, s: float) -> void:
 			_draw_free_slot(font, s, c, r, Neon.GOLD, hot)
 			continue
 		Neon.button(self, c, r, Neon.GOLD, hot, 0.97)
-		Neon.trick_icon(self, String(flip_btns[i][2]), c + Vector2(0, -r * 0.3), r * 0.44, Color(1, 1, 1, 0.97))
+		Neon.trick_icon(self, String(flip_btns[i][2]), c + Vector2(0, -r * 0.26), r * 0.52, Color(1, 1, 1, 0.97))
 		var lines := String(flip_btns[i][0]).split("\n")
 		var fs := 11.5 * s if lines.size() > 1 else 10.5 * s
 		for li in lines.size():
@@ -1632,7 +1633,7 @@ func _draw_controls() -> void:
 	var white := Color(1, 1, 1, minf(a + 0.3, 1.0))
 	var dark := Color(0.05, 0.07, 0.1, a * 0.6)
 	var accent := Color(0.15, 0.85, 0.78, minf(a + 0.2, 1.0))
-	var font := get_theme_default_font()
+	var font := Neon.heavy()
 	# Joystick
 	var joy_active := false
 	for f in _fingers.values():
@@ -2078,7 +2079,7 @@ func _draw_skill_bar(font: Font, s: float) -> void:
 		var b: Array = skill_bar[i]
 		var hot: bool = held == i or (_flash.has("skillbar_t") and int(_flash.get("skillbar_i", -1)) == i)
 		Neon.button(self, c, r, Neon.PURPLE, hot, 0.97)
-		Neon.trick_icon(self, String(b[3]), c + Vector2(0, -r * 0.24), r * 0.4, Color(1, 1, 1, 0.97))
+		Neon.trick_icon(self, String(b[3]), c + Vector2(0, -r * 0.2), r * 0.5, Color(1, 1, 1, 0.97))
 		var nm := String(b[0])
 		_label(font, c + Vector2(0, r * 0.5), nm, (9.0 if nm.length() > 8 else 10.0) * s, Color(1, 1, 1, 0.97))
 	var pc := skill_arrow_center()
@@ -2160,13 +2161,19 @@ func _draw_quick(font: Font, s: float, a: float) -> void:
 func _draw_neon_joy(font: Font, s: float, a: float, base: Vector2, active: bool) -> void:
 	var jr := JOY_R * s * (0.85 if salto_pages_enabled() else 1.0)
 	var al := clampf(a + 0.35, 0.5, 1.0)
-	Neon.disc(self, base, jr, Color(0.03, 0.05, 0.12, 0.5 * al))
-	Neon.ring(self, base, jr, maxf(2.0, jr * 0.07), Color(Neon.BLUE.darkened(0.55), 0.9 * al))
-	Neon.ring(self, base, jr * 0.97, maxf(1.5, jr * 0.03), Color(Neon.BLUE, 0.9 * al))
+	# Base de la hoja: halo azul de neón, aro metálico azul con filo claro y fondo oscuro translúcido
+	for k in 4:
+		Neon.ring(self, base, jr * (1.03 + 0.035 * k), jr * 0.05, Color(0.2, 0.55, 1.0, (0.3 - 0.07 * k) * al))
+	Neon.disc(self, base, jr, Color(0.04, 0.08, 0.2, 0.55 * al))
+	Neon.disc(self, base, jr * 0.8, Color(0.08, 0.16, 0.36, 0.35 * al))
+	Neon.ring(self, base, jr * 0.965, jr * 0.075, Color(0.1, 0.32, 0.8, 0.95 * al))
+	Neon.ring(self, base, jr * 0.995, jr * 0.022, Color(0.62, 0.85, 1.0, 0.95 * al))
+	Neon.ring(self, base, jr * 0.925, jr * 0.015, Color(0.02, 0.06, 0.18, 0.9 * al))
 	for d in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
-		Neon._chevron(self, base + d * jr * 0.8, jr * 0.12, d, Color(1, 1, 1, 0.8 * al), jr * 0.04)
+		Neon._chevron(self, base + d * jr * 0.74 + Vector2(0, jr * 0.015), jr * 0.12, d, Color(0, 0, 0, 0.5 * al), jr * 0.065)
+		Neon._chevron(self, base + d * jr * 0.74, jr * 0.12, d, Color(1, 1, 1, 0.95 * al), jr * 0.05)
 	var knob := base + Vector2(_joy_vec.x, -_joy_vec.y) * jr * 0.8
-	Neon.button(self, knob, 44.0 * s, Neon.BLUE, active, (0.95 if active else 0.85) * al)
+	Neon.button(self, knob, 50.0 * s, Color(0.2, 0.5, 1.0), active, al)
 	if _joy_vec.length() > 0.93:
 		_label(font, base + Vector2(0, -jr - 26 * s), "SPRINT", 26 * s, Color(Neon.CYAN, al))
 
@@ -2176,12 +2183,12 @@ func _draw_ring_hint(font: Font, s: float) -> void:
 	var hc := Vector2(size.x * 0.5, size.y * 0.46)   # bajo el marcador, sin pisarlo
 	var ha := clampf(1.0 - (_hint_time - 7.0) / 2.0, 0.0, 1.0)
 	if salto_pages_enabled():
-		_label(font, hc, "SALTO: toca = salto · botones de alrededor y barra de abajo: un truco por botón (‹ › más)", 20 * s, Color(1, 1, 1, ha))
-		_label(font, hc + Vector2(0, 34 * s), "Morado: tirabuzones (inclinar en el aire, círculos)", 20 * s, Color(1, 1, 1, ha))
+		_kit_hints(hc, s, ha, [["SALTO", "toca = salto · botones de alrededor y barra de abajo: un truco por botón (‹ › más)"],
+			["MORADO", "tirabuzones (inclinar en el aire, círculos)"]])
 		return
-	_label(font, hc, "Dibuja una dirección desde SALTO: cada página (botón dorado junto a SALTO) tiene 8 movimientos", 22 * s, Color(1, 1, 1, ha))
-	_label(font, hc + Vector2(0, 34 * s), "GIRO en el suelo: arriba rondada · abajo flic-flac · lado rueda · semicírculo desde arriba macaco", 22 * s, Color(1, 1, 1, ha))
-	_label(font, hc + Vector2(0, 68 * s), "Mantén el dedo tras deslizar = sigue girando · en el aire, GIRO = tirabuzones", 20 * s, Color(1, 1, 1, ha * 0.9))
+	_kit_hints(hc, s, ha, [["DESDE SALTO", "dibuja una dirección: cada página (botón dorado) tiene 8 movimientos"],
+		["GIRO EN EL SUELO", "arriba rondada · abajo flic-flac · lado rueda · semicírculo macaco"],
+		["MANTÉN EL DEDO", "sigue girando · en el aire, GIRO = tirabuzones"]])
 
 ## Rueda SALTO / MORTALES: centro SALTO y 4 zonas (ADELANTE, ATRÁS, LATERAL ← →).
 func _draw_wheel(font: Font, s: float, a: float, white: Color, dark: Color, accent: Color) -> void:
@@ -2367,9 +2374,11 @@ func _kit_hints(c: Vector2, s: float, a: float, rows: Array) -> void:
 		KitUI.txt(self, Vector2(r.position.x + kw + 26.0 * s, y + fs * 0.32), rest, fs, Color(KitUI.WHITE, a), 0, HORIZONTAL_ALIGNMENT_LEFT, -1, 700)
 
 func _label(font: Font, center: Vector2, text: String, fsize: float, color: Color) -> void:
-	var fs := int(fsize)
+	# Rótulos de botón más grandes y gruesos, como en la hoja de estilo (la letra condensada cabe)
+	var fs := int(fsize * (1.42 if fsize < 16.0 * _s() else 1.0))
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1, fs).x
-	draw_string_outline(font, center + Vector2(-w * 0.5, fs * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(2, int(fs * 0.18)), Color(0, 0, 0, color.a * 0.55))
+	draw_string_outline(font, center + Vector2(-w * 0.5, fs * 0.35 + maxf(1.0, fs * 0.06)), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(3, int(fs * 0.26)), Color(0, 0, 0, color.a * 0.45))
+	draw_string_outline(font, center + Vector2(-w * 0.5, fs * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(2, int(fs * 0.2)), Color(0.03, 0.02, 0.06, color.a * 0.85))
 	draw_string(font, center + Vector2(-w * 0.5, fs * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, color)
 
 

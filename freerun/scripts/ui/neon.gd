@@ -70,8 +70,8 @@ static func button(ci: CanvasItem, c: Vector2, r: float, col: Color, pressed: bo
 	var e := r * BTN_EXT
 	ci.draw_texture_rect(tex, Rect2(c - Vector2(e, e), Vector2(e, e) * 2.0), false, Color(1, 1, 1, alpha))
 
-const BTN_EXT := 1.16      # la textura cubre hasta 1,16·r (sombra y aro de pulsado)
-const BTN_PX := 112
+const BTN_EXT := 1.2       # la textura cubre hasta 1,2·r (halo de brillo y sombra)
+const BTN_PX := 176
 static var _btn_cache := {}
 static var _btn_bake_frame := -1
 
@@ -83,56 +83,89 @@ static func _button_tex(col: Color, pressed: bool) -> Texture2D:
 	if f == _btn_bake_frame:
 		return null
 	_btn_bake_frame = f
-	var tex := ImageTexture.create_from_image(_bake_button(col, pressed))
+	var bimg := _bake_button(col, pressed)
+	bimg.generate_mipmaps()
+	var tex := ImageTexture.create_from_image(bimg)
 	_btn_cache[key] = tex
 	return tex
 
-# Mismas capas que _button_draw, rasterizadas en CPU (r = 1 en unidades de la textura).
+# Botón de la hoja de estilo: halo de neón de su color, aro metálico biselado (claro arriba,
+# oscuro abajo, con filo brillante), surco oscuro y cara en degradado saturado con un reflejo
+# de cristal arriba. Se calcula píxel a píxel (r = 1 en unidades de la textura).
 static func _bake_button(col: Color, pressed: bool) -> Image:
 	var n := BTN_PX
-	var px := float(n) * 0.5 / BTN_EXT          # píxeles por unidad de radio
+	var px := float(n) * 0.5 / BTN_EXT
 	var ctr := Vector2(n, n) * 0.5
-	var oy := 0.05 if pressed else 0.0
-	var dark := col.darkened(0.62)
-	var base := col.darkened(0.25) if not pressed else col.lightened(0.15)
-	# capas: [tipo, centro_y, radio, color, grosor]; tipo 0 = disco, 1 = aro, 2 = arco de reflejo
-	var L := []
-	L.append([0, 0.1, 1.02, Color(0, 0, 0, 0.32), 0.0])
-	L.append([0, oy, 1.0, Color(dark, 0.92), 0.0])
-	L.append([0, oy, 0.9, Color(base.darkened(0.25), 0.9), 0.0])
-	for k in 5:
-		var t := float(k + 1) / 5.0
-		L.append([0, oy - 0.06 * t, 0.88 - 0.1 * t, Color(base.lerp(base.lightened(0.35), t), 0.22), 0.0])
-	L.append([2, oy - 0.08, 0.62, Color(1, 1, 1, 0.3), 0.09])
-	L.append([1, oy, 0.9, Color(base.lightened(0.5), 0.55), 0.04])
+	var c := col
+	var face_dark := Color.from_hsv(c.h, minf(1.0, c.s * 1.1 + 0.1), c.v * 0.5)
+	var face_lit := Color.from_hsv(c.h, minf(1.0, c.s * 1.05), 1.0)
 	if pressed:
-		L.append([1, oy, 1.06, Color(col.lightened(0.3), 0.7), 0.07])
+		face_dark = face_dark.lightened(0.2)
+		face_lit = face_lit.lightened(0.25)
+	var rim_hi := Color.from_hsv(c.h, c.s * 0.5, 1.0)
+	var rim_lo := Color.from_hsv(c.h, minf(1.0, c.s * 1.1), c.v * 0.6)
+	var glow := Color.from_hsv(c.h, c.s * 0.8, 1.0)
+	const RIM_IN := 0.82
 	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
 	for y in n:
 		for x in n:
 			var q := (Vector2(x + 0.5, y + 0.5) - ctr) / px
-			var acc := Color(0, 0, 0, 0)
-			for l in L:
-				var d := Vector2(q.x, q.y - float(l[1])).length()
-				var cov := 0.0
-				if l[0] == 0:
-					cov = clampf((float(l[2]) - d) * px + 0.5, 0.0, 1.0)
+			var d := q.length()
+			var out := Color(0, 0, 0, 0)
+			# Halo exterior (más fuerte al pulsar) y sombra hacia abajo
+			if d > 0.9:
+				var g := clampf(1.0 - (d - 1.0) / (BTN_EXT - 1.0), 0.0, 1.0)
+				out = Color(glow, (0.8 if pressed else 0.55) * g * g)
+				var sd := Vector2(q.x, q.y - 0.07).length()
+				var sh := clampf(1.0 - (sd - 0.98) / 0.12, 0.0, 1.0) * 0.45
+				out = _over(Color(0, 0, 0, sh), out)
+			var cov := clampf((1.0 - d) * px + 0.5, 0.0, 1.0)
+			if cov > 0.0:
+				var v := -q.y / maxf(d, 0.001)                     # 1 arriba, -1 abajo
+				var body: Color
+				if d >= RIM_IN:
+					# Aro metálico: degradado vertical con dos brillos laterales
+					var t := clampf(0.5 + 0.5 * v, 0.0, 1.0)
+					body = rim_lo.lerp(rim_hi, pow(t, 0.8))
+					var sheen := absf(q.x / maxf(d, 0.001))
+					body = body.lerp(Color.WHITE, 0.25 * pow(sheen, 6.0) * t)
+					var u := (d - RIM_IN) / (1.0 - RIM_IN)            # 0 dentro · 1 fuera
+					body = body.darkened(0.25 * (1.0 - u) * (1.0 - u))
+					if u > 0.84:                                   # filo exterior brillante
+						body = body.lerp(Color.WHITE, 0.35 * t)
+					if u < 0.14:                                   # surco oscuro hacia la cara
+						body = body.darkened(0.55)
 				else:
-					cov = clampf((float(l[4]) * 0.5 - absf(d - float(l[2]))) * px + 0.5, 0.0, 1.0)
-					if l[0] == 2 and cov > 0.0:
-						var ang := fposmod(atan2(q.y - float(l[1]), q.x), TAU)
-						if ang < PI * 1.12 or ang > PI * 1.88:
-							cov = 0.0
-				if cov <= 0.0:
-					continue
-				var lc: Color = l[3]
-				var sa := lc.a * cov
-				var oa := sa + acc.a * (1.0 - sa)
-				if oa > 0.0:
-					acc = Color((lc.r * sa + acc.r * acc.a * (1.0 - sa)) / oa, (lc.g * sa + acc.g * acc.a * (1.0 - sa)) / oa,
-						(lc.b * sa + acc.b * acc.a * (1.0 - sa)) / oa, oa)
-			img.set_pixel(x, y, acc)
+					# Cara: degradado radial y vertical, centro alto más claro
+					var k := clampf(0.72 + 0.32 * (-q.y / RIM_IN) - 0.6 * pow(d / RIM_IN, 2.0), 0.0, 1.0)
+					body = face_dark.lerp(face_lit, k)
+					# Reflejo de cristal (elipse arriba)
+					var e := pow(q.x / 0.6, 2.0) + pow((q.y + 0.42) / 0.26, 2.0)
+					if e < 1.0:
+						body = body.lerp(Color.WHITE, 0.32 * (1.0 - e) * clampf((-q.y - 0.2) * 3.0, 0.0, 1.0))
+					# Luz de rebote abajo
+					var b := pow(q.x / 0.55, 2.0) + pow((q.y - 0.62) / 0.14, 2.0)
+					if b < 1.0:
+						body = body.lerp(face_lit, 0.35 * (1.0 - b))
+				out = _over(Color(body, cov), out)
+			img.set_pixel(x, y, out)
 	return img
+
+## Letra de los botones: condensada muy gruesa y recta (como los rótulos de la hoja)
+static var _heavy: Font
+static func heavy() -> Font:
+	if _heavy == null:
+		var f = load("res://assets/fonts/BarlowCondensed-800.woff2")
+		_heavy = f if f is Font else ThemeDB.fallback_font
+	return _heavy
+
+static func _over(top: Color, under: Color) -> Color:
+	var oa := top.a + under.a * (1.0 - top.a)
+	if oa <= 0.0:
+		return Color(0, 0, 0, 0)
+	return Color((top.r * top.a + under.r * under.a * (1.0 - top.a)) / oa,
+		(top.g * top.a + under.g * under.a * (1.0 - top.a)) / oa,
+		(top.b * top.a + under.b * under.a * (1.0 - top.a)) / oa, oa)
 
 static func _button_draw(ci: CanvasItem, c: Vector2, r: float, col: Color, pressed: bool, alpha := 1.0) -> void:
 	var a := alpha
