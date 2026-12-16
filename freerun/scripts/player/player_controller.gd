@@ -3638,7 +3638,8 @@ func _try_rail_hop(only_find := false) -> bool:
 	# corriendo llega más lejos (hasta ~4,6 m a tope), como una precisión a la valla.
 	# only_find: solo comprueba si hay una valla fina pegada delante (no salta).
 	var spd := horizontal_velocity().length()
-	var reach := 1.3 if only_find else lerpf(3.0, 4.6, clampf((spd - 2.0) / 4.5, 0.0, 1.0))
+	# (pegado = pasarla con parkour: hasta 1,3 m trotando y 1,9 m a sprint, que se llega antes)
+	var reach := lerpf(1.3, 1.9, clampf((spd - 3.0) / 4.0, 0.0, 1.0)) if only_find else lerpf(3.0, 4.6, clampf((spd - 2.0) / 4.5, 0.0, 1.0))
 	var dirs: Array[Vector3] = []
 	var wd := wish_dir()
 	wd.y = 0.0
