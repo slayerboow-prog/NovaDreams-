@@ -128,7 +128,7 @@ func _process(dt: float) -> void:
 		fwd.y = 0
 		fwd = fwd.normalized() if fwd.length() > 0.1 else Vector3.FORWARD
 		var c := pl.global_position + Vector3.UP * 0.95
-		preview_cam.global_position = c + fwd.rotated(Vector3.UP, 0.35) * 4.2 + Vector3.UP * 0.25
+		preview_cam.global_position = c + fwd.rotated(Vector3.UP, 0.35) * 3.4 + Vector3.UP * 0.15
 		preview_cam.look_at(c, Vector3.UP)
 	if tab == 0 and sel != _preview_skin and ui.game and ui.game.rig and ui.game.rig.human:
 		_preview_skin = sel
@@ -193,7 +193,7 @@ func _draw() -> void:
 	if preview:
 		var tex := preview.get_texture()
 		var ts := Vector2(preview.size)
-		var sc := pr.size.y * 1.0 / ts.y
+		var sc := pr.size.y * 1.12 / ts.y
 		var dsz := ts * sc
 		draw_texture_rect(tex, Rect2(Vector2(pr.get_center().x - dsz.x * 0.5, pr.end.y - dsz.y * 0.96), dsz), false)
 	# Cabecera «» TIENDA «» y fila de pestañas
