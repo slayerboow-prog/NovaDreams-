@@ -3070,8 +3070,8 @@ func t_twist_layout_tuck() -> void:
 				var td := InputEventScreenDrag.new(); td.index = 12; td.position = rc + Vector2(90 if cs == "piru_largo" else 45, 0); touch._on_drag(td)
 				st.stage = 2
 			elif st.stage == 2:
-				if player.tricks.air_time > 0.35 and player.tricks.tuck_amount > 0.55:
-					st.layout = false                     # girando con GIRO: como mucho medio agrupado (1 tirabuzón = 50 %)
+				if player.tricks.air_time > 0.35 and player.tricks.tuck_amount > 0.65:
+					st.layout = false                     # girando con GIRO: como mucho medio agrupado (1 tirabuzón = 60 %)
 				var stop := 99.0 if cs == "piru_largo" else PI - 0.6       # (soltar un poco antes: el giro frena hasta el ½)
 				if absf(player.tricks.total_twist) > stop or player.time_to_ground() < 0.15:
 					te.pressed = false; touch._on_touch(te); touch.air_mode = false; st.stage = 3
