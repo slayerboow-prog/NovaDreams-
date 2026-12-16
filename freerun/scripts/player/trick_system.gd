@@ -634,10 +634,10 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 	if active and twist_shape() and style != "side" and not all_settled():
 		# (aunque se mantenga el botón de mortal: en el tirabuzón nunca va en bola)
 		tucked = false
-		# Mortal con tirabuzón, como un gimnasta: con 1 tirabuzón (piru) va 80 % estirado y 20 %
-		# agrupado con las piernas juntas; con más de 1 se estira del todo (90 %), piernas juntas
+		# Mortal con tirabuzón, como un gimnasta: con 1 tirabuzón (piru) va medio agrupado (60 %,
+		# rodillas dobladas) con las piernas juntas; con más de 1 se estira del todo, piernas juntas
 		var ntw := maxf(float(goal.twist) * twist_period, absf(total.twist)) / TAU
-		tuck_target = lerpf(0.2, 0.0, clampf((ntw - 1.0) / 0.25, 0.0, 1.0))
+		tuck_target = lerpf(0.6, 0.0, clampf((ntw - 1.0) / 0.25, 0.0, 1.0))
 	# Modo gestos: el botón de mortal agrupa de golpe (~0,12 s), como un atleta que se encoge
 	var close_rate := 9.5 if layout_twist else 9.0
 	tuck_amount = move_toward(tuck_amount, tuck_target, dt * (close_rate if tuck_target > tuck_amount else 6.0))

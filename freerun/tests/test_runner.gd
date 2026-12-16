@@ -169,6 +169,7 @@ func _run_all() -> void:
 	await t_rail_and_bar_side()
 	await t_rail_more()
 	await t_flick_tuck_after_twist()
+	await t_flip_wall_to_wall()
 	await t_post_precision()
 	await t_progression()
 	await t_rpg()
@@ -938,8 +939,8 @@ func t_twist_shape() -> void:
 		tk.sort(); kn.sort()
 		res.append([st.tw / TAU, tk[tk.size() / 2] if tk.size() > 0 else -1.0, kn[kn.size() / 2] if kn.size() > 0 else 9.0])
 	var one: Array = res[0]; var more: Array = res[1]
-	check("Tirabuzón: 1 giro al 20 %% agrupado (%.1f tb, %.2f) y más de 1 estirado (%.1f tb, %.2f), rodillas juntas (%.2f / %.2f m)" % [one[0], one[1], more[0], more[1], one[2], more[2]],
-		absf(float(one[1]) - 0.2) < 0.08 and float(more[0]) > 1.2 and float(more[1]) < 0.15 and float(one[2]) < 0.24 and float(more[2]) < 0.24, "")
+	check("Tirabuzón: 1 giro al 60 %% agrupado (%.1f tb, %.2f) y más de 1 estirado (%.1f tb, %.2f), rodillas juntas (%.2f / %.2f m)" % [one[0], one[1], more[0], more[1], one[2], more[2]],
+		absf(float(one[1]) - 0.6) < 0.1 and float(more[0]) > 1.2 and float(more[1]) < 0.15 and float(one[2]) < 0.24 and float(more[2]) < 0.24, "")
 	Settings.trick_controls = old_mode
 	Settings.force_touch_ui = old_touch
 
@@ -3069,8 +3070,8 @@ func t_twist_layout_tuck() -> void:
 				var td := InputEventScreenDrag.new(); td.index = 12; td.position = rc + Vector2(90 if cs == "piru_largo" else 45, 0); touch._on_drag(td)
 				st.stage = 2
 			elif st.stage == 2:
-				if player.tricks.air_time > 0.35 and player.tricks.tuck_amount > 0.55:
-					st.layout = false                     # girando con GIRO: como mucho medio agrupado (1 tirabuzón = 50 %)
+				if player.tricks.air_time > 0.35 and player.tricks.tuck_amount > 0.65:
+					st.layout = false                     # girando con GIRO: como mucho medio agrupado (1 tirabuzón = 60 %)
 				var stop := 99.0 if cs == "piru_largo" else PI - 0.6       # (soltar un poco antes: el giro frena hasta el ½)
 				if absf(player.tricks.total_twist) > stop or player.time_to_ground() < 0.15:
 					te.pressed = false; touch._on_touch(te); touch.air_mode = false; st.stage = 3
@@ -5334,6 +5335,46 @@ func t_flick_tuck_after_twist() -> void:
 	await frames(2)
 	Settings.trick_controls = old
 
+## De murito estrecho a murito (0,35 m de ancho y 0,6 m de alto, a 2,5 m): un mortal desde uno cae
+## de pie encima del otro (con y sin joystick).
+func t_flip_wall_to_wall() -> void:
+	var old := Settings.trick_controls
+	Settings.trick_controls = 5
+	var made: Array[Node] = []
+	for z in [22.0, 19.5]:
+		var body := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var bx := BoxShape3D.new()
+		bx.size = Vector3(4.0, 0.6, 0.35)
+		cs.shape = bx
+		body.add_child(cs)
+		game.add_child(body)
+		body.global_position = Vector3(-35, 0.3, z)
+		made.append(body)
+	await get_tree().physics_frame
+	for cfg in [[2, 0.0, "front sin joystick"], [2, 1.0, "front con joystick"], [0, 1.0, "lateral con joystick"]]:
+		await place(Vector3(-35, 0.7, 22.0), Vector3.FORWARD)
+		player.camera_yaw = 0.0
+		await run(func(i, f): pass, 20)
+		moves.clear(); landings.clear()
+		var st := {"air": 0}
+		await run(func(i, f):
+			i.move = Vector2(0, float(cfg[1])) if f < 12 else Vector2.ZERO
+			i.jump_pressed = f == 2
+			i.jump_held = f >= 2 and f < 10
+			if f == 4: i.flip_press = int(cfg[0])
+			if player.state == PlayerController.State.AIR: st.air += 1, 200,
+			func(): return st.air > 5 and player.state != PlayerController.State.AIR)
+		await run(func(i, f): pass, 20)
+		var p := player.global_position
+		var q: String = landings[-1].quality if not landings.is_empty() else "-"
+		check("De murito a murito con mortal (%s): cae encima del otro (z=%.2f, y=%.2f, %s, %s)" % [cfg[2], p.z, p.y, q, str(moves)],
+			absf(p.z - 19.5) < 0.2 and absf(p.y - 0.6) < 0.1 and q != "crash", "")
+	for b in made:
+		b.queue_free()
+	await get_tree().physics_frame
+	Settings.trick_controls = old
+
 ## Postes de madera (0,6 × 0,6 m) separados 1,6 m y 0,6 m más altos: desde uno, SALTO hacia el
 ## siguiente cae de pie en su centro con un salto de precisión (sin agarrarse al borde ni trepar).
 func t_post_precision() -> void:
@@ -6142,7 +6183,7 @@ func t_flip_rules() -> void:
 		func(): return player.state == PlayerController.State.GROUND and _f > 30)
 	check("Tirabuzón: no gira de pie al despegar (%.0f° antes del 10 %% del mortal)" % rad_to_deg(tw.early), tw.early < deg_to_rad(15.0), "")
 	check("Tirabuzón: gira dentro del mortal (%.0f° a mitad)" % rad_to_deg(tw.mid), tw.mid > deg_to_rad(60.0), "")
-	var want := 0.2 if tw.n <= 1.05 else (0.0 if tw.n >= 1.25 else -1.0)
+	var want := 0.6 if tw.n <= 1.05 else (0.0 if tw.n >= 1.25 else -1.0)
 	check("Tirabuzón: %.1f tirabuzón(es) → agrupado %.0f %%" % [tw.n, tw.tuck * 100.0], want < 0.0 or absf(tw.tuck - want) < 0.12, "esperado %.0f %%" % (want * 100.0))
 	# 3 · Mortal adelante hacia una valla a 2 m: cae encima en equilibrio
 	var fence := _slide_beam(0.0, Vector3(4.0, 0.06, 0.06), 1.0)

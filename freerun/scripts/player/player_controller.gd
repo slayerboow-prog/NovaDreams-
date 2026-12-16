@@ -3738,14 +3738,23 @@ func _aim_flip_at_rail() -> bool:
 	var y0 := takeoff_y
 	var g := _air_gravity_base()
 	var d := 0.15 if intent.move.length() > 0.3 else 0.7
+	var gap_seen := false
 	while d <= 3.6:
 		var q := Vector3(global_position.x, 0.0, global_position.z) + dir * d
 		d += 0.04                                  # (una valla de 6 cm no se escapa entre dos rayos)
 		var h := sensor.ray(Vector3(q.x, y0 + 1.9, q.z), Vector3(q.x, y0 - 0.6, q.z))
+		if h.is_empty() or float(h.position.y) < y0 - 0.25:
+			gap_seen = true                        # hueco (más bajo que el despegue) entre medias
 		if h.is_empty() or (h.normal as Vector3).y < 0.7:
 			continue
 		var top_y := float(h.position.y)
 		var dy := top_y - y0
+		if gap_seen and absf(dy) < 0.35:
+			# Murito estrecho a la misma altura al otro lado del hueco (de murito a murito): el
+			# mortal cae de pie en el centro de su parte de arriba
+			var nt := _narrow_top(Vector3(q.x, top_y, q.z), dir)
+			if not nt.is_empty():
+				return _aim_flip_land(nt.to as Vector3, top_y, g)
 		if dy < -0.5 or dy > 1.3 or absf(dy) < 0.25:
 			continue
 		var r := _rail_from_top(h.position)
@@ -3800,6 +3809,52 @@ func _aim_flip_at_rail() -> bool:
 		rail_aim_y = top_y
 		return true
 	return false
+
+## Parte de arriba estrecha (murito de 15-90 cm de fondo en la dirección del salto, al menos 60 cm
+## de largo) en `p`: devuelve {"to": su centro} o {}.
+func _narrow_top(p: Vector3, dir: Vector3) -> Dictionary:
+	var top_y := p.y
+	var has := func(q: Vector3) -> bool:
+		var h := sensor.ray(Vector3(q.x, top_y + 0.3, q.z), Vector3(q.x, top_y - 0.15, q.z))
+		return not h.is_empty() and absf(float(h.position.y) - top_y) < 0.08
+	var ef := 0.0
+	while ef < 0.95 and has.call(p + dir * (ef + 0.05)):
+		ef += 0.05
+	var eb := 0.0
+	while eb < 0.95 and has.call(p - dir * (eb + 0.05)):
+		eb += 0.05
+	var depth := ef + eb
+	if depth < 0.15 or depth > 0.9:
+		return {}
+	var c := p + dir * (ef - eb) * 0.5
+	var side := Vector3.UP.cross(dir).normalized()
+	if not (has.call(c + side * 0.3) and has.call(c - side * 0.3)):
+		return {}
+	if not sensor.ray(c + Vector3.UP * 0.1, c + Vector3.UP * 1.7).is_empty():
+		return {}
+	return {"to": c}
+
+## Ajusta el vuelo del mortal en curso para caer de pie en `to` (a la altura top_y), en la bajada.
+func _aim_flip_land(to: Vector3, top_y: float, g: float) -> bool:
+	var py := global_position.y
+	var vy := velocity.y
+	var disc := vy * vy - 2.0 * g * (top_y - py)
+	if disc <= 0.0:
+		return false
+	var tt := (vy + sqrt(disc)) / g
+	var dist := ObstacleSensor.flat(to - global_position).length()
+	var to_dir := ObstacleSensor.flat(to - global_position).normalized()
+	var hs := dist / maxf(tt, 0.1)
+	if hs > 6.5:
+		return false
+	velocity.x = to_dir.x * hs
+	velocity.z = to_dir.z * hs
+	jump_hs = hs
+	tricks.travel_speed = maxf(tricks.travel_speed, hs)
+	buoy_aimed = true
+	rail_aim_y = top_y
+	precision_t = 2.0                              # recepción de precisión: clava sin pasos
+	return true
 
 ## SALTO de precisión a un apoyo pequeño (poste, pilar, bloque estrecho de hasta 1,5 m) que está
 ## delante a 1-3,2 m, separado por un hueco y de -1,6 a +1 m de altura: salto guiado que cae en su

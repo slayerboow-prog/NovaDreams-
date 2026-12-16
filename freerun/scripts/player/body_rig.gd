@@ -2613,7 +2613,7 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 				for sd in ["_l", "_r"]:
 					var hv: Vector3 = gp.get("hip" + sd, Vector3.ZERO)
 					# tronco y piernas casi en línea: la cadera apenas se dobla (lo encogido va en las rodillas)
-					gp["hip" + sd] = Vector3(minf(hv.x, 0.5), 0.0, 0.1 if sd == "_l" else -0.1)   # rodillas y pies tocándose
+					gp["hip" + sd] = Vector3(minf(hv.x, 1.0), 0.0, 0.1 if sd == "_l" else -0.1)   # rodillas y pies tocándose
 				gp["knee_r"] = gp.get("knee_l", Vector3.ZERO)
 			_apply(p, gp, tr.tuck_amount * gather * (1.0 - open))
 		# Vuelta completada: se abre estirando las piernas hacia el suelo (no se queda "sentado"
