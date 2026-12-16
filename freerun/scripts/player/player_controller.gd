@@ -515,7 +515,11 @@ func _physics_process(dt: float) -> void:
 			pass                                   # mortal hacia una valla/barra: cae encima
 		elif air_kind in ["run", "stand"] and not buoy_air and not buoy_aimed and tricks.air_time < 0.4:
 			# Un mortal convierte la carrera en giro y altura: no sale lanzado hacia delante
-			var hvf := horizontal_velocity().limit_length(maxf(FLIP_HS, flip_over_hs))   # (salvo para pasar un obstáculo)
+			var cap := maxf(flip_hs_cap(), flip_over_hs)   # (salvo para pasar un obstáculo)
+			var gap_hs := _flip_gap_hs(cap)
+			var hvf := horizontal_velocity().limit_length(cap)
+			if gap_hs > 0.0:
+				hvf = ObstacleSensor.flat(horizontal_velocity()).normalized() * gap_hs   # se lanza al otro muro
 			velocity.x = hvf.x
 			velocity.z = hvf.z
 		if perfect_ready > 0 and tricks.air_time < 0.3:
@@ -1145,7 +1149,46 @@ func _edge_flip_assist(style: String, spd: float) -> void:
 const PRECISION_VY := 3.5               # salto de precisión: arco bajo (~0,6 m), como un atleta real
 const JUMP_DIST := 3.0                  # precisión y longitud: "10 pasos" (pies de punta a talón)
 const PRECISION_FLAT := 2.3             # sin borde delante: distancia de un salto de precisión
-const FLIP_HS := 3.8                    # velocidad horizontal máxima al hacer un mortal: conserva algo de la carrera (no se para) sin salir lanzado
+const FLIP_HS := 3.8                    # velocidad horizontal máxima de un mortal lanzado a sprint completo (busca distancia)
+const FLIP_HS_NEAR := 2.0               # mortal normal (parado o trotando): cae a ≤1,9 m de donde despega
+const WALL_FLIP_HS := 1.3               # mortal desde un muro: cae a ≤1,8 m de la pared
+
+## Mortal corriendo desde un muro hacia otro al otro lado de un hueco: si con el mortal corto
+## caería en el hueco, sale con la velocidad justa para clavar los pies encima del muro de enfrente
+## (lanzarse lejos a propósito). Devuelve -1 si no hay tal muro.
+func _flip_gap_hs(cap: float) -> float:
+	var hv := horizontal_velocity()
+	if hv.length() < 1.5:
+		return -1.0
+	var dir := ObstacleSensor.flat(hv).normalized()
+	var y0 := takeoff_y
+	var gap := false
+	var d := 0.5                                   # (más cerca el rayo daría con el propio cuerpo)
+	while d <= 4.6:
+		var q := global_position + dir * d
+		var h := sensor.ray(Vector3(q.x, y0 + 0.5, q.z), Vector3(q.x, y0 - 0.6, q.z))
+		var solid := not h.is_empty() and (h.normal as Vector3).y > 0.7
+		if not gap:
+			gap = not solid
+			if not gap and d > 2.0:
+				return -1.0                        # el borde aún queda lejos: mortal corto normal
+		elif solid:
+			var top_y := float(h.position.y)
+			var g := _air_gravity_base()
+			var vy := velocity.y
+			var disc := vy * vy - 2.0 * g * (top_y - global_position.y)
+			if disc <= 0.0:
+				return -1.0
+			var tt := (vy + sqrt(disc)) / g
+			var hs := (d + 0.3) / maxf(tt, 0.1)
+			return hs if hs > cap and hs <= 4.8 else -1.0
+		d += 0.1
+	return -1.0
+
+## Velocidad horizontal máxima al despegar un mortal: corto salvo a sprint completo (lanzarse lejos).
+func flip_hs_cap() -> float:
+	var spd := horizontal_velocity().length()
+	return lerpf(FLIP_HS_NEAR, FLIP_HS, clampf((spd - 6.2) / 1.4, 0.0, 1.0))
 const PRECISION_MAX_HS := 6.0
 const PRECISION_REACH := 3.7            # hasta dónde busca un borde donde caer (los recorridos tienen huecos de 3 m)
 var jump_target := Vector3.INF          # borde donde caer (salto de precisión / longitud)
@@ -1411,7 +1454,9 @@ func _state_air(dt: float) -> void:
 		# con precisión encima de otro muro
 		var max_s := maxf(hv.length(), t.run_speed)
 		if tricks.active and air_kind in ["run", "stand"] and not buoy_air:
-			max_s = maxf(hv.length(), FLIP_HS)         # en un mortal el joystick dirige, no acelera
+			max_s = maxf(hv.length(), FLIP_HS_NEAR)    # en un mortal el joystick dirige, no acelera
+		if tricks.active and air_kind == "wall":
+			max_s = minf(max_s, maxf(hv.length(), WALL_FLIP_HS))   # mortal de pared: cae cerca del muro
 		if air_kind in ["precision", "long"] or buoy_aimed:
 			max_s = maxf(jump_hs * 1.05, 1.5)       # dirige o frena, pero no acelera: el borde calculado vale
 		var acc := t.air_accel * (1.35 if tricks.active or air_kind in ["precision", "long"] else 1.0)
@@ -4564,7 +4609,7 @@ func _try_high_wall_flip(moving: bool) -> bool:
 	# Impulso en la pared (un paso en carrera, las manos parado) y mortal atrás alejándose de ella
 	facing = dir
 	var up := t.jump_velocity * (1.12 if moving else 1.0)
-	velocity = -dir * (1.8 if moving else 1.2) + Vector3.UP * up
+	velocity = -dir * (WALL_FLIP_HS if moving else 1.0) + Vector3.UP * up
 	_enter_air("wall")
 	tricks.takeoff_detail = "wallclimb" if moving else "palm"
 	_apply_jump_flick(Vector2(0, -1), true)
@@ -4847,8 +4892,11 @@ func _state_wallclimb(dt: float) -> void:
 		jump_buffer = 0.0
 		var palm := palm_t > 0.0
 		# Impulso de un atleta real (~0,8-0,9 s en el aire): antes salía a 6-7 m/s y flotaba
-		velocity = n * (1.9 if palm else 3.0) + Vector3.UP * (4.5 if palm else 5.3)
 		var wish := wish_dir()
+		# Mortal desde la pared: cae cerca del muro (≤1,8 m). Solo tirando del joystick hacia
+		# fuera (para lanzarse lejos a propósito) sale con más distancia.
+		var away := wish.dot(n) > 0.4 and not palm
+		velocity = n * (1.3 if palm else (3.0 if away else 1.5)) + Vector3.UP * (4.5 if palm else 5.3)
 		if wish.dot(n) > 0.4 and not palm:
 			facing = n                     # gira y sale de cara
 		_enter_air("wall")

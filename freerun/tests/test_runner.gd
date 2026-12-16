@@ -110,6 +110,7 @@ func _run_all() -> void:
 	await t_kong_vault()
 	await t_kong_hands()
 	await t_no_magic_after_vault()
+	await t_flip_distance()
 	await t_wall_run()
 	await t_ledge_climb()
 	await t_drop_hard_vs_roll()
@@ -1130,7 +1131,7 @@ func t_sideflip_air() -> void:
 		var head_fwd: float = Vector3(sa.head.x, 0, sa.head.z).dot(d.normalized()) if d.length() > 0.3 else 0.0
 		check("Sideflip en el aire (%s%s): de lado (%.0f° respecto al avance), cabeza hacia delante (%.2f), avanza %.1f m" % [
 			"izq." if cfg[0].x < 0 else "der.", ", joystick a la derecha" if wd == Vector3.RIGHT else "", side_ang, head_fwd, d.length()],
-			"Sideflip" in moves and side_ang > 65.0 and side_ang < 115.0 and head_fwd > 0.2 and d.length() > 1.5
+			"Sideflip" in moves and side_ang > 65.0 and side_ang < 115.0 and head_fwd > 0.2 and d.length() > 0.9
 			and (wd == Vector3.FORWARD or d.x > 0.8), "%s desplaz %s" % [moves, d])
 
 ## Controles definitivos: VAULT, AGARRAR, tricking de suelo con el joystick derecho, Kip-up.
@@ -7482,3 +7483,40 @@ func t_rpg() -> void:
 	SaveData.reset_progress_for_tests()
 	rpg.full_restore()
 
+
+
+## Mortales altos: caen cerca (≤1,9 m corriendo, ≤1,8 m desde un muro); solo a sprint completo
+## o hacia otro muro se lanzan más lejos.
+func _flip_dist(start: Vector3, stick: float, trig: Callable) -> float:
+	await place(start, Vector3.FORWARD)
+	var st := {"done": false, "air0": Vector3.INF, "land": Vector3.INF, "was_air": false}
+	await run(func(i, f):
+		i.move = Vector2(0, stick)
+		if not st.done and trig.call(i, f):
+			st.done = true
+		var airish: bool = player.state == PlayerController.State.AIR
+		if st.done and airish and st.air0 == Vector3.INF:
+			st.air0 = player.global_position
+		if airish:
+			st.was_air = true
+		if st.was_air and player.state == PlayerController.State.GROUND and st.land == Vector3.INF:
+			st.land = player.global_position, 360,
+		func(): return st.land != Vector3.INF)
+	if st.land == Vector3.INF or st.air0 == Vector3.INF:
+		return -1.0
+	return Vector2(st.land.x - st.air0.x, st.land.z - st.air0.z).length()
+
+func t_flip_distance() -> void:
+	for cfg in [["Webster corriendo", Vector2(0, 1)], ["Gainer corriendo", Vector2(0, -1)]]:
+		moves.clear()
+		var d := await _flip_dist(Vector3(-35, 0.1, 40), 1.0, func(i, f):
+			if f == 50:
+				i.jump_pressed = true; i.flick = cfg[1]; return true
+			return false)
+		check("%s: cae a ≤1,9 m del despegue (%.2f m)" % [cfg[0], d], d > 0.5 and d <= 1.95, str(moves))
+	moves.clear()
+	var dw := await _flip_dist(Vector3(0, 0.1, -32.5), 0.8, func(i, f):
+		if player.global_position.z <= -34.0:
+			i.pattern = {"id": "wall_flip"}; return true
+		return false)
+	check("Wall Flip: cae cerca del muro (≤1,8 m, %.2f m)" % dw, dw >= 0.0 and dw <= 1.8 and "Wall Flip" in moves, str(moves))
