@@ -1277,10 +1277,10 @@ func _long_jump() -> void:
 	var hv := horizontal_velocity()
 	var spd := hv.length()
 	var dir := hv / spd if spd > 0.5 else ObstacleSensor.flat(facing).normalized()
-	var vy := t.jump_velocity * 0.92 + spd * t.jump_speed_bonus
-	# Salto de longitud real: arco bajo y rápido que conserva casi toda la carrera (no frena en
-	# el aire ni flota a cámara lenta). La distancia sale de la velocidad que llevas.
-	var hs := clampf(spd * 0.9, 3.5, 7.5)
+	var vy := t.jump_velocity * 0.98 + spd * t.jump_speed_bonus
+	# Salto de longitud real: arco bajo y rápido. En la batida se frena (las piernas convierten parte
+	# de la carrera en altura): a sprint ~4,3 m con ~0,7 m de subida, como un traceur (antes 5,4 m).
+	var hs := clampf(spd * 0.68, 3.5, 6.0)
 	var natural := hs * 2.0 * vy / t.gravity
 	jump_target = Vector3.INF
 	var edge := _buoy_target(dir, 1.0, 9.5)
@@ -2732,9 +2732,9 @@ func auto_vault_kind(info: Dictionary, feet_y: float) -> Dictionary:
 			return {"kind": "Step Vault", "ideal": Vector2(0.15, 1.0), "mult": 0.85}
 		if spd > t.run_speed + 1.2 and d > 1.1:
 			return {"kind": "Dash Vault", "ideal": Vector2(1.0, 2.2), "mult": 1.0}
-		return {"kind": "Kong Vault", "ideal": Vector2(0.6, 2.0), "mult": 1.05, "boost": true}
+		return {"kind": "Kong Vault", "ideal": Vector2(0.6, 2.0), "mult": 0.9, "boost": true}
 	if depth < 1.9:
-		return {"kind": "Kash Vault", "ideal": Vector2(0.6, 2.0), "mult": 1.05, "boost": true}
+		return {"kind": "Kash Vault", "ideal": Vector2(0.6, 2.0), "mult": 0.9, "boost": true}
 	# Caja de 2 m o más: baja se sube con un paso, media se pasa con doble kong, alta se sube
 	if h < 0.75:
 		return {"kind": "Step Up", "ideal": Vector2(0.1, 1.2), "mult": 0.75}
@@ -2784,7 +2784,7 @@ func _try_vault() -> bool:
 	elif spd > t.run_speed + 1.2 and depth >= 0.75:
 		kind = "Kong Vault"
 		ideal = Vector2(0.7, 2.0)
-		speed_mult = 1.08
+		speed_mult = 0.9                 # el apoyo de manos frena algo: no sale lanzado más rápido de lo que entra
 	elif spd > t.run_speed + 1.2 and d > 1.1:
 		kind = "Dash Vault"
 		ideal = Vector2(1.0, 2.2)
@@ -4757,7 +4757,7 @@ func _state_wallrun(dt: float) -> void:
 	if is_on_floor():
 		_land()
 
-const TICTAC_MAX_HS := 4.0
+const TICTAC_MAX_HS := 3.3
 
 func _try_tic_tac() -> bool:
 	var hv := horizontal_velocity()
