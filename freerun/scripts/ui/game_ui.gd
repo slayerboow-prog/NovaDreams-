@@ -542,7 +542,7 @@ func open_travel() -> void:
 	travel_panel.visible = true
 	move_child(travel_panel, get_child_count() - 1)
 
-const VERSION := "2026.12.16-c"          # se sube en cada publicación (se ve en el menú de pausa)
+const VERSION := "2026.12.16-d"          # se sube en cada publicación (se ve en el menú de pausa)
 var map_screen: MapScreen
 
 ## Mapa del mundo a pantalla completa (pausa el juego mientras está abierto).
@@ -822,6 +822,9 @@ func show_replay(v: bool) -> void:
 
 func show_pause(v: bool) -> void:
 	pause_menu.visible = v
+	# En pausa solo se ve el juego detrás (sin marcador ni botones), como en la hoja
+	hud.modulate.a = 0.0 if v else 1.0
+	touch.modulate.a = 0.0 if v else 1.0
 
 func _apply_settings() -> void:
 	Settings.apply_audio()

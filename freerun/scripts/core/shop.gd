@@ -4,29 +4,29 @@ extends RefCounted
 ## ganadas jugando. Cada equipación tiñe la sudadera, el pantalón y las zapatillas del modelo.
 
 const SKINS := [
-	{"id": "original", "name": "ORIGINAL", "desc": "La equipación de siempre.", "price": 0,
-		"top": Color(1, 1, 1), "bottom": Color(1, 1, 1), "shoes": Color(1, 1, 1)},
-	{"id": "urbana", "name": "SKIN URBANA", "desc": "Destaca en el parkour con estilo propio.", "price": 800,
+	{"id": "urbana", "name": "SKIN URBANA", "desc": "Destaca en el parkour con estilo propio.", "price": 800, "thumb": 0,
 		"top": Color(0.32, 0.32, 0.36), "bottom": Color(0.22, 0.22, 0.25), "shoes": Color(0.9, 0.9, 0.9)},
-	{"id": "roja", "name": "FURIA ROJA", "desc": "Sudadera roja para no pasar desapercibido.", "price": 600,
+	{"id": "roja", "name": "FURIA ROJA", "desc": "Sudadera roja para no pasar desapercibido.", "price": 600, "thumb": 1,
 		"top": Color(1.0, 0.25, 0.22), "bottom": Color(0.3, 0.3, 0.34), "shoes": Color(1, 1, 1)},
-	{"id": "blanca", "name": "NIEVE", "desc": "Todo en blanco: limpia y elegante.", "price": 700,
+	{"id": "blanca", "name": "NIEVE", "desc": "Todo en blanco: limpia y elegante.", "price": 700, "thumb": 2,
 		"top": Color(1.6, 1.6, 1.65), "bottom": Color(1.4, 1.4, 1.45), "shoes": Color(1.3, 1.3, 1.3)},
-	{"id": "azul", "name": "AZUL ELÉCTRICO", "desc": "El color de la marca FREERUNN.", "price": 900,
+	{"id": "azul", "name": "AZUL ELÉCTRICO", "desc": "El color de la marca FREERUNN.", "price": 900, "thumb": 3,
 		"top": Color(0.25, 0.6, 1.4), "bottom": Color(0.35, 0.35, 0.45), "shoes": Color(0.4, 0.85, 1.4)},
-	{"id": "camo", "name": "CAMUFLAJE", "desc": "Verde militar para las azoteas.", "price": 1000,
-		"top": Color(0.55, 0.75, 0.4), "bottom": Color(0.45, 0.55, 0.35), "shoes": Color(0.7, 0.6, 0.45)},
-	{"id": "neon", "name": "NEÓN", "desc": "Magenta para brillar de noche en Neon.", "price": 1200,
-		"top": Color(1.3, 0.35, 1.4), "bottom": Color(0.3, 0.25, 0.4), "shoes": Color(1.4, 0.5, 1.4)},
-	{"id": "oro", "name": "LEYENDA DORADA", "desc": "Solo para los mejores: oro de pies a cabeza.", "price": 2500,
-		"top": Color(1.5, 1.15, 0.35), "bottom": Color(0.35, 0.3, 0.2), "shoes": Color(1.5, 1.2, 0.4)},
+	{"id": "marino", "name": "AZUL MARINO", "desc": "Discreta para las rutas de noche.", "price": 1000, "thumb": 4,
+		"top": Color(0.3, 0.35, 0.85), "bottom": Color(0.25, 0.25, 0.4), "shoes": Color(0.8, 0.8, 0.9)},
+	{"id": "contraste", "name": "CONTRASTE", "desc": "Sudadera blanca y pantalón negro.", "price": 1100, "thumb": 5,
+		"top": Color(1.6, 1.6, 1.65), "bottom": Color(0.2, 0.2, 0.22), "shoes": Color(0.3, 0.3, 0.32)},
+	{"id": "neon", "name": "NEÓN", "desc": "Detalles rosa para brillar de noche en Neon.", "price": 1200, "thumb": 6,
+		"top": Color(0.35, 0.3, 0.38), "bottom": Color(0.3, 0.25, 0.4), "shoes": Color(1.4, 0.5, 1.4)},
+	{"id": "original", "name": "ORIGINAL", "desc": "La equipación de siempre.", "price": 0, "thumb": 7,
+		"top": Color(1, 1, 1), "bottom": Color(1, 1, 1), "shoes": Color(1, 1, 1)},
 ]
 
 static func skin(id: String) -> Dictionary:
 	for s in SKINS:
 		if s.id == id:
 			return s
-	return SKINS[0]
+	return SKINS[SKINS.size() - 1]          # ORIGINAL
 
 static func owned(id: String) -> bool:
 	return id == "original" or (SaveData.shop.get("owned", []) as Array).has(id)
