@@ -2215,9 +2215,11 @@ func _gather_pose(kind: String, rs: float, ph: float) -> Dictionary:
 			# (piernas algo flexionadas y escalonadas: nada de ir como una tabla)
 			# Estirado al 90 % y con las piernas juntas (el 35 % de agrupado con 1 tirabuzón lo
 			# añade la forma del tirabuzón en TrickSystem)
-			return {"spine": Vector3(-0.06, 0, 0), "neck": Vector3(0.1, 0, 0),
-				"hip_l": Vector3(0.18, 0, 0.1), "hip_r": Vector3(0.18, 0, -0.1),
-				"knee_l": Vector3(-0.22, 0, 0), "knee_r": Vector3(-0.22, 0, 0),
+			# Cuerpo RECTO (hombros, cadera y pies en línea, nada de "plátano"): el eje inclinado
+			# del tirabuzón ya lo da la rotación, no el cuerpo
+			return {"spine": Vector3(0.0, 0, 0), "neck": Vector3(0.05, 0, 0),
+				"hip_l": Vector3(0.06, 0, 0.1), "hip_r": Vector3(0.06, 0, -0.1),
+				"knee_l": Vector3(-0.1, 0, 0), "knee_r": Vector3(-0.1, 0, 0),
 				"shoulder_l": Vector3(0.55, 0, 0.6), "shoulder_r": Vector3(0.55, 0, -0.6),
 				"elbow_l": Vector3(2.35, 0, 0), "elbow_r": Vector3(2.35, 0, 0)}
 		"kick":
@@ -2597,12 +2599,13 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 			if not tr.tucked:
 				# Medio agrupado por la forma del tirabuzón (no por el botón): solo piernas y cadera;
 				# los brazos siguen cruzados al pecho para girar
-				for k in ["shoulder_l", "shoulder_r", "elbow_l", "elbow_r"]:
+				for k in ["shoulder_l", "shoulder_r", "elbow_l", "elbow_r", "spine", "neck"]:
 					gp.erase(k)
 				# Piernas juntas (nada de rodillas abiertas como en el backflip) y las dos iguales
 				for sd in ["_l", "_r"]:
 					var hv: Vector3 = gp.get("hip" + sd, Vector3.ZERO)
-					gp["hip" + sd] = Vector3(hv.x, 0.0, 0.1 if sd == "_l" else -0.1)   # rodillas y pies tocándose
+					# tronco y piernas casi en línea: la cadera apenas se dobla (lo encogido va en las rodillas)
+					gp["hip" + sd] = Vector3(minf(hv.x, 0.5), 0.0, 0.1 if sd == "_l" else -0.1)   # rodillas y pies tocándose
 				gp["knee_r"] = gp.get("knee_l", Vector3.ZERO)
 			_apply(p, gp, tr.tuck_amount * gather * (1.0 - open))
 		# Vuelta completada: se abre estirando las piernas hacia el suelo (no se queda "sentado"

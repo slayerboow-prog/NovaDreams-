@@ -1,0 +1,301 @@
+class_name KitMenu
+extends Control
+## Menú principal con el estilo de la hoja del usuario: logo PROJECT FREERUNN, lista de pinceladas
+## (JUGAR, ONLINE, AJUSTES, TIENDA, LOGROS, SALIR) y las pantallas SELECCIONA UN MODO / UN MUNDO.
+## La ciudad sigue viéndose detrás.
+
+signal shop_requested
+signal online_requested
+signal achievements_requested
+
+var ui: GameUI
+var t := 0.0
+var screen := "main"               # main · modes · worlds · story · challenges
+var page := 0
+var main_btns: Array = []
+var back_btn: KitUI.Btn            # «VOLVER AL JUEGO» (si hay partida)
+var nav_back: KitUI.Btn            # «‹ VOLVER» en las pantallas de selección
+var cards: Array = []
+var prev_btn: KitUI.Btn
+var next_btn: KitUI.Btn
+var _thumbs := {}
+var _art: Texture2D
+
+const PER_PAGE := 4
+const WORLDS := [
+	["city", "CIUDAD\nMODERNA", "freerun", "origins", "7d6bff"],
+	["industrial", "ZONA\nINDUSTRIAL", "freerun", "industrial", "ff9d3c"],
+	["beach", "PLAYA\nPARADISÍACA", "beach", "", "27c8ff"],
+	["mountain", "MONTAÑA\nEXTREMA", "", "", "8a8fa8"],
+]
+const CHALLENGES := [
+	["challenge", "PARKOUR\nCHALLENGE", "ffd21f"], ["freestyle", "FREESTYLE\nCOMPETITION", "d43cff"],
+	["tricking", "TRICKING", "27c8ff"], ["water", "WATER\nTRICKS", "3ad0ff"], ["gym", "GIMNASIO\nPARKOUR", "3ef08a"],
+]
+
+func setup(g: GameUI) -> void:
+	ui = g
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	var items := [["JUGAR", "play", func(): _go("modes")], ["ONLINE", "globe", func(): online_requested.emit()],
+		["AJUSTES", "gear", func(): ui.open_settings()], ["TIENDA", "cart", func(): shop_requested.emit()],
+		["LOGROS", "trophy", func(): achievements_requested.emit()]]
+	if not OS.has_feature("web"):
+		items.append(["SALIR", "exit", func(): get_tree().quit()])
+	for i in items.size():
+		var b := KitUI.Btn.new(items[i][0], items[i][1], i == 0)
+		b.pressed.connect(items[i][2])
+		add_child(b)
+		main_btns.append(b)
+	back_btn = KitUI.Btn.new("VOLVER AL JUEGO", "restart", false)
+	back_btn.accent = KitUI.CYAN
+	back_btn.pressed.connect(func():
+		if ui.game and String(ui.game.last_mode) != "":
+			ui.mode_selected.emit(String(ui.game.last_mode)))
+	back_btn.visible = false
+	add_child(back_btn)
+	nav_back = KitUI.Btn.new("VOLVER", "chev_l", false)
+	nav_back.pressed.connect(func(): _go("modes" if screen in ["worlds", "story", "challenges"] else "main"))
+	add_child(nav_back)
+	prev_btn = KitUI.Btn.new("", "chev_l", false)
+	prev_btn.pressed.connect(func(): _page(-1))
+	add_child(prev_btn)
+	next_btn = KitUI.Btn.new("", "chev_r", false)
+	next_btn.pressed.connect(func(): _page(1))
+	add_child(next_btn)
+	for k in ["story", "free", "challenge", "online", "city", "industrial", "beach", "mountain", "tricking", "water", "gym", "freestyle", "circuit"]:
+		var p := "res://assets/ui/thumbs/%s.jpg" % k
+		if ResourceLoader.exists(p):
+			_thumbs[k] = load(p)
+	if ResourceLoader.exists("res://assets/ui/thumbs/menu_art.jpg"):
+		_art = load("res://assets/ui/thumbs/menu_art.jpg")
+	_go("main")
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED:
+		_layout()
+	elif what == NOTIFICATION_VISIBILITY_CHANGED and is_inside_tree() and visible:
+		t = 0.0
+		_go("main")
+
+func _go(s: String) -> void:
+	screen = s
+	page = 0
+	_build_cards()
+	_layout()
+
+func _page(d: int) -> void:
+	page = clampi(page + d, 0, maxi(_pages() - 1, 0))
+	_build_cards()
+	_layout()
+
+func _pages() -> int:
+	if screen == "story":
+		return ceili(_circuits().size() / float(PER_PAGE))
+	if screen == "challenges":
+		return ceili(CHALLENGES.size() / float(PER_PAGE))
+	return 1
+
+func _card(title: String, col: Color, art: String, cb: Callable) -> KitUI.Card:
+	var c := KitUI.Card.new(title, col, art)
+	c.tex = _thumbs.get(art)
+	c.pressed.connect(cb)
+	add_child(c)
+	cards.append(c)
+	return c
+
+func _build_cards() -> void:
+	for c in cards:
+		c.queue_free()
+	cards.clear()
+	match screen:
+		"modes":
+			var st := stars()
+			var h := _card("MODO\nHISTORIA", KitUI.YEL, "story", func(): _go("story"))
+			h.foot = "%d/%d" % [st[0], st[1]]
+			_card("CARRERA\nLIBRE", KitUI.CYAN, "free", func(): _go("worlds"))
+			_card("DESAFÍOS", KitUI.MAG, "challenge", func(): _go("challenges"))
+			_card("MULTIJUGADOR\nONLINE", Color("3a7bff"), "online", func(): ui.comp.open_hub())
+		"worlds":
+			for w in WORLDS:
+				var c := _card(w[1], Color(w[4]), w[0], _world_cb(w))
+				c.locked = String(w[2]) == ""
+		"challenges":
+			for i in range(page * PER_PAGE, mini((page + 1) * PER_PAGE, CHALLENGES.size())):
+				var e: Array = CHALLENGES[i]
+				var id := String(e[0])
+				var c := _card(e[1], Color(e[2]), id, func(): ui.mode_selected.emit(id))
+				c.tooltip_text = String(GameModes.info(id).get("desc", ""))
+		"story":
+			var cs := _circuits()
+			for i in range(page * PER_PAGE, mini((page + 1) * PER_PAGE, cs.size())):
+				var c: Dictionary = cs[i]
+				var nm := String(c.get("circuit_name", c.name)).to_upper()
+				var card := _card(_two_lines(nm), Courses_color(String(c.get("kind", ""))), "circuit", _circuit_cb(c))
+				card.foot = "%d/3" % circuit_stars(c)
+
+func _world_cb(w: Array) -> Callable:
+	return func():
+		if String(w[2]) == "":
+			ui.popup("Montaña Extrema: próximamente", KitUI.YEL)
+			return
+		ui.mode_selected.emit(String(w[2]))
+		if String(w[3]) != "" and ui.game:
+			ui.game.travel_to(String(w[3]))
+
+func _circuit_cb(c: Dictionary) -> Callable:
+	return func():
+		ui.mode_selected.emit("freerun")
+		if ui.game:
+			ui.game.travel_to_point(c.start, c.dir)
+
+static func Courses_color(kind: String) -> Color:
+	return {"urbano": KitUI.YEL, "vertical": KitUI.CYAN, "mortales": KitUI.MAG, "acro": Color("ff7a3c"), "mixto": KitUI.GREEN}.get(kind, KitUI.YEL)
+
+static func _two_lines(s: String) -> String:
+	if s.length() <= 12 or s.find(" ") < 0:
+		return s
+	var mid := s.length() / 2
+	var best := -1
+	for i in s.length():
+		if s[i] == " " and (best < 0 or absi(i - mid) < absi(best - mid)):
+			best = i
+	return s.substr(0, best) + "\n" + s.substr(best + 1)
+
+## Circuitos (la salida de cada uno; los de varios tramos cuentan una vez)
+func _circuits() -> Array:
+	var out := []
+	if ui == null or ui.game == null:
+		return out
+	for c in ui.game.level_info.get("courses", []):
+		if int(c.get("leg", 0)) == 0:
+			out.append(c)
+	return out
+
+## Estrellas de un circuito: 1 terminado, 2 con 10.000 pts, 3 con 25.000 pts
+static func circuit_stars(c: Dictionary) -> int:
+	var id := String(c.get("circuit", c.id))
+	if SaveData.get_record("course_" + id, null) == null:
+		return 0
+	var pts := int(SaveData.get_record("course_pts_" + id, 0))
+	return 1 + (1 if pts >= 10000 else 0) + (1 if pts >= 25000 else 0)
+
+func stars() -> Array:
+	var cs := _circuits()
+	var n := 0
+	for c in cs:
+		n += circuit_stars(c)
+	return [n, cs.size() * 3]
+
+func _layout() -> void:
+	if main_btns.is_empty():
+		return
+	var main := screen == "main"
+	var m := 40.0
+	var bh := clampf(size.y * 0.08, 46.0, 62.0)
+	var y := clampf(size.y * 0.42, 250.0, 330.0)
+	for i in main_btns.size():
+		var b: KitUI.Btn = main_btns[i]
+		b.visible = main
+		b.size = Vector2(380 if i == 0 else 330, bh * (1.15 if i == 0 else 1.0))
+		b.position = Vector2(m, y)
+		y += b.size.y + 8
+	back_btn.visible = main and ui != null and ui.game != null and String(ui.game.get("last_mode")) != ""
+	back_btn.size = Vector2(330, bh)
+	back_btn.position = Vector2(size.x - m - 330, size.y - m - bh)
+	nav_back.visible = not main
+	nav_back.size = Vector2(170, 46)
+	nav_back.position = Vector2(m - 10, size.y - m - 46)
+	var pages := _pages()
+	prev_btn.visible = not main and pages > 1
+	next_btn.visible = prev_btn.visible
+	if cards.is_empty():
+		return
+	var n := cards.size()
+	var gap := 22.0
+	var top := 120.0
+	var avail_h := size.y - top - 110.0
+	var cw := minf((size.x - 2 * m - 120 - gap * (PER_PAGE - 1)) / PER_PAGE, avail_h * 0.6)
+	var ch := minf(cw * 1.75, avail_h)
+	var total := n * cw + (n - 1) * gap
+	var x0 := (size.x - total) * 0.5
+	for i in n:
+		var c: KitUI.Card = cards[i]
+		c.size = Vector2(cw, ch)
+		c.position = Vector2(x0 + i * (cw + gap), top)
+	prev_btn.size = Vector2(54, 54)
+	next_btn.size = Vector2(54, 54)
+	prev_btn.position = Vector2(x0 - 80, top + ch * 0.5 - 27)
+	next_btn.position = Vector2(x0 + total + 26, top + ch * 0.5 - 27)
+
+func _process(dt: float) -> void:
+	if visible:
+		t += dt
+		queue_redraw()
+
+func coins() -> int:
+	var v = SaveData.get("coins")
+	return int(v) if v != null else 0
+
+func _draw() -> void:
+	KitUI.backdrop(self, size, 0.8 if screen == "main" else 0.55)
+	if screen != "main":
+		ArenaStyle.vgrad(self, PackedVector2Array([Vector2.ZERO, Vector2(size.x, 0), size, Vector2(0, size.y)]), Color(0.03, 0.01, 0.08, 0.55), Color(0.03, 0.01, 0.08, 0.75))
+	KitUI.coin_chip(self, Vector2(size.x - 30, 24), coins())
+	match screen:
+		"main":
+			_draw_menu_art()
+			_draw_logo(Vector2(40, 34))
+		"modes":
+			KitUI.header(self, Vector2(48, 82), "SELECCIONA UN MODO", 52)
+		"worlds":
+			KitUI.header(self, Vector2(40, 82), "SELECCIONA UN MUNDO", 52, "crown")
+			_star_pill()
+		"challenges":
+			KitUI.header(self, Vector2(48, 82), "DESAFÍOS", 52)
+		"story":
+			KitUI.header(self, Vector2(48, 82), "MODO HISTORIA", 52)
+			_star_pill()
+
+func _star_pill() -> void:
+	var st := stars()
+	var s := "%d/%d" % [st[0], st[1]]
+	var w := KitUI.tw(s, 30) + 70
+	var r := Rect2(size.x * 0.5 - w * 0.5, size.y - 92, w, 44)
+	if not cards.is_empty():
+		var last: Control = cards[0]
+		r.position.y = minf(last.position.y + last.size.y + 22, size.y - 60)
+	KitUI.brush(self, r.grow(6), Color(KitUI.INK, 0.9))
+	KitUI.star(self, r.position + Vector2(26, 22), 15)
+	KitUI.txt(self, r.position + Vector2(50, 33), s, 30, KitUI.WHITE)
+
+## Ilustración del atleta saltando sobre la ciudad (derecha), fundida con el mundo por la izquierda
+func _draw_menu_art() -> void:
+	if _art == null:
+		return
+	var ts := _art.get_size()
+	var h := size.y
+	var w := ts.x * h / ts.y
+	var x0 := size.x - w
+	var a := CompUI.ease_in(t, 0.0, 0.6)
+	var n := 24
+	for i in n:                                   # tiras verticales con alfa creciente (fundido)
+		var u0 := float(i) / n
+		var u1 := float(i + 1) / n
+		var al := clampf(u0 * 3.0, 0.0, 1.0) * a
+		draw_texture_rect_region(_art, Rect2(x0 + w * u0, 0, w * (u1 - u0) + 1, h), Rect2(ts.x * u0, 0, ts.x * (u1 - u0), ts.y), Color(1, 1, 1, al))
+
+func _draw_logo(p: Vector2) -> void:
+	var a := CompUI.ease_in(t, 0.0, 0.5)
+	var x := p.x - 30.0 * (1.0 - a)
+	var big := clampi(int(size.y * 0.16), 92, 150)
+	var fw := KitUI.tw("FREERUNN", big)
+	# trazo azul eléctrico detrás del logo
+	KitUI.brush(self, Rect2(x - 20, p.y + big * 0.5, fw + 70, big * 1.0), Color(KitUI.CYAN, 0.35 * a), true)
+	KitUI.brush(self, Rect2(x + fw * 0.35, p.y + big * 0.95, fw * 0.75, big * 0.32), Color(KitUI.MAG, 0.55 * a))
+	KitUI.crown(self, Vector2(x + 40, p.y + 26), 50, Color(KitUI.YEL, a))
+	KitUI.txt(self, Vector2(x + 78, p.y + 64), "PROJECT", int(big * 0.46), Color(KitUI.WHITE, a), 8)
+	var by := p.y + 58 + big * 0.86
+	draw_string_outline(KitUI.fi(), Vector2(x + 4, by), "FREERUNN", HORIZONTAL_ALIGNMENT_LEFT, -1, big, 22, Color(KitUI.CYAN, 0.35 * a))
+	KitUI.txt(self, Vector2(x + 4, by), "FREERUNN", big, Color(KitUI.WHITE, a), 12)
+	KitUI.txt(self, Vector2(x + 34, by + 34), "PARKOUR • FREERUNNING • NO LIMITS", int(big * 0.21), Color(KitUI.WHITE, 0.92 * a), 6, HORIZONTAL_ALIGNMENT_LEFT, -1, 700)

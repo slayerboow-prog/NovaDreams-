@@ -98,6 +98,14 @@ func build(joints: Dictionary) -> bool:
 ## Materiales del atleta: el exportador los deja todos semitransparentes (orden de dibujo
 ## incorrecto y piel de plástico). Piel, ropa y zapatillas opacas con su rugosidad real y un leve
 ## contraluz en la ropa que despega la silueta del fondo.
+## Materiales de la ropa (para teñirlos con la equipación de la tienda)
+var _outfit_mats := {}       # "top" / "bottom" / "shoes" -> [material, color base]
+
+func apply_outfit(sk: Dictionary) -> void:
+	for part in _outfit_mats:
+		var e: Array = _outfit_mats[part]
+		(e[0] as StandardMaterial3D).albedo_color = (e[1] as Color) * (sk.get(part, Color(1, 1, 1)) as Color)
+
 func _tune_materials(mi: MeshInstance3D) -> void:
 	for i in mi.mesh.get_surface_count():
 		var src := mi.mesh.surface_get_material(i) as StandardMaterial3D
@@ -108,6 +116,12 @@ func _tune_materials(mi: MeshInstance3D) -> void:
 		if REALISTIC:
 			_tune_real(m, nm)
 			mi.set_surface_override_material(i, m)
+			var part := "top" if nm.contains("casualsuit") else ("bottom" if nm.contains("worksuit") or nm.contains("pocket") else ("shoes" if nm.contains("shoe") else ""))
+			if part != "":
+				if not _outfit_mats.has(part):
+					_outfit_mats[part] = [m, m.albedo_color]
+				else:
+					_outfit_mats[part + str(i)] = [m, m.albedo_color]
 			continue
 		m.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 		m.metallic = 0.0

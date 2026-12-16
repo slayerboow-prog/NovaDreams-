@@ -8,6 +8,12 @@ var records := {}       # clave -> valor (mejor puntuación, mejor tiempo...)
 var stats := {}         # clave -> contador (movimientos realizados, caídas...)
 var ghosts := {}        # clave de reto -> Array de muestras del mejor recorrido
 var progress := {}      # nivel, XP, puntos y atributos del atleta (ver Progression)
+var coins := 0          # monedas ganadas jugando (tienda de equipaciones, sin dinero real)
+var shop := {}          # owned: equipaciones compradas · equipped · claimed: logros cobrados
+var _coin_frac := 0.0
+
+signal coins_changed
+signal outfit_changed
 
 signal progress_changed
 var _dirty := false
@@ -19,6 +25,8 @@ func _ready() -> void:
 		stats = cfg.get_value("data", "stats", {})
 		ghosts = cfg.get_value("data", "ghosts", {})
 		progress = cfg.get_value("data", "progress", {})
+		coins = int(cfg.get_value("data", "coins", 0))
+		shop = cfg.get_value("data", "shop", {})
 	_fix_progress()
 
 ## Guarda un récord si mejora. higher_is_better=false para tiempos.
@@ -66,6 +74,20 @@ func reset_progress_for_tests() -> void:
 	Settings.rpg_skill_locks = false         # todo desbloqueado (t_rpg prueba el bloqueo aparte)
 	progress_changed.emit()
 
+## Monedas: 1 por cada 5 de experiencia ganada (más premios de logros y circuitos)
+const COINS_PER_XP := 0.2
+func add_coins_from_xp(xp: int) -> void:
+	_coin_frac += xp * COINS_PER_XP
+	var n := int(_coin_frac)
+	if n > 0:
+		_coin_frac -= n
+		add_coins(n)
+
+func add_coins(n: int) -> void:
+	coins += n
+	_dirty = true
+	coins_changed.emit()
+
 func add_stat(key: String, amount := 1) -> void:
 	stats[key] = stats.get(key, 0) + amount
 	_dirty = true
@@ -76,6 +98,8 @@ func save() -> void:
 	cfg.set_value("data", "stats", stats)
 	cfg.set_value("data", "ghosts", ghosts)
 	cfg.set_value("data", "progress", progress)
+	cfg.set_value("data", "coins", coins)
+	cfg.set_value("data", "shop", shop)
 	cfg.save(PATH)
 	_dirty = false
 

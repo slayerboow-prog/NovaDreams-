@@ -130,6 +130,7 @@ func add_xp(amount: int, reason: String) -> void:
 	if amount <= 0:
 		return
 	var ups := SaveData.add_xp(amount)
+	SaveData.add_coins_from_xp(amount)
 	xp_gained.emit(amount, reason)
 	if ups > 0:
 		_snd("levelup", 1.0)
@@ -143,6 +144,8 @@ func _on_move(move_name: String, quality: float, info: Dictionary) -> void:
 	add_xp(Progression.xp_for_move(ComboSystem.base_points(move_name, info)), "")
 	var n := move_name.to_lower()
 	SaveData.add_stat("moves_total")
+	if int(info.get("twist_halves", 0)) >= 4:
+		SaveData.add_stat("twists_720")
 	if n.contains("flip") or n.contains("full") or n.contains("cork") or n.contains("salto") or n.contains("layout"):
 		SaveData.add_stat("flips_total")
 		_daily("flips")
@@ -228,6 +231,7 @@ func damage(amount: float, reason := "") -> void:
 			game.ui.popup("LESIÓN: corres y saltas menos un rato (descansa o ve a una zona segura)", Color(1, 0.55, 0.4))
 		_apply_tuning()
 	SaveData.add_stat("damage_taken", int(amount))
+	Settings.vibrate(int(clampf(amount * 3.0, 30.0, 120.0)))
 	vitals_changed.emit()
 	if health <= 0.0:
 		_go_t = GAME_OVER_DELAY

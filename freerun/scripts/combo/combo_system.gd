@@ -135,6 +135,7 @@ func bank() -> int:
 		"variety": variety_ratio(), "moves": chain.size(), "unique": counts.size(), "continuity": continuity}
 	total_score += value
 	best_combo = maxi(best_combo, value)
+	SaveData.add_stat("points_total", value)
 	last_bank = value
 	_clear()
 	combo_banked.emit(value, summary)

@@ -1,0 +1,56 @@
+class_name Shop
+extends RefCounted
+## Tienda (sin dinero real): equipaciones de color para el atleta que se compran con las monedas
+## ganadas jugando. Cada equipación tiñe la sudadera, el pantalón y las zapatillas del modelo.
+
+const SKINS := [
+	{"id": "original", "name": "ORIGINAL", "desc": "La equipación de siempre.", "price": 0,
+		"top": Color(1, 1, 1), "bottom": Color(1, 1, 1), "shoes": Color(1, 1, 1)},
+	{"id": "urbana", "name": "SKIN URBANA", "desc": "Destaca en el parkour con estilo propio.", "price": 800,
+		"top": Color(0.32, 0.32, 0.36), "bottom": Color(0.22, 0.22, 0.25), "shoes": Color(0.9, 0.9, 0.9)},
+	{"id": "roja", "name": "FURIA ROJA", "desc": "Sudadera roja para no pasar desapercibido.", "price": 600,
+		"top": Color(1.0, 0.25, 0.22), "bottom": Color(0.3, 0.3, 0.34), "shoes": Color(1, 1, 1)},
+	{"id": "blanca", "name": "NIEVE", "desc": "Todo en blanco: limpia y elegante.", "price": 700,
+		"top": Color(1.6, 1.6, 1.65), "bottom": Color(1.4, 1.4, 1.45), "shoes": Color(1.3, 1.3, 1.3)},
+	{"id": "azul", "name": "AZUL ELÉCTRICO", "desc": "El color de la marca FREERUNN.", "price": 900,
+		"top": Color(0.25, 0.6, 1.4), "bottom": Color(0.35, 0.35, 0.45), "shoes": Color(0.4, 0.85, 1.4)},
+	{"id": "camo", "name": "CAMUFLAJE", "desc": "Verde militar para las azoteas.", "price": 1000,
+		"top": Color(0.55, 0.75, 0.4), "bottom": Color(0.45, 0.55, 0.35), "shoes": Color(0.7, 0.6, 0.45)},
+	{"id": "neon", "name": "NEÓN", "desc": "Magenta para brillar de noche en Neon.", "price": 1200,
+		"top": Color(1.3, 0.35, 1.4), "bottom": Color(0.3, 0.25, 0.4), "shoes": Color(1.4, 0.5, 1.4)},
+	{"id": "oro", "name": "LEYENDA DORADA", "desc": "Solo para los mejores: oro de pies a cabeza.", "price": 2500,
+		"top": Color(1.5, 1.15, 0.35), "bottom": Color(0.35, 0.3, 0.2), "shoes": Color(1.5, 1.2, 0.4)},
+]
+
+static func skin(id: String) -> Dictionary:
+	for s in SKINS:
+		if s.id == id:
+			return s
+	return SKINS[0]
+
+static func owned(id: String) -> bool:
+	return id == "original" or (SaveData.shop.get("owned", []) as Array).has(id)
+
+static func equipped() -> String:
+	return String(SaveData.shop.get("equipped", "original"))
+
+## Compra: devuelve "" si salió bien o el motivo si no
+static func buy(id: String) -> String:
+	if owned(id):
+		return ""
+	var s := skin(id)
+	if SaveData.coins < int(s.price):
+		return "Te faltan %d monedas" % (int(s.price) - SaveData.coins)
+	SaveData.coins -= int(s.price)
+	var o: Array = SaveData.shop.get("owned", [])
+	o.append(id)
+	SaveData.shop["owned"] = o
+	SaveData.save()
+	SaveData.coins_changed.emit()
+	return ""
+
+static func equip(id: String) -> void:
+	if owned(id):
+		SaveData.shop["equipped"] = id
+		SaveData.save()
+		SaveData.outfit_changed.emit()

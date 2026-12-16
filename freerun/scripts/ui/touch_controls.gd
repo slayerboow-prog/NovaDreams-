@@ -1715,7 +1715,7 @@ func _draw_controls() -> void:
 		_draw_camera_hint(font, s, a)
 	# Pista de gestos al principio
 	if _hint_time < 9.0 and gestures_enabled():
-		var hc := Vector2(size.x * 0.5, size.y * 0.16)
+		var hc := Vector2(size.x * 0.5, size.y * 0.46)   # bajo el marcador, sin pisarlo
 		var ha := clampf(1.0 - (_hint_time - 7.0) / 2.0, 0.0, 1.0)
 		if stick_enabled():
 			_label(font, hc, "Rueda de SALTO: ADELANTE · ATRÁS · LATERAL = mortales (mantén = agrupado)", 24 * s, Color(1, 1, 1, ha))
@@ -2173,7 +2173,7 @@ func _draw_neon_joy(font: Font, s: float, a: float, base: Vector2, active: bool)
 func _draw_ring_hint(font: Font, s: float) -> void:
 	if _hint_time >= 9.0 or salto_pages_enabled():
 		return
-	var hc := Vector2(size.x * 0.5, size.y * 0.16)
+	var hc := Vector2(size.x * 0.5, size.y * 0.46)   # bajo el marcador, sin pisarlo
 	var ha := clampf(1.0 - (_hint_time - 7.0) / 2.0, 0.0, 1.0)
 	if salto_pages_enabled():
 		_label(font, hc, "SALTO: toca = salto · botones de alrededor y barra de abajo: un truco por botón (‹ › más)", 20 * s, Color(1, 1, 1, ha))

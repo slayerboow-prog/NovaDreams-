@@ -57,7 +57,7 @@ extends Resource
 @export var wallrun_gravity := 0.3
 @export var walljump_push := 5.5
 @export var walljump_up := 7.6
-@export var tictac_up := 4.6           # patada a la pared: ~1 m de subida
+@export var tictac_up := 4.2           # patada a la pared: ~0,9 m de subida y ~2,8 m de recorrido
 @export var wallclimb_speed := 6.2
 @export var wallclimb_time := 0.55
 @export var climb_up_time := 0.95      # subida desde colgado: pie a la pared, tirón, plancha y pierna arriba

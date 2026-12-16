@@ -71,188 +71,206 @@ func _process(dt: float) -> void:
 	_land_t += dt
 	queue_redraw()
 
-## HUD de trucos copiado de la referencia (escena de 1024×510): cartel de brocha negra arriba al
-## centro con la insignia redonda (silueta girando como el cuerpo, aro cian), el nombre en cursiva
-## blanca, los grados en amarillo y la barra amarilla con marcas; la etiqueta del modo debajo;
-## COMBO ×n arriba a la izquierda y PUNTOS arriba a la derecha; aro cian alrededor del atleta en los
-## mortales, anillo en la cintura en los tirabuzones y destello en los pies al aterrizar.
+## Marcador de partida copiado de la hoja de referencia (escena 1190×544):
+## arriba a la izquierda pausa + cronómetro, PUNTUACIÓN con el multiplicador en brocha amarilla y
+## COMBO; arriba a la derecha el aro de giro con la silueta, los grados y el truco en brocha magenta,
+## y la barra de energía vertical por segmentos (resistencia). Con controles táctiles el bloque de
+## la derecha se reduce y se aparta para no pisar los botones de trucos.
 const YELLOW := Color(1.0, 0.86, 0.0)
 const CYAN := Color(0.15, 0.8, 1.0)
-const MAGENTA := Color(1.0, 0.15, 0.75)
-const REF_H := 510.0
+const MAGENTA := Color(0.83, 0.24, 1.0)
+const REF_H := 544.0
 
-func _k() -> float:
-	return clampf(size.y / REF_H * 0.68, 0.55, 1.5)       # algo más pequeño que la maqueta: no tapa el juego
+var ui                                  # GameUI (cronómetro de la partida)
+var show_score := true                  # en el competitivo el marcador propio lo sustituye
+var touch_on := false                   # botones táctiles visibles: el bloque derecho se aparta
+var _deg := 0                           # grados del último truco (se mantienen mientras se desvanece)
+var _pose := "tuck"
+var _rot := 0.0
+var _frac := 0.0
 
-func _ref(x: float, y: float) -> Vector2:
-	# Posición de la referencia: x relativa al ancho (1024), y y tamaños según la altura
-	# (centrado en la pantalla; las distancias horizontales escalan como el resto)
-	return Vector2(size.x * 0.5 + (x - 500.0) * _k(), y * _k())
+func _s() -> float:
+	return clampf(size.y / REF_H * 0.8, 0.6, 2.0)
 
 func _draw() -> void:
 	if player == null:
 		return
 	_athlete_fx()
-	if combo != null and combo_on:
-		_combo_block()
-		_points_block()
-	if _skill_alpha > 0.01:
-		var pose := "kong" if _skill_text.contains("KONG") else ("vault" if _skill_text.contains("PASAVALLAS") or _skill_text.contains("VAULT") else "run")
-		_banner(_skill_text, "", _skill_alpha, pose, 0.0, null)
-	if _alpha <= 0.01:
-		return
-	var tr := player.tricks
-	var ax := tr.primary_axis()
-	var ang: float = absf(tr.total.get(ax, 0.0))
-	var up := tr.basis * Vector3.UP
-	var a := 0.0
-	match ax:
-		"pitch": a = -tr.total.pitch
-		"roll": a = tr.total.roll
-		_: a = atan2(up.x, up.y)
-	var twisting := absf(float(tr.total.twist)) > 0.05 or absf(float(tr.rate.twist)) > 0.1
-	var pose := "twist" if twisting and not tr.tucked else ("tuck" if tr.tucked else "layout")
-	_banner(MoveNames.es(_last_name).to_upper(), "%d°" % int(rad_to_deg(ang)), _alpha, pose, a, tr)
-
-## Brocha de la textura (trazo real recortado de la referencia), con resplandor opcional.
-func _brush_rect(r: Rect2, col: Color, flip := false) -> void:
-	if flip:
-		draw_texture_rect(_brush, Rect2(r.position, Vector2(-r.size.x, r.size.y)), false, col)   # ancho negativo = reflejada en el mismo sitio
-	else:
-		draw_texture_rect(_brush, r, false, col)
-
-func _glow_rect(r: Rect2, col: Color) -> void:
-	draw_texture_rect(_glow, r, false, col)
-
-func _italic(pos: Vector2, txt: String, fs: int, col: Color, outline := 0) -> void:
-	if outline > 0:
-		draw_string_outline(_fi, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, outline, Color(0, 0, 0, col.a * 0.9))
-	draw_string(_fi, pos, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
-
-func _banner(title: String, deg: String, al: float, pose: String, rot: float, tr) -> void:
-	var k := _k()
-	var bc := _ref(250.0, 75.0)                         # insignia
-	var tx := bc.x + 72.0 * k                           # inicio del título (x 322 en la referencia)
-	var fs := int(36.0 * k)
-	var fd := int(52.0 * k)
-	var dw := _fi.get_string_size(deg, HORIZONTAL_ALIGNMENT_LEFT, -1, fd).x if deg != "" else 0.0
-	var right_max := size.x - 220.0 * k                 # sin pisar el bloque de PUNTOS
-	var tw := _fi.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	while tx + tw + 24.0 * k + dw > right_max and fs > int(18.0 * k):
-		fs -= 1
-		tw = _fi.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var dx := maxf(_ref(745.0, 0).x - dw, tx + tw + 24.0 * k)     # grados alineados a la derecha (x 745)
-	var x1 := dx + dw + 22.0 * k
-	# Brocha negra del cartel (x 205 → 765, y 18 → 130) con salpicaduras cian a la izquierda/arriba
-	var br := Rect2(Vector2(bc.x - 45.0 * k, 14.0 * k), Vector2(x1 - (bc.x - 45.0 * k), 118.0 * k))
-	_glow_rect(Rect2(br.position + Vector2(-30, -16) * k, Vector2(br.size.x * 0.45, br.size.y * 1.1)), Color(CYAN, 0.75 * al))
-	_brush_rect(Rect2(br.position + Vector2(-10, -8) * k, Vector2(br.size.x * 0.5, br.size.y * 0.8)), Color(CYAN, 0.9 * al))
-	_brush_rect(Rect2(br.position + Vector2(18, 10) * k, br.size), Color(0.1, 0.35, 0.95, 0.85 * al))
-	_brush_rect(br, Color(0.0, 0.0, 0.02, 0.96 * al))
-	# Insignia: resplandor cian, disco negro, aro cian y la silueta blanca
-	var r := 44.0 * k
-	_glow_rect(Rect2(bc - Vector2(r * 1.9, r * 1.5), Vector2(r * 3.8, r * 3.0)), Color(CYAN, 0.8 * al))
-	Neon.disc(self, bc, r + 7.0 * k, Color(CYAN, 0.95 * al))
-	Neon.disc(self, bc, r + 2.0 * k, Color(0.05, 0.2, 0.45, al))
-	Neon.disc(self, bc, r - 2.0 * k, Color(0.0, 0.0, 0.03, al))
-	Neon.athlete(self, pose, bc, 31.0 * k, Color(1, 1, 1, al), rot)
-	# Título y grados
-	var ty := 78.0 * k - (0.0 if tr != null else -8.0 * k)
-	_italic(Vector2(tx, ty), title, fs, Color(1, 1, 1, al), int(5 * k))
-	if deg != "":
-		_italic(Vector2(dx, 72.0 * k + fd * 0.12), deg, fd, Color(YELLOW, al), int(6 * k))
-	if tr != null:
-		_bar(tx + 8.0 * k, maxf(_ref(700.0, 0).x, tx + 250.0 * k), 98.0 * k, tr, al)
-	# Etiqueta del modo bajo el cartel (x 395 → 605, y 112 → 152)
-	var tc := Vector2(_ref(505.0, 0).x, 132.0 * k)
-	var tfs := int(28.0 * k)
-	var ttw := _fi.get_string_size(mode_name, HORIZONTAL_ALIGNMENT_LEFT, -1, tfs).x
-	var trc := Rect2(tc - Vector2(ttw * 0.5 + 40.0 * k, 21.0 * k), Vector2(ttw + 80.0 * k, 42.0 * k))
-	_brush_rect(trc, Color(0.0, 0.0, 0.02, 0.95 * al), true)
-	_italic(Vector2(tc.x - ttw * 0.5, tc.y + 9.0 * k), mode_name, tfs, Color(1, 1, 1, al), int(3 * k))
-
-## Barra de la referencia: pista gris con borde negro y extremos redondos, relleno amarillo y marcas
-## blancas. Mortal: una marca cada cuarto de vuelta hasta las vueltas pedidas. Tirabuzón: una marca
-## cada medio tirabuzón y la marca grande donde va a parar al soltar GIRO.
-func _bar(x0: float, x1: float, y: float, tr: TrickSystem, al: float) -> void:
-	var k := _k()
-	var twisting := absf(float(tr.total.twist)) > 0.05 or absf(float(tr.rate.twist)) > 0.1
-	var done := 0.0
-	var n := 1.0
-	var step := 0.25
-	var stop := -1.0
-	if twisting:
-		done = absf(float(tr.total.twist)) / TAU
-		if tr.twist_stop_at != INF:
-			stop = absf(float(tr.twist_stop_at)) / TAU
-		elif tr.settled.get("twist", false):
-			stop = roundf(done * 4.0) / 4.0
-		n = maxf(1.0, ceilf(maxf(done, stop) + 0.25))
-		step = 0.5
-	else:
+	var s := _s()
+	_left_block(s)
+	var al := maxf(_alpha, _skill_alpha)
+	if _skill_alpha > 0.01 and _alpha < 0.01:
+		_pose = "kong" if _skill_text.contains("KONG") else ("vault" if _skill_text.contains("PASAVALLAS") or _skill_text.contains("VAULT") else "run")
+		_rot = 0.0
+		_frac = 0.0
+		_deg = -1
+		_last_name = _skill_text
+	elif _alpha > 0.01 and player.tricks.active:
+		var tr := player.tricks
 		var ax := tr.primary_axis()
-		done = absf(float(tr.total.get(ax, 0.0))) / TAU
-		n = maxf(1.0, maxf(float(tr.goal.get(ax, 1)), ceilf(done - 0.05)))
-	var h := 18.0 * k
-	var rr := Rect2(Vector2(x0, y - h * 0.5), Vector2(x1 - x0, h))
-	_round_bar(rr.grow(3.0 * k), Color(0, 0, 0, 0.95 * al))
-	_round_bar(rr, Color(0.32, 0.33, 0.36, al))
-	var f := clampf(done / n, 0.0, 1.0)
-	if f > 0.0:
-		_round_bar(Rect2(rr.position + Vector2(2, 2) * k, Vector2(maxf((rr.size.x - 4.0 * k) * f, h - 4.0 * k), h - 4.0 * k)), Color(YELLOW, al))
-		draw_line(rr.position + Vector2(h * 0.4, 4.0 * k), rr.position + Vector2(maxf((rr.size.x - 4.0 * k) * f - h * 0.3, h * 0.4), 4.0 * k), Color(1, 1, 0.75, 0.6 * al), 2.0 * k)
-	var m := int(roundf(n / step))
-	for i in range(1, m + 1):
-		var mx := lerpf(x0, x1 - 6.0 * k, float(i) / float(m))
-		var big := absf(float(i) * step - stop) < 0.01
-		var d := (14.0 if big else 11.0) * k
-		var w := (6.0 if big else 4.0) * k
-		var dp := PackedVector2Array([Vector2(mx, y - d), Vector2(mx + w, y), Vector2(mx, y + d), Vector2(mx - w, y)])
-		draw_colored_polygon(dp, Color(0, 0, 0, 0.8 * al) if not big else Color(YELLOW, al))
-		var dp2 := PackedVector2Array([Vector2(mx, y - d + 3 * k), Vector2(mx + w - 1.5 * k, y), Vector2(mx, y + d - 3 * k), Vector2(mx - w + 1.5 * k, y)])
-		draw_colored_polygon(dp2, Color(1, 1, 1, al))
+		var twisting := absf(float(tr.total.twist)) > 0.05 or absf(float(tr.rate.twist)) > 0.1
+		var ang: float = absf(float(tr.total.twist)) if twisting else absf(float(tr.total.get(ax, 0.0)))
+		var up := tr.basis * Vector3.UP
+		match ax:
+			"pitch": _rot = -tr.total.pitch
+			"roll": _rot = tr.total.roll
+			_: _rot = atan2(up.x, up.y)
+		_pose = "twist" if twisting and not tr.tucked else ("tuck" if tr.tucked else "layout")
+		_deg = int(rad_to_deg(ang) + 0.5)
+		_frac = fposmod(ang, TAU) / TAU
+		if ang > 0.1 and _frac < 0.02:
+			_frac = 1.0
+	_right_block(s, al)
 
-func _round_bar(r: Rect2, col: Color) -> void:
-	var rad := r.size.y * 0.5
-	if r.size.x <= r.size.y:
-		Neon.disc(self, r.get_center(), rad, col)
+## Pausa (cuadrado negro con borde blanco) y cronómetro en una pastilla negra
+func _left_block(s: float) -> void:
+	var pr := Rect2(Vector2(40, 38) * s, Vector2(60, 54) * s)
+	_panel(pr, 8.0 * s)
+	draw_rect(Rect2(pr.position + Vector2(20, 14) * s, Vector2(7, 26) * s), Color.WHITE)
+	draw_rect(Rect2(pr.position + Vector2(33, 14) * s, Vector2(7, 26) * s), Color.WHITE)
+	var t: float = ui.play_time if ui != null else 0.0
+	var tr := Rect2(Vector2(116, 40) * s, Vector2(196, 50) * s)
+	var poly := ArenaStyle.skew(tr, 12.0 * s)
+	draw_colored_polygon(poly, Color(0.02, 0.02, 0.04, 0.88))
+	var pl := poly.duplicate()
+	pl.append(poly[0])
+	draw_polyline(pl, Color(1, 1, 1, 0.9), maxf(1.5, 2.0 * s), true)
+	_stopwatch(tr.position + Vector2(33, 25) * s, 15.0 * s)
+	var ts := "%02d:%05.2f" % [int(t / 60.0) % 100, fmod(t, 60.0)]
+	KitUI.txt(self, tr.position + Vector2(64, 36) * s, ts, int(30 * s), Color.WHITE, 0)
+	if not show_score or combo == null:
 		return
-	draw_rect(Rect2(r.position + Vector2(rad, 0), Vector2(r.size.x - 2.0 * rad, r.size.y)), col)
-	Neon.disc(self, r.position + Vector2(rad, rad), rad, col)
-	Neon.disc(self, r.position + Vector2(r.size.x - rad, rad), rad, col)
+	# PUNTUACIÓN: rótulo en brocha negra, cifra grande y el multiplicador en brocha amarilla
+	var pop := 1.0 + 0.08 * _combo_pop
+	KitUI.brush(self, Rect2(Vector2(26, 108) * s, Vector2(190, 54) * s), Color(0, 0, 0.02, 0.92))
+	KitUI.txt(self, Vector2(46, 146) * s, "PUNTUACIÓN", int(25 * s), Color.WHITE, 0)
+	var score := combo.total_score + combo.current_value()
+	var rpg = ui.game.get("rpg") if ui != null and ui.game != null else null
+	if rpg != null and rpg.has_method("temp_score"):
+		score = rpg.temp_score()
+	var sv := KitUI.fmt_int(score)
+	var vfs := int(64 * s * pop)
+	var vw := KitUI.tw(sv, vfs)
+	KitUI.brush(self, Rect2(Vector2(14, 150) * s, Vector2(maxf(250.0, vw / s + 70.0), 90) * s), Color(0, 0, 0.02, 0.9))
+	KitUI.txt(self, Vector2(44, 222) * s, sv, vfs, Color.WHITE, int(3 * s))
+	var mx := 44.0 * s + vw + 10.0 * s
+	var mr := Rect2(Vector2(mx, 172 * s), Vector2(130, 58) * s)
+	KitUI.brush(self, mr.grow(6.0 * s), Color(YELLOW, 0.35), true)
+	KitUI.brush(self, mr, YELLOW)
+	KitUI.txt(self, mr.position + Vector2(30, 42) * s, "x%.1f" % combo.multiplier, int(38 * s * pop), Color(0.05, 0.05, 0.08), 0)
+	# COMBO en amarillo sobre brocha negra con el trazo morado detrás
+	var on := combo.active
+	var ca := 1.0 if on else 0.55
+	KitUI.brush(self, Rect2(Vector2(30, 262) * s, Vector2(200, 60) * s), Color(MAGENTA, 0.95 * ca), true)
+	KitUI.brush(self, Rect2(Vector2(22, 252) * s, Vector2(190, 62) * s), Color(0, 0, 0.02, 0.94 * ca))
+	KitUI.txt(self, Vector2(44, 302) * s, "COMBO", int(48 * s * (1.0 + 0.06 * _combo_pop)), Color(YELLOW, ca), int(3 * s))
+	if on and not combo.chain.is_empty():
+		var tail: Array = combo.chain.slice(maxi(0, combo.chain.size() - 3)).map(func(n): return MoveNames.es(n))
+		KitUI.txt(self, Vector2(48, 244) * s, " › ".join(tail), int(15 * s), Color(YELLOW, 0.95), int(2 * s))
 
-## COMBO (arriba a la izquierda, x 0 → 170, y 70 → 200): trazo amarillo y magenta en el borde,
-## brocha negra inclinada, "COMBO" en amarillo y el multiplicador real en blanco.
-func _combo_block() -> void:
-	var k := _k()
-	var pop := 1.0 + 0.1 * _combo_pop
-	var c := Vector2(80.0, 140.0) * k
-	draw_set_transform(c, -0.17, Vector2(pop, pop))
-	_brush_rect(Rect2(Vector2(-130, -60) * k, Vector2(120, 26) * k), Color(MAGENTA, 0.95))
-	_brush_rect(Rect2(Vector2(-125, -38) * k, Vector2(150, 100) * k), Color(YELLOW, 0.97))
-	_brush_rect(Rect2(Vector2(-70, -55) * k, Vector2(185, 118) * k), Color(0, 0, 0.02, 0.95))
-	_italic(Vector2(-50, -4) * k, "COMBO", int(40 * k), Color(YELLOW), int(4 * k))
-	_italic(Vector2(-25, 46) * k, "x%.1f" % combo.multiplier, int(56 * k), Color(1, 1, 1), int(5 * k))
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+func _panel(r: Rect2, rad: float) -> void:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.02, 0.02, 0.04, 0.9)
+	sb.border_color = Color(1, 1, 1, 0.92)
+	sb.set_border_width_all(maxi(2, int(2.5 * _s())))
+	sb.set_corner_radius_all(int(rad))
+	sb.anti_aliasing = true
+	draw_style_box(sb, r)
 
-## PUNTOS (arriba a la derecha, x 835 → 1024, y 20 → 115): brocha negra con trazo magenta en el
-## borde derecho y la puntuación real del combo con separador de miles. Deja libre el botón de pausa.
-func _points_block() -> void:
-	var k := _k()
-	var pop := 1.0 + 0.1 * _combo_pop
-	var right := size.x - 100.0                   # deja libre el botón de pausa
-	var pv := _thousands(combo.current_value())
-	var vfs := int(44 * k)
-	var vw := _fi.get_string_size(pv, HORIZONTAL_ALIGNMENT_LEFT, -1, vfs).x
-	var w := maxf(185.0 * k, vw + 90.0 * k)
-	var c := Vector2(right - w * 0.5, 66.0 * k)
-	draw_set_transform(c, -0.12, Vector2(pop, pop))
-	_brush_rect(Rect2(Vector2(w * 0.3, -50 * k), Vector2(w * 0.45, 70 * k)), Color(MAGENTA, 0.9), true)
-	_brush_rect(Rect2(Vector2(w * 0.35, -30 * k), Vector2(w * 0.35, 60 * k)), Color(0.55, 0.2, 1.0, 0.9), true)
-	_brush_rect(Rect2(Vector2(-w * 0.55, -48 * k), Vector2(w * 1.05, 100 * k)), Color(0, 0, 0.02, 0.95), true)
-	_italic(Vector2(-w * 0.5 + 45.0 * k, -8 * k), "PUNTOS", int(28 * k), Color(1, 1, 1), int(3 * k))
-	_italic(Vector2(-w * 0.5 + 55.0 * k, 34 * k), pv, vfs, Color(1, 1, 1), int(4 * k))
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+func _stopwatch(c: Vector2, r: float) -> void:
+	draw_arc(c, r, 0.0, TAU, 32, Color.WHITE, maxf(2.0, r * 0.2), true)
+	draw_rect(Rect2(c + Vector2(-r * 0.25, -r * 1.45), Vector2(r * 0.5, r * 0.3)), Color.WHITE)
+	draw_line(c + Vector2(r * 0.75, -r * 0.75), c + Vector2(r * 1.0, -r * 1.0), Color.WHITE, maxf(2.0, r * 0.18))
+	draw_line(c, c + Vector2(r * 0.45, -r * 0.45), Color.WHITE, maxf(2.0, r * 0.16))
+	draw_line(c, c + Vector2(0, -r * 0.65), Color.WHITE, maxf(2.0, r * 0.16))
+
+## Aro de giro con silueta, grados, truco en brocha magenta y barra de energía vertical
+func _right_block(s: float, al: float) -> void:
+	var W := size.x
+	var k := s
+	var rc := Vector2(W - 225.0 * s, 115.0 * s)        # centro del aro (x 965 de 1190 en la referencia)
+	var rr := 98.0 * s
+	var bar := Rect2(Vector2(W - 82.0 * s, 38.0 * s), Vector2(32, 224) * s)
+	if touch_on:
+		# Móvil: fila compacta por encima de la rueda de SALTO (aro, grados a su derecha y el
+		# truco debajo), todo por encima de y≈150 y a la izquierda de VAULT
+		k = s * 0.46
+		rc = Vector2(W - 430.0 * s, 58.0 * s)
+		rr = 98.0 * k
+		bar = Rect2(Vector2(W - 150.0 * s, 10.0 * s), Vector2(18, 76) * s)
+	_energy(bar)
+	if al <= 0.01:
+		return
+	# Aro: pista azul oscura, arco del giro (blanco → magenta → cian) y silueta negra dentro
+	Neon.disc(self, rc, rr - 12.0 * k, Color(0.85, 0.92, 1.0, 0.28 * al))
+	draw_arc(rc, rr, 0.0, TAU, 72, Color(0.05, 0.12, 0.35, 0.85 * al), 20.0 * k, true)
+	draw_arc(rc, rr, 0.0, TAU, 72, Color(CYAN, 0.35 * al), 3.0 * k, true)
+	var f := clampf(_frac, 0.0, 1.0) if _deg >= 0 else 1.0
+	var n := maxi(2, int(48.0 * f))
+	for i in n:
+		var a0 := -PI * 0.5 - TAU * f * float(i) / float(n)
+		var a1 := -PI * 0.5 - TAU * f * float(i + 1) / float(n)
+		var t := float(i) / float(n)
+		var col := Color.WHITE.lerp(MAGENTA, clampf(t * 2.0, 0.0, 1.0)).lerp(CYAN, clampf(t * 2.0 - 1.0, 0.0, 1.0))
+		draw_arc(rc, rr, a0, a1, 3, Color(col, al), 16.0 * k, true)
+	KitUI.brush(self, Rect2(rc - Vector2(rr, rr * 0.75), Vector2(rr * 2.0, rr * 1.5)), Color(MAGENTA, 0.18 * al), true)
+	Neon.athlete(self, _pose, rc + Vector2(0, 4) * k, 62.0 * k, Color(0, 0, 0.02, al), _rot)
+	# Grados grandes bajo el aro
+	if _deg >= 0:
+		var ds := "%d°" % _deg
+		var dfs := int(68 * k)
+		var dw := KitUI.tw(ds, dfs)
+		var dp := Vector2(rc.x - dw * 0.5, rc.y + rr + 58.0 * k)
+		if touch_on:
+			dfs = int(52 * s * 0.8)
+			dp = Vector2(rc.x + rr + 16.0 * s, rc.y + 18.0 * s)
+		KitUI.txt(self, dp, ds, dfs, Color(1, 1, 1, al), int(4 * k))
+	# Nombre del truco en brocha magenta
+	var nm := MoveNames.es(_last_name).to_upper()
+	var nfs := int(34 * k)
+	var bw := 230.0 * k
+	while KitUI.tw(nm, nfs) > bw * 1.25 and nfs > int(14 * k):
+		nfs -= 1
+	var nw := KitUI.tw(nm, nfs)
+	var bw2 := maxf(bw, nw + 50.0 * k)
+	var ny := rc.y + rr + (118.0 if _deg >= 0 else 40.0) * k
+	if touch_on:
+		nfs = int(nfs * 1.25)
+		while KitUI.tw(nm, nfs) > 290.0 * s and nfs > 12:
+			nfs -= 1
+		nw = KitUI.tw(nm, nfs)
+		bw2 = nw + 40.0 * s
+		ny = rc.y + rr + 34.0 * s
+	var br := Rect2(Vector2(rc.x - bw2 * 0.5, ny - 40.0 * k), Vector2(bw2, 56.0 * k))
+	if touch_on:
+		br = Rect2(Vector2(rc.x - rr, ny - 26.0 * s), Vector2(bw2, 36.0 * s))
+	KitUI.brush(self, br.grow(6.0 * k), Color(MAGENTA, 0.45 * al), true)
+	KitUI.brush(self, br, Color(MAGENTA, al))
+	KitUI.txt(self, Vector2(br.get_center().x - nw * 0.5, ny), nm, nfs, Color(1, 1, 1, al), int(3 * k))
+	if _tw_flash > 0.01:
+		draw_arc(rc, rr + 10.0 * k, 0.0, TAU, 64, Color(1, 1, 1, _tw_flash * al), 5.0 * k, true)
+
+## Barra de energía: marco negro con borde claro y segmentos verde (arriba) → cian → azul (abajo)
+func _energy(r: Rect2) -> void:
+	var rpg = ui.game.get("rpg") if ui != null and ui.game != null else null
+	var f := 1.0
+	var tired := false
+	if rpg != null:
+		f = clampf(float(rpg.stamina) / maxf(float(rpg.max_stamina()), 1.0), 0.0, 1.0)
+		tired = bool(rpg.exhausted)
+	_panel(r, r.size.x * 0.3)
+	var segs := 16
+	var inner := r.grow(-r.size.x * 0.18)
+	var gap := maxf(1.0, inner.size.y * 0.012)
+	var sh := (inner.size.y - gap * float(segs - 1)) / float(segs)
+	var lit := int(ceilf(f * float(segs)))
+	for i in segs:
+		var y := inner.end.y - float(i + 1) * sh - float(i) * gap
+		var t := float(i) / float(segs - 1)
+		var col := Color(0.15, 0.45, 1.0).lerp(Color(0.1, 0.85, 1.0), clampf(t * 2.0, 0.0, 1.0)).lerp(Color(0.35, 1.0, 0.3), clampf(t * 2.0 - 1.0, 0.0, 1.0))
+		if tired:
+			col = Color(1.0, 0.4, 0.2)
+		draw_rect(Rect2(Vector2(inner.position.x, y), Vector2(inner.size.x, sh)), col if i < lit else Color(0.12, 0.14, 0.2, 0.8))
 
 ## Efectos sobre el atleta: aro cian que gira con el mortal, anillo en la cintura durante los
 ## tirabuzones y destello en los pies al aterrizar.
