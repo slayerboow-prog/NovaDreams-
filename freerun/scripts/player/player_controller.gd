@@ -665,16 +665,15 @@ func _state_ground(dt: float) -> void:
 			jump_buffer = 0.0
 			# (el giro en farola agarrando el poste se quitó: saltaba solo al pasar junto a postes)
 			flip_over_q = _flip_requested()
-			if not flip_over_q and not Settings.parkour_auto and _try_rail_hop():
-				return                         # sin parkour automático: SALTO junto a una valla fina, arriba de ella
-			if not flip_over_q and Settings.parkour_auto and _try_rail_hop(false, true):
-				# SALTO cerca de una valla fina (corriendo o parado): la pasa con parkour. Para subirse
-				# encima: saltar y volver a pulsar SALTO en el aire (o durante el vault)
+			if not flip_over_q and Settings.parkour_auto and spd > 3.0 and _try_rail_hop(false, true):
+				# Corriendo y SALTO ya pegado a una valla fina: la pasa con parkour
 				force_vault = true
 				var ok := _try_vault()
 				force_vault = false
 				if ok:
 					return
+			if not flip_over_q and _try_rail_hop():
+				return                         # SALTO hacia una valla fina (parado, o corriendo desde 1,3-3 m): arriba de ella
 			if not flip_over_q and _try_precision_hop():
 				return                         # poste o bloque pequeño delante: salto de precisión a su centro
 			if not flip_over_q and _try_vault():
@@ -1542,10 +1541,6 @@ func _state_air(dt: float) -> void:
 		grab_buffer = 0.0
 		return
 	if _try_bar_catch():
-		return
-	# Volver a pulsar SALTO en el aire cerca de una valla fina: se sube encima de ella (equilibrio)
-	if jump_buffer > 0.0 and air_kind != "dive" and not tricks.has_rotation() and _try_rail_hop(true):
-		jump_buffer = 0.0
 		return
 	# AGARRAR / VAULT en el aire: agarrar el borde (o subirlo) aunque vengas de un giro,
 	# si el cuerpo ya está casi vertical; si no hay borde, agarrarse a la pared.
@@ -4673,9 +4668,6 @@ func vault_progress() -> float:
 
 func _state_vault(dt: float) -> void:
 	var s := vault_progress()
-	if jump_buffer > 0.0 and s < 0.5 and Settings.parkour_auto and _try_rail_hop(true):
-		jump_buffer = 0.0                          # SALTO otra vez al empezar el vault: arriba de la valla
-		return
 	if jump_buffer > 0.0 and s > 0.55:
 		vault.jump_queued = true
 		jump_buffer = 0.0

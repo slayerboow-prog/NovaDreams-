@@ -487,12 +487,8 @@ func _side_room(side: float) -> float:
 func _update_blur() -> void:
 	if _blur_rect == null:
 		return
-	var amt := director.blur_amount() if view == 0 and Settings.graphics_preset > 0 else 0.0
-	if Settings.is_mobile():
-		# Móvil: el desenfoque copia y lee toda la pantalla (a densidad 3×): solo en Alta y no
-		# cuando el móvil ya va justo (modo de 30 FPS)
-		if Settings.graphics_preset < 2 or Settings.fps_target < 60:
-			amt = 0.0
+	# Desenfoque de velocidad siempre, en cualquier calidad (en móvil con 4 muestras)
+	var amt := director.blur_amount() if view == 0 else 0.0
 	_blur_rect.visible = amt > 0.02
 	if not _blur_rect.visible:
 		return

@@ -1505,7 +1505,7 @@ func _draw_top_buttons(font: Font, s: float) -> void:
 	var mc := multi_center()
 	Neon.button(self, mc, 35.0 * s, Neon.BLUE, false, 0.95)
 	_blue_rim(mc, 35.0 * s)
-	Neon.trick_icon(self, "people", mc + Vector2(0, -9 * s), 13.0 * s, Color(1, 1, 1, 0.97))
+	_defer_icon(func(ci: CanvasItem): Neon.trick_icon(ci, "people", mc + Vector2(0, -9 * s), 13.0 * s, Color(1, 1, 1, 0.97)))
 	_label(font, mc + Vector2(0, 17 * s), "MULTI", 13 * s, Color(1, 1, 1, 0.97))
 	_draw_menu_row(font, s)
 	_draw_skill_bar(font, s)
@@ -1524,7 +1524,7 @@ func _draw_flip_buttons(font: Font, s: float) -> void:
 			_draw_free_slot(font, s, c, r, Neon.GOLD, hot)
 			continue
 		Neon.button(self, c, r, Neon.GOLD, hot, 0.97)
-		Neon.trick_icon(self, String(flip_btns[i][2]), c + Vector2(0, -r * 0.26), r * 0.52, Color(1, 1, 1, 0.97))
+		_defer_icon(func(ci: CanvasItem): Neon.trick_icon(ci, String(flip_btns[i][2]), c + Vector2(0, -r * 0.26), r * 0.52, Color(1, 1, 1, 0.97)))
 		var lines := String(flip_btns[i][0]).split("\n")
 		var fs := 11.5 * s if lines.size() > 1 else 10.5 * s
 		for li in lines.size():
@@ -1633,9 +1633,49 @@ func _process(dt: float) -> void:
 		queue_redraw()
 
 func _draw() -> void:
+	# Por capas para que la gráfica junte las órdenes de dibujo: aquí los fondos de los botones,
+	# encima todos los iconos (capa 1) y encima todos los textos (capa 2). Antes se alternaban
+	# botón → icono → texto (una orden de dibujo cada vez que cambia la textura: ~70 por fotograma).
+	_icon_q.clear()
+	_text_q.clear()
+	_drawing = not edit_mode                    # (en el editor todo en una capa, bajo sus marcas)
 	_draw_controls()
+	_drawing = false
+	_layers_ready()
+	_icon_layer.queue_redraw()
+	_text_layer.queue_redraw()
 	if edit_mode:
 		_draw_editor()
+
+var _drawing := false
+var _icon_q: Array[Callable] = []
+var _text_q: Array = []
+var _icon_layer: Control
+var _text_layer: Control
+
+func _defer_icon(f: Callable) -> void:
+	if _drawing:
+		_icon_q.append(f)
+	else:
+		f.call(self)
+
+func _layers_ready() -> void:
+	if _icon_layer != null:
+		return
+	_icon_layer = Control.new()
+	_text_layer = Control.new()
+	for l in [_icon_layer, _text_layer]:
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		l.texture_filter = texture_filter
+		add_child(l)
+	_icon_layer.draw.connect(func():
+		for f in _icon_q:
+			f.call(_icon_layer))
+	_text_layer.draw.connect(func():
+		for pass_i in 3:                     # sombra, contorno y relleno de todos los textos juntos
+			for q in _text_q:
+				_label_on(_text_layer, q[0], q[1], q[2], q[3], q[4], pass_i))
 
 func _draw_controls() -> void:
 	var a := Settings.control_opacity
@@ -1689,7 +1729,7 @@ func _draw_controls() -> void:
 		for pk in parks:
 			var pr := PARK_R * s * (0.86 if salto_pages_enabled() else 1.0)
 			Neon.button(self, pk[1], pr, pk[3], heldp.has(pk[0]) or _flash.has(pk[0]), alp)
-			Neon.icon(self, Neon.icon_for(pk[0], ""), pk[1] + Vector2(0, -pr * 0.2), pr * 0.36, Color(1, 1, 1, alp))
+			_defer_icon(func(ci: CanvasItem): Neon.icon(ci, Neon.icon_for(pk[0], ""), pk[1] + Vector2(0, -pr * 0.2), pr * 0.36, Color(1, 1, 1, alp)))
 			_label(font, pk[1] + Vector2(0, pr * 0.42), pk[2], 13 * s, Color(1, 1, 1, alp))
 		_draw_rot_stick(font, s, a, white, dark, accent)
 		_draw_camera_hint(font, s, a)
@@ -1785,7 +1825,7 @@ func _draw_ring(font: Font, s: float, a: float, white: Color, dark: Color, accen
 		var hot: bool = held.has(i) or i == flash_i
 		var col: Color = Neon.color_for(String(bt[1]), bt[2])
 		Neon.button(self, c, br, col, hot, al)
-		Neon.icon(self, Neon.icon_for(String(bt[1]), bt[2]), c + Vector2(0, -br * 0.22), br * 0.36, Color(1, 1, 1, al))
+		_defer_icon(func(ci: CanvasItem): Neon.icon(ci, Neon.icon_for(String(bt[1]), bt[2]), c + Vector2(0, -br * 0.22), br * 0.36, Color(1, 1, 1, al)))
 		var lines := String(bt[0]).split("\n")
 		var fs := (11.0 if lines.size() > 1 or String(bt[0]).length() > 8 else 13.0) * s
 		for li in lines.size():
@@ -1804,12 +1844,12 @@ func _draw_ring(font: Font, s: float, a: float, white: Color, dark: Color, accen
 		Neon._curved_arrow(self, jc, jr * 0.78, PI * 0.72, PI * 1.28, Color(1, 1, 1, 0.85 * al), maxf(2.0, jr * 0.05))
 		Neon._curved_arrow(self, jc, jr * 0.78, PI * 0.28, -PI * 0.28, Color(1, 1, 1, 0.85 * al), maxf(2.0, jr * 0.05))
 	if not salto_pages_enabled():
-		Neon.icon(self, "crown", jc + Vector2(0, -jr * 1.12), jr * 0.26, Color(Neon.GOLD, al))
+		_defer_icon(func(ci: CanvasItem): Neon.icon(ci, "crown", jc + Vector2(0, -jr * 1.12), jr * 0.26, Color(Neon.GOLD, al)))
 	if giro_now:
-		Neon.trick_icon(self, "twist", jc + Vector2(0, -jr * 0.22), jr * 0.32, Color(1, 1, 1, al))
+		_defer_icon(func(ci: CanvasItem): Neon.trick_icon(ci, "twist", jc + Vector2(0, -jr * 0.22), jr * 0.32, Color(1, 1, 1, al)))
 		_label(font, jc + Vector2(0, jr * 0.36), "GIRO", 30 * s, Color(1, 1, 1, al))
 	else:
-		Neon.icon(self, "jump", jc + Vector2(0, -jr * 0.22), jr * 0.32, Color(1, 1, 1, al))
+		_defer_icon(func(ci: CanvasItem): Neon.icon(ci, "jump", jc + Vector2(0, -jr * 0.22), jr * 0.32, Color(1, 1, 1, al)))
 		_label(font, jc + Vector2(0, jr * 0.36), "SALTO", 30 * s, Color(1, 1, 1, al))
 	# Deslizar desde SALTO: ↑ mortal adelante · ← → lateral · ↓ atrás (marcas en el borde)
 	var js: int = int(_flash.get("jump_sec", 99))
@@ -1858,7 +1898,7 @@ func _draw_salto_page(font: Font, s: float, al: float, jc: Vector2, jr: float) -
 	var sc := salto_swap_center()
 	var sr := salto_swap_radius()
 	Neon.button(self, sc, sr, Neon.GOLD, _flash.has("salto_page"), al)
-	Neon.icon(self, "swap", sc + Vector2(0, -sr * 0.2), sr * 0.4, Color(1, 1, 1, al))
+	_defer_icon(func(ci: CanvasItem): Neon.icon(ci, "swap", sc + Vector2(0, -sr * 0.2), sr * 0.4, Color(1, 1, 1, al)))
 	_label(font, sc + Vector2(0, sr * 0.45), "%d/%d" % [salto_page + 1, SALTO_PAGES.size()], 11 * s, Color(1, 1, 1, al))
 	var pa := minf(1.0, 0.6 + float(_flash.get("salto_page", 0.0)))
 	_label(font, sc + Vector2(0, -sr - 16 * s), pg.name, 18 * s, Color(Neon.GOLD, pa))
@@ -1917,7 +1957,7 @@ func _draw_menu_row(font: Font, s: float) -> void:
 		var c := menu_button_center(i)
 		var hot: bool = _flash.has("menu_t") and int(_flash.get("menu_i", -1)) == i
 		Neon.button(self, c, r, Neon.PURPLE, hot, 0.97)
-		Neon.trick_icon(self, String(MENU_BTNS[i][1]), c + Vector2(0, -r * 0.2), r * 0.38, Color(1, 1, 1, 0.97))
+		_defer_icon(func(ci: CanvasItem): Neon.trick_icon(ci, String(MENU_BTNS[i][1]), c + Vector2(0, -r * 0.2), r * 0.38, Color(1, 1, 1, 0.97)))
 		_label(font, c + Vector2(0, r * 0.55), String(MENU_BTNS[i][0]), (9.0 if String(MENU_BTNS[i][0]).length() > 8 else 10.5) * s, Color(1, 1, 1, 0.97))
 
 ## Barra de habilidades (modo gestos): abajo, a lo ancho y centrada, con ‹ › para pasar de página.
@@ -2089,7 +2129,7 @@ func _draw_skill_bar(font: Font, s: float) -> void:
 		var b: Array = skill_bar[i]
 		var hot: bool = held == i or (_flash.has("skillbar_t") and int(_flash.get("skillbar_i", -1)) == i)
 		Neon.button(self, c, r, Neon.PURPLE, hot, 0.97)
-		Neon.trick_icon(self, String(b[3]), c + Vector2(0, -r * 0.2), r * 0.5, Color(1, 1, 1, 0.97))
+		_defer_icon(func(ci: CanvasItem): Neon.trick_icon(ci, String(b[3]), c + Vector2(0, -r * 0.2), r * 0.5, Color(1, 1, 1, 0.97)))
 		var nm := String(b[0])
 		_label(font, c + Vector2(0, r * 0.5), nm, (9.0 if nm.length() > 8 else 10.0) * s, Color(1, 1, 1, 0.97))
 	var pc := skill_arrow_center()
@@ -2157,7 +2197,7 @@ func _draw_quick(font: Font, s: float, a: float) -> void:
 		var hot: bool = int(_flash.get("quick", -1)) == i
 		var qcols: Array[Color] = [Neon.GOLD, Neon.GREEN, Neon.CYAN, Neon.PURPLE, Neon.BLUE]
 		Neon.button(self, c, r, qcols[i], hot, al)
-		Neon.icon(self, items[i][1], c + Vector2(0, -r * 0.18), r * 0.38, Color(1, 1, 1, al))
+		_defer_icon(func(ci: CanvasItem): Neon.icon(ci, items[i][1], c + Vector2(0, -r * 0.18), r * 0.38, Color(1, 1, 1, al)))
 		if quick_center(1).x == quick_center(0).x:
 			# Columna: el texto va a la derecha del botón (izquierda en modo zurdo)
 			var fs := int(13.0 * s)
@@ -2295,7 +2335,7 @@ func _draw_rot_stick(font: Font, s: float, a: float, white: Color, dark: Color, 
 	if neon:
 		var kr := minf(50.0 * s, rr * 0.48)
 		Neon.button(self, knob, kr, Neon.PURPLE, not finger.is_empty() or _flash.has("kick"), al)
-		Neon.icon(self, "spin", knob + Vector2(0, -kr * 0.24), kr * 0.3, Color(1, 1, 1, al))
+		_defer_icon(func(ci: CanvasItem): Neon.icon(ci, "spin", knob + Vector2(0, -kr * 0.24), kr * 0.3, Color(1, 1, 1, al)))
 		_label(font, knob + Vector2(0, kr * 0.4), "GIRO", kr * 0.3, Color(1, 1, 1, al))
 	else:
 		Neon.disc(self, knob, 50.0 * s, Color(1, 1, 1, a * (0.95 if not finger.is_empty() else 0.5)) if not _flash.has("kick") else accent)
@@ -2328,7 +2368,7 @@ func _draw_giro_bubble(font: Font, s: float, base: Vector2, rr: float, al: float
 	draw_rect(rect, Color(0.12, 0.05, 0.25, 0.9 * al))
 	draw_rect(rect, Color(Neon.PURPLE, 0.95 * al), false, 2.0 * s)
 	draw_colored_polygon(PackedVector2Array([bc + Vector2(-38 * s, bh * 0.5), bc + Vector2(-22 * s, bh * 0.5), bc + Vector2(-30 * s, bh * 0.5 + 10 * s)]), Color(Neon.PURPLE, 0.95 * al))
-	Neon.icon(self, "spin", bc + Vector2(-bw * 0.5 + 24 * s, 0), 13 * s, Color(1, 1, 1, al))
+	_defer_icon(func(ci: CanvasItem): Neon.icon(ci, "spin", bc + Vector2(-bw * 0.5 + 24 * s, 0), 13 * s, Color(1, 1, 1, al)))
 	_label(font, bc + Vector2(18 * s, -10 * s), "Arrastra para girar", 14 * s, Color(1, 1, 1, al))
 	_label(font, bc + Vector2(18 * s, 11 * s), "en cualquier momento", 14 * s, Color(1, 1, 1, al))
 
@@ -2384,12 +2424,28 @@ func _kit_hints(c: Vector2, s: float, a: float, rows: Array) -> void:
 		KitUI.txt(self, Vector2(r.position.x + kw + 26.0 * s, y + fs * 0.32), rest, fs, Color(KitUI.WHITE, a), 0, HORIZONTAL_ALIGNMENT_LEFT, -1, 700)
 
 func _label(font: Font, center: Vector2, text: String, fsize: float, color: Color) -> void:
+	if _drawing:
+		_text_q.append([font, center, text, fsize, color])   # (se dibuja en la capa de textos)
+		return
+	_label_on(self, font, center, text, fsize, color)
+
+func _label_on(ci: CanvasItem, font: Font, center: Vector2, text: String, fsize: float, color: Color, pass_i := -1) -> void:
 	# Rótulos de botón más grandes y gruesos, como en la hoja de estilo (la letra condensada cabe)
 	var fs := int(fsize * (1.42 if fsize < 16.0 * _s() else 1.0))
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, -1, fs).x
-	draw_string_outline(font, center + Vector2(-w * 0.5, fs * 0.35 + maxf(1.0, fs * 0.06)), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(3, int(fs * 0.26)), Color(0, 0, 0, color.a * 0.45))
-	draw_string_outline(font, center + Vector2(-w * 0.5, fs * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(2, int(fs * 0.2)), Color(0.03, 0.02, 0.06, color.a * 0.85))
-	draw_string(font, center + Vector2(-w * 0.5, fs * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, color)
+	if pass_i == 0:
+		# (mismo grosor que el contorno: misma textura de letras, se dibujan juntos)
+		ci.draw_string_outline(font, center + Vector2(-w * 0.5, fs * 0.35 + maxf(1.5, fs * 0.08)), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(2, int(fs * 0.2)), Color(0, 0, 0, color.a * 0.5))
+		return
+	if pass_i == 1:
+		ci.draw_string_outline(font, center + Vector2(-w * 0.5, fs * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(2, int(fs * 0.2)), Color(0.03, 0.02, 0.06, color.a * 0.85))
+		return
+	if pass_i == 2:
+		ci.draw_string(font, center + Vector2(-w * 0.5, fs * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, color)
+		return
+	ci.draw_string_outline(font, center + Vector2(-w * 0.5, fs * 0.35 + maxf(1.0, fs * 0.06)), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(3, int(fs * 0.26)), Color(0, 0, 0, color.a * 0.45))
+	ci.draw_string_outline(font, center + Vector2(-w * 0.5, fs * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(2, int(fs * 0.2)), Color(0.03, 0.02, 0.06, color.a * 0.85))
+	ci.draw_string(font, center + Vector2(-w * 0.5, fs * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, color)
 
 
 # ---------------------------------------------------------------- editor de controles

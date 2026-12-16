@@ -24,7 +24,7 @@ var crowd: Crowd
 const PEDESTRIANS := false               # peatones (NPC) quitados del juego: el código sigue en Crowd
 const CROWD_COUNT := [20, 60, 110]       # peatones por calidad gráfica
 const CROWD_HEROES := [1, 4, 8]          # de ellos, con el modelo realista (los más cercanos)
-const VIS_SCALE := [0.42, 0.75, 1.0]     # distancia de dibujado por calidad gráfica
+const VIS_SCALE := [0.7, 0.85, 1.0]      # distancia de dibujado por calidad gráfica (con menos, se veían edificios y rocas a medias)     # distancia de dibujado por calidad gráfica
 const RES_MAX := [0.6, 0.9, 1.0]        # escala de render máxima por calidad
 ## Móvil: millones de píxeles 3D por calidad. Los móviles tienen pantallas de densidad 2-3×
 ## (un iPhone Pro Max son 3,6 MP): a escala 1,0 se dibujaría todo eso en cada fotograma.
@@ -41,6 +41,14 @@ func _ready() -> void:
 	_build_environment()
 	level_info = LevelBuilder.new().build(self)
 	level_info = WorldBuilder.new().build(self, level_info)
+	# Menos órdenes de dibujo: piezas sueltas juntas por material y sin sombra en lo plano
+	var _t0 := Time.get_ticks_msec()
+	var _nm := StaticBatch.merge(find_child("Level", true, false), 48.0, 200.0)
+	for rn in ["OpenWorld", "Districts", "CityFill"]:
+		_nm += StaticBatch.merge(find_child(rn, true, false), 64.0)
+	print("StaticBatch: %d mallas juntas en %d ms" % [_nm, Time.get_ticks_msec() - _t0])
+	for rn in ["Level", "OpenWorld", "Districts", "CityFill"]:
+		StaticBatch.flat_no_shadow(find_child(rn, true, false))
 
 	router = InputRouter.new()
 	router.name = "Input"
@@ -229,18 +237,18 @@ func apply_graphics() -> void:
 			sun.shadow_enabled = false
 			vp.scaling_3d_scale = 0.6               # (móvil: pantallas de 3× píxeles; se nota poco y pesa mucho)
 			vp.msaa_3d = Viewport.MSAA_DISABLED
-			env.environment.fog_enabled = false
-			env.environment.glow_enabled = false
+			env.environment.fog_enabled = true          # (se ve bien en cualquier calidad: niebla y brillo siempre)
+			env.environment.glow_enabled = true
 		1:
 			sun.shadow_enabled = true
-			sun.directional_shadow_max_distance = 35.0
+			sun.directional_shadow_max_distance = 22.0 if Settings.is_mobile() else 35.0
 			vp.scaling_3d_scale = 0.9
 			vp.msaa_3d = Viewport.MSAA_DISABLED
 			env.environment.fog_enabled = true
 			env.environment.glow_enabled = true
 		_:
 			sun.shadow_enabled = true
-			sun.directional_shadow_max_distance = 40.0 if Settings.is_mobile() else 60.0
+			sun.directional_shadow_max_distance = 26.0 if Settings.is_mobile() else 60.0
 			vp.scaling_3d_scale = 1.0
 			# Móvil: sin MSAA (la resolución alta ya suaviza los bordes y el MSAA en WebGL cuesta)
 			vp.msaa_3d = Viewport.MSAA_DISABLED if Settings.is_mobile() else Viewport.MSAA_2X
@@ -287,7 +295,7 @@ func _tick_resolution(dt: float) -> void:
 	_res_t = 0.0
 	var vp := get_viewport()
 	var top := res_top()
-	var low := maxf(0.35, top * 0.6) if Settings.is_mobile() else 0.6
+	var low := maxf(0.5, top * 0.75) if Settings.is_mobile() else 0.7   # (la calidad nunca se baja sola: solo un poco la resolución)
 	_res_play_t += 1.5
 	if _res_play_t <= 8.0:
 		return                          # los primeros segundos (carga del mundo) no cuentan
@@ -295,17 +303,7 @@ func _tick_resolution(dt: float) -> void:
 	# Objetivo: 60 FPS (gama alta). Si con la resolución mínima no llega, 30 FPS estables (gama
 	# media) en vez de ir a tirones entre 35 y 50.
 	var want := float(Settings.fps_target) - (4.0 if Settings.fps_target == 60 else 3.0)
-	if _fps_avg < 22.0 and mob and Settings.graphics_preset > 0:
-		# Móvil que no puede con la calidad elegida (sombras, niebla y brillo): baja un nivel
-		Settings.graphics_preset -= 1
-		Settings.save_settings()
-		apply_graphics()
-		_fps_avg = 30.0
-		var nm: String = ["Baja", "Media", "Alta"][Settings.graphics_preset]
-		print("Rendimiento: calidad bajada a ", nm)
-		if ui:
-			ui.popup("Calidad gráfica bajada a %s para que vaya fluido (Ajustes › Gráficos)" % nm, Color(1.0, 0.8, 0.35))
-	elif _fps_avg < want and vp.scaling_3d_scale > low + 0.01:
+	if _fps_avg < want and vp.scaling_3d_scale > low + 0.01:
 		vp.scaling_3d_scale = maxf(low, vp.scaling_3d_scale - 0.06)
 	elif _fps_avg < want and mob and Settings.fps_target == 60:
 		_res_floor_t += 1.5
@@ -316,15 +314,6 @@ func _tick_resolution(dt: float) -> void:
 			vp.scaling_3d_scale = top
 			_res_floor_t = 0.0
 			print("Rendimiento: 30 FPS estables (", snappedf(_fps_avg, 0.1), " FPS a 60)")
-	elif _fps_avg < 22.0 and mob and _emergency < 2:
-		# Móvil muy justo aun con la resolución al mínimo: menos peatones y menos distancia
-		# de dibujado (dos escalones). Se nota poco y libera mucho a la gráfica.
-		_emergency += 1
-		_apply_draw_distance(VIS_SCALE[0] * (0.75 if _emergency == 1 else 0.55))
-		if crowd:
-			crowd.set_count(10 if _emergency == 1 else 0)
-			crowd.set_heroes(0)
-		print("Rendimiento: modo de emergencia ", _emergency, " (", snappedf(_fps_avg, 0.1), " FPS)")
 	elif _fps_avg > float(Settings.fps_target) - 2.0 and vp.scaling_3d_scale < top - 0.01:
 		_res_floor_t = 0.0
 		vp.scaling_3d_scale = minf(top, vp.scaling_3d_scale + 0.05)
