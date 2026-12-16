@@ -1485,16 +1485,26 @@ func _draw_training(font: Font, s: float) -> void:
 		Neon.button(self, bc, 20.0 * s, col if i < 2 else Color(1, 0.45, 0.4), false, 0.95)
 		_label(font, bc, ["<", ">", "X"][i], 18 * s, Color(1, 1, 1))
 
+## Aro azul de neón común a los botones de arriba (FOCUS, REPETIR, CÁMARA, MULTI), como en la hoja
+func _blue_rim(c: Vector2, r: float) -> void:
+	for k in 3:
+		Neon.ring(self, c, r * (1.04 + 0.05 * k), r * 0.07, Color(0.2, 0.55, 1.0, 0.34 - 0.1 * k))
+	Neon.ring(self, c, r * 0.95, r * 0.11, Color(0.12, 0.38, 0.95, 0.95))
+	Neon.ring(self, c, r * 1.0, r * 0.035, Color(0.7, 0.88, 1.0, 0.95))
+	Neon.ring(self, c, r * 0.89, r * 0.02, Color(0.02, 0.06, 0.2, 0.9))
+
 func _draw_top_buttons(font: Font, s: float) -> void:
 	for i in TOP_BTNS.size():
 		var c := top_button_center(i)
 		var r := TOP_R * s
 		Neon.button(self, c, r, [Neon.CYAN, Neon.ORANGE, Color(0.3, 0.95, 1.0)][i], focus_label.begins_with("ON") and i == 2, 0.95)
+		_blue_rim(c, r)
 		var t1 := String(TOP_BTNS[i][0])
 		_label(font, c + Vector2(0, -7 * s), t1, 14 * s, Color(1, 1, 1, 0.97))
 		_label(font, c + Vector2(0, 11 * s), [view_label, "15 s", focus_label][i], 11 * s, Color(1, 1, 1, 0.9))
 	var mc := multi_center()
 	Neon.button(self, mc, 35.0 * s, Neon.BLUE, false, 0.95)
+	_blue_rim(mc, 35.0 * s)
 	Neon.trick_icon(self, "people", mc + Vector2(0, -9 * s), 13.0 * s, Color(1, 1, 1, 0.97))
 	_label(font, mc + Vector2(0, 17 * s), "MULTI", 13 * s, Color(1, 1, 1, 0.97))
 	_draw_menu_row(font, s)

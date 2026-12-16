@@ -4,7 +4,7 @@ extends RefCounted
 ## botones con halo de color, cuerpo oscuro con brillo, aro luminoso e icono vectorial.
 
 const NAVY := Color(0.035, 0.05, 0.12)
-const GOLD := Color(1.0, 0.78, 0.25)
+const GOLD := Color(1.0, 0.7, 0.12)        # dorado ámbar de la hoja de estilo
 const BLUE := Color(0.25, 0.65, 1.0)
 const PURPLE := Color(0.68, 0.38, 1.0)
 const CYAN := Color(0.25, 0.92, 0.88)
