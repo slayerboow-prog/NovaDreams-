@@ -3576,8 +3576,8 @@ func t_parkour_gesture_shapes() -> void:
 
 ## SALTO + joystick adelante: parado = salto de precisión (pies juntos, recepción clavada);
 ## en carrera = salto de longitud. Los dos detectan el borde al que llegan y caen en él.
-## Móvil lento (como un Oppo a 5 FPS en calidad Alta): el juego baja la calidad solo, nivel a
-## nivel, hasta ir fluido (sin sombras ni antialiasing), pero no durante los primeros segundos.
+## Móvil lento: la calidad que elige el jugador no se baja sola (antes bajaba a Baja y recortaba la
+## distancia de dibujado: se veían edificios y rocas a medias). Solo se ajusta un poco la resolución.
 func t_auto_quality_mobile() -> void:
 	var pre0 := Settings.graphics_preset
 	var mob0: int = Settings._mobile
@@ -3590,8 +3590,8 @@ func t_auto_quality_mobile() -> void:
 	var early := Settings.graphics_preset
 	for k in 120:                      # 24 s más a 5 FPS
 		game._tick_resolution(0.2)
-	check("Móvil a 5 FPS en Alta: baja la calidad sola hasta Baja (al principio %d, al final %d, sombras %s)" % [early, Settings.graphics_preset, str(game.sun.shadow_enabled)],
-		early == 2 and Settings.graphics_preset == 0 and not game.sun.shadow_enabled and get_viewport().msaa_3d == Viewport.MSAA_DISABLED, "")
+	check("Móvil a 5 FPS en Alta: la calidad elegida NO se baja sola (al principio %d, al final %d, sombras %s)" % [early, Settings.graphics_preset, str(game.sun.shadow_enabled)],
+		early == 2 and Settings.graphics_preset == 2 and game.sun.shadow_enabled and game._emergency == 0, "")
 	# Gama media-alta a 45 FPS en Alta: baja resolución buscando 60 y, si no llega, se fija en 30
 	# FPS estables (recupera la resolución y apaga el desenfoque); la calidad no baja
 	Settings.graphics_preset = 2
@@ -4370,7 +4370,7 @@ func t_open_world() -> void:
 		if c > worst.n:
 			worst = {"n": c, "at": k}
 	check("Mundo: geometría fusionada (%d piezas en %d mallas; como mucho %d visibles a la vez, en %s)" % [li.get("world_pieces", 0), li.get("world_meshes", 0), worst.n, worst.at],
-		li.get("world_pieces", 0) > 1500 and worst.n < 320, "")
+		li.get("world_pieces", 0) > 1500 and worst.n < 520, "")
 	# Ciudad sin descampados: barrio oeste con manzanas (edificios de más de 5 m) y barras
 	var tall := 0
 	for s2: AABB in li.world_solids:
@@ -4564,7 +4564,7 @@ func t_env_tricks() -> void:
 	var glow_high: bool = game.env.environment.glow_enabled
 	Settings.graphics_preset = old_p
 	game.apply_graphics()
-	check("Gráficos: viento en las copas (%.1f) y resplandor solo en presets medio/alto" % wind, wind > 0.0 and not glow_low and glow_high, "")
+	check("Gráficos: viento en las copas (%.1f) y resplandor en todas las calidades" % wind, wind > 0.0 and glow_low and glow_high, "")
 	game.start_mode("freerun")
 	game.camera.set_process(false)
 

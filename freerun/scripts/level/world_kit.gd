@@ -14,9 +14,9 @@ const WIND_MATS := ["foliage", "pine"]
 ## Materiales planos, emisivos o de cristal: no proyectan sombra (ahorran el pase de sombras en móvil)
 const NO_SHADOW := ["asphalt", "sidewalk", "sand", "seabed", "plaza", "grass", "glass", "glass_w",
 	"neon_pink", "neon_cyan", "neon_amber", "neon_violet", "wet_asphalt", "gym_floor", "tile"]
-## Piezas pequeñas (ruedas, tubos, neones, cristales, madera): se dejan de dibujar antes y sin sombra
-const DETAIL := ["rubber", "steel", "metal_r", "wood", "glass", "glass_w", "neon_pink", "neon_cyan",
-	"neon_amber", "neon_violet"]
+## Piezas pequeñas (ruedas, tubos, madera): se dejan de dibujar antes y sin sombra. (Los cristales y
+## neones no: son parte de las fachadas y los edificios se veían a medias de lejos.)
+const DETAIL := ["rubber", "steel", "metal_r", "wood"]
 const DETAIL_VIS := 140.0
 const SURFACE := preload("res://shaders/surface.gdshader")
 
