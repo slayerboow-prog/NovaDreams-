@@ -1718,13 +1718,13 @@ func _draw_controls() -> void:
 		var hc := Vector2(size.x * 0.5, size.y * 0.46)   # bajo el marcador, sin pisarlo
 		var ha := clampf(1.0 - (_hint_time - 7.0) / 2.0, 0.0, 1.0)
 		if stick_enabled():
-			_label(font, hc, "Rueda de SALTO: ADELANTE · ATRÁS · LATERAL = mortales (mantén = agrupado)", 24 * s, Color(1, 1, 1, ha))
-			_label(font, hc + Vector2(0, 36 * s), "Joystick GIRO durante el mortal = ¼ (híper), ½ o tirabuzón · en el suelo: soltar, mantener o arco", 24 * s, Color(1, 1, 1, ha))
-			_label(font, hc + Vector2(0, 72 * s), "Biblioteca de movimientos y tutorial: menú de pausa", 24 * s, Color(1, 1, 1, ha))
+			_kit_hints(hc, s, ha, [["RUEDA DE SALTO", "adelante · atrás · lateral = mortales (mantén = agrupado)"],
+				["JOYSTICK GIRO", "en el mortal = ¼ híper, ½ o tirabuzón · en el suelo: soltar, mantener o arco"],
+				["PAUSA", "biblioteca de movimientos y tutorial"]])
 			return
-		_label(font, hc, "Pulsa SALTO y desliza: abajo mortal atrás, arriba adelante, lados lateral", 24 * s, Color(1, 1, 1, ha))
-		_label(font, hc + Vector2(0, 36 * s), "Desliza dos veces igual = doble mortal; en la cruceta, toca dos veces", 24 * s, Color(1, 1, 1, ha))
-		_label(font, hc + Vector2(0, 72 * s), "SALTO otra vez en el aire = giro 360 (o tirabuzón durante un mortal)", 24 * s, Color(1, 1, 1, ha))
+		_kit_hints(hc, s, ha, [["SALTO + DESLIZAR", "abajo mortal atrás · arriba adelante · lados lateral"],
+			["DOS VECES", "desliza igual = doble mortal (en la cruceta, toca dos veces)"],
+			["SALTO EN EL AIRE", "giro 360 (o tirabuzón durante un mortal)"]])
 	# Rastro del gesto
 	if _flash.has("flick"):
 		for f in _fingers.values():
@@ -2346,6 +2346,25 @@ func _draw_pad(font: Font, s: float, a: float, white: Color, dark: Color, accent
 	Neon.ring(self, pc, pr, 3.0 * s, Color(white, white.a * 0.8))
 	Neon.disc(self, pc, pr * 0.28, accent if _flash.has("kick") else Color(1, 1, 1, a * 0.22))
 	_label(font, pc, "GIRO", 19 * s, Color(1, 1, 1, a + 0.25))
+
+## Pistas con el estilo de la hoja: franja oscura de pincel, etiqueta en amarillo y texto en cursiva
+func _kit_hints(c: Vector2, s: float, a: float, rows: Array) -> void:
+	if a <= 0.0:
+		return
+	var fs := int(19 * s)
+	var gap := 40.0 * s
+	for i in rows.size():
+		var key: String = rows[i][0]
+		var rest: String = rows[i][1]
+		var kw := KitUI.tw(key, fs, 800) + 14.0 * s
+		var rw := KitUI.tw(rest, fs, 700)
+		var w := minf(kw + rw + 44.0 * s, size.x - 40.0)
+		var y := c.y + i * gap
+		var r := Rect2(c.x - w * 0.5, y - fs * 0.95, w, fs * 1.55)
+		KitUI.brush(self, r, Color(KitUI.INK, 0.82 * a))
+		KitUI.brush(self, Rect2(r.position.x + 6.0 * s, r.position.y + 3.0 * s, kw + 10.0 * s, r.size.y - 6.0 * s), Color(KitUI.YEL, a))
+		KitUI.txt(self, Vector2(r.position.x + 12.0 * s, y + fs * 0.32), key, fs, Color(KitUI.INK, a), 0, HORIZONTAL_ALIGNMENT_LEFT, -1, 800)
+		KitUI.txt(self, Vector2(r.position.x + kw + 26.0 * s, y + fs * 0.32), rest, fs, Color(KitUI.WHITE, a), 0, HORIZONTAL_ALIGNMENT_LEFT, -1, 700)
 
 func _label(font: Font, center: Vector2, text: String, fsize: float, color: Color) -> void:
 	var fs := int(fsize)

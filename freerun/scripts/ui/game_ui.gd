@@ -26,7 +26,7 @@ var flow_bg: ColorRect
 var flow_fill: ColorRect
 var flow_label: Label
 var fps_label: Label
-var landing_label: Label
+var landing_label: KitPop
 var popups: VBoxContainer
 var pause_btn: Button
 var extra_btn: Button
@@ -187,6 +187,8 @@ func _build_hud() -> void:
 	mode_title.position = Vector2(24, 14)
 	hud.add_child(mode_title)
 	status = _label("", 18, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	status.add_theme_font_override("font", KitUI.fi(800))   # misma letra en cursiva del kit
+	status.add_theme_constant_override("outline_size", 6)
 	status.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	status.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	status.position.y = 104
@@ -235,12 +237,8 @@ func _build_hud() -> void:
 	top.add_child(combo_chain)
 
 	# Calidad de la recepción: pequeña, con contorno, encima del atleta y con un leve "pop"
-	landing_label = _label("", 20, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, false)
-	landing_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	landing_label.position.y = 168
-	landing_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	landing_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
-	landing_label.add_theme_constant_override("outline_size", 5)
+	landing_label = KitPop.new().setup("", KitUI.YEL, 30, true)   # cartel de recepción (PERFECTO…)
+	landing_label.modulate.a = 0.0
 	hud.add_child(landing_label)
 	tutorial_label = _label("", 24, Color(1, 0.92, 0.55), HORIZONTAL_ALIGNMENT_CENTER)
 	tutorial_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
@@ -254,9 +252,9 @@ func _build_hud() -> void:
 	popups = VBoxContainer.new()
 	popups.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	popups.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	popups.position.y = 196
+	popups.position.y = 204
 	popups.alignment = BoxContainer.ALIGNMENT_BEGIN
-	popups.add_theme_constant_override("separation", 4)
+	popups.add_theme_constant_override("separation", 7)
 	popups.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(popups)
 
@@ -279,6 +277,7 @@ func _build_hud() -> void:
 	flow_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	flow_bg.add_child(flow_fill)
 	flow_label = _label("FLOW", 13, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_CENTER)
+	flow_label.add_theme_font_override("font", KitUI.fi(800))
 	flow_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	flow_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	flow_label.position.y = 86
@@ -388,8 +387,9 @@ func update_hud(combo: ComboSystem, player: PlayerController, mode_status: Strin
 		landing_label.modulate.a = clampf(_landing_time / 0.4, 0.0, 1.0)
 
 func show_landing(text: String, color: Color) -> void:
-	landing_label.text = text
-	landing_label.add_theme_color_override("font_color", color)
+	landing_label.font_px = 30 if text.length() <= 22 else 20
+	landing_label.set_text(MoveNames.safe(text).to_upper(), _kit_tint(color))
+	landing_label.position = Vector2((hud.size.x - landing_label.size.x) * 0.5, 138.0)
 	landing_label.modulate.a = 1.0
 	_landing_time = 1.1
 	# Pequeño "pop": aparece algo más grande y se asienta
@@ -400,21 +400,26 @@ func show_landing(text: String, color: Color) -> void:
 
 ## Aviso breve (movimiento, bonus, sistema): pastilla pequeña y translúcida con el borde del color
 ## del aviso, arriba en el centro; entra deslizándose y se desvanece. Como mucho 3 a la vez.
+## Lleva cualquier color de aviso a la paleta de la hoja (amarillo, cian, magenta, verde, rojo)
+func _kit_tint(c: Color) -> Color:
+	if c.s < 0.25:
+		return KitUI.CYAN if c.get_luminance() > 0.7 else KitUI.WHITE
+	var h := c.h
+	if h < 0.04 or h > 0.93:
+		return Color("ff3b4e")
+	if h < 0.11:
+		return Color("ff8a1f")
+	if h < 0.2:
+		return KitUI.YEL
+	if h < 0.45:
+		return KitUI.GREEN
+	if h < 0.7:
+		return KitUI.CYAN
+	return KitUI.MAG
+
 func popup(text: String, color := Color.WHITE) -> void:
-	var pill := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(Neon.NAVY, 0.6)
-	sb.border_color = Color(color, 0.6)
-	sb.set_border_width_all(1)
-	sb.border_width_left = 3
-	sb.set_corner_radius_all(9)
-	sb.content_margin_left = 12; sb.content_margin_right = 12
-	sb.content_margin_top = 1; sb.content_margin_bottom = 2
-	pill.add_theme_stylebox_override("panel", sb)
-	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pill := KitPop.new().setup(MoveNames.safe(text).to_upper(), _kit_tint(color), 17)
 	pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var l := _label(MoveNames.safe(text), 15, color.lerp(Color.WHITE, 0.25), HORIZONTAL_ALIGNMENT_CENTER, false)
-	pill.add_child(l)
 	popups.add_child(pill)
 	while popups.get_child_count() > 3:
 		var old := popups.get_child(0)
