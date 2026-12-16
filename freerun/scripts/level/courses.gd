@@ -319,6 +319,13 @@ func _scenery(kit: WorldKit, c: Dictionary, p: Dictionary, base_y: float) -> voi
 	var kind := String(p.k).substr(4)
 	var bas := Basis(Vector3.UP, deg_to_rad(yaw))
 	var at := func(local: Vector3) -> Vector3: return to_world(c, b + Vector3(0, base_y, 0)) + bas * local
+	# la decoración de la costa no consume números del generador del mundo (no cambia lo demás)
+	var rng_state := kit.rng.state
+	_scenery_kind(kit, c, p, kind, size, yaw, col, at, bas, b)
+	if kind in ["palm", "rocks", "falls"]:
+		kit.rng.state = rng_state
+
+func _scenery_kind(kit: WorldKit, c: Dictionary, p: Dictionary, kind: String, size: Vector3, yaw: float, col: bool, at: Callable, bas: Basis, b: Vector3) -> void:
 	match kind:
 		"box":
 			kit.box(at.call(Vector3(0, size.y * 0.5, 0)), size, p.mat, yaw, col)
@@ -349,7 +356,7 @@ func _scenery(kit: WorldKit, c: Dictionary, p: Dictionary, base_y: float) -> voi
 			kit.rock(at.call(Vector3(0, size.y * 0.45, 0)), size, p.mat, yaw + 17.0, col, 0.2, false)
 		"falls":
 			# Pared de roca con una cascada y su poza (agua de adorno, sin colisión)
-			kit.rock(at.call(Vector3(0, size.y * 0.5, 1.2)), Vector3(size.x + 3.0, size.y + 0.6, 2.0), p.mat, yaw, true, 0.12, true)
+			kit.box(at.call(Vector3(0, (size.y + 0.3) * 0.5, 1.2)), Vector3(size.x + 3.0, size.y + 0.3, 2.0), p.mat, yaw, true)
 			var mi := MeshInstance3D.new()
 			var qm := QuadMesh.new()
 			qm.size = Vector2(size.x * 0.6, size.y)

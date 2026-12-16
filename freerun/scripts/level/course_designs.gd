@@ -583,6 +583,8 @@ static func cliffside(o: Vector3, r := CS_YAW) -> Array:
 	B.leg_of("cs", "Cliffside Adventure", 1, 3)
 	B.c.corner = CS_PAD
 	B.run(7).wallrun("5 · Muro de piedra (wall run)", 8.0, "rock_d", "Correr por el suelo junto al muro", 0.0, hw - 1.6)
+	# Roca de 2 m al final del muro: desde ella se trepa a lo alto del muro (4 m)
+	B.scenery("box", hw - 1.3, -0.6, Vector3(1.2, 2.0, 1.2), "rock", true)
 	B.run(7).bar("6 · Barras entre estructuras", "Pasar por debajo")
 	B.scenery("box", -2.4, 0.0, Vector3(1.2, 3.0, 1.2), "wood", true)
 	B.scenery("box", 2.4, 0.0, Vector3(1.2, 3.0, 1.2), "wood", true)
@@ -634,7 +636,7 @@ static func _cs_dressing(L: CourseLane, z0: float, z1: float, hw: float, sea: fl
 static func _cs_falls(L: CourseLane) -> void:
 	var zc := L.z
 	L.z = 0.0
-	L.scenery("falls", CS_W * 0.5 + 3.5, -40.0, Vector3(4.0, 5.0, 0.0), "rock_d", true, 90.0)
+	L.scenery("falls", CS_W * 0.5 + 3.5, -40.0, Vector3(4.0, 2.0, 0.0), "rock_d", true, 90.0)
 	L.z = zc
 
 ## Terraza de roca más allá de la esquina (el suelo de la costa baja hacia la playa): al girar
