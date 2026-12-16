@@ -37,32 +37,44 @@ func _process(dt: float) -> void:
 func _draw() -> void:
 	if rpg == null or not is_visible_in_tree() or rpg.game.in_menu:
 		return
-	var s := _scale() * 0.9
+	var s := _scale() * 1.15
 	var font := get_theme_default_font()
 	# Bloque compacto arriba al centro (la referencia deja esa zona libre): nivel + XP en la
 	# primera fila, vida y concentración en la segunda. La resistencia va en la barra vertical.
-	var w := 300.0 * s
-	var o := Vector2(size.x * 0.5 - w * 0.5, 8.0 * s)
+	var w := 330.0 * s
+	var o := Vector2(size.x * 0.5 - w * 0.5, 6.0 * s)
 	var p := SaveData.progress
 	var lv := int(p.level)
 	var surv := Settings.rpg_survival
+	# Fila 1: NV + corona + barra de XP (marco con brillo azul, relleno verde)
 	var lt := "NV %d" % lv
-	KitUI.txt(self, o + Vector2(0, 17 * s), lt, int(20 * s), Color.WHITE, 4)
-	var lw := KitUI.tw(lt, int(20 * s)) + 10.0 * s
+	KitUI.txt(self, o + Vector2(0, 22 * s), lt, int(25 * s), Color.WHITE, 5)
+	var lw := KitUI.tw(lt, int(25 * s))
+	KitUI.crown(self, o + Vector2(lw + 20 * s, 13 * s), 24.0 * s)
 	var xn := Progression.xp_needed(lv)
 	var xf := 1.0 if lv >= Progression.MAX_LEVEL else float(p.xp) / float(xn)
-	var xr := Rect2(o + Vector2(lw, 3 * s), Vector2(w - lw, 16 * s))
-	UiIcons.slant_bar(self, xr, xf, Color(0.2, 0.85, 0.35))
-	_center_text(font, xr, "MÁX" if lv >= Progression.MAX_LEVEL else "%d / %d XP" % [int(p.xp), xn], int(11 * s))
+	var xr := Rect2(o + Vector2(lw + 40 * s, 3 * s), Vector2(w - lw - 40 * s, 21 * s))
+	_glow_bar(xr, xf, Color(0.25, 0.9, 0.35), "MÁX" if lv >= Progression.MAX_LEVEL else "%d / %d XP" % [int(p.xp), xn], s, Color(0.3, 0.6, 1.0))
 	if int(p.points) > 0:
-		KitUI.txt(self, o + Vector2(w + 8 * s, 17 * s), "+%d" % int(p.points), int(16 * s), Color(1, 0.85, 0.3), 3)
-	var y := 24.0 * s
+		KitUI.txt(self, xr.end + Vector2(6 * s, -2 * s), "+%d" % int(p.points), int(21 * s), KitUI.YEL, 4)
+	# Fila 2: panel inclinado con vida (rojo, corazón) y concentración (azul, rayo)
+	var y := 30.0 * s
+	var pr := Rect2(o + Vector2(-6 * s, y), Vector2(w + 12 * s, 34 * s))
+	var pp := ArenaStyle.skew(pr, 10.0 * s)
+	draw_colored_polygon(pp, Color(0.02, 0.03, 0.08, 0.78))
+	ArenaStyle.outline(self, pp, Color(0.35, 0.6, 1.0, 0.55), maxf(1.0, 1.5 * s))
 	var hw := w * 0.5 - 4.0 * s
-	_vital2(font, Rect2(o + Vector2(0, y), Vector2(hw, 16 * s)), "heart", Color(1, 0.25, 0.3), rpg.health, rpg.max_health(), Color(0.95, 0.2, 0.25) if surv else Color(0.95, 0.2, 0.25, 0.35), s, "")
-	var fc := Color(0.2, 0.7, 1.0)
+	var hr := Rect2(o + Vector2(4 * s, y + 6 * s), Vector2(hw - 4 * s, 22 * s))
+	_glow_bar(hr, rpg.health / maxf(rpg.max_health(), 1.0), Color(0.95, 0.15, 0.2) if surv else Color(0.6, 0.2, 0.25),
+		"%d / %d" % [int(round(rpg.health)), int(round(rpg.max_health()))], s, Color(1, 0.3, 0.35))
+	UiIcons.draw(self, "heart", hr.position + Vector2(-1 * s, 11 * s), 12 * s, Color(1, 0.2, 0.28))
+	var fc := Color(0.15, 0.6, 1.0)
 	if rpg.focus_active:
-		fc = Color(0.55, 0.95, 1.0)
-	_vital2(font, Rect2(o + Vector2(hw + 8 * s, y), Vector2(hw, 16 * s)), "gem", Color(0.3, 0.75, 1.0), rpg.focus, rpg.max_focus(), fc, s, "FOCUS" if rpg.focus_active else "")
+		fc = Color(0.45, 0.9, 1.0)
+	var fr := Rect2(o + Vector2(hw + 14 * s, y + 6 * s), Vector2(hw - 6 * s, 22 * s))
+	_glow_bar(fr, rpg.focus / maxf(rpg.max_focus(), 1.0), fc,
+		"FOCUS" if rpg.focus_active else "%d / %d" % [int(round(rpg.focus)), int(round(rpg.max_focus()))], s, Color(0.4, 0.8, 1.0))
+	UiIcons.draw(self, "bolt", fr.position + Vector2(-1 * s, 11 * s), 12 * s, Color(0.45, 0.85, 1.0))
 	var tag := ""
 	var tcol := Color.WHITE
 	if rpg.in_safe:
@@ -82,6 +94,25 @@ func _draw() -> void:
 		draw_string(font, tp, String(t[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, int(14 * s), Color(0.8, 0.65, 1.0, a))
 		if i >= 3:
 			break
+
+## Barra inclinada de la hoja: marco con brillo, fondo oscuro, relleno en degradado con reflejo
+## arriba y cifra en letra gruesa centrada.
+func _glow_bar(r: Rect2, frac: float, col: Color, txt: String, s: float, rim: Color) -> void:
+	var k := r.size.y * 0.45
+	var outer := ArenaStyle.skew(r.grow(2.0 * s), k)
+	draw_colored_polygon(ArenaStyle.skew(r.grow(4.0 * s), k), Color(rim, 0.22))          # halo
+	draw_colored_polygon(outer, Color(0.01, 0.02, 0.06, 0.92))
+	ArenaStyle.outline(self, outer, Color(rim.lightened(0.3), 0.9), maxf(1.0, 1.6 * s))
+	var f := clampf(frac, 0.0, 1.0)
+	if f > 0.0:
+		var fr := Rect2(r.position, Vector2(maxf(r.size.x * f, k * 1.2), r.size.y))
+		var fp := ArenaStyle.skew(fr, k)
+		ArenaStyle.vgrad(self, fp, col.lightened(0.3), col.darkened(0.35))
+		var hl := ArenaStyle.skew(Rect2(fr.position + Vector2(k * 0.3, r.size.y * 0.12), Vector2(fr.size.x - k * 0.5, r.size.y * 0.26)), k * 0.3)
+		draw_colored_polygon(hl, Color(1, 1, 1, 0.28))
+	var fs := int(r.size.y * 0.62)
+	KitUI.txt(self, Vector2(r.position.x, r.position.y + r.size.y * 0.5 + fs * 0.36), txt, fs, Color.WHITE, 4,
+		HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 
 func _vital2(font: Font, r: Rect2, icon: String, icol: Color, v: float, mx: float, col: Color, s: float, tag: String) -> void:
 	UiIcons.draw(self, icon, r.position + Vector2(8 * s, r.size.y * 0.5), 8 * s, icol)

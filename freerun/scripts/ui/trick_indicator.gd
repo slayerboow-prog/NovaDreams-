@@ -128,22 +128,50 @@ func _left_block(s: float) -> void:
 	_panel(pr, 8.0 * s)
 	draw_rect(Rect2(pr.position + Vector2(20, 14) * s, Vector2(7, 26) * s), Color.WHITE)
 	draw_rect(Rect2(pr.position + Vector2(33, 14) * s, Vector2(7, 26) * s), Color.WHITE)
-	var t: float = ui.play_time if ui != null else 0.0
+	var t := _timer_value()
+	if t < 0.0:                                 # modo libre sin recorrido: sin cronómetro
+		_score_block(s)
+		return
 	var tr := Rect2(Vector2(116, 40) * s, Vector2(196, 50) * s)
 	var poly := ArenaStyle.skew(tr, 12.0 * s)
 	draw_colored_polygon(poly, Color(0.02, 0.02, 0.04, 0.88))
 	var pl := poly.duplicate()
 	pl.append(poly[0])
-	draw_polyline(pl, Color(1, 1, 1, 0.9), maxf(1.5, 2.0 * s), true)
+	for g in 3:                                   # halo azul alrededor del marco
+		draw_polyline(pl, Color(0.2, 0.5, 1.0, 0.22 - 0.06 * g), (5.0 + 5.0 * g) * s, true)
+	draw_polyline(pl, Color(0.75, 0.88, 1.0, 0.95), maxf(1.5, 2.2 * s), true)
 	_stopwatch(tr.position + Vector2(33, 25) * s, 15.0 * s)
 	var ts := "%02d:%05.2f" % [int(t / 60.0) % 100, fmod(t, 60.0)]
 	KitUI.txt(self, tr.position + Vector2(64, 36) * s, ts, int(30 * s), Color.WHITE, 0)
+	_score_block(s)
+
+## El cronómetro solo sale cuando cuenta algo: contrarreloj, recorridos/circuitos, Freestyle
+## (cuenta atrás) y partidas 1 vs 1. Devuelve -1 para ocultarlo.
+func _timer_value() -> float:
+	if ui == null or ui.game == null:
+		return -1.0
+	var g = ui.game
+	var m = g.get("mode")
+	if m != null:
+		if m.has_method("is_comp") and m.is_comp() and "elapsed" in m:
+			return float(m.elapsed)
+		if "time_left" in m:
+			return float(m.time_left)
+		if "running" in m and "time" in m:          # contrarreloj (también antes de salir: 00:00)
+			return float(m.time)
+	var ct = g.get("course_tracker")
+	if ct != null and int(ct.active) >= 0:
+		return float(ct.time)
+	return -1.0
+
+func _score_block(s: float) -> void:
 	if not show_score or combo == null:
 		return
 	# PUNTUACIÓN: rótulo en brocha negra, cifra grande y el multiplicador en brocha amarilla
 	var pop := 1.0 + 0.08 * _combo_pop
-	KitUI.brush(self, Rect2(Vector2(26, 108) * s, Vector2(190, 54) * s), Color(0, 0, 0.02, 0.92))
-	KitUI.txt(self, Vector2(46, 146) * s, "PUNTUACIÓN", int(25 * s), Color.WHITE, 0)
+	var lx := 84.0 if touch_on else 0.0           # con táctil, el rótulo va a la derecha del botón MENÚ
+	KitUI.brush(self, Rect2(Vector2(26 + lx, 108) * s, Vector2(190, 54) * s), Color(0, 0, 0.02, 0.92))
+	KitUI.txt(self, Vector2(46 + lx, 146) * s, "PUNTUACIÓN", int(25 * s), Color.WHITE, 0)
 	var score := combo.total_score + combo.current_value()
 	var rpg = ui.game.get("rpg") if ui != null and ui.game != null else null
 	if rpg != null and rpg.has_method("temp_score"):
@@ -171,10 +199,12 @@ func _left_block(s: float) -> void:
 func _panel(r: Rect2, rad: float) -> void:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.02, 0.02, 0.04, 0.9)
-	sb.border_color = Color(1, 1, 1, 0.92)
+	sb.border_color = Color(0.75, 0.88, 1.0, 0.95)
 	sb.set_border_width_all(maxi(2, int(2.5 * _s())))
 	sb.set_corner_radius_all(int(rad))
 	sb.anti_aliasing = true
+	sb.shadow_color = Color(0.2, 0.5, 1.0, 0.55)          # brillo azul de la hoja
+	sb.shadow_size = int(9 * _s())
 	draw_style_box(sb, r)
 
 func _stopwatch(c: Vector2, r: float) -> void:
