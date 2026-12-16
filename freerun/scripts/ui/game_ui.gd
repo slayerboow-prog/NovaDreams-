@@ -186,8 +186,12 @@ func _build_hud() -> void:
 	mode_title = _label("", 18, ACCENT)
 	mode_title.position = Vector2(24, 14)
 	hud.add_child(mode_title)
-	status = _label("", 18)
-	status.position = Vector2(24, 38)
+	status = _label("", 18, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	status.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	status.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	status.position.y = 104
+	status.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	status.add_theme_constant_override("outline_size", 5)
 	hud.add_child(status)
 	rpg_hud = RpgHud.new()
 	hud.add_child(rpg_hud)
@@ -266,7 +270,7 @@ func _build_hud() -> void:
 	flow_bg.color = Color(0, 0, 0, 0.35)
 	flow_bg.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	flow_bg.size = Vector2(220, 8)
-	flow_bg.position = Vector2(-110, 14)
+	flow_bg.position = Vector2(-110, 78)
 	flow_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud.add_child(flow_bg)
 	flow_fill = ColorRect.new()
@@ -277,12 +281,13 @@ func _build_hud() -> void:
 	flow_label = _label("FLOW", 13, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_CENTER)
 	flow_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	flow_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	flow_label.position.y = 22
+	flow_label.position.y = 86
 	hud.add_child(flow_label)
 
 	fps_label = _label("", 14, Color(0.7, 1, 0.7))
-	fps_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	fps_label.position = Vector2(-200, 76)
+	fps_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	fps_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	fps_label.position = Vector2(-100, -30)
 	hud.add_child(fps_label)
 
 	help_label = _label("WASD mover · Shift sprint · Espacio saltar (mantener: wall run) · Ctrl rodar\n" +
@@ -292,11 +297,13 @@ func _build_hud() -> void:
 	help_label.position = Vector2(20, -80)
 	hud.add_child(help_label)
 
+	# Botón de pausa invisible sobre el cuadrado que dibuja el marcador (arriba a la izquierda)
 	pause_btn = Button.new()
-	pause_btn.text = "II"
-	pause_btn.custom_minimum_size = Vector2(64, 56)
-	pause_btn.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	pause_btn.position = Vector2(-88, 14)
+	pause_btn.text = ""
+	pause_btn.flat = true
+	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+		pause_btn.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	pause_btn.focus_mode = Control.FOCUS_NONE
 	pause_btn.pressed.connect(func(): game.set_paused(true))
 	hud.add_child(pause_btn)
 
@@ -309,7 +316,10 @@ func _build_hud() -> void:
 	hud.add_child(extra_btn)
 	trick_indicator = TrickIndicator.new()
 	trick_indicator.name = "TrickIndicator"
+	trick_indicator.ui = self
 	hud.add_child(trick_indicator)
+	hud.move_child(trick_indicator, hud.get_child_count() - 1)
+	hud.move_child(pause_btn, hud.get_child_count() - 1)
 	hud.visible = false
 
 func show_hud(v: bool) -> void:
@@ -339,6 +349,12 @@ func update_hud(combo: ComboSystem, player: PlayerController, mode_status: Strin
 	trick_indicator.combo = combo
 	trick_indicator.combo_on = combo.active and not in_comp
 	trick_indicator.mode_name = mode_name if mode_name != "" else "Freerunning"
+	trick_indicator.show_score = not in_comp
+	trick_indicator.touch_on = touch.visible
+	var hs := trick_indicator._s()
+	pause_btn.position = Vector2(34, 32) * hs
+	pause_btn.size = Vector2(72, 66) * hs
+	speed_label.visible = false
 	var banner_on: bool = trick_indicator._alpha > 0.01 or trick_indicator._skill_alpha > 0.01
 	mode_title.visible = false                 # el modo va en la etiqueta bajo el cartel
 	if banner_on:
