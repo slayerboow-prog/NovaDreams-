@@ -191,6 +191,12 @@ func run_course(id: String, max_frames := 2400) -> Dictionary:
 						i.flip_press = {"flip_front": 2, "flip_back": -2, "flip_side": 0, "double_front": 2, "double_back": -2, "flip_front_full": 2, "flip_back_full": -2}[act]
 						st.twists = 1 if act.ends_with("_full") else 0
 						st.sector = i.flip_press
+						if act == "flip_side" and player.state == S.GROUND:
+							# como un jugador: SALTO + gesto del mortal (el botón solo, sin SALTO, es un saltito)
+							i.jump_pressed = true
+							i.jump_held = true
+							i.flick = TouchControls.sector_dir(0)
+							i.flip_press = 99
 						st.again = false
 						i.flip_held = true
 						i.tuck = true
