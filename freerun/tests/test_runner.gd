@@ -145,6 +145,7 @@ func _run_all() -> void:
 	await t_vault_gestures()
 	await t_parkour_gesture_shapes()
 	await t_precision_long_jump()
+	await t_kong_precision()
 	await t_auto_quality_mobile()
 	await t_beach_buoy()
 	await t_open_world()
@@ -3617,6 +3618,49 @@ func t_auto_quality_mobile() -> void:
 	Settings.save_settings()
 	game._emergency = 0
 	game.apply_graphics()
+
+## KONG PRECISIÓN: kong por encima de una caja de 1 m y caer clavado encima de un muro fino
+## (30 cm) a la misma altura al otro lado: con huecos de 1,5 a 3,5 m, con botones y en automático.
+## A 4 m no llega: kong normal al suelo.
+func t_kong_precision() -> void:
+	var Y := 60.0
+	var made := []
+	var floor_b := StaticBody3D.new()
+	var fc := CollisionShape3D.new(); var fs := BoxShape3D.new(); fs.size = Vector3(12, 1, 60); fc.shape = fs
+	floor_b.add_child(fc); floor_b.position = Vector3(0, Y - 0.5, 80); game.add_child(floor_b)
+	var keep_auto := Settings.parkour_auto
+	var res := []
+	var ok := true
+	for cs in [[1.5, false], [2.5, true], [3.5, false], [3.5, true], [4.0, false]]:
+		var gap: float = cs[0]
+		Settings.parkour_auto = cs[1]
+		var bodies := []
+		for bx in [[Vector3(0, Y + 0.5, 85), Vector3(1.4, 1, 1.2)], [Vector3(0, Y + 0.5, 84.4 - gap - 0.15), Vector3(2.0, 1, 0.3)]]:
+			var body := StaticBody3D.new()
+			var col := CollisionShape3D.new(); var bs := BoxShape3D.new(); bs.size = bx[1]; col.shape = bs
+			body.add_child(col); body.position = bx[0]; game.add_child(body); bodies.append(body)
+		await frames(2)
+		moves.clear()
+		await place(Vector3(0, Y + 0.1, 97), Vector3.FORWARD)
+		var kg := {"j": false, "out": false}
+		await run(func(i, f):
+			i.move = Vector2(0, 1.0); i.sprint = true
+			if not kg.j and player.global_position.z < 87.4:
+				i.jump_pressed = true; i.jump_held = true; kg.j = true
+			if kg.j and player.state == PlayerController.State.AIR and moves.size() > 0: kg.out = true
+			if kg.out and player.state != PlayerController.State.AIR: i.move = Vector2.ZERO, 500,
+			func(): return kg.out and player.state != PlayerController.State.AIR and player.state_time > 0.3)
+		var p := player.global_position
+		var on_top := p.y > Y + 0.9 and absf(p.z - (84.4 - gap - 0.15)) < 0.4
+		var want := gap <= KONG_PREC_TEST_MAX
+		ok = ok and on_top == want and moves.size() > 0 and String(moves[0]).ends_with("Vault")
+		res.append("%.1f m%s: %s" % [gap, " auto" if cs[1] else "", "encima" if on_top else "suelo"])
+		for b in bodies: b.free()
+	Settings.parkour_auto = keep_auto
+	floor_b.free()
+	check("Kong precisión: cae encima de un muro de 30 cm a 1,5-3,5 m; a 4 m, kong normal (%s)" % ", ".join(res), ok, "")
+
+const KONG_PREC_TEST_MAX := 3.6
 
 func t_precision_long_jump() -> void:
 	var boxes := []

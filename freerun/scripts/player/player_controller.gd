@@ -1462,10 +1462,24 @@ func _state_air(dt: float) -> void:
 		if tricks.active and air_kind == "wall":
 			max_s = minf(max_s, maxf(hv.length(), WALL_FLIP_HS))   # mortal de pared: cae cerca del muro
 		if air_kind in ["precision", "long"] or buoy_aimed:
-			max_s = maxf(jump_hs * 1.05, 1.5)       # dirige o frena, pero no acelera: el borde calculado vale
+			# dirige o frena, pero no acelera: el borde calculado vale (con un borde apuntado, ni un 5 %:
+			# en un muro fino de 30 cm ese 5 % lo pasaba de largo)
+			max_s = maxf(jump_hs * (1.0 if jump_target != Vector3.INF else 1.05), 1.5)
 		var acc := t.air_accel * (1.35 if tricks.active or air_kind in ["precision", "long"] else 1.0)
 		hv += wish * acc * dt
 		hv = hv.limit_length(max_s)
+	# Salto apuntado a un borde (precisión, longitud, kong precisión): se corrige el vuelo para caer
+	# justo en el borde calculado (el joystick atrás sigue pudiendo frenar)
+	if air_kind in ["precision", "long"] and jump_target != Vector3.INF and not buoy_aimed and wish.dot(facing) > -0.3 \
+			and hv.length() > 0.5:
+		var gg := _air_gravity_base()
+		var dyt := global_position.y - jump_target.y
+		var disc := velocity.y * velocity.y + 2.0 * gg * dyt
+		var along := ObstacleSensor.flat(jump_target - global_position).dot(hv.normalized())
+		if disc >= 0.0 and along > 0.05:
+			var t_rem := (velocity.y + sqrt(disc)) / gg
+			if t_rem > 0.06:
+				hv = hv.normalized() * clampf(along / t_rem, 0.0, maxf(jump_hs * 1.1, 1.5))
 	velocity.x = hv.x
 	velocity.z = hv.z
 	var g := _air_gravity_base()
@@ -2985,13 +2999,26 @@ func _try_vault() -> bool:
 	var tucked_pass := kind in ["Kong Vault", "Double Kong", "Kash Vault"] and not gainer
 	if tucked_pass:
 		peak = top_y - 0.12 if kind != "Double Kong" else top_y + 0.05
+	# KONG PRECISIÓN: al otro lado hay un apoyo (muro, barandilla, bloque) a la altura de la caja y
+	# al alcance de un salto de precisión: las manos empujan hacia delante y arriba y el vuelo
+	# termina clavado en su borde (en vez de bajar al suelo y chocar con él).
+	var kp_target := Vector3.INF
+	if not info.mount and not gainer and kind in ["Kong Vault", "Double Kong", "Kash Vault", "Dash Vault"]:
+		var far := global_position + dir * (d + depth)
+		far.y = top_y
+		var e := sensor.find_landing_edge(far, dir, 0.5, KONG_PREC_REACH, 0.6, 0.6)
+		if not e.is_empty() and not e.has("blocked") and float(e.dy) > -0.6:
+			kp_target = e.pos - dir * 0.08          # a pocos cm del borde: también en un muro fino
+			y1 = top_y - 0.3
+			length = minf(length, d + depth + 0.15)     # sale justo pasado el borde trasero de la caja
 	var ctrl := 2.0 * peak - 0.5 * (y0 + y1)
 	if not info.mount and kind not in ["Step Vault", "Turn Vault"]:
 		ctrl = _clear_ctrl(ctrl, y0, y1, top_y - (0.08 if tucked_pass else 0.0), d, depth, length)
 	vault = {"kind": kind, "p0": global_position, "dir": dir, "length": length, "duration": duration,
 		"y0": y0, "y1": y1, "ctrl": ctrl, "exit_speed": mount_exit if info.mount else exit_speed,
 		"mount": info.mount, "jump_queued": false, "flick": Vector2.ZERO, "top_y": top_y,
-		"front": d, "depth": depth, "land_y": float(info.land_y), "gainer": gainer and not info.mount}
+		"front": d, "depth": depth, "land_y": float(info.land_y), "gainer": gainer and not info.mount,
+		"kp_target": kp_target}
 	if not info.mount and not gainer:
 		_kong_hands(vault)
 	gainer_q = 0.0
@@ -4803,6 +4830,11 @@ func _state_vault(dt: float) -> void:
 			if not is_on_floor():
 				_enter_air("fall")
 			return
+		var kpt: Vector3 = vault.get("kp_target", Vector3.INF)
+		if kpt != Vector3.INF and vault.flick == Vector2.ZERO and not vault.get("cork", false) and not vault.get("kick", false) \
+				and vault.get("twists", []).is_empty():
+			_kong_precision_exit(kpt)
+			return
 		_enter_air("vault")
 		var cork_q: bool = vault.get("cork", false)
 		var kick_q: bool = vault.get("kick", false)
@@ -4828,6 +4860,26 @@ func _state_vault(dt: float) -> void:
 				tricks.apply_kick(_kick_dir())
 			for ev in twq:
 				tricks.add_twist_turn(int(ev), time_to_ground(), t)
+
+const KONG_PREC_REACH := 3.6         # hasta dónde, pasada la caja, llega una kong precisión (m)
+
+## Salida de una kong precisión: vuelo de precisión (arco bajo) hasta el borde del apoyo; la
+## recepción la clava como un salto de precisión.
+func _kong_precision_exit(target: Vector3) -> void:
+	var dir: Vector3 = vault.dir
+	var dist := maxf(ObstacleSensor.flat(target - global_position).dot(dir), 0.3)
+	var b := _ballistic(dist, target.y - global_position.y, PRECISION_VY)
+	var hs := minf(float(b[1]), KONG_PREC_MAX_HS)
+	velocity = dir * hs + Vector3.UP * float(b[0])
+	jump_target = target
+	jump_hs = hs
+	facing = dir
+	_enter_air("precision")
+	tricks.takeoff_detail = String(vault.kind)
+	precision_t = 2.0
+	move_and_slide()
+
+const KONG_PREC_MAX_HS := 7.0
 
 # ---------------------------------------------------------------- paredes
 
