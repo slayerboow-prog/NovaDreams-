@@ -222,6 +222,7 @@ func _run_all() -> void:
 	await t_respawn_repeat()
 	await t_modes()
 	await t_courses()
+	await t_procgen()
 
 func t_locomotion() -> void:
 	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
@@ -7104,6 +7105,67 @@ func t_courses() -> void:
 			await frames(5)
 			var to_start := player.global_position.distance_to(Courses.to_world(c, Vector3(0, 0, 4.0)))
 			check("Circuito %s: REINICIAR vuelve a la salida (%.1f m)" % [c.circuit_name, to_start], ok_r and to_start < 2.0, "")
+
+## GENERADOR PROCEDURAL DE CIRCUITOS: 600 circuitos (6 entornos × 4 dificultades × 25 semillas)
+## pasan el validador físico y las métricas de flujo; misma semilla = mismo circuito; firmas
+## distintas; y el personaje real (bot) completa una muestra de entornos y dificultades.
+func t_procgen() -> void:
+	var fails := []
+	var sigs := {}
+	var worst := 0.0
+	var means := 0.0
+	var n := 0
+	for env in ProceduralCourseGenerator.ENVS:
+		for d in 4:
+			for s in 25:
+				var g := ProceduralCourseGenerator.generate(500 + s, {"env": env, "diff": d, "modules": 8})
+				n += 1
+				sigs[g.report.signature] = true
+				worst = maxf(worst, float(g.report.metrics.max_gap))
+				means += float(g.report.metrics.mean_gap)
+				if not g.ok:
+					fails.append([env, d, s, g.report.failed])
+	means /= n
+	check("Generador: %d circuitos válidos (físicas y flujo)" % n, fails.is_empty(), str(fails.slice(0, 4)))
+	check("Generador: hueco medio entre interacciones %.2f s (ideal 0,5-1,5) y máximo %.2f s (≤ 3)" % [means, worst],
+		means >= 0.5 and means <= 1.5 and worst <= ProceduralCourseGenerator.GAP_MAX, "")
+	check("Generador: variedad (%d firmas distintas de %d)" % [sigs.size(), n], sigs.size() >= n * 0.9, "")
+	var a := ProceduralCourseGenerator.generate(77, {"env": "industrial", "diff": 2})
+	var b := ProceduralCourseGenerator.generate(77, {"env": "industrial", "diff": 2})
+	var c2 := ProceduralCourseGenerator.generate(78, {"env": "industrial", "diff": 2})
+	check("Generador: misma semilla = mismo circuito; otra semilla = otro", str(a.def.pieces) == str(b.def.pieces) and str(a.def.pieces) != str(c2.def.pieces), "")
+	var allowed := true
+	for e in ProceduralCourseGenerator.ENVS:
+		for d in 4:
+			var g := ProceduralCourseGenerator.generate(900 + d, {"env": e, "diff": d})
+			for id in g.report.plan:
+				var m: Dictionary = ProceduralCourseGenerator.MODULES[id]
+				allowed = allowed and int(m.diff) <= d and (m.envs.is_empty() or e in m.envs)
+	check("Generador: solo secciones de su entorno y dificultad", allowed, "")
+	# El personaje real recorre circuitos generados (urbano, gimnasio, costa, experto con doble)
+	game.start_mode("freerun")
+	game.camera.set_process(true)
+	await frames(5)
+	var built_n: int = game.level_info.courses.size()
+	for cs in [[12, "urbano", 1], [14, "gym", 1], [15, "costa", 1], [31, "mixto", 3, ["f_double"]]]:
+		var opts := {"env": cs[1], "diff": cs[2], "modules": 7}
+		var g := ProcCourseHost.spawn(game, cs[0], opts)
+		if cs.size() > 3:
+			# experto: busca una semilla cuyo plan incluya el doble mortal
+			var sd: int = cs[0]
+			while not (String(cs[3][0]) in g.report.plan) and sd < cs[0] + 60:
+				sd += 1
+				g = ProcCourseHost.spawn(game, sd, opts)
+		await frames(3)
+		var bot := CourseBot.new(self)
+		var r: Dictionary = await bot.run_course(g.def.id, 4200)
+		check("Circuito generado %s %s (%s) completo" % [cs[1], ProceduralCourseGenerator.DIFF_NAMES[cs[2]], ", ".join(g.report.plan)],
+			g.ok and r.finished and r.missing.is_empty() and not r.crash,
+			"meta=%s guion=%d/%d z=%.1f faltan=%s mov=%s" % [r.finished, r.steps_done, r.steps, r.reached_z, r.missing, r.moves])
+	ProcCourseHost.clear(game)
+	await frames(2)
+	check("Generador: al quitarlo, la lista de recorridos vuelve a la de serie", game.level_info.courses.size() == built_n and Courses.generated.is_empty(),
+		"%d vs %d" % [game.level_info.courses.size(), built_n])
 
 ## Rendijas: por toda la ciudad y los distritos se buscan puntos con suelo donde cabe el atleta
 ## pero el hueco entre paredes es estrecho (< 1,3 m); en cada zona el atleta real tiene que poder
