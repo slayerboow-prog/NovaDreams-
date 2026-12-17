@@ -7209,8 +7209,8 @@ func t_procgen() -> void:
 			while not on.stop:
 				var l := Courses.to_local(c, player.global_position)
 				for k in 2:
-					var b: Dictionary = bl[k]
-					if absf(l.x - b.base.x) < 1.0 and l.y > 0.9 and absf(l.z - b.base.z) < b.size.z * 0.5:
+					var bk: Dictionary = bl[k]
+					if absf(l.x - bk.base.x) < 1.0 and l.y > 0.9 and absf(l.z - bk.base.z) < bk.size.z * 0.5:
 						on["b%d" % (k + 1)] = true
 				await get_tree().physics_frame
 		mon.call()
