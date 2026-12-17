@@ -31,7 +31,10 @@ const WORLDS := [
 const CHALLENGES := [
 	["challenge", "PARKOUR\nCHALLENGE", "ffd21f"], ["freestyle", "FREESTYLE\nCOMPETITION", "d43cff"],
 	["tricking", "TRICKING", "27c8ff"], ["water", "WATER\nTRICKS", "3ad0ff"], ["gym", "GIMNASIO\nPARKOUR", "3ef08a"],
+	["generated", "CIRCUITO\nGENERADO", "ff7a3c"],
 ]
+## Circuito generado: dificultades (el entorno se elige al azar con la semilla)
+const GEN_DIFFS := [["FÁCIL", "3ef08a"], ["NORMAL", "27c8ff"], ["DIFÍCIL", "ffd21f"], ["EXPERTO", "ff3c6e"]]
 
 func setup(g: GameUI) -> void:
 	ui = g
@@ -56,7 +59,7 @@ func setup(g: GameUI) -> void:
 	back_btn.visible = false
 	add_child(back_btn)
 	nav_back = KitUI.Btn.new("VOLVER", "chev_l", false)
-	nav_back.pressed.connect(func(): _go("modes" if screen in ["worlds", "story", "challenges"] else "main"))
+	nav_back.pressed.connect(func(): _go("challenges" if screen == "gen" else ("modes" if screen in ["worlds", "story", "challenges"] else "main")))
 	add_child(nav_back)
 	prev_btn = KitUI.Btn.new("", "chev_l", false)
 	prev_btn.pressed.connect(func(): _page(-1))
@@ -125,8 +128,14 @@ func _build_cards() -> void:
 			for i in range(page * PER_PAGE, mini((page + 1) * PER_PAGE, CHALLENGES.size())):
 				var e: Array = CHALLENGES[i]
 				var id := String(e[0])
+				if id == "generated":
+					_card(e[1], Color(e[2]), "circuit", func(): _go("gen"))
+					continue
 				var c := _card(e[1], Color(e[2]), id, func(): ui.mode_selected.emit(id))
 				c.tooltip_text = String(GameModes.info(id).get("desc", ""))
+		"gen":
+			for d in GEN_DIFFS.size():
+				_card(GEN_DIFFS[d][0], Color(GEN_DIFFS[d][1]), "story%d" % (d + 1), _gen_cb(d))
 		"story":
 			var cs := _circuits()
 			for i in range(page * PER_PAGE, mini((page + 1) * PER_PAGE, cs.size())):
@@ -143,6 +152,20 @@ func _world_cb(w: Array) -> Callable:
 		ui.mode_selected.emit(String(w[2]))
 		if String(w[3]) != "" and ui.game:
 			ui.game.travel_to(String(w[3]))
+
+## Genera un circuito nuevo (semilla al azar), lo construye sobre el mar del este y lleva al
+## atleta a la salida en carrera libre (con su cronómetro).
+func _gen_cb(d: int) -> Callable:
+	return func():
+		if ui.game == null:
+			return
+		var seed_v := int(Time.get_unix_time_from_system()) % 1000000
+		var env := String(ProceduralCourseGenerator.ENVS[seed_v % ProceduralCourseGenerator.ENVS.size()])
+		ui.mode_selected.emit("freerun")
+		var g := ProcCourseHost.spawn(ui.game, seed_v, {"env": env, "diff": d, "modules": 8})
+		ui.game.travel_to_point(g.info.start, g.info.dir)
+		var m: Dictionary = g.report.metrics
+		ui.popup("%s · %d interacciones · ~%d s" % [String(g.def.name), int(m.interactions), int(m.duration)], KitUI.CYAN)
 
 func _circuit_cb(c: Dictionary) -> Callable:
 	return func():
@@ -169,7 +192,7 @@ func _circuits() -> Array:
 	if ui == null or ui.game == null:
 		return out
 	for c in ui.game.level_info.get("courses", []):
-		if int(c.get("leg", 0)) == 0:
+		if int(c.get("leg", 0)) == 0 and not c.get("generated", false):
 			out.append(c)
 	return out
 
@@ -266,6 +289,8 @@ func _draw() -> void:
 			_star_pill()
 		"challenges":
 			_head("DESAFÍOS")
+		"gen":
+			_head("CIRCUITO GENERADO")
 		"story":
 			_head("MODO HISTORIA")
 			_star_pill()

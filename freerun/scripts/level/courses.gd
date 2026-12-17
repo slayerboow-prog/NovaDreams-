@@ -30,7 +30,12 @@ static func all() -> Array:
 		_all.append_array(CourseDesigns.all())
 	return _all
 
+## Circuito generado en marcha (ProcCourseHost): también se encuentra por su id.
+static var generated: Dictionary = {}
+
 static func by_id(id: String) -> Dictionary:
+	if not generated.is_empty() and generated.id == id:
+		return generated
 	for c in all():
 		if c.id == id:
 			return c
