@@ -216,29 +216,38 @@ func _build(seed_v: int, plan: Array) -> Dictionary:
 	var timeline: Array = []            # [z de inicio de la sección, id, velocidad de entrada, carrera]
 	var branches := 0
 	var alt_routes: Array = []
+	var last_branch := -9                # nunca dos rutas altas seguidas (se pisarían)
 	for k in plan.size():
 		var s: Dictionary = plan[k]
-		L.run(float(s.run))
-		var z0 := L.z
-		checks.append_array(_module(L, String(s.id), float(s.v_in)))
-		timeline.append({"id": s.id, "run": float(s.run), "v_in": float(s.v_in), "z0": z0, "z1": L.z})
-		if k % 2 == 1 and k < plan.size() - 1:
-			L.gate()
 		# Ruta alternativa: cajas a la derecha que se suben y se recorren en paralelo a una sección
 		# de suelo (decisión del jugador: ruta alta o ruta principal), y vuelven al carril.
-		# Va al lado de la sección (no en la carrera previa: da tiempo a desviarse) y solo si la
-		# sección es lo bastante larga; el guion de la ruta queda en def.alt_routes (CourseBot).
+		# Va al lado del obstáculo (x 2,2..3,8; el obstáculo ocupa ±1,5): bloque 1 desde 2,5 m antes
+		# y bloque 2 pasado el obstáculo. La carrera previa se alarga a 8,5 m para dar tiempo a
+		# desviarse; solo con espacio hasta la sección siguiente, que empieza en el suelo y por el
+		# centro, y sin una caída justo antes (azotea, mortal...) que se coma la carrera.
+		var nxt_run: float = float(plan[k + 1].run) if k < plan.size() - 1 else 4.0
+		var nxt_flat: bool = k == plan.size() - 1 or MODULES[plan[k + 1].id].group in ["vault", "rail", "kong", "precision", "kongup", "flip", "tricks"]
+		var prv_flat: bool = k == 0 or not MODULES[plan[k - 1].id].group in ["rooftop", "flip", "tricks", "wall_trick", "chain", "climb", "kongup", "bar", "wallrun"]
+		var branch: bool = bool(opts.get("branches", true)) and MODULES[s.id].group in ["vault", "rail", "kong"] \
+				and nxt_run >= 6.0 and prv_flat and nxt_flat and branches < 3 and last_branch < k - 1 and rng.randf() < 0.7
+		var run_m: float = maxf(float(s.run), 8.5) if branch else float(s.run)
+		L.run(run_m)
+		var z0 := L.z
+		checks.append_array(_module(L, String(s.id), float(s.v_in)))
+		timeline.append({"id": s.id, "run": run_m, "v_in": float(s.v_in), "z0": z0, "z1": L.z})
 		var mlen := z0 - L.z
-		if bool(opts.get("branches", true)) and MODULES[s.id].group in ["vault", "rail", "kong"] and mlen >= 9.0 \
-				and float(s.run) >= 3.0 and rng.randf() < 0.45 and branches < 3:
+		if k % 2 == 1 and k < plan.size() - 1:
+			L.gate()
+		if branch:
 			var zr := mlen                        # relativo al cursor: zr = inicio de la sección
-			L.side("Ruta alta · bloque", 3.0, 4.6, zr - 0.5, zr - 3.5, 1.0, _mat("box"), "Subida (step up)", "Ruta alta: bloque de 1 m a la derecha")
-			L.side("Ruta alta · bloque", 3.0, 4.6, zr - 5.7, zr - 8.5, 1.0, _mat("box"), "Precisión (2,2 m)", "Ruta alta: se vuelve al carril bajando")
+			L.side("Ruta alta · bloque", 2.2, 3.8, zr + 2.5, zr - 0.5, 1.0, _mat("box"), "Subida (step up)", "Ruta alta: bloque de 1 m a la derecha")
+			L.side("Ruta alta · bloque", 2.2, 3.8, zr - 2.3, zr - 5.5, 1.0, _mat("box"), "Precisión (1,8 m)", "Ruta alta: se vuelve al carril bajando")
 			checks.append_array(ParkourPhysics.check_step_up(1.0))
-			checks.append_array(ParkourPhysics.check_precision(2.2, 0.0))
-			alt_routes.append({"from": z0 + float(s.run) - 0.5, "to": z0 - 8.5 - 1.0, "bot": [
-				[z0 + float(s.run) - 0.5, "run", 3.8], [z0 + 0.6, "jump", 3.8], [z0 - 3.5 + 4.0, "walk", 3.8], [z0 - 3.5 + 0.4, "precision", 3.8]]})
+			checks.append_array(ParkourPhysics.check_precision(1.8, 0.0))
+			alt_routes.append({"from": z0 + run_m - 0.3, "to": z0 - mlen - 0.05, "bot": [
+				[z0 + run_m - 0.3, "run", 3.0], [z0 + 3.6, "jump", 3.0], [z0 + 3.5, "walk", 3.0], [z0 - 0.1, "precision", 3.0]]})
 			branches += 1
+			last_branch = k
 	var def: Dictionary
 	if not plan.is_empty() and plan[-1].id == "sea":
 		def = L.finish(1.5)                 # meta en el agua, pasada la punta del muelle

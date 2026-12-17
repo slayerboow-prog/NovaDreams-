@@ -7193,6 +7193,31 @@ func t_procgen() -> void:
 		check("Circuito generado %s %s (%s) completo" % [cs[1], ProceduralCourseGenerator.DIFF_NAMES[cs[2]], ", ".join(g.report.plan)],
 			g.ok and r.finished and r.missing.is_empty() and not r.crash and (r.water or not g.def.get("water", false)),
 			"meta=%s guion=%d/%d z=%.1f faltan=%s mov=%s" % [r.finished, r.steps_done, r.steps, r.reached_z, r.missing, r.moves])
+	# Rutas altas (alternativas): el personaje real se desvía, sube al bloque, salta de precisión al
+	# segundo, vuelve al carril y termina el circuito.
+	for sd in [13, 22, 31, 42]:
+		var opts := {"env": ["urbano", "industrial", "gym"][sd % 3], "diff": 1 + sd % 3, "modules": 7}
+		var g := ProcCourseHost.spawn(game, sd, opts)
+		var c: Dictionary = Courses.by_id(g.def.id)
+		if c.get("alt_routes", []).is_empty():
+			check("Generador: ruta alta en semilla %d" % sd, false, "sin ruta alta")
+			continue
+		c.bot = CourseBot.with_alt_route(c.bot, c.alt_routes[0])
+		var bl: Array = c.pieces.filter(func(p): return String(p.id).begins_with("Ruta alta"))
+		var on := {"b1": false, "b2": false, "stop": false}
+		var mon := func():
+			while not on.stop:
+				var l := Courses.to_local(c, player.global_position)
+				for k in 2:
+					var b: Dictionary = bl[k]
+					if absf(l.x - b.base.x) < 1.0 and l.y > 0.9 and absf(l.z - b.base.z) < b.size.z * 0.5:
+						on["b%d" % (k + 1)] = true
+				await get_tree().physics_frame
+		mon.call()
+		var r: Dictionary = await CourseBot.new(self).run_course(g.def.id)
+		on.stop = true
+		check("Generador: ruta alta %s (%s): sube, precisión al segundo bloque y meta" % [g.report.env, ", ".join(g.report.plan)],
+			on.b1 and on.b2 and r.finished and not r.crash, "b1=%s b2=%s meta=%s faltan=%s" % [on.b1, on.b2, r.finished, r.missing])
 	ProcCourseHost.clear(game)
 	await frames(2)
 	check("Generador: al quitarlo, la lista de recorridos vuelve a la de serie", game.level_info.courses.size() == built_n and Courses.generated.is_empty(),
