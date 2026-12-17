@@ -7142,12 +7142,20 @@ func t_procgen() -> void:
 				var m: Dictionary = ProceduralCourseGenerator.MODULES[id]
 				allowed = allowed and int(m.diff) <= d and (m.envs.is_empty() or e in m.envs)
 	check("Generador: solo secciones de su entorno y dificultad", allowed, "")
+	var sea_last := true
+	for e in ProceduralCourseGenerator.ENVS:
+		for d in 4:
+			var g := ProceduralCourseGenerator.generate(950 + d, {"env": e, "diff": d})
+			var plan: Array = g.report.plan
+			var want: bool = e in ProceduralCourseGenerator.SEA_ENVS
+			sea_last = sea_last and (plan[-1] == "sea") == want and plan.count("sea") == (1 if want else 0) and bool(g.def.get("water", false)) == want
+	check("Generador: playa y costa acaban saltando al mar desde un muelle (y solo ellas)", sea_last, "")
 	# El personaje real recorre circuitos generados (urbano, gimnasio, costa, experto con doble)
 	game.start_mode("freerun")
 	game.camera.set_process(true)
 	await frames(5)
 	var built_n: int = game.level_info.courses.size()
-	for cs in [[12, "urbano", 1], [14, "gym", 1], [15, "costa", 1], [31, "mixto", 3, ["f_double"]]]:
+	for cs in [[12, "urbano", 1], [14, "gym", 1], [15, "costa", 1], [21, "playa", 0], [25, "playa", 3], [31, "mixto", 3, ["f_double"]]]:
 		var opts := {"env": cs[1], "diff": cs[2], "modules": 7}
 		var g := ProcCourseHost.spawn(game, cs[0], opts)
 		if cs.size() > 3:
@@ -7160,7 +7168,7 @@ func t_procgen() -> void:
 		var bot := CourseBot.new(self)
 		var r: Dictionary = await bot.run_course(g.def.id, 4200)
 		check("Circuito generado %s %s (%s) completo" % [cs[1], ProceduralCourseGenerator.DIFF_NAMES[cs[2]], ", ".join(g.report.plan)],
-			g.ok and r.finished and r.missing.is_empty() and not r.crash,
+			g.ok and r.finished and r.missing.is_empty() and not r.crash and (r.water or not g.def.get("water", false)),
 			"meta=%s guion=%d/%d z=%.1f faltan=%s mov=%s" % [r.finished, r.steps_done, r.steps, r.reached_z, r.missing, r.moves])
 	ProcCourseHost.clear(game)
 	await frames(2)

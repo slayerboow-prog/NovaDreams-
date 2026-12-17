@@ -28,6 +28,8 @@ const GAP_MAX := 3.0                     # por encima solo de forma excepcional 
 ##   acts      interacciones: [segundos desde el inicio de la sección, duración]
 ##   len_t     segundos que dura la sección de principio a fin
 ##   envs      entornos donde encaja ([] = todos)
+##   recover   carrera mínima DESPUÉS de la sección para recuperar el carril (salto de pared: se
+##             cae a un lado y rodando)
 const MODULES := {
 	"step":      {"group": "vault", "diff": 0, "need": 2.2, "approach": 4.0, "exit": 6.0, "acts": [[0.0, 0.5]], "len_t": 0.5, "envs": []},
 	"speed":     {"group": "vault", "diff": 0, "need": 3.0, "approach": 5.0, "exit": 6.0, "acts": [[0.0, 0.6]], "len_t": 0.6, "envs": ["urbano", "industrial", "gym", "playa", "mixto"]},
@@ -40,7 +42,7 @@ const MODULES := {
 	"climb":     {"group": "climb", "diff": 0, "need": 0.0, "approach": 7.0, "exit": 4.5, "acts": [[0.0, 2.0], [2.8, 0.7]], "len_t": 3.5, "envs": ["urbano", "industrial", "costa", "gym", "mixto"]},
 	"kongup":    {"group": "kongup", "diff": 1, "need": 4.0, "approach": 7.0, "exit": 4.5, "acts": [[0.0, 0.9], [1.4, 0.6]], "len_t": 2.0, "envs": ["urbano", "industrial", "gym", "costa", "mixto"]},
 	"bar":       {"group": "bar", "diff": 1, "need": 0.0, "approach": 6.0, "exit": 3.5, "acts": [[0.0, 3.0]], "len_t": 3.0, "envs": ["urbano", "industrial", "gym", "mixto"]},
-	"wallrun":   {"group": "wallrun", "diff": 1, "need": 4.0, "approach": 6.0, "exit": 4.0, "acts": [[0.0, 0.5], [0.9, 1.5]], "len_t": 2.6, "envs": ["urbano", "industrial", "playa", "mixto"]},
+	"wallrun":   {"group": "wallrun", "diff": 1, "need": 4.0, "approach": 6.0, "exit": 4.0, "recover": 7.0, "acts": [[0.0, 0.5], [0.9, 1.5]], "len_t": 2.6, "envs": ["urbano", "industrial", "playa", "mixto"]},
 	"rooftop":   {"group": "rooftop", "diff": 1, "need": 0.0, "approach": 3.0, "exit": 5.0, "acts": [[0.0, 1.0], [2.2, 0.7], [3.8, 0.7]], "len_t": 4.6, "envs": ["urbano", "industrial", "mixto"]},
 	"f_front":   {"group": "flip", "diff": 0, "need": 0.0, "approach": 3.0, "exit": 3.0, "acts": [[0.0, 0.8], [1.6, 1.1]], "len_t": 3.0, "envs": []},
 	"f_back":    {"group": "flip", "diff": 0, "need": 0.0, "approach": 3.0, "exit": 3.0, "acts": [[0.0, 0.8], [1.6, 1.1]], "len_t": 3.0, "envs": []},
@@ -50,7 +52,11 @@ const MODULES := {
 	"f_double":  {"group": "flip", "diff": 3, "need": 0.0, "approach": 3.0, "exit": 3.0, "acts": [[0.0, 1.8], [2.4, 1.5]], "len_t": 4.4, "envs": ["urbano", "industrial", "gym", "mixto"]},
 	"tricks":    {"group": "tricks", "diff": 0, "need": 0.0, "approach": 2.0, "exit": 3.0, "acts": [], "len_t": 0.0, "envs": ["gym", "playa", "mixto"]},
 	"wall_trick": {"group": "wall_trick", "diff": 1, "need": 0.0, "approach": 4.0, "exit": 3.0, "acts": [[0.6, 1.2], [3.4, 0.0]], "len_t": 3.6, "envs": ["gym", "urbano", "industrial", "mixto"]},
+	# Final al mar (playa y costa): escalera al muelle, carrera por el muelle y salto o mortal al
+	# agua desde la punta. Siempre es la última sección.
+	"sea":       {"group": "sea", "diff": 0, "need": 0.0, "approach": 3.0, "exit": 0.0, "acts": [[0.0, 0.8], [2.6, 1.3]], "len_t": 4.0, "envs": ["playa", "costa"]},
 }
+const SEA_ENVS := ["playa", "costa"]
 
 ## Peso del entorno por familia de módulo (ObstacleLibrary.ENVS.weights usa estas claves).
 const GROUP_KEY := {"vault": "vault", "rail": "rail", "kong": "kong", "precision": "precision", "climb": "climb",
@@ -111,12 +117,19 @@ func _plan() -> Array:
 	var prev := ""
 	var prev_group := ""
 	var v_exit := 0.0
+	var recover := 0.0
+	var sea := env_id in SEA_ENVS and bool(opts.get("sea_finish", true))
 	for k in n:
+		if sea and k == n - 1:
+			# Última sección: final al mar
+			var gap_s := maxf(maxf(3.0, recover), 2.0 + rng.randf() * 2.0)
+			plan.append({"id": "sea", "run": snappedf(gap_s, 0.1), "v_in": ParkourPhysics.speed_after(v_exit, gap_s)})
+			break
 		var cands := []
 		var total := 0.0
 		for id in MODULES:
 			var m: Dictionary = MODULES[id]
-			if int(m.diff) > diff:
+			if int(m.diff) > diff or m.group == "sea":
 				continue
 			if not (m.envs.is_empty() or env_id in m.envs):
 				continue
@@ -147,7 +160,7 @@ func _plan() -> Array:
 		# Carrera antes de la sección: lo que pide la técnica + lo que falta para la velocidad + holgura
 		var need_run := ParkourPhysics.runup(v_exit, float(m.need))
 		var slack := lerpf(3.0, 0.4, density) * (0.5 + rng.randf())
-		var gap := maxf(float(m.approach), need_run) + slack
+		var gap := maxf(maxf(float(m.approach), need_run), recover) + slack
 		if k == 0:
 			gap = maxf(gap, 9.0 + rng.randf() * 3.0)
 		plan.append({"id": pick, "run": snappedf(gap, 0.1), "v_in": ParkourPhysics.speed_after(v_exit, gap)})
@@ -156,6 +169,7 @@ func _plan() -> Array:
 		prev = pick
 		prev_group = String(m.group)
 		v_exit = float(m.exit)
+		recover = float(m.get("recover", 0.0))
 	return plan
 
 ## Firma estructural (para medir la variedad entre semillas): secuencia de familias.
@@ -199,8 +213,12 @@ func _build(seed_v: int, plan: Array) -> Dictionary:
 			checks.append_array(ParkourPhysics.check_step_up(1.0))
 			checks.append_array(ParkourPhysics.check_precision(2.2, 0.0))
 			branches += 1
-	L.run(4.0 + rng.randf() * 2.0)
-	var def := L.finish(4.0)
+	var def: Dictionary
+	if not plan.is_empty() and plan[-1].id == "sea":
+		def = L.finish(1.5)                 # meta en el agua, pasada la punta del muelle
+	else:
+		L.run(4.0 + rng.randf() * 2.0)
+		def = L.finish(4.0)
 	def.branches = branches
 	return {"def": def, "checks": checks, "timeline": timeline, "branches": branches}
 
@@ -317,6 +335,30 @@ func _module(L: CourseLane, id: String, v_in: float) -> Array:
 			for i in n:
 				L.trick(String(picks[i][0]), len_m - 3.0 - 8.5 * i, String(picks[i][1]))
 				out.append(P.r(true, "tricks.flat", 0.0, 0.0, String(picks[i][1])))
+		"sea":
+			# Muelle sobre el mar: el recorrido en tierra acaba al pie de la escalera; el muelle y la
+			# meta están sobre el agua. Fácil: salto desde 1,6 m; Normal: mortal desde 1,6 m;
+			# Difícil/Experto: doble mortal atrás desde 3 m (como el Muelle de Mortales).
+			var h := 1.6 if diff < 2 else 3.0
+			var run_len := 4.0 if diff < 2 else 6.0
+			var pier := 12.0 + rng.randf() * 4.0
+			L.c.water = true
+			L.stairs("Escalera del muelle", h, run_len, "wood")
+			L.c.land = -L.z + 2.0
+			L.block("Muelle", h, pier, "wood", "Correr por el muelle", "muelle de madera a %.1f m sobre el mar" % h, "", 1.1, 4.0)
+			var hw := h - WorldBuilder.SEA_Y                  # altura sobre el agua
+			match diff:
+				0:
+					L.trick("jump", 0.5, "")
+					out.append_array(P.check_drop(hw, true))
+				1:
+					var back := rng.randf() < 0.5
+					L.trick("flip_back" if back else "flip_front", 1.1 if back else 0.8, "Backflip|Gainer|Kong Gainer" if back else "Frontflip|Webster")
+					out.append_array(P.check_flip(hw, 1, 0.0, 0.0, 20.0, true))
+				_:
+					L.trick("double_back", 1.1, "Double")
+					out.append_array(P.check_flip(hw, 2, 0.0, 0.0, 20.0, true))
+			out.append_array(P.check_stairs(h, run_len))
 		"wall_trick":
 			var palm := rng.randf() < 0.5
 			L.wall_trick("Pared de palm" if palm else "Pared de wall flip", "palm" if palm else "wall_flip", "Palm Flip" if palm else "Wall Flip",

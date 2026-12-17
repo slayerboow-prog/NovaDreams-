@@ -39,7 +39,16 @@ static func spawn(game: Node, seed_v: int, opts := {}) -> Dictionary:
 		_stairs.append(sr)
 	if game.has_method("_prewarm_shaders"):
 		game._prewarm_shaders.call_deferred()
-	return {"ok": g.ok, "def": def, "report": g.report, "info": _info}
+	# Final al mar: la zona de caída (pasada la punta del muelle) tiene que ser agua de verdad
+	var sea_ok := true
+	if def.get("water", false):
+		var p: Vector3 = _info.finish + Vector3.DOWN * 1.5
+		sea_ok = false
+		for w: AABB in game.level_info.get("water", []):
+			if w.grow(0.01).has_point(p):
+				sea_ok = true
+		g.report.sea_ok = sea_ok
+	return {"ok": g.ok and sea_ok, "def": def, "report": g.report, "info": _info}
 
 static func clear(game: Node) -> void:
 	if not _info.is_empty():

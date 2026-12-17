@@ -50,6 +50,7 @@ ProcCourseHost.spawn(game, seed, opts)     # construye y registra en el juego
 | Mortales | adelante, atrás y lateral desde 0,8-1 m; full y front full desde 2,6-3 m; doble desde 4 m (solo Experto) |
 | Tricking en llano | aerial, webster, gainer, sideflip y cork, separados unos 8,5 m |
 | Truco de pared | palm flip y wall flip |
+| Final al mar (solo playa y costa, siempre la última) | escalera a un muelle de madera de 12-16 m sobre el mar; desde la punta, salto (Fácil), mortal adelante o atrás desde 1,6 m (Normal) o doble mortal atrás desde 3 m (Difícil y Experto). Al construirlo se comprueba que la caída es agua de verdad |
 
 Todas las secciones empiezan y acaban en el suelo del recorrido. Usan las piezas y distancias de
 CourseLane, que ya están calibradas con los 23 recorridos manuales.
@@ -75,11 +76,12 @@ Si el hueco máximo pasa de 3 s, o falla alguna comprobación, se repite con otr
 - 600 firmas estructurales distintas de 600.
 - Misma semilla da el mismo circuito; otra semilla da otro.
 - Solo aparecen secciones de su entorno y dificultad.
-- El personaje real (CourseBot, con la botonera de serie) completa circuitos urbano Normal, gimnasio Normal, costa Normal y mixto Experto con doble mortal. Antes también completó 9 de 9 circuitos de todos los entornos.
+- Playa y costa siempre acaban con el final al mar, y ningún otro entorno lo tiene.
+- El personaje real (CourseBot, con la botonera de serie) completa circuitos urbano Normal, gimnasio Normal, costa Normal, playa Fácil y playa Experto (con caída al agua), y mixto Experto con doble mortal.
+- Tras un wall run se deja al menos 7 m de carrera antes de la siguiente sección para volver al carril. Sin ese margen, el bot falló un mortal.
 
 ## Limitaciones conocidas
 
 - Las métricas de flujo son un modelo (aceleración y duración de cada técnica), no una medida del juego. El bot sí recorre de verdad una muestra.
 - El bot sigue la ruta principal. Las rutas alternativas se validan con las físicas, pero el bot no las recorre.
 - La combinación de tricking de suelo (round-off, flic-flac, mortal) está en el validador (`check_chain`), pero aún no es una sección: el bot no tiene esa acción.
-- Aún no hay sección de final al mar (playa y costa): el bloque de mar del este no está comprobado como zona de baño.
