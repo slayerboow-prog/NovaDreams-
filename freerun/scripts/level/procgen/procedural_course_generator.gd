@@ -215,6 +215,7 @@ func _build(seed_v: int, plan: Array) -> Dictionary:
 	var checks: Array = []
 	var timeline: Array = []            # [z de inicio de la sección, id, velocidad de entrada, carrera]
 	var branches := 0
+	var alt_routes: Array = []
 	for k in plan.size():
 		var s: Dictionary = plan[k]
 		L.run(float(s.run))
@@ -225,12 +226,18 @@ func _build(seed_v: int, plan: Array) -> Dictionary:
 			L.gate()
 		# Ruta alternativa: cajas a la derecha que se suben y se recorren en paralelo a una sección
 		# de suelo (decisión del jugador: ruta alta o ruta principal), y vuelven al carril.
-		if bool(opts.get("branches", true)) and MODULES[s.id].group in ["vault", "rail", "kong"] and rng.randf() < 0.45 and branches < 3:
-			var zr := -z0
-			L.side("Ruta alta · bloque", 3.0, 4.6, zr + 4.0, zr + 1.0, 1.0, _mat("box"), "Subida (step up)", "Ruta alta: bloque de 1 m a la derecha")
-			L.side("Ruta alta · bloque", 3.0, 4.6, zr - 1.2, zr - 4.0, 1.0, _mat("box"), "Precisión (2,2 m)", "Ruta alta: se vuelve al carril bajando")
+		# Va al lado de la sección (no en la carrera previa: da tiempo a desviarse) y solo si la
+		# sección es lo bastante larga; el guion de la ruta queda en def.alt_routes (CourseBot).
+		var mlen := z0 - L.z
+		if bool(opts.get("branches", true)) and MODULES[s.id].group in ["vault", "rail", "kong"] and mlen >= 9.0 \
+				and float(s.run) >= 3.0 and rng.randf() < 0.45 and branches < 3:
+			var zr := mlen                        # relativo al cursor: zr = inicio de la sección
+			L.side("Ruta alta · bloque", 3.0, 4.6, zr - 0.5, zr - 3.5, 1.0, _mat("box"), "Subida (step up)", "Ruta alta: bloque de 1 m a la derecha")
+			L.side("Ruta alta · bloque", 3.0, 4.6, zr - 5.7, zr - 8.5, 1.0, _mat("box"), "Precisión (2,2 m)", "Ruta alta: se vuelve al carril bajando")
 			checks.append_array(ParkourPhysics.check_step_up(1.0))
 			checks.append_array(ParkourPhysics.check_precision(2.2, 0.0))
+			alt_routes.append({"from": z0 + float(s.run) - 0.5, "to": z0 - 8.5 - 1.0, "bot": [
+				[z0 + float(s.run) - 0.5, "run", 3.8], [z0 + 0.6, "jump", 3.8], [z0 - 3.5 + 4.0, "walk", 3.8], [z0 - 3.5 + 0.4, "precision", 3.8]]})
 			branches += 1
 	var def: Dictionary
 	if not plan.is_empty() and plan[-1].id == "sea":
@@ -239,6 +246,7 @@ func _build(seed_v: int, plan: Array) -> Dictionary:
 		L.run(4.0 + rng.randf() * 2.0)
 		def = L.finish(4.0)
 	def.branches = branches
+	def.alt_routes = alt_routes
 	return {"def": def, "checks": checks, "timeline": timeline, "branches": branches}
 
 ## Coloca una sección y devuelve sus comprobaciones físicas.
