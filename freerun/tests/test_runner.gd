@@ -7149,17 +7149,26 @@ func t_procgen() -> void:
 			var plan: Array = g.report.plan
 			var want: bool = e in ProceduralCourseGenerator.SEA_ENVS
 			sea_last = sea_last and (plan[-1] == "sea") == want and plan.count("sea") == (1 if want else 0) and bool(g.def.get("water", false)) == want
+	var chains_ok := true
+	for d in 4:
+		for sd in 40:
+			var g := ProceduralCourseGenerator.generate(1200 + sd, {"env": "gym", "diff": d})
+			if "chain" in g.report.plan:
+				var ch: Array = g.report.checks.filter(func(x): return String(x.check).begins_with("chain."))
+				chains_ok = chains_ok and ch.size() >= 2 and ParkourPhysics.all_ok(ch)
+	check("Generador: combinaciones de suelo con técnicas habilitadas y enlaces válidos (ChainSystem)", chains_ok, "")
 	check("Generador: playa y costa acaban saltando al mar desde un muelle (y solo ellas)", sea_last, "")
 	# El personaje real recorre circuitos generados (urbano, gimnasio, costa, experto con doble)
 	game.start_mode("freerun")
 	game.camera.set_process(true)
 	await frames(5)
 	var built_n: int = game.level_info.courses.size()
-	for cs in [[12, "urbano", 1], [14, "gym", 1], [15, "costa", 1], [21, "playa", 0], [25, "playa", 3], [31, "mixto", 3, ["f_double"]]]:
+	for cs in [[12, "urbano", 1], [14, "gym", 1], [15, "costa", 1], [21, "playa", 0], [25, "playa", 3], [31, "mixto", 3, ["f_double"]],
+			[47, "gym", 1, ["chain"]], [61, "gym", 3, ["chain"]]]:
 		var opts := {"env": cs[1], "diff": cs[2], "modules": 7}
 		var g := ProcCourseHost.spawn(game, cs[0], opts)
 		if cs.size() > 3:
-			# experto: busca una semilla cuyo plan incluya el doble mortal
+			# busca una semilla cuyo plan incluya la sección pedida (doble mortal, combinación)
 			var sd: int = cs[0]
 			while not (String(cs[3][0]) in g.report.plan) and sd < cs[0] + 60:
 				sd += 1

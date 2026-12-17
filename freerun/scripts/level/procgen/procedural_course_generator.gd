@@ -28,6 +28,8 @@ const GAP_MAX := 3.0                     # por encima solo de forma excepcional 
 ##   acts      interacciones: [segundos desde el inicio de la sección, duración]
 ##   len_t     segundos que dura la sección de principio a fin
 ##   envs      entornos donde encaja ([] = todos)
+##   not_next  familias que no pueden ir justo después (tras el salto de pared se cae rodando y
+##             fuera del carril: un mortal desde plataforma ahí salía mal con el personaje real)
 ##   recover   carrera mínima DESPUÉS de la sección para recuperar el carril (salto de pared: se
 ##             cae a un lado y rodando)
 const MODULES := {
@@ -42,7 +44,7 @@ const MODULES := {
 	"climb":     {"group": "climb", "diff": 0, "need": 0.0, "approach": 7.0, "exit": 4.5, "acts": [[0.0, 2.0], [2.8, 0.7]], "len_t": 3.5, "envs": ["urbano", "industrial", "costa", "gym", "mixto"]},
 	"kongup":    {"group": "kongup", "diff": 1, "need": 4.0, "approach": 7.0, "exit": 4.5, "acts": [[0.0, 0.9], [1.4, 0.6]], "len_t": 2.0, "envs": ["urbano", "industrial", "gym", "costa", "mixto"]},
 	"bar":       {"group": "bar", "diff": 1, "need": 0.0, "approach": 6.0, "exit": 3.5, "acts": [[0.0, 3.0]], "len_t": 3.0, "envs": ["urbano", "industrial", "gym", "mixto"]},
-	"wallrun":   {"group": "wallrun", "diff": 1, "need": 4.0, "approach": 6.0, "exit": 4.0, "recover": 7.0, "acts": [[0.0, 0.5], [0.9, 1.5]], "len_t": 2.6, "envs": ["urbano", "industrial", "playa", "mixto"]},
+	"wallrun":   {"group": "wallrun", "diff": 1, "need": 4.0, "approach": 6.0, "exit": 4.0, "recover": 7.0, "not_next": ["flip", "chain"], "acts": [[0.0, 0.5], [0.9, 1.5]], "len_t": 2.6, "envs": ["urbano", "industrial", "playa", "mixto"]},
 	"rooftop":   {"group": "rooftop", "diff": 1, "need": 0.0, "approach": 3.0, "exit": 5.0, "acts": [[0.0, 1.0], [2.2, 0.7], [3.8, 0.7]], "len_t": 4.6, "envs": ["urbano", "industrial", "mixto"]},
 	"f_front":   {"group": "flip", "diff": 0, "need": 0.0, "approach": 3.0, "exit": 3.0, "acts": [[0.0, 0.8], [1.6, 1.1]], "len_t": 3.0, "envs": []},
 	"f_back":    {"group": "flip", "diff": 0, "need": 0.0, "approach": 3.0, "exit": 3.0, "acts": [[0.0, 0.8], [1.6, 1.1]], "len_t": 3.0, "envs": []},
@@ -52,6 +54,9 @@ const MODULES := {
 	"f_double":  {"group": "flip", "diff": 3, "need": 0.0, "approach": 3.0, "exit": 3.0, "acts": [[0.0, 1.8], [2.4, 1.5]], "len_t": 4.4, "envs": ["urbano", "industrial", "gym", "mixto"]},
 	"tricks":    {"group": "tricks", "diff": 0, "need": 0.0, "approach": 2.0, "exit": 3.0, "acts": [], "len_t": 0.0, "envs": ["gym", "playa", "mixto"]},
 	"wall_trick": {"group": "wall_trick", "diff": 1, "need": 0.0, "approach": 4.0, "exit": 3.0, "acts": [[0.6, 1.2], [3.4, 0.0]], "len_t": 3.6, "envs": ["gym", "urbano", "industrial", "mixto"]},
+	# Combinación de suelo (tricking) en colchonetas: rondada → (flic-flac) → mortal atrás. Se acaba
+	# mirando hacia atrás: carrera de recuperación para darse la vuelta y seguir.
+	"chain":     {"group": "chain", "diff": 0, "need": 0.0, "approach": 3.0, "exit": 2.0, "recover": 5.0, "acts": [[0.0, 0.7], [0.7, 0.7], [1.4, 1.1]], "len_t": 2.8, "envs": ["gym", "playa", "mixto"]},
 	# Final al mar (playa y costa): escalera al muelle, carrera por el muelle y salto o mortal al
 	# agua desde la punta. Siempre es la última sección.
 	"sea":       {"group": "sea", "diff": 0, "need": 0.0, "approach": 3.0, "exit": 0.0, "acts": [[0.0, 0.8], [2.6, 1.3]], "len_t": 4.0, "envs": ["playa", "costa"]},
@@ -61,7 +66,7 @@ const SEA_ENVS := ["playa", "costa"]
 ## Peso del entorno por familia de módulo (ObstacleLibrary.ENVS.weights usa estas claves).
 const GROUP_KEY := {"vault": "vault", "rail": "rail", "kong": "kong", "precision": "precision", "climb": "climb",
 	"kongup": "kongup", "bar": "bar", "wallrun": "wallrun", "rooftop": "rooftop", "flip": "flip", "tricks": "tricks",
-	"wall_trick": "wall_trick"}
+	"wall_trick": "wall_trick", "chain": "chain"}
 
 var rng := RandomNumberGenerator.new()
 var opts: Dictionary
@@ -118,6 +123,7 @@ func _plan() -> Array:
 	var prev_group := ""
 	var v_exit := 0.0
 	var recover := 0.0
+	var not_next: Array = []
 	var sea := env_id in SEA_ENVS and bool(opts.get("sea_finish", true))
 	for k in n:
 		if sea and k == n - 1:
@@ -134,6 +140,8 @@ func _plan() -> Array:
 			if not (m.envs.is_empty() or env_id in m.envs):
 				continue
 			var w := float(weights.get(GROUP_KEY[m.group], 0.5))
+			if not_next.has(m.group):
+				w = 0.0
 			if id == prev:
 				w = 0.0                                   # nunca la misma sección dos veces seguidas
 			elif m.group == prev_group:
@@ -170,6 +178,7 @@ func _plan() -> Array:
 		prev_group = String(m.group)
 		v_exit = float(m.exit)
 		recover = float(m.get("recover", 0.0))
+		not_next = m.get("not_next", [])
 	return plan
 
 ## Firma estructural (para medir la variedad entre semillas): secuencia de familias.
@@ -335,6 +344,21 @@ func _module(L: CourseLane, id: String, v_in: float) -> Array:
 			for i in n:
 				L.trick(String(picks[i][0]), len_m - 3.0 - 8.5 * i, String(picks[i][1]))
 				out.append(P.r(true, "tricks.flat", 0.0, 0.0, String(picks[i][1])))
+		"chain":
+			# Fácil: rondada → mortal atrás · Normal: + flic-flac · Difícil: dos flic-flacs ·
+			# Experto: rondada → flic-flac → doble mortal atrás (el rebote del flic-flac da la altura)
+			var ids: Array = [["roundoff", "flip_back"], ["roundoff", "bhs", "flip_back"], ["roundoff", "bhs", "bhs", "flip_back"],
+				["roundoff", "bhs", "double_back"]][diff]
+			var len_m := 14.0
+			L.mats("Pista de tricking", len_m, _land_mat())
+			L.trick("chain:" + ",".join(ids), len_m - 1.5, "Round-off")
+			if "bhs" in ids:
+				L._exp("Back Handspring")
+			L._exp("Double" if ids[-1] == "double_back" else "Backflip|Gainer|Double")
+			var chk: Array = ids.map(func(x): return "flip_back" if x == "double_back" else x)
+			out.append_array(P.check_chain(chk))
+			if ids[-1] == "double_back":
+				out.append(P.r("bhs" in ids, "chain.double_rebound", 1.0, 1.0, "el doble en llano solo con el rebote de un flic-flac"))
 		"sea":
 			# Muelle sobre el mar: el recorrido en tierra acaba al pie de la escalera; el muelle y la
 			# meta están sobre el agua. Fácil: salto desde 1,6 m; Normal: mortal desde 1,6 m;

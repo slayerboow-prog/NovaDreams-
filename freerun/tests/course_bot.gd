@@ -100,6 +100,33 @@ func run_course(id: String, max_frames := 2400) -> Dictionary:
 						i.jump_held = true
 					else:
 						i.move = Vector2(0, 0.5)
+			"chain":
+				# Combinación de suelo con la botonera: cada botón se pulsa a mitad de la habilidad
+				# anterior (queda en cola hasta la recepción) y el mortal final igual (ATRÁS); para
+				# un doble, otra pulsación de ATRÁS antes de despegar. El joystick suelto.
+				i.move = Vector2.ZERO
+				i.sprint = false
+				var q: Array = st.chain_q
+				if player.state == S.AIR:
+					st.was_air = true
+					st.pitch = maxf(st.pitch, absf(player.tricks.total_pitch))
+					i.flip_held = st.pitch < st.target - 0.9
+					i.tuck = i.flip_held
+				elif st.was_air and player.state in [S.GROUND, S.ROLL, S.CRASH] and q.is_empty():
+					st.phase = ""
+				elif not q.is_empty() and player.state == S.SKILL and player.skill_serial != st.chain_serial and float(player.skill.s) > 0.5:
+					var nx := String(q.pop_front())
+					st.chain_serial = player.skill_serial
+					if nx.begins_with("flip_") or nx.begins_with("double_"):
+						i.flip_press = -2 if nx.ends_with("back") else 2
+						st.target = TAU * (2.0 if nx.begins_with("double") else 1.0)
+						st.dbl = nx.begins_with("double")
+						st.dbl_f = f + 4
+					else:
+						i.skill_request = nx
+				elif st.get("dbl", false) and f == int(st.dbl_f) and player.state == S.SKILL:
+					i.flip_press = -2                      # otra vuelta (doble)
+					st.dbl = false
 			"pat":
 				if player.state == S.AIR:
 					st.was_air = true
@@ -180,6 +207,17 @@ func run_course(id: String, max_frames := 2400) -> Dictionary:
 						st.phase = "roll"
 						st.was_air = false
 						st.walk = false
+					_ when act.begins_with("chain:"):
+						# chain:roundoff,bhs,flip_back · la primera habilidad sale ya (en el suelo)
+						var ids := act.substr(6).split(",")
+						i.skill_request = ids[0]
+						st.chain_q = Array(ids).slice(1)
+						st.chain_serial = -1
+						st.phase = "chain"
+						st.was_air = false
+						st.pitch = 0.0
+						st.target = TAU
+						st.dbl = false
 					_ when act.begins_with("pat:"):
 						# Botón de truco de la botonera (mismo patrón que los botones): pat:id[+giros]
 						var parts := act.substr(4).split("+")
