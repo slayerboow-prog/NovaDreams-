@@ -175,6 +175,7 @@ func _run_all() -> void:
 	await t_progression()
 	await t_rpg()
 	await t_battle_pass()
+	await t_course_countdown()
 	await t_cinematic_camera()
 	await t_city_bar()
 	await t_stair_assist()
@@ -7645,6 +7646,45 @@ func t_progression() -> void:
 	check("Atleta: abierta desde la pausa, al cerrar sigue en pausa", game.paused and game.ui.pause_menu.visible, "")
 	game.set_paused(false)
 	SaveData.reset_progress_for_tests()
+
+func _cd_touch_move(tc: TouchControls, frames_n: int) -> float:
+	var p0: Vector3 = player.global_position
+	var c: Vector2 = tc._joy_idle()
+	var e := InputEventScreenTouch.new(); e.index = 3; e.position = c; e.pressed = true
+	tc._on_touch(e)
+	for k in frames_n:
+		var d := InputEventScreenDrag.new(); d.index = 3; d.position = c + Vector2(0, -90); d.relative = Vector2(0, -1)
+		tc._on_drag(d)
+		await get_tree().physics_frame
+	var u := InputEventScreenTouch.new(); u.index = 3; u.position = c + Vector2(0, -90); u.pressed = false
+	tc._on_touch(u)
+	await get_tree().physics_frame
+	return player.global_position.distance_to(p0)
+func t_course_countdown() -> void:
+	var old_touch := Settings.force_touch_ui
+	Settings.force_touch_ui = true
+	game.router.scripted = Callable()
+	game.show_menu()
+	await get_tree().process_frame
+	var mm: KitMenu = game.ui.find_children("*", "KitMenu", true, false)[0]
+	var tc: TouchControls = game.ui.touch
+	mm._gen_cb(0).call()
+	await get_tree().physics_frame
+	check("cuenta atrás: empieza al entrar al circuito", game.ui.countdown.running())
+	var d1: float = await _cd_touch_move(tc, 90)
+	check("cuenta atrás: quieto durante 3-2-1", d1 < 0.2, str(d1))
+	for i in 60: await get_tree().physics_frame
+	var d2: float = await _cd_touch_move(tc, 60)
+	check("cuenta atrás: se mueve tras ¡YA!", d2 > 3.0, str(d2))
+	game.ui.result_panel.show_result("level", {"name": "x", "points": 10, "coins": 50, "stars": 1, "time_txt": "0:30"})
+	check("fin: botón MENÚ PRINCIPAL visible", game.ui.result_panel.b2.visible)
+	game.ui.result_panel.b2.pressed.emit()
+	await get_tree().process_frame
+	check("fin: MENÚ PRINCIPAL vuelve al menú", game.in_menu and not game.ui.result_panel.visible)
+	Settings.force_touch_ui = old_touch
+	game.router.scripted = _drive
+	ProcCourseHost.clear(game)
+	game.start_mode("freerun")
 
 func t_battle_pass() -> void:
 	var keep_shop: Dictionary = SaveData.shop.duplicate(true)

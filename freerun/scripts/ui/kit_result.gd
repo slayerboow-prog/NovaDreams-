@@ -1,7 +1,8 @@
 class_name KitResult
 extends Control
 ## Pantallas de fin con el estilo de la hoja:
-##  · ¡NIVEL SUPERADO! (al terminar un circuito): nombre, +puntos, +monedas, estrellas y CONTINUAR.
+##  · ¡NIVEL SUPERADO! (al terminar un circuito): nombre, +puntos, +monedas, estrellas, CONTINUAR
+##    (seguir jugando donde estás) y MENÚ PRINCIPAL.
 ##  · PARTIDA TERMINADA (game over): puntuación final, tiempo, combo máximo, NUEVO RÉCORD,
 ##    REINTENTAR y MENÚ PRINCIPAL.
 
@@ -41,7 +42,7 @@ func show_result(k: String, d: Dictionary) -> void:
 	t = 0.0
 	visible = true
 	b1.text = "CONTINUAR" if k == "level" else "REINTENTAR"
-	b2.visible = k == "over"
+	b2.visible = true
 	_layout()
 	var p := get_parent()
 	if p:
@@ -61,8 +62,10 @@ func _layout() -> void:
 	if b1 == null:
 		return
 	if kind == "level":
-		b1.size = Vector2(300, 58)
-		b1.position = Vector2(panel.position.x + 70, panel.end.y - 84)
+		b1.size = Vector2(260, 58)
+		b1.position = Vector2(panel.position.x + 50, panel.end.y - 84)
+		b2.size = Vector2(300, 58)
+		b2.position = Vector2(panel.position.x + 330, panel.end.y - 84)
 	else:
 		b1.size = Vector2(250, 54)
 		b1.position = Vector2(panel.position.x + 50, panel.end.y - 80)

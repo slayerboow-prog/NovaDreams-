@@ -172,6 +172,7 @@ func _gen_cb(d: int) -> Callable:
 		ui.mode_selected.emit("freerun")
 		var g := ProcCourseHost.spawn(ui.game, seed_v, {"env": env, "diff": d, "modules": GEN_MODULES[d]})
 		ui.game.travel_to_point(g.info.start, g.info.dir)
+		ui.game.start_countdown()
 		var m: Dictionary = g.report.metrics
 		ui.popup("%s · %d interacciones · ~%d s" % [String(g.def.name), int(m.interactions), int(m.duration)], KitUI.CYAN)
 
@@ -180,6 +181,7 @@ func _circuit_cb(c: Dictionary) -> Callable:
 		ui.mode_selected.emit("freerun")
 		if ui.game:
 			ui.game.travel_to_point(c.start, c.dir)
+			ui.game.start_countdown()
 
 static func Courses_color(kind: String) -> Color:
 	return {"urbano": KitUI.YEL, "vertical": KitUI.CYAN, "mortales": KitUI.MAG, "acro": Color("ff7a3c"), "mixto": KitUI.GREEN}.get(kind, KitUI.YEL)
