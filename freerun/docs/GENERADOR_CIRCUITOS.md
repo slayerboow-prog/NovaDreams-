@@ -1,0 +1,85 @@
+# Generador procedural de circuitos
+
+Diseña recorridos de parkour, freerunning y tricking por semilla: primero planifica la ruta,
+después coloca las piezas con las distancias medidas con el personaje real, valida cada maniobra
+con las físicas del juego y mide el flujo. Nunca cambia las físicas: si algo no cumple, cambia el
+circuito.
+
+## Archivos
+
+| Archivo | Qué hace |
+|---|---|
+| `scripts/level/procgen/obstacle_library.gd` | Biblioteca de obstáculos con metadatos (medidas, maniobras compatibles, apoyo, recepción, carrera previa, despegue, velocidad de entrada y salida, espacio libre, aterrizaje, entornos, dificultad) y los entornos (materiales por función, recepción, pesos de cada familia). |
+| `scripts/level/procgen/parkour_physics.gd` | Validador físico. Usa MoveTuning, TrickSystem, ChainSystem, SkillLibrary y PlayerController.DISABLED_SKILLS. Comprueba geometría, física, ejecución, recepción y enlace: vaults, subidas, trepadas, wall run, saltos entre azoteas, precisiones, caídas e impacto, mortales (tiempo de vuelo frente al giro, regla de 2 mortales de suelo a suelo, impacto y alcance de la recepción) y cadenas de tricking. |
+| `scripts/level/procgen/procedural_course_generator.gd` | Planificador de ruta, catálogo de secciones, construcción con CourseLane, rutas alternativas, reintentos con subsemillas y métricas de flujo. |
+| `scripts/level/procgen/proc_course_host.gd` | Construye el circuito en marcha sobre el mar del este de la isla (x 195-260, sin edificios, rocas ni carreteras) y lo registra: cronómetro y tramos (CourseTracker), espuma y escaleras del jugador, bot de pruebas. Al generar otro, quita el anterior. |
+
+Modificados:
+
+- `scripts/level/courses.gd`: `Courses.generated` y `by_id`, para encontrar el circuito generado.
+- `scripts/ui/kit_menu.gd`: Desafíos → «Circuito generado» → Fácil / Normal / Difícil / Experto.
+- `tests/test_runner.gd`: `t_procgen`.
+
+Los 23 recorridos manuales, Courses, CourseLane, CourseDesigns, WorldBuilder, WorldKit, los
+controles y las físicas no cambian.
+
+## Uso
+
+```gdscript
+var g := ProceduralCourseGenerator.generate(seed, {"env": "urbano", "diff": 1, "modules": 8, "density": 0.6, "branches": true})
+# g.ok, g.def (formato Courses), g.report (plan, comprobaciones, métricas, firma)
+ProcCourseHost.spawn(game, seed, opts)     # construye y registra en el juego
+```
+
+- `env`: urbano, industrial, gym, playa, costa o mixto.
+- `diff`: 0 Fácil, 1 Normal, 2 Difícil, 3 Experto.
+- `modules`: número de secciones, que fija la longitud.
+- `density`: de 0 a 1; reduce la holgura de carrera entre secciones. Es independiente de la dificultad.
+
+## Secciones
+
+| Familia | Secciones |
+|---|---|
+| Vaults | step, speed |
+| Barandillas | lazy (diagonal), thief (recta) |
+| Kong | kong, kash, double kong |
+| Precisión | subida a una plataforma, precisión a un bloque y bajada |
+| Vertical | trepada de 2,2-2,6 m y bajada; kong up a un bloque de 1,3 m; barra con lache |
+| Wall run | subida a una tarima, wall run y wall jump |
+| Azoteas | escalera a 3 m, salto entre edificios de 3 m y bajada |
+| Mortales | adelante, atrás y lateral desde 0,8-1 m; full y front full desde 2,6-3 m; doble desde 4 m (solo Experto) |
+| Tricking en llano | aerial, webster, gainer, sideflip y cork, separados unos 8,5 m |
+| Truco de pared | palm flip y wall flip |
+
+Todas las secciones empiezan y acaban en el suelo del recorrido. Usan las piezas y distancias de
+CourseLane, que ya están calibradas con los 23 recorridos manuales.
+
+## Planificación
+
+- Pesos por entorno, por ejemplo: más mortales y tricking en el gimnasio y la playa, más trepadas y precisiones en la costa, más kong y vertical en la zona industrial.
+- La dificultad filtra las secciones y empuja hacia las de su nivel.
+- Penalizaciones de repetición: nunca la misma sección dos veces seguidas, misma familia ×0,3, par ya usado ×0,3 y uso global 1/(1+1,5·n).
+- Carrera entre secciones: el máximo entre la carrera que pide la técnica y la que hace falta para llegar a la velocidad de entrada (desde la velocidad de salida de la anterior), más una holgura según la densidad.
+- Rutas alternativas: junto a los vaults y kong, a veces hay una ruta alta de bloques a la derecha que vuelve al carril. Son decisiones del jugador.
+- Tramos marcados en el suelo cada dos secciones.
+
+## Métricas de flujo (por circuito)
+
+Duración, tiempo activo y muerto, porcentaje activo, número de interacciones, hueco medio y máximo
+entre interacciones, huecos de más de 2 s, cadenas (interacciones a menos de 1,5 s) y decisiones.
+Si el hueco máximo pasa de 3 s, o falla alguna comprobación, se repite con otra subsemilla.
+
+## Pruebas (`t_procgen`)
+
+- 600 circuitos (6 entornos × 4 dificultades × 25 semillas) pasan el validador. Hueco medio 0,92 s y máximo 2,22 s.
+- 600 firmas estructurales distintas de 600.
+- Misma semilla da el mismo circuito; otra semilla da otro.
+- Solo aparecen secciones de su entorno y dificultad.
+- El personaje real (CourseBot, con la botonera de serie) completa circuitos urbano Normal, gimnasio Normal, costa Normal y mixto Experto con doble mortal. Antes también completó 9 de 9 circuitos de todos los entornos.
+
+## Limitaciones conocidas
+
+- Las métricas de flujo son un modelo (aceleración y duración de cada técnica), no una medida del juego. El bot sí recorre de verdad una muestra.
+- El bot sigue la ruta principal. Las rutas alternativas se validan con las físicas, pero el bot no las recorre.
+- La combinación de tricking de suelo (round-off, flic-flac, mortal) está en el validador (`check_chain`), pero aún no es una sección: el bot no tiene esa acción.
+- Aún no hay sección de final al mar (playa y costa): el bloque de mar del este no está comprobado como zona de baño.
