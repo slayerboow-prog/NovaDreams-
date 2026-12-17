@@ -28,6 +28,8 @@ const GAP_MAX := 3.0                     # por encima solo de forma excepcional 
 ##   acts      interacciones: [segundos desde el inicio de la sección, duración]
 ##   len_t     segundos que dura la sección de principio a fin
 ##   envs      entornos donde encaja ([] = todos)
+##   not_next  familias que no pueden ir justo después (tras el salto de pared se cae rodando y
+##             fuera del carril: el personaje real fallaba ahí mortales y vaults en carrera)
 ##   recover   carrera mínima DESPUÉS de la sección para recuperar el carril (salto de pared: se
 ##             cae a un lado y rodando)
 const MODULES := {
@@ -42,7 +44,7 @@ const MODULES := {
 	"climb":     {"group": "climb", "diff": 0, "need": 0.0, "approach": 7.0, "exit": 4.5, "acts": [[0.0, 2.0], [2.8, 0.7]], "len_t": 3.5, "envs": ["urbano", "industrial", "costa", "gym", "mixto"]},
 	"kongup":    {"group": "kongup", "diff": 1, "need": 4.0, "approach": 7.0, "exit": 4.5, "acts": [[0.0, 0.9], [1.4, 0.6]], "len_t": 2.0, "envs": ["urbano", "industrial", "gym", "costa", "mixto"]},
 	"bar":       {"group": "bar", "diff": 1, "need": 0.0, "approach": 6.0, "exit": 3.5, "acts": [[0.0, 3.0]], "len_t": 3.0, "envs": ["urbano", "industrial", "gym", "mixto"]},
-	"wallrun":   {"group": "wallrun", "diff": 1, "need": 4.0, "approach": 6.0, "exit": 4.0, "recover": 7.0, "acts": [[0.0, 0.5], [0.9, 1.5]], "len_t": 2.6, "envs": ["urbano", "industrial", "playa", "mixto"]},
+	"wallrun":   {"group": "wallrun", "diff": 1, "need": 4.0, "approach": 6.0, "exit": 4.0, "recover": 10.0, "not_next": ["flip", "chain", "vault", "rail", "kong"], "acts": [[0.0, 0.5], [0.9, 1.5]], "len_t": 2.6, "envs": ["urbano", "industrial", "playa", "mixto"]},
 	"rooftop":   {"group": "rooftop", "diff": 1, "need": 0.0, "approach": 3.0, "exit": 5.0, "acts": [[0.0, 1.0], [2.2, 0.7], [3.8, 0.7]], "len_t": 4.6, "envs": ["urbano", "industrial", "mixto"]},
 	"f_front":   {"group": "flip", "diff": 0, "need": 0.0, "approach": 3.0, "exit": 3.0, "acts": [[0.0, 0.8], [1.6, 1.1]], "len_t": 3.0, "envs": []},
 	"f_back":    {"group": "flip", "diff": 0, "need": 0.0, "approach": 3.0, "exit": 3.0, "acts": [[0.0, 0.8], [1.6, 1.1]], "len_t": 3.0, "envs": []},
@@ -52,6 +54,9 @@ const MODULES := {
 	"f_double":  {"group": "flip", "diff": 3, "need": 0.0, "approach": 3.0, "exit": 3.0, "acts": [[0.0, 1.8], [2.4, 1.5]], "len_t": 4.4, "envs": ["urbano", "industrial", "gym", "mixto"]},
 	"tricks":    {"group": "tricks", "diff": 0, "need": 0.0, "approach": 2.0, "exit": 3.0, "acts": [], "len_t": 0.0, "envs": ["gym", "playa", "mixto"]},
 	"wall_trick": {"group": "wall_trick", "diff": 1, "need": 0.0, "approach": 4.0, "exit": 3.0, "acts": [[0.6, 1.2], [3.4, 0.0]], "len_t": 3.6, "envs": ["gym", "urbano", "industrial", "mixto"]},
+	# Combinación de suelo (tricking) en colchonetas: rondada → (flic-flac) → mortal atrás. Se acaba
+	# mirando hacia atrás: carrera de recuperación para darse la vuelta y seguir.
+	"chain":     {"group": "chain", "diff": 0, "need": 0.0, "approach": 3.0, "exit": 2.0, "recover": 5.0, "acts": [[0.0, 0.7], [0.7, 0.7], [1.4, 1.1]], "len_t": 2.8, "envs": ["gym", "playa", "mixto"]},
 	# Final al mar (playa y costa): escalera al muelle, carrera por el muelle y salto o mortal al
 	# agua desde la punta. Siempre es la última sección.
 	"sea":       {"group": "sea", "diff": 0, "need": 0.0, "approach": 3.0, "exit": 0.0, "acts": [[0.0, 0.8], [2.6, 1.3]], "len_t": 4.0, "envs": ["playa", "costa"]},
@@ -61,7 +66,7 @@ const SEA_ENVS := ["playa", "costa"]
 ## Peso del entorno por familia de módulo (ObstacleLibrary.ENVS.weights usa estas claves).
 const GROUP_KEY := {"vault": "vault", "rail": "rail", "kong": "kong", "precision": "precision", "climb": "climb",
 	"kongup": "kongup", "bar": "bar", "wallrun": "wallrun", "rooftop": "rooftop", "flip": "flip", "tricks": "tricks",
-	"wall_trick": "wall_trick"}
+	"wall_trick": "wall_trick", "chain": "chain"}
 
 var rng := RandomNumberGenerator.new()
 var opts: Dictionary
@@ -69,7 +74,8 @@ var env_id := "urbano"
 var env: Dictionary
 var diff := 1
 var _used := {}                  # uso de cada módulo (penalización de repetición global)
-var _pairs := {}                 # pares consecutivos ya usados (penalización de n-gramas)
+var _pairs := {}
+var _attempt := 0                 # pares consecutivos ya usados (penalización de n-gramas)
 
 static func generate(seed_v: int, o := {}) -> Dictionary:
 	var g := ProceduralCourseGenerator.new()
@@ -81,7 +87,8 @@ func _generate(seed_v: int, o: Dictionary) -> Dictionary:
 	diff = clampi(int(o.get("diff", 1)), 0, 3)
 	var last := {}
 	# Varios intentos deterministas (subsemillas) hasta que pase el validador y las métricas
-	for attempt in 6:
+	for attempt in 8:
+		_attempt = attempt
 		rng.seed = hash([seed_v, env_id, diff, int(o.get("modules", 8)), float(o.get("density", 0.6)), attempt])
 		_used = {}
 		_pairs = {}
@@ -89,6 +96,13 @@ func _generate(seed_v: int, o: Dictionary) -> Dictionary:
 		var built := _build(seed_v, plan)
 		var checks: Array = built.checks
 		var metrics := _metrics(built.timeline, built.def)
+		# Resistencia: el atleta mínimo de la dificultad (Progression.COURSE_REQ) lo termina sin agotarse
+		var stv := Progression.course_stamina(diff)
+		var st_min := _stamina_min(built.timeline, stv.x, stv.y)
+		metrics.stamina_need = snappedf(stv.x - st_min, 0.1)
+		metrics.stamina_max = stv.x
+		checks.append(ParkourPhysics.r(st_min >= stv.x * 0.1, "stamina.finish", stv.x - st_min, stv.x * 0.9,
+			"resistencia para acabar sin agotarse (atleta mínimo de %s)" % DIFF_NAMES[diff]))
 		var bad := ParkourPhysics.failed(checks)
 		var ok := bad.is_empty() and float(metrics.max_gap) <= GAP_MAX
 		last = {"ok": ok, "def": built.def, "report": {"seed": seed_v, "attempt": attempt, "env": env_id, "diff": diff,
@@ -103,7 +117,8 @@ func _generate(seed_v: int, o: Dictionary) -> Dictionary:
 ## Planifica la secuencia de secciones: pesos del entorno × dificultad × penalización de
 ## repetición; y la carrera entre secciones según la velocidad que pide la siguiente.
 func _plan() -> Array:
-	var n := clampi(int(opts.get("modules", 8)), 3, 20)
+	# Si un intento no cabe en la resistencia de la dificultad, los siguientes son algo más cortos
+	var n := clampi(int(opts.get("modules", 8)) - maxi(0, _attempt - 2), 3, 20)
 	var density := clampf(float(opts.get("density", 0.6)), 0.0, 1.0)
 	var env_d: Dictionary = ObstacleLibrary.env_of(env_id if env_id != "mixto" else "urbano")
 	var weights: Dictionary = env_d.weights
@@ -118,6 +133,7 @@ func _plan() -> Array:
 	var prev_group := ""
 	var v_exit := 0.0
 	var recover := 0.0
+	var not_next: Array = []
 	var sea := env_id in SEA_ENVS and bool(opts.get("sea_finish", true))
 	for k in n:
 		if sea and k == n - 1:
@@ -134,6 +150,8 @@ func _plan() -> Array:
 			if not (m.envs.is_empty() or env_id in m.envs):
 				continue
 			var w := float(weights.get(GROUP_KEY[m.group], 0.5))
+			if not_next.has(m.group):
+				w = 0.0
 			if id == prev:
 				w = 0.0                                   # nunca la misma sección dos veces seguidas
 			elif m.group == prev_group:
@@ -170,6 +188,7 @@ func _plan() -> Array:
 		prev_group = String(m.group)
 		v_exit = float(m.exit)
 		recover = float(m.get("recover", 0.0))
+		not_next = m.get("not_next", [])
 	return plan
 
 ## Firma estructural (para medir la variedad entre semillas): secuencia de familias.
@@ -335,6 +354,21 @@ func _module(L: CourseLane, id: String, v_in: float) -> Array:
 			for i in n:
 				L.trick(String(picks[i][0]), len_m - 3.0 - 8.5 * i, String(picks[i][1]))
 				out.append(P.r(true, "tricks.flat", 0.0, 0.0, String(picks[i][1])))
+		"chain":
+			# Fácil: rondada → mortal atrás · Normal: + flic-flac · Difícil: dos flic-flacs ·
+			# Experto: rondada → flic-flac → doble mortal atrás (el rebote del flic-flac da la altura)
+			var ids: Array = [["roundoff", "flip_back"], ["roundoff", "bhs", "flip_back"], ["roundoff", "bhs", "bhs", "flip_back"],
+				["roundoff", "bhs", "double_back"]][diff]
+			var len_m := 14.0
+			L.mats("Pista de tricking", len_m, _land_mat())
+			L.trick("chain:" + ",".join(ids), len_m - 1.5, "Round-off")
+			if "bhs" in ids:
+				L._exp("Back Handspring")
+			L._exp("Double" if ids[-1] == "double_back" else "Backflip|Gainer|Double")
+			var chk: Array = ids.map(func(x): return "flip_back" if x == "double_back" else x)
+			out.append_array(P.check_chain(chk))
+			if ids[-1] == "double_back":
+				out.append(P.r("bhs" in ids, "chain.double_rebound", 1.0, 1.0, "el doble en llano solo con el rebote de un flic-flac"))
 		"sea":
 			# Muelle sobre el mar: el recorrido en tierra acaba al pie de la escalera; el muelle y la
 			# meta están sobre el agua. Fácil: salto desde 1,6 m; Normal: mortal desde 1,6 m;
@@ -364,6 +398,26 @@ func _module(L: CourseLane, id: String, v_in: float) -> Array:
 			L.wall_trick("Pared de palm" if palm else "Pared de wall flip", "palm" if palm else "wall_flip", "Palm Flip" if palm else "Wall Flip",
 				3.0, 1.0, _mat("wall"), "Rodear", 1.0 if rng.randf() < 0.5 else -1.0)
 	return out
+
+# ------------------------------------------------------------------ resistencia
+
+## Simula la barra de resistencia del atleta por el circuito con las reglas de RpgSystem: el
+## sprint en el suelo gasta (a la mitad en circuitos), las secciones (vuelo, vaults, colgarse)
+## no gastan y, pasados STAMINA_DELAY s sin gastar, se recupera. Devuelve el mínimo alcanzado.
+func _stamina_min(tl: Array, mx: float, regen: float) -> float:
+	var drain := RpgSystem.SPRINT_DRAIN * RpgSystem.COURSE_DRAIN_MULT
+	var st := mx
+	var lo := mx
+	var v := 0.0
+	for s in tl:
+		var m: Dictionary = MODULES[s.id]
+		st -= drain * ParkourPhysics.run_time(v, float(s.run))      # (conservador: todo a sprint)
+		lo = minf(lo, st)
+		var lt := float(m.len_t) if s.id != "tricks" else 1.2 * clampi(1 + diff, 1, 3) + 0.6
+		st = minf(mx, st + regen * maxf(lt - RpgSystem.STAMINA_DELAY, 0.0))
+		v = float(m.exit)
+	st -= drain * ParkourPhysics.run_time(v, 6.0)
+	return minf(lo, st)
 
 # ------------------------------------------------------------------ métricas de flujo
 

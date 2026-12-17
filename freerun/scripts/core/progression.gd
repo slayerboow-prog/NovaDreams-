@@ -153,6 +153,47 @@ static func max_stamina(p: Dictionary) -> float:
 static func stamina_regen(p: Dictionary) -> float:
 	return 22.0 * (1.0 + 0.06 * _s(p, "resistencia"))
 
+## REQUISITOS DE LOS CIRCUITOS POR DIFICULTAD (Fácil, Normal, Difícil, Experto): el nivel del
+## atleta y sus estadísticas. Con el atleta inicial se termina tranquilo un circuito Fácil; para los
+## demás hay que subir de nivel y repartir los puntos en lo que piden sus secciones:
+##   resistencia (circuitos más largos sin agotarse) · fuerza (azoteas, trepadas, kong up) ·
+##   equilibrio (precisiones, barandillas) · aterrizaje (caídas desde torres y azoteas) ·
+##   giro de volteta (dobles) · giro de tirabuzón (full, cork) · salud (aguantar los golpes).
+## Puntos necesarios: Normal 5 (nivel 4 da 6) · Difícil 13 (nivel 8 da 14) · Experto 26 (nivel 14 da 26).
+const COURSE_REQ := [
+	{},
+	{"nivel": 4, "resistencia": 2, "fuerza": 1, "equilibrio": 1, "aterrizaje": 1},
+	{"nivel": 8, "resistencia": 4, "fuerza": 2, "equilibrio": 2, "aterrizaje": 2, "giro_volteta": 2, "salud": 1},
+	{"nivel": 14, "resistencia": 6, "fuerza": 3, "equilibrio": 3, "aterrizaje": 3, "giro_volteta": 4, "giro_tirabuzon": 3, "salud": 2},
+]
+
+## Puntos de atributo que cuesta cumplir los requisitos de una dificultad (comprobación de diseño)
+static func course_points(diff: int) -> int:
+	var n := 0
+	var req: Dictionary = COURSE_REQ[clampi(diff, 0, COURSE_REQ.size() - 1)]
+	for k in req:
+		if k != "nivel":
+			for v in int(req[k]):
+				n += cost(v)
+	return n
+
+## Lo que le falta al atleta para una dificultad: ["Nivel 3", "Resistencia 2 (tienes 0)", ...]
+static func course_missing(p: Dictionary, diff: int) -> Array:
+	var out := []
+	var req: Dictionary = COURSE_REQ[clampi(diff, 0, COURSE_REQ.size() - 1)]
+	for k in req:
+		var have := int(p.get("level", 1)) if k == "nivel" else int(p.get("stats", {}).get(k, 0))
+		if have < int(req[k]):
+			out.append("%s %d (tienes %d)" % ["Nivel" if k == "nivel" else stat_name(k).capitalize(), int(req[k]), have])
+	return out
+
+## Resistencia (máximo y recuperación) del atleta mínimo de una dificultad: el generador la usa
+## para que el circuito se pueda terminar sin agotarse con lo que pide esa dificultad.
+static func course_stamina(diff: int) -> Vector2:
+	var req: Dictionary = COURSE_REQ[clampi(diff, 0, COURSE_REQ.size() - 1)]
+	var pp := {"stats": {"resistencia": int(req.get("resistencia", 0))}}
+	return Vector2(max_stamina(pp), stamina_regen(pp))
+
 static func damage_mult(p: Dictionary) -> float:
 	return 1.0 - 0.05 * _s(p, "aterrizaje")                   # hasta −50 % de daño
 

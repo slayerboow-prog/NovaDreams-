@@ -26,6 +26,8 @@ const INJURY_HEAL := 1.0 / 90.0    # la lesión se cura sola en 90 s (x4 en zona
 const SPRINT_DRAIN := 9.0          # resistencia/s esprintando
 const WALL_DRAIN := 14.0           # resistencia/s en carrera por pared o trepando
 const STAMINA_DELAY := 0.8
+const COURSE_DRAIN_MULT := 0.5    # en circuitos: la resistencia se gasta a la mitad
+var force_in_course := false      # solo pruebas: como si hubiera un circuito en marcha
 const EXHAUST_BACK := 0.3          # agotado: vuelve a esprintar al recuperar el 30 %
 const FOCUS_MIN := 20.0            # energía mínima para activarlo
 const FOCUS_DRAIN := 22.0          # energía/s (tiempo real) con el Focus activo
@@ -356,12 +358,17 @@ func _process(dt: float) -> void:
 	# Resistencia
 	var spd := player.speed()
 	var draining := false
+	# En los circuitos (recorridos cronometrados, también los generados) se corre casi todo el
+	# tiempo: la resistencia se gasta a la mitad. Aun así, los circuitos largos (Normal, Difícil,
+	# Experto) piden subir RESISTENCIA (Progression.COURSE_REQ) para no agotarse.
+	var tr = game.get("course_tracker")
+	var dm := COURSE_DRAIN_MULT if force_in_course or (tr != null and int(tr.active) >= 0) else 1.0
 	if surv:
 		if player.state == S.GROUND and spd > player.t.run_speed + 0.8:
-			stamina -= SPRINT_DRAIN * real_dt
+			stamina -= SPRINT_DRAIN * dm * real_dt
 			draining = true
 		elif player.state in [S.WALLRUN, S.WALLCLIMB]:
-			stamina -= WALL_DRAIN * real_dt
+			stamina -= WALL_DRAIN * dm * real_dt
 			draining = true
 	if draining:
 		_stam_t = 0.0

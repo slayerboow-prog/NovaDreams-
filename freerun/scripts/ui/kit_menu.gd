@@ -34,6 +34,7 @@ const CHALLENGES := [
 	["generated", "CIRCUITO\nGENERADO", "ff7a3c"],
 ]
 ## Circuito generado: dificultades (el entorno se elige al azar con la semilla)
+const GEN_MODULES := [6, 8, 10, 12]      # más difícil = más largo (pide más resistencia)
 const GEN_DIFFS := [["FÁCIL", "3ef08a"], ["NORMAL", "27c8ff"], ["DIFÍCIL", "ffd21f"], ["EXPERTO", "ff3c6e"]]
 
 func setup(g: GameUI) -> void:
@@ -135,7 +136,10 @@ func _build_cards() -> void:
 				c.tooltip_text = String(GameModes.info(id).get("desc", ""))
 		"gen":
 			for d in GEN_DIFFS.size():
-				_card(GEN_DIFFS[d][0], Color(GEN_DIFFS[d][1]), "story%d" % (d + 1), _gen_cb(d))
+				var gc := _card(GEN_DIFFS[d][0], Color(GEN_DIFFS[d][1]), "story%d" % (d + 1), _gen_cb(d))
+				var miss := Progression.course_missing(SaveData.progress, d)
+				gc.locked = not miss.is_empty()
+				gc.foot = "NV %d" % int(Progression.COURSE_REQ[d].get("nivel", 1)) if gc.locked else "%d SECCIONES" % GEN_MODULES[d]
 		"story":
 			var cs := _circuits()
 			for i in range(page * PER_PAGE, mini((page + 1) * PER_PAGE, cs.size())):
@@ -159,10 +163,14 @@ func _gen_cb(d: int) -> Callable:
 	return func():
 		if ui.game == null:
 			return
+		var miss := Progression.course_missing(SaveData.progress, d)
+		if not miss.is_empty():
+			ui.popup("Para %s necesitas: %s" % [String(GEN_DIFFS[d][0]), ", ".join(miss)], KitUI.YEL)
+			return
 		var seed_v := int(Time.get_unix_time_from_system()) % 1000000
 		var env := String(ProceduralCourseGenerator.ENVS[seed_v % ProceduralCourseGenerator.ENVS.size()])
 		ui.mode_selected.emit("freerun")
-		var g := ProcCourseHost.spawn(ui.game, seed_v, {"env": env, "diff": d, "modules": 8})
+		var g := ProcCourseHost.spawn(ui.game, seed_v, {"env": env, "diff": d, "modules": GEN_MODULES[d]})
 		ui.game.travel_to_point(g.info.start, g.info.dir)
 		var m: Dictionary = g.report.metrics
 		ui.popup("%s · %d interacciones · ~%d s" % [String(g.def.name), int(m.interactions), int(m.duration)], KitUI.CYAN)

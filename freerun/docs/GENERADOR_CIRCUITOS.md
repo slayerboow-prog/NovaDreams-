@@ -50,6 +50,7 @@ ProcCourseHost.spawn(game, seed, opts)     # construye y registra en el juego
 | Mortales | adelante, atrás y lateral desde 0,8-1 m; full y front full desde 2,6-3 m; doble desde 4 m (solo Experto) |
 | Tricking en llano | aerial, webster, gainer, sideflip y cork, separados unos 8,5 m |
 | Truco de pared | palm flip y wall flip |
+| Combinación de suelo (gimnasio, playa, mixto) | en colchonetas de 14 m: rondada → mortal atrás (Fácil), rondada → flic-flac → mortal atrás (Normal), con dos flic-flacs (Difícil), rondada → flic-flac → doble mortal atrás (Experto). Se valida con ChainSystem (técnicas habilitadas y enlaces). Después no puede ir un wall run, y se dejan 5 m para darse la vuelta |
 | Final al mar (solo playa y costa, siempre la última) | escalera a un muelle de madera de 12-16 m sobre el mar; desde la punta, salto (Fácil), mortal adelante o atrás desde 1,6 m (Normal) o doble mortal atrás desde 3 m (Difícil y Experto). Al construirlo se comprueba que la caída es agua de verdad |
 
 Todas las secciones empiezan y acaban en el suelo del recorrido. Usan las piezas y distancias de
@@ -70,6 +71,26 @@ Duración, tiempo activo y muerto, porcentaje activo, número de interacciones, 
 entre interacciones, huecos de más de 2 s, cadenas (interacciones a menos de 1,5 s) y decisiones.
 Si el hueco máximo pasa de 3 s, o falla alguna comprobación, se repite con otra subsemilla.
 
+## Dificultad, nivel y estadísticas del atleta
+
+Las dificultades de los circuitos generados se desbloquean con el nivel del atleta y sus
+estadísticas (`Progression.COURSE_REQ`). El atleta inicial termina tranquilo un circuito Fácil;
+para los demás hay que subir de nivel y repartir puntos:
+
+| Dificultad | Secciones | Nivel | Resistencia | Fuerza | Equilibrio | Aterrizaje | Giro volteta | Giro tirabuzón | Salud | Puntos |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Fácil   | 6  | 1  | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0  |
+| Normal  | 8  | 4  | 2 | 1 | 1 | 1 | – | – | – | 5 (nivel 4 da 6)   |
+| Difícil | 10 | 8  | 4 | 2 | 2 | 2 | 2 | – | 1 | 13 (nivel 8 da 14) |
+| Experto | 12 | 14 | 6 | 3 | 3 | 3 | 4 | 3 | 2 | 26 (nivel 14 da 26) |
+
+- En el menú las dificultades sin cumplir salen con candado y al tocarlas se ve lo que falta.
+- Dentro de un circuito (cronómetro en marcha) la resistencia se gasta a la mitad
+  (`RpgSystem.COURSE_DRAIN_MULT`), solo con el modo supervivencia activo.
+- El generador simula la resistencia del recorrido con la del atleta mínimo de esa dificultad
+  (`Progression.course_stamina`) y exige terminar con al menos un 10 % (`stamina.finish`); si no,
+  reintenta con un plan más corto.
+
 ## Pruebas (`t_procgen`)
 
 - 600 circuitos (6 entornos × 4 dificultades × 25 semillas) pasan el validador. Hueco medio 0,92 s y máximo 2,22 s.
@@ -78,10 +99,10 @@ Si el hueco máximo pasa de 3 s, o falla alguna comprobación, se repite con otr
 - Solo aparecen secciones de su entorno y dificultad.
 - Playa y costa siempre acaban con el final al mar, y ningún otro entorno lo tiene.
 - El personaje real (CourseBot, con la botonera de serie) completa circuitos urbano Normal, gimnasio Normal, costa Normal, playa Fácil y playa Experto (con caída al agua), y mixto Experto con doble mortal.
-- Tras un wall run se deja al menos 7 m de carrera antes de la siguiente sección para volver al carril. Sin ese margen, el bot falló un mortal.
+- La combinación de suelo la hace el bot como un jugador con la botonera: cada botón (FLIC-FLAC, ATRÁS) se pulsa a mitad de la habilidad anterior y queda en cola. Se comprueba en gimnasio Normal y Experto (doble), y antes se probó en las 4 dificultades de gimnasio y playa (8 de 8 sin caídas).
+- Tras un wall run no puede ir ni un mortal desde plataforma ni la combinación: el personaje cae rodando y fuera del carril, y el bot se estrelló dos veces. Además se deja al menos 7 m de carrera antes de la siguiente sección para volver al carril. Sin ese margen, el bot falló un mortal.
 
 ## Limitaciones conocidas
 
 - Las métricas de flujo son un modelo (aceleración y duración de cada técnica), no una medida del juego. El bot sí recorre de verdad una muestra.
 - El bot sigue la ruta principal. Las rutas alternativas se validan con las físicas, pero el bot no las recorre.
-- La combinación de tricking de suelo (round-off, flic-flac, mortal) está en el validador (`check_chain`), pero aún no es una sección: el bot no tiene esa acción.

@@ -7149,17 +7149,40 @@ func t_procgen() -> void:
 			var plan: Array = g.report.plan
 			var want: bool = e in ProceduralCourseGenerator.SEA_ENVS
 			sea_last = sea_last and (plan[-1] == "sea") == want and plan.count("sea") == (1 if want else 0) and bool(g.def.get("water", false)) == want
+	var chains_ok := true
+	for d in 4:
+		for sd in 40:
+			var g := ProceduralCourseGenerator.generate(1200 + sd, {"env": "gym", "diff": d})
+			if "chain" in g.report.plan:
+				var ch: Array = g.report.checks.filter(func(x): return String(x.check).begins_with("chain."))
+				chains_ok = chains_ok and ch.size() >= 2 and ParkourPhysics.all_ok(ch)
+	check("Generador: combinaciones de suelo con técnicas habilitadas y enlaces válidos (ChainSystem)", chains_ok, "")
 	check("Generador: playa y costa acaban saltando al mar desde un muelle (y solo ellas)", sea_last, "")
+	# Resistencia: cada dificultad, con la longitud del menú, se termina con la resistencia que pide
+	var st_ok := true
+	var st_why := ""
+	var st_worst := [0.0, 0.0, 0.0, 0.0]
+	for e in ProceduralCourseGenerator.ENVS:
+		for d in 4:
+			for sd in 10:
+				var g := ProceduralCourseGenerator.generate(1500 + sd, {"env": e, "diff": d, "modules": KitMenu.GEN_MODULES[d]})
+				var mx: float = Progression.course_stamina(d).x
+				st_worst[d] = maxf(st_worst[d], float(g.report.metrics.stamina_need) / mx)
+				if not g.ok or float(g.report.metrics.stamina_need) > mx * 0.9:
+					st_ok = false; st_why += "%s d%d s%d %s; " % [e, d, sd, str(g.report.failed)]
+	check("Generador: se acaba sin agotarse con la resistencia de cada dificultad (peor %d/%d/%d/%d %%)" % [
+		roundi(st_worst[0] * 100), roundi(st_worst[1] * 100), roundi(st_worst[2] * 100), roundi(st_worst[3] * 100)], st_ok, st_why.left(300))
 	# El personaje real recorre circuitos generados (urbano, gimnasio, costa, experto con doble)
 	game.start_mode("freerun")
 	game.camera.set_process(true)
 	await frames(5)
 	var built_n: int = game.level_info.courses.size()
-	for cs in [[12, "urbano", 1], [14, "gym", 1], [15, "costa", 1], [21, "playa", 0], [25, "playa", 3], [31, "mixto", 3, ["f_double"]]]:
+	for cs in [[12, "urbano", 1], [14, "gym", 1], [15, "costa", 1], [21, "playa", 0], [25, "playa", 3], [31, "mixto", 3, ["f_double"]],
+			[47, "gym", 1, ["chain"]], [61, "gym", 3, ["chain"]]]:
 		var opts := {"env": cs[1], "diff": cs[2], "modules": 7}
 		var g := ProcCourseHost.spawn(game, cs[0], opts)
 		if cs.size() > 3:
-			# experto: busca una semilla cuyo plan incluya el doble mortal
+			# busca una semilla cuyo plan incluya la sección pedida (doble mortal, combinación)
 			var sd: int = cs[0]
 			while not (String(cs[3][0]) in g.report.plan) and sd < cs[0] + 60:
 				sd += 1
@@ -7611,6 +7634,39 @@ func t_rpg() -> void:
 	await place(Vector3(-30.5, 0.1, 35), Vector3.FORWARD)
 	await run(func(i, _f): i.move = Vector2(0, 1); i.sprint = true, 90)
 	check("RPG: con resistencia vuelve a esprintar y la gasta", not rpg.exhausted and rpg.stamina < rpg.max_stamina(), "")
+	# En un circuito (cronómetro en marcha) la resistencia se gasta a la mitad
+	var drain := {}
+	for in_course in [false, true]:
+		rpg.full_restore()
+		await place(Vector3(-30.5, 0.1, 35), Vector3.FORWARD)
+		var s0 := rpg.stamina
+		rpg.force_in_course = in_course
+		await run(func(i, _f): i.move = Vector2(0, 1); i.sprint = true, 90)
+		drain[in_course] = s0 - rpg.stamina
+		rpg.force_in_course = false
+	check("RPG: en los circuitos la resistencia dura el doble (gasto %.1f frente a %.1f)" % [drain[true], drain[false]],
+		drain[false] > 0.0 and absf(drain[true] / drain[false] - RpgSystem.COURSE_DRAIN_MULT) < 0.08, "")
+	# Requisitos de nivel y estadísticas por dificultad de los circuitos generados
+	var newbie := {"level": 1, "stats": {}}
+	check("RPG: atleta nuevo: Fácil abierto, Normal/Difícil/Experto cerrados",
+		Progression.course_missing(newbie, 0).is_empty() and not Progression.course_missing(newbie, 1).is_empty()
+		and not Progression.course_missing(newbie, 2).is_empty() and not Progression.course_missing(newbie, 3).is_empty(),
+		str(Progression.course_missing(newbie, 1)))
+	var all_ok := true
+	var why := ""
+	for d in range(1, 4):
+		var req: Dictionary = Progression.COURSE_REQ[d]
+		var pts := (int(req.nivel) - 1) * Progression.POINTS_PER_LEVEL
+		var pp := {"level": int(req.nivel), "stats": {}}
+		for k in req:
+			if k != "nivel": pp.stats[k] = int(req[k])
+		if Progression.course_points(d) > pts or not Progression.course_missing(pp, d).is_empty():
+			all_ok = false; why += "d%d: %d>%d %s " % [d, Progression.course_points(d), pts, str(Progression.course_missing(pp, d))]
+		pp.stats.resistencia = int(req.resistencia) - 1
+		if Progression.course_missing(pp, d).size() != 1:
+			all_ok = false; why += "d%d sin resistencia " % d
+	check("RPG: cada dificultad se alcanza con los puntos de su nivel y se abre al cumplirla", all_ok, why)
+
 	# --- Focus
 	rpg.full_restore()
 	await place(Vector3(-30.5, 0.1, 50), Vector3(0, 0, -1))
