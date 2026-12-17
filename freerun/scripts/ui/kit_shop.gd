@@ -20,7 +20,11 @@ var preview_cam: Camera3D
 var preview_rect := Rect2()
 var _preview_skin := ""
 
-const TABS := ["PERSONAJES", "SKINS", "EFECTOS", "MONEDAS"]
+const TABS := ["PERSONAJES", "SKINS", "EFECTOS", "MONEDAS", "PASE"]
+var pass_page := 0
+var pass_cells: Array = []        # [Rect2, tier, premium]
+var pass_prev := Rect2()
+var pass_next := Rect2()
 
 func setup(g: GameUI) -> void:
 	ui = g
@@ -43,6 +47,7 @@ func open() -> void:
 	visible = true
 	t = 0.0
 	sel = Shop.equipped()
+	pass_page = clampi((BattlePass.tier() - 1) / 6, 0, BattlePass.TIERS / 6 - 1) if BattlePass.tier() > 0 else 0
 	_make_preview()
 	_layout()
 	var p := get_parent()
@@ -103,15 +108,24 @@ func _layout() -> void:
 	var o := _o()
 	panel = Rect2(o, Vector2(834, 311) * f)
 	tab_rects.clear()
-	for r in [Rect2(45, 44, 140, 36), Rect2(195, 42, 78, 34), Rect2(285, 38, 92, 34), Rect2(388, 34, 96, 34)]:
+	for r in [Rect2(45, 44, 140, 36), Rect2(195, 42, 78, 34), Rect2(285, 38, 92, 34), Rect2(388, 34, 96, 34), Rect2(494, 30, 70, 34)]:
 		tab_rects.append(Rect2(o + r.position * f, r.size * f))
 	preview_rect = Rect2(o + Vector2(10, 80) * f, Vector2(210, 231) * f)
 	tiles.clear()
 	var cols := [228.0, 310.0, 390.0, 470.0]
 	var rows := [90.0, 190.0]
-	for i in Shop.SKINS.size():
+	var lst := _skin_list()
+	for i in lst.size():
 		var r := Rect2(o + Vector2(cols[i % 4], rows[i / 4]) * f, Vector2(72, 90) * f)
-		tiles.append([r, String(Shop.SKINS[i].id)])
+		tiles.append([r, String(lst[i].id)])
+	pass_cells.clear()
+	for c in 6:
+		var tn := pass_page * 6 + c + 1
+		var x := 300.0 + c * 86.0
+		pass_cells.append([Rect2(o + Vector2(x, 132) * f, Vector2(80, 66) * f), tn, false])
+		pass_cells.append([Rect2(o + Vector2(x, 206) * f, Vector2(80, 66) * f), tn, true])
+	pass_prev = Rect2(o + Vector2(228, 276) * f, Vector2(60, 30) * f)
+	pass_next = Rect2(o + Vector2(760, 276) * f, Vector2(60, 30) * f)
 	if buy_btn:
 		buy_btn.size = Vector2(190, 46) * f
 		buy_btn.font_size = int(26 * f)
@@ -131,18 +145,21 @@ func _process(dt: float) -> void:
 		var c := pl.global_position + Vector3.UP * 0.95
 		preview_cam.global_position = c + fwd.rotated(Vector3.UP, 0.35) * 3.4 + Vector3.UP * 0.15
 		preview_cam.look_at(c, Vector3.UP)
-	if tab == 0 and sel != _preview_skin and ui.game and ui.game.rig and ui.game.rig.human:
+	if tab <= 1 and sel != _preview_skin and ui.game and ui.game.rig and ui.game.rig.human:
 		_preview_skin = sel
 		ui.game.rig.human.apply_outfit(Shop.skin(sel))
 	_update_buy()
 	queue_redraw()
 
 func _update_buy() -> void:
-	var on_skins := tab == 0
+	var on_skins := tab <= 1
 	buy_btn.visible = on_skins
 	if not on_skins:
 		return
-	if Shop.equipped() == sel:
+	if tab == 1 and not Shop.owned(sel):
+		buy_btn.text = "BLOQUEADA"
+		buy_btn.enabled = false
+	elif Shop.equipped() == sel:
 		buy_btn.text = "EQUIPADA"
 		buy_btn.enabled = false
 	elif Shop.owned(sel):
@@ -169,12 +186,19 @@ func _gui_input(e: InputEvent) -> void:
 	if not press:
 		return
 	for i in tab_rects.size():
-		if (tab_rects[i] as Rect2).has_point(e.position):
+		if (tab_rects[i] as Rect2).has_point(e.position) and tab != i:
 			tab = i
-			if tab != 0 and ui.game:
+			_preview_skin = ""
+			if tab > 1 and ui.game:
 				ui.game.apply_outfit()
-				_preview_skin = ""
-	if tab == 0:
+			if tab <= 1:
+				sel = Shop.equipped() if (tab == 0) == not bool(Shop.skin(Shop.equipped()).get("pass", false)) else String(_skin_list()[0].id)
+			_layout()
+			accept_event()
+			return
+	if tab == 4:
+		_pass_input(e.position)
+	if tab <= 1:
 		for tl in tiles:
 			if (tl[0] as Rect2).has_point(e.position):
 				sel = String(tl[1])
@@ -202,7 +226,7 @@ func _draw() -> void:
 	_chev(o + Vector2(45, 30) * f, f, false)
 	KitUI.txt(self, o + Vector2(75, 36) * f, "TIENDA", int(25 * f), KitUI.WHITE, 5)
 	_chev(o + Vector2(75, 30) * f + Vector2(KitUI.tw("TIENDA", int(25 * f)) + 10.0 * f, 0), f, true)
-	KitUI.brush(self, Rect2(o + Vector2(40, 34) * f, Vector2(450, 50) * f), Color(0.01, 0.01, 0.05, 0.85))
+	KitUI.brush(self, Rect2(o + Vector2(40, 30) * f, Vector2(530, 54) * f), Color(0.01, 0.01, 0.05, 0.85))
 	for i in tab_rects.size():
 		var tr: Rect2 = tab_rects[i]
 		var on := i == tab
@@ -214,11 +238,13 @@ func _draw() -> void:
 		0:
 			_draw_skins(f, o)
 		1:
-			_note("SKINS", "Próximamente: gorras, máscaras y zapatillas.", f, o)
+			_draw_skins(f, o)
 		2:
 			_note("EFECTOS", "Próximamente: estelas y destellos para tus mortales.", f, o)
 		3:
-			_note("MONEDAS", "Ganas monedas jugando: combos, circuitos y logros. Packs de monedas y gemas: próximamente.", f, o)
+			_note("MONEDAS", "Ganas monedas jugando: combos, circuitos, logros y el PASE. Packs de monedas y gemas: próximamente.", f, o)
+		4:
+			_draw_pass(f, o)
 
 func _chev(p: Vector2, f: float, flip: bool) -> void:
 	for k in 2:
@@ -259,7 +285,7 @@ func _draw_skins(f: float, o: Vector2) -> void:
 		var bc: Color = KitUI.YEL if on else bcols[i % bcols.size()]
 		draw_rect(tr.grow(5.0 * f), Color(bc, 0.18 if not on else 0.35))
 		draw_rect(tr.grow(2.0 * f), bc)
-		var th = thumbs[int(sk.get("thumb", i))] if int(sk.get("thumb", i)) < thumbs.size() else null
+		var th = thumbs[int(sk.thumb)] if sk.has("thumb") and int(sk.thumb) < thumbs.size() else null
 		if th:
 			draw_texture_rect(th, tr, false)
 		else:
@@ -284,6 +310,10 @@ func _draw_skins(f: float, o: Vector2) -> void:
 		y += 19.0 * f
 	var pr := Rect2(o + Vector2(585, 178) * f, Vector2(190, 36) * f)
 	KitUI.brush(self, pr, Color(0.01, 0.01, 0.04, 0.95))
+	if bool(sk.get("pass", false)):
+		var lab := "TUYA" if Shop.owned(String(sk.id)) else ("PASE PREMIUM" if bool(sk.get("premium", false)) else "PASE DE TEMPORADA")
+		KitUI.txt(self, Vector2(pr.position.x, pr.get_center().y + 7.0 * f), lab, int(17 * f), KitUI.YEL, 0, HORIZONTAL_ALIGNMENT_CENTER, pr.size.x)
+		return
 	var price := "GRATIS" if int(sk.price) == 0 else KitUI.fmt_int(int(sk.price))
 	var pw := KitUI.tw(price, int(22 * f))
 	var cx := pr.get_center().x - (pw + 30.0 * f) * 0.5
@@ -319,3 +349,82 @@ func _hoodie(c: Vector2, s: float, sk: Dictionary) -> void:
 	draw_circle(c + Vector2(0, -s * 0.78), s * 0.32, top.darkened(0.15))
 	draw_circle(c + Vector2(0, -s * 0.72), s * 0.2, Color(0.08, 0.08, 0.1))
 	KitUI.crown(self, c + Vector2(0, -s * 0.12), s * 0.42, Color(1, 1, 1, 0.85))
+
+func _skin_list() -> Array:
+	return BattlePass.PASS_SKINS if tab == 1 else Shop.SKINS
+
+# ------------------------------------------------------------------ pase de temporada
+
+func _pass_input(pos: Vector2) -> void:
+	if pass_prev.has_point(pos) and pass_page > 0:
+		pass_page -= 1
+		_layout()
+		return
+	if pass_next.has_point(pos) and pass_page < BattlePass.TIERS / 6 - 1:
+		pass_page += 1
+		_layout()
+		return
+	for c in pass_cells:
+		if (c[0] as Rect2).has_point(pos):
+			var tn := int(c[1])
+			var prem := bool(c[2])
+			var err := BattlePass.claim(tn, prem)
+			if err == "":
+				ui.popup("¡Cobrado! " + BattlePass.reward_text(BattlePass.reward(tn, prem)), KitUI.YEL)
+			else:
+				ui.popup(err, Color(1, 0.55, 0.4))
+			return
+
+func _draw_pass(f: float, o: Vector2) -> void:
+	var area := Rect2(o + Vector2(220, 78) * f, Vector2(606, 230) * f)
+	draw_colored_polygon(ArenaStyle.skew(area, 8.0 * f), Color(0.02, 0.02, 0.08, 0.78))
+	var tier := BattlePass.tier()
+	KitUI.txt(self, o + Vector2(234, 100) * f, BattlePass.SEASON_NAME, int(17 * f), KitUI.WHITE, 0)
+	var lvl := "NIVEL %d / %d" % [tier, BattlePass.TIERS]
+	KitUI.txt(self, o + Vector2(810, 100) * f - Vector2(KitUI.tw(lvl, int(17 * f)), 0), lvl, int(17 * f), KitUI.YEL, 0)
+	# barra de progreso de la temporada (y del nivel actual)
+	var bar := Rect2(o + Vector2(234, 108) * f, Vector2(576, 9) * f)
+	draw_rect(bar, Color(1, 1, 1, 0.12))
+	var tot := (float(tier) + (BattlePass.tier_frac() if tier < BattlePass.TIERS else 0.0)) / BattlePass.TIERS
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * tot, bar.size.y)), KitUI.CYAN)
+	if tier < BattlePass.TIERS:
+		var nx := "%d / %d XP para el nivel %d" % [BattlePass.xp() % BattlePass.XP_PER_TIER, BattlePass.XP_PER_TIER, tier + 1]
+		KitUI.txt(self, o + Vector2(234, 128) * f, nx, int(11 * f), Color(1, 1, 1, 0.75), 0, HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
+	KitUI.txt(self, o + Vector2(232, 172) * f, "GRATIS", int(13 * f), KitUI.WHITE, 0)
+	KitUI.txt(self, o + Vector2(232, 246) * f, "PREMIUM", int(13 * f), KitUI.MAG, 0)
+	if not BattlePass.premium():
+		KitUI.txt(self, o + Vector2(232, 262) * f, "próximamente", int(10 * f), Color(1, 1, 1, 0.6), 0, HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
+	for c in pass_cells:
+		var r: Rect2 = c[0]
+		var tn := int(c[1])
+		var prem := bool(c[2])
+		var rw := BattlePass.reward(tn, prem)
+		var got := BattlePass.claimed(tn, prem)
+		var ready := BattlePass.can_claim(tn, prem)
+		var locked := tn > tier or (prem and not BattlePass.premium())
+		var bc: Color = KitUI.YEL if ready else (KitUI.GREEN if got else (KitUI.MAG if prem else KitUI.CYAN))
+		if ready:
+			draw_rect(r.grow(4.0 * f), Color(KitUI.YEL, 0.25 + 0.2 * sin(tn * 0.7 + t * 5.0)))
+		draw_rect(r, Color(0.06, 0.06, 0.12, 0.95))
+		draw_rect(r, Color(bc, 0.9 if not locked else 0.4), false, maxf(1.5, 1.6 * f))
+		var cc := r.get_center() - Vector2(0, 8.0 * f)
+		match String(rw.kind):
+			"coins":
+				KitUI.coin(self, cc, 12.0 * f)
+			"gems":
+				KitUI.gem(self, cc, 12.0 * f)
+			_:
+				_hoodie(cc + Vector2(0, 4.0 * f), 15.0 * f, BattlePass.skin(String(rw.id)))
+		var lab := KitUI.fmt_int(int(rw.n)) if rw.has("n") else "SKIN"
+		KitUI.txt(self, Vector2(r.position.x, r.end.y - 16.0 * f), lab, int(12 * f), KitUI.WHITE, 0, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		KitUI.txt(self, Vector2(r.position.x, r.end.y - 3.0 * f), "HECHO" if got else ("COBRAR" if ready else str(tn)), int(10 * f), bc, 0, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+		if locked and not got:
+			draw_rect(r, Color(0, 0, 0, 0.4))
+	# páginas
+	var p0 := pass_page * 6 + 1
+	var pg := "NIVELES %d–%d" % [p0, p0 + 5]
+	KitUI.txt(self, o + Vector2(524, 297) * f - Vector2(KitUI.tw(pg, int(13 * f)) * 0.5, 0), pg, int(13 * f), KitUI.WHITE, 0)
+	if pass_page > 0:
+		_chev(pass_prev.get_center() + Vector2(-8, 4) * f, f, true)
+	if pass_page < BattlePass.TIERS / 6 - 1:
+		_chev(pass_next.get_center() + Vector2(-8, 4) * f, f, false)

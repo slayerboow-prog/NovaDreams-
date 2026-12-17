@@ -26,6 +26,9 @@ static func skin(id: String) -> Dictionary:
 	for s in SKINS:
 		if s.id == id:
 			return s
+	var ps := BattlePass.skin(id)          # equipaciones exclusivas del pase de temporada
+	if not ps.is_empty():
+		return ps
 	return SKINS[SKINS.size() - 1]          # ORIGINAL
 
 static func owned(id: String) -> bool:
@@ -39,6 +42,8 @@ static func buy(id: String) -> String:
 	if owned(id):
 		return ""
 	var s := skin(id)
+	if bool(s.get("pass", false)):
+		return "Solo se consigue en el PASE"
 	if SaveData.coins < int(s.price):
 		return "Te faltan %d monedas" % (int(s.price) - SaveData.coins)
 	SaveData.coins -= int(s.price)

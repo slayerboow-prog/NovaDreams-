@@ -133,6 +133,8 @@ func add_xp(amount: int, reason: String) -> void:
 		return
 	var ups := SaveData.add_xp(amount)
 	SaveData.add_coins_from_xp(amount)
+	if BattlePass.add_xp(amount) > 0 and game.ui:
+		game.ui.popup("PASE: ¡NIVEL %d!  Recompensa en Tienda → PASE" % BattlePass.tier(), Color(1.0, 0.85, 0.2))
 	xp_gained.emit(amount, reason)
 	if ups > 0:
 		_snd("levelup", 1.0)
