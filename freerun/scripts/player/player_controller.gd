@@ -245,9 +245,10 @@ var perfect_bonus_t := 0.0               # ventana abierta tras una recepción p
 var perfect_streak := 0                  # recepciones perfectas seguidas (nivel de la bonificación)
 var perfect_ready := 0                   # despegue dentro de la ventana: nivel a aplicar si sale mortal
 const PERFECT_WINDOW := 0.9
-const PERFECT_VY := 0.9                  # m/s de impulso extra por nivel
-const PERFECT_SPIN := 0.22               # +22 % de velocidad de giro por nivel (con gravedad real el
-                                         # salto con bonus dura más: así sigue girando más rápido)
+## La racha de recepciones perfectas solo da PUNTOS: antes sumaba altura y giro en cada mortal
+## seguido y, tras varios saltos, el atleta salía disparado y hacía dobles sin pedirlos.
+const PERFECT_VY := 0.0                  # m/s de impulso extra por nivel (sin impulso)
+const PERFECT_SPIN := 0.0                # velocidad de giro extra por nivel (sin giro extra)
 const PERFECT_MAX := 3
 const LAND_FLIP_TIME := 0.3
 const MAD_CHARGE_MAX := 0.12

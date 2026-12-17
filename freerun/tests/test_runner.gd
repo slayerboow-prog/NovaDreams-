@@ -198,6 +198,7 @@ func _run_all() -> void:
 	await t_multi_flips()
 	await t_one_foot_chain()
 	await t_perfect_bonus()
+	await t_no_runaway_flips()
 	await t_kong_gainer_plancha()
 	await t_gym()
 	await t_air_twist_control()
@@ -3952,8 +3953,50 @@ func t_one_foot_chain() -> void:
 	player.one_foot_q = false
 	Settings.trick_controls = old_mode
 
-## Bonificación por recepción perfecta: enlazar otro mortal enseguida tras caer perfecto da más
-## altura y más velocidad de giro, y se acumula con cada recepción perfecta seguida.
+## Bonificación por recepción perfecta: enlazar otro mortal enseguida tras caer perfecto da PUNTOS
+## (Perfect Bonus), pero NO más altura ni más giro: el atleta no se dispara solo tras varios saltos.
+## Saltos seguidos con SALTO + botón de frontflip (modo gestos, toques reales): cada pulsación es
+## UN mortal y la altura no crece de un salto al siguiente (antes se disparaba y hacía dobles solo).
+func t_no_runaway_flips() -> void:
+	var old_mode := Settings.trick_controls
+	var old_touch := Settings.force_touch_ui
+	Settings.trick_controls = 5
+	Settings.force_touch_ui = true
+	var touch: TouchControls = game.ui.touch
+	touch.visible = true
+	touch.size = Vector2(1542, 720)
+	game.router.scripted = Callable()
+	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
+	var apexes: Array = []
+	var turns: Array = []
+	for j in 6:
+		var y0 := player.global_position.y
+		var e := InputEventScreenTouch.new(); e.index = 14; e.position = touch._jump_center(); e.pressed = true
+		touch._on_touch(e)
+		e.pressed = false; touch._on_touch(e)
+		var st := {"top": y0, "air": false, "pitch": 0.0, "btn": false}
+		for k in 300:
+			await get_tree().physics_frame
+			if not st.btn and player.state == PlayerController.State.AIR:
+				var b := InputEventScreenTouch.new(); b.index = 11; b.position = touch.flip_button_center(1); b.pressed = true
+				touch._on_touch(b)
+				b.pressed = false; touch._on_touch(b)
+				st.btn = true
+			st.top = maxf(st.top, player.global_position.y)
+			st.pitch = maxf(st.pitch, absf(player.tricks.total_pitch))
+			if player.state == PlayerController.State.AIR: st.air = true
+			if st.air and player.state != PlayerController.State.AIR: break
+		apexes.append(snappedf(st.top - y0, 0.01))
+		turns.append(snappedf(st.pitch / TAU, 0.01))
+		for i in 2: await get_tree().physics_frame
+	var ok_h: bool = apexes.max() < apexes[0] + 0.12
+	var ok_t: bool = turns.all(func(x): return x > 0.8 and x < 1.3)
+	check("Frontflips seguidos: misma altura cada vez (%s m)" % str(apexes), ok_h, "")
+	check("Frontflips seguidos: una vuelta por pulsación, sin dobles solos (%s)" % str(turns), ok_t, "")
+	Settings.trick_controls = old_mode
+	Settings.force_touch_ui = old_touch
+	game.router.scripted = _drive
+
 func t_perfect_bonus() -> void:
 	var old_mode := Settings.trick_controls
 	Settings.trick_controls = 5
@@ -3979,10 +4022,10 @@ func t_perfect_bonus() -> void:
 		func(): return c.air >= 3 and player.state != PlayerController.State.AIR and _f > 30)
 	player.one_foot_q = false
 	var q := landings.map(func(l): return l.quality)
-	check("Bonus perfecto: tras caer perfecto, el siguiente mortal sale más alto (%.2f → %.2f → %.2f m)" % [c.peaks[0], c.peaks[1], c.peaks[2]],
-		moves.count("Perfect Bonus") == 2 and c.peaks[1] > c.peaks[0] + 0.1 and c.peaks[2] > c.peaks[1] + 0.05, "%s %s" % [moves, q])
-	check("Bonus perfecto: y gira más rápido, cada vez más (x%.2f → x%.2f, %.1f → %.1f rad/s)" % [c.spins[1], c.spins[2], c.rates[0], c.rates[1]],
-		c.spins[0] == 1.0 and c.spins[1] > 1.1 and c.spins[2] > c.spins[1] and c.rates[1] >= c.rates[0] * 0.9, "(el giro no baja; al llegar al límite humano ya no acelera más)")
+	check("Bonus perfecto: da puntos y la altura no se acumula (%.2f → %.2f → %.2f m)" % [c.peaks[0], c.peaks[1], c.peaks[2]],
+		moves.count("Perfect Bonus") == 2 and c.peaks[1] < c.peaks[0] + 0.15 and c.peaks[2] < c.peaks[1] + 0.05, "%s %s" % [moves, q])
+	check("Bonus perfecto: sin giro extra (x%.2f → x%.2f)" % [c.spins[1], c.spins[2]],
+		c.spins[0] == 1.0 and c.spins[1] == 1.0 and c.spins[2] == 1.0, "")
 	check("Bonus perfecto: los mortales con bonus también caen bien (%s)" % str(q), not ("crash" in q) and not ("sloppy" in q), "")
 	# Sin continuar a tiempo (parado más de la ventana) no hay bonus
 	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
