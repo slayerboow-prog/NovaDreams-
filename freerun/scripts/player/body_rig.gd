@@ -2225,11 +2225,16 @@ func _gather_pose(kind: String, rs: float, ph: float) -> Dictionary:
 			# añade la forma del tirabuzón en TrickSystem)
 			# Cuerpo RECTO (hombros, cadera y pies en línea, nada de "plátano"): el eje inclinado
 			# del tirabuzón ya lo da la rotación, no el cuerpo
-			return {"spine": Vector3(0.0, 0, 0), "neck": Vector3(0.05, 0, 0),
-				"hip_l": Vector3(0.06, 0, 0.1), "hip_r": Vector3(0.06, 0, -0.1),
-				"knee_l": Vector3(-0.1, 0, 0), "knee_r": Vector3(-0.1, 0, 0),
-				"shoulder_l": Vector3(0.55, 0, 0.6), "shoulder_r": Vector3(0.55, 0, -0.6),
-				"elbow_l": Vector3(2.35, 0, 0), "elbow_r": Vector3(2.35, 0, 0)}
+			# Vivo, no de madera: el tronco se tuerce un poco hacia el giro (hombro que guía), la
+			# cabeza busca el giro por encima del hombro, cadera ligeramente carpada, rodillas
+			# blandas y brazos envolviendo el pecho de forma asimétrica (uno arriba, otro abajo).
+			# Un pequeño vaivén con la fase del giro para que respire. Sin arquear la espalda.
+			var br := sin(ph * 2.0)
+			return {"spine": Vector3(0.1 + 0.04 * br, 0.22 * rs, 0.05 * rs), "neck": Vector3(0.12, 0.38 * rs, 0.04 * br),
+				"hip_l": Vector3(0.28 + 0.05 * br, 0, 0.06), "hip_r": Vector3(0.28 + 0.05 * br, 0, -0.06),
+				"knee_l": Vector3(-0.45, 0, 0), "knee_r": Vector3(-0.45, 0, 0),
+				"shoulder_l": Vector3(0.62 + 0.18 * rs, 0, 0.5), "shoulder_r": Vector3(0.62 - 0.18 * rs, 0, -0.5),
+				"elbow_l": Vector3(2.05 + 0.15 * rs, 0, 0), "elbow_r": Vector3(2.05 - 0.15 * rs, 0, 0)}
 		"kick":
 			# Giro vertical con brazos cerrados; a mitad de vuelta sale la patada (pierna extendida)
 			var kf := sin(ph * 0.5)

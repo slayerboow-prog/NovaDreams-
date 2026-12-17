@@ -128,6 +128,7 @@ func _ready() -> void:
 	SaveData.outfit_changed.connect(apply_outfit)
 	course_tracker.course_finished.connect(_on_course_result)
 	rpg.game_over.connect(_on_game_over_screen)
+	_prewarm_shaders.call_deferred()
 	apply_outfit()
 	ui.resume_requested.connect(func(): set_paused(false))
 	_diag_start.call_deferred()
@@ -381,12 +382,77 @@ func apply_outfit() -> void:
 	if rig and rig.human and is_instance_valid(rig.human):
 		rig.human.apply_outfit(Shop.skin(Shop.equipped()))
 
+## Precalentado de shaders. En el móvil (WebGL/Safari) cada material se compila la PRIMERA
+## vez que se dibuja, y eso congela el juego entre 100 y 300 ms: el primer aterrizaje con
+## partículas, el primer coleccionable, cada barrio que entra en la distancia de dibujado...
+## y como la física no puede recuperar ese tiempo, los mortales salían distintos que en el
+## PC. Aquí se dibuja una vez cada material (diminuto, delante de la cámara, en el menú)
+## para que se compilen todos antes de jugar.
+var _warm_seen := {}
+func _prewarm_shaders() -> void:
+	if camera == null or camera.cam == null:
+		return
+	var holder := Node3D.new()
+	holder.name = "ShaderPrewarm"
+	camera.cam.add_child(holder)
+	var n := 0
+	var stack: Array[Node] = [self]
+	while not stack.is_empty():
+		var nd: Node = stack.pop_back()
+		for c in nd.get_children():
+			stack.append(c)
+		if nd == holder or not (nd is GeometryInstance3D):
+			continue
+		var mesh: Mesh = null
+		if nd is MeshInstance3D:
+			mesh = (nd as MeshInstance3D).mesh
+		elif nd is CPUParticles3D:
+			mesh = (nd as CPUParticles3D).mesh
+		elif nd is MultiMeshInstance3D and (nd as MultiMeshInstance3D).multimesh:
+			mesh = (nd as MultiMeshInstance3D).multimesh.mesh
+		if mesh == null or mesh.get_surface_count() == 0:
+			continue
+		var gi := nd as GeometryInstance3D
+		var mats: Array[Material] = []
+		if gi.material_override:
+			mats.append(gi.material_override)
+		else:
+			for i in mesh.get_surface_count():
+				var m: Material = null
+				if nd is MeshInstance3D:
+					m = (nd as MeshInstance3D).get_surface_override_material(i)
+				if m == null:
+					m = mesh.surface_get_material(i)
+				if m:
+					mats.append(m)
+		for m in mats:
+			var key := m.get_rid().get_id()
+			if _warm_seen.has(key):
+				continue
+			_warm_seen[key] = true
+			var w := MeshInstance3D.new()
+			w.mesh = mesh
+			w.material_override = m
+			w.cast_shadow = gi.cast_shadow
+			w.position = Vector3((n % 20 - 10) * 0.004, (n / 20 % 20 - 10) * 0.004, -0.6)
+			w.scale = Vector3.ONE * (0.003 / maxf(mesh.get_aabb().size.length(), 0.01))
+			holder.add_child(w)
+			n += 1
+	print("Shaders precalentados: ", n)
+	if n == 0:
+		holder.queue_free()
+		return
+	for i in 3:
+		await get_tree().process_frame
+	holder.queue_free()
+
 func start_mode(id: String) -> void:
 	_leave_comp()
 	if mode:
 		mode.stop()
 	mode = GameModes.create(id)
 	mode.setup(self)
+	_prewarm_shaders.call_deferred()      # materiales nuevos del modo (marcas, metas...)
 	if crowd:
 		crowd.visible = true
 	in_menu = false

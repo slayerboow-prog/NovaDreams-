@@ -687,6 +687,7 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 	if drive < -0.4:
 		open_mult *= 0.8                     # tirar en contra: cuerpo extendido, gira más despacio
 	spotting = false
+	var tw_t := _twist_time_left()
 	for ax in AXES:
 		var s: int = dir[ax]
 		if s == 0:
@@ -765,6 +766,10 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 				# tocar el suelo, sin quedarse "colgado" de pie bajando como en un ascensor
 				mag = minf(mag, maxf(rem / maxf(raw_left - 0.09, 0.05), 1.0))
 				floor_mag = 1.0
+			if ax in ["pitch", "roll"] and tw_t > 0.0:
+				# El tirabuzón aún no ha terminado: el mortal espera (sin pasarse del suelo)
+				mag = minf(mag, maxf(rem / tw_t, rem / maxf(raw_left - 0.1, 0.05)))
+				floor_mag = minf(floor_mag, 0.5)
 			var adv := minf(maxf(mag, floor_mag) * dt, rem)
 			total[ax] += s * adv
 			rate[ax] = s * mag
@@ -782,6 +787,12 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 				var left_ang: float = goal[ax] * period - prog
 				var need: float = left_ang / maxf(time_left - 0.12, 0.05)
 				want = minf(want, maxf(want * TWIST_MODE_FLIP, need))
+			if ax in ["pitch", "roll"] and tw_t > 0.0 and goal[ax] > 0:
+				# Mortal y tirabuzón terminan juntos: si el tirabuzón va por detrás, el mortal gira
+				# más despacio (nunca tanto como para no completarse antes de tocar el suelo)
+				var fl: float = goal[ax] * period - prog
+				if fl > 0.0:
+					want = minf(want, maxf(fl / tw_t, fl / maxf(time_left - 0.12, 0.05)))
 			var cur := move_toward(absf(rate[ax]), want, 65.0 * dt)
 			rate[ax] = s * cur
 			total[ax] += rate[ax] * dt
@@ -826,6 +837,27 @@ func shown_twist() -> float:
 		return total.twist
 	var fp := clampf(absf(float(total[fax])) / (TAU * maxf(float(goal[fax]), 1.0)), 0.0, 1.0)
 	return total.twist * smoothstep(0.02, 0.28, fp)
+
+## Tiempo que le falta al tirabuzón para terminar (0 si no hay tirabuzón pendiente). Sirve para
+## que el mortal no acabe antes: el tirabuzón se hace DENTRO del mortal, nunca ya de pie.
+func _twist_time_left() -> float:
+	if dir.twist == 0 or settled.twist or style in ["chutada", "side", "cork", "kick"]:
+		return 0.0
+	var tw := absf(float(total.twist))
+	var left := 0.0
+	if twist_manual:
+		if twist_stop_at != INF:
+			left = absf(twist_stop_at - float(total.twist))
+		elif twist_hold and not (layout_twist and not twist_mode):
+			return 99.0                                  # GIRO mantenido: el mortal ocupa todo el vuelo
+			# (zona GIRO del modo gestos: el mortal no se frena; solo espera al último medio giro)
+		else:
+			left = ceilf(tw / PI - 0.001) * PI - tw          # como poco, hasta el medio tirabuzón siguiente
+	else:
+		left = maxf(float(goal.twist) * twist_period - tw, 0.0) + TAU * twist_queue.size()
+	if left < 0.02:
+		return 0.0
+	return left / maxf(absf(float(rate.twist)), 3.0)
 
 ## Ángulo entre el "arriba" del cuerpo y la vertical.
 func upright_error() -> float:
