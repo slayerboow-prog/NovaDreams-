@@ -174,6 +174,7 @@ func _run_all() -> void:
 	await t_post_precision()
 	await t_progression()
 	await t_rpg()
+	await t_battle_pass()
 	await t_cinematic_camera()
 	await t_city_bar()
 	await t_stair_assist()
@@ -7644,6 +7645,43 @@ func t_progression() -> void:
 	check("Atleta: abierta desde la pausa, al cerrar sigue en pausa", game.paused and game.ui.pause_menu.visible, "")
 	game.set_paused(false)
 	SaveData.reset_progress_for_tests()
+
+func t_battle_pass() -> void:
+	var keep_shop: Dictionary = SaveData.shop.duplicate(true)
+	var keep_coins := SaveData.coins
+	var keep_gems := SaveData.gems
+	SaveData.shop = {}
+	check("pase: empieza en nivel 0", BattlePass.tier() == 0 and BattlePass.xp() == 0)
+	check("pase: no se cobra sin nivel", BattlePass.claim(1, false) != "")
+	game.rpg.add_xp(BattlePass.XP_PER_TIER, "test")
+	check("pase: la XP del atleta sube el pase", BattlePass.tier() == 1, str(BattlePass.xp()))
+	var c0 := SaveData.coins
+	check("pase: cobra nivel 1 gratis", BattlePass.claim(1, false) == "" and SaveData.coins - c0 == int(BattlePass.reward(1, false).n), str(SaveData.coins - c0))
+	check("pase: no se cobra dos veces", BattlePass.claim(1, false) != "")
+	check("pase: premium bloqueado (sin pago real)", BattlePass.claim(1, true) != "" and not BattlePass.premium())
+	BattlePass.add_xp(BattlePass.XP_PER_TIER * 99)
+	check("pase: tope en el nivel 30", BattlePass.tier() == BattlePass.TIERS and BattlePass.tier_frac() == 1.0)
+	check("pase: la skin exclusiva no se compra", Shop.buy("pase_lima") != "")
+	check("pase: nivel 10 da la skin exclusiva", BattlePass.claim(10, false) == "" and Shop.owned("pase_lima"))
+	Shop.equip("pase_lima")
+	check("pase: skin exclusiva equipable", Shop.equipped() == "pase_lima" and String(Shop.skin("pase_lima").name) == "LIMA ÁCIDA")
+	check("pase: recompensas pendientes", BattlePass.pending() == BattlePass.TIERS - 2, str(BattlePass.pending()))
+	# Pantalla de la tienda en la pestaña PASE: se dibuja y el toque cobra
+	var sp: KitShop = game.ui.shop_panel
+	sp.open()
+	sp.tab = 4
+	sp._layout()
+	await get_tree().process_frame
+	var g0 := SaveData.gems
+	sp.pass_page = 0
+	sp._layout()
+	sp._pass_input((sp.pass_cells[8][0] as Rect2).get_center())      # nivel 5 gratis: gemas
+	check("pase: tocar la casilla cobra", SaveData.gems - g0 == 5 and BattlePass.claimed(5, false), str(SaveData.gems - g0))
+	sp.close()
+	SaveData.shop = keep_shop
+	SaveData.coins = keep_coins
+	SaveData.gems = keep_gems
+	SaveData.save()
 
 func t_rpg() -> void:
 	var rpg: RpgSystem = game.rpg
