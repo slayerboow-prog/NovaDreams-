@@ -144,6 +144,9 @@ func _ready() -> void:
 	ui.menu_requested.connect(func():
 		set_paused(false)
 		show_menu())
+	ui.countdown.go.connect(func():
+		if not in_menu and not (mode and mode.is_comp()):
+			router.enabled = true)
 	ui.respawn_requested.connect(func():
 		set_paused(false)
 		player.respawn())
@@ -340,6 +343,8 @@ func _leave_comp() -> void:
 		ui.popup("Partida abandonada: derrota (%+d copas)" % int(r.get("delta", 0)), Color(1, 0.45, 0.35))
 
 func show_menu() -> void:
+	if ui.countdown:
+		ui.countdown.cancel()
 	_leave_comp()
 	if mode:
 		last_mode = mode.id if not mode.is_comp() else last_mode
@@ -354,6 +359,17 @@ func show_menu() -> void:
 	router.enabled = false
 	_place_player("freerun")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+## Cuenta atrás 3 · 2 · 1 · ¡YA! en la salida de un circuito: el atleta espera quieto y se suelta con el ¡YA!
+func start_countdown() -> void:
+	router.enabled = false
+	player.velocity = Vector3.ZERO
+	ui.countdown.start(_countdown_sfx)
+
+func _countdown_sfx(n: int) -> void:
+	var fb := get_node_or_null("Feedback")
+	if fb:
+		fb.play("chime", 0.8, 1.0 if n < 3 else 1.6)
 
 ## ¡NIVEL SUPERADO!: premio en monedas por terminar el circuito y estrellas conseguidas
 func _on_course_result(res: Dictionary) -> void:

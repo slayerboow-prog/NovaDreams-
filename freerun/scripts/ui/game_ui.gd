@@ -41,6 +41,7 @@ var pause_menu: Control
 var shop_panel: KitShop
 var achievements_panel: KitAchievements
 var result_panel: KitResult
+var countdown: StartCountdown
 var online_panel: KitOnline
 var play_time := 0.0                 # tiempo de juego desde que empezó la partida (para PARTIDA TERMINADA)
 var settings_panel: Control
@@ -466,6 +467,9 @@ func _build_main_menu() -> void:
 	achievements_panel.theme = theme_res
 	add_child(achievements_panel)
 	achievements_panel.setup(self)
+	countdown = StartCountdown.new()
+	countdown.name = "StartCountdown"
+	add_child(countdown)
 	result_panel = KitResult.new()
 	result_panel.theme = theme_res
 	add_child(result_panel)
@@ -547,7 +551,7 @@ func open_travel() -> void:
 	travel_panel.visible = true
 	move_child(travel_panel, get_child_count() - 1)
 
-const VERSION := "2026.12.17-f"          # se sube en cada publicación (se ve en el menú de pausa)
+const VERSION := "2026.12.17-g"          # se sube en cada publicación (se ve en el menú de pausa)
 var map_screen: MapScreen
 
 ## Mapa del mundo a pantalla completa (pausa el juego mientras está abierto).
