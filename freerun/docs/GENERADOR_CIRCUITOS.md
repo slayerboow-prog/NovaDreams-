@@ -62,7 +62,7 @@ CourseLane, que ya están calibradas con los 23 recorridos manuales.
 - La dificultad filtra las secciones y empuja hacia las de su nivel.
 - Penalizaciones de repetición: nunca la misma sección dos veces seguidas, misma familia ×0,3, par ya usado ×0,3 y uso global 1/(1+1,5·n).
 - Carrera entre secciones: el máximo entre la carrera que pide la técnica y la que hace falta para llegar a la velocidad de entrada (desde la velocidad de salida de la anterior), más una holgura según la densidad.
-- Rutas alternativas: junto a los vaults y kong, a veces hay una ruta alta de bloques a la derecha que vuelve al carril. Son decisiones del jugador.
+- Rutas alternativas: junto a un vault, barandilla o kong, a veces (≈ 1 de cada 4 circuitos) hay una ruta alta a la derecha: bloque de 1 m al que se sube, precisión de 1,8 m al segundo bloque y vuelta al carril. Va al lado del obstáculo, con la carrera previa alargada a 8,5 m para poder desviarse, nunca tras una caída (azotea, mortal, trucos) ni antes de una pared o barra, y nunca dos seguidas. Su guion para el bot queda en `def.alt_routes`.
 - Tramos marcados en el suelo cada dos secciones.
 
 ## Métricas de flujo (por circuito)
@@ -105,4 +105,4 @@ para los demás hay que subir de nivel y repartir puntos:
 ## Limitaciones conocidas
 
 - Las métricas de flujo son un modelo (aceleración y duración de cada técnica), no una medida del juego. El bot sí recorre de verdad una muestra.
-- El bot sigue la ruta principal. Las rutas alternativas se validan con las físicas, pero el bot no las recorre.
+- El bot recorre la ruta principal y, en las pruebas, también rutas altas (`CourseBot.with_alt_route`). Solo prueba la primera ruta alta de cada circuito.

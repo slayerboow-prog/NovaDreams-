@@ -15,6 +15,24 @@ var log_lines: Array = []
 func _init(runner: Node) -> void:
 	t = runner
 
+## Guion que toma una ruta alternativa del generador (def.alt_routes[k]): quita los pasos de la
+## sección principal que la ruta rodea y mete los de la ruta en su sitio (sin reordenar el resto:
+## el guion no siempre va ordenado por z).
+static func with_alt_route(bot: Array, ar: Dictionary) -> Array:
+	var out: Array = []
+	var put := false
+	for q in bot:
+		var z := float(q[0])
+		if z <= float(ar.from) and not put:
+			out.append_array(ar.bot)
+			put = true
+		if z <= float(ar.from) and z > float(ar.to):
+			continue
+		out.append(q)
+	if not put:
+		out.append_array(ar.bot)
+	return out
+
 func run_course(id: String, max_frames := 2400) -> Dictionary:
 	var c: Dictionary = Courses.by_id(id)
 	var info: Dictionary = {}
