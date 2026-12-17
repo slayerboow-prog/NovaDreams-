@@ -71,6 +71,26 @@ Duración, tiempo activo y muerto, porcentaje activo, número de interacciones, 
 entre interacciones, huecos de más de 2 s, cadenas (interacciones a menos de 1,5 s) y decisiones.
 Si el hueco máximo pasa de 3 s, o falla alguna comprobación, se repite con otra subsemilla.
 
+## Dificultad, nivel y estadísticas del atleta
+
+Las dificultades de los circuitos generados se desbloquean con el nivel del atleta y sus
+estadísticas (`Progression.COURSE_REQ`). El atleta inicial termina tranquilo un circuito Fácil;
+para los demás hay que subir de nivel y repartir puntos:
+
+| Dificultad | Secciones | Nivel | Resistencia | Fuerza | Equilibrio | Aterrizaje | Giro volteta | Giro tirabuzón | Salud | Puntos |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Fácil   | 6  | 1  | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0  |
+| Normal  | 8  | 4  | 2 | 1 | 1 | 1 | – | – | – | 5 (nivel 4 da 6)   |
+| Difícil | 10 | 8  | 4 | 2 | 2 | 2 | 2 | – | 1 | 13 (nivel 8 da 14) |
+| Experto | 12 | 14 | 6 | 3 | 3 | 3 | 4 | 3 | 2 | 26 (nivel 14 da 26) |
+
+- En el menú las dificultades sin cumplir salen con candado y al tocarlas se ve lo que falta.
+- Dentro de un circuito (cronómetro en marcha) la resistencia se gasta a la mitad
+  (`RpgSystem.COURSE_DRAIN_MULT`), solo con el modo supervivencia activo.
+- El generador simula la resistencia del recorrido con la del atleta mínimo de esa dificultad
+  (`Progression.course_stamina`) y exige terminar con al menos un 10 % (`stamina.finish`); si no,
+  reintenta con un plan más corto.
+
 ## Pruebas (`t_procgen`)
 
 - 600 circuitos (6 entornos × 4 dificultades × 25 semillas) pasan el validador. Hueco medio 0,92 s y máximo 2,22 s.

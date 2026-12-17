@@ -29,7 +29,7 @@ const GAP_MAX := 3.0                     # por encima solo de forma excepcional 
 ##   len_t     segundos que dura la sección de principio a fin
 ##   envs      entornos donde encaja ([] = todos)
 ##   not_next  familias que no pueden ir justo después (tras el salto de pared se cae rodando y
-##             fuera del carril: un mortal desde plataforma ahí salía mal con el personaje real)
+##             fuera del carril: el personaje real fallaba ahí mortales y vaults en carrera)
 ##   recover   carrera mínima DESPUÉS de la sección para recuperar el carril (salto de pared: se
 ##             cae a un lado y rodando)
 const MODULES := {
@@ -44,7 +44,7 @@ const MODULES := {
 	"climb":     {"group": "climb", "diff": 0, "need": 0.0, "approach": 7.0, "exit": 4.5, "acts": [[0.0, 2.0], [2.8, 0.7]], "len_t": 3.5, "envs": ["urbano", "industrial", "costa", "gym", "mixto"]},
 	"kongup":    {"group": "kongup", "diff": 1, "need": 4.0, "approach": 7.0, "exit": 4.5, "acts": [[0.0, 0.9], [1.4, 0.6]], "len_t": 2.0, "envs": ["urbano", "industrial", "gym", "costa", "mixto"]},
 	"bar":       {"group": "bar", "diff": 1, "need": 0.0, "approach": 6.0, "exit": 3.5, "acts": [[0.0, 3.0]], "len_t": 3.0, "envs": ["urbano", "industrial", "gym", "mixto"]},
-	"wallrun":   {"group": "wallrun", "diff": 1, "need": 4.0, "approach": 6.0, "exit": 4.0, "recover": 10.0, "not_next": ["flip", "chain"], "acts": [[0.0, 0.5], [0.9, 1.5]], "len_t": 2.6, "envs": ["urbano", "industrial", "playa", "mixto"]},
+	"wallrun":   {"group": "wallrun", "diff": 1, "need": 4.0, "approach": 6.0, "exit": 4.0, "recover": 10.0, "not_next": ["flip", "chain", "vault", "rail", "kong"], "acts": [[0.0, 0.5], [0.9, 1.5]], "len_t": 2.6, "envs": ["urbano", "industrial", "playa", "mixto"]},
 	"rooftop":   {"group": "rooftop", "diff": 1, "need": 0.0, "approach": 3.0, "exit": 5.0, "acts": [[0.0, 1.0], [2.2, 0.7], [3.8, 0.7]], "len_t": 4.6, "envs": ["urbano", "industrial", "mixto"]},
 	"f_front":   {"group": "flip", "diff": 0, "need": 0.0, "approach": 3.0, "exit": 3.0, "acts": [[0.0, 0.8], [1.6, 1.1]], "len_t": 3.0, "envs": []},
 	"f_back":    {"group": "flip", "diff": 0, "need": 0.0, "approach": 3.0, "exit": 3.0, "acts": [[0.0, 0.8], [1.6, 1.1]], "len_t": 3.0, "envs": []},
@@ -74,7 +74,8 @@ var env_id := "urbano"
 var env: Dictionary
 var diff := 1
 var _used := {}                  # uso de cada módulo (penalización de repetición global)
-var _pairs := {}                 # pares consecutivos ya usados (penalización de n-gramas)
+var _pairs := {}
+var _attempt := 0                 # pares consecutivos ya usados (penalización de n-gramas)
 
 static func generate(seed_v: int, o := {}) -> Dictionary:
 	var g := ProceduralCourseGenerator.new()
@@ -86,7 +87,8 @@ func _generate(seed_v: int, o: Dictionary) -> Dictionary:
 	diff = clampi(int(o.get("diff", 1)), 0, 3)
 	var last := {}
 	# Varios intentos deterministas (subsemillas) hasta que pase el validador y las métricas
-	for attempt in 6:
+	for attempt in 8:
+		_attempt = attempt
 		rng.seed = hash([seed_v, env_id, diff, int(o.get("modules", 8)), float(o.get("density", 0.6)), attempt])
 		_used = {}
 		_pairs = {}
@@ -94,6 +96,13 @@ func _generate(seed_v: int, o: Dictionary) -> Dictionary:
 		var built := _build(seed_v, plan)
 		var checks: Array = built.checks
 		var metrics := _metrics(built.timeline, built.def)
+		# Resistencia: el atleta mínimo de la dificultad (Progression.COURSE_REQ) lo termina sin agotarse
+		var stv := Progression.course_stamina(diff)
+		var st_min := _stamina_min(built.timeline, stv.x, stv.y)
+		metrics.stamina_need = snappedf(stv.x - st_min, 0.1)
+		metrics.stamina_max = stv.x
+		checks.append(ParkourPhysics.r(st_min >= stv.x * 0.1, "stamina.finish", stv.x - st_min, stv.x * 0.9,
+			"resistencia para acabar sin agotarse (atleta mínimo de %s)" % DIFF_NAMES[diff]))
 		var bad := ParkourPhysics.failed(checks)
 		var ok := bad.is_empty() and float(metrics.max_gap) <= GAP_MAX
 		last = {"ok": ok, "def": built.def, "report": {"seed": seed_v, "attempt": attempt, "env": env_id, "diff": diff,
@@ -108,7 +117,8 @@ func _generate(seed_v: int, o: Dictionary) -> Dictionary:
 ## Planifica la secuencia de secciones: pesos del entorno × dificultad × penalización de
 ## repetición; y la carrera entre secciones según la velocidad que pide la siguiente.
 func _plan() -> Array:
-	var n := clampi(int(opts.get("modules", 8)), 3, 20)
+	# Si un intento no cabe en la resistencia de la dificultad, los siguientes son algo más cortos
+	var n := clampi(int(opts.get("modules", 8)) - maxi(0, _attempt - 2), 3, 20)
 	var density := clampf(float(opts.get("density", 0.6)), 0.0, 1.0)
 	var env_d: Dictionary = ObstacleLibrary.env_of(env_id if env_id != "mixto" else "urbano")
 	var weights: Dictionary = env_d.weights
@@ -388,6 +398,26 @@ func _module(L: CourseLane, id: String, v_in: float) -> Array:
 			L.wall_trick("Pared de palm" if palm else "Pared de wall flip", "palm" if palm else "wall_flip", "Palm Flip" if palm else "Wall Flip",
 				3.0, 1.0, _mat("wall"), "Rodear", 1.0 if rng.randf() < 0.5 else -1.0)
 	return out
+
+# ------------------------------------------------------------------ resistencia
+
+## Simula la barra de resistencia del atleta por el circuito con las reglas de RpgSystem: el
+## sprint en el suelo gasta (a la mitad en circuitos), las secciones (vuelo, vaults, colgarse)
+## no gastan y, pasados STAMINA_DELAY s sin gastar, se recupera. Devuelve el mínimo alcanzado.
+func _stamina_min(tl: Array, mx: float, regen: float) -> float:
+	var drain := RpgSystem.SPRINT_DRAIN * RpgSystem.COURSE_DRAIN_MULT
+	var st := mx
+	var lo := mx
+	var v := 0.0
+	for s in tl:
+		var m: Dictionary = MODULES[s.id]
+		st -= drain * ParkourPhysics.run_time(v, float(s.run))      # (conservador: todo a sprint)
+		lo = minf(lo, st)
+		var lt := float(m.len_t) if s.id != "tricks" else 1.2 * clampi(1 + diff, 1, 3) + 0.6
+		st = minf(mx, st + regen * maxf(lt - RpgSystem.STAMINA_DELAY, 0.0))
+		v = float(m.exit)
+	st -= drain * ParkourPhysics.run_time(v, 6.0)
+	return minf(lo, st)
 
 # ------------------------------------------------------------------ métricas de flujo
 
