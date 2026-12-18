@@ -14,7 +14,7 @@ extends RefCounted
 ## Misma semilla + mismas opciones = mismo circuito.
 
 const DIFF_NAMES := ["Fácil", "Normal", "Difícil", "Experto"]
-const ENVS := ["urbano", "industrial", "gym", "playa", "costa", "mixto"]
+const ENVS := ["urbano", "industrial", "gym", "playa", "costa", "mixto", "arena"]
 const GAP_IDEAL := Vector2(0.5, 1.5)     # segundos entre interacciones (ideal)
 const GAP_USUAL := 2.0                   # habitual como mucho
 const GAP_MAX := 3.0                     # por encima solo de forma excepcional (y se repara)
@@ -34,29 +34,29 @@ const GAP_MAX := 3.0                     # por encima solo de forma excepcional 
 ##             cae a un lado y rodando)
 const MODULES := {
 	"step":      {"group": "vault", "diff": 0, "need": 2.2, "approach": 4.0, "exit": 6.0, "acts": [[0.0, 0.5]], "len_t": 0.5, "envs": []},
-	"speed":     {"group": "vault", "diff": 0, "need": 3.0, "approach": 5.0, "exit": 6.0, "acts": [[0.0, 0.6]], "len_t": 0.6, "envs": ["urbano", "industrial", "gym", "playa", "mixto"]},
-	"lazy":      {"group": "rail", "diff": 0, "need": 3.0, "approach": 5.0, "exit": 6.0, "acts": [[0.0, 0.6]], "len_t": 0.6, "envs": ["urbano", "playa", "costa", "mixto"]},
-	"thief":     {"group": "rail", "diff": 0, "need": 3.0, "approach": 5.0, "exit": 6.0, "acts": [[0.0, 0.6]], "len_t": 0.6, "envs": ["urbano", "industrial", "mixto"]},
-	"kong":      {"group": "kong", "diff": 0, "need": 4.0, "approach": 5.0, "exit": 6.0, "acts": [[0.0, 0.7]], "len_t": 0.7, "envs": ["urbano", "industrial", "gym", "playa", "mixto"]},
-	"kash":      {"group": "kong", "diff": 1, "need": 5.0, "approach": 6.0, "exit": 6.0, "acts": [[0.0, 0.8]], "len_t": 0.8, "envs": ["urbano", "industrial", "gym", "mixto"]},
-	"dkong":     {"group": "kong", "diff": 1, "need": 6.0, "approach": 7.0, "exit": 6.0, "acts": [[0.0, 0.9]], "len_t": 0.9, "envs": ["urbano", "industrial", "gym", "mixto"]},
+	"speed":     {"group": "vault", "diff": 0, "need": 3.0, "approach": 5.0, "exit": 6.0, "acts": [[0.0, 0.6]], "len_t": 0.6, "envs": ["urbano", "industrial", "gym", "playa", "mixto", "arena"]},
+	"lazy":      {"group": "rail", "diff": 0, "need": 3.0, "approach": 5.0, "exit": 6.0, "acts": [[0.0, 0.6]], "len_t": 0.6, "envs": ["urbano", "playa", "costa", "mixto", "arena"]},
+	"thief":     {"group": "rail", "diff": 0, "need": 3.0, "approach": 5.0, "exit": 6.0, "acts": [[0.0, 0.6]], "len_t": 0.6, "envs": ["urbano", "industrial", "mixto", "arena"]},
+	"kong":      {"group": "kong", "diff": 0, "need": 4.0, "approach": 5.0, "exit": 6.0, "acts": [[0.0, 0.7]], "len_t": 0.7, "envs": ["urbano", "industrial", "gym", "playa", "mixto", "arena"]},
+	"kash":      {"group": "kong", "diff": 1, "need": 5.0, "approach": 6.0, "exit": 6.0, "acts": [[0.0, 0.8]], "len_t": 0.8, "envs": ["urbano", "industrial", "gym", "mixto", "arena"]},
+	"dkong":     {"group": "kong", "diff": 1, "need": 6.0, "approach": 7.0, "exit": 6.0, "acts": [[0.0, 0.9]], "len_t": 0.9, "envs": ["urbano", "industrial", "gym", "mixto", "arena"]},
 	"prec":      {"group": "precision", "diff": 0, "need": 2.5, "approach": 4.0, "exit": 4.5, "acts": [[0.0, 0.5], [1.6, 2.4], [4.6, 0.6]], "len_t": 5.2, "envs": []},
-	"climb":     {"group": "climb", "diff": 0, "need": 0.0, "approach": 7.0, "exit": 4.5, "acts": [[0.0, 2.0], [2.8, 0.7]], "len_t": 3.5, "envs": ["urbano", "industrial", "costa", "gym", "mixto"]},
-	"kongup":    {"group": "kongup", "diff": 1, "need": 4.0, "approach": 7.0, "exit": 4.5, "acts": [[0.0, 0.9], [1.4, 0.6]], "len_t": 2.0, "envs": ["urbano", "industrial", "gym", "costa", "mixto"]},
-	"bar":       {"group": "bar", "diff": 1, "need": 0.0, "approach": 6.0, "exit": 3.5, "acts": [[0.0, 3.0]], "len_t": 3.0, "envs": ["urbano", "industrial", "gym", "mixto"]},
-	"wallrun":   {"group": "wallrun", "diff": 1, "need": 4.0, "approach": 6.0, "exit": 4.0, "recover": 10.0, "not_next": ["flip", "chain", "vault", "rail", "kong"], "acts": [[0.0, 0.5], [0.9, 1.5]], "len_t": 2.6, "envs": ["urbano", "industrial", "playa", "mixto"]},
-	"rooftop":   {"group": "rooftop", "diff": 1, "need": 0.0, "approach": 3.0, "exit": 5.0, "acts": [[0.0, 1.0], [2.2, 0.7], [3.8, 0.7]], "len_t": 4.6, "envs": ["urbano", "industrial", "mixto"]},
+	"climb":     {"group": "climb", "diff": 0, "need": 0.0, "approach": 7.0, "exit": 4.5, "acts": [[0.0, 2.0], [2.8, 0.7]], "len_t": 3.5, "envs": ["urbano", "industrial", "costa", "gym", "mixto", "arena"]},
+	"kongup":    {"group": "kongup", "diff": 1, "need": 4.0, "approach": 7.0, "exit": 4.5, "acts": [[0.0, 0.9], [1.4, 0.6]], "len_t": 2.0, "envs": ["urbano", "industrial", "gym", "costa", "mixto", "arena"]},
+	"bar":       {"group": "bar", "diff": 1, "need": 0.0, "approach": 6.0, "exit": 3.5, "acts": [[0.0, 3.0]], "len_t": 3.0, "envs": ["urbano", "industrial", "gym", "mixto", "arena"]},
+	"wallrun":   {"group": "wallrun", "diff": 1, "need": 4.0, "approach": 6.0, "exit": 4.0, "recover": 10.0, "not_next": ["flip", "chain", "vault", "rail", "kong"], "acts": [[0.0, 0.5], [0.9, 1.5]], "len_t": 2.6, "envs": ["urbano", "industrial", "playa", "mixto", "arena"]},
+	"rooftop":   {"group": "rooftop", "diff": 1, "need": 0.0, "approach": 3.0, "exit": 5.0, "acts": [[0.0, 1.0], [2.2, 0.7], [3.8, 0.7]], "len_t": 4.6, "envs": ["urbano", "industrial", "mixto", "arena"]},
 	"f_front":   {"group": "flip", "diff": 0, "need": 0.0, "approach": 3.0, "exit": 3.0, "acts": [[0.0, 0.8], [1.6, 1.1]], "len_t": 3.0, "envs": []},
 	"f_back":    {"group": "flip", "diff": 0, "need": 0.0, "approach": 3.0, "exit": 3.0, "acts": [[0.0, 0.8], [1.6, 1.1]], "len_t": 3.0, "envs": []},
 	"f_side":    {"group": "flip", "diff": 0, "need": 0.0, "approach": 3.0, "exit": 3.0, "acts": [[0.0, 0.5], [0.8, 1.1]], "len_t": 2.2, "envs": []},
-	"f_full":    {"group": "flip", "diff": 2, "need": 0.0, "approach": 3.0, "exit": 3.0, "acts": [[0.0, 1.4], [2.2, 1.3]], "len_t": 4.0, "envs": ["urbano", "industrial", "gym", "playa", "mixto"]},
-	"f_ffull":   {"group": "flip", "diff": 2, "need": 0.0, "approach": 3.0, "exit": 3.0, "acts": [[0.0, 1.4], [2.2, 1.3]], "len_t": 4.0, "envs": ["urbano", "industrial", "gym", "mixto"]},
-	"f_double":  {"group": "flip", "diff": 3, "need": 0.0, "approach": 3.0, "exit": 3.0, "acts": [[0.0, 1.8], [2.4, 1.5]], "len_t": 4.4, "envs": ["urbano", "industrial", "gym", "mixto"]},
-	"tricks":    {"group": "tricks", "diff": 0, "need": 0.0, "approach": 2.0, "exit": 3.0, "acts": [], "len_t": 0.0, "envs": ["gym", "playa", "mixto"]},
-	"wall_trick": {"group": "wall_trick", "diff": 1, "need": 0.0, "approach": 4.0, "exit": 3.0, "acts": [[0.6, 1.2], [3.4, 0.0]], "len_t": 3.6, "envs": ["gym", "urbano", "industrial", "mixto"]},
+	"f_full":    {"group": "flip", "diff": 2, "need": 0.0, "approach": 3.0, "exit": 3.0, "acts": [[0.0, 1.4], [2.2, 1.3]], "len_t": 4.0, "envs": ["urbano", "industrial", "gym", "playa", "mixto", "arena"]},
+	"f_ffull":   {"group": "flip", "diff": 2, "need": 0.0, "approach": 3.0, "exit": 3.0, "acts": [[0.0, 1.4], [2.2, 1.3]], "len_t": 4.0, "envs": ["urbano", "industrial", "gym", "mixto", "arena"]},
+	"f_double":  {"group": "flip", "diff": 3, "need": 0.0, "approach": 3.0, "exit": 3.0, "acts": [[0.0, 1.8], [2.4, 1.5]], "len_t": 4.4, "envs": ["urbano", "industrial", "gym", "mixto", "arena"]},
+	"tricks":    {"group": "tricks", "diff": 0, "need": 0.0, "approach": 2.0, "exit": 3.0, "acts": [], "len_t": 0.0, "envs": ["gym", "playa", "mixto", "arena"]},
+	"wall_trick": {"group": "wall_trick", "diff": 1, "need": 0.0, "approach": 4.0, "exit": 3.0, "acts": [[0.6, 1.2], [3.4, 0.0]], "len_t": 3.6, "envs": ["gym", "urbano", "industrial", "mixto", "arena"]},
 	# Combinación de suelo (tricking) en colchonetas: rondada → (flic-flac) → mortal atrás. Se acaba
 	# mirando hacia atrás: carrera de recuperación para darse la vuelta y seguir.
-	"chain":     {"group": "chain", "diff": 0, "need": 0.0, "approach": 3.0, "exit": 2.0, "recover": 5.0, "acts": [[0.0, 0.7], [0.7, 0.7], [1.4, 1.1]], "len_t": 2.8, "envs": ["gym", "playa", "mixto"]},
+	"chain":     {"group": "chain", "diff": 0, "need": 0.0, "approach": 3.0, "exit": 2.0, "recover": 5.0, "acts": [[0.0, 0.7], [0.7, 0.7], [1.4, 1.1]], "len_t": 2.8, "envs": ["gym", "playa", "mixto", "arena"]},
 	# Final al mar (playa y costa): escalera al muelle, carrera por el muelle y salto o mortal al
 	# agua desde la punta. Siempre es la última sección.
 	"sea":       {"group": "sea", "diff": 0, "need": 0.0, "approach": 3.0, "exit": 0.0, "acts": [[0.0, 0.8], [2.6, 1.3]], "len_t": 4.0, "envs": ["playa", "costa"]},
@@ -206,12 +206,12 @@ func _land_mat() -> String:
 
 func _build(seed_v: int, plan: Array) -> Dictionary:
 	var e: Dictionary = ObstacleLibrary.env_of(env_id if env_id != "mixto" else "urbano")
-	var kind: String = {"urbano": "urbano", "industrial": "urbano", "costa": "vertical", "gym": "mixto", "playa": "mixto", "mixto": "mixto"}[env_id]
+	var kind: String = {"urbano": "urbano", "industrial": "urbano", "costa": "vertical", "gym": "mixto", "playa": "mixto", "mixto": "mixto", "arena": "mixto"}[env_id]
 	var name := "%s · %s #%d" % [ObstacleLibrary.env_of(env_id).name if env_id != "mixto" else "Mixto", DIFF_NAMES[diff], seed_v % 10000]
 	var L := CourseLane.new({"id": "pg_%d" % seed_v, "name": name, "kind": kind, "diff": mini(diff, 2), "level": diff,
 		"env": e.name if env_id != "mixto" else "Mixto", "anchor": Vector3.ZERO, "yaw": 0.0, "width": 10.0,
 		"floor": ObstacleLibrary.mat(e, "floor", rng), "desc": "Circuito generado (semilla %d)." % seed_v, "edge": e.edge,
-		"generated": true})
+		"generated": true, "arena": env_id == "arena"})
 	var checks: Array = []
 	var timeline: Array = []            # [z de inicio de la sección, id, velocidad de entrada, carrera]
 	var branches := 0
@@ -262,7 +262,7 @@ func _build(seed_v: int, plan: Array) -> Dictionary:
 func _module(L: CourseLane, id: String, v_in: float) -> Array:
 	var P := ParkourPhysics
 	var out: Array = []
-	var soft := env_id in ["gym", "mixto"]
+	var soft := env_id in ["gym", "mixto", "arena"]
 	match id:
 		"step":
 			L.wall("Murete", 0.46, _mat("wall"), "Saltarlo directo o rodearlo", "Step Vault", 3.0, "Step Vault", 1.0)

@@ -168,7 +168,7 @@ func _gen_cb(d: int) -> Callable:
 			ui.popup("Para %s necesitas: %s" % [String(GEN_DIFFS[d][0]), ", ".join(miss)], KitUI.YEL)
 			return
 		var seed_v := int(Time.get_unix_time_from_system()) % 1000000
-		var env := String(ProceduralCourseGenerator.ENVS[seed_v % ProceduralCourseGenerator.ENVS.size()])
+		var env := "arena"            # modo de pruebas: siempre en la arena costera (el recorrido sí cambia)
 		ui.mode_selected.emit("freerun")
 		var g := ProcCourseHost.spawn(ui.game, seed_v, {"env": env, "diff": d, "modules": GEN_MODULES[d]})
 		ui.game.travel_to_point(g.info.start, g.info.dir)
