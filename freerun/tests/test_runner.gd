@@ -227,6 +227,7 @@ func _run_all() -> void:
 	await t_modes()
 	await t_courses()
 	await t_procgen()
+	t_level_designer()
 
 func t_locomotion() -> void:
 	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
@@ -7198,6 +7199,61 @@ func t_courses() -> void:
 ## GENERADOR PROCEDURAL DE CIRCUITOS: 600 circuitos (6 entornos × 4 dificultades × 25 semillas)
 ## pasan el validador físico y las métricas de flujo; misma semilla = mismo circuito; firmas
 ## distintas; y el personaje real (bot) completa una muestra de entornos y dificultades.
+## Diseñador de niveles: cada sección justificada, perfiles por modo distintos, el crítico
+## rediseña planes flojos y los elementos opcionales pasan la física y no invaden el carril.
+func t_level_designer() -> void:
+	var no_why := 0
+	var bad_spot := 0
+	var rejected := 0
+	var spots := 0
+	var low := 0
+	var n := 0
+	var fam := {}
+	for mode in ["carrera", "freestyle", "historia", "duelo", "agua"]:
+		fam[mode] = {"flip": 0, "kong": 0, "total": 0}
+		for s in 30:
+			var g := ProceduralCourseGenerator.generate(4100 + s, {"env": "mixto", "diff": 2, "modules": 8, "mode": mode})
+			n += 1
+			var dz: Dictionary = g.report.design
+			if dz.mode != mode:
+				no_why += 1
+			if dz.rationale.size() != g.report.plan.size():
+				no_why += 1
+			for r in dz.rationale:
+				if String(r.funcion) == "" or (r.por_que as Array).is_empty():
+					no_why += 1
+			rejected += (dz.rejected as Array).size()
+			if float(dz.score) < 0.8:
+				low += 1
+			for sp in g.def.spots:
+				spots += 1
+			for pc in g.def.pieces:
+				if String(pc.get("id", "")).ends_with("opcional") or String(pc.get("id", "")) == "Bloque de truco":
+					var bx: Vector3 = pc.base
+					var sz: Vector3 = pc.size
+					if bx.x + sz.x * 0.5 > -2.2:
+						bad_spot += 1
+			for id in g.report.plan:
+				var gr := String(ProceduralCourseGenerator.MODULES[id].group)
+				fam[mode].total += 1
+				if gr in ["flip", "tricks", "wall_trick", "chain"]:
+					fam[mode].flip += 1
+				if gr in ["kong", "kongup", "precision", "vault"]:
+					fam[mode].kong += 1
+	check("Diseñador: %d circuitos con función, movimiento y motivo en cada sección" % n, no_why == 0, str(no_why))
+	check("Diseñador: puntuación del crítico ≥ 0,8 en todos (%d por debajo)" % low, low == 0, "")
+	check("Diseñador: el crítico rechaza y rediseña planes (%d rediseños)" % rejected, rejected > 0, "")
+	check("Diseñador: elementos opcionales fuera del carril (%d colocados)" % spots, bad_spot == 0, str(bad_spot))
+	var fr_flip: float = float(fam.freestyle.flip) / fam.freestyle.total
+	var ca_flip: float = float(fam.carrera.flip) / fam.carrera.total
+	var ca_flow: float = float(fam.carrera.kong) / fam.carrera.total
+	var fr_flow: float = float(fam.freestyle.kong) / fam.freestyle.total
+	check("Diseñador: freestyle tiene más acrobacia (%.0f%%) que carrera (%.0f%%), y carrera más flujo (%.0f%% vs %.0f%%)" % [fr_flip * 100, ca_flip * 100, ca_flow * 100, fr_flow * 100],
+		fr_flip > ca_flip and ca_flow > fr_flow, "")
+	var a := ProceduralCourseGenerator.generate(4321, {"env": "mixto", "diff": 2, "mode": "carrera"})
+	check("Diseñador: carrera no pone elementos opcionales (no frenan)", a.def.spots.is_empty(), str(a.def.spots))
+
+
 func t_procgen() -> void:
 	var fails := []
 	var sigs := {}
@@ -7284,7 +7340,18 @@ func t_procgen() -> void:
 			"meta=%s guion=%d/%d z=%.1f faltan=%s mov=%s" % [r.finished, r.steps_done, r.steps, r.reached_z, r.missing, r.moves])
 	# Rutas altas (alternativas): el personaje real se desvía, sube al bloque, salta de precisión al
 	# segundo, vuelve al carril y termina el circuito.
-	for sd in [13, 22, 31, 42]:
+	# Las 4 primeras semillas (de 10 en adelante) que el diseñador decide con ruta alta; además la
+	# ruta alta tiene que salir en una parte razonable de los circuitos.
+	var alt_seeds: Array = []
+	var alt_n := 0
+	for sd in range(10, 90):
+		var o := {"env": ["urbano", "industrial", "gym"][sd % 3], "diff": 1 + sd % 3, "modules": 7}
+		if int(ProceduralCourseGenerator.generate(sd, o).def.get("branches", 0)) > 0:
+			alt_n += 1
+			if alt_seeds.size() < 4:
+				alt_seeds.append(sd)
+	check("Generador: rutas altas en %d de 80 circuitos" % alt_n, alt_n >= 16, "")
+	for sd in alt_seeds:
 		var opts := {"env": ["urbano", "industrial", "gym"][sd % 3], "diff": 1 + sd % 3, "modules": 7}
 		var g := ProcCourseHost.spawn(game, sd, opts)
 		var c: Dictionary = Courses.by_id(g.def.id)
