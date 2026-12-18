@@ -16,7 +16,7 @@ extends RefCounted
 
 const LANE_CLEAR := 5.6        # nada de la arena dentro de este medio ancho (el carril mide 10 m)
 const LEFT := -24.0            # borde izquierdo de la cubierta (hacia la isla)
-const RIGHT := 16.0            # borde derecho (mar abierto)
+const RIGHT := 22.0            # borde derecho (mar abierto)
 const DECK_Y := -0.02          # cara de arriba de la cubierta (el pavimento del carril queda 4 cm más alto)
 
 static var _c: Dictionary
@@ -59,8 +59,8 @@ static func build(kit: WorldKit, far: WorldKit, c: Dictionary) -> void:
 	var zb := -(L + 20.0)
 	_deck(rng, L, zf, zb)
 	_lane_edges(L)
-	_left_side(rng, L)
-	_right_side(rng, L)
+	_compound(rng, L)
+	_sea_rail(L)
 	_tower(L)
 	_entrance(zf)
 	_kit = far
@@ -135,136 +135,249 @@ static func _railing_x(z: float, x0: float, x1: float, y0: float, h: float) -> v
 	_bx(x0, x1, y0 + h - 0.06, y0 + h, z - 0.05, z + 0.05, "graphite", false)
 	_bx(x0, x1, y0 + h * 0.5 - 0.025, y0 + h * 0.5 + 0.025, z - 0.025, z + 0.025, "graphite", false)
 
-# ------------------------------------------------------------------ lado izquierdo (hacia la isla)
+# ------------------------------------------------------------------ complejo a ambos lados
 
-static func _left_side(rng: RandomNumberGenerator, L: float) -> void:
-	# Terraza elevada de hormigón (1,2 m) con escaleras, palmeras y bancos
-	var tz0 := 2.0
-	var tz1 := -L * 0.42
-	_terrace(-24.0, -15.0, tz0, tz1, 1.2)
-	var tz2 := tz1 - 8.0
-	var tz3 := -L + 2.0
-	if tz2 - tz3 > 8.0:
-		_terrace(-24.0, -17.0, tz2, tz3, 2.0)
-	# Muro principal con el logotipo FREERUN, entre las dos terrazas, de cara a la pista
-	var lz := (tz1 + tz2) * 0.5
-	_bx(-23.6, -22.6, DECK_Y, 4.6, lz - 8.0, lz + 8.0, "arena_conc")
-	_bx(-23.65, -22.55, 4.6, 4.75, lz - 8.05, lz + 8.05, "arena_conc_d", false)
-	_bx(-22.6, -22.56, 0.9, 1.0, lz - 7.6, lz + 7.6, "sport_yellow", false)
-	_bx(-22.6, -22.56, 3.95, 4.02, lz - 7.6, lz + 7.6, "sport_yellow", false)
-	_label("FREERUN", Vector3(-22.54, 2.85, lz), 90.0, 0.012, Color(1.0, 0.8, 0.1), Color(0.05, 0.05, 0.06), _kit.root, 220)
-	_label("PARKOUR · FREERUNNING · TRICKING", Vector3(-22.54, 1.3, lz), 90.0, 0.004, Color(0.95, 0.95, 0.95), Color(0.05, 0.05, 0.06), _kit.root, 120)
-	# Bancos y farolas por la zona baja; jardineras con palmeras junto al muro
-	var z := -2.0
-	while z > -L:
-		_bench(-11.5, z)
-		_lamp(-9.2, z - 3.0, 1.0)
-		z -= 14.0
-	z = lz + 10.0
-	for i in 2:
-		var pz := z if i == 0 else lz - 10.0
-		_bx(-22.0, -19.6, DECK_Y, 0.6, pz - 1.2, pz + 1.2, "arena_conc")
-		_bx(-21.9, -19.7, 0.6, 0.62, pz - 1.1, pz + 1.1, "grass", false)
-		_palm(-20.8, pz, 6.5 + rng.randf() * 1.5, 0.6)
-
-static func _terrace(x0: float, x1: float, z0: float, z1: float, h: float) -> void:
-	_bx(x0, x1, DECK_Y, h, z1, z0, "arena_conc")
-	_bx(x0 - 0.04, x1 + 0.04, h, h + 0.06, z1 - 0.04, z0 + 0.04, "arena_conc_d", false)
-	_bx(x1 - 0.02, x1 + 0.01, h - 0.22, h - 0.14, z1, z0, "sport_yellow", false)
-	# Escalera de subida desde la pista (lado de la pista, a mitad de la terraza)
-	var sz := (z0 + z1) * 0.5
-	var run := h / 0.18 * 0.3
-	_kit.stairs(_w(x1 + run, DECK_Y, sz), Courses.basis_of(_c) * Vector3.LEFT, run, h, 2.4, "arena_conc_d")
-	_railing_x(z0 - 0.15, x0 + 0.3, x1 - 0.3, h, 1.0)
-	_railing_x(z1 + 0.15, x0 + 0.3, x1 - 0.3, h, 1.0)
-	# Palmeras y bancos arriba
-	var z := z0 - 3.0
+## Complejo denso de bloques a varias alturas a los dos lados de la pista (como la referencia):
+## volúmenes revestidos de chapa gris, frentes de madera, cajas rojas y de madera encima,
+## colchonetas azules, paneles con chevrones amarillos, escaleras entre niveles, jardineras con
+## palmeras, casetas con puerta y estandartes azules con la F. Fila cercana (1,4-3,4 m) y fila
+## exterior más alta (3,5-6 m), con pasillos entre bloques.
+static func _compound(rng: RandomNumberGenerator, L: float) -> void:
+	for sd in [-1.0, 1.0]:
+		var z := 9.0
+		var k := 0 if sd < 0 else 3
+		while z > -L - 2.0:
+			var seg := rng.randf_range(8.0, 12.0)
+			var z1 := maxf(z - seg, -L - 4.0)
+			if z - z1 > 4.0:
+				_near_block(rng, sd, z, z1, k)
+				_far_block(rng, sd, z, z1, k)
+			# pasillo entre bloques (con chevrones en el suelo, hacia la pista)
+			var wz := z1 - 1.4
+			if k % 2 == 0:
+				_floor_chevrons(sd * 9.5, wz, sd)
+			z = z1 - 2.8
+			k += 1
+	# Estandartes azules con la F por todo el perímetro
+	var bz := 4.0
 	var i := 0
-	while z > z1 + 2.0:
-		if absf(z - sz) > 2.5:
-			if i % 2 == 0:
-				_bx(x0 + 1.0, x0 + 2.6, h, h + 0.5, z - 0.8, z + 0.8, "arena_conc")
-				_bx(x0 + 1.1, x0 + 2.5, h + 0.5, h + 0.52, z - 0.7, z + 0.7, "grass", false)
-				_palm(x0 + 1.8, z, 6.0 + float(i % 3), h + 0.5)
-			else:
-				_bench(x0 + 4.0, z, h)
-		z -= 5.0
+	while bz > -L - 6.0:
+		_banner_pole(-6.4 if i % 2 == 0 else 6.6, bz)
+		bz -= 18.0
 		i += 1
+	bz = -4.0
+	while bz > -L - 6.0:
+		_banner_pole(LEFT + 0.8, bz)
+		_banner_pole(RIGHT - 0.8, bz - 6.0)
+		bz -= 22.0
+	_helipad(-23.5, -13.5, 7.0, -7.0)
+	_logo_wall(-L * 0.45)
+
+## Bloque de la fila cercana (|x| 6,8 - 12,6).
+static func _near_block(rng: RandomNumberGenerator, sd: float, z0: float, z1: float, k: int) -> void:
+	var xa := sd * 6.8
+	var xb := sd * 12.6
+	var x0 := minf(xa, xb)
+	var x1 := maxf(xa, xb)
+	var face := xa                                  # cara que mira a la pista
+	match k % 6:
+		0:
+			var h := rng.randf_range(2.6, 3.4)
+			_clad(x0, x1, z1, z0, h, face, sd)
+			_crate_red(lerpf(x0, x1, 0.35), h, lerpf(z0, z1, 0.3))
+			_crate_red(lerpf(x0, x1, 0.6), h, lerpf(z0, z1, 0.36))
+			_railing_x(z1 + 0.15, x0 + 0.2, x1 - 0.2, h, 1.0)
+		1:
+			var h := rng.randf_range(1.4, 1.8)
+			_wood_front(x0, x1, z1, z0, h, face, sd)
+			_bx(x0 + 0.5, x1 - 0.5, h, h + 0.05, z1 + 0.6, z0 - 0.6, "sport_blue", false)
+		2:
+			var h := 2.2
+			_bx(x0, x1, DECK_Y, h, z1, lerpf(z1, z0, 0.55), "arena_conc")
+			_cap(x0, x1, z1, lerpf(z1, z0, 0.55), h)
+			_bx(face - sd * 0.02, face + sd * 0.01, h - 0.2, h - 0.12, z1, lerpf(z1, z0, 0.55), "sport_yellow", false)
+			# escalera de subida paralela a la pista
+			_kit.stairs(_w((x0 + x1) * 0.5, DECK_Y, z0 - 0.2), Courses.basis_of(_c) * Vector3.FORWARD, z0 - lerpf(z1, z0, 0.55) - 0.4, h, x1 - x0 - 1.0, "arena_conc_d")
+			_wood_box(_w(lerpf(x0, x1, 0.5), h + 0.45, lerpf(z1, z0, 0.25)), Vector3(1.3, 0.9, 1.2), float(_c.yaw))
+			_railing_x(z1 + 0.15, x0 + 0.2, x1 - 0.2, h, 1.0)
+		3:
+			_chevron_wall(face + sd * 0.6, z0 - 0.8, z1 + 0.8, 2.6, sd)
+			_crate_wood(lerpf(x0, x1, 0.7), DECK_Y, lerpf(z0, z1, 0.5), 1.4)
+			_crate_red(lerpf(x0, x1, 0.75), 1.4, lerpf(z0, z1, 0.5))
+		4:
+			_bx(x0 + 0.4, x1 - 0.4, DECK_Y, 0.8, z1 + 0.6, z0 - 0.6, "arena_conc")
+			_cap(x0 + 0.4, x1 - 0.4, z1 + 0.6, z0 - 0.6, 0.8)
+			_bx(x0 + 0.55, x1 - 0.55, 0.8, 0.82, z1 + 0.75, z0 - 0.75, "grass", false)
+			for j in 3:
+				var bz := lerpf(z0 - 1.5, z1 + 1.5, j / 2.0)
+				_kit.rock(_w(lerpf(x0, x1, 0.5), 1.15, bz), Vector3(2.2, 0.8, 1.8), "foliage", float(j * 41), false, 0.35, false)
+			_palm(lerpf(x0, x1, 0.55), lerpf(z0, z1, 0.5), rng.randf_range(6.0, 8.0), 0.8)
+		5:
+			var h := rng.randf_range(2.6, 3.0)
+			_hut(x0, x1, z1, z0, h, face, sd)
+			_crate_wood(lerpf(x0, x1, 0.4), h, lerpf(z0, z1, 0.5), 0.9)
+
+## Bloque de la fila exterior, más alto (hasta el borde de la cubierta).
+static func _far_block(rng: RandomNumberGenerator, sd: float, z0: float, z1: float, k: int) -> void:
+	var xa := sd * 13.6
+	var xb := (LEFT + 1.8) if sd < 0 else (RIGHT - 1.8)
+	var x0 := minf(xa, xb)
+	var x1 := maxf(xa, xb)
+	if x1 - x0 < 3.0:
+		return
+	if sd < 0 and z0 > -8.0 and z1 < 8.0:
+		return                                      # sitio del helipuerto
+	match (k + 2) % 4:
+		0:
+			var h := rng.randf_range(4.5, 6.0)
+			_clad(x0, x1, z1, z0, h, xa, sd)
+			_railing_x(z0 - 0.15, x0 + 0.2, x1 - 0.2, h, 1.0)
+			_railing_x(z1 + 0.15, x0 + 0.2, x1 - 0.2, h, 1.0)
+			_crate_wood(lerpf(x0, x1, 0.5), h, lerpf(z0, z1, 0.5), 1.2)
+		1:
+			var h := rng.randf_range(3.4, 4.2)
+			_hut(x0, x1, z1, z0, h, xa, sd)
+			_bx(x0 + 0.6, x1 - 0.6, h, h + 0.05, z1 + 0.6, z0 - 0.6, "sport_blue", false)
+		2:
+			var h := rng.randf_range(3.0, 3.6)
+			_wood_front(x0, x1, z1, z0, h, xa, sd)
+			_crate_red(lerpf(x0, x1, 0.4), h, lerpf(z0, z1, 0.4))
+			_crate_red(lerpf(x0, x1, 0.4), h + 0.9, lerpf(z0, z1, 0.4))
+		3:
+			# Plataforma con escalera ancha (cambio de nivel) y jardinera
+			var h := 1.8
+			var zs := z0 - 3.4
+			_bx(x0, x1, DECK_Y, h, z1, zs, "arena_conc")
+			_cap(x0, x1, z1, zs, h)
+			_kit.stairs(_w((x0 + x1) * 0.5, DECK_Y, z0 - 0.1), Courses.basis_of(_c) * Vector3.FORWARD, z0 - 0.1 - zs, h, x1 - x0 - 0.6, "arena_conc_d")
+			_bx(x0 + 0.6, x1 - 0.6, h, h + 0.5, z1 + 0.6, z1 + 2.4, "arena_conc")
+			_bx(x0 + 0.7, x1 - 0.7, h + 0.5, h + 0.52, z1 + 0.7, z1 + 2.3, "grass", false)
+			_kit.rock(_w(lerpf(x0, x1, 0.5), h + 0.9, z1 + 1.5), Vector3(2.4, 0.8, 1.5), "foliage", 20.0, false, 0.35, false)
+
+## Volumen revestido de chapa gris oscura con juntas verticales, albardilla y borde amarillo.
+static func _clad(x0: float, x1: float, z0: float, z1: float, h: float, face: float, sd: float) -> void:
+	_bx(x0, x1, DECK_Y, h, z0, z1, "arena_conc_d")
+	_cap(x0, x1, z0, z1, h)
+	var n := int((z1 - z0) / 1.2)
+	for i in n + 1:
+		var zz := lerpf(z0 + 0.1, z1 - 0.1, float(i) / n)
+		_bx(face - sd * 0.02 - 0.02, face - sd * 0.02 + 0.02, 0.1, h - 0.1, zz - 0.025, zz + 0.025, "graphite", false)
+	_bx(face - 0.025, face + 0.025, h - 0.18, h - 0.1, z0, z1, "sport_yellow", false)
+
+## Bloque de hormigón con el frente forrado de tablas de madera.
+static func _wood_front(x0: float, x1: float, z0: float, z1: float, h: float, face: float, sd: float) -> void:
+	_bx(x0, x1, DECK_Y, h, z0, z1, "arena_conc")
+	_cap(x0, x1, z0, z1, h)
+	var fx := face - sd * 0.02
+	_bx(fx - 0.03, fx + 0.03, 0.05, h - 0.12, z0 + 0.15, z1 - 0.15, "arena_wood", false)
+	var y := 0.35
+	while y < h - 0.2:
+		_bx(fx - 0.04, fx + 0.04, y, y + 0.025, z0 + 0.15, z1 - 0.15, "arena_wood_d", false)
+		y += 0.3
+
+## Caseta de hormigón con puerta de madera y ventanuco.
+static func _hut(x0: float, x1: float, z0: float, z1: float, h: float, face: float, sd: float) -> void:
+	_bx(x0, x1, DECK_Y, h, z0, z1, "arena_conc")
+	_cap(x0, x1, z0, z1, h)
+	var zc := (z0 + z1) * 0.5
+	var fx := face - sd * 0.01
+	_bx(fx - 0.03, fx + 0.03, DECK_Y, 2.1, zc - 0.55, zc + 0.55, "arena_wood_d", false)
+	_bx(fx - 0.04, fx + 0.04, 2.1, 2.18, zc - 0.65, zc + 0.65, "graphite", false)
+	_bx(fx - 0.03, fx + 0.03, 1.4, 2.0, zc + 1.4, zc + 2.4, "glass", false)
+
+static func _cap(x0: float, x1: float, z0: float, z1: float, h: float) -> void:
+	_bx(x0 - 0.04, x1 + 0.04, h - 0.02, h + 0.06, z0 - 0.04, z1 + 0.04, "arena_conc_d", false)
+
+static func _crate_red(x: float, y0: float, z: float) -> void:
+	_bx(x - 0.55, x + 0.55, y0, y0 + 0.9, z - 0.7, z + 0.7, "cont_r")
+	for sz in [-1.0, 1.0]:
+		_bx(x - 0.57, x + 0.57, y0 + 0.82, y0 + 0.9, z + sz * 0.7 - 0.04, z + sz * 0.7 + 0.04, "graphite", false)
+	_bx(x - 0.57, x + 0.57, y0 + 0.4, y0 + 0.48, z - 0.72, z + 0.72, "metal_r", false)
+
+static func _crate_wood(x: float, y0: float, z: float, s: float) -> void:
+	_wood_box(_w(x, y0 + s * 0.5, z), Vector3(s, s, s), float(_c.yaw))
+
+## Panel oscuro con chevrones amarillos («) que señalan la dirección de la pista.
+static func _chevron_wall(x: float, z0: float, z1: float, h: float, sd: float) -> void:
+	var x0 := x - 0.25
+	var x1 := x + 0.25
+	_bx(x0, x1, DECK_Y, h, z1, z0, "arena_conc_d")
+	_cap(x0, x1, z1, z0, h)
+	var fx := x - sd * 0.27
+	var zc := (z0 + z1) * 0.5
+	var yb := Courses.basis_of(_c)
+	for j in 2:
+		var cz := zc + (float(j) - 0.5) * 1.1
+		for s in [-1.0, 1.0]:
+			var p := _w(fx, h * 0.55 + s * 0.28, cz - 0.18)
+			_kit.box_basis(p, Vector3(0.03, 0.75, 0.18), yb * Basis(Vector3.RIGHT, deg_to_rad(s * 50.0)), "sport_yellow", false)
+
+## Chevrones pintados en el suelo de los pasillos (amarillo sobre asfalto oscuro).
+static func _floor_chevrons(x: float, z: float, sd: float) -> void:
+	_bx(x - 2.0, x + 2.0, DECK_Y, DECK_Y + 0.006, z - 1.2, z + 1.2, "arena_conc_d", false)
+	for j in 2:
+		var cx := x + (float(j) - 0.5) * 1.3 * sd
+		for s in [-1.0, 1.0]:
+			_kit.box(_w(cx - sd * 0.2, DECK_Y + 0.01, z + s * 0.3), Vector3(0.75, 0.01, 0.18), "sport_yellow", float(_c.yaw) + s * sd * 50.0, false)
+
+## Mástil con estandarte azul y la F blanca (a las dos caras).
+static func _banner_pole(x: float, z: float) -> void:
+	_kit.cyl(_w(x, 3.6, z), 0.08, 7.2, "graphite", true, Basis(), 6)
+	_bx(x - 0.04, x + 0.04, 3.4, 6.6, z - 0.05, z + 0.95, "sport_blue", false)
+	_bx(x - 0.05, x + 0.05, 6.6, 6.7, z - 0.1, z + 1.05, "graphite", false)
+	for f in [-1.0, 1.0]:
+		_label("F", Vector3(x + f * 0.06, 5.1, z + 0.45), 90.0 if f > 0 else -90.0, 0.012, Color(1, 1, 1), Color(0.05, 0.2, 0.55), _kit.root, 120)
+	_bx(x - 0.12, x + 0.12, 6.9, 7.3, z - 0.3, z + 0.3, "lamp_glow", false)
+
+## Edificio con helipuerto en la azotea (con ventanas y la H dentro de un círculo).
+static func _helipad(x0: float, x1: float, z0: float, z1: float) -> void:
+	var h := 4.6
+	_bx(x0, x1, DECK_Y, h, z1, z0, "arena_conc")
+	_cap(x0, x1, z1, z0, h)
+	_bx(x1 - 0.02, x1 + 0.03, 1.5, 3.4, z1 + 0.6, z0 - 0.6, "glass", false)
+	for i in 5:
+		var zz := lerpf(z1 + 0.6, z0 - 0.6, i / 4.0)
+		_bx(x1 - 0.04, x1 + 0.05, 1.5, 3.4, zz - 0.06, zz + 0.06, "graphite", false)
+	_bx(x0 + 0.4, x1 - 0.4, h + 0.06, h + 0.1, z1 + 0.4, z0 - 0.4, "arena_conc_d", false)
+	var cx := (x0 + x1) * 0.5
+	var cz := (z0 + z1) * 0.5
+	for i in 24:
+		var a := TAU * i / 24.0
+		_kit.box(_w(cx + cos(a) * 3.6, h + 0.11, cz + sin(a) * 3.6), Vector3(0.25, 0.01, 0.98), "cont_w", float(_c.yaw) - rad_to_deg(a), false)
+	for sx in [-1.0, 1.0]:
+		_bx(cx + sx * 0.8 - 0.18, cx + sx * 0.8 + 0.18, h + 0.1, h + 0.112, cz - 1.4, cz + 1.4, "cont_w", false)
+	_bx(cx - 0.8, cx + 0.8, h + 0.1, h + 0.112, cz - 0.18, cz + 0.18, "cont_w", false)
+	_railing_x(z0 - 0.2, x0 + 0.2, x1 - 0.2, h, 1.0)
+	_railing_x(z1 + 0.2, x0 + 0.2, x1 - 0.2, h, 1.0)
+
+## Gran muro de hormigón con el logotipo «F  FREERUN PROJECT» pintado en gris oscuro.
+static func _logo_wall(lz: float) -> void:
+	_bx(-23.6, -22.6, DECK_Y, 6.0, lz - 9.0, lz + 9.0, "arena_conc")
+	_bx(-23.65, -22.55, 6.0, 6.12, lz - 9.05, lz + 9.05, "arena_conc_d", false)
+	var dark := Color(0.16, 0.17, 0.19)
+	_label("F", Vector3(-22.54, 3.0, lz + 5.6), 90.0, 0.03, dark, Color(0.16, 0.17, 0.19, 0.0), _kit.root, 220)
+	_label("FREERUN", Vector3(-22.54, 3.4, lz - 1.2), 90.0, 0.012, dark, Color(0.16, 0.17, 0.19, 0.0), _kit.root, 220)
+	_label("PROJECT", Vector3(-22.54, 2.2, lz - 4.6), 90.0, 0.006, dark, Color(0.16, 0.17, 0.19, 0.0), _kit.root, 160)
 
 static func _palm(x: float, z: float, h: float, y0: float) -> void:
 	var lean := Basis(Vector3.FORWARD, 0.1 * (1.0 if int(z) % 2 == 0 else -1.0))
 	_kit.cyl(_w(x, y0 + h * 0.5, z), 0.17, h, "bark", true, lean, 6)
 	var top := _w(x, y0, z) + lean * Vector3(0, h, 0)
-	for k in 7:
-		var ang := float(k) * TAU / 7.0
-		var dirv := Vector3(cos(ang), 0, sin(ang))
-		_kit.rock(top + dirv * 1.0 + Vector3(0, -0.2, 0), Vector3(2.0, 0.2, 0.6), "foliage", rad_to_deg(-ang), false, 0.25, false)
-	_kit.rock(top, Vector3(0.8, 0.5, 0.8), "foliage", 0.0, false, 0.3, false)
+	# Copa: hojas largas y estrechas que salen del penacho y caen hacia fuera (dos coronas)
+	for ring in 2:
+		var n := 8 if ring == 0 else 6
+		for k in n:
+			var ang := (float(k) + 0.5 * ring) * TAU / n
+			var droop := deg_to_rad(18.0 + 22.0 * ring)
+			var bas := Basis(Vector3.UP, -ang) * Basis(Vector3.BACK, -droop)
+			var dirv := bas * Vector3.RIGHT
+			_kit.box_basis(top + dirv * 1.25 + Vector3(0, 0.05 - 0.15 * ring, 0), Vector3(2.6, 0.05, 0.42), bas, "foliage", false)
+			_kit.box_basis(top + dirv * 2.35 + Vector3(0, -0.45 - 0.2 * ring, 0), Vector3(0.9, 0.05, 0.28), bas * Basis(Vector3.BACK, -0.5), "foliage", false)
+	_kit.rock(top, Vector3(0.6, 0.45, 0.6), "foliage", 0.0, false, 0.3, false)
 
-static func _bench(x: float, z: float, y0 := DECK_Y) -> void:
-	_bx(x - 0.25, x + 0.25, y0, y0 + 0.4, z - 0.9, z - 0.7, "arena_conc_d", false)
-	_bx(x - 0.25, x + 0.25, y0, y0 + 0.4, z + 0.7, z + 0.9, "arena_conc_d", false)
-	_bx(x - 0.3, x + 0.3, y0 + 0.4, y0 + 0.47, z - 1.1, z + 1.1, "arena_wood")
-
-static func _lamp(x: float, z: float, face: float) -> void:
-	_kit.cyl(_w(x, 2.4, z), 0.07, 4.8, "graphite", false, Basis(), 6)
-	_bx(x, x + face * 0.9, 4.75, 4.85, z - 0.08, z + 0.08, "graphite", false)
-	_bx(x + face * 0.55, x + face * 0.95, 4.7, 4.75, z - 0.12, z + 0.12, "lamp_glow", false)
-
-# ------------------------------------------------------------------ lado derecho (mar abierto)
-
-static func _right_side(rng: RandomNumberGenerator, L: float) -> void:
+static func _sea_rail(L: float) -> void:
 	# Barandilla con vidrio sobre el mar
 	_railing_z(RIGHT - 0.3, 12.0, -L - 18.0, 1.1, true, true)
-	# Estaciones de entrenamiento repartidas: barras, cajas de madera, muretes y recepciones
-	var z := 2.0
-	var k := 0
-	while z > -L + 6.0:
-		match k % 4:
-			0: _bar_rig(9.0, 14.5, z)
-			1: _box_park(rng, z)
-			2: _wall_park(z)
-			3: _landing_zone(z)
-		z -= 13.0
-		k += 1
-
-static func _bar_rig(x0: float, x1: float, z: float) -> void:
-	# Pórtico de barras de entrenamiento (tres alturas) con soportes visibles
-	for xx in [x0, (x0 + x1) * 0.5, x1]:
-		_bx(xx - 0.08, xx + 0.08, DECK_Y, 2.8, z - 0.08, z + 0.08, "graphite")
-		_bx(xx - 0.25, xx + 0.25, DECK_Y, 0.06, z - 0.25, z + 0.25, "graphite", false)
-	_kit.pipe(_w(x0, 1.6, z), _w((x0 + x1) * 0.5, 1.6, z), 0.03, "steel", true)
-	_kit.pipe(_w((x0 + x1) * 0.5, 2.25, z), _w(x1, 2.25, z), 0.03, "steel", true)
-	_kit.pipe(_w(x0, 2.75, z), _w(x1, 2.75, z), 0.035, "graphite", false)
-	_bx(x0 - 0.5, x1 + 0.5, DECK_Y, 0.04, z - 2.4, z - 0.6, "rubber", false)
-	_bx(x0 - 0.5, x1 + 0.5, DECK_Y, 0.04, z + 0.6, z + 2.4, "rubber", false)
-
-static func _box_park(rng: RandomNumberGenerator, z: float) -> void:
-	# Cajas de salto de madera reforzada de varias alturas
-	var specs := [[8.6, 0.6, 1.2], [10.4, 0.9, 1.2], [12.2, 1.2, 1.2], [13.9, 0.45, 1.6]]
-	for s in specs:
-		var x: float = s[0]
-		var h: float = s[1]
-		var d: float = s[2]
-		var zz := z + rng.randf_range(-1.0, 1.0)
-		_wood_box(_w(x, DECK_Y + h * 0.5, zz), Vector3(1.4, h, d), float(_c.yaw))
-
-static func _wall_park(z: float) -> void:
-	# Muretes de hormigón arquitectónico (bajo, medio, alto) y plataforma con borde amarillo
-	_conc_wall(_w(8.8, DECK_Y + 0.55, z), Vector3(3.0, 1.1, 0.35), float(_c.yaw))
-	_conc_wall(_w(12.6, DECK_Y + 0.75, z - 2.0), Vector3(3.0, 1.5, 0.4), float(_c.yaw))
-	_conc_wall(_w(10.5, DECK_Y + 1.1, z + 3.0), Vector3(4.0, 2.2, 0.45), float(_c.yaw))
-	_bx(8.0, 14.6, DECK_Y, 0.04, z - 5.0, z - 3.2, "rubber", false)
-
-static func _landing_zone(z: float) -> void:
-	# Plataforma alta de despegue con escalera y zona de recepción de caucho
-	_bx(9.0, 12.0, DECK_Y, 1.6, z + 1.0, z + 4.0, "arena_conc")
-	_bx(8.96, 12.04, 1.6, 1.66, z + 0.96, z + 4.04, "arena_conc_d", false)
-	_bx(9.0, 12.0, 1.66, 1.68, z + 0.96, z + 1.2, "sport_yellow", false)
-	_kit.stairs(_w(13.6 + 1.6, DECK_Y, z + 2.5), Courses.basis_of(_c) * Vector3.LEFT, 3.2, 1.6, 1.4, "arena_conc_d")
-	_bx(8.4, 14.8, DECK_Y, 0.05, z - 5.0, z + 0.6, "rubber", false)
-	for i in 3:
-		_bx(8.6, 14.6, 0.05, 0.056, z - 1.0 - i * 1.4, z - 0.92 - i * 1.4, "sport_orange", false)
 
 # ------------------------------------------------------------------ obstáculos (familias reconocibles)
 
@@ -339,11 +452,15 @@ static func _tower(L: float) -> void:
 	var z0 := -L - 6.0
 	var z1 := -L - 13.0
 	var H := 16.0
-	_bx(x0 + 1.0, x1 - 1.0, DECK_Y, H, z1 + 1.0, z0 - 1.0, "arena_conc")
-	for lv in [5.0, 10.0, 15.0]:
-		_bx(x0 - 1.0, x1 + 1.0, lv - 0.25, lv, z1 - 0.5, z0 + 1.0, "arena_conc_d")
-		_bx(x0 - 1.0, x1 + 1.0, lv - 0.3, lv - 0.22, z0 + 0.98, z0 + 1.02, "sport_yellow", false)
-		_railing_x(z0 + 0.9, x0 - 0.9, x1 + 0.9, lv, 1.1)
+	# Cuerpo macizo de hormigón con placas (juntas) y azotea con barandilla; balcones al mar
+	_bx(x0, x1, DECK_Y, H, z1, z0, "arena_conc")
+	_cap(x0, x1, z1, z0, H)
+	for y in [4.0, 8.0, 12.0]:
+		_bx(x0 - 0.02, x1 + 0.02, y - 0.03, y + 0.03, z1 - 0.02, z0 + 0.02, "arena_conc_d", false)
+	_railing_x(z0 - 0.2, x0 + 0.2, x1 - 0.2, H, 1.1)
+	for lv in [5.0, 10.0]:
+		_bx(x1, x1 + 1.4, lv - 0.25, lv, z1, z0, "arena_conc_d")
+		_bx(x1 + 1.38, x1 + 1.42, lv - 0.3, lv - 0.22, z1, z0, "sport_yellow", false)
 	# Pilares metálicos en las esquinas
 	for xx in [x0 - 0.8, x1 + 0.8]:
 		for zz in [z0 + 0.8, z1 - 0.3]:
@@ -364,11 +481,13 @@ static func _tower(L: float) -> void:
 		_bx(xx - 0.05, xx + 0.05, H, H + 1.6, z0 + 0.7, z0 + 0.8, "graphite", false)
 		_bx(xx - 0.45, xx + 0.45, H + 1.5, H + 2.0, z0 + 0.7, z0 + 1.0, "graphite", false)
 		_bx(xx - 0.4, xx + 0.4, H + 1.55, H + 1.95, z0 + 1.0, z0 + 1.03, "lamp_glow", false)
-	# Estandarte vertical FREERUN en la cara que mira a la salida
-	var bx := x0 - 1.3
-	_bx(bx - 0.75, bx + 0.75, 3.0, H - 0.8, z0 - 0.1, z0 + 0.02, "sport_yellow", false)
-	_bx(bx - 0.65, bx + 0.65, 3.1, H - 0.9, z0 + 0.02, z0 + 0.04, "graphite", false)
-	_label("F\nR\nE\nE\nR\nU\nN", Vector3(bx, (3.0 + H - 0.8) * 0.5, z0 + 0.06), 0.0, 0.0085, Color(1.0, 0.8, 0.1), Color(0.03, 0.03, 0.04), _kit.root, 150)
+	# Gran estandarte rojo con la F en la cara que mira a la salida; antena en la azotea
+	var bx := (x0 + x1) * 0.5
+	_bx(bx - 2.1, bx + 2.1, 5.6, H - 0.6, z0, z0 + 0.08, "mat_red", false)
+	_bx(bx - 2.2, bx + 2.2, H - 0.6, H - 0.45, z0, z0 + 0.12, "graphite", false)
+	_label("F", Vector3(bx, (5.6 + H - 0.6) * 0.5 + 0.6, z0 + 0.1), 0.0, 0.022, Color(1, 1, 1), Color(0.5, 0.05, 0.05, 0.0), _kit.root, 220)
+	_railing_x(z1 - 0.2, x0 - 0.9, x1 + 0.9, H, 1.1)
+	_kit.cyl(_w(bx + 1.5, H + 3.5, (z0 + z1) * 0.5), 0.06, 7.0, "graphite", false, Basis(), 6)
 
 static func _entrance(zf: float) -> void:
 	# Pórtico de acceso detrás de la salida con el nombre de la instalación
