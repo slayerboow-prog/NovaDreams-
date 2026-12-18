@@ -89,6 +89,11 @@ void fragment() {
 	if (pattern == 0) {
 		c = mix(albedo.rgb, albedo2.rgb, fbm(uv * 0.35) * 0.6);
 		c *= 0.94 + 0.06 * vnoise(uv * 6.0);
+		// pintura con uso: desconchones pequeños y polvo en las caras de arriba
+		float chip = smoothstep(0.78, 0.84, fbm(uv * 3.1 + 2.0)) * smoothstep(0.4, 0.7, vnoise(uv * 17.0));
+		c = mix(c, c * 0.55 + vec3(0.06), chip * 0.7);
+		rough = mix(rough, 0.92, chip);
+		if (topf) c = mix(c, c * vec3(0.93, 0.91, 0.88), fbm(uv * 0.9) * 0.35);
 	} else if (pattern == 1) {
 		c = mix(albedo.rgb, albedo2.rgb, fbm(uv * 0.5) * 0.7);
 		c *= 0.92 + 0.08 * vnoise(uv * 9.0);
@@ -143,10 +148,23 @@ void fragment() {
 		float rust = smoothstep(0.62, 0.85, fbm(uv * 0.8));
 		c = mix(c, albedo2.rgb, rust * 0.6);
 		rough = mix(roughness_value, 0.9, rust);
+		// arañazos finos (más brillantes y más pulidos) y manchas de grasa
+		float scr = smoothstep(0.93, 0.99, vnoise(vec2(uv.x * 40.0 + uv.y * 7.0, uv.y * 2.0)));
+		c = mix(c, c * 1.35 + vec3(0.04), scr * 0.5);
+		rough = mix(rough, roughness_value * 0.5, scr);
+		float grease = smoothstep(0.6, 0.9, fbm(uv * 2.3 + 5.0));
+		c *= 1.0 - grease * 0.18;
 	} else if (pattern == 9) {
 		float plank = joint(uv.x, 0.18, 0.006);
+		float pid = hash21(vec2(floor(uv.x / 0.18), 3.0));
 		c = mix(albedo.rgb, albedo2.rgb, vnoise(vec2(uv.x * 6.0, uv.y * 0.6)) * 0.7);
+		c *= 0.86 + 0.24 * pid;
+		float grain = sin((uv.x + vnoise(vec2(uv.x * 3.0, uv.y * 0.8)) * 0.08) * 220.0);
+		c *= 0.94 + 0.06 * grain;
+		float knot = 1.0 - smoothstep(0.0, 0.05, length(fract(uv * vec2(5.5, 0.9) + pid) - 0.5) - 0.02);
+		c *= 1.0 - knot * 0.35 * step(0.7, pid);
 		c *= 1.0 - plank * 0.35;
+		rough = mix(rough, rough + 0.1, pid);
 	} else if (pattern == 10) {
 		float j = max(joint(uv.x, 0.6, 0.008), joint(uv.y, 0.6, 0.008));
 		c = mix(albedo.rgb, albedo2.rgb, hash21(floor(uv / 0.6)) * 0.35);
@@ -288,6 +306,13 @@ void fragment() {
 			float ex = joint(uv.y, 13.0, 0.035);
 			c *= 1.0 - max(max(jy, jx) * 0.32, ex * 0.55);
 		}
+	} else if (pattern == 20) {
+		// Franjas de peligro (amarillo / negro a 45º) con desgaste
+		float d = (n.x > n.z ? wpos.z : wpos.x) + wpos.y + (topf ? wpos.z : 0.0);
+		float stp = step(0.5, fract(d * 2.2));
+		c = mix(albedo.rgb, albedo2.rgb, stp);
+		float wear = smoothstep(0.7, 0.85, fbm(uv * 2.7));
+		c = mix(c, vec3(0.35, 0.34, 0.32), wear * 0.5);
 	} else if (pattern == 11) {
 		float band = 0.5 + 0.5 * sin(wpos.y * 3.0 + TIME * 1.5);
 		c = mix(albedo.rgb, albedo2.rgb, band * 0.4);
@@ -307,6 +332,16 @@ void fragment() {
 			float d = dot(t, vec3(0.333)) / max(dot(tex_avg, vec3(0.333)), 0.02);
 			c *= mix(1.0, d, tex_strength);
 		}
+	}
+	// Variación de rugosidad (nada es uniformemente liso) y línea de agua: algas y humedad en
+	// lo que toca el mar (solo bajo y = 0,1: no afecta a las calles)
+	if (pattern != 14 && pattern != 16 && pattern != 6) {
+		rough = clamp(rough * (0.85 + 0.3 * fbm(uv * 0.7 + 1.3)), 0.04, 1.0);
+	}
+	if (!topf && wpos.y < 0.1 && pattern != 14) {
+		float wet = 1.0 - smoothstep(-0.9, 0.1, wpos.y);
+		c = mix(c, c * vec3(0.5, 0.58, 0.47), wet * 0.75);
+		rough = mix(rough, 0.25, wet * 0.6);
 	}
 	// Oclusión barata: la base de las piezas (color de vértice) y las caras de abajo, más oscuras
 	c *= mix(0.78, 1.0, COLOR.r);

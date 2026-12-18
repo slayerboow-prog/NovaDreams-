@@ -243,12 +243,15 @@ func _moving_visual(kind: String, vis: Node3D, c: Vector3, size: Vector3, extra:
 				V._bx(-reach, reach, bot - 0.44, bot - 0.4, zr - 0.13, zr + 0.13, "steel")
 				for sx: float in [-1.0, 1.0]:
 					V._pier(sx * (reach + 0.1), zr, bot - 0.6, 0.3)
-					V._bx(sx * reach - 0.2, sx * reach + 0.2, bot - 0.4, bot - 0.05, zr - 0.2, zr + 0.2, "sport_yellow", false, 0.03)
+					V._bx(sx * reach - 0.2, sx * reach + 0.2, bot - 0.4, bot - 0.05, zr - 0.2, zr + 0.2, "hazard", false, 0.03)
+					V._k.cyl(world(Vector3(sx * (reach - 0.25), bot - 0.22, zr)), 0.1, 0.12, "rubber", false, Basis(Vector3.BACK, PI * 0.5), 10)
 		"lift":
 			# ascensor hidráulico: vástago bajo la plataforma, camisa fija y cuatro guías
 			add_mesh(vis, _cyl_mesh(0.16, 2.4), Vector3(0, -hy - 1.2, 0), "metal")
 			V._k.cyl(world(Vector3(c.x, (SEA_Y - 1.0 + bot - 0.25) * 0.5, c.z)), 0.32, bot - 0.25 - SEA_Y + 1.0, "metal_y", false, Basis(), 14)
 			V._k.cyl(world(Vector3(c.x, bot - 0.22, c.z)), 0.4, 0.1, "graphite", false, Basis(), 14)
+			V._k.cyl(world(Vector3(c.x, bot - 0.45, c.z)), 0.34, 0.2, "hazard", false, Basis(), 14)
+			V._k.tube([world(Vector3(c.x + 0.3, bot - 0.6, c.z)), world(Vector3(c.x + 0.7, bot - 0.9, c.z + 0.2)), world(Vector3(c.x + 1.0, SEA_Y + 0.3, c.z + 0.5))], [0.04, 0.04, 0.04], "rubber", 6)
 			var amp := float(extra.get("amp", 0.7))
 			for sx: float in [-1.0, 1.0]:
 				for sz: float in [-1.0, 1.0]:
@@ -444,6 +447,8 @@ func _roller(z: float, w: float, spin: float) -> void:
 		var hx := sx * (w * 0.5 + 0.42)
 		ParkVenue._bx(hx - 0.24, hx + 0.24, TOP - 0.45, TOP + 0.55, z - 0.36, z + 0.36, "metal_y", false, 0.05)
 		ParkVenue._bx(hx - 0.26, hx + 0.26, TOP + 0.55, TOP + 0.62, z - 0.38, z + 0.38, "graphite")
+		ParkVenue._bx(hx - 0.25, hx + 0.25, TOP + 0.3, TOP + 0.42, z - 0.37, z + 0.37, "hazard")
+		kit.cyl(world(Vector3(hx - sx * 0.25, TOP + 0.22, z)), 0.11, 0.06, "steel", false, Basis(Vector3.BACK, PI * 0.5), 10)
 		for k in 4:
 			ParkVenue._bx(hx + sx * 0.24, hx + sx * 0.29, TOP - 0.3 + k * 0.2, TOP - 0.22 + k * 0.2, z - 0.3, z + 0.3, "graphite")
 		kit.cyl(world(Vector3(hx, TOP + 0.72, z)), 0.07, 0.18, "sport_orange", false, Basis(), 8)
@@ -457,6 +462,10 @@ func _sweeper(c: Vector3, L: float, w: float) -> void:
 	# motor: tambor con colisión (fuera del paso), banda de peligro y baliza
 	kit.cyl(world(c + Vector3(0, 0.28, 0)), 0.42, 0.56, "metal_y", true, Basis(), 18)
 	kit.cyl(world(c + Vector3(0, 0.6, 0)), 0.44, 0.08, "graphite", false, Basis(), 18)
+	kit.cyl(world(c + Vector3(0, 0.14, 0)), 0.43, 0.12, "hazard", false, Basis(), 18)
+	for f in 8:
+		var a := TAU * f / 8.0
+		ParkVenue._bx(c.x + cos(a) * 0.42 - 0.03, c.x + cos(a) * 0.42 + 0.03, TOP + 0.2, TOP + 0.52, c.z + sin(a) * 0.42 - 0.03, c.z + sin(a) * 0.42 + 0.03, "graphite")
 	kit.cyl(world(c + Vector3(0, 0.03, 0)), 0.6, 0.06, "steel", false, Basis(), 18)
 	kit.cyl(world(c + Vector3(0, 1.05, 0)), 0.09, 0.9, "steel", false, Basis(), 8)
 	kit.cyl(world(c + Vector3(0, 1.55, 0)), 0.12, 0.16, "sport_orange", false, Basis(), 10)
@@ -486,6 +495,12 @@ func _pendulum(z: float, T: float, ph: float) -> void:
 	for sx: float in [-1.0, 1.0]:
 		ParkVenue._truss_tower(sx * 2.6, z, TOP, 5.5)
 	ParkVenue._truss_beam(-2.9, 2.9, z, TOP + 5.0, TOP + 5.55)
+	# soporte del eje: chumaceras, eje y motorreductor con franjas de peligro
+	ParkVenue._bx(-0.5, 0.5, TOP + 4.9, TOP + 5.02, z - 0.35, z + 0.35, "steel")
+	for sz: float in [-0.3, 0.3]:
+		ParkVenue._bx(-0.16, 0.16, TOP + 5.02 - 0.42, TOP + 5.02, z + sz - 0.06, z + sz + 0.06, "metal_y", false, 0.02)
+	kit.cyl(world(Vector3(0, TOP + 5.2, z + 0.55)), 0.2, 0.4, "graphite", false, Basis(Vector3.RIGHT, PI * 0.5), 12)
+	kit.cyl(world(Vector3(0, TOP + 5.2, z + 0.78)), 0.21, 0.06, "hazard", false, Basis(Vector3.RIGHT, PI * 0.5), 12)
 	var n := Node3D.new()
 	n.position = world(piv)
 	add_child(n)

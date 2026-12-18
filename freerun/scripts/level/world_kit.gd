@@ -10,7 +10,7 @@ extends RefCounted
 const CHUNK := 96.0                    # trozos grandes: menos mallas y llamadas de dibujo en móvil
 const VIS_END := 300.0                 # distancia a la que se oculta un trozo
 ## Copas de árbol que se mecen con el viento (vértices, sin coste de CPU)
-const WIND_MATS := ["foliage", "pine"]
+const WIND_MATS := ["foliage", "pine", "jungle_leaf", "jungle_leaf_l"]
 ## Materiales planos, emisivos o de cristal: no proyectan sombra (ahorran el pase de sombras en móvil)
 const NO_SHADOW := ["asphalt", "sidewalk", "sand", "seabed", "plaza", "grass", "glass", "glass_w",
 	"neon_pink", "neon_cyan", "neon_amber", "neon_violet", "wet_asphalt", "gym_floor", "tile",
@@ -106,6 +106,11 @@ const MATS := {
 	"sport_orange": [Color(0.98, 0.45, 0.1), Color(0.9, 0.38, 0.08), 0, 1.0, 0.6, 0.0],
 	"sport_blue": [Color(0.1, 0.45, 0.95), Color(0.08, 0.38, 0.85), 0, 1.0, 0.55, 0.0],
 	"lamp_glow": [Color(1.0, 0.96, 0.84), Color(1.0, 0.94, 0.8), 14, 1.0, 0.3, 0.0],
+	"dirt": [Color(0.38, 0.29, 0.2), Color(0.29, 0.21, 0.14), 4, 1.0, 0.95, 0.0],
+	"hazard": [Color(0.95, 0.72, 0.06), Color(0.07, 0.07, 0.08), 20, 1.0, 0.55, 0.0],
+	"moss": [Color(0.2, 0.32, 0.14), Color(0.12, 0.2, 0.09), 7, 1.0, 0.9, 0.0],
+	"jungle_leaf": [Color(0.16, 0.38, 0.14), Color(0.08, 0.24, 0.08), 7, 1.0, 0.75, 0.0],
+	"jungle_leaf_l": [Color(0.32, 0.52, 0.16), Color(0.18, 0.36, 0.1), 7, 1.0, 0.75, 0.0],
 }
 static var _shared := {}
 
@@ -119,7 +124,8 @@ const TEX_BY_PATTERN := {
 	15: ["concrete", 0.3, 0.6, 1], 19: ["concrete", 0.3, 0.6, 1], 17: ["concrete", 0.3, 0.4, 1], 18: ["fabric", 1.0, 0.5, 1],
 }
 const TEX_BY_NAME := {
-	"grass": ["grass", 0.32, 0.95, 2], "seabed": ["sand", 0.3, 0.6, 1],
+	"grass": ["grass", 0.32, 0.95, 2], "dirt": ["dirt", 0.4, 0.8, 1], "moss": ["grass", 0.5, 0.7, 2],
+	"jungle_leaf": ["leaves", 0.9, 0.85, 1], "jungle_leaf_l": ["leaves", 0.9, 0.85, 1], "seabed": ["sand", 0.3, 0.6, 1],
 	# Arena de parkour: texturas fotográficas CC0 de Poly Haven (ver CREDITS_polyhaven.txt)
 	"arena_deck": ["ph_floor", 0.22, 0.85, 1], "arena_deck_d": ["ph_floor", 0.22, 0.85, 1],
 	"arena_deck_l": ["ph_floor", 0.22, 0.85, 1], "arena_track": ["ph_floor", 0.3, 0.85, 1],
@@ -377,6 +383,109 @@ func rock(pos: Vector3, size: Vector3, mat_name := "rock", yaw_deg := 0.0, colli
 			_add_shape(wxf.origin, sh, wxf)
 		solids.append(_aabb_of(xf, sh.size))
 	piece_count += 1
+
+## Ruido suave 3D barato (suma de senos desfasados): [0, 1]. Determinista por semilla.
+static func _snoise(v: Vector3, seed: float) -> float:
+	var a := sin(v.x * 1.31 + seed * 1.7 + sin(v.y * 2.07 + seed)) + sin(v.y * 1.73 + v.z * 0.61 + seed * 2.3)
+	var b := sin(v.z * 1.57 - v.x * 0.83 + seed * 0.9) + sin((v.x + v.y + v.z) * 2.9 + seed * 3.1) * 0.5
+	var c := sin(v.x * 4.3 + v.z * 3.7 + seed) * sin(v.y * 4.9 - seed) * 0.35
+	return clampf(0.5 + (a + b + c) * 0.14, 0.0, 1.0)
+
+## Masa orgánica: esfera deformada con ruido y normales suaves (rocas naturales, islotes, copas
+## de árbol, matorral). `radii` = semiejes; `noise` = cuánto se deforma (0,1-0,4); las piezas
+## grandes usan más anillos. Sin colisión (es escenografía).
+func blob(pos: Vector3, radii: Vector3, mat_name: String, seed := 0.0, noise := 0.25, rings := 7, segs := 12) -> void:
+	var lt: Variant = WorldLayout.piece_xf(pos)
+	piece_count += 1
+	if lt == null:
+		return
+	var xf: Transform3D = lt * Transform3D(Basis(), pos)
+	var st := _st(xf.origin, mat_name)
+	var grid: Array = []
+	for j in rings + 1:
+		var row: Array = []
+		var th := PI * float(j) / rings
+		for i in segs:
+			var ph := TAU * float(i) / segs
+			var d := Vector3(sin(th) * cos(ph), cos(th), sin(th) * sin(ph))
+			var nz := _snoise(d * 1.6, seed) * 0.75 + _snoise(d * 3.7, seed + 11.0) * 0.25
+			var r := 1.0 + noise * (nz - 0.5) * 2.0
+			row.append(d * radii * r)
+		grid.append(row)
+	var nrm := func(j: int, i: int) -> Vector3:
+		if j == 0 or j == rings:
+			return Vector3(0, 1 if j == 0 else -1, 0)
+		var a: Vector3 = grid[j][(i + 1) % segs] - grid[j][(i - 1 + segs) % segs]
+		var b: Vector3 = grid[j + 1][i] - grid[j - 1][i]
+		var n := b.cross(a)
+		if n.dot(grid[j][i]) < 0.0:
+			n = -n
+		return n.normalized()
+	var norms: Array = []
+	for j in rings + 1:
+		var row: Array = []
+		for i in segs:
+			row.append(xf.basis * nrm.call(j, i))
+		norms.append(row)
+	var vert := func(j: int, i: int) -> void:
+		var p: Vector3 = grid[j][i]
+		var ao := lerpf(0.72, 1.0, clampf(p.y / maxf(radii.y, 0.01) * 0.5 + 0.5, 0.0, 1.0))
+		st.set_color(Color(ao, ao, ao))
+		st.set_normal(norms[j][i])
+		st.add_vertex(xf * p)
+	for j in rings:
+		for i in segs:
+			var i2 := (i + 1) % segs
+			vert.call(j, i); vert.call(j, i2); vert.call(j + 1, i2)
+			vert.call(j, i); vert.call(j + 1, i2); vert.call(j + 1, i)
+
+## Tubo curvo que se estrecha a lo largo de una polilínea (troncos, ramas, raíces, lianas,
+## cables, tuberías dobladas). `radii` uno por punto. Normales suaves, sin colisión.
+func tube(points: Array, radii: Array, mat_name: String, seg := 8) -> void:
+	if points.size() < 2:
+		return
+	var p0: Vector3 = points[0]
+	var lt: Variant = WorldLayout.piece_xf(p0)
+	piece_count += 1
+	if lt == null:
+		return
+	var lxf: Transform3D = lt
+	var st := _st(lxf * p0, mat_name)
+	var n := points.size()
+	var t0: Vector3 = (points[1] - points[0]).normalized()
+	var side := t0.cross(Vector3.FORWARD if absf(t0.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).normalized()
+	var rings: Array = []
+	var rnorms: Array = []
+	for k in n:
+		var tg: Vector3
+		if k == 0:
+			tg = points[1] - points[0]
+		elif k == n - 1:
+			tg = points[k] - points[k - 1]
+		else:
+			tg = points[k + 1] - points[k - 1]
+		tg = tg.normalized()
+		side = (side - tg * side.dot(tg)).normalized()
+		var up := tg.cross(side).normalized()
+		var ring: Array = []
+		var rn: Array = []
+		var r: float = radii[mini(k, radii.size() - 1)]
+		for i in seg:
+			var a := TAU * float(i) / seg
+			var d := side * cos(a) + up * sin(a)
+			ring.append(lxf * (points[k] + d * r))
+			rn.append((lxf.basis * d).normalized())
+		rings.append(ring)
+		rnorms.append(rn)
+	for k in n - 1:
+		var c0 := Color(0.85, 0.85, 0.85) if k == 0 else Color(1, 1, 1)
+		for i in seg:
+			var i2 := (i + 1) % seg
+			var quad := [[k, i], [k, i2], [k + 1, i2], [k, i], [k + 1, i2], [k + 1, i]]
+			for q in quad:
+				st.set_color(c0)
+				st.set_normal(rnorms[q[0]][q[1]])
+				st.add_vertex(rings[q[0]][q[1]])
 
 ## Colisión sin malla (barreras invisibles mínimas, rampas de física).
 func collider(pos: Vector3, size: Vector3, yaw_deg := 0.0, layer := 1) -> void:
