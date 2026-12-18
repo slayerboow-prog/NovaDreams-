@@ -35,6 +35,7 @@ var active := false
 var flicks := 0
 var tucked := false
 var tuck_amount := 0.0               # 0..1 suavizado (animación)
+var shape_tuck := false              # mortal sin tirabuzón: forma agrupada aunque no se mantenga el botón
 var spotting := false                # preparando el aterrizaje
 var style := ""                      # back, front, side, cork, butterfly
 var twist_period := TAU              # cork: vueltas completas; tirabuzón añadido: medias vueltas
@@ -121,6 +122,7 @@ func reset(kind := "run", speed := 0.0) -> void:
 	flicks = 0
 	tucked = false
 	tuck_amount = 0.0
+	shape_tuck = false
 	spotting = false
 	style = ""
 	drive = 0.0
@@ -631,13 +633,18 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 		# Sideflip: siempre en bola (rodillas al pecho) y girando rápido hasta casi la vertical.
 		# Abierto y lento parecía una hélice tumbada en el aire.
 		tuck_target = 1.0
+	# Backflip / frontflip sin tirabuzón: el CUERPO se ve siempre agrupado (rodillas al pecho), se
+	# pulse el botón un instante o se mantenga (solo forma; la física del giro no cambia).
+	# Se abre si se tira en contra (drive < 0)
+	shape_tuck = active and style in ["back", "front", "gainer"] and dir.pitch != 0 and not twist_shape() \
+			and not settled.pitch and drive >= 0.0
 	if active and twist_shape() and style != "side" and not all_settled():
 		# (aunque se mantenga el botón de mortal: en el tirabuzón nunca va en bola)
 		tucked = false
-		# Mortal con tirabuzón, como un gimnasta: con 1 tirabuzón (piru) va medio agrupado (60 %,
-		# rodillas dobladas) con las piernas juntas; con más de 1 se estira del todo, piernas juntas
+		# Mortal con tirabuzón: con 1 tirabuzón va encogido al 50 % (rodillas y cadera dobladas,
+		# piernas juntas); con más de 1 se estira al 80 % (queda un 20 % de agrupado)
 		var ntw := maxf(float(goal.twist) * twist_period, absf(total.twist)) / TAU
-		tuck_target = lerpf(0.6, 0.0, clampf((ntw - 1.0) / 0.25, 0.0, 1.0))
+		tuck_target = lerpf(0.5, 0.2, clampf((ntw - 1.0) / 0.25, 0.0, 1.0))
 	# Modo gestos: el botón de mortal agrupa de golpe (~0,12 s), como un atleta que se encoge
 	var close_rate := 9.5 if layout_twist else 9.0
 	tuck_amount = move_toward(tuck_amount, tuck_target, dt * (close_rate if tuck_target > tuck_amount else 6.0))

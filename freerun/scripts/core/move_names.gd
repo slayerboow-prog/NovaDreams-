@@ -11,9 +11,9 @@ const ES := {
 	"Double Backflip": "Doble mortal atrás", "Triple Backflip": "Triple mortal atrás",
 	# Triples, cuádruples... (botón de mortal repetido con altura)
 	"Triple Gainer": "Triple mortal atrás en carrera", "Triple Sideflip": "Triple mortal lateral", "Triple Aerial": "Triple rueda sin manos", "Triple Chutada": "Triple chutada", "Triple Arabian": "Triple árabe", "Triple Full": "Triple mortal con doble tirabuzón", "Triple Full In": "Triple mortal con tirabuzón",
-	"Quadruple Backflip": "Cuádruple mortal atrás", "Quadruple Gainer": "Cuádruple mortal atrás en carrera", "Quadruple Front": "Cuádruple mortal adelante", "Quadruple Sideflip": "Cuádruple mortal lateral", "Quadruple Aerial": "Cuádruple rueda sin manos", "Quadruple Chutada": "Cuádruple chutada", "Quadruple Cork": "Cuádruple sacacorchos", "Quadruple Arabian": "Cuádruple árabe", "Quadruple Full": "Cuádruple mortal con doble tirabuzón", "Quadruple Full In": "Cuádruple mortal con tirabuzón",
-	"Quintuple Backflip": "Quíntuple mortal atrás", "Quintuple Gainer": "Quíntuple mortal atrás en carrera", "Quintuple Front": "Quíntuple mortal adelante", "Quintuple Sideflip": "Quíntuple mortal lateral", "Quintuple Aerial": "Quíntuple rueda sin manos", "Quintuple Chutada": "Quíntuple chutada", "Quintuple Cork": "Quíntuple sacacorchos", "Quintuple Arabian": "Quíntuple árabe", "Quintuple Full": "Quíntuple mortal con doble tirabuzón", "Quintuple Full In": "Quíntuple mortal con tirabuzón",
-	"Sextuple Backflip": "Séxtuple mortal atrás", "Sextuple Gainer": "Séxtuple mortal atrás en carrera", "Sextuple Front": "Séxtuple mortal adelante", "Sextuple Sideflip": "Séxtuple mortal lateral", "Sextuple Aerial": "Séxtuple rueda sin manos", "Sextuple Chutada": "Séxtuple chutada", "Sextuple Cork": "Séxtuple sacacorchos", "Sextuple Arabian": "Séxtuple árabe", "Sextuple Full": "Séxtuple mortal con doble tirabuzón", "Sextuple Full In": "Séxtuple mortal con tirabuzón",
+	"Quadruple Backflip": "Cuádruple mortal atrás", "Quadruple Gainer": "Cuádruple mortal atrás en carrera", "Quadruple Front": "Cuádruple mortal adelante", "Quadruple Sideflip": "Cuádruple mortal lateral", "Quadruple Aerial": "Cuádruple rueda sin manos", "Quadruple Chutada": "Cuádruple chutada", "Quadruple Cork": "Cuádruple cork", "Quadruple Arabian": "Cuádruple árabe", "Quadruple Full": "Cuádruple mortal con doble tirabuzón", "Quadruple Full In": "Cuádruple mortal con tirabuzón",
+	"Quintuple Backflip": "Quíntuple mortal atrás", "Quintuple Gainer": "Quíntuple mortal atrás en carrera", "Quintuple Front": "Quíntuple mortal adelante", "Quintuple Sideflip": "Quíntuple mortal lateral", "Quintuple Aerial": "Quíntuple rueda sin manos", "Quintuple Chutada": "Quíntuple chutada", "Quintuple Cork": "Quíntuple cork", "Quintuple Arabian": "Quíntuple árabe", "Quintuple Full": "Quíntuple mortal con doble tirabuzón", "Quintuple Full In": "Quíntuple mortal con tirabuzón",
+	"Sextuple Backflip": "Séxtuple mortal atrás", "Sextuple Gainer": "Séxtuple mortal atrás en carrera", "Sextuple Front": "Séxtuple mortal adelante", "Sextuple Sideflip": "Séxtuple mortal lateral", "Sextuple Aerial": "Séxtuple rueda sin manos", "Sextuple Chutada": "Séxtuple chutada", "Sextuple Cork": "Séxtuple cork", "Sextuple Arabian": "Séxtuple árabe", "Sextuple Full": "Séxtuple mortal con doble tirabuzón", "Sextuple Full In": "Séxtuple mortal con tirabuzón",
 	"Double Front": "Doble mortal adelante", "Triple Front": "Triple mortal adelante",
 	"Back Half": "Mortal atrás con medio giro", "Back Full": "Mortal atrás con tirabuzón",
 	"Back 1.5": "Mortal atrás con tirabuzón y medio", "Double Full": "Mortal con doble tirabuzón",
@@ -30,9 +30,9 @@ const ES := {
 	"Vault Gainer": "Mortal atrás tras pasavallas",
 	# Corks
 	"Chutada": "Chutada", "Double Chutada": "Doble chutada",
-	"Cork": "Sacacorchos", "Corkscrew": "Sacacorchos", "Cork 540": "Sacacorchos 540",
-	"Cork 720": "Sacacorchos 720", "Cork 1080": "Sacacorchos 1080",
-	"Double Cork": "Doble sacacorchos", "Triple Cork": "Triple sacacorchos",
+	"Cork": "Cork", "Corkscrew": "Cork", "Cork 540": "Cork 540",
+	"Cork 720": "Cork 720", "Cork 1080": "Cork 1080",
+	"Double Cork": "Doble cork", "Triple Cork": "Triple cork",
 	# Laterales y aerials
 	"Sideflip": "Mortal lateral", "Double Sideflip": "Doble mortal lateral",
 	"Wall Sideflip": "Mortal lateral desde pared", "Raiz": "Raiz (lateral con medio giro)",
@@ -128,7 +128,7 @@ const WORDS := [["Back Full", "mortal atrás con tirabuzón"], ["Front Full", "m
 	["Dash Vault", "dash"], ["360 Kick", "patada 360"], ["Backflip", "mortal atrás"],
 	["Frontflip", "mortal adelante"], ["Sideflip", "mortal lateral"], ["Gainer", "mortal atrás en carrera"],
 	["Butterfly", "mariposa"], ["Aerial", "rueda sin manos"], ["aerial", "rueda sin manos"],
-	["Cork", "sacacorchos"], ["Wall flip", "mortal desde pared"], ["wall run", "carrera por pared"],
+	["Cork", "cork"], ["Wall flip", "mortal desde pared"], ["wall run", "carrera por pared"],
 	["Wall run", "carrera por pared"], ["wall climb", "subida de pared"], ["Kong", "gato"], ["kong", "gato"],
 	["Dash", "dash"]]
 

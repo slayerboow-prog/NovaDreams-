@@ -74,7 +74,7 @@ var one_foot_on := false               # 1 PIE activado (lo pone el juego): todo
 const FLICK_TIME := 0.22              # en el suelo: un gesto rápido es acrobacia, lento es cámara
 const FLICK_PX := 48.0
 const PAD_LABELS := {0: "LATERAL", 1: "ADEL.+GIRO", 2: "ADELANTE", 3: "RUEDA AÉREA", 4: "LATERAL",
-	-1: "SACACORCHOS", -2: "ATRÁS", -3: "SACACORCHOS"}
+	-1: "CORK", -2: "ATRÁS", -3: "CORK"}
 
 func _ready() -> void:
 	rebuild_moves()
