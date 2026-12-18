@@ -36,8 +36,17 @@ void fragment() {
 	vec3 nw = normalize(vec3(-g.x, 1.0, -g.y));
 	NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 	vec3 base = mix(shallow.rgb, deep.rgb, smoothstep(0.0, 1.0, depth01));
+	// Manchas grandes de color (corrientes, fondos distintos) y oleaje ancho que se ve de lejos
+	float patch = sin(p.x * 0.013 + sin(p.y * 0.011) * 2.0) * 0.5 + sin(p.y * 0.017 - p.x * 0.006 + 1.7) * 0.5;
+	base *= 0.88 + 0.16 * patch;
+	base = mix(base, base * vec3(0.85, 1.05, 1.08), smoothstep(-0.4, 0.8, patch) * 0.35 * depth01);
+	float swell = sin(p.x * 0.09 + p.y * 0.05 + t * 0.8) * 0.5 + 0.5;
+	base *= 0.94 + 0.08 * swell;
+	// Más saturado y profundo hacia el horizonte (el agua lejana no se ve blanquecina)
+	float dist = length(wpos - CAMERA_POSITION_WORLD);
+	base = mix(base, vec3(0.03, 0.2, 0.45), smoothstep(80.0, 600.0, dist) * 0.55 * depth01);
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
-	vec3 c = mix(base, sky_tint.rgb, fres * 0.55);
+	vec3 c = mix(base, sky_tint.rgb, fres * 0.42);
 	// Espuma en la orilla: bandas que van y vienen
 	float wob = sin(t * 1.1 + p.x * 0.37 + sin(p.y * 0.29 + t * 0.6) * 2.0) * 0.5 + 0.5;
 	float fm = smoothstep(0.55, 1.0, foam * (0.75 + 0.25 * wob));

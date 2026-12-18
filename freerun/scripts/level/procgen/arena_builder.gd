@@ -79,13 +79,21 @@ static func _deck(rng: RandomNumberGenerator, L: float, zf: float, zb: float) ->
 		for x in [LEFT + 1.5, RIGHT - 1.5]:
 			_kit.cyl(_w(x, -4.0, z), 0.55, 6.0, "arena_conc_d", false, Basis(), 8)
 		z -= 12.0
-	# (las juntas las dibuja la propia textura del hormigón; aquí solo cambios de tono)
-	# Variación de tono: algunas losas algo más claras (hormigón vertido en días distintos)
-	for i in 18:
-		var side := -1.0 if i % 3 != 0 else 1.0
-		var gx: float = (LEFT + 4.0 * (1 + rng.randi() % 4)) if side < 0 else (LANE_CLEAR + 0.4 + 4.0 * (rng.randi() % 2))
-		var gz := zf - 4.0 - 4.0 * float(rng.randi() % int((zf - zb) / 4.0 - 2))
-		_bx(gx + 0.05, gx + 3.95, DECK_Y, DECK_Y + 0.004, gz - 3.95, gz - 0.05, "arena_deck_l" if i % 2 == 0 else "arena_deck_d", false)
+	# Zonas de pavimento deportivo junto al carril: goma oscura de recepción y colchonetas azules,
+	# con líneas amarillas de seguridad (todo a ras de suelo: no cambia la colisión)
+	z = zf - 8.0
+	var k := 0
+	while z > zb + 14.0:
+		var sd := -1.0 if k % 2 == 0 else 1.0
+		var x0 := sd * (LANE_CLEAR + 0.6)
+		var x1 := sd * (LANE_CLEAR + 0.6 + rng.randf_range(3.0, 5.5))
+		var zl := rng.randf_range(5.0, 9.0)
+		var m := "rubber" if k % 3 != 2 else "sport_blue"
+		_bx(minf(x0, x1), maxf(x0, x1), DECK_Y, DECK_Y + 0.006, z - zl, z, m, false)
+		for zz in [z - zl, z]:
+			_bx(minf(x0, x1), maxf(x0, x1), DECK_Y + 0.007, DECK_Y + 0.01, zz - 0.06, zz + 0.06, "sport_yellow", false)
+		z -= zl + rng.randf_range(7.0, 14.0)
+		k += 1
 
 # ------------------------------------------------------------------ bordes del carril
 
@@ -397,6 +405,11 @@ static func _wood_box(center: Vector3, size: Vector3, yaw: float, col := true) -
 		k.box(center + b * Vector3(0, h.y - 0.025, sz * (h.z + 0.005)), Vector3(size.x, 0.05, 0.02), "arena_wood_d", yaw, false)
 	for sx in [-1.0, 1.0]:
 		k.box(center + b * Vector3(sx * (h.x + 0.005), h.y - 0.025, 0), Vector3(0.02, 0.05, size.z), "arena_wood_d", yaw, false)
+	# Zócalo de goma y marcas amarillas en las esquinas de arriba (como las cajas de competición)
+	k.box(center + b * Vector3(0, -h.y + 0.03, 0), Vector3(size.x + 0.02, 0.06, size.z + 0.02), "rubber", yaw, false)
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			k.box(center + b * Vector3(sx * (h.x - 0.2), h.y + 0.004, sz * (h.z - 0.03)), Vector3(0.4, 0.008, 0.06), "sport_yellow", yaw, false)
 	# Asideros (ranuras oscuras) en las caras largas si la caja es alta
 	if size.y >= 0.7:
 		for sz in [-1.0, 1.0]:
@@ -409,6 +422,15 @@ static func _conc_wall(center: Vector3, size: Vector3, yaw: float, mat := "arena
 	var b := Basis(Vector3.UP, deg_to_rad(yaw))
 	k.box(center + b * Vector3(0, size.y * 0.5 - 0.03, 0), Vector3(size.x + 0.06, 0.07, size.z + 0.06), "arena_conc_d", yaw, false)
 	k.box(center + b * Vector3(0, -size.y * 0.5 + 0.06, 0), Vector3(size.x + 0.02, 0.12, size.z + 0.02), "arena_conc_d", yaw, false)
+	# Canto amarillo de seguridad en los muros de vault y juntas verticales entre paneles
+	if size.y <= 1.5:
+		for sz in [-1.0, 1.0]:
+			k.box(center + b * Vector3(0, size.y * 0.5 + 0.01, sz * (size.z * 0.5 + 0.02)), Vector3(size.x + 0.06, 0.05, 0.04), "sport_yellow", yaw, false)
+	var nj := int(size.x / 1.8)
+	for j in range(1, nj + 1):
+		var xx := -size.x * 0.5 + size.x * j / float(nj + 1)
+		for sz in [-1.0, 1.0]:
+			k.box(center + b * Vector3(xx, 0.0, sz * (size.z * 0.5 + 0.004)), Vector3(0.03, size.y * 0.92, 0.01), "arena_conc_d", yaw, false)
 
 ## Viste una pieza del recorrido generado según su material (la colisión es la de siempre).
 ## Devuelve true si la pieza ya está construida (el llamador no añade la caja normal).
@@ -431,7 +453,15 @@ static func dress(kit: WorldKit, c: Dictionary, p: Dictionary, center: Vector3, 
 		kit.box(center + b * Vector3(0, -size.y * 0.1, 0), Vector3(size.x, 0.04, 0.05), "graphite", yaw, false)
 		return true
 	if kind == "bar" and mat == "steel":
-		kit.box(center, size, "graphite", yaw)
+		# Barra de entrenamiento: tubo de acero con anclajes en los extremos (colisión = caja)
+		kit.collider(center, size, yaw)
+		var yb := Basis(Vector3.UP, deg_to_rad(yaw))
+		var along := yb.x if size.x >= size.z else yb.z
+		var ln := maxf(size.x, size.z)
+		var r := clampf(minf(size.y, minf(size.x, size.z)) * 0.5, 0.03, 0.06)
+		kit.pipe(center - along * ln * 0.5, center + along * ln * 0.5, r, "steel", false)
+		for e in [-1.0, 1.0]:
+			kit.box(center + along * (ln * 0.5 - 0.03) * e, Vector3(0.12, 0.12, 0.12), "graphite", yaw, false)
 		return true
 	match mat:
 		"arena_wood":
@@ -501,19 +531,160 @@ static func _entrance(zf: float) -> void:
 # ------------------------------------------------------------------ paisaje lejano (sin colisión)
 
 static func _skyline(rng: RandomNumberGenerator, L: float, zb: float) -> void:
-	_kit.vis_end = 1400.0
-	var glass := ["tower_glass", "tower_glass_g", "tower_glass_c", "facade_w", "facade_b"]
-	# Ciudad costera al fondo: torres de alturas variadas (más altas en el centro)
-	for i in 34:
-		var x := rng.randf_range(70.0, 190.0)
-		var z := zb - rng.randf_range(40.0, 170.0)
-		var cen := 1.0 - clampf(absf(x - 130.0) / 60.0, 0.0, 1.0)
-		var h := rng.randf_range(14.0, 30.0) + cen * rng.randf_range(10.0, 55.0)
-		var w := rng.randf_range(10.0, 22.0)
-		var m: String = glass[rng.randi() % glass.size()]
-		_bx(x - w * 0.5, x + w * 0.5, -1.0, h, z - w * 0.5, z + w * 0.5, m, false)
-		if h > 40.0:
-			_bx(x - w * 0.3, x + w * 0.3, h, h + 4.0, z - w * 0.3, z + w * 0.3, "arena_conc_d", false)
+	## Costa mediterránea al fondo y a la derecha (sin colisión, en el kit lejano): playa, ciudad
+	## de estuco con balcones y azoteas, torres modernas en el centro, puerto, barcos, colinas
+	## verdes y cordilleras en el horizonte. Todo con materiales compartidos (pocas mallas).
+	_kit.vis_end = 1600.0
+	var LX := 90.0                         # orilla de la ciudad (x local)
+	var Z0 := zb + 40.0
+	var Z1 := zb - 330.0
+	# Tierra firme y paseo marítimo, playa en pendiente hacia el agua
+	_bx(LX + 22.0, LX + 420.0, -2.0, 1.2, Z1, Z0, "plaza", false)
+	_bx(LX + 8.0, LX + 22.0, -2.0, 0.9, Z1, Z0, "sidewalk", false)
+	_kit.box_basis(_w(LX + 2.0, -0.55, (Z0 + Z1) * 0.5), Vector3(16.0, 1.0, Z0 - Z1),
+		Courses.basis_of(_c) * Basis(Vector3.FORWARD, deg_to_rad(4.0)), "sand", false)
+	# Promontorio rocoso con su cala (como el de la referencia), delante de la ciudad
+	_kit.rock(_w(LX - 6.0, 2.0, Z0 - 20.0), Vector3(34.0, 14.0, 40.0), "rock", 20.0, false, 0.35, false)
+	_kit.rock(_w(LX + 6.0, 5.0, Z0 - 12.0), Vector3(22.0, 12.0, 26.0), "grass", 40.0, false, 0.3, false)
+	# Manzanas de edificios de estuco (alturas de 4 a 9 plantas), más altas hacia dentro
+	var facades := ["facade_w", "facade_o", "facade_t", "facade_lemon", "facade_coral", "facade_w", "facade_sky", "facade_o"]
+	var z := Z0 - 8.0
+	var row := 0
+	while z > Z1 + 20.0:
+		var x := LX + 26.0 + rng.randf_range(0.0, 6.0)
+		while x < LX + 250.0:
+			var w := rng.randf_range(12.0, 22.0)
+			var d := rng.randf_range(12.0, 18.0)
+			var depth_k := clampf((x - LX) / 200.0, 0.0, 1.0)
+			var floors := int(rng.randf_range(4.0, 7.0) + depth_k * rng.randf_range(0.0, 6.0))
+			var m: String = facades[rng.randi() % facades.size()]
+			_med_building(x, x + w, z - d, z, floors, m, rng)
+			x += w + rng.randf_range(3.0, 9.0)
+		z -= rng.randf_range(24.0, 32.0)
+		row += 1
+	# Torres modernas de cristal en el centro (perfil reconocible, con remate y antena)
+	var glass := ["tower_glass", "tower_glass_g", "tower_glass_c", "tower_glass"]
+	for i in 9:
+		var tx := LX + 70.0 + i * 17.0 + rng.randf_range(-4.0, 4.0)
+		var tz := zb - 120.0 - rng.randf_range(0.0, 110.0)
+		var cen := 1.0 - absf(float(i) - 4.0) / 4.0
+		var h := 48.0 + cen * 60.0 + rng.randf_range(-6.0, 10.0)
+		_tower_bld(tx, tz, rng.randf_range(12.0, 17.0), h, glass[i % glass.size()])
+	# Puerto: dique con grúas y contenedores, a la izquierda de la ciudad
+	var px := LX - 10.0
+	var pz := Z1 + 60.0
+	_bx(px - 40.0, px + 10.0, -2.0, 1.0, pz - 20.0, pz, "concrete_d", false)
+	for i in 3:
+		_crane(px - 32.0 + i * 13.0, pz - 3.0)
+	for i in 10:
+		var cm: String = ["cont_r", "cont_b", "cont_g", "cont_w"][i % 4]
+		_bx(px - 34.0 + (i % 5) * 6.5, px - 28.5 + (i % 5) * 6.5, 1.0, 3.6 + float(i / 5) * 2.6, pz - 16.0 + float(i / 5) * 3.0, pz - 13.6 + float(i / 5) * 3.0, cm, false)
+	# Barcos y veleros fondeados
+	for bt in [[40.0, zb - 40.0, 1.0], [70.0, zb - 150.0, 1.6], [-30.0, zb - 90.0, 0.8], [120.0, 30.0, 1.2], [-70.0, zb - 200.0, 2.4], [60.0, -40.0, 0.7]]:
+		_boat(bt[0], bt[1], bt[2], rng)
+	# Colinas verdes detrás de la ciudad y cordilleras en el horizonte (malla de picos, sin colisión)
+	_mountains(rng, [
+		[LX + 200.0, Z1 - 70.0, 520.0, 110.0, 70.0, 0.0],
+		[-380.0, zb - 640.0, 700.0, 300.0, 170.0, 1.0],
+		[260.0, zb - 760.0, 820.0, 320.0, 210.0, 1.0],
+		[760.0, zb - 520.0, 520.0, 260.0, 150.0, 1.0],
+		[-700.0, zb - 260.0, 420.0, 220.0, 110.0, 1.0]])
+
+## Cordilleras: tiras de picos con laderas verdes abajo y roca arriba (color de vértice), una
+## sola malla para todas. r = [x, z, ancho, fondo, altura máx, rocosa 0..1] en coordenadas locales.
+static func _mountains(rng: RandomNumberGenerator, ranges: Array) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var green := Color(0.13, 0.22, 0.14)
+	var rock := Color(0.3, 0.3, 0.29)
+	for r in ranges:
+		var n := 28
+		var pts := []
+		for i in n + 1:
+			var t := float(i) / n
+			var env := sin(t * PI)
+			var hh: float = r[4] * env * (0.55 + 0.45 * absf(sin(t * 9.0 + rng.randf() * 0.8))) * rng.randf_range(0.85, 1.1)
+			pts.append([lerpf(-0.5, 0.5, t) * r[2], hh, rng.randf_range(-0.12, 0.12) * r[3]])
+		for i in n:
+			for side in [-1.0, 1.0]:
+				var a0: Array = pts[i]
+				var a1: Array = pts[i + 1]
+				var p0 := Courses.to_world(_c, Vector3(r[0] + a0[0], a0[1], r[1] + a0[2]))
+				var p1 := Courses.to_world(_c, Vector3(r[0] + a1[0], a1[1], r[1] + a1[2]))
+				var b0 := Courses.to_world(_c, Vector3(r[0] + a0[0] * 1.08, -3.0, r[1] + side * r[3] * 0.5))
+				var b1 := Courses.to_world(_c, Vector3(r[0] + a1[0] * 1.08, -3.0, r[1] + side * r[3] * 0.5))
+				var c0 := green.lerp(rock, clampf(a0[1] / r[4] * (0.6 + r[5] * 0.6), 0.0, 1.0))
+				var c1 := green.lerp(rock, clampf(a1[1] / r[4] * (0.6 + r[5] * 0.6), 0.0, 1.0))
+				var tri := [[b0, green], [p0, c0], [p1, c1], [b0, green], [p1, c1], [b1, green]] if side > 0 else [[b0, green], [p1, c1], [p0, c0], [b0, green], [b1, green], [p1, c1]]
+				for v in tri:
+					st.set_color(v[1])
+					st.add_vertex(v[0])
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.roughness = 1.0
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.name = "Mountains"
+	_kit.root.add_child(mi)
+
+## Edificio residencial mediterráneo: cuerpo con ventanas, balcones corridos en la fachada que
+## mira al mar, cornisa, azotea con casetón, depósito y antenas; a veces un ático retranqueado.
+static func _med_building(x0: float, x1: float, z0: float, z1: float, floors: int, m: String, rng: RandomNumberGenerator) -> void:
+	var fh := 3.1
+	var h := 1.2 + floors * fh
+	_bx(x0, x1, -1.0, h, z0, z1, m, false)
+	# Planta baja comercial más oscura (toldos de colores)
+	_bx(x0 - 0.05, x1 + 0.05, 1.2, 4.2, z0 - 0.05, z1 + 0.05, "stucco_w", false)
+	var awn: String = ["mat_red", "sport_blue", "stucco_t", "sport_yellow"][rng.randi() % 4]
+	_bx(x0 - 1.4, x0, 3.6, 3.9, z0 + 1.0, z1 - 1.0, awn, false)
+	# Balcones en cada planta hacia el mar (cara -x) y hacia la arena (cara +z)
+	for f in range(1, floors):
+		var y := 1.2 + f * fh
+		_bx(x0 - 1.1, x0, y, y + 0.18, z0 + 0.8, z1 - 0.8, "stucco_w", false)
+		_bx(x0 - 1.12, x0 - 1.02, y + 0.18, y + 1.05, z0 + 0.8, z1 - 0.8, "glass", false)
+		if f % 2 == 0:
+			_bx(x0 + 1.0, x1 - 1.0, y, y + 0.16, z1, z1 + 0.9, "stucco_w", false)
+	# Cornisa y pretil de la azotea
+	_bx(x0 - 0.3, x1 + 0.3, h, h + 0.35, z0 - 0.3, z1 + 0.3, "stucco_w", false)
+	_bx(x0 + 1.0, x0 + 4.0, h + 0.35, h + 2.8, z0 + 1.0, z0 + 4.0, "stucco_w", false)
+	_kit.cyl(_w(x1 - 2.5, h + 1.3, z1 - 2.5), 0.9, 1.9, "steel", false, Basis(), 8)
+	if rng.randf() < 0.45:
+		_bx(x0 + 3.0, x1 - 2.0, h + 0.35, h + fh, z0 + 2.0, z1 - 2.0, m, false)
+		_bx(x0 + 2.0, x1 - 1.4, h + fh, h + fh + 0.3, z0 + 1.4, z1 - 1.4, "stucco_t", false)
+
+## Torre moderna: dos cuerpos retranqueados, bandas de forjado, remate y antena.
+static func _tower_bld(x: float, z: float, w: float, h: float, m: String) -> void:
+	var h1 := h * 0.68
+	_bx(x - w * 0.5, x + w * 0.5, -1.0, h1, z - w * 0.5, z + w * 0.5, m, false)
+	_bx(x - w * 0.38, x + w * 0.38, h1, h, z - w * 0.38, z + w * 0.38, m, false)
+	_bx(x - w * 0.52, x + w * 0.52, h1 - 0.6, h1 + 0.4, z - w * 0.52, z + w * 0.52, "concrete", false)
+	_bx(x - w * 0.42, x + w * 0.42, h, h + 2.2, z - w * 0.42, z + w * 0.42, "concrete_d", false)
+	_kit.cyl(_w(x, h + 8.0, z), 0.25, 12.0, "steel", false, Basis(), 6)
+
+## Grúa portuaria amarilla (pórtico y pluma).
+static func _crane(x: float, z: float) -> void:
+	for dx in [-3.0, 3.0]:
+		for dz in [-3.0, 3.0]:
+			_bx(x + dx - 0.35, x + dx + 0.35, 1.0, 22.0, z + dz - 0.35, z + dz + 0.35, "sport_yellow", false)
+	_bx(x - 3.6, x + 3.6, 20.0, 22.5, z - 3.6, z + 3.6, "sport_yellow", false)
+	_bx(x - 30.0, x + 12.0, 22.5, 24.0, z - 0.8, z + 0.8, "sport_yellow", false)
+	_bx(x - 2.0, x + 2.0, 24.0, 28.0, z - 1.5, z + 1.5, "graphite", false)
+
+## Barco: casco blanco con franja, cubierta, puente y (si es velero) mástil y vela.
+static func _boat(x: float, z: float, s: float, rng: RandomNumberGenerator) -> void:
+	var yaw := float(_c.yaw) + rng.randf_range(-40.0, 40.0)
+	var b := Courses.basis_of(_c) * Basis(Vector3.UP, deg_to_rad(yaw - float(_c.yaw)))
+	var p := _w(x, -0.3, z)
+	_kit.box_basis(p, Vector3(3.2, 1.4, 11.0) * s, b, "stucco_w", false)
+	_kit.box_basis(p + b * Vector3(0, 0.45 * s, 0), Vector3(3.24, 0.18, 11.04) * s, b, "sport_blue", false)
+	_kit.box_basis(p + b * Vector3(0, 1.1 * s, 1.0 * s), Vector3(2.4, 1.2, 4.0) * s, b, "stucco_w", false)
+	_kit.box_basis(p + b * Vector3(0, 1.3 * s, -0.95 * s), Vector3(2.3, 0.5, 0.1) * s, b, "glass", false)
+	if s < 1.0:
+		_kit.box_basis(p + b * Vector3(0, 6.0 * s, -1.0 * s), Vector3(0.18, 11.0, 0.18) * s, b, "steel", false)
+		_kit.box_basis(p + b * Vector3(0, 5.5 * s, -3.0 * s), Vector3(0.05, 8.0, 3.6) * s, b, "stucco_w", false)
 
 # ================================================================== ARENA FREERUN (circuito fijo)
 # Réplica pieza a pieza de la imagen de referencia: plaza costera compacta a varios niveles.
