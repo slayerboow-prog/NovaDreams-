@@ -8085,7 +8085,26 @@ func t_challenge_park() -> void:
 		var bad := []
 		var prev := 0
 		for st in pk.route:
+			match String(st.a):
+				"climb":
+					if not ParkourPhysics.all_ok(ParkourPhysics.check_climb(float(st.h))):
+						bad.append("muro %.1f m" % float(st.h))
+				"drop":
+					if not ParkourPhysics.all_ok(ParkourPhysics.check_drop(float(st.h), true)):
+						bad.append("bajada %.1f m" % float(st.h))
+				"rings":
+					var gs: Array = st.grips
+					for gi in range(1, gs.size()):
+						var dg := float(gs[gi - 1]) - float(gs[gi])
+						if dg < 1.6 or dg > 3.0:
+							bad.append("anillas a %.1f m" % dg)
+					var lp: Dictionary = pk.plats[int(st.to)]
+					var dl := float(gs[-1]) - (float(lp.c.z) + float(lp.size.z) * 0.5)
+					if dl < 0.4 or dl > 1.6:
+						bad.append("recepción de anillas a %.1f m" % dl)
 			if st.a != "jump":
+				if st.has("to"):
+					prev = int(st.to)
 				continue
 			var a: Dictionary = pk.plats[prev]
 			var b: Dictionary = pk.plats[int(st.to)]
@@ -8103,7 +8122,7 @@ func t_challenge_park() -> void:
 			if ok_n < 12:
 				bad.append("%d→%d ventana %d%%" % [prev, int(st.to), ok_n])
 			prev = int(st.to)
-		check("Parque %s: %d saltos dentro de la física del juego y con ventana de tiempo" % [d.id, pk.route.filter(func(s): return s.a == "jump").size()], bad.is_empty(), str(bad))
+		check("Parque %s: %d pasos (saltos, muros, bajadas, anillas) dentro de la física del juego y con ventana de tiempo" % [d.id, pk.route.size()], bad.is_empty(), str(bad))
 	# 2) Una plataforma que se desliza lleva al atleta encima
 	var pk := ChallengePark.start(game, "deriva")
 	pk.running = true
@@ -8161,6 +8180,20 @@ func t_challenge_park() -> void:
 		check("Parque %s: el bot llega a la META (%s, caídas %d, %d★)" % [d.id, ChallengePark.fmt(pk.time), pk.falls, int(pk.result.get("stars", 0))],
 			pk.done and pk.falls <= 2, "ruta %d/%d z=%.1f golpes %s %s" % [r.ri, pk.route.size(), r.z, str(pk.hits.slice(0, 4)), r.trace])
 		game.ui.result_panel.visible = false
+		var need_g := 0
+		var need_w := 0
+		var beams := 0
+		for s2 in pk.route:
+			if s2.a == "rings":
+				need_g += (s2.grips as Array).size()
+			if s2.a == "climb":
+				need_w += 1
+		for e in pk.plats:
+			if float(e.size.x) < 0.5:
+				beams += 1
+		if need_g > 0 or need_w > 0 or beams > 0:
+			check("Parque %s: se cuelga de %d/%d anillas, trepa %d/%d muros y se equilibra en las vigas (brazos %.2f)" % [d.id, int(r.grips), need_g, int(r.walls), need_w, float(r.balance)],
+				int(r.grips) >= need_g and int(r.walls) == need_w and (beams == 0 or float(r.balance) > 0.5), "")
 	ChallengePark.clear(game)
 	game.start_mode("freerun")
 
@@ -8176,7 +8209,7 @@ func _park_ready(pk: ChallengePark, from: int, to: int, t0: float, rolling: bool
 		var b := pk.plat_pos(to, tt)
 		if absf(b.x - a.x) > float(pk.plats[to].size.x) * 0.5 - 0.75:
 			return false
-		if b.y - a.y > 0.35 or a.y - b.y > 1.6:
+		if b.y - a.y > 0.35 or a.y - b.y > 3.0:
 			return false
 		if not pk.solid(to, tt):
 			return false
@@ -8196,7 +8229,7 @@ func _park_bot(pk: ChallengePark) -> Dictionary:
 	game.ui.countdown.cancel()
 	game.router.enabled = true
 	player.camera_yaw = 0.0
-	var st := {"ri": 0, "cur": 0, "phase": "", "falls": 0, "z": 0.0, "trace": []}
+	var st := {"ri": 0, "cur": 0, "phase": "", "falls": 0, "z": 0.0, "trace": [], "grips": 0, "walls": 0, "balance": 0.0}
 	var cp_ri := {}
 	for i in pk.route.size():
 		if pk.route[i].a == "jump":
@@ -8252,6 +8285,82 @@ func _park_bot(pk: ChallengePark) -> Dictionary:
 						st.ri += 1
 						st.phase = ""
 						st.trace.append("en %d (%s) t=%.1f" % [to, pk.plats[to].kind, pk.time])
+			"walk":
+				# Viga: al paso, centrado (el atleta abre los brazos para equilibrarse)
+				i.sprint = false
+				i.move = Vector2(clampf(-l.x * 1.2, -0.4, 0.4), 0.55)
+				if String(pk.plats[st.cur].kind) == "pad" and float(pk.plats[st.cur].size.x) < 0.5:
+					st.balance = maxf(float(st.balance), player.balance_w)
+				if player.is_on_floor() and pk._on_plat(int(s.to), l):
+					st.cur = int(s.to)
+					st.ri += 1
+					st.trace.append("en %d (%s) t=%.1f" % [int(s.to), pk.plats[int(s.to)].kind, pk.time])
+			"drop":
+				i.sprint = false
+				i.move = Vector2(xc, 0.6)
+				if player.is_on_floor() and pk._on_plat(int(s.to), l):
+					st.cur = int(s.to)
+					st.ri += 1
+			"climb":
+				# Muro de velocidad: carrera, salto a la pared, colgarse y SALTO para subir
+				var S := PlayerController.State
+				if st.phase == "":
+					i.sprint = true
+					i.move = Vector2(xc, 1.0)
+					if l.z <= float(s.z) + 1.6:
+						i.jump_pressed = true
+						i.jump_held = true
+						st.phase = "climb"
+				elif st.phase == "climb":
+					i.jump_held = true
+					i.move = Vector2(0, 0.8)
+					if player.state == S.HANG and player.state_time > 0.2:
+						i.jump_pressed = true
+					if player.state == S.GROUND and pk._on_plat(int(s.to), l):
+						st.cur = int(s.to)
+						st.ri += 1
+						st.phase = ""
+						st.trace.append("muro t=%.1f" % pk.time)
+						st.walls += 1
+					elif player.state == S.GROUND and l.z > float(s.z):
+						st.phase = ""                     # no llegó: otra vez desde atrás
+						i.move = Vector2(0, -0.6)
+			"rings":
+				# Anillas: debajo de la primera, salto vertical, balanceo con el joystick adelante y
+				# suelta subiendo hacia delante (lache) a la siguiente; de la última, a la plataforma.
+				var S := PlayerController.State
+				var gs: Array = s.grips
+				i.sprint = false
+				if player.state == S.HANG:
+					st.hung = true
+					var wp: Vector3 = pk.local(player.hang.get("wall_point", player.global_position))
+					if absf(wp.z - float(st.get("grip_z", 999.0))) > 0.5:
+						st.grip_z = wp.z
+						st.grips += 1
+						st.amp = 0.0
+					i.move = Vector2(0, 1)
+					var ph := float(player.hang.get("phi", 0.0))
+					st.amp = maxf(float(st.get("amp", 0.0)), absf(ph))
+					i.jump_pressed = float(st.amp) > 0.9 and ph > 0.55 and float(player.hang.get("omega", 0.0)) > 0.0
+				elif player.is_on_floor():
+					if pk._on_plat(int(s.to), l):
+						st.cur = int(s.to)
+						st.ri += 1
+						st.hung = false
+						st.grip_z = 999.0
+						st.trace.append("anillas t=%.1f" % pk.time)
+					else:
+						var dz: float = l.z - float(gs[0])
+						if dz < 0.15:
+							i.move = Vector2(xc, -0.6)
+						elif dz < 0.6:
+							i.move = Vector2.ZERO
+							i.jump_pressed = true
+							i.jump_held = true
+						else:
+							i.move = Vector2(xc, 0.5)
+				else:
+					i.move = Vector2(0, 0.5)
 			"hop":
 				i.sprint = true
 				i.move = Vector2(xc, 1.0)

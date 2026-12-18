@@ -26,6 +26,8 @@ uniform int tex_mode = 0;
 uniform float tex_scale = 0.5;          // repeticiones por metro
 uniform float tex_strength = 0.7;
 uniform vec3 tex_avg = vec3(0.5);        // color medio de la textura
+// 1 = textura pegada a la pieza (coordenadas locales): piezas que se mueven o giran
+uniform float local_space = 0.0;
 
 varying vec3 wpos;
 varying vec3 wnorm;
@@ -61,6 +63,10 @@ float joint(float x, float period, float width) {
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnorm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	if (local_space > 0.5) {
+		wpos = VERTEX;
+		wnorm = NORMAL;
+	}
 	if (wind > 0.0) {
 		// Vaivén lento de toda la copa + rachas + temblor de hojas que cambia de un vértice a otro
 		float ph = wpos.x * 0.21 + wpos.z * 0.17;

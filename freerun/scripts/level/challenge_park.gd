@@ -12,6 +12,10 @@ extends Node3D
 ##   roller   rodillo giratorio que cruza la pasarela: hay que saltarlo o te tira
 ##   sweeper  aspa que barre la plataforma alrededor de un poste: saltarla o esperar a que pase
 ##   pendulum bola que cruza la pasarela de lado a lado: pasar cuando se aleja
+##   rings    anillas colgadas sobre el agua: agarre, balanceo y lache de una a otra (son barras
+##            finas: usan el balanceo de barras del personaje tal cual)
+##   beam     viga de equilibrio de 30 cm (postura de equilibrio de superficies estrechas)
+##   wall     muro de velocidad: carrera, trepada (wall climb + subida) y bajada a la plataforma
 ## Todo se mueve con el reloj del parque (determinista) y la física del personaje es la de siempre:
 ## las plataformas móviles son AnimatableBody3D (move_and_slide arrastra al atleta) y los golpes
 ## usan la caída que ya existía (PlayerController.knock).
@@ -36,6 +40,14 @@ const LIST := [
 		"segs": [["pad", 6.0], ["pend", 13.0, [-5.0, -9.5], 3.2], ["slide", 3.2, 1.7, 1.5, 4.4, 0.25], ["pad", 4.0, 1.7, "cp"],
 			["vanish", 5, 2.4, 1.5, 3.2], ["pad", 3.6, 1.7], ["roll", 10.0, [-3.5, -7.0], 3.0], ["pad", 4.0, 1.7, "cp"],
 			["lift", 3.2, 1.7, 0.8, 4.4, 0.3], ["sweep", 9.0, 1.7, 1.6], ["pad", 6.0, 1.7, "finish"]]},
+	{"id": "selva", "title": "SELVA DE\nANILLAS", "color": "3ef08a", "tag": "BALANCEO Y EQUILIBRIO", "diff": 2, "par": [40.0, 60.0],
+		"desc": "Cuélgate, balancéate y suéltate de anilla en anilla sobre el agua; en medio, una viga de 30 cm.",
+		"segs": [["pad", 6.0], ["rings", 4, 2.4], ["pad", 4.0, 1.0, "cp"], ["beam", 7.0], ["pad", 3.6, 0.0],
+			["rings", 3, 2.4], ["pad", 6.0, 1.0, "finish"]]},
+	{"id": "muralla", "title": "LA\nMURALLA", "color": "ff9d3c", "tag": "MUROS Y VIGAS", "diff": 3, "par": [45.0, 70.0],
+		"desc": "Muros de velocidad que hay que subir corriendo y vigas estrechas entre ellos. Fuerza, técnica y equilibrio.",
+		"segs": [["pad", 9.0], ["wall", 2.4, 3.0], ["pad", 4.0, 1.2, "cp"], ["beam", 6.0], ["pad", 7.0, 0.0],
+			["wall", 2.7, 3.0], ["pad", 4.0, 1.2], ["slide", 3.2, 1.7, 1.4, 4.2, 0.0], ["pad", 6.0, 1.7, "finish"]]},
 ]
 
 static var current: ChallengePark
@@ -56,6 +68,13 @@ var route: Array = []          # guion para el bot de pruebas: {a, z, to/hz}
 var result: Dictionary = {}
 var hits: Array = []           # [reloj, obstáculo, posición local] (para depurar y estadísticas)
 var _mats := {}
+var kit: WorldKit              # escenografía y piezas fijas (mallas fusionadas con textura)
+var far: WorldKit              # paisaje lejano
+var marks: Array = []          # pórticos: {kind, z, w, text}
+var spinners: Array = []       # [nodo, eje, vueltas/s] decorados que giran (molinos)
+var _lmats := {}
+var _fx_fall: CPUParticles3D
+var _fx_finish: CPUParticles3D
 
 static func by_id(id: String) -> Dictionary:
 	for d in LIST:
@@ -82,6 +101,7 @@ static func start(g: Node, id: String) -> ChallengePark:
 	g.add_child(p)
 	p._build()
 	current = p
+	CameraRig.far_dist = 1700.0
 	p.restart()
 	return p
 
@@ -90,6 +110,7 @@ static func clear(g: Node) -> void:
 		current.queue_free()
 		if current.get_parent():
 			current.get_parent().remove_child(current)
+		CameraRig.far_dist = 400.0
 	current = null
 
 func restart() -> void:
@@ -134,6 +155,17 @@ func _mat(c: Color, rough := 0.45, emit := 0.0) -> StandardMaterial3D:
 		_mats[k] = m
 	return _mats[k]
 
+## Material del mundo con la textura pegada a la pieza (para lo que se mueve o gira)
+func _lmat(name: String) -> ShaderMaterial:
+	if not _lmats.has(name):
+		var m: ShaderMaterial = WorldKit.make_material(name).duplicate()
+		m.set_shader_parameter("local_space", 1.0)
+		_lmats[name] = m
+	return _lmats[name]
+
+func add_mesh(parent: Node3D, m: Mesh, pos: Vector3, mat_name: String, rot := Vector3.ZERO) -> MeshInstance3D:
+	return _mesh(parent, m, pos, _lmat(mat_name), rot)
+
 func _mesh(parent: Node3D, m: Mesh, pos: Vector3, mat: Material, rot := Vector3.ZERO) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = m
@@ -174,51 +206,73 @@ func _platform(kind: String, c: Vector3, size: Vector3, col: Color, extra := {})
 	body.add_child(sh)
 	var vis := Node3D.new()
 	body.add_child(vis)
-	_mesh(vis, _box_mesh(size - Vector3(0.04, 0.0, 0.04)), Vector3.ZERO, _mat(Color(0.16, 0.17, 0.22), 0.7))
-	_mesh(vis, _box_mesh(Vector3(size.x, 0.08, size.z)), Vector3(0, size.y * 0.5 - 0.02, 0), _mat(col, 0.5))
-	for sx in [-1, 1]:      # franjas de borde blancas en los cantos de salto
-		_mesh(vis, _box_mesh(Vector3(size.x, 0.085, 0.16)), Vector3(0, size.y * 0.5 - 0.015, sx * (size.z * 0.5 - 0.08)), _mat(Color(0.97, 0.97, 0.95), 0.4))
-	if kind == "pad":
-		var ph := c.y - size.y - SEA_Y + 0.3
-		_mesh(vis, _cyl_mesh(0.28, ph), Vector3(0, -size.y * 0.5 - ph * 0.5, 0), _mat(Color(0.3, 0.32, 0.36), 0.8))
-	else:
-		_mesh(vis, _box_mesh(Vector3(size.x * 0.7, 0.35, size.z * 0.7)), Vector3(0, -size.y * 0.5 - 0.17, 0), _mat(Color(0.95, 0.45, 0.1), 0.5))
+	if kind != "pad":
+		_moving_visual(kind, vis, c, size, extra)
 	var e := {"kind": kind, "body": body, "shape": sh, "vis": vis, "c": c, "size": size, "col": col, "amp": 0.0, "T": 1.0, "ph": 0.0}
 	e.merge(extra, true)
 	plats.append(e)
 	return plats.size() - 1
 
-func _flag(c: Vector3, col: Color, text: String) -> void:
-	_mesh(self, _cyl_mesh(0.06, 3.0), world(c + Vector3(1.9, 1.5, 0)), _mat(Color(0.9, 0.9, 0.9), 0.4))
-	_mesh(self, _box_mesh(Vector3(1.1, 0.7, 0.04)), world(c + Vector3(1.35, 2.6, 0)), _mat(col, 0.4, 0.6))
-	var lb := Label3D.new()
-	lb.text = text
-	lb.font_size = 64
-	lb.pixel_size = 0.01
-	lb.outline_size = 12
-	lb.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	lb.position = world(c + Vector3(0, 3.4, 0))
-	add_child(lb)
+## Aspecto de las plataformas que se mueven (la textura va pegada a la pieza)
+func _moving_visual(kind: String, vis: Node3D, c: Vector3, size: Vector3, extra: Dictionary) -> void:
+	var hy := size.y * 0.5
+	var top := "mat_red" if kind == "slide" else ("sport_orange" if kind == "lift" else "grating")
+	add_mesh(vis, _box_mesh(Vector3(size.x, 0.16, size.z)), Vector3(0, hy - 0.08, 0), top)
+	add_mesh(vis, _box_mesh(Vector3(size.x - 0.08, size.y - 0.16, size.z - 0.08)), Vector3(0, -0.08, 0), "graphite")
+	for sz: float in [-1.0, 1.0]:
+		add_mesh(vis, _box_mesh(Vector3(size.x - 0.08, 0.012, 0.16)), Vector3(0, hy + 0.004, sz * (size.z * 0.5 - 0.1)), "sport_yellow")
+	var V := ParkVenue
+	var bot := c.y - size.y
+	match kind:
+		"slide":
+			# carro sobre dos raíles fijos que cruzan el campo, con topes en los extremos
+			var reach := float(extra.get("amp", 1.5)) + size.x * 0.5 + 0.7
+			for sz: float in [-1.0, 1.0]:
+				var zr := c.z + sz * (size.z * 0.5 - 0.45)
+				add_mesh(vis, _box_mesh(Vector3(size.x * 0.8, 0.24, 0.34)), Vector3(0, -hy - 0.12, sz * (size.z * 0.5 - 0.45)), "steel")
+				for sx: float in [-1.0, 1.0]:
+					add_mesh(vis, _cyl_mesh(0.13, 0.12), Vector3(sx * size.x * 0.3, -hy - 0.3, sz * (size.z * 0.5 - 0.45)), "metal_y", Vector3(PI * 0.5, 0, 0))
+				V._bx(-reach, reach, bot - 0.6, bot - 0.42, zr - 0.09, zr + 0.09, "steel")
+				V._bx(-reach, reach, bot - 0.44, bot - 0.4, zr - 0.13, zr + 0.13, "steel")
+				for sx: float in [-1.0, 1.0]:
+					V._pier(sx * (reach + 0.1), zr, bot - 0.6, 0.3)
+					V._bx(sx * reach - 0.2, sx * reach + 0.2, bot - 0.4, bot - 0.05, zr - 0.2, zr + 0.2, "sport_yellow", false, 0.03)
+		"lift":
+			# ascensor hidráulico: vástago bajo la plataforma, camisa fija y cuatro guías
+			add_mesh(vis, _cyl_mesh(0.16, 2.4), Vector3(0, -hy - 1.2, 0), "metal")
+			V._k.cyl(world(Vector3(c.x, (SEA_Y - 1.0 + bot - 0.25) * 0.5, c.z)), 0.32, bot - 0.25 - SEA_Y + 1.0, "metal_y", false, Basis(), 14)
+			V._k.cyl(world(Vector3(c.x, bot - 0.22, c.z)), 0.4, 0.1, "graphite", false, Basis(), 14)
+			var amp := float(extra.get("amp", 0.7))
+			for sx: float in [-1.0, 1.0]:
+				for sz: float in [-1.0, 1.0]:
+					var gx := c.x + sx * (size.x * 0.5 + 0.18)
+					var gz := c.z + sz * (size.z * 0.5 - 0.3)
+					V._bx(gx - 0.07, gx + 0.07, SEA_Y - 1.0, c.y + amp * 2.0 + 0.4, gz - 0.07, gz + 0.07, "steel")
+					add_mesh(vis, _box_mesh(Vector3(0.22, 0.3, 0.26)), Vector3(sx * (size.x * 0.5 + 0.06), -0.1, sz * (size.z * 0.5 - 0.3)), "metal_y")
+				V._bx(c.x + sx * (size.x * 0.5 + 0.18) - 0.09, c.x + sx * (size.x * 0.5 + 0.18) + 0.09, c.y + amp * 2.0 + 0.4, c.y + amp * 2.0 + 0.55, c.z - size.z * 0.5 + 0.2, c.z + size.z * 0.5 - 0.2, "steel")
+		"vanish":
+			# baldosa trampilla: borde LED y marco fijo debajo (queda a la vista cuando se hunde)
+			for sz: float in [-1.0, 1.0]:
+				add_mesh(vis, _box_mesh(Vector3(size.x, 0.05, 0.05)), Vector3(0, hy - 0.02, sz * (size.z * 0.5 - 0.02)), "sport_orange")
+			for sx: float in [-1.0, 1.0]:
+				add_mesh(vis, _box_mesh(Vector3(0.05, 0.05, size.z)), Vector3(sx * (size.x * 0.5 - 0.02), hy - 0.02, 0), "sport_orange")
+				V._bx(c.x + sx * (size.x * 0.5 + 0.02) - 0.08, c.x + sx * (size.x * 0.5 + 0.02) + 0.08, bot - 0.35, bot - 0.15, c.z - size.z * 0.5, c.z + size.z * 0.5, "steel")
+				V._pier(c.x + sx * (size.x * 0.5 + 0.02), c.z, bot - 0.35, 0.22)
 
-func _arch(c: Vector3, w: float, col: Color, text: String) -> void:
-	for sx in [-1, 1]:
-		_mesh(self, _box_mesh(Vector3(0.35, 3.6, 0.35)), world(c + Vector3(sx * (w * 0.5 + 0.2), 1.8, 0)), _mat(Color(0.1, 0.1, 0.14), 0.6))
-	_mesh(self, _box_mesh(Vector3(w + 0.8, 0.7, 0.4)), world(c + Vector3(0, 3.85, 0)), _mat(col, 0.4, 0.8))
-	var lb := Label3D.new()
-	lb.text = text
-	lb.font_size = 96
-	lb.pixel_size = 0.008
-	lb.outline_size = 16
-	lb.position = world(c + Vector3(0, 3.85, 0.22))
-	lb.rotation.y = 0.0
-	add_child(lb)
+func _mark(kind: String, z: float, w: float, text: String) -> void:
+	marks.append({"kind": kind, "z": z, "w": w, "text": text})
 
 func _build() -> void:
+	kit = WorldKit.new(self, "ParkKit")
+	far = WorldKit.new(self, "ParkFar")
+	ParkVenue._k = kit
+	ParkVenue._park = self
 	var z := 0.0               # borde delantero de la última plataforma (local, hacia -z)
 	var col := Color(def.color)
 	var palette := [Color("27c8ff"), Color("ffd21f"), Color("ff3c6e"), Color("3ef08a"), Color("d43cff")]
 	var pi := 0
 	var first := true
+	var ytop := TOP            # altura de la última plataforma (sube tras un muro)
 	for s: Array in def.segs:
 		var kind := String(s[0])
 		match kind:
@@ -231,19 +285,28 @@ func _build() -> void:
 				var size := Vector3(4.0 if tag != "" or first else 3.2, 0.5, l)
 				if first:
 					c = Vector3(0, TOP, -l * 0.5 + 2.0)       # la salida empieza 2 m detrás
-				var k := _platform("pad", c, size, Color(0.96, 0.96, 0.94) if tag == "" and not first else col)
+				var role := "start" if first else ("cp" if tag == "cp" else ("finish" if tag == "finish" else "run"))
+				var k := _platform("pad", c, size, col, {"role": role})
 				if not first:
-					route.append({"a": "jump", "z": z, "to": k})
+					if not route.is_empty() and route[-1].a == "rings" and not route[-1].has("to"):
+						route[-1].to = k                     # recepción de la última anilla
+					elif ytop > TOP + 0.5:
+						route.append({"a": "drop", "z": z, "to": k, "h": ytop - TOP})
+					elif gap < 0.05:
+						route.append({"a": "walk", "z": z, "to": k})
+					else:
+						route.append({"a": "jump", "z": z, "to": k})
+				ytop = TOP
 				if first:
 					cps.append({"pos": Vector3(0, TOP, c.z + l * 0.5 - 1.2), "plat": k})
-					_arch(Vector3(0, TOP, c.z - l * 0.5 + 0.8), size.x, col, "SALIDA")
+					_mark("start", c.z - l * 0.5 + 0.8, size.x, "SALIDA")
 					first = false
 				elif tag == "cp":
 					cps.append({"pos": Vector3(0, TOP, c.z + l * 0.5 - 0.6), "plat": k})
-					_flag(c, Color("3ef08a"), "PUNTO DE CONTROL")
+					_mark("cp", c.z + l * 0.5 - 0.3, size.x, "CONTROL")
 				elif tag == "finish":
 					finish_plat = k
-					_arch(Vector3(0, TOP, c.z - l * 0.5 + 1.5), size.x, col, "META")
+					_mark("finish", c.z - l * 0.5 + 1.5, size.x, "META")
 				z = c.z - l * 0.5
 			"slide", "lift":
 				var l := float(s[1])
@@ -268,7 +331,7 @@ func _build() -> void:
 				# Pasarela larga con rodillos (saltarlos) o péndulos (pasar cuando se alejan)
 				var l := float(s[1])
 				var c := Vector3(0, TOP, z - 1.7 - l * 0.5)
-				var k := _platform("pad", c, Vector3(3.2, 0.5, l), Color(0.96, 0.96, 0.94))
+				var k := _platform("pad", c, Vector3(3.2, 0.5, l), col, {"role": "run"})
 				route.append({"a": "jump", "z": z, "to": k})
 				var z0 := c.z + l * 0.5
 				for off in s[2]:
@@ -284,59 +347,188 @@ func _build() -> void:
 				# Plataforma ancha con un poste a un lado y un aspa que barre el paso
 				var l := float(s[1])
 				var c := Vector3(0, TOP, z - float(s[2]) - l * 0.5)
-				var k := _platform("pad", c, Vector3(5.0, 0.5, l), Color("d43cff"))
+				var k := _platform("pad", c, Vector3(5.0, 0.5, l), col, {"role": "sweep"})
 				route.append({"a": "jump", "z": z, "to": k})
 				# Aspa de 2,8 m desde un poste a 1,9 m del carril: barre el paso en ±2,1 m alrededor
 				# del centro y deja libres la zona de recepción y la de salida (se espera fuera).
 				_sweeper(Vector3(-1.9, TOP, c.z), 2.8, float(s[3]))
 				route.append({"a": "pass", "z": c.z + l * 0.5 - 0.9, "z_end": c.z - 2.7, "hz": hazards.size() - 1})
 				z = c.z - l * 0.5
-	# Cartel del parque sobre la salida
-	var lb := Label3D.new()
-	lb.text = "PARQUE EXTREMO"
-	lb.font_size = 96
-	lb.pixel_size = 0.007
-	lb.outline_size = 18
-	lb.modulate = Color("ffd21f")
-	lb.position = world(Vector3(0, TOP + 4.75, float(plats[0].c.z) - float(plats[0].size.z) * 0.5 + 0.8))
-	add_child(lb)
+			"beam":
+				# Viga de equilibrio pegada a la plataforma anterior (y a la siguiente)
+				var l := float(s[1])
+				var c := Vector3(0, TOP, z - l * 0.5)
+				var k := _platform("pad", c, Vector3(0.3, 0.5, l), col, {"role": "beam"})
+				route.append({"a": "walk", "z": z, "to": k})
+				z = c.z - l * 0.5
+			"wall":
+				# Muro de velocidad en el borde de la plataforma: cara vertical de h m, cubierta de
+				# `d` m arriba (desde donde se baja a la siguiente) y labio curvo naranja.
+				var h := float(s[1])
+				var d := float(s[2])
+				var c := Vector3(0, TOP + h, z - d * 0.5)
+				var k := _platform("pad", c, Vector3(4.0, h + 0.5, d), col, {"role": "wall"})
+				kit.cyl(world(Vector3(0, TOP + h - 0.3, z + 0.05)), 0.35, 4.0, "sport_orange", false, Basis(Vector3.BACK, PI * 0.5), 14)
+				for i in 4:     # listones de agarre en la cara
+					ParkVenue._bx(-2.0, 2.0, TOP + 0.46 + i * (h - 0.8) / 3.0, TOP + 0.54 + i * (h - 0.8) / 3.0, z, z + 0.06, "cont_w")
+				route.append({"a": "climb", "z": z, "to": k, "h": h})
+				ytop = TOP + h
+				z = c.z - d * 0.5
+			"rings":
+				# Anillas: asidero fino a 2,35 m (barra de 1,2 m con dos anillas y cuerdas). La
+				# primera queda encima del final de la plataforma; las demás, sobre el agua.
+				var n := int(s[1])
+				var sp := float(s[2])
+				var grips := []
+				for i in n:
+					var gz := z + 0.6 - i * sp
+					grips.append(gz)
+					_ring(gz)
+				for sx: float in [-1.0, 1.0]:
+					ParkVenue._bx(sx * 1.7 - 0.12, sx * 1.7 + 0.12, TOP + 4.0, TOP + 4.24, z + 0.6 - (n - 1) * sp - 0.7, z + 1.3, "metal_y")
+				route.append({"a": "rings", "z": z, "grips": grips})
+				z = float(grips[-1])
+	ParkVenue.build(self, kit, far)
+	kit.commit()
+	far.commit()
+	_fx_fall = _burst(Color(0.9, 0.97, 1.0, 0.8), 60, 6.0, 1.1)
+	_fx_finish = _burst(Color(1, 1, 1, 1), 120, 9.0, 2.6, true)
 	_tick_mechanics()
+
+func _ring(gz: float) -> void:
+	var gy := TOP + 2.35 - 0.03
+	var b := StaticBody3D.new()
+	b.position = world(Vector3(0, gy, gz))
+	add_child(b)
+	var sh := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(1.2, 0.06, 0.06)
+	sh.shape = bs
+	b.add_child(sh)
+	add_mesh(b, _cyl_mesh(0.035, 1.2), Vector3.ZERO, "steel", Vector3(0, 0, PI * 0.5))
+	for sx: float in [-1, 1]:
+		var tor := TorusMesh.new()
+		tor.inner_radius = 0.1
+		tor.outer_radius = 0.14
+		add_mesh(b, tor, Vector3(sx * 0.5, -0.12, 0), "sport_yellow", Vector3(PI * 0.5, 0, 0))
+		kit.cyl(world(Vector3(sx * 0.55, gy + 0.85, gz)), 0.022, 1.65, "cont_w", false, Basis(), 6)
+	ParkVenue._bx(-1.7, 1.7, TOP + 3.96, TOP + 4.16, gz - 0.1, gz + 0.1, "steel")
+	for sx: float in [-1.0, 1.0]:      # pórtico de celosía desde el agua (fuera del carril, sin colisión)
+		ParkVenue._truss_tower(sx * 1.95, gz, SEA_Y - 0.5, TOP + 4.3 - SEA_Y + 0.5)
 
 func _roller(z: float, w: float, spin: float) -> void:
 	var r := 0.18
 	var n := Node3D.new()
 	n.position = world(Vector3(0, TOP + r + 0.04, z))
 	add_child(n)
-	var m := _mesh(n, _cyl_mesh(r, w), Vector3.ZERO, _mat(Color("ff3c6e"), 0.5), Vector3(0, 0, PI * 0.5))
+	var m := add_mesh(n, _cyl_mesh(r, w), Vector3.ZERO, "rubber", Vector3(0, 0, PI * 0.5))
 	for i in 3:      # bandas para que se vea girar
-		_mesh(m, _cyl_mesh(r + 0.015, 0.18), Vector3(0, -w * 0.3 + i * w * 0.3, 0), _mat(Color("ffd21f"), 0.4))
-	for sx in [-1, 1]:
-		_mesh(self, _box_mesh(Vector3(0.25, 0.9, 0.5)), world(Vector3(sx * (w * 0.5 + 0.15), TOP + 0.2, z)), _mat(Color(0.12, 0.12, 0.16), 0.6))
+		add_mesh(m, _cyl_mesh(r + 0.015, 0.16), Vector3(0, -w * 0.3 + i * w * 0.3, 0), "sport_yellow")
+	for sx: float in [-1.0, 1.0]:
+		add_mesh(m, _cyl_mesh(0.06, 0.5), Vector3(0, sx * (w * 0.5 + 0.2), 0), "steel")
+		# carcasa del motor a cada lado, colgada del canto de la pasarela
+		var hx := sx * (w * 0.5 + 0.42)
+		ParkVenue._bx(hx - 0.24, hx + 0.24, TOP - 0.45, TOP + 0.55, z - 0.36, z + 0.36, "metal_y", false, 0.05)
+		ParkVenue._bx(hx - 0.26, hx + 0.26, TOP + 0.55, TOP + 0.62, z - 0.38, z + 0.38, "graphite")
+		for k in 4:
+			ParkVenue._bx(hx + sx * 0.24, hx + sx * 0.29, TOP - 0.3 + k * 0.2, TOP - 0.22 + k * 0.2, z - 0.3, z + 0.3, "graphite")
+		kit.cyl(world(Vector3(hx, TOP + 0.72, z)), 0.07, 0.18, "sport_orange", false, Basis(), 8)
+		ParkVenue._bx(hx - 0.3, hx + 0.3, TOP - 0.6, TOP - 0.45, z - 0.3, z + 0.3, "steel")
 	hazards.append({"kind": "roller", "node": n, "z": z, "r": r, "w": w, "spin": spin})
 
 func _sweeper(c: Vector3, L: float, w: float) -> void:
 	var n := Node3D.new()
 	n.position = world(c)
 	add_child(n)
-	_mesh(self, _cyl_mesh(0.3, 1.4), world(c + Vector3(0, 0.7, 0)), _mat(Color(0.12, 0.12, 0.16), 0.6))
-	var arm := _mesh(n, _box_mesh(Vector3(L, 0.22, 0.26)), Vector3(L * 0.5, 0.36, 0), _mat(Color("ffd21f"), 0.4, 0.3))
-	_mesh(arm, _box_mesh(Vector3(0.3, 0.3, 0.34)), Vector3(L * 0.5, 0, 0), _mat(Color("ff3c6e"), 0.4))
+	# motor: tambor con colisión (fuera del paso), banda de peligro y baliza
+	kit.cyl(world(c + Vector3(0, 0.28, 0)), 0.42, 0.56, "metal_y", true, Basis(), 18)
+	kit.cyl(world(c + Vector3(0, 0.6, 0)), 0.44, 0.08, "graphite", false, Basis(), 18)
+	kit.cyl(world(c + Vector3(0, 0.03, 0)), 0.6, 0.06, "steel", false, Basis(), 18)
+	kit.cyl(world(c + Vector3(0, 1.05, 0)), 0.09, 0.9, "steel", false, Basis(), 8)
+	kit.cyl(world(c + Vector3(0, 1.55, 0)), 0.12, 0.16, "sport_orange", false, Basis(), 10)
+	# brazo: buje, celosía de acero y rodillo de espuma roja con punta amarilla
+	add_mesh(n, _cyl_mesh(0.3, 0.3), Vector3(0, 0.36, 0), "steel")
+	for dy: float in [0.24, 0.48]:
+		add_mesh(n, _box_mesh(Vector3(L, 0.05, 0.05)), Vector3(L * 0.5, dy, 0), "steel")
+	for i in 6:
+		add_mesh(n, _box_mesh(Vector3(0.04, 0.26, 0.04)), Vector3(0.3 + i * (L - 0.4) / 5.0, 0.36, 0), "steel")
+	add_mesh(n, _cyl_mesh(0.15, L - 0.45), Vector3(L * 0.5 + 0.15, 0.36, 0), "mat_red", Vector3(0, 0, PI * 0.5))
+	add_mesh(n, _cyl_mesh(0.17, 0.22), Vector3(L - 0.05, 0.36, 0), "sport_yellow", Vector3(0, 0, PI * 0.5))
 	hazards.append({"kind": "sweeper", "node": n, "c": c, "L": L, "w": w, "ph": 0.0})
+	if String(def.get("id", "")) == "molinos":
+		# engranaje a la vista en el costado de la plataforma, girando con el aspa
+		var g := Node3D.new()
+		g.position = world(c + Vector3(-0.65, -0.85, 0))
+		add_child(g)
+		spinners.append([g, Vector3.RIGHT, -w / TAU])
+		add_mesh(g, _cyl_mesh(0.75, 0.16), Vector3.ZERO, "metal_y", Vector3(0, 0, PI * 0.5))
+		add_mesh(g, _cyl_mesh(0.2, 0.3), Vector3.ZERO, "graphite", Vector3(0, 0, PI * 0.5))
+		for t in 12:
+			var a := TAU * t / 12.0
+			add_mesh(g, _box_mesh(Vector3(0.16, 0.2, 0.22)), Vector3(0, cos(a) * 0.82, sin(a) * 0.82), "metal_y", Vector3(a, 0, 0))
 
 func _pendulum(z: float, T: float, ph: float) -> void:
 	var piv := Vector3(0, TOP + 5.2, z)
-	for sx in [-1, 1]:
-		_mesh(self, _box_mesh(Vector3(0.25, 5.4, 0.25)), world(Vector3(sx * 2.6, TOP + 2.7, z)), _mat(Color(0.12, 0.12, 0.16), 0.6))
-	_mesh(self, _box_mesh(Vector3(5.5, 0.3, 0.3)), world(piv + Vector3(0, 0.15, 0)), _mat(Color(0.12, 0.12, 0.16), 0.6))
+	for sx: float in [-1.0, 1.0]:
+		ParkVenue._truss_tower(sx * 2.6, z, TOP, 5.5)
+	ParkVenue._truss_beam(-2.9, 2.9, z, TOP + 5.0, TOP + 5.55)
 	var n := Node3D.new()
 	n.position = world(piv)
 	add_child(n)
-	_mesh(n, _cyl_mesh(0.04, 4.2), Vector3(0, -2.1, 0), _mat(Color(0.8, 0.8, 0.8), 0.3))
+	add_mesh(n, _cyl_mesh(0.18, 0.5), Vector3.ZERO, "graphite", Vector3(PI * 0.5, 0, 0))
+	for i in 10:
+		var tor := TorusMesh.new()
+		tor.inner_radius = 0.05
+		tor.outer_radius = 0.09
+		add_mesh(n, tor, Vector3(0, -0.3 - i * 0.37, 0), "steel", Vector3(0, 0, PI * 0.5) if i % 2 == 0 else Vector3(PI * 0.5, 0, PI * 0.5))
 	var sp := SphereMesh.new()
 	sp.radius = 0.55
 	sp.height = 1.1
-	_mesh(n, sp, Vector3(0, -4.4, 0), _mat(Color("d43cff"), 0.35, 0.2))
+	add_mesh(n, sp, Vector3(0, -4.4, 0), "mat_red")
+	var band := TorusMesh.new()
+	band.inner_radius = 0.52
+	band.outer_radius = 0.6
+	add_mesh(n, band, Vector3(0, -4.4, 0), "sport_yellow", Vector3(PI * 0.5, 0, 0))
+	add_mesh(n, _cyl_mesh(0.14, 0.2), Vector3(0, -3.82, 0), "steel")
 	hazards.append({"kind": "pendulum", "node": n, "piv": piv, "len": 4.4, "rad": 0.55, "T": T, "ph": ph, "amp": 1.0})
+
+## Partículas de un disparo (salpicadura al caer, confeti en la meta)
+func _burst(col: Color, amount: int, speed: float, life: float, confetti := false) -> CPUParticles3D:
+	var cp := CPUParticles3D.new()
+	cp.emitting = false
+	cp.one_shot = true
+	cp.explosiveness = 0.9
+	cp.amount = amount
+	cp.lifetime = life
+	cp.direction = Vector3.UP
+	cp.spread = 35.0 if not confetti else 60.0
+	cp.initial_velocity_min = speed * 0.6
+	cp.initial_velocity_max = speed
+	cp.gravity = Vector3(0, -9.8 if not confetti else -3.0, 0)
+	cp.scale_amount_min = 0.5
+	cp.scale_amount_max = 1.0
+	var q := QuadMesh.new()
+	q.size = Vector2(0.35, 0.35) if not confetti else Vector2(0.12, 0.08)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES if not confetti else BaseMaterial3D.BILLBOARD_DISABLED
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.vertex_color_use_as_albedo = true
+	if not confetti:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.albedo_texture = load("res://assets/textures/world/cloud.png")
+		cp.color = col
+	else:
+		var gr := Gradient.new()
+		gr.offsets = PackedFloat32Array([0.0, 0.25, 0.5, 0.75, 1.0])
+		gr.colors = PackedColorArray([Color("ff3c6e"), Color("ffd21f"), Color("27c8ff"), Color("3ef08a"), Color("ffffff")])
+		cp.color_initial_ramp = gr
+		cp.angular_velocity_min = -400.0
+		cp.angular_velocity_max = 400.0
+	q.material = m
+	cp.mesh = q
+	add_child(cp)
+	return cp
 
 # ------------------------------------------------------------------ mecanismos (reloj del parque)
 
@@ -375,6 +567,9 @@ func _tick_mechanics() -> void:
 					sh.set_deferred("disabled", st == 2)
 				var v: Node3D = e.vis
 				v.visible = st == 0 or (st == 1 and int(clock * 9.0) % 2 == 0)
+	for sp in spinners:
+		var sn: Node3D = sp[0]
+		sn.basis = Basis(sp[1], clock * TAU * float(sp[2]))
 	for h in hazards:
 		var n: Node3D = h.node
 		match String(h.kind):
@@ -444,6 +639,9 @@ func _physics_process(dt: float) -> void:
 				break
 	# Al agua (o más abajo): último punto de control
 	if lp.y < FALL_Y or pl.state == PlayerController.State.SWIM:
+		if _fx_fall:
+			_fx_fall.global_position = Vector3(pl.global_position.x, ORIGIN.y + SEA_Y + 0.2, pl.global_position.z)
+			_fx_fall.restart()
 		falls += 1
 		_place_at(last_cp)
 		game.ui.popup("¡AL AGUA!  Caídas: %d" % falls, Color("27c8ff"))
@@ -474,6 +672,9 @@ func stars_for(t: float, f: int) -> int:
 func _finish() -> void:
 	done = true
 	running = false
+	if _fx_finish:
+		_fx_finish.global_position = game.player.global_position + Vector3.UP * 1.0
+		_fx_finish.restart()
 	var id := String(def.id)
 	var st := stars_for(time, falls)
 	var rec := SaveData.submit_record("park_" + id, time, false)
