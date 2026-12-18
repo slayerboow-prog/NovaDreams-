@@ -82,7 +82,7 @@ const QUARTER := PI * 0.5
 ## (hasta ×tuck_mult, de forma progresiva) termina antes y queda tiempo para abrirse.
 ## Cada truco tiene su ritmo: el backflip es explosivo, el butterfly es amplio y lento.
 const CORK_TWIST_AT := 1.05          # ~60° de inversión antes de cerrar el tirabuzón del cork
-const CORK_TILT := 0.38               # inclinación del eje del cork (~22°)
+const CORK_TILT := 0.75               # inclinación del eje del cork (~43°: más tumbado, no vertical)
 const COMPLETE_AT := {"back": 0.76, "front": 0.78, "side": 0.76, "aerial": 0.76, "cork": 0.78, "chutada": 0.78,
 	"butterfly": 0.72, "kick": 0.64,
 	# Suelo: el giro dura casi todo el vuelo (apoyo de manos, sin agrupar)
@@ -351,6 +351,19 @@ func apply_kick(d := 1) -> void:
 		twist_period = PI
 		_start_axis("twist", d)
 		goal.twist = 2
+	elif settled.twist and (dir.pitch != 0 or dir.roll != 0):
+		# PIRU encadenada (p. ej. front con tirabuzón y medio + piru): el tirabuzón anterior ya
+		# terminó; este es un tirabuzón COMPLETO dentro del mortal siguiente, con forma de piru
+		# (no un backflip agrupado y luego girar de pie)
+		twist_manual = false
+		twist_hold = false
+		twist_stop_at = INF
+		post_twist_flip = false
+		var done := int(round(absf(float(total.twist)) / twist_period))
+		goal.twist = done + int(round(TAU / twist_period))
+		settled.twist = false
+		if not _recal.has("twist"):
+			_recal.append("twist")
 	else:
 		goal.twist += 1
 		settled.twist = false
@@ -643,7 +656,9 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 		tucked = false
 		# Mortal con tirabuzón: con 1 tirabuzón va encogido al 50 % (rodillas y cadera dobladas,
 		# piernas juntas); con más de 1 se estira al 80 % (queda un 20 % de agrupado)
-		var ntw := maxf(float(goal.twist) * twist_period, absf(total.twist)) / TAU
+		var ntw := maxf(float(goal.twist) * twist_period, absf(total.twist)) / TAU + float(twist_queue.size())
+		if twist_manual and twist_hold and absf(total.twist) > TAU * 1.02:
+			ntw = maxf(ntw, 1.3)         # sigue girando pasada la 1.ª vuelta: busca más de 1 tirabuzón
 		tuck_target = lerpf(0.5, 0.2, clampf((ntw - 1.0) / 0.25, 0.0, 1.0))
 	# Modo gestos: el botón de mortal agrupa de golpe (~0,12 s), como un atleta que se encoge
 	var close_rate := 9.5 if layout_twist else 9.0

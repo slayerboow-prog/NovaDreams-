@@ -2617,7 +2617,8 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 				gp = {"spine": Vector3(-0.22, 0, 0), "neck": Vector3(-0.25, 0, 0),
 					"hip_l": Vector3(1.55, 0, 0.1), "hip_r": Vector3(1.55, 0, -0.1),
 					"knee_l": Vector3(-1.65, 0, 0), "knee_r": Vector3(-1.65, 0, 0)}
-				tw_w = clampf(tr.tuck_amount * 2.0, 0.0, 1.0)      # 50 % → postura completa del cork
+				# 50 % (1 tirabuzón) → postura completa del cork; 20 % (más de 1) → estirado
+				tw_w = _smooth((tr.tuck_amount - 0.2) / 0.3)
 			_apply(p, gp, tw_w * gather * (1.0 - open))
 		# Vuelta completada: se abre estirando las piernas hacia el suelo (no se queda "sentado"
 		# en el aire); las rodillas solo se flexionan justo antes de tocar el suelo (RECEPTION).
