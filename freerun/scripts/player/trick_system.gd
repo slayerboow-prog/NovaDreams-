@@ -656,7 +656,9 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 		tucked = false
 		# Mortal con tirabuzón: con 1 tirabuzón va encogido al 50 % (rodillas y cadera dobladas,
 		# piernas juntas); con más de 1 se estira al 80 % (queda un 20 % de agrupado)
-		var ntw := maxf(float(goal.twist) * twist_period, absf(total.twist)) / TAU
+		var ntw := maxf(float(goal.twist) * twist_period, absf(total.twist)) / TAU + float(twist_queue.size())
+		if twist_manual and twist_hold and absf(total.twist) > TAU * 1.02:
+			ntw = maxf(ntw, 1.3)         # sigue girando pasada la 1.ª vuelta: busca más de 1 tirabuzón
 		tuck_target = lerpf(0.5, 0.2, clampf((ntw - 1.0) / 0.25, 0.0, 1.0))
 	# Modo gestos: el botón de mortal agrupa de golpe (~0,12 s), como un atleta que se encoge
 	var close_rate := 9.5 if layout_twist else 9.0
