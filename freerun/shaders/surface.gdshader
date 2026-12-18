@@ -6,6 +6,7 @@ shader_type spatial;
 //   9 madera · 10 baldosa · 11 acento morado (brilla un poco)
 //   12 fachada mediterránea: estuco con ventanas (cristal oscuro, marco claro, contraventanas de
 //      color), zócalo más oscuro y cornisa por planta · 13 losas de plaza grandes (piedra clara)
+//   19 cubierta de hormigón de la arena: losas de anchos variados, juntas de dilatación
 
 uniform vec4 albedo : source_color = vec4(0.8, 0.8, 0.8, 1.0);
 uniform vec4 albedo2 : source_color = vec4(0.6, 0.6, 0.6, 1.0);
@@ -25,6 +26,8 @@ uniform int tex_mode = 0;
 uniform float tex_scale = 0.5;          // repeticiones por metro
 uniform float tex_strength = 0.7;
 uniform vec3 tex_avg = vec3(0.5);        // color medio de la textura
+// 1 = textura pegada a la pieza (coordenadas locales): piezas que se mueven o giran
+uniform float local_space = 0.0;
 
 varying vec3 wpos;
 varying vec3 wnorm;
@@ -60,6 +63,10 @@ float joint(float x, float period, float width) {
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wnorm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	if (local_space > 0.5) {
+		wpos = VERTEX;
+		wnorm = NORMAL;
+	}
 	if (wind > 0.0) {
 		// Vaivén lento de toda la copa + rachas + temblor de hojas que cambia de un vértice a otro
 		float ph = wpos.x * 0.21 + wpos.z * 0.17;
@@ -259,6 +266,28 @@ void fragment() {
 		float puff = 1.0 - 0.18 * dot(q - 0.5, q - 0.5) * 4.0;
 		c = albedo.rgb * puff * (1.0 - seam * 0.35);
 		c *= 0.96 + 0.04 * vnoise(uv * 24.0);
+	} else if (pattern == 19) {
+		// Cubierta de hormigón arquitectónico: losas de anchos distintos en cada hilada (sin
+		// cuadrícula), tono propio por losa, manchas, juntas finas y de dilatación más marcadas
+		c = mix(albedo.rgb, albedo2.rgb, fbm(uv * 0.4) * 0.6);
+		c *= 0.93 + 0.07 * vnoise(uv * 7.0);
+		if (topf) {
+			float row = floor(uv.y / 2.6);
+			float rh = hash21(vec2(row, 7.0));
+			float sw = mix(2.2, 5.6, rh);
+			float off = rh * 9.0;
+			float col = floor((uv.x + off) / sw);
+			float sh = hash21(vec2(col, row));
+			c *= 0.88 + 0.2 * sh;
+			if (sh > 0.86) { c *= vec3(0.92, 0.94, 0.97); }
+			float stain = smoothstep(0.58, 0.88, fbm(uv * 0.16 + sh * 3.0));
+			c *= 1.0 - stain * 0.14;
+			float jy = joint(uv.y, 2.6, 0.01);
+			float dx = abs(fract((uv.x + off) / sw + 0.5) - 0.5) * sw;
+			float jx = 1.0 - smoothstep(0.01, 0.03, dx);
+			float ex = joint(uv.y, 13.0, 0.035);
+			c *= 1.0 - max(max(jy, jx) * 0.32, ex * 0.55);
+		}
 	} else if (pattern == 11) {
 		float band = 0.5 + 0.5 * sin(wpos.y * 3.0 + TIME * 1.5);
 		c = mix(albedo.rgb, albedo2.rgb, band * 0.4);

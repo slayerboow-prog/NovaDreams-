@@ -198,6 +198,9 @@ func _timer_value() -> float:
 			return float(m.time_left)
 		if "running" in m and "time" in m:          # contrarreloj (también antes de salir: 00:00)
 			return float(m.time)
+	var pk := ChallengePark.current
+	if pk != null and is_instance_valid(pk) and (pk.running or pk.done):
+		return pk.time
 	var ct = g.get("course_tracker")
 	if ct != null and int(ct.active) >= 0:
 		return float(ct.time)

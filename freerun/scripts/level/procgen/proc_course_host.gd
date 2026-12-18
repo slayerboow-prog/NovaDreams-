@@ -15,9 +15,17 @@ static var _stairs: Array = []
 ## Genera y construye. Devuelve {ok, def, report, info}.
 static func spawn(game: Node, seed_v: int, opts := {}) -> Dictionary:
 	var g := ProceduralCourseGenerator.generate(seed_v, opts)
+	return _spawn_def(game, g)
+
+## Arena FREERUN: circuito fijo (réplica de la imagen de referencia) en el mismo sitio.
+static func spawn_fixed(game: Node) -> Dictionary:
+	return _spawn_def(game, {"ok": true, "def": ArenaBuilder.fixed_def(), "report": {"fixed": true}})
+
+static func _spawn_def(game: Node, g: Dictionary) -> Dictionary:
 	var def: Dictionary = g.def
 	def.anchor = ANCHOR
 	clear(game)
+	ChallengePark.clear(game)              # mismo trozo de mar que el Parque Extremo
 	_node = Node3D.new()
 	_node.name = "ProcCourse"
 	game.add_child(_node)
@@ -30,8 +38,12 @@ static func spawn(game: Node, seed_v: int, opts := {}) -> Dictionary:
 	if def.get("arena", false):
 		# Arena costera alrededor del carril (arquitectura fija) y su paisaje lejano
 		var far := WorldKit.new(_node, "ArenaFar")
-		ArenaBuilder.build(kit, far, def)
+		if def.get("custom", false):
+			ArenaBuilder.build_fixed(kit, far, def)
+		else:
+			ArenaBuilder.build(kit, far, def)
 		far.commit()
+		CameraRig.far_dist = 1700.0
 	kit.commit()
 	Courses.generated = def
 	game.level_info.courses.append(_info)
@@ -73,6 +85,7 @@ static func clear(game: Node) -> void:
 	_stairs.clear()
 	_info = {}
 	Courses.generated = {}
+	CameraRig.far_dist = 400.0
 	if is_instance_valid(_node):
 		_node.queue_free()
 	_node = null

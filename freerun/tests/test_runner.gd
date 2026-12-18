@@ -227,6 +227,9 @@ func _run_all() -> void:
 	await t_modes()
 	await t_courses()
 	await t_procgen()
+	t_level_designer()
+	await t_modalities()
+	await t_challenge_park()
 
 func t_locomotion() -> void:
 	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
@@ -7198,6 +7201,61 @@ func t_courses() -> void:
 ## GENERADOR PROCEDURAL DE CIRCUITOS: 600 circuitos (6 entornos × 4 dificultades × 25 semillas)
 ## pasan el validador físico y las métricas de flujo; misma semilla = mismo circuito; firmas
 ## distintas; y el personaje real (bot) completa una muestra de entornos y dificultades.
+## Diseñador de niveles: cada sección justificada, perfiles por modo distintos, el crítico
+## rediseña planes flojos y los elementos opcionales pasan la física y no invaden el carril.
+func t_level_designer() -> void:
+	var no_why := 0
+	var bad_spot := 0
+	var rejected := 0
+	var spots := 0
+	var low := 0
+	var n := 0
+	var fam := {}
+	for mode in ["carrera", "freestyle", "historia", "duelo", "agua"]:
+		fam[mode] = {"flip": 0, "kong": 0, "total": 0}
+		for s in 30:
+			var g := ProceduralCourseGenerator.generate(4100 + s, {"env": "mixto", "diff": 2, "modules": 8, "mode": mode})
+			n += 1
+			var dz: Dictionary = g.report.design
+			if dz.mode != mode:
+				no_why += 1
+			if dz.rationale.size() != g.report.plan.size():
+				no_why += 1
+			for r in dz.rationale:
+				if String(r.funcion) == "" or (r.por_que as Array).is_empty():
+					no_why += 1
+			rejected += (dz.rejected as Array).size()
+			if float(dz.score) < 0.8:
+				low += 1
+			for sp in g.def.spots:
+				spots += 1
+			for pc in g.def.pieces:
+				if String(pc.get("id", "")).ends_with("opcional") or String(pc.get("id", "")) == "Bloque de truco":
+					var bx: Vector3 = pc.base
+					var sz: Vector3 = pc.size
+					if bx.x + sz.x * 0.5 > -2.2:
+						bad_spot += 1
+			for id in g.report.plan:
+				var gr := String(ProceduralCourseGenerator.MODULES[id].group)
+				fam[mode].total += 1
+				if gr in ["flip", "tricks", "wall_trick", "chain"]:
+					fam[mode].flip += 1
+				if gr in ["kong", "kongup", "precision", "vault"]:
+					fam[mode].kong += 1
+	check("Diseñador: %d circuitos con función, movimiento y motivo en cada sección" % n, no_why == 0, str(no_why))
+	check("Diseñador: puntuación del crítico ≥ 0,8 en todos (%d por debajo)" % low, low == 0, "")
+	check("Diseñador: el crítico rechaza y rediseña planes (%d rediseños)" % rejected, rejected > 0, "")
+	check("Diseñador: elementos opcionales fuera del carril (%d colocados)" % spots, bad_spot == 0, str(bad_spot))
+	var fr_flip: float = float(fam.freestyle.flip) / fam.freestyle.total
+	var ca_flip: float = float(fam.carrera.flip) / fam.carrera.total
+	var ca_flow: float = float(fam.carrera.kong) / fam.carrera.total
+	var fr_flow: float = float(fam.freestyle.kong) / fam.freestyle.total
+	check("Diseñador: freestyle tiene más acrobacia (%.0f%%) que carrera (%.0f%%), y carrera más flujo (%.0f%% vs %.0f%%)" % [fr_flip * 100, ca_flip * 100, ca_flow * 100, fr_flow * 100],
+		fr_flip > ca_flip and ca_flow > fr_flow, "")
+	var a := ProceduralCourseGenerator.generate(4321, {"env": "mixto", "diff": 2, "mode": "carrera"})
+	check("Diseñador: carrera no pone elementos opcionales (no frenan)", a.def.spots.is_empty(), str(a.def.spots))
+
+
 func t_procgen() -> void:
 	var fails := []
 	var sigs := {}
@@ -7284,7 +7342,18 @@ func t_procgen() -> void:
 			"meta=%s guion=%d/%d z=%.1f faltan=%s mov=%s" % [r.finished, r.steps_done, r.steps, r.reached_z, r.missing, r.moves])
 	# Rutas altas (alternativas): el personaje real se desvía, sube al bloque, salta de precisión al
 	# segundo, vuelve al carril y termina el circuito.
-	for sd in [13, 22, 31, 42]:
+	# Las 4 primeras semillas (de 10 en adelante) que el diseñador decide con ruta alta; además la
+	# ruta alta tiene que salir en una parte razonable de los circuitos.
+	var alt_seeds: Array = []
+	var alt_n := 0
+	for sd in range(10, 90):
+		var o := {"env": ["urbano", "industrial", "gym"][sd % 3], "diff": 1 + sd % 3, "modules": 7}
+		if int(ProceduralCourseGenerator.generate(sd, o).def.get("branches", 0)) > 0:
+			alt_n += 1
+			if alt_seeds.size() < 4:
+				alt_seeds.append(sd)
+	check("Generador: rutas altas en %d de 80 circuitos" % alt_n, alt_n >= 16, "")
+	for sd in alt_seeds:
 		var opts := {"env": ["urbano", "industrial", "gym"][sd % 3], "diff": 1 + sd % 3, "modules": 7}
 		var g := ProcCourseHost.spawn(game, sd, opts)
 		var c: Dictionary = Courses.by_id(g.def.id)
@@ -7329,6 +7398,23 @@ func t_procgen() -> void:
 			var hit := sp.intersect_ray(q)
 			floor_y.append(hit.position.y if hit else -99.0)
 	check("Arena costera: la cubierta a los lados del carril es suelo firme", floor_y.all(func(y): return y > -0.5), str(floor_y))
+	# Arena FREERUN fija: se construye, tiene suelo y el pasillo del suelo hasta la META está libre
+	var gf := ProcCourseHost.spawn_fixed(game)
+	var fdef: Dictionary = gf.def
+	await frames(3)
+	var sp2 := game.get_viewport().world_3d.direct_space_state
+	var blocked := []
+	var holes := []
+	var path := [Vector3(0, 0, 0), Vector3(9.2, 0, -1.0), Vector3(9.2, 0, -31.0)]
+	for i in path.size() - 1:
+		for k in 12:
+			var l: Vector3 = path[i].lerp(path[i + 1], k / 11.0)
+			var top := Courses.to_world(fdef, l + Vector3(0, 2.2, 0))
+			var hit := sp2.intersect_ray(PhysicsRayQueryParameters3D.create(top, top + Vector3.DOWN * 4.0))
+			if not hit or hit.position.y > Courses.to_world(fdef, l).y + 0.15 or hit.position.y < Courses.to_world(fdef, l).y - 0.3:
+				(holes if not hit or hit.position.y < Courses.to_world(fdef, l).y else blocked).append(l)
+	check("Arena FREERUN fija: %d volúmenes; pasillo de suelo libre y firme de la salida a la META" % ArenaBuilder.last_solids.size(),
+		gf.ok and ArenaBuilder.last_solids.size() > 60 and blocked.is_empty() and holes.is_empty(), "bloq=%s huecos=%s" % [blocked.slice(0, 3), holes.slice(0, 3)])
 	ProcCourseHost.clear(game)
 	await frames(2)
 	check("Generador: al quitarlo, la lista de recorridos vuelve a la de serie", game.level_info.courses.size() == built_n and Courses.generated.is_empty(),
@@ -7987,3 +8073,370 @@ func t_flip_distance() -> void:
 			i.pattern = {"id": "wall_flip"}; return true
 		return false)
 	check("Wall Flip: cae cerca del muro (≤1,8 m, %.2f m)" % dw, dw >= 0.0 and dw <= 1.8 and "Wall Flip" in moves, str(moves))
+
+## Parque Extremo (DESAFÍOS): validación de saltos, plataformas que llevan al atleta, baldosas que
+## caen, golpes, reaparición en el punto de control y el bot completando las tres pruebas.
+func t_challenge_park() -> void:
+	ProcCourseHost.clear(game)
+	# 1) Todos los saltos del guion con la física del juego (en reposo) y con ventana de tiempo
+	for d in ChallengePark.LIST:
+		var pk := ChallengePark.start(game, String(d.id))
+		await frames(2)
+		var bad := []
+		var prev := 0
+		for st in pk.route:
+			match String(st.a):
+				"climb":
+					if not ParkourPhysics.all_ok(ParkourPhysics.check_climb(float(st.h))):
+						bad.append("muro %.1f m" % float(st.h))
+				"drop":
+					if not ParkourPhysics.all_ok(ParkourPhysics.check_drop(float(st.h), true)):
+						bad.append("bajada %.1f m" % float(st.h))
+				"rings":
+					var gs: Array = st.grips
+					for gi in range(1, gs.size()):
+						var dg := float(gs[gi - 1]) - float(gs[gi])
+						if dg < 1.6 or dg > 3.0:
+							bad.append("anillas a %.1f m" % dg)
+					var lp: Dictionary = pk.plats[int(st.to)]
+					var dl := float(gs[-1]) - (float(lp.c.z) + float(lp.size.z) * 0.5)
+					if dl < 0.4 or dl > 1.6:
+						bad.append("recepción de anillas a %.1f m" % dl)
+			if st.a != "jump":
+				if st.has("to"):
+					prev = int(st.to)
+				continue
+			var a: Dictionary = pk.plats[prev]
+			var b: Dictionary = pk.plats[int(st.to)]
+			var gap := (float(a.c.z) - float(a.size.z) * 0.5) - (float(b.c.z) + float(b.size.z) * 0.5)
+			var rise := float(b.c.y) - float(a.c.y)
+			var ck := ParkourPhysics.check_precision(gap, rise)
+			if not ParkourPhysics.all_ok(ck):
+				bad.append("%d→%d gap %.2f" % [prev, int(st.to), gap])
+			# Ventana: fracción del ciclo en que el destino está alineado y firme al aterrizar
+			var ok_n := 0
+			for k in 100:
+				var tt := k * 0.08
+				if _park_ready(pk, prev, int(st.to), tt, String(pk.plats[prev].kind) == "vanish"):
+					ok_n += 1
+			if ok_n < 12:
+				bad.append("%d→%d ventana %d%%" % [prev, int(st.to), ok_n])
+			prev = int(st.to)
+		check("Parque %s: %d pasos (saltos, muros, bajadas, anillas) dentro de la física del juego y con ventana de tiempo" % [d.id, pk.route.size()], bad.is_empty(), str(bad))
+	# 2) Una plataforma que se desliza lleva al atleta encima
+	var pk := ChallengePark.start(game, "deriva")
+	pk.running = true
+	var si := -1
+	for i in pk.plats.size():
+		if pk.plats[i].kind == "slide":
+			si = i
+			break
+	var p0 := pk.plat_pos(si, pk.clock)
+	await place(pk.world(p0) + Vector3.UP * 0.1, Vector3(0, 0, -1))
+	var x0 := player.global_position.x
+	var px0 := pk.plat_pos(si, pk.clock).x
+	await frames(45)
+	var moved := player.global_position.x - x0
+	var pmoved := pk.plat_pos(si, pk.clock).x - px0
+	check("Parque: la plataforma móvil lleva al atleta (%.2f m, plataforma %.2f m)" % [moved, pmoved],
+		absf(pmoved) > 0.5 and absf(moved - pmoved) < 0.25 and player.is_on_floor(), "")
+	# 3) Baldosa que se hunde: cae al agua y vuelve al punto de control
+	var vi := -1
+	for i in pk.plats.size():
+		if pk.plats[i].kind == "vanish":
+			vi = i
+			break
+	while pk.vanish_state(vi, pk.clock) != 0 or pk.vanish_state(vi, pk.clock + 0.5) != 0:
+		await frames(1)
+	await place(pk.world(pk.plat_pos(vi, pk.clock)) + Vector3.UP * 0.1, Vector3(0, 0, -1))
+	var f0 := pk.falls
+	var ok_v := false
+	for k in 300:
+		await frames(1)
+		if pk.falls > f0:
+			ok_v = true
+			break
+	var cp: Vector3 = pk.world(pk.cps[pk.last_cp].pos)
+	check("Parque: la baldosa avisa, se hunde y el atleta vuelve al punto de control", ok_v and player.global_position.distance_to(cp) < 1.0,
+		"caidas=%d dist=%.2f" % [pk.falls - f0, player.global_position.distance_to(cp)])
+	# 4) Rodillo: quieto delante de él = golpe y caída
+	pk = ChallengePark.start(game, "molinos")
+	pk.running = true
+	var h: Dictionary = pk.hazards[0]
+	await place(pk.world(Vector3(0, ChallengePark.TOP, float(h.z) + 1.2)) + Vector3.UP * 0.1, Vector3(0, 0, -1))
+	var crashed := false
+	_script = func(i: InputIntent, _f: int): i.move = Vector2(0, 0.5)
+	for k in 90:
+		await frames(1)
+		if player.state == PlayerController.State.CRASH:
+			crashed = true
+			break
+	_script = Callable()
+	check("Parque: el rodillo golpea y tira al atleta si no salta", crashed, PlayerController.STATE_NAMES[player.state])
+	# 5) El bot completa las tres pruebas con el personaje real
+	for d in ChallengePark.LIST:
+		pk = ChallengePark.start(game, String(d.id))
+		var r := await _park_bot(pk)
+		check("Parque %s: el bot llega a la META (%s, caídas %d, %d★)" % [d.id, ChallengePark.fmt(pk.time), pk.falls, int(pk.result.get("stars", 0))],
+			pk.done and pk.falls <= 2, "ruta %d/%d z=%.1f golpes %s %s" % [r.ri, pk.route.size(), r.z, str(pk.hits.slice(0, 4)), r.trace])
+		game.ui.result_panel.visible = false
+		var need_g := 0
+		var need_w := 0
+		var beams := 0
+		for s2 in pk.route:
+			if s2.a == "rings":
+				need_g += (s2.grips as Array).size()
+			if s2.a == "climb":
+				need_w += 1
+		for e in pk.plats:
+			if float(e.size.x) < 0.5:
+				beams += 1
+		if need_g > 0 or need_w > 0 or beams > 0:
+			check("Parque %s: se cuelga de %d/%d anillas, trepa %d/%d muros y se equilibra en las vigas (brazos %.2f)" % [d.id, int(r.grips), need_g, int(r.walls), need_w, float(r.balance)],
+				int(r.grips) >= need_g and int(r.walls) == need_w and (beams == 0 or float(r.balance) > 0.5), "")
+	ChallengePark.clear(game)
+	game.start_mode("freerun")
+
+## ¿Saltando ahora desde la plataforma `from` (atleta alineado con ella) se aterriza bien en `to`?
+## Despegue a los ~0,5 s (carrerilla corta) y aterrizaje a ~1,0 s; el destino tiene que estar
+## alineado con el carril, a una altura alcanzable y firme hasta que se vuelva a saltar.
+func _park_ready(pk: ChallengePark, from: int, to: int, t0: float, rolling: bool) -> bool:
+	var lead := 0.45 if rolling else 0.55
+	var land := lead + 0.5
+	var a := pk.plat_pos(from, pk.clock + t0 + lead)
+	for k in 4:
+		var tt := pk.clock + t0 + land + k * 0.1
+		var b := pk.plat_pos(to, tt)
+		if absf(b.x - a.x) > float(pk.plats[to].size.x) * 0.5 - 0.75:
+			return false
+		if b.y - a.y > 0.35 or a.y - b.y > 3.0:
+			return false
+		if not pk.solid(to, tt):
+			return false
+	if String(pk.plats[to].kind) == "vanish":
+		for k in 10:
+			if not pk.solid(to, pk.clock + t0 + land + 0.8 + k * 0.1):
+				return false
+	return true
+
+## Bot del parque: sigue el guion (saltos, rodillos, obstáculos que pasan) mirando el reloj de
+## los mecanismos, como haría el jugador.
+func _park_bot(pk: ChallengePark) -> Dictionary:
+	var keep_auto := Settings.parkour_auto
+	Settings.parkour_auto = true
+	await frames(10)
+	pk.running = true
+	game.ui.countdown.cancel()
+	game.router.enabled = true
+	player.camera_yaw = 0.0
+	var st := {"ri": 0, "cur": 0, "phase": "", "falls": 0, "z": 0.0, "trace": [], "grips": 0, "walls": 0, "balance": 0.0}
+	var cp_ri := {}
+	for i in pk.route.size():
+		if pk.route[i].a == "jump":
+			for c in pk.cps.size():
+				if int(pk.cps[c].plat) == int(pk.route[i].to):
+					cp_ri[c] = i + 1
+	await run(func(i: InputIntent, f: int):
+		var l := pk.local(player.global_position)
+		st.z = l.z
+		i.stick_twist = true
+		if pk.falls != st.falls:
+			st.falls = pk.falls
+			st.ri = int(cp_ri.get(pk.last_cp, 0))
+			st.cur = int(pk.cps[pk.last_cp].plat)
+			st.phase = ""
+			st.trace.append("caída en z %.1f" % l.z)
+			return
+		var lane: float = pk.plat_pos(st.cur, pk.clock).x
+		if f % 90 == 0:
+			st.trace.append("%.0fs z%.1f x%.1f %s ri%d %s" % [pk.time, l.z, l.x, PlayerController.STATE_NAMES[player.state], st.ri, st.phase])
+		var xc := clampf((lane - l.x) * 0.8, -0.6, 0.6)
+		if player.state == PlayerController.State.CRASH:
+			st.phase = ""
+			return
+		if st.ri >= pk.route.size():
+			i.move = Vector2(xc, 1.0)
+			return
+		var s: Dictionary = pk.route[st.ri]
+		match String(s.a):
+			"jump":
+				var to := int(s.to)
+				var on_from := String(pk.plats[st.cur].kind) == "vanish"
+				if st.phase == "":
+					var wz := float(s.z) + (0.9 if on_from else 2.2)
+					if l.z > wz + 0.25:
+						i.move = Vector2(xc, 0.6)
+					elif _park_ready(pk, st.cur, to, 0.0, on_from):
+						st.phase = "go"
+					else:
+						i.move = Vector2(xc, -0.3 if l.z < wz - 0.4 else 0.0)
+				if st.phase == "go":
+					i.sprint = true
+					i.move = Vector2(xc, 1.0)
+					if l.z <= float(s.z) + 0.4:
+						i.jump_pressed = true
+						i.jump_held = true
+						st.phase = "air"
+				elif st.phase == "air":
+					var b := pk.plat_pos(to, pk.clock)
+					i.move = Vector2(clampf((b.x - l.x) * 0.8, -0.6, 0.6), 0.5)
+					if player.is_on_floor() and pk._on_plat(to, l):
+						st.cur = to
+						st.ri += 1
+						st.phase = ""
+						st.trace.append("en %d (%s) t=%.1f" % [to, pk.plats[to].kind, pk.time])
+			"walk":
+				# Viga: al paso, centrado (el atleta abre los brazos para equilibrarse)
+				i.sprint = false
+				i.move = Vector2(clampf(-l.x * 1.2, -0.4, 0.4), 0.55)
+				if String(pk.plats[st.cur].kind) == "pad" and float(pk.plats[st.cur].size.x) < 0.5:
+					st.balance = maxf(float(st.balance), player.balance_w)
+				if player.is_on_floor() and pk._on_plat(int(s.to), l):
+					st.cur = int(s.to)
+					st.ri += 1
+					st.trace.append("en %d (%s) t=%.1f" % [int(s.to), pk.plats[int(s.to)].kind, pk.time])
+			"drop":
+				i.sprint = false
+				i.move = Vector2(xc, 0.6)
+				if player.is_on_floor() and pk._on_plat(int(s.to), l):
+					st.cur = int(s.to)
+					st.ri += 1
+			"climb":
+				# Muro de velocidad: carrera, salto a la pared, colgarse y SALTO para subir
+				var S := PlayerController.State
+				if st.phase == "":
+					i.sprint = true
+					i.move = Vector2(xc, 1.0)
+					if l.z <= float(s.z) + 1.6:
+						i.jump_pressed = true
+						i.jump_held = true
+						st.phase = "climb"
+				elif st.phase == "climb":
+					i.jump_held = true
+					i.move = Vector2(0, 0.8)
+					if player.state == S.HANG and player.state_time > 0.2:
+						i.jump_pressed = true
+					if player.state == S.GROUND and pk._on_plat(int(s.to), l):
+						st.cur = int(s.to)
+						st.ri += 1
+						st.phase = ""
+						st.trace.append("muro t=%.1f" % pk.time)
+						st.walls += 1
+					elif player.state == S.GROUND and l.z > float(s.z):
+						st.phase = ""                     # no llegó: otra vez desde atrás
+						i.move = Vector2(0, -0.6)
+			"rings":
+				# Anillas: debajo de la primera, salto vertical, balanceo con el joystick adelante y
+				# suelta subiendo hacia delante (lache) a la siguiente; de la última, a la plataforma.
+				var S := PlayerController.State
+				var gs: Array = s.grips
+				i.sprint = false
+				if player.state == S.HANG:
+					st.hung = true
+					var wp: Vector3 = pk.local(player.hang.get("wall_point", player.global_position))
+					if absf(wp.z - float(st.get("grip_z", 999.0))) > 0.5:
+						st.grip_z = wp.z
+						st.grips += 1
+						st.amp = 0.0
+					i.move = Vector2(0, 1)
+					var ph := float(player.hang.get("phi", 0.0))
+					st.amp = maxf(float(st.get("amp", 0.0)), absf(ph))
+					i.jump_pressed = float(st.amp) > 0.9 and ph > 0.55 and float(player.hang.get("omega", 0.0)) > 0.0
+				elif player.is_on_floor():
+					if pk._on_plat(int(s.to), l):
+						st.cur = int(s.to)
+						st.ri += 1
+						st.hung = false
+						st.grip_z = 999.0
+						st.trace.append("anillas t=%.1f" % pk.time)
+					else:
+						var dz: float = l.z - float(gs[0])
+						if dz < 0.15:
+							i.move = Vector2(xc, -0.6)
+						elif dz < 0.6:
+							i.move = Vector2.ZERO
+							i.jump_pressed = true
+							i.jump_held = true
+						else:
+							i.move = Vector2(xc, 0.5)
+				else:
+					i.move = Vector2(0, 0.5)
+			"hop":
+				i.sprint = true
+				i.move = Vector2(xc, 1.0)
+				var hz := float(pk.hazards[int(s.hz)].z)
+				if st.phase == "" and l.z < hz + 1.0:
+					i.move = Vector2(xc, -0.7)          # demasiado pegado (tras un golpe): atrás
+				elif st.phase == "" and l.z <= float(s.z):
+					i.jump_pressed = true
+					i.jump_held = true
+					st.phase = "air"
+				elif st.phase == "air" and player.is_on_floor() and l.z < float(pk.hazards[int(s.hz)].z) - 0.3:
+					st.ri += 1
+					st.phase = ""
+			"pass":
+				var h: Dictionary = pk.hazards[int(s.hz)]
+				if st.phase == "":
+					if l.z > float(s.z) + 0.25:
+						i.move = Vector2(xc, 0.6)
+						return
+					if l.z < float(s.z) - 0.4:
+						i.move = Vector2(xc, -0.5)
+					var clear := f % 4 == 0
+					for v in [] if not clear else [2.5, 4.0, 5.5, 7.0, 8.5]:          # sale despacio o rápido: libre en todos
+						for k in 70:
+							var tt := 0.1 + k * 0.05
+							var zz: float = l.z - maxf(tt - 0.08, 0.0) * float(v)
+							if zz < float(s.z_end) - 0.5:
+								break
+							if pk.hazard_hit(h, Vector3(l.x, ChallengePark.TOP, zz), pk.clock + tt, 0.3) != Vector3.ZERO:
+								clear = false
+								break
+					if clear:
+						st.phase = "go"
+				if st.phase == "go":
+					i.move = Vector2(xc, 1.0)
+					i.sprint = true
+					if l.z <= float(s.z_end):
+						st.ri += 1
+						st.phase = ""
+		, 7200, func(): return pk.done)
+	Settings.parkour_auto = keep_auto
+	return st
+
+## Cuatro modalidades en el menú y nada de lo que existía se pierde (solo cambia de sitio).
+func t_modalities() -> void:
+	game.show_menu()
+	await get_tree().process_frame
+	var mm: KitMenu = game.ui.find_children("*", "KitMenu", true, false)[0]
+	mm._go("modes")
+	var titles: Array = mm.cards.map(func(c): return String(c.title).replace("\n", " "))
+	check("Modalidades: HISTORIA, COMPETITIVO, DESAFÍOS y ENTRENAMIENTO en el menú", titles.size() == 4
+		and titles[0] == "MODO HISTORIA" and titles[1] == "COMPETITIVO" and titles[2] == "DESAFÍOS" and titles[3].begins_with("ENTRENA"), str(titles))
+	var ids := []
+	for e in KitMenu.COMP:
+		ids.append(String(e[0]))
+	for e in KitMenu.TRAIN:
+		ids.append(String(e[2]))
+	for e in KitMenu.challenge_list():
+		ids.append(String(e[0]))
+	var need := ["hub:race", "hub:freestyle", "hub:flip", "generated", "arena", "freestyle", "challenge", "tricking", "water", "gym", "beach", "freerun"]
+	var miss := need.filter(func(n): return not n in ids)
+	check("Modalidades: todo lo anterior sigue accesible (competición online, circuitos, arena, gimnasio, tricking, agua, playa, contrarreloj)", miss.is_empty(), str(miss))
+	var parks := KitMenu.challenge_list().filter(func(e): return String(e[0]).begins_with("park:"))
+	check("Modalidades: DESAFÍOS abre con las %d pruebas del Parque Extremo" % parks.size(), parks.size() == ChallengePark.LIST.size() and parks.size() >= 3, "")
+	for s in ["comp", "train", "challenges", "story"]:
+		mm._go(s)
+		await get_tree().process_frame
+		check("Modalidades: pantalla %s con tarjetas" % s, mm.cards.size() > 0, "")
+	mm._comp_cb("hub:race").call()
+	await get_tree().process_frame
+	check("Competitivo: CARRERA abre el hub con la disciplina elegida", game.ui.comp.hub.visible and game.ui.comp.sel_mode == "race", game.ui.comp.sel_mode)
+	game.ui.comp.close_hub()
+	mm._challenge_cb("park:molinos").call()
+	await frames(5)
+	check("Desafíos: una tarjeta del parque construye la prueba y lleva a la salida",
+		ChallengePark.current != null and String(ChallengePark.current.def.id) == "molinos"
+		and player.global_position.distance_to(ChallengePark.current.world(ChallengePark.current.cps[0].pos)) < 1.5, "")
+	ChallengePark.clear(game)
+	game.start_mode("freerun")

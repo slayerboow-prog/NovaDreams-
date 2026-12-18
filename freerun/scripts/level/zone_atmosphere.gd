@@ -32,8 +32,15 @@ const PRESETS := {
 	"academy": {   # nave cubierta: luz de lucernario, más relleno ambiente
 		"amb": 0.8, "sun_e": 1.1, "exp": 1.0,
 	},
+	"arena": {   # arena costera: sol cálido de media mañana, cielo azul intenso, aire limpio
+		"top": Color(0.08, 0.3, 0.74), "hor": Color(0.6, 0.78, 0.96), "ghor": Color(0.5, 0.62, 0.74),
+		"sun_e": 1.45, "sun_c": Color(1.0, 0.92, 0.78), "sun_r": Vector3(-42, -140, 0),
+		"amb": 0.55, "fog_c": Color(0.62, 0.76, 0.92), "fog_d": 0.0006, "exp": 1.0, "sat": 1.14,
+	},
 }
-const ZONES := ["neon", "skyline", "origins", "academy"]
+const ZONES := ["neon", "skyline", "origins", "academy", "arena"]
+## Zona de la arena de circuitos generados (coordenadas del mundo, sobre el mar al este)
+const ARENA_RECT := [186.0, -110.0, 266.0, 215.0]
 
 var game: Node
 var sm: ProceduralSkyMaterial
@@ -64,6 +71,11 @@ func setup(g: Node) -> void:
 
 ## Peso 0..1 de un distrito en `p`: 1 dentro, cae suave hasta 0 a BLEND metros fuera.
 static func zone_weight(id: String, world_p: Vector3) -> float:
+	if id == "arena":
+		var r: Array = ARENA_RECT
+		var ax := maxf(maxf(r[0] - world_p.x, world_p.x - r[2]), 0.0)
+		var az := maxf(maxf(r[1] - world_p.z, world_p.z - r[3]), 0.0)
+		return smoothstep(0.0, 1.0, 1.0 - sqrt(ax * ax + az * az) / BLEND)
 	var p := WorldLayout.design(world_p)
 	for d in DistrictBuilder.DISTRICTS:
 		if d.id == id:
@@ -112,7 +124,7 @@ func _process(dt: float) -> void:
 	_env_t -= dt
 	if _env_t <= 0.0:
 		_env_t = ENV_STEP_MOBILE if Settings.is_mobile() else ENV_STEP
-		_apply_mix(_mix(weights))
+		_apply_mix(_mix(weights) if override.is_empty() else _override_mix())
 	_tick_audio()
 	_tick_label(p)
 
@@ -120,6 +132,15 @@ const ENV_STEP := 0.12           # segundos entre retoques del ambiente (ordenad
 const ENV_STEP_MOBILE := 0.5     # móvil: menos veces (cada cambio de cielo cuesta mucho)
 var _env_t := 0.0
 var _applied := {}
+## Ambiente propio de una prueba (Parque Extremo): mientras no esté vacío manda sobre los
+## distritos. Los campos que no trae se quedan como el cielo base.
+static var override := {}
+
+func _override_mix() -> Dictionary:
+	var out := {}
+	for key in base:
+		out[key] = override.get(key, base[key])
+	return out
 
 ## Aplica la mezcla solo en lo que ha cambiado de forma apreciable. Cielo y sol (lo caro)
 ## con un umbral algo mayor; el resto (niebla, exposición…) es barato.

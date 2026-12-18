@@ -1,0 +1,3 @@
+Texturas ph_*.png: Poly Haven (https://polyhaven.com), licencia CC0 (dominio público).
+ph_floor = concrete_floor_worn_001 · ph_wall = preconcrete_wall_001 · ph_plywood = plywood
+ph_metal = metal_plate · ph_antislip = anti_slip_concrete. Reducidas a 512 px (mapa difuso).

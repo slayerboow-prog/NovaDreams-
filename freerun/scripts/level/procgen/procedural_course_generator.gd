@@ -76,6 +76,8 @@ var diff := 1
 var _used := {}                  # uso de cada módulo (penalización de repetición global)
 var _pairs := {}
 var _attempt := 0                 # pares consecutivos ya usados (penalización de n-gramas)
+var mode := "carrera"            # modalidad (LevelDesigner.PROFILES)
+var prof: Dictionary
 
 static func generate(seed_v: int, o := {}) -> Dictionary:
 	var g := ProceduralCourseGenerator.new()
@@ -85,8 +87,14 @@ func _generate(seed_v: int, o: Dictionary) -> Dictionary:
 	opts = o
 	env_id = String(o.get("env", "urbano"))
 	diff = clampi(int(o.get("diff", 1)), 0, 3)
+	mode = LevelDesigner.mode_for(env_id, o)
+	prof = LevelDesigner.PROFILES[mode]
 	var last := {}
-	# Varios intentos deterministas (subsemillas) hasta que pase el validador y las métricas
+	var best := {}
+	var rejected: Array = []
+	# Diseño → construcción → validación física → crítica. Se rediseña (otra subsemilla) si falla
+	# la física o el flujo, o si la nota del crítico no llega al mínimo de la modalidad; tras 3
+	# diseños válidos se queda con el de mejor nota.
 	for attempt in 8:
 		_attempt = attempt
 		rng.seed = hash([seed_v, env_id, diff, int(o.get("modules", 8)), float(o.get("density", 0.6)), attempt])
@@ -105,17 +113,42 @@ func _generate(seed_v: int, o: Dictionary) -> Dictionary:
 			"resistencia para acabar sin agotarse (atleta mínimo de %s)" % DIFF_NAMES[diff]))
 		var bad := ParkourPhysics.failed(checks)
 		var ok := bad.is_empty() and float(metrics.max_gap) <= GAP_MAX
+		var ids: Array = plan.map(func(x): return x.id)
+		var crit: Dictionary = LevelDesigner.score(ids, ids.size(), prof)
+		var fin: Dictionary = LevelDesigner.final_score(float(crit.score), metrics)
+		var design := {"mode": mode, "mode_name": prof.name, "score": fin.score, "plan_score": snappedf(float(crit.score), 0.001),
+			"parts": crit.parts, "issues": crit.issues, "rationale": LevelDesigner.rationale(plan, prof),
+			"space": LevelDesigner.analyze(plan, built.timeline, built.def.pieces, float(built.def.length)),
+			"spots": built.spots, "rejected": rejected.duplicate()}
 		last = {"ok": ok, "def": built.def, "report": {"seed": seed_v, "attempt": attempt, "env": env_id, "diff": diff,
-			"plan": plan.map(func(s): return s.id), "checks": checks, "failed": bad, "metrics": metrics,
-			"signature": signature(plan), "branches": built.branches}}
-		if ok:
+			"plan": ids, "checks": checks, "failed": bad, "metrics": metrics,
+			"signature": signature(plan), "branches": built.branches, "design": design}}
+		if not ok:
+			rejected.append({"attempt": attempt, "why": "física o flujo: %s" % str(bad.map(func(c): return c.check)).left(120)})
+			continue
+		if best.is_empty() or float(fin.score) > float(best.report.design.score):
+			best = last
+		if float(fin.score) >= float(prof.min_score):
 			return last
+		rejected.append({"attempt": attempt, "why": "nota %.2f < %.2f (%s)" % [fin.score, float(prof.min_score), ", ".join(crit.issues.slice(0, 2))]})
+		var valid := 0
+		for r in rejected:
+			valid += int(String(r.why).begins_with("nota"))
+		if valid >= 3:
+			break
+	if not best.is_empty():
+		best.report.design.rejected = rejected
+		return best
 	return last
 
 # ------------------------------------------------------------------ planificación
 
-## Planifica la secuencia de secciones: pesos del entorno × dificultad × penalización de
-## repetición; y la carrera entre secciones según la velocidad que pide la siguiente.
+## Planifica la secuencia con el diseñador de niveles (búsqueda en haz puntuada por el crítico):
+## las reglas de encadenado (entorno, dificultad, familias que no pueden ir detrás, primera
+## sección abordable con la carrera inicial, final al mar) restringen la búsqueda; los pesos del
+## entorno y de la modalidad son la preferencia. Después calcula la carrera de cada tramo: la
+## aproximación que pide la técnica (o la carrerilla para llegar a su velocidad), la recuperación
+## si viene de algo intenso y una holgura según la densidad.
 func _plan() -> Array:
 	# Si un intento no cabe en la resistencia de la dificultad, los siguientes son algo más cortos
 	var n := clampi(int(opts.get("modules", 8)) - maxi(0, _attempt - 2), 3, 20)
@@ -128,67 +161,54 @@ func _plan() -> Array:
 			var w: Dictionary = ObstacleLibrary.ENVS[e].weights
 			for k in w:
 				weights[k] = float(weights.get(k, 0.0)) + float(w[k]) / ObstacleLibrary.MIX.size()
-	var plan: Array = []
-	var prev := ""
-	var prev_group := ""
-	var v_exit := 0.0
-	var recover := 0.0
-	var not_next: Array = []
 	var sea := env_id in SEA_ENVS and bool(opts.get("sea_finish", true))
-	for k in n:
-		if sea and k == n - 1:
-			# Última sección: final al mar
-			var gap_s := maxf(maxf(3.0, recover), 2.0 + rng.randf() * 2.0)
-			plan.append({"id": "sea", "run": snappedf(gap_s, 0.1), "v_in": ParkourPhysics.speed_after(v_exit, gap_s)})
-			break
-		var cands := []
-		var total := 0.0
+	var allowed := func(k: int, seq: Array) -> Array:
+		var prev := String(seq[-1]) if not seq.is_empty() else ""
+		var not_next: Array = MODULES[prev].get("not_next", []) if prev != "" else []
+		var out := []
 		for id in MODULES:
 			var m: Dictionary = MODULES[id]
 			if int(m.diff) > diff or m.group == "sea":
 				continue
 			if not (m.envs.is_empty() or env_id in m.envs):
 				continue
-			var w := float(weights.get(GROUP_KEY[m.group], 0.5))
-			if not_next.has(m.group):
-				w = 0.0
-			if id == prev:
-				w = 0.0                                   # nunca la misma sección dos veces seguidas
-			elif m.group == prev_group:
-				w *= 0.3                                  # misma familia: poco probable
-			if _pairs.has(prev + ">" + id):
-				w *= 0.3                                  # mismo par ya usado: n-grama repetido
-			w /= 1.0 + 1.5 * float(_used.get(id, 0))      # cuanto más usado, menos probable
-			# La dificultad empuja hacia las secciones de su nivel (y no solo a las fáciles)
-			w *= 1.0 + 0.6 * float(int(m.diff) == diff)
-			# Primera sección: algo que se pueda abordar con la carrera inicial
-			if k == 0 and m.group in ["flip", "tricks", "wall_trick"]:
-				w *= 0.2
-			if w > 0.0:
-				cands.append([id, w])
-				total += w
-		var pick := String(cands[0][0])
-		var r := rng.randf() * total
-		for cw in cands:
-			r -= float(cw[1])
-			if r <= 0.0:
-				pick = String(cw[0])
-				break
+			if id == prev or not_next.has(m.group):
+				continue
+			if k == 0 and m.group in ["flip", "tricks", "wall_trick", "chain"]:
+				continue
+			if float(weights.get(GROUP_KEY[m.group], 0.5)) <= 0.0:
+				continue
+			out.append(id)
+		return out
+	var prior := func(id: String) -> float:
+		var m: Dictionary = MODULES[id]
+		return float(weights.get(GROUP_KEY.get(m.group, m.group), 1.0)) * (1.0 + 0.6 * float(int(m.diff) == diff))
+	var ids: Array = LevelDesigner.search(n, prof, rng, allowed, prior, sea)
+	var plan: Array = []
+	var v_exit := 0.0
+	var recover := 0.0
+	var prev := ""
+	var shrink := String(prof.spots) == "shrink"
+	for k in ids.size():
+		var pick := String(ids[k])
 		var m: Dictionary = MODULES[pick]
-		# Carrera antes de la sección: lo que pide la técnica + lo que falta para la velocidad + holgura
 		var need_run := ParkourPhysics.runup(v_exit, float(m.need))
-		var slack := lerpf(3.0, 0.4, density) * (0.5 + rng.randf())
-		var gap := maxf(maxf(float(m.approach), need_run), recover) + slack
+		var need_m := maxf(maxf(float(m.approach), need_run), recover)
+		var rest := float(prof.rest_m) if prev != "" and LevelDesigner.intensity(prev) > 0.68 else 0.0
+		var slack := lerpf(3.0, 0.4, density) * (0.5 + rng.randf()) * (0.6 if shrink else 1.0)
+		var gap := need_m + rest + slack
+		if pick == "sea":
+			gap = maxf(maxf(3.0, recover), 2.0 + rng.randf() * 2.0) + rest
+			need_m = maxf(3.0, recover)
 		if k == 0:
 			gap = maxf(gap, 9.0 + rng.randf() * 3.0)
-		plan.append({"id": pick, "run": snappedf(gap, 0.1), "v_in": ParkourPhysics.speed_after(v_exit, gap)})
+		plan.append({"id": pick, "run": snappedf(gap, 0.1), "v_in": ParkourPhysics.speed_after(v_exit, gap),
+			"need_m": need_m, "rest": rest, "v_prev": v_exit})
 		_used[pick] = int(_used.get(pick, 0)) + 1
 		_pairs[prev + ">" + pick] = true
 		prev = pick
-		prev_group = String(m.group)
 		v_exit = float(m.exit)
 		recover = float(m.get("recover", 0.0))
-		not_next = m.get("not_next", [])
 	return plan
 
 ## Firma estructural (para medir la variedad entre semillas): secuencia de familias.
@@ -217,6 +237,7 @@ func _build(seed_v: int, plan: Array) -> Dictionary:
 	var branches := 0
 	var alt_routes: Array = []
 	var last_branch := -9                # nunca dos rutas altas seguidas (se pisarían)
+	var spots: Array = []
 	for k in plan.size():
 		var s: Dictionary = plan[k]
 		# Ruta alternativa: cajas a la derecha que se suben y se recorren en paralelo a una sección
@@ -231,6 +252,28 @@ func _build(seed_v: int, plan: Array) -> Dictionary:
 		var branch: bool = bool(opts.get("branches", true)) and MODULES[s.id].group in ["vault", "rail", "kong"] \
 				and nxt_run >= 6.0 and prv_flat and nxt_flat and branches < 3 and last_branch < k - 1 and rng.randf() < 0.7
 		var run_m: float = maxf(float(s.run), 8.5) if branch else float(s.run)
+		# Espacio aprovechable del tramo (lo que no es aproximación): el diseñador decide si pone
+		# un elemento opcional con función, a la izquierda del carril, validado con la física.
+		if k > 0:
+			var avail := run_m - float(s.need_m)
+			var sp := LevelDesigner.spot_for(prof, avail, String(plan[k - 1].id))
+			if not sp.is_empty() and avail >= 0.5 + float(sp.len) + float(sp.land) + 1.0:
+				var sc: Array
+				var v_sp := ParkourPhysics.speed_after(float(s.v_prev), 3.0)
+				if sp.kind == "trick":
+					sc = ParkourPhysics.check_step_up(sp.h) + ParkourPhysics.check_flip(sp.h, 1, 0.0, 0.0, sp.land, true)
+				else:
+					sc = ParkourPhysics.check_vault(sp.h, v_sp)
+				if ParkourPhysics.all_ok(sc):
+					var za := -0.5
+					var zb := za - float(sp.len)
+					if sp.kind == "trick":
+						L.side("Bloque de truco", -4.6, -2.6, za, zb, sp.h, _mat("box"), "Mortal opcional", sp.why)
+					else:
+						L.side("Murete opcional", -4.6, -2.6, za, zb, sp.h, _mat("wall"), "Vault opcional", sp.why)
+					L.deco(-4.6, -2.6, zb, zb - float(sp.land), 0.03, _land_mat())
+					checks.append_array(sc)
+					spots.append({"k": k, "kind": sp.kind, "z": -(L.z + za), "why": sp.why})
 		L.run(run_m)
 		var z0 := L.z
 		checks.append_array(_module(L, String(s.id), float(s.v_in)))
@@ -256,7 +299,8 @@ func _build(seed_v: int, plan: Array) -> Dictionary:
 		def = L.finish(4.0)
 	def.branches = branches
 	def.alt_routes = alt_routes
-	return {"def": def, "checks": checks, "timeline": timeline, "branches": branches}
+	def.spots = spots
+	return {"def": def, "checks": checks, "timeline": timeline, "branches": branches, "spots": spots}
 
 ## Coloca una sección y devuelve sus comprobaciones físicas.
 func _module(L: CourseLane, id: String, v_in: float) -> Array:

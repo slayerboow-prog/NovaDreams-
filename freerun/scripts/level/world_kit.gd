@@ -69,7 +69,7 @@ const MATS := {
 	"facade_lemon": [Color(0.97, 0.9, 0.62), Color(0.84, 0.77, 0.5), 12, 1.0, 0.85, 0.0, Color(0.2, 0.55, 0.55)],
 	"plaza": [Color(0.76, 0.71, 0.62), Color(0.64, 0.59, 0.51), 13, 1.0, 0.85, 0.0],
 	"obstacle": [Color(0.93, 0.6, 0.26), Color(0.8, 0.5, 0.22), 1, 1.0, 0.8, 0.0],
-	"rubber": [Color(0.24, 0.24, 0.27), Color(0.3, 0.3, 0.33), 2, 1.0, 0.95, 0.0],
+	"rubber": [Color(0.3, 0.3, 0.32), Color(0.35, 0.35, 0.37), 2, 1.0, 0.95, 0.0],
 	# Distritos del norte (ver DistrictBuilder): 14 neón · 15 hormigón brutalista encofrado ·
 	# 16 muro cortina · 17 fachada de barrio de neón · 18 colchoneta de gimnasio
 	"brutal": [Color(0.56, 0.55, 0.52), Color(0.44, 0.43, 0.41), 15, 1.0, 0.92, 0.0],
@@ -92,15 +92,16 @@ const MATS := {
 	"mat_grey": [Color(0.32, 0.33, 0.36), Color(0.26, 0.27, 0.3), 18, 1.0, 0.95, 0.0],
 	"gym_floor": [Color(0.56, 0.4, 0.26), Color(0.46, 0.32, 0.2), 9, 1.4, 0.55, 0.0],
 	# Arena costera de parkour (circuitos generados)
-	"arena_deck": [Color(0.33, 0.33, 0.32), Color(0.27, 0.27, 0.26), 1, 1.0, 0.88, 0.0],
-	"arena_deck_d": [Color(0.22, 0.22, 0.22), Color(0.19, 0.19, 0.19), 1, 1.0, 0.9, 0.0],
-	"arena_deck_l": [Color(0.4, 0.39, 0.37), Color(0.34, 0.33, 0.31), 1, 1.0, 0.88, 0.0],
-	"arena_track": [Color(0.27, 0.27, 0.27), Color(0.23, 0.23, 0.23), 1, 1.0, 0.86, 0.0],
-	"arena_conc": [Color(0.5, 0.49, 0.47), Color(0.43, 0.42, 0.4), 15, 1.0, 0.85, 0.0],
-	"arena_conc_d": [Color(0.24, 0.25, 0.26), Color(0.2, 0.21, 0.22), 15, 1.0, 0.88, 0.0],
+	"arena_deck": [Color(0.42, 0.4, 0.37), Color(0.35, 0.34, 0.31), 19, 1.0, 0.88, 0.0],
+	"arena_deck_d": [Color(0.22, 0.22, 0.22), Color(0.19, 0.19, 0.19), 19, 1.0, 0.9, 0.0],
+	"arena_deck_l": [Color(0.5, 0.48, 0.44), Color(0.43, 0.41, 0.38), 19, 1.0, 0.88, 0.0],
+	"arena_track": [Color(0.44, 0.42, 0.39), Color(0.38, 0.36, 0.33), 19, 1.0, 0.86, 0.0],
+	"arena_conc": [Color(0.6, 0.58, 0.55), Color(0.52, 0.5, 0.47), 15, 1.0, 0.85, 0.0],
+	"arena_conc_d": [Color(0.42, 0.42, 0.42), Color(0.36, 0.36, 0.36), 15, 1.0, 0.88, 0.0],
 	"arena_wood": [Color(0.78, 0.6, 0.4), Color(0.66, 0.49, 0.31), 9, 1.0, 0.7, 0.0],
 	"arena_wood_d": [Color(0.52, 0.37, 0.24), Color(0.44, 0.31, 0.2), 9, 1.0, 0.75, 0.0],
 	"graphite": [Color(0.13, 0.135, 0.145), Color(0.1, 0.1, 0.11), 8, 1.0, 0.42, 0.7],
+	"grating": [Color(0.46, 0.46, 0.45), Color(0.38, 0.38, 0.37), 8, 1.0, 0.6, 0.3],
 	"sport_yellow": [Color(0.98, 0.76, 0.08), Color(0.92, 0.66, 0.06), 0, 1.0, 0.6, 0.0],
 	"sport_orange": [Color(0.98, 0.45, 0.1), Color(0.9, 0.38, 0.08), 0, 1.0, 0.6, 0.0],
 	"sport_blue": [Color(0.1, 0.45, 0.95), Color(0.08, 0.38, 0.85), 0, 1.0, 0.55, 0.0],
@@ -115,10 +116,16 @@ const TEX_BY_PATTERN := {
 	3: ["rock", 0.18, 0.75, 1], 4: ["sand", 0.35, 0.7, 1], 5: ["brick", 0.6, 0.5, 1],
 	7: ["leaves", 0.9, 0.8, 1], 8: ["metal", 0.4, 0.6, 1], 9: ["wood", 0.55, 0.75, 1],
 	10: ["stone", 0.5, 0.45, 1], 12: ["plaster", 0.45, 0.5, 1], 13: ["stone", 0.45, 0.7, 1],
-	15: ["concrete", 0.3, 0.6, 1], 17: ["concrete", 0.3, 0.4, 1], 18: ["fabric", 1.0, 0.5, 1],
+	15: ["concrete", 0.3, 0.6, 1], 19: ["concrete", 0.3, 0.6, 1], 17: ["concrete", 0.3, 0.4, 1], 18: ["fabric", 1.0, 0.5, 1],
 }
 const TEX_BY_NAME := {
-	"grass": ["grass", 0.32, 0.95, 2], "seabed": ["sand", 0.3, 0.6, 1], "rubber": ["asphalt", 0.5, 0.6, 1],
+	"grass": ["grass", 0.32, 0.95, 2], "seabed": ["sand", 0.3, 0.6, 1],
+	# Arena de parkour: texturas fotográficas CC0 de Poly Haven (ver CREDITS_polyhaven.txt)
+	"arena_deck": ["ph_floor", 0.22, 0.85, 1], "arena_deck_d": ["ph_floor", 0.22, 0.85, 1],
+	"arena_deck_l": ["ph_floor", 0.22, 0.85, 1], "arena_track": ["ph_floor", 0.3, 0.85, 1],
+	"arena_conc": ["ph_wall", 0.22, 0.9, 1], "arena_conc_d": ["ph_wall", 0.22, 0.9, 1],
+	"arena_wood": ["ph_plywood", 0.45, 0.9, 2], "arena_wood_d": ["ph_plywood", 0.45, 0.7, 1],
+	"graphite": ["ph_metal", 0.6, 0.6, 1], "grating": ["ph_metal", 0.5, 0.45, 1], "rubber": ["ph_antislip", 1.6, 0.55, 1],
 	"bark": ["wood", 0.8, 0.8, 1], "gym_floor": ["wood", 0.4, 0.6, 1], "obstacle": ["concrete", 0.3, 0.5, 1],
 }
 static var _tex_cache := {}
@@ -386,6 +393,84 @@ func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: V
 	st.set_color(col); st.set_normal(n)
 	st.add_vertex(a); st.add_vertex(b); st.add_vertex(c)
 	st.add_vertex(a); st.add_vertex(c); st.add_vertex(d)
+
+## Caja con aristas biseladas (chaflán de `bevel` m): 6 caras, 12 chaflanes y 8 esquinas. Mismo
+## volumen y colisión que box() (la colisión es la caja exacta); solo cambia el acabado visual.
+func bevel_box(pos: Vector3, size: Vector3, mat_name: String, yaw_deg := 0.0, collide := true, bevel := 0.04) -> void:
+	var b := Basis(Vector3.UP, deg_to_rad(yaw_deg))
+	var lt: Variant = WorldLayout.piece_xf(pos)
+	if lt != null:
+		var xf: Transform3D = lt * Transform3D(b, pos)
+		_bevel_mesh(_st(xf.origin, mat_name), xf, size, minf(bevel, minf(size.x, minf(size.y, size.z)) * 0.3))
+		if collide:
+			var sh := BoxShape3D.new()
+			sh.size = size
+			_add_shape(xf.origin, sh, xf)
+	if collide:
+		solids.append(_aabb_of(Transform3D(b, pos), size))
+	piece_count += 1
+
+func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, n: Vector3, col: Color) -> void:
+	st.set_color(col); st.set_normal(n)
+	if (b - a).cross(c - a).dot(n) > 0.0:
+		st.add_vertex(a); st.add_vertex(c); st.add_vertex(b)
+	else:
+		st.add_vertex(a); st.add_vertex(b); st.add_vertex(c)
+
+func _bevel_mesh(st: SurfaceTool, xf: Transform3D, size: Vector3, bv: float) -> void:
+	var h := size * 0.5
+	var i := h - Vector3(bv, bv, bv)
+	var bs := xf.basis
+	var col := Color(0.95, 0.95, 0.95, 1)
+	# punto de la cara del eje `ax` con signo `sg`, en la esquina (s1, s2) de los otros dos ejes
+	var fp := func(ax: int, sg: float, s: Vector3) -> Vector3:
+		var v := Vector3(s.x * i.x, s.y * i.y, s.z * i.z)
+		v[ax] = sg * h[ax]
+		return xf * v
+	for ax in 3:
+		for sg in [-1.0, 1.0]:
+			var n := Vector3.ZERO
+			n[ax] = sg
+			var t1 := (ax + 1) % 3
+			var t2 := (ax + 2) % 3
+			var cs := []
+			for k in [[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]]:
+				var s := Vector3.ZERO
+				s[t1] = k[0]
+				s[t2] = k[1]
+				cs.append(fp.call(ax, sg, s))
+			var wn := (bs * n).normalized()
+			var c2 := col if ax != 1 else (Color(1, 1, 1, 1) if sg > 0 else Color(0.7, 0.7, 0.7, 1))
+			_tri(st, cs[0], cs[1], cs[2], wn, c2)
+			_tri(st, cs[0], cs[2], cs[3], wn, c2)
+	# chaflanes de las 12 aristas
+	for d in 3:
+		var a1 := (d + 1) % 3
+		var a2 := (d + 2) % 3
+		for s1 in [-1.0, 1.0]:
+			for s2 in [-1.0, 1.0]:
+				var n := Vector3.ZERO
+				n[a1] = s1
+				n[a2] = s2
+				var wn := (bs * n).normalized()
+				var q := []
+				for e in [-1.0, 1.0]:
+					var sa := Vector3.ZERO
+					sa[a2] = s2
+					sa[d] = e
+					var sb := Vector3.ZERO
+					sb[a1] = s1
+					sb[d] = e
+					q.append(fp.call(a1, s1, sa))
+					q.append(fp.call(a2, s2, sb))
+				_tri(st, q[0], q[1], q[3], wn, col)
+				_tri(st, q[0], q[3], q[2], wn, col)
+	# esquinas
+	for sx in [-1.0, 1.0]:
+		for sy in [-1.0, 1.0]:
+			for sz in [-1.0, 1.0]:
+				var s := Vector3(sx, sy, sz)
+				_tri(st, fp.call(0, sx, s), fp.call(1, sy, s), fp.call(2, sz, s), (bs * s).normalized(), col)
 
 func _box_mesh(st: SurfaceTool, xf: Transform3D, size: Vector3) -> void:
 	var h := size * 0.5
