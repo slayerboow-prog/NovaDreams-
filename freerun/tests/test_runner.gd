@@ -123,6 +123,7 @@ func _run_all() -> void:
 	await t_wheel_twist()
 	await t_twist_halves()
 	await t_plain_flip_tucked()
+	await t_chain_piru()
 	await t_twist_shape()
 	await t_sideflip_air()
 	await t_cartwheel_mocap()
@@ -952,6 +953,39 @@ func t_twist_shape() -> void:
 		absf(float(one[1]) - 0.5) < 0.1 and float(more[0]) > 1.2 and absf(float(more[1]) - 0.2) < 0.1 and float(one[2]) < 0.24 and float(more[2]) < 0.24, "")
 	Settings.trick_controls = old_mode
 	Settings.force_touch_ui = old_touch
+
+## Front con tirabuzón (GIRO) y después el botón PIRU en el aire: el 2.º mortal lleva un
+## tirabuzón completo DENTRO del giro (con forma de piru), no un mortal agrupado y luego girar de pie.
+func t_chain_piru() -> void:
+	await place(Vector3(-35, 0.1, 30), Vector3.FORWARD)
+	var st := {"stage": 0, "p0": 0.0, "t0": 0.0, "shape": 0, "late": 0.0, "ok_in": false}
+	await run(func(i, f):
+		var tr: TrickSystem = player.tricks
+		i.jump_pressed = f == 0
+		i.jump_held = f < 10
+		if not st.has("b") and player.state == PlayerController.State.AIR:
+			player.velocity.y = 11.0             # vuelo alto (como desde una plataforma)
+			st.b = true
+		if f == 2:
+			i.pattern = {"id": "front", "ok": true, "kind": "pattern", "side": 1}
+		if f >= 6 and f < 34:
+			i.twist = 1.0
+		if st.stage == 0 and f > 30 and tr.settled.get("twist", false):
+			i.flick = Vector2(0, 1)
+			i.kick = true
+			st.stage = 1
+		elif st.stage == 1 and player.state == PlayerController.State.AIR:
+			st.p0 = absf(tr.total.pitch); st.t0 = absf(tr.total.twist); st.stage = 2
+		elif st.stage == 2 and player.state == PlayerController.State.AIR:
+			if tr.twist_shape():
+				st.shape += 1
+			if tr.settled.get("pitch", false) and not tr.settled.get("twist", false):
+				st.late = maxf(st.late, 1.0)
+			if absf(tr.total.twist) - st.t0 > TAU * 0.9:
+				st.ok_in = true, 260,
+		func(): return _f > 16 and player.state == PlayerController.State.GROUND)
+	check("Front con tirabuzón + PIRU en el aire: tirabuzón completo dentro del 2.º mortal, con forma de piru (%d fotogramas)" % st.shape,
+		st.ok_in and st.late == 0.0 and st.shape >= 10, str(st))
 
 ## Backflip / frontflip sin tirabuzón con un toque (sin mantener nada): sale agrupado igualmente.
 func t_plain_flip_tucked() -> void:
