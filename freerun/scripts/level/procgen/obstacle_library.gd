@@ -110,8 +110,8 @@ const ENVS := {
 	# Arena costera de parkour (modo de circuitos generados): hormigón arquitectónico, cajas de madera
 	# reforzadas, metal grafito, caucho en las recepciones y acentos amarillo deportivo.
 	"arena": {"name": "Arena costera", "floor": ["arena_track"], "wall": ["arena_conc", "arena_conc_d"],
-		"box": ["arena_wood", "arena_wood", "arena_conc"], "plat": ["arena_conc", "arena_wood", "arena_conc_d", "rubber"],
-		"tall": ["arena_conc", "arena_conc_d"], "rail": "graphite", "land": "rubber", "edge": "sport_yellow",
+		"box": ["arena_wood", "arena_wood", "arena_conc"], "plat": ["arena_conc", "arena_wood", "arena_conc_d", "arena_wood"],
+		"tall": ["arena_conc", "arena_conc_d"], "rail": "graphite", "land": "mat_blue", "edge": "sport_yellow",
 		"scenery": ["planter", "lamp"],
 		"weights": {"vault": 2.6, "kong": 2.4, "rail": 1.8, "wallrun": 1.4, "climb": 1.2, "precision": 1.8, "rooftop": 1.0,
 			"bar": 1.4, "flip": 1.4, "tricks": 0.8, "wall_trick": 0.8, "chain": 0.6, "kongup": 1.0, "vertical": 0.6}},
