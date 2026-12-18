@@ -655,6 +655,7 @@ static func _skyline(rng: RandomNumberGenerator, L: float, zb: float) -> void:
 	for bt in [[40.0, zb - 40.0, 1.0], [70.0, zb - 150.0, 1.6], [-30.0, zb - 90.0, 0.8], [120.0, 30.0, 1.2], [-70.0, zb - 200.0, 2.4], [60.0, -40.0, 0.7]]:
 		_boat(bt[0], bt[1], bt[2], rng)
 	# Colinas verdes detrás de la ciudad y cordilleras en el horizonte (malla de picos, sin colisión)
+	_clouds(rng, zb)
 	_mountains(rng, [
 		[LX + 200.0, Z1 - 70.0, 520.0, 110.0, 70.0, 0.0],
 		[-380.0, zb - 640.0, 700.0, 300.0, 170.0, 1.0],
@@ -662,13 +663,32 @@ static func _skyline(rng: RandomNumberGenerator, L: float, zb: float) -> void:
 		[760.0, zb - 520.0, 520.0, 260.0, 150.0, 1.0],
 		[-700.0, zb - 260.0, 420.0, 220.0, 110.0, 1.0]])
 
+## Nubes de buen tiempo: planos con textura suave, siempre de cara a la cámara (sin niebla).
+static func _clouds(rng: RandomNumberGenerator, zb: float) -> void:
+	var tex: Texture2D = load("res://assets/textures/world/cloud.png")
+	for i in 16:
+		var ang := rng.randf_range(-1.3, 1.6)
+		var dist := rng.randf_range(420.0, 900.0)
+		var loc := Vector3(sin(ang) * dist, rng.randf_range(110.0, 240.0), zb * 0.4 - cos(ang) * dist)
+		var sp := Sprite3D.new()
+		sp.texture = tex
+		sp.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+		sp.shaded = false
+		sp.double_sided = true
+		sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
+		sp.pixel_size = rng.randf_range(0.35, 0.65)
+		sp.modulate = Color(1, 1, 1, 0.9)
+		sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sp.position = Courses.to_world(_c, loc)
+		_kit.root.add_child(sp)
+
 ## Cordilleras: tiras de picos con laderas verdes abajo y roca arriba (color de vértice), una
 ## sola malla para todas. r = [x, z, ancho, fondo, altura máx, rocosa 0..1] en coordenadas locales.
 static func _mountains(rng: RandomNumberGenerator, ranges: Array) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var green := Color(0.13, 0.22, 0.14)
-	var rock := Color(0.3, 0.3, 0.29)
+	var green := Color(0.3, 0.42, 0.38)
+	var rock := Color(0.52, 0.53, 0.55)
 	for r in ranges:
 		var n := 28
 		var pts := []
@@ -696,6 +716,9 @@ static func _mountains(rng: RandomNumberGenerator, ranges: Array) -> void:
 	mi.mesh = st.commit()
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.disable_fog = true
 	m.roughness = 1.0
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
