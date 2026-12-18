@@ -2547,12 +2547,12 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 	# Agrupación: empieza en cuanto termina el impulso; manteniendo el dedo es inmediata y más cerrada.
 	var early := kind in ["side", "back", "front", "gainer", "cartwheel", "roundoff", "bhs", "fhs"]
 	# (mortales de suelo: se encoge nada más despegar, a las ~0,07 s ya va en bola)
-	var gather := _smooth((tr.air_time - (0.01 if early else 0.06)) / (0.06 if tr.tucked or early else 0.1))
+	var gather := _smooth((tr.air_time - (0.01 if early else 0.06)) / (0.06 if tr.tucked or tr.shape_tuck or early else 0.1))
 	# Apertura: al acercarse la última vuelta pedida (sin mantener) el cuerpo se alarga y frena.
 	var open := 0.0
 	if tr.all_settled():
 		open = 1.0
-	elif tr.spotting or not tr.tucked:
+	elif tr.spotting or not (tr.tucked or tr.shape_tuck):
 		var next_stop := (floorf(prog / period + 0.0001) + 1.0) * period
 		if next_stop >= goal_turns * period - 0.001 or tr.spotting:
 			# Se abre solo en el último tramo de la vuelta (~290°-330°): agrupado durante casi todo el giro
@@ -2609,18 +2609,16 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 			# velocidad de mortal; al girar con GIRO vuelve a estirarse
 			var bk: String = {"front": "front", "side": "side"}.get(tr.style, "back")
 			var gp := _gather_pose(bk, rs, ph)
+			var tw_w := tr.tuck_amount
 			if not tr.tucked:
-				# Medio agrupado por la forma del tirabuzón (no por el botón): solo piernas y cadera;
-				# los brazos siguen cruzados al pecho para girar
-				for k in ["shoulder_l", "shoulder_r", "elbow_l", "elbow_r", "spine", "neck"]:
-					gp.erase(k)
-				# Piernas juntas (nada de rodillas abiertas como en el backflip) y las dos iguales
-				for sd in ["_l", "_r"]:
-					var hv: Vector3 = gp.get("hip" + sd, Vector3.ZERO)
-					# tronco y piernas casi en línea: la cadera apenas se dobla (lo encogido va en las rodillas)
-					gp["hip" + sd] = Vector3(minf(hv.x, 1.0), 0.0, 0.1 if sd == "_l" else -0.1)   # rodillas y pies tocándose
-				gp["knee_r"] = gp.get("knee_l", Vector3.ZERO)
-			_apply(p, gp, tr.tuck_amount * gather * (1.0 - open))
+				# Forma del CORK (1 tirabuzón, 50 %): como el atleta real, brazos cruzados al pecho,
+				# cadera doblada ~90° y rodillas ~95°, piernas juntas y pies unidos. Con más de 1
+				# tirabuzón (20 %) queda casi estirado. Postura propia: escalar la bola no se veía.
+				gp = {"spine": Vector3(-0.22, 0, 0), "neck": Vector3(-0.25, 0, 0),
+					"hip_l": Vector3(1.55, 0, 0.1), "hip_r": Vector3(1.55, 0, -0.1),
+					"knee_l": Vector3(-1.65, 0, 0), "knee_r": Vector3(-1.65, 0, 0)}
+				tw_w = clampf(tr.tuck_amount * 2.0, 0.0, 1.0)      # 50 % → postura completa del cork
+			_apply(p, gp, tw_w * gather * (1.0 - open))
 		# Vuelta completada: se abre estirando las piernas hacia el suelo (no se queda "sentado"
 		# en el aire); las rodillas solo se flexionan justo antes de tocar el suelo (RECEPTION).
 	if kind in OPEN_KINDS and open > 0.0:

@@ -167,7 +167,7 @@ const MOVES := [
 
 const CATEGORY_ES := {"Vaults": "Pasavallas (vaults)", "Precision": "Precisión",
 	"Rolls y recepciones": "Volteretas y recepciones", "Aerials y Websters": "Ruedas sin manos y websters",
-	"Gainers": "Mortales atrás en carrera (gainers)", "Corks": "Sacacorchos (corks)",
+	"Gainers": "Mortales atrás en carrera (gainers)", "Corks": "Corks",
 	"Butterfly y patadas": "Mariposas y patadas", "Handsprings": "Flic-flacs",
 	"Tricking": "Tricking (patadas y entradas)"}
 const LEVELS := ["", "Documentado", "Implementado", "Probado técnicamente", "Inspeccionado visualmente", "Validado en móvil"]

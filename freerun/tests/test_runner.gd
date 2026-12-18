@@ -122,6 +122,7 @@ func _run_all() -> void:
 	await t_new_controls()
 	await t_wheel_twist()
 	await t_twist_halves()
+	await t_plain_flip_tucked()
 	await t_twist_shape()
 	await t_sideflip_air()
 	await t_cartwheel_mocap()
@@ -947,10 +948,24 @@ func t_twist_shape() -> void:
 		tk.sort(); kn.sort()
 		res.append([st.tw / TAU, tk[tk.size() / 2] if tk.size() > 0 else -1.0, kn[kn.size() / 2] if kn.size() > 0 else 9.0])
 	var one: Array = res[0]; var more: Array = res[1]
-	check("Tirabuzón: 1 giro al 60 %% agrupado (%.1f tb, %.2f) y más de 1 estirado (%.1f tb, %.2f), rodillas juntas (%.2f / %.2f m)" % [one[0], one[1], more[0], more[1], one[2], more[2]],
-		absf(float(one[1]) - 0.6) < 0.1 and float(more[0]) > 1.2 and float(more[1]) < 0.15 and float(one[2]) < 0.24 and float(more[2]) < 0.24, "")
+	check("Tirabuzón: 1 giro al 50 %% agrupado (%.1f tb, %.2f) y más de 1 al 20 %% (%.1f tb, %.2f), rodillas juntas (%.2f / %.2f m)" % [one[0], one[1], more[0], more[1], one[2], more[2]],
+		absf(float(one[1]) - 0.5) < 0.1 and float(more[0]) > 1.2 and absf(float(more[1]) - 0.2) < 0.1 and float(one[2]) < 0.24 and float(more[2]) < 0.24, "")
 	Settings.trick_controls = old_mode
 	Settings.force_touch_ui = old_touch
+
+## Backflip / frontflip sin tirabuzón con un toque (sin mantener nada): sale agrupado igualmente.
+func t_plain_flip_tucked() -> void:
+	for id in ["back", "front"]:
+		await place(Vector3(-35, 0.1, 30), Vector3.FORWARD)
+		var st := {"tk": 0.0}
+		await run(func(i, f):
+			i.jump_pressed = f == 0
+			if f == 2:
+				i.pattern = {"id": id, "ok": true, "kind": "pattern", "side": 1}
+			if player.state == PlayerController.State.AIR and player.tricks.shape_tuck and game.rig.last_phase == "agrupado":
+				st.tk += 1.0, 150,
+			func(): return _f > 16 and player.state == PlayerController.State.GROUND)
+		check("Mortal %s de un toque, sin tirabuzón: el cuerpo va agrupado (%d fotogramas)" % [id, int(st.tk)], st.tk >= 10.0, "")
 
 func t_twist_halves() -> void:
 	var old_mode := Settings.trick_controls
@@ -1300,7 +1315,8 @@ func t_spanish_names() -> void:
 								for st in ["", "cork", "aerial", "kick", "cartwheel", "roundoff", "bhs"]:
 									for kind in ["", "vault", "ledge"]:
 										var n: String = TrickSystem.trick_name(pn, rn, sn, th, back, mv, wall, st, kind, "Kong Vault" if kind == "vault" else "")
-										if n != "" and MoveNames.es(n) == n and not n in missing:
+										# «Cork» se queda en inglés a propósito (así lo llaman los atletas)
+										if n != "" and MoveNames.es(n) == n and not n.begins_with("Cork") and not n in missing:
 											missing.append(n)
 	for n in ["Speed Vault", "Lazy Vault", "Step Vault", "Kong Vault", "Dash Vault", "Wall Run", "Tic Tac", "Cat Leap",
 			"Ledge Grab", "Precision Jump", "Safety Roll", "Roll", "Wall Jump", "Wall Climb", "Climb Up", "Mantle", "Step Up"]:
@@ -6276,7 +6292,7 @@ func t_flip_rules() -> void:
 		func(): return player.state == PlayerController.State.GROUND and _f > 30)
 	check("Tirabuzón: no gira de pie al despegar (%.0f° antes del 10 %% del mortal)" % rad_to_deg(tw.early), tw.early < deg_to_rad(15.0), "")
 	check("Tirabuzón: gira dentro del mortal (%.0f° a mitad)" % rad_to_deg(tw.mid), tw.mid > deg_to_rad(60.0), "")
-	var want := 0.6 if tw.n <= 1.05 else (0.0 if tw.n >= 1.25 else -1.0)
+	var want := 0.5 if tw.n <= 1.05 else (0.2 if tw.n >= 1.25 else -1.0)
 	check("Tirabuzón: %.1f tirabuzón(es) → agrupado %.0f %%" % [tw.n, tw.tuck * 100.0], want < 0.0 or absf(tw.tuck - want) < 0.12, "esperado %.0f %%" % (want * 100.0))
 	# 3 · Mortal adelante hacia una valla a 2 m: cae encima en equilibrio
 	var fence := _slide_beam(0.0, Vector3(4.0, 0.06, 0.06), 1.0)
