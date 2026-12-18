@@ -184,7 +184,14 @@ func snap() -> void:
 	rotation = Vector3(pitch, yaw, 0)
 	_place_camera(0.0)
 
+## Distancia de dibujado: 400 m en la isla; en la arena costera se alarga para que se vean la
+## ciudad, las sierras y las nubes del fondo (ProcCourseHost la cambia al montar/quitar la arena).
+static var far_dist := 400.0
+
 func _process(dt: float) -> void:
+	if cam and cam.far != far_dist:
+		cam.far = far_dist
+		alt_cam.far = far_dist
 	if player == null or dt <= 0.0:
 		return
 	var S := PlayerController.State

@@ -28,7 +28,14 @@ static func _w(x: float, y: float, z: float) -> Vector3:
 	return Courses.to_world(_c, Vector3(x, y, z))
 
 ## Caja por límites locales (x, y, z mínimos y máximos).
-static func _bx(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, mat: String, col := true) -> void:
+## Los volúmenes jugables (con colisión y de más de 30 cm) llevan las aristas biseladas.
+static func _bx(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, mat: String, col := true, bevel := -1.0) -> void:
+	var sz := Vector3(absf(x1 - x0), absf(y1 - y0), absf(z1 - z0))
+	if bevel < 0.0 and col and minf(sz.x, minf(sz.y, sz.z)) >= 0.3:
+		bevel = 0.035
+	if bevel > 0.0:
+		_kit.bevel_box(_w((x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5), sz, mat, float(_c.yaw), col, bevel)
+		return
 	_kit.box(_w((x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5), Vector3(absf(x1 - x0), absf(y1 - y0), absf(z1 - z0)), mat, float(_c.yaw), col)
 
 static func _label(text: String, local: Vector3, face_yaw: float, px: float, col: Color, outline: Color, parent: Node3D, fsize := 160) -> void:
@@ -288,7 +295,7 @@ static func _scaffold(x0: float, x1: float, z0: float, z1: float, h: float) -> v
 			_kit.pipe(_w(xx, 0.2, zs[i]), _w(xx, h * 0.5, zs[i + 1]), 0.035, "steel", false)
 			_kit.pipe(_w(xx, h * 0.5, zs[i]), _w(xx, 0.2, zs[i + 1]), 0.035, "steel", false)
 	# Plataforma de chapa (pisable) con canto amarillo y barandilla
-	_bx(x0 - 0.1, x1 + 0.1, h - 0.12, h, za - 0.1, zb + 0.1, "graphite")
+	_bx(x0 - 0.1, x1 + 0.1, h - 0.12, h, za - 0.1, zb + 0.1, "grating")
 	_bx(x0 - 0.12, x1 + 0.12, h - 0.12, h - 0.06, za - 0.12, zb + 0.12, "sport_yellow", false)
 	_railing_x(za - 0.05, x0, x1, h, 1.0)
 	_railing_x(zb + 0.05, x0, x1, h, 1.0)
@@ -334,7 +341,7 @@ static func _hut(x0: float, x1: float, z0: float, z1: float, h: float, face: flo
 	_bx(fx - 0.03, fx + 0.03, 1.4, 2.0, zc + 1.4, zc + 2.4, "glass", false)
 
 static func _cap(x0: float, x1: float, z0: float, z1: float, h: float) -> void:
-	_bx(x0 - 0.04, x1 + 0.04, h - 0.02, h + 0.06, z0 - 0.04, z1 + 0.04, "arena_deck_l", false)
+	_bx(x0 - 0.04, x1 + 0.04, h - 0.02, h + 0.06, z0 - 0.04, z1 + 0.04, "arena_deck_l", false, 0.025)
 
 static func _crate_red(x: float, y0: float, z: float) -> void:
 	_bx(x - 0.55, x + 0.55, y0, y0 + 0.9, z - 0.7, z + 0.7, "cont_r")
@@ -407,42 +414,52 @@ static func _logo_wall(lz: float) -> void:
 	_label("FREERUN", Vector3(-22.54, 3.4, lz - 1.2), 90.0, 0.012, dark, Color(0.16, 0.17, 0.19, 0.0), _kit.root, 220)
 	_label("PROJECT", Vector3(-22.54, 2.2, lz - 4.6), 90.0, 0.006, dark, Color(0.16, 0.17, 0.19, 0.0), _kit.root, 160)
 
+## Palmera datilera: tronco curvado con inclinación propia (hash de la posición), anillos,
+## falda de hojas secas bajo la copa, racimos y una copa de 11-15 hojas plegadas en V a lo largo
+## del nervio, que se arquean y caen; las de abajo más oscuras y más caídas (hojas viejas).
 static func _palm(x: float, z: float, h: float, y0: float) -> void:
-	# Tronco curvado en 7 tramos que se estrechan, con anillos marcados
-	var side := 1.0 if (int(absf(x * 3.0 + z)) % 2) == 0 else -1.0
+	var hs := absf(sin(x * 12.9898 + z * 78.233) * 43758.5453)
+	hs -= floorf(hs)
+	var lean_a := hs * TAU
+	var lean := 0.1 + 0.14 * fmod(hs * 7.0, 1.0)
 	var p := _w(x, y0, z)
 	var dir := Vector3.UP
 	var segs := 7
+	var bend := (Courses.basis_of(_c) * Vector3(cos(lean_a) * lean, 1.0, sin(lean_a) * lean)).normalized()
 	for i in segs:
 		var t := float(i) / segs
-		var bend := Courses.basis_of(_c) * Vector3(side * 0.16, 1.0, 0.05).normalized()
-		dir = dir.lerp(bend, 0.22).normalized()
+		dir = dir.lerp(bend, 0.22 + t * 0.1).normalized()
 		var sl := h / segs
-		var r := lerpf(0.21, 0.13, t)
+		var r := lerpf(0.22, 0.14, t) + (0.05 if i == 0 else 0.0)
 		var q := p + dir * sl
 		_kit.pipe(p, q, r, "bark", i < 2)
 		_kit.pipe(q - dir * 0.03, q + dir * 0.03, r + 0.035, "bark", false)
 		p = q
 	var top := p
-	# Penacho y cocos
-	_kit.rock(top + Vector3(0, -0.15, 0), Vector3(0.55, 0.55, 0.55), "bark", 0.0, false, 0.3, false)
-	for k in 3:
-		var a := TAU * k / 3.0
-		_kit.rock(top + Vector3(cos(a) * 0.22, -0.35, sin(a) * 0.22), Vector3(0.2, 0.22, 0.2), "stucco_t", k * 40.0, false, 0.2, false)
-	# Copa: 13 hojas arqueadas, cada una en 4 tramos que se estrechan y caen hacia fuera
-	var n := 13
+	# Falda de hojas secas y corona
+	_kit.rock(top + Vector3(0, -0.45, 0), Vector3(0.62, 0.7, 0.62), "wood", hs * 90.0, false, 0.35, false)
+	_kit.rock(top + Vector3(0, -0.1, 0), Vector3(0.5, 0.45, 0.5), "bark", 0.0, false, 0.3, false)
+	for k in 4:
+		var a := TAU * k / 4.0 + hs
+		_kit.rock(top + Vector3(cos(a) * 0.26, -0.4, sin(a) * 0.26), Vector3(0.2, 0.26, 0.2), "stucco_t", k * 40.0, false, 0.2, false)
+	# Copa
+	var n := 11 + int(hs * 5.0)
+	var fl := clampf(h / 7.0, 0.8, 1.25)
 	for k in n:
-		var ang := (float(k) + (0.5 if k % 2 == 1 else 0.0)) * TAU / n
-		var lift := 0.35 if k % 3 == 0 else 0.1
+		var low := k % 3 == 2
+		var ang := (float(k) + hs) * TAU / n + (0.2 if k % 2 == 1 else 0.0)
+		var lift := (0.5 if k % 3 == 0 else 0.22) - (0.35 if low else 0.0)
+		var mat := "pine" if low else "foliage"
 		var q := top
 		for s2 in 4:
-			var pitch := lift - 0.32 * s2
-			var yaw_b := Basis(Vector3.UP, -ang)
-			var bas := yaw_b * Basis(Vector3.BACK, pitch)
-			var ln: float = [1.0, 0.95, 0.85, 0.7][s2]
-			var wd: float = [0.55, 0.62, 0.5, 0.3][s2]
+			var pitch := lift - 0.3 * s2 * (1.25 if low else 1.0)
+			var bas := Basis(Vector3.UP, -ang) * Basis(Vector3.BACK, pitch)
+			var ln: float = [1.0, 0.95, 0.85, 0.7][s2] * fl
+			var wd: float = [0.3, 0.36, 0.3, 0.18][s2] * fl
 			var c := q + bas * Vector3(ln * 0.5, 0, 0)
-			_kit.box_basis(c, Vector3(ln, 0.03, wd), bas * Basis(Vector3.RIGHT, 0.35 * (1.0 if k % 2 == 0 else -1.0)), "foliage", false)
+			for v in [-1.0, 1.0]:
+				var hb := bas * Basis(Vector3.RIGHT, v * 0.55)
+				_kit.box_basis(c + hb * Vector3(0, 0, v * wd * 0.5), Vector3(ln, 0.025, wd), hb, mat, false)
 			q += bas * Vector3(ln, 0, 0)
 
 static func _sea_rail(L: float) -> void:
@@ -454,7 +471,7 @@ static func _sea_rail(L: float) -> void:
 ## Caja de salto de madera: tablero, cantos reforzados oscuros y asideros. Colisión = la caja.
 static func _wood_box(center: Vector3, size: Vector3, yaw: float, col := true) -> void:
 	var k := _kit
-	k.box(center, size, "arena_wood", yaw, col)
+	k.bevel_box(center, size, "arena_wood", yaw, col, 0.03)
 	var b := Basis(Vector3.UP, deg_to_rad(yaw))
 	var h := size * 0.5
 	var t := 0.05
@@ -480,9 +497,9 @@ static func _wood_box(center: Vector3, size: Vector3, yaw: float, col := true) -
 ## Murete de hormigón arquitectónico: cuerpo, albardilla algo más ancha y zócalo oscuro.
 static func _conc_wall(center: Vector3, size: Vector3, yaw: float, mat := "arena_conc", col := true) -> void:
 	var k := _kit
-	k.box(center, size, mat, yaw, col)
+	k.bevel_box(center, size, mat, yaw, col, 0.03)
 	var b := Basis(Vector3.UP, deg_to_rad(yaw))
-	k.box(center + b * Vector3(0, size.y * 0.5 - 0.03, 0), Vector3(size.x + 0.06, 0.07, size.z + 0.06), "arena_conc_d", yaw, false)
+	k.bevel_box(center + b * Vector3(0, size.y * 0.5 - 0.03, 0), Vector3(size.x + 0.06, 0.07, size.z + 0.06), "arena_deck_l", yaw, false, 0.02)
 	k.box(center + b * Vector3(0, -size.y * 0.5 + 0.06, 0), Vector3(size.x + 0.02, 0.12, size.z + 0.02), "arena_conc_d", yaw, false)
 	# Canto amarillo de seguridad en los muros de vault y juntas verticales entre paneles
 	if size.y <= 1.5:
@@ -749,58 +766,109 @@ static func _clouds(rng: RandomNumberGenerator, zb: float) -> void:
 	var tex: Texture2D = load("res://assets/textures/world/cloud.png")
 	for i in 16:
 		var ang := rng.randf_range(-1.3, 1.6)
-		var dist := rng.randf_range(420.0, 900.0)
-		var loc := Vector3(sin(ang) * dist, rng.randf_range(110.0, 240.0), zb * 0.4 - cos(ang) * dist)
+		var dist := rng.randf_range(1050.0, 1450.0)
+		var loc := Vector3(sin(ang) * dist, rng.randf_range(250.0, 420.0), zb * 0.4 - cos(ang) * dist)
 		var sp := Sprite3D.new()
 		sp.texture = tex
 		sp.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 		sp.shaded = false
 		sp.double_sided = true
 		sp.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
-		sp.pixel_size = rng.randf_range(0.35, 0.65)
+		sp.pixel_size = rng.randf_range(0.65, 1.1)
 		sp.modulate = Color(1, 1, 1, 0.9)
 		sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		sp.position = Courses.to_world(_c, loc)
 		_kit.root.add_child(sp)
 
-## Cordilleras: tiras de picos con laderas verdes abajo y roca arriba (color de vértice), una
-## sola malla para todas. r = [x, z, ancho, fondo, altura máx, rocosa 0..1] en coordenadas locales.
+## r = [x, z, ancho, fondo, altura máx, lejanía 0..1] en coordenadas locales.
+## Cordilleras como relieve real: cada sierra es una malla de alturas (rejilla 56 x 28) con ruido
+## de crestas (FastNoiseLite ridged + fbm), envolvente elíptica para que nazca del suelo, laderas
+## con pinar oscuro abajo, matorral, roca gris en pendientes fuertes y cumbres claras. Las sierras
+## lejanas se funden con el color del horizonte (perspectiva aérea pintada en el color del vértice,
+## sin niebla, para que no se vuelvan blancas). Una sola malla y un material para todas.
 static func _mountains(rng: RandomNumberGenerator, ranges: Array) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var green := Color(0.3, 0.42, 0.38)
-	var rock := Color(0.52, 0.53, 0.55)
+	var pine := Color(0.22, 0.36, 0.2)
+	var scrub := Color(0.44, 0.5, 0.3)
+	var rock := Color(0.56, 0.54, 0.5)
+	var crest := Color(0.64, 0.62, 0.58)
+	var haze := Color(0.62, 0.73, 0.86)
+	# luz del sol de la arena (ZoneAtmosphere "arena": giro -42, -140): el relieve se sombrea aquí,
+	# en el color del vértice, y el material es sin luz (sin contraluces azul marino ni brillos blancos)
+	var to_sun := -(Basis.from_euler(Vector3(deg_to_rad(-42.0), deg_to_rad(-140.0), 0.0)) * Vector3.FORWARD)
+	var nz := FastNoiseLite.new()
+	nz.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	nz.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	nz.fractal_octaves = 5
+	nz.frequency = 0.004
+	var dn := FastNoiseLite.new()
+	dn.frequency = 0.02
+	dn.fractal_octaves = 3
+	var base_i := 0
 	for r in ranges:
-		var n := 28
-		var pts := []
-		for i in n + 1:
-			var t := float(i) / n
-			var env := sin(t * PI)
-			var hh: float = r[4] * env * (0.55 + 0.45 * absf(sin(t * 9.0 + rng.randf() * 0.8))) * rng.randf_range(0.85, 1.1)
-			pts.append([lerpf(-0.5, 0.5, t) * r[2], hh, rng.randf_range(-0.12, 0.12) * r[3]])
-		for i in n:
-			for side in [-1.0, 1.0]:
-				var a0: Array = pts[i]
-				var a1: Array = pts[i + 1]
-				var p0 := Courses.to_world(_c, Vector3(r[0] + a0[0], a0[1], r[1] + a0[2]))
-				var p1 := Courses.to_world(_c, Vector3(r[0] + a1[0], a1[1], r[1] + a1[2]))
-				var b0 := Courses.to_world(_c, Vector3(r[0] + a0[0] * 1.08, -3.0, r[1] + side * r[3] * 0.5))
-				var b1 := Courses.to_world(_c, Vector3(r[0] + a1[0] * 1.08, -3.0, r[1] + side * r[3] * 0.5))
-				var c0 := green.lerp(rock, clampf(a0[1] / r[4] * (0.6 + r[5] * 0.6), 0.0, 1.0))
-				var c1 := green.lerp(rock, clampf(a1[1] / r[4] * (0.6 + r[5] * 0.6), 0.0, 1.0))
-				var tri := [[b0, green], [p0, c0], [p1, c1], [b0, green], [p1, c1], [b1, green]] if side > 0 else [[b0, green], [p1, c1], [p0, c0], [b0, green], [b1, green], [p1, c1]]
-				for v in tri:
-					st.set_color(v[1])
-					st.add_vertex(v[0])
+		nz.seed = rng.randi()
+		var NX := 56
+		var NZ := 28
+		var W: float = r[2]
+		var D: float = r[3] * 1.6
+		var H: float = r[4]
+		var far_k: float = clampf(r[5], 0.0, 1.0)
+		var hgt := PackedFloat32Array()
+		hgt.resize((NX + 1) * (NZ + 1))
+		for j in NZ + 1:
+			for i in NX + 1:
+				var u := float(i) / NX * 2.0 - 1.0
+				var v := float(j) / NZ * 2.0 - 1.0
+				var env := clampf(1.0 - (u * u * 0.85 + v * v), 0.0, 1.0)
+				env = env * env * (3.0 - 2.0 * env)
+				var lx: float = r[0] + u * W * 0.5
+				var lz: float = r[1] + v * D * 0.5
+				var n := (nz.get_noise_2d(lx, lz) + 1.0) * 0.5
+				var h := H * env * (0.35 + 0.85 * n) + dn.get_noise_2d(lx, lz) * H * 0.05 * env
+				hgt[j * (NX + 1) + i] = h - 4.0 + env * 2.0
+		for j in NZ + 1:
+			for i in NX + 1:
+				var h: float = hgt[j * (NX + 1) + i]
+				var hl: float = hgt[j * (NX + 1) + maxi(i - 1, 0)]
+				var hr: float = hgt[j * (NX + 1) + mini(i + 1, NX)]
+				var hd: float = hgt[maxi(j - 1, 0) * (NX + 1) + i]
+				var hu: float = hgt[mini(j + 1, NZ) * (NX + 1) + i]
+				var gx := (hr - hl) / (W / NX * 2.0)
+				var gz := (hu - hd) / (D / NZ * 2.0)
+				var slope := clampf(Vector2(gx, gz).length() * 0.9, 0.0, 1.0)
+				var nrm := (Courses.basis_of(_c) * Vector3(-gx, 1.0, -gz)).normalized()
+				var lit := 0.62 + 0.48 * maxf(nrm.dot(to_sun), 0.0)
+				var t := clampf(h / H, 0.0, 1.0)
+				var c := pine.lerp(scrub, smoothstep(0.25, 0.65, t))
+				c = c.lerp(rock, clampf(smoothstep(0.75, 1.0, slope) * 0.7 + smoothstep(0.72, 0.95, t) * 0.5, 0.0, 1.0))
+				c = c.lerp(crest, smoothstep(0.86, 1.0, t) * (1.0 - slope * 0.6) * 0.7)
+				var jit := dn.get_noise_2d(float(i) * 7.0, float(j) * 7.0) * 0.06
+				c = Color(c.r + jit, c.g + jit, c.b + jit * 0.6)
+				c = Color(c.r * lit, c.g * lit, c.b * lit)
+				c = c.lerp(haze, 0.1 + far_k * 0.32 - t * 0.05)
+				var u := float(i) / NX * 2.0 - 1.0
+				var v := float(j) / NZ * 2.0 - 1.0
+				st.set_color(c)
+				st.add_vertex(Courses.to_world(_c, Vector3(r[0] + u * W * 0.5, h, r[1] + v * D * 0.5)))
+		for j in NZ:
+			for i in NX:
+				var a := base_i + j * (NX + 1) + i
+				var b := a + 1
+				var cc := a + NX + 1
+				var d := cc + 1
+				for k in [a, cc, b, b, cc, d]:
+					st.add_index(k)
+		base_i += (NX + 1) * (NZ + 1)
 	st.generate_normals()
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
 	m.vertex_color_is_srgb = true
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.disable_fog = true
-	m.roughness = 1.0
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.name = "Mountains"
@@ -809,30 +877,84 @@ static func _mountains(rng: RandomNumberGenerator, ranges: Array) -> void:
 ## Edificio residencial mediterráneo: cuerpo con ventanas, balcones corridos en la fachada que
 ## mira al mar, cornisa, azotea con casetón, depósito y antenas; a veces un ático retranqueado.
 static func _med_building(x0: float, x1: float, z0: float, z1: float, floors: int, m: String, rng: RandomNumberGenerator, y0 := 0.0, face := -1.0) -> void:
+	## Cuatro tipologías para que la ciudad no sea una fila de copias:
+	##   0 residencial con balcones sueltos y azotea · 1 hotel con terrazas corridas en cada planta
+	##   y banda de rótulo · 2 casa con tejado de teja a cuatro aguas · 3 bloque escalonado con
+	##   áticos retranqueados y pérgola. Todas con pilastras en las esquinas, planta baja comercial
+	##   con toldo, ménsulas bajo los balcones y cornisa.
+	var style := rng.randi() % 4
+	if style == 1:
+		floors += 3
 	var fh := 3.1
 	var h := y0 + 1.2 + floors * fh
 	var xf := x0 if face < 0 else x1          # fachada principal (balcones)
 	var fs := -1.0 if face < 0 else 1.0
-	_bx(x0, x1, y0 - 1.0, h, z0, z1, m, false)
-	# Planta baja comercial más oscura (toldos de colores)
+	var body_top := h if style != 3 else y0 + 1.2 + maxi(floors - 2, 2) * fh
+	_bx(x0, x1, y0 - 1.0, body_top, z0, z1, m, false)
+	# Pilastras de esquina y zócalo comercial con toldo
+	for zz in [z0, z1]:
+		_bx(minf(xf, xf + fs * 0.18), maxf(xf, xf + fs * 0.18), y0, body_top, zz - 0.25 if zz == z0 else zz - 0.35, zz + 0.35 if zz == z0 else zz + 0.25, "stucco_w", false)
 	_bx(x0 - 0.05, x1 + 0.05, y0 + 1.2, y0 + 4.2, z0 - 0.05, z1 + 0.05, "stucco_w", false)
-	var awn: String = ["mat_red", "sport_blue", "stucco_t", "sport_yellow"][rng.randi() % 4]
-	_bx(minf(xf, xf + fs * 1.4), maxf(xf, xf + fs * 1.4), y0 + 3.6, y0 + 3.9, z0 + 1.0, z1 - 1.0, awn, false)
-	# Balcones en cada planta (fachada principal) y hacia +z
-	for f in range(1, floors):
+	var awn: String = ["mat_red", "sport_blue", "stucco_t", "sport_yellow", "cont_g"][rng.randi() % 5]
+	var ab := Courses.basis_of(_c) * Basis(Vector3.FORWARD, deg_to_rad(-14.0 * fs))
+	_kit.box_basis(_w(xf + fs * 0.75, y0 + 3.75, (z0 + z1) * 0.5), Vector3(1.5, 0.08, z1 - z0 - 2.0), ab, awn, false)
+	# Balcones con losa, ménsulas y barandilla de vidrio (hotel: corridos en cada planta)
+	var top_floor := floors if style != 3 else maxi(floors - 2, 2)
+	for f in range(1, top_floor):
 		var y := y0 + 1.2 + f * fh
-		_bx(minf(xf, xf + fs * 1.1), maxf(xf, xf + fs * 1.1), y, y + 0.18, z0 + 0.8, z1 - 0.8, "stucco_w", false)
-		var xg := xf + fs * 1.07
-		_bx(xg - 0.05, xg + 0.05, y + 0.18, y + 1.05, z0 + 0.8, z1 - 0.8, "glass", false)
-		if f % 2 == 0:
-			_bx(x0 + 1.0, x1 - 1.0, y, y + 0.16, z1, z1 + 0.9, "stucco_w", false)
-	# Cornisa y pretil de la azotea
-	_bx(x0 - 0.3, x1 + 0.3, h, h + 0.35, z0 - 0.3, z1 + 0.3, "stucco_w", false)
-	_bx(x0 + 1.0, x0 + 4.0, h + 0.35, h + 2.8, z0 + 1.0, z0 + 4.0, "stucco_w", false)
-	_kit.cyl(_w(x1 - 2.5, h + 1.3, z1 - 2.5), 0.9, 1.9, "steel", false, Basis(), 8)
-	if rng.randf() < 0.45:
-		_bx(x0 + 3.0, x1 - 2.0, h + 0.35, h + fh, z0 + 2.0, z1 - 2.0, m, false)
-		_bx(x0 + 2.0, x1 - 1.4, h + fh, h + fh + 0.3, z0 + 1.4, z1 - 1.4, "stucco_t", false)
+		var run := style == 1 or f % 2 == 1
+		var bz0 := z0 + 0.8
+		var bz1 := z1 - 0.8
+		if not run:
+			var mid := (z0 + z1) * 0.5
+			bz0 = mid - 2.2
+			bz1 = mid + 2.2
+		var bd := 1.3 if style == 1 else 1.0
+		_bx(minf(xf, xf + fs * bd), maxf(xf, xf + fs * bd), y, y + 0.16, bz0, bz1, "stucco_w", false)
+		var xg := xf + fs * (bd - 0.03)
+		_bx(xg - 0.04, xg + 0.04, y + 0.16, y + 1.05, bz0, bz1, "glass" if style != 2 else "steel", false)
+		_bx(xg - 0.05, xg + 0.05, y + 1.0, y + 1.06, bz0, bz1, "steel", false)
+		if style != 1:
+			for zz in [bz0 + 0.2, bz1 - 0.2]:
+				_bx(minf(xf, xf + fs * bd * 0.8), maxf(xf, xf + fs * bd * 0.8), y - 0.35, y, zz - 0.08, zz + 0.08, "stucco_w", false)
+	# Remates de cubierta según la tipología
+	match style:
+		2:
+			_bx(x0 - 0.3, x1 + 0.3, h, h + 0.3, z0 - 0.3, z1 + 0.3, "stucco_w", false)
+			var wd := x1 - x0 + 0.8
+			var rise := minf(wd * 0.22, 3.5)
+			var ang := atan2(rise, wd * 0.5)
+			var sl := (wd * 0.5) / cos(ang)
+			var cx := (x0 + x1) * 0.5
+			for sd in [-1.0, 1.0]:
+				var rb := Courses.basis_of(_c) * Basis(Vector3.FORWARD, -sd * ang)
+				_kit.box_basis(_w(cx + sd * wd * 0.25, h + 0.3 + rise * 0.5, (z0 + z1) * 0.5), Vector3(sl, 0.18, z1 - z0 + 0.8), rb, "terracotta", false)
+			_bx(cx - 0.6, cx + 0.6, h + 0.3, h + 0.3 + rise + 1.0, z0 + 2.0, z0 + 3.0, "brick", false)
+		3:
+			# dos áticos retranqueados con terraza, pérgola y jardineras
+			var y1 := body_top
+			_bx(x0 - 0.2, x1 + 0.2, y1, y1 + 0.3, z0 - 0.2, z1 + 0.2, "stucco_w", false)
+			var xa := x0 + (x1 - x0) * 0.25 if face < 0 else x0
+			var xb := x1 if face < 0 else x1 - (x1 - x0) * 0.25
+			_bx(xa, xb, y1, y1 + fh, z0 + 1.0, z1 - 1.0, m, false)
+			_bx(xa - 0.2, xb + 0.2, y1 + fh, y1 + fh + 0.25, z0 + 0.8, z1 - 0.8, "stucco_w", false)
+			var xp := xa if face < 0 else xb
+			for zz in [z0 + 1.2, (z0 + z1) * 0.5, z1 - 1.2]:
+				_bx(xp + fs * 2.2 - 0.1, xp + fs * 2.2 + 0.1, y1 + 0.3, y1 + 2.7, zz - 0.1, zz + 0.1, "wood", false)
+			_bx(minf(xp, xp + fs * 2.4), maxf(xp, xp + fs * 2.4), y1 + 2.7, y1 + 2.85, z0 + 1.0, z1 - 1.0, "wood", false)
+			_bx(minf(xf, xf + fs * 0.6), maxf(xf, xf + fs * 0.6), y1 + 0.3, y1 + 0.9, z0 + 0.6, z1 - 0.6, "terracotta", false)
+		_:
+			_bx(x0 - 0.3, x1 + 0.3, h, h + 0.35, z0 - 0.3, z1 + 0.3, "stucco_w", false)
+			_bx(x0 + 1.0, x0 + 4.0, h + 0.35, h + 2.8, z0 + 1.0, z0 + 4.0, "stucco_w", false)
+			_kit.cyl(_w(x1 - 2.5, h + 1.3, z1 - 2.5), 0.9, 1.9, "steel", false, Basis(), 8)
+			if style == 1:
+				# banda del rótulo del hotel y marquesina de entrada
+				_bx(minf(xf, xf + fs * 0.25), maxf(xf, xf + fs * 0.25), h - 1.6, h - 0.4, z0 + 2.0, z1 - 2.0, "graphite", false)
+				_bx(minf(xf, xf + fs * 0.28), maxf(xf, xf + fs * 0.28), h - 1.3, h - 0.7, z0 + 3.0, z1 - 3.0, "lamp_glow", false)
+				_bx(minf(xf, xf + fs * 3.0), maxf(xf, xf + fs * 3.0), y0 + 3.9, y0 + 4.15, (z0 + z1) * 0.5 - 3.0, (z0 + z1) * 0.5 + 3.0, "graphite", false)
+			elif rng.randf() < 0.5:
+				_bx(x0 + 3.0, x1 - 2.0, h + 0.35, h + fh, z0 + 2.0, z1 - 2.0, m, false)
+				_bx(x0 + 2.0, x1 - 1.4, h + fh, h + fh + 0.3, z0 + 1.4, z1 - 1.4, "stucco_t", false)
 
 ## Torre moderna: dos cuerpos retranqueados, bandas de forjado, remate y antena.
 static func _tower_bld(x: float, z: float, w: float, h: float, m: String) -> void:
@@ -931,7 +1053,9 @@ static func _fx_floor(rng: RandomNumberGenerator) -> void:
 # ------------------------------------------------------------------ zona delantera
 static func _fx_front() -> void:
 	# Pasarela de rejilla oscura (salida) y valla baja con marco amarillo
-	_bx(-4.0, 4.0, FY, FY + 0.03, -1.0, 10.0, "rubber", false)
+	_bx(-4.0, 4.0, FY, FY + 0.012, -1.0, 10.0, "arena_deck_l", false)
+	for zz in [-1.0, 10.0]:
+		_bx(-4.0, 4.0, FY + 0.012, FY + 0.016, zz - 0.06, zz + 0.06, "sport_yellow", false)
 	_rail_gate(3.0, 6.2, 0.6, 1.0)
 	# Jardinera grande de hormigón con plantas (1,2 m)
 	_planter(-10.0, -5.2, 1.0, 6.0, 1.2, 3)
@@ -945,7 +1069,16 @@ static func _fx_front() -> void:
 
 # ------------------------------------------------------------------ densidad extra (primer plano y huecos)
 static func _bush(x: float, z: float, y0: float, s: float) -> void:
+	## Matorral mediterráneo: mata principal y dos menores de verdes distintos; a veces flor
+	## (buganvilla / lavanda) asomando.
+	var hs := absf(sin(x * 3.1 + z * 7.7) * 4375.85)
+	hs -= floorf(hs)
 	_kit.rock(_w(x, y0 + s * 0.35, z), Vector3(s, s * 0.7, s), "foliage", x * 13.0 + z * 7.0, false, 0.4, false)
+	_kit.rock(_w(x + s * 0.45, y0 + s * 0.22, z - s * 0.3), Vector3(s * 0.6, s * 0.45, s * 0.6), "pine", hs * 200.0, false, 0.45, false)
+	_kit.rock(_w(x - s * 0.4, y0 + s * 0.18, z + s * 0.35), Vector3(s * 0.5, s * 0.36, s * 0.5), "grass", hs * 90.0, false, 0.45, false)
+	if hs > 0.55:
+		_kit.rock(_w(x + s * 0.1, y0 + s * 0.62, z + s * 0.1), Vector3(s * 0.45, s * 0.3, s * 0.45), "purple" if hs > 0.8 else "facade_coral", hs * 50.0, false, 0.5, false)
+
 
 static func _fx_extra() -> void:
 	var bb := Courses.basis_of(_c)

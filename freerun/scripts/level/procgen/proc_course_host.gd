@@ -42,6 +42,7 @@ static func _spawn_def(game: Node, g: Dictionary) -> Dictionary:
 		else:
 			ArenaBuilder.build(kit, far, def)
 		far.commit()
+		CameraRig.far_dist = 1700.0
 	kit.commit()
 	Courses.generated = def
 	game.level_info.courses.append(_info)
@@ -83,6 +84,7 @@ static func clear(game: Node) -> void:
 	_stairs.clear()
 	_info = {}
 	Courses.generated = {}
+	CameraRig.far_dist = 400.0
 	if is_instance_valid(_node):
 		_node.queue_free()
 	_node = null
