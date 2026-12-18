@@ -13,7 +13,8 @@ const VIS_END := 300.0                 # distancia a la que se oculta un trozo
 const WIND_MATS := ["foliage", "pine"]
 ## Materiales planos, emisivos o de cristal: no proyectan sombra (ahorran el pase de sombras en móvil)
 const NO_SHADOW := ["asphalt", "sidewalk", "sand", "seabed", "plaza", "grass", "glass", "glass_w",
-	"neon_pink", "neon_cyan", "neon_amber", "neon_violet", "wet_asphalt", "gym_floor", "tile"]
+	"neon_pink", "neon_cyan", "neon_amber", "neon_violet", "wet_asphalt", "gym_floor", "tile",
+	"arena_deck", "arena_deck_d", "arena_deck_l", "arena_track", "sport_yellow", "sport_orange", "sport_blue", "lamp_glow"]
 ## Piezas pequeñas (ruedas, tubos, madera): se dejan de dibujar antes y sin sombra. (Los cristales y
 ## neones no: son parte de las fachadas y los edificios se veían a medias de lejos.)
 const DETAIL := ["rubber", "steel", "metal_r", "wood"]
@@ -90,6 +91,20 @@ const MATS := {
 	"mat_red": [Color(0.78, 0.16, 0.14), Color(0.6, 0.12, 0.1), 18, 1.0, 0.95, 0.0],
 	"mat_grey": [Color(0.32, 0.33, 0.36), Color(0.26, 0.27, 0.3), 18, 1.0, 0.95, 0.0],
 	"gym_floor": [Color(0.56, 0.4, 0.26), Color(0.46, 0.32, 0.2), 9, 1.4, 0.55, 0.0],
+	# Arena costera de parkour (circuitos generados)
+	"arena_deck": [Color(0.33, 0.33, 0.32), Color(0.27, 0.27, 0.26), 1, 1.0, 0.88, 0.0],
+	"arena_deck_d": [Color(0.22, 0.22, 0.22), Color(0.19, 0.19, 0.19), 1, 1.0, 0.9, 0.0],
+	"arena_deck_l": [Color(0.4, 0.39, 0.37), Color(0.34, 0.33, 0.31), 1, 1.0, 0.88, 0.0],
+	"arena_track": [Color(0.27, 0.27, 0.27), Color(0.23, 0.23, 0.23), 1, 1.0, 0.86, 0.0],
+	"arena_conc": [Color(0.5, 0.49, 0.47), Color(0.43, 0.42, 0.4), 15, 1.0, 0.85, 0.0],
+	"arena_conc_d": [Color(0.42, 0.43, 0.44), Color(0.36, 0.37, 0.38), 15, 1.0, 0.88, 0.0],
+	"arena_wood": [Color(0.78, 0.6, 0.4), Color(0.66, 0.49, 0.31), 9, 1.0, 0.7, 0.0],
+	"arena_wood_d": [Color(0.52, 0.37, 0.24), Color(0.44, 0.31, 0.2), 9, 1.0, 0.75, 0.0],
+	"graphite": [Color(0.13, 0.135, 0.145), Color(0.1, 0.1, 0.11), 8, 1.0, 0.42, 0.7],
+	"sport_yellow": [Color(0.98, 0.76, 0.08), Color(0.92, 0.66, 0.06), 0, 1.0, 0.6, 0.0],
+	"sport_orange": [Color(0.98, 0.45, 0.1), Color(0.9, 0.38, 0.08), 0, 1.0, 0.6, 0.0],
+	"sport_blue": [Color(0.1, 0.45, 0.95), Color(0.08, 0.38, 0.85), 0, 1.0, 0.55, 0.0],
+	"lamp_glow": [Color(1.0, 0.96, 0.84), Color(1.0, 0.94, 0.8), 14, 1.0, 0.3, 0.0],
 }
 static var _shared := {}
 

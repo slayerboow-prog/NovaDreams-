@@ -260,20 +260,20 @@ func _build_one(wb: WorldBuilder, c: Dictionary) -> Dictionary:
 		if c.has("circuit"):
 			_arch(kit, c, 0.0, "INICIO")
 		else:
-			_gate(kit, c, 0.0, "purple")
+			_gate(kit, c, 0.0, "sport_yellow" if c.get("arena", false) else "purple")
 	else:
 		_turn_arrow(kit, c, 1.2)
 	if leg == legs - 1:
 		if c.has("circuit"):
 			_arch(kit, c, -L + 2.0, "META")
 		else:
-			_gate(kit, c, -L + 2.0, "neon_violet")
+			_gate(kit, c, -L + 2.0, "sport_yellow" if c.get("arena", false) else "neon_violet")
 	else:
 		for k in 3:
 			kit.box(to_world(c, Vector3(0, FLOOR_Y + 0.012, -L + 2.0 - k * 0.6)), Vector3(c.width - 2.0, 0.02, 0.22), "neon_cyan", yaw, false)
 	# Marcas de tramo (franjas en el suelo, sin colisión)
 	for gz in c.gates:
-		kit.box(to_world(c, Vector3(0, FLOOR_Y + 0.01, gz)), Vector3(c.width - 0.6, 0.02, 0.3), "purple", yaw, false)
+		kit.box(to_world(c, Vector3(0, FLOOR_Y + 0.01, gz)), Vector3(c.width - 0.6, 0.02, 0.3), "sport_yellow" if c.get("arena", false) else "purple", yaw, false)
 	var base_y := FLOOR_Y
 	for p in c.pieces:
 		var size: Vector3 = p.size
@@ -287,7 +287,9 @@ func _build_one(wb: WorldBuilder, c: Dictionary) -> Dictionary:
 				kit.stairs(start, basis_of(c) * Vector3.FORWARD, size.z, size.y, size.x, p.mat)
 			_:
 				var center := to_world(c, Vector3(b.x, base_y + b.y + size.y * 0.5, b.z))
-				kit.box(center, size, p.mat, yaw + float(p.yaw))
+				# Arena costera: obstáculos con aspecto de equipamiento real (misma colisión)
+				if not (c.get("arena", false) and ArenaBuilder.dress(kit, c, p, center, size, yaw + float(p.yaw))):
+					kit.box(center, size, p.mat, yaw + float(p.yaw))
 				# Borde marcado en lo alto de las plataformas (lectura del salto)
 				if p.k == "box" and size.y >= 0.6 and size.z >= 1.5:
 					var edge := to_world(c, Vector3(b.x, base_y + b.y + size.y + 0.01, b.z - size.z * 0.5 + 0.15))
@@ -555,9 +557,10 @@ func _rot_aabb(c: Dictionary, b: Vector3, size: Vector3) -> AABB:
 
 func _gate(kit: WorldKit, c: Dictionary, z: float, accent: String) -> void:
 	var hw: float = c.width * 0.5 + 0.6
+	var m := "graphite" if c.get("arena", false) else "steel"
 	for sd in [-1.0, 1.0]:
-		kit.box(to_world(c, Vector3(sd * hw, 1.9, z)), Vector3(0.3, 3.8, 0.3), "steel", c.yaw)
-	kit.box(to_world(c, Vector3(0, 3.9, z)), Vector3(hw * 2.0 + 0.3, 0.3, 0.3), "steel", c.yaw, false)
+		kit.box(to_world(c, Vector3(sd * hw, 1.9, z)), Vector3(0.3, 3.8, 0.3), m, c.yaw)
+	kit.box(to_world(c, Vector3(0, 3.9, z)), Vector3(hw * 2.0 + 0.3, 0.3, 0.3), m, c.yaw, false)
 	kit.box(to_world(c, Vector3(0, 3.62, z)), Vector3(hw * 2.0 - 0.4, 0.18, 0.06), accent, c.yaw, false)
 
 # ------------------------------------------------------------------ ficha técnica

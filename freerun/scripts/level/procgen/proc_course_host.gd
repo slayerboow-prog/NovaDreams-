@@ -27,6 +27,11 @@ static func spawn(game: Node, seed_v: int, opts := {}) -> Dictionary:
 	wb.info = {"foam": []}
 	_info = Courses.new()._build_one(wb, def)
 	_info.generated = true
+	if def.get("arena", false):
+		# Arena costera alrededor del carril (arquitectura fija) y su paisaje lejano
+		var far := WorldKit.new(_node, "ArenaFar")
+		ArenaBuilder.build(kit, far, def)
+		far.commit()
 	kit.commit()
 	Courses.generated = def
 	game.level_info.courses.append(_info)

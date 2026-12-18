@@ -7267,7 +7267,7 @@ func t_procgen() -> void:
 	await frames(5)
 	var built_n: int = game.level_info.courses.size()
 	for cs in [[12, "urbano", 1], [14, "gym", 1], [15, "costa", 1], [21, "playa", 0], [25, "playa", 3], [31, "mixto", 3, ["f_double"]],
-			[47, "gym", 1, ["chain"]], [61, "gym", 3, ["chain"]]]:
+			[47, "gym", 1, ["chain"]], [61, "gym", 3, ["chain"]], [71, "arena", 1], [73, "arena", 3]]:
 		var opts := {"env": cs[1], "diff": cs[2], "modules": 7}
 		var g := ProcCourseHost.spawn(game, cs[0], opts)
 		if cs.size() > 3:
@@ -7307,6 +7307,28 @@ func t_procgen() -> void:
 		on.stop = true
 		check("Generador: ruta alta %s (%s): sube, precisión al segundo bloque y meta" % [g.report.env, ", ".join(g.report.plan)],
 			on.b1 and on.b2 and r.finished and not r.crash, "b1=%s b2=%s meta=%s faltan=%s" % [on.b1, on.b2, r.finished, r.missing])
+	# Arena costera: la arquitectura fija rodea el carril sin invadirlo (ni el carril ni su vuelo)
+	var ga := ProcCourseHost.spawn(game, 4321, {"env": "arena", "diff": 2, "modules": 10})
+	var cdef: Dictionary = ga.def
+	var bad := []
+	for sa: AABB in ArenaBuilder.last_solids:
+		for k in 8:
+			var l := Courses.to_local(cdef, sa.get_endpoint(k))
+			if sa.end.y > 0.05 and absf(l.x) < ArenaBuilder.LANE_CLEAR - 0.01 and l.z < 4.0 and l.z > -float(cdef.length) - 2.0:
+				bad.append(sa)
+				break
+	check("Arena costera: %d volúmenes alrededor, ninguno dentro del carril; muro, torre y ciudad construidos" % ArenaBuilder.last_solids.size(),
+		ga.ok and bad.is_empty() and ArenaBuilder.last_solids.size() > 40 and bool(cdef.get("arena", false)), str(bad.slice(0, 3)))
+	await frames(3)
+	var floor_y := []
+	var sp := game.get_viewport().world_3d.direct_space_state
+	for zz in [-10.0, -60.0]:
+		for xx in [-12.0, 10.0]:
+			var w := Courses.to_world(cdef, Vector3(xx, 3.0, zz))
+			var q := PhysicsRayQueryParameters3D.create(w, w + Vector3.DOWN * 6.0)
+			var hit := sp.intersect_ray(q)
+			floor_y.append(hit.position.y if hit else -99.0)
+	check("Arena costera: la cubierta a los lados del carril es suelo firme", floor_y.all(func(y): return y > -0.5), str(floor_y))
 	ProcCourseHost.clear(game)
 	await frames(2)
 	check("Generador: al quitarlo, la lista de recorridos vuelve a la de serie", game.level_info.courses.size() == built_n and Courses.generated.is_empty(),
