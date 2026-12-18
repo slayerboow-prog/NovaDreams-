@@ -122,6 +122,7 @@ func _run_all() -> void:
 	await t_new_controls()
 	await t_wheel_twist()
 	await t_twist_halves()
+	await t_touch_ghost_finger()
 	await t_plain_flip_tucked()
 	await t_chain_piru()
 	await t_twist_shape()
@@ -1000,6 +1001,40 @@ func t_plain_flip_tucked() -> void:
 				st.tk += 1.0, 150,
 			func(): return _f > 16 and player.state == PlayerController.State.GROUND)
 		check("Mortal %s de un toque, sin tirabuzón: el cuerpo va agrupado (%d fotogramas)" % [id, int(st.tk)], st.tk >= 10.0, "")
+
+## Un dedo en el joystick cuyo «soltar» se pierde (pantalla encima / controles ocultos) no
+## puede bloquear el joystick: los toques siguientes deben mover, no girar la cámara.
+func t_touch_ghost_finger() -> void:
+	var touch: TouchControls = game.ui.touch
+	var was_visible := touch.visible
+	touch.visible = true
+	touch.size = Vector2(1280, 720)
+	touch.release_fingers()
+	var at := touch._joy_idle()
+	var down := InputEventScreenTouch.new()
+	down.index = 3; down.position = at; down.pressed = true
+	touch._on_touch(down)
+	check("joystick: primer toque = mover", touch._has_role("move"), str(touch._fingers))
+	touch.visible = false                       # se abre un resultado/menú con el dedo apoyado
+	var up := InputEventScreenTouch.new()
+	up.index = 3; up.position = at; up.pressed = false
+	touch._input(up)                            # el soltar llega con los controles ocultos
+	touch.visible = true
+	var again := InputEventScreenTouch.new()
+	again.index = 0; again.position = at + Vector2(6, 4); again.pressed = true
+	touch._on_touch(again)
+	check("joystick: tras ocultarse con el dedo apoyado, el toque nuevo mueve",
+		String(touch._fingers.get(0, {}).get("role", "")) == "move", str(touch._fingers))
+	# Fantasma de verdad (sin ocultarse): otro índice sigue «apoyado» y el toque nuevo manda igual
+	touch.release_fingers()
+	touch._on_touch(down)
+	var nw := InputEventScreenTouch.new()
+	nw.index = 5; nw.position = at; nw.pressed = true
+	touch._on_touch(nw)
+	check("joystick: un dedo fantasma no bloquea el joystick",
+		String(touch._fingers.get(5, {}).get("role", "")) == "move" and not touch._fingers.has(3), str(touch._fingers))
+	touch.release_fingers()
+	touch.visible = was_visible
 
 func t_twist_halves() -> void:
 	var old_mode := Settings.trick_controls

@@ -663,8 +663,28 @@ func _modal_open() -> bool:
 	var ms = ui.get("map_screen")
 	return ms is Control and (ms as Control).visible
 
+## Suelta todos los dedos. Si un dedo se queda «apoyado» porque su evento de soltar se perdió
+## (menú o pantalla encima, controles ocultos, la app pasa a segundo plano), el joystick creía
+## estar ya en uso y todos los toques siguientes movían la cámara.
+func release_fingers() -> void:
+	if _fingers.is_empty() and _joy_vec == Vector2.ZERO and _rot_vec == Vector2.ZERO:
+		return
+	_fingers.clear()
+	_joy_vec = Vector2.ZERO
+	_rot_vec = Vector2.ZERO
+	queue_redraw()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT \
+			or what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
+		release_fingers()
+
 func _input(event: InputEvent) -> void:
 	if not visible or _modal_open():
+		if event is InputEventScreenTouch and not (event as InputEventScreenTouch).pressed:
+			_fingers.erase((event as InputEventScreenTouch).index)
+		if _modal_open():
+			release_fingers()
 		return
 	if event is InputEventScreenTouch:
 		_on_touch(event)
@@ -714,6 +734,11 @@ func _on_touch(e: InputEventScreenTouch) -> void:
 		return
 	var p := e.position
 	if e.pressed:
+		# Un toque nuevo con el mismo índice: el anterior terminó aunque no llegara su evento
+		if _fingers.has(e.index):
+			if String(_fingers[e.index].get("role", "")) == "move":
+				_joy_vec = Vector2.ZERO
+			_fingers.erase(e.index)
 		var role := ""
 		var info := {"start": p, "pos": p, "time": _time, "flicked": false, "anchor": p, "sector": 99}
 		var hr := hit_radii()
@@ -877,7 +902,11 @@ func _on_touch(e: InputEventScreenTouch) -> void:
 				var sec := sector_of(Vector2(v.x, -v.y))
 				info.sector = sec
 				_emit_flick(sector_dir(sec))
-		elif _is_move_side(p) and not _has_role("move"):
+		elif _is_move_side(p) and (not _has_role("move") or p.distance_to(_joy_idle()) < JOY_R * _s() * 1.3):
+			# Encima del joystick siempre manda el dedo nuevo (un dedo «fantasma» no lo bloquea)
+			for k in _fingers.keys():
+				if String(_fingers[k].get("role", "")) == "move":
+					_fingers.erase(k)
 			role = "move"
 			_joy_base = p
 			_joy_vec = Vector2.ZERO
