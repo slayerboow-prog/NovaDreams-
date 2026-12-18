@@ -10,7 +10,7 @@ signal achievements_requested
 
 var ui: GameUI
 var t := 0.0
-var screen := "main"               # main · modes · worlds · story · challenges
+var screen := "main"               # main · modes · story · comp · gen · challenges · train
 var page := 0
 var main_btns: Array = []
 var back_btn: KitUI.Btn            # «VOLVER AL JUEGO» (si hay partida)
@@ -22,16 +22,31 @@ var _thumbs := {}
 var _art: Texture2D
 
 const PER_PAGE := 4
-const WORLDS := [
+## Las cuatro modalidades (cada una con su pantalla, sus reglas y sus recompensas):
+##   HISTORIA       progresar: circuitos con estrellas, niveles, XP, habilidades
+##   COMPETITIVO    competir: carrera, freestyle battle, tricking battle, parkour challenge, arena
+##   DESAFÍOS       Parque Extremo: pruebas con obstáculos móviles + contrarreloj con fantasma
+##   ENTRENAMIENTO  practicar sin presión: ciudad, industrial, playa, gimnasio, tricking, agua
+## Competitivo: [id, título, color, arte]. hub:<modo> abre el hub online con esa disciplina.
+const COMP := [
+	["hub:race", "CARRERA\nDE PARKOUR", "ffd21f", "online"], ["hub:freestyle", "FREESTYLE\nBATTLE", "d43cff", "freestyle"],
+	["hub:flip", "TRICKING\nBATTLE", "27c8ff", "tricking"], ["generated", "PARKOUR\nCHALLENGE", "ff7a3c", "circuit"],
+	["arena", "ARENA\nFREERUN", "ffd21f", "circuit"], ["freestyle", "FREESTYLE\n90 SEGUNDOS", "d43cff", "freestyle"],
+	["cups", "CAMPEONATOS", "3ef08a", "online"],
+]
+## Desafíos: pruebas del Parque Extremo (ChallengePark) + contrarreloj por checkpoints
+const CHALLENGES := [
+	["challenge", "CONTRA-\nRRELOJ", "ffd21f"],
+]
+## Entrenamiento libre: mundos y las instalaciones de práctica
+const TRAIN := [
 	["city", "CIUDAD\nMODERNA", "freerun", "origins", "7d6bff"],
 	["industrial", "ZONA\nINDUSTRIAL", "freerun", "industrial", "ff9d3c"],
 	["beach", "PLAYA\nPARADISÍACA", "beach", "", "27c8ff"],
+	["gym", "GIMNASIO\nPARKOUR", "gym", "", "3ef08a"],
+	["tricking", "TRICKING", "tricking", "", "27c8ff"],
+	["water", "SALTOS\nAL AGUA", "water", "", "3ad0ff"],
 	["mountain", "MONTAÑA\nEXTREMA", "", "", "8a8fa8"],
-]
-const CHALLENGES := [
-	["challenge", "PARKOUR\nCHALLENGE", "ffd21f"], ["freestyle", "FREESTYLE\nCOMPETITION", "d43cff"],
-	["tricking", "TRICKING", "27c8ff"], ["water", "WATER\nTRICKS", "3ad0ff"], ["gym", "GIMNASIO\nPARKOUR", "3ef08a"],
-	["generated", "CIRCUITO\nGENERADO", "ff7a3c"], ["arena", "ARENA\nFREERUN", "ffd21f"],
 ]
 ## Circuito generado: dificultades (el entorno se elige al azar con la semilla)
 const GEN_MODULES := [6, 8, 10, 12]      # más difícil = más largo (pide más resistencia)
@@ -60,7 +75,7 @@ func setup(g: GameUI) -> void:
 	back_btn.visible = false
 	add_child(back_btn)
 	nav_back = KitUI.Btn.new("VOLVER", "chev_l", false)
-	nav_back.pressed.connect(func(): _go("challenges" if screen == "gen" else ("modes" if screen in ["worlds", "story", "challenges"] else "main")))
+	nav_back.pressed.connect(func(): _go("comp" if screen == "gen" else ("modes" if screen in ["train", "story", "challenges", "comp"] else "main")))
 	add_child(nav_back)
 	prev_btn = KitUI.Btn.new("", "chev_l", false)
 	prev_btn.pressed.connect(func(): _page(-1))
@@ -97,8 +112,8 @@ func _page(d: int) -> void:
 func _pages() -> int:
 	if screen == "story":
 		return ceili(_circuits().size() / float(PER_PAGE))
-	if screen == "challenges":
-		return ceili(CHALLENGES.size() / float(PER_PAGE))
+	if screen in ["challenges", "comp", "train"]:
+		return ceili(_list().size() / float(PER_PAGE))
 	return 1
 
 func _card(title: String, col: Color, art: String, cb: Callable) -> KitUI.Card:
@@ -118,24 +133,31 @@ func _build_cards() -> void:
 			var st := stars()
 			var h := _card("MODO\nHISTORIA", KitUI.YEL, "story", func(): _go("story"))
 			h.foot = "%d/%d" % [st[0], st[1]]
-			_card("CARRERA\nLIBRE", KitUI.CYAN, "free", func(): _go("worlds"))
+			var cp := _card("COMPETITIVO", Color("3a7bff"), "online", func(): _go("comp"))
+			cp.foot = "%d COPAS" % Cups.cups
 			_card("DESAFÍOS", KitUI.MAG, "challenge", func(): _go("challenges"))
-			_card("MULTIJUGADOR\nONLINE", Color("3a7bff"), "online", func(): ui.comp.open_hub())
-		"worlds":
-			for w in WORLDS:
+			_card("ENTRENA-\nMIENTO LIBRE", KitUI.GREEN, "free", func(): _go("train"))
+		"train":
+			for i in range(page * PER_PAGE, mini((page + 1) * PER_PAGE, TRAIN.size())):
+				var w: Array = TRAIN[i]
 				var c := _card(w[1], Color(w[4]), w[0], _world_cb(w))
 				c.locked = String(w[2]) == ""
+		"comp":
+			for i in range(page * PER_PAGE, mini((page + 1) * PER_PAGE, COMP.size())):
+				var e: Array = COMP[i]
+				var c := _card(e[1], Color(e[2]), e[3], _comp_cb(String(e[0])))
+				if e[0] == "cups":
+					c.locked = true
+				if e[0] == "generated":
+					c.foot = "MISMO CIRCUITO"
 		"challenges":
-			for i in range(page * PER_PAGE, mini((page + 1) * PER_PAGE, CHALLENGES.size())):
-				var e: Array = CHALLENGES[i]
+			var lst := _list()
+			for i in range(page * PER_PAGE, mini((page + 1) * PER_PAGE, lst.size())):
+				var e: Array = lst[i]
 				var id := String(e[0])
-				if id == "generated":
-					_card(e[1], Color(e[2]), "circuit", func(): _go("gen"))
-					continue
-				if id == "arena":
-					_card(e[1], Color(e[2]), "circuit", _arena_cb())
-					continue
-				var c := _card(e[1], Color(e[2]), id, func(): ui.mode_selected.emit(id))
+				var c := _card(e[1], Color(e[2]), String(e[3]) if e.size() > 3 else id, _challenge_cb(id))
+				if e.size() > 4:
+					c.foot = String(e[4])
 				c.tooltip_text = String(GameModes.info(id).get("desc", ""))
 		"gen":
 			for d in GEN_DIFFS.size():
@@ -150,6 +172,45 @@ func _build_cards() -> void:
 				var nm := String(c.get("circuit_name", c.name)).to_upper()
 				var card := _card(_two_lines(nm), Courses_color(String(c.get("kind", ""))), "story%d" % (i % 4 + 1), _circuit_cb(c))
 				card.foot = "%d/3" % circuit_stars(c)
+
+## Entradas de la pantalla actual (para paginar)
+func _list() -> Array:
+	match screen:
+		"comp": return COMP
+		"train": return TRAIN
+		"challenges": return challenge_list()
+	return []
+
+## Desafíos: las pruebas del Parque Extremo primero, luego el contrarreloj clásico
+static func challenge_list() -> Array:
+	var out: Array = []
+	for d in ChallengePark.LIST:
+		var best = SaveData.get_record("park_" + String(d.id), null)
+		out.append(["park:" + String(d.id), String(d.title), String(d.color), "challenge",
+			("RÉCORD %s" % ChallengePark.fmt(float(best))) if best != null else String(d.tag)])
+	return out + CHALLENGES
+
+func _challenge_cb(id: String) -> Callable:
+	return func():
+		if id.begins_with("park:"):
+			if ui.game:
+				ChallengePark.start(ui.game, id.substr(5))
+			return
+		ui.mode_selected.emit(id)
+
+func _comp_cb(id: String) -> Callable:
+	return func():
+		if id.begins_with("hub:"):
+			ui.comp.sel_mode = id.substr(4)
+			ui.comp.open_hub()
+		elif id == "generated":
+			_go("gen")
+		elif id == "arena":
+			_arena_cb().call()
+		elif id == "cups":
+			ui.popup("Campeonatos: próximamente", KitUI.YEL)
+		else:
+			ui.mode_selected.emit(id)
 
 func _world_cb(w: Array) -> Callable:
 	return func():
@@ -308,13 +369,14 @@ func _draw() -> void:
 	match screen:
 		"modes":
 			_head("SELECCIONA UN MODO")
-		"worlds":
-			_head("SELECCIONA UN MUNDO")
-			_star_pill()
+		"train":
+			_head("ENTRENAMIENTO LIBRE")
+		"comp":
+			_head("COMPETITIVO")
 		"challenges":
-			_head("DESAFÍOS")
+			_head("DESAFÍOS · PARQUE EXTREMO")
 		"gen":
-			_head("CIRCUITO GENERADO")
+			_head("PARKOUR CHALLENGE")
 		"story":
 			_head("MODO HISTORIA")
 			_star_pill()

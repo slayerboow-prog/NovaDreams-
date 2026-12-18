@@ -5382,6 +5382,11 @@ func slide_phase() -> float:
 func roll_progress() -> float:
 	return clampf(state_time / t.roll_time, 0.0, 1.0) if state == State.ROLL else 0.0
 
+## Golpe de un obstáculo móvil (Parque Extremo): sale despedido con `push` y cae (misma caída).
+func knock(push: Vector3) -> void:
+	velocity = push
+	_crash("golpe")
+
 func _crash(reason: String) -> void:
 	tricks.reset()
 	stun = 0.0

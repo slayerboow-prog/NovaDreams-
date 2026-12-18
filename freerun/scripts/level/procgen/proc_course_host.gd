@@ -25,6 +25,7 @@ static func _spawn_def(game: Node, g: Dictionary) -> Dictionary:
 	var def: Dictionary = g.def
 	def.anchor = ANCHOR
 	clear(game)
+	ChallengePark.clear(game)              # mismo trozo de mar que el Parque Extremo
 	_node = Node3D.new()
 	_node.name = "ProcCourse"
 	game.add_child(_node)
