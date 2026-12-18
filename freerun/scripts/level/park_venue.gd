@@ -25,27 +25,27 @@ const THEMES := {
 		"frame": "graphite", "pier": "arena_conc", "truss": "cont_w", "deck": "arena_deck_l", "buoy": "sport_orange",
 		"atmo": {"top": Color(0.1, 0.34, 0.76), "hor": Color(0.66, 0.8, 0.95), "ghor": Color(0.5, 0.62, 0.74),
 			"sun_e": 1.5, "sun_c": Color(1.0, 0.93, 0.8), "sun_r": Vector3(-40, -130, 0), "amb": 0.6,
-			"fog_c": Color(0.66, 0.78, 0.92), "fog_d": 0.0008, "exp": 1.0, "sat": 1.06}},
+			"fog_c": Color(0.66, 0.78, 0.92), "fog_d": 0.0008, "exp": 1.0, "sat": 0.98}},
 	"deriva": {"run": "sport_orange", "key": "mat_red", "cp": "sport_blue", "alt": "cont_w", "edge": "graphite",
 		"frame": "steel", "pier": "metal_y", "truss": "metal_y", "deck": "grating", "buoy": "sport_yellow",
 		"atmo": {"top": Color(0.04, 0.4, 0.78), "hor": Color(0.74, 0.9, 0.97), "ghor": Color(0.55, 0.7, 0.78),
 			"sun_e": 1.6, "sun_c": Color(1.0, 0.97, 0.9), "sun_r": Vector3(-58, -100, 0), "amb": 0.62,
-			"fog_c": Color(0.72, 0.88, 0.96), "fog_d": 0.0014, "exp": 1.02, "sat": 1.1}},
+			"fog_c": Color(0.72, 0.88, 0.96), "fog_d": 0.0014, "exp": 1.0, "sat": 1.0}},
 	"desafiador": {"run": "mat_grey", "key": "sport_yellow", "cp": "sport_orange", "alt": "graphite", "edge": "sport_yellow",
 		"frame": "steel", "pier": "brutal_d", "truss": "graphite", "deck": "arena_conc_d", "buoy": "sport_yellow",
 		"atmo": {"top": Color(0.2, 0.28, 0.55), "hor": Color(1.0, 0.64, 0.4), "ghor": Color(0.78, 0.58, 0.46),
 			"gbot": Color(0.3, 0.26, 0.26), "sun_e": 1.6, "sun_c": Color(1.0, 0.72, 0.46), "sun_r": Vector3(-17, -150, 0),
-			"amb": 0.5, "fog_c": Color(0.95, 0.7, 0.52), "fog_d": 0.0018, "exp": 0.98, "sat": 1.08}},
+			"amb": 0.5, "fog_c": Color(0.95, 0.7, 0.52), "fog_d": 0.0018, "exp": 0.98, "sat": 0.98}},
 	"selva": {"run": "arena_wood", "key": "mat_red", "cp": "sport_yellow", "alt": "arena_wood_d", "edge": "sport_yellow",
 		"frame": "arena_wood_d", "pier": "bark", "truss": "bark", "deck": "arena_wood", "buoy": "sport_orange",
 		"atmo": {"top": Color(0.16, 0.42, 0.62), "hor": Color(0.74, 0.86, 0.76), "ghor": Color(0.4, 0.5, 0.4),
 			"sun_e": 1.3, "sun_c": Color(1.0, 0.95, 0.78), "sun_r": Vector3(-52, -60, 0), "amb": 0.7,
-			"fog_c": Color(0.62, 0.78, 0.66), "fog_d": 0.0042, "exp": 1.0, "sat": 1.12}},
+			"fog_c": Color(0.62, 0.78, 0.66), "fog_d": 0.0042, "exp": 0.98, "sat": 0.98}},
 	"muralla": {"run": "arena_conc", "key": "mat_red", "cp": "sport_orange", "alt": "brutal", "edge": "sport_yellow",
 		"frame": "graphite", "pier": "brutal", "truss": "graphite", "deck": "arena_deck_l", "buoy": "mat_red",
 		"atmo": {"top": Color(0.36, 0.44, 0.56), "hor": Color(0.72, 0.73, 0.76), "ghor": Color(0.62, 0.64, 0.66),
 			"gbot": Color(0.3, 0.31, 0.33), "sun_e": 1.0, "sun_c": Color(0.98, 0.95, 0.9), "sun_r": Vector3(-34, -35, 0),
-			"amb": 0.66, "fog_c": Color(0.68, 0.71, 0.75), "fog_d": 0.0028, "exp": 0.92, "sat": 0.96}},
+			"amb": 0.66, "fog_c": Color(0.68, 0.71, 0.75), "fog_d": 0.0028, "exp": 0.92, "sat": 0.9}},
 }
 
 static var _k: WorldKit
@@ -72,6 +72,12 @@ static func _bx(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float
 static func _rod(a: Vector3, b: Vector3, t: float, mat: String) -> void:
 	var d := b - a
 	if d.length() < 0.01:
+		return
+	if t <= 0.12:
+		# tubo redondo (celosías de aluminio, tirantes, barandillas)
+		var yy := d.normalized()
+		var xx := yy.cross(Vector3.FORWARD if absf(yy.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).normalized()
+		_k.cyl(_w((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, (a.z + b.z) * 0.5), t * 0.5, d.length(), mat, false, Basis(xx, yy, xx.cross(yy)), 6 if t < 0.06 else 8)
 		return
 	var y := d.normalized()
 	var x := y.cross(Vector3.FORWARD if absf(y.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).normalized()
@@ -267,6 +273,15 @@ static func _plaza(zf: float) -> void:
 	_bx(-6.0, -4.4, y + 1.0, y + 1.06, z0 + 3.4, z0 + 4.4, "arena_wood")
 	_bx(-5.6, -4.6, y + 1.06, y + 1.6, z0 + 3.45, z0 + 3.5, "glass_w")
 	_label("JUECES", Vector3(-5.7, y + 2.72, z0 + 2.79), 48, 0.008, Color(1, 1, 1), 0.0, 80.0)
+	_bx(-7.1, -6.3, y + 2.85, y + 3.35, z0 + 5.8, z0 + 6.8, "cont_w", false, 0.04)
+	for k in 4:
+		_bx(-7.12, -6.28, y + 2.95 + k * 0.09, y + 3.0 + k * 0.09, z0 + 5.78, z0 + 5.8, "graphite")
+	_k.cyl(_w(-6.7, y + 3.36, z0 + 6.3), 0.3, 0.04, "graphite", false, Basis(), 12)
+	_bx(-7.6, -3.8, y + 2.6, y + 2.66, z0 + 2.4, z0 + 2.8, "graphite")
+	for xx: float in [-7.5, -3.9]:
+		_rod(Vector3(xx, y + 2.6, z0 + 2.45), Vector3(xx, y + 2.1, z0 + 3.1), 0.04, "steel")
+	_bx(-5.95, -5.45, y + 1.06, y + 1.4, z0 + 3.9, z0 + 4.2, "graphite")
+	_bx(-4.95, -4.45, y + 1.06, y + 1.4, z0 + 3.9, z0 + 4.2, "graphite")
 	for p: Vector2 in [Vector2(-7.4, z0 + 9.8), Vector2(7.4, z0 + 9.8), Vector2(7.4, z0 + 1.0)]:
 		_flood(p.x, p.y, y)
 	for i in 4:
@@ -288,6 +303,14 @@ static func _portal(z: float, w: float, text: String, kind: String) -> void:
 		_truss_tower(sx * hx, z, y, h)
 		_bx(sx * hx - 0.45, sx * hx + 0.45, y, y + 0.35, z - 0.45, z + 0.45, "graphite", false, 0.03)
 	_truss_beam(-hx - 0.25, hx + 0.25, z, y + h - 0.5, y + h)
+	# focos colgados de la viga (con horquilla) y bandeja de cables por el montante
+	for fx: float in [-hx + 0.5, hx - 0.5]:
+		_rod(Vector3(fx, y + h - 0.5, z + 0.25), Vector3(fx, y + h - 0.72, z + 0.3), 0.03, "graphite")
+		_k.cyl(_w(fx, y + h - 0.82, z + 0.36), 0.13, 0.3, "graphite", false, Basis(Vector3.RIGHT, -1.1), 10)
+		_k.cyl(_w(fx, y + h - 0.88, z + 0.49), 0.11, 0.02, "lamp_glow", false, Basis(Vector3.RIGHT, -1.1), 10)
+	_bx(hx + 0.28, hx + 0.36, y + 0.35, y + h - 0.5, z - 0.08, z + 0.08, "graphite")
+	for sx: float in [-1.0, 1.0]:
+		_bx(sx * hx - 0.46, sx * hx + 0.46, y + 0.35, y + 0.42, z - 0.46, z + 0.46, "hazard")
 	var pw := w + 0.4
 	_bx(-pw * 0.5 - 0.1, pw * 0.5 + 0.1, y + h - 1.55, y + h - 0.45, z - 0.08, z + 0.02, "graphite")
 	_bx(-pw * 0.5, pw * 0.5, y + h - 1.47, y + h - 0.53, z + 0.02, z + 0.035, "glass")
@@ -313,38 +336,108 @@ static func _sign(z: float, n: int, text: String) -> void:
 	_label(str(n), Vector3(x - 0.3, y + 2.05, z + 0.045), 96, 0.006, Color(1, 1, 1), 0.0, 90.0)
 	_label(text, Vector3(x + 0.25, y + 2.05, z + 0.045), 34, 0.0045, Color(1, 1, 1), 0.0, 60.0)
 
-## Torre de celosía (2a x 2a): cuatro montantes, travesaños y diagonales alternas en cada cara
+## Torre de celosía (2a x 2a). Las pequeñas (pórticos, anillas) son celosía de escenario: tubos
+## redondos, cordones dobles, nudos con placa y zapata atornillada. Las grandes (a >= 1) son torres
+## industriales: montantes en perfil H, cartelas en cada nudo, arriostrado en X, escalera de gato con
+## jaula, descansillos con barandilla cada ~9 m y basamento con pernos.
 static func _truss_tower(x: float, z: float, y0: float, h: float, a := 0.25, mat := "") -> void:
 	var m: String = T.truss if mat == "" else mat
-	var tk := maxf(0.07, a * 0.28)
-	_bx(x - a - 0.15, x + a + 0.15, y0, y0 + 0.06, z - a - 0.15, z + a + 0.15, "steel")
+	var big := a >= 1.0
+	# zapata con pernos
+	var bp := a + (0.6 if big else 0.15)
+	_bx(x - bp, x + bp, y0, y0 + (0.1 if big else 0.05), z - bp, z + bp, "steel", false, 0.02)
 	for dx: float in [-a, a]:
 		for dz: float in [-a, a]:
-			_bx(x + dx - tk * 0.5, x + dx + tk * 0.5, y0, y0 + h, z + dz - tk * 0.5, z + dz + tk * 0.5, m)
-	var n := maxi(1, int(h / (a * 2.8)))
+			for k in 4:
+				var ox := (0.12 if big else 0.05) * (1.0 if k % 2 == 0 else -1.0)
+				var oz := (0.12 if big else 0.05) * (1.0 if k < 2 else -1.0)
+				_k.cyl(_w(x + dx + ox, y0 + 0.12, z + dz + oz), 0.025 if big else 0.012, 0.08, "steel", false, Basis(), 6)
+	var n := maxi(1, int(h / (a * 2.8 if big else a * 3.2)))
 	var seg := (h - 0.4) / n
-	var tb := tk * 0.55
-	for i in n:
-		var yy := y0 + 0.35 + i * seg
-		var s := 1.0 if i % 2 == 0 else -1.0
-		for dz: float in [-a, a]:
-			_bx(x - a, x + a, yy - tb * 0.5, yy + tb * 0.5, z + dz - tb * 0.5, z + dz + tb * 0.5, m)
-			_rod(Vector3(x - a * s, yy, z + dz), Vector3(x + a * s, yy + seg, z + dz), tb * 0.8, m)
+	if big:
+		var fw := 0.34
 		for dx: float in [-a, a]:
-			_bx(x + dx - tb * 0.5, x + dx + tb * 0.5, yy - tb * 0.5, yy + tb * 0.5, z - a, z + a, m)
-			_rod(Vector3(x + dx, yy, z - a * s), Vector3(x + dx, yy + seg, z + a * s), tb * 0.8, m)
+			for dz: float in [-a, a]:
+				# perfil H: alma + dos alas
+				_bx(x + dx - 0.03, x + dx + 0.03, y0 + 0.1, y0 + h, z + dz - fw * 0.5, z + dz + fw * 0.5, m)
+				_bx(x + dx - fw * 0.5, x + dx + fw * 0.5, y0 + 0.1, y0 + h, z + dz - fw * 0.5, z + dz - fw * 0.5 + 0.04, m)
+				_bx(x + dx - fw * 0.5, x + dx + fw * 0.5, y0 + 0.1, y0 + h, z + dz + fw * 0.5 - 0.04, z + dz + fw * 0.5, m)
+		for i in n + 1:
+			var yy := y0 + 0.35 + i * seg
+			for dz: float in [-a, a]:
+				_bx(x - a, x + a, yy - 0.1, yy + 0.1, z + dz - 0.05, z + dz + 0.05, m)
+			for dx: float in [-a, a]:
+				_bx(x + dx - 0.05, x + dx + 0.05, yy - 0.1, yy + 0.1, z - a, z + a, m)
+			for dx: float in [-a, a]:     # cartelas en los nudos
+				for dz: float in [-a, a]:
+					_bx(x + dx - 0.24, x + dx + 0.24, yy - 0.24, yy + 0.24, z + dz - 0.012, z + dz + 0.012, "steel")
+			if i == n:
+				break
+			for dz: float in [-a, a]:     # cruces de San Andrés
+				_rod(Vector3(x - a, yy, z + dz), Vector3(x + a, yy + seg, z + dz), 0.11, m)
+				_rod(Vector3(x + a, yy, z + dz), Vector3(x - a, yy + seg, z + dz), 0.11, m)
+			for dx: float in [-a, a]:
+				_rod(Vector3(x + dx, yy, z - a), Vector3(x + dx, yy + seg, z + a), 0.11, m)
+				_rod(Vector3(x + dx, yy, z + a), Vector3(x + dx, yy + seg, z - a), 0.11, m)
+		# escalera de gato con jaula por la cara exterior (+x lejos del campo: -x si x > 0)
+		var sx := -signf(x) if absf(x) > 0.1 else 1.0
+		var lx := x - sx * (a + 0.35)
+		for dz: float in [-0.25, 0.25]:
+			_bx(lx - 0.025, lx + 0.025, y0 + 0.1, y0 + h, z + dz - 0.025, z + dz + 0.025, "steel")
+		var r := y0 + 0.4
+		while r < y0 + h - 0.2:
+			_k.cyl(_w(lx, r, z), 0.016, 0.5, "steel", false, Basis(Vector3.RIGHT, PI * 0.5), 5)
+			r += 0.3
+		var cg := y0 + 2.6
+		while cg < y0 + h:
+			_k.cyl(_w(lx - sx * 0.35, cg, z), 0.38, 0.04, "steel", false, Basis(), 10)
+			cg += 1.2
+		for k in 3:
+			var cz: float = z + [-0.33, 0.0, 0.33][k]
+			_bx(lx - sx * 0.35 - 0.02 + sx * (0.36 if k == 1 else 0.2), lx - sx * 0.35 + 0.02 + sx * (0.36 if k == 1 else 0.2), y0 + 2.6, y0 + h, cz - 0.02, cz + 0.02, "steel")
+		# descansillos con barandilla
+		var pl := y0 + 9.0
+		while pl < y0 + h - 2.0:
+			_bx(x - a - 0.9, x + a + 0.9, pl - 0.06, pl, z - a - 0.9, z + a + 0.9, "grating")
+			_bx(x - a - 0.9, x + a + 0.9, pl - 0.2, pl - 0.06, z - a - 0.92, z - a - 0.86, "hazard")
+			for dz: float in [-a - 0.88, a + 0.88]:
+				_rod(Vector3(x - a - 0.9, pl + 1.05, z + dz), Vector3(x + a + 0.9, pl + 1.05, z + dz), 0.05, "sport_yellow")
+				_rod(Vector3(x - a - 0.9, pl + 0.55, z + dz), Vector3(x + a + 0.9, pl + 0.55, z + dz), 0.035, "sport_yellow")
+				for px: float in [x - a - 0.88, x, x + a + 0.88]:
+					_rod(Vector3(px, pl, z + dz), Vector3(px, pl + 1.05, z + dz), 0.045, "sport_yellow")
+			pl += 9.0
+		return
+	# celosía de escenario: cordones de tubo, travesaños y diagonales alternas, nudos con placa
+	var tk := 0.06
+	for dx: float in [-a, a]:
+		for dz: float in [-a, a]:
+			_k.cyl(_w(x + dx, y0 + h * 0.5, z + dz), tk * 0.5, h, m, false, Basis(), 8)
+	for i in n + 1:
+		var yy := y0 + 0.35 + i * seg
+		for dx: float in [-a, a]:
+			for dz: float in [-a, a]:
+				_k.cyl(_w(x + dx, yy, z + dz), tk * 0.75, 0.1, "steel", false, Basis(), 8)
+		if i == n:
+			break
+		var sgn := 1.0 if i % 2 == 0 else -1.0
+		for dz: float in [-a, a]:
+			_rod(Vector3(x - a, yy, z + dz), Vector3(x + a, yy, z + dz), 0.035, m)
+			_rod(Vector3(x - a * sgn, yy, z + dz), Vector3(x + a * sgn, yy + seg, z + dz), 0.03, m)
+		for dx: float in [-a, a]:
+			_rod(Vector3(x + dx, yy, z - a), Vector3(x + dx, yy, z + a), 0.035, m)
+			_rod(Vector3(x + dx, yy, z - a * sgn), Vector3(x + dx, yy + seg, z + a * sgn), 0.03, m)
 
 ## Viga de celosía horizontal a lo largo de x
 static func _truss_beam(x0: float, x1: float, z: float, y0: float, y1: float) -> void:
 	var m: String = T.truss
-	for yy: float in [y0, y1 - 0.06]:
+	for yy: float in [y0 + 0.03, y1 - 0.03]:
 		for dz: float in [-0.22, 0.22]:
-			_bx(x0, x1, yy, yy + 0.06, z + dz - 0.03, z + dz + 0.03, m)
+			_k.cyl(_w((x0 + x1) * 0.5, yy, z + dz), 0.03, x1 - x0, m, false, Basis(Vector3.BACK, PI * 0.5), 8)
 	var n := maxi(1, int((x1 - x0) / 0.55))
 	for i in n + 1:
 		var x := lerpf(x0, x1, float(i) / n)
 		for dz: float in [-0.22, 0.22]:
-			_bx(x - 0.02, x + 0.02, y0, y1, z + dz - 0.02, z + dz + 0.02, m)
+			_k.cyl(_w(x, (y0 + y1) * 0.5, z + dz), 0.018, y1 - y0, m, false, Basis(), 6)
 			if i < n:
 				var xn := lerpf(x0, x1, float(i + 1) / n)
 				if i % 2 == 0:
@@ -473,7 +566,7 @@ static func _crowd(pos: Array, standing := false) -> void:
 	head.height = 0.24
 	head.radial_segments = 8
 	head.rings = 4
-	var shirts := [Color("e8413a"), Color("2f6fe0"), Color("f2c230"), Color("f2f2ee"), Color("27b36a"), Color("1d1f26"), Color("ff8a2a"), Color("8a4fe0")]
+	var shirts := [Color("b8473f"), Color("3b5f9e"), Color("c9a64a"), Color("dcdad2"), Color("4a7d5c"), Color("26282e"), Color("c07440"), Color("6a5a8a"), Color("8a8f96"), Color("e5e2da")]
 	var skins := [Color("f1c7a5"), Color("d9a37a"), Color("a86d45"), Color("6b4226")]
 	for part in 2:
 		var mm := MultiMesh.new()
@@ -573,6 +666,17 @@ static func _grandstand(z0: float, z1: float, x0 := 9.0, x1 := 17.0, floating :=
 		ad.outline_size = 0
 		z -= 3.2
 		k += 1
+	# fachada trasera: pilares, franja de patrocinio, ventanales de los accesos y canalón
+	var zc := z0 - 0.5
+	while zc > z1 + 0.5:
+		_bx(x1 - 0.1, x1 + 0.25, y, ytop, zc - 0.2, zc + 0.2, "graphite", false, 0.02)
+		zc -= 4.0
+	_bx(x1 - 0.05, x1 + 0.05, y + 0.4, y + 2.2, z1 + 0.6, z0 - 0.6, "glass_w")
+	_bx(x1 + 0.0, x1 + 0.12, y + 2.3, y + 3.1, z1 + 0.4, z0 - 0.4, T.key)
+	_label("TRIBUNA  ·  PARQUE EXTREMO", Vector3(x1 + 0.13, y + 2.7, (z0 + z1) * 0.5), 96, 0.01, Color(1, 1, 1), PI * 0.5, 200.0)
+	_bx(x0 + 0.2, x0 + 0.6, ytop - 1.0, ytop - 0.75, z1 + 0.2, z0 - 0.2, T.key)
+	_bx(x0 + 0.18, x0 + 0.22, ytop - 0.98, ytop - 0.92, z1 + 0.2, z0 - 0.2, "lamp_glow")
+	_k.cyl(_w(x0 + 0.4, ytop - 0.66, (z0 + z1) * 0.5), 0.09, z0 - z1 - 0.6, "steel", false, Basis(Vector3.RIGHT, PI * 0.5), 8)
 	# videomarcador en la cabecera de la grada
 	_bx(x0 + 1.5, x1 - 0.5, ytop + 0.2, ytop + 3.4, z1 + 0.2, z1 + 0.5, "graphite", false, 0.04)
 	_bx(x0 + 1.7, x1 - 0.7, ytop + 0.4, ytop + 3.2, z1 + 0.5, z1 + 0.53, "glass")
@@ -582,6 +686,86 @@ static func _grandstand(z0: float, z1: float, x0 := 9.0, x1 := 17.0, floating :=
 	_k.stairs(_w(x1 - 0.2, y, z0 - 0.3), Vector3(0, 0, 1), 2.4, 1.6, 1.2, "grating")
 	_flood(x1 - 0.2, z0 - 0.4, y)
 	_flood(x1 - 0.2, z1 + 0.4, y)
+
+# ------------------------------------------------------------------ formas naturales
+
+static var _seed := 0.0
+
+## Roca natural (masa con ruido, normales suaves): `r` semiejes, medio hundida si se quiere
+static func _boulder(p: Vector3, r: Vector3, mat := "rock") -> void:
+	_seed += 1.37
+	_k.blob(_w(p.x, p.y, p.z), r, mat, _seed, 0.3, 7 if maxf(r.x, r.z) < 3.0 else 9, 11 if maxf(r.x, r.z) < 3.0 else 15)
+
+## Grupo de rocas apiladas con musgo arriba (orillas, escollera, acantilados)
+static func _rock_cluster(p: Vector3, size: float, mossy := false) -> void:
+	_boulder(p, Vector3(size, size * 0.62, size * 0.85), "rock_d" if mossy else "rock")
+	_boulder(p + Vector3(size * 0.7, -size * 0.15, size * 0.35), Vector3(size * 0.6, size * 0.45, size * 0.55), "rock_d")
+	_boulder(p + Vector3(-size * 0.55, -size * 0.2, -size * 0.4), Vector3(size * 0.5, size * 0.38, size * 0.6), "rock")
+	if mossy:
+		_k.blob(_w(p.x, p.y + size * 0.42, p.z), Vector3(size * 0.75, size * 0.22, size * 0.65), "moss", _seed + 0.5, 0.35, 6, 12)
+	_foam.append(Vector3(p.x, ChallengePark.SEA_Y, p.z))
+
+## Árbol de selva: tronco que se estrecha y se curva, raíces de contrafuerte, ramas que se abren
+## hacia arriba, copas en racimos de masas de hojas de dos verdes y lianas que cuelgan.
+static func _jungle_tree(x: float, z: float, y0: float, h: float, rng: RandomNumberGenerator) -> void:
+	var lean := Vector3(rng.randf_range(-0.6, 0.6), 0, rng.randf_range(-0.6, 0.6))
+	var pts: Array = []
+	var rads: Array = []
+	var nseg := 8
+	for i in nseg + 1:
+		var t := float(i) / nseg
+		var bend := lean * (t * t) * h * 0.12 + Vector3(sin(t * 5.0 + x) * 0.25, 0, cos(t * 4.0 + z) * 0.25)
+		pts.append(_w(x, y0 - 0.3 + t * h, z) + bend)
+		rads.append(lerpf(1.0, 0.32, pow(t, 0.8)) + (0.55 if i == 0 else (0.2 if i == 1 else 0.0)))
+	_k.tube(pts, rads, "bark", 8)
+	# raíces de contrafuerte (aletas que bajan arqueadas hasta el suelo)
+	for k in 5:
+		var a := TAU * k / 5.0 + rng.randf()
+		var d := Vector3(cos(a), 0, sin(a))
+		_k.tube([_w(x, y0 + 2.4, z) + d * 0.5, _w(x, y0 + 1.2, z) + d * 1.6, _w(x, y0 + 0.2, z) + d * 2.6, _w(x, y0 - 0.3, z) + d * 3.2],
+			[0.45, 0.4, 0.28, 0.14], "bark", 7)
+	# ramas y copas
+	var top: Vector3 = pts[nseg]
+	var nb := rng.randi_range(4, 6)
+	for b in nb:
+		var t := lerpf(0.5, 0.88, float(b) / maxf(nb - 1, 1))
+		var base: Vector3 = (pts[int(t * nseg)] as Vector3).lerp(pts[mini(int(t * nseg) + 1, nseg)], fmod(t * nseg, 1.0))
+		var a := TAU * b / nb + rng.randf_range(-0.4, 0.4)
+		var d := Vector3(cos(a), 0, sin(a))
+		var L := rng.randf_range(3.2, 5.6) * (1.15 - t * 0.4)
+		var p1 := base + d * L * 0.4 + Vector3(0, L * 0.35, 0)
+		var p2 := base + d * L * 0.8 + Vector3(0, L * 0.62, 0)
+		var p3 := base + d * L + Vector3(0, L * 0.7, 0)
+		var r0 := lerpf(0.4, 0.2, t)
+		_k.tube([base, p1, p2, p3], [r0, r0 * 0.7, r0 * 0.45, r0 * 0.25], "bark", 7)
+		# racimo de hojas en la punta
+		var cs := rng.randf_range(2.2, 3.2)
+		_seed += 0.9
+		_k.blob(p3 + Vector3(0, cs * 0.2, 0), Vector3(cs, cs * 0.55, cs * 0.9), "jungle_leaf", _seed, 0.38, 6, 11)
+		_k.blob(p3 + d * cs * 0.5 + Vector3(0, cs * 0.35, 0), Vector3(cs * 0.7, cs * 0.42, cs * 0.65), "jungle_leaf_l", _seed + 3.0, 0.4, 5, 9)
+		_k.blob(p2 - d * 0.4 + Vector3(0, cs * 0.05, 0), Vector3(cs * 0.6, cs * 0.35, cs * 0.6), "jungle_leaf", _seed + 7.0, 0.4, 5, 9)
+		# liana colgando desde la rama
+		if b % 2 == 0:
+			var lp := p2
+			var drop := rng.randf_range(0.5, 0.8) * (lp.y - _w(0, y0, 0).y)
+			_k.tube([lp, lp + d * 0.3 + Vector3(0, -drop * 0.35, 0), lp + d * 0.5 + Vector3(0.2, -drop * 0.7, 0), lp + d * 0.55 + Vector3(0.1, -drop, 0)],
+				[0.06, 0.05, 0.045, 0.035], "moss", 5)
+	_seed += 1.1
+	_k.blob(top + Vector3(0, 1.4, 0), Vector3(4.2, 2.4, 4.0), "jungle_leaf", _seed, 0.35, 8, 15)
+	_k.blob(top + Vector3(1.4, 2.4, -0.8), Vector3(2.6, 1.6, 2.4), "jungle_leaf_l", _seed + 2.0, 0.4, 7, 12)
+
+## Planta de sotobosque: helecho / hoja grande (masas aplastadas en abanico) y matas bajas
+static func _understory(x: float, z: float, y0: float, s: float, k: int) -> void:
+	_seed += 0.7
+	if k % 3 == 0:
+		for f in 5:
+			var a := TAU * f / 5.0 + _seed
+			var d := Vector3(cos(a), 0, sin(a))
+			_k.tube([_w(x, y0, z), _w(x, y0 + s * 0.5, z) + d * s * 0.5, _w(x, y0 + s * 0.35, z) + d * s * 1.1], [0.03, 0.025, 0.02], "pine", 4)
+			_k.blob(_w(x, y0 + s * 0.42, z) + d * s * 0.85, Vector3(s * 0.45, s * 0.07, s * 0.22), "jungle_leaf_l", _seed + f, 0.25, 4, 8)
+	else:
+		_k.blob(_w(x, y0 + s * 0.3, z), Vector3(s, s * 0.55, s * 0.9), "jungle_leaf" if k % 2 else "foliage", _seed, 0.4, 6, 11)
+		_k.blob(_w(x + s * 0.6, y0 + s * 0.2, z - s * 0.3), Vector3(s * 0.6, s * 0.4, s * 0.55), "jungle_leaf_l", _seed + 1.0, 0.4, 5, 10)
 
 # ------------------------------------------------------------------ LOS MOLINOS
 
@@ -638,7 +822,8 @@ static func _windmill(x: float, z: float, base: float, h: float, i: int) -> void
 	for k in 12:
 		var a := TAU * k / 12.0
 		_k.cyl(_w(x + cos(a) * 1.85, ym + 0.5, z + sin(a) * 1.85), 0.025, 1.0, "steel", false, Basis(), 4)
-	_bx(x - 1.1, x + 1.6, base + h, base + h + 1.3, z - 0.75, z + 0.75, "cont_w", false, 0.15)
+	_bx(x - 0.9, x + 1.4, base + h, base + h + 0.5, z - 0.6, z + 0.6, "cont_w", false, 0.12)
+	_k.blob(_w(x + 0.25, base + h + 0.7, z), Vector3(1.55, 0.72, 0.8), "cont_w", 21.0 + i, 0.04, 8, 14)
 	for k in 4:
 		_bx(x - 1.15, x - 0.65, base + h + 0.25 + k * 0.22, base + h + 0.35 + k * 0.22, z - 0.8, z + 0.8, "graphite")
 	_bx(x - 0.4, x + 0.4, base + h + 1.3, base + h + 1.45, z - 0.3, z + 0.3, "steel")
@@ -676,11 +861,13 @@ static func _breakwater(z0: float, z1: float) -> void:
 	rng.seed = 991
 	var z := z0 + 8.0
 	while z > z1 - 12.0:
-		var s := Vector3(rng.randf_range(2.2, 3.6), rng.randf_range(1.4, 2.6), rng.randf_range(2.2, 3.4))
-		_k.rock(_w(-16.6 + rng.randf_range(-0.8, 0.8), ChallengePark.SEA_Y + s.y * 0.25, z), s, "rock", rng.randf_range(0, 360), false, 0.22, false)
-		_k.rock(_w(-26.5 + rng.randf_range(-1.0, 1.0), ChallengePark.SEA_Y + s.y * 0.15, z - 1.2), s * 0.9, "rock_d", rng.randf_range(0, 360), false, 0.22, false)
-		_foam.append(Vector3(-15.4, ChallengePark.SEA_Y, z))
-		z -= rng.randf_range(2.0, 2.8)
+		var sz := rng.randf_range(0.8, 2.0)
+		_rock_cluster(Vector3(-16.2 + rng.randf_range(-0.9, 0.9), ChallengePark.SEA_Y + rng.randf_range(-0.2, 0.5), z), sz)
+		if rng.randf() < 0.55:
+			_boulder(Vector3(-17.4 + rng.randf_range(-0.5, 0.5), ChallengePark.SEA_Y + 1.2 + sz * 0.3, z + rng.randf_range(-1.0, 1.0)),
+				Vector3(sz * 0.7, sz * 0.45, sz * 0.6), "rock" if rng.randf() < 0.6 else "rock_d")
+		_rock_cluster(Vector3(-26.6 + rng.randf_range(-0.8, 0.8), ChallengePark.SEA_Y + 0.1, z - 1.2), sz * rng.randf_range(0.7, 1.1))
+		z -= rng.randf_range(1.6, 3.2)
 	_bx(-25.0, -17.5, ChallengePark.SEA_Y - 0.5, ChallengePark.SEA_Y + 1.6, z1 - 10.0, z0 + 8.0, "arena_conc", false, 0.05)
 	_bx(-17.6, -17.4, ChallengePark.SEA_Y + 1.2, ChallengePark.SEA_Y + 1.6, z1 - 10.0, z0 + 8.0, "sport_yellow")
 	_railing(-17.6, z0 + 7.8, z1 - 9.8, ChallengePark.SEA_Y + 1.6, 1.0)
@@ -729,23 +916,30 @@ static func _deriva(z0: float, z1: float) -> void:
 	_flare(_w(x0 + 1.0, yd + 14.0, zr + 10.0))
 	_crowd_line(Vector3(x1 + 0.4, yd + 0.85, zr + 10.0), Vector3(x1 + 0.4, yd + 0.85, zr - 1.0), 0.7, 2, Vector3(-1, 0, 0))
 	_railing(x1 + 0.9, zr + 10.8, zr - 10.8, yd + 0.85, 1.1)
-	# islote con faro, rocas y palmeras a la derecha
+	# islote natural: macizo rocoso con calas, playa de arena, prado y rocas sueltas en la orilla
 	var zi: float = lerpf(z0, z1, 0.6)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 313
-	for k in 26:
-		var a := TAU * k / 26.0
-		var rs := rng.randf_range(0.9, 1.4)
-		_k.rock(_w(24.0 + cos(a) * 11.0, ChallengePark.SEA_Y + 0.9 * rs, zi + sin(a) * 13.0), Vector3(5.0, 4.0, 4.6) * rs, "rock" if k % 3 else "rock_d", rng.randf_range(0, 360), false, 0.3, false)
-		_foam.append(Vector3(24.0 + cos(a) * 12.8, ChallengePark.SEA_Y, zi + sin(a) * 15.0))
-	_k.cyl(_w(24.0, ChallengePark.SEA_Y + 0.5, zi), 11.5, 2.0, "sand", false, Basis(), 24)
-	_k.cyl(_w(24.0, ChallengePark.SEA_Y + 1.6, zi), 9.0, 0.4, "grass", false, Basis(), 24)
+	var sea := ChallengePark.SEA_Y
+	_seed = 40.0
+	_k.blob(_w(24.0, sea - 0.6, zi), Vector3(15.5, 1.5, 17.5), "sand", 3.0, 0.18, 7, 20)
+	_k.blob(_w(25.0, sea - 1.2, zi + 1.0), Vector3(12.5, 4.6, 14.0), "rock", 8.0, 0.26, 10, 20)
+	_k.blob(_w(28.5, sea + 1.0, zi - 4.0), Vector3(6.5, 4.4, 6.0), "rock_d", 12.0, 0.3, 9, 16)
+	_k.blob(_w(24.5, sea + 2.2, zi + 1.5), Vector3(9.5, 1.5, 11.0), "grass", 5.0, 0.2, 7, 18)
+	for k in 14:
+		var a := TAU * k / 14.0 + rng.randf_range(-0.15, 0.15)
+		var rr := rng.randf_range(0.9, 1.6)
+		_boulder(Vector3(24.0 + cos(a) * 13.6, sea + 0.1, zi + sin(a) * 15.6), Vector3(rr * 1.6, rr, rr * 1.3), "rock" if k % 3 else "rock_d")
+		_foam.append(Vector3(24.0 + cos(a) * 14.4, sea, zi + sin(a) * 16.6))
 	ArenaBuilder._c = {"anchor": ChallengePark.ORIGIN, "yaw": 0.0}
 	ArenaBuilder._kit = _k
 	for k in 7:
 		var a := TAU * k / 7.0 + 0.3
-		ArenaBuilder._palm(24.0 + cos(a) * 6.5, zi + sin(a) * 7.5, rng.randf_range(6.0, 9.0), ChallengePark.SEA_Y + 1.8)
-	_lighthouse(Vector3(27.0, ChallengePark.SEA_Y + 1.8, zi - 3.0))
+		ArenaBuilder._palm(24.0 + cos(a) * 6.5, zi + sin(a) * 7.5, rng.randf_range(6.0, 9.0), sea + 3.0)
+	for k in 6:
+		var a := TAU * k / 6.0 + 0.8
+		ArenaBuilder._bush(24.0 + cos(a) * 4.0, zi + 1.0 + sin(a) * 5.0, sea + 3.2, rng.randf_range(1.0, 1.6))
+	_lighthouse(Vector3(28.5, sea + 5.1, zi - 4.0))
 	# pasarela colgante muy alta entre la plataforma y el islote (pasa sobre el campo)
 	var zb: float = lerpf(z0, z1, 0.3)
 	_suspension_bridge(Vector3(x1 + 1.0, yd + 0.85, zb), Vector3(16.0, ChallengePark.SEA_Y + 8.5, zb), zb)
@@ -895,41 +1089,53 @@ static func _bridge_truss(x0: float, x1: float, z: float, y: float) -> void:
 static func _selva(z0: float, z1: float) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4040
+	_seed = 90.0
 	ArenaBuilder._c = {"anchor": ChallengePark.ORIGIN, "yaw": 0.0}
 	ArenaBuilder._kit = _k
+	var sea := ChallengePark.SEA_Y
+	var gy := sea + 2.4
 	for sx: float in [-1.0, 1.0]:
 		var xs := sx * 13.0
+		# terreno: talud de tierra cubierto de hierba, orilla de rocas con musgo
+		_bx(minf(xs + sx * 2.5, xs + sx * 30.0), maxf(xs + sx * 2.5, xs + sx * 30.0), sea, gy, z1 - 16.0, z0 + 14.0, "moss")
 		var z := z0 + 14.0
 		while z > z1 - 16.0:
-			var s := Vector3(rng.randf_range(4.0, 7.0), rng.randf_range(2.5, 5.0), rng.randf_range(4.0, 6.5))
-			_k.rock(_w(xs + sx * rng.randf_range(0.0, 3.0), ChallengePark.SEA_Y + s.y * 0.3, z), s, "rock", rng.randf_range(0, 360), false, 0.25, false)
-			_k.rock(_w(xs + sx * rng.randf_range(5.0, 10.0), ChallengePark.SEA_Y + s.y * 0.6, z - 2.0), s * 1.3, "rock_d", rng.randf_range(0, 360), false, 0.25, false)
-			_foam.append(Vector3(xs - sx * s.x * 0.4, ChallengePark.SEA_Y, z))
-			z -= rng.randf_range(3.5, 5.0)
-		_bx(minf(xs + sx * 2.0, xs + sx * 30.0), maxf(xs + sx * 2.0, xs + sx * 30.0), ChallengePark.SEA_Y, ChallengePark.SEA_Y + 2.4, z1 - 16.0, z0 + 14.0, "grass")
+			_k.blob(_w(xs + sx * 3.0, sea + 1.0, z), Vector3(3.2, 2.0, 3.0), "dirt" if rng.randf() < 0.5 else "grass", _seed + z, 0.3, 6, 12)
+			_rock_cluster(Vector3(xs + sx * rng.randf_range(-0.5, 1.2), sea + 0.3, z + rng.randf_range(-1.0, 1.0)), rng.randf_range(1.2, 2.0), true)
+			z -= rng.randf_range(3.2, 4.4)
+		# capas de vegetación: sotobosque, árboles gigantes, palmeras al fondo
 		var zt := z0 + 8.0
 		var k := 0
 		while zt > z1 - 12.0:
-			var xt := xs + sx * rng.randf_range(4.0, 9.0)
+			var xt := xs + sx * rng.randf_range(5.0, 10.0)
 			if k % 3 == 0:
-				_giant_tree(xt, zt, ChallengePark.SEA_Y + 2.4, rng.randf_range(16.0, 22.0), rng)
+				_jungle_tree(xt, zt, gy, rng.randf_range(15.0, 21.0), rng)
 			else:
-				ArenaBuilder._palm(xt + sx * 2.0, zt + rng.randf_range(-1.5, 1.5), rng.randf_range(7.0, 11.0), ChallengePark.SEA_Y + 2.4)
-			ArenaBuilder._bush(xs + sx * rng.randf_range(2.5, 4.0), zt + 2.0, ChallengePark.SEA_Y + 2.4, rng.randf_range(1.6, 2.8))
+				ArenaBuilder._palm(xt + sx * 3.0, zt + rng.randf_range(-1.5, 1.5), rng.randf_range(8.0, 12.0), gy)
+			for u in 2:
+				_understory(xs + sx * rng.randf_range(2.6, 4.5), zt + rng.randf_range(-2.0, 2.0), gy, rng.randf_range(0.9, 1.6), k + u)
 			zt -= rng.randf_range(5.5, 8.0)
 			k += 1
+	# miradores de madera con público, cubierta de hojas de palma
 	for sx: float in [-1.0, 1.0]:
 		var zm: float = lerpf(z0, z1, 0.35 if sx < 0 else 0.7)
 		var xm := sx * 10.5
-		_bx(xm - 2.5, xm + 2.5, ChallengePark.SEA_Y + 2.4, ChallengePark.SEA_Y + 2.7, zm - 5.0, zm + 5.0, "arena_wood", true, 0.03)
+		_bx(xm - 2.5, xm + 2.5, gy, gy + 0.3, zm - 5.0, zm + 5.0, "arena_wood", true, 0.03)
+		for jz in 6:
+			_bx(xm - 2.5, xm + 2.5, gy - 0.12, gy, zm - 4.8 + jz * 1.9, zm - 4.6 + jz * 1.9, "arena_wood_d")
 		for px: float in [xm - 2.3, xm + 2.3]:
 			for pz: float in [zm - 4.8, zm + 4.8]:
-				_k.cyl(_w(px, ChallengePark.SEA_Y + 1.2, pz), 0.18, 2.6, "bark", false, Basis(), 8)
-		_railing(xm - sx * 2.45, zm + 4.9, zm - 4.9, ChallengePark.SEA_Y + 2.7, 1.0)
-		_crowd_line(Vector3(xm - sx * 1.8, ChallengePark.SEA_Y + 2.7, zm + 4.5), Vector3(xm - sx * 1.8, ChallengePark.SEA_Y + 2.7, zm - 4.5), 0.7, 3, Vector3(sx, 0, 0))
-		_k.box_basis(_w(xm + sx * 0.5, ChallengePark.SEA_Y + 6.2, zm), Vector3(5.6, 0.18, 10.6), Basis(Vector3.BACK, sx * 0.2), "foliage", false)
-		for pz: float in [zm - 4.8, zm + 4.8]:
-			_k.cyl(_w(xm + sx * 2.3, ChallengePark.SEA_Y + 4.6, pz), 0.14, 3.6, "bark", false, Basis(), 8)
+				_k.tube([_w(px, sea - 0.5, pz), _w(px + 0.05, gy + 0.3, pz + 0.03)], [0.2, 0.17], "bark", 7)
+		_railing(xm - sx * 2.45, zm + 4.9, zm - 4.9, gy + 0.3, 1.0)
+		_crowd_line(Vector3(xm - sx * 1.8, gy + 0.3, zm + 4.5), Vector3(xm - sx * 1.8, gy + 0.3, zm - 4.5), 0.7, 3, Vector3(sx, 0, 0))
+		for pz: float in [zm - 4.8, zm, zm + 4.8]:
+			_k.tube([_w(xm + sx * 2.3, gy + 0.3, pz), _w(xm + sx * 2.3, gy + 3.9, pz)], [0.14, 0.12], "bark", 7)
+			_k.tube([_w(xm - sx * 2.0, gy + 0.3, pz), _w(xm - sx * 2.0, gy + 3.2, pz)], [0.12, 0.1], "bark", 7)
+		for r in 7:      # tejado de hojas de palma en capas
+			var t := float(r) / 6.0
+			var xr := lerpf(xm - sx * 2.6, xm + sx * 2.6, t)
+			var yr := lerpf(gy + 3.2, gy + 4.0, t) + 0.12
+			_k.box_basis(_w(xr, yr, zm), Vector3(0.95, 0.07, 10.8), Basis(Vector3.BACK, sx * 0.25), "jungle_leaf" if r % 2 else "jungle_leaf_l", false)
 	var zb: float = lerpf(z0, z1, 0.55)
 	_suspension_bridge(Vector3(-11.0, 10.5, zb), Vector3(11.0, 10.5, zb), zb)
 	for sx: float in [-1.0, 1.0]:
@@ -940,9 +1146,15 @@ static func _selva(z0: float, z1: float) -> void:
 	_crowd_line(Vector3(-6.0, 9.75, zb + 0.4), Vector3(6.0, 9.75, zb + 0.4), 0.9)
 	# cascada al fondo: acantilado, lámina de agua y niebla
 	var zc := z1 - 30.0
-	_k.rock(_w(0.0, 6.0, zc - 6.0), Vector3(46.0, 24.0, 12.0), "rock_d", 0.0, false, 0.18, false)
-	_k.rock(_w(-14.0, 12.0, zc - 8.0), Vector3(16.0, 20.0, 10.0), "rock", 20.0, false, 0.2, false)
-	_k.rock(_w(15.0, 11.0, zc - 8.0), Vector3(14.0, 18.0, 10.0), "rock", -15.0, false, 0.2, false)
+	_k.blob(_w(0.0, 4.0, zc - 8.0), Vector3(26.0, 15.0, 9.0), "rock_d", 61.0, 0.22, 10, 18)
+	_k.blob(_w(-15.0, 8.0, zc - 7.0), Vector3(10.0, 14.0, 8.0), "rock", 62.0, 0.28, 9, 14)
+	_k.blob(_w(15.0, 7.0, zc - 7.0), Vector3(10.0, 13.0, 8.0), "rock", 63.0, 0.28, 9, 14)
+	_k.blob(_w(-15.0, 20.0, zc - 7.0), Vector3(9.0, 2.6, 7.0), "moss", 64.0, 0.35, 7, 12)
+	_k.blob(_w(15.0, 18.6, zc - 7.0), Vector3(9.0, 2.6, 7.0), "moss", 65.0, 0.35, 7, 12)
+	for k in 5:
+		_rock_cluster(Vector3(-8.0 + k * 4.0, ChallengePark.SEA_Y + 0.2, zc + 1.5 + (k % 2) * 1.2), 1.4 + (k % 3) * 0.3, true)
+	for k in 4:
+		_jungle_tree(-20.0 + k * 13.0, zc - 12.0, 16.0, 10.0 + k, RandomNumberGenerator.new())
 	var wf := MeshInstance3D.new()
 	var qm := QuadMesh.new()
 	qm.size = Vector2(9.0, 17.5)
@@ -955,25 +1167,6 @@ static func _selva(z0: float, z1: float) -> void:
 	wf.position = _w(0.0, 8.0, zc - 0.2)
 	_park.add_child(wf)
 	_mist(_w(0.0, ChallengePark.SEA_Y + 0.5, zc + 1.0))
-
-## Árbol gigante: tronco con raíces de contrafuerte, ramas y copas en tres pisos, lianas
-static func _giant_tree(x: float, z: float, y0: float, h: float, rng: RandomNumberGenerator) -> void:
-	_k.cyl(_w(x, y0 + h * 0.5, z), 0.9, h, "bark", false, Basis(), 10)
-	for k in 5:
-		var a := TAU * k / 5.0 + rng.randf()
-		_rod(Vector3(x, y0 + 2.6, z), Vector3(x + cos(a) * 2.6, y0 - 0.2, z + sin(a) * 2.6), 0.5, "bark")
-	for lv in 3:
-		var yy := y0 + h * (0.55 + lv * 0.18)
-		for k in 3:
-			var a := TAU * k / 3.0 + lv * 0.9 + rng.randf()
-			var r := (3.4 - lv * 0.8) * rng.randf_range(0.9, 1.2)
-			_rod(Vector3(x, yy - 1.0, z), Vector3(x + cos(a) * r, yy + 0.6, z + sin(a) * r), 0.28, "bark")
-			_k.rock(_w(x + cos(a) * r, yy + 1.2, z + sin(a) * r), Vector3(4.2, 2.2, 4.2) * (1.0 - lv * 0.15), "foliage", rng.randf_range(0, 360), false, 0.35, false)
-	_k.rock(_w(x, y0 + h + 0.6, z), Vector3(5.5, 3.0, 5.5), "foliage", rng.randf_range(0, 360), false, 0.35, false)
-	for k in 3:
-		var a := TAU * k / 3.0 + 0.4
-		var top := Vector3(x + cos(a) * 2.8, y0 + h * 0.62, z + sin(a) * 2.8)
-		_rod(top, top + Vector3(0, -h * 0.45, 0), 0.05, "pine")
 
 static func _mist(p: Vector3) -> void:
 	var cp := CPUParticles3D.new()
