@@ -124,7 +124,7 @@ func _process(dt: float) -> void:
 	_env_t -= dt
 	if _env_t <= 0.0:
 		_env_t = ENV_STEP_MOBILE if Settings.is_mobile() else ENV_STEP
-		_apply_mix(_mix(weights))
+		_apply_mix(_mix(weights) if override.is_empty() else _override_mix())
 	_tick_audio()
 	_tick_label(p)
 
@@ -132,6 +132,15 @@ const ENV_STEP := 0.12           # segundos entre retoques del ambiente (ordenad
 const ENV_STEP_MOBILE := 0.5     # móvil: menos veces (cada cambio de cielo cuesta mucho)
 var _env_t := 0.0
 var _applied := {}
+## Ambiente propio de una prueba (Parque Extremo): mientras no esté vacío manda sobre los
+## distritos. Los campos que no trae se quedan como el cielo base.
+static var override := {}
+
+func _override_mix() -> Dictionary:
+	var out := {}
+	for key in base:
+		out[key] = override.get(key, base[key])
+	return out
 
 ## Aplica la mezcla solo en lo que ha cambiado de forma apreciable. Cielo y sol (lo caro)
 ## con un umbral algo mayor; el resto (niebla, exposición…) es barato.

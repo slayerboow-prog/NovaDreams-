@@ -31,10 +31,11 @@ const LIST := [
 		"desc": "Plataformas que van y vienen, un ascensor y baldosas que se hunden. Lee el ritmo y salta en el momento justo.",
 		"segs": [["pad", 6.0], ["slide", 3.2, 1.7, 1.5, 4.0, 0.0], ["pad", 2.6, 1.7], ["slide", 3.2, 1.7, 1.5, 4.0, 0.3], ["pad", 4.0, 1.7, "cp"],
 			["lift", 3.2, 1.7, 0.7, 5.0, 0.0], ["pad", 3.6, 1.7], ["vanish", 4, 2.4, 1.6, 3.6], ["pad", 6.0, 1.7, "finish"]]},
-	{"id": "molinos", "title": "LOS\nMOLINOS", "color": "ffd21f", "tag": "OBSTÁCULOS GIRATORIOS", "diff": 2, "par": [28.0, 42.0],
-		"desc": "Rodillos que cruzan la pasarela y aspas que barren las plataformas. Salta en el momento exacto o al agua.",
+	{"id": "molinos", "title": "LOS\nMOLINOS", "color": "ffd21f", "tag": "OBSTÁCULOS GIRATORIOS", "diff": 2, "par": [38.0, 56.0],
+		"desc": "Rodillos que cruzan la pasarela, aspas que barren las plataformas, una viga y una plataforma móvil. Salta en el momento exacto o al agua.",
 		"segs": [["pad", 6.0], ["roll", 14.0, [-4.0, -8.0, -11.5], 3.0], ["pad", 4.0, 1.7, "cp"],
-			["sweep", 9.0, 1.7, 1.1], ["pad", 3.6, 1.7], ["sweep", 9.0, 1.7, -1.4], ["pad", 6.0, 1.7, "finish"]]},
+			["sweep", 9.0, 1.7, 1.1], ["pad", 3.6, 1.7], ["beam", 5.0], ["pad", 3.6, 0.0], ["sweep", 9.0, 1.7, -1.4],
+			["pad", 4.0, 1.7, "cp"], ["slide", 3.2, 1.7, 1.4, 4.2, 0.0], ["pad", 6.0, 1.7, "finish"]]},
 	{"id": "desafiador", "title": "EL\nDESAFIADOR", "color": "ff3c6e", "tag": "PRUEBA COMBINADA", "diff": 3, "par": [50.0, 75.0],
 		"desc": "Péndulos, plataformas a la deriva, baldosas que caen y rodillos: todas las mecánicas en una sola prueba.",
 		"segs": [["pad", 6.0], ["pend", 13.0, [-5.0, -9.5], 3.2], ["slide", 3.2, 1.7, 1.5, 4.4, 0.25], ["pad", 4.0, 1.7, "cp"],
@@ -71,7 +72,10 @@ var _mats := {}
 var kit: WorldKit              # escenografía y piezas fijas (mallas fusionadas con textura)
 var far: WorldKit              # paisaje lejano
 var marks: Array = []          # pórticos: {kind, z, w, text}
-var spinners: Array = []       # [nodo, eje, vueltas/s] decorados que giran (molinos)
+var spinners: Array = []       # [nodo, eje, vueltas/s, fase] decorados que giran (molinos)
+var clocks: Array = []         # Label3D de cronómetros de la instalación (pórticos, pantallas)
+const SIGN_NAMES := {"slide": "PLATAFORMA\nMÓVIL", "lift": "ASCENSOR", "vanish": "BALDOSAS", "roll": "RODILLOS",
+	"pend": "PÉNDULOS", "sweep": "ASPAS", "beam": "VIGA", "wall": "MURO", "rings": "ANILLAS"}
 var _lmats := {}
 var _fx_fall: CPUParticles3D
 var _fx_finish: CPUParticles3D
@@ -101,6 +105,7 @@ static func start(g: Node, id: String) -> ChallengePark:
 	g.add_child(p)
 	p._build()
 	current = p
+	ZoneAtmosphere.override = ParkVenue.theme_of(id).atmo
 	CameraRig.far_dist = 1700.0
 	p.restart()
 	return p
@@ -111,6 +116,7 @@ static func clear(g: Node) -> void:
 		if current.get_parent():
 			current.get_parent().remove_child(current)
 		CameraRig.far_dist = 400.0
+	ZoneAtmosphere.override = {}
 	current = null
 
 func restart() -> void:
@@ -216,11 +222,12 @@ func _platform(kind: String, c: Vector3, size: Vector3, col: Color, extra := {})
 ## Aspecto de las plataformas que se mueven (la textura va pegada a la pieza)
 func _moving_visual(kind: String, vis: Node3D, c: Vector3, size: Vector3, extra: Dictionary) -> void:
 	var hy := size.y * 0.5
-	var top := "mat_red" if kind == "slide" else ("sport_orange" if kind == "lift" else "grating")
+	var T := ParkVenue.theme_of(String(def.id))
+	var top: String = T.key if kind == "slide" else ("sport_orange" if kind == "lift" else "grating")
 	add_mesh(vis, _box_mesh(Vector3(size.x, 0.16, size.z)), Vector3(0, hy - 0.08, 0), top)
-	add_mesh(vis, _box_mesh(Vector3(size.x - 0.08, size.y - 0.16, size.z - 0.08)), Vector3(0, -0.08, 0), "graphite")
+	add_mesh(vis, _box_mesh(Vector3(size.x - 0.08, size.y - 0.16, size.z - 0.08)), Vector3(0, -0.08, 0), String(T.frame))
 	for sz: float in [-1.0, 1.0]:
-		add_mesh(vis, _box_mesh(Vector3(size.x - 0.08, 0.012, 0.16)), Vector3(0, hy + 0.004, sz * (size.z * 0.5 - 0.1)), "sport_yellow")
+		add_mesh(vis, _box_mesh(Vector3(size.x - 0.08, 0.012, 0.16)), Vector3(0, hy + 0.004, sz * (size.z * 0.5 - 0.1)), String(T.edge))
 	var V := ParkVenue
 	var bot := c.y - size.y
 	match kind:
@@ -273,8 +280,15 @@ func _build() -> void:
 	var pi := 0
 	var first := true
 	var ytop := TOP            # altura de la última plataforma (sube tras un muro)
+	var sign_n := 0
+	var last_sign := ""
+	ParkVenue.T = ParkVenue.theme_of(String(def.id))
 	for s: Array in def.segs:
 		var kind := String(s[0])
+		if kind != "pad" and kind != last_sign:
+			sign_n += 1
+			marks.append({"kind": "sign", "z": z + 0.6, "w": 0.0, "n": sign_n, "text": SIGN_NAMES.get(kind, kind.to_upper())})
+		last_sign = kind if kind != "pad" else ""
 		match kind:
 			"pad":
 				var l := float(s[1])
@@ -569,7 +583,7 @@ func _tick_mechanics() -> void:
 				v.visible = st == 0 or (st == 1 and int(clock * 9.0) % 2 == 0)
 	for sp in spinners:
 		var sn: Node3D = sp[0]
-		sn.basis = Basis(sp[1], clock * TAU * float(sp[2]))
+		sn.basis = Basis(sp[1], clock * TAU * float(sp[2]) + (float(sp[3]) if sp.size() > 3 else 0.0))
 	for h in hazards:
 		var n: Node3D = h.node
 		match String(h.kind):
@@ -617,6 +631,11 @@ func hazard_hit(h: Dictionary, p: Vector3, t: float, margin := 0.0) -> Vector3:
 func _physics_process(dt: float) -> void:
 	clock += dt
 	_tick_mechanics()
+	if Engine.get_physics_frames() % 6 == 0 and not clocks.is_empty():
+		var txt := "%02d:%05.2f" % [int(time) / 60, fmod(time, 60.0)]
+		for lb in clocks:
+			if is_instance_valid(lb):
+				(lb as Label3D).text = txt
 	if game == null or game.player == null:
 		return
 	if game.in_menu:
