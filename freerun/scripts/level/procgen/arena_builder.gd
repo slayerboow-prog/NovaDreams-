@@ -286,7 +286,7 @@ static func _hut(x0: float, x1: float, z0: float, z1: float, h: float, face: flo
 	_bx(fx - 0.03, fx + 0.03, 1.4, 2.0, zc + 1.4, zc + 2.4, "glass", false)
 
 static func _cap(x0: float, x1: float, z0: float, z1: float, h: float) -> void:
-	_bx(x0 - 0.04, x1 + 0.04, h - 0.02, h + 0.06, z0 - 0.04, z1 + 0.04, "arena_conc_d", false)
+	_bx(x0 - 0.04, x1 + 0.04, h - 0.02, h + 0.06, z0 - 0.04, z1 + 0.04, "arena_deck_l", false)
 
 static func _crate_red(x: float, y0: float, z: float) -> void:
 	_bx(x - 0.55, x + 0.55, y0, y0 + 0.9, z - 0.7, z + 0.7, "cont_r")
@@ -505,33 +505,449 @@ static func _skyline(rng: RandomNumberGenerator, L: float, zb: float) -> void:
 	var glass := ["tower_glass", "tower_glass_g", "tower_glass_c", "facade_w", "facade_b"]
 	# Ciudad costera al fondo: torres de alturas variadas (más altas en el centro)
 	for i in 34:
-		var x := rng.randf_range(-60.0, 110.0)
-		var z := zb - rng.randf_range(110.0, 220.0)
-		var cen := 1.0 - clampf(absf(x - 20.0) / 90.0, 0.0, 1.0)
+		var x := rng.randf_range(70.0, 190.0)
+		var z := zb - rng.randf_range(40.0, 170.0)
+		var cen := 1.0 - clampf(absf(x - 130.0) / 60.0, 0.0, 1.0)
 		var h := rng.randf_range(14.0, 30.0) + cen * rng.randf_range(10.0, 55.0)
 		var w := rng.randf_range(10.0, 22.0)
 		var m: String = glass[rng.randi() % glass.size()]
 		_bx(x - w * 0.5, x + w * 0.5, -1.0, h, z - w * 0.5, z + w * 0.5, m, false)
 		if h > 40.0:
 			_bx(x - w * 0.3, x + w * 0.3, h, h + 4.0, z - w * 0.3, z + w * 0.3, "arena_conc_d", false)
-	# Puerto: muelle largo, grúas y contenedores a la derecha
-	var pz := zb - 80.0
-	_bx(40.0, 140.0, -1.0, 1.0, pz - 30.0, pz, "concrete_d", false)
-	var cont := ["cont_b", "cont_r", "cont_g", "cont_w"]
-	for i in 16:
-		var x := 50.0 + (i % 8) * 10.0
-		var zz := pz - 8.0 - float(i / 8) * 4.0
-		_bx(x, x + 6.0, 1.0, 3.6 + float(i % 3) * 2.6, zz - 1.2, zz + 1.2, cont[i % 4], false)
-	for i in 3:
-		var x := 60.0 + i * 28.0
-		for sx in [-3.0, 3.0]:
-			_bx(x + sx - 0.4, x + sx + 0.4, 1.0, 26.0, pz - 3.4, pz - 2.6, "metal_y", false)
-		_bx(x - 4.0, x + 4.0, 25.0, 27.0, pz - 3.6, pz - 2.4, "metal_y", false)
-		_bx(x - 1.0, x + 1.0, 25.0, 26.4, pz - 2.4, pz + 26.0, "metal_y", false)
-	# Montañas detrás de la ciudad
-	for i in 7:
-		var x := -120.0 + i * 50.0 + rng.randf_range(-10.0, 10.0)
-		var z := zb - rng.randf_range(330.0, 420.0)
-		var h := rng.randf_range(70.0, 140.0)
-		_kit.rock(_w(x, h * 0.35, z), Vector3(rng.randf_range(120.0, 180.0), h, 90.0), "rock_d", rng.randf_range(0.0, 60.0), false, 0.25, false)
-		_kit.rock(_w(x, h * 0.6, z + 20.0), Vector3(90.0, h * 0.5, 60.0), "pine", rng.randf_range(0.0, 60.0), false, 0.3, false)
+
+# ================================================================== ARENA FREERUN (circuito fijo)
+# Réplica pieza a pieza de la imagen de referencia: plaza costera compacta a varios niveles.
+# Ejes locales: x a la derecha, -z hacia la torre (fondo de la imagen). Suelo a FY.
+# Escala sacada de la imagen: puerta de la caseta 2,1 m, escalones de ~18 cm, contenedor rojo
+# 2,4 m. Recorrido principal: salida en la pasarela oscura (z 0), pasillo central de la línea
+# azul (x 7,6-10,8) hasta la base de la torre (meta, z -31); el resto son líneas libres por
+# encima (cajas, bloques, escaleras, terrazas).
+
+const FY := 0.02
+
+static func fixed_def() -> Dictionary:
+	return {"id": "arena_freerun", "name": "Arena FREERUN", "kind": "mixto", "diff": 1, "level": 1,
+		"env": "Arena costera", "anchor": Vector3.ZERO, "yaw": 0.0, "width": 56.0, "length": 33.0,
+		"floor": "arena_deck", "edge": "sport_yellow", "gates": [-12.0, -22.0], "pieces": [], "bot": [],
+		"arena": true, "custom": true, "generated": true,
+		"desc": "Arena de parkour costera: réplica de la imagen de referencia."}
+
+## Construye la arena fija completa (suelo, todos los objetos, torre y paisaje).
+static func build_fixed(kit: WorldKit, far: WorldKit, c: Dictionary) -> void:
+	_c = c
+	_kit = kit
+	var s0 := kit.solids.size()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 777
+	_fx_floor(rng)
+	_fx_front()
+	_fx_left()
+	_fx_center()
+	_fx_right()
+	_fx_back()
+	_fx_tower()
+	_fx_extra()
+	_kit = far
+	_skyline(rng, 33.0, -64.0)
+	_kit = kit
+	last_solids = kit.solids.slice(s0)
+
+# ------------------------------------------------------------------ suelo y pintura
+static func _fx_floor(rng: RandomNumberGenerator) -> void:
+	_bx(-32.0, 32.0, FY - 1.0, FY, -64.0, 16.0, "arena_deck")
+	_bx(-32.05, 32.05, FY - 1.6, FY - 0.95, -64.05, 16.05, "arena_conc_d", false)
+	var z := 12.0
+	while z > -62.0:
+		for x in [-30.5, 30.5]:
+			_kit.cyl(_w(x, -4.0, z), 0.6, 6.0, "arena_conc_d", false, Basis(), 8)
+		z -= 12.0
+	for i in 22:
+		var gx := -28.0 + 4.0 * float(rng.randi() % 14)
+		var gz := 12.0 - 4.0 * float(rng.randi() % 18)
+		_bx(gx + 0.05, gx + 3.95, FY, FY + 0.004, gz - 3.95, gz - 0.05, "arena_deck_l" if i % 2 == 0 else "arena_deck_d", false)
+	# Pasillo central: bordes amarillos y línea azul pintada (como en la imagen)
+	for x in [7.4, 11.0]:
+		_bx(x - 0.06, x + 0.06, FY, FY + 0.008, -31.0, 6.0, "sport_yellow", false)
+	_bx(9.14, 9.26, FY, FY + 0.008, -30.0, 4.0, "sport_blue", false)
+	# Mancha azul pintada delante a la izquierda
+	_bx(-11.0, -6.5, FY, FY + 0.006, 8.0, 12.5, "sport_blue", false)
+	# Salida (franja a cuadros) y meta
+	for i in 12:
+		_bx(-3.0 + i * 0.5, -2.5 + i * 0.5, FY, FY + 0.01, -0.25, 0.25, "cont_w" if i % 2 == 0 else "graphite", false)
+	for i in 8:
+		_bx(7.4 + i * 0.45, 7.85 + i * 0.45, FY, FY + 0.01, -31.25, -30.75, "cont_w" if i % 2 == 0 else "graphite", false)
+	_label("META", Vector3(9.2, 3.4, -31.9), 0.0, 0.01, Color(1, 0.82, 0.1), Color(0.03, 0.03, 0.04), _kit.root, 140)
+
+# ------------------------------------------------------------------ zona delantera
+static func _fx_front() -> void:
+	# Pasarela de rejilla oscura (salida) y valla baja con marco amarillo
+	_bx(-4.0, 4.0, FY, FY + 0.03, -1.0, 10.0, "rubber", false)
+	_rail_gate(3.0, 6.2, 0.6, 1.0)
+	# Jardinera grande de hormigón con plantas (1,2 m)
+	_planter(-10.0, -5.2, 1.0, 6.0, 1.2, 3)
+	# Parapetos de la esquina delantera
+	_bx(-32.0, -20.0, FY, 1.2, 9.0, 16.0, "arena_conc")
+	_cap(-32.0, -20.0, 9.0, 16.0, 1.2)
+	_bx(22.0, 32.0, FY, 1.2, 12.0, 16.0, "arena_conc")
+	_cap(22.0, 32.0, 12.0, 16.0, 1.2)
+	_palm(26.0, 11.0, 7.5, FY)
+	_banner_pole_z(-16.5, 5.0)
+
+# ------------------------------------------------------------------ densidad extra (primer plano y huecos)
+static func _bush(x: float, z: float, y0: float, s: float) -> void:
+	_kit.rock(_w(x, y0 + s * 0.35, z), Vector3(s, s * 0.7, s), "foliage", x * 13.0 + z * 7.0, false, 0.4, false)
+
+static func _fx_extra() -> void:
+	var bb := Courses.basis_of(_c)
+	# Primer plano izquierdo: bloque de 1,4 m con jardinera, arbustos y caja de madera
+	_bx(-19.0, -9.0, FY, 1.4, 6.0, 14.0, "arena_conc")
+	_cap(-19.0, -9.0, 6.0, 14.0, 1.4)
+	_planter(-18.6, -14.0, 6.4, 13.6, 0.7, 3, 1.4)
+	_wood_box(_w(-11.2, 1.4 + 0.7, 9.0), Vector3(2.6, 1.4, 2.2), float(_c.yaw))
+	_kit.stairs(_w(-7.6, FY, 14.0), bb * Vector3.FORWARD, 3.0, 1.4, 2.6, "arena_conc_d")
+	_railing_x(6.0, -19.0, -9.0, 1.4, 1.0)
+	# Primer plano central: plataforma con rampa de rejilla oscura que baja hacia la salida
+	_bx(-4.0, 4.0, FY, 1.6, 11.0, 16.0, "arena_conc_d")
+	_cap(-4.0, 4.0, 11.0, 16.0, 1.6)
+	_kit.stairs(_w(0.0, FY, 7.0), bb * Vector3.BACK, 4.0, 1.6, 4.0, "rubber")
+	_mesh_fence_z(-4.1, 11.0, 16.0, 1.6, 1.0)
+	_mesh_fence_z(4.1, 11.0, 16.0, 1.6, 1.0)
+	# Primer plano derecho: jardineras escalonadas con arbustos y marcas en el suelo
+	_planter(12.5, 21.0, 8.0, 12.0, 1.0, 3)
+	_planter(14.0, 21.0, 3.0, 7.0, 0.6, 2)
+	_bx(12.0, 12.3, FY, 1.0, -1.0, 12.0, "arena_conc")
+	_bx(12.0, 12.3, 1.0, 1.04, -1.0, 12.0, "sport_yellow", false)
+	_floor_chevrons(5.4, 4.0, -1.0)
+	# Muretes de 1 m con borde amarillo que separan las zonas del centro
+	for w in [[-4.0, 1.0, -15.6], [-15.0, -8.0, -16.8], [12.0, 16.0, -20.0]]:
+		_bx(w[0], w[1], FY, 1.0, w[2] - 0.15, w[2] + 0.15, "arena_conc")
+		_bx(w[0], w[1], 1.0, 1.04, w[2] - 0.17, w[2] + 0.17, "sport_yellow", false)
+	_bx(-1.0, -0.7, FY, 1.0, -7.6, -0.8, "arena_conc")
+	_bx(-1.0, -0.7, 1.0, 1.04, -7.6, -0.8, "sport_yellow", false)
+	# Arbustos y vegetación repartidos por los bordes de las plataformas
+	for b in [[-18.0, -1.0, FY], [-17.6, -9.0, FY], [-8.0, -18.0, FY], [1.4, -14.6, FY], [6.6, -20.5, FY],
+			[16.4, -8.0, FY], [20.0, -21.0, FY], [27.0, -20.0, FY], [29.0, -32.0, FY], [-3.0, -28.0, FY],
+			[24.0, 2.0, 2.6], [28.0, -6.0, 2.6], [-14.0, -29.0, 5.2], [4.0, -42.0, 6.6], [-10.0, -42.0, 6.6]]:
+		_bush(b[0], b[1], b[2], 1.4)
+	# Más cajas de madera y rojas como en la referencia
+	_crate_wood(-2.0, 3.4, -10.5, 1.0)
+	_crate_wood(22.0, 3.6, -26.0, 1.1)
+	_crate_red(-13.0, 3.4, -11.5)
+	_crate_red(15.0, 2.6, -15.5)
+	_crate_wood(-8.0, 5.2, -24.0, 1.0)
+
+# ------------------------------------------------------------------ lado izquierdo
+static func _fx_left() -> void:
+	# Gran muro de contención con terraza arriba (5,6 m) y el logotipo FREERUN PROJECT
+	var h := 5.6
+	_bx(-32.0, -19.0, FY, h, -34.0, 4.0, "arena_conc")
+	_cap(-32.0, -19.0, -34.0, 4.0, h)
+	for y in [1.9, 3.8]:
+		_bx(-19.02, -18.98, y - 0.03, y + 0.03, -34.0, 4.0, "arena_conc_d", false)
+	var dark := Color(0.04, 0.045, 0.05)
+	_label("F", Vector3(-18.96, 2.8, -6.0), 90.0, 0.03, dark, Color(dark, 0.0), _kit.root, 220)
+	_label("FREERUN", Vector3(-18.96, 3.3, -13.0), 90.0, 0.013, dark, Color(dark, 0.0), _kit.root, 220)
+	_label("PROJECT", Vector3(-18.96, 2.1, -16.6), 90.0, 0.0065, dark, Color(dark, 0.0), _kit.root, 160)
+	# Arriba: jardinera corrida con plantas, barandilla y palmeras
+	_bx(-21.2, -19.4, h, h + 0.6, -32.0, 2.0, "arena_conc")
+	_bx(-21.0, -19.6, h + 0.6, h + 0.62, -31.8, 1.8, "grass", false)
+	var z := 0.0
+	while z > -32.0:
+		_kit.rock(_w(-20.3, h + 0.95, z), Vector3(1.6, 0.8, 2.2), "foliage", z * 7.0, false, 0.35, false)
+		z -= 3.0
+	_railing_zy(-21.6, 3.5, -33.5, h, 1.0)
+	_palm(-25.0, -2.0, 7.0, h)
+	_palm(-26.0, -24.0, 8.0, h)
+	_banner_pole_z(-23.5, -10.0, h)
+	_banner_pole_z(-23.5, -28.0, h)
+	# Escalera de subida a la terraza (al fondo del muro, junto al edificio)
+	_kit.stairs(_w(-17.6, FY, -27.0), Courses.basis_of(_c) * Vector3.FORWARD, 7.0, h, 2.6, "arena_conc_d")
+	_bx(-19.0, -16.3, FY, h, -36.0, -34.0, "arena_conc")
+	# Jardinera baja a lo largo del pie del muro
+	_planter(-19.0, -16.6, -12.0, 2.0, 0.9, 4)
+	_banner_pole_z(-16.0, -16.0)
+	# Plataforma de la caja de madera grande (1,5 m) con su escalera y la valla de malla
+	_bx(-15.0, -7.0, FY, 1.5, -6.0, -1.0, "arena_conc")
+	_cap(-15.0, -7.0, -6.0, -1.0, 1.5)
+	_kit.stairs(_w(-13.75, FY, 3.0), Courses.basis_of(_c) * Vector3.FORWARD, 4.0, 1.5, 2.5, "arena_conc_d")
+	_wood_box(_w(-11.0, 1.5 + 0.7, -3.3), Vector3(4.0, 1.4, 2.6), float(_c.yaw))
+	_mesh_fence_z(-7.15, -1.2, -5.8, 1.5, 2.2)
+	# Escalera de la plataforma a la terraza media (3,4 m) que sigue en la azotea de la caseta
+	_kit.stairs(_w(-10.8, 1.5, -6.0), Courses.basis_of(_c) * Vector3.FORWARD, 3.4, 1.9, 2.4, "arena_conc_d")
+	_bx(-15.0, -4.2, FY, 3.4, -14.0, -9.4, "arena_conc")
+	_cap(-15.0, -4.2, -14.0, -9.4, 3.4)
+	_railing_x(-9.5, -15.0, -12.2, 3.4, 1.0)
+	# Bloque gris de chapa entre la terraza y el fondo (5,2 m)
+	_clad(-12.0, -6.0, -30.0, -20.0, 5.2, -6.0, -1.0)
+	_railing_x(-20.15, -12.0, -6.0, 5.2, 1.0)
+	# Edificio con helipuerto al fondo a la izquierda (9,5 m)
+	_helipad_h(-32.0, -19.0, -36.0, -56.0, 9.5)
+	_banner_pole_z(-17.5, -38.0)
+
+# ------------------------------------------------------------------ centro
+static func _fx_center() -> void:
+	# Bloque de la colchoneta azul (2,6 m): chapa oscura y panel de madera en el frente
+	var h := 2.6
+	_bx(2.0, 7.0, FY, h, -7.0, -2.0, "arena_conc_d")
+	_cap(2.0, 7.0, -7.0, -2.0, h)
+	_bx(2.0, 7.0, h + 0.06, h + 0.16, -7.0, -2.0, "sport_blue", false)
+	_bx(4.6, 6.9, 0.05, h - 0.15, -1.99, -1.95, "arena_wood", false)
+	var y := 0.35
+	while y < h - 0.2:
+		_bx(4.6, 6.9, y, y + 0.025, -1.96, -1.93, "arena_wood_d", false)
+		y += 0.3
+	for i in 4:
+		var xx := 2.2 + i * 0.6
+		_bx(xx - 0.02, xx + 0.02, 0.1, h - 0.1, -1.97, -1.94, "graphite", false)
+	# Caseta de hormigón con puerta de madera (3,4 m)
+	_bx(-4.0, 1.0, FY, 3.4, -13.0, -8.0, "arena_conc")
+	_cap(-4.0, 1.0, -13.0, -8.0, 3.4)
+	_bx(-2.1, -1.0, FY, 2.1, -7.99, -7.95, "arena_wood_d", false)
+	_bx(-2.2, -0.9, 2.1, 2.18, -7.99, -7.93, "graphite", false)
+	_bx(-1.2, -1.12, 1.0, 1.1, -7.95, -7.9, "metal_y", false)
+	# Escalera metálica oscura junto a la caseta, hasta la azotea (3,4 m)
+	_kit.stairs(_w(3.0, FY, -7.6), Courses.basis_of(_c) * Vector3.FORWARD, 4.4, 3.4, 2.8, "graphite")
+	_bx(1.6, 4.4, FY, 3.4, -13.4, -12.0, "arena_conc_d")
+	# Caja de madera pequeña con marca amarilla (1,6 m)
+	_wood_box(_w(6.0, 0.8, -9.8), Vector3(1.2, 1.6, 1.2), float(_c.yaw))
+	_bx(5.8, 6.2, 1.1, 1.3, -9.19, -9.17, "sport_yellow", false)
+	# Plataforma alta de los contenedores rojos (4,6 m)
+	_bx(-6.0, 2.0, FY, 4.6, -20.0, -14.0, "arena_conc_d")
+	_cap(-6.0, 2.0, -20.0, -14.0, 4.6)
+	_container_red(-3.4, 4.6, -16.0, 2.4)
+	_container_red(-0.6, 4.6, -16.6, 2.4)
+	_container_red(-2.0, 5.8, -16.3, 2.4)
+	_railing_x(-14.15, -6.0, -4.2, 4.6, 1.0)
+	_railing_x(-19.85, -6.0, 2.0, 4.6, 1.0)
+	# Rejillas de palés sobre un marco bajo (0,7 m)
+	_bx(3.0, 7.0, FY, 0.55, -17.0, -14.5, "graphite")
+	var gx := 3.15
+	while gx < 7.0:
+		_bx(gx, gx + 0.1, 0.55, 0.7, -16.9, -14.6, "arena_wood_d", false)
+		gx += 0.3
+	# Colchonetas azules en el suelo delante del bloque de los chevrones
+	_bx(-1.5, 2.5, FY, 0.17, -23.5, -21.2, "sport_blue")
+
+# ------------------------------------------------------------------ lado derecho
+static func _fx_right() -> void:
+	# Rampa oscura con chevrones pintados entre muretes de 1,2 m y valla de rejilla al fondo
+	_bx(11.6, 16.6, FY, FY + 0.03, -6.0, 4.0, "rubber", false)
+	for j in 2:
+		var cz := 1.5 - j * 4.0
+		for s in [-1.0, 1.0]:
+			for k in 2:
+				_kit.box(_w(13.2 + k * 1.6, FY + 0.04, cz + s * 0.35), Vector3(0.9, 0.01, 0.22), "sport_yellow", float(_c.yaw) - s * 50.0, false)
+	_bx(11.2, 11.6, FY, 1.2, -6.0, 4.0, "arena_conc")
+	_cap(11.2, 11.6, -6.0, 4.0, 1.2)
+	_bx(16.6, 17.0, FY, 1.2, -6.0, 4.0, "arena_conc")
+	_mesh_fence_x(-6.0, 11.6, 16.6, FY, 1.2)
+	# Muro diagonal de 2,6 m que sostiene la terraza derecha
+	_bx(17.0, 17.8, FY, 2.6, -12.0, 10.0, "arena_conc")
+	_cap(17.0, 17.8, -12.0, 10.0, 2.6)
+	_bx(17.8, 30.0, FY, 2.6, -12.0, 10.0, "arena_conc")
+	_cap(17.8, 30.0, -12.0, 10.0, 2.6)
+	_kit.stairs(_w(20.3, FY, 14.0), Courses.basis_of(_c) * Vector3.FORWARD, 4.0, 2.6, 2.6, "arena_conc_d")
+	# Arriba: barandilla de malla roja, cajas de madera, jardinera, palmera y estandartes
+	_mesh_fence_z(18.2, 9.5, -11.5, 2.6, 1.1, "metal_r")
+	_wood_box(_w(22.2, 2.6 + 0.8, -7.0), Vector3(2.4, 1.6, 1.8), float(_c.yaw))
+	_wood_box(_w(24.8, 2.6 + 0.8, -7.4), Vector3(2.4, 1.6, 1.8), float(_c.yaw))
+	_wood_box(_w(23.5, 4.2 + 0.7, -7.2), Vector3(2.2, 1.4, 1.6), float(_c.yaw))
+	_planter(26.0, 29.4, -4.0, 2.0, 0.6, 3, 2.6)
+	_palm(27.6, 6.0, 7.0, 2.6)
+	_banner_pole_z(28.6, -1.0, 2.6)
+	_banner_pole_z(29.6, -1.0, 2.6)
+	# Escalera azul hasta el bloque gris de chapa (2,6 m)
+	_kit.stairs(_w(13.5, FY, -9.0), Courses.basis_of(_c) * Vector3.FORWARD, 4.0, 2.6, 3.0, "sport_blue")
+	_clad(11.0, 18.0, -18.0, -13.0, 2.6, 11.0, 1.0)
+	_railing_x(-13.15, 15.2, 18.0, 2.6, 1.0)
+	# Cajas rojas pequeñas y cajas de madera en el suelo
+	_crate_red(12.4, FY, -19.6)
+	_crate_red(14.4, FY, -21.0)
+	_wood_box(_w(16.5, 1.0, -19.6), Vector3(2.0, 2.0, 1.8), float(_c.yaw))
+	_wood_box(_w(18.9, 0.8, -21.2), Vector3(1.6, 1.6, 1.6), float(_c.yaw))
+	# Bloque de chapa con frente de madera al fondo a la derecha (3,6 m)
+	_wood_front(18.0, 26.0, -30.0, -22.0, 3.6, 18.0, 1.0)
+	_crate_wood(22.0, 3.6, -26.0, 1.2)
+	# Barandilla de vidrio sobre el mar y palmeras de la orilla derecha
+	_railing_z(31.6, 15.0, -62.0, 1.1, true, true)
+	_palm(29.0, -16.0, 8.0, FY)
+	_planter(27.0, 31.0, -20.0, -12.5, 0.8, 3)
+	_banner_pole_z(24.5, -34.0)
+
+# ------------------------------------------------------------------ fondo (chevrones y cubierta alta)
+static func _fx_back() -> void:
+	# Bloque oscuro de 5 m con el panel de chevrones amarillos mirando a la salida
+	_bx(-2.0, 6.0, FY, 5.0, -30.0, -24.0, "arena_conc_d")
+	_cap(-2.0, 6.0, -30.0, -24.0, 5.0)
+	_chevron_panel_z(0.0, 4.0, 1.4, 4.0, -24.0)
+	_railing_x(-24.15, -2.0, 6.0, 5.0, 1.0)
+	_crate_wood(3.4, 5.0, -26.6, 1.2)
+	_crate_wood(4.8, 5.0, -27.2, 1.2)
+	# Cubierta alta (6,6 m) con su parapeto de chevrones, focos y estandartes azules
+	var h := 6.6
+	_bx(-12.0, 6.0, FY, h, -44.0, -30.0, "arena_conc")
+	_cap(-12.0, 6.0, -44.0, -30.0, h)
+	_railing_x(-30.15, -12.0, -2.0, h, 1.0)
+	_bx(-7.0, 5.0, h, h + 2.4, -44.0, -43.4, "arena_conc_d")
+	_chevron_panel_z(-3.0, 1.0, h + 0.4, h + 2.2, -43.4)
+	_railing_x(-43.0, -12.0, -7.2, h, 1.0)
+	_wood_box(_w(-8.5, h + 0.6, -36.0), Vector3(2.2, 1.2, 1.6), float(_c.yaw))
+	_wood_box(_w(-6.0, h + 0.6, -36.4), Vector3(2.0, 1.2, 1.6), float(_c.yaw))
+	_container_red(-10.0, h, -32.6, 2.4)
+	_banner_pole_z(-2.0, -41.0, h)
+	_banner_pole_z(0.4, -41.0, h)
+	for x in [-11.0, 4.6]:
+		_flood_pole(x, -42.6, h)
+	# Escalera de la azotea del bloque de chapa (5,2) a la cubierta alta (6,6)
+
+# ------------------------------------------------------------------ torre
+static func _fx_tower() -> void:
+	var x0 := 6.0
+	var x1 := 16.0
+	var z0 := -32.0
+	var z1 := -44.0
+	var H := 18.0
+	_bx(x0, x1, FY, H, z1, z0, "arena_conc")
+	_cap(x0, x1, z1, z0, H)
+	for y in [4.5, 9.0, 13.5]:
+		_bx(x0 - 0.02, x1 + 0.02, y - 0.03, y + 0.03, z1 - 0.02, z0 + 0.02, "arena_conc_d", false)
+	# Ventanas oscuras de la planta alta
+	for i in 4:
+		var xx := x0 + 1.4 + i * 2.4
+		_bx(xx - 0.5, xx + 0.5, H - 3.0, H - 1.2, z0 - 0.01, z0 + 0.03, "glass", false)
+	# Gran estandarte rojo con la F
+	_bx(8.3, 13.7, 5.5, 14.4, z0, z0 + 0.08, "mat_red", false)
+	_bx(8.2, 13.8, 14.4, 14.56, z0, z0 + 0.12, "graphite", false)
+	_label("F", Vector3(11.0, 10.4, z0 + 0.1), 0.0, 0.026, Color(1, 1, 1), Color(0.5, 0.05, 0.05, 0.0), _kit.root, 220)
+	# Azotea: jaula de barandillas, caseta y antena
+	_railing_x(z0 - 0.15, x0, x1, H, 1.2)
+	_railing_x(z1 + 0.15, x0, x1, H, 1.2)
+	for xx in [x0 + 0.1, x1 - 0.1]:
+		var n := 6
+		for i in n + 1:
+			var zz := lerpf(z0, z1, float(i) / n)
+			_bx(xx - 0.04, xx + 0.04, H, H + 1.2, zz - 0.04, zz + 0.04, "graphite", false)
+		_bx(xx - 0.05, xx + 0.05, H + 1.14, H + 1.2, z1, z0, "graphite", false)
+	_bx(x0 + 2.0, x1 - 4.0, H, H + 2.2, z1 + 2.0, z0 - 3.0, "arena_conc_d", false)
+	_kit.cyl(_w(x0 + 3.0, H + 5.0, (z0 + z1) * 0.5), 0.06, 10.0, "graphite", false, Basis(), 6)
+	for xx in [x0 + 0.5, x1 - 0.5]:
+		_bx(xx - 0.4, xx + 0.4, H + 1.3, H + 1.8, z0 - 0.4, z0 - 0.1, "graphite", false)
+		_bx(xx - 0.35, xx + 0.35, H + 1.35, H + 1.75, z0 - 0.1, z0 - 0.07, "lamp_glow", false)
+	# Balcones al mar con escalera exterior
+	for lv in [6.0, 12.0]:
+		_bx(x1, x1 + 1.6, lv - 0.25, lv, z1, z0, "arena_conc_d")
+		_bx(x1 + 1.56, x1 + 1.62, lv - 0.3, lv - 0.22, z1, z0, "sport_yellow", false)
+
+# ------------------------------------------------------------------ piezas de la arena fija
+static func _planter(x0: float, x1: float, z0: float, z1: float, h: float, n: int, y0 := FY) -> void:
+	var za := minf(z0, z1)
+	var zb := maxf(z0, z1)
+	_bx(x0, x1, y0, y0 + h, za, zb, "arena_conc")
+	_cap(x0, x1, za, zb, y0 + h)
+	_bx(x0 + 0.15, x1 - 0.15, y0 + h, y0 + h + 0.03, za + 0.15, zb - 0.15, "grass", false)
+	for j in n:
+		var t := (float(j) + 0.5) / n
+		_kit.rock(_w(lerpf(x0, x1, 0.5), y0 + h + 0.45, lerpf(za, zb, t)), Vector3((x1 - x0) * 0.75, 1.0, (zb - za) / n * 0.95), "foliage", float(j * 53), false, 0.4, false)
+
+## Valla baja de tubo con marco amarillo (pasavallas), colisión sólida.
+static func _rail_gate(x0: float, x1: float, z: float, h: float) -> void:
+	_kit.collider(_w((x0 + x1) * 0.5, FY + h * 0.5, z), Vector3(x1 - x0, h, 0.12), float(_c.yaw))
+	for xx in [x0 + 0.05, x1 - 0.05]:
+		_bx(xx - 0.05, xx + 0.05, FY, FY + h, z - 0.05, z + 0.05, "metal_y", false)
+	_bx(x0, x1, FY + h - 0.08, FY + h, z - 0.05, z + 0.05, "metal_y", false)
+	_bx(x0, x1, FY + h * 0.5 - 0.03, FY + h * 0.5 + 0.03, z - 0.03, z + 0.03, "graphite", false)
+	_bx(x0, x1, FY + 0.12, FY + 0.18, z - 0.03, z + 0.03, "graphite", false)
+
+## Valla de malla metálica (marco y barrotes) a lo largo de z, con colisión.
+static func _mesh_fence_z(x: float, z0: float, z1: float, y0: float, h: float, mat := "graphite") -> void:
+	_kit.collider(_w(x, y0 + h * 0.5, (z0 + z1) * 0.5), Vector3(0.08, h, absf(z1 - z0)), float(_c.yaw))
+	var za := minf(z0, z1)
+	var zb := maxf(z0, z1)
+	for yy in [y0 + 0.05, y0 + h - 0.05]:
+		_bx(x - 0.05, x + 0.05, yy - 0.05, yy + 0.05, za, zb, mat, false)
+	var zz := za
+	while zz <= zb + 0.01:
+		_bx(x - 0.02, x + 0.02, y0, y0 + h, zz - 0.015, zz + 0.015, mat, false)
+		zz += 0.18
+	zz = za
+	while zz <= zb + 0.01:
+		_bx(x - 0.05, x + 0.05, y0, y0 + h, zz - 0.05, zz + 0.05, mat, false)
+		zz += 2.0
+
+static func _mesh_fence_x(z: float, x0: float, x1: float, y0: float, h: float) -> void:
+	_kit.collider(_w((x0 + x1) * 0.5, y0 + h * 0.5, z), Vector3(absf(x1 - x0), h, 0.08), float(_c.yaw))
+	for yy in [y0 + 0.05, y0 + h - 0.05]:
+		_bx(x0, x1, yy - 0.05, yy + 0.05, z - 0.05, z + 0.05, "graphite", false)
+	var xx := x0
+	while xx <= x1 + 0.01:
+		_bx(xx - 0.015, xx + 0.015, y0, y0 + h, z - 0.02, z + 0.02, "graphite", false)
+		xx += 0.18
+
+## Contenedor rojo (2,4 × 1,2 × 1,2) con nervios y franja.
+static func _container_red(x: float, y0: float, z: float, w: float) -> void:
+	_bx(x - w * 0.5, x + w * 0.5, y0, y0 + 1.2, z - 0.6, z + 0.6, "cont_r")
+	var n := int(w / 0.4)
+	for i in n + 1:
+		var xx := x - w * 0.5 + i * w / n
+		_bx(xx - 0.02, xx + 0.02, y0 + 0.05, y0 + 1.15, z + 0.6, z + 0.63, "metal_r", false)
+	_bx(x - w * 0.5 - 0.02, x + w * 0.5 + 0.02, y0 + 1.12, y0 + 1.2, z - 0.62, z + 0.62, "graphite", false)
+
+## Panel de chevrones amarillos («« ») en una cara que mira a +z.
+static func _chevron_panel_z(x0: float, x1: float, y0: float, y1: float, zf: float) -> void:
+	_bx(x0, x1, y0, y1, zf, zf + 0.04, "graphite", false)
+	var yb := Courses.basis_of(_c)
+	var yc := (y0 + y1) * 0.5
+	var hh := (y1 - y0) * 0.36
+	for j in 2:
+		var cx := lerpf(x0, x1, 0.33 + 0.34 * j)
+		for s in [-1.0, 1.0]:
+			var p := _w(cx + 0.2, yc + s * hh * 0.5, zf + 0.06)
+			_kit.box_basis(p, Vector3(0.24, hh * 1.25, 0.03), yb * Basis(Vector3.BACK, deg_to_rad(s * 42.0)), "sport_yellow", false)
+
+## Mástil con estandarte azul con la F (mirando a la salida, +z).
+static func _banner_pole_z(x: float, z: float, y0 := FY) -> void:
+	_kit.cyl(_w(x, y0 + 3.6, z), 0.08, 7.2, "graphite", true, Basis(), 6)
+	_bx(x - 0.48, x + 0.48, y0 + 3.4, y0 + 6.6, z - 0.04, z + 0.04, "sport_blue", false)
+	_bx(x - 0.55, x + 0.55, y0 + 6.6, y0 + 6.7, z - 0.06, z + 0.06, "graphite", false)
+	for f in [1.0, -1.0]:
+		_label("F", Vector3(x, y0 + 5.1, z + f * 0.06), 0.0 if f > 0 else 180.0, 0.012, Color(1, 1, 1), Color(0.05, 0.2, 0.55), _kit.root, 120)
+	_bx(x - 0.3, x + 0.3, y0 + 7.0, y0 + 7.4, z - 0.15, z + 0.15, "graphite", false)
+	_bx(x - 0.26, x + 0.26, y0 + 7.04, y0 + 7.36, z + 0.15, z + 0.18, "lamp_glow", false)
+
+static func _flood_pole(x: float, z: float, y0: float) -> void:
+	_kit.cyl(_w(x, y0 + 3.0, z), 0.08, 6.0, "graphite", false, Basis(), 6)
+	for sx in [-0.35, 0.35]:
+		_bx(x + sx - 0.25, x + sx + 0.25, y0 + 5.8, y0 + 6.3, z - 0.1, z + 0.2, "graphite", false)
+		_bx(x + sx - 0.21, x + sx + 0.21, y0 + 5.84, y0 + 6.26, z + 0.2, z + 0.23, "lamp_glow", false)
+
+static func _helipad_h(x0: float, x1: float, z0: float, z1: float, h: float) -> void:
+	var za := minf(z0, z1)
+	var zb := maxf(z0, z1)
+	_bx(x0, x1, FY, h, za, zb, "arena_conc")
+	_cap(x0, x1, za, zb, h)
+	for fl in [1.2, 4.6]:
+		_bx(x1 - 0.02, x1 + 0.03, fl, fl + 2.2, za + 0.6, zb - 0.6, "glass", false)
+		_bx(x0 + 0.5, x1 - 0.5, fl, fl + 2.2, zb - 0.02, zb + 0.03, "glass", false)
+		var i := 0.0
+		while i <= 1.0:
+			_bx(x1 - 0.04, x1 + 0.05, fl, fl + 2.2, lerpf(za + 0.6, zb - 0.6, i) - 0.06, lerpf(za + 0.6, zb - 0.6, i) + 0.06, "graphite", false)
+			i += 0.125
+	_bx(x0 + 0.4, x1 - 0.4, h + 0.06, h + 0.1, za + 0.4, zb - 0.4, "arena_conc_d", false)
+	var cx := (x0 + x1) * 0.5
+	var cz := (za + zb) * 0.5
+	for k in 28:
+		var a := TAU * k / 28.0
+		_kit.box(_w(cx + cos(a) * 4.0, h + 0.11, cz + sin(a) * 4.0), Vector3(0.28, 0.01, 0.95), "cont_w", float(_c.yaw) - rad_to_deg(a), false)
+	for sx in [-1.0, 1.0]:
+		_bx(cx + sx * 1.0 - 0.22, cx + sx * 1.0 + 0.22, h + 0.1, h + 0.112, cz - 1.6, cz + 1.6, "cont_w", false)
+	_bx(cx - 1.0, cx + 1.0, h + 0.1, h + 0.112, cz - 0.2, cz + 0.2, "cont_w", false)
+	_railing_x(zb - 0.2, x0 + 0.2, x1 - 0.2, h, 1.0)
+
+## Barandilla a lo largo de z apoyada a la altura y0.
+static func _railing_zy(x: float, z0: float, z1: float, y0: float, h: float) -> void:
+	var n := maxi(1, int(absf(z1 - z0) / 1.8))
+	for i in n + 1:
+		var zz := lerpf(z0, z1, float(i) / n)
+		_bx(x - 0.04, x + 0.04, y0, y0 + h, zz - 0.04, zz + 0.04, "graphite", false)
+	_bx(x - 0.05, x + 0.05, y0 + h - 0.06, y0 + h, minf(z0, z1), maxf(z0, z1), "graphite", false)
+	_bx(x - 0.025, x + 0.025, y0 + h * 0.5 - 0.025, y0 + h * 0.5 + 0.025, minf(z0, z1), maxf(z0, z1), "graphite", false)

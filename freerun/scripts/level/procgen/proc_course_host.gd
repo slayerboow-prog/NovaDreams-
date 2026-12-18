@@ -15,6 +15,13 @@ static var _stairs: Array = []
 ## Genera y construye. Devuelve {ok, def, report, info}.
 static func spawn(game: Node, seed_v: int, opts := {}) -> Dictionary:
 	var g := ProceduralCourseGenerator.generate(seed_v, opts)
+	return _spawn_def(game, g)
+
+## Arena FREERUN: circuito fijo (réplica de la imagen de referencia) en el mismo sitio.
+static func spawn_fixed(game: Node) -> Dictionary:
+	return _spawn_def(game, {"ok": true, "def": ArenaBuilder.fixed_def(), "report": {"fixed": true}})
+
+static func _spawn_def(game: Node, g: Dictionary) -> Dictionary:
 	var def: Dictionary = g.def
 	def.anchor = ANCHOR
 	clear(game)
@@ -30,7 +37,10 @@ static func spawn(game: Node, seed_v: int, opts := {}) -> Dictionary:
 	if def.get("arena", false):
 		# Arena costera alrededor del carril (arquitectura fija) y su paisaje lejano
 		var far := WorldKit.new(_node, "ArenaFar")
-		ArenaBuilder.build(kit, far, def)
+		if def.get("custom", false):
+			ArenaBuilder.build_fixed(kit, far, def)
+		else:
+			ArenaBuilder.build(kit, far, def)
 		far.commit()
 	kit.commit()
 	Courses.generated = def

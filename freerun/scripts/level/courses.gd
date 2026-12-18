@@ -243,11 +243,13 @@ func _build_one(wb: WorldBuilder, c: Dictionary) -> Dictionary:
 	# Pavimento del recorrido (con bordillo); en los de costa, solo la parte en tierra
 	# (tramo intermedio de un circuito: sin los 4 m de detrás, que ya son la esquina del anterior)
 	var rear := 4.0 if int(c.get("leg", 0)) == 0 else 0.0
+	var custom: bool = c.get("custom", false)   # escenario propio (Arena FREERUN): sin pavimento, bordillos ni arcos
 	var mid := to_world(c, Vector3(0, -0.25 + FLOOR_Y * 0.5, (rear - LL) * 0.5))
-	kit.box(mid, Vector3(c.width, 0.5 + FLOOR_Y, LL + rear), c.floor, yaw)
+	if not custom:
+		kit.box(mid, Vector3(c.width, 0.5 + FLOOR_Y, LL + rear), c.floor, yaw)
 	# Bordillos; si el circuito sigue, se cortan antes de la esquina (para girar sin tropezar)
 	var curb_end := LL - float(c.get("corner", 0.0))
-	for sd in [-1.0, 1.0]:
+	for sd in ([] if custom else [-1.0, 1.0]):
 		kit.box(to_world(c, Vector3(sd * (hw + 0.15), 0.06, (rear - curb_end) * 0.5)), Vector3(0.3, 0.12, curb_end + rear), "concrete_d", yaw, false)
 		if c.has("circuit"):
 			# Línea de luz que marca la ruta a los dos lados (como un circuito iluminado)
@@ -256,14 +258,18 @@ func _build_one(wb: WorldBuilder, c: Dictionary) -> Dictionary:
 	# solo la salida del primero y la meta del último; en las esquinas, flechas de giro en el suelo.
 	var leg := int(c.get("leg", 0))
 	var legs := int(c.get("legs", 1))
-	if leg == 0:
+	if custom:
+		pass
+	elif leg == 0:
 		if c.has("circuit"):
 			_arch(kit, c, 0.0, "INICIO")
 		else:
 			_gate(kit, c, 0.0, "sport_yellow" if c.get("arena", false) else "purple")
 	else:
 		_turn_arrow(kit, c, 1.2)
-	if leg == legs - 1:
+	if custom:
+		pass
+	elif leg == legs - 1:
 		if c.has("circuit"):
 			_arch(kit, c, -L + 2.0, "META")
 		else:
@@ -272,7 +278,7 @@ func _build_one(wb: WorldBuilder, c: Dictionary) -> Dictionary:
 		for k in 3:
 			kit.box(to_world(c, Vector3(0, FLOOR_Y + 0.012, -L + 2.0 - k * 0.6)), Vector3(c.width - 2.0, 0.02, 0.22), "neon_cyan", yaw, false)
 	# Marcas de tramo (franjas en el suelo, sin colisión)
-	for gz in c.gates:
+	for gz in ([] if custom else c.gates):
 		kit.box(to_world(c, Vector3(0, FLOOR_Y + 0.01, gz)), Vector3(c.width - 0.6, 0.02, 0.3), "sport_yellow" if c.get("arena", false) else "purple", yaw, false)
 	var base_y := FLOOR_Y
 	for p in c.pieces:

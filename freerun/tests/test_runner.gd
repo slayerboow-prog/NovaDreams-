@@ -7329,6 +7329,23 @@ func t_procgen() -> void:
 			var hit := sp.intersect_ray(q)
 			floor_y.append(hit.position.y if hit else -99.0)
 	check("Arena costera: la cubierta a los lados del carril es suelo firme", floor_y.all(func(y): return y > -0.5), str(floor_y))
+	# Arena FREERUN fija: se construye, tiene suelo y el pasillo del suelo hasta la META está libre
+	var gf := ProcCourseHost.spawn_fixed(game)
+	var fdef: Dictionary = gf.def
+	await frames(3)
+	var sp2 := game.get_viewport().world_3d.direct_space_state
+	var blocked := []
+	var holes := []
+	var path := [Vector3(0, 0, 0), Vector3(9.2, 0, -1.0), Vector3(9.2, 0, -31.0)]
+	for i in path.size() - 1:
+		for k in 12:
+			var l: Vector3 = path[i].lerp(path[i + 1], k / 11.0)
+			var top := Courses.to_world(fdef, l + Vector3(0, 2.2, 0))
+			var hit := sp2.intersect_ray(PhysicsRayQueryParameters3D.create(top, top + Vector3.DOWN * 4.0))
+			if not hit or hit.position.y > Courses.to_world(fdef, l).y + 0.15 or hit.position.y < Courses.to_world(fdef, l).y - 0.3:
+				(holes if not hit or hit.position.y < Courses.to_world(fdef, l).y else blocked).append(l)
+	check("Arena FREERUN fija: %d volúmenes; pasillo de suelo libre y firme de la salida a la META" % ArenaBuilder.last_solids.size(),
+		gf.ok and ArenaBuilder.last_solids.size() > 60 and blocked.is_empty() and holes.is_empty(), "bloq=%s huecos=%s" % [blocked.slice(0, 3), holes.slice(0, 3)])
 	ProcCourseHost.clear(game)
 	await frames(2)
 	check("Generador: al quitarlo, la lista de recorridos vuelve a la de serie", game.level_info.courses.size() == built_n and Courses.generated.is_empty(),

@@ -31,7 +31,7 @@ const WORLDS := [
 const CHALLENGES := [
 	["challenge", "PARKOUR\nCHALLENGE", "ffd21f"], ["freestyle", "FREESTYLE\nCOMPETITION", "d43cff"],
 	["tricking", "TRICKING", "27c8ff"], ["water", "WATER\nTRICKS", "3ad0ff"], ["gym", "GIMNASIO\nPARKOUR", "3ef08a"],
-	["generated", "CIRCUITO\nGENERADO", "ff7a3c"],
+	["generated", "CIRCUITO\nGENERADO", "ff7a3c"], ["arena", "ARENA\nFREERUN", "ffd21f"],
 ]
 ## Circuito generado: dificultades (el entorno se elige al azar con la semilla)
 const GEN_MODULES := [6, 8, 10, 12]      # más difícil = más largo (pide más resistencia)
@@ -132,6 +132,9 @@ func _build_cards() -> void:
 				if id == "generated":
 					_card(e[1], Color(e[2]), "circuit", func(): _go("gen"))
 					continue
+				if id == "arena":
+					_card(e[1], Color(e[2]), "circuit", _arena_cb())
+					continue
 				var c := _card(e[1], Color(e[2]), id, func(): ui.mode_selected.emit(id))
 				c.tooltip_text = String(GameModes.info(id).get("desc", ""))
 		"gen":
@@ -156,6 +159,17 @@ func _world_cb(w: Array) -> Callable:
 		ui.mode_selected.emit(String(w[2]))
 		if String(w[3]) != "" and ui.game:
 			ui.game.travel_to(String(w[3]))
+
+## Arena FREERUN: circuito fijo (réplica de la imagen de referencia), con su cuenta atrás.
+func _arena_cb() -> Callable:
+	return func():
+		if ui.game == null:
+			return
+		ui.mode_selected.emit("freerun")
+		var g := ProcCourseHost.spawn_fixed(ui.game)
+		ui.game.travel_to_point(g.info.start, g.info.dir)
+		ui.game.start_countdown()
+		ui.popup("ARENA FREERUN · llega a la torre", KitUI.CYAN)
 
 ## Genera un circuito nuevo (semilla al azar), lo construye sobre el mar del este y lleva al
 ## atleta a la salida en carrera libre (con su cronómetro).
