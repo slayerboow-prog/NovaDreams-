@@ -118,7 +118,13 @@ const TEX_BY_PATTERN := {
 	15: ["concrete", 0.3, 0.6, 1], 19: ["concrete", 0.3, 0.6, 1], 17: ["concrete", 0.3, 0.4, 1], 18: ["fabric", 1.0, 0.5, 1],
 }
 const TEX_BY_NAME := {
-	"grass": ["grass", 0.32, 0.95, 2], "seabed": ["sand", 0.3, 0.6, 1], "rubber": ["asphalt", 0.5, 0.6, 1],
+	"grass": ["grass", 0.32, 0.95, 2], "seabed": ["sand", 0.3, 0.6, 1],
+	# Arena de parkour: texturas fotográficas CC0 de Poly Haven (ver CREDITS_polyhaven.txt)
+	"arena_deck": ["ph_floor", 0.22, 0.85, 1], "arena_deck_d": ["ph_floor", 0.22, 0.85, 1],
+	"arena_deck_l": ["ph_floor", 0.22, 0.85, 1], "arena_track": ["ph_floor", 0.3, 0.85, 1],
+	"arena_conc": ["ph_wall", 0.22, 0.9, 1], "arena_conc_d": ["ph_wall", 0.22, 0.9, 1],
+	"arena_wood": ["ph_plywood", 0.45, 0.9, 2], "arena_wood_d": ["ph_plywood", 0.45, 0.7, 1],
+	"graphite": ["ph_metal", 0.6, 0.6, 1], "rubber": ["ph_antislip", 1.6, 0.55, 1],
 	"bark": ["wood", 0.8, 0.8, 1], "gym_floor": ["wood", 0.4, 0.6, 1], "obstacle": ["concrete", 0.3, 0.5, 1],
 }
 static var _tex_cache := {}

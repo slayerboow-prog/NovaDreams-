@@ -235,6 +235,9 @@ static func _far_block(rng: RandomNumberGenerator, sd: float, z0: float, z1: flo
 		return
 	if sd < 0 and z0 > -8.0 and z1 < 8.0:
 		return                                      # sitio del helipuerto
+	if (k + 2) % 5 == 4:
+		_scaffold(x0 + 0.3, x1 - 0.3, z1 + 0.3, z0 - 0.3, rng.randf_range(3.0, 3.8))
+		return
 	match (k + 2) % 4:
 		0:
 			var h := rng.randf_range(4.5, 6.0)
@@ -261,6 +264,42 @@ static func _far_block(rng: RandomNumberGenerator, sd: float, z0: float, z1: flo
 			_bx(x0 + 0.6, x1 - 0.6, h, h + 0.5, z1 + 0.6, z1 + 2.4, "arena_conc")
 			_bx(x0 + 0.7, x1 - 0.7, h + 0.5, h + 0.52, z1 + 0.7, z1 + 2.3, "grass", false)
 			_kit.rock(_w(lerpf(x0, x1, 0.5), h + 0.9, z1 + 1.5), Vector3(2.4, 0.8, 1.5), "foliage", 20.0, false, 0.35, false)
+
+## Estructura metálica de entrenamiento: pilares tubulares, vigas, cruces de San Andrés,
+## plataforma de chapa con colisión, barandilla arriba y escalera de gato en la cara del carril.
+static func _scaffold(x0: float, x1: float, z0: float, z1: float, h: float) -> void:
+	var za := minf(z0, z1)
+	var zb := maxf(z0, z1)
+	var xs := [x0, (x0 + x1) * 0.5, x1] if x1 - x0 > 5.0 else [x0, x1]
+	var zs := [za, (za + zb) * 0.5, zb] if zb - za > 5.0 else [za, zb]
+	for xx in xs:
+		for zz in zs:
+			_kit.cyl(_w(xx, h * 0.5, zz), 0.09, h, "graphite", true, Basis(), 8)
+			_bx(xx - 0.2, xx + 0.2, DECK_Y, DECK_Y + 0.03, zz - 0.2, zz + 0.2, "steel", false)
+	for yy in [h * 0.5, h - 0.1]:
+		for zz in zs:
+			_kit.pipe(_w(x0, yy, zz), _w(x1, yy, zz), 0.06, "graphite", false)
+		for xx in xs:
+			_kit.pipe(_w(xx, yy, za), _w(xx, yy, zb), 0.06, "graphite", false)
+	# Cruces en las caras largas
+	for xx in [x0, x1]:
+		for i in zs.size() - 1:
+			_kit.pipe(_w(xx, 0.2, zs[i]), _w(xx, h * 0.5, zs[i + 1]), 0.035, "steel", false)
+			_kit.pipe(_w(xx, h * 0.5, zs[i]), _w(xx, 0.2, zs[i + 1]), 0.035, "steel", false)
+	# Plataforma de chapa (pisable) con canto amarillo y barandilla
+	_bx(x0 - 0.1, x1 + 0.1, h - 0.12, h, za - 0.1, zb + 0.1, "graphite")
+	_bx(x0 - 0.12, x1 + 0.12, h - 0.12, h - 0.06, za - 0.12, zb + 0.12, "sport_yellow", false)
+	_railing_x(za - 0.05, x0, x1, h, 1.0)
+	_railing_x(zb + 0.05, x0, x1, h, 1.0)
+	# Escalera de gato hacia el carril
+	var lx := x0 if absf(x0) < absf(x1) else x1
+	var lz := (za + zb) * 0.5
+	for e in [-0.25, 0.25]:
+		_kit.pipe(_w(lx, DECK_Y, lz + e), _w(lx, h + 0.9, lz + e), 0.03, "steel", false)
+	var yy2 := 0.3
+	while yy2 < h:
+		_kit.pipe(_w(lx, yy2, lz - 0.25), _w(lx, yy2, lz + 0.25), 0.02, "steel", false)
+		yy2 += 0.3
 
 ## Volumen revestido de chapa gris oscura con juntas verticales, albardilla y borde amarillo.
 static func _clad(x0: float, x1: float, z0: float, z1: float, h: float, face: float, sd: float) -> void:
@@ -368,20 +407,42 @@ static func _logo_wall(lz: float) -> void:
 	_label("PROJECT", Vector3(-22.54, 2.2, lz - 4.6), 90.0, 0.006, dark, Color(0.16, 0.17, 0.19, 0.0), _kit.root, 160)
 
 static func _palm(x: float, z: float, h: float, y0: float) -> void:
-	var lean := Basis(Vector3.FORWARD, 0.1 * (1.0 if int(z) % 2 == 0 else -1.0))
-	_kit.cyl(_w(x, y0 + h * 0.5, z), 0.17, h, "bark", true, lean, 6)
-	var top := _w(x, y0, z) + lean * Vector3(0, h, 0)
-	# Copa: hojas largas y estrechas que salen del penacho y caen hacia fuera (dos coronas)
-	for ring in 2:
-		var n := 8 if ring == 0 else 6
-		for k in n:
-			var ang := (float(k) + 0.5 * ring) * TAU / n
-			var droop := deg_to_rad(18.0 + 22.0 * ring)
-			var bas := Basis(Vector3.UP, -ang) * Basis(Vector3.BACK, -droop)
-			var dirv := bas * Vector3.RIGHT
-			_kit.box_basis(top + dirv * 1.25 + Vector3(0, 0.05 - 0.15 * ring, 0), Vector3(2.6, 0.05, 0.42), bas, "foliage", false)
-			_kit.box_basis(top + dirv * 2.35 + Vector3(0, -0.45 - 0.2 * ring, 0), Vector3(0.9, 0.05, 0.28), bas * Basis(Vector3.BACK, -0.5), "foliage", false)
-	_kit.rock(top, Vector3(0.6, 0.45, 0.6), "foliage", 0.0, false, 0.3, false)
+	# Tronco curvado en 7 tramos que se estrechan, con anillos marcados
+	var side := 1.0 if (int(absf(x * 3.0 + z)) % 2) == 0 else -1.0
+	var p := _w(x, y0, z)
+	var dir := Vector3.UP
+	var segs := 7
+	for i in segs:
+		var t := float(i) / segs
+		var bend := Courses.basis_of(_c) * Vector3(side * 0.16, 1.0, 0.05).normalized()
+		dir = dir.lerp(bend, 0.22).normalized()
+		var sl := h / segs
+		var r := lerpf(0.21, 0.13, t)
+		var q := p + dir * sl
+		_kit.pipe(p, q, r, "bark", i < 2)
+		_kit.pipe(q - dir * 0.03, q + dir * 0.03, r + 0.035, "bark", false)
+		p = q
+	var top := p
+	# Penacho y cocos
+	_kit.rock(top + Vector3(0, -0.15, 0), Vector3(0.55, 0.55, 0.55), "bark", 0.0, false, 0.3, false)
+	for k in 3:
+		var a := TAU * k / 3.0
+		_kit.rock(top + Vector3(cos(a) * 0.22, -0.35, sin(a) * 0.22), Vector3(0.2, 0.22, 0.2), "stucco_t", k * 40.0, false, 0.2, false)
+	# Copa: 13 hojas arqueadas, cada una en 4 tramos que se estrechan y caen hacia fuera
+	var n := 13
+	for k in n:
+		var ang := (float(k) + (0.5 if k % 2 == 1 else 0.0)) * TAU / n
+		var lift := 0.35 if k % 3 == 0 else 0.1
+		var q := top
+		for s2 in 4:
+			var pitch := lift - 0.32 * s2
+			var yaw_b := Basis(Vector3.UP, -ang)
+			var bas := yaw_b * Basis(Vector3.BACK, pitch)
+			var ln: float = [1.0, 0.95, 0.85, 0.7][s2]
+			var wd: float = [0.55, 0.62, 0.5, 0.3][s2]
+			var c := q + bas * Vector3(ln * 0.5, 0, 0)
+			_kit.box_basis(c, Vector3(ln, 0.03, wd), bas * Basis(Vector3.RIGHT, 0.35 * (1.0 if k % 2 == 0 else -1.0)), "foliage", false)
+			q += bas * Vector3(ln, 0, 0)
 
 static func _sea_rail(L: float) -> void:
 	# Barandilla con vidrio sobre el mar
@@ -451,6 +512,17 @@ static func dress(kit: WorldKit, c: Dictionary, p: Dictionary, center: Vector3, 
 			kit.box(Vector3(center.x, bot + 0.01, center.z) + b * Vector3(xx, 0, 0), Vector3(0.24, 0.02, 0.24), "graphite", yaw, false)
 		kit.box(center + b * Vector3(0, size.y * 0.5 - 0.04, 0), Vector3(size.x, 0.08, size.z), "graphite", yaw, false)
 		kit.box(center + b * Vector3(0, -size.y * 0.1, 0), Vector3(size.x, 0.04, 0.05), "graphite", yaw, false)
+		return true
+	if kind == "post":
+		# Pilar de barra: tubo de acero galvanizado con placa de anclaje atornillada y tapón
+		kit.collider(center, size, yaw)
+		var bot := center - Vector3(0, size.y * 0.5, 0)
+		kit.cyl(center, 0.065, size.y, "steel", false, Basis(), 10)
+		kit.box(bot + Vector3(0, 0.015, 0), Vector3(0.3, 0.03, 0.3), "graphite", yaw, false)
+		kit.cyl(center + Vector3(0, size.y * 0.5 + 0.02, 0), 0.08, 0.04, "graphite", false, Basis(), 10)
+		for k2 in 4:
+			var o := Basis(Vector3.UP, deg_to_rad(yaw) + k2 * PI * 0.5) * Vector3(0.1, 0.035, 0.1)
+			kit.cyl(bot + o, 0.02, 0.03, "steel", false, Basis(), 6)
 		return true
 	if kind == "bar" and mat == "steel":
 		# Barra de entrenamiento: tubo de acero con anclajes en los extremos (colisión = caja)
