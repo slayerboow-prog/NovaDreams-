@@ -8433,6 +8433,11 @@ func t_modalities() -> void:
 	await get_tree().process_frame
 	check("Competitivo: CARRERA abre el hub con la disciplina elegida", game.ui.comp.hub.visible and game.ui.comp.sel_mode == "race", game.ui.comp.sel_mode)
 	game.ui.comp.close_hub()
+	mm._world_cb(KitMenu.TRAIN[0]).call()
+	await frames(5)
+	check("Entrenamiento libre: ARENA FREERUN se construye sin cuenta atrás ni cronómetro",
+		String(KitMenu.TRAIN[0][0]) == "arena" and not ProcCourseHost.current().is_empty()
+		and not (ProcCourseHost.current() in game.level_info.courses) and not game.ui.countdown.running() and game.router.enabled, "")
 	mm._challenge_cb("park:molinos").call()
 	await frames(5)
 	check("Desafíos: una tarjeta del parque construye la prueba y lleva a la salida",

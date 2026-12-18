@@ -18,8 +18,12 @@ static func spawn(game: Node, seed_v: int, opts := {}) -> Dictionary:
 	return _spawn_def(game, g)
 
 ## Arena FREERUN: circuito fijo (réplica de la imagen de referencia) en el mismo sitio.
-static func spawn_fixed(game: Node) -> Dictionary:
-	return _spawn_def(game, {"ok": true, "def": ArenaBuilder.fixed_def(), "report": {"fixed": true}})
+## timed = false: entrenamiento libre (sin cronómetro: no se registra como recorrido).
+static func spawn_fixed(game: Node, timed := true) -> Dictionary:
+	var r := _spawn_def(game, {"ok": true, "def": ArenaBuilder.fixed_def(), "report": {"fixed": true}})
+	if not timed:
+		game.level_info.courses.erase(_info)
+	return r
 
 static func _spawn_def(game: Node, g: Dictionary) -> Dictionary:
 	var def: Dictionary = g.def
