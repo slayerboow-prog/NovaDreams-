@@ -31,7 +31,7 @@ const PER_PAGE := 4
 const COMP := [
 	["hub:race", "CARRERA\nDE PARKOUR", "ffd21f", "online"], ["hub:freestyle", "FREESTYLE\nBATTLE", "d43cff", "freestyle"],
 	["hub:flip", "TRICKING\nBATTLE", "27c8ff", "tricking"], ["generated", "PARKOUR\nCHALLENGE", "ff7a3c", "circuit"],
-	["arena", "ARENA\nFREERUN", "ffd21f", "circuit"], ["freestyle", "FREESTYLE\n90 SEGUNDOS", "d43cff", "freestyle"],
+	["freestyle", "FREESTYLE\n90 SEGUNDOS", "d43cff", "freestyle"],
 	["cups", "CAMPEONATOS", "3ef08a", "online"],
 ]
 ## Desafíos: pruebas del Parque Extremo (ChallengePark) + contrarreloj por checkpoints
@@ -40,6 +40,7 @@ const CHALLENGES := [
 ]
 ## Entrenamiento libre: mundos y las instalaciones de práctica
 const TRAIN := [
+	["arena", "ARENA\nFREERUN", "arena", "", "ffd21f", "circuit"],
 	["city", "CIUDAD\nMODERNA", "freerun", "origins", "7d6bff"],
 	["industrial", "ZONA\nINDUSTRIAL", "freerun", "industrial", "ff9d3c"],
 	["beach", "PLAYA\nPARADISÍACA", "beach", "", "27c8ff"],
@@ -140,7 +141,7 @@ func _build_cards() -> void:
 		"train":
 			for i in range(page * PER_PAGE, mini((page + 1) * PER_PAGE, TRAIN.size())):
 				var w: Array = TRAIN[i]
-				var c := _card(w[1], Color(w[4]), w[0], _world_cb(w))
+				var c := _card(w[1], Color(w[4]), String(w[5]) if w.size() > 5 else String(w[0]), _world_cb(w))
 				c.locked = String(w[2]) == ""
 		"comp":
 			for i in range(page * PER_PAGE, mini((page + 1) * PER_PAGE, COMP.size())):
@@ -205,8 +206,6 @@ func _comp_cb(id: String) -> Callable:
 			ui.comp.open_hub()
 		elif id == "generated":
 			_go("gen")
-		elif id == "arena":
-			_arena_cb().call()
 		elif id == "cups":
 			ui.popup("Campeonatos: próximamente", KitUI.YEL)
 		else:
@@ -214,6 +213,9 @@ func _comp_cb(id: String) -> Callable:
 
 func _world_cb(w: Array) -> Callable:
 	return func():
+		if String(w[0]) == "arena":
+			_arena_cb().call()
+			return
 		if String(w[2]) == "":
 			ui.popup("Montaña Extrema: próximamente", KitUI.YEL)
 			return
@@ -221,16 +223,16 @@ func _world_cb(w: Array) -> Callable:
 		if String(w[3]) != "" and ui.game:
 			ui.game.travel_to(String(w[3]))
 
-## Arena FREERUN: circuito fijo (réplica de la imagen de referencia), con su cuenta atrás.
+## Arena FREERUN (entrenamiento libre): la arena de la imagen de referencia, sin cronómetro ni
+## cuenta atrás: se entra y se practica libremente.
 func _arena_cb() -> Callable:
 	return func():
 		if ui.game == null:
 			return
 		ui.mode_selected.emit("freerun")
-		var g := ProcCourseHost.spawn_fixed(ui.game)
+		var g := ProcCourseHost.spawn_fixed(ui.game, false)
 		ui.game.travel_to_point(g.info.start, g.info.dir)
-		ui.game.start_countdown()
-		ui.popup("ARENA FREERUN · llega a la torre", KitUI.CYAN)
+		ui.popup("ARENA FREERUN · entrenamiento libre", KitUI.CYAN)
 
 ## Genera un circuito nuevo (semilla al azar), lo construye sobre el mar del este y lleva al
 ## atleta a la salida en carrera libre (con su cronómetro).
