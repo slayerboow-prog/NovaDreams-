@@ -63,6 +63,7 @@ static func build(kit: WorldKit, far: WorldKit, c: Dictionary) -> void:
 	_sea_rail(L)
 	_tower(L)
 	_entrance(zf)
+	_hillside(rng, L, zf, zb)
 	_kit = far
 	_skyline(rng, L, zb)
 	_kit = kit
@@ -602,6 +603,86 @@ static func _entrance(zf: float) -> void:
 
 # ------------------------------------------------------------------ paisaje lejano (sin colisión)
 
+## Ladera aterrazada al lado de la isla (como el lado izquierdo de la referencia): muros de
+## contención de hormigón a cuatro alturas (3,2 - 12,8 m) con remate claro y canto amarillo,
+## jardines con arbustos y palmeras, barandillas, escaleras entre terrazas, estandartes, focos
+## y, arriba del todo, una fila de edificios de estuco con balcones mirando a la arena.
+## Solo el primer muro tiene colisión (cierra el borde de la cubierta); lo demás es decorado.
+static func _hillside(rng: RandomNumberGenerator, L: float, zf: float, zb: float) -> void:
+	var za := zf + 6.0
+	var zc := zb - 6.0
+	var STEP := 7.5
+	var H := 3.2
+	for i in 4:
+		var xin := LEFT - STEP * i                # cara del muro (hacia la arena)
+		var xout := xin - STEP
+		var top := H * (i + 1)
+		_bx(xout, xin, DECK_Y - 1.0, top, zc, za, "arena_conc", i == 0)
+		_bx(xin - 0.04, xin + 0.06, top - 0.1, top + 0.08, zc - 0.04, za + 0.04, "arena_deck_l", false)
+		_bx(xin + 0.05, xin + 0.08, top - 0.32, top - 0.18, zc, za, "sport_yellow", false)
+		# juntas verticales de los paneles del muro
+		var jz := za - 2.0
+		while jz > zc + 1.0:
+			_bx(xin, xin + 0.03, DECK_Y + 0.1, top - 0.35, jz - 0.04, jz + 0.04, "arena_conc_d", false)
+			jz -= 3.0
+		# jardín corrido en la terraza: césped, arbustos y palmeras
+		_bx(xout + 0.6, xin - 1.6, top, top + 0.04, zc, za, "grass", false)
+		var bz := za - 2.0 - rng.randf_range(0.0, 3.0)
+		while bz > zc + 2.0:
+			_bush(lerpf(xout, xin, rng.randf_range(0.2, 0.6)), bz, top, rng.randf_range(1.4, 2.6))
+			bz -= rng.randf_range(3.0, 6.0)
+		var pz := za - 6.0 - i * 4.0
+		while pz > zc + 4.0:
+			_palm(lerpf(xout, xin, 0.45), pz, rng.randf_range(6.0, 9.0), top)
+			pz -= rng.randf_range(18.0, 30.0)
+		_railing_zy(xin - 0.4, za, zc, top, 1.05)
+		# escaleras que suben de una terraza a la siguiente y focos
+		var sz := za - 14.0 - i * 9.0
+		while sz > zc + 12.0:
+			if i < 3:
+				_kit.stairs(_w(xout + 4.2, top, sz), Courses.basis_of(_c) * Vector3.LEFT, 4.0, H, 2.4, "arena_conc_d")
+			_flood_pole(xin - 1.0, sz - 5.0, top)
+			sz -= 36.0
+		# pabellones acristalados y pérgolas de madera que rompen la repetición de las terrazas
+		if i == 1 or i == 2:
+			var vz := za - 8.0 - i * 11.0
+			while vz > zc + 14.0:
+				var vx0 := xout + 1.0
+				var vx1 := xin - 2.4
+				var vd := rng.randf_range(6.0, 10.0)
+				if i == 1:
+					_bx(vx0, vx1, top, top + 3.0, vz - vd, vz, "arena_conc")
+					_cap(vx0, vx1, vz - vd, vz, top + 3.0)
+					_bx(vx1 - 0.02, vx1 + 0.04, top + 0.6, top + 2.6, vz - vd + 0.5, vz - 0.5, "glass", false)
+					for g in 4:
+						var gz := lerpf(vz - vd + 0.5, vz - 0.5, g / 3.0)
+						_bx(vx1 - 0.03, vx1 + 0.05, top + 0.6, top + 2.6, gz - 0.05, gz + 0.05, "graphite", false)
+				else:
+					for c in 4:
+						var cz := lerpf(vz - vd, vz, c / 3.0)
+						for cx in [vx0 + 0.3, vx1 - 0.3]:
+							_bx(cx - 0.12, cx + 0.12, top, top + 2.8, cz - 0.12, cz + 0.12, "arena_wood_d", false)
+					var sl := vz - vd
+					while sl < vz:
+						_bx(vx0, vx1, top + 2.8, top + 2.95, sl, sl + 0.12, "arena_wood", false)
+						sl += 0.5
+				vz -= vd + rng.randf_range(22.0, 34.0)
+		if i == 0:
+			var fz := za - 10.0
+			while fz > zc + 6.0:
+				_banner_pole(xin - 1.0, fz)
+				fz -= 26.0
+	# Edificios encima de la última terraza, con balcones hacia la arena
+	var ytop := H * 4.0
+	var x1 := LEFT - STEP * 4.0
+	var z := za
+	var facades := ["facade_w", "facade_o", "facade_lemon", "facade_w", "facade_coral", "facade_sky"]
+	while z > zc + 8.0:
+		var d := rng.randf_range(12.0, 18.0)
+		var w := rng.randf_range(10.0, 14.0)
+		_med_building(x1 - w, x1, z - d, z, int(rng.randf_range(3.0, 6.0)), facades[rng.randi() % facades.size()], rng, ytop, 1.0)
+		z -= d + rng.randf_range(2.0, 5.0)
+
 static func _skyline(rng: RandomNumberGenerator, L: float, zb: float) -> void:
 	## Costa mediterránea al fondo y a la derecha (sin colisión, en el kit lejano): playa, ciudad
 	## de estuco con balcones y azoteas, torres modernas en el centro, puerto, barcos, colinas
@@ -727,19 +808,22 @@ static func _mountains(rng: RandomNumberGenerator, ranges: Array) -> void:
 
 ## Edificio residencial mediterráneo: cuerpo con ventanas, balcones corridos en la fachada que
 ## mira al mar, cornisa, azotea con casetón, depósito y antenas; a veces un ático retranqueado.
-static func _med_building(x0: float, x1: float, z0: float, z1: float, floors: int, m: String, rng: RandomNumberGenerator) -> void:
+static func _med_building(x0: float, x1: float, z0: float, z1: float, floors: int, m: String, rng: RandomNumberGenerator, y0 := 0.0, face := -1.0) -> void:
 	var fh := 3.1
-	var h := 1.2 + floors * fh
-	_bx(x0, x1, -1.0, h, z0, z1, m, false)
+	var h := y0 + 1.2 + floors * fh
+	var xf := x0 if face < 0 else x1          # fachada principal (balcones)
+	var fs := -1.0 if face < 0 else 1.0
+	_bx(x0, x1, y0 - 1.0, h, z0, z1, m, false)
 	# Planta baja comercial más oscura (toldos de colores)
-	_bx(x0 - 0.05, x1 + 0.05, 1.2, 4.2, z0 - 0.05, z1 + 0.05, "stucco_w", false)
+	_bx(x0 - 0.05, x1 + 0.05, y0 + 1.2, y0 + 4.2, z0 - 0.05, z1 + 0.05, "stucco_w", false)
 	var awn: String = ["mat_red", "sport_blue", "stucco_t", "sport_yellow"][rng.randi() % 4]
-	_bx(x0 - 1.4, x0, 3.6, 3.9, z0 + 1.0, z1 - 1.0, awn, false)
-	# Balcones en cada planta hacia el mar (cara -x) y hacia la arena (cara +z)
+	_bx(minf(xf, xf + fs * 1.4), maxf(xf, xf + fs * 1.4), y0 + 3.6, y0 + 3.9, z0 + 1.0, z1 - 1.0, awn, false)
+	# Balcones en cada planta (fachada principal) y hacia +z
 	for f in range(1, floors):
-		var y := 1.2 + f * fh
-		_bx(x0 - 1.1, x0, y, y + 0.18, z0 + 0.8, z1 - 0.8, "stucco_w", false)
-		_bx(x0 - 1.12, x0 - 1.02, y + 0.18, y + 1.05, z0 + 0.8, z1 - 0.8, "glass", false)
+		var y := y0 + 1.2 + f * fh
+		_bx(minf(xf, xf + fs * 1.1), maxf(xf, xf + fs * 1.1), y, y + 0.18, z0 + 0.8, z1 - 0.8, "stucco_w", false)
+		var xg := xf + fs * 1.07
+		_bx(xg - 0.05, xg + 0.05, y + 0.18, y + 1.05, z0 + 0.8, z1 - 0.8, "glass", false)
 		if f % 2 == 0:
 			_bx(x0 + 1.0, x1 - 1.0, y, y + 0.16, z1, z1 + 0.9, "stucco_w", false)
 	# Cornisa y pretil de la azotea
