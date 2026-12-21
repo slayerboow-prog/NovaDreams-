@@ -3505,10 +3505,19 @@ func _vault_pose(p: Dictionary) -> Basis:
 			p.hip_l = (Basis(Vector3.RIGHT, p.hip_l.x) * Basis(Vector3.UP, 1.65 * hold)).get_euler()
 			p.hip_r = (Basis(Vector3.RIGHT, p.hip_r.x) * Basis(Vector3.UP, 1.15 * hold)).get_euler()
 			p.shoulder_l.z = -0.2 * arc; p.shoulder_l.x = 0.4 * arc
+			# Al salir, la mano de apoyo se aparta hacia delante y fuera mientras las piernas bajan
+			# (si no, la mano queda colgando justo donde pasa el muslo)
+			p.shoulder_l.z -= 0.35 * out3
+			p.shoulder_l.x += 0.45 * out3
 			# Brazo libre: delante y fuera al despegar → fuera y algo atrás en el cruce → delante al salir
 			p.shoulder_r.x = lerpf(lerpf(0.9, -0.2, _smooth((s - 0.15) / 0.35)), 0.7, out3)
 			p.shoulder_r.z = (0.55 + 0.15 * cw3) * maxf(arc, out3 * 0.5)
 			p.elbow_r.x = lerpf(0.7, 0.35, cw3)
+			# Cruce con las piernas recogidas de lado: el brazo libre sube hacia fuera y algo atrás,
+			# por encima de las rodillas (si cuelga, la mano atraviesa los muslos)
+			p.shoulder_r.z = lerpf(p.shoulder_r.z, 1.35, hold)
+			p.shoulder_r.x = lerpf(p.shoulder_r.x, -0.45, hold)
+			p.elbow_r.x = lerpf(p.elbow_r.x, 0.25, hold)
 			p.spine.x = -0.25 * arc - 0.2 * out3
 			p.neck.x = 0.15 * arc
 			if kind == "Speed Vault" and speed_vault_clip and speed_vault_mocap_w > 0.0:
@@ -3525,7 +3534,16 @@ func _vault_pose(p: Dictionary) -> Basis:
 					if mpv.has(k):
 						legs[k] = mpv[k]
 						mpv.erase(k)
+				# Brazo libre: mientras las piernas pasan recogidas de lado, ese brazo manda la pose
+				# propia (alto y hacia fuera, por encima de las rodillas); el de la captura colgaba
+				# hacia abajo y la mano atravesaba las piernas
+				var arm := {}
+				for k in ["shoulder_r", "elbow_r"]:
+					if mpv.has(k):
+						arm[k] = mpv[k]
+						mpv.erase(k)
 				_apply_clip(p, mpv, speed_vault_mocap_w)
+				_apply_clip(p, arm, speed_vault_mocap_w * (1.0 - hold))
 				_apply_clip(p, legs, speed_vault_mocap_w * (1.0 - _smooth((s - 0.08) / 0.12)) * (1.0 - cw3) + speed_vault_mocap_w * out3)
 				vault_mocap = true
 			var roll := (0.6 if kind == "Speed Vault" else 0.8) * arc * (1.0 - 0.6 * out3)
