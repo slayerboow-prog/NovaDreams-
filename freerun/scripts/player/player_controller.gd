@@ -521,7 +521,15 @@ func _physics_process(dt: float) -> void:
 				# Cae a ≤1,85 m de donde despega también desde lo alto de un muro (el vuelo dura más:
 				# antes, desde 3 m, recorría más de 4 m). Lanzarse a sprint completo sí va lejos.
 				var tt := tricks.air_time + time_to_ground()
-				cap = minf(cap, FLIP_MAX_DIST / maxf(tt, 0.35))
+				var near_cap := maxf(FLIP_MAX_DIST / maxf(tt, 0.35), 1.1)
+				var hdir := ObstacleSensor.flat(horizontal_velocity()).normalized()
+				# Con la velocidad reducida, ¿caería sobre el mismo muro del que salta? Entonces no
+				# se reduce (se separa del borde para caer abajo con vuelo para sus vueltas)
+				# (punto donde vuelve a la altura del despegue: si ahí aún hay muro, caería en él)
+				var t_back := maxf(2.0 * velocity.y / t.gravity - tricks.air_time, 0.0) + 0.05
+				var gy_short := _ground_y_at(global_position + hdir * (near_cap * t_back - 0.35) + Vector3.UP * 0.5)   # (con el radio del cuerpo)
+				if hdir == Vector3.ZERO or gy_short < takeoff_y - 0.8:
+					cap = minf(cap, near_cap)
 			flip_air_cap = cap
 			var gap_hs := _flip_gap_hs(cap)
 			var hvf := horizontal_velocity().limit_length(cap)
