@@ -20,6 +20,7 @@ const WRIST_MAX := 1.4             # flexión máxima de la muñeca (~80°)
 var pose := {}            # rotación actual por articulación
 var phase := 0.0
 var body_drop := 0.0
+var _side_yaw := 0.0       # sideflip en carrera: el cuerpo se pone de lado (el costado hacia donde va)
 var _tilt := Basis()
 var _yaw := 0.0
 var _serial := -1
@@ -750,13 +751,24 @@ func _process(dt: float) -> void:
 	body_drop = drop if st == PlayerController.State.SKILL else lerpf(body_drop, drop, 1.0 - exp(-18.0 * dt))
 	_tilt = tilt if direct else _tilt.slerp(tilt, 1.0 - exp(-22.0 * dt))
 	var trick_basis := player.tricks.basis if st in [PlayerController.State.AIR, PlayerController.State.SWIM] else Basis()
-	pivot.basis = (trick_basis * _tilt).orthonormalized()
+	# Sideflip en carrera (como en la foto de referencia): al despegar el atleta se gira 90° y el
+	# mortal lateral va sobre su propio eje, con la cabeza hacia donde avanza; al caer vuelve a
+	# mirar al frente para seguir corriendo. Sin esto parecía una hélice tumbada.
+	var tr0 := player.tricks
+	var side_target := 0.0
+	if st == PlayerController.State.AIR and tr0.active and tr0.style == "side" and tr0.dir.roll != 0 \
+			and tr0.travel_speed > 2.0:
+		side_target = 0.5 * PI * float(tr0.dir.roll)
+	_side_yaw = lerpf(_side_yaw, side_target, 1.0 - exp(-(16.0 if absf(side_target) > 0.0 else 7.0) * dt))
+	if absf(_side_yaw) < 0.002:
+		_side_yaw = 0.0
+	pivot.basis = (Basis(Vector3.UP, _side_yaw) * trick_basis * _tilt).orthonormalized()
 	pivot.position = Vector3(0.0, COM_HEIGHT - body_drop, 0.0)   # (los apoyos desplazan el cuerpo cada fotograma)
 	var bar_swing := st == PlayerController.State.HANG and player.hang.has("pivot")
 	if _was_bar and not bar_swing:
 		# Recién soltado de la barra: el cuerpo vuelve a vertical en unas décimas (no de golpe)
 		_tilt = Basis(Vector3.RIGHT, _last_bar_angle)
-		pivot.basis = (trick_basis * _tilt).orthonormalized()
+		pivot.basis = (Basis(Vector3.UP, _side_yaw) * trick_basis * _tilt).orthonormalized()
 	_was_bar = bar_swing
 	if bar_swing:
 		_last_bar_angle = _bar_angle()
@@ -2199,12 +2211,9 @@ func _gather_pose(kind: String, rs: float, ph: float) -> Dictionary:
 				"shoulder_l": Vector3(0.45, 0, 0.45), "shoulder_r": Vector3(0.45, 0, -0.45),
 				"elbow_l": Vector3(1.95, 0, 0), "elbow_r": Vector3(1.95, 0, 0)}
 		"gainer":
-			# Mortal atrás a una pierna: la pierna libre agrupa primero, la de impulso llega después
-			return {"spine": Vector3(-0.5, 0, 0), "neck": Vector3(0.2, 0, 0),
-				"hip_r": Vector3(2.5, 0, 0.08), "knee_r": Vector3(-2.6, 0, 0),
-				"hip_l": Vector3(1.7, 0, -0.1), "knee_l": Vector3(-2.0, 0, 0),
-				"shoulder_l": Vector3(1.1, 0, -0.15), "shoulder_r": Vector3(1.1, 0, 0.15),
-				"elbow_l": Vector3(1.2, 0, 0), "elbow_r": Vector3(1.2, 0, 0)}
+			# Gainer: tras la patada de la pierna libre en el despegue, agrupado como un backflip
+			# normal (las dos rodillas juntas al pecho, no una pierna delante y otra detrás)
+			return _gather_pose("back", rs, ph)
 		"chutada":
 			# Mortal chutado: tras la patada (impulso) es un backflip normal, agrupado
 			return _gather_pose("back", rs, ph)

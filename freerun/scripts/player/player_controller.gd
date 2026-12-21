@@ -2273,7 +2273,8 @@ func _tick_flip_buttons(dt: float) -> void:
 				# entonces se abre para caer. También tras un tirabuzón (front + ½ giro + ATRÁS).
 				# Gira lo que haga falta hasta un tope físico: sin altura no se completa.
 				mad_stage = 2
-				tricks.request_flip(true)
+				if tricks.can_add_flip():
+					tricks.request_flip(true)
 				mad_twisted = false
 				if tricks.dir.get("twist", 0) != 0:
 					# Mortal pedido durante/tras el tirabuzón: el tirabuzón termina en su medio giro y el
