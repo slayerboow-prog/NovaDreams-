@@ -517,6 +517,12 @@ func _physics_process(dt: float) -> void:
 		elif air_kind in ["run", "stand"] and not buoy_air and not buoy_aimed and tricks.air_time < 0.4:
 			# Un mortal convierte la carrera en giro y altura: no sale lanzado hacia delante
 			var cap := maxf(flip_hs_cap(), flip_over_hs)   # (salvo para pasar un obstáculo)
+			if flip_hs_cap() <= FLIP_HS_NEAR + 0.01 and flip_over_hs <= 0.0:
+				# Cae a ≤1,85 m de donde despega también desde lo alto de un muro (el vuelo dura más:
+				# antes, desde 3 m, recorría más de 4 m). Lanzarse a sprint completo sí va lejos.
+				var tt := tricks.air_time + time_to_ground()
+				cap = minf(cap, FLIP_MAX_DIST / maxf(tt, 0.35))
+			flip_air_cap = cap
 			var gap_hs := _flip_gap_hs(cap)
 			var hvf := horizontal_velocity().limit_length(cap)
 			if gap_hs > 0.0:
@@ -1155,6 +1161,8 @@ const PRECISION_VY := 3.5               # salto de precisión: arco bajo (~0,6 m
 const JUMP_DIST := 3.0                  # precisión y longitud: "10 pasos" (pies de punta a talón)
 const PRECISION_FLAT := 2.3             # sin borde delante: distancia de un salto de precisión
 const FLIP_HS := 3.8                    # velocidad horizontal máxima de un mortal lanzado a sprint completo (busca distancia)
+const FLIP_MAX_DIST := 1.85            # mortal normal: distancia máxima de despegue a recepción (cualquier altura)
+var flip_air_cap := INF                  # velocidad horizontal máxima del mortal en curso (el joystick dirige, no alarga)
 const FLIP_HS_NEAR := 2.0               # mortal normal (parado o trotando): cae a ≤1,9 m de donde despega
 const WALL_FLIP_HS := 1.3               # mortal desde un muro: cae a ≤1,8 m de la pared
 
@@ -1211,6 +1219,13 @@ const VAULT_MIN_DUR := {"Speed Vault": 0.6, "Step Vault": 0.65, "Lazy Vault": 0.
 
 ## Velocidad horizontal para caer a `dist` y `dy` metros con velocidad vertical vy (la sube si no
 ## alcanza esa altura). Devuelve [vy, horizontal].
+## Desnivel (negativo = más abajo) del suelo a `dist` metros delante. 0 si no hay suelo o está más alto.
+func _drop_dy(dir: Vector3, dist: float) -> float:
+	var gy := _ground_y_at(global_position + dir * dist + Vector3.UP * 0.5)
+	if gy == -INF:
+		return 0.0
+	return clampf(gy - global_position.y, -6.0, 0.0)
+
 func _ballistic(dist: float, dy: float, vy: float, g_override := 0.0) -> Array:
 	var g := g_override if g_override > 0.0 else t.gravity
 	if vy * vy - 2.0 * g * dy < 1.0:
@@ -1245,6 +1260,8 @@ func _precision_jump() -> void:
 			dir = ObstacleSensor.flat(tp - global_position).normalized()   # corrige hacia la boya
 		dy = float(edge.dy)
 		jump_target = tp
+	if edge.is_empty():
+		dy = _drop_dy(dir, dist)              # sin borde: los 2,3 m se cuentan hasta el suelo de abajo
 	var b := _ballistic(dist, dy, PRECISION_VY)
 	var hs := minf(float(b[1]), PRECISION_MAX_HS)
 	velocity = dir * hs + Vector3.UP * float(b[0])
@@ -1362,6 +1379,11 @@ func _long_jump() -> void:
 				vy = vy2
 				hs = hs2
 				jump_target = tp
+	if jump_target == Vector3.INF:
+		# Sin borde: la misma distancia que en llano aunque caiga desde lo alto de un muro
+		var ddy := _drop_dy(dir, natural)
+		if ddy < -0.2:
+			hs = minf(hs, natural / ((vy + sqrt(vy * vy - 2.0 * t.gravity * ddy)) / t.gravity))
 	velocity = dir * hs + Vector3.UP * vy
 	jump_hs = hs
 	_enter_air("long")
@@ -1406,6 +1428,7 @@ func _link_for(target: String) -> Dictionary:
 
 func _enter_air(kind: String) -> void:
 	air_kind = kind
+	flip_air_cap = INF
 	if perfect_bonus_t > 0.0 and kind != "fall" and perfect_streak > 0:
 		perfect_ready = mini(perfect_streak, PERFECT_MAX)   # se aplica si sale un mortal
 	perfect_bonus_t = 0.0
@@ -1459,7 +1482,7 @@ func _state_air(dt: float) -> void:
 		# con precisión encima de otro muro
 		var max_s := maxf(hv.length(), t.run_speed)
 		if tricks.active and air_kind in ["run", "stand"] and not buoy_air:
-			max_s = maxf(hv.length(), FLIP_HS_NEAR)    # en un mortal el joystick dirige, no acelera
+			max_s = maxf(hv.length(), minf(FLIP_HS_NEAR, flip_air_cap))    # en un mortal el joystick dirige, no acelera
 		if tricks.active and air_kind == "wall":
 			max_s = minf(max_s, maxf(hv.length(), WALL_FLIP_HS))   # mortal de pared: cae cerca del muro
 		if air_kind in ["precision", "long"] or buoy_aimed:

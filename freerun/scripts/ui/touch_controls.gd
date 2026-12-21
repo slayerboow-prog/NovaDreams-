@@ -660,8 +660,13 @@ func _modal_open() -> bool:
 	var ui := get_parent()
 	if ui == null:
 		return false
-	var ms = ui.get("map_screen")
-	return ms is Control and (ms as Control).visible
+	# Mapa, pantalla de fin (NIVEL SUPERADO / PARTIDA TERMINADA) y resultados: sus botones
+	# (MENÚ PRINCIPAL, CONTINUAR...) tienen que recibir el toque; antes se lo quedaban los controles
+	for k in ["map_screen", "result_panel"]:
+		var ms = ui.get(k)
+		if ms is Control and (ms as Control).visible:
+			return true
+	return false
 
 ## Suelta todos los dedos. Si un dedo se queda «apoyado» porque su evento de soltar se perdió
 ## (menú o pantalla encima, controles ocultos, la app pasa a segundo plano), el joystick creía
