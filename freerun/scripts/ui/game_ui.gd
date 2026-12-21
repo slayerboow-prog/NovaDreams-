@@ -41,6 +41,7 @@ var pause_menu: Control
 var shop_panel: KitShop
 var achievements_panel: KitAchievements
 var result_panel: KitResult
+var perf_panel: PerfPanel
 var countdown: StartCountdown
 var online_panel: KitOnline
 var play_time := 0.0                 # tiempo de juego desde que empezó la partida (para PARTIDA TERMINADA)
@@ -474,6 +475,11 @@ func _build_main_menu() -> void:
 	result_panel.theme = theme_res
 	add_child(result_panel)
 	result_panel.setup(self)
+	perf_panel = PerfPanel.new()
+	perf_panel.theme = theme_res
+	add_child(perf_panel)
+	perf_panel.setup(self)
+	hud.add_child(perf_panel.tag)
 	online_panel = KitOnline.new()
 	online_panel.theme = theme_res
 	add_child(online_panel)

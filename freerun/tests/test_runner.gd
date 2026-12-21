@@ -126,6 +126,7 @@ func _run_all() -> void:
 	await t_roundoff_queue()
 	await t_park_result_touch()
 	await t_drop_distances()
+	await t_perf_meter()
 	await t_plain_flip_tucked()
 	await t_chain_piru()
 	await t_twist_shape()
@@ -1109,6 +1110,39 @@ func t_park_result_touch() -> void:
 	game.router.scripted = _drive
 	await frames(5)
 	touch.visible = tv
+
+## Medidor de rendimiento: las estadísticas son exactas con tiempos conocidos, la medición real
+## termina, el informe sale con sus cifras, se guarda y CERRAR vuelve al juego.
+func t_perf_meter() -> void:
+	var ms := PackedFloat32Array()
+	for i in 98:
+		ms.append(16.0)
+	ms.append(40.0)
+	ms.append(60.0)
+	var st := PerfMeter.summarize(ms)
+	var exact: bool = st.frames == 100 and absf(st.fps_avg - 1000.0 * 100 / (98 * 16.0 + 100.0)) < 0.01 \
+		and absf(st.fps_min - 1000.0 / 60.0) < 0.01 and absf(st.fps_low1 - 1000.0 / 60.0) < 0.01 \
+		and st.hitches == 2 and st.big_hitches == 1 and absf(st.pct_60 - 98.0) < 0.01 and st.ms_p50 == 16.0
+	var m := PerfMeter.new()
+	m.start({}, 1.0)
+	m.hold()
+	var paused_ok: bool = not m.tick(5000.0) and m.dts.is_empty()          # una pausa no es un fotograma
+	var pp: PerfPanel = game.ui.perf_panel
+	game.start_perf_measure(1.5)
+	var t0 := Time.get_ticks_msec()
+	while game.perf.active and Time.get_ticks_msec() - t0 < 20000:
+		await frames(1)
+	await frames(2)
+	var r := pp.report
+	var shown: bool = pp.visible and int(r.get("frames", 0)) > 10 and float(r.get("fps_avg", 0)) > 0.0 \
+		and r.has("draw_calls_avg") and r.has("primitives_max") and pp.text.contains("FPS medios")   # (sin GPU en las pruebas: 0 llamadas)
+	var saved: bool = not PerfPanel.history().is_empty() and int(PerfPanel.history()[0].get("frames", 0)) == int(r.get("frames", -1))
+	print("  PERF ", pp.text.replace("\n", " | "))
+	pp.close()
+	await frames(2)
+	check("Medidor de rendimiento: cálculo exacto (%s), pausa ignorada (%s), informe (%s), guardado (%s), vuelve al juego (%s)" % [exact, paused_ok, shown, saved, not game.get_tree().paused],
+		exact and paused_ok and shown and saved and not pp.visible and not game.get_tree().paused, "")
+	game.router.scripted = _drive
 
 ## Desde lo alto de un muro (2 y 3 m) los mortales caen a ≤1,9 m de donde despegan (el vuelo
 ## dura más, pero no se desplazan más) y los saltos sin borde delante no salen lanzados.

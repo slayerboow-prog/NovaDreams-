@@ -806,7 +806,46 @@ func _tick_diag(dt: float) -> void:
 		"scale": snappedf(get_viewport().scaling_3d_scale, 0.01)}
 	JavaScriptBridge.eval("try{localStorage.setItem('freerun_hb'," + JSON.stringify(JSON.stringify(hb)) + ")}catch(e){}", true)
 
+## Medidor de rendimiento (Ajustes → «Medir rendimiento»): 60 s de juego normal en el
+## dispositivo real y al final el informe (PerfPanel).
+var perf := PerfMeter.new()
+
+func start_perf_measure(secs := PerfMeter.DURATION) -> void:
+	var ws := DisplayServer.window_get_size()
+	var dev := OS.get_name()
+	if OS.has_feature("web"):
+		var ua = JavaScriptBridge.eval("navigator.userAgent", true)
+		dev = String(ua) if ua != null else "Web"
+	perf.start({"version": GameUI.VERSION, "date": Time.get_datetime_string_from_system(false, true),
+		"device": dev, "mobile": Settings.is_mobile(), "screen": "%d×%d" % [ws.x, ws.y],
+		"quality": ["Baja", "Media", "Alta"][clampi(Settings.graphics_preset, 0, 2)],
+		"mode": mode.id if mode else "", "fps_target": Settings.fps_target}, secs)
+
+func _tick_perf() -> void:
+	if not perf.active:
+		return
+	if in_menu or get_tree().paused:
+		perf.hold()
+		ui.perf_panel.set_measuring(false)
+		return
+	var z := ""
+	if player:
+		z = String(DistrictBuilder.district_at(player.global_position).get("name", ""))
+	var done := perf.tick(-1.0, {"draw_calls": int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)),
+		"primitives": int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)),
+		"objects": int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
+		"scale": get_viewport().scaling_3d_scale, "fps_target": Settings.fps_target, "zone": z})
+	ui.perf_panel.set_measuring(perf.active, perf.duration - perf.elapsed)
+	if done:
+		var r := perf.report()
+		r["mem_mb"] = int(OS.get_static_memory_usage() / 1048576)
+		r["vmem_mb"] = int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0)
+		set_paused(true)
+		ui.show_pause(false)
+		ui.perf_panel.show_report(r)
+
 func _process(dt: float) -> void:
+	_tick_perf()
 	_tick_diag(dt)
 	_tick_slowmo(dt)
 	if not in_menu:

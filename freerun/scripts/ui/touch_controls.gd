@@ -662,7 +662,7 @@ func _modal_open() -> bool:
 		return false
 	# Mapa, pantalla de fin (NIVEL SUPERADO / PARTIDA TERMINADA) y resultados: sus botones
 	# (MENÚ PRINCIPAL, CONTINUAR...) tienen que recibir el toque; antes se lo quedaban los controles
-	for k in ["map_screen", "result_panel"]:
+	for k in ["map_screen", "result_panel", "perf_panel"]:
 		var ms = ui.get(k)
 		if ms is Control and (ms as Control).visible:
 			return true
