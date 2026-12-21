@@ -466,6 +466,7 @@ const BACK_TWIST_TILT := deg_to_rad(50.0)   # mortal ATRÁS con tirabuzón (suel
 const TWIST_MODE_AT := 0.72
 const GIRO_FRAC := 1.15                # velocidad de tirabuzón en la zona GIRO (fracción de la máxima)
 const TWIST_MODE_BOOST := 1.15         # zona TIRABUZÓN: algo por encima de la máxima (controlable)
+const FLIP_TWIST_BOOST := 1.45       # tirabuzón con GIRO dentro de un mortal (piru, cork, front full...)
 const KICK_SPIN_BOOST := 1.5        # piruetas sin mortal (rondada + GIRO, patada 360...): caben 3 en el rebote
 const TWIST_MODE_FLIP := 0.5           # zona TIRABUZÓN: el mortal gira a la mitad
 func twist_input(x: float, dt: float, t: MoveTuning, held := false) -> void:
@@ -512,6 +513,11 @@ func twist_input(x: float, dt: float, t: MoveTuning, held := false) -> void:
 		var maxs: float = Settings.twist_max_speed * Settings.twist_sensitivity * minf(twist_boost, 1.1)
 		if style == "kick" and int(dir.get("pitch", 0)) == 0 and int(dir.get("roll", 0)) == 0:
 			maxs *= KICK_SPIN_BOOST      # piruetas en vertical: cuerpo recto y brazos pegados, giran más rápido
+		elif int(dir.get("pitch", 0)) != 0 or int(dir.get("roll", 0)) != 0:
+			# Tirabuzón dentro de un mortal (piru, cork...): cuerpo estirado y brazos cerrados, gira
+			# como un atleta de verdad (~3,7 vueltas/s). A 2,5 vueltas/s tras un flic-flac solo cabían
+			# 2 y se paraba de pie antes de caer
+			maxs *= FLIP_TWIST_BOOST
 		target = signf(x) * maxs * lerpf(0.18, 1.0, pow(u, 1.35))
 		if layout_twist:
 			if twist_mode:
