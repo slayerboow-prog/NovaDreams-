@@ -123,6 +123,7 @@ func _run_all() -> void:
 	await t_wheel_twist()
 	await t_twist_halves()
 	await t_touch_ghost_finger()
+	await t_roundoff_queue()
 	await t_plain_flip_tucked()
 	await t_chain_piru()
 	await t_twist_shape()
@@ -1035,6 +1036,44 @@ func t_touch_ghost_finger() -> void:
 		String(touch._fingers.get(5, {}).get("role", "")) == "move" and not touch._fingers.has(3), str(touch._fingers))
 	touch.release_fingers()
 	touch.visible = was_visible
+
+## Rondada + chutada / piru / piruetas: lo pulsado durante la rondada sale en el rebote (antes
+## caducaba), y las piruetas en vertical arrancan ya en el despegue y caben 3 vueltas.
+func t_roundoff_queue() -> void:
+	var old := Settings.trick_controls
+	Settings.trick_controls = 5
+	for mode in ["chutada", "piru", "spins"]:
+		await place(Vector3(-35, 0.1, 40), Vector3.FORWARD)
+		player._start_skill("roundoff", 1)
+		moves.clear()
+		var st := {"pressed": false, "air": 0, "tw": 0.0, "tw0": -1}
+		await run(func(i, f):
+			if not st.pressed and player.state == PlayerController.State.SKILL and player.skill.s > 0.3:
+				st.pressed = true
+				match mode:
+					"chutada": i.pattern = {"id": "chutada", "ok": true, "kind": "pattern", "side": 1}
+					"piru":
+						i.jump_pressed = true; i.jump_held = true; i.flick = Vector2(0, -1); i.kick = true
+					"spins": i.kick = true
+			if mode == "spins" and st.pressed:
+				i.twist = 1.0; i.stick_twist = true
+			if player.state == PlayerController.State.AIR:
+				st.air += 1
+				var tw := absf(float(player.tricks.total.twist)) / TAU
+				if st.tw0 < 0 and tw > 0.05:
+					st.tw0 = st.air
+				st.tw = maxf(st.tw, tw), 300,
+			func(): return st.air > 5 and player.state != PlayerController.State.AIR)
+		match mode:
+			"chutada":
+				check("Rondada › CHUTADA pulsada durante la rondada sale en el rebote (%s)" % str(moves), moves.has("Chutada"), str(moves))
+			"piru":
+				check("Rondada › PIRU pulsada durante la rondada: mortal con tirabuzón completo (%s, %.2f)" % [str(moves), st.tw],
+					moves.has("Piru") and st.tw >= 0.95, str(moves))
+			"spins":
+				check("Rondada › GIRO mantenido: piruetas desde el despegue (f%d) y caben 3 (%.2f)" % [st.tw0, st.tw],
+					st.tw0 >= 0 and st.tw0 <= 3 and st.tw >= 2.95, str(moves))
+	Settings.trick_controls = old
 
 func t_twist_halves() -> void:
 	var old_mode := Settings.trick_controls

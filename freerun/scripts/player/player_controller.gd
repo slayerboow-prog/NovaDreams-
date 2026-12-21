@@ -2449,6 +2449,11 @@ func _apply_pattern(p: Dictionary) -> void:
 			if air:
 				_make_chutada()
 				cork_buffer = 0.0
+			elif state == State.SKILL and not skill.is_empty() and not skill.get("linked", false):
+				# Pulsada durante la rondada / flic-flac: sale en el rebote (antes caducaba)
+				skill.jump_q = true
+				skill.jump_flick = Vector2.ZERO
+				skill.cork_q = true
 			else:
 				jump_buffer = t.jump_buffer_time
 		"cork", "cork720":
@@ -2458,7 +2463,11 @@ func _apply_pattern(p: Dictionary) -> void:
 			intent.cork_request = true
 			cork_more = 2 * maxi(int(p.get("loops", 1)) - 1, 0)
 			cork_more_t = 2.5
-			if not air:
+			if state == State.SKILL and not skill.is_empty() and not skill.get("linked", false):
+				skill.jump_q = true
+				skill.jump_flick = Vector2.ZERO
+				skill.cork_q = true
+			elif not air:
 				jump_buffer = t.jump_buffer_time
 		"vault", "kong":
 			vault_buffer = 0.3
@@ -4483,6 +4492,16 @@ func _state_skill(dt: float) -> void:
 		skill.jump_q = true
 		skill.jump_flick = intent.flick
 		skill.jump_double = intent.double_flip
+	if not skill.linked and (intent.kick or intent.cork_request):
+		# GIRO (piru) o CORK pulsados durante la rondada / flic-flac: salen en el rebote, con el
+		# tirabuzón desde el despegue (antes caducaban y salía un backflip sin giro)
+		if intent.kick:
+			skill.kick_q = true
+		if intent.cork_request:
+			skill.cork_q = true
+		if not skill.get("jump_q", false):
+			skill.jump_q = true
+			skill.jump_flick = intent.flick       # GIRO solo = piruetas en vertical en el rebote
 	if skill.linked:
 		if skill.get("jump_q", false):
 			skill.jump_q = false
@@ -4492,6 +4511,12 @@ func _state_skill(dt: float) -> void:
 				flick_timer = 0.25
 			if skill.get("jump_double", false):
 				double_buffer = 0.25
+			if skill.get("kick_q", false):
+				kick_timer = 0.25
+			if skill.get("cork_q", false):
+				cork_buffer = 0.25
+			skill.kick_q = false
+			skill.cork_q = false
 		# Enlace en la recepción: SALTO (mortal con rebote) o un gesto (siguiente habilidad)
 		if jump_buffer > 0.0:
 			jump_buffer = 0.0
