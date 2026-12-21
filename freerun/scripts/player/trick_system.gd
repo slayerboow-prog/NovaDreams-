@@ -466,10 +466,12 @@ const BACK_TWIST_TILT := deg_to_rad(50.0)   # mortal ATRÁS con tirabuzón (suel
 const TWIST_MODE_AT := 0.72
 const GIRO_FRAC := 1.15                # velocidad de tirabuzón en la zona GIRO (fracción de la máxima)
 const TWIST_MODE_BOOST := 1.15         # zona TIRABUZÓN: algo por encima de la máxima (controlable)
-const FLIP_TWIST_BOOST := 1.45       # tirabuzón con GIRO dentro de un mortal (piru, cork, front full...)
+const FLIP_TWIST_BOOST := 2.0       # tirabuzón con GIRO dentro de un mortal (piru, cork, front full...)
 const KICK_SPIN_BOOST := 1.5        # piruetas sin mortal (rondada + GIRO, patada 360...): caben 3 en el rebote
 const TWIST_MODE_FLIP := 0.5           # zona TIRABUZÓN: el mortal gira a la mitad
+var flip_tw_boost := 1.0
 func twist_input(x: float, dt: float, t: MoveTuning, held := false) -> void:
+	flip_tw_boost = 1.0
 	if _twist_locked():
 		x = 0.0
 	# El tirabuzón va dentro del mortal: al acabar el mortal (o a punto de tocar el suelo) se da
@@ -517,7 +519,10 @@ func twist_input(x: float, dt: float, t: MoveTuning, held := false) -> void:
 			# Tirabuzón dentro de un mortal (piru, cork...): cuerpo estirado y brazos cerrados, gira
 			# como un atleta de verdad (~3,7 vueltas/s). A 2,5 vueltas/s tras un flic-flac solo cabían
 			# 2 y se paraba de pie antes de caer
-			maxs *= FLIP_TWIST_BOOST
+			# Solo pasada la vuelta y media (busca 2, 3...): piru, back half, front full y 540
+			# se controlan igual que siempre
+			flip_tw_boost = lerpf(1.0, FLIP_TWIST_BOOST, clampf((absf(float(total.twist)) - TAU * 1.45) / (TAU * 0.15), 0.0, 1.0))
+			maxs *= flip_tw_boost
 		target = signf(x) * maxs * lerpf(0.18, 1.0, pow(u, 1.35))
 		if layout_twist:
 			if twist_mode:
@@ -530,7 +535,7 @@ func twist_input(x: float, dt: float, t: MoveTuning, held := false) -> void:
 	if u > 0.0 and signf(target) != signf(rate.twist) and absf(rate.twist) > 0.05:
 		acc = Settings.twist_accel * 1.6               # inversión: cambia de sentido enseguida
 	elif u > 0.0 and absf(target) >= absf(rate.twist):
-		acc = Settings.twist_accel
+		acc = Settings.twist_accel * flip_tw_boost * flip_tw_boost   # cierra los brazos: acelera de golpe
 	elif u > 0.0:
 		acc = Settings.twist_accel * 0.8                # acercando al centro: reduce progresivamente
 	elif held:
