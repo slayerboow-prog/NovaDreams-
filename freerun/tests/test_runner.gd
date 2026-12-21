@@ -7,6 +7,7 @@ extends Node
 var game: Node
 var player: PlayerController
 var moves: Array[String] = []
+var moves_seen := {}               # nombre de movimiento → veces (auditoría del catálogo)
 var landings: Array = []
 var bails: Array = []
 var waters: Array = []
@@ -29,6 +30,7 @@ func _ready() -> void:
 	Settings.twist_slowmo = false
 	Settings.takeoff_cam = false
 	player.move_performed.connect(func(n, _q, _i): moves.append(n))
+	player.move_performed.connect(func(n, _q, _i): moves_seen[n] = int(moves_seen.get(n, 0)) + 1)
 	player.landed.connect(func(r): landings.append(r))
 	player.bailed.connect(func(r): bails.append(r))
 	player.entered_water.connect(func(r): waters.append(r))
@@ -39,6 +41,7 @@ func _ready() -> void:
 		print(("  OK   " if r[1] else "  FAIL ") + r[0] + ("" if r[1] else "   -> " + r[2]))
 		if not r[1]:
 			failed += 1
+	print("MOVES_SEEN " + JSON.stringify(moves_seen))
 	print("%d/%d pruebas superadas" % [results.size() - failed, results.size()])
 	get_tree().quit(1 if failed > 0 else 0)
 

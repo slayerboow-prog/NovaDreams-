@@ -49,6 +49,7 @@ func _ready() -> void:
 	print("StaticBatch: %d mallas juntas en %d ms" % [_nm, Time.get_ticks_msec() - _t0])
 	for rn in ["Level", "OpenWorld", "Districts", "CityFill"]:
 		StaticBatch.flat_no_shadow(find_child(rn, true, false))
+	_cap_label_ranges.call_deferred()
 
 	router = InputRouter.new()
 	router.name = "Input"
@@ -219,6 +220,24 @@ func _build_environment() -> void:
 	sun.directional_shadow_max_distance = 45.0
 	sun.shadow_blur = 1.0
 	add_child(sun)
+
+## Rótulos 3D del mundo sin distancia de dibujado: se dibujaban hasta el límite de la cámara
+## (400 m), donde no se leen. Cada uno llega ahora hasta donde su texto aún se distingue
+## (≈ 110 veces la altura de la letra, entre 90 y 320 m). Las fusiones y el resto no cambian.
+func _cap_label_ranges() -> void:
+	for rn in ["Level", "OpenWorld", "Districts", "CityFill", "Collectibles", "Courses"]:
+		var r := find_child(rn, true, false)
+		if r == null:
+			continue
+		var stack: Array = [r]
+		while not stack.is_empty():
+			var n: Node = stack.pop_back()
+			stack.append_array(n.get_children())
+			if n is Label3D and (n as Label3D).visibility_range_end <= 0.0:
+				var lb := n as Label3D
+				var h := lb.pixel_size * float(lb.font_size) * maxf(lb.scale.y, 0.01)
+				lb.visibility_range_end = clampf(h * 110.0, 90.0, 320.0)
+				lb.visibility_range_end_margin = 10.0
 
 ## Presets gráficos: escala de render, sombras y antialiasing.
 func apply_graphics() -> void:

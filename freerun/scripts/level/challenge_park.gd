@@ -104,11 +104,26 @@ static func start(g: Node, id: String) -> ChallengePark:
 	p.def = d
 	g.add_child(p)
 	p._build()
+	# Móvil: las piezas sueltas de cada plataforma, aspa o mecanismo se juntan por material
+	# (misma geometría y materiales; las partes que se mueven siguen moviéndose)
+	MeshMerge.merge_tree(p, p.moving_nodes())
 	current = p
 	ZoneAtmosphere.override = ParkVenue.theme_of(id).atmo
 	CameraRig.far_dist = 1700.0
 	p.restart()
 	return p
+
+## Nodos que se mueven, giran o se ocultan durante la prueba (no se fusionan con su padre).
+func moving_nodes() -> Array:
+	var out: Array = []
+	for e in plats:
+		out.append(e.body)
+		out.append(e.vis)
+	for sp in spinners:
+		out.append(sp[0])
+	for h in hazards:
+		out.append(h.node)
+	return out
 
 static func clear(g: Node) -> void:
 	if current != null and is_instance_valid(current):

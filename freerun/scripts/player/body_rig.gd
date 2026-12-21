@@ -3491,10 +3491,19 @@ func _vault_pose(p: Dictionary) -> Basis:
 			arc = maxf(clampf(sin(s * PI) * 1.4, 0.0, 1.0), cw3)
 			var tk3 := 1.0 - _smooth((s - 0.12) / 0.25)                  # recogidas al despegar
 			var out3 := _smooth((s - 0.62) / 0.3) * (1.0 - cw3)          # bajan al pasar el borde
-			p.hip_l.x = lerpf(1.45 * arc, 0.55, out3)
+			# Piernas como en la foto de referencia: las dos recogidas y apiladas de lado, muslos
+			# horizontales y rodillas a ~100°, girando hacia el lado contrario a la mano de apoyo;
+			# la de dentro (derecha) va algo más recogida por debajo de la otra
+			var lg := maxf(arc, out3)
+			p.hip_l.x = lerpf(1.5 * arc, 0.55, out3)
+			p.knee_l.x = lerpf(-1.0 - 0.6 * cw3 - 0.3 * tk3, -0.45, out3) * lg
 			p.hip_r.x = lerpf(1.3 * arc, 0.15, out3)
-			p.knee_l.x = lerpf(-0.3 - 0.9 * tk3, -0.45, out3) * maxf(arc, out3)
-			p.knee_r.x = lerpf(-0.55 - 0.7 * tk3, -0.25, out3) * maxf(arc, out3)
+			p.knee_r.x = lerpf(-1.2 - 0.65 * cw3 - 0.2 * tk3, -0.25, out3) * lg
+			p.hip_l.z = 0.38 * cw3 * (1.0 - out3)
+			p.hip_r.z = 0.38 * cw3 * (1.0 - out3)
+			# Giro del muslo hacia dentro: las espinillas quedan horizontales, hacia el lado
+			p.hip_l.y = -1.0 * cw3 * (1.0 - out3)
+			p.hip_r.y = -1.0 * cw3 * (1.0 - out3)
 			p.shoulder_l.z = -0.2 * arc; p.shoulder_l.x = 0.4 * arc
 			# Brazo libre: delante y fuera al despegar → fuera y algo atrás en el cruce → delante al salir
 			p.shoulder_r.x = lerpf(lerpf(0.9, -0.2, _smooth((s - 0.15) / 0.35)), 0.7, out3)
