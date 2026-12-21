@@ -723,7 +723,7 @@ func _finish() -> void:
 		rpg.add_xp(60 * int(def.diff) + 40 * st, "desafío")
 	result = {"id": id, "time": time, "falls": falls, "stars": st, "record": rec, "coins": coins}
 	game.ui.result_panel.show_result("level", {"name": String(def.title).replace("\n", " "), "points": 0, "coins": coins,
-		"stars": st, "record": rec, "time_txt": fmt(time)})
+		"stars": st, "record": rec, "time_txt": fmt(time), "retry": restart})
 
 static func stars_of(id: String) -> int:
 	return int(SaveData.get_record("park_stars_" + id, 0))

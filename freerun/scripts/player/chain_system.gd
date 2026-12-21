@@ -19,8 +19,8 @@ extends RefCounted
 ##   barrido la pierna lanzada da la rotación horizontal de un butterfly / la entrada de un gainer
 ##   carrera conserva la velocidad de salida
 const CHAINS := {
-	"roundoff": {"flip_back": "rebote", "bhs": "rebote", "flip_side": "rebote"},
-	"bhs": {"flip_back": "rebote", "bhs": "rebote"},
+	"roundoff": {"flip_back": "rebote", "bhs": "rebote", "flip_side": "rebote", "kick": "giro"},
+	"bhs": {"flip_back": "rebote", "bhs": "rebote", "kick": "giro"},
 	"pushoff": {"flip_back": "rebote", "bhs": "rebote"},
 	"macaco": {"bhs": "rebote", "flip_back": "rebote", "macaco": "carrera"},
 	"cartwheel": {"flip_back": "rebote", "roundoff": "carrera"},

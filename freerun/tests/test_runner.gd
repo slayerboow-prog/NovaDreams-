@@ -123,6 +123,9 @@ func _run_all() -> void:
 	await t_wheel_twist()
 	await t_twist_halves()
 	await t_touch_ghost_finger()
+	await t_roundoff_queue()
+	await t_park_result_touch()
+	await t_drop_distances()
 	await t_plain_flip_tucked()
 	await t_chain_piru()
 	await t_twist_shape()
@@ -1035,6 +1038,114 @@ func t_touch_ghost_finger() -> void:
 		String(touch._fingers.get(5, {}).get("role", "")) == "move" and not touch._fingers.has(3), str(touch._fingers))
 	touch.release_fingers()
 	touch.visible = was_visible
+
+## Rondada + chutada / piru / piruetas: lo pulsado durante la rondada sale en el rebote (antes
+## caducaba), y las piruetas en vertical arrancan ya en el despegue y caben 3 vueltas.
+func t_roundoff_queue() -> void:
+	var old := Settings.trick_controls
+	Settings.trick_controls = 5
+	for mode in ["chutada", "piru", "spins"]:
+		await place(Vector3(-35, 0.1, 40), Vector3.FORWARD)
+		player._start_skill("roundoff", 1)
+		moves.clear()
+		var st := {"pressed": false, "air": 0, "tw": 0.0, "tw0": -1}
+		await run(func(i, f):
+			if not st.pressed and player.state == PlayerController.State.SKILL and player.skill.s > 0.3:
+				st.pressed = true
+				match mode:
+					"chutada": i.pattern = {"id": "chutada", "ok": true, "kind": "pattern", "side": 1}
+					"piru":
+						i.jump_pressed = true; i.jump_held = true; i.flick = Vector2(0, -1); i.kick = true
+					"spins": i.kick = true
+			if mode == "spins" and st.pressed:
+				i.twist = 1.0; i.stick_twist = true
+			if player.state == PlayerController.State.AIR:
+				st.air += 1
+				var tw := absf(float(player.tricks.total.twist)) / TAU
+				if st.tw0 < 0 and tw > 0.05:
+					st.tw0 = st.air
+				st.tw = maxf(st.tw, tw), 300,
+			func(): return st.air > 5 and player.state != PlayerController.State.AIR)
+		match mode:
+			"chutada":
+				check("Rondada › CHUTADA pulsada durante la rondada sale en el rebote (%s)" % str(moves), moves.has("Chutada"), str(moves))
+			"piru":
+				check("Rondada › PIRU pulsada durante la rondada: mortal con tirabuzón completo (%s, %.2f)" % [str(moves), st.tw],
+					moves.has("Piru") and st.tw >= 0.95, str(moves))
+			"spins":
+				check("Rondada › GIRO mantenido: piruetas desde el despegue (f%d) y caben 3 (%.2f)" % [st.tw0, st.tw],
+					st.tw0 >= 0 and st.tw0 <= 3 and st.tw >= 2.95, str(moves))
+	Settings.trick_controls = old
+
+## Fin de un desafío en el móvil: los botones del panel (REPETIR / MENÚ PRINCIPAL) reciben el
+## toque (antes se lo quedaban los controles táctiles y no se podía volver al menú).
+func t_park_result_touch() -> void:
+	var touch: TouchControls = game.ui.touch
+	var tv := touch.visible
+	var pk := ChallengePark.start(game, "deriva")
+	await frames(5)
+	touch.visible = true
+	pk._finish()
+	await frames(3)
+	var rp: KitResult = game.ui.result_panel
+	var rep_ok := rp.visible and rp.b1.text == "REPETIR"
+	# REPETIR: vuelve a la salida con el tiempo a cero
+	pk.time = 12.0
+	var tap := func(pos: Vector2):
+		for pr in [true, false]:
+			var ev := InputEventScreenTouch.new()
+			ev.index = 0; ev.position = pos; ev.pressed = pr
+			get_viewport().push_input(ev, true)
+			await frames(2)
+	await tap.call(rp.b1.get_global_rect().get_center())
+	var restarted := not rp.visible and pk.time < 1.0 and not pk.done
+	pk._finish()
+	await frames(3)
+	await tap.call(rp.b2.get_global_rect().get_center())
+	await frames(5)
+	check("Desafío terminado: REPETIR (%s) y MENÚ PRINCIPAL responden al toque (menú %s)" % [restarted, game.in_menu],
+		rep_ok and restarted and game.in_menu, "")
+	game.start_mode("freerun")
+	game.router.scripted = _drive
+	await frames(5)
+	touch.visible = tv
+
+## Desde lo alto de un muro (2 y 3 m) los mortales caen a ≤1,9 m de donde despegan (el vuelo
+## dura más, pero no se desplazan más) y los saltos sin borde delante no salen lanzados.
+func t_drop_distances() -> void:
+	var b := StaticBody3D.new()
+	var c := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	c.shape = bs; b.add_child(c); game.add_child(b)
+	var res := []
+	var ok := true
+	for h in [2.0, 3.0]:
+		bs.size = Vector3(4, h, 4)
+		b.global_position = Vector3(-35, h * 0.5, 40)
+		await frames(2)
+		for tr in [["back", Vector2(0, -1), 1.95], ["front", Vector2(0, 1), 1.95], ["salto", Vector2.ZERO, 3.9]]:
+			moves.clear()
+			var landed := {"p": Vector3.INF, "t0": Vector3.INF}
+			await place(Vector3(-35, h + 0.1, 41.2), Vector3.FORWARD)
+			await run(func(i, f):
+				i.move = Vector2(0, 0.6 if tr[0] != "salto" else 1.0)
+				if landed.t0 == Vector3.INF and player.global_position.z <= 38.3:
+					i.jump_pressed = true; i.jump_held = true
+					if tr[1] != Vector2.ZERO: i.flick = tr[1]
+				if landed.t0 == Vector3.INF and player.state == PlayerController.State.AIR:
+					landed.t0 = player.global_position
+				if landed.t0 != Vector3.INF and landed.p == Vector3.INF and player.global_position.y < 0.3 \
+						and player.state != PlayerController.State.AIR:
+					landed.p = player.global_position, 300,
+				func(): return landed.p != Vector3.INF)
+			var d := -1.0
+			if landed.p != Vector3.INF:
+				d = Vector2(landed.p.x - landed.t0.x, landed.p.z - landed.t0.z).length()
+			res.append("%.0fm %s %.2f" % [h, tr[0], d])
+			if d < 0.0 or d > float(tr[2]):
+				ok = false
+	b.queue_free()
+	check("Desde un muro de 2-3 m: mortales a ≤1,95 m y salto sin borde a ≤3,9 m (%s)" % ", ".join(res), ok, "")
 
 func t_twist_halves() -> void:
 	var old_mode := Settings.trick_controls

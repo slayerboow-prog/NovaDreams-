@@ -459,6 +459,7 @@ const BACK_TWIST_TILT := deg_to_rad(50.0)   # mortal ATRÁS con tirabuzón (suel
 const TWIST_MODE_AT := 0.72
 const GIRO_FRAC := 1.15                # velocidad de tirabuzón en la zona GIRO (fracción de la máxima)
 const TWIST_MODE_BOOST := 1.15         # zona TIRABUZÓN: algo por encima de la máxima (controlable)
+const KICK_SPIN_BOOST := 1.5        # piruetas sin mortal (rondada + GIRO, patada 360...): caben 3 en el rebote
 const TWIST_MODE_FLIP := 0.5           # zona TIRABUZÓN: el mortal gira a la mitad
 func twist_input(x: float, dt: float, t: MoveTuning, held := false) -> void:
 	if _twist_locked():
@@ -502,6 +503,8 @@ func twist_input(x: float, dt: float, t: MoveTuning, held := false) -> void:
 		# El giro manual no acumula el bonus de los enlaces (antes cada truco enlazado lo aceleraba
 		# más y costaba decidir cuándo parar): siempre la misma velocidad para la misma inclinación
 		var maxs: float = Settings.twist_max_speed * Settings.twist_sensitivity * minf(twist_boost, 1.1)
+		if style == "kick" and int(dir.get("pitch", 0)) == 0 and int(dir.get("roll", 0)) == 0:
+			maxs *= KICK_SPIN_BOOST      # piruetas en vertical: cuerpo recto y brazos pegados, giran más rápido
 		target = signf(x) * maxs * lerpf(0.18, 1.0, pow(u, 1.35))
 		if layout_twist:
 			if twist_mode:

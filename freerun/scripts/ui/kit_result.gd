@@ -42,6 +42,8 @@ func show_result(k: String, d: Dictionary) -> void:
 	t = 0.0
 	visible = true
 	b1.text = "CONTINUAR" if k == "level" else "REINTENTAR"
+	if d.get("retry") is Callable:
+		b1.text = "REPETIR"                  # desafíos: vuelve a empezar la prueba
 	b2.visible = true
 	_layout()
 	var p := get_parent()
@@ -50,6 +52,9 @@ func show_result(k: String, d: Dictionary) -> void:
 
 func _b1() -> void:
 	visible = false                      # tras el game over el atleta ya reaparece solo
+	var r = data.get("retry")
+	if r is Callable and (r as Callable).is_valid():
+		(r as Callable).call()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED:
