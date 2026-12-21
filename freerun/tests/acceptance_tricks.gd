@@ -535,7 +535,8 @@ func trick(name: String, swipes: Array, running: bool, hold: String) -> void:
 			# Tirabuzón: cuerpo largo para girar, con cadera y rodillas algo flexionadas (nunca rígido)
 			shape_ok = max_tuck > 0.3; shape_txt = "piernas algo flexionadas, nunca rígido %.2f" % max_tuck
 		"Gainer":
-			shape_ok = max_lead > 2.2 and max_tuck > 1.5; shape_txt = "agrupado a una pierna %.2f/%.2f" % [max_lead, max_tuck]
+			# Patada de la pierna libre al despegar y luego agrupado como un backflip (rodillas juntas)
+			shape_ok = max_tuck > 1.5 and max_lead > 1.5; shape_txt = "patada y agrupado de backflip %.2f/%.2f" % [max_lead, max_tuck]
 		"Webster":
 			shape_ok = max_lead > 1.85 and max_scissor > 0.6; shape_txt = "agrupado en tijera %.2f/%.2f" % [max_lead, max_scissor]
 		"Cork", "Cork 720", "Double Cork":

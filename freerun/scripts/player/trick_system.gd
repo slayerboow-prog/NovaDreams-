@@ -748,7 +748,7 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 		open_mult *= 0.8                     # tirar en contra: cuerpo extendido, gira más despacio
 	spotting = false
 	var tw_t := _twist_time_left()
-	if post_twist_flip and twist_end_at > 0.0 and dir.twist != 0 and not settled.twist:
+	if post_twist_flip and twist_end_at > 0.0 and dir.twist != 0 and not settled.twist and not twist_manual and goal.twist > 0:
 		# El tirabuzón tiene que acabar antes de empezar la vuelta siguiente: acelera lo justo
 		var pr := _flip_prog()
 		var prate := absf(rate.pitch) if dir.pitch != 0 else absf(rate.roll)
@@ -999,8 +999,6 @@ static func trick_name(pn: int, rn: int, sn: int, th: int, back: bool, moving: b
 			if st in ["cork", "chutada"] and th == 1:
 				return "Cheat Gainer"                # chutada + medio giro
 			if cork:
-				if pn >= 2 and th <= 3:
-					return "Cork In" if pn == 2 else mult(pn) + " Cork In"   # tirabuzón en el 1.º, el resto agrupado
 				if pn >= 2: return mult(pn) + " Cork"
 				if th >= 6: return "Cork 1080"
 				if th >= 4: return "Cork 720"

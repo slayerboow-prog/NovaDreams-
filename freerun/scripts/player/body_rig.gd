@@ -20,7 +20,6 @@ const WRIST_MAX := 1.4             # flexión máxima de la muñeca (~80°)
 var pose := {}            # rotación actual por articulación
 var phase := 0.0
 var body_drop := 0.0
-var _side_yaw := 0.0       # sideflip en carrera: el cuerpo se pone de lado (el costado hacia donde va)
 var _tilt := Basis()
 var _yaw := 0.0
 var _serial := -1
@@ -751,24 +750,13 @@ func _process(dt: float) -> void:
 	body_drop = drop if st == PlayerController.State.SKILL else lerpf(body_drop, drop, 1.0 - exp(-18.0 * dt))
 	_tilt = tilt if direct else _tilt.slerp(tilt, 1.0 - exp(-22.0 * dt))
 	var trick_basis := player.tricks.basis if st in [PlayerController.State.AIR, PlayerController.State.SWIM] else Basis()
-	# Sideflip en carrera (como en la foto de referencia): al despegar el atleta se gira 90° y el
-	# mortal lateral va sobre su propio eje, con la cabeza hacia donde avanza; al caer vuelve a
-	# mirar al frente para seguir corriendo. Sin esto parecía una hélice tumbada.
-	var tr0 := player.tricks
-	var side_target := 0.0
-	if st == PlayerController.State.AIR and tr0.active and tr0.style == "side" and tr0.dir.roll != 0 \
-			and tr0.travel_speed > 2.0:
-		side_target = 0.5 * PI * float(tr0.dir.roll)
-	_side_yaw = lerpf(_side_yaw, side_target, 1.0 - exp(-(16.0 if absf(side_target) > 0.0 else 7.0) * dt))
-	if absf(_side_yaw) < 0.002:
-		_side_yaw = 0.0
-	pivot.basis = (Basis(Vector3.UP, _side_yaw) * trick_basis * _tilt).orthonormalized()
+	pivot.basis = (trick_basis * _tilt).orthonormalized()
 	pivot.position = Vector3(0.0, COM_HEIGHT - body_drop, 0.0)   # (los apoyos desplazan el cuerpo cada fotograma)
 	var bar_swing := st == PlayerController.State.HANG and player.hang.has("pivot")
 	if _was_bar and not bar_swing:
 		# Recién soltado de la barra: el cuerpo vuelve a vertical en unas décimas (no de golpe)
 		_tilt = Basis(Vector3.RIGHT, _last_bar_angle)
-		pivot.basis = (Basis(Vector3.UP, _side_yaw) * trick_basis * _tilt).orthonormalized()
+		pivot.basis = (trick_basis * _tilt).orthonormalized()
 	_was_bar = bar_swing
 	if bar_swing:
 		_last_bar_angle = _bar_angle()

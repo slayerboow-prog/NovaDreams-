@@ -2233,6 +2233,10 @@ func _tick_flip_buttons(dt: float) -> void:
 				if mad_stage == 1:
 					mad_pre_extra += 1
 				mad_stage = 1
+				if jump_load > 0.0 and sec in [0, 4] and side_turn <= 0.0:
+					# SIDE FLIP pulsado durante la flexión: se pone de lado antes de despegar (antes
+					# solo lo hacía si el botón llegaba antes que SALTO o ya en el aire)
+					_prepare_side_turn(speed())
 				if state == State.SKILL:
 					jump_buffer = t.jump_buffer_time
 					if not skill.is_empty() and not skill.get("linked", false):
@@ -2273,8 +2277,7 @@ func _tick_flip_buttons(dt: float) -> void:
 				# entonces se abre para caer. También tras un tirabuzón (front + ½ giro + ATRÁS).
 				# Gira lo que haga falta hasta un tope físico: sin altura no se completa.
 				mad_stage = 2
-				if tricks.can_add_flip():
-					tricks.request_flip(true)
+				tricks.request_flip(true)
 				mad_twisted = false
 				if tricks.dir.get("twist", 0) != 0:
 					# Mortal pedido durante/tras el tirabuzón: el tirabuzón termina en su medio giro y el
