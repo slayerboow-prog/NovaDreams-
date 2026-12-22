@@ -133,6 +133,8 @@ func _ready() -> void:
 	apply_outfit()
 	ui.resume_requested.connect(func(): set_paused(false))
 	_diag_start.call_deferred()
+	if SaveData.load_note != "":
+		_save_notice.call_deferred(SaveData.load_note)
 	ui.restart_requested.connect(func():
 		set_paused(false)
 		if mode and mode.is_comp() and not mode.finished:
@@ -481,6 +483,39 @@ func _prewarm_shaders() -> void:
 	for i in 3:
 		await get_tree().process_frame
 	holder.queue_free()
+
+## Aviso sobre la partida guardada: por encima del menú y el tiempo suficiente para leerlo
+func _save_notice(text: String) -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	add_child(layer)
+	var box := CenterContainer.new()
+	box.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	box.offset_top = 14
+	box.offset_bottom = 70
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(box)
+	var pill := PanelContainer.new()
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.03, 0.05, 0.1, 0.94)
+	st.border_color = Color(1, 0.8, 0.1)
+	st.border_width_left = 5
+	st.set_corner_radius_all(6)
+	st.content_margin_left = 20
+	st.content_margin_right = 20
+	st.content_margin_top = 10
+	st.content_margin_bottom = 10
+	pill.add_theme_stylebox_override("panel", st)
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var lb := Label.new()
+	lb.text = text
+	lb.add_theme_font_size_override("font_size", 22)
+	pill.add_child(lb)
+	box.add_child(pill)
+	var tw := layer.create_tween()
+	tw.tween_interval(8.0)
+	tw.tween_property(pill, "modulate:a", 0.0, 0.5)
+	tw.tween_callback(layer.queue_free)
 
 func start_mode(id: String) -> void:
 	CreatorMode.close_silent(self)

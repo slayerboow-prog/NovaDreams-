@@ -3,7 +3,7 @@ extends Node
 
 signal changed
 
-const PATH := "user://settings.cfg"
+var PATH := SafeFile.path("settings.cfg")
 
 # Controles
 var camera_sensitivity := 1.0
@@ -93,11 +93,14 @@ static func is_mobile() -> bool:
 	return _mobile == 1
 
 func load_settings() -> void:
-	var cfg := ConfigFile.new()
-	if cfg.load(PATH) != OK:
+	var cfg: ConfigFile = SafeFile.load_cfg(PATH).cfg
+	if cfg.get_sections().is_empty():
 		return
 	for key in _keys():
-		set(key, cfg.get_value("settings", key, get(key)))
+		var v = cfg.get_value("settings", key, get(key))
+		var num := (v is int or v is float) and (get(key) is int or get(key) is float)
+		if num or typeof(v) == typeof(get(key)):       # un ajuste con otra forma se queda por defecto
+			set(key, v)
 	if int(cfg.get_value("settings", "controls_version", 0)) < 3:
 		trick_controls = 5            # nuevo esquema por defecto: todo con gestos (SALTO + GIRO)
 		controls_version = 3
@@ -121,7 +124,7 @@ func save_settings() -> void:
 	var cfg := ConfigFile.new()
 	for key in _keys():
 		cfg.set_value("settings", key, get(key))
-	cfg.save(PATH)
+	SafeFile.save_cfg(PATH, cfg)
 	changed.emit()
 
 func _keys() -> Array:

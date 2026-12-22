@@ -10,7 +10,7 @@ signal status_changed
 
 const URL := "https://eqvloqyuqmnvjdqsbeoq.supabase.co"
 const KEY := "sb_publishable_uFywy8Snr6jD9Y1ZSY2Mjw_zGnakxRb"   # clave pública (solo da acceso a la función)
-var CRED_PATH := "user://online.cfg"
+var CRED_PATH := SafeFile.path("online.cfg")
 
 var enabled := true                    # las pruebas automáticas lo apagan
 var connected := false
@@ -28,7 +28,7 @@ func _ready() -> void:
 		enabled = false
 	for a in args:
 		if a.begins_with("--online-device="):          # pruebas con varios dispositivos
-			CRED_PATH = "user://online_%s.cfg" % a.substr(16)
+			CRED_PATH = SafeFile.path("online_%s.cfg" % a.substr(16))
 			enabled = true
 			_test_proxy = OS.get_environment("HTTPS_PROXY")
 	_load_creds()
@@ -38,8 +38,8 @@ func _ready() -> void:
 			connect_now())
 
 func _load_creds() -> void:
-	var cfg := ConfigFile.new()
-	if cfg.load(CRED_PATH) == OK:
+	var cfg: ConfigFile = SafeFile.load_cfg(CRED_PATH).cfg
+	if not cfg.get_sections().is_empty():
 		device_id = String(cfg.get_value("online", "device", ""))
 		secret = String(cfg.get_value("online", "secret", ""))
 	if device_id.length() < 16 or secret.length() < 24:
@@ -48,7 +48,7 @@ func _load_creds() -> void:
 		secret = c.generate_random_bytes(24).hex_encode()
 		cfg.set_value("online", "device", device_id)
 		cfg.set_value("online", "secret", secret)
-		cfg.save(CRED_PATH)
+		SafeFile.save_cfg(CRED_PATH, cfg)
 
 func server_now_ms() -> float:
 	return Time.get_unix_time_from_system() * 1000.0 + server_offset_ms

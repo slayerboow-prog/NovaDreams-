@@ -46,6 +46,7 @@ var buoy_air := false                    # vuelo lanzado por la boya (sin salto 
 ## Rebote real: cada caída devuelve parte de la velocidad con la que llega; SALTO en el contacto
 ## suma impulso (la altura crece rebote a rebote hasta ~4 m); sin pulsar, se apaga y queda de pie.
 var trampolines: Array = []
+var launch_vmax := 0.0                   # tope de subida de un lanzador o ventilador de Creator (0 = ninguno)
 var tramp_air := false                    # vuelo de cama elástica (su tope de altura es otro)
 var tramp_press_t := -1.0                 # SALTO pulsado antes de tocar la lona (s desde la pulsación)
 var tramp_post := 0.0                     # ventana tras el contacto en la que SALTO aún vale
@@ -363,6 +364,7 @@ func _set_state(s: int) -> void:
 		rail_aim_y = -INF
 		rail_clear_v = Vector3.ZERO
 		tramp_air = false
+		launch_vmax = 0.0
 		if s != State.GROUND or _tramp_under().is_empty():
 			tramp_bounces = 0
 	state_changed.emit(old, s)
@@ -1004,6 +1006,7 @@ func _cap_jump() -> void:
 		vmax = TRAMP_MAX_VY
 	elif buoy_air:
 		vmax = BUOY_MAX_VY                        # boya de la playa y suelta de barra: algo más de vuelo
+	vmax = maxf(vmax, launch_vmax)
 	if velocity.y > vmax:
 		velocity.y = vmax
 

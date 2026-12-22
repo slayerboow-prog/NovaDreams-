@@ -36,7 +36,7 @@ static func new_map(name: String, author: String) -> Dictionary:
 	return {
 		"v": FORMAT, "id": "loc_%d_%d" % [now, randi() % 100000], "name": name, "author": author,
 		"desc": "", "tags": [], "diff": 2, "created": now, "updated": now,
-		"env": {"sky": "dia", "ground": "arena_deck", "size": 120.0, "sea": true},
+		"env": {"sky": "dia", "ground": "arena_deck", "size": 60.0, "sea": true},
 		"objs": [], "next": 1,
 	}
 
@@ -142,6 +142,47 @@ static func migrate(m: Dictionary) -> Dictionary:
 
 # ------------------------------------------------------------------ validación
 
+## Piezas que enciende un emisor (los números del JSON llegan con decimales)
+static func outs(o: Dictionary) -> Array:
+	var out: Array = []
+	var raw = (o.get("c", {}) as Dictionary).get("out", [])
+	if typeof(raw) == TYPE_ARRAY:
+		for x in raw:
+			out.append(int(x))
+	return out
+
+## Lo que pasa a una copia del mapa (lo demás es de cada proyecto)
+const COPY_KEYS := ["desc", "tags", "diff", "env", "objs", "next", "kind", "rules"]
+
+## Tipo de nivel
+const KINDS := [["speed", "VELOCIDAD"], ["freestyle", "FREESTYLE"], ["tech", "TÉCNICO"], ["ninja", "NINJA"], ["wipeout", "WIPEOUT"], ["acro", "ACROBACIAS"], ["extreme", "EXTREMO"]]
+
+static func kind_name(m: Dictionary) -> String:
+	for e in KINDS:
+		if e[0] == String(m.get("kind", "speed")):
+			return String(e[1])
+	return ""
+
+## Condiciones para completar: time = segundos máximos (0 = sin límite), falls = caídas permitidas
+## (-1 = todas), stars = hay que recoger todas las estrellas
+static func rules(m: Dictionary) -> Dictionary:
+	var r = m.get("rules", {})
+	var d: Dictionary = r if typeof(r) == TYPE_DICTIONARY else {}
+	return {"time": clampi(int(d.get("time", 0)), 0, 1800), "falls": clampi(int(d.get("falls", -1)), -1, 99), "stars": bool(d.get("stars", false))}
+
+static func rules_text(m: Dictionary) -> String:
+	var r := rules(m)
+	var out: Array = []
+	if int(r.time) > 0:
+		out.append("LÍMITE %d:%02d" % [int(r.time) / 60, int(r.time) % 60])
+	if int(r.falls) == 0:
+		out.append("SIN CAÍDAS")
+	elif int(r.falls) > 0:
+		out.append("MÁX. %d CAÍDAS" % int(r.falls))
+	if bool(r.stars):
+		out.append("TODAS LAS ESTRELLAS")
+	return "  ·  ".join(out)
+
 ## Lista de errores (vacía = mapa válido). strict: además exige salida (para publicar).
 static func validate(m: Dictionary, strict := false) -> Array:
 	var err: Array = []
@@ -215,6 +256,14 @@ static func validate(m: Dictionary, strict := false) -> Array:
 				var v := float(o.c.get(f[0], f[3]))
 				if v < float(f[3]) - 0.001 or v > float(f[4]) + 0.001:
 					err.append("ajuste fuera de límites en %s" % String(d.name))
+			for ch in CreatorParts.CHOICES.get(String(d.dyn), []):
+				var ok := not (o.c as Dictionary).has(ch[0])
+				for opt in ch[2]:
+					ok = ok or str(opt[0]) == str(o.c.get(ch[0])) or (typeof(opt[0]) == TYPE_INT and str(float(opt[0])) == str(o.c.get(ch[0])))
+				if not ok:
+					err.append("ajuste no válido en %s" % String(d.name))
+		if typeof(o.get("c", {})) == TYPE_DICTIONARY and (o.get("c", {}) as Dictionary).has("out") and (typeof(o.c.out) != TYPE_ARRAY or (o.c.out as Array).size() > CreatorParts.MAX_OUT):
+			err.append("conexiones no válidas en %s" % String(d.name))
 		if d.get("light", false):
 			lights += 1
 		if d.has("dyn"):
@@ -238,16 +287,20 @@ static func validate(m: Dictionary, strict := false) -> Array:
 			err.append("falta la salida")
 		if finishes == 0:
 			err.append("falta la meta")
+		if bool(rules(m).stars) and int(stats(m).stars) == 0:
+			err.append("la meta pide estrellas y no hay ninguna")
 	return err
 
 ## Resumen para las fichas (piezas, mecanismos, checkpoints, si es un circuito con meta)
 static func stats(m: Dictionary) -> Dictionary:
-	var out := {"objs": 0, "dyn": 0, "cps": 0, "start": false, "finish": false, "lights": 0}
+	var out := {"objs": 0, "dyn": 0, "cps": 0, "stars": 0, "start": false, "finish": false, "lights": 0}
 	for o in m.get("objs", []):
 		var d := CreatorCatalog.info(String(o.get("t", "")))
 		out.objs += 1
 		if d.has("dyn"):
 			out.dyn += 1
+		if String(o.get("t", "")) == "gem":
+			out.stars += 1
 		if d.get("light", false):
 			out.lights += 1
 		match String(d.get("fn", "")):

@@ -71,6 +71,13 @@ static func delete(id: String) -> void:
 ## Proyectos: [{id, name, objs, updated, finish}] del más reciente al más antiguo
 static func list() -> Array:
 	var idx := _index()
+	# mapas que no están en la lista (lista dañada o borrada): se vuelven a apuntar
+	for f in DirAccess.get_files_at(_dir()) if DirAccess.dir_exists_absolute(_dir()) else PackedStringArray():
+		if f.get_extension() in ["frmap", "bak"] and not idx.has(f.get_basename()):
+			var m := load_map(f.get_basename())
+			if not m.is_empty() and String(m.id) == f.get_basename():
+				_index_put(m)
+				idx = _index()
 	var out: Array = []
 	for id in idx:
 		if FileAccess.file_exists(_path(id)) or FileAccess.file_exists(_path(id, "bak")):
@@ -123,8 +130,9 @@ static func duplicate_project(id: String) -> String:
 	if m.is_empty():
 		return ""
 	var c := CreatorMap.new_map(String(m.name).left(CreatorMap.MAX_NAME - 7) + " (copia)", String(m.author))
-	for k in ["desc", "tags", "diff", "env", "objs", "next"]:
-		c[k] = m[k]
+	for k in CreatorMap.COPY_KEYS:
+		if m.has(k):
+			c[k] = m[k]
 	save(c)
 	var src := _path(id, "jpg")
 	if FileAccess.file_exists(src):

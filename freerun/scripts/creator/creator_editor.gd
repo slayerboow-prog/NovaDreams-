@@ -17,6 +17,7 @@ extends Node3D
 
 signal changed                       # el mapa cambió (la UI refresca la ficha)
 signal selection_changed
+signal link_tapped(err: String, id: int)
 
 const UNDO_MAX := 120
 const AUTOSAVE_EVERY := 15.0
@@ -27,11 +28,19 @@ var world: CreatorWorld
 var cam: Camera3D
 var target := Vector3(0, 0, 0)       # punto que mira la cámara (coordenadas del mapa)
 var yaw := 0.6
-var pitch := -0.62
-var dist := 26.0
+var pitch := -0.36
+var dist := 21.0
 var sel: Array = []                  # ids seleccionados
 var multi := false
-var tool := "move"                   # move · height · rotate · scale
+var view := "free"                   # free · top (aérea) · player (a la altura de los ojos)
+var link_from := -1                  # pieza emisora mientras se eligen sus conexiones
+var _free_cam := {}
+var _eye_y := 0.0
+const EYE := 1.65
+var tool := "move"                   # select · move · height · rotate · scale
+var view_rect := Rect2()             # zona libre entre paneles: ahí se centra lo que mira la cámara
+var _voff := Vector2.ZERO
+var _live := {}                      # instantánea mientras se mantiene pulsado un − / +
 var scale_axis := "all"              # all · x · y · z
 var grid_i := 3                      # índice en GRID_STEPS (1 m)
 var undo_stack: Array = []
@@ -69,7 +78,7 @@ func setup(m: Dictionary, w: CreatorWorld) -> void:
 	world = w
 	cam = Camera3D.new()
 	cam.name = "EditorCam"
-	cam.fov = 60.0
+	cam.fov = 52.0
 	cam.near = 0.1
 	cam.far = 4000.0
 	add_child(cam)
@@ -80,19 +89,37 @@ func setup(m: Dictionary, w: CreatorWorld) -> void:
 	_overlay_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_overlay_mat.vertex_color_use_as_albedo = true
 	_overlay_mat.no_depth_test = true
+	_overlay_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_overlay_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_overlay_mat.render_priority = 10
 	_overlay.material_override = _overlay_mat
 	_overlay.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_overlay)
 	_build_gizmo()
-	# empieza mirando la salida (o el centro)
-	var st := world.funcs("start")
-	if not st.is_empty():
-		target = CreatorMap.obj_pos(st[0])
+	frame_map()
 	world.set_grid_step(grid_step())
 	_update_cam()
 	cam.make_current()
+
+## Vista de apertura: la salida en primer plano y el circuito detrás, con el horizonte a la vista
+func frame_map() -> void:
+	var st := world.funcs("start")
+	if st.is_empty():
+		target = Vector3(0, 1.5, 0)
+		return
+	var p := CreatorMap.obj_pos(st[0])
+	var c := Vector3.ZERO
+	for o in map.objs:
+		c += CreatorMap.obj_pos(o)
+	c /= maxf(map.objs.size(), 1)
+	var d := Vector3(c.x - p.x, 0, c.z - p.z)
+	if d.length() > 3.0:
+		yaw = atan2(-d.x, -d.z) + 0.45
+		target = p.lerp(c, 0.6) + Vector3.UP * 1.4
+		dist = clampf(d.length() * 1.15, 23.0, 34.0)
+	else:
+		target = p + Vector3.UP * 1.5
+	pitch = -0.3
 
 func grid_step() -> float:
 	return GRID_STEPS[grid_i]
@@ -126,6 +153,11 @@ func _update_cam() -> void:
 	target.x = clampf(target.x, -half, half)
 	target.z = clampf(target.z, -half, half)
 	target.y = clampf(target.y, -2.0, 60.0)
+	if view == "player":
+		_update_eye()
+		return
+	if view == "top":
+		pitch = -1.48
 	pitch = clampf(pitch, -1.48, -0.08)
 	dist = clampf(dist, 3.0, 220.0)
 	var off := Vector3(sin(yaw) * cos(pitch), -sin(pitch), cos(yaw) * cos(pitch)) * dist
@@ -134,18 +166,78 @@ func _update_cam() -> void:
 	if cam.global_position.y < world.global_position.y + 0.4:
 		cam.global_position.y = world.global_position.y + 0.4
 	cam.look_at(wt, Vector3.UP)
+	# desplaza el encuadre (no el giro) para que el objetivo caiga en el centro de la zona libre
+	var full := cam.get_viewport().get_visible_rect().size
+	var want := Vector2.ZERO
+	if view_rect.size.x > 1.0:
+		want = (view_rect.get_center() - full * 0.5) / full.y
+	_voff = _voff.lerp(want, 0.2) if _voff.distance_to(want) > 0.001 else want
+	var hm := 2.0 * dist * tan(deg_to_rad(cam.fov * 0.5))
+	cam.h_offset = -_voff.x * hm
+	cam.v_offset = _voff.y * hm
+
+## Vista del jugador: los ojos del atleta sobre lo que tenga debajo; la palanca lo hace andar
+func _update_eye() -> void:
+	pitch = clampf(pitch, -1.3, 1.1)
+	var from := world.global_transform * Vector3(target.x, _eye_y + 1.3, target.z)
+	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 90.0, 1)
+	var hit := world.get_world_3d().direct_space_state.intersect_ray(q)
+	var y := 0.0 if hit.is_empty() else (world.global_transform.affine_inverse() * (hit.position as Vector3)).y
+	_eye_y = lerpf(_eye_y, y, 0.25) if absf(_eye_y - y) > 0.01 else y
+	target.y = maxf(y, 0.0)
+	cam.h_offset = 0.0
+	cam.v_offset = 0.0
+	cam.global_position = world.global_transform * Vector3(target.x, _eye_y + EYE, target.z)
+	cam.basis = Basis.from_euler(Vector3(pitch, yaw, 0))
+
+func set_view(v: String) -> void:
+	if v == view:
+		return
+	if view == "free":
+		_free_cam = {"yaw": yaw, "pitch": pitch, "dist": dist, "y": target.y}
+	else:
+		yaw = _free_cam.yaw if view == "top" else yaw
+		pitch = _free_cam.pitch
+		dist = _free_cam.dist
+		target.y = _free_cam.y
+	view = v
+	cam.fov = 66.0 if v == "player" else 52.0
+	match v:
+		"top":
+			dist = maxf(dist, 38.0)
+			yaw = 0.0
+		"player":
+			# de pie junto a la selección, o donde miraba la cámara
+			if not sel.is_empty():
+				var a := _sel_aabb()
+				target = a.get_center()
+				_eye_y = a.end.y
+			else:
+				_eye_y = target.y + 1.0
+			pitch = -0.08
+	_update_cam()
+
+func cycle_view() -> void:
+	set_view({"free": "top", "top": "player", "player": "free"}[view])
 
 func orbit(rel: Vector2) -> void:
+	if view == "player":
+		yaw += rel.x * 0.004          # mirar alrededor: la escena sigue al dedo
+		pitch += rel.y * 0.004
+		return
 	yaw -= rel.x * 0.006
 	pitch -= rel.y * 0.005
 
 func pan(rel: Vector2) -> void:
-	var k := dist * 0.0018
+	var k := dist * 0.0018 if view != "player" else 0.009
 	var right := Vector3(cos(yaw), 0, -sin(yaw))
 	var fwd := Vector3(-sin(yaw), 0, -cos(yaw))
 	target += (-right * rel.x + fwd * rel.y) * k
 
 func zoom(f: float) -> void:
+	if view == "player":
+		target += Vector3(-sin(yaw), 0, -cos(yaw)) * (1.0 - f) * 6.0
+		return
 	dist *= f
 
 func focus_selection() -> void:
@@ -153,6 +245,8 @@ func focus_selection() -> void:
 		return
 	var a := _sel_aabb()
 	target = a.get_center()
+	if view == "player":
+		return
 	dist = clampf(a.size.length() * 1.6 + 5.0, 6.0, 120.0)
 
 # ================================================================== rayos y selección
@@ -341,7 +435,7 @@ func add_piece(t: String, sp := Vector2(-1, -1)) -> int:
 		focus_selection()
 		return -2
 	if sp.x < 0:
-		sp = cam.get_viewport().get_visible_rect().size * 0.5
+		sp = view_rect.get_center() if view_rect.size.x > 1.0 else cam.get_viewport().get_visible_rect().size * 0.5
 	var p := surface_point(sp)
 	p = _snap_pos(p)
 	var o := CreatorMap.make_obj(map, t, p)
@@ -366,8 +460,17 @@ func _snap_pos(p: Vector3) -> Vector3:
 func delete_sel() -> void:
 	if sel.is_empty():
 		return
-	var before := _snapshot(sel)
+	var refs: Array = []
+	for o in map.objs:
+		if not int(o.i) in sel and CreatorMap.outs(o).any(func(x): return x in sel):
+			refs.append(int(o.i))
+	var before := _snapshot(sel + refs)
 	var after := {}
+	for id in refs:
+		var src := obj(id)
+		src.c = (src.c as Dictionary).duplicate(true)
+		src.c.out = CreatorMap.outs(src).filter(func(x): return not x in sel)
+		after[id] = src.duplicate(true)
 	for id in sel.duplicate():
 		after[id] = null
 		map.objs.erase(obj(id))
@@ -393,6 +496,7 @@ func paste(offset := Vector3.INF) -> void:
 	var after := {}
 	var before := {}
 	var group_map := {}
+	var id_map := {}
 	sel.clear()
 	for src in clipboard:
 		var t := String(src.t)
@@ -401,6 +505,7 @@ func paste(offset := Vector3.INF) -> void:
 			continue
 		var o: Dictionary = (src as Dictionary).duplicate(true)
 		o.i = int(map.next)
+		id_map[int(src.i)] = int(o.i)
 		map.next = int(map.next) + 1
 		o.p = CreatorMap.vec_arr(CreatorMap.obj_pos(src) + offset)
 		if int(o.get("g", 0)) != 0:
@@ -412,10 +517,87 @@ func paste(offset := Vector3.INF) -> void:
 		map.objs.append(o)
 		world.add_obj(o)
 		before[int(o.i)] = null
-		after[int(o.i)] = o.duplicate(true)
 		sel.append(int(o.i))
+	# las conexiones entre las piezas copiadas van a las copias; las demás siguen a la original
+	for id in sel:
+		var o := obj(id)
+		if (o.c as Dictionary).has("out"):
+			o.c.out = CreatorMap.outs(o).map(func(x): return id_map.get(x, x)).filter(func(x): return not obj(x).is_empty())
+		after[id] = o.duplicate(true)
 	commit(before, after)
 	selection_changed.emit()
+
+# ------------------------------------------------------------------ conexiones entre piezas
+
+func begin_link(id: int) -> void:
+	link_from = id
+	selection_changed.emit()
+
+func end_link() -> void:
+	var id := link_from
+	link_from = -1
+	if not obj(id).is_empty():
+		sel = [id]
+	selection_changed.emit()
+
+## Une o separa el emisor `src` y la pieza `dst`. Devuelve "" o por qué no se puede.
+func toggle_link(src: int, dst: int) -> String:
+	var a := obj(src)
+	var b := obj(dst)
+	if a.is_empty() or b.is_empty() or src == dst:
+		return "Toca otra pieza"
+	if not CreatorCatalog.can_receive(String(b.t)):
+		return "%s no obedece a señales" % String(CreatorCatalog.info(String(b.t)).name)
+	var out := CreatorMap.outs(a)
+	if not dst in out and out.size() >= CreatorParts.MAX_OUT:
+		return "Máximo de %d conexiones" % CreatorParts.MAX_OUT
+	var before := _snapshot([src])
+	if dst in out:
+		out.erase(dst)
+	else:
+		out.append(dst)
+	a.c = (a.c as Dictionary).duplicate(true)
+	a.c.out = out
+	world.logic.dirty = true
+	commit(before, _snapshot([src]))
+	return ""
+
+## Piezas que envían señal a `id`
+func inputs_of(id: int) -> Array:
+	var r: Array = []
+	for o in map.objs:
+		if id in CreatorMap.outs(o):
+			r.append(int(o.i))
+	return r
+
+## Dónde empieza PROBAR DESDE AQUÍ: encima de la pieza elegida (o en el suelo de un arco), mirando
+## hacia donde mira la pieza si tiene sentido, o hacia donde mira la cámara
+func test_spot() -> Array:
+	if sel.is_empty():
+		return []
+	var o := obj(sel[0])
+	var d := CreatorCatalog.info(String(o.t))
+	var a := CreatorMap.obj_world_aabb(o)
+	var walk := String(d.get("fn", "")) in ["cp", "finish", "trigger", "spawn", "start"] or String(o.t) in ["gem", "sensor", "door_auto", "arch_gate", "door", "tunnel", "fan", "crusher"]
+	var p := CreatorMap.obj_pos(o)
+	var fwd := Vector3(-sin(yaw), 0, -cos(yaw))
+	if String(d.get("fn", "")) in ["cp", "spawn", "start"] or String(o.t) in ["booster", "launcher", "conveyor"]:
+		fwd = CreatorMap.obj_basis(o) * Vector3.FORWARD
+		fwd.y = 0.0
+		fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.FORWARD
+	if String(o.t) in ["booster", "launcher", "conveyor", "door_auto", "crusher", "spikes", "flame", "fan", "finish", "sensor", "gem", "crumble"]:
+		# justo antes de la pieza, para probarla entrando en ella
+		p -= fwd * (maxf(a.size.x, a.size.z) * 0.5 + 1.2)
+		walk = true
+	if not walk:
+		p = Vector3(a.get_center().x, a.end.y, a.get_center().z)
+	# baja hasta el suelo que haya
+	var from := world.global_transform * (p + Vector3.UP * 0.6)
+	var hit := world.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 40.0, 1))
+	var at := from - Vector3.UP * 0.55
+	if not hit.is_empty():
+		at = (hit.position as Vector3) + Vector3.UP * 0.05
+	return [at, fwd]
 
 func duplicate_sel() -> void:
 	copy_sel()
@@ -501,7 +683,34 @@ func nudge(field: String, delta: float) -> void:
 			world.add_obj(o)
 		else:
 			world.place_obj(o)
-	commit(before, _snapshot(sel))
+	if _live.is_empty():
+		commit(before, _snapshot(sel))
+
+## Mientras se mantiene un − / + los pasos no se registran uno a uno: un solo paso de deshacer
+func begin_live() -> void:
+	if _live.is_empty():
+		_live = _snapshot(sel)
+
+func end_live() -> void:
+	if _live.is_empty():
+		return
+	var b := _live
+	_live = {}
+	commit(b, _snapshot(b.keys()))
+
+## Valor exacto escrito a mano (de la primera pieza; el resto se mueve lo mismo)
+func set_value(field: String, v: float) -> void:
+	if sel.is_empty():
+		return
+	nudge(field, v - value_of(field))
+
+func value_of(field: String) -> float:
+	var o: Dictionary = selected_objs()[0]
+	var ax := "xyz".find(field.right(1))
+	match field.left(1):
+		"p": return CreatorMap.obj_pos(o)[ax]
+		"r": return CreatorMap.obj_rot(o)[ax]
+	return CreatorMap.obj_size(o)[ax]
 
 func _clamp_area(p: Vector3) -> Vector3:
 	var h := CreatorMap.HALF_AREA
@@ -522,7 +731,8 @@ func set_cfg(key: String, value) -> void:
 		c[key] = value
 		o.c = c
 		world.add_obj(o)
-	commit(before, _snapshot(sel))
+	if _live.is_empty():
+		commit(before, _snapshot(sel))
 
 func set_env(key: String, value) -> void:
 	map.env[key] = value
@@ -601,7 +811,7 @@ func _begin_one(p: Vector2) -> void:
 	_drag_t0 = Time.get_ticks_msec()
 	_drag_moved = false
 	var ax := _giz_pick(p)
-	if ax != "":
+	if ax != "" and link_from < 0:
 		_giz_axis = ax
 		_drag_before = _snapshot(sel)
 		_drag_snap = _snapshot(sel)
@@ -618,7 +828,7 @@ func _begin_one(p: Vector2) -> void:
 			_giz_dir2 = (s1 - s0).normalized()
 		return
 	var id := pick(p)
-	if id >= 0 and id in sel:
+	if link_from < 0 and id >= 0 and id in sel and tool != "select":
 		_drag_mode = "obj"
 		_drag_before = _snapshot(sel)
 		_drag_snap = _snapshot(sel)
@@ -735,7 +945,11 @@ func _end_one(p: Vector2) -> void:
 	if not _drag_moved and _drag_mode != "done" and _drag_mode != "pinch":
 		# toque: seleccionar
 		var id := pick(p)
-		select(id, multi)
+		if link_from >= 0:
+			if id >= 0:
+				link_tapped.emit(toggle_link(link_from, id), id)
+		else:
+			select(id, multi)
 	elif _drag_mode in ["obj", "axis"]:
 		_end_obj_drag()
 	_drag_mode = ""
@@ -747,39 +961,96 @@ func _draw_overlay() -> void:
 	_imesh.clear_surfaces()
 	for l in _labels:
 		l.visible = false
-	if sel.is_empty():
+	var links := _links_shown()
+	if sel.is_empty() and links.is_empty():
 		return
-	_imesh.surface_begin(Mesh.PRIMITIVE_LINES)
-	var col := Color(1.0, 0.82, 0.12, 0.95)
+	_imesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	var li := 0
+	var px := 2.0 * tan(deg_to_rad(cam.fov * 0.5)) / maxf(cam.get_viewport().get_visible_rect().size.y, 1.0)
+	var u := clampf(cam.get_viewport().get_visible_rect().size.y / 720.0, 0.7, 2.5)
+	var many := sel.size() > 40
 	for o in selected_objs():
 		var xf := world.global_transform * CreatorMap.obj_xf(o)
-		var la := CreatorCatalog.local_aabb(String(o.t), CreatorMap.obj_size(o), o.get("c", {}))
+		var la := CreatorCatalog.local_aabb(String(o.t), CreatorMap.obj_size(o), o.get("c", {})).grow(0.03)
 		var c: Array = []
 		for i in 8:
 			c.append(xf * (la.position + la.size * Vector3(i & 1, (i >> 1) & 1, (i >> 2) & 1)))
+		# cristal azul tenue sobre la pieza + contorno con resplandor
+		for q in [[0, 1, 3, 2], [4, 5, 7, 6], [0, 1, 5, 4], [2, 3, 7, 6], [0, 2, 6, 4], [1, 3, 7, 5]]:
+			for i: int in [0, 1, 2, 0, 2, 3]:
+				_imesh.surface_set_color(Color(0.1, 0.65, 1.0, 0.05))
+				_imesh.surface_add_vertex(c[q[i]])
 		for e in [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]]:
-			_imesh.surface_set_color(col)
-			_imesh.surface_add_vertex(c[e[0]])
-			_imesh.surface_set_color(col)
-			_imesh.surface_add_vertex(c[e[1]])
-		# cota de altura: línea al suelo y etiqueta
+			if not many:
+				_line3(c[e[0]], c[e[1]], 13.0 * u * px, Color(0.1, 0.7, 1.0, 0.16))
+				_line3(c[e[0]], c[e[1]], 7.0 * u * px, Color(0.15, 0.8, 1.0, 0.3))
+			_line3(c[e[0]], c[e[1]], 2.6 * u * px, Color(0.6, 0.95, 1.0, 1.0))
+		# altura sobre el suelo: línea de plomada
 		var base := xf.origin
 		var ground := Vector3(base.x, world.global_position.y, base.z)
 		if base.y - ground.y > 0.05:
-			_imesh.surface_set_color(Color(0.15, 0.9, 1.0, 0.9))
-			_imesh.surface_add_vertex(base)
-			_imesh.surface_set_color(Color(0.15, 0.9, 1.0, 0.9))
-			_imesh.surface_add_vertex(ground)
-		if li < 6:
+			_line3(base, ground, 2.6 * u * px, Color(0.25, 0.9, 0.4, 0.95))
+		if li < 3 and _drag_moved and _drag_mode in ["obj", "axis"]:
 			var lb := _label(li)
 			var p := CreatorMap.obj_pos(o)
 			var s := CreatorMap.obj_size(o)
-			lb.text = "%s\n↕ %.2f m   %.1f × %.1f × %.1f" % [String(CreatorCatalog.info(String(o.t)).name).to_upper(), p.y, s.x, s.y, s.z]
+			match tool:
+				"scale": lb.text = "%.2f × %.2f × %.2f m" % [s.x, s.y, s.z]
+				"rotate": lb.text = "%d°" % int(round(CreatorMap.obj_rot(o).y))
+				_: lb.text = "X %.2f   Y %.2f   Z %.2f" % [p.x, p.y, p.z]
 			lb.global_position = xf * (la.position + la.size * Vector3(0.5, 1.0, 0.5)) + Vector3.UP * 0.6
 			lb.visible = true
 			li += 1
+	for l in links:
+		_draw_link(l, u * px)
 	_imesh.surface_end()
+
+## Conexiones a la vista: las de la selección, o todas mientras se conecta
+func _links_shown() -> Array:
+	var out: Array = []
+	for o in map.objs:
+		var id := int(o.i)
+		for x in CreatorMap.outs(o):
+			var hot: bool = id == link_from if link_from >= 0 else (id in sel or x in sel)
+			if hot or link_from >= 0:
+				var b := obj(x)
+				if not b.is_empty():
+					out.append([_link_pt(o), _link_pt(b), hot])
+	return out
+
+func _link_pt(o: Dictionary) -> Vector3:
+	var s := CreatorMap.obj_size(o)
+	return world.global_transform * (CreatorMap.obj_xf(o) * Vector3(0, s.y * 0.6 + 0.15, 0))
+
+## Cable en arco con flecha en el destino y un pulso que corre de emisor a receptor
+func _draw_link(l: Array, w: float) -> void:
+	var a: Vector3 = l[0]
+	var b: Vector3 = l[1]
+	var col := Color(1.0, 0.82, 0.1) if l[2] else Color(0.65, 0.55, 1.0, 0.6)
+	var lift := clampf(a.distance_to(b) * 0.18, 0.4, 3.0)
+	var at := func(t: float) -> Vector3: return a.lerp(b, t) + Vector3.UP * lift * 4.0 * t * (1.0 - t)
+	var prev: Vector3 = a
+	for i in range(1, 17):
+		var p: Vector3 = at.call(i / 16.0)
+		_line3(prev, p, 8.0 * w, Color(0, 0, 0, 0.35))
+		_line3(prev, p, 3.6 * w, col)
+		prev = p
+	var t0 := fposmod(Time.get_ticks_msec() * 0.0006, 1.0)
+	_line3(at.call(t0 * 0.94), at.call(t0 * 0.94 + 0.06), 9.0 * w, Color.WHITE)
+	var d: Vector3 = ((at.call(1.0) as Vector3) - (at.call(0.94) as Vector3)).normalized()
+	var side := d.cross(cam.global_position - b).normalized()
+	var sz := 16.0 * w * b.distance_to(cam.global_position)
+	for sg: float in [-1.0, 1.0]:
+		_line3(b, b - d * sz + side * sz * 0.6 * sg, 4.5 * w, col)
+
+## Línea con grosor en pantalla (w = metros por metro de distancia)
+func _line3(a: Vector3, b: Vector3, w: float, col: Color) -> void:
+	var cp := cam.global_transform * Vector3(cam.h_offset, cam.v_offset, 0)
+	var side_a := (b - a).cross(a - cp).normalized() * w * 0.5 * a.distance_to(cp)
+	var side_b := (b - a).cross(b - cp).normalized() * w * 0.5 * b.distance_to(cp)
+	for v: Vector3 in [a - side_a, a + side_a, b + side_b, a - side_a, b + side_b, b - side_b]:
+		_imesh.surface_set_color(col)
+		_imesh.surface_add_vertex(v)
 
 func _label(i: int) -> Label3D:
 	while _labels.size() <= i:
@@ -820,8 +1091,8 @@ func _build_gizmo() -> void:
 		var mat := _giz_mat(cols[ax])
 		var shaft := MeshInstance3D.new()
 		var cm := CylinderMesh.new()
-		cm.top_radius = 0.035
-		cm.bottom_radius = 0.035
+		cm.top_radius = 0.05
+		cm.bottom_radius = 0.05
 		cm.height = 1.0
 		cm.radial_segments = 8
 		cm.rings = 1
@@ -831,8 +1102,8 @@ func _build_gizmo() -> void:
 		tip.name = "tip"
 		var cn := CylinderMesh.new()
 		cn.top_radius = 0.0
-		cn.bottom_radius = 0.11
-		cn.height = 0.3
+		cn.bottom_radius = 0.17
+		cn.height = 0.42
 		cn.radial_segments = 14
 		cn.rings = 1
 		tip.mesh = cn
@@ -840,7 +1111,7 @@ func _build_gizmo() -> void:
 		var box := MeshInstance3D.new()
 		box.name = "box"
 		var bm := BoxMesh.new()
-		bm.size = Vector3.ONE * 0.2
+		bm.size = Vector3.ONE * 0.27
 		box.mesh = bm
 		box.position = Vector3(0, 1.08, 0)
 		for mi in [shaft, tip, box]:
@@ -865,8 +1136,8 @@ func _build_gizmo() -> void:
 	var hub := MeshInstance3D.new()
 	hub.name = "hub"
 	var sm := SphereMesh.new()
-	sm.radius = 0.07
-	sm.height = 0.14
+	sm.radius = 0.11
+	sm.height = 0.22
 	hub.mesh = sm
 	hub.material_override = _giz_mat(Color(1, 1, 1, 0.9))
 	_giz.add_child(hub)
@@ -884,7 +1155,7 @@ func _giz_parts() -> Array:
 func _update_gizmo() -> void:
 	if _giz == null:
 		return
-	if sel.is_empty() or not show_gizmo or cam == null:
+	if sel.is_empty() or not show_gizmo or cam == null or link_from >= 0:
 		_giz.visible = false
 		return
 	var a := _sel_aabb()
@@ -994,7 +1265,7 @@ func capture_cover(size := Vector2i(384, 216)) -> Image:
 	var a := AABB()
 	var first := true
 	for o in map.objs:
-		if String(CreatorCatalog.info(String(o.t)).get("cat", "")) == "env" and String(o.t) == "building":
+		if String(CreatorCatalog.info(String(o.t)).get("cat", "")) == "deco" and String(o.t) == "building":
 			continue                       # los edificios del fondo no deciden el encuadre
 		var b := CreatorMap.obj_world_aabb(o)
 		a = b if first else a.merge(b)
