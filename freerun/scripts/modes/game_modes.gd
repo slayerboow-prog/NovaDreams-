@@ -23,6 +23,7 @@ static func info(id: String) -> Dictionary:
 		"challenge": {"title": "Parkour Challenge", "desc": "Contrarreloj por checkpoints. Supera tu fantasma."},
 		"gym": {"title": "Gimnasio de parkour", "desc": "Muros de madera de varias alturas, pilares, barras y foso de espuma para probar todo."},
 		"beach": {"title": "Playa", "desc": "Arena y una boya de barco: písala corriendo para salir disparado y hacer mortales."},
+		"creator": {"title": "FREERUN CREATOR", "desc": "Mapa creado por un jugador."},
 		"freestyle": {"title": "Freestyle Competition", "desc": "90 segundos. Variedad, fluidez y dificultad puntúan."},
 	}.get(id, {})
 

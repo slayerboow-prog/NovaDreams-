@@ -1434,3 +1434,101 @@ static func _railing_zy(x: float, z0: float, z1: float, y0: float, h: float) -> 
 		_bx(x - 0.04, x + 0.04, y0, y0 + h, zz - 0.04, zz + 0.04, "graphite", false)
 	_bx(x - 0.05, x + 0.05, y0 + h - 0.06, y0 + h, minf(z0, z1), maxf(z0, z1), "graphite", false)
 	_bx(x - 0.025, x + 0.025, y0 + h * 0.5 - 0.025, y0 + h * 0.5 + 0.025, minf(z0, z1), maxf(z0, z1), "graphite", false)
+
+# ================================================================== FONDO DE FREERUN CREATOR
+## Costa alrededor de la plataforma de construcción del editor (solo vista, sin colisión): paseo
+## marítimo con palmeras y ciudad de estuco al fondo, torres de cristal, puerto con grúas y
+## contenedores a la izquierda, promontorio con faro a la derecha, barcos, montañas y nubes.
+## half = medio lado de la plataforma (el fondo siempre queda fuera de la zona de construcción).
+static func creator_backdrop(far: WorldKit, half: float) -> void:
+	_c = {"anchor": Vector3.ZERO, "yaw": 0.0}
+	_kit = far
+	far.vis_end = 1800.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9090
+	var zq := -half - 34.0                 # línea del muelle del fondo
+	# Paseo marítimo del fondo: muelle de hormigón, acera y tierra firme
+	_bx(-half - 160.0, half + 160.0, -3.0, 0.6, zq - 14.0, zq, "concrete_d", false)
+	_bx(-half - 160.0, half + 160.0, 0.6, 0.75, zq - 14.0, zq - 1.0, "sidewalk", false)
+	_bx(-half - 400.0, half + 400.0, -3.0, 0.9, zq - 380.0, zq - 14.0, "plaza", false)
+	var x := -half - 120.0
+	while x < half + 120.0:
+		_palm(x + rng.randf_range(-2.0, 2.0), zq - 4.0, rng.randf_range(7.0, 10.0), 0.75)
+		x += rng.randf_range(14.0, 22.0)
+	# Manzanas de estuco: fachada mirando a la plataforma (+z), más altas hacia el fondo
+	var facades := ["facade_w", "facade_o", "facade_t", "facade_lemon", "facade_coral", "facade_w", "facade_sky", "facade_o"]
+	var row := 0
+	var zr := zq - 20.0
+	while row < 4:
+		x = -half - 110.0 + rng.randf_range(0.0, 8.0)
+		while x < half + 110.0:
+			var w := rng.randf_range(12.0, 22.0)
+			var d := rng.randf_range(12.0, 18.0)
+			var floors := int(rng.randf_range(3.0, 6.0) + row * rng.randf_range(0.5, 2.0))
+			_med_building_z(x, x + w, zr - d, zr, floors, facades[rng.randi() % facades.size()], rng)
+			x += w + rng.randf_range(3.0, 8.0)
+		zr -= rng.randf_range(26.0, 34.0)
+		row += 1
+	var glass := ["tower_glass", "tower_glass_g", "tower_glass_c", "tower_glass"]
+	for i in 7:
+		var cen := 1.0 - absf(float(i) - 3.0) / 3.0
+		_tower_bld(-60.0 + i * 22.0 + rng.randf_range(-4.0, 4.0), zq - 150.0 - rng.randf_range(0.0, 60.0), rng.randf_range(12.0, 17.0), 46.0 + cen * 50.0 + rng.randf_range(-6.0, 8.0), glass[i % 4])
+	# Puerto a la izquierda: dique, grúas y contenedores apilados
+	var px := -half - 70.0
+	_bx(px - 30.0, px + 18.0, -3.0, 1.0, -half - 20.0, half + 30.0, "concrete_d", false)
+	for i in 3:
+		_crane_z(px - 8.0, -half + 10.0 + i * 30.0)
+	for i in 16:
+		var cm: String = ["cont_r", "cont_b", "cont_g", "cont_w"][i % 4]
+		var cz := -half + 2.0 + (i % 8) * 7.0
+		var lvl := float(i / 8)
+		_bx(px - 22.0, px - 10.0, 1.0 + lvl * 2.6, 3.6 + lvl * 2.6, cz, cz + 2.4, cm, false)
+	# Promontorio rocoso con faro a la derecha
+	var lx := half + 60.0
+	var lz := -half + 10.0
+	_kit.rock(_w(lx, 1.0, lz), Vector3(46.0, 16.0, 52.0), "rock", 20.0, false, 0.35, false)
+	_kit.rock(_w(lx + 8.0, 6.0, lz - 6.0), Vector3(28.0, 10.0, 30.0), "grass", 50.0, false, 0.3, false)
+	_lighthouse(lx + 4.0, lz - 4.0, 10.0)
+	for p in [[lx - 10.0, lz + 14.0], [lx - 14.0, lz + 4.0], [lx + 14.0, lz + 10.0]]:
+		_palm(p[0], p[1], rng.randf_range(6.5, 8.5), 6.0)
+	# Barcos fondeados entre la plataforma y la costa
+	for bt in [[half + 30.0, half - 10.0, 1.0], [half + 40.0, -10.0, 0.7], [-half - 30.0, half + 40.0, 1.4], [20.0, half + 60.0, 0.8], [-40.0, half + 90.0, 2.0], [half + 90.0, half + 50.0, 1.6]]:
+		_boat(bt[0], bt[1], bt[2], rng)
+	_clouds(rng, -half)
+	_mountains(rng, [
+		[0.0, zq - 420.0, 900.0, 260.0, 150.0, 0.6],
+		[-700.0, -200.0, 420.0, 600.0, 120.0, 1.0],
+		[800.0, -300.0, 520.0, 500.0, 170.0, 1.0]])
+
+## Edificio con la fachada mirando a +z (usa la tipología mediterránea girada 90°).
+static func _med_building_z(x0: float, x1: float, z0: float, z1: float, floors: int, m: String, rng: RandomNumberGenerator) -> void:
+	var save: Dictionary = _c
+	# girar el sistema local -90°: la fachada «x0» del original pasa a mirar a +z
+	var cx := (x0 + x1) * 0.5
+	var cz := (z0 + z1) * 0.5
+	var hw := (x1 - x0) * 0.5
+	var hd := (z1 - z0) * 0.5
+	_c = {"anchor": Courses.to_world(save, Vector3(cx, 0, cz)), "yaw": float(save.yaw) - 90.0}
+	_med_building(-hd, hd, -hw, hw, floors, m, rng, 0.0, 1.0)
+	_c = save
+
+## Grúa portuaria con la pluma hacia el mar (+x).
+static func _crane_z(x: float, z: float) -> void:
+	var save: Dictionary = _c
+	_c = {"anchor": Courses.to_world(save, Vector3(x, 0, z)), "yaw": float(save.yaw) + 180.0}
+	_crane(0.0, 0.0)
+	_c = save
+
+## Faro blanco con franjas rojas, balcón y linterna.
+static func _lighthouse(x: float, z: float, y0: float) -> void:
+	var h := 24.0
+	for i in 6:
+		var y := y0 + i * h / 6.0
+		var r := lerpf(2.6, 1.9, float(i) / 6.0)
+		_kit.cyl(_w(x, y + h / 12.0, z), r, h / 6.0, "mat_red" if i % 2 == 1 else "stucco_w", false, Basis(), 16)
+	_kit.cyl(_w(x, y0 + h + 0.2, z), 2.8, 0.4, "graphite", false, Basis(), 16)
+	_kit.cyl(_w(x, y0 + h + 1.6, z), 1.5, 2.4, "lamp_glow", false, Basis(), 12)
+	_kit.cyl(_w(x, y0 + h + 3.2, z), 1.9, 0.8, "mat_red", false, Basis(), 12)
+	_kit.cyl(_w(x, y0 + h + 4.0, z), 0.9, 0.8, "graphite", false, Basis(), 8)
+	_bx(x - 4.0, x + 4.0, y0 - 2.0, y0 + 3.0, z - 3.0, z + 5.0, "stucco_w", false)
+	_bx(x - 4.3, x + 4.3, y0 + 3.0, y0 + 3.4, z - 3.3, z + 5.3, "terracotta", false)

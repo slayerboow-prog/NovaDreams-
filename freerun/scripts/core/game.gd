@@ -362,6 +362,7 @@ func _leave_comp() -> void:
 		ui.popup("Partida abandonada: derrota (%+d copas)" % int(r.get("delta", 0)), Color(1, 0.45, 0.35))
 
 func show_menu() -> void:
+	CreatorMode.close_silent(self)
 	if ui.countdown:
 		ui.countdown.cancel()
 	_leave_comp()
@@ -482,6 +483,7 @@ func _prewarm_shaders() -> void:
 	holder.queue_free()
 
 func start_mode(id: String) -> void:
+	CreatorMode.close_silent(self)
 	_leave_comp()
 	if mode:
 		mode.stop()

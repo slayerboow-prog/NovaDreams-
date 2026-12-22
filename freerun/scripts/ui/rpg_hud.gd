@@ -37,6 +37,9 @@ func _process(dt: float) -> void:
 func _draw() -> void:
 	if rpg == null or not is_visible_in_tree() or rpg.game.in_menu:
 		return
+	var gm = rpg.game.get("mode")
+	if gm != null and gm.get("hide_hud_timer") == true:    # FREERUN CREATOR: su panel ocupa este sitio
+		return
 	var s := _scale() * 1.15
 	var font := get_theme_default_font()
 	# Bloque compacto arriba al centro (la referencia deja esa zona libre): nivel + XP en la

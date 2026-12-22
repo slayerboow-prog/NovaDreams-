@@ -230,6 +230,7 @@ func _run_all() -> void:
 	await t_vault_hands()
 	await t_combo_logic()
 	await t_flow()
+	await t_camera_spring_hitch()
 	await t_camera()
 	await t_spanish_names()
 	await t_glyphs()
@@ -1541,6 +1542,20 @@ func t_spanish_names() -> void:
 			missing.append(n)
 	check("Nombres en español: todos los trucos y movimientos tienen traducción", missing.is_empty(), str(missing))
 	check("Nombres en español: ejemplos", MoveNames.es("Backflip") == "Mortal atrás" and MoveNames.es("Round-off") == "Rondada" and MoveNames.es("Back Handspring") == "Flic-flac", "")
+
+func t_camera_spring_hitch() -> void:
+	# Fotogramas lentos (carga de un mapa, p. ej. al entrar en FREERUN CREATOR) justo después de
+	# aterrizar: el muelle del rebote de la cámara no puede divergir (antes acababa en el infinito)
+	var d: CameraDirector = game.camera.director
+	d._on_landed({"impact": 12.0})
+	var ok := true
+	for i in 30:
+		d.update(0.4, func(_s): return 1.0)
+		ok = ok and d.shake_offset().is_finite() and absf(d.shake_offset().y) < 1.0
+	for i in 60:
+		d.update(1.0 / 60.0, func(_s): return 1.0)
+	await get_tree().process_frame
+	check("Cámara: fotogramas lentos tras aterrizar no disparan el rebote (sigue finito y < 1 m)", ok and game.camera.cam.global_position.is_finite(), str(d.shake_offset()))
 
 func t_camera() -> void:
 	var touch: TouchControls = game.ui.touch
@@ -8644,8 +8659,8 @@ func t_modalities() -> void:
 	var mm: KitMenu = game.ui.find_children("*", "KitMenu", true, false)[0]
 	mm._go("modes")
 	var titles: Array = mm.cards.map(func(c): return String(c.title).replace("\n", " "))
-	check("Modalidades: HISTORIA, COMPETITIVO, DESAFÍOS y ENTRENAMIENTO en el menú", titles.size() == 4
-		and titles[0] == "MODO HISTORIA" and titles[1] == "COMPETITIVO" and titles[2] == "DESAFÍOS" and titles[3].begins_with("ENTRENA"), str(titles))
+	check("Modalidades: HISTORIA, COMPETITIVO, DESAFÍOS, ENTRENAMIENTO y FREERUN CREATOR en el menú", titles.size() == 5
+		and titles[4] == "FREERUN CREATOR" and titles[0] == "MODO HISTORIA" and titles[1] == "COMPETITIVO" and titles[2] == "DESAFÍOS" and titles[3].begins_with("ENTRENA"), str(titles))
 	var ids := []
 	for e in KitMenu.COMP:
 		ids.append(String(e[0]))

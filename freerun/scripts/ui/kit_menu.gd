@@ -138,6 +138,10 @@ func _build_cards() -> void:
 			cp.foot = "%d COPAS" % Cups.cups
 			_card("DESAFÍOS", KitUI.MAG, "challenge", func(): _go("challenges"))
 			_card("ENTRENA-\nMIENTO LIBRE", KitUI.GREEN, "free", func(): _go("train"))
+			var cr := _card("FREERUN\nCREATOR", KitUI.CYAN, "circuit", func():
+				if ui.game:
+					CreatorMode.open(ui.game))
+			cr.foot = "%d MAPAS" % CreatorStore.list().size()
 		"train":
 			for i in range(page * PER_PAGE, mini((page + 1) * PER_PAGE, TRAIN.size())):
 				var w: Array = TRAIN[i]
@@ -333,7 +337,8 @@ func _layout() -> void:
 	var asp := 1.55 if screen == "modes" else 1.24
 	var top := 108.0
 	var avail_h := size.y - top - (70.0 if screen == "modes" else 110.0)
-	var cw := minf((size.x - 2 * m - 130 - gap * (PER_PAGE - 1)) / PER_PAGE, avail_h / asp)
+	var per := maxi(PER_PAGE, n) if screen == "modes" else PER_PAGE
+	var cw := minf((size.x - 2 * m - 130 - gap * (per - 1)) / per, avail_h / asp)
 	var ch := cw * asp
 	top = maxf(top, (size.y - ch) * 0.5 + (24.0 if screen == "modes" else 0.0))
 	var total := n * cw + (n - 1) * gap

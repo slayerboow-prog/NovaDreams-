@@ -54,7 +54,7 @@ func server_now_ms() -> float:
 	return Time.get_unix_time_from_system() * 1000.0 + server_offset_ms
 
 ## Llamada a la función del servidor. Devuelve el JSON de respuesta (o {"error": ...}).
-func api(action: String, data := {}) -> Dictionary:
+func api(action: String, data := {}, fn := "cups") -> Dictionary:
 	var body := data.duplicate()
 	body["action"] = action
 	body["device_id"] = device_id
@@ -68,7 +68,7 @@ func api(action: String, data := {}) -> Dictionary:
 		if ca.load("/root/.ccr/ca-bundle.crt") == OK:
 			http.set_tls_options(TLSOptions.client(ca))
 	add_child(http)
-	var err := http.request(URL + "/functions/v1/cups", ["Content-Type: application/json", "apikey: " + KEY],
+	var err := http.request(URL + "/functions/v1/" + fn, ["Content-Type: application/json", "apikey: " + KEY],
 		HTTPClient.METHOD_POST, JSON.stringify(body))
 	if err != OK:
 		http.queue_free()
