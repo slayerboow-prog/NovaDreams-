@@ -54,7 +54,7 @@ W = 4.4; NV = max(4, round(LEN / 3.7)); PS = LEN / NV; PW = 1.05; RAD = (PS - PW
 def giro_grupo(g, x, dz, ang, ax):
     c, s = math.cos(ang), math.sin(ang)
     for k, m in G.M.items():
-        if not k.endswith(g): continue
+        if k.split('.')[0].split('#')[-1] != g[1:]: continue
         for key, o in (('P', 1), ('N', 0)):
             for v in m[key]:
                 q = v - np.array([x, 0, -.5], 'f') * o
@@ -64,6 +64,52 @@ def taj(x, s, y, z0, z1, w, e0, e1):
     c = []
     for z, e in ((z0, e0), (z1, e1)): q = [(x - w, y), (x + w, y), (x + (.08 if e > .1 else w * .6), y + e), (x - (.08 if e > .1 else w * .6), y + e)]; c += [(u, v, z) for u, v in q] if s > 0 else [(u, -v, z) for u, v in (q[3], q[2], q[1], q[0])]
     hexa(c, .03, 'trim', (0, .5, None, .4), .01)
+# ---------- trozos: cada vano se parte en dovelas macizas (corazón de cascote) con sus sillares, losas y revoco pegados
+TR = []; CORTE = (0, .235, .41, .6, .775, 1)   # cortes a lo largo del vano, en fracción
+def prisma(pts, y0, y1, b=.0):
+    """Macizo de perfil pts (x, z, en sentido antihorario visto desde el sur) entre y0 e y1, con las caras rotas."""
+    n = len(pts); m = np.mean(pts, 0); P, N, UV, T = [], [], [], []
+    def cara(q, nn):
+        q = np.array(q, float); c = len(P); ce = q.mean(0); k = len(q); 
+        for v in list(q) + [ce + np.array(nn) * -.05]: P.append(v); N.append(nn); UV.append(G.boxuv(v, nn, 2.0))
+        for i in range(k): T.append((c + i, c + (i + 1) % k, c + k))
+    for y, sg in ((y0, -1), (y1, 1)): cara([(x, y, z) for x, z in pts], (0, sg, 0))
+    for (x0, z0), (x1, z1) in zip(pts, pts[1:] + pts[:1]):
+        d = np.array([z1 - z0, 0, -(x1 - x0)], float); L = np.linalg.norm(d); 
+        if L > 1e-6: cara([(x0, y0, z0), (x1, y0, z1), (x1, y1, z1), (x0, y1, z0)], tuple(d / L))
+    add('core', P, N, UV, T, [(0, .55, .4 + .3 * R.random(), 0)] * len(P))
+def dovelas(i, x0, x1, rn):
+    xm = (x0 + x1) / 2; L = x1 - x0; zi = lambda x: ZP + 1.95 - RAD + math.sqrt(max(0, RAD * RAD - (x - xm) ** 2)) if abs(x - xm) < RAD else ZP
+    cy = [rn.uniform(-.45, .45) for _ in CORTE[1:]]; cx = [x0 + L * f + (rn.uniform(-.06, .06) if 0 < f < 1 else 0) for f in CORTE]
+    for q in range(5):
+        a, b = cx[q], cx[q + 1]; g = .015; xs = [a + g + (b - a - 2 * g) * t / 4 for t in range(5)]; low = [(x, zi(x) + .03) for x in xs]
+        if q in (0, 4): e = xm - RAD if q == 0 else xm + RAD; low = [(xs[0], ZP + .02), (e, ZP + .02), (xs[-1], zi(xs[-1]) + .03)] if q == 0 else [(xs[0], zi(xs[0]) + .03), (e, ZP + .02), (xs[-1], ZP + .02)]
+        for h, (y0, y1) in enumerate(((-W / 2 + .05, cy[q]), (cy[q] + .02, W / 2 - .05))):
+            G.GR = '#%d.%d' % (i, q * 2 + h); pf = low + [(xs[-1], -.13), (xs[0], -.13)]; prisma(pf, y0, y1)
+            TR.append(dict(v=i, s=q, k='dovela', c=q * 2 + h, p=[[x, y, z] for x, z in pf + [(xs[-1], 0), (xs[0], 0)] for y in (y0, y1)]))
+    G.GR = '#%d' % i; return cx, cy
+def partir(i, cx, cy):
+    """Reparte lo construido en el vano entre sus trozos: piedra a piedra, y los paños de muro por triángulos."""
+    su = {}
+    def trozo(p):
+        x = p[0] + (.09 * math.sin(p[2] * 9 + p[1]) if len(p) > 2 else 0); q = min(4, max(0, sum(x > c for c in cx[1:5]))); return q * 2 + int(p[1] > cy[q])
+    for k in [k for k in G.M if k.endswith('#%d' % i)]:
+        m = G.M.pop(k); base = k.split('#')[0]; of = 0
+        if base == 'ground': base = 'core'
+        if base == 'rubble': continue   # los topes ya los da el corazón de las dovelas
+        for P, N, UV, T, K in zip(m['P'], m['N'], m['UV'], m['T'], m['K']):
+            T = T - of; of += len(P); ce = P.mean(0)
+            if len(P) <= 24 and base == 'trim' and ce[2] > .02:   # pretil: piedras sueltas
+                w = P.max(0) - P.min(0)
+                if w[2] > .3 and w[0] > .5 and len(su) < 5: su[len(su)] = 10 + len(su); q = 10 + len(su) - 1; TR.append(dict(v=i, s=trozo(ce) // 2, k='suelta', c=q, p=[[x, y, z] for x in (P[:, 0].min(), P[:, 0].max()) for y in (P[:, 1].min(), P[:, 1].max()) for z in (P[:, 2].min(), P[:, 2].max())]))
+                else: q = trozo(ce)
+                grupos = {q: np.arange(len(T))}
+            elif len(P) <= 24: grupos = {trozo(ce): np.arange(len(T))}
+            else: tc = P[T].mean(1); qs = np.array([trozo(c) for c in tc]); grupos = {q: np.nonzero(qs == q)[0] for q in set(qs.tolist())}
+            for q, ti in grupos.items():
+                u, inv = np.unique(T[ti], return_inverse=True); d = G.M.setdefault('%s#%d.%d' % (base, i, q), dict(P=[], N=[], UV=[], T=[], K=[], n=0))
+                for a, v in zip(('P', 'N', 'UV', 'K'), (P, N, UV, K)): d[a].append(v[u])
+                d['T'].append(inv.reshape(-1, 3).astype('i') + d['n']); d['n'] += len(u)
 def pila(x, z1, roto=0):
     b = BED - .4; hw = W / 2 - .1
     for k, (g, h0, h1) in enumerate(((.38, b, b + 1.1), (.16, b + 1.1, b + 1.8), (0, b + 1.8, z1 - .3))):
@@ -85,14 +131,24 @@ def pila(x, z1, roto=0):
     for i in range(4): block(x, -hw - .15 + (i + .5) * (2 * hw + .3) / 4, z1 - .3, PW + .34, (2 * hw + .3) / 4 - .015, .3, 'trim', .035, 0, (0, .4, None, .2))
     solid(x - PW / 2, -hw, BED, x + PW / 2, hw, z1)
 ZP = -2.45; rnd = random.Random(11)
-for i in range(1, NV): pila(-LEN + i * PS, ZP)
+for i in range(1, NV):   # la pila entera; las que ceden llevan el fuste en dos trozos que vuelcan
+    x = -LEN + i * PS; ced = 1 < i < NV - 1 and i % 3 != 1; n0 = len(G.COL); G.GR = '#%d' % (100 + i) if ced else ''; pila(x, ZP); G.GR = ''
+    if ced:
+        m = G.M.pop('trim#%d' % (100 + i)); of = 0; hz = BED + 1.75
+        for P, N, UV, T, KK in zip(m['P'], m['N'], m['UV'], m['T'], m['K']):
+            T = T - of; of += len(P); z = P[:, 2].mean(); nm = 'trim' if z < hz else 'trim#%d.%d' % (100 + i, int(z > hz + .95)); d = G.M.setdefault(nm, dict(P=[], N=[], UV=[], T=[], K=[], n=0))
+            for a, v in zip(('P', 'N', 'UV', 'K'), (P, N, UV, KK)): d[a].append(v)
+            d['T'].append(T + d['n']); d['n'] += len(P)
+        for q, (a, b) in enumerate(((hz - .35, hz + .95), (hz + .95, ZP))): TR.append(dict(v=100 + i, s=0, k='pila', c=q, p=[[x + u, y, z] for u in (-PW / 2, PW / 2) for y in (-W / 2 + .1, W / 2 - .1) for z in (a, b)]))
+        c = G.COL.pop(); solid(x - PW / 2, -W / 2 + .1, BED, x + PW / 2, W / 2 - .1, BED + 1.4); solid(x - PW / 2, -W / 2 + .1, BED + 1.4, x + PW / 2, W / 2 - .1, ZP); G.COL[-1] = (*G.COL[-1][:7], 100 + i, 0)
 HU = []
 for i in range(NV):
     G.GR = '#%d' % i; n0 = len(G.COL); x0, x1 = -LEN + i * PS + .012, -LEN + (i + 1) * PS - .012; xm = (x0 + x1) / 2; mal = 0 < i < NV - 1; op = [((x1 - x0) / 2, 0, 2 * RAD, 1.95, 'aTq')]
     wall((x0, -W / 2), (x1, -W / 2), ZP, 2.3, op, -1, dirt=.7, moss=.3, back=W / 2 + .02, mat='wall'); wall((x1, W / 2), (x0, W / 2), ZP, 2.3, op, -1, dirt=.7, moss=.3, back=W / 2 + .02, mat='wall')
     for a, b in (((x0, W / 2), (x0, -W / 2)), ((x1, -W / 2), (x1, W / 2))): wall(a, b, ZP, 2.3, (), -1, dirt=.6, mat='rubble')
     slabs(x0, -W / 2 + .1, x1, W / 2 - .1, 0, (lambda x, y: noise.noise(Vector((x * .9, y * .9, 8))) < .42) if mal else None, s=.85); slabs(x0, -W / 2, x1, W / 2, -.1, s=2.2, mat='ground')
-    solid(x0 - .02, -W / 2, -.5, x1 + .02, W / 2, 0)
+    cx, cy = dovelas(i, x0, x1, rnd) if mal else ([x0, x1], [0]); nc = len(G.COL)
+    for q in range(len(cx) - 1): solid(cx[q] - (.02 if q == 0 else 0), -W / 2, -.5, cx[q + 1] + (.02 if q == len(cx) - 2 else 0), W / 2, 0); G.COL[-1] = (*G.COL[-1][:7], i, q)
     for s in (-1, 1):
         y = s * (W / 2 - .05); course((x0, y + s * .06), (x1, y + s * .06), -.24, .22, .42, l=.9, moss=.4); u = x0
         roto = mal and rnd.random() < .5
@@ -101,10 +157,10 @@ for i in range(NV):
             if f: block(u + l / 2, y, 0, l - .012, .3, .62 * f, 'trim', .03, 0, (0, .35, None, .25), .012)
             if f == 1: block(u + l / 2, y, .62, l - .006, .42, .14, 'trim', .03, 0, (0, .3, None, .4), .01)
             u += l
-        if not roto: solid(x0, y - .17, 0, x1, y + .17, .76)
+        if not roto:
+            for q in range(len(cx) - 1): solid(cx[q], y - .17, 0, cx[q + 1], y + .17, .76); G.COL[-1] = (*G.COL[-1][:7], i, q)
     dz = 0 if not mal else -[.05, .11, .08, .02][i % 4]; G.GR = ''
-    if mal: giro_grupo('#%d' % i, xm, dz, rnd.uniform(-.016, .016), i % 2)
-    for j in range(n0, len(G.COL)): c = G.COL[j]; G.COL[j] = (*c[:7], i)   # la colisión sigue lisa: un labio de 8 cm frenaba en seco al personaje
+    if mal: giro_grupo('#%d' % i, xm, dz, rnd.uniform(-.016, .016), i % 2); partir(i, cx, cy)   # la colisión sigue lisa: un labio de 8 cm frenaba en seco al personaje
     HU.append([round(xm, 2), round(x0, 2)])
 # estribos y pilonos de entrada
 def pilono(x, y, h, s):
@@ -205,4 +261,4 @@ for i in range(0, 36):   # hiedra en las orillas
 for i in range(1, NV): 
     if i % 3 == 1: x = -LEN + i * PS; hiedra((x - PW / 2, -W / 2, BED), (1, 0, 0), (0, 0, 1), (0, -1, 0), [(PW / 2, 1.0, .5, 24)])
 print('vegetación', K.vn // 2, 'hierba', cnt, round(time.time() - K.t0, 1), flush=True)
-K.hornear(SKY, OUT, SMP, TREE, -999, dict(seco=1, rampas=[], largo=LEN, vanos=HU))
+K.hornear(SKY, OUT, SMP, TREE, -999, dict(seco=1, rampas=[], largo=LEN, vanos=HU, trozos=[dict(t, s=int(t['s']), c=int(t['c']), p=[[round(float(a), 3), round(float(c), 3), round(-float(b), 3)] for a, b, c in t['p']]) for t in TR]))

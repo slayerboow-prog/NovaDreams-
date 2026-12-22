@@ -1341,7 +1341,7 @@ func t_wheel_twist() -> void:
 		func(): return _f > 60 and player.state != PlayerController.State.AIR and sd.face != Vector3.ZERO)
 	var side_ang := rad_to_deg(sd.face.angle_to(Vector3.FORWARD))
 	check("Sideflip en carrera: gira el cuerpo de lado ya en la flexión previa", sd.load_turned, "")
-	check("Sideflip en carrera: en el aire mira al lado (~90°) y avanza hacia delante", side_ang > 70.0 and side_ang < 110.0 and sd.vel.z < -2.0,
+	check("Sideflip en carrera: en el aire mira al lado (~42°) y avanza hacia delante", side_ang > 28.0 and side_ang < 60.0 and sd.vel.z < -2.0,
 		"mira %.0f° · vel %s" % [side_ang, sd.vel])
 	check("Sideflip en carrera: reconocido y su eje es la carrera (avanza)", "Sideflip" in moves and player.global_position.z < sd.z0 - 2.0, "%s dz %.1f" % [moves, player.global_position.z - sd.z0])
 	# Sideflip parado: también se pone de lado y gira hacia delante (como un mortal adelante de lado)
@@ -1361,7 +1361,7 @@ func t_wheel_twist() -> void:
 			func(): return _f > 30 and player.state != PlayerController.State.AIR and sp.face != Vector3.ZERO)
 		var ang := rad_to_deg(sp.face.angle_to(Vector3.FORWARD))
 		check("Sideflip parado (%s): de lado (%.0f°), la cabeza va hacia delante y no se desplaza al lado" % ["izq." if fl.x < 0 else "der.", ang],
-			"Sideflip" in moves and ang > 70.0 and ang < 110.0 and sp.head < -0.2 and absf(player.global_position.x - sp.x0) < 0.3,
+			"Sideflip" in moves and ang > 28.0 and ang < 60.0 and sp.head < -0.2 and absf(player.global_position.x - sp.x0) < 0.3,
 			"%s cabeza %.2f dx %.2f" % [moves, sp.head, player.global_position.x - sp.x0])
 	# Sideflip hacia donde se dirige al personaje: mirando al frente, joystick a la derecha = avanza a la derecha
 	await place(Vector3(-35, 0.1, 40), Vector3.FORWARD)
@@ -1381,7 +1381,7 @@ func t_wheel_twist() -> void:
 		func(): return _f > 30 and player.state != PlayerController.State.AIR and sj.face != Vector3.ZERO)
 	var dj: Vector3 = player.global_position - sj.p0
 	check("Sideflip con el joystick a la derecha: gira y avanza hacia la derecha (de lado, cabeza delante)",
-		"Sideflip" in moves and dj.x > 1.0 and absf(dj.z) < 0.6 and absf(sj.face.x) < 0.35 and sj.head.x > 0.2,
+		"Sideflip" in moves and dj.x > 1.0 and absf(dj.z) < 0.6 and rad_to_deg(sj.face.angle_to(Vector3.RIGHT)) < 60.0 and rad_to_deg(sj.face.angle_to(Vector3.RIGHT)) > 28.0 and sj.head.x > 0.2,
 		"%s desplaz (%.2f, %.2f) mira %s cabeza %s" % [moves, dj.x, dj.z, sj.face, sj.head])
 
 ## Sideflip pedido ya en el aire (SALTO y luego el botón SIDE FLIP, como se juega en el móvil):
@@ -1427,7 +1427,7 @@ func t_sideflip_air() -> void:
 			check("Sideflip con el botón SIDE FLIP (%s): cae mirando hacia delante (%.0f°)" % ["izq." if cfg[0].x < 0 else "der.", cae], cae < 60.0, "%.0f" % cae)
 		check("Sideflip en el aire (%s%s%s): de lado (%.0f° respecto al avance), cabeza hacia delante (%.2f), avanza %.1f m" % [
 			"botón " if boton else "", "izq." if cfg[0].x < 0 else "der.", ", joystick a la derecha" if wd == Vector3.RIGHT else "", side_ang, head_fwd, d.length()],
-			"Sideflip" in moves and side_ang > 65.0 and side_ang < 115.0 and head_fwd > 0.2 and d.length() > 0.9
+			"Sideflip" in moves and side_ang > 20.0 and side_ang < 65.0 and head_fwd > 0.2 and d.length() > 0.9
 			and (wd == Vector3.FORWARD or d.x > 0.8), "%s desplaz %s" % [moves, d])
 	Settings.trick_controls = ctrl
 

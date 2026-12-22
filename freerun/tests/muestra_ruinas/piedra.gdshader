@@ -15,10 +15,12 @@ uniform float bump = 1.0;
 uniform float suave = 0.0;           // rebaja el contraste de la foto
 uniform float cielo_e = 2.7;
 uniform float agua_y = -999.0;
+uniform float fijo = 0.0;            // 1: piedra que se mueve; el dibujo va pegado a su sitio de origen
+uniform float grieta = 0.0;          // 0 sana, 1 a punto de partirse
 varying vec4 K;
 varying vec3 wp;
 varying vec3 wn;
-void vertex() { K = vec4(fract(UV2.x) / 0.98, UV2.y, floor(UV2.x) / 31.0, COLOR.a); wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = NORMAL; }
+void vertex() { K = vec4(fract(UV2.x) / 0.98, UV2.y, floor(UV2.x) / 31.0, COLOR.a); wp = fijo > 0.5 ? VERTEX : (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = NORMAL; }
 void fragment() {
 	vec3 c = texture(ta, UV).rgb;
 	vec3 n = texture(na, UV).xyz;
@@ -43,6 +45,14 @@ void fragment() {
 		c = mix(c * (1.0 - canto * 0.45), cb, p);
 		nn = mix(nn, mix(vec2(0.5), mb.xy, 0.55), p);
 		rough = mix(rough, 0.9, p);
+	}
+	if (grieta > 0.01) {
+		float g1 = abs(texture(ruido, q * 0.13 + 0.17 + (vec2(r2, r1) - 0.5) * 0.03).g - 0.5);
+		float g2 = abs(texture(ruido, q * 0.31 + 0.61).r - 0.5);
+		float w1 = 0.0075 * grieta * smoothstep(0.35, 0.8, r1 + grieta * 0.4) ;
+		float gr = max(1.0 - smoothstep(w1 * 0.45, w1, g1), (1.0 - smoothstep(w1 * 0.25, w1 * 0.6, g2)) * 0.8);
+		vec2 dq = fwidth(q);                 // en los cantos la proyección salta: ahí no hay grieta
+		c *= 1.0 - 0.8 * gr * (1.0 - smoothstep(0.04, 0.2, max(dq.x, dq.y)));
 	}
 	// churretes y polvo
 	float chur = texture(ruido, vec2((wp.x + wp.z) * 0.9, wp.y * 0.07)).g;

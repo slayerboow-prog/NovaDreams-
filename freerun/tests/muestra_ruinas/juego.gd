@@ -187,6 +187,142 @@ func _cruce() -> void:
 		await shot("despues")
 		game.camera.cam.make_current()
 
+## La entrada: el puente cede mientras se cruza. Dos arcos se abren por delante (hay que saltarlos) y el resto cae detrás.
+var _guion := []
+func _armar(tr := true) -> Derrumbe:
+	var d := ruinas.derrumbe
+	d.jugador = player
+	d.temblor = func(f: float): game.camera.director._trauma = clampf(maxf(game.camera.director._trauma, f), 0.0, 0.85)
+	var v: Array = ruinas.man.vanos
+	# [x que lo dispara, vano, segundos de aviso, orden]
+	var cen := [[2, 0.0], [1, 0.07], [3, 0.12]]
+	_guion = [[v[1][1], 3, 1.0, cen], [v[1][1] + 1.5, 1, 1.5, []], [v[2][1] + 0.6, 2, 1.3, []], [v[3][1] + 0.4, 5, 1.0, cen],
+		[v[4][1] + 0.2, 3, 0.0, [[0, 0.5], [4, 0.75]]], [v[4][1] + 0.6, 4, 1.4, []], [v[6][1] + 0.2, 5, 0.0, [[0, 0.45], [4, 0.7]]], [v[6][1] + 0.4, 6, 1.3, []]]
+	return d
+
+func _pilas(d: Derrumbe) -> void:          # la pila cede cuando ya no la sujetan los arcos de los lados
+	for i in d.vanos:
+		if i > 100 and not d.cede(i):
+			var a: Derrumbe.Vano = d.vanos.get(i - 101)
+			var b: Derrumbe.Vano = d.vanos.get(i - 100)
+			if a and b and [a, b].all(func(q): return q.trozos.all(func(t): return t.libre)):
+				d.ceder(i, 0.8)
+
+func _derrumbe() -> void:
+	var l := float(ruinas.man.largo)
+	game.ui.visible = false
+	var d := _armar()
+	await place(Vector3(-l - 11, 0.1, 0.3), Vector3.RIGHT)
+	print("inicio fotograma ", Engine.get_frames_drawn())
+	await frames(24)
+	var st := {"salto": 0, "min": 9.0, "ms": 0.0, "fin": -1, "peor": 0.0}
+	var golpes := [0]
+	d.impacto.connect(func(_p, _f): golpes[0] += 1)
+	var bordes := [ruinas.man.vanos[3][1] + 3.75 * 0.235, ruinas.man.vanos[5][1] + 3.75 * 0.235]
+	var esp := int(arg.get("parar", "0"))
+	_script = func(i: InputIntent, k: int):
+		var x := player.global_position.x
+		st.min = minf(st.min, player.global_position.y) if x < 2.0 else st.min
+		i.move = hacia(Vector3(8, 0, 4.4) if x > 1.0 else Vector3(x + 6, 0, 0)) if x < 7.0 else Vector2.ZERO
+		i.sprint = not arg.has("trote")
+		i.jump_held = k - int(st.get("sf", -99)) < 14
+		if st.salto < 2 and x > float(bordes[st.salto]) - 0.75:
+			i.jump_pressed = true
+			i.jump_held = true
+			st.salto += 1
+			st["sf"] = k
+		while not _guion.is_empty() and x > float(_guion[0][0]):
+			var g: Array = _guion.pop_front()
+			d.ceder(g[1], g[2], g[3])
+		_pilas(d)
+		if arg.has("traza") and k % 10 == 0: print(k, " x ", snappedf(x, 0.1), " y ", snappedf(player.global_position.y, 0.01), " v ", snappedf(player.velocity.length(), 0.1), " e ", player.state, " act ", d.activos)
+	var c: Camera3D
+	if arg.has("lado"):
+		c = Camera3D.new()
+		add_child(c)
+		c.fov = 58
+		c.make_current()
+	var tomas := (arg.get("tomas", "") as String).split(",", false)
+	var dur := int(arg.get("dur", "720"))
+	for k in dur:
+		if c:
+			var x := clampf(player.global_position.x, -l, 0.0) - 3.5
+			if arg.lado == "fijo": x = -l * 0.5 + 2.0
+			c.look_at_from_position(Vector3(x + 1.0, 0.9, 11.8), Vector3(x, -1.7, 0))
+		await get_tree().physics_frame
+		var ms := Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+		if k > 30: st.peor = maxf(st.peor, ms)
+		st["dib"] = maxi(int(st.get("dib", 0)), int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)))
+		if k == 40: st["dib0"] = int(st.dib)
+		if str(k) in tomas:
+			await shot("d%03d" % k)
+	_script = Callable()
+	var firmes := 0
+	var total := 0
+	for i in d.vanos:
+		for t in d.vanos[i].trozos:
+			total += 1
+			firmes += int(t.firme)
+	print("DERRUMBE cruza ", player.global_position.x > 0.0, " y mínima ", snappedf(st.min, 0.01), " trozos ", total, " firmes ", firmes, " simulados a la vez ", d.max_activos, " impactos ", golpes[0], " dibujos antes ", st.get("dib0"), " máximo ", st.get("dib"), " física peor ms ", snappedf(st.peor, 0.1))
+
+## Seguridad del derrumbe con el personaje real. --caso=foso (quieto debajo mientras cae todo) | parado (se queda sobre un arco que cede)
+func _rodado(d: Derrumbe) -> void:
+	var s: Array = d.rodado.map(func(q): return q[0])
+	var m: Array = d.rodado.map(func(q): return q[1])
+	s.sort()
+	m.sort()
+	var arriba := 0
+	var masa := 0.0
+	for i in d.vanos:
+		for t in d.vanos[i].trozos:
+			if t.libre and is_instance_valid(t.body) and t.body.position.y > -3.4:
+				arriba += 1
+				masa += t.body.mass / 1000.0
+	print("ARRIBA ", arriba, " trozos, ", snappedf(masa, 0.1), " t")
+	print("REPOSO velocidad al darse por quieto, máx ", snappedf(d.parada_max, 0.001), " m/s; tras el primer golpe se mueven (mediana, máx) ", snappedf(s[s.size() / 2], 0.1), " / ", snappedf(s[-1], 0.1), " s y ", snappedf(m[m.size() / 2], 0.1), " / ", snappedf(m[-1], 0.1), " m")
+
+func _seguro() -> void:
+	var d := _armar()
+	var caso: String = arg.get("caso", "foso")
+	var x: float = float(ruinas.man.vanos[4][0]) if caso == "foso" else float(ruinas.man.vanos[3][0])
+	await place(Vector3(x, -5.8 if caso == "foso" else 0.1, 0.5), Vector3.BACK)
+	await frames(40)
+	var p0 := player.global_position
+	var mal := {"empuje": 0.0, "bail": 0}
+	player.bailed.connect(func(_r): mal.bail += 1)
+	for i in [1, 2, 3, 4, 5, 6]:
+		d.ceder(i, 1.0 + 0.2 * i)
+	for k in 1300:
+		_pilas(d)
+		if caso == "foso":
+			mal.empuje = maxf(mal.empuje, Vector2(player.global_position.x - p0.x, player.global_position.z - p0.z).length())
+		await get_tree().physics_frame
+	var p1 := player.global_position
+	# ¿puede salir por su pie? prueba los cuatro rumbos, con salto
+	var mejor := 0.0
+	for r in [Vector3.BACK, Vector3.FORWARD, Vector3.LEFT, Vector3.RIGHT]:
+		var a := player.global_position
+		_f = 0
+		_script = func(i: InputIntent, k: int):
+			i.move = hacia(player.global_position + r * 5.0)
+			i.jump_pressed = k % 45 == 20
+			i.jump_held = k % 45 > 20 and k % 45 < 32
+		await frames(130)
+		_script = Callable()
+		await frames(20)
+		mejor = maxf(mejor, a.distance_to(player.global_position))
+	var hundidos := 0
+	var sin_firme := 0
+	var suma := 0.0
+	for i in d.vanos:
+		for t in d.vanos[i].trozos:
+			sin_firme += int(not t.firme)
+			if is_instance_valid(t.body):
+				hundidos += int(t.body.global_position.y < -6.3)
+				suma += t.body.global_position.x * 3.0 + t.body.global_position.y * 7.0 + t.body.global_position.z
+	_rodado(d)
+	print("SEGURO ", caso, " queda en y ", snappedf(p1.y, 0.01), " empujado ", snappedf(mal.empuje, 0.02), " m, caídas ", mal.bail, ", sale andando ", snappedf(mejor, 0.1), " m, trozos hundidos ", hundidos, " sin asentar ", sin_firme, " huella ", snappedf(suma, 0.001))
+
 func _hud() -> void:
 	arg["hud"] = "1"
 	await place(Vector3(0.6, 0.1, 2.5), Vector3(-0.25, 0, -1).normalized())

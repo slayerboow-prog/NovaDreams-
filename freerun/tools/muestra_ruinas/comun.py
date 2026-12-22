@@ -103,6 +103,8 @@ def hornear(SKY, OUT, SMP, TREE, WAT, extra={}, SUN_AZ=math.radians(222)):
             for i in range(3):
                 for j in (1, 2): np.maximum.at(mx, T[:, i], B[T[:, (i + j) % 3]])
             lo = B[:, :3].mean(1) < .3 * mx[:, :3].mean(1); B[lo] = mx[lo] * .5
+    for k in cat:   # el interior de las piedras no recibe luz hasta que se rompen: se le da la de la calle
+        if '#' in k: bake[k][:, :3] = np.maximum(bake[k][:, :3], (.115, .115, .125) if k.split('#')[0] in ('core', 'rubble', 'ground') else (.05, .05, .055))
     # ---------- exportar (ejes de Godot: x, z, -y)
     os.makedirs(OUT, exist_ok=True); blob = open(OUT + '/plaza.bin', 'wb'); man = dict(mats=[], col=[[round(float(v), 4) for v in c] for c in G.COL], sun=[sd.x, sd.z, -sd.y], sky_az=az, sun_az=SUN_AZ, sun_el=el, water=WAT, **extra)
     sw = lambda a: np.stack([a[:, 0], a[:, 2], -a[:, 1]], 1).astype('<f4')

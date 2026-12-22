@@ -1,0 +1,638 @@
+class_name Derrumbe
+extends Node3D
+## DERRUMBES CON PESO. Una estructura («vano») se guarda dos veces: entera, en pocas mallas, y partida en
+## trozos macizos que solo existen mientras hacen falta. Al ceder pasa por:
+##   1. TENSIÓN   crujidos secos: a cada uno se abren las juntas, crecen las grietas y cae polvo. Aún se pisa.
+##   2. ROTURA    los tramos se sueltan uno a uno (orden y tiempos fijos) y caen con física real.
+##   3. IMPACTO   golpe, polvo, esquirlas y sacudida según la masa, la velocidad y la distancia.
+##   4. REPOSO    rebota, rueda y resbala hasta pararse solo; ya quieto es suelo firme, y si otro lo golpea vuelve a moverse; lejos del jugador se funden en pocas mallas.
+## Lo que se pisa depende solo del reloj de la rotura, nunca de la simulación: la prueba es siempre igual.
+## Los trozos en movimiento no tocan al personaje: no pueden aplastarlo ni dejarlo atrapado.
+
+signal tramo_roto(vano: int, tramo: int)
+signal impacto(pos: Vector3, fuerza: float)
+
+const CAPA := 16                          # capa propia de los trozos que caen
+const DENSIDAD := 2.4                     # toneladas por metro cúbico (piedra)
+const CRUJIDOS := [0.0, 0.3, 0.55, 0.76, 0.9]
+const LEJOS := 45.0                       # a partir de aquí, menos polvo y sin piedras sueltas
+const ALTO := -3.4                        # por encima de aquí, un trozo quieto está encajado, no en el suelo
+const FUNDIR_DESDE := 14.0
+
+class Trozo:
+	var body: RigidBody3D
+	var tramo := 0
+	var tipo := ""
+	var centro := Vector3.ZERO
+	var malla: Array[MeshInstance3D] = []
+	var giro := Vector3.ZERO              # cómo se vence en la tensión
+	var suelta_en := -1.0                 # segundo de la rotura en que se suelta
+	var libre := false
+	var firme := false
+	var quieto := 0
+	var v := Vector3.ZERO
+	var golpe_t := -9.0
+	var primer_t := -1.0                  # primer golpe: desde ahí se mide cuánto sigue moviéndose
+	var primer_p := Vector3.ZERO
+	var va: Vano
+	var resbala := 0                      # veces que ha vuelto a ceder tras quedarse encajado en alto
+
+class Vano:
+	var entero := Node3D.new()
+	var trozos: Array[Trozo] = []
+	var suelo := {}                       # tramo -> cuerpos que se pisan
+	var mats: Array[ShaderMaterial] = []
+	var x := 0.0
+	var ancho := 1.0
+	var t := -1.0                         # reloj de la rotura
+	var tension := 1.0
+	var crujido := 0
+	var abierto := 0.0
+	var fundido := false
+	var roto := false
+	var pila := false
+
+var vanos := {}
+var jugador: Node3D
+var temblor: Callable                     # (fuerza 0..1): sacudida de cámara del juego
+var activos := 0
+var max_activos := 0
+var parada_max := 0.0                     # velocidad más alta con la que un trozo se dio por quieto
+var rodado := []                          # [segundos, metros] que se movió cada trozo tras su primer golpe
+var _t := 0.0
+var _rng := RandomNumberGenerator.new()
+var _polvo: Array[CPUParticles3D] = []
+var _polvo_t := PackedFloat32Array()
+var _esq: Array[CPUParticles3D] = []
+var _voz: Array[AudioStreamPlayer3D] = []
+var _np := 0
+var _ne := 0
+var _nv := 0
+var _son := {}
+
+func _ready() -> void:
+	_rng.seed = 20
+	_efectos()
+
+# ------------------------------------------------------------------ montaje
+
+func vano(i: int) -> Vano:
+	if not vanos.has(i):
+		var n := Vano.new()
+		add_child(n.entero)
+		vanos[i] = n
+	return vanos[i]
+
+## d: {v, s: tramo, k: dovela/suelta/pila, p: puntos del macizo}. piezas: [[malla, material]] en coordenadas de la estructura.
+func trozo(d: Dictionary, piezas: Array) -> void:
+	var va := vano(int(d.v))
+	var tr := Trozo.new()
+	tr.tramo = int(d.s)
+	tr.tipo = d.k
+	var pts := PackedVector3Array()
+	for q in d.p:
+		pts.append(Vector3(q[0], q[1], q[2]))
+	var bb := AABB(pts[0], Vector3.ZERO)
+	for q in pts:
+		bb = bb.expand(q)
+		tr.centro += q / pts.size()
+	for k in pts.size():
+		pts[k] = (pts[k] - tr.centro) * 0.955       # holgura: no nacen encajados unos en otros
+	var b := RigidBody3D.new()
+	b.freeze = true
+	b.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	b.collision_layer = 0
+	b.collision_mask = 0
+	b.mass = maxf(bb.get_volume() * 0.8 * DENSIDAD * 1000.0, 20.0)
+	var pm := PhysicsMaterial.new()
+	pm.friction = 0.5 if tr.tipo == "suelta" else 0.4
+	pm.bounce = 0.36 if tr.tipo == "suelta" else 0.14
+	b.physics_material_override = pm
+	b.linear_damp = 0.02
+	b.angular_damp = 0.12
+	b.contact_monitor = true
+	b.max_contacts_reported = 2
+	var cs := CollisionShape3D.new()
+	var sh := ConvexPolygonShape3D.new()
+	sh.points = pts
+	cs.shape = sh
+	b.add_child(cs)
+	for pz in piezas:
+		var mi := MeshInstance3D.new()
+		mi.mesh = pz[0]
+		mi.material_override = pz[1]
+		mi.position = -tr.centro
+		if tr.tipo == "dovela" and not pz[1].has_meta("sombra"):
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF     # la sombra la da el macizo
+		b.add_child(mi)
+		tr.malla.append(mi)
+	b.position = tr.centro
+	tr.body = b
+	b.body_entered.connect(_golpe.bind(tr))
+	tr.giro = Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-0.6, 0.6), _rng.randf_range(-1, 1))
+	tr.va = va
+	va.trozos.append(tr)
+
+func pisar(v: int, tramo: int, cuerpo: StaticBody3D) -> void:
+	var va := vano(v)
+	if not va.suelo.has(tramo):
+		va.suelo[tramo] = []
+	va.suelo[tramo].append(cuerpo)
+
+## Con todos los trozos puestos: la versión entera (pocas mallas) y los datos del vano.
+func cerrar() -> void:
+	for i in vanos:
+		var va: Vano = vanos[i]
+		va.entero.add_child(_fundir(va, true))
+		var a := INF
+		var b := -INF
+		for tr in va.trozos:
+			a = minf(a, tr.centro.x)
+			b = maxf(b, tr.centro.x)
+			va.pila = tr.tipo == "pila"
+		va.x = (a + b) * 0.5
+		va.ancho = maxf(b - a, 0.5)
+
+## origen: en su sitio, antes de romperse.
+func _fundir(va: Vano, origen: bool) -> Node3D:
+	var st := {}
+	for tr in va.trozos:
+		for mi in tr.malla:
+			var m: Material = mi.material_override
+			if not st.has(m):
+				st[m] = SurfaceTool.new()
+			st[m].append_from(mi.mesh, 0, Transform3D() if origen else tr.body.transform * mi.transform)
+	var n := Node3D.new()
+	for m in st:
+		var o := MeshInstance3D.new()
+		o.mesh = st[m].commit()
+		o.material_override = m
+		n.add_child(o)
+	return n
+
+# ------------------------------------------------------------------ rotura
+
+## El vano empieza a ceder. tension: segundos de aviso. orden: [[tramo, segundo tras el aviso], ...]; lo que no
+## esté en la lista aguanta hasta otra llamada.
+func ceder(i: int, tension := 1.0, orden := []) -> void:
+	if not vanos.has(i):
+		return
+	var va: Vano = vanos[i]
+	if orden.is_empty():
+		orden = [[2, 0.0], [1, 0.1], [3, 0.17], [0, 0.34], [4, 0.45]] if not va.pila else [[0, 0.0]]
+	if va.t < 0.0:
+		va.t = 0.0
+		va.tension = tension
+		va.entero.visible = false
+		var propios := {}
+		for tr in va.trozos:
+			add_child(tr.body)
+			for mi in tr.malla:                       # materiales propios: las grietas crecen solo aquí
+				var m: Material = mi.material_override
+				if not propios.has(m):
+					propios[m] = m.duplicate()
+					va.mats.append(propios[m])
+				mi.material_override = propios[m]
+	for o in orden:
+		for tr in va.trozos:
+			if tr.tramo == int(o[0]) and tr.suelta_en < 0.0:
+				var fino := 0.05 if tr.tipo == "suelta" else (0.045 * float(tr.centro.z > 0.0))
+				tr.suelta_en = maxf(va.t, va.tension) + float(o[1]) + fino
+		_plazos[[i, int(o[0])]] = maxf(va.t, va.tension) + float(o[1])
+
+var _plazos := {}
+
+func cede(i: int) -> bool:
+	return vanos.has(i) and (vanos[i] as Vano).t >= 0.0
+
+func _physics_process(dt: float) -> void:
+	_t += dt
+	activos = 0
+	var pendientes := 0
+	for i in vanos:
+		var va: Vano = vanos[i]
+		if va.t < 0.0 or va.fundido:
+			continue
+		va.t += dt
+		_tensar(i, va)
+		for s in va.suelo:
+			var k := [i, s]
+			if _plazos.has(k) and va.t >= float(_plazos[k]) and not (va.suelo[s] as Array).is_empty():
+				for b in va.suelo[s]:
+					b.queue_free()
+				va.suelo[s] = []
+				_romper(i, va, s)
+		var vivos := 0
+		for tr in va.trozos:
+			if not tr.libre:
+				vivos += 1
+				if tr.suelta_en >= 0.0 and va.t >= tr.suelta_en:
+					_soltar(va, tr)
+				continue
+			if tr.firme:
+				continue
+			vivos += 1
+			activos += 1
+			_reposar(tr, va)
+		pendientes += vivos
+	if pendientes == 0:                               # nada se mueve ni está por caer en toda la estructura
+		for i in vanos:
+			if vanos[i].t >= 0.0 and not vanos[i].fundido:
+				_reciclar(vanos[i])
+	max_activos = maxi(max_activos, activos)
+
+## Aviso: el movimiento va a golpes, uno por crujido, como la piedra que cede; no un balanceo.
+func _tensar(i: int, va: Vano) -> void:
+	var u := va.t / va.tension
+	if va.crujido < CRUJIDOS.size() and u >= float(CRUJIDOS[va.crujido]):
+		va.crujido += 1
+		var f := float(va.crujido) / CRUJIDOS.size()
+		var p := Vector3(va.x + _rng.randf_range(-0.4, 0.4) * va.ancho, -0.5, _rng.randf_range(-1.8, 1.8))
+		_sonar("crac", p, 0.35 + 0.5 * f, _rng.randf_range(0.8, 1.2))
+		_polvareda(Vector3(p.x, -1.1, p.z), 0.35 + 0.3 * f, 5, 1.6)
+		_esquirlas(Vector3(p.x, -0.9, p.z), 5, 1.2)
+		_sacudir(p, 0.12 + 0.16 * f)
+	var meta := float(va.crujido) / CRUJIDOS.size()
+	va.abierto = lerpf(va.abierto, meta * meta, 0.42)
+	for m in va.mats:
+		m.set_shader_parameter("grieta", va.abierto)
+	for tr in va.trozos:
+		if tr.libre:
+			continue
+		var c := clampf((tr.centro.x - va.x) / (va.ancho * 0.5), -1.0, 1.0)
+		var clave := 1.0 - absf(c)
+		var a := va.abierto
+		var vib := 0.004 * a * sin(_t * 61.0 + tr.centro.x * 7.0)
+		if va.pila:
+			tr.body.transform = Transform3D(Basis.from_euler(Vector3(0, 0, _lado_pila(va) * 0.05 * a)), tr.centro + Vector3(vib - _lado_pila(va) * 0.05 * a * (tr.centro.y + 4.4), 0, 0))
+			continue
+		var des := Vector3(c * 0.028, -0.015 - 0.075 * clave, signf(tr.centro.z) * 0.02) * a
+		tr.body.transform = Transform3D(Basis.from_euler(tr.giro * 0.022 * a + Vector3(0, 0, -c * 0.03 * a)), tr.centro + des + Vector3(0, vib, 0))
+
+func _romper(i: int, va: Vano, tramo: int) -> void:
+	tramo_roto.emit(i, tramo)
+	va.roto = true
+	var p := Vector3(va.x, -0.6, 0)
+	var n := 0
+	for tr in va.trozos:
+		if tr.tramo == tramo:
+			p.x += (tr.centro.x - va.x)
+			n += 1
+	p.x = va.x + (p.x - va.x) / maxf(n, 1.0)
+	_sonar("rotura", p, 0.8, _rng.randf_range(0.85, 1.1))
+	_polvareda(p, 1.2, 12, 1.8)
+	_esquirlas(p, 14, 2.6)
+	_sacudir(p, 0.32)
+
+## La dovela pierde el apoyo: sale girando hacia el hueco que ha dejado la clave, más despacio cuanto más pesa.
+func _soltar(va: Vano, tr: Trozo) -> void:
+	tr.libre = true
+	var b := tr.body
+	var lejos := jugador != null and jugador.global_position.distance_to(to_global(tr.centro)) > LEJOS
+	if lejos and tr.tipo == "suelta":
+		b.queue_free()
+		tr.firme = true
+		tr.malla.clear()
+		return
+	b.collision_layer = CAPA
+	b.collision_mask = 1 | CAPA
+	b.freeze = false
+	var c := clampf((tr.centro.x - va.x) / (va.ancho * 0.5), -1.0, 1.0)
+	var peso := clampf(pow(1500.0 / b.mass, 0.33), 0.35, 2.2)
+	var lado := signf(tr.centro.z)
+	match tr.tipo:
+		"suelta":
+			b.linear_velocity = Vector3(_rng.randf_range(-0.8, 0.8), 0.5, lado * _rng.randf_range(0.7, 1.7))
+			b.angular_velocity = Vector3(lado * _rng.randf_range(1.5, 4.0), _rng.randf_range(-1.5, 1.5), _rng.randf_range(-2.0, 2.0))
+		"pila":
+			# vuelca a lo largo del puente, por el lado estrecho: gira sobre su pie, y lo que apoyaba en ella va detrás
+			var s := _lado_pila(va)
+			b.angular_velocity = Vector3(0.12 * tr.giro.x, 0.1 * tr.giro.y, s * (1.25 if tr.centro.y > -3.4 else 0.75))
+			b.linear_velocity = b.angular_velocity.cross(Vector3(0, tr.centro.y + 4.4, 0))
+			_despertar(va)
+		_:
+			var arranque := absf(c) > 0.7                # sobre la pila: se vence hacia el hueco y se desliza
+			b.angular_velocity = (Vector3(tr.giro.x * 0.35, tr.giro.y * 0.25, c * (2.1 if arranque else 1.25)) + Vector3(lado * 0.25, 0, 0)) * peso
+			b.linear_velocity = Vector3(-c * (1.5 if arranque else 0.35), 0.2 if arranque else -0.5, lado * 0.22)
+
+func _lado_pila(va: Vano) -> float:
+	return 1.0 if va.trozos[0].giro.x > 0.0 else -1.0
+
+## La pila falla: lo que descansaba encima vuelve a caer.
+func _despertar(pila: Vano) -> void:
+	for i in vanos:
+		var va: Vano = vanos[i]
+		if va == pila or va.fundido or va.t < 0.0:
+			continue
+		for tr in va.trozos:
+			if tr.firme and is_instance_valid(tr.body) and absf(tr.body.position.x - pila.x) < 1.9 and tr.body.position.y > -3.2:
+				_mover(tr)
+
+## Un trozo parado vuelve a la simulación, y con él los que se apoyan encima.
+func _mover(tr: Trozo) -> void:
+	if not tr.firme or tr.va.fundido or not is_instance_valid(tr.body):
+		return
+	tr.firme = false
+	tr.quieto = 0
+	tr.suelta_en = tr.va.t
+	var b := tr.body
+	b.linear_damp = 0.02
+	b.angular_damp = 0.12
+	b.collision_layer = CAPA
+	b.collision_mask = 1 | CAPA
+	b.freeze = false
+	b.sleeping = false
+	b.set_deferred("contact_monitor", true)
+	for i in vanos:
+		for o in vanos[i].trozos:
+			if o.firme and is_instance_valid(o.body):
+				var d: Vector3 = o.body.position - b.position
+				if d.y > 0.15 and d.y < 1.6 and Vector2(d.x, d.z).length() < 1.3:
+					_mover(o)
+
+func _golpe(otro: Node, tr: Trozo) -> void:
+	if not tr.libre or tr.firme:
+		return
+	var vel := tr.v.length()
+	if tr.primer_t < 0.0:
+		tr.primer_t = _t
+		tr.primer_p = tr.body.position
+	# cae sobre un trozo ya parado: lo empuja. Si el personaje está encima, aguanta.
+	if vel > 1.2 and otro is RigidBody3D and (jugador == null or jugador.global_position.distance_to(otro.global_position) > 2.5):
+		for i in vanos:
+			for o in vanos[i].trozos:
+				if o.firme and o.body == otro and tr.body.mass * vel > o.body.mass * 0.4:
+					_mover.call_deferred(o)
+	if _t - tr.golpe_t < 0.22:
+		return
+	if vel < 1.6:
+		return
+	tr.golpe_t = _t
+	var f := clampf(vel / 9.0, 0.0, 1.0) * clampf(pow(tr.body.mass / 3000.0, 0.4), 0.12, 1.3)
+	var p := to_local(tr.body.global_position) - Vector3(0, 0.35, 0)
+	if tr.tipo == "suelta":
+		_sonar("canto", p, 0.25 + f, _rng.randf_range(0.8, 1.5))
+		_polvareda(p, 0.35, 3, 0.9)
+		return
+	_sonar("golpe", p, 0.45 + 0.75 * f, _rng.randf_range(0.8, 1.1) - 0.2 * f)
+	_polvareda(p, 1.1 + 1.6 * f, 14, 3.0)
+	_esquirlas(p, int(6 + 14 * f), 2.0 + 3.0 * f)
+	_sacudir(p, 0.25 + 0.4 * f)
+	impacto.emit(to_global(p), f)
+
+## Una piedra encajada entre dos pilas no aguanta para siempre: cruje, pierde el agarre y resbala hacia el lado al que ya se inclina.
+func _ceder_encajado(tr: Trozo) -> void:
+	tr.resbala += 1
+	tr.quieto = 0
+	tr.suelta_en = tr.va.t
+	var b := tr.body
+	b.physics_material_override.friction = maxf(0.4 - 0.13 * tr.resbala, 0.02)
+	b.physics_material_override.bounce = 0.05
+	b.linear_damp = 0.02
+	b.angular_damp = 0.12
+	b.sleeping = false
+	var lado := signf(b.position.z) if absf(b.position.z) > 0.2 else signf(tr.giro.x)
+	b.apply_central_impulse(Vector3(0, 0.3, lado * 0.5) * b.mass * tr.resbala)
+	b.apply_torque_impulse(Vector3(lado * 0.35, 0, tr.giro.z * 0.3) * b.mass * tr.resbala)
+	_sonar("crac", b.position, 0.5, _rng.randf_range(0.7, 1.0))
+	_polvareda(b.position - Vector3(0, 0.6, 0), 0.7, 7, 1.2)
+
+func _reposar(tr: Trozo, va: Vano) -> void:
+	var b := tr.body
+	tr.v = b.linear_velocity
+	var w := b.angular_velocity.length()
+	if tr.resbala > 0 and b.position.y < ALTO - 0.4:
+		b.physics_material_override.friction = 0.6         # ya está abajo: recupera el agarre
+	tr.quieto = tr.quieto + 1 if tr.v.length() < 0.05 and w < 0.06 else 0
+	# nunca se para de golpe: si tras 9 s sigue balanceándose, el rozamiento crece poco a poco
+	var de_mas := va.t - tr.suelta_en - 9.0
+	if de_mas > 0.0:
+		b.linear_damp = 0.02 + de_mas * 0.35
+		b.angular_damp = 0.12 + de_mas * 0.6
+	if tr.quieto < 40 and not b.sleeping and b.position.y > -60.0:
+		return
+	if b.position.y < -60.0:
+		b.queue_free()
+		tr.firme = true
+		tr.malla.clear()
+		return
+	if tr.resbala < 4 and va.t > va.tension + 2.0 and b.position.y > ALTO and _dist(b.position) > 3.0:
+		_ceder_encajado(tr)
+		return
+	# suelo firme, salvo que el personaje esté justo ahí: entonces espera a que salga
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = (b.get_child(0) as CollisionShape3D).shape
+	q.transform = b.global_transform
+	q.collision_mask = 2
+	if not get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
+		return
+	parada_max = maxf(parada_max, tr.v.length())
+	if tr.primer_t >= 0.0:
+		rodado.append([_t - tr.primer_t, b.position.distance_to(tr.primer_p)])
+		tr.primer_t = _t
+	b.freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
+	b.freeze = true
+	b.contact_monitor = false
+	b.collision_layer = 1 | CAPA
+	b.collision_mask = 0
+	tr.firme = true
+
+## Todo quieto y el jugador lejos: las mallas sueltas se funden en unas pocas (la colisión se queda).
+func _reciclar(va: Vano) -> void:
+	if va.t < va.tension + 9.0:
+		return
+	if jugador and jugador.global_position.distance_to(to_global(Vector3(va.x, -4, 0))) < FUNDIR_DESDE:
+		return
+	add_child(_fundir(va, false))
+	for tr in va.trozos:
+		for mi in tr.malla:
+			mi.queue_free()
+		tr.malla.clear()
+	va.entero.queue_free()
+	va.fundido = true
+
+# ------------------------------------------------------------------ polvo, esquirlas, sonido y sacudida
+
+func _dist(p: Vector3) -> float:
+	return jugador.global_position.distance_to(to_global(p)) if jugador else 10.0
+
+func _sacudir(p: Vector3, f: float) -> void:
+	if temblor.is_valid():
+		var k := f * clampf(1.0 - _dist(p) / 26.0, 0.0, 1.0)
+		if k > 0.02:
+			temblor.call(k)
+
+func _polvareda(p: Vector3, tam: float, n: int, vel: float) -> void:
+	var k := -1                                 # un emisor libre; si no hay, el más viejo, y solo para golpes grandes
+	for i in _polvo.size():
+		if _t - _polvo_t[i] > 2.4:
+			k = i
+			break
+	if k < 0:
+		if tam < 1.0:
+			return
+		k = _np
+		_np = (_np + 1) % _polvo.size()
+	_polvo_t[k] = _t
+	var e := _polvo[k]
+	e.position = p
+	e.amount = maxi(2, int(n * (0.4 if _dist(p) > LEJOS else 1.0)))
+	e.scale_amount_min = tam * 0.8
+	e.scale_amount_max = tam * 1.9
+	e.initial_velocity_min = vel * 0.25
+	e.initial_velocity_max = vel
+	e.restart()
+	e.emitting = true
+
+func _esquirlas(p: Vector3, n: int, vel: float) -> void:
+	if _dist(p) > LEJOS:
+		return
+	var e := _esq[_ne]
+	_ne = (_ne + 1) % _esq.size()
+	e.position = p
+	e.amount = maxi(2, n)
+	e.initial_velocity_min = vel * 0.3
+	e.initial_velocity_max = vel
+	e.restart()
+	e.emitting = true
+
+func _sonar(n: String, p: Vector3, vol: float, tono: float) -> void:
+	var a := _voz[_nv]
+	_nv = (_nv + 1) % _voz.size()
+	a.stream = _son[n]
+	a.position = p
+	a.volume_db = linear_to_db(clampf(vol, 0.02, 1.4))
+	a.pitch_scale = maxf(tono, 0.4)
+	a.play()
+
+func _efectos() -> void:
+	var im := Image.create(64, 64, false, Image.FORMAT_RGBA8)       # jirón de polvo: disco blando y desigual
+	var fn := FastNoiseLite.new()
+	fn.seed = 4
+	fn.frequency = 0.055
+	for y in 64:
+		for x in 64:
+			var r := Vector2(x - 31.5, y - 31.5).length() / 31.5
+			var a := clampf(1.0 - r, 0.0, 1.0)
+			a = a * a * (3.0 - 2.0 * a) * clampf(0.75 + fn.get_noise_2d(x, y) * 1.1, 0.0, 1.0)
+			im.set_pixel(x, y, Color(1, 1, 1, a))
+	im.generate_mipmaps()
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = ImageTexture.create_from_image(im)
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.vertex_color_use_as_albedo = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var qm := QuadMesh.new()
+	qm.material = m
+	qm.size = Vector2(1.7, 1.7)
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.08, 0.45, 1.0])
+	g.colors = PackedColorArray([Color(0.8, 0.69, 0.53, 0.0), Color(0.86, 0.75, 0.58, 0.75), Color(0.82, 0.72, 0.57, 0.42), Color(0.74, 0.66, 0.54, 0.0)])
+	var cr := Curve.new()
+	cr.add_point(Vector2(0, 0.35))
+	cr.add_point(Vector2(0.25, 0.75))
+	cr.add_point(Vector2(1, 1))
+	for i in 24:
+		var p := _emisor(qm, 2.4)
+		p.direction = Vector3.UP
+		p.spread = 85.0
+		p.gravity = Vector3(0, 0.12, 0)
+		p.damping_min = 1.6
+		p.damping_max = 3.0
+		p.angle_min = -180.0
+		p.angle_max = 180.0
+		p.angular_velocity_min = -14.0
+		p.angular_velocity_max = 14.0
+		p.scale_amount_curve = cr
+		p.color_ramp = g
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		p.emission_box_extents = Vector3(0.6, 0.15, 0.9)
+		p.lifetime_randomness = 0.35
+		_polvo.append(p)
+		_polvo_t.append(-9.0)
+	var pm := PrismMesh.new()                                      # esquirla: cuña irregular
+	pm.size = Vector3(0.09, 0.06, 0.075)
+	pm.left_to_right = 0.25
+	var sm := StandardMaterial3D.new()
+	sm.albedo_color = Color(0.62, 0.5, 0.36)
+	sm.roughness = 1.0
+	pm.material = sm
+	for i in 8:
+		var p := _emisor(pm, 1.3)
+		p.direction = Vector3.UP
+		p.spread = 80.0
+		p.gravity = Vector3(0, -9.8, 0)
+		p.particle_flag_rotate_y = true
+		p.angle_min = -180.0
+		p.angle_max = 180.0
+		p.scale_amount_min = 0.5
+		p.scale_amount_max = 1.8
+		p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+		p.emission_box_extents = Vector3(0.5, 0.1, 1.2)
+		_esq.append(p)
+	var fin := Curve.new()
+	fin.add_point(Vector2(0, 1))
+	fin.add_point(Vector2(0.8, 1))
+	fin.add_point(Vector2(1, 0))
+	for p in _esq:
+		p.scale_amount_curve = fin
+	for i in 12:
+		var a := AudioStreamPlayer3D.new()
+		a.unit_size = 9.0
+		a.max_distance = 90.0
+		add_child(a)
+		_voz.append(a)
+	_son = {"crac": _sint(0.32, _s_crac, 0.75), "rotura": _sint(0.8, _s_rotura, 0.4), "golpe": _sint(1.3, _s_golpe, 0.3), "canto": _sint(0.22, _s_canto, 0.8)}
+
+func _emisor(me: Mesh, vida: float) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	p.emitting = false
+	p.one_shot = true
+	p.explosiveness = 0.92
+	p.lifetime = vida
+	p.mesh = me
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # si no, nace en el sitio anterior
+	add_child(p)
+	return p
+
+var _imp := 0.0
+
+## Chasquido: varios golpes secos muy juntos
+func _s_crac(t: float) -> float:
+	var e := 0.0
+	for k in [0.0, 0.018, 0.05, 0.11]:
+		if t >= k:
+			e += exp(-(t - k) * 85.0) * (1.0 - k * 5.0)
+	return _rng.randf_range(-1, 1) * e
+
+## Piedra que se parte: chasquido, cuerpo grave y roce que se apaga
+func _s_rotura(t: float) -> float:
+	return _rng.randf_range(-1, 1) * (exp(-t * 40.0) * 1.1 + 0.4 * exp(-t * 6.0) * (0.55 + 0.45 * sin(t * 90.0 + 5.0 * sin(t * 37.0)))) + 0.45 * sin(TAU * (74.0 - 30.0 * t) * t) * exp(-t * 7.0)
+
+## Bloque de toneladas contra el suelo: golpe grave y cascajo rodando después
+func _s_golpe(t: float) -> float:
+	_imp *= 0.985
+	if _rng.randf() < 0.0016 * exp(-t * 1.6):
+		_imp = _rng.randf_range(0.3, 0.8)
+	return sin(TAU * (58.0 - 16.0 * t) * t) * exp(-t * 5.5) * 0.95 + _rng.randf_range(-1, 1) * (exp(-t * 26.0) + 0.2 * exp(-t * 3.2) + _imp * 0.55)
+
+func _s_canto(t: float) -> float:
+	return (_rng.randf_range(-1, 1) * 0.7 + sin(TAU * 420.0 * t) * 0.35) * exp(-t * 38.0)
+
+func _sint(dur: float, f: Callable, paso: float) -> AudioStreamWAV:
+	var n := int(dur * 22050)
+	var d := PackedByteArray()
+	d.resize(n * 2)
+	var lp := 0.0
+	_imp = 0.0
+	for i in n:
+		lp += (float(f.call(i / 22050.0)) - lp) * paso
+		d.encode_s16(i * 2, int(clampf(lp, -1.0, 1.0) * 30000.0 * minf(1.0, (n - i) / 400.0)))
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = 22050
+	w.data = d
+	return w

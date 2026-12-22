@@ -146,6 +146,10 @@ var rail := {}                          # de pie sobre una barandilla/valla fina
 var rail_hop := {}                      # salto encima de una barandilla en curso: {from, to, t, dur, arc, rail}
 const RAIL_WALK := 1.7                  # andar en equilibrio sobre la barandilla (m/s)
 const AIR_SIDE_TURN := 0.12
+## Sideflip: el cuerpo no se pone de perfil del todo; sigue mirando hacia donde corre, girado este ángulo.
+## La cabeza cae siempre en el sentido de la carrera (tricks.side_yaw corrige el eje).
+const SIDE_ANG := deg_to_rad(42.0)
+var side_axis := Vector3.ZERO            # perfil completo (eje del mortal lateral), aunque el cuerpo gire menos
 var momentum := 0.0                     # carrera acumulada 0..1: el sprint completo se gana corriendo
 var flow_boost := 0.0                   # 0..1 lo fija el FlowSystem (algo más de velocidad y recuperación)
 var gestures := GestureInterpreter.new() # flick, mantener, arco, cambio de dirección... del joystick derecho
@@ -757,7 +761,8 @@ func _begin_air_side(d: Vector2) -> void:
 		v = Vector3(facing.x, 0.0, facing.z)
 	v.y = 0.0
 	v = v.normalized()
-	var tgt := Vector3.UP.cross(v) * hs
+	side_axis = Vector3.UP.cross(v) * hs
+	var tgt := v.rotated(Vector3.UP, SIDE_ANG * hs)
 	if absf(facing.signed_angle_to(tgt, Vector3.UP)) < 0.25:
 		return                                    # ya despegó de lado (rueda en la flexión)
 	side_target = tgt
@@ -786,7 +791,8 @@ func _prepare_side_turn(spd: float) -> void:
 		v = Vector3(facing.x, 0.0, facing.z)
 	v = v.normalized()
 	side_travel = v
-	side_target = Vector3.UP.cross(v) * hs
+	side_axis = Vector3.UP.cross(v) * hs
+	side_target = v.rotated(Vector3.UP, SIDE_ANG * hs)
 	side_turn = 1.0
 
 ## Modo gestos (dos joysticks): el joystick SALTO elige el mortal por ángulo y nunca añade giros.
@@ -1577,6 +1583,7 @@ func _state_air(dt: float) -> void:
 	# también con tirabuzones; triples solo desde altura (trampolín, plataforma, azotea)
 	var land_y := _ground_y_at(global_position + horizontal_velocity() * ttg_now)
 	tricks.ground_cap = 2 if (land_y > -INF and takeoff_y - land_y < 2.0 and not buoy_air) else 0
+	tricks.side_yaw = facing.signed_angle_to(side_axis, Vector3.UP) if tricks.style == "side" and side_axis != Vector3.ZERO else 0.0
 	tricks.step(dt, trick_push(), ttg_now, Settings.assist_strength(), t)
 	if not tricks.active and hv.length() > 1.0:
 		_turn_facing(hv, 4.0, dt)

@@ -5,7 +5,7 @@ R = random.Random(7)
 M = {}      # material -> dict de listas
 GR = ''     # sufijo de grupo: piezas que se mueven juntas
 COL = []    # cajas de colisión: centro, tamaño, giro z
-SC = dict(wall=2.6, rubble=2.4, trim=1.7, floor=1.9, ground=3.0, roof=1.5, wood=1.3, blue=1.3, cliff=6.0, cloth=1.0, iron=1.0, dark=1.0, under=2.0)
+SC = dict(wall=2.6, rubble=2.4, trim=1.7, floor=1.9, ground=3.0, roof=1.5, wood=1.3, blue=1.3, cliff=6.0, cloth=1.0, iron=1.0, dark=1.0, under=2.0, core=2.4)
 
 def add(mat, P, N, UV, T, K):
     m = M.setdefault(mat + GR, dict(P=[], N=[], UV=[], T=[], K=[], n=0)); P = np.asarray(P, 'f'); N = np.asarray(N, 'f'); T = np.array(T, 'i')

@@ -9,6 +9,8 @@ var man := {}
 var dir := ""
 var tris := 0
 var sun_dir := Vector3.UP
+var derrumbe: Derrumbe
+var _rotos := {}          # "vano.trozo" -> [[malla, material de la obra]]
 var grupos := {}          # vanos que caen: número -> cuerpo con sus mallas y sus cajas
 var _mat := {}
 var optimo := false       # trozos de CELDA metros con niveles de detalle automáticos
@@ -63,6 +65,12 @@ func build(d: String) -> void:
 			arr[Mesh.ARRAY_TANGENT] = tangents(arr)
 		var am := ArrayMesh.new()
 		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+		if "." in n:
+			var id := n.get_slice("#", 1)
+			if not _rotos.has(id):
+				_rotos[id] = []
+			_rotos[id].append([am, n.get_slice("#", 0)])
+			continue
 		var mi := MeshInstance3D.new()
 		mi.name = n
 		mi.mesh = am
@@ -110,6 +118,7 @@ func build(d: String) -> void:
 		_mat[n] = m
 	if optimo:
 		_optimizar()
+	_trozos()
 	if not man.has("seco"):
 		_agua(ruido)
 	_colision()
@@ -163,6 +172,28 @@ func _optimizar() -> void:
 			im.generate_lods(60.0, 25.0, [])
 			_pieza(mi, im.get_mesh())
 		mi.queue_free()
+
+## Lo que se rompe va aparte: trozos macizos en manos de Derrumbe.
+func _trozos() -> void:
+	if not man.has("trozos"):
+		return
+	derrumbe = Derrumbe.new()
+	add_child(derrumbe)
+	var mats := {}
+	for t in man.trozos:
+		var l := []
+		for p in _rotos.get("%d.%d" % [t.v, t.c], []):
+			var n: String = p[1]
+			if not mats.has(n):
+				var m: ShaderMaterial = _mat["rubble" if n == "core" else n].duplicate()
+				m.set_shader_parameter("fijo", 1.0)
+				if n == "core":
+					m.set_shader_parameter("vari", 0.5)
+					m.set_meta("sombra", true)
+				mats[n] = m
+			l.append([p[0], mats[n]])
+		derrumbe.trozo(t, l)
+	derrumbe.cerrar()
 
 func _pieza(de: MeshInstance3D, m: Mesh) -> MeshInstance3D:
 	var n := MeshInstance3D.new()
@@ -309,7 +340,12 @@ func _colision() -> void:
 		s.shape = bx
 		s.position = Vector3(c[0], c[2], -c[1])
 		s.rotation.y = c[6]
-		if c.size() > 7:
+		if c.size() > 8 and derrumbe and derrumbe.vanos.has(int(c[7])):
+			var sb := StaticBody3D.new()
+			sb.add_child(s)
+			add_child(sb)
+			derrumbe.pisar(int(c[7]), int(c[8]), sb)
+		elif c.size() > 7:
 			grupo(int(c[7])).add_child(s)
 		else:
 			b.add_child(s)
