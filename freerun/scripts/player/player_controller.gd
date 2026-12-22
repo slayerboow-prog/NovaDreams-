@@ -5168,6 +5168,9 @@ func _try_ledge(from_climb := false) -> bool:
 				return true
 			return false
 		hang = {"top_y": info.top_y, "normal": n, "wall_point": wp, "can_stand": info.can_stand}
+		if info.get("body") is AnimatableBody3D:
+			hang.body = info.body                  # borde que se mueve (losa, contrapeso): va con él
+			hang.body_pos = (info.body as Node3D).global_position
 		var grab_speed := hv.length()
 		global_position = Vector3(wp.x, info.top_y - HANG_REACH, wp.z) + n * (CAPSULE_RADIUS + 0.05)
 		velocity = Vector3.ZERO
@@ -5220,6 +5223,8 @@ func _state_hang(dt: float) -> void:
 	if bar and hang.has("pivot"):
 		_bar_swing(dt)
 		return
+	if hang.has("body") and not _hang_follow():
+		return
 	if bar and (jump_buffer > 0.0 or intent.flick != Vector2.ZERO) and state_time > 0.08:
 		# Barra: soltarse balanceando hacia delante (lache), con mortal si hay botón de mortal
 		jump_buffer = 0.0
@@ -5271,6 +5276,24 @@ func _state_hang(dt: float) -> void:
 		ledge_cooldown = 0.5
 		velocity = n * 1.0
 		_enter_air("fall")
+
+## Colgado de algo que se mueve: el atleta lo acompaña. Si la pieza desaparece o cae a plomo, se suelta.
+func _hang_follow() -> bool:
+	var b = hang.body
+	var d := Vector3.ZERO
+	if is_instance_valid(b) and (b as Node3D).is_visible_in_tree():
+		d = (b as Node3D).global_position - (hang.body_pos as Vector3)
+	else:
+		d = Vector3.DOWN
+	if d.length() > 0.35:
+		ledge_cooldown = 0.5
+		_enter_air("fall")
+		return false
+	hang.body_pos = (hang.body_pos as Vector3) + d
+	global_position += d
+	hang.top_y = float(hang.top_y) + d.y
+	hang.wall_point = (hang.wall_point as Vector3) + d
+	return true
 
 func _state_climb_up(_dt: float) -> void:
 	var dur: float = climb.duration

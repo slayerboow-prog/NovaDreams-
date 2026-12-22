@@ -315,7 +315,7 @@ func _draw_skins(f: float, o: Vector2) -> void:
 		var lab := "TUYA" if Shop.owned(String(sk.id)) else ("PASE PREMIUM" if bool(sk.get("premium", false)) else "PASE DE TEMPORADA")
 		KitUI.txt(self, Vector2(pr.position.x, pr.get_center().y + 7.0 * f), lab, int(17 * f), KitUI.YEL, 0, HORIZONTAL_ALIGNMENT_CENTER, pr.size.x)
 		return
-	var price := "GRATIS" if int(sk.price) == 0 else KitUI.fmt_int(int(sk.price))
+	var price: String = "MISIÓN" if sk.has("quest") else "GRATIS" if int(sk.price) == 0 else KitUI.fmt_int(int(sk.price))
 	var pw := KitUI.tw(price, int(22 * f))
 	var cx := pr.get_center().x - (pw + 30.0 * f) * 0.5
 	if int(sk.price) > 0:

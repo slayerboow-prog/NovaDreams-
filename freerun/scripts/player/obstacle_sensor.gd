@@ -104,7 +104,7 @@ func probe_ledge(feet: Vector3, dir: Vector3) -> Dictionary:
 		var stand_from := Vector3(hit.position.x, top_y + 0.9, hit.position.z) + n * 0.1
 		var can_stand := ray(stand_from, stand_from + into * 0.8).is_empty()
 		return {"top_y": top_y, "rel": top_y - feet.y, "normal": flat(n).normalized(),
-			"wall_point": hit.position, "can_stand": can_stand}
+			"wall_point": hit.position, "can_stand": can_stand, "body": top.collider}
 	return {}
 
 ## Pared a un lado (side = +1 derecha, -1 izquierda).

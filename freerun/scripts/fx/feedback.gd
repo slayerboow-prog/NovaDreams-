@@ -147,6 +147,10 @@ func _build_sounds() -> void:
 	sounds["focus"] = _synth(0.7, func(t, i): return sin(TAU * (220.0 + 140.0 * t) * t) * 0.3 * sin(PI * t / 0.7), 0.6)
 	sounds["bail"] = _synth(0.4, func(t, i): return (sin(TAU * 60.0 * t) * 0.8 + _noise() * 0.5 * exp(-t * 12.0)) * _env(t, 0.002, 0.38), 0.2)
 
+## Retumbo de piedra (Origins): se sintetiza la primera vez que hace falta
+func add_quake() -> void:
+	sounds["quake"] = _synth(0.9, func(t, _i): return (sin(TAU * (46.0 - 14.0 * t) * t) * 0.6 + _noise() * 0.9) * _env(t, 0.03, 0.87), 0.06)
+
 var _lp := 0.0
 
 func _noise() -> float:

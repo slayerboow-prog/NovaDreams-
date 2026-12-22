@@ -135,7 +135,7 @@ func _pages() -> int:
 	if screen in ["challenges", "comp", "train"]:
 		return ceili(_list().size() / float(PER_PAGE))
 	if screen == "origins":
-		return ceili(Origins.CHAPTERS.size() / float(PER_PAGE))
+		return ceili((Origins.CHAPTERS.size() + 1) / float(PER_PAGE))
 	return 1
 
 func _card(title: String, col: Color, art: String, cb: Callable) -> KitUI.Card:
@@ -152,7 +152,11 @@ func _build_cards() -> void:
 	cards.clear()
 	match screen:
 		"origins":
-			for i in range(page * PER_PAGE, mini((page + 1) * PER_PAGE, Origins.CHAPTERS.size())):
+			if page == 0:
+				var rc := _card("RUINAS\nOLVIDADAS", KitUI.YEL, "ruinas", _ruins_cb())
+				rc.foot = OriginsRun.summary()
+				rc.tooltip_text = "El Templo de los Siete Sellos"
+			for i in range(maxi(page * PER_PAGE - 1, 0), mini((page + 1) * PER_PAGE - 1, Origins.CHAPTERS.size())):
 				var d: Dictionary = Origins.CHAPTERS[i]
 				var c := _card("CAP. %d\n%s" % [i + 1, String(d.title)], Color(d.color), String(d.thumb), _origins_cb(i))
 				c.locked = not Origins.unlocked(i)
@@ -216,6 +220,15 @@ func _hub_action(id: String) -> void:
 					cm.enter_maps()
 				else:
 					cm.enter_discover()
+
+## Mundo de ORIGINS: región jugable. Se avisa antes porque montar la región tarda unos segundos.
+func _ruins_cb() -> Callable:
+	return func():
+		if ui.game == null:
+			return
+		ui.popup("VIAJANDO A LAS RUINAS OLVIDADAS…", KitUI.CYAN)
+		await get_tree().create_timer(0.15).timeout
+		OriginsRun.enter(ui.game)
 
 func _origins_cb(i: int) -> Callable:
 	return func():
