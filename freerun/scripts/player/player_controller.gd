@@ -146,6 +146,10 @@ var rail := {}                          # de pie sobre una barandilla/valla fina
 var rail_hop := {}                      # salto encima de una barandilla en curso: {from, to, t, dur, arc, rail}
 const RAIL_WALK := 1.7                  # andar en equilibrio sobre la barandilla (m/s)
 const AIR_SIDE_TURN := 0.12
+## Sideflip: el cuerpo no se pone de perfil del todo; sigue mirando hacia donde corre, girado este ángulo.
+## La cabeza cae siempre en el sentido de la carrera (tricks.side_yaw corrige el eje).
+const SIDE_ANG := deg_to_rad(42.0)
+var side_axis := Vector3.ZERO            # perfil completo (eje del mortal lateral), aunque el cuerpo gire menos
 var momentum := 0.0                     # carrera acumulada 0..1: el sprint completo se gana corriendo
 var flow_boost := 0.0                   # 0..1 lo fija el FlowSystem (algo más de velocidad y recuperación)
 var gestures := GestureInterpreter.new() # flick, mantener, arco, cambio de dirección... del joystick derecho
@@ -757,7 +761,8 @@ func _begin_air_side(d: Vector2) -> void:
 		v = Vector3(facing.x, 0.0, facing.z)
 	v.y = 0.0
 	v = v.normalized()
-	var tgt := Vector3.UP.cross(v) * hs
+	side_axis = Vector3.UP.cross(v) * hs
+	var tgt := v.rotated(Vector3.UP, SIDE_ANG * hs)
 	if absf(facing.signed_angle_to(tgt, Vector3.UP)) < 0.25:
 		return                                    # ya despegó de lado (rueda en la flexión)
 	side_target = tgt
@@ -786,18 +791,24 @@ func _prepare_side_turn(spd: float) -> void:
 		v = Vector3(facing.x, 0.0, facing.z)
 	v = v.normalized()
 	side_travel = v
-	side_target = Vector3.UP.cross(v) * hs
+	side_axis = Vector3.UP.cross(v) * hs
+	side_target = v.rotated(Vector3.UP, SIDE_ANG * hs)
 	side_turn = 1.0
 
 ## Modo gestos (dos joysticks): el joystick SALTO elige el mortal por ángulo y nunca añade giros.
 func gesture_sticks() -> bool:
 	return Settings.trick_controls == 5
 
-func _apply_jump_flick(d: Vector2, allow_twist := true) -> void:
+func _apply_jump_flick(d: Vector2, allow_twist := true, ya_de_lado := false) -> void:
+	var was_side := ya_de_lado or tricks.active and tricks.style in ["side", "double_side"]
 	if gesture_sticks():
 		tricks.apply_salto(d)
 	else:
 		tricks.apply_flick(d, allow_twist)
+	# Todo mortal lateral que empieza en el aire pone el cuerpo de lado, venga del botón SIDE FLIP o
+	# de la rueda (antes el botón se lo saltaba y giraba mirando al frente, como una hélice)
+	if state == State.AIR and not was_side and tricks.active and tricks.style in ["side", "double_side"]:
+		_begin_air_side(d)
 
 ## Hay un mortal pedido con este salto (gesto, botón de mortal, cork...) y ningún vault pedido:
 ## el obstáculo se salta con el mortal en vez de pasarlo con un vault.
@@ -848,7 +859,8 @@ func _takeoff(kind: String) -> void:
 	jump_load = 0.0
 	takeoff_style = jump_flip if jump_flip != "jump" else _flip_kind(speed())
 	jump_flip = "jump"
-	if side_turn > 0.0:
+	var de_lado := side_turn > 0.0
+	if de_lado:
 		facing = side_target          # despega ya de lado
 		side_turn = 0.0
 	# Destino del salto (para el enlace): mortal atrás/adelante/lateral, butterfly, giro o salto
@@ -888,7 +900,7 @@ func _takeoff(kind: String) -> void:
 		butterfly_buffer = 0.0
 	# Gesto hecho justo antes de saltar (o durante la flexión): el mortal arranca en el despegue.
 	if flick_timer > 0.0:
-		_apply_jump_flick(flick_buffer)
+		_apply_jump_flick(flick_buffer, true, de_lado)
 	elif intent.rot.length() > 0.55 and not intent.stick_twist:
 		# Joystick derecho ya inclinado al pulsar SALTO: el mortal sale en el despegue
 		tricks.apply_flick(TouchControls.sector_dir(TouchControls.sector_of(intent.rot)))
@@ -1537,10 +1549,7 @@ func _state_air(dt: float) -> void:
 	elif intent.flick != Vector2.ZERO:
 		if intent.butterfly_request and not tricks.active:
 			tricks.takeoff_speed = maxf(tricks.takeoff_speed, 4.5)
-		var was_side := tricks.active and tricks.style in ["side", "double_side"]
 		_apply_jump_flick(intent.flick, not intent.stick_twist)
-		if not was_side and tricks.active and tricks.style in ["side", "double_side"]:
-			_begin_air_side(intent.flick)
 		if intent.double_flip:
 			tricks.apply_flick(intent.flick, false)            # botón DOBLE en el aire: dos vueltas
 		if extra_twist_t > 0.0 and tricks.active:
@@ -1574,9 +1583,13 @@ func _state_air(dt: float) -> void:
 	# también con tirabuzones; triples solo desde altura (trampolín, plataforma, azotea)
 	var land_y := _ground_y_at(global_position + horizontal_velocity() * ttg_now)
 	tricks.ground_cap = 2 if (land_y > -INF and takeoff_y - land_y < 2.0 and not buoy_air) else 0
+	tricks.side_yaw = facing.signed_angle_to(side_axis, Vector3.UP) if tricks.style == "side" and side_axis != Vector3.ZERO else 0.0
 	tricks.step(dt, trick_push(), ttg_now, Settings.assist_strength(), t)
 	if not tricks.active and hv.length() > 1.0:
 		_turn_facing(hv, 4.0, dt)
+	elif tricks.active and tricks.style == "side" and tricks.dir.twist == 0 and hv.length() > 2.0 and velocity.y < 0.0 \
+			and int(tricks.goal.roll) > 0 and absf(tricks.total_roll) > float(tricks.goal.roll) * TAU - 0.12:
+		_turn_facing(hv, 7.0, dt)                 # sideflip terminado: cae ya mirando hacia donde corre
 
 	# Dive Kong: saltando hacia un obstáculo desde lejos, las manos solo llegan si la trayectoria
 	# da para ello (distancia y altura). Si te quedas corto o bajo, no hay kong.
@@ -5168,6 +5181,9 @@ func _try_ledge(from_climb := false) -> bool:
 				return true
 			return false
 		hang = {"top_y": info.top_y, "normal": n, "wall_point": wp, "can_stand": info.can_stand}
+		if info.get("body") is AnimatableBody3D:
+			hang.body = info.body                  # borde que se mueve (losa, contrapeso): va con él
+			hang.body_pos = (info.body as Node3D).global_position
 		var grab_speed := hv.length()
 		global_position = Vector3(wp.x, info.top_y - HANG_REACH, wp.z) + n * (CAPSULE_RADIUS + 0.05)
 		velocity = Vector3.ZERO
@@ -5220,6 +5236,8 @@ func _state_hang(dt: float) -> void:
 	if bar and hang.has("pivot"):
 		_bar_swing(dt)
 		return
+	if hang.has("body") and not _hang_follow():
+		return
 	if bar and (jump_buffer > 0.0 or intent.flick != Vector2.ZERO) and state_time > 0.08:
 		# Barra: soltarse balanceando hacia delante (lache), con mortal si hay botón de mortal
 		jump_buffer = 0.0
@@ -5271,6 +5289,24 @@ func _state_hang(dt: float) -> void:
 		ledge_cooldown = 0.5
 		velocity = n * 1.0
 		_enter_air("fall")
+
+## Colgado de algo que se mueve: el atleta lo acompaña. Si la pieza desaparece o cae a plomo, se suelta.
+func _hang_follow() -> bool:
+	var b = hang.body
+	var d := Vector3.ZERO
+	if is_instance_valid(b) and (b as Node3D).is_visible_in_tree():
+		d = (b as Node3D).global_position - (hang.body_pos as Vector3)
+	else:
+		d = Vector3.DOWN
+	if d.length() > 0.35:
+		ledge_cooldown = 0.5
+		_enter_air("fall")
+		return false
+	hang.body_pos = (hang.body_pos as Vector3) + d
+	global_position += d
+	hang.top_y = float(hang.top_y) + d.y
+	hang.wall_point = (hang.wall_point as Vector3) + d
+	return true
 
 func _state_climb_up(_dt: float) -> void:
 	var dur: float = climb.duration

@@ -113,11 +113,12 @@ func _layout() -> void:
 		tab_rects.append(Rect2(o + r.position * f, r.size * f))
 	preview_rect = Rect2(o + Vector2(10, 80) * f, Vector2(210, 231) * f)
 	tiles.clear()
-	var cols := [228.0, 310.0, 390.0, 470.0]
 	var rows := [90.0, 190.0]
 	var lst := _skin_list()
+	var nc := maxi(4, ceili(lst.size() / 2.0))     # dos filas; con más de ocho, más columnas y algo más estrechas
+	var paso := 322.0 / nc
 	for i in lst.size():
-		var r := Rect2(o + Vector2(cols[i % 4], rows[i / 4]) * f, Vector2(72, 90) * f)
+		var r := Rect2(o + Vector2(228.0 + paso * (i % nc), rows[i / nc]) * f, Vector2(paso - 9.0, 90) * f)
 		tiles.append([r, String(lst[i].id)])
 	pass_cells.clear()
 	for c in 6:
@@ -315,7 +316,7 @@ func _draw_skins(f: float, o: Vector2) -> void:
 		var lab := "TUYA" if Shop.owned(String(sk.id)) else ("PASE PREMIUM" if bool(sk.get("premium", false)) else "PASE DE TEMPORADA")
 		KitUI.txt(self, Vector2(pr.position.x, pr.get_center().y + 7.0 * f), lab, int(17 * f), KitUI.YEL, 0, HORIZONTAL_ALIGNMENT_CENTER, pr.size.x)
 		return
-	var price := "GRATIS" if int(sk.price) == 0 else KitUI.fmt_int(int(sk.price))
+	var price: String = "MISIÓN" if sk.has("quest") else "GRATIS" if int(sk.price) == 0 else KitUI.fmt_int(int(sk.price))
 	var pw := KitUI.tw(price, int(22 * f))
 	var cx := pr.get_center().x - (pw + 30.0 * f) * 0.5
 	if int(sk.price) > 0:

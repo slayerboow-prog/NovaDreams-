@@ -17,6 +17,7 @@ extends RefCounted
 
 const AXES := ["pitch", "roll", "twist", "spin"]
 
+var side_yaw := 0.0                  # sideflip: del pecho al eje del mortal (el cuerpo no va de perfil del todo)
 var basis := Basis()                 # orientación del cuerpo relativa a la dirección de despegue
 var rate := {}                       # rad/s con signo
 var total := {}                      # ángulo acumulado con signo
@@ -969,7 +970,7 @@ func _update_basis() -> void:
 		var frc := clampf(absf(total.pitch) / (TAU * maxf(goal.pitch, 1)), 0.0, 1.0)
 		tilt = CHUTADA_TILT * float(kick_side) * sin(PI * frc)
 	basis = (Basis(Vector3.UP, total.spin) * Basis(Vector3.BACK, tilt) * Basis(Vector3.RIGHT, total.pitch + lean)
-		* Basis(Vector3.BACK, -total.roll) * Basis(Vector3.UP, shown_twist())).orthonormalized()
+		* Basis(Vector3.UP, side_yaw) * Basis(Vector3.BACK, -total.roll) * Basis(Vector3.UP, -side_yaw) * Basis(Vector3.UP, shown_twist())).orthonormalized()
 
 ## Tirabuzón que se ve: en un mortal con tirabuzón el giro ocurre dentro del mortal (con el cuerpo
 ## ya invertido), nunca de pie al despegar. Empieza enseguida (al 2 % del mortal) y desde el 28 %

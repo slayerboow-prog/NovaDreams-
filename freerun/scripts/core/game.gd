@@ -39,18 +39,7 @@ var _menu_orbit := 0.0
 
 func _ready() -> void:
 	_build_environment()
-	level_info = LevelBuilder.new().build(self)
-	level_info = WorldBuilder.new().build(self, level_info)
-	# Menos órdenes de dibujo: piezas sueltas juntas por material y sin sombra en lo plano
-	var _t0 := Time.get_ticks_msec()
-	var _nm := StaticBatch.merge(find_child("Level", true, false), 48.0, 200.0)
-	for rn in ["OpenWorld", "Districts", "CityFill"]:
-		_nm += StaticBatch.merge(find_child(rn, true, false), 64.0)
-	print("StaticBatch: %d mallas juntas en %d ms" % [_nm, Time.get_ticks_msec() - _t0])
-	for rn in ["Level", "OpenWorld", "Districts", "CityFill"]:
-		StaticBatch.flat_no_shadow(find_child(rn, true, false))
-	_cap_label_ranges.call_deferred()
-
+	_build_city()
 	router = InputRouter.new()
 	router.name = "Input"
 	add_child(router)
@@ -61,12 +50,7 @@ func _ready() -> void:
 	player.t = Progression.tuned(SaveData.progress)
 	add_child(player)
 	player.router = router
-	player.water_volumes = level_info.water
-	player.stair_runs = level_info.get("world_stairs", [])
-	player.buoys = level_info.get("buoys", [])
-	player.trampolines = level_info.get("trampolines_list", [])
-	player.sand_zones = level_info.get("sand", [])
-	player.foam_zones = level_info.get("foam", [])
+	_wire_city()
 	if PEDESTRIANS:
 		crowd = Crowd.new()
 		crowd.name = "Crowd"
@@ -140,6 +124,9 @@ func _ready() -> void:
 		if mode and mode.is_comp() and not mode.finished:
 			ui.popup("En una partida competitiva no se puede reiniciar", Color(1, 0.6, 0.4))
 			return
+		if mode is OriginsRun:
+			(mode as OriginsRun).restart()       # vuelve al último punto de control de la misión
+			return
 		# En el modo libre, si hace poco que se empezó un recorrido, REINICIAR vuelve a su salida
 		if mode and mode.id == "freerun" and course_tracker.restart():
 			return
@@ -168,6 +155,63 @@ func _ready() -> void:
 		start_mode(start)
 	else:
 		show_menu()
+
+## La ciudad: todo lo que cuelga de aquí se puede quitar entero (drop_city) y volver a montar
+## (ensure_city). Las regiones de Origins se juegan con la ciudad fuera de la memoria.
+var _city_nodes: Array = []
+
+func has_city() -> bool:
+	return not _city_nodes.is_empty()
+
+func _build_city() -> void:
+	var before := get_children()
+	var li: Dictionary = LevelBuilder.new().build(self)
+	li = WorldBuilder.new().build(self, li)
+	level_info.clear()                       # mismo diccionario: el mapa y los modos lo tienen cogido
+	level_info.merge(li)
+	_city_nodes = get_children().filter(func(n): return not n in before)
+	# Menos órdenes de dibujo: piezas sueltas juntas por material y sin sombra en lo plano
+	var _t0 := Time.get_ticks_msec()
+	var _nm := StaticBatch.merge(find_child("Level", true, false), 48.0, 200.0)
+	for rn in ["OpenWorld", "Districts", "CityFill"]:
+		_nm += StaticBatch.merge(find_child(rn, true, false), 64.0)
+	print("StaticBatch: %d mallas juntas en %d ms" % [_nm, Time.get_ticks_msec() - _t0])
+	for rn in ["Level", "OpenWorld", "Districts", "CityFill"]:
+		StaticBatch.flat_no_shadow(find_child(rn, true, false))
+	_cap_label_ranges.call_deferred()
+
+func drop_city() -> void:
+	for n: Node in _city_nodes:
+		if is_instance_valid(n):
+			remove_child(n)
+			n.free()
+	_city_nodes.clear()
+	for k in ["water_volumes", "stair_runs", "buoys", "trampolines", "sand_zones", "foam_zones"]:
+		player.set(k, [])
+	course_tracker.courses = []
+	course_tracker.active = -1
+	if rpg and rpg.collectibles:
+		rpg.collectibles.visible = false
+		rpg.collectibles.process_mode = Node.PROCESS_MODE_DISABLED
+
+func ensure_city() -> void:
+	if has_city():
+		return
+	_build_city()
+	_wire_city()
+	course_tracker.courses = level_info.get("courses", [])
+	if rpg and rpg.collectibles:
+		rpg.collectibles.visible = true
+		rpg.collectibles.process_mode = Node.PROCESS_MODE_INHERIT
+	apply_graphics()
+
+func _wire_city() -> void:
+	player.water_volumes = level_info.water
+	player.stair_runs = level_info.get("world_stairs", [])
+	player.buoys = level_info.get("buoys", [])
+	player.trampolines = level_info.get("trampolines_list", [])
+	player.sand_zones = level_info.get("sand", [])
+	player.foam_zones = level_info.get("foam", [])
 
 func _build_environment() -> void:
 	env = WorldEnvironment.new()
@@ -365,6 +409,7 @@ func _leave_comp() -> void:
 
 func show_menu() -> void:
 	CreatorMode.close_silent(self)
+	OriginsRun.leave(self)
 	if ui.countdown:
 		ui.countdown.cancel()
 	_leave_comp()
@@ -409,6 +454,9 @@ func _on_course_result(res: Dictionary) -> void:
 
 ## PARTIDA TERMINADA (game over del modo supervivencia)
 func _on_game_over_screen() -> void:
+	if mode is OriginsRun:
+		(mode as OriginsRun).on_game_over()
+		return
 	var score := int(combo.total_score)
 	var rec := SaveData.submit_record("session_best_score", score)
 	ui.result_panel.show_result("over", {"score": score, "combo": int(combo.best_combo), "record": rec and score > 0,
@@ -519,6 +567,7 @@ func _save_notice(text: String) -> void:
 
 func start_mode(id: String) -> void:
 	CreatorMode.close_silent(self)
+	OriginsRun.leave(self)                # sale de la región y vuelve a montar la ciudad si hacía falta
 	Origins.clear(self)
 	ProcCourseHost.clear(self)            # el circuito generado anterior ya no hace falta (se monta después si toca)
 	_leave_comp()
@@ -542,6 +591,7 @@ func start_mode(id: String) -> void:
 
 ## Partida competitiva 1 vs 1 contra `opp` ({name, cups, skill, seed, ...})
 func start_comp(mode_id: String, tier: int, opp: Dictionary) -> void:
+	OriginsRun.leave(self)
 	Origins.clear(self)
 	ProcCourseHost.clear(self)
 	_leave_comp()
@@ -598,7 +648,7 @@ func _place_player(key: String) -> void:
 
 ## Viaje desde la pausa a la aparición de un distrito (solo fuera del competitivo).
 func travel_to(key: String) -> void:
-	if not level_info.spawns.has(key) or (mode and mode.is_comp()):
+	if not level_info.spawns.has(key) or (mode and mode.is_comp()) or mode is OriginsRun:
 		return
 	set_paused(false)
 	_place_player(key)
@@ -614,6 +664,8 @@ func travel_to_point(pos: Vector3, dir: Vector3) -> void:
 func respawn_player() -> void:
 	if mode and mode.is_comp():
 		player.respawn()
+	elif mode is OriginsRun:
+		(mode as OriginsRun).restart()
 	elif mode:
 		_place_player(mode.spawn_key())
 
@@ -767,7 +819,7 @@ func _resume_enabled() -> bool:
 	return DisplayServer.get_name() != "headless"
 
 func _tick_resume(dt: float) -> void:
-	if not _resume_enabled() or mode == null or mode.is_comp():
+	if not _resume_enabled() or mode == null or mode.is_comp() or mode is OriginsRun:
 		return
 	_resume_t += dt
 	if _resume_t < RESUME_EVERY:
