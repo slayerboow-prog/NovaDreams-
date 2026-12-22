@@ -53,6 +53,7 @@ func _drive(intent: InputIntent, _frame: int) -> void:
 	intent.action_held = false
 	intent.rot = Vector2.ZERO             # como el táctil: soltar el joystick lo devuelve al centro
 	intent.twist = 0.0
+	intent.twist_held = false
 	intent.stick_twist = false            # cada prueba de doble joystick lo activa explícitamente
 	if _script.is_valid():
 		_script.call(intent, _f)
@@ -127,6 +128,7 @@ func _run_all() -> void:
 	await t_twist_halves()
 	await t_touch_ghost_finger()
 	await t_roundoff_queue()
+	await t_twist_fit()
 	await t_park_result_touch()
 	await t_drop_distances()
 	await t_perf_meter()
@@ -1045,6 +1047,45 @@ func t_touch_ghost_finger() -> void:
 		String(touch._fingers.get(5, {}).get("role", "")) == "move" and not touch._fingers.has(3), str(touch._fingers))
 	touch.release_fingers()
 	touch.visible = was_visible
+
+## GIRO mantenido en un mortal: las vueltas enteras que caben en el vuelo, sin cortarse en 1½ con
+## aire de sobra. Con rondada, nunca menos que parado, y a tope caben 3. Soltar GIRO sigue mandando.
+func t_twist_fit() -> void:
+	var old := Settings.trick_controls
+	Settings.trick_controls = 5
+	var got := {}
+	for lin in ["parado", "rondada", "soltar"]:
+		for delay in ([2, 5, 8, 11] if lin != "soltar" else [2]):
+			for mag in ([1.0, 0.7] if lin != "soltar" else [1.0]):
+				await place(Vector3(-35, 0.1, 40), Vector3.FORWARD)
+				if lin == "rondada":
+					player._start_skill("roundoff", 1)
+				landings.clear()
+				var st := {"p": false, "air": 0, "tw": 0.0, "off": false}
+				await run(func(i, f):
+					var go: bool = (player.state == PlayerController.State.SKILL and player.skill.get("linked", false)) if lin == "rondada" else f == 4
+					if not st.p and go:
+						st.p = true; i.pattern = {"id": "back", "ok": true, "kind": "pattern", "side": 1}
+					if st.p and player.state == PlayerController.State.AIR and player.tricks.active:
+						st.air += 1
+						st.tw = absf(float(player.tricks.total.twist)) / TAU
+						st.off = st.off or (lin == "soltar" and st.tw > 0.8)
+						if st.air >= delay and not st.off:
+							i.twist = mag; i.twist_held = true; i.stick_twist = true, 260,
+					func(): return st.air > 5 and player.state != PlayerController.State.AIR)
+				got["%s %d %.1f" % [lin, delay, mag]] = [snappedf(st.tw, 0.01), landings.size() > 0 and landings[-1].quality in ["perfect", "clean"]]
+	var bad := []
+	for k: String in got:
+		var v: Array = got[k]
+		# (parado y pulsando tarde solo cabe una y media)
+		if not v[1] or v[0] < 0.9 or (k.begins_with("rondada") and absf(v[0] - roundf(v[0])) > 0.02):
+			bad.append([k, v])
+		if k.begins_with("rondada") and (v[0] < 2.0 or v[0] < got[k.replace("rondada", "parado")][0]):
+			bad.append([k, v, "menos que parado"])
+	check("Rondada + GIRO mantenido: vueltas enteras, bien caído y nunca menos que parado", bad.is_empty(), str(bad))
+	check("GIRO mantenido a tope: 2 tirabuzones parado y 3 con rondada", got["parado 2 1.0"][0] == 2.0 and got["rondada 2 1.0"][0] == 3.0, str(got))
+	check("GIRO soltado a la vuelta: se queda en 1", absf(got["soltar 2 1.0"][0] - 1.0) < 0.1, str(got["soltar 2 1.0"]))
+	Settings.trick_controls = old
 
 ## Rondada + chutada / piru / piruetas: lo pulsado durante la rondada sale en el rebote (antes
 ## caducaba), y las piruetas en vertical arrancan ya en el despegue y caben 3 vueltas.
@@ -8832,6 +8873,17 @@ func t_modalities() -> void:
 	mm.hub._activate("diff_r")
 	check("HISTORIA: el selector de dificultad cambia y se guarda", ModeHub.story_diff() == (d0 + 1) % 3, str(ModeHub.story_diff()))
 	ModeHub.set_story_diff(d0)
+	# el arte de los menús solo está en memoria mientras se ve
+	mm._go("modes")
+	var one := mm.hub._art.texture != null and mm._thumb("bg_sub") != null
+	var was: bool = game.ui.main_menu.visible
+	game.ui.show_main_menu(false)
+	await get_tree().process_frame
+	check("Menús: al jugar se suelta el arte de los menús y al volver se carga", one and mm.hub._art.texture == null and mm._thumbs.is_empty(), str([one, mm._thumbs.size()]))
+	game.ui.show_main_menu(true)
+	mm._go("modes")
+	check("Menús: al volver, la pantalla de modalidades tiene su arte", mm.hub._art.texture != null)
+	game.ui.show_main_menu(was)
 	# deslizar pasa de modalidad
 	mm.hub.show_page(2, false)
 	check("Modalidades: NEON DISTRICT con zonas animadas en el arte", int(mm.hub._art.material.get_shader_parameter("zn")) > 0, "")

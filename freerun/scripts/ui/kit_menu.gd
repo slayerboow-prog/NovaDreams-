@@ -20,7 +20,6 @@ var cards: Array = []
 var prev_btn: KitUI.Btn
 var next_btn: KitUI.Btn
 var _thumbs := {}
-var _art: Texture2D
 
 const PER_PAGE := 4
 ## Las cuatro modalidades (cada una con su pantalla, sus reglas y sus recompensas):
@@ -85,17 +84,11 @@ func setup(g: GameUI) -> void:
 	next_btn = KitUI.Btn.new("", "chev_r", false)
 	next_btn.pressed.connect(func(): _page(1))
 	add_child(next_btn)
-	for k in ["story", "free", "challenge", "online", "city", "industrial", "beach", "mountain", "tricking", "water", "gym", "freestyle", "circuit", "story1", "story2", "story3", "story4", "bg_main", "bg_sub"]:
-		var p := "res://assets/ui/thumbs/%s.jpg" % k
-		if ResourceLoader.exists(p):
-			_thumbs[k] = load(p)
 	hub = ModeHub.new()
 	hub.name = "ModeHub"
 	add_child(hub)
 	hub.setup(ui)
 	hub.action.connect(_hub_action)
-	if ResourceLoader.exists("res://assets/ui/thumbs/menu_art.jpg"):
-		_art = load("res://assets/ui/thumbs/menu_art.jpg")
 	_go("main")
 
 func _notification(what: int) -> void:
@@ -104,10 +97,28 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_VISIBILITY_CHANGED and is_inside_tree() and visible:
 		t = 0.0
 		_go("main")
+	if what == NOTIFICATION_VISIBILITY_CHANGED and is_inside_tree() and not is_visible_in_tree():
+		_free_art()
+
+## Ilustración de un mundo o fondo: se carga al enseñarla y se suelta al salir del menú (en el
+## móvil todas juntas ocupaban más memoria que la ciudad entera).
+func _thumb(k: String) -> Texture2D:
+	if not _thumbs.has(k):
+		var p := "res://assets/ui/thumbs/%s.jpg" % k
+		if not is_visible_in_tree() or not ResourceLoader.exists(p):
+			return null
+		_thumbs[k] = load(p)
+	return _thumbs[k]
+
+func _free_art() -> void:
+	_thumbs.clear()
+	for c in cards:
+		c.tex = null
 
 func _go(s: String) -> void:
 	screen = s
 	page = 0
+	_thumbs.erase("bg_sub" if s in ["main", "modes"] else "bg_main")
 	if hub:
 		hub.visible = s == "modes"
 	_build_cards()
@@ -129,7 +140,7 @@ func _pages() -> int:
 
 func _card(title: String, col: Color, art: String, cb: Callable) -> KitUI.Card:
 	var c := KitUI.Card.new(title, col, art)
-	c.tex = _thumbs.get(art)
+	c.tex = _thumb(art)
 	c.pressed.connect(cb)
 	add_child(c)
 	cards.append(c)
@@ -404,7 +415,7 @@ func coins() -> int:
 func _draw() -> void:
 	var f := _f()
 	if screen == "main":
-		KitUI.art_bg(self, size, _thumbs.get("bg_main"), 0.0)
+		KitUI.art_bg(self, size, _thumb("bg_main"), 0.0)
 		# columna oscura detrás de la lista (como las pinceladas de la hoja)
 		KitUI.brush(self, Rect2(Vector2(-20, 150) * f, Vector2(250, 196) * f), Color(0.01, 0.01, 0.05, 0.55))
 		KitUI.coin_chip(self, Vector2(size.x - 14.0 * f, 8.0 * f), coins(), 19.0 * f)
@@ -412,7 +423,7 @@ func _draw() -> void:
 		return
 	if screen == "modes":
 		return                                    # la pantalla de modalidades la dibuja ModeHub
-	KitUI.art_bg(self, size, _thumbs.get("bg_sub"), 0.5)
+	KitUI.art_bg(self, size, _thumb("bg_sub"), 0.5)
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.02, 0.1, 0.25))
 	KitUI.coin_chip(self, Vector2(size.x - 24, 22), coins(), 46.0)
 	match screen:
@@ -475,22 +486,6 @@ func _star_pill() -> void:
 	KitUI.brush(self, r.grow(6), Color(KitUI.INK, 0.9))
 	KitUI.star(self, r.position + Vector2(26, 22), 15)
 	KitUI.txt(self, r.position + Vector2(50, 33), s, 30, KitUI.WHITE)
-
-## Ilustración del atleta saltando sobre la ciudad (derecha), fundida con el mundo por la izquierda
-func _draw_menu_art() -> void:
-	if _art == null:
-		return
-	var ts := _art.get_size()
-	var h := size.y
-	var w := ts.x * h / ts.y
-	var x0 := size.x - w
-	var a := CompUI.ease_in(t, 0.0, 0.6)
-	var n := 24
-	for i in n:                                   # tiras verticales con alfa creciente (fundido)
-		var u0 := float(i) / n
-		var u1 := float(i + 1) / n
-		var al := clampf(u0 * 3.0, 0.0, 1.0) * a
-		draw_texture_rect_region(_art, Rect2(x0 + w * u0, 0, w * (u1 - u0) + 1, h), Rect2(ts.x * u0, 0, ts.x * (u1 - u0), ts.y), Color(1, 1, 1, al))
 
 func _draw_logo(p: Vector2) -> void:
 	var a := CompUI.ease_in(t, 0.0, 0.5)

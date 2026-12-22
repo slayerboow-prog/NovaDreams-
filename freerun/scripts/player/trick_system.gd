@@ -143,6 +143,8 @@ func reset(kind := "run", speed := 0.0) -> void:
 	twist_boost = 1.0
 	spin_bonus = 1.0
 	twist_stop_at = INF
+	twist_plan = 0
+	_plan_done = false
 	linked = false
 	twist_queue.clear()
 	twist_extra_halves = 0
@@ -470,6 +472,19 @@ const FLIP_TWIST_BOOST := 2.0       # tirabuzón con GIRO dentro de un mortal (p
 const KICK_SPIN_BOOST := 1.5        # piruetas sin mortal (rondada + GIRO, patada 360...): caben 3 en el rebote
 const TWIST_MODE_FLIP := 0.5           # zona TIRABUZÓN: el mortal gira a la mitad
 var flip_tw_boost := 1.0
+## GIRO mantenido dentro de un mortal: vueltas enteras que caben en el vuelo (0 = sin plan). El
+## tirabuzón se reparte para completarlas justo antes de caer, en vez de cortarse en la vuelta y media
+## cuando el mortal acababa antes que el vuelo. Soltar GIRO sigue parando donde se suelta.
+var twist_plan := 0
+var _plan_done := false
+var _plan_t := 0.0                   # s que quedan para completarlo
+const PLAN_FROM := 1.05              # vueltas ya hechas para empezar a planear (soltar antes: piru normal)
+const PLAN_ROUND := 0.65             # se redondea a la entera siguiente si faltaba algo menos de media
+const PLAN_LINKED := 0.12             # viene de rondada o flic-flac: el impulso ayuda a cerrar otra
+const PLAN_MAX_RATE := 44.0          # rad/s: más rápido no es creíble
+const PLAN_LET_GO := 16.0
+const PLAN_EXTRA := 0.15             # s que se puede alargar el mortal para acabar a la vez (desde muy alto no se estira más)
+const PLAN_END := 0.12               # s antes de caer: ya está recto para aterrizar
 func twist_input(x: float, dt: float, t: MoveTuning, held := false) -> void:
 	flip_tw_boost = 1.0
 	if _twist_locked():
@@ -478,7 +493,9 @@ func twist_input(x: float, dt: float, t: MoveTuning, held := false) -> void:
 	# por soltado GIRO y para en el medio tirabuzón siguiente; nunca gira de pie
 	if active and int(dir.get("pitch", 0)) != 0 and float(goal.get("pitch", 0)) > 0.0:
 		var fp := absf(float(total.pitch)) / (TAU * float(goal.pitch))
-		if fp > 0.97 or _time_left < 0.15:
+		if _plan_done and held:
+			return                               # vueltas completadas: recto hasta el suelo
+		if (fp > 0.97 or _time_left < 0.15) and twist_plan == 0:
 			x = 0.0
 			held = false
 	var u := clampf((absf(x) - TWIST_DEAD) / (1.0 - TWIST_DEAD), 0.0, 1.0)
@@ -531,9 +548,14 @@ func twist_input(x: float, dt: float, t: MoveTuning, held := false) -> void:
 				# Zona GIRO: tirabuzón a buen ritmo sin tocar el mortal (aunque vaya agrupado)
 				var g := clampf((absf(x) - TWIST_DEAD) / (TWIST_MODE_AT - TWIST_DEAD), 0.0, 1.0)
 				target = signf(x) * maxs * GIRO_FRAC * lerpf(0.3, 1.0, g)
+	target = _planned_rate(target, u, dt)
+	if _plan_done:
+		return
 	var acc: float
 	if u > 0.0 and signf(target) != signf(rate.twist) and absf(rate.twist) > 0.05:
 		acc = Settings.twist_accel * 1.6               # inversión: cambia de sentido enseguida
+	elif u > 0.0 and twist_plan > 0:
+		acc = 900.0
 	elif u > 0.0 and absf(target) >= absf(rate.twist):
 		acc = Settings.twist_accel * flip_tw_boost * flip_tw_boost   # cierra los brazos: acelera de golpe
 	elif u > 0.0:
@@ -604,6 +626,43 @@ func twist_input(x: float, dt: float, t: MoveTuning, held := false) -> void:
 			total.twist = 0.0
 			dir.twist = 0                        # toque accidental: sin tirabuzón
 			twist_manual = false
+
+## Velocidad para que quepan las vueltas enteras del plan (o `target` si no hay plan)
+func _planned_rate(target: float, u: float, dt: float) -> float:
+	var sgn := signf(target)
+	if u <= 0.0 or _time_left == INF or int(dir.get("pitch", 0)) == 0 or signf(float(total.twist)) != sgn:
+		if twist_plan > 0:
+			rate.twist = clampf(rate.twist, -PLAN_LET_GO, PLAN_LET_GO)      # suelta: abre los brazos y frena
+		twist_plan = 0
+		_plan_done = false
+		return target
+	var here := absf(float(total.twist))
+	if here < TAU * PLAN_FROM:
+		return target
+	if twist_plan == 0:
+		var fl := TAU * float(goal.pitch) - absf(float(total.pitch))
+		_plan_t = maxf(fl, 0.0) / maxf(absf(float(rate.pitch)), 2.5) + PLAN_EXTRA
+	else:
+		_plan_t -= dt
+	var room := maxf(minf(_plan_t, _time_left - PLAN_END), 0.001)
+	if _time_left > PLAN_END:
+		# Hasta dónde llegaría solo: ritmo normal y, pasada la vuelta y media, con los brazos cerrados
+		var nat := absf(target) / flip_tw_boost
+		var t1 := maxf(TAU * 1.5 - here, 0.0) / nat
+		var to := here + nat * room if t1 >= room else maxf(here, TAU * 1.5) + nat * FLIP_TWIST_BOOST * (room - t1)
+		var n := int(floor(to / TAU + PLAN_ROUND + (PLAN_LINKED if linked else 0.0)))
+		if n > twist_plan and n * TAU > here and (n * TAU - here) / room <= PLAN_MAX_RATE:
+			twist_plan = n
+	if twist_plan == 0:
+		return target
+	var rem := twist_plan * TAU - here
+	if rem <= absf(rate.twist) / 60.0 or rem <= 0.02:
+		total.twist = sgn * twist_plan * TAU
+		rate.twist = 0.0
+		settled.twist = true
+		_plan_done = true
+		return 0.0
+	return sgn * clampf(minf(rem / room, sqrt(1800.0 * rem)), 6.0, PLAN_MAX_RATE)
 
 ## Pide una vuelta más del mortal en curso (botón de mortal pulsado otra vez). Con force, en
 ## cualquier momento; sin él, solo si la vuelta en curso ya pasó de la mitad. Se agrupa a tope:
@@ -925,7 +984,11 @@ func shown_twist() -> float:
 ## Tiempo que le falta al tirabuzón para terminar (0 si no hay tirabuzón pendiente). Sirve para
 ## que el mortal no acabe antes: el tirabuzón se hace DENTRO del mortal, nunca ya de pie.
 func _twist_time_left() -> float:
-	if dir.twist == 0 or settled.twist or style in ["chutada", "side", "cork", "kick"]:
+	if dir.twist == 0 or settled.twist:
+		return 0.0
+	if twist_plan > 0 and twist_hold:
+		return maxf(_plan_t, 0.02)               # mortal y tirabuzón acaban a la vez
+	if style in ["chutada", "side", "cork", "kick"]:
 		return 0.0
 	var tw := absf(float(total.twist))
 	var left := 0.0

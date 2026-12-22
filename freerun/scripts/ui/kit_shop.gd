@@ -37,13 +37,13 @@ func setup(g: GameUI) -> void:
 	for i in 8:
 		var pth := "res://assets/ui/thumbs/skin%d.jpg" % i
 		thumbs.append(load(pth) if ResourceLoader.exists(pth) else null)
-	bg = load("res://assets/ui/thumbs/bg_sub.jpg") if ResourceLoader.exists("res://assets/ui/thumbs/bg_sub.jpg") else null
 	close_btn = KitUI.Btn.new("VOLVER", "chev_l", false)
 	close_btn.pressed.connect(close)
 	add_child(close_btn)
 	visible = false
 
 func open() -> void:
+	bg = load("res://assets/ui/thumbs/bg_sub.jpg") if ResourceLoader.exists("res://assets/ui/thumbs/bg_sub.jpg") else null
 	visible = true
 	t = 0.0
 	sel = Shop.equipped()
@@ -56,6 +56,7 @@ func open() -> void:
 
 func close() -> void:
 	visible = false
+	bg = null
 	_preview_skin = ""
 	if ui.game:
 		ui.game.apply_outfit()           # vuelve a la equipación puesta (la vista previa la cambia)

@@ -58,7 +58,7 @@ const PAGES := [
 var ui: GameUI
 var page := 0
 var t := 0.0
-var _tex := {}
+var _tex := {}                      # arte de cada pantalla: ruta (solo se carga la que se ve: 60 MB menos)
 var _art: TextureRect
 var _old: TextureRect               # arte anterior (fundido al cambiar)
 var _ext: TextureRect               # arte más estrecho que la pantalla: se completa en espejo
@@ -81,7 +81,7 @@ func setup(g: GameUI) -> void:
 		var a := String(pg.art)
 		for p in ["res://assets/ui/modes/%s.jpg" % a, "res://assets/ui/thumbs/%s.jpg" % a]:
 			if ResourceLoader.exists(p):
-				_tex[a] = load(p)
+				_tex[a] = p
 				break
 	if ResourceLoader.exists("res://assets/ui/thumbs/skin0.jpg"):
 		_avatar = load("res://assets/ui/thumbs/skin0.jpg")
@@ -141,7 +141,7 @@ func show_page(i: int, fade := true) -> void:
 		_old.visible = true
 		_fade = 0.0
 	page = i
-	_art.texture = _tex.get(String(pg().art))
+	_art.texture = load(_tex[String(pg().art)]) if is_visible_in_tree() and _tex.has(String(pg().art)) else null
 	_apply_fx(_art)
 	_ext.texture = _art.texture
 	_apply_fx(_ext)
@@ -172,6 +172,15 @@ func _apply_fx(r: TextureRect) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED and _art:
 		_layout()
+	elif what == NOTIFICATION_VISIBILITY_CHANGED and _art:
+		if is_visible_in_tree():
+			show_page(page, false)
+		else:                                  # jugando: el arte del menú no ocupa memoria
+			for r: TextureRect in [_art, _old, _ext]:
+				r.texture = null
+			_fade = 1.0
+			_art.modulate.a = 1.0
+			_old.visible = false
 
 ## Escala del arte: a la altura de la pantalla, anclado a la izquierda (el panel, el logo y los
 ## botones nunca se cortan). Si el arte es más ancho se recorta por la derecha; si es más
@@ -212,6 +221,8 @@ func _process(dt: float) -> void:
 		_fade = minf(_fade + dt / 0.35, 1.0)
 		_art.modulate.a = _fade
 		_old.visible = _fade < 1.0
+		if _fade >= 1.0:
+			_old.texture = null
 	_press_t = maxf(_press_t - dt, 0.0)
 	for c in _clouds:
 		c.x = fmod(c.x + c.v * dt, 1.4)

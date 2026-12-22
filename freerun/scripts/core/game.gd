@@ -520,6 +520,7 @@ func _save_notice(text: String) -> void:
 func start_mode(id: String) -> void:
 	CreatorMode.close_silent(self)
 	Origins.clear(self)
+	ProcCourseHost.clear(self)            # el circuito generado anterior ya no hace falta (se monta después si toca)
 	_leave_comp()
 	if mode:
 		mode.stop()
@@ -542,6 +543,7 @@ func start_mode(id: String) -> void:
 ## Partida competitiva 1 vs 1 contra `opp` ({name, cups, skill, seed, ...})
 func start_comp(mode_id: String, tier: int, opp: Dictionary) -> void:
 	Origins.clear(self)
+	ProcCourseHost.clear(self)
 	_leave_comp()
 	if mode:
 		mode.stop()
@@ -845,6 +847,14 @@ func _diag_send(hb: Dictionary, bg: bool) -> void:
 			if not d.has("error"):
 				return
 
+## Memoria en uso (MB). En la web publicada Godot siempre da 0: se mide la de la página (nunca baja,
+## así que también es el pico); la expone el script de export_presets.cfg (html/head_include).
+static func _mem_mb() -> int:
+	if OS.has_feature("web"):
+		var v = JavaScriptBridge.eval("window.__frheap?Math.round(window.__frheap()/1048576):0", true)
+		return int(v) if v != null else 0
+	return int(OS.get_static_memory_usage() / 1048576)
+
 func _tick_diag(dt: float) -> void:
 	if not OS.has_feature("web"):
 		return
@@ -857,7 +867,7 @@ func _tick_diag(dt: float) -> void:
 	if ui.map_screen and ui.map_screen.visible:
 		where += " · mapa abierto"
 	var hb := {"t": int(Time.get_unix_time_from_system()), "min": snappedf(_diag_play / 60.0, 0.1),
-		"mem": OS.get_static_memory_usage() / 1048576, "peak": OS.get_static_memory_peak_usage() / 1048576,
+		"mem": _mem_mb(), "peak": _mem_mb(),
 		"vmem": int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0),
 		"fps": int(Engine.get_frames_per_second()), "where": where, "v": GameUI.VERSION,
 		"pos": str(player.global_position.snapped(Vector3.ONE)) if player and not in_menu else "",
@@ -896,7 +906,7 @@ func _tick_perf() -> void:
 	ui.perf_panel.set_measuring(perf.active, perf.duration - perf.elapsed)
 	if done:
 		var r := perf.report()
-		r["mem_mb"] = int(OS.get_static_memory_usage() / 1048576)
+		r["mem_mb"] = _mem_mb()
 		r["vmem_mb"] = int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0)
 		set_paused(true)
 		ui.show_pause(false)
