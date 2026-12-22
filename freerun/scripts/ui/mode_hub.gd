@@ -23,22 +23,24 @@ const PAGES := [
 		"hits": [["play", Rect2(18, 311, 228, 50), "btn"], ["diff_l", Rect2(156, 145, 26, 30), "diff_l"],
 			["diff_r", Rect2(228, 145, 26, 30), "diff_r"], ["diff", Rect2(181, 148, 46, 24), "diff"]],
 		"fx": [[1, 278, 124, 332, 162, 0.004, 3.2], [1, 562, 52, 600, 96, 0.003, 2.6]]},
-	{"id": "origins", "art": "origins", "size": Vector2(834, 378), "sky": Vector2(0.10, 0.30), "birds": 4,
-		"hits": [["play", Rect2(20, 311, 232, 50), "btn"]],
-		"fx": [[2, 288, 268, 324, 372, 0.0016, 2.4], [2, 424, 262, 458, 372, 0.0016, 2.0], [2, 643, 212, 668, 262, 0.0014, 2.2],
-			[3, 492, 132, 558, 190, 0.010, 0.9], [3, 250, 82, 312, 142, 0.008, 0.7], [3, 770, 140, 834, 190, 0.008, 1.1],
-			[0, 238, 186, 306, 262, 0.004, 1.3], [0, 760, 226, 834, 292, 0.004, 1.1], [4, 560, 250, 760, 300, 0.35, 3.0]]},
+	{"id": "origins", "art": "origins", "layered": true, "mist": 0.30, "rays": 0.10, "vy": 0.06, "sparks": true, "size": Vector2(1672, 941), "sky": Vector2(0.04, 0.22), "birds": 4,
+		"hits": [["play", Rect2(34, 690, 480, 110), "btn"]],
+		"fx": [[2, 578, 556, 652, 750, 0.0016, 2.4], [2, 862, 552, 910, 652, 0.0014, 2.0], [2, 1178, 680, 1246, 815, 0.0014, 2.2],
+			[3, 466, 92, 598, 192, 0.008, 0.9], [3, 940, 292, 1084, 412, 0.008, 0.7], [3, 1430, 138, 1586, 264, 0.008, 1.1],
+			[0, 566, 774, 730, 910, 0.004, 1.3], [0, 1500, 480, 1672, 640, 0.004, 1.1], [4, 1296, 385, 1340, 610, 0.4, 3.0],
+			[1, 946, 668, 984, 780, 0.003, 2.4]]},
 	{"id": "neon", "art": "neon", "size": Vector2(831, 281), "sky": Vector2.ZERO, "birds": 0,
 		"hits": [["play", Rect2(20, 233, 222, 40), "btn"]],
 		"fx": [[4, 286, 52, 334, 276, 0.6, 5.0], [4, 640, 60, 790, 140, 0.35, 3.3], [4, 420, 20, 470, 110, 0.5, 6.1],
 			[4, 690, 130, 760, 170, 0.5, 4.2], [0, 752, 140, 831, 240, 0.004, 1.2]]},
-	{"id": "desafios", "art": "desafios", "size": Vector2(834, 281), "sky": Vector2(0.14, 0.42), "birds": 3,
-		"hits": [["play", Rect2(20, 234, 224, 40), "btn"]],
-		"fx": [[1, 702, 82, 806, 146, 0.006, 3.6], [1, 392, 72, 420, 182, 0.003, 2.6], [1, 588, 62, 626, 130, 0.003, 2.2]]},
-	{"id": "competitivo", "art": "competitivo", "size": Vector2(831, 269), "sky": Vector2(0.14, 0.36), "birds": 3,
-		"hits": [["play", Rect2(20, 222, 218, 40), "btn"]],
-		"fx": [[1, 355, 88, 472, 142, 0.004, 2.8], [1, 668, 58, 792, 128, 0.004, 3.1], [1, 262, 92, 300, 150, 0.003, 2.4],
-			[1, 640, 96, 672, 150, 0.003, 2.7], [4, 528, 64, 606, 146, 0.25, 2.0]]},
+	{"id": "desafios", "art": "desafios", "layered": true, "rays": 0.07, "vy": 0.06, "size": Vector2(1672, 941), "sky": Vector2(0.03, 0.22), "birds": 3,
+		"hits": [["play", Rect2(30, 748, 536, 110), "btn"]],
+		"fx": [[1, 1362, 208, 1632, 368, 0.006, 3.6], [1, 750, 210, 804, 466, 0.003, 2.6], [1, 1318, 400, 1390, 596, 0.003, 2.2],
+			[1, 570, 440, 598, 556, 0.003, 2.9], [0, 484, 350, 566, 530, 0.004, 1.2]]},
+	{"id": "competitivo", "art": "competitivo", "layered": true, "rays": 0.06, "vy": 0.06, "confetti": true, "crowd": [Rect2(790, 512, 170, 34), Rect2(1140, 512, 130, 34), Rect2(1424, 490, 240, 50), Rect2(800, 594, 130, 26), Rect2(1424, 600, 240, 30)], "size": Vector2(1672, 941), "sky": Vector2(0.03, 0.24), "birds": 3,
+		"hits": [["play", Rect2(32, 750, 528, 110), "btn"]],
+		"fx": [[1, 678, 258, 786, 572, 0.003, 2.6], [1, 1290, 262, 1396, 580, 0.003, 2.9], [4, 1416, 290, 1640, 466, 0.18, 2.0],
+			[4, 798, 416, 944, 506, 0.18, 2.4], [4, 830, 700, 1240, 800, 0.25, 1.6], [4, 960, 160, 1120, 380, 0.12, 1.3]]},
 	{"id": "creator", "art": "creator_home", "size": Vector2(1672, 941), "sky": Vector2(0.03, 0.22), "birds": 4,
 		"hits": [["page:0", Rect2(42, 226, 330, 76), "btn"], ["page:4", Rect2(42, 313, 318, 72), "btn"],
 			["page:3", Rect2(42, 397, 318, 72), "btn"], ["page:6", Rect2(42, 480, 318, 72), "btn"],
@@ -61,6 +63,8 @@ var t := 0.0
 var _tex := {}                      # arte de cada pantalla: ruta (solo se carga la que se ve: 60 MB menos)
 var _art: TextureRect
 var _old: TextureRect               # arte anterior (fundido al cambiar)
+var _panel: TextureRect             # páginas por capas: logo, textos y botón (encima del fondo)
+var _bits: Array = []               # confeti y destellos
 var _ext: TextureRect               # arte más estrecho que la pantalla: se completa en espejo
 var _fade := 1.0
 var _press := ""                    # botón pulsado (destello)
@@ -89,6 +93,10 @@ func setup(g: GameUI) -> void:
 	_ext = _make_rect()
 	_ext.flip_h = true
 	_art = _make_rect()
+	_panel = _make_rect()
+	_panel.material = null
+	for i in 46:
+		_bits.append([randf(), randf(), randf_range(0.5, 1.0), randf() * TAU])
 	_cloud = _make_cloud()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
@@ -138,6 +146,7 @@ func show_page(i: int, fade := true) -> void:
 		_copy_fx(_old, _art)
 		_old.position = _art.position
 		_old.size = _art.size
+		_old.material.set_shader_parameter("layered", false)
 		_old.visible = true
 		_fade = 0.0
 	page = i
@@ -145,8 +154,27 @@ func show_page(i: int, fade := true) -> void:
 	_apply_fx(_art)
 	_ext.texture = _art.texture
 	_apply_fx(_ext)
+	_apply_layers()
 	_layout()
 	queue_redraw()
+
+func layered() -> bool:
+	return bool(pg().get("layered", false))
+
+func _layer(suffix: String) -> Texture2D:
+	var p := "res://assets/ui/modes/%s.png" % suffix
+	return load(p) if is_visible_in_tree() and ResourceLoader.exists(p) else null
+
+func _apply_layers() -> void:
+	var on := layered() and _art.texture != null
+	var m: ShaderMaterial = _art.material
+	_panel.texture = _layer("%s_panel" % pg().art) if on else null
+	_panel.visible = on
+	m.set_shader_parameter("sky_mask", _layer("%s_sky" % pg().art) if on else null)
+	m.set_shader_parameter("clouds", _layer("clouds") if on else null)
+	m.set_shader_parameter("mist", float(pg().get("mist", 0.0)))
+	m.set_shader_parameter("rays", float(pg().get("rays", 0.0)))
+	m.set_shader_parameter("layered", on)
 
 static func _copy_fx(dst: TextureRect, src: TextureRect) -> void:
 	for k in ["zr", "zp", "zn"]:
@@ -176,8 +204,10 @@ func _notification(what: int) -> void:
 		if is_visible_in_tree():
 			show_page(page, false)
 		else:                                  # jugando: el arte del menú no ocupa memoria
-			for r: TextureRect in [_art, _old, _ext]:
+			for r: TextureRect in [_art, _old, _ext, _panel]:
 				r.texture = null
+			for k in ["sky_mask", "clouds"]:
+				_art.material.set_shader_parameter(k, null)
 			_fade = 1.0
 			_art.modulate.a = 1.0
 			_old.visible = false
@@ -206,6 +236,14 @@ func _layout() -> void:
 		return
 	var sz: Vector2 = pg().size
 	var s := art_scale()
+	if layered():                                 # el fondo llena la pantalla; el panel va a la altura
+		var c := maxf(size.y / sz.y, size.x / sz.x) * (1.018 + 0.018 * sin(t * 0.11))   # acercamiento muy lento
+		_art.size = sz * c
+		_art.position = Vector2((size.x - sz.x * c) * (0.5 + 0.5 * sin(t * 0.07)), (size.y - sz.y * c) * float(pg().vy))
+		_panel.position = Vector2.ZERO
+		_panel.size = Vector2(sz.y * 648.0 / 941.0, sz.y) * s
+		_ext.visible = false
+		return
 	_art.position = art_origin()
 	_art.size = sz * s
 	_ext.position = Vector2(_art.size.x, 0)
@@ -223,6 +261,9 @@ func _process(dt: float) -> void:
 		_old.visible = _fade < 1.0
 		if _fade >= 1.0:
 			_old.texture = null
+	if layered():
+		_layout()
+		_panel.modulate.a = _fade
 	_press_t = maxf(_press_t - dt, 0.0)
 	for c in _clouds:
 		c.x = fmod(c.x + c.v * dt, 1.4)
@@ -316,6 +357,7 @@ func _draw() -> void:
 	var p := pg()
 	var s := art_scale()
 	_draw_sky(p)
+	_draw_bits(p)
 	if p.get("drawn", false):
 		_draw_train_panel()
 	for h in p.hits:
@@ -338,7 +380,7 @@ func _draw_sky(p: Dictionary) -> void:
 	var ar := Rect2(_art.position, _art.size)
 	var y0 := ar.position.y + ar.size.y * sky.x
 	var hh := ar.size.y * (sky.y - sky.x)
-	for c in _clouds:
+	for c in ([] if layered() else _clouds):
 		var w := size.y * 0.42 * float(c.s)
 		var x := -w + float(c.x) / 1.4 * (size.x + w * 2.0)
 		var y := y0 + hh * float(c.y) * 0.7
@@ -346,7 +388,8 @@ func _draw_sky(p: Dictionary) -> void:
 	var n := int(p.get("birds", 0))
 	for i in mini(n, _birds.size()):
 		var b: Dictionary = _birds[i]
-		var x := -40.0 + float(b.x) / 1.3 * (size.x + 80.0)
+		var x0 := size.x * 0.36 if layered() else -40.0       # por capas: fuera del panel
+		var x := x0 + float(b.x) / 1.3 * (size.x + 40.0 - x0)
 		var y := y0 + hh * (0.2 + float(b.y) * 0.6) + sin(t * 0.8 + float(b.ph)) * 6.0
 		var sc := size.y / 720.0 * 9.0 * float(b.s)
 		var flap := sin(t * 9.0 + float(b.ph))
@@ -354,6 +397,47 @@ func _draw_sky(p: Dictionary) -> void:
 		var c := Vector2(x, y)
 		draw_polyline(PackedVector2Array([c + Vector2(-sc, -flap * sc * 0.6), c + Vector2(-sc * 0.4, -flap * sc * 0.15 - sc * 0.1), c,
 			c + Vector2(sc * 0.4, -flap * sc * 0.15 - sc * 0.1), c + Vector2(sc, -flap * sc * 0.6)]), col, maxf(1.5, sc * 0.18), true)
+
+## Punto del arte (px de la imagen) → pantalla
+func _art_pt(v: Vector2) -> Vector2:
+	return _art.position + v * _art.size / Vector2(pg().size)
+
+## Vida en la escena: confeti y flashes del público (COMPETITIVO), motas de luz (ORIGINS)
+func _draw_bits(p: Dictionary) -> void:
+	var k := size.y / 720.0
+	if p.get("confetti", false):
+		var cols := [KitUI.YEL, Color("2f8bff"), Color("ff3b5c"), Color.WHITE, Color("a855ff")]
+		for i in _bits.size():
+			var b: Array = _bits[i]
+			var y := fposmod(b[1] + t * 0.045 * b[2], 1.0)
+			var x: float = 0.45 + 0.55 * float(b[0]) + sin(t * 0.8 + b[3]) * 0.012
+			var a: float = t * (1.5 + b[2] * 2.0) + b[3]
+			var w: float = 10.0 * k * b[2]
+			var u := Vector2(cos(a * 0.6), sin(a * 0.6)) * w
+			var v := Vector2(-u.y, u.x) * 0.55 * cos(a)          # gira y se ve de canto
+			var c := Vector2(x * size.x, y * size.y)
+			if absf(cos(a)) > 0.08:
+				draw_colored_polygon(PackedVector2Array([c - u - v, c + u - v, c + u + v, c - u + v]), Color(cols[i % cols.size()], 0.85 * smoothstep(0.0, 0.1, y) * smoothstep(1.0, 0.85, y)))
+	var crowd: Array = p.get("crowd", [])
+	for i in crowd.size() * 2:
+		var n := floorf(t * 1.4 + i * 0.37)
+		var f := fposmod(t * 1.4 + i * 0.37, 1.0)
+		if f < 0.22:
+			var r: Rect2 = crowd[i % crowd.size()]
+			var h := Vector2(fposmod(sin(n * 12.9 + i * 78.2) * 43758.5, 1.0), fposmod(sin(n * 39.3 + i * 11.1) * 24634.6, 1.0))
+			_glint(_art_pt(r.position + r.size * h), 13.0 * k, 1.0 - f / 0.22, Color.WHITE)
+	if p.get("sparks", false):
+		for i in 26:
+			var b: Array = _bits[i]
+			var y := fposmod(b[1] - t * 0.02 * b[2], 1.0)
+			var x: float = 0.36 + 0.64 * float(b[0]) + sin(t * 0.5 + b[3]) * 0.015
+			_glint(Vector2(x * size.x, y * size.y), 5.0 * k * b[2], (0.45 + 0.4 * sin(t * 2.0 + b[3])) * smoothstep(0.0, 0.2, y) * smoothstep(1.0, 0.8, y), Color(0.6, 0.9, 1.0))
+
+func _glint(c: Vector2, r: float, a: float, col: Color) -> void:
+	draw_circle(c, r * 0.9, Color(col, a * 0.16))
+	draw_circle(c, r * 0.3, Color(col, a))
+	draw_line(c - Vector2(r, 0), c + Vector2(r, 0), Color(col, a * 0.7), maxf(1.0, r * 0.12))
+	draw_line(c - Vector2(0, r), c + Vector2(0, r), Color(col, a * 0.7), maxf(1.0, r * 0.12))
 
 ## Botón pintado: destello al pulsar y una franja de luz que lo recorre cada pocos segundos
 func _draw_btn_fx(r: Rect2, id: String) -> void:
