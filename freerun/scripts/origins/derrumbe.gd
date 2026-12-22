@@ -501,7 +501,7 @@ func _sonar(n: String, p: Vector3, vol: float, tono: float) -> void:
 	_nv = (_nv + 1) % _voz.size()
 	a.stream = _son[n]
 	a.position = p
-	a.volume_db = linear_to_db(clampf(vol, 0.02, 1.4))
+	a.volume_db = linear_to_db(clampf(vol, 0.02, 1.4)) - 5.0
 	a.pitch_scale = maxf(tono, 0.4)
 	a.play()
 
