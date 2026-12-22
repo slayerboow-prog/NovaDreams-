@@ -182,6 +182,7 @@ func _run_all() -> void:
 	await t_flick_tuck_after_twist()
 	await t_flip_wall_to_wall()
 	await t_post_precision()
+	t_safe_save()
 	await t_progression()
 	await t_rpg()
 	await t_battle_pass()
@@ -7099,7 +7100,7 @@ func t_multi_flips() -> void:
 func t_competitive() -> void:
 	player.camera_yaw = 0.0                 # los pilotos de abajo dan el movimiento en coordenadas del mundo
 	Settings.rotation_assist = 2
-	Cups.PATH = "user://competitive_test.cfg"
+	Cups.PATH = SafeFile.path("competitive_test.cfg")
 	Cups._defaults()
 	# 1 · Copas: dificultad, rival más fuerte, protección de novato
 	var w_e := Cups.delta_for("win", 0, 500, 500)
@@ -7731,12 +7732,19 @@ func t_slots() -> void:
 		var escaped := false
 		for d: Vector3 in dirs:
 			await place(p + Vector3(0, 0.05, 0), d)
-			await run(func(i, f):
+			_f = 0
+			_script = func(i, f):
 				var y := player.camera_yaw
 				i.move = Vector2(d.dot(Vector3(cos(y), 0, -sin(y))), d.dot(Vector3(-sin(y), 0, -cos(y))))
 				i.jump_pressed = f == 20 or f == 50
-				i.jump_held = f > 18 and f < 40, 80)
-			var dd := Vector2(player.global_position.x - p.x, player.global_position.z - p.z).length()
+				i.jump_held = f > 18 and f < 40
+			var dd := 0.0
+			for _k in 80:                     # a 2 m del hueco ya está fuera: no hace falta esperar más
+				await get_tree().physics_frame
+				dd = Vector2(player.global_position.x - p.x, player.global_position.z - p.z).length()
+				if dd > 2.0:
+					break
+			_script = Callable()
 			if dd > 2.0 or player.global_position.y > p.y + 1.0:
 				escaped = true
 				break
@@ -7941,6 +7949,102 @@ func t_map_modes() -> void:
 
 ## Niveles y atributos: los combos dan XP, se sube de nivel, se gastan puntos y cada atributo cambia
 ## el movimiento de verdad (y con todo a 0 el atleta es el de siempre).
+## Guardado a prueba de cortes: archivo cortado, alterado, antiguo, corte entre pasos y datos raros
+func t_safe_save() -> void:
+	var p := SafeFile.path("save_test.cfg")
+	var put := func(path: String, text: String) -> void:
+		var f := FileAccess.open(path, FileAccess.WRITE)
+		f.store_string(text)
+		f.close()
+	var wipe := func() -> void:
+		for e in ["", ".tmp", ".bak", ".old", ".broken"]:
+			DirAccess.remove_absolute(p + e) if FileAccess.file_exists(p + e) else OK
+		SafeFile._seq.erase(p)
+		SafeFile._good.erase(p)
+	var sv: Node = load("res://scripts/core/save_data.gd").new()      # partida aparte de la del juego
+	sv.PATH = p
+	check("Guardado: las pruebas no tocan los datos del jugador", SaveData.PATH.begins_with("user://test_") and Settings.PATH.begins_with("user://test_"), SaveData.PATH)
+	wipe.call()
+	sv.load_data()
+	check("Guardado: sin archivo empieza de cero y sin avisos", sv.coins == 0 and sv.load_note == "")
+	for c in [100, 200, 300]:
+		sv.coins = c
+		sv.records["r"] = c
+		sv.save()
+	sv.load_data()
+	check("Guardado: se lee lo último", sv.coins == 300 and sv.records.r == 300 and sv.load_note == "", str(sv.coins))
+	var good := FileAccess.get_file_as_string(p)
+	var bad_cuts := []
+	for i in 40:                              # cortado en 40 sitios distintos
+		put.call(p, good.left(int(good.length() * i / 40.0)))
+		sv.load_data()
+		if sv.coins < 200 or sv.load_note == "":
+			bad_cuts.append([i, sv.coins, sv.load_note])
+		wipe.call()
+		sv.coins = 200
+		sv.save()
+		sv.coins = 300
+		sv.save()
+	check("Guardado: cortado por cualquier sitio se recupera la copia y se avisa", bad_cuts.is_empty(), str(bad_cuts))
+	put.call(p, FileAccess.get_file_as_string(p).replace("coins=300", "coins=999999"))
+	sv.load_data()
+	check("Guardado: alterado a mano no se acepta", sv.coins == 200, str(sv.coins))
+	check("Guardado: el archivo dañado se conserva aparte", FileAccess.file_exists(p + ".broken"))
+	sv.load_data()
+	check("Guardado: recuperado, la siguiente vez ya es normal", sv.coins == 200 and sv.load_note == "")
+	# corte justo entre los dos pasos: el bueno ya es .bak y el nuevo sigue siendo .tmp
+	sv.coins = 555
+	sv.save()
+	DirAccess.rename_absolute(p, p + ".tmp")
+	sv.load_data()
+	check("Guardado: un corte entre pasos no pierde lo último", sv.coins == 555, str(sv.coins))
+	put.call(p + ".tmp", "; freerun-save 1 99\n[data]\ncoins=1")
+	sv.load_data()
+	check("Guardado: una escritura a medias no toca el archivo bueno", sv.coins == 555 and sv.load_note == "", str(sv.coins))
+	for e in ["", ".tmp", ".bak", ".old"]:
+		put.call(p + e, "basura {{{")
+	sv.load_data()
+	check("Guardado: si todo está roto empieza de cero, avisa y funciona", sv.coins == 0 and sv.load_note != "" and sv.progress.level == 1)
+	# guardado de la versión publicada (sin cabecera ni suma)
+	wipe.call()
+	var old := ConfigFile.new()
+	old.set_value("data", "coins", 77)
+	old.set_value("data", "records", {"park_deriva": 31.5})
+	old.set_value("data", "progress", {"v": 2, "level": 9, "xp": 50, "total_xp": 9000, "points": 3, "stats": {"fuerza": 4}, "collected": {"a": true}})
+	old.save(p)
+	sv.load_data()
+	check("Guardado: el de la versión publicada se lee entero", sv.coins == 77 and sv.records.park_deriva == 31.5 and sv.progress.level == 9 and sv.progress.stats.fuerza == 4 and sv.progress.collected.has("a") and sv.load_note == "", str(sv.progress))
+	sv.save()
+	sv.load_data()
+	check("Guardado: y pasa al formato nuevo sin perder nada", sv.coins == 77 and sv.progress.level == 9 and FileAccess.get_file_as_string(p).begins_with(SafeFile.HEAD))
+	var back := ConfigFile.new()
+	check("Guardado: el formato nuevo lo lee la versión anterior", back.load(p) == OK and back.get_value("data", "coins", 0) == 77)
+	# datos con otra forma
+	wipe.call()
+	old.set_value("data", "stats", "texto")
+	old.set_value("data", "coins", -5)
+	old.set_value("data", "records", {"bueno": 5, "malo": NAN})
+	old.set_value("data", "progress", {"v": 2, "level": 9999, "xp": "x", "points": -3, "stats": {"fuerza": 500, "salud": "x"}, "collected": 7})
+	old.save(p)
+	sv.load_data()
+	var pr: Dictionary = sv.progress
+	check("Guardado: datos con otra forma se corrigen sin perder los buenos", sv.stats is Dictionary and sv.coins == 0 and sv.records == {"bueno": 5}
+		and pr.level == Progression.MAX_LEVEL and pr.xp == 0 and pr.points == 0 and pr.stats.fuerza == 10 and pr.stats.salud == 0 and pr.collected is Dictionary, str(pr))
+	# autoguardado
+	sv.save()
+	sv.add_xp(40)
+	sv._process(SaveData.AUTOSAVE - 1.0)
+	var early: bool = sv._dirty
+	sv._process(1.5)
+	var t0 := Time.get_ticks_usec()
+	for i in 20:
+		sv.save()
+	var ms := (Time.get_ticks_usec() - t0) / 20000.0
+	check("Guardado: lo ganado se guarda solo a los 15 s", early and not sv._dirty)
+	check("Guardado: guardar no da tirones (%.2f ms)" % ms, ms < 8.0)
+	wipe.call()
+	sv.free()
+
 func t_progression() -> void:
 	var p := Progression.default_progress()
 	var base := Progression.tuned(p)

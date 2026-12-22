@@ -53,13 +53,23 @@ jobs:
         working-directory: freerun
         run: timeout 300 "$HOME/godot" --headless --import
 
-      - name: Pruebas de gameplay
+      # Las tres a la vez: cada una usa su propia carpeta de datos (SafeFile.dir)
+      - name: Pruebas (gameplay, acrobacias y Creator)
         working-directory: freerun
-        run: timeout 600 "$HOME/godot" --headless --fixed-fps 60 res://tests/test_runner.tscn
-
-      - name: Aceptación de acrobacias (ruta táctil)
-        working-directory: freerun
-        run: timeout 600 "$HOME/godot" --headless --fixed-fps 60 res://tests/acceptance_tricks.tscn
+        run: |
+          run() { timeout 1200 "$HOME/godot" --headless --fixed-fps 60 "res://tests/$1.tscn" > "$RUNNER_TEMP/$1.log" 2>&1; }
+          run test_runner & A=$!
+          run acceptance_tricks & B=$!
+          run test_creator & C=$!
+          bad=0
+          wait $A || bad=1
+          wait $B || bad=1
+          wait $C || bad=1
+          for t in test_runner acceptance_tricks test_creator; do
+            echo "::group::$t"; cat "$RUNNER_TEMP/$t.log"; echo "::endgroup::"
+            grep -aE "^  FAIL|SCRIPT ERROR|superad" "$RUNNER_TEMP/$t.log" || echo "$t: no llegó al final"
+          done
+          exit $bad
 
       - name: Clave de firma
         env:

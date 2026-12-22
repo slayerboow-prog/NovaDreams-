@@ -26,6 +26,9 @@ func _ready() -> void:
 	Settings.slow_motion = false
 	Settings.twist_slowmo = false
 	Settings.giro_in_salto = false         # estas pruebas usan el joystick GIRO aparte
+	Settings.parkour_auto = false
+	Settings.rpg_survival = false
+	Settings.takeoff_cam = false           # su cámara lenta alarga el tiempo real: los gestos de aquí duran fotogramas fijos
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--capture="):
 			capture_dir = a.substr(10)

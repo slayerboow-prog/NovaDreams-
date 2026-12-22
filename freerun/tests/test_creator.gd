@@ -27,6 +27,7 @@ func _ready() -> void:
 	await frames(5)
 	await t_format()
 	await t_store()
+	t_index()
 	await t_catalog()
 	await t_editor_ops()
 	t_showcase()
@@ -134,6 +135,17 @@ func t_store() -> void:
 	check("Borra el proyecto", CreatorStore.load_map(String(m.id)).is_empty() and not CreatorStore.list().any(func(e): return String(e.id) == String(m.id)))
 
 # ------------------------------------------------------------------ biblioteca
+
+func t_index() -> void:
+	var a := CreatorMap.new_map("Perdido", "Tester")
+	CreatorStore.save(a)
+	var n := CreatorStore.list().size()
+	var f := FileAccess.open(CreatorStore._dir() + "/index.json", FileAccess.WRITE)
+	f.store_string("{cortado")
+	f.close()
+	check("Lista de mapas dañada: se rehace con todos los mapas", CreatorStore.list().size() == n and CreatorStore.list().any(func(e): return String(e.name) == "Perdido"), str(CreatorStore.list()))
+	CreatorStore.delete(String(a.id))
+	check("Un mapa borrado no reaparece", CreatorStore.list().size() == n - 1)
 
 func t_catalog() -> void:
 	var m := CreatorMap.new_map("Catálogo", "Tester")

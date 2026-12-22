@@ -77,16 +77,22 @@ static func migrate(p: Dictionary) -> Dictionary:
 	var d := default_progress()
 	if p.is_empty():
 		return d
-	if int(p.get("v", 1)) < VERSION:
+	var pv = p.get("v", 1)
+	if not (pv is int or pv is float) or int(pv) < VERSION:
 		p.stats = d.stats.duplicate()
-		p.points = (int(p.get("level", 1)) - 1) * POINTS_PER_LEVEL
+		p.points = (maxi(int(p.level) if p.get("level") is int or p.get("level") is float else 1, 1) - 1) * POINTS_PER_LEVEL
 		p.v = VERSION
 	for k in d:
 		if not p.has(k):
 			p[k] = d[k]
+		elif typeof(p[k]) != typeof(d[k]):      # dato con otra forma (archivo alterado)
+			p[k] = int(p[k]) if d[k] is int and p[k] is float and is_finite(p[k]) else d[k]
+	p.level = clampi(p.level, 1, MAX_LEVEL)
+	for k in ["xp", "total_xp", "points"]:
+		p[k] = maxi(p[k], 0)
 	for k in STATS:
-		if not p.stats.has(k):
-			p.stats[k] = 0
+		var v = p.stats.get(k, 0)
+		p.stats[k] = clampi(int(v), 0, stat_max(k)) if v is int or (v is float and is_finite(v)) else 0
 	for k in p.stats.keys():
 		if not k in STATS:
 			p.stats.erase(k)

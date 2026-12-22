@@ -12,7 +12,7 @@ extends Node
 signal changed
 signal season_changed(old_season: int, new_season: int, rewards: Array)
 
-var PATH := "user://competitive.cfg"     # (las pruebas usan otro archivo)
+var PATH := SafeFile.path("competitive.cfg")     # (las pruebas usan otro archivo)
 const SALT := "profect-freerunn-cups-v1"
 const HISTORY_MAX := 25
 
@@ -51,8 +51,8 @@ static func _digest(d: Dictionary) -> String:
 	return (JSON.stringify(d, "", true) + SALT).sha256_text()
 
 func load_data() -> void:
-	var cfg := ConfigFile.new()
-	if cfg.load(PATH) != OK:
+	var cfg: ConfigFile = SafeFile.load_cfg(PATH).cfg
+	if cfg.get_sections().is_empty():
 		_defaults()
 		return
 	var d: Dictionary = cfg.get_value("cups", "data", {})
@@ -110,7 +110,7 @@ func save() -> void:
 	var d := _payload()
 	cfg.set_value("cups", "data", d)
 	cfg.set_value("cups", "sig", _digest(d))
-	cfg.save(PATH)
+	SafeFile.save_cfg(PATH, cfg)
 	changed.emit()
 
 # ------------------------------------------------------------------ ligas y recompensas
