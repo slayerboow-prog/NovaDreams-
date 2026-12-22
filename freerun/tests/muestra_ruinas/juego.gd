@@ -3,6 +3,7 @@ extends Node3D
 ##   -- --data=<dir> --out=<dir> [--solo=carrera,valla...]   (con --write-movie graba el recorrido)
 var game: Node
 var player: PlayerController
+var ruinas: MuestraRuinas
 var arg := {}
 var _script: Callable
 var _f := 0
@@ -26,7 +27,9 @@ func _ready() -> void:
 	if game.crowd:
 		game.crowd.visible = false
 	var m := MuestraRuinas.new()
+	ruinas = m
 	game.add_child(m)
+	m.optimo = arg.has("optimo")
 	m.build(arg.data)
 	var e := Environment.new()
 	game.env.environment = e
@@ -124,6 +127,65 @@ func _mortal() -> void:
 	await until(func(): return player.tricks.total_pitch > 2.6, 120)
 	await shot("mortal")
 	await frames(40)
+
+## Cruce del puente de entrada: cada vano cede 0,5 s después de pisarlo. Montaje para comparar largos, no la mecánica final.
+func _cruce() -> void:
+	var l := float(ruinas.man.largo)
+	game.ui.visible = false
+	await place(Vector3(-l - 13, 0.1, 0.3), Vector3.RIGHT)
+	print("inicio fotograma ", Engine.get_frames_drawn())
+	await frames(24)
+	if arg.has("out"):
+		await shot("llegada")
+	var v: Array = ruinas.man.vanos
+	var t := {"a": -1, "b": -1, "n": 0}
+	var cola := []
+	_script = func(i: InputIntent, k: int):
+		var x := player.global_position.x
+		i.move = hacia(Vector3(9, 0, 3.5) if x > -1.0 else Vector3(x + 6, 0, 0))
+		i.sprint = true
+		if x > -l and t.a < 0: t.a = k
+		if arg.has("traza") and k % 12 == 0: print("cruce traza ", k, " ", player.global_position.snappedf(0.01), " v ", snappedf(player.velocity.length(), 0.1), " e ", player.state)
+		if x > 0 and t.b < 0: t.b = k
+		if t.n < v.size() and x > float(v[t.n][1]):
+			cola.append([k + 30, t.n])
+			t.n += 1
+		while not cola.is_empty() and k >= int(cola[0][0]):
+			ruinas.caer(cola.pop_front()[1])
+	if arg.has("lado"):                       # para el vídeo: cámara que acompaña desde el foso
+		var c := Camera3D.new()
+		add_child(c)
+		c.fov = 58
+		c.make_current()
+		for i in int(60.0 * (l + 13.0) / 8.0 + 330.0):
+			var x := clampf(player.global_position.x, -l, 0.0) - 3.0
+			c.look_at_from_position(Vector3(x + 1.0, 1.4, 12.0), Vector3(x, -1.2, 0))
+			await get_tree().physics_frame
+		_script = Callable()
+		return
+	await until(func(): return player.global_position.x > -l * 0.42, 1500)
+	if arg.has("out"):
+		await shot("mitad")
+		var c := Camera3D.new()
+		add_child(c)
+		c.fov = 55
+		var x := player.global_position.x
+		c.look_at_from_position(Vector3(x + 3.5, -0.6, 10.5), Vector3(x - 1.5, -0.9, 0))
+		c.make_current()
+		await shot("lateral")
+		game.camera.cam.make_current()
+	await until(func(): return player.global_position.x > 5.0, 1500)
+	print("largo ", l, " cruce ", (int(t.b) - int(t.a)) / 60.0, " s, llega a y ", player.global_position.y)
+	_script = Callable()
+	await frames(75)
+	if arg.has("out"):
+		var c := Camera3D.new()
+		add_child(c)
+		c.fov = 60
+		c.look_at_from_position(Vector3(-l * 0.5 + 2, 7, 15), Vector3(-l * 0.5 + 1, -2, 0))
+		c.make_current()
+		await shot("despues")
+		game.camera.cam.make_current()
 
 func _hud() -> void:
 	arg["hud"] = "1"

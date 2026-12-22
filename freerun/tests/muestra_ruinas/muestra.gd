@@ -9,6 +9,10 @@ var man := {}
 var dir := ""
 var tris := 0
 var sun_dir := Vector3.UP
+var grupos := {}          # vanos que caen: número -> cuerpo con sus mallas y sus cajas
+var _mat := {}
+var optimo := false       # trozos de CELDA metros con niveles de detalle automáticos
+const CELDA := 13.0
 
 func tex(f: String, mip := true) -> ImageTexture:
 	var im := Image.load_from_file(dir + "/tex/" + f)
@@ -63,7 +67,14 @@ func build(d: String) -> void:
 		mi.name = n
 		mi.mesh = am
 		tris += int(e.nt)
-		add_child(mi)
+		if "#" in n:
+			grupo(int(n.get_slice("#", 1))).add_child(mi)
+			n = n.get_slice("#", 0)
+		else:
+			add_child(mi)
+		if _mat.has(n):
+			mi.material_override = _mat[n]
+			continue
 		var m := ShaderMaterial.new()
 		if n == "veg":
 			m.shader = load(DIR + "hoja.gdshader")
@@ -96,8 +107,98 @@ func build(d: String) -> void:
 		if n in ["m_cliff", "iron", "ground", "floor"]:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.material_override = m
-	_agua(ruido)
+		_mat[n] = m
+	if optimo:
+		_optimizar()
+	if not man.has("seco"):
+		_agua(ruido)
 	_colision()
+
+## Parte cada malla por celdas, para no dibujar lo que queda fuera de la vista, y le da versiones ligeras para lejos.
+func _optimizar() -> void:
+	for mi: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		var a := (mi.mesh as ArrayMesh).surface_get_arrays(0)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		var veg := String(mi.name).begins_with("veg")
+		var celda := CELDA if mi.get_parent() == self else 1000.0
+		if String(mi.name).begins_with("m_cliff"):
+			celda = 40.0
+		var cel := {}
+		var paso := 6 if veg else 3                  # una carta son dos triángulos
+		for i in range(0, ix.size(), paso):
+			var c: Vector3 = v[ix[i]]
+			var k := Vector2i(floori(c.x / celda), floori(c.z / celda))
+			if not cel.has(k):
+				cel[k] = PackedInt32Array()
+			for j in paso:
+				cel[k].append(ix[i + j])
+		for k in cel:
+			var o := []
+			o.resize(Mesh.ARRAY_MAX)
+			var mapa := {}
+			var idx := PackedInt32Array()
+			var viejos := PackedInt32Array()
+			for q in cel[k]:
+				if not mapa.has(q):
+					mapa[q] = viejos.size()
+					viejos.append(q)
+				idx.append(mapa[q])
+			for t in Mesh.ARRAY_MAX:
+				if a[t] == null or t == Mesh.ARRAY_INDEX:
+					continue
+				var w: int = 4 if t == Mesh.ARRAY_TANGENT else 1
+				var d = a[t].duplicate()
+				d.resize(viejos.size() * w)
+				for q in viejos.size():
+					for h in w:
+						d[q * w + h] = a[t][viejos[q] * w + h]
+				o[t] = d
+			o[Mesh.ARRAY_INDEX] = idx
+			if veg:
+				_hojas(mi, o)
+				continue
+			var im := ImporterMesh.new()
+			im.add_surface(Mesh.PRIMITIVE_TRIANGLES, o)
+			im.generate_lods(60.0, 25.0, [])
+			_pieza(mi, im.get_mesh())
+		mi.queue_free()
+
+func _pieza(de: MeshInstance3D, m: Mesh) -> MeshInstance3D:
+	var n := MeshInstance3D.new()
+	n.mesh = m
+	n.material_override = de.material_override
+	n.cast_shadow = de.cast_shadow
+	de.get_parent().add_child(n)
+	return n
+
+## Hojas: cerca, todas; lejos, una de cada tres, más grande, para que la copa siga igual de llena.
+func _hojas(de: MeshInstance3D, o: Array) -> void:
+	var corte := 24.0
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, o)
+	var n := _pieza(de, m)
+	n.visibility_range_end = corte
+	var v: PackedVector3Array = o[Mesh.ARRAY_VERTEX].duplicate()
+	var ix: PackedInt32Array = o[Mesh.ARRAY_INDEX]
+	var j := PackedInt32Array()
+	for c in range(0, ix.size(), 18):
+		var p := {}
+		for q in 6:
+			p[ix[c + q]] = true
+			j.append(ix[c + q])
+		var med := Vector3.ZERO
+		for q in p:
+			med += v[q] / p.size()
+		for q in p:
+			v[q] = med + (v[q] - med) * 1.62
+	var l := o.duplicate()
+	l[Mesh.ARRAY_VERTEX] = v
+	l[Mesh.ARRAY_INDEX] = j
+	var m2 := ArrayMesh.new()
+	m2.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, l)
+	var f := _pieza(de, m2)
+	f.visibility_range_begin = corte
 
 ## Bytes crudos a PackedVector2/3Array sin recorrerlos: se les pone la cabecera de Variant.
 func vecs(b: PackedByteArray, n: int) -> Variant:
@@ -171,11 +272,36 @@ func _agua(ruido: Texture2D) -> void:
 		c.material_override = cm
 		add_child(c)
 
+func grupo(i: int) -> AnimatableBody3D:
+	if not grupos.has(i):
+		grupos[i] = AnimatableBody3D.new()
+		grupos[i].sync_to_physics = false
+		add_child(grupos[i])
+	return grupos[i]
+
+## El vano cede: se vence por un lado y se hunde en el foso.
+func caer(i: int) -> void:
+	var g := grupo(i)
+	for c in g.get_children():
+		if c is CollisionShape3D:
+			c.set_deferred("disabled", true)
+	var x := float(man.vanos[i][0])
+	var s := 1.0 if i % 2 else -1.0
+	var giro := func(k: float):
+		var t := 1.15 * k
+		var y: float = -minf(4.9 * t * t, 4.35 + 0.25 * (i % 3))
+		var a: float = minf(t * t * 0.5, 0.42) * s
+		g.transform = Transform3D(Basis(Vector3.RIGHT, a * 0.6) * Basis(Vector3.BACK, a), Vector3(0, y, 0)) * Transform3D.IDENTITY
+		var piv := Vector3(x, -1, 0)
+		g.transform.origin += piv - g.transform.basis * piv
+	create_tween().tween_method(giro, 0.0, 1.0, 1.15)
+
 func _colision() -> void:
 	var b := StaticBody3D.new()
 	add_child(b)
+	var rampas: Array = man.get("rampas", RAMPAS)
 	for c in man.col:
-		if RAMPAS.any(func(r): return absf(c[0] - r[0]) < 0.3 and c[3] <= r[4] + 0.3 and -c[1] > minf(r[1], r[2]) - 0.3 and -c[1] < maxf(r[1], r[2]) + 0.3):
+		if rampas.any(func(r): return absf(c[0] - r[0]) < 0.3 and c[3] <= r[4] + 0.3 and -c[1] > minf(r[1], r[2]) - 0.3 and -c[1] < maxf(r[1], r[2]) + 0.3):
 			continue              # los peldaños los sustituye la rampa
 		var s := CollisionShape3D.new()
 		var bx := BoxShape3D.new()
@@ -183,9 +309,12 @@ func _colision() -> void:
 		s.shape = bx
 		s.position = Vector3(c[0], c[2], -c[1])
 		s.rotation.y = c[6]
-		b.add_child(s)
+		if c.size() > 7:
+			grupo(int(c[7])).add_child(s)
+		else:
+			b.add_child(s)
 	# rampas invisibles en los escalones: (x, z del pie, z de arriba, alto, ancho)
-	for r in RAMPAS:
+	for r in rampas:
 		var cs := CollisionShape3D.new()
 		var cp := ConvexPolygonShape3D.new()
 		var pts := PackedVector3Array()

@@ -3,11 +3,12 @@ import numpy as np, math, random
 from mathutils import noise, Vector
 R = random.Random(7)
 M = {}      # material -> dict de listas
+GR = ''     # sufijo de grupo: piezas que se mueven juntas
 COL = []    # cajas de colisión: centro, tamaño, giro z
 SC = dict(wall=2.6, rubble=2.4, trim=1.7, floor=1.9, ground=3.0, roof=1.5, wood=1.3, blue=1.3, cliff=6.0, cloth=1.0, iron=1.0, dark=1.0, under=2.0)
 
 def add(mat, P, N, UV, T, K):
-    m = M.setdefault(mat, dict(P=[], N=[], UV=[], T=[], K=[], n=0)); P = np.asarray(P, 'f'); N = np.asarray(N, 'f'); T = np.array(T, 'i')
+    m = M.setdefault(mat + GR, dict(P=[], N=[], UV=[], T=[], K=[], n=0)); P = np.asarray(P, 'f'); N = np.asarray(N, 'f'); T = np.array(T, 'i')
     q = P[T]; w = (np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0]) * N[T].sum(1)).sum(1) < 0; T[w] = T[w][:, ::-1]   # cara hacia su normal
     m['P'].append(P); m['N'].append(N); m['UV'].append(np.asarray(UV, 'f')); m['T'].append(T + m['n']); m['K'].append(np.asarray(K, 'f')); m['n'] += len(P)
 
@@ -98,7 +99,7 @@ def wall(a, b, z0, h, ops=(), plaster=.5, z_pl=0, depth=.3, dirt=.5, moss=.1, ma
             pts = [P(*p), P(*q), P(*q, D), P(*p, D)]; nn = np.cross(pts[1] - pts[0], pts[3] - pts[0]); mid = P(u, (y0 + y1) / 2, D / 2); c = sum(pts) / 4
             if np.dot(nn, mid - c) < 0: pts = pts[::-1]; uvs = uvs[::-1]
             poly('trim', pts, uvs, k0)
-        if y0 > .05 or 'T' in t: pts = [P(x0, y0), P(x1, y0), P(x1, y0, D), P(x0, y0, D)]; poly('trim', pts, [(v[0] / 1.7, v[1] / 1.7) for v in pts], k0, up)
+        if (y0 > .05 or 'T' in t) and 'q' not in t: pts = [P(x0, y0), P(x1, y0), P(x1, y0, D), P(x0, y0, D)]; poly('trim', pts, [(v[0] / 1.7, v[1] / 1.7) for v in pts], k0, up)
         yaw = an
         if 'T' not in t: pts = [P(x0, y0, D), P(x1, y0, D), P(x1, y1, D), P(x0, y1, D)]; poly('dark', pts, [(0, 0)] * 4, k0, n)
         def B(uu, zz, dd, sx, sy, sz, m='trim', **kw): p = P(uu, zz, dd); block(p[0], p[1], p[2], sx, sy, sz, m, a=yaw, **kw)
