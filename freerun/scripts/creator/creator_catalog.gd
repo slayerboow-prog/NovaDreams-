@@ -19,13 +19,19 @@ extends RefCounted
 ##   fn      pieza funcional (start, finish, cp, spawn, clock, trigger)
 ##   light   lleva luz (cuenta para el límite de luces)
 
+## Familias de la biblioteca: [clave, nombre, color, icono]
 const CATS := [
-	["arch", "ARQUITECTURA", "ffd21f"],
-	["plat", "PLATAFORMAS", "27c8ff"],
-	["park", "PARKOUR", "3ef08a"],
-	["dyn", "MECANISMOS", "ff3c6e"],
-	["env", "ENTORNO", "ff9d3c"],
-	["fn", "FUNCIONALES", "d43cff"],
+	["terr", "TERRENO", "b7a06a", "layers"],
+	["plat", "ESTRUCTURAS", "27c8ff", "plat"],
+	["ramp", "RAMPAS Y SALTOS", "ffd21f", "ramp"],
+	["wall", "PAREDES", "ff9d3c", "arch"],
+	["bar", "BARRAS Y EQUILIBRIO", "3ef08a", "park"],
+	["dyn", "MÓVILES", "ff3c6e", "gear"],
+	["prop", "PROPULSORES", "18e0ff", "bolt"],
+	["trap", "TRAMPAS", "ff5a3c", "flame"],
+	["logic", "SEÑALES", "a78bff", "link"],
+	["deco", "DECORACIÓN", "8fd16a", "env"],
+	["fn", "SALIDA Y META", "d43cff", "flag"],
 ]
 
 const CONC := ["arena_conc", "concrete", "concrete_d", "brutal", "brutal_w", "brick", "stucco_w", "stucco_o", "stucco_b", "sport_yellow", "sport_orange", "sport_blue", "graphite"]
@@ -34,49 +40,49 @@ const DECK := ["arena_deck", "arena_deck_l", "arena_track", "concrete", "arena_w
 const WOOD := ["arena_wood", "arena_wood_d", "wood", "gym_floor"]
 const PADS := ["mat_blue", "mat_red", "mat_grey", "sport_yellow", "sport_orange"]
 
-static var ITEMS := {
+static var BASE := {
 	# ---------------------------------------------------------------- arquitectura
-	"wall": {"cat": "arch", "name": "Muro", "size": Vector3(4, 2.5, 0.3), "min": Vector3(0.5, 0.3, 0.15), "max": Vector3(30, 12, 3), "axes": "xyz", "mat": "arena_conc", "mats": CONC},
-	"wall_climb": {"cat": "arch", "name": "Pared escalable", "size": Vector3(4, 4, 0.4), "min": Vector3(1, 1.5, 0.3), "max": Vector3(20, 12, 2), "axes": "xyz", "mat": "brutal_w", "mats": CONC},
-	"pillar": {"cat": "arch", "name": "Pilar", "size": Vector3(0.6, 3, 0.6), "min": Vector3(0.25, 0.5, 0.25), "max": Vector3(4, 20, 4), "axes": "xyz", "mat": "arena_conc", "mats": CONC},
-	"column": {"cat": "arch", "name": "Columna", "size": Vector3(0.6, 3.5, 0.6), "min": Vector3(0.2, 0.5, 0.2), "max": Vector3(3, 20, 3), "axes": "xy", "mat": "stucco_w", "mats": CONC},
-	"fence": {"cat": "arch", "name": "Valla", "size": Vector3(3, 1.1, 0.1), "min": Vector3(1, 0.6, 0.06), "max": Vector3(12, 2.5, 0.2), "axes": "xy", "mat": "metal", "mats": METAL},
-	"railing": {"cat": "arch", "name": "Barandilla", "size": Vector3(3, 1.0, 0.1), "min": Vector3(1, 0.5, 0.08), "max": Vector3(15, 1.5, 0.15), "axes": "xy", "mat": "steel", "mats": METAL},
-	"stairs": {"cat": "arch", "name": "Escalera", "size": Vector3(2, 1.6, 3), "min": Vector3(0.8, 0.3, 0.6), "max": Vector3(10, 8, 16), "axes": "xyz", "mat": "concrete", "mats": CONC},
-	"door": {"cat": "arch", "name": "Puerta", "size": Vector3(1.6, 2.6, 0.4), "min": Vector3(1.0, 2.0, 0.2), "max": Vector3(5, 5, 2), "axes": "xyz", "mat": "brutal", "mats": CONC},
-	"window": {"cat": "arch", "name": "Ventana", "size": Vector3(3, 2.6, 0.35), "min": Vector3(1.6, 1.8, 0.2), "max": Vector3(8, 6, 2), "axes": "xyz", "mat": "brick", "mats": CONC},
-	"arch_gate": {"cat": "arch", "name": "Arco", "size": Vector3(4, 4, 0.7), "min": Vector3(2, 2.5, 0.4), "max": Vector3(16, 12, 3), "axes": "xyz", "mat": "stucco_w", "mats": CONC},
-	"ledge_wall": {"cat": "arch", "name": "Muro con cornisa", "size": Vector3(4, 3.2, 0.5), "min": Vector3(1.5, 1.8, 0.3), "max": Vector3(20, 10, 2), "axes": "xyz", "mat": "brick", "mats": CONC},
-	"corner_wall": {"cat": "arch", "name": "Esquina en L", "size": Vector3(3, 3, 3), "min": Vector3(1.2, 1.5, 1.2), "max": Vector3(12, 10, 12), "axes": "xyz", "mat": "brutal_w", "mats": CONC},
-	"roof_slope": {"cat": "arch", "name": "Tejado inclinado", "size": Vector3(4, 2.2, 4), "min": Vector3(1.5, 0.6, 1.5), "max": Vector3(20, 8, 20), "axes": "xyz", "mat": "stucco_o", "mats": CONC},
-	"tunnel": {"cat": "arch", "name": "Túnel", "size": Vector3(3, 2.6, 6), "min": Vector3(1.6, 1.4, 1), "max": Vector3(10, 6, 30), "axes": "xyz", "mat": "concrete_d", "mats": CONC},
+	"wall": {"cat": "wall", "name": "Muro", "size": Vector3(4, 2.5, 0.3), "min": Vector3(0.5, 0.3, 0.15), "max": Vector3(30, 12, 3), "axes": "xyz", "mat": "arena_conc", "mats": CONC},
+	"wall_climb": {"cat": "wall", "name": "Pared escalable", "size": Vector3(4, 4, 0.4), "min": Vector3(1, 1.5, 0.3), "max": Vector3(20, 12, 2), "axes": "xyz", "mat": "brutal_w", "mats": CONC},
+	"pillar": {"cat": "plat", "name": "Pilar", "size": Vector3(0.6, 3, 0.6), "min": Vector3(0.25, 0.5, 0.25), "max": Vector3(4, 20, 4), "axes": "xyz", "mat": "arena_conc", "mats": CONC},
+	"column": {"cat": "plat", "name": "Columna", "size": Vector3(0.6, 3.5, 0.6), "min": Vector3(0.2, 0.5, 0.2), "max": Vector3(3, 20, 3), "axes": "xy", "mat": "stucco_w", "mats": CONC},
+	"fence": {"cat": "wall", "name": "Valla", "size": Vector3(3, 1.1, 0.1), "min": Vector3(1, 0.6, 0.06), "max": Vector3(12, 2.5, 0.2), "axes": "xy", "mat": "metal", "mats": METAL},
+	"railing": {"cat": "bar", "name": "Barandilla", "size": Vector3(3, 1.0, 0.1), "min": Vector3(1, 0.5, 0.08), "max": Vector3(15, 1.5, 0.15), "axes": "xy", "mat": "steel", "mats": METAL},
+	"stairs": {"cat": "ramp", "name": "Escalera", "size": Vector3(2, 1.6, 3), "min": Vector3(0.8, 0.3, 0.6), "max": Vector3(10, 8, 16), "axes": "xyz", "mat": "concrete", "mats": CONC},
+	"door": {"cat": "plat", "name": "Puerta", "size": Vector3(1.6, 2.6, 0.4), "min": Vector3(1.0, 2.0, 0.2), "max": Vector3(5, 5, 2), "axes": "xyz", "mat": "brutal", "mats": CONC},
+	"window": {"cat": "plat", "name": "Ventana", "size": Vector3(3, 2.6, 0.35), "min": Vector3(1.6, 1.8, 0.2), "max": Vector3(8, 6, 2), "axes": "xyz", "mat": "brick", "mats": CONC},
+	"arch_gate": {"cat": "plat", "name": "Arco", "size": Vector3(4, 4, 0.7), "min": Vector3(2, 2.5, 0.4), "max": Vector3(16, 12, 3), "axes": "xyz", "mat": "stucco_w", "mats": CONC},
+	"ledge_wall": {"cat": "wall", "name": "Muro con cornisa", "size": Vector3(4, 3.2, 0.5), "min": Vector3(1.5, 1.8, 0.3), "max": Vector3(20, 10, 2), "axes": "xyz", "mat": "brick", "mats": CONC},
+	"corner_wall": {"cat": "wall", "name": "Esquina en L", "size": Vector3(3, 3, 3), "min": Vector3(1.2, 1.5, 1.2), "max": Vector3(12, 10, 12), "axes": "xyz", "mat": "brutal_w", "mats": CONC},
+	"roof_slope": {"cat": "ramp", "name": "Tejado inclinado", "size": Vector3(4, 2.2, 4), "min": Vector3(1.5, 0.6, 1.5), "max": Vector3(20, 8, 20), "axes": "xyz", "mat": "stucco_o", "mats": CONC},
+	"tunnel": {"cat": "plat", "name": "Túnel", "size": Vector3(3, 2.6, 6), "min": Vector3(1.6, 1.4, 1), "max": Vector3(10, 6, 30), "axes": "xyz", "mat": "concrete_d", "mats": CONC},
 	# ---------------------------------------------------------------- plataformas
 	"platform": {"cat": "plat", "name": "Plataforma", "size": Vector3(3, 0.5, 3), "min": Vector3(0.5, 0.1, 0.5), "max": Vector3(40, 6, 40), "axes": "xyz", "mat": "arena_deck", "mats": DECK},
-	"block": {"cat": "plat", "name": "Bloque", "size": Vector3(1, 1, 1), "min": Vector3(0.3, 0.2, 0.3), "max": Vector3(20, 20, 20), "axes": "xyz", "mat": "arena_conc", "mats": CONC},
-	"ramp": {"cat": "plat", "name": "Rampa", "size": Vector3(2, 1, 3), "min": Vector3(0.6, 0.2, 0.6), "max": Vector3(12, 6, 20), "axes": "xyz", "mat": "concrete", "mats": CONC},
-	"step": {"cat": "plat", "name": "Escalón", "size": Vector3(2, 0.3, 0.8), "min": Vector3(0.4, 0.1, 0.3), "max": Vector3(10, 1, 4), "axes": "xyz", "mat": "concrete", "mats": CONC},
+	"block": {"cat": "terr", "name": "Bloque", "size": Vector3(1, 1, 1), "min": Vector3(0.3, 0.2, 0.3), "max": Vector3(20, 20, 20), "axes": "xyz", "mat": "arena_conc", "mats": CONC},
+	"ramp": {"cat": "ramp", "name": "Rampa", "size": Vector3(2, 1, 3), "min": Vector3(0.6, 0.2, 0.6), "max": Vector3(12, 6, 20), "axes": "xyz", "mat": "concrete", "mats": CONC},
+	"step": {"cat": "ramp", "name": "Escalón", "size": Vector3(2, 0.3, 0.8), "min": Vector3(0.4, 0.1, 0.3), "max": Vector3(10, 1, 4), "axes": "xyz", "mat": "concrete", "mats": CONC},
 	"walkway": {"cat": "plat", "name": "Pasarela", "size": Vector3(1.2, 0.2, 6), "min": Vector3(0.4, 0.1, 1), "max": Vector3(4, 1, 30), "axes": "xyz", "mat": "grating", "mats": DECK},
 	"bridge": {"cat": "plat", "name": "Puente", "size": Vector3(2.4, 1.3, 8), "min": Vector3(1.2, 0.8, 2), "max": Vector3(8, 3, 40), "axes": "xyz", "mat": "arena_wood", "mats": WOOD + ["grating", "concrete"]},
 	"scaffold": {"cat": "plat", "name": "Estructura metálica", "size": Vector3(2.5, 3, 2.5), "min": Vector3(1, 1, 1), "max": Vector3(10, 15, 10), "axes": "xyz", "mat": "metal_y", "mats": METAL},
-	"rooftop": {"cat": "plat", "name": "Azotea", "size": Vector3(8, 4, 8), "min": Vector3(3, 1.5, 3), "max": Vector3(30, 20, 30), "axes": "xyz", "mat": "facade_w", "mats": ["facade_w", "facade_o", "facade_t", "facade_b", "facade_mint", "facade_coral", "facade_sky", "brick", "brutal"]},
-	"quarter_pipe": {"cat": "plat", "name": "Cuarto de tubo", "size": Vector3(3, 2, 2.5), "min": Vector3(1, 0.8, 1), "max": Vector3(12, 5, 6), "axes": "xyz", "mat": "arena_deck", "mats": DECK + CONC},
+	"rooftop": {"cat": "terr", "name": "Azotea", "size": Vector3(8, 4, 8), "min": Vector3(3, 1.5, 3), "max": Vector3(30, 20, 30), "axes": "xyz", "mat": "facade_w", "mats": ["facade_w", "facade_o", "facade_t", "facade_b", "facade_mint", "facade_coral", "facade_sky", "brick", "brutal"]},
+	"quarter_pipe": {"cat": "ramp", "name": "Cuarto de tubo", "size": Vector3(3, 2, 2.5), "min": Vector3(1, 0.8, 1), "max": Vector3(12, 5, 6), "axes": "xyz", "mat": "arena_deck", "mats": DECK + CONC},
 	"hanging": {"cat": "plat", "name": "Plataforma suspendida", "size": Vector3(2.5, 0.3, 2.5), "min": Vector3(1, 0.15, 1), "max": Vector3(8, 1, 8), "axes": "xyz", "mat": "arena_wood", "mats": WOOD + ["grating", "steel"], "cfg": {"rope": 4.0}},
 	# ---------------------------------------------------------------- parkour
-	"bar": {"cat": "park", "name": "Barra", "size": Vector3(2.4, 2.1, 0.1), "min": Vector3(1, 1.5, 0.1), "max": Vector3(6, 3.5, 0.1), "axes": "xy", "mat": "steel", "mats": METAL},
-	"bars_double": {"cat": "park", "name": "Barras dobles", "size": Vector3(2.4, 2.4, 2.2), "min": Vector3(1, 1.8, 1.4), "max": Vector3(6, 3.5, 4), "axes": "xyz", "mat": "steel", "mats": METAL},
-	"precision_rail": {"cat": "park", "name": "Barandilla de saltos", "size": Vector3(3, 0.8, 0.1), "min": Vector3(1, 0.3, 0.1), "max": Vector3(12, 2, 0.1), "axes": "xy", "mat": "steel", "mats": METAL},
-	"wallrun": {"cat": "park", "name": "Muro de wall run", "size": Vector3(8, 3.5, 0.5), "min": Vector3(3, 2, 0.3), "max": Vector3(30, 8, 2), "axes": "xyz", "mat": "brutal_w", "mats": CONC},
-	"precision_wall": {"cat": "park", "name": "Muro de precisión", "size": Vector3(0.3, 1.2, 3), "min": Vector3(0.15, 0.3, 0.5), "max": Vector3(1, 4, 15), "axes": "xyz", "mat": "arena_conc", "mats": CONC},
-	"kong_box": {"cat": "park", "name": "Obstáculo de kong", "size": Vector3(1.8, 1.0, 1.6), "min": Vector3(0.8, 0.6, 0.6), "max": Vector3(6, 1.6, 4), "axes": "xyz", "mat": "arena_wood", "mats": WOOD + CONC},
-	"vault_box": {"cat": "park", "name": "Obstáculo de vault", "size": Vector3(2.0, 0.95, 0.5), "min": Vector3(0.8, 0.5, 0.25), "max": Vector3(8, 1.4, 1.5), "axes": "xyz", "mat": "arena_conc", "mats": CONC + WOOD},
-	"tumble_track": {"cat": "park", "name": "Pista de rondadas", "size": Vector3(2, 0.12, 10), "min": Vector3(1, 0.05, 3), "max": Vector3(4, 0.5, 30), "axes": "xyz", "mat": "mat_blue", "mats": PADS},
-	"trick_floor": {"cat": "park", "name": "Superficie de tricking", "size": Vector3(8, 0.1, 8), "min": Vector3(2, 0.05, 2), "max": Vector3(30, 0.5, 30), "axes": "xyz", "mat": "grass", "mats": ["grass", "mat_grey", "mat_blue", "gym_floor", "sand"]},
-	"landing": {"cat": "park", "name": "Zona de aterrizaje", "size": Vector3(3, 0.45, 3), "min": Vector3(1, 0.15, 1), "max": Vector3(10, 1.5, 10), "axes": "xyz", "mat": "mat_red", "mats": PADS},
-	"post": {"cat": "park", "name": "Poste de precisión", "size": Vector3(0.35, 1.2, 0.35), "min": Vector3(0.2, 0.3, 0.2), "max": Vector3(1.5, 6, 1.5), "axes": "xyz", "mat": "arena_conc", "mats": CONC + METAL},
-	"monkey_bars": {"cat": "park", "name": "Pasamanos", "size": Vector3(1.0, 2.4, 5), "min": Vector3(0.6, 1.8, 2), "max": Vector3(2, 3.5, 16), "axes": "xyz", "mat": "steel", "mats": METAL},
-	"beam": {"cat": "park", "name": "Viga de equilibrio", "size": Vector3(0.2, 1.2, 6), "min": Vector3(0.1, 0.2, 1.5), "max": Vector3(0.6, 6, 30), "axes": "xyz", "mat": "arena_wood", "mats": WOOD + METAL},
-	"step_posts": {"cat": "park", "name": "Pilotes escalonados", "size": Vector3(0.5, 2.0, 6), "min": Vector3(0.3, 0.6, 2), "max": Vector3(1.5, 8, 24), "axes": "xyz", "mat": "arena_conc", "mats": CONC + METAL},
-	"trampoline": {"cat": "park", "name": "Cama elástica", "size": Vector3(3, 0.6, 3), "min": Vector3(1.6, 0.3, 1.6), "max": Vector3(8, 1.2, 12), "axes": "xyz", "mat": "mat_red", "mats": PADS, "fn": "tramp"},
+	"bar": {"cat": "bar", "name": "Barra", "size": Vector3(2.4, 2.1, 0.1), "min": Vector3(1, 1.5, 0.1), "max": Vector3(6, 3.5, 0.1), "axes": "xy", "mat": "steel", "mats": METAL},
+	"bars_double": {"cat": "bar", "name": "Barras dobles", "size": Vector3(2.4, 2.4, 2.2), "min": Vector3(1, 1.8, 1.4), "max": Vector3(6, 3.5, 4), "axes": "xyz", "mat": "steel", "mats": METAL},
+	"precision_rail": {"cat": "bar", "name": "Barandilla de saltos", "size": Vector3(3, 0.8, 0.1), "min": Vector3(1, 0.3, 0.1), "max": Vector3(12, 2, 0.1), "axes": "xy", "mat": "steel", "mats": METAL},
+	"wallrun": {"cat": "wall", "name": "Muro de wall run", "size": Vector3(8, 3.5, 0.5), "min": Vector3(3, 2, 0.3), "max": Vector3(30, 8, 2), "axes": "xyz", "mat": "brutal_w", "mats": CONC},
+	"precision_wall": {"cat": "wall", "name": "Muro de precisión", "size": Vector3(0.3, 1.2, 3), "min": Vector3(0.15, 0.3, 0.5), "max": Vector3(1, 4, 15), "axes": "xyz", "mat": "arena_conc", "mats": CONC},
+	"kong_box": {"cat": "ramp", "name": "Obstáculo de kong", "size": Vector3(1.8, 1.0, 1.6), "min": Vector3(0.8, 0.6, 0.6), "max": Vector3(6, 1.6, 4), "axes": "xyz", "mat": "arena_wood", "mats": WOOD + CONC},
+	"vault_box": {"cat": "ramp", "name": "Obstáculo de vault", "size": Vector3(2.0, 0.95, 0.5), "min": Vector3(0.8, 0.5, 0.25), "max": Vector3(8, 1.4, 1.5), "axes": "xyz", "mat": "arena_conc", "mats": CONC + WOOD},
+	"tumble_track": {"cat": "terr", "name": "Pista de rondadas", "size": Vector3(2, 0.12, 10), "min": Vector3(1, 0.05, 3), "max": Vector3(4, 0.5, 30), "axes": "xyz", "mat": "mat_blue", "mats": PADS},
+	"trick_floor": {"cat": "terr", "name": "Superficie de tricking", "size": Vector3(8, 0.1, 8), "min": Vector3(2, 0.05, 2), "max": Vector3(30, 0.5, 30), "axes": "xyz", "mat": "grass", "mats": ["grass", "mat_grey", "mat_blue", "gym_floor", "sand"]},
+	"landing": {"cat": "terr", "name": "Zona de aterrizaje", "size": Vector3(3, 0.45, 3), "min": Vector3(1, 0.15, 1), "max": Vector3(10, 1.5, 10), "axes": "xyz", "mat": "mat_red", "mats": PADS},
+	"post": {"cat": "bar", "name": "Poste de precisión", "size": Vector3(0.35, 1.2, 0.35), "min": Vector3(0.2, 0.3, 0.2), "max": Vector3(1.5, 6, 1.5), "axes": "xyz", "mat": "arena_conc", "mats": CONC + METAL},
+	"monkey_bars": {"cat": "bar", "name": "Pasamanos", "size": Vector3(1.0, 2.4, 5), "min": Vector3(0.6, 1.8, 2), "max": Vector3(2, 3.5, 16), "axes": "xyz", "mat": "steel", "mats": METAL},
+	"beam": {"cat": "bar", "name": "Viga de equilibrio", "size": Vector3(0.2, 1.2, 6), "min": Vector3(0.1, 0.2, 1.5), "max": Vector3(0.6, 6, 30), "axes": "xyz", "mat": "arena_wood", "mats": WOOD + METAL},
+	"step_posts": {"cat": "bar", "name": "Pilotes escalonados", "size": Vector3(0.5, 2.0, 6), "min": Vector3(0.3, 0.6, 2), "max": Vector3(1.5, 8, 24), "axes": "xyz", "mat": "arena_conc", "mats": CONC + METAL},
+	"trampoline": {"cat": "prop", "name": "Cama elástica", "size": Vector3(3, 0.6, 3), "min": Vector3(1.6, 0.3, 1.6), "max": Vector3(8, 1.2, 12), "axes": "xyz", "mat": "mat_red", "mats": PADS, "fn": "tramp"},
 	# ---------------------------------------------------------------- mecanismos
 	"mover": {"cat": "dyn", "name": "Plataforma móvil", "size": Vector3(2.4, 0.4, 2.4), "min": Vector3(1, 0.2, 1), "max": Vector3(8, 1, 8), "axes": "xyz", "mat": "sport_blue", "mats": DECK, "dyn": "slide", "cfg": {"dist": 4.0, "period": 4.0, "axis": "x", "phase": 0.0}},
 	"lift": {"cat": "dyn", "name": "Ascensor", "size": Vector3(2.4, 0.4, 2.4), "min": Vector3(1, 0.2, 1), "max": Vector3(8, 1, 8), "axes": "xyz", "mat": "sport_yellow", "mats": DECK, "dyn": "lift", "cfg": {"dist": 3.0, "period": 5.0, "phase": 0.0}},
@@ -86,29 +92,29 @@ static var ITEMS := {
 	"vanish": {"cat": "dyn", "name": "Plataforma que desaparece", "size": Vector3(2, 0.3, 2), "min": Vector3(0.8, 0.15, 0.8), "max": Vector3(6, 1, 6), "axes": "xyz", "mat": "glass_w", "mats": ["glass_w", "sport_yellow", "arena_deck", "neon_cyan"], "dyn": "vanish", "cfg": {"on": 2.5, "off": 1.5, "phase": 0.0}},
 	"roller": {"cat": "dyn", "name": "Rodillo giratorio", "size": Vector3(3, 1.2, 1.2), "min": Vector3(1, 0.6, 0.6), "max": Vector3(10, 3, 3), "axes": "xyz", "mat": "sport_orange", "mats": PADS + METAL, "dyn": "roll", "cfg": {"speed": 0.6, "phase": 0.0}},
 	# ---------------------------------------------------------------- entorno
-	"building": {"cat": "env", "name": "Edificio", "size": Vector3(8, 10, 8), "min": Vector3(3, 3, 3), "max": Vector3(40, 60, 40), "axes": "xyz", "mat": "facade_w", "mats": ["facade_w", "facade_o", "facade_t", "facade_b", "facade_mint", "facade_coral", "facade_sky", "neon_facade", "tower_glass", "brutal"]},
-	"container": {"cat": "env", "name": "Contenedor", "size": Vector3(2.44, 2.6, 6.1), "min": Vector3(2.44, 2.6, 3.0), "max": Vector3(2.44, 2.6, 12.2), "axes": "z", "mat": "cont_b", "mats": ["cont_b", "cont_r", "cont_g", "cont_w", "metal_r"]},
-	"tree": {"cat": "env", "name": "Árbol", "size": Vector3(4, 6, 4), "min": Vector3(1.5, 2, 1.5), "max": Vector3(12, 18, 12), "axes": "xyz", "mat": "foliage", "mats": ["foliage", "pine", "jungle_leaf", "jungle_leaf_l"]},
-	"rock": {"cat": "env", "name": "Roca", "size": Vector3(3, 1.8, 2.5), "min": Vector3(0.5, 0.3, 0.5), "max": Vector3(20, 12, 20), "axes": "xyz", "mat": "rock", "mats": ["rock", "rock_d", "moss"]},
-	"bush": {"cat": "env", "name": "Vegetación", "size": Vector3(2, 1.2, 2), "min": Vector3(0.6, 0.4, 0.6), "max": Vector3(8, 4, 8), "axes": "xyz", "mat": "foliage", "mats": ["foliage", "jungle_leaf", "jungle_leaf_l", "moss"]},
-	"lamp": {"cat": "env", "name": "Farola", "size": Vector3(0.4, 4.5, 0.4), "min": Vector3(0.3, 2.5, 0.3), "max": Vector3(0.6, 9, 0.6), "axes": "y", "mat": "graphite", "mats": METAL, "light": true},
-	"bench": {"cat": "env", "name": "Banco", "size": Vector3(1.8, 0.45, 0.5), "min": Vector3(1, 0.4, 0.4), "max": Vector3(5, 0.6, 1), "axes": "x", "mat": "arena_wood", "mats": WOOD + ["concrete"]},
-	"planter": {"cat": "env", "name": "Jardinera", "size": Vector3(2.5, 0.7, 1.2), "min": Vector3(0.8, 0.4, 0.8), "max": Vector3(10, 1.5, 6), "axes": "xyz", "mat": "arena_conc", "mats": CONC},
-	"barrier": {"cat": "env", "name": "Barrera de hormigón", "size": Vector3(3, 0.9, 0.6), "min": Vector3(1, 0.6, 0.4), "max": Vector3(6, 1.2, 0.8), "axes": "x", "mat": "concrete", "mats": CONC},
-	"crates": {"cat": "env", "name": "Palés y cajas", "size": Vector3(1.2, 1.2, 1.2), "min": Vector3(0.6, 0.4, 0.6), "max": Vector3(4, 4, 4), "axes": "xyz", "mat": "wood", "mats": WOOD},
-	"pipes": {"cat": "env", "name": "Tuberías industriales", "size": Vector3(6, 1.2, 1.4), "min": Vector3(2, 0.5, 0.8), "max": Vector3(20, 4, 3), "axes": "xyz", "mat": "metal_r", "mats": METAL},
-	"billboard": {"cat": "env", "name": "Cartel luminoso", "size": Vector3(4, 4.5, 0.3), "min": Vector3(2, 2.5, 0.2), "max": Vector3(12, 12, 0.6), "axes": "xy", "mat": "neon_pink", "mats": ["neon_pink", "neon_cyan", "neon_amber", "neon_violet"]},
-	"palm": {"cat": "env", "name": "Palmera", "size": Vector3(3, 7, 3), "min": Vector3(1.5, 3, 1.5), "max": Vector3(8, 16, 8), "axes": "xyz", "mat": "jungle_leaf", "mats": ["jungle_leaf", "jungle_leaf_l", "foliage"]},
-	"ac_unit": {"cat": "env", "name": "Aire acondicionado", "size": Vector3(1.4, 1.0, 0.9), "min": Vector3(0.8, 0.6, 0.6), "max": Vector3(4, 2.5, 3), "axes": "xyz", "mat": "stucco_w", "mats": ["stucco_w", "metal", "graphite", "steel"]},
-	"water_tank": {"cat": "env", "name": "Depósito de agua", "size": Vector3(2.4, 3.6, 2.4), "min": Vector3(1.2, 2, 1.2), "max": Vector3(6, 8, 6), "axes": "xy", "mat": "arena_wood_d", "mats": WOOD + METAL},
-	"dumpster": {"cat": "env", "name": "Contenedor de basura", "size": Vector3(1.9, 1.3, 1.1), "min": Vector3(1.2, 1.0, 0.8), "max": Vector3(3, 1.6, 1.6), "axes": "xyz", "mat": "cont_g", "mats": ["cont_g", "cont_b", "cont_r", "graphite"]},
-	"cones": {"cat": "env", "name": "Conos", "size": Vector3(2.4, 0.7, 0.4), "min": Vector3(0.4, 0.4, 0.3), "max": Vector3(12, 1.0, 0.6), "axes": "xy", "mat": "sport_orange", "mats": ["sport_orange", "sport_yellow", "sport_blue"]},
-	"flag": {"cat": "env", "name": "Bandera", "size": Vector3(1.6, 5, 0.1), "min": Vector3(0.8, 2.5, 0.1), "max": Vector3(4, 12, 0.1), "axes": "xy", "mat": "sport_blue", "mats": ["sport_blue", "sport_yellow", "sport_orange", "neon_pink", "neon_cyan"]},
-	"bollards": {"cat": "env", "name": "Bolardos", "size": Vector3(4, 0.9, 0.3), "min": Vector3(0.3, 0.5, 0.2), "max": Vector3(20, 1.4, 0.6), "axes": "xy", "mat": "graphite", "mats": METAL + CONC},
+	"building": {"cat": "deco", "name": "Edificio", "size": Vector3(8, 10, 8), "min": Vector3(3, 3, 3), "max": Vector3(40, 60, 40), "axes": "xyz", "mat": "facade_w", "mats": ["facade_w", "facade_o", "facade_t", "facade_b", "facade_mint", "facade_coral", "facade_sky", "neon_facade", "tower_glass", "brutal"]},
+	"container": {"cat": "plat", "name": "Contenedor", "size": Vector3(2.44, 2.6, 6.1), "min": Vector3(2.44, 2.6, 3.0), "max": Vector3(2.44, 2.6, 12.2), "axes": "z", "mat": "cont_b", "mats": ["cont_b", "cont_r", "cont_g", "cont_w", "metal_r"]},
+	"tree": {"cat": "deco", "name": "Árbol", "size": Vector3(4, 6, 4), "min": Vector3(1.5, 2, 1.5), "max": Vector3(12, 18, 12), "axes": "xyz", "mat": "foliage", "mats": ["foliage", "pine", "jungle_leaf", "jungle_leaf_l"]},
+	"rock": {"cat": "terr", "name": "Roca", "size": Vector3(3, 1.8, 2.5), "min": Vector3(0.5, 0.3, 0.5), "max": Vector3(20, 12, 20), "axes": "xyz", "mat": "rock", "mats": ["rock", "rock_d", "moss"]},
+	"bush": {"cat": "deco", "name": "Vegetación", "size": Vector3(2, 1.2, 2), "min": Vector3(0.6, 0.4, 0.6), "max": Vector3(8, 4, 8), "axes": "xyz", "mat": "foliage", "mats": ["foliage", "jungle_leaf", "jungle_leaf_l", "moss"]},
+	"lamp": {"cat": "deco", "name": "Farola", "size": Vector3(0.4, 4.5, 0.4), "min": Vector3(0.3, 2.5, 0.3), "max": Vector3(0.6, 9, 0.6), "axes": "y", "mat": "graphite", "mats": METAL, "light": true},
+	"bench": {"cat": "deco", "name": "Banco", "size": Vector3(1.8, 0.45, 0.5), "min": Vector3(1, 0.4, 0.4), "max": Vector3(5, 0.6, 1), "axes": "x", "mat": "arena_wood", "mats": WOOD + ["concrete"]},
+	"planter": {"cat": "deco", "name": "Jardinera", "size": Vector3(2.5, 0.7, 1.2), "min": Vector3(0.8, 0.4, 0.8), "max": Vector3(10, 1.5, 6), "axes": "xyz", "mat": "arena_conc", "mats": CONC},
+	"barrier": {"cat": "ramp", "name": "Barrera de hormigón", "size": Vector3(3, 0.9, 0.6), "min": Vector3(1, 0.6, 0.4), "max": Vector3(6, 1.2, 0.8), "axes": "x", "mat": "concrete", "mats": CONC},
+	"crates": {"cat": "deco", "name": "Palés y cajas", "size": Vector3(1.2, 1.2, 1.2), "min": Vector3(0.6, 0.4, 0.6), "max": Vector3(4, 4, 4), "axes": "xyz", "mat": "wood", "mats": WOOD},
+	"pipes": {"cat": "deco", "name": "Tuberías industriales", "size": Vector3(6, 1.2, 1.4), "min": Vector3(2, 0.5, 0.8), "max": Vector3(20, 4, 3), "axes": "xyz", "mat": "metal_r", "mats": METAL},
+	"billboard": {"cat": "deco", "name": "Cartel luminoso", "size": Vector3(4, 4.5, 0.3), "min": Vector3(2, 2.5, 0.2), "max": Vector3(12, 12, 0.6), "axes": "xy", "mat": "neon_pink", "mats": ["neon_pink", "neon_cyan", "neon_amber", "neon_violet"]},
+	"palm": {"cat": "deco", "name": "Palmera", "size": Vector3(3, 7, 3), "min": Vector3(1.5, 3, 1.5), "max": Vector3(8, 16, 8), "axes": "xyz", "mat": "jungle_leaf", "mats": ["jungle_leaf", "jungle_leaf_l", "foliage"]},
+	"ac_unit": {"cat": "deco", "name": "Aire acondicionado", "size": Vector3(1.4, 1.0, 0.9), "min": Vector3(0.8, 0.6, 0.6), "max": Vector3(4, 2.5, 3), "axes": "xyz", "mat": "stucco_w", "mats": ["stucco_w", "metal", "graphite", "steel"]},
+	"water_tank": {"cat": "deco", "name": "Depósito de agua", "size": Vector3(2.4, 3.6, 2.4), "min": Vector3(1.2, 2, 1.2), "max": Vector3(6, 8, 6), "axes": "xy", "mat": "arena_wood_d", "mats": WOOD + METAL},
+	"dumpster": {"cat": "deco", "name": "Contenedor de basura", "size": Vector3(1.9, 1.3, 1.1), "min": Vector3(1.2, 1.0, 0.8), "max": Vector3(3, 1.6, 1.6), "axes": "xyz", "mat": "cont_g", "mats": ["cont_g", "cont_b", "cont_r", "graphite"]},
+	"cones": {"cat": "deco", "name": "Conos", "size": Vector3(2.4, 0.7, 0.4), "min": Vector3(0.4, 0.4, 0.3), "max": Vector3(12, 1.0, 0.6), "axes": "xy", "mat": "sport_orange", "mats": ["sport_orange", "sport_yellow", "sport_blue"]},
+	"flag": {"cat": "deco", "name": "Bandera", "size": Vector3(1.6, 5, 0.1), "min": Vector3(0.8, 2.5, 0.1), "max": Vector3(4, 12, 0.1), "axes": "xy", "mat": "sport_blue", "mats": ["sport_blue", "sport_yellow", "sport_orange", "neon_pink", "neon_cyan"]},
+	"bollards": {"cat": "deco", "name": "Bolardos", "size": Vector3(4, 0.9, 0.3), "min": Vector3(0.3, 0.5, 0.2), "max": Vector3(20, 1.4, 0.6), "axes": "xy", "mat": "graphite", "mats": METAL + CONC},
 	# ---------------------------------------------------------------- funcionales
 	"start": {"cat": "fn", "name": "Inicio", "size": Vector3(3, 0.25, 3), "min": Vector3(2, 0.1, 2), "max": Vector3(8, 1, 8), "axes": "xz", "mat": "sport_blue", "mats": DECK, "fn": "start"},
 	"finish": {"cat": "fn", "name": "Meta", "size": Vector3(4, 3.6, 1.2), "min": Vector3(2, 2.6, 1), "max": Vector3(12, 6, 3), "axes": "xy", "mat": "sport_yellow", "mats": METAL, "fn": "finish"},
-	"checkpoint": {"cat": "fn", "name": "Checkpoint", "size": Vector3(3, 2.6, 1.0), "min": Vector3(1.5, 2.2, 1), "max": Vector3(10, 5, 3), "axes": "xy", "mat": "neon_cyan", "mats": ["neon_cyan", "neon_amber", "neon_pink", "neon_violet"], "fn": "cp", "cfg": {"n": 1}},
+	"checkpoint": {"cat": "fn", "emit": true, "name": "Checkpoint", "size": Vector3(3, 2.6, 1.0), "min": Vector3(1.5, 2.2, 1), "max": Vector3(10, 5, 3), "axes": "xy", "mat": "neon_cyan", "mats": ["neon_cyan", "neon_amber", "neon_pink", "neon_violet"], "fn": "cp", "cfg": {"n": 1}},
 	"spawn": {"cat": "fn", "name": "Punto de reaparición", "size": Vector3(1.4, 0.15, 1.4), "min": Vector3(1, 0.1, 1), "max": Vector3(3, 0.5, 3), "axes": "", "mat": "neon_violet", "mats": ["neon_violet", "neon_cyan", "neon_amber"], "fn": "spawn"},
 	"clock": {"cat": "fn", "name": "Cronómetro", "size": Vector3(2.4, 3.2, 0.3), "min": Vector3(1.5, 2, 0.2), "max": Vector3(8, 10, 1), "axes": "xy", "mat": "graphite", "mats": METAL, "fn": "clock"},
 	"trigger": {"cat": "fn", "name": "Zona de activación", "size": Vector3(3, 2.5, 3), "min": Vector3(0.5, 0.5, 0.5), "max": Vector3(30, 20, 30), "axes": "xyz", "mat": "neon_cyan", "mats": ["neon_cyan"], "fn": "trigger", "cfg": {"action": "boost"}},
@@ -118,7 +124,7 @@ static var ITEMS := {
 const TRIGGER_ACTIONS := [["boost", "IMPULSO"], ["respawn", "CAÍDA (REAPARECER)"], ["start_timer", "INICIAR TIEMPO"], ["stop_timer", "PARAR TIEMPO"]]
 
 ## Ajustes editables de los mecanismos: [clave, etiqueta, paso, mínimo, máximo]
-const CFG_FIELDS := {
+const BASE_FIELDS := {
 	"slide": [["dist", "RECORRIDO m", 0.5, 0.5, 20.0], ["period", "CICLO s", 0.25, 1.0, 20.0], ["phase", "DESFASE", 0.125, 0.0, 1.0]],
 	"lift": [["dist", "SUBIDA m", 0.5, 0.5, 15.0], ["period", "CICLO s", 0.25, 1.0, 20.0], ["phase", "DESFASE", 0.125, 0.0, 1.0]],
 	"spin": [["speed", "VUELTAS/s", 0.05, 0.05, 1.5], ["phase", "DESFASE", 0.125, 0.0, 1.0]],
@@ -127,6 +133,25 @@ const CFG_FIELDS := {
 	"vanish": [["on", "VISIBLE s", 0.25, 0.5, 10.0], ["off", "OCULTA s", 0.25, 0.5, 10.0], ["phase", "DESFASE", 0.125, 0.0, 1.0]],
 	"roll": [["speed", "VUELTAS/s", 0.05, 0.05, 2.0], ["phase", "DESFASE", 0.125, 0.0, 1.0]],
 }
+
+## Biblioteca completa: las piezas de aquí y las que tienen comportamiento (CreatorParts)
+static var ITEMS: Dictionary = _merge(BASE, CreatorParts.ITEMS)
+static var CFG_FIELDS: Dictionary = _merge(BASE_FIELDS, CreatorParts.FIELDS)
+
+static func _merge(a: Dictionary, b: Dictionary) -> Dictionary:
+	var out := a.duplicate()
+	out.merge(b)
+	return out
+
+## Mecanismos de siempre que también obedecen a una señal
+const LINKABLE := ["slide", "lift", "spin", "pend", "sweep", "vanish", "roll"]
+
+static func can_emit(t: String) -> bool:
+	return bool(info(t).get("emit", false))
+
+static func can_receive(t: String) -> bool:
+	var d := info(t)
+	return bool(d.get("sig", false)) or String(d.get("dyn", "")) in LINKABLE
 
 static func info(t: String) -> Dictionary:
 	return ITEMS.get(t, {})
@@ -168,6 +193,8 @@ static func local_aabb(t: String, s: Vector3, cfg: Dictionary = {}) -> AABB:
 		"sweep":
 			var dd := float(cfg.get("dist", 3.0))
 			return AABB(Vector3(-s.x * 0.5 - dd * 0.5, 0, -s.z * 0.5), s + Vector3(dd, 0, 0))
+		"door":
+			return AABB(Vector3(-s.x * 0.5 - 0.28, 0, -s.z * 0.5 - 0.12), Vector3(s.x + 0.56, s.y * 2.0 + 0.4, s.z + 0.24))
 	if t == "hanging":
 		var rope := float(cfg.get("rope", 4.0))
 		return AABB(Vector3(-s.x * 0.5, 0, -s.z * 0.5), s + Vector3(0, rope, 0))
@@ -178,6 +205,9 @@ static func local_aabb(t: String, s: Vector3, cfg: Dictionary = {}) -> AABB:
 ## Construye la pieza (parte fija) en `kit` (coordenadas locales de la pieza). Las partes que se
 ## mueven las construye CreatorWorld en su propio nodo con build_moving().
 static func build(kit: WorldKit, t: String, s: Vector3, m: String, cfg: Dictionary, node: Node3D, editor := false) -> void:
+	if CreatorParts.has(t):
+		CreatorParts.build(kit, t, s, m, cfg, node)
+		return
 	_detail(kit, t, s, m, cfg)
 	var hx := s.x * 0.5
 	var hz := s.z * 0.5
@@ -946,6 +976,8 @@ static func _detail(kit: WorldKit, t: String, s: Vector3, m: String, cfg: Dictio
 
 ## Partes que se mueven (CreatorWorld las anima). Devuelve la caja de colisión (o null si no hay).
 static func build_moving(kit: WorldKit, t: String, s: Vector3, m: String, _cfg: Dictionary) -> Array:
+	if CreatorParts.has(t):
+		return CreatorParts.build_moving(kit, t, s, m, _cfg)
 	var hx := s.x * 0.5
 	var hz := s.z * 0.5
 	match t:
@@ -1112,4 +1144,4 @@ const DESC := {
 }
 
 static func desc(t: String) -> String:
-	return String(DESC.get(t, ""))
+	return String(DESC.get(t, CreatorParts.DESC.get(t, "")))

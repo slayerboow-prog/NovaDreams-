@@ -8,7 +8,7 @@ Menú: **MODOS → FREERUN CREATOR**.
 | Fase | Contenido | Estado |
 |---|---|---|
 | A · Arquitectura | Mundo propio lejos de la isla, formato de mapa versionado, catálogo, guardado | ✅ hecho y probado |
-| B · Editor y biblioteca | 71 piezas en 6 categorías (incluida la cama elástica con rebote real), añadir, seleccionar, mover, girar, escalar, duplicar, copiar/pegar, multiselección, grupos, deshacer/rehacer (120 pasos), cuadrícula, medidas exactas, acabados | ✅ hecho y probado |
+| B · Editor y biblioteca | 85 piezas en 11 familias (incluida la cama elástica con rebote real), añadir, seleccionar, mover, girar, escalar, duplicar, copiar/pegar, multiselección, grupos, deshacer/rehacer (120 pasos), cuadrícula, medidas exactas, acabados | ✅ hecho y probado |
 | C · Controles móviles | 1 dedo: arrastrar pieza u orbitar; 2 dedos: pellizcar (zoom), girar (vista), desplazar. Paneles por pestañas | ✅ hecho y probado (gestos simulados) |
 | D · PROBAR MAPA | Atleta real, cuenta atrás, cronómetro, checkpoints, meta, récord, caídas al agua, plataformas móviles que llevan al atleta, obstáculos que derriban; vuelta al editor con la misma vista y el mismo historial | ✅ hecho y probado |
 | E · Guardado | Guardado automático cada 15 s y al salir, copia de seguridad `.bak`, recuperación si el archivo se corrompe | ✅ hecho y probado |
@@ -28,7 +28,7 @@ Menú: **MODOS → FREERUN CREATOR**.
 - `scripts/creator/creator_stage.gd` — distrito portuario alrededor de la plataforma (sin colisión) y pintura del suelo.
 - `scripts/creator/creator_preview.gd` — estudio de una pieza: vista 3D del panel de propiedades y miniaturas.
 - `tools/creator_thumbs.tscn` — regenera `assets/ui/creator/*.png` desde las piezas reales (`xvfb-run -a godot --rendering-driver opengl3 res://tools/creator_thumbs.tscn [-- pieza…]` y después `--import`). Lanzarlo al cambiar el aspecto de una pieza.
-- `tests/test_creator.gd` — 83 pruebas automáticas.
+- `tests/test_creator.gd` — 134 pruebas automáticas.
 
 ## Formato del mapa (versión 1)
 
@@ -40,6 +40,7 @@ Menú: **MODOS → FREERUN CREATOR**.
 ```
 
 - `p` es el centro de la base de la pieza; las piezas con dirección (salida, meta, rampas…) miran hacia −Z.
+- `kind` es el tipo de nivel, `rules` sus condiciones `{time, falls, stars}` y `est` el tiempo de la vuelta del creador.
 - `g` es el grupo (0 = ninguno). `c` guarda los ajustes del mecanismo (recorrido, ciclo, desfase, eje…), el orden del checkpoint o la acción de la zona.
 - Al cargar, `migrate()` completa campos de versiones anteriores.
 
@@ -88,3 +89,29 @@ propio mapa y retirar. No hay clasificación de amigos (el juego no tiene sistem
 
 El acabado de las piezas (guías, bastidores, tirantes, herrajes) está en `CreatorCatalog._detail()`:
 es solo dibujo, sin colisión, para que los mapas ya creados se jueguen exactamente igual.
+
+## Hacia un creador de niveles completo (auditoría del 22/12/2026)
+
+**Ya existía:** editor 3D con cuadrícula o libre, transformaciones, grupos, selección múltiple, copiar y pegar, deshacer, autoguardado, 71 piezas, 7 mecanismos, prueba con cronómetro, publicación verificada, Descubrir, valoraciones, favoritos y clasificaciones.
+
+**Faltaba:** relación entre piezas, propulsores, trampas, puertas, coleccionables, vistas, probar a mitad de recorrido, tipo de nivel y condiciones, comentarios, seguir a creadores, perfiles, filtros y una guía de primeros pasos.
+
+| Fase | Contenido | Estado |
+|---|---|---|
+| 1 | Señales entre piezas, 14 piezas con comportamiento, 11 familias, vista aérea y del jugador, probar desde aquí | Hecha |
+| 2 | Tipo de nivel, tiempo máximo, caídas, estrellas y tiempo estimado | Hecha |
+| 3 | Comunidad: comentarios, seguir, perfiles, estadísticas y filtros (cambia el servidor) | Pendiente |
+| 4 | Más terreno y superficies, guía de primeros pasos, animaciones de la interfaz | Pendiente |
+| 5 | Ambientes nuevos y rendimiento en móvil real | Pendiente |
+
+### Señales
+
+- Emisores: pulsador, sensor, temporizador, combinador, estrella y checkpoint. `c.out` guarda los ids de las piezas que encienden (máximo 8).
+- Una pieza sin conexiones funciona sola. Conectada, funciona mientras le llega alguna señal; con `c.inv = 1`, al revés.
+- `CreatorLogic` avanza un eslabón por paso de física: las cadenas funcionan y un bucle no bloquea el juego.
+- Las piezas con comportamiento están en `creator_parts.gd` (ficha y geometría) y `creator_logic.gd` (lo que hacen).
+- Empezar o repetir una partida pone todas las señales a cero.
+
+### Probar desde aquí
+
+Empieza en la pieza elegida. No guarda récord ni da el mapa por completado: para publicar hay que hacerlo desde la salida.

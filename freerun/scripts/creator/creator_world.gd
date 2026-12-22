@@ -19,6 +19,12 @@ const ORIGIN := Vector3(0.0, 0.0, 1500.0)
 const SEA_Y := -0.6
 const FALL_Y := -1.2                    # por debajo del suelo = al agua
 
+signal gem_taken(got: int, total: int)
+signal pushed(kind: String)                 # acelerador o lanzador: sonido
+signal trapped                              # tocó una trampa: vuelve al último control
+signal signal_changed(id: int, on: bool)
+
+var logic := CreatorLogic.new(self)
 var map: Dictionary = {}
 var editor := true                      # en el editor: zonas visibles, sin golpes ni luces
 var clock := 0.0
@@ -196,6 +202,7 @@ func add_obj(o: Dictionary) -> Node3D:
 		cp.transform = CreatorMap.obj_xf(o)
 		add_child(cp)
 		nodes[id] = cp
+		logic.dirty = true
 		_keys[id] = key
 		return cp
 	_twins[key] = id
@@ -213,6 +220,7 @@ func add_obj(o: Dictionary) -> Node3D:
 	CreatorCatalog.build(kit, t, s, mat, cfg, n, editor)
 	kit.commit()
 	nodes[id] = n
+	logic.dirty = true
 	if d.has("dyn"):
 		_add_mover(id, o, n, d, s, mat, cfg)
 	return n
@@ -224,6 +232,8 @@ func remove_obj(id: int) -> void:
 		remove_child(n)
 		nodes.erase(id)
 	movers.erase(id)
+	logic.dirty = true
+	logic.st.erase(id)
 
 ## Solo mueve/gira la pieza (sin reconstruir la malla): arrastres fluidos en el editor
 func place_obj(o: Dictionary) -> void:
@@ -243,7 +253,7 @@ func _add_mover(id: int, o: Dictionary, n: Node3D, d: Dictionary, s: Vector3, ma
 	var kind := String(d.dyn)
 	var body: Node3D
 	var shapes := []
-	var solid := kind in ["slide", "lift", "vanish", "sweep"]
+	var solid := kind in ["slide", "lift", "vanish", "sweep", "door", "crush", "crumble"]
 	if solid:
 		var ab := AnimatableBody3D.new()
 		ab.sync_to_physics = true
@@ -272,8 +282,12 @@ func _add_mover(id: int, o: Dictionary, n: Node3D, d: Dictionary, s: Vector3, ma
 				cs.shape = bs
 				cs.position = sh.pos
 				body.add_child(cs)
-	movers[id] = {"node": body, "kind": kind, "o": o, "s": s, "shapes": shapes, "hidden": false, "base": Transform3D.IDENTITY}
-	_pose_mover(movers[id], clock)
+	movers[id] = {"node": body, "kind": kind, "o": o, "s": s, "shapes": shapes, "hidden": false, "tt": 0.0, "base": Transform3D.IDENTITY}
+	if CreatorParts.has(String(o.t)):
+		CreatorParts.build_fx(body, String(o.t), s, cfg)
+		logic.animate(id, movers[id], 0.0)
+	else:
+		_pose_mover(movers[id], clock)
 
 func _pose_mover(mv: Dictionary, tt: float) -> void:
 	var o: Dictionary = mv.o
@@ -306,8 +320,9 @@ func _pose_mover(mv: Dictionary, tt: float) -> void:
 			var offt := float(c.get("off", 1.5))
 			var cyc := on + offt
 			var k := fposmod(tt + ph * cyc, cyc)
-			var shown := k < on or editor          # en el editor siempre a la vista
-			var warn := shown and k > on - 0.8 and not editor
+			var linked := logic.linked(int(o.i))
+			var shown := (logic.powered(int(o.i), c) if linked else k < on) or editor          # en el editor siempre a la vista
+			var warn := shown and k > on - 0.8 and not editor and not linked
 			body.visible = shown and not (warn and int(k * 10.0) % 2 == 0)
 			if shown != not mv.hidden:
 				mv.hidden = not shown
@@ -318,12 +333,19 @@ func _pose_mover(mv: Dictionary, tt: float) -> void:
 func _physics_process(dt: float) -> void:
 	if animate:
 		clock += dt
+		logic.tick(dt)
 	for id in movers:
-		_pose_mover(movers[id], clock)
+		var mv: Dictionary = movers[id]
+		if not CreatorParts.has(String(mv.o.t)):
+			_pose_mover(mv, time_of(id))
 	if not editor and player != null:
 		_knock_cd = maxf(_knock_cd - dt, 0.0)
 		if _knock_cd <= 0.0:
 			_check_hazards()
+
+## Reloj de un mecanismo: el del mapa, o el suyo si depende de una señal (se para sin ella)
+func time_of(id: int) -> float:
+	return float(movers[id].tt) if logic.linked(id) else clock
 
 ## Golpes de los mecanismos que no son plataformas (giratorias, péndulos, rodillos, oscilantes)
 func _check_hazards() -> void:
@@ -331,8 +353,9 @@ func _check_hazards() -> void:
 	for id in movers:
 		var mv: Dictionary = movers[id]
 		var body: Node3D = mv.node
-		if not is_instance_valid(body):
+		if not is_instance_valid(body) or not logic.powered(id, mv.o.c):
 			continue
+		var clock := time_of(id)
 		var s: Vector3 = mv.s
 		var inv := body.global_transform.affine_inverse()
 		var lp := inv * pp
@@ -435,7 +458,7 @@ func merge_static() -> Array:
 	for id in nodes:
 		var n: Node3D = nodes[id]
 		for ch in n.get_children():
-			if ch is Label3D or ch is Light3D or ch.name == "TrampBed":
+			if ch is Label3D or ch is Light3D or String(ch.name) in ["TrampBed", "Air", "Halo", "Lamp"]:
 				keep.append(ch)
 	# el mapa entero cabe en la distancia de dibujado: con el mismo alcance, el escenario y las piezas
 	# del mismo material se juntan en una sola llamada

@@ -33,6 +33,9 @@ func _ready() -> void:
 	await t_panel()
 	await t_gestures()
 	await t_play()
+	await t_links()
+	await t_logic()
+	await t_rules()
 	await t_perf()
 	await t_isolation()
 	var failed := 0
@@ -143,7 +146,7 @@ func t_catalog() -> void:
 	w.setup(m, true)
 	await frames(2)
 	var no_col: Array = []
-	var decor := ["bush", "trigger", "spawn", "tree", "mover", "lift", "vanish", "swinger", "pendulum", "spinner", "roller"]
+	var decor := ["bush", "trigger", "spawn", "tree", "mover", "lift", "vanish", "swinger", "pendulum", "spinner", "roller", "gem", "sensor"]
 	for o in m.objs:
 		var n: Node3D = w.nodes.get(int(o.i))
 		if n == null:
@@ -158,9 +161,9 @@ func t_catalog() -> void:
 	check("Las %d piezas se construyen con malla y colisión" % CreatorCatalog.ITEMS.size(), no_col.is_empty(), str(no_col))
 	var cats_ok := true
 	for c in CreatorCatalog.CATS:
-		if CreatorCatalog.items_in(c[0]).size() < 5:
+		if CreatorCatalog.items_in(c[0]).size() < 4:
 			cats_ok = false
-	check("Cada categoría tiene al menos 5 piezas", cats_ok)
+	check("Cada familia tiene al menos 4 piezas", cats_ok)
 	# las barras son finas (el atleta las agarra) y los obstáculos de kong tienen tapa
 	var bar_ok := true
 	for o in m.objs:
@@ -504,6 +507,308 @@ func t_play() -> void:
 	check("Al salir se quitan las camas elásticas del mapa", not player.trampolines.any(func(td): return td.node == tr[0].node))
 
 # ------------------------------------------------------------------ rendimiento
+
+# ------------------------------------------------------------------ señales y mecanismos
+
+func _until(cond: Callable, maxf: int) -> bool:
+	for i in maxf:
+		if cond.call():
+			return true
+		await get_tree().physics_frame
+	return cond.call()
+
+func t_links() -> void:
+	var m := CreatorMap.new_map("Conexiones", "Tester")
+	var cm := await _open_editor(m)
+	var ed := cm.editor
+	ed.add_piece("switch")
+	var sw: int = ed.sel[0]
+	ed.add_piece("door_auto")
+	var door: int = ed.sel[0]
+	ed.add_piece("wall")
+	var wall: int = ed.sel[0]
+	check("Conectar pulsador y compuerta", ed.toggle_link(sw, door) == "" and CreatorMap.outs(ed.obj(sw)) == [door] and ed.inputs_of(door) == [sw])
+	check("No deja conectar con una pieza que no obedece", ed.toggle_link(sw, wall) != "" and CreatorMap.outs(ed.obj(sw)) == [door])
+	ed.undo()
+	check("Deshacer quita la conexión", CreatorMap.outs(ed.obj(sw)).is_empty())
+	ed.redo()
+	check("Rehacer la pone", CreatorMap.outs(ed.obj(sw)) == [door])
+	ed.sel = [sw, door]
+	ed.duplicate_sel()
+	var sw2 := -1
+	var door2 := -1
+	for id in ed.sel:
+		if String(ed.obj(id).t) == "switch":
+			sw2 = id
+		else:
+			door2 = id
+	check("Las copias se conectan entre sí", sw2 > 0 and CreatorMap.outs(ed.obj(sw2)) == [door2] and CreatorMap.outs(ed.obj(sw)) == [door], str(ed.obj(sw2)))
+	ed.select(door)
+	ed.delete_sel()
+	check("Borrar el receptor limpia la conexión", CreatorMap.outs(ed.obj(sw)).is_empty())
+	ed.undo()
+	check("Deshacer el borrado la recupera", CreatorMap.outs(ed.obj(sw)) == [door] and not ed.obj(door).is_empty())
+	# por la interfaz: CONECTAR en propiedades, tocar la pieza en la escena, LISTO
+	ed.toggle_link(sw, door)
+	ed.select(sw)
+	await frames(2)
+	var link_b: CK.B = null
+	for b in cm.ui.find_children("*", "Control", true, false):
+		if b is CK.B and b.has_meta("act") and String(b.get_meta("act")) == "link" and not b.is_queued_for_deletion():
+			link_b = b
+	check("Propiedades del pulsador: botón CONECTAR", link_b != null)
+	if link_b:
+		link_b.pressed.emit()
+		await frames(2)
+		ed.frame_map()
+		ed.target = CreatorMap.obj_pos(ed.obj(door))
+		ed.dist = 24.0
+		await frames(12)
+		var sp := ed.cam.unproject_position(ed.world.global_transform * (CreatorMap.obj_pos(ed.obj(door)) + Vector3(0, 3, 0)))
+		ed._begin_one(sp)
+		ed._end_one(sp)
+		await frames(2)
+		check("Tocar la compuerta en la escena la conecta", CreatorMap.outs(ed.obj(sw)) == [door], str(ed.obj(sw)) + str(ed.pick(sp)))
+		ed.end_link()
+		check("LISTO vuelve al editor con el pulsador elegido", ed.link_from == -1 and ed.sel == [sw])
+	check("El mapa conectado es válido y sobrevive al guardado", CreatorMap.validate(m).is_empty() and ed.save() and CreatorMap.outs(CreatorStore.load_map(String(m.id)).objs[0]) == [door], str(CreatorMap.validate(m)))
+	var bad := m.duplicate(true)
+	bad.objs[0].c["mode"] = "explota"
+	check("Rechaza opciones desconocidas", not CreatorMap.validate(bad).is_empty())
+	# vistas
+	ed.sel = []
+	var free := [ed.yaw, ed.pitch, ed.dist]
+	ed.set_view("top")
+	await frames(3)
+	check("Vista aérea: mira hacia abajo", (-ed.cam.global_transform.basis.z).y < -0.98)
+	ed.set_view("player")
+	await frames(30)
+	var eye := ed.cam.global_position.y - ed.world.global_position.y
+	check("Vista del jugador: a la altura de los ojos", eye > 1.4 and eye < 6.0, str(eye))
+	var p0 := ed.cam.global_position
+	ed.pan(Vector2(0, 200))
+	await frames(3)
+	check("Vista del jugador: anda", ed.cam.global_position.distance_to(p0) > 1.0)
+	ed.set_view("free")
+	check("Vuelve a la vista libre donde estaba", absf(ed.yaw - free[0]) < 0.001 and absf(ed.dist - free[2]) < 0.001, str([free, ed.yaw, ed.pitch, ed.dist]))
+	cm.exit_to_menu()
+	await frames(3)
+
+func t_logic() -> void:
+	var m := CreatorMap.new_map("Lógica", "Tester")
+	m.env.size = 200.0
+	var id := {}
+	var add := func(key: String, t: String, p: Vector3, c := {}, s = null) -> void:
+		var o := CreatorMap.make_obj(m, t, p)
+		if s != null:
+			o.s = CreatorMap.vec_arr(s)
+		o.c.merge(c, true)
+		m.objs.append(o)
+		id[key] = int(o.i)
+	var out := func(a: String, l: Array) -> void:
+		for o in m.objs:
+			if int(o.i) == id[a]:
+				o.c.out = l.map(func(x): return id[x])
+	add.call("start", "start", Vector3(0, 0, 80))
+	add.call("sw", "switch", Vector3(0, 0, 0), {"mode": "toggle"})
+	add.call("door", "door_auto", Vector3(0, 0, -6), {"time": 0.5})
+	add.call("doorinv", "door_auto", Vector3(6, 0, -6), {"time": 0.5, "inv": 1})
+	add.call("mov", "mover", Vector3(12, 0, -6))
+	add.call("hold", "switch", Vector3(0, 0, 20), {"mode": "hold"})
+	add.call("sens", "sensor", Vector3(-10, 0, 0), {"mode": "timed", "dur": 1.0})
+	add.call("and", "combiner", Vector3(-20, 0, 0), {"op": "and"})
+	add.call("not", "combiner", Vector3(-22, 0, 0), {"op": "not"})
+	add.call("tim", "timer", Vector3(-24, 0, 0), {"wait": 0.5, "dur": 0.5, "loop": 0})
+	add.call("cross", "combiner", Vector3(-26, 0, 0), {"op": "or"})
+	add.call("cross2", "combiner", Vector3(-28, 0, 0), {"op": "or"})
+	add.call("boost", "booster", Vector3(30, 0, 0), {"power": 14.0, "dur": 1.0})
+	add.call("launch", "launcher", Vector3(40, 0, 0), {"h": 4.0, "dist": 8.0})
+	add.call("fan", "fan", Vector3(50, 0, 0), {"force": 9.0, "dist": 6.0})
+	add.call("belt", "conveyor", Vector3(58, 0, 0), {"speed": 3.0}, Vector3(3, 0.4, 14))
+	add.call("spk", "spikes", Vector3(-40, 0, 0), {"on": 10.0, "off": 0.5})
+	add.call("fire", "flame", Vector3(-48, 0, 0), {"on": 10.0, "off": 0.5, "hit": "knock"})
+	add.call("crush", "crusher", Vector3(-56, 0, 0), {"period": 2.0})
+	add.call("crumb", "crumble", Vector3(-64, 3, 0), {"delay": 0.5, "back": 1.0})
+	add.call("gem", "gem", Vector3(-72, 0, 0))
+	add.call("gemdoor", "door_auto", Vector3(-72, 0, -8))
+	out.call("sw", ["door", "doorinv", "mov", "and", "not"])
+	out.call("sens", ["and"])
+	out.call("and", ["tim"])
+	out.call("tim", ["cross"])
+	out.call("cross", ["cross2"])
+	out.call("cross2", ["cross"])
+	out.call("gem", ["gemdoor"])
+	check("El mapa con todas las piezas nuevas es válido", CreatorMap.validate(m).is_empty(), str(CreatorMap.validate(m)))
+	# el mapa guardado y releído (los números del JSON llegan con decimales)
+	m = CreatorMap.from_json(CreatorMap.to_json(m))
+	var cm := await _open_editor(m)
+	cm.start_play(true)
+	await _until(func(): return game.router.enabled, 400)
+	var w := cm.world
+	var lg := w.logic
+	var at := func(p: Vector3) -> void: game.place_player_at(w.global_transform * p, Vector3.FORWARD)
+	var pos := func() -> Vector3: return player.global_position - w.global_position
+	var door_y := func(k: String) -> float: return (w.movers[id[k]].node as Node3D).position.y
+	player.camera_yaw = 0.0
+	at.call(Vector3(0, 0.1, 3))
+	await frames(5)
+	check("Sin señal: compuerta cerrada, la inversa abierta y plataforma parada", door_y.call("door") < 0.01 and door_y.call("doorinv") > 2.9 and float(w.movers[id.mov].tt) == 0.0, str([door_y.call("door"), door_y.call("doorinv")]))
+	_script = func(i: InputIntent, _ff: int): i.move = Vector2(0, 0.6)
+	var on := await _until(func(): return lg.on.get(id.sw, false), 200)
+	_script = Callable()
+	check("El atleta pisa el pulsador y lo enciende", on)
+	await frames(45)
+	check("Con señal: compuerta abierta, la inversa cerrada y plataforma en marcha", door_y.call("door") > 2.9 and door_y.call("doorinv") < 0.01 and float(w.movers[id.mov].tt) > 0.5, str([door_y.call("door"), door_y.call("doorinv")]))
+	player.camera_yaw = 0.0
+	_script = func(i: InputIntent, _ff: int): i.move = Vector2(0, 1)
+	var crossed := await _until(func(): return pos.call().z < -8.0, 300)
+	_script = Callable()
+	check("Pasa corriendo por la compuerta abierta", crossed, str(pos.call()))
+	check("Combinador: NINGUNA apagado, TODAS a falta del sensor", not lg.on.get(id["not"], false) and not lg.on.get(id["and"], false))
+	at.call(Vector3(-10, 0.1, 0))
+	await frames(4)
+	check("El sensor detecta al atleta y TODAS se enciende", lg.on.get(id.sens, false) and lg.on.get(id["and"], false))
+	check("El temporizador espera", not lg.on.get(id.tim, false))
+	await frames(35)
+	check("El temporizador se enciende a los 0,5 s", lg.on.get(id.tim, false))
+	at.call(Vector3(0, 0.1, 40))
+	await frames(75)
+	check("El sensor con duración se apaga solo", not lg.on.get(id.sens, false))
+	check("Un bucle de conexiones no bloquea el juego", lg.on.get(id.cross, false) and lg.on.get(id.cross2, false))
+	at.call(Vector3(0, 0.1, 20))
+	await frames(4)
+	var h1: bool = lg.on.get(id.hold, false)
+	at.call(Vector3(0, 0.1, 30))
+	await frames(4)
+	check("Pulsador MIENTRAS SE PISA", h1 and not lg.on.get(id.hold, false))
+	# acelerador
+	at.call(Vector3(30, 0.1, 6))
+	player.camera_yaw = 0.0
+	_script = func(i: InputIntent, _ff: int): i.move = Vector2(0, 1)
+	var vmax := [0.0]
+	await _until(func():
+		vmax[0] = maxf(vmax[0], player.horizontal_velocity().length())
+		return pos.call().z < -12.0, 300)
+	_script = Callable()
+	check("Acelerador: pasa de la carrera a 14 m/s", vmax[0] > 13.0 and pos.call().z < -11.0, "%.1f m/s en %s" % [vmax[0], str(pos.call())])
+	# lanzador: mide altura y alcance reales
+	at.call(Vector3(40, 0.5, 0))
+	var y0: float = 0.35
+	var top := [0.0]
+	var land := await _until(func():
+		top[0] = maxf(top[0], pos.call().y)
+		return top[0] > 2.0 and player.state != PlayerController.State.AIR, 300)
+	check("Muelle lanzador: sube los 4 m pedidos", absf(top[0] - y0 - 4.0) < 0.5, "%.2f" % (top[0] - y0))
+	check("Muelle lanzador: cae a los 8 m pedidos", land and absf(-pos.call().z - 8.0) < 1.2, str(pos.call()))
+	at.call(Vector3(40, 0.1, 4))
+	player.camera_yaw = 0.0
+	_script = func(i: InputIntent, _ff: int): i.move = Vector2(0, 1)
+	var ran := await _until(func(): return pos.call().y > 3.0, 200)
+	_script = Callable()
+	check("Muelle lanzador: también corriendo contra él", ran, str(pos.call()))
+	# ventilador
+	at.call(Vector3(50, 0.6, 0))
+	top[0] = 0.0
+	for i in 200:
+		await get_tree().physics_frame
+		top[0] = maxf(top[0], pos.call().y)
+	check("Ventilador: levanta y mantiene en el aire al atleta", top[0] > 3.0 and pos.call().y > 2.0, "tope %.2f, y %.2f" % [top[0], pos.call().y])
+	# cinta
+	at.call(Vector3(58, 0.45, 5))
+	await frames(10)
+	var z0: float = pos.call().z
+	await frames(60)
+	check("Cinta: arrastra a 3 m/s sin tocar el mando", absf((z0 - pos.call().z) - 3.0) < 0.5, "%.2f m en 1 s" % (z0 - pos.call().z))
+	# trampas
+	at.call(Vector3(-40, 0.1, 5))
+	var f0: int = cm.play.falls
+	await frames(60)
+	at.call(Vector3(-40, 0.2, 0))
+	await frames(10)
+	check("Pinchos: devuelven al último control", cm.play.falls == f0 + 1 and pos.call().distance_to(Vector3(0, 0, 80)) < 3.0, str([cm.play.falls, pos.call()]))
+	await frames(70)
+	at.call(Vector3(-48, 0.1, 0.6))
+	var knocked := await _until(func(): return player.state == PlayerController.State.CRASH, 60)
+	check("Lanzallamas en modo GOLPE: tira al atleta", knocked)
+	await frames(150)
+	at.call(Vector3(-56, 0.1, 0))
+	f0 = cm.play.falls
+	var hit := await _until(func(): return cm.play.falls > f0, 200)
+	check("Prensa: aplasta al que se queda debajo", hit)
+	at.call(Vector3(-64, 3.4, 0))
+	await frames(15)
+	var held: bool = pos.call().y > 3.0
+	var fell := await _until(func(): return pos.call().y < 2.0, 120)
+	check("Plataforma quebradiza: aguanta un momento y se cae", held and fell, str(pos.call()))
+	await _until(func(): return String(lg.st[id.crumb].get("ph", "")) == "", 120)
+	at.call(Vector3(-64, 3.4, 0))
+	await frames(12)
+	check("Plataforma quebradiza: vuelve a estar", pos.call().y > 3.0, str(pos.call()))
+	# estrella
+	check("Estrella: su compuerta empieza cerrada", door_y.call("gemdoor") < 0.01)
+	at.call(Vector3(-72, 0.1, 0))
+	await frames(50)
+	check("Estrella recogida: cuenta y abre su compuerta", lg.gems_got == 1 and lg.gems_total == 1 and door_y.call("gemdoor") > 2.9, str([lg.gems_got, door_y.call("gemdoor")]))
+	cm.play.restart()
+	await frames(3)
+	check("REPETIR deja todo como al principio", lg.gems_got == 0 and door_y.call("door") < 0.01 and not lg.on.get(id.sw, false) and (w.movers[id.gem].node as Node3D).visible)
+	cm.exit_to_menu()
+	await frames(3)
+
+func t_rules() -> void:
+	var m := _course()
+	m["rules"] = {"time": 30, "falls": 0, "stars": true}
+	check("Pedir estrellas sin ponerlas no deja publicar", not CreatorMap.validate(m, true).is_empty())
+	m.objs.append(CreatorMap.make_obj(m, "gem", Vector3(0, 0, -16)))
+	check("Con estrella sí", CreatorMap.validate(m, true).is_empty(), str(CreatorMap.validate(m, true)))
+	var cm := await _open_editor(m)
+	cm.start_play(true)
+	await _until(func(): return game.router.enabled, 400)
+	var w := cm.world
+	var go := func(z0: float, cond: Callable) -> bool:
+		game.place_player_at(cm.world.global_transform * Vector3(0, 0.1, z0), Vector3.FORWARD)
+		player.camera_yaw = 0.0
+		_script = func(i: InputIntent, _ff: int): i.move = Vector2(0, 1)
+		var ok := await _until(cond, 240)
+		_script = Callable()
+		return ok
+	await go.call(-7.0, func(): return cm.play.cp_reached.size() > 0)
+	await go.call(-20.0, func(): return (player.global_position - w.global_position).z < -27.0)
+	check("La meta no vale sin las estrellas", not cm.play.done)
+	await go.call(-13.0, func(): return cm.play.done)
+	check("Con todas las estrellas se completa y queda verificado", cm.play.done and cm.play.failed == "" and bool(m.get("verified", false)) and float(m.get("est", 0.0)) > 0.0, str(cm.play_state()))
+	cm.play.restart()
+	await _until(func(): return game.router.enabled, 400)
+	cm.play.running = true
+	player.global_position = w.global_transform * Vector3(0, -3, 90)
+	await frames(3)
+	check("SIN CAÍDAS: una caída termina la partida", cm.play.done and cm.play.failed != "")
+	cm.play.restart()
+	await _until(func(): return game.router.enabled, 400)
+	cm.play.running = true
+	cm.play.time = 29.95
+	await frames(10)
+	check("Tiempo límite: se acaba la partida", cm.play.done and cm.play.failed != "")
+	# probar desde aquí
+	m["verified"] = false
+	cm.back_to_editor()
+	await frames(3)
+	var ed := cm.editor
+	for o in m.objs:
+		if String(o.t) == "checkpoint":
+			ed.select(int(o.i))
+	cm.start_play(true, ed.test_spot())
+	await _until(func(): return game.router.enabled, 400)
+	var lp: Vector3 = player.global_position - cm.world.global_position
+	check("PROBAR DESDE AQUÍ empieza en la pieza elegida", Vector2(lp.x, lp.z + 10.0).length() < 1.0 and absf(lp.y) < 0.5, str(lp))
+	w = cm.world
+	await go.call(-20.0, func(): return cm.play.done)
+	check("Desde aquí se puede llegar a meta, sin dar el mapa por completado", cm.play.done and not bool(m.get("verified", false)))
+	cm.back_to_editor()
+	await frames(3)
+	check("Se vuelve al editor con las %d piezas" % m.objs.size(), cm.state == "edit" and cm.editor.map.objs.size() == m.objs.size())
+	cm.exit_to_menu()
+	await frames(3)
 
 func t_perf() -> void:
 	var m := CreatorMap.new_map("Grande", "Tester")

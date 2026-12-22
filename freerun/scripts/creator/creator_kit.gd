@@ -274,6 +274,15 @@ static func icon(ci: CanvasItem, name: String, c: Vector2, s: float, col: Color)
 			for yy in [-0.6, -0.25, 0.1]:
 				ci.draw_rect(Rect2(c + Vector2(h * 0.08, h * yy), Vector2(h * 0.22, h * 0.2)), bgc)
 				ci.draw_rect(Rect2(c + Vector2(h * 0.45, h * yy), Vector2(h * 0.22, h * 0.2)), bgc)
+		"ramp":
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-h * 0.95, h * 0.7), c + Vector2(h * 0.9, h * 0.7), c + Vector2(h * 0.9, -h * 0.55)]), col)
+		"bolt":
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(h * 0.25, -h * 0.95), c + Vector2(-h * 0.6, h * 0.12), c + Vector2(-h * 0.04, h * 0.12)]), col)
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-h * 0.25, h * 0.95), c + Vector2(h * 0.6, -h * 0.12), c + Vector2(h * 0.04, -h * 0.12)]), col)
+		"link":
+			ci.draw_circle(c + Vector2(-h * 0.62, h * 0.4), h * 0.3, col)
+			ci.draw_circle(c + Vector2(h * 0.62, -h * 0.4), h * 0.3, col)
+			ci.draw_line(c + Vector2(-h * 0.5, h * 0.3), c + Vector2(h * 0.5, -h * 0.3), col, w * 1.2, true)
 		"park":
 			# atleta corriendo
 			ci.draw_circle(c + Vector2(h * 0.25, -h * 0.72), h * 0.18, col)

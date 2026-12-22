@@ -24,9 +24,6 @@ extends Control
 const TAGS := ["PARKOUR", "FREERUN", "VELOCIDAD", "PRECISIÓN", "ESCALADA", "OBSTÁCULOS", "TRICKING", "BARRAS", "URBANO", "INDUSTRIAL", "NATURALEZA", "RETO"]
 const SORTS := [["popular", "MÁS POPULARES", "flame"], ["recent", "MÁS RECIENTES", "clock"], ["rated", "MEJOR VALORADOS", "star"],
 	["played", "MÁS JUGADOS", "eye"], ["fav", "MIS FAVORITOS", "heart"]]
-const LIB_CATS := [["all", "TODO", "all"], ["arch", "ARQUITECTURA", "arch"], ["plat", "PLATAFORMAS", "plat"], ["park", "PARKOUR", "park"],
-	["dyn", "MECANISMOS", "obst"], ["env", "ENTORNO", "env"], ["fn", "FUNCIONALES", "func"]]
-
 var mode: CreatorMode
 var editor: CreatorEditor
 var screen := ""
@@ -64,6 +61,7 @@ var _fld := "px"                     # campo activo del panel de propiedades
 var _num := ""                       # lo escrito en el teclado numérico
 var _cells: Array = []
 var _tool_seps: Array = []
+var _sheet_tab := 0
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -91,6 +89,7 @@ func attach_editor(e: CreatorEditor) -> void:
 	if not e.selection_changed.is_connected(_on_sel):
 		e.selection_changed.connect(_on_sel)
 		e.changed.connect(_rebuild)
+		e.link_tapped.connect(_on_link_tap)
 
 func _on_sel() -> void:
 	if editor and not editor.sel.is_empty():
@@ -499,6 +498,9 @@ func _build_edit() -> void:
 	free.size.y -= 86 * K                 # la barra de herramientas tapa la franja inferior
 	editor.view_rect = free
 	_build_top()
+	if editor.link_from >= 0:
+		_build_link()
+		return
 	if lib_open:
 		_build_lib()
 	else:
@@ -519,6 +521,37 @@ func _build_edit() -> void:
 	_build_toolbar()
 	if modal == "num":
 		_build_numpad()
+
+## Conectar: la escena queda libre y cada toque une o separa una pieza del emisor
+func _build_link() -> void:
+	var K := k()
+	var r := Rect2(size.x * 0.5 - 420 * K, size.y - 96 * K, 840 * K, 82 * K)
+	_rects["linkbar"] = r
+	_b("LISTO", "check", "pri", Rect2(r.end.x - 166 * K, r.position.y + 12 * K, 154 * K, 58 * K), func(): editor.end_link(), self, int(24 * K))
+	_side_tools(size.x - 10 * K, r.position.y - 12 * K, false)
+	_add_stick(Vector2(20 * K, size.y - 232 * K))
+
+func _draw_link_bar() -> void:
+	var K := k()
+	var r: Rect2 = _rects.get("linkbar", Rect2())
+	if r.size == Vector2.ZERO:
+		return
+	var o := editor.obj(editor.link_from)
+	if o.is_empty():
+		return
+	CK.glass(self, r, K, 18.0, Color(CK.YEL, 0.7))
+	CK.fit_tex(self, _thumbs.get(String(o.t)), Rect2(r.position + Vector2(10, 6) * K, Vector2(70, 70) * K))
+	var n := CreatorMap.outs(o).size()
+	CK.text(self, r.position + Vector2(92, 34) * K, "TOCA LAS PIEZAS QUE DEBE ENCENDER", int(23 * K), CK.WHITE, HORIZONTAL_ALIGNMENT_LEFT, -1, 800)
+	CK.text(self, r.position + Vector2(92, 60) * K, "%s  ·  %d de %d conexiones  ·  toca otra vez para quitarla" % [String(CreatorCatalog.info(String(o.t)).name), n, CreatorParts.MAX_OUT], int(18 * K), CK.YEL if n > 0 else CK.GREY, HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
+
+func _on_link_tap(err: String, id: int) -> void:
+	if err != "":
+		toast(err, CK.ORANGE)
+	else:
+		var nm := String(CreatorCatalog.info(String(editor.obj(id).t)).name)
+		toast(("Conectado: %s" if id in CreatorMap.outs(editor.obj(editor.link_from)) else "Desconectado: %s") % nm, CK.GREEN)
+	_rebuild()
 
 func _ask_new() -> void:
 	modal = "new"
@@ -633,6 +666,8 @@ const PROPS_W := 286.0
 
 func _view_rect() -> Rect2:
 	var K := k()
+	if editor != null and editor.link_from >= 0:
+		return Rect2(10 * K, 80 * K, size.x - 20 * K, size.y - 80 * K)
 	var has := editor != null and not editor.sel.is_empty()
 	var l := (_lib_w() + 18 * K) if lib_open else 92 * K
 	var r := size.x - ((PROPS_W + 18) * K if has and props_open else (92 * K if has else 10 * K))
@@ -693,6 +728,15 @@ func _build_toolbar() -> void:
 		b.set_meta("act", String(it[1]))
 		x += bw + 4 * K
 	# ayudas de selección, a la derecha del visor
+	_side_tools(vr.end.x, y - 12 * K, has)
+	# palanca para recorrer el mapa
+	_add_stick(Vector2(vr.position.x + 10 * K, y - 136 * K))
+
+const VIEWS := {"free": ["LIBRE", "eye"], "top": ["AÉREA", "layers"], "player": ["JUGADOR", "park"]}
+
+## Columna de ayudas: selección, vista y probar desde aquí
+func _side_tools(x_end: float, bottom: float, has: bool) -> void:
+	var K := k()
 	var side: Array = [["MULTI", "multi", func():
 		editor.multi = not editor.multi
 		toast("Selección múltiple: toca varias piezas" if editor.multi else "Selección simple", CK.CYAN)
@@ -700,17 +744,28 @@ func _build_toolbar() -> void:
 	if has:
 		side.append(["SOLTAR", "drop", func(): editor.drop_sel(), false])
 		side.append(["CENTRAR", "focus", func(): editor.focus_selection(), false])
-	var sy := y - 12 * K
+	if editor.link_from >= 0:
+		side.clear()
+	var vw: Array = VIEWS[editor.view]
+	side.append([vw[0], vw[1], func():
+		editor.cycle_view()
+		toast({"free": "Vista libre", "top": "Vista aérea: el mapa desde arriba", "player": "Vista del jugador: anda con la palanca y arrastra para mirar"}[editor.view], CK.CYAN)
+		_rebuild(), editor.view != "free"])
+	if has:
+		side.append(["DESDE AQUÍ", "play", func(): _try_play(true), false])
+	var sy := bottom
 	for e in side:
 		sy -= 66 * K
-		var b2 := _tb(String(e[0]), String(e[1]), Rect2(vr.end.x - 74 * K, sy, 68 * K, 60 * K), e[2], bool(e[3]))
+		var b2 := _tb(String(e[0]), String(e[1]), Rect2(x_end - 82 * K, sy, 76 * K, 60 * K), e[2], bool(e[3]))
 		b2.set_meta("act", String(e[1]))
 		b2.radius = 16.0
-	# palanca para recorrer el mapa
+
+func _add_stick(pos: Vector2) -> void:
+	var K := k()
 	_stick = CK.Stick.new()
 	_stick.k = K
 	_stick.size = Vector2(124, 124) * K
-	_stick.position = Vector2(vr.position.x + 10 * K, y - 136 * K)
+	_stick.position = pos
 	_own(_stick, self)
 
 func _toggle_group() -> void:
@@ -728,10 +783,14 @@ func _save() -> void:
 	toast("Mapa guardado" if ok else "No se pudo guardar", CK.GREEN if ok else CK.RED)
 	_rebuild()
 
-func _try_play() -> void:
+## here: empieza en la pieza elegida en vez de en la salida
+func _try_play(here := false) -> void:
 	var errs := CreatorMap.validate(mode.map)
 	if not errs.is_empty():
 		toast(String(errs[0]), CK.RED)
+		return
+	if here:
+		mode.start_play(true, editor.test_spot())
 		return
 	if editor.world.funcs("start").is_empty():
 		toast("Coloca una pieza INICIO para probar el mapa", CK.ORANGE)
@@ -764,11 +823,12 @@ func _build_lib() -> void:
 	var small := _compact()
 	var catw := (78.0 if small else 142.0) * K
 	var cy := r.position.y + 54 * K
-	var ch := (r.size.y - 62 * K) / LIB_CATS.size() - 6 * K
-	for c in LIB_CATS:
+	var cats: Array = [["all", "TODO", "", "all"]] + CreatorCatalog.CATS
+	var ch := (r.size.y - 62 * K) / cats.size() - 4 * K
+	for c in cats:
 		var id: String = c[0]
 		var txt: String = c[1]
-		var ico: String = c[2]
+		var ico: String = c[3]
 		_card(Rect2(r.position.x + 8 * K, cy, catw, ch), func(cd: CK.Card, pt: float):
 			var rr := Rect2(Vector2.ZERO, cd.size)
 			var on := lib_cat == id
@@ -780,20 +840,23 @@ func _build_lib() -> void:
 				CK.panel(cd, rr, K, Color(0, 0, 0, 0), Color(0.6, 0.75, 1.0, 0.14), 11, false)
 			var fg := Color(0.05, 0.06, 0.1) if on else CK.WHITE
 			if small:
-				CK.icon(cd, ico, Vector2(rr.size.x * 0.5, rr.size.y * 0.38), 25 * K, fg)
+				CK.icon(cd, ico, Vector2(rr.size.x * 0.5, rr.size.y * 0.36), minf(24 * K, rr.size.y * 0.44), fg)
 				var fs := int(14 * K)
 				while fs > 8 and CK.tw(txt, fs, 700) > rr.size.x - 6 * K:
 					fs -= 1
-				CK.text(cd, Vector2(0, rr.size.y - 10 * K), txt, fs, fg, HORIZONTAL_ALIGNMENT_CENTER, rr.size.x, 700, false)
+				CK.text(cd, Vector2(0, rr.size.y - 6 * K), txt, fs, fg, HORIZONTAL_ALIGNMENT_CENTER, rr.size.x, 700, false)
 			else:
 				CK.icon(cd, ico, Vector2(22 * K, rr.size.y * 0.5), 24 * K, fg)
-				CK.text_in(cd, Rect2(40 * K, 0, rr.size.x - 42 * K, rr.size.y), txt, int(16 * K), fg, HORIZONTAL_ALIGNMENT_LEFT, 800),
+				var fs2 := int(16 * K)
+				while fs2 > 9 and CK.tw(txt, fs2, 800) > rr.size.x - 44 * K:
+					fs2 -= 1
+				CK.text_in(cd, Rect2(40 * K, 0, rr.size.x - 42 * K, rr.size.y), txt, fs2, fg, HORIZONTAL_ALIGNMENT_LEFT, 800),
 			func():
 				lib_cat = id
 				lib_pick = ""
 				_scrolls["lib"] = 0.0
 				_rebuild())
-		cy += ch + 6 * K
+		cy += ch + 4 * K
 	# rejilla de piezas
 	var detail_h := 172.0 * K if lib_pick != "" else 0.0
 	var gx := r.position.x + catw + 16 * K
@@ -932,6 +995,49 @@ func _build_props() -> void:
 	var labels: Array = []
 	var axes := String(d.get("axes", "xyz"))
 	_cells.clear()
+	# lo propio de la pieza, primero: señales y mecanismo
+	var mech: Array = CreatorCatalog.CFG_FIELDS.get(String(d.get("dyn", "")), [])
+	var fn := String(d.get("fn", ""))
+	var slide := String(d.get("dyn", "")) == "slide"
+	var choices: Array = CreatorParts.CHOICES.get(String(d.get("dyn", "")), [])
+	if CreatorCatalog.can_emit(String(o.t)) or CreatorCatalog.can_receive(String(o.t)):
+		y = _signal_props(sc.content, y, cw, o, labels)
+	if not mech.is_empty() or not choices.is_empty() or fn in ["cp", "trigger"]:
+		labels.append([y, "MECANISMO" if d.has("dyn") else "FUNCIÓN", ""])
+		y += 26 * K
+		for fl in mech:
+			var key: String = fl[0]
+			var stp2: float = fl[2]
+			var lo: float = fl[3]
+			var hi: float = fl[4]
+			labels.append([y, String(fl[1]), "-"])
+			y += 20 * K
+			_stepper(sc.content, Rect2(0, y, cw, 50 * K), func() -> String: return String.num(float(_cfg_of(key, lo)), 2),
+				func(sg: float): editor.set_cfg(key, clampf(float(_cfg_of(key, lo)) + sg * stp2, lo, hi)))
+			y += 58 * K
+		for ch in choices:
+			labels.append([y, String(ch[1]), "-"])
+			y += 20 * K
+			y = _choice(sc.content, y, cw, String(ch[0]), ch[2])
+		if slide:
+			_b("RECORRIDO EN EJE %s" % String(o.c.get("axis", "x")).to_upper(), "swap", "nav", Rect2(0, y, cw, 50 * K), func():
+				editor.set_cfg("axis", "z" if String(o.c.get("axis", "x")) == "x" else "x"), sc.content, int(18 * K))
+			y += 58 * K
+		if fn == "cp":
+			labels.append([y, "ORDEN DEL CHECKPOINT", "-"])
+			y += 20 * K
+			_stepper(sc.content, Rect2(0, y, cw, 50 * K), func() -> String: return str(int(_cfg_of("n", 1))),
+				func(sg: float): editor.set_cfg("n", clampi(int(_cfg_of("n", 1)) + int(sg), 1, CreatorMap.MAX_CHECKPOINTS)))
+			y += 58 * K
+		if fn == "trigger":
+			var acts := CreatorCatalog.TRIGGER_ACTIONS
+			var idx := 0
+			for i2 in acts.size():
+				if acts[i2][0] == String(o.c.get("action", "boost")):
+					idx = i2
+			var nxt: String = acts[(idx + 1) % acts.size()][0]
+			_b(String(acts[idx][1]), "swap", "nav", Rect2(0, y, cw, 50 * K), func(): editor.set_cfg("action", nxt), sc.content, int(18 * K))
+			y += 58 * K
 	for sec in [["POSICIÓN", "p", "m"], ["ROTACIÓN", "r", "°"], ["ESCALA", "s", "m"]]:
 		labels.append([y, String(sec[0]), String(sec[2])])
 		y += 24 * K
@@ -987,51 +1093,44 @@ func _build_props() -> void:
 				c.draw_arc(m, rad + (3 if on else 0) * K, 0, TAU, 32, CK.YEL if on else Color(1, 1, 1, 0.3), (3.0 if on else 1.4) * K, true),
 				func(): editor.set_cfg("col", ci), sc.content)
 		y += ceili(CreatorKit3D.TINTS.size() / 6.0) * (cs + 5 * K) + 8 * K
-	# ajustes propios de la pieza
-	var mech: Array = CreatorCatalog.CFG_FIELDS.get(String(d.get("dyn", "")), [])
-	var fn := String(d.get("fn", ""))
-	var slide := String(d.get("dyn", "")) == "slide"
-	if not mech.is_empty() or fn in ["cp", "trigger"]:
-		labels.append([y, "MECANISMO" if d.has("dyn") else "FUNCIÓN", ""])
-		y += 26 * K
-		for fl in mech:
-			var key: String = fl[0]
-			var stp2: float = fl[2]
-			var lo: float = fl[3]
-			var hi: float = fl[4]
-			labels.append([y, String(fl[1]), "-"])
-			y += 20 * K
-			_stepper(sc.content, Rect2(0, y, cw, 50 * K), func() -> String: return String.num(float(_cfg_of(key, lo)), 2),
-				func(sg: float): editor.set_cfg(key, clampf(float(_cfg_of(key, lo)) + sg * stp2, lo, hi)))
-			y += 58 * K
-		if slide:
-			_b("RECORRIDO EN EJE %s" % String(o.c.get("axis", "x")).to_upper(), "swap", "nav", Rect2(0, y, cw, 50 * K), func():
-				editor.set_cfg("axis", "z" if String(o.c.get("axis", "x")) == "x" else "x"), sc.content, int(18 * K))
-			y += 58 * K
-		if fn == "cp":
-			labels.append([y, "ORDEN DEL CHECKPOINT", "-"])
-			y += 20 * K
-			_stepper(sc.content, Rect2(0, y, cw, 50 * K), func() -> String: return str(int(_cfg_of("n", 1))),
-				func(sg: float): editor.set_cfg("n", clampi(int(_cfg_of("n", 1)) + int(sg), 1, CreatorMap.MAX_CHECKPOINTS)))
-			y += 58 * K
-		if fn == "trigger":
-			var acts := CreatorCatalog.TRIGGER_ACTIONS
-			var idx := 0
-			for i2 in acts.size():
-				if acts[i2][0] == String(o.c.get("action", "boost")):
-					idx = i2
-			var nxt: String = acts[(idx + 1) % acts.size()][0]
-			_b(String(acts[idx][1]), "swap", "nav", Rect2(0, y, cw, 50 * K), func(): editor.set_cfg("action", nxt), sc.content, int(18 * K))
-			y += 58 * K
 	var painter := _card(Rect2(0, 0, cw, y), func(c: CK.Card, _pt: float):
 		for h in labels:
 			var small := String(h[2]) == "-"
-			CK.text(c, Vector2(1 * K, float(h[0]) + (14 if small else 17) * K), String(h[1]).capitalize() if small else String(h[1]), int((16 if small else 17) * K), CK.GREY if small else Color(0.82, 0.88, 1.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 700 if small else 800, false)
+			CK.text(c, Vector2(1 * K, float(h[0]) + (14 if small else 17) * K), String(h[1]).left(1).to_upper() + String(h[1]).substr(1).to_lower() if small else String(h[1]), int((16 if small else 17) * K), CK.GREY if small else Color(0.82, 0.88, 1.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 700 if small else 800, false)
 			if not small and String(h[2]) != "":
 				CK.text(c, Vector2(0, float(h[0]) + 17 * K), String(h[2]), int(15 * K), CK.DIM, HORIZONTAL_ALIGNMENT_RIGHT, cw, 600, false),
 		Callable(), sc.content)
 	sc.content.move_child(painter, 0)
 	_scroll_done(sc, y)
+
+## Botón que pasa a la opción siguiente. Devuelve la y de lo siguiente.
+func _choice(parent: Control, y: float, cw: float, key: String, opts: Array) -> float:
+	var K := k()
+	var idx := 0
+	for i in opts.size():
+		if str(opts[i][0]) == str(_cfg_of(key, opts[0][0])) or (typeof(opts[i][0]) == TYPE_INT and float(opts[i][0]) == float(_cfg_of(key, opts[0][0]))):
+			idx = i
+	var nxt = opts[(idx + 1) % opts.size()][0]
+	_b(String(opts[idx][1]), "swap", "nav", Rect2(0, y, cw, 50 * K), func(): editor.set_cfg(key, nxt), parent, int(17 * K))
+	return y + 58 * K
+
+## Conexiones de la pieza: qué enciende y qué la enciende a ella
+func _signal_props(parent: Control, y: float, cw: float, o: Dictionary, labels: Array) -> float:
+	var K := k()
+	labels.append([y, "SEÑALES", ""])
+	y += 26 * K
+	var id := int(o.i)
+	if editor.sel.size() == 1 and CreatorCatalog.can_emit(String(o.t)):
+		var n := CreatorMap.outs(o).size()
+		_b("CONECTAR" if n == 0 else "CONECTADO A %d" % n, "link", "sec" if n == 0 else "nav", Rect2(0, y, cw, 54 * K), func(): editor.begin_link(id), parent, int(20 * K)).set_meta("act", "link")
+		y += 62 * K
+	if CreatorCatalog.can_receive(String(o.t)):
+		var ins := editor.inputs_of(id).size()
+		labels.append([y, "Funciona sola (sin conexiones)" if ins == 0 else "Recibe señal de %d %s" % [ins, "pieza" if ins == 1 else "piezas"], "-"])
+		y += 24 * K
+		if ins > 0 and String(o.t) != "combiner":
+			y = _choice(parent, y, cw, "inv", [[0, "FUNCIONA CON SEÑAL"], [1, "SE PARA CON SEÑAL"]])
+	return y + 4 * K
 
 func _cfg_of(key: String, def):
 	var objs := editor.selected_objs()
@@ -1177,6 +1276,9 @@ func _draw_edit() -> void:
 		CK.glass(self, tb, K, 18.0)
 		for x: float in _tool_seps:
 			draw_line(Vector2(x, tb.position.y + 16 * K), Vector2(x, tb.end.y - 16 * K), Color(0.7, 0.85, 1.0, 0.22), maxf(1.0, 1.4 * K))
+	if editor.link_from >= 0:
+		_draw_link_bar()
+		return
 	_draw_lib()
 	_draw_props()
 	var vr := _view_rect()
@@ -1225,6 +1327,14 @@ func _build_map_sheet() -> void:
 		if tx.strip_edges() != "":
 			mode.map.name = tx.strip_edges()
 			editor.dirty = true)
+	for i in 2:
+		var tb := _b(["ESCENARIO", "REGLAS DEL NIVEL"][i], "", "chip", Rect2(r.position.x + (300 + i * 170) * K, r.position.y + 14 * K, 162 * K, 38 * K), func():
+			_sheet_tab = i
+			_rebuild(), self, int(17 * K))
+		tb.on = _sheet_tab == i
+	if _sheet_tab == 1:
+		_build_rules(r)
+		return
 	var y := r.position.y + 136 * K
 	var rows := [["CIELO", "sky", [["dia", "DÍA"], ["tarde", "ATARDECER"], ["noche", "NOCHE"]]],
 		["SUELO", "ground", [["arena_deck", "PISTA"], ["concrete", "HORMIGÓN"], ["grass", "CÉSPED"], ["sand", "ARENA"], ["asphalt", "ASFALTO"], ["plaza", "PLAZA"]]],
@@ -1262,6 +1372,14 @@ func _paint_sheet(c: CK.Card, r: Rect2) -> void:
 	CK.icon(c, "gear", r.position + Vector2(30 * K, 32 * K), 24 * K, CK.YEL)
 	CK.text(c, r.position + Vector2(52 * K, 42 * K), "AJUSTES DEL MAPA", int(26 * K), CK.WHITE, HORIZONTAL_ALIGNMENT_LEFT, -1, 800)
 	var lbls := ["NOMBRE", "CIELO", "SUELO", "TAMAÑO", "MAR", "DIFICULTAD"]
+	if _sheet_tab == 1:
+		lbls = ["NOMBRE"]
+		for e in [["kind", "TIPO"], ["time", "TIEMPO MÁXIMO"], ["falls", "CAÍDAS"], ["stars", "ESTRELLAS"]]:
+			if _rects.has("rule_" + String(e[0])):
+				var rp: Rect2 = _rects["rule_" + String(e[0])]
+				CK.text(c, Vector2(rp.position.x, rp.position.y + 26 * K), String(e[1]), int(16 * K), CK.GREY, HORIZONTAL_ALIGNMENT_LEFT, -1, 800)
+		var est := float(mode.map.get("est", 0.0))
+		CK.text(c, Vector2(r.position.x + 24 * K, r.end.y - 118 * K), "TIEMPO ESTIMADO: " + (ChallengePark.fmt(est) + " (tu vuelta completa)" if est > 0.0 else "se calcula al completar el mapa"), int(17 * K), CK.CYAN, HORIZONTAL_ALIGNMENT_LEFT, -1, 700)
 	for i in lbls.size():
 		var y := r.position.y + (100 * K if i == 0 else 136 * K + (i - 1) * 48 * K + 26 * K)
 		CK.text(c, Vector2(r.position.x + 24 * K, y), lbls[i], int(16 * K), CK.GREY, HORIZONTAL_ALIGNMENT_LEFT, -1, 800)
@@ -1276,6 +1394,38 @@ func _paint_sheet(c: CK.Card, r: Rect2) -> void:
 		CK.text(c, Vector2(r.position.x + 50 * K, y2 + 32 * K), vtxt, int(15 * K), CK.GREEN if bool(mode.map.get("verified", false)) else CK.ORANGE, HORIZONTAL_ALIGNMENT_LEFT, -1, 700)
 	else:
 		CK.text(c, Vector2(r.position.x + 24 * K, y2 + 32 * K), "PENDIENTE: " + ", ".join(errs.slice(0, 3)).to_upper(), int(15 * K), CK.ORANGE, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 48 * K, 700)
+
+## Tipo de nivel y condiciones para completarlo
+func _build_rules(r: Rect2) -> void:
+	var K := k()
+	var ru := CreatorMap.rules(mode.map)
+	var y := r.position.y + 136 * K
+	var rows := [["kind", CreatorMap.KINDS, String(mode.map.get("kind", "speed"))],
+		["time", [[0, "SIN LÍMITE"], [30, "0:30"], [60, "1:00"], [90, "1:30"], [120, "2:00"], [180, "3:00"], [300, "5:00"]], int(ru.time)],
+		["falls", [[-1, "SIN LÍMITE"], [0, "NINGUNA"], [1, "1"], [3, "3"], [5, "5"], [10, "10"]], int(ru.falls)],
+		["stars", [[false, "NO HACEN FALTA"], [true, "RECOGER TODAS"]], bool(ru.stars)]]
+	for row in rows:
+		var key: String = row[0]
+		var x := r.position.x + 170 * K
+		_rects["rule_" + key] = Rect2(r.position.x + 24 * K, y, 1, 1)
+		for opt in row[1]:
+			var val = opt[0]
+			var w := CK.tw(String(opt[1]), int(16 * K)) + 26 * K
+			if x + w > r.end.x - 16 * K:
+				x = r.position.x + 170 * K
+				y += 44 * K
+			var b := _b(String(opt[1]), "", "chip", Rect2(x, y, w, 38 * K), func():
+				if key == "kind":
+					mode.map["kind"] = val
+				else:
+					ru[key] = val
+					mode.map["rules"] = ru
+					mode.map["verified"] = false      # otras reglas: hay que volver a completarlo
+				editor.dirty = true
+				_rebuild(), self, int(16 * K))
+			b.on = row[2] == val
+			x += w + 8 * K
+		y += 60 * K
 
 func _map_extent() -> float:
 	var mx := 0.0
@@ -1419,6 +1569,7 @@ func _draw_publish() -> void:
 		CK.text(self, Vector2(cr.position.x + 30 * K, y), String(ch[0]).to_upper(), int(16 * K), CK.WHITE if ok else CK.ORANGE, HORIZONTAL_ALIGNMENT_LEFT, -1, 700)
 		y += 28 * K
 	var st := CreatorMap.stats(mode.map)
+	CK.text(self, Vector2(cr.position.x, y + 26 * K), CreatorMap.kind_name(mode.map) + ("  ·  " + CreatorMap.rules_text(mode.map) if CreatorMap.rules_text(mode.map) != "" else "") + ("  ·  ≈ " + ChallengePark.fmt(float(mode.map.est)) if float(mode.map.get("est", 0.0)) > 0.0 else ""), int(14 * K), CK.CYAN, HORIZONTAL_ALIGNMENT_LEFT, cr.size.x, 700)
 	CK.text(self, Vector2(cr.position.x, y + 6 * K), "%d PIEZAS  ·  %d CHECKPOINTS  ·  AUTOR: %s" % [st.objs, st.cps, (Cups.player_name if Cups.player_name != "" else "Creador").to_upper()], int(14 * K), CK.GREY, HORIZONTAL_ALIGNMENT_LEFT, cr.size.x, 600)
 	# etiquetas del formulario
 	var fx := cr.end.x + 36 * K
@@ -1451,7 +1602,7 @@ func _draw_play() -> void:
 	var r := Rect2(size.x * 0.5 - w * 0.5, 12 * K, w, 96 * K)
 	CK.glass(self, r, K, 16.0, Color(0.55, 0.68, 0.95, 0.3), 0.88)
 	CK.hgrad(self, Rect2(r.position + Vector2(16 * K, r.size.y - 3 * K), Vector2(r.size.x - 32 * K, 3 * K)), Color(CK.YEL, 0.0), CK.YEL if pl.running else CK.BLUE)
-	var lbl := "MODO DE PRUEBA" if testing else String(mode.map.name).to_upper()
+	var lbl := ("PRUEBA DESDE AQUÍ" if pl.from_here else "MODO DE PRUEBA") if testing else String(mode.map.name).to_upper()
 	var bw := CK.tw(lbl, int(14 * K), 800) + 14 * K
 	CK.badge(self, Vector2(r.get_center().x - bw * 0.5, r.position.y - 9 * K), CK.clip(lbl, int(14 * K), w - 20 * K, 800), int(14 * K), CK.YEL if testing else CK.BLUE, Color(0.05, 0.06, 0.1) if testing else CK.WHITE, K)
 	var ts := ChallengePark.fmt(pl.time)
@@ -1466,6 +1617,7 @@ func _draw_play() -> void:
 	draw_rect(rr, Color(CK.YEL, 0.16))
 	CK.text(self, Vector2(rr.position.x, rr.position.y + 17 * K), rs, int(15 * K), CK.YEL, HORIZONTAL_ALIGNMENT_CENTER, rw, 800)
 	# Checkpoints: pastilla propia a la derecha del cronómetro
+	var x_r := r.end.x + 4 * K
 	if pl.cp_total > 0:
 		var cs := "CHECKPOINT %d/%d" % [pl.cp_reached.size(), pl.cp_total]
 		var cw := CK.tw(cs, int(18 * K), 800) + 60 * K
@@ -1473,7 +1625,23 @@ func _draw_play() -> void:
 		CK.glass(self, cr, K, 12.0, Color(0.55, 0.68, 0.95, 0.3), 0.88)
 		CK.icon(self, "flag", Vector2(cr.position.x + 24 * K, cr.get_center().y), 20 * K, CK.CYAN if pl.cp_reached.size() < pl.cp_total else CK.GREEN)
 		CK.text(self, Vector2(cr.position.x + 42 * K, cr.get_center().y + 7 * K), cs, int(18 * K), CK.WHITE, HORIZONTAL_ALIGNMENT_LEFT, -1, 800)
-	if not pl.running and not pl.done:
+		x_r = cr.end.x
+	if pl.world.logic.gems_total > 0:
+		var gs := "%d/%d" % [pl.world.logic.gems_got, pl.world.logic.gems_total]
+		var gr := Rect2(x_r + 10 * K, r.position.y + 10 * K, CK.tw(gs, int(20 * K), 800) + 58 * K, 48 * K)
+		CK.glass(self, gr, K, 12.0, Color(0.55, 0.68, 0.95, 0.3), 0.88)
+		CK.icon(self, "star", Vector2(gr.position.x + 24 * K, gr.get_center().y), 22 * K, CK.YEL)
+		CK.text(self, Vector2(gr.position.x + 44 * K, gr.get_center().y + 7 * K), gs, int(20 * K), CK.WHITE, HORIZONTAL_ALIGNMENT_LEFT, -1, 800)
+	var rt := CreatorMap.rules_text(mode.map)
+	if rt != "" and not pl.from_here:
+		if int(pl.rules.get("time", 0)) > 0:
+			rt = rt.replace("LÍMITE", "TIEMPO")
+		var tw2 := CK.tw(rt, int(15 * K), 700) + 28 * K
+		var rr2 := Rect2(size.x * 0.5 - tw2 * 0.5, r.end.y + 8 * K, tw2, 28 * K)
+		CK.panel(self, rr2, K, Color(0.35, 0.12, 0.02, 0.75), Color(CK.ORANGE, 0.6), 14, false)
+		CK.text(self, Vector2(rr2.position.x, rr2.position.y + 20 * K), rt, int(15 * K), CK.WHITE, HORIZONTAL_ALIGNMENT_CENTER, tw2, 700)
+		r.size.y += 34 * K
+	if not pl.running and not pl.done and not pl.from_here:
 		var hs := "EL TIEMPO EMPIEZA AL SALIR DE LA PLATAFORMA DE INICIO"
 		var hw := CK.tw(hs, int(16 * K), 700) + 36 * K
 		var hr := Rect2(size.x * 0.5 - hw * 0.5, r.end.y + 12 * K, hw, 32 * K)
@@ -1510,7 +1678,8 @@ func _build_result() -> void:
 		mode.play.restart()]]
 	if testing:
 		btns.append(["EDITOR", "pencil", "nav", func(): mode.back_to_editor()])
-		btns.append(["PUBLICAR", "rocket", "pri", func(): _result_publish()])
+		if mode.play.failed == "" and not mode.play.from_here:
+			btns.append(["PUBLICAR", "rocket", "pri", func(): _result_publish()])
 	elif remote:
 		var info := mode.remote.duplicate()
 		btns.append(["CLASIFICACIÓN", "trophy", "sec", func(): mode.enter_ranks(info)])
@@ -1557,7 +1726,8 @@ func _paint_result(c: CK.Card, r: Rect2) -> void:
 	var K := k()
 	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color(0.01, 0.02, 0.05, 0.6))
 	CK.glass(c, r, K, 18.0, Color(CK.YEL, 0.6), 0.98)
-	CK.title(c, Vector2(r.position.x, r.position.y + 62 * K), "¡META!", int(48 * K), CK.YEL, int(4 * K), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+	var lost := mode.play.failed if mode.play else ""
+	CK.title(c, Vector2(r.position.x, r.position.y + 62 * K), "¡META!" if lost == "" else "NO SUPERADO", int(48 * K), CK.YEL if lost == "" else CK.RED, int(4 * K), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 	CK.text(c, Vector2(r.position.x, r.position.y + 132 * K), ChallengePark.fmt(float(_result.get("t", 0.0))), int(60 * K), CK.WHITE, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 800)
 	var sub := "¡NUEVO RÉCORD PERSONAL!" if bool(_result.get("best", false)) else ("RÉCORD %s" % CK.fmt_t(_result.get("prev")) if _result.get("prev") != null else "")
 	if int(_result.get("falls", 0)) > 0:
@@ -1566,7 +1736,13 @@ func _paint_result(c: CK.Card, r: Rect2) -> void:
 	var testing := mode.play != null and mode.play.testing and mode.own
 	var line := ""
 	var col := CK.GREEN
-	if testing:
+	if lost != "":
+		line = lost
+		col = CK.ORANGE
+	elif testing and mode.play.from_here:
+		line = "PRÁCTICA DESDE UN PUNTO: PARA PUBLICAR, COMPLÉTALO DESDE LA SALIDA"
+		col = CK.CYAN
+	elif testing:
 		line = "✓ MAPA COMPLETADO: YA PUEDES PUBLICARLO"
 	elif not mode.remote.is_empty():
 		if _online.is_empty():

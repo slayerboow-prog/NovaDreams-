@@ -322,8 +322,9 @@ func copy_remote(info: Dictionary) -> String:
 	if not CreatorMap.validate(src).is_empty():
 		return "Mapa no válido"
 	var c := CreatorMap.new_map(String(src.name).left(CreatorMap.MAX_NAME - 7) + " (copia)", Cups.player_name)
-	for k in ["desc", "tags", "diff", "env", "objs", "next"]:
-		c[k] = src[k]
+	for k in CreatorMap.COPY_KEYS:
+		if src.has(k):
+			c[k] = src[k]
 	CreatorStore.save(c)
 	open_map(c, true)
 	return ""
@@ -415,11 +416,14 @@ func publish(opts: Dictionary) -> String:
 # ================================================================== probar / jugar
 
 ## PROBAR MAPA (testing = true, se vuelve al editor) o jugar un mapa de otro (testing = false)
-func start_play(testing: bool) -> void:
+## from: [posición, dirección] para empezar a mitad de recorrido (solo practicar: no guarda récord ni
+## da el mapa por completado)
+func start_play(testing: bool, from: Array = []) -> void:
 	if not testing:
 		_cam_state = {}
 	var spot: Array = []
 	if editor:
+		editor.set_view("free")
 		_cam_state = {"target": editor.target, "yaw": editor.yaw, "pitch": editor.pitch, "dist": editor.dist,
 			"grid": editor.grid_i, "undo": editor.undo_stack, "redo": editor.redo_stack}
 		if own:
@@ -431,7 +435,7 @@ func start_play(testing: bool) -> void:
 	game.add_child(world)
 	world.setup(map, false)
 	world.merge_static()
-	spot = world.start_spot()
+	spot = world.start_spot() if from.is_empty() else from
 	if spot.is_empty():
 		spot = [world.global_transform * Vector3(0, 0.1, 0), Vector3.FORWARD]
 	state = "play"
@@ -443,8 +447,13 @@ func start_play(testing: bool) -> void:
 	play = Play.new()
 	play.cm = self
 	play.testing = testing
+	play.from_here = not from.is_empty()
 	play.world = world
 	play.setup(game)
+	world.trapped.connect(play.on_trap)
+	world.gem_taken.connect(play.on_star)
+	world.pushed.connect(play.on_push)
+	world.signal_changed.connect(play.on_signal)
 	game.mode = play
 	_show_player(true)
 	world.player = game.player
@@ -488,6 +497,9 @@ class Play:
 	var running := false
 	var done := false
 	var falls := 0
+	var from_here := false           # PROBAR DESDE AQUÍ
+	var failed := ""                 # condición incumplida: partida perdida
+	var rules := {}
 	var cp_total := 0
 	var cp_reached := {}             # n -> true
 	var hide_hud_timer := true       # el cronómetro lo dibuja CreatorUI (sin duplicar el del HUD)
@@ -509,7 +521,10 @@ class Play:
 		_inside.clear()
 		cp_total = world.funcs("cp").size()
 		respawn_at = spawn
+		failed = ""
+		rules = CreatorMap.rules(world.map)
 		world.clock = 0.0
+		world.logic.reset()
 		_place(spawn)
 		game.start_countdown()
 
@@ -539,14 +554,18 @@ class Play:
 				running = true
 		elif not running and game.router.enabled and world.funcs("start").is_empty():
 			running = true
+		if from_here and game.router.enabled:
+			running = true
 		if running:
 			time += dt
+			if int(rules.time) > 0 and time >= float(rules.time) and not from_here:
+				_fail("SE ACABÓ EL TIEMPO")
+				return
 		world.update_clocks(ChallengePark.fmt(time))
 		_boost_cd = maxf(_boost_cd - dt, 0.0)
 		# caída al agua o fuera del mapa
 		if pp.y < world.global_position.y + CreatorWorld.FALL_Y:
-			falls += 1
-			_place(respawn_at)
+			_fall()
 			return
 		for o in world.map.objs:
 			var fn := String(CreatorCatalog.info(String(o.t)).get("fn", ""))
@@ -570,7 +589,11 @@ class Play:
 				"trigger":
 					_trigger(o)
 				"finish":
-					if cp_reached.size() < cp_total:
+					if from_here:
+						_finish()
+					elif bool(rules.stars) and world.logic.gems_got < world.logic.gems_total:
+						game.ui.popup("Faltan estrellas: %d/%d" % [world.logic.gems_got, world.logic.gems_total], Color(1, 0.55, 0.3))
+					elif cp_reached.size() < cp_total:
 						game.ui.popup("Faltan checkpoints: %d/%d" % [cp_reached.size(), cp_total], Color(1, 0.55, 0.3))
 					else:
 						_finish()
@@ -583,22 +606,61 @@ class Play:
 					player.velocity += Vector3(f.x, 0.0, f.z).normalized() * 6.0 + Vector3.UP * 2.0
 					_boost_cd = 1.0
 			"respawn":
-				falls += 1
-				_place(respawn_at)
+				_fall()
 			"start_timer":
 				running = true
 			"stop_timer":
 				running = false
 
+	func _fall() -> void:
+		falls += 1
+		if int(rules.falls) >= 0 and falls > int(rules.falls) and not from_here:
+			_fail("SIN CAÍDAS" if int(rules.falls) == 0 else "HAS SUPERADO LAS %d CAÍDAS" % int(rules.falls))
+			return
+		_place(respawn_at)
+
+	## No se cumplió una condición del mapa: se acaba la partida (REPETIR o salir)
+	func _fail(why: String) -> void:
+		failed = why
+		done = true
+		running = false
+		_place(respawn_at)
+		cm.ui.show_result(time, null, false, falls)
+
+	func _fb(snd: String, vol := 1.0, pitch := 1.0) -> void:
+		var fb := game.get_node_or_null("Feedback") as Feedback
+		if fb:
+			fb.play(snd, vol, pitch)
+
+	func on_trap() -> void:
+		if done:
+			return
+		_fb("bail", 0.8)
+		_fall()
+
+	func on_star(got: int, total: int) -> void:
+		_fb("chime", 0.8, 1.0 + 0.06 * got)
+		game.ui.popup("ESTRELLA %d/%d" % [got, total], CK.YEL)
+
+	func on_push(kind: String) -> void:
+		_fb("jump", 1.0, 0.7 if kind == "launch" else 1.3)
+
+	func on_signal(_id: int, now: bool) -> void:
+		_fb("slap", 0.7, 1.4 if now else 1.0)
+
 	func _finish() -> void:
 		done = true
 		running = false
+		if from_here:
+			cm.ui.show_result(time, null, false, falls)
+			return
 		var key := "creator_" + String(world.map.id)
 		var prev = SaveData.get_record(key, null)
 		var best := SaveData.submit_record(key, time, false)
 		if testing and cm.own:
 			# completado de principio a fin: ya se puede publicar
 			cm.map["verified"] = true
+			cm.map["est"] = snappedf(time, 0.1)          # tiempo estimado: el del creador
 			CreatorStore.save(cm.map)
 		cm.ui.show_result(time, prev, best, falls)
 		if not cm.remote.is_empty():

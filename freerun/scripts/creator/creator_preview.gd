@@ -8,8 +8,9 @@ var world: CreatorWorld
 var cam: Camera3D
 var _sig := ""
 var _type := ""
+var _left := 0                       # fotogramas que faltan por dibujar
 ## Piezas cuya cara buena mira a −Z (pantallas, puertas, cornisas)
-const FRONT_Z := ["billboard", "clock", "ledge_wall", "building", "container", "ac_unit"]
+const FRONT_Z := ["billboard", "clock", "ledge_wall", "building", "container", "ac_unit", "launcher", "booster", "conveyor"]
 
 func _init(px := Vector2i(256, 256)) -> void:
 	size = px
@@ -64,8 +65,16 @@ func show_piece(o: Dictionary) -> bool:
 	c.i = 1
 	world.setup({"objs": [c], "env": {}}, true)
 	_frame()
-	render_target_update_mode = SubViewport.UPDATE_ONCE
+	# unos fotogramas: el primero puede salir vacío mientras se compilan los materiales
+	render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	_left = 6
 	return true
+
+func _process(_dt: float) -> void:
+	if _left > 0:
+		_left -= 1
+		if _left == 0:
+			render_target_update_mode = SubViewport.UPDATE_DISABLED
 
 func _frame() -> void:
 	var a := AABB()

@@ -24,7 +24,8 @@ const LIM = {
   name: 40, desc: 280, tags: 6, json: 220_000, cover: 80_000, maxMapsPerAuthor: 40,
 };
 const LIGHT_TYPES = new Set(["lamp"]);
-const DYN_TYPES = new Set(["mover", "lift", "spinner", "pendulum", "swinger", "vanish", "roller"]);
+const DYN_TYPES = new Set(["mover", "lift", "spinner", "pendulum", "swinger", "vanish", "roller", "booster", "launcher", "fan", "conveyor",
+  "door_auto", "spikes", "flame", "crusher", "crumble", "switch", "sensor", "timer", "combiner", "gem"]);
 const PAGE = 24;
 
 function json(body: unknown, status = 200) {

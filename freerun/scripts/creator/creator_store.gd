@@ -123,8 +123,9 @@ static func duplicate_project(id: String) -> String:
 	if m.is_empty():
 		return ""
 	var c := CreatorMap.new_map(String(m.name).left(CreatorMap.MAX_NAME - 7) + " (copia)", String(m.author))
-	for k in ["desc", "tags", "diff", "env", "objs", "next"]:
-		c[k] = m[k]
+	for k in CreatorMap.COPY_KEYS:
+		if m.has(k):
+			c[k] = m[k]
 	save(c)
 	var src := _path(id, "jpg")
 	if FileAccess.file_exists(src):
