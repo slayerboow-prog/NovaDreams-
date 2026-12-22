@@ -52,6 +52,7 @@ static func close_silent(g: Node) -> void:
 	if current != null and is_instance_valid(current):
 		current._teardown()
 		current.queue_free()
+		CreatorWorld.drop_scenery()
 	current = null
 
 func _teardown() -> void:
@@ -257,14 +258,20 @@ func enter_ranks(info: Dictionary) -> void:
 	_ensure_showcase()
 	ui.show_screen("ranks")
 
-func new_project() -> void:
+## Mapa nuevo: vacío (salida y meta) o con el parque de ejemplo ya montado para modificarlo
+func new_project(park := false) -> void:
 	var n := CreatorStore.list().size() + 1
 	var m := CreatorMap.new_map("MI MAPA %d" % n, Cups.player_name if Cups.player_name != "" else "Creador")
 	# punto de partida: salida y meta ya colocadas, para probar enseguida
-	var st := CreatorMap.make_obj(m, "start", Vector3(0, 0, 8))
-	m.objs.append(st)
-	var fin := CreatorMap.make_obj(m, "finish", Vector3(0, 0, -16))
-	m.objs.append(fin)
+	if park:
+		var ex := CreatorShowcase.make()
+		for key in ["env", "objs", "next"]:
+			m[key] = ex[key]
+	else:
+		var st := CreatorMap.make_obj(m, "start", Vector3(0, 0, 8))
+		m.objs.append(st)
+		var fin := CreatorMap.make_obj(m, "finish", Vector3(0, 0, -16))
+		m.objs.append(fin)
 	CreatorStore.save(m)
 	open_map(m, true)
 

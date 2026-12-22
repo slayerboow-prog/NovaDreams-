@@ -24,8 +24,8 @@ extends Control
 const TAGS := ["PARKOUR", "FREERUN", "VELOCIDAD", "PRECISIÓN", "ESCALADA", "OBSTÁCULOS", "TRICKING", "BARRAS", "URBANO", "INDUSTRIAL", "NATURALEZA", "RETO"]
 const SORTS := [["popular", "MÁS POPULARES", "flame"], ["recent", "MÁS RECIENTES", "clock"], ["rated", "MEJOR VALORADOS", "star"],
 	["played", "MÁS JUGADOS", "eye"], ["fav", "MIS FAVORITOS", "heart"]]
-const LIB_CATS := [["all", "TODO", "all"], ["arch", "ARQUITECT.", "arch"], ["plat", "PLATAFORMAS", "plat"], ["park", "PARKOUR", "park"],
-	["dyn", "OBSTÁCULOS", "obst"], ["env", "ENTORNO", "env"], ["fn", "FUNCIONALES", "func"]]
+const LIB_CATS := [["all", "TODO", "all"], ["arch", "ARQUITECTURA", "arch"], ["plat", "PLATAFORMAS", "plat"], ["park", "PARKOUR", "park"],
+	["dyn", "MECANISMOS", "obst"], ["env", "ENTORNO", "env"], ["fn", "FUNCIONALES", "func"]]
 
 var mode: CreatorMode
 var editor: CreatorEditor
@@ -58,6 +58,12 @@ var _toast := ""
 var _toast_col := Color.WHITE
 var _toast_t := 0.0
 var _top: Control
+var _preview: CreatorPreview         # vista 3D de la pieza elegida (se dibuja solo al cambiar)
+var _stick: CK.Stick
+var _fld := "px"                     # campo activo del panel de propiedades
+var _num := ""                       # lo escrito en el teclado numérico
+var _cells: Array = []
+var _tool_seps: Array = []
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -122,6 +128,8 @@ func _process(dt: float) -> void:
 	if _toast_t > 0.0:
 		_toast_t -= dt
 		_top.queue_redraw()
+	if screen == "edit" and editor and is_instance_valid(_stick) and _stick.value != Vector2.ZERO:
+		editor.pan(-_stick.value * 620.0 * dt)
 	if screen in ["edit", "play", "home"]:
 		queue_redraw()
 
@@ -155,7 +163,7 @@ func _b(label: String, ico: String, style: String, r: Rect2, cb: Callable, paren
 
 ## Botón de barra: icono arriba y texto pequeño debajo
 func _tb(sub: String, ico: String, r: Rect2, cb: Callable, on := false, enabled := true, parent: Control = self) -> CK.B:
-	var b := _b("", ico, "nav", r, cb, parent, int(15 * k()))
+	var b := _b("", ico, "nav", r, cb, parent, int(16 * k()))
 	b.sub = sub
 	b.on = on
 	b.enabled = enabled
@@ -235,6 +243,8 @@ func _layer(painter: Callable, close_cb := Callable()) -> CK.Card:
 func _rebuild() -> void:
 	if not is_inside_tree():
 		return
+	if editor and is_instance_valid(editor):
+		editor.end_live()
 	_clear()
 	match screen:
 		"home": _build_home()
@@ -245,6 +255,7 @@ func _rebuild() -> void:
 		"discover": _build_discover()
 		"ranks": _build_ranks()
 	match modal:
+		"new": _build_new()
 		"map": _build_map_sheet()
 		"detail": _build_detail()
 		"result": _build_result()
@@ -390,7 +401,7 @@ func _build_maps() -> void:
 			_rebuild(), self, int(17 * K))
 		b.on = maps_filter == id
 		x += w + 10 * K
-	_b("CREAR NUEVO", "plus", "pri", Rect2(size.x - 248 * K, 90 * K, 220 * K, 52 * K), func(): mode.new_project(), self, int(22 * K))
+	_b("CREAR NUEVO", "plus", "pri", Rect2(size.x - 248 * K, 90 * K, 220 * K, 52 * K), func(): _ask_new(), self, int(22 * K))
 	var items: Array = all.filter(func(e): return maps_filter == "all" or _status_of(e) == maps_filter)
 	var area := Rect2(20 * K, 156 * K, size.x - 40 * K, size.y - 160 * K)
 	var sc := _scroll("maps", area)
@@ -417,7 +428,7 @@ func _build_maps() -> void:
 				CK.icon(c, "plus", rr.get_center() - Vector2(0, 26 * K), 40 * K, Color(0.05, 0.06, 0.1))
 				CK.text(c, Vector2(0, rr.get_center().y + 54 * K), "CREAR NUEVO MAPA", int(24 * K), CK.YEL, HORIZONTAL_ALIGNMENT_CENTER, rr.size.x, 800)
 				CK.text(c, Vector2(0, rr.get_center().y + 80 * K), "Empieza con la salida y la meta colocadas", int(15 * K), CK.GREY, HORIZONTAL_ALIGNMENT_CENTER, rr.size.x, 500),
-				func(): mode.new_project(), sc.content)
+				func(): _ask_new(), sc.content)
 			continue
 		var e: Dictionary = slots[i]
 		var mid := String(e.id)
@@ -473,144 +484,234 @@ func _draw_maps() -> void:
 
 # ================================================================== editor
 
+## Pantallas estrechas (16:9, móviles pequeños): solo cabe un panel lateral abierto a la vez
 func _compact() -> bool:
-	return size.x / k() < 1340.0
+	return size.x / k() < 1400.0
 
 func _build_edit() -> void:
 	if editor == null:
 		return
 	var K := k()
-	var W := size.x
-	var bh := 60.0 * K
-	_rects["top"] = Rect2(0, 0, W, 72 * K)
-	_b("", "back", "nav", Rect2(12 * K, 10 * K, 48 * K, 52 * K), func(): mode.exit_to_projects())
-	# nombre (abre los ajustes del mapa) y estado de guardado
-	var nm := String(mode.map.name).to_upper()
-	var nw := clampf(CK.tw(nm, int(20 * K), 800) + 70 * K, 170 * K, 300 * K)
-	_card(Rect2(70 * K, 10 * K, nw, 52 * K), func(c: CK.Card, pt: float):
+	var has := not editor.sel.is_empty()
+	if _compact() and has and props_open and lib_open:
+		lib_open = false
+	var free := _view_rect()
+	free.size.y -= 86 * K                 # la barra de herramientas tapa la franja inferior
+	editor.view_rect = free
+	_build_top()
+	if lib_open:
+		_build_lib()
+	else:
+		_side_tab("lib_tab", Rect2(10 * K, 84 * K, 74 * K, 84 * K), "layers", "PIEZAS", func():
+			lib_open = true
+			if _compact():
+				props_open = false
+			_rebuild())
+	if has:
+		if props_open:
+			_build_props()
+		else:
+			_side_tab("props_tab", Rect2(size.x - 84 * K, 84 * K, 74 * K, 84 * K), "gear", "PROPIED.", func():
+				props_open = true
+				if _compact():
+					lib_open = false
+				_rebuild())
+	_build_toolbar()
+	if modal == "num":
+		_build_numpad()
+
+func _ask_new() -> void:
+	modal = "new"
+	_rebuild()
+
+## Elegir punto de partida: explanada vacía o el parque de ejemplo para modificarlo
+func _build_new() -> void:
+	var K := k()
+	var close := func():
+		modal = ""
+		_rebuild()
+	var r := Rect2(size * 0.5 - Vector2(410, 235) * K, Vector2(820, 470) * K)
+	_layer(func(c: CK.Card, _pt: float):
+		c.draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.02, 0.05, 0.72))
+		CK.glass(c, r, K, 18.0, Color(0.6, 0.75, 1.0, 0.35), 0.99)
+		CK.text(c, r.position + Vector2(28, 52) * K, "NUEVO MAPA", int(36 * K), CK.WHITE, HORIZONTAL_ALIGNMENT_LEFT, -1, 800)
+		CK.text(c, r.position + Vector2(28, 80) * K, "Elige cómo quieres empezar", int(20 * K), CK.GREY, HORIZONTAL_ALIGNMENT_LEFT, -1, 600), close)
+	_b("", "close", "nav", Rect2(r.end.x - 70 * K, r.position.y + 16 * K, 54 * K, 54 * K), close)
+	var opts := [[false, "EXPLANADA VACÍA", "Solo la salida y la meta", ["start", "platform", "finish"]],
+		[true, "PARQUE DE EJEMPLO", "Circuito montado: cámbialo a tu gusto", ["block", "container", "stairs"]]]
+	for i in 2:
+		var o: Array = opts[i]
+		var cr := Rect2(r.position + Vector2(28 + i * 390, 100) * K, Vector2(374, 340) * K)
+		_card(cr, func(c: CK.Card, pt: float):
+			var rr := Rect2(Vector2.ZERO, c.size)
+			CK.rgrad(c, rr, 16 * K, Color(0.47, 0.56, 0.7).lightened(0.1 * pt), Color(0.08, 0.12, 0.21))
+			var ts: Array = o[3]
+			for j: int in [0, 2, 1]:
+				var w := (190.0 if j == 1 else 150.0) * K
+				CK.fit_tex(c, _thumbs.get(ts[j]), Rect2(rr.size.x * (0.22 + 0.28 * j) - w * 0.5, 125 * K - w * 0.5 + (20 * K if j == 1 else 0.0), w, w))
+			CK.panel(c, rr, K, Color(0, 0, 0, 0), CK.YEL if o[0] else Color(0.7, 0.85, 1.0, 0.4), 16, false)
+			CK.text(c, Vector2(0, rr.size.y - 66 * K), String(o[1]), int(28 * K), CK.YEL if o[0] else CK.WHITE, HORIZONTAL_ALIGNMENT_CENTER, rr.size.x, 800)
+			CK.text(c, Vector2(0, rr.size.y - 34 * K), String(o[2]), int(19 * K), CK.WHITE, HORIZONTAL_ALIGNMENT_CENTER, rr.size.x, 600),
+			func():
+				modal = ""
+				mode.new_project(bool(o[0])))
+
+func _side_tab(key: String, r: Rect2, ico: String, txt: String, cb: Callable) -> void:
+	_rects[key] = r
+	var b := _tb(txt, ico, r, cb)
+	b.radius = 14.0
+
+## Fila superior: grupos flotantes sobre la escena (sin barra negra de lado a lado)
+func _build_top() -> void:
+	var K := k()
+	var y := 10.0 * K
+	var h := 62.0 * K
+	var x := 10.0 * K
+	_rects["top_a"] = Rect2(x, y, 0, h)
+	_b("", "back", "nav", Rect2(x, y, 60 * K, h), func(): mode.exit_to_projects()).radius = 14.0
+	x += 68 * K
+	# nombre del mapa (abre sus ajustes) con el estado de guardado
+	var nm := String(mode.map.name)
+	var saved := not editor.dirty
+	var nw := clampf(CK.tw(nm, int(24 * K), 800) + 74 * K, 200 * K, (230 if _compact() else 300) * K)
+	_card(Rect2(x, y, nw, h), func(c: CK.Card, pt: float):
 		var r := Rect2(Vector2.ZERO, c.size)
-		CK.panel(c, r, K, CK.NAVY_SOFT.lightened(0.08 * pt), CK.EDGE, 10, false)
-		CK.text(c, Vector2(14 * K, 25 * K), CK.clip(nm, int(20 * K), r.size.x - 56 * K, 800), int(20 * K), CK.WHITE, HORIZONTAL_ALIGNMENT_LEFT, -1, 800)
-		CK.text(c, Vector2(14 * K, 44 * K), "%d PIEZAS · AJUSTES" % mode.map.objs.size(), int(13 * K), CK.GREY, HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
-		CK.icon(c, "pencil", Vector2(r.size.x - 24 * K, r.size.y * 0.5), 20 * K, CK.YEL),
+		CK.glass(c, r, K, 14.0)
+		if pt > 0.0:
+			CK.panel(c, r, K, Color(1, 1, 1, 0.08 * pt), Color(0, 0, 0, 0), 14, false)
+		CK.text(c, Vector2(16 * K, 30 * K), CK.clip(nm, int(24 * K), r.size.x - 62 * K, 800), int(24 * K), CK.WHITE, HORIZONTAL_ALIGNMENT_LEFT, -1, 800)
+		var col := CK.GREEN if saved else CK.ORANGE
+		CK.icon(c, "check_c" if saved else "dot", Vector2(24 * K, 45 * K), 16 * K, col)
+		CK.text(c, Vector2(37 * K, 51 * K), ("Guardado" if saved else "Sin guardar") + "  ·  %d piezas" % mode.map.objs.size(), int(16 * K), col, HORIZONTAL_ALIGNMENT_LEFT, -1, 700)
+		CK.icon(c, "pencil", Vector2(r.size.x - 26 * K, r.size.y * 0.5), 22 * K, CK.YEL),
 		func():
 			modal = "map"
 			_rebuild())
-	var sx := 70 * K + nw + 8 * K
-	var saved := not editor.dirty
-	_card(Rect2(sx, 14 * K, 132 * K, 44 * K), func(c: CK.Card, pt: float):
-		var r := Rect2(Vector2.ZERO, c.size)
-		CK.panel(c, r, K, Color(CK.GREEN if saved else CK.ORANGE, 0.14 + 0.1 * pt), Color(CK.GREEN if saved else CK.ORANGE, 0.5), 22, false)
-		CK.icon(c, "check_c" if saved else "dot", Vector2(22 * K, r.size.y * 0.5), 20 * K, CK.GREEN if saved else CK.ORANGE)
-		CK.text_in(c, Rect2(38 * K, 0, r.size.x - 40 * K, r.size.y), "GUARDADO" if saved else "SIN GUARDAR", int(15 * K), CK.GREEN if saved else CK.ORANGE, HORIZONTAL_ALIGNMENT_LEFT, 800),
-		func(): _save())
-	# edición
+	x += nw + 8 * K
+	_rects["top_a"] = Rect2(10 * K, y, x - 18 * K, h)
+	# salidas: ajustes · guardar · PROBAR · PUBLICAR
+	var rx := size.x - 10 * K
+	var small := _compact()
+	for e in [["PUBLICAR", "rocket", "pri", 142.0 if small else 168.0, func(): _go_publish()], ["PROBAR" if small else "PROBAR MAPA", "gamepad", "sec", 134.0 if small else 196.0, func(): _try_play()]]:
+		rx -= float(e[3]) * K
+		_b(String(e[0]), String(e[1]), String(e[2]), Rect2(rx, y, float(e[3]) * K, h), e[4], self, int((21 if small else 24) * K)).radius = 14.0
+		rx -= 8 * K
+	rx -= 140 * K
+	var gr := Rect2(rx, y, 140 * K, h)
+	_rects["top_c"] = Rect2(rx, y, size.x - 10 * K - rx, h)
+	_rects["g_save"] = gr
+	_group([["AJUSTES", "gear", func():
+			modal = "map"
+			_rebuild(), true],
+		["GUARDAR", "save", func(): _save(), true]], gr)
+	# edición, centrada en el hueco
 	var acts := [["DESHACER", "undo", func(): editor.undo(), not editor.undo_stack.is_empty()],
 		["REHACER", "redo", func(): editor.redo(), not editor.redo_stack.is_empty()],
 		["COPIAR", "copy", func():
 			editor.copy_sel()
-			toast("Copiado: %d %s" % [editor.sel.size(), "pieza" if editor.sel.size() == 1 else "piezas"], CK.CYAN), not editor.sel.is_empty()],
-		["PEGAR", "paste", func(): editor.paste(), not editor.clipboard.is_empty()],
-		["ELIMINAR", "trash", func(): editor.delete_sel(), not editor.sel.is_empty()]]
-	var right_w := (3 * 58.0 if _compact() else 128.0 + 172.0 + 150.0) * K + 3 * 8 * K
-	var aw := 64.0 * K
-	var ax := maxf(sx + 140 * K, (W - right_w - 12 * K + sx + 140 * K) * 0.5 - acts.size() * (aw + 4 * K) * 0.5)
-	for a in acts:
-		var b := _tb(String(a[0]), String(a[1]), Rect2(ax, 8 * K, aw, 56 * K), a[2], false, bool(a[3]))
+			toast("Copiado: %d %s" % [editor.sel.size(), "pieza" if editor.sel.size() == 1 else "piezas"], CK.CYAN)
+			_rebuild(), not editor.sel.is_empty()],
+		["PEGAR", "paste", func(): editor.paste(), not editor.clipboard.is_empty()]]
+	var aw := acts.size() * 70.0 * K
+	var ax := clampf((x + rx - 8 * K - aw) * 0.5, x, maxf(rx - 8 * K - aw, x))
+	_rects["g_edit"] = Rect2(ax, y, aw, h)
+	_group(acts, _rects["g_edit"])
+
+## Botones iguales dentro de un grupo flotante
+func _group(items: Array, r: Rect2) -> void:
+	var K := k()
+	var w := r.size.x / items.size()
+	for i in items.size():
+		var e: Array = items[i]
+		var b := _tb(String(e[0]), String(e[1]), Rect2(r.position.x + i * w + 2 * K, r.position.y + 2 * K, w - 4 * K, r.size.y - 4 * K), e[2], false, bool(e[3]))
 		b.style = "ghost"
-		ax += aw + 4 * K
-	# guardar · probar · publicar
-	var rx := W - 12 * K
-	var rights := [["PUBLICAR", "rocket", "pri", 150.0, func(): _go_publish()], ["PROBAR MAPA", "play", "sec", 172.0, func(): _try_play()],
-		["GUARDAR", "save", "nav", 128.0, func(): _save()]]
-	for e in rights:
-		if _compact():
-			rx -= 58 * K
-			var tb := _tb(String(e[0]).split(" ")[0], String(e[1]), Rect2(rx, 8 * K, 58 * K, 56 * K), e[4])
-			tb.style = String(e[2])
-		else:
-			rx -= float(e[3]) * K
-			_b(String(e[0]), String(e[1]), String(e[2]), Rect2(rx, 12 * K, float(e[3]) * K, 48 * K), e[4], self, int(18 * K))
-		rx -= 8 * K
-	# biblioteca
-	if lib_open:
-		_build_lib()
-	else:
-		var r := Rect2(10 * K, 82 * K, 58 * K, 150 * K)
-		_rects["lib_tab"] = r
-		_card(r, func(c: CK.Card, pt: float):
-			var rr := Rect2(Vector2.ZERO, c.size)
-			CK.panel(c, rr, K, CK.NAVY.lightened(0.08 * pt), CK.EDGE, 12, true)
-			CK.icon(c, "layers", Vector2(rr.size.x * 0.5, 30 * K), 26 * K, CK.YEL)
-			c.draw_set_transform(Vector2(rr.size.x * 0.5 + 6 * K, rr.size.y - 14 * K), -PI * 0.5, Vector2.ONE)
-			CK.text(c, Vector2.ZERO, "BIBLIOTECA", int(16 * K), CK.WHITE, HORIZONTAL_ALIGNMENT_LEFT, -1, 800, false)
-			c.draw_set_transform(Vector2.ZERO),
-			func():
-				lib_open = true
-				_rebuild())
-	# propiedades
-	if not editor.sel.is_empty():
-		if props_open:
-			_build_props()
-		else:
-			var r2 := Rect2(W - 68 * K, 82 * K, 58 * K, 150 * K)
-			_rects["props_tab"] = r2
-			_card(r2, func(c: CK.Card, pt: float):
-				var rr := Rect2(Vector2.ZERO, c.size)
-				CK.panel(c, rr, K, CK.NAVY.lightened(0.08 * pt), CK.EDGE, 12, true)
-				CK.icon(c, "gear", Vector2(rr.size.x * 0.5, 30 * K), 26 * K, CK.YEL)
-				c.draw_set_transform(Vector2(rr.size.x * 0.5 + 6 * K, rr.size.y - 14 * K), -PI * 0.5, Vector2.ONE)
-				CK.text(c, Vector2.ZERO, "PROPIEDADES", int(16 * K), CK.WHITE, HORIZONTAL_ALIGNMENT_LEFT, -1, 800, false)
-				c.draw_set_transform(Vector2.ZERO),
-				func():
-					props_open = true
-					_rebuild())
-	_build_toolbar()
+
+func _lib_w() -> float:
+	return (380.0 if _compact() else 462.0) * k()
+
+const PROPS_W := 286.0
 
 func _view_rect() -> Rect2:
 	var K := k()
-	var l := (350 * K) if lib_open else 76 * K
-	var r := size.x - ((322 * K) if (editor and not editor.sel.is_empty() and props_open) else (76 * K if editor and not editor.sel.is_empty() else 10 * K))
-	return Rect2(l, 72 * K, r - l, size.y - 72 * K)
+	var has := editor != null and not editor.sel.is_empty()
+	var l := (_lib_w() + 18 * K) if lib_open else 92 * K
+	var r := size.x - ((PROPS_W + 18) * K if has and props_open else (92 * K if has else 10 * K))
+	return Rect2(l, 80 * K, r - l, size.y - 80 * K)
+
+const TOOLS := [["SELECCIÓN", "cursor", "select", "Toca una pieza para elegirla · arrastra para girar la vista"],
+	["MOVER", "move", "move", "Arrastra una flecha para mover en su eje, o la pieza para deslizarla"],
+	["ROTAR", "rotate", "rotate", "Arrastra el anillo para girar de 15 en 15 grados"],
+	["ESCALAR", "scale", "scale", "Arrastra el cubo de cada eje para cambiar el tamaño"],
+	["ALTURA", "height", "height", "Arrastra la flecha verde para subir o bajar"]]
 
 func _build_toolbar() -> void:
 	var K := k()
 	var has := not editor.sel.is_empty()
-	var tools := [["MOVER", "move", "move"], ["ROTAR", "rotate", "rotate"], ["ESCALAR", "scale", "scale"], ["ALTURA", "height", "height"]]
-	var acts := [["DUPLICAR", "dup", func(): editor.duplicate_sel(), has],
-		["MULTI", "multi", func():
-			editor.multi = not editor.multi
-			toast("Selección múltiple: toca varias piezas" if editor.multi else "Selección simple", CK.CYAN)
-			_rebuild(), true],
-		["DESAGRUPAR" if has and editor.sel_grouped() else "AGRUPAR", "ungroup" if has and editor.sel_grouped() else "group", func(): _toggle_group(), has and (editor.sel.size() > 1 or editor.sel_grouped())],
-		["SOLTAR", "drop", func(): editor.drop_sel(), has],
-		["CENTRAR", "focus", func(): editor.focus_selection(), has]]
-	var bw := 66.0 * K
-	var n := tools.size() + acts.size() + 1
-	var w := n * (bw + 4 * K) + 2 * 14 * K + 8 * K
 	var vr := _view_rect()
-	var x := vr.get_center().x - w * 0.5
-	x = clampf(x, vr.position.x + 6 * K, maxf(vr.end.x - w - 6 * K, vr.position.x + 6 * K))
-	var y := size.y - 80 * K
-	_rects["toolbar"] = Rect2(x, y, w, 72 * K)
-	x += 8 * K
-	for t in tools:
+	var items: Array = []
+	for t in TOOLS:
 		var id: String = t[2]
-		_tb(String(t[0]), String(t[1]), Rect2(x, y + 7 * K, bw, 58 * K), func():
+		var tip: String = t[3]
+		items.append([t[0], t[1], func():
 			editor.tool = id
 			editor.scale_axis = "all"
-			_rebuild(), editor.tool == id, has)
-		x += bw + 4 * K
-	x += 14 * K
-	for a in acts:
-		var b := _tb(String(a[0]), String(a[1]), Rect2(x, y + 7 * K, bw, 58 * K), a[2], String(a[1]) == "multi" and editor.multi, bool(a[3]))
-		b.set_meta("act", String(a[1]))
-		x += bw + 4 * K
-	x += 14 * K
-	_tb(_grid_txt(), "grid", Rect2(x, y + 7 * K, bw, 58 * K), func():
+			toast(tip, CK.CYAN)
+			_rebuild(), true, editor.tool == id])
+	items.append(null)
+	if has:
+		var grouped := editor.sel_grouped()
+		items.append(["DUPLICAR", "dup", func(): editor.duplicate_sel(), true, false])
+		items.append(["DESAGRUPAR" if grouped else "AGRUPAR", "ungroup" if grouped else "group", func(): _toggle_group(), editor.sel.size() > 1 or grouped, false])
+		items.append(["ELIMINAR", "trash", func(): editor.delete_sel(), true, false])
+		items.append(null)
+	items.append([_grid_txt(), "grid", func():
 		editor.cycle_grid()
-		toast("Cuadrícula: %s" % _grid_txt(), CK.CYAN)
-		_rebuild(), editor.grid_step() > 0.0)
+		toast("Ajuste a la cuadrícula: %s" % _grid_txt().to_lower(), CK.CYAN)
+		_rebuild(), true, editor.grid_step() > 0.0])
+	var nb := 0
+	var sep := 0
+	for it in items:
+		if it == null:
+			sep += 1
+		else:
+			nb += 1
+	var bw := minf(76.0 * K, (vr.size.x - 24 * K - sep * 14 * K) / nb - 4 * K)
+	var w := nb * (bw + 4 * K) + sep * 14 * K + 12 * K
+	var bh := 76.0 * K
+	var y := size.y - bh - 10 * K
+	var x := clampf(vr.get_center().x - w * 0.5, vr.position.x + 4 * K, maxf(vr.end.x - w - 4 * K, vr.position.x + 4 * K))
+	_rects["toolbar"] = Rect2(x, y, w, bh)
+	_tool_seps.clear()
+	x += 8 * K
+	for it in items:
+		if it == null:
+			_tool_seps.append(x + 5 * K)
+			x += 14 * K
+			continue
+		var b := _tb(String(it[0]), String(it[1]), Rect2(x, y + 6 * K, bw, bh - 12 * K), it[2], bool(it[4]), bool(it[3]))
+		b.style = "tool"
+		b.set_meta("act", String(it[1]))
+		x += bw + 4 * K
+	# ayudas de selección, a la derecha del visor
+	var side: Array = [["MULTI", "multi", func():
+		editor.multi = not editor.multi
+		toast("Selección múltiple: toca varias piezas" if editor.multi else "Selección simple", CK.CYAN)
+		_rebuild(), editor.multi]]
+	if has:
+		side.append(["SOLTAR", "drop", func(): editor.drop_sel(), false])
+		side.append(["CENTRAR", "focus", func(): editor.focus_selection(), false])
+	var sy := y - 12 * K
+	for e in side:
+		sy -= 66 * K
+		var b2 := _tb(String(e[0]), String(e[1]), Rect2(vr.end.x - 74 * K, sy, 68 * K, 60 * K), e[2], bool(e[3]))
+		b2.set_meta("act", String(e[1]))
+		b2.radius = 16.0
+	# palanca para recorrer el mapa
+	_stick = CK.Stick.new()
+	_stick.k = K
+	_stick.size = Vector2(124, 124) * K
+	_stick.position = Vector2(vr.position.x + 10 * K, y - 136 * K)
+	_own(_stick, self)
 
 func _toggle_group() -> void:
 	if editor.sel_grouped():
@@ -620,7 +721,7 @@ func _toggle_group() -> void:
 
 func _grid_txt() -> String:
 	var g := editor.grid_step()
-	return "LIBRE" if g <= 0.0 else ("%s m" % String.num(g, 2).trim_suffix("0").trim_suffix(".") if g < 1.0 else "%d m" % int(g))
+	return "LIBRE" if g <= 0.0 else "%s m" % _m(g)
 
 func _save() -> void:
 	var ok := mode.save_now()
@@ -655,38 +756,61 @@ func _lib_items() -> Array:
 
 func _build_lib() -> void:
 	var K := k()
-	var r := Rect2(10 * K, 82 * K, 330 * K, size.y - 92 * K)
+	var r := Rect2(10 * K, 80 * K, _lib_w(), size.y - 90 * K)
 	_rects["lib"] = r
-	_b("", "chev_l", "ghost", Rect2(r.end.x - 48 * K, r.position.y + 8 * K, 40 * K, 40 * K), func():
+	_b("", "chev_l", "ghost", Rect2(r.end.x - 54 * K, r.position.y + 4 * K, 48 * K, 46 * K), func():
 		lib_open = false
 		_rebuild())
-	# categorías (columna)
-	var cy := r.position.y + 56 * K
-	var ch := minf(66.0 * K, (r.size.y - 66 * K) / LIB_CATS.size() - 4 * K)
+	var small := _compact()
+	var catw := (78.0 if small else 142.0) * K
+	var cy := r.position.y + 54 * K
+	var ch := (r.size.y - 62 * K) / LIB_CATS.size() - 6 * K
 	for c in LIB_CATS:
 		var id: String = c[0]
-		var b := _tb(String(c[1]), String(c[2]), Rect2(r.position.x + 8 * K, cy, 72 * K, ch), func():
-			lib_cat = id
-			_scrolls["lib"] = 0.0
-			_rebuild(), lib_cat == id)
-		b.font_size = int(14 * K)
-		cy += ch + 4 * K
+		var txt: String = c[1]
+		var ico: String = c[2]
+		_card(Rect2(r.position.x + 8 * K, cy, catw, ch), func(cd: CK.Card, pt: float):
+			var rr := Rect2(Vector2.ZERO, cd.size)
+			var on := lib_cat == id
+			if on:
+				CK.rgrad(cd, rr, 11 * K, CK.YEL.lightened(0.18), Color("f5a800"))
+				CK.panel(cd, rr, K, Color(0, 0, 0, 0), Color(1, 0.95, 0.65, 0.8), 11, false)
+			else:
+				CK.rgrad(cd, rr, 11 * K, Color(0.17, 0.23, 0.36, 0.85).lightened(0.1 * pt), Color(0.09, 0.13, 0.22, 0.9))
+				CK.panel(cd, rr, K, Color(0, 0, 0, 0), Color(0.6, 0.75, 1.0, 0.14), 11, false)
+			var fg := Color(0.05, 0.06, 0.1) if on else CK.WHITE
+			if small:
+				CK.icon(cd, ico, Vector2(rr.size.x * 0.5, rr.size.y * 0.38), 25 * K, fg)
+				var fs := int(14 * K)
+				while fs > 8 and CK.tw(txt, fs, 700) > rr.size.x - 6 * K:
+					fs -= 1
+				CK.text(cd, Vector2(0, rr.size.y - 10 * K), txt, fs, fg, HORIZONTAL_ALIGNMENT_CENTER, rr.size.x, 700, false)
+			else:
+				CK.icon(cd, ico, Vector2(22 * K, rr.size.y * 0.5), 24 * K, fg)
+				CK.text_in(cd, Rect2(40 * K, 0, rr.size.x - 42 * K, rr.size.y), txt, int(16 * K), fg, HORIZONTAL_ALIGNMENT_LEFT, 800),
+			func():
+				lib_cat = id
+				lib_pick = ""
+				_scrolls["lib"] = 0.0
+				_rebuild())
+		cy += ch + 6 * K
 	# rejilla de piezas
-	var detail_h := 176.0 * K if lib_pick != "" else 0.0
-	var gr := Rect2(r.position.x + 88 * K, r.position.y + 56 * K, r.size.x - 96 * K, r.size.y - 64 * K - detail_h)
+	var detail_h := 172.0 * K if lib_pick != "" else 0.0
+	var gx := r.position.x + catw + 16 * K
+	var gr := Rect2(gx, r.position.y + 54 * K, r.end.x - gx - 8 * K, r.size.y - 62 * K - detail_h)
 	var sc := _scroll("lib", gr)
 	var items := _lib_items()
-	var tw := (gr.size.x - 8 * K) * 0.5
-	var th := tw * 0.92
+	var gap := 7.0 * K
+	var tw := (gr.size.x - 2 * gap - 5 * K) / 3.0
+	var th := tw + 36 * K
 	for i in items.size():
 		var t: String = items[i]
-		var tr := Rect2((i % 2) * (tw + 8 * K), (i / 2) * (th + 8 * K), tw, th)
-		_card(tr, func(c: CK.Card, pt: float): _paint_tile(c, pt, t), func(): _tile_tap(t), sc.content, t)
-	_scroll_done(sc, ceili(items.size() / 2.0) * (th + 8 * K))
+		_card(Rect2((i % 3) * (tw + gap), (i / 3) * (th + gap), tw, th), func(c: CK.Card, pt: float): _paint_tile(c, pt, t), func(): _tile_tap(t), sc.content, t)
+	_scroll_done(sc, ceili(items.size() / 3.0) * (th + gap))
 	if lib_pick != "":
-		var dr := Rect2(r.position.x + 8 * K, r.end.y - detail_h, r.size.x - 16 * K, detail_h - 8 * K)
+		var dr := Rect2(gx, r.end.y - detail_h, gr.size.x, detail_h - 8 * K)
 		_rects["lib_detail"] = dr
-		_b("AÑADIR", "plus", "pri", Rect2(dr.end.x - 150 * K, dr.end.y - 54 * K, 142 * K, 46 * K), func(): _add_piece(lib_pick), self, int(20 * K))
+		_b("AÑADIR", "plus", "pri", Rect2(dr.end.x - 148 * K, dr.end.y - 58 * K, 140 * K, 50 * K), func(): _add_piece(lib_pick), self, int(24 * K))
 
 func _tile_tap(t: String) -> void:
 	if lib_pick == t:
@@ -695,20 +819,48 @@ func _tile_tap(t: String) -> void:
 		lib_pick = t
 		_rebuild()
 
+## Tarjeta: foto de la pieza real sobre fondo de estudio y nombre completo en una o dos líneas
 func _paint_tile(c: CK.Card, pt: float, t: String) -> void:
 	var K := k()
 	var r := Rect2(Vector2.ZERO, c.size)
 	var on := lib_pick == t
 	var d := CreatorCatalog.info(t)
-	CK.panel(c, r, K, (CK.NAVY_HI if on else CK.NAVY_SOFT).lightened(0.08 * pt), Color(CK.YEL, 0.9) if on else Color(1, 1, 1, 0.08), 10, false)
-	c.draw_rect(Rect2(10 * K, 0, r.size.x - 20 * K, 3 * K), CreatorCatalog.cat_color(String(d.cat)))
-	var tex: Texture2D = _thumbs.get(t)
-	var ir := Rect2(6 * K, 6 * K, r.size.x - 12 * K, r.size.y - 34 * K)
-	if tex:
-		CK.fit_tex(c, tex, ir)
+	CK.rgrad(c, r, 10 * K, Color(0.47, 0.55, 0.68).lightened(0.12 * pt), Color(0.13, 0.18, 0.29))
+	var ir := Rect2(4 * K, 3 * K, r.size.x - 8 * K, r.size.x - 6 * K)
+	# sombra de apoyo
+	c.draw_set_transform(Vector2(r.size.x * 0.5, ir.end.y - 8 * K), 0.0, Vector2(1.0, 0.2))
+	c.draw_circle(Vector2.ZERO, r.size.x * 0.36, Color(0, 0, 0, 0.16))
+	c.draw_circle(Vector2.ZERO, r.size.x * 0.28, Color(0, 0, 0, 0.14))
+	c.draw_set_transform(Vector2.ZERO)
+	CK.fit_tex(c, _thumbs.get(t), ir)
+	var nr := Rect2(0, r.size.y - 38 * K, r.size.x, 38 * K)
+	CK.rgrad(c, nr, 10 * K, Color(0.05, 0.08, 0.15, 0.94), Color(0.03, 0.05, 0.1, 0.97))
+	if on:
+		CK.panel(c, r.grow(-0.5 * K), K * 2.0, Color(0, 0, 0, 0), CK.YEL, 5, false)
 	else:
-		c.draw_rect(Rect2(ir.get_center() - Vector2(20, 20) * K, Vector2(40, 40) * K), CreatorCatalog.mat_color(String(d.mat)))
-	CK.text(c, Vector2(4 * K, r.size.y - 10 * K), CK.clip(String(d.name).to_upper(), int(14 * K), r.size.x - 8 * K, 700), int(14 * K), CK.YEL if on else CK.WHITE, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 8 * K, 700)
+		CK.panel(c, r, K, Color(0, 0, 0, 0), Color(0.75, 0.86, 1.0, 0.22), 10, false)
+	var fs := int(16 * K)
+	var lines := _two_lines(String(d.name), fs, r.size.x - 8 * K)
+	while fs > 9 and String(lines[-1]).ends_with("…"):
+		fs -= 1
+		lines = _two_lines(String(d.name), fs, r.size.x - 8 * K)
+	var col := CK.YEL if on else CK.WHITE
+	for i in lines.size():
+		var ly := nr.position.y + (24.0 if lines.size() == 1 else (16.0 + i * 16.0)) * K
+		CK.text(c, Vector2(4 * K, ly), String(lines[i]), fs, col, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 8 * K, 700, false)
+
+func _two_lines(s: String, fs: int, w: float) -> Array:
+	if CK.tw(s, fs) <= w:
+		return [s]
+	var words := s.split(" ")
+	var a := ""
+	var i := 0
+	while i < words.size() and CK.tw((a + " " + words[i]).strip_edges(), fs) <= w:
+		a = (a + " " + words[i]).strip_edges()
+		i += 1
+	if a == "":
+		return [CK.clip(s, fs, w)]
+	return [a, CK.clip(" ".join(words.slice(i)), fs, w)]
 
 func _add_piece(t: String) -> void:
 	var id := editor.add_piece(t)
@@ -725,31 +877,37 @@ func _draw_lib() -> void:
 	var r: Rect2 = _rects.get("lib", Rect2())
 	if r.size == Vector2.ZERO:
 		return
-	CK.panel(self, r, K, CK.NAVY, CK.EDGE, 14, true)
-	CK.icon(self, "layers", r.position + Vector2(26 * K, 28 * K), 22 * K, CK.YEL)
-	CK.text(self, r.position + Vector2(46 * K, 36 * K), "BIBLIOTECA", int(22 * K), CK.WHITE, HORIZONTAL_ALIGNMENT_LEFT, -1, 800)
-	CK.text(self, r.position + Vector2(160 * K, 36 * K), "%d PIEZAS" % _lib_items().size(), int(14 * K), CK.GREY, HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
-	draw_line(r.position + Vector2(10 * K, 52 * K), Vector2(r.end.x - 10 * K, r.position.y + 52 * K), Color(1, 1, 1, 0.08), 1.0)
+	CK.glass(self, r, K, 16.0)
+	CK.icon(self, "layers", r.position + Vector2(28 * K, 29 * K), 25 * K, CK.YEL)
+	CK.text(self, r.position + Vector2(50 * K, 38 * K), "BIBLIOTECA", int(26 * K), CK.WHITE, HORIZONTAL_ALIGNMENT_LEFT, -1, 800)
+	CK.text(self, Vector2(r.position.x + 62 * K + CK.tw("BIBLIOTECA", int(26 * K), 800), r.position.y + 37 * K), "%d piezas" % _lib_items().size(), int(17 * K), CK.GREY, HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
 	if _rects.has("lib_detail"):
 		var dr: Rect2 = _rects["lib_detail"]
 		var d := CreatorCatalog.info(lib_pick)
-		CK.panel(self, dr, K, CK.NAVY_DEEP, Color(CK.YEL, 0.5), 12, false)
-		var tr := Rect2(dr.position + Vector2(8, 8) * K, Vector2(104, 104) * K)
-		CK.panel(self, tr, K, CK.NAVY_SOFT, Color(0, 0, 0, 0), 10, false)
-		CK.fit_tex(self, _thumbs.get(lib_pick), tr)
+		CK.rgrad(self, dr, 12 * K, Color(0.13, 0.19, 0.31, 0.98), Color(0.04, 0.06, 0.12, 0.98))
+		CK.panel(self, dr, K, Color(0, 0, 0, 0), Color(CK.YEL, 0.7), 12, false)
+		var tr := Rect2(dr.position + Vector2(8, 8) * K, Vector2(92, 92) * K)
+		CK.rgrad(self, tr, 10 * K, Color(0.5, 0.58, 0.72), Color(0.17, 0.23, 0.35))
+		CK.fit_tex(self, _thumbs.get(lib_pick), tr.grow(-2 * K))
 		var tx := tr.end.x + 12 * K
 		var tw := dr.end.x - tx - 8 * K
-		CK.text(self, Vector2(tx, dr.position.y + 30 * K), CK.clip(String(d.name).to_upper(), int(21 * K), tw, 800), int(21 * K), CK.YEL, HORIZONTAL_ALIGNMENT_LEFT, -1, 800)
-		CK.text(self, Vector2(tx, dr.position.y + 50 * K), String(CreatorCatalog.cat_name(String(d.cat))), int(13 * K), CreatorCatalog.cat_color(String(d.cat)), HORIZONTAL_ALIGNMENT_LEFT, -1, 700)
-		draw_multiline_string(CK.font(500), Vector2(tx, dr.position.y + 72 * K), CreatorCatalog.desc(lib_pick), HORIZONTAL_ALIGNMENT_LEFT, tw, int(15 * K), 3, Color(CK.WHITE, 0.85))
+		CK.text(self, Vector2(tx, dr.position.y + 28 * K), CK.clip(String(d.name), int(23 * K), tw, 800), int(23 * K), CK.YEL, HORIZONTAL_ALIGNMENT_LEFT, -1, 800)
+		draw_multiline_string(CK.font(500), Vector2(tx, dr.position.y + 48 * K), CreatorCatalog.desc(lib_pick), HORIZONTAL_ALIGNMENT_LEFT, tw, int(16 * K), 3, Color(CK.WHITE, 0.9))
 		var s: Vector3 = d.size
-		CK.icon(self, "cube", Vector2(dr.position.x + 20 * K, dr.end.y - 31 * K), 18 * K, CK.GREY)
-		CK.text(self, Vector2(dr.position.x + 36 * K, dr.end.y - 24 * K), "%s × %s × %s m" % [_m(s.x), _m(s.y), _m(s.z)], int(16 * K), CK.WHITE, HORIZONTAL_ALIGNMENT_LEFT, -1, 700)
+		CK.text(self, Vector2(dr.position.x + 12 * K, dr.end.y - 36 * K), "MEDIDAS", int(14 * K), CK.GREY, HORIZONTAL_ALIGNMENT_LEFT, -1, 700, false)
+		CK.text(self, Vector2(dr.position.x + 12 * K, dr.end.y - 15 * K), "%s × %s × %s m" % [_m(s.x), _m(s.y), _m(s.z)], int(18 * K), CK.WHITE, HORIZONTAL_ALIGNMENT_LEFT, -1, 700)
 
 static func _m(v: float) -> String:
-	return String.num(v, 2).trim_suffix("0").trim_suffix("0").trim_suffix(".")
+	return String.num(v, 2)
 
 # ------------------------------------------------------------------ propiedades
+
+func _step_of(fld: String) -> float:
+	var g := editor.grid_step()
+	match fld:
+		"px", "pz": return g if g > 0.0 else 0.1
+		"rx", "ry", "rz": return 15.0
+	return g * 0.5 if g > 0.0 else 0.05
 
 func _build_props() -> void:
 	var K := k()
@@ -758,152 +916,221 @@ func _build_props() -> void:
 		return
 	var o: Dictionary = objs[0]
 	var d := CreatorCatalog.info(String(o.t))
-	var r := Rect2(size.x - 312 * K, 82 * K, 302 * K, size.y - 92 * K)
+	var r := Rect2(size.x - (PROPS_W + 10) * K, 80 * K, PROPS_W * K, size.y - 90 * K)
 	_rects["props"] = r
-	_b("", "chev_r", "ghost", Rect2(r.end.x - 48 * K, r.position.y + 8 * K, 40 * K, 40 * K), func():
+	_b("", "chev_r", "ghost", Rect2(r.end.x - 50 * K, r.position.y + 4 * K, 46 * K, 46 * K), func():
 		props_open = false
 		_rebuild())
-	var sc := _scroll("props", Rect2(r.position.x + 10 * K, r.position.y + 112 * K, r.size.x - 20 * K, r.size.y - 120 * K))
-	var cw := sc.size.x
+	if _preview == null:
+		_preview = CreatorPreview.new(Vector2i(532, 248))
+		add_child(_preview)
+	_preview.show_piece(o)
+	var top := r.position.y + 188 * K
+	var sc := _scroll("props", Rect2(r.position.x + 10 * K, top, r.size.x - 16 * K, r.end.y - top - 8 * K))
+	var cw := sc.size.x - 6 * K
 	var y := 0.0
 	var labels: Array = []
-	var g := editor.grid_step()
-	var pstep := g if g > 0.0 else 0.1
-	var sections := [["POSICIÓN", [["X", "px", pstep, CK.AX_X], ["Y", "py", pstep * 0.5 if g > 0.0 else 0.05, CK.AX_Y], ["Z", "pz", pstep, CK.AX_Z]]],
-		["ROTACIÓN", [["X", "rx", 15.0, CK.AX_X], ["Y", "ry", 15.0, CK.AX_Y], ["Z", "rz", 15.0, CK.AX_Z]]]]
 	var axes := String(d.get("axes", "xyz"))
-	var sst := pstep * 0.5 if g > 0.0 else 0.05
-	sections.append(["TAMAÑO", [["X", "sx", sst, CK.AX_X], ["Y", "sy", sst, CK.AX_Y], ["Z", "sz", sst, CK.AX_Z]]])
-	for sec in sections:
-		labels.append([y, String(sec[0])])
-		y += 26 * K
-		var cwi := (cw - 12 * K) / 3.0
-		var i := 0
-		for f2 in sec[1]:
-			var fld: String = f2[1]
-			var stp: float = f2[2]
-			var col: Color = f2[3]
-			var axl: String = f2[0]
-			var enabled := not fld.begins_with("s") or fld.substr(1) in axes
-			var cell := _card(Rect2(i * (cwi + 6 * K), y, cwi, 50 * K), func(c: CK.Card, pt: float): _paint_cell(c, pt, axl, col, _val(fld), enabled),
-				func(): pass, sc.content)
-			if enabled:
-				cell.pressed.connect(func():
-					var left: bool = cell._start.x < cell.size.x * 0.5
-					editor.nudge(fld, -stp if left else stp))
-			else:
-				cell.enabled = false
-			i += 1
-		y += 60 * K
+	_cells.clear()
+	for sec in [["POSICIÓN", "p", "m"], ["ROTACIÓN", "r", "°"], ["ESCALA", "s", "m"]]:
+		labels.append([y, String(sec[0]), String(sec[2])])
+		y += 24 * K
+		var cwi := (cw - 10 * K) / 3.0
+		var pre: String = sec[1]
+		for i in 3:
+			var axl: String = ["X", "Y", "Z"][i]
+			var fld := pre + axl.to_lower()
+			var col: Color = [CK.AX_X, CK.AX_Y, CK.AX_Z][i]
+			var enabled := pre != "s" or axl.to_lower() in axes
+			var cell := _card(Rect2(i * (cwi + 5 * K), y, cwi, 46 * K), func(c: CK.Card, pt: float): _paint_cell(c, pt, axl, col, _val(fld), enabled, _fld == fld),
+				func():
+					_fld = "" if _fld == fld else fld
+					_rebuild(), sc.content)
+			cell.enabled = enabled
+			_cells.append(cell)
+		y += 52 * K
+		if _fld.begins_with(pre) and _fld.length() == 2 and (pre != "s" or _fld.right(1) in axes):
+			var f := _fld
+			_stepper(sc.content, Rect2(0, y, cw, 54 * K), func() -> String: return _val(f),
+				func(sg: float): editor.nudge(f, sg * _step_of(f)),
+				func():
+					_num = ""
+					modal = "num"
+					_rebuild())
+			y += 60 * K
+		y += 6 * K
 	# acabado
-	labels.append([y, "MATERIAL"])
-	y += 26 * K
 	var mats: Array = d.get("mats", [])
-	var sw := (cw - 5 * 6 * K) / 6.0
-	for j in mats.size():
-		var mm: String = mats[j]
-		var sr := Rect2((j % 6) * (sw + 6 * K), y + (j / 6) * (sw + 6 * K), sw, sw)
-		_card(sr, func(c: CK.Card, pt: float):
-			var rr := Rect2(Vector2.ZERO, c.size)
-			var on := String(o.get("m", "")) == mm
-			CK.panel(c, rr, K, CreatorCatalog.mat_color(mm), CK.YEL if on else Color(1, 1, 1, 0.2), 8, false)
-			c.draw_circle(rr.get_center(), rr.size.x * 0.22, Color(0, 0, 0, 0.55 if on else 0.0))
-			CK.icon(c, "check", rr.get_center(), rr.size.x * 0.34, CK.YEL if on else Color(0, 0, 0, 0)),
-			func(): editor.set_material(mm), sc.content)
-	y += ceili(mats.size() / 6.0) * (sw + 6 * K) + 10 * K
-	# mecanismo
-	var mech: Array = []
-	if d.has("dyn"):
-		for fl in CreatorCatalog.CFG_FIELDS.get(String(d.dyn), []):
-			mech.append(fl)
+	var col_i := int((o.get("c", {}) as Dictionary).get("col", 0))
+	if not mats.is_empty():
+		labels.append([y, "MATERIAL", ""])
+		y += 24 * K
+		var sw := (cw - 4 * 6 * K) / 5.0
+		for j in mats.size():
+			var mm: String = mats[j]
+			_card(Rect2((j % 5) * (sw + 6 * K), y + (j / 5) * (sw + 6 * K), sw, sw), func(c: CK.Card, _pt: float): _paint_mat(c, mm, String(o.get("m", "")) == mm),
+				func(): editor.set_material(mm), sc.content)
+		y += ceili(mats.size() / 5.0) * (sw + 6 * K) + 8 * K
+		labels.append([y, "COLOR", ""])
+		y += 26 * K
+		var cs := (cw - 5 * 5 * K) / 6.0
+		for j in CreatorKit3D.TINTS.size():
+			var ci := j
+			_card(Rect2((j % 6) * (cs + 5 * K), y + (j / 6) * (cs + 5 * K), cs, cs), func(c: CK.Card, _pt: float):
+				var m := c.size * 0.5
+				var rad := c.size.x * 0.42
+				var on := ci == col_i
+				c.draw_circle(m + Vector2(0, 2 * K), rad, Color(0, 0, 0, 0.4))
+				c.draw_circle(m, rad, CreatorKit3D.look_color(String(o.get("m", ""))) if ci == 0 else Color(CreatorKit3D.TINTS[ci]))
+				if ci == 0:
+					CK.text_in(c, Rect2(Vector2.ZERO, c.size), "AUTO", int(12 * K), Color(0.05, 0.06, 0.1) if CreatorKit3D.look_color(String(o.get("m", ""))).get_luminance() > 0.35 else CK.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 800)
+				c.draw_arc(m, rad + (3 if on else 0) * K, 0, TAU, 32, CK.YEL if on else Color(1, 1, 1, 0.3), (3.0 if on else 1.4) * K, true),
+				func(): editor.set_cfg("col", ci), sc.content)
+		y += ceili(CreatorKit3D.TINTS.size() / 6.0) * (cs + 5 * K) + 8 * K
+	# ajustes propios de la pieza
+	var mech: Array = CreatorCatalog.CFG_FIELDS.get(String(d.get("dyn", "")), [])
 	var fn := String(d.get("fn", ""))
-	if not mech.is_empty() or fn in ["cp", "trigger"] or (d.has("dyn") and String(d.dyn) == "slide"):
-		labels.append([y, "MECANISMO"])
+	var slide := String(d.get("dyn", "")) == "slide"
+	if not mech.is_empty() or fn in ["cp", "trigger"]:
+		labels.append([y, "MECANISMO" if d.has("dyn") else "FUNCIÓN", ""])
 		y += 26 * K
 		for fl in mech:
 			var key: String = fl[0]
 			var stp2: float = fl[2]
 			var lo: float = fl[3]
 			var hi: float = fl[4]
-			var lbl: String = fl[1]
-			var cell2 := _card(Rect2(0, y, cw, 46 * K), func(c: CK.Card, pt: float): _paint_row(c, pt, lbl, String.num(float(o.c.get(key, lo)), 2)), func(): pass, sc.content)
-			cell2.pressed.connect(func():
-				var dv := -stp2 if cell2._start.x < cell2.size.x * 0.5 else stp2
-				editor.set_cfg(key, clampf(float(o.c.get(key, lo)) + dv, lo, hi)))
-			y += 52 * K
-		if d.has("dyn") and String(d.dyn) == "slide":
-			_b("EJE DEL RECORRIDO: %s" % String(o.c.get("axis", "x")).to_upper(), "swap", "nav", Rect2(0, y, cw, 42 * K), func():
-				editor.set_cfg("axis", "z" if String(o.c.get("axis", "x")) == "x" else "x"), sc.content, int(16 * K))
-			y += 50 * K
+			labels.append([y, String(fl[1]), "-"])
+			y += 20 * K
+			_stepper(sc.content, Rect2(0, y, cw, 50 * K), func() -> String: return String.num(float(_cfg_of(key, lo)), 2),
+				func(sg: float): editor.set_cfg(key, clampf(float(_cfg_of(key, lo)) + sg * stp2, lo, hi)))
+			y += 58 * K
+		if slide:
+			_b("RECORRIDO EN EJE %s" % String(o.c.get("axis", "x")).to_upper(), "swap", "nav", Rect2(0, y, cw, 50 * K), func():
+				editor.set_cfg("axis", "z" if String(o.c.get("axis", "x")) == "x" else "x"), sc.content, int(18 * K))
+			y += 58 * K
 		if fn == "cp":
-			var cell3 := _card(Rect2(0, y, cw, 46 * K), func(c: CK.Card, pt: float): _paint_row(c, pt, "ORDEN", str(int(o.c.get("n", 1)))), func(): pass, sc.content)
-			cell3.pressed.connect(func():
-				var n := int(o.c.get("n", 1)) + (-1 if cell3._start.x < cell3.size.x * 0.5 else 1)
-				editor.set_cfg("n", clampi(n, 1, CreatorMap.MAX_CHECKPOINTS)))
-			y += 52 * K
+			labels.append([y, "ORDEN DEL CHECKPOINT", "-"])
+			y += 20 * K
+			_stepper(sc.content, Rect2(0, y, cw, 50 * K), func() -> String: return str(int(_cfg_of("n", 1))),
+				func(sg: float): editor.set_cfg("n", clampi(int(_cfg_of("n", 1)) + int(sg), 1, CreatorMap.MAX_CHECKPOINTS)))
+			y += 58 * K
 		if fn == "trigger":
 			var acts := CreatorCatalog.TRIGGER_ACTIONS
-			var cur := String(o.c.get("action", "boost"))
 			var idx := 0
 			for i2 in acts.size():
-				if acts[i2][0] == cur:
+				if acts[i2][0] == String(o.c.get("action", "boost")):
 					idx = i2
 			var nxt: String = acts[(idx + 1) % acts.size()][0]
-			_b("ACCIÓN: %s" % String(acts[idx][1]), "swap", "nav", Rect2(0, y, cw, 42 * K), func(): editor.set_cfg("action", nxt), sc.content, int(16 * K))
-			y += 50 * K
-	# acciones de la pieza
-	y += 4 * K
-	var bw := (cw - 12 * K) / 3.0
-	_b("DUPLICAR", "dup", "nav", Rect2(0, y, bw, 44 * K), func(): editor.duplicate_sel(), sc.content, int(15 * K))
-	_b("CENTRAR", "focus", "nav", Rect2(bw + 6 * K, y, bw, 44 * K), func(): editor.focus_selection(), sc.content, int(15 * K))
-	_b("BORRAR", "trash", "danger", Rect2(2 * (bw + 6 * K), y, bw, 44 * K), func(): editor.delete_sel(), sc.content, int(15 * K))
-	y += 56 * K
-	var heads := labels.duplicate()
+			_b(String(acts[idx][1]), "swap", "nav", Rect2(0, y, cw, 50 * K), func(): editor.set_cfg("action", nxt), sc.content, int(18 * K))
+			y += 58 * K
 	var painter := _card(Rect2(0, 0, cw, y), func(c: CK.Card, _pt: float):
-		for h in heads:
-			CK.text(c, Vector2(0, float(h[0]) + 18 * K), String(h[1]), int(15 * K), CK.GREY, HORIZONTAL_ALIGNMENT_LEFT, -1, 800, false)
-			c.draw_line(Vector2(CK.tw(String(h[1]), int(15 * K), 800) + 10 * K, float(h[0]) + 12 * K), Vector2(cw, float(h[0]) + 12 * K), Color(1, 1, 1, 0.08), 1.0),
+		for h in labels:
+			var small := String(h[2]) == "-"
+			CK.text(c, Vector2(1 * K, float(h[0]) + (14 if small else 17) * K), String(h[1]).capitalize() if small else String(h[1]), int((16 if small else 17) * K), CK.GREY if small else Color(0.82, 0.88, 1.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 700 if small else 800, false)
+			if not small and String(h[2]) != "":
+				CK.text(c, Vector2(0, float(h[0]) + 17 * K), String(h[2]), int(15 * K), CK.DIM, HORIZONTAL_ALIGNMENT_RIGHT, cw, 600, false),
 		Callable(), sc.content)
 	sc.content.move_child(painter, 0)
 	_scroll_done(sc, y)
 
-func _val(fld: String) -> String:
+func _cfg_of(key: String, def):
 	var objs := editor.selected_objs()
-	if objs.is_empty():
-		return ""
-	var o: Dictionary = objs[0]
-	match fld.left(1):
-		"p":
-			var p := CreatorMap.obj_pos(o)
-			return "%.2f" % {"x": p.x, "y": p.y, "z": p.z}[fld.substr(1)]
-		"r":
-			var r := CreatorMap.obj_rot(o)
-			return "%d°" % int({"x": r.x, "y": r.y, "z": r.z}[fld.substr(1)])
-		"s":
-			var s := CreatorMap.obj_size(o)
-			return "%.2f" % {"x": s.x, "y": s.y, "z": s.z}[fld.substr(1)]
-	return ""
+	return def if objs.is_empty() else (objs[0].get("c", {}) as Dictionary).get(key, def)
 
-func _paint_cell(c: CK.Card, pt: float, ax: String, col: Color, val: String, enabled: bool) -> void:
+## [ − | valor | + ]: toque = un paso, mantener = repetir; el valor abre el teclado numérico
+func _stepper(parent: Control, r: Rect2, value: Callable, step: Callable, edit := Callable()) -> void:
+	var K := k()
+	var bw := 70.0 * K
+	var val := _card(Rect2(r.position + Vector2(bw + 4 * K, 0), Vector2(r.size.x - 2 * bw - 8 * K, r.size.y)), func(c: CK.Card, pt: float):
+		var rr := Rect2(Vector2.ZERO, c.size)
+		CK.panel(c, rr, K, Color(0.015, 0.03, 0.07, 0.95).lightened(0.1 * pt), Color(CK.CYAN, 0.6), 10, false)
+		CK.text_in(c, rr, String(value.call()), int(27 * K), CK.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 800), edit if edit.is_valid() else func(): pass, parent)
+	for sg: float in [-1.0, 1.0]:
+		var b := CK.Hold.new("", "minus" if sg < 0 else "plus", "nav")
+		b.k = K
+		b.position = r.position + Vector2(0 if sg < 0 else r.size.x - bw, 0)
+		b.size = Vector2(bw, r.size.y)
+		b.tick.connect(func():
+			editor.begin_live()
+			step.call(sg)
+			val.queue_redraw()
+			for c in _cells:
+				if is_instance_valid(c):
+					(c as Control).queue_redraw())
+		b.done.connect(func(): editor.end_live())
+		_own(b, parent)
+
+func _build_numpad() -> void:
+	var K := k()
+	var r := Rect2(size.x - (PROPS_W + 306) * K, size.y * 0.5 - 200 * K, 280 * K, 400 * K)
+	var close := func():
+		modal = ""
+		_rebuild()
+	_layer(func(c: CK.Card, _pt: float):
+		CK.glass(c, r, K, 16.0, Color(CK.CYAN, 0.5), 0.99)
+		var nm: String = {"p": "Posición", "r": "Rotación", "s": "Escala"}.get(_fld.left(1), "") + " " + _fld.right(1).to_upper()
+		CK.text(c, r.position + Vector2(16, 28) * K, nm, int(20 * K), CK.GREY, HORIZONTAL_ALIGNMENT_LEFT, -1, 700)
+		var vr := Rect2(r.position + Vector2(14, 38) * K, Vector2(r.size.x - 28 * K, 54 * K))
+		CK.panel(c, vr, K, Color(0.01, 0.02, 0.05), Color(CK.CYAN, 0.6), 10, false)
+		CK.text_in(c, vr, _num if _num != "" else _val(_fld), int(32 * K), CK.WHITE if _num != "" else CK.DIM, HORIZONTAL_ALIGNMENT_CENTER, 800), close)
+	var keys := ["7", "8", "9", "4", "5", "6", "1", "2", "3", "±", "0", "."]
+	var bw := (r.size.x - 28 * K - 12 * K) / 3.0
+	for i in keys.size():
+		var ky: String = keys[i]
+		_b(ky, "", "nav", Rect2(r.position.x + 14 * K + (i % 3) * (bw + 6 * K), r.position.y + (102 + (i / 3) * 57) * K, bw, 51 * K), func():
+			if ky == "±":
+				_num = _num.substr(1) if _num.begins_with("-") else "-" + _num
+			elif ky != "." or not "." in _num:
+				_num = (_num + ky).left(8)
+			_rebuild(), self, int(27 * K))
+	_b("BORRAR", "", "nav", Rect2(r.position.x + 14 * K, r.end.y - 66 * K, bw * 1.3, 52 * K), func():
+		_num = _num.left(-1)
+		_rebuild(), self, int(20 * K))
+	_b("ACEPTAR", "check", "pri", Rect2(r.position.x + 20 * K + bw * 1.3, r.end.y - 66 * K, r.size.x - 34 * K - bw * 1.3, 52 * K), func():
+		var v := _num
+		modal = ""
+		if v.is_valid_float():
+			editor.set_value(_fld, v.to_float())
+		_rebuild(), self, int(20 * K))
+
+func _val(fld: String) -> String:
+	if editor == null or editor.sel.is_empty() or fld.length() != 2:
+		return ""
+	var v := editor.value_of(fld)
+	return "%d°" % int(round(v)) if fld.begins_with("r") else "%.2f" % v
+
+func _paint_cell(c: CK.Card, pt: float, ax: String, col: Color, val: String, enabled: bool, on := false) -> void:
 	var K := k()
 	var r := Rect2(Vector2.ZERO, c.size)
 	var a := 1.0 if enabled else 0.4
-	CK.panel(c, r, K, Color(CK.NAVY_DEEP.lightened(0.1 * pt), CK.NAVY_DEEP.a * a), Color(col, 0.35 * a), 8, false)
-	c.draw_rect(Rect2(0, 6 * K, 3 * K, r.size.y - 12 * K), Color(col, a))
-	CK.text(c, Vector2(8 * K, 17 * K), ax, int(13 * K), Color(col, a), HORIZONTAL_ALIGNMENT_LEFT, -1, 800, false)
-	CK.text_in(c, Rect2(0, 6 * K, r.size.x, r.size.y), val, int(17 * K), Color(CK.WHITE, a), HORIZONTAL_ALIGNMENT_CENTER, 700)
-	if enabled:
-		CK.icon(c, "minus", Vector2(11 * K, r.size.y - 13 * K), 10 * K, Color(1, 1, 1, 0.45))
-		CK.icon(c, "plus", Vector2(r.size.x - 11 * K, r.size.y - 13 * K), 10 * K, Color(1, 1, 1, 0.45))
+	CK.panel(c, r, K, Color(Color(0.02, 0.035, 0.08).lightened(0.12 * pt + (0.1 if on else 0.0)), 0.95 * a), CK.CYAN if on else Color(col, 0.45 * a), 9, false)
+	# pestaña del eje con su color
+	var tr := Rect2(0, 0, 21 * K, r.size.y)
+	CK.rgrad(c, tr, 8 * K, Color(col.lightened(0.1), a), Color(col.darkened(0.3), a))
+	CK.text_in(c, tr, ax, int(18 * K), Color(1, 1, 1, a), HORIZONTAL_ALIGNMENT_CENTER, 800)
+	var fs := int(21 * K)
+	while fs > 9 and CK.tw(val, fs) > r.size.x - 26 * K:
+		fs -= 1
+	CK.text_in(c, Rect2(22 * K, 0, r.size.x - 24 * K, r.size.y), val, fs, Color(CK.WHITE, a), HORIZONTAL_ALIGNMENT_CENTER, 700)
 
-func _paint_row(c: CK.Card, pt: float, lbl: String, val: String) -> void:
+## Muestra de material: su textura real teñida con su color, con luz de bola de estudio
+func _paint_mat(c: CK.Card, m: String, on: bool) -> void:
 	var K := k()
 	var r := Rect2(Vector2.ZERO, c.size)
-	CK.panel(c, r, K, CK.NAVY_DEEP.lightened(0.1 * pt), CK.EDGE, 8, false)
-	CK.icon(c, "minus", Vector2(22 * K, r.size.y * 0.5), 16 * K, CK.WHITE)
-	CK.icon(c, "plus", Vector2(r.size.x - 22 * K, r.size.y * 0.5), 16 * K, CK.WHITE)
-	CK.text_in(c, Rect2(44 * K, 0, r.size.x * 0.5, r.size.y), lbl, int(15 * K), CK.GREY, HORIZONTAL_ALIGNMENT_LEFT, 700)
-	CK.text_in(c, Rect2(r.size.x * 0.5, 0, r.size.x * 0.5 - 46 * K, r.size.y), val, int(18 * K), CK.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 800)
+	var col := CreatorKit3D.look_color(m)
+	CK.panel(c, r, K, col.darkened(0.25), Color(0, 0, 0, 0), 9, false)
+	var ir := r.grow(-2.5 * K)
+	var tex := CreatorKit3D.look_texture(m)
+	if tex:
+		c.draw_rect(ir, col)
+		c.draw_texture_rect_region(tex, ir, Rect2(Vector2.ZERO, Vector2(tex.get_size()) * 0.4), Color(1, 1, 1, 0.34))
+	else:
+		c.draw_rect(ir, col)
+	CK.vgrad(c, ir, Color(1, 1, 1, 0.22), Color(0, 0, 0, 0.3))
+	CK.panel(c, r, K * (2.4 if on else 1.0), Color(0, 0, 0, 0), CK.YEL if on else Color(1, 1, 1, 0.3), 4 if on else 9, false)
+	if on:
+		c.draw_circle(Vector2(r.end.x - 13 * K, r.end.y - 13 * K), 10 * K, CK.YEL)
+		CK.icon(c, "check", Vector2(r.end.x - 13 * K, r.end.y - 13 * K), 13 * K, Color(0.05, 0.06, 0.1))
 
 func _draw_props() -> void:
 	var K := k()
@@ -915,81 +1142,71 @@ func _draw_props() -> void:
 		return
 	var o: Dictionary = objs[0]
 	var d := CreatorCatalog.info(String(o.t))
-	CK.panel(self, r, K, CK.NAVY, CK.EDGE, 14, true)
-	var cc := CreatorCatalog.cat_color(String(d.cat))
-	CK.text(self, r.position + Vector2(16 * K, 36 * K), "PROPIEDADES", int(22 * K), CK.WHITE, HORIZONTAL_ALIGNMENT_LEFT, -1, 800)
-	var pr := Rect2(r.position + Vector2(12 * K, 52 * K), Vector2(r.size.x - 24 * K, 54 * K))
-	CK.panel(self, pr, K, CK.NAVY_DEEP, Color(cc, 0.45), 10, false)
-	var tr := Rect2(pr.position + Vector2(4, 4) * K, Vector2(46, 46) * K)
-	CK.panel(self, tr, K, CK.NAVY_SOFT, Color(0, 0, 0, 0), 8, false)
-	CK.fit_tex(self, _thumbs.get(String(o.t)), tr)
-	var ttl := String(d.name).to_upper()
-	CK.text(self, Vector2(tr.end.x + 10 * K, pr.position.y + 24 * K), CK.clip(ttl, int(19 * K), pr.size.x - 70 * K, 800), int(19 * K), cc, HORIZONTAL_ALIGNMENT_LEFT, -1, 800)
-	var sub := ("%d PIEZAS SELECCIONADAS" % objs.size()) if objs.size() > 1 else CreatorCatalog.cat_name(String(d.cat))
-	if editor.sel_grouped():
-		sub += " · GRUPO"
-	CK.text(self, Vector2(tr.end.x + 10 * K, pr.position.y + 44 * K), sub, int(13 * K), CK.GREY, HORIZONTAL_ALIGNMENT_LEFT, -1, 700)
+	CK.glass(self, r, K, 16.0)
+	var ttl := String(d.name) if objs.size() == 1 else "%d piezas" % objs.size()
+	CK.text(self, r.position + Vector2(14 * K, 29 * K), CK.clip(ttl, int(25 * K), r.size.x - 66 * K, 800), int(25 * K), CK.WHITE, HORIZONTAL_ALIGNMENT_LEFT, -1, 800)
+	var sub := CreatorCatalog.cat_name(String(d.cat)) + (" · GRUPO" if editor.sel_grouped() else "")
+	CK.text(self, r.position + Vector2(14 * K, 47 * K), sub, int(15 * K), CK.CYAN, HORIZONTAL_ALIGNMENT_LEFT, -1, 700)
+	var pr := Rect2(r.position + Vector2(10 * K, 56 * K), Vector2(r.size.x - 20 * K, 124 * K))
+	CK.rgrad(self, pr, 12 * K, Color(0.5, 0.6, 0.76), Color(0.13, 0.19, 0.31))
+	draw_set_transform(Vector2(pr.get_center().x, pr.end.y - 22 * K), 0.0, Vector2(1.0, 0.18))
+	draw_circle(Vector2.ZERO, 82 * K, Color(0, 0, 0, 0.18))
+	draw_circle(Vector2.ZERO, 62 * K, Color(0, 0, 0, 0.16))
+	draw_set_transform(Vector2.ZERO)
+	if _preview:
+		CK.fit_tex(self, _preview.get_texture(), pr.grow(-3 * K))
+	CK.panel(self, pr, K, Color(0, 0, 0, 0), Color(0.75, 0.87, 1.0, 0.35), 12, false)
+	var s := CreatorMap.obj_size(o)
+	var dim := "%s × %s × %s m" % [_m(s.x), _m(s.y), _m(s.z)]
+	var dw := CK.tw(dim, int(16 * K)) + 18 * K
+	var br := Rect2(pr.end.x - dw - 5 * K, pr.end.y - 28 * K, dw, 23 * K)
+	CK.panel(self, br, K, Color(0.02, 0.035, 0.08, 0.85), Color(0, 0, 0, 0), 11, false)
+	CK.text_in(self, br, dim, int(16 * K), CK.WHITE)
 
 # ------------------------------------------------------------------ visor
 
 func _draw_edit() -> void:
 	var K := k()
-	var W := size.x
-	CK.vgrad(self, Rect2(0, 0, W, 72 * K), Color(0.02, 0.035, 0.08, 0.97), Color(0.04, 0.06, 0.13, 0.93))
-	draw_rect(Rect2(0, 72 * K, W, 2 * K), Color(CK.YEL, 0.75))
+	# viñeta suave arriba: los grupos flotantes se leen sobre el cielo
+	CK.vgrad(self, Rect2(0, 0, size.x, 110 * K), Color(0.01, 0.03, 0.08, 0.5), Color(0.01, 0.03, 0.08, 0.0))
+	for g in ["g_edit", "g_save"]:
+		if _rects.has(g):
+			CK.glass(self, _rects[g], K, 14.0)
 	var tb: Rect2 = _rects.get("toolbar", Rect2())
 	if tb.size != Vector2.ZERO:
-		CK.panel(self, tb, K, CK.NAVY, CK.EDGE, 16, true)
-		var sep_x := tb.position.x + 8 * K + 4 * (70 * K) + 4 * K
-		draw_line(Vector2(sep_x, tb.position.y + 14 * K), Vector2(sep_x, tb.end.y - 14 * K), Color(1, 1, 1, 0.12), 1.0)
-		var sep2 := sep_x + 14 * K + 5 * (70 * K)
-		draw_line(Vector2(sep2, tb.position.y + 14 * K), Vector2(sep2, tb.end.y - 14 * K), Color(1, 1, 1, 0.12), 1.0)
+		CK.glass(self, tb, K, 18.0)
+		for x: float in _tool_seps:
+			draw_line(Vector2(x, tb.position.y + 16 * K), Vector2(x, tb.end.y - 16 * K), Color(0.7, 0.85, 1.0, 0.22), maxf(1.0, 1.4 * K))
 	_draw_lib()
 	_draw_props()
 	var vr := _view_rect()
-	_draw_compass(Vector2(vr.end.x - 54 * K, vr.position.y + 58 * K), 34 * K)
-	# indicador de la selección y ayuda
-	var y := tb.position.y - 14 * K
-	if not editor.sel.is_empty():
+	_draw_compass(Vector2(vr.end.x - 50 * K, vr.position.y + 52 * K), 28 * K)
+	# lectura rápida cuando el panel está plegado
+	if not editor.sel.is_empty() and not props_open:
 		var o: Dictionary = editor.selected_objs()[0]
 		var p := CreatorMap.obj_pos(o)
-		var s := CreatorMap.obj_size(o)
-		var parts := [["X", "%.2f" % p.x, CK.AX_X], ["Y", "%.2f" % p.y, CK.AX_Y], ["Z", "%.2f" % p.z, CK.AX_Z]]
-		var w := 300 * K + CK.tw("%s×%s×%s m" % [_m(s.x), _m(s.y), _m(s.z)], int(16 * K))
-		var ir := Rect2(vr.position.x + 14 * K, y - 40 * K, w, 38 * K)
-		CK.panel(self, ir, K, Color(CK.NAVY_DEEP, 0.85), CK.EDGE, 19, false)
-		var x := ir.position.x + 14 * K
-		for pp in parts:
-			CK.text(self, Vector2(x, ir.position.y + 25 * K), String(pp[0]), int(15 * K), pp[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 800, false)
-			CK.text(self, Vector2(x + 14 * K, ir.position.y + 25 * K), String(pp[1]), int(16 * K), CK.WHITE, HORIZONTAL_ALIGNMENT_LEFT, -1, 700, false)
-			x += 80 * K
-		CK.icon(self, "cube", Vector2(x + 6 * K, ir.position.y + 19 * K), 15 * K, CK.GREY)
-		CK.text(self, Vector2(x + 20 * K, ir.position.y + 25 * K), "%s×%s×%s m" % [_m(s.x), _m(s.y), _m(s.z)], int(16 * K), CK.WHITE, HORIZONTAL_ALIGNMENT_LEFT, -1, 700, false)
-		var hint: String = {"move": "ARRASTRA UNA FLECHA PARA MOVER EN SU EJE · ARRASTRA LA PIEZA PARA DESLIZARLA",
-			"height": "ARRASTRA LA FLECHA VERDE O LA PIEZA ARRIBA / ABAJO",
-			"rotate": "ARRASTRA EL ANILLO O LA PIEZA A LOS LADOS (15°)",
-			"scale": "ARRASTRA LOS CUBOS DE CADA EJE · LA PIEZA ESCALA TODO"}.get(editor.tool, "")
-		CK.text(self, Vector2(vr.position.x, ir.position.y - 12 * K), hint, int(14 * K), Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, vr.size.x, 700)
-	else:
-		CK.text(self, Vector2(vr.position.x, y - 10 * K), "TOCA UNA PIEZA PARA EDITARLA  ·  ARRASTRA PARA GIRAR LA VISTA  ·  DOS DEDOS PARA DESPLAZAR Y ACERCAR",
-			int(14 * K), Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, vr.size.x, 700)
+		var txt := "%s   X %.2f   Y %.2f   Z %.2f" % [String(CreatorCatalog.info(String(o.t)).name), p.x, p.y, p.z]
+		var w := CK.tw(txt, int(19 * K)) + 32 * K
+		var ir := Rect2(vr.get_center().x - w * 0.5, tb.position.y - 48 * K, w, 38 * K)
+		CK.glass(self, ir, K, 19.0)
+		CK.text_in(self, ir, txt, int(19 * K), CK.WHITE)
 
 ## Ejes del mundo vistos desde la cámara del editor
 func _draw_compass(c: Vector2, r: float) -> void:
 	if editor == null or editor.cam == null:
 		return
 	var K := k()
-	draw_circle(c, r + 10 * K, Color(CK.NAVY_DEEP, 0.75))
-	draw_arc(c, r + 10 * K, 0, TAU, 40, CK.EDGE, 1.2 * K, true)
+	draw_circle(c, r + 12 * K, Color(0.03, 0.06, 0.13, 0.6))
+	draw_arc(c, r + 12 * K, 0, TAU, 40, Color(0.7, 0.85, 1.0, 0.35), 1.6 * K, true)
 	var inv := editor.cam.global_transform.basis.inverse()
 	var ax := [[Vector3.RIGHT, CK.AX_X, "X"], [Vector3.UP, CK.AX_Y, "Y"], [Vector3.BACK, CK.AX_Z, "Z"]]
 	ax.sort_custom(func(a, b): return (inv * (a[0] as Vector3)).z < (inv * (b[0] as Vector3)).z)
 	for a in ax:
 		var v: Vector3 = inv * (a[0] as Vector3)
 		var e := c + Vector2(v.x, -v.y) * r
-		draw_line(c, e, a[1], 3 * K, true)
-		draw_circle(e, 9 * K, a[1])
-		CK.text_in(self, Rect2(e - Vector2(9, 9) * K, Vector2(18, 18) * K), String(a[2]), int(12 * K), CK.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 800)
+		draw_line(c, e, a[1], 3.4 * K, true)
+		draw_circle(e, 10 * K, a[1])
+		CK.text_in(self, Rect2(e - Vector2(10, 10) * K, Vector2(20, 20) * K), String(a[2]), int(14 * K), CK.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 800)
 
 # ------------------------------------------------------------------ ajustes del mapa (ventana)
 
@@ -1041,7 +1258,7 @@ func _build_map_sheet() -> void:
 func _paint_sheet(c: CK.Card, r: Rect2) -> void:
 	var K := k()
 	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color(0.01, 0.02, 0.05, 0.6))
-	CK.panel(c, r, K, CK.NAVY_DEEP, CK.EDGE, 16, true)
+	CK.glass(c, r, K, 16.0, Color(0.55, 0.68, 0.95, 0.3), 0.98)
 	CK.icon(c, "gear", r.position + Vector2(30 * K, 32 * K), 24 * K, CK.YEL)
 	CK.text(c, r.position + Vector2(52 * K, 42 * K), "AJUSTES DEL MAPA", int(26 * K), CK.WHITE, HORIZONTAL_ALIGNMENT_LEFT, -1, 800)
 	var lbls := ["NOMBRE", "CIELO", "SUELO", "TAMAÑO", "MAR", "DIFICULTAD"]
@@ -1181,10 +1398,10 @@ func _draw_publish() -> void:
 	var K := k()
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.01, 0.02, 0.05, 0.72))
 	var r: Rect2 = _rects.get("pub", Rect2())
-	CK.panel(self, r, K, CK.NAVY_DEEP, CK.EDGE, 18, true)
+	CK.glass(self, r, K, 18.0, Color(0.55, 0.68, 0.95, 0.3), 0.98)
 	CK.title(self, r.position + Vector2(80 * K, 52 * K), "PUBLICAR MAPA", int(34 * K), CK.WHITE, int(3 * K))
 	CK.text(self, r.position + Vector2(82 * K, 76 * K), "Comparte tu circuito con la comunidad de PROJECT FREERUN", int(15 * K), CK.GREY, HORIZONTAL_ALIGNMENT_LEFT, -1, 500)
-	draw_line(r.position + Vector2(20 * K, 88 * K), Vector2(r.end.x - 20 * K, r.position.y + 88 * K), Color(1, 1, 1, 0.08), 1.0)
+	draw_line(r.position + Vector2(20 * K, 83 * K), Vector2(r.end.x - 20 * K, r.position.y + 83 * K), Color(1, 1, 1, 0.08), 1.0)
 	var cr: Rect2 = _rects.get("pub_cover", Rect2())
 	CK.text(self, cr.position - Vector2(0, 0), "", 1, CK.WHITE)
 	var tex := _local_cover(String(mode.map.id))
@@ -1207,9 +1424,9 @@ func _draw_publish() -> void:
 	var fx := cr.end.x + 36 * K
 	var ry := r.position.y + 98 * K
 	for l in [["NOMBRE", 0.0], ["DESCRIPCIÓN", 84.0], ["DIFICULTAD", 204.0], ["ETIQUETAS  (%d/%d)" % [(_pub.tags as Array).size(), CreatorMap.MAX_TAGS], 280.0]]:
-		CK.text(self, Vector2(fx, ry + float(l[1]) * K - 4 * K), String(l[0]), int(15 * K), CK.GREY, HORIZONTAL_ALIGNMENT_LEFT, -1, 800)
+		CK.text(self, Vector2(fx, ry + float(l[1]) * K - (1 if l[1] == 0.0 else 4) * K), String(l[0]), int(15 * K), CK.GREY, HORIZONTAL_ALIGNMENT_LEFT, -1, 800)
 	var tgy: Rect2 = _rects.get("pub_toggles_y", Rect2())
-	CK.text(self, Vector2(fx, tgy.position.y - 8 * K), "VISIBILIDAD", int(15 * K), CK.GREY, HORIZONTAL_ALIGNMENT_LEFT, -1, 800)
+	CK.text(self, Vector2(fx, tgy.position.y - 5 * K), "VISIBILIDAD", int(15 * K), CK.GREY, HORIZONTAL_ALIGNMENT_LEFT, -1, 800)
 	if String(_pub.get("msg", "")) != "":
 		CK.text(self, Vector2(fx, r.end.y - 36 * K), CK.clip(String(_pub.msg), int(16 * K), r.end.x - fx - 470 * K, 700), int(16 * K), CK.GREEN if bool(_pub.ok) else CK.RED, HORIZONTAL_ALIGNMENT_LEFT, -1, 700)
 
@@ -1232,7 +1449,7 @@ func _draw_play() -> void:
 	# Cronómetro: panel central superior con el tiempo grande y el récord debajo
 	var w := 360 * K
 	var r := Rect2(size.x * 0.5 - w * 0.5, 12 * K, w, 96 * K)
-	CK.panel(self, r, K, Color(CK.NAVY_DEEP, 0.86), CK.EDGE, 16, true)
+	CK.glass(self, r, K, 16.0, Color(0.55, 0.68, 0.95, 0.3), 0.88)
 	CK.hgrad(self, Rect2(r.position + Vector2(16 * K, r.size.y - 3 * K), Vector2(r.size.x - 32 * K, 3 * K)), Color(CK.YEL, 0.0), CK.YEL if pl.running else CK.BLUE)
 	var lbl := "MODO DE PRUEBA" if testing else String(mode.map.name).to_upper()
 	var bw := CK.tw(lbl, int(14 * K), 800) + 14 * K
@@ -1253,7 +1470,7 @@ func _draw_play() -> void:
 		var cs := "CHECKPOINT %d/%d" % [pl.cp_reached.size(), pl.cp_total]
 		var cw := CK.tw(cs, int(18 * K), 800) + 60 * K
 		var cr := Rect2(r.end.x + 14 * K, r.position.y + 10 * K, cw, 48 * K)
-		CK.panel(self, cr, K, Color(CK.NAVY_DEEP, 0.86), CK.EDGE, 12, true)
+		CK.glass(self, cr, K, 12.0, Color(0.55, 0.68, 0.95, 0.3), 0.88)
 		CK.icon(self, "flag", Vector2(cr.position.x + 24 * K, cr.get_center().y), 20 * K, CK.CYAN if pl.cp_reached.size() < pl.cp_total else CK.GREEN)
 		CK.text(self, Vector2(cr.position.x + 42 * K, cr.get_center().y + 7 * K), cs, int(18 * K), CK.WHITE, HORIZONTAL_ALIGNMENT_LEFT, -1, 800)
 	if not pl.running and not pl.done:
@@ -1339,7 +1556,7 @@ func _rate(n: int) -> void:
 func _paint_result(c: CK.Card, r: Rect2) -> void:
 	var K := k()
 	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color(0.01, 0.02, 0.05, 0.6))
-	CK.panel(c, r, K, CK.NAVY_DEEP, Color(CK.YEL, 0.6), 18, true)
+	CK.glass(c, r, K, 18.0, Color(CK.YEL, 0.6), 0.98)
 	CK.title(c, Vector2(r.position.x, r.position.y + 62 * K), "¡META!", int(48 * K), CK.YEL, int(4 * K), HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 	CK.text(c, Vector2(r.position.x, r.position.y + 132 * K), ChallengePark.fmt(float(_result.get("t", 0.0))), int(60 * K), CK.WHITE, HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 800)
 	var sub := "¡NUEVO RÉCORD PERSONAL!" if bool(_result.get("best", false)) else ("RÉCORD %s" % CK.fmt_t(_result.get("prev")) if _result.get("prev") != null else "")
@@ -1449,7 +1666,7 @@ func _build_discover() -> void:
 func _paint_disc_card(c: CK.Card, pt: float, it: Dictionary, cover_h: float) -> void:
 	var K := k()
 	var r := Rect2(Vector2.ZERO, c.size)
-	CK.panel(c, r, K, CK.NAVY.lightened(0.06 * pt), CK.EDGE, 14, true)
+	CK.glass(c, r, K, 14.0, Color(0.55, 0.68, 0.95, 0.3 + 0.4 * pt), 0.98)
 	var cr := Rect2(0, 0, r.size.x, cover_h)
 	var tex: Texture2D = _covers.get(String(it.get("id", "")))
 	if tex:
@@ -1529,7 +1746,7 @@ func _paint_detail(c: CK.Card, r: Rect2) -> void:
 	var K := k()
 	var it := _detail
 	c.draw_rect(Rect2(Vector2.ZERO, c.size), Color(0.01, 0.02, 0.05, 0.65))
-	CK.panel(c, r, K, CK.NAVY_DEEP, CK.EDGE, 18, true)
+	CK.glass(c, r, K, 18.0, Color(0.55, 0.68, 0.95, 0.3), 0.98)
 	var cw := r.size.x * 0.56 - 44 * K
 	var cr := Rect2(r.position + Vector2(24, 24) * K, Vector2(cw, cw * 9.0 / 16.0))
 	var tex: Texture2D = _covers.get(String(it.get("id", "")))
@@ -1634,7 +1851,7 @@ func _draw_ranks() -> void:
 	var K := k()
 	var it := mode.remote
 	var lr: Rect2 = _rects.get("rank_left", Rect2())
-	CK.panel(self, lr, K, CK.NAVY, CK.EDGE, 16, true)
+	CK.glass(self, lr, K, 16.0, Color(0.55, 0.68, 0.95, 0.3), 0.98)
 	var cr := Rect2(lr.position + Vector2(16, 16) * K, Vector2(lr.size.x - 32 * K, (lr.size.x - 32 * K) * 9.0 / 16.0))
 	var tex: Texture2D = _covers.get(String(it.get("id", "")))
 	if tex:

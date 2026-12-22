@@ -36,7 +36,7 @@ static func new_map(name: String, author: String) -> Dictionary:
 	return {
 		"v": FORMAT, "id": "loc_%d_%d" % [now, randi() % 100000], "name": name, "author": author,
 		"desc": "", "tags": [], "diff": 2, "created": now, "updated": now,
-		"env": {"sky": "dia", "ground": "arena_deck", "size": 120.0, "sea": true},
+		"env": {"sky": "dia", "ground": "arena_deck", "size": 60.0, "sea": true},
 		"objs": [], "next": 1,
 	}
 

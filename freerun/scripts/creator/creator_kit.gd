@@ -79,6 +79,36 @@ static func panel(ci: CanvasItem, r: Rect2, k: float, bg := NAVY, edge := EDGE, 
 		_sb[key] = sb
 	ci.draw_style_box(sb, r)
 
+## Rectángulo redondeado con degradado vertical (color por vértice)
+static func rgrad(ci: CanvasItem, r: Rect2, rad: float, top: Color, bot: Color) -> void:
+	rad = clampf(rad, 0.5, minf(r.size.x, r.size.y) * 0.5)
+	var pts := PackedVector2Array()
+	var cols := PackedColorArray()
+	var ctrs := [Vector2(r.end.x - rad, r.position.y + rad), Vector2(r.end.x - rad, r.end.y - rad),
+		Vector2(r.position.x + rad, r.end.y - rad), Vector2(r.position.x + rad, r.position.y + rad)]
+	for q in 4:
+		for i in 6:
+			var a := -PI * 0.5 + q * PI * 0.5 + i * PI * 0.1
+			var v: Vector2 = ctrs[q] + Vector2(cos(a), sin(a)) * rad
+			pts.append(v)
+			cols.append(top.lerp(bot, clampf((v.y - r.position.y) / maxf(r.size.y, 1.0), 0.0, 1.0)))
+	# abanico desde el centro: el degradado queda limpio en todo el panel
+	var c := r.get_center()
+	pts.append(c)
+	cols.append(top.lerp(bot, 0.5))
+	var idx := PackedInt32Array()
+	for i in 24:
+		idx.append_array([24, i, (i + 1) % 24])
+	RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), idx, pts, cols)
+
+## Panel principal del editor: sombra, degradado azul noche, filo claro arriba y borde metálico
+static func glass(ci: CanvasItem, r: Rect2, k: float, radius := 14.0, edge := Color(0.55, 0.68, 0.95, 0.3), alpha := 0.93) -> void:
+	panel(ci, r, k, Color(0.01, 0.02, 0.05, 0.25), Color(0, 0, 0, 0), radius, true)
+	rgrad(ci, r, radius * k, Color(0.09, 0.135, 0.235, alpha), Color(0.03, 0.05, 0.1, minf(alpha + 0.04, 1.0)))
+	panel(ci, r, k, Color(0, 0, 0, 0), edge, radius, false)
+	var y := r.position.y + maxf(1.0, 1.4 * k)
+	ci.draw_line(Vector2(r.position.x + radius * k, y), Vector2(r.end.x - radius * k, y), Color(0.75, 0.87, 1.0, 0.25), maxf(1.0, k))
+
 ## Degradado vertical (cabeceras y viñetas).
 static func vgrad(ci: CanvasItem, r: Rect2, top: Color, bot: Color) -> void:
 	ci.draw_polygon(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]),
@@ -204,6 +234,9 @@ static func icon(ci: CanvasItem, name: String, c: Vector2, s: float, col: Color)
 			ci.draw_rect(Rect2(c + Vector2(-h * 0.85, -h * 0.85), Vector2(h * 0.8, h * 0.8)), col, false, w)
 			ci.draw_rect(Rect2(c + Vector2(h * 0.05, h * 0.05), Vector2(h * 0.8, h * 0.8)), col, false, w)
 			ci.draw_rect(Rect2(c + Vector2(h * 0.05, -h * 0.85), Vector2(h * 0.8, h * 0.8)), Color(col, 0.45), false, w * 0.7)
+		"cursor":
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-h * 0.6, -h * 0.9), c + Vector2(h * 0.75, h * 0.2), c + Vector2(h * 0.12, h * 0.28), c + Vector2(-h * 0.6, h * 0.75)]), col)
+			ci.draw_line(c + Vector2(h * 0.02, h * 0.2), c + Vector2(h * 0.36, h * 0.88), col, w * 1.8, true)
 		"group", "ungroup":
 			for o in [Vector2(-0.45, -0.45), Vector2(0.45, -0.45), Vector2(-0.45, 0.45), Vector2(0.45, 0.45)]:
 				ci.draw_rect(Rect2(c + o * h - Vector2(h * 0.25, h * 0.25), Vector2(h * 0.5, h * 0.5)), col)
@@ -445,6 +478,9 @@ class B:
 			"ghost":
 				bg = Color(0, 0, 0, 0)
 				edge = Color(0, 0, 0, 0)
+			"tool":
+				bg = CK.BLUE if on else Color(0, 0, 0, 0)
+				edge = Color(0.7, 0.9, 1, 0.7) if on else Color(0, 0, 0, 0)
 			"chip":
 				bg = CK.YEL if on else CK.NAVY_SOFT
 				fg = Color(0.06, 0.07, 0.12) if on else CK.WHITE
@@ -455,19 +491,28 @@ class B:
 					edge = Color(CK.YEL, 0.85)
 		if _press_t > 0.0 and style != "ghost":
 			bg = bg.lightened(0.12 * _press_t)
-		CK.panel(self, r, k, Color(bg, bg.a * a), edge, radius, style in ["pri", "sec"])
-		if style in ["pri", "sec"]:
-			# brillo superior
-			CK.panel(self, Rect2(r.position + Vector2(2, 2), Vector2(r.size.x - 4, r.size.y * 0.45)), k, Color(1, 1, 1, 0.12), Color(0, 0, 0, 0), radius * 0.8, false)
+		if style == "ghost" or (style == "tool" and not on):
+			if _press_t > 0.0:
+				CK.panel(self, r, k, Color(1, 1, 1, 0.12 * _press_t), Color(0, 0, 0, 0), radius, false)
+		else:
+			# volumen: degradado, canto inferior oscuro y filo de luz arriba
+			var strong := style in ["pri", "sec", "danger", "tool"]
+			CK.panel(self, r, k, Color(bg.darkened(0.45), bg.a * a), Color(0, 0, 0, 0), radius, strong and enabled)
+			var face := Rect2(r.position, Vector2(r.size.x, r.size.y - (3.0 if strong else 2.0) * k * (1.0 - _press_t)))
+			CK.rgrad(self, face, radius * k, Color(bg.lightened(0.2 if strong else 0.07), bg.a * a), Color(bg.darkened(0.12 if strong else 0.2), bg.a * a))
+			CK.panel(self, face, k, Color(0, 0, 0, 0), Color(edge, edge.a * a), radius, false)
 		if style == "nav" and on:
 			fg = CK.YEL
 		fg.a *= a
 		var fs := font_size
 		if sub != "":
 			# icono arriba, etiqueta debajo (barra de herramientas)
-			var isz := minf(size.y * 0.46, size.x * 0.5)
-			CK.icon(self, ico, Vector2(size.x * 0.5, size.y * 0.38), isz, fg)
-			CK.text(self, Vector2(0, size.y * 0.9), sub, int(fs * 0.72), Color(fg, fg.a * 0.92), HORIZONTAL_ALIGNMENT_CENTER, size.x, 600, false)
+			var isz := minf(size.y * 0.42, size.x * 0.46)
+			CK.icon(self, ico, Vector2(size.x * 0.5, size.y * 0.36), isz, fg)
+			var sfs := fs
+			while sfs > 8 and CK.tw(sub, sfs, 700) > size.x - 6.0 * k:
+				sfs -= 1
+			CK.text(self, Vector2(0, size.y * 0.87), sub, sfs, Color(fg, fg.a * 0.95), HORIZONTAL_ALIGNMENT_CENTER, size.x, 700, false)
 		elif label == "":
 			CK.icon(self, ico, size * 0.5, minf(size.x, size.y) * 0.52, fg)
 		else:
@@ -480,6 +525,76 @@ class B:
 				x0 += isz2 + 8.0 * k
 			CK.text_in(self, Rect2(x0, 0, size.x - x0, size.y), label, fs, fg, HORIZONTAL_ALIGNMENT_LEFT)
 		draw_set_transform(Vector2.ZERO)
+
+## Botón de paso (− / +): un toque da un paso; mantenido, repite. `tick` por paso, `done` al soltar.
+class Hold:
+	extends B
+	signal tick
+	signal done
+	var _held := 0.0
+	var _was := false
+
+	func _process(dt: float) -> void:
+		super._process(dt)
+		if _down and not _was:
+			_was = true
+			_held = -0.38
+			tick.emit()
+		elif _down:
+			_held += dt
+			while _held > 0.07:
+				_held -= 0.07
+				tick.emit()
+		elif _was:
+			_was = false
+			_finish.call_deferred()
+
+	func _gui_input(e: InputEvent) -> void:
+		var before := _down
+		super._gui_input(e)
+		if before and not _down and not _was:
+			tick.emit()               # toque más corto que un fotograma
+			_finish.call_deferred()
+
+	# diferido: al terminar se rehace el panel, y con él se libera este mismo botón
+	func _finish() -> void:
+		done.emit()
+
+## Palanca táctil del visor: `value` en −1..1
+class Stick:
+	extends Control
+	var value := Vector2.ZERO
+	var k := 1.0
+	var _on := false
+
+	func _gui_input(e: InputEvent) -> void:
+		if e is InputEventScreenTouch or (e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT):
+			_on = e.pressed
+			_aim(e.position)
+			accept_event()
+		elif _on and (e is InputEventScreenDrag or e is InputEventMouseMotion):
+			_aim(e.position)
+			accept_event()
+
+	func _aim(p: Vector2) -> void:
+		var r := size.x * 0.5
+		value = ((p - size * 0.5) / (r * 0.62)).limit_length(1.0) if _on else Vector2.ZERO
+		queue_redraw()
+
+	func _draw() -> void:
+		var c := size * 0.5
+		var r := size.x * 0.5
+		draw_circle(c, r, Color(0.03, 0.06, 0.13, 0.55))
+		draw_arc(c, r - k, 0, TAU, 48, Color(0.7, 0.85, 1.0, 0.45), 2.0 * k, true)
+		for i in 4:
+			var d := Vector2.RIGHT.rotated(i * PI * 0.5)
+			var n := d.orthogonal()
+			var t := c + d * r * 0.84
+			draw_colored_polygon(PackedVector2Array([t, t - d * r * 0.14 + n * r * 0.12, t - d * r * 0.14 - n * r * 0.12]), Color(1, 1, 1, 0.75))
+		var h := c + value * r * 0.42
+		draw_circle(h + Vector2(0, 2 * k), r * 0.42, Color(0, 0, 0, 0.35))
+		draw_circle(h, r * 0.42, Color(0.2, 0.28, 0.44, 0.95) if not _on else CK.BLUE)
+		draw_arc(h, r * 0.42, 0, TAU, 36, Color(0.85, 0.93, 1.0, 0.7), 1.8 * k, true)
 
 # ================================================================== lista con desplazamiento
 

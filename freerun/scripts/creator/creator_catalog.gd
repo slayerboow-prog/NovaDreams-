@@ -178,6 +178,7 @@ static func local_aabb(t: String, s: Vector3, cfg: Dictionary = {}) -> AABB:
 ## Construye la pieza (parte fija) en `kit` (coordenadas locales de la pieza). Las partes que se
 ## mueven las construye CreatorWorld en su propio nodo con build_moving().
 static func build(kit: WorldKit, t: String, s: Vector3, m: String, cfg: Dictionary, node: Node3D, editor := false) -> void:
+	_detail(kit, t, s, m, cfg)
 	var hx := s.x * 0.5
 	var hz := s.z * 0.5
 	match t:
@@ -748,6 +749,201 @@ static func build(kit: WorldKit, t: String, s: Vector3, m: String, cfg: Dictiona
 			if editor:
 				_zone_box(node, s)
 
+## Acabado de cada pieza: guías, bastidores, juntas, herrajes y remates. SOLO dibujo: nada de esto
+## tiene colisión, así que la física y el comportamiento de los mapas ya creados no cambian.
+static func _detail(kit: WorldKit, t: String, s: Vector3, m: String, cfg: Dictionary) -> void:
+	var hx := s.x * 0.5
+	var hz := s.z * 0.5
+	match t:
+		"mover":
+			# dos carriles laterales con topes y patas; el carro rueda por ellos
+			var along_x := String(cfg.get("axis", "x")) == "x"
+			var b := Basis() if along_x else Basis(Vector3.UP, PI * 0.5)
+			var hl := (hx if along_x else hz) + float(cfg.get("dist", 4.0)) * 0.5 + 0.12
+			var hw := (hz if along_x else hx) + 0.17
+			var ry := s.y * 0.5
+			for side: float in [-1.0, 1.0]:
+				kit.box_basis(b * Vector3(0, ry + 0.05, side * hw), Vector3(hl * 2.0, 0.03, 0.13), b, "steel", false)
+				kit.box_basis(b * Vector3(0, ry - 0.05, side * hw), Vector3(hl * 2.0, 0.03, 0.13), b, "steel", false)
+				kit.box_basis(b * Vector3(0, ry, side * (hw + 0.045)), Vector3(hl * 2.0, 0.08, 0.03), b, "steel", false)
+				for e: float in [-1.0, 1.0]:
+					kit.box_basis(b * Vector3(e * hl, ry * 0.5 + 0.05, side * hw), Vector3(0.12, ry + 0.14, 0.2), b, "graphite", false)
+					kit.box_basis(b * Vector3(e * hl, 0.015, side * hw), Vector3(0.3, 0.03, 0.34), b, "graphite", false)
+					kit.box_basis(b * Vector3(e * (hl + 0.002), ry + 0.15, side * hw), Vector3(0.14, 0.07, 0.22), b, "sport_yellow", false)
+		"lift":
+			var top := s.y + float(cfg.get("dist", 3.0)) + 0.4
+			for cx: float in [-1.0, 1.0]:
+				var x := cx * (hx + 0.12)
+				kit.box(Vector3(x, 0.03, 0), Vector3(0.44, 0.06, 0.6), "graphite", 0.0, false)
+				for e: float in [-1.0, 1.0]:
+					kit.box(Vector3(x, top * 0.5, e * 0.1), Vector3(0.2, top, 0.03), "steel", 0.0, false)
+					kit.pipe(Vector3(x, 0.06, e * 0.28), Vector3(x, 0.75, e * 0.08), 0.025, "graphite", false)
+				# cremallera
+				var y := 0.2
+				while y < top - 0.1:
+					kit.box(Vector3(x - cx * 0.075, y, 0), Vector3(0.03, 0.05, 0.1), "graphite", 0.0, false)
+					y += 0.16
+				kit.cyl(Vector3(x, top + 0.12, 0), 0.15, 0.09, "graphite", false, Basis(Vector3.RIGHT, PI * 0.5), 14)
+			kit.box(Vector3(0, top + 0.16, 0), Vector3(0.7, 0.26, 0.32), "sport_orange", 0.0, false)
+			for i in 4:
+				kit.box(Vector3(-0.2 + i * 0.13, top + 0.16, -0.17), Vector3(0.05, 0.18, 0.02), "graphite", 0.0, false)
+		"spinner":
+			kit.cyl(Vector3(0, 0.02, 0), 0.8, 0.04, "graphite", false, Basis(), 20)
+			for i in 8:
+				var a := TAU * i / 8.0
+				kit.cyl(Vector3(cos(a) * 0.68, 0.055, sin(a) * 0.68), 0.045, 0.04, "steel", false, Basis(), 6)
+			for i in 4:
+				var a := TAU * i / 4.0 + PI * 0.25
+				kit.pipe(Vector3(cos(a) * 0.52, 0.14, sin(a) * 0.52), Vector3(cos(a) * 0.24, s.y * 0.55, sin(a) * 0.24), 0.04, "steel", false)
+			kit.cyl(Vector3(0, s.y * 0.72, 0), 0.31, 0.1, "sport_yellow", false, Basis(), 16)
+		"pendulum":
+			# caballete en A completo: la pieza maciza lleva la colisión, estos son tirantes y herrajes
+			for side: float in [-1.0, 1.0]:
+				var foot := Vector3(0, 0, side * (hz - 0.3) - side * 0.0)
+				for e: float in [-1.0, 1.0]:
+					kit.pipe(Vector3(e * 0.9, 0.05, foot.z + side * 0.28), Vector3(0, s.y - 0.1, side * (hz - 0.45)), 0.06, "steel", false)
+					kit.box(Vector3(e * 0.9, 0.025, foot.z + side * 0.28), Vector3(0.34, 0.05, 0.34), "graphite", 0.0, false)
+				kit.pipe(Vector3(-0.55, s.y * 0.4, foot.z + side * 0.1), Vector3(0.55, s.y * 0.4, foot.z + side * 0.1), 0.04, "steel", false)
+				kit.cyl(Vector3(0, s.y, side * (hz - 0.42)), 0.17, 0.16, "sport_yellow", false, Basis(Vector3.RIGHT, PI * 0.5), 14)
+			kit.cyl(Vector3(0, s.y, 0), 0.16, 0.34, "steel", false, Basis(Vector3.RIGHT, PI * 0.5), 14)
+		"swinger":
+			var hl := hx + float(cfg.get("dist", 3.0)) * 0.5
+			for side: float in [-1.0, 1.0]:
+				kit.box(Vector3(0, 0.06, side * 0.17), Vector3(hl * 2.0, 0.06, 0.05), "steel", 0.0, false)
+				kit.box(Vector3(side * hl, 0.14, 0), Vector3(0.12, 0.28, 0.5), "graphite", 0.0, false)
+				kit.box(Vector3(side * (hl - 0.08), 0.18, 0), Vector3(0.08, 0.12, 0.3), "sport_orange", 0.0, false)
+			var x := -hl + 0.4
+			while x < hl:
+				kit.box(Vector3(x, 0.02, 0), Vector3(0.12, 0.04, 0.6), "graphite", 0.0, false)
+				x += 0.6
+		"vanish":
+			# cuatro emisores: marcan el sitio aunque la plataforma esté oculta
+			for cx: float in [-1.0, 1.0]:
+				for cz: float in [-1.0, 1.0]:
+					var p := Vector3(cx * (hx + 0.09), s.y * 0.5, cz * (hz + 0.09))
+					kit.box(p, Vector3(0.16, s.y + 0.06, 0.16), "graphite", 0.0, false)
+					kit.box(p + Vector3.UP * (s.y * 0.5 + 0.045), Vector3(0.1, 0.03, 0.1), "neon_cyan", 0.0, false)
+		"roller":
+			kit.box(Vector3(0, 0.04, 0), Vector3(s.x + 0.4, 0.08, 0.22), "graphite", 0.0, false)
+			for side: float in [-1.0, 1.0]:
+				var x := side * (hx + 0.12)
+				kit.box(Vector3(x, 0.03, 0), Vector3(0.36, 0.06, maxf(s.z, 0.7)), "graphite", 0.0, false)
+				for e: float in [-1.0, 1.0]:
+					kit.pipe(Vector3(x, 0.06, e * maxf(hz - 0.08, 0.27)), Vector3(x, s.y * 0.5, e * 0.12), 0.035, "steel", false)
+				kit.cyl(Vector3(x + side * 0.06, s.y * 0.5, 0), 0.17, 0.16, "sport_yellow", false, Basis(Vector3.BACK, PI * 0.5), 14)
+			kit.box(Vector3(hx + 0.42, s.y * 0.5, 0), Vector3(0.4, 0.32, 0.32), "sport_blue", 0.0, false)
+		"platform":
+			if s.y >= 0.3 and s.x >= 1.0 and s.z >= 1.0:
+				# zócalo retranqueado oscuro y juntas de los paneles laterales
+				for side: float in [-1.0, 1.0]:
+					kit.box(Vector3(0, 0.05, side * (hz + 0.004)), Vector3(s.x - 0.1, 0.1, 0.012), "graphite", 0.0, false)
+					kit.box(Vector3(side * (hx + 0.004), 0.05, 0), Vector3(0.012, 0.1, s.z - 0.1), "graphite", 0.0, false)
+				for cx: float in [-1.0, 1.0]:
+					for cz: float in [-1.0, 1.0]:
+						kit.box(Vector3(cx * (hx - 0.06), s.y * 0.5, cz * (hz - 0.06)), Vector3(0.14, s.y - 0.1, 0.14), "steel", 0.0, false)
+		"walkway":
+			var n := maxi(int(s.z / 1.2), 1)
+			for i in n + 1:
+				kit.box(Vector3(0, -0.02, -hz + 0.1 + (s.z - 0.2) * i / n), Vector3(s.x + 0.06, 0.08, 0.1), "graphite", 0.0, false)
+		"scaffold":
+			var levels := maxi(int(s.y / 1.5), 1)
+			for cx: float in [-1.0, 1.0]:
+				for cz: float in [-1.0, 1.0]:
+					var p := Vector3(cx * (hx - 0.05), 0, cz * (hz - 0.05))
+					kit.box(p + Vector3.UP * 0.015, Vector3(0.24, 0.03, 0.24), "graphite", 0.0, false)
+					for i in levels:
+						kit.cyl(p + Vector3.UP * (s.y * (i + 1) / levels - 0.05), 0.075, 0.11, "graphite", false, Basis(), 10)
+			for side: float in [-1.0, 1.0]:
+				kit.box(Vector3(0, s.y - 0.05, side * (hz - 0.02)), Vector3(s.x, 0.12, 0.03), m, 0.0, false)
+				kit.box(Vector3(side * (hx - 0.02), s.y - 0.05, 0), Vector3(0.03, 0.12, s.z), m, 0.0, false)
+		"hanging":
+			for side: float in [-1.0, 1.0]:
+				kit.box(Vector3(0, s.y * 0.5, side * (hz + 0.02)), Vector3(s.x + 0.08, s.y * 0.6, 0.04), "steel", 0.0, false)
+				kit.box(Vector3(side * (hx + 0.02), s.y * 0.5, 0), Vector3(0.04, s.y * 0.6, s.z), "steel", 0.0, false)
+		"container":
+			# puertas con barras de cierre, bisagras y cantoneras
+			for e: float in [-0.75, -0.3, 0.3, 0.75]:
+				kit.cyl(Vector3(e * hx, s.y * 0.5, -hz - 0.07), 0.025, s.y - 0.3, "steel", false, Basis(), 8)
+				kit.box(Vector3(e * hx + 0.12, s.y * 0.42, -hz - 0.08), Vector3(0.28, 0.05, 0.03), "steel", 0.0, false)
+			kit.box(Vector3(0, s.y * 0.5, -hz - 0.045), Vector3(0.03, s.y - 0.3, 0.02), "graphite", 0.0, false)
+			for cx: float in [-1.0, 1.0]:
+				for cz: float in [-1.0, 1.0]:
+					for y: float in [0.09, s.y - 0.09]:
+						kit.box(Vector3(cx * (hx - 0.05), y, cz * (hz - 0.05)), Vector3(0.2, 0.2, 0.2), "graphite", 0.0, false)
+		"bench":
+			for i in 3:
+				kit.box(Vector3(0, s.y + 0.001, -hz + s.z * (i + 1) / 4.0), Vector3(s.x - 0.02, 0.004, 0.02), "graphite", 0.0, false)
+		"crates":
+			var h1 := s.y * 0.55
+			for cx: float in [-1.0, 1.0]:
+				for cz: float in [-1.0, 1.0]:
+					kit.box(Vector3(cx * (hx - 0.04), h1 * 0.5, cz * (hz - 0.04)), Vector3(0.12, h1 + 0.02, 0.12), "arena_wood_d", 0.0, false)
+			for side: float in [-1.0, 1.0]:
+				for y: float in [0.06, h1 - 0.06]:
+					kit.box(Vector3(0, y, side * (hz + 0.008)), Vector3(s.x, 0.1, 0.03), "arena_wood_d", 0.0, false)
+					kit.box(Vector3(side * (hx + 0.008), y, 0), Vector3(0.03, 0.1, s.z), "arena_wood_d", 0.0, false)
+		"tree":
+			var th := s.y * 0.45
+			for i in 4:
+				var a := TAU * i / 4.0 + 0.4
+				kit.tube([Vector3(0, th * 0.65, 0), Vector3(cos(a) * s.x * 0.16, th * 1.05, sin(a) * s.z * 0.16), Vector3(cos(a) * s.x * 0.26, th * 1.35, sin(a) * s.z * 0.26)], [s.x * 0.03, s.x * 0.022, s.x * 0.01], "bark", 6)
+				kit.tube([Vector3(cos(a) * s.x * 0.11, -0.02, sin(a) * s.z * 0.11), Vector3(0, th * 0.25, 0)], [s.x * 0.015, s.x * 0.05], "bark", 6)
+				kit.blob(Vector3(cos(a) * s.x * 0.3, th + s.y * (0.2 + 0.06 * (i % 2)), sin(a) * s.z * 0.3), Vector3(s.x * 0.22, s.y * 0.15, s.z * 0.22), m, i + 8.0, 0.4)
+		"lamp":
+			kit.cyl(Vector3(0, 0.34, 0), 0.12, 0.1, "steel", false, Basis(), 12)
+			kit.pipe(Vector3(0, s.y - 0.7, 0), Vector3(0.45, s.y - 0.06, 0), 0.03, m, false)
+			kit.box(Vector3(0.85, s.y, 0), Vector3(0.5, 0.1, 0.3), m, 0.0, false)
+		"billboard":
+			var bh := s.y * 0.5
+			var cy := s.y - bh * 0.5
+			for side: float in [-1.0, 1.0]:
+				kit.box(Vector3(0, cy + side * bh * 0.5, 0), Vector3(s.x + 0.12, 0.1, s.z + 0.12), "steel", 0.0, false)
+				kit.box(Vector3(side * hx, cy, 0), Vector3(0.1, bh, s.z + 0.12), "steel", 0.0, false)
+				kit.box(Vector3(side * hx * 0.6, 0.04, 0), Vector3(0.5, 0.08, 0.6), "steel", 0.0, false)
+				kit.pipe(Vector3(side * hx * 0.6, 0.1, 0.0), Vector3(-side * hx * 0.6, s.y - bh, 0.0), 0.03, "steel", false)
+				kit.pipe(Vector3(side * hx * 0.5, s.y + 0.05, 0), Vector3(side * hx * 0.5, s.y + 0.2, -0.6), 0.025, "steel", false)
+				kit.box(Vector3(side * hx * 0.5, s.y + 0.18, -0.65), Vector3(0.4, 0.08, 0.16), "graphite", 0.0, false)
+		"water_tank":
+			var r := minf(s.x, s.z) * 0.5
+			kit.tube([Vector3(0, s.y - 0.52, 0), Vector3(0, s.y + 0.05, 0)], [r * 1.08, 0.08], "graphite", 18)
+			var leg := s.y * 0.38
+			for e: float in [-1.0, 1.0]:
+				kit.pipe(Vector3(-r * 0.65, 0.1, e * r * 0.65), Vector3(r * 0.65, leg, e * r * 0.65), 0.03, "steel", false)
+				kit.pipe(Vector3(e * r * 0.65, 0.1, -r * 0.65), Vector3(e * r * 0.65, leg, r * 0.65), 0.03, "steel", false)
+		"dumpster":
+			var x := -hx + 0.2
+			while x < hx - 0.1:
+				for side: float in [-1.0, 1.0]:
+					kit.box(Vector3(x, s.y * 0.48, side * (hz + 0.02)), Vector3(0.07, s.y * 0.68, 0.05), m, 0.0, false)
+				x += 0.3
+			for side: float in [-1.0, 1.0]:
+				kit.box(Vector3(side * (hx + 0.05), s.y * 0.6, 0), Vector3(0.1, 0.12, s.z * 0.6), "steel", 0.0, false)
+		"bar", "bars_double":
+			for side: float in [-1.0, 1.0]:
+				for zz: float in ([0.0] if t == "bar" else [-hz, hz]):
+					var hb := s.y if t == "bar" or zz < 0 else s.y - 0.5
+					kit.cyl(Vector3(side * hx, hb, zz), 0.075, 0.13, "sport_yellow", false, Basis(), 12)
+					kit.box(Vector3(side * hx, 0.03, zz), Vector3(0.34, 0.06, 0.34), "steel", 0.0, false)
+		"beam":
+			kit.box(Vector3(0, s.y - 0.13, 0), Vector3(s.x * 0.6, 0.06, s.z - 0.1), "graphite", 0.0, false)
+		"building":
+			# cornisa, puerta con marquesina y balcones
+			for side: float in [-1.0, 1.0]:
+				kit.box(Vector3(0, s.y - 0.12, side * (hz + 0.08)), Vector3(s.x + 0.3, 0.24, 0.18), "arena_conc", 0.0, false)
+				kit.box(Vector3(side * (hx + 0.08), s.y - 0.12, 0), Vector3(0.18, 0.24, s.z), "arena_conc", 0.0, false)
+			kit.box(Vector3(0, 1.15, -hz - 0.05), Vector3(1.7, 2.3, 0.08), "graphite", 0.0, false)
+			kit.box(Vector3(0, 1.1, -hz - 0.1), Vector3(1.4, 2.0, 0.04), "steel", 0.0, false)
+			kit.box(Vector3(0, 2.5, -hz - 0.5), Vector3(2.4, 0.12, 1.0), "arena_conc_d", 0.0, false)
+			var y := 5.6
+			while y < s.y - 1.8:
+				for e: float in ([-0.5, 0.5] if s.x > 6.0 else [0.0]):
+					var c := Vector3(e * hx, y, -hz - 0.45)
+					kit.box(c, Vector3(1.9, 0.12, 0.9), "arena_conc", 0.0, false)
+					kit.box(c + Vector3(0, 0.95, -0.42), Vector3(1.9, 0.05, 0.05), "graphite", 0.0, false)
+					for i in 9:
+						kit.box(c + Vector3(-0.9 + i * 0.225, 0.5, -0.42), Vector3(0.025, 0.9, 0.025), "graphite", 0.0, false)
+				y += 3.2
+
 ## Partes que se mueven (CreatorWorld las anima). Devuelve la caja de colisión (o null si no hay).
 static func build_moving(kit: WorldKit, t: String, s: Vector3, m: String, _cfg: Dictionary) -> Array:
 	var hx := s.x * 0.5
@@ -756,22 +952,46 @@ static func build_moving(kit: WorldKit, t: String, s: Vector3, m: String, _cfg: 
 		"mover", "lift", "vanish":
 			kit.bevel_box(Vector3(0, s.y * 0.5, 0), s, m, 0.0, false, minf(0.05, s.y * 0.2))
 			for side: float in [-1.0, 1.0]:
-				kit.box(Vector3(0, s.y * 0.5, side * (hz + 0.01)), Vector3(s.x, s.y * 0.6, 0.02), "hazard", 0.0, false)
+				kit.box(Vector3(0, s.y * 0.5, side * (hz + 0.01)), Vector3(s.x, s.y * 0.6, 0.02), "hazard" if t != "vanish" else "neon_cyan", 0.0, false)
+				if t == "mover":
+					# ruedas del carro, metidas en el carril
+					var ax := String(_cfg.get("axis", "x")) == "x"
+					for e: float in [-0.7, 0.7]:
+						var wp := Vector3(e * hx, s.y * 0.5, side * (hz + 0.1)) if ax else Vector3(side * (hx + 0.1), s.y * 0.5, e * hz)
+						kit.cyl(wp, 0.05, 0.16, "graphite", false, Basis(Vector3.RIGHT, PI * 0.5) if ax else Basis(Vector3.BACK, PI * 0.5), 12)
+				elif t == "lift":
+					kit.box(Vector3(side * (hx + 0.06), s.y * 0.5, 0), Vector3(0.14, s.y + 0.25, 0.42), "graphite", 0.0, false)
+				else:
+					kit.box(Vector3(side * (hx + 0.01), s.y * 0.5, 0), Vector3(0.02, s.y * 0.6, s.z), "neon_cyan", 0.0, false)
 			return [{"shape": "box", "pos": Vector3(0, s.y * 0.5, 0), "size": s}]
 		"spinner":
 			# dos brazos a la altura de las piernas (s.y): hay que saltarlos
 			for a in 2:
 				kit.box_basis(Vector3(0, s.y, 0), Vector3(s.x, 0.22, 0.22), Basis(Vector3.UP, a * PI * 0.5), m, false)
-			kit.cyl(Vector3(0, s.y, 0), 0.34, 0.4, "graphite", false, Basis(), 12)
+			kit.cyl(Vector3(0, s.y, 0), 0.34, 0.4, "graphite", false, Basis(), 16)
+			kit.cyl(Vector3(0, s.y + 0.22, 0), 0.2, 0.06, "steel", false, Basis(), 12)
+			for i in 4:
+				# puntas acolchadas y franjas de aviso
+				var d := Basis(Vector3.UP, i * PI * 0.5)
+				kit.box_basis(d * Vector3(hx - 0.2, 0, 0) + Vector3.UP * s.y, Vector3(0.4, 0.3, 0.3), d, "graphite", false)
+				kit.box_basis(d * Vector3(hx * 0.6, 0, 0) + Vector3.UP * s.y, Vector3(0.3, 0.235, 0.235), d, "stucco_w", false)
+				kit.box_basis(d * Vector3(0.55, 0, 0) + Vector3.UP * s.y, Vector3(0.5, 0.28, 0.28), d, "steel", false)
 			return [{"shape": "hazard", "r": hx, "h": s.y}]
 		"pendulum":
 			var arm := s.y - 0.9
 			kit.pipe(Vector3(0, 0, 0), Vector3(0, -arm, 0), 0.06, "steel", false)
-			kit.blob(Vector3(0, -arm, 0), Vector3(s.x * 0.5, s.x * 0.5, s.x * 0.5), m, 2.0, 0.05, 8, 12)
+			kit.blob(Vector3(0, -arm, 0), Vector3(s.x * 0.5, s.x * 0.5, s.x * 0.5), m, 2.0, 0.0, 10, 18)
+			kit.cyl(Vector3(0, -arm, 0), s.x * 0.5 + 0.015, 0.1, "graphite", false, Basis(), 20)
+			kit.cyl(Vector3(0, -arm + s.x * 0.5, 0), 0.13, 0.2, "steel", false, Basis(), 12)
 			return [{"shape": "hazard", "r": s.x * 0.5 + 0.35, "h": 0.0}]
 		"swinger":
 			kit.bevel_box(Vector3(0, s.y * 0.5 + 0.3, 0), s, m, 0.0, false, 0.08)
 			kit.box(Vector3(0, s.y + 0.3, 0), Vector3(s.x, 0.05, s.z + 0.02), "hazard", 0.0, false)
+			kit.box(Vector3(0, 0.2, 0), Vector3(s.x * 0.7, 0.16, 0.5), "graphite", 0.0, false)
+			for e: float in [-1.0, 1.0]:
+				for z: float in [-0.17, 0.17]:
+					kit.cyl(Vector3(e * s.x * 0.28, 0.14, z), 0.07, 0.07, "steel", false, Basis(Vector3.RIGHT, PI * 0.5), 12)
+				kit.box(Vector3(e * hx * 0.5, s.y * 0.5 + 0.3, 0), Vector3(0.12, s.y - 0.1, s.z + 0.03), "stucco_w", 0.0, false)
 			return [{"shape": "box", "pos": Vector3(0, s.y * 0.5 + 0.3, 0), "size": s, "knock": true}]
 		"roller":
 			kit.cyl(Vector3.ZERO, s.y * 0.5, s.x, m, false, Basis(Vector3.BACK, PI * 0.5), 18)

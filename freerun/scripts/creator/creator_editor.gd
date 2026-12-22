@@ -27,11 +27,14 @@ var world: CreatorWorld
 var cam: Camera3D
 var target := Vector3(0, 0, 0)       # punto que mira la cámara (coordenadas del mapa)
 var yaw := 0.6
-var pitch := -0.62
-var dist := 26.0
+var pitch := -0.36
+var dist := 21.0
 var sel: Array = []                  # ids seleccionados
 var multi := false
-var tool := "move"                   # move · height · rotate · scale
+var tool := "move"                   # select · move · height · rotate · scale
+var view_rect := Rect2()             # zona libre entre paneles: ahí se centra lo que mira la cámara
+var _voff := Vector2.ZERO
+var _live := {}                      # instantánea mientras se mantiene pulsado un − / +
 var scale_axis := "all"              # all · x · y · z
 var grid_i := 3                      # índice en GRID_STEPS (1 m)
 var undo_stack: Array = []
@@ -69,7 +72,7 @@ func setup(m: Dictionary, w: CreatorWorld) -> void:
 	world = w
 	cam = Camera3D.new()
 	cam.name = "EditorCam"
-	cam.fov = 60.0
+	cam.fov = 52.0
 	cam.near = 0.1
 	cam.far = 4000.0
 	add_child(cam)
@@ -80,19 +83,37 @@ func setup(m: Dictionary, w: CreatorWorld) -> void:
 	_overlay_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_overlay_mat.vertex_color_use_as_albedo = true
 	_overlay_mat.no_depth_test = true
+	_overlay_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_overlay_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_overlay_mat.render_priority = 10
 	_overlay.material_override = _overlay_mat
 	_overlay.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_overlay)
 	_build_gizmo()
-	# empieza mirando la salida (o el centro)
-	var st := world.funcs("start")
-	if not st.is_empty():
-		target = CreatorMap.obj_pos(st[0])
+	frame_map()
 	world.set_grid_step(grid_step())
 	_update_cam()
 	cam.make_current()
+
+## Vista de apertura: la salida en primer plano y el circuito detrás, con el horizonte a la vista
+func frame_map() -> void:
+	var st := world.funcs("start")
+	if st.is_empty():
+		target = Vector3(0, 1.5, 0)
+		return
+	var p := CreatorMap.obj_pos(st[0])
+	var c := Vector3.ZERO
+	for o in map.objs:
+		c += CreatorMap.obj_pos(o)
+	c /= maxf(map.objs.size(), 1)
+	var d := Vector3(c.x - p.x, 0, c.z - p.z)
+	if d.length() > 3.0:
+		yaw = atan2(-d.x, -d.z) + 0.45
+		target = p.lerp(c, 0.6) + Vector3.UP * 1.4
+		dist = clampf(d.length() * 1.15, 23.0, 34.0)
+	else:
+		target = p + Vector3.UP * 1.5
+	pitch = -0.3
 
 func grid_step() -> float:
 	return GRID_STEPS[grid_i]
@@ -134,6 +155,15 @@ func _update_cam() -> void:
 	if cam.global_position.y < world.global_position.y + 0.4:
 		cam.global_position.y = world.global_position.y + 0.4
 	cam.look_at(wt, Vector3.UP)
+	# desplaza el encuadre (no el giro) para que el objetivo caiga en el centro de la zona libre
+	var full := cam.get_viewport().get_visible_rect().size
+	var want := Vector2.ZERO
+	if view_rect.size.x > 1.0:
+		want = (view_rect.get_center() - full * 0.5) / full.y
+	_voff = _voff.lerp(want, 0.2) if _voff.distance_to(want) > 0.001 else want
+	var hm := 2.0 * dist * tan(deg_to_rad(cam.fov * 0.5))
+	cam.h_offset = -_voff.x * hm
+	cam.v_offset = _voff.y * hm
 
 func orbit(rel: Vector2) -> void:
 	yaw -= rel.x * 0.006
@@ -341,7 +371,7 @@ func add_piece(t: String, sp := Vector2(-1, -1)) -> int:
 		focus_selection()
 		return -2
 	if sp.x < 0:
-		sp = cam.get_viewport().get_visible_rect().size * 0.5
+		sp = view_rect.get_center() if view_rect.size.x > 1.0 else cam.get_viewport().get_visible_rect().size * 0.5
 	var p := surface_point(sp)
 	p = _snap_pos(p)
 	var o := CreatorMap.make_obj(map, t, p)
@@ -501,7 +531,34 @@ func nudge(field: String, delta: float) -> void:
 			world.add_obj(o)
 		else:
 			world.place_obj(o)
-	commit(before, _snapshot(sel))
+	if _live.is_empty():
+		commit(before, _snapshot(sel))
+
+## Mientras se mantiene un − / + los pasos no se registran uno a uno: un solo paso de deshacer
+func begin_live() -> void:
+	if _live.is_empty():
+		_live = _snapshot(sel)
+
+func end_live() -> void:
+	if _live.is_empty():
+		return
+	var b := _live
+	_live = {}
+	commit(b, _snapshot(b.keys()))
+
+## Valor exacto escrito a mano (de la primera pieza; el resto se mueve lo mismo)
+func set_value(field: String, v: float) -> void:
+	if sel.is_empty():
+		return
+	nudge(field, v - value_of(field))
+
+func value_of(field: String) -> float:
+	var o: Dictionary = selected_objs()[0]
+	var ax := "xyz".find(field.right(1))
+	match field.left(1):
+		"p": return CreatorMap.obj_pos(o)[ax]
+		"r": return CreatorMap.obj_rot(o)[ax]
+	return CreatorMap.obj_size(o)[ax]
 
 func _clamp_area(p: Vector3) -> Vector3:
 	var h := CreatorMap.HALF_AREA
@@ -522,7 +579,8 @@ func set_cfg(key: String, value) -> void:
 		c[key] = value
 		o.c = c
 		world.add_obj(o)
-	commit(before, _snapshot(sel))
+	if _live.is_empty():
+		commit(before, _snapshot(sel))
 
 func set_env(key: String, value) -> void:
 	map.env[key] = value
@@ -618,7 +676,7 @@ func _begin_one(p: Vector2) -> void:
 			_giz_dir2 = (s1 - s0).normalized()
 		return
 	var id := pick(p)
-	if id >= 0 and id in sel:
+	if id >= 0 and id in sel and tool != "select":
 		_drag_mode = "obj"
 		_drag_before = _snapshot(sel)
 		_drag_snap = _snapshot(sel)
@@ -749,37 +807,53 @@ func _draw_overlay() -> void:
 		l.visible = false
 	if sel.is_empty():
 		return
-	_imesh.surface_begin(Mesh.PRIMITIVE_LINES)
-	var col := Color(1.0, 0.82, 0.12, 0.95)
+	_imesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	var li := 0
+	var px := 2.0 * tan(deg_to_rad(cam.fov * 0.5)) / maxf(cam.get_viewport().get_visible_rect().size.y, 1.0)
+	var u := clampf(cam.get_viewport().get_visible_rect().size.y / 720.0, 0.7, 2.5)
+	var many := sel.size() > 40
 	for o in selected_objs():
 		var xf := world.global_transform * CreatorMap.obj_xf(o)
-		var la := CreatorCatalog.local_aabb(String(o.t), CreatorMap.obj_size(o), o.get("c", {}))
+		var la := CreatorCatalog.local_aabb(String(o.t), CreatorMap.obj_size(o), o.get("c", {})).grow(0.03)
 		var c: Array = []
 		for i in 8:
 			c.append(xf * (la.position + la.size * Vector3(i & 1, (i >> 1) & 1, (i >> 2) & 1)))
+		# cristal azul tenue sobre la pieza + contorno con resplandor
+		for q in [[0, 1, 3, 2], [4, 5, 7, 6], [0, 1, 5, 4], [2, 3, 7, 6], [0, 2, 6, 4], [1, 3, 7, 5]]:
+			for i: int in [0, 1, 2, 0, 2, 3]:
+				_imesh.surface_set_color(Color(0.1, 0.65, 1.0, 0.05))
+				_imesh.surface_add_vertex(c[q[i]])
 		for e in [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]]:
-			_imesh.surface_set_color(col)
-			_imesh.surface_add_vertex(c[e[0]])
-			_imesh.surface_set_color(col)
-			_imesh.surface_add_vertex(c[e[1]])
-		# cota de altura: línea al suelo y etiqueta
+			if not many:
+				_line3(c[e[0]], c[e[1]], 13.0 * u * px, Color(0.1, 0.7, 1.0, 0.16))
+				_line3(c[e[0]], c[e[1]], 7.0 * u * px, Color(0.15, 0.8, 1.0, 0.3))
+			_line3(c[e[0]], c[e[1]], 2.6 * u * px, Color(0.6, 0.95, 1.0, 1.0))
+		# altura sobre el suelo: línea de plomada
 		var base := xf.origin
 		var ground := Vector3(base.x, world.global_position.y, base.z)
 		if base.y - ground.y > 0.05:
-			_imesh.surface_set_color(Color(0.15, 0.9, 1.0, 0.9))
-			_imesh.surface_add_vertex(base)
-			_imesh.surface_set_color(Color(0.15, 0.9, 1.0, 0.9))
-			_imesh.surface_add_vertex(ground)
-		if li < 6:
+			_line3(base, ground, 2.6 * u * px, Color(0.25, 0.9, 0.4, 0.95))
+		if li < 3 and _drag_moved and _drag_mode in ["obj", "axis"]:
 			var lb := _label(li)
 			var p := CreatorMap.obj_pos(o)
 			var s := CreatorMap.obj_size(o)
-			lb.text = "%s\n↕ %.2f m   %.1f × %.1f × %.1f" % [String(CreatorCatalog.info(String(o.t)).name).to_upper(), p.y, s.x, s.y, s.z]
+			match tool:
+				"scale": lb.text = "%.2f × %.2f × %.2f m" % [s.x, s.y, s.z]
+				"rotate": lb.text = "%d°" % int(round(CreatorMap.obj_rot(o).y))
+				_: lb.text = "X %.2f   Y %.2f   Z %.2f" % [p.x, p.y, p.z]
 			lb.global_position = xf * (la.position + la.size * Vector3(0.5, 1.0, 0.5)) + Vector3.UP * 0.6
 			lb.visible = true
 			li += 1
 	_imesh.surface_end()
+
+## Línea con grosor en pantalla (w = metros por metro de distancia)
+func _line3(a: Vector3, b: Vector3, w: float, col: Color) -> void:
+	var cp := cam.global_transform * Vector3(cam.h_offset, cam.v_offset, 0)
+	var side_a := (b - a).cross(a - cp).normalized() * w * 0.5 * a.distance_to(cp)
+	var side_b := (b - a).cross(b - cp).normalized() * w * 0.5 * b.distance_to(cp)
+	for v: Vector3 in [a - side_a, a + side_a, b + side_b, a - side_a, b + side_b, b - side_b]:
+		_imesh.surface_set_color(col)
+		_imesh.surface_add_vertex(v)
 
 func _label(i: int) -> Label3D:
 	while _labels.size() <= i:
@@ -820,8 +894,8 @@ func _build_gizmo() -> void:
 		var mat := _giz_mat(cols[ax])
 		var shaft := MeshInstance3D.new()
 		var cm := CylinderMesh.new()
-		cm.top_radius = 0.035
-		cm.bottom_radius = 0.035
+		cm.top_radius = 0.05
+		cm.bottom_radius = 0.05
 		cm.height = 1.0
 		cm.radial_segments = 8
 		cm.rings = 1
@@ -831,8 +905,8 @@ func _build_gizmo() -> void:
 		tip.name = "tip"
 		var cn := CylinderMesh.new()
 		cn.top_radius = 0.0
-		cn.bottom_radius = 0.11
-		cn.height = 0.3
+		cn.bottom_radius = 0.17
+		cn.height = 0.42
 		cn.radial_segments = 14
 		cn.rings = 1
 		tip.mesh = cn
@@ -840,7 +914,7 @@ func _build_gizmo() -> void:
 		var box := MeshInstance3D.new()
 		box.name = "box"
 		var bm := BoxMesh.new()
-		bm.size = Vector3.ONE * 0.2
+		bm.size = Vector3.ONE * 0.27
 		box.mesh = bm
 		box.position = Vector3(0, 1.08, 0)
 		for mi in [shaft, tip, box]:
@@ -865,8 +939,8 @@ func _build_gizmo() -> void:
 	var hub := MeshInstance3D.new()
 	hub.name = "hub"
 	var sm := SphereMesh.new()
-	sm.radius = 0.07
-	sm.height = 0.14
+	sm.radius = 0.11
+	sm.height = 0.22
 	hub.mesh = sm
 	hub.material_override = _giz_mat(Color(1, 1, 1, 0.9))
 	_giz.add_child(hub)

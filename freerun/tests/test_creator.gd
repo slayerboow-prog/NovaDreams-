@@ -30,6 +30,7 @@ func _ready() -> void:
 	await t_catalog()
 	await t_editor_ops()
 	t_showcase()
+	await t_panel()
 	await t_gestures()
 	await t_play()
 	await t_perf()
@@ -260,6 +261,68 @@ func _drag(idx: int, pos: Vector2, rel: Vector2) -> void:
 func t_showcase() -> void:
 	var m := CreatorShowcase.make()
 	check("El mapa de muestra de la portada es un mapa válido", CreatorMap.validate(m, true).is_empty(), str(CreatorMap.validate(m, true)))
+
+## Panel de propiedades, herramienta de selección, colores y copias de piezas iguales
+func t_panel() -> void:
+	var m := CreatorMap.new_map("Panel", "Tester")
+	var a := CreatorMap.make_obj(m, "wall", Vector3(0, 0, 0))
+	var b := CreatorMap.make_obj(m, "wall", Vector3(8, 0, 2))
+	m.objs.append_array([a, b])
+	var cm := await _open_editor(m)
+	var ed := cm.editor
+	var na: Node3D = ed.world.nodes[int(a.i)]
+	var nb: Node3D = ed.world.nodes[int(b.i)]
+	var shapes := func(n: Node3D) -> int: return n.find_children("*", "CollisionShape3D", true, false).size()
+	check("Dos piezas iguales comparten malla y conservan su colisión", shapes.call(na) > 0 and shapes.call(na) == shapes.call(nb)
+		and (na.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh == (nb.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh)
+	check("Cada copia está en su sitio", nb.position.is_equal_approx(Vector3(8, 0, 2)) and na.position.is_equal_approx(Vector3.ZERO))
+	ed.select(int(a.i))
+	await frames(2)
+	var u0 := ed.undo_stack.size()
+	ed.begin_live()
+	for i in 10:
+		ed.nudge("px", 0.5)
+	ed.end_live()
+	check("Mantener + mueve paso a paso y es un solo deshacer", is_equal_approx(CreatorMap.obj_pos(a).x, 5.0) and ed.undo_stack.size() == u0 + 1, "x %.2f" % CreatorMap.obj_pos(a).x)
+	ed.undo()
+	check("Deshacer recupera la posición de partida", is_equal_approx(CreatorMap.obj_pos(ed.selected_objs()[0] if not ed.sel.is_empty() else m.objs[0]).x, 0.0))
+	ed.select(int(m.objs[0].i))
+	ed.set_value("sy", 4.0)
+	check("Escribir un valor exacto cambia la medida", is_equal_approx(ed.value_of("sy"), 4.0))
+	ed.set_cfg("col", 4)
+	check("El color se guarda en la pieza y el mapa sigue siendo válido", int(ed.selected_objs()[0].c.get("col", 0)) == 4 and CreatorMap.validate(cm.map).is_empty())
+	check("El objeto sin cambiar conserva su aspecto", int((m.objs[1].get("c", {}) as Dictionary).get("col", 0)) == 0)
+	# el − / + real del panel, con toques
+	await frames(2)                  # los botones anteriores se liberan al acabar el fotograma
+	var hold: CK.Hold = null
+	for n in cm.ui.find_children("*", "", true, false):
+		if n is CK.Hold and (n as CK.Hold).ico == "plus":
+			hold = n
+			break
+	var ap := ed.value_of(cm.ui._fld)
+	var e := InputEventScreenTouch.new()
+	e.position = hold.size * 0.5
+	e.pressed = true
+	hold._gui_input(e)
+	await frames(2)
+	var e2 := e.duplicate() as InputEventScreenTouch
+	e2.pressed = false
+	hold._gui_input(e2)
+	await frames(3)
+	check("Un toque en + avanza un solo paso", is_equal_approx(ed.value_of(cm.ui._fld) - ap, cm.ui._step_of(cm.ui._fld)), "%.2f" % (ed.value_of(cm.ui._fld) - ap))
+	# paneles sin solaparse, en móvil ancho y en 16:9
+	var bad := ""
+	for key: String in cm.ui._rects:
+		for k2: String in cm.ui._rects:
+			if key < k2 and not (key in ["lib_detail", "g_save", "g_edit"] or k2 in ["lib_detail", "g_save"]):
+				if (cm.ui._rects[key] as Rect2).grow(-1).intersects((cm.ui._rects[k2] as Rect2).grow(-1)):
+					bad += "%s/%s " % [key, k2]
+	check("Los paneles del editor no se solapan", bad == "", bad)
+	cm.new_project(true)
+	await frames(3)
+	check("El parque de ejemplo se abre como mapa propio y válido", cm.map.objs.size() > 40 and cm.own and CreatorMap.validate(cm.map).is_empty())
+	CreatorMode.close_silent(game)
+	await frames(2)
 
 func t_gestures() -> void:
 	var m := CreatorMap.new_map("Gestos", "Tester")

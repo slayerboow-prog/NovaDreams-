@@ -28,6 +28,8 @@ var movers := {}                        # id -> {node, kind, o, base_xf, shapes,
 var player: PlayerController
 var stage: Node3D
 var grid: MeshInstance3D
+var _twins := {}                     # firma de pieza -> id de una igual ya construida
+var _keys := {}
 var _knock_cd := 0.0
 var _mats := {}
 var with_stage := true                  # false: solo las piezas (miniaturas de la biblioteca)
@@ -43,6 +45,36 @@ func setup(m: Dictionary, in_editor: bool) -> void:
 
 # ================================================================== escenario
 
+## Distrito y horizonte ya construidos, por tamaño de plataforma: editor, portada y prueba usan el
+## mismo (se copian los nodos y se comparten las mallas). Se suelta al salir del Creator.
+static var _scenery_cache := {}
+
+static func _scenery(half: float) -> Node3D:
+	if not _scenery_cache.has(half):
+		drop_scenery()                    # solo se guarda un tamaño
+		var n := Node3D.new()
+		n.name = "Scenery"
+		var near := CreatorKit3D.new(n, "Near")
+		near.chunk_size = 1000000.0
+		near.vis_end = 2000.0
+		CreatorStage.build(near, half)
+		near.commit()
+		# horizonte: ciudad, faro, islotes y montañas (solo vista)
+		var far := CreatorKit3D.new(n, "Far")
+		far.chunk_size = 1000000.0
+		far.vis_end = 4000.0
+		ArenaBuilder.creator_backdrop(far, half + CreatorStage.CANAL + CreatorStage.DEPTH - 12.0)
+		far.commit()
+		for mi in n.get_node("Far").find_children("*", "MeshInstance3D", true, false):
+			(mi as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_scenery_cache[half] = n
+	return (_scenery_cache[half] as Node3D).duplicate()
+
+static func drop_scenery() -> void:
+	for n: Node3D in _scenery_cache.values():
+		n.free()
+	_scenery_cache.clear()
+
 func build_stage() -> void:
 	if stage:
 		stage.queue_free()
@@ -51,23 +83,15 @@ func build_stage() -> void:
 	add_child(stage)
 	var env: Dictionary = map.env
 	var half := float(env.size) * 0.5
-	var kit := WorldKit.new(stage, "Ground")
+	var kit := CreatorKit3D.new(stage, "Ground")
 	kit.chunk_size = 1000000.0
 	kit.vis_end = 2000.0
 	var g := String(env.ground)
-	# losa del suelo con canto y zócalo que baja al agua
+	# losa del suelo (colisión exacta) y zócalo que baja al agua
 	kit.box(Vector3(0, -0.5, 0), Vector3(half * 2.0, 1.0, half * 2.0), g, 0.0, true)
-	kit.box(Vector3(0, -3.0, 0), Vector3(half * 2.0 + 0.6, 4.0, half * 2.0 + 0.6), "arena_conc_d", 0.0, false)
-	for side: float in [-1.0, 1.0]:
-		kit.box(Vector3(0, 0.02, side * (half - 0.25)), Vector3(half * 2.0, 0.04, 0.5), "sport_yellow", 0.0, false)
-		kit.box(Vector3(side * (half - 0.25), 0.02, 0), Vector3(0.5, 0.04, half * 2.0 - 1.0), "sport_yellow", 0.0, false)
+	kit.box(Vector3(0, -2.6, 0), Vector3(half * 2.0 - 4.0, 3.4, half * 2.0 - 4.0), "arena_conc_d", 0.0, false)
 	kit.commit()
-	# horizonte: islotes y acantilados lejanos (solo vista)
-	var far := WorldKit.new(stage, "Far")
-	far.chunk_size = 1000000.0
-	far.vis_end = 4000.0
-	ArenaBuilder.creator_backdrop(far, half)
-	far.commit()
+	stage.add_child(_scenery(half))
 	if bool(env.get("sea", true)):
 		var sea := MeshInstance3D.new()
 		var pm := PlaneMesh.new()
@@ -87,16 +111,32 @@ func build_stage() -> void:
 		_build_grid(half)
 	apply_sky()
 
+## Mañana de costa: sol alto por la izquierda de la vista inicial (las caras que mira el creador
+## quedan iluminadas), sombras definidas, cielo azul saturado y aire limpio
+const DAY := {
+	"top": Color(0.05, 0.27, 0.74), "hor": Color(0.55, 0.77, 0.98), "ghor": Color(0.45, 0.62, 0.8),
+	"sun_e": 1.6, "sun_c": Color(1.0, 0.84, 0.62), "sun_r": Vector3(-38, -38, 0),
+	"amb": 0.5, "fog_c": Color(0.5, 0.72, 0.96), "fog_d": 0.0014, "exp": 0.95, "sat": 1.2,
+}
+
 func apply_sky() -> void:
 	var sky := String(map.env.get("sky", "dia"))
-	ZoneAtmosphere.override = ZoneAtmosphere.PRESETS.get({"dia": "arena", "tarde": "skyline", "noche": "neon"}.get(sky, "arena"), {})
+	ZoneAtmosphere.override = DAY if sky == "dia" else ZoneAtmosphere.PRESETS.get({"tarde": "skyline", "noche": "neon"}.get(sky, "arena"), {})
+	# en los menús y en el editor el ambiente no se actualiza solo (ZoneAtmosphere espera a que
+	# se esté jugando): se aplica aquí el cielo, el sol y la niebla del mapa
+	var g := get_parent()
+	while g != null and not (g.get("atmosphere") is ZoneAtmosphere):
+		g = g.get_parent()
+	if g != null:
+		var at: ZoneAtmosphere = g.get("atmosphere")
+		at._apply_mix(at._override_mix())
 
 const GRID_SHADER := """
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
 uniform float grid_step = 1.0;
-uniform vec4 col : source_color = vec4(1.0, 1.0, 1.0, 0.16);
-uniform vec4 major : source_color = vec4(1.0, 0.82, 0.12, 0.38);
+uniform vec4 col : source_color = vec4(0.45, 0.9, 1.0, 0.3);
+uniform vec4 major : source_color = vec4(0.3, 0.9, 1.0, 0.75);
 varying vec3 wp;
 varying vec2 lp;
 void vertex() {
@@ -111,7 +151,7 @@ float gline(vec2 p, float s) {
 void fragment() {
 	float a = gline(lp, grid_step) * col.a;
 	float b = gline(lp, grid_step * 5.0) * major.a;
-	float fade = clamp(1.0 - length(wp - CAMERA_POSITION_WORLD) / 110.0, 0.0, 1.0);
+	float fade = clamp(1.0 - length(wp - CAMERA_POSITION_WORLD) / 90.0, 0.0, 1.0);
 	ALBEDO = b > a ? major.rgb : col.rgb;
 	ALPHA = max(a, b) * fade;
 }
@@ -146,14 +186,28 @@ func add_obj(o: Dictionary) -> Node3D:
 	var d := CreatorCatalog.info(t)
 	if d.is_empty():
 		return null
+	# una pieza igual a otra que ya está puesta se copia (mallas y formas compartidas): los mapas
+	# grandes abren antes y ocupan menos memoria
+	var key := "" if d.has("dyn") else JSON.stringify([t, o.s, o.get("m", ""), o.get("c", {})])
+	var twin: Node3D = nodes.get(_twins.get(key, -1))
+	if key != "" and twin != null and _keys.get(_twins[key], "") == key:
+		var cp: Node3D = twin.duplicate()
+		cp.name = "O%d" % id
+		cp.transform = CreatorMap.obj_xf(o)
+		add_child(cp)
+		nodes[id] = cp
+		_keys[id] = key
+		return cp
+	_twins[key] = id
+	_keys[id] = key
 	var n := Node3D.new()
 	n.name = "O%d" % id
 	n.transform = CreatorMap.obj_xf(o)
 	add_child(n)
 	var s := CreatorMap.obj_size(o)
-	var mat := String(o.get("m", d.mat))
 	var cfg: Dictionary = o.get("c", {})
-	var kit := WorldKit.new(n, "K")
+	var mat := CreatorKit3D.tinted(String(o.get("m", d.mat)), int(cfg.get("col", 0)))
+	var kit := CreatorKit3D.new(n, "K")
 	kit.chunk_size = 1000000.0
 	kit.vis_end = 450.0
 	CreatorCatalog.build(kit, t, s, mat, cfg, n, editor)
@@ -204,7 +258,7 @@ func _add_mover(id: int, o: Dictionary, n: Node3D, d: Dictionary, s: Vector3, ma
 	elif kind == "roll":
 		body.position = Vector3(0, s.y * 0.5 + 0.02, 0)
 	n.add_child(body)
-	var kit := WorldKit.new(body, "K")
+	var kit := CreatorKit3D.new(body, "K")
 	kit.chunk_size = 1000000.0
 	kit.vis_end = 450.0
 	shapes = CreatorCatalog.build_moving(kit, String(o.t), s, mat, cfg)
@@ -383,4 +437,9 @@ func merge_static() -> Array:
 		for ch in n.get_children():
 			if ch is Label3D or ch is Light3D or ch.name == "TrampBed":
 				keep.append(ch)
+	# el mapa entero cabe en la distancia de dibujado: con el mismo alcance, el escenario y las piezas
+	# del mismo material se juntan en una sola llamada
+	for mi: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		if mi.visibility_range_end >= 450.0:
+			mi.visibility_range_end = 4000.0
 	return MeshMerge.merge_tree(self, keep)
