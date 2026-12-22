@@ -203,7 +203,7 @@ def cae(v, x, y, z, h, r, d, modo):
         for zz, sg in ((za, -1), (zb, 1)):
             if q == n and sg > 0: continue
             rr = ra * .955; c = [(x, y, zz + sg * .002)] + [(x + rr * math.cos(math.tau * i / m), y + rr * math.sin(math.tau * i / m), zz) for i in range(m)]
-            add('core', c, [(0, 0, sg)] * (m + 1), [(p[0] / 2, p[1] / 2) for p in c], [(0, i + 1, (i + 1) % m + 1) for i in range(m)], [(0, .4, .5, 0)] * (m + 1))
+            add('core', c, [(0, 0, sg)] * (m + 1), [(p[0] / 2, p[1] / 2) for p in c], [(0, i + 1, (i + 1) % m + 1) for i in range(m)], [(0, .15 if i == 0 else .75, .5, 0) for i in range(m + 1)])
         TR.append(dict(v=v, s=0, k='tambor' if q < n else 'capitel', c=q, p=[[x + ra * math.cos(math.tau * (i + .5) / 14), y + ra * math.sin(math.tau * (i + .5) / 14), zz] for i in range(14) for zz in (za, zb)]))
     G.GR = ''; COLS.append(dict(v=v, pie=[x, z, -y], dir=[d[0], 0, -d[1]], h=h, r=r, modo=modo))
 # la gran columna del sur cruza el foso al caer; la otra se parte en la plaza
