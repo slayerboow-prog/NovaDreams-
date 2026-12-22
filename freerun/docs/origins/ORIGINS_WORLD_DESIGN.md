@@ -250,6 +250,8 @@ Una misión es una lista de **fases**, y cada fase tiene objetivos que el juego 
 | 7 | El último trazo | Portal | Todas | Recorrido que se construye bajo los pies | Final y modo legendario |
 
 ### D.3 Misión 2 en detalle: EL TEMPLO DE LOS SIETE SELLOS
+> **Sustituido por [RUINAS_OLVIDADAS.md](RUINAS_OLVIDADAS.md)**, el diseño detallado y ampliado de la región. Lo de abajo queda como idea original.
+
 Es la primera que se construiría. Duración prevista: 10–12 min. Dificultad 2 → 4.
 
 **Por qué se activa.** Bruno no puede reparar el puente: la piedra que lo sostenía se movía con el agua, y el agua se
