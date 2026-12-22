@@ -286,7 +286,9 @@ func _columna() -> void:
 			st.t = k
 			d.ceder(200, 1.6)
 		dz.position.y = move_toward(dz.position.y, -0.11 if st.t >= 0 else 0.0, 0.006)
-		if arg.has("bajo"):
+		if arg.has("bajo"):              # se queda donde cae y, ya caída, sale andando de lado
+			if k == 500: print("  bajo la columna: ", p.snappedf(0.01), " sólida ", col.echada)
+			i.move = hacia(Vector3(26, 0, p.z)) if k > 500 and p.x < 25.0 else Vector2.ZERO
 			return
 		if st.t < 0:
 			i.move = hacia(losa)
