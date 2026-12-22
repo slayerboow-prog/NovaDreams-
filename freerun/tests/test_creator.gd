@@ -335,6 +335,7 @@ func _course() -> Dictionary:
 	add.call("checkpoint", Vector3(0, 0, -10))
 	add.call("mover", Vector3(12, 0, -10), Vector3(2.4, 0.4, 2.4), {"dist": 4.0, "period": 4.0, "axis": "x", "phase": 0.0})
 	add.call("spinner", Vector3(-12, 0, -10), Vector3(8, 1.0, 8), {"speed": 0.35, "phase": 0.0})
+	add.call("trampoline", Vector3(20, 0, 10), Vector3(3, 0.6, 3))
 	add.call("finish", Vector3(0, 0, -24))
 	return m
 
@@ -416,6 +417,20 @@ func t_play() -> void:
 		if knocked:
 			break
 	check("La barra giratoria derriba al atleta", knocked, "stun %.2f" % falls_before)
+	# cama elástica: el atleta cae encima y rebota
+	var tr: Array = cm.world.trampolines()
+	check("La cama elástica se registra al jugar", tr.size() == 1 and player.trampolines.any(func(td): return td.node == tr[0].node))
+	var tc := cm.world.global_transform * Vector3(20, 0, 10)
+	game.place_player_at(tc + Vector3(0, 3.0, 0), Vector3.FORWARD)
+	var max_vy := -99.0
+	var touched := false
+	for i in 120:
+		await get_tree().physics_frame
+		if player.global_position.y < tc.y + 1.0:
+			touched = true
+		if touched:
+			max_vy = maxf(max_vy, player.velocity.y)
+	check("La cama elástica hace rebotar", touched and max_vy > 4.0, "vy máx %.2f" % max_vy)
 	# volver al editor: misma vista y mismo historial
 	cm.back_to_editor()
 	await frames(3)
@@ -423,6 +438,7 @@ func t_play() -> void:
 	check("En el editor el atleta vuelve a ocultarse", not player.visible)
 	CreatorMode.close_silent(game)
 	await frames(2)
+	check("Al salir se quitan las camas elásticas del mapa", not player.trampolines.any(func(td): return td.node == tr[0].node))
 
 # ------------------------------------------------------------------ rendimiento
 

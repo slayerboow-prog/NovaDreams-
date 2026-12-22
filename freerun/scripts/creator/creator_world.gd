@@ -316,6 +316,29 @@ func _check_hazards() -> void:
 
 # ================================================================== funcionales
 
+## Camas elásticas del mapa en coordenadas del mundo, con el formato de PlayerController.trampolines
+func trampolines() -> Array:
+	var out: Array = []
+	for o in funcs("tramp"):
+		var n: Node3D = nodes.get(int(o.i))
+		if n == null:
+			continue
+		var s := CreatorMap.obj_size(o)
+		var fw := 0.35
+		var xf := n.global_transform
+		var r := Rect2()
+		var first := true
+		for c in [Vector3(-1, 0, -1), Vector3(1, 0, -1), Vector3(-1, 0, 1), Vector3(1, 0, 1)]:
+			var w: Vector3 = xf * (c * Vector3(s.x * 0.5 - fw, 0, s.z * 0.5 - fw))
+			if first:
+				r = Rect2(w.x, w.z, 0, 0)
+				first = false
+			else:
+				r = r.expand(Vector2(w.x, w.z))
+		var bed: Node3D = n.find_child("TrampBed", true, false)
+		out.append({"rect": r, "y": (xf * Vector3(0, s.y, 0)).y, "node": bed, "rest_y": bed.position.y if bed else 0.0})
+	return out
+
 func funcs(kind: String) -> Array:
 	var out: Array = []
 	for o in map.objs:
@@ -358,6 +381,6 @@ func merge_static() -> Array:
 	for id in nodes:
 		var n: Node3D = nodes[id]
 		for ch in n.get_children():
-			if ch is Label3D or ch is Light3D:
+			if ch is Label3D or ch is Light3D or ch.name == "TrampBed":
 				keep.append(ch)
 	return MeshMerge.merge_tree(self, keep)

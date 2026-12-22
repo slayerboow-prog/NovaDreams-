@@ -46,6 +46,9 @@ static var ITEMS := {
 	"door": {"cat": "arch", "name": "Puerta", "size": Vector3(1.6, 2.6, 0.4), "min": Vector3(1.0, 2.0, 0.2), "max": Vector3(5, 5, 2), "axes": "xyz", "mat": "brutal", "mats": CONC},
 	"window": {"cat": "arch", "name": "Ventana", "size": Vector3(3, 2.6, 0.35), "min": Vector3(1.6, 1.8, 0.2), "max": Vector3(8, 6, 2), "axes": "xyz", "mat": "brick", "mats": CONC},
 	"arch_gate": {"cat": "arch", "name": "Arco", "size": Vector3(4, 4, 0.7), "min": Vector3(2, 2.5, 0.4), "max": Vector3(16, 12, 3), "axes": "xyz", "mat": "stucco_w", "mats": CONC},
+	"ledge_wall": {"cat": "arch", "name": "Muro con cornisa", "size": Vector3(4, 3.2, 0.5), "min": Vector3(1.5, 1.8, 0.3), "max": Vector3(20, 10, 2), "axes": "xyz", "mat": "brick", "mats": CONC},
+	"corner_wall": {"cat": "arch", "name": "Esquina en L", "size": Vector3(3, 3, 3), "min": Vector3(1.2, 1.5, 1.2), "max": Vector3(12, 10, 12), "axes": "xyz", "mat": "brutal_w", "mats": CONC},
+	"roof_slope": {"cat": "arch", "name": "Tejado inclinado", "size": Vector3(4, 2.2, 4), "min": Vector3(1.5, 0.6, 1.5), "max": Vector3(20, 8, 20), "axes": "xyz", "mat": "stucco_o", "mats": CONC},
 	"tunnel": {"cat": "arch", "name": "Túnel", "size": Vector3(3, 2.6, 6), "min": Vector3(1.6, 1.4, 1), "max": Vector3(10, 6, 30), "axes": "xyz", "mat": "concrete_d", "mats": CONC},
 	# ---------------------------------------------------------------- plataformas
 	"platform": {"cat": "plat", "name": "Plataforma", "size": Vector3(3, 0.5, 3), "min": Vector3(0.5, 0.1, 0.5), "max": Vector3(40, 6, 40), "axes": "xyz", "mat": "arena_deck", "mats": DECK},
@@ -55,6 +58,8 @@ static var ITEMS := {
 	"walkway": {"cat": "plat", "name": "Pasarela", "size": Vector3(1.2, 0.2, 6), "min": Vector3(0.4, 0.1, 1), "max": Vector3(4, 1, 30), "axes": "xyz", "mat": "grating", "mats": DECK},
 	"bridge": {"cat": "plat", "name": "Puente", "size": Vector3(2.4, 1.3, 8), "min": Vector3(1.2, 0.8, 2), "max": Vector3(8, 3, 40), "axes": "xyz", "mat": "arena_wood", "mats": WOOD + ["grating", "concrete"]},
 	"scaffold": {"cat": "plat", "name": "Estructura metálica", "size": Vector3(2.5, 3, 2.5), "min": Vector3(1, 1, 1), "max": Vector3(10, 15, 10), "axes": "xyz", "mat": "metal_y", "mats": METAL},
+	"rooftop": {"cat": "plat", "name": "Azotea", "size": Vector3(8, 4, 8), "min": Vector3(3, 1.5, 3), "max": Vector3(30, 20, 30), "axes": "xyz", "mat": "facade_w", "mats": ["facade_w", "facade_o", "facade_t", "facade_b", "facade_mint", "facade_coral", "facade_sky", "brick", "brutal"]},
+	"quarter_pipe": {"cat": "plat", "name": "Cuarto de tubo", "size": Vector3(3, 2, 2.5), "min": Vector3(1, 0.8, 1), "max": Vector3(12, 5, 6), "axes": "xyz", "mat": "arena_deck", "mats": DECK + CONC},
 	"hanging": {"cat": "plat", "name": "Plataforma suspendida", "size": Vector3(2.5, 0.3, 2.5), "min": Vector3(1, 0.15, 1), "max": Vector3(8, 1, 8), "axes": "xyz", "mat": "arena_wood", "mats": WOOD + ["grating", "steel"], "cfg": {"rope": 4.0}},
 	# ---------------------------------------------------------------- parkour
 	"bar": {"cat": "park", "name": "Barra", "size": Vector3(2.4, 2.1, 0.1), "min": Vector3(1, 1.5, 0.1), "max": Vector3(6, 3.5, 0.1), "axes": "xy", "mat": "steel", "mats": METAL},
@@ -68,6 +73,10 @@ static var ITEMS := {
 	"trick_floor": {"cat": "park", "name": "Superficie de tricking", "size": Vector3(8, 0.1, 8), "min": Vector3(2, 0.05, 2), "max": Vector3(30, 0.5, 30), "axes": "xyz", "mat": "grass", "mats": ["grass", "mat_grey", "mat_blue", "gym_floor", "sand"]},
 	"landing": {"cat": "park", "name": "Zona de aterrizaje", "size": Vector3(3, 0.45, 3), "min": Vector3(1, 0.15, 1), "max": Vector3(10, 1.5, 10), "axes": "xyz", "mat": "mat_red", "mats": PADS},
 	"post": {"cat": "park", "name": "Poste de precisión", "size": Vector3(0.35, 1.2, 0.35), "min": Vector3(0.2, 0.3, 0.2), "max": Vector3(1.5, 6, 1.5), "axes": "xyz", "mat": "arena_conc", "mats": CONC + METAL},
+	"monkey_bars": {"cat": "park", "name": "Pasamanos", "size": Vector3(1.0, 2.4, 5), "min": Vector3(0.6, 1.8, 2), "max": Vector3(2, 3.5, 16), "axes": "xyz", "mat": "steel", "mats": METAL},
+	"beam": {"cat": "park", "name": "Viga de equilibrio", "size": Vector3(0.2, 1.2, 6), "min": Vector3(0.1, 0.2, 1.5), "max": Vector3(0.6, 6, 30), "axes": "xyz", "mat": "arena_wood", "mats": WOOD + METAL},
+	"step_posts": {"cat": "park", "name": "Pilotes escalonados", "size": Vector3(0.5, 2.0, 6), "min": Vector3(0.3, 0.6, 2), "max": Vector3(1.5, 8, 24), "axes": "xyz", "mat": "arena_conc", "mats": CONC + METAL},
+	"trampoline": {"cat": "park", "name": "Cama elástica", "size": Vector3(3, 0.6, 3), "min": Vector3(1.6, 0.3, 1.6), "max": Vector3(8, 1.2, 12), "axes": "xyz", "mat": "mat_red", "mats": PADS, "fn": "tramp"},
 	# ---------------------------------------------------------------- mecanismos
 	"mover": {"cat": "dyn", "name": "Plataforma móvil", "size": Vector3(2.4, 0.4, 2.4), "min": Vector3(1, 0.2, 1), "max": Vector3(8, 1, 8), "axes": "xyz", "mat": "sport_blue", "mats": DECK, "dyn": "slide", "cfg": {"dist": 4.0, "period": 4.0, "axis": "x", "phase": 0.0}},
 	"lift": {"cat": "dyn", "name": "Ascensor", "size": Vector3(2.4, 0.4, 2.4), "min": Vector3(1, 0.2, 1), "max": Vector3(8, 1, 8), "axes": "xyz", "mat": "sport_yellow", "mats": DECK, "dyn": "lift", "cfg": {"dist": 3.0, "period": 5.0, "phase": 0.0}},
@@ -89,6 +98,13 @@ static var ITEMS := {
 	"crates": {"cat": "env", "name": "Palés y cajas", "size": Vector3(1.2, 1.2, 1.2), "min": Vector3(0.6, 0.4, 0.6), "max": Vector3(4, 4, 4), "axes": "xyz", "mat": "wood", "mats": WOOD},
 	"pipes": {"cat": "env", "name": "Tuberías industriales", "size": Vector3(6, 1.2, 1.4), "min": Vector3(2, 0.5, 0.8), "max": Vector3(20, 4, 3), "axes": "xyz", "mat": "metal_r", "mats": METAL},
 	"billboard": {"cat": "env", "name": "Cartel luminoso", "size": Vector3(4, 4.5, 0.3), "min": Vector3(2, 2.5, 0.2), "max": Vector3(12, 12, 0.6), "axes": "xy", "mat": "neon_pink", "mats": ["neon_pink", "neon_cyan", "neon_amber", "neon_violet"]},
+	"palm": {"cat": "env", "name": "Palmera", "size": Vector3(3, 7, 3), "min": Vector3(1.5, 3, 1.5), "max": Vector3(8, 16, 8), "axes": "xyz", "mat": "jungle_leaf", "mats": ["jungle_leaf", "jungle_leaf_l", "foliage"]},
+	"ac_unit": {"cat": "env", "name": "Aire acondicionado", "size": Vector3(1.4, 1.0, 0.9), "min": Vector3(0.8, 0.6, 0.6), "max": Vector3(4, 2.5, 3), "axes": "xyz", "mat": "stucco_w", "mats": ["stucco_w", "metal", "graphite", "steel"]},
+	"water_tank": {"cat": "env", "name": "Depósito de agua", "size": Vector3(2.4, 3.6, 2.4), "min": Vector3(1.2, 2, 1.2), "max": Vector3(6, 8, 6), "axes": "xy", "mat": "arena_wood_d", "mats": WOOD + METAL},
+	"dumpster": {"cat": "env", "name": "Contenedor de basura", "size": Vector3(1.9, 1.3, 1.1), "min": Vector3(1.2, 1.0, 0.8), "max": Vector3(3, 1.6, 1.6), "axes": "xyz", "mat": "cont_g", "mats": ["cont_g", "cont_b", "cont_r", "graphite"]},
+	"cones": {"cat": "env", "name": "Conos", "size": Vector3(2.4, 0.7, 0.4), "min": Vector3(0.4, 0.4, 0.3), "max": Vector3(12, 1.0, 0.6), "axes": "xy", "mat": "sport_orange", "mats": ["sport_orange", "sport_yellow", "sport_blue"]},
+	"flag": {"cat": "env", "name": "Bandera", "size": Vector3(1.6, 5, 0.1), "min": Vector3(0.8, 2.5, 0.1), "max": Vector3(4, 12, 0.1), "axes": "xy", "mat": "sport_blue", "mats": ["sport_blue", "sport_yellow", "sport_orange", "neon_pink", "neon_cyan"]},
+	"bollards": {"cat": "env", "name": "Bolardos", "size": Vector3(4, 0.9, 0.3), "min": Vector3(0.3, 0.5, 0.2), "max": Vector3(20, 1.4, 0.6), "axes": "xy", "mat": "graphite", "mats": METAL + CONC},
 	# ---------------------------------------------------------------- funcionales
 	"start": {"cat": "fn", "name": "Inicio", "size": Vector3(3, 0.25, 3), "min": Vector3(2, 0.1, 2), "max": Vector3(8, 1, 8), "axes": "xz", "mat": "sport_blue", "mats": DECK, "fn": "start"},
 	"finish": {"cat": "fn", "name": "Meta", "size": Vector3(4, 3.6, 1.2), "min": Vector3(2, 2.6, 1), "max": Vector3(12, 6, 3), "axes": "xy", "mat": "sport_yellow", "mats": METAL, "fn": "finish"},
@@ -260,6 +276,43 @@ static func build(kit: WorldKit, t: String, s: Vector3, m: String, cfg: Dictiona
 				var mid := (p0 + p1) * 0.5
 				var ln := p0.distance_to(p1) + 0.04
 				kit.box_basis(mid, Vector3(ln, pw * 0.8, s.z), Basis(Vector3.FORWARD, -atan2(p1.y - p0.y, p1.x - p0.x)), m, true)
+		"ledge_wall":
+			# muro con cornisa saliente arriba (colgarse y desplazarse) y repisa a media altura
+			kit.bevel_box(Vector3(0, s.y * 0.5, 0), s, m, 0.0, true, 0.03)
+			kit.bevel_box(Vector3(0, s.y - 0.09, 0), Vector3(s.x + 0.1, 0.18, s.z + 0.36), "arena_conc_d", 0.0, true, 0.03)
+			if s.y > 2.6:
+				kit.bevel_box(Vector3(0, s.y * 0.48, -hz - 0.1), Vector3(s.x, 0.12, 0.2), "arena_conc_d", 0.0, true, 0.02)
+			# hiladas de ladrillo marcadas
+			var yb := 0.3
+			while yb < s.y - 0.3:
+				for side: float in [-1.0, 1.0]:
+					kit.box(Vector3(0, yb, side * (hz + 0.004)), Vector3(s.x - 0.02, 0.018, 0.01), "arena_conc_d", 0.0, false)
+				yb += 0.45
+		"corner_wall":
+			# dos muros en L (esquina para tic-tac y saltos de pared a pared)
+			var t2 := clampf(minf(s.x, s.z) * 0.12, 0.25, 0.5)
+			kit.bevel_box(Vector3(0, s.y * 0.5, -hz + t2 * 0.5), Vector3(s.x, s.y, t2), m, 0.0, true, 0.03)
+			kit.bevel_box(Vector3(-hx + t2 * 0.5, s.y * 0.5, t2 * 0.5), Vector3(t2, s.y, s.z - t2), m, 0.0, true, 0.03)
+			kit.box(Vector3(0, s.y + 0.03, -hz + t2 * 0.5), Vector3(s.x + 0.04, 0.06, t2 + 0.06), "metal", 0.0, false)
+			kit.box(Vector3(-hx + t2 * 0.5, s.y + 0.03, t2 * 0.5), Vector3(t2 + 0.06, 0.06, s.z - t2), "metal", 0.0, false)
+			# marcas de pie para el tic-tac
+			for i in 3:
+				kit.box(Vector3(-hx + 0.6 + i * 0.7, 0.9 + i * 0.35, -hz + t2 + 0.006), Vector3(0.3, 0.06, 0.012), "sport_yellow", 0.0, false)
+		"roof_slope":
+			# tejado a dos aguas sobre su base: se puede correr por los faldones y saltar desde la cumbrera
+			var base := s.y * 0.35
+			kit.bevel_box(Vector3(0, base * 0.5, 0), Vector3(s.x, base, s.z), m, 0.0, true, 0.03)
+			var rise := s.y - base
+			for side: float in [-1.0, 1.0]:
+				var ang := atan2(rise, hz)
+				var ln := Vector2(hz, rise).length() + 0.15
+				kit.box_basis(Vector3(0, base + rise * 0.5, side * hz * 0.5), Vector3(s.x + 0.3, 0.16, ln), Basis(Vector3.RIGHT, side * ang), "terracotta", true)
+			# relleno del hastial (dos tramos por lado)
+			for i in 5:
+				var y0 := rise * i / 5.0
+				var y1 := rise * (i + 1) / 5.0
+				kit.box(Vector3(0, base + (y0 + y1) * 0.5, 0), Vector3(s.x - 0.02, y1 - y0, maxf(s.z * (1.0 - (i + 1) / 5.0) - 0.02, 0.05)), m, 0.0, false)
+			kit.box(Vector3(0, s.y + 0.04, 0), Vector3(s.x + 0.34, 0.12, 0.22), "graphite", 0.0, false)
 		"tunnel":
 			var th := 0.3
 			kit.bevel_box(Vector3(-hx + th * 0.5, s.y * 0.5, 0), Vector3(th, s.y, s.z), m, 0.0, true, 0.03)
@@ -325,6 +378,44 @@ static func build(kit: WorldKit, t: String, s: Vector3, m: String, cfg: Dictiona
 			# diagonales
 			for cz: float in [-1.0, 1.0]:
 				kit.pipe(Vector3(-hx + 0.05, 0.1, cz * (hz - 0.05)), Vector3(hx - 0.05, s.y / levels - 0.1, cz * (hz - 0.05)), 0.025, m, false)
+		"rooftop":
+			# bloque de edificio con azotea transitable: pretil bajo, salida de escalera, máquinas
+			kit.bevel_box(Vector3(0, s.y * 0.5, 0), s, m, 0.0, true, 0.05)
+			kit.box(Vector3(0, s.y + 0.01, 0), Vector3(s.x - 0.3, 0.02, s.z - 0.3), "concrete_d", 0.0, false)
+			var ph := 0.55
+			kit.box(Vector3(0, s.y + ph * 0.5, -hz + 0.1), Vector3(s.x, ph, 0.2), "arena_conc_d", 0.0, true)
+			kit.box(Vector3(0, s.y + ph * 0.5, hz - 0.1), Vector3(s.x, ph, 0.2), "arena_conc_d", 0.0, true)
+			kit.box(Vector3(-hx + 0.1, s.y + ph * 0.5, 0), Vector3(0.2, ph, s.z - 0.4), "arena_conc_d", 0.0, true)
+			kit.box(Vector3(hx - 0.1, s.y + ph * 0.5, 0), Vector3(0.2, ph, s.z - 0.4), "arena_conc_d", 0.0, true)
+			if s.x >= 4.0 and s.z >= 4.0:
+				kit.bevel_box(Vector3(-hx * 0.5, s.y + 1.2, hz * 0.45), Vector3(1.8, 2.4, 1.6), "arena_conc", 0.0, true, 0.03)
+				kit.box(Vector3(-hx * 0.5, s.y + 1.0, hz * 0.45 - 0.81), Vector3(0.9, 2.0, 0.04), "graphite", 0.0, false)
+				kit.bevel_box(Vector3(hx * 0.45, s.y + 0.45, -hz * 0.4), Vector3(1.4, 0.9, 1.0), "stucco_w", 0.0, true, 0.03)
+				kit.cyl(Vector3(hx * 0.45, s.y + 0.91, -hz * 0.4), 0.36, 0.03, "graphite", false, Basis(), 14)
+			# franjas de ventanas en las fachadas
+			var fy := 1.4
+			while fy < s.y - 0.6:
+				for side: float in [-1.0, 1.0]:
+					kit.box(Vector3(0, fy, side * (hz + 0.01)), Vector3(s.x - 0.8, 0.9, 0.02), "glass_w", 0.0, false)
+					kit.box(Vector3(side * (hx + 0.01), fy, 0), Vector3(0.02, 0.9, s.z - 0.8), "glass_w", 0.0, false)
+				fy += 2.6
+		"quarter_pipe":
+			# curva cóncava que sube hasta vertical (correr y saltar hacia arriba), con plataforma
+			var segs2 := 8
+			var r4 := minf(s.y, s.z)
+			for i in segs2:
+				var a0 := PI * 0.5 * i / segs2
+				var a1 := PI * 0.5 * (i + 1) / segs2
+				var p0 := Vector2(hz - r4 * sin(a0), r4 * (1.0 - cos(a0)))
+				var p1 := Vector2(hz - r4 * sin(a1), r4 * (1.0 - cos(a1)))
+				var mid := (p0 + p1) * 0.5
+				var ln := p0.distance_to(p1) + 0.03
+				var ang := atan2(p1.y - p0.y, p0.x - p1.x)
+				kit.box_basis(Vector3(0, mid.y, mid.x), Vector3(s.x, 0.12, ln), Basis(Vector3.RIGHT, ang), m, true)
+			# relleno de la estructura y cubierta superior
+			var back := hz - r4
+			kit.box(Vector3(0, s.y * 0.5, (back - hz) * 0.5 if back > -hz else -hz), Vector3(s.x, s.y, maxf(back + hz, 0.2)), "arena_conc_d", 0.0, true)
+			kit.box(Vector3(0, s.y + 0.02, back - 0.05), Vector3(s.x + 0.06, 0.05, 0.1), "metal", 0.0, false)
 		"hanging":
 			var rope := float(cfg.get("rope", 4.0))
 			kit.bevel_box(Vector3(0, s.y * 0.5, 0), s, m, 0.0, true, 0.03)
@@ -389,6 +480,53 @@ static func build(kit: WorldKit, t: String, s: Vector3, m: String, cfg: Dictiona
 			else:
 				kit.bevel_box(Vector3(0, s.y * 0.5, 0), s, m, 0.0, true, 0.025)
 			kit.box(Vector3(0, s.y + 0.01, 0), Vector3(s.x * 0.8, 0.02, s.z * 0.8), "sport_yellow", 0.0, false)
+		"monkey_bars":
+			# escalera horizontal: dos largueros y peldaños cada 0,4 m (agarre de barra), patas
+			var top2 := s.y
+			for cx: float in [-1.0, 1.0]:
+				kit.pipe(Vector3(cx * hx, top2, -hz), Vector3(cx * hx, top2, hz), 0.035, m, false)
+				for cz: float in [-1.0, 1.0]:
+					kit.cyl(Vector3(cx * hx, top2 * 0.5, cz * hz), 0.05, top2, "graphite", true, Basis(), 10)
+					kit.box(Vector3(cx * hx, 0.03, cz * hz), Vector3(0.26, 0.06, 0.26), "steel", 0.0, false)
+			var zr := -hz + 0.3
+			while zr < hz - 0.2:
+				kit.pipe(Vector3(-hx, top2, zr), Vector3(hx, top2, zr), 0.022, m, true)
+				zr += 0.4
+		"beam":
+			# viga estrecha elevada sobre caballetes
+			kit.bevel_box(Vector3(0, s.y - 0.06, 0), Vector3(s.x, 0.12, s.z), m, 0.0, true, minf(0.02, s.x * 0.1))
+			var n7 := maxi(int(ceil(s.z / 3.0)), 1)
+			for i in n7 + 1:
+				var z := -hz + 0.2 + (s.z - 0.4) * i / n7
+				if s.y > 0.25:
+					kit.box(Vector3(0, (s.y - 0.12) * 0.5, z), Vector3(0.1, s.y - 0.12, 0.1), "graphite", 0.0, true)
+					kit.box(Vector3(0, 0.03, z), Vector3(0.7, 0.06, 0.25), "graphite", 0.0, false)
+		"step_posts":
+			# fila de pilotes que suben de altura (saltos de precisión en escalera)
+			var cnt := maxi(int(round(s.z / 1.5)), 2)
+			for i in cnt:
+				var z := hz - (i + 0.5) * s.z / cnt
+				var h := s.y * (0.35 + 0.65 * float(i) / float(cnt - 1))
+				kit.bevel_box(Vector3(0, h * 0.5, z), Vector3(s.x, h, s.x), m, 0.0, true, 0.025)
+				kit.box(Vector3(0, h + 0.01, z), Vector3(s.x * 0.8, 0.02, s.x * 0.8), "sport_yellow", 0.0, false)
+		"trampoline":
+			# marco acolchado y lona negra a ras (rebote al jugar)
+			var fw := 0.35
+			kit.box(Vector3(0, (s.y - 0.06) * 0.5, 0), Vector3(s.x, s.y - 0.06, s.z), "graphite", 0.0, true)
+			for e in [[0, hz - fw * 0.5, s.x, fw], [0, -hz + fw * 0.5, s.x, fw], [hx - fw * 0.5, 0, fw, s.z - fw * 2.0], [-hx + fw * 0.5, 0, fw, s.z - fw * 2.0]]:
+				kit.box(Vector3(e[0], s.y - 0.03, e[1]), Vector3(e[2], 0.06, e[3]), m, 0.0, false)
+			kit.box(Vector3(0, s.y - 0.055, 0), Vector3(s.x - fw * 2.0 + 0.02, 0.01, s.z - fw * 2.0 + 0.02), "steel", 0.0, false)
+			var bed := MeshInstance3D.new()
+			bed.name = "TrampBed"
+			var bm := BoxMesh.new()
+			bm.size = Vector3(s.x - fw * 2.0 - 0.16, 0.04, s.z - fw * 2.0 - 0.16)
+			bed.mesh = bm
+			var bmat := StandardMaterial3D.new()
+			bmat.albedo_color = Color(0.05, 0.05, 0.07)
+			bmat.roughness = 0.45
+			bed.material_override = bmat
+			bed.position = Vector3(0, s.y - 0.03, 0)
+			node.add_child(bed)
 		# ------------------------------------------------------------ mecanismos (base fija)
 		"mover":
 			for side: float in [-1.0, 1.0]:
@@ -493,6 +631,78 @@ static func build(kit: WorldKit, t: String, s: Vector3, m: String, cfg: Dictiona
 				kit.box(Vector3(side * hx * 0.6, (s.y - board_h) * 0.5, 0), Vector3(0.16, s.y - board_h, 0.16), "graphite", 0.0, true)
 			kit.box(Vector3(0, s.y - board_h * 0.5, 0), Vector3(s.x, board_h, s.z), "graphite", 0.0, true)
 			kit.box(Vector3(0, s.y - board_h * 0.5, -s.z * 0.5 - 0.01), Vector3(s.x - 0.2, board_h - 0.2, 0.02), m, 0.0, false)
+		"palm":
+			# tronco curvo que se estrecha y corona de hojas largas caídas
+			var lean := s.x * 0.12
+			var tp: Array = []
+			var tr: Array = []
+			for i in 7:
+				var f := i / 6.0
+				tp.append(Vector3(lean * f * f, s.y * 0.86 * f, 0))
+				tr.append(lerpf(maxf(s.x * 0.06, 0.12), maxf(s.x * 0.035, 0.07), f))
+			kit.tube(tp, tr, "bark", 8)
+			kit.collider(Vector3(0, s.y * 0.4, 0), Vector3(0.3, s.y * 0.8, 0.3))
+			var crown: Vector3 = tp[6]
+			for i in 12:
+				var a := TAU * i / 12.0 + 0.3
+				var dir := Vector3(cos(a), 0, sin(a))
+				var ln2 := s.x * (0.62 if i % 2 == 0 else 0.5)
+				var up := 0.06 if i % 2 == 0 else 0.12
+				var lp: Array = [crown, crown + dir * ln2 * 0.35 + Vector3.UP * s.y * up, crown + dir * ln2 * 0.75 + Vector3.UP * s.y * up * 0.3, crown + dir * ln2 + Vector3.DOWN * s.y * 0.12]
+				kit.tube(lp, [0.12, 0.32, 0.24, 0.03], m, 5)
+			kit.blob(crown, Vector3(0.35, 0.3, 0.35), "bark", 2.0, 0.2, 5, 8)
+		"ac_unit":
+			kit.bevel_box(Vector3(0, s.y * 0.5 + 0.06, 0), Vector3(s.x, s.y - 0.12, s.z), m, 0.0, true, 0.03)
+			for side: float in [-1.0, 1.0]:
+				var fr := minf(s.y, s.x) * 0.32
+				kit.box(Vector3(-s.x * 0.18, s.y * 0.5 + 0.06, side * (hz + 0.005)), Vector3(fr * 2.0, fr * 2.0, 0.02), "graphite", 0.0, false)
+				kit.cyl(Vector3(-s.x * 0.18, s.y * 0.5 + 0.06, side * (hz + 0.03)), 0.06, 0.03, "steel", false, Basis(Vector3.RIGHT, PI * 0.5), 10)
+				var gx := s.x * 0.18
+				while gx < hx - 0.08:
+					kit.box(Vector3(gx, s.y * 0.5 + 0.06, side * (hz + 0.01)), Vector3(0.025, s.y - 0.3, 0.02), "graphite", 0.0, false)
+					gx += 0.07
+			for cx: float in [-1.0, 1.0]:
+				kit.box(Vector3(cx * (hx - 0.12), 0.03, 0), Vector3(0.1, 0.06, s.z + 0.1), "graphite", 0.0, false)
+		"water_tank":
+			# depósito sobre torre de patas (tipo azotea de ciudad)
+			var leg := s.y * 0.38
+			var r5 := minf(s.x, s.z) * 0.5
+			for cx: float in [-1.0, 1.0]:
+				for cz: float in [-1.0, 1.0]:
+					kit.box(Vector3(cx * r5 * 0.65, leg * 0.5, cz * r5 * 0.65), Vector3(0.14, leg, 0.14), "graphite", 0.0, true)
+			kit.box(Vector3(0, leg + 0.05, 0), Vector3(r5 * 1.8, 0.1, r5 * 1.8), "graphite", 0.0, true)
+			kit.cyl(Vector3(0, leg + 0.1 + (s.y - leg - 0.6) * 0.5, 0), r5, s.y - leg - 0.6, m, true, Basis(), 16)
+			for i in 3:
+				kit.cyl(Vector3(0, leg + 0.4 + i * (s.y - leg - 1.2) * 0.5, 0), r5 + 0.02, 0.05, "steel", false, Basis(), 16)
+			kit.blob(Vector3(0, s.y - 0.45, 0), Vector3(r5 * 1.05, 0.5, r5 * 1.05), "graphite", 0.0, 0.0, 5, 16)
+		"dumpster":
+			kit.bevel_box(Vector3(0, s.y * 0.45 + 0.12, 0), Vector3(s.x, s.y * 0.9 - 0.12, s.z), m, 0.0, true, 0.03)
+			kit.box_basis(Vector3(0, s.y - 0.02, 0.04), Vector3(s.x + 0.04, 0.05, s.z + 0.08), Basis(Vector3.RIGHT, -0.08), "graphite", true)
+			for cx: float in [-1.0, 1.0]:
+				for cz: float in [-1.0, 1.0]:
+					kit.cyl(Vector3(cx * (hx - 0.15), 0.06, cz * (hz - 0.12)), 0.06, 0.05, "graphite", false, Basis(Vector3.FORWARD, PI * 0.5), 8)
+		"cones":
+			var nc := maxi(int(round(s.x / 0.8)), 1)
+			for i in nc:
+				var x := -hx + (i + 0.5) * s.x / nc
+				kit.box(Vector3(x, 0.02, 0), Vector3(0.34, 0.04, 0.34), "graphite", 0.0, false)
+				kit.tube([Vector3(x, 0.04, 0), Vector3(x, s.y, 0)], [0.14, 0.025], m, 10)
+				kit.cyl(Vector3(x, s.y * 0.55, 0), 0.085, 0.1, "stucco_w", false, Basis(), 10)
+			kit.collider(Vector3(0, s.y * 0.5, 0), Vector3(s.x, s.y, maxf(s.z, 0.3)))
+		"flag":
+			kit.cyl(Vector3(0, s.y * 0.5, 0), 0.05, s.y, "steel", true, Basis(), 8)
+			kit.box(Vector3(0, 0.08, 0), Vector3(0.4, 0.16, 0.4), "arena_conc_d", 0.0, false)
+			var fh := minf(s.y * 0.3, s.x * 0.65)
+			# tela ondulada (tres paños)
+			for i in 3:
+				var w2 := s.x / 3.0
+				kit.box_basis(Vector3(0.05 + w2 * (i + 0.5), s.y - 0.2 - fh * 0.5, sin(i * 1.7) * 0.06), Vector3(w2 + 0.02, fh, 0.02), Basis(Vector3.UP, 0.25 * (1 if i % 2 else -1)), m, false)
+		"bollards":
+			var nb := maxi(int(round(s.x / 1.3)) + 1, 1)
+			for i in nb:
+				var x := -hx + (s.x * i / maxf(nb - 1, 1) if nb > 1 else hx)
+				kit.cyl(Vector3(x, s.y * 0.5, 0), s.z * 0.5, s.y, m, true, Basis(), 12)
+				kit.cyl(Vector3(x, s.y * 0.82, 0), s.z * 0.5 + 0.01, 0.06, "sport_yellow", false, Basis(), 12)
 		# ------------------------------------------------------------ funcionales
 		"start":
 			kit.bevel_box(Vector3(0, s.y * 0.5, 0), s, m, 0.0, true, 0.03)
@@ -663,6 +873,22 @@ const DESC := {
 	"spawn": "Punto de reaparición tras una caída.",
 	"clock": "Pantalla con el tiempo de la carrera.",
 	"trigger": "Zona invisible: impulso, reaparición o cronómetro.",
+	"ledge_wall": "Muro con cornisa para colgarse y desplazarse.",
+	"corner_wall": "Esquina en L para tic-tac y saltos de pared a pared.",
+	"roof_slope": "Tejado a dos aguas para correr y saltar desde la cumbre.",
+	"rooftop": "Edificio con azotea transitable, pretil y salida de escalera.",
+	"quarter_pipe": "Curva que sube a vertical: corre y sube por la pared.",
+	"monkey_bars": "Escalera horizontal: avanza de barra en barra colgado.",
+	"beam": "Viga estrecha y elevada para equilibrio y precisión.",
+	"step_posts": "Pilotes que suben de altura: saltos de precisión en escalera.",
+	"trampoline": "Cama elástica: pulsa SALTO al tocar la lona para subir más.",
+	"palm": "Palmera costera.",
+	"ac_unit": "Aparato de aire acondicionado de azotea.",
+	"water_tank": "Depósito de agua sobre torre metálica.",
+	"dumpster": "Contenedor de basura con tapa.",
+	"cones": "Fila de conos de señalización.",
+	"flag": "Mástil con bandera de color.",
+	"bollards": "Fila de bolardos para saltos de precisión.",
 }
 
 static func desc(t: String) -> String:

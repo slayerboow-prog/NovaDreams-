@@ -8,11 +8,11 @@ Menú: **MODOS → FREERUN CREATOR**.
 | Fase | Contenido | Estado |
 |---|---|---|
 | A · Arquitectura | Mundo propio lejos de la isla, formato de mapa versionado, catálogo, guardado | ✅ hecho y probado |
-| B · Editor y biblioteca | 55 piezas en 6 categorías, añadir, seleccionar, mover, girar, escalar, duplicar, copiar/pegar, multiselección, grupos, deshacer/rehacer (120 pasos), cuadrícula, medidas exactas, acabados | ✅ hecho y probado |
+| B · Editor y biblioteca | 71 piezas en 6 categorías (incluida la cama elástica con rebote real), añadir, seleccionar, mover, girar, escalar, duplicar, copiar/pegar, multiselección, grupos, deshacer/rehacer (120 pasos), cuadrícula, medidas exactas, acabados | ✅ hecho y probado |
 | C · Controles móviles | 1 dedo: arrastrar pieza u orbitar; 2 dedos: pellizcar (zoom), girar (vista), desplazar. Paneles por pestañas | ✅ hecho y probado (gestos simulados) |
 | D · PROBAR MAPA | Atleta real, cuenta atrás, cronómetro, checkpoints, meta, récord, caídas al agua, plataformas móviles que llevan al atleta, obstáculos que derriban; vuelta al editor con la misma vista y el mismo historial | ✅ hecho y probado |
 | E · Guardado | Guardado automático cada 15 s y al salir, copia de seguridad `.bak`, recuperación si el archivo se corrompe | ✅ hecho y probado |
-| F · Publicación y comunidad | DESCUBRIR MAPAS, valoraciones, validación en el servidor | ⏳ pendiente (no simulado) |
+| F · Publicación y comunidad | DESCUBRIR MAPAS, valoraciones, validación en el servidor | ✅ servidor desplegado y probado con peticiones reales |
 | G · Competición | Récords online, clasificaciones, fantasmas, retos semanales | ⏳ pendiente; los récords locales por mapa ya funcionan |
 
 ## Archivos
@@ -85,6 +85,7 @@ Escenario: la plataforma de construcción está rodeada de un fondo costero sin 
 (`ArenaBuilder.creator_backdrop`): paseo con palmeras, ciudad de estuco, torres, puerto con grúas
 y contenedores, faro, barcos, montañas y nubes.
 
-Pendiente: el servidor de mapas (migración `20261222_creator_maps.sql` y función `creator`) no
-está desplegado, así que Descubrir, Publicar y Clasificación muestran «sin conexión» hasta que
-se despliegue. No hay clasificación de amigos (el juego no tiene sistema de amigos).
+Servidor de mapas desplegado en Supabase (22/12/2026): migración `20261222_creator_maps.sql` y
+función `creator`. Probado de punta a punta con un perfil de prueba (borrado después): publicar,
+listar, descargar, rechazo de un tiempo imposible, récord y clasificación, no poder valorar el
+propio mapa y retirar. No hay clasificación de amigos (el juego no tiene sistema de amigos).
