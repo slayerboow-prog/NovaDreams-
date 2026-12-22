@@ -32,6 +32,8 @@ var _show_cam: Camera3D                  # cámara de la portada
 var _show_t := 0.0
 var _show_spot := Vector3.ZERO
 var showcase := false
+var _island_tramps: Array = []          # camas elásticas de la isla (se restauran al salir del mapa)
+var _tramps_set := false
 
 static func open(g: Node) -> CreatorMode:
 	close_silent(g)
@@ -70,6 +72,9 @@ func _teardown() -> void:
 		game.camera.cam.make_current()
 
 func _free_world() -> void:
+	if _tramps_set and game and is_instance_valid(game.player):
+		game.player.trampolines = _island_tramps
+		_tramps_set = false
 	if play:
 		play.cleanup()
 	if editor:
@@ -436,6 +441,10 @@ func start_play(testing: bool) -> void:
 	game.mode = play
 	_show_player(true)
 	world.player = game.player
+	if not _tramps_set:
+		_island_tramps = game.player.trampolines
+		_tramps_set = true
+	game.player.trampolines = _island_tramps + world.trampolines()
 	CameraRig.far_dist = 1700.0
 	world.apply_sky()
 	game.camera.cam.make_current()
