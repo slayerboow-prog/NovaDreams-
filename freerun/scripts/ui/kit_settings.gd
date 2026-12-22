@@ -93,7 +93,9 @@ func _rows_for(i: int) -> Array:
 				["bool", "Desenfoque de velocidad", "motion_blur"],
 				["range", "Cantidad de desenfoque", "motion_blur_amount", 0.0, 1.5],
 				["range", "Campo de visión", "camera_fov", 0.85, 1.2],
-				["bool", "Mostrar FPS", "show_fps"]]
+				["bool", "Mostrar FPS", "show_fps"],
+				["button", "Medir rendimiento (60 s)", "", func(): _measure()],
+				["button", "Ver último informe", "", func(): _last_report()]]
 		2:
 			return [["range", "Volumen general", "master_volume", 0.0, 1.0]]
 		_:
@@ -106,6 +108,25 @@ func _rows_for(i: int) -> Array:
 				["bool", "Encuadre libre de controles", "camera_framing"],
 				["bool", "Forzar controles táctiles", "force_touch_ui"],
 				["button", "Editar controles", "", func(): _edit_controls()]]
+
+## Medidor de rendimiento: se cierra la pausa, se juega 60 s y sale el informe.
+func _measure() -> void:
+	if ui.game == null or ui.game.in_menu:
+		ui.popup("Empieza a jugar y mide desde la pausa", KitUI.YEL)
+		return
+	Settings.save_settings()
+	visible = false
+	ui.game.set_paused(false)
+	ui.show_pause(false)
+	ui.game.start_perf_measure()
+
+func _last_report() -> void:
+	var h := PerfPanel.history()
+	if h.is_empty():
+		ui.popup("Aún no hay informes: usa «Medir rendimiento»", KitUI.YEL)
+		return
+	visible = false
+	ui.perf_panel.show_report(h[0])
 
 func _edit_controls() -> void:
 	Settings.save_settings()

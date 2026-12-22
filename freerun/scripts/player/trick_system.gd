@@ -63,6 +63,7 @@ var linked := false                  # sale de un enlace (rondada, flic-flac, ho
 ## altura para otra vuelta completa.
 var keep_spinning := false
 var layout_twist := false
+var twist_end_at := -1.0            # mortal pedido tras un tirabuzón: el tirabuzón termina antes de este ángulo de mortal
 var post_twist_flip := false         # mortal pedido después del tirabuzón (sale agrupado, sin forma de tirabuzón)
 var twist_mode := false               # GIRO inclinado a fondo: modo tirabuzón (mortal más lento, tirabuzón rápido)
 const GESTURE_TUCK_MULT := 1.08     # modo gestos: agrupado gira un 8 % más que la calibración
@@ -147,6 +148,7 @@ func reset(kind := "run", speed := 0.0) -> void:
 	twist_extra_halves = 0
 	twist_combined = false
 	post_twist_flip = false
+	twist_end_at = -1.0
 
 func has_rotation() -> bool:
 	if not active:
@@ -292,6 +294,11 @@ func apply_salto(d: Vector2) -> void:
 		var same: bool = (ax == "pitch" and ((sector in [-2, -1, -3] and dir.pitch == 1) or (sector == 2 and dir.pitch == -1))) \
 			or (ax == "pitch" and sector == 1 and dir.pitch == -1) or (ax == "roll" and sector in [0, 4, 3])
 		if same and ax != "twist":
+			# Otra vuelta solo si cabe antes del suelo (agrupado a tope): si no, se queda en la que
+			# está y cae limpio (antes la forzaba y caía mal o se estrellaba)
+			if not can_add_flip(ax):
+				return
+			_mark_post_twist()
 			settled[ax] = false
 			goal[ax] += 1
 			if not _recal.has(ax):
@@ -459,9 +466,12 @@ const BACK_TWIST_TILT := deg_to_rad(50.0)   # mortal ATRÁS con tirabuzón (suel
 const TWIST_MODE_AT := 0.72
 const GIRO_FRAC := 1.15                # velocidad de tirabuzón en la zona GIRO (fracción de la máxima)
 const TWIST_MODE_BOOST := 1.15         # zona TIRABUZÓN: algo por encima de la máxima (controlable)
+const FLIP_TWIST_BOOST := 2.0       # tirabuzón con GIRO dentro de un mortal (piru, cork, front full...)
 const KICK_SPIN_BOOST := 1.5        # piruetas sin mortal (rondada + GIRO, patada 360...): caben 3 en el rebote
 const TWIST_MODE_FLIP := 0.5           # zona TIRABUZÓN: el mortal gira a la mitad
+var flip_tw_boost := 1.0
 func twist_input(x: float, dt: float, t: MoveTuning, held := false) -> void:
+	flip_tw_boost = 1.0
 	if _twist_locked():
 		x = 0.0
 	# El tirabuzón va dentro del mortal: al acabar el mortal (o a punto de tocar el suelo) se da
@@ -505,6 +515,14 @@ func twist_input(x: float, dt: float, t: MoveTuning, held := false) -> void:
 		var maxs: float = Settings.twist_max_speed * Settings.twist_sensitivity * minf(twist_boost, 1.1)
 		if style == "kick" and int(dir.get("pitch", 0)) == 0 and int(dir.get("roll", 0)) == 0:
 			maxs *= KICK_SPIN_BOOST      # piruetas en vertical: cuerpo recto y brazos pegados, giran más rápido
+		elif int(dir.get("pitch", 0)) != 0 or int(dir.get("roll", 0)) != 0:
+			# Tirabuzón dentro de un mortal (piru, cork...): cuerpo estirado y brazos cerrados, gira
+			# como un atleta de verdad (~3,7 vueltas/s). A 2,5 vueltas/s tras un flic-flac solo cabían
+			# 2 y se paraba de pie antes de caer
+			# Solo pasada la vuelta y media (busca 2, 3...): piru, back half, front full y 540
+			# se controlan igual que siempre
+			flip_tw_boost = lerpf(1.0, FLIP_TWIST_BOOST, clampf((absf(float(total.twist)) - TAU * 1.45) / (TAU * 0.15), 0.0, 1.0))
+			maxs *= flip_tw_boost
 		target = signf(x) * maxs * lerpf(0.18, 1.0, pow(u, 1.35))
 		if layout_twist:
 			if twist_mode:
@@ -517,7 +535,7 @@ func twist_input(x: float, dt: float, t: MoveTuning, held := false) -> void:
 	if u > 0.0 and signf(target) != signf(rate.twist) and absf(rate.twist) > 0.05:
 		acc = Settings.twist_accel * 1.6               # inversión: cambia de sentido enseguida
 	elif u > 0.0 and absf(target) >= absf(rate.twist):
-		acc = Settings.twist_accel
+		acc = Settings.twist_accel * flip_tw_boost * flip_tw_boost   # cierra los brazos: acelera de golpe
 	elif u > 0.0:
 		acc = Settings.twist_accel * 0.8                # acercando al centro: reduce progresivamente
 	elif held:
@@ -605,11 +623,39 @@ func stop_at_current() -> void:
 func twist_shape() -> bool:
 	if dir.twist == 0 or (dir.pitch == 0 and dir.roll == 0):
 		return false
+	if post_twist_flip and twist_end_at > 0.0 and _flip_prog() >= twist_end_at:
+		return false                     # ya en el mortal siguiente: agrupado como un backflip
 	return not (post_twist_flip and settled.twist)
+
+func _flip_prog() -> float:
+	return absf(total.pitch) if dir.pitch != 0 else absf(total.roll)
+
+## Mortal añadido con un tirabuzón en curso (cork/piru + ATRÁS = «full in, back out»): el tirabuzón
+## se acaba dentro de la vuelta actual y la siguiente sale agrupada, sin forma de tirabuzón.
+func _mark_post_twist() -> void:
+	if dir.twist == 0 or settled.twist:
+		post_twist_flip = post_twist_flip or dir.twist != 0
+		return
+	post_twist_flip = true
+	var pr := _flip_prog()
+	twist_end_at = (floorf(pr / TAU) + 1.0) * TAU - 0.5
+
+## ¿Cabe otra vuelta de mortal antes del suelo? Ritmo necesario frente al máximo humano agrupado
+## (con un tirabuzón aún girando, algo menos: el giro largo frena el mortal).
+func can_add_flip(ax := "") -> bool:
+	if ax == "":
+		ax = "pitch" if dir.pitch != 0 else "roll"
+	if _time_left == INF:
+		return true
+	var left_rot: float = (float(goal[ax]) + 1.0) * TAU - absf(float(total[ax]))
+	var lim := HUMAN_FLIP_MAX * 1.07 * minf(spin_bonus, 1.1)
+	if dir.twist != 0 and not settled.twist:
+		lim *= 0.96
+	return left_rot / maxf(_time_left, 0.05) <= lim
 
 func request_flip(force := false) -> void:
 	if dir.twist != 0:
-		post_twist_flip = true
+		_mark_post_twist()
 	for ax in ["pitch", "roll"]:
 		if dir[ax] == 0:
 			continue
@@ -713,6 +759,19 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 		open_mult *= 0.8                     # tirar en contra: cuerpo extendido, gira más despacio
 	spotting = false
 	var tw_t := _twist_time_left()
+	if post_twist_flip and twist_end_at > 0.0 and dir.twist != 0 and not settled.twist and not twist_manual and goal.twist > 0:
+		# El tirabuzón tiene que acabar antes de empezar la vuelta siguiente: acelera lo justo
+		var pr := _flip_prog()
+		var prate := absf(rate.pitch) if dir.pitch != 0 else absf(rate.roll)
+		var tleft2: float = goal.twist * twist_period - absf(total.twist)
+		if pr < twist_end_at and tleft2 > 0.0:
+			var tt2 := maxf((twist_end_at - pr) / maxf(prate, 2.5), 0.06)
+			base.twist = clampf(maxf(base.twist, tleft2 / tt2), 0.0, t.twist_rate_max * 2.2)
+			rate.twist = dir.twist * maxf(absf(rate.twist), base.twist)
+		elif pr >= twist_end_at and tleft2 < 0.9:
+			total.twist = dir.twist * goal.twist * twist_period     # remate (ya casi completo)
+			rate.twist = 0.0
+			settled.twist = true
 	for ax in AXES:
 		var s: int = dir[ax]
 		if s == 0:

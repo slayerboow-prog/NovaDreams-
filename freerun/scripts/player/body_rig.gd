@@ -2199,12 +2199,9 @@ func _gather_pose(kind: String, rs: float, ph: float) -> Dictionary:
 				"shoulder_l": Vector3(0.45, 0, 0.45), "shoulder_r": Vector3(0.45, 0, -0.45),
 				"elbow_l": Vector3(1.95, 0, 0), "elbow_r": Vector3(1.95, 0, 0)}
 		"gainer":
-			# Mortal atrás a una pierna: la pierna libre agrupa primero, la de impulso llega después
-			return {"spine": Vector3(-0.5, 0, 0), "neck": Vector3(0.2, 0, 0),
-				"hip_r": Vector3(2.5, 0, 0.08), "knee_r": Vector3(-2.6, 0, 0),
-				"hip_l": Vector3(1.7, 0, -0.1), "knee_l": Vector3(-2.0, 0, 0),
-				"shoulder_l": Vector3(1.1, 0, -0.15), "shoulder_r": Vector3(1.1, 0, 0.15),
-				"elbow_l": Vector3(1.2, 0, 0), "elbow_r": Vector3(1.2, 0, 0)}
+			# Gainer: tras la patada de la pierna libre en el despegue, agrupado como un backflip
+			# normal (las dos rodillas juntas al pecho, no una pierna delante y otra detrás)
+			return _gather_pose("back", rs, ph)
 		"chutada":
 			# Mortal chutado: tras la patada (impulso) es un backflip normal, agrupado
 			return _gather_pose("back", rs, ph)
@@ -3491,15 +3488,36 @@ func _vault_pose(p: Dictionary) -> Basis:
 			arc = maxf(clampf(sin(s * PI) * 1.4, 0.0, 1.0), cw3)
 			var tk3 := 1.0 - _smooth((s - 0.12) / 0.25)                  # recogidas al despegar
 			var out3 := _smooth((s - 0.62) / 0.3) * (1.0 - cw3)          # bajan al pasar el borde
-			p.hip_l.x = lerpf(1.45 * arc, 0.55, out3)
-			p.hip_r.x = lerpf(1.3 * arc, 0.15, out3)
-			p.knee_l.x = lerpf(-0.3 - 0.9 * tk3, -0.45, out3) * maxf(arc, out3)
-			p.knee_r.x = lerpf(-0.55 - 0.7 * tk3, -0.25, out3) * maxf(arc, out3)
+			# Piernas como en la foto de referencia: las dos recogidas y apiladas de lado, muslos
+			# horizontales y rodillas a ~100°, girando hacia el lado contrario a la mano de apoyo;
+			# la de dentro (derecha) va algo más recogida por debajo de la otra
+			var lg := maxf(arc, out3)
+			var hold := cw3 * (1.0 - out3)
+			p.hip_l.x = lerpf(2.05 * arc, 0.55, out3)
+			p.knee_l.x = lerpf(-1.1 - 0.6 * cw3 - 0.2 * tk3, -0.45, out3) * lg
+			p.hip_r.x = lerpf(1.55 * arc, 0.15, out3)
+			p.knee_r.x = lerpf(-1.3 - 0.6 * cw3 - 0.1 * tk3, -0.25, out3) * lg
+			# Rodillas mirando hacia delante (sin abrir el muslo hacia el lado) y el muslo girado
+			# sobre sí mismo: las espinillas quedan horizontales, hacia el lado, muy por encima de la tapa
+			# (giro aplicado en el eje propio del muslo ya flexionado, no en el vertical del cuerpo)
+			# Una encima de la otra con hueco entre ellas: la de arriba (izquierda) más adelantada y
+			# más girada; la de abajo algo menos, así no se funden
+			p.hip_l = (Basis(Vector3.RIGHT, p.hip_l.x) * Basis(Vector3.UP, 1.65 * hold)).get_euler()
+			p.hip_r = (Basis(Vector3.RIGHT, p.hip_r.x) * Basis(Vector3.UP, 1.15 * hold)).get_euler()
 			p.shoulder_l.z = -0.2 * arc; p.shoulder_l.x = 0.4 * arc
+			# Al salir, la mano de apoyo se aparta hacia delante y fuera mientras las piernas bajan
+			# (si no, la mano queda colgando justo donde pasa el muslo)
+			p.shoulder_l.z -= 0.35 * out3
+			p.shoulder_l.x += 0.45 * out3
 			# Brazo libre: delante y fuera al despegar → fuera y algo atrás en el cruce → delante al salir
 			p.shoulder_r.x = lerpf(lerpf(0.9, -0.2, _smooth((s - 0.15) / 0.35)), 0.7, out3)
 			p.shoulder_r.z = (0.55 + 0.15 * cw3) * maxf(arc, out3 * 0.5)
 			p.elbow_r.x = lerpf(0.7, 0.35, cw3)
+			# Cruce con las piernas recogidas de lado: el brazo libre sube hacia fuera y algo atrás,
+			# por encima de las rodillas (si cuelga, la mano atraviesa los muslos)
+			p.shoulder_r.z = lerpf(p.shoulder_r.z, 1.35, hold)
+			p.shoulder_r.x = lerpf(p.shoulder_r.x, -0.45, hold)
+			p.elbow_r.x = lerpf(p.elbow_r.x, 0.25, hold)
 			p.spine.x = -0.25 * arc - 0.2 * out3
 			p.neck.x = 0.15 * arc
 			if kind == "Speed Vault" and speed_vault_clip and speed_vault_mocap_w > 0.0:
@@ -3516,7 +3534,16 @@ func _vault_pose(p: Dictionary) -> Basis:
 					if mpv.has(k):
 						legs[k] = mpv[k]
 						mpv.erase(k)
+				# Brazo libre: mientras las piernas pasan recogidas de lado, ese brazo manda la pose
+				# propia (alto y hacia fuera, por encima de las rodillas); el de la captura colgaba
+				# hacia abajo y la mano atravesaba las piernas
+				var arm := {}
+				for k in ["shoulder_r", "elbow_r"]:
+					if mpv.has(k):
+						arm[k] = mpv[k]
+						mpv.erase(k)
 				_apply_clip(p, mpv, speed_vault_mocap_w)
+				_apply_clip(p, arm, speed_vault_mocap_w * (1.0 - hold))
 				_apply_clip(p, legs, speed_vault_mocap_w * (1.0 - _smooth((s - 0.08) / 0.12)) * (1.0 - cw3) + speed_vault_mocap_w * out3)
 				vault_mocap = true
 			var roll := (0.6 if kind == "Speed Vault" else 0.8) * arc * (1.0 - 0.6 * out3)

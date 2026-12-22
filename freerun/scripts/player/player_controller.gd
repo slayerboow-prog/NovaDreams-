@@ -2233,6 +2233,10 @@ func _tick_flip_buttons(dt: float) -> void:
 				if mad_stage == 1:
 					mad_pre_extra += 1
 				mad_stage = 1
+				if jump_load > 0.0 and sec in [0, 4] and side_turn <= 0.0:
+					# SIDE FLIP pulsado durante la flexión: se pone de lado antes de despegar (antes
+					# solo lo hacía si el botón llegaba antes que SALTO o ya en el aire)
+					_prepare_side_turn(speed())
 				if state == State.SKILL:
 					jump_buffer = t.jump_buffer_time
 					if not skill.is_empty() and not skill.get("linked", false):
@@ -2847,6 +2851,7 @@ func auto_vault_kind(info: Dictionary, feet_y: float) -> Dictionary:
 		return {"kind": "Kong Up", "ideal": Vector2(0.4, 2.0), "mult": 0.8, "boost": true}
 	return {"kind": "Double Kong", "ideal": Vector2(0.6, 2.0), "mult": 1.1, "boost": true}
 
+const MOUNT_MAX_HEIGHT := 2.0      # muro para subir de un salto con carrera (kong up)
 var force_vault := false        # SALTO junto a una valla fina: vault también parado (pasos de impulso)
 
 func _try_vault() -> bool:
@@ -2862,6 +2867,15 @@ func _try_vault() -> bool:
 		dir = ObstacleSensor.flat(facing).normalized()
 		spd = GESTURE_VAULT_SPEED
 	var info := sensor.probe_vault(global_position, dir, spd, t.vault_max_height, t.vault_min_height)
+	var high_mount := false
+	if info.is_empty() and spd >= t.run_speed * 0.8:
+		# Muro alto para subir (1,35 – 2 m) con carrera: sube de un salto (kong up) igual que si
+		# se pulsa desde más lejos. Antes, pulsado cerca, se agarraba al borde y trepaba; pulsado
+		# lejos subía de un salto, y parecía que a veces funcionaba y a veces no
+		var hi := sensor.probe_vault(global_position, dir, spd, MOUNT_MAX_HEIGHT, t.vault_min_height)
+		if not hi.is_empty() and (hi.mount or float(hi.depth) > LONG_TOP):
+			info = hi
+			high_mount = true
 	if info.is_empty():
 		return false
 	var h: float = info.height
@@ -2914,7 +2928,7 @@ func _try_vault() -> bool:
 	# velocidad mínima de un kong; en un obstáculo largo o alto apoya las manos y cae encima.
 	var kong_family := vault_pref in ["kong", "double_kong", "kash", "kong_up"]
 	var kup_len := -1.0
-	if vault_pref == "kong_up" and (info.mount or depth >= 0.45) and h >= 0.4:
+	if (vault_pref == "kong_up" or high_mount) and (info.mount or depth >= 0.45) and h >= 0.4:
 		# KONG UP: manos como en un kong y cae de pie encima del obstáculo (no lo pasa). La
 		# recepción queda dentro de la superficie de arriba, aunque el muro sea estrecho.
 		if not info.mount:
@@ -4562,8 +4576,8 @@ func _state_skill(dt: float) -> void:
 			chain_event = {}
 			_finish_skill(true)
 			_set_state(State.GROUND)
-			if _ground_gesture(ev):
-				return
+			_ground_gesture(ev)
+			return                       # la habilidad ya terminó (skill vacío): no seguir aquí
 	if skill.s >= 1.0 and not hold:
 		if d.get("cork_takeoff", false):
 			var side := int(skill.side)
@@ -5144,6 +5158,8 @@ func _try_ledge(from_climb := false) -> bool:
 		# Muro tan bajo que colgado los pies tocarían el suelo: se sube (o no se agarra)
 		var floor_y := sensor.ground_below(Vector3(wp.x, info.top_y - 0.3, wp.z) + n * (CAPSULE_RADIUS + 0.05))
 		if info.top_y - floor_y < HANG_REACH + 0.05:
+			if info.can_stand and not from_climb and hv.length() >= t.run_speed * 0.8 and _try_vault():
+				return true                      # con carrera: sube de un salto (kong up), no trepa
 			if info.can_stand:
 				_start_climb(info, t.climb_up_time, "Climb Up")
 				return true
