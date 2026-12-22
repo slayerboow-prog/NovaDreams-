@@ -1,5 +1,7 @@
 # Ruinas Olvidadas · auditoría de la maqueta 3D
 
+> **Aviso (22-12-2026):** la distribución de las zonas ha cambiado a la de la imagen de referencia. El sitio de cada cosa está en [RUINAS_NIVELES.md](RUINAS_NIVELES.md) y en `Ruinas_3D.html`. Este informe describe la maqueta anterior.
+
 Maqueta: `Ruinas_3D.html`. Referencia: `Ruinas_Olvidadas_diseno.pdf` (diseño maestro v2).
 **El bloque 1 no ha empezado.** No se ha tocado el juego ni otras regiones, y no se ha publicado nada.
 

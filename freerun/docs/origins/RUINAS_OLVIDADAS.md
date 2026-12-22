@@ -1,5 +1,7 @@
 # RUINAS OLVIDADAS
 
+> **Aviso (22-12-2026):** la distribución de las zonas ha cambiado a la de la imagen de referencia. El sitio de cada cosa está en [RUINAS_NIVELES.md](RUINAS_NIVELES.md) y en `Ruinas_3D.html`. De este documento siguen valiendo la historia, los mecanismos y la máquina del Templo; ya no valen los planos ni las coordenadas.
+
 **Diseño maestro de la primera región de ORIGINS** · versión 2, 22 de diciembre de 2026
 
 Define qué se vive en la región antes de construirla. Las medidas son de diseño y los tiempos son **estimaciones**: se corrigen cuando los recorra el atleta real. Donde no coincida con `ORIGINS_WORLD_DESIGN.md`, manda este documento.
