@@ -10,7 +10,8 @@ signal achievements_requested
 
 var ui: GameUI
 var t := 0.0
-var screen := "main"               # main · modes · story · comp · gen · challenges · train
+var screen := "main"               # main · modes · story · origins · comp · gen · challenges · train
+var hub: ModeHub                   # SELECCIONA UN MODO: una pantalla de arte por modalidad
 var page := 0
 var main_btns: Array = []
 var back_btn: KitUI.Btn            # «VOLVER AL JUEGO» (si hay partida)
@@ -76,7 +77,7 @@ func setup(g: GameUI) -> void:
 	back_btn.visible = false
 	add_child(back_btn)
 	nav_back = KitUI.Btn.new("VOLVER", "chev_l", false)
-	nav_back.pressed.connect(func(): _go("comp" if screen == "gen" else ("modes" if screen in ["train", "story", "challenges", "comp"] else "main")))
+	nav_back.pressed.connect(func(): _go("comp" if screen == "gen" else ("modes" if screen in ["train", "story", "origins", "challenges", "comp"] else "main")))
 	add_child(nav_back)
 	prev_btn = KitUI.Btn.new("", "chev_l", false)
 	prev_btn.pressed.connect(func(): _page(-1))
@@ -88,6 +89,11 @@ func setup(g: GameUI) -> void:
 		var p := "res://assets/ui/thumbs/%s.jpg" % k
 		if ResourceLoader.exists(p):
 			_thumbs[k] = load(p)
+	hub = ModeHub.new()
+	hub.name = "ModeHub"
+	add_child(hub)
+	hub.setup(ui)
+	hub.action.connect(_hub_action)
 	if ResourceLoader.exists("res://assets/ui/thumbs/menu_art.jpg"):
 		_art = load("res://assets/ui/thumbs/menu_art.jpg")
 	_go("main")
@@ -102,6 +108,8 @@ func _notification(what: int) -> void:
 func _go(s: String) -> void:
 	screen = s
 	page = 0
+	if hub:
+		hub.visible = s == "modes"
 	_build_cards()
 	_layout()
 
@@ -115,6 +123,8 @@ func _pages() -> int:
 		return ceili(_circuits().size() / float(PER_PAGE))
 	if screen in ["challenges", "comp", "train"]:
 		return ceili(_list().size() / float(PER_PAGE))
+	if screen == "origins":
+		return ceili(Origins.CHAPTERS.size() / float(PER_PAGE))
 	return 1
 
 func _card(title: String, col: Color, art: String, cb: Callable) -> KitUI.Card:
@@ -130,18 +140,14 @@ func _build_cards() -> void:
 		c.queue_free()
 	cards.clear()
 	match screen:
-		"modes":
-			var st := stars()
-			var h := _card("MODO\nHISTORIA", KitUI.YEL, "story", func(): _go("story"))
-			h.foot = "%d/%d" % [st[0], st[1]]
-			var cp := _card("COMPETITIVO", Color("3a7bff"), "online", func(): _go("comp"))
-			cp.foot = "%d COPAS" % Cups.cups
-			_card("DESAFÍOS", KitUI.MAG, "challenge", func(): _go("challenges"))
-			_card("ENTRENA-\nMIENTO LIBRE", KitUI.GREEN, "free", func(): _go("train"))
-			var cr := _card("FREERUN\nCREATOR", KitUI.CYAN, "circuit", func():
-				if ui.game:
-					CreatorMode.open(ui.game))
-			cr.foot = "%d MAPAS" % CreatorStore.list().size()
+		"origins":
+			for i in range(page * PER_PAGE, mini((page + 1) * PER_PAGE, Origins.CHAPTERS.size())):
+				var d: Dictionary = Origins.CHAPTERS[i]
+				var c := _card("CAP. %d\n%s" % [i + 1, String(d.title)], Color(d.color), String(d.thumb), _origins_cb(i))
+				c.locked = not Origins.unlocked(i)
+				c.lock_text = "2 MISIONES DEL CAP. %d" % i
+				c.foot = "%d/3" % Origins.stars(i) if not c.locked else String(d.zone)
+				c.tooltip_text = String(d.zone)
 		"train":
 			for i in range(page * PER_PAGE, mini((page + 1) * PER_PAGE, TRAIN.size())):
 				var w: Array = TRAIN[i]
@@ -177,6 +183,40 @@ func _build_cards() -> void:
 				var nm := String(c.get("circuit_name", c.name)).to_upper()
 				var card := _card(_two_lines(nm), Courses_color(String(c.get("kind", ""))), "story%d" % (i % 4 + 1), _circuit_cb(c))
 				card.foot = "%d/3" % circuit_stars(c)
+
+## Acciones de la pantalla de modalidades (ModeHub)
+func _hub_action(id: String) -> void:
+	match id:
+		"back": _go("main")
+		"historia": _go("story")
+		"origins": _go("origins")
+		"desafios": _go("challenges")
+		"competitivo": _go("comp")
+		"train": _go("train")
+		"neon":
+			if ui.game:
+				ui.mode_selected.emit("freerun")
+				ui.game.travel_to("neon")
+				ui.popup("NEON DISTRICT · circuitos urbanos y trucos extremos", KitUI.MAG)
+		"creator", "creator_discover":
+			if ui.game:
+				var cm := CreatorMode.open(ui.game)
+				if id == "creator":
+					cm.enter_maps()
+				else:
+					cm.enter_discover()
+
+func _origins_cb(i: int) -> Callable:
+	return func():
+		if not Origins.unlocked(i):
+			ui.popup("Consigue 2 misiones del capítulo %d para abrir este" % i, KitUI.YEL)
+			return
+		if ui.game:
+			Origins.start(ui.game, i)
+
+## Dificultad del modo historia (selector de la pantalla HISTORIA): multiplica las monedas
+static func story_mult() -> float:
+	return [0.75, 1.0, 1.5][clampi(ModeHub.story_diff(), 0, 2)]
 
 ## Entradas de la pantalla actual (para paginar)
 func _list() -> Array:
@@ -324,7 +364,7 @@ func _layout() -> void:
 	back_btn.size = Vector2(110, 26) * f
 	back_btn.position = Vector2(size.x - 210.0 * f, 312.0 * f)
 	back_btn.modulate.a = 0.0                     # se dibuja como la pista «◉ VOLVER» de la hoja
-	nav_back.visible = not main
+	nav_back.visible = not main and screen != "modes"
 	nav_back.size = Vector2(170, 46)
 	nav_back.position = Vector2(m - 10, size.y - m - 46)
 	var pages := _pages()
@@ -370,6 +410,8 @@ func _draw() -> void:
 		KitUI.coin_chip(self, Vector2(size.x - 14.0 * f, 8.0 * f), coins(), 19.0 * f)
 		_hints(f, back_btn.visible)
 		return
+	if screen == "modes":
+		return                                    # la pantalla de modalidades la dibuja ModeHub
 	KitUI.art_bg(self, size, _thumbs.get("bg_sub"), 0.5)
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.02, 0.1, 0.25))
 	KitUI.coin_chip(self, Vector2(size.x - 24, 22), coins(), 46.0)
@@ -387,6 +429,10 @@ func _draw() -> void:
 		"story":
 			_head("MODO HISTORIA")
 			_star_pill()
+		"origins":
+			_head("ORIGINS · THE BEGINNING")
+			var s := "%d/%d ★" % [Origins.total_stars(), Origins.CHAPTERS.size() * 3]
+			KitUI.txt(self, Vector2(size.x - KitUI.tw(s, 30) - 40, size.y - 40), s, 30, KitUI.YEL, 6)
 
 ## Cabecera «» TÍTULO «» sobre una pincelada negra (arriba a la izquierda)
 func _head(title: String) -> void:

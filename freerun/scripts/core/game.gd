@@ -394,7 +394,7 @@ func _countdown_sfx(n: int) -> void:
 ## ¡NIVEL SUPERADO!: premio en monedas por terminar el circuito y estrellas conseguidas
 func _on_course_result(res: Dictionary) -> void:
 	var pts := int(res.get("points", 0))
-	var coins := 50 + pts / 200
+	var coins := int((50 + pts / 200) * KitMenu.story_mult())   # dificultad del modo historia
 	SaveData.add_coins(coins)
 	SaveData.save()
 	var nm := String(res.get("id", ""))
@@ -484,6 +484,7 @@ func _prewarm_shaders() -> void:
 
 func start_mode(id: String) -> void:
 	CreatorMode.close_silent(self)
+	Origins.clear(self)
 	_leave_comp()
 	if mode:
 		mode.stop()
@@ -505,6 +506,7 @@ func start_mode(id: String) -> void:
 
 ## Partida competitiva 1 vs 1 contra `opp` ({name, cups, skill, seed, ...})
 func start_comp(mode_id: String, tier: int, opp: Dictionary) -> void:
+	Origins.clear(self)
 	_leave_comp()
 	if mode:
 		mode.stop()
