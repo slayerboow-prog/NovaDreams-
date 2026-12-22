@@ -1,0 +1,464 @@
+extends Node
+## FREERUN CREATOR · pruebas automáticas (fases A-E).
+##   godot --headless --fixed-fps 60 res://tests/test_creator.tscn
+## Formato, validación y límites · guardado y recuperación · todas las piezas se construyen con
+## colisión · operaciones del editor (añadir, mover, deshacer, copiar, grupos, soltar) · gestos
+## táctiles simulados · PROBAR MAPA con el atleta real (salida, checkpoint, meta, récord, caída al
+## agua, plataformas móviles que lo llevan, golpe de la barra giratoria) · vuelta al editor ·
+## rendimiento de un mapa grande.
+
+var game: Node
+var player: PlayerController
+var results: Array = []
+var _script: Callable
+var _f := 0
+
+func _ready() -> void:
+	CreatorStore.dir_override = "user://creator_test"
+	_wipe()
+	Online.enabled = false
+	game = load("res://scenes/main.tscn").instantiate()
+	add_child(game)
+	await get_tree().process_frame
+	player = game.player
+	game.router.scripted = _drive
+	Settings.slow_motion = false
+	Settings.takeoff_cam = false
+	await frames(5)
+	await t_format()
+	await t_store()
+	await t_catalog()
+	await t_editor_ops()
+	t_showcase()
+	await t_gestures()
+	await t_play()
+	await t_perf()
+	await t_isolation()
+	var failed := 0
+	print("\n================ RESULTADOS CREATOR ================")
+	for r in results:
+		print(("  OK   " if r[1] else "  FAIL ") + r[0] + ("" if r[1] else "   -> " + r[2]))
+		if not r[1]:
+			failed += 1
+	print("%d/%d pruebas superadas" % [results.size() - failed, results.size()])
+	_wipe()
+	get_tree().quit(1 if failed > 0 else 0)
+
+func _wipe() -> void:
+	var d := DirAccess.open("user://creator_test")
+	if d:
+		for fn in d.get_files():
+			d.remove(fn)
+
+func _drive(intent: InputIntent, _frame: int) -> void:
+	intent.move = Vector2.ZERO
+	intent.sprint = false
+	intent.jump_held = false
+	if _script.is_valid():
+		_script.call(intent, _f)
+	_f += 1
+
+func frames(n: int) -> void:
+	for i in n:
+		await get_tree().physics_frame
+
+func check(name: String, ok: bool, detail := "") -> void:
+	results.append([name, ok, detail])
+	print(("[OK]   " if ok else "[FAIL] ") + name + ("" if ok else "  " + detail))
+
+# ------------------------------------------------------------------ formato
+
+func t_format() -> void:
+	var m := CreatorMap.new_map("Prueba", "Tester")
+	check("Mapa nuevo vacío es válido", CreatorMap.validate(m).is_empty(), str(CreatorMap.validate(m)))
+	check("Publicar exige salida y meta", CreatorMap.validate(m, true).size() >= 2)
+	var o := CreatorMap.make_obj(m, "platform", Vector3(1, 0, 2))
+	m.objs.append(o)
+	var js := CreatorMap.to_json(m)
+	var back := CreatorMap.from_json(js)
+	check("Ida y vuelta JSON conserva las piezas", back.objs.size() == 1 and CreatorMap.obj_pos(back.objs[0]) == Vector3(1, 0, 2) and String(back.objs[0].t) == "platform")
+	# datos maliciosos o rotos
+	var bad := back.duplicate(true)
+	bad.objs[0].t = "bomba"
+	check("Rechaza tipos desconocidos", not CreatorMap.validate(bad).is_empty())
+	bad = back.duplicate(true)
+	bad.objs[0].s = [500.0, 0.5, 3.0]
+	check("Rechaza tamaños fuera de límites", not CreatorMap.validate(bad).is_empty())
+	bad = back.duplicate(true)
+	bad.objs[0].p = [9000.0, 0.0, 0.0]
+	check("Rechaza piezas fuera del área", not CreatorMap.validate(bad).is_empty())
+	bad = back.duplicate(true)
+	bad.objs[0].p = ["x", 0.0, 0.0]
+	check("Rechaza números no válidos", not CreatorMap.validate(bad).is_empty())
+	bad = back.duplicate(true)
+	bad.objs[0].m = "lava"
+	check("Rechaza materiales no permitidos", not CreatorMap.validate(bad).is_empty())
+	bad = back.duplicate(true)
+	bad.name = "x".repeat(200)
+	check("Rechaza nombres larguísimos", not CreatorMap.validate(bad).is_empty())
+	bad = back.duplicate(true)
+	for i in CreatorMap.MAX_OBJECTS + 1:
+		bad.objs.append(CreatorMap.make_obj(bad, "block", Vector3(i % 50, 0, i / 50)))
+	check("Rechaza más de %d piezas" % CreatorMap.MAX_OBJECTS, not CreatorMap.validate(bad).is_empty())
+	bad = back.duplicate(true)
+	bad.objs.append(CreatorMap.make_obj(bad, "start", Vector3.ZERO))
+	bad.objs.append(CreatorMap.make_obj(bad, "start", Vector3(3, 0, 0)))
+	check("Rechaza dos salidas", not CreatorMap.validate(bad).is_empty())
+	check("JSON roto no carga", CreatorMap.from_json("{no es json").is_empty())
+	var old := {"name": "Viejo", "objs": [{"i": 4, "t": "block", "p": [0, 0, 0], "s": [1, 1, 1], "m": "concrete"}]}
+	var mig := CreatorMap.migrate(old)
+	check("Migra mapas sin campos nuevos", CreatorMap.validate(mig).is_empty() and int(mig.next) == 5, str(CreatorMap.validate(mig)))
+
+# ------------------------------------------------------------------ guardado
+
+func t_store() -> void:
+	var m := CreatorMap.new_map("Guardado", "Tester")
+	m.objs.append(CreatorMap.make_obj(m, "wall", Vector3(2, 0, 0)))
+	check("Guarda el proyecto", CreatorStore.save(m))
+	var l := CreatorStore.load_map(String(m.id))
+	check("Carga el proyecto", not l.is_empty() and l.objs.size() == 1)
+	check("Aparece en la lista", CreatorStore.list().any(func(e): return String(e.id) == String(m.id)))
+	m.objs.append(CreatorMap.make_obj(m, "block", Vector3(5, 0, 0)))
+	CreatorStore.save(m)
+	# el archivo principal se corrompe: se recupera la copia anterior
+	var f := FileAccess.open("user://creator_test/%s.frmap" % m.id, FileAccess.WRITE)
+	f.store_string("basura")
+	f.close()
+	var rec := CreatorStore.load_map(String(m.id))
+	check("Recupera la copia de seguridad si el archivo se corrompe", not rec.is_empty() and rec.objs.size() == 1, str(rec.get("objs", []).size()))
+	CreatorStore.delete(String(m.id))
+	check("Borra el proyecto", CreatorStore.load_map(String(m.id)).is_empty() and not CreatorStore.list().any(func(e): return String(e.id) == String(m.id)))
+
+# ------------------------------------------------------------------ biblioteca
+
+func t_catalog() -> void:
+	var m := CreatorMap.new_map("Catálogo", "Tester")
+	var x := -60.0
+	for t in CreatorCatalog.ITEMS:
+		m.objs.append(CreatorMap.make_obj(m, t, Vector3(x, 0, 0)))
+		x += 6.0 if x < 60.0 else 0.0
+	var w := CreatorWorld.new()
+	add_child(w)
+	w.setup(m, true)
+	await frames(2)
+	var no_col: Array = []
+	var decor := ["bush", "trigger", "spawn", "tree", "mover", "lift", "vanish", "swinger", "pendulum", "spinner", "roller"]
+	for o in m.objs:
+		var n: Node3D = w.nodes.get(int(o.i))
+		if n == null:
+			no_col.append(String(o.t) + "(sin nodo)")
+			continue
+		var cols := n.find_children("*", "CollisionShape3D", true, false)
+		if cols.is_empty() and not String(o.t) in decor:
+			no_col.append(String(o.t))
+		var meshes := n.find_children("*", "MeshInstance3D", true, false)
+		if meshes.is_empty() and String(o.t) != "trigger":
+			no_col.append(String(o.t) + "(sin malla)")
+	check("Las %d piezas se construyen con malla y colisión" % CreatorCatalog.ITEMS.size(), no_col.is_empty(), str(no_col))
+	var cats_ok := true
+	for c in CreatorCatalog.CATS:
+		if CreatorCatalog.items_in(c[0]).size() < 5:
+			cats_ok = false
+	check("Cada categoría tiene al menos 5 piezas", cats_ok)
+	# las barras son finas (el atleta las agarra) y los obstáculos de kong tienen tapa
+	var bar_ok := true
+	for o in m.objs:
+		if String(o.t) == "bar":
+			var p := w.global_transform * (CreatorMap.obj_pos(o) + Vector3(0, CreatorMap.obj_size(o).y + 0.3, 0))
+			var q := PhysicsRayQueryParameters3D.create(p, p + Vector3.DOWN * 0.5)
+			var hit := w.get_world_3d().direct_space_state.intersect_ray(q)
+			bar_ok = not hit.is_empty()
+	check("La barra tiene colisión fina a su altura", bar_ok)
+	w.queue_free()
+	await frames(2)
+
+# ------------------------------------------------------------------ editor
+
+func _open_editor(m: Dictionary) -> CreatorMode:
+	CreatorStore.save(m)
+	var cm := CreatorMode.open(game)
+	cm.open_map(m, true)
+	await frames(3)
+	return cm
+
+func t_editor_ops() -> void:
+	var m := CreatorMap.new_map("Editor", "Tester")
+	var cm := await _open_editor(m)
+	var ed := cm.editor
+	check("El editor se abre con su cámara", ed != null and ed.cam.current)
+	check("El atleta queda oculto en el editor", not player.visible)
+	var id := ed.add_piece("platform")
+	check("Añadir pieza", id > 0 and ed.map.objs.size() == 1 and ed.sel == [id])
+	var p0 := CreatorMap.obj_pos(ed.obj(id))
+	ed.nudge("px", 2.0)
+	check("Mover con precisión", is_equal_approx(CreatorMap.obj_pos(ed.obj(id)).x, p0.x + 2.0))
+	ed.nudge("sy", 1.0)
+	check("Escalar respeta límites", CreatorMap.obj_size(ed.obj(id)).y <= 6.0 and CreatorMap.obj_size(ed.obj(id)).y > 0.5)
+	ed.nudge("ry", 15.0)
+	check("Girar 15°", is_equal_approx(CreatorMap.obj_rot(ed.obj(id)).y, 15.0))
+	ed.undo()
+	check("Deshacer el giro", is_equal_approx(CreatorMap.obj_rot(ed.obj(id)).y, 0.0))
+	ed.redo()
+	check("Rehacer el giro", is_equal_approx(CreatorMap.obj_rot(ed.obj(id)).y, 15.0))
+	ed.duplicate_sel()
+	check("Duplicar", ed.map.objs.size() == 2 and ed.sel.size() == 1 and int(ed.sel[0]) != id)
+	var dup: int = ed.sel[0]
+	ed.select(id, true)
+	ed.group_sel()
+	ed.select(-1)
+	ed.select(dup)
+	check("Agrupar: tocar uno selecciona el grupo", ed.sel.size() == 2)
+	ed.copy_sel()
+	ed.paste()
+	check("Copiar y pegar un grupo (grupo nuevo)", ed.map.objs.size() == 4 and ed.sel.size() == 2 and int(ed.obj(ed.sel[0]).g) != int(ed.obj(id).g))
+	ed.ungroup_sel()
+	check("Desagrupar", int(ed.obj(ed.sel[0]).g) == 0)
+	ed.delete_sel()
+	check("Borrar", ed.map.objs.size() == 2)
+	ed.undo()
+	check("Deshacer el borrado", ed.map.objs.size() == 4)
+	# soltar: una caja elevada baja hasta apoyarse en la plataforma
+	ed.select(-1)
+	var b := ed.add_piece("block")
+	var bo := ed.obj(b)
+	bo.p = CreatorMap.vec_arr(CreatorMap.obj_pos(ed.obj(id)) + Vector3(0, 5, 0))
+	ed.world.place_obj(bo)
+	await frames(2)
+	ed.drop_sel()
+	var top := CreatorMap.obj_pos(ed.obj(id)).y + CreatorMap.obj_size(ed.obj(id)).y
+	check("SOLTAR apoya la pieza encima de la de abajo", absf(CreatorMap.obj_pos(ed.obj(b)).y - top) < 0.05, "%.2f vs %.2f" % [CreatorMap.obj_pos(ed.obj(b)).y, top])
+	ed.set_material("sport_blue")
+	check("Cambiar acabado (solo los permitidos)", String(ed.obj(b).m) == "sport_blue")
+	ed.set_material("lava")
+	check("Ignora acabados no permitidos", String(ed.obj(b).m) == "sport_blue")
+	check("Solo una salida", ed.add_piece("start") > 0 and ed.add_piece("start") == -2)
+	check("Guardado automático marca cambios", ed.dirty)
+	ed.save()
+	check("Guardar", not ed.dirty and CreatorStore.load_map(String(m.id)).objs.size() == ed.map.objs.size())
+	cm.exit_to_projects()
+	await frames(2)
+	check("Salir a MIS MAPAS: sin editor, atleta visible en el escenario de muestra", player.visible and cm.editor == null and cm.state == "maps" and cm.showcase)
+	CreatorMode.close_silent(game)
+	await frames(2)
+
+# ------------------------------------------------------------------ gestos
+
+func _touch(idx: int, pos: Vector2, pressed: bool) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = idx
+	e.position = pos
+	e.pressed = pressed
+	CreatorMode.current.ui._gui_input(e)
+
+func _drag(idx: int, pos: Vector2, rel: Vector2) -> void:
+	var e := InputEventScreenDrag.new()
+	e.index = idx
+	e.position = pos
+	e.relative = rel
+	CreatorMode.current.ui._gui_input(e)
+
+func t_showcase() -> void:
+	var m := CreatorShowcase.make()
+	check("El mapa de muestra de la portada es un mapa válido", CreatorMap.validate(m, true).is_empty(), str(CreatorMap.validate(m, true)))
+
+func t_gestures() -> void:
+	var m := CreatorMap.new_map("Gestos", "Tester")
+	var o := CreatorMap.make_obj(m, "platform", Vector3(0, 0, 0))
+	o.s = [4.0, 0.5, 4.0]
+	m.objs.append(o)
+	var cm := await _open_editor(m)
+	var ed := cm.editor
+	ed.target = Vector3.ZERO
+	ed.dist = 20.0
+	await frames(2)
+	var sp := ed.cam.unproject_position(ed.world.global_transform * Vector3(0, 0.5, 0))
+	_touch(0, sp, true)
+	_touch(0, sp, false)
+	check("Tocar una pieza la selecciona", ed.sel == [int(o.i)], str(ed.sel))
+	var sky := Vector2(sp.x, 96)   # bajo la barra superior
+	_touch(0, sky, true)
+	_touch(0, sky, false)
+	check("Tocar el cielo quita la selección", ed.sel.is_empty())
+	ed.select(int(o.i))
+	ed.tool = "move"
+	var x0 := CreatorMap.obj_pos(ed.obj(int(o.i))).x
+	var target_sp := ed.cam.unproject_position(ed.world.global_transform * Vector3(3, 0.5, 0))
+	_touch(0, sp, true)
+	var steps := 10
+	for i in steps:
+		var a := sp.lerp(target_sp, (i + 1.0) / steps)
+		_drag(0, a, (target_sp - sp) / steps)
+	_touch(0, target_sp, false)
+	var x1 := CreatorMap.obj_pos(ed.obj(int(o.i))).x
+	check("Arrastrar la pieza la mueve (ajustada a la cuadrícula)", absf(x1 - x0 - 3.0) < 0.6 and is_equal_approx(x1, snappedf(x1, 1.0)), "%.2f -> %.2f" % [x0, x1])
+	ed.undo()
+	check("El arrastre se deshace de una vez", is_equal_approx(CreatorMap.obj_pos(ed.obj(int(o.i))).x, x0))
+	var yaw0 := ed.yaw
+	_touch(0, sky, true)
+	for i in 6:
+		_drag(0, sky + Vector2(20 * (i + 1), 0), Vector2(20, 0))
+	_touch(0, sky + Vector2(120, 0), false)
+	check("Arrastrar fuera de la pieza orbita la cámara", absf(ed.yaw - yaw0) > 0.3 and ed.sel == [int(o.i)])
+	var d0 := ed.dist
+	_touch(0, Vector2(400, 300), true)
+	_touch(1, Vector2(600, 300), true)
+	_drag(1, Vector2(800, 300), Vector2(200, 0))
+	_touch(1, Vector2(800, 300), false)
+	_touch(0, Vector2(400, 300), false)
+	check("Pellizcar acerca/aleja", ed.dist < d0 * 0.8, "%.1f -> %.1f" % [d0, ed.dist])
+	ed.tool = "height"
+	ed.select(int(o.i))
+	var sp2 := ed.cam.unproject_position(ed.world.global_transform * Vector3(0, 0.5, 0))
+	_touch(0, sp2, true)
+	for i in 8:
+		_drag(0, sp2 - Vector2(0, 15 * (i + 1)), Vector2(0, -15))
+	_touch(0, sp2 - Vector2(0, 120), false)
+	check("ALTURA: arrastrar hacia arriba sube la pieza", CreatorMap.obj_pos(ed.obj(int(o.i))).y > 0.4, "%.2f" % CreatorMap.obj_pos(ed.obj(int(o.i))).y)
+	CreatorMode.close_silent(game)
+	await frames(2)
+
+# ------------------------------------------------------------------ probar
+
+func _course() -> Dictionary:
+	var m := CreatorMap.new_map("Circuito", "Tester")
+	m.env.sea = true
+	var add := func(t: String, p: Vector3, s = null, c = null) -> Dictionary:
+		var o := CreatorMap.make_obj(m, t, p)
+		if s != null:
+			o.s = CreatorMap.vec_arr(s)
+		if c != null:
+			o.c = c
+		m.objs.append(o)
+		return o
+	add.call("start", Vector3(0, 0, 0))
+	add.call("platform", Vector3(8, 0, -10), Vector3(4, 0.3, 6))
+	add.call("checkpoint", Vector3(0, 0, -10))
+	add.call("mover", Vector3(12, 0, -10), Vector3(2.4, 0.4, 2.4), {"dist": 4.0, "period": 4.0, "axis": "x", "phase": 0.0})
+	add.call("spinner", Vector3(-12, 0, -10), Vector3(8, 1.0, 8), {"speed": 0.35, "phase": 0.0})
+	add.call("finish", Vector3(0, 0, -24))
+	return m
+
+func t_play() -> void:
+	var m := _course()
+	var cm := await _open_editor(m)
+	var ed := cm.editor
+	ed.yaw = 1.234
+	ed.add_piece("block")
+	var undo_n := ed.undo_stack.size()
+	cm.start_play(true)
+	await frames(2)
+	check("PROBAR: el atleta aparece en la salida", player.visible and player.global_position.distance_to(cm.world.start_spot()[0]) < 1.0,
+		str(player.global_position) + " vs " + str(cm.world.start_spot()[0]))
+	check("PROBAR: cámara del juego y mallas fusionadas", game.camera.cam.current and cm.world.editor == false)
+	for i in 300:
+		await get_tree().physics_frame
+		if game.router.enabled:
+			break
+	check("Cuenta atrás y control", game.router.enabled)
+	# correr hacia -z: sale de la salida (arranca el tiempo), sube a la plataforma, cruza el checkpoint
+	_script = func(i: InputIntent, _ff: int): i.move = Vector2(0, 1)
+	player.camera_yaw = 0.0
+	for i in 240:
+		await get_tree().physics_frame
+		if cm.play.cp_reached.size() > 0:
+			break
+	_script = Callable()
+	check("Arranca el cronómetro al salir", cm.play.running and cm.play.time > 0.2, str(cm.play_state()))
+	check("Checkpoint alcanzado corriendo", cm.play.cp_reached.size() == 1, str(cm.play_state()) + " pos " + str(player.global_position - cm.world.global_position))
+	# meta (atajo: se lleva al atleta delante de la meta y corre a través)
+	game.place_player_at(cm.world.global_transform * Vector3(0, 0.1, -20), Vector3.FORWARD)
+	_script = func(i: InputIntent, _ff: int): i.move = Vector2(0, 1)
+	for i in 180:
+		await get_tree().physics_frame
+		if cm.play.done:
+			break
+	_script = Callable()
+	check("Cruzar la meta termina la carrera", cm.play.done)
+	check("Guarda el récord del mapa", SaveData.get_record("creator_" + String(m.id), null) != null)
+	check("Muestra el resultado", not cm.ui._result.is_empty())
+	# repetir y caída al agua
+	cm.play.restart()
+	for i in 300:
+		await get_tree().physics_frame
+		if game.router.enabled:
+			break
+	game.place_player_at(cm.world.global_transform * Vector3(0, 0.2, 70.0), Vector3.FORWARD)
+	player.global_position = cm.world.global_transform * Vector3(0, 0.2, 70.0)
+	# fuera del suelo (60 m de lado por defecto 120: se lleva más allá del borde)
+	player.global_position = cm.world.global_transform * Vector3(0, -3.0, 80.0)
+	await frames(3)
+	check("Caer al agua devuelve a la salida/checkpoint", cm.play.falls >= 1 and (player.global_position - cm.world.global_position).y > -0.5, str(cm.play_state()))
+	# plataforma móvil: lleva al atleta
+	var mv: Dictionary = {}
+	for k in cm.world.movers:
+		if String(cm.world.movers[k].kind) == "slide":
+			mv = cm.world.movers[k]
+	var body: Node3D = mv.node
+	game.place_player_at(body.global_position + Vector3(0, 0.6, 0), Vector3.FORWARD)
+	await frames(20)
+	var rel0: Vector3 = player.global_position - body.global_position
+	var x0 := player.global_position.x
+	await frames(60)
+	var moved := absf(player.global_position.x - x0)
+	var rel1: Vector3 = player.global_position - body.global_position
+	check("La plataforma móvil lleva al atleta encima", moved > 0.5 and Vector2(rel1.x - rel0.x, rel1.z - rel0.z).length() < 0.4, "movió %.2f, deriva %.2f" % [moved, Vector2(rel1.x - rel0.x, rel1.z - rel0.z).length()])
+	# barra giratoria: golpea
+	var falls_before := player.stun
+	var spin_c := cm.world.global_transform * Vector3(-12, 0, -10)
+	var knocked := false
+	for k in 4:
+		game.place_player_at(spin_c + Vector3(2.5, 0.1, 0), Vector3.FORWARD)
+		for i in 200:
+			await get_tree().physics_frame
+			if cm.world._knock_cd > 0.0:
+				knocked = true
+				break
+		if knocked:
+			break
+	check("La barra giratoria derriba al atleta", knocked, "stun %.2f" % falls_before)
+	# volver al editor: misma vista y mismo historial
+	cm.back_to_editor()
+	await frames(3)
+	check("Volver al editor conserva la vista y el deshacer", cm.editor != null and is_equal_approx(cm.editor.yaw, 1.234) and cm.editor.undo_stack.size() == undo_n and cm.editor.cam.current)
+	check("En el editor el atleta vuelve a ocultarse", not player.visible)
+	CreatorMode.close_silent(game)
+	await frames(2)
+
+# ------------------------------------------------------------------ rendimiento
+
+func t_perf() -> void:
+	var m := CreatorMap.new_map("Grande", "Tester")
+	var types := ["platform", "wall", "block", "pillar", "railing", "kong_box", "vault_box", "ramp", "container", "bar", "stairs", "post"]
+	for i in 600:
+		m.objs.append(CreatorMap.make_obj(m, types[i % types.size()], Vector3((i % 25) * 5.0 - 60.0, 0, (i / 25) * 5.0 - 60.0)))
+	m.objs.append(CreatorMap.make_obj(m, "start", Vector3(0, 0, 70)))
+	var t0 := Time.get_ticks_msec()
+	var cm := await _open_editor(m)
+	var t_edit := Time.get_ticks_msec() - t0
+	var ed_meshes := cm.world.find_children("*", "MeshInstance3D", true, false).size()
+	t0 = Time.get_ticks_msec()
+	cm.start_play(true)
+	var t_play := Time.get_ticks_msec() - t0
+	await frames(2)
+	var play_meshes := cm.world.find_children("*", "MeshInstance3D", true, false).filter(func(n): return n.is_visible_in_tree()).size()
+	print("PERF editor %d ms (%d mallas) · probar %d ms (%d mallas tras fusionar)" % [t_edit, ed_meshes, t_play, play_meshes])
+	check("Mapa de 600 piezas: editor en < 6 s", t_edit < 6000, "%d ms" % t_edit)
+	check("Mapa de 600 piezas: PROBAR en < 6 s", t_play < 6000, "%d ms" % t_play)
+	check("Al probar se fusionan las mallas (≤ 60 llamadas fijas)", play_meshes <= 60, "%d mallas" % play_meshes)
+	CreatorMode.close_silent(game)
+	await frames(2)
+
+# ------------------------------------------------------------------ aislamiento
+
+func t_isolation() -> void:
+	var cm := CreatorMode.open(game)
+	cm.new_project()
+	await frames(3)
+	game.show_menu()
+	await frames(3)
+	check("Ir al menú cierra el editor y quita el mapa", CreatorMode.current == null and game.get_node_or_null("CreatorWorld") == null and game.get_node_or_null("CreatorEditor") == null)
+	check("Tras salir, el atleta vuelve a verse y la cámara del juego manda", player.visible and game.camera.cam.current)
+	game.start_mode("freerun")
+	await frames(5)
+	check("Los modos de siempre siguen funcionando", game.mode != null and game.mode.id == "freerun" and player.process_mode != Node.PROCESS_MODE_DISABLED)
+	check("Hay proyectos guardados de las pruebas", CreatorStore.list().size() > 0)

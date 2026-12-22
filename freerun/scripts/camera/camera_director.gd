@@ -131,9 +131,19 @@ func update(dt: float, side_room: Callable) -> void:
 		p.len = lerpf(float(p.len), 1.2, a)
 	_update_side(dt, side_room)
 	# Muelle del impulso de aterrizaje (vuelve a 0 sin oscilar mucho)
+	# Pasos cortos (≤ 1/60 s) y semiimplícito: un fotograma lento (carga de un mapa) no puede
+	# hacer divergir el muelle (antes la cámara acababa en el infinito y la pantalla salía gris)
 	var w := 14.0
-	_kick_v += (-w * w * _kick - 2.0 * 0.55 * w * _kick_v) * dt
-	_kick += _kick_v * dt
+	var left := minf(dt, 0.25)
+	while left > 0.0:
+		var h := minf(left, 1.0 / 60.0)
+		_kick_v += (-w * w * _kick - 2.0 * 0.55 * w * _kick_v) * h
+		_kick += _kick_v * h
+		left -= h
+	if not is_finite(_kick) or not is_finite(_kick_v):
+		_kick = 0.0
+		_kick_v = 0.0
+	_kick = clampf(_kick, -0.4, 0.4)
 	_trauma = maxf(0.0, _trauma - dt * (1.6 if hard_landing else 2.6))
 	# Fase de zancada: más rápida cuanto más corre
 	var spd := player.speed() if player.state == PlayerController.State.GROUND else 0.0

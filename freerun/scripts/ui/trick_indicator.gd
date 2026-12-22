@@ -191,6 +191,8 @@ func _timer_value() -> float:
 		return -1.0
 	var g = ui.game
 	var m = g.get("mode")
+	if m != null and m.get("hide_hud_timer") == true:     # el modo dibuja su propio cronómetro (Creator)
+		return -1.0
 	if m != null:
 		if m.has_method("is_comp") and m.is_comp() and "elapsed" in m:
 			return float(m.elapsed)

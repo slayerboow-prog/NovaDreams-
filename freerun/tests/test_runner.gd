@@ -230,6 +230,7 @@ func _run_all() -> void:
 	await t_vault_hands()
 	await t_combo_logic()
 	await t_flow()
+	await t_camera_spring_hitch()
 	await t_camera()
 	await t_spanish_names()
 	await t_glyphs()
@@ -239,6 +240,7 @@ func _run_all() -> void:
 	await t_procgen()
 	t_level_designer()
 	await t_modalities()
+	await t_origins()
 	await t_challenge_park()
 
 func t_locomotion() -> void:
@@ -1541,6 +1543,20 @@ func t_spanish_names() -> void:
 			missing.append(n)
 	check("Nombres en español: todos los trucos y movimientos tienen traducción", missing.is_empty(), str(missing))
 	check("Nombres en español: ejemplos", MoveNames.es("Backflip") == "Mortal atrás" and MoveNames.es("Round-off") == "Rondada" and MoveNames.es("Back Handspring") == "Flic-flac", "")
+
+func t_camera_spring_hitch() -> void:
+	# Fotogramas lentos (carga de un mapa, p. ej. al entrar en FREERUN CREATOR) justo después de
+	# aterrizar: el muelle del rebote de la cámara no puede divergir (antes acababa en el infinito)
+	var d: CameraDirector = game.camera.director
+	d._on_landed({"impact": 12.0})
+	var ok := true
+	for i in 30:
+		d.update(0.4, func(_s): return 1.0)
+		ok = ok and d.shake_offset().is_finite() and absf(d.shake_offset().y) < 1.0
+	for i in 60:
+		d.update(1.0 / 60.0, func(_s): return 1.0)
+	await get_tree().process_frame
+	check("Cámara: fotogramas lentos tras aterrizar no disparan el rebote (sigue finito y < 1 m)", ok and game.camera.cam.global_position.is_finite(), str(d.shake_offset()))
 
 func t_camera() -> void:
 	var touch: TouchControls = game.ui.touch
@@ -8637,15 +8653,84 @@ func _park_bot(pk: ChallengePark) -> Dictionary:
 	Settings.parkour_auto = keep_auto
 	return st
 
-## Cuatro modalidades en el menú y nada de lo que existía se pierde (solo cambia de sitio).
+## ORIGINS: 8 capítulos por la isla; las misiones cuentan dentro de la zona y dan premio.
+func t_origins() -> void:
+	check("ORIGINS: 8 capítulos con 3 misiones cada uno y salida en el mapa",
+		Origins.CHAPTERS.size() == 8 and Origins.CHAPTERS.all(func(d): return d.m.size() == 3 and game.level_info.spawns.has(String(d.spawn))), "")
+	var keep := {}
+	for c in 8:
+		for m in 3:
+			keep[Origins.key(c, m)] = SaveData.records.get(Origins.key(c, m))
+			SaveData.records.erase(Origins.key(c, m))
+	check("ORIGINS: al empezar solo está abierto el capítulo 1", Origins.unlocked(0) and not Origins.unlocked(1), "")
+	var coins0: int = SaveData.coins
+	var o := Origins.start(game, 0)
+	await frames(3)
+	check("ORIGINS: el capítulo 1 lleva al distrito Origins", o != null and Origins.current == o and o.in_zone()
+		and player.global_position.distance_to(game.level_info.spawns["origins"][0]) < 2.0, str(player.global_position))
+	o.progress("moves", 10)
+	o.progress("chain", 2)
+	check("ORIGINS: una misión cumplida se guarda y da monedas", Origins.done(0, 0) and not Origins.done(0, 1) and SaveData.coins > coins0, "")
+	o.progress("chain", 3)
+	check("ORIGINS: con 2 misiones se abre el capítulo 2", Origins.unlocked(1) and Origins.stars(0) == 2, "")
+	player.global_position = o.origin + Vector3(400, 0, 0)
+	await frames(2)
+	o._on_banked(99999, {"moves": 9})
+	check("ORIGINS: fuera de la zona las misiones no cuentan", not Origins.done(0, 2), "")
+	game.start_mode("freerun")
+	await frames(2)
+	check("ORIGINS: al cambiar de modo se quita el capítulo y su HUD", Origins.current == null, "")
+	for k in keep:
+		if keep[k] == null:
+			SaveData.records.erase(k)
+		else:
+			SaveData.records[k] = keep[k]
+	SaveData.save()
+
+## Modalidades en el menú y nada de lo que existía se pierde (solo cambia de sitio).
 func t_modalities() -> void:
 	game.show_menu()
 	await get_tree().process_frame
 	var mm: KitMenu = game.ui.find_children("*", "KitMenu", true, false)[0]
 	mm._go("modes")
-	var titles: Array = mm.cards.map(func(c): return String(c.title).replace("\n", " "))
-	check("Modalidades: HISTORIA, COMPETITIVO, DESAFÍOS y ENTRENAMIENTO en el menú", titles.size() == 4
-		and titles[0] == "MODO HISTORIA" and titles[1] == "COMPETITIVO" and titles[2] == "DESAFÍOS" and titles[3].begins_with("ENTRENA"), str(titles))
+	await get_tree().process_frame
+	var pids: Array = ModeHub.PAGES.map(func(p): return String(p.id))
+	check("Modalidades: HISTORIA, ORIGINS, NEON DISTRICT, DESAFÍOS, COMPETITIVO, FREERUN CREATOR y ENTRENAMIENTO",
+		pids == ["historia", "origins", "neon", "desafios", "competitivo", "creator", "train"] and mm.hub.visible and mm.cards.is_empty(), str(pids))
+	var miss_art := []
+	for p in ModeHub.PAGES:
+		if not mm.hub._tex.has(String(p.art)):
+			miss_art.append(p.art)
+	check("Modalidades: cada pantalla tiene su arte", miss_art.is_empty(), str(miss_art))
+	# cada pantalla: el botón pintado cae dentro de la pantalla y el panel no se corta
+	var bad := []
+	mm.hub.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	mm.hub.size = Vector2(1600, 740)          # pantalla de móvil en horizontal (≈ 2,16 : 1)
+	for i in ModeHub.PAGES.size():
+		mm.hub.show_page(i, false)
+		for h in mm.hub.pg().hits:
+			var r: Rect2 = mm.hub.to_screen(h[1])
+			if not Rect2(Vector2.ZERO, mm.hub.size).encloses(r):
+				bad.append("%s:%s" % [mm.hub.pg().id, h[0]])
+	check("Modalidades: botones y selectores dentro de la pantalla en todas las modalidades", bad.is_empty(), str(bad))
+	mm.hub.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# pulsar ENTRAR en HISTORIA abre la lista de circuitos; ORIGINS sus 8 capítulos
+	mm.hub.show_page(0, false)
+	mm.hub._activate("play")
+	check("Modalidades: JUGAR de HISTORIA abre los circuitos", mm.screen == "story" and mm.cards.size() > 0 and not mm.hub.visible, mm.screen)
+	mm._go("modes")
+	mm.hub.show_page(1, false)
+	mm.hub._activate("play")
+	check("ORIGINS: ENTRAR abre los capítulos (4 por página, 8 en total)", mm.screen == "origins" and mm.cards.size() == 4 and mm._pages() == 2, mm.screen)
+	var d0 := ModeHub.story_diff()
+	mm._go("modes")
+	mm.hub.show_page(0, false)
+	mm.hub._activate("diff_r")
+	check("HISTORIA: el selector de dificultad cambia y se guarda", ModeHub.story_diff() == (d0 + 1) % 3, str(ModeHub.story_diff()))
+	ModeHub.set_story_diff(d0)
+	# deslizar pasa de modalidad
+	mm.hub.show_page(2, false)
+	check("Modalidades: NEON DISTRICT con zonas animadas en el arte", int(mm.hub._art.material.get_shader_parameter("zn")) > 0, "")
 	var ids := []
 	for e in KitMenu.COMP:
 		ids.append(String(e[0]))
