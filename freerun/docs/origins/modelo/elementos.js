@@ -150,7 +150,7 @@
   e(90, 'F5', [8, 6, 0], 2, M, 'Cofres de las Cámaras', 'Seis cofres; se abren con la Llave de los Escribas. Este es el mayor', 'Cadenas que salen del agua', 'Piezas del traje Trazador', 'E', 5);
   e(91, 'C5', [3, 3, 30.7], 2, M, 'El nido de la Torre', 'Trepar por fuera del campanario hasta la azotea del Disco A', 'Un brillo detrás del Disco', 'Reliquia 1', 'L', 1);
   e(92, 'F3', [4, -4, 10], 4, D, 'La reliquia del Reloj', 'Solo se alcanza en los 5 s en que la sala se vacía', 'Una campanilla enterrada', 'Reliquia 9', 'C', 5);
-  e(93, 'H4', [4, -16, 0], 2, M, 'El hueco del estandarte', 'Detrás de la tela hay una hornacina a la que se llega por la pared', 'La tela no se mueve donde hay hueco', 'Reliquia 10', 'L', 3);
+  e(93, 'H4', [4, -16, 0], 2, M, 'El hueco del estandarte', 'Detrás de la tela hay una hornacina a la que se llega por la pared', 'La tela no se mueve donde hay hueco', 'Moneda antigua del estandarte', 'L', 3);
   e(94, 'E2', [-14, 0, -4], 2, M, 'El barco hundido', 'Bucear hasta la bodega, 9 s de ida', 'El mástil asoma con el agua baja', 'Pieza de llave del lago', 'L', 5);
   e(95, 'F5', [-8, -4, 0], 2, M, 'La mesa de los Fundadores', 'Sale del agua cuando resuelves la Cisterna', 'Un círculo de piedra bajo el agua', 'Dos puntos de habilidad', 'C', 5);
   e(96, 'A5', [9, -6, 1], 4, D, 'El Muro de Medallas', 'Un hueco por circuito; solo cuenta terminarlo sin fallar', 'Los huecos vacíos se ven', 'Color dorado para el traje', 'E', 5);
@@ -172,7 +172,7 @@
   // 8 · templo
   e(111, 'H2', [0, 0, 0], 3, D, 'Los Anillos del Pozo', 'Tres anillos de 17 m que giran media vuelta y cambian de puerta', 'Trinquete, con agua en el Reloj', 'Acceso a las salas altas', 'C', 3);
   e(112, 'H2', [2, -2, 10], 3, D, 'La Espiral del Eje', 'Subir 29 m alrededor de la columna mientras se mueve', 'Con el Eje en marcha', 'Atajo del fondo a la Linterna', 'C', 3);
-  e(113, 'H2', [-6, 6, 18], 4, X, 'Los Aros', 'Seis aros colgados: balanceo y giro en el aire', 'Con el óculo abierto', 'Reliquia 12', 'L', 4);
+  e(113, 'H2', [-6, 6, 18], 4, X, 'Los Aros', 'Seis aros colgados: balanceo y giro en el aire', 'Con el óculo abierto', 'Medalla de los Aros', 'L', 4);
   e(114, 'H2', [10, 0, 12], 3, M, 'Los Brazos', 'Pasarelas que salen del muro al bajar el Eje', 'La posición del Eje', 'Puente a la sala del Vuelo', 'E', 3);
   e(115, 'H3', [-6, -18, -28], 2, D, 'Las Hornacinas', 'Cuatro cuartos en las paredes; cada uno se abre en un estado de la máquina', 'Relieves sin acabar', 'Reliquia 11 y dos cofres', 'C', 4);
   e(116, 'H4', [0, 0, 0], 4, M, 'La Vuelta al Templo', 'Circuito de 300 m por galerías, torres y molduras', 'Banderín rojo', 'Medallas del Templo y su fantasma', 'L', 5);

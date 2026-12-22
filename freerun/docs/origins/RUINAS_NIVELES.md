@@ -31,6 +31,8 @@ Es la idea que pediste como obligatoria. Sus reglas:
 
 Hay siete Marcas del Trazador y cinco abren el Santuario. Cada una se gana en su ruta muda **o** con una aventura secundaria, para que nadie se quede fuera de la historia.
 
+La octava ruta, «Los que miran hacia abajo», no da Marca a propósito. Lleva a un mural con las siete Marcas y un hueco sin firma: las que tienes se encienden y, con las siete, pones la tuya. No cierra el paso a nada y se puede encontrar antes o después del Santuario.
+
 ### 1. El corazón del coloso
 
 |  |  |
@@ -518,7 +520,7 @@ La cámara central: 26 × 26 m, 58 m de alto y el Eje en medio. *Punto de contro
 | 84 | **Las Tres Palancas del Eje.** A 0, +12 y +24 m; hay que ir de una a otra antes de que vuelvan. *Cambia el lugar* | 0 / 98 / 12 | 3 · Difícil | Suben tres notas distintas | Gobiernas el Eje | Por crear · bloque 3 |
 | 111 | **Los Anillos del Pozo.** Tres anillos de 17 m que giran media vuelta y cambian de puerta. *Cambia el lugar* | 0 / 90 / 0 | 3 · Difícil | Trinquete, con agua en el Reloj | Acceso a las salas altas | Por crear · bloque 3 |
 | 112 | **La Espiral del Eje.** Subir 29 m alrededor de la columna mientras se mueve. *Abre paso* | 2 / 88 / 10 | 3 · Difícil | Con el Eje en marcha | Atajo del fondo a la Linterna | Por crear · bloque 3 |
-| 113 | **Los Aros.** Seis aros colgados: balanceo y giro en el aire. *Reto con premio* | −6 / 96 / 18 | 4 · Extrema | Con el óculo abierto | Reliquia 12 | Lista · bloque 4 |
+| 113 | **Los Aros.** Seis aros colgados: balanceo y giro en el aire. *Reto con premio* | −6 / 96 / 18 | 4 · Extrema | Con el óculo abierto | Medalla de los Aros | Lista · bloque 4 |
 | 114 | **Los Brazos.** Pasarelas que salen del muro al bajar el Eje. *Abre paso* | 10 / 90 / 12 | 3 · Media | La posición del Eje | Puente a la sala del Vuelo | Empezada · bloque 3 |
 
 #### Salas de los Sellos
@@ -543,7 +545,7 @@ Cuatro fachadas de 74 m y dos galerías. *Punto de control.*
 | N.º | Elemento y función | Ubicación | Capa y dificultad | Cómo se activa o qué lo delata | Recompensa | Mecánica |
 |---|---|---|---|---|---|---|
 | 15 | **Las repisas del Templo.** Piezas de 60 cm que salen de la fachada oeste. *Abre paso* | −38 / 104 / 5 | 2 · Media | Sombras cortas donde la pared debería ser lisa | Acceso a la primera terraza sin puerta | Lista · bloque 3 |
-| 93 | **El hueco del estandarte.** Detrás de la tela hay una hornacina a la que se llega por la pared. *Recompensa por buscar* | −36 / 74 / 0 | 2 · Media | La tela no se mueve donde hay hueco | Reliquia 10 | Lista · bloque 3 |
+| 93 | **El hueco del estandarte.** Detrás de la tela hay una hornacina a la que se llega por la pared. *Recompensa por buscar* | −36 / 74 / 0 | 2 · Media | La tela no se mueve donde hay hueco | Moneda antigua del estandarte | Lista · bloque 3 |
 | 116 | **La Vuelta al Templo.** Circuito de 300 m por galerías, torres y molduras. *Reto con premio* | −40 / 90 / 0 | 4 · Media | Banderín rojo | Medallas del Templo y su fantasma | Lista · bloque 6 |
 
 #### Fachadas altas
