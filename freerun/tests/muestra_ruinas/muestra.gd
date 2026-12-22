@@ -179,6 +179,8 @@ func _trozos() -> void:
 		return
 	derrumbe = Derrumbe.new()
 	add_child(derrumbe)
+	for c in man.get("columnas", []):
+		derrumbe.columna(c, float(c.pie[1]) + 0.02)
 	var mats := {}
 	for t in man.trozos:
 		var l := []

@@ -266,6 +266,71 @@ func _derrumbe() -> void:
 	print("DERRUMBE cruza ", player.global_position.x > 0.0, " y mínima ", snappedf(st.min, 0.01), " trozos ", total, " firmes ", firmes, " simulados a la vez ", d.max_activos, " impactos ", golpes[0], " dibujos antes ", st.get("dib0"), " máximo ", st.get("dib"), " física peor ms ", snappedf(st.peor, 0.1))
 
 ## Seguridad del derrumbe con el personaje real. --caso=foso (quieto debajo mientras cae todo) | parado (se queda sobre un arco que cede)
+## La columna del sur: se pisa la losa, cae cruzada sobre el foso y se vuelve por encima. La otra se parte en la plaza.
+func _columna() -> void:
+	game.ui.visible = false
+	var d := _armar()
+	var losa := Vector3(20, 0, 13.2)
+	await place(Vector3(26.5, 0.1, 9.5) if not arg.has("bajo") else Vector3(20, 0.1, 35.6), Vector3(-0.8, 0, 0.5).normalized())
+	print("inicio fotograma ", Engine.get_frames_drawn())
+	var st := {"t": -1, "mx": 0.0, "min": 9.0, "sube": -1, "sf": -99, "bail": 0}
+	player.bailed.connect(func(_r): st.bail += 1)
+	if arg.has("bajo"):
+		d.ceder(200, 1.6)
+	d.tramo_roto.connect(func(v, _s): if v == 200 and not arg.has("bajo"): d.ceder(201, 1.1))
+	var col: Derrumbe.Columna = d.vanos[200]
+	_script = func(i: InputIntent, k: int):
+		var p := player.global_position
+		var dz := ruinas.grupo(290)
+		if Vector2(p.x - losa.x, p.z - losa.z).length() < 0.8 and st.t < 0:
+			st.t = k
+			d.ceder(200, 1.6)
+		dz.position.y = move_toward(dz.position.y, -0.11 if st.t >= 0 else 0.0, 0.006)
+		if arg.has("bajo"):
+			return
+		if st.t < 0:
+			i.move = hacia(losa)
+		elif k - st.t < 60:
+			i.move = hacia(Vector3(24.5, 0, 14.5))
+		elif col.echada:
+			if p.z < 17.4 and p.y < 1.2:
+				i.move = hacia(Vector3(20, 0, 25)) if absf(p.x - 20) < 0.35 else hacia(Vector3(20, 0, 15.6)) * clampf(p.distance_to(Vector3(20, p.y, 15.6)) * 0.4, 0.25, 1.0)
+				if absf(p.x - 20) < 0.5 and p.z > 16.2 and k - st.sf > 40:
+					st.sf = k
+			else:
+				i.move = hacia(Vector3(20, 0, p.z + 5)) if p.z < 40 else Vector2.ZERO
+				if p.z > 17.0 and p.z < 18.6 and p.y < 2.0 and k - st.sf > 40:
+					st.sf = k
+			i.sprint = p.y > 1.8 and p.z > 20.0
+			i.jump_pressed = k == st.sf
+			i.jump_held = k - st.sf < 16
+			if p.z > 20 and p.z < 34: st.min = minf(st.min, p.y)
+		if arg.has("traza") and k % 20 == 0: print(k, " ", p.snappedf(0.01), " e ", player.state, " th ", snappedf(col.th, 0.01), " om ", snappedf(col.om, 0.01), " act ", d.activos)
+	var c: Camera3D
+	if arg.has("lado"):
+		c = Camera3D.new()
+		add_child(c)
+		c.fov = 60
+		c.make_current()
+		if arg.lado == "plaza":
+			c.look_at_from_position(Vector3(23.0, 2.4, 17.0), Vector3(25.2, 2.0, 8.6))
+		else:
+			c.look_at_from_position(Vector3(37.5, 6.5, 33.0), Vector3(20.5, 4.0, 24.5))
+	var tomas := (arg.get("tomas", "") as String).split(",", false)
+	var dur := int(arg.get("dur", "1000"))
+	for k in dur:
+		await get_tree().physics_frame
+		if str(k) in tomas:
+			await shot("c%04d" % k)
+	_script = Callable()
+	var p := player.global_position
+	print("COLUMNA ", "bajo" if arg.has("bajo") else "cruza", " fin ", p.snappedf(0.01), " y mínima sobre el foso ", snappedf(st.min, 0.01), " caídas ", st.bail, " echada ", col.echada, " botes ", col.botes, " vuelco s ", snappedf(col.t, 0.1), " activos ", d.activos)
+	var bajos := 0
+	for v in [200, 201]:
+		for t in d.vanos[v].trozos:
+			if t.body.position.y < -0.2 and v == 201: bajos += 1
+	print("  hundidos en la plaza ", bajos, "  velocidad al pararse ", snappedf(d.parada_max, 0.001), "  huella ", snappedf(d.vanos[201].trozos.reduce(func(a, t): return a + t.body.position.x + t.body.position.z * 3.0, 0.0), 0.001))
+
 func _rodado(d: Derrumbe) -> void:
 	var s: Array = d.rodado.map(func(q): return q[0])
 	var m: Array = d.rodado.map(func(q): return q[1])

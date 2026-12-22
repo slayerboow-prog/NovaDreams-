@@ -190,6 +190,26 @@ def columna(x, y, z, h, r, cap=True, tumb=None, k=.1):
 def tumbada(x, y, z, an, l, r):
     c, s = math.cos(an), math.sin(an); m = np.array([[0, -s, c], [0, c, s], [-1, 0, 0]], float); columna(0, 0, 0, l, r, tumb=lambda P, o=1: np.asarray(P) @ m.T + np.array([x, y, z + r * .93]) * o); u = np.array([c, s])
     solid(min(x, x + c * l) - r * .7, min(y, y + s * l) - r * .7, z, max(x, x + c * l) + r * .7, max(y, y + s * l) + r * .7, z + r * 1.7) if min(abs(c), abs(s)) < .3 else None
+COLS = []
+def cae(v, x, y, z, h, r, d, modo):
+    """Columna que se derrumba: la basa queda en su sitio y cada tambor, y el capitel, son un trozo aparte."""
+    G.GR = '#%d' % v; columna(x, y, z, h, r); G.GR = ''; n = max(1, round(h / 1.35)); m = G.M.pop('trim#%d' % v); of = 0; G.COL[-1] = (*G.COL[-1][:7], v, 0)
+    for P, N, UV, T, KK in zip(m['P'], m['N'], m['UV'], m['T'], m['K']):
+        T = T - of; of += len(P); zc = (P[:, 2].min() + P[:, 2].max()) / 2; q = -1 if zc < z else n if zc > z + h - .02 else int((zc - z) / h * n); e = G.M.setdefault('trim' if q < 0 else 'trim#%d.%d' % (v, q), dict(P=[], N=[], UV=[], T=[], K=[], n=0))
+        for a, b in zip(('P', 'N', 'UV', 'K'), (P, N, UV, KK)): e[a].append(b)
+        e['T'].append(T + e['n']); e['n'] += len(P)
+    for q in range(n + 1):
+        za, zb = (z + h * q / n, z + h * (q + 1) / n - .015) if q < n else (z + h, z + h + .56); ra = r * (1 - .14 * q / n) if q < n else r * 1.15; G.GR = '#%d.%d' % (v, q); m = 20
+        for zz, sg in ((za, -1), (zb, 1)):
+            if q == n and sg > 0: continue
+            rr = ra * .955; c = [(x, y, zz + sg * .002)] + [(x + rr * math.cos(math.tau * i / m), y + rr * math.sin(math.tau * i / m), zz) for i in range(m)]
+            add('core', c, [(0, 0, sg)] * (m + 1), [(p[0] / 2, p[1] / 2) for p in c], [(0, i + 1, (i + 1) % m + 1) for i in range(m)], [(0, .4, .5, 0)] * (m + 1))
+        TR.append(dict(v=v, s=0, k='tambor' if q < n else 'capitel', c=q, p=[[x + ra * math.cos(math.tau * (i + .5) / 14), y + ra * math.sin(math.tau * (i + .5) / 14), zz] for i in range(14) for zz in (za, zb)]))
+    G.GR = ''; COLS.append(dict(v=v, pie=[x, z, -y], dir=[d[0], 0, -d[1]], h=h, r=r, modo=modo))
+# la gran columna del sur cruza el foso al caer; la otra se parte en la plaza
+cae(200, CX, -18.1, .45, 17, .95, (0, -1), 'puente'); cae(201, 29.5, -8.6, .4, 6.6, .56, (-1, 0), 'rota')
+solid(CX - 14, -62, -7, CX + 16, -34.1, 0); solid(CX - 1.5, -19.6, 0, CX + 1.5, -16.6, .3)
+G.GR = '#290'; block(CX, -13.2, 0, 1.7, 1.7, .14, 'floor', .04, 0, (0, .1, .9, 0)); G.GR = ''   # losa que hace de palanca
 CO = []
 for i in range(18):
     a = math.tau * (i + .5) / 18
@@ -261,4 +281,4 @@ for i in range(0, 36):   # hiedra en las orillas
 for i in range(1, NV): 
     if i % 3 == 1: x = -LEN + i * PS; hiedra((x - PW / 2, -W / 2, BED), (1, 0, 0), (0, 0, 1), (0, -1, 0), [(PW / 2, 1.0, .5, 24)])
 print('vegetación', K.vn // 2, 'hierba', cnt, round(time.time() - K.t0, 1), flush=True)
-K.hornear(SKY, OUT, SMP, TREE, -999, dict(seco=1, rampas=[], largo=LEN, vanos=HU, trozos=[dict(t, s=int(t['s']), c=int(t['c']), p=[[round(float(a), 3), round(float(c), 3), round(-float(b), 3)] for a, b, c in t['p']]) for t in TR]))
+K.hornear(SKY, OUT, SMP, TREE, -999, dict(seco=1, rampas=[], largo=LEN, vanos=HU, columnas=COLS, trozos=[dict(t, s=int(t['s']), c=int(t['c']), p=[[round(float(a), 3), round(float(c), 3), round(-float(b), 3)] for a, b, c in t['p']]) for t in TR]))

@@ -51,6 +51,22 @@ class Vano:
 	var fundido := false
 	var roto := false
 	var pila := false
+	var alto := ALTO
+	var medio := Vector3.ZERO
+
+## Columna: vuelca como un péndulo invertido sobre el canto de su base (lento al principio, y cada vez más deprisa).
+class Columna:
+	extends Vano
+	var eje := Vector3.RIGHT              # giro que la lleva hacia donde cae
+	var quicio := Vector3.ZERO            # canto sobre el que gira
+	var h := 1.0
+	var r := 0.5
+	var puente := false                   # true: queda entera, cruzada, y se pisa; false: se parte y los tambores ruedan
+	var tope := PI * 0.5                  # ángulo en que toca la otra orilla
+	var th := 0.0
+	var om := 0.0
+	var botes := 0
+	var echada := false
 
 var vanos := {}
 var jugador: Node3D
@@ -133,6 +149,20 @@ func trozo(d: Dictionary, piezas: Array) -> void:
 	tr.va = va
 	va.trozos.append(tr)
 
+## c: {v, pie, dir, h, r, modo}. baja: cuánto más abajo que el pie está el suelo donde cae. Se llama antes que trozo().
+func columna(c: Dictionary, baja := 0.0) -> void:
+	var va := Columna.new()
+	add_child(va.entero)
+	vanos[int(c.v)] = va
+	var d := Vector3(c.dir[0], 0, c.dir[2]).normalized()
+	va.h = c.h
+	va.r = c.r
+	va.puente = c.modo == "puente"
+	va.eje = Vector3.UP.cross(d)
+	va.quicio = Vector3(c.pie[0], c.pie[1], c.pie[2]) + d * va.r
+	va.tope = PI * 0.5 + asin(clampf(baja / va.h, -0.5, 0.5))
+	va.alto = INF
+
 func pisar(v: int, tramo: int, cuerpo: StaticBody3D) -> void:
 	var va := vano(v)
 	if not va.suelo.has(tramo):
@@ -152,6 +182,9 @@ func cerrar() -> void:
 			va.pila = tr.tipo == "pila"
 		va.x = (a + b) * 0.5
 		va.ancho = maxf(b - a, 0.5)
+		va.medio = Vector3(va.x, -4, 0)
+		if va is Columna:
+			va.medio = va.quicio + va.eje.cross(Vector3.UP) * va.h * 0.5
 
 ## origen: en su sitio, antes de romperse.
 func _fundir(va: Vano, origen: bool) -> Node3D:
@@ -193,6 +226,8 @@ func ceder(i: int, tension := 1.0, orden := []) -> void:
 					propios[m] = m.duplicate()
 					va.mats.append(propios[m])
 				mi.material_override = propios[m]
+	if va is Columna:
+		return
 	for o in orden:
 		for tr in va.trozos:
 			if tr.tramo == int(o[0]) and tr.suelta_en < 0.0:
@@ -214,7 +249,10 @@ func _physics_process(dt: float) -> void:
 		if va.t < 0.0 or va.fundido:
 			continue
 		va.t += dt
-		_tensar(i, va)
+		if va is Columna:
+			_volcar(i, va, dt)
+		else:
+			_tensar(i, va)
 		for s in va.suelo:
 			var k := [i, s]
 			if _plazos.has(k) and va.t >= float(_plazos[k]) and not (va.suelo[s] as Array).is_empty():
@@ -243,19 +281,7 @@ func _physics_process(dt: float) -> void:
 
 ## Aviso: el movimiento va a golpes, uno por crujido, como la piedra que cede; no un balanceo.
 func _tensar(i: int, va: Vano) -> void:
-	var u := va.t / va.tension
-	if va.crujido < CRUJIDOS.size() and u >= float(CRUJIDOS[va.crujido]):
-		va.crujido += 1
-		var f := float(va.crujido) / CRUJIDOS.size()
-		var p := Vector3(va.x + _rng.randf_range(-0.4, 0.4) * va.ancho, -0.5, _rng.randf_range(-1.8, 1.8))
-		_sonar("crac", p, 0.35 + 0.5 * f, _rng.randf_range(0.8, 1.2))
-		_polvareda(Vector3(p.x, -1.1, p.z), 0.35 + 0.3 * f, 5, 1.6)
-		_esquirlas(Vector3(p.x, -0.9, p.z), 5, 1.2)
-		_sacudir(p, 0.12 + 0.16 * f)
-	var meta := float(va.crujido) / CRUJIDOS.size()
-	va.abierto = lerpf(va.abierto, meta * meta, 0.42)
-	for m in va.mats:
-		m.set_shader_parameter("grieta", va.abierto)
+	_crujir(va, Vector3(va.x + _rng.randf_range(-0.4, 0.4) * va.ancho, -0.5, _rng.randf_range(-1.8, 1.8)))
 	for tr in va.trozos:
 		if tr.libre:
 			continue
@@ -268,6 +294,131 @@ func _tensar(i: int, va: Vano) -> void:
 			continue
 		var des := Vector3(c * 0.028, -0.015 - 0.075 * clave, signf(tr.centro.z) * 0.02) * a
 		tr.body.transform = Transform3D(Basis.from_euler(tr.giro * 0.022 * a + Vector3(0, 0, -c * 0.03 * a)), tr.centro + des + Vector3(0, vib, 0))
+
+## El aviso que comparten todas: crujido, grieta, polvo y sacudida en p.
+func _crujir(va: Vano, p: Vector3) -> void:
+	var u := va.t / va.tension
+	if va.crujido < CRUJIDOS.size() and u >= float(CRUJIDOS[va.crujido]):
+		va.crujido += 1
+		var f := float(va.crujido) / CRUJIDOS.size()
+		_sonar("crac", p, 0.35 + 0.5 * f, _rng.randf_range(0.8, 1.2))
+		_polvareda(p - Vector3(0, 0.6, 0), 0.35 + 0.3 * f, 5, 1.6)
+		_esquirlas(p - Vector3(0, 0.4, 0), 5, 1.2)
+		_sacudir(p, 0.12 + 0.16 * f)
+	var meta := float(va.crujido) / CRUJIDOS.size()
+	va.abierto = lerpf(va.abierto, meta * meta, 0.42)
+	for m in va.mats:
+		m.set_shader_parameter("grieta", va.abierto)
+
+# ------------------------------------------------------------------ columnas
+
+func _volcar(i: int, va: Columna, dt: float) -> void:
+	if va.echada:
+		return
+	var d := va.eje.cross(Vector3.UP)
+	if va.t < va.tension:                              # la base se machaca por el lado hacia el que va a caer
+		_crujir(va, va.quicio + Vector3(0, 0.5, 0) + va.eje * _rng.randf_range(-0.5, 0.5) * va.r)
+		va.th = 0.035 * va.abierto + 0.0012 * va.abierto * sin(_t * 47.0)
+	else:
+		if not va.roto:
+			va.roto = true
+			va.om = 0.05
+			for b in va.suelo.get(0, []):
+				b.queue_free()
+			va.suelo.clear()
+			_sonar("rotura", va.quicio, 1.0, 0.7)
+			_polvareda(va.quicio, 1.6, 14, 2.2)
+			_esquirlas(va.quicio, 18, 2.8)
+			_sacudir(va.quicio, 0.35)
+			tramo_roto.emit(i, 0)
+		va.om += 1.5 * 9.8 / va.h * sin(va.th) * dt
+		va.th += va.om * dt
+	if not va.puente and va.th > 0.7:                  # la fábrica no aguanta el tirón: se abre por las juntas
+		_sonar("rotura", va.quicio + d * va.h * 0.4 + Vector3(0, va.h * 0.6, 0), 0.9, 0.9)
+		for tr in va.trozos:
+			_poner(va, tr)
+			_lanzar(va, tr)
+		va.echada = true
+		return
+	if va.puente and va.th >= va.tope:
+		va.th = va.tope
+		if va.om > 0.09:
+			_tocar(va, d, clampf(va.om / 1.2, 0.0, 1.0))
+			va.om *= -0.17
+		else:
+			va.om = 0.0
+			_tender(va, d)
+	for tr in va.trozos:
+		if not tr.libre:
+			_poner(va, tr)
+
+## Los tambores de arriba van un poco retrasados mientras cae: las juntas se abren y al tocar se cierran.
+func _poner(va: Columna, tr: Trozo) -> void:
+	var alto := (tr.centro.y - va.quicio.y) / va.h
+	var a := va.th - 0.03 * alto * alto * clampf(va.om, 0.0, 1.2) * sin(va.th)
+	var b := Basis(va.eje, a)
+	tr.body.transform = Transform3D(b * Basis.from_euler(tr.giro * 0.007 * minf(va.botes, 1.0)), va.quicio + b * (tr.centro - va.quicio))
+
+func _lanzar(va: Columna, tr: Trozo) -> void:
+	var b := tr.body
+	tr.libre = true
+	tr.suelta_en = va.t
+	b.collision_layer = CAPA
+	b.collision_mask = 1 | CAPA
+	b.freeze = false
+	b.linear_velocity = (va.eje * va.om).cross(b.position - va.quicio) + tr.giro * 0.35
+	b.angular_velocity = va.eje * va.om + tr.giro * 0.5
+
+func _tocar(va: Columna, d: Vector3, f: float) -> void:
+	va.botes += 1
+	var punta := va.quicio + d * va.h * 0.93 + Vector3(0, -va.h * sin(va.tope - PI * 0.5), 0)
+	_sonar("golpe", punta, 0.5 + 0.8 * f, 0.62 + 0.2 * (1.0 - f))
+	_sacudir(punta.lerp(va.quicio, 0.5), 0.25 + 0.55 * f)
+	impacto.emit(to_global(punta), f)
+	for k in 5 if f > 0.5 else 2:
+		var p := punta + d * _rng.randf_range(-2.0, 0.8) + va.eje * _rng.randf_range(-1.6, 1.6)
+		_polvareda(p, 1.4 + 1.8 * f, 14, 1.5 + 3.5 * f)
+	_esquirlas(punta, int(24 * f) + 4, 2.0 + 3.5 * f)
+	_polvareda(va.quicio, 1.2, 9, 1.6)
+	if f > 0.5:
+		_sonar("rotura", punta, 0.9, 0.8)
+		for tr in va.trozos:                            # el capitel salta y se va rodando
+			if tr.tipo == "capitel" and not tr.libre:
+				_poner(va, tr)
+				_lanzar(va, tr)
+				tr.body.linear_velocity = d * 2.6 + Vector3(0, 1.6, 0) + va.eje * 1.1
+				tr.body.angular_velocity = va.eje * 3.2 + tr.giro
+
+## Ya no se mueve: se pisa. Un solo macizo a lo largo, con el lomo plano; si el personaje está dentro, espera a que salga.
+func _tender(va: Columna, d: Vector3) -> void:
+	var b := Basis(va.eje, va.tope)
+	var pts := PackedVector3Array()
+	for q in [[0.0, 1.0], [va.h, 0.86]]:
+		for s in [[0.55, 0.96], [0.92, 0.4], [0.92, -0.4], [0.55, -0.96]]:
+			for m in [-1.0, 1.0]:
+				# en pie: a lo largo es Y, y el lomo que quedará arriba mira a -d
+				var p: Vector3 = Vector3(0, q[0], 0) - d * (va.r + s[1] * va.r * q[1]) + va.eje * m * s[0] * va.r * q[1]
+				pts.append(b * p)
+	var sh := ConvexPolygonShape3D.new()
+	sh.points = pts
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = sh
+	q.transform = global_transform * Transform3D(Basis(), va.quicio)
+	q.collision_mask = 2
+	if not get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
+		return
+	var st := StaticBody3D.new()
+	st.position = va.quicio
+	var cs := CollisionShape3D.new()
+	cs.shape = sh
+	st.add_child(cs)
+	add_child(st)
+	va.echada = true
+	for tr in va.trozos:
+		if not tr.libre:
+			_poner(va, tr)
+			tr.libre = true
+			tr.firme = true
 
 func _romper(i: int, va: Vano, tramo: int) -> void:
 	tramo_roto.emit(i, tramo)
@@ -401,7 +552,7 @@ func _reposar(tr: Trozo, va: Vano) -> void:
 	var b := tr.body
 	tr.v = b.linear_velocity
 	var w := b.angular_velocity.length()
-	if tr.resbala > 0 and b.position.y < ALTO - 0.4:
+	if tr.resbala > 0 and b.position.y < va.alto - 0.4:
 		b.physics_material_override.friction = 0.6         # ya está abajo: recupera el agarre
 	tr.quieto = tr.quieto + 1 if tr.v.length() < 0.05 and w < 0.06 else 0
 	# nunca se para de golpe: si tras 9 s sigue balanceándose, el rozamiento crece poco a poco
@@ -416,7 +567,7 @@ func _reposar(tr: Trozo, va: Vano) -> void:
 		tr.firme = true
 		tr.malla.clear()
 		return
-	if tr.resbala < 4 and va.t > va.tension + 2.0 and b.position.y > ALTO and _dist(b.position) > 3.0:
+	if tr.resbala < 4 and va.t > va.tension + 2.0 and b.position.y > va.alto and _dist(b.position) > 3.0:
 		_ceder_encajado(tr)
 		return
 	# suelo firme, salvo que el personaje esté justo ahí: entonces espera a que salga
@@ -441,7 +592,7 @@ func _reposar(tr: Trozo, va: Vano) -> void:
 func _reciclar(va: Vano) -> void:
 	if va.t < va.tension + 9.0:
 		return
-	if jugador and jugador.global_position.distance_to(to_global(Vector3(va.x, -4, 0))) < FUNDIR_DESDE:
+	if jugador and jugador.global_position.distance_to(to_global(va.medio)) < FUNDIR_DESDE:
 		return
 	add_child(_fundir(va, false))
 	for tr in va.trozos:
