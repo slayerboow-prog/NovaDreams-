@@ -75,7 +75,7 @@ No he cambiado el diseño. En cada caso indico qué valor usa la maqueta.
 | Etiquetas | 192 encuadres en iPhone vertical, iPhone horizontal y escritorio: 0 solapes |
 | Móvil | Girar, pellizcar y mover con dos dedos responden; texto de 15 px o más en nombres y botones |
 
-Scripts: `modelo/comprobar_maqueta.js`, `comprobar_rutas.js`, `comprobar_visor.js` y `maquina_templo.py`.
+Scripts: `modelo/comprobar_maqueta.js`, `comprobar_elementos.js`, `comprobar_arquitectura.js`, `comprobar_visor.js` y `maquina_templo.py`.
 
 **Límites.** El móvil se ha probado en un iPhone emulado, no en uno real. En vertical, algunos nombres de la vista de región quedan en su número o su punto hasta que se acerca el zoom. Las rutas se comprueban con cálculo, no con el personaje: eso llega en el bloque 1.
 

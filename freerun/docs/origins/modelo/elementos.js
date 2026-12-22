@@ -15,7 +15,7 @@
   l('C2', 'ciudad', 'Los Tejados', 64, -28, -2, 'La segunda ciudad: 64 casas que se cruzan sin pisar la calle.', 1);
   l('C3', 'ciudad', 'Barrio de los Escribas', 56, -42, -8, 'Patios cerrados. Sus puertas obedecen a los símbolos.', 1);
   l('C4', 'ciudad', 'Casa de los Espejos', 106, -44, -8, 'Una mansión que engaña: la mitad de sus puertas no llevan a ningún sitio.', 1);
-  l('C5', 'ciudad', 'Torre del Vigía', 116, 6, -4, '29 m. Por fuera es una escalada; por dentro, un laberinto que sube.', 1);
+  l('C5', 'ciudad', 'Torre del Vigía', 116, 6, -4, '26,7 m y el Disco A en la azotea. Por fuera es una escalada; por dentro, un laberinto que sube.', 1);
   l('C6', 'ciudad', 'Plaza del Sur', 44, -98, -12, 'Un bosque de columnas que nunca está igual.', 1);
   l('D1', 'acant', 'El Barranco', 140, -44, 4, 'Grietas, grúas de madera y viento.', 1);
   l('D2', 'acant', 'Cornisa del Viento', 163, 6, 11, 'Catorce repisas en la cara que da al vacío.', 1);
@@ -81,7 +81,7 @@
   e(25, 'F8', [-14, 0, 0], 3, M, 'Cuchillas de vaivén', 'Dos hojas cruzan el paso cada 1,8 s', 'Ciclo continuo; silban antes', 'Tramo 1 del Pasillo', 'E', 5);
   e(26, 'E4', [6, -8, 0], 3, M, 'Chorros de la noria', 'Empujan de lado o te dan altura según la compuerta', 'Las compuertas del patio', 'Cruzar el patio sin tocar el suelo', 'E', 2);
   e(27, 'H3', [50, 0, -13], 3, M, 'La Balanza', 'El suelo se inclina ±12° según dónde estés', 'Agua, arena y tu peso', 'Sello 2', 'C', 3);
-  e(28, 'B3', [0, 0, 0], 1, F, 'El puente que se cae', 'Tres losas ceden 0,5 s después de pisarlas', 'Correr sobre él', 'Primer acontecimiento de la región', 'E', 1);
+  e(28, 'B3', [0, 0, 0], 1, F, 'El puente que se cae', 'Cuatro losas ceden 0,5 s después de pisarlas; el centro baja y la vuelta queda cortada', 'Correr sobre él', 'Primer acontecimiento de la región', 'E', 1);
   e(29, 'E1', [8, -12, -3], 3, D, 'La Cuesta de las Bolas', 'Rocas que bajan por la senda; hay huecos para apartarse', 'Pasar entre dos hitos', 'Atajo subiendo a contracorriente', 'E', 2);
   e(30, 'F8', [-4, 0, 0], 3, M, 'Pinchos en compás', 'Salen y se esconden en tres filas que no coinciden', 'Ciclo con sonido', 'Tramo 3 del Pasillo', 'L', 5);
   e(31, 'E2', [10, 2, 1], 3, F, 'Las Barcazas', 'Plataformas de madera que cruzan el lago de lado a lado', 'La corriente', 'Isla central del lago', 'L', 2);
@@ -99,7 +99,7 @@
   e(42, 'D1', [4, -12, 1], 3, D, 'La Red de Puentes', 'Nueve puentes de cuerda; tres se sueltan', 'Los que se sueltan no tienen pájaros', 'Atajo a la Cornisa del Vacío', 'E', 2);
   e(43, 'F6', [0, 0, 0], 3, D, 'Laberinto inundado', 'Se bucea de bolsa de aire en bolsa de aire, 12 s como máximo entre dos', 'Las burbujas marcan el aire', 'Aletas de bronce (nada más rápido en la región)', 'L', 5);
   e(44, 'C3', [0, 0, 0], 3, M, 'Los Patios Cerrados', 'Siete patios; cada interruptor abre uno y cierra otro', 'Los símbolos de las puertas', 'Llave de los Escribas', 'L', 1);
-  e(45, 'C4', [0, 0, 0], 3, D, 'La Casa que Miente', 'Puertas pintadas, pasillos sin salida y tres pasos secretos', 'Las puertas falsas no dan sombra', 'Reliquia 3', 'L', 5);
+  e(45, 'C4', [0, 0, 0], 3, D, 'La Casa que Miente', 'Puertas pintadas, pasillos sin salida y tres pasos secretos', 'Las puertas falsas no dan sombra', 'Reliquia 3; la Urraca te la quita al salir y empieza la persecución por los tejados', 'L', 5);
   e(46, 'C5', [0, 0, 6], 3, M, 'Dentro de la Torre', 'Cuatro plantas con escaleras rotas; se sube por barras y paredes', 'Las cuerdas de las campanas', 'Campanas y montacargas', 'L', 1);
   e(47, 'F7', [0, 0, 0], 3, X, 'Laberinto de los Pozos', 'Nueve cámaras en tres pisos; elegir mal el pozo te devuelve abajo', 'El eco de una piedra dice la profundidad', 'Título «Hijo del Pozo»', 'L', 5);
   e(48, 'I1', [-8, -14, -8], 3, X, 'El Jardín que se Desvanece', 'Plataformas que aparecen y se van en olas de 3 s', 'Una nota musical por ola', 'Estela blanca (cosmético)', 'L', 6);
@@ -107,7 +107,7 @@
   e(49, 'A3', [0, 0, 0], 1, F, 'Salto de pilares', 'Once pilares a 2,7 m entre centros', 'A la vista', 'Eco de luz y vista del Templo', 'L', 1);
   e(50, 'A3', [-2, 10, 4], 1, M, 'La Viga del Acueducto', '12 m de equilibrio sobre el canal roto', 'A la vista', 'Acceso alto al Patio', 'L', 1);
   e(51, 'B4', [14, 40.5, 3], 1, M, 'El Salto del Foso', 'Salto de longitud de 4,8 m cayendo 2 m', 'Una marca antigua en el borde', 'Marca personal guardada', 'L', 1);
-  e(52, 'C1', [-8, 4, 0], 1, F, 'La Fila de los Puestos', 'Cinco kong vault seguidos entre mostradores', 'A la vista', 'Impulso y 50 monedas la primera vez', 'L', 1);
+  e(52, 'C1', [-8, 4, 0], 1, F, 'La Fila de los Puestos', 'Cinco puestos en línea: vault, kong, slide bajo el toldo, vault y salto al poste', 'A la vista', 'Impulso y 50 monedas la primera vez', 'L', 1);
   e(53, 'E1', [6, 6, 0], 1, F, 'Paso de gato en las Terrazas', 'Saltar, quedarse colgado del borde y subir, tres veces', 'A la vista', 'Terraza alta', 'L', 2);
   e(54, 'D1', [0, 8, 0], 1, M, 'El Corredor de Paredes', 'Dos carreras por la pared encadenadas, de 6 m', 'Huellas gastadas en la piedra', 'Eco de luz', 'L', 2);
   e(55, 'C2', [-10, 12, 3], 1, F, 'Los Balcones Azules', 'Trepar 2,6 m para alcanzar el balcón y de ahí el tejado', 'Balcones con tela azul', 'Primer acceso a los tejados', 'L', 1);
@@ -126,7 +126,7 @@
   e(68, 'C5', [0, -7, 0], 4, D, 'La Pared del Vigía', 'Contrarreloj de escalada: 26 m por fuera', 'Banderín rojo', 'Medallas de la Torre y su fantasma', 'L', 5);
   // 5 · puzles
   e(69, 'H1', [0, 4, 0], 3, F, 'Las seis losas del Vestíbulo', 'Pisar los cuatro símbolos en el orden del techo; dos losas sobran', 'El orden está en el techo', 'Abre el Pozo', 'L', 3);
-  e(70, 'B1', [0, 17, 0], 3, M, 'El Círculo del Foro', 'Girar cuatro columnas hasta unir el dibujo del suelo', 'La mitad del dibujo está en cada columna', 'Se abre el Obelisco por abajo', 'C', 1);
+  e(70, 'B1', [0, 12.8, 0], 3, M, 'El Círculo del Foro', 'Girar cuatro columnas hasta unir el dibujo del suelo', 'La mitad del dibujo está en cada columna', 'Se abre el Obelisco por abajo', 'C', 1);
   e(71, 'E4', [-6, 2, 0], 3, M, 'Los Contrapesos', 'Empujar tres bloques; cada uno abre una compuerta', 'Surcos en el suelo', 'Mueve la primera noria', 'C', 2);
   e(72, 'H3', [44, 0, 6], 3, D, 'La Luz de la Torre', 'Orientar tres espejos desde donde pisas', 'El rayo del óculo', 'Sello 6', 'C', 3);
   e(73, 'F2', [6, 0, 0], 3, M, 'El Peso Justo', 'La puerta pide tu peso en movimiento: caer sobre la losa, no pisarla', 'La losa cede un poco al andar', 'Sala de engranajes', 'C', 5);
@@ -148,19 +148,19 @@
   e(88, 'A1', [4, 4, 0], 2, F, 'Inscripciones', 'Doce textos cortos que cuentan qué pasó; aquí está el primero', 'Piedra pulida entre piedra rota', 'Diario de las Ruinas', 'C', 5);
   e(89, 'E3', [-3, -4, 0], 2, M, 'El tesoro de la tercera cascada', 'Entrar por debajo, buceando a contracorriente', 'El agua brilla distinta', 'Cofre grande', 'L', 5);
   e(90, 'F5', [8, 6, 0], 2, M, 'Cofres de las Cámaras', 'Seis cofres; se abren con la Llave de los Escribas. Este es el mayor', 'Cadenas que salen del agua', 'Piezas del traje Trazador', 'E', 5);
-  e(91, 'C5', [2, 2, 26], 2, M, 'El nido de la Torre', 'Trepar por fuera del tejado de la Torre', 'Un brillo sobre las tejas', 'Reliquia 1', 'L', 1);
+  e(91, 'C5', [3, 3, 30.7], 2, M, 'El nido de la Torre', 'Trepar por fuera del campanario hasta la azotea del Disco A', 'Un brillo detrás del Disco', 'Reliquia 1', 'L', 1);
   e(92, 'F3', [4, -4, 10], 4, D, 'La reliquia del Reloj', 'Solo se alcanza en los 5 s en que la sala se vacía', 'Una campanilla enterrada', 'Reliquia 9', 'C', 5);
   e(93, 'H4', [4, -16, 0], 2, M, 'El hueco del estandarte', 'Detrás de la tela hay una hornacina a la que se llega por la pared', 'La tela no se mueve donde hay hueco', 'Reliquia 10', 'L', 3);
   e(94, 'E2', [-14, 0, -4], 2, M, 'El barco hundido', 'Bucear hasta la bodega, 9 s de ida', 'El mástil asoma con el agua baja', 'Pieza de llave del lago', 'L', 5);
   e(95, 'F5', [-8, -4, 0], 2, M, 'La mesa de los Fundadores', 'Sale del agua cuando resuelves la Cisterna', 'Un círculo de piedra bajo el agua', 'Dos puntos de habilidad', 'C', 5);
   e(96, 'A5', [9, -6, 1], 4, D, 'El Muro de Medallas', 'Un hueco por circuito; solo cuenta terminarlo sin fallar', 'Los huecos vacíos se ven', 'Color dorado para el traje', 'E', 5);
-  e(97, 'B1', [-12, -8, 0], 2, M, 'Las Manos Grabadas', 'Una mano en la piedra apunta a un pasadizo secreto a menos de 15 m. Las rutas mudas nunca la llevan', 'Se ven mejor de noche', 'El diario dibuja cada pasadizo encontrado', 'C', 5);
+  e(97, 'B1', [10, -9, 0], 2, M, 'Las Manos Grabadas', 'Una mano en la piedra apunta a un pasadizo secreto a menos de 15 m. Las rutas mudas nunca la llevan', 'Se ven mejor de noche', 'El diario dibuja cada pasadizo encontrado', 'C', 5);
   e(98, 'H6', [0, 0, -4], 2, D, 'La Cámara de los Trazadores', 'Sala bajo la Linterna con tus logros en piedra', 'Un suelo que suena a hueco', 'Traje completo del Trazador', 'C', 6);
   // 7 · desafíos
   e(99, 'F4', [6, 4, 0], 4, D, 'La Crecida', 'La Cisterna se llena: 45 s para salir trepando', 'Coger la pieza de llave', 'Medalla de la Crecida y 200 monedas', 'C', 5);
   e(100, 'D4', [0, 0, 0], 4, D, 'La Atalaya', 'Subir 14 m mientras los pisos se caen por debajo', 'Tocar el primer escalón', 'Fragmento de mapa 3', 'E', 2);
   e(101, 'I2', [0, 0, 0], 4, D, 'El Puente en la Tormenta', 'Viento a rachas y agua en el suelo; los arcos resguardan', 'Entrar con las cascadas encendidas', 'Llegar al Santuario', 'C', 6);
-  e(102, 'E4', [4, 6, 0], 4, M, 'La Vuelta de la Noria', 'Doce toques en 30 s antes de que la noria dé la vuelta', 'Tirar de la cuerda', '100 monedas y atajo', 'L', 5);
+  e(102, 'E4', [4, 6, 0], 4, M, 'La Vuelta de la Noria', 'Doce cangilones con campana: hacerlos sonar todos en los 30 s que tarda la noria en dar la vuelta', 'Tirar de la cuerda', '100 monedas y atajo', 'L', 5);
   e(103, 'A2', [-6, 6, 3], 4, D, 'El Palacio se Cierra', 'El mismo laberinto al revés, con las puertas bajando', 'Volver con el fragmento 1', 'Medalla del Palacio', 'E', 5);
   e(104, 'A3', [8, -2, 0], 4, D, 'Sin Tocar el Suelo', 'De la Puerta del Origen al Foro sin pisar tierra', 'Subir al primer pilar con la bandera', 'Zapatillas de arenisca (cosmético)', 'L', 5);
   e(105, 'D2', [0, 12, 3], 4, D, 'Solo Manos y Paredes', 'Barras, cornisas y wall run; el suelo te devuelve al principio', 'Repisa pintada de rojo', 'Guantes del Viento (cosmético)', 'L', 5);
