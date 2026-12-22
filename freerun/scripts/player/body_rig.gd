@@ -2088,6 +2088,18 @@ func trick_kind(tr: TrickSystem) -> String:
 
 const V0 := Vector3.ZERO
 
+## Batida del sideflip. rs = lado hacia el que cae la cabeza (+1 derecha): la pierna contraria es la de
+## atrás, la que se lanza hacia arriba.
+func _side_kick(rs: float) -> Dictionary:
+	var up := "l" if rs > 0.0 else "r"
+	var lo := "r" if rs > 0.0 else "l"
+	var o := -1.0 if up == "l" else 1.0            # hacia fuera de la pierna de arriba
+	return {"spine": Vector3(-0.25, 0, 0.3 * rs), "neck": Vector3(-0.1, 0, 0.2 * rs),
+		"hip_" + up: Vector3(0.45, 0, 0.95 * o), "knee_" + up: Vector3(-0.75, 0, 0),
+		"hip_" + lo: Vector3(0.75, 0, -0.3 * o), "knee_" + lo: Vector3(-1.15, 0, 0),
+		"shoulder_" + up: Vector3(0.7, 0, 1.0 * o), "elbow_" + up: Vector3(0.6, 0, 0),
+		"shoulder_" + lo: Vector3(0.9, 0, -0.7 * o), "elbow_" + lo: Vector3(0.7, 0, 0)}
+
 ## Fase 2 · IMPULSO: extensión explosiva al despegar (distinta en cada truco).
 func _impulse_pose(kind: String, rs: float) -> Dictionary:
 	match kind:
@@ -2657,6 +2669,11 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 		# gira los 45°, y la cintura se recoloca al terminar el giro
 		var tw_k := clampf(tr.air_time / TrickSystem.CHUTADA_TURN_TIME, 0.0, 1.0)
 		p.spine.y += 0.45 * float(player.cork_side) * sin(PI * tw_k)
+	elif kind == "side":
+		# Batida del sideflip: la cabeza cae hacia delante, la pierna de atrás sube abierta y los
+		# brazos se abren; pasado el primer cuarto de vuelta se agrupa
+		chut = _smooth(1.45 - prog / (TAU * 0.26)) * (1.0 - rec) * (1.0 - imp * 0.5) * (1.0 - open)
+		_apply(p, _side_kick(rs), chut)
 	# Mirada: al final del giro la cabeza busca el suelo (atrás en los mortales hacia atrás, el
 	# mentón abajo en los de delante) y se endereza al recibir
 	var spot := open * (1.0 - rec)

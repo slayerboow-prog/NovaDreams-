@@ -1392,7 +1392,12 @@ func _head_bone(sk: Skeleton3D) -> int:
 	return b if b >= 0 else sk.find_bone("Head")
 
 func t_sideflip_air() -> void:
-	for cfg in [[Vector2(-1, 0), Vector3.FORWARD], [Vector2(1, 0), Vector3.FORWARD], [Vector2(-1, 0), Vector3.RIGHT]]:
+	# El último dato: true = con el botón SIDE FLIP real (flip_press y controles del móvil); false = con la rueda
+	var ctrl := Settings.trick_controls
+	for cfg in [[Vector2(-1, 0), Vector3.FORWARD, false], [Vector2(1, 0), Vector3.FORWARD, false], [Vector2(-1, 0), Vector3.RIGHT, false],
+			[Vector2(-1, 0), Vector3.FORWARD, true], [Vector2(1, 0), Vector3.FORWARD, true]]:
+		var boton: bool = cfg[2]
+		Settings.trick_controls = 5 if boton else ctrl
 		await place(Vector3(-35, 0.1, 40), Vector3.FORWARD)
 		var wd: Vector3 = cfg[1]
 		var sa := {"p0": Vector3.ZERO, "face": Vector3.ZERO, "head": Vector3.ZERO, "air_f": -1}
@@ -1404,7 +1409,8 @@ func t_sideflip_air() -> void:
 			i.jump_pressed = f == 40
 			if player.state == PlayerController.State.AIR and sa.air_f < 0: sa.air_f = f
 			var fl: bool = sa.air_f >= 0 and f == sa.air_f + 3
-			i.flick = cfg[0] if fl else Vector2.ZERO
+			i.flick = cfg[0] if fl and not boton else Vector2.ZERO
+			i.flip_press = (0 if cfg[0].x > 0 else 4) if fl and boton else 99
 			if fl: sa.p0 = player.global_position
 			if player.state == PlayerController.State.AIR and absf(player.tricks.total_roll) > 1.2 and sa.face == Vector3.ZERO:
 				var sk: Skeleton3D = game.rig.human.skeleton
@@ -1416,10 +1422,14 @@ func t_sideflip_air() -> void:
 		d.y = 0.0
 		var side_ang := rad_to_deg(sa.face.angle_to(d.normalized())) if d.length() > 0.3 else 0.0
 		var head_fwd: float = Vector3(sa.head.x, 0, sa.head.z).dot(d.normalized()) if d.length() > 0.3 else 0.0
-		check("Sideflip en el aire (%s%s): de lado (%.0f° respecto al avance), cabeza hacia delante (%.2f), avanza %.1f m" % [
-			"izq." if cfg[0].x < 0 else "der.", ", joystick a la derecha" if wd == Vector3.RIGHT else "", side_ang, head_fwd, d.length()],
+		var cae := rad_to_deg(player.facing.angle_to(d.normalized())) if d.length() > 0.3 else 180.0
+		if boton:
+			check("Sideflip con el botón SIDE FLIP (%s): cae mirando hacia delante (%.0f°)" % ["izq." if cfg[0].x < 0 else "der.", cae], cae < 60.0, "%.0f" % cae)
+		check("Sideflip en el aire (%s%s%s): de lado (%.0f° respecto al avance), cabeza hacia delante (%.2f), avanza %.1f m" % [
+			"botón " if boton else "", "izq." if cfg[0].x < 0 else "der.", ", joystick a la derecha" if wd == Vector3.RIGHT else "", side_ang, head_fwd, d.length()],
 			"Sideflip" in moves and side_ang > 65.0 and side_ang < 115.0 and head_fwd > 0.2 and d.length() > 0.9
 			and (wd == Vector3.FORWARD or d.x > 0.8), "%s desplaz %s" % [moves, d])
+	Settings.trick_controls = ctrl
 
 ## Controles definitivos: VAULT, AGARRAR, tricking de suelo con el joystick derecho, Kip-up.
 func t_new_controls() -> void:

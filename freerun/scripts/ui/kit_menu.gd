@@ -129,13 +129,19 @@ func _page(d: int) -> void:
 	_build_cards()
 	_layout()
 
+## Ruinas Olvidadas sigue en diseño: su tarjeta no se enseña hasta que la región esté aprobada y probada.
+const RUINAS_LISTA := false
+
+func _ruinas_n() -> int:
+	return 1 if RUINAS_LISTA else 0
+
 func _pages() -> int:
 	if screen == "story":
 		return ceili(_circuits().size() / float(PER_PAGE))
 	if screen in ["challenges", "comp", "train"]:
 		return ceili(_list().size() / float(PER_PAGE))
 	if screen == "origins":
-		return ceili((Origins.CHAPTERS.size() + 1) / float(PER_PAGE))
+		return ceili((Origins.CHAPTERS.size() + _ruinas_n()) / float(PER_PAGE))
 	return 1
 
 func _card(title: String, col: Color, art: String, cb: Callable) -> KitUI.Card:
@@ -152,11 +158,11 @@ func _build_cards() -> void:
 	cards.clear()
 	match screen:
 		"origins":
-			if page == 0:
+			if page == 0 and RUINAS_LISTA:
 				var rc := _card("RUINAS\nOLVIDADAS", KitUI.YEL, "ruinas", _ruins_cb())
 				rc.foot = OriginsRun.summary()
 				rc.tooltip_text = "El Templo de los Siete Sellos"
-			for i in range(maxi(page * PER_PAGE - 1, 0), mini((page + 1) * PER_PAGE - 1, Origins.CHAPTERS.size())):
+			for i in range(maxi(page * PER_PAGE - _ruinas_n(), 0), mini((page + 1) * PER_PAGE - _ruinas_n(), Origins.CHAPTERS.size())):
 				var d: Dictionary = Origins.CHAPTERS[i]
 				var c := _card("CAP. %d\n%s" % [i + 1, String(d.title)], Color(d.color), String(d.thumb), _origins_cb(i))
 				c.locked = not Origins.unlocked(i)

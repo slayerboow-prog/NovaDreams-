@@ -793,11 +793,16 @@ func _prepare_side_turn(spd: float) -> void:
 func gesture_sticks() -> bool:
 	return Settings.trick_controls == 5
 
-func _apply_jump_flick(d: Vector2, allow_twist := true) -> void:
+func _apply_jump_flick(d: Vector2, allow_twist := true, ya_de_lado := false) -> void:
+	var was_side := ya_de_lado or tricks.active and tricks.style in ["side", "double_side"]
 	if gesture_sticks():
 		tricks.apply_salto(d)
 	else:
 		tricks.apply_flick(d, allow_twist)
+	# Todo mortal lateral que empieza en el aire pone el cuerpo de lado, venga del botón SIDE FLIP o
+	# de la rueda (antes el botón se lo saltaba y giraba mirando al frente, como una hélice)
+	if state == State.AIR and not was_side and tricks.active and tricks.style in ["side", "double_side"]:
+		_begin_air_side(d)
 
 ## Hay un mortal pedido con este salto (gesto, botón de mortal, cork...) y ningún vault pedido:
 ## el obstáculo se salta con el mortal en vez de pasarlo con un vault.
@@ -848,7 +853,8 @@ func _takeoff(kind: String) -> void:
 	jump_load = 0.0
 	takeoff_style = jump_flip if jump_flip != "jump" else _flip_kind(speed())
 	jump_flip = "jump"
-	if side_turn > 0.0:
+	var de_lado := side_turn > 0.0
+	if de_lado:
 		facing = side_target          # despega ya de lado
 		side_turn = 0.0
 	# Destino del salto (para el enlace): mortal atrás/adelante/lateral, butterfly, giro o salto
@@ -888,7 +894,7 @@ func _takeoff(kind: String) -> void:
 		butterfly_buffer = 0.0
 	# Gesto hecho justo antes de saltar (o durante la flexión): el mortal arranca en el despegue.
 	if flick_timer > 0.0:
-		_apply_jump_flick(flick_buffer)
+		_apply_jump_flick(flick_buffer, true, de_lado)
 	elif intent.rot.length() > 0.55 and not intent.stick_twist:
 		# Joystick derecho ya inclinado al pulsar SALTO: el mortal sale en el despegue
 		tricks.apply_flick(TouchControls.sector_dir(TouchControls.sector_of(intent.rot)))
@@ -1537,10 +1543,7 @@ func _state_air(dt: float) -> void:
 	elif intent.flick != Vector2.ZERO:
 		if intent.butterfly_request and not tricks.active:
 			tricks.takeoff_speed = maxf(tricks.takeoff_speed, 4.5)
-		var was_side := tricks.active and tricks.style in ["side", "double_side"]
 		_apply_jump_flick(intent.flick, not intent.stick_twist)
-		if not was_side and tricks.active and tricks.style in ["side", "double_side"]:
-			_begin_air_side(intent.flick)
 		if intent.double_flip:
 			tricks.apply_flick(intent.flick, false)            # botón DOBLE en el aire: dos vueltas
 		if extra_twist_t > 0.0 and tricks.active:
@@ -1577,6 +1580,9 @@ func _state_air(dt: float) -> void:
 	tricks.step(dt, trick_push(), ttg_now, Settings.assist_strength(), t)
 	if not tricks.active and hv.length() > 1.0:
 		_turn_facing(hv, 4.0, dt)
+	elif tricks.active and tricks.style == "side" and tricks.dir.twist == 0 and hv.length() > 2.0 and velocity.y < 0.0 \
+			and int(tricks.goal.roll) > 0 and absf(tricks.total_roll) > float(tricks.goal.roll) * TAU - 0.12:
+		_turn_facing(hv, 7.0, dt)                 # sideflip terminado: cae ya mirando hacia donde corre
 
 	# Dive Kong: saltando hacia un obstáculo desde lejos, las manos solo llegan si la trayectoria
 	# da para ello (distancia y altura). Si te quedas corto o bajo, no hay kong.
