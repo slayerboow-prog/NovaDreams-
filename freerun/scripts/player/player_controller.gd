@@ -183,6 +183,7 @@ var flip_over_q := false                # este salto lleva un mortal pedido con 
 var flip_over_hs := 0.0                 # avance que necesita ese mortal para pasar el obstáculo
 var stick_t := 0.0                      # tras subirse a una superficie corta: no acelera hasta soltar o pasar el tiempo
 var stick_cap := 0.0
+var dive_libre := false                 # este dive pasa por encima del obstáculo sin apoyar las manos
 var dive_up := false                    # dive desde el suelo (SALTO mantenido): horizontal (90°) mientras sube
 var dive_air_buffer := 0.0              # DIVE pulsado en el aire durante un mortal: sale al terminarlo
 ## SLIDE: corriendo hacia un hueco bajo (barra, tubo o mesa a la altura del pecho con el paso libre
@@ -198,7 +199,8 @@ var _cap_node: CollisionShape3D
 var roll_pitch0 := 0.0                  # voltereta que empieza ya inclinada (viene de un dive)
 var land_trick := false                 # la última recepción venía de un mortal (amortigua más)
 const DIVE_SPEED_MIN := 3.2             # m/s hacia delante saliendo parado (impulso de piernas)
-const DIVE_RISE := 0.5                  # dive desde el suelo: sube ~0,5 m (rasante, no un salto alto)
+const DIVE_RISE := 0.8                  # dive desde el suelo: primero sube en arco (~0,8 m) y luego la gravedad lo lleva abajo
+const DIVE_SOBRE := 0.95                # obstáculo hasta esta altura: se pasa por encima de cabeza y se rueda al otro lado
 const DIVE_SPEED_MAX := 8.0             # nunca más rápido que un sprint: el dive no da velocidad
 const DIVE_PITCH := 1.42                # cuerpo casi horizontal, de cabeza
 const DIVE_LAND_PITCH := 1.45           # al llegar al suelo: manos abajo (la voltereta sigue desde aquí)
@@ -1527,6 +1529,7 @@ func _link_for(target: String) -> Dictionary:
 func _enter_air(kind: String) -> void:
 	air_kind = kind
 	auto_dive = false
+	rueda_pies = false
 	flip_air_cap = INF
 	if perfect_bonus_t > 0.0 and kind != "fall" and perfect_streak > 0:
 		perfect_ready = mini(perfect_streak, PERFECT_MAX)   # se aplica si sale un mortal
@@ -1671,14 +1674,15 @@ func _state_air(dt: float) -> void:
 	# da para ello (distancia y altura). Si te quedas corto o bajo, no hay kong.
 	if dive_air_buffer > 0.0 and _dive_in_air():
 		dive_air_buffer = 0.0
+	elif rueda_pies and intent.jump_pressed:
+		jump_buffer = 0.6                    # ya va a rodar: el salto sale de la voltereta
 	elif velocity.y < 0.0 and intent.jump_pressed and air_kind != "dive":
 		auto_dive = true                     # quiere encadenar otro salto: no rueda
 	elif not auto_dive and _cae_rodando():
 		auto_dive = true
-		_dive_in_air()
+		rueda_pies = true
+		roll_on_land = true
 	if air_kind == "dive" and not tricks.active:
-		if auto_dive and intent.jump_pressed:
-			jump_buffer = 0.6                # ya va de cabeza: el salto sale de la voltereta
 		_dive_step(dt)
 		if _try_bar_grab():
 			return
@@ -2059,14 +2063,16 @@ func _land() -> void:
 		return
 	var hv := horizontal_velocity()
 	if rolled and (impact > 4.7 or hv.length() > 3.0):
-		if impact > t.hard_impact * 0.8:
-			_emit_move("Safety Roll", 1.0, {"impact": impact})
-		elif air_kind == "dive":
-			_emit_move("Dive Roll", 1.0, {"difficulty": 0.3})     # plancha: manos al suelo y rueda
+		if air_kind == "dive":
+			_emit_move("Dive Roll", 1.0, {"difficulty": 0.3})     # de cabeza: manos al suelo y rueda
+		elif impact > t.hard_impact * 0.8 or rueda_pies:
+			_emit_move("Safety Roll", 1.0, {"impact": impact})    # de pie: los pies primero y luego rueda
 		var p0 := dive_pitch if air_kind == "dive" else 0.0
 		_set_state(State.GROUND)
 		_start_roll(true)
 		roll_pitch0 = clampf(p0, 0.0, DIVE_PITCH_MAX)
+		if air_kind != "dive":
+			roll_dura = ROLL_PIES
 		return
 	_set_state(State.GROUND)
 	if hard:
@@ -3283,6 +3289,8 @@ func _try_dive_kong() -> bool:
 	if air_kind in ["fall", "long", "precision"] and (vault_pref_t <= 0.0 or vault_pref == ""):
 		return false                 # cayendo o en salto de longitud: solo si pides el kong / vault
 	var dove := air_kind == "dive"
+	if dove and dive_libre and vault_pref_t <= 0.0:
+		return false                 # va a pasar por encima y rodar
 	var turns := roundi(dive_twist / TAU) if dove else 0
 	if dove and absf(dive_twist - turns * TAU) > 0.9:
 		return false                 # de lado o de espaldas a mitad de giro: las manos no llegan
@@ -3357,7 +3365,7 @@ func _try_dive_kong() -> bool:
 	vault = {"kind": kind, "p0": global_position, "dir": dir, "length": length, "duration": duration,
 		"y0": y0, "y1": y1, "ctrl": ctrl, "exit_speed": exit_speed,
 		"mount": mount, "jump_queued": false, "flick": Vector2.ZERO, "top_y": top_y,
-		"front": d, "depth": depth, "distance": dist, "land_y": float(info.land_y)}
+		"front": d, "depth": depth, "distance": dist, "land_y": float(info.land_y), "pitch0": dive_pitch if dove else 0.0}
 	if kind == "Double Kong":
 		_kong_hands(vault)
 	facing = dir
@@ -3383,7 +3391,7 @@ func _dive() -> void:
 	# piernas) y una parábola normal; no planea ni acelera en el aire
 	var hs := clampf(spd * 0.95 + 0.7, DIVE_SPEED_MIN, DIVE_SPEED_MAX)
 	# Hacia delante y algo arriba: plancha rasante (la cadera sube ~DIVE_RISE), no un salto completo
-	velocity = dir * hs + Vector3.UP * sqrt(2.0 * _air_gravity_base() * DIVE_RISE)
+	velocity = dir * hs + Vector3.UP * maxf(sqrt(2.0 * _air_gravity_base() * DIVE_RISE), _dive_sobre(dir, hs))
 	dive_up = true
 	facing = dir
 	dive_pitch = 0.0
@@ -3394,6 +3402,22 @@ func _dive() -> void:
 	jump_buffer = 0.0
 	_enter_air("dive")
 	_emit_move("Dive", 1.0, {"difficulty": 0.3})
+
+## Impulso para pasar de cabeza por encima de un obstáculo bajo y fino sin tocarlo (0 = no lo hay o no cabe: kong).
+func _dive_sobre(dir: Vector3, hs: float) -> float:
+	dive_libre = false
+	var info := sensor.probe_vault(global_position, dir, 18.0, DIVE_SOBRE, 0.3)
+	if info.is_empty() or info.mount:
+		return 0.0
+	var g := _air_gravity_base()
+	var vy := 0.0
+	for x: float in [maxf(float(info.dist) - 0.4, 0.05), float(info.dist) + float(info.depth) + 0.4]:
+		var s := x / hs
+		vy = maxf(vy, (float(info.height) + 0.1) / s + g * s * 0.5)
+	if vy * vy / (2.0 * g) > 1.3:
+		return 0.0
+	dive_libre = true
+	return vy
 
 ## DIVE en el aire (después de SALTO, al caer de un borde o al acabar un mortal): el cuerpo se
 ## lanza de cabeza conservando la trayectoria que traía (en el aire no se gana impulso). Desde
@@ -3415,17 +3439,20 @@ func _dive_in_air() -> bool:
 	dive_twist_stop = INF
 	roll_on_land = true
 	dive_up = false
+	dive_libre = false
 	air_kind = "dive"
 	tricks.reset("dive", hv.dot(facing))
 	tricks.travel_speed = speed()
 	_emit_move("Dive", 1.0, {"difficulty": 0.35, "air": true})
 	return true
 
-## DIVE ROLL sin botón: al caer de un salto a la carrera, o de un desnivel yendo deprisa, el atleta va a por
-## el suelo con las manos y rueda para no perder la inercia. No sale si quien juega pide otra cosa (SALTO
+## DOS RODADAS. De cabeza (DIVE: manos, hombro y espalda; pasa por encima de obstáculos) solo si se pide. Y la de
+## AMORTIGUAR, sin botón: al caer de un salto a la carrera o de un desnivel yendo deprisa, primero tocan los pies,
+## las piernas ceden y el cuerpo rueda por el hombro para no perder la inercia. No sale si quien juega pide otra cosa (SALTO
 ## para encadenar, soltar la carrera, salto de precisión) ni si no hay sitio para rodar.
 const DIVE_AUTO_V := 5.6              # m/s: carrera de verdad, no un trote
 const DIVE_AUTO_SITIO := 4.2          # m de suelo liso que hacen falta por delante
+var rueda_pies := false               # rodada de amortiguar: pies, piernas que ceden y hombro
 var auto_dive := false                # ya se decidió en este salto
 
 func _cae_rodando() -> bool:
@@ -3468,7 +3495,7 @@ func _dive_step(dt: float) -> void:
 	var path := atan2(-velocity.y, maxf(hs, 1.0))
 	var want := clampf(PI * 0.5 + path * 0.85, 0.75, DIVE_PITCH_MAX)
 	if dive_up:
-		want = maxf(want, PI * 0.5)          # subiendo va tumbado del todo (90°); cayendo baja la cabeza
+		want = maxf(want, 1.0)               # arco: sube con el pecho por delante, arriba va horizontal y al caer baja la cabeza
 	var rate := (15.0 if dive_up else 9.0) if tricks.air_time < 0.15 else 4.5   # desde el suelo: se tumba ya al despegar (sube poco)
 	var surf := _water_surface_below()
 	if surf > -INF:
@@ -5624,6 +5651,9 @@ func _state_climb_up(_dt: float) -> void:
 
 # ---------------------------------------------------------------- rodar / caída
 
+const ROLL_PIES := 0.74               # s: apoyar los pies, ceder y rodar
+var roll_dura := 0.55
+
 func _start_roll(from_landing: bool) -> void:
 	var hv := horizontal_velocity()
 	roll_dir = hv.normalized() if hv.length() > 0.5 else facing
@@ -5632,6 +5662,7 @@ func _start_roll(from_landing: bool) -> void:
 	facing = roll_dir
 	roll_buffer = 0.0
 	roll_pitch0 = 0.0
+	roll_dura = t.roll_time
 	_set_state(State.ROLL)
 	if not from_landing:
 		_emit_move("Roll", 1.0, {})
@@ -5650,9 +5681,9 @@ func _state_roll(dt: float) -> void:
 	if not is_on_floor() and state_time > 0.1:
 		_enter_air("fall")
 		return
-	if state_time > t.roll_time:
+	if state_time > roll_dura:
 		_set_state(State.GROUND)
-	elif state_time > t.roll_time * 0.6 and jump_buffer > 0.0:
+	elif state_time > roll_dura * 0.6 and jump_buffer > 0.0:
 		jump_buffer = 0.0
 		_set_state(State.GROUND)
 		_do_jump("run")
@@ -5817,7 +5848,7 @@ func slide_phase() -> float:
 	return 1.0 + fmod(state_time - 0.28, 1.0)
 
 func roll_progress() -> float:
-	return clampf(state_time / t.roll_time, 0.0, 1.0) if state == State.ROLL else 0.0
+	return clampf(state_time / roll_dura, 0.0, 1.0) if state == State.ROLL else 0.0
 
 ## Golpe de un obstáculo móvil (Parque Extremo): sale despedido con `push` y cae (misma caída).
 func knock(push: Vector3, motivo := "golpe") -> void:

@@ -339,6 +339,28 @@ distancia a la articulación y asomaba piel. `tools/atleta/hombro.py` añade al 
 **Joroba antes de saltar.** Los 45° de inclinación los hacía la columna. `SaltoPrecision.bisagra` pasa el 72 % a la cadera; las piernas no cambian.
 Vale para carga, vuelo y recepción del salto de precisión y para el vuelo del salto en carrera.
 
+## Agarre, palancas, empuje y pies (correcciones del usuario, 23-12-2026)
+
+- **Mortales agrupados:** las palmas abrazan la espinilla por fuera, bajo la rodilla. Cada dedo se cierra por su nudillo hasta tocar la pierna
+  (`AtletaBrazos._amolda`), sin que un dedo empuje a toda la mano. Las piernas van más juntas.
+- **Palanca, cadena y torno:** el cuerpo se coloca, agarra y trabaja con el peso (`AgarreMec`); los pies no se cruzan ni los brazos se doblan solos.
+- **Empujar piedras:** las manos van a la superficie real de la piedra, el cuerpo entero se inclina y los pies quedan atrás.
+- **Repetición:** guarda y reproduce los huesos exactos, así que se ve lo mismo que en directo.
+- **Pies:** siguen extendidos en saltos y rodadas, pero menos («déjalos un pelín rectos»).
+
+## Dos rodadas y salto de cabeza en arco (petición del usuario, 23-12-2026)
+
+| Rodada | Cuándo sale | Qué toca primero |
+|---|---|---|
+| De amortiguar (`Safety Roll`) | Sola, al caer de un salto a la carrera o de un desnivel yendo deprisa | Los pies; ceden las piernas y rueda por el hombro (0,74 s) |
+| De cabeza (`Dive Roll`) | Al pedir el dive: SALTO mantenido corriendo y soltar | Las manos; rueda por la espalda |
+
+- El dive ya no es rasante: sube unos 0,8 m con el pecho por delante, arriba va horizontal y al bajar baja la cabeza.
+- Con un obstáculo de hasta 0,95 m delante calcula el impulso para pasarlo por encima y rueda al otro lado (`_dive_sobre`). Si es más alto,
+  más largo o está demasiado cerca, apoya las manos: kong.
+- Kong viniendo de cabeza: el cuerpo ya no se pone de pie en el aire antes de apoyar; las piernas siguen recogidas hasta pasar el borde.
+- Casos `rodadas` y `dive_auto` del circuito.
+
 ## Baterías: referencia única
 
 Última pasada: 23-12-2026, en Linux sin pantalla. No sustituye a la prueba en iPhone.

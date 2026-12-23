@@ -919,6 +919,43 @@ func c_brazos() -> void:
 	rig.process_mode = Node.PROCESS_MODE_INHERIT
 
 ## Dive roll sin botón: sale al caer de un salto a la carrera o de un desnivel; no si se pide otra cosa.
+## La otra rodada: de cabeza (se pide). Sube en arco, pasa por encima de lo bajo y rueda por la espalda; a un muro más
+## alto le pone las manos (kong).
+func c_rodadas() -> void:
+	Settings.trick_controls = 5
+	caja(Vector3(120, 0.3, 20), Vector3(5, 0.6, 0.6))
+	caja(Vector3(150, 0.45, 20), Vector3(5, 0.9, 0.5))
+	caja(Vector3(180, 0.55, 20), Vector3(5, 1.1, 0.6))
+	for c in [["en llano", Vector3(0, 0.1, 30), 22.0, "Dive Roll"], ["sobre un bloque de 0,6 m", Vector3(120, 0.1, 30), 22.7, "Dive Roll"],
+			["sobre un muro de 0,9 m", Vector3(150, 0.1, 30), 23.3, "Dive Roll"], ["muro de 1,1 m: kong", Vector3(180, 0.1, 30), 22.8, "Dive Kong"]]:
+		await pon(c[1])
+		var e := {"pide": false, "y0": 0.0, "sube": 0.0, "t_sube": 0, "baja": 0, "cabeza": 0.0, "z": 0.0}
+		var n := await corre("rod_%d" % int(c[1].x), func(it, _k):
+				it.move = Vector2(0, 1); it.sprint = true
+				if not e.pide and player.global_position.z < c[2]:
+					it.pattern = {"id": "dive", "ok": true, "kind": "pattern", "side": 1, "name": "DIVE"}
+					e.pide = true; e.y0 = player.global_position.y
+				if player.state == PlayerController.State.AIR and player.air_kind == "dive":
+					e.sube = maxf(e.sube, player.global_position.y - e.y0)
+					if player.velocity.y > 0.0: e.t_sube += 1
+					else: e.baja += 1
+				if player.state == PlayerController.State.VAULT:
+					var sk: Skeleton3D = rig.human.skeleton
+					var cad: float = (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("pelvis"))).origin.y
+					if e.has("cad"):
+						e["tiron"] = maxf(float(e.get("tiron", 0.0)), absf(cad - float(e.cad)))
+					e["cad"] = cad
+				if player.state == PlayerController.State.ROLL and player.state_time < 0.05:
+					e.cabeza = player.roll_pitch0; e.z = player.global_position.z,
+			260, func(): return e.pide and player.state == PlayerController.State.GROUND and player.state_time > 0.35 and moves.size() > 0,
+			Callable(), Vector3(1, 0.12, 0), func(): return e.pide, 3, 5.2, 36)
+		check("rodadas: de cabeza %s" % c[0], moves.has("Dive") and moves.has(c[3]) and bails == 0 and n < 259, "%s · sube %.2f m en %d f, baja %d f" % [moves, e.sube, e.t_sube, e.baja])
+		check("rodadas: %s, sube en arco antes de caer" % c[0], e.sube > 0.6 and e.t_sube >= 12, "%.2f m" % e.sube)
+		if c[3] == "Dive Kong":
+			check("rodadas: %s, la cadera pasa sin tirones" % c[0], float(e.get("tiron", 1.0)) < 0.085, "%.3f m en un fotograma" % float(e.get("tiron", 1.0)))
+		if c[3] == "Dive Roll":
+			check("rodadas: %s, entra con las manos y la espalda" % c[0], e.cabeza > 1.2 and (c[1].x < 1.0 or e.z < 19.4), "%.0f°, z %.1f" % [rad_to_deg(e.cabeza), e.z])
+
 func c_dive_auto() -> void:
 	Settings.trick_controls = 5
 	caja(Vector3(120, 0.75, 0), Vector3(8, 1.5, 40))
@@ -940,7 +977,12 @@ func c_dive_auto() -> void:
 		var n := await corre("dive%d" % casos.find(c), func(it, k):
 				var aire: bool = player.state == PlayerController.State.AIR
 				e.aire += 1 if aire else 0
-				if player.state == PlayerController.State.ROLL: e["rodo"] = true
+				if player.state == PlayerController.State.ROLL:
+					e["rodo"] = true
+					if player.state_time < 0.05:
+						var sk: Skeleton3D = rig.human.skeleton
+						var y := func(b): return (sk.global_transform * sk.get_bone_global_pose(sk.find_bone(b))).origin.y
+						e["pies"] = minf(y.call("hand_l"), y.call("hand_r")) - maxf(y.call("foot_l"), y.call("foot_r"))
 				if aire and e.has("rodo"): e["otro"] = true
 				it.move = Vector2(0, 0.0 if c[4] and e.aire > 6 else c[2])
 				it.sprint = c[2] > 0.9
@@ -949,7 +991,9 @@ func c_dive_auto() -> void:
 				it.jump_held = c[3] >= 0 and k >= c[3] and k < c[3] + 8,
 			240, func(): return e.aire > 5 and player.state != PlayerController.State.AIR and player.state_time > (0.12 if String(c[0]).begins_with("sin") else 0.6),
 			Callable(), Vector3(1, 0.15, 0), func(): return e.aire > 0, 2, 4.6, 44)
-		var rueda := moves.has("Dive Roll") or moves.has("Safety Roll")
+		var rueda := moves.has("Safety Roll") and not moves.has("Dive")
 		if String(c[0]).begins_with("SALTO tarde"):
 			check("dive_auto: el SALTO pulsado de cabeza sale al acabar de rodar", e.get("otro", false))
+		if c[6]:
+			check("dive_auto: %s, primero tocan los pies" % c[0], float(e.get("pies", -1.0)) > 0.18, "manos %.2f m por encima de los pies" % float(e.get("pies", -1.0)))
 		check("dive_auto: %s" % c[0], rueda == c[6] and bails == 0 and n < 239, "%s %d v %.1f" % [moves, n, player.horizontal_velocity().length()])

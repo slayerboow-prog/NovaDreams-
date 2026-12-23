@@ -3770,11 +3770,17 @@ func _vault_pose(p: Dictionary) -> Basis:
 		"Dive Kong":
 			# Llega en plancha con los brazos estirados por delante; recoge las piernas entre los
 			# brazos sobre el obstáculo y se endereza para caer (o quedar de pie arriba)
-			_kong_pass(p, sin(clampf(s * 1.25, 0.0, 1.0) * PI) * 0.95)
+			# (recogidas hasta que los pies han pasado el borde de detrás: así no hay que alzar el cuerpo de golpe)
+			var pasa := _kong_clear_s()
+			_kong_pass(p, _smooth(s / 0.4) * (1.0 - _smooth((s - pasa) / 0.2)))
 			p.shoulder_l.x = lerpf(3.0, 0.4, _smooth(s / 0.7)); p.shoulder_r.x = p.shoulder_l.x
 			p.elbow_l.x = 0.12; p.elbow_r.x = 0.12
 			p.neck.x = 0.45 * (1.0 - s)
-			_apply(p, KONG_EXIT_LEGS, _smooth((s - 0.55) / 0.3))
+			_apply(p, KONG_EXIT_LEGS, _smooth((s - pasa) / 0.25))
+			var p0k := float(player.vault.get("pitch0", 0.0))
+			if p0k > 0.3:
+				# Viene ya de cabeza: sigue tumbado con la cadera alta hasta empujar con las manos; no se pone de pie antes
+				return Basis(Vector3.RIGHT, -lerpf(p0k, 1.2, _smooth(s / 0.35)) * (1.0 - _smooth((s - 0.42) / 0.5)))
 			# Se tumba en plancha en el primer cuarto (sin saltos de orientación) y se endereza al final
 			return Basis(Vector3.RIGHT, -1.15 * minf(_smooth(s / 0.22), sin(PI * (0.3 + 0.7 * s))))
 		"Double Kong":

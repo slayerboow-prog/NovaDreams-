@@ -6902,11 +6902,11 @@ func t_dive() -> void:
 			st.roll0 = player.roll_pitch0, 200,
 		func(): return st.sent and _f > 30 and player.state == PlayerController.State.GROUND and player.state_time > 0.3)
 	var dz: float = st.z0 - player.global_position.z
-	check("DIVE: rasante hacia delante (sube solo %.2f m, no un salto alto) y llega lejos (%.1f m)" % [st.top, dz],
-		st.pitch > 1.4 and st.top > 0.3 and st.top < 0.75 and dz > 3.0, "")
+	check("DIVE: sube en un arco pequeño (%.2f m, no un salto alto) y llega lejos (%.1f m)" % [st.top, dz],
+		st.pitch > 1.4 and st.top > 0.55 and st.top < 1.0 and dz > 3.0, "")
 	check("DIVE sin nada delante: cae rodando, sin caída (%s)" % str(moves), "Dive" in moves and "Dive Roll" in moves and bails.is_empty(), "%s %s" % [moves, bails])
-	check("DIVE a 90°: subiendo va tumbado en horizontal (%.0f°), sin planear (%.2f s en el aire); la voltereta empieza con las manos abajo (%.0f°)" % [rad_to_deg(st.up_pitch), st.air_t, rad_to_deg(st.roll0)],
-		absf(st.up_pitch - PI * 0.5) < 0.12 and st.air_t < 1.3 and st.roll0 > 1.2, "")
+	check("DIVE en arco: subiendo lleva el pecho por delante (%.0f°), sin planear (%.2f s en el aire); la voltereta empieza con las manos abajo (%.0f°)" % [rad_to_deg(st.up_pitch), st.air_t, rad_to_deg(st.roll0)],
+		st.up_pitch > 0.95 and st.up_pitch < PI * 0.5 + 0.05 and st.air_t < 1.3 and st.roll0 > 1.2, "")
 	# Muro lejano (1,1 m de alto, 0,6 de fondo) a ~4 m
 	mk.call(Vector3(-35, 0.55, 30.4), Vector3(3, 1.1, 0.6))
 	# Barra alta (2,25 m) en otro carril

@@ -79,9 +79,9 @@ const MOVES := [
 	{"name": "Fly Away / Bar Gainer", "cat": "Barras", "lvl": 2, "input": "Colgado en barra: botón de mortal (adelante, atrás o lateral)", "status": "ok"},
 	# --- Rolls y recepciones ---
 	{"name": "Parkour Roll", "cat": "Rolls y recepciones", "lvl": 1, "input": "RODAR corriendo", "status": "ok"},
-	{"name": "Safety Roll", "cat": "Rolls y recepciones", "lvl": 1, "input": "RODAR justo antes de caer desde alto", "status": "ok"},
+	{"name": "Safety Roll", "cat": "Rolls y recepciones", "lvl": 1, "input": "Sale sola al caer de un salto a la carrera o de un desnivel yendo deprisa: tocan los pies y luego rueda. Para no rodar, suelta el joystick o vuelve a pulsar SALTO", "status": "ok"},
 	{"name": "Drop Landing", "cat": "Rolls y recepciones", "lvl": 1, "input": "Aterrizar limpio desde alto", "status": "ok"},
-	{"name": "Dive Roll", "cat": "Rolls y recepciones", "lvl": 1, "input": "Sale solo: al caer de un salto a la carrera o de un desnivel yendo deprisa (manos al suelo y rueda). Para no rodar, suelta el joystick o vuelve a pulsar SALTO", "status": "ok"},
+	{"name": "Dive Roll", "cat": "Rolls y recepciones", "lvl": 1, "input": "Mantén SALTO corriendo y suelta: se tira de cabeza en arco, pasa por encima de obstáculos bajos y rueda por la espalda", "status": "ok"},
 	{"name": "Barrel Roll / Side Roll", "cat": "Rolls y recepciones", "lvl": 1, "input": "-", "status": "pendiente"},
 	{"name": "Back Roll", "cat": "Rolls y recepciones", "lvl": 1, "input": "-", "status": "pendiente"},
 	# --- Mortales adelante y atrás ---
