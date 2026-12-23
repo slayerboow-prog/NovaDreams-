@@ -10,6 +10,7 @@ var rig: BodyRig
 var router: InputRouter
 var cam: Camera3D
 var fotos := ""
+var caso_malla := ""
 var solo: PackedStringArray = []
 var guion := Callable()
 var f := 0
@@ -25,6 +26,8 @@ func _ready() -> void:
 	Settings.twist_slowmo = false
 	Settings.rpg_survival = false
 	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--malla="):
+			caso_malla = a.substr(8)
 		if a.begins_with("--vista="):
 			var c := a.substr(8).split_floats(",")
 			vista_vuelo = Vector3(c[0], c[1], c[2])
@@ -487,6 +490,8 @@ func c_comparar() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--previa="):
 			previa = a.trim_prefix("--previa=")
+		if a.begins_with("--malla="):
+			caso_malla = a.substr(8)
 		if a.begins_with("--vista="):
 			var p := a.trim_prefix("--vista=").split_floats(",")
 			vista = Vector3(p[0], p[1], p[2])
@@ -1022,7 +1027,7 @@ func c_kong() -> void:
 						if q.z < 20.3 and q.z > fin:
 							var k: String = "aire_" + b.left(4)
 							e[k] = minf(float(e.get(k, 9.0)), q.y - c[2])
-					if maxf(ml.y, mr.y) < c[2] + 0.16 and maxf(ml.z, mr.z) < 20.4 and minf(ml.z, mr.z) > (18.2 if c[1] > 185.0 else 19.0):
+					if maxf(ml.y, mr.y) < c[2] + 0.24 and maxf(ml.z, mr.z) < 20.4 and minf(ml.z, mr.z) > (18.2 if c[1] > 185.0 else 19.0):
 						e["toca"] = int(e.get("toca", 0)) + 1
 						# rodillas entre las manos mientras apoya
 						for b in ["calf_l", "calf_r"]:
@@ -1062,6 +1067,88 @@ func c_kong() -> void:
 
 ## Kong con mortal atrás: el giro empieza con el empuje de las manos; encima del cajón ya va tumbado boca arriba y
 ## agrupado, nada más pasar el borde está cabeza abajo y llega de pie.
+## Lo que se ve, no el esqueleto: ni manos, ni zapatillas, ni pantalón se meten en el muro en ningún kong, y las dos palmas
+## apoyan planas a la altura de la tapa.
+func c_kong_malla() -> void:
+	Settings.trick_controls = 5
+	caja(Vector3(120, 0.5, 20), Vector3(5, 1.0, 0.6))
+	caja(Vector3(132, 0.55, 20), Vector3(5, 1.1, 0.6))
+	caja(Vector3(144, 0.65, 20), Vector3(5, 1.3, 0.6))
+	caja(Vector3(-60, 0.6, 19.8), Vector3(5, 1.2, 1.0))
+	caja(Vector3(187.5, 0.5, 19.55), Vector3(5, 1.0, 1.5))
+	caja(Vector3(194, 0.5, 19.3), Vector3(5, 1.0, 2.0))
+	var todo := MallaMedida.new(rig.human, 100000)
+	var grupos := {}                     # nombre -> [[huesos...]]
+	for pz in ["piel", "zapatilla", "pantalon"]:
+		var k := 0
+		for hu in todo.piezas.get(pz, []):
+			k += 1
+			var b := ""
+			var w := 0.0
+			for h in hu:
+				if h[2] > w:
+					w = h[2]
+					b = todo.sk.get_bone_name(h[0])
+			var n := ""
+			if pz == "piel":
+				if (b.begins_with("hand") or b.contains("_0")) and not b.begins_with("neck") and not b.begins_with("spine"):
+					n = "mano_" + b.right(1)
+			else:
+				n = ("pie_" if pz == "zapatilla" else "pierna_") + ("l" if b.contains("_l") else "r")
+			if n != "" and k % (2 if pz == "piel" else 9) == 0:
+				if not grupos.has(n): grupos[n] = []
+				grupos[n].append(hu)
+	todo.piezas = grupos
+	# [nombre, x, alto, z de detrás, qué pide]
+	for c in [["muro de 1 m", 120.0, 1.0, 19.7, "kong"], ["muro de 1,1 m", 132.0, 1.1, 19.7, "kong"], ["muro de 1,3 m", 144.0, 1.3, 19.7, "kong"], ["caja de 1,5 m", 187.5, 1.0, 18.8, "kong"],
+			["doble", 194.0, 1.0, 18.3, "double_kong"], ["de cabeza", 120.0, 1.0, 19.7, "dive"], ["mortal, 1 m", 120.0, 1.0, 19.7, "mortal"], ["mortal, 1,2 m", -60.0, 1.2, 19.3, "mortal"],
+			["mortal en el apoyo", 120.0, 1.0, 19.7, "tarde"]]:
+		if caso_malla != "" and caso_malla != c[4] + str(int(c[1])): continue
+		await pon(Vector3(c[1], 0.1, 30))
+		var e := {"n": 0, "peor": {}, "palma": [9.0, -9.0], "apoyo": 0, "llano": 0.0}
+		await corre("km_%s_%d" % [c[4], int(c[1])], func(it, _k):
+				it.move = Vector2(0, 1); it.sprint = true
+				if not e.has("pide") and player.global_position.z < (22.8 if c[4] == "dive" else 21.9):
+					e["pide"] = true
+					if c[4] == "mortal": it.flip_press = -2
+					else: it.pattern = {"id": "kong" if c[4] == "tarde" else c[4], "ok": true, "kind": "pattern" if c[4] == "dive" else "parkour", "side": 1, "name": "KONG"}
+				elif c[4] == "tarde" and not e.has("pide2") and player.state == S.VAULT and player.vault_progress() > 0.12:
+					e["pide2"] = true
+					it.flip_press = -2
+				elif c[4] == "mortal" or c[4] == "tarde": it.flip_press = 99
+				if not e.has("pide") or absf(player.global_position.z - 20.0) > 3.0: return
+				e.n += 1
+				var linea := ""
+				for g in grupos:
+					var hondo := 0.0
+					var bajo := 9.0
+					for q in todo.puntos(g):
+						if q.z < 20.3 and q.z > c[3]:
+							bajo = minf(bajo, q.y - c[2])
+							hondo = maxf(hondo, minf(c[2] - q.y, minf(20.3 - q.z, q.z - float(c[3]))))
+					if hondo > float((e.peor as Dictionary).get(g, [0.0])[0]):
+						e.peor[g] = [hondo, player.vault_progress() if player.state == S.VAULT else 9.0, e.n]
+					if not g.begins_with("mano"): e["aire"] = minf(float(e.get("aire", 9.0)), bajo)
+					linea += " %s %.0f/%.0f" % [g, hondo * 1000.0, minf(bajo, 0.999) * 1000.0]
+				if OS.has_environment("TRAZA"):
+					var sk: Skeleton3D = rig.human.skeleton
+					var o := func(b: String) -> Vector3: return (sk.global_transform * sk.get_bone_global_pose(sk.find_bone(b))).origin
+					var ml: Vector3 = o.call("hand_l"); var mr: Vector3 = o.call("hand_r")
+					var dl: Vector3 = (o.call("middle_01_l") - ml).normalized(); var dr: Vector3 = (o.call("middle_01_r") - mr).normalized()
+					var hh := func(b: String) -> String:
+						var q: Vector3 = o.call(b)
+						return "%.2f/%.2f" % [q.z, q.y - c[2]]
+					print("P f%d cad %s cabeza %s rodI %s rodD %s pieI %s pieD %s" % [e.n, hh.call("pelvis"), hh.call("Head"), hh.call("calf_l"), hh.call("calf_r"), hh.call("foot_l"), hh.call("foot_r")])
+					print("M %s f%d %s s%.2f |%s | muñecas y %.3f %.3f z %.2f %.2f x %.2f %.2f dedos y %.2f %.2f z %.2f %.2f w %.2f %.2f" % [c[0], e.n, player.state, player.vault_progress() if player.state == S.VAULT else -1.0, linea, ml.y - c[2], mr.y - c[2], ml.z, mr.z, ml.x - c[1], mr.x - c[1], dl.y, dr.y, dl.z, dr.z, float(rig.contact_w.get("hl", 0.0)), float(rig.contact_w.get("hr", 0.0))]),
+			260, func(): return e.has("pide") and e.n > 5 and player.state == S.GROUND and player.state_time > 0.3,
+			Callable(), vista_vuelo if vista_vuelo != Vector3.ZERO else Vector3(1, 0.12, 0), func(): return e.has("pide"), 2, 3.4, 30)
+		var t := ""
+		var mal := false
+		for g in e.peor:
+			t += " %s %.0f mm (s %.2f)" % [g, e.peor[g][0] * 1000.0, e.peor[g][1]]
+			mal = mal or e.peor[g][0] > (0.012 if g.begins_with("mano") else 0.02)
+		check("kong visible: %s, nada se mete en el muro" % c[0], not mal and e.n > 10 and grupos.size() == 6, "%s · piernas a %.0f mm de la tapa" % [t, float(e.get("aire", 9.0)) * 1000.0])
+
 func c_gainer() -> void:
 	Settings.trick_controls = 5
 	caja(Vector3(172, 0.5, 20), Vector3(5, 1.0, 0.6))

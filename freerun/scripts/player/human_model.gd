@@ -376,6 +376,7 @@ const HUMERO_DELANTE := 0.2
 const HUMERO_DENTRO := 0.17               # al subir el brazo, la escápula gira y la cabeza del húmero se mete hacia el cuello
 var hombro_sube := {"l": Vector3.ZERO, "r": Vector3.ZERO}     # lo que el hombro se aparta de donde lo cuenta el BodyRig
 var agarrando := 0.0                     # agarre de las espinillas en los mortales (0..1)
+var apoyo_plano := {}                    # lado -> [sitio de la muñeca, hacia dónde van los dedos, peso, altura mínima de la muñeca, cuánto manda el sitio]: palma PLANA sobre una tapa
 var mano_fija := Vector2.ZERO            # manos apoyadas (izq, der): la muñeca no se mueve aunque el hombro suba
 func _relax_clavicle(shoulder: Node3D, sk_inv: Transform3D) -> void:
 	var side := "l" if shoulder == _joints.get("shoulder_l") else "r"
@@ -427,6 +428,9 @@ func _manos_fijas(sk_inv: Transform3D) -> void:
 			var el := skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_" + sd)).origin
 			var wr := skeleton.get_bone_global_pose(skeleton.find_bone("hand_" + sd)).origin
 			g[sd] = [sk * (wr - (hombro_sube[sd] as Vector3) * w), sk.basis * (el - sh.lerp(wr, 0.5))]
+			if apoyo_plano.has(sd):
+				g[sd][0] = (g[sd][0] as Vector3).lerp(apoyo_plano[sd][0], float(apoyo_plano[sd][4]))
+				g[sd][0].y = maxf(g[sd][0].y, float(apoyo_plano[sd][3]))
 	if not g.is_empty():
 		var antes := hand_goals
 		hand_goals = g
@@ -435,8 +439,25 @@ func _manos_fijas(sk_inv: Transform3D) -> void:
 		_hand_ik(sk_inv)
 		for sd in g:
 			var hi := skeleton.find_bone("hand_" + sd)
-			skeleton.set_bone_global_pose(hi, Transform3D(hq[sd], skeleton.get_bone_global_pose(hi).origin))
+			var hb: Basis = hq[sd]
+			if apoyo_plano.has(sd):
+				hb = _mano_plana(hb, sd, (sk_inv.basis * (apoyo_plano[sd][1] as Vector3)).normalized(), (sk_inv.basis * Vector3.DOWN).normalized(), minf(float(apoyo_plano[sd][2]) * 2.5, 1.0))
+			skeleton.set_bone_global_pose(hi, Transform3D(hb, skeleton.get_bone_global_pose(hi).origin))
 		hand_goals = antes
+
+## Base de la mano con los dedos hacia `dedos` y la palma mirando a `abajo` (no basta con apuntar los dedos:
+## la mano quedaba de canto y se hundía en la tapa).
+func _mano_plana(b: Basis, sd: String, dedos: Vector3, abajo: Vector3, w: float) -> Basis:
+	var f := (b * skeleton.get_bone_rest(skeleton.find_bone("middle_01_" + sd)).origin).normalized()
+	var ax := f.cross(dedos)
+	var hb := b
+	if ax.length() > 0.001:
+		hb = Basis(ax.normalized(), f.angle_to(dedos)) * hb
+	var q := (abajo - dedos * abajo.dot(dedos)).normalized()
+	var pal := _palma(hb, sd)
+	pal = (pal - dedos * pal.dot(dedos)).normalized()
+	hb = Basis(dedos, pal.signed_angle_to(q, dedos)) * hb
+	return Basis(b.get_rotation_quaternion().slerp(hb.get_rotation_quaternion(), w)) * Basis.from_scale(b.get_scale())
 
 ## Grosor de algunas partes (eje Y = largo del hueso, sin cambiar): antebrazos y muñecas más
 ## fuertes, y pantalón ancho (muslo y pierna holgados, el bajo cae amplio sobre la zapatilla)

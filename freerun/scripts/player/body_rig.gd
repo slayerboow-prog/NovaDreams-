@@ -969,6 +969,24 @@ func _process(dt: float) -> void:
 		ajusta = ajusta or st == PlayerController.State.CRASH           # caídas: sus apoyos en el suelo se midieron con el hombro bajo
 		human.agarrando = move_toward(human.agarrando, 1.0 if ajusta else 0.0, dt * (14.0 if ajusta else 3.0))
 		human.mano_fija = Vector2(contact_w.hl, contact_w.hr)      # apoyadas: el hombro sube pero la palma no se mueve
+		human.apoyo_plano.clear()
+		if st == PlayerController.State.VAULT and ik_enabled and String(player.vault.get("kind", "")) in PlayerController.KONG_KINDS:
+			var al_frente := ObstacleSensor.flat(player.vault.dir).normalized()
+			for sd in ["l", "r"]:
+				var wk: float = contact_w["h" + sd]
+				var q: Vector3 = limb_end("h" + sd)
+				var al := ObstacleSensor.flat(q - (player.vault.p0 as Vector3)).dot(al_frente)
+				# también justo al soltar: la muñeca se despega primero y los dedos no se clavan al irse
+				if wk > 0.0 or (al > float(player.vault.front) - 0.15 and al < float(player.vault.front) + float(player.vault.depth) + 0.15 and q.y < float(player.vault.top_y) + PALMA_ALTO + 0.24):
+					var tapa := float(player.vault.top_y) + PALMA_ALTO
+					# de camino sigue su arco; ya a ras de la tapa, la palma va plana y nunca por debajo
+					var ras := _smooth((0.24 - (q.y - tapa)) / (0.12 if wk > 0.0 else 0.2))
+					if wk > 0.0 and _last_targets.has("h" + sd):
+						q = Vector3(_last_targets["h" + sd].x, q.y, _last_targets["h" + sd].z)
+					human.apoyo_plano[sd] = [Vector3(q.x, maxf(q.y, tapa), q.z), al_frente, maxf(wk, ras), tapa, wk]
+					if sd == "l": apoyo.x = maxf(apoyo.x, ras)      # mientras siga a ras, los dedos no se cierran contra la tapa
+					else: apoyo.y = maxf(apoyo.y, ras)
+			human.mano_fija = Vector2(maxf(contact_w.hl, float(human.apoyo_plano.l[2]) if human.apoyo_plano.has("l") else 0.0), maxf(contact_w.hr, float(human.apoyo_plano.r[2]) if human.apoyo_plano.has("r") else 0.0))
 		human.sync(cierra, apoyo)      # colgado: puños cerrados alrededor de la barra/borde
 
 ## ANTI-ATRAVESAMIENTO: tras colocar la pose, ninguna parte del cuerpo puede quedar dentro de un
@@ -1219,6 +1237,8 @@ func _kong_doble() -> bool:
 ## El empuje de los brazos en el kong lanza el cuerpo hacia ARRIBA: las rodillas y los pies pasan
 ## con aire de sobra por encima del muro, sin rozarlo. Empieza con las manos aún apoyadas.
 const KONG_IMPULSO := 0.36
+const DOBLE_SUBE := 0.4
+const GAINER_SUBE := 0.1                 # kong con mortal: lo que empujan los brazos hacia arriba antes de soltar
 func _kong_sube(s: float) -> float:
 	var kn := _kong_normal()
 	var a := 0.0
@@ -1226,7 +1246,7 @@ func _kong_sube(s: float) -> float:
 	elif not kn.is_empty(): a = float(kn[0]) - 0.04
 	elif _kong_doble():
 		var hs: Array = player.vault.hands      # también algo al empujar en el primer apoyo
-		return 0.18 * _smooth((s - float(hs[0][1]) + 0.12) / 0.14) * (1.0 - _smooth((s - float(hs[2][1]) + 0.1) / 0.1)) + KONG_IMPULSO * _smooth((s - float(hs[2][1]) - DOBLE_EMP) / 0.18) * (1.0 - _smooth((s - 0.7) / 0.3))
+		return DOBLE_SUBE * _smooth((s - float(hs[0][1]) + 0.12) / 0.14) * (1.0 - _smooth((s - float(hs[2][1]) + 0.1) / 0.1)) + KONG_IMPULSO * _smooth((s - float(hs[2][1]) - DOBLE_EMP) / 0.18) * (1.0 - _smooth((s - 0.7) / 0.3))
 	else: return 0.0
 	return KONG_IMPULSO * _smooth((s - a) / 0.18) * (1.0 - _smooth((s - 0.6) / 0.4))
 
@@ -1253,6 +1273,9 @@ func _vault_support() -> void:
 	if _kong_mortal() <= 0.0:
 		_sube = _kong_sube(player.vault_progress())
 	pivot.global_position.y += _sube
+	if _kong_mortal() > 0.0 and not _kong_normal().is_empty():
+		var k0m: float = _kong_normal()[0]
+		pivot.global_position.y += GAINER_SUBE * (1.7 if float(player.vault.get("ask_s", 0.0)) > 0.05 else 1.0) * _kong_mortal() * _smooth((player.vault_progress() - k0m - 0.03) / maxf(player.kong_flip_s() - k0m - 0.03, 0.05))
 	# Mortal pedido con las manos ya apoyadas: el pecho cambia de inclinación deprisa y la cadera
 	# lo seguía a golpes; aquí su velocidad cambia poco a poco
 	var dt := get_process_delta_time()
@@ -3156,6 +3179,7 @@ func _postura_mortal(p: Dictionary, tr: TrickSystem) -> void:
 		# sin estirarse con los brazos arriba como en un despegue desde el suelo
 		imp = 0.0
 		gather = maxf(gather, 0.8)
+		pies_punta = -PIES_KONG * (1.0 - _smooth((tr.air_time - 0.12) / 0.2))
 	var ttg := player.time_to_ground()
 	var rec := 0.0
 	# Giro que aún falta hasta la vertical (rad): mientras el cuerpo siga inclinado las piernas
@@ -3720,6 +3744,9 @@ func _vault_snap(s: float, dt: float) -> float:
 	return _snap
 
 const KONG_PEGA := 0.6
+const GAINER_RECOGE := 0.07
+const PIES_KONG := 0.6
+const PALMA_ALTO := 0.082                # de la muñeca a la tapa con la palma plana (medido en la malla)
 const BRAZO_EMPUJA := 0.62
 const KONG_FIN := -0.02
 const KONG_ALZA := 0.01
@@ -3727,7 +3754,7 @@ const CAB_ALZA := 0.02
 const DOBLE_GIRO := 1.9
 const DOBLE_EMP := -0.08
 ## Momento en que las manos sueltan el muro en un kong (-1 si no es un kong de los que empujan hacia arriba)
-const GAINER_INC := 0.9
+const GAINER_INC := 1.15
 ## Cuánto manda el "kong con mortal atrás" sobre la postura del kong (entra suave si se pide con las manos ya apoyadas)
 func _kong_mortal() -> float:
 	return _smooth(float(player.vault.get("lift", 0.0))) if player.kong_flip_s() >= 0.0 else 0.0
@@ -3955,9 +3982,15 @@ func _vault_pose(p: Dictionary) -> Basis:
 				var inc := lerpf(1.5 * _smooth(s / 0.3), 0.5, alza) * (1.0 - 0.4 * _smooth((s - 0.75) / 0.25))
 				if gz > 0.0:
 					# Kong con mortal atrás: el pecho sube ya mientras las manos empujan, los hombros encima de los brazos rectos
+					# las rodillas entran entre los brazos en cuanto las manos tocan: los pies salvan el canto recogidos
+					var rec_g := _smooth((s1 - float(kn[0]) + GAINER_RECOGE) / 0.1) * gz
+					for k in ["hip_l", "hip_r", "knee_l", "knee_r"]:
+						p[k] = (p[k] as Vector3).lerp(KONG_PASS[k], rec_g)
+					p.spine = (p.spine as Vector3).lerp(KONG_PASS.spine, rec_g)
 					var em := _smooth((s1 - float(kn[0]) + 0.02) / maxf(player.kong_flip_s() - float(kn[0]), 0.05))
 					inc = lerpf(inc, lerpf(1.2 * _smooth(s / 0.28), GAINER_INC, em), gz)
 					p.spine.x *= 1.0 - 0.9 * em * gz
+					pies_punta = -PIES_KONG * em * gz      # los pies pasan estirados: la puntera no cuelga hacia la tapa
 					p.neck.x = lerpf(p.neck.x, 0.35, em * gz)
 				return Basis(Vector3.RIGHT, -inc)
 			_apply(p, KONG_EXIT_LEGS, _smooth((s - 0.55) / 0.3) * (1.0 - hold))
@@ -4071,7 +4104,8 @@ func _vault_pose(p: Dictionary) -> Basis:
 			var ext := _smooth((s - clr) / 0.12)
 			# Cuerpo lanzado: brazos al frente, piernas atrás algo escalonadas (no un tablón)
 			_apply(p, KONG_PLANCHA, 1.0)
-			_apply(p, KONG_TAKEOFF, (1.0 - _smooth(s / maxf(a1, 0.08))) * _knee_room())
+			_apply(p, KONG_TAKEOFF, (1.0 - _smooth(s / maxf(a1 * 0.7, 0.06))) * _knee_room())      # las dos piernas atrás ANTES de tocar: ninguna rodilla cuelga junto al canto
+			_apply(p, {"hip_r": Vector3(-0.16, 0, 0.06), "knee_r": Vector3(-0.22, 0, 0)}, _smooth(s / maxf(a1 * 0.7, 0.06)))
 			# Llegando al segundo apoyo casi vertical: cadera algo carpada y la mirada a las manos
 			_apply(p, {"hip_l": Vector3(0.55, 0, -0.03), "hip_r": Vector3(0.5, 0, 0.03), "neck": Vector3(0.7, 0, 0),
 				"shoulder_l": Vector3(2.95, 0, -0.15), "shoulder_r": Vector3(2.95, 0, 0.15)}, mid * (1.0 - tk2))
