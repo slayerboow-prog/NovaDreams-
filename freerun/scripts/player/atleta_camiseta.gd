@@ -22,7 +22,7 @@ const PISO := [
 	[[0.36, 0.07, 0.57, 0.0], [0.54, 0.11, 0.35, 0.0], [0.78, 0.08, 0.07, 0.07], [0.38, 0.10, 0.52, 0.0], [0.72, 0.14, 0.07, 0.07]],
 	[[0.08, 0.0, 0.92, 0.0], [0.12, 0.0, 0.88, 0.0], [0.10, 0.0, 0.45, 0.45], [0.04, 0.0, 0.96, 0.0], [0.08, 0.0, 0.46, 0.46]]]
 ## Al flexionar la cadera abultan glúteos y muslos: cuánto se aparta la tela (m con el muslo a 90°), por caso
-const BULTO := [[0.034, 0.030, 0.030, 0.024, 0.012], [0.040, 0.034, 0.026, 0.044, 0.026]]
+const BULTO := [[0.024, 0.018, 0.016, 0.020, 0.012], [0.040, 0.034, 0.028, 0.044, 0.026]]
 const TIRA := [0, 1, 2, 1, 0, 3, 4, 3]      # qué caso es cada una de las 8 tiras (0 = su izquierda, 2 = espalda, 6 = delante)
 const IZQ := [true, true, true, false, false, false, true, true]
 
@@ -166,6 +166,8 @@ func _process_modification() -> void:
 						d *= 0.5 * (l - m) / l
 						_p[i] += d
 						_p[j] -= d
+			for k in 8:      # del pecho al bajo en una curva: sin quiebro a media altura
+				_p[k] = _p[k].lerp(anc[k].lerp(_p[8 + k], LARGO_A / (LARGO_A + LARGO_B)), 0.3)
 			for i in 16:      # tope del cuerpo
 				var a := 0 if i < 8 else 1
 				var piso := _t[i] - (_t[i] - viejo[i]) * (1.0 - u)

@@ -39,7 +39,7 @@ void fragment() {
 	float lg = max(marca(UV, pecho), marca(UV, espalda));
 	vec2 nt = (t.rg * 2.0 - 1.0) * fuerza_trama * (1.0 - 0.6 * lg);
 	float pl = clamp(zona.r * encoge + zona.g * brazos, 0.0, 1.0) * step(0.0001, adelanto);
-	vec2 s = n * relieve * (1.0 - 0.35 * pl) + nt + (texture(arrugas, UV * 3.2).rg * 2.0 - 1.0) * pl;
+	vec2 s = n * relieve * (1.0 - 0.35 * pl) + nt + (texture(arrugas, UV * 3.2).rg * 2.0 - 1.0) * pl * 0.4;
 	NORMAL_MAP = vec3(s * 0.5 + 0.5, 1.0);
 	NORMAL_MAP_DEPTH = 1.0;
 	float hebra = mix(1.0, t.b * 2.0, 0.55);
@@ -48,9 +48,9 @@ void fragment() {
 	c = mix(c, hilo, m.b * 0.85);
 	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	c += (tinte + 0.02) * f * 0.7;                    // pelusa: el borde de la tela recoge luz
-	float dentro = FRONT_FACING ? 1.0 : 0.42;      // el revés de la prenda está en penumbra
-	ALBEDO = c * mix(0.32, 1.0, smoothstep(0.15, 0.95, m.r)) * dentro;
-	AO = m.r * dentro;
+	float dentro = FRONT_FACING ? 1.0 : 0.62;      // el revés de la prenda está en penumbra
+	ALBEDO = c * mix(0.32, 1.0, smoothstep(0.15, 0.95, FRONT_FACING ? m.r : 0.8)) * dentro;
+	AO = FRONT_FACING ? m.r : 0.7;
 	AO_LIGHT_AFFECT = 0.35;
 	ROUGHNESS = mix(aspereza, 0.62, lg);
 	SPECULAR = 0.22 * dentro;
