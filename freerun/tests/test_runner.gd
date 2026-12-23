@@ -7581,7 +7581,7 @@ func t_courses() -> void:
 		var bot := CourseBot.new(self)
 		var r: Dictionary = await bot.run_course(c.id)
 		check("Recorrido %s (%s) completo" % [c.id, c.get("circuit_name", c.name)], r.finished and r.missing.is_empty() and not r.crash,
-			"meta=%s tramos=%d guion=%d/%d z=%.1f faltan=%s mov=%s" % [r.finished, r.gates, r.steps_done, r.steps, r.reached_z, r.missing, r.moves])
+			"meta=%s tramos=%d guion=%d/%d z=%.1f faltan=%s mov=%s\n   final: %s" % [r.finished, r.gates, r.steps_done, r.steps, r.reached_z, r.missing, r.moves, " | ".join(PackedStringArray(r.trace.slice(-14)))])
 		if c.has("circuit") and r.finished:
 			# Circuito por tramos: un solo cronómetro de la salida a la meta final, con puntos de
 			# acrobacias, y REINICIAR (menú de pausa) vuelve a la salida del primer tramo

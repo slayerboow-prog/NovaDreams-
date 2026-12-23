@@ -775,6 +775,53 @@ func c_salto_carrera() -> void:
 		var rueda: bool = c[0] == "y rueda"
 		check("salto_carrera: %s" % c[0], e.cruces <= 1 and (rueda or (minf(e.l, e.r) > 0.12 and absf(e.l - e.r) < 0.22)), "%d cruces, pies %.2f y %.2f m por delante" % [e.cruces, e.l, e.r])
 
+## Salto de precisión parado, comparado con el vídeo de referencia: orden de los brazos (atrás, arriba, atrás), rodillas
+## arriba a mitad de vuelo, piernas al frente al llegar y pies clavados en la carga y en la recepción.
+func c_precision() -> void:
+	Settings.trick_controls = 5
+	caja(Vector3(130, 0.45, 4), Vector3(4, 0.9, 3)); caja(Vector3(130, 0.45, 0.0), Vector3(4, 0.9, 0.6))
+	caja(Vector3(140, 0.75, 4), Vector3(4, 1.5, 3)); caja(Vector3(140, 0.2, -0.2), Vector3(4, 0.4, 1.4))
+	for c in [["en llano", Vector3(0, 0.1, 30)], ["de muro a muro", Vector3(130, 1.0, 2.75)], ["a un muro más bajo", Vector3(140, 1.6, 2.75)]]:
+		await pon(c[1])
+		var i0: int = [0.0, 130.0, 140.0].find((c[1] as Vector3).x)
+		var e := {"n": 0, "brazo": [], "rod": 0.0, "pies": 0.0, "desl_c": 0.0, "desl_r": 0.0, "salto": 0, "aire": 0, "cae": 0, "hund": 0.0, "flota": 0.0, "t": ""}
+		var ant := {}
+		await corre("pr%d" % i0, func(it, k):
+				it.move = Vector2(0, 1.0 if k >= 8 and k < 24 and e.aire == 0 else 0.0)
+				it.jump_pressed = k == 9
+				it.jump_held = k >= 9 and k < 16,
+			200, func(): return e.cae > 60,
+			func():
+				if f < 9: return
+				e.n += 1
+				var fr := ObstacleSensor.flat(player.facing).normalized()
+				var hom: Vector3 = ((rig.joints.shoulder_l as Node3D).global_position + (rig.joints.shoulder_r as Node3D).global_position) * 0.5
+				var man: Vector3 = (mano("l") + mano("r")) * 0.5 - hom
+				var br := rad_to_deg(atan2(man.dot(fr), -man.y))          # 0 abajo, + delante, ±180 arriba
+				var cad: Vector3 = (rig.joints.pelvis as Node3D).global_position
+				var pp: Vector3 = (pie("l") + pie("r")) * 0.5
+				var fase := "carga" if player.jump_load > 0.0 else ("aire" if en(S.AIR) else ("cae" if e.aire > 0 else ""))
+				if fase == "aire": e.aire += 1
+				if fase == "cae": e.cae += 1
+				if fase == "": return
+				if fase == "carga":
+					e.salto += 1; e["atras"] = minf(e.get("atras", 0.0), br)
+				if fase == "aire":
+					e["arriba"] = maxf(e.get("arriba", -99.0), br) if e.aire < 8 else e.arriba
+					e.rod = maxf(e.rod, rad_to_deg(-(rig.pose.knee_l as Vector3).x))
+					e.pies = (pp - cad).dot(fr); e["llega"] = br
+				if ant.has(fase):
+					var m: float = ObstacleSensor.flat(pp - (ant[fase] as Vector3)).length()
+					if fase == "carga" and e.salto > 3: e.desl_c = maxf(e.desl_c, m)
+					if fase == "cae" and e.cae > 1: e.desl_r += m
+				ant[fase] = pp
+				if (e.n % 3) == 0: e.t += "%s br%.0f rod%.0f pie%.2f y%.2f | " % [fase.left(1), br, rad_to_deg(-(rig.pose.knee_l as Vector3).x), (pp - cad).dot(fr), pp.y - player.global_position.y],
+			vista_vuelo if vista_vuelo != Vector3.ZERO else Vector3(1, 0.1, 0), func(): return f >= 8, 2, 3.9, 56)
+		print("PRECISION %-20s carga %d f aire %d f · brazos atrás %.0f° arriba %.0f° al llegar %.0f° · rodilla %.0f° · pies %.2f m delante · desliza carga %.3f/f recepción %.3f · impacto %.1f %s %s\n   %s" % [c[0], e.salto, e.aire,
+			e.get("atras", 0.0), e.get("arriba", 0.0), e.get("llega", 0.0), e.rod, e.pies, e.desl_c, e.desl_r, float(player.last_landing.get("impact", 0.0)), player.land_quality, moves, e.t])
+		check("precision: %s" % c[0], e.get("atras", 0.0) < -60 and e.get("arriba", 0.0) > 100 and e.get("llega", 0.0) < 0 and e.rod > 85 and e.pies > 0.25 and e.desl_r < 0.12 and moves.has("Precision Jump"),
+			"brazos %.0f°, %.0f° y %.0f°, rodilla %.0f°, pies %.2f m delante, deslizan %.2f m" % [e.get("atras", 0.0), e.get("arriba", 0.0), e.get("llega", 0.0), e.rod, e.pies, e.desl_r])
+
 ## Voltereta de hombro: el cuerpo entra en diagonal, apoya manos, hombro derecho, espalda y cadera izquierda, y la cabeza
 ## no carga nunca. Se mide sobre la malla la altura de cada parte en cada paso de la voltereta.
 func c_hombro() -> void:

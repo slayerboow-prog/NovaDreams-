@@ -303,6 +303,26 @@ Referencia: foto de un salto de precisión enviada por el usuario, con las piern
 - No cambian el recorrido, la duración ni los controles.
 - **Pruebas:** casos `salto_carrera` y `hombro` de `tests/movimiento/circuito.gd`. Sin probar en iPhone.
 
+## Salto de precisión parado (petición del usuario, 23-12-2026)
+
+Rehecho fase a fase a partir del vídeo de referencia del usuario. Código en `scripts/player/salto_precision.gd`; sustituye a las poses anteriores.
+
+| Fase | Referencia | Juego (medido) |
+|---|---|---|
+| Carga | Brazos atrás por encima del hombro, tronco doblado, rodillas a fondo | Brazos a -125°, 0,35 s (antes 0,07 s) |
+| Despegue | Los brazos barren adelante y arriba; cuerpo en línea recta inclinada | Brazos a 137° |
+| Vuelo | Talones atrás; rodillas al pecho mientras bajan los brazos | Rodilla a 115° |
+| Llegada | Piernas al frente, brazos atrás | Pies 0,58 m por delante, brazos a -34° |
+| Recepción | Cede, brazos delante, se levanta sobre los pies clavados | Los pies se mueven unos 0,1 m en total |
+
+- La carga de la referencia dura unos dos segundos de vídeo; en el juego se comprime a 0,35 s para que el salto responda. Un mortal pedido durante la carga no la espera.
+- El tipo de salto se decide al pulsar SALTO: soltar el joystick durante la carga ya no lo convierte en un salto normal. Durante la carga no se pasa del borde.
+- No cambian distancias, altura ni botones. Los saltos de valla a valla y al soltar una barra usan el mismo vuelo, sin la carga.
+- El salto fuerte en carrera conserva la postura de la foto del usuario (apartado anterior).
+- **Pies estirados (foto del usuario):** en el salto de precisión y en el de carrera el tobillo ya no va en ángulo recto. Se estira al
+  empujar (unos 45°) y al buscar el apoyo (hasta 60°), de modo que el pie sigue la línea de la pierna; toca con la punta y después asienta el talón.
+- **Prueba:** caso `precision` de `tests/movimiento/circuito.gd`. Sin probar en iPhone.
+
 ## Baterías: referencia única
 
 Última pasada: 23-12-2026, en Linux sin pantalla. No sustituye a la prueba en iPhone.

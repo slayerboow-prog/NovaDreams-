@@ -422,6 +422,12 @@ func _process(dt: float) -> void:
 		_nat_t += dt
 		idle_t = idle_t + dt if (player.state == PlayerController.State.GROUND and player.speed() <= 0.3) else 0.0
 	var tilt := Basis()
+	pies_punta = 0.0
+	_prec_inclina = 0.0
+	_prec_pies = 0.0
+	_prec_suelo = 0.0
+	if player.state != PlayerController.State.AIR and player.jump_load <= 0.0:
+		_prec_carga = false
 	var drop := 0.0
 	var blend_speed := 14.0
 	mocap_active = ""
@@ -498,6 +504,13 @@ func _process(dt: float) -> void:
 			if player.zancada.cargando:
 				drop = Unilateral.impulso(self, target)
 				blend_speed = 36.0
+			elif player.jump_load > 0.0 and player.carga_prec and player.flick_timer <= 0.0:
+				tilt = Basis(Vector3.RIGHT, -SaltoPrecision.carga(target, 1.0 - player.jump_load / maxf(player.jump_load_total, 0.01)))
+				blend_speed = 34.0
+				last_phase = "carga"
+				_prec_pies = 1.0
+				_prec_suelo = 1.0
+				_prec_carga = true
 			elif player.jump_load > 0.0:
 				drop = _load_pose(target)
 				blend_speed = 34.0
@@ -507,6 +520,17 @@ func _process(dt: float) -> void:
 				blend_speed = 30.0
 				ground_contacts = {"fr" if int(player.zancada.cae.p) > 0 else "fl": 1.0 if player.zancada.cae.quieto and player.zancada.cae.t < 0.9 else 1.0 - _smooth((player.zancada.cae.t - 0.1) / 0.08)}
 			var c := player.land_impact
+			# Salto de precisión clavado: los pies no se mueven y el cuerpo pasa por encima al levantarse
+			if _prec_aire and player.land_timer < SaltoPrecision.DURA_CAE and player.jump_load <= 0.0 and player.rail.is_empty() \
+					and player.land_quality in ["perfect", "clean"] and float(player.last_landing.get("impact", 0.0)) <= 7.5:
+				var wp := (1.0 - _smooth((player.land_timer / SaltoPrecision.DURA_CAE - 0.72) / 0.28)) * (1.0 - _smooth((spd - 0.6) / 1.6))
+				tilt = Basis(Vector3.RIGHT, -SaltoPrecision.recepcion(target, player.land_timer, _smooth((float(player.last_landing.get("impact", 0.0)) - 3.0) / 4.0), wp))
+				_prec_pies = wp
+				_prec_suelo = wp
+				blend_speed = 34.0
+				c = 0.0
+			elif player.land_timer >= SaltoPrecision.DURA_CAE:
+				_prec_aire = false
 			var big := float(player.last_landing.get("impact", 0.0)) > 6.0 and player.land_timer < 0.7 \
 				and player.land_quality in ["perfect", "clean"]
 			var prec_land: bool = player.last_landing.get("precision", false) and player.land_timer < 0.8 \
@@ -567,6 +591,8 @@ func _process(dt: float) -> void:
 				tilt = _de_hombro(player.dive_basis(), _smooth(1.0 - (player.time_to_ground() - 0.02) / 0.22) if player.velocity.y < 0.0 else 0.0)
 			else:
 				_air_pose(target)
+				if _prec_inclina != 0.0:
+					tilt = Basis(Vector3.RIGHT, -_prec_inclina)
 			blend_speed = 34.0 if player.tricks.active and player.tricks.air_time < 0.3 else 22.0   # se agrupa ya
 		PlayerController.State.VAULT:
 			tilt = _vault_pose(target)
@@ -770,6 +796,8 @@ func _process(dt: float) -> void:
 	else:
 		_apoya_v = move_toward(_apoya_v, 0.0, dt / 0.16)
 	pivot.position = Vector3(0.0, COM_HEIGHT - body_drop, 0.0)   # (los apoyos desplazan el cuerpo cada fotograma)
+	if _prec_pies > 0.0:
+		SaltoPrecision.planta(self, _prec_pies, _prec_suelo)
 	var bar_swing := st == PlayerController.State.HANG and player.hang.has("pivot")
 	if _was_bar and not bar_swing:
 		# Recién soltado de la barra: el cuerpo vuelve a vertical en unas décimas (no de golpe)
@@ -991,10 +1019,11 @@ func _suelo_malla(st: int) -> void:
 	_capa_caida(st)
 	if human.capa_w > 0.5:
 		return                    # manos y pies ya vienen apoyados en la captura
-	if not ik_enabled or not st in [S.GROUND, S.ROLL, S.CRASH, S.SLIDE]:
+	human.tob_libre = pies_punta
+	if not ik_enabled or not (st in [S.GROUND, S.ROLL, S.CRASH, S.SLIDE] or (st == S.AIR and pies_punta != 0.0)):
 		return
 	var tendido: bool = st in [S.ROLL, S.CRASH] or _apoya_v > 0.0
-	var asienta := 0.0 if st in [S.ROLL, S.SLIDE] else 1.0 - 0.75 * _smooth((player.speed() - 0.8) / 2.5)
+	var asienta := 0.0 if st in [S.ROLL, S.SLIDE, S.AIR] else 1.0 - 0.75 * _smooth((player.speed() - 0.8) / 2.5)
 	for sd in ["l", "r"]:
 		var p := limb_end("f" + sd)
 		var h := player.sensor.ray(p + Vector3.UP * 0.45, p - Vector3.UP * 0.45)
@@ -2244,25 +2273,30 @@ func _dive_air(p: Dictionary) -> void:
 
 ## Salto de precisión: brazos lanzados al frente en el despegue (pies juntos), rodillas recogidas
 ## en el vuelo y, al llegar, piernas adelante buscando el borde y brazos al frente para equilibrar.
+var pies_punta := 0.0                    # tobillos estirados en el aire (rad): el pie sigue la línea de la pierna
+var _prec_inclina := 0.0                 # cuerpo entero inclinado sobre los pies (salto de precisión)
+var _prec_pies := 0.0                    # 0..1 pies clavados en su sitio este fotograma
+var _prec_suelo := 0.0
+var _prec_carga := false                 # el salto salió de la flexión de precisión (si no, no hay barrido de brazos)
+var _prec_aire := false                  # el último vuelo fue un salto de precisión
 func _precision_air(p: Dictionary, tr: TrickSystem) -> void:
 	var at := tr.air_time
 	var ttg := player.time_to_ground()
 	if not player.rail_hop.is_empty():         # de valla a valla: su propio reloj (tricks no corre aquí)
 		at = float(player.rail_hop.t)
 		ttg = float(player.rail_hop.dur) - at
-	var imp := _smooth(1.0 - at / 0.16)
-	var reach := _smooth(1.0 - ttg / 0.3) if player.velocity.y < 0.0 else 0.0
-	_apply(p, {"spine": Vector3(-0.3, 0, 0), "neck": Vector3(0.2, 0, 0),
-		"hip_l": Vector3(1.35, 0, -0.04), "hip_r": Vector3(1.35, 0, 0.04), "knee_l": Vector3(-1.7, 0, 0), "knee_r": Vector3(-1.7, 0, 0),
-		"shoulder_l": Vector3(1.45, 0, -0.18), "shoulder_r": Vector3(1.45, 0, 0.18), "elbow_l": Vector3(0.3, 0, 0), "elbow_r": Vector3(0.3, 0, 0)}, 1.0)
-	_apply(p, {"spine": Vector3(0.05, 0, 0), "hip_l": Vector3(-0.1, 0, 0), "hip_r": Vector3(-0.1, 0, 0),
-		"knee_l": Vector3(-0.15, 0, 0), "knee_r": Vector3(-0.15, 0, 0),
-		"shoulder_l": Vector3(2.3, 0, -0.2), "shoulder_r": Vector3(2.3, 0, 0.2)}, imp)
-	_apply(p, {"spine": Vector3(-0.35, 0, 0), "hip_l": Vector3(1.05, 0, -0.03), "hip_r": Vector3(1.05, 0, 0.03),
-		"knee_l": Vector3(-0.55, 0, 0), "knee_r": Vector3(-0.55, 0, 0),
-		"shoulder_l": Vector3(1.6, 0, -0.25), "shoulder_r": Vector3(1.6, 0, 0.25)}, reach)
-	_pre_land(p, 0.5)
-	last_phase = "impulso" if imp > 0.5 else ("recepcion" if reach > 0.5 else "vuelo")
+	var a := clampf(at / maxf(at + ttg, 0.05), 0.0, 1.0)
+	if not _prec_carga:
+		a = lerpf(0.24, 1.0, a)               # de valla a valla o soltándose de una barra: ya viene con el cuerpo reunido
+	_prec_inclina = SaltoPrecision.vuelo(p, a)
+	_prec_aire = true
+	pies_punta = SaltoPrecision.tobillo(a)
+	_prec_pies = maxf(1.0 - _smooth(a / 0.3), _smooth((a - 0.62) / 0.3)) if _prec_carga else _smooth((a - 0.62) / 0.3)
+	_force_blend = 30.0
+	if player.rail_hop.is_empty():
+		var cae_en := player.global_position.y + player.velocity.y * ttg - 0.5 * player.t.gravity * ttg * ttg
+		_pre_land(p, 0.6 * Recepciones._s((player.takeoff_y - cae_en - 1.6) / 1.2))
+	last_phase = "impulso" if a < 0.12 else ("recepcion" if a > 0.8 else "vuelo")
 
 ## VOLTERETA DE HOMBRO: no rueda recto por la nuca, sino en diagonal, del hombro derecho a la cadera izquierda. El eje
 ## de giro se abre HOMBRO_EJE y el tronco se tuerce para ofrecer el hombro; al salir vuelve a mirar al frente.
@@ -2306,6 +2340,7 @@ func _long_jump_air(p: Dictionary, tr: TrickSystem) -> void:
 	# Cayendo desde bastante más abajo manda la preparación de la recepción fuerte
 	var cae_en := player.global_position.y + player.velocity.y * ttg - 0.5 * player.t.gravity * ttg * ttg
 	_pre_land(p, 0.6 * Recepciones._s((player.takeoff_y - cae_en - 1.6) / 1.2))
+	pies_punta = -Unilateral._k([[0, 0.75], [0.3, 0.45], [0.55, 0.45], [0.8, 1.05], [1, 1.0]], a)
 	last_phase = "impulso" if a < 0.12 else ("recepcion" if a > 0.8 else "pasada")
 
 ## Variante visual de la acrobacia en curso (cada truco tiene su propia ejecución).
@@ -2628,7 +2663,7 @@ func _pre_land(p: Dictionary, k := 1.0) -> void:
 	var reach := (1.0 - Recepciones._s((absf(des + 0.3) - 0.5) / 0.5)) * _smooth((0.34 - ttg) / 0.14)            # de 0,34 s a 0,2 s del suelo: piernas abajo
 	var absorb := _smooth((0.09 - ttg) / 0.09)           # al contacto: flexiona para amortiguar
 	_apply(p, LAND_REACH, reach * (1.0 - absorb) * k)
-	_apply(p, RECEPTION if player.air_kind != "long" else RECEPTION_PIERNAS, absorb * 0.7)
+	_apply(p, RECEPTION if not player.air_kind in ["long", "precision"] else RECEPTION_PIERNAS, absorb * 0.7)
 
 ## Lanzándose a un muro (cat leap / salto de brazo): rodillas arriba y brazos al frente buscando
 ## el borde; ya cerca, los pies se adelantan para apoyarse en la pared.

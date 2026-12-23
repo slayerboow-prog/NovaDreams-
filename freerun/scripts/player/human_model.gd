@@ -517,7 +517,7 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 		_manos_suelo()
 	if not hand_goals.is_empty():
 		_hand_ik(sk_inv)
-	if not suelo_pies.is_empty() or not _tob.is_empty():
+	if not suelo_pies.is_empty() or not _tob.is_empty() or tob_libre != 0.0:
 		_tobillos()
 	# Pie apoyado en una pared: la puntera (media planta) contra el muro, no el pie colgando
 	for sd in foot_dirs.keys():
@@ -635,6 +635,8 @@ var capa_rumbo := Vector3.FORWARD
 var suelo_pies := {}
 var pie_falta := {}                    # lado -> cuánto tiene que subir el tobillo porque ya no flexiona más (talón arriba)
 var suelo_manos := {}                  # lado -> altura del suelo bajo esa mano
+## Tobillo cuando el pie no pisa (rad, negativo = estirado de puntillas): lo pone el BodyRig en los saltos.
+var tob_libre := 0.0
 var _tob := {}                         # lado -> flexión actual del tobillo (rad): + puntera hacia la espinilla
 const TOB_DORSI := 0.72                # ~41°: puntera hacia la espinilla
 const TOB_PLANTAR := -1.05             # ~60°: pie estirado
@@ -658,7 +660,7 @@ func _tobillos() -> void:
 		if fi < 0:
 			continue
 		var act: float = _tob.get(sd, 0.0)
-		var meta := 0.0
+		var meta := tob_libre
 		var gp := skeleton.get_bone_global_pose(fi)
 		var r := rot * (gp.basis.orthonormalized() * skeleton.get_bone_global_rest(fi).basis.orthonormalized().inverse())
 		var ad: Vector3 = r.z                          # del talón a la punta
@@ -699,7 +701,7 @@ func _flex(ad: Vector3, ar: Vector3, lat: Vector3, alto: float, asienta: float, 
 		var punta := alto + d.y * PIE_PUNTA - u.y * (PIE_ALTO - 0.012)
 		var emp := alto + d.y * PIE_PUNTA * 0.9 - u.y * 0.045
 		var dentro := maxf(0.0, -minf(minf(talon, bola), minf(punta, emp)))
-		var c := dentro * 60.0 + absf(a) * 0.12 * (1.0 - plano) + absf(a - act) * 0.3
+		var c := dentro * 60.0 + absf(a - tob_libre) * 0.12 * (1.0 - plano) + absf(a - act) * 0.3
 		if ar.y > 0.0:
 			c += absf(talon - bola) * 9.0 * plano
 		if c < coste:

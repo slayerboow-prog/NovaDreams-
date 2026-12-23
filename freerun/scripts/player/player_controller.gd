@@ -668,12 +668,19 @@ func _state_ground(dt: float) -> void:
 		if jump_flip == "jump" and flick_timer > 0.0 and not chain.active():
 			# El gesto llegó durante la flexión: se alarga a la del mortal pedido
 			jump_flip = _flip_kind(horizontal_velocity().length())
+			if carga_prec:
+				jump_load = minf(jump_load, TAKEOFF["jump"].load)       # el mortal no espera a la flexión larga
+				carga_prec = false
 			var extra: float = TAKEOFF[jump_flip].load - TAKEOFF["jump"].load
 			jump_load += extra
 			jump_load_total += extra
 		jump_load -= dt
 		if zancada.cargando:
 			zancada.lleva()
+		if carga_prec:                       # a pies juntos: planta los dos pies y se queda en el sitio
+			var vh := _edge_stop(Vector3(velocity.x, 0.0, velocity.z).move_toward(Vector3.ZERO, 45.0 * dt), dt)
+			velocity.x = vh.x
+			velocity.z = vh.z
 		if not hop_q.is_empty():
 			velocity.x = 0.0
 			velocity.z = 0.0
@@ -758,6 +765,9 @@ func _state_ground(dt: float) -> void:
 			jump_flip = _flip_kind(spd)
 			var load: float = TAKEOFF[jump_flip].load if t.jump_load_time > 0.0 else 0.0
 			jump_load = maxf(load if not chain.active() else 0.06, 0.16 if side_turn > 0.0 else 0.0)
+			carga_prec = kind == "stand" and jump_flip == "jump" and not chain.active() and load > 0.0 and _va_de_precision()
+			if carga_prec:
+				jump_load = lerpf(CARGA_PRECISION, 0.18, clampf((spd - 1.8) / 1.2, 0.0, 1.0))
 			jump_load_total = maxf(jump_load, 0.01)
 			jump_load_kind = kind
 		if intent.action_pressed and spd > 3.0:
@@ -895,6 +905,8 @@ func _flip_kind(spd: float) -> String:
 
 func _takeoff(kind: String) -> void:
 	jump_load = 0.0
+	var de_prec := carga_prec            # decidido al pulsar SALTO: vale aunque se suelte el joystick durante la flexión
+	carga_prec = false
 	takeoff_style = jump_flip if jump_flip != "jump" else _flip_kind(speed())
 	jump_flip = "jump"
 	var de_lado := side_turn > 0.0
@@ -915,7 +927,7 @@ func _takeoff(kind: String) -> void:
 	var plain := target == "jump" and lp.is_empty() and flick_timer <= 0.0 and kick_timer <= 0.0 \
 		and cork_buffer <= 0.0 and mad_stage == 0 and butterfly_buffer <= 0.0 and pending_twists.is_empty() \
 		and takeoff_style in ["", "jump", "run", "stand"] and not super_jump_q
-	var fwd := intent.move.length() > 0.2 and wish_dir().normalized().dot(facing) > 0.5   # (dirección, no fuerza: un toque suave también vale)
+	var fwd := de_prec or intent.move.length() > 0.2 and wish_dir().normalized().dot(facing) > 0.5   # (dirección, no fuerza: un toque suave también vale)
 	if plain and fwd and kind in ["run", "stand"]:
 		# "stand"/"run" se decide al pulsar SALTO (durante la flexión el atleta aún acelera)
 		if kind == "stand":
@@ -1298,6 +1310,25 @@ func _ballistic(dist: float, dy: float, vy: float, g_override := 0.0) -> Array:
 
 ## Salto de precisión (parado + SALTO + joystick adelante): pies juntos, brazos al frente y
 ## recepción clavada. Si delante hay un borde al alcance, el salto va justo a ese borde.
+## Flexión del salto de precisión parado: brazos atrás, a fondo y barrido (en el vídeo de referencia dura 0,9 s; aquí se
+## comprime para que el salto responda). Con la carrera empezada se acorta.
+const CARGA_PRECISION := 0.34
+var carga_prec := false
+
+## ¿SALTO va a ser un salto de precisión? (joystick delante, sin truco pedido y sin una pared pegada delante)
+func _va_de_precision() -> bool:
+	if intent.move.length() <= 0.2 or wish_dir().normalized().dot(facing) <= 0.5 or flick_timer > 0.0 or kick_timer > 0.0 \
+			or cork_buffer > 0.0 or butterfly_buffer > 0.0 or mad_stage != 0 or not pending_twists.is_empty() or super_jump_q \
+			or (intent.rot.length() > 0.55 and not intent.stick_twist) or not hop_q.is_empty():
+		return false
+	var dir := ObstacleSensor.flat(facing).normalized()
+	for h in [0.5, 1.2]:
+		var fr: Vector3 = global_position + Vector3.UP * float(h)
+		if not sensor.ray(fr, fr + dir * (PRECISION_FLAT + 0.5)).is_empty():
+			var b := sensor.find_landing_edge(global_position, dir, 0.7, PRECISION_REACH, 1.25, 2.6)
+			return not b.is_empty() and not b.has("blocked")
+	return true
+
 func _precision_jump() -> void:
 	var dir := ObstacleSensor.flat(facing).normalized()
 	var edge := _buoy_target(dir, 0.6, 6.0)
