@@ -232,6 +232,70 @@ func _puente() -> void:
 	ok(run._puente_roto, "el puente se ha hundido")
 	await foto("c_foro")
 
+## Se cae al foso con el puente hundiéndose y tiene que volver a subir por los trozos y acabar en el Foro.
+func _caida() -> void:
+	var der = run.plaza.derrumbe
+	await pon(Vector3(-41, 0.1, 0.3), Vector3.RIGHT)
+	corre = true
+	meta = Vector3(3.5, 0, 0)
+	for i in 900:                                # se para a mitad del puente y cae con él, entre los trozos
+		if player.global_position.y < -2.0 or player.global_position.x > -13.0:
+			break
+		await get_tree().physics_frame
+	corre = false
+	meta = Vector3.INF
+	for i in 400:
+		if player.global_position.y < -2.0:
+			break
+		await get_tree().physics_frame
+	await frames(90)
+	ok(player.global_position.y < -2.0, "cae con el puente")
+	print("CAE en ", player.global_position.snapped(Vector3.ONE * 0.1), " salud ", game.rpg.health if "rpg" in game and "health" in game.rpg else "?")
+	await foto("k_caida")
+	await frames(60)
+	await _remonta("nada más caer")
+	# y desde cada hueco, entre los cascotes recién caídos y ya quietos
+	for x: float in [-28.0, -26.0, -22.0, -18.0, -14.0, -10.0, -7.0, -4.0]:
+		await pon(Vector3(x, 0.4, 0.4), Vector3.RIGHT)
+		await frames(110)
+		await _remonta("desde x %.0f" % x)
+	ok(der.sepultado_max < 1.2, "nunca se queda dentro de una piedra (como mucho %.2f s)" % der.sepultado_max)
+
+func _remonta(que: String) -> void:
+	await foto("k_%s" % que.validate_filename().replace(" ", "_"))
+	var a := 192.5 if player.global_position.z > 0.0 else 167.5
+	var ini := player.global_position
+	# rodea hasta el pie de los sillares, pegado al muro del Foro; si algo estorba, salta como haría el jugador
+	for q: Vector3 in [Vector3(ini.x, 0, 8.5 if a > 180.0 else -8.5), _esc(25.0, a, -4.6, 21.05, 0.0), _esc(21.05, a, -4.6, 21.05, 0.0)]:
+		meta = q
+		for i in 700:
+			var d := q - player.global_position
+			d.y = 0.0
+			if d.length() < 0.8:
+				break
+			if i % 50 == 40 and Vector2(player.velocity.x, player.velocity.z).length() < 1.2:
+				salta = true
+				mantiene = 14
+				# rodea el estorbo, una vez por cada lado
+				var lat := d.normalized().cross(Vector3.UP) * (4.0 if (i / 50) % 4 < 2 else -4.0)
+				meta = player.global_position + lat
+			elif i % 50 == 30:
+				meta = q
+			await get_tree().physics_frame
+	if player.global_position.distance_to(_esc(21.05, a, -4.6, 21.05, -5.9)) > 2.0:      # no ha llegado: qué lo estorba
+		print('ESTORBO en ', player.global_position, ' hacia ', meta, ' v ', player.velocity, ' estado ', player.state)
+		for i in player.get_slide_collision_count():
+			var c := player.get_slide_collision(i)
+			print('ESTORBO ', c.get_collider(), ' ', c.get_position(), ' n ', c.get_normal())
+	var h := [[-2.6, 1.35], [-0.9, 2.75], [0.8, 4.25]]
+	for k in 3:
+		await _sube(_esc(21.05, a, h[k][0], 21.05, 0.0), -5.9 + float(h[k][1]) - 0.25)
+	await foto("k_arriba")
+	if player.global_position.y > -0.3 and player.global_position.x < 0.5 and absf(player.global_position.z) < 3.0:
+		await _sube(Vector3(-1.0, 0, 0), 99.0)      # ha salido por los propios trozos: vuelve al eje del puente
+	await _sube(Vector3(20, 0, 0), -0.2)
+	ok(player.global_position.y > -0.3 and player.global_position.x > 0.0, "vuelve a subir y acaba en el Foro (%s, de %s a %s)" % [que, ini.snapped(Vector3.ONE * 0.1), player.global_position.snapped(Vector3.ONE * 0.1)])
+
 func _peso() -> void:
 	var m := run.mec
 	await pon(Vector3(25.5, 0.1, -5.0), Vector3(0, 0, -1))
@@ -361,7 +425,7 @@ func _esc(ra: float, a: float, d: float, r: float, y: float) -> Vector3:
 
 func _sube(p: Vector3, y: float) -> void:
 	meta = p
-	for i in 420:
+	for i in (90 if y > 50.0 else 420):
 		if player.global_position.y > y and player.state == PlayerController.State.GROUND:
 			break
 		if i % 40 == 20:

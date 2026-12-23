@@ -41,10 +41,10 @@ def terreno():
         for i in range(k):
             a = (ax + (bx - ax) * i / k, ay + (by - ay) * i / k); b = (ax + (bx - ax) * (i + 1) / k, ay + (by - ay) * (i + 1) / k); an = math.atan2(b[1] - a[1], b[0] - a[0]); nx, ny = math.sin(an), -math.cos(an)
             if a[0] < ESC < b[0]:   # hueco de la escalinata
-                for p, r in ((a, (ESC - 3.2, ay)), ((ESC + 3.2, ay), b)): wall(p, r, -.3, Z0 + .2, (), -1, dirt=.9, moss=.4, mat='rubble'); course(p, r, Z0 - .16, .3, .8, l=1.2, moss=.4)
+                for p, r in ((a, (ESC - 3.2, ay)), ((ESC + 3.2, ay), b)): wall(p, r, -.3, Z0 + .2, (), -1, dirt=.9, moss=.4, mat='rubble'); course(p, r, Z0 - .28, .3, .8, l=1.2, moss=.4); solid(p[0], ay - .3, -1, r[0], ay + 1, Z0)
                 continue
-            wall(a, b, -.3, Z0 + .2, (), -1, dirt=.9, moss=.4, mat='rubble'); course(a, b, Z0 - .16, .3, .8, l=1.2, moss=.4)
-            for h, (s, t) in enumerate(((0, 1.5), (1.5, 1.1), (2.9, .7))): block(a[0] + nx * .3, a[1] + ny * .3, s - .3, 1.3 - h * .15, t, (1.55, 1.45, .75)[h], 'trim', .04, an, (0, .6, None, .4), .015)
+            wall(a, b, -.3, Z0 + .2, (), -1, dirt=.9, moss=.4, mat='rubble'); course(a, b, Z0 - .28, .3, .8, l=1.2, moss=.4); m = (a[0] + b[0]) / 2 - nx * 1.4, (a[1] + b[1]) / 2 - ny * 1.4; G.COL.append((*m, Z0 / 2 - 2, math.dist(a, b) + .1, 3.4, Z0 + 4, an))
+            for h, (s, t) in enumerate(((0, 1.5), (1.5, 1.1), (2.9, .7))): block(a[0] + nx * .3, a[1] + ny * .3, s - .3, 1.3 - h * .15, t, (1.55, 1.45, .75)[h], 'trim', .04, an, (0, .6, None, .4), .015, col=True)
     a, b = (-12, 36), (-12, 98); wall(a, b, -.3, Z0 + .2, (), -1, dirt=.8, moss=.3, mat='rubble')
     x = -160.
     while x < -12: y = max(edge(x), edge(x + 2)) ; solid(x, y, -8, x + 2, FIN + 6, Z0); x += 2
@@ -66,10 +66,10 @@ def muro(x, y, w, d, z, h, pl=.1, roto=0, cap=True, moss=.25, s=0):
         if L > 2: course(a, b, z, .36, .16, moss=.5)
     for a, b, u, v in ((x0, y0, 1, 1), (x1, y0, -1, 1), (x1, y1, -1, -1), (x0, y1, 1, -1)): quoins(a, b, u, v, z, h) if min(w, d) > 1.3 else None
     grid('rubble', (x0, y0, z + h), (1, 0, 0), (0, 1, 0), w, d, lambda p, u, v: (0, .5, .5, .3), step=.6)
-    lar = w > d; L = max(w, d); u = -L / 2; g = min(w, d) + .3
+    lar = w > d; L = max(w, d); u = -L / 2; g = min(w, d) + .12
     while u < L / 2 - .05 and cap:
         l = min(R.uniform(.7, 1.15), L / 2 - u); l = L / 2 - u if L / 2 - u - l < .3 else l; c = u + l / 2
-        if not roto or ruido(c, x + y, 6, .55) < .25: block(x + (c if lar else 0), y + (0 if lar else c), z + h, (l - .012) if lar else g, g if lar else (l - .012), .25, 'trim', .035, 0, (0, .35, None, .35), .01)
+        gastado = roto and ruido(c, x + y, 6, .55) > .25; block(x + (c if lar else 0), y + (0 if lar else c), z + h, (l - .012) if lar else g, g if lar else (l - .012), .25 - .07 * gastado, 'trim', .035 + .05 * gastado, 0, (0, .35, None, .35), .01)
         u += l
     solid(x0, y0, z, x1, y1, z + h + (.25 if cap else 0))
 def sillar(x, y, z, w, d, h, a=0): block(x, y, z, w, d, h, 'trim', .045, a, (0, .45, None, .3), .015, col=True)
@@ -135,13 +135,13 @@ def acueducto():
             for v in (-1, 0, 1): block(x + (R.uniform(-.02, .02)), y + v * .93, z, 1.5, .915, hh - .012, 'trim', .035, 0, (0, .4, None, .25), .012)
             z += hh
         for v in (-1, 1): block(x, y + v * 1.5, z - .1, 1.8, .25, .22, 'trim', .03, 0, (0, .4, None, .3))
-        solid(x - .75, y - 1.4, Z0, x + .75, y + 1.4, z1 - .4)
+        solid(x - .75, y - 1.4, Z0, x + .75, y + 1.4, z1 - .4); solid(x - 1, y - 1.7, Z0 - .3, x + 1, y + 1.7, Z0 + .4)
     for a, b in zip(xs, xs[1:]):
         op = [((b - a) / 2, 0, b - a - 1.5, 2.5, 'aTq')]; zb = z1 - 3.1
         wall((a, y - 1.4), (b, y - 1.4), zb, 2.9, op, -1, dirt=.6, moss=.35, back=2.8); wall((b, y + 1.4), (a, y + 1.4), zb, 2.9, op, -1, dirt=.6, moss=.35, back=.1)
         slabs(a, y - 1.05, b, y + 1.05, z1 - .02, None, s=.9)
         for v in (-1, 1): course((a, y + v * 1.3, ), (b, y + v * 1.3), z1 - .25, .27, .75, l=1.1, moss=.5); [block(x + .5, y + v * 1.3, z1, .97, .34, R.choice((.5, .5, .5, .22)), 'trim', .035, 0, (0, .35, None, .4), .012) for x in np.arange(a, b - .1, 1.)] if b < -114 else None
-        solid(a, y - 1.45, z1 - .5, b, y + 1.45, z1)
+        solid(a, y - 1.6, z1 - .5, b, y + 1.6, z1); [solid(a, y + v * 1.3 - .17, z1, b, y + v * 1.3 + .17, z1 + .45) for v in (-1, 1)] if b < -114 else None
     wall((xs[-1] + .75, y - 1.4), (xs[-1] + .75, y + 1.4), Z0, CAN - .05, (), -1, dirt=.6, mat='rubble')   # corte roto
     x = xs[-1] + .3; e = PAL[0] - 16.2
     while x < e - .1:   # la viga: el pretil que aguantó, de punta a punta
@@ -174,7 +174,7 @@ def anfiteatro():
         r = 7.8 + i * 1.6; h = .8 * (i + 1)
         for s in range(n):
             a = math.pi * (s + .5) / n; w = 2 * (r + .8) * math.tan(math.pi / n / 2); x, y = X + r * math.cos(a), Y + r * math.sin(a); falta = i == 4 and s in (3, 4, 11) or i == 3 and s == 4; cun = s in (2, 7, 12)
-            hh = h - (.8 if falta else 0); G.COL.append((x, y, z + hh / 2, 1.6, w, hh, a))
+            hh = h - (.8 if falta else 0); G.COL.append((x + (.4 * math.cos(a) if i == 4 else 0), y + (.4 * math.sin(a) if i == 4 else 0), z + hh / 2, 2.4 if i == 4 else 1.6, w, hh, a))
             f = lambda q, v, zz: (X + q * math.cos(a) - v * math.sin(a), Y + q * math.sin(a) + v * math.cos(a), zz); k = max(1, round(w / 1.15)); t = math.tan(math.pi / n / 2)
             for j in range(k):   # frente de sillares y asiento con vuelo
                 g = lambda q, u, zz: f(q, q * t * 2 * (u - .5), zz); u1, u0 = (j + .006) / k, (j + .994) / k
@@ -200,7 +200,9 @@ def colosos(F):
         zb = z + 3.95; P, N, T = d[f'P{q}'], d[f'N{q}'], d[f'T{q}']; c, s = math.cos(an), math.sin(an); M = np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]]); V = P[T].reshape(-1, 3); W = N[T].reshape(-1, 3); th = np.arctan2(V[:, 0], -V[:, 1]).reshape(-1, 3); th[(th.max(1) - th.min(1) > math.pi)] %= 2 * math.pi; UV = np.stack([th.reshape(-1) * 2.2 / 1.7, V[:, 2] / 1.7], 1)
         key = np.concatenate([V.round(4), UV.round(4)], 1); _, fi, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); V, W, UV = V[fi], W[fi], UV[fi]; hil = np.floor(V[:, 2] / 1.45)   # hiladas: cada tambor de sillares, con su tono
         add('trim', V @ M.T + np.array([x, y, zb]), W @ M.T, UV, inv.reshape(-1, 3), [(0, .22 + .4 * max(0, 1 - v[2] / 2.5) + .25 * max(0, noise.noise(Vector((v[0], v[1], v[2] * .25)))), .5, max(0, noise.noise(Vector((v[0] * .5, v[1] * .5, v[2] * .4 + 3))) * .9 - .12)) for v, h in zip(V, hil)])
-        G.COL.append((x, y, zb + 5, 4.4, 3.8, 10, an)); G.COL.append((x, y, zb + 12, 2.4, 2.6, 5, an))
+        V0 = P @ M.T + np.array([x, y, zb]); hz = V0[:, 2]
+        for lo in np.arange(zb, hz.max() - .3, 1.8):   # la figura, por rebanadas convexas
+            s_ = V0[(hz >= lo - .1) & (hz <= lo + 1.9)]; pts = [s_[np.argmax(s_ @ np.array([math.cos(t) * math.cos(e), math.sin(t) * math.cos(e), math.sin(e)]))] for e in (-1, -.4, .4, 1) for t in np.linspace(0, math.tau, 10, endpoint=False)]; G.macizo(pts)
         L = 16.2 if not q else 9.3; lz = rot((-.12, -2.72), an, (x, y)); zz = zb   # lanza de sillares cilíndricos
         while zz < zb + L - .1: hh = min(1.35, zb + L - zz); anillo(lz[0], lz[1], zz, 0, .2, hh - .01, 8, (0, .35, .75, .1)); zz += hh
         if not q: o = rot((0, 0), an, lz); hexa([rot((u * .42, v * .16), an, lz) + (zz,) for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))] + [rot((u * .5, v * .14), an, lz) + (zz + .7,) for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))], .04, 'trim'); hexa([rot((u * .5, v * .14), an, lz) + (zz + .7,) for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))] + [rot((u * .03, v * .03), an, lz) + (zz + 2.4,) for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))], .02, 'trim')

@@ -748,7 +748,7 @@ func _state_ground(dt: float) -> void:
 		if spd > SLIDE_MIN_SPEED and mag > 0.5 and _slide_gap_ahead(hv / spd, spd):
 			_start_slide()
 			return
-	move_and_slide()
+	_mover_sin_clavarse()
 	if not is_on_floor():
 		if jump_load > 0.0:
 			_takeoff(jump_load_kind)
@@ -1652,7 +1652,7 @@ func _state_air(dt: float) -> void:
 		tricks.apply_kick(_kick_dir())
 		jump_buffer = 0.0
 
-	move_and_slide()
+	_mover_en_aire()
 	if _check_water():
 		return
 	if is_on_floor():
@@ -5581,8 +5581,44 @@ func _start_slide() -> void:
 	_set_state(State.SLIDE)
 	_set_capsule(SLIDE_CAP_H)
 	_emit_move("Slide", 1.0, {})
+	_slide_ini = global_position
+	_slide_quieto = 0.0
+
+var _slide_ini := Vector3.ZERO           # dónde empezó: ahí cabe de pie
+var _slide_quieto := 0.0                 # tiempo atascado bajo algo sin salida
+
+## Entre el suelo y una piedra irregular, el margen de contacto del motor puede anular todo el movimiento:
+## el personaje «corre» sin avanzar aunque solo toque suelo. Si pasa, repite el paso con un margen fino.
+func _mover_sin_clavarse() -> void:
+	var p := global_position
+	var v := velocity
+	move_and_slide()
+	if Vector2(v.x, v.z).length() < 1.0 or p.distance_squared_to(global_position) > 1e-8:
+		return
+	for i in get_slide_collision_count():
+		if get_slide_collision(i).get_normal().y < 0.7:
+			return                                # hay una pared de verdad
+	velocity = v
+	safe_margin = 0.004
+	move_and_slide()
+	safe_margin = 0.02
+
+## Lo mismo en el aire: encajado contra una piedra no puede quedarse colgado acumulando velocidad de caída.
+func _mover_en_aire() -> void:
+	var p := global_position
+	var v := velocity
+	move_and_slide()
+	if v.length() < 2.0 or p.distance_squared_to(global_position) > 1e-8 or is_on_floor():
+		return
+	velocity = v
+	safe_margin = 0.004
+	move_and_slide()
+	safe_margin = 0.02
+	if p.distance_squared_to(global_position) < 1e-8 and not is_on_floor():
+		velocity = Vector3(v.x, maxf(v.y, -3.0), v.z)
 
 func _state_slide(dt: float) -> void:
+	var antes := global_position
 	var hv := horizontal_velocity()
 	var spd := hv.length()
 	var standing := slide_exit_t >= 0.0
@@ -5595,11 +5631,24 @@ func _state_slide(dt: float) -> void:
 	var wish := wish_dir()
 	if wish.length() > 0.2:
 		dir = dir.rotated(Vector3.UP, clampf(dir.signed_angle_to(wish, Vector3.UP), -1.2 * dt, 1.2 * dt))
+	if blocked and _slide_quieto > 0.2:
+		# sin salida por delante: retrocede por donde entró
+		var atras := _slide_ini - global_position
+		atras.y = 0.0
+		dir = atras.normalized() if atras.length() > 0.1 else -dir
 	velocity.x = dir.x * spd
 	velocity.z = dir.z * spd
 	velocity.y = -1.0 if is_on_floor() else maxf(velocity.y - t.gravity * dt, -t.max_fall)
 	facing = dir
 	move_and_slide()
+	if blocked and (global_position - antes).length() < 0.8 * dt:
+		_slide_quieto += dt
+		if _slide_quieto > 1.0:              # ni así: vuelve al sitio donde cabía de pie
+			global_position = _slide_ini
+			velocity = Vector3.ZERO
+			_slide_quieto = 0.0
+	elif not blocked:
+		_slide_quieto = 0.0
 	if not standing and state_time > SLIDE_MIN_T and not blocked \
 			and (state_time > SLIDE_MAX_T or spd < 3.0 or jump_buffer > 0.0 or not is_on_floor()):
 		slide_exit_t = state_time

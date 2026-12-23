@@ -24,7 +24,8 @@ void vertex() { K = vec4(fract(UV2.x) / 0.98, UV2.y, floor(UV2.x) / 31.0, COLOR.
 void fragment() {
 	vec3 c = texture(ta, UV).rgb;
 	vec3 n = texture(na, UV).xyz;
-	c = mix(c, textureLod(ta, UV, 8.0).rgb, suave);
+	float lum = c.g;
+	if (suave > 0.0) { c = mix(c, textureLod(ta, UV, 8.0).rgb, suave); }
 	c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))), gris) * tinte;
 	vec2 q = abs(wn.y) > 0.6 ? wp.xz : vec2(wp.x + wp.z, wp.y);
 	float r1 = texture(ruido, q * 0.11).r;
@@ -35,7 +36,6 @@ void fragment() {
 	float rough = n.z;
 	vec2 nn = n.xy;
 	if (capa > 0.5) {
-		float lum = texture(ta, UV).g;
 		float m = K.r + (r1 - 0.5) * 0.9 + (r2 - 0.5) * 0.5 + (r3 - 0.5) * 0.18 - (0.5 - lum) * 0.35;
 		float p = smoothstep(0.47, 0.5, m);
 		float canto = smoothstep(0.40, 0.475, m) * (1.0 - p);
@@ -55,8 +55,8 @@ void fragment() {
 		c *= 1.0 - 0.8 * gr * (1.0 - smoothstep(0.04, 0.2, max(dq.x, dq.y)));
 	}
 	// churretes y polvo
-	float chur = texture(ruido, vec2((wp.x + wp.z) * 0.9, wp.y * 0.07)).g;
-	float suc = K.g * (0.2 + 0.75 * r2) + (abs(wn.y) < 0.5 ? smoothstep(0.55, 0.8, chur) * 0.2 : 0.0);
+	float suc = K.g * (0.2 + 0.75 * r2);
+	if (abs(wn.y) < 0.5) { suc += smoothstep(0.55, 0.8, textureLod(ruido, vec2((wp.x + wp.z) * 0.9, wp.y * 0.07), 2.0).g) * 0.2; }
 	c = mix(c, c * vec3(0.46, 0.39, 0.31), clamp(suc, 0.0, 0.85));
 	float mus = smoothstep(0.38, 0.62, K.a + (r3 - 0.5) * 0.45 + (r2 - 0.5) * 0.5 + clamp(wn.y, 0.0, 1.0) * 0.06);
 	c = mix(c, vec3(0.115, 0.15, 0.035) * (0.55 + 1.1 * r3), mus * 0.82);

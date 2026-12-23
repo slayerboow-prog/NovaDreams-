@@ -10,6 +10,8 @@ const DATOS := "res://assets/ruinas"
 const CLAVE := "ruinas_foro"
 const PALANCAS := [304, 314, 330]
 const LOSA := Vector3(20, 0, 13.2)        # la losa que hace caer la columna del sur
+## Pie de los sillares por los que se sale del foso, a los lados del final del puente
+const SUBIDAS := [Vector3(-1.6, -3.6, -4.8), Vector3(-1.6, -3.6, 4.8)]
 const CENTRO := [[2, 0.0], [1, 0.07], [3, 0.12]]   # primero se hunde el medio del arco: el hueco que hay que saltar
 const MONEDAS := 150
 const PX := 200
@@ -57,6 +59,8 @@ static func entrar(g: Node) -> RuinasRun:
 	o._levanta()
 	o.plaza.ambiente(g.env.environment, g.sun)
 	g.apply_graphics()
+	if Settings.is_mobile():
+		g.env.environment.glow_enabled = false
 	g.mode = o
 	g.in_menu = false
 	g.ui.show_main_menu(false)
@@ -82,7 +86,11 @@ func _ambiente_guarda() -> void:
 	for k in SOL:
 		_viejo[k] = game.sun.get(k)
 	game.env.environment = Environment.new()
-	game.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	# Móvil: una sola sombra (cada división vuelve a dibujar la obra entera), sin resplandor y mallas lejanas más ligeras
+	game.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if Settings.is_mobile() else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	_viejo.lod = game.get_viewport().mesh_lod_threshold
+	if Settings.is_mobile():
+		game.get_viewport().mesh_lod_threshold = 3.0
 	game.atmosphere.process_mode = Node.PROCESS_MODE_DISABLED
 
 ## La obra entera, con el puente y las columnas en pie, y los mecanismos como los dejó la partida.
@@ -149,6 +157,7 @@ func _teardown() -> void:
 	if is_instance_valid(hud):
 		hud.close()
 	game.env.environment = _viejo.env
+	game.get_viewport().mesh_lod_threshold = _viejo.lod
 	for k in SOL:
 		game.sun.set(k, _viejo[k])
 	game.atmosphere.process_mode = Node.PROCESS_MODE_INHERIT
@@ -283,13 +292,15 @@ func tick(dt: float) -> void:
 	if mec.cerca_de_palanca() >= 0:
 		hud.hint("AGARRAR: echa la palanca")
 	_en_foso = _en_foso + dt if p.y < -4.0 else 0.0
-	if _en_foso > 3.0 and _en_foso < 3.0 + dt * 1.5:
-		hud.hint("Trepa por los sillares para salir del foso")
+	if _en_foso > 0.8 and _en_foso - dt <= 0.8:
+		hud.hint("Trepa por los sillares junto al puente: sube y termina de pasarlo")
 	if not _busy and p.y < -11.0:
 		_fall()
 
 func marker() -> Variant:
 	var pp: Vector3 = player.global_position
+	if pp.y < -1.0 and pp.x < 14.0:                      # en el foso: por dónde se sube
+		return SUBIDAS[0 if pp.z < 0.0 else 1]
 	if pp.x < 0.0 and float(cp[0].x) < 0.0:
 		return RuinasExteriores.ESCALERA + Vector3.UP * 1.6 if pp.y > 2.0 and pp.z < -11.0 else Vector3(2.0, 1.6, 0.0)
 	var mejor = null

@@ -20,3 +20,13 @@ La ruta pilares → viga → muros → fragmento no se señala en el mapa.
 **Sin medir:** la fluidez en iPhone. La geometría de la región pasa de 24 a 43 MB, y la descarga en web crece en consecuencia.
 
 **Pruebas:** `tests/muestra_ruinas/mision.tscn -- --parte=` llegada, pilares, viga, palacio, laberinto, obeliscos, escenario, puente, peso, reloj, orilla, foso, sillar.
+
+## Corrección: atascos en el puente y objetos que se atravesaban
+- **Clavado en llano:** al tocar a la vez el suelo y un cascote, el margen de contacto anulaba el movimiento. `_mover_sin_clavarse` y `_mover_en_aire` repiten el paso con un margen fino.
+- **Deslizamiento sin salida:** si queda tumbado bajo una piedra, retrocede por donde entró.
+- **Cascotes:** macizos para el personaje en cuanto bajan de 2,5 m/s; si lo cubren, sale hacia arriba. Una piedra que cae a su lado a la misma velocidad ya no lo tira.
+- **Subida:** sillares a los dos lados de ambos extremos del puente (los del Foro, marcados con la guía).
+- **Colisiones:** fustes redondos, columnas caídas en cualquier ángulo, gradas del Obelisco, colosos, contrafuertes y bordes del foso, muros de contención, árboles y rocas.
+- **Móvil:** sombra única, sin resplandor, piezas agrupadas en celdas de 22 m y mallas lejanas más ligeras.
+- **Pruebas:** `mision.tscn -- --parte=caida` y `solidez.tscn` (compara lo que se ve con lo que se toca).
+- **Sin resolver:** remates altos de muros rotos y cornisas a 7-10 m sin colisión propia; al caer con el puente, un trozo puede tapar la cámara un instante.

@@ -7,7 +7,8 @@ extends Node3D
 ##   3. IMPACTO   golpe, polvo, esquirlas y sacudida según la masa, la velocidad y la distancia.
 ##   4. REPOSO    rebota, rueda y resbala hasta pararse solo; ya quieto es suelo firme, y si otro lo golpea vuelve a moverse; lejos del jugador se funden en pocas mallas.
 ## Lo que se pisa depende solo del reloj de la rotura, nunca de la simulación: la prueba es siempre igual.
-## Los trozos en movimiento no tocan al personaje: no pueden aplastarlo ni dejarlo atrapado.
+## Una piedra lanzada golpea; en cuanto pierde velocidad ya es maciza para el personaje, que puede pisarla y trepar por ella.
+## Si el derrumbe lo deja cubierto, sale empujado hacia arriba hasta quedar de pie encima: nunca se queda dentro.
 
 signal tramo_roto(vano: int, tramo: int)
 signal impacto(pos: Vector3, fuerza: float)
@@ -282,6 +283,7 @@ func _physics_process(dt: float) -> void:
 				_reciclar(vanos[i])
 	max_activos = maxi(max_activos, activos)
 	_alcanzar()
+	_sacar(dt)
 
 ## Engancha el derrumbe a la partida: sacudida de cámara y golpes (apartan y quitan vida, pero un golpe nunca mata).
 func enlazar(game: Node) -> void:
@@ -291,9 +293,41 @@ func enlazar(game: Node) -> void:
 		game.player.knock(e, "derrumbe")
 		game.rpg.damage(minf(10.0 + 22.0 * f, game.rpg.health - 1.0), "derrumbe"))
 
-const GOLPE_V := 2.2                      # por debajo de esta velocidad una piedra roza, no golpea
+const GOLPE_V := 4.0                      # velocidad respecto al personaje; por debajo, la piedra roza y no lo tira
+const MACIZA_V := 2.5                     # por debajo de esta velocidad ya se pisa
 const GOLPE_PAUSA := 1.5                  # segundos entre golpe y golpe: da tiempo a levantarse y salir
 const AVISO_H := 9.0
+const SALIR_V := 3.2                      # a qué velocidad asoma el personaje de entre los cascotes
+var _cuerpo: CapsuleShape3D
+var sepultado := 0.0                      # segundos seguidos dentro de una piedra (para las pruebas)
+var sepultado_max := 0.0
+
+## El personaje no puede quedarse dentro de una piedra: si alguna lo cubre, lo sube hasta que está libre.
+func _sacar(dt: float) -> void:
+	if jugador is PlayerController and (jugador as PlayerController).state == PlayerController.State.SLIDE:
+		sepultado = 0.0                       # pasa tumbado por debajo: no está dentro de nada
+		return
+	if jugador == null or not vanos.values().any(func(v): return v.roto):
+		return
+	if _cuerpo == null:
+		_cuerpo = CapsuleShape3D.new()
+		_cuerpo.radius = 0.17
+		_cuerpo.height = 1.5
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = _cuerpo
+	q.collision_mask = CAPA
+	q.transform = Transform3D(Basis(), jugador.global_position + Vector3(0, 0.9, 0))
+	var dentro := false
+	for h in get_world_3d().direct_space_state.intersect_shape(q, 6):
+		var c := h.collider as RigidBody3D
+		if c and (c.collision_layer & 1):
+			dentro = true
+	sepultado = sepultado + dt if dentro else 0.0
+	sepultado_max = maxf(sepultado_max, sepultado)
+	if dentro:
+		jugador.global_position.y += SALIR_V * dt
+		if jugador is CharacterBody3D:
+			jugador.velocity.y = maxf(jugador.velocity.y, 0.0)
 
 ## ¿Alguna piedra en marcha toca al jugador? De paso, sombra en el suelo bajo lo que cae: se ve venir con cualquier calidad gráfica.
 func _alcanzar() -> void:
@@ -315,7 +349,9 @@ func _alcanzar() -> void:
 				var v := tr.v if tr.libre else (col.eje * col.om).cross(tr.body.position - col.quicio)
 				if tr.tipo != "suelta" and v.y < -0.4 and n < 8:
 					n = _mancha(n, p, esp)
-				if _t - _golpe_t < GOLPE_PAUSA or v.length() < GOLPE_V or p.distance_to(pj) > 3.2:
+				# quien cae a la vez que la piedra no recibe el golpe: cuenta la velocidad entre los dos
+				var rel: Vector3 = v - (jugador.velocity if jugador is CharacterBody3D else Vector3.ZERO)
+				if tr.tipo == "suelta" or _t - _golpe_t < GOLPE_PAUSA or v.length() < MACIZA_V or rel.length() < GOLPE_V or p.distance_to(pj) > 3.2:
 					continue
 				var q := PhysicsShapeQueryParameters3D.new()
 				q.shape = (tr.body.get_child(0) as CollisionShape3D).shape
@@ -644,6 +680,14 @@ func _reposar(tr: Trozo, va: Vano) -> void:
 	var b := tr.body
 	tr.v = b.linear_velocity
 	var w := b.angular_velocity.length()
+	# maciza para el personaje mientras va despacio (con margen, para que no parpadee)
+	if tr.tipo != "suelta":
+		var mac := (b.collision_layer & 1) != 0
+		var rap := tr.v.length() + w * 0.5
+		if mac and rap > MACIZA_V * 1.6:
+			b.collision_layer = CAPA
+		elif not mac and rap < MACIZA_V and tr.primer_t >= 0.0:
+			b.collision_layer = 1 | CAPA
 	if tr.resbala > 0 and b.position.y < va.alto - 0.4:
 		b.physics_material_override.friction = 0.6         # ya está abajo: recupera el agarre
 	tr.quieto = tr.quieto + 1 if tr.v.length() < 0.05 and w < 0.06 else 0
@@ -661,13 +705,6 @@ func _reposar(tr: Trozo, va: Vano) -> void:
 		return
 	if tr.resbala < 4 and va.t > va.tension + 2.0 and b.position.y > va.alto and _dist(b.position) > 3.0:
 		_ceder_encajado(tr)
-		return
-	# suelo firme, salvo que el personaje esté justo ahí: entonces espera a que salga
-	var q := PhysicsShapeQueryParameters3D.new()
-	q.shape = (b.get_child(0) as CollisionShape3D).shape
-	q.transform = b.global_transform
-	q.collision_mask = 2
-	if not get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
 		return
 	parada_max = maxf(parada_max, tr.v.length())
 	if tr.primer_t >= 0.0:
