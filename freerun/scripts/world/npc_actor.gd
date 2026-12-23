@@ -58,7 +58,7 @@ func build(rng: RandomNumberGenerator) -> bool:
 	body.add_child(human)
 	var lights := HumanModel.rig_enabled
 	HumanModel.rig_enabled = false            # sin luces propias (sólo el jugador las lleva)
-	var ok := human.build(joints)
+	var ok := human.build(joints, HumanModel.MODEL)
 	HumanModel.rig_enabled = lights
 	if not ok:
 		return false

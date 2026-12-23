@@ -1,0 +1,266 @@
+extends Node3D
+## El Foro jugado de principio a fin con el personaje real: puente, peso, tiempo y otra orilla.
+##   godot res://tests/muestra_ruinas/mision.tscn -- --parte=puente|peso|reloj|orilla|foso|todo [--out=<dir>]
+var game: Node
+var player: PlayerController
+var run: RuinasRun
+var arg := {}
+var meta := Vector3.INF          # hacia dónde camina
+var corre := false
+var agarra := false
+var salta := false
+var mantiene := 0
+var bien := 0
+var mal := 0
+var _viejo = null
+
+func _ready() -> void:
+	for s in OS.get_cmdline_user_args():
+		var kv := s.trim_prefix("--").split("=")
+		arg[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	game = load("res://scenes/main.tscn").instantiate()
+	add_child(game)
+	await frames(3)
+	_viejo = SaveData.records.get(RuinasRun.CLAVE, null)
+	SaveData.records.erase(RuinasRun.CLAVE)
+	run = RuinasRun.entrar(game)
+	player = game.player
+	game.router.scripted = _drive
+	await frames(30)
+	var p: String = arg.get("parte", "todo")
+	for k in (["puente", "peso", "reloj", "orilla"] if p == "todo" else p.split(",")):
+		await call("_" + k)
+	var con := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+	await _salir()
+	print("RESULTADO bien ", bien, " mal ", mal, " dibujos ", con)
+	SaveData.records.erase(RuinasRun.CLAVE)
+	if _viejo != null:
+		SaveData.records[RuinasRun.CLAVE] = _viejo
+	SaveData.save()
+	get_tree().quit(1 if mal else 0)
+
+func _drive(i: InputIntent, _fr: int) -> void:
+	i.move = Vector2.ZERO
+	i.sprint = corre
+	i.jump_held = mantiene > 0
+	mantiene -= 1
+	i.tuck = false
+	i.jump_pressed = salta
+	salta = false
+	i.grab_pressed = agarra
+	agarra = false
+	if meta != Vector3.INF:
+		var d := meta - player.global_position
+		d.y = 0.0
+		if d.length() > 0.05:
+			d = d.normalized()
+			var y: float = player.camera_yaw
+			i.move = Vector2(d.dot(Vector3(cos(y), 0, -sin(y))), d.dot(Vector3(-sin(y), 0, -cos(y))))
+
+func frames(n: int) -> void:
+	for i in n:
+		await get_tree().physics_frame
+
+func ok(c: bool, t: String) -> void:
+	bien += int(c)
+	mal += int(not c)
+	print("OK   " if c else "FALLO ", t, "" if c else "   pos %s estado %d" % [player.global_position, player.state])
+
+## Camina en recto hasta quedar a menos de r (en planta); devuelve si llegó.
+func ve(p: Vector3, r := 0.35, mx := 420) -> bool:
+	meta = p
+	for i in mx:
+		var d := p - player.global_position
+		if Vector2(d.x, d.z).length() < r:
+			meta = Vector3.INF
+			return true
+		await get_tree().physics_frame
+	meta = Vector3.INF
+	return false
+
+func pon(p: Vector3, d: Vector3) -> void:
+	meta = Vector3.INF
+	game.place_player_at(p, d)
+	game.camera.snap()
+	await frames(25)
+
+func foto(n: String) -> void:
+	if not arg.has("out"):
+		return
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_jpg("%s/%s.jpg" % [arg.out, n], 0.93)
+
+func _puente() -> void:
+	await foto("a_llegada")
+	corre = true
+	meta = Vector3(3.5, 0, 0)
+	var listo := false
+	var v: Array = run.plaza.man.vanos
+	var bordes := [float(v[3][1]) + 0.13, float(v[5][1]) + 0.13]     # el corredor ve el hueco y lo salta
+	for i in 900:
+		if not bordes.is_empty() and player.global_position.x > bordes[0]:
+			bordes.pop_front()
+			salta = true
+			mantiene = 14
+		if i == 200:
+			await foto("b_puente")
+		if player.global_position.x > 2.0:
+			listo = true
+			break
+		await get_tree().physics_frame
+	corre = false
+	meta = Vector3.INF
+	ok(listo and player.global_position.y > -0.5, "cruza el puente corriendo sin caer")
+	await frames(20)
+	ok(float(run.cp[0].x) > 0.0, "punto de control al llegar al Foro")
+	await frames(150)
+	ok(run._puente_roto, "el puente se ha hundido")
+	await foto("c_foro")
+
+func _peso() -> void:
+	var m := run.mec
+	await pon(Vector3(25.5, 0.1, -5.0), Vector3(0, 0, -1))
+	ok(not m.abierta(300), "puerta del peso cerrada")
+	await ve(Vector3(25.5, 0, -7.5), 0.3)
+	await frames(60)
+	ok(not m.abierta(300) and float(m.pz[300].k) > 0.02, "solo con el atleta la losa tiembla y no abre (k %.2f)" % float(m.pz[300].k))
+	await foto("d_poco_peso")
+	# estatua: se empuja hacia el oeste hasta la placa
+	await pon(Vector3(33.0, 0.1, -7.5), Vector3(-1, 0, 0))
+	meta = Vector3(20, 0, -7.5)
+	var foto_hecha := false
+	for i in 900:
+		if i == 170 and not foto_hecha:
+			foto_hecha = true
+			await foto("e_empuja")
+		if m.centro(m.pz[302]).x < 25.6:
+			break
+		await get_tree().physics_frame
+	meta = Vector3.INF
+	print("estatua en ", m.centro(m.pz[302]))
+	await frames(120)
+	ok(m.abierta(300), "la estatua sobre la placa abre la losa")
+	await foto("f_abierta")
+	await ve(Vector3(22.5, 0, -5.6))
+	await ve(Vector3(20, 0, -6.5))
+	ok(await ve(Vector3(20, 0, -12.1), 0.4), "entra en la cámara del peso")
+	await foto("g_camara")
+	agarra = true
+	await frames(30)
+	await foto("h_palanca")
+	ok(m.echada(304), "palanca del peso echada")
+	await frames(300)
+	ok(float(m.pz[325].k) >= 1.0, "la pasarela ha emergido entera")
+	ok(await ve(Vector3(20, 0, -6.5), 0.4), "sale de la cámara")
+
+## La otra solución del peso: el sillar y el personaje subido encima.
+func _sillar() -> void:
+	var m := run.mec
+	await pon(Vector3(25.5, 0.1, -14.4), Vector3(0, 0, 1))
+	meta = Vector3(25.5, 0, 0)
+	for i in 900:
+		if m.centro(m.pz[303]).z > -7.7:
+			break
+		await get_tree().physics_frame
+	meta = Vector3.INF
+	print("sillar en ", m.centro(m.pz[303]))
+	await frames(60)
+	ok(not m.abierta(300), "el sillar solo no basta")
+	await pon(m.centro(m.pz[303]) + Vector3(-1.5, 0.1, 0), Vector3(1, 0, 0))
+	salta = true                                        # SALTO y SALTO en el aire: subirse encima
+	mantiene = 6
+	meta = m.centro(m.pz[303])
+	await frames(10)
+	salta = true
+	for i in 90:
+		if player.global_position.y > 0.8 and player.state == PlayerController.State.GROUND:
+			break
+		await get_tree().physics_frame
+	meta = Vector3.INF
+	await frames(100)
+	ok(player.global_position.y > 0.8 and m.abierta(300), "sillar con el personaje encima: se abre")
+
+func _reloj() -> void:
+	var m := run.mec
+	await pon(Vector3(10.6, 0.1, 3.6), Vector3(0, 0, 1))
+	await ve(Vector3(10.6, 0, 5.8), 0.3)
+	await frames(5)
+	ok(float(m.pz[311].get("queda", 0.0)) > 6.0, "el interruptor pone el reloj en marcha")
+	await foto("i_reloj")
+	corre = true
+	var t0 := m.reloj
+	await ve(Vector3(17, 0, 9.5), 1.0)
+	await ve(Vector3(25.5, 0, 5.5), 1.0)
+	await ve(Vector3(27.5, 0, 0.6), 0.7)
+	corre = false
+	var a := await ve(Vector3(32.2, 0, 0), 0.5, 200)
+	ok(a, "llega corriendo antes de que se cierre (%.1f s de 7)" % (m.reloj - t0))
+	await ve(Vector3(32.2, 0, -0.9), 0.35)
+	await foto("j_camara_tiempo")
+	agarra = true
+	await frames(90)
+	ok(m.echada(314) and m.abierta(312), "palanca del tiempo echada y salida al este abierta")
+	await frames(500)
+	ok(m.abierta(310), "la puerta del tiempo queda abierta para siempre")
+
+func _orilla() -> void:
+	var m := run.mec
+	if not m.echada(304):
+		m.echar(304)
+		await frames(330)
+	if not m.echada(314):
+		m.echar(314)
+		await frames(90)
+	await pon(Vector3(32.4, 0.1, 0), Vector3(1, 0, 0))
+	corre = true
+	ok(await ve(Vector3(56, 0, 0), 0.6), "cruza la pasarela")
+	await foto("k_pasarela")
+	corre = false
+	await ve(Vector3(61.2, 0, -0.8), 0.5)
+	agarra = true
+	await frames(60)
+	ok(m.echada(330), "palanca de la otra orilla echada")
+	ok(bool(RuinasRun.hecho().get("done", false)) and run._haz.visible, "el Obelisco despierta y queda guardado")
+	await pon(Vector3(9, 0.1, 9), Vector3(0.7, 0, -0.7))
+	await foto("l_obelisco")
+
+## Salir del foso trepando por los sillares, sin ayuda.
+func _foso() -> void:
+	await pon(Vector3(38, -5.6, 8), Vector3(1, 0, 0))
+	await frames(60)
+	ok(player.global_position.y < -5.0, "en el fondo del foso")
+	var r := 21.05
+	for a: float in [212.0, 330.0]:
+		await pon(_esc(r + 3.0, a, -5.0, r, -5.6), Vector3(0, 0, 1))
+		var h := [[-2.6, 1.35], [-0.9, 2.75], [0.8, 4.25]]
+		for k in 3:
+			await _sube(_esc(r, a, h[k][0], r, 0.0), -5.9 + float(h[k][1]) - 0.25)
+			if k == 1:
+				await foto("m_foso%d" % a)
+		await _sube(Vector3(20, 0, 0), -0.2)
+		ok(player.global_position.y > -0.3, "sale del foso trepando (%d°) y %.2f" % [a, player.global_position.y])
+
+func _esc(ra: float, a: float, d: float, r: float, y: float) -> Vector3:
+	var b := deg_to_rad(a) + d / r
+	return Vector3(20.0 + ra * cos(b), y, -ra * sin(b))
+
+func _sube(p: Vector3, y: float) -> void:
+	meta = p
+	for i in 420:
+		if player.global_position.y > y and player.state == PlayerController.State.GROUND:
+			break
+		if i % 40 == 20:
+			salta = true
+			mantiene = 14
+		await get_tree().physics_frame
+	meta = Vector3.INF
+	await frames(8)
+
+func _salir() -> void:
+	game.show_menu()
+	await frames(5)
+	ok(OriginsRun.active == null and not is_instance_valid(run.root), "al salir no queda nada de las ruinas")
+	game.start_mode("freerun")
+	await frames(40)
+	ok(player.state == PlayerController.State.GROUND, "la ciudad vuelve a funcionar")
+	await foto("z_ciudad")

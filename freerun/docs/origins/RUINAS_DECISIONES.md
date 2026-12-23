@@ -4,6 +4,29 @@
 
 > **Qué hay aquí.** Las capturas del puente y de la plaza son del motor del juego, con el personaje real donde aparece. El plano y las distancias de la entrada norte son cálculos sobre la maqueta. El bloque 1 no está empezado y no se ha publicado nada.
 
+## Decidido el 23 de diciembre de 2026
+
+- **Puerta del Norte:** se abre desde dentro, con un torno en la Plaza del Templo.
+- **Puente:** 30 m.
+- **Golpes:** la piedra aparta al personaje y le quita vida.
+- **Publicación:** la zona construida entra en el juego (ORIGINS → Ruinas Olvidadas), con el personaje nuevo.
+
+### Qué hay ya en el juego
+
+Llegada, puente que se hunde, foso con cuatro salidas por sillares, Foro y tres mecanismos:
+
+| Mecanismo | Cómo funciona | Qué abre |
+|---|---|---|
+| El peso | Una placa necesita peso 3. Estatua 3, sillar 2, personaje 1: vale la estatua o el sillar con el personaje encima | La cámara norte; su palanca saca la pasarela del foso |
+| El tiempo | Un interruptor de suelo da 7 segundos, con aro que se vacía y tic-tac | La cámara este; su palanca abre las dos puertas para siempre |
+| La otra orilla | Se llega por la pasarela | Con las tres palancas, el Obelisco se enciende |
+
+Código: `scripts/origins/ruinas_run.gd` y `mecanismos.gd`. Geometría: `tools/muestra_ruinas/`. Prueba completa: `tests/muestra_ruinas/mision.tscn`.
+
+En la web la región se descarga al entrar (50 MB). Faltan el Palacio Caído, el Anfiteatro, el Canal, la Ciudad antigua, la Torre del Vigía y la Puerta del Norte.
+
+## Propuesta original
+
 | Decisión | Mi recomendación | Por qué |
 |---|---|---|
 | Largo del puente | **30 m**, un punto medio | La carrera dura el doble que con 14 m y no obliga a mover ningún lugar |

@@ -15,8 +15,8 @@ var ui_layout := {}
 var giro_in_salto := true          # en el aire SALTO se convierte en GIRO (sin joystick morado aparte)
 var ui_flip: Array = []
 var ui_bar: Array = []
-var camera_distance := 1.0       # 0,75 cerca … 1,4 lejos
-var camera_height := 1.0         # 0,7 baja … 1,5 alta (más cenital)
+var camera_distance := 1.0       # 0,8 cerca … 2 lejos
+var camera_height := 1.0         # 0,4 baja … 2 alta (más cenital)
 ## Cámara: 0 híbrida (sigue al atleta, respeta lo que muevas), 1 manual, 2 automática
 var camera_mode := 3              # 0 híbrida · 1 manual · 2 automática · 3 pro (por defecto)
 var control_opacity := 0.55
@@ -33,7 +33,7 @@ var motion_blur_amount := 1.0      # cantidad de desenfoque
 ## Acrobacias: 0 doble joystick (rueda) · 1 solo gestos · 2 solo cruceta · 3 gestos + cruceta
 ## · 4 BOTONERA (SALTO grande + arco de botones, uno por movimiento) — por defecto
 var trick_controls := 5
-var controls_version := 5         # sube cuando cambia el esquema por defecto
+var controls_version := 6         # sube cuando cambia el esquema por defecto
 
 # Jugabilidad
 ## 0 = Pro (sin ayudas), 1 = Media, 2 = Alta. Afecta a la calibración de rotaciones y al "spotting".
@@ -110,6 +110,10 @@ func load_settings() -> void:
 	if int(cfg.get_value("settings", "controls_version", 0)) < 5:
 		camera_mode = 3               # cámara PRO por defecto
 		controls_version = 5
+	if int(cfg.get_value("settings", "controls_version", 0)) < 6:
+		camera_distance = 1.0         # encuadre de base nuevo: lo guardado era relativo al anterior
+		camera_height = 1.0
+		controls_version = 6
 
 func apply_audio() -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(master_volume, 0.0001)))

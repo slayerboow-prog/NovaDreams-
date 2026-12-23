@@ -111,6 +111,9 @@ jobs:
           mkdir -p export/web
           timeout 600 "$HOME/godot" --headless --export-release "Web" export/web/index.html
           test -s export/web/index.wasm
+          timeout 300 "$HOME/godot" --headless --export-pack "Ruinas movil" export/web/ruinas_movil.pck
+          timeout 300 "$HOME/godot" --headless --export-pack "Ruinas PC" export/web/ruinas_pc.pck
+          test -s export/web/ruinas_movil.pck && test -s export/web/ruinas_pc.pck
           # Cada versión nueva llega sola al móvil (sin quedarse la antigua en caché)
           python3 tools/patch_pwa.py export/web/index.service.worker.js
           touch export/web/.nojekyll

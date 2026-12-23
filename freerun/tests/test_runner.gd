@@ -1740,7 +1740,7 @@ func t_camera() -> void:
 		if f > 20:
 			gd.min_d = minf(gd.min_d, cam.cam.global_position.distance_to(player.global_position + Vector3.UP * 1.1))
 			gd.min_y = minf(gd.min_y, cam.cam.global_position.y - player.global_position.y), 90)
-	check("Cámara: mirando arriba en llano no baja al suelo ni se pega (%.2f m de alto, %.2f m del atleta)" % [gd.min_y, gd.min_d], gd.min_y > 0.8 and gd.min_d > 3.0, "")
+	check("Cámara: mirando arriba en llano no baja al suelo ni se pega (%.2f m de alto, %.2f m del atleta)" % [gd.min_y, gd.min_d], gd.min_y > 0.8 and gd.min_d > CameraRig.PRO_LEN * 0.9, "")
 	# Arrastre casi horizontal: gira sin cambiar la inclinación
 	var p0 := cam.pitch
 	await run(func(i, f): i.camera_delta = Vector2(0.1, 0.03) if f < 5 else Vector2.ZERO, 8)
@@ -5481,7 +5481,7 @@ func t_cinematic_camera() -> void:
 		i.move = Vector2(0, 1)
 		rec.call()
 		if cr.director.state == CameraDirector.Cam.SPRINT:
-			m.fov = maxf(m.fov, cr.cam.fov); m.sh = maxf(m.sh, absf(cr._shoulder)); m.len_s = cr._len
+			m.fov = maxf(m.fov, cr.cam.fov); m.sh = maxf(m.sh, absf(cr._shoulder)); m.len_s = cr._len - cr._lead.length()   # distancia al atleta, sin la anticipación
 			m.blur = m.blur or cr._blur_rect.visible
 		i.vault_pressed = player.global_position.z < 19.6 and player.state == PlayerController.State.GROUND, 200,
 		func(): return player.global_position.z < 15.5 and player.state == PlayerController.State.GROUND)
@@ -8876,7 +8876,7 @@ func t_modalities() -> void:
 	mm._go("modes")
 	mm.hub.show_page(1, false)
 	mm.hub._activate("play")
-	check("ORIGINS: ENTRAR abre los capítulos (4 por página, 8 en total)", mm.screen == "origins" and mm.cards.size() == 4 and mm._pages() == 2, mm.screen)
+	check("ORIGINS: ENTRAR abre las Ruinas y los 8 capítulos (4 por página)", mm.screen == "origins" and mm.cards.size() == 4 and mm._pages() == 3, mm.screen)
 	var d0 := ModeHub.story_diff()
 	mm._go("modes")
 	mm.hub.show_page(0, false)

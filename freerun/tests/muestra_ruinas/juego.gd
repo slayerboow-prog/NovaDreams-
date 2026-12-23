@@ -17,6 +17,7 @@ func _ready() -> void:
 	for s in OS.get_cmdline_user_args():
 		var kv := s.trim_prefix("--").split("=")
 		arg[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	HumanModel.modelo = arg.get("modelo", HumanModel.NUEVO)
 	Settings.motion_blur = arg.has("write") or arg.get("solo", "") == "video"
 	game = load("res://scenes/main.tscn").instantiate()
 	add_child(game)
@@ -82,6 +83,46 @@ func shot(n: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_jpg("%s/j_%s.jpg" % [arg.out, n], 0.94)
 	print(n, " pos ", player.global_position, " estado ", player.state)
+
+## Retratos del personaje en la plaza: mismas cámaras siempre, para comparar versiones.
+##   --modelo=res://… cambia el modelo; --tomas=cara,… solo esas
+func _retrato() -> void:
+	game.ui.visible = false
+	await place(Vector3(17.0, 0.1, 11.0), Vector3(-0.75, 0, 0.66).normalized())
+	await frames(60)
+	var c := Camera3D.new()
+	add_child(c)
+	c.near = 0.02
+	c.make_current()
+	var f := Vector3(-0.75, 0, 0.66).normalized()      # hacia donde mira
+	var d := f.cross(Vector3.UP)                        # su derecha
+	var o := player.global_position
+	# nombre: [delante, lado, altura, altura a la que mira, lado al que mira, campo]
+	var T := {"v_frontal": [3.1, 0.0, 1.1, 0.95, 0.0, 40.0], "v_trasera": [-3.1, 0.0, 1.1, 0.95, 0.0, 40.0], "v_lateral": [0.0, 3.1, 1.1, 0.95, 0.0, 40.0],
+		"entero": [2.9, 0.9, 1.35, 0.95, 0.0, 42.0], "espalda": [-2.8, -1.0, 1.4, 0.95, 0.0, 42.0], "torso": [1.25, 0.45, 1.35, 1.22, 0.0, 40.0],
+		"cara": [0.85, 0.32, 1.66, 1.62, 0.0, 26.0], "perfil": [0.12, 0.95, 1.66, 1.6, 0.0, 26.0], "mano": [0.75, 0.75, 0.95, 0.88, 0.28, 32.0],
+		"pantalon": [1.25, 0.7, 0.75, 0.55, 0.0, 44.0], "zapas": [0.95, 0.65, 0.38, 0.08, 0.0, 32.0]}
+	var solo := (arg.get("tomas", "") as String).split(",", false)
+	for n in T:
+		if not solo.is_empty() and not n in solo:
+			continue
+		var t: Array = T[n]
+		c.fov = t[5]
+		c.look_at_from_position(o + f * t[0] + d * t[1] + Vector3(0, t[2], 0), o + d * t[4] + Vector3(0, t[3], 0))
+		await frames(3)
+		await shot(n)
+	# de frente a la cara, mire donde mire
+	if solo.is_empty() or "frente" in solo:
+		var sk: Skeleton3D = game.rig.human.skeleton
+		var hb := sk.find_bone("Head")
+		var hg := sk.global_transform * sk.get_bone_global_pose(hb)
+		var fr := ((hg.basis * sk.get_bone_global_rest(hb).basis.inverse()) * Vector3.BACK).normalized()
+		var o2 := hg.origin + Vector3(0, 0.06, 0)
+		print("CARA ", hb, " ", hg.origin, " ", fr)
+		c.fov = 26.0
+		c.look_at_from_position(o2 + fr.rotated(Vector3.UP, 0.25) * 0.95 + Vector3(0, 0.03, 0), o2)
+		await frames(3)
+		await shot("frente")
 
 func _puente() -> void:
 	await place(Vector3(1.2, 0.35, 13.6), Vector3.FORWARD)
@@ -191,8 +232,8 @@ func _cruce() -> void:
 var _guion := []
 func _armar(tr := true) -> Derrumbe:
 	var d := ruinas.derrumbe
-	d.jugador = player
-	d.temblor = func(f: float): game.camera.director._trauma = clampf(maxf(game.camera.director._trauma, f), 0.0, 0.85)
+	d.enlazar(game)
+	d.golpea.connect(func(e, f): print("GOLPE t ", snappedf(d._t, 0.01), " fuerza ", snappedf(f, 0.01), " empuje ", (e as Vector3).snappedf(0.1), " vida ", snappedf(game.rpg.health, 0.1), " en ", player.global_position.snappedf(0.1)))
 	var v: Array = ruinas.man.vanos
 	# [x que lo dispara, vano, segundos de aviso, orden]
 	var cen := [[2, 0.0], [1, 0.07], [3, 0.12]]
@@ -266,6 +307,73 @@ func _derrumbe() -> void:
 	print("DERRUMBE cruza ", player.global_position.x > 0.0, " y mínima ", snappedf(st.min, 0.01), " trozos ", total, " firmes ", firmes, " simulados a la vez ", d.max_activos, " impactos ", golpes[0], " dibujos antes ", st.get("dib0"), " máximo ", st.get("dib"), " física peor ms ", snappedf(st.peor, 0.1))
 
 ## Seguridad del derrumbe con el personaje real. --caso=foso (quieto debajo mientras cae todo) | parado (se queda sobre un arco que cede)
+## La columna del sur: se pisa la losa, cae cruzada sobre el foso y se vuelve por encima. La otra se parte en la plaza.
+func _columna() -> void:
+	game.ui.visible = false
+	var d := _armar()
+	var losa := Vector3(20, 0, 13.2)
+	await place(Vector3(26.5, 0.1, 9.5) if not arg.has("bajo") else Vector3(20, 0.1, 35.6), Vector3(-0.8, 0, 0.5).normalized())
+	print("inicio fotograma ", Engine.get_frames_drawn())
+	var st := {"t": -1, "mx": 0.0, "min": 9.0, "sube": -1, "sf": -99, "bail": 0}
+	player.bailed.connect(func(_r): st.bail += 1)
+	if arg.has("bajo"):
+		d.ceder(200, 1.6)
+	d.tramo_roto.connect(func(v, _s): if v == 200 and not arg.has("bajo"): d.ceder(201, 1.1))
+	var col: Derrumbe.Columna = d.vanos[200]
+	_script = func(i: InputIntent, k: int):
+		var p := player.global_position
+		var dz := ruinas.grupo(290)
+		if Vector2(p.x - losa.x, p.z - losa.z).length() < 0.8 and st.t < 0:
+			st.t = k
+			d.ceder(200, 1.6)
+		dz.position.y = move_toward(dz.position.y, -0.11 if st.t >= 0 else 0.0, 0.006)
+		if arg.has("bajo"):              # se queda donde cae y, ya caída, sale andando de lado
+			if k == 500: print("  bajo la columna: ", p.snappedf(0.01), " sólida ", col.echada)
+			i.move = hacia(Vector3(26, 0, p.z)) if k > 500 and p.x < 25.0 else Vector2.ZERO
+			return
+		if st.t < 0:
+			i.move = hacia(losa)
+		elif k - st.t < 60:
+			i.move = hacia(Vector3(24.5, 0, 14.5))
+		elif col.echada:
+			if p.z < 17.4 and p.y < 1.2:
+				i.move = hacia(Vector3(20, 0, 25)) if absf(p.x - 20) < 0.35 else hacia(Vector3(20, 0, 15.6)) * clampf(p.distance_to(Vector3(20, p.y, 15.6)) * 0.4, 0.25, 1.0)
+				if absf(p.x - 20) < 0.5 and p.z > 16.2 and k - st.sf > 40:
+					st.sf = k
+			else:
+				i.move = hacia(Vector3(20, 0, p.z + 5)) if p.z < 40 else Vector2.ZERO
+				if p.z > 17.0 and p.z < 18.6 and p.y < 2.0 and k - st.sf > 40:
+					st.sf = k
+			i.sprint = p.y > 1.8 and p.z > 20.0
+			i.jump_pressed = k == st.sf
+			i.jump_held = k - st.sf < 16
+			if p.z > 20 and p.z < 34: st.min = minf(st.min, p.y)
+		if arg.has("traza") and k % 20 == 0: print(k, " ", p.snappedf(0.01), " e ", player.state, " th ", snappedf(col.th, 0.01), " om ", snappedf(col.om, 0.01), " act ", d.activos)
+	var c: Camera3D
+	if arg.has("lado"):
+		c = Camera3D.new()
+		add_child(c)
+		c.fov = 60
+		c.make_current()
+		if arg.lado == "plaza":
+			c.look_at_from_position(Vector3(23.0, 2.4, 17.0), Vector3(25.2, 2.0, 8.6))
+		else:
+			c.look_at_from_position(Vector3(37.5, 6.5, 33.0), Vector3(20.5, 4.0, 24.5))
+	var tomas := (arg.get("tomas", "") as String).split(",", false)
+	var dur := int(arg.get("dur", "1000"))
+	for k in dur:
+		await get_tree().physics_frame
+		if str(k) in tomas:
+			await shot("c%04d" % k)
+	_script = Callable()
+	var p := player.global_position
+	print("COLUMNA ", "bajo" if arg.has("bajo") else "cruza", " fin ", p.snappedf(0.01), " y mínima sobre el foso ", snappedf(st.min, 0.01), " caídas ", st.bail, " echada ", col.echada, " botes ", col.botes, " vuelco s ", snappedf(col.t, 0.1), " activos ", d.activos)
+	var bajos := 0
+	for v in [200, 201]:
+		for t in d.vanos[v].trozos:
+			if t.body.position.y < -0.2 and v == 201: bajos += 1
+	print("  hundidos en la plaza ", bajos, "  velocidad al pararse ", snappedf(d.parada_max, 0.001), "  huella ", snappedf(d.vanos[201].trozos.reduce(func(a, t): return a + t.body.position.x + t.body.position.z * 3.0, 0.0), 0.001))
+
 func _rodado(d: Derrumbe) -> void:
 	var s: Array = d.rodado.map(func(q): return q[0])
 	var m: Array = d.rodado.map(func(q): return q[1])
@@ -368,3 +476,89 @@ func _video() -> void:
 	print("escalera: ", player.global_position)
 	_script = Callable()
 	await frames(40)
+
+## La ropa en movimiento: cámara lateral que acompaña al atleta en carrera, frenada, salto y mortal.
+func _ropa() -> void:
+	var c := Camera3D.new()
+	add_child(c)
+	c.fov = 36.0
+	var n := [0]
+	var fw := [Vector3.FORWARD]
+	var toma := func(nom: String, cada: int, veces: int, lado: float) -> void:
+		for k in veces:
+			await frames(cada)
+			var p: Vector3 = game.rig.human.skeleton.global_transform * game.rig.human.skeleton.get_bone_global_pose(game.rig.human.skeleton.find_bone("spine_01")).origin
+			if Vector2(player.velocity.x, player.velocity.z).length() > 1.0:
+				fw[0] = Vector3(player.velocity.x, 0, player.velocity.z).normalized()
+			c.look_at_from_position(p + (fw[0] as Vector3).rotated(Vector3.UP, lado) * 3.4 + Vector3(0, 0.25, 0), p)
+			c.make_current()
+			await shot("%02d_%s%d" % [n[0], nom, k])
+			n[0] += 1
+	await place(Vector3(1.0, 0.1, 1.0), Vector3.FORWARD)
+	_script = func(i: InputIntent, _k: int):
+		i.move = Vector2(0, 1)
+		i.sprint = true
+	await frames(16)
+	await toma.call("corre", 5, 6, -1.2)
+	_script = Callable()
+	await toma.call("frena", 7, 3, -1.2)
+	await place(Vector3(1.6, 0.1, -1.0), Vector3(1, 0, -0.35).normalized())
+	_script = func(i: InputIntent, k: int):
+		i.jump_pressed = k == 0
+		i.jump_held = true
+		i.flick = Vector2(0, -1) if k == 3 else Vector2.ZERO
+		i.tuck = k > 3 and k < 12
+	await toma.call("mortal", 7, 9, 1.4)
+	await toma.call("aterriza", 5, 3, 1.4)
+
+
+## Medida: guarda las mallas ya deformadas en cada instante de cada movimiento (las compara tests/muestra_ruinas/atraviesa.py)
+func _medir() -> void:
+	var mov := {"corre": [70, func(i: InputIntent, _k: int):
+			i.move = Vector2(0, 1)
+			i.sprint = true],
+		"salto": [70, func(i: InputIntent, k: int):
+			i.jump_pressed = k == 0
+			i.jump_held = k < 12],
+		"atras": [90, _gesto.bind(Vector2(0, -1))], "delante": [90, _gesto.bind(Vector2(0, 1))], "lado": [90, _gesto.bind(Vector2(1, 0))],
+		"giro": [90, func(i: InputIntent, k: int):
+			_gesto(i, k, Vector2(0, -1))
+			i.twist = 1.0 if k > 4 and k < 30 else 0.0]}
+	var ms := {}
+	for mi in game.rig.human.find_children("*", "MeshInstance3D", true, false):
+		ms[String(mi.name)] = mi
+	print("MALLAS ", ms.keys())
+	for n in ["camiseta", "pantalon", "piel"]:      # en reposo, con sus triángulos
+		var me: Mesh = (ms[n] as MeshInstance3D).mesh
+		var fi := FileAccess.open("%s/%s.idx" % [arg.out, n], FileAccess.WRITE)
+		var fv := FileAccess.open("%s/reposo_%s.bin" % [arg.out, n], FileAccess.WRITE)
+		var o := 0
+		for s in me.get_surface_count():
+			var ar := me.surface_get_arrays(s)
+			fv.store_buffer((ar[Mesh.ARRAY_VERTEX] as PackedVector3Array).to_byte_array())
+			for x in ar[Mesh.ARRAY_INDEX]:
+				fi.store_32(x + o)
+			o += (ar[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+		fi.close()
+		fv.close()
+	for m in mov:
+		if arg.has("mov") and not m in (arg.mov as String).split(","):
+			continue
+		await place(Vector3(1.6, 0.1, -1.0), Vector3(1, 0, -0.35).normalized())
+		_script = mov[m][1]
+		for k in int(mov[m][0]) / 3:
+			await frames(3)
+			await RenderingServer.frame_post_draw
+			for n in ["camiseta", "pantalon", "piel"]:
+				var am: ArrayMesh = (ms[n] as MeshInstance3D).bake_mesh_from_current_skeleton_pose()
+				var f := FileAccess.open("%s/%s_%02d_%s.bin" % [arg.out, m, k, n], FileAccess.WRITE)
+				for s in am.get_surface_count():
+					var ar := am.surface_get_arrays(s)
+					f.store_buffer((ar[Mesh.ARRAY_VERTEX] as PackedVector3Array).to_byte_array())
+				f.close()
+
+func _gesto(i: InputIntent, k: int, g: Vector2) -> void:
+	i.jump_pressed = k == 0
+	i.jump_held = true
+	i.flick = g if k == 3 else Vector2.ZERO
+	i.tuck = k > 3 and k < 12

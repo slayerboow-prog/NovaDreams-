@@ -113,7 +113,7 @@ func _panel(r: Rect2, col := NAVY, edge := KitUI.YEL) -> void:
 	draw_line(p[5], p[4], edge, 3.0 * _s())
 
 func _draw() -> void:
-	if run == null or not is_instance_valid(run.world):
+	if run == null or not is_instance_valid(run.root):
 		return
 	var s := _s()
 	# el arte de la botonera ocupa las esquinas de abajo: todo esto va arriba y en el centro

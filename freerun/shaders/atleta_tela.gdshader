@@ -1,0 +1,65 @@
+shader_type spatial;
+render_mode cull_disabled, diffuse_burley;
+// Ropa del atleta: relieve horneado (pliegues, dobladillos, pespuntes), trama del tejido de cerca y pelusa en los bordes.
+uniform vec3 tinte : source_color = vec3(0.1);
+uniform vec3 hilo : source_color = vec3(0.3);
+uniform vec3 estampado : source_color = vec3(0.85);
+uniform sampler2D mapa_n : hint_normal, filter_linear_mipmap_anisotropic;
+uniform sampler2D mapa_m : hint_default_white, filter_linear_mipmap_anisotropic;   // R oclusión · G roce · B pespunte
+uniform sampler2D trama : hint_default_white, filter_linear_mipmap_anisotropic;     // RG relieve · B hilo
+uniform sampler2D logo : hint_default_black, filter_linear_mipmap_anisotropic;
+uniform vec4 pecho = vec4(-9.0, -9.0, 1.0, 0.0);     // centro UV, tamaño
+uniform vec4 espalda = vec4(-9.0, -9.0, 1.0, 0.0);
+uniform float repite = 12.0;
+uniform float fuerza_trama = 0.6;
+uniform float aspereza = 0.88;
+uniform float roce = 0.5;
+uniform float relieve = 1.0;
+uniform sampler2D arrugas : hint_normal, filter_linear_mipmap_anisotropic;    // pliegues de postura
+uniform float encoge = 0.0;        // 0 erguido · 1 tronco recogido (lo mueve AtletaTela)
+uniform float brazos = 0.0;        // 0 brazos abajo · 1 arriba
+uniform float sol = 0.7;            // parte de la luz directa que devuelve la tela
+uniform float adelanto = 0.0;      // metros que el bajo gana en profundidad: el pantalón nunca asoma a través
+varying vec3 zona;
+varying float estampa;              // 1 en el logotipo
+void vertex() {
+	zona = COLOR.rgb;
+	vec4 v = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	vec4 p = PROJECTION_MATRIX * v;
+	vec4 q = PROJECTION_MATRIX * vec4(v.xyz * (1.0 - adelanto * COLOR.b / max(length(v.xyz), 0.2)), 1.0);
+	p.z = q.z / q.w * p.w;
+	POSITION = p;      // siempre: si no se escribe, la pieza desaparece
+}
+float marca(vec2 uv, vec4 r) {
+	vec2 q = (uv - r.xy) / r.z + 0.5;
+	return any(lessThan(q, vec2(0.0))) || any(greaterThan(q, vec2(1.0))) ? 0.0 : texture(logo, q).r;
+}
+void fragment() {
+	vec3 m = texture(mapa_m, UV).rgb;
+	vec3 t = texture(trama, UV * repite).rgb;
+	vec2 n = texture(mapa_n, UV).rg * 2.0 - 1.0;
+	float lg = max(marca(UV, pecho), marca(UV, espalda));
+	vec2 nt = (t.rg * 2.0 - 1.0) * fuerza_trama * (1.0 - 0.6 * lg);
+	float pl = clamp(zona.r * encoge + zona.g * brazos, 0.0, 1.0) * step(0.0001, adelanto);
+	vec2 s = n * relieve * (1.0 - 0.35 * pl) + nt + (texture(arrugas, UV * 3.2).rg * 2.0 - 1.0) * pl * 0.4;
+	NORMAL_MAP = vec3(s * 0.5 + 0.5, 1.0);
+	NORMAL_MAP_DEPTH = 1.0;
+	float hebra = mix(1.0, t.b * 2.0, 0.55);
+	vec3 c = tinte * hebra * (1.0 + (m.g - 0.52) * roce * 2.0);
+	c = mix(c, estampado * mix(1.0, hebra, 0.35), lg);
+	c = mix(c, hilo, m.b * 0.85);
+	estampa = lg;
+	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	c += (tinte + 0.02) * f * 0.7;                    // pelusa: el borde de la tela recoge luz
+	float dentro = FRONT_FACING ? 1.0 : 0.62;      // el revés de la prenda está en penumbra
+	ALBEDO = c * mix(0.32, 1.0, smoothstep(0.15, 0.95, FRONT_FACING ? m.r : 0.8)) * dentro;
+	AO = FRONT_FACING ? m.r : 0.7;
+	AO_LIGHT_AFFECT = 0.35;
+	ROUGHNESS = mix(aspereza, 0.62, lg);
+	SPECULAR = 0.05 * dentro;
+}
+// Tejido teñido: a pleno sol se traga parte de la luz, así el negro sigue siendo negro.
+void light() {
+	float d = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
+	DIFFUSE_LIGHT += d * ATTENUATION * LIGHT_COLOR / PI * mix(sol, 0.85, estampa);
+}

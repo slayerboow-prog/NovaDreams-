@@ -1,0 +1,214 @@
+class_name AtletaCamiseta
+extends SkeletonModifier3D
+## Física de la camiseta. Es una red ligera de 24 puntos (8 tiras de dos tramos en el torso y 4 por manga) con peso, inercia
+## y rozamiento del aire en coordenadas del mundo: no se estira, puede arrugarse y resbala por el cuerpo. Boca abajo se va
+## hacia el pecho; al caer se levanta; al aterrizar baja y se asienta. El tope de cada punto es la superficie del cuerpo que
+## tiene debajo, movida con los mismos huesos que el pantalón: la tela se separa o resbala, pero nunca se mete dentro.
+
+const GRAV := Vector3(0, -9.8, 0)
+const AIRE := 1.1            # freno del aire (1/s): empuja la tela hacia atrás al correr y hacia arriba al caer
+const ROCE := 5.0            # la tela acompaña al cuerpo por rozamiento (1/s)
+const FORMA := 26.0          # vuelta a la forma cosida (1/s²)
+const FORMA_MANGA := 150.0
+const LARGO_A := 0.14
+const LARGO_B := 0.155
+const MANGA_LARGO := 0.154
+const MANGA_JUEGO := 0.05    # lo más que se separa la boca de la manga de su sitio
+const VUELO := [0.05, 0.11]      # lo más que se despegan del cuerpo la mitad y el bajo
+const RESBALA := [0.06, 0.17]    # lo más que resbalan por él
+## Qué huesos mueven el cuerpo bajo cada punto [cadera, vientre, muslo de su lado, el otro] (medido en el modelo):
+## lado, detrás-lado, detrás, delante-lado, delante
+const PISO := [
+	[[0.36, 0.07, 0.57, 0.0], [0.54, 0.11, 0.35, 0.0], [0.78, 0.08, 0.07, 0.07], [0.38, 0.10, 0.52, 0.0], [0.72, 0.14, 0.07, 0.07]],
+	[[0.08, 0.0, 0.92, 0.0], [0.12, 0.0, 0.88, 0.0], [0.10, 0.0, 0.45, 0.45], [0.04, 0.0, 0.96, 0.0], [0.08, 0.0, 0.46, 0.46]]]
+## Al flexionar la cadera abultan glúteos y muslos: cuánto se aparta la tela (m con el muslo a 90°), por caso
+const BULTO := [[0.024, 0.018, 0.016, 0.020, 0.012], [0.040, 0.034, 0.028, 0.044, 0.026]]
+const TIRA := [0, 1, 2, 1, 0, 3, 4, 3]      # qué caso es cada una de las 8 tiras (0 = su izquierda, 2 = espalda, 6 = delante)
+const IZQ := [true, true, true, false, false, false, true, true]
+
+var _b := {}                 # huesos del cuerpo
+var _rinv := {}              # inversa de su reposo
+var _h := PackedInt32Array()        # hueso a y b de cada tira, y mangas
+var _rb := []                       # sus bases en reposo
+var _r0 := PackedVector3Array()     # reposo: arranque, mitad, bajo
+var _r1 := PackedVector3Array()
+var _r2 := PackedVector3Array()
+var _n := PackedVector3Array()      # hacia fuera, por tira
+var _p := PackedVector3Array()      # 0-7 mitad, 8-15 bajo, 16-23 mangas
+var _v := PackedVector3Array()
+var _t := PackedVector3Array()      # tope en el cuerpo de cada punto (este fotograma)
+var _aro := PackedFloat32Array()
+var _listo := false
+
+static func crear(sk: Skeleton3D) -> AtletaCamiseta:
+	if sk.find_bone("tela_c0_b") < 0:
+		return null
+	var m := AtletaCamiseta.new()
+	m.name = "Camiseta"
+	sk.add_child(m)
+	m._prepara(sk)
+	return m
+
+func _prepara(sk: Skeleton3D) -> void:
+	for n in ["pelvis", "spine_01", "spine_02", "spine_03", "thigh_l", "thigh_r", "upperarm_l", "upperarm_r"]:
+		_b[n] = sk.find_bone(n)
+		_rinv[n] = sk.get_bone_global_rest(_b[n]).affine_inverse()
+	for k in 8:
+		var a := sk.find_bone("tela_c%d_a" % k)
+		var b := sk.find_bone("tela_c%d_b" % k)
+		_h.append(a)
+		_h.append(b)
+		var gb := sk.get_bone_global_rest(b)
+		_r0.append(sk.get_bone_global_rest(a).origin)
+		_r1.append(gb.origin)
+		_r2.append(gb.origin + gb.basis.y.normalized() * LARGO_B)
+		_n.append(Vector3(_r1[k].x, 0, _r1[k].z).normalized())
+	for l in ["l", "r"]:
+		for k in 4:
+			var a := sk.find_bone("tela_m%d_%s" % [k, l])
+			var g := sk.get_bone_global_rest(a)
+			_h.append(a)
+			_r0.append(g.origin)
+			_r1.append(g.origin + g.basis.y.normalized() * MANGA_LARGO)
+	for i in _h:
+		_rb.append(sk.get_bone_global_rest(i).basis)
+	_p.resize(24)
+	_v.resize(24)
+	_t.resize(24)
+	_aro.resize(16)
+	for i in 8:
+		_aro[i] = _r1[i].distance_to(_r1[(i + 1) % 8])
+		_aro[8 + i] = _r2[i].distance_to(_r2[(i + 1) % 8])
+
+func _process_modification() -> void:
+	var sk := get_skeleton()
+	var dt := get_process_delta_time()
+	if sk == null or dt <= 0.0:
+		return
+	var W := sk.global_transform
+	var esc := W.basis.get_scale().x
+	W = Transform3D(W.basis.orthonormalized(), W.origin / esc)      # metros del modelo
+	var T := {}
+	for n in _b:
+		T[n] = W * sk.get_bone_global_pose(_b[n]) * (_rinv[n] as Transform3D)
+	var pel: Transform3D = T.pelvis
+	var s1: Transform3D = T.spine_01
+	var s2: Transform3D = T.spine_02
+	var pec: Transform3D = T.spine_03
+	var viejo := _t.duplicate()
+	var anc := PackedVector3Array()      # de dónde cuelga cada tira
+	var cose := PackedVector3Array()     # forma cosida: entre el pecho y la cadera
+	var nor := PackedVector3Array()
+	cose.resize(16)
+	nor.resize(16)
+	var flex := []      # 0 pierna estirada · 1 muslo a 90°
+	for l in ["thigh_l", "thigh_r"]:
+		flex.append(minf(pel.basis.y.angle_to((T[l] as Transform3D).basis.y) / (PI * 0.5), 1.2))
+	for k in 8:
+		anc.append(pel * _r0[k] * 0.1 + s1 * _r0[k] * 0.45 + s2 * _r0[k] * 0.45)
+		var m1: Transform3D = T.thigh_l if IZQ[k] else T.thigh_r
+		var m2: Transform3D = T.thigh_r if IZQ[k] else T.thigh_l
+		for a in 2:
+			var fx: float = maxf(flex[0], flex[1]) if TIRA[k] == 2 else flex[0 if IZQ[k] else 1]
+			var w: Array = PISO[a][TIRA[k]]
+			if a == 1 and (TIRA[k] == 1 or TIRA[k] == 2):      # muy agrupado, el bajo de la espalda se queda con los glúteos
+				var c := 0.55 * smoothstep(0.45, 1.0, fx)
+				w = [w[0] + (1.0 - w[0]) * c, 0.0, w[2] * (1.0 - c), w[3] * (1.0 - c)]
+			var r := _r1[k] if a == 0 else _r2[k]
+			_t[a * 8 + k] = pel * r * w[0] + s1 * r * w[1] + m1 * r * w[2] + m2 * r * w[3]
+			nor[a * 8 + k] = (pel.basis * _n[k] * w[0] + s1.basis * _n[k] * w[1] + m1.basis * _n[k] * w[2] + m2.basis * _n[k] * w[3]).normalized()
+			_t[a * 8 + k] += nor[a * 8 + k] * (float(BULTO[a][TIRA[k]]) * (sqrt(fx) if TIRA[k] == 0 or TIRA[k] >= 3 else fx))      # delante y al lado el muslo empuja en cuanto se dobla
+			cose[a * 8 + k] = (pec * r).lerp(pel * r, 0.55)
+	for k in 8:
+		_t[16 + k] = (T.upperarm_l if k < 4 else T.upperarm_r) * _r1[8 + k]
+	if not _listo or viejo[0].distance_to(_t[0]) > 1.2:      # arranque o cambio de sitio
+		_listo = true
+		for i in 24:
+			_p[i] = _t[i]
+			_v[i] = Vector3.ZERO
+		viejo = _t.duplicate()
+	var pasos := clampi(ceili(dt * 70.0), 1, 3)
+	var h := minf(dt, 0.05) / pasos
+	var g := GRAV / esc
+	var roce := 1.0 - exp(-ROCE * h)
+	var aire := exp(-AIRE * h)
+	# el cuerpo se mueve también entre pasos: los topes van con él
+	for s in pasos:
+		var u := float(s + 1) / pasos
+		var ant := _p.duplicate()
+		for i in 24:
+			var vm := (_t[i] - viejo[i]) / maxf(dt, 0.001)
+			var atras := vm * (dt * (1.0 - u))
+			var meta := (cose[i] if i < 16 else _t[i]) - atras
+			var v := _v[i].lerp(vm, roce) * aire
+			v += (g + (meta - _p[i]) * (FORMA if i < 16 else FORMA_MANGA)) * h
+			_p[i] += v * h
+		for it in 3:
+			for k in 8:
+				var d := _p[k] - anc[k]
+				var l := maxf(d.length(), 0.001)
+				var m := maxf(LARGO_A * 1.03, _t[k].distance_to(anc[k]))
+				_p[k] = anc[k] + d * (clampf(l, LARGO_A * 0.45, m) / l)
+				d = _p[8 + k] - _p[k]
+				l = maxf(d.length(), 0.001)
+				m = maxf(LARGO_B * 1.03, _t[8 + k].distance_to(_t[k]))
+				d *= (l - clampf(l, LARGO_B * 0.6, m)) / l
+				_p[8 + k] -= d * 0.8
+				_p[k] += d * 0.2
+			for a in 2:      # la tela alrededor no se estira
+				for k in 8:
+					var i := a * 8 + k
+					var j := a * 8 + (k + 1) % 8
+					var d := _p[j] - _p[i]
+					var l := d.length()
+					var m := maxf(_aro[i] * 1.06, _t[i].distance_to(_t[j]))
+					if l > m:
+						d *= 0.5 * (l - m) / l
+						_p[i] += d
+						_p[j] -= d
+			for k in 8:      # del pecho al bajo en una curva: sin quiebro a media altura
+				_p[k] = _p[k].lerp(anc[k].lerp(_p[8 + k], LARGO_A / (LARGO_A + LARGO_B)), 0.3)
+			for i in 16:      # tope del cuerpo
+				var a := 0 if i < 8 else 1
+				var piso := _t[i] - (_t[i] - viejo[i]) * (1.0 - u)
+				var d := _p[i] - piso
+				var f := d.dot(nor[i])
+				_p[i] = piso + nor[i] * clampf(f, 0.0, VUELO[a] * (0.55 if TIRA[i % 8] == 1 or TIRA[i % 8] == 2 else 1.0)) + (d - nor[i] * f).limit_length(RESBALA[a])
+		for k in 8:
+			var i := 16 + k
+			var piso := _t[i] - (_t[i] - viejo[i]) * (1.0 - u)
+			_p[i] = piso + (_p[i] - piso).limit_length(MANGA_JUEGO)
+		for i in 24:
+			_v[i] = ((_p[i] - ant[i]) / h).limit_length(30.0)
+	# huesos
+	var inv := W.affine_inverse()
+	var ma := s1.interpolate_with(s2, 0.3)
+	var mbl := pel.interpolate_with(T.thigh_l, 0.5)
+	var mbr := pel.interpolate_with(T.thigh_r, 0.5)
+	for k in 8:
+		_pon(sk, inv, k * 2, ma, anc[k], _p[k], LARGO_A, _n[k])
+		_pon(sk, inv, k * 2 + 1, pel if k == 2 or k == 6 else (mbl if IZQ[k] else mbr), _p[k], _p[8 + k], LARGO_B, _n[k])
+	for k in 8:
+		var br: Transform3D = T.upperarm_l if k < 4 else T.upperarm_r
+		_pon(sk, inv, 16 + k, br, br * _r0[8 + k], _p[16 + k], MANGA_LARGO)
+
+## Lleva el hueso i de a hasta b, con el menor giro posible y encogiéndolo a lo largo si la tela se arruga.
+func _pon(sk: Skeleton3D, inv: Transform3D, i: int, marco: Transform3D, a: Vector3, b: Vector3, largo: float, fuera := Vector3.ZERO) -> void:
+	var B: Basis = marco.basis * (_rb[i] as Basis)
+	var d := b - a
+	var l := d.length()
+	var y := B.y.normalized()
+	if l > 0.001:
+		d /= l
+		if fuera != Vector3.ZERO:      # se dobla siempre hacia fuera, como una bisagra: ni al darse la vuelta se retuerce
+			var n := marco.basis * fuera
+			n = (n - y * n.dot(y)).normalized()
+			var g := atan2(d.dot(n), d.dot(y))
+			if g < -1.9:
+				g += TAU
+			var q := Basis(y.cross(n).normalized(), g)
+			B = q * B
+			y = q * y
+		if y.dot(d) > -0.995:
+			B = Basis(Quaternion(y, d)) * B
+	sk.set_bone_global_pose(_h[i], inv * Transform3D(Basis(B.x, B.y * clampf(l / largo, 0.4, 1.6), B.z), a))
