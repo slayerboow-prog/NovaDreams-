@@ -262,6 +262,22 @@ suelo y se volvía a bajar a ciegas. Corregido en `_tobillos` (`human_model.gd`)
   4 m libres delante.
 - **Pruebas:** casos `giros` y `dive_auto` de `tests/movimiento/circuito.gd`. Sin probar en iPhone.
 
+## Brazos y piernas en los mortales
+
+Fallo señalado por el usuario: las manos atravesaban las piernas. Medido sobre la malla en 38 vuelos (atrás, adelante, lateral, webster,
+gainer, chutada, dobles, palm, wall flip, rondada, flic, rueda, tirabuzones, desde 8 m; clásicos y capturados).
+
+| | Antes | Ahora |
+|---|---|---|
+| Mortales agrupados | De 25 a 79 fotogramas por salto con el antebrazo dentro, hasta 13 cm | Ninguno por encima de 1,2 cm; máximo 0,5 cm |
+
+- **Causa:** la mano apuntaba al hueso de la espinilla, sin contar el grosor de la pierna ni del pantalón.
+- **Arreglo** (`scripts/player/atleta_brazos.gd`): la mano rodea la espinilla por fuera, bajo la rodilla, y codo, muñeca y dedos se apartan de
+  muslos y espinillas sin cambiar el largo del brazo. Coste medido en Linux: 0,25 ms por fotograma, solo en el aire.
+- **Parche blanco en la entrepierna:** la tela muy doblada cogía el sol del lado contrario. Corregido en `atleta_tela.gdshader`.
+- **Límite:** se comprueban las piernas en reposo de tela; el vuelo del pantalón se juzga en imagen. Sin probar en iPhone.
+- **Prueba:** caso `manos` de `tests/movimiento/circuito.gd`.
+
 ## Baterías: referencia única
 
 Última pasada: 23-12-2026, en Linux sin pantalla. No sustituye a la prueba en iPhone.
@@ -271,10 +287,10 @@ suelo y se volvía a bajar a ciegas. Corregido en `_tobillos` (`human_model.gd`)
 | Juego | Todo el juego con el personaje y la física reales | `tests/test_runner.tscn` | Todo bien: 1.022 en cuatro partes, con algunas repetidas |
 | Trucos | Criterios de aceptación de trucos | `tests/acceptance_tricks.tscn` | 249 de 249 |
 | Creator | Editor de mapas | `tests/test_creator.tscn` | 136 de 136 |
-| Movimiento | Contactos medidos sobre la malla | `tests/movimiento/circuito.tscn` | 124 de 125 |
+| Movimiento | Contactos medidos sobre la malla | `tests/movimiento/circuito.tscn` | 124 de 125 en la última pasada completa; después, `manos` 38 de 38, y `giros`, `tela` y `dive_auto` sin fallos |
 | Ruinas | Cinco recorridos jugados por un robot | misiones de Ruinas | 36 de 36 |
 
-Se lanzaron con la versión final de los mortales, los tirabuzones y el dive roll. Se lanza con `godot --headless --fixed-fps 60 res://<escena>`. La de juego puede dividirse en cuatro partes (208 + 327 + 208 + 279): es la misma batería, no pruebas nuevas.
+Juego, trucos y Creator se lanzaron con los brazos corregidos, antes del último ajuste de las yemas de los dedos y del sombreado; se corrigió una prueba que exigía que el brazo dibujado calcara al del esqueleto. Se lanza con `godot --headless --fixed-fps 60 res://<escena>`. La de juego puede dividirse en cuatro partes (208 + 327 + 208 + 279): es la misma batería, no pruebas nuevas.
 
 Aviso pendiente: «Parque deriva: el bot llega a la META» falla si se lanza su grupo aislado y pasa en la batería completa; depende de qué pruebas van antes. Sin resolver.
 
