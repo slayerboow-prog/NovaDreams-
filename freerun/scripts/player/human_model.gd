@@ -291,7 +291,7 @@ func _add_wristband(bone: String) -> void:
 
 ## Estilo cartoon: luz en pocos tonos (cel shading), brillo en mancha, menos relieve fino y un
 ## contorno negro (casco invertido algo hinchado) en piel, ropa y zapatillas.
-const CARTOON_SCALE := {"hand_l": 1.08, "hand_r": 1.08}   # la cabeza ya es grande en el modelo
+const CARTOON_SCALE := {}      # las manos ya miden lo que les toca en el modelo (tools/atleta/talla_manos.py)
 const OUTLINE := 0.011                # ropa y zapatillas
 const OUTLINE_SKIN := 0.0045          # piel: fino (con más se cuela por nariz y labios)
 const TOON_SKIN := Color(0.86, 0.62, 0.48)   # mismo tono que la cara pintada (tools/hero/face_tex.py)

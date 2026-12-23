@@ -678,7 +678,7 @@ func c_espalda() -> void:
 			Settings.flip_anim_style = est
 			if solo_giro != "" and solo_giro != "%d%s" % [est, c[0]]:
 				continue
-			var m := {"prep": 0.0, "vuelo": 0.0, "cae": 0.0, "v": false, "t": "", "x": INF, "tiron": 0.0, "sk": null, "pies": 0.0, "n": 0, "arco": 0.0, "punta": 0.0, "tijera": 0.0, "rod": 180.0, "tumba": 0.0, "flex": 0.0}
+			var m := {"prep": 0.0, "vuelo": 0.0, "cae": 0.0, "v": false, "t": "", "x": INF, "tiron": 0.0, "sk": null, "pies": 0.0, "n": 0, "arco": 0.0, "punta": 0.0, "tijera": 0.0, "rod": 180.0, "tumba": 0.0, "flex": 0.0, "vert": 99.0}
 			var mira := func() -> void:
 				var x := curva_espalda()
 				var aire: bool = player.state == PlayerController.State.AIR and player.tricks.active
@@ -703,7 +703,11 @@ func c_espalda() -> void:
 						m.tumba = maxf(m.tumba, rad_to_deg(atan2(-tro.dot(fre), tro.y)))
 					if atras > 85.0:
 						m.rod = minf(m.rod, rad_to_deg(-maxf(float(rig.pose.knee_l.x), float(rig.pose.knee_r.x))))
-				if aire and player.velocity.y < 0.0 and atras > 10.0 and atras < 60.0 and x < m.arco:      # saliendo del mortal adelante
+				if aire and player.velocity.y < 0.0 and c[1] in ["front", "webster"] and m.arco < -20.0 and m.vert > 90.0:      # primer fotograma ya vertical
+					var tr2: Vector3 = rig.joints.neck.global_position - rig.joints.pelvis.global_position
+					if atan2(tr2.dot(player.global_basis.z), tr2.y) < 0.14:
+						m.vert = x
+				if aire and player.velocity.y < 0.0 and atras > 10.0 and atras < 80.0 and x < m.arco:      # saliendo del mortal adelante
 					m.arco = x
 					m.punta = rad_to_deg(-minf(rig.human._tob.get("l", 0.0), rig.human._tob.get("r", 0.0)))
 				if m.x < INF:
@@ -729,6 +733,7 @@ func c_espalda() -> void:
 			if c[1] in ["front", "webster"]:
 				check("espalda: %s, sale arqueado sacando pecho y con los pies en punta" % nom, m.arco < -28.0 and m.arco > -50.0 and m.punta > 25.0, "arco %.0f°, pies %.0f°" % [m.arco, m.punta])
 				check("espalda: %s, boca arriba sigue agrupado, sin tijera ni tabla" % nom, m.tijera < 30.0 and m.rod > 50.0, "piernas separadas %.0f°, rodillas a %.0f°" % [m.tijera, m.rod])
+				check("espalda: %s, al llegar a la vertical el arco ya ha terminado" % nom, m.vert > -14.0 and m.vert < 90.0, "%.0f°" % m.vert)
 				check("espalda: %s, se abre erguido, no tumbado" % nom, m.tumba > 5.0 and m.tumba < 48.0, "tronco a %.0f° de la vertical" % m.tumba)
 			check("espalda: %s, rodillas bien flexionadas al agruparse" % nom, m.flex > 110.0, "%.0f°" % m.flex)
 			check("espalda: %s, sin tirones" % nom, m.tiron < 12.0, "%.0f° en un fotograma" % m.tiron)
