@@ -97,7 +97,7 @@ func salto(p: Vector3, antes := 5, tiene := 10, r := 0.95) -> bool:
 	salta = true
 	mantiene = tiene
 	await frames(6)
-	for i in 150:
+	for i in 130:
 		var d := p - player.global_position
 		if Vector2(d.x, d.z).length() < 0.3 and player.state != PlayerController.State.AIR:
 			meta = Vector3.INF
@@ -296,8 +296,43 @@ func _remonta(que: String) -> void:
 	await _sube(Vector3(20, 0, 0), -0.2)
 	ok(player.global_position.y > -0.3 and player.global_position.x > 0.0, "vuelve a subir y acaba en el Foro (%s, de %s a %s)" % [que, ini.snapped(Vector3.ONE * 0.1), player.global_position.snapped(Vector3.ONE * 0.1)])
 
+## Empujar de cerca: las palmas están en la piedra, los brazos hacen fuerza y la espalda va recta.
+func _empuje_cerca(m) -> void:
+	for caso in [["estatua", Vector3(32.6, 0.1, -7.5), Vector3(-1, 0, 0), 302], ["sillar", Vector3(26.8, 0.1, -12.6), Vector3(-1, 0, 0), 303]]:
+		await pon(caso[1], caso[2])
+		meta = player.global_position + (caso[2] as Vector3) * 12.0
+		var sk: Skeleton3D = game.rig.human.skeleton
+		var hueco := 0.0
+		var codo := 180.0
+		var n := 0
+		for i in 130:
+			await get_tree().physics_frame
+			if arg.has("out") and i % 4 == 0:
+				game.camera.set_process(false)
+				var ca := get_viewport().get_camera_3d()
+				ca.top_level = true
+				ca.look_at_from_position(player.global_position + Vector3(-0.3, 1.3, 2.7), player.global_position + Vector3(-0.3, 0.9, 0))
+				game.ui.visible = false
+				await foto("%s_%03d" % [caso[0], i])
+			if not player.manos_en.has("hl") or float(m.pz[caso[3]].v) < 0.5:
+				continue
+			n += 1
+			for l in ["l", "r"]:
+				var g := sk.global_transform
+				var h := (g * sk.get_bone_global_pose(sk.find_bone("hand_" + l))).origin
+				var c := (g * sk.get_bone_global_pose(sk.find_bone("lowerarm_" + l))).origin
+				var s := (g * sk.get_bone_global_pose(sk.find_bone("upperarm_" + l))).origin
+				if n > 6: hueco = maxf(hueco, absf((h - (player.manos_en["h" + l] as Vector3)).dot(player.manos_en.n)))
+				codo = minf(codo, rad_to_deg((s - c).angle_to(h - c)))
+		meta = Vector3.INF
+		ok(n > 40 and hueco < 0.08, "%s: las palmas empujan sobre la piedra (muñeca a %.1f cm, %d fotogramas)" % [caso[0], hueco * 100.0, n])
+		ok(codo > 90.0, "%s: brazos firmes, no encogidos (codo %.0f°)" % [caso[0], codo])
+
 func _peso() -> void:
 	var m := run.mec
+	if arg.has("cerca"):
+		await _empuje_cerca(m)
+		return
 	await pon(Vector3(25.5, 0.1, -5.0), Vector3(0, 0, -1))
 	ok(not m.abierta(300), "puerta del peso cerrada")
 	await ve(Vector3(25.5, 0, -7.5), 0.3)
@@ -325,7 +360,7 @@ func _peso() -> void:
 	ok(await ve(Vector3(20, 0, -12.1), 0.4), "entra en la cámara del peso")
 	await foto("g_camara")
 	agarra = true
-	await frames(30)
+	await _usa()
 	await foto("h_palanca")
 	ok(m.echada(304), "palanca del peso echada")
 	await frames(300)
@@ -377,7 +412,8 @@ func _reloj() -> void:
 	await ve(Vector3(32.2, 0, -0.9), 0.35)
 	await foto("j_camara_tiempo")
 	agarra = true
-	await frames(90)
+	await _usa()
+	await frames(75)
 	ok(m.echada(314) and m.abierta(312), "palanca del tiempo echada y salida al este abierta")
 	await frames(500)
 	ok(m.abierta(310), "la puerta del tiempo queda abierta para siempre")
@@ -424,9 +460,10 @@ func _orilla() -> void:
 	ok(await ve(Vector3(68.45, 0, 3.95), 0.3) and player.global_position.y > 3.3, "llega andando a la rueda %s" % player.global_position.snapped(Vector3.ONE * 0.1))
 	await frames(20)
 	agarra = true
-	await frames(70)
+	await frames(150)
 	await foto("k_rueda")
-	await frames(330)
+	await _usa()
+	await frames(90)
 	ok(m.abierta(331) and m.abierta(332), "la compuerta y la reja se abren")
 	await foto("k_agua")
 	ok(m.echada(330), "la rueda del Castillo de Agua, girada")
@@ -499,3 +536,100 @@ func _lugares() -> void:
 	await pon(Vector3(15.0, 0.1, -3.0), Vector3(1, 0, 0.5))
 	await foto("q6_foro")
 	ok(run.agua._c.all(func(c): return c.on), "el agua corre por todos los cauces")
+
+## Espera a que termine de usar el mecanismo que acaba de agarrar.
+func _usa() -> void:
+	await frames(10)
+	for i in 500:
+		if run.mec._accion.is_empty():
+			return
+		await get_tree().physics_frame
+
+## Palanca, cadena y rueda de cerca, desde varios lados: las manos van en la pieza y los pies no resbalan.
+func _manos() -> void:
+	var m := run.mec
+	var cam: Camera3D = null
+	if arg.has("out"):
+		cam = Camera3D.new()
+		cam.fov = 38.0
+		add_child(cam)
+		for c in get_tree().root.find_children("*", "CanvasLayer", true, false):
+			c.visible = false
+	for q in [[304, 0.0], [304, PI], [304, PI * 0.5], [314, 0.0], [314, PI * 0.35], [330, 0.0]]:
+		var e: Dictionary = m.pz[q[0]]
+		if arg.has("solo") and int(arg.solo) != int(q[0]):
+			continue
+		var es: String = e.get("estilo", "palanca")
+		e.on = false
+		e.k = 0.0
+		var d: Vector3 = e.dir
+		var suelo := (e.p as Vector3).y - (1.15 if es == "rueda" else 0.5)
+		var ini := (e.p as Vector3) - d.rotated(Vector3.UP, q[1]) * 1.4
+		ini.y = suelo + 0.1
+		await pon(m.plaza.to_global(ini), d.rotated(Vector3.UP, float(q[1]) + 0.4))
+		var de := player.global_position
+		agarra = true
+		var peor := 0.0
+		var medidas := 0
+		var pies := {}
+		var resb := 0.0
+		var codo := 0.0
+		var n := 0
+		var sk: Skeleton3D = game.rig.human.skeleton
+		for i in 420:
+			await get_tree().physics_frame
+			await get_tree().process_frame
+			var a: Dictionary = m._accion
+			if cam and not a.is_empty():
+				var c := player.global_position + (a.mira as Vector3) * 0.3 + Vector3.UP * 0.95
+				var l := (a.mira as Vector3).cross(Vector3.UP)
+				cam.look_at_from_position(c + (l * 0.95 - (a.mira as Vector3) * 1.5 + Vector3.UP * 0.55 if q[0] == 314 else l * 2.9 + (a.mira as Vector3) * 0.4 + Vector3.UP * 0.35), c)
+				cam.fov = 58.0 if q[0] == 314 else 38.0
+				cam.current = true
+				if i % 5 == 0:
+					await foto("%d_%d_%03d" % [q[0], roundi(rad_to_deg(q[1])), i])
+			if a.is_empty() and i > 5:
+				break
+			if a.is_empty() or a.va:
+				continue
+			n += 1
+			var g: Dictionary = player.manos_en.get("agarre", {})
+			for sd in g:
+				if float(g[sd].w) > 0.99 and n > 34 and not g[sd].get("libre", false):
+					var mano := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("hand_" + sd)).origin
+					var dd := mano.distance_to(g[sd].p)
+					medidas += 1
+					if dd > peor:
+						peor = dd
+						codo = AgarreMec.fuerza(es, a.t)
+			if n > 34 and AgarreMec.fuerza(es, a.t) < 1.0:
+				for f in ["ball_l", "ball_r"]:
+					var pf := sk.global_transform * sk.get_bone_global_pose(sk.find_bone(f)).origin
+					if pies.has(f):
+						resb = maxf(resb, (pf - (pies[f] as Vector3)).length())
+					else:
+						pies[f] = pf
+		ok(m.echada(q[0]), "%s %d: queda echada (sale de %s)" % [es, q[0], m.plaza.to_local(de).snapped(Vector3.ONE * 0.1)])
+		ok(medidas > 20 and peor < 0.13, "%s %d: las manos agarran la pieza (muñeca a %.1f cm como mucho, en %.2f, %d medidas)" % [es, q[0], peor * 100, codo, medidas])
+		ok(not pies.is_empty() and resb < 0.03, "%s %d: los pies no resbalan (%.1f cm)" % [es, q[0], resb * 100])
+	if cam:
+		cam.queue_free()
+	# la repetición enseña lo mismo que se vio: cada mano, en el mismo sitio, y la pieza moviéndose con ella
+	var rp: Replay = game.replay
+	var fr: Dictionary = {}
+	for f: Dictionary in rp.frames:
+		if float(f.g) > 0.8:
+			fr = f
+	ok(not fr.is_empty() and rp.start(), "se puede ver la repetición")
+	if fr.is_empty():
+		return
+	rp.paused = true
+	rp.play_t = fr.t
+	await frames(3)
+	await get_tree().process_frame
+	var s2: Skeleton3D = game.rig.human.skeleton
+	var difer := 0.0
+	for i in fr.h.size():
+		difer = maxf(difer, s2.get_bone_pose(i).origin.distance_to(fr.h[i].origin) + s2.get_bone_pose(i).basis.get_rotation_quaternion().angle_to((fr.h[i] as Transform3D).basis.get_rotation_quaternion()))
+	ok(difer < 0.01, "la repetición coloca cada hueso como en el juego (difieren %.4f)" % difer)
+	rp.stop()

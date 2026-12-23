@@ -689,10 +689,13 @@ func c_manos() -> void:
 		var peor := {"brazo": [0.0], "antebrazo": [0.0], "mano": [0.0]}
 		var salto := {"v": 0.0, "l": Vector3.INF, "r": Vector3.INF}
 		var k := {"n": 0, "dentro": 0}
+		var suelta := []
 		var mira := func() -> void:
 			if player.state != PlayerController.State.AIR and player.state != PlayerController.State.SKILL:
 				return
 			k.n += 1
+			if rig.human.brazos.agarre > 0.97 and rig.human.brazos.peso > 0.97 and not rig.human.brazos.captura:
+				suelta.append(rig.human.brazos.hueco())
 			var m := malla.brazos_en_piernas()
 			for x in m:
 				if m[x][0] > peor[x][0]:
@@ -712,6 +715,9 @@ func c_manos() -> void:
 		for x in peor:
 			t += " · %s %.1f cm%s" % [x, peor[x][0] * 100.0, "" if peor[x].size() < 2 else " (%s en %s %.2f, f%d)" % [peor[x][1], peor[x][2], peor[x][3], peor[x][4]]]
 		print("MANOS %02d %-24s %d fotogramas, %d dentro%s · mano %.1f cm/f · %s" % [i, c[0], k.n, k.dentro, t, salto.v * 100.0, r.cae])
+		if suelta.size() > 6:
+			suelta.sort()
+			check("manos: %s, agarrado de verdad a las piernas" % c[0], suelta[suelta.size() * 9 / 10] < 0.03, "palma a %.1f cm, %d fotogramas" % [suelta[suelta.size() * 9 / 10] * 100.0, suelta.size()])
 		check("manos: %s, las manos no atraviesan las piernas" % c[0], k.n > 15 and maxf(maxf(peor.mano[0], peor.antebrazo[0]), peor.brazo[0]) <= MANOS_MAX)
 	Settings.flip_anim_style = 0
 	rig.fija_captura = -1

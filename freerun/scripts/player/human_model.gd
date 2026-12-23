@@ -660,6 +660,8 @@ func _hand_ik(sk_inv: Transform3D) -> void:
 						var q := (sk_inv.basis * (g[3] as Vector3)).normalized()
 						q = (q - want * q.dot(want)).normalized()
 						hb = Basis(want, pal.signed_angle_to(q, want)) * hb
+					if g.size() > 4 and float(g[4]) < 1.0:
+						hb = Basis(hp.basis.get_rotation_quaternion().slerp(hb.get_rotation_quaternion(), float(g[4]))).scaled(hp.basis.get_scale())
 					skeleton.set_bone_global_pose(hi, Transform3D(hb, hp.origin))
 
 

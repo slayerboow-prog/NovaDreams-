@@ -12,7 +12,7 @@ const R_CODO := 0.056
 const R_MUNECA := 0.040
 const VUELTAS := 9
 ## Puntos de la mano que se comprueban uno a uno, con el grosor del dedo
-const DEDOS := {"middle_01_": 0.022, "index_01_": 0.02, "pinky_01_": 0.02, "thumb_02_": 0.017, "thumb_03_": 0.022, "index_02_": 0.016, "index_03_": 0.02,
+const DEDOS := {"thumb_01_": 0.032, "hand_": 0.035, "ring_01_": 0.021, "middle_01_": 0.022, "index_01_": 0.026, "pinky_01_": 0.02, "thumb_02_": 0.017, "thumb_03_": 0.022, "index_02_": 0.016, "index_03_": 0.02,
 	"middle_02_": 0.016, "middle_03_": 0.022, "ring_02_": 0.016, "pinky_02_": 0.014, "pinky_03_": 0.018}
 const SUAVE := 26.0
 
@@ -34,7 +34,7 @@ func _init(sk: Skeleton3D) -> void:
 	for n in ["spine_03", "pelvis", "neck_01"]:
 		_b[n] = sk.find_bone(n)
 	for l in ["l", "r"]:
-		for n in ["thigh_", "calf_", "foot_", "upperarm_", "lowerarm_", "hand_", "middle_01_", "index_01_", "pinky_01_", "thumb_02_", "thumb_03_", "index_02_", "index_03_", "middle_02_", "middle_03_", "ring_02_", "pinky_02_", "pinky_03_"]:
+		for n in ["thigh_", "calf_", "foot_", "upperarm_", "lowerarm_", "hand_", "middle_01_", "index_01_", "pinky_01_", "thumb_01_", "thumb_02_", "thumb_03_", "index_02_", "index_03_", "middle_02_", "middle_03_", "ring_01_", "ring_02_", "ring_03_", "pinky_02_", "pinky_03_"]:
 			_b[n + l] = sk.find_bone(n + l)
 
 func _capsulas() -> Array:
@@ -61,6 +61,7 @@ func aplica(dt: float) -> void:
 	var gi := pecho.basis.orthonormalized().inverse()
 	peso = 0.0
 	for l in ["l", "r"]:
+		_sk.set_bone_pose_rotation(_b["thumb_01_" + l], _sk.get_bone_rest(_b["thumb_01_" + l]).basis.get_rotation_quaternion())
 		var fuera := ancho * (1.0 if l == "l" else -1.0)
 		var up := _sk.get_bone_global_pose(_b["upperarm_" + l])
 		var s := up.origin
@@ -70,13 +71,13 @@ func aplica(dt: float) -> void:
 		var b := e0.distance_to(w0)
 		var e := e0
 		var w := w0
-		# Agarre: la muñeca al costado de la espinilla, los dedos la rodean por delante
+		# Agarre: la mano encima de la espinilla, justo bajo la rodilla, con los dedos cruzándola hacia dentro
 		var ca := _sk.get_bone_global_pose(_b["calf_" + l])
 		var pie := _sk.get_bone_global_pose(_b["foot_" + l]).origin
 		var baja := (pie - ca.origin).normalized()
 		var p_fuera := (ca.basis.x * (1.0 if l == "l" else -1.0)).normalized()
 		var p_frente := -ca.basis.z.normalized()
-		var asa := ca.origin + baja * 0.115 + p_fuera * 0.128 + p_frente * 0.012
+		var asa := ca.origin + baja * 0.13 + p_fuera * 0.112 + p_frente * 0.06
 		var quiere := agarre
 		if captura:
 			quiere = 1.0 - smoothstep(0.16, 0.34, w0.distance_to(asa))
@@ -92,7 +93,7 @@ func aplica(dt: float) -> void:
 			var r := _dobla(s, t, a, b, polo)
 			e = r[0]
 			w = r[1]
-		var hacia := (p_frente * 0.93 - p_fuera * 0.3 + baja * 0.22).normalized()
+		var hacia := (-p_fuera * 0.95 + p_frente * 0.05 + baja * 0.2).normalized()
 		# Sin tirones: el agarre y la corrección anterior entran y salen en unas centésimas...
 		var co: Array = _corr[l]
 		var m := 1.0 - exp(-SUAVE * dt)
@@ -107,20 +108,37 @@ func aplica(dt: float) -> void:
 		if e.distance_to(e0) > 0.0005 or w.distance_to(w0) > 0.0005 or q > 0.0:
 			_pon(l, s, e, w)
 			if q > 0.0:
-				_gira_mano(l, q, hacia, (-p_fuera * 0.93 - p_frente * 0.3).normalized())
+				_gira_mano(l, q, hacia, (-p_frente * 0.93 - p_fuera * 0.3).normalized())
+				if activo:
+					_amolda(caps, l, q)
 		if activo:
 			for k in 7:
-				var saca := _mano_dentro(caps, l, 0.018 * (1.0 - q), fuera.lerp(eje * 0.8 - frente * 0.6, cruzados).normalized(), (eje * 0.8 - frente * 0.6).normalized())
+				var saca := _mano_dentro(caps, l, q > 0.9, 0.018 * (1.0 - q), fuera.lerp(eje * 0.8 - frente * 0.6, cruzados).lerp(p_frente + p_fuera * 0.35, q).normalized(), (eje * 0.8 - frente * 0.6).lerp(p_frente + p_fuera, q).normalized())
 				if saca.length() < 0.001:
 					break
 				var mano := _sk.get_bone_global_pose(_b["hand_" + l]).basis
-				var r2 := _separa(caps, l, s, e, w + saca, a, b, fuera, fuera, fuera)
+				var r2 := _separa(caps, l, s, e, w + saca, a, b, fuera, fuera.lerp(p_frente + p_fuera * 0.35, q).normalized(), fuera)
 				e = r2[0]
 				w = r2[1]
 				_pon(l, s, e, w)
 				_sk.set_bone_global_pose(_b["hand_" + l], Transform3D(mano, _sk.get_bone_global_pose(_b["hand_" + l]).origin))
+			if q > 0.0:
+				_amolda(caps, l, q)
 		co[0] = gi * (e - e0)
 		co[1] = gi * (w - w0)
+
+## Hueco entre la palma y la pierna que agarra (la peor de las dos manos), para las pruebas.
+func hueco() -> float:
+	var caps := _capsulas()
+	var peor := 0.0
+	for l in ["l", "r"]:
+		var p := (_sk.get_bone_global_pose(_b["middle_01_" + l]).origin + _sk.get_bone_global_pose(_b["pinky_01_" + l]).origin) * 0.5
+		var d := INF
+		for i in caps.size():
+			if (i < 2) == (l == "l"):
+				d = minf(d, p.distance_to(Geometry3D.get_closest_point_to_segment(p, caps[i][0], caps[i][1])) - float(caps[i][2]) - 0.022)
+		peor = maxf(peor, d)
+	return peor
 
 ## Mueve codo y muñeca, con el hombro fijo y el largo del brazo intacto, hasta que ningún tramo toca las piernas.
 func _separa(caps: Array, l: String, s: Vector3, e: Vector3, w: Vector3, a: float, b: float, codo: Vector3, propia: Vector3, otra: Vector3) -> Array:
@@ -147,9 +165,11 @@ func _separa(caps: Array, l: String, s: Vector3, e: Vector3, w: Vector3, a: floa
 	return [e, w]
 
 ## Lo que hay que mover la mano entera para que ningún dedo quede dentro de una pierna.
-func _mano_dentro(caps: Array, l: String, aire: float, propia: Vector3, otra: Vector3) -> Vector3:
+func _mano_dentro(caps: Array, l: String, amoldada: bool, aire: float, propia: Vector3, otra: Vector3) -> Vector3:
 	var peor := Vector3.ZERO
 	for n in DEDOS:
+		if amoldada and not (n.contains("_01_") or n in ["hand_", "thumb_02_"]):      # los dedos ya se han abierto lo justo ellos solos
+			continue
 		var p := _sk.get_bone_global_pose(_b[n + l]).origin
 		if n.contains("_03_"):            # la yema, no la última articulación
 			p += (p - _sk.get_bone_global_pose(_b[n.replace("_03_", "_02_") + l]).origin) * 0.8
@@ -191,6 +211,28 @@ func _pon(l: String, s: Vector3, e: Vector3, w: Vector3) -> void:
 	var wr := _sk.get_bone_global_pose(_b["hand_" + l]).origin
 	_sk.set_bone_global_pose(_b["lowerarm_" + l], Transform3D(Basis(Quaternion((wr - lo.origin).normalized(), (w - lo.origin).normalized())) * lo.basis, lo.origin))
 
+## Cada dedo se abre o se cierra por su nudillo hasta que la yema descansa en la pierna, sin mover la mano.
+func _amolda(caps: Array, l: String, q: float) -> void:
+	for n in ["index", "middle", "ring", "pinky", "thumb"]:
+		for vez in 2:
+			var b1 := _sk.get_bone_global_pose(_b[n + "_01_" + l])
+			var b2 := _sk.get_bone_global_pose(_b[n + "_02_" + l]).origin
+			var b3 := _sk.get_bone_global_pose(_b[n + "_03_" + l]).origin
+			var menos := INF
+			var gira := Quaternion.IDENTITY
+			for p: Vector3 in [b2, b3, b3 + (b3 - b2) * 0.8]:
+				for i in caps.size():
+					var c: Array = caps[i]
+					var v := p - Geometry3D.get_closest_point_to_segment(p, c[0], c[1])
+					var h := v.length() - float(c[2]) - 0.017
+					if h < menos and (h < 0.0 or (i < 2) == (l == "l")):
+						menos = h
+						var d := p - b1.origin
+						var eje := d.cross(v)
+						if eje.length() > 0.00001:
+							gira = Quaternion(eje.normalized(), clampf(-h / d.length(), -0.35, 0.8) * q)
+			_sk.set_bone_global_pose(_b[n + "_01_" + l], Transform3D(Basis(gira) * b1.basis, b1.origin))
+
 ## La mano rodea la espinilla: dedos por delante y palma contra ella.
 func _gira_mano(l: String, q: float, hacia: Vector3, palma: Vector3) -> void:
 	var h := _sk.get_bone_global_pose(_b["hand_" + l])
@@ -205,3 +247,8 @@ func _gira_mano(l: String, q: float, hacia: Vector3, palma: Vector3) -> void:
 	var a := Basis(hacia, p2, hacia.cross(p2))
 	var giro := Quaternion.IDENTITY.slerp((a * de.inverse()).get_rotation_quaternion(), q)
 	_sk.set_bone_global_pose(_b["hand_" + l], Transform3D(Basis(giro) * h.basis, h.origin))
+	# El pulgar se tumba junto a los demás dedos: apuntando a la palma separaba toda la mano de la pierna
+	var t1 := _sk.get_bone_global_pose(_b["thumb_01_" + l])
+	var d := _sk.get_bone_global_pose(_b["thumb_03_" + l]).origin - t1.origin
+	var plano := d - p2 * d.dot(p2)
+	_sk.set_bone_global_pose(_b["thumb_01_" + l], Transform3D(Basis(Quaternion.IDENTITY.slerp(Quaternion(d.normalized(), plano.normalized()), q)) * t1.basis, t1.origin))

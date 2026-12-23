@@ -54,7 +54,7 @@ static func vuelo(p: Dictionary, a: float) -> float:
 
 ## Tobillo en el aire: estirado al empujar y al buscar el apoyo (cae sobre la punta de los pies), suelto con las rodillas arriba.
 static func tobillo(a: float) -> float:
-	return -_k([[0, 0.8], [0.25, 0.7], [0.5, 0.45], [0.8, 1.05], [1, 1.0]], a)
+	return -_k([[0, 0.75], [0.25, 0.6], [0.5, 0.4], [0.8, 0.68], [1, 0.65]], a)
 
 ## Recepción: `t` segundos desde que toca, `f` 0..1 fuerza de la caída, `w` cuánto manda sobre la pose que toque.
 static func recepcion(p: Dictionary, t: float, f: float, w: float) -> float:

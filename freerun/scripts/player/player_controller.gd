@@ -351,9 +351,13 @@ var pierna_apoyo := Callable()              # la pone el cuerpo: qué pie está 
 ## Manos apoyadas en algo del escenario (empujar una piedra, tirar de una palanca): lo rellena cada fotograma quien lo mueve.
 ## {"hl", "hr": punto del mundo, "w": peso 0..1, "inclina": tronco hacia delante, "n": normal de la cara}
 var manos_en := {}
+## Alguien lo lleva a un sitio (colocarse ante una palanca): manda sobre el joystick. INF = nadie.
+var guia := Vector3.INF
 
 ## Dirección deseada en el mundo (relativa a la cámara) con magnitud 0..1.
 func wish_dir() -> Vector3:
+	if guia != Vector3.INF:
+		return guia
 	var m := intent.move
 	if m.length() < 0.08:
 		return Vector3.ZERO

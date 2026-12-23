@@ -163,6 +163,7 @@ func _salida() -> Array:
 
 func _teardown() -> void:
 	player.manos_en = {}
+	player.guia = Vector3.INF
 	if is_instance_valid(root):
 		root.get_parent().remove_child(root)
 		root.free()
