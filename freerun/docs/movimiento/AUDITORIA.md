@@ -386,6 +386,7 @@ cadera, talones al glúteo, espalda larga y cabeza en línea. El resto de mortal
 - La mano se orienta según dónde queda la muñeca (`AtletaBrazos._abraza`): nudillos por delante y palma contra la pierna.
 - Las yemas se calculan con la última falange de verdad (`_yema`); antes se suponían rectas y podían entrar unos 2 cm en el pantalón.
 - El corrector sigue activo mientras la mano se suelta, y el tipo de agarre no cambia con las manos puestas.
+- Los dedos se cierran hacia la palma, falange a falange, hasta tocar (`_envuelve`), con el pulgar pegado a los demás.
 - El mortal de pared mantiene el agarre anterior: solo toca las piernas dos fotogramas.
 - Camiseta: muy agrupado se abomba en la cintura (`HONDO`, `CINTURA`, `agrupa`) para que el pantalón no asome por delante.
 - Caso `manos`: 58 de 58 en los 38 mortales y enlaces. Pendiente: la espalda se curva de más al preparar y al recibir.
