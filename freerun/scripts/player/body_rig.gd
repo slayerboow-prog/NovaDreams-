@@ -2393,10 +2393,11 @@ func _curva_dive(p: Dictionary, a: float, imp: float) -> void:
 	var K := func(v: Array) -> float: return Unilateral._k(v, a)
 	_apply(p, {"spine": Vector3(K.call([[0, 0.1], [0.3, 0.32], [0.55, -0.15], [0.8, -0.7], [1, -0.95]]), 0, 0),
 		"neck": Vector3(K.call([[0, 0.2], [0.35, 0.5], [0.65, 0.2], [1, -0.7]]), 0, 0),
-		"hip_l": Vector3(K.call([[0, -0.1], [0.3, -0.32], [0.5, 0.2], [0.75, 0.85], [1, 1.7]]), 0, -0.1),
-		"hip_r": Vector3(K.call([[0, -0.2], [0.3, -0.12], [0.5, 0.45], [0.75, 1.15], [1, 1.95]]), 0, 0.08),
-		"knee_l": Vector3(K.call([[0, -0.3], [0.3, -0.75], [0.5, -0.8], [0.75, -1.05], [1, -1.75]]), 0, 0),
-		"knee_r": Vector3(K.call([[0, -0.2], [0.3, -0.45], [0.5, -0.85], [0.75, -1.35], [1, -2.1]]), 0, 0),
+		# piernas largas y juntas durante todo el vuelo, con la cadera algo abierta; sólo se recogen al llegar las manos
+		"hip_l": Vector3(K.call([[0, -0.1], [0.25, -0.28], [0.55, -0.16], [0.8, 0.12], [1, 0.75]]), 0, -0.05),
+		"hip_r": Vector3(K.call([[0, -0.2], [0.25, -0.2], [0.55, -0.06], [0.8, 0.22], [1, 0.9]]), 0, 0.04),
+		"knee_l": Vector3(K.call([[0, -0.25], [0.18, -0.03], [0.8, -0.03], [0.9, -0.2], [1, -0.7]]), 0, 0),
+		"knee_r": Vector3(K.call([[0, -0.2], [0.18, -0.02], [0.8, -0.05], [0.9, -0.28], [1, -0.85]]), 0, 0),
 		"shoulder_l": Vector3(K.call([[0, 2.0], [0.35, 2.75], [0.7, 2.45], [1, 2.2]]), 0, -0.3),
 		"shoulder_r": Vector3(K.call([[0, 2.0], [0.35, 2.6], [0.7, 2.35], [1, 2.1]]), 0, 0.3),
 		"elbow_l": Vector3(K.call([[0, 0.5], [0.35, 0.25], [0.8, 0.4], [1, 0.75]]), 0, 0),
@@ -3451,8 +3452,9 @@ func _naturalize(p: Dictionary, st: int) -> void:
 	var t := _nat_t
 	var k_l: Vector3 = p.knee_l
 	var k_r: Vector3 = p.knee_r
-	p.knee_l = Vector3(minf(k_l.x, NAT_KNEE[0]), k_l.y, k_l.z)
-	p.knee_r = Vector3(minf(k_r.x, NAT_KNEE[1]), k_r.y, k_r.z)
+	var kn := 0.25 if player.state == PlayerController.State.AIR and player.air_kind == "dive" else 1.0      # en la plancha las piernas van estiradas
+	p.knee_l = Vector3(minf(k_l.x, NAT_KNEE[0] * kn), k_l.y, k_l.z)
+	p.knee_r = Vector3(minf(k_r.x, NAT_KNEE[1] * kn), k_r.y, k_r.z)
 	var e_l: Vector3 = p.elbow_l
 	var e_r: Vector3 = p.elbow_r
 	p.elbow_l = Vector3(maxf(e_l.x, NAT_ELBOW[0]), e_l.y, e_l.z)

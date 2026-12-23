@@ -428,3 +428,8 @@ todas las posturas son propias (no se extrae ninguna animación de otro juego).
 - La prueba del mortal «brazos y piernas siguen a la animación» falló con el nuevo agarre del backflip: ahora mide aparte los momentos en
   que la mano coge la rodilla (ahí manda la rodilla).
 - Sin probar en iPhone.
+
+### Dive roll: piernas estiradas en el vuelo
+
+Las piernas van largas y juntas desde el impulso hasta que las manos buscan el suelo, y se recogen al rodar. La regla que impide bloquear
+la rodilla en el aire (17–26°) se relaja sólo en la plancha: ahora 10° como mucho. Se mide en `circuito --solo=rodadas`.

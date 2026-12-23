@@ -937,6 +937,12 @@ func c_rodadas() -> void:
 					e.pide = true; e.y0 = player.global_position.y
 				if player.state == PlayerController.State.AIR and player.air_kind == "dive":
 					e.sube = maxf(e.sube, player.global_position.y - e.y0)
+					# desde que deja atrás el impulso hasta que las manos buscan el suelo, las piernas van estiradas
+					if player.tricks.air_time > 0.22 and player.time_to_ground() > 0.2:
+						var hs: Skeleton3D = rig.human.skeleton
+						for l in ["l", "r"]:
+							var q := func(b: String) -> Vector3: return (hs.global_transform * hs.get_bone_global_pose(hs.find_bone(b + l))).origin
+							e["rod"] = maxf(float(e.get("rod", 0.0)), rad_to_deg((q.call("calf_") - q.call("thigh_")).angle_to(q.call("foot_") - q.call("calf_"))))
 					if player.velocity.y > 0.0: e.t_sube += 1
 					else: e.baja += 1
 				if player.state == PlayerController.State.VAULT:
@@ -954,6 +960,7 @@ func c_rodadas() -> void:
 		if c[3] == "Dive Kong":
 			check("rodadas: %s, la cadera pasa sin tirones" % c[0], float(e.get("tiron", 1.0)) < 0.085, "%.3f m en un fotograma" % float(e.get("tiron", 1.0)))
 		if c[3] == "Dive Roll":
+			check("rodadas: %s, piernas estiradas en el vuelo" % c[0], float(e.get("rod", 180.0)) < 15.0, "rodilla doblada %.0f° como mucho" % float(e.get("rod", 180.0)))
 			check("rodadas: %s, entra con las manos y la espalda" % c[0], e.cabeza > 1.2 and (c[1].x < 1.0 or e.z < 19.4), "%.0f°, z %.1f" % [rad_to_deg(e.cabeza), e.z])
 
 func c_dive_auto() -> void:
