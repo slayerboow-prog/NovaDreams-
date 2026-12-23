@@ -823,7 +823,8 @@ func _process(dt: float) -> void:
 				human.limit_t = 0.3
 			_lim_state = st
 		var hang_grip := 1.0 if st == PlayerController.State.HANG else 0.0
-		human.sync(maxf(grab_w, hang_grip))      # colgado: puños cerrados alrededor de la barra/borde
+		var apoyo := Vector2(contact_w.hl, contact_w.hr) if hang_grip == 0.0 else Vector2.ZERO      # palma abierta al apoyar
+		human.sync(maxf(grab_w, hang_grip), apoyo)      # colgado: puños cerrados alrededor de la barra/borde
 
 ## ANTI-ATRAVESAMIENTO: tras colocar la pose, ninguna parte del cuerpo puede quedar dentro de un
 ## obstáculo, una pared o el suelo (rodillas, espinillas, pies con el grosor de la pierna, cadera,
