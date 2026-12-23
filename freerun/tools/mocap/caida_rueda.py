@@ -143,13 +143,47 @@ def de_pie(c, F):
     n = len(c["pel"]); P = donde(c, 'foot_r'); k = np.arange(n); k0 = F(42.5); d = (P[F(45)] - P[n - 1]) * [.7, 0, .7]; c["pel"] += d * s5((k - F(46)) / (F(61) - F(46)))[:, None]
     print("pie delantero plantado desde", round(k0 / FPS, 2), "avanza", d.round(2)); return k0, n - 1
 
+def torsion(c, lim=42.):
+    """Ninguna pierna gira sobre sí misma más de lo que da una cadera: gira entera alrededor de la línea cadera-tobillo, sin mover el pie de sitio."""
+    from articulaciones import partes, anat
+    for s in "lr":
+        for _ in range(3):
+            M = np.einsum('kji,kjl->kil', anat(c["rot"], "pelvis"), anat(c["rot"], "thigh_" + s)); t = partes(M)[2]; e = gaussian_filter1d(t - np.clip(t, -lim, lim), 2.5)
+            u = nrm(donde(c, "thigh_" + s) - donde(c, "foot_" + s)); G = R.from_rotvec(-u * np.radians(e)[:, None])
+            for h in ("thigh_", "calf_", "foot_", "ball_"): c["rot"][h + s] = G * c["rot"][h + s]
+        print("torsión de la cadera", s, "queda en", np.abs(t).max().round())
+
+def recoge_atras(c, F, kL):
+    """En la toma, la rodilla izquierda sale despedida hacia atrás y hacia fuera al incorporarse y el pie patina. Aquí el pie queda clavado de puntera,
+    la rodilla sube siempre por delante de la cadera, mirando casi adonde mira la pelvis, y el pie da un único paso hasta donde pisa (kL)."""
+    import articulaciones as an
+    n = len(c["pel"]); k = np.arange(n); kr = F(42.5); kp = kL - int(V("PASO", 20)); cad = donde(c, 'thigh_l'); T0 = donde(c, 'foot_l'); viejo = {h: c["rot"][h] for h in ('thigh_l', 'calf_l', 'foot_l', 'ball_l')}
+    L1 = np.linalg.norm(donde(c, 'calf_l')[0] - cad[0]); L2 = np.linalg.norm(T0[0] - donde(c, 'calf_l')[0]); Y = gaussian_filter1d(np.unwrap([ce.rumbo(c, i) for i in range(n)]), 3.)
+    fuera = np.radians(np.interp(k, [kr - 12, kr + 6, kp, kL], [30, V("FUE", 20), 14, 8])); Yr = Y + fuera; g = np.c_[np.sin(Yr), 0 * k, np.cos(Yr)]
+    w = s5((k - (kr - V("ENT", 16))) / V("ENT", 16)) * (1 - s5((k - kL + 2) / 8.)); a = s5((k - kp) / (kL - kp)); m = slice(kr, kr + 8)
+    P0 = np.mean((cad - g * V("DET", .10))[m], axis=0); T = P0 + (T0[min(kL + 3, n - 1)] - P0) * a[:, None]; cab = np.interp(k, [kr - 10, kr, kp, kL], [45, V('CA', 64), V('CB', 62), 0]); suelo = .0 * k
+    Bt, Bc = an.base("thigh", "l"), an.base("calf", "l"); r0 = AT.r0; yp = Y[min(kr + 4, n - 1)] + fuera[kr] ; yp = yp + (Yr[min(kL + 3, n - 1)] - yp) * a; T[:, 1] = .16
+    for vuelta in range(3):
+        nuevo = {h: [] for h in viejo}
+        for i in range(n):
+            v = T[i] - cad[i]; D = np.clip(np.linalg.norm(v), .27, (L1 + L2) * .985); v = nrm(v); h = (L1 * L1 - L2 * L2 + D * D) / (2 * D); o = np.sqrt(max(L1 * L1 - h * h, 0)); p = g[i] + [0, V("SUB", .15), 0]; p = nrm(p - v * (p @ v))
+            K = cad[i] + v * h + p * o; A = cad[i] + v * D
+            for hu, B, d in (('thigh_l', Bt, K - cad[i]), ('calf_l', Bc, A - K)):
+                d = nrm(d); x = nrm(np.cross(p, v)); y = -d; nuevo[hu].append(np.column_stack([x, y, np.cross(x, y)]) @ B.T @ r0[hu])
+            q = R.from_euler('y', yp[i]) ; nuevo['foot_l'].append((q * R.from_euler('x', cab[i], degrees=True)).as_matrix() @ r0['foot_l']); nuevo['ball_l'].append((q * R.from_euler('x', cab[i] * .15, degrees=True)).as_matrix() @ r0['ball_l'])
+        for h in viejo:
+            N = R.from_matrix(np.array(nuevo[h])); c["rot"][h] = R.from_rotvec((N * viejo[h].inv()).as_rotvec() * w[:, None]) * viejo[h]
+        if vuelta < 2: T[:, 1] -= minimos(c)['pie_l'] - .05 * np.sin(np.pi * a)      # la puntera en el suelo; en el paso, 5 cm por encima
+    print("pierna de atrás: clavada", round(kr / FPS, 2), "paso", round(kp / FPS, 2), "a", round(kL / FPS, 2), "m", np.linalg.norm((T[-1] - P0)[[0, 2]]).round(2)); return kp
+
 if __name__ == "__main__":
     D, *sal = sys.argv[1:]; base = sal[0] == 'normal'; sal = sal[-2:]; c = monta_normal(D) if base else monta(D); m = c["marcas"]; n = len(c["pel"]); F = lambda f: int(m["C"] + np.searchsorted(c['x'], f)); lib = m["golpe"] - 2 if base else m["C"] + 3
     if not base: inclina(c, m["A"] / FPS + .02, [(0, 0), (.12, 9), (.28, 6), (m["A"] / FPS, V("LAD", 36))])
     asienta(c, m["A"] - 14); ev = apoyos(c, lib, F(40))
     ev['r'] = [e for e in ev['r'] if e[0] < lib] + [de_pie(c, F)]
     if base: ev['l'] = [e for e in ev['l'] if e[1] < 12 or e[0] > lib] + [(m['A'] - 8, m['golpe'] - 2)]; ev['l'].sort()      # el pie de fuera aguanta mientras se sienta
-    pies(c, ev); tobillos(c); kk = np.arange(n); lat = R.from_euler('y', ce.rumbo(c, n - 1)).apply([1., 0, 0]); pies(c, ev, {'l': lat * (.10 * s5((kk - F(51)) / 12.))[:, None], 'r': np.zeros((n, 3))}); asienta(c, 8); pies(c, ev)
+    pies(c, ev); torsion(c); tobillos(c); kk = np.arange(n)      # en la fuerte, el pie que se junta al dar los pasos de lado no llega a cruzarse con el otro
+    lat = R.from_euler('y', ce.rumbo(c, n - 1)).apply([1., 0, 0]); pies(c, ev, {'l': lat * (.10 * s5((kk - F(51)) / 12.))[:, None] + (0 if base else np.array([.21, 0, 0]) * (s5((kk - 14) / 6.) * (1 - s5((kk - 32) / 10.)))[:, None]), 'r': np.zeros((n, 3))}); kL = ev['l'][-1][0]; kp = recoge_atras(c, F, kL); ev['l'] = [e for e in ev['l'] if e[1] < F(38) or e[0] >= kL] + [(F(42.5), kp)]; ev['l'].sort(); asienta(c, 8); pies(c, ev)
     T = np.min(list(minimos(c).values()), axis=0); c["pel"][:, 1] += cubre(np.maximum(-T, 0), 3, 2.)
     escapula(c); separa(c)
     if base: esquiva(c, .19)      # las manos rodean los muslos
