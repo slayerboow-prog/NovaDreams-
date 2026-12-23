@@ -35,7 +35,7 @@ unit = lambda v: v / (np.linalg.norm(v) + 1e-9)
 mid = None
 def arboles(TREE, ratio=.09, cerca=lambda x, y: abs(x) < 16 and y < 6):
     global mid
-    model('island_tree_01', '', ratio, TREE, 'm_trunk', cut=(0,))
+    model('island_tree_01', '', ratio, [(x, y, z - .16 * s, s, a) for x, y, z, s, a in TREE], 'm_trunk', cut=(0,))
     # centros de copa del árbol real
     bpy.ops.import_scene.gltf(filepath=f'{MOD}/island_tree_01/island_tree_01.gltf'); o = next(o for o in bpy.data.objects if o.type == 'MESH' and 'island' in o.name); mi = np.empty(len(o.data.polygons), 'i'); o.data.polygons.foreach_get('material_index', mi); ce = np.empty(len(mi) * 3, 'f'); o.data.polygons.foreach_get('center', ce); ce = ce.reshape(-1, 3)[mi == 1]; ce = ce[np.random.default_rng(3).choice(len(ce), 9000, False)]; bpy.data.objects.remove(o)
     cen = [ce[0]]; dd = np.linalg.norm(ce - ce[0], axis=1)

@@ -3,10 +3,10 @@ Origen: borde oeste de la isla del Foro, a la altura del tablero. x este, y nort
 import sys, os, math, random, time, numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mathutils import noise, Vector
-import geo as G, comun as K, bpy, mecanismos as Q
+import geo as G, comun as K, bpy, mecanismos as Q, exteriores as E
 from geo import R, block, wall, house, course, slabs, steps, beam, hexa, solid, grid, tiles, add
 from comun import anillo, model, arboles, planta, mata, hiedra, inside, VEG
-A = sys.argv[sys.argv.index('--') + 1:]; MOD, SKY, OUT = A[:3]; LEN = float(A[3]); SMP = int(A[4]); K.MOD = MOD; EST = A[5] if len(A) > 5 else OUT + '/../estatua.npz'
+A = sys.argv[sys.argv.index('--') + 1:]; MOD, SKY, OUT = A[:3]; LEN = float(A[3]); SMP = int(A[4]); K.MOD = MOD; EST = A[5] if len(A) > 5 else OUT + '/../estatua.npz'; CLS = A[6] if len(A) > 6 else OUT + '/../coloso.npz'
 bpy.ops.wm.read_factory_settings(use_empty=True)
 CX, RI, BED = 20., 20., -6.
 pol = lambda r, a: (CX + r * math.cos(a), r * math.sin(a))
@@ -26,7 +26,7 @@ def polar(mat, f0, f1, z, kf, dr, da, amp=.04, a0=0, a1=math.tau, zf=None):
 gk = lambda p, *_: (0, .5, .5, max(0, .42 + noise.noise(Vector((p[0] * .2, p[1] * .2, 9))) * .7))
 # ---------- foso seco, orillas y plaza del Foro
 polar('ground', lambda a: RI - .5, lambda a: ro(a) + .5, BED, lambda p, t: (0, .75, .5, max(0, .3 + noise.noise(Vector((p[0] * .15, p[1] * .15, 4))) * .8)), 1.0, math.radians(1.6), .16, zf=lambda x, y, t: .9 * (abs(2 * t - 1) ** 3) - .15)
-polar('ground', lambda a: ro(a) + .2, lambda a: 105, -.07, gk, 2.2, math.radians(2.4), .05, zf=lambda x, y, t: 0)
+polar('ground', lambda a: ro(a) + .2, lambda a: 128, -.07, gk, 2.2, math.radians(2.4), .05, zf=lambda x, y, t: 0)
 polar('ground', lambda a: .2, lambda a: RI - .2, -.1, gk, 1.6, math.radians(4), .02)
 def orilla(f, sent, n):
     for i in range(n):
@@ -46,12 +46,12 @@ G.COL.clear()
 # colisión: orilla oeste por franjas que siguen la curva, isla, fondo y orillas lejanas
 for i in range(-30, 30):
     y0, y1 = i * 2., i * 2. + 2; ym = (y0 + y1) / 2
-    xs = [pol(ro(a), a) for a in np.linspace(math.pi * .5, math.pi * 1.5, 241)]; xb = min((abs(p[1] - ym), p[0]) for p in xs)[1]; solid(-LEN - 62, y0, -7, xb, y1, 0)
+    xs = [pol(ro(a), a) for a in np.linspace(math.pi * .5, math.pi * 1.5, 241)]; xb = min((abs(p[1] - ym), p[0]) for p in xs)[1]; solid(-LEN - 90, y0, -7, xb, y1, 0)
     if abs(ym) < 20: h = math.sqrt(400 - ym * ym); solid(CX - h, y0, -7, CX + h, y1, 0)
 solid(-LEN - 20, -60, -7, 60, 60, BED + .1); solid(54, -60, -7, 90, 60, 0)
 for i in range(17):   # orillas norte y sur de la mitad este
     x0 = CX + i * 2.; h = math.sqrt(max(0, 34 ** 2 - (i * 2. + 1) ** 2)); solid(x0, h, -7, x0 + 2, 60, 0); solid(x0, -60, -7, x0 + 2, -h, 0)
-for x0, y0, x1, y1 in ((79, -60, 81, 60), (-LEN - 47, -60, -LEN - 45, 60), (-LEN - 47, 55, 81, 57), (-LEN - 47, -57, 81, -55)): solid(x0, y0, -8, x1, y1, 30)   # fin de la zona: el pie de los riscos
+for x0, y0, x1, y1 in ((79, -60, 81, 60), (-8, 55, 81, 57), (-LEN - 47, -57, 81, -55)): solid(x0, y0, -8, x1, y1, 30)   # fin de la zona: el pie de los riscos
 # ---------- el puente
 W = 4.4; NV = max(4, round(LEN / 3.7)); PS = LEN / NV; PW = 1.05; RAD = (PS - PW) / 2 + .02
 def giro_grupo(g, x, dz, ang, ax):
@@ -234,9 +234,16 @@ while zz < z + HO - .1:
             sm = (s0 + s1) / 2; f = sm / 2 + .02; [block(CX + u * f + (0 if u else d), v * f + (d if u else 0), zz + .14 + abs(d) * .5, .16, .09, hh * .55, 'trim', .015, an, (0, .75, .75, 0)) for d in (-.42, -.14, .14, .42)]
     zz += hh
 hexa([(CX + u * .95, v * .95, zz) for u, v in m] + [(CX + u * .95, v * .95, zz + .35) for u, v in m], .03, 'trim'); hexa([(CX + u * .72, v * .72, zz + .35) for u, v in m] + [(CX + u * .05, v * .05, zz + 2.2) for u, v in m], .02, 'trim', (0, .1, .9, 0)); solid(CX - 2, -2, 0, CX + 2, 2, 20)
-tumbada(6.5, 8.5, 0, .5, 4.2, .5); tumbada(11, -13, 0, 2.7, 3.2, .5); tumbada(-LEN - 9, 6.6, 0, .12, 4.8, .55); tumbada(-LEN * .55, 9, BED - .1, .7, 4, .5)
+tumbada(6.5, 8.5, 0, .5, 4.2, .5); tumbada(-LEN - 9, 6.6, 0, .12, 4.8, .55); tumbada(-LEN * .55, 9, BED - .1, .7, 4, .5)
 for x, y in ((-LEN - 7, -5.2), (-LEN - 13, -5.2), (-LEN - 19, -5.2), (-LEN - 13, 5.2), (-LEN - 19, 5.2), (-LEN - 25, 5.2)): columna(x, y, .32, R.choice((1.3, 4.6, 5.4, 2.4)), .55, False)
 for x, y, z, s in [(-LEN - 5, 7.8, 0, 1), (-LEN - 11, -7.5, 0, 1.1), (4.5, -9.5, 0, .9), (9.5, 11.5, 0, 1), (-LEN * .3, -4.2, BED, 1.2), (-LEN * .7, 5, BED, 1), (-LEN * .5, -6.5, BED, 1.3), (-3, 6, BED, 1)]: block(x, y, z - .05, 1.3 * s, .85 * s, .66 * s, 'trim', .05, R.random() * 3, (0, .5, None, .4), .05, col=True); block(x + 1.2, y + .5, z - .05, .7 * s, .55 * s, .42 * s, 'trim', .05, R.random() * 3, (0, .5, None, .4), .05)
+# los 16 obeliscos: camino de precisión en zigzag por el suroeste de la plaza
+OBE = []
+for i in range(16):
+    a = 3.34 + i * .0705; r = 14.7 if i % 2 else 12.3; x, y = CX + r * math.sin(a), r * math.cos(a); h = [1.0, 1.3, 1.7, 2.1, 2.5, 2.2, 1.8, 1.4, 1.7, 2.1, 2.5, 2.8, 2.4, 2.0, 1.6, 1.2][i]; an = -a
+    block(x, y, -.05, 1.12, 1.12, .3, 'trim', .035, an, (0, .5, None, .35)); z = .25
+    while z < h - .3: hh = h - .22 - z if h - .22 - z < .8 else .55; w = .92 - .16 * z / 2.6; block(x, y, z, w, w, hh - .01, 'trim', .03, an, (0, .3, None, .12), .008); z += hh
+    block(x, y, h - .22, .98, .98, .22, 'trim', .035, an, (0, .25, None if i % 5 else .95, .15)); G.COL.append((x, y, h / 2, .92, .92, h, an)); OBE.append([round(x, 2), round(y, 2), h])
 # ---------- mecanismos: el peso, el tiempo y la pasarela que emerge
 Q.camara(17, 9.4, 23, 15, 5.4, dict(S=[(3, 1.9, 2.9)])); Q.losa(300, 20, 9.65, 2.14, 2.95, 0); Q.placa(301, 25.5, 7.5, 1.9, 'placa')
 Q.estatua(302, 31.4, 7.5, EST); Q.sillar(303, 25.5, 12.6); Q.palanca(304, 20, 13.2, -math.pi / 2)
@@ -244,6 +251,7 @@ Q.camara(29.6, -2.9, 35.2, 2.9, 5.4, dict(W=[(2.9, 1.9, 2.9)], E=[(2.9, 1.9, 2.9
 Q.palanca(314, 32.6, 1.85, math.pi); Q.losa(312, 34.95, 0, 2.14, 2.95, math.pi / 2); Q.pasarela(320, 40.0, 54.0, 6, BED); Q.palanca(330, 62.5, .8, 0)
 for f, a in ((RI + 1.05, math.radians(212)), (RI + 1.05, math.radians(330)), (RI + 12.9, math.radians(60))): Q.escala(CX, 0, f, a, BED, 1)
 Q.escala(CX, 0, ro(math.radians(162)) - 1.05, math.radians(162), BED, 1)
+E.todo(columna, tumbada, CLS)
 # ---------- la ciudad al otro lado: cada casa, distinta
 house(58, -17, 66, -9.5, 0, [3.6, 3.1], 'hip', 1.7, (.35, 1.1), tono=.4, dent=True, W=[(1.6, 1.1, .9, 1.3, 'wa'), (3.8, .1, 1.35, 2.5, 'dba'), (6, 1.1, .9, 1.3, 'wa'), (1.6, 4.6, .85, 1.35, 'ws'), (3.8, 4.6, .85, 1.35, 'ws'), (6, 4.6, .85, 1.35, 'ws')], N=[(2, 4.6, .85, 1.35, 'ws'), (5.5, 4.6, .85, 1.35, 'ws')])
 house(59, 6, 67, 13, 0, [3.8, 3.2, 3.0], 'hip', 1.5, (-.1, .3, 1.1), tono=.6, dent=True, W=[(1.4, .1, 1.5, 2.8, 'aT'), (3.5, .1, 1.5, 2.8, 'aT'), (5.6, .1, 1.5, 2.8, 'aT'), (1.4, 4.9, .95, 1.6, 'wa'), (3.5, 4.9, .95, 1.6, 'wa'), (5.6, 4.9, .95, 1.6, 'wa'), (2, 8.1, .8, 1.3, 'ws'), (5, 8.1, .8, 1.3, 'ws')])
@@ -253,12 +261,13 @@ house(69, -27, 77, -19, 0, [3.5, 3.1], 'hip', 1.7, (.5, 1.1), tono=.4, W=[(2, 4.
 print('obra', round(time.time() - K.t0, 1), flush=True)
 cu, ang = [], 0
 EX = CX - (LEN + 24) / 2 + 6; AX, AY = 62 + (LEN + 24) / 2, 74
-while ang < math.tau - .1: x, y = EX + AX * math.cos(ang), AY * math.sin(ang); k = R.uniform(.9, 1.15); cu.append((x, y, R.uniform(-3, -1), (2.3 * k, 1.8, R.uniform(1.25, 2.1)), ang + math.pi / 2 + R.uniform(-.15, .15) + math.pi)); ang += 19.5 * k / math.hypot(AX * math.sin(ang), AY * math.cos(ang))
-model('mountainside', '', .03, cu, 'm_cliff')
+while ang < math.tau - .1: x, y = EX + AX * math.cos(ang), AY * math.sin(ang); k = R.uniform(.9, 1.15); (cu.append if x > 2 or (y < 0 and x > -34) else id)((x, y, R.uniform(-3, -1), (2.3 * k, 1.8, R.uniform(1.25, 2.1)), ang + math.pi / 2 + R.uniform(-.15, .15) + math.pi)); ang += 19.5 * k / math.hypot(AX * math.sin(ang), AY * math.cos(ang))
+E.riscos(cu); model('mountainside', '', .03, cu, 'm_cliff')
 fz = [(-LEN * .25, 3.9, BED, .8, 1), (-LEN * .62, -4.6, BED, .9, 2), (-LEN - 5.5, -8, -.1, .8, 1.5), (6, -16.5, -.1, .55, 3), (-LEN - 16, 9.5, -.1, 1.2, .4), (-2.5, -7, BED, .7, 2.6), (-LEN + 2, 8, BED, 1.0, .8)] + [(pol((RI + ro(a)) / 2 + R.uniform(-3, 3), a) + (BED, R.uniform(.5, 1.2), R.random() * 6)) for a in np.linspace(1.9, 4.4, 9)]
 model('namaqualand_boulder_03', '', .06, fz, 'm_boulder')
-TREE = [(-LEN - 7, 10.5, 0, 1.6, .4), (-LEN - 9, -11, 0, 1.7, 2.2), (-LEN - 21, -10, 0, 1.8, 1), (-LEN - 23, 11, 0, 1.7, 3.2), (-LEN - 4, 21, 0, 1.7, 5), (-LEN - 3, -22, 0, 1.6, .8), (7.5, 13.2, 0, 1.3, 4), (8.4, -11.4, 0, 1.2, 2), (56, 1.5, 0, 1.6, 1), (55.5, -19, 0, 1.5, .3), (54.5, 14.6, 0, 1.4, 2.6), (62, 34, 0, 1.8, 1.2), (60, -36, 0, 1.7, 3), (30, 46, 0, 1.8, 0), (2, 48, 0, 1.7, 2), (-30, 46 + LEN * .25, 0, 1.8, 4), (20, -48, 0, 1.7, 5), (-14, -50 - LEN * .1, 0, 1.7, 1), (44, 44, 0, 1.8, 3)]
-arboles(TREE, .07, lambda x, y: -LEN - 12 < x < 12 and abs(y) < 14)
+TREE = [(-LEN - 7, 10.5, 0, 1.6, .4), (-LEN - 9, -11, 0, 1.7, 2.2), (-LEN - 21, -10, 0, 1.8, 1), (-LEN - 23, 11, 0, 1.7, 3.2), (-LEN - 4, 21, 0, 1.7, 5), (-LEN - 3, -22, 0, 1.6, .8), (7.5, 13.2, 0, 1.3, 4), (8.4, -11.4, 0, 1.2, 2), (56, 1.5, 0, 1.6, 1), (55.5, -19, 0, 1.5, .3), (54.5, 14.6, 0, 1.4, 2.6), (62, 34, 0, 1.8, 1.2), (60, -36, 0, 1.7, 3), (30, 46, 0, 1.8, 0), (2, 48, 0, 1.7, 2), (20, -48, 0, 1.7, 5), (-14, -50 - LEN * .1, 0, 1.7, 1), (44, 44, 0, 1.8, 3)]
+TREE += [(x, y, E.Z0 if y > E.edge(x) else 0, s, a) for x, y, s, a in E.ARB]
+arboles(TREE, .07, lambda x, y: -LEN - 12 < x < 12 and abs(y) < 14 or E.via(x, y) < 14 and x > -140)
 for _ in range(150):
     a = R.random() * math.tau; r = R.uniform(RI + 1.5, ro(a) - 1.5); x, y = pol(r, a)
     if abs(y) > 3.4 and not inside(x, y): mata(x, y, BED + (.9 * abs(2 * (r - RI) / (ro(a) - RI) - 1) ** 3) - .1, R.uniform(.6, 1.5), n=3)
@@ -290,5 +299,6 @@ for i in range(0, 36):   # hiedra en las orillas
         p, q = pol(f(a), a), pol(f(b), b); p, q = (p, q) if s > 0 else (q, p); d = np.array(q) - p; L = np.linalg.norm(d); d /= L; hiedra((*p, BED), (*d, 0), (0, 0, 1), (d[1], -d[0], 0), [(R.uniform(.5, L), 5.2, R.uniform(.8, 1.4), 40)])
 for i in range(1, NV): 
     if i % 3 == 1: x = -LEN + i * PS; hiedra((x - PW / 2, -W / 2, BED), (1, 0, 0), (0, 0, 1), (0, -1, 0), [(PW / 2, 1.0, .5, 24)])
+E.verde()
 print('vegetación', K.vn // 2, 'hierba', cnt, round(time.time() - K.t0, 1), flush=True)
-K.hornear(SKY, OUT, SMP, TREE, -999, dict(mec=[dict(m, **{q: [round(float(m[q][0]), 3), round(float(m[q][2]), 3), round(-float(m[q][1]), 3)] for q in ('p', 'eje', 'dir') if q in m}) for m in Q.MEC], seco=1, rampas=[], largo=LEN, vanos=HU, columnas=COLS, trozos=[dict(t, s=int(t['s']), c=int(t['c']), p=[[round(float(a), 3), round(float(c), 3), round(-float(b), 3)] for a, b, c in t['p']]) for t in TR]))
+K.hornear(SKY, OUT, SMP, TREE, -999, dict(mec=[dict(m, **{q: [round(float(m[q][0]), 3), round(float(m[q][2]), 3), round(-float(m[q][1]), 3)] for q in ('p', 'eje', 'dir') if q in m}) for m in Q.MEC], seco=1, rampas=[[E.ESC, -2.9, -12.1, E.Z0, 6]], pilares=E.PIL, obeliscos=OBE, largo=LEN, vanos=HU, columnas=COLS, trozos=[dict(t, s=int(t['s']), c=int(t['c']), p=[[round(float(a), 3), round(float(c), 3), round(-float(b), 3)] for a, b, c in t['p']]) for t in TR]))

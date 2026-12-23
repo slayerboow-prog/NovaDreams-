@@ -1,6 +1,7 @@
 class_name RuinasRun
 extends OriginsRun
-## RUINAS OLVIDADAS · región del bloque 1: el puente que se hunde y el Foro con sus tres mecanismos.
+## RUINAS OLVIDADAS · región del bloque 1: las Ruinas Exteriores (RuinasExteriores), el puente que se hunde
+## y el Foro con sus tres mecanismos.
 ##   el peso (estatua sobre la losa) → palanca que saca la pasarela · el tiempo (interruptor y carrera) → la cámara del este
 ##   · la otra orilla. Con los tres, el Obelisco despierta.
 ## La obra viene cocida en assets/ruinas (en la web se descarga al entrar: RuinasPaquete).
@@ -15,6 +16,8 @@ const PX := 200
 
 var plaza: MuestraRuinas
 var mec: Mecanismos
+var ext: RuinasExteriores
+var _aparte := false                        # el cartel enseña un reto, no el objetivo
 var _guion := []
 var _viejo := {}                          # ambiente y sol de la ciudad, para devolverlos al salir
 var _puente_roto := false
@@ -68,7 +71,7 @@ static func entrar(g: Node) -> RuinasRun:
 	o.cp = o._salida()
 	o._go(o.cp)
 	o._objetivo()
-	o.hud.title_card("RUINAS OLVIDADAS", "El Foro dormido")
+	o.hud.title_card("RUINAS OLVIDADAS", "La Puerta del Origen")
 	g._prewarm_shaders.call_deferred()
 	return o
 
@@ -112,6 +115,19 @@ func _levanta() -> void:
 		if int(p) in PALANCAS:
 			mec.echar(int(p), true)
 	mec.palanca_echada.connect(_on_palanca)
+	ext = RuinasExteriores.new()
+	root.add_child(ext)
+	ext.montar(plaza.man, player, (hecho().get("ext", {}) as Dictionary).duplicate())
+	ext.nota.connect(func(t): hud.hint(t))
+	ext.charla.connect(func(l): hud.talk(l))
+	ext.sonido.connect(_on_sonido)
+	ext.logro.connect(_on_logro)
+	ext.marcador.connect(func(a, b):
+		_aparte = b != ""
+		if _aparte:
+			hud.objective(a, b)
+		else:
+			_objetivo())
 	for p in [[Vector3(20, 3.6, -12.2), 300], [Vector3(32.4, 3.6, 0), 310]]:   # la luz entra en las cámaras cuando se abren
 		var l := OmniLight3D.new()
 		l.position = p[0]
@@ -123,7 +139,7 @@ func _levanta() -> void:
 	_haz.visible = bool(hecho().get("done", false))
 
 func _salida() -> Array:
-	return [Vector3(-float(plaza.man.largo) - 11.0, 0.1, 0.3), Vector3.RIGHT]
+	return [RuinasExteriores.LLEGADA, Vector3.RIGHT]
 
 func _teardown() -> void:
 	player.manos_en = {}
@@ -143,8 +159,14 @@ func _echadas() -> Array:
 	return PALANCAS.filter(func(p): return mec.echada(p))
 
 func _objetivo() -> void:
-	if player.global_position.x < 0.0:
-		hud.objective("LA ENTRADA", "Cruza el puente… y no te pares")
+	if _aparte:
+		return
+	var p: Vector3 = player.global_position
+	if p.x < 0.0 and float(cp[0].x) < 0.0:
+		if p.y > 2.0:
+			hud.objective("LAS RUINAS EXTERIORES", "Explora, o baja por la escalinata hacia el Foro")
+		else:
+			hud.objective("LA ENTRADA", "Cruza el puente… y no te pares")
 	elif _echadas().size() < 3:
 		hud.objective("EL FORO DORMIDO", "Despierta los tres mecanismos  (%d/3)" % _echadas().size())
 	else:
@@ -153,10 +175,21 @@ func _objetivo() -> void:
 func _guarda() -> void:
 	var s := hecho().duplicate(true)
 	s.palancas = _echadas()
+	s.ext = ext.hechos.duplicate()
 	s.time = float(s.get("time", 0.0)) + run_t
 	run_t = 0.0
 	SaveData.records[CLAVE] = s
 	SaveData.save()
+
+func _on_logro(id: String, titulo: String, detalle: String, monedas: int, px: int) -> void:
+	_guarda()
+	if id == "":
+		return
+	SaveData.add_coins(monedas)
+	SaveData.add_xp(px)
+	SaveData.save()
+	_sfx("chime", 0.9, 1.0)
+	hud.title_card(titulo, "%s   +%d MONEDAS   +%d XP" % [detalle, monedas, px])
 
 func _on_palanca(p: int) -> void:
 	_guarda()
@@ -219,7 +252,14 @@ func tick(dt: float) -> void:
 	run_t += dt
 	var p: Vector3 = player.global_position
 	var d := plaza.derrumbe
-	if absf(p.z) < 3.0 and p.y > -1.0:                 # solo cuenta quien va por el puente
+	if float(cp[0].x) < 0.0 and player.state == PlayerController.State.GROUND:
+		for q in RuinasExteriores.PUNTOS:
+			var c: Vector3 = q[1]
+			if cp[0] != c and Vector2(p.x - c.x, p.z - c.z).length() < 4.0 and absf(p.y - c.y) < 1.2:
+				cp = [c, (q[2] as Vector3).normalized()]
+				hud.flash(q[0])
+				_objetivo()
+	if absf(p.z) < 3.0 and p.x > -32.0 and p.y > -1.0:                 # solo cuenta quien va por el puente
 		while not _guion.is_empty() and p.x > float(_guion[0][0]) and p.x < 6.0:
 			var g: Array = _guion.pop_front()
 			d.ceder(g[1], g[2], g[3])
@@ -249,8 +289,9 @@ func tick(dt: float) -> void:
 		_fall()
 
 func marker() -> Variant:
-	if player.global_position.x < 0.0:
-		return Vector3(2.0, 1.6, 0.0)
+	var pp: Vector3 = player.global_position
+	if pp.x < 0.0 and float(cp[0].x) < 0.0:
+		return RuinasExteriores.ESCALERA + Vector3.UP * 1.6 if pp.y > 2.0 and pp.z < -11.0 else Vector3(2.0, 1.6, 0.0)
 	var mejor = null
 	var cerca := INF
 	for q in [[304, Vector3(25.5, 1.6, -7.5) if not mec.abierta(300) else Vector3(20, 1.8, -13.2)], [314, Vector3(10.6, 1.6, 5.8) if not mec.abierta(310) else Vector3(32.6, 1.8, -1.85)], [330, Vector3(62.5, 1.8, -0.8)]]:

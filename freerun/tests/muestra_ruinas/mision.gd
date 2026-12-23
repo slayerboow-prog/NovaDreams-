@@ -90,7 +90,122 @@ func foto(n: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_jpg("%s/%s.jpg" % [arg.out, n], 0.93)
 
+## Salta de apoyo en apoyo hasta p; devuelve si se quedó encima.
+func salto(p: Vector3, antes := 5, tiene := 10, r := 0.95) -> bool:
+	meta = p
+	await frames(antes)
+	salta = true
+	mantiene = tiene
+	await frames(6)
+	for i in 150:
+		var d := p - player.global_position
+		if Vector2(d.x, d.z).length() < 0.3 and player.state != PlayerController.State.AIR:
+			meta = Vector3.INF
+		if player.state == PlayerController.State.GROUND and absf(d.y) < 0.3 and Vector2(d.x, d.z).length() < r:
+			meta = Vector3.INF
+			await frames(12)
+			d = p - player.global_position
+			return absf(d.y) < 0.3 and Vector2(d.x, d.z).length() < r
+		await get_tree().physics_frame
+	meta = Vector3.INF
+	return false
+
+func _llegada() -> void:
+	await foto("x_llegada")
+	ok(player.global_position.y > 3.9 and player.global_position.x < -135.0, "aparece ante la Puerta del Origen")
+	var vio := true
+	for q in [Vector3(-126, 0, -38.2), Vector3(-104, 0, -41), Vector3(-86, 0, -40), Vector3(-80, 0, -28), Vector3(-80, 0, -13), Vector3(-80, 0, -1), Vector3(-62, 0, 0), Vector3(-41, 0, 0)]:
+		vio = vio and await ve(q, 0.8, 900)
+		if q.x == -86:
+			await foto("x_via")
+		if q.z == -13:
+			await foto("x_escalinata")
+	ok(vio and absf(player.global_position.y) < 0.4, "la vía baja por la escalinata hasta el puente")
+	ok((run.cp[0] as Vector3).distance_to(Vector3(-41, 0.1, 0.3)) < 0.5, "punto de control del puente")
+
+func _pilares() -> void:
+	var l: Array = run.ext.pil
+	await pon(l[0] + Vector3.UP * 0.1, l[1] - l[0])
+	await foto("x_pilares")
+	for i in range(1, l.size()):
+		if not await salto(l[i]):
+			ok(false, "pilar %d" % i)
+			return
+	ok(run.ext.hechos.has("pilares"), "once pilares sin tocar el suelo: eco de luz")
+	var arriba := Vector3(-114.6, 9.35, -63.2)
+	meta = arriba
+	salta = true
+	mantiene = 12
+	for i in 240:
+		if player.global_position.y > 9.2 and player.state == PlayerController.State.GROUND:
+			break
+		if i % 40 == 39:
+			salta = true
+			mantiene = 12
+		await get_tree().physics_frame
+	ok(player.global_position.y > 9.2, "del último pilar al canal del acueducto")
+
+func _viga() -> void:
+	await pon(Vector3(-115.0, 9.4, -64.0), Vector3(1, 0, 0))
+	await foto("x_viga")
+	ok(await ve(Vector3(-101.2, 0, -64), 0.5, 900) and player.global_position.y > 9.0, "cruza la Viga")
+	await frames(40)                                # frena en la punta antes de bajar
+	await ve(Vector3(-98.0, 0, -64), 1.0, 200)
+	await frames(40)
+	ok(player.global_position.y > 6.9 and player.global_position.y < 7.6, "de la viga al muro del Palacio")
+
+func _palacio() -> void:
+	await pon(Vector3(-88.0, 7.3, -62.5), Vector3(0, 0, -1))        # sobre el muro central
+	await foto("x_palacio")
+	var bien_ := await ve(Vector3(-88.0, 0, -74.4), 0.35, 500)
+	ok(bien_ and player.global_position.y > 6.9, "recorre lo alto del muro")
+	meta = Vector3(-84.5, 9, -75.5)
+	salta = true
+	mantiene = 14
+	for i in 260:
+		if player.global_position.y > 8.9 and player.state == PlayerController.State.GROUND:
+			break
+		if i % 45 == 44:
+			salta = true
+			mantiene = 14
+		await get_tree().physics_frame
+	ok(player.global_position.y > 8.9, "se encarama al suelo alto")
+	await ve(Vector3(-79.2, 0, -76), 0.4)
+	corre = true
+	ok(await salto(Vector3(-74.6, 9.0, -76), 6, 12, 1.6), "salta al segundo suelo")
+	corre = false
+	await ve(Vector3(-72.4, 0, -76.4), 0.6)
+	ok(run.ext.hechos.has("fragmento1"), "recoge el Fragmento de mapa 1")
+
+func _laberinto() -> void:
+	await pon(Vector3(-83.4, 4.1, -56.0), Vector3(0, 0, -1))
+	var bien_ := true
+	for q in [Vector3(-83.6, 0, -59.6), Vector3(-91.0, 0, -59.9), Vector3(-92.6, 0, -66), Vector3(-97.0, 0, -66), Vector3(-97.2, 0, -84), Vector3(-90, 0, -84.4), Vector3(-83.5, 0, -84.4)]:
+		bien_ = bien_ and await ve(q, 0.7, 500)
+	ok(bien_, "el laberinto se puede recorrer a pie hasta el fondo")
+
+func _obeliscos() -> void:
+	var l: Array = run.ext.obe
+	await pon(l[0] + Vector3.UP * 0.1, l[1] - l[0])
+	await foto("x_obeliscos")
+	for i in range(1, l.size()):
+		if not await salto(l[i], 5, 10, 0.8):
+			ok(false, "obelisco %d" % i)
+			return
+	ok(run.ext.hechos.has("obeliscos"), "16 obeliscos: %.1f s" % float(run.ext.hechos.get("obeliscos", 0)))
+
+func _escenario() -> void:
+	await pon(Vector3(-58, 4.3, -24), Vector3(0, 0, -1))
+	await foto("x_anfiteatro")
+	for d in [["perfect", "Backflip", 1.0], ["perfect", "Backflip", 1.0], ["clean", "Front Flip", 1.0]]:
+		player.landed.emit({"quality": d[0], "trick": {"name": d[1], "difficulty": d[2]}, "error": 0.0, "impact": 3.0, "rolled": false, "hard": false, "air_time": 0.8, "drop": 0.0})
+	ok(run.ext.acto > 0.0 and run.ext.puntos == 256, "repetir acrobacia puntúa menos (%d)" % run.ext.puntos)
+	run.ext.acto = 0.05
+	await frames(10)
+	ok(int(run.ext.hechos.get("escenario", -1)) == 0, "medalla de bronce")
+
 func _puente() -> void:
+	await pon(Vector3(-41, 0.1, 0.3), Vector3.RIGHT)
 	await foto("a_llegada")
 	corre = true
 	meta = Vector3(3.5, 0, 0)
