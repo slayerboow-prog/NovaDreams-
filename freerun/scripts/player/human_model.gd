@@ -57,7 +57,7 @@ var _pelvis_bone := -1
 
 var nuevo := false
 var camiseta: AtletaCamiseta
-var tela: SpringBoneSimulator3D      # física de la ropa (sólo el atleta del jugador)
+var tela: SkeletonModifier3D      # física de la ropa (sólo el atleta del jugador)
 
 func build(joints: Dictionary, ruta := "") -> bool:
 	_joints = joints
@@ -87,7 +87,7 @@ func build(joints: Dictionary, ruta := "") -> bool:
 	if rig_enabled:
 		_build_light_rig()
 		if nuevo:
-			tela = AtletaTela.montar(skeleton, _outfit_mats["top"][0] as ShaderMaterial if _outfit_mats.has("top") else null)
+			tela = AtletaTela.montar(skeleton, _outfit_mats["top"][0] as ShaderMaterial if _outfit_mats.has("top") else null, mat_pelo)
 			camiseta = skeleton.get_node_or_null("Camiseta") as AtletaCamiseta
 	# Calibración en reposo: base del hueso = base de la articulación * C
 	for jn in MAP.keys():
@@ -113,6 +113,7 @@ func build(joints: Dictionary, ruta := "") -> bool:
 ## contraluz en la ropa que despega la silueta del fondo.
 ## Materiales de la ropa (para teñirlos con la equipación de la tienda)
 var mat_piel: ShaderMaterial
+var mat_pelo: ShaderMaterial
 var _outfit_mats := {}       # "top" / "bottom" / "shoes" -> [material, color base]
 
 func apply_outfit(sk: Dictionary) -> void:
@@ -189,7 +190,8 @@ func _premium(n: String) -> Material:
 			mat_piel = _sh("piel", {"mugre": "mugre.png", "color": "piel.jpg", "mapa_n": "piel_n.jpg", "mapa_m": "piel_m.png"})
 			return mat_piel
 		"pelo":
-			return _sh("pelo", {"hebras": "pelo.png"})
+			mat_pelo = _sh("pelo", {"hebras": "pelo.png"})
+			return mat_pelo
 		"camiseta":
 			var c := _sh("tela", {"mugre": "mugre.png", "sol": 0.17, "mapa_n": "camiseta_n.png", "mapa_m": "camiseta_m.png", "trama": "punto_d.png", "logo": "logo.png",
 				"tinte": TEE, "relieve": 1.5, "hilo": Color(0.36, 0.35, 0.345), "pecho": Vector4(0.786, 0.652, 0.062, 0), "espalda": Vector4(0.245, 0.678, 0.17, 0),
@@ -666,11 +668,13 @@ func _tobillos() -> void:
 		act = move_toward(act, meta, 26.0 * dt) if dt > 0.0 else act
 		_tob[sd] = act
 		var falta := 0.0
+		var sobra := INF                   # aire entre la suela y el suelo
 		if suelo_pies.has(sd) and not foot_dirs.has(sd):
-			falta = clampf(_hundido(ad, ar, lat, ((g * gp.origin).y - float(suelo_pies[sd][0])) / esc, act) * esc - 0.004, 0.0, 0.16)
-		# sube al momento y baja despacio (si no, talón arriba y abajo cada fotograma)
+			sobra = _aire(ad, ar, lat, ((g * gp.origin).y - float(suelo_pies[sd][0])) / esc, act) * esc
+			falta = clampf(-sobra - 0.004, 0.0, 0.16)
+		# sube al momento y baja despacio, y sólo lo que sobra: si no, el pie se hundía y salía en cada fotograma y la rodilla temblaba
 		var antes: float = pie_falta.get(sd, 0.0)
-		pie_falta[sd] = minf(antes + falta, 0.16) if falta > 0.0 else move_toward(antes, 0.0, dt * 0.5)
+		pie_falta[sd] = minf(antes + falta, 0.16) if falta > 0.0 else move_toward(antes, 0.0, clampf((sobra - 0.001) * 0.5, 0.0, dt * 0.5))
 		if absf(act) > 0.002:
 			var eje := (rot.inverse() * lat).normalized()
 			skeleton.set_bone_global_pose(fi, Transform3D(Basis(eje, -act) * gp.basis, gp.origin))
@@ -698,12 +702,13 @@ func _flex(ad: Vector3, ar: Vector3, lat: Vector3, alto: float, asienta: float, 
 			mejor = a
 	return mejor
 
-func _hundido(ad: Vector3, ar: Vector3, lat: Vector3, alto: float, a: float) -> float:
+## Aire que queda bajo la zapatilla (negativo si está hundida).
+func _aire(ad: Vector3, ar: Vector3, lat: Vector3, alto: float, a: float) -> float:
 	var q := Basis(lat, -a)
 	var d := q * ad
 	var u := q * ar
-	return maxf(0.0, -minf(minf(alto + d.y * PIE_TALON - u.y * PIE_ALTO, alto + d.y * PIE_BOLA - u.y * PIE_ALTO),
-		minf(alto + d.y * PIE_PUNTA - u.y * (PIE_ALTO - 0.012), alto + d.y * PIE_PUNTA * 0.9 - u.y * 0.045)))
+	return minf(minf(alto + d.y * PIE_TALON - u.y * PIE_ALTO, alto + d.y * PIE_BOLA - u.y * PIE_ALTO),
+		minf(alto + d.y * PIE_PUNTA - u.y * (PIE_ALTO - 0.012), alto + d.y * PIE_PUNTA * 0.9 - u.y * 0.045))
 
 ## Hacia dónde mira la palma (con `b`, la base de la mano).
 func _palma(b: Basis, sd: String) -> Vector3:

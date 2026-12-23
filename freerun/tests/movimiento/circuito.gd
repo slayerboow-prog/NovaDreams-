@@ -419,6 +419,57 @@ func c_reposo() -> void:
 	print("  reposo: suela más alta %.3f · más baja %.3f" % [d.a, d.b])
 	check("reposo: los dos pies pisan", d.a < 0.03 and d.b > -0.03, "%.3f / %.3f" % [d.a, d.b])
 
+## Física del pantalón y del pelo: quieto no tiembla, al correr y en el mortal se mueve, y nunca se mete en el cuerpo.
+func c_tela() -> void:
+	var sk: Skeleton3D = rig.human.skeleton
+	var per := sk.get_node("Pernera") as AtletaPernera
+	var pelo := sk.get_node("Vaiven") as AtletaVaiven
+	await pon(Vector3(-150, 0.05, 30))
+	var F := {"quieto": [], "corre": [], "frena": [], "mortal": [], "cae": []}
+	var fase := {"n": "quieto", "sentido": 0.0, "aire": 0}
+	var mide := func():
+		var t := 0.0
+		var hondo := 0.0
+		for i in 16:
+			t = maxf(t, per.salida[i].length())
+			hondo = minf(hondo, per.salida[i].dot(per._n[i]))
+		F[fase.n].append([t, (pelo.salida[0] as Vector3).length(), hondo, per.salida[0], pelo.salida[0],
+			rad_to_deg(sk.get_bone_pose_rotation(sk.find_bone("calf_l")).get_angle())])
+	await corre("tela_quieto", func(_it, _n): pass, 240, Callable(), mide, Vector3(1, 0.2, 0.9), Callable(), 12, 3.0)
+	fase.n = "corre"
+	await corre("tela_corre", func(it, _n): adelante(it), 90, Callable(), mide, Vector3(1, 0.15, -0.5), Callable(), 4, 3.0)
+	fase.n = "frena"
+	await corre("tela_frena", func(_it, _n): pass, 60, Callable(), mide, Vector3(1, 0.15, -0.5), Callable(), 6, 3.0)
+	for m in [["mortal", -2]]:
+		fase.n = "mortal"
+		await corre("tela_mortal", func(it, n):
+			it.jump_held = n < 24
+			it.jump_pressed = n == 4
+			if n == 12: it.flip_press = m[1]
+			it.flip_held = n >= 12 and n < 40
+			it.tuck = it.flip_held, 110, Callable(), func():
+				if en(S.AIR): fase.aire += 1
+				mide.call(), Vector3(1, 0.1, -0.35), Callable(), 3, 3.2, 36)
+	var maxi := func(n: String, k: int) -> float: return F[n].reduce(func(a, x): return maxf(a, x[k]), 0.0)
+	var tiembla := 0.0
+	for i in range(180, 240):
+		if "--traza" in OS.get_cmdline_user_args(): print("T ", F.quieto[i][3], F.quieto[i][4])
+		tiembla = maxf(tiembla, (F.quieto[i][3] as Vector3).distance_to(F.quieto[i - 1][3]))
+	for n in ["quieto", "corre", "frena", "mortal"]:
+		print("  tela %s: pantalón %.1f cm · pelo %.1f cm · hacia dentro %.1f cm" % [n, maxi.call(n, 0) * 100.0, maxi.call(n, 1) * 100.0, F[n].reduce(func(a, x): return minf(a, x[2]), 0.0) * 100.0])
+	var tp := 0.0
+	for i in range(180, 240):
+		tp = maxf(tp, (F.quieto[i][4] as Vector3).distance_to(F.quieto[i - 1][4]))
+	var rod := 0.0
+	for i in range(181, 240):      # cuánto cambia de sentido la rodilla de un paso a otro (temblor), no cuánto se mueve
+		rod = maxf(rod, absf(F.quieto[i][5] - 2.0 * F.quieto[i - 1][5] + F.quieto[i - 2][5]))
+	check("tela: quieto, las rodillas no tiemblan", rod < 0.2, "%.2f° por paso" % rod)
+	check("tela: quieto, ni el pantalón ni el pelo tiemblan", tiembla < 0.0012 and tp < 0.0012, "%.2f y %.2f mm por paso" % [tiembla * 1000.0, tp * 1000.0])
+	check("tela: corriendo, el pantalón se mueve", maxi.call("corre", 0) > 0.02)
+	check("tela: en el mortal el pantalón cede a la gravedad", fase.aire > 20 and maxi.call("mortal", 0) > 0.025, "%d pasos en el aire" % fase.aire)
+	check("tela: el pantalón no se mete en la pierna", F.values().all(func(l): return l.all(func(x): return x[2] > -0.014)))
+	check("tela: el pelo se mueve al correr y en el mortal", maxi.call("corre", 1) > 0.004 and maxi.call("mortal", 1) > 0.010)
+
 ## Comparación: la misma caída hacia atrás antes (posturas a mano) y ahora (captura real), de cerca.
 func c_comparar() -> void:
 	var cual := "caida_atras"                 # --caida=caida_lado_der: qué caída se filma

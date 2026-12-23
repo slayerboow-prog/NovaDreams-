@@ -5,6 +5,11 @@ uniform vec3 raiz : source_color = vec3(0.17, 0.125, 0.10);
 uniform vec3 punta : source_color = vec3(0.42, 0.31, 0.24);
 uniform sampler2D hebras : hint_default_white, filter_linear_mipmap_anisotropic;    // R luz · G alfa · B largo
 uniform bool casquete_opaco = true;
+// movimiento, en metros del modelo: dos muelles, retraso al girar y centro de la cabeza
+uniform vec3 suelto = vec3(0.0);
+uniform vec3 firme = vec3(0.0);
+uniform vec3 giro = vec3(0.0);
+uniform vec3 centro = vec3(0.0, 1.815, 0.018);
 varying float ao;
 varying vec3 hebra;
 varying float suerte;
@@ -13,6 +18,10 @@ void vertex() {
 	ao = COLOR.r;
 	suerte = COLOR.g;
 	azar = COLOR.b;
+	vec3 d = mix(suelto, firme, azar) + cross(giro, VERTEX - centro);
+	float hacia = dot(d, NORMAL);
+	d -= NORMAL * min(hacia, 0.0) * 0.9;              // hacia la cabeza no puede ir: resbala por encima
+	VERTEX += d * COLOR.a * suerte;
 }
 void fragment() {
 	vec3 h = texture(hebras, UV).rgb;
