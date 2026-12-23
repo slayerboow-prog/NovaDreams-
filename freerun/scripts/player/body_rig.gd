@@ -2367,6 +2367,7 @@ func _long_jump_air(p: Dictionary, tr: TrickSystem) -> void:
 	var cae_en := player.global_position.y + player.velocity.y * ttg - 0.5 * player.t.gravity * ttg * ttg
 	_pre_land(p, 0.6 * Recepciones._s((player.takeoff_y - cae_en - 1.6) / 1.2))
 	pies_punta = -Unilateral._k([[0, 0.75], [0.3, 0.45], [0.55, 0.45], [0.8, 1.05], [1, 1.0]], a)
+	_prec_inclina = SaltoPrecision.bisagra(p)      # el tronco se echa adelante desde la cadera, sin joroba
 	last_phase = "impulso" if a < 0.12 else ("recepcion" if a > 0.8 else "pasada")
 
 ## Variante visual de la acrobacia en curso (cada truco tiene su propia ejecución).

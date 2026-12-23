@@ -854,6 +854,64 @@ func c_hombro() -> void:
 		print("HOMBRO %-24s %d f · cabeza mín %.2f · hombro der %.2f izq %.2f m · %s\n   %s" % [c[0], e.n, e.cab, e.hd, e.hi, moves, e.t])
 		check("hombro: %s" % c[0], e.n > 10 and e.cab > 0.0 and e.get("d", 0.0) > 0.12, "cabeza a %.2f m del suelo; al apoyar, el hombro derecho va %.2f m más bajo que el otro" % [e.cab, e.get("d", 0.0)])
 
+## Hombro con el brazo en cada altura: la carne y la manga giran alrededor de la articulación sin estrangularse. Se mide
+## cuánto se acercan a ella los puntos del hombro respecto al reposo (1 = igual; por debajo de 0.6 se ve pellizcado).
+func c_brazos() -> void:
+	await pon(Vector3(0, 0.1, 30))
+	await frames(20)
+	rig.process_mode = Node.PROCESS_MODE_DISABLED
+	var sk: Skeleton3D = rig.human.skeleton
+	var mm := MallaMedida.new(rig.human, 6000, true)
+	var cerca := {}
+	var ju := {"l": sk.get_bone_global_rest(sk.find_bone("upperarm_l")).origin, "r": sk.get_bone_global_rest(sk.find_bone("upperarm_r")).origin}
+	for pz in ["piel", "camiseta"]:
+		for hu in mm.piezas[pz]:
+			var v := Vector3.ZERO
+			for e in hu: v += sk.get_bone_global_rest(e[0]) * (e[1] as Vector3) * float(e[2])
+			for l in ju:
+				var d: float = v.distance_to(ju[l])
+				if d < 0.13: cerca.get_or_add(pz + l, []).append([hu, d])
+	var g := sk.global_basis.get_scale().x
+	for c in [["abajo", 0.1, 0.15], ["delante", 1.5, 0.15], ["cruz", 0.1, 1.5], ["alto", 2.4, 0.3], ["arriba", 3.0, 0.15], ["abierto", 2.4, 0.8], ["atras", -1.2, 0.2]]:
+		for k in 30:
+			await get_tree().process_frame
+			rig.joints.shoulder_l.rotation = Vector3(c[1], 0, -c[2])
+			rig.joints.shoulder_r.rotation = Vector3(c[1], 0, c[2])
+			rig.joints.elbow_l.rotation = Vector3(0.5, 0, 0)
+			rig.joints.elbow_r.rotation = Vector3(0.5, 0, 0)
+			rig.human.sync()
+		var peor := 9.0
+		var t := ""
+		for k in cerca:
+			var j := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("upperarm_" + String(k).right(1)))).origin
+			var r := []
+			for e in cerca[k]:
+				var q := Vector3.ZERO
+				for x in e[0]: q += (sk.global_transform * sk.get_bone_global_pose(x[0]) * (x[1] as Vector3)) * float(x[2])
+				r.append(q.distance_to(j) / g / float(e[1]))
+			r.sort()
+			var m: float = r[r.size() / 20]
+			peor = minf(peor, m)
+			t += "%s %.2f  " % [k, m]
+		var qc := (sk.get_bone_global_pose(sk.find_bone("clavicle_l")).basis * sk.get_bone_global_rest(sk.find_bone("clavicle_l")).basis.inverse()).get_rotation_quaternion()
+		var qu := (sk.get_bone_global_pose(sk.find_bone("upperarm_l")).basis * sk.get_bone_global_rest(sk.find_bone("upperarm_l")).basis.inverse()).get_rotation_quaternion()
+		var re := qc.inverse() * qu
+		if re.w < 0.0: re = -re
+		t += "giro %.0f° eje x %.2f" % [rad_to_deg(2.0 * acos(re.w)), Vector3(re.x, re.y, re.z).normalized().x]
+		check("brazos: hombro con el brazo %s" % c[0], peor > 0.6, t)
+		if fotos != "":
+			var n := 0
+			for v in [Vector3(0, 0.35, 1), Vector3(0.8, 0.5, 0.6), Vector3(0, 0.25, -1), Vector3(0, 1, 0.35)]:
+				var o := player.global_position + Vector3.UP * 1.4
+				cam.global_position = o + v.normalized() * 1.9
+				cam.look_at(o)
+				RenderingServer.render_loop_enabled = true
+				await RenderingServer.frame_post_draw
+				RenderingServer.render_loop_enabled = false
+				get_viewport().get_texture().get_image().save_jpg("%s/br_%s_%d.jpg" % [fotos, c[0], n], 0.88)
+				n += 1
+	rig.process_mode = Node.PROCESS_MODE_INHERIT
+
 ## Dive roll sin botón: sale al caer de un salto a la carrera o de un desnivel; no si se pide otra cosa.
 func c_dive_auto() -> void:
 	Settings.trick_controls = 5

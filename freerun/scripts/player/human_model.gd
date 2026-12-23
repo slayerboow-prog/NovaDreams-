@@ -538,12 +538,52 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 	if brazos:
 		brazos.aplica(get_process_delta_time())
 	_limit_speed()
+	_reparte_hombros()
 	# Proporciones cartoon: cabeza y manos algo mayores (el cuerpo no cambia)
 	for bn in CARTOON_SCALE:
 		var bi := skeleton.find_bone(bn)
 		if bi >= 0:
 			var gp := skeleton.get_bone_global_pose(bi)
 			skeleton.set_bone_global_pose(bi, Transform3D(gp.basis * Basis.from_scale(Vector3.ONE * float(CARTOON_SCALE[bn])), gp.origin))
+
+## Hombro: dos huesos de reparto (tools/atleta/hombro.py) llevan 1/3 y 2/3 del giro del brazo, para que con los brazos en
+## alto la carne y la manga rodeen la articulación en vez de estrangularse en ella.
+var _hombros := []
+func _reparte_hombros() -> void:
+	if _hombros.is_empty():
+		for l in ["l", "r"]:
+			var h1 := skeleton.find_bone("hombro1_" + l)
+			if h1 < 0:
+				_hombros = [[]]
+				return
+			var u := skeleton.find_bone("upperarm_" + l)
+			var c := skeleton.find_bone("clavicle_" + l)
+			_hombros.append([u, c, h1, skeleton.find_bone("hombro2_" + l), skeleton.get_bone_global_rest(u).basis.orthonormalized(),
+				skeleton.get_bone_global_rest(c).basis.orthonormalized()])
+	for e in _hombros:
+		if e.is_empty():
+			return
+		var up := skeleton.get_bone_global_pose(e[0])
+		var a := (skeleton.get_bone_global_pose(e[1]).basis.orthonormalized() * (e[5] as Basis).inverse() * (e[4] as Basis)).get_rotation_quaternion()
+		var b := up.basis.orthonormalized().get_rotation_quaternion()
+		var esc := up.basis.get_scale()
+		# El brazo sube por delante hasta pasada la vertical (180° de giro): ahí el camino más corto cambiaría de lado de golpe.
+		# Hacia atrás un hombro no pasa de 130°, así que más allá de eso siempre es el camino de delante, el largo.
+		var giro := b * a.inverse()
+		if giro.w < 0.0:
+			giro = -giro
+		var ang := 2.0 * acos(clampf(giro.w, -1.0, 1.0))
+		var eje := Vector3(giro.x, giro.y, giro.z)
+		if eje.length() < 1e-5:
+			eje = Vector3.RIGHT
+			ang = 0.0
+		eje = eje.normalized()
+		var lado := (skeleton.get_bone_global_pose(e[1]).basis.orthonormalized() * (e[5] as Basis).inverse()) * Vector3.RIGHT
+		if ang > 2.27 and eje.dot(lado) > 0.3:
+			eje = -eje
+			ang = TAU - ang
+		for k in 2:
+			skeleton.set_bone_global_pose(e[2 + k], Transform3D(Basis(eje, ang * (k + 1) / 3.0) * Basis(a) * Basis.from_scale(esc), up.origin))
 
 func _limit_speed() -> void:
 	if _limit_ids.is_empty():

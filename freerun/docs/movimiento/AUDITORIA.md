@@ -329,6 +329,16 @@ Rehecho fase a fase a partir del vídeo de referencia del usuario. Código en `s
   empujar (unos 45°) y al buscar el apoyo (hasta 60°), de modo que el pie sigue la línea de la pierna; toca con la punta y después asienta el talón.
 - **Prueba:** caso `precision` de `tests/movimiento/circuito.gd`. Sin probar en iPhone.
 
+## Hombros y espalda (correcciones del usuario, 23-12-2026)
+
+**Hombro estrangulado con los brazos en alto.** Todo el giro del brazo se doblaba en un punto: la carne y la manga se quedaban al 23-49 % de su
+distancia a la articulación y asomaba piel. `tools/atleta/hombro.py` añade al modelo dos huesos de reparto por hombro (1/3 y 2/3 del giro) y
+`HumanModel._reparte_hombros` los mueve, siempre por delante, para que al pasar la vertical no salten de lado. Ahora 87-97 % en siete posturas
+(caso `brazos` del circuito). Es el paso final después de `montar.py`: si se vuelve a exportar el modelo, hay que lanzarlo otra vez.
+
+**Joroba antes de saltar.** Los 45° de inclinación los hacía la columna. `SaltoPrecision.bisagra` pasa el 72 % a la cadera; las piernas no cambian.
+Vale para carga, vuelo y recepción del salto de precisión y para el vuelo del salto en carrera.
+
 ## Baterías: referencia única
 
 Última pasada: 23-12-2026, en Linux sin pantalla. No sustituye a la prueba en iPhone.
@@ -338,7 +348,7 @@ Rehecho fase a fase a partir del vídeo de referencia del usuario. Código en `s
 | Juego | Todo el juego con el personaje y la física reales | `tests/test_runner.tscn` | Todo bien: 1.022 en cuatro partes, con algunas repetidas |
 | Trucos | Criterios de aceptación de trucos | `tests/acceptance_tricks.tscn` | 249 de 249 |
 | Creator | Editor de mapas | `tests/test_creator.tscn` | 136 de 136 |
-| Movimiento | Contactos medidos sobre la malla | `tests/movimiento/circuito.tscn` | 181 de 182, con dive roll curvado; el fallo es el del trepado, ya conocido |
+| Movimiento | Contactos medidos sobre la malla | `tests/movimiento/circuito.tscn` | 188 de 189, con hombros y espalda corregidos; el fallo es el del trepado, ya conocido |
 | Ruinas | Cinco recorridos jugados por un robot | misiones de Ruinas | 36 de 36 |
 
 Todas se lanzaron con el salto de precisión nuevo, los pies estirados, el dive roll curvado y las escaleras macizas. El corredor automático de Urban Playground ahora se centra tras cada esquina: antes cortaba y se metía dentro de la escalera.
