@@ -20,6 +20,7 @@ var _empuja := 0.0                        # segundos empujando la misma cara
 var _que := -1
 var _mano := 0.0                          # segundos que dura el gesto de la palanca
 var _tira := -1
+var _dura := 0.95
 var _mats := {}
 
 func montar(p: MuestraRuinas, j: PlayerController) -> void:
@@ -94,6 +95,13 @@ func _poner(e: Dictionary) -> void:
 		"placa", "reloj": n.position.y = -0.075 * float(e.k)
 		"peso": n.position = e.off
 		"palanca":
+			if e.get("estilo", "") == "cadena":           # baja con el tirón y se queda a medio camino
+				n.position.y = -0.55 * sin(minf(float(e.k) * 1.4, 1.0) * PI * 0.5) + 0.2 * smoothstep(0.75, 1.0, float(e.k))
+				return
+			if e.get("estilo", "") == "rueda":            # vuelta y media de volante
+				var g := Basis(e.eje as Vector3, TAU * 1.5 * k)
+				n.transform = Transform3D(g, (e.p as Vector3) - g * (e.p as Vector3))
+				return
 			var b := Basis(e.eje as Vector3, 1.05 * k * signf((e.eje as Vector3).cross(Vector3.UP).dot(e.dir)))
 			n.transform = Transform3D(b, (e.p as Vector3) - b * (e.p as Vector3))
 		"tramo": n.position.y = -5.75 * (1.0 - k)
@@ -163,7 +171,9 @@ func _physics_process(dt: float) -> void:
 				if floori(queda / ritmo) != floori((queda + dt) / ritmo):
 					sonido.emit("tic", 0.7, 1.0 if queda > 2.5 else 1.35)
 		elif e.tipo == "palanca" and bool(e.get("on", false)):
-			e.k = move_toward(float(e.k), 1.0, dt * 1.5)
+			e.k = move_toward(float(e.k), 1.0, dt * (0.42 if e.get("estilo", "") == "rueda" else 1.5))
+			if e.get("estilo", "") == "rueda" and float(e.k) < 1.0 and floori(float(e.k) * 9.0) != floori((float(e.k) - dt * 0.42) * 9.0):
+				sonido.emit("roce", 0.5, 1.5)
 	for e: Dictionary in pz.values():
 		if e.tipo == "puerta":
 			_puerta(e, maxf(quiere.get(int(e.id), 0.0), 1.0 if e.get("fija", false) else 0.0), dt)
@@ -281,7 +291,7 @@ func cerca_de_palanca() -> int:
 	for e: Dictionary in pz.values():
 		if e.tipo == "palanca" and not e.get("on", false):
 			var d := (e.p as Vector3) - pj
-			if Vector2(d.x, d.z).length() < 1.6 and absf(d.y) < 1.0:
+			if Vector2(d.x, d.z).length() < 1.6 and absf(d.y) < 1.3:
 				return int(e.id)
 	return -1
 
@@ -292,10 +302,16 @@ func _palancas(dt: float) -> void:
 		echar(id)
 		_tira = id
 		_mano = 0.95
+		_dura = 2.3 if pz[id].get("estilo", "") == "rueda" else 0.95
+		_mano = _dura
 	if _mano > 0.0:
 		_mano -= dt
 		var e: Dictionary = pz[_tira]
 		var punta := (e.n as Node3D).transform * ((e.p as Vector3) + (Vector3.UP * 0.86 - (e.dir as Vector3) * 0.5) * 1.18)
+		if e.get("estilo", "") == "cadena":
+			punta = (e.p as Vector3) + Vector3(0, 1.1 + (e.n as Node3D).position.y, 0)
+		elif e.get("estilo", "") == "rueda":
+			punta = (e.p as Vector3) + (e.eje as Vector3) * 0.1
 		var d := punta - plaza.to_local(player.global_position)
 		d.y = 0.0
 		if d.length() < 1.3 and player.state == PlayerController.State.GROUND:
@@ -303,7 +319,12 @@ func _palancas(dt: float) -> void:
 			var l: Vector3 = e.eje
 			if d.cross(Vector3.UP).dot(l) < 0.0:
 				l = -l
-			player.manos_en = {"hl": plaza.to_global(punta - l * 0.1), "hr": plaza.to_global(punta + l * 0.1), "w": smoothstep(0.0, 0.2, 0.95 - _mano) * smoothstep(0.0, 0.25, _mano), "inclina": 0.2, "n": -d.normalized()}
+			player.manos_en = {"hl": plaza.to_global(punta - l * 0.1), "hr": plaza.to_global(punta + l * 0.1), "w": smoothstep(0.0, 0.2, _dura - _mano) * smoothstep(0.0, 0.25, _mano), "inclina": 0.2, "n": -d.normalized()}
+			if e.get("estilo", "") == "rueda":            # las manos van con el aro y sueltan para volver a coger
+				var g := sin(reloj * 5.0) * 0.55
+				var r := Vector3(0, sin(g), 0) + Vector3(0, 0, cos(g))
+				player.manos_en.hl = plaza.to_global(punta - r * 0.42)
+				player.manos_en.hr = plaza.to_global(punta + r * 0.42)
 
 ## Echa la palanca (sin más: lo usan también la partida guardada y las pruebas).
 func echar(id: int, callado := false) -> void:
@@ -324,6 +345,10 @@ func echar(id: int, callado := false) -> void:
 		314:
 			pz[310].fija = true
 			pz[312].fija = true
+		330:
+			for i in [331, 332]:
+				if pz.has(i):
+					pz[i].fija = true
 	palanca_echada.emit(id)
 
 ## Las piedras vuelven a su sitio (REINICIAR), salvo la que ya está haciendo su trabajo.

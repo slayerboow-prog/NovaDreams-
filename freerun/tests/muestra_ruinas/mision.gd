@@ -361,16 +361,16 @@ func _sillar() -> void:
 
 func _reloj() -> void:
 	var m := run.mec
-	await pon(Vector3(10.6, 0.1, 3.6), Vector3(0, 0, 1))
-	await ve(Vector3(10.6, 0, 5.8), 0.3)
+	await pon(Vector3(11.0, 0.1, -4.0), Vector3(-1, 0, 0))
+	await ve(Vector3(8.7, 0, -5.1), 0.3)
 	await frames(5)
 	ok(float(m.pz[311].get("queda", 0.0)) > 6.0, "el interruptor pone el reloj en marcha")
 	await foto("i_reloj")
 	corre = true
 	var t0 := m.reloj
-	await ve(Vector3(17, 0, 9.5), 1.0)
-	await ve(Vector3(25.5, 0, 5.5), 1.0)
-	await ve(Vector3(27.5, 0, 0.6), 0.7)
+	await ve(Vector3(15.5, 0, -7.8), 1.0)
+	await ve(Vector3(21, 0, -8.0), 1.0)
+	await ve(Vector3(27.3, 0, -1.0), 0.8)
 	corre = false
 	var a := await ve(Vector3(32.2, 0, 0), 0.5, 200)
 	ok(a, "llega corriendo antes de que se cierre (%.1f s de 7)" % (m.reloj - t0))
@@ -395,10 +395,41 @@ func _orilla() -> void:
 	ok(await ve(Vector3(56, 0, 0), 0.6), "cruza la pasarela")
 	await foto("k_pasarela")
 	corre = false
-	await ve(Vector3(61.2, 0, -0.8), 0.5)
+	ok(not m.abierta(331), "la reja del Castillo de Agua está echada")
+	await ve(Vector3(55.6, 0, 5.4), 0.4)
+	await foto("k_fachada")
+	await _sube(Vector3(57.0, 0, 5.4), 0.8)
+	await _sube(Vector3(58.35, 0, 5.4), 1.9)
+	ok(player.global_position.x > 58.2, "cruza la brecha de la fachada %s" % player.global_position.snapped(Vector3.ONE * 0.1))
+	await ve(Vector3(60.8, 0, 6.4), 0.5)
+	await ve(Vector3(60.6, 0, 1.2), 0.5)
+	await foto("k_patio")
+	await ve(Vector3(60.6, 0, -4.3), 0.4)
+	await _sube(Vector3(62.4, 0, -4.3), 0.95)
+	await _sube(Vector3(64.8, 0, -4.5), 1.95)
+	await _sube(Vector3(67.2, 0, -3.6), 2.8)
+	ok(player.global_position.y > 2.7, "sube por los tambores al contrafuerte (y %.2f)" % player.global_position.y)
+	await foto("k_salto")
+	meta = Vector3(67.2, 0, 1.0)
+	corre = true
+	for i in 200:
+		if player.global_position.z > -2.95 and player.state == PlayerController.State.GROUND and player.global_position.y > 2.7 and player.global_position.y < 3.2:
+			salta = true
+			mantiene = 14
+		if player.global_position.y > 3.3 and player.global_position.z > 0.0 and player.state == PlayerController.State.GROUND:
+			break
+		await get_tree().physics_frame
+	corre = false
+	ok(player.global_position.y > 3.3, "salta del contrafuerte al arca (%s)" % player.global_position.snapped(Vector3.ONE * 0.1))
+	ok(await ve(Vector3(68.45, 0, 3.95), 0.3) and player.global_position.y > 3.3, "llega andando a la rueda %s" % player.global_position.snapped(Vector3.ONE * 0.1))
+	await frames(20)
 	agarra = true
-	await frames(60)
-	ok(m.echada(330), "palanca de la otra orilla echada")
+	await frames(70)
+	await foto("k_rueda")
+	await frames(330)
+	ok(m.abierta(331) and m.abierta(332), "la compuerta y la reja se abren")
+	await foto("k_agua")
+	ok(m.echada(330), "la rueda del Castillo de Agua, girada")
 	ok(bool(RuinasRun.hecho().get("done", false)) and run._haz.visible, "el Obelisco despierta y queda guardado")
 	await pon(Vector3(9, 0.1, 9), Vector3(0.7, 0, -0.7))
 	await foto("l_obelisco")
@@ -443,3 +474,28 @@ func _salir() -> void:
 	await frames(40)
 	ok(player.state == PlayerController.State.GROUND, "la ciudad vuelve a funcionar")
 	await foto("z_ciudad")
+
+## Un vistazo a cada lugar de LAS TRES AGUAS, con los mecanismos ya despiertos.
+func _lugares() -> void:
+	var m := run.mec
+	if arg.has("limpio"):
+		game.ui.visible = false
+		run.hud.visible = false
+	await pon(Vector3(26.5, 0.1, -6.2), Vector3(1, 0, -0.25))
+	await foto("q1_galeria")
+	await pon(Vector3(13.4, 0.1, -3.0), Vector3(-1, 0, -0.45))
+	m.pz[311]["queda"] = 5.0
+	run.agua.clepsidra(5.0)
+	await foto("q2_clepsidra")
+	for i in [304, 314, 330]:
+		m.echar(i)
+	await pon(Vector3(55.4, 0.1, -1.2), Vector3(1, 0, 0.25))
+	await foto("q3_fachada")
+	await frames(240)
+	await pon(Vector3(61.4, 0.1, -3.2), Vector3(0.8, 0, 1))
+	await foto("q4_patio")
+	await pon(Vector3(67.2, 3.45, 1.2), Vector3(0.6, 0, 1))
+	await foto("q5_arca")
+	await pon(Vector3(15.0, 0.1, -3.0), Vector3(1, 0, 0.5))
+	await foto("q6_foro")
+	ok(run.agua._c.all(func(c): return c.on), "el agua corre por todos los cauces")

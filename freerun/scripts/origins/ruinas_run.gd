@@ -19,6 +19,14 @@ const PX := 200
 var plaza: MuestraRuinas
 var mec: Mecanismos
 var ext: RuinasExteriores
+var agua: RuinasAgua
+## Lugares con historia: se nombran la primera vez que se pisan. [centro, radio, nombre, lo que cuenta]
+const LUGARES := [
+	[Vector3(29.5, 0, -7.5), 5.0, "LA GALERÍA DE LOS GUARDIANES", "Tres guardaban el agua del sur. Solo uno sigue en pie… y los carriles llevan a la losa."],
+	[Vector3(9.4, 0, -4.8), 3.0, "LA CLEPSIDRA", "Siete marcas, siete segundos. El agua medía cuánto quedaba abierta la cámara."],
+	[Vector3(55.8, 0, 0), 3.2, "EL CASTILLO DE AGUA", "La reja está echada, pero al sur se cayó un lienzo de la fachada."],
+	[Vector3(63.5, 0, 2.0), 5.5, "EL PATIO DEL ARCA", "El canal nace en el arca. Arriba, la rueda que alza la compuerta."]]
+var _vistos := []
 var _aparte := false                        # el cartel enseña un reto, no el objetivo
 var _guion := []
 var _viejo := {}                          # ambiente y sol de la ciudad, para devolverlos al salir
@@ -119,9 +127,13 @@ func _levanta() -> void:
 	mec.temblor.connect(d.temblor)
 	mec.aviso.connect(func(t): hud.hint(t))
 	mec.montar(plaza, player)
+	agua = RuinasAgua.new()
+	root.add_child(agua)
+	agua.montar(plaza)
 	for p in hecho().get("palancas", []):
 		if int(p) in PALANCAS:
 			mec.echar(int(p), true)
+			agua.soltar(int(p), true)
 	mec.palanca_echada.connect(_on_palanca)
 	ext = RuinasExteriores.new()
 	root.add_child(ext)
@@ -177,7 +189,7 @@ func _objetivo() -> void:
 		else:
 			hud.objective("LA ENTRADA", "Cruza el puente… y no te pares")
 	elif _echadas().size() < 3:
-		hud.objective("EL FORO DORMIDO", "Despierta los tres mecanismos  (%d/3)" % _echadas().size())
+		hud.objective("LAS TRES AGUAS", "Devuelve el agua al Obelisco  (%d/3)" % _echadas().size())
 	else:
 		hud.objective("EL FORO DESPIERTO", "Explora las ruinas a tu aire")
 
@@ -201,10 +213,11 @@ func _on_logro(id: String, titulo: String, detalle: String, monedas: int, px: in
 	hud.title_card(titulo, "%s   +%d MONEDAS   +%d XP" % [detalle, monedas, px])
 
 func _on_palanca(p: int) -> void:
+	agua.soltar(p)
 	_guarda()
 	_sfx("chime", 0.9, 0.8 + 0.2 * _echadas().size())
 	_objetivo()
-	hud.flash({304: "SE ABRE EL PASO DEL ESTE", 314: "LA CÁMARA DEL TIEMPO", 330: "LA OTRA ORILLA"}[p])
+	hud.flash({304: "EL AGUA DEL SUR · SE ABRE EL PASO DEL ESTE", 314: "EL AGUA DEL TIEMPO", 330: "SE ABRE LA COMPUERTA"}[p])
 	if _echadas().size() == 3:
 		var s := hecho().duplicate(true)
 		if not bool(s.get("done", false)):
@@ -290,12 +303,24 @@ func tick(dt: float) -> void:
 		_objetivo()
 		hud.flash("PUNTO DE CONTROL")
 	if mec.cerca_de_palanca() >= 0:
-		hud.hint("AGARRAR: echa la palanca")
+		hud.hint({"cadena": "AGARRAR: tira de la cadena", "rueda": "AGARRAR: gira la rueda"}.get(mec.pz[mec.cerca_de_palanca()].get("estilo", ""), "AGARRAR: echa la palanca"))
+	agua.clepsidra(float(mec.pz[311].get("queda", 0.0)))
+	for l: Array in LUGARES:
+		if not l[2] in _vistos and p.y > -0.5 and Vector2(p.x - l[0].x, p.z - l[0].z).length() < float(l[1]):
+			_vistos.append(l[2])
+			hud.flash(l[2])
+			hud.hint(l[3])
 	_en_foso = _en_foso + dt if p.y < -4.0 else 0.0
 	if _en_foso > 0.8 and _en_foso - dt <= 0.8:
 		hud.hint("Trepa por los sillares junto al puente: sube y termina de pasarlo")
 	if not _busy and p.y < -11.0:
 		_fall()
+
+## Al Castillo de Agua: primero la brecha, luego el pie de la subida y al final la rueda.
+func _hacia_la_rueda(p: Vector3) -> Vector3:
+	if p.y > 2.6 and p.x > 58.7:
+		return Vector3(69.2, 5.0, 3.95)
+	return Vector3(62.4, 1.9, -4.3) if p.x > 58.8 else Vector3(57.4, 2.4, 5.4)
 
 func marker() -> Variant:
 	var pp: Vector3 = player.global_position
@@ -305,7 +330,7 @@ func marker() -> Variant:
 		return RuinasExteriores.ESCALERA + Vector3.UP * 1.6 if pp.y > 2.0 and pp.z < -11.0 else Vector3(2.0, 1.6, 0.0)
 	var mejor = null
 	var cerca := INF
-	for q in [[304, Vector3(25.5, 1.6, -7.5) if not mec.abierta(300) else Vector3(20, 1.8, -13.2)], [314, Vector3(10.6, 1.6, 5.8) if not mec.abierta(310) else Vector3(32.6, 1.8, -1.85)], [330, Vector3(62.5, 1.8, -0.8)]]:
+	for q in [[304, Vector3(25.5, 1.6, -7.5) if not mec.abierta(300) else Vector3(20, 1.8, -13.2)], [314, Vector3(8.5, 1.6, -5.2) if not mec.abierta(310) else Vector3(32.6, 1.8, -1.85)], [330, _hacia_la_rueda(pp)]]:
 		if mec.echada(q[0]) or (q[0] == 330 and not mec.echada(304)):
 			continue
 		var l := (q[1] as Vector3).distance_to(player.global_position)
