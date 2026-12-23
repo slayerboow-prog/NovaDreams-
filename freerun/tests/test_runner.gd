@@ -7494,7 +7494,7 @@ func t_parkour_auto() -> void:
 	# Kong → backflip: sale del propio kong, sin que el juego lo eleve
 	await place(Vector3(0, 0.1, -8), Vector3.FORWARD)
 	moves.clear(); landings.clear()
-	var kb := {"kong": 0.0, "flip": 0.0, "asked": false, "vy": 0.0, "dvy": 0.0, "hk": 0.0, "hf": 0.0, "salto": 0.0, "h": -1.0}
+	var kb := {"kong": 0.0, "flip": 0.0, "asked": false, "vy": 0.0, "dvy": 0.0, "hk": 0.0, "hf": 0.0, "salto": 0.0, "h": -1.0, "v0": 0.0}
 	var ksk: Skeleton3D = game.rig.human.skeleton
 	var kpb := ksk.find_bone("pelvis")
 	await run(func(i, f):
@@ -7502,9 +7502,10 @@ func t_parkour_auto() -> void:
 		var hy := (ksk.global_transform * ksk.get_bone_global_pose(kpb)).origin.y
 		if kb.asked and kb.h > 0.0:
 			kb.salto = maxf(kb.salto, hy - float(kb.h))
+			if player.state == PlayerController.State.AIR and kb.v0 == 0.0:
+				kb.hk = float(kb.h)               # cadera al soltar las manos y velocidad real del empuje
+				kb.v0 = maxf(player.velocity.y, 0.01)
 			kb.hf = maxf(kb.hf, hy)
-		elif player.state == PlayerController.State.VAULT:
-			kb.hk = maxf(kb.hk, hy)
 		kb.h = hy
 		i.move = Vector2(0, 1.0); i.sprint = true
 		var in_v: bool = player.state == PlayerController.State.VAULT
@@ -7522,8 +7523,10 @@ func t_parkour_auto() -> void:
 		func(): return kb.asked and player.state == PlayerController.State.GROUND)
 	check("Kong → backflip: misma altura e inercia del kong, solo un empujoncito de manos (kong %.2f m · mortal %.2f m)" % [kb.kong, kb.flip],
 		kb.asked and kb.flip > 0.0 and kb.flip < kb.kong + 0.3 and moves.size() >= 2, "%s %s" % [moves, kb])
-	check("Kong → backflip: el cuerpo no se eleva solo (cadera: kong %.2f m, mortal %.2f m; mayor subida por fotograma %.0f mm)" % [kb.hk, kb.hf, kb.salto * 1000.0],
-		kb.hf < kb.hk + 0.2 and kb.salto < 0.09, str(kb))
+	# Empujado hacia arriba (foto de referencia): sube lo que da ese empuje, v²/2g, y no más
+	var balistica: float = kb.v0 * kb.v0 / (2.0 * player._air_gravity_base())
+	check("Kong → backflip: el cuerpo no se eleva solo (cadera: al soltar %.2f m, arriba %.2f m; el empuje da %.2f m; mayor subida por fotograma %.0f mm)" % [kb.hk, kb.hf, balistica, kb.salto * 1000.0],
+		kb.v0 > 0.0 and kb.hf < kb.hk + balistica + 0.12 and kb.salto < 0.09, str(kb))
 	Settings.parkour_auto = false
 
 ## Animaciones de Mixamo: cargan, se usan en su movimiento y caen bien (mortal adelante en su

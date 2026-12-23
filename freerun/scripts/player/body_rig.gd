@@ -1245,7 +1245,20 @@ func _vault_support() -> void:
 	for k in contacts.keys():
 		if float(contacts[k]) > 0.0:
 			ik[k] = contacts[k]
-	pivot.global_position.y += _kong_sube(player.vault_progress()) * (1.0 - _kong_mortal())
+	# Si se pide el mortal con el empuje ya empezado, se queda con lo que haya subido (quitárselo hundía la cadera)
+	if _kong_mortal() <= 0.0:
+		_sube = _kong_sube(player.vault_progress())
+	pivot.global_position.y += _sube
+	# Mortal pedido con las manos ya apoyadas: el pecho cambia de inclinación deprisa y la cadera
+	# lo seguía a golpes; aquí su velocidad cambia poco a poco
+	var dt := get_process_delta_time()
+	var y := pivot.global_position.y
+	if _kong_mortal() > 0.0 and float(player.vault.get("ask_s", 0.0)) > 0.3 and dt > 0.0:
+		var vy := clampf((y - _cadera_y) / dt, _cadera_v - CADERA_ACEL * dt, _cadera_v + CADERA_ACEL * dt)
+		y = _cadera_y + clampf(vy, -1.0, 3.0) * dt
+		pivot.global_position.y = y
+	_cadera_v = (y - _cadera_y) / maxf(dt, 0.001)
+	_cadera_y = y
 	_solve_contacts({}, 0.0, _reachable(ik, targets), targets)
 	_vault_no_clip()
 	_last_ik = ik
@@ -3642,6 +3655,11 @@ var _vault_ade := Vector3.ZERO           # posición del centro del cuerpo respe
 var _exit_ade := Vector3.ZERO            # adelanto que traía al soltar las manos: se deshace en unas décimas, sin tirón hacia atrás
 var _exit_drop := 0.0
 var _exit_sube := 0.0
+var _sube := 0.0
+var _cadera_y := 0.0
+var _cadera_v := 0.0
+const CADERA_ACEL := 30.0
+const EXIT_TARDE := 0.66
 var _era_mortal := false
 var _exit_t := 0.0
 
@@ -3653,7 +3671,7 @@ func _vault_exit_height(st: int) -> void:
 		if st == PlayerController.State.AIR and player.tricks.active:
 			_exit_drop = clampf(pivot.global_position.y - player.global_position.y - _vault_com, 0.0, 0.8)
 			_exit_t = maxf(player.time_to_ground(), 0.2)
-			_exit_sube = 0.4 if _era_mortal else 0.0
+			_exit_sube = 1.0 if _era_mortal else 0.0
 			_exit_ade = ObstacleSensor.flat(_vault_ade - (pivot.global_position - player.global_position)).limit_length(0.5)
 		_vault_com = -1.0
 	if st != PlayerController.State.AIR:
@@ -3661,8 +3679,8 @@ func _vault_exit_height(st: int) -> void:
 		_exit_ade = Vector3.ZERO
 	pivot.global_position += _exit_ade * (1.0 - _smooth(player.state_time / 0.35))
 	if _exit_drop > 0.0:
-		# kong con mortal atrás: el empuje de las manos sube el cuerpo enseguida, encima del obstáculo
-		pivot.global_position.y -= _exit_drop * (1.0 - _smooth(player.state_time / _exit_sube) if _exit_sube > 0.0 else clampf(player.time_to_ground() / _exit_t, 0.0, 1.0))
+		# kong con mortal atrás: sube solo lo que da el empuje; la altura perdida al apoyarse se recupera ya cayendo
+		pivot.global_position.y -= _exit_drop * (clampf(player.time_to_ground() / (_exit_t * EXIT_TARDE), 0.0, 1.0) if _exit_sube > 0.0 else clampf(player.time_to_ground() / _exit_t, 0.0, 1.0))
 
 var _snap := 0.0
 var _snap_hold := 0.0
