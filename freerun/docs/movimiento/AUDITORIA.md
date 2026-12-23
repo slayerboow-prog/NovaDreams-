@@ -440,3 +440,10 @@ Antes los brazos seguían al frente hasta que el pecho estaba encima del muro. A
 bajan hacia él desde unos 2 m; las manos apoyan con los hombros todavía a unos 0,3 m por detrás del borde, los hombros pasan girando sobre los brazos y
 se empuja sin tirón (cadera ≤ 0,07 m por fotograma). La espalda va más larga al recoger las piernas y el paso dura 0,66 s (antes 0,72).
 Se mide en `circuito --solo=rodadas`.
+
+### Kong según las fotos de referencia (normal y de cabeza)
+
+Cuatro momentos: vuelo estirado con los brazos al frente y abajo; manos más abiertas que los hombros y rodillas pasando entre los brazos; empuje junto
+a la cadera; brazos lanzados atrás con las rodillas en el pecho hasta preparar la caída. En el kong normal el apoyo sale ahora de por dónde va el cuerpo
+(`_kong_normal`): antes la cadera se quedaba clavada contra las manos entre el 30 y el 65 % del paso y luego salía disparada.
+Los kongs dobles, largos y con mortal conservan sus apoyos propios. Se mide en `circuito --solo=kong` (muros de 1, 1,1 y 1,3 m).
