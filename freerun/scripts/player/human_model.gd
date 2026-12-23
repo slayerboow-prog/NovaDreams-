@@ -41,6 +41,7 @@ var wrists := {}          # muñecas del BodyRig: giro de la mano respecto al an
 var hand_goals := {}
 var brazos: AtletaBrazos            # los brazos no atraviesan las piernas en el aire
 var foot_dirs := {}
+var pie_rumbo := {}                    # lado -> [hacia dónde apunta la puntera en planta (mundo), peso]: el pie plantado no pivota
 ## Fluidez: ningún hueso de la malla gira más deprisa que esto entre dos fotogramas. Los cambios
 ## de golpe (agarrarse a un borde, empezar a subir, soltarse) se reparten en unos pocos fotogramas
 ## en vez de saltar; los movimientos normales (carrera, mortales, apoyos) van muy por debajo.
@@ -746,6 +747,13 @@ func _tobillos() -> void:
 		var meta := tob_libre
 		var gp := skeleton.get_bone_global_pose(fi)
 		var r := rot * (gp.basis.orthonormalized() * skeleton.get_bone_global_rest(fi).basis.orthonormalized().inverse())
+		if pie_rumbo.has(sd):
+			var plan := Vector3(r.z.x, 0.0, r.z.z)
+			if plan.length() > 0.2:
+				var gira := clampf(plan.signed_angle_to(pie_rumbo[sd][0], Vector3.UP), -0.7, 0.7) * float(pie_rumbo[sd][1])
+				gp.basis = Basis((rot.inverse() * Vector3.UP).normalized(), gira) * gp.basis
+				r = Basis(Vector3.UP, gira) * r
+				skeleton.set_bone_global_pose(fi, gp)
 		var ad: Vector3 = r.z                          # del talón a la punta
 		var ar: Vector3 = r.y                          # de la suela al empeine
 		var lat: Vector3 = r.x

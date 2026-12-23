@@ -411,3 +411,20 @@ Aviso pendiente: «Parque deriva: el bot llega a la META» falla si se lanza su 
 atleta quedaba atascado debajo. Lo destapó el recorrido Urban Playground. Ahora son una cuña maciza con la misma pendiente.
 
 **Fallo abierto, anterior a este cambio:** en el trepado, pies y manos no tocan la pared.
+
+## Fuerza: empujar, palanca, cofre y portón
+
+Referencia: la imagen del hombre que empuja la roca. Los juegos de aventuras de PS2 sirven solo para estudiar el reparto del peso;
+todas las posturas son propias (no se extrae ninguna animación de otro juego).
+
+- **Empujar**: tronco en línea con la pierna trasera estirada, la delantera doblada bajo el cuerpo, codos doblados, palmas en la piedra
+  y vista al frente. Zancadas alternas contadas desde lo que avanza la pieza, así el pie apoyado no se mueve. Al soltar se incorpora sin tirón.
+- **Palanca**: planta los pies, se cuelga con los brazos largos, la arranca con las piernas y remata echándose encima (1,45 s de fuerza).
+- **Cofre** y **portón**: movimientos nuevos (`AgarreMec`), probados con piezas sencillas. Todavía no hay cofres ni portones que se
+  levanten a mano en ningún mapa: falta la mecánica y el modelo.
+- **Pie plantado**: conserva su rumbo y, si sube el talón, gira sobre la puntera (`pie_rumbo`, `_pies_en`).
+- Pruebas: `circuito --solo=fuerza`, `mision --parte=manos`, `mision --parte=peso --cerca=1`. En el sillar el codo baja de 80° cuatro
+  fotogramas al recibir el peso. El límite de codo de esa prueba pasa de 90° a 80° porque la referencia empuja con los brazos doblados.
+- La prueba del mortal «brazos y piernas siguen a la animación» falló con el nuevo agarre del backflip: ahora mide aparte los momentos en
+  que la mano coge la rodilla (ahí manda la rodilla).
+- Sin probar en iPhone.

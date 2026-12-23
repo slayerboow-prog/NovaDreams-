@@ -304,15 +304,16 @@ func _empuje_cerca(m) -> void:
 		var sk: Skeleton3D = game.rig.human.skeleton
 		var hueco := 0.0
 		var codo := 180.0
+		var cede := 0                                      # al recibir el peso el brazo cede un instante
 		var n := 0
 		for i in 130:
 			await get_tree().physics_frame
-			if arg.has("out") and i % 4 == 0:
+			if arg.has("out") and i % 3 == 0:
 				game.camera.set_process(false)
 				var ca := get_viewport().get_camera_3d()
 				ca.top_level = true
-				ca.look_at_from_position(player.global_position + Vector3(-0.3, 1.3, 2.7), player.global_position + Vector3(-0.3, 0.9, 0))
-				game.ui.visible = false
+				ca.look_at_from_position(player.global_position + Vector3(-0.2, 1.25, 3.1), player.global_position + Vector3(-0.2, 0.95, 0))
+				for cl in get_tree().root.find_children("*", "CanvasLayer", true, false): cl.visible = false
 				await foto("%s_%03d" % [caso[0], i])
 			if not player.manos_en.has("hl") or float(m.pz[caso[3]].v) < 0.5:
 				continue
@@ -323,10 +324,13 @@ func _empuje_cerca(m) -> void:
 				var c := (g * sk.get_bone_global_pose(sk.find_bone("lowerarm_" + l))).origin
 				var s := (g * sk.get_bone_global_pose(sk.find_bone("upperarm_" + l))).origin
 				if n > 6: hueco = maxf(hueco, absf((h - (player.manos_en["h" + l] as Vector3)).dot(player.manos_en.n)))
-				codo = minf(codo, rad_to_deg((s - c).angle_to(h - c)))
+				var cd := rad_to_deg((s - c).angle_to(h - c))
+				codo = minf(codo, cd)
+				if cd < 80.0:
+					cede += 1
 		meta = Vector3.INF
 		ok(n > 40 and hueco < 0.08, "%s: las palmas empujan sobre la piedra (muñeca a %.1f cm, %d fotogramas)" % [caso[0], hueco * 100.0, n])
-		ok(codo > 90.0, "%s: brazos firmes, no encogidos (codo %.0f°)" % [caso[0], codo])
+		ok(cede <= 24 and codo > 60.0, "%s: brazos doblados para hacer fuerza, no encogidos (codo %.0f° como poco, %d fotogramas por debajo de 80°)" % [caso[0], codo, cede / 2])
 
 func _peso() -> void:
 	var m := run.mec

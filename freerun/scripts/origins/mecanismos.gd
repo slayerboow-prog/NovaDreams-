@@ -274,7 +274,8 @@ func _empujar(dt: float) -> void:
 	# manos a la altura del hombro del atleta, no del centro de la pieza
 	var des := 0.0 if e.nombre == "estatua" else clampf((pj - cara).dot(lat), -0.35, 0.35)
 	player.manos_en = {"hl": plaza.to_global(cara + _piel(e, dir, lat, des - 0.17, alto)), "hr": plaza.to_global(cara + _piel(e, dir, lat, des + 0.17, alto)),
-		"w": firme, "inclina": 0.47 if e.nombre == "estatua" else 0.4, "n": -dir}
+		"w": firme, "inclina": 0.66 if e.nombre == "estatua" else 0.56, "baja": 0.17 if e.nombre == "estatua" else 0.22, "n": plaza.global_basis * -dir,
+		"avance": (e.off as Vector3).dot(dir), "base": float(e.lado) * 0.5 - minf(-_piel(e, dir, lat, des - 0.17, alto).dot(dir), -_piel(e, dir, lat, des + 0.17, alto).dot(dir))}
 	if _empuja < 0.28:
 		return
 	var tope := (0.95 if e.nombre == "estatua" else 1.25) * clampf(w.length(), 0.4, 1.0)

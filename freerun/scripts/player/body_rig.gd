@@ -30,7 +30,8 @@ var _grab_s := 0.0
 var _wrap_s := 0.0
 var wrap_w := 0.0                 # tirabuzón: brazos cruzados pegados al pecho (IK)
 const GRAB_KINDS := ["back", "front", "side", "gainer", "chutada"]
-var _retro := 0.0                 # cuánto se queda atrás el cuerpo al empujar una piedra
+var _retro := 0.0
+var _ult_manos := {}                    # lo último que empujaba: al soltar, el cuerpo se incorpora sin tirón                 # cuánto se queda atrás el cuerpo al empujar una piedra
 var _accel := 0.0                 # aceleración suavizada (inclinación al arrancar/frenar)
 # Apoyos (IK): punto del suelo donde está plantada cada mano/pie y peso del apoyo
 var plants := {}
@@ -42,6 +43,7 @@ const ARM_L2 := 0.28
 const HAND_R := 0.055
 const LEG_L1 := 0.43
 const LEG_L2 := 0.45
+const PUNTERA := 0.15                    # del tobillo a la puntera
 const SOLE := 0.05
 
 # Paleta de identidad propia: sudadera turquesa, pantalón carbón, zapatillas naranja.
@@ -409,6 +411,7 @@ func _process(dt: float) -> void:
 		(w as Node3D).basis = Basis()           # la muñeca vuelve recta; los apoyos la doblan
 	if human:
 		human.foot_dirs.clear()
+		human.pie_rumbo.clear()
 		human.hand_goals.clear()                # agarres de la malla: solo los del fotograma actual
 		human.wrist_aim.clear()
 	var st := player.state
@@ -487,19 +490,23 @@ func _process(dt: float) -> void:
 				var am := AgarreMec.postura(target, player.manos_en.cuerpo)
 				drop += float(am[0])
 				tilt = Basis(Vector3.RIGHT, -float(am[1])) * tilt
-			_manos_w = lerpf(_manos_w, float(player.manos_en.get("w", 0.0)), 1.0 - exp(-14.0 * dt))
-			if _manos_w > 0.02:
-				var inc := float(player.manos_en.get("inclina", 0.0)) * _manos_w
-				tilt = Basis(Vector3.RIGHT, -inc * 0.85) * tilt      # se echa entero sobre lo que empuja: la espalda larga y las piernas detrás
-				target.spine.x -= inc * 0.2
+			_manos_w = lerpf(_manos_w, float(player.manos_en.get("w", 0.0)), 1.0 - exp(-(14.0 if player.manos_en.has("hl") else 7.0) * dt))
+			if player.manos_en.has("hl"):
+				_ult_manos = player.manos_en
+			elif player.manos_en.has("cuerpo") or _manos_w < 0.02:
+				_ult_manos = {}
+			if _manos_w > 0.02 and not _ult_manos.is_empty():
+				var inc := float(_ult_manos.get("inclina", 0.0)) * _manos_w
+				tilt = Basis(Vector3.RIGHT, -inc * 1.02) * tilt      # se echa entero sobre lo que empuja, con la espalda larga
+				target.spine.x = lerpf(target.spine.x, inc * 0.12, _manos_w)
 				# Con las dos manos fijas los hombros no se giran a cada paso: se quedan a la par de las dos palmas
 				var escora := 0.0
-				if player.manos_en.has("hl"):
-					escora = clampf(((player.manos_en.hl as Vector3) - (player.manos_en.hr as Vector3)).dot(player.manos_en.n) / 0.34, -0.4, 0.4)
+				if _ult_manos.has("hl"):
+					escora = clampf(((_ult_manos.hl as Vector3) - (_ult_manos.hr as Vector3)).dot(_ult_manos.n) / 0.34, -0.4, 0.4)
 				target.spine.y = lerpf(target.spine.y, escora, _manos_w)
 				target.spine.z = lerpf(target.spine.z, 0.0, _manos_w)
-				target.neck.x += inc * 0.6
-				drop += 0.09 * inc
+				target.neck.x = lerpf(target.neck.x, 0.0, _manos_w) + inc * 0.85      # la vista al frente, por encima de las manos
+				drop += float(_ult_manos.get("baja", 0.09 * inc)) * _manos_w
 			if player.stun > 0.0:
 				if player.land_quality == "sloppy" and player.land_timer < 1.0:
 					var tz := Caidas.tropiezo(self, target, clampf(player.stun / maxf(player.t.stun_time, 0.05), 0.0, 1.0), spd,
@@ -812,14 +819,14 @@ func _process(dt: float) -> void:
 	pivot.position = Vector3(0.0, COM_HEIGHT - body_drop, 0.0)   # (los apoyos desplazan el cuerpo cada fotograma)
 	if st == PlayerController.State.GROUND and player.manos_en.has("cuerpo"):
 		pivot.position.z = -float(player.manos_en.cuerpo.adelante)
-	elif st == PlayerController.State.GROUND and player.manos_en.has("hl") and _manos_w > 0.05:
+	elif st == PlayerController.State.GROUND and _ult_manos.has("hl") and _manos_w > 0.02:
 		# Los pies se quedan atrás lo que piden los brazos: codos casi estirados, no encogidos contra la cara
 		pivot.position.z = 0.0
 		var hom := ((joints.shoulder_l as Node3D).global_position + (joints.shoulder_r as Node3D).global_position) * 0.5
-		var al := hom - ((player.manos_en.hl as Vector3) + (player.manos_en.hr as Vector3)) * 0.5
-		var hay: float = al.dot(player.manos_en.n)
-		var pide := sqrt(maxf(0.47 * 0.47 - al.y * al.y, 0.04))      # cuanto más bajas las manos, más cerca el cuerpo
-		_retro = lerpf(_retro, clampf(pide + 0.03 - hay, 0.0, 0.5), 1.0 - exp(-7.0 * dt))
+		var al := hom - ((_ult_manos.hl as Vector3) + (_ult_manos.hr as Vector3)) * 0.5
+		var hay: float = al.dot(_ult_manos.n)
+		var pide := sqrt(maxf(0.52 * 0.52 - al.y * al.y, 0.04))      # cuanto más bajas las manos, más cerca el cuerpo
+		_retro = lerpf(_retro, clampf(pide + 0.03 - hay, 0.0, 0.8), 1.0 - exp(-12.0 * dt))
 		pivot.position.z = _retro * _manos_w
 	else:
 		_retro = 0.0
@@ -861,14 +868,23 @@ func _process(dt: float) -> void:
 	elif st == PlayerController.State.GROUND and player.manos_en.has("cuerpo") and ik_enabled:
 		var cp: Dictionary = player.manos_en.cuerpo
 		_solve_contacts({}, dt, {"fl": cp.pw, "fr": cp.pw}, _pies_en(cp.pies))
+		_rumbo_pies(cp.pw)
 		if human:
 			AgarreMec.manos(self, player.manos_en.agarre)
-	elif st == PlayerController.State.GROUND and _manos_w > 0.05 and player.manos_en.has("hl") and ik_enabled:
-		_solve_contacts({}, dt, {"hl": _manos_w, "hr": _manos_w}, {"hl": player.manos_en.hl, "hr": player.manos_en.hr})
+	elif st == PlayerController.State.GROUND and _manos_w > 0.02 and _ult_manos.has("hl") and ik_enabled:
+		var apy := {"hl": _ult_manos.hl, "hr": _ult_manos.hr}
+		if _ult_manos.has("avance"):
+			var cm: Vector3 = ((apy.hl as Vector3) + (apy.hr as Vector3)) * 0.5
+			apy.merge(_pies_en(AgarreMec.pasos(_ult_manos.avance, Vector3(cm.x, player.global_position.y, cm.z), _ult_manos.n, _ult_manos.get("base", 0.0))))
+		var pw := {}
+		for c in apy: pw[c] = _manos_w
+		_solve_contacts({}, dt, pw, apy)
+		if apy.has("fl"):
+			_rumbo_pies(_manos_w)
 		if human and _manos_w > 0.5:
 			for side in ["l", "r"]:
-				var mn: Vector3 = player.manos_en.n
-				human.hand_goals[side] = [(player.manos_en["h" + side] as Vector3) + mn * 0.05 - Vector3.UP * 0.05, (mn * 0.3 + Vector3.DOWN + global_basis.x * (0.55 if side == "r" else -0.55)).normalized(),
+				var mn: Vector3 = _ult_manos.n
+				human.hand_goals[side] = [(_ult_manos["h" + side] as Vector3) + mn * 0.05 - Vector3.UP * 0.05, (mn * 0.3 + Vector3.DOWN + global_basis.x * (0.55 if side == "r" else -0.55)).normalized(),
 					(Vector3.UP + global_basis.x * (-0.15 if side == "r" else 0.15)).normalized(), -mn, 1.0]
 	elif st == PlayerController.State.GROUND and player.zancada.cargando:
 		var ap := Unilateral.apoyo(self)
@@ -1471,6 +1487,12 @@ func limb_end(c: String) -> Vector3:
 		"fr": return (joints.knee_r as Node3D).global_transform * Vector3(0, -LEG_L2, 0)
 	return Vector3.ZERO
 
+## Las punteras miran adelante, algo abiertas, y no giran aunque lo hagan la cadera y la rodilla.
+func _rumbo_pies(w: float) -> void:
+	if human:
+		for sd in ["l", "r"]:
+			human.pie_rumbo[sd] = [(-global_basis.z).rotated(Vector3.UP, 0.16 if sd == "l" else -0.16), w]
+
 ## Pies plantados: el punto en planta lo da quien los pone; la altura, el suelo que hay debajo.
 func _pies_en(l: Dictionary) -> Dictionary:
 	var out := {}
@@ -1478,6 +1500,9 @@ func _pies_en(l: Dictionary) -> Dictionary:
 	for c: String in l:
 		var q: Vector3 = l[c]
 		var gy := player.sensor.ground_below(Vector3(q.x, y0 + 0.5, q.z))
+		# con el talón arriba el pie gira sobre la puntera: el tobillo avanza y la puntera no se mueve
+		var h := minf(_talon(c), 0.147)
+		q -= global_basis.z * (PUNTERA - sqrt(PUNTERA * PUNTERA - h * h))
 		out[c] = Vector3(q.x, (gy if absf(gy - y0) < 0.35 else y0) + SOLE + (q.y - y0) + _talon(c), q.z)
 	return out
 

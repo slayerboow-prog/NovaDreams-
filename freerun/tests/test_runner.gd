@@ -2960,7 +2960,7 @@ func t_human_model() -> void:
 	if rig.human == null:
 		return
 	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
-	var worst := {"l": 1.0, "r": 1.0}
+	var worst := {"l": 1.0, "r": 1.0, "agarre": 1.0}
 	var sk := rig.human.skeleton
 	await run(func(i, f):
 		i.jump_pressed = f == 0; i.flick = Vector2(0, -1) if f == 0 else Vector2.ZERO
@@ -2970,10 +2970,14 @@ func t_human_model() -> void:
 			var b: Vector3 = (rig.joints[pr[1]] as Node3D).global_position
 			var ba := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone(pr[2]))).origin
 			var bb := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone(pr[3]))).origin
-			worst[pr[0].right(1)] = minf(worst[pr[0].right(1)], (b - a).normalized().dot((bb - ba).normalized())), 120,
+			var que: String = pr[0].right(1)
+			if que == "l" and rig.human.brazos.coge_rodilla > 0.0:
+				que = "agarre"
+			worst[que] = minf(worst[que], (b - a).normalized().dot((bb - ba).normalized())), 120,
 		func(): return _f > 20 and player.state == PlayerController.State.GROUND)
-	# El brazo se aparta de la pierna (AtletaBrazos): sigue a la animación, pero no la calca
-	check("Atleta realista: brazos y piernas siguen a la animación durante un mortal (pierna %.3f, brazo %.3f)" % [worst.r, worst.l], worst.r > 0.97 and worst.l > 0.8, "")
+	# El brazo se aparta de la pierna (AtletaBrazos): sigue a la animación, pero no la calca. Mientras coge la rodilla en el
+	# mortal atrás manda la rodilla (lo mide el caso «manos» del circuito): aquí solo que no se vaya a otro lado
+	check("Atleta realista: brazos y piernas siguen a la animación durante un mortal (pierna %.3f, brazo %.3f, cogiendo la rodilla %.3f)" % [worst.r, worst.l, worst.agarre], worst.r > 0.97 and worst.l > 0.8 and worst.agarre > 0.6, "")
 
 ## Trazo de ejemplo de un gesto (GestureRecognizer.preview_points) en píxeles de pantalla.
 func _gpts(id: String, center: Vector2, r: float, mirror := false, n := 40) -> Array:

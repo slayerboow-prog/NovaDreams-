@@ -997,3 +997,133 @@ func c_dive_auto() -> void:
 		if c[6]:
 			check("dive_auto: %s, primero tocan los pies" % c[0], float(e.get("pies", -1.0)) > 0.18, "manos %.2f m por encima de los pies" % float(e.get("pies", -1.0)))
 		check("dive_auto: %s" % c[0], rueda == c[6] and bails == 0 and n < 239, "%s %d v %.1f" % [moves, n, player.horizontal_velocity().length()])
+
+## Fuerza: empujar, palanca, cofre y portón con piezas sencillas. Manos en la pieza y pies apoyados que no resbalan.
+func c_fuerza() -> void:
+	var o := Vector3(0, 0, 40)
+	var mira := Vector3(0, 0, -1)
+	var ver := []
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--ver="):
+			ver = Array(a.substr(6).split(","))
+	for es: String in ["empuje", "palanca", "cofre", "porton"]:
+		if not ver.is_empty() and not es in ver:
+			continue
+		await pon(o + Vector3(0, 0.05, 0))
+		player.facing = mira
+		await frames(25)
+		var pieza := _pieza_fuerza(es)
+		var t := 0.0
+		var s := 0.0
+		var v := 0.0
+		var mano := 0.0
+		var pies := {}
+		var resbala := 0.0
+		var salto := 0.0
+		var cuando := 0.0
+		var cabeza := Vector3.INF
+		var n := 0
+		var sitio := player.global_position
+		var sk: Skeleton3D = rig.human.skeleton
+		var dura := 4.6 if es == "empuje" else AgarreMec.dura(es) + 0.4
+		while t < dura:
+			player.facing = mira
+			var g := {}
+			if es == "empuje":
+				var w := smoothstep(0.0, 0.35, t) * (1.0 - smoothstep(3.8, 4.3, t))
+				v = move_toward(v, 1.0 if t > 0.6 and t < 3.6 else 0.0, 1.4 / 60.0)
+				s += v / 60.0
+				player.global_position = Vector3(sitio.x, player.global_position.y, sitio.z - s)
+				pieza.position.z = sitio.z - s - 0.55
+				var c := Vector3(o.x, 1.12, pieza.position.z)
+				g = {"l": {"p": c + Vector3(-0.17, 0, 0), "w": w}, "r": {"p": c + Vector3(0.17, 0, 0), "w": w}}
+				player.manos_en = {"hl": g.l.p, "hr": g.r.p, "w": w, "inclina": 0.66, "baja": 0.17, "n": -mira, "avance": s} if w > 0.0 else {}
+			elif t < AgarreMec.dura(es):
+				s = AgarreMec.fuerza(es, t)
+				var k := AgarreMec.pieza(es, s) if s < 1.0 else 1.0
+				_mueve_fuerza(es, pieza, k)
+				var c := AgarreMec.cuerpo(es, t, sitio, mira)
+				g = AgarreMec.agarre(es, pieza.global_transform, k, mira, float(c.manos))
+				player.manos_en = {"cuerpo": c, "agarre": g}
+			else:
+				player.manos_en = {}
+			await get_tree().physics_frame
+			await get_tree().process_frame
+			await _foto_fuerza(es, n)
+			for sd in g:
+				if float(g[sd].w) > 0.99:
+					var h := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("hand_" + sd))).origin
+					mano = maxf(mano, h.distance_to(g[sd].p))
+			for sd in ["l", "r"]:
+				var b := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("ball_" + sd))).origin
+				var fijo := false
+				if es == "empuje":
+					var f0 := fposmod(s / (AgarreMec.PASO_L / AgarreMec.APOYO) + (0.06 if sd == "l" else 0.56), 1.0)
+					fijo = t > 0.8 and t < 3.5 and f0 > 0.05 and f0 < AgarreMec.APOYO - 0.06
+				else:
+					fijo = s > 0.0 and s < 1.0
+				if fijo and pies.has(sd):
+					resbala = maxf(resbala, Vector2(b.x - pies[sd].x, b.z - pies[sd].z).length())
+				elif fijo:
+					pies[sd] = b
+				else:
+					pies.erase(sd)
+			var cb := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("head"))).origin
+			if cabeza != Vector3.INF: 
+				if cb.distance_to(cabeza) > salto:
+					salto = cb.distance_to(cabeza)
+					cuando = t
+			cabeza = cb
+			t += 1.0 / 60.0
+			n += 1
+		player.manos_en = {}
+		pieza.queue_free()
+		check("fuerza: %s, las manos en la pieza" % es, mano < 0.14, "muñeca a %.1f cm como mucho" % (mano * 100.0))
+		check("fuerza: %s, el pie apoyado no resbala" % es, resbala < 0.035, "%.1f cm" % (resbala * 100.0))
+		check("fuerza: %s, sin tirones" % es, salto < 0.05, "la cabeza se mueve %.1f cm por fotograma (en %.2f s)" % [salto * 100.0, cuando])
+
+func _pieza_fuerza(es: String) -> Node3D:
+	var n := Node3D.new()
+	add_child(n)
+	var o := player.global_position
+	var cajas := []
+	match es:
+		"empuje": cajas = [[Vector3(0, 0.9, -0.7), Vector3(1.4, 1.8, 1.4), 0]]
+		"palanca": cajas = [[Vector3(0, 0.6, 0), Vector3(0.06, 1.2, 0.06), 0], [Vector3(0, 1.17, 0), Vector3(0.5, 0.045, 0.045), 0], [Vector3(0, -0.25, 0), Vector3(0.5, 0.5, 0.3), 1]]
+		"cofre": cajas = [[Vector3(0, 0.05, 0.25), Vector3(0.9, 0.1, 0.5), 0], [Vector3(0, -0.27, 0.25), Vector3(0.86, 0.52, 0.48), 1]]
+		"porton": cajas = [[Vector3(0, 1.4, -0.12), Vector3(1.6, 2.8, 0.2), 0], [Vector3(-1.0, 1.6, -0.12), Vector3(0.36, 3.2, 0.4), 1], [Vector3(1.0, 1.6, -0.12), Vector3(0.36, 3.2, 0.4), 1]]
+	n.position = {"empuje": o + Vector3(0, 0, -0.55), "palanca": o + Vector3(0, 0.5, -1.2), "cofre": o + Vector3(0, 0.56, -0.92), "porton": o + Vector3(0, 0.25, -0.4)}[es]
+	for c in cajas:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = c[1]
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.6, 0.52, 0.4) if c[2] == 0 else Color(0.42, 0.4, 0.38)
+		bm.material = m
+		mi.mesh = bm
+		mi.position = c[0]
+		n.add_child(mi)
+		if c[2] == 1:
+			mi.top_level = true
+			mi.global_position = n.position + (c[0] as Vector3)
+			if es == "porton": mi.global_position.y = 1.6
+	if es != "empuje": _mueve_fuerza(es, n, 0.0)
+	return n
+
+func _mueve_fuerza(es: String, n: Node3D, k: float) -> void:
+	match es:
+		"palanca": n.rotation.x = 0.527 + 0.78 * k
+		"cofre": n.rotation.x = -1.75 * k
+		"porton": n.position.y = 0.25 + 1.62 * k
+
+func _foto_fuerza(es: String, n: int) -> void:
+	if fotos == "" or n % (5 if es == "porton" else 3) != 0:
+		return
+	var p := player.global_position + Vector3(0, 0.95, -0.35)
+	for v in ([["a", Vector3(3.6, 0.25, 0.0)], ["b", Vector3(2.4, 0.7, 2.3)]] if es != "cofre" and es != "porton" else [["a", Vector3(3.4, 0.35, 1.6)], ["b", Vector3(2.0, 0.3, 3.2)]] if es == "porton" else [["a", Vector3(3.6, 0.25, 0.0)], ["b", Vector3(2.4, 0.9, -2.3)]]):
+		cam.global_position = p + v[1]
+		cam.look_at(p)
+		RenderingServer.render_loop_enabled = true
+		await RenderingServer.frame_post_draw
+		RenderingServer.render_loop_enabled = false
+		get_viewport().get_texture().get_image().save_jpg("%s/%s_%s_%03d.jpg" % [fotos, es, v[0], n], 0.9)
