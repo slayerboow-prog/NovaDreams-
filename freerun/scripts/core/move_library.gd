@@ -43,7 +43,11 @@ const MOVES := [
 	{"name": "Rail Balance", "cat": "Precision", "lvl": 1, "input": "Andar 2 m sobre un murete o barandilla estrecha (brazos en cruz, sale solo)", "status": "ok"},
 	{"name": "Pole Spin", "cat": "Precision", "lvl": 2, "input": "SALTO corriendo hacia una farola o poste fino: lo agarra, da una vuelta completa y sigue corriendo", "status": "ok"},
 	{"name": "Running Precision", "cat": "Precision", "lvl": 1, "input": "SALTO corriendo a un apoyo estrecho", "status": "ok"},
-	{"name": "Stride", "cat": "Precision", "lvl": 1, "input": "-", "status": "pendiente", "note": "zancadas encadenadas a una pierna"},
+	{"name": "Stride", "cat": "Precision", "lvl": 1, "input": "Corriendo: SALTO otra vez justo al caer (empuja la pierna que recibe y cambia de pierna cada vez)", "status": "ok"},
+	{"name": "Long Stride", "cat": "Precision", "lvl": 1, "input": "Igual que la zancada, a esprint: más larga y más abierta", "status": "ok"},
+	{"name": "One-Leg Side Jump", "cat": "Precision", "lvl": 1, "input": "Corriendo: joystick a un lado + SALTO (empuja la pierna de fuera)", "status": "ok"},
+	{"name": "One-Leg Diagonal Jump", "cat": "Precision", "lvl": 1, "input": "Corriendo: joystick en diagonal + SALTO", "status": "ok"},
+	{"name": "One-Leg Landing", "cat": "Rolls y recepciones", "lvl": 1, "input": "Tras una zancada: suelta el joystick (se queda sobre una pierna y recupera el equilibrio)", "status": "ok"},
 	{"name": "Plyo", "cat": "Precision", "lvl": 1, "input": "SALTO justo al aterrizar (rebote)", "status": "ok"},
 	# --- Paredes ---
 	{"name": "Wall Run", "cat": "Paredes", "lvl": 1, "input": "Mantén SALTO corriendo hacia una pared", "status": "ok"},
@@ -53,7 +57,7 @@ const MOVES := [
 	{"name": "Wall Front", "cat": "Paredes", "lvl": 3, "input": "Desde la pared: rueda ADELANTE", "status": "ok"},
 	{"name": "Wall Flip 180 / Wall Half · Wall Full", "cat": "Paredes", "lvl": 3, "input": "Wall flip + GIRO ½ o 1", "status": "parcial"},
 	{"name": "Wall Spin", "cat": "Paredes", "lvl": 2, "input": "-", "status": "pendiente", "note": "giro apoyando manos en la pared"},
-	{"name": "Palm Flip", "cat": "Paredes", "lvl": 3, "input": "-", "status": "pendiente", "note": "empuje con la mano en la pared"},
+	{"name": "Palm Flip", "cat": "Paredes", "lvl": 3, "input": "Junto a una pared, sin correr: mortal ATRÁS (manos a la pared)", "status": "ok"},
 	# --- Escalada ---
 	{"name": "Wall Climb / Climb Up", "cat": "Escalada", "lvl": 1, "input": "VAULT o AGARRAR ante una pared alta", "status": "ok"},
 	{"name": "Cat Leap", "cat": "Escalada", "lvl": 1, "input": "Salta a un borde alto (o AGARRAR en el aire)", "status": "ok"},
@@ -77,7 +81,7 @@ const MOVES := [
 	{"name": "Parkour Roll", "cat": "Rolls y recepciones", "lvl": 1, "input": "RODAR corriendo", "status": "ok"},
 	{"name": "Safety Roll", "cat": "Rolls y recepciones", "lvl": 1, "input": "RODAR justo antes de caer desde alto", "status": "ok"},
 	{"name": "Drop Landing", "cat": "Rolls y recepciones", "lvl": 1, "input": "Aterrizar limpio desde alto", "status": "ok"},
-	{"name": "Dive Roll", "cat": "Rolls y recepciones", "lvl": 1, "input": "-", "status": "pendiente", "note": "vuelo en plancha antes del roll"},
+	{"name": "Dive Roll", "cat": "Rolls y recepciones", "lvl": 1, "input": "Salto en plancha y RODAR al caer (manos al suelo y rueda)", "status": "ok"},
 	{"name": "Barrel Roll / Side Roll", "cat": "Rolls y recepciones", "lvl": 1, "input": "-", "status": "pendiente"},
 	{"name": "Back Roll", "cat": "Rolls y recepciones", "lvl": 1, "input": "-", "status": "pendiente"},
 	# --- Mortales adelante y atrás ---

@@ -290,6 +290,7 @@ func _ready() -> void:
 	_cap = cap
 	_cap_node = shape
 	sensor = ObstacleSensor.new(self)
+	zancada = Zancada.new(self)
 	spawn_transform = global_transform
 
 # ---------------------------------------------------------------- utilidades
@@ -314,6 +315,7 @@ func respawn() -> void:
 	tricks.reset()
 	stun = 0.0
 	jump_load = 0.0
+	zancada.corta()
 	mad_stage = 0; mad_axis = 99; mad_charge = 0.0; roll_on_land = false; super_jump_q = false; super_hold_t = 0.0; land_flip_t = 0.0; perfect_bonus_t = 0.0; perfect_streak = 0; perfect_ready = 0; mad_twisted = false; chutada_q = false; mad_pre_extra = 0; giro_qs = []
 	keep_t = 0.0; air_grab_t = 0.0; wallflip_t = 0.0; wallrun_hold_t = 0.0; precision_t = 0.0
 	extra_twist_t = 0.0; cork_more = 0; pending_twists.clear(); vault_pref = ""
@@ -340,6 +342,10 @@ func ground_target_speed(mag: float) -> float:
 		var u := clampf((mag - 0.08) / 0.47, 0.0, 1.0)
 		return lerpf(CREEP_SPEED, t.walk_speed, pow(u, 1.6))
 	return lerpf(t.walk_speed, t.run_speed, clampf((mag - 0.55) / 0.3, 0.0, 1.0))
+
+## Saltos a una pierna (zancadas, laterales y recepción sobre una): Zancada decide, el resto lo hace este controlador.
+var zancada: Zancada
+var pierna_apoyo := Callable()              # la pone el cuerpo: qué pie está en el suelo en la carrera (1 derecho, -1 izquierdo)
 
 ## Manos apoyadas en algo del escenario (empujar una piedra, tirar de una palanca): lo rellena cada fotograma quien lo mueve.
 ## {"hl", "hr": punto del mundo, "w": peso 0..1, "inclina": tronco hacia delante, "n": normal de la cara}
@@ -449,6 +455,9 @@ func _physics_process(dt: float) -> void:
 	land_impact = move_toward(land_impact, 0.0, dt * (1.3 if float(last_landing.get("impact", 0.0)) > 6.0 else (1.6 if land_trick else 1.7)))
 	land_timer += dt
 	jump_buffer = t.jump_buffer_time if intent.jump_pressed else maxf(0.0, jump_buffer - dt)
+	if intent.jump_pressed and air_kind == "stride" and state == State.AIR:
+		jump_buffer = 0.28                   # en plena zancada el dedo puede adelantarse un poco
+	zancada.tick(dt)
 	roll_buffer = t.roll_window if intent.action_pressed else maxf(0.0, roll_buffer - dt)
 	if intent.flick != Vector2.ZERO:
 		flick_buffer = intent.flick
@@ -662,6 +671,8 @@ func _state_ground(dt: float) -> void:
 			jump_load += extra
 			jump_load_total += extra
 		jump_load -= dt
+		if zancada.cargando:
+			zancada.lleva()
 		if not hop_q.is_empty():
 			velocity.x = 0.0
 			velocity.z = 0.0
@@ -676,6 +687,9 @@ func _state_ground(dt: float) -> void:
 			pre_twist += dt
 			pre_twist_dir = intent.twist
 		if jump_load <= 0.0:
+			if zancada.cargando:
+				zancada.sale()
+				return
 			_takeoff(jump_load_kind)
 			return
 	elif stun <= 0.0:
@@ -703,6 +717,9 @@ func _state_ground(dt: float) -> void:
 			jump_buffer = 0.0
 			# (el giro en farola agarrando el poste se quitó: saltaba solo al pasar junto a postes)
 			flip_over_q = _flip_requested()
+			if not flip_over_q and flick_timer <= 0.0 and cork_buffer <= 0.0 and kick_timer <= 0.0 and mad_stage == 0 and not super_jump_q \
+					and zancada.intenta(spd):
+				return                         # zancada, salto lateral o diagonal: a una pierna
 			if not flip_over_q and Settings.parkour_auto and spd > 3.0 and _try_rail_hop(true):
 				# Corriendo y SALTO ya pegado a una valla fina: la pasa con parkour
 				force_vault = true
@@ -751,6 +768,9 @@ func _state_ground(dt: float) -> void:
 	_mover_sin_clavarse()
 	if not is_on_floor():
 		if jump_load > 0.0:
+			if zancada.cargando:
+				zancada.sale()
+				return
 			_takeoff(jump_load_kind)
 			return
 		coyote = t.coyote_time
@@ -1525,7 +1545,7 @@ func _state_air(dt: float) -> void:
 			max_s = maxf(hv.length(), minf(FLIP_HS_NEAR, flip_air_cap))    # en un mortal el joystick dirige, no acelera
 		if tricks.active and air_kind == "wall":
 			max_s = minf(max_s, maxf(hv.length(), WALL_FLIP_HS))   # mortal de pared: cae cerca del muro
-		if air_kind in ["precision", "long"] or buoy_aimed:
+		if air_kind in ["precision", "long", "stride"] or buoy_aimed:
 			# dirige o frena, pero no acelera: el borde calculado vale (con un borde apuntado, ni un 5 %:
 			# en un muro fino de 30 cm ese 5 % lo pasaba de largo)
 			max_s = maxf(jump_hs * (1.0 if jump_target != Vector3.INF else 1.05), 1.5)
@@ -1534,7 +1554,7 @@ func _state_air(dt: float) -> void:
 		hv = hv.limit_length(max_s)
 	# Salto apuntado a un borde (precisión, longitud, kong precisión): se corrige el vuelo para caer
 	# justo en el borde calculado (el joystick atrás sigue pudiendo frenar)
-	if air_kind in ["precision", "long"] and jump_target != Vector3.INF and not buoy_aimed and wish.dot(facing) > -0.3 \
+	if air_kind in ["precision", "long", "stride"] and jump_target != Vector3.INF and not buoy_aimed and wish.dot(facing) > -0.3 \
 			and hv.length() > 0.5:
 		var gg := _air_gravity_base()
 		var dyt := global_position.y - jump_target.y
@@ -1648,7 +1668,8 @@ func _state_air(dt: float) -> void:
 			return
 	# Volver a pulsar SALTO en el aire (lejos de paredes): giro 360/540/720 o tirabuzón completo.
 	# (Con doble joystick la rueda de SALTO nunca gira: los giros son solo del joystick GIRO.)
-	if intent.jump_pressed and jump_buffer > 0.0 and air_kind != "fall" and not intent.stick_twist:
+	var a_punto: bool = not tricks.active and velocity.y < 0.0 and time_to_ground() < 0.16     # a punto de pisar: el SALTO es para encadenar
+	if intent.jump_pressed and jump_buffer > 0.0 and air_kind != "fall" and not a_punto and not intent.stick_twist:
 		tricks.apply_kick(_kick_dir())
 		jump_buffer = 0.0
 
@@ -2012,6 +2033,13 @@ func _land() -> void:
 		velocity.x *= 0.5
 		velocity.z *= 0.5
 	else:
+		var llega := horizontal_velocity()
+		var una := trick.is_empty() and zancada.a_una(impact)
+		if una and llega.length() < jump_hs:
+			# el ajuste fino para caer en el apoyo frena en los últimos centímetros: la carrera sigue
+			llega = (llega.normalized() if llega.length() > 0.3 else zancada.dir_salida) * jump_hs * 0.96
+			velocity.x = llega.x
+			velocity.z = llega.z
 		# Recepción buena: absorbe con las piernas. Perfecta: conserva (y premia) el impulso.
 		var keep := 1.04 if quality == "perfect" else 0.9
 		var hv2 := horizontal_velocity() * keep
@@ -2043,7 +2071,7 @@ func _land() -> void:
 			velocity.x *= 0.12                # salto de precisión: clava la recepción, sin pasos
 			velocity.z *= 0.12
 			result["precision"] = on_target or narrow
-		elif global_position.y > takeoff_y + 0.25:
+		elif global_position.y > takeoff_y + 0.25 and not (una and jump_buffer > 0.0):
 			# Subido de un salto a algo más alto: no se pasa del borde de delante (frena lo justo)
 			var hv3 := horizontal_velocity()
 			if hv3.length() > 0.5:
@@ -2054,6 +2082,16 @@ func _land() -> void:
 				var hv4 := hv3.normalized() * keep_v
 				velocity.x = hv4.x
 				velocity.z = hv4.z
+		if trick.is_empty() and impact < 7.5 and rail.is_empty():
+			var corto := narrow or (una and _room_ahead(llega.normalized()) < 1.3)
+			zancada.recibe(impact, llega, una, corto or prec)
+			if una:
+				land_impact = 0.0                 # la absorbe una pierna (Unilateral), no las dos
+				if corto and jump_buffer <= 0.0:
+					velocity.x *= 0.12            # apoyo pequeño: clava el pie; si llega SALTO, sale con lo que traía
+					velocity.z *= 0.12
+				if corto and jump_buffer <= 0.0 or intent.move.length() < 0.25:
+					_emit_move("One-Leg Landing", qmult, {"difficulty": 0.3})
 
 ## Distancia (m) que queda hasta el borde de delante sobre la superficie en la que está (99 si
 ## sigue más de 3 m).

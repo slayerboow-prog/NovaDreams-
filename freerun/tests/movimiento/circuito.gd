@@ -1,0 +1,354 @@
+extends Node3D
+## CIRCUITO DE PRUEBAS DE MOVIMIENTO. Escenario mínimo, el atleta real y las mismas entradas que el
+## juego. Cada caso mide lo que se VE: distancia de manos y pies a la superficie que deberían tocar,
+## deslizamiento de los apoyos y cambios bruscos de postura; y comprueba la mecánica.
+##   godot --headless --fixed-fps 60 res://tests/movimiento/circuito.tscn [-- --solo=muro,colgado]
+## Tiras de fotogramas:  xvfb-run godot --rendering-driver opengl3 --fixed-fps 60 ... -- --fotos=<dir>
+
+var player: PlayerController
+var rig: BodyRig
+var router: InputRouter
+var cam: Camera3D
+var fotos := ""
+var solo: PackedStringArray = []
+var guion := Callable()
+var f := 0
+var moves: Array[String] = []
+var bails := 0
+var landings: Array = []
+var results: Array = []
+var _y0 := 0.0
+
+func _ready() -> void:
+	Settings.takeoff_cam = false
+	Settings.slow_motion = false
+	Settings.twist_slowmo = false
+	Settings.rpg_survival = false
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--fotos="):
+			fotos = a.substr(8)
+			DirAccess.make_dir_recursive_absolute(fotos)
+		elif a.begins_with("--solo="):
+			solo = a.substr(7).split(",")
+	_escenario()
+	router = InputRouter.new()
+	add_child(router)
+	player = PlayerController.new()
+	add_child(player)
+	player.router = router
+	router.scripted = _drive
+	rig = BodyRig.new()
+	player.add_child(rig)
+	rig.setup(player)
+	RenderingServer.render_loop_enabled = fotos == ""
+	cam = Camera3D.new()
+	cam.fov = 38.0
+	add_child(cam)
+	cam.current = true
+	player.move_performed.connect(func(n, _q, _i): moves.append(n))
+	player.landed.connect(func(r): landings.append(r))
+	player.bailed.connect(func(_r): bails += 1)
+	await frames(5)
+	for m in get_method_list():
+		var n := String(m.name)
+		if n.begins_with("c_") and (solo.is_empty() or n.substr(2) in solo):
+			await call(n)
+	var mal := 0
+	for r in results:
+		mal += 0 if r[1] else 1
+	print("CIRCUITO %d/%d" % [results.size() - mal, results.size()])
+	get_tree().quit(1 if mal else 0)
+
+func check(n: String, ok: bool, d := "") -> void:
+	results.append([n, ok])
+	print(("[OK]   " if ok else "[FAIL] ") + n + ("  " + d if d != "" else ""))
+
+func frames(n: int) -> void:
+	for i in n:
+		await get_tree().physics_frame
+
+func _drive(it: InputIntent, _n: int) -> void:
+	it.move = Vector2.ZERO
+	it.sprint = false
+	it.jump_held = false
+	it.rot = Vector2.ZERO
+	it.stick_twist = true                 # como en el móvil: los mortales van aparte, SALTO es SALTO
+	if guion.is_valid():
+		guion.call(it, f)
+	f += 1
+
+# ---------------------------------------------------------------- escenario
+
+func caja(c: Vector3, s: Vector3, col := Color(0.62, 0.6, 0.56)) -> void:
+	var b := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = s
+	cs.shape = bx
+	b.add_child(cs)
+	b.position = c
+	add_child(b)
+	if fotos != "":
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = s
+		var m := StandardMaterial3D.new()
+		m.albedo_color = col
+		bm.material = m
+		mi.mesh = bm
+		b.add_child(mi)
+
+func _escenario() -> void:
+	caja(Vector3(0, -0.5, 0), Vector3(400, 1, 400), Color(0.45, 0.47, 0.5))
+	# muro largo a la derecha e izquierda (wall run) en x = 20 y x = 14
+	caja(Vector3(21, 3, 0), Vector3(2, 6, 60))
+	# muros para trepar y colgarse: 2,2 · 2,8 · 3,4 m
+	caja(Vector3(40, 1.1, -10), Vector3(8, 2.2, 6))
+	caja(Vector3(60, 1.4, -10), Vector3(8, 2.8, 6))
+	caja(Vector3(80, 1.7, -10), Vector3(8, 3.4, 6))
+	# escalones para recepciones: 0,5 · 0,9 · y torres de 1,5 · 3 · 4,6 · 8 m
+	caja(Vector3(-20, 0.25, -14), Vector3(8, 0.5, 14))
+	caja(Vector3(-35, 0.45, -14), Vector3(8, 0.9, 14))
+	for e in [[-50, 1.5], [-65, 3.0], [-80, 4.6], [-95, 8.0]]:
+		caja(Vector3(e[0], e[1] * 0.5, 6), Vector3(8, e[1], 12))
+	# apoyos para zancadas: bloques cada 3 m
+	for k in 6:
+		caja(Vector3(-120, 0.25, -4.0 - 3.0 * k), Vector3(1.2, 0.5, 0.9))
+	if fotos != "":
+		var l := DirectionalLight3D.new()
+		l.rotation = Vector3(-0.9, 0.7, 0)
+		l.shadow_enabled = true
+		add_child(l)
+		var e := WorldEnvironment.new()
+		var en := Environment.new()
+		en.background_mode = Environment.BG_COLOR
+		en.background_color = Color(0.72, 0.78, 0.85)
+		en.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		en.ambient_light_color = Color(0.8, 0.85, 0.95)
+		en.ambient_light_energy = 0.6
+		e.environment = en
+		add_child(e)
+
+# ---------------------------------------------------------------- conducción
+
+func pon(p: Vector3, dir := Vector3.FORWARD) -> void:
+	guion = Callable()
+	player.set_spawn(Transform3D(Basis(), p), dir)
+	player.respawn()
+	player.camera_yaw = atan2(-dir.x, -dir.z)
+	await frames(20)
+	moves.clear(); landings.clear(); bails = 0
+
+## Corre `g` hasta `fin` o `maxf`; en cada paso llama a `mide`; guarda una tira de fotos (cada `cada`
+## pasos entre f0 y f1) vista desde `lado` (dirección de la cámara respecto al atleta).
+func corre(nombre: String, g: Callable, maxf: int, fin := Callable(), mide := Callable(), lado := Vector3(1, 0.12, 0), cuando := Callable(), cada := 4, dist := 4.6) -> int:
+	f = 0
+	guion = g
+	var n := 0
+	for i in maxf:
+		await get_tree().physics_frame
+		if fotos != "":
+			cam.global_position = player.global_position + Vector3.UP * 1.0 + lado.normalized() * dist
+			cam.look_at(player.global_position + Vector3.UP * 0.95)
+			if (not cuando.is_valid() or cuando.call()) and i % cada == 0 and n < 24:
+				RenderingServer.render_loop_enabled = true      # solo se dibujan los fotogramas que se guardan
+				await RenderingServer.frame_post_draw
+				RenderingServer.render_loop_enabled = false
+				get_viewport().get_texture().get_image().save_jpg("%s/%s_%02d.jpg" % [fotos, nombre, n], 0.85)
+				n += 1
+		if mide.is_valid():
+			mide.call()
+		if fin.is_valid() and fin.call():
+			guion = Callable()
+			return i
+	guion = Callable()
+	return maxf
+
+func pie(s: String) -> Vector3:
+	return rig.limb_end("f" + s)
+
+func mano(s: String) -> Vector3:
+	return rig.limb_end("h" + s)
+
+func en(s: int) -> bool:
+	return player.state == s
+
+const S := PlayerController.State
+
+func adelante(it: InputIntent) -> void:
+	it.move = Vector2(0, 1)
+	it.sprint = true
+
+# ---------------------------------------------------------------- casos
+
+func c_muro_der() -> void:
+	await _muro(Vector3(18.9, 0.05, 25), Vector3(0.16, 0, -1), "muro_der", 20.0)
+
+func c_muro_izq() -> void:
+	await _muro(Vector3(18.9, 0.05, -25), Vector3(0.16, 0, 1), "muro_izq", 20.0)
+
+func _muro(p: Vector3, dir: Vector3, nom: String, x: float) -> void:
+	await pon(p - dir.normalized() * 4.0, dir.normalized())
+	var d := {"cerca": [], "hueco": [], "toca_l": 0, "toca_r": 0, "n": 0, "dentro": 0.0}
+	var mide := func():
+		if not en(S.WALLRUN): return
+		d.n += 1
+		for s in ["l", "r"]:
+			var g: float = x - pie(s).x
+			d.dentro = maxf(d.dentro, -g)
+			if g < 0.09: d["toca_" + s] += 1
+		d.hueco.append(minf(x - pie("l").x, x - pie("r").x))
+	await corre(nom, func(it, n):
+		adelante(it)
+		it.jump_held = n > 40
+		it.jump_pressed = n == 42, 200, func(): return d.n > 5 and en(S.GROUND), mide, Vector3(-0.75, 0.15, 0.65 if dir.z < 0 else -0.65), func(): return en(S.WALLRUN) or d.n > 0, 4)
+	var h: Array = d.hueco
+	var med: float = 0.0
+	for v in h: med += v / maxf(h.size(), 1)
+	print("  %s: %d pasos · hueco medio pie-pared %.2f m · pasos tocando izq %d der %d · dentro %.2f" % [nom, d.n, med, d.toca_l, d.toca_r, d.dentro])
+	check(nom + ": corre por la pared", "Wall Run" in moves, str(moves))
+	check(nom + ": los dos pies pisan la pared", d.toca_l > 4 and d.toca_r > 4, "%d/%d de %d" % [d.toca_l, d.toca_r, d.n])
+
+func c_trepa() -> void:
+	await pon(Vector3(80, 0.05, -3.0))
+	var d := {"n": 0, "pl": 0, "pr": 0, "ml": 0, "mr": 0}
+	await corre("trepa", func(it, n):
+		it.move = Vector2(0, 1)
+		it.grab_pressed = player.global_position.z < -6.1 and en(S.GROUND) and n < 90, 230, func(): return d.n > 5 and en(S.GROUND), func():
+			if en(S.WALLCLIMB):
+				d.n += 1
+				for s in ["l", "r"]:
+					if pie(s).z - -7.0 < 0.1: d["p" + s] += 1
+					if mano(s).z - -7.0 < 0.1: d["m" + s] += 1,
+		Vector3(1, 0.1, 0.5), func(): return not en(S.GROUND), 4)
+	print("  trepa: %d pasos · pie izq %d der %d · mano izq %d der %d" % [d.n, d.pl, d.pr, d.ml, d.mr], moves)
+	check("trepa: sube por la pared", d.n > 5)
+	check("trepa: pies y manos tocan la pared", mini(d.pl, d.pr) > 2 and mini(d.ml, d.mr) > 2)
+
+func c_colgado() -> void:
+	await pon(Vector3(60, 0.05, -4.0))
+	var d := {"n": 0, "mano": 0.0, "z": 0.0, "poses": {}, "x0": 0.0, "x1": 0.0, "arr": 0.0}
+	await corre("colgado", func(it, n):
+		if n < 40: it.move = Vector2(0, 1)
+		it.grab_pressed = n == 20
+		if d.n > 60 and d.n < 170: it.move = Vector2(1, 0)
+		it.jump_pressed = d.n == 200 and en(S.HANG), 420, func(): return d.n > 200 and en(S.GROUND), func():
+			if en(S.HANG):
+				if d.n == 60: d.x0 = player.global_position.x
+				d.n += 1
+				d.x1 = player.global_position.x
+				if d.n > 25:
+					for s in ["l", "r"]:
+						d.mano = maxf(d.mano, absf(mano(s).y - 2.8)),
+		Vector3(0.75, 0.15, 1), func(): return d.n > 55 or en(S.CLIMB_UP), 9)
+	print("  colgado: %d pasos · mano-borde máx %.2f m · recorrido lateral %.2f" % [d.n, d.mano, d.x1 - d.x0], moves)
+	check("colgado: se cuelga y se mueve de lado", d.n > 60 and absf(d.x1 - d.x0) > 0.8)
+	check("colgado: acaba subido", player.global_position.y > 2.6)
+
+func c_recepciones() -> void:
+	for e in [["igual", 0.0, 0], ["sube05", -20.0, 0], ["sube09", -35.0, 0], ["baja15", -50.0, 1], ["baja30", -65.0, 1], ["baja46", -80.0, 1], ["baja80", -95.0, 1]]:
+		var baja: bool = e[2] == 1
+		var y0 := {"baja15": 1.5, "baja30": 3.0, "baja46": 4.6, "baja80": 8.0}.get(e[0], 0.0) as float
+		await pon(Vector3(e[1], y0 + 0.05, 11.0 if baja else -1.0))
+		var sale := {"v": false, "n": 0}
+		await corre("rec_" + e[0], func(it, n):
+			if not sale.v or n < 4: it.move = Vector2(0, 1)
+			var z := player.global_position.z
+			if not sale.v and (z < (0.9 if baja else -5.0)):
+				it.jump_pressed = true
+				sale.v = true, 330, func(): return sale.v and not en(S.AIR) and landings.size() > 0 and _y0 > 50, func():
+					_y0 = _y0 + 1 if landings.size() > 0 else 0.0,
+			Vector3(1, 0.12, 0.25), func(): return landings.size() > 0 or (en(S.AIR) and player.time_to_ground() < 0.25 and player.velocity.y < 0), 5)
+		var r: Dictionary = landings[0] if landings.size() else {}
+		print("  %s: impacto %.1f caída %.2f calidad %s rueda %s" % [e[0], r.get("impact", -1), r.get("drop", -9), r.get("quality", "-"), r.get("rolled", "-")], moves)
+		check("recepción " + e[0] + ": llega", landings.size() > 0)
+
+## Zancadas seguidas en llano: alternan pierna, el pie que empuja no resbala y no se frena.
+func c_zancadas() -> void:
+	await _zancadas("zancadas", Vector3(-150, 0.05, 30), 5)
+
+func c_zancadas_bloques() -> void:
+	await _zancadas("zancadas_bloques", Vector3(-120, 0.05, 8), 6)
+
+func _zancadas(nom: String, desde: Vector3, cuantas: int) -> void:
+	await pon(desde)
+	var d := {"piernas": [], "res": 0.0, "pie": Vector3.INF, "vmin": 99.0, "y": 9.0, "carga": false}
+	var bl := nom == "zancadas_bloques"
+	await corre(nom, func(it, n):
+		adelante(it)
+		if d.piernas.size() >= cuantas: it.move = Vector2.ZERO
+		if d.piernas.size() < cuantas:
+			if not d.has("go"):
+				if player.global_position.z < (-1.0 if bl else 20.0):
+					it.jump_pressed = true
+					d.go = true
+			elif en(S.AIR) and player.velocity.y < 0 and player.time_to_ground() < 0.12:
+				it.jump_pressed = true, 460, func(): return d.piernas.size() >= cuantas and en(S.GROUND) and player.zancada.cae.is_empty() and player.speed() < 0.1, func():
+			var z = player.zancada
+			if z.cargando:
+				if not d.carga:
+					d.piernas.append(z.pierna)
+					d.pie = Vector3.INF
+				var c := pie("r" if z.pierna > 0 else "l")
+				var a := 1.0 - player.jump_load / player.jump_load_total
+				if a > 0.3 and a < 0.8:
+					if d.pie != Vector3.INF: d.res = maxf(d.res, ObstacleSensor.flat(c - d.pie).length())
+					else: d.pie = c
+			d.carga = z.cargando
+			if d.piernas.size() > 1 and d.piernas.size() < cuantas:
+				d.vmin = minf(d.vmin, player.speed())
+				d.n = d.get("n", 0) + 1
+				d.z0 = d.get("z0", player.global_position.z)
+				d.z1 = player.global_position.z
+				d.suelo = d.get("suelo", 0) + 1 if en(S.GROUND) else 0
+				d.parada = maxi(d.get("parada", 0), d.suelo)
+			if bl and d.piernas.size() > 1 and d.piernas.size() < cuantas: d.y = minf(d.y, player.global_position.y),
+		Vector3(1, 0.1, 0.1), func(): return d.has("go"), 5, 5.2)
+	var alt := true
+	for i in range(1, d.piernas.size()):
+		alt = alt and d.piernas[i] == -d.piernas[i - 1]
+	print("  %s: piernas %s · resbala %.3f m · vel mín %.1f · y mín %.2f" % [nom, d.piernas, d.res, d.vmin, d.y], moves)
+	check(nom + ": salen todas y alternan", d.piernas.size() >= cuantas and alt)
+	check(nom + ": el pie de impulso no resbala", d.res < 0.03, "%.3f" % d.res)
+	var media: float = absf(d.z1 - d.z0) / (float(d.n) / 60.0) if d.has("n") else 0.0
+	print("  %s: media %.1f m/s · apoyo más largo %d pasos" % [nom, media, d.get("parada", 99)])
+	check(nom + ": no se frena", media > (3.3 if bl else 5.0) and d.get("parada", 99) <= 14, "%.1f m/s" % media)
+	if bl: check(nom + ": no toca el suelo entre apoyos", d.y > 0.4, "%.2f" % d.y)
+
+## Lateral y diagonal a cada lado: empuja la pierna de fuera y se desplaza hacia ese lado.
+func c_laterales() -> void:
+	for e in [["lat_der", 1.0, 0.0], ["lat_izq", -1.0, 0.0], ["diag_der", 0.75, 0.75], ["diag_izq", -0.75, 0.75]]:
+		await pon(Vector3(-170, 0.05, 30))
+		var d := {"p": 0, "x": 0.0, "t": 99, "tipo": ""}
+		await corre("salto_" + e[0], func(it, n):
+			adelante(it)
+			if n >= 45 and n < 85: it.move = Vector2(e[1], e[2])
+			it.jump_pressed = n == 45
+			if n >= 85: it.move = Vector2.ZERO, 200, func(): return f > 140, func():
+				if player.zancada.cargando:
+					d.p = player.zancada.pierna
+					d.tipo = player.zancada.tipo
+					d.x = player.global_position.x,
+			Vector3(0.1, 0.15, 1), func(): return f > 44, 4)
+		var dx: float = player.global_position.x - d.x
+		print("  %s: %s pierna %d · desplaza %.2f m" % [e[0], d.tipo, d.p, dx], moves)
+		check(e[0] + ": empuja la pierna de fuera", d.p == (-1 if e[1] > 0 else 1) and d.tipo == ("lateral" if e[2] == 0.0 else "diagonal"))
+		check(e[0] + ": va hacia ese lado", dx * e[1] > 0.8)
+
+## Zancada y soltar el joystick: se queda sobre una pierna y se equilibra.
+func c_una_pierna() -> void:
+	await pon(Vector3(-150, 0.05, 30))
+	var d := {"n": 0, "quieto": 0, "otro": 9.0}
+	await corre("una_pierna", func(it, n):
+		if n < 150: adelante(it)
+		it.jump_pressed = n == 50 or (n > 55 and not player.zancada.cargando and d.n == 0 and en(S.AIR) and player.time_to_ground() < 0.1 and player.velocity.y < 0)
+		if player.air_kind == "stride": d.n = 1
+		if d.n == 1: it.move = Vector2.ZERO, 260, func(): return d.quieto > 5 and player.zancada.cae.is_empty(), func():
+			var c: Dictionary = player.zancada.cae
+			if not c.is_empty() and c.quieto:
+				d.quieto += 1
+				if c.t > 0.25 and c.t < 0.7: d.otro = minf(d.otro, pie("l" if c.p > 0 else "r").y),
+		Vector3(0.7, 0.1, -1), func(): return d.n == 1 or player.zancada.cargando, 5)
+	print("  una_pierna: %d pasos en equilibrio · pie libre a %.2f m" % [d.quieto, d.otro], moves)
+	check("una pierna: se equilibra", d.quieto > 40 and "One-Leg Landing" in moves)
+	check("una pierna: la otra no toca", d.otro > 0.15)

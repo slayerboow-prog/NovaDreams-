@@ -5096,8 +5096,10 @@ func t_feel_fixes() -> void:
 	await run(func(i, f):
 		i.move = Vector2(0.8, 0.0)
 		i.jump_pressed = f == 0
-		if f == 6: y_air.y0 = cr.yaw
-		if f > 6 and player.state == PlayerController.State.AIR:
+		if player.state != PlayerController.State.AIR or f <= 6:
+			if not y_air.has("vuela"): y_air.y0 = cr.yaw      # referencia: el último instante en el suelo
+		else:
+			y_air.vuela = true
 			y_air.max = maxf(y_air.max, absf(angle_difference(cr.yaw, y_air.y0))), 50)
 	cr.set_process(false)
 	Settings.camera_mode = old_cm

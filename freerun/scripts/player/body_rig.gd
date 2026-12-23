@@ -140,6 +140,7 @@ func setup(p: PlayerController) -> void:
 		if c:
 			mocap[k] = c
 	_load_locomotion()
+	player.pierna_apoyo = pie_de_apoyo
 	run_jump_clip = MocapClip.load_clip(MOCAP_RUN_JUMP)
 	if run_jump_clip:
 		run_jump_clips.append(run_jump_clip)
@@ -478,9 +479,17 @@ func _process(dt: float) -> void:
 				target.spine.x = -0.5
 				target.hip_l.x = 0.9; target.hip_r.x = 0.7
 				target.knee_l.x = -1.4; target.knee_r.x = -1.2
-			if player.jump_load > 0.0:
+			if player.zancada.cargando:
+				drop = Unilateral.impulso(self, target)
+				blend_speed = 36.0
+			elif player.jump_load > 0.0:
 				drop = _load_pose(target)
 				blend_speed = 34.0
+			elif not player.zancada.cae.is_empty():
+				_fase_tras_zancada()
+				drop += Unilateral.recepcion(self, target)
+				blend_speed = 30.0
+				ground_contacts = {"fr" if int(player.zancada.cae.p) > 0 else "fl": 1.0 if player.zancada.cae.quieto and player.zancada.cae.t < 0.9 else 1.0 - _smooth((player.zancada.cae.t - 0.1) / 0.08)}
 			var c := player.land_impact
 			var big := float(player.last_landing.get("impact", 0.0)) > 6.0 and player.land_timer < 0.7 \
 				and player.land_quality in ["perfect", "clean"]
@@ -793,6 +802,9 @@ func _process(dt: float) -> void:
 			for side in ["l", "r"]:
 				var mn: Vector3 = player.manos_en.n
 				human.hand_goals[side] = [(player.manos_en["h" + side] as Vector3) + mn * 0.05 - Vector3.UP * 0.05, (mn * 0.4 + Vector3.DOWN).normalized(), Vector3.UP]
+	elif st == PlayerController.State.GROUND and player.zancada.cargando:
+		var ap := Unilateral.apoyo(self)
+		_solve_contacts({}, dt, {ap[0]: ap[1]}, {ap[0]: ap[2]})
 	else:
 		_solve_contacts(smp.get("contacts", ground_contacts), dt)
 		if sacude >= 0.0 and st == PlayerController.State.GROUND:
@@ -1821,6 +1833,34 @@ func _loco_at(name: String, cyc: float, joint: String) -> Quaternion:
 	var j := (i + 1) % n
 	return (qs[i][joint] as Quaternion).slerp(qs[j][joint], f - floorf(f))
 
+## Pie que está en el suelo en este punto de la carrera: el que tiene el muslo pasando de delante a
+## atrás con la rodilla casi estirada.
+func pie_de_apoyo() -> int:
+	return 1 if (pose.knee_r as Vector3).x > (pose.knee_l as Vector3).x else -1
+
+## Al caer sobre una pierna la carrera sigue por donde toca: la fase se pone en el momento en que ese
+## mismo pie está apoyado delante (si no, la zancada siguiente saldría con el pie cambiado).
+var _fase_cae := -1
+func _fase_tras_zancada() -> void:
+	var c: Dictionary = player.zancada.cae
+	if c.t > 0.05 or _dry or _fase_cae == player.zancada.cadena * 2 + int(c.p) or not loco.has("run"):
+		return
+	_fase_cae = player.zancada.cadena * 2 + int(c.p)
+	var s := "r" if int(c.p) > 0 else "l"
+	var mejor := INF
+	var cual := 0.0
+	for i in 32:
+		var cy := float(i) / 32.0
+		var h := MocapClip.canonical_euler(Basis(_loco_at("run", cy, "hip_" + s)).get_euler()).x
+		var h2 := MocapClip.canonical_euler(Basis(_loco_at("run", cy + 0.03, "hip_" + s)).get_euler()).x
+		var k := MocapClip.canonical_euler(Basis(_loco_at("run", cy, "knee_" + s)).get_euler()).x
+		var e := absf(h - 0.1) + 0.6 * absf(k + 0.35) + (1.0 if h2 > h else 0.0)
+		if e < mejor:
+			mejor = e
+			cual = cy
+	# a los 0,2 s (cuando la carrera ya manda) estará en ese punto
+	phase = cual * TAU - PI * cadence(maxf(player.speed(), 3.0)) * 0.12
+
 func _loco_bob(name: String, cyc: float) -> float:
 	var b: PackedFloat32Array = loco[name].bob
 	var n := b.size()
@@ -1986,6 +2026,15 @@ func _air_pose_base(p: Dictionary) -> void:
 	var tr := player.tricks
 	if tr.active:
 		_trick_pose(p, tr)
+		return
+	if player.air_kind == "stride":
+		var tq := player.time_to_ground()
+		var av := clampf(tr.air_time / maxf(tr.air_time + tq, 0.05), 0.0, 1.0)
+		var vf := sqrt(player.velocity.y * player.velocity.y + 2.0 * player.t.gravity * maxf(player.global_position.y - player._ground_y_at(player.global_position + player.horizontal_velocity() * tq + Vector3.UP * 0.5), 0.0))
+		Unilateral.aire(self, p, av, vf >= 6.4)
+		mocap_active = "zancada"
+		_force_blend = 24.0
+		last_phase = "zancada"
 		return
 	if player.air_kind == "precision":
 		_precision_air(p, tr)
@@ -3016,7 +3065,7 @@ const SEC_CH := {
 func _stop_layer(p: Dictionary, st: int, dt: float) -> void:
 	var spd := player.speed()
 	var S := PlayerController.State
-	if st != S.GROUND or not use_mixamo or stop_clips.is_empty():
+	if st != S.GROUND or not use_mixamo or stop_clips.is_empty() or not player.zancada.cae.is_empty() or player.zancada.cargando:
 		_stop_t = -1.0
 		_prev_speed = spd
 		return

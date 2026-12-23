@@ -63,7 +63,7 @@ const ES := {
 	"360 Kong": "Salto de gato 360", "Screwdriver": "Destornillador",
 	# Precisión, paredes y escalada
 	"Precision Jump": "Salto de precisión", "Rail Precision": "Precisión a barandilla", "Roof Gap": "Salto entre azoteas", "Rail Balance": "Equilibrio en barandilla", "Precision Landing": "Recepción de precisión", "Long Jump": "Salto de longitud", "Buoy Launch": "Impulso en boya", "Trampoline Bounce": "Rebote en cama elástica", "Trampoline Boost": "¡Rebote perfecto!", "Perfect Bonus": "Bonus perfecto", "Plancha Back": "Plancha back", "Plancha Back Over": "Plancha back pasando el muro", "Buoy Boost": "¡Impulso perfecto!", "Buoy Boost Good": "Impulso extra", "Running Precision": "Precisión en carrera",
-	"Stride": "Zancada", "Plyo": "Salto pliométrico",
+	"Stride": "Zancada", "Long Stride": "Zancada larga", "One-Leg Side Jump": "Salto lateral a una pierna", "One-Leg Diagonal Jump": "Salto diagonal a una pierna", "One-Leg Landing": "Recepción a una pierna", "Plyo": "Salto pliométrico",
 	"Wall Run": "Carrera por pared", "Tic Tac": "Tic tac", "Wall Jump": "Salto de pared",
 	"Wall Kick": "Impulso en pared", "Wall Climb": "Subida de pared", "Climb Up": "Subida",
 	"Wall Flip": "Mortal desde pared", "Wall Gainer": "Mortal atrás desde pared en carrera",
