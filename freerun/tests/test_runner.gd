@@ -5166,8 +5166,9 @@ func t_feel_fixes() -> void:
 				var up: Vector3 = player.tricks.basis * Vector3.UP
 				var lean := rad_to_deg(atan2(-up.z, up.y))
 				if lean < 35.0 and lean > -10.0:
-					# ángulo del muslo respecto a la vertical = flexión de cadera − inclinación del tronco
-					var thigh := rad_to_deg(float(game.rig.pose.hip_l.x)) - lean
+					# muslo real respecto a la vertical, de la cadera a la rodilla (la pelvis se inclina por su cuenta)
+					var mus: Vector3 = (game.rig.joints.knee_l as Node3D).global_position - (game.rig.joints.hip_l as Node3D).global_position
+					var thigh := rad_to_deg(atan2(mus.dot(-player.global_basis.z), -mus.y))
 					sit.max = maxf(sit.max, thigh)
 					sit.n += 1, 160,
 			func(): return sit.done and _f > 20 and player.state == PlayerController.State.GROUND)

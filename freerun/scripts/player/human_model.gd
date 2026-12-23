@@ -376,7 +376,7 @@ const HUMERO_DELANTE := 0.2
 const HUMERO_DENTRO := 0.17               # al subir el brazo, la escápula gira y la cabeza del húmero se mete hacia el cuello
 var hombro_sube := {"l": Vector3.ZERO, "r": Vector3.ZERO}     # lo que el hombro se aparta de donde lo cuenta el BodyRig
 var agarrando := 0.0                     # agarre de las espinillas en los mortales (0..1)
-var apoyo_plano := {}                    # lado -> [sitio de la muñeca, hacia dónde van los dedos, peso, altura mínima de la muñeca, cuánto manda el sitio]: palma PLANA sobre una tapa
+var apoyo_plano := {}                    # lado -> [sitio de la muñeca, hacia dónde van los dedos, peso, altura mínima de la muñeca, cuánto manda el sitio, hacia dónde apunta el codo]: palma PLANA sobre una tapa
 var mano_fija := Vector2.ZERO            # manos apoyadas (izq, der): la muñeca no se mueve aunque el hombro suba
 func _relax_clavicle(shoulder: Node3D, sk_inv: Transform3D) -> void:
 	var side := "l" if shoulder == _joints.get("shoulder_l") else "r"
@@ -431,6 +431,9 @@ func _manos_fijas(sk_inv: Transform3D) -> void:
 			if apoyo_plano.has(sd):
 				g[sd][0] = (g[sd][0] as Vector3).lerp(apoyo_plano[sd][0], float(apoyo_plano[sd][4]))
 				g[sd][0].y = maxf(g[sd][0].y, float(apoyo_plano[sd][3]))
+				# el codo va siempre al mismo lado (fuera y atrás, en espejo): seguir el del fotograma lo hacía saltar al cruzar el hombro la mano
+				var actual := (g[sd][1] as Vector3).normalized()
+				g[sd][1] = actual.slerp((apoyo_plano[sd][5] as Vector3).normalized(), clampf(float(apoyo_plano[sd][2]) * 2.0, 0.0, 1.0)) if actual.length() > 0.5 else apoyo_plano[sd][5]
 	if not g.is_empty():
 		var antes := hand_goals
 		hand_goals = g
@@ -441,9 +444,39 @@ func _manos_fijas(sk_inv: Transform3D) -> void:
 			var hi := skeleton.find_bone("hand_" + sd)
 			var hb: Basis = hq[sd]
 			if apoyo_plano.has(sd):
+				_alinea_codo(sd)
 				hb = _mano_plana(hb, sd, (sk_inv.basis * (apoyo_plano[sd][1] as Vector3)).normalized(), (sk_inv.basis * Vector3.DOWN).normalized(), minf(float(apoyo_plano[sd][2]) * 2.5, 1.0))
 			skeleton.set_bone_global_pose(hi, Transform3D(hb, skeleton.get_bone_global_pose(hi).origin))
 		hand_goals = antes
+
+## Brazo y antebrazo giran sobre su propio eje hasta que la bisagra del codo queda en el plano en que está doblado
+## (lo mismo que en la carrera): si no, la piel y la manga se retuercen.
+const CODO_HUMERO := 0.07
+const CODO_ANTEBRAZO := 0.26
+func _alinea_codo(sd: String) -> void:
+	var ui := skeleton.find_bone("upperarm_" + sd)
+	var li := skeleton.find_bone("lowerarm_" + sd)
+	var hi := skeleton.find_bone("hand_" + sd)
+	var u := skeleton.get_bone_global_pose(ui)
+	var l := skeleton.get_bone_global_pose(li)
+	var h := skeleton.get_bone_global_pose(hi)
+	var a := (l.origin - u.origin).normalized()
+	var b := (h.origin - l.origin).normalized()
+	var n := a.cross(b)
+	if n.length() < 0.05:
+		return                    # casi estirado: el plano del codo no está definido
+	n = n.normalized()
+	var ru := skeleton.get_bone_global_rest(ui)
+	var rl := skeleton.get_bone_global_rest(li)
+	var rn := (rl.origin - ru.origin).cross(skeleton.get_bone_global_rest(hi).origin - rl.origin).normalized()
+	var s := 1.0 if sd == "l" else -1.0
+	var nu := (u.basis.orthonormalized() * (ru.basis.orthonormalized().inverse() * rn)).normalized()
+	var nl := (l.basis.orthonormalized() * (rl.basis.orthonormalized().inverse() * rn)).normalized()
+	u.basis = Basis(a, wrapf(nu.signed_angle_to(n, a) - CODO_HUMERO * s, -PI, PI)) * u.basis
+	l.basis = Basis(b, wrapf(nl.signed_angle_to(n, b) + CODO_ANTEBRAZO * s, -PI, PI)) * l.basis
+	skeleton.set_bone_global_pose(ui, u)
+	skeleton.set_bone_global_pose(li, l)
+	skeleton.set_bone_global_pose(hi, h)
 
 ## Base de la mano con los dedos hacia `dedos` y la palma mirando a `abajo` (no basta con apuntar los dedos:
 ## la mano quedaba de canto y se hundía en la tapa).
