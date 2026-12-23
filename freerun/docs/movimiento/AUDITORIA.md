@@ -63,6 +63,18 @@ Sin botones nuevos, y el primer salto (parado o corriendo) no cambia.
 
 ![Zancadas, bloques, lateral y equilibrio](fase_b.jpg)
 
+Si delante hay un obstáculo a distancia de pasavallas, SALTO sigue haciendo el pasavallas: la zancada nunca se lo quita.
+
+### Pruebas (23-12-2026)
+
+| Batería | Resultado |
+|---|---|
+| Juego | 963 de 963 |
+| Aceptación de trucos | 249 de 249 |
+| Creator | 136 de 136 |
+| Misión de Ruinas | 36 de 36 |
+| Circuito de movimiento | 31 de 32: al trepar un pie no toca la pared (ya pasaba; fase D) |
+
 ## Minimapa
 
 `scripts/ui/minimapa.gd`: redondo, semitransparente y sin borde. Lee el terreno con unos pocos rayos por paso, no

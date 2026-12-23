@@ -78,6 +78,9 @@ func intenta(spd: float) -> bool:
 		return false
 	var seguida := ventana > 0.0
 	var d1 := apoyo_en(p.global_position, wish, 1.3, 4.6)
+	var cerca := not d1.is_empty() and ObstacleSensor.flat((d1.pos as Vector3) - p.global_position).length() < 1.9
+	if not d1.is_empty() and not d1.hueco and (cerca or float(d1.fondo) > 1.5 or apoyo_en(d1.pos, wish, 1.2, 4.6).is_empty()):
+		return false                       # un cajón suelto, o ya a distancia de pasavallas, se pasa o se sube: no se pisa de zancada
 	if not seguida:
 		# Primer salto: solo es zancada si delante hay una SERIE de apoyos pequeños con hueco
 		if d1.is_empty() or float(d1.fondo) > 1.5 or apoyo_en(d1.pos, wish, 1.2, 4.6).is_empty():
@@ -225,7 +228,7 @@ func apoyo_en(desde: Vector3, dir: Vector3, dmin: float, dmax: float) -> Diction
 			c.y = y
 			if not p.sensor.ray(c + Vector3.UP * 0.15, c + Vector3.UP * 1.7).is_empty():
 				return {}
-			return {"pos": c, "fondo": fondo}
+			return {"pos": c, "fondo": fondo, "hueco": hueco}
 		elif y > y0 + 0.75:
 			return {}
 		d += 0.12
