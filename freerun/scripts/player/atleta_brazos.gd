@@ -23,6 +23,8 @@ var captura := false         # movimiento capturado: se agarra solo si las manos
 var coge_rodilla := 0.0           # 1 = coge la rodilla por delante, bajo la rótula (backflip); 0 = la espinilla por fuera
 var cruzados := 0.0          # brazos cruzados al pecho (tirabuzón): si estorban las piernas, las manos suben hacia el pecho
 var activo := false
+var abre := false            # las rodillas suben entre los brazos (palm flip): codos y manos se abren antes hacia fuera
+var _ab := 0.0
 var peso := 0.0              # agarre aplicado (para cerrar los dedos)
 
 var _sk: Skeleton3D
@@ -59,6 +61,7 @@ func aplica(dt: float) -> void:
 	if coge_rodilla > rodilla or maxf(_w.l, _w.r) <= 0.0:
 		rodilla = coge_rodilla
 	var caps := _capsulas()
+	var caps0 := caps
 	var pecho := _sk.get_bone_global_pose(_b["spine_03"])
 	var eje := (_sk.get_bone_global_pose(_b["neck_01"]).origin - _sk.get_bone_global_pose(_b["pelvis"]).origin).normalized()
 	var ancho := _sk.get_bone_global_pose(_b["upperarm_l"]).origin - _sk.get_bone_global_pose(_b["upperarm_r"]).origin
@@ -66,9 +69,12 @@ func aplica(dt: float) -> void:
 	var frente := ancho.cross(eje)
 	var gi := pecho.basis.orthonormalized().inverse()
 	peso = 0.0
+	_ab = move_toward(_ab, 1.0 if abre and activo else 0.0, dt * (16.0 if abre else 4.0))
 	for l in ["l", "r"]:
 		_sk.set_bone_pose_rotation(_b["thumb_01_" + l], _sk.get_bone_rest(_b["thumb_01_" + l]).basis.get_rotation_quaternion())
 		var fuera := ancho * (1.0 if l == "l" else -1.0)
+		if _ab > 0.0:                    # doblada del todo, la rodilla abulta más que la pierna estirada
+			caps = caps0.map(func(c: Array) -> Array: return [c[0], c[1], float(c[2]) + 0.035 * _ab * (1.0 - 0.6 * smoothstep(0.0, 1.0, float(_w[l])))])
 		var up := _sk.get_bone_global_pose(_b["upperarm_" + l])
 		var s := up.origin
 		var e0 := _sk.get_bone_global_pose(_b["lowerarm_" + l]).origin
@@ -94,8 +100,13 @@ func aplica(dt: float) -> void:
 		_w[l] = move_toward(_w[l], quiere, dt * 9.0)
 		var q := smoothstep(0.0, 1.0, _w[l])
 		peso = maxf(peso, q)
+		if _ab > 0.0:
+			e += fuera * 0.13 * _ab * (1.0 - q)
+			w += fuera * 0.17 * _ab * (1.0 - q)
+			e = s + (e - s).normalized() * a
+			w = e + (w - e).normalized() * b
 		if q > 0.0:
-			var t := w0.lerp(asa, q)
+			var t := w.lerp(asa, q)
 			var polo := (e0 - s).lerp((fuera * 0.75 - frente * 0.75).lerp(fuera * 0.55 - eje * 0.85 - frente * 0.5, rodilla), q)
 			var r := _dobla(s, t, a, b, polo)
 			e = r[0]

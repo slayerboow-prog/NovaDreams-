@@ -204,6 +204,13 @@ func corre(nombre: String, g: Callable, maxf: int, fin := Callable(), mide := Ca
 					dist = lado.length()
 			cam.global_position = player.global_position + Vector3.UP * 1.0 + lado.normalized() * dist
 			cam.look_at(player.global_position + Vector3.UP * 0.95)
+			for arg in OS.get_cmdline_user_args():
+				if arg.begins_with("--mira="):      # primer plano de un hueso, cada 2 pasos
+					var hm := rig.human.skeleton
+					var pm: Vector3 = (hm.global_transform * hm.get_bone_global_pose(hm.find_bone(arg.trim_prefix("--mira=")))).origin
+					cam.global_position = pm + lado
+					cam.look_at(pm)
+					cada = 2
 			if (not cuando.is_valid() or cuando.call()) and i % cada == 0 and n < tope:
 				RenderingServer.render_loop_enabled = true      # solo se dibujan los fotogramas que se guardan
 				await RenderingServer.frame_post_draw

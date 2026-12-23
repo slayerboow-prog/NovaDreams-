@@ -970,6 +970,7 @@ func _process(dt: float) -> void:
 			human.brazos.cruzados = _wrap_s
 			human.brazos.captura = vuela and mocap_active != "" and not last_kind in ["front", "webster"]
 			# Un mortal de pared toca las piernas un instante: no da tiempo a coger la rodilla
+			human.brazos.abre = vuela and player.tricks.takeoff_kind == "wall" and player.tricks.takeoff_detail == "palm"
 			human.brazos.coge_rodilla = 1.0 if vuela and (last_kind in ["front", "webster"] or last_kind in ["back", "gainer", "chutada"] and mocap_active == "") and player.tricks.takeoff_kind != "wall" else 0.0
 		if player.manos_en.has("cuerpo") and st == PlayerController.State.GROUND:
 			grab_w = maxf(float(player.manos_en.agarre.l.w), float(player.manos_en.agarre.r.w)) * 0.86

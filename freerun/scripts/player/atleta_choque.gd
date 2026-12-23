@@ -26,6 +26,10 @@ var recibe := {}
 var _rec := {"l": 0.0, "r": 0.0}       # peso de cada mano en la pared
 var _rec_p := {}                       # lado -> punto donde ha plantado la palma
 var _rec_n := Vector3.BACK
+## La mano no cae plana: primero tocan las yemas, luego se apoyan los dedos y al final se asienta la palma (0..1).
+var _asienta := {"l": 0.0, "r": 0.0}
+var _llega := {"l": false, "r": false}
+const YEMAS := 0.95                    # rad que lleva la palma levantada cuando tocan las yemas
 var _desliza := Vector3.ZERO           # hacia dónde corre mientras la mano roza una pared de lado
 var _rec_w := 0.0                      # inclinación del tronco
 
@@ -54,6 +58,28 @@ func _init(modelo: HumanModel) -> void:
 			var c := Vector3.ZERO
 			for v: Vector3 in ps: c += v / ps.size()
 			_pts[b] = [i, ps.map(func(v: Vector3): return v + (v - c).normalized() * PELO)]
+	# el canto de un peldaño puede colarse entre dos puntos del contorno: espinilla y suela llevan también puntos intermedios
+	for q in [["calf_", "foot_"], ["foot_", "ball_"]]:
+		for sd in ["l", "r"]:
+			var b: String = q[0] + sd
+			if not _pts.has(b): continue
+			var eje: Vector3 = sk.get_bone_rest(sk.find_bone(q[1] + sd)).origin.normalized()
+			if q[0] == "foot_": eje = (sk.get_bone_global_rest(sk.find_bone(b)).basis.inverse() * Vector3.BACK).normalized()      # la suela, no el hueso
+			var ps: Array = Array(_pts[b][1])
+			var todos := ps.duplicate()
+			if q[0] == "foot_" and _pts.has("ball_" + sd):      # la suela sigue hasta la puntera
+				for v: Vector3 in _pts["ball_" + sd][1]: todos.append(sk.get_bone_rest(sk.find_bone("ball_" + sd)) * v)
+			var mas := []
+			for i in ps.size():
+				var cerca := INF
+				var con := Vector3.ZERO
+				for u: Vector3 in todos:      # el vecino que tiene delante, siguiendo el hueso
+					var r: Vector3 = u - ps[i]
+					var av := r.dot(eje)
+					if av > 0.05 and av > r.length() * 0.9 and r.length() < cerca: cerca = r.length(); con = u
+				if cerca < INF:
+					for k in range(1, ceili(cerca / 0.045)): mas.append((ps[i] as Vector3).lerp(con, k / float(ceili(cerca / 0.045))))
+			_pts[b] = [_pts[b][0], ps + mas]
 	var e := SphereShape3D.new()
 	e.radius = 1.35
 	_q.shape = e
@@ -125,7 +151,7 @@ func _mira() -> void:
 			var m: Vector3 = (forma as BoxShape3D).size * 0.5 * t.basis.get_scale()
 			t.basis = t.basis.orthonormalized()
 			var piso: bool = t.origin.y + absf(t.basis.x.y) * m.x + absf(t.basis.y.y) * m.y + absf(t.basis.z.y) * m.z <= suelo + 0.03
-			_cajas.append([t.affine_inverse(), t.basis, m, SUELA if piso else 0.0])
+			_cajas.append([t.affine_inverse(), t.basis, m, (0.008 if h.escalera and h.escalera.w > 0.0 else SUELA) if piso else 0.0])
 		elif forma is CylinderShape3D or forma is ConvexPolygonShape3D:
 			var t2 := c.global_transform * c.shape_owner_get_transform(ow)
 			_caras.append([t2, t2.affine_inverse(), forma, _planos(forma)])
@@ -289,7 +315,7 @@ func _apoya_pared(dt: float) -> void:
 
 ## Mano que roza: dedos juntos hacia delante y pulgar recogido (sin salirse del plano de la pared).
 func _junta(sd: String, n: Vector3, dd: Vector3, w: float) -> void:
-	for f in [["thumb_01_", 0.5], ["index_01_", 0.07], ["middle_01_", 0.0], ["ring_01_", 0.05], ["pinky_01_", 0.11]]:
+	for f in [["thumb_01_", 0.50], ["index_01_", 0.09], ["middle_01_", 0.0], ["ring_01_", 0.08], ["pinky_01_", 0.18]]:
 		var i := sk.find_bone(String(f[0]) + sd)
 		var t := sk.get_bone_global_pose(i)
 		var v := sk.get_bone_global_pose(sk.find_bone(String(f[0]).left(-3) + "03_" + sd)).origin - t.origin
@@ -334,14 +360,14 @@ func _en_pierna(sd: String) -> float:
 	return peor
 
 ## Mano plana en una superficie: el pulgar y los dedos se tumban sobre ella en vez de clavarse (`n` = normal, espacio del esqueleto).
-func _extiende(sd: String, n: Vector3, w: float) -> void:
+func _extiende(sd: String, n: Vector3, w: float, entra := 0.0) -> void:
 	n = n.normalized()
 	for f in ["thumb_01_", "index_01_", "middle_01_", "ring_01_", "pinky_01_", "thumb_02_"]:
 		var i := sk.find_bone(f + sd)
 		var t := sk.get_bone_global_pose(i)
 		var v := sk.get_bone_global_pose(sk.find_bone(f.left(-3) + "03_" + sd)).origin - t.origin
 		var a := asin(clampf(v.normalized().dot(n), -1.0, 1.0))      # negativo: apunta hacia dentro
-		var quiere := 0.12 if f.begins_with("thumb") else 0.02
+		var quiere := (0.12 if f.begins_with("thumb") else 0.02) - entra      # ángulo con el que los dedos aún miran a la pared
 		var eje := v.cross(n)
 		if a < quiere and eje.length() > 0.001:
 			t.basis = Basis(eje.normalized(), minf(quiere - a, 0.8) * w) * t.basis
@@ -363,11 +389,18 @@ func _brazo(sd: String, dt: float, vuelve: Vector3) -> Vector3:
 		var lado := arriba.cross(_rec_n) * (1.0 if sd == "l" else -1.0)
 		var dd := (arriba + lado * -0.15).normalized()
 		if _desliza != Vector3.ZERO: dd = (arriba * 0.22 + _desliza).normalized()      # los dedos siguen la línea del antebrazo
-		hb = h._mano_plana(hb, sd, (inv.basis * dd).normalized(), (inv.basis * -_rec_n).normalized(), rw)
+		var vivo: bool = recibe.has(sd)
+		_asienta[sd] = move_toward(float(_asienta[sd]), 1.0 if vivo and _llega[sd] else 0.0, dt * (3.6 if vivo else 7.0))
+		var ap: float = _asienta[sd]
+		var a_palma := YEMAS * (1.0 - smoothstep(0.25, 1.0, ap))
+		var a_dedos := YEMAS * 0.8 * (1.0 - smoothstep(0.0, 0.6, ap))
+		var d_palma := dd * cos(a_palma) - _rec_n * sin(a_palma)
+		var d_dedos := dd * cos(a_dedos) - _rec_n * sin(a_dedos)
+		hb = h._mano_plana(hb, sd, (inv.basis * d_palma).normalized(), (inv.basis * -(_rec_n * cos(a_palma) + dd * sin(a_palma))).normalized(), rw)
 		sk.set_bone_global_pose(hi, Transform3D(hb, sk.get_bone_global_pose(hi).origin))
-		_extiende(sd, inv.basis * _rec_n, rw)
-		if _desliza != Vector3.ZERO: _junta(sd, (inv.basis * _rec_n).normalized(), (inv.basis * dd).normalized(), rw)
-		var muñeca := (_rec_p[sd] as Vector3) - (dd if _desliza != Vector3.ZERO else arriba) * 0.08 + _rec_n * 0.022
+		_extiende(sd, inv.basis * _rec_n, rw, a_dedos)
+		_junta(sd, (inv.basis * _rec_n).normalized(), (inv.basis * dd).normalized(), rw)
+		var muñeca := (_rec_p[sd] as Vector3) + dd * 0.10 - d_dedos * 0.09 - d_palma * 0.09 + _rec_n * 0.022      # las yemas no se mueven del sitio mientras baja la palma
 		if _desliza != Vector3.ZERO:      # codo por detrás del cuerpo: la muñeca queda a la altura del costado, apenas por delante del hombro
 			var r := muñeca - g * _o("upperarm_" + sd)
 			muñeca += _desliza * (0.09 - r.dot(_desliza)) + arriba * (-0.17 - r.dot(arriba))
@@ -415,6 +448,7 @@ func _brazo(sd: String, dt: float, vuelve: Vector3) -> Vector3:
 		codo -= fuera_h * minf(codo.dot(fuera_h), 0.0)      # el codo se aparta hacia fuera o hacia arriba, nunca hacia el pecho
 		if e == Vector3.ZERO: d += c * (0.5 if i < 4 else 1.0)
 	_emp["h" + sd] = d.limit_length(0.6)
+	if rw > 0.0: _llega[sd] = rw > 0.9 and (g * _o("hand_" + sd)).distance_to(base) < 0.035
 	return e
 
 ## Devuelve lo que no ha podido sacar.
@@ -428,6 +462,7 @@ func _pierna(sd: String, dt: float) -> Vector3:
 	var base := g * _o("foot_" + sd)
 	var ro0 := g * _o("calf_" + sd)
 	var rod := Vector3.ZERO
+	var c := Vector3.ZERO
 	if d.length() < 0.001 and _peor(pie, centro) == Vector3.ZERO and _peor(["calf_" + sd], centro) == Vector3.ZERO:
 		_emp["f" + sd] = Vector3.ZERO
 		return Vector3.ZERO
@@ -436,13 +471,13 @@ func _pierna(sd: String, dt: float) -> Vector3:
 		_ik("thigh_" + sd, "calf_" + sd, "foot_" + sd, inv * (base + d), inv * (ro0 + rod))
 		sk.set_bone_global_pose(fi, Transform3D(fb, sk.get_bone_global_pose(fi).origin))
 		e = _peor(pie, centro)
-		var c := _peor(["calf_" + sd, "thigh_" + sd], centro)
+		c = _peor(["calf_" + sd, "thigh_" + sd], centro)
 		if e == Vector3.ZERO and c == Vector3.ZERO: break
-		d += e
+		d += e if i < 4 else Vector3.UP * e.length() * 1.3      # encajado entre dos caras (canto y contrahuella): sale hacia arriba
 		rod += c
 		if e == Vector3.ZERO: d += c * 0.5
 	_emp["f" + sd] = d.limit_length(0.6)
-	return e
+	return e if e != Vector3.ZERO or c.length() < 0.012 else c      # tampoco la espinilla
 
 ## Dos huesos: `a` y `b` giran lo justo para que `c` llegue a `t`, con la articulación hacia `codo` (espacio del esqueleto).
 func _ik(a: String, b: String, c: String, t: Vector3, codo: Vector3) -> void:
