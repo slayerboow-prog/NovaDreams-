@@ -32,7 +32,7 @@ var motion_blur_amount := 1.0      # cantidad de desenfoque
 ## Acrobacias: 0 doble joystick (rueda) · 1 solo gestos · 2 solo cruceta · 3 gestos + cruceta
 ## · 4 BOTONERA (SALTO grande + arco de botones, uno por movimiento) — por defecto
 var trick_controls := 5
-var controls_version := 7         # sube cuando cambia el esquema por defecto
+var controls_version := 9         # sube cuando cambia el esquema por defecto
 
 # Jugabilidad
 ## 0 = Pro (sin ayudas), 1 = Media, 2 = Alta. Afecta a la calibración de rotaciones y al "spotting".
@@ -121,6 +121,9 @@ func load_settings() -> void:
 	if int(cfg.get_value("settings", "controls_version", 0)) < 8:
 		ui_flip = []                  # fuera CORK, DOBLE, PIRU y DIVE ROLL: ya salen sin botón
 		controls_version = 8
+	if int(cfg.get_value("settings", "controls_version", 0)) < 9:
+		ui_flip = []                  # fuera GAINER: es el mortal atrás con el joystick hacia delante
+		controls_version = 9
 
 func apply_audio() -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(master_volume, 0.0001)))

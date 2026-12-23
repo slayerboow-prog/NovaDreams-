@@ -144,7 +144,7 @@ const RING_PAGES := [
 ]
 ## Modo gestos (tres joysticks: movimiento azul, tirabuzones morado, mortales dorado).
 ## Joystick dorado (SALTO): tocar = salto · alrededor, 8 botones (back, front, side, chutada,
-## webster, gainer, palm flip, wall flip) · patrones dibujados = parkour sin botón propio (vault,
+## webster, palm flip, wall flip) · patrones dibujados = parkour sin botón propio (vault,
 ## thief, turn, reverso, escalada, wall climb, agarre). Cada movimiento se hace de una sola
 ## manera: los que tienen botón (anillo o barra morada) no se dibujan (GestureRecognizer.BUTTON_OWNED). El botón pequeño junto a SALTO cambia de página:
 ## en TRICKING las líneas rectas son habilidades de suelo (pino, hook, raiz, touchdown raiz, macaco).
@@ -168,17 +168,16 @@ const PRECISION_LEN := 0.6              # línea más corta que esto (radios) + 
 const PRECISION_WAIT := 0.3             # s para el toque del salto de precisión
 signal gesture_recognized(info: Dictionary)
 
-## Cinco trucos alrededor de SALTO y otros dos juegos de cinco que se alternan con el botón pequeño de
+## Cinco trucos alrededor de SALTO y otro juego de cinco que se alterna con el botón pequeño de
 ## las dos flechas: [rótulo, mortal (sector) o truco (id), icono, ángulo (grados, 0 = derecha, 90 = arriba)].
 ## Los movimientos de parkour no tienen botón: salen solos con SALTO según el obstáculo. Tampoco lo que ya
-## sale de otra manera: cork y piru (mortal atrás o chutada + GIRO), doble mortal (dos toques en su mortal)
+## sale de otra manera: gainer (mortal atrás con el joystick hacia delante), cork y piru (mortal atrás o chutada + GIRO), doble mortal (dos toques en su mortal)
 ## y dive roll (solo, al caer corriendo).
 const SLOT_A := [135.0, 105.0, 75.0, 165.0, 195.0]
 const FLIP_BTNS := [["BACK\nFLIP", -2, "back", 135.0], ["FRONT\nFLIP", 2, "front", 105.0], ["SIDE\nFLIP", 0, "side", 75.0],
 	["RONDADA", "roundoff", "roundoff", 165.0], ["FLIC\nFLAC", "bhs", "bhs", 195.0],
-	["CHUTADA", "chutada", "chutada", 135.0], ["WEBSTER", "webster", "webster", 105.0], ["GAINER", "gainer", "gainer", 75.0],
-	["PALM\nFLIP", "palm", "palm", 165.0], ["WALL\nFLIP", "wall_flip", "wall_flip", 195.0],
-	["RUEDA", "cartwheel", "cartwheel", 135.0]]
+	["CHUTADA", "chutada", "chutada", 135.0], ["WEBSTER", "webster", "webster", 105.0], ["RUEDA", "cartwheel", "cartwheel", 75.0],
+	["PALM\nFLIP", "palm", "palm", 165.0], ["WALL\nFLIP", "wall_flip", "wall_flip", 195.0]]
 const FLIP_SET := 5                   # botones a la vista
 const FLIP_R := 37.0
 const FLIP_RING := 162.0              # distancia de los botones al centro de SALTO
@@ -804,7 +803,7 @@ func _on_touch(e: InputEventScreenTouch) -> void:
 			_toast("1 PIE DESACTIVADO" if one_foot_on else "1 PIE ACTIVADO: mortales a un pie", Neon.CYAN, "gold")
 			one_foot_on = not one_foot_on            # se ve al momento (el juego lo confirma cada fotograma)
 		elif salto_pages_enabled() and flip_button_at(p) >= 0 and not (flip_btns[flip_button_at(p)][1] is int):
-			# Truco de un botón del anillo (chutada, webster, gainer, palm flip, wall flip): un toque = ese truco
+			# Truco de un botón del anillo (chutada, webster, palm flip, wall flip): un toque = ese truco
 			role = "trickbtn"
 			info.sector = flip_button_at(p)
 			_arrow_trick(flip_button_at(p))

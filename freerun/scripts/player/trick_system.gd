@@ -1029,7 +1029,7 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 			else:
 				rate[ax] = 0.0
 				continue
-		if ax != "twist" and reparte() and assist > 0.25:
+		if ax != "twist" and reparte() and (assist > 0.25 or auto_open):
 			# El mortal ocupa todo el vuelo: llega a la vertical al tocar el suelo
 			if _mortal_t0 < 0.0:
 				_mortal_t0 = air_time - dt

@@ -1655,7 +1655,8 @@ func _state_air(dt: float) -> void:
 	else:
 		mad_hold_t = 0.0
 	tricks.keep_spinning = (intent.stick_twist and not gesture_sticks()) or (gesture_sticks() and mad_stage == 2 and intent.flip_held)
-	tricks.auto_open = gesture_sticks() and mad_stage == 2
+	# (los trucos de un toque —webster, chutada, palm flip, wall flip— no tienen fase de botón: se abren solos igual)
+	tricks.auto_open = gesture_sticks() and mad_stage != 3
 	tricks.layout_twist = gesture_sticks()
 	var ttg_now := time_to_ground()
 	# Como una persona: de suelo a suelo (sin caer desde muy alto) dan para un doble como mucho,

@@ -2788,7 +2788,7 @@ func _gather_pose(kind: String, rs: float, ph: float) -> Dictionary:
 		"front":
 			# Agrupado cerrado, cabeza metida, manos abrazando las espinillas
 			return {"spine": Vector3(-0.6, 0, 0), "neck": Vector3(-0.6, 0, 0),
-				"hip_l": Vector3(1.8, 0, -0.17), "hip_r": Vector3(1.77, 0, 0.17), "knee_l": Vector3(-1.55, 0, 0), "knee_r": Vector3(-1.52, 0, 0),
+				"hip_l": Vector3(1.95, 0, -0.19), "hip_r": Vector3(1.92, 0, 0.19), "knee_l": Vector3(-2.3, 0, 0), "knee_r": Vector3(-2.26, 0, 0),
 				"shoulder_l": Vector3(0.75, 0, 0.12), "shoulder_r": Vector3(0.75, 0, -0.12),
 				"elbow_l": Vector3(1.75, 0, 0), "elbow_r": Vector3(1.75, 0, 0)}
 		"webster":
@@ -3197,6 +3197,12 @@ func _postura_mortal(p: Dictionary, tr: TrickSystem) -> void:
 				p[par + "l"] = Vector3(lerpf(iz.x, med + 0.04, junta), iz.y, iz.z)
 				p[par + "r"] = Vector3(lerpf(de.x, med - 0.04, junta), de.y, de.z)
 			_endereza = 1.15 * ENDEREZA * _smooth((prog - 0.5) / 0.28) * clampf(-atan2(-up_m.z, up_m.y), 0.0, 1.8)
+		else:
+			# las capturas hacia atrás y de lado llegan al agrupado con la rodilla a medio doblar: se cierra
+			var cierra := _smooth((prog - 0.2) / 0.15) * (1.0 - _smooth((prog - 0.5) / 0.18))
+			for kk in ["knee_l", "knee_r"]:
+				var kv: Vector3 = p[kk]
+				p[kk] = Vector3(lerpf(kv.x, minf(kv.x, -2.2), cierra), kv.y, kv.z)
 		_arquea(p, arco)
 		grab_w = 0.0                         # las manos ya van donde las llevaba el atleta
 		_bisagra_abre = _smooth((prog - 0.55) / 0.25) * (1.0 - bola)

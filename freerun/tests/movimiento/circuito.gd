@@ -678,7 +678,7 @@ func c_espalda() -> void:
 			Settings.flip_anim_style = est
 			if solo_giro != "" and solo_giro != "%d%s" % [est, c[0]]:
 				continue
-			var m := {"prep": 0.0, "vuelo": 0.0, "cae": 0.0, "v": false, "t": "", "x": INF, "tiron": 0.0, "sk": null, "pies": 0.0, "n": 0, "arco": 0.0, "punta": 0.0, "tijera": 0.0, "rod": 180.0, "tumba": 0.0}
+			var m := {"prep": 0.0, "vuelo": 0.0, "cae": 0.0, "v": false, "t": "", "x": INF, "tiron": 0.0, "sk": null, "pies": 0.0, "n": 0, "arco": 0.0, "punta": 0.0, "tijera": 0.0, "rod": 180.0, "tumba": 0.0, "flex": 0.0}
 			var mira := func() -> void:
 				var x := curva_espalda()
 				var aire: bool = player.state == PlayerController.State.AIR and player.tricks.active
@@ -690,6 +690,8 @@ func c_espalda() -> void:
 				m[k] = maxf(m[k], x)
 				var up: Vector3 = player.tricks.basis * Vector3.UP
 				var atras := rad_to_deg(atan2(up.z, up.y))
+				if aire:
+					m.flex = maxf(m.flex, rad_to_deg(-maxf(float(rig.pose.knee_l.x), float(rig.pose.knee_r.x))))
 				if aire and c[1] in ["front", "webster"] and atras > 5.0 and atras < 130.0:      # boca arriba: recogido y con las piernas juntas
 					var J: Dictionary = rig.joints
 					var ml: Vector3 = J.knee_l.global_position - J.hip_l.global_position
@@ -728,6 +730,7 @@ func c_espalda() -> void:
 				check("espalda: %s, sale arqueado sacando pecho y con los pies en punta" % nom, m.arco < -28.0 and m.arco > -50.0 and m.punta > 25.0, "arco %.0f°, pies %.0f°" % [m.arco, m.punta])
 				check("espalda: %s, boca arriba sigue agrupado, sin tijera ni tabla" % nom, m.tijera < 30.0 and m.rod > 50.0, "piernas separadas %.0f°, rodillas a %.0f°" % [m.tijera, m.rod])
 				check("espalda: %s, se abre erguido, no tumbado" % nom, m.tumba > 5.0 and m.tumba < 48.0, "tronco a %.0f° de la vertical" % m.tumba)
+			check("espalda: %s, rodillas bien flexionadas al agruparse" % nom, m.flex > 110.0, "%.0f°" % m.flex)
 			check("espalda: %s, sin tirones" % nom, m.tiron < 12.0, "%.0f° en un fotograma" % m.tiron)
 			if "--traza" in OS.get_cmdline_user_args():
 				print(m.t)
@@ -1491,3 +1494,34 @@ func _foto_fuerza(es: String, n: int) -> void:
 		await RenderingServer.frame_post_draw
 		RenderingServer.render_loop_enabled = false
 		get_viewport().get_texture().get_image().save_jpg("%s/%s_%s_%03d.jpg" % [fotos, es, v[0], n], 0.9)
+
+## Una pulsación = un mortal, con cualquier ayuda de rotación; y el mortal atrás con el joystick hacia delante avanza (gainer).
+func c_una() -> void:
+	var antes := Settings.rotation_assist
+	var suelo := Vector3(0, 0.1, 30)
+	for ay in [0, 1, 2]:
+		for c in [["webster", "webster", suelo, true], ["webster parado", "webster", suelo, false], ["webster desde 3 m", "webster", Vector3(-65, 3.1, 1.0), false],
+				["palm flip", "palm", Vector3(80, 0.1, -1.5), true], ["wall flip", "wall_flip", Vector3(80, 0.1, -1.5), true], ["chutada", "chutada", suelo, false]]:
+			Settings.rotation_assist = ay
+			var r: Dictionary = await _vuelo(c[1], c[2], c[3])
+			check("una: %s, ayuda %d, un toque = un mortal" % [c[0], ay], r.mortales > 0.95 and r.mortales < 1.05 and r.cae in ["perfect", "clean"], "%.2f vueltas, %s %s" % [r.mortales, r.cae, moves])
+	Settings.rotation_assist = antes
+	Settings.trick_controls = 5
+	for c in [["parado y joystick adelante", 5], ["corriendo", 45]]:
+		await pon(suelo)
+		moves.clear(); landings.clear()
+		guion = func(it: InputIntent, n: int) -> void:
+			if n >= 5: it.move = Vector2(0, 1)
+			if n == int(c[1]): it.pattern = {"id": "back", "ok": true, "kind": "pattern", "side": 1}
+		f = 0
+		var z0 := INF
+		var ancho := 0.0
+		for k in 200:
+			await get_tree().physics_frame
+			if player.state == PlayerController.State.AIR:
+				if z0 == INF: z0 = player.global_position.z
+				ancho = z0 - player.global_position.z
+			elif z0 != INF:
+				break
+		guion = Callable()
+		check("una: mortal atrás %s = avanza hacia delante" % c[0], ancho > 0.8 and landings.size() > 0, "avanza %.2f m %s" % [ancho, moves])
