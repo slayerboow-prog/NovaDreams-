@@ -633,7 +633,11 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 		brazos = AtletaBrazos.new(skeleton)
 	if brazos:
 		brazos.aplica(get_process_delta_time())
-	_limit_speed()
+	if _limit_speed() and brazos and brazos.activo: brazos.aplica(0.0)      # el tope de giro los había vuelto a meter en las piernas
+	if choque:
+		if escalera: escalera.aplica(baja_escalera, get_process_delta_time())
+		if muro: muro.aplica(muro_n, muro_p, muro_v, get_process_delta_time())
+		choque.aplica(get_process_delta_time())
 	_reparte_hombros()
 	# Proporciones cartoon: cabeza y manos algo mayores (el cuerpo no cambia)
 	for bn in CARTOON_SCALE:
@@ -681,7 +685,7 @@ func _reparte_hombros() -> void:
 		for k in 2:
 			skeleton.set_bone_global_pose(e[2 + k], Transform3D(Basis(eje, ang * (k + 1) / 3.0) * Basis(a) * Basis.from_scale(esc), up.origin))
 
-func _limit_speed() -> void:
+func _limit_speed() -> bool:
 	if _limit_ids.is_empty():
 		for bn in LIMIT_BONES:
 			var bi := skeleton.find_bone(bn)
@@ -690,7 +694,8 @@ func _limit_speed() -> void:
 	var dt := get_process_delta_time()
 	if not limit_enabled or dt <= 0.0 or dt > 0.1:
 		_limit_prev.clear()
-		return
+		return false
+	var tope := false
 	var active := limit_t > 0.0
 	var mx := MAX_BONE_SPEED * dt
 	limit_t = maxf(limit_t - dt, 0.0)
@@ -700,9 +705,11 @@ func _limit_speed() -> void:
 			var pq: Quaternion = _limit_prev[bi]
 			var ang := pq.angle_to(q)
 			if ang > mx:
+				tope = true
 				q = pq.slerp(q, mx / ang)
 				skeleton.set_bone_pose_rotation(bi, q)
 		_limit_prev[bi] = q
+	return tope
 
 ## IK de dos huesos sobre la malla: brazo y antebrazo giran lo justo para que la muñeca llegue al
 ## punto de agarre (el codo dobla hacia su polo; la mano conserva su giro sobre el antebrazo).
@@ -770,6 +777,13 @@ var capa_t := 0.0
 var capa_w := 0.0
 var capa_suelo := Vector3.ZERO
 var capa_rumbo := Vector3.FORWARD
+var escalera: AtletaEscalera         # pies clavados en los peldaños al bajar escaleras
+var baja_escalera: Escalera
+var muro: AtletaMuro                   # correr por la pared
+var muro_n := Vector3.ZERO
+var muro_p := Vector3.ZERO
+var muro_v := Vector3.ZERO
+var choque: AtletaChoque           # nada atraviesa nada (sólo el atleta del jugador)
 var suelo_pies := {}
 var pie_falta := {}                    # lado -> cuánto tiene que subir el tobillo porque ya no flexiona más (talón arriba)
 var suelo_manos := {}                  # lado -> altura del suelo bajo esa mano

@@ -106,8 +106,8 @@ func aplica(dt: float) -> void:
 		var co: Array = _corr[l]
 		var m := 1.0 - exp(-SUAVE * dt)
 		var bp := pecho.basis.orthonormalized()
-		e = s + (e0 + bp * (co[0] as Vector3).lerp(gi * (e - e0), m) - s).normalized() * a
-		w = e + (w0 + bp * (co[1] as Vector3).lerp(gi * (w - w0), m) - e).normalized() * b
+		if dt > 0.0: e = s + (e0 + bp * (co[0] as Vector3).lerp(gi * (e - e0), m) - s).normalized() * a
+		if dt > 0.0: w = e + (w0 + bp * (co[1] as Vector3).lerp(gi * (w - w0), m) - e).normalized() * b
 		# ...y al final codo, muñeca y dedos se separan de muslos y espinillas lo que haga falta
 		if activo or q > 0.0:
 			var r1 := _separa(caps, l, s, e, w, a, b, fuera, fuera.lerp(eje * 0.8 - frente * 0.6, cruzados).normalized(), (eje * 0.8 - frente * 0.6).normalized())
@@ -150,8 +150,9 @@ func aplica(dt: float) -> void:
 			if q > 0.0 and rodilla > 0.0:
 				_amolda(caps, l, q, 0.0)      # y ya solo pueden abrirse
 				_envuelve(caps, l, q * rodilla)
-		co[0] = gi * (e - e0)
-		co[1] = gi * (w - w0)
+		if dt > 0.0:
+			co[0] = gi * (e - e0)
+			co[1] = gi * (w - w0)
 
 ## La mano rodea la rodilla desde donde haya quedado la muñeca (el muslo la aparta): nudillos sobre la pierna, por delante, y
 ## la palma contra ella. Devuelve hacia dónde apuntan los dedos y hacia dónde mira la palma.
