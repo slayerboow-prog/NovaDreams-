@@ -433,3 +433,10 @@ todas las posturas son propias (no se extrae ninguna animación de otro juego).
 
 Las piernas van largas y juntas desde el impulso hasta que las manos buscan el suelo, y se recogen al rodar. La regla que impide bloquear
 la rodilla en el aire (17–26°) se relaja sólo en la plancha: ahora 10° como mucho. Se mide en `circuito --solo=rodadas`.
+
+### Kong de cabeza: las manos buscan el muro y apoyan antes
+
+Antes los brazos seguían al frente hasta que el pecho estaba encima del muro. Ahora `_busca_borde` localiza el borde durante el vuelo y los brazos
+bajan hacia él desde unos 2 m; las manos apoyan con los hombros todavía a unos 0,3 m por detrás del borde, los hombros pasan girando sobre los brazos y
+se empuja sin tirón (cadera ≤ 0,07 m por fotograma). La espalda va más larga al recoger las piernas y el paso dura 0,66 s (antes 0,72).
+Se mide en `circuito --solo=rodadas`.

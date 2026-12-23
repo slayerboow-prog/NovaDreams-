@@ -928,6 +928,8 @@ func c_rodadas() -> void:
 	caja(Vector3(180, 0.55, 20), Vector3(5, 1.1, 0.6))
 	for c in [["en llano", Vector3(0, 0.1, 30), 22.0, "Dive Roll"], ["sobre un bloque de 0,6 m", Vector3(120, 0.1, 30), 22.7, "Dive Roll"],
 			["sobre un muro de 0,9 m", Vector3(150, 0.1, 30), 23.3, "Dive Roll"], ["muro de 1,1 m: kong", Vector3(180, 0.1, 30), 22.8, "Dive Kong"]]:
+		if OS.has_environment("TRAZA") and c[3] != "Dive Kong":
+			continue
 		await pon(c[1])
 		var e := {"pide": false, "y0": 0.0, "sube": 0.0, "t_sube": 0, "baja": 0, "cabeza": 0.0, "z": 0.0}
 		var n := await corre("rod_%d" % int(c[1].x), func(it, _k):
@@ -945,6 +947,17 @@ func c_rodadas() -> void:
 							e["rod"] = maxf(float(e.get("rod", 0.0)), rad_to_deg((q.call("calf_") - q.call("thigh_")).angle_to(q.call("foot_") - q.call("calf_"))))
 					if player.velocity.y > 0.0: e.t_sube += 1
 					else: e.baja += 1
+				if c[3] == "Dive Kong" and e.pide and player.global_position.z < 23.0:
+					var km: Skeleton3D = rig.human.skeleton
+					var o := func(b: String) -> Vector3: return (km.global_transform * km.get_bone_global_pose(km.find_bone(b))).origin
+					var m: Vector3 = (o.call("hand_l") + o.call("hand_r")) * 0.5
+					var h: Vector3 = (o.call("upperarm_l") + o.call("upperarm_r")) * 0.5
+					var toca: bool = maxf(o.call("hand_l").y, o.call("hand_r").y) < 1.1 + 0.16 and m.z < 20.40           # la palma ya pisa la tapa (el hueso es la muñeca)
+					if toca and not e.has("toca"):
+						e["toca"] = h.z - 20.3                       # pecho por detrás del borde al apoyar
+					e["n_toca"] = int(e.get("n_toca", 0)) + int(toca)
+					if OS.has_environment("TRAZA"):
+						print("K %s t%.2f s%.2f  mano z%.2f y%.2f  hombro z%.2f y%.2f  cadera y%.2f %s" % [player.state, player.state_time, player.vault_progress(), m.z - 20.3, m.y - 1.1, h.z - 20.3, h.y - 1.1, o.call("pelvis").y, toca])
 				if player.state == PlayerController.State.VAULT:
 					var sk: Skeleton3D = rig.human.skeleton
 					var cad: float = (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("pelvis"))).origin.y
@@ -958,6 +971,7 @@ func c_rodadas() -> void:
 		check("rodadas: de cabeza %s" % c[0], moves.has("Dive") and moves.has(c[3]) and bails == 0 and n < 259, "%s · sube %.2f m en %d f, baja %d f" % [moves, e.sube, e.t_sube, e.baja])
 		check("rodadas: %s, sube en arco antes de caer" % c[0], e.sube > 0.6 and e.t_sube >= 12, "%.2f m" % e.sube)
 		if c[3] == "Dive Kong":
+			check("rodadas: %s, las manos apoyan antes de que el pecho llegue al muro" % c[0], float(e.get("toca", -1.0)) > 0.15, "hombros a %.2f m del borde, %d f apoyadas" % [float(e.get("toca", -1.0)), int(e.get("n_toca", 0))])
 			check("rodadas: %s, la cadera pasa sin tirones" % c[0], float(e.get("tiron", 1.0)) < 0.085, "%.3f m en un fotograma" % float(e.get("tiron", 1.0)))
 		if c[3] == "Dive Roll":
 			check("rodadas: %s, piernas estiradas en el vuelo" % c[0], float(e.get("rod", 180.0)) < 15.0, "rodilla doblada %.0f° como mucho" % float(e.get("rod", 180.0)))

@@ -3352,7 +3352,7 @@ func _try_dive_kong() -> bool:
 	var timing := 1.0 if above > 0.25 and above < 1.15 else 0.7
 	var length := d + (kup_land if mount else depth + 0.85)
 	var exit_speed := maxf(spd * 1.04, 4.0)
-	var duration := clampf(maxf(length / maxf(exit_speed, 4.0) * (1.15 if mount else 1.0), float(VAULT_MIN_DUR.get(kind, 0.7))), 0.3, 1.1)
+	var duration := clampf(maxf(length / maxf(exit_speed, 4.0) * (1.15 if mount else 1.0), 0.66 if dove and kind == "Dive Kong" else float(VAULT_MIN_DUR.get(kind, 0.7))), 0.3, 1.1)      # de cabeza llega lanzado: no se frena en el muro
 	if mount and top_depth < INF:
 		exit_speed = _stick_speed(top_depth - kup_land, exit_speed)    # no se pasa del borde de delante
 	var y0 := global_position.y
@@ -3490,7 +3490,28 @@ func _cae_rodando() -> bool:
 	return true
 
 ## Plancha en el aire: el cuerpo se tumba de cabeza; el morado lo hace girar (vueltas completas).
+## Borde que va a agarrar con las manos en un kong desde la plancha (INF = nada delante): las manos lo buscan ya en el vuelo.
+var kong_borde := Vector3.INF
+
+func _busca_borde() -> void:
+	kong_borde = Vector3.INF
+	var hv := horizontal_velocity()
+	if dive_libre or hv.length() < t.vault_min_speed or absf(dive_twist - roundf(dive_twist / TAU) * TAU) > 0.9:
+		return
+	var dir := hv.normalized()
+	var pos := global_position
+	var cara := sensor.ray(pos + Vector3.UP * 0.1, pos + Vector3.UP * 0.1 + dir * 2.8)
+	if cara.is_empty():
+		cara = sensor.ray(pos - Vector3.UP * 0.4, pos - Vector3.UP * 0.4 + dir * 2.8)
+	if cara.is_empty() or absf((cara.normal as Vector3).y) > 0.4:
+		return
+	var c: Vector3 = (cara.position as Vector3) + dir * 0.12
+	var tapa := sensor.ray(Vector3(c.x, pos.y + DIVE_MAX_ABOVE + 0.1, c.z), Vector3(c.x, pos.y + DIVE_MIN_ABOVE - 0.1, c.z))
+	if not tapa.is_empty() and (tapa.normal as Vector3).y > 0.7 and float(tapa.position.y) > takeoff_y + 0.4:
+		kong_borde = tapa.position
+
 func _dive_step(dt: float) -> void:
+	_busca_borde()
 	# El cuerpo sigue la trayectoria (como un saltador de verdad): subiendo va inclinado hacia
 	# delante, en lo alto queda horizontal y al caer la cabeza baja para que las manos lleguen
 	# primero. No se queda tumbado "volando".
