@@ -12,12 +12,15 @@ const R_CODO := 0.056
 const R_MUNECA := 0.040
 const VUELTAS := 9
 ## Puntos de la mano que se comprueban uno a uno, con el grosor del dedo
-const DEDOS := {"thumb_01_": 0.032, "hand_": 0.035, "ring_01_": 0.021, "middle_01_": 0.022, "index_01_": 0.026, "pinky_01_": 0.02, "thumb_02_": 0.017, "thumb_03_": 0.022, "index_02_": 0.016, "index_03_": 0.02,
-	"middle_02_": 0.016, "middle_03_": 0.022, "ring_02_": 0.016, "pinky_02_": 0.014, "pinky_03_": 0.018}
+const DEDOS := {"thumb_01_": 0.038, "hand_": 0.035, "ring_01_": 0.021, "middle_01_": 0.022, "index_01_": 0.029, "pinky_01_": 0.02, "thumb_02_": 0.017, "thumb_03_": 0.022, "index_02_": 0.016, "index_03_": 0.02,
+	"middle_02_": 0.016, "middle_03_": 0.022, "ring_02_": 0.016, "ring_03_": 0.02, "pinky_02_": 0.014, "pinky_03_": 0.018}
 const SUAVE := 26.0
+const NUDILLOS := 0.125      # de la muñeca al nudillo del dedo corazón
+const RODILLA := Vector3(0.06, 0.129, -0.035)      # muñeca al coger la rodilla: hacia el pie, hacia fuera, hacia delante
 
 var agarre := 0.0            # cuánto pide el movimiento que se agarren las espinillas
 var captura := false         # movimiento capturado: se agarra solo si las manos ya van a las espinillas
+var coge_rodilla := 0.0           # 1 = coge la rodilla por delante, bajo la rótula (backflip); 0 = la espinilla por fuera
 var cruzados := 0.0          # brazos cruzados al pecho (tirabuzón): si estorban las piernas, las manos suben hacia el pecho
 var activo := false
 var peso := 0.0              # agarre aplicado (para cerrar los dedos)
@@ -28,6 +31,7 @@ var _largo := {}
 var _corr := {"l": [Vector3.ZERO, Vector3.ZERO], "r": [Vector3.ZERO, Vector3.ZERO]}
 var _w := {"l": 0.0, "r": 0.0}
 var _vivo := 0.0
+var rodilla := 0.0           # la que está en uso: no cambia de agarre con las manos puestas
 
 func _init(sk: Skeleton3D) -> void:
 	_sk = sk
@@ -52,6 +56,8 @@ func aplica(dt: float) -> void:
 	if not activo and _vivo <= 0.0:
 		return
 	_vivo = 0.25 if activo else _vivo - dt
+	if coge_rodilla > rodilla or maxf(_w.l, _w.r) <= 0.0:
+		rodilla = coge_rodilla
 	var caps := _capsulas()
 	var pecho := _sk.get_bone_global_pose(_b["spine_03"])
 	var eje := (_sk.get_bone_global_pose(_b["neck_01"]).origin - _sk.get_bone_global_pose(_b["pelvis"]).origin).normalized()
@@ -77,7 +83,8 @@ func aplica(dt: float) -> void:
 		var baja := (pie - ca.origin).normalized()
 		var p_fuera := (ca.basis.x * (1.0 if l == "l" else -1.0)).normalized()
 		var p_frente := -ca.basis.z.normalized()
-		var asa := ca.origin + baja * 0.13 + p_fuera * 0.109 + p_frente * 0.06
+		var asa := ca.origin + baja * 0.13 + p_fuera * 0.112 + p_frente * 0.055
+		asa = asa.lerp(ca.origin + baja * RODILLA.x + p_fuera * RODILLA.y + p_frente * RODILLA.z, rodilla)
 		var quiere := agarre
 		if captura:
 			quiere = 1.0 - smoothstep(0.16, 0.34, w0.distance_to(asa))
@@ -89,11 +96,12 @@ func aplica(dt: float) -> void:
 		peso = maxf(peso, q)
 		if q > 0.0:
 			var t := w0.lerp(asa, q)
-			var polo := (e0 - s).lerp(fuera * 0.75 - frente * 0.75, q)
+			var polo := (e0 - s).lerp((fuera * 0.75 - frente * 0.75).lerp(fuera * 0.55 - eje * 0.85 - frente * 0.5, rodilla), q)
 			var r := _dobla(s, t, a, b, polo)
 			e = r[0]
 			w = r[1]
-		var hacia := (-p_fuera * 0.95 + p_frente * 0.05 + baja * 0.2).normalized()
+		var hacia := (-p_fuera * 0.95 + p_frente * 0.05 + baja * 0.2).lerp(p_frente * 0.8 - p_fuera * 0.55 + baja * 0.05, rodilla).normalized()
+		var palma := (-p_frente * 0.93 - p_fuera * 0.3).lerp(-p_fuera * 0.85 - p_frente * 0.5, rodilla).normalized()
 		# Sin tirones: el agarre y la corrección anterior entran y salen en unas centésimas...
 		var co: Array = _corr[l]
 		var m := 1.0 - exp(-SUAVE * dt)
@@ -101,19 +109,23 @@ func aplica(dt: float) -> void:
 		e = s + (e0 + bp * (co[0] as Vector3).lerp(gi * (e - e0), m) - s).normalized() * a
 		w = e + (w0 + bp * (co[1] as Vector3).lerp(gi * (w - w0), m) - e).normalized() * b
 		# ...y al final codo, muñeca y dedos se separan de muslos y espinillas lo que haga falta
-		if activo:
+		if activo or q > 0.0:
 			var r1 := _separa(caps, l, s, e, w, a, b, fuera, fuera.lerp(eje * 0.8 - frente * 0.6, cruzados).normalized(), (eje * 0.8 - frente * 0.6).normalized())
 			e = r1[0]
 			w = r1[1]
 		if e.distance_to(e0) > 0.0005 or w.distance_to(w0) > 0.0005 or q > 0.0:
 			_pon(l, s, e, w)
 			if q > 0.0:
-				_gira_mano(l, q, hacia, (-p_frente * 0.93 - p_fuera * 0.3).normalized())
-				if activo:
+				if rodilla > 0.0:
+					var ab := _abraza(ca, baja, p_fuera, p_frente, w)
+					hacia = hacia.lerp(ab[0], rodilla).normalized()
+					palma = palma.lerp(ab[1], rodilla).normalized()
+				_gira_mano(l, q, hacia, palma)
+				if activo or q > 0.0:
 					_amolda(caps, l, q)
-		if activo:
-			for k in 7:
-				var saca := _mano_dentro(caps, l, q > 0.9, 0.018 * (1.0 - q), fuera.lerp(eje * 0.8 - frente * 0.6, cruzados).lerp(p_frente + p_fuera * 0.35, q).normalized(), (eje * 0.8 - frente * 0.6).lerp(p_frente + p_fuera, q).normalized())
+		if activo or q > 0.0:
+			for k in 12:
+				var saca := _mano_dentro(caps, l, q > 0.9, lerpf(0.018, 0.036, rodilla) * (1.0 - q), fuera.lerp(eje * 0.8 - frente * 0.6, cruzados).lerp(p_frente * (1.0 - 0.7 * rodilla) + p_fuera * (0.35 + 0.65 * rodilla), q).normalized(), (eje * 0.8 - frente * 0.6).lerp(p_frente + p_fuera, q).normalized())
 				if saca.length() < 0.001:
 					break
 				var mano := _sk.get_bone_global_pose(_b["hand_" + l]).basis
@@ -124,8 +136,35 @@ func aplica(dt: float) -> void:
 				_sk.set_bone_global_pose(_b["hand_" + l], Transform3D(mano, _sk.get_bone_global_pose(_b["hand_" + l]).origin))
 			if q > 0.0:
 				_amolda(caps, l, q)
+			# Si algún dedo sigue dentro después de abrirse, sale la mano entera
+			for k in (4 if q > 0.0 and rodilla > 0.0 else 0):
+				var falta := _mano_dentro(caps, l, false, 0.012 * (1.0 - q), p_frente * 0.4 + p_fuera, p_frente + p_fuera)
+				if falta.length() < 0.01:
+					break
+				var mano := _sk.get_bone_global_pose(_b["hand_" + l]).basis
+				var r3 := _separa(caps, l, s, e, w + falta, a, b, fuera, p_frente * 0.5 + p_fuera, fuera)
+				e = r3[0]
+				w = r3[1]
+				_pon(l, s, e, w)
+				_sk.set_bone_global_pose(_b["hand_" + l], Transform3D(mano, _sk.get_bone_global_pose(_b["hand_" + l]).origin))
+			if q > 0.0 and rodilla > 0.0:
+				_amolda(caps, l, q, 0.0)      # y ya solo pueden abrirse
 		co[0] = gi * (e - e0)
 		co[1] = gi * (w - w0)
+
+## La mano rodea la rodilla desde donde haya quedado la muñeca (el muslo la aparta): nudillos sobre la pierna, por delante, y
+## la palma contra ella. Devuelve hacia dónde apuntan los dedos y hacia dónde mira la palma.
+func _abraza(ca: Transform3D, baja: Vector3, p_fuera: Vector3, p_frente: Vector3, w: Vector3) -> Array:
+	var c := ca.origin - p_frente * float(GROSOR.calf[3])
+	var v := w - c
+	var x := v.dot(p_fuera)
+	var y := v.dot(p_frente)
+	var rw := maxf(Vector2(x, y).length(), 0.05)
+	var r: float = float(GROSOR.calf[2]) + 0.03
+	var d := acos(clampf((rw * rw + r * r - NUDILLOS * NUDILLOS) / (2.0 * rw * r), -1.0, 1.0))
+	var a := atan2(y, x) + d
+	var k := (p_fuera * cos(a) + p_frente * sin(a)) * r
+	return [(k - p_fuera * x - p_frente * y + baja * 0.03).normalized(), -(p_fuera * cos(a - d * 0.15) + p_frente * sin(a - d * 0.15))]
 
 ## Hueco entre la palma y la pierna que agarra (la peor de las dos manos), para las pruebas.
 func hueco() -> float:
@@ -164,6 +203,12 @@ func _separa(caps: Array, l: String, s: Vector3, e: Vector3, w: Vector3, a: floa
 			break
 	return [e, w]
 
+## Punta del dedo, siguiendo la última falange (que va doblada respecto a la anterior).
+func _yema(n: String, l: String) -> Vector3:
+	var b3: int = _b[n + "_03_" + l]
+	var t := _sk.get_bone_global_pose(b3)
+	return t * (_sk.get_bone_rest(b3).origin * 0.9)
+
 ## Lo que hay que mover la mano entera para que ningún dedo quede dentro de una pierna.
 func _mano_dentro(caps: Array, l: String, amoldada: bool, aire: float, propia: Vector3, otra: Vector3) -> Vector3:
 	var peor := Vector3.ZERO
@@ -172,7 +217,7 @@ func _mano_dentro(caps: Array, l: String, amoldada: bool, aire: float, propia: V
 			continue
 		var p := _sk.get_bone_global_pose(_b[n + l]).origin
 		if n.contains("_03_"):            # la yema, no la última articulación
-			p += (p - _sk.get_bone_global_pose(_b[n.replace("_03_", "_02_") + l]).origin) * 0.8
+			p = _yema(n.left(-4), l)
 		for i in caps.size():
 			var h := _empuje(p, p, DEDOS[n] + aire, DEDOS[n] + aire, caps[i], propia if (i < 2) == (l == "l") else otra)
 			if (h[0] as Vector3).length() > peor.length():
@@ -212,25 +257,25 @@ func _pon(l: String, s: Vector3, e: Vector3, w: Vector3) -> void:
 	_sk.set_bone_global_pose(_b["lowerarm_" + l], Transform3D(Basis(Quaternion((wr - lo.origin).normalized(), (w - lo.origin).normalized())) * lo.basis, lo.origin))
 
 ## Cada dedo se abre o se cierra por su nudillo hasta que la yema descansa en la pierna, sin mover la mano.
-func _amolda(caps: Array, l: String, q: float) -> void:
+func _amolda(caps: Array, l: String, q: float, cierra := 0.35) -> void:
 	for n in ["index", "middle", "ring", "pinky", "thumb"]:
-		for vez in 2:
+		for vez in 5:
 			var b1 := _sk.get_bone_global_pose(_b[n + "_01_" + l])
 			var b2 := _sk.get_bone_global_pose(_b[n + "_02_" + l]).origin
 			var b3 := _sk.get_bone_global_pose(_b[n + "_03_" + l]).origin
 			var menos := INF
 			var gira := Quaternion.IDENTITY
-			for p: Vector3 in [b2, b3, b3 + (b3 - b2) * 0.8]:
+			for p: Vector3 in [b2, b3, _yema(n, l)]:
 				for i in caps.size():
 					var c: Array = caps[i]
 					var v := p - Geometry3D.get_closest_point_to_segment(p, c[0], c[1])
-					var h := v.length() - float(c[2]) - 0.017
+					var h := v.length() - float(c[2]) - 0.022
 					if h < menos and (h < 0.0 or (i < 2) == (l == "l")):
 						menos = h
 						var d := p - b1.origin
 						var eje := d.cross(v)
 						if eje.length() > 0.00001:
-							gira = Quaternion(eje.normalized(), clampf(-h / d.length(), -0.35, 0.8) * q)
+							gira = Quaternion(eje.normalized(), clampf(-h / d.length(), -cierra * q, 0.8))      # abrirse para no entrar, siempre del todo
 			_sk.set_bone_global_pose(_b[n + "_01_" + l], Transform3D(Basis(gira) * b1.basis, b1.origin))
 
 ## La mano rodea la espinilla: dedos por delante y palma contra ella.

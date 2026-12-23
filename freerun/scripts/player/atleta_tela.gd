@@ -22,4 +22,10 @@ static func _postura(sk: Skeleton3D, m: ShaderMaterial, b: Dictionary) -> void:
 	var curva: float = 1.0 - tronco.dot((p.call("spine_03") - p.call("pelvis")).normalized())
 	var brazo := maxf(tronco.dot((p.call("lowerarm_l") - p.call("upperarm_l")).normalized()), tronco.dot((p.call("lowerarm_r") - p.call("upperarm_r")).normalized()))
 	m.set_shader_parameter("encoge", clampf(smoothstep(-0.75, 0.35, pierna) + curva * 3.0, 0.0, 1.0))
+	# Entra poco a poco: con las rodillas aún subiendo la tela no debe tapar el pantalón por delante
+	var ag: float = m.get_meta("agrupa", 0.0)
+	var quiere := smoothstep(0.35, 0.65, pierna)
+	ag = move_toward(ag, quiere, sk.get_process_delta_time() * (5.0 if quiere > ag else 12.0))
+	m.set_meta("agrupa", ag)
+	m.set_shader_parameter("agrupa", ag * ag)
 	m.set_shader_parameter("brazos", smoothstep(-0.55, 0.45, brazo))

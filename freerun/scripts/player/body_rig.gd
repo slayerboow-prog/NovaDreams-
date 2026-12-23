@@ -931,11 +931,13 @@ func _process(dt: float) -> void:
 			human.brazos.agarre = _grab_s if vuela else 0.0
 			human.brazos.cruzados = _wrap_s
 			human.brazos.captura = vuela and mocap_active != ""
+			# Un mortal de pared toca las piernas un instante: no da tiempo a coger la rodilla
+			human.brazos.coge_rodilla = 1.0 if vuela and last_kind in ["back", "gainer", "chutada"] and mocap_active == "" and player.tricks.takeoff_kind != "wall" else 0.0
 		if player.manos_en.has("cuerpo") and st == PlayerController.State.GROUND:
 			grab_w = maxf(float(player.manos_en.agarre.l.w), float(player.manos_en.agarre.r.w)) * 0.86
 		var cierra := grab_w if player.manos_en.has("cuerpo") and st == PlayerController.State.GROUND else maxf(minf(grab_w, 0.22), human.brazos.peso * 0.22) if human.brazos and hang_grip == 0.0 else maxf(grab_w, hang_grip)      # la mano se ajusta a la espinilla
 		if human.brazos and hang_grip == 0.0 and not player.manos_en.has("cuerpo"):
-			apoyo = apoyo.max(Vector2.ONE * human.brazos.peso * 0.6)      # la pierna es más gruesa que el puño: la mano la abraza casi abierta
+			apoyo = apoyo.max(Vector2.ONE * human.brazos.peso * lerpf(0.6, 0.4, human.brazos.rodilla))      # la pierna es más gruesa que el puño: la mano la abraza casi abierta
 		var ajusta: bool = human.brazos and human.brazos.activo and st == PlayerController.State.AIR and (_grab_s > 0.0 or human.brazos.peso > 0.0)
 		ajusta = ajusta or st == PlayerController.State.CRASH           # caídas: sus apoyos en el suelo se midieron con el hombro bajo
 		human.agarrando = move_toward(human.agarrando, 1.0 if ajusta else 0.0, dt * (14.0 if ajusta else 3.0))
@@ -2662,15 +2664,12 @@ func _gather_pose(kind: String, rs: float, ph: float) -> Dictionary:
 				"elbow_l": Vector3(0.05, 0, 0), "elbow_r": Vector3(0.05, 0, 0),
 				"hip_l": Vector3(-0.5, 0, 0), "hip_r": Vector3(-0.15, 0, 0),
 				"knee_l": Vector3(-0.1, 0, 0), "knee_r": Vector3(-0.15, 0, 0)}
-	# Backflip real: espalda algo redonda, rodillas a un palmo del pecho (muslo-tronco ~30°),
-	# rodillas flexionadas ~123° y las manos agarrando rodillas / espinillas con los codos
-	# flexionados; la cabeza neutra
-	# (Como un traceur: piernas abiertas, rodillas hacia delante a un palmo y medio del pecho (~30 cm),
-	# sin doblarlas del todo, manos en las espinillas y la cabeza metida hacia abajo, entre las piernas)
-	return {"spine": Vector3(-0.60, 0, 0), "neck": Vector3(-0.55, 0, 0),
-		"hip_l": Vector3(1.80, 0, -0.17), "hip_r": Vector3(1.77, 0, 0.17), "knee_l": Vector3(-1.5, 0, 0), "knee_r": Vector3(-1.47, 0, 0),
-		"shoulder_l": Vector3(0.85, 0, -0.3), "shoulder_r": Vector3(0.85, 0, 0.3),
-		"elbow_l": Vector3(1.2, 0, 0), "elbow_r": Vector3(1.2, 0, 0)}
+	# Backflip como en la foto de referencia del usuario: rodillas muy flexionadas (~130°) y algo abiertas, muslo a unos
+	# 40° del tronco, espalda larga (no una bola), cabeza en línea con ella y las manos cogiendo la rodilla por delante
+	return {"spine": Vector3(-0.4, 0, 0), "neck": Vector3(0.05, 0, 0),
+		"hip_l": Vector3(2.0, 0, -0.2), "hip_r": Vector3(1.95, 0, 0.2), "knee_l": Vector3(-2.3, 0, 0), "knee_r": Vector3(-2.22, 0, 0),
+		"shoulder_l": Vector3(0.95, 0, -0.35), "shoulder_r": Vector3(0.95, 0, 0.35),
+		"elbow_l": Vector3(1.5, 0, 0), "elbow_r": Vector3(1.5, 0, 0)}
 
 ## Cork: patada de la pierna de atrás (derecha si cork_side = 1) con los brazos arriba.
 const CORK_KICK := {"spine": Vector3(0.22, 0, 0), "neck": Vector3(0.35, 0, 0),

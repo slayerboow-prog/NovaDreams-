@@ -378,6 +378,18 @@ cuando va hacia atrás y la cabeza del húmero se recoge hacia el cuello.
 La espalda iba algo redondeada con los brazos atrás y recta al empujar. `SaltoPrecision.pecho` la abre (unos 24° con los brazos atrás, 27° al
 despegar), con el cuerpo en arco y la mirada al frente, y la recoge al subir las rodillas. El impulso real y la distancia del salto no cambian.
 
+## Backflip: agarre como en la foto (corrección del usuario, 23-12-2026)
+
+Referencia: foto de un atleta real agrupado. Backflip, gainer y chutada cogen ahora la rodilla justo bajo la rótula, con los codos doblados hacia la
+cadera, talones al glúteo, espalda larga y cabeza en línea. El resto de mortales conserva su agarre.
+
+- La mano se orienta según dónde queda la muñeca (`AtletaBrazos._abraza`): nudillos por delante y palma contra la pierna.
+- Las yemas se calculan con la última falange de verdad (`_yema`); antes se suponían rectas y podían entrar unos 2 cm en el pantalón.
+- El corrector sigue activo mientras la mano se suelta, y el tipo de agarre no cambia con las manos puestas.
+- El mortal de pared mantiene el agarre anterior: solo toca las piernas dos fotogramas.
+- Camiseta: muy agrupado se abomba en la cintura (`HONDO`, `CINTURA`, `agrupa`) para que el pantalón no asome por delante.
+- Caso `manos`: 58 de 58 en los 38 mortales y enlaces. Pendiente: la espalda se curva de más al preparar y al recibir.
+
 ## Baterías: referencia única
 
 Última pasada: 23-12-2026, en Linux sin pantalla. No sustituye a la prueba en iPhone.

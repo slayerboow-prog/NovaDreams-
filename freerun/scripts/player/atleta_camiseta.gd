@@ -23,6 +23,8 @@ const PISO := [
 	[[0.08, 0.0, 0.92, 0.0], [0.12, 0.0, 0.88, 0.0], [0.10, 0.0, 0.45, 0.45], [0.04, 0.0, 0.96, 0.0], [0.08, 0.0, 0.46, 0.46]]]
 ## Al flexionar la cadera abultan glúteos y muslos: cuánto se aparta la tela (m con el muslo a 90°), por caso
 const BULTO := [[0.024, 0.018, 0.016, 0.020, 0.012], [0.040, 0.034, 0.028, 0.044, 0.026]]
+const HONDO := [[0.045, 0.035], [0.02, 0.012]]      # lo que se aparta además la tela con el cuerpo agrupado del todo (lado, diagonales)
+const CINTURA := [0.04, 0.045]
 const TIRA := [0, 1, 2, 1, 0, 3, 4, 3]      # qué caso es cada una de las 8 tiras (0 = su izquierda, 2 = espalda, 6 = delante)
 const IZQ := [true, true, true, false, false, false, true, true]
 
@@ -103,11 +105,13 @@ func _process_modification() -> void:
 	for n in _b:
 		T[n] = W * sk.get_bone_global_pose(_b[n]) * (_rinv[n] as Transform3D)
 	var pel: Transform3D = T.pelvis
+	var hondo := [0.0, 0.0]      # agrupado del todo (backflip): el pantalón arrugado en la ingle abulta hacia los lados
 	# Más allá de PLIEGUE el muslo ya aprieta la tela contra la barriga: ahí se queda, no la empuja a través del tronco
 	for l in 2:
 		var n := "thigh_l" if l == 0 else "thigh_r"
 		var m: Transform3D = T[n]
 		var an := pel.basis.y.angle_to(m.basis.y)
+		hondo[l] = smoothstep(PLIEGUE + 0.15, 2.1, an)
 		if an > PLIEGUE:
 			var eje := pel.basis.y.cross(m.basis.y).normalized()
 			var c := m * _cad[l]
@@ -127,6 +131,8 @@ func _process_modification() -> void:
 		flex.append(minf(pel.basis.y.angle_to((T[l] as Transform3D).basis.y) / (PI * 0.5), 1.2))
 	for k in 8:
 		anc.append(pel * _r0[k] * 0.1 + s1 * _r0[k] * 0.45 + s2 * _r0[k] * 0.45)
+		if TIRA[k] == 0 or TIRA[k] == 3:      # la ingle llega hasta la cintura
+			anc[k] += (pel.basis * _n[k] * 0.4 + s1.basis * _n[k] * 0.6).normalized() * CINTURA[0 if TIRA[k] == 0 else 1] * float(hondo[0 if IZQ[k] else 1])
 		var m1: Transform3D = T.thigh_l if IZQ[k] else T.thigh_r
 		var m2: Transform3D = T.thigh_r if IZQ[k] else T.thigh_l
 		for a in 2:
@@ -139,6 +145,8 @@ func _process_modification() -> void:
 			_t[a * 8 + k] = pel * r * w[0] + s1 * r * w[1] + m1 * r * w[2] + m2 * r * w[3]
 			nor[a * 8 + k] = (pel.basis * _n[k] * w[0] + s1.basis * _n[k] * w[1] + m1.basis * _n[k] * w[2] + m2.basis * _n[k] * w[3]).normalized()
 			_t[a * 8 + k] += nor[a * 8 + k] * (float(BULTO[a][TIRA[k]]) * (sqrt(fx) if TIRA[k] == 0 or TIRA[k] >= 3 else fx))      # delante y al lado el muslo empuja en cuanto se dobla
+			if TIRA[k] != 2 and TIRA[k] != 4:
+				_t[a * 8 + k] += nor[a * 8 + k] * HONDO[a][0 if TIRA[k] == 0 else 1] * float(hondo[0 if IZQ[k] else 1])
 			cose[a * 8 + k] = (pec * r).lerp(pel * r, 0.55)
 	# En cuclillas o sentado la espalda de la camiseta se recoge sobre los glúteos: el bajo sube y no cuelga como una tabla
 	var cuc := smoothstep(0.55, 1.05, maxf(flex[0], flex[1]))

@@ -20,6 +20,7 @@ uniform float encoge = 0.0;        // 0 erguido · 1 tronco recogido (lo mueve A
 uniform float brazos = 0.0;        // 0 brazos abajo · 1 arriba
 uniform float sol = 0.7;            // parte de la luz directa que devuelve la tela
 uniform float adelanto = 0.0;      // metros que el bajo gana en profundidad: el pantalón nunca asoma a través
+uniform float agrupa = 0.0;        // 1 = rodillas al pecho: ese adelanto llega hasta la cintura
 uniform float sucio = 0.0;         // 0 limpia · 1/3, 2/3 y 1: los tres niveles (Suciedad)
 uniform vec3 polvo : source_color = vec3(0.6, 0.55, 0.48);
 uniform sampler2D mugre : hint_default_black, filter_linear_mipmap, repeat_enable;     // R manchas · G grano · B cerco
@@ -29,7 +30,7 @@ void vertex() {
 	zona = COLOR.rgb;
 	vec4 v = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	vec4 p = PROJECTION_MATRIX * v;
-	vec4 q = PROJECTION_MATRIX * vec4(v.xyz * (1.0 - adelanto * COLOR.b / max(length(v.xyz), 0.2)), 1.0);
+	vec4 q = PROJECTION_MATRIX * vec4(v.xyz * (1.0 - adelanto * max(COLOR.b, 1.6 * agrupa * smoothstep(0.02, 0.25, COLOR.r)) / max(length(v.xyz), 0.2)), 1.0);
 	p.z = q.z / q.w * p.w;
 	POSITION = p;      // siempre: si no se escribe, la pieza desaparece
 }
