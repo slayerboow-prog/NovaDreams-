@@ -74,7 +74,7 @@ func aplica(dt: float) -> void:
 		_sk.set_bone_pose_rotation(_b["thumb_01_" + l], _sk.get_bone_rest(_b["thumb_01_" + l]).basis.get_rotation_quaternion())
 		var fuera := ancho * (1.0 if l == "l" else -1.0)
 		if _ab > 0.0:                    # doblada del todo, la rodilla abulta más que la pierna estirada
-			caps = caps0.map(func(c: Array) -> Array: return [c[0], c[1], float(c[2]) + 0.035 * _ab * (1.0 - 0.6 * smoothstep(0.0, 1.0, float(_w[l])))])
+			caps = caps0.map(func(c: Array) -> Array: return [c[0], c[1], float(c[2]) + 0.050 * _ab * (1.0 - 0.75 * smoothstep(0.0, 1.0, float(_w[l])))])
 		var up := _sk.get_bone_global_pose(_b["upperarm_" + l])
 		var s := up.origin
 		var e0 := _sk.get_bone_global_pose(_b["lowerarm_" + l]).origin

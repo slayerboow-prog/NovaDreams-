@@ -13,6 +13,8 @@ const FORMA_MANGA := 150.0
 const LARGO_A := 0.14
 const LARGO_B := 0.155
 const MANGA_LARGO := 0.154
+const RECOGE := 0.3          # lo que sube la manga con el codo doblado del todo
+const R_CODO := 0.072        # antebrazo junto al codo, con holgura para la tela
 const MANGA_JUEGO := 0.05    # lo más que se separa la boca de la manga de su sitio
 const VUELO := [0.05, 0.11]      # lo más que se despegan del cuerpo la mitad y el bajo
 const RESBALA := [0.06, 0.17]    # lo más que resbalan por él
@@ -47,6 +49,9 @@ var _t := PackedVector3Array()      # tope en el cuerpo de cada punto (este foto
 var _aro := PackedFloat32Array()
 var _cad := PackedVector3Array()     # cadera y rodilla de cada pierna en reposo
 var _rod := PackedVector3Array()
+var _hom := PackedVector3Array()
+var _cod := PackedVector3Array()     # codo y muñeca de cada brazo en reposo
+var _mun := PackedVector3Array()
 var _listo := false
 var suelo := -INF           # altura del suelo (mundo) cuando está rodando, sentado o tendido: la tela se posa en él
 
@@ -60,7 +65,7 @@ static func crear(sk: Skeleton3D) -> AtletaCamiseta:
 	return m
 
 func _prepara(sk: Skeleton3D) -> void:
-	for n in ["pelvis", "spine_01", "spine_02", "spine_03", "thigh_l", "thigh_r", "upperarm_l", "upperarm_r"]:
+	for n in ["pelvis", "spine_01", "spine_02", "spine_03", "thigh_l", "thigh_r", "upperarm_l", "upperarm_r", "lowerarm_l", "lowerarm_r"]:
 		_b[n] = sk.find_bone(n)
 		_rinv[n] = sk.get_bone_global_rest(_b[n]).affine_inverse()
 	for k in 8:
@@ -85,6 +90,10 @@ func _prepara(sk: Skeleton3D) -> void:
 	for l in ["l", "r"]:
 		_cad.append(sk.get_bone_global_rest(sk.find_bone("thigh_" + l)).origin)
 		_rod.append(sk.get_bone_global_rest(sk.find_bone("calf_" + l)).origin)
+	for l in ["l", "r"]:
+		_hom.append(sk.get_bone_global_rest(sk.find_bone("upperarm_" + l)).origin)
+		_cod.append(sk.get_bone_global_rest(sk.find_bone("lowerarm_" + l)).origin)
+		_mun.append(sk.get_bone_global_rest(sk.find_bone("hand_" + l)).origin)
 	_p.resize(24)
 	_v.resize(24)
 	_t.resize(24)
@@ -222,7 +231,7 @@ func _process_modification() -> void:
 		for k in 8:
 			var i := 16 + k
 			var piso := _t[i] - (_t[i] - viejo[i]) * (1.0 - u)
-			_p[i] = piso + (_p[i] - piso).limit_length(MANGA_JUEGO)
+			_p[i] = _codo(T, k, piso + (_p[i] - piso).limit_length(MANGA_JUEGO))
 		for i in 24:
 			_v[i] = ((_p[i] - ant[i]) / h).limit_length(30.0)
 	_muslos(T)
@@ -237,6 +246,30 @@ func _process_modification() -> void:
 	for k in 8:
 		var br: Transform3D = T.upperarm_l if k < 4 else T.upperarm_r
 		_pon(sk, inv, 16 + k, br, br * _r0[8 + k], _p[16 + k], MANGA_LARGO)
+
+## Con el codo muy doblado, el antebrazo y el pico del codo empujan la boca de la manga: se aparta y se recoge, no la atraviesan.
+func _codo(T: Dictionary, k: int, p: Vector3) -> Vector3:
+	var l := 0 if k < 4 else 1
+	var a: Vector3 = (T.upperarm_l if l == 0 else T.upperarm_r) * _r0[8 + k]
+	var c: Vector3 = (T.lowerarm_l if l == 0 else T.lowerarm_r) * _cod[l]
+	var m: Vector3 = (T.lowerarm_l if l == 0 else T.lowerarm_r) * _mun[l]
+	var dobla := smoothstep(0.7, 1.9, (T.upperarm_l if l == 0 else T.upperarm_r).basis.y.angle_to((T.lowerarm_l if l == 0 else T.lowerarm_r).basis.y))
+	p = a + (p - a) * (1.0 - RECOGE * dobla)
+	var h: Vector3 = (T.upperarm_l if l == 0 else T.upperarm_r) * _hom[l]
+	p += (p - Geometry3D.get_closest_point_to_segment(p, h, c)).normalized() * 0.014 * dobla      # recogida, la tela hace bulto
+	for vuelta in 2:
+		for u: float in [0.7, 1.0]:
+			var q := a.lerp(p, u)
+			var cer := Geometry3D.get_closest_point_to_segment(q, c, m)
+			var d := q - cer
+			var ab := (m - c).normalized()
+			var n := (a - c) - ab * (a - c).dot(ab)      # del antebrazo hacia el hombro: la tela se queda siempre a ese lado
+			if cer.distance_to(c) > 0.015 and n.length() > 0.03:
+				n = n.normalized()
+				var lado := (d - n * d.dot(n)).length()
+				if lado < R_CODO: p += n * (maxf(sqrt(R_CODO * R_CODO - lado * lado) - d.dot(n), 0.0) / u)
+			elif d.length() < R_CODO: p += d.normalized() * ((R_CODO - d.length()) / u)
+	return p
 
 ## Al levantarse, el bajo de delante no se queda doblado hacia arriba en el pliegue de la cadera: resbala por el muslo hacia
 ## la rodilla. Muy agrupado no actúa (ahí el muslo sí lo aprieta contra la barriga).

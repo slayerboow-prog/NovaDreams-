@@ -300,7 +300,7 @@ func _apoya_pared(dt: float) -> void:
 			if recibe.has("desliza"): _rec_p[sd] = recibe[sd]      # la palma va rozando, no se planta
 			elif _rec[sd] < 0.75 or not _rec_p.has(sd) or (_rec_p[sd] as Vector3).distance_to(recibe[sd]) > 0.22: 
 				_rec_p[sd] = recibe[sd] if not _rec_p.has(sd) or _rec[sd] < 0.05 else (_rec_p[sd] as Vector3).move_toward(recibe[sd], 3.0 * dt)
-		_rec[sd] = move_toward(float(_rec[sd]), 1.0 if si else 0.0, dt * (8.0 if si else 3.5))
+		_rec[sd] = move_toward(float(_rec[sd]), 1.0 if si else 0.0, dt * (10.0 if si else 3.5))
 	if not recibe.is_empty(): _desliza = recibe.get("desliza", Vector3.ZERO)
 	_brazo_libre(dt)
 	_rec_w = move_toward(_rec_w, float(recibe.get("inclina", 0.0)), dt * 3.0)
@@ -314,16 +314,17 @@ func _apoya_pared(dt: float) -> void:
 			sk.set_bone_global_pose(i, t)
 
 ## Mano que roza: dedos juntos hacia delante y pulgar recogido (sin salirse del plano de la pared).
-func _junta(sd: String, n: Vector3, dd: Vector3, w: float) -> void:
-	for f in [["thumb_01_", 0.50], ["index_01_", 0.09], ["middle_01_", 0.0], ["ring_01_", 0.08], ["pinky_01_", 0.18]]:
+func _junta(sd: String, n: Vector3, dd: Vector3, w: float, abierta := 0.0) -> void:
+	# ángulo con el dedo corazón: mano normal y mano estirada
+	var pulgar := 1.0
+	for f in [["thumb_01_", 0.42, 0.56], ["middle_01_", 0.0, 0.0], ["index_01_", 0.05, 0.14], ["ring_01_", -0.03, -0.07], ["pinky_01_", -0.08, -0.23]]:
 		var i := sk.find_bone(String(f[0]) + sd)
 		var t := sk.get_bone_global_pose(i)
 		var v := sk.get_bone_global_pose(sk.find_bone(String(f[0]).left(-3) + "03_" + sd)).origin - t.origin
 		v = (v - n * v.dot(n)).normalized()
 		var a := dd.signed_angle_to(v, n)
-		var sobra := absf(a) - float(f[1])
-		if sobra <= 0.0: continue
-		t.basis = Basis(n, -signf(a) * sobra * w) * t.basis
+		if f[0] == "thumb_01_": pulgar = signf(a)
+		t.basis = Basis(n, (pulgar * lerpf(f[1], f[2], abierta) - a) * w) * t.basis
 		sk.set_bone_global_pose(i, t)
 
 ## Con una mano en la pared, el otro brazo equilibra: el hombro no se va hacia atrás más de lo que da (unos 45°).
@@ -367,10 +368,10 @@ func _extiende(sd: String, n: Vector3, w: float, entra := 0.0) -> void:
 		var t := sk.get_bone_global_pose(i)
 		var v := sk.get_bone_global_pose(sk.find_bone(f.left(-3) + "03_" + sd)).origin - t.origin
 		var a := asin(clampf(v.normalized().dot(n), -1.0, 1.0))      # negativo: apunta hacia dentro
-		var quiere := (0.12 if f.begins_with("thumb") else 0.02) - entra      # ángulo con el que los dedos aún miran a la pared
+		var quiere := (0.08 if f == "thumb_01_" else (-0.06 if f == "thumb_02_" else 0.02)) - entra      # ángulo con el que los dedos aún miran a la pared
 		var eje := v.cross(n)
-		if a < quiere and eje.length() > 0.001:
-			t.basis = Basis(eje.normalized(), minf(quiere - a, 0.8) * w) * t.basis
+		if (a < quiere or f == "thumb_01_") and eje.length() > 0.001:      # el pulgar tampoco se queda en el aire
+			t.basis = Basis(eje.normalized(), clampf(quiere - a, -0.8, 0.8) * w) * t.basis
 			sk.set_bone_global_pose(i, t)
 
 func _brazo(sd: String, dt: float, vuelve: Vector3) -> Vector3:
@@ -399,8 +400,8 @@ func _brazo(sd: String, dt: float, vuelve: Vector3) -> Vector3:
 		hb = h._mano_plana(hb, sd, (inv.basis * d_palma).normalized(), (inv.basis * -(_rec_n * cos(a_palma) + dd * sin(a_palma))).normalized(), rw)
 		sk.set_bone_global_pose(hi, Transform3D(hb, sk.get_bone_global_pose(hi).origin))
 		_extiende(sd, inv.basis * _rec_n, rw, a_dedos)
-		_junta(sd, (inv.basis * _rec_n).normalized(), (inv.basis * dd).normalized(), rw)
-		var muñeca := (_rec_p[sd] as Vector3) + dd * 0.10 - d_dedos * 0.09 - d_palma * 0.09 + _rec_n * 0.022      # las yemas no se mueven del sitio mientras baja la palma
+		_junta(sd, (inv.basis * _rec_n).normalized(), (inv.basis * dd).normalized(), rw, 0.0 if _desliza != Vector3.ZERO else smoothstep(0.3, 1.0, ap))
+		var muñeca := (_rec_p[sd] as Vector3) + dd * 0.10 - d_dedos * 0.09 - d_palma * 0.09 + _rec_n * 0.020      # las yemas no se mueven del sitio mientras baja la palma
 		if _desliza != Vector3.ZERO:      # codo por detrás del cuerpo: la muñeca queda a la altura del costado, apenas por delante del hombro
 			var r := muñeca - g * _o("upperarm_" + sd)
 			muñeca += _desliza * (0.09 - r.dot(_desliza)) + arriba * (-0.17 - r.dot(arriba))
