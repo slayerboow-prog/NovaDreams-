@@ -5024,8 +5024,20 @@ func _vault_wants_flip() -> bool:
 func vault_mid() -> float:
 	return clampf((float(vault.front) + float(vault.depth) * 0.5) / maxf(float(vault.length), 0.1), 0.3, 0.8)
 
+## Kong + mortal atrás: el giro nace del empuje de las manos, no después. Momento en que sueltan el obstáculo.
+func kong_flip_s() -> float:
+	if String(vault.get("kind", "")) != "Kong Vault" or not (vault.get("gainer", false) or (vault.get("flick", Vector2.ZERO) as Vector2).y < -0.5):
+		return -1.0
+	var a := float(vault.hands[0][3]) if vault.has("hands") else 0.0
+	return clampf((float(vault.front) + float(vault.depth) * a + GAINER_SUELTA) / maxf(float(vault.length), 0.1), 0.25, vault_mid())
+
+const GAINER_SUELTA := -0.38              # m: el cuerpo está justo sobre las manos al empujar
+const GAINER_VY := 2.3                   # m/s: el empuje va hacia arriba...
+const GAINER_HS := 3.3                   # ...y frena la carrera: el mortal se hace encima del obstáculo
+
 func _vault_flip_exit() -> void:
 	var s := vault_progress()
+	var de_kong := kong_flip_s() >= 0.0 and float(vault.get("ask_s", 0.0)) < kong_flip_s() + 0.04
 	var push := clampf(1.0 - (float(vault.get("ask_s", 0.0)) - vault_mid()) / 0.16, 0.0, 1.0)
 	var dir: Vector3 = vault.dir
 	var hs := clampf(float(vault.length) / maxf(float(vault.duration), 0.1), 2.0, t.sprint_speed)
@@ -5036,6 +5048,10 @@ func _vault_flip_exit() -> void:
 	var vy := VAULT_PUSH_MIN
 	while vy < VAULT_PUSH_MAX and (vy + sqrt(vy * vy + 2.0 * g * drop)) / g < VAULT_FLIP_AIR:
 		vy += 0.05
+	if de_kong and not vault.get("edge", false):
+		hs = minf(hs, GAINER_HS)
+		vy = maxf(vy, GAINER_VY)
+		push = 1.0
 	velocity = dir * hs + Vector3.UP * vy * push
 	facing = dir
 	var v := vault
@@ -5222,7 +5238,7 @@ func _state_vault(dt: float) -> void:
 			p.y = maxf(p.y, minf(prev.y, float(vault.top_y) + 0.03))
 	global_position = p
 	velocity = (p - prev) / maxf(dt, 0.001)
-	if flipping and s >= vault_mid() and float(vault.lift) >= 1.0 and s < 0.97:
+	if flipping and s >= (kong_flip_s() if kong_flip_s() >= 0.0 else vault_mid()) and float(vault.lift) >= 1.0 and s < 0.97:
 		_vault_flip_exit()
 		return
 	if vault.kind == "Pole Spin":

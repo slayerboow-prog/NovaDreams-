@@ -1002,6 +1002,19 @@ func c_kong() -> void:
 					var cad: Vector3 = o.call("pelvis")
 					# las dos manos a la misma distancia de su hombro: los brazos no se van hacia un lado
 					e["desvio"] = maxf(float(e.get("desvio", 0.0)), absf((ml.x + mr.x) - (o.call("upperarm_l").x + o.call("upperarm_r").x)) * 0.5 if player.vault_progress() > 0.1 or c[3] else 0.0)
+					# lanzándose: las dos manos a la misma altura · tras soltar: el pecho arriba, no de cabeza
+					if player.state_time > 0.08:
+						e["altura"] = maxf(float(e.get("altura", 0.0)), absf(ml.y - mr.y))
+					# tras soltar, la cadera hace un solo arco: no baja para volver a subir
+					if rig._kong_suelta() >= 0.0 and player.vault_progress() > rig._kong_suelta() - 0.1:
+						e["bajo"] = minf(float(e.get("bajo", 99.0)), cad.y)
+						e["bote"] = maxf(float(e.get("bote", 0.0)), minf(float(e.get("alto", cad.y)) - float(e.bajo), cad.y - float(e.bajo)))
+						if cad.y > float(e.get("alto", -99.0)):
+							e["alto"] = cad.y
+							e["bajo"] = cad.y
+					if int(e.get("atras", 0)) > 4:
+						var tr: Vector3 = (o.call("upperarm_l") + o.call("upperarm_r")) * 0.5 - cad
+						e["tronco"] = maxf(float(e.get("tronco", 0.0)), rad_to_deg(tr.angle_to(Vector3.UP)))
 					# aire entre las piernas y la tapa mientras cruzan el muro
 					var fin: float = 20.3 - (0.6 if c[1] < 185.0 else (1.5 if c[1] < 190.0 else 2.0))
 					for b in ["calf_l", "calf_r", "foot_l", "foot_r"]:
@@ -1031,7 +1044,8 @@ func c_kong() -> void:
 							e["atras"] = int(e.get("atras", 0)) + 1
 					if OS.has_environment("TRAZA"):
 						var pec: Vector3 = (o.call("upperarm_l") + o.call("upperarm_r")) * 0.5
-						print("L %s s%.2f izq %.2f der %.2f | hombros izq %.2f der %.2f dz %.2f | codo %.2f %.2f | rig %.2f %.2f | yaw %.2f pecho-cadera %.2f" % [player.vault.kind, player.vault_progress(), ml.x - cad.x, mr.x - cad.x, o.call("upperarm_l").x - cad.x, o.call("upperarm_r").x - cad.x, o.call("upperarm_l").z - o.call("upperarm_r").z, o.call("lowerarm_l").x - cad.x, o.call("lowerarm_r").x - cad.x, rig.limb_end("hl").x - cad.x, rig.limb_end("hr").x - cad.x, rig.rotation.y, pec.x - cad.x])
+						var inc := rad_to_deg((pec - cad).normalized().angle_to(Vector3.UP))
+						print("L %s s%.2f manos y izq %.2f der %.2f dif %.2f | tronco %.0f grados | giro %.2f | hombros %.2f %.2f" % [player.vault.kind, player.vault_progress(), ml.y - c[2], mr.y - c[2], ml.y - mr.y, inc, (rig.joints["shoulder_l"] as Node3D).rotation.x - (rig.joints["shoulder_r"] as Node3D).rotation.x, (rig.joints["shoulder_l"] as Node3D).rotation.x, (rig.joints["shoulder_r"] as Node3D).rotation.x])
 						print("G w%.2f " % float(rig.contact_w.get("hl", 0.0)), "%s s%.2f mano z%.2f y%.2f sep%.2f cadera z%.2f y%.2f rodilla y%.2f pie y%.2f" % [player.vault.kind, player.vault_progress(), (ml.z + mr.z) * 0.5 - 20.3, (ml.y + mr.y) * 0.5 - c[2], absf(ml.x - mr.x), cad.z - 20.3, cad.y - c[2], (o.call("calf_l").y + o.call("calf_r").y) * 0.5 - c[2], minf(o.call("foot_l").y, o.call("foot_r").y) - c[2]]),
 				260, func(): return e.has("pide") and e.n > 5 and player.state == S.GROUND and player.state_time > 0.3,
 				Callable(), Vector3(1, 0.12, 0) if vista == "lado" else Vector3(0.0, 0.1, -1), func(): return e.has("pide"), 3, 4.2, 30)
@@ -1040,8 +1054,63 @@ func c_kong() -> void:
 			check("kong: %s, manos anchas y rodillas entre los brazos" % c[0], float(e.get("ancho", 0.0)) > 0.4 and e.dentro < 1.0 and float(e.get("cerca", 9.0)) < 0.5, "manos a %.2f m, rodilla al %.0f%%, a %.2f m de las manos" % [float(e.get("ancho", 0.0)), e.dentro * 100.0, float(e.get("cerca", 9.0))])
 			check("kong: %s, las piernas pasan con aire sobre el muro" % c[0], float(e.get("aire_calf", 0.0)) > (0.1 if c[0].begins_with("doble") else 0.17) and float(e.get("aire_foot", 0.0)) > 0.14, "rodillas a %.2f m, tobillos a %.2f m" % [float(e.get("aire_calf", 9.0)), float(e.get("aire_foot", 9.0))])
 			check("kong: %s, los brazos bajan rectos, cada uno por su lado" % c[0], float(e.get("desvio", 9.0)) < 0.06, "se van %.2f m a un lado" % float(e.get("desvio", 9.0)))
+			check("kong: %s, los dos brazos a la misma altura" % c[0], float(e.get("altura", 9.0)) < 0.1, "diferencia %.2f m" % float(e.get("altura", 9.0)))
+			check("kong: %s, tras empujar vuela en un solo arco" % c[0], float(e.get("bote", 9.0)) < 0.05, "bote de %.2f m" % float(e.get("bote", 9.0)))
+			check("kong: %s, tras empujar el pecho se levanta" % c[0], float(e.get("tronco", 99.0)) < 65.0, "tronco a %.0f grados" % float(e.get("tronco", 99.0)))
 			check("kong: %s, las manos no resbalan" % c[0], float(e.get("arrastra", 0.0)) < 0.2, "%.2f m" % float(e.get("arrastra", 0.0)))
 			check("kong: %s, tras empujar los brazos van atrás con las rodillas altas" % c[0], int(e.get("atras", 0)) >= 6 and float(e.get("delante", 9.0)) < 0.15, "%d f, manos por delante %.2f m" % [int(e.get("atras", 0)), float(e.get("delante", 9.0))])
+
+## Kong con mortal atrás: el giro empieza con el empuje de las manos; encima del cajón ya va tumbado boca arriba y
+## agrupado, nada más pasar el borde está cabeza abajo y llega de pie.
+func c_gainer() -> void:
+	Settings.trick_controls = 5
+	caja(Vector3(172, 0.5, 20), Vector3(5, 1.0, 0.6))
+	caja(Vector3(-60, 0.6, 19.8), Vector3(5, 1.2, 1.0))
+	for c in [["cajón de 1 m", 172.0, 1.0, 19.7, false], ["cajón de 1,2 m", -60.0, 1.2, 19.3, false], ["pedido en el apoyo", 172.0, 1.0, 19.7, true]]:
+		await pon(Vector3(c[1], 0.1, 30))
+		var e := {"n": 0, "giro": 0.0, "cabeza": 9.0, "pies": 9.0}
+		await corre("gainer_%d" % (int(c[1]) + (1 if c[4] else 0)), func(it, _k):
+				it.move = Vector2(0, 1); it.sprint = true
+				if not e.has("pide") and player.global_position.z < 21.9:
+					e["pide"] = true
+					if c[4]: it.pattern = {"id": "kong", "ok": true, "kind": "parkour", "side": 1, "name": "KONG"}
+					else: it.flip_press = -2
+				elif c[4] and not e.has("pide2") and player.state == S.VAULT and player.vault_progress() > 0.12:
+					e["pide2"] = true
+					it.flip_press = -2
+				else: it.flip_press = 99
+				if not (player.state == S.VAULT or player.state == S.AIR) or e.has("fin"): return
+				e.n += 1
+				var sk: Skeleton3D = rig.human.skeleton
+				var o := func(b: String) -> Vector3: return (sk.global_transform * sk.get_bone_global_pose(sk.find_bone(b))).origin
+				var ml: Vector3 = o.call("hand_l"); var mr: Vector3 = o.call("hand_r")
+				var cad: Vector3 = o.call("pelvis"); var cab: Vector3 = o.call("Head")
+				var t: Vector3 = (o.call("upperarm_l") + o.call("upperarm_r")) * 0.5 - cad
+				var ang := rad_to_deg(atan2(t.z, t.y))      # 0 de pie · − pecho al suelo · 90 boca arriba · 180 cabeza abajo
+				if ang < -120.0 and e.has("salta"): ang += 360.0
+				var toca: bool = maxf(ml.y, mr.y) < c[2] + 0.16 and maxf(ml.z, mr.z) < 20.4 and minf(ml.z, mr.z) > c[3] - 0.1
+				if toca and not e.has("salta"): e["toca"] = int(e.get("toca", 0)) + 1
+				elif e.has("toca") and not e.has("salta"):
+					e["salta"] = true
+					e["t0"] = e.n
+				var cm := (cad.z + (cad + t).z) * 0.5
+				if e.has("salta"):
+					if ang > 70.0 and not e.has("tumba"): e["tumba"] = cm; e["t_tumba"] = e.n - e.t0
+					if ang > 160.0 and not e.has("inv"): e["inv"] = cm; e["t_inv"] = e.n - e.t0
+				if cab.z < 20.3 and cab.z > c[3]: e.cabeza = minf(e.cabeza, cab.y - c[2])
+				for b in ["foot_l", "foot_r", "calf_l", "calf_r"]:
+					var q: Vector3 = o.call(b)
+					if q.z < 20.3 and q.z > c[3]: e.pies = minf(e.pies, q.y - c[2])
+				if OS.has_environment("TRAZA"):
+					print("N %s %3d %s s%.2f ang %4.0f tronco z%.2f y%.2f manos y%.2f z%.2f %s cabeza y%.2f pies y%.2f vy %.1f" % [c[0], e.n, "V" if player.state == S.VAULT else "A", player.vault_progress() if player.state == S.VAULT else 0.0, ang, cm, cad.y - c[2], (ml.y + mr.y) * 0.5 - c[2], (ml.z + mr.z) * 0.5, "TOCA" if toca else "    ", cab.y - c[2], minf(o.call("foot_l").y, o.call("foot_r").y) - c[2], player.velocity.y]),
+			260, func(): return e.has("pide") and e.n > 5 and player.state == S.GROUND and player.state_time > 0.4,
+			Callable(), Vector3(1, 0.12, 0), func(): return e.has("pide"), 2, 4.6, 40)
+		var malas := 0
+		for l in landings: malas += 0 if l.quality in ["perfect", "clean"] else 1
+		check("gainer: %s, kong con mortal atrás y cae de pie" % c[0], moves.has("Kong Gainer") and bails == 0 and malas == 0 and landings.size() > 0, "%s %s" % [moves, landings.map(func(l): return l.quality)])
+		check("gainer: %s, tumbado boca arriba encima del cajón" % c[0], e.has("tumba") and float(e.tumba) > float(c[3]) - 0.1, "a %.2f m del borde de detrás, %d f tras soltar" % [float(e.get("tumba", -9.0)) - float(c[3]), int(e.get("t_tumba", -1))])
+		check("gainer: %s, cabeza abajo nada más pasar" % c[0], e.has("inv") and float(e.inv) > float(c[3]) - 1.3, "a %.2f m del borde, %d f tras soltar" % [float(e.get("inv", -9.0)) - float(c[3]), int(e.get("t_inv", -1))])
+		check("gainer: %s, nada roza el cajón" % c[0], e.cabeza > 0.15 and e.pies > 0.05, "cabeza a %.2f m, pies a %.2f m" % [e.cabeza, e.pies])
 
 func c_dive_auto() -> void:
 	Settings.trick_controls = 5

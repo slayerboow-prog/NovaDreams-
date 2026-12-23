@@ -455,3 +455,11 @@ Los kongs dobles, largos y con mortal conservan sus apoyos propios. Se mide en `
 - **Cajas largas y doble kong:** misma salida con los brazos atrás y las piernas encogidas; las manos ya no se arrastran por la tapa.
 - **Fallo que detectó la batería y ya no está:** en cajas largas los dedos no miraban al frente al llegar.
 - Pruebas nuevas en `--solo=kong`: aire bajo las piernas, brazos rectos, manos sin resbalar. Pendiente: iPhone y visto bueno.
+
+### Kong: pecho arriba y brazos a la par · kong con mortal atrás (imágenes de referencia)
+
+- **Tras empujar iba de cabeza:** el tronco volaba a ~106° de la vertical casi hasta caer. Ahora se levanta con el empuje y vuela a ~49°.
+- **Brazos al lanzarse:** venían del braceo de la carrera, hasta 57 cm uno más alto que otro. `_empareja_brazos` los iguala en unas décimas: menos de 10 cm pasados 0,08 s.
+- **Bote quitado:** la cadera bajaba 13 cm y volvía a subir 34 tras soltar, porque el cuerpo se pegaba al muro y luego se soltaba. Ahora es un solo arco.
+- **Kong con mortal atrás:** antes el giro empezaba con las piernas a mitad del obstáculo; se tumbaba 34 cm después del cajón y quedaba cabeza abajo a 1,1 m. Ahora el giro nace del empuje (`kong_flip_s`), que va hacia arriba (2,3 m/s) y frena la carrera (3,3 m/s): boca arriba encima del cajón, cabeza abajo a 40-70 cm del borde y caída de pie.
+- Pruebas nuevas: `--solo=gainer` (12 comprobaciones) y en `--solo=kong` altura de los brazos, tronco y arco. Pendiente: iPhone y visto bueno.
