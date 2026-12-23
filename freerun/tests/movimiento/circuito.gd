@@ -568,7 +568,7 @@ func _vuelo(id: String, desde: Vector3, corre: bool, giro := Callable(), otra :=
 	for k in 330:
 		await get_tree().physics_frame
 		var tr: TrickSystem = player.tricks
-		if fotos != "" and e.hecho >= 0 and k % 2 == 0:
+		if fotos != "" and (e.hecho >= 0 or "--desde0" in OS.get_cmdline_user_args() and k > 2) and k % 2 == 0:
 			cam.global_position = player.global_position + (Vector3(3.9, 1.3, 0.0) if vista_vuelo == Vector3.ZERO else vista_vuelo)
 			cam.look_at(player.global_position + Vector3.UP * 1.0)
 			RenderingServer.render_loop_enabled = true
@@ -582,7 +582,7 @@ func _vuelo(id: String, desde: Vector3, corre: bool, giro := Callable(), otra :=
 			r.vy = player.velocity.y
 		elif id == "" and k > 20 and player.state == PlayerController.State.GROUND:
 			break
-		elif r.m.size() > 4 and player.state != PlayerController.State.AIR and (fotos == "" or player.state_time > 0.25):
+		elif r.m.size() > 4 and player.state != PlayerController.State.AIR and (fotos == "" or player.state_time > (0.7 if "--desde0" in OS.get_cmdline_user_args() else 0.25)):
 			break
 	guion = Callable()
 	r["cae"] = String(landings[-1].quality) if not landings.is_empty() else "?"
@@ -657,6 +657,61 @@ func c_giros() -> void:
 			check("giros: %s, el tirabuzón no se para antes del suelo" % n, r.vueltas > 0.9 and r.giro_quieto <= 0.05, "%.2f s" % r.giro_quieto)
 			if not n.contains("soltado") and not n.contains("tarde"):
 				check("giros: %s, todas las vueltas a la misma velocidad y creíble" % n, r.giro_v[1] <= r.giro_v[0] * 1.15 and r.giro_v[1] < 25.0, "%.1f–%.1f rad/s" % r.giro_v)
+
+## La espalda en los mortales: al preparar y al recibir el tronco se inclina desde la cadera, sin hacer chepa.
+## Se mide en los huesos: ángulo entre la pelvis y lo alto de la columna (+ = redondeada hacia delante).
+func curva_espalda() -> float:
+	var sk: Skeleton3D = rig.human.skeleton
+	var a := (sk.get_bone_global_pose(sk.find_bone("pelvis")) * sk.get_bone_global_rest(sk.find_bone("pelvis")).affine_inverse()).basis.orthonormalized()
+	var b := (sk.get_bone_global_pose(sk.find_bone("spine_03")) * sk.get_bone_global_rest(sk.find_bone("spine_03")).affine_inverse()).basis.orthonormalized()
+	var d := a.inverse() * b
+	return rad_to_deg(atan2(d.y.z, d.y.y))
+
+func c_espalda() -> void:
+	var suelo := Vector3(0, 0.1, 30)
+	var solo_giro := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--giro="):
+			solo_giro = a.substr(7)
+	for est in [0, 1]:
+		for c in [["atrás", "back", false], ["adelante", "front", false], ["lateral", "side", false], ["gainer", "gainer", true], ["webster", "webster", true], ["atrás corriendo", "back", true], ["adelante corriendo", "front", true], ["chutada", "chutada", false], ["doble", "back", false]]:
+			Settings.flip_anim_style = est
+			if solo_giro != "" and solo_giro != "%d%s" % [est, c[0]]:
+				continue
+			var m := {"prep": 0.0, "vuelo": 0.0, "cae": 0.0, "v": false, "t": "", "x": INF, "tiron": 0.0, "sk": null, "pies": 0.0, "n": 0}
+			var mira := func() -> void:
+				var x := curva_espalda()
+				var aire: bool = player.state == PlayerController.State.AIR and player.tricks.active
+				if aire:
+					m.v = true
+				var k := "vuelo" if aire else ("cae" if m.v else "prep")
+				if aire and player.velocity.y < 0.0 and player.time_to_ground() < 0.12:
+					k = "cae"
+				m[k] = maxf(m[k], x)
+				if m.x < INF:
+					m.tiron = maxf(m.tiron, absf(x - m.x))
+				m.x = x
+				if m.v and not aire:      # parado, los pies se quedan donde caen
+					m.n += 1
+					var pp := [rig.human.skeleton.global_transform * rig.human.skeleton.get_bone_global_pose(rig.human.skeleton.find_bone("foot_l")).origin, rig.human.skeleton.global_transform * rig.human.skeleton.get_bone_global_pose(rig.human.skeleton.find_bone("foot_r")).origin]
+					if m.n == 5:
+						m.sk = pp
+					elif m.sk != null and m.n < 34:
+						for q in 2:
+							m.pies = maxf(m.pies, Vector2(pp[q].x - m.sk[q].x, pp[q].z - m.sk[q].z).length())
+				m.t += " %.0f" % x
+			get_tree().physics_frame.connect(mira)
+			await _vuelo(c[1], suelo, c[2], Callable(), -2 if c[0] == "doble" else -1, "", "e%d_%s" % [est, String(c[0]).replace(" ", "_").replace("á", "a")])
+			for k in 40:
+				await get_tree().physics_frame
+			get_tree().physics_frame.disconnect(mira)
+			print("ESPALDA est %d %-20s prep %.0f · vuelo %.0f · cae %.0f · tirón %.0f · pies %.2f" % [est, c[0], m.prep, m.vuelo, m.cae, m.tiron, m.pies])
+			var nom := "%s%s" % [c[0], ", capturado" if est == 1 else ""]
+			check("espalda: %s, larga al preparar y al caer" % nom, m.prep < 8.0 and m.cae < 8.0, "%.0f° y %.0f°" % [m.prep, m.cae])
+			check("espalda: %s, sin tirones" % nom, m.tiron < 12.0, "%.0f° en un fotograma" % m.tiron)
+			if "--traza" in OS.get_cmdline_user_args():
+				print(m.t)
+	Settings.flip_anim_style = 0
 
 ## Ninguna mano ni antebrazo se mete en las piernas, en ningún mortal ni con ninguna de las animaciones.
 const MANOS_MAX := 0.012            # la tela cede algo más de 1 cm al agarrarla

@@ -532,6 +532,9 @@ func _process(dt: float) -> void:
 				_prec_carga = true
 			elif player.jump_load > 0.0:
 				drop = _load_pose(target)
+				# se agacha doblando la cadera, con la espalda larga: toda la flexión en la columna hacía chepa
+				tilt = Basis(Vector3.RIGHT, -SaltoPrecision.bisagra(target)) * tilt
+				_bisagra_sale = 1.0
 				blend_speed = 34.0
 			elif not player.zancada.cae.is_empty():
 				_fase_tras_zancada()
@@ -574,6 +577,7 @@ func _process(dt: float) -> void:
 				# Desnivel, impacto y marcha por separado (Recepciones)
 				var rc_l := Recepciones.pose(self, target, player.last_landing, player.land_timer, player.land_quality)
 				drop += float(rc_l[0])
+				tilt = Basis(Vector3.RIGHT, -float(rc_l[2])) * tilt
 				for k in rc_l[1]:
 					ground_contacts[k] = rc_l[1][k]
 				blend_speed = 34.0
@@ -612,6 +616,10 @@ func _process(dt: float) -> void:
 				_air_pose(target)
 				if _prec_inclina != 0.0:
 					tilt = Basis(Vector3.RIGHT, -_prec_inclina)
+				elif player.tricks.active:
+					# al despegar y al abrirse para caer el tronco también sale de la cadera; agrupado, la espalda es la suya
+					_bisagra_sale = maxf(0.0, _bisagra_sale - dt / 0.16)
+					tilt = Basis(Vector3.RIGHT, -SaltoPrecision.bisagra(target, maxf(_smooth(_bisagra_sale), _bisagra_abre)))
 			blend_speed = 34.0 if player.tricks.active and player.tricks.air_time < 0.3 else 22.0   # se agrupa ya
 		PlayerController.State.VAULT:
 			tilt = _vault_pose(target)
@@ -3068,7 +3076,11 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 		_apply(p, PLANCHA, w)
 		grab_w *= 1.0 - w
 
+var _bisagra_sale := 0.0      # lo que queda de la inclinación desde la cadera con que se despegó
+var _bisagra_abre := 0.0      # 0 agrupado .. 1 abierto para caer
+
 func _postura_mortal(p: Dictionary, tr: TrickSystem) -> void:
+	_bisagra_abre = 0.0
 	var kind := trick_kind(tr)
 	var mk := ""
 	if tr.air_time < _fv_air:
@@ -3150,6 +3162,7 @@ func _postura_mortal(p: Dictionary, tr: TrickSystem) -> void:
 		if player.velocity.y < 0.0 and prog > 0.6:
 			_apply(p, RECEPTION, _smooth(1.0 - player.time_to_ground() / 0.25))
 		grab_w = 0.0                         # las manos ya van donde las llevaba el atleta
+		_bisagra_abre = _smooth((prog - 0.55) / 0.25)
 		# Fases del mortal (mismas que la versión clásica): impulso, agrupado, apertura, recepción
 		last_kind = kind
 		if tr.air_time < 0.12:
@@ -3215,6 +3228,7 @@ func _postura_mortal(p: Dictionary, tr: TrickSystem) -> void:
 		rec = _smooth(1.0 - ttg / (0.3 if kind in OPEN_KINDS else 0.24))   # las rodillas se preparan antes de tocar
 		rec *= clampf(1.0 - rem_r / 0.45, 0.0, 1.0)
 
+	_bisagra_abre = maxf(open, _smooth((0.34 - player.time_to_ground()) / 0.16) if player.velocity.y < 0.0 else 0.0)      # el lateral se abre tarde: llega ya con la espalda larga
 	var ph := absf(tr.total_spin) * 2.0 + tr.air_time * 9.0
 	if kind == "kick":
 		ph = absf(tr.total_twist)

@@ -27,7 +27,7 @@ static func curva(t: float, k: float, corre: float) -> float:
 static func total(k: float, corre: float) -> float:
 	return lerpf(0.075, 0.13, k) + lerpf(0.02, 0.13, k) * (1.0 - 0.75 * corre) + lerpf(0.24, 0.62, k) * (1.0 - 0.5 * corre)
 
-## Aplica la recepción sobre `p`. Devuelve [descenso de cadera, apoyos {hl, hr, fl, fr}].
+## Aplica la recepción sobre `p`. Devuelve [descenso de cadera, apoyos {hl, hr, fl, fr}, inclinación del cuerpo].
 static func pose(r: BodyRig, p: Dictionary, l: Dictionary, t: float, calidad: String) -> Array:
 	var k := fuerza(float(l.get("impact", 3.0)))
 	var tras_truco := not (l.get("trick", {}) as Dictionary).is_empty()
@@ -37,7 +37,7 @@ static func pose(r: BodyRig, p: Dictionary, l: Dictionary, t: float, calidad: St
 	var corre := _s((vh - 1.6) / 2.6)
 	var e := curva(t, k, corre)
 	if e <= 0.001:
-		return [0.0, {}]
+		return [0.0, {}, 0.0]
 	var niv := float(l.get("drop", 0.0))
 	var sube := _s((-niv - 0.2) / 0.5)
 	var cae := _s((niv - 0.6) / 1.2)
@@ -87,7 +87,8 @@ static func pose(r: BodyRig, p: Dictionary, l: Dictionary, t: float, calidad: St
 	if corre < 0.05:
 		con.fl = 1.0
 		con.fr = 1.0
-	return [(0.05 + 0.62 * h) * e, con]
+	# el tronco baja doblando la cadera, con la espalda larga
+	return [(0.05 + 0.62 * h) * e, con, SaltoPrecision.bisagra(p, e)]
 
 ## Antes de tocar. Subiendo recoge las rodillas para pasar el borde; bajando estira las piernas hacia
 ## el suelo y abre los brazos. `sube`/`baja` 0..1, `w` peso.
