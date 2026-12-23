@@ -30,7 +30,7 @@ def cadenas(S, N):
             if not s: break
             i, e = s[0]
     return L
-def prenda(nom, N, orillo, puntos_orillo, puntos_costura, fruncido):
+def prenda(nom, N, orillo, puntos_orillo, puntos_costura, fruncido, grueso=1.0):
     z = np.load(f"{W}/{nom}_uv.npz"); S = z["seg"]; esc = float(z["esc"]); px = N * esc; mm = px / 1000; h = np.zeros((N, N), np.float32); hilo = np.zeros((N, N), np.float32); desg = np.zeros((N, N), np.float32)
     den = np.zeros((N, N), np.uint8); uv = z["uv"]; i = 0
     for n in z["n"]: q = uv[i:i + n]; i += n; cv2.fillConvexPoly(den, np.round(np.c_[q[:, 0] * N, (1 - q[:, 1]) * N]).astype(np.int32), 1)
@@ -45,15 +45,16 @@ def prenda(nom, N, orillo, puntos_orillo, puntos_costura, fruncido):
             h += .0009 * (1 - st(orillo, orillo + .0016, d)) * st(0, .0015, d) + fruncido * .7 * fr * np.exp(-((d - orillo) / .009) ** 2); pts = puntos_orillo
         else:           # costura: surco, montado de una tela sobre otra y fruncido
             h += -.0011 * np.exp(-(d / .0011) ** 2) + .0005 * (1 - st(.007, .0085, d)) + fruncido * fr * np.exp(-(d / .013) ** 1.3); pts = puntos_costura
+        g_ = grueso if tipo == 0 else 1.0
         for p in pts:
-            pun = (np.abs(d - p) < .00062) & (((s / .0036) % 1) < .68) & (den > 0); b = cv2.GaussianBlur(pun.astype(np.float32), (0, 0), .55); hilo = np.maximum(hilo, b); h += .0005 * b - .0007 * np.exp(-((d - p) / .0013) ** 2)
+            pun = (np.abs(d - p) < .00062 * g_) & (((s / (.0036 * g_)) % 1) < .70) & (den > 0); b = cv2.GaussianBlur(pun.astype(np.float32), (0, 0), .55); hilo = np.maximum(hilo, b); h += .0005 * g_ * b - .0007 * g_ * np.exp(-((d - p) / (.0013 * g_)) ** 2)
         desg = np.maximum(desg, np.exp(-(d / .004) ** 2) * (.6 + .4 * np.clip(fr, -1, 1)))
     B = lee(f"{W}/{nom}_normal.png"); B = cv2.resize(B, (N, N), interpolation=cv2.INTER_CUBIC) / 127.5 - 1; dx, dy = normal_de(cv2.GaussianBlur(h, (0, 0), .5), px); f = 1.35; bz = np.maximum(B[..., 2], .4)
     nn = np.dstack([B[..., 0] / bz * f + dx, B[..., 1] / bz * f + dy, np.ones((N, N))]); nn /= np.linalg.norm(nn, axis=2, keepdims=True); guarda(nom + "_n.png", nn * 127.5 + 127.5)
     ao = cv2.resize(lee(f"{W}/{nom}_ao.png")[..., 0], (N, N), interpolation=cv2.INTER_CUBIC) / 255; ao = cv2.GaussianBlur(np.where(den > 0, ao, 1), (0, 0), 2)
     # curvatura del relieve: la tela se aclara donde roza y se oscurece en los pliegues
     cu = ndi.gaussian_filter(np.gradient(nn[..., 0], axis=1) - np.gradient(nn[..., 1], axis=0), 3.0); cu = np.clip(.5 + .11 * np.tanh(cu * 22) + .2 * desg + .03 * ruido(N, 8, 5, 5), 0, 1); guarda(nom + "_m.png", np.dstack([ao * 255, cu * 255, hilo * 255])); print(nom, "px/m", round(px)); return px
-prenda("camiseta", 2048, .019, (.0165, .0135), (.0022,), .00035)
+prenda("camiseta", 2048, .024, (.0215, .0150), (.0022,), .00035, 1.5)      # dobladillo de dos agujas: dos pespuntes paralelos a 6 mm
 prenda("pantalon", 2048, .022, (.0195, .0025), (.0022, .0085), .0005)
 def detalle(a, nom, n=512, gamma=1.0):
     """Trama: RG = normal, B = variación de luz del hilo."""

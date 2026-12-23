@@ -345,6 +345,18 @@ for o, n in ((piel, "piel"), (cam_lo, "camiseta"), (pan_lo, "pantalon"), (zl, "z
     for u in list(o.data.uv_layers)[1:]: o.data.uv_layers.remove(u)
     for a in list(o.data.attributes):
         if a.name == "panel": o.data.attributes.remove(a)
+# altura: el juego escala el modelo para que la cadera quede a 0,95 m; las piernas ya casan con el esqueleto de movimiento,
+# así que lo que falta hasta la altura pedida lo pone el tronco (los brazos suben enteros, sin estirarse)
+ALTURA, CADERA = 1.76, .95
+esc_ = CADERA / rig.data.bones["pelvis"].head_local.z; MAS = ALTURA / esc_ - max(v.co.z for v in piel.data.vertices)
+def talla(c):
+    x = abs(c.x); b = max(st(.245, .30, x) * st(1.15, 1.25, c.z), st(.40, .46, x)); t = min(1, max(0, (c.z - 1.10) / .50)); return MAS * (t + (1 - t) * b)
+for o in (piel, cam_lo, pan_lo, zl, pelo, otros[0], otros[1]):
+    for v in o.data.vertices: v.co.z += talla(v.co)
+act(rig); bpy.ops.object.mode_set(mode="EDIT"); mv = {b.name: (talla(b.head), talla(b.tail)) for b in rig.data.edit_bones}; pos = {b.name: (b.head.copy(), b.tail.copy(), b.roll) for b in rig.data.edit_bones}
+for b in rig.data.edit_bones: b.use_connect = False
+for b in rig.data.edit_bones: h_, t_, r_ = pos[b.name]; b.head = h_ + Vector((0, 0, mv[b.name][0])); b.tail = t_ + Vector((0, 0, mv[b.name][1])); b.roll = r_
+bpy.ops.object.mode_set(mode="OBJECT"); print("ALTURA", round(max(v.co.z for v in piel.data.vertices) * esc_, 3), "tronco +", round(MAS * esc_ * 100, 1), "cm")
 print("TRIANGULOS", tot, "HUESOS", len(rig.data.bones)); bpy.ops.wm.save_as_mainfile(filepath=W + "/montado.blend")
 bpy.ops.object.select_all(action="SELECT")
 bpy.ops.export_scene.gltf(filepath=SAL, export_format="GLB", use_selection=True, export_apply=False, export_animations=False, export_skins=True, export_tangents=True, export_materials="EXPORT", export_image_format="NONE", export_yup=True, export_influence_nb=4, export_attributes=False, export_vertex_color="ACTIVE")

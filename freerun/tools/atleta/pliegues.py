@@ -40,10 +40,13 @@ def cae(P):
     w = st(1.29, 1.17, z) * m; k = np.where(w > 0, 1 + (ob / np.maximum(r, 1e-4) - 1) * w * .92, 1); P = P.copy(); c = np.exp(-((z - 1.105) / .095) ** 2) * m; P[:, 0] = CEN[0] + e[:, 0] * k * (1 - .055 * c); P[:, 1] = CEN[1] + e[:, 1] * k * (1 - .035 * c); return P      # cintura apenas insinuada
 def entalla(P):
     P = P.copy(); sg = np.sign(P[:, 0]); Q = P * np.stack([sg, np.ones(len(P)), np.ones(len(P))], 1)
-    r = Q - HO; t = r @ EJ; e = r - t[:, None] * EJ; l = np.linalg.norm(e, axis=1); w = st(.222, .305, Q[:, 0]); k = 1 - (1 - .30) * w      # manga
-    l2 = np.where(l > .058, .058 + (l - .058) * k, l); Q = Q + e * ((l2 / np.maximum(l, 1e-6)) - 1)[:, None]
+    r = Q - HO; t = r @ EJ; e = r - t[:, None] * EJ; l = np.linalg.norm(e, axis=1); w = np.maximum(st(.222, .305, Q[:, 0]), st(.07, .19, t) * st(.238, .272, Q[:, 0]))      # manga
+    l2 = np.where(l > .052, .052 + .030 * (1 - np.exp(-(l - .052) * .7 / .030)), l); l2 = l + (l2 - l) * w      # boca de unos 40 cm: el brazo mide 31
+    Q = Q + e * ((l2 / np.maximum(l, 1e-6)) - 1)[:, None]
     c = np.exp(-((Q[:, 2] - 1.085) / .165) ** 2) * (1 - st(.225, .27, Q[:, 0]))      # cintura
     Q[:, 0] *= 1 - .030 * c; Q[:, 1] = -.030 + (Q[:, 1] + .030) * (1 - .025 * c)
+    # la sisa sube: el patrón la dejaba 22 cm por debajo de la axila; una camiseta holgada la lleva a unos 6, en V marcada
+    wx = st(.175, .228, Q[:, 0]) * (1 - st(.258, .305, Q[:, 0])); Q[:, 2] += (np.interp(Q[:, 2], [0, .98, 1.215, 1.30, 1.54, 3], [0, .98, 1.385, 1.415, 1.54, 3]) - Q[:, 2]) * wx
     Q[:, 0] *= sg; Q = cae(Q); return Q
 def aparta(P, d=.013):
     """La tela cuelga del pecho y de los omóplatos sin calcarlos."""
@@ -78,7 +81,7 @@ def alto(P):
     h *= st(.262, .235, abs(x))      # las del torso no pasan a la manga
     m = abs(x) > .235; s = abs(x) - .235; f = np.arctan2(z - (1.42 - .9 * s), y - my)
     for i, (z0, inc, w, k) in enumerate([(.030, .030, .011, .008), (.062, -.026, .012, .009), (.098, .034, .011, .007)]):
-        for sg in (1, -1): e = s - z0 - .006 * sg - inc * np.sin(f + .7 * i + .5 * sg); h += (np.sign(x) == sg) * m * k * np.exp(-(e / w) ** 2) * (.45 + .55 * np.sin(f * 1.0 + 1.9 * i + sg) ** 2)
+        for sg in (1, -1): e = s - z0 - .006 * sg - inc * np.sin(f + .7 * i + .5 * sg); h += .5 * (np.sign(x) == sg) * m * k * np.exp(-(e / w) ** 2) * (.45 + .55 * np.sin(f * 1.0 + 1.9 * i + sg) ** 2)
     return h * st(1.50, 1.42, z) + columnas(P, my)
 o = bpy.data.objects["camiseta"]; lo = bpy.data.objects["camiseta_lo"]; me = o.data
 for u in (o, lo):
@@ -86,16 +89,30 @@ for u in (o, lo):
     E = np.empty(len(me.edges) * 2, int); me.edges.foreach_get("vertices", E); E = E.reshape(-1, 2); g = np.bincount(E.ravel(), minlength=len(P))[:, None]
     EB = E[np.bincount([l.edge_index for l in me.loops], minlength=len(E)) < 2]; lib = np.zeros(len(P), bool); lib[EB.ravel()] = True; gb = np.maximum(np.bincount(EB.ravel(), minlength=len(P)), 1)[:, None]
     m = (st(.875, .92, P[:, 2]) * ~lib)[:, None]      # la tela blanda deja un rizado fino que parece pana: se plancha sin tocar los pliegues grandes
-    def alisa(P, n, m):
+    def alisa(P, n, m, orla=True):
         for _ in range(n):
             S = np.zeros_like(P); np.add.at(S, E[:, 0], P[E[:, 1]]); np.add.at(S, E[:, 1], P[E[:, 0]]); P = P + (S / g - P) * .5 * m
+            if not orla: continue
             B_ = np.zeros_like(P); np.add.at(B_, EB[:, 0], P[EB[:, 1]]); np.add.at(B_, EB[:, 1], P[EB[:, 0]]); P[lib] += ((B_ / gb - P) * .5)[lib]      # los bordes se alisan a lo largo
         return P
-    fina = u is o; P = alisa(P, 14 if fina else 4, m); P = entalla(P)
-    ax = np.exp(-(((abs(P[:, 0]) - .245) / .055) ** 2 + ((P[:, 2] - 1.27) / .11) ** 2))[:, None] * ~lib[:, None]      # la sisa, sin picos
+    P0 = P.copy(); fina = u is o; P = alisa(P, 14 if fina else 4, m); P = entalla(P)
+    ax = np.exp(-(((abs(P[:, 0]) - .245) / .055) ** 2 + ((P[:, 2] - 1.33) / .11) ** 2))[:, None] * ~lib[:, None]      # la sisa, sin picos
     P = alisa(P, 60 if fina else 16, ax)
     for _ in range(3): P = alisa(aparta(P), 8 if fina else 2, m)
-    P = aparta(P, .006); P = alisa(P, 10 if fina else 3, (.25 + .75 * st(.93, .87, P[:, 2]))[:, None] * ~lib[:, None]); me.vertices.foreach_set('co', P.ravel()); me.update(); me.vertices.foreach_get('normal', N := np.empty(P.size)); N = N.reshape(-1, 3)
+    P = aparta(P, .006); P = alisa(P, 10 if fina else 3, np.maximum(.25 + .75 * st(.93, .87, P[:, 2]), 1.0 * (ax[:, 0] > .15))[:, None] * ~lib[:, None]); P = alisa(P, 30 if fina else 8, ax); me.vertices.foreach_set('co', P.ravel()); me.update(); me.vertices.foreach_get('normal', N := np.empty(P.size)); N = N.reshape(-1, 3)
     tor = (st(1.36, 1.24, P[:, 2]) * (abs(P[:, 0]) < .23 + .04 * st(1.20, 1.12, P[:, 2])) * ~lib)[:, None]; P = alisa(P, 90 if fina else 24, tor); me.vertices.foreach_set('co', P.ravel()); me.update(); me.vertices.foreach_get('normal', N := np.empty(P.size)); N = N.reshape(-1, 3)      # fuera los fruncidos horizontales
+    for _ in range(12):      # picos sueltos de la sisa
+        S = np.zeros_like(P); np.add.at(S, E[:, 0], P[E[:, 1]]); np.add.at(S, E[:, 1], P[E[:, 0]]); D = S / g - P; q = np.linalg.norm(D, axis=1); P = P + D * (.8 * st(.0006, .0016, q) * ~lib)[:, None]
+    P = alisa(P, 12 if fina else 3, ax); me.vertices.foreach_set('co', P.ravel()); me.update(); me.vertices.foreach_get('normal', N := np.empty(P.size)); N = N.reshape(-1, 3)
+    # bajo la manga: tela tensa de la axila al borde, sin panza ni costura rugosa
+    X = np.abs(P[:, 0]); jz = HO[2] + (X - HO[0]) * EJ[2] / EJ[0]; bajo = st(.205, .235, X) * st(.02, -.03, P[:, 2] - jz) * st(1.26, 1.33, P[:, 2])
+    P = alisa(P, 110 if fina else 30, (np.maximum(bajo, ax[:, 0] * .6) * ~lib)[:, None], False); me.vertices.foreach_set('co', P.ravel()); me.update(); me.vertices.foreach_get('normal', N := np.empty(P.size)); N = N.reshape(-1, 3)
+    for i in np.nonzero(bajo > .05)[0]:      # y siempre por fuera del cuerpo
+        h, n, *_ = CUE.find_nearest(Vector(P[i]), .05)
+        if h is not None and (Vector(P[i]) - h).dot(n) < .005: P[i] = np.array(h + n * .005)
+    P = alisa(P, 6 if fina else 2, (bajo * ~lib)[:, None], False); me.vertices.foreach_set('co', P.ravel()); me.update()
+    # el escote vuelve a su contorno: el alisado de bordes lo encogía y lo subía por el cuello
+    ES = P0[lib & (P0[:, 2] > 1.5)]; dd = np.full(len(P), 9.0); c_ = np.nonzero(P0[:, 2] > 1.48)[0]; dd[c_] = np.linalg.norm(P0[c_][:, None] - ES[None], axis=2).min(1)
+    we = (1 - st(.004, .05, dd))[:, None]; P = P + (P0 - P) * we; me.vertices.foreach_set('co', P.ravel()); me.update(); me.vertices.foreach_get('normal', N := np.empty(P.size)); N = N.reshape(-1, 3)
     H = alto(P); me.vertices.foreach_set("co", (P + N * np.maximum(H, -.004)[:, None]).ravel()); me.update(); print("PLIEGUES", u.name, len(P), "máx mm", round(H.max() * 1000, 1))
 bpy.ops.wm.save_as_mainfile(filepath=B)
