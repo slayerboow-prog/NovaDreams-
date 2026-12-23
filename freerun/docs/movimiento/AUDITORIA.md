@@ -292,6 +292,17 @@ Pedido del usuario: los pies pasan de atrás a delante una vez y los dos quedan 
 - No cambian la distancia, la altura ni los controles. El dive roll automático sigue entrando al caer esprintando sin mantener SALTO.
 - **Prueba:** caso `salto_carrera` de `tests/movimiento/circuito.gd`. Sin probar en iPhone.
 
+## Recepción del salto en carrera y voltereta de hombro
+
+Referencia: foto de un salto de precisión enviada por el usuario, con las piernas más arriba y adelante y los brazos algo más altos.
+
+- **Recepción:** las dos piernas se lanzan al frente, los brazos bajan juntos y quedan estirados atrás, casi horizontales, y el tronco va sobre
+  las piernas. Al tocar, los pies van 0,52 m por delante (0,41 m cayendo desde 3 m).
+- **Voltereta:** entra en diagonal por el hombro derecho, no recta por la nuca. Al apoyar, ese hombro va de 0,25 a 0,32 m más bajo que el otro; la
+  barbilla va metida y la cabeza vuelta al lado contrario, sin tocar el suelo (mínimo 0,04 m). Vale para el dive roll, el roll corriendo y el de seguridad.
+- No cambian el recorrido, la duración ni los controles.
+- **Pruebas:** casos `salto_carrera` y `hombro` de `tests/movimiento/circuito.gd`. Sin probar en iPhone.
+
 ## Baterías: referencia única
 
 Última pasada: 23-12-2026, en Linux sin pantalla. No sustituye a la prueba en iPhone.

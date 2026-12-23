@@ -775,6 +775,38 @@ func c_salto_carrera() -> void:
 		var rueda: bool = c[0] == "y rueda"
 		check("salto_carrera: %s" % c[0], e.cruces <= 1 and (rueda or (minf(e.l, e.r) > 0.12 and absf(e.l - e.r) < 0.22)), "%d cruces, pies %.2f y %.2f m por delante" % [e.cruces, e.l, e.r])
 
+## Voltereta de hombro: el cuerpo entra en diagonal, apoya manos, hombro derecho, espalda y cadera izquierda, y la cabeza
+## no carga nunca. Se mide sobre la malla la altura de cada parte en cada paso de la voltereta.
+func c_hombro() -> void:
+	Settings.trick_controls = 5
+	caja(Vector3(150, 1.5, 0), Vector3(8, 3.0, 40))
+	for c in [["tras salto en carrera", Vector3(0, 0.1, 30), 70], ["corriendo desde 3 m", Vector3(150, 3.1, -4), 122], ["corriendo por el suelo", Vector3(0, 0.1, 30), -70]]:
+		await pon(c[1])
+		var e := {"n": 0, "cab": 9.0, "hd": 9.0, "hi": 9.0, "t": "", "gira": 0.0, "aire": 0}
+		var B := func(b: String) -> Vector3: return (rig.human.skeleton.global_transform * rig.human.skeleton.get_bone_global_pose(rig.human.skeleton.find_bone(b))).origin
+		await corre("ho%d" % [70, 122, -70].find(c[2]), func(it, k):
+				e.aire += 1 if en(S.AIR) else 0
+				it.move = Vector2(0, 1); it.sprint = true
+				it.jump_pressed = k == c[2]
+				it.jump_held = c[2] > 0 and k >= c[2] and k < c[2] + 8
+				it.action_pressed = k == -int(c[2]),
+			260, func(): return e.n > 5 and not en(S.ROLL) and player.state_time > 0.4,
+			func():
+				if not en(S.ROLL): return
+				e.n += 1
+				var hd: Vector3 = B.call("upperarm_r")
+				var hi: Vector3 = B.call("upperarm_l")
+				var cab: Vector3 = B.call("Head")
+				var cor: Vector3 = cab + (cab - (B.call("neck_01") as Vector3)).normalized() * 0.17
+				var suelo := 0.0
+				var ca := minf(cab.y - 0.09, cor.y) - suelo
+				e.cab = minf(e.cab, ca); e.hd = minf(e.hd, hd.y); e.hi = minf(e.hi, hi.y)
+				if minf(hd.y, hi.y) < 0.3 and not e.has("d"): e["d"] = hi.y - hd.y
+				if e.n % 3 == 1: e.t += "[%d cab %.2f hd %.2f hi %.2f cd %.2f ci %.2f] " % [e.n, ca, hd.y, hi.y, (B.call("thigh_r") as Vector3).y, (B.call("thigh_l") as Vector3).y],
+			vista_vuelo, func(): return e.n > 0 or (e.aire > 28), 2, 3.8, 44)
+		print("HOMBRO %-24s %d f · cabeza mín %.2f · hombro der %.2f izq %.2f m · %s\n   %s" % [c[0], e.n, e.cab, e.hd, e.hi, moves, e.t])
+		check("hombro: %s" % c[0], e.n > 10 and e.cab > 0.0 and e.get("d", 0.0) > 0.12, "cabeza a %.2f m del suelo; al apoyar, el hombro derecho va %.2f m más bajo que el otro" % [e.cab, e.get("d", 0.0)])
+
 ## Dive roll sin botón: sale al caer de un salto a la carrera o de un desnivel; no si se pide otra cosa.
 func c_dive_auto() -> void:
 	Settings.trick_controls = 5
