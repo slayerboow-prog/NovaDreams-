@@ -910,6 +910,10 @@ func _process(dt: float) -> void:
 		_snap_exit = -1.0
 	if not _dry:
 		_vault_exit_height(st)
+	if player.canto_vis > 0.0:                # sube el canto en unas décimas, no de golpe
+		pivot.global_position.y -= player.canto_vis
+		if not _dry:
+			player.canto_vis = maxf(player.canto_vis - maxf(player.canto_vis * 12.0, 0.6) * dt, 0.0)
 	_depenetrate(st)
 	if not _dry and st == PlayerController.State.VAULT:
 		_vault_com = pivot.global_position.y - player.global_position.y

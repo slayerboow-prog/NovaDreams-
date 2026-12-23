@@ -30,3 +30,12 @@ La ruta pilares → viga → muros → fragmento no se señala en el mapa.
 - **Móvil:** sombra única, sin resplandor, piezas agrupadas en celdas de 22 m y mallas lejanas más ligeras.
 - **Pruebas:** `mision.tscn -- --parte=caida` y `solidez.tscn` (compara lo que se ve con lo que se toca).
 - **Sin resolver:** remates altos de muros rotos y cornisas a 7-10 m sin colisión propia; al caer con el puente, un trozo puede tapar la cámara un instante.
+
+## Corrección 2: tropiezos, SALTO que solo giraba y cámara a oscuras entre los escombros
+- **Golpes:** los trozos del puente apartan y quitan algo de vida, pero ya no tiran al suelo (`empuja`). Las columnas sí derriban.
+- **Losas inclinadas:** entre piedras sueltas se pisa hasta 62° (48° en el resto del juego) y los cantos de hasta 0,5 m se suben corriendo (`_sube_canto`).
+- **Encajado en el aire:** si está apoyado y no se mueve, SALTO vuelve a ser un salto y el cuerpo sale (`_apoyo_en_aire`).
+- **Enterrado:** si una piedra lo cubre, pasa al hueco libre más cercano a cielo abierto (`_al_hueco`); también si queda encerrado debajo.
+- **Cámara:** los cascotes y el tablero que queda encima no la empujan; lo que tape al atleta deja de dibujarse mientras tape (sigue siendo sólido y dando sombra). Con techo bajo, la cámara baja en vez de pegarse a la cabeza.
+- **Pruebas:** `mision.tscn -- --parte=escombros [--rapido --tramo=k/n]`, `dentro [--desde=0|1|2]`, `losa` y `caida`.
+- **Límites conocidos:** de espaldas a un pilar fijo la cámara puede quedar cerca hasta 1,1 s. Sin comprobar en un iPhone real.

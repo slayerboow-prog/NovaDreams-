@@ -1726,7 +1726,9 @@ func _state_air(dt: float) -> void:
 	_mover_en_aire()
 	if _check_water():
 		return
-	if is_on_floor():
+	if not is_on_floor():
+		_apoyo_en_aire(dt)
+	else:
 		# Cae encima de la boya: rebota (el mortal que traía cuenta si cae bien)
 		var bb := _buoy_below()
 		if not bb.is_empty() and buoy_cd <= 0.0 and _buoy_credit_trick():
@@ -1992,6 +1994,8 @@ func _land() -> void:
 		quality = "sloppy"
 	elif err > t.perfect_angle:
 		quality = "clean"
+	if escombro_t > 0.0 and quality == "crash":
+		quality = "sloppy"                       # entre piedras irregulares no se cae por llegar torcido
 	if in_foam and quality == "crash":
 		quality = "sloppy"                       # foso de espuma: caer mal no hace daño
 	# Rueda solo al caer desde una altura alta (~4 m o más) si cae de pie: absorbe el golpe
@@ -5809,7 +5813,10 @@ var _slide_quieto := 0.0                 # tiempo atascado bajo algo sin salida
 func _mover_sin_clavarse() -> void:
 	var p := global_position
 	var v := velocity
+	_pisa_escombros()
 	move_and_slide()
+	_mira_escombros()
+	_sube_canto(p, v)
 	if Vector2(v.x, v.z).length() < 1.0 or p.distance_squared_to(global_position) > 1e-8:
 		return
 	for i in get_slide_collision_count():
@@ -5824,7 +5831,9 @@ func _mover_sin_clavarse() -> void:
 func _mover_en_aire() -> void:
 	var p := global_position
 	var v := velocity
+	_pisa_escombros()
 	move_and_slide()
+	_mira_escombros()
 	if v.length() < 2.0 or p.distance_squared_to(global_position) > 1e-8 or is_on_floor():
 		return
 	velocity = v
@@ -5833,6 +5842,85 @@ func _mover_en_aire() -> void:
 	safe_margin = 0.02
 	if p.distance_squared_to(global_position) < 1e-8 and not is_on_floor():
 		velocity = Vector3(v.x, maxf(v.y, -3.0), v.z)
+
+# ------------------------------------------------------------------ escombros (piedras sueltas de un derrumbe)
+
+const ESCOMBRO_INCL := 62.0              # grados: una losa caída se pisa más empinada que un tejado
+const CANTO := 0.5                       # m: canto de piedra que se sube corriendo, sin pararse
+var escombro_t := 0.0                    # > 0: está tocando piedras sueltas
+var canto_vis := 0.0                     # lo que el cuerpo aún no ha subido del último canto (lo reparte el rig)
+var _aire_ancla := Vector3.INF
+var _aire_quieto := 0.0
+const AIRE_ENCAJADO := 0.3               # s sin salir de 4 cm: en lo alto de un salto se está como mucho 0,18
+
+func _pisa_escombros() -> void:
+	escombro_t = maxf(escombro_t - get_physics_process_delta_time(), 0.0)
+	floor_max_angle = deg_to_rad(ESCOMBRO_INCL if escombro_t > 0.0 else 48.0)
+
+func _mira_escombros() -> void:
+	for i in get_slide_collision_count():
+		if get_slide_collision(i).get_collider() is RigidBody3D:
+			escombro_t = 0.35
+			return
+
+## Corriendo entre piedras sueltas: un canto bajo se sube de un paso en vez de frenar en seco.
+func _sube_canto(p: Vector3, v: Vector3) -> void:
+	var h := Vector3(v.x, 0.0, v.z)
+	if escombro_t <= 0.0 or h.length() < 1.0:
+		return
+	var dt := get_physics_process_delta_time()
+	if ObstacleSensor.flat(global_position - p).dot(h.normalized()) > h.length() * dt * 0.5:
+		return
+	var d := h.normalized()
+	for alto: float in [0.2, 0.35, CANTO]:
+		var tf := global_transform
+		if test_move(tf, Vector3.UP * alto):
+			return                            # no hay hueco por encima
+		tf.origin.y += alto
+		if test_move(tf, d * 0.2):
+			continue
+		tf.origin += d * 0.12
+		var col := KinematicCollision3D.new()
+		if not test_move(tf, Vector3.DOWN * (alto + 0.05), col) or col.get_normal().y < cos(deg_to_rad(ESCOMBRO_INCL)):
+			continue
+		tf.origin += col.get_travel()
+		canto_vis = clampf(canto_vis + tf.origin.y - global_position.y, 0.0, 0.6)
+		global_position = tf.origin
+		velocity = Vector3(v.x, 0.0, v.z)
+		apply_floor_snap()
+		return
+
+## En el aire pero apoyado: encajado sin moverse, o sobre una losa suelta demasiado empinada para ser suelo.
+## El SALTO tiene que saltar (no girar) y el cuerpo no puede quedarse ahí.
+func _apoyo_en_aire(dt: float) -> void:
+	if _aire_ancla == Vector3.INF or global_position.distance_to(_aire_ancla) > 0.04 or state_time < 0.05:
+		_aire_ancla = global_position
+		_aire_quieto = 0.0
+	else:
+		_aire_quieto += dt
+	var losa := escombro_t > 0.3 and velocity.y < 0.5 and state_time > 0.1
+	if get_slide_collision_count() == 0 or not (losa or _aire_quieto > AIRE_ENCAJADO):
+		return
+	if tricks.has_rotation() and _aire_quieto <= AIRE_ENCAJADO:
+		return                                # un truco de verdad rozando una piedra: que termine
+	tricks.reset()
+	air_kind = "fall"
+	coyote = 0.15
+	if _aire_quieto > AIRE_ENCAJADO:
+		# sale por donde empuja el jugador; si no empuja, por donde lo aparta la piedra
+		var fuera := wish_dir()
+		if fuera.length() < 0.2:
+			fuera = ObstacleSensor.flat(get_slide_collision(0).get_normal())
+		velocity = fuera.limit_length(1.0) * 2.5 + Vector3.UP * 2.2
+		_aire_quieto = 0.0
+
+## Una piedra del puente lo aparta sin tirarlo: sigue de pie y con el control.
+func empuja(push: Vector3) -> void:
+	velocity.x += push.x
+	velocity.z += push.z
+	if state == State.GROUND:
+		land_impact = 0.7
+		land_timer = 0.0
 
 func _state_slide(dt: float) -> void:
 	var antes := global_position

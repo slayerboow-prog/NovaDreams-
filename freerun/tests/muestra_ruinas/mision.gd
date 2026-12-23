@@ -1,6 +1,6 @@
 extends Node3D
 ## El Foro jugado de principio a fin con el personaje real: puente, peso, tiempo y otra orilla.
-##   godot res://tests/muestra_ruinas/mision.tscn -- --parte=puente|peso|reloj|orilla|foso|todo [--out=<dir>]
+##   godot res://tests/muestra_ruinas/mision.tscn -- --parte=puente|peso|reloj|orilla|foso|caida|escombros|dentro|losa|todo [--out=<dir>]
 var game: Node
 var player: PlayerController
 var run: RuinasRun
@@ -260,6 +260,196 @@ func _caida() -> void:
 		await frames(110)
 		await _remonta("desde x %.0f" % x)
 	ok(der.sepultado_max < 1.2, "nunca se queda dentro de una piedra (como mucho %.2f s)" % der.sepultado_max)
+
+## El personaje cae con el puente o anda entre sus restos y se juega a correr y saltar como haría cualquiera:
+## no puede quedarse «en el aire» sin moverse, ni dentro de una piedra, ni tropezar, y SALTO tiene que responder.
+## --tramo=k/n reparte los casos entre procesos
+func _escombros() -> void:
+	var der = run.plaza.derrumbe
+	var k := 0
+	var n := 1
+	if arg.has("tramo"):
+		k = int(String(arg.tramo).split("/")[0])
+		n = int(String(arg.tramo).split("/")[1])
+	var tot := {"casos": 0, "colgado": 0, "clavado": 0, "sin_salto": 0, "caidas": 0, "hundido": 0, "ciega": 0}
+	# 1) se para en un punto del puente y cae con él
+	var j := 0
+	for x: float in [-25.0, -24.0, -22.5, -17.0, -16.2, -14.5, -9.5]:       # sobre los arcos: las pilas aguantan más
+		for z: float in [-1.4, 0.0, 0.8, 1.6]:
+			j += 1
+			if (j - 1) % n != k:
+				continue
+			run._levanta()
+			der = run.plaza.derrumbe
+			await pon(Vector3(-41, 0.1, z), Vector3.RIGHT)
+			corre = true
+			meta = Vector3(3.5, 0, z)
+			for i in 600:
+				if player.global_position.x > x or player.global_position.y < -1.0:
+					break
+				await get_tree().physics_frame
+			corre = false
+			meta = Vector3.INF
+			for i in 420:
+				if player.global_position.y < -0.8:
+					break
+				await get_tree().physics_frame
+			if player.global_position.y > -0.8:
+				print("NOCAE ", x, " ", z, " ", player.global_position)
+				continue
+			await _zarandea(j, "cae en %s" % player.global_position.snapped(Vector3.ONE * 0.1), der, tot, 600)
+	# 2) ya hundido y quieto
+	j = 0
+	for x: float in ([] if arg.has("rapido") else [-36.0, -32.0, -28.0, -24.0, -20.0, -16.0, -12.0, -8.0, -4.0]):
+		for z: float in [-2.4, -0.7, 0.7, 2.4]:
+			j += 1
+			if (j - 1) % n != k:
+				continue
+			game.place_player_at(Vector3(x, 0.6, z), Vector3.RIGHT)
+			await frames(2)
+			await _zarandea(j, "quieto en %.0f %.1f" % [x, z], der, tot, 420)
+	print("ESCOMBROS ", tot)
+	ok(tot.colgado == 0, "nunca se queda colgado en el aire entre los escombros (%d de %d)" % [tot.colgado, tot.casos])
+	ok(tot.clavado == 0 and tot.sin_salto == 0, "corre y salta desde cualquier punto (%d clavado, %d sin salto)" % [tot.clavado, tot.sin_salto])
+	ok(tot.caidas == 0, "no se tropieza con los trozos (%d)" % tot.caidas)
+	ok(tot.hundido == 0, "nunca se queda dentro de una piedra (%d)" % tot.hundido)
+	ok(tot.ciega == 0, "la cámara no se queda encerrada más de 1,5 s (%d)" % tot.ciega)
+
+## Encima de una losa empinada, o encajado entre dos en V: SALTO tiene que saltar, no dar tirabuzones.
+func _losa() -> void:
+	for caso in [["losa a 55°", [[55.0, 0.0]]], ["losa a 60°", [[60.0, 0.0]]], ["V de 60°", [[60.0, -1.0], [-60.0, 1.0]]], ["V de 70°", [[70.0, -0.75], [-70.0, 0.75]]], ["V de 80°", [[80.0, -0.5], [-80.0, 0.5]]]]:
+		var c := Vector3(12, 0.0, 0.0)
+		var l := []
+		for d in caso[1]:
+			var b := RigidBody3D.new()
+			b.freeze = true
+			var cs := CollisionShape3D.new()
+			var bx := BoxShape3D.new()
+			bx.size = Vector3(4.0, 0.4, 3.0)
+			cs.shape = bx
+			b.add_child(cs)
+			run.root.add_child(b)
+			b.global_position = c + Vector3(float(d[1]), 3.0, 0)
+			b.rotation.z = -deg_to_rad(float(d[0])) if d[1] <= 0.0 else -deg_to_rad(float(d[0]))
+			l.append(b)
+		game.place_player_at(c + Vector3(0.0, 5.2, 0), Vector3.RIGHT)
+		meta = Vector3.INF
+		var colgado := 0
+		var peor := 0
+		var ant := player.global_position
+		var alto := 0.0
+		var giro := 0.0
+		for i in 240:
+			if i % 60 == 40:
+				salta = true
+				mantiene = 10
+			if i % 60 == 41:
+				ant = player.global_position
+			await get_tree().physics_frame
+			var q := player.global_position
+			colgado = colgado + 1 if player.state == PlayerController.State.AIR and player.velocity.y <= 0.5 and absf(q.y - ant.y) < 0.02 else 0
+			peor = maxi(peor, colgado)
+			if i % 60 > 41:
+				alto = maxf(alto, q.y - ant.y)
+			giro = maxf(giro, absf(player.tricks.total_pitch) + absf(player.tricks.basis.get_euler().y))
+		ok(alto > 0.15 and peor < 25, "%s: SALTO salta (sube %.2f m, colgado %d f, giro %.1f, acaba %s)" % [caso[0], alto, peor, giro, player.global_position.snapped(Vector3.ONE * 0.01)])
+		for b in l:
+			b.free()
+
+## Metido dentro de cada trozo ya caído (como si el derrumbe lo hubiera cubierto): tiene que salir solo y poder correr y saltar.
+func _dentro() -> void:
+	var der = run.plaza.derrumbe
+	await pon(Vector3(-41, 0.1, 0.0), Vector3.RIGHT)
+	corre = true
+	meta = Vector3(3.5, 0, 0)
+	for i in 900:
+		if player.global_position.y < -2.0 or player.global_position.x > -11.0:
+			break
+		await get_tree().physics_frame
+	corre = false
+	meta = Vector3.INF
+	await frames(480)
+	var tot := {"casos": 0, "colgado": 0, "clavado": 0, "sin_salto": 0, "caidas": 0, "hundido": 0, "ciega": 0}
+	var l := []
+	for v in der.vanos.values():
+		for tr in v.trozos:
+			if tr.libre and tr.tipo != "suelta" and is_instance_valid(tr.body) and tr.body.global_position.y < -3.0:
+				l.append(tr.body.global_position)
+	print("TROZOS ", l.size())
+	for j in range(int(arg.get("desde", "0")), l.size(), int(arg.get("paso", "3"))):
+		game.place_player_at(l[j] - Vector3(0, 0.5, 0), Vector3.RIGHT)
+		await _zarandea(j, "dentro del trozo %d %s" % [j, (l[j] as Vector3).snapped(Vector3.ONE * 0.1)], der, tot, 240)
+	print("DENTRO ", tot)
+	ok(tot.casos > 8 and tot.colgado + tot.clavado + tot.sin_salto + tot.hundido + tot.ciega == 0, "metido en una piedra, sale solo y vuelve a correr y saltar (%s)" % tot)
+
+func _zarandea(j: int, que: String, der, tot: Dictionary, dura: int) -> void:
+	var aire := 0
+	var aire_m := 0
+	var quieto_m := 0
+	var dentro := 0
+	var dentro_m := 0
+	var ciega := 0                    # cámara pegada al cuerpo: no se ve nada
+	var ciega_m := 0
+	var mov := 0.0
+	var subio := 0
+	var caidas := 0
+	var de := []
+	var est := player.state
+	var ant := player.global_position
+	var anc := ant
+	var forma := CapsuleShape3D.new()
+	forma.radius = 0.14
+	forma.height = 1.3
+	var pq := PhysicsShapeQueryParameters3D.new()
+	pq.shape = forma
+	pq.collision_mask = 0xffffffff
+	pq.exclude = [player.get_rid()]
+	for i in dura:
+		# medio tiempo hacia la salida, como quien quiere cruzar; el otro medio, por donde sea
+		var a := 0.0 if j % 2 == 0 or (i / 70) % 2 == 0 else TAU * float((j * 7 + i / 70) % 8) / 8.0
+		meta = player.global_position + Vector3(cos(a), 0, sin(a)) * 5.0
+		corre = i % 140 < 100
+		if i % 45 == 30:
+			salta = true
+			mantiene = 10
+		await get_tree().physics_frame
+		var q := player.global_position
+		mov += q.distance_to(ant)
+		# en el aire y sin salir de una bola de 15 cm
+		if player.state == PlayerController.State.AIR and q.distance_to(anc) < 0.15:
+			aire += 1
+		else:
+			aire = 0
+			anc = q
+		if aire > quieto_m:
+			quieto_m = aire
+			de = [i, q.snapped(Vector3.ONE * 0.01), player.velocity.snapped(Vector3.ONE * 0.1)]
+		if i % 45 > 30 and i % 45 < 44 and q.y > ant.y + 0.02 and player.state != PlayerController.State.CRASH:
+			subio += 1
+		if player.state != est and player.state == PlayerController.State.CRASH:
+			caidas += 1
+		est = player.state
+		ant = q
+		# dentro de una piedra, sea maciza o no: es lo que se ve atravesar
+		pq.transform = Transform3D(Basis(), q + Vector3(0, 0.95, 0))
+		var toca := false
+		for h in player.get_world_3d().direct_space_state.intersect_shape(pq, 8):
+			toca = toca or h.collider is RigidBody3D
+		dentro = dentro + 1 if toca else 0
+		dentro_m = maxi(dentro_m, dentro)
+		ciega = ciega + 1 if game.camera.cam.global_position.distance_to(q + Vector3(0, 1.1, 0)) < 1.2 else 0
+		ciega_m = maxi(ciega_m, ciega)
+	meta = Vector3.INF
+	corre = false
+	tot.casos += 1
+	tot.colgado += int(quieto_m > 24)
+	tot.clavado += int(mov < dura * 0.015)
+	tot.sin_salto += int(subio < 6)
+	tot.caidas += caidas
+	tot.hundido += int(dentro_m > 30)
+	tot.ciega += int(ciega_m > 90)
+	if quieto_m > 24 or mov < dura * 0.015 or subio < 6 or caidas > 0 or dentro_m > 30 or ciega_m > 90:
+		print("PUNTO ", que, " · colgado ", quieto_m, " f ", de, " · recorre %.1f m · sube %d f · caídas %d · dentro %d f · cámara pegada %d f · acaba %s est %d" % [mov, subio, caidas, dentro_m, ciega_m, player.global_position.snapped(Vector3.ONE * 0.1), player.state])
 
 func _remonta(que: String) -> void:
 	await foto("k_%s" % que.validate_filename().replace(" ", "_"))
