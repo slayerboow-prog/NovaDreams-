@@ -110,6 +110,7 @@ func build(joints: Dictionary, ruta := "") -> bool:
 ## incorrecto y piel de plástico). Piel, ropa y zapatillas opacas con su rugosidad real y un leve
 ## contraluz en la ropa que despega la silueta del fondo.
 ## Materiales de la ropa (para teñirlos con la equipación de la tienda)
+var mat_piel: ShaderMaterial
 var _outfit_mats := {}       # "top" / "bottom" / "shoes" -> [material, color base]
 
 func apply_outfit(sk: Dictionary) -> void:
@@ -183,17 +184,18 @@ func _sh(n: String, p: Dictionary) -> ShaderMaterial:
 func _premium(n: String) -> Material:
 	match n:
 		"piel":
-			return _sh("piel", {"color": "piel.jpg", "mapa_n": "piel_n.jpg", "mapa_m": "piel_m.png"})
+			mat_piel = _sh("piel", {"mugre": "mugre.png", "color": "piel.jpg", "mapa_n": "piel_n.jpg", "mapa_m": "piel_m.png"})
+			return mat_piel
 		"pelo":
 			return _sh("pelo", {"hebras": "pelo.png"})
 		"camiseta":
-			var c := _sh("tela", {"sol": 0.17, "mapa_n": "camiseta_n.png", "mapa_m": "camiseta_m.png", "trama": "punto_d.png", "logo": "logo.png",
+			var c := _sh("tela", {"mugre": "mugre.png", "sol": 0.17, "mapa_n": "camiseta_n.png", "mapa_m": "camiseta_m.png", "trama": "punto_d.png", "logo": "logo.png",
 				"tinte": TEE, "relieve": 1.5, "hilo": Color(0.36, 0.35, 0.345), "pecho": Vector4(0.786, 0.652, 0.062, 0), "espalda": Vector4(0.245, 0.678, 0.17, 0),
 				"arrugas": "arrugas_n.png", "adelanto": 0.035, "repite": 9.0, "fuerza_trama": 0.35, "aspereza": 0.9})
 			_outfit_mats["top"] = [c, TEE]
 			return c
 		"pantalon":
-			var p := _sh("tela", {"mapa_n": "pantalon_n.png", "mapa_m": "pantalon_m.png", "trama": "sarga_d.png", "sol": 0.45,
+			var p := _sh("tela", {"mugre": "mugre.png", "mapa_n": "pantalon_n.png", "mapa_m": "pantalon_m.png", "trama": "sarga_d.png", "sol": 0.45,
 				"tinte": CARGO, "hilo": Color(0.46, 0.44, 0.42), "repite": 13.0, "fuerza_trama": 0.7, "aspereza": 0.86, "roce": 0.7})
 			_outfit_mats["bottom"] = [p, CARGO]
 			return p

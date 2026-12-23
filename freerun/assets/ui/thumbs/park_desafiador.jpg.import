@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b0htwkspp0ti"
-path="res://.godot/imported/bg_sub.jpg-4d6d6afeb56d953e0d76bebd5959a51d.ctex"
+uid="uid://bkwb82cq0j048"
+path="res://.godot/imported/park_desafiador.jpg-84d904650c47db7db0af6794b3a851b7.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/thumbs/bg_sub.jpg"
-dest_files=["res://.godot/imported/bg_sub.jpg-4d6d6afeb56d953e0d76bebd5959a51d.ctex"]
+source_file="res://assets/ui/thumbs/park_desafiador.jpg"
+dest_files=["res://.godot/imported/park_desafiador.jpg-84d904650c47db7db0af6794b3a851b7.ctex"]
 
 [params]
 
@@ -21,7 +21,7 @@ compress/lossy_quality=0.7
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

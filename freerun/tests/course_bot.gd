@@ -85,6 +85,7 @@ func run_course(id: String, max_frames := 2400) -> Dictionary:
 			st.trace.append("z %.1f x %.1f y %.2f %s" % [l.z, l.x, l.y, PlayerController.STATE_NAMES[player.state]])
 		var S := PlayerController.State
 		i.stick_twist = true
+		i.kong_hold = false
 		match st.phase:
 			"climb":
 				# Salto a la pared: agarra el borde (o trepa) y SALTO otra vez para subir
@@ -158,6 +159,11 @@ func run_course(id: String, max_frames := 2400) -> Dictionary:
 					i.action_pressed = player.velocity.y < -1.5
 				elif st.was_air:
 					st.phase = ""
+			"kong":
+				if player.state == S.VAULT or f - st.pt > 60:
+					st.phase = ""
+				else:
+					i.kong_hold = true
 			"wallrun":
 				i.jump_held = true
 				if player.state == S.WALLRUN:
@@ -198,6 +204,10 @@ func run_course(id: String, max_frames := 2400) -> Dictionary:
 					"walk", "jog":
 						st.walk = true
 						st.jog = act == "jog"
+					"jump" when _wants_kong(st.c):
+						st.phase = "kong"                      # SALTO mantenido hasta apoyar las manos
+						st.pt = f
+						i.kong_hold = true
 					"jump", "precision":
 						i.jump_pressed = true
 						i.jump_held = true
@@ -306,3 +316,14 @@ func _twist(i: InputIntent, st: Dictionary) -> void:
 		i.twist_held = true
 	else:
 		st.twists = 0
+
+## Caja delante en un recorrido que pide kong: el jugador mantiene SALTO en vez de tocarlo.
+func _wants_kong(c: Dictionary) -> bool:
+	if not c.expect.any(func(m): return "Kong" in String(m) and not "Gainer" in String(m) and not "Climb" in String(m)):
+		return false
+	var p: PlayerController = t.player
+	var hv := p.horizontal_velocity()
+	if hv.length() < 4.0:
+		return false
+	var info := p.sensor.probe_vault(p.global_position, hv.normalized(), hv.length(), p.t.vault_max_height, p.t.vault_min_height)
+	return not info.is_empty() and not info.mount and float(info.depth) > 0.9

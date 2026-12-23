@@ -11,6 +11,8 @@ var course_tracker: CourseTracker      # cronómetro de los recorridos de parkou
 var rpg: RpgSystem                     # progresión RPG: vida, resistencia, Focus, XP, coleccionables
 var player: PlayerController
 var rig: BodyRig
+var suciedad: Suciedad
+var musica: Musica
 var camera: CameraRig
 var replay: Replay
 var router: InputRouter
@@ -66,6 +68,14 @@ func _ready() -> void:
 	feedback.name = "Feedback"
 	add_child(feedback)
 	feedback.setup(player, rig, combo)
+	suciedad = Suciedad.new()
+	suciedad.name = "Suciedad"
+	add_child(suciedad)
+	suciedad.setup(player, rig, feedback)
+	musica = Musica.new()
+	musica.name = "Musica"
+	add_child(musica)
+	musica.setup(self)
 
 	camera = CameraRig.new()
 	camera.name = "CameraRig"
@@ -441,7 +451,7 @@ func _countdown_sfx(n: int) -> void:
 ## ¡NIVEL SUPERADO!: premio en monedas por terminar el circuito y estrellas conseguidas
 func _on_course_result(res: Dictionary) -> void:
 	var pts := int(res.get("points", 0))
-	var coins := int((50 + pts / 200) * KitMenu.story_mult())   # dificultad del modo historia
+	var coins := 50 + int(pts / 200)
 	SaveData.add_coins(coins)
 	SaveData.save()
 	var nm := String(res.get("id", ""))

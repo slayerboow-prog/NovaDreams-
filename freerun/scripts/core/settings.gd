@@ -14,7 +14,6 @@ var control_scale := 1.0
 var ui_layout := {}
 var giro_in_salto := true          # en el aire SALTO se convierte en GIRO (sin joystick morado aparte)
 var ui_flip: Array = []
-var ui_bar: Array = []
 var camera_distance := 1.0       # 0,8 cerca … 2 lejos
 var camera_height := 1.0         # 0,4 baja … 2 alta (más cenital)
 ## Cámara: 0 híbrida (sigue al atleta, respeta lo que muevas), 1 manual, 2 automática
@@ -33,7 +32,7 @@ var motion_blur_amount := 1.0      # cantidad de desenfoque
 ## Acrobacias: 0 doble joystick (rueda) · 1 solo gestos · 2 solo cruceta · 3 gestos + cruceta
 ## · 4 BOTONERA (SALTO grande + arco de botones, uno por movimiento) — por defecto
 var trick_controls := 5
-var controls_version := 6         # sube cuando cambia el esquema por defecto
+var controls_version := 7         # sube cuando cambia el esquema por defecto
 
 # Jugabilidad
 ## 0 = Pro (sin ayudas), 1 = Media, 2 = Alta. Afecta a la calibración de rotaciones y al "spotting".
@@ -51,6 +50,7 @@ var flip_anim_style := 0
 var parkour_auto := true
 const BACKFLIP_REAL_UNLOCK := 20         # backflips hechos para desbloquear el de captura real
 var show_fps := false
+var music_volume := 0.6            # volumen de la música
 var master_volume := 0.8          # volumen general (bus Master)
 var vibration := true             # vibración del móvil al caer o recibir daño
 ## Cámara lenta de 1,5 s al empezar cada mortal (efecto épico). Apagada por defecto: a
@@ -114,6 +114,10 @@ func load_settings() -> void:
 		camera_distance = 1.0         # encuadre de base nuevo: lo guardado era relativo al anterior
 		camera_height = 1.0
 		controls_version = 6
+	if int(cfg.get_value("settings", "controls_version", 0)) < 7:
+		ui_layout = {}                # botones nuevos: SALTO en la esquina y cinco trucos alrededor
+		ui_flip = []
+		controls_version = 7
 
 func apply_audio() -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(master_volume, 0.0001)))
@@ -132,9 +136,9 @@ func save_settings() -> void:
 	changed.emit()
 
 func _keys() -> Array:
-	return ["ui_layout", "ui_flip", "ui_bar", "giro_in_salto", "camera_sensitivity", "gesture_sensitivity", "control_scale", "camera_distance", "camera_height", "camera_mode", "control_opacity",
+	return ["ui_layout", "ui_flip", "giro_in_salto", "camera_sensitivity", "gesture_sensitivity", "control_scale", "camera_distance", "camera_height", "camera_mode", "control_opacity",
 		"left_handed", "force_touch_ui", "invert_camera_y", "camera_framing", "camera_fx", "camera_response", "camera_fov", "motion_blur", "motion_blur_amount", "trick_controls", "controls_version", "rotation_assist", "graphics_preset", "gfx_auto_mobile", "show_fps", "backflip_style", "flip_anim_style", "parkour_auto", "slow_motion", "twist_slowmo", "takeoff_cam",
-		"twist_sensitivity", "twist_max_speed", "twist_accel", "twist_decel", "twist_assist", "rpg_survival", "rpg_skill_locks", "master_volume", "vibration"]
+		"twist_sensitivity", "twist_max_speed", "twist_accel", "twist_decel", "twist_assist", "rpg_survival", "rpg_skill_locks", "master_volume", "music_volume", "vibration"]
 
 func backflips_done() -> int:
 	return int(SaveData.stats.get("move_Backflip", 0)) + int(SaveData.stats.get("move_Gainer", 0))

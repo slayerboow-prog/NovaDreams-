@@ -20,8 +20,11 @@ uniform float encoge = 0.0;        // 0 erguido · 1 tronco recogido (lo mueve A
 uniform float brazos = 0.0;        // 0 brazos abajo · 1 arriba
 uniform float sol = 0.7;            // parte de la luz directa que devuelve la tela
 uniform float adelanto = 0.0;      // metros que el bajo gana en profundidad: el pantalón nunca asoma a través
+uniform float sucio = 0.0;         // 0 limpia · 1/3, 2/3 y 1: los tres niveles (Suciedad)
+uniform vec3 polvo : source_color = vec3(0.6, 0.55, 0.48);
+uniform sampler2D mugre : hint_default_black, filter_linear_mipmap, repeat_enable;     // R manchas · G grano · B cerco
 varying vec3 zona;
-varying float estampa;              // 1 en el logotipo
+varying float estampa;              // 1 en el logotipo (o en el polvo): refleja la luz entera
 void vertex() {
 	zona = COLOR.rgb;
 	vec4 v = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
@@ -49,6 +52,15 @@ void fragment() {
 	c = mix(c, estampado * mix(1.0, hebra, 0.35), lg);
 	c = mix(c, hilo, m.b * 0.85);
 	estampa = lg;
+	if (sucio > 0.001) {
+		// polvo: nube ancha y suave + restregones finos, roto por el grano del tejido
+		float nube = smoothstep(0.75 - 0.75 * sucio, 1.35 - 0.60 * sucio, texture(mugre, UV * 2.6).r);
+		float roz = smoothstep(0.62 - 0.30 * sucio, 1.05, texture(mugre, UV * 3.7 + 0.31).b);
+		float grano = 0.35 + 1.3 * texture(mugre, UV * 17.0).g;
+		float k = clamp((nube * (0.26 + 0.42 * sucio) + roz * 0.38 * sqrt(sucio) + 0.12 * sucio) * grano * (0.7 + 0.6 * t.b), 0.0, 0.78);
+		c = mix(c, polvo * mix(0.8, 1.0, hebra * 0.5), k);
+		estampa = max(lg * (1.0 - k), k);
+	}
 	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	c += (tinte + 0.02) * f * 0.7;                    // pelusa: el borde de la tela recoge luz
 	float dentro = FRONT_FACING ? 1.0 : 0.62;      // el revés de la prenda está en penumbra

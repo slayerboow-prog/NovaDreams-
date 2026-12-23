@@ -236,7 +236,7 @@ func _body(p: Vector3) -> StaticBody3D:
 		_bodies[c] = sb
 	return _bodies[c]
 
-func _add_shape(p: Vector3, shape: Shape3D, xf: Transform3D, layer := 1) -> void:
+func _add_shape(p: Vector3, shape: Shape3D, xf: Transform3D, layer := 1, mat_name := "") -> void:
 	var sb := _body(p)
 	if layer != 1:
 		# capa distinta (p. ej. solo cámara): cuerpo aparte por trozo y capa
@@ -252,6 +252,8 @@ func _add_shape(p: Vector3, shape: Shape3D, xf: Transform3D, layer := 1) -> void
 	var cs := CollisionShape3D.new()
 	cs.shape = shape
 	cs.transform = xf
+	if mat_name != "":
+		cs.set_meta("mat", mat_name)       # de qué es (polvo que deja al rodar)
 	sb.add_child(cs)
 
 # ------------------------------------------------------------------ primitivas
@@ -266,7 +268,7 @@ func box(pos: Vector3, size: Vector3, mat_name: String, yaw_deg := 0.0, collide 
 		if collide:
 			var sh := BoxShape3D.new()
 			sh.size = size
-			_add_shape(xf.origin, sh, xf)
+			_add_shape(xf.origin, sh, xf, 1, mat_name)
 	if collide:
 		solids.append(_aabb_of(Transform3D(b, pos), size))
 	piece_count += 1
@@ -293,7 +295,7 @@ func box_basis(pos: Vector3, size: Vector3, basis: Basis, mat_name: String, coll
 		if lt != null:
 			var sh := BoxShape3D.new()
 			sh.size = size
-			_add_shape(wxf.origin, sh, wxf)
+			_add_shape(wxf.origin, sh, wxf, 1, mat_name)
 		# Pieza inclinada (rampa): los dos extremos de su cara de arriba se unen andando
 		var e0 := xf * Vector3(-size.x * 0.5, size.y * 0.5, 0)
 		var e1 := xf * Vector3(size.x * 0.5, size.y * 0.5, 0)
@@ -334,7 +336,7 @@ func stairs(start: Vector3, dir: Vector3, run: float, rise: float, width: float,
 	var lt: Variant = WorldLayout.piece_xf(mid)
 	if lt != null:
 		var sxf: Transform3D = lt * Transform3D(basis, mid)
-		_add_shape(sxf.origin, sh, sxf)
+		_add_shape(sxf.origin, sh, sxf, 1, mat_name)
 	ramps.append([start, start + d * run + Vector3.UP * rise, width])
 	stair_runs.append([start, start + d * run + Vector3.UP * rise, width])
 
@@ -353,7 +355,7 @@ func cyl(pos: Vector3, radius: float, height: float, mat_name: String, collide :
 		var sh := CylinderShape3D.new()
 		sh.radius = radius
 		sh.height = height
-		_add_shape(wxf.origin, sh, wxf)
+		_add_shape(wxf.origin, sh, wxf, 1, mat_name)
 		solids.append(_aabb_of(xf, Vector3(radius * 1.4, height, radius * 1.4)))
 	piece_count += 1
 
@@ -380,7 +382,7 @@ func rock(pos: Vector3, size: Vector3, mat_name := "rock", yaw_deg := 0.0, colli
 		var inset := Vector3(minf(size.x * 0.06, 0.25), 0.0, minf(size.z * 0.06, 0.25))
 		sh.size = size - inset * 2.0
 		if lt != null:
-			_add_shape(wxf.origin, sh, wxf)
+			_add_shape(wxf.origin, sh, wxf, 1, mat_name)
 		solids.append(_aabb_of(xf, sh.size))
 	piece_count += 1
 
@@ -514,7 +516,7 @@ func bevel_box(pos: Vector3, size: Vector3, mat_name: String, yaw_deg := 0.0, co
 		if collide:
 			var sh := BoxShape3D.new()
 			sh.size = size
-			_add_shape(xf.origin, sh, xf)
+			_add_shape(xf.origin, sh, xf, 1, mat_name)
 	if collide:
 		solids.append(_aabb_of(Transform3D(b, pos), size))
 	piece_count += 1

@@ -5,10 +5,17 @@ uniform vec3 tono : source_color = vec3(1.0);
 uniform sampler2D color : source_color, filter_linear_mipmap_anisotropic;
 uniform sampler2D mapa_n : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D mapa_m : hint_default_white, filter_linear_mipmap;   // R oclusión · G aspereza · B zonas finas
+uniform float sucio = 0.0;
+uniform vec3 polvo : source_color = vec3(0.6, 0.55, 0.48);
+uniform sampler2D mugre : hint_default_black, filter_linear_mipmap, repeat_enable;
 varying float fina;
 void fragment() {
 	vec3 m = texture(mapa_m, UV).rgb;
 	ALBEDO = texture(color, UV).rgb * tono * mix(vec3(0.82, 0.74, 0.71), vec3(1.0), smoothstep(0.0, 0.8, m.r));      // sin cerco rojo bajo la manga
+	if (sucio > 0.001) {
+		float man = texture(mugre, UV * 5.0).r * 0.6 + texture(mugre, UV * 14.0).b * 0.4;
+		ALBEDO = mix(ALBEDO, polvo * 0.85, smoothstep(0.7 - 0.4 * sucio, 1.3 - 0.4 * sucio, man) * (0.2 + 0.35 * sucio));
+	}
 	NORMAL_MAP = texture(mapa_n, UV).rgb;
 	NORMAL_MAP_DEPTH = 1.0;
 	AO = m.r;

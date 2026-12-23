@@ -1,38 +1,28 @@
 class_name ModeHub
 extends Control
 ## Menú de modalidades con el arte de las imágenes de referencia: una pantalla por modo
-## (HISTORIA, ORIGINS, NEON DISTRICT, DESAFÍOS, COMPETITIVO, FREERUN CREATOR y ENTRENAMIENTO).
+## (ORIGINS, DESAFÍOS, COMPETITIVO, FREERUN CREATOR y ENTRENAMIENTO).
 ## El arte se ve completo (logo, título, descripción y botones pintados); encima van los
 ## elementos que funcionan: zonas de pulsación sobre los botones pintados (con brillo y
-## pulsación), el selector de dificultad, la barra de perfil con los valores reales, las
+## pulsación), la barra de perfil con los valores reales, las
 ## fichas de Creator y el paso de una modalidad a otra (flechas, puntos y deslizar).
 ## Movimiento: nubes que pasan, pájaros, palmeras y banderas que se mecen (shader menu_art).
 
 signal action(id: String)          # el menú (KitMenu) decide qué abre cada modalidad
 
 const SHADER := preload("res://shaders/menu_art.gdshader")
-const DIFFS := ["Fácil", "Normal", "Difícil"]
 
 ## size = tamaño del arte original (las coordenadas de abajo están en esos píxeles).
-## hits: [id, Rect2, tipo]  tipo: btn (botón pintado) · page:<n> (ir a otra modalidad) ·
-##       diff_l / diff_r / diff (selector) · chip:<n> (ficha con dato real)
+## hits: [id, Rect2, tipo]  tipo: btn (botón pintado) · page:<n> (ir a otra modalidad) · chip:<n> (ficha con dato real)
 ## sky: banda del cielo en UV (y0, y1) para nubes y pájaros (vacío = sin nubes)
 ## fx: zonas con movimiento [tipo, x0, y0, x1, y1 (px), amplitud, velocidad]
 const PAGES := [
-	{"id": "historia", "art": "historia", "size": Vector2(831, 378), "sky": Vector2(0.10, 0.36), "birds": 3,
-		"hits": [["play", Rect2(18, 311, 228, 50), "btn"], ["diff_l", Rect2(156, 145, 26, 30), "diff_l"],
-			["diff_r", Rect2(228, 145, 26, 30), "diff_r"], ["diff", Rect2(181, 148, 46, 24), "diff"]],
-		"fx": [[1, 278, 124, 332, 162, 0.004, 3.2], [1, 562, 52, 600, 96, 0.003, 2.6]]},
 	{"id": "origins", "art": "origins", "layered": true, "mist": 0.30, "rays": 0.10, "vy": 0.06, "sparks": true, "size": Vector2(1672, 941), "sky": Vector2(0.04, 0.22), "birds": 4,
 		"hits": [["play", Rect2(34, 690, 480, 110), "btn"]],
 		"fx": [[2, 578, 556, 652, 750, 0.0016, 2.4], [2, 862, 552, 910, 652, 0.0014, 2.0], [2, 1178, 680, 1246, 815, 0.0014, 2.2],
 			[3, 466, 92, 598, 192, 0.008, 0.9], [3, 940, 292, 1084, 412, 0.008, 0.7], [3, 1430, 138, 1586, 264, 0.008, 1.1],
 			[0, 566, 774, 730, 910, 0.004, 1.3], [0, 1500, 480, 1672, 640, 0.004, 1.1], [4, 1296, 385, 1340, 610, 0.4, 3.0],
 			[1, 946, 668, 984, 780, 0.003, 2.4]]},
-	{"id": "neon", "art": "neon", "size": Vector2(831, 281), "sky": Vector2.ZERO, "birds": 0,
-		"hits": [["play", Rect2(20, 233, 222, 40), "btn"]],
-		"fx": [[4, 286, 52, 334, 276, 0.6, 5.0], [4, 640, 60, 790, 140, 0.35, 3.3], [4, 420, 20, 470, 110, 0.5, 6.1],
-			[4, 690, 130, 760, 170, 0.5, 4.2], [0, 752, 140, 831, 240, 0.004, 1.2]]},
 	{"id": "desafios", "art": "desafios", "layered": true, "rays": 0.07, "vy": 0.06, "size": Vector2(1672, 941), "sky": Vector2(0.03, 0.22), "birds": 3,
 		"hits": [["play", Rect2(30, 748, 536, 110), "btn"]],
 		"fx": [[1, 1362, 208, 1632, 368, 0.006, 3.6], [1, 750, 210, 804, 466, 0.003, 2.6], [1, 1318, 400, 1390, 596, 0.003, 2.2],
@@ -42,8 +32,8 @@ const PAGES := [
 		"fx": [[1, 678, 258, 786, 572, 0.003, 2.6], [1, 1290, 262, 1396, 580, 0.003, 2.9], [4, 1416, 290, 1640, 466, 0.18, 2.0],
 			[4, 798, 416, 944, 506, 0.18, 2.4], [4, 830, 700, 1240, 800, 0.25, 1.6], [4, 960, 160, 1120, 380, 0.12, 1.3]]},
 	{"id": "creator", "art": "creator_home", "size": Vector2(1672, 941), "sky": Vector2(0.03, 0.22), "birds": 4,
-		"hits": [["page:0", Rect2(42, 226, 330, 76), "btn"], ["page:4", Rect2(42, 313, 318, 72), "btn"],
-			["page:3", Rect2(42, 397, 318, 72), "btn"], ["page:6", Rect2(42, 480, 318, 72), "btn"],
+		"hits": [["page:0", Rect2(42, 226, 330, 76), "btn"], ["page:2", Rect2(42, 313, 318, 72), "btn"],
+			["page:1", Rect2(42, 397, 318, 72), "btn"], ["page:4", Rect2(42, 480, 318, 72), "btn"],
 			["creator", Rect2(32, 556, 350, 82), "btn"], ["back", Rect2(60, 660, 250, 56), "btn"],
 			["play", Rect2(345, 705, 362, 92), "btn"], ["discover", Rect2(718, 705, 332, 92), "btn"],
 			["chip:maps", Rect2(352, 818, 162, 46), "chip"], ["chip:pieces", Rect2(532, 818, 168, 46), "chip"],
@@ -220,6 +210,10 @@ func art_scale() -> float:
 	return size.y / sz.y
 
 func art_origin() -> Vector2:
+	if pg().get("drawn", false):
+		# Entrenamiento: el dibujo empieza en x 290 y el saltador del final en x 608: se corre a la
+		# izquierda lo justo para enseñar el máximo de dibujo sin que asome cortado
+		return Vector2(-clampf(606.0 - size.x / art_scale(), 0.0, 60.0) * art_scale(), 0.0)
 	return Vector2.ZERO
 
 ## Rectángulo del arte original → pantalla. En la página dibujada (entrenamiento) el panel usa
@@ -246,9 +240,9 @@ func _layout() -> void:
 		return
 	_art.position = art_origin()
 	_art.size = sz * s
-	_ext.position = Vector2(_art.size.x, 0)
+	_ext.position = Vector2(_art.position.x + _art.size.x, 0)
 	_ext.size = _art.size
-	_ext.visible = _art.size.x < size.x
+	_ext.visible = _ext.position.x < size.x
 	_ext.self_modulate = Color(0.8, 0.84, 0.92)
 
 func _process(dt: float) -> void:
@@ -328,10 +322,6 @@ func _gui_input(e: InputEvent) -> void:
 
 func _activate(id: String) -> void:
 	match id:
-		"diff_l", "diff":
-			set_story_diff(story_diff() - 1 if id == "diff_l" else story_diff() + 1)
-		"diff_r":
-			set_story_diff(story_diff() + 1)
 		"back":
 			action.emit("back")
 		"creator":
@@ -343,13 +333,6 @@ func _activate(id: String) -> void:
 		_:
 			if id.begins_with("page:"):
 				show_page(int(id.substr(5)))
-
-static func story_diff() -> int:
-	return int(SaveData.get_record("story_difficulty_v", 1))
-
-static func set_story_diff(v: int) -> void:
-	SaveData.records["story_difficulty_v"] = wrapi(v, 0, DIFFS.size())
-	SaveData.save()
 
 # ------------------------------------------------------------------ dibujo
 
@@ -365,8 +348,6 @@ func _draw() -> void:
 		match String(h[2]):
 			"btn":
 				_draw_btn_fx(r, String(h[0]))
-			"diff":
-				_draw_diff(r)
 			"chip":
 				_draw_chip(r, String(h[0]).substr(5))
 	_draw_topbar()
@@ -455,13 +436,6 @@ func _draw_btn_fx(r: Rect2, id: String) -> void:
 		draw_colored_polygon(pts, Color(1, 1, 1, 0.22 * sin(ph * PI)))
 
 ## Selector de dificultad: tapa el «Normal» pintado con el valor elegido
-func _draw_diff(r: Rect2) -> void:
-	_round(r, Color(0.016, 0.09, 0.235), r.size.y * 0.2)
-	var fs := int(r.size.y * 0.66)
-	var s := String(DIFFS[story_diff()])
-	KitUI.txt(self, Vector2(r.position.x + (r.size.x - KitUI.tw(s, fs, 600)) * 0.5, r.position.y + r.size.y * 0.78), s, fs, KitUI.WHITE)
-
-## Fichas de Creator con los datos reales (tapan las pintadas)
 func _draw_chip(r: Rect2, k: String) -> void:
 	var col := Color(0.04, 0.07, 0.17, 0.96)
 	_round(r, col, r.size.y * 0.3)
@@ -490,9 +464,17 @@ func _round(r: Rect2, col: Color, rad: float) -> void:
 ## ENTRENAMIENTO: no tiene imagen propia; el panel se dibuja con la misma composición
 func _draw_train_panel() -> void:
 	var k := size.y / 378.0
-	var grad := Rect2(0, 0, 420 * k, size.y)
-	var cols := PackedColorArray([Color(0.02, 0.05, 0.16, 0.92), Color(0.02, 0.05, 0.16, 0.0), Color(0.02, 0.05, 0.16, 0.0), Color(0.02, 0.05, 0.16, 0.92)])
-	draw_polygon(PackedVector2Array([grad.position, Vector2(grad.end.x, 0), Vector2(grad.end.x, size.y), Vector2(0, size.y)]), cols)
+	var x0 := maxf(_art_pt(Vector2(292, 0)).x, 260.0 * k)      # hasta aquí el arte no tiene dibujo
+	var navy := Color(0.015, 0.05, 0.17)
+	draw_rect(Rect2(0, 0, x0 + 1.0, size.y), navy)
+	const TIRAS := 12                                          # fundido suave del panel al dibujo
+	var w := 230.0 * k / TIRAS
+	for i in TIRAS:
+		var a0 := 1.0 - smoothstep(0.0, 1.0, float(i) / TIRAS)
+		var a1 := 1.0 - smoothstep(0.0, 1.0, float(i + 1) / TIRAS)
+		var xa := x0 + w * i
+		draw_polygon(PackedVector2Array([Vector2(xa, 0), Vector2(xa + w, 0), Vector2(xa + w, size.y), Vector2(xa, size.y)]),
+			PackedColorArray([Color(navy, a0), Color(navy, a1), Color(navy, a1), Color(navy, a0)]))
 	# logo
 	KitUI.txt(self, Vector2(20, 30) * k, "PROJECT", int(15 * k), KitUI.WHITE)
 	KitUI.txt(self, Vector2(18, 60) * k, "FREERUN", int(30 * k), KitUI.CYAN, int(3 * k))

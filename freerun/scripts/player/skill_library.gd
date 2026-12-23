@@ -333,7 +333,7 @@ const SKILLS := {
 		"contacts": {"hr": [[0.66, 0.8]], "fl": [[0.0, 0.38], [0.93, 1.0]], "fr": [[0.0, 0.28], [0.85, 1.0]]}},
 	# Cork quieto (standing cork): un único apoyo, la patada de la pierna de atrás da la elevación,
 	# bloqueo de cadera, despegue vertical y el tirabuzón empieza ya invertido (en el aire).
-	"cork_swing": {"name": "Cork", "dur": 0.44, "travel": Vector2(0, 1), "keep": 0.3, "leg": 0.0, "arm": 0.0,
+	"cork_swing": {"name": "Cork", "dur": 0.24, "travel": Vector2(0, 1), "keep": 0.3, "leg": 0.0, "arm": 0.0,
 		"vmin": 0.0, "vmax": 2.0, "conv": 0.0, "rebound": 0.0, "land_drop": 0.0, "stability": 1.0,
 		"exit_yaw": 0.0, "link_at": 2.0, "window": 0.0, "difficulty": 0.0, "chain_start": 0.0,
 		"cork_takeoff": true, "rot": "patada en diagonal y despegue vertical",

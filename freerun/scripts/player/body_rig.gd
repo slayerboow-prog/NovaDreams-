@@ -795,6 +795,8 @@ func _process(dt: float) -> void:
 				human.hand_goals[side] = [(player.manos_en["h" + side] as Vector3) + mn * 0.05 - Vector3.UP * 0.05, (mn * 0.4 + Vector3.DOWN).normalized(), Vector3.UP]
 	else:
 		_solve_contacts(smp.get("contacts", ground_contacts), dt)
+		if sacude >= 0.0 and st == PlayerController.State.GROUND:
+			_sacude_manos()
 	var lift := 0.0
 	var snap := 0.0
 	if st == PlayerController.State.VAULT:
@@ -1662,6 +1664,9 @@ func _idle_pose(p: Dictionary) -> void:
 	p.spine = (p.spine as Vector3) + Vector3(0, 0.1 * look, 0)
 	# Acciones (tras 2,5 s parado): una cada 6 s, 2,6 s cada una, con fundido de entrada y salida
 	idle_action = ""
+	if sacude >= 0.0:
+		_sacude_pose(p)
+		return
 	if idle_t < 2.5:
 		return
 	var slot := int((idle_t - 2.5) / 6.0)
@@ -1697,6 +1702,70 @@ func _idle_pose(p: Dictionary) -> void:
 			p.spine = (p.spine as Vector3) + Vector3(0, 0.3 * lk * w, 0)
 			p.pelvis = (p.pelvis as Vector3) + Vector3(0, 0.1 * lk * w, 0)
 var idle_bounce := 0.0
+
+## Sacudirse la ropa (Suciedad): pecho con las dos manos, un brazo con la otra mano, el otro brazo y,
+## doblando el tronco, los muslos. Las manos van de verdad a la prenda (IK) y barren hacia abajo.
+var sacude := -1.0                     # 0..1 dentro de la animación (-1: no)
+var sacude_punto := Vector3.INF        # dónde está la mano que barre (para el polvo)
+const SACUDE_PALMADAS := 14            # 4 pecho · 2 + 2 brazos · 6 muslos
+
+func _sacude_w() -> float:
+	return _smooth(sacude / 0.07) * (1.0 - _smooth((sacude - 0.93) / 0.07))
+
+func _sacude_pose(p: Dictionary) -> void:
+	var w := _sacude_w()
+	var n := sacude * SACUDE_PALMADAS
+	var abajo := _smooth((n - 7.6) / 1.2) * (1.0 - _smooth((n - 13.0) / 1.0))
+	var golpe := sin(fposmod(n, 1.0) * PI)
+	_apply(p, {"spine": Vector3(0.06 - 0.62 * abajo - 0.04 * golpe, 0, 0), "neck": Vector3(-0.38 + 0.1 * abajo, 0, 0),
+		"hip_l": Vector3(0.24 + 0.3 * abajo, 0, -0.05), "hip_r": Vector3(0.24 + 0.3 * abajo, 0, 0.05),
+		"knee_l": Vector3(-0.36 - 0.3 * abajo, 0, 0), "knee_r": Vector3(-0.36 - 0.3 * abajo, 0, 0)}, w)
+	# brazo que recibe: medio levantado delante del cuerpo
+	if n >= 4.0 and n < 8.0:
+		var iz := n < 6.0
+		var k := w * _smooth((n - (4.0 if iz else 6.0)) / 0.5) * (1.0 - _smooth((n - (5.6 if iz else 7.6)) / 0.4))
+		_apply(p, {("shoulder_l" if iz else "shoulder_r"): Vector3(0.45, 0, -0.12 if iz else 0.12), ("elbow_l" if iz else "elbow_r"): Vector3(1.05, 0, 0)}, k)
+
+func _sacude_manos() -> void:
+	var w := _sacude_w()
+	var n := sacude * SACUDE_PALMADAS
+	var u := fposmod(n, 1.0)
+	var barre := _smooth(u / 0.62)                       # baja barriendo y vuelve separada de la tela
+	var sep := 0.09 * sin(clampf((u - 0.62) / 0.38, 0.0, 1.0) * PI)
+	if u > 0.62:
+		barre = 1.0 - _smooth((u - 0.62) / 0.38)
+	var sp: Node3D = joints.spine
+	var fr := -sp.global_basis.z.normalized()
+	for side in ["l", "r"]:
+		var x := -1.0 if side == "l" else 1.0
+		var pt := Vector3.INF
+		var nn := fr
+		if n < 4.0:                                        # pecho: las manos se alternan
+			if (int(n) % 2 == 0) == (side == "r"):
+				pt = sp.global_transform * Vector3(lerpf(-0.07, 0.10, barre) * x, lerpf(0.40, 0.12, barre), -0.17 - sep)
+			else:
+				pt = sp.global_transform * Vector3(0.13 * x, 0.16, -0.24)
+		elif n < 8.0:                                      # brazos: la otra mano baja del hombro a la muñeca
+			var da := "l" if n < 6.0 else "r"
+			if side != da:
+				var a: Vector3 = (joints["shoulder_" + da] as Node3D).global_position
+				var b: Vector3 = (joints["elbow_" + da] as Node3D).global_position
+				nn = (fr + Vector3.UP * 0.35).normalized()      # por delante del pecho, sin atravesarlo
+				pt = (a + Vector3.DOWN * 0.07).lerp(b, barre) + nn * (0.10 + sep)
+		else:                                              # muslos, las dos a la vez
+			var h: Vector3 = (joints["hip_" + side] as Node3D).global_position
+			var r: Vector3 = (joints["knee_" + side] as Node3D).global_position
+			nn = (fr + Vector3.UP * 0.5).normalized()
+			pt = h.lerp(r, lerpf(0.25, 0.85, barre)) + nn * (0.12 + sep) + sp.global_basis.x.normalized() * 0.03 * x
+		if pt == Vector3.INF:
+			continue
+		var k := w * _smooth(minf(fposmod(n, 4.0) if n < 8.0 else n - 8.0, 1.0) / 0.25 + (0.0 if n >= 4.0 else 1.0))
+		_limb_ik("h" + side, pt, k)
+		if human and k > 0.5:
+			var dedos := (-sp.global_basis.y.normalized() * 0.8 - nn * 0.3 - sp.global_basis.x.normalized() * 0.7 * x).normalized()
+			human.hand_goals[side] = [pt - dedos * 0.07, ((fr * 1.2 + Vector3.DOWN) if n >= 4.0 and n < 8.0 else (Vector3.DOWN + sp.global_basis.x.normalized() * 0.8 * x)).normalized(), dedos]
+		if n >= 8.0 or n < 4.0 and (int(n) % 2 == 0) == (side == "r") or n >= 4.0 and n < 8.0:
+			sacude_punto = pt
 
 ## Origen de los ciclos: "ual" (Quaternius, hechos para juego) o "cmu" (tomas en bruto). En los dos
 ## el juego añade su capa atlética (el esprint de la librería bracea poco: ~34°).
@@ -2018,9 +2087,13 @@ func _dive_air(p: Dictionary) -> void:
 ## Salto de precisión: brazos lanzados al frente en el despegue (pies juntos), rodillas recogidas
 ## en el vuelo y, al llegar, piernas adelante buscando el borde y brazos al frente para equilibrar.
 func _precision_air(p: Dictionary, tr: TrickSystem) -> void:
-	var imp := _smooth(1.0 - tr.air_time / 0.16)
+	var at := tr.air_time
 	var ttg := player.time_to_ground()
-	var reach := _smooth(1.0 - ttg / 0.32) if player.velocity.y < 0.0 else 0.0
+	if not player.rail_hop.is_empty():         # de valla a valla: su propio reloj (tricks no corre aquí)
+		at = float(player.rail_hop.t)
+		ttg = float(player.rail_hop.dur) - at
+	var imp := _smooth(1.0 - at / 0.16)
+	var reach := _smooth(1.0 - ttg / 0.3) if player.velocity.y < 0.0 else 0.0
 	_apply(p, {"spine": Vector3(-0.3, 0, 0), "neck": Vector3(0.2, 0, 0),
 		"hip_l": Vector3(1.35, 0, -0.04), "hip_r": Vector3(1.35, 0, 0.04), "knee_l": Vector3(-1.7, 0, 0), "knee_r": Vector3(-1.7, 0, 0),
 		"shoulder_l": Vector3(1.45, 0, -0.18), "shoulder_r": Vector3(1.45, 0, 0.18), "elbow_l": Vector3(0.3, 0, 0), "elbow_r": Vector3(0.3, 0, 0)}, 1.0)
@@ -2677,7 +2750,7 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 	var chut := 0.0
 	if kind == "chutada":
 		# Primer tercio del mortal: la patada y el pecho fuera; después se agrupa
-		chut = _smooth(1.0 - prog / (TAU * 0.36)) * (1.0 - rec) * (1.0 - imp)
+		chut = _smooth(1.0 - prog / (TAU * 0.16)) * (1.0 - rec) * (1.0 - imp)
 		_apply(p, _cork_legs(CHUTADA_KICK), chut)
 		# Giro de cintura en el despegue: los hombros van por delante de la cadera mientras el cuerpo
 		# gira los 45°, y la cintura se recoloca al terminar el giro
@@ -2706,7 +2779,7 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 		var pre := 0.0
 		if kind == "cork":
 			# Antes de cerrar el giro: patada arriba, brazos arriba, cadera que sube (inversión)
-			pre = clampf(1.0 - absf(float(tr.total.get("twist", 0.0))) / 0.9, 0.0, 1.0) * twisting
+			pre = clampf(1.0 - absf(float(tr.total.get("twist", 0.0))) / 0.35, 0.0, 1.0) * twisting
 			_apply(p, _cork_legs(CORK_KICK), pre * (1.0 - rec))
 			# Apertura: se separan los brazos y baja primero la pierna de patada para frenar
 			_apply(p, _cork_legs(CORK_OPEN), open * (1.0 - rec))

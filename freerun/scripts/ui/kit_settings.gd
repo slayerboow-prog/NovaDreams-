@@ -24,7 +24,7 @@ var _press_scroll := 0.0
 var _moved := false
 
 const TABS := ["JUEGO", "GRÁFICOS", "SONIDO", "CONTROLES"]
-const SKIP_RESET := ["controls_version", "gfx_auto_mobile", "ui_layout", "ui_flip", "ui_bar"]
+const SKIP_RESET := ["controls_version", "gfx_auto_mobile", "ui_layout", "ui_flip"]
 
 func setup(g: GameUI) -> void:
 	ui = g
@@ -97,7 +97,10 @@ func _rows_for(i: int) -> Array:
 				["button", "Medir rendimiento (60 s)", "", func(): _measure()],
 				["button", "Ver último informe", "", func(): _last_report()]]
 		2:
-			return [["range", "Volumen general", "master_volume", 0.0, 1.0]]
+			var au: Array = [["range", "Volumen general", "master_volume", 0.0, 1.0], ["range", "Música", "music_volume", 0.0, 1.0]]
+			if Musica.ruta("menu") != "" or Musica.ruta("accion") != "":
+				au.append(["button", Musica.CREDITO, "", func(): pass])
+			return au
 		_:
 			return [["opt", "Controles de trucos", "trick_controls", ["Doble joystick", "Solo gestos", "Solo cruceta", "Gestos + cruceta", "Botonera", "SALTO + GIRO"]],
 				["range", "Sensibilidad joystick", "gesture_sensitivity", 0.4, 2.0],

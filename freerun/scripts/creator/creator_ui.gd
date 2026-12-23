@@ -263,7 +263,7 @@ func _rebuild() -> void:
 
 # ================================================================== portada
 
-const MENU := [["MODO HISTORIA", "flag", "story"], ["COMPETITIVO", "trophy", "comp"], ["DESAFÍOS", "flame", "challenges"],
+const MENU := [["ORIGINS", "flag", "origins"], ["COMPETITIVO", "trophy", "comp"], ["DESAFÍOS", "flame", "challenges"],
 	["ENTRENAMIENTO", "gamepad", "train"], ["FREERUN CREATOR", "cube", ""]]
 
 func _go_menu(target: String, stay := false) -> void:

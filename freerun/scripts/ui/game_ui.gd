@@ -524,7 +524,6 @@ func _build_library() -> void:
 const TRAVEL := [
 	["freerun", "URBAN CITY · plaza central", Color(0.85, 0.9, 1.0)],
 	["origins", "ORIGINS · hormigón y precisión", Color(0.9, 0.82, 0.66)],
-	["neon", "NEON DISTRICT · azoteas de noche", Color(1.0, 0.3, 0.75)],
 	["skyline", "SKYLINE · rascacielos", Color(1.0, 0.75, 0.4)],
 	["sky_core", "SKYLINE · cima de la torre (48 m)", Color(1.0, 0.75, 0.4)],
 	["academy", "FREERUNNING ACADEMY", Color(0.62, 0.42, 1.0)],

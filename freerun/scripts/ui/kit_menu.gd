@@ -10,7 +10,7 @@ signal achievements_requested
 
 var ui: GameUI
 var t := 0.0
-var screen := "main"               # main · modes · story · origins · comp · gen · challenges · train
+var screen := "main"               # main · modes · origins · comp · gen · challenges · train
 var hub: ModeHub                   # SELECCIONA UN MODO: una pantalla de arte por modalidad
 var page := 0
 var main_btns: Array = []
@@ -20,10 +20,13 @@ var cards: Array = []
 var prev_btn: KitUI.Btn
 var next_btn: KitUI.Btn
 var _thumbs := {}
+var portada: MenuPortada           # fondo vivo del menú principal
+## Fondo de cada pantalla de selección: el arte de su modalidad
+const FONDOS := {"origins": "../modes/origins", "challenges": "../modes/desafios", "comp": "../modes/competitivo", "gen": "../modes/competitivo", "train": "../modes/train"}
 
 const PER_PAGE := 4
-## Las cuatro modalidades (cada una con su pantalla, sus reglas y sus recompensas):
-##   HISTORIA       progresar: circuitos con estrellas, niveles, XP, habilidades
+## Las modalidades (cada una con su pantalla, sus reglas y sus recompensas):
+##   ORIGINS        la historia: capítulos y mundos de aventura, niveles, XP, habilidades
 ##   COMPETITIVO    competir: carrera, freestyle battle, tricking battle, parkour challenge, arena
 ##   DESAFÍOS       Parque Extremo: pruebas con obstáculos móviles + contrarreloj con fantasma
 ##   ENTRENAMIENTO  practicar sin presión: ciudad, industrial, playa, gimnasio, tricking, agua
@@ -58,6 +61,8 @@ func setup(g: GameUI) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS   # el arte grande se reduce sin dientes
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	portada = MenuPortada.new()
+	add_child(portada)
 	var items := [["JUGAR", "play", func(): _go("modes")], ["ONLINE", "globe", func(): online_requested.emit()],
 		["AJUSTES", "gear", func(): ui.open_settings()], ["TIENDA", "cart", func(): shop_requested.emit()],
 		["LOGROS", "trophy", func(): achievements_requested.emit()]]
@@ -76,7 +81,7 @@ func setup(g: GameUI) -> void:
 	back_btn.visible = false
 	add_child(back_btn)
 	nav_back = KitUI.Btn.new("VOLVER", "chev_l", false)
-	nav_back.pressed.connect(func(): _go("comp" if screen == "gen" else ("modes" if screen in ["train", "story", "origins", "challenges", "comp"] else "main")))
+	nav_back.pressed.connect(func(): _go("comp" if screen == "gen" else ("modes" if screen in ["train", "origins", "challenges", "comp"] else "main")))
 	add_child(nav_back)
 	prev_btn = KitUI.Btn.new("", "chev_l", false)
 	prev_btn.pressed.connect(func(): _page(-1))
@@ -118,7 +123,10 @@ func _free_art() -> void:
 func _go(s: String) -> void:
 	screen = s
 	page = 0
-	_thumbs.erase("bg_sub" if s in ["main", "modes"] else "bg_main")
+	for k in FONDOS.values():
+		_thumbs.erase(k)
+	if portada:
+		portada.visible = s == "main"
 	if hub:
 		hub.visible = s == "modes"
 	_build_cards()
@@ -136,8 +144,6 @@ func _ruinas_n() -> int:
 	return 1 if RUINAS_LISTA else 0
 
 func _pages() -> int:
-	if screen == "story":
-		return ceili(_circuits().size() / float(PER_PAGE))
 	if screen in ["challenges", "comp", "train"]:
 		return ceili(_list().size() / float(PER_PAGE))
 	if screen == "origins":
@@ -197,28 +203,15 @@ func _build_cards() -> void:
 				var miss := Progression.course_missing(SaveData.progress, d)
 				gc.locked = not miss.is_empty()
 				gc.foot = "NV %d" % int(Progression.COURSE_REQ[d].get("nivel", 1)) if gc.locked else "%d SECCIONES" % GEN_MODULES[d]
-		"story":
-			var cs := _circuits()
-			for i in range(page * PER_PAGE, mini((page + 1) * PER_PAGE, cs.size())):
-				var c: Dictionary = cs[i]
-				var nm := String(c.get("circuit_name", c.name)).to_upper()
-				var card := _card(_two_lines(nm), Courses_color(String(c.get("kind", ""))), "story%d" % (i % 4 + 1), _circuit_cb(c))
-				card.foot = "%d/3" % circuit_stars(c)
 
 ## Acciones de la pantalla de modalidades (ModeHub)
 func _hub_action(id: String) -> void:
 	match id:
 		"back": _go("main")
-		"historia": _go("story")
 		"origins": _go("origins")
 		"desafios": _go("challenges")
 		"competitivo": _go("comp")
 		"train": _go("train")
-		"neon":
-			if ui.game:
-				ui.mode_selected.emit("freerun")
-				ui.game.travel_to("neon")
-				ui.popup("NEON DISTRICT · circuitos urbanos y trucos extremos", KitUI.MAG)
 		"creator", "creator_discover":
 			if ui.game:
 				var cm := CreatorMode.open(ui.game)
@@ -245,10 +238,6 @@ func _origins_cb(i: int) -> Callable:
 		if ui.game:
 			Origins.start(ui.game, i)
 
-## Dificultad del modo historia (selector de la pantalla HISTORIA): multiplica las monedas
-static func story_mult() -> float:
-	return [0.75, 1.0, 1.5][clampi(ModeHub.story_diff(), 0, 2)]
-
 ## Entradas de la pantalla actual (para paginar)
 func _list() -> Array:
 	match screen:
@@ -262,7 +251,7 @@ static func challenge_list() -> Array:
 	var out: Array = []
 	for d in ChallengePark.LIST:
 		var best = SaveData.get_record("park_" + String(d.id), null)
-		out.append(["park:" + String(d.id), String(d.title), String(d.color), "challenge",
+		out.append(["park:" + String(d.id), String(d.title), String(d.color), "park_" + String(d.id),
 			("RÉCORD %s" % ChallengePark.fmt(float(best))) if best != null else String(d.tag)])
 	return out + CHALLENGES
 
@@ -435,7 +424,6 @@ func coins() -> int:
 func _draw() -> void:
 	var f := _f()
 	if screen == "main":
-		KitUI.art_bg(self, size, _thumb("bg_main"), 0.0)
 		# columna oscura detrás de la lista (como las pinceladas de la hoja)
 		KitUI.brush(self, Rect2(Vector2(-20, 150) * f, Vector2(250, 196) * f), Color(0.01, 0.01, 0.05, 0.55))
 		KitUI.coin_chip(self, Vector2(size.x - 14.0 * f, 8.0 * f), coins(), 19.0 * f)
@@ -443,8 +431,8 @@ func _draw() -> void:
 		return
 	if screen == "modes":
 		return                                    # la pantalla de modalidades la dibuja ModeHub
-	KitUI.art_bg(self, size, _thumb("bg_sub"), 0.5)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.02, 0.1, 0.25))
+	KitUI.art_bg(self, size, _thumb(String(FONDOS.get(screen, "../modes/origins"))), 1.0)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.12, 0.38))
 	KitUI.coin_chip(self, Vector2(size.x - 24, 22), coins(), 46.0)
 	match screen:
 		"modes":
@@ -457,9 +445,6 @@ func _draw() -> void:
 			_head("DESAFÍOS · PARQUE EXTREMO")
 		"gen":
 			_head("PARKOUR CHALLENGE")
-		"story":
-			_head("MODO HISTORIA")
-			_star_pill()
 		"origins":
 			_head("ORIGINS · THE BEGINNING")
 			var s := "%d/%d ★" % [Origins.total_stars(), Origins.CHAPTERS.size() * 3]
@@ -494,18 +479,6 @@ func _hints(f: float, can_back: bool) -> void:
 	draw_line(Vector2(x2, cy - 5 * f), Vector2(x2 + 10 * f, cy + 5 * f), Color.WHITE, 2.0 * f)
 	draw_line(Vector2(x2 + 10 * f, cy - 5 * f), Vector2(x2, cy + 5 * f), Color.WHITE, 2.0 * f)
 	KitUI.txt(self, Vector2(x2 + 16.0 * f, cy + 4.5 * f), "SELECCIONAR", fs, Color.WHITE)
-
-func _star_pill() -> void:
-	var st := stars()
-	var s := "%d/%d" % [st[0], st[1]]
-	var w := KitUI.tw(s, 30) + 70
-	var r := Rect2(size.x * 0.5 - w * 0.5, size.y - 92, w, 44)
-	if not cards.is_empty():
-		var last: Control = cards[0]
-		r.position.y = minf(last.position.y + last.size.y + 22, size.y - 60)
-	KitUI.brush(self, r.grow(6), Color(KitUI.INK, 0.9))
-	KitUI.star(self, r.position + Vector2(26, 22), 15)
-	KitUI.txt(self, r.position + Vector2(50, 33), s, 30, KitUI.WHITE)
 
 func _draw_logo(p: Vector2) -> void:
 	var a := CompUI.ease_in(t, 0.0, 0.5)

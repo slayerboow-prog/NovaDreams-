@@ -309,7 +309,7 @@ func _module(L: CourseLane, id: String, v_in: float) -> Array:
 	var soft := env_id in ["gym", "mixto", "arena"]
 	match id:
 		"step":
-			L.wall("Murete", 0.46, _mat("wall"), "Saltarlo directo o rodearlo", "Step Vault", 3.0, "Step Vault", 1.0)
+			L.wall("Murete", 0.46, _mat("wall"), "Saltarlo directo o rodearlo", "Step Vault", 3.0, "Step Vault|Speed Vault", 1.0)
 			out.append_array(P.check_vault(0.46, v_in))
 		"speed":
 			L.wall("Muro bajo", 0.9, _mat("wall"), "Kash; pasar por el lado", "Speed Vault", 3.5, "Speed Vault")
@@ -324,7 +324,7 @@ func _module(L: CourseLane, id: String, v_in: float) -> Array:
 			L.box("Caja (kong)", 1.3, _mat("box"), "Dive kong; subirse y bajar")
 			out.append_array(P.check_vault(1.0, v_in))
 		"kash":
-			L.box("Caja larga (kash)", 1.6, _mat("box"), "Kong largo; subirse y saltar", "Kash Vault", "Kash Vault|Kong Vault")
+			L.box("Caja larga (kash)", 1.6, _mat("box"), "Kong largo; subirse y saltar", "Kash Vault", "Kash Vault|Kong Vault|Double Kong")
 			out.append_array(P.check_vault(1.0, v_in))
 		"dkong":
 			L.box("Caja muy larga", 2.0, _mat("box"), "Kong y paso encima", "Double Kong", "Double Kong|Kong Vault|Kash Vault")
