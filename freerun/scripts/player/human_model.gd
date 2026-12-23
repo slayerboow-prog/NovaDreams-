@@ -363,12 +363,19 @@ func _process(_dt: float) -> void:
 	# Contraluz: detrás del atleta (visto desde la cámara), alto y al otro lado
 	_rim.global_position = c - to_cam * 1.1 - side * 0.7 + Vector3.UP * 0.9
 
-## Clavícula: el modelo viene en pose de A (clavículas levantadas). Sin esto, con los brazos
-## abajo los hombros quedan encogidos hacia las orejas. Baja ~12° con el brazo colgando, queda
-## neutra con el brazo horizontal y sube al levantarlo por encima de la cabeza (colgarse, agarrar).
+## Clavícula y escápula: acompañan al brazo como en un hombro real. Con el brazo colgando bajan ~12° (el modelo viene en
+## pose de A, con las clavículas levantadas); al subirlo suben casi 35° y el hombro se acerca al cuello; si el brazo va
+## hacia delante el hombro avanza, y si va hacia atrás se retrae. Sin esto el hombro se queda abajo y a lo ancho, y el brazo
+## parece salir de fuera y doblarse como un codo.
 const CLAV_DROP := 0.21
-const CLAV_RAISE := 0.32
+const CLAV_RAISE := 0.6
 const CLAV_BACK := 0.16                  # hombros atrás: pecho abierto (no caídos hacia delante)
+const CLAV_FRONT := 0.5
+const HUMERO_DELANTE := 0.2
+const HUMERO_DENTRO := 0.17               # al subir el brazo, la escápula gira y la cabeza del húmero se mete hacia el cuello
+var hombro_sube := {"l": Vector3.ZERO, "r": Vector3.ZERO}     # lo que el hombro se aparta de donde lo cuenta el BodyRig
+var agarrando := 0.0                     # agarre de las espinillas en los mortales (0..1)
+var mano_fija := Vector2.ZERO            # manos apoyadas (izq, der): la muñeca no se mueve aunque el hombro suba
 func _relax_clavicle(shoulder: Node3D, sk_inv: Transform3D) -> void:
 	var side := "l" if shoulder == _joints.get("shoulder_l") else "r"
 	var ci := skeleton.find_bone("clavicle_" + side)
@@ -376,27 +383,59 @@ func _relax_clavicle(shoulder: Node3D, sk_inv: Transform3D) -> void:
 	if ci < 0 or ui < 0:
 		return
 	skeleton.set_bone_pose_rotation(ci, skeleton.get_bone_rest(ci).basis.get_rotation_quaternion())
-	var arm := (shoulder.global_transform.basis.orthonormalized() * Vector3.DOWN).normalized()
+	var pecho := ((shoulder.get_parent() as Node3D).global_basis).orthonormalized()
+	var arm := pecho.inverse() * (shoulder.global_basis.orthonormalized() * Vector3.DOWN).normalized()     # respecto al pecho, no al mundo
 	var elev := arm.angle_to(Vector3.DOWN)                 # 0 colgando · PI/2 horizontal · PI arriba
-	var a := -CLAV_DROP * (1.0 - clampf(elev / (PI * 0.5), 0.0, 1.0)) + CLAV_RAISE * clampf((elev - PI * 0.5) / (PI * 0.5), 0.0, 1.0)
-	if absf(a) < 0.001:
-		return
+	var u := clampf(elev / PI, 0.0, 1.0)
+	var pr := skeleton.get_bone_rest(ui).origin
+	skeleton.set_bone_pose_position(ui, pr)
 	var cg := skeleton.get_bone_global_pose(ci)
 	var tip := skeleton.get_bone_global_pose(ui).origin - cg.origin
-	var down := (sk_inv.basis * Vector3.DOWN).normalized()
-	var axis := tip.cross(down)
-	if axis.length() < 1e-5:
-		return
-	# a < 0 baja el extremo del hombro (hacia abajo), a > 0 lo sube
-	var rot := Basis(axis.normalized(), -a)
-	# Hombro atrás (retracción de la escápula), menos cuanto más alto va el brazo
+	var gira := func(sube: float, atras: float) -> Basis:
+		var arriba := (sk_inv.basis * (pecho * Vector3.UP)).normalized()
+		var detras := (sk_inv.basis * (pecho * Vector3.BACK)).normalized()
+		return Basis(tip.cross(detras).normalized(), atras) * Basis(tip.cross(arriba).normalized(), sube)
+	# Con lo que cuenta el BodyRig (brazo respecto al suelo): vale para el modelo antiguo, los agarres y las caídas ya ajustadas
+	var em := (shoulder.global_basis.orthonormalized() * Vector3.DOWN).angle_to(Vector3.DOWN) / PI
+	var viejo := Basis(tip.cross((sk_inv.basis * Vector3.DOWN).normalized()).normalized(), 0.21 * (1.0 - minf(em * 2.0, 1.0)) - 0.32 * maxf(em * 2.0 - 1.0, 0.0))
 	var pel: Node3D = _joints.get("pelvis")
 	if pel != null:
-		var back := (sk_inv.basis * (pel.global_transform.basis.orthonormalized() * Vector3.BACK)).normalized()
-		var ax2 := tip.cross(back)
-		if ax2.length() > 1e-5:
-			rot = Basis(ax2.normalized(), CLAV_BACK * (1.0 - clampf(elev / PI, 0.0, 1.0))) * rot
+		viejo = Basis(tip.cross((sk_inv.basis * (pel.global_basis.orthonormalized() * Vector3.BACK)).normalized()).normalized(), CLAV_BACK * (1.0 - em)) * viejo
+	var rot := viejo
+	if nuevo:
+		var k := u * u * (3.0 - 2.0 * u)
+		rot = gira.call(lerpf(-CLAV_DROP, CLAV_RAISE, k), CLAV_BACK * (1.0 - u) - CLAV_FRONT * clampf(-arm.z, 0.0, 1.0) + 0.12 * clampf(arm.z, 0.0, 1.0))
+	var mete := 0.0
+	var ag := clampf(agarrando * 3.0, 0.0, 1.0)
+	if ag > 0.0:                 # agarrado a las espinillas: el agarre está ajustado al milímetro con el hombro bajo
+		rot = Basis(rot.get_rotation_quaternion().slerp(viejo.get_rotation_quaternion(), ag))
+	if nuevo:
+		mete = maxf(HUMERO_DENTRO * smoothstep(0.1, 0.75, u), HUMERO_DELANTE * smoothstep(0.15, 0.9, -arm.z)) * (1.0 - capa_w) * (1.0 - ag)
+		skeleton.set_bone_pose_position(ui, pr * (1.0 - mete))
+	hombro_sube[side] = rot * tip * (1.0 - mete) - viejo * tip
 	skeleton.set_bone_global_pose(ci, Transform3D((rot * cg.basis).orthonormalized(), cg.origin))
+
+## Mano apoyada: el hombro ha subido, pero la palma sigue en su sitio (dobla el codo lo justo).
+func _manos_fijas(sk_inv: Transform3D) -> void:
+	var g := {}
+	for sd in ["l", "r"]:
+		var w := mano_fija.x if sd == "l" else mano_fija.y
+		if w > 0.0 and not hand_goals.has(sd):
+			var sk := skeleton.global_transform
+			var sh := skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_" + sd)).origin
+			var el := skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_" + sd)).origin
+			var wr := skeleton.get_bone_global_pose(skeleton.find_bone("hand_" + sd)).origin
+			g[sd] = [sk * (wr - (hombro_sube[sd] as Vector3) * w), sk.basis * (el - sh.lerp(wr, 0.5))]
+	if not g.is_empty():
+		var antes := hand_goals
+		hand_goals = g
+		var hq := {}
+		for sd in g: hq[sd] = skeleton.get_bone_global_pose(skeleton.find_bone("hand_" + sd)).basis
+		_hand_ik(sk_inv)
+		for sd in g:
+			var hi := skeleton.find_bone("hand_" + sd)
+			skeleton.set_bone_global_pose(hi, Transform3D(hq[sd], skeleton.get_bone_global_pose(hi).origin))
+		hand_goals = antes
 
 ## Grosor de algunas partes (eje Y = largo del hueso, sin cambiar): antebrazos y muñecas más
 ## fuertes, y pantalón ancho (muslo y pierna holgados, el bajo cae amplio sobre la zapatilla)
@@ -513,6 +552,8 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 				hb = Basis(ax.normalized(), ang) * hb
 		skeleton.set_bone_global_pose(hi, Transform3D(hb, hp.origin))
 
+	if mano_fija != Vector2.ZERO:
+		_manos_fijas(sk_inv)
 	if not suelo_manos.is_empty():
 		_manos_suelo()
 	if not hand_goals.is_empty():

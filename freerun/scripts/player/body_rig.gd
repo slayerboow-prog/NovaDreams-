@@ -936,6 +936,10 @@ func _process(dt: float) -> void:
 		var cierra := grab_w if player.manos_en.has("cuerpo") and st == PlayerController.State.GROUND else maxf(minf(grab_w, 0.22), human.brazos.peso * 0.22) if human.brazos and hang_grip == 0.0 else maxf(grab_w, hang_grip)      # la mano se ajusta a la espinilla
 		if human.brazos and hang_grip == 0.0 and not player.manos_en.has("cuerpo"):
 			apoyo = apoyo.max(Vector2.ONE * human.brazos.peso * 0.6)      # la pierna es más gruesa que el puño: la mano la abraza casi abierta
+		var ajusta: bool = human.brazos and human.brazos.activo and st == PlayerController.State.AIR and (_grab_s > 0.0 or human.brazos.peso > 0.0)
+		ajusta = ajusta or st == PlayerController.State.CRASH           # caídas: sus apoyos en el suelo se midieron con el hombro bajo
+		human.agarrando = move_toward(human.agarrando, 1.0 if ajusta else 0.0, dt * (14.0 if ajusta else 3.0))
+		human.mano_fija = Vector2(contact_w.hl, contact_w.hr)      # apoyadas: el hombro sube pero la palma no se mueve
 		human.sync(cierra, apoyo)      # colgado: puños cerrados alrededor de la barra/borde
 
 ## ANTI-ATRAVESAMIENTO: tras colocar la pose, ninguna parte del cuerpo puede quedar dentro de un

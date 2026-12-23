@@ -361,6 +361,18 @@ Vale para carga, vuelo y recepción del salto de precisión y para el vuelo del 
 - Kong viniendo de cabeza: el cuerpo ya no se pone de pie en el aire antes de apoyar; las piernas siguen recogidas hasta pasar el borde.
 - Casos `rodadas` y `dive_auto` del circuito.
 
+## Hombros con la forma de una persona (corrección del usuario, 23-12-2026)
+
+El hombro se quedaba abajo y a lo ancho, y el brazo parecía salir de fuera y doblarse como un codo («parecen dislocados»). Causa: la clavícula
+subía solo 18° y no avanzaba. Ahora, en `HumanModel._relax_clavicle`, sube hasta unos 34°, avanza cuando el brazo va hacia delante, se retrae
+cuando va hacia atrás y la cabeza del húmero se recoge hacia el cuello.
+
+- Las manos apoyadas no se mueven aunque suba el hombro (`_manos_fijas`). Agarrado a las espinillas se usa el hombro bajo, con el que se ajustó el agarre.
+- La caída hacia atrás aprobada viene de captura de cuerpo entero y pone sus propias clavículas.
+- `tools/atleta/oculta_piel.py`: quita la piel que la camiseta tapa siempre y que asomaba junto al cuello. Va después de `hombro.py`.
+- La rodada de pies pide más sitio y se acorta si hay un obstáculo delante: al hacerla más larga, el robot no llegaba a pasar el siguiente
+  en dos circuitos urbanos. Lo encontró la batería del juego.
+
 ## Baterías: referencia única
 
 Última pasada: 23-12-2026, en Linux sin pantalla. No sustituye a la prueba en iPhone.

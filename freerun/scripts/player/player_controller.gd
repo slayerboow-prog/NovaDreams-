@@ -2072,7 +2072,7 @@ func _land() -> void:
 		_start_roll(true)
 		roll_pitch0 = clampf(p0, 0.0, DIVE_PITCH_MAX)
 		if air_kind != "dive":
-			roll_dura = ROLL_PIES
+			roll_dura = _dura_rodada()
 		return
 	_set_state(State.GROUND)
 	if hard:
@@ -3477,12 +3477,15 @@ func _cae_rodando() -> bool:
 	var dir := hv / v
 	if wish_dir().dot(dir) < 0.6 or _water_surface_below() > -INF:
 		return false
-	for k in [0.8, 1.7, 2.6, 3.4, DIVE_AUTO_SITIO]:
+	var sitio := maxf(DIVE_AUTO_SITIO, v * ROLL_PIES + 2.5)       # lo que rueda y unos pasos para ver lo que viene
+	for k in [0.8, 1.7, 2.6, 3.4, 4.3, 5.2, 6.1, 7.0, 7.8, sitio]:
+		if float(k) > sitio:
+			continue
 		if absf(_ground_y_at(cae + dir * float(k)) - suelo) > 0.2:
 			return false
 	for h in [0.35, 1.0]:
 		var o := Vector3(cae.x, suelo + float(h), cae.z)
-		if not sensor.ray(o, o + dir * DIVE_AUTO_SITIO).is_empty():
+		if not sensor.ray(o, o + dir * sitio).is_empty():
 			return false
 	return true
 
@@ -5653,6 +5656,18 @@ func _state_climb_up(_dt: float) -> void:
 
 const ROLL_PIES := 0.74               # s: apoyar los pies, ceder y rodar
 var roll_dura := 0.55
+
+## Con algo delante rueda más recogido, para llegar de pie y poder pasarlo; con sitio, se toma su tiempo.
+func _dura_rodada() -> float:
+	var hv := horizontal_velocity()
+	var v := maxf(hv.length(), 3.6)
+	var dir := facing if hv.length() < 0.5 else hv.normalized()
+	var libre := v * ROLL_PIES + 2.5
+	var o := global_position + Vector3.UP * 0.45
+	var hit := sensor.ray(o, o + dir * libre)
+	if hit.is_empty():
+		return ROLL_PIES
+	return clampf((o.distance_to(hit.position) - 2.5) / v, t.roll_time, ROLL_PIES)
 
 func _start_roll(from_landing: bool) -> void:
 	var hv := horizontal_velocity()

@@ -77,7 +77,7 @@ func aplica(dt: float) -> void:
 		var baja := (pie - ca.origin).normalized()
 		var p_fuera := (ca.basis.x * (1.0 if l == "l" else -1.0)).normalized()
 		var p_frente := -ca.basis.z.normalized()
-		var asa := ca.origin + baja * 0.13 + p_fuera * 0.112 + p_frente * 0.06
+		var asa := ca.origin + baja * 0.13 + p_fuera * 0.109 + p_frente * 0.06
 		var quiere := agarre
 		if captura:
 			quiere = 1.0 - smoothstep(0.16, 0.34, w0.distance_to(asa))
