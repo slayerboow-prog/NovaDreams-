@@ -678,7 +678,7 @@ func c_espalda() -> void:
 			Settings.flip_anim_style = est
 			if solo_giro != "" and solo_giro != "%d%s" % [est, c[0]]:
 				continue
-			var m := {"prep": 0.0, "vuelo": 0.0, "cae": 0.0, "v": false, "t": "", "x": INF, "tiron": 0.0, "sk": null, "pies": 0.0, "n": 0}
+			var m := {"prep": 0.0, "vuelo": 0.0, "cae": 0.0, "v": false, "t": "", "x": INF, "tiron": 0.0, "sk": null, "pies": 0.0, "n": 0, "arco": 0.0, "punta": 0.0}
 			var mira := func() -> void:
 				var x := curva_espalda()
 				var aire: bool = player.state == PlayerController.State.AIR and player.tricks.active
@@ -688,6 +688,11 @@ func c_espalda() -> void:
 				if aire and player.velocity.y < 0.0 and player.time_to_ground() < 0.12:
 					k = "cae"
 				m[k] = maxf(m[k], x)
+				var up: Vector3 = player.tricks.basis * Vector3.UP
+				var atras := rad_to_deg(atan2(up.z, up.y))
+				if aire and player.velocity.y < 0.0 and atras > 10.0 and atras < 60.0 and x < m.arco:      # saliendo del mortal adelante
+					m.arco = x
+					m.punta = rad_to_deg(-minf(rig.human._tob.get("l", 0.0), rig.human._tob.get("r", 0.0)))
 				if m.x < INF:
 					m.tiron = maxf(m.tiron, absf(x - m.x))
 				m.x = x
@@ -708,6 +713,8 @@ func c_espalda() -> void:
 			print("ESPALDA est %d %-20s prep %.0f · vuelo %.0f · cae %.0f · tirón %.0f · pies %.2f" % [est, c[0], m.prep, m.vuelo, m.cae, m.tiron, m.pies])
 			var nom := "%s%s" % [c[0], ", capturado" if est == 1 else ""]
 			check("espalda: %s, larga al preparar y al caer" % nom, m.prep < 8.0 and m.cae < 8.0, "%.0f° y %.0f°" % [m.prep, m.cae])
+			if c[1] in ["front", "webster"]:
+				check("espalda: %s, sale arqueado sacando pecho y con los pies en punta" % nom, m.arco < -28.0 and m.arco > -50.0 and m.punta > 25.0, "arco %.0f°, pies %.0f°" % [m.arco, m.punta])
 			check("espalda: %s, sin tirones" % nom, m.tiron < 12.0, "%.0f° en un fotograma" % m.tiron)
 			if "--traza" in OS.get_cmdline_user_args():
 				print(m.t)

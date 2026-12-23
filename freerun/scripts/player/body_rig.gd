@@ -3079,6 +3079,23 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 var _bisagra_sale := 0.0      # lo que queda de la inclinación desde la cadera con que se despegó
 var _bisagra_abre := 0.0      # 0 agrupado .. 1 abierto para caer
 
+## Apertura del mortal adelante: saliendo del giro boca arriba, el cuerpo se arquea sacando pecho, las
+## piernas se estiran y las puntas de los pies van a buscar el suelo.
+const ARCO := {"spine": Vector3(0.5, 0, 0), "neck": Vector3(-0.35, 0, 0),
+	"hip_l": Vector3(-0.3, 0, -0.05), "hip_r": Vector3(-0.36, 0, 0.05), "knee_l": Vector3(-0.22, 0, 0), "knee_r": Vector3(-0.32, 0, 0),
+	"shoulder_l": Vector3(1.8, 0, -0.55), "shoulder_r": Vector3(1.8, 0, 0.55),
+	"elbow_l": Vector3(0.3, 0, 0), "elbow_r": Vector3(0.3, 0, 0)}
+## 1 en el aire .. 0 justo antes de tocar: ahí las piernas ceden para recibir.
+func _aun_vuela() -> float:
+	return _smooth((player.time_to_ground() - 0.02) / 0.08) if player.velocity.y < 0.0 else 1.0
+
+func _arquea(p: Dictionary, w: float) -> void:
+	if w <= 0.0:
+		return
+	_apply(p, ARCO, w)
+	pies_punta = -0.75 * w
+	_force_blend = maxf(_force_blend, 22.0 + 6.0 * w)      # se abre con decisión, no a remolque
+
 func _postura_mortal(p: Dictionary, tr: TrickSystem) -> void:
 	_bisagra_abre = 0.0
 	var kind := trick_kind(tr)
@@ -3149,6 +3166,7 @@ func _postura_mortal(p: Dictionary, tr: TrickSystem) -> void:
 		var lean_m := clampf(atan2(-up_m.z, up_m.y), 0.0, 1.4)
 		last_lean = lean_m
 		var wo := _smooth((prog - 0.55) / 0.2)
+		var arco := 0.0
 		if wo > 0.0 and mk == "back":
 			for sd in ["l", "r"]:
 				var hk: String = "hip_" + sd
@@ -3158,9 +3176,12 @@ func _postura_mortal(p: Dictionary, tr: TrickSystem) -> void:
 				p[hk] = hv.lerp(Vector3(0.12 + lean_m * 0.82, 0.0, -0.06 if sd == "l" else 0.06), wo)
 				p[kk] = kv.lerp(Vector3(-0.3 - lean_m * 0.18, 0.0, 0.0), wo)
 			p["spine"] = (p["spine"] as Vector3).lerp(Vector3(-0.1 - 0.1 * lean_m, 0, 0), wo * 0.6)
+		elif mk in ["front", "webster"]:
+			arco = _smooth((prog - 0.66) / 0.12) * _smooth((-atan2(-up_m.z, up_m.y) + 0.08) / 0.3) * _aun_vuela()
 		# Cerca del suelo pasa a la recepción con las dos piernas (la captura cae a un pie)
 		if player.velocity.y < 0.0 and prog > 0.6:
 			_apply(p, RECEPTION, _smooth(1.0 - player.time_to_ground() / 0.25))
+		_arquea(p, arco)
 		grab_w = 0.0                         # las manos ya van donde las llevaba el atleta
 		_bisagra_abre = _smooth((prog - 0.55) / 0.25)
 		# Fases del mortal (mismas que la versión clásica): impulso, agrupado, apertura, recepción
@@ -3199,8 +3220,8 @@ func _postura_mortal(p: Dictionary, tr: TrickSystem) -> void:
 			# Mortales hacia atrás: se abren antes (~230°-290°), como un atleta que ve el suelo y saca
 			# las piernas; si siguiera agrupado boca abajo parecería sentado en el aire
 			var back_like := kind in ["back", "gainer", "chutada"]
-			var o0 := 0.36 if back_like else (0.13 if kind == "side" else (0.24 if kind in OPEN_KINDS else 0.2))
-			open = _smooth((period * o0 - (next_stop - prog)) / (period * (0.17 if back_like else (0.15 if kind in OPEN_KINDS else 0.11))))
+			var o0 := 0.36 if back_like else (0.13 if kind == "side" else (0.36 if kind in OPEN_KINDS else 0.2))
+			open = _smooth((period * o0 - (next_stop - prog)) / (period * (0.17 if back_like else (0.15 if kind == "side" else 0.2 if kind in OPEN_KINDS else 0.11))))
 	var imp := _smooth(1.0 - tr.air_time / (0.06 if early else 0.13))
 	if tr.takeoff_kind == "vault" and kind in ["back", "gainer"]:
 		# Mortal que sale del apoyo de un vault (kong gainer): ya viene agrupado de las manos,
@@ -3315,6 +3336,8 @@ func _postura_mortal(p: Dictionary, tr: TrickSystem) -> void:
 	elif kind in ["front", "webster", "fhs", "aerial", "side"]:
 		p.neck.x -= 0.32 * spot
 	_apply(p, RECEPTION, rec)
+	if kind in ["front", "webster"]:
+		_arquea(p, open * _aun_vuela() * _smooth((-lean + 0.08) / 0.3))
 	# Agrupado de verdad: las manos agarran las espinillas mientras el cuerpo está cerrado
 	if kind in GRAB_KINDS:
 		grab_w = clampf(gather * (1.0 - open) * (1.0 - imp) * (1.0 - rec) * (1.0 - chut), 0.0, 1.0)
