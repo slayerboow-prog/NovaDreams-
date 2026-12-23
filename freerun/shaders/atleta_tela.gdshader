@@ -38,6 +38,11 @@ float marca(vec2 uv, vec4 r) {
 	return any(lessThan(q, vec2(0.0))) || any(greaterThan(q, vec2(1.0))) ? 0.0 : texture(logo, q).r;
 }
 void fragment() {
+	// Donde la postura dobla mucho la tela (entrepierna, pliegue del muslo) la normal acaba mirando hacia dentro y la prenda
+	// cogía el sol del otro lado: un parche blanco. Ahí manda la cara real del triángulo.
+	vec3 cara = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+	cara *= dot(cara, VIEW) < 0.0 ? -1.0 : 1.0;
+	NORMAL = normalize(mix(cara, NORMAL, smoothstep(-0.05, 0.35, dot(cara, NORMAL)) * smoothstep(-0.3, 0.05, dot(NORMAL, VIEW))));
 	vec3 m = texture(mapa_m, UV).rgb;
 	vec3 t = texture(trama, UV * repite).rgb;
 	vec2 n = texture(mapa_n, UV).rg * 2.0 - 1.0;
@@ -61,7 +66,7 @@ void fragment() {
 		c = mix(c, polvo * mix(0.8, 1.0, hebra * 0.5), k);
 		estampa = max(lg * (1.0 - k), k);
 	}
-	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	float f = pow(1.0 - clamp(max(dot(NORMAL, VIEW), dot(cara, VIEW)), 0.0, 1.0), 3.0);
 	c += (tinte + 0.02) * f * 0.7;                    // pelusa: el borde de la tela recoge luz
 	float dentro = FRONT_FACING ? 1.0 : 0.62;      // el revés de la prenda está en penumbra
 	ALBEDO = c * mix(0.32, 1.0, smoothstep(0.15, 0.95, FRONT_FACING ? m.r : 0.8)) * dentro;

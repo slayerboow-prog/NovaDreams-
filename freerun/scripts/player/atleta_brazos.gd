@@ -6,7 +6,7 @@ extends RefCounted
 
 const HUESOS := ["thigh", "calf"]
 ## [desde, hasta (0..1 del hueso), radio, hacia atrás] en unidades del modelo
-const GROSOR := {"thigh": [0.2, 1.0, 0.116, -0.008], "calf": [0.0, 0.92, 0.096, 0.026]}
+const GROSOR := {"thigh": [0.2, 1.0, 0.116, -0.008], "calf": [0.0, 0.92, 0.099, 0.037]}
 const R_BRAZO := 0.062
 const R_CODO := 0.056
 const R_MUNECA := 0.040
@@ -151,6 +151,8 @@ func _mano_dentro(caps: Array, l: String, aire: float, propia: Vector3, otra: Ve
 	var peor := Vector3.ZERO
 	for n in DEDOS:
 		var p := _sk.get_bone_global_pose(_b[n + l]).origin
+		if n.contains("_03_"):            # la yema, no la última articulación
+			p += (p - _sk.get_bone_global_pose(_b[n.replace("_03_", "_02_") + l]).origin) * 0.8
 		for i in caps.size():
 			var h := _empuje(p, p, DEDOS[n] + aire, DEDOS[n] + aire, caps[i], propia if (i < 2) == (l == "l") else otra)
 			if (h[0] as Vector3).length() > peor.length():
