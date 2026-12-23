@@ -373,6 +373,11 @@ cuando va hacia atrás y la cabeza del húmero se recoge hacia el cuello.
 - La rodada de pies pide más sitio y se acorta si hay un obstáculo delante: al hacerla más larga, el robot no llegaba a pasar el siguiente
   en dos circuitos urbanos. Lo encontró la batería del juego.
 
+## Salto de precisión: sacar pecho (corrección del usuario, 23-12-2026)
+
+La espalda iba algo redondeada con los brazos atrás y recta al empujar. `SaltoPrecision.pecho` la abre (unos 24° con los brazos atrás, 27° al
+despegar), con el cuerpo en arco y la mirada al frente, y la recoge al subir las rodillas. El impulso real y la distancia del salto no cambian.
+
 ## Baterías: referencia única
 
 Última pasada: 23-12-2026, en Linux sin pantalla. No sustituye a la prueba en iPhone.

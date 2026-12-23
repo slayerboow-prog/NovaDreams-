@@ -34,6 +34,14 @@ static func bisagra(p: Dictionary, w := 1.0) -> float:
 	p.hip_r.x += pasa
 	return pasa
 
+## SACAR PECHO: la espalda se abre (esternón arriba y adelante, hombros atrás) al cargar los brazos y llega al máximo al
+## despegar, para que el empuje salga por el pecho; se recoge al subir las rodillas. Los brazos, ya arriba (`sube`), siguen apuntando hacia donde salta; la mirada, al frente.
+static func pecho(p: Dictionary, x: float, sube: float) -> void:
+	p.spine.x += x
+	p.neck.x -= x * 0.1
+	p.shoulder_l.x -= x * 0.75 * sube
+	p.shoulder_r.x -= x * 0.75 * sube
+
 ## Flexión antes de despegar. `a` 0..1. Devuelve la inclinación del cuerpo.
 static func carga(p: Dictionary, a: float) -> float:
 	_pon(p, _k([[0, 0.1], [0.25, 0.75], [0.48, 1.35], [0.62, 1.2], [0.9, 0.0], [1, -0.05]], a),
@@ -41,7 +49,9 @@ static func carga(p: Dictionary, a: float) -> float:
 		_k([[0, -0.4], [0.26, -1.5], [0.42, -1.25], [0.56, 0.5], [0.8, 2.4], [1, 2.75]], a),
 		_k([[0, 0.3], [0.32, 0.1], [0.68, 0.25], [1, 0.12]], a),
 		_k([[0, -0.1], [0.28, -0.75], [0.52, -0.8], [0.88, -0.05], [1, 0.0]], a), _k([[0, 0.05], [0.5, 0.35], [1, 0.05]], a))
-	return bisagra(p) + _k([[0, 0.0], [0.45, 0.1], [0.75, 0.32], [1, 0.52]], a)
+	var inc := bisagra(p)
+	pecho(p, _k([[0, 0.0], [0.2, 0.42], [0.5, 0.36], [0.72, 0.45], [1, 0.48]], a), _k([[0, 0.0], [0.56, 0.0], [0.85, 1.0], [1, 1.0]], a))
+	return inc + _k([[0, 0.0], [0.45, 0.1], [0.75, 0.32], [1, 0.52]], a)
 
 ## Vuelo. `a` = avance real del salto (0 despegue, 1 suelo).
 static func vuelo(p: Dictionary, a: float) -> float:
@@ -50,7 +60,9 @@ static func vuelo(p: Dictionary, a: float) -> float:
 		_k([[0, 2.75], [0.15, 2.65], [0.29, 1.85], [0.42, 1.2], [0.55, 0.85], [0.66, 0.15], [0.8, -0.65], [0.92, -0.75], [1, -0.6]], a),
 		_k([[0, 0.12], [0.3, 0.15], [0.55, 0.25], [0.8, 0.2], [1, 0.25]], a),
 		_k([[0, -0.05], [0.27, -0.2], [0.5, -0.42], [0.75, -0.45], [0.92, -0.55], [1, -0.55]], a), _k([[0, 0.05], [0.3, -0.05], [1, 0.05]], a))
-	return bisagra(p) + _k([[0, 0.52], [0.12, 0.45], [0.3, 0.2], [0.5, 0.05], [0.75, -0.18], [0.92, -0.32], [1, -0.3]], a)
+	var inc := bisagra(p)
+	pecho(p, _k([[0, 0.48], [0.12, 0.45], [0.28, 0.2], [0.42, 0.0], [1, 0.0]], a), 1.0)
+	return inc + _k([[0, 0.52], [0.12, 0.45], [0.3, 0.2], [0.5, 0.05], [0.75, -0.18], [0.92, -0.32], [1, -0.3]], a)
 
 ## Tobillo en el aire: estirado al empujar y al buscar el apoyo (cae sobre la punta de los pies), suelto con las rodillas arriba.
 static func tobillo(a: float) -> float:
