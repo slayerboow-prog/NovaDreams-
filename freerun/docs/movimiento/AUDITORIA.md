@@ -80,3 +80,112 @@ Si delante hay un obstáculo a distancia de pasavallas, SALTO sigue haciendo el 
 `scripts/ui/minimapa.gd`: redondo, semitransparente y sin borde. Lee el terreno con unos pocos rayos por paso, no
 dibuja la escena otra vez. Bajo techo enseña la planta en la que estás. Flecha blanca: atleta. Flecha amarilla:
 objetivo (destino marcado, misión o siguiente puerta del recorrido). No sale en partidas competitivas.
+
+## Auditoría de calidad de animación (23-12-2026)
+
+Pasar una prueba automática no cuenta como estar terminada. Causa común del aspecto de «muñeco»: hasta ahora
+todo, también las capturas, se aplicaba a unas pocas articulaciones (pelvis, tronco, cuello, hombros, codos,
+caderas y rodillas). Clavículas, columna por tramos, muñecas y tobillos se perdían.
+
+**Base** de cada juicio: *Visto* = secuencia filmada en el juego y mirada cuadro a cuadro. *Código* = clasificación
+provisional según cómo está hecha; falta filmarla y puede cambiar.
+
+| Animación | Clase | Base | Motivo | Captura candidata |
+|---|---|---|---|---|
+| Carrera, andar, esprint | 1 Conservar | Código | Ciclo capturado completo | — |
+| Mortales con captura (atrás, adelante, webster, chutada, mariposa) | 1 Conservar | Código | Capturados; revisar hombros y muñecas | — |
+| Balanceo en barra | 1 Conservar | Código | Capturado | — |
+| Voltereta de seguridad y Dive Roll | 2 Pulido | Visto (la voltereta) | Capturadas, pero sin columna ni manos completas | CMU 127_23, 127_24, 128_10, 128_11 |
+| Speed vault, deslizamiento, salto de pared | 2 Pulido | Código | Capturados con pocas articulaciones | — |
+| Zancadas y salto lateral | 2 Pulido | Visto | Buena silueta; tronco rígido | por buscar |
+| Recepciones | 3 Reconstrucción | Visto | Posturas a mano graduadas por altura | por buscar |
+| Resto de pasavallas (kong, dash, lazy, thief, turn…) | 3 Reconstrucción | Código | Posturas a mano | por buscar |
+| Subir al borde | 3 Reconstrucción | Visto | No se separan pecho, pierna y empuje | por buscar |
+| Colgarse y moverse de lado | 4 Captura | Visto | La misma postura durante todo el recorrido | sin candidata gratuita revisada |
+| Wall run | 4 Captura | Visto | Postura casi fija; apoyos desiguales | sin candidata gratuita revisada |
+| Trepar pared | 4 Captura | Visto | Un pie no llega a la pared | sin candidata gratuita revisada |
+| Caída hacia atrás | 4 Captura | Visto | **Reconstruida, pendiente de aprobación** | CMU 141_31 + 88_04 |
+| Caída adelante y a los lados | 4 Captura | Visto | Posturas a mano; de lado la zapatilla se hunde 7 cm | CMU 85_15; de frente, por buscar |
+| Truco fallado y tropiezo | 4 Captura | Código | No hay animación propia | CMU 85_07, 104_13 |
+
+### Capturas revisadas antes de usarlas
+
+- **Sirven:** 88_04 y 85_15 (caída real y recuperación en una sola toma), 141_31 (pasos rápidos hacia atrás), 85_07
+  (tropiezo), 127_23/24 y 128_10/11 (carrera, voltereta, carrera), 104_13 (andar a trompicones).
+- **Descartadas tras usarlas (primera versión, rechazada):** 90_18, le tiran de una alfombra sobre colchoneta y cae rígido, sin protegerse; 113_08,
+  mal capturada (rodilla a 168°, cadera abierta 139°, tobillo girado más de 60°) y además acelerada 1,5×.
+- **Descartadas:** 90_12, 90_16 y 90_17 (caen sobre colchoneta alta o se quedan tumbados); 77_17, 139_18, 140_08 y 114_11
+  (se levantan desde una superficie elevada: en el suelo quedarían en el aire); 91_59 y 105_59 (tropiezo casi imperceptible).
+- **Sin licencia para un juego comercial:** LAFAN1 y Bandai Namco (no comercial, sin obras derivadas).
+
+## Caída hacia atrás
+
+![Original, rechazada y corregida](caida_versiones.jpg)
+
+Arriba la original (a mano), en medio la primera captura (**rechazada**) y abajo la corregida.
+
+### Qué fallaba en la versión rechazada
+
+| Origen | Fallo |
+|---|---|
+| Captura | Caída pasiva sobre colchoneta + otra persona levantándose despacio: dos cuerpos y dos ritmos cosidos |
+| Esqueleto de origen | Rodilla, cadera y tobillo fuera de lo humano en 113_08 |
+| Retargeting | Copiaba giros sin alinear los ejes de rodilla y codo con los del atleta |
+| Ritmo | Acelerada hasta 1,9× |
+| Entrada y salida | Caía desde quieto, sin reacción, y acababa parado |
+
+### Cómo es la corregida (2,6 s; a velocidad real salvo la salida, que va más lenta)
+
+| Tiempo | Fase | Origen |
+|---|---|---|
+| 0–0,6 s | Empujón, pecho atrás, dos pasos para no caer, tronco encogido | 141_31 + reacción de tronco, cabeza y brazos añadida |
+| 0,5–1,0 s | Brazos al frente, resbala el talón, cae la cadera | Puente calculado: conserva la velocidad de ambos lados y el pie clavado |
+| 1,0–1,4 s | Manos atrás, cadera al suelo, reparto del impacto | 88_04 |
+| 1,4–2,0 s | Peso a la mano derecha, giro sobre ella | 88_04 |
+| 2,0–2,6 s | De pie y andando; enlaza con la carrera sin parar | 88_04 |
+
+- `tools/mocap/cuerpo_entero.py`: retargeting anatómico; la rodilla y el codo solo doblan por su bisagra.
+- `tools/mocap/caida_atras.py`: monta la secuencia, apoya el cuerpo y clava manos y pies.
+- `tools/mocap/articulaciones.py`: compara cada articulación con los límites humanos.
+
+### Segunda corrección (manos, piernas, cintura y camiseta)
+
+| Parte | Qué pasaba | Qué se hizo |
+|---|---|---|
+| Cintura | El tronco iba 30–40° hacia delante al caer: parecía agacharse | Se vence hacia atrás con el empujón y solo se recoge 9° al bajar |
+| Piernas | Pisaba en línea (0–7 cm entre pies) | Tobillos a 12–19 cm en los pasos atrás |
+| Manos | Dedos rígidos y siempre abiertos; el antebrazo cruzaba el muslo y la camiseta | Los dedos siguen la acción; la mano rodea el muslo y apoya fuera de la cadera |
+| Al levantarse | Antebrazo tumbado en el suelo | Pecho más alto y mano más debajo del hombro |
+| Hombro | La clavícula subía 45° y parecía dislocado (13 cuadros) | Va con el pecho y acompaña al brazo; `articulaciones.py` avisa si pasa de 25° |
+| Salida | Pasitos de 36 cm cada 0,2 s | Dos zancadas de unos 65 cm con ritmo más lento, sin que patine el pie apoyado (`zancada`) |
+| Camiseta | El muslo la atravesaba por delante, también corriendo (hasta 9 cm) | Choca con cada muslo por separado (`atleta_camiseta.gd`) y el pantalón tapado va metido (`bajo_camiseta.py`) |
+
+`tools/atleta/asoma.py` mide en el juego cuánto pantalón sale por fuera de la camiseta.
+
+| Comprobación | Resultado |
+|---|---|
+| Rodillas | 39–141° de flexión, menos de 1° de lado |
+| Fuera de rango | Tobillo izquierdo hasta 46° en 13 cuadros, tronco de lado en 5 y cadera izquierda en 1, de 158 |
+| Suelo (medido en el juego) | Hunde 1,5 cm como mucho y flota 2,2 cm |
+| Pantalón a través de la camiseta | De 189 a 112 muestras. Quedan en la cadera muy doblada (sentado y al girar sobre la mano) |
+| Inspección visual | Tres ángulos, más carrera, zancadas y un mortal |
+| Rendimiento | Sin medir: la camiseta calcula más que antes |
+| Validada en iPhone | No |
+
+## Baterías: referencia única
+
+Última pasada: 23-12-2026, en Linux sin pantalla. No sustituye a la prueba en iPhone.
+
+| Batería | Qué comprueba | Escena | Resultado |
+|---|---|---|---|
+| Juego | Todo el juego con el personaje y la física reales | `tests/test_runner.tscn` | 963 de 963 |
+| Trucos | Criterios de aceptación de trucos | `tests/acceptance_tricks.tscn` | 249 de 249 |
+| Creator | Editor de mapas | `tests/test_creator.tscn` | 136 de 136 |
+| Movimiento | Contactos medidos sobre la malla | `tests/movimiento/circuito.tscn` | 47 de 50 |
+| Ruinas | Cinco recorridos jugados por un robot | misiones de Ruinas | 36 de 36 |
+
+Se lanza con `godot --headless --fixed-fps 60 res://<escena>`. La de juego puede dividirse en tres partes (271 + 334 + 358): es la misma batería, no pruebas nuevas.
+
+La caída cambió después de la pasada completa (hombro y salida). Con la versión final se repitieron sus grupos de la batería de juego (25 de 25) y el circuito de caídas.
+
+**Fallos abiertos, los tres anteriores a este cambio:** en el trepado, pies y manos no tocan la pared; las caídas a derecha e izquierda hunden 7 cm (siguen siendo las hechas a mano).

@@ -1957,6 +1957,7 @@ func _land() -> void:
 	var result := {"quality": quality, "error": err, "impact": impact, "trick": trick,
 		"rolled": rolled, "hard": hard, "air_time": tricks.air_time,
 		"drop": takeoff_y - global_position.y}
+	result["lado"] = 1.0 if (tricks.basis * Vector3.UP).x >= 0.0 else -1.0      # hacia dónde se vence
 	last_landing = result
 	if quality == "crash":
 		momentum = 0.0
@@ -5726,32 +5727,82 @@ func roll_progress() -> float:
 ## Golpe de un obstáculo móvil (Parque Extremo): sale despedido con `push` y cae (misma caída).
 func knock(push: Vector3, motivo := "golpe") -> void:
 	velocity = push
-	_crash(motivo)
+	_crash(motivo, true)
 
-func _crash(reason: String) -> void:
+var caida := {"tipo": "atras", "lado": 1.0, "fuerza": 0.0}   # cómo cae (Caidas)
+var caida_t := 0.0                       # avance de la caída: en el aire espera a tocar el suelo
+var caida_dur := 1.5
+var caida_n := 0
+
+func _crash(reason: String, empujado := false) -> void:
+	caida = Caidas.decide(tricks.basis, facing, prev_velocity if not empujado else velocity, maxf(-prev_velocity.y, 0.0), empujado)
+	caida_t = 0.0
+	caida_dur = Caidas.dura(t.crash_time, float(caida.fuerza))
+	caida_n += 1
+	facing = caida.facing
+	if Caidas.captura and empujado and Caidas.CLIPS.has(caida.tipo):
+		var cc := ClipCuerpo.carga(Caidas.CLIPS[caida.tipo])
+		if cc:
+			caida.clip = Caidas.CLIPS[caida.tipo]
+			caida.rumbo = facing
+			caida.empuje = horizontal_velocity()
+			caida_dur = cc.dur
 	tricks.reset()
 	stun = 0.0
 	_set_state(State.CRASH)
 	bailed.emit(reason)
 
-func _state_crash(dt: float) -> void:
+## Caída con captura: el jugador avanza lo que avanza el cuerpo capturado, más el empujón que se apaga.
+func _caida_clip(dt: float) -> void:
+	var cc := ClipCuerpo.carga(caida.clip)
+	var r: Vector3 = caida.rumbo
+	var p := cc.paso(caida_t, caida_t + dt) * (0.907 / dt)
+	caida.empuje = (caida.empuje as Vector3).move_toward(Vector3.ZERO, 14.0 * dt)
+	var v: Vector3 = Vector3.UP.cross(r) * p.x + r * p.z + caida.empuje
+	velocity = Vector3(v.x, maxf(velocity.y - t.gravity * dt, -t.max_fall), v.z)
+	move_and_slide()
+	caida_t += dt
+
+func _caida_postura(dt: float) -> void:
 	var hv := horizontal_velocity().move_toward(Vector3.ZERO, 12.0 * dt)
 	velocity.x = hv.x
 	velocity.z = hv.z
 	velocity.y = maxf(velocity.y - t.gravity * dt, -t.max_fall)
 	move_and_slide()
-	# Kip-up: tumbado, SALTO o joystick derecho ↑ = levantarse de un golpe de riñones
+	if is_on_floor() or caida_t < 0.08:
+		caida_t += dt
+
+func _state_crash(dt: float) -> void:
+	if caida.has("clip"):
+		_caida_clip(dt)
+	else:
+		_caida_postura(dt)
+	# Kip-up: tumbado de espaldas (de bruces o de lado, SALTO acorta la espera y se levanta ya), SALTO o joystick derecho ↑ = levantarse de un golpe de riñones
 	var kip_gesture := not gesture_event.is_empty() and int(gesture_event.get("sector", 99)) in [1, 2, 3]
-	if state_time > 0.3 and is_on_floor() and (jump_buffer > 0.0 or kip_gesture):
+	if caida.has("clip") and caida_t < 1.0 and kip_gesture:
+		caida.kip = true          # lo pidió cayendo: se hace en cuanto toca el suelo
+	var hasta := caida_dur - 0.95      # hasta cuándo sigue tendido
+	if caida.has("clip"):
+		hasta = 1.35 if caida_t > 1.0 else 0.0
+		kip_gesture = kip_gesture or caida.get("kip", false)
+	elif caida.tipo == "atras":
+		hasta = caida_dur - 0.6
+	if state_time > 0.3 and is_on_floor() and (jump_buffer > 0.0 or kip_gesture) and caida_t < hasta:
 		jump_buffer = 0.0
 		gestures.cancel()
+		if caida.tipo != "atras":
+			caida_dur = maxf(caida_t, 0.42) + 0.95
+			return
 		velocity = Vector3.ZERO
 		_start_skill("kipup", 1)
 		return
-	if state_time > t.crash_time and is_on_floor():
-		velocity = Vector3.ZERO
+	if caida_t > caida_dur and is_on_floor():
+		if caida.has("clip"):      # ya va andando: la carrera sigue con la velocidad que lleva
+			facing = (caida.rumbo as Vector3).rotated(Vector3.UP, ClipCuerpo.carga(caida.clip).rumbo_fin)
+			velocity = facing * minf(horizontal_velocity().length(), 2.4)
+		else:
+			velocity = Vector3.ZERO
 		_set_state(State.GROUND)
-		stun = 0.2
 
 # ---------------------------------------------------------------- agua
 

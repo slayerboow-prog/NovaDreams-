@@ -436,6 +436,12 @@ func _process(dt: float) -> void:
 		_yaw = yaw_target
 		if st != PlayerController.State.SKILL:
 			_tilt = Basis()
+	if st == PlayerController.State.CRASH and _caida_n != player.caida_n:
+		# La caída sigue desde la orientación exacta con la que venía el cuerpo (sin salto)
+		_caida_n = player.caida_n
+		var antes := Basis(Vector3.UP, _yaw) * pivot.basis
+		_yaw = yaw_target
+		_tilt = (Basis(Vector3.UP, _yaw).inverse() * antes).orthonormalized()
 	_bank_yaw = _yaw
 	_yaw = lerp_angle(_yaw, yaw_target, 1.0 - exp(-20.0 * dt))
 	if st == PlayerController.State.HANG and player.hang.has("pivot"):
@@ -475,10 +481,18 @@ func _process(dt: float) -> void:
 				target.neck.x += inc * 0.6
 				drop += 0.09 * inc
 			if player.stun > 0.0:
-				drop = 0.18
-				target.spine.x = -0.5
-				target.hip_l.x = 0.9; target.hip_r.x = 0.7
-				target.knee_l.x = -1.4; target.knee_r.x = -1.2
+				if player.land_quality == "sloppy" and player.land_timer < 1.0:
+					var tz := Caidas.tropiezo(self, target, clampf(player.stun / maxf(player.t.stun_time, 0.05), 0.0, 1.0), spd,
+						float(player.last_landing.get("lado", 1.0)), Recepciones.fuerza(float(player.last_landing.get("impact", 3.0))))
+					drop = float(tz[0])
+					if float(tz[1]) > 0.02:
+						ground_contacts["hr" if float(player.last_landing.get("lado", 1.0)) > 0.0 else "hl"] = float(tz[1])
+					blend_speed = 24.0
+				else:
+					drop = 0.18
+					target.spine.x = -0.5
+					target.hip_l.x = 0.9; target.hip_r.x = 0.7
+					target.knee_l.x = -1.4; target.knee_r.x = -1.2
 			if player.zancada.cargando:
 				drop = Unilateral.impulso(self, target)
 				blend_speed = 36.0
@@ -511,49 +525,18 @@ func _process(dt: float) -> void:
 				_apply(target, pose, kp)
 				ground_contacts = {hs: _smooth((c - 0.1) / 0.2)}
 				c = 0.0
-			if c > 0.0 and big:
-				# Caída grande: recepción a cuatro apoyos (como en el vídeo de referencia). Cuclillas
-				# profundas, tronco adelante, mirada al frente y las dos manos clavadas en el suelo.
-				var k4 := _smooth(c / 0.35)
-				drop += 0.66 * k4
-				_apply(target, {"spine": Vector3(-1.15, 0, 0), "neck": Vector3(0.7, 0, 0),
-					"hip_l": Vector3(1.75, 0, -0.18), "hip_r": Vector3(1.7, 0, 0.18),
-					"knee_l": Vector3(-2.3, 0, 0), "knee_r": Vector3(-2.25, 0, 0),
-					"shoulder_l": Vector3(1.0, 0, -0.2), "shoulder_r": Vector3(1.0, 0, 0.2),
-					"elbow_l": Vector3(0.25, 0, 0), "elbow_r": Vector3(0.25, 0, 0)}, k4)
-				var hw := _smooth((c - 0.15) / 0.25)
-				ground_contacts = {"hl": hw, "hr": hw}
-				c = 0.0
-			if c > 0.0:
-				# Recepción: piernas y tronco absorben el impacto (más profunda cuanto más fuerte).
-				# Curva elástica: aguanta abajo un instante, se incorpora con suavidad y, justo al
-				# terminar, las piernas y el tronco se extienden un poco de más y vuelven (rebote)
-				var c_raw := c
-				c = c * c * (3.0 - 2.0 * c)
-				var reb := sin(PI * clampf(c_raw / 0.22, 0.0, 1.0)) if c_raw < 0.22 else 0.0
-				drop += 0.34 * c - 0.03 * reb
-				target.hip_l.x += 1.15 * c; target.hip_r.x += 1.1 * c
-				target.knee_l.x -= 2.0 * c - 0.12 * reb; target.knee_r.x -= 1.95 * c - 0.12 * reb
-				target.spine.x -= 0.6 * c - 0.08 * reb
-				target.neck.x += 0.25 * c
-				if hard_clip and use_mixamo and bool(player.last_landing.get("hard", false)) and not bool(player.last_landing.get("rolled", false)):
-					# Recepción dura capturada: cae a fondo, aguanta y se levanta con el cuerpo entero
-					_apply(target, hard_clip.pose_at(lerpf(3.0, 48.0, 1.0 - c_raw)), 0.8)
-				match player.land_quality:
-					"perfect":
-						# Clavada: brazos delante, quieto y firme
-						target.shoulder_l.x += 1.3 * c; target.shoulder_r.x += 1.3 * c
-						target.shoulder_l.z -= 0.25 * c; target.shoulder_r.z += 0.25 * c
-					"clean":
-						target.shoulder_l.x += 0.9 * c; target.shoulder_r.x += 0.9 * c
-						target.shoulder_l.z -= 0.7 * c; target.shoulder_r.z += 0.7 * c
-					_:
-						# Torcida o dura: brazos buscando el equilibrio y tronco desplazado
-						var w := sin(player.land_timer * 22.0)
-						target.shoulder_l.x += (1.6 + 0.8 * w) * c; target.shoulder_r.x += (0.4 - 0.8 * w) * c
-						target.shoulder_l.z -= 1.1 * c; target.shoulder_r.z += 1.1 * c
-						target.spine.z = 0.25 * w * c
-						target.spine.x -= 0.3 * c
+			if c > 0.0 and not player.last_landing.is_empty() and player.land_timer < 1.2 and player.stun <= 0.0:
+				# Desnivel, impacto y marcha por separado (Recepciones)
+				var rc_l := Recepciones.pose(self, target, player.last_landing, player.land_timer, player.land_quality)
+				drop += float(rc_l[0])
+				for k in rc_l[1]:
+					ground_contacts[k] = rc_l[1][k]
+				blend_speed = 34.0
+			if hard_clip and use_mixamo and c > 0.0 and bool(player.last_landing.get("hard", false)) and not bool(player.last_landing.get("rolled", false)):
+				# Recepción dura capturada: cae a fondo, aguanta y se levanta con el cuerpo entero
+				var hf := lerpf(3.0, 48.0, clampf(player.land_timer / 0.75, 0.0, 1.0))
+				_apply(target, hard_clip.pose_at(hf), 0.85)
+				drop = maxf(drop, hard_clip.baja_at(hf))
 			# Tras recibir: brazos abiertos a los lados buscando el equilibrio (oscilan y se recogen)
 			var lt := player.land_timer
 			var shaky := float(player.last_landing.get("impact", 0.0)) > 6.0 or player.land_quality in ["sloppy", "hard"]
@@ -653,7 +636,7 @@ func _process(dt: float) -> void:
 			var e := _ease_in_out(s) if p0 < 0.2 else 1.0 - pow(1.0 - s, 1.6)
 			var ang := p0 + (TAU - p0) * e
 			tilt = Basis(Vector3.RIGHT, -ang)
-			drop = sin(s * PI) * 0.45
+			drop = sin(s * PI) * 0.45                 # (orientativo: la altura la da la parte que apoya)
 			blend_speed = 25.0
 			if dive_clip and use_mixamo and p0 >= 0.2:
 				# Voltereta que sigue a la zambullida (misma captura): manos, rodar y levantarse
@@ -665,9 +648,27 @@ func _process(dt: float) -> void:
 				var big := float(player.last_landing.get("impact", 0.0)) > 7.0 and player.state_time < 1.5
 				var rc: MocapClip = fall_roll_clip if (big and fall_roll_clip) else roll_clip
 				if rc:
-					var rf := lerpf(float(rc.takeoff), float(rc.land), clampf(s, 0.0, 1.0))
+					var rf := lerpf(ROLL_INI, ROLL_FIN if rc == fall_roll_clip else float(rc.land), clampf(s, 0.0, 1.0))
+					# giro real de la captura: se agacha, apoya, rueda sobre la espalda y sale por los pies
+					ang = TAU * rc.giro_at(rf)
+					tilt = Basis(Vector3.RIGHT, -ang)
 					_apply(target, rc.pose_at(rf), 0.85)
-					blend_speed = 30.0
+					# barbilla al pecho y espalda redonda mientras pasa por encima: rueda por los hombros,
+					# no por la cabeza; las manos llegan antes y frenan
+					var enc := _smooth((ang - 0.35) / 0.6) * (1.0 - _smooth((ang - 3.9) / 0.9))
+					target.neck = (target.neck as Vector3).lerp(Vector3(-1.05, 0, 0.35), enc)
+					target.spine.x = lerpf(target.spine.x, -1.0, enc * 0.75)
+					for hs in ["hip_l", "hip_r"]:
+						target[hs].x = lerpf(target[hs].x, maxf(target[hs].x, 1.7), enc * 0.8)
+					var man := _smooth((ang - 0.35) / 0.35) * (1.0 - _smooth((ang - 1.7) / 0.5))
+					if man > 0.02:
+						ground_contacts = {"hl": man, "hr": man}
+					# los pies pisan hasta que el peso pasa a las manos
+					var pis := maxf(1.0 - _smooth((ang - 0.45) / 0.4), _smooth((ang - 5.5) / 0.5))
+					if pis > 0.02:
+						ground_contacts["fl"] = pis
+						ground_contacts["fr"] = pis
+					blend_speed = 34.0
 		PlayerController.State.SLIDE:
 			# Tumbarse (inicio de la captura), deslizarse (bucle) y levantarse (salida)
 			blend_speed = 30.0
@@ -694,17 +695,12 @@ func _process(dt: float) -> void:
 				last_kind = String(player.skill.get("id", ""))
 			blend_speed = 30.0
 		PlayerController.State.CRASH:
-			# Cae de espaldas (desde ahí sale el kip-up)
-			var s := clampf(player.state_time / 0.35, 0.0, 1.0)
-			tilt = Basis(Vector3.RIGHT, 1.45 * s)
-			drop = 0.78 * s
-			target.shoulder_l.z = -1.3; target.shoulder_r.z = 1.2
-			target.shoulder_l.x = 0.4; target.hip_l.x = 0.3; target.knee_l.x = -0.6
-			target.hip_r.x = -0.1
-			if player.state_time > player.t.crash_time - 0.4:
-				var g := clampf((player.state_time - (player.t.crash_time - 0.4)) / 0.4, 0.0, 1.0)
-				tilt = Basis(Vector3.RIGHT, 1.45 * (1.0 - g))
-				drop = 0.78 * (1.0 - g)
+			var cm := Caidas.muestra(player.caida, player.caida_t, player.caida_dur)
+			_apply(target, cm.pose, 1.0)
+			tilt = cm.basis
+			ground_contacts = cm.contactos
+			last_phase = String(cm.clave)
+			blend_speed = 26.0
 		PlayerController.State.SWIM:
 			phase += dt * 4.0
 			target.shoulder_l.x = 1.6 + sin(phase) * 1.2; target.shoulder_r.x = 1.6 - sin(phase) * 1.2
@@ -763,9 +759,13 @@ func _process(dt: float) -> void:
 		(joints[name] as Node3D).rotation = cur + (_sec.get(name, Vector3.ZERO) as Vector3)
 	var direct := st in [PlayerController.State.ROLL, PlayerController.State.VAULT, PlayerController.State.SKILL]
 	body_drop = drop if st == PlayerController.State.SKILL else lerpf(body_drop, drop, 1.0 - exp(-18.0 * dt))
-	_tilt = tilt if direct else _tilt.slerp(tilt, 1.0 - exp(-22.0 * dt))
+	_tilt = tilt if direct else _tilt.slerp(tilt, 1.0 - exp(-(16.0 if st == PlayerController.State.CRASH else 22.0) * dt))
 	var trick_basis := player.tricks.basis if st in [PlayerController.State.AIR, PlayerController.State.SWIM] else Basis()
 	pivot.basis = (trick_basis * _tilt).orthonormalized()
+	if st in [PlayerController.State.ROLL, PlayerController.State.CRASH]:
+		_apoya_v = move_toward(_apoya_v, 1.0, dt / 0.07)
+	else:
+		_apoya_v = move_toward(_apoya_v, 0.0, dt / 0.16)
 	pivot.position = Vector3(0.0, COM_HEIGHT - body_drop, 0.0)   # (los apoyos desplazan el cuerpo cada fotograma)
 	var bar_swing := st == PlayerController.State.HANG and player.hang.has("pivot")
 	if _was_bar and not bar_swing:
@@ -780,6 +780,10 @@ func _process(dt: float) -> void:
 		var rb := Basis(Vector3.RIGHT, _bar_angle()) * Basis(Vector3.UP, PI * float(player.hang.get("turn", 0.0)))
 		pivot.basis = rb * pivot.basis
 		pivot.position = rb * pivot.position
+	if _apoya_v > 0.0 and st in [PlayerController.State.ROLL, PlayerController.State.CRASH, PlayerController.State.GROUND]:
+		apoya_cuerpo(_apoya_v)
+		if st != PlayerController.State.GROUND:
+			body_drop = COM_HEIGHT - pivot.position.y        # al ponerse de pie sale desde esta altura
 	if st != PlayerController.State.HANG:
 		_hang_off = Vector3.ZERO
 	if st != PlayerController.State.CLIMB_UP:
@@ -806,6 +810,8 @@ func _process(dt: float) -> void:
 		var ap := Unilateral.apoyo(self)
 		_solve_contacts({}, dt, {ap[0]: ap[1]}, {ap[0]: ap[2]})
 	else:
+		if st == PlayerController.State.GROUND and spd <= 0.3 and ground_contacts.is_empty() and _apoya_v <= 0.0 and player.jump_load <= 0.0 and ik_enabled:
+			_asienta_reposo()
 		_solve_contacts(smp.get("contacts", ground_contacts), dt)
 		if sacude >= 0.0 and st == PlayerController.State.GROUND:
 			_sacude_manos()
@@ -854,6 +860,7 @@ func _process(dt: float) -> void:
 			_lim_state = st
 		var hang_grip := 1.0 if st == PlayerController.State.HANG else 0.0
 		var apoyo := Vector2(contact_w.hl, contact_w.hr) if hang_grip == 0.0 else Vector2.ZERO      # palma abierta al apoyar
+		_suelo_malla(st)
 		human.sync(maxf(grab_w, hang_grip), apoyo)      # colgado: puños cerrados alrededor de la barra/borde
 
 ## ANTI-ATRAVESAMIENTO: tras colocar la pose, ninguna parte del cuerpo puede quedar dentro de un
@@ -948,6 +955,69 @@ func _exit_push(space: PhysicsDirectSpaceState3D, p: Vector3, dirs: Array, prefe
 			best_d = score
 			best = d * (dist + 0.025)
 	return best
+
+## Caída con captura real de cuerpo entero: entra en 0,1 s y, ya de pie, devuelve el cuerpo en 0,3 s.
+func _capa_caida(st: int) -> void:
+	var dt := get_process_delta_time()
+	if st == PlayerController.State.CRASH and player.caida.has("clip"):
+		human.capa = ClipCuerpo.carga(player.caida.clip)
+		human.capa_t = player.caida_t
+		human.capa_rumbo = player.caida.rumbo
+		human.capa_w = move_toward(human.capa_w, 1.0, dt / 0.1)
+	else:
+		human.capa_w = move_toward(human.capa_w, 0.0, dt / (0.3 if st == PlayerController.State.GROUND else 0.12))
+	if human.capa_w > 0.0:
+		var p := player.global_position
+		var gy := player.sensor.ground_below(p + Vector3.UP * 0.5)
+		human.capa_suelo = Vector3(p.x, gy if gy != -INF and p.y - gy < 0.4 else p.y, p.z)
+
+## Suelo real bajo cada pie y cada mano (un rayo por extremo), para que tobillos y muñecas se adapten.
+func _suelo_malla(st: int) -> void:
+	human.suelo_pies.clear()
+	human.suelo_manos.clear()
+	var S := PlayerController.State
+	if human.camiseta:
+		human.camiseta.suelo = ground_y if st in [S.ROLL, S.CRASH] or _apoya_v > 0.0 or (st == S.GROUND and body_drop > 0.4) else -INF
+	_capa_caida(st)
+	if human.capa_w > 0.5:
+		return                    # manos y pies ya vienen apoyados en la captura
+	if not ik_enabled or not st in [S.GROUND, S.ROLL, S.CRASH, S.SLIDE]:
+		return
+	var tendido: bool = st in [S.ROLL, S.CRASH] or _apoya_v > 0.0
+	var asienta := 0.0 if st in [S.ROLL, S.SLIDE] else 1.0 - 0.75 * _smooth((player.speed() - 0.8) / 2.5)
+	for sd in ["l", "r"]:
+		var p := limb_end("f" + sd)
+		var h := player.sensor.ray(p + Vector3.UP * 0.45, p - Vector3.UP * 0.45)
+		if not h.is_empty() and (h.normal as Vector3).y > 0.6:
+			human.suelo_pies[sd] = [float(h.position.y), asienta]
+		if tendido or contact_w["h" + sd] > 0.05:
+			var m := limb_end("h" + sd)
+			var hm := player.sensor.ray(m + Vector3.UP * 0.4, m - Vector3.UP * 0.4)
+			if not hm.is_empty() and (hm.normal as Vector3).y > 0.6:
+				human.suelo_manos[sd] = float(hm.position.y)
+
+## Fotogramas de la voltereta de seguridad que se usan rodando (después solo queda ponerse de pie)
+const ROLL_INI := 3.0
+const ROLL_FIN := 33.0
+
+## Partes del tronco y las piernas que pueden sostener el cuerpo en el suelo, con el grosor de la ropa.
+const APOYA := [["neck", Vector3(0, 0.17, 0), 0.105], ["neck", Vector3(0, 0.03, 0.02), 0.075],
+	["spine", Vector3(-0.15, 0.44, 0.0), 0.085], ["spine", Vector3(0.15, 0.44, 0.0), 0.085], ["spine", Vector3(0, 0.36, 0.02), 0.125],
+	["spine", Vector3(0, 0.14, 0.02), 0.115], ["pelvis", Vector3(-0.09, -0.03, 0.03), 0.105], ["pelvis", Vector3(0.09, -0.03, 0.03), 0.105],
+	["knee_l", Vector3.ZERO, 0.06], ["knee_r", Vector3.ZERO, 0.06], ["knee_l", Vector3(0, -0.45, 0), 0.05], ["knee_r", Vector3(0, -0.45, 0), 0.05]]
+var _apoya_v := 0.0
+var _caida_n := 0
+
+## Rodando o tendido: la altura del cuerpo es la que deja en contacto con el suelo la parte más baja
+## (hombro, espalda, cadera, rodilla, pie). Ni flota ni se hunde, sea cual sea la postura.
+func apoya_cuerpo(w: float) -> void:
+	var gy := player.sensor.ground_below(player.global_position + Vector3.UP * 0.5)
+	if gy == -INF or player.global_position.y - gy > 0.35:
+		return                                    # aún en el aire
+	var bajo := INF
+	for a in APOYA:
+		bajo = minf(bajo, ((joints[a[0]] as Node3D).global_transform * (a[1] as Vector3)).y - float(a[2]))
+	pivot.global_position.y += (gy - bajo) * w
 
 ## Punto de agarre en la espinilla (delante del hueso, algo por debajo de la rodilla).
 func shin_grip(side: String) -> Vector3:
@@ -1276,7 +1346,7 @@ func _solve_contacts(contacts: Dictionary, _dt: float, extra := {}, extra_target
 				plants[c] = Vector3(pt.x, ground_y + lift, pt.z)
 			if c.begins_with("f"):
 				# Pie apoyado: sigue la horizontal del cuerpo pero baja hasta el suelo
-				plants[c] = Vector3(end.x, ground_y + SOLE, end.z)
+				plants[c] = Vector3(end.x, ground_y + SOLE + _talon(c), end.z)
 			_limb_ik(c, plants[c], w)
 		else:
 			plants.erase(c)
@@ -1285,9 +1355,30 @@ func _solve_contacts(contacts: Dictionary, _dt: float, extra := {}, extra_target
 		if player.state == PlayerController.State.AIR and player.velocity.y > -1.0:
 			continue
 		end = limb_end(c)
-		var floor_y := ground_y + (HAND_R if c.begins_with("h") else SOLE * 0.6)
+		var floor_y := ground_y + (HAND_R if c.begins_with("h") else SOLE * 0.6 + _talon(c))
 		if end.y < floor_y:
 			_limb_ik(c, Vector3(end.x, floor_y, end.z), 1.0)
+
+## El tobillo ya no flexiona más: el talón sube (la rodilla se dobla) y el pie apoya por el metatarso.
+func _talon(c: String) -> float:
+	if human == null or player.state == PlayerController.State.AIR:
+		return 0.0
+	return float(human.pie_falta.get(c.substr(1), 0.0))
+
+## Quieto de pie: el peso descansa siempre en un pie. La captura de reposo mueve la cadera y las
+## rodillas; el cuerpo baja lo justo para que el pie más bajo pise y el otro se asienta con la pierna.
+func _asienta_reposo() -> void:
+	var gy := player.sensor.ground_below(player.global_position + Vector3.UP * 0.5)
+	if gy == -INF:
+		return
+	var a := limb_end("fl").y
+	var b := limb_end("fr").y
+	var sobra := minf(a, b) - (gy + SOLE)
+	pivot.global_position.y -= clampf(sobra, -0.06, 0.14)
+	for c in ["fl", "fr"]:
+		var e := limb_end(c)
+		if e.y > gy + SOLE + 0.004 and e.y < gy + SOLE + 0.12:
+			_limb_ik(c, Vector3(e.x, gy + SOLE, e.z), 1.0)
 
 ## Posición en el mundo del extremo (centro de la mano / suela) de cada miembro.
 func limb_end(c: String) -> Vector3:
@@ -2500,7 +2591,11 @@ func _pre_land(p: Dictionary, k := 1.0) -> void:
 	if player.velocity.y >= 0.0:
 		return
 	var ttg := player.time_to_ground()
-	var reach := _smooth((0.34 - ttg) / 0.14)            # de 0,34 s a 0,2 s del suelo: piernas abajo
+	var vy := player.velocity.y
+	var cae_en := player.global_position.y + vy * ttg - 0.5 * player.t.gravity * ttg * ttg
+	var des := player.takeoff_y - cae_en
+	Recepciones.prepara(self, p, Recepciones._s((-des - 0.2) / 0.5), Recepciones._s((des - 0.8) / 1.4), _smooth((0.42 - ttg) / 0.2) * _smooth(ttg / 0.05) * k)
+	var reach := (1.0 - Recepciones._s((absf(des + 0.3) - 0.5) / 0.5)) * _smooth((0.34 - ttg) / 0.14)            # de 0,34 s a 0,2 s del suelo: piernas abajo
 	var absorb := _smooth((0.09 - ttg) / 0.09)           # al contacto: flexiona para amortiguar
 	_apply(p, LAND_REACH, reach * (1.0 - absorb) * k)
 	_apply(p, RECEPTION, absorb * 0.7)

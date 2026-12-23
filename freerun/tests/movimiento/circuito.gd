@@ -118,6 +118,8 @@ func _escenario() -> void:
 		var l := DirectionalLight3D.new()
 		l.rotation = Vector3(-0.9, 0.7, 0)
 		l.shadow_enabled = true
+		l.shadow_bias = 0.04
+		l.shadow_normal_bias = 0.8
 		add_child(l)
 		var e := WorldEnvironment.new()
 		var en := Environment.new()
@@ -141,7 +143,7 @@ func pon(p: Vector3, dir := Vector3.FORWARD) -> void:
 
 ## Corre `g` hasta `fin` o `maxf`; en cada paso llama a `mide`; guarda una tira de fotos (cada `cada`
 ## pasos entre f0 y f1) vista desde `lado` (dirección de la cámara respecto al atleta).
-func corre(nombre: String, g: Callable, maxf: int, fin := Callable(), mide := Callable(), lado := Vector3(1, 0.12, 0), cuando := Callable(), cada := 4, dist := 4.6) -> int:
+func corre(nombre: String, g: Callable, maxf: int, fin := Callable(), mide := Callable(), lado := Vector3(1, 0.12, 0), cuando := Callable(), cada := 4, dist := 4.6, tope := 24) -> int:
 	f = 0
 	guion = g
 	var n := 0
@@ -150,11 +152,11 @@ func corre(nombre: String, g: Callable, maxf: int, fin := Callable(), mide := Ca
 		if fotos != "":
 			cam.global_position = player.global_position + Vector3.UP * 1.0 + lado.normalized() * dist
 			cam.look_at(player.global_position + Vector3.UP * 0.95)
-			if (not cuando.is_valid() or cuando.call()) and i % cada == 0 and n < 24:
+			if (not cuando.is_valid() or cuando.call()) and i % cada == 0 and n < tope:
 				RenderingServer.render_loop_enabled = true      # solo se dibujan los fotogramas que se guardan
 				await RenderingServer.frame_post_draw
 				RenderingServer.render_loop_enabled = false
-				get_viewport().get_texture().get_image().save_jpg("%s/%s_%02d.jpg" % [fotos, nombre, n], 0.85)
+				get_viewport().get_texture().get_image().save_jpg("%s/%s_%03d.jpg" % [fotos, nombre, n], 0.85)
 				n += 1
 		if mide.is_valid():
 			mide.call()
@@ -352,3 +354,109 @@ func c_una_pierna() -> void:
 	print("  una_pierna: %d pasos en equilibrio · pie libre a %.2f m" % [d.quieto, d.otro], moves)
 	check("una pierna: se equilibra", d.quieto > 40 and "One-Leg Landing" in moves)
 	check("una pierna: la otra no toca", d.otro > 0.15)
+
+## CAÍDAS: empujones desde los cuatro lados y mortales sin completar. El cuerpo no se hunde ni flota
+## (se mide en la malla), las manos llegan al suelo y no se pone de pie de golpe.
+func c_caidas() -> void:
+	var M := MallaMedida.new(rig.human, 500)
+	for e in [["adelante", Vector3(0, 1.0, -5)], ["atras", Vector3(0, 1.0, 5)], ["lado_der", Vector3(5, 1.0, 0)], ["lado_izq", Vector3(-5, 1.0, 0)]]:
+		await pon(Vector3(-150, 0.05, 30))
+		var d := {"min": 9.0, "alto": 0.0, "mano": 9.0, "dy": 0.0, "py": -1.0, "n": 0, "q": []}
+		player.knock(e[1], "prueba")
+		await corre("caida_" + e[0], func(_it, _n): pass, 170, func(): return d.n > 20 and en(S.GROUND) and player.state_time > 0.3, func():
+			if en(S.CRASH) or d.n > 0:
+				d.n += 1
+				var y := M.minimo(["piel", "camiseta", "pantalon", "zapatilla"]).y
+				if en(S.CRASH) and player.is_on_floor() and player.caida_t > 0.15:
+					if y < -0.05: d.h = d.get("h", 0) + 1
+					if y < d.min: d.q = M.culpable(["piel", "camiseta", "pantalon", "zapatilla"]) + ["%.2f" % player.caida_t]
+					d.min = minf(d.min, y)
+					d.alto = maxf(d.alto, y)
+					d.mano = minf(d.mano, minf(mano("l").y, mano("r").y))
+				var cab: float = (rig.joints.neck as Node3D).global_position.y
+				if d.py >= 0.0: d.dy = maxf(d.dy, absf(cab - d.py) * 60.0)
+				d.py = cab,
+			Vector3(1, 0.25, 0.35), func(): return true, 6)
+		print("  caida %s: %s · malla mín %.3f máx %.3f · mano %.2f · cabeza máx %.1f m/s · %d pasos · lo más bajo %s" % [e[0], player.caida.tipo, d.min, d.alto, d.mano, d.dy, d.n, d.q])
+		check("caída %s: cae hacia ese lado" % e[0], String(e[0]).begins_with(player.caida.tipo) and (player.caida.tipo != "lado" or player.caida.lado == signf(e[1].x)))
+		check("caída %s: ni se hunde ni flota" % e[0], d.get("h", 0) <= 4 and d.min > -0.1 and d.alto < 0.05, "%.3f / %.3f · %d pasos hundido" % [d.min, d.alto, d.get("h", 0)])
+		check("caída %s: las manos llegan al suelo" % e[0], d.mano < 0.09)
+		check("caída %s: no se levanta de golpe" % e[0], d.dy < 6.5 and d.n > 80, "%.1f m/s" % d.dy)
+
+## Voltereta tras caer de alto: la espalda rueda por el suelo.
+func c_rodar() -> void:
+	var M := MallaMedida.new(rig.human, 500)
+	await pon(Vector3(-80, 4.65, 11.0))
+	var d := {"min": 9.0, "alto": 0.0, "n": 0, "s": false}
+	await corre("rodar", func(it, n):
+		it.move = Vector2(0, 1)
+		if not d.s and player.global_position.z < 0.9:
+			it.jump_pressed = true
+			d.s = true, 330, func(): return d.n > 20 and en(S.GROUND) and player.state_time > 0.5, func():
+				if en(S.ROLL):
+					d.n += 1
+					var y := M.minimo(["piel", "camiseta", "pantalon", "zapatilla"]).y
+					if y < -0.05: d.h = d.get("h", 0) + 1
+					if y < d.min: d.q = M.culpable(["piel", "camiseta", "pantalon", "zapatilla"]) + ["%.2f" % player.state_time]
+					d.min = minf(d.min, y)
+					if player.state_time > 0.08: d.alto = maxf(d.alto, y),
+		Vector3(1, 0.12, 0.1), func(): return d.n > 0, 2)
+	print("  rodar: %d pasos · malla mín %.3f máx %.3f · lo más bajo %s" % [d.n, d.min, d.alto, d.get("q", [])], moves)
+	check("rodar: el cuerpo va pegado al suelo", d.n > 10 and d.get("h", 0) <= 3 and d.alto < 0.1, "%.3f / %.3f · %d pasos hundido" % [d.min, d.alto, d.get("h", 0)])
+
+## Quieto de pie durante 12 s: las dos suelas se quedan en el suelo (la captura de reposo las levantaba 8 cm).
+func c_reposo() -> void:
+	var M := MallaMedida.new(rig.human, 1500)
+	await pon(Vector3(-150, 0.05, 30))
+	var d := {"a": 0.0, "b": 9.0, "x": 0.0, "p": []}
+	await corre("reposo", func(_i, _n): pass, 720, Callable(), func():
+		if f > 40 and f % 4 == 0:
+			var s := M.suelas()
+			d.a = maxf(d.a, maxf(s[0].y, s[1].y))
+			d.b = minf(d.b, minf(s[0].y, s[1].y)), Vector3(0.6, 0.1, -1), func(): return f % 60 == 0, 1)
+	print("  reposo: suela más alta %.3f · más baja %.3f" % [d.a, d.b])
+	check("reposo: los dos pies pisan", d.a < 0.03 and d.b > -0.03, "%.3f / %.3f" % [d.a, d.b])
+
+## Comparación: la misma caída hacia atrás antes (posturas a mano) y ahora (captura real), de cerca.
+func c_comparar() -> void:
+	var yo := ClipCuerpo.carga("caida_atras")
+	var vista := Vector3(1, 0.22, 0.45)
+	var previa := ""                          # --previa=ruta de otra versión de la captura, para verlas juntas
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--previa="):
+			previa = a.trim_prefix("--previa=")
+		if a.begins_with("--vista="):
+			var p := a.trim_prefix("--vista=").split_floats(",")
+			vista = Vector3(p[0], p[1], p[2])
+	var L := [["antes", false, yo], ["ahora", true, yo]]
+	if previa == "no":
+		L = [L[1]]
+	elif previa != "":
+		L.insert(1, ["previa", true, ClipCuerpo.lee(previa)])
+	var vuelca := ""                          # --huesos=ruta: todos los huesos (con la tela) en cada fotograma, para medir la malla fuera
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--huesos="):
+			vuelca = a.trim_prefix("--huesos=")
+	if vuelca != "":
+		var sk: Skeleton3D = rig.human.skeleton
+		var out := FileAccess.open(vuelca, FileAccess.WRITE)
+		sk.skeleton_updated.connect(func():
+			if player.state != PlayerController.State.CRASH and player.state_time > 1.0: return
+			out.store_float(player.caida_t if player.state == PlayerController.State.CRASH else 100.0 + player.state_time)
+			var g := sk.global_transform
+			for b in sk.get_bone_count():
+				var x := g * sk.get_bone_global_pose(b)
+				for v in [x.basis.x, x.basis.y, x.basis.z, x.origin]:
+					out.store_float(v.x); out.store_float(v.y); out.store_float(v.z))
+		var nb := FileAccess.open(vuelca + ".txt", FileAccess.WRITE)
+		for b in sk.get_bone_count(): nb.store_line(sk.get_bone_name(b))
+	for e in L:
+		Caidas.captura = e[1]
+		ClipCuerpo._cache["caida_atras"] = e[2]
+		await pon(Vector3(-150, 0.05, 30))
+		await corre("espera", func(_it, _n): pass, 30, Callable(), Callable(), Vector3(1, 0.2, 0.4), func(): return false)
+		player.knock(Vector3(0, 0.0, 1.2), "prueba")
+		await corre("cmp_" + e[0], func(it, _n):
+			if player.state == PlayerController.State.GROUND:      # de pie: a seguir corriendo hacia donde mira
+				it.move = Vector2(player.facing.x, -player.facing.z).rotated(player.camera_yaw), 250, Callable(), Callable(), vista, func(): return true, 2, 3.6, 200)
+	ClipCuerpo._cache["caida_atras"] = yo

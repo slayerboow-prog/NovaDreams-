@@ -7349,14 +7349,18 @@ func t_competitive() -> void:
 	await frames(20)
 	var pose := Online.pack_pose(player, game.rig)
 	var bytes := JSON.stringify({"pose": pose}).length()
+	var enviada := {}                        # lo que se envió (el atleta propio sigue respirando después)
+	for a in game.rig.joints:
+		enviada[a] = (game.rig.joints[a] as Node3D).quaternion
 	m.rival.set_remote()
 	m.rival.push_pose(pose)
 	m.rival.push_pose(pose)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var dp: float = m.rival.player.global_position.distance_to(player.global_position)
-	var jn: String = game.rig.joints.keys()[5]
-	var dq: float = ((m.rival.rig.joints[jn] as Node3D).quaternion as Quaternion).angle_to((game.rig.joints[jn] as Node3D).quaternion)
+	var dq := 0.0
+	for a in enviada:
+		dq = maxf(dq, ((m.rival.rig.joints[a] as Node3D).quaternion as Quaternion).angle_to(enviada[a]))
 	check("Online: la pose del rival llega completa y se reproduce (%.3f m, %.3f rad, %d bytes por envío)" % [dp, dq, bytes],
 		dp < 0.01 and dq < 0.01 and bytes < 2500, "")
 	game.show_menu()

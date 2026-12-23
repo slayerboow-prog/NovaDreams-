@@ -45,3 +45,9 @@ Generados con `tools/mocap/make_jumps.py`.
 (http://mocap.cs.cmu.edu). The data used in this project was obtained from mocap.cs.cmu.edu. The database was
 created with funding from NSF EIA-0196217. Uso libre, también en productos comerciales. Generado con
 `tools/mocap/make_cartwheel.py` (cada fotograma lleva el ángulo real del cuerpo en la rueda).
+
+`cuerpo/caida_atras.json` (caída hacia atrás y levantarse, esqueleto completo): CMU Graphics Lab Motion Capture
+Database, sujeto 141 toma 31 y sujeto 88 toma 04. The data used in this project was obtained from mocap.cs.cmu.edu.
+The database was created with funding from NSF EIA-0196217. Uso libre, también en productos comerciales (no se pueden
+revender las capturas sueltas). Copia en FBX: https://huggingface.co/datasets/gbionics/cmu-fbx (`animations/141_31.fbx`,
+`animations/88_04.fbx`). Se genera con `tools/mocap/leefbx.py` (Blender) y `tools/mocap/caida_atras.py`.

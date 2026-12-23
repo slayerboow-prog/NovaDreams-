@@ -26,6 +26,9 @@ const BULTO := [[0.024, 0.018, 0.016, 0.020, 0.012], [0.040, 0.034, 0.028, 0.044
 const TIRA := [0, 1, 2, 1, 0, 3, 4, 3]      # qué caso es cada una de las 8 tiras (0 = su izquierda, 2 = espalda, 6 = delante)
 const IZQ := [true, true, true, false, false, false, true, true]
 
+## Muslo con el pantalón puesto (medido en el modelo): radio por detrás, de lado y por delante (m).
+const MUSLO := [0.098, 0.106, 0.142]
+
 var _b := {}                 # huesos del cuerpo
 var _rinv := {}              # inversa de su reposo
 var _h := PackedInt32Array()        # hueso a y b de cada tira, y mangas
@@ -38,7 +41,10 @@ var _p := PackedVector3Array()      # 0-7 mitad, 8-15 bajo, 16-23 mangas
 var _v := PackedVector3Array()
 var _t := PackedVector3Array()      # tope en el cuerpo de cada punto (este fotograma)
 var _aro := PackedFloat32Array()
+var _cad := PackedVector3Array()     # cadera y rodilla de cada pierna en reposo
+var _rod := PackedVector3Array()
 var _listo := false
+var suelo := -INF           # altura del suelo (mundo) cuando está rodando, sentado o tendido: la tela se posa en él
 
 static func crear(sk: Skeleton3D) -> AtletaCamiseta:
 	if sk.find_bone("tela_c0_b") < 0:
@@ -72,6 +78,9 @@ func _prepara(sk: Skeleton3D) -> void:
 			_r1.append(g.origin + g.basis.y.normalized() * MANGA_LARGO)
 	for i in _h:
 		_rb.append(sk.get_bone_global_rest(i).basis)
+	for l in ["l", "r"]:
+		_cad.append(sk.get_bone_global_rest(sk.find_bone("thigh_" + l)).origin)
+		_rod.append(sk.get_bone_global_rest(sk.find_bone("calf_" + l)).origin)
 	_p.resize(24)
 	_v.resize(24)
 	_t.resize(24)
@@ -119,6 +128,11 @@ func _process_modification() -> void:
 			nor[a * 8 + k] = (pel.basis * _n[k] * w[0] + s1.basis * _n[k] * w[1] + m1.basis * _n[k] * w[2] + m2.basis * _n[k] * w[3]).normalized()
 			_t[a * 8 + k] += nor[a * 8 + k] * (float(BULTO[a][TIRA[k]]) * (sqrt(fx) if TIRA[k] == 0 or TIRA[k] >= 3 else fx))      # delante y al lado el muslo empuja en cuanto se dobla
 			cose[a * 8 + k] = (pec * r).lerp(pel * r, 0.55)
+	# En cuclillas o sentado la espalda de la camiseta se recoge sobre los glúteos: el bajo sube y no cuelga como una tabla
+	var cuc := smoothstep(0.55, 1.05, maxf(flex[0], flex[1]))
+	for k in [1, 2, 3]:
+		_t[8 + k] = _t[8 + k].lerp(_t[k], (0.55 if k == 2 else 0.4) * cuc)
+		cose[8 + k] = cose[8 + k].lerp(_t[8 + k], cuc)
 	for k in 8:
 		_t[16 + k] = (T.upperarm_l if k < 4 else T.upperarm_r) * _r1[8 + k]
 	if not _listo or viejo[0].distance_to(_t[0]) > 1.2:      # arranque o cambio de sitio
@@ -130,6 +144,7 @@ func _process_modification() -> void:
 	var pasos := clampi(ceili(dt * 70.0), 1, 3)
 	var h := minf(dt, 0.05) / pasos
 	var g := GRAV / esc
+	var y_suelo := (suelo + 0.02) / esc if suelo > -INF else -INF
 	var roce := 1.0 - exp(-ROCE * h)
 	var aire := exp(-AIRE * h)
 	# el cuerpo se mueve también entre pasos: los topes van con él
@@ -173,13 +188,23 @@ func _process_modification() -> void:
 				var piso := _t[i] - (_t[i] - viejo[i]) * (1.0 - u)
 				var d := _p[i] - piso
 				var f := d.dot(nor[i])
-				_p[i] = piso + nor[i] * clampf(f, 0.0, VUELO[a] * (0.55 if TIRA[i % 8] == 1 or TIRA[i % 8] == 2 else 1.0)) + (d - nor[i] * f).limit_length(RESBALA[a])
+				_p[i] = piso + nor[i] * clampf(f, 0.0, VUELO[a] * (0.55 * (1.0 - 0.75 * cuc) if TIRA[i % 8] == 1 or TIRA[i % 8] == 2 else 1.0)) + (d - nor[i] * f).limit_length(RESBALA[a] * (1.0 - 0.65 * cuc))
+				if _p[i].y < y_suelo:
+					# el cuerpo está encima: la tela se recoge sobre él hacia la cintura (no asoma por detrás)
+					var c := anc[i % 8]
+					var sube := clampf((y_suelo - _p[i].y) / maxf(c.y - _p[i].y, 0.001), 0.0, 0.85)
+					var pegada := piso.lerp(c, sube) + nor[i] * 0.012
+					_p[i] = _p[i].lerp(c, sube).lerp(pegada, 0.7)
+					_p[i].y = maxf(_p[i].y, y_suelo)
+			if it > 0:
+				_muslos(T)
 		for k in 8:
 			var i := 16 + k
 			var piso := _t[i] - (_t[i] - viejo[i]) * (1.0 - u)
 			_p[i] = piso + (_p[i] - piso).limit_length(MANGA_JUEGO)
 		for i in 24:
 			_v[i] = ((_p[i] - ant[i]) / h).limit_length(30.0)
+	_muslos(T)
 	# huesos
 	var inv := W.affine_inverse()
 	var ma := s1.interpolate_with(s2, 0.3)
@@ -191,6 +216,47 @@ func _process_modification() -> void:
 	for k in 8:
 		var br: Transform3D = T.upperarm_l if k < 4 else T.upperarm_r
 		_pon(sk, inv, 16 + k, br, br * _r0[8 + k], _p[16 + k], MANGA_LARGO)
+
+## Choque con los muslos: cada tira, la mitad de su tramo de abajo y los puntos entre tiras vecinas quedan por fuera de
+## cada pierna. Se empuja hacia la cara del muslo que mira a esa tira: delante, la tela sube con la rodilla.
+func _muslos(T: Dictionary) -> void:
+	for l in 2:
+		var M: Transform3D = T.thigh_l if l == 0 else T.thigh_r
+		var a: Vector3 = M * _cad[l]
+		var eje: Vector3 = M * _rod[l] - a
+		var largo := eje.length()
+		eje /= largo
+		var fuera := PackedVector3Array()
+		for k in 8:
+			var n := M.basis * _n[k]
+			fuera.append((n - eje * n.dot(eje)).normalized())
+		for k in 8:
+			var j := (k + 1) % 8
+			_choca(8 + k, 8 + k, a, eje, largo, fuera[k], _gordo(_n[k]))
+			_choca(k, 8 + k, a, eje, largo, fuera[k], _gordo(_n[k]))
+			var m := (fuera[k] + fuera[j]).normalized()
+			_choca(8 + k, 8 + j, a, eje, largo, m, _gordo((_n[k] + _n[j]) * 0.5))
+			_choca(k, k, a, eje, largo, fuera[k], _gordo(_n[k]))
+			_choca(k, j, a, eje, largo, m, _gordo((_n[k] + _n[j]) * 0.5))
+
+func _gordo(n: Vector3) -> float:
+	return lerpf(MUSLO[1], MUSLO[2] if n.z > 0.0 else MUSLO[0], minf(absf(n.z) * 1.15, 1.0))
+
+func _choca(i: int, j: int, a: Vector3, eje: Vector3, largo: float, fuera: Vector3, radio: float) -> void:
+	var q := (_p[i] + _p[j]) * 0.5 - a
+	var u := q.dot(eje) / largo
+	if u < 0.0 or u > 1.0:
+		return
+	var r := q - eje * (u * largo)
+	var R := radio * (1.0 - 0.15 * maxf(u - 0.6, 0.0)) * smoothstep(-0.05, 0.12, u)
+	var c := r.length_squared() - R * R
+	if c >= 0.0:
+		return
+	var b := r.dot(fuera)
+	var s := minf(-b + sqrt(b * b - c), 0.16)
+	_p[i] += fuera * s
+	if j != i:
+		_p[j] += fuera * s
 
 ## Lleva el hueso i de a hasta b, con el menor giro posible y encogiéndolo a lo largo si la tela se arruga.
 func _pon(sk: Skeleton3D, inv: Transform3D, i: int, marco: Transform3D, a: Vector3, b: Vector3, largo: float, fuera := Vector3.ZERO) -> void:
