@@ -10,6 +10,8 @@ uniform vec3 suelto = vec3(0.0);
 uniform vec3 firme = vec3(0.0);
 uniform vec3 giro = vec3(0.0);
 uniform vec3 centro = vec3(0.0, 1.815, 0.018);
+// El pelo deja pasar y rebota mucha luz: a la sombra se siguen viendo los mechones. Se sube la ambiente y el sol se compensa.
+uniform float sombra_viva = 1.8;
 varying float ao;
 varying vec3 hebra;
 varying float suerte;
@@ -37,7 +39,7 @@ void fragment() {
 	float fina = mix(0.38 + 0.80 * h.r, 0.92, lejos * 0.8);
 	fina = mix(0.8, fina, suerte);
 	NORMAL = normalize(FRONT_FACING ? NORMAL : -NORMAL);      // las cintas no tienen revés
-	ALBEDO = mix(raiz, punta, hondo * hondo * (0.70 + 0.30 * largo)) * mix(0.30, 1.0, hondo) * fina * (0.90 + 0.20 * azar);
+	ALBEDO = mix(raiz, punta, hondo * hondo * (0.70 + 0.30 * largo)) * mix(0.30, 1.0, hondo) * fina * (0.90 + 0.20 * azar) * sombra_viva;
 	hebra = normalize(BINORMAL + NORMAL * (h.r - 0.7) * 0.45);
 	brillo = 1.0 - 0.65 * lejos;
 	ROUGHNESS = 0.6;
@@ -47,10 +49,10 @@ void fragment() {
 }
 void light() {
 	float nl = clamp((dot(NORMAL, LIGHT) + 0.35) / 1.35, 0.0, 1.0);
-	DIFFUSE_LIGHT += nl * ATTENUATION * LIGHT_COLOR / PI;
+	DIFFUSE_LIGHT += nl * ATTENUATION * LIGHT_COLOR / PI / (sombra_viva * 1.05);
 	vec3 h = normalize(LIGHT + VIEW);
 	float t1 = dot(normalize(hebra + NORMAL * 0.10), h), t2 = dot(normalize(hebra - NORMAL * 0.16), h);
 	float s1 = pow(sqrt(max(0.0, 1.0 - t1 * t1)), 110.0), s2 = pow(sqrt(max(0.0, 1.0 - t2 * t2)), 26.0);
 	// el brillo es del color del pelo: una banda gris parecía una calva
-	SPECULAR_LIGHT += ALBEDO * (0.45 * s1 + 0.32 * s2) * brillo * suerte * nl * ATTENUATION * LIGHT_COLOR;
+	SPECULAR_LIGHT += ALBEDO / sombra_viva * (0.45 * s1 + 0.32 * s2) * brillo * suerte * nl * ATTENUATION * LIGHT_COLOR;
 }
