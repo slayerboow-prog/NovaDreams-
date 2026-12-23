@@ -8,6 +8,7 @@ Uso: caida_rueda.py carpeta_npz [normal] salida_der.json salida_izq.json"""
 import sys, os, numpy as np
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from caida_atras import *
+PRONA = np.radians(85)
 V = lambda n, d: float(os.environ.get(n, d))
 
 def inclina(c, t1, claves):
@@ -55,14 +56,19 @@ def monta(D, A0=22, A1=47, C0=V('C0', 20), C1=V('C1', 62), TB=V('TB', .32), giro
         q[ka + 1:nA + nB - 1] = curva([(ka / FPS, qa[ka], w_(qa, ka - 4, ka)), ((nA + nB - 1) / FPS, qc[0], w_(qc, 0, 4))])(np.arange(ka + 1, nA + nB - 1) / FPS); o["q"][h] = q
     cierra(o); o["marcas"] = {"A": nA, "C": nA + nB - 1}; o["x"] = np.array(x); return o
 
-def postura(base, giro, atras, vuelco, curva_, cuello, L):
+def postura(base, giro, atras, vuelco, curva_, cuello, L, mira=None):
     """Postura escrita por articulaciones. giro/atras/vuelco: hacia dónde mira, cuánto se recuesta y cuánto cae a su derecha (grados).
-    L: lado -> (muslo, flexión de rodilla, brazo, antebrazo), direcciones en ejes del cuerpo (x izquierda, y hacia la cabeza, z delante)."""
+    L: lado -> (muslo, flexión de rodilla, brazo, antebrazo). Muslos en ejes del cuerpo (x izquierda, y hacia la cabeza, z delante);
+    brazos y mirada en ejes del suelo (x su izquierda al empezar, y arriba, z delante): así las manos buscan el suelo de verdad."""
     rot = {h: m.copy() for h, m in base.items()}; r = lambda e, g: R.from_euler(e, g, degrees=True).as_matrix()
     for h, k in (("spine_01", .3), ("spine_02", .65), ("spine_03", 1.)): rot[h] = r('x', curva_ * k) @ rot[h]
+    Q = r('y', giro) @ r('z', vuelco) @ r('x', -atras)
     for h, k in (("neck_01", .5), ("Head", 1.)): rot[h] = r('x', curva_ + cuello * k) @ rot[h]
+    if mira is not None:
+        v = R.from_matrix(entre(r('x', curva_) @ np.array([0, 0, 1.]), Q.T @ nrm(np.array(mira, float)))).as_rotvec(); v *= min(1., np.radians(50) / np.linalg.norm(v))
+        for h, k in (("neck_01", .45), ("Head", 1.)): rot[h] = R.from_rotvec(v * k).as_matrix() @ r('x', curva_) @ base[h]
     for s in "lr":
-        mus, rod, bra, ant = L[s]; d = nrm(np.array(mus, float)); eje = nrm(np.cross(np.cross(d, [1., 0, 0]), d)); cal = R.from_rotvec(eje * np.radians(rod)).apply(d)
+        mus, rod, bra, ant = L[s]; bra, ant = Q.T @ nrm(np.array(bra, float)), Q.T @ nrm(np.array(ant, float)); d = nrm(np.array(mus, float)); eje = nrm(np.cross(np.cross(d, [1., 0, 0]), d)); cal = R.from_rotvec(eje * np.radians(rod)).apply(d)
         for h, sig, v in ((f"thigh_{s}", f"calf_{s}", d), (f"calf_{s}", f"foot_{s}", cal)):
             d0 = nrm(AT.p0[sig] - AT.p0[h]); h0 = nrm(np.cross(np.cross(d0, [1., 0, 0]), d0)); rot[h] = marco(v, eje) @ marco(d0, h0).T @ AT.r0[h]
         rot[f"foot_{s}"] = rot[f"calf_{s}"] @ (base[f"calf_{s}"].T @ base[f"foot_{s}"]); rot[f"ball_{s}"] = rot[f"foot_{s}"] @ (base[f"foot_{s}"].T @ base[f"ball_{s}"]) if f"ball_{s}" in base else None
@@ -71,29 +77,36 @@ def postura(base, giro, atras, vuelco, curva_, cuello, L):
         for h, sig, v in ((f"upperarm_{s}", f"lowerarm_{s}", bra), (f"lowerarm_{s}", f"hand_{s}", ant)):
             ha = pa @ rot[h]; u = nrm(ha @ AT.r0[h].T @ nrm(AT.p0[sig] - AT.p0[h])); pa = entre(u, nrm(np.array(v, float))) @ pa; rot[h] = pa @ rot[h]
         rot[f"hand_{s}"] = pa @ rot[f"hand_{s}"]
-    Q = r('y', giro) @ r('z', vuelco) @ r('x', -atras); return {h: Q @ m for h, m in rot.items()}
+    rot = {h: Q @ m for h, m in rot.items()}
+    if mira is not None:      # las palmas miran al suelo: el antebrazo gira sobre sí mismo (pronación)
+        G = AT.fk(rot, np.array([0, .6, 0]))
+        for s in "lr":
+            u = nrm(G[AT.nom[f"hand_{s}"]][:3, 3] - G[AT.nom[f"lowerarm_{s}"]][:3, 3]); q = R.from_matrix(ce.palma(rot, G, s, 1.) @ rot[f"hand_{s}"].T).as_quat(); g = 2 * np.arctan2(q[:3] @ u, q[3]); g = np.clip((g + np.pi) % (2 * np.pi) - np.pi, -PRONA, PRONA)
+            print("palma", s, "gira", np.degrees(g).round()); rot[f"lowerarm_{s}"] = R.from_rotvec(u * g * .6).as_matrix() @ rot[f"lowerarm_{s}"]; rot[f"hand_{s}"] = R.from_rotvec(u * g).as_matrix() @ rot[f"hand_{s}"]
+    return rot
 
-def monta_normal(D, A0=22, A1=int(V('NA1', 44)), C0=V('NC0', 35), C1=V('C1', 62), T1=V('T1', .34), T2=V('T2', .28), T3=V('T3', .30), giro=V('NGIRO', 0)):
-    """Caída NORMAL: pasos de lado (141_33), se sienta en la nalga de ese lado, balancea por la zona lumbar recogido y sale con 128_11."""
+def monta_normal(D, A0=22, A1=int(V('NA1', 44)), C0=V('NC0', 34), C1=V('C1', 62), T0=V('T0', .20), T1=V('T1', .22), T2=V('T2', .28), T3=V('T3', .36), giro=V('NGIRO', 65)):
+    """Caída NORMAL: pasos de lado (141_33), mira y lleva las dos manos al suelo de ese lado, cae de costado, rueda tumbado sobre la espalda y sale con 128_11."""
     ri = [[C0, V('NR0', .7)], [44, .75], [C1, .85]]; A = ce.tramo(ce.Toma(D + '/141_33.npz'), A0, A1, [[A0, 1.2], [A0 + 4, 1.5], [A1, 1.4]]); C = ce.tramo(ce.Toma(D + '/128_11.npz'), C0, C1, ri); x = [C0]; nA = len(A["pel"])
     while x[-1] < C1: x.append(x[-1] + .5 * np.interp(x[-1], *zip(*ri)))
     for c in (A, C): ce.suaviza(c, 1.)
     gira(A, -ce.rumbo(A, 0)); gira(C, np.radians(giro) - ce.rumbo(C, 0))
     A["pel"][:, 1] += .085 - np.percentile(np.r_[donde(A, 'foot_l')[:, 1], donde(A, 'foot_r')[:, 1]], 12); C["pel"][:, 1] += .085 - np.percentile(np.r_[donde(C, 'foot_l')[-14:, 1], donde(C, 'foot_r')[-14:, 1]], 12)
     t = np.arange(nA) / FPS; A["pel"][:, 1] -= .10 * s5((t - .12) / (t[-1] - .12)); b = cuadro(A, 0)[0]
-    P1 = postura(b, 34, V('RE1', 40), 24, 26, 10, {"r": ((-.20, -.12, .97), 58, (-.72, -.55, -.12), (-.62, -.68, .30)), "l": ((.24, .16, .95), 92, (.55, -.35, .72), (.10, .10, .95))})
-    P2 = postura(b, 18, V('RE2', 98), -4, 40, 18, {"r": ((-.24, .42, .88), 96, (-.78, -.62, -.02), (-.50, -.82, .26)), "l": ((.22, .46, .87), 104, (.40, -.78, .48), (-.10, -.42, .90))})
-    a = A["pel"][-1]; p1 = a + [-V('AV', .26), 0, -.12]; p1[1] = .17; p2 = p1 + [-.24, 0, -.02]; p2[1] = .15; C["pel"][:, [0, 2]] += (p2 + [-.17, 0, .04] - C["pel"][0])[[0, 2]]
-    t0 = (nA - 1) / FPS; t1, t2, t3 = np.round((np.cumsum([T1, T2, T3]) + t0) * FPS) / FPS; iC = int(round(t3 * FPS)); N = iC + len(C["pel"]); vp = lambda c, i, j: (c["pel"][j] - c["pel"][i]) / ((j - i) / FPS)
+    P0 = postura(b, 8, 2, 40, 18, 0, {"r": ((-.14, -.62, .77), 98, (-.52, -.82, .22), (-.38, -.90, .22)), "l": ((.40, -.88, .26), 34, (-.30, -.62, .72), (-.66, -.70, .28))}, (-.68, -.70, .20))
+    P1 = postura(b, 30, 12, 74, 16, 0, {"r": ((-.10, -.30, .95), 78, (-.52, -.42, .74), (-.62, -.12, .78)), "l": ((.30, -.40, .86), 66, (-.22, -.62, .75), (-.36, -.80, .48))}, (-.45, -.55, .70))
+    P2 = postura(b, 78, 84, 2, 18, 24, {"r": ((-.20, .10, .97), 92, (-.30, -.10, .95), (.25, -.05, .97)), "l": ((.20, .16, .97), 98, (.45, .62, -.65), (.80, .58, -.12))})
+    a = A["pel"][-1]; p0 = a + [-.20, 0, 0]; p0[1] = .50; p1 = a + [-.40, 0, -.03]; p1[1] = .17; p2 = p1 + [.02, 0, -.24]; p2[1] = .12; C["pel"][:, [0, 2]] += (p2 + [.0, 0, -.14] - C["pel"][0])[[0, 2]]
+    ts = (nA - 1) / FPS; t0, t1, t2, t3 = np.round((np.cumsum([T0, T1, T2, T3]) + ts) * FPS) / FPS; iC = int(round(t3 * FPS)); N = iC + len(C["pel"]); vp = lambda c, i, j: (c["pel"][j] - c["pel"][i]) / ((j - i) / FPS)
     o = {"q": {}, "pel": np.zeros((N, 3))}; o["pel"][:nA] = A["pel"]; o["pel"][iC:] = C["pel"]; tt = np.arange(nA, iC) / FPS
     from scipy.interpolate import CubicHermiteSpline as H
-    v1 = (p2 - a) / (t2 - t0) * [1, 0, 1] + [0, -.25, 0]; v2 = (C["pel"][0] - p1) / (t3 - t1) * [1, 0, 1]; o["pel"][nA:iC] = H([t0, t1, t2, t3], [a, p1, p2, C["pel"][0]], [vp(A, -5, -1), v1, v2, vp(C, 0, 4)])(tt)
+    v0 = (p1 - a) / (t1 - ts); v1 = (p2 - p0) / (t2 - t0) * [1, 0, 1] + [0, -.4, 0]; v2 = (C["pel"][0] - p1) / (t3 - t1) * [1, 0, 1]; o["pel"][nA:iC] = H([ts, t0, t1, t2, t3], [a, p0, p1, p2, C["pel"][0]], [vp(A, -5, -1), v0, v1, v2, vp(C, 0, 4)])(tt)
     # articulación por articulación (respecto al hueso padre): así ninguna pierna se retuerce al pasar de una postura a otra
     pad = {h: AT.N[AT.par[AT.nom[h]]]['name'] for h in HUESOS}; loc = lambda rot, h: rot[h] if h == "pelvis" else rot[pad[h]].inv() * rot[h]
-    Ps = [{h: R.from_matrix(m) for h, m in P.items()} for P in (P1, P2)]; w_ = lambda q, i, j: (q[j] * q[i].inv()).as_rotvec() / ((j - i) / FPS); L = {}
+    Ps = [{h: R.from_matrix(m) for h, m in P.items()} for P in (P0, P1, P2)]; w_ = lambda q, i, j: (q[j] * q[i].inv()).as_rotvec() / ((j - i) / FPS); L = {}
     for h in HUESOS:
-        qa, qc = loc(A["rot"], h), loc(C["rot"], h); q = np.zeros((N, 4)); q[:nA] = qa.as_quat(); q[iC:] = qc.as_quat(); ka = nA - 5
-        q[ka + 1:iC] = curva([(ka / FPS, qa[ka], w_(qa, ka - 4, ka)), (t1, loc(Ps[0], h), None), (t2, loc(Ps[1], h), None), (t3, qc[0], w_(qc, 0, 4))])(np.arange(ka + 1, iC) / FPS); L[h] = R.from_quat(q)
+        qa, qc = loc(A["rot"], h), loc(C["rot"], h); q = np.zeros((N, 4)); q[:nA] = qa.as_quat(); q[iC:] = qc.as_quat(); ka = nA - (15 if h[:-2] in ('clavicle', 'upperarm', 'lowerarm', 'hand') or h in ('neck_01', 'Head') else 5)      # la vista y las manos se adelantan al cuerpo
+        q[ka + 1:iC] = curva([(ka / FPS, qa[ka], w_(qa, ka - 4, ka)), (t0, loc(Ps[0], h), None), (t1, loc(Ps[1], h), None), (t2, loc(Ps[2], h), None), (t3, qc[0], w_(qc, 0, 4))])(np.arange(ka + 1, iC) / FPS); L[h] = R.from_quat(q)
     o["rot"] = {}; del o["q"]
     for h in HUESOS: o["rot"][h] = L[h] if h == "pelvis" else o["rot"][pad[h]] * L[h]
     o["marcas"] = {"A": nA, "golpe": int(t1 * FPS + .5), "C": iC}; o["x"] = np.array(x); return o
@@ -138,5 +151,7 @@ if __name__ == "__main__":
     if base: ev['l'] = [e for e in ev['l'] if e[1] < 12 or e[0] > lib] + [(m['A'] - 8, m['golpe'] - 2)]; ev['l'].sort()      # el pie de fuera aguanta mientras se sienta
     pies(c, ev); tobillos(c); kk = np.arange(n); lat = R.from_euler('y', ce.rumbo(c, n - 1)).apply([1., 0, 0]); pies(c, ev, {'l': lat * (.10 * s5((kk - F(51)) / 12.))[:, None], 'r': np.zeros((n, 3))}); asienta(c, 8); pies(c, ev)
     T = np.min(list(minimos(c).values()), axis=0); c["pel"][:, 1] += cubre(np.maximum(-T, 0), 3, 2.)
-    escapula(c); separa(c); manos_fuera(c); munecas(c); t0 = m["C"] / FPS
+    escapula(c); separa(c)
+    if base: esquiva(c, .19)      # las manos rodean los muslos
+    manos_fuera(c); munecas(c); t0 = m["C"] / FPS
     acaba(c, sal, ev, "CMU mocap 141_33 y 128_11, mocap.cs.cmu.edu", F(54), [(0, .42, .46), (t0 - .3, .2, .15), (t0 + .1, .3, .12), (F(38) / 60, .4, .4), (n / 60, .46, .46)])

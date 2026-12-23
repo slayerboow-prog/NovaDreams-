@@ -52,5 +52,5 @@ The database was created with funding from NSF EIA-0196217. Uso libre, también 
 revender las capturas sueltas). Copia en FBX: https://huggingface.co/datasets/gbionics/cmu-fbx (`animations/141_31.fbx`,
 `animations/88_04.fbx`). Se genera con `tools/mocap/leefbx.py` (Blender) y `tools/mocap/caida_atras.py`.
 
-`cuerpo/caida_lado_der.json` y `cuerpo/caida_lado_izq.json` (caídas a los lados y levantarse): misma base de datos,
+`cuerpo/caida_lado_*.json` y `cuerpo/caida_rueda_*.json` (caídas a los lados y levantarse): misma base de datos,
 condiciones y agradecimiento; sujeto 141 toma 33 y sujeto 128 toma 11. Se generan con `tools/mocap/caida_rueda.py`.

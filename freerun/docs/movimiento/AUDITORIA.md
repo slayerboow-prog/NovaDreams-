@@ -184,18 +184,18 @@ es el espejo exacto de la derecha. `tools/mocap/caida_rueda.py`; la elige `Caida
 
 | Caída | Cuándo | Qué hace | Origen |
 |---|---|---|---|
-| Normal | Empujón de menos de 4 m/s | Dos pasos de lado, se sienta en la nalga de ese lado, balancea por la zona lumbar con las rodillas recogidas y sale por el otro costado | 141_33, dos posturas escritas a mano y 128_11 |
+| Normal | Empujón de menos de 4 m/s | Dos pasos de lado, la vista y las dos manos van al suelo, cae de costado, rueda tumbado sobre la espalda y sale por el otro costado | 141_33, tres posturas escritas a mano y 128_11 |
 | Fuerte | 4 m/s o más | Dos pasos, se vence y rueda entero: hombro, espalda en diagonal, cadera contraria | 141_33 y 128_11 |
 
-En la normal, de 0,5 a 1,4 s no es captura: son dos posturas construidas articulación por articulación.
+En la normal, de 0,5 a 1,6 s no es captura: son tres posturas construidas articulación por articulación.
 
 | Comprobación | Normal | Fuerte |
 |---|---|---|
-| Duración | 2,6 s | 2,7 s |
-| Fuera de rango humano | Cadera izquierda, hasta 103° de apertura en 22 cuadros, al apoyarse en esa rodilla | La misma cadera, 29 cuadros |
-| Suelo (medido en el juego) | Hunde 1,4 cm, flota 2,1 cm como mucho | Hunde 1,5 cm, flota 3,2 cm como mucho |
-| Pantalón a través de la camiseta (muestras cada 5) | 281 | 162 |
-| Inspección visual | Frente, lado derecho | Frente y costado, los dos lados |
+| Duración | 2,8 s | 2,7 s |
+| Fuera de rango humano | Cadera izquierda, hasta 108° de apertura en 23 cuadros, al apoyarse en esa rodilla; cadera derecha en 6; rodilla izquierda 160° en 9; tronco de lado 38° en 8 | La misma cadera, 29 cuadros |
+| Suelo (medido en el juego) | Hunde 1,6 cm, flota 2,1 cm como mucho | Hunde 1,5 cm, flota 3,2 cm como mucho |
+| Pantalón a través de la camiseta (muestras cada 5) | 211 | 162 |
+| Inspección visual | Frente y costado, los dos lados | Frente y costado, los dos lados |
 | Rendimiento | Sin medir | Sin medir |
 | Validada en iPhone | No | No |
 
@@ -203,6 +203,7 @@ La caída hacia atrás aprobada da 160 muestras con la misma medida.
 
 **Errores corregidos por el camino**
 
+- La normal se quedaba sentada en el suelo y miraba al frente al caer (visto por el usuario): ahora mira y busca el suelo con las palmas.
 - Pierna derecha retorcida hasta 154° en la primera rodada normal: se unían dos capturas con las piernas cruzadas al revés.
 - La captura recoge los pies con dos pasitos al levantarse: ahora el delantero queda clavado y solo el otro da un paso.
 - El bajo de la camiseta se quedaba doblado hacia arriba al ponerse de pie: resbala por el muslo (`_desdobla` en
@@ -219,11 +220,11 @@ El kip-up queda solo para la caída hacia atrás.
 | Juego | Todo el juego con el personaje y la física reales | `tests/test_runner.tscn` | 963 de 963 |
 | Trucos | Criterios de aceptación de trucos | `tests/acceptance_tricks.tscn` | 249 de 249 |
 | Creator | Editor de mapas | `tests/test_creator.tscn` | 136 de 136 |
-| Movimiento | Contactos medidos sobre la malla | `tests/movimiento/circuito.tscn` | 49 de 50 |
+| Movimiento | Contactos medidos sobre la malla | `tests/movimiento/circuito.tscn` | 61 de 62 |
 | Ruinas | Cinco recorridos jugados por un robot | misiones de Ruinas | 36 de 36 |
 
 Se lanza con `godot --headless --fixed-fps 60 res://<escena>`. La de juego puede dividirse en tres partes (271 + 334 + 358): es la misma batería, no pruebas nuevas.
 
-La caída cambió después de la pasada completa (hombro y salida). Con la versión final se repitieron sus grupos de la batería de juego (25 de 25) y el circuito de caídas.
+La caída de lado normal cambió después de la pasada completa. Con la versión final se repitieron el circuito de caídas y diez grupos de la batería de juego donde el atleta puede caer: 94 de 95. El que falla, «Parque deriva: el bot llega a la META», falla igual (mismo tiempo, 47,02 s) con la caída anterior y pasa en la batería completa: depende de qué pruebas se lanzan antes. Sin resolver.
 
 **Fallo abierto, anterior a este cambio:** en el trepado, pies y manos no tocan la pared.
