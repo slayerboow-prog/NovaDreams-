@@ -118,6 +118,9 @@ func load_settings() -> void:
 		ui_layout = {}                # botones nuevos: SALTO en la esquina y cinco trucos alrededor
 		ui_flip = []
 		controls_version = 7
+	if int(cfg.get_value("settings", "controls_version", 0)) < 8:
+		ui_flip = []                  # fuera CORK, DOBLE, PIRU y DIVE ROLL: ya salen sin botón
+		controls_version = 8
 
 func apply_audio() -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(master_volume, 0.0001)))

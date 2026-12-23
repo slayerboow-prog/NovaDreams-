@@ -26,6 +26,8 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if "--offline" in args or DisplayServer.get_name() == "headless":
 		enabled = false
+	if OS.has_feature("pruebas"):      # versión de pruebas: nunca toca las clasificaciones reales
+		enabled = false
 	for a in args:
 		if a.begins_with("--online-device="):          # pruebas con varios dispositivos
 			CRED_PATH = SafeFile.path("online_%s.cfg" % a.substr(16))

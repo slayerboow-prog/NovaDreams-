@@ -97,7 +97,9 @@ class WaypointHud extends Control:
 				draw_colored_polygon(PackedVector2Array([q + Vector2(0, 12) * s, q + Vector2(-9, -4) * s, q + Vector2(9, -4) * s]), col)
 				draw_circle(q + Vector2(0, -8) * s, 9 * s, col)
 				draw_circle(q + Vector2(0, -8) * s, 4 * s, Color(0.05, 0.02, 0.12))
-		# Flecha y distancia arriba en el centro
+		# Flecha y distancia arriba en el centro (si está el minimapa, la flecha guía es la suya)
+		if wp.game.minimapa and wp.game.minimapa.visible:
+			return
 		var fwd := -cam.global_basis.z
 		fwd.y = 0.0
 		var to := t - cam.global_position

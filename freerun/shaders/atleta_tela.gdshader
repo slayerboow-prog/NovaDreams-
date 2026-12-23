@@ -20,6 +20,7 @@ uniform float encoge = 0.0;        // 0 erguido · 1 tronco recogido (lo mueve A
 uniform float brazos = 0.0;        // 0 brazos abajo · 1 arriba
 uniform float sol = 0.7;            // parte de la luz directa que devuelve la tela
 uniform float adelanto = 0.0;      // metros que el bajo gana en profundidad: el pantalón nunca asoma a través
+uniform float agrupa = 0.0;        // 1 = rodillas al pecho: ese adelanto llega hasta la cintura
 uniform float sucio = 0.0;         // 0 limpia · 1/3, 2/3 y 1: los tres niveles (Suciedad)
 uniform vec3 polvo : source_color = vec3(0.6, 0.55, 0.48);
 uniform sampler2D mugre : hint_default_black, filter_linear_mipmap, repeat_enable;     // R manchas · G grano · B cerco
@@ -29,7 +30,7 @@ void vertex() {
 	zona = COLOR.rgb;
 	vec4 v = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	vec4 p = PROJECTION_MATRIX * v;
-	vec4 q = PROJECTION_MATRIX * vec4(v.xyz * (1.0 - adelanto * COLOR.b / max(length(v.xyz), 0.2)), 1.0);
+	vec4 q = PROJECTION_MATRIX * vec4(v.xyz * (1.0 - adelanto * max(COLOR.b, 1.6 * agrupa * smoothstep(0.02, 0.25, COLOR.r)) / max(length(v.xyz), 0.2)), 1.0);
 	p.z = q.z / q.w * p.w;
 	POSITION = p;      // siempre: si no se escribe, la pieza desaparece
 }
@@ -38,6 +39,11 @@ float marca(vec2 uv, vec4 r) {
 	return any(lessThan(q, vec2(0.0))) || any(greaterThan(q, vec2(1.0))) ? 0.0 : texture(logo, q).r;
 }
 void fragment() {
+	// Donde la postura dobla mucho la tela (entrepierna, pliegue del muslo) la normal acaba mirando hacia dentro y la prenda
+	// cogía el sol del otro lado: un parche blanco. Ahí manda la cara real del triángulo.
+	vec3 cara = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+	cara *= dot(cara, VIEW) < 0.0 ? -1.0 : 1.0;
+	NORMAL = normalize(mix(cara, NORMAL, smoothstep(-0.05, 0.35, dot(cara, NORMAL)) * smoothstep(-0.3, 0.05, dot(NORMAL, VIEW))));
 	vec3 m = texture(mapa_m, UV).rgb;
 	vec3 t = texture(trama, UV * repite).rgb;
 	vec2 n = texture(mapa_n, UV).rg * 2.0 - 1.0;
@@ -61,7 +67,7 @@ void fragment() {
 		c = mix(c, polvo * mix(0.8, 1.0, hebra * 0.5), k);
 		estampa = max(lg * (1.0 - k), k);
 	}
-	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	float f = pow(1.0 - clamp(max(dot(NORMAL, VIEW), dot(cara, VIEW)), 0.0, 1.0), 3.0);
 	c += (tinte + 0.02) * f * 0.7;                    // pelusa: el borde de la tela recoge luz
 	float dentro = FRONT_FACING ? 1.0 : 0.62;      // el revés de la prenda está en penumbra
 	ALBEDO = c * mix(0.32, 1.0, smoothstep(0.15, 0.95, FRONT_FACING ? m.r : 0.8)) * dentro;

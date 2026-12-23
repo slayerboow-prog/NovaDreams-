@@ -327,15 +327,13 @@ func stairs(start: Vector3, dir: Vector3, run: float, rise: float, width: float,
 		var h := (i + 1) * rise / n
 		var c := start + d * sr * (i + 0.5) + Vector3.UP * h * 0.5
 		box(c, Vector3(width, h, sr), mat_name, yaw, false)
-	var len := sqrt(run * run + rise * rise)
-	var pitch := atan2(rise, run)
-	var basis := Basis(Vector3.UP, atan2(d.x, d.z)) * Basis(Vector3.RIGHT, -pitch)
-	var mid := start + d * run * 0.5 + Vector3.UP * rise * 0.5 - basis.y * 0.1
-	var sh := BoxShape3D.new()
-	sh.size = Vector3(width, 0.2, len)
-	var lt: Variant = WorldLayout.piece_xf(mid)
+	# Cuña maciza con la misma pendiente por arriba: de lado choca como lo que se ve, no se entra debajo
+	var sh := ConvexPolygonShape3D.new()
+	var hw := width * 0.5
+	sh.points = PackedVector3Array([Vector3(-hw, 0, 0), Vector3(hw, 0, 0), Vector3(-hw, 0, run), Vector3(hw, 0, run), Vector3(-hw, rise, run), Vector3(hw, rise, run)])
+	var lt: Variant = WorldLayout.piece_xf(start + d * run * 0.5 + Vector3.UP * (rise * 0.5 - 0.1))
 	if lt != null:
-		var sxf: Transform3D = lt * Transform3D(basis, mid)
+		var sxf: Transform3D = lt * Transform3D(Basis(Vector3.UP, atan2(d.x, d.z)), start)
 		_add_shape(sxf.origin, sh, sxf, 1, mat_name)
 	ramps.append([start, start + d * run + Vector3.UP * rise, width])
 	stair_runs.append([start, start + d * run + Vector3.UP * rise, width])

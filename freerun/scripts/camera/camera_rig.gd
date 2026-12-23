@@ -416,6 +416,17 @@ func _place_camera(dt: float) -> void:
 					need_raise = k
 				if best >= MIN_DIST:
 					break
+		# Techo bajo (bajo un arco, un túnel): por arriba no cabe; baja y se queda detrás, a la altura de la espalda
+		if best < MIN_DIST:
+			for k in [0.25, 0.45]:
+				if pitch + k > 0.12:
+					break
+				var f2 := _cast_dir(from, pitch + k, _len, yaw)
+				if f2 > best + 0.5:
+					best = f2
+					need_raise = -k
+				if best >= RAISE_BELOW:
+					break
 		# Aún pegada al atleta (muro detrás y encima, p. ej. al caer junto a un bloque): solo en
 		# ese caso se desliza hacia el lado con hueco, en el suelo y sin tocar la cámara
 		if best < 0.9 and player.state != PlayerController.State.AIR and manual_timer > 0.3:
@@ -426,7 +437,7 @@ func _place_camera(dt: float) -> void:
 					best_side = f3
 					swing = off
 	if dt <= 0.0 or free < 0.6:
-		_raise = maxf(_raise, need_raise)            # casi dentro del atleta: sin esperar
+		_raise = maxf(_raise, need_raise) if need_raise >= 0.0 else need_raise            # casi dentro del atleta: sin esperar
 		yaw += swing * (1.0 if dt <= 0.0 else 1.0 - exp(-8.0 * dt))   # (la posición barre rápido hasta allí, abajo)
 	else:
 		var rr := _damp_f(_raise, need_raise, _raise_vel, 0.18 if need_raise > _raise else 0.8, dt)
@@ -543,6 +554,13 @@ func _apply_framing(dt: float) -> void:
 func _cast_dir(from: Vector3, p: float, length: float, y: float, q: PhysicsShapeQueryParameters3D = null) -> float:
 	var dir := Basis.from_euler(Vector3(p, y, 0.0)) * Vector3(0, 0, 1)
 	return length * _cast(from, from + dir * length, q)
+
+## Cuerpos que no apartan la cámara (cascotes: quien los pone se ocupa de que no tapen).
+func ignora(rids: Array[RID]) -> void:
+	var ex: Array[RID] = [player.get_rid()]
+	ex.append_array(rids)
+	_query.exclude = ex
+	_soft_query.exclude = ex.duplicate()
 
 ## Fracción libre de un barrido con esfera de a hasta b (1 = sin obstáculos).
 func _cast(a: Vector3, b: Vector3, q: PhysicsShapeQueryParameters3D = null) -> float:

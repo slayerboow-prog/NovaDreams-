@@ -30,6 +30,8 @@ var _grab_s := 0.0
 var _wrap_s := 0.0
 var wrap_w := 0.0                 # tirabuzón: brazos cruzados pegados al pecho (IK)
 const GRAB_KINDS := ["back", "front", "side", "gainer", "chutada"]
+var _retro := 0.0
+var _ult_manos := {}                    # lo último que empujaba: al soltar, el cuerpo se incorpora sin tirón                 # cuánto se queda atrás el cuerpo al empujar una piedra
 var _accel := 0.0                 # aceleración suavizada (inclinación al arrancar/frenar)
 # Apoyos (IK): punto del suelo donde está plantada cada mano/pie y peso del apoyo
 var plants := {}
@@ -41,6 +43,7 @@ const ARM_L2 := 0.28
 const HAND_R := 0.055
 const LEG_L1 := 0.43
 const LEG_L2 := 0.45
+const PUNTERA := 0.15                    # del tobillo a la puntera
 const SOLE := 0.05
 
 # Paleta de identidad propia: sudadera turquesa, pantalón carbón, zapatillas naranja.
@@ -73,6 +76,7 @@ var dive_clip: MocapClip
 var front_mixamo_chance := 0.5
 var _front_mix := false
 var _back_alt := false                    # este backflip usa la segunda captura (agrupado, CMU 88_05)
+var fija_captura := -1                   # pruebas: 0 o 1 fija cuál de las dos capturas usa el backflip
 var _fv_air := 99.0
 var _var_rng := RandomNumberGenerator.new()
 var use_mixamo := true                    # clips de Mixamo (chutada, mortal adelante, voltereta)
@@ -102,6 +106,7 @@ var _prev_speed := 0.0
 var run_jump_clips: Array[MocapClip] = []
 var _rj_clip: MocapClip
 var _rj_air := 99.0
+var fija_salto := -1                      # pruebas: qué captura del salto trotando se usa
 var _rj_rng := RandomNumberGenerator.new()
 const MOCAP_CLIMB := "res://assets/mocap/ual_climb.json"
 const MOCAP_SLIDE := "res://assets/mocap/ual_slide.json"   # slide (Quaternius UAL 2, CC0)
@@ -140,6 +145,7 @@ func setup(p: PlayerController) -> void:
 		if c:
 			mocap[k] = c
 	_load_locomotion()
+	player.pierna_apoyo = pie_de_apoyo
 	run_jump_clip = MocapClip.load_clip(MOCAP_RUN_JUMP)
 	if run_jump_clip:
 		run_jump_clips.append(run_jump_clip)
@@ -405,6 +411,7 @@ func _process(dt: float) -> void:
 		(w as Node3D).basis = Basis()           # la muñeca vuelve recta; los apoyos la doblan
 	if human:
 		human.foot_dirs.clear()
+		human.pie_rumbo.clear()
 		human.hand_goals.clear()                # agarres de la malla: solo los del fotograma actual
 		human.wrist_aim.clear()
 	var st := player.state
@@ -419,6 +426,12 @@ func _process(dt: float) -> void:
 		_nat_t += dt
 		idle_t = idle_t + dt if (player.state == PlayerController.State.GROUND and player.speed() <= 0.3) else 0.0
 	var tilt := Basis()
+	pies_punta = 0.0
+	_prec_inclina = 0.0
+	_prec_pies = 0.0
+	_prec_suelo = 0.0
+	if player.state != PlayerController.State.AIR and player.jump_load <= 0.0:
+		_prec_carga = false
 	var drop := 0.0
 	var blend_speed := 14.0
 	mocap_active = ""
@@ -435,6 +448,12 @@ func _process(dt: float) -> void:
 		_yaw = yaw_target
 		if st != PlayerController.State.SKILL:
 			_tilt = Basis()
+	if st == PlayerController.State.CRASH and _caida_n != player.caida_n:
+		# La caída sigue desde la orientación exacta con la que venía el cuerpo (sin salto)
+		_caida_n = player.caida_n
+		var antes := Basis(Vector3.UP, _yaw) * pivot.basis
+		_yaw = yaw_target
+		_tilt = (Basis(Vector3.UP, _yaw).inverse() * antes).orthonormalized()
 	_bank_yaw = _yaw
 	_yaw = lerp_angle(_yaw, yaw_target, 1.0 - exp(-20.0 * dt))
 	if st == PlayerController.State.HANG and player.hang.has("pivot"):
@@ -467,21 +486,70 @@ func _process(dt: float) -> void:
 				idle_bounce = 0.0
 				_idle_pose(target)
 				drop += idle_bounce
-			_manos_w = lerpf(_manos_w, float(player.manos_en.get("w", 0.0)), 1.0 - exp(-14.0 * dt))
-			if _manos_w > 0.02:
-				var inc := float(player.manos_en.get("inclina", 0.0)) * _manos_w
-				target.spine.x -= inc                       # se echa sobre lo que empuja
-				target.neck.x += inc * 0.6
-				drop += 0.09 * inc
+			if player.manos_en.has("cuerpo"):
+				var am := AgarreMec.postura(target, player.manos_en.cuerpo)
+				drop += float(am[0])
+				tilt = Basis(Vector3.RIGHT, -float(am[1])) * tilt
+			_manos_w = lerpf(_manos_w, float(player.manos_en.get("w", 0.0)), 1.0 - exp(-(14.0 if player.manos_en.has("hl") else 7.0) * dt))
+			if player.manos_en.has("hl"):
+				_ult_manos = player.manos_en
+			elif player.manos_en.has("cuerpo") or _manos_w < 0.02:
+				_ult_manos = {}
+			if _manos_w > 0.02 and not _ult_manos.is_empty():
+				var inc := float(_ult_manos.get("inclina", 0.0)) * _manos_w
+				tilt = Basis(Vector3.RIGHT, -inc * 1.02) * tilt      # se echa entero sobre lo que empuja, con la espalda larga
+				target.spine.x = lerpf(target.spine.x, inc * 0.12, _manos_w)
+				# Con las dos manos fijas los hombros no se giran a cada paso: se quedan a la par de las dos palmas
+				var escora := 0.0
+				if _ult_manos.has("hl"):
+					escora = clampf(((_ult_manos.hl as Vector3) - (_ult_manos.hr as Vector3)).dot(_ult_manos.n) / 0.34, -0.4, 0.4)
+				target.spine.y = lerpf(target.spine.y, escora, _manos_w)
+				target.spine.z = lerpf(target.spine.z, 0.0, _manos_w)
+				target.neck.x = lerpf(target.neck.x, 0.0, _manos_w) + inc * 0.85      # la vista al frente, por encima de las manos
+				drop += float(_ult_manos.get("baja", 0.09 * inc)) * _manos_w
 			if player.stun > 0.0:
-				drop = 0.18
-				target.spine.x = -0.5
-				target.hip_l.x = 0.9; target.hip_r.x = 0.7
-				target.knee_l.x = -1.4; target.knee_r.x = -1.2
-			if player.jump_load > 0.0:
+				if player.land_quality == "sloppy" and player.land_timer < 1.0:
+					var tz := Caidas.tropiezo(self, target, clampf(player.stun / maxf(player.t.stun_time, 0.05), 0.0, 1.0), spd,
+						float(player.last_landing.get("lado", 1.0)), Recepciones.fuerza(float(player.last_landing.get("impact", 3.0))))
+					drop = float(tz[0])
+					if float(tz[1]) > 0.02:
+						ground_contacts["hr" if float(player.last_landing.get("lado", 1.0)) > 0.0 else "hl"] = float(tz[1])
+					blend_speed = 24.0
+				else:
+					drop = 0.18
+					target.spine.x = -0.5
+					target.hip_l.x = 0.9; target.hip_r.x = 0.7
+					target.knee_l.x = -1.4; target.knee_r.x = -1.2
+			if player.zancada.cargando:
+				drop = Unilateral.impulso(self, target)
+				blend_speed = 36.0
+			elif player.jump_load > 0.0 and player.carga_prec and player.flick_timer <= 0.0:
+				tilt = Basis(Vector3.RIGHT, -SaltoPrecision.carga(target, 1.0 - player.jump_load / maxf(player.jump_load_total, 0.01)))
+				blend_speed = 34.0
+				last_phase = "carga"
+				_prec_pies = 1.0
+				_prec_suelo = 1.0
+				_prec_carga = true
+			elif player.jump_load > 0.0:
 				drop = _load_pose(target)
 				blend_speed = 34.0
+			elif not player.zancada.cae.is_empty():
+				_fase_tras_zancada()
+				drop += Unilateral.recepcion(self, target)
+				blend_speed = 30.0
+				ground_contacts = {"fr" if int(player.zancada.cae.p) > 0 else "fl": 1.0 if player.zancada.cae.quieto and player.zancada.cae.t < 0.9 else 1.0 - _smooth((player.zancada.cae.t - 0.1) / 0.08)}
 			var c := player.land_impact
+			# Salto de precisión clavado: los pies no se mueven y el cuerpo pasa por encima al levantarse
+			if _prec_aire and player.land_timer < SaltoPrecision.DURA_CAE and player.jump_load <= 0.0 and player.rail.is_empty() \
+					and player.land_quality in ["perfect", "clean"] and float(player.last_landing.get("impact", 0.0)) <= 7.5:
+				var wp := (1.0 - _smooth((player.land_timer / SaltoPrecision.DURA_CAE - 0.72) / 0.28)) * (1.0 - _smooth((spd - 0.6) / 1.6))
+				tilt = Basis(Vector3.RIGHT, -SaltoPrecision.recepcion(target, player.land_timer, _smooth((float(player.last_landing.get("impact", 0.0)) - 3.0) / 4.0), wp))
+				_prec_pies = wp
+				_prec_suelo = wp
+				blend_speed = 34.0
+				c = 0.0
+			elif player.land_timer >= SaltoPrecision.DURA_CAE:
+				_prec_aire = false
 			var big := float(player.last_landing.get("impact", 0.0)) > 6.0 and player.land_timer < 0.7 \
 				and player.land_quality in ["perfect", "clean"]
 			var prec_land: bool = player.last_landing.get("precision", false) and player.land_timer < 0.8 \
@@ -502,49 +570,18 @@ func _process(dt: float) -> void:
 				_apply(target, pose, kp)
 				ground_contacts = {hs: _smooth((c - 0.1) / 0.2)}
 				c = 0.0
-			if c > 0.0 and big:
-				# Caída grande: recepción a cuatro apoyos (como en el vídeo de referencia). Cuclillas
-				# profundas, tronco adelante, mirada al frente y las dos manos clavadas en el suelo.
-				var k4 := _smooth(c / 0.35)
-				drop += 0.66 * k4
-				_apply(target, {"spine": Vector3(-1.15, 0, 0), "neck": Vector3(0.7, 0, 0),
-					"hip_l": Vector3(1.75, 0, -0.18), "hip_r": Vector3(1.7, 0, 0.18),
-					"knee_l": Vector3(-2.3, 0, 0), "knee_r": Vector3(-2.25, 0, 0),
-					"shoulder_l": Vector3(1.0, 0, -0.2), "shoulder_r": Vector3(1.0, 0, 0.2),
-					"elbow_l": Vector3(0.25, 0, 0), "elbow_r": Vector3(0.25, 0, 0)}, k4)
-				var hw := _smooth((c - 0.15) / 0.25)
-				ground_contacts = {"hl": hw, "hr": hw}
-				c = 0.0
-			if c > 0.0:
-				# Recepción: piernas y tronco absorben el impacto (más profunda cuanto más fuerte).
-				# Curva elástica: aguanta abajo un instante, se incorpora con suavidad y, justo al
-				# terminar, las piernas y el tronco se extienden un poco de más y vuelven (rebote)
-				var c_raw := c
-				c = c * c * (3.0 - 2.0 * c)
-				var reb := sin(PI * clampf(c_raw / 0.22, 0.0, 1.0)) if c_raw < 0.22 else 0.0
-				drop += 0.34 * c - 0.03 * reb
-				target.hip_l.x += 1.15 * c; target.hip_r.x += 1.1 * c
-				target.knee_l.x -= 2.0 * c - 0.12 * reb; target.knee_r.x -= 1.95 * c - 0.12 * reb
-				target.spine.x -= 0.6 * c - 0.08 * reb
-				target.neck.x += 0.25 * c
-				if hard_clip and use_mixamo and bool(player.last_landing.get("hard", false)) and not bool(player.last_landing.get("rolled", false)):
-					# Recepción dura capturada: cae a fondo, aguanta y se levanta con el cuerpo entero
-					_apply(target, hard_clip.pose_at(lerpf(3.0, 48.0, 1.0 - c_raw)), 0.8)
-				match player.land_quality:
-					"perfect":
-						# Clavada: brazos delante, quieto y firme
-						target.shoulder_l.x += 1.3 * c; target.shoulder_r.x += 1.3 * c
-						target.shoulder_l.z -= 0.25 * c; target.shoulder_r.z += 0.25 * c
-					"clean":
-						target.shoulder_l.x += 0.9 * c; target.shoulder_r.x += 0.9 * c
-						target.shoulder_l.z -= 0.7 * c; target.shoulder_r.z += 0.7 * c
-					_:
-						# Torcida o dura: brazos buscando el equilibrio y tronco desplazado
-						var w := sin(player.land_timer * 22.0)
-						target.shoulder_l.x += (1.6 + 0.8 * w) * c; target.shoulder_r.x += (0.4 - 0.8 * w) * c
-						target.shoulder_l.z -= 1.1 * c; target.shoulder_r.z += 1.1 * c
-						target.spine.z = 0.25 * w * c
-						target.spine.x -= 0.3 * c
+			if c > 0.0 and not player.last_landing.is_empty() and player.land_timer < 1.2 and player.stun <= 0.0:
+				# Desnivel, impacto y marcha por separado (Recepciones)
+				var rc_l := Recepciones.pose(self, target, player.last_landing, player.land_timer, player.land_quality)
+				drop += float(rc_l[0])
+				for k in rc_l[1]:
+					ground_contacts[k] = rc_l[1][k]
+				blend_speed = 34.0
+			if hard_clip and use_mixamo and c > 0.0 and bool(player.last_landing.get("hard", false)) and not bool(player.last_landing.get("rolled", false)):
+				# Recepción dura capturada: cae a fondo, aguanta y se levanta con el cuerpo entero
+				var hf := lerpf(3.0, 48.0, clampf(player.land_timer / 0.75, 0.0, 1.0))
+				_apply(target, hard_clip.pose_at(hf), 0.85)
+				drop = maxf(drop, hard_clip.baja_at(hf))
 			# Tras recibir: brazos abiertos a los lados buscando el equilibrio (oscilan y se recogen)
 			var lt := player.land_timer
 			var shaky := float(player.last_landing.get("impact", 0.0)) > 6.0 or player.land_quality in ["sloppy", "hard"]
@@ -570,9 +607,11 @@ func _process(dt: float) -> void:
 		PlayerController.State.AIR:
 			if player.air_kind == "dive" and not player.tricks.active:
 				_dive_air(target)
-				tilt = player.dive_basis()
+				tilt = _de_hombro(player.dive_basis(), _smooth(1.0 - (player.time_to_ground() - 0.02) / 0.22) if player.velocity.y < 0.0 else 0.0)
 			else:
 				_air_pose(target)
+				if _prec_inclina != 0.0:
+					tilt = Basis(Vector3.RIGHT, -_prec_inclina)
 			blend_speed = 34.0 if player.tricks.active and player.tricks.air_time < 0.3 else 22.0   # se agrupa ya
 		PlayerController.State.VAULT:
 			tilt = _vault_pose(target)
@@ -643,12 +682,14 @@ func _process(dt: float) -> void:
 			var p0 := player.roll_pitch0
 			var e := _ease_in_out(s) if p0 < 0.2 else 1.0 - pow(1.0 - s, 1.6)
 			var ang := p0 + (TAU - p0) * e
-			tilt = Basis(Vector3.RIGHT, -ang)
-			drop = sin(s * PI) * 0.45
+			tilt = _de_hombro(Basis(Vector3.RIGHT, -ang), _entra_hombro(ang, p0))
+			drop = sin(s * PI) * 0.45                 # (orientativo: la altura la da la parte que apoya)
 			blend_speed = 25.0
 			if dive_clip and use_mixamo and p0 >= 0.2:
 				# Voltereta que sigue a la zambullida (misma captura): manos, rodar y levantarse
 				_apply(target, dive_clip.pose_at(lerpf(42.0, 58.0, clampf(s, 0.0, 1.0))), 0.85)
+				_encoge_cabeza(target, 1.0 - _smooth((ang - 3.6) / 0.9))
+				_redondo(target, 1.0 - _smooth((ang - 4.0) / 1.0))
 				blend_speed = 30.0
 			if use_mixamo and p0 < 0.2:
 				# Voltereta capturada (Mixamo) siguiendo su avance: tras una caída desde altura, la
@@ -656,9 +697,28 @@ func _process(dt: float) -> void:
 				var big := float(player.last_landing.get("impact", 0.0)) > 7.0 and player.state_time < 1.5
 				var rc: MocapClip = fall_roll_clip if (big and fall_roll_clip) else roll_clip
 				if rc:
-					var rf := lerpf(float(rc.takeoff), float(rc.land), clampf(s, 0.0, 1.0))
+					var rf := lerpf(ROLL_INI, ROLL_FIN if rc == fall_roll_clip else float(rc.land), clampf(s, 0.0, 1.0))
+					# giro real de la captura: se agacha, apoya, rueda sobre la espalda y sale por los pies
+					ang = TAU * rc.giro_at(rf)
+					tilt = _de_hombro(Basis(Vector3.RIGHT, -ang), _entra_hombro(ang, 0.0))
 					_apply(target, rc.pose_at(rf), 0.85)
-					blend_speed = 30.0
+					# barbilla al pecho y espalda redonda mientras pasa por encima: rueda por los hombros,
+					# no por la cabeza; las manos llegan antes y frenan
+					var enc := _smooth((ang - 0.35) / 0.6) * (1.0 - _smooth((ang - 3.9) / 0.9))
+					target.neck = (target.neck as Vector3).lerp(Vector3(-1.05, 0, 0.35), enc)
+					target.spine.x = lerpf(target.spine.x, -1.0, enc * 0.75)
+					for hs in ["hip_l", "hip_r"]:
+						target[hs].x = lerpf(target[hs].x, maxf(target[hs].x, 1.7), enc * 0.8)
+					_redondo(target, enc * 0.8)
+					var man := _smooth((ang - 0.35) / 0.35) * (1.0 - _smooth((ang - 1.7) / 0.5))
+					if man > 0.02:
+						ground_contacts = {"hl": man, "hr": man}
+					# los pies pisan hasta que el peso pasa a las manos
+					var pis := maxf(1.0 - _smooth((ang - 0.45) / 0.4), _smooth((ang - 5.5) / 0.5))
+					if pis > 0.02:
+						ground_contacts["fl"] = pis
+						ground_contacts["fr"] = pis
+					blend_speed = 34.0
 		PlayerController.State.SLIDE:
 			# Tumbarse (inicio de la captura), deslizarse (bucle) y levantarse (salida)
 			blend_speed = 30.0
@@ -685,17 +745,12 @@ func _process(dt: float) -> void:
 				last_kind = String(player.skill.get("id", ""))
 			blend_speed = 30.0
 		PlayerController.State.CRASH:
-			# Cae de espaldas (desde ahí sale el kip-up)
-			var s := clampf(player.state_time / 0.35, 0.0, 1.0)
-			tilt = Basis(Vector3.RIGHT, 1.45 * s)
-			drop = 0.78 * s
-			target.shoulder_l.z = -1.3; target.shoulder_r.z = 1.2
-			target.shoulder_l.x = 0.4; target.hip_l.x = 0.3; target.knee_l.x = -0.6
-			target.hip_r.x = -0.1
-			if player.state_time > player.t.crash_time - 0.4:
-				var g := clampf((player.state_time - (player.t.crash_time - 0.4)) / 0.4, 0.0, 1.0)
-				tilt = Basis(Vector3.RIGHT, 1.45 * (1.0 - g))
-				drop = 0.78 * (1.0 - g)
+			var cm := Caidas.muestra(player.caida, player.caida_t, player.caida_dur)
+			_apply(target, cm.pose, 1.0)
+			tilt = cm.basis
+			ground_contacts = cm.contactos
+			last_phase = String(cm.clave)
+			blend_speed = 26.0
 		PlayerController.State.SWIM:
 			phase += dt * 4.0
 			target.shoulder_l.x = 1.6 + sin(phase) * 1.2; target.shoulder_r.x = 1.6 - sin(phase) * 1.2
@@ -752,12 +807,34 @@ func _process(dt: float) -> void:
 		pose[name] = cur
 		_pose_vel[name] = vel
 		(joints[name] as Node3D).rotation = cur + (_sec.get(name, Vector3.ZERO) as Vector3)
+	if (st == PlayerController.State.VAULT and String(player.vault.get("kind", "")) in ["Kong Vault", "Double Kong", "Dive Kong"]) \
+			or (st == PlayerController.State.AIR and player.air_kind == "dive" and not player.tricks.has_rotation()):
+		_empareja_brazos(dt)
 	var direct := st in [PlayerController.State.ROLL, PlayerController.State.VAULT, PlayerController.State.SKILL]
 	body_drop = drop if st == PlayerController.State.SKILL else lerpf(body_drop, drop, 1.0 - exp(-18.0 * dt))
-	_tilt = tilt if direct else _tilt.slerp(tilt, 1.0 - exp(-22.0 * dt))
+	_tilt = tilt if direct else _tilt.slerp(tilt, 1.0 - exp(-(16.0 if st == PlayerController.State.CRASH else 22.0) * dt))
 	var trick_basis := player.tricks.basis if st in [PlayerController.State.AIR, PlayerController.State.SWIM] else Basis()
 	pivot.basis = (trick_basis * _tilt).orthonormalized()
+	if st in [PlayerController.State.ROLL, PlayerController.State.CRASH]:
+		_apoya_v = move_toward(_apoya_v, 1.0, dt / 0.07)
+	else:
+		_apoya_v = move_toward(_apoya_v, 0.0, dt / 0.16)
 	pivot.position = Vector3(0.0, COM_HEIGHT - body_drop, 0.0)   # (los apoyos desplazan el cuerpo cada fotograma)
+	if st == PlayerController.State.GROUND and player.manos_en.has("cuerpo"):
+		pivot.position.z = -float(player.manos_en.cuerpo.adelante)
+	elif st == PlayerController.State.GROUND and _ult_manos.has("hl") and _manos_w > 0.02:
+		# Los pies se quedan atrás lo que piden los brazos: codos casi estirados, no encogidos contra la cara
+		pivot.position.z = 0.0
+		var hom := ((joints.shoulder_l as Node3D).global_position + (joints.shoulder_r as Node3D).global_position) * 0.5
+		var al := hom - ((_ult_manos.hl as Vector3) + (_ult_manos.hr as Vector3)) * 0.5
+		var hay: float = al.dot(_ult_manos.n)
+		var pide := sqrt(maxf(0.52 * 0.52 - al.y * al.y, 0.04))      # cuanto más bajas las manos, más cerca el cuerpo
+		_retro = lerpf(_retro, clampf(pide + 0.03 - hay, 0.0, 0.8), 1.0 - exp(-12.0 * dt))
+		pivot.position.z = _retro * _manos_w
+	else:
+		_retro = 0.0
+	if _prec_pies > 0.0:
+		SaltoPrecision.planta(self, _prec_pies, _prec_suelo)
 	var bar_swing := st == PlayerController.State.HANG and player.hang.has("pivot")
 	if _was_bar and not bar_swing:
 		# Recién soltado de la barra: el cuerpo vuelve a vertical en unas décimas (no de golpe)
@@ -771,6 +848,10 @@ func _process(dt: float) -> void:
 		var rb := Basis(Vector3.RIGHT, _bar_angle()) * Basis(Vector3.UP, PI * float(player.hang.get("turn", 0.0)))
 		pivot.basis = rb * pivot.basis
 		pivot.position = rb * pivot.position
+	if _apoya_v > 0.0 and st in [PlayerController.State.ROLL, PlayerController.State.CRASH, PlayerController.State.GROUND]:
+		apoya_cuerpo(_apoya_v)
+		if st != PlayerController.State.GROUND:
+			body_drop = COM_HEIGHT - pivot.position.y        # al ponerse de pie sale desde esta altura
 	if st != PlayerController.State.HANG:
 		_hang_off = Vector3.ZERO
 	if st != PlayerController.State.CLIMB_UP:
@@ -787,13 +868,33 @@ func _process(dt: float) -> void:
 		_climb_support()
 	elif st == PlayerController.State.GROUND and not player.rail.is_empty() and ik_enabled:
 		_rail_feet()
-	elif st == PlayerController.State.GROUND and _manos_w > 0.05 and player.manos_en.has("hl") and ik_enabled:
-		_solve_contacts({}, dt, {"hl": _manos_w, "hr": _manos_w}, {"hl": player.manos_en.hl, "hr": player.manos_en.hr})
+	elif st == PlayerController.State.GROUND and player.manos_en.has("cuerpo") and ik_enabled:
+		var cp: Dictionary = player.manos_en.cuerpo
+		_solve_contacts({}, dt, {"fl": cp.pw, "fr": cp.pw}, _pies_en(cp.pies))
+		_rumbo_pies(cp.pw)
+		if human:
+			AgarreMec.manos(self, player.manos_en.agarre)
+	elif st == PlayerController.State.GROUND and _manos_w > 0.02 and _ult_manos.has("hl") and ik_enabled:
+		var apy := {"hl": _ult_manos.hl, "hr": _ult_manos.hr}
+		if _ult_manos.has("avance"):
+			var cm: Vector3 = ((apy.hl as Vector3) + (apy.hr as Vector3)) * 0.5
+			apy.merge(_pies_en(AgarreMec.pasos(_ult_manos.avance, Vector3(cm.x, player.global_position.y, cm.z), _ult_manos.n, _ult_manos.get("base", 0.0))))
+		var pw := {}
+		for c in apy: pw[c] = _manos_w
+		_solve_contacts({}, dt, pw, apy)
+		if apy.has("fl"):
+			_rumbo_pies(_manos_w)
 		if human and _manos_w > 0.5:
 			for side in ["l", "r"]:
-				var mn: Vector3 = player.manos_en.n
-				human.hand_goals[side] = [(player.manos_en["h" + side] as Vector3) + mn * 0.05 - Vector3.UP * 0.05, (mn * 0.4 + Vector3.DOWN).normalized(), Vector3.UP]
+				var mn: Vector3 = _ult_manos.n
+				human.hand_goals[side] = [(_ult_manos["h" + side] as Vector3) + mn * 0.05 - Vector3.UP * 0.05, (mn * 0.3 + Vector3.DOWN + global_basis.x * (0.55 if side == "r" else -0.55)).normalized(),
+					(Vector3.UP + global_basis.x * (-0.15 if side == "r" else 0.15)).normalized(), -mn, 1.0]
+	elif st == PlayerController.State.GROUND and player.zancada.cargando:
+		var ap := Unilateral.apoyo(self)
+		_solve_contacts({}, dt, {ap[0]: ap[1]}, {ap[0]: ap[2]})
 	else:
+		if st == PlayerController.State.GROUND and spd <= 0.3 and ground_contacts.is_empty() and _apoya_v <= 0.0 and player.jump_load <= 0.0 and ik_enabled:
+			_asienta_reposo()
 		_solve_contacts(smp.get("contacts", ground_contacts), dt)
 		if sacude >= 0.0 and st == PlayerController.State.GROUND:
 			_sacude_manos()
@@ -809,9 +910,15 @@ func _process(dt: float) -> void:
 		_snap_exit = -1.0
 	if not _dry:
 		_vault_exit_height(st)
+	if player.canto_vis > 0.0:                # sube el canto en unas décimas, no de golpe
+		pivot.global_position.y -= player.canto_vis
+		if not _dry:
+			player.canto_vis = maxf(player.canto_vis - maxf(player.canto_vis * 12.0, 0.6) * dt, 0.0)
 	_depenetrate(st)
 	if not _dry and st == PlayerController.State.VAULT:
 		_vault_com = pivot.global_position.y - player.global_position.y
+		_vault_ade = pivot.global_position - player.global_position
+		_era_mortal = _kong_mortal() > 0.5
 	if st == PlayerController.State.VAULT and (lift > 0.0 or snap > 0.0 or depen_offset != Vector3.ZERO) and not _last_ik.is_empty():
 		# Las manos siguen apoyadas en la tapa; si el cuerpo tiene que ir más alto de lo que llegan
 		# los brazos estirados, la mano se suelta (en ese instante el atleta va en el aire)
@@ -828,6 +935,8 @@ func _process(dt: float) -> void:
 		_grab_shins(_grab_s)
 	if st == PlayerController.State.AIR and _wrap_s > 0.01:
 		_wrap_chest(_wrap_s)
+	if st == PlayerController.State.AIR and player.air_kind == "dive" and player.kong_borde != Vector3.INF and ik_enabled:
+		_busca_muro()
 	if _dry:
 		return
 	if skin_body:
@@ -842,7 +951,43 @@ func _process(dt: float) -> void:
 			_lim_state = st
 		var hang_grip := 1.0 if st == PlayerController.State.HANG else 0.0
 		var apoyo := Vector2(contact_w.hl, contact_w.hr) if hang_grip == 0.0 else Vector2.ZERO      # palma abierta al apoyar
-		human.sync(maxf(grab_w, hang_grip), apoyo)      # colgado: puños cerrados alrededor de la barra/borde
+		_suelo_malla(st)
+		if human.brazos:
+			var vuela: bool = st == PlayerController.State.AIR and player.tricks.active
+			human.brazos.activo = vuela or st == PlayerController.State.SKILL or st == PlayerController.State.AIR and _grab_s > 0.0
+			human.brazos.agarre = _grab_s if vuela else 0.0
+			human.brazos.cruzados = _wrap_s
+			human.brazos.captura = vuela and mocap_active != ""
+			# Un mortal de pared toca las piernas un instante: no da tiempo a coger la rodilla
+			human.brazos.coge_rodilla = 1.0 if vuela and last_kind in ["back", "gainer", "chutada"] and mocap_active == "" and player.tricks.takeoff_kind != "wall" else 0.0
+		if player.manos_en.has("cuerpo") and st == PlayerController.State.GROUND:
+			grab_w = maxf(float(player.manos_en.agarre.l.w), float(player.manos_en.agarre.r.w)) * 0.86
+		var cierra := grab_w if player.manos_en.has("cuerpo") and st == PlayerController.State.GROUND else maxf(minf(grab_w, 0.22), human.brazos.peso * 0.22) if human.brazos and hang_grip == 0.0 else maxf(grab_w, hang_grip)      # la mano se ajusta a la espinilla
+		if human.brazos and hang_grip == 0.0 and not player.manos_en.has("cuerpo"):
+			apoyo = apoyo.max(Vector2.ONE * human.brazos.peso * lerpf(0.6, 0.4, human.brazos.rodilla))      # la pierna es más gruesa que el puño: la mano la abraza casi abierta
+		var ajusta: bool = human.brazos and human.brazos.activo and st == PlayerController.State.AIR and (_grab_s > 0.0 or human.brazos.peso > 0.0)
+		ajusta = ajusta or st == PlayerController.State.CRASH           # caídas: sus apoyos en el suelo se midieron con el hombro bajo
+		human.agarrando = move_toward(human.agarrando, 1.0 if ajusta else 0.0, dt * (14.0 if ajusta else 3.0))
+		human.mano_fija = Vector2(contact_w.hl, contact_w.hr)      # apoyadas: el hombro sube pero la palma no se mueve
+		human.apoyo_plano.clear()
+		if st == PlayerController.State.VAULT and ik_enabled and String(player.vault.get("kind", "")) in PlayerController.KONG_KINDS:
+			var al_frente := ObstacleSensor.flat(player.vault.dir).normalized()
+			for sd in ["l", "r"]:
+				var wk: float = contact_w["h" + sd]
+				var q: Vector3 = limb_end("h" + sd)
+				var al := ObstacleSensor.flat(q - (player.vault.p0 as Vector3)).dot(al_frente)
+				# también justo al soltar: la muñeca se despega primero y los dedos no se clavan al irse
+				if wk > 0.0 or (al > float(player.vault.front) - 0.15 and al < float(player.vault.front) + float(player.vault.depth) + 0.15 and q.y < float(player.vault.top_y) + PALMA_ALTO + 0.24):
+					var tapa := float(player.vault.top_y) + PALMA_ALTO
+					# de camino sigue su arco; ya a ras de la tapa, la palma va plana y nunca por debajo
+					var ras := _smooth((0.24 - (q.y - tapa)) / (0.12 if wk > 0.0 else 0.2))
+					if wk > 0.0 and _last_targets.has("h" + sd):
+						q = Vector3(_last_targets["h" + sd].x, q.y, _last_targets["h" + sd].z)
+					human.apoyo_plano[sd] = [Vector3(q.x, maxf(q.y, tapa), q.z), al_frente, maxf(wk, ras), tapa, wk]
+					if sd == "l": apoyo.x = maxf(apoyo.x, ras)      # mientras siga a ras, los dedos no se cierran contra la tapa
+					else: apoyo.y = maxf(apoyo.y, ras)
+			human.mano_fija = Vector2(maxf(contact_w.hl, float(human.apoyo_plano.l[2]) if human.apoyo_plano.has("l") else 0.0), maxf(contact_w.hr, float(human.apoyo_plano.r[2]) if human.apoyo_plano.has("r") else 0.0))
+		human.sync(cierra, apoyo)      # colgado: puños cerrados alrededor de la barra/borde
 
 ## ANTI-ATRAVESAMIENTO: tras colocar la pose, ninguna parte del cuerpo puede quedar dentro de un
 ## obstáculo, una pared o el suelo (rodillas, espinillas, pies con el grosor de la pierna, cadera,
@@ -937,6 +1082,70 @@ func _exit_push(space: PhysicsDirectSpaceState3D, p: Vector3, dirs: Array, prefe
 			best = d * (dist + 0.025)
 	return best
 
+## Caída con captura real de cuerpo entero: entra en 0,1 s y, ya de pie, devuelve el cuerpo en 0,3 s.
+func _capa_caida(st: int) -> void:
+	var dt := get_process_delta_time()
+	if st == PlayerController.State.CRASH and player.caida.has("clip"):
+		human.capa = ClipCuerpo.carga(player.caida.clip)
+		human.capa_t = player.caida_t
+		human.capa_rumbo = player.caida.rumbo
+		human.capa_w = move_toward(human.capa_w, 1.0, dt / 0.1)
+	else:
+		human.capa_w = move_toward(human.capa_w, 0.0, dt / (0.3 if st == PlayerController.State.GROUND else 0.12))
+	if human.capa_w > 0.0:
+		var p := player.global_position
+		var gy := player.sensor.ground_below(p + Vector3.UP * 0.5)
+		human.capa_suelo = Vector3(p.x, gy if gy != -INF and p.y - gy < 0.4 else p.y, p.z)
+
+## Suelo real bajo cada pie y cada mano (un rayo por extremo), para que tobillos y muñecas se adapten.
+func _suelo_malla(st: int) -> void:
+	human.suelo_pies.clear()
+	human.suelo_manos.clear()
+	var S := PlayerController.State
+	if human.camiseta:
+		human.camiseta.suelo = ground_y if st in [S.ROLL, S.CRASH] or _apoya_v > 0.0 or (st == S.GROUND and body_drop > 0.4) else -INF
+	_capa_caida(st)
+	if human.capa_w > 0.5:
+		return                    # manos y pies ya vienen apoyados en la captura
+	human.tob_libre = pies_punta
+	if not ik_enabled or not (st in [S.GROUND, S.ROLL, S.CRASH, S.SLIDE] or (st == S.AIR and pies_punta != 0.0)):
+		return
+	var tendido: bool = st in [S.ROLL, S.CRASH] or _apoya_v > 0.0
+	var asienta := 0.0 if st in [S.ROLL, S.SLIDE, S.AIR] else 1.0 - 0.75 * _smooth((player.speed() - 0.8) / 2.5)
+	for sd in ["l", "r"]:
+		var p := limb_end("f" + sd)
+		var h := player.sensor.ray(p + Vector3.UP * 0.45, p - Vector3.UP * 0.45)
+		if not h.is_empty() and (h.normal as Vector3).y > 0.6:
+			human.suelo_pies[sd] = [float(h.position.y), asienta]
+		if tendido or contact_w["h" + sd] > 0.05:
+			var m := limb_end("h" + sd)
+			var hm := player.sensor.ray(m + Vector3.UP * 0.4, m - Vector3.UP * 0.4)
+			if not hm.is_empty() and (hm.normal as Vector3).y > 0.6:
+				human.suelo_manos[sd] = float(hm.position.y)
+
+## Fotogramas de la voltereta de seguridad que se usan rodando (después solo queda ponerse de pie)
+const ROLL_INI := 3.0
+const ROLL_FIN := 33.0
+
+## Partes del tronco y las piernas que pueden sostener el cuerpo en el suelo, con el grosor de la ropa.
+const APOYA := [["neck", Vector3(0, 0.17, 0), 0.105], ["neck", Vector3(0, 0.03, 0.02), 0.075],
+	["spine", Vector3(-0.15, 0.44, 0.0), 0.085], ["spine", Vector3(0.15, 0.44, 0.0), 0.085], ["spine", Vector3(0, 0.36, 0.02), 0.125],
+	["spine", Vector3(0, 0.14, 0.02), 0.115], ["pelvis", Vector3(-0.09, -0.03, 0.03), 0.105], ["pelvis", Vector3(0.09, -0.03, 0.03), 0.105],
+	["knee_l", Vector3.ZERO, 0.06], ["knee_r", Vector3.ZERO, 0.06], ["knee_l", Vector3(0, -0.45, 0), 0.05], ["knee_r", Vector3(0, -0.45, 0), 0.05]]
+var _apoya_v := 0.0
+var _caida_n := 0
+
+## Rodando o tendido: la altura del cuerpo es la que deja en contacto con el suelo la parte más baja
+## (hombro, espalda, cadera, rodilla, pie). Ni flota ni se hunde, sea cual sea la postura.
+func apoya_cuerpo(w: float) -> void:
+	var gy := player.sensor.ground_below(player.global_position + Vector3.UP * 0.5)
+	if gy == -INF or player.global_position.y - gy > 0.35:
+		return                                    # aún en el aire
+	var bajo := INF
+	for a in APOYA:
+		bajo = minf(bajo, ((joints[a[0]] as Node3D).global_transform * (a[1] as Vector3)).y - float(a[2]))
+	pivot.global_position.y += (gy - bajo) * w
+
 ## Punto de agarre en la espinilla (delante del hueso, algo por debajo de la rodilla).
 func shin_grip(side: String) -> Vector3:
 	return (joints["knee_" + side] as Node3D).global_transform * Vector3(0.0, -0.1, -0.09)   # manos sobre las rodillas
@@ -967,7 +1176,7 @@ func _grab_shins(w: float) -> void:
 ## obstáculo (0 = borde de delante, 1 = borde de detrás), lateral]. La mano se clava en la
 ## superficie de arriba y el cuerpo se coloca con los hombros a la longitud del brazo.
 const VAULT_HANDS := {
-	"Kong Vault": [["hl", 0.28, 0.55, 0.25, -0.17], ["hr", 0.28, 0.55, 0.25, 0.17]],
+	"Kong Vault": [["hl", 0.28, 0.55, 0.25, -0.24], ["hr", 0.28, 0.55, 0.25, 0.24]],
 	"Double Kong": [["hl", 0.18, 0.38, 0.15, -0.17], ["hr", 0.18, 0.38, 0.15, 0.17],
 		["hl", 0.55, 0.74, 0.85, -0.17], ["hr", 0.55, 0.74, 0.85, 0.17]],
 	"Dive Kong": [["hl", 0.12, 0.45, 0.2, -0.17], ["hr", 0.12, 0.45, 0.2, 0.17]],
@@ -982,11 +1191,65 @@ const VAULT_HANDS := {
 	"Plancha Back": [["hl", 0.14, 0.7, 0.15, -0.17], ["hr", 0.14, 0.7, 0.15, 0.17]],
 	"Plancha Over": [["hl", 0.14, 0.6, 0.15, -0.17], ["hr", 0.14, 0.6, 0.15, 0.17]],
 }
+const KONG_SUELTA := 0.30              # kong de cabeza: las manos empujan hasta aquí
 const VAULT_SHOULDER_H := 0.5
 
 var _vault_off := Vector3.ZERO      # desplazamiento horizontal acumulado del cuerpo sobre las manos (vault)
 var _last_ik := {}
 var _last_targets := {}
+## Kong desde la plancha: antes de llegar, los brazos dejan de ir al frente y apuntan al borde donde se van a apoyar.
+const KONG_MANOS_X := 0.24               # algo más abiertas que los hombros: las rodillas pasan entre los brazos
+func _busca_muro() -> void:
+	var lado := player.facing.cross(Vector3.UP).normalized()
+	for sd in ["l", "r"]:
+		var sh := (joints["shoulder_" + sd] as Node3D).global_position
+		var pt: Vector3 = player.kong_borde + lado * (KONG_MANOS_X if sd == "r" else -KONG_MANOS_X) + Vector3.UP * HAND_R
+		var w := _smooth((2.1 - sh.distance_to(pt)) / 1.0)
+		if w > 0.0:
+			_limb_ik("h" + sd, pt, w)
+
+## ¿Kong que llega de cabeza? Las manos ya vienen buscando el muro: apoyan desde el primer instante.
+func _kong_de_cabeza() -> bool:
+	return String(player.vault.get("kind", "")) in ["Dive Kong", "Kong Up"] and float(player.vault.get("pitch0", 0.0)) > 0.3
+
+## Kong normal: mismo apoyo, pero el momento sale de por dónde va el cuerpo: las manos tocan cuando el brazo alcanza el borde
+## y sueltan cuando los hombros ya lo han pasado. Vacío si es doble o con mortal (llevan sus propios apoyos).
+func _kong_normal() -> Array:
+	var v: Dictionary = player.vault
+	if String(v.get("kind", "")) != "Kong Vault":
+		return []
+	if v.has("hands") and float(v.get("front", 0.5)) < 0.75:
+		return []          # despega pegado a una caja larga: sube ya agrupado, con los apoyos del controlador
+	var l := maxf(float(v.get("length", 1.0)), 0.1)
+	var a := float(v.hands[0][3]) if v.has("hands") else 0.0        # caja larga: apoya más adentro
+	var x := float(v.get("front", 0.5)) + float(v.get("depth", 0.6)) * a
+	var x0 := clampf((x - 0.72) / l, 0.08, 0.5)
+	return [x0, clampf((x + KONG_FIN) / l, x0 + (0.14 if a > 0.0 else 0.14), 0.72), a]
+
+func _kong_gira() -> bool:
+	return _kong_de_cabeza() or not _kong_normal().is_empty() or _kong_doble()
+
+## Doble kong (dos apoyos): sus manos vienen puestas por el controlador.
+func _kong_doble() -> bool:
+	var v: Dictionary = player.vault
+	return String(v.get("kind", "")) == "Double Kong" and v.has("hands")
+
+## El empuje de los brazos en el kong lanza el cuerpo hacia ARRIBA: las rodillas y los pies pasan
+## con aire de sobra por encima del muro, sin rozarlo. Empieza con las manos aún apoyadas.
+const KONG_IMPULSO := 0.36
+const DOBLE_SUBE := 0.4
+const GAINER_SUBE := 0.1                 # kong con mortal: lo que empujan los brazos hacia arriba antes de soltar
+func _kong_sube(s: float) -> float:
+	var kn := _kong_normal()
+	var a := 0.0
+	if _kong_de_cabeza(): a = 0.1
+	elif not kn.is_empty(): a = float(kn[0]) - 0.04
+	elif _kong_doble():
+		var hs: Array = player.vault.hands      # también algo al empujar en el primer apoyo
+		return DOBLE_SUBE * _smooth((s - float(hs[0][1]) + 0.12) / 0.14) * (1.0 - _smooth((s - float(hs[2][1]) + 0.1) / 0.1)) + KONG_IMPULSO * _smooth((s - float(hs[2][1]) - DOBLE_EMP) / 0.18) * (1.0 - _smooth((s - 0.7) / 0.3))
+	else: return 0.0
+	return KONG_IMPULSO * _smooth((s - a) / 0.18) * (1.0 - _smooth((s - 0.6) / 0.4))
+
 func _vault_support() -> void:
 	pivot.global_position += _vault_off
 	var c := _vault_contacts(player.vault_progress())
@@ -1006,6 +1269,23 @@ func _vault_support() -> void:
 	for k in contacts.keys():
 		if float(contacts[k]) > 0.0:
 			ik[k] = contacts[k]
+	# Si se pide el mortal con el empuje ya empezado, se queda con lo que haya subido (quitárselo hundía la cadera)
+	if _kong_mortal() <= 0.0:
+		_sube = _kong_sube(player.vault_progress())
+	pivot.global_position.y += _sube
+	if _kong_mortal() > 0.0 and not _kong_normal().is_empty():
+		var k0m: float = _kong_normal()[0]
+		pivot.global_position.y += GAINER_SUBE * (1.7 if float(player.vault.get("ask_s", 0.0)) > 0.05 else 1.0) * _kong_mortal() * _smooth((player.vault_progress() - k0m - 0.03) / maxf(player.kong_flip_s() - k0m - 0.03, 0.05))
+	# Mortal pedido con las manos ya apoyadas: el pecho cambia de inclinación deprisa y la cadera
+	# lo seguía a golpes; aquí su velocidad cambia poco a poco
+	var dt := get_process_delta_time()
+	var y := pivot.global_position.y
+	if _kong_mortal() > 0.0 and float(player.vault.get("ask_s", 0.0)) > 0.3 and dt > 0.0:
+		var vy := clampf((y - _cadera_y) / dt, _cadera_v - CADERA_ACEL * dt, _cadera_v + CADERA_ACEL * dt)
+		y = _cadera_y + clampf(vy, -1.0, 3.0) * dt
+		pivot.global_position.y = y
+	_cadera_v = (y - _cadera_y) / maxf(dt, 0.001)
+	_cadera_y = y
 	_solve_contacts({}, 0.0, _reachable(ik, targets), targets)
 	_vault_no_clip()
 	_last_ik = ik
@@ -1043,6 +1323,9 @@ func _reachable(ik: Dictionary, targets: Dictionary) -> Dictionary:
 	var out := {}
 	for k in ik.keys():
 		var sh := (joints["shoulder_" + String(k).substr(1, 1)] as Node3D).global_position
+		if _kong_gira() and (targets[k] as Vector3 - sh).dot(player.vault.dir) > 0.0:
+			out[k] = ik[k]                       # aún llegando: el brazo estirado sigue apuntando al borde
+			continue
 		var dist := sh.distance_to(targets[k] as Vector3)
 		var keep := clampf(1.0 - (dist - (ARM_L1 + ARM_L2 + 0.06)) / 0.1, 0.0, 1.0)   # +6 cm: el hombro también sube (más, y el brazo se estira de más)
 		out[k] = float(ik[k]) * keep
@@ -1058,6 +1341,16 @@ func _vault_body_shift(c: Array) -> Vector3:
 	for k in contacts.keys():
 		var sh := (joints["shoulder_" + String(k).substr(1, 1)] as Node3D).global_position
 		var want: Vector3 = targets[k] + Vector3.UP * VAULT_SHOULDER_H
+		if _kong_gira():
+			# Los hombros pasan por encima de las manos girando sobre los brazos: el cuerpo no se frena ni se tira hacia ellas
+			var h := ObstacleSensor.flat(sh - (targets[k] as Vector3))
+			var hc := h.limit_length(0.34)
+			# al empujar el brazo se estira del todo: el hombro no baja al pasar las manos
+			var brazo := lerpf(0.55, 0.55 if _kong_doble() else BRAZO_EMPUJA, _smooth(h.dot(player.vault.dir) / 0.3))
+			var up := Vector3.UP * sqrt(brazo * brazo - hc.length_squared())
+			if h.dot(player.vault.dir) > 0.0:
+				hc = h                      # ya ha pasado las manos: empuja hacia delante, no se queda retenido
+			want = (targets[k] as Vector3) + hc + up
 		delta += want - sh
 		sum_w += 1.0
 	if sum_w <= 0.0:
@@ -1076,6 +1369,16 @@ func _vault_contacts(s: float) -> Array:
 	if String(v.get("kind", "")) == "Step Vault" and _step_low():
 		defs = []          # muro bajo (por debajo de la rodilla alta): se pasa pisando, sin mano
 	var exact: bool = v.get("hand_exact", false)
+	var cabeza := _kong_de_cabeza()
+	if cabeza:
+		defs = [["hl", 0.0, KONG_SUELTA, 0.0, -KONG_MANOS_X], ["hr", 0.0, KONG_SUELTA, 0.0, KONG_MANOS_X]]
+		exact = true
+	var kn := _kong_normal()
+	if not kn.is_empty():
+		defs = [["hl", kn[0], kn[1], kn[2], -KONG_MANOS_X], ["hr", kn[0], kn[1], kn[2], KONG_MANOS_X]]
+		exact = true
+	var gira := _kong_gira()
+	var ancho := KONG_MANOS_X / 0.17 if _kong_doble() else 1.0
 	var dir: Vector3 = v.get("dir", player.facing)
 	var right := dir.cross(Vector3.UP).normalized()
 	var p0: Vector3 = v.get("p0", player.global_position)
@@ -1088,14 +1391,14 @@ func _vault_contacts(s: float) -> Array:
 	for h in defs:
 		var x0: float = h[1]
 		var x1: float = h[2]
-		var ramp := 0.05
+		var ramp := 0.12 if s < x0 and String(v.get("kind", "")) == "Kong Vault" else 0.05      # la mano baja buscando el borde
 		var w := 0.0
 		if s >= x0 and s <= x1: w = 1.0
 		elif s < x0 and s > x0 - ramp: w = (s - (x0 - ramp)) / ramp
 		elif s > x1 and s < x1 + ramp: w = 1.0 - (s - x1) / ramp
 		# El cuerpo entra y sale del apoyo de forma gradual (sin saltos de la pose)
 		var bw := 0.0
-		var br := 0.18
+		var br := 0.28 if gira and s > x1 else 0.18        # al empujar, el cuerpo sale hacia arriba poco a poco
 		if s >= x0 and s <= x1: bw = 1.0
 		elif s < x0 and s > x0 - br: bw = _smooth((s - (x0 - br)) / br)
 		elif s > x1 and s < x1 + br: bw = _smooth(1.0 - (s - x1) / br)
@@ -1106,9 +1409,11 @@ func _vault_contacts(s: float) -> Array:
 			contacts[h[0]] = w
 			# Punto de apoyo: donde está el cuerpo a mitad del apoyo, dentro de la superficie
 			var along: float = float(v.get("length", 1.0)) * (x0 + x1) * 0.5
-			along = clampf(lerpf(along, front + depth * float(h[3]), 1.0 if exact else 0.35), front + 0.08, front + maxf(depth - 0.08, 0.1))
-			var pt := p0 + dir * along + right * float(h[4])
+			along = clampf(lerpf(along, front + depth * float(h[3]), 1.0 if exact else 0.35), front + (0.09 if gira else 0.08), front + maxf(depth - 0.08, 0.12))
+			var pt := p0 + dir * along + right * float(h[4]) * ancho
 			targets[h[0]] = Vector3(pt.x, top + HAND_R, pt.z)
+	if cabeza:
+		body_w = minf(body_w, _smooth(s / 0.14))      # primero tocan las manos y luego cargan el peso
 	return [contacts, targets, body_w]
 
 ## Colgado: las manos se clavan SOBRE el borde (dedos por encima de la arista, a la anchura de
@@ -1244,7 +1549,10 @@ func _solve_contacts(contacts: Dictionary, _dt: float, extra := {}, extra_target
 		# Apoyos fuera del suelo (manos sobre un obstáculo): punto fijado por el movimiento
 		contact_w[c] = extra[c]
 		plants[c] = extra_targets[c]
-		_limb_ik(c, extra_targets[c], float(extra[c]))
+		if c.begins_with("h") and player.state == PlayerController.State.VAULT and String(player.vault.get("kind", "")) in PlayerController.KONG_KINDS:
+			_baja_mano(c, extra_targets[c], float(extra[c]))
+		else:
+			_limb_ik(c, extra_targets[c], float(extra[c]))
 	for c in ["hl", "hr", "fl", "fr"]:
 		if extra.has(c):
 			continue
@@ -1264,7 +1572,7 @@ func _solve_contacts(contacts: Dictionary, _dt: float, extra := {}, extra_target
 				plants[c] = Vector3(pt.x, ground_y + lift, pt.z)
 			if c.begins_with("f"):
 				# Pie apoyado: sigue la horizontal del cuerpo pero baja hasta el suelo
-				plants[c] = Vector3(end.x, ground_y + SOLE, end.z)
+				plants[c] = Vector3(end.x, ground_y + SOLE + _talon(c), end.z)
 			_limb_ik(c, plants[c], w)
 		else:
 			plants.erase(c)
@@ -1273,9 +1581,80 @@ func _solve_contacts(contacts: Dictionary, _dt: float, extra := {}, extra_target
 		if player.state == PlayerController.State.AIR and player.velocity.y > -1.0:
 			continue
 		end = limb_end(c)
-		var floor_y := ground_y + (HAND_R if c.begins_with("h") else SOLE * 0.6)
+		var floor_y := ground_y + (HAND_R if c.begins_with("h") else SOLE * 0.6 + _talon(c))
 		if end.y < floor_y:
 			_limb_ik(c, Vector3(end.x, floor_y, end.z), 1.0)
+
+## Lanzarse con las dos manos: vienen del braceo de la carrera (uno delante y otro detrás) y en unas
+## décimas quedan a la misma altura, en vez de volar uno arriba y otro abajo.
+func _empareja_brazos(dt: float) -> void:
+	var k := exp(-38.0 * dt)
+	for j in ["shoulder_", "elbow_"]:
+		var a: Vector3 = pose[j + "l"]
+		var b: Vector3 = pose[j + "r"]
+		var va: Vector3 = _pose_vel.get(j + "l", Vector3.ZERO)
+		var vb: Vector3 = _pose_vel.get(j + "r", Vector3.ZERO)
+		# x igual en los dos lados; y, z en espejo
+		var m := Vector3(a.x + b.x, a.y - b.y, a.z - b.z) * 0.5
+		var d := Vector3(a.x - b.x, a.y + b.y, a.z + b.z) * 0.5 * k
+		var vm := Vector3(va.x + vb.x, va.y - vb.y, va.z - vb.z) * 0.5
+		var vd := Vector3(va.x - vb.x, va.y + vb.y, va.z + vb.z) * 0.5 * k
+		pose[j + "l"] = m + d
+		pose[j + "r"] = Vector3(m.x - d.x, -m.y + d.y, -m.z + d.z)
+		_pose_vel[j + "l"] = vm + vd
+		_pose_vel[j + "r"] = Vector3(vm.x - vd.x, -vm.y + vd.y, -vm.z + vd.z)
+		(joints[j + "l"] as Node3D).rotation = pose[j + "l"]
+		(joints[j + "r"] as Node3D).rotation = pose[j + "r"]
+
+## Kong: la mano va del vuelo al apoyo (y al revés) por el camino recto. Mezclar los giros de las dos
+## posturas hacía rodar los brazos sobre sí mismos y los dos se iban hacia el mismo lado del cuerpo.
+func _baja_mano(c: String, meta: Vector3, w: float) -> void:
+	if w <= 0.001:
+		return
+	if w >= 0.999:
+		_limb_ik(c, meta, 1.0)
+		return
+	var hom: Node3D = joints["shoulder_" + c.substr(1, 1)]
+	var codo: Node3D = joints["elbow_" + c.substr(1, 1)]
+	var o := hom.global_position
+	var de := limb_end(c) - o
+	var a := meta - o
+	if de.length() < 0.05 or a.length() < 0.05:
+		_limb_ik(c, meta, w)
+		return
+	var alcance := (ARM_L1 + ARM_L2) * 0.999
+	var dir := de.normalized().slerp(a.normalized(), w).normalized()
+	var punto := o + dir * lerpf(de.length(), minf(a.length(), alcance), w)
+	var antes := hom.global_basis.orthonormalized()
+	_limb_ik(c, punto, 1.0)                       # postura de apoyo con la mano ya en ese punto
+	var apoyo := hom.global_basis.orthonormalized()
+	# la misma mano y el mismo codo girando lo mínimo desde la postura de vuelo: solo cambia hacia dónde mira el codo
+	hom.global_basis = antes
+	var ahora := (limb_end(c) - o).normalized()
+	var vuelo := Basis(Quaternion(ahora, (punto - o).normalized())) * antes
+	hom.global_basis = vuelo.orthonormalized().slerp(apoyo, w)
+	codo.force_update_transform()
+
+## El tobillo ya no flexiona más: el talón sube (la rodilla se dobla) y el pie apoya por el metatarso.
+func _talon(c: String) -> float:
+	if human == null or player.state == PlayerController.State.AIR:
+		return 0.0
+	return float(human.pie_falta.get(c.substr(1), 0.0))
+
+## Quieto de pie: el peso descansa siempre en un pie. La captura de reposo mueve la cadera y las
+## rodillas; el cuerpo baja lo justo para que el pie más bajo pise y el otro se asienta con la pierna.
+func _asienta_reposo() -> void:
+	var gy := player.sensor.ground_below(player.global_position + Vector3.UP * 0.5)
+	if gy == -INF:
+		return
+	var a := limb_end("fl").y
+	var b := limb_end("fr").y
+	var sobra := minf(a, b) - (gy + SOLE)
+	pivot.global_position.y -= clampf(sobra, -0.06, 0.14)
+	for c in ["fl", "fr"]:
+		var e := limb_end(c)
+		if e.y > gy + SOLE + 0.004 and e.y < gy + SOLE + 0.12:
+			_limb_ik(c, Vector3(e.x, gy + SOLE, e.z), 1.0)
 
 ## Posición en el mundo del extremo (centro de la mano / suela) de cada miembro.
 func limb_end(c: String) -> Vector3:
@@ -1286,13 +1665,34 @@ func limb_end(c: String) -> Vector3:
 		"fr": return (joints.knee_r as Node3D).global_transform * Vector3(0, -LEG_L2, 0)
 	return Vector3.ZERO
 
+## Las punteras miran adelante, algo abiertas, y no giran aunque lo hagan la cadera y la rodilla.
+func _rumbo_pies(w: float) -> void:
+	if human:
+		for sd in ["l", "r"]:
+			human.pie_rumbo[sd] = [(-global_basis.z).rotated(Vector3.UP, 0.16 if sd == "l" else -0.16), w]
+
+## Pies plantados: el punto en planta lo da quien los pone; la altura, el suelo que hay debajo.
+func _pies_en(l: Dictionary) -> Dictionary:
+	var out := {}
+	var y0 := player.global_position.y
+	for c: String in l:
+		var q: Vector3 = l[c]
+		var gy := player.sensor.ground_below(Vector3(q.x, y0 + 0.5, q.z))
+		# con el talón arriba el pie gira sobre la puntera: el tobillo avanza y la puntera no se mueve
+		var h := minf(_talon(c), 0.147)
+		q -= global_basis.z * (PUNTERA - sqrt(PUNTERA * PUNTERA - h * h))
+		out[c] = Vector3(q.x, (gy if absf(gy - y0) < 0.35 else y0) + SOLE + (q.y - y0) + _talon(c), q.z)
+	return out
+
 func _limb_ik(c: String, target: Vector3, w: float) -> void:
 	var side := "l" if c.ends_with("l") else "r"
 	if c.begins_with("h"):
 		var spine: Node3D = joints.spine
 		# El codo apunta hacia atrás del tronco (el antebrazo se flexiona hacia delante)
 		_ik(joints["shoulder_" + side], joints["elbow_" + side], target, ARM_L1, ARM_L2, spine.global_basis.z, 1.0, w)
-		_flat_hand(side, w)
+		# kong: la palma llega ya abierta y al frente, no se endereza en el último instante
+		var llega := player.state == PlayerController.State.VAULT and String(player.vault.get("kind", "")) in PlayerController.KONG_KINDS and player.vault_progress() < 0.3
+		_flat_hand(side, minf(w * 3.0, 1.0) if llega else w)
 	else:
 		var pelvis: Node3D = joints.pelvis
 		# La rodilla apunta hacia delante (la pierna se flexiona hacia atrás)
@@ -1821,6 +2221,34 @@ func _loco_at(name: String, cyc: float, joint: String) -> Quaternion:
 	var j := (i + 1) % n
 	return (qs[i][joint] as Quaternion).slerp(qs[j][joint], f - floorf(f))
 
+## Pie que está en el suelo en este punto de la carrera: el que tiene el muslo pasando de delante a
+## atrás con la rodilla casi estirada.
+func pie_de_apoyo() -> int:
+	return 1 if (pose.knee_r as Vector3).x > (pose.knee_l as Vector3).x else -1
+
+## Al caer sobre una pierna la carrera sigue por donde toca: la fase se pone en el momento en que ese
+## mismo pie está apoyado delante (si no, la zancada siguiente saldría con el pie cambiado).
+var _fase_cae := -1
+func _fase_tras_zancada() -> void:
+	var c: Dictionary = player.zancada.cae
+	if c.t > 0.05 or _dry or _fase_cae == player.zancada.cadena * 2 + int(c.p) or not loco.has("run"):
+		return
+	_fase_cae = player.zancada.cadena * 2 + int(c.p)
+	var s := "r" if int(c.p) > 0 else "l"
+	var mejor := INF
+	var cual := 0.0
+	for i in 32:
+		var cy := float(i) / 32.0
+		var h := MocapClip.canonical_euler(Basis(_loco_at("run", cy, "hip_" + s)).get_euler()).x
+		var h2 := MocapClip.canonical_euler(Basis(_loco_at("run", cy + 0.03, "hip_" + s)).get_euler()).x
+		var k := MocapClip.canonical_euler(Basis(_loco_at("run", cy, "knee_" + s)).get_euler()).x
+		var e := absf(h - 0.1) + 0.6 * absf(k + 0.35) + (1.0 if h2 > h else 0.0)
+		if e < mejor:
+			mejor = e
+			cual = cy
+	# a los 0,2 s (cuando la carrera ya manda) estará en ese punto
+	phase = cual * TAU - PI * cadence(maxf(player.speed(), 3.0)) * 0.12
+
 func _loco_bob(name: String, cyc: float) -> float:
 	var b: PackedFloat32Array = loco[name].bob
 	var n := b.size()
@@ -1987,6 +2415,15 @@ func _air_pose_base(p: Dictionary) -> void:
 	if tr.active:
 		_trick_pose(p, tr)
 		return
+	if player.air_kind == "stride":
+		var tq := player.time_to_ground()
+		var av := clampf(tr.air_time / maxf(tr.air_time + tq, 0.05), 0.0, 1.0)
+		var vf := sqrt(player.velocity.y * player.velocity.y + 2.0 * player.t.gravity * maxf(player.global_position.y - player._ground_y_at(player.global_position + player.horizontal_velocity() * tq + Vector3.UP * 0.5), 0.0))
+		Unilateral.aire(self, p, av, vf >= 6.4)
+		mocap_active = "zancada"
+		_force_blend = 24.0
+		last_phase = "zancada"
+		return
 	if player.air_kind == "precision":
 		_precision_air(p, tr)
 		return
@@ -2035,6 +2472,8 @@ func _run_jump_mocap(p: Dictionary, tr: TrickSystem) -> void:
 	# Salto nuevo (el tiempo en el aire vuelve a empezar): elige una de las variaciones
 	if tr.air_time < _rj_air or _rj_clip == null:
 		_rj_clip = run_jump_clips[_rj_rng.randi() % run_jump_clips.size()] if not run_jump_clips.is_empty() else run_jump_clip
+	if fija_salto >= 0:
+		_rj_clip = run_jump_clips[mini(fija_salto, run_jump_clips.size() - 1)]
 	_rj_air = tr.air_time
 	var c := _rj_clip
 	var ttg := player.time_to_ground()
@@ -2086,57 +2525,107 @@ func _dive_air(p: Dictionary) -> void:
 		# Forma del cuerpo de una zambullida capturada (Mixamo), según el avance real del vuelo
 		var prog := clampf(tr.air_time / maxf(tr.air_time + ttg, 0.05), 0.0, 1.0)
 		_apply(p, dive_clip.pose_at(lerpf(16.0, 42.0, prog)), 0.75)
+	_curva_dive(p, clampf(tr.air_time / maxf(tr.air_time + ttg, 0.05), 0.0, 1.0), imp)
+	if player.velocity.y < 0.0:
+		_encoge_cabeza(p, _smooth(1.0 - (ttg - 0.02) / 0.16))
 	last_phase = "impulso" if imp > 0.5 else ("recepcion" if land > 0.5 else "plancha")
 
 ## Salto de precisión: brazos lanzados al frente en el despegue (pies juntos), rodillas recogidas
 ## en el vuelo y, al llegar, piernas adelante buscando el borde y brazos al frente para equilibrar.
+var pies_punta := 0.0                    # tobillos estirados en el aire (rad): el pie sigue la línea de la pierna
+var _prec_inclina := 0.0                 # cuerpo entero inclinado sobre los pies (salto de precisión)
+var _prec_pies := 0.0                    # 0..1 pies clavados en su sitio este fotograma
+var _prec_suelo := 0.0
+var _prec_carga := false                 # el salto salió de la flexión de precisión (si no, no hay barrido de brazos)
+var _prec_aire := false                  # el último vuelo fue un salto de precisión
 func _precision_air(p: Dictionary, tr: TrickSystem) -> void:
 	var at := tr.air_time
 	var ttg := player.time_to_ground()
 	if not player.rail_hop.is_empty():         # de valla a valla: su propio reloj (tricks no corre aquí)
 		at = float(player.rail_hop.t)
 		ttg = float(player.rail_hop.dur) - at
-	var imp := _smooth(1.0 - at / 0.16)
-	var reach := _smooth(1.0 - ttg / 0.3) if player.velocity.y < 0.0 else 0.0
-	_apply(p, {"spine": Vector3(-0.3, 0, 0), "neck": Vector3(0.2, 0, 0),
-		"hip_l": Vector3(1.35, 0, -0.04), "hip_r": Vector3(1.35, 0, 0.04), "knee_l": Vector3(-1.7, 0, 0), "knee_r": Vector3(-1.7, 0, 0),
-		"shoulder_l": Vector3(1.45, 0, -0.18), "shoulder_r": Vector3(1.45, 0, 0.18), "elbow_l": Vector3(0.3, 0, 0), "elbow_r": Vector3(0.3, 0, 0)}, 1.0)
-	_apply(p, {"spine": Vector3(0.05, 0, 0), "hip_l": Vector3(-0.1, 0, 0), "hip_r": Vector3(-0.1, 0, 0),
-		"knee_l": Vector3(-0.15, 0, 0), "knee_r": Vector3(-0.15, 0, 0),
-		"shoulder_l": Vector3(2.3, 0, -0.2), "shoulder_r": Vector3(2.3, 0, 0.2)}, imp)
-	_apply(p, {"spine": Vector3(-0.35, 0, 0), "hip_l": Vector3(1.05, 0, -0.03), "hip_r": Vector3(1.05, 0, 0.03),
-		"knee_l": Vector3(-0.55, 0, 0), "knee_r": Vector3(-0.55, 0, 0),
-		"shoulder_l": Vector3(1.6, 0, -0.25), "shoulder_r": Vector3(1.6, 0, 0.25)}, reach)
-	_pre_land(p, 0.5)
-	last_phase = "impulso" if imp > 0.5 else ("recepcion" if reach > 0.5 else "vuelo")
+	var a := clampf(at / maxf(at + ttg, 0.05), 0.0, 1.0)
+	if not _prec_carga:
+		a = lerpf(0.24, 1.0, a)               # de valla a valla o soltándose de una barra: ya viene con el cuerpo reunido
+	_prec_inclina = SaltoPrecision.vuelo(p, a)
+	_prec_aire = true
+	pies_punta = SaltoPrecision.tobillo(a)
+	_prec_pies = maxf(1.0 - _smooth(a / 0.3), _smooth((a - 0.62) / 0.3)) if _prec_carga else _smooth((a - 0.62) / 0.3)
+	_force_blend = 30.0
+	if player.rail_hop.is_empty():
+		var cae_en := player.global_position.y + player.velocity.y * ttg - 0.5 * player.t.gravity * ttg * ttg
+		_pre_land(p, 0.6 * Recepciones._s((player.takeoff_y - cae_en - 1.6) / 1.2))
+	last_phase = "impulso" if a < 0.12 else ("recepcion" if a > 0.8 else "vuelo")
 
-## Salto de longitud: despegue a un pie (rodilla arriba), pedaleo en el aire con los brazos
-## girando y, al llegar, las dos piernas adelante para caer agrupado.
+## VOLTERETA DE HOMBRO: no rueda recto por la nuca, sino en diagonal, del hombro derecho a la cadera izquierda. El eje
+## de giro se abre HOMBRO_EJE y el tronco se tuerce para ofrecer el hombro; al salir vuelve a mirar al frente.
+const HOMBRO_EJE := 0.42
+const HOMBRO_TUERCE := 0.5
+func _de_hombro(b: Basis, w: float) -> Basis:
+	if w <= 0.0:
+		return b
+	return Basis(Vector3.UP, -HOMBRO_EJE * w) * b * Basis(Vector3.UP, (HOMBRO_EJE + HOMBRO_TUERCE) * w)
+
+## El cuerpo del dive no es una tabla: se arquea al lanzarse (pecho y cabeza arriba, piernas sueltas por detrás), pasa
+## por encima como un puente (cadera alta, tronco y piernas cayendo a cada lado) y llega ya redondo. `a` = avance del vuelo.
+func _curva_dive(p: Dictionary, a: float, imp: float) -> void:
+	var w := 1.0 - imp * 0.7
+	var K := func(v: Array) -> float: return Unilateral._k(v, a)
+	_apply(p, {"spine": Vector3(K.call([[0, 0.1], [0.3, 0.32], [0.55, -0.15], [0.8, -0.7], [1, -0.95]]), 0, 0),
+		"neck": Vector3(K.call([[0, 0.2], [0.35, 0.5], [0.65, 0.2], [1, -0.7]]), 0, 0),
+		# piernas largas y juntas durante todo el vuelo, con la cadera algo abierta; sólo se recogen al llegar las manos
+		"hip_l": Vector3(K.call([[0, -0.1], [0.25, -0.28], [0.55, -0.16], [0.8, 0.12], [1, 0.75]]), 0, -0.05),
+		"hip_r": Vector3(K.call([[0, -0.2], [0.25, -0.2], [0.55, -0.06], [0.8, 0.22], [1, 0.9]]), 0, 0.04),
+		"knee_l": Vector3(K.call([[0, -0.25], [0.18, -0.03], [0.8, -0.03], [0.9, -0.2], [1, -0.7]]), 0, 0),
+		"knee_r": Vector3(K.call([[0, -0.2], [0.18, -0.02], [0.8, -0.05], [0.9, -0.28], [1, -0.85]]), 0, 0),
+		"shoulder_l": Vector3(K.call([[0, 2.0], [0.35, 2.75], [0.7, 2.45], [1, 2.2]]), 0, -0.3),
+		"shoulder_r": Vector3(K.call([[0, 2.0], [0.35, 2.6], [0.7, 2.35], [1, 2.1]]), 0, 0.3),
+		"elbow_l": Vector3(K.call([[0, 0.5], [0.35, 0.25], [0.8, 0.4], [1, 0.75]]), 0, 0),
+		"elbow_r": Vector3(K.call([[0, 0.5], [0.35, 0.35], [0.8, 0.5], [1, 0.85]]), 0, 0)}, w)
+	pies_punta = -Unilateral._k([[0, 0.65], [0.3, 0.65], [1, 0.62]], a)
+
+## Hecho una bola al rodar: espalda redonda y rodillas recogidas (una algo más que la otra), pies estirados.
+func _redondo(p: Dictionary, w: float) -> void:
+	_apply(p, {"hip_l": Vector3(1.75, 0, -0.12), "hip_r": Vector3(2.0, 0, 0.1), "knee_l": Vector3(-1.8, 0, 0), "knee_r": Vector3(-2.15, 0, 0)}, w)
+	p.spine.x = lerpf(p.spine.x, minf(p.spine.x, -0.95), w)
+	pies_punta = -0.62 * w
+
+## Barbilla al pecho y cabeza vuelta hacia el lado contrario al hombro que apoya, con la espalda redonda.
+func _encoge_cabeza(p: Dictionary, w: float) -> void:
+	_apply(p, {"neck": Vector3(-1.1, 0.35, CABEZA_LADO), "spine": Vector3(-0.85, 0, 0)}, w)
+
+const CABEZA_LADO := 0.5
+func _entra_hombro(ang: float, p0: float) -> float:
+	return (_smooth((ang - 0.25) / 1.0) if p0 < 0.2 else 1.0) * (1.0 - _smooth((ang - 2.5) / 1.9))
+
+## Salto de longitud: despega con el pie izquierdo y la rodilla derecha arriba; la pierna de atrás pasa UNA vez
+## hacia delante, se junta con la otra y los dos pies van por delante para recibir. Sigue el avance del vuelo, no el
+## reloj: en un salto alto las piernas esperan recogidas en vez de seguir pedaleando.
 func _long_jump_air(p: Dictionary, tr: TrickSystem) -> void:
-	var at := tr.air_time
-	var imp := _smooth(1.0 - at / 0.18)
 	var ttg := player.time_to_ground()
-	var land := _smooth(1.0 - ttg / 0.36) if player.velocity.y < 0.0 else 0.0
-	var ph := at * 8.5
-	var sw := sin(ph)
-	p.spine.x = -0.25
-	p.neck.x = 0.15
-	p.hip_l.x = 0.75 + 0.85 * sw
-	p.hip_r.x = 0.75 - 0.85 * sw
-	p.knee_l.x = -0.5 - 0.9 * maxf(0.0, -sw)
-	p.knee_r.x = -0.5 - 0.9 * maxf(0.0, sw)
-	p.shoulder_l.x = 1.3 - 1.3 * sw
-	p.shoulder_r.x = 1.3 + 1.3 * sw
-	p.shoulder_l.z = -0.35; p.shoulder_r.z = 0.35
-	p.elbow_l.x = 0.4; p.elbow_r.x = 0.4
-	_apply(p, {"spine": Vector3(0.05, 0, 0), "hip_r": Vector3(1.6, 0, 0), "knee_r": Vector3(-1.6, 0, 0),
-		"hip_l": Vector3(-0.35, 0, 0), "knee_l": Vector3(-0.2, 0, 0),
-		"shoulder_l": Vector3(1.9, 0, -0.3), "shoulder_r": Vector3(-0.5, 0, 0.3)}, imp)
-	_apply(p, {"spine": Vector3(-0.45, 0, 0), "hip_l": Vector3(1.55, 0, -0.05), "hip_r": Vector3(1.55, 0, 0.05),
-		"knee_l": Vector3(-0.35, 0, 0), "knee_r": Vector3(-0.35, 0, 0),
-		"shoulder_l": Vector3(1.6, 0, -0.3), "shoulder_r": Vector3(1.6, 0, 0.3)}, land)
-	_pre_land(p, 0.5)
-	last_phase = "impulso" if imp > 0.5 else ("recepcion" if land > 0.5 else "pedaleo")
+	var dura := clampf(tr.air_time + ttg, 0.4, 0.85)
+	var a := 0.62 * clampf(tr.air_time / (0.62 * dura), 0.0, 1.0)
+	if player.velocity.y < 0.0:
+		a += 0.38 * clampf(1.0 - (ttg - 0.03) / (0.38 * dura), 0.0, 1.0)
+	p.hip_r = Vector3(Unilateral._k([[0, 0.7], [0.14, 1.45], [0.34, 1.25], [0.52, 1.0], [0.66, 1.15], [0.86, 1.4], [1, 0.95]], a), 0, 0.05)
+	p.knee_r = Vector3(Unilateral._k([[0, -1.2], [0.14, -1.6], [0.34, -1.1], [0.52, -0.85], [0.66, -0.95], [0.88, -0.28], [1, -0.4]], a), 0, 0)
+	p.hip_l = Vector3(Unilateral._k([[0, -0.4], [0.16, -0.55], [0.3, -0.35], [0.46, 0.5], [0.62, 1.15], [0.86, 1.4], [1, 0.95]], a), 0, -0.05)
+	p.knee_l = Vector3(Unilateral._k([[0, -0.15], [0.16, -0.4], [0.32, -1.15], [0.46, -1.45], [0.62, -1.0], [0.88, -0.28], [1, -0.4]], a), 0, 0)
+	# Brazos: el contrario a la rodilla sube en la batida; cuando las piernas van al frente, los dos bajan juntos y
+	# quedan estirados atrás y arriba (referencia del usuario: recepción de precisión), y así llegan al suelo
+	p.shoulder_l = Vector3(Unilateral._k([[0, 1.2], [0.16, 1.9], [0.36, 1.75], [0.8, -1.38], [1, -1.3]], a), 0, Unilateral._k([[0.4, -0.3], [0.84, -0.2]], a))
+	p.shoulder_r = Vector3(Unilateral._k([[0, -0.5], [0.16, -0.65], [0.4, 0.75], [0.8, -1.38], [1, -1.3]], a), 0, Unilateral._k([[0.4, 0.3], [0.84, 0.2]], a))
+	p.elbow_l = Vector3(Unilateral._k([[0, 0.9], [0.3, 0.5], [0.84, 0.08], [1, 0.15]], a), 0, 0)
+	p.elbow_r = Vector3(Unilateral._k([[0, 0.9], [0.3, 0.8], [0.84, 0.08], [1, 0.15]], a), 0, 0)
+	# Tronco: erguido en la batida y echado sobre las piernas al llegar, mirando dónde pisa
+	p.spine = Vector3(Unilateral._k([[0, -0.05], [0.3, 0.05], [0.55, -0.15], [0.86, -0.5], [1, -0.5]], a), 0, 0)
+	p.neck = Vector3(Unilateral._k([[0, 0.05], [0.5, 0.05], [1, 0.1]], a), 0, 0)
+	# Cayendo desde bastante más abajo manda la preparación de la recepción fuerte
+	var cae_en := player.global_position.y + player.velocity.y * ttg - 0.5 * player.t.gravity * ttg * ttg
+	_pre_land(p, 0.6 * Recepciones._s((player.takeoff_y - cae_en - 1.6) / 1.2))
+	pies_punta = -Unilateral._k([[0, 0.7], [0.3, 0.4], [0.55, 0.4], [0.8, 0.68], [1, 0.65]], a)
+	_prec_inclina = SaltoPrecision.bisagra(p)      # el tronco se echa adelante desde la cadera, sin joroba
+	last_phase = "impulso" if a < 0.12 else ("recepcion" if a > 0.8 else "pasada")
 
 ## Variante visual de la acrobacia en curso (cada truco tiene su propia ejecución).
 func trick_kind(tr: TrickSystem) -> String:
@@ -2276,7 +2765,7 @@ func _gather_pose(kind: String, rs: float, ph: float) -> Dictionary:
 		"front":
 			# Agrupado cerrado, cabeza metida, manos abrazando las espinillas
 			return {"spine": Vector3(-0.6, 0, 0), "neck": Vector3(-0.6, 0, 0),
-				"hip_l": Vector3(1.8, 0, -0.36), "hip_r": Vector3(1.77, 0, 0.36), "knee_l": Vector3(-1.55, 0, 0), "knee_r": Vector3(-1.52, 0, 0),
+				"hip_l": Vector3(1.8, 0, -0.17), "hip_r": Vector3(1.77, 0, 0.17), "knee_l": Vector3(-1.55, 0, 0), "knee_r": Vector3(-1.52, 0, 0),
 				"shoulder_l": Vector3(0.75, 0, 0.12), "shoulder_r": Vector3(0.75, 0, -0.12),
 				"elbow_l": Vector3(1.75, 0, 0), "elbow_r": Vector3(1.75, 0, 0)}
 		"webster":
@@ -2381,15 +2870,12 @@ func _gather_pose(kind: String, rs: float, ph: float) -> Dictionary:
 				"elbow_l": Vector3(0.05, 0, 0), "elbow_r": Vector3(0.05, 0, 0),
 				"hip_l": Vector3(-0.5, 0, 0), "hip_r": Vector3(-0.15, 0, 0),
 				"knee_l": Vector3(-0.1, 0, 0), "knee_r": Vector3(-0.15, 0, 0)}
-	# Backflip real: espalda algo redonda, rodillas a un palmo del pecho (muslo-tronco ~30°),
-	# rodillas flexionadas ~123° y las manos agarrando rodillas / espinillas con los codos
-	# flexionados; la cabeza neutra
-	# (Como un traceur: piernas abiertas, rodillas hacia delante a un palmo y medio del pecho (~30 cm),
-	# sin doblarlas del todo, manos en las espinillas y la cabeza metida hacia abajo, entre las piernas)
-	return {"spine": Vector3(-0.60, 0, 0), "neck": Vector3(-0.55, 0, 0),
-		"hip_l": Vector3(1.80, 0, -0.38), "hip_r": Vector3(1.77, 0, 0.38), "knee_l": Vector3(-1.5, 0, 0), "knee_r": Vector3(-1.47, 0, 0),
-		"shoulder_l": Vector3(0.85, 0, -0.3), "shoulder_r": Vector3(0.85, 0, 0.3),
-		"elbow_l": Vector3(1.2, 0, 0), "elbow_r": Vector3(1.2, 0, 0)}
+	# Backflip como en la foto de referencia del usuario: rodillas muy flexionadas (~130°) y algo abiertas, muslo a unos
+	# 40° del tronco, espalda larga (no una bola), cabeza en línea con ella y las manos cogiendo la rodilla por delante
+	return {"spine": Vector3(-0.4, 0, 0), "neck": Vector3(0.05, 0, 0),
+		"hip_l": Vector3(2.0, 0, -0.2), "hip_r": Vector3(1.95, 0, 0.2), "knee_l": Vector3(-2.3, 0, 0), "knee_r": Vector3(-2.22, 0, 0),
+		"shoulder_l": Vector3(0.95, 0, -0.35), "shoulder_r": Vector3(0.95, 0, 0.35),
+		"elbow_l": Vector3(1.5, 0, 0), "elbow_r": Vector3(1.5, 0, 0)}
 
 ## Cork: patada de la pierna de atrás (derecha si cork_side = 1) con los brazos arriba.
 const CORK_KICK := {"spine": Vector3(0.22, 0, 0), "neck": Vector3(0.35, 0, 0),
@@ -2451,10 +2937,14 @@ func _pre_land(p: Dictionary, k := 1.0) -> void:
 	if player.velocity.y >= 0.0:
 		return
 	var ttg := player.time_to_ground()
-	var reach := _smooth((0.34 - ttg) / 0.14)            # de 0,34 s a 0,2 s del suelo: piernas abajo
+	var vy := player.velocity.y
+	var cae_en := player.global_position.y + vy * ttg - 0.5 * player.t.gravity * ttg * ttg
+	var des := player.takeoff_y - cae_en
+	Recepciones.prepara(self, p, Recepciones._s((-des - 0.2) / 0.5), Recepciones._s((des - 0.8) / 1.4), _smooth((0.42 - ttg) / 0.2) * _smooth(ttg / 0.05) * k)
+	var reach := (1.0 - Recepciones._s((absf(des + 0.3) - 0.5) / 0.5)) * _smooth((0.34 - ttg) / 0.14)            # de 0,34 s a 0,2 s del suelo: piernas abajo
 	var absorb := _smooth((0.09 - ttg) / 0.09)           # al contacto: flexiona para amortiguar
 	_apply(p, LAND_REACH, reach * (1.0 - absorb) * k)
-	_apply(p, RECEPTION, absorb * 0.7)
+	_apply(p, RECEPTION if not player.air_kind in ["long", "precision"] else RECEPTION_PIERNAS, absorb * 0.7)
 
 ## Lanzándose a un muro (cat leap / salto de brazo): rodillas arriba y brazos al frente buscando
 ## el borde; ya cerca, los pies se adelantan para apoyarse en la pared.
@@ -2493,6 +2983,10 @@ const RECEPTION := {"spine": Vector3(-0.3, 0, 0), "neck": Vector3(0.15, 0, 0),
 	"hip_l": Vector3(0.8, 0, -0.08), "hip_r": Vector3(0.7, 0, 0.08), "knee_l": Vector3(-1.1, 0, 0), "knee_r": Vector3(-1.0, 0, 0),
 	"shoulder_l": Vector3(1.3, 0, -0.55), "shoulder_r": Vector3(1.3, 0, 0.55),
 	"elbow_l": Vector3(0.5, 0, 0), "elbow_r": Vector3(0.5, 0, 0)}
+
+## Lo mismo sin mover los brazos: el salto en carrera llega con ellos atrás y los adelanta al ceder las piernas.
+const RECEPTION_PIERNAS := {"spine": Vector3(-0.4, 0, 0), "hip_l": Vector3(0.95, 0, -0.08), "hip_r": Vector3(0.9, 0, 0.08),
+	"knee_l": Vector3(-0.8, 0, 0), "knee_r": Vector3(-0.75, 0, 0)}
 
 func _apply(p: Dictionary, vals: Dictionary, w: float) -> void:
 	if w <= 0.0:
@@ -2542,7 +3036,24 @@ func _mocap_for_kind(kind: String) -> MocapClip:
 		return mocap["back_tuck"]
 	return mocap.get(kind, null)
 
+## Mortal estirado (plancha): cuerpo largo, pecho abierto, piernas juntas y brazos pegados.
+const PLANCHA := {"spine": Vector3(0.1, 0, 0), "neck": Vector3(0.12, 0, 0),
+	"hip_l": Vector3(0.02, 0, 0.02), "hip_r": Vector3(0.02, 0, -0.02), "knee_l": Vector3(-0.12, 0, 0), "knee_r": Vector3(-0.12, 0, 0),
+	"shoulder_l": Vector3(0.35, 0, -0.75), "shoulder_r": Vector3(0.35, 0, 0.75),
+	"elbow_l": Vector3(0.35, 0, 0), "elbow_r": Vector3(0.35, 0, 0)}
+var _plancha := 0.0
+
 func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
+	_postura_mortal(p, tr)
+	# La plancha entra al dejar el suelo y se deshace para recibir
+	var quiere := tr.estirado() if tr.active else 0.0
+	_plancha = 0.0 if tr.air_time < 0.03 else maxf(_plancha, quiere)
+	var w := _plancha * _smooth((tr.air_time - 0.06) / 0.2) * (1.0 - _smooth(1.0 - (player.time_to_ground() - 0.04) / 0.26) if player.velocity.y < 0.0 else 1.0)
+	if w > 0.0:
+		_apply(p, PLANCHA, w)
+		grab_w *= 1.0 - w
+
+func _postura_mortal(p: Dictionary, tr: TrickSystem) -> void:
 	var kind := trick_kind(tr)
 	var mk := ""
 	if tr.air_time < _fv_air:
@@ -2552,6 +3063,7 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 			1: _front_mix = true
 			_: _front_mix = _var_rng.randf() < front_mixamo_chance
 		_back_alt = _var_rng.randf() < 0.5
+		if fija_captura >= 0: _back_alt = fija_captura == 1
 	_fv_air = tr.air_time
 	if not tr.all_settled():
 		if kind in ["back", "gainer"]:
@@ -2667,6 +3179,7 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 		# sin estirarse con los brazos arriba como en un despegue desde el suelo
 		imp = 0.0
 		gather = maxf(gather, 0.8)
+		pies_punta = -PIES_KONG * (1.0 - _smooth((tr.air_time - 0.12) / 0.2))
 	var ttg := player.time_to_ground()
 	var rec := 0.0
 	# Giro que aún falta hasta la vertical (rad): mientras el cuerpo siga inclinado las piernas
@@ -2898,14 +3411,17 @@ func _load_pose(p: Dictionary) -> float:
 ## Plancha de un kong real: brazos por delante con los codos sueltos, mirada al obstáculo, espalda
 ## algo arqueada, cadera ligeramente flexionada y las piernas escalonadas (la de impulso estirada
 ## atrás y la otra algo recogida), no una línea recta de las manos a los pies.
-const KONG_PLANCHA := {"spine": Vector3(0.12, 0.06, 0), "neck": Vector3(0.5, 0, 0),
-	"hip_l": Vector3(-0.08, 0, -0.05), "hip_r": Vector3(0.42, 0, 0.06),
-	"knee_l": Vector3(-0.3, 0, 0), "knee_r": Vector3(-0.75, 0, 0),
+## Tras empujar, los brazos salen lanzados hacia atrás (estirados, algo abiertos) con las rodillas todavía en el pecho.
+const KONG_ATRAS := {"shoulder_l": Vector3(-0.46, 0, -0.32), "shoulder_r": Vector3(-0.46, 0, 0.32),
+	"elbow_l": Vector3(0.15, 0, 0), "elbow_r": Vector3(0.15, 0, 0), "neck": Vector3(0.45, 0, 0)}
+const KONG_PLANCHA := {"spine": Vector3(0.12, 0.0, 0), "neck": Vector3(0.5, 0, 0),
+	"hip_l": Vector3(-0.12, 0, -0.06), "hip_r": Vector3(0.1, 0, 0.08),
+	"knee_l": Vector3(-0.2, 0, 0), "knee_r": Vector3(-0.3, 0, 0),
 	"shoulder_l": Vector3(2.65, 0, -0.22), "shoulder_r": Vector3(2.55, 0, 0.2),
 	"elbow_l": Vector3(0.3, 0, 0), "elbow_r": Vector3(0.38, 0, 0)}
 ## Despegue del kong: la pierna de impulso empuja estirada atrás, la otra rodilla sube al frente,
 ## el tronco se lanza hacia el obstáculo y los brazos van por delante (no sale como un palo).
-const KONG_TAKEOFF := {"spine": Vector3(-0.18, 0.08, 0), "neck": Vector3(0.3, 0, 0),
+const KONG_TAKEOFF := {"spine": Vector3(-0.18, 0.0, 0), "neck": Vector3(0.3, 0, 0),
 	"hip_l": Vector3(-0.3, 0, -0.04), "knee_l": Vector3(-0.22, 0, 0),
 	"hip_r": Vector3(0.95, 0, 0.05), "knee_r": Vector3(-1.15, 0, 0),
 	"shoulder_l": Vector3(2.2, 0, -0.25), "shoulder_r": Vector3(2.05, 0, 0.22),
@@ -2916,7 +3432,7 @@ const KONG_TAKEOFF := {"spine": Vector3(-0.18, 0.08, 0), "neck": Vector3(0.3, 0,
 ## empujar, vuelven al frente para equilibrar.
 ## Rodillas al pecho ENTRE los brazos con la espalda redondeada (con el tronco casi horizontal, una
 ## cadera de solo ~1,5 rad dejaba los muslos verticales: parecía ir a cuatro patas sobre la caja)
-const KONG_PASS := {"spine": Vector3(-0.5, 0.04, 0), "neck": Vector3(0.28, 0, 0),
+const KONG_PASS := {"spine": Vector3(-0.5, 0.0, 0), "neck": Vector3(0.28, 0, 0),
 	"hip_l": Vector3(2.2, 0, -0.12), "hip_r": Vector3(2.32, 0, 0.1),
 	"knee_l": Vector3(-2.3, 0, 0), "knee_r": Vector3(-2.38, 0, 0),
 	"shoulder_l": Vector3(1.25, 0, -0.28), "shoulder_r": Vector3(1.15, 0, 0.26),
@@ -3016,7 +3532,7 @@ const SEC_CH := {
 func _stop_layer(p: Dictionary, st: int, dt: float) -> void:
 	var spd := player.speed()
 	var S := PlayerController.State
-	if st != S.GROUND or not use_mixamo or stop_clips.is_empty():
+	if st != S.GROUND or not use_mixamo or stop_clips.is_empty() or not player.zancada.cae.is_empty() or player.zancada.cargando:
 		_stop_t = -1.0
 		_prev_speed = spd
 		return
@@ -3120,8 +3636,9 @@ func _naturalize(p: Dictionary, st: int) -> void:
 	var t := _nat_t
 	var k_l: Vector3 = p.knee_l
 	var k_r: Vector3 = p.knee_r
-	p.knee_l = Vector3(minf(k_l.x, NAT_KNEE[0]), k_l.y, k_l.z)
-	p.knee_r = Vector3(minf(k_r.x, NAT_KNEE[1]), k_r.y, k_r.z)
+	var kn := 0.25 if player.state == PlayerController.State.AIR and player.air_kind == "dive" else 1.0      # en la plancha las piernas van estiradas
+	p.knee_l = Vector3(minf(k_l.x, NAT_KNEE[0] * kn), k_l.y, k_l.z)
+	p.knee_r = Vector3(minf(k_r.x, NAT_KNEE[1] * kn), k_r.y, k_r.z)
 	var e_l: Vector3 = p.elbow_l
 	var e_r: Vector3 = p.elbow_r
 	p.elbow_l = Vector3(maxf(e_l.x, NAT_ELBOW[0]), e_l.y, e_l.z)
@@ -3162,7 +3679,16 @@ const SNAP_SKIP := ["Bar Swing", "Pole Spin", "Turn Vault", "Plancha Back", "Pla
 ## sus pies. Sin esto la cadera subía 45 cm de golpe al empezar el mortal, sin apoyo ninguno. El
 ## cuerpo sigue desde la altura que llevaba y esa diferencia se reparte en todo el vuelo.
 var _vault_com := -1.0                   # altura del centro del cuerpo sobre los pies en el vault
+var _vault_ade := Vector3.ZERO           # posición del centro del cuerpo respecto a los pies en el vault
+var _exit_ade := Vector3.ZERO            # adelanto que traía al soltar las manos: se deshace en unas décimas, sin tirón hacia atrás
 var _exit_drop := 0.0
+var _exit_sube := 0.0
+var _sube := 0.0
+var _cadera_y := 0.0
+var _cadera_v := 0.0
+const CADERA_ACEL := 30.0
+const EXIT_TARDE := 0.66
+var _era_mortal := false
 var _exit_t := 0.0
 
 func _vault_exit_height(st: int) -> void:
@@ -3173,11 +3699,16 @@ func _vault_exit_height(st: int) -> void:
 		if st == PlayerController.State.AIR and player.tricks.active:
 			_exit_drop = clampf(pivot.global_position.y - player.global_position.y - _vault_com, 0.0, 0.8)
 			_exit_t = maxf(player.time_to_ground(), 0.2)
+			_exit_sube = 1.0 if _era_mortal else 0.0
+			_exit_ade = ObstacleSensor.flat(_vault_ade - (pivot.global_position - player.global_position)).limit_length(0.5)
 		_vault_com = -1.0
 	if st != PlayerController.State.AIR:
 		_exit_drop = 0.0
+		_exit_ade = Vector3.ZERO
+	pivot.global_position += _exit_ade * (1.0 - _smooth(player.state_time / 0.35))
 	if _exit_drop > 0.0:
-		pivot.global_position.y -= _exit_drop * clampf(player.time_to_ground() / _exit_t, 0.0, 1.0)
+		# kong con mortal atrás: sube solo lo que da el empuje; la altura perdida al apoyarse se recupera ya cayendo
+		pivot.global_position.y -= _exit_drop * (clampf(player.time_to_ground() / (_exit_t * EXIT_TARDE), 0.0, 1.0) if _exit_sube > 0.0 else clampf(player.time_to_ground() / _exit_t, 0.0, 1.0))
 
 var _snap := 0.0
 var _snap_hold := 0.0
@@ -3205,8 +3736,36 @@ func _vault_snap(s: float, dt: float) -> float:
 		_snap_exit = s
 	elif _snap_exit >= 0.0 and s > _snap_exit:
 		want = _snap_hold * (1.0 - _sm01((s - _snap_exit) / maxf(1.0 - _snap_exit, 0.05)))
+	var suelta := _kong_suelta()
+	if suelta >= 0.0 and s > suelta:
+		# Kong: tras el empuje el cuerpo vuela en un solo arco; ya no se pega al muro (bajaba y luego botaba)
+		want = minf(lerpf(-0.02, KONG_PEGA, _sm01((s - suelta) / 0.22)) * (1.0 - _sm01((s - 0.6) / 0.4)), want if lo != INF else INF)
 	_snap = lerpf(_snap, want, 1.0 - exp(-25.0 * maxf(dt, 0.0)))
 	return _snap
+
+const KONG_PEGA := 0.6
+const GAINER_RECOGE := 0.07
+const PIES_KONG := 0.6
+const PALMA_ALTO := 0.082                # de la muñeca a la tapa con la palma plana (medido en la malla)
+const BRAZO_EMPUJA := 0.62
+const KONG_FIN := -0.02
+const KONG_ALZA := 0.01
+const CAB_ALZA := 0.02
+const DOBLE_GIRO := 1.9
+const DOBLE_EMP := -0.08
+## Momento en que las manos sueltan el muro en un kong (-1 si no es un kong de los que empujan hacia arriba)
+const GAINER_INC := 1.15
+## Cuánto manda el "kong con mortal atrás" sobre la postura del kong (entra suave si se pide con las manos ya apoyadas)
+func _kong_mortal() -> float:
+	return _smooth(float(player.vault.get("lift", 0.0))) if player.kong_flip_s() >= 0.0 else 0.0
+
+func _kong_suelta() -> float:
+	if _kong_de_cabeza():
+		return KONG_SUELTA
+	if _kong_doble():
+		return float(player.vault.hands[2][2])
+	var kn := _kong_normal()
+	return float(kn[1]) if not kn.is_empty() else -1.0
 
 static func _sm01(x: float) -> float:
 	x = clampf(x, 0.0, 1.0)
@@ -3374,11 +3933,15 @@ func _vault_pose(p: Dictionary) -> Basis:
 			# Muro ancho: la plancha dura hasta el apoyo (en el centro o al final) y el resto se desplaza
 			var k0: float = player.vault.get("k0", 0.28)
 			k0 = clampf(k0, 0.1, 0.6)
+			var kn := _kong_normal()
+			if not kn.is_empty():
+				k0 = kn[0]
+			var s1 := s
 			# Recogido hasta pasar entero el borde de detrás: no estira las piernas encima del muro
 			var hold := 1.0 - _smooth((s - _kong_clear_s()) / 0.1)
 			s = s * 0.28 / k0 if s < k0 else 0.28 + (s - k0) * 0.72 / (1.0 - k0)
 			var dive := _smooth(s / 0.3) * (1.0 - _smooth((s - 0.5) / 0.45))
-			if player.vault.get("gainer", false):
+			if player.vault.get("gainer", false) and kn.is_empty():
 				# Kong gainer: tras el apoyo sube las rodillas al pecho y se endereza ya agrupado
 				# para empezar el giro atrás encima del obstáculo
 				var tg := _smooth(s / 0.22) * (1.0 - _smooth((s - 0.2) / 0.22))
@@ -3389,8 +3952,11 @@ func _vault_pose(p: Dictionary) -> Basis:
 				p.shoulder_l.z = -0.2; p.shoulder_r.z = 0.2
 				p.neck.x = 0.35 * tg
 				return Basis(Vector3.RIGHT, -0.95 * tg + 0.25 * _smooth((s - 0.3) / 0.12))
-			var tk := _smooth((s - 0.15) / 0.2) * (1.0 - _smooth((s - 0.62) / 0.22))
-			tk = maxf(tk, _smooth((s - 0.15) / 0.2) * hold)
+			# estirado hasta que las manos tocan; entonces suben las rodillas entre los brazos
+			var tk0 := 0.15 if kn.is_empty() else 0.25
+			var tkd := 0.2 if kn.is_empty() else 0.15
+			var tk := _smooth((s - tk0) / tkd) * (1.0 - _smooth((s - (0.62 if kn.is_empty() else 0.84)) / (0.22 if kn.is_empty() else 0.16)))
+			tk = maxf(tk, _smooth((s - tk0) / tkd) * hold)
 			_kong_pass(p, tk)
 			var arms := lerpf(2.6, 1.55, _smooth((s - 0.2) / 0.2))
 			arms = lerpf(arms, 1.15, _smooth((s - 0.55) / 0.25))
@@ -3405,7 +3971,31 @@ func _vault_pose(p: Dictionary) -> Basis:
 			# Despegue pegado al muro: las dos piernas atrás desde el primer instante (la de delante de
 			# la zancada de carrera rozaría la cara del obstáculo)
 			_apply(p, KONG_CLOSE_TAKEOFF, (1.0 - _smooth(s / 0.3)) * (1.0 - _knee_room()))
+			if not kn.is_empty():
+				# empuja y sale lanzado: brazos atrás y rodillas en el pecho hasta que toca preparar la caída
+				p.spine.x *= 0.5
+				var gz := _kong_mortal()
+				_apply(p, KONG_ATRAS, _smooth((s1 - float(kn[1]) + 0.24) / 0.13) * (1.0 - gz))      # rápido: al soltar, la mano sale atrás y no se arrastra por la tapa
+				_apply(p, KONG_EXIT_LEGS, _smooth((s - 0.86) / 0.14) * 0.6)
+				# tumbado hasta el empuje; al soltar las manos el pecho se levanta (no sale de cabeza)
+				var alza := _smooth((s1 - float(kn[1]) + KONG_ALZA) / 0.16)
+				var inc := lerpf(1.5 * _smooth(s / 0.3), 0.5, alza) * (1.0 - 0.4 * _smooth((s - 0.75) / 0.25))
+				if gz > 0.0:
+					# Kong con mortal atrás: el pecho sube ya mientras las manos empujan, los hombros encima de los brazos rectos
+					# las rodillas entran entre los brazos en cuanto las manos tocan: los pies salvan el canto recogidos
+					var rec_g := _smooth((s1 - float(kn[0]) + GAINER_RECOGE) / 0.1) * gz
+					for k in ["hip_l", "hip_r", "knee_l", "knee_r"]:
+						p[k] = (p[k] as Vector3).lerp(KONG_PASS[k], rec_g)
+					p.spine = (p.spine as Vector3).lerp(KONG_PASS.spine, rec_g)
+					var em := _smooth((s1 - float(kn[0]) + 0.02) / maxf(player.kong_flip_s() - float(kn[0]), 0.05))
+					inc = lerpf(inc, lerpf(1.2 * _smooth(s / 0.28), GAINER_INC, em), gz)
+					p.spine.x *= 1.0 - 0.9 * em * gz
+					pies_punta = -PIES_KONG * em * gz      # los pies pasan estirados: la puntera no cuelga hacia la tapa
+					p.neck.x = lerpf(p.neck.x, 0.35, em * gz)
+				return Basis(Vector3.RIGHT, -inc)
 			_apply(p, KONG_EXIT_LEGS, _smooth((s - 0.55) / 0.3) * (1.0 - hold))
+			if player.vault.has("hands") and not player.vault.get("gainer", false):
+				_apply(p, KONG_ATRAS, _smooth((s1 - float(player.vault.hands[0][2]) + 0.06) / 0.13))      # tras empujar, brazos atrás
 			p.spine.x -= 0.15 * _smooth((s - 0.6) / 0.3)          # sale algo inclinado hacia delante, no echado atrás
 			return Basis(Vector3.RIGHT, -1.05 * maxf(dive, 0.55 * hold * _smooth((s - 0.2) / 0.1)) - 0.22 * _smooth((s - 0.6) / 0.3))
 		"Plancha Over":
@@ -3467,11 +4057,31 @@ func _vault_pose(p: Dictionary) -> Basis:
 		"Dive Kong":
 			# Llega en plancha con los brazos estirados por delante; recoge las piernas entre los
 			# brazos sobre el obstáculo y se endereza para caer (o quedar de pie arriba)
-			_kong_pass(p, sin(clampf(s * 1.25, 0.0, 1.0) * PI) * 0.95)
-			p.shoulder_l.x = lerpf(3.0, 0.4, _smooth(s / 0.7)); p.shoulder_r.x = p.shoulder_l.x
+			# (recogidas hasta que los pies han pasado el borde de detrás: así no hay que alzar el cuerpo de golpe)
+			var pasa := _kong_clear_s()
+			var pk := _smooth(s / 0.4) * (1.0 - _smooth((s - pasa) / 0.2))
+			_kong_pass(p, pk)
+			if _kong_de_cabeza():
+				# las rodillas suben entre los brazos con la espalda larga: no se hace una bola
+				p.spine.x *= 0.45
+			p.shoulder_l.x = lerpf(3.0, 0.4, _smooth(s / (0.5 if _kong_de_cabeza() else 0.7))); p.shoulder_r.x = p.shoulder_l.x
 			p.elbow_l.x = 0.12; p.elbow_r.x = 0.12
 			p.neck.x = 0.45 * (1.0 - s)
-			_apply(p, KONG_EXIT_LEGS, _smooth((s - 0.55) / 0.3))
+			if _kong_de_cabeza():
+				pk = _smooth(s / 0.3) * (1.0 - _smooth((s - 0.86) / 0.14))
+				_kong_pass(p, pk)
+				p.spine.x *= 0.45
+				p.neck.x = lerpf(0.45, 0.3, s)
+				p.shoulder_l.x = lerpf(2.6, 0.5, _smooth(s / 0.42)); p.shoulder_r.x = p.shoulder_l.x
+				_apply(p, KONG_ATRAS, _smooth((s - KONG_SUELTA + 0.14) / 0.2))      # con la mano aún apoyada: al soltar sale directa atrás
+				_apply(p, KONG_EXIT_LEGS, _smooth((s - 0.88) / 0.12) * 0.6)
+			else:
+				_apply(p, KONG_EXIT_LEGS, _smooth((s - pasa) / 0.25))
+			var p0k := float(player.vault.get("pitch0", 0.0))
+			if p0k > 0.3:
+				# Viene ya de cabeza: sigue tumbado con la cadera alta hasta empujar con las manos; no se pone de pie antes
+				# y al soltarlas levanta el pecho
+				return Basis(Vector3.RIGHT, -lerpf(lerpf(p0k, 1.15, _smooth(s / 0.35)), 0.5, _smooth((s - KONG_SUELTA + CAB_ALZA) / 0.24)) * (1.0 - 0.4 * _smooth((s - 0.75) / 0.25)))
 			# Se tumba en plancha en el primer cuarto (sin saltos de orientación) y se endereza al final
 			return Basis(Vector3.RIGHT, -1.15 * minf(_smooth(s / 0.22), sin(PI * (0.3 + 0.7 * s))))
 		"Double Kong":
@@ -3494,7 +4104,8 @@ func _vault_pose(p: Dictionary) -> Basis:
 			var ext := _smooth((s - clr) / 0.12)
 			# Cuerpo lanzado: brazos al frente, piernas atrás algo escalonadas (no un tablón)
 			_apply(p, KONG_PLANCHA, 1.0)
-			_apply(p, KONG_TAKEOFF, (1.0 - _smooth(s / maxf(a1, 0.08))) * _knee_room())
+			_apply(p, KONG_TAKEOFF, (1.0 - _smooth(s / maxf(a1 * 0.7, 0.06))) * _knee_room())      # las dos piernas atrás ANTES de tocar: ninguna rodilla cuelga junto al canto
+			_apply(p, {"hip_r": Vector3(-0.16, 0, 0.06), "knee_r": Vector3(-0.22, 0, 0)}, _smooth(s / maxf(a1 * 0.7, 0.06)))
 			# Llegando al segundo apoyo casi vertical: cadera algo carpada y la mirada a las manos
 			_apply(p, {"hip_l": Vector3(0.55, 0, -0.03), "hip_r": Vector3(0.5, 0, 0.03), "neck": Vector3(0.7, 0, 0),
 				"shoulder_l": Vector3(2.95, 0, -0.15), "shoulder_r": Vector3(2.95, 0, 0.15)}, mid * (1.0 - tk2))
@@ -3505,13 +4116,12 @@ func _vault_pose(p: Dictionary) -> Basis:
 				_kong_pass(tp, 1.0)
 				_apply(p, tp, tk2)
 			_apply(p, KONG_EXIT_LEGS, ext)
-			_apply(p, {"shoulder_l": Vector3(1.2, 0, -0.3), "shoulder_r": Vector3(1.2, 0, 0.3),
-				"elbow_l": Vector3(0.4, 0, 0), "elbow_r": Vector3(0.4, 0, 0)}, ext)
+			_apply(p, KONG_ATRAS, _smooth((s - b2 + 0.12) / 0.16))      # tras el segundo empuje, brazos atrás
 			# Inclinación: plancha (~60°) → casi vertical en el segundo apoyo (cadera sobre las
 			# manos y piernas arriba, ~130°) → las piernas bajan recogidas entre los brazos, se
 			# endereza y queda de pie al pasar el muro
 			var tilt2 := -1.05 * pre
-			tilt2 = lerpf(tilt2, -2.25, mid)
+			tilt2 = lerpf(tilt2, -DOBLE_GIRO, mid)
 			tilt2 = lerpf(tilt2, -0.2, _smooth((s - a2 - 0.08) / maxf(clr - a2 - 0.04, 0.08)))
 			tilt2 = lerpf(tilt2, 0.0, ext)
 			return Basis(Vector3.RIGHT, tilt2)

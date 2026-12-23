@@ -15,7 +15,7 @@ var _rotos := {}          # "vano.trozo" -> [[malla, material de la obra]]
 var grupos := {}          # vanos que caen: número -> cuerpo con sus mallas y sus cajas
 var _mat := {}
 var optimo := false       # trozos de CELDA metros con niveles de detalle automáticos
-const CELDA := 13.0
+const CELDA := 22.0
 
 func tex(f: String, mip := true) -> Texture2D:
 	if dir.begins_with("res://"):
@@ -405,6 +405,15 @@ func _colision() -> void:
 			grupo(int(c[7])).add_child(s)
 		else:
 			b.add_child(s)
+	for p in man.get("macizos", []):                # fustes, escalones redondos y estatuas: con su forma, no en caja
+		var mc := CollisionShape3D.new()
+		var mp := ConvexPolygonShape3D.new()
+		var mq := PackedVector3Array()
+		for q in p:
+			mq.append(Vector3(q[0], q[1], q[2]))
+		mp.points = mq
+		mc.shape = mp
+		b.add_child(mc)
 	# rampas invisibles en los escalones: (x, z del pie, z de arriba, alto, ancho)
 	for r in rampas:
 		var cs := CollisionShape3D.new()

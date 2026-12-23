@@ -1,7 +1,7 @@
 class_name Replay
 extends Node
 ## Repetición: graba siempre los últimos segundos del atleta (posición, orientación y todas las
-## articulaciones ya resueltas con la IK) y los reproduce con cámara libre, POV o dron, a cámara
+## articulaciones ya resueltas con la IK, y cada hueso del atleta tal como se vio) y los reproduce con cámara libre, POV o dron, a cámara
 ## lenta si se quiere, para ver y grabar con el móvil un buen combo.
 
 const MAX_T := 15.0               # segundos guardados
@@ -34,6 +34,7 @@ func setup(g: Node) -> void:
 	game = g
 	rig = g.rig
 	player = g.player
+	process_priority = 100                # graba después de que el cuerpo haya terminado su postura
 	_joint_names = rig.joints.keys()
 	cam = Camera3D.new()
 	cam.name = "ReplayCamera"
@@ -79,7 +80,17 @@ func _capture() -> Dictionary:
 	var js: Array[Transform3D] = []
 	for n in _joint_names:
 		js.append((rig.joints[n] as Node3D).transform)
-	return {"t": _clock, "p": player.global_transform, "r": rig.transform, "pv": rig.pivot.transform,
+	# Los huesos se guardan ya terminados: el agarre de las manos, los brazos que no atraviesan las piernas, los tobillos y los
+	# hombros se resuelven sobre el esqueleto, y sin ellos la repetición enseñaba fallos que en el juego no están
+	var hs: Array[Transform3D] = []
+	if rig.human and rig.human.skeleton:
+		var sk: Skeleton3D = rig.human.skeleton
+		for i in sk.get_bone_count():
+			hs.append(sk.get_bone_pose(i))
+	var mu := []
+	for n in get_tree().get_nodes_in_group("repetible"):
+		mu.append([n, n.graba()])
+	return {"h": hs, "mu": mu, "t": _clock, "p": player.global_transform, "r": rig.transform, "pv": rig.pivot.transform,
 		"b": rig.body.transform, "j": js, "g": rig.grab_w}
 
 func can_start() -> bool:
@@ -97,6 +108,8 @@ func start() -> bool:
 	play_t = float(frames[0].t)
 	player.set_physics_process(false)
 	rig.set_process(false)
+	for n in get_tree().get_nodes_in_group("repetible"):
+		n.set_physics_process(false)
 	game.router.enabled = false
 	game.camera.set_process(false)
 	_prev_cam = get_viewport().get_camera_3d()
@@ -117,6 +130,8 @@ func stop() -> void:
 	_apply(_live)
 	player.set_physics_process(_was.get("player", true))
 	rig.set_process(_was.get("rig", true))
+	for n in get_tree().get_nodes_in_group("repetible"):
+		n.set_physics_process(true)
 	game.router.enabled = _was.get("router", true)
 	game.camera.set_process(_was.get("camera", true))
 	if _prev_cam and is_instance_valid(_prev_cam):
@@ -180,7 +195,11 @@ func _lerp_frame(a: Dictionary, b: Dictionary, w: float) -> Dictionary:
 	var js: Array[Transform3D] = []
 	for k in a.j.size():
 		js.append((a.j[k] as Transform3D).interpolate_with(b.j[k], w))
-	return {"t": lerpf(a.t, b.t, w), "p": (a.p as Transform3D).interpolate_with(b.p, w), "r": (a.r as Transform3D).interpolate_with(b.r, w),
+	var hs: Array[Transform3D] = []
+	if a.h.size() == b.h.size():
+		for k in a.h.size():
+			hs.append((a.h[k] as Transform3D).interpolate_with(b.h[k], w))
+	return {"h": hs, "mu": a.mu, "t": lerpf(a.t, b.t, w), "p": (a.p as Transform3D).interpolate_with(b.p, w), "r": (a.r as Transform3D).interpolate_with(b.r, w),
 		"pv": (a.pv as Transform3D).interpolate_with(b.pv, w), "b": (a.b as Transform3D).interpolate_with(b.b, w), "j": js,
 		"g": lerpf(a.g, b.g, w)}
 
@@ -197,7 +216,15 @@ func _apply(f: Dictionary) -> void:
 	if rig.skin_body:
 		rig.skin_body.sync()
 	if rig.human:
-		rig.human.sync(float(f.g))
+		var sk: Skeleton3D = rig.human.skeleton
+		if sk and (f.h as Array).size() == sk.get_bone_count():
+			for i in f.h.size():
+				sk.set_bone_pose(i, f.h[i])
+		else:
+			rig.human.sync(float(f.g))
+	for m: Array in f.mu:
+		if is_instance_valid(m[0]):
+			m[0].repite(m[1])
 
 func _update_camera(dt: float) -> void:
 	var focus := (rig.joints["pelvis"] as Node3D).global_position

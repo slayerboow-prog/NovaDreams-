@@ -152,6 +152,9 @@ func reset(kind := "run", speed := 0.0) -> void:
 	twist_combined = false
 	post_twist_flip = false
 	twist_end_at = -1.0
+	tb_meta = INF
+	clava_al_soltar = false
+	_mortal_t0 = -1.0
 
 func has_rotation() -> bool:
 	if not active:
@@ -486,10 +489,121 @@ const PLAN_MAX_RATE := 44.0          # rad/s: más rápido no es creíble
 const PLAN_LET_GO := 16.0
 const PLAN_EXTRA := 0.15             # s que se puede alargar el mortal para acabar a la vez (desde muy alto no se estira más)
 const PLAN_END := 0.12               # s antes de caer: ya está recto para aterrizar
+
+## REPARTO DEL GIRO EN EL VUELO. Un mortal gira desde que despega hasta que toca el suelo, dure lo que dure
+## el salto: ni acaba arriba y baja de pie, ni se frena de golpe. El tirabuzón va dentro, a una sola
+## velocidad: al empezar se decide cuántas vueltas caben y todas salen iguales.
+const REPARTO := ["back", "front", "side", "aerial", "cork", "chutada", "gainer", "webster"]
+const MANTENIDO := 12.6                # rad/s: dos vueltas por segundo, bien agrupado
+const MORTAL_FIN := 0.02               # s antes de tocar el suelo en que queda vertical
+const TB_FIN := 0.03                   # s antes de tocar el suelo en que acaba el tirabuzón
+const TB_MAX := 23.5                   # rad/s: 3,7 vueltas por segundo, un tirabuzón de élite
+const TB_MIN := 9.0                    # GIRO apenas inclinado: una vuelta tranquila
+const TB_DESDE := 0.55                 # rad de mortal: antes de esto aún está de pie y no gira
+const TB_DECIDE := 0.1                 # s para acabar de inclinar GIRO antes de fijar las vueltas
+var tb_meta := INF                     # ángulo (con signo) en que acaba el tirabuzón; INF = sin plan
+var tb_t := 0.0                        # s desde que se fijó el plan
+var clava_al_soltar := false           # hay otro mortal pedido: al soltar GIRO se clava y sigue agrupado
+var _mortal_t0 := -1.0                 # momento del vuelo en que empezó el mortal
+
+func reparte() -> bool:
+	return layout_twist and active and style in REPARTO and (dir.pitch != 0 or dir.roll != 0) and _time_left < INF
+
+## Peso del giro según el momento del vuelo (0 despegue, 1 suelo): coge velocidad al agruparse y la
+## pierde al abrirse, como un cuerpo que conserva su impulso.
+static func _peso(k: float, vueltas: int) -> float:
+	var fin := 0.7 if vueltas <= 1 else 0.8
+	return lerpf(0.6, 1.0, smoothstep(0.0, 0.16, k)) * lerpf(1.0, fin, smoothstep(0.7, 1.0, k))
+
+## 0..1: con mucho vuelo por delante el mortal gira despacio, y un cuerpo que gira despacio va estirado
+## (plancha), no hecho una bola.
+func estirado() -> float:
+	if not reparte() or _mortal_t0 < 0.0 or style == "side" or dir.twist != 0:
+		return 0.0
+	var medio: float = TAU * maxf(maxf(goal.pitch, goal.roll), 1.0) / maxf(air_time - _mortal_t0 + _time_left, 0.1)
+	return smoothstep(6.2, 4.3, medio)
+
+## Velocidad (rad/s) para que `falta` radianes acaben justo al llegar al suelo, con esa forma.
+func _ritmo_mortal(falta: float, queda: float, vueltas: int) -> float:
+	var ido := maxf(air_time - _mortal_t0, 0.0)
+	var todo := ido + queda
+	var k := ido / todo
+	var suma := 0.0
+	for i in 12:
+		suma += _peso(k + (1.0 - k) * (float(i) + 0.5) / 12.0, vueltas)
+	return falta * _peso(k, vueltas) / maxf(suma / 12.0 * queda, 0.001)
+
+## GIRO inclinado dentro de un mortal: vueltas enteras que caben y velocidad constante hasta el suelo.
+## Al soltarlo acaba en el medio tirabuzón que tocaba, repartido en lo que queda de vuelo.
+func _tirabuzon(x: float, u: float, dt: float) -> void:
+	var queda := maxf(_time_left - TB_FIN, dt)
+	if u > 0.0:
+		var s := 1.0 if x > 0.0 else -1.0
+		if _flip_prog() < TB_DESDE and absf(total.twist) < 0.01:
+			dir.twist = int(s)
+			return
+		if tb_meta == INF or signf(rate.twist) == -s or not twist_hold:
+			tb_meta = INF
+			tb_t = 0.0
+		tb_t += dt
+		if tb_meta == INF or tb_t <= TB_DECIDE:
+			var aqui: float = total.twist * s
+			var g := clampf((absf(x) - TWIST_DEAD) / (TWIST_MODE_AT - TWIST_DEAD), 0.0, 1.0)
+			var llega: float = aqui + lerpf(TB_MIN, TB_MAX, g) * queda
+			var n := floorf(llega / TAU + 0.06) * TAU
+			if n < aqui + 0.3:
+				n = floorf(llega / PI + 0.1) * PI          # ya no cabe entera: media
+			if n >= aqui + 0.3 and (tb_meta == INF or n > tb_meta * s):
+				tb_meta = n * s
+			elif tb_meta == INF:
+				tb_meta = total.twist                  # sin tiempo: no lo empieza
+	elif twist_hold or tb_meta == INF:
+		# Recién soltado: acaba en el medio tirabuzón siguiente (un toque corto, en el cuarto)
+		var s := signf(rate.twist)
+		if s == 0.0:
+			tb_meta = total.twist
+		else:
+			var aqui: float = total.twist * s
+			var paso := QUARTER if aqui < QUARTER * 0.8 else PI
+			tb_meta = ceilf((aqui + absf(rate.twist) * 0.02) / paso - 0.02) * paso * s
+	twist_hold = u > 0.0
+	var falta: float = tb_meta - total.twist
+	if absf(falta) < 0.004:
+		total.twist = tb_meta
+		rate.twist = 0.0
+		settled.twist = true
+		if absf(total.twist) < 0.01 and u == 0.0:
+			dir.twist = 0
+			twist_manual = false
+		return
+	settled.twist = false
+	dir.twist = 1 if falta > 0.0 else -1
+	var v := minf(absf(falta) / queda, TB_MAX * 1.15)
+	if post_twist_flip and u == 0.0:
+		v = maxf(v, TB_MAX * 0.8)            # se ha pedido otro mortal: el tirabuzón se clava y sigue agrupado
+	rate.twist = move_toward(rate.twist, signf(falta) * v, 700.0 * dt)
+	total.twist += signf(rate.twist) * minf(absf(rate.twist) * dt, absf(falta)) if signf(rate.twist) == signf(falta) else rate.twist * dt
+
 func twist_input(x: float, dt: float, t: MoveTuning, held := false) -> void:
 	flip_tw_boost = 1.0
 	if _twist_locked():
 		x = 0.0
+	if reparte() and (absf(x) > TWIST_DEAD or (twist_manual and not held)):
+		var ux := clampf((absf(x) - TWIST_DEAD) / (1.0 - TWIST_DEAD), 0.0, 1.0)
+		twist_mode = absf(x) >= TWIST_MODE_AT
+		if ux > 0.0:
+			if not twist_manual:
+				tb_meta = INF
+				twist_hold = false
+			twist_manual = true
+			if (style == "back" and linked and takeoff_kind in ["run", "stand"]) or style == "chutada":
+				style = "cork"
+		elif clava_al_soltar and not held:
+			clava_al_soltar = false
+			_mark_post_twist()
+		_tirabuzon(x, ux, dt)
+		return
+	tb_meta = INF
 	# El tirabuzón va dentro del mortal: al acabar el mortal (o a punto de tocar el suelo) se da
 	# por soltado GIRO y para en el medio tirabuzón siguiente; nunca gira de pie
 	if active and int(dir.get("pitch", 0)) != 0 and float(goal.get("pitch", 0)) > 0.0:
@@ -839,6 +953,19 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 		if ax == "twist" and twist_manual:
 			_step_manual_twist(dt)
 			continue
+		if ax == "twist" and not post_twist_flip and reparte() and not settled.twist:
+			# Tirabuzón pedido de una vez (cork, mortal con giro): la misma velocidad de principio a fin
+			var mio: float = maxf(goal.twist * twist_period - absf(total.twist), 0.0)
+			if _flip_prog() >= TB_DESDE:
+				var v := minf((mio + TAU * twist_queue.size()) / maxf(raw_left - TB_FIN, dt), TB_MAX * 1.3)
+				var da := minf(v * dt, mio)
+				rate.twist = s * v
+				total.twist += s * da
+				if mio - da < 0.004:
+					total.twist = s * goal.twist * twist_period
+					rate.twist = 0.0
+					settled.twist = true
+			continue
 		if ax == "twist" and style == "cork" and not settled.twist:
 			# Cork: primero sube la cadera y los hombros van atrás (inversión, como un cheat gainer);
 			# el tirabuzón se cierra después, rápido, y termina antes de abrirse para aterrizar.
@@ -875,6 +1002,10 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 			# un ritmo agrupado que se aprecia (~0,57 s por vuelta); con altura salen dobles,
 			# triples... y la velocidad se reparte para que cada vuelta se vea
 			var fit := int(floor((prog + maxf(time_left - 0.14, 0.0) * GESTURE_HOLD_RATE * spin_bonus) / period))
+			if reparte() and tuck_time > 0.18:
+				# Botón mantenido de verdad (no un toque): el mortal ocupa todo el vuelo, así que la cuenta
+				# se hace con el vuelo entero
+				fit = maxi(fit, int(floor((prog + maxf(raw_left - MORTAL_FIN, 0.0) * MANTENIDO * spin_bonus) / period)))
 			if fit > goal[ax]:
 				goal[ax] = fit
 				if not _recal.has(ax):
@@ -898,6 +1029,22 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 			else:
 				rate[ax] = 0.0
 				continue
+		if ax != "twist" and reparte() and assist > 0.25:
+			# El mortal ocupa todo el vuelo: llega a la vertical al tocar el suelo
+			if _mortal_t0 < 0.0:
+				_mortal_t0 = air_time - dt
+			var falta: float = goal[ax] * TAU - prog
+			var queda := maxf(raw_left - MORTAL_FIN, dt)
+			var v := minf(_ritmo_mortal(falta, queda, goal[ax]), HUMAN_FLIP_MAX * minf(spin_bonus, 1.1))
+			spotting = falta < TAU * 0.3
+			var da := minf(v * dt, falta)
+			rate[ax] = s * v
+			total[ax] += s * da
+			if falta - da < 0.002:
+				total[ax] = s * goal[ax] * TAU
+				rate[ax] = 0.0
+				settled[ax] = true
+			continue
 		var goal_ok: bool = next_stop >= goal[ax] * period - 0.001
 		var spot: bool = (not held or force_spot or ax == "twist" or (style == "side" and ax == "roll")) and rem < window and goal_ok
 		if spot:
@@ -977,7 +1124,7 @@ func _update_basis() -> void:
 ## va con el tirabuzón real; al final coincide con el tirabuzón real (la recepción no cambia).
 func shown_twist() -> float:
 	var fax := "pitch" if dir.pitch != 0 else ("roll" if dir.roll != 0 else "")
-	if fax == "" or not twist_in_flip or style in ["chutada", "side"] or absf(total.twist) < 0.001:
+	if fax == "" or not twist_in_flip or (layout_twist and style in REPARTO) or style in ["chutada", "side"] or absf(total.twist) < 0.001:
 		return total.twist
 	var fp := clampf(absf(float(total[fax])) / (TAU * maxf(float(goal[fax]), 1.0)), 0.0, 1.0)
 	return total.twist * smoothstep(0.02, 0.18 if style == "cork" else 0.28, fp)

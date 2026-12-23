@@ -50,6 +50,15 @@ def block(x, y, z, sx, sy, sz, mat='trim', b=.025, a=0, k=(0, .2, None, 0), jit=
     t = top or 1; c = [rot((u * sx / 2 * w, v * sy / 2 * w), a, (x, y)) + (h,) for h, w in ((z, 1), (z + sz, t)) for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
     hexa(c, b, mat, k, jit, skip, swap)
     if col: COL.append((x, y, z + sz / 2, sx, sy, sz, a))
+MAC = []    # colisión de forma libre: nubes de puntos convexas (fustes redondos, escalones en rampa, estatuas)
+CIR = []    # (x, y, r): lo que ocupan en planta, para no plantar hierba dentro
+def macizo(pts): MAC.append([tuple(float(v) for v in p) for p in pts])
+def casco(P):
+    """Envoltura convexa aproximada de una malla."""
+    P = np.asarray(P); macizo([P[np.argmax(P @ np.array([math.cos(t) * math.cos(e), math.sin(t) * math.cos(e), math.sin(e)]))] for e in (-1.4, -.6, 0, .6, 1.1, 1.5) for t in np.linspace(0, math.tau, 8, endpoint=False)])
+    CIR.append((*((P.min(0) + P.max(0)) / 2)[:2], float(np.ptp(P[:, :2], axis=0).min()) / 2))
+def cono(x, y, z0, z1, r0, r1, n=12):
+    macizo([(x + r * math.cos(math.tau * i / n), y + r * math.sin(math.tau * i / n), z) for r, z in ((r0, z0), (r1, z1)) for i in range(n)]); CIR.append((x, y, max(r0, r1)))
 def solid(x0, y0, z0, x1, y1, z1): COL.append(((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, 0))
 
 def grid(mat, o, du, dv, lu, lv, kf, step=.35, us=(), vs=(), hole=None, amp=.012, nrm=None, off=(0, 0)):

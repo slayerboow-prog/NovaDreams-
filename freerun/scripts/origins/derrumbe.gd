@@ -7,7 +7,8 @@ extends Node3D
 ##   3. IMPACTO   golpe, polvo, esquirlas y sacudida según la masa, la velocidad y la distancia.
 ##   4. REPOSO    rebota, rueda y resbala hasta pararse solo; ya quieto es suelo firme, y si otro lo golpea vuelve a moverse; lejos del jugador se funden en pocas mallas.
 ## Lo que se pisa depende solo del reloj de la rotura, nunca de la simulación: la prueba es siempre igual.
-## Los trozos en movimiento no tocan al personaje: no pueden aplastarlo ni dejarlo atrapado.
+## Una piedra lanzada golpea; en cuanto pierde velocidad ya es maciza para el personaje, que puede pisarla y trepar por ella.
+## Si el derrumbe lo deja cubierto, sale empujado hacia arriba hasta quedar de pie encima: nunca se queda dentro.
 
 signal tramo_roto(vano: int, tramo: int)
 signal impacto(pos: Vector3, fuerza: float)
@@ -282,18 +283,213 @@ func _physics_process(dt: float) -> void:
 				_reciclar(vanos[i])
 	max_activos = maxi(max_activos, activos)
 	_alcanzar()
+	_sacar(dt)
+	_despejar(dt)
+
+var camara: Node                          # la del juego (CameraRig)
+var _sueltos := 0
+var _tapan := {}                          # trozo -> segundos que le quedan sin dibujarse
+const DESTAPA_T := 0.3
+
+## La cámara no choca con los cascotes (se quedaba encerrada debajo, a oscuras): pasa a través, y el trozo que quede
+## entre ella y el atleta no se dibuja mientras tape. Sigue siendo macizo y dando sombra.
+func _despejar(dt: float) -> void:
+	if camara == null or not is_instance_valid(camara) or not jugador:
+		return
+	var rids: Array[RID] = []
+	var de := {}
+	for va in vanos.values():
+		if va.fundido or not va.roto:
+			continue
+		for tr in va.trozos:
+			if tr.libre and not tr.malla.is_empty() and is_instance_valid(tr.body):
+				rids.append(tr.body.get_rid())
+				de[tr.body.get_rid()] = tr
+	# por debajo de un vano que sigue en pie: el tablero es un techo a un palmo de la cámara
+	var pj := to_local(jugador.global_position)
+	var pc := to_local(camara.cam.global_position)
+	var techo := []
+	if pj.y < -1.2 and absf(pj.z) < 3.2:
+		for va in vanos.values():
+			if not (va is Columna) and not va.fundido and va.x + va.ancho * 0.5 > minf(pj.x, pc.x) - 1.0 and va.x - va.ancho * 0.5 < maxf(pj.x, pc.x) + 1.0:
+				techo.append(va)
+				for l in va.suelo.values():
+					for b in l:
+						if is_instance_valid(b):
+							rids.append((b as StaticBody3D).get_rid())
+				if va.roto:                        # a medio romper: lo que aún cuelga tampoco se dibuja
+					for tr in va.trozos:
+						if not tr.libre and not tr.malla.is_empty():
+							_tapan[tr] = DESTAPA_T
+	for va in vanos.values():
+		if va.fundido or va is Columna:
+			continue
+		var oculto: bool = va in techo
+		if oculto != bool(va.entero.get_meta("oculto", false)):
+			va.entero.set_meta("oculto", oculto)
+			for m in va.entero.find_children("*", "MeshInstance3D", true, false):
+				if not m.has_meta("sombra0"):
+					m.set_meta("sombra0", m.cast_shadow)
+				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY if oculto else m.get_meta("sombra0")
+				if int(m.get_meta("sombra0")) == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+					m.visible = not oculto
+	var clave := hash(rids)
+	if clave != _sueltos:
+		_sueltos = clave
+		camara.ignora(rids)
+	for tr in _tapan.keys():
+		_tapan[tr] -= dt
+	if not rids.is_empty():
+		var c: Vector3 = camara.cam.global_position
+		var fin := jugador.global_position + Vector3(0, 1.1, 0)
+		var q := PhysicsShapeQueryParameters3D.new()
+		var bola := SphereShape3D.new()
+		bola.radius = 0.22
+		q.shape = bola
+		q.collision_mask = CAPA
+		var esp := get_world_3d().direct_space_state
+		# del objetivo hasta casi el cuerpo: lo que el atleta pisa o agarra se sigue viendo
+		var largo := maxf(c.distance_to(fin) - 0.55, 0.0)
+		var pasos := int(ceilf(largo / 0.35))
+		var d := c.direction_to(fin)
+		for i in pasos + 1:
+			q.transform = Transform3D(Basis(), c + d * minf(i * 0.35, largo))
+			for h in esp.intersect_shape(q, 8):
+				if de.has(h.rid):
+					_tapan[de[h.rid]] = DESTAPA_T
+	for tr in _tapan.keys():
+		var ver: bool = _tapan[tr] <= 0.0
+		for m in tr.malla:
+			if is_instance_valid(m):
+				m.visible = ver or m.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				if m.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+					m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if ver else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		if ver:
+			_tapan.erase(tr)
+
+func _exit_tree() -> void:
+	if camara and is_instance_valid(camara) and _sueltos != 0:
+		var nada: Array[RID] = []
+		camara.ignora(nada)
 
 ## Engancha el derrumbe a la partida: sacudida de cámara y golpes (apartan y quitan vida, pero un golpe nunca mata).
 func enlazar(game: Node) -> void:
 	jugador = game.player
+	camara = game.camera
 	temblor = func(f: float): game.camera.director._trauma = clampf(maxf(game.camera.director._trauma, f), 0.0, 0.85)
 	golpea.connect(func(e: Vector3, f: float):
-		game.player.knock(e, "derrumbe")
+		# una columna derriba; los trozos del puente solo apartan: hay que poder seguir corriendo
+		if _golpe_col:
+			game.player.knock(e, "derrumbe")
+		else:
+			game.player.empuja(e)
 		game.rpg.damage(minf(10.0 + 22.0 * f, game.rpg.health - 1.0), "derrumbe"))
 
-const GOLPE_V := 2.2                      # por debajo de esta velocidad una piedra roza, no golpea
+const GOLPE_V := 4.0                      # velocidad respecto al personaje; por debajo, la piedra roza y no lo tira
+const MACIZA_V := 2.5                     # por debajo de esta velocidad ya se pisa
+var _golpe_col := false
 const GOLPE_PAUSA := 1.5                  # segundos entre golpe y golpe: da tiempo a levantarse y salir
 const AVISO_H := 9.0
+const APARTA_V := 3.0
+const SALIR_T := 0.2                      # s dentro de una piedra antes de sacarlo al hueco
+var _ancla := Vector3.INF
+var _ancla_t := 0.0
+const SALIR_V := 3.2                      # a qué velocidad asoma el personaje de entre los cascotes
+var _cuerpo: CapsuleShape3D
+var sepultado := 0.0                      # segundos seguidos dentro de una piedra (para las pruebas)
+var sepultado_max := 0.0
+
+## El personaje no puede quedarse dentro de una piedra: si alguna lo cubre, lo sube hasta que está libre.
+func _sacar(dt: float) -> void:
+	if jugador is PlayerController and (jugador as PlayerController).state == PlayerController.State.SLIDE:
+		sepultado = 0.0                       # pasa tumbado por debajo: no está dentro de nada
+		return
+	if jugador == null or not vanos.values().any(func(v): return v.roto):
+		return
+	if _cuerpo == null:
+		_cuerpo = CapsuleShape3D.new()
+		_cuerpo.radius = 0.17
+		_cuerpo.height = 1.5
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = _cuerpo
+	q.collision_mask = CAPA
+	q.transform = Transform3D(Basis(), jugador.global_position + Vector3(0, 0.9, 0))
+	var dentro := false
+	for h in get_world_3d().direct_space_state.intersect_shape(q, 6):
+		var c := h.collider as RigidBody3D
+		if c and (c.collision_layer & 1):
+			dentro = true
+			# trepando a la pila con una losa encima: la aparta con el cuerpo en vez de atravesarla
+			if jugador is PlayerController and (jugador as PlayerController).state in [PlayerController.State.HANG, PlayerController.State.CLIMB_UP] and not c.freeze:
+				var f := c.global_position - jugador.global_position
+				f.y = 0.0
+				f = f.normalized() if f.length() > 0.1 else Vector3.RIGHT
+				if c.linear_velocity.dot(f) < APARTA_V:
+					c.linear_velocity += f * APARTA_V * 0.35
+	sepultado = sepultado + dt if dentro else 0.0
+	sepultado_max = maxf(sepultado_max, sepultado)
+	if (_encerrado(dt) or (dentro and sepultado > SALIR_T)) and _al_hueco():
+		_ancla_t = 0.0
+		sepultado = 0.0
+		return
+	if dentro:
+		jugador.global_position.y += SALIR_V * dt
+		if jugador is CharacterBody3D:
+			jugador.velocity.y = maxf(jugador.velocity.y, 0.0)
+
+## ¿Hay una piedra caída justo encima? Entonces es una cueva entre cascotes, no una salida.
+func _tapado(pie: Vector3) -> bool:
+	var h := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(pie + Vector3(0, 1.2, 0), pie + Vector3(0, 7.0, 0), 1 | CAPA))
+	return not h.is_empty() and h.collider is RigidBody3D
+
+## Encerrado bajo las losas: empuja y no avanza, con una piedra encima.
+func _encerrado(dt: float) -> bool:
+	var pc := jugador as PlayerController
+	if pc == null or pc.intent.move.length() < 0.5 or pc.global_position.distance_to(_ancla) > 0.9:
+		_ancla = jugador.global_position
+		_ancla_t = 0.0
+		return false
+	_ancla_t += dt
+	return _ancla_t > 1.0 and _tapado(pc.global_position)
+
+## Empujar no ha bastado (la piedra lo devuelve): pasa al hueco libre más cercano donde quepa de pie.
+func _al_hueco() -> bool:
+	var pc := jugador as PlayerController
+	if pc == null or pc.state == PlayerController.State.CRASH:
+		return false
+	var c := CapsuleShape3D.new()
+	c.radius = PlayerController.CAPSULE_RADIUS + 0.03
+	c.height = PlayerController.CAPSULE_HEIGHT
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = c
+	q.collision_mask = 1 | CAPA
+	q.exclude = [pc.get_rid()]
+	var esp := get_world_3d().direct_space_state
+	var p := pc.global_position
+	var mejor := Vector3.INF
+	var coste := INF
+	for i in 13:
+		for r: float in ([0.0] if i == 0 else [0.4, 0.8, 1.2]):
+			if i > 0 and r == 0.0:
+				continue
+			var d := Vector3(cos(TAU * i / 12.0), 0, sin(TAU * i / 12.0)) * r
+			for k in 24:
+				var n := d + Vector3(0, k * 0.2, 0)
+				if n.length() >= coste:
+					break
+				q.transform = Transform3D(Basis(), p + n + Vector3(0, c.height * 0.5 + 0.04, 0))
+				if esp.intersect_shape(q, 1).is_empty() and not _tapado(p + n):
+					mejor = p + n
+					coste = n.length()
+					break
+	if mejor == Vector3.INF:
+		return false
+	pc.canto_vis = clampf(pc.canto_vis + mejor.y - p.y, 0.0, 2.0)       # el cuerpo asoma en unas décimas
+	if pc.state in [PlayerController.State.HANG, PlayerController.State.CLIMB_UP]:
+		pc._enter_air("fall")                 # trepaba a través de una losa asentada: suelta y sale por fuera
+	pc.global_position = mejor
+	pc.velocity = Vector3.ZERO
+	return true
 
 ## ¿Alguna piedra en marcha toca al jugador? De paso, sombra en el suelo bajo lo que cae: se ve venir con cualquier calidad gráfica.
 func _alcanzar() -> void:
@@ -315,7 +511,9 @@ func _alcanzar() -> void:
 				var v := tr.v if tr.libre else (col.eje * col.om).cross(tr.body.position - col.quicio)
 				if tr.tipo != "suelta" and v.y < -0.4 and n < 8:
 					n = _mancha(n, p, esp)
-				if _t - _golpe_t < GOLPE_PAUSA or v.length() < GOLPE_V or p.distance_to(pj) > 3.2:
+				# quien cae a la vez que la piedra no recibe el golpe: cuenta la velocidad entre los dos
+				var rel: Vector3 = v - (jugador.velocity if jugador is CharacterBody3D else Vector3.ZERO)
+				if tr.tipo == "suelta" or _t - _golpe_t < GOLPE_PAUSA or v.length() < MACIZA_V or rel.length() < GOLPE_V or p.distance_to(pj) > 3.2:
 					continue
 				var q := PhysicsShapeQueryParameters3D.new()
 				q.shape = (tr.body.get_child(0) as CollisionShape3D).shape
@@ -326,6 +524,7 @@ func _alcanzar() -> void:
 				if not toca:
 					continue
 				_golpe_t = _t
+				_golpe_col = col != null
 				var fz := clampf(v.length() / 9.0, 0.0, 1.0) * clampf(pow(tr.body.mass / 3000.0, 0.4), 0.12, 1.0)
 				# aparta hacia fuera de la piedra (o de la columna), nunca hacia donde va
 				var fuera := pj - p
@@ -644,6 +843,14 @@ func _reposar(tr: Trozo, va: Vano) -> void:
 	var b := tr.body
 	tr.v = b.linear_velocity
 	var w := b.angular_velocity.length()
+	# maciza para el personaje mientras va despacio (con margen, para que no parpadee)
+	if tr.tipo != "suelta":
+		var mac := (b.collision_layer & 1) != 0
+		var rap := tr.v.length() + w * 0.5
+		if mac and rap > MACIZA_V * 1.6:
+			b.collision_layer = CAPA
+		elif not mac and rap < MACIZA_V and tr.primer_t >= 0.0:
+			b.collision_layer = 1 | CAPA
 	if tr.resbala > 0 and b.position.y < va.alto - 0.4:
 		b.physics_material_override.friction = 0.6         # ya está abajo: recupera el agarre
 	tr.quieto = tr.quieto + 1 if tr.v.length() < 0.05 and w < 0.06 else 0
@@ -661,13 +868,6 @@ func _reposar(tr: Trozo, va: Vano) -> void:
 		return
 	if tr.resbala < 4 and va.t > va.tension + 2.0 and b.position.y > va.alto and _dist(b.position) > 3.0:
 		_ceder_encajado(tr)
-		return
-	# suelo firme, salvo que el personaje esté justo ahí: entonces espera a que salga
-	var q := PhysicsShapeQueryParameters3D.new()
-	q.shape = (b.get_child(0) as CollisionShape3D).shape
-	q.transform = b.global_transform
-	q.collision_mask = 2
-	if not get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
 		return
 	parada_max = maxf(parada_max, tr.v.length())
 	if tr.primer_t >= 0.0:

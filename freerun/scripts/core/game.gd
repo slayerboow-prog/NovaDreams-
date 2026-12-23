@@ -36,6 +36,7 @@ var _res_t := 0.0
 var in_menu := true
 var atmosphere: ZoneAtmosphere
 var paused := false
+var minimapa: Minimapa                 # arriba a la derecha, con la flecha guía
 var waypoint: Waypoint                 # destino marcado en el mapa
 var _menu_orbit := 0.0
 
@@ -110,6 +111,11 @@ func _ready() -> void:
 	waypoint.name = "Waypoint"
 	add_child(waypoint)
 	waypoint.setup(self)
+	minimapa = Minimapa.new()
+	minimapa.name = "Minimapa"
+	ui.add_child(minimapa)
+	ui.move_child(minimapa, ui.hud.get_index() + 1)
+	minimapa.setup(self)
 
 	player.move_performed.connect(_on_move)
 	player.landed.connect(_on_landed)
@@ -275,6 +281,9 @@ func _build_environment() -> void:
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 45.0
 	sun.shadow_blur = 1.0
+	# la sombra nace en la suela: con los márgenes por defecto se separaba varios centímetros del pie
+	sun.shadow_bias = 0.04
+	sun.shadow_normal_bias = 0.8
 	add_child(sun)
 
 ## Rótulos 3D del mundo sin distancia de dibujado: se dibujaban hasta el límite de la cámara

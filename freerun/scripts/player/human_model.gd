@@ -39,7 +39,9 @@ var wrists := {}          # muñecas del BodyRig: giro de la mano respecto al an
 ## malla no mide lo mismo que el del BodyRig ni sale del mismo sitio: sin este ajuste final la mano
 ## quedaba a ~20 cm de la barra (flotando delante) y el brazo se veía estirado de más.
 var hand_goals := {}
+var brazos: AtletaBrazos            # los brazos no atraviesan las piernas en el aire
 var foot_dirs := {}
+var pie_rumbo := {}                    # lado -> [hacia dónde apunta la puntera en planta (mundo), peso]: el pie plantado no pivota
 ## Fluidez: ningún hueso de la malla gira más deprisa que esto entre dos fotogramas. Los cambios
 ## de golpe (agarrarse a un borde, empezar a subir, soltarse) se reparten en unos pocos fotogramas
 ## en vez de saltar; los movimientos normales (carrera, mortales, apoyos) van muy por debajo.
@@ -56,7 +58,8 @@ var _pelvis_off := Vector3.ZERO
 var _pelvis_bone := -1
 
 var nuevo := false
-var tela: SpringBoneSimulator3D      # física de la ropa (sólo el atleta del jugador)
+var camiseta: AtletaCamiseta
+var tela: SkeletonModifier3D      # física de la ropa (sólo el atleta del jugador)
 
 func build(joints: Dictionary, ruta := "") -> bool:
 	_joints = joints
@@ -86,7 +89,8 @@ func build(joints: Dictionary, ruta := "") -> bool:
 	if rig_enabled:
 		_build_light_rig()
 		if nuevo:
-			tela = AtletaTela.montar(skeleton, _outfit_mats["top"][0] as ShaderMaterial if _outfit_mats.has("top") else null)
+			tela = AtletaTela.montar(skeleton, _outfit_mats["top"][0] as ShaderMaterial if _outfit_mats.has("top") else null, mat_pelo)
+			camiseta = skeleton.get_node_or_null("Camiseta") as AtletaCamiseta
 	# Calibración en reposo: base del hueso = base de la articulación * C
 	for jn in MAP.keys():
 		var j: Node3D = joints[jn]
@@ -111,6 +115,7 @@ func build(joints: Dictionary, ruta := "") -> bool:
 ## contraluz en la ropa que despega la silueta del fondo.
 ## Materiales de la ropa (para teñirlos con la equipación de la tienda)
 var mat_piel: ShaderMaterial
+var mat_pelo: ShaderMaterial
 var _outfit_mats := {}       # "top" / "bottom" / "shoes" -> [material, color base]
 
 func apply_outfit(sk: Dictionary) -> void:
@@ -187,7 +192,8 @@ func _premium(n: String) -> Material:
 			mat_piel = _sh("piel", {"mugre": "mugre.png", "color": "piel.jpg", "mapa_n": "piel_n.jpg", "mapa_m": "piel_m.png"})
 			return mat_piel
 		"pelo":
-			return _sh("pelo", {"hebras": "pelo.png"})
+			mat_pelo = _sh("pelo", {"hebras": "pelo.png"})
+			return mat_pelo
 		"camiseta":
 			var c := _sh("tela", {"mugre": "mugre.png", "sol": 0.17, "mapa_n": "camiseta_n.png", "mapa_m": "camiseta_m.png", "trama": "punto_d.png", "logo": "logo.png",
 				"tinte": TEE, "relieve": 1.5, "hilo": Color(0.36, 0.35, 0.345), "pecho": Vector4(0.786, 0.652, 0.062, 0), "espalda": Vector4(0.245, 0.678, 0.17, 0),
@@ -358,12 +364,20 @@ func _process(_dt: float) -> void:
 	# Contraluz: detrás del atleta (visto desde la cámara), alto y al otro lado
 	_rim.global_position = c - to_cam * 1.1 - side * 0.7 + Vector3.UP * 0.9
 
-## Clavícula: el modelo viene en pose de A (clavículas levantadas). Sin esto, con los brazos
-## abajo los hombros quedan encogidos hacia las orejas. Baja ~12° con el brazo colgando, queda
-## neutra con el brazo horizontal y sube al levantarlo por encima de la cabeza (colgarse, agarrar).
+## Clavícula y escápula: acompañan al brazo como en un hombro real. Con el brazo colgando bajan ~12° (el modelo viene en
+## pose de A, con las clavículas levantadas); al subirlo suben casi 35° y el hombro se acerca al cuello; si el brazo va
+## hacia delante el hombro avanza, y si va hacia atrás se retrae. Sin esto el hombro se queda abajo y a lo ancho, y el brazo
+## parece salir de fuera y doblarse como un codo.
 const CLAV_DROP := 0.21
-const CLAV_RAISE := 0.32
+const CLAV_RAISE := 0.6
 const CLAV_BACK := 0.16                  # hombros atrás: pecho abierto (no caídos hacia delante)
+const CLAV_FRONT := 0.5
+const HUMERO_DELANTE := 0.2
+const HUMERO_DENTRO := 0.17               # al subir el brazo, la escápula gira y la cabeza del húmero se mete hacia el cuello
+var hombro_sube := {"l": Vector3.ZERO, "r": Vector3.ZERO}     # lo que el hombro se aparta de donde lo cuenta el BodyRig
+var agarrando := 0.0                     # agarre de las espinillas en los mortales (0..1)
+var apoyo_plano := {}                    # lado -> [sitio de la muñeca, hacia dónde van los dedos, peso, altura mínima de la muñeca, cuánto manda el sitio]: palma PLANA sobre una tapa
+var mano_fija := Vector2.ZERO            # manos apoyadas (izq, der): la muñeca no se mueve aunque el hombro suba
 func _relax_clavicle(shoulder: Node3D, sk_inv: Transform3D) -> void:
 	var side := "l" if shoulder == _joints.get("shoulder_l") else "r"
 	var ci := skeleton.find_bone("clavicle_" + side)
@@ -371,27 +385,79 @@ func _relax_clavicle(shoulder: Node3D, sk_inv: Transform3D) -> void:
 	if ci < 0 or ui < 0:
 		return
 	skeleton.set_bone_pose_rotation(ci, skeleton.get_bone_rest(ci).basis.get_rotation_quaternion())
-	var arm := (shoulder.global_transform.basis.orthonormalized() * Vector3.DOWN).normalized()
+	var pecho := ((shoulder.get_parent() as Node3D).global_basis).orthonormalized()
+	var arm := pecho.inverse() * (shoulder.global_basis.orthonormalized() * Vector3.DOWN).normalized()     # respecto al pecho, no al mundo
 	var elev := arm.angle_to(Vector3.DOWN)                 # 0 colgando · PI/2 horizontal · PI arriba
-	var a := -CLAV_DROP * (1.0 - clampf(elev / (PI * 0.5), 0.0, 1.0)) + CLAV_RAISE * clampf((elev - PI * 0.5) / (PI * 0.5), 0.0, 1.0)
-	if absf(a) < 0.001:
-		return
+	var u := clampf(elev / PI, 0.0, 1.0)
+	var pr := skeleton.get_bone_rest(ui).origin
+	skeleton.set_bone_pose_position(ui, pr)
 	var cg := skeleton.get_bone_global_pose(ci)
 	var tip := skeleton.get_bone_global_pose(ui).origin - cg.origin
-	var down := (sk_inv.basis * Vector3.DOWN).normalized()
-	var axis := tip.cross(down)
-	if axis.length() < 1e-5:
-		return
-	# a < 0 baja el extremo del hombro (hacia abajo), a > 0 lo sube
-	var rot := Basis(axis.normalized(), -a)
-	# Hombro atrás (retracción de la escápula), menos cuanto más alto va el brazo
+	var gira := func(sube: float, atras: float) -> Basis:
+		var arriba := (sk_inv.basis * (pecho * Vector3.UP)).normalized()
+		var detras := (sk_inv.basis * (pecho * Vector3.BACK)).normalized()
+		return Basis(tip.cross(detras).normalized(), atras) * Basis(tip.cross(arriba).normalized(), sube)
+	# Con lo que cuenta el BodyRig (brazo respecto al suelo): vale para el modelo antiguo, los agarres y las caídas ya ajustadas
+	var em := (shoulder.global_basis.orthonormalized() * Vector3.DOWN).angle_to(Vector3.DOWN) / PI
+	var viejo := Basis(tip.cross((sk_inv.basis * Vector3.DOWN).normalized()).normalized(), 0.21 * (1.0 - minf(em * 2.0, 1.0)) - 0.32 * maxf(em * 2.0 - 1.0, 0.0))
 	var pel: Node3D = _joints.get("pelvis")
 	if pel != null:
-		var back := (sk_inv.basis * (pel.global_transform.basis.orthonormalized() * Vector3.BACK)).normalized()
-		var ax2 := tip.cross(back)
-		if ax2.length() > 1e-5:
-			rot = Basis(ax2.normalized(), CLAV_BACK * (1.0 - clampf(elev / PI, 0.0, 1.0))) * rot
+		viejo = Basis(tip.cross((sk_inv.basis * (pel.global_basis.orthonormalized() * Vector3.BACK)).normalized()).normalized(), CLAV_BACK * (1.0 - em)) * viejo
+	var rot := viejo
+	if nuevo:
+		var k := u * u * (3.0 - 2.0 * u)
+		rot = gira.call(lerpf(-CLAV_DROP, CLAV_RAISE, k), CLAV_BACK * (1.0 - u) - CLAV_FRONT * clampf(-arm.z, 0.0, 1.0) + 0.12 * clampf(arm.z, 0.0, 1.0))
+	var mete := 0.0
+	var ag := clampf(agarrando * 3.0, 0.0, 1.0)
+	if ag > 0.0:                 # agarrado a las espinillas: el agarre está ajustado al milímetro con el hombro bajo
+		rot = Basis(rot.get_rotation_quaternion().slerp(viejo.get_rotation_quaternion(), ag))
+	if nuevo:
+		mete = maxf(HUMERO_DENTRO * smoothstep(0.1, 0.75, u), HUMERO_DELANTE * smoothstep(0.15, 0.9, -arm.z)) * (1.0 - capa_w) * (1.0 - ag)
+		skeleton.set_bone_pose_position(ui, pr * (1.0 - mete))
+	hombro_sube[side] = rot * tip * (1.0 - mete) - viejo * tip
 	skeleton.set_bone_global_pose(ci, Transform3D((rot * cg.basis).orthonormalized(), cg.origin))
+
+## Mano apoyada: el hombro ha subido, pero la palma sigue en su sitio (dobla el codo lo justo).
+func _manos_fijas(sk_inv: Transform3D) -> void:
+	var g := {}
+	for sd in ["l", "r"]:
+		var w := mano_fija.x if sd == "l" else mano_fija.y
+		if w > 0.0 and not hand_goals.has(sd):
+			var sk := skeleton.global_transform
+			var sh := skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_" + sd)).origin
+			var el := skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_" + sd)).origin
+			var wr := skeleton.get_bone_global_pose(skeleton.find_bone("hand_" + sd)).origin
+			g[sd] = [sk * (wr - (hombro_sube[sd] as Vector3) * w), sk.basis * (el - sh.lerp(wr, 0.5))]
+			if apoyo_plano.has(sd):
+				g[sd][0] = (g[sd][0] as Vector3).lerp(apoyo_plano[sd][0], float(apoyo_plano[sd][4]))
+				g[sd][0].y = maxf(g[sd][0].y, float(apoyo_plano[sd][3]))
+	if not g.is_empty():
+		var antes := hand_goals
+		hand_goals = g
+		var hq := {}
+		for sd in g: hq[sd] = skeleton.get_bone_global_pose(skeleton.find_bone("hand_" + sd)).basis
+		_hand_ik(sk_inv)
+		for sd in g:
+			var hi := skeleton.find_bone("hand_" + sd)
+			var hb: Basis = hq[sd]
+			if apoyo_plano.has(sd):
+				hb = _mano_plana(hb, sd, (sk_inv.basis * (apoyo_plano[sd][1] as Vector3)).normalized(), (sk_inv.basis * Vector3.DOWN).normalized(), minf(float(apoyo_plano[sd][2]) * 2.5, 1.0))
+			skeleton.set_bone_global_pose(hi, Transform3D(hb, skeleton.get_bone_global_pose(hi).origin))
+		hand_goals = antes
+
+## Base de la mano con los dedos hacia `dedos` y la palma mirando a `abajo` (no basta con apuntar los dedos:
+## la mano quedaba de canto y se hundía en la tapa).
+func _mano_plana(b: Basis, sd: String, dedos: Vector3, abajo: Vector3, w: float) -> Basis:
+	var f := (b * skeleton.get_bone_rest(skeleton.find_bone("middle_01_" + sd)).origin).normalized()
+	var ax := f.cross(dedos)
+	var hb := b
+	if ax.length() > 0.001:
+		hb = Basis(ax.normalized(), f.angle_to(dedos)) * hb
+	var q := (abajo - dedos * abajo.dot(dedos)).normalized()
+	var pal := _palma(hb, sd)
+	pal = (pal - dedos * pal.dot(dedos)).normalized()
+	hb = Basis(dedos, pal.signed_angle_to(q, dedos)) * hb
+	return Basis(b.get_rotation_quaternion().slerp(hb.get_rotation_quaternion(), w)) * Basis.from_scale(b.get_scale())
 
 ## Grosor de algunas partes (eje Y = largo del hueso, sin cambiar): antebrazos y muñecas más
 ## fuertes, y pantalón ancho (muslo y pierna holgados, el bajo cae amplio sobre la zapatilla)
@@ -431,10 +497,14 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 		if hb >= 0:
 			skeleton.set_bone_pose_rotation(hb, skeleton.get_bone_rest(hb).basis.get_rotation_quaternion())
 			skeleton.set_bone_pose_scale(hb, skeleton.get_bone_rest(hb).basis.get_scale())
+	if capa_w > 0.0 and capa != null:
+		palma = palma.max(capa.palma(capa_t) * capa_w)
 	var cierre := clampf(grip, 0.0, 1.0)
 	if not nuevo:
 		palma = Vector2.ZERO
 	var meta := Vector2(lerpf(0.28 * (1.0 - 0.9 * palma.x), 1.0, cierre), lerpf(0.28 * (1.0 - 0.9 * palma.y), 1.0, cierre))
+	if capa_w > 0.0 and capa != null:
+		meta = meta.lerp(capa.dedos(capa_t, meta), capa_w)
 	_mano = _mano.lerp(meta, 1.0 - exp(-22.0 * get_process_delta_time())) if nuevo else meta
 	for fb in _finger_bones:
 		var g: float = _mano.y if fb[4] else _mano.x
@@ -504,8 +574,14 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 				hb = Basis(ax.normalized(), ang) * hb
 		skeleton.set_bone_global_pose(hi, Transform3D(hb, hp.origin))
 
+	if mano_fija != Vector2.ZERO:
+		_manos_fijas(sk_inv)
+	if not suelo_manos.is_empty():
+		_manos_suelo()
 	if not hand_goals.is_empty():
 		_hand_ik(sk_inv)
+	if not suelo_pies.is_empty() or not _tob.is_empty() or tob_libre != 0.0:
+		_tobillos()
 	# Pie apoyado en una pared: la puntera (media planta) contra el muro, no el pie colgando
 	for sd in foot_dirs.keys():
 		var fi := skeleton.find_bone("foot_" + sd)
@@ -518,13 +594,59 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 		var ax := fv.cross(want)
 		if ax.length() > 0.001:
 			skeleton.set_bone_global_pose(fi, Transform3D(Basis(ax.normalized(), fv.angle_to(want)) * fp.basis, fp.origin))
+	if capa_w > 0.0 and capa != null:
+		capa.aplica(skeleton, capa_t, capa_w, capa_suelo, capa_rumbo)
+	if nuevo and brazos == null:
+		brazos = AtletaBrazos.new(skeleton)
+	if brazos:
+		brazos.aplica(get_process_delta_time())
 	_limit_speed()
+	_reparte_hombros()
 	# Proporciones cartoon: cabeza y manos algo mayores (el cuerpo no cambia)
 	for bn in CARTOON_SCALE:
 		var bi := skeleton.find_bone(bn)
 		if bi >= 0:
 			var gp := skeleton.get_bone_global_pose(bi)
 			skeleton.set_bone_global_pose(bi, Transform3D(gp.basis * Basis.from_scale(Vector3.ONE * float(CARTOON_SCALE[bn])), gp.origin))
+
+## Hombro: dos huesos de reparto (tools/atleta/hombro.py) llevan 1/3 y 2/3 del giro del brazo, para que con los brazos en
+## alto la carne y la manga rodeen la articulación en vez de estrangularse en ella.
+var _hombros := []
+func _reparte_hombros() -> void:
+	if _hombros.is_empty():
+		for l in ["l", "r"]:
+			var h1 := skeleton.find_bone("hombro1_" + l)
+			if h1 < 0:
+				_hombros = [[]]
+				return
+			var u := skeleton.find_bone("upperarm_" + l)
+			var c := skeleton.find_bone("clavicle_" + l)
+			_hombros.append([u, c, h1, skeleton.find_bone("hombro2_" + l), skeleton.get_bone_global_rest(u).basis.orthonormalized(),
+				skeleton.get_bone_global_rest(c).basis.orthonormalized()])
+	for e in _hombros:
+		if e.is_empty():
+			return
+		var up := skeleton.get_bone_global_pose(e[0])
+		var a := (skeleton.get_bone_global_pose(e[1]).basis.orthonormalized() * (e[5] as Basis).inverse() * (e[4] as Basis)).get_rotation_quaternion()
+		var b := up.basis.orthonormalized().get_rotation_quaternion()
+		var esc := up.basis.get_scale()
+		# El brazo sube por delante hasta pasada la vertical (180° de giro): ahí el camino más corto cambiaría de lado de golpe.
+		# Hacia atrás un hombro no pasa de 130°, así que más allá de eso siempre es el camino de delante, el largo.
+		var giro := b * a.inverse()
+		if giro.w < 0.0:
+			giro = -giro
+		var ang := 2.0 * acos(clampf(giro.w, -1.0, 1.0))
+		var eje := Vector3(giro.x, giro.y, giro.z)
+		if eje.length() < 1e-5:
+			eje = Vector3.RIGHT
+			ang = 0.0
+		eje = eje.normalized()
+		var lado := (skeleton.get_bone_global_pose(e[1]).basis.orthonormalized() * (e[5] as Basis).inverse()) * Vector3.RIGHT
+		if ang > 2.27 and eje.dot(lado) > 0.3:
+			eje = -eje
+			ang = TAU - ang
+		for k in 2:
+			skeleton.set_bone_global_pose(e[2 + k], Transform3D(Basis(eje, ang * (k + 1) / 3.0) * Basis(a) * Basis.from_scale(esc), up.origin))
 
 func _limit_speed() -> void:
 	if _limit_ids.is_empty():
@@ -595,4 +717,149 @@ func _hand_ik(sk_inv: Transform3D) -> void:
 				var ax := f.cross(want)
 				if ax.length() > 0.001:
 					var rot := Basis(ax.normalized(), f.angle_to(want))
-					skeleton.set_bone_global_pose(hi, Transform3D(rot * hp.basis, hp.origin))
+					var hb := rot * hp.basis
+					if g.size() > 3:                  # palma plana sobre la superficie: la muñeca gira sobre los dedos
+						var pal := _palma(hb, sd)
+						var q := (sk_inv.basis * (g[3] as Vector3)).normalized()
+						q = (q - want * q.dot(want)).normalized()
+						hb = Basis(want, pal.signed_angle_to(q, want)) * hb
+					if g.size() > 4 and float(g[4]) < 1.0:
+						hb = Basis(hp.basis.get_rotation_quaternion().slerp(hb.get_rotation_quaternion(), float(g[4]))).scaled(hp.basis.get_scale())
+					skeleton.set_bone_global_pose(hi, Transform3D(hb, hp.origin))
+
+
+# ------------------------------------------------------------------ tobillos y manos contra el suelo
+
+## Lado -> [altura del suelo bajo ese pie, cuánto debe asentar la planta (0..1)]. Lo pone el BodyRig.
+## Captura de cuerpo entero por encima de la postura del BodyRig (caídas): clip, instante, peso y sitio.
+var capa: ClipCuerpo
+var capa_t := 0.0
+var capa_w := 0.0
+var capa_suelo := Vector3.ZERO
+var capa_rumbo := Vector3.FORWARD
+var suelo_pies := {}
+var pie_falta := {}                    # lado -> cuánto tiene que subir el tobillo porque ya no flexiona más (talón arriba)
+var suelo_manos := {}                  # lado -> altura del suelo bajo esa mano
+## Tobillo cuando el pie no pisa (rad, negativo = estirado de puntillas): lo pone el BodyRig en los saltos.
+var tob_libre := 0.0
+var _tob := {}                         # lado -> flexión actual del tobillo (rad): + puntera hacia la espinilla
+const TOB_DORSI := 0.72                # ~41°: puntera hacia la espinilla
+const TOB_PLANTAR := -1.05             # ~60°: pie estirado
+# Zapatilla medida en la malla (m, modelo de 1,85): altura del tobillo, talón, metatarso y punta
+const PIE_ALTO := 0.0955
+const PIE_TALON := -0.08
+const PIE_BOLA := 0.139
+const PIE_PUNTA := 0.232
+
+## El tobillo trabaja: el pie deja de ir soldado a la espinilla. Con la planta en el suelo se queda
+## plano aunque la pierna se incline; de rodillas o tendido, el empeine o los dedos descansan en el
+## suelo; y nunca hay una parte de la zapatilla por debajo de él. Sólo gira dentro de lo que da un
+## tobillo humano.
+func _tobillos() -> void:
+	var g := skeleton.global_transform
+	var rot := g.basis.orthonormalized()
+	var esc := g.basis.get_scale().y
+	var dt := get_process_delta_time()
+	for sd in ["l", "r"]:
+		var fi := skeleton.find_bone("foot_" + sd)
+		if fi < 0:
+			continue
+		var act: float = _tob.get(sd, 0.0)
+		var meta := tob_libre
+		var gp := skeleton.get_bone_global_pose(fi)
+		var r := rot * (gp.basis.orthonormalized() * skeleton.get_bone_global_rest(fi).basis.orthonormalized().inverse())
+		if pie_rumbo.has(sd):
+			var plan := Vector3(r.z.x, 0.0, r.z.z)
+			if plan.length() > 0.2:
+				var gira := clampf(plan.signed_angle_to(pie_rumbo[sd][0], Vector3.UP), -0.7, 0.7) * float(pie_rumbo[sd][1])
+				gp.basis = Basis((rot.inverse() * Vector3.UP).normalized(), gira) * gp.basis
+				r = Basis(Vector3.UP, gira) * r
+				skeleton.set_bone_global_pose(fi, gp)
+		var ad: Vector3 = r.z                          # del talón a la punta
+		var ar: Vector3 = r.y                          # de la suela al empeine
+		var lat: Vector3 = r.x
+		if suelo_pies.has(sd) and not foot_dirs.has(sd):
+			var y0: float = suelo_pies[sd][0]
+			var asienta: float = suelo_pies[sd][1]
+			var tob := (g * gp.origin).y - y0
+			if tob < 0.45 * esc:
+				meta = _flex(ad, ar, lat, tob / esc, asienta, act)
+		act = move_toward(act, meta, 26.0 * dt) if dt > 0.0 else act
+		_tob[sd] = act
+		var falta := 0.0
+		var sobra := INF                   # aire entre la suela y el suelo
+		if suelo_pies.has(sd) and not foot_dirs.has(sd):
+			sobra = _aire(ad, ar, lat, ((g * gp.origin).y - float(suelo_pies[sd][0])) / esc, act) * esc
+			falta = clampf(-sobra - 0.004, 0.0, 0.16)
+		# sube al momento y baja despacio, y sólo lo que sobra: si no, el pie se hundía y salía en cada fotograma y la rodilla temblaba
+		var antes: float = pie_falta.get(sd, 0.0)
+		pie_falta[sd] = minf(antes + falta, 0.16) if falta > 0.0 else move_toward(antes, 0.0, clampf((sobra - 0.001) * 0.5, 0.0, dt * 0.5))
+		if absf(act) > 0.002:
+			var eje := (rot.inverse() * lat).normalized()
+			skeleton.set_bone_global_pose(fi, Transform3D(Basis(eje, -act) * gp.basis, gp.origin))
+
+## Flexión más pequeña (o la que asienta la planta) que deja la zapatilla entera por encima del suelo.
+func _flex(ad: Vector3, ar: Vector3, lat: Vector3, alto: float, asienta: float, act: float) -> float:
+	var mejor := 0.0
+	var coste := INF
+	var plano := clampf(1.0 - (alto - PIE_ALTO - 0.01) / 0.06, 0.0, 1.0) * asienta
+	for i in 25:
+		var a := lerpf(TOB_PLANTAR, TOB_DORSI, float(i) / 24.0)
+		var q := Basis(lat, -a)
+		var d := q * ad
+		var u := q * ar
+		var talon := alto + d.y * PIE_TALON - u.y * PIE_ALTO
+		var bola := alto + d.y * PIE_BOLA - u.y * PIE_ALTO
+		var punta := alto + d.y * PIE_PUNTA - u.y * (PIE_ALTO - 0.012)
+		var emp := alto + d.y * PIE_PUNTA * 0.9 - u.y * 0.045
+		var dentro := maxf(0.0, -minf(minf(talon, bola), minf(punta, emp)))
+		var c := dentro * 60.0 + absf(a - tob_libre) * 0.12 * (1.0 - plano) + absf(a - act) * 0.3
+		if ar.y > 0.0:
+			c += absf(talon - bola) * 9.0 * plano
+		if c < coste:
+			coste = c
+			mejor = a
+	return mejor
+
+## Aire que queda bajo la zapatilla (negativo si está hundida).
+func _aire(ad: Vector3, ar: Vector3, lat: Vector3, alto: float, a: float) -> float:
+	var q := Basis(lat, -a)
+	var d := q * ad
+	var u := q * ar
+	return minf(minf(alto + d.y * PIE_TALON - u.y * PIE_ALTO, alto + d.y * PIE_BOLA - u.y * PIE_ALTO),
+		minf(alto + d.y * PIE_PUNTA - u.y * (PIE_ALTO - 0.012), alto + d.y * PIE_PUNTA * 0.9 - u.y * 0.045))
+
+## Hacia dónde mira la palma (con `b`, la base de la mano).
+func _palma(b: Basis, sd: String) -> Vector3:
+	var m := skeleton.get_bone_rest(skeleton.find_bone("middle_01_" + sd)).origin
+	var i := skeleton.get_bone_rest(skeleton.find_bone("index_01_" + sd)).origin
+	var q := skeleton.get_bone_rest(skeleton.find_bone("pinky_01_" + sd)).origin
+	return (b * (m.cross(i - q) * (1.0 if sd == "l" else -1.0))).normalized()
+
+## Una mano que llegaría a meterse en el suelo se apoya en él: muñeca por encima y dedos extendidos
+## sobre la superficie.
+func _manos_suelo() -> void:
+	var g := skeleton.global_transform
+	for sd in suelo_manos:
+		if hand_goals.has(sd):
+			continue
+		var hi := skeleton.find_bone("hand_" + sd)
+		var mi := skeleton.find_bone("middle_01_" + sd)
+		if hi < 0 or mi < 0:
+			continue
+		var y0: float = suelo_manos[sd]
+		var hp := g * skeleton.get_bone_global_pose(hi)
+		var dedos := ((g * skeleton.get_bone_global_pose(mi)).origin - hp.origin).normalized()
+		var alto := hp.origin.y - y0
+		if minf(alto - 0.05, alto + dedos.y * 0.17 - 0.025) > 0.0:
+			continue
+		var plano := Vector3(dedos.x, 0.0, dedos.z)
+		if plano.length() < 0.15:
+			plano = -(_joints["pelvis"] as Node3D).global_basis.z
+			plano.y = 0.0
+		var y := maxf(alto, 0.052)
+		plano = plano.normalized() * 0.17
+		plano.y = maxf(-(y - 0.03), minf(dedos.y * 0.17, 0.0))
+		var sp: Node3D = _joints["spine"]
+		var pal := _palma(hp.basis, sd)
+		hand_goals[sd] = [Vector3(hp.origin.x, y0 + y, hp.origin.z), (Vector3.UP * 0.7 + sp.global_basis.z * 0.5 + sp.global_basis.x * (0.5 if sd == "r" else -0.5)).normalized(), plano.normalized(), Vector3.UP if pal.y > 0.35 else Vector3.DOWN]

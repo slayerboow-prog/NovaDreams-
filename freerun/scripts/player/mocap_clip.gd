@@ -11,6 +11,7 @@ var rots: Array = []              # por fotograma: Array[Quaternion] en el orden
 var pitch := PackedFloat32Array()
 var pitch_raw := PackedFloat32Array()   # giro tal cual (puede bajar: tumbarse y levantarse)
 var drop := PackedFloat32Array()
+var alto := PackedFloat32Array()     # altura real de la cadera (solo capturas que la traen)
 var takeoff := 0
 var land := 0
 
@@ -41,6 +42,8 @@ static func load_clip(path: String) -> MocapClip:
 		c.pitch.append(best)
 		c.pitch_raw.append(float(f.pitch))
 		c.drop.append(float(f.get("drop", 0.0)))
+		if f.has("h"):
+			c.alto.append(float(f.h))
 	_cache[path] = c
 	return c
 
@@ -77,6 +80,21 @@ func pitch_at(f: float) -> float:
 	var fc := clampf(f, 0.0, float(n - 1))
 	var i := int(floor(fc))
 	return lerpf(pitch_raw[i], pitch_raw[mini(i + 1, n - 1)], fc - float(i))
+
+## Giro completado (0 → 1) en el fotograma: una vuelta entera, con el ritmo real de la captura.
+func giro_at(f: float) -> float:
+	var m := maxf(pitch[pitch.size() - 1], 0.001)
+	var fc := clampf(f, 0.0, float(pitch.size() - 1))
+	var i := int(floor(fc))
+	return lerpf(pitch[i], pitch[mini(i + 1, pitch.size() - 1)], fc - float(i)) / m
+
+## Cuánto baja la cadera (m) respecto a estar de pie, según la altura capturada.
+func baja_at(f: float) -> float:
+	if alto.is_empty():
+		return 0.0
+	var fc := clampf(f, 0.0, float(alto.size() - 1))
+	var i := int(floor(fc))
+	return maxf(0.0, (0.96 - lerpf(alto[i], alto[mini(i + 1, alto.size() - 1)], fc - float(i))) * 0.95)
 
 func drop_at(f: float) -> float:
 	var n := drop.size()

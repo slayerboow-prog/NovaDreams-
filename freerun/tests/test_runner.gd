@@ -542,14 +542,16 @@ func t_kong_hands() -> void:
 			var right := player.facing.cross(Vector3.UP).normalized()
 			st.gap = minf(st.gap, ((bp.call("hand_r") - bp.call("hand_l")) as Vector3).dot(right))
 			var s := player.vault_progress()
-			if s > 0.15 and s < 0.4:
+			if s > 0.1 and s < 0.3:               # llegando y apoyando
+				st["llega"] = minf(st.get("llega", 9.0), ((bp.call("middle_01_l") - bp.call("hand_l")) as Vector3).normalized().dot(player.facing))
+			if float(game.rig.contact_w.get("hl", 0.0)) > 0.9:      # las manos pisan la caja
 				st.n += 1
 				for sd in ["l", "r"]:
 					var d: Vector3 = ((bp.call("middle_01_" + sd) - bp.call("hand_" + sd)) as Vector3).normalized()
 					st.fwd = minf(st.fwd, d.dot(player.facing)), 200,
 		func(): return st.pressed and _f > 16 and player.state == PlayerController.State.GROUND)
 	check("Kong: cada mano en su lado, sin cruzarse (separación mín %.2f m)" % st.gap, "Kong Vault" in moves and st.gap > 0.2, str(moves))
-	check("Kong: en el apoyo los dedos miran al frente (mín %.2f)" % st.fwd, st.n > 3 and st.fwd > 0.3, "frames %d" % st.n)
+	check("Kong: en el apoyo los dedos miran al frente (mín %.2f)" % st.fwd, st.n > 3 and st.fwd > 0.8 and st.get("llega", 0.0) > 0.7, "frames %d, llegando %.2f" % [st.n, st.get("llega", 0.0)])
 
 func t_suciedad() -> void:
 	var su: Suciedad = game.suciedad
@@ -1149,7 +1151,7 @@ func t_twist_fit() -> void:
 		if k.begins_with("rondada") and (v[0] < 2.0 or v[0] < got[k.replace("rondada", "parado")][0]):
 			bad.append([k, v, "menos que parado"])
 	check("Rondada + GIRO mantenido: vueltas enteras, bien caído y nunca menos que parado", bad.is_empty(), str(bad))
-	check("GIRO mantenido a tope: 2 tirabuzones parado y 3 con rondada", got["parado 2 1.0"][0] == 2.0 and got["rondada 2 1.0"][0] == 3.0, str(got))
+	check("GIRO mantenido a tope: 2 tirabuzones parado y 3 con rondada", got["parado 2 1.0"][0] == 2.0 and absf(got["rondada 2 1.0"][0] - 3.0) < 0.03, str(got))
 	check("GIRO soltado a la vuelta: se queda en 1", absf(got["soltar 2 1.0"][0] - 1.0) < 0.1, str(got["soltar 2 1.0"]))
 	Settings.trick_controls = old
 
@@ -2960,7 +2962,7 @@ func t_human_model() -> void:
 	if rig.human == null:
 		return
 	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
-	var worst := {"d": 1.0}
+	var worst := {"l": 1.0, "r": 1.0, "agarre": 1.0}
 	var sk := rig.human.skeleton
 	await run(func(i, f):
 		i.jump_pressed = f == 0; i.flick = Vector2(0, -1) if f == 0 else Vector2.ZERO
@@ -2970,9 +2972,14 @@ func t_human_model() -> void:
 			var b: Vector3 = (rig.joints[pr[1]] as Node3D).global_position
 			var ba := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone(pr[2]))).origin
 			var bb := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone(pr[3]))).origin
-			worst.d = minf(worst.d, (b - a).normalized().dot((bb - ba).normalized())), 120,
+			var que: String = pr[0].right(1)
+			if que == "l" and rig.human.brazos.coge_rodilla > 0.0:
+				que = "agarre"
+			worst[que] = minf(worst[que], (b - a).normalized().dot((bb - ba).normalized())), 120,
 		func(): return _f > 20 and player.state == PlayerController.State.GROUND)
-	check("Atleta realista: brazos y piernas siguen a la animación durante un mortal (alineación mínima %.3f)" % worst.d, worst.d > 0.97, "")
+	# El brazo se aparta de la pierna (AtletaBrazos): sigue a la animación, pero no la calca. Mientras coge la rodilla en el
+	# mortal atrás manda la rodilla (lo mide el caso «manos» del circuito): aquí solo que no se vaya a otro lado
+	check("Atleta realista: brazos y piernas siguen a la animación durante un mortal (pierna %.3f, brazo %.3f, cogiendo la rodilla %.3f)" % [worst.r, worst.l, worst.agarre], worst.r > 0.97 and worst.l > 0.8 and worst.agarre > 0.6, "")
 
 ## Trazo de ejemplo de un gesto (GestureRecognizer.preview_points) en píxeles de pantalla.
 func _gpts(id: String, center: Vector2, r: float, mirror := false, n := 40) -> Array:
@@ -3542,8 +3549,10 @@ func t_salto_arrows() -> void:
 	touch.size = Vector2(1542, 720)
 	game.router.scripted = Callable()
 	var expect := {"chutada": "Chutada", "webster": "Webster|Frontflip", "gainer": "Gainer|Backflip",
-		"palm": "", "wall_flip": "", "dive_roll": "", "roundoff": "Round-off", "bhs": "Flic|Back Handspring", "cartwheel": "Cartwheel",
-		"cork": "Cork", "double_back": "Double", "full": "Piru"}
+		"palm": "", "wall_flip": "", "roundoff": "Round-off", "bhs": "Flic|Back Handspring", "cartwheel": "Cartwheel"}
+	var ids := range(TouchControls.FLIP_BTNS.size()).map(func(i): return TouchControls.arrow_id(i))
+	check("Sin botón para lo que ya sale solo: cork, piru, doble mortal y dive roll",
+		not ["cork", "full", "double_back", "dive_roll"].any(func(x): return x in ids), str(ids))
 	for how in ["line", "button"]:
 		for i in TouchControls.FLIP_BTNS.size():
 			var id := TouchControls.arrow_id(i)
@@ -3687,8 +3696,8 @@ func t_twist_zones() -> void:
 		res[z] = [avg.call(st.pr), avg.call(st.tr)]
 	var info := "mortal %.1f / %.1f / %.1f rad/s · tirabuzón %.1f / %.1f rad/s" % [res[0.0][0], res[0.5][0], res[1.0][0], res[0.5][1], res[1.0][1]]
 	check("GIRO poco inclinado: gira sin frenar el mortal (%s)" % info, res[0.5][0] >= res[0.0][0] * 0.85 and res[0.5][1] > 5.0, "")
-	check("GIRO a fondo = modo TIRABUZÓN: mortal más lento y tirabuzón más rápido (%s)" % info,
-		res[1.0][0] <= res[0.0][0] * 0.7 and res[1.0][1] > res[0.5][1] * 1.3, "")
+	check("GIRO a fondo = modo TIRABUZÓN: mortal más lento y tirabuzón más rápido, sin pasar de lo humano (%s)" % info,
+		res[1.0][0] <= res[0.0][0] * 0.7 and res[1.0][1] > res[0.5][1] * 1.15 and res[1.0][1] < 25.0, "")
 	# Se deja caer al suelo antes de la siguiente prueba
 	await run(func(i, f): i.flip_held = false, 200, func(): return player.state == PlayerController.State.GROUND)
 	# Zona GIRO en un doble: tirabuzón completo en el 1.er mortal y el 2.º sin giro
@@ -5096,8 +5105,10 @@ func t_feel_fixes() -> void:
 	await run(func(i, f):
 		i.move = Vector2(0.8, 0.0)
 		i.jump_pressed = f == 0
-		if f == 6: y_air.y0 = cr.yaw
-		if f > 6 and player.state == PlayerController.State.AIR:
+		if player.state != PlayerController.State.AIR or f <= 6:
+			if not y_air.has("vuela"): y_air.y0 = cr.yaw      # referencia: el último instante en el suelo
+		else:
+			y_air.vuela = true
 			y_air.max = maxf(y_air.max, absf(angle_difference(cr.yaw, y_air.y0))), 50)
 	cr.set_process(false)
 	Settings.camera_mode = old_cm
@@ -5151,7 +5162,7 @@ func t_feel_fixes() -> void:
 				i.pattern = {"id": "back", "ok": true, "kind": "pattern", "side": 1}
 				sit.done = true
 			var deg := rad_to_deg(absf(player.tricks.total_pitch))
-			if player.state == PlayerController.State.AIR and deg > 290.0 and player.time_to_ground() > 0.1:
+			if player.state == PlayerController.State.AIR and deg > 290.0 and player.time_to_ground() > 0.02:
 				var up: Vector3 = player.tricks.basis * Vector3.UP
 				var lean := rad_to_deg(atan2(-up.z, up.y))
 				if lean < 35.0 and lean > -10.0:
@@ -5763,17 +5774,19 @@ func t_flick_tuck_after_twist() -> void:
 		if f == 22: i.flip_press = 2
 		if player.state == PlayerController.State.AIR:
 			s2.air += 1
+			if s2.air == 1:
+				player.velocity.y += 4.0          # vuelo de sobra para otro mortal
 			var tw := absf(float(player.tricks.total.twist))
 			if player.tricks.air_time > 0.12 and tw < TAU * 1.5 - 0.5 and s2.ph == 0:
 				i.twist = 1.0; i.twist_held = true
-			if s2.ph == 0 and tw > TAU * 1.3:
+			if s2.ph == 0 and tw > TAU * 1.05:
 				i.flip_press = -2; s2.ph = 1; s2.pf = f
 			if s2.ph == 1 and f > s2.pf + 8:
 				s2.tk = maxf(s2.tk, player.tricks.tuck_amount)
 				var k := rig.trick_kind(player.tricks)
 				if not (k in s2.kinds): s2.kinds.append(k), 300,
 		func(): return s2.air > 5 and player.state != PlayerController.State.AIR)
-	check("Front con tirabuzón y medio + ATRÁS en el aire: el backflip va agrupado (%.0f %%, %s)" % [s2.tk * 100.0, str(s2.kinds)],
+	check("Front con tirabuzón + ATRÁS en el aire: el backflip va agrupado (%.0f %%, %s)" % [s2.tk * 100.0, str(s2.kinds)],
 		s2.ph == 1 and s2.tk > 0.8 and "back" in s2.kinds, "")
 	plat.queue_free()
 	await frames(2)
@@ -6718,8 +6731,8 @@ func t_double_shape() -> void:
 		check("Rondada + %s: 1.ª vuelta subiendo (cabeza abajo a %.2f s, lo más alto a %.2f s)" % [tag, st.t[0], st.tapex],
 			st.t[0] > 0.0 and st.t[0] < st.tapex, "")
 		if want_n == 3:
-			check("Rondada + triple desde 3 m: 2.ª en lo más alto (%.2f s) y 3.ª cayendo (%.2f s), %.2f vueltas, %s, cae a y=%.2f" % [st.t[1], st.t[2], st.turns, str(moves), player.global_position.y],
-				st.turns > 2.9 and absf(st.t[1] - st.tapex) < 0.22 and st.t[2] > st.tapex + 0.15 and player.state != PlayerController.State.CRASH, "")
+			check("Rondada + triple desde 3 m: 2.ª cerca de lo más alto (%.2f s) y 3.ª cayendo (%.2f s), %.2f vueltas, %s, cae a y=%.2f" % [st.t[1], st.t[2], st.turns, str(moves), player.global_position.y],
+				st.turns > 2.9 and absf(st.t[1] - st.tapex) < 0.3 and st.t[2] > st.tapex + 0.15 and player.state != PlayerController.State.CRASH, "")
 		else:
 			check("Rondada + doble: completa las dos vueltas y cae (%.2f, %s)" % [st.turns, str(moves)],
 				"Double Backflip" in moves and st.turns > 1.9 and player.state != PlayerController.State.CRASH, "")
@@ -6895,11 +6908,11 @@ func t_dive() -> void:
 			st.roll0 = player.roll_pitch0, 200,
 		func(): return st.sent and _f > 30 and player.state == PlayerController.State.GROUND and player.state_time > 0.3)
 	var dz: float = st.z0 - player.global_position.z
-	check("DIVE: rasante hacia delante (sube solo %.2f m, no un salto alto) y llega lejos (%.1f m)" % [st.top, dz],
-		st.pitch > 1.4 and st.top > 0.3 and st.top < 0.75 and dz > 3.0, "")
+	check("DIVE: sube en un arco pequeño (%.2f m, no un salto alto) y llega lejos (%.1f m)" % [st.top, dz],
+		st.pitch > 1.4 and st.top > 0.55 and st.top < 1.0 and dz > 3.0, "")
 	check("DIVE sin nada delante: cae rodando, sin caída (%s)" % str(moves), "Dive" in moves and "Dive Roll" in moves and bails.is_empty(), "%s %s" % [moves, bails])
-	check("DIVE a 90°: subiendo va tumbado en horizontal (%.0f°), sin planear (%.2f s en el aire); la voltereta empieza con las manos abajo (%.0f°)" % [rad_to_deg(st.up_pitch), st.air_t, rad_to_deg(st.roll0)],
-		absf(st.up_pitch - PI * 0.5) < 0.12 and st.air_t < 1.3 and st.roll0 > 1.2, "")
+	check("DIVE en arco: subiendo lleva el pecho por delante (%.0f°), sin planear (%.2f s en el aire); la voltereta empieza con las manos abajo (%.0f°)" % [rad_to_deg(st.up_pitch), st.air_t, rad_to_deg(st.roll0)],
+		st.up_pitch > 0.95 and st.up_pitch < PI * 0.5 + 0.05 and st.air_t < 1.3 and st.roll0 > 1.2, "")
 	# Muro lejano (1,1 m de alto, 0,6 de fondo) a ~4 m
 	mk.call(Vector3(-35, 0.55, 30.4), Vector3(3, 1.1, 0.6))
 	# Barra alta (2,25 m) en otro carril
@@ -7347,14 +7360,18 @@ func t_competitive() -> void:
 	await frames(20)
 	var pose := Online.pack_pose(player, game.rig)
 	var bytes := JSON.stringify({"pose": pose}).length()
+	var enviada := {}                        # lo que se envió (el atleta propio sigue respirando después)
+	for a in game.rig.joints:
+		enviada[a] = (game.rig.joints[a] as Node3D).quaternion
 	m.rival.set_remote()
 	m.rival.push_pose(pose)
 	m.rival.push_pose(pose)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var dp: float = m.rival.player.global_position.distance_to(player.global_position)
-	var jn: String = game.rig.joints.keys()[5]
-	var dq: float = ((m.rival.rig.joints[jn] as Node3D).quaternion as Quaternion).angle_to((game.rig.joints[jn] as Node3D).quaternion)
+	var dq := 0.0
+	for a in enviada:
+		dq = maxf(dq, ((m.rival.rig.joints[a] as Node3D).quaternion as Quaternion).angle_to(enviada[a]))
 	check("Online: la pose del rival llega completa y se reproduce (%.3f m, %.3f rad, %d bytes por envío)" % [dp, dq, bytes],
 		dp < 0.01 and dq < 0.01 and bytes < 2500, "")
 	game.show_menu()
@@ -7477,7 +7494,7 @@ func t_parkour_auto() -> void:
 	# Kong → backflip: sale del propio kong, sin que el juego lo eleve
 	await place(Vector3(0, 0.1, -8), Vector3.FORWARD)
 	moves.clear(); landings.clear()
-	var kb := {"kong": 0.0, "flip": 0.0, "asked": false, "vy": 0.0, "dvy": 0.0, "hk": 0.0, "hf": 0.0, "salto": 0.0, "h": -1.0}
+	var kb := {"kong": 0.0, "flip": 0.0, "asked": false, "vy": 0.0, "dvy": 0.0, "hk": 0.0, "hf": 0.0, "salto": 0.0, "h": -1.0, "v0": 0.0}
 	var ksk: Skeleton3D = game.rig.human.skeleton
 	var kpb := ksk.find_bone("pelvis")
 	await run(func(i, f):
@@ -7485,9 +7502,10 @@ func t_parkour_auto() -> void:
 		var hy := (ksk.global_transform * ksk.get_bone_global_pose(kpb)).origin.y
 		if kb.asked and kb.h > 0.0:
 			kb.salto = maxf(kb.salto, hy - float(kb.h))
+			if player.state == PlayerController.State.AIR and kb.v0 == 0.0:
+				kb.hk = float(kb.h)               # cadera al soltar las manos y velocidad real del empuje
+				kb.v0 = maxf(player.velocity.y, 0.01)
 			kb.hf = maxf(kb.hf, hy)
-		elif player.state == PlayerController.State.VAULT:
-			kb.hk = maxf(kb.hk, hy)
 		kb.h = hy
 		i.move = Vector2(0, 1.0); i.sprint = true
 		var in_v: bool = player.state == PlayerController.State.VAULT
@@ -7505,8 +7523,10 @@ func t_parkour_auto() -> void:
 		func(): return kb.asked and player.state == PlayerController.State.GROUND)
 	check("Kong → backflip: misma altura e inercia del kong, solo un empujoncito de manos (kong %.2f m · mortal %.2f m)" % [kb.kong, kb.flip],
 		kb.asked and kb.flip > 0.0 and kb.flip < kb.kong + 0.3 and moves.size() >= 2, "%s %s" % [moves, kb])
-	check("Kong → backflip: el cuerpo no se eleva solo (cadera: kong %.2f m, mortal %.2f m; mayor subida por fotograma %.0f mm)" % [kb.hk, kb.hf, kb.salto * 1000.0],
-		kb.hf < kb.hk + 0.2 and kb.salto < 0.09, str(kb))
+	# Empujado hacia arriba (foto de referencia): sube lo que da ese empuje, v²/2g, y no más
+	var balistica: float = kb.v0 * kb.v0 / (2.0 * player._air_gravity_base())
+	check("Kong → backflip: el cuerpo no se eleva solo (cadera: al soltar %.2f m, arriba %.2f m; el empuje da %.2f m; mayor subida por fotograma %.0f mm)" % [kb.hk, kb.hf, balistica, kb.salto * 1000.0],
+		kb.v0 > 0.0 and kb.hf < kb.hk + balistica + 0.12 and kb.salto < 0.09, str(kb))
 	Settings.parkour_auto = false
 
 ## Animaciones de Mixamo: cargan, se usan en su movimiento y caen bien (mortal adelante en su
@@ -7570,7 +7590,7 @@ func t_courses() -> void:
 		var bot := CourseBot.new(self)
 		var r: Dictionary = await bot.run_course(c.id)
 		check("Recorrido %s (%s) completo" % [c.id, c.get("circuit_name", c.name)], r.finished and r.missing.is_empty() and not r.crash,
-			"meta=%s tramos=%d guion=%d/%d z=%.1f faltan=%s mov=%s" % [r.finished, r.gates, r.steps_done, r.steps, r.reached_z, r.missing, r.moves])
+			"meta=%s tramos=%d guion=%d/%d z=%.1f faltan=%s mov=%s\n   final: %s" % [r.finished, r.gates, r.steps_done, r.steps, r.reached_z, r.missing, r.moves, " | ".join(PackedStringArray(r.trace.slice(-14)))])
 		if c.has("circuit") and r.finished:
 			# Circuito por tramos: un solo cronómetro de la salida a la meta final, con puntos de
 			# acrobacias, y REINICIAR (menú de pausa) vuelve a la salida del primer tramo

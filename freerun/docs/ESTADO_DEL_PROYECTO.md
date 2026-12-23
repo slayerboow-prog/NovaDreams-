@@ -27,7 +27,7 @@ en el **navegador del móvil** (iPhone 15 Pro Max del autor) y también se expor
 | Publicación | GitHub Actions: compila y despliega la web en GitHub Pages en cada fusión a `main` |
 | Online | **Supabase**: función Edge «cups» (registro, emparejamiento, resultados validados en el servidor) y Realtime (pose del rival 8 veces/s) |
 | Guardado | Local: `user://save.cfg` (progreso, récords) y `user://settings.cfg` (ajustes) |
-| Pruebas | Batería automática: **894 pruebas** de juego y **249 criterios** de aceptación de trucos. Se juega con el personaje real y la física real |
+| Pruebas | Batería automática: **963 pruebas** de juego, **249 criterios** de aceptación de trucos, 136 del Creator y 62 del circuito de movimiento (61 pasan; falla el trepado). Se juega con el personaje real y la física real |
 
 ### Arquitectura (carpetas de `scripts/`)
 

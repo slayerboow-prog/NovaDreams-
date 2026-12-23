@@ -20,7 +20,7 @@ def model(name, pat, ratio, places, tag, tint=0, smooth=True, cut=None):
     me.calc_loop_triangles(); n = len(me.loop_triangles); lt = np.empty(n * 3, 'i'); me.loop_triangles.foreach_get('loops', lt); lv = np.empty(len(me.loops), 'i'); me.loops.foreach_get('vertex_index', lv); co = np.empty(len(me.vertices) * 3, 'f'); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3); uv = np.empty(len(me.loops) * 2, 'f'); me.uv_layers[0].data.foreach_get('uv', uv); uv = uv.reshape(-1, 2); nr = np.empty(len(me.loops) * 3, 'f'); me.corner_normals.foreach_get('vector', nr); nr = nr.reshape(-1, 3)
     key = np.concatenate([co[lv].round(4), uv.round(4), nr.round(1)], 1); _, fi, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); T = inv[lt].reshape(-1, 3); P0, N0, U0 = co[lv][fi], nr[fi], uv[fi]; U0 = np.stack([U0[:, 0], 1 - U0[:, 1]], 1)
     for (x, y, z, s, a, *e) in places:
-        sc = np.array(s if hasattr(s, '__len__') else (s, s, s), 'f'); M3 = np.array(Matrix.Rotation(a, 3, 'Z') @ (Matrix.Rotation(e[0], 3, 'X') if e else Matrix.Identity(3))); P = (P0 * sc) @ M3.T + np.array([x, y, z]); N = (N0 / sc); N /= np.linalg.norm(N, axis=1)[:, None]; G.add(tag, P, N @ M3.T, U0, T, [(0, .1, R.random(), 0)] * len(P))
+        sc = np.array(s if hasattr(s, '__len__') else (s, s, s), 'f'); M3 = np.array(Matrix.Rotation(a, 3, 'Z') @ (Matrix.Rotation(e[0], 3, 'X') if e else Matrix.Identity(3))); P = (P0 * sc) @ M3.T + np.array([x, y, z]); G.casco(P) if tag in ('m_boulder', 'm_vase') else None; N = (N0 / sc); N /= np.linalg.norm(N, axis=1)[:, None]; G.add(tag, P, N @ M3.T, U0, T, [(0, .1, R.random(), 0)] * len(P))
     for q in [q for q in bpy.data.objects if q not in before]: bpy.data.objects.remove(q)
     print(tag, n, 'x', len(places), flush=True)
 # ---------- cartas de vegetación: P, N, UV, sombra propia y balanceo
@@ -35,14 +35,14 @@ unit = lambda v: v / (np.linalg.norm(v) + 1e-9)
 mid = None
 def arboles(TREE, ratio=.09, cerca=lambda x, y: abs(x) < 16 and y < 6):
     global mid
-    model('island_tree_01', '', ratio, TREE, 'm_trunk', cut=(0,))
+    model('island_tree_01', '', ratio, [(x, y, z - .16 * s, s, a) for x, y, z, s, a in TREE], 'm_trunk', cut=(0,))
     # centros de copa del árbol real
     bpy.ops.import_scene.gltf(filepath=f'{MOD}/island_tree_01/island_tree_01.gltf'); o = next(o for o in bpy.data.objects if o.type == 'MESH' and 'island' in o.name); mi = np.empty(len(o.data.polygons), 'i'); o.data.polygons.foreach_get('material_index', mi); ce = np.empty(len(mi) * 3, 'f'); o.data.polygons.foreach_get('center', ce); ce = ce.reshape(-1, 3)[mi == 1]; ce = ce[np.random.default_rng(3).choice(len(ce), 9000, False)]; bpy.data.objects.remove(o)
     cen = [ce[0]]; dd = np.linalg.norm(ce - ce[0], axis=1)
     for _ in range(210): i = dd.argmax(); cen.append(ce[i]); dd = np.minimum(dd, np.linalg.norm(ce - ce[i], axis=1))
     cen = np.array(cen); mid = np.array([*cen[:, :2].mean(0), 3.0])
     for x, y, z, s, a in TREE:
-        M3 = np.array(Matrix.Rotation(a, 3, 'Z')); base = np.array([x, y, z]); m = M3 @ mid * s + base; tv = R.random()
+        G.cono(x, y, z - .3, z + 1.7 * s, .3 * s, .2 * s, 8); M3 = np.array(Matrix.Rotation(a, 3, 'Z')); base = np.array([x, y, z]); m = M3 @ mid * s + base; tv = R.random()
         for c in cen:
             c = M3 @ c * s + base
             for _ in range(4 if cerca(x, y) else 2):
@@ -54,7 +54,7 @@ def planta(x, y, z, h, cell, n=3, w=None, tone=None, lean=.12):
     for i in range(n): b = a + i * math.pi / n; d = np.array([math.cos(b), math.sin(b), 0]); card((x + R.uniform(-.03, .03), y, z + h * .49), d * (w or h), np.array([R.uniform(-lean, lean), R.uniform(-lean, lean), 1]) * h, cell, lambda p: unit(np.array([(p[0] - x) * .6, (p[1] - y) * .6, .8 * h])), lambda p: (.45 + .55 * min(1, max(0, (p[2] - z) / h)), tv), (0, 1))
 def mata(x, y, z, h, cells=(4, 5, 6), n=5):
     for _ in range(n): planta(x + R.gauss(0, h * .22), y + R.gauss(0, h * .22), z - .05, h * R.uniform(.7, 1.1), R.choice(cells), 3)
-inside = lambda x, y: any(abs((x - c[0]) * math.cos(c[6]) + (y - c[1]) * math.sin(c[6])) < c[3] / 2 - .02 and abs(-(x - c[0]) * math.sin(c[6]) + (y - c[1]) * math.cos(c[6])) < c[4] / 2 - .02 and c[2] + c[5] / 2 > .05 for c in G.COL)
+inside = lambda x, y: any(abs((x - c[0]) * math.cos(c[6]) + (y - c[1]) * math.sin(c[6])) < c[3] / 2 - .02 and abs(-(x - c[0]) * math.sin(c[6]) + (y - c[1]) * math.cos(c[6])) < c[4] / 2 - .02 and c[2] + c[5] / 2 > .05 for c in G.COL) or any(math.hypot(x - c[0], y - c[1]) < c[2] for c in G.CIR)
 def hiedra(o, du, dv, n, pts, s=.42):
     """Hiedra: crece desde varios puntos y se aclara hacia los bordes."""
     o, du, dv, n = (np.array(v, float) for v in (o, du, dv, n))
@@ -107,7 +107,7 @@ def hornear(SKY, OUT, SMP, TREE, WAT, extra={}, SUN_AZ=math.radians(222)):
         if '#' in k: bake[k][:, :3] = np.maximum(bake[k][:, :3], (.115, .115, .125) if k.split('#')[0] in ('core', 'rubble', 'ground') else (.05, .05, .055))
         if k.startswith('core#20'): bake[k][:, :3] = (.34, .33, .31)   # juntas de tambor: al caer quedan al aire libre
     # ---------- exportar (ejes de Godot: x, z, -y)
-    os.makedirs(OUT, exist_ok=True); blob = open(OUT + '/plaza.bin', 'wb'); man = dict(mats=[], col=[[round(float(v), 4) for v in c] for c in G.COL], sun=[sd.x, sd.z, -sd.y], sky_az=az, sun_az=SUN_AZ, sun_el=el, water=WAT, **extra)
+    os.makedirs(OUT, exist_ok=True); blob = open(OUT + '/plaza.bin', 'wb'); man = dict(mats=[], col=[[round(float(v), 4) for v in c] for c in G.COL], macizos=[[[round(x, 3), round(z, 3), round(-y, 3)] for x, y, z in m] for m in G.MAC], sun=[sd.x, sd.z, -sd.y], sky_az=az, sun_az=SUN_AZ, sun_el=el, water=WAT, **extra)
     sw = lambda a: np.stack([a[:, 0], a[:, 2], -a[:, 1]], 1).astype('<f4')
     def dump(name, P, N, UV, T, C, K):
         q = lambda a: (np.clip(a, 0, 1) * 255 + .5).astype('u1'); e = dict(name=name, nv=len(P), nt=len(T))

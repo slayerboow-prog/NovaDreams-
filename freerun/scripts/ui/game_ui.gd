@@ -56,7 +56,7 @@ const TUTORIAL := [
 	["Corre: inclina el joystick azul (a fondo = sprint)", ["@run"]],
 	["Mueve la cámara: arrastra en una zona libre (doble toque = detrás del atleta)", ["@camera"]],
 	["Toca el joystick dorado (SALTO)", ["@air"]],
-	["SALTO y, en el aire, botón ATRÁS = mortal atrás · otra pulsación = abre para aterrizar", ["Backflip", "Gainer"]],
+	["SALTO y, en el aire, botón ATRÁS = mortal atrás · dos toques seguidos = doble", ["Backflip", "Gainer"]],
 	["Botón ADELANTE: igual, hacia delante", ["Frontflip", "Webster"]],
 	["Botón LATERAL: mortal lateral (empuja el azul a la izquierda para el otro lado)", ["Sideflip"]],
 	["Mortal y, en el aire, inclina el morado a un lado: tirabuzón (atrás + giro = Piru)", ["Piru", "Piru 540", "Piru 720", "Front Full", "Sideflip Twist"]],
@@ -556,7 +556,7 @@ func open_travel() -> void:
 	travel_panel.visible = true
 	move_child(travel_panel, get_child_count() - 1)
 
-const VERSION := "2026.12.23-b"          # se sube en cada publicación (se ve en el menú de pausa)
+const VERSION := "2026.12.23-c"          # se sube en cada publicación (se ve en el menú de pausa)
 var map_screen: MapScreen
 
 ## Mapa del mundo a pantalla completa (pausa el juego mientras está abierto).
