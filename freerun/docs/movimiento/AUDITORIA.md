@@ -303,6 +303,12 @@ Referencia: foto de un salto de precisión enviada por el usuario, con las piern
 - No cambian el recorrido, la duración ni los controles.
 - **Pruebas:** casos `salto_carrera` y `hombro` de `tests/movimiento/circuito.gd`. Sin probar en iPhone.
 
+### Cuerpo con curva en el dive roll (corrección del usuario, 23-12-2026)
+
+Iba «como un palo»: tronco, cadera y rodillas en línea durante todo el vuelo, y las piernas tiesas al rodar. Ahora se arquea al lanzarse
+(pecho arriba, piernas sueltas), pasa como un puente con la cadera alta y llega ya redondo; rueda con las rodillas recogidas, una algo más
+que la otra, y los pies estirados. Vale para el dive roll, el roll corriendo y el de seguridad. Recorrido y duración, iguales.
+
 ## Salto de precisión parado (petición del usuario, 23-12-2026)
 
 Rehecho fase a fase a partir del vídeo de referencia del usuario. Código en `scripts/player/salto_precision.gd`; sustituye a las poses anteriores.
@@ -332,11 +338,14 @@ Rehecho fase a fase a partir del vídeo de referencia del usuario. Código en `s
 | Juego | Todo el juego con el personaje y la física reales | `tests/test_runner.tscn` | Todo bien: 1.022 en cuatro partes, con algunas repetidas |
 | Trucos | Criterios de aceptación de trucos | `tests/acceptance_tricks.tscn` | 249 de 249 |
 | Creator | Editor de mapas | `tests/test_creator.tscn` | 136 de 136 |
-| Movimiento | Contactos medidos sobre la malla | `tests/movimiento/circuito.tscn` | 124 de 125 en la última pasada completa; después, `manos` 38 de 38, y `giros`, `tela` y `dive_auto` sin fallos |
+| Movimiento | Contactos medidos sobre la malla | `tests/movimiento/circuito.tscn` | 181 de 182, con dive roll curvado; el fallo es el del trepado, ya conocido |
 | Ruinas | Cinco recorridos jugados por un robot | misiones de Ruinas | 36 de 36 |
 
-Juego, trucos y Creator se lanzaron con los brazos corregidos, antes del último ajuste de las yemas de los dedos y del sombreado; se corrigió una prueba que exigía que el brazo dibujado calcara al del esqueleto. Se lanza con `godot --headless --fixed-fps 60 res://<escena>`. La de juego puede dividirse en cuatro partes (208 + 327 + 208 + 279): es la misma batería, no pruebas nuevas.
+Todas se lanzaron con el salto de precisión nuevo, los pies estirados, el dive roll curvado y las escaleras macizas. El corredor automático de Urban Playground ahora se centra tras cada esquina: antes cortaba y se metía dentro de la escalera.
 
 Aviso pendiente: «Parque deriva: el bot llega a la META» falla si se lanza su grupo aislado y pasa en la batería completa; depende de qué pruebas van antes. Sin resolver.
+
+**Escaleras huecas (fallo anterior, corregido):** se veían macizas, pero solo chocaba la rampa de arriba; entrando de lado se atravesaban y el
+atleta quedaba atascado debajo. Lo destapó el recorrido Urban Playground. Ahora son una cuña maciza con la misma pendiente.
 
 **Fallo abierto, anterior a este cambio:** en el trepado, pies y manos no tocan la pared.

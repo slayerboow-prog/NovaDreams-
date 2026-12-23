@@ -850,7 +850,7 @@ func c_hombro() -> void:
 				e.cab = minf(e.cab, ca); e.hd = minf(e.hd, hd.y); e.hi = minf(e.hi, hi.y)
 				if minf(hd.y, hi.y) < 0.3 and not e.has("d"): e["d"] = hi.y - hd.y
 				if e.n % 3 == 1: e.t += "[%d cab %.2f hd %.2f hi %.2f cd %.2f ci %.2f] " % [e.n, ca, hd.y, hi.y, (B.call("thigh_r") as Vector3).y, (B.call("thigh_l") as Vector3).y],
-			vista_vuelo, func(): return e.n > 0 or (e.aire > 28), 2, 3.8, 44)
+			vista_vuelo, func(): return e.n > 0 or (e.aire > (28 if vista_vuelo == Vector3.ZERO else 4)), 2, 3.8, 60)
 		print("HOMBRO %-24s %d f · cabeza mín %.2f · hombro der %.2f izq %.2f m · %s\n   %s" % [c[0], e.n, e.cab, e.hd, e.hi, moves, e.t])
 		check("hombro: %s" % c[0], e.n > 10 and e.cab > 0.0 and e.get("d", 0.0) > 0.12, "cabeza a %.2f m del suelo; al apoyar, el hombro derecho va %.2f m más bajo que el otro" % [e.cab, e.get("d", 0.0)])
 

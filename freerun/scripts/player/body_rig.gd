@@ -670,6 +670,7 @@ func _process(dt: float) -> void:
 				# Voltereta que sigue a la zambullida (misma captura): manos, rodar y levantarse
 				_apply(target, dive_clip.pose_at(lerpf(42.0, 58.0, clampf(s, 0.0, 1.0))), 0.85)
 				_encoge_cabeza(target, 1.0 - _smooth((ang - 3.6) / 0.9))
+				_redondo(target, 1.0 - _smooth((ang - 4.0) / 1.0))
 				blend_speed = 30.0
 			if use_mixamo and p0 < 0.2:
 				# Voltereta capturada (Mixamo) siguiendo su avance: tras una caída desde altura, la
@@ -689,6 +690,7 @@ func _process(dt: float) -> void:
 					target.spine.x = lerpf(target.spine.x, -1.0, enc * 0.75)
 					for hs in ["hip_l", "hip_r"]:
 						target[hs].x = lerpf(target[hs].x, maxf(target[hs].x, 1.7), enc * 0.8)
+					_redondo(target, enc * 0.8)
 					var man := _smooth((ang - 0.35) / 0.35) * (1.0 - _smooth((ang - 1.7) / 0.5))
 					if man > 0.02:
 						ground_contacts = {"hl": man, "hr": man}
@@ -2267,6 +2269,7 @@ func _dive_air(p: Dictionary) -> void:
 		# Forma del cuerpo de una zambullida capturada (Mixamo), según el avance real del vuelo
 		var prog := clampf(tr.air_time / maxf(tr.air_time + ttg, 0.05), 0.0, 1.0)
 		_apply(p, dive_clip.pose_at(lerpf(16.0, 42.0, prog)), 0.75)
+	_curva_dive(p, clampf(tr.air_time / maxf(tr.air_time + ttg, 0.05), 0.0, 1.0), imp)
 	if player.velocity.y < 0.0:
 		_encoge_cabeza(p, _smooth(1.0 - (ttg - 0.02) / 0.16))
 	last_phase = "impulso" if imp > 0.5 else ("recepcion" if land > 0.5 else "plancha")
@@ -2306,6 +2309,29 @@ func _de_hombro(b: Basis, w: float) -> Basis:
 	if w <= 0.0:
 		return b
 	return Basis(Vector3.UP, -HOMBRO_EJE * w) * b * Basis(Vector3.UP, (HOMBRO_EJE + HOMBRO_TUERCE) * w)
+
+## El cuerpo del dive no es una tabla: se arquea al lanzarse (pecho y cabeza arriba, piernas sueltas por detrás), pasa
+## por encima como un puente (cadera alta, tronco y piernas cayendo a cada lado) y llega ya redondo. `a` = avance del vuelo.
+func _curva_dive(p: Dictionary, a: float, imp: float) -> void:
+	var w := 1.0 - imp * 0.7
+	var K := func(v: Array) -> float: return Unilateral._k(v, a)
+	_apply(p, {"spine": Vector3(K.call([[0, 0.1], [0.3, 0.32], [0.55, -0.15], [0.8, -0.7], [1, -0.95]]), 0, 0),
+		"neck": Vector3(K.call([[0, 0.2], [0.35, 0.5], [0.65, 0.2], [1, -0.7]]), 0, 0),
+		"hip_l": Vector3(K.call([[0, -0.1], [0.3, -0.32], [0.5, 0.2], [0.75, 0.85], [1, 1.7]]), 0, -0.1),
+		"hip_r": Vector3(K.call([[0, -0.2], [0.3, -0.12], [0.5, 0.45], [0.75, 1.15], [1, 1.95]]), 0, 0.08),
+		"knee_l": Vector3(K.call([[0, -0.3], [0.3, -0.75], [0.5, -0.8], [0.75, -1.05], [1, -1.75]]), 0, 0),
+		"knee_r": Vector3(K.call([[0, -0.2], [0.3, -0.45], [0.5, -0.85], [0.75, -1.35], [1, -2.1]]), 0, 0),
+		"shoulder_l": Vector3(K.call([[0, 2.0], [0.35, 2.75], [0.7, 2.45], [1, 2.2]]), 0, -0.3),
+		"shoulder_r": Vector3(K.call([[0, 2.0], [0.35, 2.6], [0.7, 2.35], [1, 2.1]]), 0, 0.3),
+		"elbow_l": Vector3(K.call([[0, 0.5], [0.35, 0.25], [0.8, 0.4], [1, 0.75]]), 0, 0),
+		"elbow_r": Vector3(K.call([[0, 0.5], [0.35, 0.35], [0.8, 0.5], [1, 0.85]]), 0, 0)}, w)
+	pies_punta = -Unilateral._k([[0, 0.7], [0.3, 0.9], [1, 0.9]], a)
+
+## Hecho una bola al rodar: espalda redonda y rodillas recogidas (una algo más que la otra), pies estirados.
+func _redondo(p: Dictionary, w: float) -> void:
+	_apply(p, {"hip_l": Vector3(1.75, 0, -0.12), "hip_r": Vector3(2.0, 0, 0.1), "knee_l": Vector3(-1.8, 0, 0), "knee_r": Vector3(-2.15, 0, 0)}, w)
+	p.spine.x = lerpf(p.spine.x, minf(p.spine.x, -0.95), w)
+	pies_punta = -0.85 * w
 
 ## Barbilla al pecho y cabeza vuelta hacia el lado contrario al hombro que apoya, con la espalda redonda.
 func _encoge_cabeza(p: Dictionary, w: float) -> void:

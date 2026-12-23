@@ -81,6 +81,12 @@ func run_course(id: String, max_frames := 2400) -> Dictionary:
 		# tras el salto de pared se amortigua la vuelta al carril (sin pasarse de lado a lado)
 		var damp := 0.25 if f < st.get("damp_until", 0) else 0.0
 		i.move = Vector2(clampf((st.lane - l.x) * 0.6 - lv.x * damp, -0.5, 0.5), fwd)
+		# Recién girada la esquina se centra en el carril antes de seguir (si no, corre contra el costado de lo que
+		# viene, p. ej. la escalera maciza): afloja, y si ya está al lado de algo retrocede
+		if st.leg > 0 and st.i == 0 and st.phase == "" and player.state == PlayerController.State.GROUND and absf(st.lane - l.x) > 1.0:
+			var parado := Vector2(player.velocity.x, player.velocity.z).length() < 0.6
+			st.atras = f + 45 if parado and f > st.get("atras", 0) + 60 else st.get("atras", 0)
+			i.move = Vector2(0, -0.8) if f < st.atras else Vector2(clampf(st.lane - l.x, -0.7, 0.7), 0.35)
 		if f % (10 if OS.has_environment("BOT_TRACE") else 30) == 0:
 			st.trace.append("z %.1f x %.1f y %.2f %s" % [l.z, l.x, l.y, PlayerController.STATE_NAMES[player.state]])
 		var S := PlayerController.State

@@ -130,19 +130,16 @@ func stairs(start: Vector3, dir: Vector3, run: float, rise: float, width: float,
 		var c := start + dir * step_run * (i + 0.5) + Vector3.UP * h * 0.5
 		var size := Vector3(width, h, step_run) if absf(dir.z) > 0.5 else Vector3(step_run, h, width)
 		box(c, size, color, 0.0, false)
-	var length := sqrt(run * run + rise * rise)
-	var angle := atan2(rise, run)
-	var sb := StaticBody3D.new()
+	var sb := StaticBody3D.new()                 # cuña maciza: de lado tampoco se atraviesa
 	var cs := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = Vector3(length, 0.2, width)
+	var shape := ConvexPolygonShape3D.new()
+	var hw := width * 0.5
+	shape.points = PackedVector3Array([Vector3(-hw, 0, 0), Vector3(hw, 0, 0), Vector3(-hw, 0, run), Vector3(hw, 0, run), Vector3(-hw, rise, run), Vector3(hw, rise, run)])
 	cs.shape = shape
 	sb.add_child(cs)
 	root.add_child(sb)
-	var mid := start + dir * run * 0.5 + Vector3.UP * rise * 0.5
-	var yaw := atan2(-dir.z, dir.x)
-	sb.basis = Basis(Vector3.UP, yaw) * Basis(Vector3.BACK, angle)
-	sb.position = mid - sb.basis.y * 0.08
+	sb.basis = Basis(Vector3.UP, atan2(dir.x, dir.z))
+	sb.position = start
 	sb.collision_layer = 1
 	sb.collision_mask = 0
 	var _unused := side
