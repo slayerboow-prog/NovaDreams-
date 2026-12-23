@@ -56,7 +56,7 @@ const TUTORIAL := [
 	["Corre: inclina el joystick azul (a fondo = sprint)", ["@run"]],
 	["Mueve la cámara: arrastra en una zona libre (doble toque = detrás del atleta)", ["@camera"]],
 	["Toca el joystick dorado (SALTO)", ["@air"]],
-	["SALTO y, en el aire, botón ATRÁS = mortal atrás · otra pulsación = abre para aterrizar", ["Backflip", "Gainer"]],
+	["SALTO y, en el aire, botón ATRÁS = mortal atrás · dos toques seguidos = doble", ["Backflip", "Gainer"]],
 	["Botón ADELANTE: igual, hacia delante", ["Frontflip", "Webster"]],
 	["Botón LATERAL: mortal lateral (empuja el azul a la izquierda para el otro lado)", ["Sideflip"]],
 	["Mortal y, en el aire, inclina el morado a un lado: tirabuzón (atrás + giro = Piru)", ["Piru", "Piru 540", "Piru 720", "Front Full", "Sideflip Twist"]],

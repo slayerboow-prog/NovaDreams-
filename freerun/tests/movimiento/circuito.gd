@@ -677,7 +677,7 @@ func c_dive_auto() -> void:
 				if it.jump_pressed: e.salta += 1 if aire else 0
 				it.jump_held = c[3] >= 0 and k >= c[3] and k < c[3] + 8,
 			240, func(): return e.aire > 5 and player.state != PlayerController.State.AIR and player.state_time > (0.12 if String(c[0]).begins_with("sin") else 0.6),
-			Callable(), Vector3(1, 0.15, 0), func(): return e.aire > 0, 2)
+			Callable(), Vector3(1, 0.15, 0), func(): return e.aire > 0, 2, 4.6, 44)
 		var rueda := moves.has("Dive Roll") or moves.has("Safety Roll")
 		if String(c[0]).begins_with("SALTO tarde"):
 			check("dive_auto: el SALTO pulsado de cabeza sale al acabar de rodar", e.get("otro", false))

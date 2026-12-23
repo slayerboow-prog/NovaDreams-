@@ -69,7 +69,7 @@ Si delante hay un obstáculo a distancia de pasavallas, SALTO sigue haciendo el 
 
 | Batería | Resultado |
 |---|---|
-| Juego | Todo bien: 1.007 en tres partes, con algunas repetidas |
+| Juego | Todo bien: 1.022 en cuatro partes, con algunas repetidas |
 | Aceptación de trucos | 249 de 249 |
 | Creator | 136 de 136 |
 | Misión de Ruinas | 36 de 36 |
@@ -232,19 +232,37 @@ El kip-up queda solo para la caída hacia atrás.
 **Fallo antiguo encontrado al medir la tela:** en reposo la rodilla saltaba unos 3° en cada fotograma, porque el pie se subía al rozar el
 suelo y se volvía a bajar a ciegas. Corregido en `_tobillos` (`human_model.gd`).
 
+## Mortales, tirabuzones y dive roll
+
+| Qué fallaba | Antes | Ahora |
+|---|---|---|
+| El mortal acababa y caía estático | 0,08 a 0,33 s parado antes del suelo | 0,02 s como mucho, en 27 casos |
+| El tirabuzón se paraba antes de caer | Terminaba con el 76 % del vuelo | Sigue hasta tocar el suelo mientras se mantiene GIRO |
+| Vueltas a distinta velocidad | De 16 a 41 rad/s en un mismo salto | La misma en todas, con menos de un 15 % de variación y un tope de 23,5 rad/s |
+| Mortal desde muy alto | Terminaba arriba y bajaba de pie | Ocupa todo el vuelo, con el cuerpo estirado, porque gira más despacio |
+
+- **Vueltas que caben:** se deciden al inclinar GIRO. Parado salen 2, corriendo o tras una rondada 3 y desde 3 m 4.
+- **Al soltar GIRO** acaba en el medio tirabuzón que toca, repartido en lo que queda de vuelo, así que ahí sí va más despacio.
+- **Otro mortal en pleno tirabuzón:** con GIRO inclinado el tirabuzón sigue; al soltarlo se clava y el resto va agrupado.
+- **Botones retirados:** CORK, PIRU, DOBLE MORTAL y DIVE ROLL. Salen con GIRO, con dos toques en su mortal o solos.
+- **Dive roll automático** (`_cae_rodando`): al caer de un salto a la carrera o de un desnivel de 1,2 a 2,6 m yendo deprisa. Desde más alto
+  primero apoya los pies y luego rueda. No sale si se suelta el joystick, se vuelve a pulsar SALTO, se apunta a un sitio concreto o no hay
+  4 m libres delante.
+- **Pruebas:** casos `giros` y `dive_auto` de `tests/movimiento/circuito.gd`. Sin probar en iPhone.
+
 ## Baterías: referencia única
 
 Última pasada: 23-12-2026, en Linux sin pantalla. No sustituye a la prueba en iPhone.
 
 | Batería | Qué comprueba | Escena | Resultado |
 |---|---|---|---|
-| Juego | Todo el juego con el personaje y la física reales | `tests/test_runner.tscn` | Todo bien: 1.007 en tres partes, con algunas repetidas |
+| Juego | Todo el juego con el personaje y la física reales | `tests/test_runner.tscn` | Todo bien: 1.022 en cuatro partes, con algunas repetidas |
 | Trucos | Criterios de aceptación de trucos | `tests/acceptance_tricks.tscn` | 249 de 249 |
 | Creator | Editor de mapas | `tests/test_creator.tscn` | 136 de 136 |
-| Movimiento | Contactos medidos sobre la malla | `tests/movimiento/circuito.tscn` | 67 de 68 |
+| Movimiento | Contactos medidos sobre la malla | `tests/movimiento/circuito.tscn` | 124 de 125 |
 | Ruinas | Cinco recorridos jugados por un robot | misiones de Ruinas | 36 de 36 |
 
-Se lanzaron con la versión final del pelo, el pantalón, la rodilla y las caídas de lado. Se lanza con `godot --headless --fixed-fps 60 res://<escena>`. La de juego puede dividirse en tres partes (292 + 341 + 374): es la misma batería, no pruebas nuevas.
+Se lanzaron con la versión final de los mortales, los tirabuzones y el dive roll. Se lanza con `godot --headless --fixed-fps 60 res://<escena>`. La de juego puede dividirse en cuatro partes (208 + 327 + 208 + 279): es la misma batería, no pruebas nuevas.
 
 Aviso pendiente: «Parque deriva: el bot llega a la META» falla si se lanza su grupo aislado y pasa en la batería completa; depende de qué pruebas van antes. Sin resolver.
 

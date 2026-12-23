@@ -81,7 +81,7 @@ const MOVES := [
 	{"name": "Parkour Roll", "cat": "Rolls y recepciones", "lvl": 1, "input": "RODAR corriendo", "status": "ok"},
 	{"name": "Safety Roll", "cat": "Rolls y recepciones", "lvl": 1, "input": "RODAR justo antes de caer desde alto", "status": "ok"},
 	{"name": "Drop Landing", "cat": "Rolls y recepciones", "lvl": 1, "input": "Aterrizar limpio desde alto", "status": "ok"},
-	{"name": "Dive Roll", "cat": "Rolls y recepciones", "lvl": 1, "input": "Salto en plancha y RODAR al caer (manos al suelo y rueda)", "status": "ok"},
+	{"name": "Dive Roll", "cat": "Rolls y recepciones", "lvl": 1, "input": "Sale solo: al caer de un salto a la carrera o de un desnivel yendo deprisa (manos al suelo y rueda). Para no rodar, suelta el joystick o vuelve a pulsar SALTO", "status": "ok"},
 	{"name": "Barrel Roll / Side Roll", "cat": "Rolls y recepciones", "lvl": 1, "input": "-", "status": "pendiente"},
 	{"name": "Back Roll", "cat": "Rolls y recepciones", "lvl": 1, "input": "-", "status": "pendiente"},
 	# --- Mortales adelante y atrás ---
@@ -115,9 +115,9 @@ const MOVES := [
 	{"name": "Double Gainer", "cat": "Gainers", "lvl": 4, "input": "Gainer + ↓ otra vez", "status": "ok"},
 	{"name": "Kong Gainer · Dash Gainer · Vault Gainer", "cat": "Gainers", "lvl": 3, "input": "JD ↓ durante el vault", "status": "ok"},
 	# --- Corks ---
-	{"name": "Cork / Corkscrew", "cat": "Corks", "lvl": 4, "input": "Botón CORK: salta en cork al momento (o, cayendo de una altura, lo empieza en ese punto); o ATRÁS + GIRO dentro de un combo (tras TD Raiz, rondada, scoot...)", "status": "ok"},
+	{"name": "Cork / Corkscrew", "cat": "Corks", "lvl": 4, "input": "CHUTADA + GIRO; o ATRÁS + GIRO dentro de un combo (tras TD Raiz, rondada, scoot...)", "status": "ok"},
 	{"name": "Cork 720", "cat": "Corks", "lvl": 4, "input": "Cork + GIRO en el mismo sentido", "status": "ok"},
-	{"name": "ST (recepción a un pie)", "cat": "Corks", "lvl": 4, "input": "Pulsa CORK durante un cork: cae a un pie y enlaza otro cork", "status": "ok"},
+	{"name": "ST (recepción a un pie)", "cat": "Corks", "lvl": 4, "input": "Botón 1 PIE durante un cork: cae a un pie y enlaza otro", "status": "ok"},
 	{"name": "Cork 540 · Cork 1080", "cat": "Corks", "lvl": 4, "input": "Cork + giros añadidos", "status": "parcial"},
 	{"name": "Double Cork · Triple Cork", "cat": "Corks", "lvl": 4, "input": "Cork + volver a inclinar", "status": "ok"},
 	# --- Butterfly y patadas ---
