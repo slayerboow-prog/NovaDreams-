@@ -432,11 +432,13 @@ func ambiente(e: Environment, sun: DirectionalLight3D) -> void:
 	e.sky = sky
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	e.ambient_light_sky_contribution = 1.0
-	e.ambient_light_energy = 1.1
+	# Luz contenida: la piedra al sol no se quema y las sombras pesan (relleno de cielo bajo también en
+	# piedra, hoja y tela: cielo_e, cielo y la EMISSION de cada shader)
+	e.ambient_light_energy = 0.75
 	e.background_energy_multiplier = 1.0
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
 	e.tonemap_white = 6.0
-	e.tonemap_exposure = 0.92
+	e.tonemap_exposure = 0.59
 	e.fog_enabled = true
 	e.fog_light_color = Color(0.72, 0.76, 0.78)
 	e.fog_density = 0.0022
@@ -447,10 +449,10 @@ func ambiente(e: Environment, sun: DirectionalLight3D) -> void:
 	e.glow_hdr_threshold = 1.3
 	e.adjustment_enabled = true
 	e.adjustment_contrast = 1.03
-	e.adjustment_saturation = 1.0
+	e.adjustment_saturation = 0.93
 	sun.look_at_from_position(sun_dir * 50.0, Vector3.ZERO)
 	sun.light_color = Color(1.0, 0.89, 0.74)
-	sun.light_energy = 1.65
+	sun.light_energy = 1.4
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 48.0
 	sun.shadow_blur = 1.2

@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode cull_disabled, ambient_light_disabled, diffuse_lambert_wrap;
 // Hojas: carta escaneada, sombra propia de la copa, luz que atraviesa y viento.
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
-uniform vec3 cielo = vec3(0.55, 0.62, 0.72);
+uniform vec3 cielo = vec3(0.41, 0.465, 0.54);
 varying vec4 K;
 varying float tono;
 void vertex() {

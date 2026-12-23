@@ -11,7 +11,7 @@ void fragment() {
 	c = mix(c, vec3(0.45, 0.38, 0.28), smoothstep(0.55, 0.8, texture(ruido, UV * 0.6).g) * 0.3);
 	ALBEDO = c;
 	BACKLIGHT = c * 0.7;
-	EMISSION = c * COLOR.rgb * COLOR.rgb * 8.0 + c * K.r * 0.25;
+	EMISSION = c * COLOR.rgb * COLOR.rgb * 5.6 + c * K.r * 0.18;
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.1;
 }
