@@ -178,8 +178,8 @@ func run_course(id: String, max_frames := 2400) -> Dictionary:
 				st.pitch = maxf(st.pitch, absf(player.tricks.total_pitch))
 				i.flip_held = player.state == S.AIR and st.pitch < st.target - 0.9
 				i.tuck = i.flip_held
-				# Doble: otra pulsación del mismo botón en el aire = otra vuelta
-				if st.target > TAU and player.state == S.AIR and not st.get("again", false) and st.pitch > TAU * 0.45:
+				# Doble: otra pulsación del mismo botón nada más despegar = otra vuelta
+				if st.target > TAU and player.state == S.AIR and not st.get("again", false) and st.pitch > 0.1:
 					i.flip_press = st.sector
 					st.again = true
 				if player.state == S.AIR:

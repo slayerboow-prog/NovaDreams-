@@ -1013,6 +1013,8 @@ func trick_push() -> float:
 		# Modo TIRABUZÓN (GIRO deslizado a fondo; inclinarlo poco gira sin cambiar el mortal): el cuerpo se estira (como en la realidad: estirado gana
 		# giro sobre el eje largo y el mortal va más lento). Queda abierto hasta que vuelvas a
 		# pulsar un botón de mortal, que lo agrupa otra vez.
+		if tricks.clava_al_soltar:
+			return 0.0                     # ya se ha pedido otro mortal con GIRO inclinado: no se le quita
 		if mad_stage == 2:
 			mad_stage = 3
 			tricks.stop_at_current()       # modo tirabuzón: un mortal (el que lleva) con muchos giros
@@ -2368,7 +2370,7 @@ func _tick_flip_buttons(dt: float) -> void:
 				if tricks.dir.get("twist", 0) != 0:
 					# Mortal pedido durante/tras el tirabuzón: el tirabuzón termina en su medio giro y el
 					# mortal sale agrupado (el GIRO mantenido ya no lo vuelve a estirar hasta soltarlo)
-					twist_lock = true
+					_mortal_tras_tirabuzon()
 				# El joystick GIRO sigue mandando sobre el giro (pulsar un mortal no lo bloquea):
 				# agruparse frena el giro de forma natural, sin cortarlo
 
@@ -2505,11 +2507,20 @@ func _air_flip_button(id: String, sec: int) -> bool:
 				ttg = time_to_ground()
 		if ttg > need:
 			tricks.request_flip(true)
+	# Con GIRO inclinado manda el joystick: el tirabuzón sigue hasta el suelo. Suelto, se clava y el
+	# resto del mortal va agrupado
 	if tricks.dir.twist != 0:
-		twist_lock = true                     # el tirabuzón se clava; el joystick GIRO no manda hasta soltarlo
-		tricks.post_twist_flip = true         # y al clavarse, el resto del mortal va agrupado
+		_mortal_tras_tirabuzon()
 	mad_twisted = false
 	return true
+
+func _mortal_tras_tirabuzon() -> void:
+	var girando := absf(intent.twist) >= TrickSystem.TWIST_DEAD and tricks.reparte()
+	twist_lock = not girando
+	tricks.post_twist_flip = not girando
+	tricks.clava_al_soltar = girando
+	if girando:
+		tricks.twist_end_at = -1.0
 
 ## Ejecuta un patrón reconocido en el joystick dorado (GestureRecognizer) con las mismas
 ## mecánicas que los botones: el jugador solo hace lo que es físicamente posible ahora.
