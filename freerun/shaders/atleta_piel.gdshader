@@ -18,7 +18,7 @@ void fragment() {
 	}
 	NORMAL_MAP = texture(mapa_n, UV).rgb;
 	NORMAL_MAP_DEPTH = 1.0;
-	AO = m.r;
+	AO = max(m.r, 0.55);      // bajo la manga la oclusión pintada es casi negra: al subir la manga se veía una mancha
 	AO_LIGHT_AFFECT = 0.25;
 	ROUGHNESS = clamp(m.g, 0.3, 1.0);
 	SPECULAR = 0.35;

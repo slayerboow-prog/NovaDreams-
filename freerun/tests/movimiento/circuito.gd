@@ -1067,6 +1067,25 @@ func c_kong() -> void:
 
 ## Kong con mortal atrás: el giro empieza con el empuje de las manos; encima del cajón ya va tumbado boca arriba y
 ## agrupado, nada más pasar el borde está cabeza abajo y llega de pie.
+## Brazo de la malla: [codo hacia fuera, arriba y atrás respecto a la línea hombro-muñeca (m), flexión (°), torsión propia del
+## húmero y del antebrazo (°): cuánto se aparta el eje de la bisagra del codo del plano real en que está doblado]
+func brazo_mide(sd: String) -> Array:
+	var sk: Skeleton3D = rig.human.skeleton
+	var gl := func(b: String) -> Transform3D: return sk.global_transform * sk.get_bone_global_pose(sk.find_bone(b))
+	var u: Transform3D = gl.call("upperarm_" + sd); var l: Transform3D = gl.call("lowerarm_" + sd); var h: Transform3D = gl.call("hand_" + sd)
+	var ej := (h.origin - u.origin).normalized()
+	var d := (l.origin - u.origin) - ej * (l.origin - u.origin).dot(ej)
+	var lado := player.facing.cross(Vector3.UP).normalized() * (1.0 if sd == "r" else -1.0)
+	var a := (l.origin - u.origin).normalized()
+	var b := (h.origin - l.origin).normalized()
+	var n := a.cross(b).normalized()
+	# el eje de la bisagra, medido en reposo con el mismo criterio
+	var ru := sk.get_bone_global_rest(sk.find_bone("upperarm_" + sd)); var rl := sk.get_bone_global_rest(sk.find_bone("lowerarm_" + sd)); var rh := sk.get_bone_global_rest(sk.find_bone("hand_" + sd))
+	var rn := (rl.origin - ru.origin).cross(rh.origin - rl.origin).normalized()
+	var nu := (u.basis.orthonormalized() * (ru.basis.orthonormalized().inverse() * rn)).normalized()
+	var nl := (l.basis.orthonormalized() * (rl.basis.orthonormalized().inverse() * rn)).normalized()
+	return [d.dot(lado), d.y, d.dot(-player.facing), rad_to_deg(a.angle_to(b)), rad_to_deg(nu.signed_angle_to(n, a)), rad_to_deg(nl.signed_angle_to(n, b))]
+
 ## Lo que se ve, no el esqueleto: ni manos, ni zapatillas, ni pantalón se meten en el muro en ningún kong, y las dos palmas
 ## apoyan planas a la altura de la tapa.
 func c_kong_malla() -> void:
@@ -1130,6 +1149,24 @@ func c_kong_malla() -> void:
 						e.peor[g] = [hondo, player.vault_progress() if player.state == S.VAULT else 9.0, e.n]
 					if not g.begins_with("mano"): e["aire"] = minf(float(e.get("aire", 9.0)), bajo)
 					linea += " %s %.0f/%.0f" % [g, hondo * 1000.0, minf(bajo, 0.999) * 1000.0]
+				# manos de verdad en la tapa: en el doble, dos apoyos separados
+				if player.state == S.VAULT:
+					var hs: Skeleton3D = rig.human.skeleton
+					var baja := -9.0
+					for hb in ["hand_l", "hand_r"]: baja = maxf(baja, (hs.global_transform * hs.get_bone_global_pose(hs.find_bone(hb))).origin.y - c[2])
+					if baja < 0.11 and baja > 0.05:
+						if e.n - int(e.get("ult_apoyo", -9)) > 4: e["apoyos"] = int(e.get("apoyos", 0)) + 1
+						e["ult_apoyo"] = e.n
+						e["f_apoyo"] = int(e.get("f_apoyo", 0)) + 1
+				# los dos brazos, en espejo: el codo no salta de lado ni se retuerce mientras apoya
+				if player.state == S.VAULT and float(rig.contact_w.get("hl", 0.0)) > 0.45:
+					var gl := brazo_mide("l"); var gr := brazo_mide("r")
+					e["espejo"] = maxf(float(e.get("espejo", 0.0)), maxf(absf(gl[0] - gr[0]), absf(gl[2] - gr[2])))
+					e["dentro"] = minf(float(e.get("dentro", 9.0)), minf(gl[0], gr[0]))
+					e["dobla"] = maxf(float(e.get("dobla", 0.0)), maxf(gl[3], gr[3]))
+					e["tuerce"] = maxf(float(e.get("tuerce", 0.0)), maxf(maxf(absf(gl[4]), absf(gr[4])), maxf(absf(gl[5]), absf(gr[5]))))
+					if e.has("codo") and int(e.codo[2]) == e.n - 1: e["salto"] = maxf(float(e.get("salto", 0.0)), maxf(Vector2(gl[0] - e.codo[0].x, gl[2] - e.codo[0].y).length(), Vector2(gr[0] - e.codo[1].x, gr[2] - e.codo[1].y).length()))
+					e["codo"] = [Vector2(gl[0], gl[2]), Vector2(gr[0], gr[2]), e.n]
 				if OS.has_environment("TRAZA"):
 					var sk: Skeleton3D = rig.human.skeleton
 					var o := func(b: String) -> Vector3: return (sk.global_transform * sk.get_bone_global_pose(sk.find_bone(b))).origin
@@ -1138,6 +1175,11 @@ func c_kong_malla() -> void:
 					var hh := func(b: String) -> String:
 						var q: Vector3 = o.call(b)
 						return "%.2f/%.2f" % [q.z, q.y - c[2]]
+					var br := ""
+					for sd in ["l", "r"]:
+						var g := brazo_mide(sd)
+						br += " %s codo fuera %.2f arriba %.2f atras %.2f flex %.0f torsion %.0f/%.0f" % [sd, g[0], g[1], g[2], g[3], g[4], g[5]]
+					print("B f%d%s" % [e.n, br])
 					print("P f%d cad %s cabeza %s rodI %s rodD %s pieI %s pieD %s" % [e.n, hh.call("pelvis"), hh.call("Head"), hh.call("calf_l"), hh.call("calf_r"), hh.call("foot_l"), hh.call("foot_r")])
 					print("M %s f%d %s s%.2f |%s | muñecas y %.3f %.3f z %.2f %.2f x %.2f %.2f dedos y %.2f %.2f z %.2f %.2f w %.2f %.2f" % [c[0], e.n, player.state, player.vault_progress() if player.state == S.VAULT else -1.0, linea, ml.y - c[2], mr.y - c[2], ml.z, mr.z, ml.x - c[1], mr.x - c[1], dl.y, dr.y, dl.z, dr.z, float(rig.contact_w.get("hl", 0.0)), float(rig.contact_w.get("hr", 0.0))]),
 			260, func(): return e.has("pide") and e.n > 5 and player.state == S.GROUND and player.state_time > 0.3,
@@ -1147,6 +1189,10 @@ func c_kong_malla() -> void:
 		for g in e.peor:
 			t += " %s %.0f mm (s %.2f)" % [g, e.peor[g][0] * 1000.0, e.peor[g][1]]
 			mal = mal or e.peor[g][0] > (0.012 if g.begins_with("mano") else 0.02)
+		check("kong visible: %s, brazos en espejo, sin torcerse" % c[0], e.has("codo") and e.espejo < 0.04 and e.dentro > -0.02 and e.tuerce < 25.0 and float(e.get("salto", 0.0)) < 0.09 and e.dobla < 105.0,
+			"codos: diferencia %.2f m, hacia dentro %.2f, salto %.2f, flexión %.0f°, torsión %.0f°" % [float(e.get("espejo", 9.0)), float(e.get("dentro", -9.0)), float(e.get("salto", 0.0)), float(e.get("dobla", 0.0)), float(e.get("tuerce", 0.0))])
+		var debe := 2 if String(c[0]).begins_with("doble") else 1
+		check("kong visible: %s, las dos manos pisan la tapa" % c[0], int(e.get("apoyos", 0)) >= debe and int(e.get("f_apoyo", 0)) >= debe * 3, "%d apoyos, %d fotogramas" % [int(e.get("apoyos", 0)), int(e.get("f_apoyo", 0))])
 		check("kong visible: %s, nada se mete en el muro" % c[0], not mal and e.n > 10 and grupos.size() == 6, "%s · piernas a %.0f mm de la tapa" % [t, float(e.get("aire", 9.0)) * 1000.0])
 
 func c_gainer() -> void:
