@@ -447,3 +447,11 @@ Cuatro momentos: vuelo estirado con los brazos al frente y abajo; manos más abi
 a la cadera; brazos lanzados atrás con las rodillas en el pecho hasta preparar la caída. En el kong normal el apoyo sale ahora de por dónde va el cuerpo
 (`_kong_normal`): antes la cadera se quedaba clavada contra las manos entre el 30 y el 65 % del paso y luego salía disparada.
 Los kongs dobles, largos y con mortal conservan sus apoyos propios. Se mide en `circuito --solo=kong` (muros de 1, 1,1 y 1,3 m).
+
+### Kong: más altura, brazos rectos y cajas largas (tras ver el vídeo)
+
+- **Altura:** al cruzar el muro las rodillas pasaban a 8 cm y los pies lo rozaban. La cadera sube antes, el tronco llega horizontal y el empuje de los brazos lanza el cuerpo hacia arriba: rodillas a ~19 cm y tobillos a ~29 cm (kong normal); 20 y 24 cm (de cabeza); 12 y 19 cm (doble).
+- **Brazos:** al bajar a apoyar, las dos manos se iban hasta ~20 cm hacia el mismo lado (se mezclaban los giros de dos posturas). Ahora van por el camino recto (`_baja_mano`): desvío máximo de 4 cm.
+- **Cajas largas y doble kong:** misma salida con los brazos atrás y las piernas encogidas; las manos ya no se arrastran por la tapa.
+- **Fallo que detectó la batería y ya no está:** en cajas largas los dedos no miraban al frente al llegar.
+- Pruebas nuevas en `--solo=kong`: aire bajo las piernas, brazos rectos, manos sin resbalar. Pendiente: iPhone y visto bueno.

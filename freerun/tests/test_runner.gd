@@ -542,14 +542,16 @@ func t_kong_hands() -> void:
 			var right := player.facing.cross(Vector3.UP).normalized()
 			st.gap = minf(st.gap, ((bp.call("hand_r") - bp.call("hand_l")) as Vector3).dot(right))
 			var s := player.vault_progress()
-			if s > 0.15 and s < 0.4:
+			if s > 0.1 and s < 0.3:               # llegando y apoyando
+				st["llega"] = minf(st.get("llega", 9.0), ((bp.call("middle_01_l") - bp.call("hand_l")) as Vector3).normalized().dot(player.facing))
+			if float(game.rig.contact_w.get("hl", 0.0)) > 0.9:      # las manos pisan la caja
 				st.n += 1
 				for sd in ["l", "r"]:
 					var d: Vector3 = ((bp.call("middle_01_" + sd) - bp.call("hand_" + sd)) as Vector3).normalized()
 					st.fwd = minf(st.fwd, d.dot(player.facing)), 200,
 		func(): return st.pressed and _f > 16 and player.state == PlayerController.State.GROUND)
 	check("Kong: cada mano en su lado, sin cruzarse (separación mín %.2f m)" % st.gap, "Kong Vault" in moves and st.gap > 0.2, str(moves))
-	check("Kong: en el apoyo los dedos miran al frente (mín %.2f)" % st.fwd, st.n > 3 and st.fwd > 0.3, "frames %d" % st.n)
+	check("Kong: en el apoyo los dedos miran al frente (mín %.2f)" % st.fwd, st.n > 3 and st.fwd > 0.8 and st.get("llega", 0.0) > 0.7, "frames %d, llegando %.2f" % [st.n, st.get("llega", 0.0)])
 
 func t_suciedad() -> void:
 	var su: Suciedad = game.suciedad
