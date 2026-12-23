@@ -359,7 +359,7 @@ func c_una_pierna() -> void:
 ## (se mide en la malla), las manos llegan al suelo y no se pone de pie de golpe.
 func c_caidas() -> void:
 	var M := MallaMedida.new(rig.human, 500)
-	for e in [["adelante", Vector3(0, 1.0, -5)], ["atras", Vector3(0, 1.0, 5)], ["lado_der", Vector3(5, 1.0, 0)], ["lado_izq", Vector3(-5, 1.0, 0)]]:
+	for e in [["adelante", Vector3(0, 1.0, -5)], ["atras", Vector3(0, 1.0, 5)], ["lado_der", Vector3(2.5, 1.0, 0)], ["lado_izq", Vector3(-2.5, 1.0, 0)], ["lado_fuerte_der", Vector3(6, 1.0, 0)], ["lado_fuerte_izq", Vector3(-6, 1.0, 0)]]:
 		await pon(Vector3(-150, 0.05, 30))
 		var d := {"min": 9.0, "alto": 0.0, "mano": 9.0, "dy": 0.0, "py": -1.0, "n": 0, "q": []}
 		player.knock(e[1], "prueba")
@@ -379,6 +379,8 @@ func c_caidas() -> void:
 			Vector3(1, 0.25, 0.35), func(): return true, 6)
 		print("  caida %s: %s · malla mín %.3f máx %.3f · mano %.2f · cabeza máx %.1f m/s · %d pasos · lo más bajo %s" % [e[0], player.caida.tipo, d.min, d.alto, d.mano, d.dy, d.n, d.q])
 		check("caída %s: cae hacia ese lado" % e[0], String(e[0]).begins_with(player.caida.tipo) and (player.caida.tipo != "lado" or player.caida.lado == signf(e[1].x)))
+		if player.caida.tipo == "lado":
+			check("caída %s: la fuerte rueda entera y la normal no" % e[0], String(player.caida.get("clip", "")).begins_with("caida_rueda" if "fuerte" in e[0] else "caida_lado"))
 		check("caída %s: ni se hunde ni flota" % e[0], d.get("h", 0) <= 4 and d.min > -0.1 and d.alto < 0.05, "%.3f / %.3f · %d pasos hundido" % [d.min, d.alto, d.get("h", 0)])
 		check("caída %s: las manos llegan al suelo" % e[0], d.mano < 0.09)
 		check("caída %s: no se levanta de golpe" % e[0], d.dy < 6.5 and d.n > 80, "%.1f m/s" % d.dy)
@@ -423,7 +425,8 @@ func c_comparar() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--caida="):
 			cual = a.trim_prefix("--caida=")
-	var empuja: Vector3 = {"caida_lado_der": Vector3(1.2, 0, 0), "caida_lado_izq": Vector3(-1.2, 0, 0)}.get(cual, Vector3(0, 0, 1.2))
+	var fuerte := cual.begins_with("caida_rueda")
+	var empuja := Vector3(0, 0, 1.2) if cual == "caida_atras" else Vector3((4.5 if fuerte else 1.2) * (-1.0 if cual.ends_with("izq") else 1.0), 0, 0)
 	var yo := ClipCuerpo.carga(cual)
 	var vista := Vector3(1, 0.22, 0.45)
 	var previa := ""                          # --previa=ruta de otra versión de la captura, para verlas juntas

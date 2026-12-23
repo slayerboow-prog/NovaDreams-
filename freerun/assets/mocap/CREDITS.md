@@ -53,4 +53,4 @@ revender las capturas sueltas). Copia en FBX: https://huggingface.co/datasets/gb
 `animations/88_04.fbx`). Se genera con `tools/mocap/leefbx.py` (Blender) y `tools/mocap/caida_atras.py`.
 
 `cuerpo/caida_lado_der.json` y `cuerpo/caida_lado_izq.json` (caídas a los lados y levantarse): misma base de datos,
-condiciones y agradecimiento; sujeto 141 toma 33 y sujeto 88 toma 04. Se generan con `tools/mocap/caida_lado.py`.
+condiciones y agradecimiento; sujeto 141 toma 33 y sujeto 128 toma 11. Se generan con `tools/mocap/caida_rueda.py`.

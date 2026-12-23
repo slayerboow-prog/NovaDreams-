@@ -5,15 +5,20 @@ extends RefCounted
 ## cuerpo la pone BodyRig.apoya_cuerpo con la parte que toca el suelo de verdad.
 ##   "atras"     cae sentado y rueda sobre la espalda; se incorpora con una mano detrás
 ##   "adelante"  las manos llegan primero, los codos ceden y el pecho toca; se levanta por la rodilla
-##   "lado"      el brazo de ese lado llega primero y se tumba sobre el costado
+##   "lado"      empujón normal: se sienta de lado y balancea por la zona lumbar; fuerte: rueda entero de hombro a cadera
 
 static var captura := true     # false = posturas anteriores (solo para comparar)
-const CLIPS := {"atras": "caida_atras", "lado_der": "caida_lado_der", "lado_izq": "caida_lado_izq"}      # con captura real de cuerpo entero
+const CLIPS := {"atras": "caida_atras", "lado_der": "caida_lado_der", "lado_izq": "caida_lado_izq",
+	"rueda_der": "caida_rueda_der", "rueda_izq": "caida_rueda_izq"}      # con captura real de cuerpo entero
+
+const FUERTE := 4.0            # m/s de empujón: desde ahí rueda entero sobre la espalda; por debajo solo balancea la zona lumbar
 
 ## Captura que corresponde a una caída ("" = no hay).
 static func clip_de(c: Dictionary) -> String:
 	var k: String = c.tipo
 	if k == "lado":
+		if float(c.get("vel", 0.0)) >= FUERTE:
+			k = "rueda"
 		k += "_der" if float(c.lado) > 0.0 else "_izq"
 	return CLIPS.get(k, "")
 
@@ -51,7 +56,7 @@ static func decide(b: Basis, facing: Vector3, vel: Vector3, impacto: float, golp
 	var d := hv.normalized()
 	var der2 := fr.cross(Vector3.UP).normalized()
 	if absf(d.dot(der2)) > 0.72:
-		return {"tipo": "lado", "lado": signf(d.dot(der2)), "facing": fr, "fuerza": fuerza}
+		return {"tipo": "lado", "lado": signf(d.dot(der2)), "facing": fr, "fuerza": fuerza, "vel": hv.length()}
 	return {"tipo": "adelante" if d.dot(fr) > 0.0 else "atras", "lado": 1.0, "facing": fr, "fuerza": fuerza}
 
 ## Una caída fuerte tarda más en levantarse.

@@ -27,7 +27,7 @@ const TIRA := [0, 1, 2, 1, 0, 3, 4, 3]      # qué caso es cada una de las 8 tir
 const IZQ := [true, true, true, false, false, false, true, true]
 
 ## Muslo con el pantalón puesto (medido en el modelo): radio por detrás, de lado y por delante (m).
-const MUSLO := [0.098, 0.106, 0.142]
+const MUSLO := [0.098, 0.106, 0.152]
 
 const PLIEGUE := 1.45          # flexión de cadera (rad) desde la que la tela queda pellizcada
 
@@ -208,6 +208,7 @@ func _process_modification() -> void:
 					var pegada := piso.lerp(c, sube) + nor[i] * 0.012
 					_p[i] = _p[i].lerp(c, sube).lerp(pegada, 0.7)
 					_p[i].y = maxf(_p[i].y, y_suelo)
+			_desdobla(T, flex)
 			if it > 0:
 				_muslos(T)
 		for k in 8:
@@ -228,6 +229,21 @@ func _process_modification() -> void:
 	for k in 8:
 		var br: Transform3D = T.upperarm_l if k < 4 else T.upperarm_r
 		_pon(sk, inv, 16 + k, br, br * _r0[8 + k], _p[16 + k], MANGA_LARGO)
+
+## Al levantarse, el bajo de delante no se queda doblado hacia arriba en el pliegue de la cadera: resbala por el muslo hacia
+## la rodilla. Muy agrupado no actúa (ahí el muslo sí lo aprieta contra la barriga).
+func _desdobla(T: Dictionary, flex: Array) -> void:
+	var eje := [(T.thigh_l * _rod[0] - T.thigh_l * _cad[0]).normalized(), (T.thigh_r * _rod[1] - T.thigh_r * _cad[1]).normalized()]
+	for k in [4, 5, 6, 7, 0]:
+		var l := 0 if IZQ[k] else 1
+		var fx: float = minf(flex[0], flex[1]) if k == 6 else flex[l]
+		var w := smoothstep(0.15, 0.35, fx) * (1.0 - smoothstep(0.86, 1.0, maxf(flex[0], flex[1]) if k == 6 else flex[l]))
+		if w <= 0.0:
+			continue
+		var e: Vector3 = (eje[0] + eje[1]).normalized() if k == 6 else eje[l]
+		var falta := LARGO_B * 0.75 - (_p[8 + k] - _p[k]).dot(e)
+		if falta > 0.0:
+			_p[8 + k] += e * (falta * 0.4 * w)
 
 ## Choque con los muslos: cada tira, la mitad de su tramo de abajo y los puntos entre tiras vecinas quedan por fuera de
 ## cada pierna. Se empuja hacia la cara del muslo que mira a esa tira: delante, la tela sube con la rodilla.

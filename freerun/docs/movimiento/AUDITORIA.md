@@ -105,7 +105,7 @@ provisional según cómo está hecha; falta filmarla y puede cambiar.
 | Wall run | 4 Captura | Visto | Postura casi fija; apoyos desiguales | sin candidata gratuita revisada |
 | Trepar pared | 4 Captura | Visto | Un pie no llega a la pared | sin candidata gratuita revisada |
 | Caída hacia atrás | 4 Captura | Visto | **Aprobada** (23-12-2026) | CMU 141_31 + 88_04 |
-| Caída a los lados | 4 Captura | Visto | **Reconstruida, pendiente de aprobación** | CMU 141_33 + 88_04 |
+| Caída a los lados | 4 Captura | Visto | **Rehecha en dos intensidades, pendiente de aprobación** | CMU 141_33 + 128_11 |
 | Caída adelante | 4 Captura | Visto | Posturas a mano | por buscar |
 | Truco fallado y tropiezo | 4 Captura | Código | No hay animación propia | CMU 85_07, 104_13 |
 
@@ -117,6 +117,8 @@ provisional según cómo está hecha; falta filmarla y puede cambiar.
   mal capturada (rodilla a 168°, cadera abierta 139°, tobillo girado más de 60°) y además acelerada 1,5×.
 - **Descartadas:** 90_12, 90_16 y 90_17 (caen sobre colchoneta alta o se quedan tumbados); 77_17, 139_18, 140_08 y 114_11
   (se levantan desde una superficie elevada: en el suelo quedarían en el aire); 91_59 y 105_59 (tropiezo casi imperceptible).
+- **Descartadas para la rodada lateral:** 90_33 y 90_34 son volteretas de frente con las piernas abiertas; 111_21 gira ya tumbado.
+  127_23, 127_24 y 128_10 sirven, pero entran más altas o por el otro hombro que 128_11.
 - **Descartadas para la caída lateral:** 85_15, que este informe daba por buena, es un paso de breakdance en el suelo y no
   una caída; 143_40 anda de lado cruzando los pies y al caer deja la cadera en un ángulo imposible; 140_03 y 140_04 se levantan de una superficie elevada.
 - **Sin licencia para un juego comercial:** LAFAN1 y Bandai Namco (no comercial, sin obras derivadas).
@@ -177,31 +179,36 @@ Arriba la original (a mano), en medio la primera captura (**rechazada**) y abajo
 
 ## Caídas a los lados
 
-No hay en el catálogo gratuito una caída lateral completa: se monta con dos capturas y un puente calculado.
-La izquierda es el espejo exacto de la derecha. `tools/mocap/caida_lado.py`.
+La primera versión (se sentaba y se apoyaba en la mano) **no se aprobó**. Ahora hay dos, según el empujón, y la izquierda
+es el espejo exacto de la derecha. `tools/mocap/caida_rueda.py`; la elige `Caidas.clip_de`.
 
-| Tiempo | Fase | Origen |
+| Caída | Cuándo | Qué hace | Origen |
+|---|---|---|---|
+| Normal | Empujón de menos de 4 m/s | Dos pasos de lado, se sienta en la nalga de ese lado, balancea por la zona lumbar con las rodillas recogidas y sale por el otro costado | 141_33, dos posturas escritas a mano y 128_11 |
+| Fuerte | 4 m/s o más | Dos pasos, se vence y rueda entero: hombro, espalda en diagonal, cadera contraria | 141_33 y 128_11 |
+
+En la normal, de 0,5 a 1,4 s no es captura: son dos posturas construidas articulación por articulación.
+
+| Comprobación | Normal | Fuerte |
 |---|---|---|
-| 0–0,6 s | Empujón, dos pasos de lado, el tronco se vence y el brazo contrario sube a equilibrar | 141_33 + inclinación y brazos añadidos |
-| 0,6–1,0 s | Dobla la pierna de ese lado y la mano busca el suelo | Puente calculado |
-| 1,0–1,2 s | Mano, muslo y cadera al suelo; el otro pie apoya y reparte el golpe | 88_04, piernas rehechas |
-| 1,2–1,9 s | Recoge la pierna y sube sobre la mano | 88_04, más lenta |
-| 1,9–2,6 s | De pie y dos zancadas; enlaza con la carrera | 88_04 |
+| Duración | 2,6 s | 2,7 s |
+| Fuera de rango humano | Cadera izquierda, hasta 103° de apertura en 22 cuadros, al apoyarse en esa rodilla | La misma cadera, 29 cuadros |
+| Suelo (medido en el juego) | Hunde 1,4 cm, flota 2,1 cm como mucho | Hunde 1,5 cm, flota 3,2 cm como mucho |
+| Pantalón a través de la camiseta (muestras cada 5) | 281 | 162 |
+| Inspección visual | Frente, lado derecho | Frente y costado, los dos lados |
+| Rendimiento | Sin medir | Sin medir |
+| Validada en iPhone | No | No |
 
-| Comprobación | Resultado |
-|---|---|
-| Suelo (medido en el juego) | Hunde 1,4 cm como mucho y flota 1 cm (antes 7 cm hundida) |
-| Fuera de rango | Cadera de apoyo: hasta 47° de apertura en 18 cuadros y 55° de torsión en 6, de 156 |
-| Velocidad de la pierna al recogerse | De 1.223 a 734 °/s |
-| Pantalón a través de la camiseta | 66 muestras (112 en la caída hacia atrás aprobada, con la camiseta de entonces). Quedan al doblar mucho la cadera derecha |
-| Inspección visual | Frente (los dos lados) y costado derecho |
-| Rendimiento | Sin medir |
-| Validada en iPhone | No |
+La caída hacia atrás aprobada da 160 muestras con la misma medida.
 
-**Camiseta.** Con la cadera a más de 90° el muslo empujaba la tela a través del tronco y salía un pico rígido por el
-costado. Ahora queda pellizcada entre barriga y muslo (`PLIEGUE` en `atleta_camiseta.gd`). Afecta a todos los movimientos.
+**Errores corregidos por el camino**
 
-El kip-up queda solo para la caída hacia atrás: de lado nunca se está de espaldas.
+- Pierna derecha retorcida hasta 154° en la primera rodada normal: se unían dos capturas con las piernas cruzadas al revés.
+- La captura recoge los pies con dos pasitos al levantarse: ahora el delantero queda clavado y solo el otro da un paso.
+- El bajo de la camiseta se quedaba doblado hacia arriba al ponerse de pie: resbala por el muslo (`_desdobla` en
+  `atleta_camiseta.gd`). Con la cadera a más de 90° queda pellizcada (`PLIEGUE`). Afecta a todos los movimientos.
+
+El kip-up queda solo para la caída hacia atrás.
 
 ## Baterías: referencia única
 
