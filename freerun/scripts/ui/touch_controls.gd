@@ -170,14 +170,15 @@ signal gesture_recognized(info: Dictionary)
 
 ## Cinco trucos alrededor de SALTO y otros dos juegos de cinco que se alternan con el botón pequeño de
 ## las dos flechas: [rótulo, mortal (sector) o truco (id), icono, ángulo (grados, 0 = derecha, 90 = arriba)].
-## Los movimientos de parkour no tienen botón: salen solos con SALTO según el obstáculo.
+## Los movimientos de parkour no tienen botón: salen solos con SALTO según el obstáculo. Tampoco lo que ya
+## sale de otra manera: cork y piru (mortal atrás o chutada + GIRO), doble mortal (dos toques en su mortal)
+## y dive roll (solo, al caer corriendo).
 const SLOT_A := [135.0, 105.0, 75.0, 165.0, 195.0]
 const FLIP_BTNS := [["BACK\nFLIP", -2, "back", 135.0], ["FRONT\nFLIP", 2, "front", 105.0], ["SIDE\nFLIP", 0, "side", 75.0],
 	["RONDADA", "roundoff", "roundoff", 165.0], ["FLIC\nFLAC", "bhs", "bhs", 195.0],
 	["CHUTADA", "chutada", "chutada", 135.0], ["WEBSTER", "webster", "webster", 105.0], ["GAINER", "gainer", "gainer", 75.0],
 	["PALM\nFLIP", "palm", "palm", 165.0], ["WALL\nFLIP", "wall_flip", "wall_flip", 195.0],
-	["CORK", "cork", "cork", 135.0], ["DOBLE\nMORTAL", "double_back", "double_back", 105.0], ["PIRU", "full", "full", 75.0],
-	["RUEDA", "cartwheel", "cartwheel", 165.0], ["DIVE\nROLL", "dive_roll", "dive_roll", 195.0]]
+	["RUEDA", "cartwheel", "cartwheel", 135.0]]
 const FLIP_SET := 5                   # botones a la vista
 const FLIP_R := 37.0
 const FLIP_RING := 162.0              # distancia de los botones al centro de SALTO
@@ -187,7 +188,7 @@ var flip_page := 0
 var flip_btns: Array = FLIP_BTNS.duplicate(true)
 
 func flip_pages() -> int:
-	return FLIP_BTNS.size() / FLIP_SET
+	return ceili(float(FLIP_BTNS.size()) / FLIP_SET)
 
 ## ¿El truco i está en el juego de botones que se ve ahora?
 func flip_shown(i: int) -> bool:
@@ -224,7 +225,7 @@ func _lay(id: String, def: Vector2) -> Vector2:
 const ARROW_NAMES := {"front": "MORTAL ADELANTE", "back": "MORTAL ATRÁS", "side": "MORTAL LATERAL",
 	"full": "TWIST · PIRU (ATRÁS CON GIRO COMPLETO)", "double_back": "DOBLE MORTAL ATRÁS", "cork": "CORK",
 	"roundoff": "RONDADA", "chutada": "CHUTADA", "webster": "WEBSTER", "gainer": "GAINER",
-	"palm": "PALM FLIP", "wall_flip": "WALL FLIP", "bhs": "FLIC-FLAC", "cartwheel": "RUEDA", "dive_roll": "DIVE ROLL"}
+	"palm": "PALM FLIP", "wall_flip": "WALL FLIP", "bhs": "FLIC-FLAC", "cartwheel": "RUEDA"}
 
 func flip_button_center(i: int) -> Vector2:
 	var a := deg_to_rad(float(FLIP_BTNS[i][3]))
@@ -1174,7 +1175,7 @@ func _arrow_trick(i: int) -> void:
 		return
 	_flash["flipbtn"] = 0.3
 	_flash["flipbtn_i"] = i
-	if id in ["roundoff", "bhs", "cartwheel", "dive_roll"]:
+	if id in ["roundoff", "bhs", "cartwheel"]:
 		_ground_move(id)
 		return
 	_flash["jump_sec"] = sector_of(Vector2(cos(deg_to_rad(float(FLIP_BTNS[i][3]))), sin(deg_to_rad(float(FLIP_BTNS[i][3])))))
@@ -1192,18 +1193,12 @@ func _arrow_trick(i: int) -> void:
 	_flash["gold_ok"] = 0.4
 	_recognized({"id": id, "name": String(ARROW_NAMES.get(id, id.to_upper())), "kind": "arrow"}, "gold")
 
-## Movimiento de suelo de un botón (rondada, flic-flac, rueda, dive roll). En el aire queda en espera y
+## Movimiento de suelo de un botón (rondada, flic-flac, rueda). En el aire queda en espera y
 ## sale en cuanto toca el suelo.
 func _ground_move(id: String) -> void:
 	const AIR_Q := {"roundoff": "rondada", "bhs": "flicflac", "cartwheel": "rueda"}
 	var nm := String(ARROW_NAMES[id])
-	if id == "dive_roll":
-		var ctx: Dictionary = _salto_opts().ctx
-		if not ctx.is_empty() and not ctx.get("roll", false):
-			_toast("DIVE ROLL: ve corriendo o en el aire", Color(1, 0.45, 0.4), "gold")
-			return
-		_pending.action_pressed = true
-	elif air_mode:
+	if air_mode:
 		_pending.giro = GestureRecognizer._giro_result(AIR_Q[id], -1 if _joy_vec.x < -0.3 else 1, {"air": true})
 		_toast("%s…" % nm, Neon.GOLD, "gold")
 		return
@@ -2440,7 +2435,9 @@ func _edit_touch(e: InputEventScreenTouch) -> void:
 			return
 		var id := String(f.id)
 		if id.begins_with("flip_") and id != "flip_swap":
-			_edit_pick = {"kind": "flip", "slot": flip_page * FLIP_SET + int(id.substr(5))}
+			var hueco := flip_page * FLIP_SET + int(id.substr(5))
+			if hueco < flip_btns.size():
+				_edit_pick = {"kind": "flip", "slot": hueco}
 		elif id == "flip_swap":
 			flip_turn(1)
 		queue_redraw()

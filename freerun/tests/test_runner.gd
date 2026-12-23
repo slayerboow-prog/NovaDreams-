@@ -3542,8 +3542,10 @@ func t_salto_arrows() -> void:
 	touch.size = Vector2(1542, 720)
 	game.router.scripted = Callable()
 	var expect := {"chutada": "Chutada", "webster": "Webster|Frontflip", "gainer": "Gainer|Backflip",
-		"palm": "", "wall_flip": "", "dive_roll": "", "roundoff": "Round-off", "bhs": "Flic|Back Handspring", "cartwheel": "Cartwheel",
-		"cork": "Cork", "double_back": "Double", "full": "Piru"}
+		"palm": "", "wall_flip": "", "roundoff": "Round-off", "bhs": "Flic|Back Handspring", "cartwheel": "Cartwheel"}
+	var ids := range(TouchControls.FLIP_BTNS.size()).map(func(i): return TouchControls.arrow_id(i))
+	check("Sin botón para lo que ya sale solo: cork, piru, doble mortal y dive roll",
+		not ["cork", "full", "double_back", "dive_roll"].any(func(x): return x in ids), str(ids))
 	for how in ["line", "button"]:
 		for i in TouchControls.FLIP_BTNS.size():
 			var id := TouchControls.arrow_id(i)

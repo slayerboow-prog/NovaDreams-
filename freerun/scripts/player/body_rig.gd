@@ -2686,7 +2686,24 @@ func _mocap_for_kind(kind: String) -> MocapClip:
 		return mocap["back_tuck"]
 	return mocap.get(kind, null)
 
+## Mortal estirado (plancha): cuerpo largo, pecho abierto, piernas juntas y brazos pegados.
+const PLANCHA := {"spine": Vector3(0.1, 0, 0), "neck": Vector3(0.12, 0, 0),
+	"hip_l": Vector3(0.02, 0, 0.02), "hip_r": Vector3(0.02, 0, -0.02), "knee_l": Vector3(-0.12, 0, 0), "knee_r": Vector3(-0.12, 0, 0),
+	"shoulder_l": Vector3(0.35, 0, -0.75), "shoulder_r": Vector3(0.35, 0, 0.75),
+	"elbow_l": Vector3(0.35, 0, 0), "elbow_r": Vector3(0.35, 0, 0)}
+var _plancha := 0.0
+
 func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
+	_postura_mortal(p, tr)
+	# La plancha entra al dejar el suelo y se deshace para recibir
+	var quiere := tr.estirado() if tr.active else 0.0
+	_plancha = 0.0 if tr.air_time < 0.03 else maxf(_plancha, quiere)
+	var w := _plancha * _smooth((tr.air_time - 0.06) / 0.2) * (1.0 - _smooth(1.0 - (player.time_to_ground() - 0.04) / 0.26) if player.velocity.y < 0.0 else 1.0)
+	if w > 0.0:
+		_apply(p, PLANCHA, w)
+		grab_w *= 1.0 - w
+
+func _postura_mortal(p: Dictionary, tr: TrickSystem) -> void:
 	var kind := trick_kind(tr)
 	var mk := ""
 	if tr.air_time < _fv_air:

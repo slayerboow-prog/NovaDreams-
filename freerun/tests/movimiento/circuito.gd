@@ -519,3 +519,166 @@ func c_comparar() -> void:
 			if player.state == PlayerController.State.GROUND:      # de pie: a seguir corriendo hacia donde mira
 				it.move = Vector2(player.facing.x, -player.facing.z).rotated(player.camera_yaw), 250, Callable(), Callable(), vista, func(): return true, 2, 3.6, 200)
 	ClipCuerpo._cache[cual] = yo
+
+# ---------------------------------------------------------------- giros en el aire
+
+## Un vuelo con mortal y, si se pide, tirabuzón. `giro(k)` recibe los fotogramas en el aire y devuelve la
+## inclinación del GIRO. Devuelve el giro dibujado en cada fotograma.
+func _vuelo(id: String, desde: Vector3, corre: bool, giro := Callable(), otra := -1, previo := "", nombre := "v") -> Dictionary:
+	Settings.trick_controls = 5
+	await pon(desde)
+	moves.clear()
+	landings.clear()
+	bails = 0
+	var r := {"m": [], "t": [], "fin": 0.0, "vy": 0.0}
+	f = 0
+	var e := {"hecho": -1, "aire": 0, "previo": false}
+	guion = func(it: InputIntent, n: int) -> void:
+		if corre:
+			it.move = Vector2(0, 1)
+			it.sprint = true
+		var tr: TrickSystem = player.tricks
+		var volando: bool = player.state == PlayerController.State.AIR and tr.active and e.hecho >= 0
+		if previo != "" and not e.previo and n == 4:
+			player._start_skill(previo, 1)
+			e.previo = true
+		var ya: bool = (player.state == PlayerController.State.SKILL and player.skill.get("linked", false)) if previo != "" else n == (45 if corre else 5)
+		if e.hecho < 0 and ya:
+			e.hecho = n
+			it.pattern = {"id": id, "ok": true, "kind": "pattern", "side": 1}
+		if volando:
+			e.aire += 1
+			if giro.is_valid():
+				var x: float = giro.call(e.aire)
+				it.twist = x
+				it.twist_held = x != 0.0
+		if (volando and e.aire == otra) or (otra == -2 and e.hecho >= 0 and n == e.hecho + 5):
+			if true:
+				it.pattern = {"id": id, "ok": true, "kind": "pattern", "side": 1}
+	var fo := 0
+	for k in 330:
+		await get_tree().physics_frame
+		var tr: TrickSystem = player.tricks
+		if fotos != "" and e.hecho >= 0 and k % 2 == 0:
+			cam.global_position = player.global_position + Vector3(3.9, 1.3, 0.0)
+			cam.look_at(player.global_position + Vector3.UP * 1.0)
+			RenderingServer.render_loop_enabled = true
+			await RenderingServer.frame_post_draw
+			RenderingServer.render_loop_enabled = false
+			get_viewport().get_texture().get_image().save_jpg("%s/%s_%03d.jpg" % [fotos, nombre, fo], 0.85)
+			fo += 1
+		if e.hecho >= 0 and player.state == PlayerController.State.AIR and tr.active:
+			r.m.append(maxf(absf(tr.total_pitch), absf(tr.total_roll)))
+			r.t.append(tr.shown_twist())
+			r.vy = player.velocity.y
+		elif r.m.size() > 4 and player.state != PlayerController.State.AIR and (fotos == "" or player.state_time > 0.25):
+			break
+	guion = Callable()
+	r["cae"] = String(landings[-1].quality) if not landings.is_empty() else "?"
+	r["err"] = float(landings[-1].error) if not landings.is_empty() else 99.0
+	r["n"] = r.m.size()
+	r["quieto"] = _quieto(r.m)
+	r["giro_v"] = _ritmo(r.t)
+	r["giro_quieto"] = _quieto(r.t)
+	r["vueltas"] = absf(r.t[-1]) / TAU if r.t.size() > 0 else 0.0
+	r["mortales"] = r.m[-1] / TAU if r.m.size() > 0 else 0.0
+	return r
+
+## Segundos finales del vuelo en que el ángulo ya no cambia (menos de 0,6 rad/s).
+func _quieto(a: Array) -> float:
+	var k := a.size() - 1
+	while k > 0 and absf(float(a[k]) - float(a[k - 1])) * 60.0 < 0.6:
+		k -= 1
+	return float(a.size() - 1 - k) / 60.0
+
+## [mínima, máxima] velocidad (rad/s) entre que el giro ya arrancó y el último instante antes de acabar.
+func _ritmo(a: Array) -> Array:
+	var v := []
+	for k in range(1, a.size()):
+		v.append(absf(float(a[k]) - float(a[k - 1])) * 60.0)
+	while not v.is_empty() and v[0] < 0.6:
+		v.pop_front()
+	while not v.is_empty() and v[-1] < 0.6:
+		v.pop_back()
+	v = v.slice(4, maxi(v.size() - 2, 4))
+	return [v.min(), v.max()] if v.size() > 2 else [0.0, 0.0]
+
+func c_giros() -> void:
+	var suelo := Vector3(0, 0.1, 30)
+	var toda := func(_k): return 1.0
+	var media := func(_k): return 0.6
+	var tarde := func(k): return 1.0 if k > 16 else 0.0
+	var casos := [
+		["atrás parado", "back", suelo, false], ["adelante parado", "front", suelo, false], ["lateral parado", "side", suelo, false],
+		["atrás corriendo", "back", suelo, true], ["adelante corriendo", "front", suelo, true], ["webster", "webster", suelo, true],
+		["gainer", "gainer", suelo, true], ["chutada", "chutada", suelo, false],
+		["rondada + atrás", "back", suelo, false, Callable(), -1, "roundoff"],
+		["atrás desde 3 m", "back", Vector3(-65, 3.1, 11.4), false], ["adelante desde 3 m", "front", Vector3(-65, 3.1, 1.0), false],
+		["atrás desde 8 m", "back", Vector3(-95, 8.1, 11.4), false],
+		["atrás dos veces", "back", suelo, false, Callable(), 6],
+		["atrás dos veces, rondada", "back", suelo, false, Callable(), 6, "roundoff"],
+		["doble clic parado", "back", suelo, false, Callable(), -2], ["doble clic lateral", "side", suelo, false, Callable(), -2],
+		["doble clic adelante", "front", suelo, true, Callable(), -2],
+		["TB atrás parado", "back", suelo, false, toda], ["TB atrás, GIRO a medias", "back", suelo, false, media],
+		["TB atrás, tarde", "back", suelo, false, tarde], ["TB atrás corriendo", "back", suelo, true, toda],
+		["TB adelante", "front", suelo, false, toda], ["TB rondada + atrás", "back", suelo, false, toda, -1, "roundoff"],
+		["TB flic + atrás", "back", suelo, false, toda, -1, "bhs"],
+		["TB atrás desde 3 m", "back", Vector3(-65, 3.1, 11.4), false, toda],
+		["TB soltado pronto", "back", suelo, false, func(k): return 1.0 if k < 9 else 0.0],
+		["TB soltado a la vuelta", "back", suelo, false, func(k): return 1.0 if k < 20 else 0.0]]
+	var ver := []
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--ver="):
+			for x in a.substr(6).split(","):
+				ver.append(int(x))
+	for i in casos.size():
+		if not ver.is_empty() and not i in ver:
+			continue
+		var c: Array = casos[i]
+		var r: Dictionary = await _vuelo(c[1], c[2], c[3], c[4] if c.size() > 4 else Callable(), c[5] if c.size() > 5 else -1, c[6] if c.size() > 6 else "", "g%02d" % i)
+		print("GIRO %-26s vuelo %.2f s · mortal %.2f vueltas, parado al final %.2f s · tirabuzón %.2f, parado %.2f s, %.1f–%.1f rad/s · %s %.0f° %s" % [c[0], r.n / 60.0,
+			r.mortales, r.quieto, r.vueltas, r.giro_quieto, r.giro_v[0], r.giro_v[1], r.cae, r.err, moves])
+		var n := String(c[0])
+		check("giros: %s, el mortal gira hasta el suelo y cae de pie" % n, r.n > 20 and r.quieto <= 0.05 and r.cae in ["perfect", "clean"], "%.2f s parado" % r.quieto)
+		if n.begins_with("doble clic"):
+			check("giros: %s = doble mortal" % n, r.mortales > 1.9, "%.2f vueltas" % r.mortales)
+		if n.begins_with("TB"):
+			check("giros: %s, el tirabuzón no se para antes del suelo" % n, r.vueltas > 0.9 and r.giro_quieto <= 0.05, "%.2f s" % r.giro_quieto)
+			if not n.contains("soltado") and not n.contains("tarde"):
+				check("giros: %s, todas las vueltas a la misma velocidad y creíble" % n, r.giro_v[1] <= r.giro_v[0] * 1.15 and r.giro_v[1] < 25.0, "%.1f–%.1f rad/s" % r.giro_v)
+
+## Dive roll sin botón: sale al caer de un salto a la carrera o de un desnivel; no si se pide otra cosa.
+func c_dive_auto() -> void:
+	Settings.trick_controls = 5
+	caja(Vector3(120, 0.75, 0), Vector3(8, 1.5, 40))
+	caja(Vector3(150, 1.5, 0), Vector3(8, 3.0, 40))
+	caja(Vector3(180, 2.0, 0), Vector3(8, 4.0, 26))
+	caja(Vector3(200, 0.6, -2.0), Vector3(8, 1.2, 1.0))
+	var suelo := Vector3(0, 0.1, 30)
+	# [nombre, sitio, carrera, fotograma del salto (-1 no salta), suelta el mando, vuelve a pulsar SALTO, debe rodar]
+	var casos := [["salto a la carrera", suelo, 1.0, 70, false, false, true], ["trotando", suelo, 0.45, 70, false, false, false],
+		["soltando el mando en el aire", suelo, 1.0, 70, true, false, false], ["SALTO para encadenar", suelo, 1.0, 70, false, 0.45, false],
+		["SALTO tarde, ya de cabeza", suelo, 1.0, 70, false, 0.1, true],
+		["desnivel de 1,5 m corriendo", Vector3(120, 1.6, -8), 1.0, -1, false, false, true],
+		["desnivel de 3 m corriendo", Vector3(150, 3.1, -8), 1.0, -1, false, false, true],
+		["sin sitio: borde delante", Vector3(180, 4.1, 9.5), 1.0, 122, false, false, false],
+		["sin sitio: muro delante", Vector3(200, 0.1, 18.5), 1.0, 104, false, false, false]]
+	for c in casos:
+		await pon(c[1])
+		var e := {"aire": 0, "salta": 0}
+		var n := await corre("dive%d" % casos.find(c), func(it, k):
+				var aire: bool = player.state == PlayerController.State.AIR
+				e.aire += 1 if aire else 0
+				if player.state == PlayerController.State.ROLL: e["rodo"] = true
+				if aire and e.has("rodo"): e["otro"] = true
+				it.move = Vector2(0, 0.0 if c[4] and e.aire > 6 else c[2])
+				it.sprint = c[2] > 0.9
+				it.jump_pressed = k == c[3] or (c[5] and aire and player.velocity.y < 0.0 and player.time_to_ground() < float(c[5]) and e.salta == 0)
+				if it.jump_pressed: e.salta += 1 if aire else 0
+				it.jump_held = c[3] >= 0 and k >= c[3] and k < c[3] + 8,
+			240, func(): return e.aire > 5 and player.state != PlayerController.State.AIR and player.state_time > (0.12 if String(c[0]).begins_with("sin") else 0.6),
+			Callable(), Vector3(1, 0.15, 0), func(): return e.aire > 0, 2)
+		var rueda := moves.has("Dive Roll") or moves.has("Safety Roll")
+		if String(c[0]).begins_with("SALTO tarde"):
+			check("dive_auto: el SALTO pulsado de cabeza sale al acabar de rodar", e.get("otro", false))
+		check("dive_auto: %s" % c[0], rueda == c[6] and bails == 0 and n < 239, "%s %d v %.1f" % [moves, n, player.horizontal_velocity().length()])

@@ -82,6 +82,7 @@ var sensor: ObstacleSensor
 var coyote := 0.0
 var jump_buffer := 0.0
 var roll_buffer := 0.0
+const AUTO_ROLL_CORRIENDO := 0.8         # lo mismo si llega con carrera (~2,6 m)
 const AUTO_ROLL_FRAC := 0.95             # caída desde la que rueda solo (× hard_impact, ~4 m)
 var stun := 0.0
 var ledge_cooldown := 0.0
@@ -1488,6 +1489,7 @@ func _link_for(target: String) -> Dictionary:
 
 func _enter_air(kind: String) -> void:
 	air_kind = kind
+	auto_dive = false
 	flip_air_cap = INF
 	if perfect_bonus_t > 0.0 and kind != "fall" and perfect_streak > 0:
 		perfect_ready = mini(perfect_streak, PERFECT_MAX)   # se aplica si sale un mortal
@@ -1632,7 +1634,14 @@ func _state_air(dt: float) -> void:
 	# da para ello (distancia y altura). Si te quedas corto o bajo, no hay kong.
 	if dive_air_buffer > 0.0 and _dive_in_air():
 		dive_air_buffer = 0.0
+	elif velocity.y < 0.0 and intent.jump_pressed and air_kind != "dive":
+		auto_dive = true                     # quiere encadenar otro salto: no rueda
+	elif not auto_dive and _cae_rodando():
+		auto_dive = true
+		_dive_in_air()
 	if air_kind == "dive" and not tricks.active:
+		if auto_dive and intent.jump_pressed:
+			jump_buffer = 0.6                # ya va de cabeza: el salto sale de la voltereta
 		_dive_step(dt)
 		if _try_bar_grab():
 			return
@@ -1945,7 +1954,9 @@ func _land() -> void:
 	if in_foam and quality == "crash":
 		quality = "sloppy"                       # foso de espuma: caer mal no hace daño
 	# Rueda solo al caer desde una altura alta (~4 m o más) si cae de pie: absorbe el golpe
-	var auto_roll := roll_buffer <= 0.0 and quality != "crash" and impact > t.hard_impact * AUTO_ROLL_FRAC
+	# (con carrera, desde ~2,5 m: la inercia ya lo pide)
+	var desde := AUTO_ROLL_FRAC if horizontal_velocity().length() < 3.0 else AUTO_ROLL_CORRIENDO
+	var auto_roll := roll_buffer <= 0.0 and quality != "crash" and impact > t.hard_impact * desde
 	var rolled := roll_buffer > 0.0 or auto_roll or roll_on_land
 	roll_on_land = false
 	var hard := false
@@ -3362,6 +3373,44 @@ func _dive_in_air() -> bool:
 	tricks.reset("dive", hv.dot(facing))
 	tricks.travel_speed = speed()
 	_emit_move("Dive", 1.0, {"difficulty": 0.35, "air": true})
+	return true
+
+## DIVE ROLL sin botón: al caer de un salto a la carrera, o de un desnivel yendo deprisa, el atleta va a por
+## el suelo con las manos y rueda para no perder la inercia. No sale si quien juega pide otra cosa (SALTO
+## para encadenar, soltar la carrera, salto de precisión) ni si no hay sitio para rodar.
+const DIVE_AUTO_V := 5.6              # m/s: carrera de verdad, no un trote
+const DIVE_AUTO_SITIO := 4.2          # m de suelo liso que hacen falta por delante
+var auto_dive := false                # ya se decidió en este salto
+
+func _cae_rodando() -> bool:
+	if velocity.y > -0.5 or tricks.active or buoy_air or buoy_aimed or not air_kind in ["run", "long", "fall"]:
+		return false
+	var queda := time_to_ground()
+	if queda > 0.3 or queda < 0.16:
+		return false
+	if intent.jump_held or jump_buffer > 0.0 or flick_timer > 0.0 or precision_t > 0.0 or jump_target != Vector3.INF or one_foot_q \
+			or grab_buffer > 0.0 or vault_buffer > 0.0:
+		return false
+	var hv := horizontal_velocity()
+	var v := hv.length()
+	var cae := global_position + hv * queda
+	var suelo := _ground_y_at(cae)
+	var baja := peak_y - suelo
+	var salto := v >= DIVE_AUTO_V and air_kind != "fall" and takeoff_y - suelo > -0.15 \
+			and ObstacleSensor.flat(cae - takeoff_pos).length() > 3.0
+	var desnivel := v >= 3.8 and baja > 1.2
+	if not (salto or desnivel) or baja > 2.6:       # desde más alto, primero los pies y luego rueda
+		return false
+	var dir := hv / v
+	if wish_dir().dot(dir) < 0.6 or _water_surface_below() > -INF:
+		return false
+	for k in [0.8, 1.7, 2.6, 3.4, DIVE_AUTO_SITIO]:
+		if absf(_ground_y_at(cae + dir * float(k)) - suelo) > 0.2:
+			return false
+	for h in [0.35, 1.0]:
+		var o := Vector3(cae.x, suelo + float(h), cae.z)
+		if not sensor.ray(o, o + dir * DIVE_AUTO_SITIO).is_empty():
+			return false
 	return true
 
 ## Plancha en el aire: el cuerpo se tumba de cabeza; el morado lo hace girar (vueltas completas).
