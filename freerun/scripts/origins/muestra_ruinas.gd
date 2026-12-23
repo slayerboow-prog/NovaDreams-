@@ -1,10 +1,11 @@
 class_name MuestraRuinas
 extends Node3D
 ## MUESTRA DE ACABADO (nivel 2) de Ruinas Olvidadas: una plaza de la ciudad antigua. No forma parte del juego:
-## vive en tests/, que no se exporta. Los datos los genera tools/muestra_ruinas.
+## solo sale en la página de prueba (scenes/prueba_ruinas.tscn). Los datos los genera tools/muestra_ruinas;
+## tools/muestra_ruinas/cocer.gd los deja ya troceados en assets/ruinas (mallas .res y texturas importadas).
 
 const RAMPAS := [[1.2, 14.5, 13.35, 0.2, 3.4], [1.2, 4.9, 6.05, 0.2, 3.4], [-0.5, -15.5, -21.2, 3.25, 4.2]]
-const DIR := "res://tests/muestra_ruinas/"
+const DIR := "res://shaders/ruinas/"
 var man := {}
 var dir := ""
 var tris := 0
@@ -16,7 +17,9 @@ var _mat := {}
 var optimo := false       # trozos de CELDA metros con niveles de detalle automáticos
 const CELDA := 13.0
 
-func tex(f: String, mip := true) -> ImageTexture:
+func tex(f: String, mip := true) -> Texture2D:
+	if dir.begins_with("res://"):
+		return load(dir + "/tex/" + f)
 	var im := Image.load_from_file(dir + "/tex/" + f)
 	if mip:
 		im.generate_mipmaps()
@@ -24,20 +27,12 @@ func tex(f: String, mip := true) -> ImageTexture:
 
 func build(d: String) -> void:
 	dir = d
+	if ResourceLoader.exists(d + "/plaza.res"):
+		_montar(load(d + "/plaza.res"))
+		return
 	man = JSON.parse_string(FileAccess.get_file_as_string(d + "/plaza.json"))
 	sun_dir = Vector3(man.sun[0], man.sun[1], man.sun[2])
 	var f := FileAccess.open(d + "/plaza.bin", FileAccess.READ)
-	var ruido := tex("ruido.png")
-	var sh: Shader = load(DIR + "piedra.gdshader")
-	# nombre: textura, tinte, gris, variación, relieve
-	var D := {
-		"wall": ["brick", Vector3(1.2, 1.02, 0.79), 0.35, 0.0, 1.0], "rubble": ["rubble", Vector3(1.18, 0.95, 0.68), 0.2, 0.0, 1.2],
-		"trim": ["trim", Vector3(0.95, 0.88, 0.76), 0.4, 0.34, 0.8], "floor": ["trim", Vector3(0.95, 0.86, 0.72), 0.45, 0.42, 0.9],
-		"ground": ["ground", Vector3(1.25, 1.06, 0.8), 0.2, 0.0, 1.0], "roof": ["roof", Vector3(1.55, 1.15, 0.92), 0.15, 0.75, 0.5],
-		"under": ["roof", Vector3(0.5, 0.4, 0.35), 0.0, 0.0, 0.5], "wood": ["wood", Vector3(0.82, 0.70, 0.56), 0.35, 0.6, 1.0],
-		"blue": ["wood", Vector3(0.42, 1.0, 1.35), 0.75, 0.5, 1.0], "iron": ["wood", Vector3(0.22, 0.2, 0.2), 0.8, 0.0, 0.5],
-		"m_cliff": ["m_cliff", Vector3(1.75, 0.98, 0.62), 0.25, 0.0, 1.3], "m_vase": ["m_vase", Vector3(0.62, 0.42, 0.28), 0.3, 0.3, 1.0], "m_boulder": ["m_boulder", Vector3(1.1, 0.95, 0.78), 0.2, 0.0, 1.0],
-	}
 	for e in man.mats:
 		var arr := []
 		arr.resize(Mesh.ARRAY_MAX)
@@ -80,47 +75,106 @@ func build(d: String) -> void:
 			n = n.get_slice("#", 0)
 		else:
 			add_child(mi)
-		if _mat.has(n):
-			mi.material_override = _mat[n]
-			continue
-		var m := ShaderMaterial.new()
-		if n == "veg":
-			m.shader = load(DIR + "hoja.gdshader")
-			m.set_shader_parameter("tex", tex("veg.png"))
-		elif n == "cloth":
-			m.shader = load(DIR + "tela.gdshader")
-			m.set_shader_parameter("ruido", ruido)
-		elif n == "dark":
-			var sm := StandardMaterial3D.new()
-			sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			sm.albedo_color = Color(0.022, 0.017, 0.013)
-			mi.material_override = sm
-			continue
-		else:
-			var s: Array = D.get(n, [n, Vector3.ONE, 0.0, 0.0, 1.0])
-			m.shader = sh
-			m.set_shader_parameter("ta", tex(s[0] + "_c.jpg"))
-			m.set_shader_parameter("na", tex(s[0] + "_n.png"))
-			m.set_shader_parameter("tinte", s[1])
-			m.set_shader_parameter("gris", s[2])
-			m.set_shader_parameter("vari", s[3])
-			m.set_shader_parameter("bump", s[4])
-			m.set_shader_parameter("ruido", ruido)
-			m.set_shader_parameter("agua_y", global_position.y + float(man.water))
-			m.set_shader_parameter("suave", {"trim": 0.45, "floor": 0.4, "roof": 0.15, "wall": 0.15}.get(n, 0.0))
-			if n == "wall":
-				m.set_shader_parameter("capa", 1.0)
-				m.set_shader_parameter("tb", tex("plaster_c.jpg"))
-				m.set_shader_parameter("nb", tex("plaster_n.png"))
 		if n in ["m_cliff", "iron", "ground", "floor"]:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.material_override = m
-		_mat[n] = m
+		mi.material_override = material(n)
 	if optimo:
 		_optimizar()
 	_trozos()
 	if not man.has("seco"):
-		_agua(ruido)
+		_agua(tex("ruido.png"))
+	_colision()
+
+func material(n: String) -> Material:
+	if _mat.has(n):
+		return _mat[n]
+	# nombre: textura, tinte, gris, variación, relieve
+	var D := {
+		"wall": ["brick", Vector3(1.2, 1.02, 0.79), 0.35, 0.0, 1.0], "rubble": ["rubble", Vector3(1.18, 0.95, 0.68), 0.2, 0.0, 1.2],
+		"trim": ["trim", Vector3(0.95, 0.88, 0.76), 0.4, 0.34, 0.8], "floor": ["trim", Vector3(0.95, 0.86, 0.72), 0.45, 0.42, 0.9],
+		"ground": ["ground", Vector3(1.25, 1.06, 0.8), 0.2, 0.0, 1.0], "roof": ["roof", Vector3(1.55, 1.15, 0.92), 0.15, 0.75, 0.5],
+		"under": ["roof", Vector3(0.5, 0.4, 0.35), 0.0, 0.0, 0.5], "wood": ["wood", Vector3(0.82, 0.70, 0.56), 0.35, 0.6, 1.0],
+		"blue": ["wood", Vector3(0.42, 1.0, 1.35), 0.75, 0.5, 1.0], "iron": ["wood", Vector3(0.22, 0.2, 0.2), 0.8, 0.0, 0.5],
+		"m_cliff": ["m_cliff", Vector3(1.75, 0.98, 0.62), 0.25, 0.0, 1.3], "m_vase": ["m_vase", Vector3(0.62, 0.42, 0.28), 0.3, 0.3, 1.0], "m_boulder": ["m_boulder", Vector3(1.1, 0.95, 0.78), 0.2, 0.0, 1.0],
+	}
+	var ruido := tex("ruido.png")
+	var m := ShaderMaterial.new()
+	if n == "veg":
+		m.shader = load(DIR + "hoja.gdshader")
+		m.set_shader_parameter("tex", tex("veg.png"))
+	elif n == "cloth":
+		m.shader = load(DIR + "tela.gdshader")
+		m.set_shader_parameter("ruido", ruido)
+	elif n == "dark":
+		var sm := StandardMaterial3D.new()
+		sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		sm.albedo_color = Color(0.022, 0.017, 0.013)
+		_mat[n] = sm
+		return sm
+	else:
+		var s: Array = D.get(n, [n, Vector3.ONE, 0.0, 0.0, 1.0])
+		m.shader = load(DIR + "piedra.gdshader")
+		m.set_shader_parameter("ta", tex(s[0] + "_c.jpg"))
+		m.set_shader_parameter("na", tex(s[0] + "_n.png"))
+		m.set_shader_parameter("tinte", s[1])
+		m.set_shader_parameter("gris", s[2])
+		m.set_shader_parameter("vari", s[3])
+		m.set_shader_parameter("bump", s[4])
+		m.set_shader_parameter("ruido", ruido)
+		m.set_shader_parameter("agua_y", global_position.y + float(man.water))
+		m.set_shader_parameter("suave", {"trim": 0.45, "floor": 0.4, "roof": 0.15, "wall": 0.15}.get(n, 0.0))
+		if n == "wall":
+			m.set_shader_parameter("capa", 1.0)
+			m.set_shader_parameter("tb", tex("plaster_c.jpg"))
+			m.set_shader_parameter("nb", tex("plaster_n.png"))
+	_mat[n] = m
+	return m
+
+## Lo ya cocido: mallas troceadas, con versiones ligeras; aquí solo se colocan.
+func cocer(ruta: String) -> void:
+	var r := Resource.new()
+	var pz := []
+	for mi: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		if derrumbe and derrumbe.is_ancestor_of(mi):
+			continue
+		var gr := -1
+		for g in grupos:
+			if mi.get_parent() == grupos[g]:
+				gr = g
+		pz.append([_chica(mi.mesh), _mat.find_key(mi.material_override), gr, mi.cast_shadow, mi.visibility_range_begin, mi.visibility_range_end])
+		assert(pz[-1][1] != null)
+	var ro := {}
+	for id in _rotos:
+		ro[id] = _rotos[id].map(func(p): return [_chica(p[0]), p[1]])
+	r.set_meta("piezas", pz)
+	r.set_meta("rotos", ro)
+	var mm := man.duplicate()
+	mm.erase("mats")
+	r.set_meta("man", mm)
+	print("cocida ", pz.size(), " piezas, ", ro.size(), " trozos: ", error_string(ResourceSaver.save(r, ruta, ResourceSaver.FLAG_COMPRESS)))
+
+static func _chica(m: Mesh) -> ArrayMesh:
+	var a := m.surface_get_arrays(0)
+	var im := ImporterMesh.new()
+	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, a)      # sin comprimir atributos: en muros curvos al sol salían sombras falsas
+	if (m as ArrayMesh).surface_get_array_index_len(0) > 300 and a[Mesh.ARRAY_TANGENT] != null:
+		im.generate_lods(60.0, 25.0, [])
+	return im.get_mesh()
+
+func _montar(r: Resource) -> void:
+	man = r.get_meta("man")
+	sun_dir = Vector3(man.sun[0], man.sun[1], man.sun[2])
+	_rotos = r.get_meta("rotos")
+	for p in r.get_meta("piezas"):
+		var mi := MeshInstance3D.new()
+		mi.mesh = p[0]
+		mi.material_override = material(p[1])
+		mi.cast_shadow = p[3]
+		mi.visibility_range_begin = p[4]
+		mi.visibility_range_end = p[5]
+		tris += (p[0] as ArrayMesh).surface_get_array_index_len(0) / 3
+		(self if int(p[2]) < 0 else grupo(int(p[2]))).add_child(mi)
+	_trozos()
 	_colision()
 
 ## Parte cada malla por celdas, para no dibujar lo que queda fuera de la vista, y le da versiones ligeras para lejos.
@@ -187,7 +241,7 @@ func _trozos() -> void:
 		for p in _rotos.get("%d.%d" % [t.v, t.c], []):
 			var n: String = p[1]
 			if not mats.has(n):
-				var m: ShaderMaterial = _mat["rubble" if n == "core" else n].duplicate()
+				var m: ShaderMaterial = material("rubble" if n == "core" else n).duplicate()
 				m.set_shader_parameter("fijo", 1.0)
 				if n == "core":
 					m.set_shader_parameter("vari", 0.5)
@@ -369,7 +423,7 @@ func ambiente(e: Environment, sun: DirectionalLight3D) -> void:
 	var s := Shader.new()
 	s.code = "shader_type sky;\nuniform sampler2D t : filter_linear, repeat_enable;\nuniform float g = 0.0;\nvoid sky() { vec2 u = SKY_COORDS; vec3 c = texture(t, vec2(u.x + g, min(u.y, 0.497))).rgb; c = min(c, vec3(6.0)); float h = 1.0 - smoothstep(0.0, 0.16, EYEDIR.y); c = pow(c, vec3(0.78)) * vec3(1.0, 1.12, 1.12); c = mix(c, vec3(dot(c, vec3(0.2, 0.7, 0.1))), 0.12); COLOR = mix(c, vec3(0.72, 0.78, 0.82), max(h * 0.5, 1.0 - smoothstep(-0.03, 0.03, EYEDIR.y))); }"
 	pm.shader = s
-	var im := Image.load_from_file(dir + "/tex/cielo.exr") if FileAccess.file_exists(dir + "/tex/cielo.exr") else Image.load_from_file(dir + "/tex/cielo.hdr")
+	var im := (load(dir + "/tex/cielo.hdr") as Texture2D).get_image() if dir.begins_with("res://") else Image.load_from_file(dir + "/tex/cielo.exr") if FileAccess.file_exists(dir + "/tex/cielo.exr") else Image.load_from_file(dir + "/tex/cielo.hdr")
 	pm.set_shader_parameter("t", ImageTexture.create_from_image(im))
 	pm.set_shader_parameter("g", 0.5 - float(man.sky_az) / TAU - (0.5 + atan2(sun_dir.x, -sun_dir.z) / TAU))
 	sky.sky_material = pm

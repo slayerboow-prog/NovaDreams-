@@ -17,8 +17,7 @@ func _ready() -> void:
 	for s in OS.get_cmdline_user_args():
 		var kv := s.trim_prefix("--").split("=")
 		arg[kv[0]] = kv[1] if kv.size() > 1 else "1"
-	if arg.has("modelo"):
-		HumanModel.modelo = arg.modelo
+	HumanModel.modelo = arg.get("modelo", HumanModel.NUEVO)
 	Settings.motion_blur = arg.has("write") or arg.get("solo", "") == "video"
 	game = load("res://scenes/main.tscn").instantiate()
 	add_child(game)
@@ -233,8 +232,8 @@ func _cruce() -> void:
 var _guion := []
 func _armar(tr := true) -> Derrumbe:
 	var d := ruinas.derrumbe
-	d.jugador = player
-	d.temblor = func(f: float): game.camera.director._trauma = clampf(maxf(game.camera.director._trauma, f), 0.0, 0.85)
+	d.enlazar(game)
+	d.golpea.connect(func(e, f): print("GOLPE t ", snappedf(d._t, 0.01), " fuerza ", snappedf(f, 0.01), " empuje ", (e as Vector3).snappedf(0.1), " vida ", snappedf(game.rpg.health, 0.1), " en ", player.global_position.snappedf(0.1)))
 	var v: Array = ruinas.man.vanos
 	# [x que lo dispara, vano, segundos de aviso, orden]
 	var cen := [[2, 0.0], [1, 0.07], [3, 0.12]]

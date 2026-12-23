@@ -1,0 +1,273 @@
+class_name RuinasRun
+extends OriginsRun
+## RUINAS OLVIDADAS · región del bloque 1: el puente que se hunde y el Foro con sus tres mecanismos.
+##   el peso (estatua sobre la losa) → palanca que saca la pasarela · el tiempo (interruptor y carrera) → la cámara del este
+##   · la otra orilla. Con los tres, el Obelisco despierta.
+## La obra viene cocida en assets/ruinas (en la web se descarga al entrar: RuinasPaquete).
+
+const DATOS := "res://assets/ruinas"
+const CLAVE := "ruinas_foro"
+const PALANCAS := [304, 314, 330]
+const LOSA := Vector3(20, 0, 13.2)        # la losa que hace caer la columna del sur
+const CENTRO := [[2, 0.0], [1, 0.07], [3, 0.12]]   # primero se hunde el medio del arco: el hueco que hay que saltar
+const MONEDAS := 150
+const PX := 200
+
+var plaza: MuestraRuinas
+var mec: Mecanismos
+var _guion := []
+var _viejo := {}                          # ambiente y sol de la ciudad, para devolverlos al salir
+var _puente_roto := false
+var _en_foso := 0.0
+var _haz: MeshInstance3D
+
+func _init() -> void:
+	id = "ruinas"
+
+static func hecho() -> Dictionary:
+	var s = SaveData.records.get(CLAVE, null)
+	return s if s is Dictionary else {}
+
+static func resumen() -> String:
+	var s := hecho()
+	if s.is_empty():
+		return "NUEVA AVENTURA"
+	return "FORO DESPIERTO" if bool(s.get("done", false)) else "MECANISMOS %d/3" % (s.get("palancas", []) as Array).size()
+
+static func entrar(g: Node) -> RuinasRun:
+	CreatorMode.close_silent(g)
+	Origins.clear(g)
+	OriginsRun.leave(g, false)
+	ProcCourseHost.clear(g)
+	g._leave_comp()
+	if g.mode:
+		g.mode.stop()
+		g.mode = null
+	g.stop_slowmo()
+	g.drop_city()
+	var o := RuinasRun.new()
+	OriginsRun.active = o
+	o.setup(g)
+	if g.crowd:
+		g.crowd.visible = false
+	o._ambiente_guarda()
+	o._levanta()
+	o.plaza.ambiente(g.env.environment, g.sun)
+	g.apply_graphics()
+	g.mode = o
+	g.in_menu = false
+	g.ui.show_main_menu(false)
+	g.ui.show_hud(true)
+	g.router.enabled = true
+	g.combo.reset_all()
+	g.flow.reset()
+	CameraRig.far_dist = 400.0
+	g.camera.cam.make_current()
+	o.hud = OriginsHud.new()
+	o.hud.attach(o)
+	o.cp = o._salida()
+	o._go(o.cp)
+	o._objetivo()
+	o.hud.title_card("RUINAS OLVIDADAS", "El Foro dormido")
+	g._prewarm_shaders.call_deferred()
+	return o
+
+const SOL := ["light_color", "light_energy", "shadow_enabled", "directional_shadow_max_distance", "directional_shadow_mode", "shadow_blur", "shadow_normal_bias", "shadow_bias", "global_transform"]
+
+func _ambiente_guarda() -> void:
+	_viejo.env = game.env.environment
+	for k in SOL:
+		_viejo[k] = game.sun.get(k)
+	game.env.environment = Environment.new()
+	game.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	game.atmosphere.process_mode = Node.PROCESS_MODE_DISABLED
+
+## La obra entera, con el puente y las columnas en pie, y los mecanismos como los dejó la partida.
+func _levanta() -> void:
+	if is_instance_valid(root):
+		root.get_parent().remove_child(root)
+		root.free()
+	_puente_roto = false
+	root = Node3D.new()
+	root.name = "Ruinas"
+	game.add_child(root)
+	plaza = MuestraRuinas.new()
+	root.add_child(plaza)
+	plaza.build(DATOS)
+	var d := plaza.derrumbe
+	d.enlazar(game)
+	d.tramo_roto.connect(func(v, _s): if v == 200: d.ceder(201, 1.1))
+	var v: Array = plaza.man.vanos
+	var cen := CENTRO
+	# [x que lo dispara, vano, segundos de aviso, orden en que se sueltan los tramos]
+	_guion = [[v[1][1], 3, 1.0, cen], [v[1][1] + 1.5, 1, 1.5, []], [v[2][1] + 0.6, 2, 1.3, []], [v[3][1] + 0.4, 5, 1.0, cen],
+		[v[4][1] + 0.2, 3, 0.0, [[0, 0.5], [4, 0.75]]], [v[4][1] + 0.6, 4, 1.4, []], [v[6][1] + 0.2, 5, 0.0, [[0, 0.45], [4, 0.7]]], [v[6][1] + 0.4, 6, 1.3, []]]
+	mec = Mecanismos.new()
+	root.add_child(mec)
+	mec.sonido.connect(_on_sonido)
+	mec.temblor.connect(d.temblor)
+	mec.aviso.connect(func(t): hud.hint(t))
+	mec.montar(plaza, player)
+	for p in hecho().get("palancas", []):
+		if int(p) in PALANCAS:
+			mec.echar(int(p), true)
+	mec.palanca_echada.connect(_on_palanca)
+	for p in [[Vector3(20, 3.6, -12.2), 300], [Vector3(32.4, 3.6, 0), 310]]:   # la luz entra en las cámaras cuando se abren
+		var l := OmniLight3D.new()
+		l.position = p[0]
+		l.light_color = Color(1.0, 0.8, 0.55)
+		l.omni_range = 7.0
+		l.light_energy = 1.6
+		root.add_child(l)
+	_haz = _haz_nuevo()
+	_haz.visible = bool(hecho().get("done", false))
+
+func _salida() -> Array:
+	return [Vector3(-float(plaza.man.largo) - 11.0, 0.1, 0.3), Vector3.RIGHT]
+
+func _teardown() -> void:
+	player.manos_en = {}
+	if is_instance_valid(root):
+		root.get_parent().remove_child(root)
+		root.free()
+	if is_instance_valid(hud):
+		hud.close()
+	game.env.environment = _viejo.env
+	for k in SOL:
+		game.sun.set(k, _viejo[k])
+	game.atmosphere.process_mode = Node.PROCESS_MODE_INHERIT
+	game.atmosphere._applied.clear()
+	CameraRig.far_dist = 400.0
+
+func _echadas() -> Array:
+	return PALANCAS.filter(func(p): return mec.echada(p))
+
+func _objetivo() -> void:
+	if player.global_position.x < 0.0:
+		hud.objective("LA ENTRADA", "Cruza el puente… y no te pares")
+	elif _echadas().size() < 3:
+		hud.objective("EL FORO DORMIDO", "Despierta los tres mecanismos  (%d/3)" % _echadas().size())
+	else:
+		hud.objective("EL FORO DESPIERTO", "Explora las ruinas a tu aire")
+
+func _guarda() -> void:
+	var s := hecho().duplicate(true)
+	s.palancas = _echadas()
+	s.time = float(s.get("time", 0.0)) + run_t
+	run_t = 0.0
+	SaveData.records[CLAVE] = s
+	SaveData.save()
+
+func _on_palanca(p: int) -> void:
+	_guarda()
+	_sfx("chime", 0.9, 0.8 + 0.2 * _echadas().size())
+	_objetivo()
+	hud.flash({304: "SE ABRE EL PASO DEL ESTE", 314: "LA CÁMARA DEL TIEMPO", 330: "LA OTRA ORILLA"}[p])
+	if _echadas().size() == 3:
+		var s := hecho().duplicate(true)
+		if not bool(s.get("done", false)):
+			s.done = true
+			SaveData.records[CLAVE] = s
+			SaveData.add_coins(MONEDAS)
+			SaveData.add_xp(PX)
+			SaveData.save()
+			hud.title_card("EL FORO DESPIERTA", "+%d MONEDAS   +%d XP" % [MONEDAS, PX])
+		plaza.derrumbe.temblor.call(0.6)
+		_sfx("quake", 0.8, 1.1)
+		_haz.visible = true
+
+## El Obelisco encendido: una columna de luz que sube de la punta.
+func _haz_nuevo() -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var c := CylinderMesh.new()
+	c.top_radius = 1.5
+	c.bottom_radius = 0.3
+	c.height = 60.0
+	c.cap_top = false
+	c.cap_bottom = false
+	c.radial_segments = 20
+	m.mesh = c
+	m.position = Vector3(20, 51.0, 0)
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var s := ShaderMaterial.new()
+	s.shader = load("res://shaders/ruinas/haz.gdshader")
+	m.material_override = s
+	root.add_child(m)
+	return m
+
+## REINICIAR: vuelve al punto de control; si aún no se ha cruzado, con el puente entero otra vez.
+func restart() -> void:
+	finished = false
+	if _puente_roto and float(cp[0].x) < 0.0:
+		_levanta()
+	mec.recolocar()
+	_go(cp)
+	_objetivo()
+
+func _fall() -> void:
+	if _busy:
+		return
+	falls += 1
+	_fade(func():
+		if _puente_roto and float(cp[0].x) < 0.0:
+			_levanta()
+		_go(cp))
+
+func tick(dt: float) -> void:
+	if not is_instance_valid(root) or game.in_menu:
+		return
+	run_t += dt
+	var p: Vector3 = player.global_position
+	var d := plaza.derrumbe
+	if absf(p.z) < 3.0 and p.y > -1.0:                 # solo cuenta quien va por el puente
+		while not _guion.is_empty() and p.x > float(_guion[0][0]) and p.x < 6.0:
+			var g: Array = _guion.pop_front()
+			d.ceder(g[1], g[2], g[3])
+			_puente_roto = true
+			if g[3] == CENTRO:
+				hud.hint("¡Se abre un hueco! SALTA")
+	for i in d.vanos:                                  # la pila cede cuando ya no la sujetan los arcos de los lados
+		if i > 100 and i < 200 and not d.cede(i):
+			var a: Derrumbe.Vano = d.vanos.get(i - 101)
+			var b: Derrumbe.Vano = d.vanos.get(i - 100)
+			if a and b and [a, b].all(func(q): return q.trozos.all(func(t): return t.libre)):
+				d.ceder(i, 0.8)
+	if not d.cede(200) and Vector2(p.x - LOSA.x, p.z - LOSA.z).length() < 0.8 and absf(p.y) < 0.6:
+		d.ceder(200, 1.6)
+	var losa := plaza.grupo(290)
+	losa.position.y = move_toward(losa.position.y, -0.11 if d.cede(200) else 0.0, 0.006)
+	if p.x > 1.5 and p.y > -0.5 and float(cp[0].x) < 0.0 and player.state == PlayerController.State.GROUND:
+		cp = [Vector3(3.5, 0.1, 0), Vector3.RIGHT]
+		_objetivo()
+		hud.flash("PUNTO DE CONTROL")
+	if mec.cerca_de_palanca() >= 0:
+		hud.hint("AGARRAR: echa la palanca")
+	_en_foso = _en_foso + dt if p.y < -4.0 else 0.0
+	if _en_foso > 3.0 and _en_foso < 3.0 + dt * 1.5:
+		hud.hint("Trepa por los sillares para salir del foso")
+	if not _busy and p.y < -11.0:
+		_fall()
+
+func marker() -> Variant:
+	if player.global_position.x < 0.0:
+		return Vector3(2.0, 1.6, 0.0)
+	var mejor = null
+	var cerca := INF
+	for q in [[304, Vector3(25.5, 1.6, -7.5) if not mec.abierta(300) else Vector3(20, 1.8, -13.2)], [314, Vector3(10.6, 1.6, 5.8) if not mec.abierta(310) else Vector3(32.6, 1.8, -1.85)], [330, Vector3(62.5, 1.8, -0.8)]]:
+		if mec.echada(q[0]) or (q[0] == 330 and not mec.echada(304)):
+			continue
+		var l := (q[1] as Vector3).distance_to(player.global_position)
+		if l < cerca:
+			cerca = l
+			mejor = q[1]
+	return mejor
+
+func _on_sonido(cual: String, vol: float, tono: float) -> void:
+	match cual:
+		"piedra": _sfx("quake", vol * 0.55, tono * 1.4)
+		"golpe":
+			_sfx("quake", vol * 0.8, tono)
+			_sfx("land", vol, tono * 0.8)
+		"roce": _sfx("roll", vol, tono * 0.6)
+		"tic": _sfx("slap", vol, tono * 1.6)
+		_: _sfx(cual, vol, tono)

@@ -11,6 +11,7 @@ extends Node3D
 
 signal tramo_roto(vano: int, tramo: int)
 signal impacto(pos: Vector3, fuerza: float)
+signal golpea(empuje: Vector3, fuerza: float)      # una piedra en marcha alcanza al jugador
 
 const CAPA := 16                          # capa propia de los trozos que caen
 const DENSIDAD := 2.4                     # toneladas por metro cúbico (piedra)
@@ -76,6 +77,8 @@ var max_activos := 0
 var parada_max := 0.0                     # velocidad más alta con la que un trozo se dio por quieto
 var rodado := []                          # [segundos, metros] que se movió cada trozo tras su primer golpe
 var _t := 0.0
+var _golpe_t := -9.0
+var _manchas: Array[MeshInstance3D] = []
 var _rng := RandomNumberGenerator.new()
 var _polvo: Array[CPUParticles3D] = []
 var _polvo_t := PackedFloat32Array()
@@ -278,6 +281,95 @@ func _physics_process(dt: float) -> void:
 			if vanos[i].t >= 0.0 and not vanos[i].fundido:
 				_reciclar(vanos[i])
 	max_activos = maxi(max_activos, activos)
+	_alcanzar()
+
+## Engancha el derrumbe a la partida: sacudida de cámara y golpes (apartan y quitan vida, pero un golpe nunca mata).
+func enlazar(game: Node) -> void:
+	jugador = game.player
+	temblor = func(f: float): game.camera.director._trauma = clampf(maxf(game.camera.director._trauma, f), 0.0, 0.85)
+	golpea.connect(func(e: Vector3, f: float):
+		game.player.knock(e, "derrumbe")
+		game.rpg.damage(minf(10.0 + 22.0 * f, game.rpg.health - 1.0), "derrumbe"))
+
+const GOLPE_V := 2.2                      # por debajo de esta velocidad una piedra roza, no golpea
+const GOLPE_PAUSA := 1.5                  # segundos entre golpe y golpe: da tiempo a levantarse y salir
+const AVISO_H := 9.0
+
+## ¿Alguna piedra en marcha toca al jugador? De paso, sombra en el suelo bajo lo que cae: se ve venir con cualquier calidad gráfica.
+func _alcanzar() -> void:
+	var n := 0
+	if jugador and activos + int(vanos.values().any(func(v): return v is Columna and v.t >= v.tension and not v.echada)) > 0:
+		var pj := jugador.global_position + Vector3(0, 0.9, 0)
+		var esp := get_world_3d().direct_space_state
+		for i in vanos:
+			var va: Vano = vanos[i]
+			if va.t < 0.0 or va.fundido:
+				continue
+			var col := va as Columna
+			for tr in va.trozos:
+				if tr.firme or not is_instance_valid(tr.body) or not tr.body.is_inside_tree() or (not tr.libre and (col == null or col.t < col.tension or col.echada)):
+					continue
+				var p := tr.body.global_position
+				if absf(p.x - pj.x) + absf(p.z - pj.z) > 14.0:
+					continue
+				var v := tr.v if tr.libre else (col.eje * col.om).cross(tr.body.position - col.quicio)
+				if tr.tipo != "suelta" and v.y < -0.4 and n < 8:
+					n = _mancha(n, p, esp)
+				if _t - _golpe_t < GOLPE_PAUSA or v.length() < GOLPE_V or p.distance_to(pj) > 3.2:
+					continue
+				var q := PhysicsShapeQueryParameters3D.new()
+				q.shape = (tr.body.get_child(0) as CollisionShape3D).shape
+				q.transform = tr.body.global_transform
+				q.collision_mask = 2
+				q.margin = 0.05
+				var toca := esp.intersect_shape(q, 4).any(func(h): return h.collider == jugador)
+				if not toca:
+					continue
+				_golpe_t = _t
+				var fz := clampf(v.length() / 9.0, 0.0, 1.0) * clampf(pow(tr.body.mass / 3000.0, 0.4), 0.12, 1.0)
+				# aparta hacia fuera de la piedra (o de la columna), nunca hacia donde va
+				var fuera := pj - p
+				if col:
+					fuera = col.eje * signf((pj - to_global(col.quicio)).dot(global_basis * col.eje))
+				fuera.y = 0.0
+				fuera = fuera.normalized() if fuera.length() > 0.15 else Vector3(-v.z, 0, v.x).normalized()
+				golpea.emit(fuera * (2.6 + 3.4 * fz) + Vector3(0, 1.8 + fz, 0), fz)
+	for k in range(n, _manchas.size()):
+		_manchas[k].visible = false
+
+func _mancha(n: int, p: Vector3, esp: PhysicsDirectSpaceState3D) -> int:
+	var h := esp.intersect_ray(PhysicsRayQueryParameters3D.create(p, p - Vector3(0, AVISO_H, 0), 1))
+	if h.is_empty() or p.y - h.position.y < 0.7:
+		return n
+	if n >= _manchas.size():
+		var nm := MeshInstance3D.new()
+		var qm := QuadMesh.new()
+		qm.orientation = PlaneMesh.FACE_Y
+		nm.mesh = qm
+		var m := StandardMaterial3D.new()
+		var g := GradientTexture2D.new()
+		g.fill = GradientTexture2D.FILL_RADIAL
+		g.fill_from = Vector2(0.5, 0.5)
+		g.fill_to = Vector2(1.0, 0.5)
+		g.width = 64
+		g.height = 64
+		g.gradient = Gradient.new()
+		g.gradient.colors = PackedColorArray([Color(0, 0, 0, 0.75), Color(0, 0, 0, 0.0)])
+		m.albedo_texture = g
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		nm.material_override = m
+		nm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		nm.top_level = true
+		add_child(nm)
+		_manchas.append(nm)
+	var mi := _manchas[n]
+	var k := 1.0 - clampf((p.y - h.position.y) / AVISO_H, 0.0, 1.0)      # más cerca del suelo: más pequeña y más oscura
+	mi.visible = true
+	mi.global_position = h.position + Vector3(0, 0.04, 0)
+	mi.scale = Vector3.ONE * lerpf(3.6, 2.1, k)
+	mi.transparency = lerpf(0.75, 0.15, k)
+	return n + 1
 
 ## Aviso: el movimiento va a golpes, uno por crujido, como la piedra que cede; no un balanceo.
 func _tensar(i: int, va: Vano) -> void:

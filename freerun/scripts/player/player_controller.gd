@@ -341,6 +341,10 @@ func ground_target_speed(mag: float) -> float:
 		return lerpf(CREEP_SPEED, t.walk_speed, pow(u, 1.6))
 	return lerpf(t.walk_speed, t.run_speed, clampf((mag - 0.55) / 0.3, 0.0, 1.0))
 
+## Manos apoyadas en algo del escenario (empujar una piedra, tirar de una palanca): lo rellena cada fotograma quien lo mueve.
+## {"hl", "hr": punto del mundo, "w": peso 0..1, "inclina": tronco hacia delante, "n": normal de la cara}
+var manos_en := {}
+
 ## Dirección deseada en el mundo (relativa a la cámara) con magnitud 0..1.
 func wish_dir() -> Vector3:
 	var m := intent.move
@@ -5494,9 +5498,9 @@ func roll_progress() -> float:
 	return clampf(state_time / t.roll_time, 0.0, 1.0) if state == State.ROLL else 0.0
 
 ## Golpe de un obstáculo móvil (Parque Extremo): sale despedido con `push` y cae (misma caída).
-func knock(push: Vector3) -> void:
+func knock(push: Vector3, motivo := "golpe") -> void:
 	velocity = push
-	_crash("golpe")
+	_crash(motivo)
 
 func _crash(reason: String) -> void:
 	tricks.reset()

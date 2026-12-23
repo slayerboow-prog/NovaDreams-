@@ -18,8 +18,10 @@ uniform float relieve = 1.0;
 uniform sampler2D arrugas : hint_normal, filter_linear_mipmap_anisotropic;    // pliegues de postura
 uniform float encoge = 0.0;        // 0 erguido · 1 tronco recogido (lo mueve AtletaTela)
 uniform float brazos = 0.0;        // 0 brazos abajo · 1 arriba
+uniform float sol = 0.7;            // parte de la luz directa que devuelve la tela
 uniform float adelanto = 0.0;      // metros que el bajo gana en profundidad: el pantalón nunca asoma a través
 varying vec3 zona;
+varying float estampa;              // 1 en el logotipo
 void vertex() {
 	zona = COLOR.rgb;
 	vec4 v = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
@@ -46,6 +48,7 @@ void fragment() {
 	vec3 c = tinte * hebra * (1.0 + (m.g - 0.52) * roce * 2.0);
 	c = mix(c, estampado * mix(1.0, hebra, 0.35), lg);
 	c = mix(c, hilo, m.b * 0.85);
+	estampa = lg;
 	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	c += (tinte + 0.02) * f * 0.7;                    // pelusa: el borde de la tela recoge luz
 	float dentro = FRONT_FACING ? 1.0 : 0.62;      // el revés de la prenda está en penumbra
@@ -53,5 +56,10 @@ void fragment() {
 	AO = FRONT_FACING ? m.r : 0.7;
 	AO_LIGHT_AFFECT = 0.35;
 	ROUGHNESS = mix(aspereza, 0.62, lg);
-	SPECULAR = 0.22 * dentro;
+	SPECULAR = 0.05 * dentro;
+}
+// Tejido teñido: a pleno sol se traga parte de la luz, así el negro sigue siendo negro.
+void light() {
+	float d = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
+	DIFFUSE_LIGHT += d * ATTENUATION * LIGHT_COLOR / PI * mix(sol, 0.85, estampa);
 }

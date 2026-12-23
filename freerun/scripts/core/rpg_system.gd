@@ -189,6 +189,8 @@ func _daily(type: String, amount := 1, absolute := false) -> void:
 
 ## Zona descubierta por primera vez (cerca de la aparición de un distrito)
 func _check_discovery(pos: Vector3) -> void:
+	if OriginsRun.active:
+		return                                   # en una región de ORIGINS no está la ciudad
 	var sp: Dictionary = game.level_info.get("spawns", {})
 	for k in sp:
 		if p().discovered.has(k):
@@ -271,7 +273,7 @@ func _on_landed(r: Dictionary) -> void:
 		SaveData.submit_record("max_air", air)
 
 func _on_bailed(reason: String) -> void:
-	if reason != "landing":
+	if not reason in ["landing", "derrumbe"]:      # (el derrumbe quita lo suyo: Derrumbe.enlazar)
 		damage(12.0, reason)                       # golpe contra algo (no la caída, ya contada)
 
 func _on_respawned() -> void:

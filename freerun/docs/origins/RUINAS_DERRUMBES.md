@@ -13,7 +13,7 @@ Norma para todo lo que se rompe o se mueve en Origins. **Hoy están hechos el pu
 ## Reglas de seguridad
 
 - Lo que se pisa depende del reloj de la rotura, no de la simulación.
-- Las piedras en movimiento no tocan al personaje, así que no lo aplastan ni lo empujan.
+- Una piedra grande que alcanza al personaje lo aparta y le quita algo de vida, siempre con aviso antes (polvo, crujido y sombra) y nunca de forma mortal con un solo golpe.
 - Una piedra no pasa a ser suelo si el personaje está dentro de ella.
 - Bajo cualquier derrumbe tiene que haber una salida a pie.
 

@@ -129,8 +129,8 @@ func _page(d: int) -> void:
 	_build_cards()
 	_layout()
 
-## Ruinas Olvidadas sigue en diseño: su tarjeta no se enseña hasta que la región esté aprobada y probada.
-const RUINAS_LISTA := false
+## Tarjeta de Ruinas Olvidadas en ORIGINS (publicación autorizada el 23-12).
+const RUINAS_LISTA := true
 
 func _ruinas_n() -> int:
 	return 1 if RUINAS_LISTA else 0
@@ -160,8 +160,8 @@ func _build_cards() -> void:
 		"origins":
 			if page == 0 and RUINAS_LISTA:
 				var rc := _card("RUINAS\nOLVIDADAS", KitUI.YEL, "ruinas", _ruins_cb())
-				rc.foot = OriginsRun.summary()
-				rc.tooltip_text = "El Templo de los Siete Sellos"
+				rc.foot = RuinasRun.resumen()
+				rc.tooltip_text = "El Foro dormido"
 			for i in range(maxi(page * PER_PAGE - _ruinas_n(), 0), mini((page + 1) * PER_PAGE - _ruinas_n(), Origins.CHAPTERS.size())):
 				var d: Dictionary = Origins.CHAPTERS[i]
 				var c := _card("CAP. %d\n%s" % [i + 1, String(d.title)], Color(d.color), String(d.thumb), _origins_cb(i))
@@ -232,9 +232,10 @@ func _ruins_cb() -> Callable:
 	return func():
 		if ui.game == null:
 			return
-		ui.popup("VIAJANDO A LAS RUINAS OLVIDADAS…", KitUI.CYAN)
-		await get_tree().create_timer(0.15).timeout
-		OriginsRun.enter(ui.game)
+		if not await RuinasPaquete.traer(self):
+			ui.popup("No se han podido descargar las Ruinas. Revisa la conexión y vuelve a intentarlo.", KitUI.YEL)
+			return
+		RuinasRun.entrar(ui.game)
 
 func _origins_cb(i: int) -> Callable:
 	return func():

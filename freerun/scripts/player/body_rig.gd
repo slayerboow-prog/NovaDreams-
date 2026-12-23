@@ -467,6 +467,12 @@ func _process(dt: float) -> void:
 				idle_bounce = 0.0
 				_idle_pose(target)
 				drop += idle_bounce
+			_manos_w = lerpf(_manos_w, float(player.manos_en.get("w", 0.0)), 1.0 - exp(-14.0 * dt))
+			if _manos_w > 0.02:
+				var inc := float(player.manos_en.get("inclina", 0.0)) * _manos_w
+				target.spine.x -= inc                       # se echa sobre lo que empuja
+				target.neck.x += inc * 0.6
+				drop += 0.09 * inc
 			if player.stun > 0.0:
 				drop = 0.18
 				target.spine.x = -0.5
@@ -781,6 +787,12 @@ func _process(dt: float) -> void:
 		_climb_support()
 	elif st == PlayerController.State.GROUND and not player.rail.is_empty() and ik_enabled:
 		_rail_feet()
+	elif st == PlayerController.State.GROUND and _manos_w > 0.05 and player.manos_en.has("hl") and ik_enabled:
+		_solve_contacts({}, dt, {"hl": _manos_w, "hr": _manos_w}, {"hl": player.manos_en.hl, "hr": player.manos_en.hr})
+		if human and _manos_w > 0.5:
+			for side in ["l", "r"]:
+				var mn: Vector3 = player.manos_en.n
+				human.hand_goals[side] = [(player.manos_en["h" + side] as Vector3) + mn * 0.05 - Vector3.UP * 0.05, (mn * 0.4 + Vector3.DOWN).normalized(), Vector3.UP]
 	else:
 		_solve_contacts(smp.get("contacts", ground_contacts), dt)
 	var lift := 0.0
@@ -1200,6 +1212,7 @@ func _climb_support() -> void:
 			human.hand_goals[side] = [(targets["h" + side] as Vector3) + Vector3.UP * lerpf(-0.03, 0.03, press) + n * lerpf(0.06, 0.0, press), n, fdir]
 ## Pie derecho apoyado en la pared (suela contra el muro) con la rodilla hacia fuera y a un lado,
 ## como en la plancha: así la rodilla nunca entra en el muro.
+var _manos_w := 0.0
 func _wall_foot(edge: Vector3, n: Vector3, tangent: Vector3, y: float, w: float, side := "r") -> void:
 	var out := -tangent if side == "r" else tangent     # +tangent es la izquierda del atleta
 	var foot := Vector3(edge.x, y, edge.z) + out * 0.09 + n * HANG_FOOT_OUT   # piernas juntas

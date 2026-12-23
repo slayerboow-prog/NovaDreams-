@@ -43,13 +43,13 @@ var rig: BodyRig
 var alt_cam: Camera3D
 
 # --- Parámetros (ajustados para móvil: suaves pero con respuesta inmediata al control) ---
-const BASE_PITCH := -0.30
+const BASE_PITCH := -0.44         # encuadre de base elegido por el usuario (captura del 23-12): alto, cerca y ~25° hacia abajo
 const PITCH_MIN := -0.9           # mirando hacia abajo (desde arriba, ~52°: nunca en picado)
 const PITCH_MAX := 0.16           # mirando hacia arriba: poco (la cámara no baja al suelo)
 const GROUND_CLEAR := 0.9         # altura mínima de la cámara sobre los pies del atleta
 const BASE_FOV := 64.0
-const BASE_LEN := 3.3
-const FOCUS_H := 1.35             # altura del punto de mira sobre los pies (pecho/cabeza)
+const BASE_LEN := 2.55
+const FOCUS_H := 1.6              # altura del punto de mira sobre los pies (pecho/cabeza)
 const BAR_FOCUS_DROP := 0.8       # en barra: punto de mira bajo la barra (pecho del atleta colgado)
 const BAR_LEN := 4.6              # en barra: más lejos que barra→pies (2,1 m) + el punto de mira
 const COLL_RADIUS := 0.24         # radio de la esfera que barre el espacio cámara-atleta
@@ -64,7 +64,7 @@ const FOLLOW_MAX_DIFF := [0.7, 0.0, 2.4, 3.3]   # híbrida: solo corrige desvío
 ## carrera siempre (también al dar la vuelta, con un giro amplio y suave), algo más baja y cerca,
 ## mira más hacia donde vas y en el aire queda fija para calcular el salto.
 const PRO := 3
-const PRO_LEN := 3.0
+const PRO_LEN := 2.45
 const PRO_LEAD_TIME := 0.22
 const PRO_LEAD_MAX := 1.0
 
@@ -169,7 +169,7 @@ func snap() -> void:
 	_focus_vel = Vector3.ZERO
 	_lead = Vector3.ZERO
 	_lead_vel = Vector3.ZERO
-	_len = BASE_LEN * Settings.camera_distance
+	_len = (PRO_LEN if Settings.camera_mode == PRO else BASE_LEN) * Settings.camera_distance
 	_dist = _len
 	_dist_vel = 0.0
 	_raise = 0.0
@@ -268,13 +268,15 @@ func _process(dt: float) -> void:
 	# --- Distancia y campo de visión: cambian poco y despacio (no alteran la percepción) ---
 	var spd := player.speed()
 	var speed_t := clampf(spd / player.t.sprint_speed, 0.0, 1.2)
-	var len_want := ((PRO_LEN + 0.45 * speed_t) if Settings.camera_mode == PRO else (BASE_LEN + 0.3 * speed_t)) * Settings.camera_distance
+	var len_want := ((PRO_LEN + 0.2 * speed_t) if Settings.camera_mode == PRO else (BASE_LEN + 0.3 * speed_t)) * Settings.camera_distance
 	if not on_bar:
 		len_want *= lerpf(1.0, float(cp.len), cf)   # sprint: más cerca · salto y mortal: más lejos
 	if on_bar or (st == S.VAULT and String(player.vault.get("kind", "")) == "Bar Swing"):
 		len_want = maxf(len_want, BAR_LEN)        # (Bar Swing: el cuerpo gira bajo la barra, más lejos)
 	if in_air and player.global_position.y - player.takeoff_y < -2.5:
 		len_want += 0.4                              # caída grande: algo más de campo para el suelo
+	if not on_bar:                                   # la anticipación adelanta la mira, no acerca la cámara al atleta
+		len_want += maxf(0.0, _lead.dot(Vector3(-sin(yaw), 0.0, -cos(yaw))))
 	var dr := _damp_f(_len, len_want, _len_vel, 0.5, dt)
 	_len = dr[0]; _len_vel = dr[1]
 	var fov_want := BASE_FOV * clampf(Settings.camera_fov, 0.8, 1.25) + lerpf(6.0 * speed_t, float(cp.fov) * CameraDirector.fx(), cf)
@@ -608,7 +610,7 @@ static func _thin_shape(info: Dictionary) -> bool:
 
 ## Inclinación de reposo según la altura elegida (más alta = algo más cenital).
 func _rest_pitch() -> float:
-	return (-0.24 if Settings.camera_mode == PRO else BASE_PITCH) - (Settings.camera_height - 1.0) * 0.35
+	return BASE_PITCH - (Settings.camera_height - 1.0) * 0.35
 
 # --- Muelles críticamente amortiguados (sin rebote: llegan suaves y no se pasan) ---
 

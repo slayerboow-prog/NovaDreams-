@@ -5,10 +5,11 @@ extends Node3D
 ## assets/characters/hero.glb). Sus huesos siguen a las articulaciones del BodyRig, así que usa
 ## exactamente las mismas animaciones, IK y físicas que el cuerpo procedural.
 
-const MODEL := "res://assets/characters/atleta.glb"
-## Peatones: el atleta anterior, más ligero y con la ropa que tiñe npc_actor.gd
-const MODEL_NPC := "res://assets/characters/athlete_real.glb"
-static var modelo := MODEL      # las pruebas de aspecto cargan otra versión para comparar
+## Atleta del juego (tools/atleta/): 1,76 m, camiseta holgada con física. Aprobado para publicar el 23-12-2026.
+const NUEVO := "res://assets/characters/atleta.glb"
+## El anterior: lo siguen llevando los peatones (sin física de tela) y se vuelve a él con FR_ATLETA=0.
+const MODEL := "res://assets/characters/athlete_real.glb"
+static var modelo := MODEL if OS.get_environment("FR_ATLETA") == "0" else NUEVO
 ## Atleta humano realista (MakeHuman, CC0: tools/athlete/v2_build.py con ATH_REAL=1): sombreado
 ## normal con sus texturas, sin cel shading ni contorno.
 const REALISTIC := true
@@ -54,11 +55,14 @@ var _links := []          # [articulación, hueso, base de corrección C]
 var _pelvis_off := Vector3.ZERO
 var _pelvis_bone := -1
 
+var nuevo := false
 var tela: SpringBoneSimulator3D      # física de la ropa (sólo el atleta del jugador)
 
 func build(joints: Dictionary, ruta := "") -> bool:
 	_joints = joints
-	var scn := load(ruta if ruta != "" else modelo) as PackedScene
+	var r := ruta if ruta != "" else modelo
+	nuevo = r == NUEVO
+	var scn := load(r) as PackedScene
 	if scn == null:
 		return false
 	var inst := scn.instantiate()
@@ -81,7 +85,8 @@ func build(joints: Dictionary, ruta := "") -> bool:
 		_tune_materials(mi as MeshInstance3D)
 	if rig_enabled:
 		_build_light_rig()
-		tela = AtletaTela.montar(skeleton, _outfit_mats["top"][0] as ShaderMaterial if _outfit_mats.has("top") else null)
+		if nuevo:
+			tela = AtletaTela.montar(skeleton, _outfit_mats["top"][0] as ShaderMaterial if _outfit_mats.has("top") else null)
 	# Calibración en reposo: base del hueso = base de la articulación * C
 	for jn in MAP.keys():
 		var j: Node3D = joints[jn]
@@ -182,13 +187,13 @@ func _premium(n: String) -> Material:
 		"pelo":
 			return _sh("pelo", {"hebras": "pelo.png"})
 		"camiseta":
-			var c := _sh("tela", {"mapa_n": "camiseta_n.png", "mapa_m": "camiseta_m.png", "trama": "punto_d.png", "logo": "logo.png",
+			var c := _sh("tela", {"sol": 0.17, "mapa_n": "camiseta_n.png", "mapa_m": "camiseta_m.png", "trama": "punto_d.png", "logo": "logo.png",
 				"tinte": TEE, "relieve": 1.5, "hilo": Color(0.36, 0.35, 0.345), "pecho": Vector4(0.786, 0.652, 0.062, 0), "espalda": Vector4(0.245, 0.678, 0.17, 0),
 				"arrugas": "arrugas_n.png", "adelanto": 0.035, "repite": 9.0, "fuerza_trama": 0.35, "aspereza": 0.9})
 			_outfit_mats["top"] = [c, TEE]
 			return c
 		"pantalon":
-			var p := _sh("tela", {"mapa_n": "pantalon_n.png", "mapa_m": "pantalon_m.png", "trama": "sarga_d.png",
+			var p := _sh("tela", {"mapa_n": "pantalon_n.png", "mapa_m": "pantalon_m.png", "trama": "sarga_d.png", "sol": 0.45,
 				"tinte": CARGO, "hilo": Color(0.46, 0.44, 0.42), "repite": 13.0, "fuerza_trama": 0.7, "aspereza": 0.86, "roce": 0.7})
 			_outfit_mats["bottom"] = [p, CARGO]
 			return p
@@ -333,7 +338,7 @@ func _mk_light(energy: float, col: Color, rng: float, spec: float) -> OmniLight3
 
 func _build_light_rig() -> void:
 	_fill = _mk_light(0.55, Color(1.0, 0.95, 0.88), 4.0, 0.25)
-	_rim = _mk_light(0.7, Color(0.8, 0.88, 1.0), 3.2, 0.3)   # (más fuerte quemaba de blanco los bordes)
+	_rim = _mk_light(0.7 if nuevo else 1.1, Color(0.8, 0.88, 1.0), 3.2, 0.3)   # (más fuerte quemaba de blanco los bordes)
 
 func _process(_dt: float) -> void:
 	if _fill == null:
@@ -411,7 +416,7 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 				for k in [1, 2, 3]:
 					var bi := skeleton.find_bone("%s_0%d_%s" % [f, k, sd])
 					if bi >= 0:
-						_finger_bones.append([bi, skeleton.get_bone_rest(bi).basis.get_rotation_quaternion(), [0.95, 1.4, 1.1][k - 1], CURVA_DEDO[f], sd == "r"])
+						_finger_bones.append([bi, skeleton.get_bone_rest(bi).basis.get_rotation_quaternion(), [0.95, 1.4, 1.1][k - 1] if nuevo else (1.15 if k == 1 else 1.3), CURVA_DEDO[f] if nuevo else 1.0, sd == "r"])
 			for k in [2, 3]:
 				var tb := skeleton.find_bone("thumb_0%d_%s" % [k, sd])
 				if tb >= 0:
@@ -425,8 +430,10 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 			skeleton.set_bone_pose_rotation(hb, skeleton.get_bone_rest(hb).basis.get_rotation_quaternion())
 			skeleton.set_bone_pose_scale(hb, skeleton.get_bone_rest(hb).basis.get_scale())
 	var cierre := clampf(grip, 0.0, 1.0)
+	if not nuevo:
+		palma = Vector2.ZERO
 	var meta := Vector2(lerpf(0.28 * (1.0 - 0.9 * palma.x), 1.0, cierre), lerpf(0.28 * (1.0 - 0.9 * palma.y), 1.0, cierre))
-	_mano = _mano.lerp(meta, 1.0 - exp(-22.0 * get_process_delta_time()))
+	_mano = _mano.lerp(meta, 1.0 - exp(-22.0 * get_process_delta_time())) if nuevo else meta
 	for fb in _finger_bones:
 		var g: float = _mano.y if fb[4] else _mano.x
 		var rel := lerpf(float(fb[3]), 1.0, smoothstep(0.4, 1.0, g))      # al cerrar el puño, todos por igual
