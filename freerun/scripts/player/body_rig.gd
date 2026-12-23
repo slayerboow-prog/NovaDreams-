@@ -619,7 +619,7 @@ func _process(dt: float) -> void:
 				elif player.tricks.active:
 					# al despegar y al abrirse para caer el tronco también sale de la cadera; agrupado, la espalda es la suya
 					_bisagra_sale = maxf(0.0, _bisagra_sale - dt / 0.16)
-					tilt = Basis(Vector3.RIGHT, -SaltoPrecision.bisagra(target, maxf(_smooth(_bisagra_sale), _bisagra_abre)))
+					tilt = Basis(Vector3.RIGHT, -SaltoPrecision.bisagra(target, maxf(_smooth(_bisagra_sale), _bisagra_abre)) - _endereza)
 			blend_speed = 34.0 if player.tricks.active and player.tricks.air_time < 0.3 else 22.0   # se agrupa ya
 		PlayerController.State.VAULT:
 			tilt = _vault_pose(target)
@@ -3077,6 +3077,8 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 		grab_w *= 1.0 - w
 
 var _bisagra_sale := 0.0      # lo que queda de la inclinación desde la cadera con que se despegó
+var _endereza := 0.0          # mortal adelante: lo que el cuerpo se adelanta a su giro para abrirse más erguido (rad)
+const ENDEREZA := 0.36
 var _bisagra_abre := 0.0      # 0 agrupado .. 1 abierto para caer
 
 ## Apertura del mortal adelante: saliendo del giro boca arriba, el cuerpo se arquea sacando pecho, las
@@ -3098,6 +3100,7 @@ func _arquea(p: Dictionary, w: float) -> void:
 
 func _postura_mortal(p: Dictionary, tr: TrickSystem) -> void:
 	_bisagra_abre = 0.0
+	_endereza = 0.0
 	var kind := trick_kind(tr)
 	var mk := ""
 	if tr.air_time < _fv_air:
@@ -3177,13 +3180,27 @@ func _postura_mortal(p: Dictionary, tr: TrickSystem) -> void:
 				p[kk] = kv.lerp(Vector3(-0.3 - lean_m * 0.18, 0.0, 0.0), wo)
 			p["spine"] = (p["spine"] as Vector3).lerp(Vector3(-0.1 - 0.1 * lean_m, 0, 0), wo * 0.6)
 		elif mk in ["front", "webster"]:
-			arco = _smooth((prog - 0.66) / 0.12) * _smooth((-atan2(-up_m.z, up_m.y) + 0.08) / 0.3) * _aun_vuela()
+			# la captura suelta el agrupado boca arriba, con las piernas en tijera: sigue agrupado con ellas juntas hasta abrirse
+			arco = _smooth((prog - 0.73) / 0.18) * _smooth((-atan2(-up_m.z, up_m.y) + 0.08) / 0.3) * _aun_vuela()
 		# Cerca del suelo pasa a la recepción con las dos piernas (la captura cae a un pie)
 		if player.velocity.y < 0.0 and prog > 0.6:
 			_apply(p, RECEPTION, _smooth(1.0 - player.time_to_ground() / 0.25))
+		var bola := 0.0
+		if mk in ["front", "webster"]:
+			bola = _smooth((prog - 0.3) / 0.16) * (1.0 - _smooth((prog - 0.73) / 0.16))
+			_apply(p, _gather_pose("front", 1.0, 0.0), bola)
+			var junta := _smooth((prog - 0.3) / 0.16)
+			for par in ["hip_", "knee_"]:
+				var iz: Vector3 = p[par + "l"]
+				var de: Vector3 = p[par + "r"]
+				var med := (iz.x + de.x) * 0.5
+				p[par + "l"] = Vector3(lerpf(iz.x, med + 0.04, junta), iz.y, iz.z)
+				p[par + "r"] = Vector3(lerpf(de.x, med - 0.04, junta), de.y, de.z)
+			_endereza = 1.15 * ENDEREZA * _smooth((prog - 0.5) / 0.28) * clampf(-atan2(-up_m.z, up_m.y), 0.0, 1.8)
 		_arquea(p, arco)
 		grab_w = 0.0                         # las manos ya van donde las llevaba el atleta
-		_bisagra_abre = _smooth((prog - 0.55) / 0.25)
+		_bisagra_abre = _smooth((prog - 0.55) / 0.25) * (1.0 - bola)
+		grab_w = bola
 		# Fases del mortal (mismas que la versión clásica): impulso, agrupado, apertura, recepción
 		last_kind = kind
 		if tr.air_time < 0.12:
@@ -3220,8 +3237,8 @@ func _postura_mortal(p: Dictionary, tr: TrickSystem) -> void:
 			# Mortales hacia atrás: se abren antes (~230°-290°), como un atleta que ve el suelo y saca
 			# las piernas; si siguiera agrupado boca abajo parecería sentado en el aire
 			var back_like := kind in ["back", "gainer", "chutada"]
-			var o0 := 0.36 if back_like else (0.13 if kind == "side" else (0.36 if kind in OPEN_KINDS else 0.2))
-			open = _smooth((period * o0 - (next_stop - prog)) / (period * (0.17 if back_like else (0.15 if kind == "side" else 0.2 if kind in OPEN_KINDS else 0.11))))
+			var o0 := 0.36 if back_like else (0.13 if kind == "side" else (0.33 if kind in OPEN_KINDS else 0.2))
+			open = _smooth((period * o0 - (next_stop - prog)) / (period * (0.17 if back_like else (0.15 if kind == "side" else 0.19 if kind in OPEN_KINDS else 0.11))))
 	var imp := _smooth(1.0 - tr.air_time / (0.06 if early else 0.13))
 	if tr.takeoff_kind == "vault" and kind in ["back", "gainer"]:
 		# Mortal que sale del apoyo de un vault (kong gainer): ya viene agrupado de las manos,
@@ -3254,6 +3271,13 @@ func _postura_mortal(p: Dictionary, tr: TrickSystem) -> void:
 	if kind == "kick":
 		ph = absf(tr.total_twist)
 	var g := _gather_pose(kind, rs, ph)
+	var alcanza := 1.0
+	if kind == "webster":
+		# la tijera es solo para despegar a una pierna: la de atrás alcanza a la otra y se agrupan juntas
+		alcanza = _smooth((prog / TAU - 0.12) / 0.22)
+		var junto := _gather_pose("front", rs, ph)
+		for k in junto:
+			g[k] = (g.get(k, Vector3.ZERO) as Vector3).lerp(junto[k], alcanza)
 	# Base abierta → agrupado → impulso (inicio) → recepción (final)
 	_apply(p, OPEN_POSE, 1.0)
 	if kind == "butterfly":
@@ -3337,10 +3361,11 @@ func _postura_mortal(p: Dictionary, tr: TrickSystem) -> void:
 		p.neck.x -= 0.32 * spot
 	_apply(p, RECEPTION, rec)
 	if kind in ["front", "webster"]:
+		_endereza = ENDEREZA * _smooth((prog / TAU - float(goal_turns - 1) - 0.5) / 0.3) * clampf(-lean, 0.0, 1.8)
 		_arquea(p, open * _aun_vuela() * _smooth((-lean + 0.08) / 0.3))
 	# Agrupado de verdad: las manos agarran las espinillas mientras el cuerpo está cerrado
-	if kind in GRAB_KINDS:
-		grab_w = clampf(gather * (1.0 - open) * (1.0 - imp) * (1.0 - rec) * (1.0 - chut), 0.0, 1.0)
+	if kind in GRAB_KINDS or kind == "webster":
+		grab_w = (alcanza if kind == "webster" else 1.0) * clampf(gather * (1.0 - open) * (1.0 - imp) * (1.0 - rec) * (1.0 - chut), 0.0, 1.0)
 	elif kind in ["twist", "cork"] and tr.dir.get("twist", 0) != 0:
 		# Mientras gira el tirabuzón los brazos se cierran cruzados sobre el pecho (gira más rápido);
 		# se abren al terminar el giro para aterrizar

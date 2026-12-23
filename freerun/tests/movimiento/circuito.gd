@@ -678,7 +678,7 @@ func c_espalda() -> void:
 			Settings.flip_anim_style = est
 			if solo_giro != "" and solo_giro != "%d%s" % [est, c[0]]:
 				continue
-			var m := {"prep": 0.0, "vuelo": 0.0, "cae": 0.0, "v": false, "t": "", "x": INF, "tiron": 0.0, "sk": null, "pies": 0.0, "n": 0, "arco": 0.0, "punta": 0.0}
+			var m := {"prep": 0.0, "vuelo": 0.0, "cae": 0.0, "v": false, "t": "", "x": INF, "tiron": 0.0, "sk": null, "pies": 0.0, "n": 0, "arco": 0.0, "punta": 0.0, "tijera": 0.0, "rod": 180.0, "tumba": 0.0}
 			var mira := func() -> void:
 				var x := curva_espalda()
 				var aire: bool = player.state == PlayerController.State.AIR and player.tricks.active
@@ -690,6 +690,17 @@ func c_espalda() -> void:
 				m[k] = maxf(m[k], x)
 				var up: Vector3 = player.tricks.basis * Vector3.UP
 				var atras := rad_to_deg(atan2(up.z, up.y))
+				if aire and c[1] in ["front", "webster"] and atras > 5.0 and atras < 130.0:      # boca arriba: recogido y con las piernas juntas
+					var J: Dictionary = rig.joints
+					var ml: Vector3 = J.knee_l.global_position - J.hip_l.global_position
+					var mr: Vector3 = J.knee_r.global_position - J.hip_r.global_position
+					m.tijera = maxf(m.tijera, rad_to_deg(ml.angle_to(mr)))
+					if maxf(float(rig.pose.knee_l.x), float(rig.pose.knee_r.x)) > -0.6 and x < -10.0:      # ya estirado: cuánto va tumbado hacia atrás
+						var tro: Vector3 = J.neck.global_position - J.pelvis.global_position
+						var fre: Vector3 = -player.global_basis.z
+						m.tumba = maxf(m.tumba, rad_to_deg(atan2(-tro.dot(fre), tro.y)))
+					if atras > 85.0:
+						m.rod = minf(m.rod, rad_to_deg(-maxf(float(rig.pose.knee_l.x), float(rig.pose.knee_r.x))))
 				if aire and player.velocity.y < 0.0 and atras > 10.0 and atras < 60.0 and x < m.arco:      # saliendo del mortal adelante
 					m.arco = x
 					m.punta = rad_to_deg(-minf(rig.human._tob.get("l", 0.0), rig.human._tob.get("r", 0.0)))
@@ -715,6 +726,8 @@ func c_espalda() -> void:
 			check("espalda: %s, larga al preparar y al caer" % nom, m.prep < 8.0 and m.cae < 8.0, "%.0f° y %.0f°" % [m.prep, m.cae])
 			if c[1] in ["front", "webster"]:
 				check("espalda: %s, sale arqueado sacando pecho y con los pies en punta" % nom, m.arco < -28.0 and m.arco > -50.0 and m.punta > 25.0, "arco %.0f°, pies %.0f°" % [m.arco, m.punta])
+				check("espalda: %s, boca arriba sigue agrupado, sin tijera ni tabla" % nom, m.tijera < 30.0 and m.rod > 50.0, "piernas separadas %.0f°, rodillas a %.0f°" % [m.tijera, m.rod])
+				check("espalda: %s, se abre erguido, no tumbado" % nom, m.tumba > 5.0 and m.tumba < 48.0, "tronco a %.0f° de la vertical" % m.tumba)
 			check("espalda: %s, sin tirones" % nom, m.tiron < 12.0, "%.0f° en un fotograma" % m.tiron)
 			if "--traza" in OS.get_cmdline_user_args():
 				print(m.t)
