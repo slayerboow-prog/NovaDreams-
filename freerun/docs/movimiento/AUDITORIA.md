@@ -69,7 +69,7 @@ Si delante hay un obstáculo a distancia de pasavallas, SALTO sigue haciendo el 
 
 | Batería | Resultado |
 |---|---|
-| Juego | 963 de 963 |
+| Juego | Todo bien: 1.007 en tres partes, con algunas repetidas |
 | Aceptación de trucos | 249 de 249 |
 | Creator | 136 de 136 |
 | Misión de Ruinas | 36 de 36 |
@@ -238,14 +238,14 @@ suelo y se volvía a bajar a ciegas. Corregido en `_tobillos` (`human_model.gd`)
 
 | Batería | Qué comprueba | Escena | Resultado |
 |---|---|---|---|
-| Juego | Todo el juego con el personaje y la física reales | `tests/test_runner.tscn` | 963 de 963 |
+| Juego | Todo el juego con el personaje y la física reales | `tests/test_runner.tscn` | Todo bien: 1.007 en tres partes, con algunas repetidas |
 | Trucos | Criterios de aceptación de trucos | `tests/acceptance_tricks.tscn` | 249 de 249 |
 | Creator | Editor de mapas | `tests/test_creator.tscn` | 136 de 136 |
-| Movimiento | Contactos medidos sobre la malla | `tests/movimiento/circuito.tscn` | 61 de 62 |
+| Movimiento | Contactos medidos sobre la malla | `tests/movimiento/circuito.tscn` | 67 de 68 |
 | Ruinas | Cinco recorridos jugados por un robot | misiones de Ruinas | 36 de 36 |
 
-Se lanza con `godot --headless --fixed-fps 60 res://<escena>`. La de juego puede dividirse en tres partes (271 + 334 + 358): es la misma batería, no pruebas nuevas.
+Se lanzaron con la versión final del pelo, el pantalón, la rodilla y las caídas de lado. Se lanza con `godot --headless --fixed-fps 60 res://<escena>`. La de juego puede dividirse en tres partes (292 + 341 + 374): es la misma batería, no pruebas nuevas.
 
-La caída de lado normal cambió después de la pasada completa. Con la versión final se repitieron el circuito de caídas y diez grupos de la batería de juego donde el atleta puede caer: 94 de 95. El que falla, «Parque deriva: el bot llega a la META», falla igual (mismo tiempo, 47,02 s) con la caída anterior y pasa en la batería completa: depende de qué pruebas se lanzan antes. Sin resolver.
+Aviso pendiente: «Parque deriva: el bot llega a la META» falla si se lanza su grupo aislado y pasa en la batería completa; depende de qué pruebas van antes. Sin resolver.
 
 **Fallo abierto, anterior a este cambio:** en el trepado, pies y manos no tocan la pared.
