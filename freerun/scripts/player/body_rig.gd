@@ -103,6 +103,7 @@ var _prev_speed := 0.0
 var run_jump_clips: Array[MocapClip] = []
 var _rj_clip: MocapClip
 var _rj_air := 99.0
+var fija_salto := -1                      # pruebas: qué captura del salto trotando se usa
 var _rj_rng := RandomNumberGenerator.new()
 const MOCAP_CLIMB := "res://assets/mocap/ual_climb.json"
 const MOCAP_SLIDE := "res://assets/mocap/ual_slide.json"   # slide (Quaternius UAL 2, CC0)
@@ -2183,6 +2184,8 @@ func _run_jump_mocap(p: Dictionary, tr: TrickSystem) -> void:
 	# Salto nuevo (el tiempo en el aire vuelve a empezar): elige una de las variaciones
 	if tr.air_time < _rj_air or _rj_clip == null:
 		_rj_clip = run_jump_clips[_rj_rng.randi() % run_jump_clips.size()] if not run_jump_clips.is_empty() else run_jump_clip
+	if fija_salto >= 0:
+		_rj_clip = run_jump_clips[mini(fija_salto, run_jump_clips.size() - 1)]
 	_rj_air = tr.air_time
 	var c := _rj_clip
 	var ttg := player.time_to_ground()
@@ -2258,33 +2261,29 @@ func _precision_air(p: Dictionary, tr: TrickSystem) -> void:
 	_pre_land(p, 0.5)
 	last_phase = "impulso" if imp > 0.5 else ("recepcion" if reach > 0.5 else "vuelo")
 
-## Salto de longitud: despegue a un pie (rodilla arriba), pedaleo en el aire con los brazos
-## girando y, al llegar, las dos piernas adelante para caer agrupado.
+## Salto de longitud: despega con el pie izquierdo y la rodilla derecha arriba; la pierna de atrás pasa UNA vez
+## hacia delante, se junta con la otra y los dos pies van por delante para recibir. Sigue el avance del vuelo, no el
+## reloj: en un salto alto las piernas esperan recogidas en vez de seguir pedaleando.
 func _long_jump_air(p: Dictionary, tr: TrickSystem) -> void:
-	var at := tr.air_time
-	var imp := _smooth(1.0 - at / 0.18)
 	var ttg := player.time_to_ground()
-	var land := _smooth(1.0 - ttg / 0.36) if player.velocity.y < 0.0 else 0.0
-	var ph := at * 8.5
-	var sw := sin(ph)
-	p.spine.x = -0.25
-	p.neck.x = 0.15
-	p.hip_l.x = 0.75 + 0.85 * sw
-	p.hip_r.x = 0.75 - 0.85 * sw
-	p.knee_l.x = -0.5 - 0.9 * maxf(0.0, -sw)
-	p.knee_r.x = -0.5 - 0.9 * maxf(0.0, sw)
-	p.shoulder_l.x = 1.3 - 1.3 * sw
-	p.shoulder_r.x = 1.3 + 1.3 * sw
-	p.shoulder_l.z = -0.35; p.shoulder_r.z = 0.35
-	p.elbow_l.x = 0.4; p.elbow_r.x = 0.4
-	_apply(p, {"spine": Vector3(0.05, 0, 0), "hip_r": Vector3(1.6, 0, 0), "knee_r": Vector3(-1.6, 0, 0),
-		"hip_l": Vector3(-0.35, 0, 0), "knee_l": Vector3(-0.2, 0, 0),
-		"shoulder_l": Vector3(1.9, 0, -0.3), "shoulder_r": Vector3(-0.5, 0, 0.3)}, imp)
-	_apply(p, {"spine": Vector3(-0.45, 0, 0), "hip_l": Vector3(1.55, 0, -0.05), "hip_r": Vector3(1.55, 0, 0.05),
-		"knee_l": Vector3(-0.35, 0, 0), "knee_r": Vector3(-0.35, 0, 0),
-		"shoulder_l": Vector3(1.6, 0, -0.3), "shoulder_r": Vector3(1.6, 0, 0.3)}, land)
+	var dura := clampf(tr.air_time + ttg, 0.4, 0.85)
+	var a := 0.62 * clampf(tr.air_time / (0.62 * dura), 0.0, 1.0)
+	if player.velocity.y < 0.0:
+		a += 0.38 * clampf(1.0 - (ttg - 0.03) / (0.38 * dura), 0.0, 1.0)
+	p.hip_r = Vector3(Unilateral._k([[0, 0.7], [0.14, 1.45], [0.34, 1.25], [0.52, 0.95], [0.66, 1.1], [0.88, 1.5], [1, 1.45]], a), 0, 0.05)
+	p.knee_r = Vector3(Unilateral._k([[0, -1.2], [0.14, -1.6], [0.34, -1.1], [0.52, -0.8], [0.66, -0.95], [0.9, -0.35], [1, -0.4]], a), 0, 0)
+	p.hip_l = Vector3(Unilateral._k([[0, -0.4], [0.16, -0.55], [0.3, -0.35], [0.46, 0.5], [0.62, 1.15], [0.88, 1.5], [1, 1.45]], a), 0, -0.05)
+	p.knee_l = Vector3(Unilateral._k([[0, -0.15], [0.16, -0.4], [0.32, -1.15], [0.46, -1.45], [0.62, -1.0], [0.9, -0.35], [1, -0.4]], a), 0, 0)
+	# Brazos: el contrario a la rodilla sube en la batida, los dos pasan por arriba y bajan al frente con las piernas
+	p.shoulder_l = Vector3(Unilateral._k([[0, 1.2], [0.16, 2.0], [0.45, 2.35], [0.7, 1.9], [1, 1.25]], a), 0, -0.32)
+	p.shoulder_r = Vector3(Unilateral._k([[0, -0.5], [0.16, -0.65], [0.45, 1.3], [0.66, 1.85], [1, 1.25]], a), 0, 0.32)
+	p.elbow_l = Vector3(Unilateral._k([[0, 0.9], [0.3, 0.5], [1, 0.35]], a), 0, 0)
+	p.elbow_r = Vector3(Unilateral._k([[0, 0.9], [0.3, 0.8], [0.6, 0.45], [1, 0.35]], a), 0, 0)
+	# Tronco: erguido en la batida, algo atrás arriba y doblado sobre las piernas al llegar
+	p.spine = Vector3(Unilateral._k([[0, -0.05], [0.3, 0.08], [0.55, -0.12], [0.88, -0.48], [1, -0.5]], a), 0, 0)
+	p.neck = Vector3(Unilateral._k([[0, 0.05], [0.5, 0.1], [1, 0.25]], a), 0, 0)
 	_pre_land(p, 0.5)
-	last_phase = "impulso" if imp > 0.5 else ("recepcion" if land > 0.5 else "pedaleo")
+	last_phase = "impulso" if a < 0.12 else ("recepcion" if a > 0.8 else "pasada")
 
 ## Variante visual de la acrobacia en curso (cada truco tiene su propia ejecución).
 func trick_kind(tr: TrickSystem) -> String:

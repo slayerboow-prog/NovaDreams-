@@ -278,6 +278,20 @@ gainer, chutada, dobles, palm, wall flip, rondada, flic, rueda, tirabuzones, des
 - **Límite:** se comprueban las piernas en reposo de tela; el vuelo del pantalón se juzga en imagen. Sin probar en iPhone.
 - **Prueba:** caso `manos` de `tests/movimiento/circuito.gd`.
 
+## Salto en carrera: una sola pasada
+
+Pedido del usuario: los pies pasan de atrás a delante una vez y los dos quedan por delante para recibir.
+
+| | Antes | Ahora |
+|---|---|---|
+| Cruces de piernas en llano | 2 | La de atrás pasa una vez y se junta con la otra |
+| Al caer | Pies 0,49 m por delante | Pies de 0,42 a 0,50 m por delante, con menos de 2 cm entre ellos |
+| Velocidad máxima del pie | 0,20 m por fotograma | 0,12 m por fotograma |
+
+- **Causa:** el pedaleo iba por reloj y seguía mientras durase el vuelo. Ahora sigue el avance del salto; en uno alto las piernas esperan recogidas.
+- No cambian la distancia, la altura ni los controles. El dive roll automático sigue entrando al caer esprintando sin mantener SALTO.
+- **Prueba:** caso `salto_carrera` de `tests/movimiento/circuito.gd`. Sin probar en iPhone.
+
 ## Baterías: referencia única
 
 Última pasada: 23-12-2026, en Linux sin pantalla. No sustituye a la prueba en iPhone.

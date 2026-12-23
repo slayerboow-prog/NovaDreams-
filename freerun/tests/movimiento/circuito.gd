@@ -716,6 +716,65 @@ func c_manos() -> void:
 	Settings.flip_anim_style = 0
 	rig.fija_captura = -1
 
+## Salto en carrera: las piernas se cruzan UNA vez (la de atrás pasa delante) y los dos pies llegan por delante del
+## cuerpo para recibir. Se mide sobre los pies del atleta, desde que se pulsa SALTO hasta que toca.
+func c_salto_carrera() -> void:
+	Settings.trick_controls = 5
+	caja(Vector3(120, 0.75, 0), Vector3(8, 1.5, 40))
+	caja(Vector3(150, 1.5, 0), Vector3(8, 3.0, 40))
+	caja(Vector3(180, 0.5, 14), Vector3(8, 1.0, 24))
+	caja(Vector3(180, 0.5, -5.2), Vector3(8, 1.0, 8))
+	var suelo := Vector3(0, 0.1, 30)
+	# [nombre, sitio, carrera, fotograma del salto, mantiene SALTO (cae de pie en vez de rodar), captura del salto trotando]
+	var casos := []
+	for k in 6:
+		casos.append(["esprintando %d" % k, suelo, 1.0, 66 + 4 * k, true, -1])
+	casos.append_array([["corriendo y suelta", suelo, 1.0, 70, false, -1], ["trotando, captura A", suelo, 0.7, 60, true, 0], ["trotando, captura B", suelo, 0.7, 60, true, 1],
+		["de plataforma a plataforma", Vector3(180, 1.1, 22), 1.0, 157, false, -1], ["desde 1,5 m", Vector3(120, 1.6, -4), 1.0, 122, true, -1], ["desde 3 m", Vector3(150, 3.1, -4), 1.0, 122, true, -1],
+		["y rueda", suelo, 1.0, 70, false, -1]])
+	var solo_ver := []
+	for x in OS.get_cmdline_user_args():
+		if x.begins_with("--ver="):
+			solo_ver = Array(x.trim_prefix("--ver=").split(",")).map(func(v): return int(v))
+	for i in casos.size():
+		if solo_ver.size() > 0 and not i in solo_ver:
+			continue
+		var c: Array = casos[i]
+		await pon(c[1])
+		rig.fija_salto = c[5]
+		var e := {"aire": 0, "lado": 0, "cruces": 0, "l": 0.0, "r": 0.0, "clase": "", "max": 0.0, "salto": 0.0, "traza": ""}
+		var ant := {}
+		await corre("sc%02d" % i, func(it, k):
+				var aire: bool = player.state == PlayerController.State.AIR
+				e.aire += 1 if aire else 0
+				it.move = Vector2(0, 0.0 if String(c[0]).ends_with("suelta") and e.aire > 6 else c[2])
+				it.sprint = c[2] > 0.9
+				if k == c[3]: e.salto = player.global_position.z
+				it.jump_pressed = k == c[3]
+				it.jump_held = k >= c[3] and (c[4] or k < c[3] + 8),
+			260, func(): return e.aire > 5 and player.state != PlayerController.State.AIR and player.state_time > 0.35,
+			func():
+				if player.state != PlayerController.State.AIR or player.air_kind == "dive":
+					return
+				var fr := ObstacleSensor.flat(player.horizontal_velocity()).normalized()
+				var cad: Vector3 = (rig.joints.pelvis as Node3D).global_position
+				var l := (pie("l") - cad).dot(fr)
+				var r := (pie("r") - cad).dot(fr)
+				var lado := 1 if l - r > 0.12 else (-1 if r - l > 0.12 else 0)
+				if lado != 0:
+					e.cruces += 1 if e.lado != 0 and lado != e.lado else 0
+					e.lado = lado
+				e.l = l; e.r = r; e.clase = player.air_kind
+				for s in ["l", "r"]:
+					if ant.has(s): e.max = maxf(e.max, absf((l if s == "l" else r) - float(ant[s])))
+				ant.l = l; ant.r = r
+				if e.aire % 4 == 1: e.traza += "%.2f/%.2f " % [l, r],
+			Vector3(1, 0.12, 0), func(): return e.aire > 0 or f >= int(c[3]) - 4, 2, 4.2, 48)
+		rig.fija_salto = -1
+		print("SALTO %-28s %s z %.1f %d f · cruces %d · al caer izq %.2f der %.2f m · máx %.2f m/f · %s · %s" % [c[0], e.clase, e.salto, e.aire, e.cruces, e.l, e.r, e.max, moves, e.traza])
+		var rueda: bool = c[0] == "y rueda"
+		check("salto_carrera: %s" % c[0], e.cruces <= 1 and (rueda or (minf(e.l, e.r) > 0.12 and absf(e.l - e.r) < 0.22)), "%d cruces, pies %.2f y %.2f m por delante" % [e.cruces, e.l, e.r])
+
 ## Dive roll sin botón: sale al caer de un salto a la carrera o de un desnivel; no si se pide otra cosa.
 func c_dive_auto() -> void:
 	Settings.trick_controls = 5
