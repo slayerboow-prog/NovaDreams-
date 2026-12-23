@@ -24,7 +24,9 @@ def pelo_datos(PIEL):
         return (T[j][i] * (1 - a) + T[j][k] * a) * (1 - e) + (T[j + 1][i] * (1 - a) + T[j + 1][k] * a) * e
     def linea(d):   # >0 dentro del nacimiento del pelo; medido en altura angular según el lado
         az = math.atan2(d.x, -d.y); el = math.asin(max(-1, min(1, d.z))); a = abs(az)
-        lim = np.interp(a, [0, .5, .70, .82, .92, 1.04, 1.12, 1.40, 1.56, 1.75, 2.1, 3.15], [.50, .47, .38, .20, .06, .00, .17, .14, -.14, -.52, -.84, -.95]); return el - lim, a
+        lim = np.interp(a, [0, .5, .70, .82, .92, 1.04, 1.12, 1.40, 1.56, 1.75, 2.1, 3.15], [.50, .47, .38, .20, .06, .00, .17, .14, -.14, -.52, -.84, -.95])
+        az += .05 * math.sin(el * 31 + 1) * st(1.3, 1.5, a)        # nada de bordes a regla
+        return el - lim - (.030 * math.sin(az * 19 + 2) + .022 * math.sin(az * 43) + .016 * math.sin(el * 47)) * st(.75, 1.0, a) - .014 * math.sin(az * 27 + .6), a
     oreja = lambda q: abs(q.x) > .068 and -.074 < q.y < -.020 and q.z < 1.831
     V, F, UV, K, N = [], [], [], [], []
     # casquete: fondo oscuro para que entre los mechones nunca se vea piel
@@ -67,12 +69,12 @@ def pelo_datos(PIEL):
     NS = 7
     guias = []          # mechones
     for d in reparte(330, lambda d, q, a: True, .092):
-        q, a = linea(d); L = largo_en(d, q) * (rnd.uniform(.88, 1.12) if d.y > -.55 or d.z < .2 else rnd.uniform(.72, 1.22)); ar = st(.05, .7, d.z)
+        q, a = linea(d); L = largo_en(d, q) * (rnd.uniform(.88, 1.12) if d.y > -.55 or d.z < .2 else rnd.uniform(.74, 1.24)); ar = st(.05, .7, d.z)
         guias.append(dict(d=d, giro=rnd.uniform(-.34, .34), alza=.05 + ar * rnd.uniform(.30, .75) * (1 - .65 * st(.90, .985, d.dot(REM))), caida=.16 + .20 * ar, riza=rnd.uniform(-.30, .30), base=.0020 + ar * rnd.uniform(.0050, .0125), L=L, az=rnd.random()))
         g = guias[-1]; g["pts"] = curva(d, L, g["alza"], g["caida"], g["giro"], g["riza"], g["base"], NS)
-    def cinta(d, g, ancho, une, dl=1., hondo=1., cols=(0, 6), suelta=0., claro=.34):
+    def cinta(d, g, ancho, une, dl=1., hondo=1., cols=(0, 6), suelta=0., claro=.34, NS=7):
         """Una cinta fina: sale de su raíz y se arrima a la guía de su mechón."""
-        q, a = linea(d); L = g["L"] * dl; pr = curva(d, L, g["alza"] * hondo + suelta, g["caida"], g["giro"] + rnd.uniform(-.10, .10), g["riza"], g["base"] * hondo, NS); G = g["pts"]; ab = pr[0] - G[0]; pts = []
+        q, a = linea(d); L = g["L"] * dl; pr = curva(d, L, g["alza"] * hondo + suelta, g["caida"], g["giro"] + rnd.uniform(-.10, .10), g["riza"], g["base"] * hondo, NS); G = [g["pts"][int(round(s * 6 / (NS - 1)))] for s in range(NS)]; ab = pr[0] - G[0]; pts = []
         for s in range(NS):
             f = s / (NS - 1); u = une * st(.05, .9, f); eje = G[s] + ab * (1 - .72 * f); m = pr[s].lerp(eje, u); dd = (m - C).normalized(); R = radio(dd) + .0012 + g["base"] * hondo * .55 * math.sin(math.pi * min(1, .1 + .6 * f))
             pts.append(C + dd * max(R, (m - C).length))
@@ -89,17 +91,17 @@ def pelo_datos(PIEL):
     def cercana(d): return max(guias, key=lambda g: g["d"].dot(d))
     def capa(nom, n, sel, sep, **k):
         P = reparte(n, sel, sep)
-        for d in P: v = {x: (rnd.uniform(*y) if x != "cols" else y) for x, y in k.items()}; cinta(d, cercana(d), **v)
+        for d in P: v = {x: (rnd.uniform(*y) if isinstance(y, tuple) and x != "cols" else y) for x, y in k.items()}; cinta(d, cercana(d), **v)
         print("cintas", nom, len(P))
     # 1 fondo corto y tupido  2 cuerpo de los mechones  3 capa de arriba  4 nacimiento difuminado  5 pelos sueltos
-    capa("fondo", 900, lambda d, q, a: q > .03, .046, ancho=(.0075, .0105), une=(.15, .45), dl=(.55, .80), hondo=(.15, .45))
+    capa("fondo", 900, lambda d, q, a: q > .03, .046, ancho=(.0075, .0105), une=(.15, .45), dl=(.55, .80), hondo=(.15, .45), NS=4)
     capa("cuerpo", 1650, lambda d, q, a: q > .015, .034, ancho=(.0046, .0070), une=(.55, .95), dl=(.80, 1.05), hondo=(.55, .95))
     capa("arriba", 760, lambda d, q, a: d.z > .12 and q > .05, .044, ancho=(.0036, .0060), une=(.60, 1.0), dl=(.90, 1.12), hondo=(.95, 1.25))
-    capa("nacimiento", 900, lambda d, q, a: q < (.42 if a > 1.6 else .13), .0225, ancho=(.0040, .0062), une=(.0, .35), dl=(.50, 1.0), hondo=(.2, .7), claro=(.86, 1.0), cols=(4, 8))
-    capa("flequillo", 260, lambda d, q, a: a < 1.0 and q < .30, .026, ancho=(.0044, .0066), une=(.3, .8), dl=(.80, 1.10), hondo=(.35, .95))
-    capa("patillas", 170, lambda d, q, a: .85 < a < 1.95 and q < .34, .024, ancho=(.0036, .0056), une=(.0, .3), dl=(.45, .85), hondo=(.2, .7), claro=(.7, .9), cols=(3, 8))
-    capa("coronilla", 90, lambda d, q, a: d.dot(REM) > .93, .028, ancho=(.0045, .0065), une=(.1, .4), dl=(.55, .85), hondo=(.6, 1.0), claro=(.78, .92))
-    capa("sueltos", 150, lambda d, q, a: q > .1, .08, ancho=(.0030, .0050), une=(.0, .3), dl=(.95, 1.2), hondo=(1.0, 1.4), cols=(7, 8), suelta=(.05, .22))
+    capa("nacimiento", 900, lambda d, q, a: q < (.42 if a > 1.6 else .13), .0225, ancho=(.0040, .0062), une=(.0, .35), dl=(.50, 1.0), hondo=(.2, .7), claro=(.86, 1.0), cols=(4, 8), NS=4)
+    capa("flequillo", 480, lambda d, q, a: a < 1.0 and q < .30, .019, ancho=(.0048, .0070), une=(.45, .95), dl=(.72, 1.06), hondo=(.15, .85), NS=5)
+    capa("patillas", 300, lambda d, q, a: .85 < a < 2.2 and q < .34, .020, ancho=(.0036, .0056), une=(.0, .3), dl=(.45, .85), hondo=(.2, .7), claro=(.7, .9), cols=(3, 8), NS=4)
+    capa("coronilla", 90, lambda d, q, a: d.dot(REM) > .93, .028, ancho=(.0045, .0065), une=(.1, .4), dl=(.45, .70), hondo=(.3, .7), claro=(.78, .92))
+    capa("sueltos", 150, lambda d, q, a: q > .1, .08, ancho=(.0030, .0050), une=(.0, .3), dl=(.95, 1.2), hondo=(1.0, 1.4), cols=(7, 8), suelta=(.03, .14))
     return V, F, UV, K, N
 
 def hacer_pelo(src, PIEL, malla):

@@ -14,6 +14,7 @@ varying float ao;
 varying vec3 hebra;
 varying float suerte;
 varying float azar;
+varying float brillo;
 void vertex() {
 	ao = COLOR.r;
 	suerte = COLOR.g;
@@ -31,15 +32,17 @@ void fragment() {
 	ALPHA_SCISSOR_THRESHOLD = 0.35;
 	ALPHA_ANTIALIASING_EDGE = 0.25;
 	ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(hebras, 0));
+	float hondo = mix(ao, 0.80, lejos * 0.6);      // de lejos, menos contraste entre mechones: si no, se ve moteado
 	float largo = clamp(UV.y, 0.0, 1.0);       // 0 raíz · 1 punta
-	float fina = mix(0.38 + 0.80 * h.r, 0.92, lejos * 0.45);
+	float fina = mix(0.38 + 0.80 * h.r, 0.92, lejos * 0.8);
 	fina = mix(0.8, fina, suerte);
 	NORMAL = normalize(FRONT_FACING ? NORMAL : -NORMAL);      // las cintas no tienen revés
-	ALBEDO = mix(raiz, punta, ao * ao * (0.70 + 0.30 * largo)) * mix(0.30, 1.0, ao) * fina * (0.90 + 0.20 * azar);
+	ALBEDO = mix(raiz, punta, hondo * hondo * (0.70 + 0.30 * largo)) * mix(0.30, 1.0, hondo) * fina * (0.90 + 0.20 * azar);
 	hebra = normalize(BINORMAL + NORMAL * (h.r - 0.7) * 0.45);
+	brillo = 1.0 - 0.65 * lejos;
 	ROUGHNESS = 0.6;
 	SPECULAR = 0.2;
-	AO = ao;
+	AO = hondo;
 	AO_LIGHT_AFFECT = 0.25;
 }
 void light() {
@@ -49,5 +52,5 @@ void light() {
 	float t1 = dot(normalize(hebra + NORMAL * 0.10), h), t2 = dot(normalize(hebra - NORMAL * 0.16), h);
 	float s1 = pow(sqrt(max(0.0, 1.0 - t1 * t1)), 110.0), s2 = pow(sqrt(max(0.0, 1.0 - t2 * t2)), 26.0);
 	// el brillo es del color del pelo: una banda gris parecía una calva
-	SPECULAR_LIGHT += ALBEDO * (0.45 * s1 + 0.32 * s2) * suerte * nl * ATTENUATION * LIGHT_COLOR;
+	SPECULAR_LIGHT += ALBEDO * (0.45 * s1 + 0.32 * s2) * brillo * suerte * nl * ATTENUATION * LIGHT_COLOR;
 }
