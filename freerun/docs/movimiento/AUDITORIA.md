@@ -73,7 +73,7 @@ Si delante hay un obstáculo a distancia de pasavallas, SALTO sigue haciendo el 
 | Aceptación de trucos | 249 de 249 |
 | Creator | 136 de 136 |
 | Misión de Ruinas | 36 de 36 |
-| Circuito de movimiento | 31 de 32: al trepar un pie no toca la pared (ya pasaba; fase D) |
+| Circuito de movimiento (los casos de esa fase) | 31 de 32: al trepar un pie no toca la pared (ya pasaba; fase D) |
 
 ## Minimapa
 
@@ -104,18 +104,21 @@ provisional según cómo está hecha; falta filmarla y puede cambiar.
 | Colgarse y moverse de lado | 4 Captura | Visto | La misma postura durante todo el recorrido | sin candidata gratuita revisada |
 | Wall run | 4 Captura | Visto | Postura casi fija; apoyos desiguales | sin candidata gratuita revisada |
 | Trepar pared | 4 Captura | Visto | Un pie no llega a la pared | sin candidata gratuita revisada |
-| Caída hacia atrás | 4 Captura | Visto | **Reconstruida, pendiente de aprobación** | CMU 141_31 + 88_04 |
-| Caída adelante y a los lados | 4 Captura | Visto | Posturas a mano; de lado la zapatilla se hunde 7 cm | CMU 85_15; de frente, por buscar |
+| Caída hacia atrás | 4 Captura | Visto | **Aprobada** (23-12-2026) | CMU 141_31 + 88_04 |
+| Caída a los lados | 4 Captura | Visto | **Reconstruida, pendiente de aprobación** | CMU 141_33 + 88_04 |
+| Caída adelante | 4 Captura | Visto | Posturas a mano | por buscar |
 | Truco fallado y tropiezo | 4 Captura | Código | No hay animación propia | CMU 85_07, 104_13 |
 
 ### Capturas revisadas antes de usarlas
 
-- **Sirven:** 88_04 y 85_15 (caída real y recuperación en una sola toma), 141_31 (pasos rápidos hacia atrás), 85_07
+- **Sirven:** 88_04 (caída real y recuperación en una sola toma), 141_31 (pasos rápidos hacia atrás), 141_33 (pasos de lado), 85_07
   (tropiezo), 127_23/24 y 128_10/11 (carrera, voltereta, carrera), 104_13 (andar a trompicones).
 - **Descartadas tras usarlas (primera versión, rechazada):** 90_18, le tiran de una alfombra sobre colchoneta y cae rígido, sin protegerse; 113_08,
   mal capturada (rodilla a 168°, cadera abierta 139°, tobillo girado más de 60°) y además acelerada 1,5×.
 - **Descartadas:** 90_12, 90_16 y 90_17 (caen sobre colchoneta alta o se quedan tumbados); 77_17, 139_18, 140_08 y 114_11
   (se levantan desde una superficie elevada: en el suelo quedarían en el aire); 91_59 y 105_59 (tropiezo casi imperceptible).
+- **Descartadas para la caída lateral:** 85_15, que este informe daba por buena, es un paso de breakdance en el suelo y no
+  una caída; 143_40 anda de lado cruzando los pies y al caer deja la cadera en un ángulo imposible; 140_03 y 140_04 se levantan de una superficie elevada.
 - **Sin licencia para un juego comercial:** LAFAN1 y Bandai Namco (no comercial, sin obras derivadas).
 
 ## Caída hacia atrás
@@ -172,6 +175,34 @@ Arriba la original (a mano), en medio la primera captura (**rechazada**) y abajo
 | Rendimiento | Sin medir: la camiseta calcula más que antes |
 | Validada en iPhone | No |
 
+## Caídas a los lados
+
+No hay en el catálogo gratuito una caída lateral completa: se monta con dos capturas y un puente calculado.
+La izquierda es el espejo exacto de la derecha. `tools/mocap/caida_lado.py`.
+
+| Tiempo | Fase | Origen |
+|---|---|---|
+| 0–0,6 s | Empujón, dos pasos de lado, el tronco se vence y el brazo contrario sube a equilibrar | 141_33 + inclinación y brazos añadidos |
+| 0,6–1,0 s | Dobla la pierna de ese lado y la mano busca el suelo | Puente calculado |
+| 1,0–1,2 s | Mano, muslo y cadera al suelo; el otro pie apoya y reparte el golpe | 88_04, piernas rehechas |
+| 1,2–1,9 s | Recoge la pierna y sube sobre la mano | 88_04, más lenta |
+| 1,9–2,6 s | De pie y dos zancadas; enlaza con la carrera | 88_04 |
+
+| Comprobación | Resultado |
+|---|---|
+| Suelo (medido en el juego) | Hunde 1,4 cm como mucho y flota 1 cm (antes 7 cm hundida) |
+| Fuera de rango | Cadera de apoyo: hasta 47° de apertura en 18 cuadros y 55° de torsión en 6, de 156 |
+| Velocidad de la pierna al recogerse | De 1.223 a 734 °/s |
+| Pantalón a través de la camiseta | 66 muestras (112 en la caída hacia atrás aprobada, con la camiseta de entonces). Quedan al doblar mucho la cadera derecha |
+| Inspección visual | Frente (los dos lados) y costado derecho |
+| Rendimiento | Sin medir |
+| Validada en iPhone | No |
+
+**Camiseta.** Con la cadera a más de 90° el muslo empujaba la tela a través del tronco y salía un pico rígido por el
+costado. Ahora queda pellizcada entre barriga y muslo (`PLIEGUE` en `atleta_camiseta.gd`). Afecta a todos los movimientos.
+
+El kip-up queda solo para la caída hacia atrás: de lado nunca se está de espaldas.
+
 ## Baterías: referencia única
 
 Última pasada: 23-12-2026, en Linux sin pantalla. No sustituye a la prueba en iPhone.
@@ -181,11 +212,11 @@ Arriba la original (a mano), en medio la primera captura (**rechazada**) y abajo
 | Juego | Todo el juego con el personaje y la física reales | `tests/test_runner.tscn` | 963 de 963 |
 | Trucos | Criterios de aceptación de trucos | `tests/acceptance_tricks.tscn` | 249 de 249 |
 | Creator | Editor de mapas | `tests/test_creator.tscn` | 136 de 136 |
-| Movimiento | Contactos medidos sobre la malla | `tests/movimiento/circuito.tscn` | 47 de 50 |
+| Movimiento | Contactos medidos sobre la malla | `tests/movimiento/circuito.tscn` | 49 de 50 |
 | Ruinas | Cinco recorridos jugados por un robot | misiones de Ruinas | 36 de 36 |
 
 Se lanza con `godot --headless --fixed-fps 60 res://<escena>`. La de juego puede dividirse en tres partes (271 + 334 + 358): es la misma batería, no pruebas nuevas.
 
 La caída cambió después de la pasada completa (hombro y salida). Con la versión final se repitieron sus grupos de la batería de juego (25 de 25) y el circuito de caídas.
 
-**Fallos abiertos, los tres anteriores a este cambio:** en el trepado, pies y manos no tocan la pared; las caídas a derecha e izquierda hunden 7 cm (siguen siendo las hechas a mano).
+**Fallo abierto, anterior a este cambio:** en el trepado, pies y manos no tocan la pared.

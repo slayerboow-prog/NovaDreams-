@@ -5740,10 +5740,11 @@ func _crash(reason: String, empujado := false) -> void:
 	caida_dur = Caidas.dura(t.crash_time, float(caida.fuerza))
 	caida_n += 1
 	facing = caida.facing
-	if Caidas.captura and empujado and Caidas.CLIPS.has(caida.tipo):
-		var cc := ClipCuerpo.carga(Caidas.CLIPS[caida.tipo])
+	var toma := Caidas.clip_de(caida)
+	if Caidas.captura and empujado and toma != "":
+		var cc := ClipCuerpo.carga(toma)
 		if cc:
-			caida.clip = Caidas.CLIPS[caida.tipo]
+			caida.clip = toma
 			caida.rumbo = facing
 			caida.empuje = horizontal_velocity()
 			caida_dur = cc.dur
@@ -5783,7 +5784,7 @@ func _state_crash(dt: float) -> void:
 		caida.kip = true          # lo pidió cayendo: se hace en cuanto toca el suelo
 	var hasta := caida_dur - 0.95      # hasta cuándo sigue tendido
 	if caida.has("clip"):
-		hasta = 1.35 if caida_t > 1.0 else 0.0
+		hasta = 1.35 if caida_t > 1.0 and caida.tipo == "atras" else 0.0      # de lado no queda de espaldas: no hay kip-up
 		kip_gesture = kip_gesture or caida.get("kip", false)
 	elif caida.tipo == "atras":
 		hasta = caida_dur - 0.6

@@ -8,7 +8,15 @@ extends RefCounted
 ##   "lado"      el brazo de ese lado llega primero y se tumba sobre el costado
 
 static var captura := true     # false = posturas anteriores (solo para comparar)
-const CLIPS := {"atras": "caida_atras"}      # caídas con captura real de cuerpo entero
+const CLIPS := {"atras": "caida_atras", "lado_der": "caida_lado_der", "lado_izq": "caida_lado_izq"}      # con captura real de cuerpo entero
+
+## Captura que corresponde a una caída ("" = no hay).
+static func clip_de(c: Dictionary) -> String:
+	var k: String = c.tipo
+	if k == "lado":
+		k += "_der" if float(c.lado) > 0.0 else "_izq"
+	return CLIPS.get(k, "")
+
 
 const GOLPE := 0.46            # s: del primer contacto a quedar tendido
 const ALZA := 1.0              # s: de tendido a de pie

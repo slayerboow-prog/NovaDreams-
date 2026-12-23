@@ -29,6 +29,8 @@ const IZQ := [true, true, true, false, false, false, true, true]
 ## Muslo con el pantalón puesto (medido en el modelo): radio por detrás, de lado y por delante (m).
 const MUSLO := [0.098, 0.106, 0.142]
 
+const PLIEGUE := 1.45          # flexión de cadera (rad) desde la que la tela queda pellizcada
+
 var _b := {}                 # huesos del cuerpo
 var _rinv := {}              # inversa de su reposo
 var _h := PackedInt32Array()        # hueso a y b de cada tira, y mangas
@@ -101,6 +103,16 @@ func _process_modification() -> void:
 	for n in _b:
 		T[n] = W * sk.get_bone_global_pose(_b[n]) * (_rinv[n] as Transform3D)
 	var pel: Transform3D = T.pelvis
+	# Más allá de PLIEGUE el muslo ya aprieta la tela contra la barriga: ahí se queda, no la empuja a través del tronco
+	for l in 2:
+		var n := "thigh_l" if l == 0 else "thigh_r"
+		var m: Transform3D = T[n]
+		var an := pel.basis.y.angle_to(m.basis.y)
+		if an > PLIEGUE:
+			var eje := pel.basis.y.cross(m.basis.y).normalized()
+			var c := m * _cad[l]
+			var g := Basis(eje, -(an - PLIEGUE) * 0.8)
+			T[n] = Transform3D(g * m.basis, c + g * (m.origin - c))
 	var s1: Transform3D = T.spine_01
 	var s2: Transform3D = T.spine_02
 	var pec: Transform3D = T.spine_03

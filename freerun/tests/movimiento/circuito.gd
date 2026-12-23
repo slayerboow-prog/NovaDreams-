@@ -419,7 +419,12 @@ func c_reposo() -> void:
 
 ## Comparación: la misma caída hacia atrás antes (posturas a mano) y ahora (captura real), de cerca.
 func c_comparar() -> void:
-	var yo := ClipCuerpo.carga("caida_atras")
+	var cual := "caida_atras"                 # --caida=caida_lado_der: qué caída se filma
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--caida="):
+			cual = a.trim_prefix("--caida=")
+	var empuja: Vector3 = {"caida_lado_der": Vector3(1.2, 0, 0), "caida_lado_izq": Vector3(-1.2, 0, 0)}.get(cual, Vector3(0, 0, 1.2))
+	var yo := ClipCuerpo.carga(cual)
 	var vista := Vector3(1, 0.22, 0.45)
 	var previa := ""                          # --previa=ruta de otra versión de la captura, para verlas juntas
 	for a in OS.get_cmdline_user_args():
@@ -452,11 +457,11 @@ func c_comparar() -> void:
 		for b in sk.get_bone_count(): nb.store_line(sk.get_bone_name(b))
 	for e in L:
 		Caidas.captura = e[1]
-		ClipCuerpo._cache["caida_atras"] = e[2]
+		ClipCuerpo._cache[cual] = e[2]
 		await pon(Vector3(-150, 0.05, 30))
 		await corre("espera", func(_it, _n): pass, 30, Callable(), Callable(), Vector3(1, 0.2, 0.4), func(): return false)
-		player.knock(Vector3(0, 0.0, 1.2), "prueba")
+		player.knock(empuja, "prueba")
 		await corre("cmp_" + e[0], func(it, _n):
 			if player.state == PlayerController.State.GROUND:      # de pie: a seguir corriendo hacia donde mira
 				it.move = Vector2(player.facing.x, -player.facing.z).rotated(player.camera_yaw), 250, Callable(), Callable(), vista, func(): return true, 2, 3.6, 200)
-	ClipCuerpo._cache["caida_atras"] = yo
+	ClipCuerpo._cache[cual] = yo

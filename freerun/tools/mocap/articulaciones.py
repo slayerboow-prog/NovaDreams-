@@ -31,6 +31,8 @@ def mide(rot):
     for s in "lr":      # la rodilla, en los ejes de su propia bisagra
         Bm, Bp = base("thigh", s), base("calf", s); o["rodilla_" + s] = partes(np.einsum('ji,kjl,lm->kim', Bm, rel(f"thigh_{s}", f"calf_{s}"), Bp))
     for s in "lr": o["clavicula_" + s] = partes(rel("spine_03", f"clavicle_{s}"))      # va con el pecho: más de 25° es un hombro dislocado
+    for n in list(o):      # en la derecha, abrir y torcer van al revés: mismos límites que la izquierda
+        if n.endswith("_r"): o[n] = (o[n][0], -o[n][1], -o[n][2])
     o["cuello"] = partes(rel("spine_03", "neck_01")); o["cabeza_cuello"] = partes(rel("neck_01", "Head")); o["cabeza_pecho"] = partes(rel("spine_03", "Head")); o["pecho_pelvis"] = partes(rel("pelvis", "spine_03"))
     return o
 
