@@ -12,10 +12,10 @@ const R_CODO := 0.056
 const R_MUNECA := 0.040
 const VUELTAS := 9
 ## Puntos de la mano que se comprueban uno a uno, con el grosor del dedo
-const DEDOS := {"thumb_01_": 0.033, "hand_": 0.030, "ring_01_": 0.018, "middle_01_": 0.019, "index_01_": 0.025, "pinky_01_": 0.017, "thumb_02_": 0.015, "thumb_03_": 0.019, "index_02_": 0.014, "index_03_": 0.017,
-	"middle_02_": 0.014, "middle_03_": 0.019, "ring_02_": 0.014, "ring_03_": 0.017, "pinky_02_": 0.012, "pinky_03_": 0.015}
+const DEDOS := {"thumb_01_": 0.031, "hand_": 0.029, "ring_01_": 0.017, "middle_01_": 0.018, "index_01_": 0.024, "pinky_01_": 0.016, "thumb_02_": 0.014, "thumb_03_": 0.018, "index_02_": 0.013, "index_03_": 0.016,
+	"middle_02_": 0.013, "middle_03_": 0.018, "ring_02_": 0.013, "ring_03_": 0.016, "pinky_02_": 0.011, "pinky_03_": 0.014}
 const SUAVE := 26.0
-const NUDILLOS := 0.108      # de la muñeca al nudillo del dedo corazón
+const NUDILLOS := 0.103      # de la muñeca al nudillo del dedo corazón
 const RODILLA := Vector3(0.06, 0.129, -0.035)      # muñeca al coger la rodilla: hacia el pie, hacia fuera, hacia delante
 
 var agarre := 0.0            # cuánto pide el movimiento que se agarren las espinillas
