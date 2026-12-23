@@ -31,7 +31,7 @@ const SOUTH_X := -56.0
 static func _u2() -> Dictionary:
 	var L := _def("u2", "Callejón del Mercado", "urbano", 0, "Calle comercial", Vector3(-187, 0, NORTH_Z), 0.0, "sidewalk",
 		"Entre los puestos del mercado: step vault, speed vault, kong, subida y una precisión corta.")
-	L.run(14).wall("1 · Murete de la frutería", 0.46, "brick", "Saltarlo directo o rodearlo", "Step Vault", 3.0, "Step Vault", 1.0)
+	L.run(14).wall("1 · Murete de la frutería", 0.46, "brick", "Saltarlo directo o rodearlo", "Step Vault", 3.0, "Step Vault|Speed Vault", 1.0)
 	L.run(7).wall("2 · Banco de piedra", 0.9, "concrete", "Kash; pasar por el lado", "Speed Vault", 3.5, "Speed Vault")
 	L.gate()
 	L.run(7).box("3 · Puesto de fruta", 1.3, "wood", "Dive kong; subirse y bajar")
@@ -71,10 +71,10 @@ static func _u4() -> Dictionary:
 	var L := _def("u4", "Polígono Industrial", "urbano", 1, "Polígono industrial", Vector3(SOUTH_X, 0, 173), 90.0, "asphalt",
 		"Entre naves y contenedores: thief, kash, double kong, trepada a un contenedor y precisión.")
 	L.run(14).rail("1 · Barandilla del muelle", 0.85, 0.0, "Speed vault; lazy de lado", "Thief Vault", "Thief Vault|Speed Vault|Lazy Vault")
-	L.run(7).box("2 · Caja de carga", 1.6, "cont_b", "Kong largo; subirse y saltar", "Kash Vault", "Kash Vault|Kong Vault")
+	L.run(7).box("2 · Caja de carga", 1.6, "cont_b", "Kong largo; subirse y saltar", "Kash Vault", "Kash Vault|Kong Vault|Double Kong")
 	L.gate()
 	L.run(8).box("3 · Caja larga", 2.0, "cont_r", "Kong y paso encima", "Double Kong", "Double Kong|Kong Vault|Kash Vault")
-	L.run(7).wall("4 · Palés apilados", 0.46, "wood", "Saltarlos", "Step Vault", 3.0, "Step Vault", 1.0)
+	L.run(7).wall("4 · Palés apilados", 0.46, "wood", "Saltarlos", "Step Vault", 3.0, "Step Vault|Speed Vault", 1.0)
 	L.gate()
 	L.run(7).climb("5 · Contenedor", 2.6, 6.0, "cont_g", "Rodear por la rampa de la nave")
 	L.precision("6 · Contenedor 2", 2.0, 2.6, 6.0, "cont_w", "Bajar y subir por la escalera lateral", 3.0)

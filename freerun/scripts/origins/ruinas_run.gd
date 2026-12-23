@@ -117,7 +117,7 @@ func _levanta() -> void:
 		l.position = p[0]
 		l.light_color = Color(1.0, 0.8, 0.55)
 		l.omni_range = 7.0
-		l.light_energy = 1.6
+		l.light_energy = 2.8
 		root.add_child(l)
 	_haz = _haz_nuevo()
 	_haz.visible = bool(hecho().get("done", false))

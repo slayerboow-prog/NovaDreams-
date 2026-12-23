@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bmgkeeix8briy"
-path="res://.godot/imported/historia.jpg-882d32c77b9f76d997a2925c35f4032d.ctex"
+uid="uid://cru534gga5wwl"
+path="res://.godot/imported/park_deriva.jpg-4528f9e71630eae46b78a15c03cc32a3.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/modes/historia.jpg"
-dest_files=["res://.godot/imported/historia.jpg-882d32c77b9f76d997a2925c35f4032d.ctex"]
+source_file="res://assets/ui/thumbs/park_deriva.jpg"
+dest_files=["res://.godot/imported/park_deriva.jpg-4528f9e71630eae46b78a15c03cc32a3.ctex"]
 
 [params]
 
@@ -21,7 +21,7 @@ compress/lossy_quality=0.7
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

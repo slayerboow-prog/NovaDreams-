@@ -13,7 +13,7 @@ uniform float capa = 0.0;            // 1: lleva revoco (K.r)
 uniform float vari = 0.3;            // diferencia de tono entre piezas
 uniform float bump = 1.0;
 uniform float suave = 0.0;           // rebaja el contraste de la foto
-uniform float cielo_e = 2.7;
+uniform float cielo_e = 1.9;
 uniform float agua_y = -999.0;
 uniform float fijo = 0.0;            // 1: piedra que se mueve; el dibujo va pegado a su sitio de origen
 uniform float grieta = 0.0;          // 0 sana, 1 a punto de partirse
@@ -64,7 +64,7 @@ void fragment() {
 	float moj = 1.0 - smoothstep(agua_y + 0.05, agua_y + 0.5 + r2 * 0.3, wp.y);
 	c *= mix(vec3(1.0), vec3(0.42, 0.45, 0.42), moj);
 	rough = mix(rough, 0.25, moj * 0.8);
-	vec3 luz = COLOR.rgb * COLOR.rgb * 4.0 * cielo_e * vec3(0.95, 1.0, 1.1) + vec3(0.03, 0.03, 0.036);
+	vec3 luz = COLOR.rgb * COLOR.rgb * 4.0 * cielo_e * vec3(0.95, 1.0, 1.1) + vec3(0.055, 0.055, 0.066);
 	if (wp.y < agua_y + 0.02) {
 		float a = texture(ruido, wp.xz * 0.21 + TIME * vec2(0.02, 0.013)).b;
 		float b = texture(ruido, wp.xz * 0.24 - TIME * vec2(0.017, 0.02)).b;

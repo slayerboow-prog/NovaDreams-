@@ -67,6 +67,11 @@ func probe_vault(feet: Vector3, dir: Vector3, speed: float, max_h: float, min_h:
 			break
 		k += 0.2
 	var mount := depth < 0.0
+	if not mount and depth >= 0.6:
+		# Escalón más alto justo detrás (escalera de cajas): no se pasa por encima, se sube arriba
+		var up := Vector3(base.x, top_y + 0.2, base.z)
+		if not ray(up, up + dir * (depth + 0.35)).is_empty():
+			mount = true
 	if mount:
 		depth = 0.9
 	# Espacio libre al otro lado a la altura del cuerpo.

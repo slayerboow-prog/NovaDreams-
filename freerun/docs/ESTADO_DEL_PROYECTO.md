@@ -145,11 +145,10 @@ que esa lista **necesita actualizarse**.
 
 - Varios esquemas: doble joystick (por defecto), botonera, botonera por páginas y modo gestos
   (dibujar trazos en el joystick).
-- Joystick de movimiento, joystick GIRO morado para tirabuzones y piruetas, botón SALTO grande, botones
-  dorados de trucos alrededor (Back, Front, Side, Chutada, Palm, Wall Flip, Gainer, Webster) y barra
-  de habilidades por páginas (Kong, Pasavallas, Kash, Wall Run, Rondada, Flic-flac…).
+- Joystick de movimiento y, abajo a la derecha, SALTO con cinco trucos alrededor y un botón pequeño (⇄)
+  que los cambia por otros cinco (tres juegos). Los vaults salen solos con SALTO según el obstáculo y
+  la velocidad; mantenido, Kong. Detalle en `docs/CONTROLES_Y_PARKOUR.md`.
 - Editor de controles: mover botones y elegir qué movimiento lleva cada hueco.
-- Parkour automático opcional (al saltar hacia un obstáculo sale el vault adecuado).
 - Ajustes de sensibilidad, zurdos, cámara lenta en tirabuzones y cámara de despegue.
 
 ## 7. Progresión y economía
@@ -183,7 +182,7 @@ que esa lista **necesita actualizarse**.
   imagen de referencia, tarea abierta) y en los Desafíos (segunda fase de refinamiento abierta).
 
 **Contenido y funciones**
-- **Audio:** no hay música ni sonidos grabados; solo efectos sintetizados.
+- **Audio:** efectos sintetizados. El sistema de música está hecho; faltan los dos archivos de audio.
 - **Movimientos pendientes o parciales:**
   - Pendientes: Gate Vault, Stride, Wall Spin, Cat Leap 180, Barrel Roll, Back Roll, Barani,
     Layout/Pike, Master Scoot, Axe Kick/Frisbee, Side Handspring, One Arm Round-off, Gumbi,

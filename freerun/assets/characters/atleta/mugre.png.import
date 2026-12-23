@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bo6vxe714rgtc"
-path="res://.godot/imported/neon.jpg-847abd33775358aa9bff7e978b151f20.ctex"
+uid="uid://byqcihuec6em6"
+path="res://.godot/imported/mugre.png-517ff6211dd804b4563b021ebda00b2e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/modes/neon.jpg"
-dest_files=["res://.godot/imported/neon.jpg-847abd33775358aa9bff7e978b151f20.ctex"]
+source_file="res://assets/characters/atleta/mugre.png"
+dest_files=["res://.godot/imported/mugre.png-517ff6211dd804b4563b021ebda00b2e.ctex"]
 
 [params]
 
@@ -21,7 +21,7 @@ compress/lossy_quality=0.7
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

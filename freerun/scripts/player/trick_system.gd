@@ -83,7 +83,7 @@ const QUARTER := PI * 0.5
 ## Fracción del vuelo en la que cada acrobacia completa su vuelta SIN agruparse. Agrupado
 ## (hasta ×tuck_mult, de forma progresiva) termina antes y queda tiempo para abrirse.
 ## Cada truco tiene su ritmo: el backflip es explosivo, el butterfly es amplio y lento.
-const CORK_TWIST_AT := 1.05          # ~60° de inversión antes de cerrar el tirabuzón del cork
+const CORK_TWIST_AT := 0.3           # ~17°: el tirabuzón del cork arranca con el propio despegue
 const CORK_TILT := 0.75               # inclinación del eje del cork (~43°: más tumbado, no vertical)
 const COMPLETE_AT := {"back": 0.76, "front": 0.78, "side": 0.76, "aerial": 0.76, "cork": 0.78, "chutada": 0.78,
 	"butterfly": 0.72, "kick": 0.64,
@@ -459,7 +459,7 @@ const TWIST_DEAD := 0.1
 ## (eje fuera de vertical) y el cuerpo gira un poco mientras hace el mortal atrás (empieza recto).
 ## Con medio tirabuzón más es un cheat gainer y con uno completo, un cork.
 const CHUTADA_TURN := PI / 4.0         # 45° justo al despegar, girando la cintura (sigue siendo chutada)
-const CHUTADA_TURN_TIME := 0.16        # s: el giro se hace en el despegue, no durante el mortal
+const CHUTADA_TURN_TIME := 0.1        # s: el giro se hace en el despegue, no durante el mortal
 const CHUTADA_TILT := 0.42             # inclinación del eje durante la chutada
 const TWIST_TILT := 0.32               # mortal con tirabuzón: el eje va algo en diagonal (no tan recto)
 const BACK_TWIST_TILT := deg_to_rad(50.0)   # mortal ATRÁS con tirabuzón (suelo, barra, muro...): eje a 50°
@@ -539,7 +539,7 @@ func twist_input(x: float, dt: float, t: MoveTuning, held := false) -> void:
 			# 2 y se paraba de pie antes de caer
 			# Solo pasada la vuelta y media (busca 2, 3...): piru, back half, front full y 540
 			# se controlan igual que siempre
-			flip_tw_boost = lerpf(1.0, FLIP_TWIST_BOOST, clampf((absf(float(total.twist)) - TAU * 1.45) / (TAU * 0.15), 0.0, 1.0))
+			flip_tw_boost = lerpf(1.0, FLIP_TWIST_BOOST, smoothstep(TAU * 1.1, TAU * 1.6, absf(float(total.twist))))
 			maxs *= flip_tw_boost
 		target = signf(x) * maxs * lerpf(0.18, 1.0, pow(u, 1.35))
 		if layout_twist:
@@ -980,7 +980,7 @@ func shown_twist() -> float:
 	if fax == "" or not twist_in_flip or style in ["chutada", "side"] or absf(total.twist) < 0.001:
 		return total.twist
 	var fp := clampf(absf(float(total[fax])) / (TAU * maxf(float(goal[fax]), 1.0)), 0.0, 1.0)
-	return total.twist * smoothstep(0.02, 0.28, fp)
+	return total.twist * smoothstep(0.02, 0.18 if style == "cork" else 0.28, fp)
 
 ## Tiempo que le falta al tirabuzón para terminar (0 si no hay tirabuzón pendiente). Sirve para
 ## que el mortal no acabe antes: el tirabuzón se hace DENTRO del mortal, nunca ya de pie.

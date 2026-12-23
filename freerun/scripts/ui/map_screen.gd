@@ -20,7 +20,6 @@ const ZOOM_MAX := 6.0
 const DISTRICTS := [
 	["freerun", "URBAN CITY", "Ciudad Principal", "city", Color(0.85, 0.9, 1.0), "Plazas, escaleras, bancos y azoteas del centro"],
 	["origins", "ORIGINS", "El Origen", "mountain", Color(0.95, 0.85, 0.66), "Hormigón y precisión: muros, pilares y anfiteatro"],
-	["neon", "NEON DISTRICT", "Distrito Futurista", "gate", Color(1.0, 0.45, 0.88), "Azoteas de noche entre rótulos de neón y pasarelas"],
 	["skyline", "SKYLINE", "Rascacielos", "skyline", Color(1.0, 0.78, 0.45), "Rascacielos, helipuerto y la cima de la torre (48 m)"],
 	["academy", "FREERUNNING ACADEMY", "Centro de Entrenamiento", "runner", Color(0.75, 0.6, 1.0), "Camas elásticas, foso de espuma, barras y circuito"],
 	["beach", "MEDITERRANEAN COAST", "Costa y Playa", "palm", Color(0.45, 0.88, 1.0), "Playa, paseo marítimo y saltos al mar"],

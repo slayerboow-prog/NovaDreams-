@@ -99,6 +99,9 @@ func _physics_process(dt: float) -> void:
 	_cam_accum += intent.camera_delta
 	_cam_recenter = _cam_recenter or intent.camera_recenter
 
+const KONG_HOLD := 0.16                 # s manteniendo SALTO para que el kong quede preparado
+var _key_hold := 0.0
+
 func _read_intent(_dt: float) -> void:
 	frame += 1
 	intent.clear_edges()
@@ -120,6 +123,8 @@ func _read_intent(_dt: float) -> void:
 	intent.sprint = Input.is_action_pressed("sprint")
 	intent.jump_pressed = Input.is_action_just_pressed("jump")
 	intent.jump_held = Input.is_action_pressed("jump")
+	_key_hold = _key_hold + _dt if intent.jump_held else 0.0
+	intent.kong_hold = _key_hold >= KONG_HOLD
 	intent.action_pressed = Input.is_action_just_pressed("action")
 	intent.action_held = Input.is_action_pressed("action")
 	intent.respawn_pressed = Input.is_action_just_pressed("respawn")
@@ -156,6 +161,7 @@ func _read_intent(_dt: float) -> void:
 			mv = t.move
 		intent.jump_pressed = intent.jump_pressed or t.jump_pressed
 		intent.jump_held = intent.jump_held or t.jump_held
+		intent.kong_hold = intent.kong_hold or t.kong_hold
 		intent.action_pressed = intent.action_pressed or t.action_pressed
 		intent.action_held = intent.action_held or t.action_held
 		if t.flick != Vector2.ZERO:

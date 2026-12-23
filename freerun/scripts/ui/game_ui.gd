@@ -524,7 +524,6 @@ func _build_library() -> void:
 const TRAVEL := [
 	["freerun", "URBAN CITY · plaza central", Color(0.85, 0.9, 1.0)],
 	["origins", "ORIGINS · hormigón y precisión", Color(0.9, 0.82, 0.66)],
-	["neon", "NEON DISTRICT · azoteas de noche", Color(1.0, 0.3, 0.75)],
 	["skyline", "SKYLINE · rascacielos", Color(1.0, 0.75, 0.4)],
 	["sky_core", "SKYLINE · cima de la torre (48 m)", Color(1.0, 0.75, 0.4)],
 	["academy", "FREERUNNING ACADEMY", Color(0.62, 0.42, 1.0)],
@@ -557,7 +556,7 @@ func open_travel() -> void:
 	travel_panel.visible = true
 	move_child(travel_panel, get_child_count() - 1)
 
-const VERSION := "2026.12.23-a"          # se sube en cada publicación (se ve en el menú de pausa)
+const VERSION := "2026.12.23-b"          # se sube en cada publicación (se ve en el menú de pausa)
 var map_screen: MapScreen
 
 ## Mapa del mundo a pantalla completa (pausa el juego mientras está abierto).

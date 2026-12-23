@@ -43,7 +43,7 @@ func setup(g: GameUI) -> void:
 	visible = false
 
 func open() -> void:
-	bg = load("res://assets/ui/thumbs/bg_sub.jpg") if ResourceLoader.exists("res://assets/ui/thumbs/bg_sub.jpg") else null
+	bg = load("res://assets/ui/modes/origins.jpg") if ResourceLoader.exists("res://assets/ui/modes/origins.jpg") else null
 	visible = true
 	t = 0.0
 	sel = Shop.equipped()

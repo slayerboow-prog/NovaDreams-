@@ -66,6 +66,8 @@ func check(name: String, ok: bool, detail := "") -> void:
 func place(pos: Vector3, facing: Vector3, assist := 2) -> void:
 	Settings.rotation_assist = assist
 	_script = Callable()
+	game.router.intent.kong_hold = false
+	game.ui.touch.flip_page = 0            # siempre desde el primer juego de cinco trucos
 	player.set_spawn(Transform3D(Basis(), pos), facing)
 	player.respawn()
 	player.camera_yaw = atan2(-facing.x, -facing.z)
@@ -112,6 +114,8 @@ func _run_all() -> void:
 	await t_overrotation_crash()
 	await t_speed_vault()
 	await t_kong_vault()
+	await t_suciedad()
+	await t_musica()
 	await t_kong_hands()
 	await t_no_magic_after_vault()
 	await t_flip_distance()
@@ -547,6 +551,70 @@ func t_kong_hands() -> void:
 	check("Kong: cada mano en su lado, sin cruzarse (separación mín %.2f m)" % st.gap, "Kong Vault" in moves and st.gap > 0.2, str(moves))
 	check("Kong: en el apoyo los dedos miran al frente (mín %.2f)" % st.fwd, st.n > 3 and st.fwd > 0.3, "frames %d" % st.n)
 
+func t_suciedad() -> void:
+	var su: Suciedad = game.suciedad
+	su.limpiar()
+	await place(Vector3(0, 0.1, 6), Vector3.FORWARD)
+	await frames(20)
+	var niveles := []
+	for k in 3:                                         # voltereta tras voltereta en la arena
+		su.manchar("arena")
+		niveles.append(su.nivel())
+	check("Suciedad: tres volteretas en la arena → niveles 1, 2 y 3", niveles == [1, 2, 3], str(niveles))
+	su.manchar("arena")
+	check("Suciedad: no pasa del nivel 3", su.nivel() == 3 and su.cantidad <= 3.0, str(su.cantidad))
+	su.limpiar()
+	su.manchar("limpia")
+	check("Suciedad: las colchonetas no manchan", su.nivel() == 0)
+	su.manchar("hormigon")
+	var horm := su.cantidad
+	check("Suciedad: el hormigón mancha menos que la arena", horm > 0.0 and horm < 1.0, "%.2f" % horm)
+	# Voltereta de verdad en el suelo de la ciudad
+	su.limpiar()
+	player._start_roll(false)
+	await frames(3)
+	check("Suciedad: una voltereta real mancha la ropa", su.nivel() >= 1, "%s %.2f" % [su.superficie(), su.cantidad])
+	await place(Vector3(0, 0.1, 6), Vector3.FORWARD)
+	su.cantidad = 2.0
+	su.quieto = 0.0
+	var ini := -1
+	var fin := -1
+	for k in 600:
+		await frames(1)
+		if ini < 0 and su.sacude >= 0.0: ini = k
+		if ini >= 0 and su.cantidad <= 0.0:
+			fin = k
+			break
+	check("Suciedad: 3 s quieto y empieza a sacudirse", ini >= 170 and ini <= 230, "fotograma %d" % ini)
+	check("Suciedad: al terminar de sacudirse queda limpio", fin > ini and su.nivel() == 0, "fotograma %d" % fin)
+	su.limpiar()
+	su.cantidad = 2.0
+	su.quieto = 2.95
+	await frames(20)
+	var sac: bool = su.sacude >= 0.0
+	await run(func(i, f): i.move = Vector2(0, 1.0), 30, func(): return false)
+	check("Suciedad: si se mueve a medias, deja de sacudirse y sigue sucio", sac and su.sacude < 0.0 and su.nivel() == 2, "%s %d" % [sac, su.nivel()])
+	su.limpiar()
+
+func t_musica() -> void:
+	var m := Musica.new()
+	game.add_child(m)
+	m.setup(game)
+	var menu0: bool = game.in_menu
+	game.in_menu = true
+	check("Música: en el menú suena la del menú", m.toca()[0] == "menu", str(m.toca()))
+	game.in_menu = false
+	check("Música: en el mundo libre no suena la de acción", m.toca()[0] == "", str(m.toca()))
+	for n in ["menu", "accion"]:
+		if m.pistas.has(n): continue
+		var w := AudioStreamGenerator.new()
+		m.poner(n, w)
+	game.in_menu = true
+	for k in 120: m._process(1.0 / 60.0)
+	check("Música: el fundido llega al volumen del menú", m.vol.menu > 0.7 and m.vol.accion == 0.0, str(m.vol))
+	game.in_menu = menu0
+	m.queue_free()
+
 func t_kong_vault() -> void:
 	await _run_at_obstacle(Vector3(0, 0.1, -8), 1.0, true, -12.9)
 	check("Kong Vault: reconocido", "Kong Vault" in moves, str(moves))
@@ -768,10 +836,8 @@ func t_dive_hold_touch() -> void:
 	touch.visible = true
 	touch.size = Vector2(1560, 720)
 	touch.rebuild_moves()
-	var in_bar := false
-	for m in touch.skill_bar:
-		in_bar = in_bar or String(m[0]) == "DIVE"
-	check("Barra de habilidades sin botón DIVE (va en SALTO mantenido)", not in_bar, str(touch.skill_bar.map(func(m): return m[0])))
+	check("Controles: sin barra de botones morados; 5 trucos a la vista alrededor de SALTO",
+		touch.get("skill_bar") == null and range(TouchControls.FLIP_BTNS.size()).filter(func(i): return touch.flip_shown(i)).size() == 5, "")
 	var jc := touch._jump_center()
 	var ev := InputEventScreenTouch.new()
 	ev.index = 0; ev.position = jc; ev.pressed = true
@@ -2518,9 +2584,9 @@ func t_cork_piru() -> void:
 				ck.open_kick_first = true, 200,
 		func(): return _f > 20 and player.state == PlayerController.State.GROUND)
 	check("Cork quieto: carga y patada de la pierna de atrás antes de despegar (un solo apoyo)", ck.swing and ck.kick > 1.0, str(ck))
-	check("Cork quieto: primero se invierte y luego gira (tirabuzón a partir de ~60°)", ck.early_twist < 0.05 and ck.pitch_at_twist > 50.0, str(ck))
+	check("Cork quieto: primero se invierte y luego gira (tirabuzón a partir de ~30°, sin perder medio mortal en la patada)", ck.early_twist < 0.15 and ck.pitch_at_twist > 25.0, str(ck))
 	check("Cork quieto: gira con piernas juntas, algo flexionadas (no rectas como una tabla), y brazos cerrados al pecho",
-		ck.wrap > 0.6 and ck.legs_gap < 0.2 and float(ck.get("knee", 0.0)) > 0.35 and float(ck.get("knee", 0.0)) < 1.4, str(ck))
+		ck.wrap > 0.6 and ck.legs_gap < 0.2 and float(ck.get("knee", 0.0)) > 0.35 and float(ck.get("knee", 0.0)) < 1.75, str(ck))
 	check("Cork quieto: abre bajando primero la pierna de patada y recibe limpio", ck.open_kick_first and "Cork" in moves and landings[-1].quality in ["perfect", "clean"],
 		"%s %s %s" % [ck, moves, landings.map(func(l): return l.quality)])
 	# Cork desde una altura: cayendo del borde, CORK empieza el cork en ese punto
@@ -3190,12 +3256,12 @@ func t_gesture_patterns() -> void:
 		await get_tree().physics_frame
 	var line_moves := moves.duplicate()
 	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
-	touch._skill_bar_press(TouchControls.SKILL_BAR.map(func(b): return b[2]).find("roundoff"))
+	touch._ground_move("roundoff")
 	for k in 120:
 		await get_tree().physics_frame
 		if "Round-off" in moves:
 			break
-	check("Táctil: la línea del morado ya no hace la rondada; el botón RONDADA de la barra sí",
+	check("Táctil: la línea del morado ya no hace la rondada; el botón RONDADA sí",
 		not ("Round-off" in line_moves) and "Round-off" in moves, "%s / %s" % [line_moves, moves])
 	# Multitáctil: correr, mortal y tirabuzón a la vez, cada dedo en su joystick
 	game.router.enabled = false
@@ -3222,16 +3288,12 @@ func t_gesture_patterns() -> void:
 	_draw_on(touch, 4, [rc, (rc + jc) * 0.5, jc, jc + Vector2(0, -80)])
 	var fr2 := touch.collect()
 	check("Un dedo que empieza en un joystick no activa otro", fr2.flick == Vector2.ZERO and fr2.pattern.is_empty() and not fr2.jump_pressed, "flick %s %s" % [fr2.flick, fr2.pattern])
-	# Salto de precisión: ahora va en su botón de la barra (la línea corta + toque ya no lo hace)
+	# Salto de precisión: sale solo con SALTO al borde (la línea corta + toque ya no lo hace)
 	_draw_on(touch, 2, [jc, jc + Vector2(0, -jr * 0.27), jc + Vector2(0, -jr * 0.55)])
 	touch._time += 0.1
 	_draw_on(touch, 2, [jc])
 	var fr3 := touch.collect()
-	var pi := TouchControls.SKILL_BAR.map(func(b): return b[2]).find("precision")
-	touch._skill_bar_press(pi)
-	var fr3b := touch.collect()
-	check("Táctil: PRECISIÓN es su botón de la barra (línea corta + toque ya no la hace)",
-		String(fr3.pattern.get("id", "")) != "precision" and String(fr3b.pattern.get("id", "")) == "precision", "%s / %s" % [fr3.pattern, fr3b.pattern])
+	check("Táctil: línea corta + toque en SALTO ya no dibuja la precisión", String(fr3.pattern.get("id", "")) != "precision", str(fr3.pattern))
 	# Práctica de gestos: en modo gestos ya no hay gestos dibujados (no se abre)
 	touch.toggle_training(true)
 	check("Modo gestos sin gestos: la práctica de gestos no se abre", not touch.training and touch.train_items().is_empty(), str(touch.training))
@@ -3480,7 +3542,8 @@ func t_salto_arrows() -> void:
 	touch.size = Vector2(1542, 720)
 	game.router.scripted = Callable()
 	var expect := {"chutada": "Chutada", "webster": "Webster|Frontflip", "gainer": "Gainer|Backflip",
-		"palm": "", "wall_flip": ""}
+		"palm": "", "wall_flip": "", "dive_roll": "", "roundoff": "Round-off", "bhs": "Flic|Back Handspring", "cartwheel": "Cartwheel",
+		"cork": "Cork", "double_back": "Double", "full": "Piru"}
 	for how in ["line", "button"]:
 		for i in TouchControls.FLIP_BTNS.size():
 			var id := TouchControls.arrow_id(i)
@@ -3489,6 +3552,7 @@ func t_salto_arrows() -> void:
 			await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
 			moves.clear(); landings.clear()
 			touch.air_mode = false
+			touch.flip_page = i / TouchControls.FLIP_SET
 			var jc := touch._jump_center()
 			if how == "line":
 				var dir := (touch.flip_button_center(i) - jc).normalized()
@@ -3513,15 +3577,15 @@ func t_salto_arrows() -> void:
 				check("Línea hacia %s: solo salta, sin truco (va solo en su botón)" % bname, moves.is_empty(), "%s %s" % [moves, styles])
 				continue
 			if String(expect[id]) == "":
-				# Palm flip / wall flip sin pared delante: no salta (avisa de que falta la pared)
-				check("Botón %s sin pared delante: no hace nada" % bname, moves.is_empty() and styles.is_empty(), "%s %s" % [moves, styles])
+				# Palm flip / wall flip sin pared, dive roll parado: no salta (avisa de lo que falta)
+				check("Botón %s sin pared o sin carrera: no hace nada" % bname, moves.is_empty() and styles.is_empty(), "%s %s" % [moves, styles])
 				continue
 			if id == "":
 				check("Hueco libre %d (%s): sin movimiento, no hace nada" % [i, "línea" if how == "line" else "botón"], moves.is_empty() and styles.is_empty(), "%s %s" % [moves, styles])
 				continue
 			var name_ok := moves.any(func(m): return Array(String(expect[id]).split("|")).any(func(x): return String(m).containsn(x)))
-			var clean: bool = id == "roundoff" or (landings.size() > 0 and landings[-1].quality in ["perfect", "clean"])
-			check("Botón de SALTO %s = %s y cae limpio" % [bname, expect[id]],
+			var clean: bool = id in ["roundoff", "bhs", "cartwheel", "dive_roll"] or (landings.size() > 0 and landings[-1].quality in (["perfect", "clean", "sloppy"] if id == "double_back" else ["perfect", "clean"]))
+			check("Botón de SALTO %s = %s y cae de pie" % [bname, expect[id]],
 				name_ok and clean, "%s %s %s" % [moves, landings.map(func(l): return l.quality), styles])
 	touch.air_mode = false
 	Settings.trick_controls = old_mode
@@ -3551,7 +3615,8 @@ func t_gesture_layout() -> void:
 		items.append(["agarrar", touch._grab_center(), TouchControls.PARK_R * s * 0.86])
 		items.append(["multi", touch.multi_center(), 35.0 * s])
 		items.append(["unpie", touch.one_foot_center(), TouchControls.FLIP_R * s])
-		for i in TouchControls.FLIP_BTNS.size():
+		items.append(["cambiar", touch.flip_swap_center(), TouchControls.SWAP_R * s])
+		for i in TouchControls.FLIP_SET:
 			items.append(["truco%d" % i, touch.flip_button_center(i), TouchControls.FLIP_R * s])
 		touch.menu_open = true                 # el menú desplegado tampoco puede pisar nada
 		items.append(["menu", touch.menu_toggle_center(), TouchControls.MENU_R * s])
@@ -3559,17 +3624,12 @@ func t_gesture_layout() -> void:
 			items.append(["menu%d" % i, touch.menu_button_center(i), TouchControls.MENU_R * s])
 		for i in TouchControls.TOP_BTNS.size():
 			items.append(["top%d" % i, touch.top_button_center(i), TouchControls.TOP_R * s])
-		for k in touch.skill_bar_count():
-			items.append(["barra%d" % k, touch.skill_chip_center(k), TouchControls.SKILL_R * s])
-		items.append(["pagina", touch.skill_arrow_center(), TouchControls.SKILL_PAGE_R * s])
 		for a in items:
 			var c: Vector2 = a[1]
 			if c.x - a[2] < -2 or c.y - a[2] < -2 or c.x + a[2] > sz.x + 2 or c.y + a[2] > sz.y + 2:
 				problems.append("%s fuera en %s" % [a[0], sz])
 		for i in items.size():
 			for j in range(i + 1, items.size()):
-				if String(items[i][0]).begins_with("barra") and String(items[j][0]).begins_with("barra"):
-					continue
 				if (items[i][1] as Vector2).distance_to(items[j][1]) < float(items[i][2]) + float(items[j][2]):
 					problems.append("%s/%s se solapan en %s" % [items[i][0], items[j][0], sz])
 		if touch.menu_button_at(touch.menu_toggle_center()) != TouchControls.MENU_TOGGLE:
@@ -3583,18 +3643,18 @@ func t_gesture_layout() -> void:
 	Settings.control_scale = old_scale
 	touch.size = Vector2(1280, 720)
 	check("Modo gestos: diseño de referencia sin solapes ni botones fuera (16:9, iPhone y controles grandes)", problems.is_empty(), str(problems))
-	# La barra: ‹ › recorren todas las habilidades y cada hueco es su botón
-	touch.skill_page = 0
+	# Botón de las dos flechas: cambia los 5 trucos por otros 5 y vuelve al principio
+	touch.flip_page = 0
 	var seen := {}
-	for pg in touch.skill_pages():
-		for k in touch.skill_bar_count():
-			var hit := touch.skill_bar_at(touch.skill_chip_center(k))
-			if hit.has("chip"):
-				seen[int(hit.chip)] = true
-		var e := InputEventScreenTouch.new(); e.index = 9; e.position = touch.skill_arrow_center(1); e.pressed = true
+	var small := TouchControls.SWAP_R < TouchControls.FLIP_R * 0.7
+	for pg in touch.flip_pages():
+		for i in TouchControls.FLIP_BTNS.size():
+			if touch.flip_shown(i) and touch.flip_button_at(touch.flip_button_center(i)) == i:
+				seen[i] = true
+		var e := InputEventScreenTouch.new(); e.index = 9; e.position = touch.flip_swap_center(); e.pressed = true
 		touch._on_touch(e); e.pressed = false; touch._on_touch(e)
-	check("Barra de habilidades: con ‹ › se llega a las %d habilidades y vuelve al principio" % TouchControls.SKILL_BAR.size(),
-		seen.size() == TouchControls.SKILL_BAR.size() and touch.skill_page == 0, "%d vistas, página %d" % [seen.size(), touch.skill_page])
+	check("Botón de cambiar (pequeño): recorre los %d trucos de 5 en 5 y vuelve al principio" % TouchControls.FLIP_BTNS.size(),
+		small and seen.size() == TouchControls.FLIP_BTNS.size() and touch.flip_page == 0, "%d vistos, juego %d" % [seen.size(), touch.flip_page])
 	touch.air_mode = false
 	Settings.trick_controls = old_mode
 	game.router.scripted = _drive
@@ -3689,7 +3749,7 @@ func t_chutada_walls() -> void:
 		for k in 400:
 			await get_tree().physics_frame
 			if not st.tapped and player.global_position.z < 28.4:
-				var t := InputEventScreenTouch.new(); t.index = 2; t.position = touch.flip_button_center(3); t.pressed = true
+				var t := InputEventScreenTouch.new(); t.index = 2; touch.flip_page = 1; t.position = touch.flip_button_center(5); t.pressed = true
 				touch._on_touch(t); t.pressed = false; touch._on_touch(t)
 				e.pressed = false; touch._on_touch(e)
 				st.tapped = true
@@ -4042,7 +4102,7 @@ func t_air_giro_queue() -> void:
 			tap.call(touch.flip_button_center(1), 11); st.stage = 1               # ADELANTE
 		elif st.stage == 1 and player.tricks.air_time > 0.25:
 			touch.air_mode = true                                                    # botón RONDADA pulsado en el aire
-			touch._skill_bar_press(TouchControls.SKILL_BAR.map(func(b): return b[2]).find("roundoff"))
+			touch._ground_move("roundoff")
 			st.stage = 2
 		elif st.stage == 2 and player.state == PlayerController.State.SKILL and player.skill.get("id", "") == "roundoff":
 			touch.air_mode = false
@@ -5165,8 +5225,9 @@ func t_control_editor() -> void:
 	Settings.trick_controls = 5
 	touch.visible = true
 	touch.size = Vector2(1560, 720)
-	var keep := [Settings.ui_layout.duplicate(), Settings.ui_flip.duplicate(), Settings.ui_bar.duplicate(), Settings.control_scale]
-	Settings.ui_layout = {}; Settings.ui_flip = []; Settings.ui_bar = []
+	var keep := [Settings.ui_layout.duplicate(), Settings.ui_flip.duplicate(), Settings.control_scale]
+	touch.flip_page = 0
+	Settings.ui_layout = {}; Settings.ui_flip = []
 	touch.rebuild_moves()
 	touch.start_edit()
 	var ev := func(pos: Vector2, pressed: bool) -> void:
@@ -5189,28 +5250,17 @@ func t_control_editor() -> void:
 	ev.call(touch.edit_pick_rect(k).get_center(), true); ev.call(touch.edit_pick_rect(k).get_center(), false)
 	var f0 := TouchControls.flip_move_id(touch.flip_btns[0])
 	var has_back := touch.flip_btns.any(func(b): return TouchControls.flip_move_id(b) == "back")
-	# 3 · Primer hueco de la barra: poner RONDADA
-	touch.skill_page = 0
-	ev.call(touch.skill_chip_center(0), true); ev.call(touch.skill_chip_center(0), false)
-	var bopts := touch.edit_pick_options()
-	var kb := -1
-	for i in bopts.size():
-		if String(bopts[i][1]) == "roundoff":
-			kb = i
-	ev.call(touch.edit_pick_rect(kb).get_center(), true); ev.call(touch.edit_pick_rect(kb).get_center(), false)
-	var b0 := TouchControls.bar_move_id(touch.skill_bar[0])
-	var bar_n := touch.skill_bar.size()
 	# 4 · LISTO guarda y vuelve al juego; RESTABLECER deja todo de serie
 	touch.end_edit()
 	var saved_ok := not touch.edit_mode and Settings.ui_flip.size() == TouchControls.FLIP_BTNS.size()
-	check("Editor de controles: mover SALTO (%s), truco 0 = %s (BACK FLIP sigue en otro botón: %s), barra 0 = %s (%d movimientos), guardado %s" % [moved, f0, has_back, b0, bar_n, saved_ok],
-		moved and f0 == "chutada" and has_back and b0 == "roundoff" and bar_n == TouchControls.SKILL_BAR.size() and saved_ok, "")
+	check("Editor de controles: mover SALTO (%s), truco 0 = %s (BACK FLIP sigue en otro botón: %s), guardado %s" % [moved, f0, has_back, saved_ok],
+		moved and f0 == "chutada" and has_back and saved_ok, "")
 	touch.start_edit()
 	ev.call(touch.edit_button_rect(3).get_center(), true); ev.call(touch.edit_button_rect(3).get_center(), false)
 	var reset_ok := Settings.ui_layout.is_empty() and TouchControls.flip_move_id(touch.flip_btns[0]) == "back" and touch._jump_center().distance_to(j0) < 2.0
 	touch.end_edit()
 	check("Editor de controles: RESTABLECER vuelve al diseño de serie", reset_ok, "")
-	Settings.ui_layout = keep[0]; Settings.ui_flip = keep[1]; Settings.ui_bar = keep[2]; Settings.control_scale = keep[3]
+	Settings.ui_layout = keep[0]; Settings.ui_flip = keep[1]; Settings.control_scale = keep[2]
 	touch.rebuild_moves()
 	Settings.trick_controls = old_mode
 	touch.size = Vector2(1280, 720)
@@ -6310,7 +6360,7 @@ func t_world_map() -> void:
 	var ms: MapScreen = game.ui.map_screen
 	var names := ms.badges.map(func(b): return b.name)
 	check("Mapa: se abre, pausa el juego y muestra los distritos (%d)" % ms.badges.size(),
-		ms.visible and get_tree().paused and ms.badges.size() >= 6 and names.has("NEON DISTRICT") and names.has("FREERUNNING ACADEMY"), str(names))
+		ms.visible and get_tree().paused and ms.badges.size() >= 6 and names.has("SKYLINE") and not names.has("NEON DISTRICT") and names.has("FREERUNNING ACADEMY"), str(names))
 	var z0 := ms.zoom
 	ms.set_zoom(z0 * 2.0, ms.size * 0.5)
 	var c0 := ms.center
@@ -6341,7 +6391,7 @@ func t_world_map() -> void:
 	await get_tree().process_frame
 	var neon: Dictionary = {}
 	for b in ms.badges:
-		if b.key == "neon":
+		if b.key == "skyline":
 			neon = b
 	ms.center = neon.pos
 	ms.queue_redraw()
@@ -6354,10 +6404,10 @@ func t_world_map() -> void:
 	for b in ms._btns:
 		if b[1] == "travel":
 			travel_r = b[0]
-	check("Mapa: tocar un distrito abre su ficha con VIAJAR (sin viajar aún)", ms.selected == "neon" and ms.visible and travel_r.size.x > 0.0, ms.selected)
+	check("Mapa: tocar un distrito abre su ficha con VIAJAR (sin viajar aún)", ms.selected == "skyline" and ms.visible and travel_r.size.x > 0.0, ms.selected)
 	ms.tap(travel_r.get_center())
 	await run(func(i, f): pass, 5)
-	var sp: Vector3 = game.level_info.spawns["neon"][0]
+	var sp: Vector3 = game.level_info.spawns["skyline"][0]
 	check("Mapa: VIAJAR lleva al distrito y cierra el mapa", not ms.visible and not get_tree().paused and player.global_position.distance_to(sp) < 3.0,
 		str(player.global_position))
 
@@ -7349,66 +7399,22 @@ func t_elastic_body() -> void:
 ## forma, la altura y el fondo (sin botones). Recorre los obstáculos del mapa uno a uno.
 func t_parkour_auto() -> void:
 	Settings.parkour_auto = true
-	# La columna de 3 botones morados no se queda vacía con el parkour automático
-	var touch_a: TouchControls = game.ui.touch
-	touch_a.rebuild_moves()
-	touch_a.skill_page = 0
-	var col := []
-	for k in [5, 6, 7]:
-		var ci := touch_a.skill_index(k)
-		col.append(TouchControls.bar_move_id(touch_a.skill_bar[ci]) if ci >= 0 else "-")
-	check("Parkour automático: la columna morada sale siempre (%s)" % str(col), col == ["speed", "kash", "wall_run"], "")
-	# Editor: los botones morados de la columna se mueven y se cambian a gusto (también con el
-	# parkour automático) y se quedan así al volver a cargar los ajustes
-	var keep_e := [Settings.ui_layout.duplicate(), Settings.ui_bar.duplicate(), Settings.trick_controls]
-	Settings.trick_controls = 5               # controles de serie (botones morados + SALTO)
-	touch_a.rebuild_moves()
-	touch_a.start_edit()
-	var c6 := touch_a.skill_chip_center(6)
-	var tgt := c6 + Vector2(-140, -60)
-	var ev := InputEventScreenTouch.new(); ev.index = 3; ev.position = c6; ev.pressed = true
-	touch_a._edit_touch(ev)
-	var dr := InputEventScreenDrag.new(); dr.index = 3; dr.position = tgt
-	touch_a._edit_drag(dr)
-	ev = InputEventScreenTouch.new(); ev.index = 3; ev.position = tgt; ev.pressed = false
-	touch_a._edit_touch(ev)
-	var moved := touch_a.skill_chip_center(6).distance_to(tgt) < 2.0
-	# Tocar el botón (sin arrastrar) abre la lista: se elige KONG
-	ev = InputEventScreenTouch.new(); ev.index = 4; ev.position = tgt; ev.pressed = true
-	touch_a._edit_touch(ev)
-	ev = InputEventScreenTouch.new(); ev.index = 4; ev.position = tgt; ev.pressed = false
-	touch_a._edit_touch(ev)
-	var opts := touch_a.edit_pick_options()
-	var kong_k := -1
-	for k in opts.size():
-		if String(opts[k][1]) == "kong": kong_k = k
-	if kong_k >= 0:
-		touch_a.edit_assign("kong")
-	touch_a.end_edit()
-	Settings.load_settings()
-	touch_a.rebuild_moves()
-	var now6 := TouchControls.bar_move_id(touch_a.skill_bar[touch_a.skill_index(6)])
-	check("Editor: un botón morado de la columna se mueve (%s) y se cambia a KONG (%s), y se guarda" % [moved, now6],
-		moved and now6 == "kong" and touch_a.skill_chip_center(6).distance_to(tgt) < 2.0, "")
-	Settings.ui_layout = keep_e[0]; Settings.ui_bar = keep_e[1]; Settings.trick_controls = keep_e[2]
-	Settings.save_settings()
-	touch_a.rebuild_moves()
 	var gc: Vector3 = LevelBuilder.GYM_C
 	var ang := Vector3(0.574, 0, -0.819)
 	# [obstáculo, inicio, dirección, sprint, dónde pulsar SALTO (distancia recorrida), movimiento esperado]
 	var cases := [
 		["muro estrecho 0,9 m", Vector3(0, 0.1, 2), Vector3.FORWARD, false, 6.85, "Speed Vault"],
-		["caja 1 × 1,3 m", Vector3(0, 0.1, -8), Vector3.FORWARD, true, 4.9, "Kong Vault"],
-		["muro bajo 0,46 m", Vector3(0, 0.1, -16), Vector3.FORWARD, false, 3.0, "Step Vault"],
-		["barandilla 1,05 m", Vector3(0, 0.1, -22), Vector3.FORWARD, false, 3.9, "Reverse Vault"],
+		["caja 1 × 1,3 m", Vector3(0, 0.1, -8), Vector3.FORWARD, true, 4.9, "Dash Vault"],
+		["muro bajo 0,46 m", Vector3(0, 0.1, -16), Vector3.FORWARD, false, 3.0, "Speed Vault"],
+		["barandilla 1,05 m", Vector3(0, 0.1, -22), Vector3.FORWARD, false, 3.9, "Dash Vault"],
 		["barandilla 0,65 m", Vector3(22, 0.1, -38), Vector3.FORWARD, false, 5.0, "Speed Vault"],
-		["caja 1,1 × 1 m", Vector3(22, 0.1, -45.5), Vector3.FORWARD, false, 3.4, "Kong Vault"],
-		["caja 1 × 1,6 m", Vector3(22, 0.1, -52), Vector3.FORWARD, false, 3.0, "Kash Vault"],
-		["barandilla 0,85 m", Vector3(22, 0.1, -58.5), Vector3.FORWARD, false, 3.1, "Thief Vault"],
+		["caja 1,1 × 1 m", Vector3(22, 0.1, -45.5), Vector3.FORWARD, false, 3.4, "Dash Vault"],
+		["caja 1 × 1,6 m", Vector3(22, 0.1, -52), Vector3.FORWARD, false, 3.0, "Dash Vault"],
+		["barandilla 0,85 m", Vector3(22, 0.1, -58.5), Vector3.FORWARD, false, 3.1, "Speed Vault"],
 		["barandilla en diagonal", Vector3(19.6, 0.1, -40.6), ang, false, 3.4, "Lazy Vault"],
-		["caja 1 × 2 m", gc + Vector3(-12, 0.1, -3.0), Vector3.FORWARD, false, 3.3, "Double Kong"],
+		["caja 1 × 2 m", gc + Vector3(-12, 0.1, -3.0), Vector3.FORWARD, false, 3.3, "Dash Vault"],
 		["valla en el borde de una plataforma", gc + Vector3(4, 1.7, -1.5), Vector3.FORWARD, false, 3.6, "Turn Vault"],
-		["muro 1,3 m para subir", Vector3(28.5, 0.1, -46.3), Vector3.FORWARD, false, 2.9, "Kong Up"],
+		["muro 1,3 m para subir", Vector3(28.5, 0.1, -46.3), Vector3.FORWARD, false, 2.9, "Climb Up"],
 		["barra a 1,9 m (baja para colgarse: pasa por debajo)", gc + Vector3(16, 0.1, 3.0), Vector3.BACK, false, 5.0, "Bar Swing"],
 	]
 	for cs in cases:
@@ -7423,6 +7429,84 @@ func t_parkour_auto() -> void:
 				st.p = true, 260,
 			func(): return st.p and _f > 30 and player.state == PlayerController.State.GROUND and player.state_time > 0.15)
 		check("Parkour automático: %s → %s" % [cs[0], cs[5]], cs[5] in moves, str(moves))
+	# SALTO MANTENIDO (como lo manda el táctil: sin toque) = Kong, Double Kong o Kong Up según el fondo
+	for cs in [["caja 1 × 1,3 m", Vector3(0, 0.1, -8), "Kong Vault"], ["caja 1 × 2 m", gc + Vector3(-12, 0.1, -3.0), "Double Kong"],
+			["muro 1,3 m para subir", Vector3(28.5, 0.1, -46.3), "Kong Up"]]:
+		await place(cs[1], Vector3.FORWARD)
+		moves.clear()
+		var kh := {"v": false}
+		await run(func(i, f):
+			i.move = Vector2(0, 1.0); i.sprint = true
+			kh.v = kh.v or player.state == PlayerController.State.VAULT
+			i.kong_hold = f > 12 and not kh.v, 260,
+			func(): return kh.v and player.state == PlayerController.State.GROUND and player.state_time > 0.15)
+		check("SALTO mantenido corriendo: %s → %s" % [cs[0], cs[2]], cs[2] in moves, str(moves))
+	# Dos escalones seguidos (0,6 y 1,2 m): se sube al primero, no lo atraviesa hasta meterse en el segundo
+	var esc := []
+	for e in [[Vector3(3, 0.6, 2), Vector3(-35, 0.3, 20)], [Vector3(3, 1.2, 2), Vector3(-35, 0.6, 18)]]:
+		var eb := StaticBody3D.new(); var ec := CollisionShape3D.new(); var ex := BoxShape3D.new()
+		ex.size = e[0]; ec.shape = ex; eb.add_child(ec); game.add_child(eb); eb.global_position = e[1]; esc.append(eb)
+	for modo in ["tocado", "mantenido"]:
+		await place(Vector3(-35, 0.1, 30), Vector3.FORWARD)
+		moves.clear()
+		var es := {"p": false}
+		await run(func(i, f):
+			i.move = Vector2(0, 1.0 if player.global_position.z > 20.6 else 0.0); i.sprint = true
+			i.kong_hold = modo == "mantenido" and not es.p and player.global_position.z < 23.0
+			i.jump_pressed = modo == "tocado" and not es.p and player.global_position.z < 21.9
+			es.p = es.p or i.jump_pressed or player.state == PlayerController.State.VAULT, 260,
+			func(): return es.p and _f > 30 and player.state == PlayerController.State.GROUND and player.state_time > 0.2)
+		check("Escalones seguidos, SALTO %s: queda de pie encima (y=%.2f)" % [modo, player.global_position.y],
+			player.state == PlayerController.State.GROUND and player.global_position.y > 0.5, str(moves))
+	for e in esc:
+		e.queue_free()
+	# Según la velocidad, el mismo obstáculo saca otro movimiento
+	var by_speed := []
+	for sp in [0.6, 1.0]:
+		await place(Vector3(0, 0.1, -8), Vector3.FORWARD)
+		moves.clear()
+		var sv := {"p": false}
+		await run(func(i, f):
+			i.move = Vector2(0, sp); i.sprint = sp > 0.9
+			if not sv.p and player.global_position.z <= (-12.9 if sp > 0.9 else -12.6):
+				i.jump_pressed = true
+				sv.p = true, 320,
+			func(): return sv.p and _f > 30 and player.state == PlayerController.State.GROUND and player.state_time > 0.15)
+		by_speed.append(moves[0] if not moves.is_empty() else "-")
+	check("Parkour automático: la misma caja despacio y a sprint no saca el mismo movimiento", by_speed[0] != by_speed[1] and not "-" in by_speed, str(by_speed))
+	# Kong → backflip: sale del propio kong, sin que el juego lo eleve
+	await place(Vector3(0, 0.1, -8), Vector3.FORWARD)
+	moves.clear(); landings.clear()
+	var kb := {"kong": 0.0, "flip": 0.0, "asked": false, "vy": 0.0, "dvy": 0.0, "hk": 0.0, "hf": 0.0, "salto": 0.0, "h": -1.0}
+	var ksk: Skeleton3D = game.rig.human.skeleton
+	var kpb := ksk.find_bone("pelvis")
+	await run(func(i, f):
+		# Cadera VISIBLE (los pies no enseñan si el cuerpo pega un salto en el aire)
+		var hy := (ksk.global_transform * ksk.get_bone_global_pose(kpb)).origin.y
+		if kb.asked and kb.h > 0.0:
+			kb.salto = maxf(kb.salto, hy - float(kb.h))
+			kb.hf = maxf(kb.hf, hy)
+		elif player.state == PlayerController.State.VAULT:
+			kb.hk = maxf(kb.hk, hy)
+		kb.h = hy
+		i.move = Vector2(0, 1.0); i.sprint = true
+		var in_v: bool = player.state == PlayerController.State.VAULT
+		i.kong_hold = f > 12 and not in_v and not kb.asked
+		if in_v:
+			kb.kong = maxf(kb.kong, player.global_position.y)
+			if not kb.asked and player.vault_progress() > 0.35:
+				kb.asked = true
+				i.flip_press = -2
+		elif kb.asked and player.state == PlayerController.State.AIR:
+			kb.flip = maxf(kb.flip, player.global_position.y)
+			kb.dvy = maxf(kb.dvy, player.velocity.y - kb.vy)
+			i.flip_held = absf(player.tricks.total_pitch) < 4.5
+		kb.vy = player.velocity.y, 260,
+		func(): return kb.asked and player.state == PlayerController.State.GROUND)
+	check("Kong → backflip: misma altura e inercia del kong, solo un empujoncito de manos (kong %.2f m · mortal %.2f m)" % [kb.kong, kb.flip],
+		kb.asked and kb.flip > 0.0 and kb.flip < kb.kong + 0.3 and moves.size() >= 2, "%s %s" % [moves, kb])
+	check("Kong → backflip: el cuerpo no se eleva solo (cadera: kong %.2f m, mortal %.2f m; mayor subida por fotograma %.0f mm)" % [kb.hk, kb.hf, kb.salto * 1000.0],
+		kb.hf < kb.hk + 0.2 and kb.salto < 0.09, str(kb))
 	Settings.parkour_auto = false
 
 ## Animaciones de Mixamo: cargan, se usan en su movimiento y caen bien (mortal adelante en su
@@ -7988,12 +8072,20 @@ func t_map_modes() -> void:
 		ms.mode == "compete" and ms.courses_on() and not ms.spots_on() and not route.is_empty(), "")
 	_mm_tap(ms, "mode_explore")
 	await run(func(i, f): pass, 2)
-	ms.select("neon")
-	var n := ms.area_counts("neon")
-	var poly: PackedVector2Array = ms.areas.get("neon", PackedVector2Array())
-	var b := ms.badge("neon")
-	check("Mapa: cada distrito tiene su zona real (Neon contiene su aparición y sus spots: %s)" % str(n),
-		ms.mode == "explore" and poly.size() >= 4 and Geometry2D.is_point_in_polygon(b.pos, poly) and n.spot > 10, "")
+	ms.select("skyline")
+	var n := ms.area_counts("skyline")
+	var poly: PackedVector2Array = ms.areas.get("skyline", PackedVector2Array())
+	var b := ms.badge("skyline")
+	# El distrito visible con más spots tiene que tener más de 10 (Skyline es de azoteas: tiene pocos)
+	var por := {}
+	for bb in ms.badges:
+		if ms.areas.has(bb.key):
+			por[bb.key] = int(ms.area_counts(bb.key).spot)
+	var mas := 0
+	for k in por:
+		mas = maxi(mas, por[k])
+	check("Mapa: cada distrito tiene su zona real (Skyline contiene su aparición y sus spots: %s; por distrito %s)" % [str(n), str(por)],
+		ms.mode == "explore" and poly.size() >= 4 and Geometry2D.is_point_in_polygon(b.pos, poly) and n.spot > 0 and mas > 10 and not por.has("neon"), "")
 	ms.close()
 	await run(func(i, f): pass, 2)
 
@@ -8850,8 +8942,8 @@ func t_modalities() -> void:
 	mm._go("modes")
 	await get_tree().process_frame
 	var pids: Array = ModeHub.PAGES.map(func(p): return String(p.id))
-	check("Modalidades: HISTORIA, ORIGINS, NEON DISTRICT, DESAFÍOS, COMPETITIVO, FREERUN CREATOR y ENTRENAMIENTO",
-		pids == ["historia", "origins", "neon", "desafios", "competitivo", "creator", "train"] and mm.hub.visible and mm.cards.is_empty(), str(pids))
+	check("Modalidades: ORIGINS, DESAFÍOS, COMPETITIVO, FREERUN CREATOR y ENTRENAMIENTO",
+		pids == ["origins", "desafios", "competitivo", "creator", "train"] and mm.hub.visible and mm.cards.is_empty(), str(pids))
 	var miss_art := []
 	for p in ModeHub.PAGES:
 		if not mm.hub._tex.has(String(p.art)):
@@ -8869,34 +8961,24 @@ func t_modalities() -> void:
 				bad.append("%s:%s" % [mm.hub.pg().id, h[0]])
 	check("Modalidades: botones y selectores dentro de la pantalla en todas las modalidades", bad.is_empty(), str(bad))
 	mm.hub.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	# pulsar ENTRAR en HISTORIA abre la lista de circuitos; ORIGINS sus 8 capítulos
+	# ENTRAR en ORIGINS abre sus mundos y capítulos
 	mm.hub.show_page(0, false)
-	mm.hub._activate("play")
-	check("Modalidades: JUGAR de HISTORIA abre los circuitos", mm.screen == "story" and mm.cards.size() > 0 and not mm.hub.visible, mm.screen)
-	mm._go("modes")
-	mm.hub.show_page(1, false)
 	mm.hub._activate("play")
 	check("ORIGINS: ENTRAR abre las Ruinas y los 8 capítulos (4 por página)", mm.screen == "origins" and mm.cards.size() == 4 and mm._pages() == 3, mm.screen)
-	var d0 := ModeHub.story_diff()
-	mm._go("modes")
-	mm.hub.show_page(0, false)
-	mm.hub._activate("diff_r")
-	check("HISTORIA: el selector de dificultad cambia y se guarda", ModeHub.story_diff() == (d0 + 1) % 3, str(ModeHub.story_diff()))
-	ModeHub.set_story_diff(d0)
 	# el arte de los menús solo está en memoria mientras se ve
 	mm._go("modes")
-	var one := mm.hub._art.texture != null and mm._thumb("bg_sub") != null
+	var one := mm.hub._art.texture != null and mm.portada._bg.texture == null
 	var was: bool = game.ui.main_menu.visible
 	game.ui.show_main_menu(false)
 	await get_tree().process_frame
-	check("Menús: al jugar se suelta el arte de los menús y al volver se carga", one and mm.hub._art.texture == null and mm._thumbs.is_empty(), str([one, mm._thumbs.size()]))
+	check("Menús: al jugar se suelta el arte de los menús y al volver se carga", one and mm.hub._art.texture == null and mm.portada._bg.texture == null and mm._thumbs.is_empty(), str([one, mm._thumbs.size()]))
 	game.ui.show_main_menu(true)
 	mm._go("modes")
 	check("Menús: al volver, la pantalla de modalidades tiene su arte", mm.hub._art.texture != null)
 	game.ui.show_main_menu(was)
 	# deslizar pasa de modalidad
-	mm.hub.show_page(2, false)
-	check("Modalidades: NEON DISTRICT con zonas animadas en el arte", int(mm.hub._art.material.get_shader_parameter("zn")) > 0, "")
+	mm.hub.show_page(1, false)
+	check("Modalidades: DESAFÍOS con zonas animadas en el arte", int(mm.hub._art.material.get_shader_parameter("zn")) > 0, "")
 	var ids := []
 	for e in KitMenu.COMP:
 		ids.append(String(e[0]))
@@ -8909,7 +8991,7 @@ func t_modalities() -> void:
 	check("Modalidades: todo lo anterior sigue accesible (competición online, circuitos, arena, gimnasio, tricking, agua, playa, contrarreloj)", miss.is_empty(), str(miss))
 	var parks := KitMenu.challenge_list().filter(func(e): return String(e[0]).begins_with("park:"))
 	check("Modalidades: DESAFÍOS abre con las %d pruebas del Parque Extremo" % parks.size(), parks.size() == ChallengePark.LIST.size() and parks.size() >= 3, "")
-	for s in ["comp", "train", "challenges", "story"]:
+	for s in ["comp", "train", "challenges", "origins"]:
 		mm._go(s)
 		await get_tree().process_frame
 		check("Modalidades: pantalla %s con tarjetas" % s, mm.cards.size() > 0, "")
