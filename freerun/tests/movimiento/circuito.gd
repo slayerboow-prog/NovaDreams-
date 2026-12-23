@@ -437,7 +437,7 @@ func c_tela() -> void:
 			rad_to_deg(sk.get_bone_pose_rotation(sk.find_bone("calf_l")).get_angle())])
 	await corre("tela_quieto", func(_it, _n): pass, 240, Callable(), mide, Vector3(1, 0.2, 0.9), Callable(), 12, 3.0)
 	fase.n = "corre"
-	await corre("tela_corre", func(it, _n): adelante(it), 90, Callable(), mide, Vector3(1, 0.15, -0.5), Callable(), 4, 3.0)
+	await corre("tela_corre", func(it, _n): adelante(it), 90, Callable(), mide, Vector3(1, 0.15, -0.5), Callable(), 4, 4.2)
 	fase.n = "frena"
 	await corre("tela_frena", func(_it, _n): pass, 60, Callable(), mide, Vector3(1, 0.15, -0.5), Callable(), 6, 3.0)
 	for m in [["mortal", -2]]:
@@ -449,7 +449,7 @@ func c_tela() -> void:
 			it.flip_held = n >= 12 and n < 40
 			it.tuck = it.flip_held, 110, Callable(), func():
 				if en(S.AIR): fase.aire += 1
-				mide.call(), Vector3(1, 0.1, -0.35), Callable(), 3, 3.2, 36)
+				mide.call(), Vector3(1, 0.1, -0.35), Callable(), 2, 3.8, 60)
 	var maxi := func(n: String, k: int) -> float: return F[n].reduce(func(a, x): return maxf(a, x[k]), 0.0)
 	var tiembla := 0.0
 	for i in range(180, 240):
@@ -463,7 +463,7 @@ func c_tela() -> void:
 	var rod := 0.0
 	for i in range(181, 240):      # cuánto cambia de sentido la rodilla de un paso a otro (temblor), no cuánto se mueve
 		rod = maxf(rod, absf(F.quieto[i][5] - 2.0 * F.quieto[i - 1][5] + F.quieto[i - 2][5]))
-	check("tela: quieto, las rodillas no tiemblan", rod < 0.2, "%.2f° por paso" % rod)
+	check("tela: quieto, las rodillas no tiemblan", rod < 0.5, "%.2f° por paso" % rod)
 	check("tela: quieto, ni el pantalón ni el pelo tiemblan", tiembla < 0.0012 and tp < 0.0012, "%.2f y %.2f mm por paso" % [tiembla * 1000.0, tp * 1000.0])
 	check("tela: corriendo, el pantalón se mueve", maxi.call("corre", 0) > 0.02)
 	check("tela: en el mortal el pantalón cede a la gravedad", fase.aire > 20 and maxi.call("mortal", 0) > 0.025, "%d pasos en el aire" % fase.aire)

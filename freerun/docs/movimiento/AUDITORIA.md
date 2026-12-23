@@ -192,17 +192,21 @@ En la normal, de 0,5 a 1,6 s no es captura: son tres posturas construidas articu
 | Comprobación | Normal | Fuerte |
 |---|---|---|
 | Duración | 2,8 s | 2,7 s |
-| Fuera de rango humano | Cadera izquierda, hasta 108° de apertura en 23 cuadros, al apoyarse en esa rodilla; cadera derecha en 6; rodilla izquierda 160° en 9; tronco de lado 38° en 8 | La misma cadera, 29 cuadros |
-| Suelo (medido en el juego) | Hunde 1,6 cm, flota 2,1 cm como mucho | Hunde 1,5 cm, flota 3,2 cm como mucho |
-| Pantalón a través de la camiseta (muestras cada 5) | 211 | 162 |
+| Fuera de rango humano | Caderas y rodillas dentro. Leve: tobillo izquierdo (−38° en 4 cuadros y girado 42° en 4) y tronco de lado 38° en 8 | Caderas y rodillas dentro. Leve: tobillos (−38°, 5 y 10 cuadros; girado 42° en 4) y tronco de lado 38° en 8 |
+| Suelo (medido en el juego) | Hunde 1,6 cm, flota 4,1 cm como mucho | Hunde 1,5 cm, flota 4,5 cm como mucho |
+| Pantalón a través de la camiseta (muestras cada 5) | 119 (antes 211) | 101 (antes 162) |
 | Inspección visual | Frente y costado, los dos lados | Frente y costado, los dos lados |
 | Rendimiento | Sin medir | Sin medir |
 | Validada en iPhone | No | No |
 
-La caída hacia atrás aprobada da 160 muestras con la misma medida.
+La caída hacia atrás aprobada da 143 (antes 160) con la misma medida.
 
 **Errores corregidos por el camino**
 
+- Al incorporarse, la pierna de atrás salía despedida hacia fuera con la rodilla en el aire (visto por el usuario; cadera a 108°):
+  ahora el pie queda clavado de puntera, la rodilla pasa por delante de la cadera y da un solo paso (`recoge_atras`).
+- En la fuerte, la pierna derecha giraba 71° sobre sí misma y los pies se cruzaban: limitado a unos 45° (`torsion`) y pies separados.
+- El pantalón asomaba por la ingle: la parte siempre tapada va 3 cm más adentro (`tools/atleta/ingle.py`).
 - La normal se quedaba sentada en el suelo y miraba al frente al caer (visto por el usuario): ahora mira y busca el suelo con las palmas.
 - Pierna derecha retorcida hasta 154° en la primera rodada normal: se unían dos capturas con las piernas cruzadas al revés.
 - La captura recoge los pies con dos pasitos al levantarse: ahora el delantero queda clavado y solo el otro da un paso.
@@ -210,6 +214,23 @@ La caída hacia atrás aprobada da 160 muestras con la misma medida.
   `atleta_camiseta.gd`). Con la cadera a más de 90° queda pellizcada (`PLIEGUE`). Afecta a todos los movimientos.
 
 El kip-up queda solo para la caída hacia atrás.
+
+## Pantalón y pelo (petición del usuario, 23-12-2026)
+
+| | Pantalón | Pelo |
+|---|---|---|
+| Qué es | 16 puntos de tela, 4 alrededor de cada muslo y de cada pantorrilla (`atleta_pernera.gd`) | Dos muelles y el retraso al girar la cabeza; el sombreador mueve cada mechón según su largo (`atleta_vaiven.gd`) |
+| Responde a | Peso, inercia, aire, temblor con la velocidad, suelo. Tirante en la rodilla y suelto detrás | Peso (boca abajo se levanta), inercia y aire |
+| Medido | Hasta 5,8 cm corriendo y 6,0 cm en el mortal; nunca más de 1 cm hacia la pierna | Hasta 2,2 cm en las puntas |
+| Quieto | 0,8 mm por paso | 0,9 mm por paso |
+| Rendimiento en iPhone | Sin medir | Sin medir. El pelo pasa de 24.772 a 41.276 triángulos |
+
+**Pelo con claros:** eran dos cosas, un brillo gris en banda que parecía cuero cabelludo y una zona sin mechones detrás de la oreja
+(el generador situaba la oreja 4 cm más atrás). Ahora hay más mechones, con el mismo largo, y nacen del remolino (`tools/atleta/pelo.py`,
+`pelo_glb.py`).
+
+**Fallo antiguo encontrado al medir la tela:** en reposo la rodilla saltaba unos 3° en cada fotograma, porque el pie se subía al rozar el
+suelo y se volvía a bajar a ciegas. Corregido en `_tobillos` (`human_model.gd`).
 
 ## Baterías: referencia única
 
