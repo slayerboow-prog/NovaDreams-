@@ -1,6 +1,6 @@
 ## PROJECT FREERUN · atleta premium, paso 4: texturas (python3 + OpenCV + SciPy).
 ##   python3 tools/atleta/texturas.py <trabajo> <assets/characters/atleta> <telas ambientCG> <piel MakeHuman> <normal Aksel> <zapatilla>
-## Suma al relieve horneado los dobladillos, costuras fruncidas y pespuntes; pinta piel, pelo, zapatilla y el logotipo.
+## Suma al relieve horneado los dobladillos, costuras fruncidas y pespuntes; pinta piel, zapatilla y el logotipo.
 import sys, os, numpy as np, cv2
 from PIL import Image
 math_tau = 2 * np.pi
@@ -94,17 +94,7 @@ grasa = np.where(M & cab, np.exp(-(x ** 2 / .0012)) * st(-.02, -.10, y), 0); lab
 ru = .56 - .12 * grasa - .16 * labio + .30 * pelo + .05 * np.clip(medio, -1, 1) + .05 * np.clip(fino, -1, 1); fina = np.where(M & cab, st(.062, .080, np.abs(x)) * (y > -.09) * (y < .03) * (zz < 1.83) * (zz > 1.72), 0)
 guarda("piel_m.png", cv2.resize(np.dstack([ao * 255, ru * 255, fina * 255]).astype(np.float32), (1024, 1024), interpolation=cv2.INTER_AREA))
 
-# ------------------------------------------------------------------ pelo: 4 mechones con hebras que se juntan en la punta
-H, Wd, K = 1024, 256, 3; at = np.zeros((H, Wd * 4, 3), np.float32)
-for m in range(4):
-    a = np.zeros((H, Wd), np.float32); lu = np.zeros((H, Wd), np.float32); r = np.random.default_rng(50 + m); nm = [110, 95, 125, 80][m]; grupos = r.uniform(.2, .8, 3 + m % 2)
-    for k in range(nm):
-        x0 = r.uniform(.04, .96); g = grupos[np.argmin(np.abs(grupos - x0))]; xf = g + (x0 - g) * r.uniform(.15, .75); fin = r.uniform(.55, 1.0); t = np.linspace(0, 1, 60); xx = x0 + (xf - x0) * t ** 1.6 + .02 * np.sin(t * r.uniform(2, 6) + r.uniform(0, 6)); yy = t * fin; lz = r.uniform(.35, 1.0); g0 = r.uniform(2.6, 5.2)
-        capa = np.zeros((H, Wd), np.uint8)
-        for q in range(59): cv2.line(capa, (int(xx[q] * Wd * 16), int(yy[q] * H * 16)), (int(xx[q + 1] * Wd * 16), int(yy[q + 1] * H * 16)), 255, max(1, int(round(g0 * (1 - t[q] ** 2.2) + .8))), cv2.LINE_AA, 4)
-        c = capa / 255; lu = lu * (1 - c) + lz * c; a = np.maximum(a, c)
-    f = np.linspace(0, 1, H)[:, None]; a = np.maximum(a, (1 - st(.0, .30, f)) * (np.abs(np.linspace(-1, 1, Wd))[None] < .9)); lu *= .92 + .16 * np.random.default_rng(m).random((1, Wd)); at[:, m * Wd:(m + 1) * Wd] = np.dstack([lu, a, np.broadcast_to(1 - f, (H, Wd))])
-at = cv2.resize(at, (512, 512), interpolation=cv2.INTER_AREA); guarda("pelo.png", at * 255)
+# el pelo tiene su propia textura: pelo_tex.py
 
 # ------------------------------------------------------------------ zapatilla: blanco / gris / negro con acento cobre
 c = lee(ZAPA + "/im4.jpg") / 255; mx, mn = c.max(2), c.min(2); sat = np.where(mx > .02, (mx - mn) / (mx + 1e-4), 0); r = st(.35, .6, sat) * (c[..., 0] > c[..., 2]); s = c.shape[0]; yy, xx = np.mgrid[0:s, 0:s] / s; logo = (xx > .24) & (xx < .345) & (yy > .24) & (yy < .40)

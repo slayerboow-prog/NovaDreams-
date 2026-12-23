@@ -229,6 +229,18 @@ El kip-up queda solo para la caída hacia atrás.
 (el generador situaba la oreja 4 cm más atrás). Ahora hay más mechones, con el mismo largo, y nacen del remolino (`tools/atleta/pelo.py`,
 `pelo_glb.py`).
 
+**Calidad del pelo (rehecho el 23-12-2026):** aquel pelo tenía cantidad, pero parecía de escamas. Cambios:
+
+| Qué fallaba | Ahora |
+|---|---|
+| Cada tarjeta ancha iba de raíz oscura a punta clara: se leían plumas | Cintas de 3 a 10 mm que nacen repartidas y se juntan en 330 mechones; el tono depende de lo hondo que está cada punto |
+| Motas sueltas alrededor de la silueta | La textura (`pelo_tex.py`) acaba vacía en la punta y no se repite |
+| Mancha negra a la sombra en Ruinas | El pelo responde más a la luz ambiente (`sombra_viva`) y el sol se compensa |
+| De lejos se veía moteado | El contraste entre mechones baja con la distancia |
+| Borde recto en la nuca y tras la oreja | Largo degradado y nacimiento irregular |
+
+De 41.276 a 48.514 triángulos. El vaivén es el mismo y pasa el caso `tela`. Rendimiento en iPhone sin medir. Falta la opinión del usuario.
+
 **Fallo antiguo encontrado al medir la tela:** en reposo la rodilla saltaba unos 3° en cada fotograma, porque el pie se subía al rozar el
 suelo y se volvía a bajar a ciegas. Corregido en `_tobillos` (`human_model.gd`).
 

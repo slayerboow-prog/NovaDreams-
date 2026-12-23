@@ -56,7 +56,7 @@ def pelo_datos(PIEL):
             g = (q - pts[-1]).normalized(); pts.append(q); g = (g + corriente(dd, giro) * .22 + Vector((0, 0, -1)) * caida * (.5 + s / NS) + d.cross(g) * riza * (s / NS)).normalized()
         return pts
     def largo_en(d, q):      # largo de siempre arriba; se va acortando a los lados y en la nuca
-        x = .050 * st(-.62, .66, d.z) + .017 + .006 * st(.2, -.8, d.y) * st(.3, .7, d.z); return x * (.45 + .55 * st(0, .30, q))
+        x = .050 * st(-.62, .66, d.z) + .017 + .006 * st(.2, -.8, d.y) * st(.3, .7, d.z); fr = st(-.45, -.80, d.y) * st(-.1, .25, d.z); return (x + .004 * fr) * (.45 + .55 * max(st(0, .30, q), .92 * fr))      # el flequillo conserva su largo
     def reparte(n, sel, sep, tope=60):
         pts, i = [], 0; cel = {}
         while len(pts) < n and i < n * tope:
@@ -69,7 +69,7 @@ def pelo_datos(PIEL):
     NS = 7
     guias = []          # mechones
     for d in reparte(330, lambda d, q, a: True, .092):
-        q, a = linea(d); L = largo_en(d, q) * (rnd.uniform(.88, 1.12) if d.y > -.55 or d.z < .2 else rnd.uniform(.74, 1.24)); ar = st(.05, .7, d.z)
+        q, a = linea(d); L = largo_en(d, q) * (rnd.uniform(.88, 1.12) if d.y > -.55 or d.z < .2 else rnd.uniform(.80, 1.28)); ar = st(.05, .7, d.z)
         guias.append(dict(d=d, giro=rnd.uniform(-.34, .34), alza=.05 + ar * rnd.uniform(.30, .75) * (1 - .65 * st(.90, .985, d.dot(REM))), caida=.16 + .20 * ar, riza=rnd.uniform(-.30, .30), base=.0020 + ar * rnd.uniform(.0050, .0125), L=L, az=rnd.random()))
         g = guias[-1]; g["pts"] = curva(d, L, g["alza"], g["caida"], g["giro"], g["riza"], g["base"], NS)
     def cinta(d, g, ancho, une, dl=1., hondo=1., cols=(0, 6), suelta=0., claro=.34, NS=7):
@@ -98,7 +98,7 @@ def pelo_datos(PIEL):
     capa("cuerpo", 1650, lambda d, q, a: q > .015, .034, ancho=(.0046, .0070), une=(.55, .95), dl=(.80, 1.05), hondo=(.55, .95))
     capa("arriba", 760, lambda d, q, a: d.z > .12 and q > .05, .044, ancho=(.0036, .0060), une=(.60, 1.0), dl=(.90, 1.12), hondo=(.95, 1.25))
     capa("nacimiento", 900, lambda d, q, a: q < (.42 if a > 1.6 else .13), .0225, ancho=(.0040, .0062), une=(.0, .35), dl=(.50, 1.0), hondo=(.2, .7), claro=(.86, 1.0), cols=(4, 8), NS=4)
-    capa("flequillo", 480, lambda d, q, a: a < 1.0 and q < .30, .019, ancho=(.0048, .0070), une=(.45, .95), dl=(.72, 1.06), hondo=(.15, .85), NS=5)
+    capa("flequillo", 480, lambda d, q, a: a < 1.0 and q < .30, .019, ancho=(.0048, .0070), une=(.70, 1.0), dl=(.70, 1.08), hondo=(.15, .85), NS=6)
     capa("patillas", 300, lambda d, q, a: .85 < a < 2.2 and q < .34, .020, ancho=(.0036, .0056), une=(.0, .3), dl=(.45, .85), hondo=(.2, .7), claro=(.7, .9), cols=(3, 8), NS=4)
     capa("coronilla", 90, lambda d, q, a: d.dot(REM) > .93, .028, ancho=(.0045, .0065), une=(.1, .4), dl=(.45, .70), hondo=(.3, .7), claro=(.78, .92))
     capa("sueltos", 150, lambda d, q, a: q > .1, .08, ancho=(.0030, .0050), une=(.0, .3), dl=(.95, 1.2), hondo=(1.0, 1.4), cols=(7, 8), suelta=(.03, .14))
