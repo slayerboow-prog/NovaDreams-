@@ -39,9 +39,16 @@ func aplica(e: Escalera, dt: float) -> void:
 	var pierna := (_o("thigh_l").distance_to(_o("calf_l")) + _o("calf_l").distance_to(_o("foot_l"))) * g.basis.get_scale().y
 	var cad := g * _o("thigh_l")
 	var alto_pel := pel.y - cad.y
-	var meta := linea + pierna + 0.075 + alto_pel - lerpf(0.05, 0.075, fuerte) - bota * cos(TAU * (u - 0.08))
+	var meta := linea + pierna + 0.075 + alto_pel - lerpf(0.012, 0.075, fuerte) - bota * cos(TAU * (u - 0.08))
 	_y = meta - pel.y
 	h.choque._mueve(Vector3.UP * _y * w)
+	# despacio se baja con la espalda erguida; sólo la mirada va a los peldaños
+	var eje := (g.basis.orthonormalized().inverse() * Vector3.UP.cross(e.dir)).normalized()
+	for q in [["spine_01", -0.15], ["spine_03", -0.07], ["neck_01", 0.12]]:
+		var bi := sk.find_bone(q[0])
+		var tb := sk.get_bone_global_pose(bi)
+		tb.basis = Basis(eje, float(q[1]) * w * (1.0 - fuerte)) * tb.basis
+		sk.set_bone_global_pose(bi, tb)
 	# --- pies
 	var der := e.dir.cross(Vector3.UP)
 	var centro := (j_lat(e, der))
