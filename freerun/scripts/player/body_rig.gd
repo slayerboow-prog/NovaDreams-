@@ -73,6 +73,7 @@ var dive_clip: MocapClip
 var front_mixamo_chance := 0.5
 var _front_mix := false
 var _back_alt := false                    # este backflip usa la segunda captura (agrupado, CMU 88_05)
+var fija_captura := -1                   # pruebas: 0 o 1 fija cuál de las dos capturas usa el backflip
 var _fv_air := 99.0
 var _var_rng := RandomNumberGenerator.new()
 var use_mixamo := true                    # clips de Mixamo (chutada, mortal adelante, voltereta)
@@ -861,7 +862,14 @@ func _process(dt: float) -> void:
 		var hang_grip := 1.0 if st == PlayerController.State.HANG else 0.0
 		var apoyo := Vector2(contact_w.hl, contact_w.hr) if hang_grip == 0.0 else Vector2.ZERO      # palma abierta al apoyar
 		_suelo_malla(st)
-		human.sync(maxf(grab_w, hang_grip), apoyo)      # colgado: puños cerrados alrededor de la barra/borde
+		if human.brazos:
+			var vuela: bool = st == PlayerController.State.AIR and player.tricks.active
+			human.brazos.activo = vuela or st == PlayerController.State.SKILL or st == PlayerController.State.AIR and _grab_s > 0.0
+			human.brazos.agarre = _grab_s if vuela else 0.0
+			human.brazos.cruzados = _wrap_s
+			human.brazos.captura = vuela and mocap_active != ""
+		var cierra := maxf(minf(grab_w, 0.5), human.brazos.peso * 0.5) if human.brazos and hang_grip == 0.0 else maxf(grab_w, hang_grip)      # la mano se ajusta a la espinilla
+		human.sync(cierra, apoyo)      # colgado: puños cerrados alrededor de la barra/borde
 
 ## ANTI-ATRAVESAMIENTO: tras colocar la pose, ninguna parte del cuerpo puede quedar dentro de un
 ## obstáculo, una pared o el suelo (rodillas, espinillas, pies con el grosor de la pierna, cadera,
@@ -2713,6 +2721,7 @@ func _postura_mortal(p: Dictionary, tr: TrickSystem) -> void:
 			1: _front_mix = true
 			_: _front_mix = _var_rng.randf() < front_mixamo_chance
 		_back_alt = _var_rng.randf() < 0.5
+		if fija_captura >= 0: _back_alt = fija_captura == 1
 	_fv_air = tr.air_time
 	if not tr.all_settled():
 		if kind in ["back", "gainer"]:

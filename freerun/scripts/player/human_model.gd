@@ -39,6 +39,7 @@ var wrists := {}          # muñecas del BodyRig: giro de la mano respecto al an
 ## malla no mide lo mismo que el del BodyRig ni sale del mismo sitio: sin este ajuste final la mano
 ## quedaba a ~20 cm de la barra (flotando delante) y el brazo se veía estirado de más.
 var hand_goals := {}
+var brazos: AtletaBrazos            # los brazos no atraviesan las piernas en el aire
 var foot_dirs := {}
 ## Fluidez: ningún hueso de la malla gira más deprisa que esto entre dos fotogramas. Los cambios
 ## de golpe (agarrarse a un borde, empezar a subir, soltarse) se reparten en unos pocos fotogramas
@@ -532,6 +533,10 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 			skeleton.set_bone_global_pose(fi, Transform3D(Basis(ax.normalized(), fv.angle_to(want)) * fp.basis, fp.origin))
 	if capa_w > 0.0 and capa != null:
 		capa.aplica(skeleton, capa_t, capa_w, capa_suelo, capa_rumbo)
+	if nuevo and brazos == null:
+		brazos = AtletaBrazos.new(skeleton)
+	if brazos:
+		brazos.aplica(get_process_delta_time())
 	_limit_speed()
 	# Proporciones cartoon: cabeza y manos algo mayores (el cuerpo no cambia)
 	for bn in CARTOON_SCALE:

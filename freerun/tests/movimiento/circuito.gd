@@ -25,6 +25,9 @@ func _ready() -> void:
 	Settings.twist_slowmo = false
 	Settings.rpg_survival = false
 	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--vista="):
+			var c := a.substr(8).split_floats(",")
+			vista_vuelo = Vector3(c[0], c[1], c[2])
 		if a.begins_with("--fotos="):
 			fotos = a.substr(8)
 			DirAccess.make_dir_recursive_absolute(fotos)
@@ -524,6 +527,7 @@ func c_comparar() -> void:
 
 ## Un vuelo con mortal y, si se pide, tirabuzón. `giro(k)` recibe los fotogramas en el aire y devuelve la
 ## inclinación del GIRO. Devuelve el giro dibujado en cada fotograma.
+var vista_vuelo := Vector3.ZERO       # --vista=x,y,z: desde dónde se fotografían los vuelos
 func _vuelo(id: String, desde: Vector3, corre: bool, giro := Callable(), otra := -1, previo := "", nombre := "v") -> Dictionary:
 	Settings.trick_controls = 5
 	await pon(desde)
@@ -542,10 +546,10 @@ func _vuelo(id: String, desde: Vector3, corre: bool, giro := Callable(), otra :=
 		if previo != "" and not e.previo and n == 4:
 			player._start_skill(previo, 1)
 			e.previo = true
-		var ya: bool = (player.state == PlayerController.State.SKILL and player.skill.get("linked", false)) if previo != "" else n == (45 if corre else 5)
+		var ya: bool = (player.state == PlayerController.State.SKILL and player.skill.get("linked", false)) if previo != "" and id != "" else n == (45 if corre else 5)
 		if e.hecho < 0 and ya:
 			e.hecho = n
-			it.pattern = {"id": id, "ok": true, "kind": "pattern", "side": 1}
+			if id != "": it.pattern = {"id": id, "ok": true, "kind": "pattern", "side": 1}      # sin id: solo la acrobacia de manos
 		if volando:
 			e.aire += 1
 			if giro.is_valid():
@@ -560,7 +564,7 @@ func _vuelo(id: String, desde: Vector3, corre: bool, giro := Callable(), otra :=
 		await get_tree().physics_frame
 		var tr: TrickSystem = player.tricks
 		if fotos != "" and e.hecho >= 0 and k % 2 == 0:
-			cam.global_position = player.global_position + Vector3(3.9, 1.3, 0.0)
+			cam.global_position = player.global_position + (Vector3(3.9, 1.3, 0.0) if vista_vuelo == Vector3.ZERO else vista_vuelo)
 			cam.look_at(player.global_position + Vector3.UP * 1.0)
 			RenderingServer.render_loop_enabled = true
 			await RenderingServer.frame_post_draw
@@ -571,6 +575,8 @@ func _vuelo(id: String, desde: Vector3, corre: bool, giro := Callable(), otra :=
 			r.m.append(maxf(absf(tr.total_pitch), absf(tr.total_roll)))
 			r.t.append(tr.shown_twist())
 			r.vy = player.velocity.y
+		elif id == "" and k > 20 and player.state == PlayerController.State.GROUND:
+			break
 		elif r.m.size() > 4 and player.state != PlayerController.State.AIR and (fotos == "" or player.state_time > 0.25):
 			break
 	guion = Callable()
@@ -646,6 +652,69 @@ func c_giros() -> void:
 			check("giros: %s, el tirabuzón no se para antes del suelo" % n, r.vueltas > 0.9 and r.giro_quieto <= 0.05, "%.2f s" % r.giro_quieto)
 			if not n.contains("soltado") and not n.contains("tarde"):
 				check("giros: %s, todas las vueltas a la misma velocidad y creíble" % n, r.giro_v[1] <= r.giro_v[0] * 1.15 and r.giro_v[1] < 25.0, "%.1f–%.1f rad/s" % r.giro_v)
+
+## Ninguna mano ni antebrazo se mete en las piernas, en ningún mortal ni con ninguna de las animaciones.
+const MANOS_MAX := 0.012            # la tela cede algo más de 1 cm al agarrarla
+func c_manos() -> void:
+	var suelo := Vector3(0, 0.1, 30)
+	var alto := Vector3(-95, 8.1, 11.4)
+	var toda := func(_k): return 1.0
+	var casos := []
+	for est in [0, 1]:
+		var e := "" if est == 0 else ", capturado"
+		casos.append_array([["atrás" + e, "back", suelo, false, Callable(), -1, "", est, false], ["atrás, segunda captura" + e, "back", suelo, false, Callable(), -1, "", est, true],
+			["adelante" + e, "front", suelo, false, Callable(), -1, "", est], ["lateral" + e, "side", suelo, false, Callable(), -1, "", est],
+			["webster" + e, "webster", suelo, true, Callable(), -1, "", est], ["chutada" + e, "chutada", suelo, false, Callable(), -1, "", est]])
+	casos.append_array([["gainer", "gainer", suelo, true], ["atrás corriendo", "back", suelo, true], ["adelante corriendo", "front", suelo, true], ["lateral corriendo", "side", suelo, true],
+		["rondada", "", suelo, false, Callable(), -1, "roundoff"], ["flic", "", suelo, false, Callable(), -1, "bhs"], ["rueda", "", suelo, false, Callable(), -1, "cartwheel"],
+		["palm", "palm", Vector3(80, 0.1, -1.5), true], ["wall flip", "wall_flip", Vector3(80, 0.1, -1.5), true],
+		["rondada + atrás", "back", suelo, false, Callable(), -1, "roundoff"], ["flic + atrás", "back", suelo, false, Callable(), -1, "bhs"],
+		["doble atrás", "back", suelo, false, Callable(), -2], ["doble atrás corriendo", "back", suelo, true, Callable(), -2], ["doble adelante", "front", suelo, true, Callable(), -2], ["doble lateral", "side", suelo, false, Callable(), -2],
+		["atrás desde 8 m", "back", alto, false], ["adelante desde 8 m", "front", alto, false], ["lateral desde 8 m", "side", alto, false], ["doble desde 8 m", "back", alto, false, Callable(), -2],
+		["TB atrás", "back", suelo, false, toda], ["TB a medias", "back", suelo, false, func(_k): return 0.6], ["TB adelante", "front", suelo, false, toda], ["TB lateral", "side", suelo, false, toda],
+		["TB soltado", "back", suelo, false, func(k): return 1.0 if k < 14 else 0.0], ["TB en doble", "back", suelo, false, toda, 6], ["TB rondada", "back", suelo, false, toda, -1, "roundoff"]])
+	var ver := []
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--ver="):
+			for x in a.substr(6).split(","):
+				ver.append(int(x))
+	var malla := MallaMedida.new(rig.human)
+	malla.prepara_brazos(rig.human)
+	for i in casos.size():
+		if not ver.is_empty() and not i in ver:
+			continue
+		var c: Array = casos[i]
+		Settings.flip_anim_style = c[7] if c.size() > 7 else 0
+		rig.fija_captura = (1 if c[8] else 0) if c.size() > 8 else -1
+		var peor := {"brazo": [0.0], "antebrazo": [0.0], "mano": [0.0]}
+		var salto := {"v": 0.0, "l": Vector3.INF, "r": Vector3.INF}
+		var k := {"n": 0, "dentro": 0}
+		var mira := func() -> void:
+			if player.state != PlayerController.State.AIR and player.state != PlayerController.State.SKILL:
+				return
+			k.n += 1
+			var m := malla.brazos_en_piernas()
+			for x in m:
+				if m[x][0] > peor[x][0]:
+					peor[x] = m[x] + [k.n]
+			if not m.is_empty() and maxf(m.get("antebrazo", [0.0])[0], m.get("mano", [0.0])[0]) > MANOS_MAX:
+				k.dentro += 1
+			var sk: Skeleton3D = rig.human.skeleton      # la mano no puede dar tirones al apartarse
+			var inv := sk.get_bone_global_pose(sk.find_bone("spine_03")).affine_inverse()
+			for l in ["l", "r"]:
+				var q := inv * sk.get_bone_global_pose(sk.find_bone("hand_" + l)).origin
+				if salto[l] != Vector3.INF: salto.v = maxf(salto.v, q.distance_to(salto[l]))
+				salto[l] = q
+		get_tree().physics_frame.connect(mira)
+		var r: Dictionary = await _vuelo(c[1], c[2], c[3], c[4] if c.size() > 4 else Callable(), c[5] if c.size() > 5 else -1, c[6] if c.size() > 6 else "", "h%02d" % i)
+		get_tree().physics_frame.disconnect(mira)
+		var t := ""
+		for x in peor:
+			t += " · %s %.1f cm%s" % [x, peor[x][0] * 100.0, "" if peor[x].size() < 2 else " (%s en %s %.2f, f%d)" % [peor[x][1], peor[x][2], peor[x][3], peor[x][4]]]
+		print("MANOS %02d %-24s %d fotogramas, %d dentro%s · mano %.1f cm/f · %s" % [i, c[0], k.n, k.dentro, t, salto.v * 100.0, r.cae])
+		check("manos: %s, las manos no atraviesan las piernas" % c[0], k.n > 15 and maxf(maxf(peor.mano[0], peor.antebrazo[0]), peor.brazo[0]) <= MANOS_MAX)
+	Settings.flip_anim_style = 0
+	rig.fija_captura = -1
 
 ## Dive roll sin botón: sale al caer de un salto a la carrera o de un desnivel; no si se pide otra cosa.
 func c_dive_auto() -> void:
