@@ -807,7 +807,11 @@ func _process(dt: float) -> void:
 	else:
 		_snap = 0.0
 		_snap_exit = -1.0
+	if not _dry:
+		_vault_exit_height(st)
 	_depenetrate(st)
+	if not _dry and st == PlayerController.State.VAULT:
+		_vault_com = pivot.global_position.y - player.global_position.y
 	if st == PlayerController.State.VAULT and (lift > 0.0 or snap > 0.0 or depen_offset != Vector3.ZERO) and not _last_ik.is_empty():
 		# Las manos siguen apoyadas en la tapa; si el cuerpo tiene que ir más alto de lo que llegan
 		# los brazos estirados, la mano se suelta (en ese instante el atleta va en el aire)
@@ -3154,6 +3158,27 @@ var _s_override := -1.0                    # progreso simulado (cálculo anticip
 const SNAP_CLEAR := 0.2                   # holgura que se deja entre el cuerpo y la tapa (m)
 const SNAP_MAX := 0.6
 const SNAP_SKIP := ["Bar Swing", "Pole Spin", "Turn Vault", "Plancha Back", "Plancha Over", "Kong Up", "Step Up", "Climb Up"]
+## Del vault al mortal: en el kong el cuerpo va bajo (manos en la tapa) y en el aire va de pie sobre
+## sus pies. Sin esto la cadera subía 45 cm de golpe al empezar el mortal, sin apoyo ninguno. El
+## cuerpo sigue desde la altura que llevaba y esa diferencia se reparte en todo el vuelo.
+var _vault_com := -1.0                   # altura del centro del cuerpo sobre los pies en el vault
+var _exit_drop := 0.0
+var _exit_t := 0.0
+
+func _vault_exit_height(st: int) -> void:
+	if st == PlayerController.State.VAULT:
+		_exit_drop = 0.0
+		return
+	if _vault_com >= 0.0:
+		if st == PlayerController.State.AIR and player.tricks.active:
+			_exit_drop = clampf(pivot.global_position.y - player.global_position.y - _vault_com, 0.0, 0.8)
+			_exit_t = maxf(player.time_to_ground(), 0.2)
+		_vault_com = -1.0
+	if st != PlayerController.State.AIR:
+		_exit_drop = 0.0
+	if _exit_drop > 0.0:
+		pivot.global_position.y -= _exit_drop * clampf(player.time_to_ground() / _exit_t, 0.0, 1.0)
+
 var _snap := 0.0
 var _snap_hold := 0.0
 var _snap_exit := -1.0
