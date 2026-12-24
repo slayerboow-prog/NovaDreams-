@@ -4574,6 +4574,51 @@ func t_un_pie_apoyos() -> void:
 	player.one_foot_q = false
 	Settings.trick_controls = old_mode
 
+## Cork: con UN PIE cae sobre la izquierda y, sin tocar nada, la otra chuta y arrastra media vuelta; un mortal pulsado a mitad
+## se encadena a un pie; sin UN PIE recibe con los dos pies y no hay patada
+func t_un_pie_cork_patada() -> void:
+	var old_mode := Settings.trick_controls
+	Settings.trick_controls = 5
+	for caso in ["solo", "encadena", "dos_pies"]:
+		player.one_foot_q = false
+		await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
+		moves.clear()
+		var st := {"v": 0, "aire": false, "pie": false, "t": 0.0, "hab": "", "lado": 0, "sube": 0.0, "roza": 9.0, "p0": Vector3.INF, "corre": 0.0, "rod": 0.0, "giro": 0.0, "salta": 0.0, "ant": Vector3.INF, "otro": false}
+		await run(func(i, f):
+			i.jump_pressed = f == 3; i.cork_request = f == 3
+			var en: bool = player.state == PlayerController.State.AIR and player.tricks.active
+			if en and not st.aire: st.v += 1
+			st.aire = en
+			if en and st.v == 1 and not st.pie and caso != "dos_pies" and player.tricks.air_time > 0.2:
+				st.pie = true; i.one_foot = true
+			if player.state == PlayerController.State.SKILL and st.v == 1:
+				st.t += 1.0 / 60.0
+				st.hab = String(player.skill.get("id", "")); st.lado = int(player.skill.get("side", 0)); st.giro = absf(float(player.skill.get("giro", 0.0)))
+				var sk: Skeleton3D = game.rig.human.skeleton
+				var ap := "l" if st.lado > 0 else "r"
+				var ba: Vector3 = (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("ball_" + ap))).origin
+				var bl: Vector3 = (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("ball_" + ("r" if ap == "l" else "l")))).origin
+				st.rod = maxf(st.rod, -(game.rig.pose["knee_" + ap] as Vector3).x)
+				if st.t > 0.12 and st.t < 1.1:
+					if st.p0 == Vector3.INF: st.p0 = ba
+					st.corre = maxf(st.corre, Vector2(ba.x - st.p0.x, ba.z - st.p0.z).length())
+					st.roza = minf(st.roza, bl.y - ba.y)
+					st.sube = maxf(st.sube, bl.y - ba.y)
+					if st.ant != Vector3.INF: st.salta = maxf(st.salta, st.ant.distance_to(bl))
+					st.ant = bl
+				if caso == "encadena" and st.t > 0.75 and not st.otro:
+					st.otro = true; i.flip_press = -2, 300,
+			func(): return _f > 40 and st.v >= (2 if caso == "encadena" else 1) and player.state in [PlayerController.State.GROUND, PlayerController.State.SKILL] and (caso != "solo" or player.state == PlayerController.State.GROUND))
+		if caso == "solo":
+			check("Cork a UN PIE sin tocar nada: cae sobre la izquierda, chuta con la derecha y da media vuelta", st.hab == "one_foot_cork" and st.lado > 0 and st.sube > 0.6 and player.facing.z > 0.95 and st.rod > 0.8 and st.t > 1.1, "%s mira %s" % [st, player.facing])
+			check("  el pie de apoyo pivota sin correrse, el libre no roza y no da tirones", st.sube > 0.0 and st.corre < 0.05 and st.roza > 0.06 and st.salta < 0.3, "corre %.3f roza %.3f salto %.3f" % [st.corre, st.roza, st.salta])
+		elif caso == "encadena":
+			check("Cork a UN PIE: a mitad de la patada encadena otro mortal a un pie", st.v == 2 and st.hab == "one_foot_cork" and player.one_foot_q and player.state == PlayerController.State.SKILL and player.tricks != null, "%s %s estado %d" % [st, moves, player.state])
+		else:
+			check("Cork normal: recibe con los dos pies, sin patada", st.hab == "" and st.v == 1, "%s %s" % [st, moves])
+	player.one_foot_q = false
+	Settings.trick_controls = old_mode
+
 ## Cadena de UN PIE sin límite: 20 apoyos pequeños con distancias (1,6-3,8 m), alturas y curvas distintas; la zancada se abre según los metros
 func t_un_pie_cadena_larga() -> void:
 	var old_mode := Settings.trick_controls
@@ -4794,6 +4839,7 @@ func t_one_foot_chain() -> void:
 		ones == 1 and not ("One-Foot Landing" in moves) and not player.one_foot_q and lit_now, str(moves))
 	await t_un_pie_segundo()
 	await t_un_pie_apoyos()
+	await t_un_pie_cork_patada()
 	await t_un_pie_cadena_larga()
 	await t_escalada_rapida()
 	player.one_foot_q = false

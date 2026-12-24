@@ -951,7 +951,25 @@ func _process(dt: float) -> void:
 	else:
 		if st == PlayerController.State.GROUND and spd <= 0.3 and ground_contacts.is_empty() and _apoya_v <= 0.0 and player.jump_load <= 0.0 and ik_enabled:
 			_asienta_reposo()
-		_solve_contacts(smp.get("contacts", ground_contacts), dt)
+		var gira: bool = st == PlayerController.State.SKILL and player.skill.get("id", "") == "one_foot_cork" and player.skill.has("apoyo")
+		if gira:
+			# La media planta de apoyo queda clavada y el talón gira a su alrededor con el cuerpo
+			var ca := "fl" if int(player.skill.side) > 0 else "fr"
+			var fa := (player.skill.facing0 as Vector3).rotated(Vector3.UP, float(player.skill.get("giro", 0.0)))
+			var gya := player.sensor.ground_below(player.global_position + Vector3.UP * 0.5)
+			# (la malla mide un poco distinto que el esqueleto de apoyo: se corrige con la planta que se ve)
+			if human and human.skeleton and float(smp.contacts[ca]) > 0.9:
+				var hb: int = human.skeleton.find_bone("ball_" + ca.substr(1, 1))
+				var ve: Vector3 = (human.skeleton.global_transform * human.skeleton.get_bone_global_pose(hb)).origin
+				if not player.skill.has("planta"):
+					player.skill.planta = ve
+					player.skill.corrige = Vector3.ZERO
+				var er: Vector3 = (player.skill.planta as Vector3) - ve
+				player.skill.corrige = ((player.skill.corrige as Vector3) + Vector3(er.x, 0.0, er.z) * 0.35).limit_length(0.08)
+			var pa: Vector3 = player.skill.apoyo - fa * 0.13 + player.skill.get("corrige", Vector3.ZERO)
+			_solve_contacts(smp.contacts, dt, {ca: smp.contacts[ca]}, {ca: Vector3(pa.x, (gya if gya != -INF else player.global_position.y) + SOLE + _talon(ca), pa.z)})
+		else:
+			_solve_contacts(smp.get("contacts", ground_contacts), dt)
 		if sacude >= 0.0 and st == PlayerController.State.GROUND:
 			_sacude_manos()
 	_gira_en_centro(st, dt)
@@ -3725,9 +3743,15 @@ func _postura_mortal(p: Dictionary, tr: TrickSystem) -> void:
 		_una_atras(p, rs, rec)
 	if player.one_foot_q and player.velocity.y < 0.0:
 		# Va a caer a un pie: una pierna baja a buscar el suelo y la otra se queda recogida detrás
-		var ap := "l" if player.one_foot_side < 0 else "r"        # (el lado alterna en cada caída)
+		var ck: bool = tr.active and tr.style == "cork"
+		var ap := "l" if (player.cork_side > 0 if ck else player.one_foot_side < 0) else "r"        # (el lado alterna; el cork, sobre la contraria a la que patea)
 		var li := "r" if ap == "l" else "l"
 		var wu := _smooth(1.0 - (player.time_to_ground() - 0.03) / 0.2) * (1.0 if tr.active else 0.0)
+		if ck:
+			# Acabado el tirabuzón, la de apoyo se estira hacia el suelo y la libre se queda atrás, cargada para la patada
+			var wc := _smooth(1.0 - (player.time_to_ground() - 0.05) / 0.24)
+			_apply(p, SkillLibrary.POSES.cork_toca if ap == "l" else SkillLibrary.mirror_pose(SkillLibrary.POSES.cork_toca), wc)
+			wu = 0.0
 		_apply(p, {"hip_" + ap: Vector3(0.38, 0, 0.0), "knee_" + ap: Vector3(-0.3, 0, 0), "hip_" + li: Vector3(0.05, 0, 0.05 if li == "r" else -0.05), "knee_" + li: Vector3(-0.95, 0, 0)}, wu)
 	last_kind = kind
 	if imp > 0.5:

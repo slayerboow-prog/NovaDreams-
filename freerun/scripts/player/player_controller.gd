@@ -2189,6 +2189,7 @@ func _land() -> void:
 		perfect_bonus_t = 0.0
 	var do_st := st_queued and quality in ["perfect", "clean"] and not hard and not trick.is_empty() and String(trick.name).contains("Cork")
 	st_queued = false
+	var de_cork := not trick.is_empty() and String(trick.name).contains("Cork")
 	# 1 PIE activado: la voltereta o el salto caen a un pie (la zancada y el salto de precisión llevan su propia recepción)
 	var do_one := one_foot_q and (not trick.is_empty() or (air_kind in ["run", "stand"] and jump_target == Vector3.INF)) and quality in ["perfect", "clean", "sloppy"] and not hard and not rolled and not do_st
 	tricks.reset()
@@ -2210,8 +2211,8 @@ func _land() -> void:
 	if do_one:
 		# Botón 1 PIE: cae sobre una pierna (alternando) y enlaza lo siguiente sin apoyar la otra
 		_set_state(State.GROUND)
-		one_foot_side = -one_foot_side
-		_start_skill("one_foot", one_foot_side)
+		one_foot_side = cork_side if de_cork else -one_foot_side       # el cork cae siempre sobre la pierna contraria a la que patea
+		_start_skill("one_foot_cork" if de_cork else "one_foot", one_foot_side)
 		return
 	var hv := horizontal_velocity()
 	if rolled and (impact > 4.7 or hv.length() > 3.0):
@@ -5175,6 +5176,12 @@ func _state_skill(dt: float) -> void:
 			_emit_move("Handstand", 1.0, {"difficulty": float(d.difficulty) + minf(held, 2.0) * 0.2})
 			_start_skill("pushoff", 1)
 			return
+	if skill.id == "one_foot_cork" and float(skill.s) * float(skill.dur) < 0.25 and intent.move.length() > 0.25:
+		# El jugador ya manda: recepción a un pie normal, sin la patada ni la media vuelta
+		skill.s = float(skill.s) * float(skill.dur) / float(SkillLibrary.get_def("one_foot").dur)
+		skill.dur = float(SkillLibrary.get_def("one_foot").dur)
+		skill.id = "one_foot"
+		d = SkillLibrary.get_def("one_foot")
 	var smp := skill_sample()
 	var pw: Dictionary = skill.power
 	var tdir: Vector3 = pw.dir
@@ -5190,6 +5197,18 @@ func _state_skill(dt: float) -> void:
 		var frame := Basis(Vector3.UP, atan2(-f0.x, -f0.z))
 		var vs := frame * SkillLibrary.support_velocity(skill.id, float(skill.s), int(skill.side), float(skill.dur))
 		hv = hv.lerp(vs, SkillLibrary._smooth(sw))
+	if skill.id == "one_foot_cork":
+		# Pivota sobre la media planta de apoyo: es el cuerpo el que rodea al pie, no al revés
+		# (llega con el pie por delante y el peso pasa por encima de él antes de girar)
+		var g1 := float(smp.yaw)
+		skill.giro = g1
+		var f0 := skill.facing0 as Vector3
+		var lat := f0.cross(Vector3.UP).normalized() * 0.09 * float(skill.side)
+		if not skill.has("apoyo"):
+			skill.apoyo = global_position + f0 * 0.38 - lat          # donde ha caído la media planta
+		var falta := pow(1.0 - clampf(float(skill.s) * float(skill.dur) / 0.36, 0.0, 1.0), 2.0)
+		var va: Vector3 = (skill.apoyo as Vector3) + (lat - f0 * (0.1 + 0.28 * falta)).rotated(Vector3.UP, g1) - global_position
+		hv = Vector3(va.x, 0.0, va.z).limit_length(4.0 * dt) / dt
 	velocity = Vector3(hv.x, -1.0, hv.z)
 	move_and_slide()
 	if not is_on_floor():
@@ -5264,7 +5283,7 @@ func _state_skill(dt: float) -> void:
 			_finish_skill(true)
 			_cork_takeoff(side, via)
 			return
-		if skill.id == "one_foot":
+		if skill.id in ["one_foot", "one_foot_cork"]:
 			one_foot_q = false                 # se acabó el segundo: apoya los dos pies
 		_finish_skill(true)
 		_set_state(State.GROUND)
@@ -5353,7 +5372,12 @@ func _finish_skill(keep_speed: bool) -> void:
 		return
 	var d := SkillLibrary.get_def(skill.id)
 	var pw: Dictionary = skill.power
-	facing = (skill.facing0 as Vector3).rotated(Vector3.UP, float(d.exit_yaw) * float(skill.side)).normalized()
+	var sale := float(d.exit_yaw) * float(skill.side)
+	if skill.id == "one_foot_cork" and float(skill.s) < 1.0:
+		sale = float(skill.get("giro", 0.0))          # enlaza a mitad de la media vuelta: sale hacia donde mira
+		pw.dir = (pw.dir as Vector3).rotated(Vector3.UP, sale)
+		pw.exit_speed = float(pw.exit_speed) * (1.0 - 0.7 * absf(sale) / PI)
+	facing = (skill.facing0 as Vector3).rotated(Vector3.UP, sale).normalized()
 	if keep_speed:
 		var edir: Vector3 = pw.dir
 		if d.has("curve"):
