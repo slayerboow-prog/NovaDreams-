@@ -6,7 +6,7 @@ extends RefCounted
 ##   salva (barandilla: pies en la base y pasa encogido) · pasa (mano y pie a la pared lateral) · salta (a la pared contraria)
 
 const REPOSO := 0.93                   # altura de la cadera de pie
-const ANCHO := 0.20                    # separación de cada mano respecto al centro
+const ANCHO := 0.25                    # separación de cada mano respecto al centro
 const ALCANCE := 2.62                  # de los pies al agarre más alto al que se llega estirándose y empujando
 var p: PlayerController
 var m := {}                            # movimiento en marcha
@@ -256,10 +256,10 @@ func _sube(a: Dictionary) -> void:
 	var fu := _fuera(a.hondo, a.pared)
 	var arriba := Vector3.UP
 	var bajo := (e.y - _cad().y) < 0.35          # ya está casi a la altura: no hace falta la dominada
-	var cad := [[0.30, e + n * 0.40 - arriba * 0.42, 0.25], [0.52, e + n * 0.36 + arriba * 0.02, 0.55],
+	var cad := [[0.30, e + n * 0.47 - arriba * 0.42, 0.15], [0.52, e + n * 0.45 + arriba * 0.02, 0.48],
 		[0.74, e + n * (maxf(fu, 0.0) * 0.5 + 0.20) + arriba * 0.38, 0.75 if not a.pared else 0.30], [1.0, e + n * fu + arriba * (REPOSO - 0.05), 0.12]]
 	if bajo:
-		cad = [[0.35, e + n * 0.34 + arriba * 0.12, 0.45], [0.70, e + n * (fu * 0.5 + 0.10) + arriba * 0.45, 0.6 if not a.pared else 0.25], [1.0, e + n * fu + arriba * (REPOSO - 0.05), 0.12]]
+		cad = [[0.35, e + n * 0.42 + arriba * 0.12, 0.42], [0.70, e + n * (fu * 0.5 + 0.10) + arriba * 0.45, 0.6 if not a.pared else 0.25], [1.0, e + n * fu + arriba * (REPOSO - 0.05), 0.12]]
 	var pisa := n * (minf(fu, 0.0) + (0.0 if a.pared else 0.05)) if not a.pared else -n * minf(float(a.hondo) * 0.5, 0.12)
 	var sube := {"hl": [[0.0, 0.10, _mano(e, n, -1.0), "agarra"]], "hr": [[0.0, 0.10, _mano(e, n, 1.0), "agarra"]],
 		"fr": [[0.0, 0.18, _pared(e, n, 1.0, 0.86, 0.14), "puntera"], [0.46, 0.68, e - tg * 0.13 + pisa + arriba * 0.05, "planta"]],
@@ -267,11 +267,11 @@ func _sube(a: Dictionary) -> void:
 	if a.pared:
 		var pasamanos := busca(e + n * 0.3, -n, 0.75, 1.3, 1.0)
 		var cara := e - n * float(a.hondo)       # de pie en la cornisa: palmas en la pared, a la altura del pecho
-		sube.hr.append([0.66, 0.92, cara - tg * 0.24 + arriba * 1.42 + n * 0.03, "palma"] if pasamanos.is_empty() else [0.66, 0.92, _mano(pasamanos.e, n, 1.0), "agarra"])
-		sube.hl.append([0.78, 1.0, cara + tg * 0.26 + arriba * 1.30 + n * 0.03, "palma"] if pasamanos.is_empty() else [0.78, 1.0, _mano(pasamanos.e, n, -1.0), "agarra"])
+		sube.hr.append([0.57, 0.92, cara - tg * 0.24 + arriba * 1.20 + n * 0.03, "palma"] if pasamanos.is_empty() else [0.57, 0.90, _mano(pasamanos.e, n, 1.0), "agarra"])
+		sube.hl.append([0.64, 1.0, cara + tg * 0.26 + arriba * 1.14 + n * 0.03, "palma"] if pasamanos.is_empty() else [0.64, 0.98, _mano(pasamanos.e, n, -1.0), "agarra"])
 	else:
-		sube.hr.append([0.76, 1.0, -tg * 0.24 - n * 0.16 + arriba * 0.16, "aire"])
-		sube.hl.append([0.70, 1.0, tg * 0.24 - n * 0.30 + arriba * 0.24, "aire"])
+		sube.hr.append([0.66, 1.0, -tg * 0.26 - n * 0.20 + arriba * 0.12, "aire"])
+		sube.hl.append([0.60, 1.0, tg * 0.26 - n * 0.30 + arriba * 0.24, "aire"])
 	_empieza("sube", 0.62 if bajo else 0.86, cad, sube, "Climb Up")
 	m.mira = -n
 
@@ -288,7 +288,7 @@ func _alcanza(a: Dictionary) -> void:
 	var sp := 1.0 if prim == "r" else -1.0
 	var colg := e + n * 0.46 - Vector3.UP * 0.78
 	var c0 := _cad()
-	var ex := {"h" + prim: [[0.05, 0.42, _mano(e, n, sp), "agarra"]], "h" + seg: [[0.36, 0.72, _mano(e, n, -sp), "agarra"]],
+	var ex := {"h" + prim: [[0.05, 0.42, _mano(e, n, sp), "agarra"]], "h" + seg: [[0.30, 0.80, _mano(e, n, -sp), "agarra"]],
 		"f" + prim: [[0.30, 0.66, _pared(e, n, sp, 0.98, 0.12), "puntera"]], "f" + seg: [[0.62, 1.0, _pared(e, n, -sp, 1.32), "puntera"]]}
 	agarre = a
 	_empieza("alcanza", 0.62 if cruza else 0.5, [[0.18, c0 - Vector3.UP * 0.07 + n * 0.02, 0.05], [0.55, c0.lerp(colg, 0.5) + n * 0.05 + Vector3.UP * 0.06, 0.0], [1.0, colg, 0.12]], ex, "Speed Climb")
@@ -308,25 +308,27 @@ func _salva(a: Dictionary) -> void:
 	var base: float = p.global_position.y
 	agarre = a
 	var medio := lerpf(base, e.y, 0.45)
-	_empieza("salva", 0.92, [[0.22, Vector3(c0.x, lerpf(c0.y, e.y, 0.3), c0.z) + n * 0.03, 0.25], [0.48, e + n * 0.20 + up * 0.34, 0.75],
-		[0.68, e - n * 0.12 + up * 0.52, 0.85], [0.84, e - n * 0.42 + up * 0.22, 0.45], [1.0, Vector3(otro.x, maxf(caida + REPOSO - 0.12, e.y - 0.4), otro.z), 0.15]], {
-		"hr": [[0.0, 0.14, _mano(e, n, 1.0), "agarra"], [0.78, 1.0, -tg * 0.28 - n * 0.22 + up * 0.18, "aire"]],
-		"hl": [[0.04, 0.20, _mano(e, n, -1.0), "agarra"], [0.86, 1.0, tg * 0.30 - n * 0.05 + up * 0.26, "aire"]],
+	_empieza("salva", 0.92, [[0.22, Vector3(c0.x, lerpf(c0.y, e.y, 0.3), c0.z) + n * 0.03, 0.25], [0.48, e + n * 0.22 + up * 0.24, 0.72],
+		[0.68, e - n * 0.12 + up * 0.50, 0.85], [0.84, e - n * 0.42 + up * 0.22, 0.45], [1.0, Vector3(otro.x, maxf(caida + REPOSO - 0.12, e.y - 0.4), otro.z), 0.15]], {
+		"hr": [[0.0, 0.14, _mano(e, n, 1.0), "agarra"], [0.54, 0.80, -tg * 0.30 - n * 0.30 + up * 0.10, "aire"], [0.80, 1.0, -tg * 0.30 - n * 0.16 + up * 0.10, "aire"]],
+		"hl": [[0.04, 0.20, _mano(e, n, -1.0), "agarra"], [0.58, 0.84, tg * 0.32 - n * 0.26 + up * 0.12, "aire"], [0.84, 1.0, tg * 0.30 - n * 0.10 + up * 0.10, "aire"]],
 		"fr": [[0.10, 0.28, Vector3(e.x, medio, e.z) + n * 0.12 - tg * 0.12, "puntera"], [0.42, 0.62, -tg * 0.12 - n * 0.26 - up * 0.30, "aire"], [0.72, 1.0, -tg * 0.10 - n * 0.16 - up * 0.80, "aire"]],
 		"fl": [[0.34, 0.54, tg * 0.12 - n * 0.18 - up * 0.34, "aire"], [0.76, 1.0, tg * 0.12 + n * 0.02 - up * 0.80, "aire"]]}, "Rail Vault")
 	m.mira = -n
 	m.suelo = caida
 
 ## De la pared de frente a la lateral: las palmas y un pie llegan a ella ganando altura; enseguida empuja hacia la contraria.
-func _pasa(h: Dictionary, _n: Vector3) -> void:
+func _pasa(h: Dictionary, n0: Vector3) -> void:
 	var n := ObstacleSensor.flat(h.normal).normalized()
 	var tg := n.cross(Vector3.UP).normalized()
 	var up := Vector3.UP
 	var q: Vector3 = (h.position as Vector3)
+	q += n0 * 0.16                               # separado del rincón: caben los dos brazos
 	q.y = p.global_position.y + 0.45
 	agarre = {"e": q + up * 1.9, "n": n, "hondo": 0.0, "pared": true, "libre": false, "fino": 0.0}
 	_empieza("pasa", 0.40, [[0.5, q.lerp(_cad(), 0.45) + up * 0.62 + n * 0.1, 0.05], [1.0, q + n * 0.48 + up * REPOSO, 0.1]], {
-		"hr": [[0.0, 0.62, q - tg * 0.18 + up * 1.50 + n * 0.03, "palma"]], "hl": [[0.05, 0.72, q + tg * 0.18 + up * 1.62 + n * 0.03, "palma"]],
+		"hr": [[0.0, 0.34, Vector3(0.24, 0.52, 0.32), "cuerpo"], [0.34, 0.74, q - tg * 0.20 + up * 1.46 + n * 0.03, "palma"]],
+		"hl": [[0.0, 0.36, Vector3(-0.26, 0.60, 0.30), "cuerpo"], [0.36, 0.80, q + tg * 0.20 + up * 1.58 + n * 0.03, "palma"]],
 		"fr": [[0.15, 0.80, q - tg * 0.10 + up * 0.52 + n * 0.12, "puntera"]], "fl": [[0.40, 1.0, q + tg * 0.12 + up * 0.18 + n * 0.12, "puntera"]]}, "Tic Tac")
 	m.mira = -n
 
@@ -352,8 +354,8 @@ func _salta(a: Dictionary) -> void:
 	var sp := 1.0 if pi == "r" else -1.0
 	agarre = a
 	_empieza("salta", dur, [[sa, c0 + n0 * 0.10 - up * 0.10, 0.1], [(sa + 0.86) * 0.5, medio, 0.05], [0.86, colg + up * 0.05, -0.05], [1.0, colg, 0.1]], {
-		"h" + otra: [[sa * 0.5, (sa + 0.86) * 0.5, tg * sp * 0.30 - n * 0.42 + up * 0.62, "aire"], [0.62, 0.86, _mano(e, n, -sp), "agarra"]],
-		"h" + pi: [[sa, (sa + 0.86) * 0.55, -tg * sp * 0.34 - n * 0.30 + up * 0.55, "aire"], [0.66, 0.92, _mano(e, n, sp), "agarra"]],
+		"h" + otra: [[sa * 0.6, sa + 0.16, Vector3(-sp * 0.46, 0.50, 0.20), "cuerpo"], [0.52, 0.88, _mano(e, n, -sp), "agarra"]],
+		"h" + pi: [[sa * 0.8, sa + 0.20, Vector3(sp * 0.50, 0.40, 0.06), "cuerpo"], [0.62, 0.92, _mano(e, n, sp), "agarra"]],
 		"f" + pi: [[sa + 0.12, 0.60, -tg * sp * 0.12 + n * 0.18 - up * 0.72, "aire"], [0.70, 1.0, _pared(e, n, sp, 1.36), "puntera"]],
 		"f" + otra: [[0.02, sa + 0.12, -n * 0.40 - up * 0.42 + tg0 * 0.02, "aire"], [0.62, 0.90, _pared(e, n, -sp, 1.05), "puntera"]]}, "Cat Leap 180")
 	m.mira = -n

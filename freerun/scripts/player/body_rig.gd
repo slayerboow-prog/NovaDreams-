@@ -899,6 +899,7 @@ func _process(dt: float) -> void:
 	if st != PlayerController.State.CLIMB_UP:
 		_climb_edge_ok = false
 		esc_ult = {}
+		esc_manos = {}
 		esc_aparta = Vector3.ZERO
 	if st != PlayerController.State.VAULT:
 		_vault_off = Vector3.ZERO
@@ -970,6 +971,8 @@ func _process(dt: float) -> void:
 		if not _dry:
 			player.canto_vis = maxf(player.canto_vis - maxf(player.canto_vis * 12.0, 0.6) * dt, 0.0)
 	_depenetrate(st)
+	if st == PlayerController.State.VAULT:
+		_centro = masa() - global_position              # (lo usa _gira_en_centro al soltar las manos)
 	if st == PlayerController.State.CLIMB_UP and player.climb.has("esc") and depen_offset != Vector3.ZERO:
 		pivot.global_position -= depen_offset           # lo corrige EscaladaPose en los fotogramas siguientes, sin tirón
 		esc_roza = Vector3(depen_offset.x, 0.0, depen_offset.z)
@@ -1660,6 +1663,7 @@ func _wall_foot(edge: Vector3, n: Vector3, tangent: Vector3, y: float, w: float,
 	if human and w > 0.5:
 		human.foot_dirs[side] = (-n + Vector3.UP * 0.4).normalized()   # puntera contra la pared
 var _climb_edge := Vector3.ZERO
+var esc_manos := {}
 var esc_aparta := Vector3.ZERO
 var esc_roza := Vector3.ZERO
 var esc_ult := {}                     # escalada rápida: manos, pies y cadera del fotograma anterior
@@ -1927,6 +1931,7 @@ func _bar_support() -> void:
 			var hang_goal := grip - radial * 0.065 - front * 0.05
 			var sup_goal := grip + radial * 0.05 - front * 0.02
 			human.hand_goals[sd] = [hang_goal.lerp(sup_goal, w), pole]
+			human.barra_fija = true
 
 ## EQUILIBRIO EN VALLA O BARRA. Mirando a lo largo: un pie delante del otro sobre la línea,
 ## rodillas flexionadas, tronco algo adelantado, mirada a la barra y brazos abiertos que corrigen
@@ -3765,13 +3770,22 @@ func masa() -> Vector3:
 ## la cadera, con el tronco boca abajo el cuerpo entero se hundía a mitad del mortal.
 var _centro := Vector3.ZERO
 var _centro_w := 0.0
+var _centro_mano := false
 func _gira_en_centro(st: int, dt: float) -> void:
 	var tr := player.tricks
 	var ax := "pitch" if tr.dir.pitch != 0 else "roll"
+	var c := masa() - pivot.global_position
+	if st == PlayerController.State.VAULT:               # mortal desde un apoyo de manos: el centro parte de donde lo dejan las manos
+		_centro_mano = true
 	if st != PlayerController.State.AIR or tr.sin_fuerza != 0.0:
 		_centro_w = 0.0
+		if st != PlayerController.State.VAULT: _centro_mano = false
 		return
-	var c := masa() - pivot.global_position
+	if _centro_mano and tr.active and tr.dir[ax] != 0:   # recoger las piernas no levanta el cuerpo: sube solo lo que da el empuje
+		var u := absf(float(tr.total[ax])) / (TAU * maxf(float(tr.goal[ax]), 1.0))
+		if not _dry: _centro_w = 1.0 - smoothstep(0.55, 1.0, u)
+		pivot.global_position += (global_position + _centro - masa()) * _centro_w * smoothstep(0.03, 0.16, player.time_to_ground())
+		return
 	if not tr.active or tr.dir[ax] == 0:                 # el truco acaba en el aire: vuelve a su sitio sin tirón
 		if not _dry:
 			_centro_w = move_toward(_centro_w, 0.0, dt * 8.0)
@@ -4318,6 +4332,7 @@ func _vault_exit_height(st: int) -> void:
 			_exit_drop = clampf(pivot.global_position.y - player.global_position.y - _vault_com, 0.0, 0.8)
 			_exit_t = maxf(player.time_to_ground(), 0.2)
 			_exit_sube = 1.0 if _era_mortal else 0.0
+			if _centro_mano: _exit_drop = 0.0      # la altura ya la lleva _gira_en_centro
 			_exit_ade = ObstacleSensor.flat(_vault_ade - (pivot.global_position - player.global_position)).limit_length(0.5)
 		_vault_com = -1.0
 	if st != PlayerController.State.AIR:

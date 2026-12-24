@@ -59,17 +59,19 @@ static func _punto(z: Escalada, k: String, s: float, cad: Vector3) -> Array:
 		var d: Vector3 = e[2]
 		if e[3] == "aire":
 			d += cad
+		elif e[3] == "cuerpo":                       # derecha, arriba y delante del cuerpo: gira con él
+			d = cad + z.p.facing.cross(Vector3.UP).normalized() * d.x + Vector3.UP * d.y + z.p.facing * d.z
 		if s < float(e[0]):
-			return [ant, como, 1.0 if como != "" and como != "aire" else 0.0]
+			return [ant, como, 1.0 if not como in ["", "aire", "cuerpo"] else 0.0]
 		if s < float(e[1]):
 			var u := smoothstep(0.0, 1.0, (s - float(e[0])) / maxf(float(e[1]) - float(e[0]), 0.001))
 			var arco := minf(ant.distance_to(d) * 0.18, 0.12) * sin(PI * u)
 			var n: Vector3 = z.agarre.get("n", Vector3.ZERO)
 			var nuevo := smoothstep(0.55, 1.0, u)
-			return [ant.lerp(d, u) + (n + Vector3.UP * (0.5 if k.begins_with("h") else 0.9)) * arco, e[3] if u > 0.5 or como == "" else como, 0.0 if e[3] == "aire" else nuevo]
+			return [ant.lerp(d, u) + (n + Vector3.UP * (0.5 if k.begins_with("h") else 0.9)) * arco, e[3] if u > 0.5 or como == "" or e[3] == "palma" else como, 0.0 if e[3] in ["aire", "cuerpo"] else nuevo]
 		ant = d
 		como = e[3]
-	return [ant, como, 1.0 if como != "aire" and como != "" else 0.0]
+	return [ant, como, 1.0 if not como in ["", "aire", "cuerpo"] else 0.0]
 
 static func _miembro(r: BodyRig, k: String, q: Array, n: Vector3, frente: Vector3, der: Vector3, cad: Vector3) -> void:
 	var sd := k.substr(1, 1)
@@ -85,15 +87,8 @@ static func _miembro(r: BodyRig, k: String, q: Array, n: Vector3, frente: Vector
 		r._ik(r.joints["shoulder_" + sd], r.joints["elbow_" + sd], pt, BodyRig.ARM_L1, BodyRig.ARM_L2, polo, 1.0, 1.0)
 		r.contact_w[k] = w
 		r.plants[k] = pt
-		if r.human and w > 0.35:
-			if como == "agarra":
-				var empuja := clampf((hom.y - pt.y) / 0.25, 0.0, 1.0)
-				var redondo: bool = float(r.player.escalada.agarre.get("fino", 0.0)) > 0.0 or float(r.player.escalada.agarre.get("hondo", 1.0)) < 0.14
-				r.esc_ult.puno = maxf(r.esc_ult.puno, w * (1.0 if redondo else 1.0 - empuja))      # barra o tubería: puño cerrado; repisa: al empujar, palma
-				if redondo: empuja *= 0.35
-				r.human.hand_goals[sd] = [pt + up * lerpf(-0.03, 0.03, empuja) + n * lerpf(0.06, 0.01, empuja), polo, (-n - up * lerpf(0.45, 0.05, empuja)).normalized()]
-			elif como == "palma":
-				r.human.hand_goals[sd] = [pt + n * 0.04 - up * 0.06, polo, (up + fu * 0.12).normalized(), -n, 1.0]
+		if r.human:
+			_mano_malla(r, sd, pt, como, w, n, fu, polo, clampf((hom.y - pt.y) / 0.25, 0.0, 1.0))
 	else:
 		var cade := (r.joints["hip_" + sd] as Node3D).global_position
 		var polo := (up * 0.75 + fu * 0.38 + frente * 0.35).normalized()
@@ -104,3 +99,47 @@ static func _miembro(r: BodyRig, k: String, q: Array, n: Vector3, frente: Vector
 		r.plants[k] = pt
 		if r.human and w > 0.3:
 			r.human.foot_dirs[sd] = (-n + up * 0.55).normalized() if como == "puntera" else ObstacleSensor.flat(-n if como == "planta" else frente).normalized()
+
+## Mano de la malla: muñeca, codo, dedos y palma cambian siempre poco a poco; cuando está apoyada no se mueve del agarre.
+static func _mano_malla(r: BodyRig, sd: String, pt: Vector3, como: String, w: float, n: Vector3, fu: Vector3, polo: Vector3, empuja: float) -> void:
+	var up := Vector3.UP
+	var sep := Vector3.ZERO                          # de la palma a la muñeca
+	var dedos := Vector3.ZERO
+	var palma := Vector3.ZERO
+	if como == "agarra":
+		var g: Dictionary = r.player.escalada.agarre
+		var redondo: bool = float(g.get("fino", 0.0)) > 0.0 or float(g.get("hondo", 1.0)) < 0.14
+		r.esc_ult.puno = maxf(r.esc_ult.puno, w * (1.0 if redondo else 1.0 - empuja))      # barra o tubería: puño cerrado; repisa: al empujar, palma
+		if redondo: empuja *= 0.35
+		sep = up * lerpf(-0.03, 0.03, empuja) + n * lerpf(0.06, 0.01, empuja)
+		dedos = (-n - up * lerpf(0.45, 0.05, empuja)).normalized()
+		palma = (-up - n * lerpf(0.6, 0.0, empuja)).normalized()
+	elif como == "palma":
+		sep = n * 0.04 - up * 0.06
+		dedos = (up + fu * 0.12).normalized()
+		palma = -n
+	var m: Dictionary = r.esc_manos.get(sd, {})
+	if m.is_empty():
+		var sk: Skeleton3D = r.human.skeleton
+		var hw: Vector3 = (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("hand_" + sd))).origin
+		m = {"sep": hw - pt, "polo": polo, "dedos": dedos if dedos != Vector3.ZERO else -n, "palma": palma if palma != Vector3.ZERO else -up, "w": 0.0}
+		r.esc_manos[sd] = m
+	var dt := r.get_process_delta_time()
+	var k := 1.0 - exp(-13.0 * dt)
+	m.sep = (m.sep as Vector3).lerp(sep, k)
+	m.polo = (m.polo as Vector3).slerp(polo, k).normalized() if (m.polo as Vector3).dot(polo) > -0.98 else polo
+	if dedos != Vector3.ZERO:
+		if como == "palma": k = 1.0 - exp(-22.0 * dt)
+		m.dedos = (m.dedos as Vector3).lerp(dedos, k).normalized()
+		m.palma = (m.palma as Vector3).lerp(palma, k).normalized()
+	if como == "palma":                              # llega al muro ya con la palma girada: los dedos nunca apuntan hacia dentro
+		w = 1.0
+	m.w = move_toward(float(m.w), w if dedos != Vector3.ZERO else 0.0, dt * 7.0)
+	# Nunca pegada al hombro: de paso, la mano rodea por delante y por fuera
+	var hom := (r.joints["shoulder_" + sd] as Node3D).global_position
+	var ir: Vector3 = pt + m.sep
+	var corto := maxf(0.27 - ir.distance_to(hom), 0.0) * (1.0 - smoothstep(0.2, 0.9, w))
+	ir += (r.player.facing * 0.8 + fu * 0.6 - up * 0.25) * corto * 1.3
+	var meta := [ir, m.polo, m.dedos, m.palma, m.w]
+	r.human.hand_goals[sd] = meta
+	r.human.manos_fin[sd] = meta

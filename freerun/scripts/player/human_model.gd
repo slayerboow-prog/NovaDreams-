@@ -38,6 +38,8 @@ var wrists := {}          # muñecas del BodyRig: giro de la mano respecto al an
 ## Agarres (colgado): lado -> [punto del mundo donde va la muñeca, polo del codo]. El brazo de la
 ## malla no mide lo mismo que el del BodyRig ni sale del mismo sitio: sin este ajuste final la mano
 ## quedaba a ~20 cm de la barra (flotando delante) y el brazo se veía estirado de más.
+var barra_fija := false
+var manos_fin := {}
 var hand_goals := {}
 var brazos: AtletaBrazos            # los brazos no atraviesan las piernas en el aire
 var foot_dirs := {}
@@ -656,6 +658,13 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 		if trepa: trepa.aplica(trepa_n, trepa_p, get_process_delta_time())
 		choque.aplica(get_process_delta_time())
 		choque.calma_codos(get_process_delta_time())
+	if not manos_fin.is_empty():      # escalando: los brazos se resuelven los últimos, nada los mueve después
+		hand_goals = manos_fin
+		manos_fin = {}
+		_hand_ik(skeleton.global_transform.affine_inverse())
+	elif barra_fija and not hand_goals.is_empty():      # colgado de una barra: las capas de arriba mueven el brazo, la mano no se suelta
+		_hand_ik(skeleton.global_transform.affine_inverse())
+	barra_fija = false
 	_reparte_hombros()
 	# Proporciones cartoon: cabeza y manos algo mayores (el cuerpo no cambia)
 	for bn in CARTOON_SCALE:

@@ -4649,7 +4649,7 @@ func t_escalada_rapida() -> void:
 			pon.call(o + Vector3(1.75, 5, 3), Vector3(0.05, 0.05, 6)); pon.call(o + Vector3(4.6, 3.6, 3), Vector3(3.2, 1, 6))
 			for k in 20: pon.call(o + Vector3(1.75, 4.55, 0.15 + k * 0.3), Vector3(0.025, 0.9, 0.025))
 		await place(o + Vector3(0.35 if caso == 1 else 0.0, 0.05, 7), Vector3.FORWARD)
-		var st := {"pasos": [], "ini": -1, "fin": -1, "salto": false, "vel": 0.0, "ant": {}, "peor": "", "lejos": 0.0}
+		var st := {"pasos": [], "ini": -1, "fin": -1, "salto": false, "vel": 0.0, "ant": {}, "peor": "", "codo": 0.0, "que": "", "suelta": 0.0, "dentro": 0.0, "ult2": {}}
 		await run(func(i, f):
 			var es: Escalada = player.escalada
 			var tipo: String = es.m.get("tipo", "") if es.activa() else ""
@@ -4668,12 +4668,29 @@ func t_escalada_rapida() -> void:
 						var v: float = (q - (st.ant[k] as Vector3)).length() * 60.0
 						if v > st.vel: st.vel = v; st.peor = "%s %s %.2f" % [k, tipo, es.fase()]
 					st.ant[k] = q
-			else: st.ant = {}
+				# Brazos de la MALLA: codos sin sacudidas, manos en su agarre y dedos fuera de los muros
+				var sk: Skeleton3D = game.rig.human.skeleton
+				for sd in ["l", "r"]:
+					var pos := func(b: String) -> Vector3: return (sk.global_transform * sk.get_bone_global_pose(sk.find_bone(b + sd))).origin
+					var co: Vector3 = pos.call("lowerarm_") - pos.call("upperarm_")
+					var h: Array = st.ult2.get(sd, [])
+					h.append(co)
+					if h.size() > 2:
+						var tir: float = (h[2] - 2.0 * h[1] + h[0]).length()
+						if tir > st.codo: st.codo = tir; st.que = "%s %s %.2f" % [sd, tipo, es.fase()]
+						h.pop_front()
+					st.ult2[sd] = h
+					if float(game.rig.contact_w["h" + sd]) > 0.99 and game.rig.human.hand_goals.has(sd) and tipo in ["agarra", "sube", "pasa"]:
+						st.suelta = maxf(st.suelta, (game.rig.human.hand_goals[sd][0] as Vector3).distance_to(pos.call("hand_")))
+					var pm: Vector3 = pos.call("middle_03_") - o
+					if tipo == "pasa": st.dentro = maxf(st.dentro, -1.0 - pm.x)      # pared lateral, cara en x = -1
+			else: st.ant = {}; st.ult2 = {}
 			if st.fin < 0 and st.pasos.has("salva") and player.state == PlayerController.State.GROUND: st.fin = f, 420,
 			func(): return st.fin > 0)
 		var espera: Array = ["agarra", "sube", "alcanza", "sube", "salva"] if caso == 1 else ["pasa", "salta", "sube", "salva"]
 		check("Escalada rápida %d: %s" % [caso, " → ".join(espera)], st.pasos == espera and st.fin > 0, str(st))
 		check("  sin pararse (%.1f s) y sin tirones de manos o pies (%.1f m/s, %s)" % [(st.fin - st.ini) / 60.0, st.vel, st.peor], st.fin - st.ini < 290 and st.vel < 16.0, str(player.global_position - o))
+		check("  brazos: codos sin sacudidas (%.0f cm, %s), manos en su agarre (a %.0f cm) y dedos fuera del muro (%.0f cm)" % [st.codo * 100.0, st.que, st.suelta * 100.0, st.dentro * 100.0], st.codo < 0.2 and st.suelta < 0.06 and st.dentro < 0.02, "")
 		check("  acaba de pie al otro lado de la barandilla", player.global_position.y > o.y + (4.7 if caso == 1 else 3.9) and player.global_position.x > o.x + (1.3 if caso == 1 else 1.8), str(player.global_position - o))
 		for b in nodos: b.queue_free()
 		await get_tree().physics_frame
@@ -6395,7 +6412,7 @@ func t_bar_hang_swing() -> void:
 				if hm.hand_goals.has(sd):
 					var hw := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("hand_" + sd)).origin
 					gm.gap = maxf(gm.gap, hw.distance_to(hm.hand_goals[sd][0])), 90)
-		check("Barra: las manos de la malla agarran la barra (máx. %.0f cm del agarre)" % (gm.gap * 100.0), gm.gap < 0.12 and hm.hand_goals.size() == 2, "")
+		check("Barra: las manos de la malla agarran la barra (máx. %.0f cm del agarre)" % (gm.gap * 100.0), gm.gap < 0.02 and hm.hand_goals.size() == 2, "")
 		check("Barra: dando vueltas la cámara no entra en el cuerpo (mín. %.1f m, vuelta %s)" % [gm.cam, gm.inv], gm.cam > 1.5 and gm.inv, "")
 		game.camera.set_process(false)
 		player.hang.phi = 0.0
@@ -7977,11 +7994,9 @@ func t_parkour_auto() -> void:
 	await place(Vector3(0, 0.1, -8), Vector3.FORWARD)
 	moves.clear(); landings.clear()
 	var kb := {"kong": 0.0, "flip": 0.0, "asked": false, "vy": 0.0, "dvy": 0.0, "hk": 0.0, "hf": 0.0, "salto": 0.0, "h": -1.0, "v0": 0.0}
-	var ksk: Skeleton3D = game.rig.human.skeleton
-	var kpb := ksk.find_bone("pelvis")
 	await run(func(i, f):
-		# Cadera VISIBLE (los pies no enseñan si el cuerpo pega un salto en el aire)
-		var hy := (ksk.global_transform * ksk.get_bone_global_pose(kpb)).origin.y
+		# Cuerpo VISIBLE (los pies no enseñan si el cuerpo pega un salto en el aire)
+		var hy: float = game.rig.masa().y        # el cuerpo entero: la cadera sola sube y baja al girar alrededor de él
 		if kb.asked and kb.h > 0.0:
 			kb.salto = maxf(kb.salto, hy - float(kb.h))
 			if player.state == PlayerController.State.AIR and kb.v0 == 0.0:
@@ -8007,7 +8022,7 @@ func t_parkour_auto() -> void:
 		kb.asked and kb.flip > 0.0 and kb.flip < kb.kong + 0.3 and moves.size() >= 2, "%s %s" % [moves, kb])
 	# Empujado hacia arriba (foto de referencia): sube lo que da ese empuje, v²/2g, y no más
 	var balistica: float = kb.v0 * kb.v0 / (2.0 * player._air_gravity_base())
-	check("Kong → backflip: el cuerpo no se eleva solo (cadera: al soltar %.2f m, arriba %.2f m; el empuje da %.2f m; mayor subida por fotograma %.0f mm)" % [kb.hk, kb.hf, balistica, kb.salto * 1000.0],
+	check("Kong → backflip: el cuerpo no se eleva solo (centro del cuerpo: al soltar %.2f m, arriba %.2f m; el empuje da %.2f m; mayor subida por fotograma %.0f mm)" % [kb.hk, kb.hf, balistica, kb.salto * 1000.0],
 		kb.v0 > 0.0 and kb.hf < kb.hk + balistica + 0.12 and kb.salto < 0.09, str(kb))
 	Settings.parkour_auto = false
 
