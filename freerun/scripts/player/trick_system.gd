@@ -498,9 +498,10 @@ const REPARTO := ["back", "front", "side", "aerial", "cork", "chutada", "gainer"
 const MANTENIDO := 12.6                # rad/s: dos vueltas por segundo, bien agrupado
 const MORTAL_FIN := 0.02               # s antes de tocar el suelo en que queda vertical
 const TB_FIN := 0.03                   # s antes de tocar el suelo en que acaba el tirabuzón
-const TB_MAX := 23.5                   # rad/s: 3,7 vueltas por segundo, un tirabuzón de élite
+const TB_MAX := 25.0                   # rad/s: 4 vueltas por segundo, un tirabuzón de élite
 const TB_MIN := 9.0                    # GIRO apenas inclinado: una vuelta tranquila
 const TB_DESDE := 0.55                 # rad de mortal: antes de esto aún está de pie y no gira
+const TB_PRONTO := 0.17                # con dos o más vueltas por delante el giro arranca en los primeros grados del mortal
 const TB_DECIDE := 0.1                 # s para acabar de inclinar GIRO antes de fijar las vueltas
 var tb_meta := INF                     # ángulo (con signo) en que acaba el tirabuzón; INF = sin plan
 var tb_t := 0.0                        # s desde que se fijó el plan
@@ -521,7 +522,11 @@ func vueltas_atras() -> float:
 
 ## Peso del giro según el momento del vuelo (0 despegue, 1 suelo): coge velocidad al agruparse y la
 ## pierde al abrirse, como un cuerpo que conserva su impulso.
-static func _peso(k: float, vueltas: int) -> float:
+## Con varios tirabuzones (`entra`) el mortal va por delante: coge vuelta desde el despegue, para que se lea como
+## mortal con tirabuzón y no como un tirabuzón suelto.
+static func _peso(k: float, vueltas: int, entra := false) -> float:
+	if entra:
+		return lerpf(1.2, 1.75, smoothstep(0.0, 0.08, k)) * lerpf(1.0, 0.5, smoothstep(0.2, 0.55, k))
 	var fin := 0.7 if vueltas <= 1 else 0.8
 	return lerpf(0.6, 1.0, smoothstep(0.0, 0.16, k)) * lerpf(1.0, fin, smoothstep(0.7, 1.0, k))
 
@@ -538,10 +543,11 @@ func _ritmo_mortal(falta: float, queda: float, vueltas: int) -> float:
 	var ido := maxf(air_time - _mortal_t0, 0.0)
 	var todo := ido + queda
 	var k := ido / todo
+	var entra := vueltas == 1 and vueltas_atras() > 1.15
 	var suma := 0.0
 	for i in 12:
-		suma += _peso(k + (1.0 - k) * (float(i) + 0.5) / 12.0, vueltas)
-	return falta * _peso(k, vueltas) / maxf(suma / 12.0 * queda, 0.001)
+		suma += _peso(k + (1.0 - k) * (float(i) + 0.5) / 12.0, vueltas, entra)
+	return falta * _peso(k, vueltas, entra) / maxf(suma / 12.0 * queda, 0.001)
 
 ## GIRO inclinado dentro de un mortal: vueltas enteras que caben y velocidad constante hasta el suelo.
 ## Al soltarlo acaba en el medio tirabuzón que tocaba, repartido en lo que queda de vuelo.
@@ -549,7 +555,7 @@ func _tirabuzon(x: float, u: float, dt: float) -> void:
 	var queda := maxf(_time_left - TB_FIN, dt)
 	if u > 0.0:
 		var s := 1.0 if x > 0.0 else -1.0
-		if _flip_prog() < TB_DESDE and absf(total.twist) < 0.01:
+		if _flip_prog() < TB_DESDE and absf(total.twist) < 0.01 and not (_flip_prog() >= TB_PRONTO and _caben(x, queda) > 1.94):
 			dir.twist = int(s)
 			return
 		if tb_meta == INF or signf(rate.twist) == -s or not twist_hold:
@@ -558,8 +564,7 @@ func _tirabuzon(x: float, u: float, dt: float) -> void:
 		tb_t += dt
 		if tb_meta == INF or tb_t <= TB_DECIDE:
 			var aqui: float = total.twist * s
-			var g := clampf((absf(x) - TWIST_DEAD) / (TWIST_MODE_AT - TWIST_DEAD), 0.0, 1.0)
-			var llega: float = aqui + lerpf(TB_MIN, TB_MAX, g) * queda
+			var llega: float = aqui + _caben(x, queda) * TAU
 			var n := floorf(llega / TAU + 0.06) * TAU
 			if n < aqui + 0.3:
 				n = floorf(llega / PI + 0.1) * PI          # ya no cabe entera: media
@@ -593,6 +598,11 @@ func _tirabuzon(x: float, u: float, dt: float) -> void:
 		v = maxf(v, TB_MAX * 0.8)            # se ha pedido otro mortal: el tirabuzón se clava y sigue agrupado
 	rate.twist = move_toward(rate.twist, signf(falta) * v, 700.0 * dt)
 	total.twist += signf(rate.twist) * minf(absf(rate.twist) * dt, absf(falta)) if signf(rate.twist) == signf(falta) else rate.twist * dt
+
+## Vueltas de tirabuzón que dan tiempo con GIRO así de inclinado.
+func _caben(x: float, queda: float) -> float:
+	var g := clampf((absf(x) - TWIST_DEAD) / (TWIST_MODE_AT - TWIST_DEAD), 0.0, 1.0)
+	return lerpf(TB_MIN, TB_MAX, pow(g, 1.35)) * queda / TAU
 
 func twist_input(x: float, dt: float, t: MoveTuning, held := false) -> void:
 	flip_tw_boost = 1.0
@@ -969,7 +979,7 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 		if ax == "twist" and not post_twist_flip and reparte() and not settled.twist:
 			# Tirabuzón pedido de una vez (cork, mortal con giro): la misma velocidad de principio a fin
 			var mio: float = maxf(goal.twist * twist_period - absf(total.twist), 0.0)
-			if _flip_prog() >= TB_DESDE:
+			if _flip_prog() >= (TB_PRONTO if goal.twist * twist_period > TAU * 1.5 else TB_DESDE):
 				var v := minf((mio + TAU * twist_queue.size()) / maxf(raw_left - TB_FIN, dt), TB_MAX * 1.3)
 				var da := minf(v * dt, mio)
 				rate.twist = s * v
@@ -1265,6 +1275,7 @@ static func trick_name(pn: int, rn: int, sn: int, th: int, back: bool, moving: b
 				return "Cheat Gainer"                # chutada + medio giro
 			if cork:
 				if pn >= 2: return mult(pn) + " Cork"
+				if th >= 8: return "Cork 1440"
 				if th >= 6: return "Cork 1080"
 				if th >= 4: return "Cork 720"
 				return "Cork" if th <= 2 else "Cork 540"
@@ -1281,7 +1292,8 @@ static func trick_name(pn: int, rn: int, sn: int, th: int, back: bool, moving: b
 				2: return "Piru"                 # mortal atrás con tirabuzón de 360
 				3: return "Piru 540"
 				4, 5: return "Piru 720"
-				_: return "Piru 1080"
+				6, 7: return "Piru 1080"
+				_: return "Piru 1440"
 		if th == 0:
 			if pn == 1:
 				if wall: return "Wall Front"

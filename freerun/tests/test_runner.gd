@@ -134,6 +134,7 @@ func _run_all() -> void:
 	await t_roundoff_queue()
 	await t_twist_fit()
 	await t_tirabuzon_atras()
+	await t_batida_tirabuzon()
 	await t_park_result_touch()
 	await t_drop_distances()
 	await t_perf_meter()
@@ -1149,13 +1150,41 @@ func t_tirabuzon_atras() -> void:
 			var u: float = absf(player.tricks.total_twist) / TAU
 			var rod: float = -minf((rig.pose.knee_l as Vector3).x, (rig.pose.knee_r as Vector3).x)
 			st.tw = u
-			if v > 0.08 and v < 0.11: st.sale = maxf(st.sale, rod)
+			if v > 0.08 and v < 0.11: st.sale = maxf(st.sale, rod if caso[0] == 0.0 else -(rig.pose.knee_l as Vector3).x)     # en carrera la otra va doblada: patea
 			if v > 0.27 and v < 0.7: st.bola = maxf(st.bola, rod)
 			if u > caso[2] - 0.12 and player.time_to_ground() > 0.06: st.fin = minf(st.fin, rod)
 			st.cuello = maxf(st.cuello, absf((rig.pose.neck as Vector3).y)), 260,
 			func(): return _f > t0 + 20 and player.state == PlayerController.State.GROUND)
 		var ok: bool = absf(st.tw - caso[2]) < 0.1 and st.cuello > 0.6 and st.sale < 0.75 and (st.bola > 1.4 if caso[2] == 1 else st.bola < 0.6) and st.fin < 0.6
 		check("Tirabuzón atrás de %d: forma del cuerpo y cabeza" % (360 * int(caso[2])), ok, str(st))
+	Settings.trick_controls = old
+
+## Batida del triple en carrera: GIRO inclinado ya antes de despegar. La pierna libre patea alta con la rodilla doblada, la de
+## apoyo se estira, el cuerpo no salta de vuelta al despegar y el mortal va por delante del tirabuzón.
+func t_batida_tirabuzon() -> void:
+	var old := Settings.trick_controls
+	Settings.trick_controls = 5
+	var rig: BodyRig = game.rig
+	await place(Vector3(-35, 0.1, 40), Vector3.FORWARD)
+	var st := {"patea": 0.0, "rod_patea": 0.0, "apoyo": 9.0, "salto_giro": 0.0, "mortal_a_media": -1.0, "u": 0.0}
+	await run(func(i, f):
+		i.move = Vector2(0, 1); i.sprint = true
+		if f == 45: i.flip_press = -2
+		if f >= 45: i.twist = 1.0; i.twist_held = true; i.stick_twist = true
+		if player.state != PlayerController.State.AIR or not player.tricks.active:
+			return
+		var v: float = absf(player.tricks.total_pitch) / TAU
+		var u: float = absf(player.tricks.total_twist) / TAU
+		st.salto_giro = maxf(st.salto_giro, u - st.u)
+		st.u = u
+		if st.mortal_a_media < 0.0 and u >= 0.5: st.mortal_a_media = v
+		if v < 0.2:
+			if (rig.pose.hip_r as Vector3).x > st.patea:
+				st.patea = (rig.pose.hip_r as Vector3).x; st.rod_patea = -(rig.pose.knee_r as Vector3).x
+			st.apoyo = minf(st.apoyo, -(rig.pose.knee_l as Vector3).x), 260,
+		func(): return _f > 65 and player.state == PlayerController.State.GROUND)
+	check("Batida del triple: patada alta, apoyo estirado y mortal por delante", st.patea > 1.6 and st.rod_patea > 0.5 and st.apoyo < 0.22 \
+		and st.salto_giro < 0.09 and st.mortal_a_media > 0.22 and st.u > 2.9, str(st))
 	Settings.trick_controls = old
 
 func t_twist_fit() -> void:

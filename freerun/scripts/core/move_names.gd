@@ -99,7 +99,7 @@ const ES := {
 	"Valdez Rebound": "Rebote de valdez", "Handstand (pino)": "Pino", "Handstand Push-off (snap down)": "Bajada del pino con rebote (snap down)",
 	"Butterfly Twist / B-Twist": "Mariposa con tirabuzón (B-Twist)",
 	"Piru": "Piru (mortal atrás con tirabuzón)", "Piru 540": "Piru 540 (tirabuzón y medio)",
-	"Piru 720": "Piru 720 (doble tirabuzón)", "Piru 1080": "Piru 1080 (triple tirabuzón)",
+	"Piru 720": "Piru 720 (doble tirabuzón)", "Piru 1080": "Piru 1080 (triple tirabuzón)", "Piru 1440": "Piru 1440 (cuádruple tirabuzón)", "Cork 1440": "Cork 1440 (cuádruple tirabuzón)",
 	"ST": "ST (recepción a un pie)",
 }
 

@@ -1052,8 +1052,10 @@ func _takeoff(kind: String) -> void:
 	if pre_twist > 0.0 and intent.stick_twist:
 		# GIRO ya inclinado en la flexión: el tirabuzón arranca en el despegue con su velocidad
 		tricks.twist_input(pre_twist_dir, 0.0, t, true)
-		tricks.rate.twist = signf(pre_twist_dir) * Settings.twist_max_speed * Settings.twist_sensitivity * clampf(absf(pre_twist_dir), 0.4, 1.0)
-		tricks.total.twist += tricks.rate.twist * pre_twist
+		if not (tricks.layout_twist and tricks.style in TrickSystem.REPARTO):
+			tricks.rate.twist = signf(pre_twist_dir) * Settings.twist_max_speed * Settings.twist_sensitivity * clampf(absf(pre_twist_dir), 0.4, 1.0)
+			tricks.total.twist += tricks.rate.twist * pre_twist
+		# (en un mortal las vueltas se reparten en el vuelo: sumarlo aquí hacía saltar el cuerpo un tercio de vuelta de golpe)
 	pre_twist = 0.0
 	if mad_stage == 1 and tricks.active:
 		mad_stage = 2                              # botón de mortal: sale agrupado y girando
