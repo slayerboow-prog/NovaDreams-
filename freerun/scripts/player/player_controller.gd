@@ -1168,7 +1168,7 @@ func _do_jump(kind: String, link := {}) -> void:
 	if flow_boost > 0.0:
 		velocity.x *= 1.0 + 0.04 * flow_boost     # en flow el salto llega un poco más lejos
 		velocity.z *= 1.0 + 0.04 * flow_boost
-	_aplica_ritmo()
+	_aplica_ritmo(float(link.get("rebound_vy", 0.0)))
 	# Enlace: el rebote de la recepción anterior (rondada, flic-flac...) se suma al impulso de
 	# piernas. No es un multiplicador: sale de la velocidad de recepción y de la técnica.
 	velocity.y += float(link.get("rebound_vy", 0.0))
@@ -2553,7 +2553,7 @@ func _marca_ritmo_vuelo() -> void:
 	if ritmo == "" and rail.is_empty():
 		ritmo = "bien" if velocity.y < 0.0 and time_to_ground() <= BOTE_ANTES else "pronto"
 
-func _aplica_ritmo() -> void:
+func _aplica_ritmo(rebote := 0.0) -> void:
 	var r := ritmo
 	ritmo = ""
 	vuelo_flojo = false
@@ -2562,7 +2562,7 @@ func _aplica_ritmo() -> void:
 		return
 	if r == "bien":
 		ritmo_n += 1
-		velocity.y += BOTE_VY
+		velocity.y += maxf(BOTE_VY - rebote, 0.0)      # si el enlace ya rebota, no se suman
 	else:
 		var inercia := speed() >= BOTE_INERCIA or ritmo_n >= 2
 		ritmo_n = 0
