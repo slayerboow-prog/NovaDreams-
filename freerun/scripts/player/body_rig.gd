@@ -861,7 +861,7 @@ func _process(dt: float) -> void:
 			or (st == PlayerController.State.AIR and player.air_kind == "dive" and not player.tricks.has_rotation()):
 		_empareja_brazos(dt)
 	var direct := st in [PlayerController.State.ROLL, PlayerController.State.VAULT, PlayerController.State.SKILL]
-	body_drop = drop if st == PlayerController.State.SKILL else lerpf(body_drop, drop, 1.0 - exp(-18.0 * dt))
+	body_drop = drop if st == PlayerController.State.SKILL or mocap_active == "rendija" else lerpf(body_drop, drop, 1.0 - exp(-18.0 * dt))
 	if st == PlayerController.State.AIR and _inclina > 0.0 and player.tricks.has_rotation():
 		tilt = Basis(Vector3.RIGHT, -_inclina) * tilt
 	elif not _dry and st != PlayerController.State.AIR:
@@ -1007,7 +1007,8 @@ func _process(dt: float) -> void:
 		pivot.global_position.y -= player.canto_vis
 		if not _dry:
 			player.canto_vis = maxf(player.canto_vis - maxf(player.canto_vis * 12.0, 0.6) * dt, 0.0)
-	_depenetrate(st)
+	if mocap_active != "rendija":            # el hueco está medido: pasa entero sin tocar
+		_depenetrate(st)
 	if st == PlayerController.State.VAULT:
 		_centro = masa() - global_position              # (lo usa _gira_en_centro al soltar las manos)
 	if st == PlayerController.State.CLIMB_UP and player.climb.has("esc") and depen_offset != Vector3.ZERO:
@@ -1109,6 +1110,7 @@ func _process(dt: float) -> void:
 			ch.recibe = _recibe_pared(st, get_process_delta_time())
 			if ch.recibe.is_empty(): ch.recibe = _roza_pared(st)
 			ch.centro = player.global_position + Vector3.UP * 0.9
+			if mocap_active == "rendija": ch.centro = pivot.global_position      # tumbado: el centro del cuerpo va por el hueco
 			ch.suelo = player.global_position.y if st != PlayerController.State.AIR else player.global_position.y - 0.05
 			human.muro_n = Vector3.ZERO
 			human.trepa_n = Vector3.ZERO
@@ -1468,7 +1470,7 @@ func _vault_no_clip() -> void:
 	if v.is_empty() or not ik_enabled:
 		return
 	# Barras, farolas y planchas se agarran por el lado o por debajo: no aplica
-	if String(v.get("kind", "")) in ["Bar Swing", "Pole Spin", "Plancha Back", "Plancha Over", "Turn Vault"]:
+	if String(v.get("kind", "")) in ["Rendija", "Bar Swing", "Pole Spin", "Plancha Back", "Plancha Over", "Turn Vault"]:
 		return
 	var dir: Vector3 = v.get("dir", player.facing)
 	dir = Vector3(dir.x, 0.0, dir.z).normalized()
@@ -4454,7 +4456,7 @@ var _s_override := -1.0                    # progreso simulado (cálculo anticip
 ## esa bajada se devuelve poco a poco hasta la recepción (sin saltos hacia arriba).
 const SNAP_CLEAR := 0.2                   # holgura que se deja entre el cuerpo y la tapa (m)
 const SNAP_MAX := 0.6
-const SNAP_SKIP := ["Bar Swing", "Pole Spin", "Turn Vault", "Plancha Back", "Plancha Over", "Kong Up", "Step Up", "Climb Up"]
+const SNAP_SKIP := ["Rendija", "Bar Swing", "Pole Spin", "Turn Vault", "Plancha Back", "Plancha Over", "Kong Up", "Step Up", "Climb Up"]
 ## Del vault al mortal: en el kong el cuerpo va bajo (manos en la tapa) y en el aire va de pie sobre
 ## sus pies. Sin esto la cadera subía 45 cm de golpe al empezar el mortal, sin apoyo ninguno. El
 ## cuerpo sigue desde la altura que llevaba y esa diferencia se reparte en todo el vuelo.
@@ -4562,7 +4564,7 @@ var _dry := false                        # ensayo en seco (no se dibuja ni suena
 
 func _vault_lift(s: float) -> float:
 	var v: Dictionary = player.vault
-	if String(v.get("kind", "")) in ["Bar Swing", "Pole Spin"]:
+	if String(v.get("kind", "")) in ["Rendija", "Bar Swing", "Pole Spin"]:
 		return 0.0                          # pasa POR DEBAJO de la barra: no se levanta el cuerpo
 	var key := "%s|%s|%s" % [str(v.get("p0", Vector3.ZERO)), String(v.get("kind", "")), str(v.get("duration", 0.0))]
 	if key != _lift_key:
@@ -4698,6 +4700,12 @@ func _vault_pose(p: Dictionary) -> Basis:
 	var s := _s_override if _s_override >= 0.0 else player.vault_progress()
 	var kind: String = player.vault.get("kind", "Speed Vault")
 	var arc := sin(s * PI)
+	if kind == "Rendija":
+		mocap_active = "rendija"
+		_force_blend = 40.0
+		var rp := Rendija.pose(player.vault, s, p, COM_HEIGHT)
+		_vdrop = rp[1]
+		return rp[0]
 	if kind == "Bar Swing" and bar_swing_clip:
 		# Captura completa: agarre con los brazos arriba, piernas por delante bajo la barra y suelta
 		var bf := lerpf(float(PlayerController.BAR_SWING_F0), float(PlayerController.BAR_SWING_F1), s)

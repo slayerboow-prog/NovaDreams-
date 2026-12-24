@@ -322,6 +322,7 @@ func _ready() -> void:
 	_cap_node = shape
 	sensor = ObstacleSensor.new(self)
 	zancada = Zancada.new(self)
+	rendija = Rendija.new(self)
 	escalada = Escalada.new(self)
 	spawn_transform = global_transform
 
@@ -377,6 +378,7 @@ func ground_target_speed(mag: float) -> float:
 
 ## Saltos a una pierna (zancadas, laterales y recepción sobre una): Zancada decide, el resto lo hace este controlador.
 var zancada: Zancada
+var rendija: Rendija               # pasar tumbado por un hueco de 50 cm entre dos muros
 var escalada: Escalada
 var pierna_apoyo := Callable()              # la pone el cuerpo: qué pie está en el suelo en la carrera (1 derecho, -1 izquierdo)
 
@@ -804,6 +806,8 @@ func _state_ground(dt: float) -> void:
 			jump_buffer = 0.0
 			# (el giro en farola agarrando el poste se quitó: saltaba solo al pasar junto a postes)
 			flip_over_q = _flip_requested()
+			if not flip_over_q and rendija.intenta(spd):
+				return                         # muro abajo y muro arriba: pasa tumbado por el hueco
 			if ritmo in ["", "bien"] and not chain.active():
 				# SIDE FLIP con un escalón o muro bajo delante: manda sobre pasarlo con parkour
 				_prepare_side_turn(spd)
@@ -881,6 +885,8 @@ func _state_ground(dt: float) -> void:
 				zancada.tipo = "larga"
 		if intent.action_pressed and spd > 3.0:
 			_start_roll(false)
+			return
+		if rendija.tick(dt, spd):
 			return
 		if spd > SLIDE_MIN_SPEED and mag > 0.5 and _slide_gap_ahead(hv / spd, spd):
 			_start_slide()
@@ -5457,6 +5463,8 @@ func _finish_skill(keep_speed: bool) -> void:
 
 func _vault_point(s: float) -> Vector3:
 	var p0: Vector3 = vault.p0
+	if vault.kind == "Rendija":
+		return Rendija.punto(vault, s)
 	if vault.kind == "Bar Swing":
 		return _bar_swing_point(s)
 	if vault.kind == "Pole Spin":

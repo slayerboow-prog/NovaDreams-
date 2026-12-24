@@ -102,6 +102,7 @@ func _run_all() -> void:
 	await t_locomotion()
 	await t_sprint_mocap()
 	await t_slide()
+	await t_rendija()
 	await t_slide_lane()
 	await t_precise_move()
 	await t_jump()
@@ -331,6 +332,40 @@ func t_slide() -> void:
 			s2.slid = s2.slid or player.state == PlayerController.State.SLIDE, 110)
 		check("Slide: no se desliza %s" % ("bajo una barra alta" if cfg[0] > 1.5 else "contra una caja"), not s2.slid, "")
 		o.queue_free()
+	await frames(2)
+
+## RENDIJA: muro abajo, muro arriba y 50 cm entre los dos.
+func t_rendija() -> void:
+	for cfg: Array in [[0.0, false, "a ras de suelo, sola"], [0.8, true, "a 80 cm, con SALTO"], [1.1, true, "a 1,1 m, con SALTO"], [0.8, false, "a 80 cm sin pedirlo"]]:
+		var bajo: float = cfg[0]
+		var muros := [_slide_beam(bajo + 0.5, Vector3(2.4, 1.6, 0.4))]
+		if bajo > 0.0:
+			muros.append(_slide_beam(0.0, Vector3(2.4, bajo, 0.4), bajo * 0.5))
+		await frames(2)
+		await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
+		var st := {"ya": false, "abajo": 9.0, "arriba": 9.0, "gira": 0.0}
+		await run(func(i, f):
+			i.move = Vector2(0, 1.0); i.sprint = true
+			if cfg[1] and not st.ya and player.global_position.z < 28.6:
+				i.jump_pressed = true; st.ya = true
+			if player.state != PlayerController.State.VAULT:
+				return
+			var sk = game.rig.human.skeleton
+			for b in sk.get_bone_count():
+				var q: Vector3 = (sk.global_transform * sk.get_bone_global_pose(b)).origin
+				if absf(q.z - 26.0) < 0.2:
+					st.abajo = minf(st.abajo, q.y - bajo)
+					st.arriba = minf(st.arriba, bajo + 0.5 - q.y - (0.11 if sk.get_bone_name(b).to_lower() == "head" else 0.0)), 170,
+			func(): return player.global_position.z < 22.5)
+		var pasa := player.global_position.z < 23.5 and "Slot Slide" in moves
+		if String(cfg[2]).ends_with("sin pedirlo"):
+			check("Rendija %s: no pasa sola" % cfg[2], not pasa, "")
+		else:
+			check("Rendija de 50 cm %s: pasa y sale corriendo (%.1f m/s)" % [cfg[2], player.speed()], pasa and player.state == PlayerController.State.GROUND and player.speed() > 4.0,
+				"z %.2f %s" % [player.global_position.z, moves])
+			check("Rendija de 50 cm %s: ni manos ni cabeza ni ropa tocan los muros (%.0f y %.0f cm)" % [cfg[2], st.abajo * 100.0, st.arriba * 100.0], st.abajo > 0.02 and st.arriba > 0.02, "")
+		for m in muros:
+			m.queue_free()
 	await frames(2)
 
 ## Calle de SLIDE de la Academia: corriendo recto pasa por debajo de las tres vigas deslizándose.
