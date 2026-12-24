@@ -4569,7 +4569,7 @@ func t_un_pie_backflip_patada() -> void:
 			st.sube = maxf(st.sube, minf((rig.pose.shoulder_l as Vector3).x, (rig.pose.shoulder_r as Vector3).x)), 300,
 		func(): return _f > 30 and st.vuelos >= 2 and player.state != PlayerController.State.AIR)
 	player.one_foot_q = false
-	check("BACKFLIP a un pie: la de apoyo toca estirada", st.rod < 0.35, str(st))
+	check("BACKFLIP a un pie: la de apoyo toca un poco flexionada, lista para empujar", st.rod > 0.12 and st.rod < 0.6, str(st))
 	check("BACKFLIP a un pie: toca con la libre y los brazos atrás y a las dos décimas la patada ya ha pasado delante", st.libre > 0.3 and st.nmin > 0.1 and st.brazo < -0.5 and st.pasa > 0.1, str(st))
 	check("BACKFLIP a un pie: menos de 0,4 s en el suelo", st.suelo <= 24, str(st))
 	check("BACKFLIP a un pie: el siguiente sale de la patada con los brazos arriba", st.pata > 1.6 and st.sube > 2.0, str(st))
@@ -4600,7 +4600,7 @@ func t_un_pie_chutada_st() -> void:
 			st.pata = maxf(st.pata, (rig.pose["hip_" + lib] as Vector3).x - (rig.pose["hip_" + st.de] as Vector3).x), 300,
 		func(): return _f > 30 and st.vuelos >= 2 and player.state != PlayerController.State.AIR)
 	player.one_foot_q = false
-	check("CHUTADA a un pie: toca estirada con la otra pierna atrás desde la cadera", st.rod < 0.35 and st.atras < -0.8, str(st))
+	check("CHUTADA a un pie: toca un poco flexionada con la otra pierna atrás desde la cadera", st.rod > 0.12 and st.rod < 0.6 and st.atras < -0.8, str(st))
 	check("CHUTADA -> ST -> CHUTADA: patea la pierna que venía atrás y está menos de 0,4 s en el suelo", st.vuelos >= 2 and st.pata > 1.0 and st.suelo <= 24, str(st))
 
 func t_un_pie_apoyos() -> void:

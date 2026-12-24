@@ -2645,6 +2645,8 @@ func patea_uno() -> bool:
 
 ## 0 pierna libre atrás, cargada .. 1 despega
 func patada_u() -> float:
+	if carga_uno < 0.0:                    # sigue el barrido que ya traía la pierna, sin volver atrás ni pararse
+		return lerpf(clampf(-carga_uno / PATADA_T, 0.0, 1.0), 1.0, clampf(1.0 - jump_load / maxf(jump_load_total, 0.01), 0.0, 1.0))
 	return clampf(1.0 - jump_load / PATADA_T, 0.0, 1.0)
 
 func _es_enlace() -> bool:
@@ -5432,7 +5434,7 @@ func _finish_skill(keep_speed: bool) -> void:
 		# La libre barre desde el contacto: el salto sigue ese barrido donde vaya; pasada la patada, vuelve antes atrás
 		var tq := float(skill.s) * float(SkillLibrary.SKILLS[skill.id].dur)
 		if skill.has("postura") or skill.id == "one_foot_cork":
-			carga_uno = -PATADA_T * clampf((tq - 0.03) / 0.2, 0.0, 1.0) if tq < PATADA_FIN else 0.12
+			carga_uno = -PATADA_T * clampf((tq + 0.07) / 0.34, 0.0, 1.0) if tq < PATADA_FIN else 0.12
 	sale_uno = one_foot_q and skill.id in ["one_foot", "one_foot_cork"] and float(skill.s) < 1.0
 	skill = {}
 	skill_serial += 1
