@@ -3411,6 +3411,7 @@ func _mortal_un_pie(p: Dictionary, tr: TrickSystem) -> void:
 			_force_blend = 60.0
 	if player.one_foot_q and player.velocity.y < 0.0:
 		var ap := "l" if (player.cork_side > 0 if tr.style == "chutada" else player.one_foot_side < 0) else "r"          # el lado cambia al caer; de la chutada, sobre la contraria a la que patea
+		_separa_piernas(p, ap)
 		var w := _smooth(1.0 - (player.time_to_ground() - 0.01) / 0.18)
 		if w > 0.0:
 			var up := tr.basis * Vector3.UP
@@ -3426,6 +3427,19 @@ func _mortal_un_pie(p: Dictionary, tr: TrickSystem) -> void:
 			grab_w *= 1.0 - w
 			_recta = maxf(_recta, w)
 			_force_blend = maxf(_force_blend, 40.0)
+
+## Un pie: aún en el aire, nada más abrirse, la libre empieza a irse atrás desde la cadera mientras la de apoyo va delante
+func _separa_piernas(p: Dictionary, ap: String) -> void:
+	var w := _smooth(1.0 - (player.time_to_ground() - 0.15) / 0.2)
+	if w <= 0.0:
+		return
+	var li := "r" if ap == "l" else "l"
+	p["hip_" + li] = (p["hip_" + li] as Vector3).lerp(Vector3(-0.75, 0, 0.1 if li == "r" else -0.1), w)
+	p["knee_" + li] = (p["knee_" + li] as Vector3).lerp(Vector3(-0.5, 0, 0), w)
+	p["hip_" + ap] = (p["hip_" + ap] as Vector3).lerp(Vector3(0.55, 0, 0), w)
+	p["knee_" + ap] = (p["knee_" + ap] as Vector3).lerp(Vector3(-0.3, 0, 0), w)
+	grab_w *= 1.0 - w
+	_force_blend = maxf(_force_blend, 40.0 * w)
 
 ## La patada con impulso (u: 0 libre y brazos atrás, apoyo flexionado .. 1 rodilla al hombro, brazos arriba, apoyo estirado)
 func _patada_un_pie(pat: String, u: float) -> Dictionary:
@@ -3809,6 +3823,7 @@ func _postura_mortal(p: Dictionary, tr: TrickSystem) -> void:
 		var ap := "l" if (player.cork_side > 0 if ck else player.one_foot_side < 0) else "r"        # (el lado alterna; el cork, sobre la contraria a la que patea)
 		if ck:
 			# Acabado el tirabuzón, la de apoyo se estira hacia el suelo y la libre se queda atrás, cargada para la patada
+			_separa_piernas(p, ap)
 			var wc := _smooth(1.0 - (player.time_to_ground() - 0.01) / 0.21)
 			var up := tr.basis * Vector3.UP
 			var cae := clampf(atan2(-up.z, up.y), -0.4, 1.3)
