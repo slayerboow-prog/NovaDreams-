@@ -509,9 +509,23 @@ const CURVA_DEDO := {"index": 0.72, "middle": 0.92, "ring": 1.06, "pinky": 1.14}
 
 ## Llamar después de la IK, cada frame. grip: 0..1 cuánto cierran las manos (agarrar las rodillas).
 ## palma: 0..1 apoyo de cada mano (izquierda, derecha): la palma se abre y los dedos se estiran sobre la superficie.
+## Las posturas sólo escriben giros: la longitud y el grosor de cada hueso son los del modelo. Se devuelven a su sitio al empezar
+## cada fotograma para que los redondeos de las capas (choque, manos, muro) no se vayan sumando partida adelante.
+var _medidas := []                       # [hueso, posición, escala]
+func _huesos_a_medida() -> void:
+	if _medidas.is_empty():
+		for i in skeleton.get_bone_count():
+			if i == _pelvis_bone: continue
+			var r := skeleton.get_bone_rest(i)
+			_medidas.append([i, r.origin, r.basis.get_scale()])
+	for m in _medidas:
+		skeleton.set_bone_pose_position(m[0], m[1])
+		skeleton.set_bone_pose_scale(m[0], m[2])
+
 func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 	if skeleton == null:
 		return
+	_huesos_a_medida()
 	if _finger_bones.is_empty():
 		for sd in ["l", "r"]:
 			for f in FINGERS:
