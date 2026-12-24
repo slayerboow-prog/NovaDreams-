@@ -527,7 +527,9 @@ func vueltas_atras() -> float:
 ## mortal con tirabuzón y no como un tirabuzón suelto.
 static func _peso(k: float, vueltas: int, entra := false) -> float:
 	if entra:
-		return lerpf(1.2, 1.75, smoothstep(0.0, 0.08, k)) * lerpf(1.0, 0.5, smoothstep(0.2, 0.55, k))
+		# el latigazo de la patada: el tronco pasa rápido por tumbado y cuando las piernas se juntan ya están en línea con él
+		var latigo := 1.0 + 0.75 * smoothstep(0.08, 0.14, k) * (1.0 - smoothstep(0.21, 0.32, k))
+		return lerpf(1.2, 1.7, smoothstep(0.0, 0.08, k)) * lerpf(1.0, 0.5, smoothstep(0.2, 0.55, k)) * latigo
 	var fin := 0.7 if vueltas <= 1 else 0.8
 	return lerpf(0.6, 1.0, smoothstep(0.0, 0.16, k)) * lerpf(1.0, fin, smoothstep(0.7, 1.0, k))
 
@@ -596,7 +598,7 @@ func _tirabuzon(x: float, u: float, dt: float) -> void:
 	dir.twist = 1 if falta > 0.0 else -1
 	var v := minf(absf(falta) / queda, TB_MAX * 1.15)
 	if takeoff_speed > 4.0 and absf(tb_meta) > TAU * 1.5 and int(dir.pitch) > 0:
-		v *= lerpf(0.15, 1.0, smoothstep(0.18, 0.28, _flip_prog() / TAU))     # con la pierna aún pateando gira despacio; al cerrarlas, rápido
+		v *= lerpf(0.15, 1.0, smoothstep(0.22, 0.33, _flip_prog() / TAU))     # con la pierna aún pateando gira despacio; al cerrarlas, rápido
 	if post_twist_flip and u == 0.0:
 		v = maxf(v, TB_MAX * 0.8)            # se ha pedido otro mortal: el tirabuzón se clava y sigue agrupado
 	rate.twist = move_toward(rate.twist, signf(falta) * v, 700.0 * dt)

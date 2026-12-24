@@ -1200,7 +1200,7 @@ func t_batida_tirabuzon() -> void:
 	Settings.trick_controls = 5
 	var rig: BodyRig = game.rig
 	await place(Vector3(-35, 0.1, 40), Vector3.FORWARD)
-	var st := {"patea": 0.0, "rod_patea": 0.0, "apoyo": 9.0, "salto_giro": 0.0, "mortal_a_media": -1.0, "u": 0.0, "desvio": 0.0, "pie_min": 9.0, "hunde": 0.0, "alto": -9.0}
+	var st := {"patea": 0.0, "rod_patea": 0.0, "apoyo": 9.0, "salto_giro": 0.0, "mortal_a_media": -1.0, "u": 0.0, "desvio": 0.0, "pie_min": 9.0, "pie_sube": -9.0, "pie_cae": 0.0, "hunde": 0.0, "alto": -9.0}
 	await run(func(i, f):
 		i.move = Vector2(0, 1); i.sprint = true
 		if f == 45: i.flip_press = -2
@@ -1219,6 +1219,10 @@ func t_batida_tirabuzon() -> void:
 			var cg := rig.masa().y - rig.global_position.y
 			st.alto = maxf(st.alto, cg)
 			st.hunde = maxf(st.hunde, st.alto - cg)
+		if v > 0.1 and v < 0.42:                           # ni con el tronco tumbado: la cadera no deja caer las piernas
+			var py: float = ((rig.joints.knee_r as Node3D).global_transform * Vector3(0, -0.42, 0)).y
+			st.pie_sube = maxf(st.pie_sube, py)
+			st.pie_cae = maxf(st.pie_cae, st.pie_sube - py)
 		if v > 0.13 and v < 0.5:                           # la pierna que patea ya no vuelve a bajar
 			st.pie_min = minf(st.pie_min, ((rig.joints.knee_r as Node3D).global_transform * Vector3(0, -0.42, 0)).y - rig.pivot.global_position.y)
 		if v < 0.2:
@@ -1227,7 +1231,7 @@ func t_batida_tirabuzon() -> void:
 			st.apoyo = minf(st.apoyo, -(rig.pose.knee_l as Vector3).x), 260,
 		func(): return _f > 65 and player.state == PlayerController.State.GROUND)
 	check("Batida del triple: patada alta, apoyo estirado y mortal por delante", st.patea > 1.6 and st.rod_patea > 0.5 and st.apoyo < 0.22 \
-		and st.salto_giro < 0.09 and st.mortal_a_media > 0.3 and st.u > 2.9 and st.desvio < 10.0 and st.pie_min > -0.03 and st.hunde < 0.03, str(st))
+		and st.salto_giro < 0.09 and st.mortal_a_media > 0.3 and st.u > 2.9 and st.desvio < 10.0 and st.pie_min > 0.2 and st.pie_cae < 0.1 and st.hunde < 0.03, str(st))
 	Settings.trick_controls = old
 
 func t_twist_fit() -> void:

@@ -3774,8 +3774,10 @@ func _una_atras(p: Dictionary, rs: float, rec: float) -> void:
 		# (con varias vueltas sube pegada al tronco, hacia el hombro; el giro arranca después y es la de atrás la que sube a juntarse: si no, el giro la barre de lado)
 		var chuta := 1.0 - _smooth((vuelta - lerpf(0.13, 0.15, gira2)) / lerpf(0.15, 0.04, gira2))
 		_recta = maxf(_recta, chuta * _una_w)
-		# se juntan arriba y se abren a la vez que el cuerpo se invierte: los pies no bajan en ningún momento
-		var junta := 1.15 * gira2 * _smooth((vuelta - 0.15) / 0.04) * (1.0 - _smooth((vuelta - 0.2) / 0.16))
+		# se juntan arriba y ahí se quedan: es el cuerpo el que pasa por debajo, y la cadera se abre justo lo que él se invierte.
+		# (si se estiran con el tronco aún tumbado, los pies caen y tienen que volver a subir)
+		var arriba := maxf(deg_to_rad(114.0) - TAU * vuelta, 0.0)
+		var junta := gira2 * _smooth((vuelta - 0.14) / 0.05)
 		_cierra = gira2 * _una_w * float(vuelta > 0.13 and vuelta < 0.4)
 		if vuelta < 0.3:
 			_force_blend = 60.0                          # latigazo: la pierna no llega tarde
@@ -3783,9 +3785,12 @@ func _una_atras(p: Dictionary, rs: float, rec: float) -> void:
 		q["knee_r"] = (q.knee_r as Vector3).lerp(Vector3(lerpf(-0.75, lerpf(-1.2, -0.7, gira2), _smooth(vuelta / 0.09)), 0, 0), chuta)      # sube con la rodilla doblada
 		q["hip_l"] = (q.hip_l as Vector3).lerp(Vector3(-0.22, 0, 0.0), chuta * (1.0 - enc))
 		q["knee_l"] = (q.knee_l as Vector3).lerp(Vector3(-0.03, 0, 0), chuta * (1.0 - enc))
-		q["hip_l"] = (q.hip_l as Vector3) + Vector3(junta, 0, 0)
-		q["hip_r"] = (q.hip_r as Vector3) + Vector3(junta * (1.0 - chuta), 0, 0)
-		q["spine"] = (q.spine as Vector3) + Vector3(0.12 * chuta, 0, 0)
+		for sd in ["l", "r"]:
+			var ca := q["hip_" + sd] as Vector3
+			# el cuerpo ya gira: lo que la cadera dobla va pasando de delante al costado y las piernas siguen apuntando al mismo sitio
+			var gir := minf(u, 0.5) * TAU
+			q["hip_" + sd] = Vector3(lerpf(ca.x, maxf(ca.x, 0.0) * (1.0 - minf(arriba, 1.0)) + arriba * cos(gir), junta), ca.y, ca.z + rs * arriba * sin(gir) * junta)
+		q["spine"] = (q.spine as Vector3) + Vector3(maxf(0.12 * chuta, 0.08 * junta * minf(arriba * 2.0, 1.0)), 0, 0)      # pecho abierto: dobla la cadera, no el tronco
 	_apply(p, q, w)
 	_apply(p, {"shoulder_l": Vector3(1.0, 0, -0.75), "shoulder_r": Vector3(1.0, 0, 0.75), "elbow_l": Vector3(0.55, 0, 0), "elbow_r": Vector3(0.55, 0, 0)}, w * fin)
 	wrap_w = lerpf(wrap_w, _smooth((vuelta - 0.08) / 0.12) * (1.0 - fin) * (1.0 - rec), _una_w)
