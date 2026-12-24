@@ -291,7 +291,9 @@ func _process(dt: float) -> void:
 		cpw += clampf(player.velocity.y * 0.012, -0.09, 0.05)
 	_cine_pitch = lerpf(_cine_pitch, cpw * cf, 1.0 - exp(-4.0 * dt))
 	var sh_want := 0.0 if on_bar or view != 0 else director.shoulder_offset()
-	_shoulder = lerpf(_shoulder, sh_want, 1.0 - exp(-5.0 * dt))
+	if st == S.WALLRUN and view == 0 and player.wall.has("normal"):      # corriendo por la pared se abre hacia el hueco, no contra el muro
+		sh_want = (player.wall.normal as Vector3).dot(Vector3(cos(yaw), 0.0, -sin(yaw))) * 0.9
+	_shoulder = lerpf(_shoulder, sh_want, 1.0 - exp(-(9.0 if st == S.WALLRUN else 5.0) * dt))
 
 	_place_camera(dt)
 	player.camera_yaw = yaw
