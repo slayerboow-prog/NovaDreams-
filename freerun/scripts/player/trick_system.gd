@@ -44,6 +44,7 @@ var takeoff_kind := "run"            # run, stand, wall, vault, ledge
 var takeoff_detail := ""             # vault concreto (Kong Vault...) o pared (wallrun, wallclimb, tictac)
 var takeoff_speed := 0.0
 var un_pie := false                    # despega con UN PIE pulsado
+var pie_lado := 1                      # pierna de apoyo de esa batida: 1 izquierda, -1 derecha
 var air_time := 0.0
 var max_height := 0.0
 var _new_axes: Array[String] = []

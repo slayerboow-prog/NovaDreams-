@@ -237,7 +237,7 @@ var super_hold_t := 0.0                 # SUPER SALTO: salto sostenido entero (s
 var queued_flip_btn := []               # botón de mortal repetido durante la flexión: [id, sector]
 var mad_pre_extra := 0                  # pulsaciones de mortal extra antes de despegar (vueltas más)
 var mad_twisted := false                # tirabuzón hecho con el cuerpo abierto desde la última agrupación
-var one_foot_q := false                  # botón 1 PIE (interruptor): mientras esté activo, todos los mortales caen a un pie
+var one_foot_q := false                  # botón 1 PIE: despega y cae a un pie mientras se encadene antes de 1 s; al apoyar el segundo pie se apaga solo
 var one_foot_side := 1
 var land_flip_q := 99                    # botón de mortal pulsado justo antes de caer: sale al recepcionar
 var land_flip_t := 0.0
@@ -444,7 +444,7 @@ func time_to_ground() -> float:
 		return _fall_time(p.y - rail_aim_y)   # mortal apuntado a una valla: aterriza a su altura
 	var gy := _ground_y_at(p)
 	if gy == -INF or p.y - gy > 60.0:
-		return 1.2
+		return _llega_a_plataforma(p, hv, 1.2) if hv.length() >= 0.5 and state == State.AIR else 1.2
 	var tt := _fall_time(p.y - gy)
 	for it in 2:
 		if hv.length() < 0.3:
@@ -454,7 +454,30 @@ func time_to_ground() -> float:
 			break
 		gy = g2
 		tt = _fall_time(p.y - gy)
+	if hv.length() >= 0.5 and p.y - gy > 0.8 and state == State.AIR:
+		return _llega_a_plataforma(p, hv, tt)
 	return tt
+
+## Volando sobre un hueco: sigue la parábola y mira si antes del fondo se llega a la plataforma de enfrente
+## (sin esto el mortal se repartía hasta el fondo, giraba despacio y llegaba al borde a medias).
+var _plat := {"f": -1, "t": 0.0, "v": Vector3.ZERO}
+func _llega_a_plataforma(p: Vector3, hv: Vector3, tt: float) -> float:
+	var f := Engine.get_physics_frames()
+	if _plat.f == f and (_plat.v as Vector3).is_equal_approx(velocity):
+		return _plat.t
+	var res := tt
+	var g := _air_gravity_base()
+	var pie := hv.normalized() * 0.2                 # el cuerpo tiene ancho: apoya antes de que llegue su centro
+	var k := maxf(velocity.y / g, 0.0) + 0.05
+	while k < tt:
+		var y := p.y + velocity.y * k - 0.5 * g * k * k
+		var s := _ground_y_at(p + hv * k + pie)
+		if s > -INF and s >= y and s <= y + 0.45:
+			res = _fall_time(p.y - s)
+			break
+		k += 0.07
+	_plat = {"f": f, "t": res, "v": velocity}
+	return res
 
 func _fall_time(h: float) -> float:
 	var vy := velocity.y
@@ -626,7 +649,7 @@ func _state_ground(dt: float) -> void:
 	if apoyo_lat.activo:
 		apoyo_lat.tick(dt)
 		return
-	var wish := wish_dir()
+	var wish := wish_dir() if not zancada.plantado() else Vector3.ZERO
 	var mag := wish.length()
 	var hv := horizontal_velocity()
 	var spd := hv.length()
@@ -791,6 +814,8 @@ func _state_ground(dt: float) -> void:
 				force_vault = false
 				if ok:
 					return
+			if not flip_over_q and spd > 3.0 and intent.move.length() > 0.35 and zancada.longi(wish_dir().normalized(), spd):
+				return                         # corriendo hacia una valla: longi, batida a un pie y dos pies encima
 			if not flip_over_q and _try_rail_hop():
 				return                         # SALTO hacia una valla fina (parado, o corriendo desde 1,3-3 m): arriba de ella
 			if not flip_over_q and _try_precision_hop():
@@ -808,7 +833,12 @@ func _state_ground(dt: float) -> void:
 				# (la chutada en carrera despega directamente, sin frenar: patada y mortal avanzando)
 				cork_buffer = 0.0
 				flick_timer = 0.0
-				_start_skill("cork_swing", cork_side)
+				if one_foot_q and not zancada.cae.is_empty():
+					cork_side = -int(zancada.cae.p)          # apoya la pierna que ha recibido y patea la libre
+					zancada.ventana = maxf(zancada.ventana, 0.5)   # la carga no gasta la inercia que traía
+					_start_skill("cork_swing_uno", cork_side)
+				else:
+					_start_skill("cork_swing", cork_side)
 				return
 			var kind := "run" if spd > 3.0 else "stand"
 			_prepare_side_turn(spd)
@@ -834,6 +864,10 @@ func _state_ground(dt: float) -> void:
 				jump_load = lerpf(CARGA_PRECISION, 0.18, clampf((spd - 1.8) / 1.2, 0.0, 1.0))
 			jump_load_total = maxf(jump_load, 0.01)
 			jump_load_kind = kind
+			batida_uno = kind == "run" and jump_flip == "jump" and spd > 3.0 and not chain.active() and load > 0.0
+			if batida_uno:
+				zancada.pierna = zancada._de_apoyo()     # corriendo se bate siempre con una pierna
+				zancada.tipo = "larga"
 		if intent.action_pressed and spd > 3.0:
 			_start_roll(false)
 			return
@@ -1415,6 +1449,7 @@ func _ballistic(dist: float, dy: float, vy: float, g_override := 0.0) -> Array:
 ## comprime para que el salto responda). Con la carrera empezada se acorta.
 const CARGA_PRECISION := 0.34
 var carga_prec := false
+var batida_uno := false                  # salto en carrera: batida a un pie
 
 ## ¿SALTO va a ser un salto de precisión? (joystick delante, sin truco pedido y sin una pared pegada delante)
 func _va_de_precision() -> bool:
@@ -1622,6 +1657,8 @@ func _link_for(target: String) -> Dictionary:
 	return chain.consume(target)
 
 func _enter_air(kind: String) -> void:
+	if kind in ["run", "stand"]:
+		zancada.devuelve_inercia()
 	air_kind = kind
 	auto_dive = false
 	rueda_pies = false
@@ -1635,6 +1672,7 @@ func _enter_air(kind: String) -> void:
 	# Velocidad de despegue hacia donde mira (gainer = mortal atrás avanzando) y total
 	tricks.reset(kind if kind != "fall" else "run", horizontal_velocity().dot(facing))
 	tricks.un_pie = one_foot_q and kind != "fall"
+	tricks.pie_lado = one_foot_side
 	tricks.travel_speed = speed()
 	_set_state(State.AIR)
 
@@ -2145,8 +2183,8 @@ func _land() -> void:
 		perfect_bonus_t = 0.0
 	var do_st := st_queued and quality in ["perfect", "clean"] and not hard and not trick.is_empty() and String(trick.name).contains("Cork")
 	st_queued = false
-	# 1 PIE activado: toda voltereta cae a un pie (un salto sin voltereta, con los dos)
-	var do_one := one_foot_q and not trick.is_empty() and quality in ["perfect", "clean", "sloppy"] and not hard and not rolled and not do_st
+	# 1 PIE activado: la voltereta o el salto caen a un pie (la zancada y el salto de precisión llevan su propia recepción)
+	var do_one := one_foot_q and (not trick.is_empty() or (air_kind in ["run", "stand"] and jump_target == Vector3.INF)) and quality in ["perfect", "clean", "sloppy"] and not hard and not rolled and not do_st
 	tricks.reset()
 	land_impact = clampf(impact / 8.0, 0.3, 1.0)
 	land_trick = not trick.is_empty() and not rolled
@@ -2198,7 +2236,7 @@ func _land() -> void:
 	else:
 		var llega := horizontal_velocity()
 		var una := trick.is_empty() and zancada.a_una(impact)
-		if una and llega.length() < jump_hs:
+		if una and air_kind == "stride" and llega.length() < jump_hs:
 			# el ajuste fino para caer en el apoyo frena en los últimos centímetros: la carrera sigue
 			llega = (llega.normalized() if llega.length() > 0.3 else zancada.dir_salida) * jump_hs * 0.96
 			velocity.x = llega.x
@@ -2389,8 +2427,12 @@ func _tick_gestures(dt: float) -> void:
 	_tick_giro_queue()
 	_tick_flip_buttons(dt)
 	if intent.one_foot:
-		# 1 PIE es un interruptor: activado, todos los mortales caen a un pie hasta volver a pulsarlo
+		# 1 PIE: vale también en mitad de un mortal (esa caída ya es a un pie). Volver a pulsarlo lo quita
 		one_foot_q = not one_foot_q
+		if not one_foot_q:
+			zancada.a_dos()
+	if state == State.CRASH:
+		one_foot_q = false
 	if twist_wait_t > 0.0:
 		twist_wait_t -= dt
 		if twist_wait_t <= 0.0 and state == State.GROUND and not pending_twists.is_empty() and jump_load <= 0.0 and jump_buffer <= 0.0:
@@ -4255,6 +4297,7 @@ func _start_hop(to: Vector3, r: Dictionary, face: Vector3) -> bool:
 	if vy > vmax:
 		return false
 	hop_q = {"to": to, "rail": r, "vy": vy, "dur": tt, "g": g, "face": face}
+	batida_hs = spd
 	if spd < 2.0:
 		jump_load = HOP_LOAD
 		jump_load_total = HOP_LOAD
@@ -4272,7 +4315,10 @@ func _launch_hop() -> void:
 	h["t"] = 0.0
 	rail_hop = h
 	velocity = ObstacleSensor.flat((h.to as Vector3) - global_position) / float(h.dur) + Vector3.UP * float(h.vy)
+	var corre: bool = speed() > 3.0 and batida_hs > 3.0 or h.get("longi", false)
 	_enter_air("precision")
+	if corre:
+		air_kind = "long"                       # corriendo: longi con batida a un pie; parado, a pies juntos
 	if mad_stage == 1 and mad_axis != 99:
 		_apply_jump_flick(TouchControls.sector_dir(mad_axis))     # mortal pulsado a la vez que SALTO: sale ya
 		mad_stage = 2
@@ -4744,6 +4790,11 @@ func _rail_hop_tick(dt: float) -> void:
 	if u >= 1.0:
 		rail = h.rail
 		rail_hop = {}
+		if air_kind == "long":
+			one_foot_q = false                     # clava los dos pies: acaba la cadena
+			land_timer = 0.0
+			land_quality = "perfect"
+			last_landing = {"quality": "perfect", "impact": 7.0, "precision": true, "trick": {}, "rolled": false, "hard": false, "error": 0.0}
 		jump_buffer = 0.0                          # (pulsaciones de SALTO durante el salto: no saltar al llegar)
 		velocity = Vector3.ZERO
 		_set_state(State.GROUND)
@@ -5193,6 +5244,8 @@ func _state_skill(dt: float) -> void:
 			_finish_skill(true)
 			_cork_takeoff(side, via)
 			return
+		if skill.id == "one_foot":
+			one_foot_q = false                 # se acabó el segundo: apoya los dos pies
 		_finish_skill(true)
 		_set_state(State.GROUND)
 
@@ -5259,7 +5312,7 @@ func _cork_takeoff(side: int, via: String) -> void:
 	cork_side = side
 	jump_load = 0.0
 	# Sin carrera la patada es la fuente principal de elevación: despegue vertical más alto
-	velocity.y = t.jump_velocity + (1.0 if via == "cork_swing" else 0.6) + speed() * t.jump_speed_bonus
+	velocity.y = t.jump_velocity + (1.0 if via.begins_with("cork_swing") else 0.6) + speed() * t.jump_speed_bonus
 	_enter_air("run")
 	tricks.takeoff_detail = via
 	tricks.linked = true
@@ -5590,6 +5643,8 @@ func _state_vault(dt: float) -> void:
 				_enter_air("fall")
 			return
 		var kpt: Vector3 = vault.get("kp_target", Vector3.INF)
+		if kpt == Vector3.INF and one_foot_q:
+			kpt = zancada.apoyo_tras_gato(vault.dir)      # gato a un pie: va al apoyo de delante
 		if kpt != Vector3.INF and vault.flick == Vector2.ZERO and not vault.get("cork", false) and not vault.get("kick", false) \
 				and vault.get("twists", []).is_empty():
 			_kong_precision_exit(kpt)

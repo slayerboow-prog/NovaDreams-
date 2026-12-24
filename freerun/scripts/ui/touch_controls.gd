@@ -70,7 +70,7 @@ var _cam_tap_t := -9.0                # último toque en la zona de cámara (dob
 var _cam_tap_p := Vector2.ZERO
 var cam_used := false
 var twist_rate_ui := 0.0             # velocidad de giro aéreo actual (-1..1, la pone el juego) para el indicador
-var one_foot_on := false               # 1 PIE activado (lo pone el juego): todos los mortales caen a un pie                 # ya se ha movido la cámara: la indicación se atenúa
+var one_foot_on := false               # 1 PIE activado (lo pone el juego): cae a un pie y sigue así mientras se encadene                 # ya se ha movido la cámara: la indicación se atenúa
 
 const FLICK_TIME := 0.22              # en el suelo: un gesto rápido es acrobacia, lento es cámara
 const FLICK_PX := 48.0
@@ -801,7 +801,7 @@ func _on_touch(e: InputEventScreenTouch) -> void:
 			role = "onefoot"
 			_pending.one_foot = true
 			_flash["onefoot"] = 0.3
-			_toast("1 PIE DESACTIVADO" if one_foot_on else "1 PIE ACTIVADO: mortales a un pie", Neon.CYAN, "gold")
+			_toast("1 PIE DESACTIVADO" if one_foot_on else "A UN PIE: encadena antes de 1 segundo", Neon.CYAN, "gold")
 			one_foot_on = not one_foot_on            # se ve al momento (el juego lo confirma cada fotograma)
 		elif salto_pages_enabled() and flip_button_at(p) >= 0 and not (flip_btns[flip_button_at(p)][1] is int):
 			# Truco de un botón del anillo (chutada, webster, palm flip, wall flip): un toque = ese truco

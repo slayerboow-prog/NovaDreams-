@@ -3040,8 +3040,8 @@ func t_one_foot_replay_cameras() -> void:
 	var live := player.global_position
 	var rp: Replay = game.replay
 	var started := rp.start()
-	# (salta a los últimos 2,5 s grabados, donde está el mortal: no depende de las pruebas anteriores)
-	rp.seek(maxf(0.0, (rp.duration() - 2.5) / maxf(rp.duration(), 0.01)))
+	# (salta al último 1,2 s grabado, donde está el mortal: no depende de las pruebas anteriores)
+	rp.seek(maxf(0.0, (rp.duration() - 1.2) / maxf(rp.duration(), 0.01)))
 	var ys := []
 	for k in 50:
 		await get_tree().process_frame
@@ -4496,6 +4496,139 @@ func t_air_giro_double() -> void:
 
 ## Cadena a un pie con los botones táctiles reales: SALTO, ATRÁS, 1 PIE una vez y ATRÁS justo
 ## antes de cada caída. Cada mortal cae a un pie (alternando) y enlaza el siguiente.
+## UN PIE pulsado en mitad del mortal: la pierna amortigua, el otro pie no baja hasta 1 s, y dentro de ese segundo se encadena.
+func t_un_pie_segundo() -> void:
+	var rig: BodyRig = game.rig
+	for espera in [99.0, 0.8]:
+		player.one_foot_q = false
+		await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
+		moves.clear(); landings.clear()
+		var st := {"pie": false, "t": 0.0, "baja": 0.0, "rod": 0.0, "libre": 9.0, "otro": false, "vuelos": 0, "aire": false, "apoya": 0.0}
+		await run(func(i, f):
+			if f == 4: i.flip_press = -2
+			var en: bool = player.state == PlayerController.State.AIR and player.tricks.active
+			if en and not st.aire: st.vuelos += 1
+			st.aire = en
+			if en and st.vuelos == 1 and not st.pie and player.tricks.air_time > 0.3:
+				st.pie = true; i.one_foot = true
+			if player.state == PlayerController.State.SKILL and st.vuelos == 1:
+				st.t += 1.0 / 60.0
+				var de := "l" if int(player.skill.get("side", 1)) > 0 else "r"
+				var li := "r" if de == "l" else "l"
+				st.rod = maxf(st.rod, -(rig.pose["knee_" + de] as Vector3).x)
+				var alto: float = ((rig.joints["knee_" + li] as Node3D).global_transform * Vector3(0, -0.42, 0)).y - ((rig.joints["knee_" + de] as Node3D).global_transform * Vector3(0, -0.42, 0)).y
+				if st.t > 0.1 and st.t < 0.95: st.libre = minf(st.libre, alto)
+				if st.t >= espera and not st.otro:
+					st.otro = true; i.flip_press = -2, 260,
+			func(): return _f > 30 and player.state == PlayerController.State.GROUND and (st.vuelos >= 2 or espera > 2.0))
+		if espera > 2.0:
+			check("UN PIE en pleno mortal: amortigua con una pierna y el otro pie tarda 1 s en bajar", st.t > 1.0 and st.t < 1.3 and st.rod > 0.9 and st.libre > 0.06 and not player.one_foot_q, str(st))
+		else:
+			check("UN PIE: a los 0,8 s aún encadena otro mortal a un pie", st.vuelos == 2 and moves.count("One-Foot Landing") >= 1 and player.tricks != null and moves.count("Backflip") + moves.count("Gainer") >= 2, "%s %s" % [st, moves])
+	player.one_foot_q = false
+
+## UN PIE: cinco saltos de pie en pie sobre apoyos de medio metro y un cork desde el último, sin pisar con el otro pie
+func t_un_pie_apoyos() -> void:
+	var old_mode := Settings.trick_controls
+	Settings.trick_controls = 5
+	var nodos := []
+	var pon := func(c: Vector3, s: Vector3) -> void:
+		var b := StaticBody3D.new(); var cs := CollisionShape3D.new(); var x := BoxShape3D.new(); x.size = s
+		cs.shape = x; b.add_child(cs); add_child(b); b.global_position = c; nodos.append(b)
+	var o := Vector3(0, 60, 0)
+	pon.call(o + Vector3(0, -1.5, 12), Vector3(4, 3, 12))
+	for k in 5:
+		pon.call(o + Vector3(0, -1.0, 3.6 - 2.7 * k), Vector3(0.5, 2, 0.5))
+	pon.call(o + Vector3(0, -1.5, -12.8), Vector3(4, 3, 7.4))
+	for pausa in [14, 50]:
+		player.one_foot_q = false
+		await place(o + Vector3(0, 0.05, 13), Vector3.FORWARD)
+		moves.clear()
+		var st := {"v": 0, "aire": false, "suelo": 0, "patas": [], "ymin": 9.0, "sale": false, "cork": false, "libre": 9.0}
+		await run(func(i, f):
+			i.move = Vector2(0, 1) if st.v <= 5 else Vector2.ZERO
+			var en: bool = player.state == PlayerController.State.AIR
+			if en and not st.aire: st.v += 1
+			if not en and st.aire:
+				st.suelo = 0
+				if not player.zancada.cae.is_empty(): st.patas.append(int(player.zancada.cae.p))
+			st.aire = en; st.suelo += 1
+			st.ymin = minf(st.ymin, player.global_position.y - o.y)
+			if not en and st.v >= 1 and st.v <= 5 and st.suelo > 2:
+				var pies := []
+				for l in ["l", "r"]: pies.append(((game.rig.joints["knee_" + l] as Node3D).global_transform * Vector3(0, -0.42, 0)).y)
+				var alza: float = maxf(pies[0], pies[1]) - o.y - 0.09      # lo que sube el pie libre sobre el apoyo
+				if alza < st.libre: st.libre = alza; st.donde = [st.v, st.suelo]
+			if player.state == PlayerController.State.SKILL and String(player.skill.get("id", "")) == "cork_swing_uno": st.cork = true
+			if st.v == 0 and not st.sale and player.global_position.z < 6.45: st.sale = true; i.jump_pressed = true
+			if st.v == 1 and en and not player.one_foot_q and player.tricks.air_time > 0.12: i.one_foot = true
+			if not en and st.v >= 1 and st.suelo == pausa:
+				if st.v < 5: i.jump_pressed = true
+				elif st.v == 5: i.jump_pressed = true; i.cork_request = true, 760,
+			func(): return st.v >= 6 and player.state != PlayerController.State.AIR)
+		check("UN PIE: 5 saltos de pie en pie por apoyos pequeños y cork a un pie (espera %.1f s)" % (pausa / 60.0), st.v == 6 and st.patas == [-1, 1, -1, 1, -1] or st.v == 6 and st.patas == [1, -1, 1, -1, 1],
+			"%s %s" % [st, moves])
+		check("  un pie por apoyo (el otro a %.2f m), sin caerse y con el cork desde la pierna de apoyo" % st.libre, st.libre > 0.1 and st.ymin > -0.3 and st.cork and player.state == PlayerController.State.SKILL and player.one_foot_q,
+			"%s %s cork %s estado %d un pie %s %s" % [st.get("donde"), st.ymin, st.cork, player.state, player.one_foot_q, player.last_landing])
+	for b in nodos: b.queue_free()
+	player.one_foot_q = false
+	Settings.trick_controls = old_mode
+
+## Cadena de UN PIE sin límite: 20 apoyos pequeños con distancias (1,6-3,8 m), alturas y curvas distintas; la zancada se abre según los metros
+func t_un_pie_cadena_larga() -> void:
+	var old_mode := Settings.trick_controls
+	Settings.trick_controls = 5
+	var nodos := []
+	var pon := func(c: Vector3, s: Vector3) -> void:
+		var b := StaticBody3D.new(); var cs := CollisionShape3D.new(); var x := BoxShape3D.new(); x.size = s
+		cs.shape = x; b.add_child(cs); add_child(b); b.global_position = c; nodos.append(b)
+	var o := Vector3(0, 60, 0)
+	pon.call(o + Vector3(0, -1.5, 12), Vector3(4, 3, 12))
+	var metros := [2.4, 1.7, 2.0, 2.6, 3.2, 3.8, 3.0, 2.2, 1.6, 2.8, 3.5, 2.4, 1.9, 3.0, 3.8, 2.1, 1.7, 2.7, 3.3, 2.5]
+	var tapa := []
+	var q := o + Vector3(0, 0, 6)
+	var rumbo := 0.0
+	for k in 20:
+		rumbo += [0.0, 0.0, 0.2, 0.25, 0.15, -0.1, -0.3, -0.3, 0.0, 0.2][k % 10]
+		q += Vector3(-sin(rumbo), 0, -cos(rumbo)) * float(metros[k])
+		q.y = o.y + [0.0, 0.1, 0.3, 0.2, 0.0, -0.2, 0.0, 0.25, 0.4, 0.2][k % 10]
+		tapa.append(q)
+		pon.call(q + Vector3.DOWN, Vector3(0.55, 2, 0.55))
+	player.one_foot_q = false
+	await place(o + Vector3(0, 0.05, 13), Vector3.FORWARD)
+	moves.clear()
+	var st := {"v": 0, "aire": false, "suelo": 0, "patas": [], "ampl": [], "err": 0.0, "sale": false, "cayo": false}
+	await run(func(i, f):
+		var n: int = mini(st.patas.size(), 19)
+		var a := ObstacleSensor.flat((tapa[n] as Vector3) - player.global_position).normalized()
+		i.move = Vector2(0, 1) if st.v == 0 else Vector2(a.dot(Vector3(cos(player.camera_yaw), 0, -sin(player.camera_yaw))), a.dot(Vector3(-sin(player.camera_yaw), 0, -cos(player.camera_yaw))))
+		if st.patas.size() >= 20: i.move = Vector2.ZERO
+		var en: bool = player.state == PlayerController.State.AIR
+		if en and not st.aire:
+			st.v += 1; st.ampl.append(snappedf(player.zancada.amplitud, 0.01))
+		if not en and st.aire:
+			st.suelo = 0
+			if not player.zancada.cae.is_empty() and n == st.patas.size():
+				st.err = maxf(st.err, ObstacleSensor.flat((tapa[n] as Vector3) - player.global_position).length())
+				st.patas.append(int(player.zancada.cae.p))
+		st.aire = en; st.suelo += 1
+		if player.global_position.y < o.y - 1.0 or player.state in [PlayerController.State.HANG, PlayerController.State.CLIMB_UP]: st.cayo = true
+		if st.v == 0 and not st.sale and player.global_position.z < 6.45: st.sale = true; i.jump_pressed = true
+		if st.v == 1 and en and not player.one_foot_q and player.tricks.air_time > 0.12: i.one_foot = true
+		if not en and st.v >= 1 and st.patas.size() < 20 and st.suelo == 8: i.jump_pressed = true, 1700,
+		func(): return st.cayo or st.patas.size() >= 20)
+	var alterna := true
+	for k in range(1, st.patas.size()): alterna = alterna and st.patas[k] == -st.patas[k - 1]
+	check("UN PIE sin límite: 20 apoyos seguidos, un pie en cada uno", st.patas.size() == 20 and alterna and not st.cayo and st.err < 0.3, str(st))
+	var crece: bool = st.ampl.size() >= 20
+	for k in range(1, st.ampl.size()):
+		if absf(float(metros[k]) - float(metros[k - 1])) > 0.5:
+			crece = crece and (float(st.ampl[k]) > float(st.ampl[k - 1])) == (float(metros[k]) > float(metros[k - 1]))
+	check("La zancada se abre según la distancia al apoyo", crece, str(st.ampl))
+	for b in nodos: b.queue_free()
+	player.one_foot_q = false
+	Settings.trick_controls = old_mode
+
 func t_one_foot_chain() -> void:
 	var touch: TouchControls = game.ui.touch
 	var old_mode := Settings.trick_controls
@@ -4549,8 +4682,7 @@ func t_one_foot_chain() -> void:
 		else:
 			check("1 PIE: volver a pulsarlo en el aire = cae con los dos pies y la cadena termina (%s)" % str(moves),
 				moves.count("One-Foot Landing") == toggle_at - 1 and not ("crash" in q) and not player.one_foot_q, str(moves))
-	# Activado una vez, sigue activado: mortales sueltos (parando entre uno y otro) caen a un pie,
-	# un salto sin voltereta cae con los dos, y reaparecer no lo apaga
+	# Sin encadenar en 1 s apoya el segundo pie y se apaga solo: el siguiente mortal suelto ya cae con los dos
 	player.one_foot_q = false
 	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
 	tap.call(touch.one_foot_center(), 12)
@@ -4565,15 +4697,18 @@ func t_one_foot_chain() -> void:
 			i.jump_pressed = f == 0; i.flick = Vector2(0, -1) if f == 0 else Vector2.ZERO
 			i.tuck = f > 3 and f < 26; i.jump_held = i.tuck, 200,
 			func(): return _f > 30 and player.state == PlayerController.State.GROUND)
-		await run(func(i, f): pass, 40)
+		await run(func(i, f): pass, 90)
 		ones += moves.count("One-Foot Landing")        # (place() vacía la lista en cada repetición)
 	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
 	moves.clear()
 	await run(func(i, f): i.jump_pressed = f == 0; i.jump_held = f < 10, 120,
 		func(): return _f > 20 and player.state == PlayerController.State.GROUND)
 	await run(func(i, f): pass, 20)
-	check("1 PIE: activado una vez, cada mortal suelto cae a un pie (%d de 2) y un salto normal con los dos" % ones,
-		ones == 2 and not ("One-Foot Landing" in moves) and player.one_foot_q and lit_now, str(moves))
+	check("1 PIE: si no encadena, apoya los dos pies y se apaga solo (%d de 2)" % ones,
+		ones == 1 and not ("One-Foot Landing" in moves) and not player.one_foot_q and lit_now, str(moves))
+	await t_un_pie_segundo()
+	await t_un_pie_apoyos()
+	await t_un_pie_cadena_larga()
 	player.one_foot_q = false
 	game.router.scripted = Callable()
 	# Sin 1 PIE: ATRÁS justo antes de caer ya no añade una vuelta imposible (antes se estrellaba):

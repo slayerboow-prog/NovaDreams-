@@ -13,6 +13,7 @@ extends RefCounted
 ## El primer salto (parado o corriendo) no cambia.
 
 const VENTANA := 0.32            # s tras caer para encadenar (el dedo puede llegar algo antes o después)
+const VENTANA_UN_PIE := 1.0      # con UN PIE activo: hasta que baja el segundo pie
 const VENTANA_APOYO := 0.6       # en un apoyo estrecho hay más margen: se clava y se vuelve a empujar
 const CONTACTO := 0.13           # s de apoyo empujando (un triplista: 0,11-0,15 s)
 const VEL_MIN := 3.0
@@ -22,7 +23,9 @@ const LAT_MAX := 2.1             # rad (120°): más atrás ya es darse la vuelt
 
 var p: PlayerController
 var pierna := 1                  # la que empuja: 1 derecha, -1 izquierda
-var tipo := ""                   # corta | larga | lateral | diagonal
+var tipo := ""                   # corta | larga | lateral | diagonal | longi (batida a un pie y dos pies en una valla)
+var amplitud := 0.5              # 0 paso corto · 1 zancada al límite: sale de los metros que hay hasta el apoyo
+var valla := {}                  # la valla a la que va la longi
 var lado := 0.0                  # hacia dónde va respecto a la carrera (rad; + izquierda)
 var cadena := 0                  # zancadas seguidas
 var ventana := 0.0
@@ -51,15 +54,30 @@ func tick(dt: float) -> void:
 		cadena = 0
 	if not cae.is_empty():
 		cae.t += dt
+		if p.state == PlayerController.State.GROUND and p.one_foot_q and cae.t > VENTANA_UN_PIE and not cargando:
+			p.one_foot_q = false           # no ha encadenado: apoya los dos pies
 		if p.state != PlayerController.State.GROUND or cae.t > (1.25 if cae.quieto else 0.42):
 			cae = {}
-		elif cae.quieto and p.intent.move.length() > 0.25 and cae.t > 0.12:
+		elif cae.quieto and p.intent.move.length() > 0.25 and cae.t > (VENTANA_UN_PIE if p.one_foot_q else 0.12):
 			cae.quieto = false             # echa a andar: baja la otra pierna y sigue
 			cae.t = 0.2
 
 ## Pierna que está apoyada en la carrera ahora mismo (la que puede empujar).
 func _de_apoyo() -> int:
 	return int(p.pierna_apoyo.call()) if p.pierna_apoyo.is_valid() else -pierna
+
+## Con UN PIE activo en un apoyo pequeño: sigue plantado en esa pierna (el joystick solo apunta el siguiente salto) hasta que baja el otro pie.
+func plantado() -> bool:
+	return p.one_foot_q and not cargando and bool(cae.get("quieto", false)) and float(cae.t) <= VENTANA_UN_PIE
+
+## Mortal o cork desde un apoyo pequeño a un pie: sale con la carrera que traía, hacia donde apunta el joystick.
+func devuelve_inercia() -> void:
+	var w := p.wish_dir()
+	if p.one_foot_q and ventana > 0.0 and guardada > 1.0 and p.speed() < 1.5 and w.length() > 0.35 and w.normalized().dot(guard_dir) > 0.3:
+		var v := w.normalized() * minf(guardada, 3.6)
+		p.velocity.x = v.x
+		p.velocity.z = v.z
+	guardada = 0.0
 
 ## Mira si este SALTO es a una pierna. Devuelve true si se lo queda.
 func intenta(spd: float) -> bool:
@@ -68,6 +86,8 @@ func intenta(spd: float) -> bool:
 	var hv := p.horizontal_velocity()
 	var wish := p.wish_dir().normalized()
 	var v := maxf(spd, guardada if ventana > 0.0 else 0.0)
+	if p.one_foot_q and ventana > 0.0:
+		v = maxf(v, 4.0)                     # de pie en pie: la pierna que recibe vuelve a empujar aunque se llegara despacio
 	if v < VEL_MIN:
 		return false
 	var rumbo := hv.normalized() if spd > 1.0 else (guard_dir if guard_dir != Vector3.ZERO else p.facing)
@@ -78,6 +98,8 @@ func intenta(spd: float) -> bool:
 		return false
 	var seguida := ventana > 0.0
 	var d1 := apoyo_en(p.global_position, wish, 1.3, 4.6)
+	if p.one_foot_q and _longi(wish, v, seguida, d1):
+		return true
 	var cerca := not d1.is_empty() and ObstacleSensor.flat((d1.pos as Vector3) - p.global_position).length() < 1.9
 	if not d1.is_empty() and not d1.hueco and (cerca or float(d1.fondo) > 1.5 or apoyo_en(d1.pos, wish, 1.2, 4.6).is_empty()):
 		return false                       # un cajón suelto, o ya a distancia de pasavallas, se pasa o se sube: no se pisa de zancada
@@ -92,12 +114,58 @@ func intenta(spd: float) -> bool:
 	lado = 0.0
 	dir_salida = wish
 	destino = d1.pos if not d1.is_empty() else Vector3.INF
+	if destino != Vector3.INF and float(d1.fondo) < 1.0:
+		destino -= wish * minf(0.13, float(d1.fondo) * 0.25)     # la pierna llega por delante: el pie pisa el centro, no el borde
 	if destino != Vector3.INF:
 		dir_salida = ObstacleSensor.flat(destino - p.global_position).normalized()
 	_planta(v)
 	return true
 
 var pierna_que_recibio := 0
+
+## Corriendo hacia una valla (con o sin UN PIE).
+func longi(dir: Vector3, v: float) -> bool:
+	return _longi(dir, v, false, {})
+
+## LONGI: batida con la pierna que ha recibido y los dos pies a la valla de delante.
+func _longi(dir: Vector3, v: float, seguida: bool, d1: Dictionary) -> bool:
+	var f := p._find_rail(p.global_position, dir, 1.7, 4.8, -1.3, 1.2)
+	if f.is_empty():
+		return false
+	var d := ObstacleSensor.flat((f.to as Vector3) - p.global_position)
+	if not d1.is_empty() and ObstacleSensor.flat((d1.pos as Vector3) - p.global_position).length() < d.length() - 0.6:
+		return false                       # antes hay otro apoyo: se pisa ese
+	if _hop(f, v).is_empty():
+		return false
+	tipo = "longi"
+	valla = f
+	pierna = pierna_que_recibio if seguida and pierna_que_recibio != 0 else _de_apoyo()
+	lado = 0.0
+	dir_salida = d.normalized()
+	destino = f.to
+	_planta(v)
+	return true
+
+## Parábola de la longi hasta la valla: sube al menos 0,6 m (da tiempo a recogerse y sacar las piernas). {} si no se llega.
+func _hop(f: Dictionary, v: float) -> Dictionary:
+	var to: Vector3 = f.to
+	var g := p._air_gravity_base()
+	var d := ObstacleSensor.flat(to - p.global_position).length()
+	var dy := to.y - p.global_position.y
+	var vy := sqrt(2.0 * g * (maxf(dy, 0.0) + 0.6))
+	var tt := 0.0
+	while true:
+		tt = (vy + sqrt(maxf(vy * vy - 2.0 * g * dy, 0.0))) / g
+		if d / tt <= clampf(v, 4.2, 6.4):
+			break
+		vy += 0.08
+		if vy > 5.2:
+			return {}
+	var ax: Vector3 = (f.r as Dictionary).axis
+	var into := ax.cross(Vector3.UP).normalized()
+	if into.dot(to - p.global_position) < 0.0:
+		into = -into
+	return {"to": to, "rail": f.r, "vy": vy, "dur": tt, "g": g, "face": into, "longi": true}
 var _v := 0.0
 
 func _lateral(rumbo: Vector3, ang: float, spd: float) -> bool:
@@ -146,10 +214,25 @@ func lleva() -> void:
 func sale() -> void:
 	cargando = false
 	p.jump_load = 0.0
-	var vy := 2.25
+	if tipo == "longi":
+		var h := _hop(valla, _v)
+		if not h.is_empty():
+			amplitud = 1.0
+			p.hop_q = h
+			p._launch_hop()
+			p.air_kind = "long"
+			cadena += 1
+			guardada = 0.0
+			p._emit_move("Long Jump", 1.0, {"difficulty": 0.6, "chain": cadena > 1})
+			return
+		tipo = "larga"
+	# Lo que abre las piernas y lo que sube depende de la distancia: 1,4 m es un paso, 4,2 m es ir al límite
+	var lejos := ObstacleSensor.flat(destino - p.global_position).length() if destino != Vector3.INF else (3.4 if tipo == "larga" else 2.3)
+	amplitud = smoothstep(1.2, 4.2, lejos)
+	var vy := lerpf(2.0, 3.1, amplitud)
 	var hs := clampf(_v * 0.94, 3.2, 6.8)
 	match tipo:
-		"larga": vy = 2.85
+		"larga": vy = maxf(vy, 2.85) if destino == Vector3.INF else vy
 		"lateral":
 			vy = 2.75
 			hs = clampf(_v * 0.55, 2.4, 3.8)
@@ -161,6 +244,10 @@ func sale() -> void:
 		var dist := ObstacleSensor.flat(destino - p.global_position).length()
 		var b := p._ballistic(dist, destino.y - p.global_position.y, vy)
 		var tope := 6.8 if tipo in ["corta", "larga"] else 5.2
+		var techo := clampf(_v * 1.05, 4.6, tope)         # sin llegar rápido no se sale disparado: se salta algo más alto
+		while float(b[1]) > techo and vy < 4.6:
+			vy += 0.1
+			b = p._ballistic(dist, destino.y - p.global_position.y, vy)
 		if float(b[1]) <= tope and float(b[0]) <= 4.6:
 			vy = float(b[0])
 			hs = float(b[1])
@@ -176,13 +263,31 @@ func sale() -> void:
 		1.0, {"difficulty": 0.2 + 0.05 * mini(cadena, 6), "chain": cadena > 1})
 	p.move_and_slide()
 
+## Apoyo pequeño al que llega saliendo del gato (a la altura de las manos o más abajo). INF si no hay.
+func apoyo_tras_gato(dir: Vector3) -> Vector3:
+	var mejor := Vector3.INF
+	for baja in [0.0, 0.4, 0.8]:
+		var a := apoyo_en(p.global_position + Vector3.DOWN * float(baja), dir, 1.0, 3.8)
+		if not a.is_empty() and a.hueco and (mejor == Vector3.INF or p.global_position.distance_to(a.pos) < p.global_position.distance_to(mejor)):
+			mejor = a.pos                  # el más cercano: no se salta ninguno
+	return mejor
+
 ## ¿Se cae a una pierna? Desde alto no: los dos pies.
 func a_una(impacto: float) -> bool:
+	if p.air_kind in ["vault", "precision"]:
+		return p.one_foot_q and impacto < 6.4      # gato (kong) o precisión con UN PIE: sigue la cadena
 	return p.air_kind == "stride" and impacto < 6.4
+
+## Se quita UN PIE en pleno vuelo de una zancada: longi, junta las piernas y clava los dos pies.
+func a_dos() -> void:
+	if p.state == PlayerController.State.AIR and p.air_kind == "stride" and not p.tricks.active:
+		p.air_kind = "long"
 
 ## Cualquier recepción limpia corriendo deja un momento para empujar con una pierna.
 func recibe(impacto: float, vel: Vector3, una: bool, estrecho: bool) -> void:
 	ventana = VENTANA_APOYO if estrecho else VENTANA
+	if una and p.one_foot_q:
+		ventana = VENTANA_UN_PIE
 	guardada = vel.length() if estrecho else 0.0
 	guard_dir = vel.normalized() if vel.length() > 0.5 else p.facing
 	pierna_que_recibio = -pierna if una else 0

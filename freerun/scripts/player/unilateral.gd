@@ -30,7 +30,7 @@ static func impulso(r: BodyRig, p: Dictionary) -> float:
 	p["hip_" + e] = Vector3(_k([[0, 0.42], [0.45, 0.2], [1, -0.42]], a), 0, fe * (0.1 + 0.35 * lw * _s(a)))
 	p["knee_" + e] = Vector3(_k([[0, -0.4], [0.45, -0.85 - 0.25 * lw], [1, -0.1]], a), 0, 0)
 	p["hip_" + l] = Vector3(_k([[0, -0.25], [0.5, 0.5], [1, 1.35 - 0.35 * lw]], a), 0, -fe * (0.06 + 0.45 * lw * _s(a)))
-	p["knee_" + l] = Vector3(_k([[0, -1.3], [0.5, -1.85], [1, -1.45]], a), 0, 0)
+	p["knee_" + l] = Vector3(_k([[0, -1.6], [0.5, -2.1], [1, -1.45]], a), 0, 0)
 	p["shoulder_" + e] = Vector3(_k([[0, -0.7], [0.4, -0.2], [1, 1.5]], a), 0, fe * 0.22)
 	p["elbow_" + e] = Vector3(1.35, 0, 0)
 	p["shoulder_" + l] = Vector3(_k([[0, 0.7], [0.4, 0.2], [1, -0.85]], a), 0, -fe * (0.3 + 0.5 * lw))
@@ -59,16 +59,16 @@ static func aire(r: BodyRig, p: Dictionary, a: float, baja_fuerte: bool) -> void
 	var e := "r" if z.pierna > 0 else "l"
 	var l := "l" if z.pierna > 0 else "r"
 	var fe := float(z.pierna)
-	var lg := 1.0 if z.tipo == "larga" else 0.0
+	var am := z.amplitud                            # paso corto → zancada al límite, según la distancia
 	var lw := {"lateral": 1.0, "diagonal": 0.55}.get(z.tipo, 0.0) as float
 	var ab := lw * sin(PI * clampf(a * 1.05, 0.0, 1.0))
-	p["hip_" + e] = Vector3(_k([[0, -0.45], [0.35, -0.3 - 0.35 * lg + 0.45 * lw], [0.75, 0.1 - 0.2 * lg], [1, 0.25]], a), 0, fe * (0.08 + 0.5 * ab))
-	p["knee_" + e] = Vector3(_k([[0, -0.12], [0.35, -1.15 + 0.35 * lg], [0.8, -1.45], [1, -1.35]], a), 0, 0)
-	p["hip_" + l] = Vector3(_k([[0, 1.35 - 0.35 * lw], [0.45, 1.1 + 0.3 * lg - 0.3 * lw], [0.85, 0.72], [1, 0.42]], a), 0, -fe * (0.06 + 0.42 * ab))
-	p["knee_" + l] = Vector3(_k([[0, -1.45], [0.45, -1.15 + 0.4 * lg], [0.82, -0.32], [1, -0.3]], a), 0, 0)
-	p["shoulder_" + e] = Vector3(_k([[0, 1.5], [0.5, 1.15 + 0.35 * lg], [1, 0.1]], a), 0, fe * (0.25 + 0.3 * lg + 0.7 * lw))
-	p["elbow_" + e] = Vector3(_k([[0, 1.3], [0.5, 0.8 - 0.3 * lg], [1, 1.0]], a), 0, 0)
-	p["shoulder_" + l] = Vector3(_k([[0, -0.85], [0.5, -0.6 - 0.2 * lg], [1, 0.45]], a), 0, -fe * (0.45 + 0.35 * lg + 0.55 * lw))
+	p["hip_" + e] = Vector3(_k([[0, -0.55], [0.35, lerpf(-0.35, -1.0, am) + 0.7 * lw], [0.75, lerpf(-0.2, -0.85, am) + 0.5 * lw], [1, lerpf(-0.1, -0.5, am) + 0.4 * lw]], a), 0, fe * (0.08 + 0.5 * ab))
+	p["knee_" + e] = Vector3(_k([[0, -0.1], [0.35, lerpf(-1.0, -0.35, am) - 0.4 * lw], [0.8, lerpf(-1.3, -0.65, am) - 0.4 * lw], [1, lerpf(-1.4, -1.0, am)]], a), 0, 0)
+	p["hip_" + l] = Vector3(_k([[0, lerpf(1.1, 1.5, am) - 0.3 * lw], [0.4, lerpf(1.05, 1.7, am) - 0.45 * lw], [0.8, lerpf(0.75, 1.25, am) - 0.2 * lw], [1, lerpf(0.45, 0.8, am) - 0.1 * lw]], a), 0, -fe * (0.06 + 0.42 * ab))
+	p["knee_" + l] = Vector3(_k([[0, -1.5], [0.4, lerpf(-1.25, -0.5, am)], [0.76, lerpf(-0.4, -0.16, am)], [1, -0.26]], a), 0, 0)
+	p["shoulder_" + e] = Vector3(_k([[0, 1.5], [0.5, lerpf(1.0, 1.9, am)], [1, 0.45]], a), 0, fe * (0.25 + 0.3 * am + 0.7 * lw))
+	p["elbow_" + e] = Vector3(_k([[0, 1.3], [0.5, 0.9 - 0.5 * am], [1, 1.0]], a), 0, 0)
+	p["shoulder_" + l] = Vector3(_k([[0, -0.85], [0.5, lerpf(-0.55, -1.2, am)], [1, -0.1]], a), 0, -fe * (0.45 + 0.3 * am + 0.55 * lw))
 	p["elbow_" + l] = Vector3(_k([[0, 1.1], [0.5, 0.65], [1, 0.9]], a), 0, 0)
 	p.spine = Vector3(_k([[0, -0.08], [0.5, -0.16], [1, -0.3]], a), fe * lerpf(0.2, -0.08, a), fe * 0.16 * lw * (1.0 - a))
 	p.pelvis = Vector3(0, -fe * lerpf(0.14, -0.06, a), 0)
@@ -80,6 +80,19 @@ static func aire(r: BodyRig, p: Dictionary, a: float, baja_fuerte: bool) -> void
 			var sg := -1.0 if s == "l" else 1.0
 			p["hip_" + s] = (p["hip_" + s] as Vector3).lerp(Vector3(0.42, 0, 0.08 * sg), w)
 			p["knee_" + s] = (p["knee_" + s] as Vector3).lerp(Vector3(-0.35, 0, 0), w)
+
+## Sale del gato con UN PIE: una pierna se estira ya buscando el apoyo, la otra se queda recogida detrás y los brazos se abren.
+static func busca(r: BodyRig, p: Dictionary) -> void:
+	var w := _s(1.0 - (r.player.time_to_ground() - 0.06) / 0.3)
+	var l := "l" if r.player.zancada.pierna > 0 else "r"        # la que recibe
+	var e := "r" if l == "l" else "l"
+	var fe := float(r.player.zancada.pierna)
+	var q := {"hip_" + l: Vector3(0.72, 0, -fe * 0.02), "knee_" + l: Vector3(-0.24, 0, 0),
+		"hip_" + e: Vector3(-0.45, 0, fe * 0.08), "knee_" + e: Vector3(-1.05, 0, 0),
+		"shoulder_" + l: Vector3(-0.35, 0, -fe * 0.8), "elbow_" + l: Vector3(0.5, 0, 0),
+		"shoulder_" + e: Vector3(0.55, 0, fe * 0.7), "elbow_" + e: Vector3(0.6, 0, 0),
+		"spine": Vector3(-0.3, 0, 0), "neck": Vector3(0.05, 0, 0)}
+	r._apply(p, q, w)
 
 ## RECEPCIÓN sobre una pierna. `peso` = cuánto manda sobre la carrera. Devuelve {"drop", "peso"}.
 ## La pierna cede (más cuanto más fuerte), la cadera va atrás, el brazo contrario equilibra y la
@@ -98,10 +111,10 @@ static func recepcion(r: BodyRig, p: Dictionary) -> float:
 		var fin := _s((t - 0.85) / 0.35)
 		var viv := (1.0 - fin) * exp(-1.6 * t)
 		var os := sin(t * 11.0) * viv
-		q["hip_" + s] = Vector3(0.35 + 0.55 * ced, 0, fs * (0.02 + 0.06 * os))
+		q["hip_" + s] = Vector3(0.35 + 0.55 * ced + lerpf(0.05, 0.34, r.player.zancada.amplitud) * exp(-12.0 * t), 0, fs * (0.02 + 0.06 * os))
 		q["knee_" + s] = Vector3(-0.5 - 0.95 * ced, 0, 0)
-		q["hip_" + o] = Vector3(_k([[0, 0.15], [0.25, 0.95], [0.8, 0.8]], t) + 0.22 * os, 0, -fs * (0.14 + 0.12 * os))
-		q["knee_" + o] = Vector3(_k([[0, -1.5], [0.12, -1.95], [0.5, -1.65]], t) + 0.2 * os, 0, 0)
+		q["hip_" + o] = Vector3(_k([[0, -0.3], [0.1, 0.1], [0.26, 1.2], [0.8, 1.05]], t) + 0.18 * os, 0, -fs * (0.14 + 0.12 * os))
+		q["knee_" + o] = Vector3(_k([[0, -1.3], [0.09, -2.0], [0.2, -2.15], [0.5, -1.75]], t) + 0.15 * os, 0, 0)
 		q["shoulder_" + s] = Vector3(0.45 - 0.5 * os, 0, fs * (1.05 + 0.35 * os))
 		q["shoulder_" + o] = Vector3(0.45 + 0.5 * os, 0, -fs * (1.15 - 0.35 * os))
 		q["elbow_" + s] = Vector3(0.4, 0, 0)
