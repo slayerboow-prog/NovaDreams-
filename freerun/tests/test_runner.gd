@@ -117,6 +117,7 @@ func _run_all() -> void:
 	await t_kong_vault()
 	await t_suciedad()
 	await t_musica()
+	t_memoria_web()
 	await t_kong_hands()
 	await t_no_magic_after_vault()
 	await t_flip_distance()
@@ -371,11 +372,15 @@ func _munecas_malla(st: Dictionary) -> void:
 
 ## RENDIJA: muro abajo, muro arriba y 50 cm entre los dos.
 func t_rendija() -> void:
-	for cfg: Array in [[0.0, false, "a ras de suelo, sola"], [0.8, true, "a 80 cm, con SALTO"], [1.1, true, "a 1,1 m, con SALTO"], [0.8, false, "a 80 cm sin pedirlo"]]:
+	for cfg: Array in [[0.0, false, "a ras de suelo, sola", 1.6], [0.8, true, "gruesa a 80 cm, con SALTO", 1.6], [1.1, true, "gruesa a 1,1 m, con SALTO", 1.6],
+			[0.8, true, "fina a 80 cm, de cabeza", 0.45], [1.1, true, "fina a 1,1 m, de cabeza", 0.45], [0.8, false, "a 80 cm sin pedirlo", 0.45]]:
 		var bajo: float = cfg[0]
-		var muros := [_slide_beam(bajo + 0.5, Vector3(2.4, 1.6, 0.4))]
+		var gr: float = cfg[3]
+		var fina := bajo > 0.0 and gr < 0.9
+		moves.clear()
+		var muros := [_slide_beam(bajo + 0.5, Vector3(2.4, 1.6, gr))]
 		if bajo > 0.0:
-			muros.append(_slide_beam(0.0, Vector3(2.4, bajo, 0.4), bajo * 0.5))
+			muros.append(_slide_beam(0.0, Vector3(2.4, bajo, gr), bajo * 0.5))
 		await frames(2)
 		await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
 		var st := {"ya": false, "abajo": 9.0, "arriba": 9.0, "gira": 0.0}
@@ -389,17 +394,17 @@ func t_rendija() -> void:
 			var sk = game.rig.human.skeleton
 			for b in sk.get_bone_count():
 				var q: Vector3 = (sk.global_transform * sk.get_bone_global_pose(b)).origin
-				if absf(q.z - 26.0) < 0.2 and sk.get_bone_name(b) != "Root":      # la raíz no mueve piel
+				if absf(q.z - 26.0) < gr * 0.5 and sk.get_bone_name(b) != "Root":      # la raíz no mueve piel
 					st.abajo = minf(st.abajo, q.y - bajo)
 					st.arriba = minf(st.arriba, bajo + 0.5 - q.y - (0.11 if sk.get_bone_name(b).to_lower() == "head" else 0.04 if "arm" in sk.get_bone_name(b) else 0.0)), 170,
-			func(): return player.global_position.z < 22.5)
-		var pasa := player.global_position.z < 23.5 and "Slot Slide" in moves
+			func(): return player.global_position.z < (19.5 if fina else 21.9))
+		var pasa := player.global_position.z < 23.5 and ("Slot Dive" if fina else "Slot Slide") in moves and (not fina or "Dive Roll" in moves)
 		if String(cfg[2]).ends_with("sin pedirlo"):
 			check("Rendija %s: no pasa sola" % cfg[2], not pasa, "")
 		else:
 			check("Rendija de 50 cm %s: pasa y sale corriendo (%.1f m/s)" % [cfg[2], player.speed()], pasa and player.state == PlayerController.State.GROUND and player.speed() > 4.0,
 				"z %.2f %s" % [player.global_position.z, moves])
-			check("Rendija de 50 cm %s: las muñecas no se doblan más de lo humano (%.0f°)" % [cfg[2], st.dobla], st.dobla < 60.0 and (bajo > 0.0 or st.get("roza_n", 0) > 5), str(st))
+			check("Rendija de 50 cm %s: las muñecas no se doblan más de lo humano (%.0f°)" % [cfg[2], st.dobla], st.dobla < (85.0 if fina else 60.0) and (bajo > 0.0 or st.get("roza_n", 0) > 5), str(st))
 			check("Rendija de 50 cm %s: ni manos ni cabeza ni ropa tocan los muros (%.0f y %.0f cm)" % [cfg[2], st.abajo * 100.0, st.arriba * 100.0], st.abajo > (0.02 if bajo > 0.0 else 0.0) and st.arriba > 0.02, "")
 		for m in muros:
 			m.queue_free()
@@ -678,6 +683,30 @@ func t_suciedad() -> void:
 	await run(func(i, f): i.move = Vector2(0, 1.0), 30, func(): return false)
 	check("Suciedad: si se mueve a medias, deja de sacudirse y sigue sucio", sac and su.sacude < 0.0 and su.nivel() == 2, "%s %d" % [sac, su.nivel()])
 	su.limpiar()
+
+## Safari en iPhone cierra la pestaña si la página gasta demasiada memoria: que no vuelvan los derroches ya quitados.
+func t_memoria_web() -> void:
+	var laminas := {}
+	for l: Label3D in game.find_children("*", "Label3D", true, false):
+		laminas[[l.font, l.font_size]] = true
+		if l.outline_size > 0:
+			laminas[[l.font, l.font_size, l.outline_size]] = true
+	check("Memoria: los rótulos 3D comparten láminas de letras", laminas.size() <= 10, str(laminas.size()))
+	var c := ConfigFile.new()
+	c.load("res://export_presets.cfg")
+	var pre := {}
+	for i in 12:
+		if c.has_section("preset.%d" % i):
+			pre[c.get_value("preset.%d" % i, "name")] = "preset.%d" % i
+	for par in [["Web", false, true], ["Web PC", true, false]]:
+		var q: String = pre.get(par[0], "")
+		check("Memoria: el paquete «%s» lleva las texturas de un solo tipo y sin la música" % par[0], q != "" \
+			and c.get_value(q + ".options", "vram_texture_compression/for_desktop") == par[1] \
+			and c.get_value(q + ".options", "vram_texture_compression/for_mobile") == par[2] \
+			and "assets/music/*" in String(c.get_value(q, "exclude_filter")), q)
+	for n in ["menu", "accion"]:
+		check("Memoria: la canción «%s» va junto a la página" % n, FileAccess.file_exists("res://web/musica/%s.mp3" % n))
+	check("Memoria: esas canciones no entran además en el juego", FileAccess.file_exists("res://web/.gdignore"))
 
 func t_musica() -> void:
 	var m := Musica.new()

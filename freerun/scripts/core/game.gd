@@ -195,6 +195,7 @@ func _build_city() -> void:
 	print("StaticBatch: %d mallas juntas en %d ms" % [_nm, Time.get_ticks_msec() - _t0])
 	for rn in ["Level", "OpenWorld", "Districts", "CityFill"]:
 		StaticBatch.flat_no_shadow(find_child(rn, true, false))
+	Rotulos.ajusta(self)
 	_cap_label_ranges.call_deferred()
 
 func drop_city() -> void:

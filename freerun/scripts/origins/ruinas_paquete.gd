@@ -10,7 +10,23 @@ var _c: Control
 var _nota := "Preparando el viaje…"
 
 static func listo() -> bool:
-	return ResourceLoader.exists(PRUEBA)
+	return ResourceLoader.exists(PRUEBA) and (not OS.has_feature("web") or FileAccess.file_exists(FICHERO))
+
+## Lo que la región tiene cargado. En la web el fichero descargado ocupa memoria (68 MB): en cuanto la obra está en pie
+## se borra, así que volver a levantarla (REINICIAR, caída con el puente roto) tira de aquí.
+static var vivo := {}
+
+static func trae(r: String) -> Resource:
+	if not vivo.has(r):
+		vivo[r] = load(r)
+	return vivo[r]
+
+static func montada() -> void:
+	if OS.has_feature("web") and FileAccess.file_exists(FICHERO):
+		DirAccess.remove_absolute(FICHERO)
+
+static func suelta() -> void:
+	vivo.clear()
 
 ## Devuelve true cuando la región se puede montar. Enseña el avance; si falla, avisa y deja seguir jugando.
 static func traer(ui: Node) -> bool:

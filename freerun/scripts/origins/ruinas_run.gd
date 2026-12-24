@@ -89,6 +89,7 @@ static func entrar(g: Node) -> RuinasRun:
 	o._objetivo()
 	o.hud.title_card("RUINAS OLVIDADAS", "La Puerta del Origen" if float(o.cp[0].x) < 0.0 else "El Tajo de los Canteros")
 	g._prewarm_shaders.call_deferred()
+	RuinasPaquete.montada()
 	return o
 
 const SOL := ["light_color", "light_energy", "shadow_enabled", "directional_shadow_max_distance", "directional_shadow_mode", "shadow_blur", "shadow_normal_bias", "shadow_bias", "global_transform"]
@@ -181,6 +182,7 @@ func _teardown() -> void:
 	if is_instance_valid(hud):
 		hud.close()
 	game.env.environment = _viejo.env
+	RuinasPaquete.suelta()
 	game.get_viewport().mesh_lod_threshold = _viejo.lod
 	for k in SOL:
 		game.sun.set(k, _viejo[k])

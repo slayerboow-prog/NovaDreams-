@@ -120,7 +120,7 @@ func _pergamino() -> Node3D:
 	var m := MeshInstance3D.new()
 	m.mesh = st.commit()
 	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = load("res://assets/ruinas/tex/trim_c.jpg")
+	mat.albedo_texture = RuinasPaquete.trae("res://assets/ruinas/tex/trim_c.jpg")
 	mat.albedo_color = Color(0.95, 0.85, 0.7)
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat.roughness = 0.8
