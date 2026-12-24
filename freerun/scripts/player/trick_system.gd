@@ -43,6 +43,8 @@ var twist_period := TAU              # cork: vueltas completas; tirabuzón añad
 var takeoff_kind := "run"            # run, stand, wall, vault, ledge
 var takeoff_detail := ""             # vault concreto (Kong Vault...) o pared (wallrun, wallclimb, tictac)
 var takeoff_speed := 0.0
+var un_pie := false                    # despega con UN PIE pulsado
+var pie_lado := 1                      # pierna de apoyo de esa batida: 1 izquierda, -1 derecha
 var air_time := 0.0
 var max_height := 0.0
 var _new_axes: Array[String] = []
@@ -111,6 +113,7 @@ func _init() -> void:
 
 func reset(kind := "run", speed := 0.0) -> void:
 	basis = Basis()
+	giro_entrada = 0.0
 	for ax in AXES:
 		rate[ax] = 0.0
 		total[ax] = 0.0
@@ -119,6 +122,7 @@ func reset(kind := "run", speed := 0.0) -> void:
 		settled[ax] = false
 		goal[ax] = 0
 	max_flips = 0
+	sin_fuerza = 0.0
 	twist_in_flip = false
 	active = false
 	flicks = 0
@@ -463,9 +467,11 @@ const TWIST_DEAD := 0.1
 ## Con medio tirabuzón más es un cheat gainer y con uno completo, un cork.
 const CHUTADA_TURN := PI / 4.0         # 45° justo al despegar, girando la cintura (sigue siendo chutada)
 const CHUTADA_TURN_TIME := 0.1        # s: el giro se hace en el despegue, no durante el mortal
+var giro_entrada := 0.0                # parte de los 45° ya girada en el paso de entrada (0..1)
 const CHUTADA_TILT := 0.42             # inclinación del eje durante la chutada
 const TWIST_TILT := 0.32               # mortal con tirabuzón: el eje va algo en diagonal (no tan recto)
-const BACK_TWIST_TILT := deg_to_rad(50.0)   # mortal ATRÁS con tirabuzón (suelo, barra, muro...): eje a 50°
+const BACK_TWIST_TILT := deg_to_rad(45.0)   # mortal ATRÁS con tirabuzón (suelo, barra, muro...): visto de frente gira sobre la diagonal de un cuadrado (de esquina inferior a superior)
+const BACK_TWIST_PLANO := deg_to_rad(2.0)  # apenas abierto alrededor de esa diagonal: un óvalo estrecho, nunca horizontal
 ## Joystick GIRO (modo gestos), dos zonas: inclinarlo un poco = GIRO (gira sin frenar el mortal:
 ## caben dobles, uno con tirabuzón y otro sin); deslizar más allá de TWIST_MODE_AT = TIRABUZÓN
 ## (el cuerpo se estira, el mortal va más despacio y el tirabuzón al máximo: un mortal, muchos giros).
@@ -497,9 +503,12 @@ const REPARTO := ["back", "front", "side", "aerial", "cork", "chutada", "gainer"
 const MANTENIDO := 12.6                # rad/s: dos vueltas por segundo, bien agrupado
 const MORTAL_FIN := 0.02               # s antes de tocar el suelo en que queda vertical
 const TB_FIN := 0.03                   # s antes de tocar el suelo en que acaba el tirabuzón
-const TB_MAX := 23.5                   # rad/s: 3,7 vueltas por segundo, un tirabuzón de élite
+const TB_ABRE := 0.12                  # s que se guarda para abrirse tras varias vueltas
+const TB_VISTO := 20.0                 # rad/s: tres vueltas por segundo; a más ya no se distinguen, solo si no hay otra
+const TB_MAX := 25.0                   # rad/s: 4 vueltas por segundo, un tirabuzón de élite
 const TB_MIN := 9.0                    # GIRO apenas inclinado: una vuelta tranquila
 const TB_DESDE := 0.55                 # rad de mortal: antes de esto aún está de pie y no gira
+const TB_PRONTO := 0.17                # con dos o más vueltas por delante el giro arranca en los primeros grados del mortal
 const TB_DECIDE := 0.1                 # s para acabar de inclinar GIRO antes de fijar las vueltas
 var tb_meta := INF                     # ángulo (con signo) en que acaba el tirabuzón; INF = sin plan
 var tb_t := 0.0                        # s desde que se fijó el plan
@@ -509,9 +518,24 @@ var _mortal_t0 := -1.0                 # momento del vuelo en que empezó el mor
 func reparte() -> bool:
 	return layout_twist and active and style in REPARTO and (dir.pitch != 0 or dir.roll != 0) and _time_left < INF
 
+## Mortal hacia atrás con tirabuzón (cork incluido): vueltas de tirabuzón con las que va a caer; 0 = no es ese movimiento.
+func vueltas_atras() -> float:
+	if not active or dir.pitch <= 0 or dir.twist == 0 or goal.pitch > 1 or style not in ["back", "cork"] or post_twist_flip or tucked and not layout_twist:
+		return 0.0
+	if tb_meta == INF and absf(total.twist) < 0.1 * TAU:
+		return 1.0 if layout_twist or twist_manual else maxf(float(goal.twist) * twist_period / TAU, 1.0)
+	var v: float = (absf(tb_meta) if tb_meta != INF else (absf(total.twist) if twist_manual else float(goal.twist) * twist_period)) / TAU
+	return v if v > 0.7 else 0.0
+
 ## Peso del giro según el momento del vuelo (0 despegue, 1 suelo): coge velocidad al agruparse y la
 ## pierde al abrirse, como un cuerpo que conserva su impulso.
-static func _peso(k: float, vueltas: int) -> float:
+## Con varios tirabuzones (`entra`) el mortal va por delante: coge vuelta desde el despegue, para que se lea como
+## mortal con tirabuzón y no como un tirabuzón suelto.
+static func _peso(k: float, vueltas: int, entra := false) -> float:
+	if entra:
+		# el latigazo de la patada: el tronco pasa rápido por tumbado y cuando las piernas se juntan ya están en línea con él
+		var latigo := 1.0 + 0.55 * smoothstep(0.08, 0.14, k) * (1.0 - smoothstep(0.21, 0.32, k))
+		return lerpf(1.2, 1.7, smoothstep(0.0, 0.08, k)) * lerpf(1.0, 0.5, smoothstep(0.2, 0.55, k)) * latigo
 	var fin := 0.7 if vueltas <= 1 else 0.8
 	return lerpf(0.6, 1.0, smoothstep(0.0, 0.16, k)) * lerpf(1.0, fin, smoothstep(0.7, 1.0, k))
 
@@ -528,10 +552,11 @@ func _ritmo_mortal(falta: float, queda: float, vueltas: int) -> float:
 	var ido := maxf(air_time - _mortal_t0, 0.0)
 	var todo := ido + queda
 	var k := ido / todo
+	var entra := vueltas == 1 and vueltas_atras() > 1.15
 	var suma := 0.0
 	for i in 12:
-		suma += _peso(k + (1.0 - k) * (float(i) + 0.5) / 12.0, vueltas)
-	return falta * _peso(k, vueltas) / maxf(suma / 12.0 * queda, 0.001)
+		suma += _peso(k + (1.0 - k) * (float(i) + 0.5) / 12.0, vueltas, entra)
+	return falta * _peso(k, vueltas, entra) / maxf(suma / 12.0 * queda, 0.001)
 
 ## GIRO inclinado dentro de un mortal: vueltas enteras que caben y velocidad constante hasta el suelo.
 ## Al soltarlo acaba en el medio tirabuzón que tocaba, repartido en lo que queda de vuelo.
@@ -539,7 +564,7 @@ func _tirabuzon(x: float, u: float, dt: float) -> void:
 	var queda := maxf(_time_left - TB_FIN, dt)
 	if u > 0.0:
 		var s := 1.0 if x > 0.0 else -1.0
-		if _flip_prog() < TB_DESDE and absf(total.twist) < 0.01:
+		if _flip_prog() < TB_DESDE and absf(total.twist) < 0.01 and not (_flip_prog() >= _pronto() and _caben(x, queda) > 1.94):
 			dir.twist = int(s)
 			return
 		if tb_meta == INF or signf(rate.twist) == -s or not twist_hold:
@@ -548,8 +573,7 @@ func _tirabuzon(x: float, u: float, dt: float) -> void:
 		tb_t += dt
 		if tb_meta == INF or tb_t <= TB_DECIDE:
 			var aqui: float = total.twist * s
-			var g := clampf((absf(x) - TWIST_DEAD) / (TWIST_MODE_AT - TWIST_DEAD), 0.0, 1.0)
-			var llega: float = aqui + lerpf(TB_MIN, TB_MAX, g) * queda
+			var llega: float = aqui + _caben(x, queda) * TAU
 			var n := floorf(llega / TAU + 0.06) * TAU
 			if n < aqui + 0.3:
 				n = floorf(llega / PI + 0.1) * PI          # ya no cabe entera: media
@@ -579,10 +603,30 @@ func _tirabuzon(x: float, u: float, dt: float) -> void:
 	settled.twist = false
 	dir.twist = 1 if falta > 0.0 else -1
 	var v := minf(absf(falta) / queda, TB_MAX * 1.15)
+	if absf(tb_meta) > TAU * 1.5:
+		# varias vueltas: acaba un poco antes y se abre buscando el suelo, si no hace falta correr más de la cuenta para ello
+		v = maxf(v, minf(absf(falta) / maxf(queda - TB_ABRE, dt), TB_VISTO))
+	if patada() and absf(tb_meta) > TAU * 1.5 and int(dir.pitch) > 0:
+		# la patada lanza el giro: nace suave con la pierna subiendo (girado del todo, la cadera no podría sostenerla en la
+		# diagonal) y al cerrar las piernas ya va a su ritmo, constante hasta el suelo y sin acelerones
+		v *= lerpf(0.3, 1.0, smoothstep(0.09, 0.17, _flip_prog() / TAU))
 	if post_twist_flip and u == 0.0:
 		v = maxf(v, TB_MAX * 0.8)            # se ha pedido otro mortal: el tirabuzón se clava y sigue agrupado
 	rate.twist = move_toward(rate.twist, signf(falta) * v, 700.0 * dt)
 	total.twist += signf(rate.twist) * minf(absf(rate.twist) * dt, absf(falta)) if signf(rate.twist) == signf(falta) else rate.twist * dt
+
+## A una pierna primero patea y luego gira; a dos pies el giro sale casi del suelo.
+func _pronto() -> float:
+	return 0.25 if patada() else TB_PRONTO
+
+## ¿Lanza el giro con una patada? Solo el cork, la chutada o con UN PIE; un mortal atrás con tirabuzón salta con las dos piernas a la vez.
+func patada() -> bool:
+	return un_pie or style in ["cork", "chutada"]
+
+## Vueltas de tirabuzón que dan tiempo con GIRO así de inclinado.
+func _caben(x: float, queda: float) -> float:
+	var g := clampf((absf(x) - TWIST_DEAD) / (TWIST_MODE_AT - TWIST_DEAD), 0.0, 1.0)
+	return lerpf(TB_MIN, TB_MAX, pow(g, 1.35)) * queda / TAU
 
 func twist_input(x: float, dt: float, t: MoveTuning, held := false) -> void:
 	flip_tw_boost = 1.0
@@ -851,6 +895,9 @@ func twist_quarters() -> int:
 ## derecho inclinado hacia el giro); negativo = tirar en contra: abrirse y frenar.
 func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning) -> void:
 	_time_left = time_left
+	if sin_fuerza != 0.0 and active and (dir.pitch != 0 or dir.roll != 0):
+		_paso_sin_fuerza(dt, time_left)
+		return
 	var flip_cap := max_flips
 	if ground_cap > 0:
 		flip_cap = ground_cap if flip_cap <= 0 else mini(flip_cap, ground_cap)
@@ -956,7 +1003,7 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 		if ax == "twist" and not post_twist_flip and reparte() and not settled.twist:
 			# Tirabuzón pedido de una vez (cork, mortal con giro): la misma velocidad de principio a fin
 			var mio: float = maxf(goal.twist * twist_period - absf(total.twist), 0.0)
-			if _flip_prog() >= TB_DESDE:
+			if _flip_prog() >= (_pronto() if goal.twist * twist_period > TAU * 1.5 else TB_DESDE):
 				var v := minf((mio + TAU * twist_queue.size()) / maxf(raw_left - TB_FIN, dt), TB_MAX * 1.3)
 				var da := minf(v * dt, mio)
 				rate.twist = s * v
@@ -1088,13 +1135,43 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 			rate[ax] = s * cur
 			total[ax] += rate[ax] * dt
 	if style == "chutada" and not twist_manual and dir.pitch != 0:
-		total.twist = float(kick_side) * CHUTADA_TURN * smoothstep(0.0, CHUTADA_TURN_TIME, air_time)
+		total.twist = float(kick_side) * CHUTADA_TURN * maxf(giro_entrada, smoothstep(0.0, CHUTADA_TURN_TIME, air_time))
 	_update_basis()
 
 ## Tirabuzón del joystick GIRO: mientras está inclinado ya giró en twist_input; al soltarlo
 ## termina suavemente en el cuarto de vuelta más cercano (puede corregir unos grados atrás).
 func _step_manual_twist(_dt: float) -> void:
 	pass                                         # el giro manual se integra en twist_input (cada fotograma)
+
+## Mortal a destiempo: nunca se completa y se cae de costado. Pulsado PRONTO hay altura pero no giro (sube y apenas voltea);
+## pulsado TARDE hay giro pero no altura (voltea deprisa y el suelo llega antes). Todo sale del vuelo que queda, sin tirones.
+var sin_fuerza := 0.0                   # 0 = normal; ±1 = lado hacia el que se vence
+const SF_VUELTA := 0.93                 # adelante / atrás: casi cierra la vuelta, pero ya vencido de lado
+const SF_LATERAL := 0.79                # lateral: se queda corto y cae sobre el costado
+const SF_VUELCO := 1.36
+const SF_POCO := 0.1                    # pronto: lo que llega a voltear adelante / atrás
+const SF_POCO_LAT := 0.225              # pronto: lateral, se queda tumbado de lado
+var sin_giro := false                   # true = pronto (altura sin giro)
+func _paso_sin_fuerza(dt: float, time_left: float) -> void:
+	air_time += dt
+	var p := clampf(air_time / maxf(air_time + time_left, 0.1), 0.0, 1.0)
+	tuck_amount = move_toward(tuck_amount, (0.4 if sin_giro else 0.85) if p < (0.45 if a_manos() else 0.6) else 0.0, dt * 4.0)
+	var ax := "pitch" if dir.pitch != 0 else "roll"
+	sf_p = p
+	var manos := a_manos()
+	var antes: float = total[ax]
+	total[ax] = float(dir[ax]) * TAU * ((SF_POCO if sin_giro else (SF_MANOS if manos else SF_VUELTA)) if ax == "pitch" else (SF_POCO_LAT if sin_giro else SF_LATERAL)) * pow(p, 1.12)
+	rate[ax] = (total[ax] - antes) / maxf(dt, 0.001)
+	vuelco = sin_fuerza * SF_VUELCO * smoothstep(0.3, 1.0, p) if ax == "pitch" and not manos else 0.0
+	_update_basis()
+	basis = (Basis(Vector3.BACK, vuelco) * basis).orthonormalized()
+var vuelco := 0.0
+const SF_MANOS := 0.63                  # mortal atrás mal encadenado: llega aún invertido, con las palmas buscando el suelo; luego bajan las rodillas
+var sf_p := 0.0                         # avance del vuelo flojo
+
+## El mortal atrás que se queda corto no cae de costado: pasa la vertical y lo paran las manos y las rodillas.
+func a_manos() -> bool:
+	return sin_fuerza != 0.0 and not sin_giro and dir.pitch > 0
 
 func _update_basis() -> void:
 	var lean := 0.0
@@ -1105,18 +1182,25 @@ func _update_basis() -> void:
 			lean = -1.35
 	# Cork: eje fuera de vertical (el cuerpo se inclina hacia el giro durante la inversión)
 	var tilt := 0.0
+	var plano := 0.0
 	if style == "cork" and dir.twist != 0:
 		var fr := clampf(absf(total.pitch) / (TAU * maxf(goal.pitch, 1)), 0.0, 1.0)
 		tilt = CORK_TILT * float(dir.twist) * sin(PI * fr)
 	elif dir.twist != 0 and dir.pitch != 0:
 		# Mortal con tirabuzón: gira un poco en diagonal y se endereza para caer
 		var frt := clampf(absf(total.pitch) / (TAU * maxf(goal.pitch, 1)), 0.0, 1.0)
-		tilt = (BACK_TWIST_TILT if dir.pitch > 0 else TWIST_TILT) * float(dir.twist) * sin(PI * frt)
+		if dir.pitch > 0:
+			# la diagonal entra ya con la patada
+			var dg := smoothstep(0.0, 0.14, frt) * (1.0 - smoothstep(0.74, 1.0, frt)) * float(dir.twist)
+			tilt = BACK_TWIST_TILT * dg
+			plano = -BACK_TWIST_PLANO * dg * (1.0 - smoothstep(0.4, 0.6, frt))
+		else:
+			tilt = TWIST_TILT * float(dir.twist) * sin(PI * frt)
 	elif style == "chutada":
 		# La patada y el pecho fuera inclinan el eje hacia el lado de la mirada
 		var frc := clampf(absf(total.pitch) / (TAU * maxf(goal.pitch, 1)), 0.0, 1.0)
 		tilt = CHUTADA_TILT * float(kick_side) * sin(PI * frc)
-	basis = (Basis(Vector3.UP, total.spin) * Basis(Vector3.BACK, tilt) * Basis(Vector3.RIGHT, total.pitch + lean)
+	basis = (Basis(Vector3.UP, total.spin) * Basis(Vector3.BACK, tilt) * Basis(Vector3.UP, plano) * Basis(Vector3.RIGHT, total.pitch + lean)
 		* Basis(Vector3.UP, side_yaw) * Basis(Vector3.BACK, -total.roll) * Basis(Vector3.UP, -side_yaw) * Basis(Vector3.UP, shown_twist())).orthonormalized()
 
 ## Tirabuzón que se ve: en un mortal con tirabuzón el giro ocurre dentro del mortal (con el cuerpo
@@ -1222,6 +1306,7 @@ static func trick_name(pn: int, rn: int, sn: int, th: int, back: bool, moving: b
 				return "Cheat Gainer"                # chutada + medio giro
 			if cork:
 				if pn >= 2: return mult(pn) + " Cork"
+				if th >= 8: return "Cork 1440"
 				if th >= 6: return "Cork 1080"
 				if th >= 4: return "Cork 720"
 				return "Cork" if th <= 2 else "Cork 540"
@@ -1238,7 +1323,8 @@ static func trick_name(pn: int, rn: int, sn: int, th: int, back: bool, moving: b
 				2: return "Piru"                 # mortal atrás con tirabuzón de 360
 				3: return "Piru 540"
 				4, 5: return "Piru 720"
-				_: return "Piru 1080"
+				6, 7: return "Piru 1080"
+				_: return "Piru 1440"
 		if th == 0:
 			if pn == 1:
 				if wall: return "Wall Front"

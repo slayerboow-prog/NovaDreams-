@@ -70,7 +70,7 @@ var _cam_tap_t := -9.0                # último toque en la zona de cámara (dob
 var _cam_tap_p := Vector2.ZERO
 var cam_used := false
 var twist_rate_ui := 0.0             # velocidad de giro aéreo actual (-1..1, la pone el juego) para el indicador
-var one_foot_on := false               # 1 PIE activado (lo pone el juego): todos los mortales caen a un pie                 # ya se ha movido la cámara: la indicación se atenúa
+var one_foot_on := false               # 1 PIE activado (lo pone el juego): cae a un pie y sigue así mientras se encadene                 # ya se ha movido la cámara: la indicación se atenúa
 
 const FLICK_TIME := 0.22              # en el suelo: un gesto rápido es acrobacia, lento es cámara
 const FLICK_PX := 48.0
@@ -159,6 +159,7 @@ var view_label := "NORMAL"              # vista de cámara actual (botón CÁMAR
 ## Botones pequeños arriba a la derecha (junto a la pausa): [rótulo, acción]
 const TOP_BTNS := [["CÁMARA", "camera"], ["REPETIR", "replay"], ["FOCUS", "focus"]]
 var focus_label := ""          # lo rellena el HUD RPG (energía / ON)
+var rebote := 0.0                      # > 0: ventana del rebote entre mortales abierta (1 al tocar → 0 al cerrarse)
 var context_provider: Callable          # () -> Dictionary: qué permite el entorno (PlayerController.gesture_context)
 var _toasts := []                       # nombres de los movimientos reconocidos (encima del joystick)
 var _trails := []                       # estelas de los trazos ya soltados (se desvanecen)
@@ -177,7 +178,8 @@ const SLOT_A := [135.0, 105.0, 75.0, 165.0, 195.0]
 const FLIP_BTNS := [["BACK\nFLIP", -2, "back", 135.0], ["FRONT\nFLIP", 2, "front", 105.0], ["SIDE\nFLIP", 0, "side", 75.0],
 	["RONDADA", "roundoff", "roundoff", 165.0], ["FLIC\nFLAC", "bhs", "bhs", 195.0],
 	["CHUTADA", "chutada", "chutada", 135.0], ["WEBSTER", "webster", "webster", 105.0], ["RUEDA", "cartwheel", "cartwheel", 75.0],
-	["PALM\nFLIP", "palm", "palm", 165.0], ["WALL\nFLIP", "wall_flip", "wall_flip", 195.0]]
+	["PALM\nFLIP", "palm", "palm", 165.0], ["WALL\nFLIP", "wall_flip", "wall_flip", 195.0],
+	["SCOOT", "scoot", "scoot", 135.0]]
 const FLIP_SET := 5                   # botones a la vista
 const FLIP_R := 37.0
 const FLIP_RING := 162.0              # distancia de los botones al centro de SALTO
@@ -224,7 +226,7 @@ func _lay(id: String, def: Vector2) -> Vector2:
 const ARROW_NAMES := {"front": "MORTAL ADELANTE", "back": "MORTAL ATRÁS", "side": "MORTAL LATERAL",
 	"full": "TWIST · PIRU (ATRÁS CON GIRO COMPLETO)", "double_back": "DOBLE MORTAL ATRÁS", "cork": "CORK",
 	"roundoff": "RONDADA", "chutada": "CHUTADA", "webster": "WEBSTER", "gainer": "GAINER",
-	"palm": "PALM FLIP", "wall_flip": "WALL FLIP", "bhs": "FLIC-FLAC", "cartwheel": "RUEDA"}
+	"palm": "PALM FLIP", "wall_flip": "WALL FLIP", "bhs": "FLIC-FLAC", "cartwheel": "RUEDA", "scoot": "SCOOT"}
 
 func flip_button_center(i: int) -> Vector2:
 	var a := deg_to_rad(float(FLIP_BTNS[i][3]))
@@ -800,7 +802,7 @@ func _on_touch(e: InputEventScreenTouch) -> void:
 			role = "onefoot"
 			_pending.one_foot = true
 			_flash["onefoot"] = 0.3
-			_toast("1 PIE DESACTIVADO" if one_foot_on else "1 PIE ACTIVADO: mortales a un pie", Neon.CYAN, "gold")
+			_toast("1 PIE DESACTIVADO" if one_foot_on else "A UN PIE: encadena antes de 1 segundo", Neon.CYAN, "gold")
 			one_foot_on = not one_foot_on            # se ve al momento (el juego lo confirma cada fotograma)
 		elif salto_pages_enabled() and flip_button_at(p) >= 0 and not (flip_btns[flip_button_at(p)][1] is int):
 			# Truco de un botón del anillo (chutada, webster, palm flip, wall flip): un toque = ese truco
@@ -1174,7 +1176,7 @@ func _arrow_trick(i: int) -> void:
 		return
 	_flash["flipbtn"] = 0.3
 	_flash["flipbtn_i"] = i
-	if id in ["roundoff", "bhs", "cartwheel"]:
+	if id in ["roundoff", "bhs", "cartwheel", "scoot"]:
 		_ground_move(id)
 		return
 	_flash["jump_sec"] = sector_of(Vector2(cos(deg_to_rad(float(FLIP_BTNS[i][3]))), sin(deg_to_rad(float(FLIP_BTNS[i][3])))))
@@ -1195,7 +1197,7 @@ func _arrow_trick(i: int) -> void:
 ## Movimiento de suelo de un botón (rondada, flic-flac, rueda). En el aire queda en espera y
 ## sale en cuanto toca el suelo.
 func _ground_move(id: String) -> void:
-	const AIR_Q := {"roundoff": "rondada", "bhs": "flicflac", "cartwheel": "rueda"}
+	const AIR_Q := {"roundoff": "rondada", "bhs": "flicflac", "cartwheel": "rueda", "scoot": "scoot"}
 	var nm := String(ARROW_NAMES[id])
 	if air_mode:
 		_pending.giro = GestureRecognizer._giro_result(AIR_Q[id], -1 if _joy_vec.x < -0.3 else 1, {"air": true})
@@ -1539,6 +1541,8 @@ func _draw_flip_buttons(font: Font, s: float) -> void:
 			_draw_free_slot(font, s, c, r, Neon.GOLD, hot)
 			continue
 		Neon.button(self, c, r, Neon.GOLD, hot, 0.97)
+		if rebote > 0.0:                                 # ahora: las piernas están recibiendo, el rebote está abierto
+			draw_arc(c, r * (1.06 + 0.22 * (1.0 - rebote)), 0.0, TAU, 40, Color(0.45, 1.0, 0.6, 0.95), 4.0 * s, true)
 		_defer_icon(func(ci: CanvasItem): Neon.trick_icon(ci, String(flip_btns[i][2]), c + Vector2(0, -r * 0.26), r * 0.52, Color(1, 1, 1, 0.97)))
 		var lines := String(flip_btns[i][0]).split("\n")
 		var fs := 11.5 * s if lines.size() > 1 else 10.5 * s

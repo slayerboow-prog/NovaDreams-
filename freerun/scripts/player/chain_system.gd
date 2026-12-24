@@ -28,6 +28,8 @@ const CHAINS := {
 	"scoot": {"butterfly": "giro", "td_raiz": "giro", "kick": "giro", "macaco": "giro", "flip_back": "giro"},
 	"one_foot": {"flip_back": "rebote", "flip_front": "rebote", "flip_side": "rebote", "kick": "giro", "butterfly": "giro",
 		"cartwheel": "carrera", "roundoff": "carrera", "macaco": "carrera", "bhs": "rebote", "scoot": "giro", "td_raiz": "giro"},
+	"one_foot_cork": {"flip_back": "rebote", "flip_front": "rebote", "flip_side": "rebote", "kick": "giro", "butterfly": "giro",
+		"cartwheel": "carrera", "roundoff": "carrera", "macaco": "carrera", "bhs": "rebote", "scoot": "giro", "td_raiz": "giro"},
 	"spin_entry": {"cartwheel": "carrera", "roundoff": "carrera"},
 	"aerial": {"butterfly": "barrido", "aerial": "carrera"},
 	"kick": {"flip_back": "giro", "kick": "giro"},

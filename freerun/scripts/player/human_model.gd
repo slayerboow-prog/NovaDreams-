@@ -38,9 +38,16 @@ var wrists := {}          # muñecas del BodyRig: giro de la mano respecto al an
 ## Agarres (colgado): lado -> [punto del mundo donde va la muñeca, polo del codo]. El brazo de la
 ## malla no mide lo mismo que el del BodyRig ni sale del mismo sitio: sin este ajuste final la mano
 ## quedaba a ~20 cm de la barra (flotando delante) y el brazo se veía estirado de más.
+var barra_fija := false
+var manos_fin := {}
+var pies_fin := {}
+var _sale := {}
+var _sale_t := 0.0
+const SALE := ["thigh_l", "calf_l", "foot_l", "ball_l", "thigh_r", "calf_r", "foot_r", "ball_r", "upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r"]
 var hand_goals := {}
 var brazos: AtletaBrazos            # los brazos no atraviesan las piernas en el aire
 var foot_dirs := {}
+var media_planta := {}                 # lado -> peso: el pie apoya solo metatarso y dedos (talón arriba)
 var pie_rumbo := {}                    # lado -> [hacia dónde apunta la puntera en planta (mundo), peso]: el pie plantado no pivota
 ## Fluidez: ningún hueso de la malla gira más deprisa que esto entre dos fotogramas. Los cambios
 ## de golpe (agarrarse a un borde, empezar a subir, soltarse) se reparten en unos pocos fotogramas
@@ -628,7 +635,7 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 		_manos_suelo()
 	if not hand_goals.is_empty():
 		_hand_ik(sk_inv)
-	if not suelo_pies.is_empty() or not _tob.is_empty() or tob_libre != 0.0:
+	if not media_planta.is_empty() or not suelo_pies.is_empty() or not _tob.is_empty() or tob_libre != 0.0:
 		_tobillos()
 	# Pie apoyado en una pared: la puntera (media planta) contra el muro, no el pie colgando
 	for sd in foot_dirs.keys():
@@ -654,6 +661,29 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 		if muro: muro.aplica(muro_n, muro_p, muro_v, get_process_delta_time())
 		if trepa: trepa.aplica(trepa_n, trepa_p, get_process_delta_time())
 		choque.aplica(get_process_delta_time())
+		choque.calma_codos(get_process_delta_time())
+	if not manos_fin.is_empty():      # escalando: los brazos se resuelven los últimos, nada los mueve después
+		hand_goals = manos_fin
+		manos_fin = {}
+		_hand_ik(skeleton.global_transform.affine_inverse())
+	if not pies_fin.is_empty():
+		_pies_ik(skeleton.global_transform.affine_inverse(), get_process_delta_time())
+		pies_fin = {}
+		_sale = {}
+		for bn in SALE:                       # postura con la que se sale de la escalada
+			var b := skeleton.find_bone(bn)
+			_sale[b] = skeleton.get_bone_pose_rotation(b)
+		_sale_t = 0.0
+	else: _tob_fin = {}
+	if pies_fin.is_empty() and _tob_fin.is_empty() and not _sale.is_empty():                # y de ahí a correr o caer, sin tirón
+		_sale_t += get_process_delta_time()
+		var u := smoothstep(0.0, 0.26, _sale_t)
+		for b in _sale:
+			skeleton.set_bone_pose_rotation(b, (_sale[b] as Quaternion).slerp(skeleton.get_bone_pose_rotation(b), u))
+		if u >= 1.0: _sale = {}
+	if barra_fija and not hand_goals.is_empty():      # colgado de una barra: las capas de arriba mueven el brazo, la mano no se suelta
+		_hand_ik(skeleton.global_transform.affine_inverse())
+	barra_fija = false
 	_reparte_hombros()
 	# Proporciones cartoon: cabeza y manos algo mayores (el cuerpo no cambia)
 	for bn in CARTOON_SCALE:
@@ -666,6 +696,9 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 ## alto la carne y la manga rodeen la articulación en vez de estrangularse en ella.
 var _hombros := []
 var inercia: AtletaInercia
+var calma := 0.0                      # s que quedan de caída y recuperación: los codos giran sin saltos
+var manos_firmes := false               # caída a cuatro patas: las palmas quedan donde se han apoyado
+var _firme := {}
 var trepa: AtletaTrepa
 var trepa_n := Vector3.ZERO              # normal y punto de la pared por la que sube corriendo de frente
 var trepa_p := Vector3.ZERO
@@ -736,6 +769,92 @@ func _limit_speed() -> bool:
 
 ## IK de dos huesos sobre la malla: brazo y antebrazo giran lo justo para que la muñeca llegue al
 ## punto de agarre (el codo dobla hacia su polo; la mano conserva su giro sobre el antebrazo).
+## Piernas escalando: {lado: {tob: tobillo en el aire, bola: media planta apoyada, w: apoyo 0-1, polo: rodilla, mira: hacia dónde
+## quiere apuntar el pie apoyado, suelto: flexión en el aire}}. Se resuelven las últimas. El tobillo respeta sus límites reales:
+## si la espinilla se inclina más de lo que dobla, se levanta el talón y el apoyo queda en la media planta, con los dedos doblados.
+const TOB_SUBE := 0.38      # rad que sube la punta
+const TOB_BAJA := 0.80      # rad que baja
+const TOB_LADO := 0.24
+var _tob_fin := {}
+func _pies_ik(sk_inv: Transform3D, dt: float) -> void:
+	for sd in pies_fin:
+		var g: Dictionary = pies_fin[sd]
+		var ui := skeleton.find_bone("thigh_" + sd)
+		var li := skeleton.find_bone("calf_" + sd)
+		var fi := skeleton.find_bone("foot_" + sd)
+		var bi := skeleton.find_bone("ball_" + sd)
+		var up := skeleton.get_bone_global_pose(ui)
+		var ca := up.origin
+		var ro := skeleton.get_bone_global_pose(li).origin
+		var pie0 := skeleton.get_bone_global_pose(fi).origin
+		var a := ca.distance_to(ro)
+		var b := ro.distance_to(pie0)
+		if a < 0.01 or b < 0.01:
+			continue
+		# Reposo: espinilla, frente y caída natural de la media planta respecto al tobillo
+		var rl := _reposo_global(li)
+		var rf := _reposo_global(fi)
+		var rb := _reposo_global(bi)
+		var s0 := (rf.origin - rl.origin).normalized()
+		var otro := "l" if sd == "r" else "r"
+		var fr := (rb.origin - rf.origin).normalized() + (_reposo_global(skeleton.find_bone("ball_" + otro)).origin - _reposo_global(skeleton.find_bone("foot_" + otro)).origin).normalized()
+		var f0 := (fr - s0 * fr.dot(s0)).normalized()
+		var v0 := rb.origin - rf.origin
+		var caida := atan2(v0.dot(s0), v0.dot(f0))
+		var polo := sk_inv.basis * (g.polo as Vector3)
+		var mira := (sk_inv.basis * (g.mira as Vector3)).normalized()
+		var w: float = g.w
+		var t: Dictionary = _tob_fin.get(sd, {})
+		if t.is_empty():
+			var bo := skeleton.get_bone_global_pose(bi).origin - pie0
+			var es := (pie0 - ro).normalized()
+			var fe := (bo - es * bo.dot(es)).normalized()
+			t = {"flex": clampf(atan2(bo.dot(es), bo.dot(fe)) - caida, -TOB_SUBE, TOB_BAJA), "lado": 0.0, "dedos": 0.0, "bo": bo}
+			_tob_fin[sd] = t
+		var ro2 := ro
+		var tob := pie0
+		var base := Basis()
+		var quiere := 0.0
+		var qlado := 0.0
+		for it in 3:
+			var v := (sk_inv * (g.tob as Vector3)).lerp(sk_inv * (g.bola as Vector3) - (t.bo as Vector3), w) - ca
+			var dir := v.normalized()
+			var d := clampf(v.length(), absf(a - b) + 0.12, (a + b) * 0.995)
+			var pn := (polo - dir * polo.dot(dir)).normalized()
+			var co := clampf((a * a + d * d - b * b) / (2.0 * a * d), -1.0, 1.0)
+			ro2 = ca + dir * a * co + pn * a * sqrt(1.0 - co * co)
+			tob = ca + dir * d
+			var es := (tob - ro2).normalized()
+			var fe := (pn - es * pn.dot(es)).normalized()
+			quiere = atan2(mira.dot(es), Vector2(mira.dot(fe), mira.dot(es.cross(fe))).length()) - caida
+			qlado = clampf(atan2(mira.dot(es.cross(fe)), maxf(mira.dot(fe), 0.01)), -TOB_LADO, TOB_LADO)
+			base = Basis(fe, es, fe.cross(es)) * Basis(f0, s0, f0.cross(s0)).inverse()      # del reposo a la espinilla de ahora
+			if it == 0:
+				var fx := clampf(lerpf(g.suelto, clampf(quiere, -TOB_SUBE, TOB_BAJA), w), -TOB_SUBE, TOB_BAJA)
+				t.flex = move_toward(t.flex, lerpf(t.flex, fx, 1.0 - exp(-16.0 * dt)), 9.0 * dt)
+				t.lado = lerpf(t.lado, qlado * w, 1.0 - exp(-12.0 * dt))
+				t.dedos = lerpf(t.dedos, clampf(t.flex - quiere, 0.0, 0.8) * w, 1.0 - exp(-14.0 * dt))
+			var eje := f0.cross(s0)
+			var giro := base * Basis(s0, -t.lado) * Basis(eje, t.flex)
+			t.bo = giro * v0
+			base = giro
+		skeleton.set_bone_global_pose(ui, Transform3D(Basis(Quaternion((ro - ca).normalized(), (ro2 - ca).normalized())) * up.basis, ca))
+		var lp := skeleton.get_bone_global_pose(li)
+		var pie := skeleton.get_bone_global_pose(fi).origin
+		skeleton.set_bone_global_pose(li, Transform3D(Basis(Quaternion((pie - lp.origin).normalized(), (tob - lp.origin).normalized())) * lp.basis, lp.origin))
+		var esc := skeleton.get_bone_global_pose(fi)
+		skeleton.set_bone_global_pose(fi, Transform3D(base * rf.basis, esc.origin))
+		var bp := skeleton.get_bone_global_pose(bi)
+		skeleton.set_bone_global_pose(bi, Transform3D(base * Basis(f0.cross(s0), -t.dedos) * rb.basis, bp.origin))
+
+func _reposo_global(b: int) -> Transform3D:
+	var t := skeleton.get_bone_rest(b)
+	var q := skeleton.get_bone_parent(b)
+	while q >= 0:
+		t = skeleton.get_bone_rest(q) * t
+		q = skeleton.get_bone_parent(q)
+	return t
+
 func _hand_ik(sk_inv: Transform3D) -> void:
 	for sd in hand_goals:
 		var g: Array = hand_goals[sd]
@@ -854,19 +973,31 @@ func _tobillos() -> void:
 			var tob := (g * gp.origin).y - y0
 			if tob < 0.45 * esc:
 				meta = _flex(ad, ar, lat, tob / esc, asienta, act)
+		var mp: float = media_planta.get(sd, 0.0)
+		if mp > 0.0:
+			meta = lerpf(meta, _de_puntas(ad, ar, lat, ((g * gp.origin).y - float(suelo_pies[sd][0])) / esc if suelo_pies.has(sd) else 0.17, act), mp)
 		act = move_toward(act, meta, 26.0 * dt) if dt > 0.0 else act
 		_tob[sd] = act
 		var falta := 0.0
 		var sobra := INF                   # aire entre la suela y el suelo
 		if suelo_pies.has(sd) and not foot_dirs.has(sd):
 			sobra = _aire(ad, ar, lat, ((g * gp.origin).y - float(suelo_pies[sd][0])) / esc, act) * esc
-			falta = clampf(-sobra - 0.004, 0.0, 0.16)
+			falta = clampf(-sobra - 0.004, 0.0, 0.16) * (1.0 - mp)      # de media planta la punta se dobla: no hay que subir el pie
 		# sube al momento y baja despacio, y sólo lo que sobra: si no, el pie se hundía y salía en cada fotograma y la rodilla temblaba
 		var antes: float = pie_falta.get(sd, 0.0)
 		pie_falta[sd] = minf(antes + falta, 0.16) if falta > 0.0 else move_toward(antes, 0.0, clampf((sobra - 0.001) * 0.5, 0.0, dt * 0.5))
 		if absf(act) > 0.002:
 			var eje := (rot.inverse() * lat).normalized()
 			skeleton.set_bone_global_pose(fi, Transform3D(Basis(eje, -act) * gp.basis, gp.origin))
+		var bi := skeleton.find_bone("ball_" + sd)
+		if mp > 0.0 and bi >= 0:      # los dedos se quedan planos en el suelo
+			var cae := asin(clampf(-(Basis(lat, -act) * ad).y, -1.0, 1.0))
+			var bp := skeleton.get_bone_global_pose(fi) * skeleton.get_bone_rest(bi)      # desde el reposo: el giro no se acumula
+			skeleton.set_bone_global_pose(bi, Transform3D(Basis((rot.inverse() * lat).normalized(), -clampf(cae, 0.0, 1.05) * mp) * bp.basis, bp.origin))
+			_dedos[sd] = true
+		elif _dedos.has(sd) and bi >= 0:
+			skeleton.reset_bone_pose(bi)
+			_dedos.erase(sd)
 
 ## Flexión más pequeña (o la que asienta la planta) que deja la zapatilla entera por encima del suelo.
 func _flex(ad: Vector3, ar: Vector3, lat: Vector3, alto: float, asienta: float, act: float) -> float:
@@ -891,6 +1022,20 @@ func _flex(ad: Vector3, ar: Vector3, lat: Vector3, alto: float, asienta: float, 
 			mejor = a
 	return mejor
 
+## Tobillo que deja el metatarso en el suelo con el talón arriba.
+var _dedos := {}
+func _de_puntas(ad: Vector3, ar: Vector3, lat: Vector3, alto: float, act: float) -> float:
+	var mejor := 0.0
+	var coste := INF
+	for i in 41:
+		var a := lerpf(TOB_PLANTAR, TOB_DORSI + 0.2, float(i) / 40.0)
+		var q := Basis(lat, -a)
+		var c := absf(a - act) * 0.02 + absf(alto + (q * ad).y * PIE_BOLA - (q * ar).y * PIE_ALTO) + (0.3 if (q * ad).y > 0.0 or (q * ar).y < 0.0 else 0.0)
+		if c < coste:
+			coste = c
+			mejor = a
+	return mejor
+
 ## Aire que queda bajo la zapatilla (negativo si está hundida).
 func _aire(ad: Vector3, ar: Vector3, lat: Vector3, alto: float, a: float) -> float:
 	var q := Basis(lat, -a)
@@ -905,6 +1050,14 @@ func _palma(b: Basis, sd: String) -> Vector3:
 	var i := skeleton.get_bone_rest(skeleton.find_bone("index_01_" + sd)).origin
 	var q := skeleton.get_bone_rest(skeleton.find_bone("pinky_01_" + sd)).origin
 	return (b * (m.cross(i - q) * (1.0 if sd == "l" else -1.0))).normalized()
+
+## Hacia dónde apunta el codo de una mano sujeta: cambia poco a poco al pasar de apoyada a suelta.
+func _codo_firme(sd: String, meta: Vector3) -> Vector3:
+	if not _firme.has(sd):
+		return meta
+	var c: Vector3 = _firme[sd][3]
+	var a := c.angle_to(meta)
+	return meta if a < 0.001 or a > 3.1 else c.slerp(meta, minf(2.5 * get_process_delta_time() / a, 1.0)).normalized()
 
 ## Una mano que llegaría a meterse en el suelo se apoya en él: muñeca por encima y dedos extendidos
 ## sobre la superficie.
@@ -922,6 +1075,17 @@ func _manos_suelo() -> void:
 		var dedos := ((g * skeleton.get_bone_global_pose(mi)).origin - hp.origin).normalized()
 		var alto := hp.origin.y - y0
 		if minf(alto - 0.05, alto + dedos.y * 0.17 - 0.025) > 0.0:
+			if manos_firmes and _firme.has(sd):
+				# Al despegarse, lo que se había sujetado se devuelve poco a poco (sin brinco)
+				var resto: Vector3 = (_firme[sd][2] as Vector3).move_toward(Vector3.ZERO, 0.6 * get_process_delta_time())
+				if resto.length() < 0.002:
+					_firme.erase(sd)
+					continue
+				var co := (g * skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_" + sd))).origin
+				var ho := (g * skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_" + sd))).origin
+				var cd := _codo_firme(sd, (co - (ho + hp.origin) * 0.5).normalized())
+				hand_goals[sd] = [hp.origin + resto, cd, dedos, _palma(hp.basis, sd)]
+				_firme[sd] = [hp.origin + resto, _firme[sd][1], resto, cd]
 			continue
 		var plano := Vector3(dedos.x, 0.0, dedos.z)
 		if plano.length() < 0.15:
@@ -932,4 +1096,17 @@ func _manos_suelo() -> void:
 		plano.y = maxf(-(y - 0.03), minf(dedos.y * 0.17, 0.0))
 		var sp: Node3D = _joints["spine"]
 		var pal := _palma(hp.basis, sd)
-		hand_goals[sd] = [Vector3(hp.origin.x, y0 + y, hp.origin.z), (Vector3.UP * 0.7 + sp.global_basis.z * 0.5 + sp.global_basis.x * (0.5 if sd == "r" else -0.5)).normalized(), plano.normalized(), Vector3.UP if pal.y > 0.35 else Vector3.DOWN]
+		var en := Vector3(hp.origin.x, y0 + y, hp.origin.z)
+		var codo := (Vector3.UP * 0.7 + sp.global_basis.z * 0.5 + sp.global_basis.x * (0.5 if sd == "r" else -0.5)).normalized()
+		if manos_firmes:
+			# La palma ya apoyada carga peso: ni patina ni gira de golpe aunque el brazo se recoloque
+			codo = _codo_firme(sd, codo)
+			var dt := get_process_delta_time()
+			if _firme.has(sd) and (_firme[sd][0] as Vector3).distance_to(en) < 0.25:
+				var f0: Vector3 = _firme[sd][0]
+				en = Vector3(f0.x, en.y, f0.z).move_toward(en, 0.25 * dt)
+				var d0: Vector3 = _firme[sd][1]
+				var giro := d0.signed_angle_to(plano, Vector3.UP)
+				plano = plano.rotated(Vector3.UP, -giro + clampf(giro, -1.5 * dt, 1.5 * dt))
+			_firme[sd] = [en, Vector3(plano.x, 0.0, plano.z).normalized(), Vector3(en.x - hp.origin.x, 0.0, en.z - hp.origin.z), codo]
+		hand_goals[sd] = [en, codo, plano.normalized(), Vector3.UP if pal.y > 0.35 else Vector3.DOWN]

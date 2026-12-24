@@ -18,6 +18,18 @@ func ray(from: Vector3, to: Vector3) -> Dictionary:
 	var q := PhysicsRayQueryParameters3D.create(from, to, WORLD_MASK, exclude)
 	return space.intersect_ray(q)
 
+## Hasta dónde llega una bola en línea recta (ve también barrotes finos entre los que pasaría un rayo).
+func bola(from: Vector3, to: Vector3, radio: float) -> float:
+	var s := SphereShape3D.new()
+	s.radius = radio
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = s
+	q.transform = Transform3D(Basis(), from)
+	q.motion = to - from
+	q.collision_mask = WORLD_MASK
+	q.exclude = exclude
+	return body.get_world_3d().direct_space_state.cast_motion(q)[0] * from.distance_to(to)
+
 static func flat(v: Vector3) -> Vector3:
 	return Vector3(v.x, 0.0, v.z)
 

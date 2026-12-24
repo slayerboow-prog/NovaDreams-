@@ -5,6 +5,7 @@ extends RefCounted
 ## cuerpo la pone BodyRig.apoya_cuerpo con la parte que toca el suelo de verdad.
 ##   "atras"     cae sentado y rueda sobre la espalda; se incorpora con una mano detrás
 ##   "adelante"  las manos llegan primero, los codos ceden y el pecho toca; se levanta por la rodilla
+##   "manos"     mortal atrás corto: manos y rodillas a la vez, los codos ceden y se levanta por la rodilla
 ##   "lado"      empujón normal: se sienta de lado y balancea por la zona lumbar; fuerte: rueda entero de hombro a cadera
 
 static var captura := true     # false = posturas anteriores (solo para comparar)
@@ -59,6 +60,15 @@ static func decide(b: Basis, facing: Vector3, vel: Vector3, impacto: float, golp
 		return {"tipo": "lado", "lado": signf(d.dot(der2)), "facing": fr, "fuerza": fuerza, "vel": hv.length()}
 	return {"tipo": "adelante" if d.dot(fr) > 0.0 else "atras", "lado": 1.0, "facing": fr, "fuerza": fuerza}
 
+## Instante de la caída por el que empieza un cuerpo que llega inclinado `b`: de pie, desde el principio; tumbado, ya en el golpe.
+static func entrada(b: Basis) -> float:
+	return 0.34 * _s((acos(clampf(b.y.y, -1.0, 1.0)) - 0.45) / 0.85)
+
+const ALZA_ROD := 0.62        # lo que dura ponerse de pie desde las rodillas
+const AVANZA := 0.2       # cuánto pasa el peso por encima del pie de delante
+static func de_rodilla(c: Dictionary) -> bool:
+	return not c.has("clip") and String(c.tipo) in ["manos", "adelante", "lado"]
+
 ## Una caída fuerte tarda más en levantarse.
 static func dura(base: float, fuerza: float) -> float:
 	return base * lerpf(0.95, 1.2, fuerza)
@@ -90,6 +100,13 @@ const CLAVES := {
 	"empuja": [-0.18, 0.0, {"spine": Vector3(-0.5, 0, 0), "neck": Vector3(0.4, 0, 0),
 		"hip_N": Vector3(1.15, 0, 0.08), "hip_F": Vector3(0.45, 0, 0.04), "knee_N": Vector3(-1.3, 0, 0), "knee_F": Vector3(-0.95, 0, 0),
 		"shoulder_N": Vector3(0.6, 0, 0.2), "shoulder_F": Vector3(0.35, 0, 0.35), "elbow_N": Vector3(0.9, 0, 0), "elbow_F": Vector3(0.6, 0, 0)}, {"fl": 1.0, "fr": 1.0}],
+	# invertido, los brazos por encima de la cabeza con los codos doblados y las palmas al suelo: la cabeza queda protegida entre ellos
+	"manos_busca": [-2.32, 0.0, {"spine": Vector3(-0.12, 0, 0), "neck": Vector3(-0.1, 0, 0),
+		"hip_N": Vector3(1.4, 0, 0.08), "hip_F": Vector3(1.25, 0, 0.08), "knee_N": Vector3(-1.8, 0, 0), "knee_F": Vector3(-1.65, 0, 0),
+		"shoulder_N": Vector3(2.6, 0, 0.16), "shoulder_F": Vector3(2.5, 0, 0.16), "elbow_N": Vector3(0.75, 0, 0), "elbow_F": Vector3(0.85, 0, 0)}, {"hl": 1.0, "hr": 1.0}],
+	"cuatro_cede": [-1.36, 0.0, {"spine": Vector3(-0.2, 0, 0), "neck": Vector3(0.1, 0, 0),
+		"hip_N": Vector3(1.3, 0, 0.08), "hip_F": Vector3(1.1, 0, 0.08), "knee_N": Vector3(-1.75, 0, 0), "knee_F": Vector3(-1.6, 0, 0),
+		"shoulder_N": Vector3(1.5, 0, 0.2), "shoulder_F": Vector3(1.4, 0, 0.2), "elbow_N": Vector3(1.05, 0, 0), "elbow_F": Vector3(0.95, 0, 0)}, {"hl": 1.0, "hr": 1.0}],
 	# --- hacia atrás
 	"at_sienta": [0.35, 0.0, {"spine": Vector3(-0.45, 0, 0), "neck": Vector3(-0.35, 0, 0),
 		"hip_N": Vector3(1.35, 0, 0.12), "hip_F": Vector3(1.15, 0, 0.12), "knee_N": Vector3(-1.45, 0, 0), "knee_F": Vector3(-1.2, 0, 0),
@@ -110,6 +127,9 @@ const CLAVES := {
 		"hip_N": Vector3(1.95, 0, 0.14), "hip_F": Vector3(1.75, 0, 0.14), "knee_N": Vector3(-2.3, 0, 0), "knee_F": Vector3(-2.3, 0, 0),
 		"shoulder_N": Vector3(1.25, 0, 0.1), "shoulder_F": Vector3(0.6, 0, 0.3), "elbow_N": Vector3(0.5, 0, 0), "elbow_F": Vector3(0.4, 0, 0)}, {"fl": 1.0, "fr": 1.0}],
 	# --- de lado
+	"la_busca": [-0.1, 1.2, {"spine": Vector3(-0.3, 0, 0), "neck": Vector3(-0.2, 0, -0.25),
+		"hip_N": Vector3(0.8, 0, 0.02), "hip_F": Vector3(0.55, 0, 0.18), "knee_N": Vector3(-1.2, 0, 0), "knee_F": Vector3(-0.85, 0, 0),
+		"shoulder_N": Vector3(1.75, 0, 0.75), "shoulder_F": Vector3(1.9, 0, 0.0), "elbow_N": Vector3(0.75, 0, 0), "elbow_F": Vector3(1.55, 0, 0)}, {}],
 	"la_vence": [-0.12, 0.5, {"spine": Vector3(-0.2, 0, 0), "neck": Vector3(0.05, 0, 0),
 		"hip_N": Vector3(0.55, 0, 0.05), "hip_F": Vector3(0.25, 0, 0.45), "knee_N": Vector3(-1.1, 0, 0), "knee_F": Vector3(-0.4, 0, 0),
 		"shoulder_N": Vector3(0.35, 0, 0.95), "shoulder_F": Vector3(0.5, 0, 1.2), "elbow_N": Vector3(0.35, 0, 0), "elbow_F": Vector3(0.4, 0, 0)}, {}],
@@ -126,6 +146,7 @@ const CLAVES := {
 # Tiempo de cada clave: los del golpe en segundos desde el contacto; los de levantarse, desde el final.
 const PASOS := {
 	"adelante": [["ad_tropieza", 0.07], ["ad_manos", 0.19], ["ad_pecho", 0.34], ["ad_tendido", 0.46], ["ad_tendido", -0.95], ["cuatro", -0.66], ["rodilla", -0.38], ["empuja", -0.17], ["de_pie", 0.0]],
+	"manos": [["manos_busca", 0.02], ["cuatro_cede", 0.27], ["cuatro", 0.55], ["cuatro", -0.68], ["rodilla", -0.4], ["empuja", -0.17], ["de_pie", 0.0]],
 	"atras": [["at_sienta", 0.09], ["at_nalgas", 0.2], ["at_espalda", 0.36], ["at_tendido", 0.5], ["at_tendido", -0.98], ["at_incorpora", -0.68], ["at_cuclillas", -0.36], ["empuja", -0.16], ["de_pie", 0.0]],
 	"lado": [["la_vence", 0.09], ["la_mano", 0.21], ["la_costado", 0.36], ["la_tendido", 0.48], ["la_tendido", -0.98], ["cuatro", -0.64], ["rodilla", -0.38], ["empuja", -0.17], ["de_pie", 0.0]],
 }
@@ -167,7 +188,36 @@ static func muestra(c: Dictionary, t: float, dur: float) -> Dictionary:
 		var reb := exp(-td * 11.0) * sin(td * 26.0) * 0.16 * float(c.fuerza)
 		pose["neck"] = (pose.get("neck", Vector3.ZERO) as Vector3) + Vector3(-reb * 1.4, 0, 0)
 		pose["spine"] = (pose.get("spine", Vector3.ZERO) as Vector3) + Vector3(reb, 0, 0)
-	return {"basis": Basis((a.q as Quaternion).slerp(b.q, w)), "pose": pose, "contactos": con, "clave": sig[0]}
+	var q := (a.q as Quaternion).slerp(b.q, w)
+	if c.has("t0"):
+		q = q * Quaternion(Vector3.RIGHT, _amortigua(pose, c, t - float(c.t0)))
+	return {"basis": Basis(q), "pose": pose, "contactos": con, "clave": sig[0]}
+
+## RECEPCIÓN DEL GOLPE: las articulaciones ceden en cadena desde lo que toca primero (codo, hombro, espalda, cadera y rodilla, y
+## el cuello al final, como un latigazo) y vuelven empujando. Cuánto ceden depende del impacto. Devuelve el cabeceo de más.
+const CEDE := {      # [codo, hombro, espalda, cadera, rodilla, cuello, cabeceo]
+	"manos": [0.8, 0.2, -0.34, 0.5, -0.45, -0.2, -0.06], "adelante": [0.7, 0.15, -0.26, 0.3, -0.35, -0.4, 0.0],
+	"atras": [0.55, 0.2, -0.32, 0.45, -0.45, -0.4, 0.0], "lado": [0.7, 0.25, -0.34, 0.5, -0.5, -0.2, 0.0]}
+static func _onda(x: float, pico: float) -> float:
+	x = maxf(x, 0.0) / pico
+	return pow(x * exp(1.0 - x), 1.6)
+
+static func _amortigua(p: Dictionary, c: Dictionary, x: float) -> float:
+	var k: Array = CEDE[c.tipo]
+	var f := lerpf(0.7, 1.15, clampf(float(c.fuerza) * 2.0, 0.0, 1.0))
+	for s in ["l", "r"]:
+		var d := 0.0 if (s == "r") == (float(c.lado) > 0.0) else 0.035      # un lado carga antes que el otro
+		for j in [["elbow_", 0, 0.11], ["shoulder_", 1, 0.14], ["hip_", 3, 0.19], ["knee_", 4, 0.19]]:
+			p[j[0] + s] = (p.get(j[0] + s, Vector3.ZERO) as Vector3) + Vector3(float(k[j[1]]) * f * _onda(x - d, j[2]), 0, 0)
+	p.spine = (p.get("spine", Vector3.ZERO) as Vector3) + Vector3(float(k[2]) * f * _onda(x, 0.16), 0, 0)
+	p.neck = (p.get("neck", Vector3.ZERO) as Vector3) + Vector3(float(k[5]) * f * (_onda(x, 0.2) - 0.35 * _onda(x - 0.22, 0.16)), 0,
+		0.3 * float(c.lado) * f * _onda(x, 0.2) if c.tipo == "lado" else 0.0)
+	return float(k[6]) * f * _onda(x, 0.17)
+
+## Brazos que van a buscar el suelo antes de tocar, para que nunca llegue la cabeza primero. De costado, un brazo busca y el otro
+## tapa la cara; en el mortal atrás corto, las dos palmas.
+static func pose_busca(manos: bool, lado: float) -> Dictionary:
+	return _clave("manos_busca" if manos else "la_busca", lado).pose
 
 static func _clave(n: String, lado: float) -> Dictionary:
 	var k: Array = CLAVES[n]

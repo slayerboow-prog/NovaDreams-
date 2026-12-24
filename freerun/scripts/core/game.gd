@@ -119,6 +119,7 @@ func _ready() -> void:
 
 	player.move_performed.connect(_on_move)
 	player.landed.connect(_on_landed)
+	player.ritmo_marcado.connect(_on_ritmo)
 	player.bailed.connect(_on_bailed)
 	player.entered_water.connect(_on_water)
 	player.respawned.connect(_on_respawned)
@@ -1001,6 +1002,7 @@ func _process(dt: float) -> void:
 	var S := PlayerController.State
 	ui.touch.air_mode = player.state in [S.AIR, S.WALLRUN, S.WALLCLIMB, S.VAULT] or (player.state == S.HANG and bool(player.hang.get("bar", false)))
 	ui.touch.one_foot_on = player.one_foot_q
+	ui.touch.rebote = 1.0 - player.land_timer / PlayerController.BOTE_BIEN if player.rebote_abierto() else 0.0
 	# Con controles táctiles el atleta se encuadra en el hueco libre entre los joysticks
 	camera.frame_target = Vector2(0.56 if Settings.left_handed else 0.44, 0.42) if ui.touch.is_visible_in_tree() and Settings.camera_framing else Vector2(0.5, 0.5)
 	var tw: float = player.tricks.rate.get("twist", 0.0) if player.state == S.AIR else 0.0
@@ -1044,6 +1046,15 @@ func _on_move(name: String, quality: float, info: Dictionary) -> void:
 	flow.on_move(name, quality, info)
 	if mode:
 		mode.on_move(name, quality, info)
+
+## Momento del rebote entre mortales: se le dice al jugador si acertó o por qué lado falló.
+func _on_ritmo(como: String, seguidos: int) -> void:
+	match como:
+		"bien":
+			ui.show_landing("¡A TIEMPO!" if seguidos < 2 else "¡A TIEMPO! ×%d" % seguidos, Color(0.45, 1.0, 0.6))
+			Settings.vibrate(18)
+		"pronto": ui.show_landing("PRONTO · SIN GIRO", Color(1, 0.6, 0.3))
+		"tarde": ui.show_landing("TARDE · SIN ALTURA", Color(1, 0.6, 0.3))
 
 func _on_landed(result: Dictionary) -> void:
 	var q: String = result.quality
