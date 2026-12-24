@@ -133,15 +133,15 @@ func _final(p: Vector2) -> void:
 	var z := p.x - 4.2
 	var w := CARA + FONDO + 0.2
 	for s: float in [-1.0, 1.0]:
-		k.slab(Vector3(s * 1.5, 0, z + 0.45), Vector3(s * w, 5.2, z - 0.45), "ru_wall", true, 0.05)
-		k.slab(Vector3(s * 1.5, 0, z + 0.55), Vector3(s * 2.0, 3.6, z - 0.55), "ru_stone", false, 0.06)
-	k.slab(Vector3(-1.5, 3.5, z + 0.45), Vector3(1.5, 5.2, z - 0.45), "ru_wall", true, 0.05)
-	k.slab(Vector3(-2.2, 3.5, z + 0.58), Vector3(2.2, 4.1, z - 0.58), "ru_glyph", false, 0.05)
-	reja = RuinsMech.body(self, Vector3(0, 1.75, z), Vector3(3.0, 3.5, 0.2), func(kk: RuinsKit):
-		for i in 8:
-			kk.bevel_box(Vector3(-1.4 + 0.4 * i, 0, 0), Vector3(0.11, 3.5, 0.13), "ru_bronze~", 0.0, false, 0.02)
-		for y: float in [-1.0, 0.0, 1.0]:
-			kk.bevel_box(Vector3(0, y, 0), Vector3(3.0, 0.16, 0.18), "ru_bronze~", 0.0, false, 0.03))
+		k.slab(Vector3(s * 2.6, 0, z + 0.45), Vector3(s * w, 7.6, z - 0.45), "ru_wall", true, 0.05)
+		k.slab(Vector3(s * 2.6, 0, z + 0.55), Vector3(s * 3.1, 5.7, z - 0.55), "ru_stone", false, 0.06)
+	k.slab(Vector3(-2.6, 5.6, z + 0.45), Vector3(2.6, 7.6, z - 0.45), "ru_wall", true, 0.05)
+	k.slab(Vector3(-3.3, 5.6, z + 0.58), Vector3(3.3, 6.2, z - 0.58), "ru_glyph", false, 0.05)
+	reja = RuinsMech.body(self, Vector3(0, 2.8, z), Vector3(5.2, 5.6, 0.2), func(kk: RuinsKit):
+		for i in 13:
+			kk.bevel_box(Vector3(-2.4 + 0.4 * i, 0, 0), Vector3(0.11, 5.6, 0.13), "ru_bronze~", 0.0, false, 0.02)
+		for y: float in [-1.8, 0.0, 1.8]:
+			kk.bevel_box(Vector3(0, y, 0), Vector3(5.2, 0.16, 0.18), "ru_bronze~", 0.0, false, 0.03))
 	k.bevel_box(Vector3(0, 0.45, z - 3.0), Vector3(1.0, 0.9, 1.0), "ru_stone", 0.0, true, 0.07)
 
 # ------------------------------------------------------------------ paneles
@@ -293,7 +293,7 @@ func _physics_process(dt: float) -> void:
 		var si: bool = int(q[0]) < acertados
 		_tinte(q[1], Color(0.25, 0.78, 1.0) if si else Color(0.95, 0.66, 0.25), 2.4 if si else 0.9)
 	if reja:
-		reja.position.y = move_toward(reja.position.y, 1.75 + (3.3 if abierta else 0.0), dt * 1.3)
+		reja.position.y = move_toward(reja.position.y, 2.8 + (5.4 if abierta else 0.0), dt * 1.3)
 
 func _pisado(p: Dictionary, dt: float) -> void:
 	var pisa: bool = player.state == PlayerController.State.WALLRUN and pisando() == p

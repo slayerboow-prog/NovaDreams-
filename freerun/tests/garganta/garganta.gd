@@ -156,9 +156,14 @@ func _ida() -> void:
 		var s: float = [1.0, -1.0, 1.0][i]
 		r = await cruza(2 + i, s)
 		ok(r.llega and r.pared > 20 and g.acertados == i + 1, "la frase: signo %d" % (i + 1), "%s aciertos %d" % [r, g.acertados])
-	await frames(150)
-	ok(g.abierta and g.reja.position.y > 4.5, "la reja se abre con la frase entera")
+	await frames(270)
+	ok(g.abierta and g.reja.position.y > 7.5, "la reja se abre con la frase entera")
+	var ocultos := [0]
+	var mira := func(): ocultos[0] += 0 if game.rig.visible else 1
+	get_tree().physics_frame.connect(mira)
 	ok(await anda(g.pilares[-1].x - 6.0, 0.0), "se pasa por debajo de la reja")
+	get_tree().physics_frame.disconnect(mira)
+	ok(ocultos[0] == 0, "la cámara no pierde al atleta al pasar", "%d pasos" % ocultos[0])
 
 func _respira() -> void:
 	await pon(g.pilares[1].x - 0.8, 1.2)
