@@ -113,6 +113,7 @@ const MOCAP_SLIDE := "res://assets/mocap/ual_slide.json"   # slide (Quaternius U
 var slide_tilt := 0.5                       # escala del giro de la pelvis de la captura
 var slide_drop_max := 0.85               # sentado en el suelo, tronco ~45° atrás
 var slide_clip: MocapClip
+var _desliza := 0.0                      # pierna que se dobla al deslizarse (+1 la derecha)
 var cartwheel_clip: MocapClip            # rueda real (CMU 90_02)
 const CARTWHEEL_SIDE := 1.0              # lado hacia el que gira la captura (dir.roll)
 var cartwheel_w := 0.55                  # peso de la captura sobre la pose propia de la rueda
@@ -759,18 +760,16 @@ func _process(dt: float) -> void:
 						ground_contacts["fr"] = pis
 					blend_speed = 34.0
 		PlayerController.State.SLIDE:
-			# Tumbarse (inicio de la captura), deslizarse (bucle) y levantarse (salida)
-			blend_speed = 30.0
-			if slide_clip:
-				var ph := player.slide_phase()
-				var a := float(slide_clip.takeoff)
-				var b := float(slide_clip.land)
-				var n := float(slide_clip.frame_count() - 1)
-				var f := a * ph if ph < 1.0 else (lerpf(a, b, ph - 1.0) if ph < 2.0 else lerpf(b, n, ph - 2.0))
-				_apply(target, slide_clip.pose_at(f), 1.0)
-				tilt = Basis(Vector3.RIGHT, slide_clip.pitch_at(f) * slide_tilt)
-				drop = minf(slide_clip.drop_at(f), slide_drop_max)
-				last_phase = "slide"
+			# Sobre la espinilla, con una mano en el suelo, y arriba por encima del pie de delante (Deslizo)
+			var ph := player.slide_phase()
+			blend_speed = 34.0 if ph < 1.5 else 80.0       # al levantarse, el pie clavado no puede ir con retraso
+			if ph < 0.12 or _desliza == 0.0:
+				_desliza = 1.0 if (pose.get("hip_l", Vector3.ZERO) as Vector3).x >= (pose.get("hip_r", Vector3.ZERO) as Vector3).x else -1.0
+			var sal := player.global_position - player.slide_exit_p
+			var dz := Deslizo.pose(target, minf(ph, 1.0), clampf(ph - 2.0, 0.0, 1.0), Vector2(sal.x, sal.z).length(), player.slide_luz, _desliza, COM_HEIGHT)
+			tilt = dz[0]
+			drop = dz[1]
+			last_phase = "slide"
 		PlayerController.State.SKILL:
 			smp = player.skill_sample()
 			if not smp.is_empty():
@@ -2170,8 +2169,9 @@ func _recibe_pared(st: int, dt: float) -> Dictionary:
 	var empuja: bool = player.intent.move.length() > 0.2
 	if st == PlayerController.State.GROUND and f != Vector3.ZERO and human.capa_w <= 0.0 and player.manos_en.is_empty():
 		var o := player.global_position + Vector3.UP * 1.24
-		var h := player.sensor.ray(o, o + f * maxf(1.0, 0.55 + v * 0.26))
-		if not h.is_empty() and absf((h.normal as Vector3).y) < 0.3:
+		var ve := maxf(1.0, 0.55 + v * 0.26)
+		var h := player.sensor.ray(o, o + f * ve)
+		if not h.is_empty() and absf((h.normal as Vector3).y) < 0.3 and not player.paso_delante(f, v, ve + 0.1):
 			var n := ObstacleSensor.flat(h.normal).normalized()
 			var d := (o - (h.position as Vector3)).dot(n)
 			if f.dot(-n) > 0.72 and (empuja or v > 0.6 or _pared_t >= 0.0):
@@ -4703,6 +4703,8 @@ func _vault_pose(p: Dictionary) -> Basis:
 	if kind == "Rendija":
 		mocap_active = "rendija"
 		_force_blend = 40.0
+		if not player.vault.has("lado"):
+			player.vault["lado"] = 1.0 if (pose.get("hip_l", Vector3.ZERO) as Vector3).x >= (pose.get("hip_r", Vector3.ZERO) as Vector3).x else -1.0
 		var rp := Rendija.pose(player.vault, s, p, COM_HEIGHT)
 		_vdrop = rp[1]
 		return rp[0]

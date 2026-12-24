@@ -108,7 +108,7 @@ func intenta(spd: float) -> bool:
 
 func _sale(r: Dictionary, spd: float) -> void:
 	pedida = 0.0
-	var v := clampf(spd, 4.2, 6.6)
+	var v := clampf(spd, 4.2, 5.2 if float(r.bajo) - p.global_position.y < 0.12 else 6.6)     # resbalando frena
 	var largo: float = r.d + r.fondo + TRAS
 	p.vault = {"kind": "Rendija", "p0": p.global_position, "dir": r.n, "length": largo, "duration": largo / v,
 		"y0": p.global_position.y, "y1": r.cae + 0.02, "ctrl": 0.0, "exit_speed": v, "mount": false, "jump_queued": false,
@@ -135,6 +135,9 @@ static func pose(v: Dictionary, s: float, t: Dictionary, com: float) -> Array:
 	var x := _x(v, s)
 	var f: float = v.front
 	var hondo: float = v.depth
+	if float(v.top_y) - float(v.y0) < 0.12:              # a ras de suelo: resbalando, como el slide
+		var u := clampf((x - hondo - 0.6) / (TRAS - 0.6), 0.0, 1.0)
+		return Deslizo.pose(t, clampf((x + f) / (f - 0.7), 0.0, 1.0), u, maxf(x - hondo - 0.6, 0.0), 1.02, float(v.get("lado", 1.0)), com, smoothstep(-1.0, 0.05, x))
 	var pie := punto(v, s).y
 	# 0 de pie · 1 tumbado: los pies llegan al muro (0,9 m por delante del centro) ya tumbado
 	var a := smoothstep(-f, -0.82, x)

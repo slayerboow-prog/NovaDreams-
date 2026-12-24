@@ -307,9 +307,20 @@ func t_slide() -> void:
 	var beam := _slide_beam(1.02)
 	await frames(2)
 	await place(Vector3(-35, 0.1, 36), Vector3.FORWARD)
-	var st := {"slid": false, "low": 9.0, "h": 9.0}
+	var st := {"slid": false, "low": 9.0, "h": 9.0, "manos": 0, "pie": Vector3.INF, "corre": 0.0, "roza": 9.0}
 	await run(func(i, f):
 		i.move = Vector2(0, 1.0); i.sprint = true
+		if player.state == PlayerController.State.GROUND and not st.slid and game.rig.human.choque and not game.rig.human.choque.recibe.is_empty(): st.manos += 1
+		if player.state == PlayerController.State.SLIDE:
+			var sk2: Skeleton3D = game.rig.human.skeleton
+			for b in sk2.get_bone_count():
+				var qb: Vector3 = (sk2.global_transform * sk2.get_bone_global_pose(b)).origin
+				if absf(qb.z - beam.global_position.z) < 0.15: st.roza = minf(st.roza, 1.02 - qb.y)
+		if player.state == PlayerController.State.SLIDE and player.slide_exit_t >= 0.0 and player.state_time - player.slide_exit_t < 0.16:
+			var sk: Skeleton3D = game.rig.human.skeleton
+			var q: Vector3 = (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("foot_" + ("l" if game.rig._desliza > 0.0 else "r")))).origin
+			if st.pie == Vector3.INF and player.state_time - player.slide_exit_t > 0.03: st.pie = q
+			elif st.pie != Vector3.INF: st.corre = maxf(st.corre, Vector2(q.x - st.pie.x, q.z - st.pie.z).length())
 		if player.state == PlayerController.State.SLIDE:
 			st.slid = true
 			st.h = minf(st.h, player._cap.height)
@@ -319,6 +330,9 @@ func t_slide() -> void:
 		"z %.2f %s %s" % [player.global_position.z, moves, PlayerController.STATE_NAMES[player.state]])
 	check("Slide: cápsula baja debajo (%.2f m) y de pie al salir (%.2f m)" % [st.h, player._cap.height],
 		st.h <= 1.0 and is_equal_approx(player._cap.height, PlayerController.CAPSULE_HEIGHT), "")
+	check("Slide: llega corriendo normal, sin adelantar las manos como contra una pared (%d fotogramas)" % st.manos, st.manos == 0, "")
+	check("Slide: ni la mano levantada ni la cabeza tocan la viga (%.0f cm)" % (st.roza * 100.0), st.roza > 0.02 and st.roza < 2.0, "")
+	check("Slide: se levanta sobre el pie de delante, que no resbala (%.0f cm)" % (st.corre * 100.0), st.corre < 0.06, "")
 	check("Slide: sale corriendo (%.1f m/s)" % player.speed(), player.speed() > 3.0 and player.state == PlayerController.State.GROUND, "")
 	beam.queue_free()
 	# Barra alta (pasa de pie) y caja (se salta, no se desliza): no hay slide
@@ -353,7 +367,7 @@ func t_rendija() -> void:
 			var sk = game.rig.human.skeleton
 			for b in sk.get_bone_count():
 				var q: Vector3 = (sk.global_transform * sk.get_bone_global_pose(b)).origin
-				if absf(q.z - 26.0) < 0.2:
+				if absf(q.z - 26.0) < 0.2 and sk.get_bone_name(b) != "Root":      # la raíz no mueve piel
 					st.abajo = minf(st.abajo, q.y - bajo)
 					st.arriba = minf(st.arriba, bajo + 0.5 - q.y - (0.11 if sk.get_bone_name(b).to_lower() == "head" else 0.0)), 170,
 			func(): return player.global_position.z < 22.5)
