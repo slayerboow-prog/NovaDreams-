@@ -113,6 +113,7 @@ func _init() -> void:
 
 func reset(kind := "run", speed := 0.0) -> void:
 	basis = Basis()
+	giro_entrada = 0.0
 	for ax in AXES:
 		rate[ax] = 0.0
 		total[ax] = 0.0
@@ -466,6 +467,7 @@ const TWIST_DEAD := 0.1
 ## Con medio tirabuzón más es un cheat gainer y con uno completo, un cork.
 const CHUTADA_TURN := PI / 4.0         # 45° justo al despegar, girando la cintura (sigue siendo chutada)
 const CHUTADA_TURN_TIME := 0.1        # s: el giro se hace en el despegue, no durante el mortal
+var giro_entrada := 0.0                # parte de los 45° ya girada en el paso de entrada (0..1)
 const CHUTADA_TILT := 0.42             # inclinación del eje durante la chutada
 const TWIST_TILT := 0.32               # mortal con tirabuzón: el eje va algo en diagonal (no tan recto)
 const BACK_TWIST_TILT := deg_to_rad(45.0)   # mortal ATRÁS con tirabuzón (suelo, barra, muro...): visto de frente gira sobre la diagonal de un cuadrado (de esquina inferior a superior)
@@ -1133,7 +1135,7 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 			rate[ax] = s * cur
 			total[ax] += rate[ax] * dt
 	if style == "chutada" and not twist_manual and dir.pitch != 0:
-		total.twist = float(kick_side) * CHUTADA_TURN * smoothstep(0.0, CHUTADA_TURN_TIME, air_time)
+		total.twist = float(kick_side) * CHUTADA_TURN * maxf(giro_entrada, smoothstep(0.0, CHUTADA_TURN_TIME, air_time))
 	_update_basis()
 
 ## Tirabuzón del joystick GIRO: mientras está inclinado ya giró en twist_input; al soltarlo

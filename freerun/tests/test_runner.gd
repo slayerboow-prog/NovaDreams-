@@ -160,6 +160,7 @@ func _run_all() -> void:
 	await t_one_foot_replay_cameras()
 	await t_twist_layout_tuck()
 	await t_chutada()
+	await t_chutada_diagonal()
 	await t_salto_arrows()
 	await t_gesture_layout()
 	await t_twist_zones()
@@ -4027,6 +4028,31 @@ func t_twist_zones() -> void:
 		"Full In" in moves and clean, "%s %s" % [moves, landings.map(func(l): return l.quality)])
 	Settings.trick_controls = old_mode
 
+
+## Chutada: entra en diagonal con un paso y la pierna muy atrás; el joystick la desplaza y la segunda pulsación la hace doble
+func t_chutada_diagonal() -> void:
+	var rig: BodyRig = game.rig
+	var av := []
+	for caso in ["quieta", "palo", "doble"]:
+		await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
+		var st := {"giro": 0.0, "atras": 9.0, "brazos": -9.0, "vueltas": 0.0, "z0": player.global_position.z, "z": 0.0, "quieta": 0}
+		landings.clear()
+		await run(func(i, u):
+			i.move = Vector2(0, 0.5) if caso == "palo" else Vector2.ZERO
+			if u == 2 or (caso == "doble" and u == 14):
+				i.pattern = {"id": "chutada", "ok": true, "kind": "pattern", "side": 1}
+			if player.state == PlayerController.State.SKILL:
+				st.giro = maxf(st.giro, absf(wrapf(rig._tilt.get_euler().y, -PI, PI)))
+				st.atras = minf(st.atras, (rig.pose.hip_r as Vector3).x + rig._echado(rig._tilt) * -1.0)
+			if player.state == PlayerController.State.AIR:
+				st.vueltas = maxf(st.vueltas, absf(player.tricks.total.pitch) / TAU)
+				if player.tricks.air_time < 0.15: st.brazos = maxf(st.brazos, minf((rig.pose.shoulder_l as Vector3).x, (rig.pose.shoulder_r as Vector3).x)),
+			260, func(): return not landings.is_empty())
+		av.append(absf(player.global_position.z - st.z0))
+		var limpia: bool = not landings.is_empty() and landings[-1].quality in ["perfect", "clean"]
+		check("Chutada %s: entra en diagonal, con la pierna atrás desde la cadera y los brazos arriba" % caso, st.giro > 0.65 and st.atras < -1.1 and st.brazos > 1.8, str(st))
+		check("  %s y cae limpia" % ("dos vueltas" if caso == "doble" else "una vuelta"), limpia and absf(st.vueltas - (2.0 if caso == "doble" else 1.0)) < 0.15, "%s %s" % [st, landings.map(func(l): return l.quality)])
+	check("  sin joystick casi no se mueve y con él avanza", av[0] < 0.5 and av[1] > av[0] + 0.8, str(av))
 
 ## Chutada en carrera de un murete a otro (como el vídeo de referencia): despega del borde con la
 ## patada, gira 45° la cintura justo al despegar, hace el mortal atrás avanzando y cae clavada encima

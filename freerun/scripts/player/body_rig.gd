@@ -539,6 +539,9 @@ func _process(dt: float) -> void:
 				_prec_carga = true
 			elif player.jump_load > 0.0:
 				drop = _load_pose(target)
+				if player.jump_flip == "chutada" and not player.patea_uno():
+					# entra en diagonal: el cuerpo gira los 45° durante el paso
+					tilt = Basis(Vector3.UP, (1.0 if player.cork_side >= 0 else -1.0) * TrickSystem.CHUTADA_TURN * _smooth((1.0 - player.jump_load / maxf(player.jump_load_total, 0.01)) / 0.8)) * tilt
 				# se agacha doblando la cadera, con la espalda larga: toda la flexión en la columna hacía chepa
 				tilt = Basis(Vector3.RIGHT, -SaltoPrecision.bisagra(target)) * tilt
 				if player.patea_uno():

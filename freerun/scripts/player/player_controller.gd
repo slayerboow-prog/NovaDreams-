@@ -264,6 +264,7 @@ const LAND_FLIP_TIME := 0.3
 ## la flexión desde de pie y empujan: un único contacto igual para todos (delante, atrás, lateral), sin parón entre uno y otro.
 const ENLACE_T := 0.13                  # contacto completo si el botón ya estaba pedido al caer
 const PATADA_FIN := 0.34               # s desde el contacto en que la patada de la recepción deja de servir para despegar
+const CHUTADA_AVANCE := 1.9            # m/s que añade el joystick a la chutada parada o andando
 const PATADA_T := 0.15                  # UN PIE: lo que tarda la pierna libre en ir de atrás a la patada
 const ENLACE_MIN := 0.075               # empuje mínimo si se pide con la flexión ya hecha
 const ENLACE_VENTANA := 0.42            # hasta aquí tras caer sigue siendo un enlace
@@ -844,7 +845,7 @@ func _state_ground(dt: float) -> void:
 					zancada.ventana = maxf(zancada.ventana, 0.5)   # la carga no gasta la inercia que traía
 					_start_skill("cork_swing_uno", cork_side)
 				else:
-					_start_skill("cork_swing", cork_side)
+					_start_skill("cork_swing_chut" if chutada_q else "cork_swing", cork_side)
 				return
 			var kind := "run" if spd > 3.0 else "stand"
 			_prepare_side_turn(spd)
@@ -1090,6 +1091,7 @@ func _takeoff(kind: String) -> void:
 	if cork_buffer > 0.0:
 		if chutada_q:
 			_make_chutada()
+			tricks.giro_entrada = 0.0 if sale_uno else 1.0        # la diagonal ya se ha hecho en el paso
 			_aim_flip_at_edge()
 		else:
 			_make_cork()
@@ -1236,7 +1238,7 @@ func _do_jump(kind: String, link := {}) -> void:
 		var slow := 1.0 - clampf(spd / 5.0, 0.0, 1.0)
 		# Mortal en el sitio: sin joystick el empuje de la técnica casi no desplaza (para caer donde
 		# se despega o encima del mismo muro); con el joystick, desplaza. Gainer y aerial siempre avanzan.
-		var aim := 1.0 if takeoff_style in ["gainer", "aerial", "butterfly", "chutada"] else lerpf(_empuje_quieto(), 1.0, clampf(intent.move.length() / 0.6, 0.0, 1.0))
+		var aim := 1.0 if takeoff_style in ["gainer", "aerial", "butterfly"] else lerpf(0.3 if takeoff_style == "chutada" else _empuje_quieto(), 1.3 if takeoff_style == "chutada" else 1.0, clampf(intent.move.length() / 0.6, 0.0, 1.0))
 		var push_dir := facing
 		if takeoff_style in ["side", "double_side"] and side_travel != Vector3.ZERO:
 			push_dir = side_travel                   # de lado, pero avanzando hacia donde miraba
@@ -2867,6 +2869,13 @@ func _apply_pattern(p: Dictionary) -> void:
 		"chutada":
 			# Mortal chutado: la patada de la pierna de atrás (lado del trazo) y después un backflip
 			# normal, sin tirabuzón. GIRO durante el mortal lo convierte en cork.
+			if state == State.AIR and tricks.active and tricks.style == "chutada" and not tricks.twist_manual:
+				_air_flip_button("back", -2)          # 2.ª pulsación: doble chutada
+				return
+			if state == State.SKILL and String(skill.get("id", "")).begins_with("cork_swing") and chutada_q \
+					or state == State.GROUND and jump_load > 0.0 and jump_flip == "chutada":
+				queued_flip_btn = ["back", -2]        # pulsada otra vez en el paso: doble al despegar
+				return
 			cork_side = 1 if int(p.get("side", 1)) >= 0 else -1
 			cork_buffer = 0.25
 			chutada_q = true
@@ -5403,11 +5412,18 @@ func _cork_takeoff(side: int, via: String) -> void:
 	tricks.apply_flick(Vector2(0, -1))
 	if chutada_q:
 		_make_chutada()              # misma patada y despegue, sin tirabuzón
+		tricks.giro_entrada = 1.0
+		# sin joystick cae casi donde salta; con él, la patada lo lleva hacia delante
+		var av := facing * CHUTADA_AVANCE * clampf(intent.move.length() / 0.6, 0.0, 1.0)
+		velocity.x += av.x; velocity.z += av.z
 	else:
 		tricks.style = "cork"
 		tricks.apply_kick(side)
 		_cork_extra()
 	st_queued = false
+	if not queued_flip_btn.is_empty() and tricks.active:
+		_air_flip_button(String(queued_flip_btn[0]), int(queued_flip_btn[1]))
+	queued_flip_btn = []
 	move_and_slide()
 
 ## Termina la habilidad: orientación de salida (media vuelta en rondada/raiz) y velocidad.
