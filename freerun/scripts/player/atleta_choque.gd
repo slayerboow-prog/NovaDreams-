@@ -80,6 +80,14 @@ func _init(modelo: HumanModel) -> void:
 				if cerca < INF:
 					for k in range(1, ceili(cerca / 0.045)): mas.append((ps[i] as Vector3).lerp(con, k / float(ceili(cerca / 0.045))))
 			_pts[b] = [_pts[b][0], ps + mas]
+	for b in _pts:                       # esfera que encierra los puntos de cada hueso: si no llega a un sólido, ni se miran
+		var ps: Array = _pts[b][1]
+		var caja := AABB(ps[0], Vector3.ZERO)
+		for v: Vector3 in ps: caja = caja.expand(v)
+		var ce := caja.get_center()
+		var ra := 0.0
+		for v: Vector3 in ps: ra = maxf(ra, v.distance_to(ce))
+		_pts[b] = [_pts[b][0], PackedVector3Array(ps), ce, ra]
 	var e := SphereShape3D.new()
 	e.radius = 1.35
 	_q.shape = e
@@ -127,6 +135,9 @@ func aplica(dt: float) -> void:
 		var w := manos.x if sd == "l" else manos.y
 		var q := _brazo(sd, dt, (antes[sd] as Vector3) - g * _o("hand_" + sd) if w > 0.4 else Vector3.ZERO)
 		if q.y > faltan: faltan = q.y
+	# girando ya en el aire, la mano que acaba de soltar la pared no cruza por las piernas que se encogen
+	if h.brazos and h.en_vuelta and recibe.is_empty() and maxf(_rec.l, _rec.r) > 0.0:
+		h.brazos.aplica(0.0)
 	if faltan > 0.006:                   # el brazo ya no da más de sí: sube el cuerpo entero
 		_sube = (_sube + Vector3.UP * faltan).limit_length(0.25)
 		_mueve(Vector3.UP * faltan)
@@ -157,7 +168,11 @@ func _mira() -> void:
 			_cajas.append([t.affine_inverse(), t.basis, m, (0.008 if h.escalera and h.escalera.w > 0.0 else SUELA) if piso else 0.0])
 		elif forma is CylinderShape3D or forma is ConvexPolygonShape3D:
 			var t2 := c.global_transform * c.shape_owner_get_transform(ow)
-			_caras.append([t2, t2.affine_inverse(), forma, _planos(forma)])
+			var pls := _planos(forma)
+			if pls.is_empty(): _raros = true
+			else:
+				var es := t2.basis.get_scale()
+				_caras.append([t2, t2.affine_inverse(), forma, pls, minf(es.x, minf(es.y, es.z))])
 		else:
 			_raros = true
 
@@ -192,10 +207,9 @@ func _planos(f: Shape3D) -> Array:
 	_guarda[f] = out
 	return out
 
-func _saca_caras(p: Vector3, ref: Vector3, solo_lados: bool) -> Vector3:
+func _saca_caras(caras: Array, p: Vector3, ref: Vector3, solo_lados: bool) -> Vector3:
 	var peor := Vector3.ZERO
-	for c in _caras:
-		if (c[3] as Array).is_empty(): _raros = true; continue
+	for c in caras:
 		var l: Vector3 = (c[1] as Transform3D) * p
 		var lr: Vector3 = (c[1] as Transform3D) * ref
 		var mejor := INF
@@ -217,9 +231,9 @@ func _saca_caras(p: Vector3, ref: Vector3, solo_lados: bool) -> Vector3:
 	return peor
 
 ## Lo que hay que mover `p` para sacarlo del todo (cero si está fuera). `ref` = de dónde viene la extremidad.
-func _saca(p: Vector3, ref: Vector3, solo_lados := false) -> Vector3:
-	var peor := _saca_caras(p, ref, solo_lados) if not _caras.is_empty() else Vector3.ZERO
-	for c in _cajas:
+func _saca(cajas: Array, caras: Array, p: Vector3, ref: Vector3, solo_lados := false) -> Vector3:
+	var peor := _saca_caras(caras, p, ref, solo_lados) if not caras.is_empty() else Vector3.ZERO
+	for c in cajas:
 		var l: Vector3 = (c[0] as Transform3D) * p
 		var m: Vector3 = c[2]
 		if absf(l.x) >= m.x or absf(l.y) >= m.y or absf(l.z) >= m.z: continue
@@ -256,15 +270,34 @@ func _o(b: String) -> Vector3:
 ## El empujón más grande que pide un grupo de huesos.
 func _peor(huesos: Array, ref: Vector3, mas := Vector3.ZERO, solo_lados := false) -> Vector3:
 	var g := sk.global_transform
+	var esc := g.basis.get_scale().y * 1.35      # margen de sobra para los huesos engrosados
 	var out := Vector3.ZERO
 	for b in huesos:
 		if not _pts.has(b): continue
 		var t: Transform3D = g * sk.get_bone_global_pose(_pts[b][0])
-		for v: Vector3 in _pts[b][1]:
-			var e := _saca(t * v + mas, ref, solo_lados)
-			if e.length_squared() > out.length_squared(): out = e
+		var ce: Vector3 = t * (_pts[b][2] as Vector3) + mas
+		var ra: float = float(_pts[b][3]) * esc + 0.001
+		var cajas := []
+		for c in _cajas:
+			var l: Vector3 = (c[0] as Transform3D) * ce
+			var m: Vector3 = c[2]
+			if absf(l.x) < m.x + ra and absf(l.y) < m.y + ra and absf(l.z) < m.z + ra: cajas.append(c)
+		var caras := []
+		for c in _caras:
+			var l: Vector3 = (c[1] as Transform3D) * ce
+			var rl: float = ra / maxf(float(c[4]), 0.001)
+			var llega := true
+			for pl: Plane in c[3]:
+				if pl.distance_to(l) >= rl:
+					llega = false
+					break
+			if llega: caras.append(c)
+		if not cajas.is_empty() or not caras.is_empty():
+			for v: Vector3 in _pts[b][1]:
+				var e := _saca(cajas, caras, t * v + mas, ref, solo_lados)
+				if e.length_squared() > out.length_squared(): out = e
 		if _raros:
-			var e2 := _rayo(t * ((_pts[b][1] as Array)[0] as Vector3) + mas, ref, solo_lados)
+			var e2 := _rayo(t * (_pts[b][1] as PackedVector3Array)[0] + mas, ref, solo_lados)
 			if e2.length_squared() > out.length_squared(): out = e2
 	return out
 
@@ -442,7 +475,7 @@ func _brazo(sd: String, dt: float, vuelve: Vector3) -> Vector3:
 	# palma abierta contra la superficie: los dedos dejan de apuntar hacia dentro
 	var quiere := 0.0
 	if toca != Vector3.ZERO and not agarra:
-		pl[1] = (pl[1] as Vector3).slerp(toca.normalized(), 0.35).normalized() if pl[0] > 0.05 and (pl[1] as Vector3).dot(toca) > -0.5 * toca.length() else toca.normalized()
+		pl[1] = (pl[1] as Vector3).lerp(toca.normalized(), 0.35).normalized() if pl[0] > 0.05 and (pl[1] as Vector3).dot(toca) > -0.5 * toca.length() else toca.normalized()
 		quiere = smoothstep(0.02, 0.10, toca.length())
 	pl[0] = move_toward(float(pl[0]), quiere, dt * (14.0 if quiere > float(pl[0]) else 5.0))
 	_plano[sd] = pl
@@ -451,7 +484,9 @@ func _brazo(sd: String, dt: float, vuelve: Vector3) -> Vector3:
 		var dedos := (g.basis * (hb * sk.get_bone_rest(sk.find_bone("middle_01_" + sd)).origin)).normalized()
 		var tang := dedos - n * dedos.dot(n)
 		if absf(n.y) < 0.5: tang = tang * 0.5 + Vector3.UP * 0.9
-		tang = (tang - n * tang.dot(n)).normalized()
+		tang -= n * tang.dot(n)
+		if tang.length() < 0.02: tang = n.cross(fuera_mano(sd))
+		tang = tang.normalized()
 		hb = h._mano_plana(hb, sd, (inv.basis * tang).normalized(), (inv.basis * -n).normalized(), float(pl[0]))
 	var codo := Vector3.ZERO
 	var suelto: bool = rw <= 0.0 and (manos.x if sd == "l" else manos.y) < 0.4 and (h.brazos == null or h.brazos.peso <= 0.0) and not agarra and maxf((_emp.fl as Vector3).length(), (_emp.fr as Vector3).length()) > 0.005
@@ -513,6 +548,11 @@ func _pierna(sd: String, dt: float) -> Vector3:
 	return e if e != Vector3.ZERO or c.length() < 0.012 else c      # tampoco la espinilla
 
 ## Dos huesos: `a` y `b` giran lo justo para que `c` llegue a `t`, con la articulación hacia `codo` (espacio del esqueleto).
+## Del hombro contrario al de este lado (para apoyar la mano cuando los dedos caen justo en la normal).
+func fuera_mano(sd: String) -> Vector3:
+	var v := sk.global_transform.basis * (_o("upperarm_" + sd) - _o("upperarm_" + ("r" if sd == "l" else "l")))
+	return v.normalized()
+
 func _ik(a: String, b: String, c: String, t: Vector3, codo: Vector3) -> void:
 	var ai := sk.find_bone(a)
 	var bi := sk.find_bone(b)
@@ -523,7 +563,7 @@ func _ik(a: String, b: String, c: String, t: Vector3, codo: Vector3) -> void:
 	var la := ta.origin.distance_to(pb)
 	var lb := pb.distance_to(pc)
 	var v := t - ta.origin
-	if v.length() < 0.02: return
+	if v.length() < 0.02 or la < 0.01 or lb < 0.01: return
 	var dir := v.normalized()
 	var l := clampf(v.length(), absf(la - lb) + 0.02, (la + lb) * 0.998)
 	var pn := codo - ta.origin

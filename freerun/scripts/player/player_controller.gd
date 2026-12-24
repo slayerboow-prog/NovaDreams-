@@ -586,6 +586,7 @@ func _physics_process(dt: float) -> void:
 # ---------------------------------------------------------------- suelo
 
 func _state_ground(dt: float) -> void:
+	last_wall_normal = Vector3.ZERO         # de pie, por la vía que sea: ya puede volver a correr por ese lado
 	if not rail.is_empty() and _rail_tick(dt):
 		return
 	var wish := wish_dir()

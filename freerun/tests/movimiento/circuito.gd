@@ -270,6 +270,25 @@ func _muro(p: Vector3, dir: Vector3, nom: String, x: float) -> void:
 	check(nom + ": corre por la pared", "Wall Run" in moves, str(moves))
 	check(nom + ": los dos pies pisan la pared", d.toca_l > 4 and d.toca_r > 4, "%d/%d de %d" % [d.toca_l, d.toca_r, d.n])
 
+## En la pared sin velocidad hacia los lados (sube recto, o se queda quieto): la marcha tiene que tener dirección.
+## Con la dirección nula, los giros de pies y pecho no se podían calcular y la postura de esos fotogramas salía mal.
+func c_muro_recto() -> void:
+	var h: HumanModel = rig.human
+	var sk := h.skeleton
+	for v in [Vector3.UP * 3.0, Vector3.ZERO, Vector3(0.0, -2.0, 0.0), Vector3(0.0, 1.0, 0.001)]:
+		for n in [Vector3.RIGHT, Vector3.LEFT, Vector3(0.6, 0.0, 0.8)]:
+			var malos := 0
+			for k in 20:
+				h.muro.aplica(n, player.global_position - n * 0.3, v, 1.0 / 60.0)
+				if absf(h.muro._f.length() - 1.0) > 0.01 or absf(h.muro._f.dot(n)) > 0.01: malos += 1
+				for i in sk.get_bone_count():
+					var b := sk.get_bone_global_pose(i)
+					var e := b.basis.get_scale() / sk.get_bone_global_rest(i).basis.get_scale()
+					if not b.is_finite() or absf(e.x - 1.0) + absf(e.y - 1.0) + absf(e.z - 1.0) > 0.15: malos += 1
+			check("muro recto: cuerpo entero con velocidad %s y normal %s" % [v, n], malos == 0, "%d fallos" % malos)
+			h.muro.aplica(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, 1.0)
+			await get_tree().physics_frame
+
 func c_trepa() -> void:
 	await pon(Vector3(80, 0.05, -3.0))
 	var d := {"n": 0, "pl": 0, "pr": 0, "ml": 0, "mr": 0}

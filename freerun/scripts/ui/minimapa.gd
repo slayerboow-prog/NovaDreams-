@@ -11,7 +11,8 @@ extends Control
 const N := 80                    # celdas por lado
 const CELDA := 1.0               # m por celda
 const ALCANCE := 34.0            # m del centro al borde visible
-const RAYOS := 70                # por paso de física mientras se rellena
+const RAYOS := 36                # por paso de física mientras se rellena (de dentro afuera: lo cercano sale al momento)
+const MIRADAS := 700             # celdas que se repasan por paso buscando las que faltan (al cambiar de celda casi todas valen)
 const REPASO := 6                # por paso cuando ya está lleno (puertas, puentes que caen)
 const NADA := -9999.0
 const AMARILLO := Color("ffd21f")
@@ -100,7 +101,7 @@ func _physics_process(dt: float) -> void:
 		_i = 0
 		_llena = false
 	var quedan := REPASO if _llena else RAYOS
-	var mirar := _orden.size() * 2 if not _llena else REPASO
+	var mirar := MIRADAS if not _llena else REPASO
 	while quedan > 0 and mirar > 0:
 		mirar -= 1
 		if _i >= _orden.size():

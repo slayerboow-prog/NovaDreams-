@@ -110,7 +110,9 @@ static func pisa(h: HumanModel, sd: String, bola: Vector3, cab: float, f: Vector
 	var rf := sk.get_bone_global_rest(fi)
 	var rb := sk.get_bone_global_rest(bi)
 	# el pie de reposo mira a +Z del modelo con la suela en y = 0: se gira a la marcha y se cabecea por la puntera
-	var lat := arr.cross(f).normalized()
+	var lat := arr.cross(f)
+	if lat.length() < 0.05: return       # sin marcha o suela de cara a ella: no hay postura que calcular
+	lat = lat.normalized()
 	var gira := Basis(lat, arr, f)
 	var r := Basis(lat, cab) * gira
 	var tob := bola + r * ((rf.origin - Vector3(rb.origin.x, 0.0, rb.origin.z)) * esc)
