@@ -11,6 +11,11 @@ var router: InputRouter
 var cam: Camera3D
 var fotos := ""
 var caso_malla := ""
+var desde_foto := 0               # --desde=n: primer fotograma que se fotografía
+var sin_choque := false           # --sin-choque: apaga la capa de contacto, para comparar
+var girados := []                 # [inversa, medios, caja que lo envuelve, es cilindro]
+var pasos := ["kong", "double_kong", "speed", "lazy", "dash", "kash", "reverse", "turn"]
+var tanda := Vector2i.ZERO        # --tanda=i/n: reparte los casos largos entre varios procesos
 var solo: PackedStringArray = []
 var guion := Callable()
 var f := 0
@@ -28,6 +33,10 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--malla="):
 			caso_malla = a.substr(8)
+		if a.begins_with("--desde="): desde_foto = int(a.substr(8))
+		if a == "--sin-choque": sin_choque = true
+		if a.begins_with("--tanda="):
+			tanda = Vector2i(int(a.substr(8).get_slice("/", 0)), int(a.get_slice("/", 1)))
 		if a.begins_with("--vista="):
 			var c := a.substr(8).split_floats(",")
 			vista_vuelo = Vector3(c[0], c[1], c[2])
@@ -85,7 +94,10 @@ func _drive(it: InputIntent, _n: int) -> void:
 
 # ---------------------------------------------------------------- escenario
 
+var solidos: Array[AABB] = []
+
 func caja(c: Vector3, s: Vector3, col := Color(0.62, 0.6, 0.56)) -> void:
+	solidos.append(AABB(c - s * 0.5, s))
 	var b := StaticBody3D.new()
 	var cs := CollisionShape3D.new()
 	var bx := BoxShape3D.new()
@@ -103,6 +115,35 @@ func caja(c: Vector3, s: Vector3, col := Color(0.62, 0.6, 0.56)) -> void:
 		bm.material = m
 		mi.mesh = bm
 		b.add_child(mi)
+
+## Sólido girado o redondo.
+const Z_MURO := 98.0
+func _solido(forma: Shape3D, s: Vector3, t: Transform3D) -> void:
+	var b := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var m: PrimitiveMesh
+	if forma is CylinderShape3D:
+		forma.radius = s.x; forma.height = s.y
+		m = CylinderMesh.new(); m.top_radius = s.x; m.bottom_radius = s.x; m.height = s.y
+		s = Vector3(s.x * 2.0, s.y, s.x * 2.0)
+	else:
+		(forma as BoxShape3D).size = s
+		m = BoxMesh.new(); m.size = s
+	cs.shape = forma
+	b.add_child(cs)
+	b.transform = t
+	add_child(b)
+	girados.append([t.affine_inverse(), s * 0.5, t * AABB(-s * 0.5, s), forma is CylinderShape3D])
+	if fotos != "":
+		var mi := MeshInstance3D.new()
+		mi.mesh = m
+		b.add_child(mi)
+
+func _hondo_girado(q: Vector3, t: Array) -> float:
+	var l: Vector3 = (t[0] as Transform3D) * q
+	var m: Vector3 = t[1]
+	if t[3]: return maxf(minf(m.x - Vector2(l.x, l.z).length(), m.y - absf(l.y)), 0.0)
+	return maxf(minf(m.x - absf(l.x), minf(m.y - absf(l.y), m.z - absf(l.z))), 0.0)
 
 func _escenario() -> void:
 	caja(Vector3(0, -0.5, 0), Vector3(400, 1, 400), Color(0.45, 0.47, 0.5))
@@ -156,8 +197,20 @@ func corre(nombre: String, g: Callable, maxf: int, fin := Callable(), mide := Ca
 	for i in maxf:
 		await get_tree().physics_frame
 		if fotos != "":
+			for arg in OS.get_cmdline_user_args():
+				if arg.begins_with("--vista="):
+					var vv := arg.trim_prefix("--vista=").split_floats(",")
+					lado = Vector3(vv[0], vv[1], vv[2])
+					dist = lado.length()
 			cam.global_position = player.global_position + Vector3.UP * 1.0 + lado.normalized() * dist
 			cam.look_at(player.global_position + Vector3.UP * 0.95)
+			for arg in OS.get_cmdline_user_args():
+				if arg.begins_with("--mira="):      # primer plano de un hueso, cada 2 pasos
+					var hm := rig.human.skeleton
+					var pm: Vector3 = (hm.global_transform * hm.get_bone_global_pose(hm.find_bone(arg.trim_prefix("--mira=")))).origin
+					cam.global_position = pm + lado
+					cam.look_at(pm)
+					cada = 2
 			if (not cuando.is_valid() or cuando.call()) and i % cada == 0 and n < tope:
 				RenderingServer.render_loop_enabled = true      # solo se dibujan los fotogramas que se guardan
 				await RenderingServer.frame_post_draw
@@ -226,8 +279,9 @@ func c_trepa() -> void:
 			if en(S.WALLCLIMB):
 				d.n += 1
 				for s in ["l", "r"]:
-					if pie(s).z - -7.0 < 0.1: d["p" + s] += 1
-					if mano(s).z - -7.0 < 0.1: d["m" + s] += 1,
+					var hs := rig.human.skeleton      # el esqueleto que se ve: puntera y muñeca
+					if (hs.global_transform * hs.get_bone_global_pose(hs.find_bone("ball_" + s))).origin.z + 7.0 < 0.08: d["p" + s] += 1
+					if (hs.global_transform * hs.get_bone_global_pose(hs.find_bone("hand_" + s))).origin.z + 7.0 < 0.1: d["m" + s] += 1,
 		Vector3(1, 0.1, 0.5), func(): return not en(S.GROUND), 4)
 	print("  trepa: %d pasos · pie izq %d der %d · mano izq %d der %d" % [d.n, d.pl, d.pr, d.ml, d.mr], moves)
 	check("trepa: sube por la pared", d.n > 5)
@@ -678,7 +732,7 @@ func c_espalda() -> void:
 			Settings.flip_anim_style = est
 			if solo_giro != "" and solo_giro != "%d%s" % [est, c[0]]:
 				continue
-			var m := {"prep": 0.0, "vuelo": 0.0, "cae": 0.0, "v": false, "t": "", "x": INF, "tiron": 0.0, "sk": null, "pies": 0.0, "n": 0}
+			var m := {"prep": 0.0, "vuelo": 0.0, "cae": 0.0, "v": false, "t": "", "x": INF, "tiron": 0.0, "sk": null, "pies": 0.0, "n": 0, "arco": 0.0, "punta": 0.0, "tijera": 0.0, "rod": 180.0, "tumba": 0.0, "flex": 0.0, "vert": 99.0}
 			var mira := func() -> void:
 				var x := curva_espalda()
 				var aire: bool = player.state == PlayerController.State.AIR and player.tricks.active
@@ -688,6 +742,28 @@ func c_espalda() -> void:
 				if aire and player.velocity.y < 0.0 and player.time_to_ground() < 0.12:
 					k = "cae"
 				m[k] = maxf(m[k], x)
+				var up: Vector3 = player.tricks.basis * Vector3.UP
+				var atras := rad_to_deg(atan2(up.z, up.y))
+				if aire:
+					m.flex = maxf(m.flex, rad_to_deg(-maxf(float(rig.pose.knee_l.x), float(rig.pose.knee_r.x))))
+				if aire and c[1] in ["front", "webster"] and atras > 5.0 and atras < 130.0:      # boca arriba: recogido y con las piernas juntas
+					var J: Dictionary = rig.joints
+					var ml: Vector3 = J.knee_l.global_position - J.hip_l.global_position
+					var mr: Vector3 = J.knee_r.global_position - J.hip_r.global_position
+					m.tijera = maxf(m.tijera, rad_to_deg(ml.angle_to(mr)))
+					if maxf(float(rig.pose.knee_l.x), float(rig.pose.knee_r.x)) > -0.6 and x < -10.0:      # ya estirado: cuánto va tumbado hacia atrás
+						var tro: Vector3 = J.neck.global_position - J.pelvis.global_position
+						var fre: Vector3 = -player.global_basis.z
+						m.tumba = maxf(m.tumba, rad_to_deg(atan2(-tro.dot(fre), tro.y)))
+					if atras > 85.0:
+						m.rod = minf(m.rod, rad_to_deg(-maxf(float(rig.pose.knee_l.x), float(rig.pose.knee_r.x))))
+				if aire and player.velocity.y < 0.0 and c[1] in ["front", "webster"] and m.arco < -20.0 and m.vert > 90.0:      # primer fotograma ya vertical
+					var tr2: Vector3 = rig.joints.neck.global_position - rig.joints.pelvis.global_position
+					if atan2(tr2.dot(player.global_basis.z), tr2.y) < 0.14:
+						m.vert = x
+				if aire and player.velocity.y < 0.0 and atras > 10.0 and atras < 80.0 and x < m.arco:      # saliendo del mortal adelante
+					m.arco = x
+					m.punta = rad_to_deg(-minf(rig.human._tob.get("l", 0.0), rig.human._tob.get("r", 0.0)))
 				if m.x < INF:
 					m.tiron = maxf(m.tiron, absf(x - m.x))
 				m.x = x
@@ -708,6 +784,12 @@ func c_espalda() -> void:
 			print("ESPALDA est %d %-20s prep %.0f · vuelo %.0f · cae %.0f · tirón %.0f · pies %.2f" % [est, c[0], m.prep, m.vuelo, m.cae, m.tiron, m.pies])
 			var nom := "%s%s" % [c[0], ", capturado" if est == 1 else ""]
 			check("espalda: %s, larga al preparar y al caer" % nom, m.prep < 8.0 and m.cae < 8.0, "%.0f° y %.0f°" % [m.prep, m.cae])
+			if c[1] in ["front", "webster"]:
+				check("espalda: %s, sale arqueado sacando pecho y con los pies en punta" % nom, m.arco < -28.0 and m.arco > -50.0 and m.punta > 25.0, "arco %.0f°, pies %.0f°" % [m.arco, m.punta])
+				check("espalda: %s, boca arriba sigue agrupado, sin tijera ni tabla" % nom, m.tijera < 30.0 and m.rod > 50.0, "piernas separadas %.0f°, rodillas a %.0f°" % [m.tijera, m.rod])
+				check("espalda: %s, al llegar a la vertical el arco ya ha terminado" % nom, m.vert > -14.0 and m.vert < 90.0, "%.0f°" % m.vert)
+				check("espalda: %s, se abre erguido, no tumbado" % nom, m.tumba > 5.0 and m.tumba < 48.0, "tronco a %.0f° de la vertical" % m.tumba)
+			check("espalda: %s, rodillas bien flexionadas al agruparse" % nom, m.flex > 110.0, "%.0f°" % m.flex)
 			check("espalda: %s, sin tirones" % nom, m.tiron < 12.0, "%.0f° en un fotograma" % m.tiron)
 			if "--traza" in OS.get_cmdline_user_args():
 				print(m.t)
@@ -760,6 +842,7 @@ func c_manos() -> void:
 			for x in m:
 				if m[x][0] > peor[x][0]:
 					peor[x] = m[x] + [k.n]
+			if OS.has_environment("TRAZA") and not m.is_empty(): print("D f", k.n, " ", m, " st ", player.state, " z ", player.global_position.z)
 			if not m.is_empty() and maxf(m.get("antebrazo", [0.0])[0], m.get("mano", [0.0])[0]) > MANOS_MAX:
 				k.dentro += 1
 			var sk: Skeleton3D = rig.human.skeleton      # la mano no puede dar tirones al apartarse
@@ -1471,3 +1554,312 @@ func _foto_fuerza(es: String, n: int) -> void:
 		await RenderingServer.frame_post_draw
 		RenderingServer.render_loop_enabled = false
 		get_viewport().get_texture().get_image().save_jpg("%s/%s_%s_%03d.jpg" % [fotos, es, v[0], n], 0.9)
+
+## Una pulsación = un mortal, con cualquier ayuda de rotación; y el mortal atrás con el joystick hacia delante avanza (gainer).
+func c_una() -> void:
+	var antes := Settings.rotation_assist
+	var suelo := Vector3(0, 0.1, 30)
+	for ay in [0, 1, 2]:
+		for c in [["webster", "webster", suelo, true], ["webster parado", "webster", suelo, false], ["webster desde 3 m", "webster", Vector3(-65, 3.1, 1.0), false],
+				["palm flip", "palm", Vector3(80, 0.1, -1.5), true], ["wall flip", "wall_flip", Vector3(80, 0.1, -1.5), true], ["chutada", "chutada", suelo, false]]:
+			Settings.rotation_assist = ay
+			var r: Dictionary = await _vuelo(c[1], c[2], c[3])
+			check("una: %s, ayuda %d, un toque = un mortal" % [c[0], ay], r.mortales > 0.95 and r.mortales < 1.05 and r.cae in ["perfect", "clean"], "%.2f vueltas, %s %s" % [r.mortales, r.cae, moves])
+	Settings.rotation_assist = antes
+	Settings.trick_controls = 5
+	for c in [["parado y joystick adelante", 5], ["corriendo", 45]]:
+		await pon(suelo)
+		moves.clear(); landings.clear()
+		guion = func(it: InputIntent, n: int) -> void:
+			if n >= 5: it.move = Vector2(0, 1)
+			if n == int(c[1]): it.pattern = {"id": "back", "ok": true, "kind": "pattern", "side": 1}
+		f = 0
+		var z0 := INF
+		var ancho := 0.0
+		for k in 200:
+			await get_tree().physics_frame
+			if player.state == PlayerController.State.AIR:
+				if z0 == INF: z0 = player.global_position.z
+				ancho = z0 - player.global_position.z
+			elif z0 != INF:
+				break
+		guion = Callable()
+		check("una: mortal atrás %s = avanza hacia delante" % c[0], ancho > 0.8 and landings.size() > 0, "avanza %.2f m %s" % [ancho, moves])
+
+
+# ---------------------------------------------------------------- nada atraviesa nada
+
+## Lo que se deja entrar (m): la carne y la ropa se aplastan al apoyar; más que esto ya se ve.
+const HOLGURA := {"dedos": 0.015, "palma": 0.02, "antebrazo": 0.015, "brazo": 0.02, "cabeza": 0.01, "pelo": 0.02, "tronco": 0.03, "muslo": 0.03, "pierna": 0.03, "pie": 0.02}
+
+## Toda la malla que se ve, repartida por partes del cuerpo.
+func _partes() -> MallaMedida:
+	var todo := MallaMedida.new(rig.human, 100000)
+	var g := {}
+	for pz in ["piel", "zapatilla", "zapatillas", "pantalon", "camiseta", "pelo", "cara"]:
+		var k := 0
+		for hu in todo.piezas.get(pz, []):
+			k += 1
+			var b := ""
+			var w := 0.0
+			for h in hu:
+				if h[2] > w:
+					w = h[2]
+					b = todo.sk.get_bone_name(h[0])
+			var n := ""
+			var cada := 12
+			if pz.begins_with("zapatilla"): n = "pie"
+			elif pz == "pantalon": n = "pierna" if b.contains("calf") or b.contains("foot") or b.begins_with("tela_c") else "muslo"
+			elif pz == "camiseta": n = "tronco"
+			elif pz == "pelo": n = "pelo"; cada = 40
+			elif b.begins_with("hand"): n = "palma"; cada = 4
+			elif b.begins_with("thumb") or b.begins_with("index") or b.begins_with("middle") or b.begins_with("ring") or b.begins_with("pinky"): n = "dedos"; cada = 3
+			elif b.begins_with("lowerarm"): n = "antebrazo"; cada = 6
+			elif b.begins_with("upperarm"): n = "brazo"; cada = 6
+			elif b.begins_with("head") or b.begins_with("neck"): n = "cabeza"
+			if n != "" and k % cada == 0:
+				if not g.has(n): g[n] = []
+				g[n].append(hu)
+	todo.piezas = g
+	return todo
+
+func c_atraviesa() -> void:
+	Settings.trick_controls = 5
+	var Z := 100.0
+	var x := -180.0
+	var casos := []
+	var ad := func(it, _n): it.move = Vector2(0, 1)
+	var ads := func(it, _n): it.move = Vector2(0, 1); it.sprint = true
+	# --- muros de frente, de refilón, parado, de espaldas
+	caja(Vector3(x, 2.5, Z - 3), Vector3(9, 5, 2))
+	casos.append(["muro: camina contra él", Vector3(x, 0, Z + 1), Vector3.FORWARD, func(it, _n): it.move = Vector2(0, 0.45), 150])
+	casos.append(["muro: corre contra él", Vector3(x, 0, Z + 6), Vector3.FORWARD, ad, 170])
+	casos.append(["muro: esprinta contra él", Vector3(x, 0, Z + 9), Vector3.FORWARD, ads, 170])
+	casos.append(["muro: llega y se queda parado", Vector3(x, 0, Z + 1), Vector3.FORWARD, func(it, n): it.move = Vector2(0, 1) if n < 45 else Vector2.ZERO, 260])
+	casos.append(["muro: gira pegado a él", Vector3(x, 0, Z + 1), Vector3.FORWARD, func(it, n): it.move = Vector2(0, 1) if n < 45 else Vector2.RIGHT.rotated(n * 0.05) * 0.5, 260])
+	casos.append(["muro: de espaldas a él", Vector3(x, 0, Z - 1.7), Vector3.BACK, func(it, n): it.move = Vector2(0, -0.5) if n < 60 else Vector2.ZERO, 200])
+	casos.append(["muro: corre rozándolo", Vector3(x + 3.8, 0, Z - 1.4), Vector3(-1, 0, -0.18).normalized(), ad, 80])
+	casos.append(["muro: anda rozándolo", Vector3(x + 3.8, 0, Z - 1.4), Vector3(-1, 0, -0.18).normalized(), func(it, _n): it.move = Vector2(0, 0.45), 200])
+	casos.append(["muro: salta contra él", Vector3(x, 0, Z + 5), Vector3.FORWARD, func(it, n): it.move = Vector2(0, 1); it.jump_pressed = n == 38, 170])
+	casos.append(["muro: mortal atrás pegado", Vector3(x, 0, Z - 1.5), Vector3.BACK, func(it, n): it.flip_press = -2 if n == 10 else 99, 130])
+	casos.append(["muro: mortal adelante hacia él", Vector3(x, 0, Z + 3), Vector3.FORWARD, func(it, n): it.move = Vector2(0, 1) if n < 60 else Vector2.ZERO; it.flip_press = 2 if n == 30 else 99, 150])
+	casos.append(["muro: rueda contra él", Vector3(x, 0, Z + 4), Vector3.FORWARD, func(it, n): it.move = Vector2(0, 1); it.action_pressed = n == 38, 150])
+	# --- escaleras de verdad: 8 peldaños de 17 x 30 cm
+	x += 16
+	for k in 8: caja(Vector3(x, 0.085 * (k + 1), Z - 2 - 0.3 * k), Vector3(5, 0.17 * (k + 1), 0.3))
+	caja(Vector3(x, 0.68, Z - 6.25), Vector3(5, 1.36, 4.0))
+	casos.append(["escalera: sube andando", Vector3(x, 0, Z), Vector3.FORWARD, func(it, _n): it.move = Vector2(0, 0.45), 200])
+	casos.append(["escalera: sube corriendo", Vector3(x, 0, Z + 4), Vector3.FORWARD, ad, 110])
+	casos.append(["escalera: baja andando", Vector3(x, 1.36, Z - 6), Vector3.BACK, func(it, _n): it.move = Vector2(0, 0.45), 230])
+	casos.append(["escalera: baja corriendo", Vector3(x, 1.36, Z - 7.5), Vector3.BACK, ad, 110])
+	casos.append(["escalera: parado en un peldaño", Vector3(x, 0, Z), Vector3.FORWARD, func(it, n): it.move = Vector2(0, 0.45) if n < 95 else Vector2.ZERO, 200])
+	# --- escalón suelto y bordillo
+	x += 14
+	caja(Vector3(x, 0.15, Z - 4), Vector3(6, 0.3, 4))
+	casos.append(["escalón de 30 cm: andando", Vector3(x, 0, Z), Vector3.FORWARD, func(it, _n): it.move = Vector2(0, 0.45), 240])
+	casos.append(["escalón de 30 cm: corriendo", Vector3(x, 0, Z + 3), Vector3.FORWARD, ad, 110])
+	# --- vallas y cajas con SALTO: el juego elige el movimiento
+	for v in [[0.5, 0.4], [0.9, 0.3], [1.1, 0.6], [1.1, 1.6], [1.5, 0.6]]:
+		x += 12
+		caja(Vector3(x, v[0] * 0.5, Z - 3), Vector3(5, v[0], v[1]))
+		var borde: float = Z - 3 + v[1] * 0.5
+		for modo in [["andando", 0.5, false, 0.9, 1.5], ["corriendo", 1.0, false, 1.5, 6.0], ["esprintando", 1.0, true, 2.0, 9.0]]:
+			var m: Array = modo
+			var st := {"ya": false}
+			casos.append(["obstáculo %.1f x %.1f m: %s" % [v[0], v[1], m[0]], Vector3(x, 0, borde + float(m[4])), Vector3.FORWARD, func(it, n):
+				if n == 0: st.ya = false
+				it.move = Vector2(0, m[1]); it.sprint = m[2]
+				if not st.ya and player.global_position.z < borde + float(m[3]):
+					st.ya = true
+					it.jump_pressed = true, 150])
+	# --- colgarse, moverse, subir, soltarse
+	for alto in [2.2, 2.8]:
+		x += 14
+		caja(Vector3(x, alto * 0.5, Z - 5), Vector3(8, alto, 6))
+		casos.append(["borde de %.1f m: cuelga, se mueve y sube" % alto, Vector3(x, 0, Z + 1), Vector3.FORWARD, func(it, n):
+			if n < 45: it.move = Vector2(0, 1)
+			it.grab_pressed = n in [20, 32, 44] and not en(S.HANG)
+			if n > 110 and n < 170: it.move = Vector2(1, 0)
+			if n > 190 and n < 240: it.move = Vector2(-1, 0)
+			it.jump_pressed = n == 270 and en(S.HANG), 380])
+		casos.append(["borde de %.1f m: cuelga y se suelta" % alto, Vector3(x, 0, Z + 1), Vector3.FORWARD, func(it, n):
+			if n < 45: it.move = Vector2(0, 1)
+			it.grab_pressed = n in [20, 32, 44] and not en(S.HANG)
+			it.action_pressed = n == 130, 210])
+		casos.append(["borde de %.1f m: corre y salta hacia él" % alto, Vector3(x, 0, Z + 6), Vector3.FORWARD, func(it, n):
+			it.move = Vector2(0, 1); it.sprint = true
+			it.jump_pressed = n == 52
+			it.jump_held = n > 52, 240])
+	x += 14
+	caja(Vector3(x, 1.7, Z - 5), Vector3(8, 3.4, 6))
+	casos.append(["trepa un muro de 3,4 m", Vector3(x, 0, Z + 3), Vector3.FORWARD, func(it, n):
+		it.move = Vector2(0, 1)
+		it.grab_pressed = player.global_position.z < Z - 1.1 and en(S.GROUND) and n < 110, 280])
+	x += 14
+	caja(Vector3(x, 3, Z - 10), Vector3(2, 6, 34))
+	casos.append(["corre por la pared derecha", Vector3(x - 1.75, 0, Z + 6), Vector3(0.16, 0, -1).normalized(), func(it, n):
+		it.move = Vector2(0, 1); it.sprint = true; it.jump_held = n > 40; it.jump_pressed = n == 42, 170])
+	casos.append(["corre por la pared izquierda", Vector3(x + 1.75, 0, Z + 6), Vector3(-0.16, 0, -1).normalized(), func(it, n):
+		it.move = Vector2(0, 1); it.sprint = true; it.jump_held = n > 40; it.jump_pressed = n == 42, 170])
+	# --- rampa, caja girada, columna, pasillo, barandilla
+	x = -180.0
+	Z = 140.0
+	_solido(BoxShape3D.new(), Vector3(5, 0.4, 6), Transform3D(Basis(Vector3.RIGHT, 0.35), Vector3(x, 0.75, Z - 4)))
+	casos.append(["rampa: sube corriendo", Vector3(x, 0, Z + 3), Vector3.FORWARD, ad, 110])
+	casos.append(["rampa: sube andando", Vector3(x, 0, Z + 0.5), Vector3.FORWARD, func(it, _n): it.move = Vector2(0, 0.45), 240])
+	x += 14
+	_solido(BoxShape3D.new(), Vector3(5, 5, 2), Transform3D(Basis(Vector3.UP, 0.6), Vector3(x, 2.5, Z - 3)))
+	casos.append(["muro girado: corre contra él", Vector3(x, 0, Z + 4), Vector3.FORWARD, ad, 150])
+	casos.append(["muro girado: mortal atrás pegado", Vector3(x, 0, Z - 1.0), Vector3.BACK, func(it, n): it.flip_press = -2 if n == 10 else 99, 120])
+	x += 14
+	_solido(CylinderShape3D.new(), Vector3(0.6, 4, 0.6), Transform3D(Basis(), Vector3(x, 2, Z - 3)))
+	casos.append(["columna: corre contra ella", Vector3(x, 0, Z + 4), Vector3.FORWARD, ad, 150])
+	casos.append(["columna: pasa rozándola", Vector3(x + 0.8, 0, Z + 1), Vector3.FORWARD, func(it, _n): it.move = Vector2(0, 0.6), 150])
+	x += 14
+	caja(Vector3(x - 1.45, 1.5, Z - 6), Vector3(2, 3, 10)); caja(Vector3(x + 1.45, 1.5, Z - 6), Vector3(2, 3, 10))
+	casos.append(["pasillo de 90 cm: corriendo", Vector3(x, 0, Z + 3), Vector3.FORWARD, ad, 130])
+	casos.append(["pasillo de 90 cm: mortal atrás", Vector3(x, 0, Z - 6), Vector3.FORWARD, func(it, n): it.flip_press = -2 if n == 10 else 99, 120])
+	casos.append(["pasillo de 90 cm: mortal lateral", Vector3(x, 0, Z - 6), Vector3.FORWARD, func(it, n): it.flip_press = 0 if n == 10 else 99, 120])
+	x += 14
+	caja(Vector3(x, 0.95, Z - 3), Vector3(5, 0.08, 0.08))
+	for m2 in [["andando", 0.5, 0.9, 1.5], ["corriendo", 1.0, 1.5, 6.0]]:
+		var mm: Array = m2
+		var s2 := {"ya": false}
+		casos.append(["barandilla: " + mm[0], Vector3(x, 0, Z - 3 + float(mm[3])), Vector3.FORWARD, func(it, n):
+			if n == 0: s2.ya = false
+			it.move = Vector2(0, mm[1])
+			if not s2.ya and player.global_position.z < Z - 3 + float(mm[2]):
+				s2.ya = true
+				it.jump_pressed = true, 150])
+	# --- los pasos con nombre, sobre muro fino y caja, y los trucos de pared
+	x += 14
+	caja(Vector3(x, 0.5, Z - 3), Vector3(5, 1.0, 0.6))
+	var x1 := x
+	x += 14
+	caja(Vector3(x, 0.5, Z - 3.5), Vector3(5, 1.0, 1.6))
+	for ob in [["muro de 1 m", x1], ["caja de 1,6 m", x]]:
+		for id in pasos:
+			var idd: String = id
+			var s3 := {"ya": false}
+			casos.append(["%s: %s" % [ob[0], idd], Vector3(ob[1], 0, Z + 6), Vector3.FORWARD, func(it, n):
+				if n == 0: s3.ya = false
+				it.move = Vector2(0, 1); it.sprint = true
+				if not s3.ya and player.global_position.z < Z - 0.9:
+					s3.ya = true
+					it.pattern = {"id": idd, "ok": true, "kind": "parkour", "side": 1, "name": idd.to_upper()}, 130])
+	x += 14
+	caja(Vector3(x, 2.5, Z - 3), Vector3(9, 5, 2))
+	for id in ["wall_flip", "palm"]:
+		var idd: String = id
+		var s4 := {"ya": false}
+		casos.append(["pared: " + idd, Vector3(x, 0, Z + 3), Vector3.FORWARD, func(it, n):
+			if n == 0: s4.ya = false
+			it.move = Vector2(0, 1)
+			if not s4.ya and player.global_position.z < Z - 0.6:
+				s4.ya = true
+				it.pattern = {"id": idd, "ok": true, "kind": "pattern", "side": 1, "name": idd.to_upper()}, 130])
+	var todo := _partes()
+	print("  partes: ", todo.piezas.keys().map(func(k): return "%s %d" % [k, todo.piezas[k].size()]))
+	var i := -1
+	for c in casos:
+		i += 1
+		if tanda.y > 0 and i % tanda.y != tanda.x: continue
+		if caso_malla != "" and not String(c[0]).contains(caso_malla): continue
+		if String(c[0]) == "muro: camina contra él": c[4] = 230
+		await pon(c[1] + Vector3.UP * 0.05, c[2])
+		var e := {"n": 0, "peor": {}, "largo": {}, "st": {}, "ant": {}, "tiembla": 0, "vel": {}, "donde": ""}
+		if sin_choque: rig.human.choque.activo = false
+		var pared: bool = String(c[0]) in ["muro: camina contra él", "muro: corre contra él", "muro: esprinta contra él"]
+		await corre("at_%02d" % i, c[3], c[4], Callable(), func():
+			e.n += 1
+			e.st[S.keys()[player.state]] = true
+			# temblor: muñeca o tobillo que va y vuelve de golpe respecto al cuerpo
+			var cad: Vector3 = (rig.human.skeleton.global_transform * rig.human.skeleton.get_bone_global_pose(rig.human.skeleton.find_bone("pelvis"))).origin
+			if e.has("cad"):
+				var vc: Vector3 = cad - e.cad
+				var ac: Vector3 = vc - e.get("vcad", vc)
+				if ac.length() > 0.05: e["brinca"] = String(e.get("brinca", "")) + "%.0fcm@%d(%s) " % [ac.length() * 100.0, e.n, S.keys()[player.state]]
+				e["vcad"] = vc
+			e["cad"] = cad
+			for hb in ["hand_l", "hand_r", "foot_l", "foot_r"]:
+				var hs := rig.human.skeleton
+				var p := (hs.global_transform * hs.get_bone_global_pose(hs.find_bone(hb))).origin - cad
+				if e.ant.has(hb):
+					var v: Vector3 = p - e.ant[hb]
+					var u: Vector3 = e.vel.get(hb, Vector3.ZERO)
+					if minf(v.length(), u.length()) > 0.03 and v.dot(u) < -0.5 * v.length() * u.length():
+						e.tiembla += 1
+						e.donde += "%s@%d " % [hb, e.n]
+					e.vel[hb] = v
+				e.ant[hb] = p
+			if pared:
+				var hs := rig.human.skeleton
+				var sitio := func(b: String) -> float: return (hs.global_transform * hs.get_bone_global_pose(hs.find_bone(b))).origin.z - (Z_MURO)
+				e["pecho"] = minf(float(e.get("pecho", 9.0)), sitio.call("spine_03"))
+				e["queda"] = sitio.call("spine_03")
+				var pal := [9.0, 9.0]          # la piel de cada palma, no el hueso
+				for q in todo.puntos("palma"):
+					var ld := 0 if q.x < player.global_position.x else 1
+					pal[ld] = minf(pal[ld], q.z - Z_MURO)
+				if e.has("toca") == false and maxf(pal[0], pal[1]) < 0.03: e["toca"] = [e.n, sitio.call("spine_03")]
+				e["manos"] = maxf(pal[0], pal[1])
+				if OS.has_environment("TRAZA") and e.n % 12 == 0:
+					var lin := "P %d rec %s emp %s" % [e.n, rig.human.choque._rec, rig.human.choque._emp]
+					for sd in ["l", "r"]:
+						var hp: Transform3D = hs.global_transform * hs.get_bone_global_pose(hs.find_bone("hand_" + sd))
+						lin += " | %s palma %.3f muñeca %s meta %s mira %s hombro %s" % [sd, pal[0 if sd == "l" else 1], hp.origin - Vector3(player.global_position.x, 0, Z_MURO), rig.human.choque._rec_p.get(sd, Vector3.ZERO) - Vector3(player.global_position.x, 0, Z_MURO), rig.human._palma(hp.basis.orthonormalized(), sd), (hs.global_transform * hs.get_bone_global_pose(hs.find_bone("upperarm_" + sd))).origin.z - Z_MURO]
+					print(lin)
+			if String(c[0]) in ["muro: corre rozándolo", "muro: anda rozándolo"] and e.n > 40:
+				var dm := 9.0
+				for q in todo.puntos("palma"): dm = minf(dm, q.z - Z_MURO)
+				e["roza_n"] = int(e.get("roza_n", 0)) + 1
+				if dm < 0.025: e["roza_si"] = int(e.get("roza_si", 0)) + 1
+			if String(c[0]).contains("por la pared") and player.state == S.WALLRUN and rig.human.muro and rig.human.muro.w > 0.95:
+				var ks := rig.human.skeleton
+				var en_pecho := func(b: String) -> Vector3: return ks.get_bone_global_pose(ks.find_bone("spine_03")).affine_inverse() * ks.get_bone_global_pose(ks.find_bone(b)).origin
+				if OS.has_environment("TRAZA"): print("W ", e.n, " l ", en_pecho.call("hand_l"), " r ", en_pecho.call("hand_r"), " rec ", rig.human.choque._rec, " asienta ", rig.human.choque._asienta)
+				e["mu_n"] = int(e.get("mu_n", 0)) + 1
+				var nw: Vector3 = rig.human.muro_n
+				var dw := 9.0
+				for q in todo.puntos("palma"): dw = minf(dw, (q - rig.human.muro_p).dot(nw))
+				if dw < 0.025: e["mu_si"] = int(e.get("mu_si", 0)) + 1
+				if int(e.mu_n) > 6:
+					for b in ["hand_l", "hand_r", "lowerarm_l", "lowerarm_r"]:
+						var pp: Vector3 = en_pecho.call(b)
+						var lim: AABB = e.get("mu_" + b, AABB(pp, Vector3.ZERO))
+						e["mu_" + b] = lim.expand(pp)
+			var cerca: Array[AABB] = []
+			for b in solidos:
+				if b.grow(1.6).has_point(player.global_position): cerca.append(b)
+			if OS.has_environment("TRAZA"):
+				var ts := rig.human.skeleton
+				print("M ", " ".join(["hand_l", "hand_r", "foot_l", "foot_r"].map(func(b): return str((ts.global_transform * ts.get_bone_global_pose(ts.find_bone(b))).origin))), " sk ", ts.global_transform.origin, " f ", e.n, " solidos ", cerca)
+			for g in todo.piezas:
+				var hondo := 0.0
+				for q in todo.puntos(g):
+					for t in girados:
+						if (t[2] as AABB).grow(1.6).has_point(player.global_position): hondo = maxf(hondo, _hondo_girado(q, t))
+					for b in cerca:
+						if b.has_point(q):
+							var h := minf(b.end.y - q.y, minf(minf(q.x - b.position.x, b.end.x - q.x), minf(q.z - b.position.z, b.end.z - q.z)))
+							if h > hondo: hondo = h
+				if hondo > float(HOLGURA[g]): e.largo[g] = int(e.largo.get(g, 0)) + 1
+				if hondo > float((e.peor as Dictionary).get(g, [0.0])[0]):
+					e.peor[g] = [hondo, e.n, S.keys()[player.state], String(player.vault.get("kind", "")) if player.state == S.VAULT else ""],
+			(Vector3(0.6, 0.2, 0.75) if String(c[0]).contains("por la pared izq") else Vector3(-0.6, 0.2, 0.75)) if String(c[0]).contains("por la pared") else Vector3(1, 0.15, 0.35), func(): return f >= desde_foto)
+		if pared:
+			check("pared: %s, la recibe con las dos palmas antes de pegarse" % c[0], e.has("toca") and float(e.toca[1]) > 0.3, "tocan en %s, pecho mínimo %.2f m" % [e.get("toca"), e.pecho])
+			check("pared: %s, las manos mantienen el cuerpo separado" % c[0], float(e.pecho) > 0.36 and float(e.queda) > 0.36 and float(e.manos) < 0.03, "pecho a %.2f m, palmas a %.3f" % [e.queda, e.manos])
+		if e.has("mu_n"):
+			var mueve := 0.0
+			for b in ["hand_l", "hand_r", "lowerarm_l", "lowerarm_r"]: mueve = maxf(mueve, (e.get("mu_" + b, AABB()) as AABB).size.length())
+			check("por la pared: %s, la palma va apoyada" % c[0], int(e.get("mu_si", 0)) > int(e.mu_n) * 0.75, "%d de %d fotogramas" % [e.get("mu_si", 0), e.mu_n])
+			check("por la pared: %s, los brazos no se mueven" % c[0], mueve < 0.08, "%.1f cm como mucho" % (mueve * 100.0))
+		if e.has("roza_n"): check("roza: %s, la palma va tocando la pared" % c[0], int(e.get("roza_si", 0)) > int(e.roza_n) * 0.9, "%d de %d fotogramas" % [e.get("roza_si", 0), e.roza_n])
+		var mal := ""
+		for g in e.peor:
+			if float(e.peor[g][0]) > float(HOLGURA[g]):
+				mal += " %s %.1f cm (%d f, en %d %s %s)" % [g, e.peor[g][0] * 100.0, e.largo[g], e.peor[g][1], e.peor[g][2], e.peor[g][3]]
+		print("J ", c[0], " | ", e.get("brinca", ""))
+		check("tiembla: " + c[0], e.tiembla <= 1, "%d vaivenes %s" % [e.tiembla, e.donde])
+		check("atraviesa: " + c[0], mal == "", (mal if mal != "" else "limpio") + "  " + str(moves) + " " + str(e.st.keys()))

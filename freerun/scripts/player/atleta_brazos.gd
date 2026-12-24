@@ -12,10 +12,10 @@ const R_CODO := 0.056
 const R_MUNECA := 0.040
 const VUELTAS := 9
 ## Puntos de la mano que se comprueban uno a uno, con el grosor del dedo
-const DEDOS := {"thumb_01_": 0.038, "hand_": 0.035, "ring_01_": 0.021, "middle_01_": 0.022, "index_01_": 0.029, "pinky_01_": 0.02, "thumb_02_": 0.017, "thumb_03_": 0.022, "index_02_": 0.016, "index_03_": 0.02,
-	"middle_02_": 0.016, "middle_03_": 0.022, "ring_02_": 0.016, "ring_03_": 0.02, "pinky_02_": 0.014, "pinky_03_": 0.018}
+const DEDOS := {"thumb_01_": 0.031, "hand_": 0.029, "ring_01_": 0.017, "middle_01_": 0.018, "index_01_": 0.024, "pinky_01_": 0.016, "thumb_02_": 0.014, "thumb_03_": 0.018, "index_02_": 0.013, "index_03_": 0.016,
+	"middle_02_": 0.013, "middle_03_": 0.018, "ring_02_": 0.013, "ring_03_": 0.016, "pinky_02_": 0.011, "pinky_03_": 0.014}
 const SUAVE := 26.0
-const NUDILLOS := 0.125      # de la muñeca al nudillo del dedo corazón
+const NUDILLOS := 0.103      # de la muñeca al nudillo del dedo corazón
 const RODILLA := Vector3(0.06, 0.129, -0.035)      # muñeca al coger la rodilla: hacia el pie, hacia fuera, hacia delante
 
 var agarre := 0.0            # cuánto pide el movimiento que se agarren las espinillas
@@ -23,6 +23,8 @@ var captura := false         # movimiento capturado: se agarra solo si las manos
 var coge_rodilla := 0.0           # 1 = coge la rodilla por delante, bajo la rótula (backflip); 0 = la espinilla por fuera
 var cruzados := 0.0          # brazos cruzados al pecho (tirabuzón): si estorban las piernas, las manos suben hacia el pecho
 var activo := false
+var abre := false            # las rodillas suben entre los brazos (palm flip): codos y manos se abren antes hacia fuera
+var _ab := 0.0
 var peso := 0.0              # agarre aplicado (para cerrar los dedos)
 
 var _sk: Skeleton3D
@@ -59,6 +61,7 @@ func aplica(dt: float) -> void:
 	if coge_rodilla > rodilla or maxf(_w.l, _w.r) <= 0.0:
 		rodilla = coge_rodilla
 	var caps := _capsulas()
+	var caps0 := caps
 	var pecho := _sk.get_bone_global_pose(_b["spine_03"])
 	var eje := (_sk.get_bone_global_pose(_b["neck_01"]).origin - _sk.get_bone_global_pose(_b["pelvis"]).origin).normalized()
 	var ancho := _sk.get_bone_global_pose(_b["upperarm_l"]).origin - _sk.get_bone_global_pose(_b["upperarm_r"]).origin
@@ -66,9 +69,12 @@ func aplica(dt: float) -> void:
 	var frente := ancho.cross(eje)
 	var gi := pecho.basis.orthonormalized().inverse()
 	peso = 0.0
+	_ab = move_toward(_ab, 1.0 if abre and activo else 0.0, dt * (16.0 if abre else 4.0))
 	for l in ["l", "r"]:
 		_sk.set_bone_pose_rotation(_b["thumb_01_" + l], _sk.get_bone_rest(_b["thumb_01_" + l]).basis.get_rotation_quaternion())
 		var fuera := ancho * (1.0 if l == "l" else -1.0)
+		if _ab > 0.0:                    # doblada del todo, la rodilla abulta más que la pierna estirada
+			caps = caps0.map(func(c: Array) -> Array: return [c[0], c[1], float(c[2]) + 0.050 * _ab * (1.0 - 0.75 * smoothstep(0.0, 1.0, float(_w[l])))])
 		var up := _sk.get_bone_global_pose(_b["upperarm_" + l])
 		var s := up.origin
 		var e0 := _sk.get_bone_global_pose(_b["lowerarm_" + l]).origin
@@ -94,8 +100,13 @@ func aplica(dt: float) -> void:
 		_w[l] = move_toward(_w[l], quiere, dt * 9.0)
 		var q := smoothstep(0.0, 1.0, _w[l])
 		peso = maxf(peso, q)
+		if _ab > 0.0:
+			e += fuera * 0.13 * _ab * (1.0 - q)
+			w += fuera * 0.17 * _ab * (1.0 - q)
+			e = s + (e - s).normalized() * a
+			w = e + (w - e).normalized() * b
 		if q > 0.0:
-			var t := w0.lerp(asa, q)
+			var t := w.lerp(asa, q)
 			var polo := (e0 - s).lerp((fuera * 0.75 - frente * 0.75).lerp(fuera * 0.55 - eje * 0.85 - frente * 0.5, rodilla), q)
 			var r := _dobla(s, t, a, b, polo)
 			e = r[0]
@@ -106,8 +117,8 @@ func aplica(dt: float) -> void:
 		var co: Array = _corr[l]
 		var m := 1.0 - exp(-SUAVE * dt)
 		var bp := pecho.basis.orthonormalized()
-		e = s + (e0 + bp * (co[0] as Vector3).lerp(gi * (e - e0), m) - s).normalized() * a
-		w = e + (w0 + bp * (co[1] as Vector3).lerp(gi * (w - w0), m) - e).normalized() * b
+		if dt > 0.0: e = s + (e0 + bp * (co[0] as Vector3).lerp(gi * (e - e0), m) - s).normalized() * a
+		if dt > 0.0: w = e + (w0 + bp * (co[1] as Vector3).lerp(gi * (w - w0), m) - e).normalized() * b
 		# ...y al final codo, muñeca y dedos se separan de muslos y espinillas lo que haga falta
 		if activo or q > 0.0:
 			var r1 := _separa(caps, l, s, e, w, a, b, fuera, fuera.lerp(eje * 0.8 - frente * 0.6, cruzados).normalized(), (eje * 0.8 - frente * 0.6).normalized())
@@ -150,8 +161,9 @@ func aplica(dt: float) -> void:
 			if q > 0.0 and rodilla > 0.0:
 				_amolda(caps, l, q, 0.0)      # y ya solo pueden abrirse
 				_envuelve(caps, l, q * rodilla)
-		co[0] = gi * (e - e0)
-		co[1] = gi * (w - w0)
+		if dt > 0.0:
+			co[0] = gi * (e - e0)
+			co[1] = gi * (w - w0)
 
 ## La mano rodea la rodilla desde donde haya quedado la muñeca (el muslo la aparta): nudillos sobre la pierna, por delante, y
 ## la palma contra ella. Devuelve hacia dónde apuntan los dedos y hacia dónde mira la palma.

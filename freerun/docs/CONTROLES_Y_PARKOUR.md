@@ -4,8 +4,7 @@
 - **SALTO**: abajo del todo a la derecha. A su alrededor, cinco trucos más pequeños.
 - **⇄** (pequeño): cambia los cinco trucos por los siguientes.
   1. Backflip · Frontflip · Sideflip · Rondada · Flic-flac
-  2. Chutada · Webster · Gainer · Palm · Wall
-  3. Cork · Doble mortal · Piru · Rueda · Dive roll
+  2. Chutada · Webster · Rueda · Palm · Wall (gainer: Back Flip con el joystick hacia delante)
 - Todo se puede mover y cambiar en Ajustes → Editar controles.
 
 ## SALTO tocado delante de un obstáculo

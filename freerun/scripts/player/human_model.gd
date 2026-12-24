@@ -189,10 +189,10 @@ func _sh(n: String, p: Dictionary) -> ShaderMaterial:
 func _premium(n: String) -> Material:
 	match n:
 		"piel":
-			mat_piel = _sh("piel", {"mugre": "mugre.png", "color": "piel.jpg", "mapa_n": "piel_n.jpg", "mapa_m": "piel_m.png"})
+			mat_piel = _sh("piel", {"mugre": "mugre.png", "color": "piel.jpg", "mapa_n": "piel_n.jpg", "mapa_m": "piel_m.png", "rostro": "rostro.jpg", "rostro_n": "rostro_n.jpg"})
 			return mat_piel
 		"pelo":
-			mat_pelo = _sh("pelo", {"hebras": "pelo.png"})
+			mat_pelo = _sh("pelo", {"hebras": "pelo.png", "raiz": Color(0.030, 0.029, 0.033), "punta": Color(0.150, 0.147, 0.160)})
 			return mat_pelo
 		"camiseta":
 			var c := _sh("tela", {"mugre": "mugre.png", "sol": 0.17, "mapa_n": "camiseta_n.png", "mapa_m": "camiseta_m.png", "trama": "punto_d.png", "logo": "logo.png",
@@ -221,9 +221,9 @@ func _premium(n: String) -> Material:
 			m.metallic_specular = 0.4
 			_outfit_mats["shoes"] = [m, Color(1, 1, 1)]
 		"ojos":
-			m.albedo_texture = load("res://assets/characters/athlete_real_brown_eye.png")
+			m.albedo_texture = load(DIR_AT + "ojo.png")
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-			m.albedo_color = Color(0.80, 0.77, 0.76)      # el párpado da sombra: el blanco del ojo no es blanco
+			m.albedo_color = Color(0.95, 0.95, 0.95)
 			m.roughness = 0.08
 			m.metallic_specular = 0.6
 		"cejas", "pestanas":
@@ -291,7 +291,7 @@ func _add_wristband(bone: String) -> void:
 
 ## Estilo cartoon: luz en pocos tonos (cel shading), brillo en mancha, menos relieve fino y un
 ## contorno negro (casco invertido algo hinchado) en piel, ropa y zapatillas.
-const CARTOON_SCALE := {"hand_l": 1.08, "hand_r": 1.08}   # la cabeza ya es grande en el modelo
+const CARTOON_SCALE := {}      # las manos ya miden lo que les toca en el modelo (tools/atleta/talla_manos.py)
 const OUTLINE := 0.011                # ropa y zapatillas
 const OUTLINE_SKIN := 0.0045          # piel: fino (con más se cuela por nariz y labios)
 const TOON_SKIN := Color(0.86, 0.62, 0.48)   # mismo tono que la cara pintada (tools/hero/face_tex.py)
@@ -633,7 +633,12 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 		brazos = AtletaBrazos.new(skeleton)
 	if brazos:
 		brazos.aplica(get_process_delta_time())
-	_limit_speed()
+	if _limit_speed() and brazos and brazos.activo: brazos.aplica(0.0)      # el tope de giro los había vuelto a meter en las piernas
+	if choque:
+		if escalera: escalera.aplica(baja_escalera, get_process_delta_time())
+		if muro: muro.aplica(muro_n, muro_p, muro_v, get_process_delta_time())
+		if trepa: trepa.aplica(trepa_n, trepa_p, get_process_delta_time())
+		choque.aplica(get_process_delta_time())
 	_reparte_hombros()
 	# Proporciones cartoon: cabeza y manos algo mayores (el cuerpo no cambia)
 	for bn in CARTOON_SCALE:
@@ -645,6 +650,13 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 ## Hombro: dos huesos de reparto (tools/atleta/hombro.py) llevan 1/3 y 2/3 del giro del brazo, para que con los brazos en
 ## alto la carne y la manga rodeen la articulación en vez de estrangularse en ella.
 var _hombros := []
+var inercia: AtletaInercia
+var trepa: AtletaTrepa
+var trepa_n := Vector3.ZERO              # normal y punto de la pared por la que sube corriendo de frente
+var trepa_p := Vector3.ZERO
+var jugador := Vector3.ZERO              # posición del jugador, y si da vueltas en el aire o pisa
+var en_vuelta := false
+var pisando := false
 func _reparte_hombros() -> void:
 	if _hombros.is_empty():
 		for l in ["l", "r"]:
@@ -681,7 +693,7 @@ func _reparte_hombros() -> void:
 		for k in 2:
 			skeleton.set_bone_global_pose(e[2 + k], Transform3D(Basis(eje, ang * (k + 1) / 3.0) * Basis(a) * Basis.from_scale(esc), up.origin))
 
-func _limit_speed() -> void:
+func _limit_speed() -> bool:
 	if _limit_ids.is_empty():
 		for bn in LIMIT_BONES:
 			var bi := skeleton.find_bone(bn)
@@ -690,7 +702,8 @@ func _limit_speed() -> void:
 	var dt := get_process_delta_time()
 	if not limit_enabled or dt <= 0.0 or dt > 0.1:
 		_limit_prev.clear()
-		return
+		return false
+	var tope := false
 	var active := limit_t > 0.0
 	var mx := MAX_BONE_SPEED * dt
 	limit_t = maxf(limit_t - dt, 0.0)
@@ -700,9 +713,11 @@ func _limit_speed() -> void:
 			var pq: Quaternion = _limit_prev[bi]
 			var ang := pq.angle_to(q)
 			if ang > mx:
+				tope = true
 				q = pq.slerp(q, mx / ang)
 				skeleton.set_bone_pose_rotation(bi, q)
 		_limit_prev[bi] = q
+	return tope
 
 ## IK de dos huesos sobre la malla: brazo y antebrazo giran lo justo para que la muñeca llegue al
 ## punto de agarre (el codo dobla hacia su polo; la mano conserva su giro sobre el antebrazo).
@@ -770,6 +785,13 @@ var capa_t := 0.0
 var capa_w := 0.0
 var capa_suelo := Vector3.ZERO
 var capa_rumbo := Vector3.FORWARD
+var escalera: AtletaEscalera         # pies clavados en los peldaños al bajar escaleras
+var baja_escalera: Escalera
+var muro: AtletaMuro                   # correr por la pared
+var muro_n := Vector3.ZERO
+var muro_p := Vector3.ZERO
+var muro_v := Vector3.ZERO
+var choque: AtletaChoque           # nada atraviesa nada (sólo el atleta del jugador)
 var suelo_pies := {}
 var pie_falta := {}                    # lado -> cuánto tiene que subir el tobillo porque ya no flexiona más (talón arriba)
 var suelo_manos := {}                  # lado -> altura del suelo bajo esa mano

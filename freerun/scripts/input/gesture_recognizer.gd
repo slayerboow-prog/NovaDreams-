@@ -331,7 +331,7 @@ static func recognize_salto(screen: PackedVector2Array, radius: float, opts := {
 ## aerial / aerial twist ya no existen en ese modo; el cork es CHUTADA + GIRO.
 const BUTTON_OWNED := {"aerial": "AERIAL (eliminado)", "aerial_twist": "AERIAL TWIST (eliminado)",
 	"cork": "CORK (CHUTADA + GIRO)", "cork720": "CORK 720 (CHUTADA + GIRO)",
-	"webster": "WEBSTER", "gainer": "GAINER", "palm": "PALM FLIP", "wall_flip": "WALL FLIP",
+	"webster": "WEBSTER", "gainer": "GAINER (BACK FLIP + joystick adelante)", "palm": "PALM FLIP", "wall_flip": "WALL FLIP",
 	"kong": "KONG", "double_kong": "DOUBLE KONG", "speed": "PASAVALLAS", "kash": "KASH",
 	"wall_run": "WALL RUN", "precision": "PRECISIÓN", "cat_leap": "CAT LEAP"}
 

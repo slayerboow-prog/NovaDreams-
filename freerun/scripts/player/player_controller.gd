@@ -513,6 +513,7 @@ func _physics_process(dt: float) -> void:
 	if intent.respawn_pressed:
 		respawn()
 		return
+	if state != State.GROUND or jump_load > 0.0: escalera.suelta()
 	prev_velocity = velocity
 	buoy_cd = maxf(0.0, buoy_cd - dt)
 	if (state == State.GROUND or state == State.AIR) and _tramp_check(dt):
@@ -656,6 +657,10 @@ func _state_ground(dt: float) -> void:
 	elif jump_load <= 0.0 and not chain.active():   # flexión del salto o rebote de un enlace: conserva el impulso
 		hv = hv.move_toward(Vector3.ZERO, t.decel * dt)
 		momentum = maxf(0.0, momentum - dt * 2.5)
+	var tope := escalera.tick(hv, mag) if jump_load <= 0.0 and stun <= 0.0 else INF
+	if hv.length() > tope:                       # llega corriendo a una escalera: frena para poder pisarla
+		hv = hv.normalized() * maxf(tope, hv.length() - Escalera.FRENO * 2.2 * dt)
+		momentum = maxf(0.0, momentum - dt * 1.5)
 	velocity.x = hv.x
 	velocity.z = hv.z
 	velocity.y = -1.0
@@ -790,8 +795,24 @@ func _state_ground(dt: float) -> void:
 				return
 			_takeoff(jump_load_kind)
 			return
+		if _baja_peldano(dt):
+			return
 		coyote = t.coyote_time
 		_enter_air("fall")
+
+## BAJAR UN PELDAÑO no es caerse: si justo debajo hay suelo a la altura de un escalón, sigue andando y baja con él
+## (antes cada peldaño contaba como una caída y el personaje bajaba las escaleras recibiendo con los brazos por delante).
+const PELDANO := 0.42
+func _baja_peldano(dt: float) -> bool:
+	var y := sensor.ground_below(global_position + Vector3.UP * 0.1)
+	var hueco := global_position.y - y
+	if hueco > PELDANO or hueco < -0.1 or velocity.y > 0.5:
+		return false
+	var baja := minf(maxf(hueco, 0.0), maxf(1.6, speed() * 0.65 + 0.3) * dt)
+	if baja > 0.0:
+		move_and_collide(Vector3.DOWN * baja)      # pasado el canto, la pierna de delante lleva el cuerpo abajo
+	velocity.y = 0.0
+	return true
 
 ## Si el salto lleva un mortal lateral: alarga un poco la flexión y gira el cuerpo de lado (el
 ## lado hacia el que gira el mortal mira hacia delante). Así el sideflip avanza hacia donde se dirige
@@ -1144,6 +1165,7 @@ const EDGE_DROP := 1.1
 const EDGE_PUSH := 0.6
 var edge_push_t := 0.0
 var at_edge := false
+var escalera := Escalera.new(self)
 var stair_runs: Array = []          # [inicio, fin, ancho] de cada escalera del mundo
 var on_stairs := false
 
@@ -1655,7 +1677,8 @@ func _state_air(dt: float) -> void:
 	else:
 		mad_hold_t = 0.0
 	tricks.keep_spinning = (intent.stick_twist and not gesture_sticks()) or (gesture_sticks() and mad_stage == 2 and intent.flip_held)
-	tricks.auto_open = gesture_sticks() and mad_stage == 2
+	# (los trucos de un toque —webster, chutada, palm flip, wall flip— no tienen fase de botón: se abren solos igual)
+	tricks.auto_open = gesture_sticks() and mad_stage != 3
 	tricks.layout_twist = gesture_sticks()
 	var ttg_now := time_to_ground()
 	# Como una persona: de suelo a suelo (sin caer desde muy alto) dan para un doble como mucho,

@@ -16,16 +16,19 @@ varying float ao;
 varying vec3 hebra;
 varying float suerte;
 varying float azar;
+varying float barba;
 varying float brillo;
 void vertex() {
 	ao = COLOR.r;
 	suerte = COLOR.g;
 	azar = COLOR.b;
+	barba = COLOR.a * (1.0 - suerte);      // las hebras de la barba: castaño oscuro con alguna cana
 	vec3 d = mix(suelto, firme, azar) + cross(giro, VERTEX - centro);
 	float hacia = dot(d, NORMAL);
 	d -= NORMAL * min(hacia, 0.0) * 0.9;              // hacia la cabeza no puede ir: resbala por encima
 	VERTEX += d * COLOR.a * suerte;
 }
+varying float fina_v;
 void fragment() {
 	vec3 h = texture(hebras, UV).rgb;
 	float lejos = clamp(length(fwidth(UV)) * 60.0, 0.0, 1.0);
@@ -40,7 +43,10 @@ void fragment() {
 	fina = mix(0.8, fina, suerte);
 	NORMAL = normalize(FRONT_FACING ? NORMAL : -NORMAL);      // las cintas no tienen revés
 	ALBEDO = mix(raiz, punta, hondo * hondo * (0.70 + 0.30 * largo)) * mix(0.30, 1.0, hondo) * fina * (0.90 + 0.20 * azar) * sombra_viva;
+	ALBEDO = mix(ALBEDO, vec3(0.034, 0.029, 0.026) * (0.7 + 0.9 * azar) * sombra_viva, barba);
+	ALBEDO = mix(ALBEDO, vec3(0.30, 0.28, 0.265), barba * smoothstep(0.86, 0.92, azar) * smoothstep(0.1, 0.6, largo));
 	hebra = normalize(BINORMAL + NORMAL * (h.r - 0.7) * 0.45);
+	fina_v = h.r;
 	brillo = 1.0 - 0.65 * lejos;
 	ROUGHNESS = 0.6;
 	SPECULAR = 0.2;
@@ -54,5 +60,5 @@ void light() {
 	float t1 = dot(normalize(hebra + NORMAL * 0.10), h), t2 = dot(normalize(hebra - NORMAL * 0.16), h);
 	float s1 = pow(sqrt(max(0.0, 1.0 - t1 * t1)), 110.0), s2 = pow(sqrt(max(0.0, 1.0 - t2 * t2)), 26.0);
 	// el brillo es del color del pelo: una banda gris parecía una calva
-	SPECULAR_LIGHT += ALBEDO / sombra_viva * (0.45 * s1 + 0.32 * s2) * brillo * suerte * nl * ATTENUATION * LIGHT_COLOR;
+	SPECULAR_LIGHT += (ALBEDO / sombra_viva * (0.9 * s1 + 0.5 * s2) + vec3(0.30, 0.31, 0.33) * (s1 + 0.32 * s2) * smoothstep(0.45, 0.95, fina_v)) * brillo * suerte * nl * ATTENUATION * LIGHT_COLOR;
 }
