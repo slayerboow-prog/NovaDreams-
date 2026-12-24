@@ -279,8 +279,9 @@ func c_trepa() -> void:
 			if en(S.WALLCLIMB):
 				d.n += 1
 				for s in ["l", "r"]:
-					if pie(s).z - -7.0 < 0.1: d["p" + s] += 1
-					if mano(s).z - -7.0 < 0.1: d["m" + s] += 1,
+					var hs := rig.human.skeleton      # el esqueleto que se ve: puntera y muñeca
+					if (hs.global_transform * hs.get_bone_global_pose(hs.find_bone("ball_" + s))).origin.z + 7.0 < 0.08: d["p" + s] += 1
+					if (hs.global_transform * hs.get_bone_global_pose(hs.find_bone("hand_" + s))).origin.z + 7.0 < 0.1: d["m" + s] += 1,
 		Vector3(1, 0.1, 0.5), func(): return not en(S.GROUND), 4)
 	print("  trepa: %d pasos · pie izq %d der %d · mano izq %d der %d" % [d.n, d.pl, d.pr, d.ml, d.mr], moves)
 	check("trepa: sube por la pared", d.n > 5)
@@ -1773,9 +1774,16 @@ func c_atraviesa() -> void:
 			e.n += 1
 			e.st[S.keys()[player.state]] = true
 			# temblor: muñeca o tobillo que va y vuelve de golpe respecto al cuerpo
+			var cad: Vector3 = (rig.human.skeleton.global_transform * rig.human.skeleton.get_bone_global_pose(rig.human.skeleton.find_bone("pelvis"))).origin
+			if e.has("cad"):
+				var vc: Vector3 = cad - e.cad
+				var ac: Vector3 = vc - e.get("vcad", vc)
+				if ac.length() > 0.05: e["brinca"] = String(e.get("brinca", "")) + "%.0fcm@%d(%s) " % [ac.length() * 100.0, e.n, S.keys()[player.state]]
+				e["vcad"] = vc
+			e["cad"] = cad
 			for hb in ["hand_l", "hand_r", "foot_l", "foot_r"]:
 				var hs := rig.human.skeleton
-				var p := (hs.global_transform * hs.get_bone_global_pose(hs.find_bone(hb))).origin - player.global_position
+				var p := (hs.global_transform * hs.get_bone_global_pose(hs.find_bone(hb))).origin - cad
 				if e.ant.has(hb):
 					var v: Vector3 = p - e.ant[hb]
 					var u: Vector3 = e.vel.get(hb, Vector3.ZERO)
@@ -1852,5 +1860,6 @@ func c_atraviesa() -> void:
 		for g in e.peor:
 			if float(e.peor[g][0]) > float(HOLGURA[g]):
 				mal += " %s %.1f cm (%d f, en %d %s %s)" % [g, e.peor[g][0] * 100.0, e.largo[g], e.peor[g][1], e.peor[g][2], e.peor[g][3]]
+		print("J ", c[0], " | ", e.get("brinca", ""))
 		check("tiembla: " + c[0], e.tiembla <= 1, "%d vaivenes %s" % [e.tiembla, e.donde])
 		check("atraviesa: " + c[0], mal == "", (mal if mal != "" else "limpio") + "  " + str(moves) + " " + str(e.st.keys()))

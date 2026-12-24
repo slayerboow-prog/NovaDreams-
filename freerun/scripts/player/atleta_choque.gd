@@ -92,11 +92,14 @@ func aplica(dt: float) -> void:
 	_space = sk.get_world_3d().direct_space_state
 	_mira()
 	if _cajas.is_empty() and _caras.is_empty() and not _raros and recibe.is_empty() and _rec_w <= 0.0:
+		if h.inercia: h.inercia.aplica(h.jugador, h.en_vuelta, h.pisando, dt)
 		_aparta = Vector3.ZERO; _sube = Vector3.ZERO; _emp.clear(); _plano.clear()
 		return
 	var g := sk.global_transform
 	var antes := {}
 	for sd in ["l", "r"]: antes[sd] = g * _o("hand_" + sd)
+	if h.inercia == null: h.inercia = AtletaInercia.new(h)
+	h.inercia.aplica(h.jugador, h.en_vuelta, h.pisando, dt)
 	_apoya_pared(dt)                     # primero se inclina; después se comprueba que nada entra
 	_cuerpo(dt)
 	# si una pierna no llega a librar el borde por sí sola, sube el cuerpo lo que falte
@@ -317,7 +320,7 @@ func _apoya_pared(dt: float) -> void:
 func _junta(sd: String, n: Vector3, dd: Vector3, w: float, abierta := 0.0) -> void:
 	# ángulo con el dedo corazón: mano normal y mano estirada
 	var pulgar := 1.0
-	for f in [["thumb_01_", 0.42, 0.56], ["middle_01_", 0.0, 0.0], ["index_01_", 0.05, 0.14], ["ring_01_", -0.03, -0.07], ["pinky_01_", -0.08, -0.23]]:
+	for f in [["thumb_01_", 0.42, 0.82], ["middle_01_", 0.0, 0.0], ["index_01_", 0.05, 0.14], ["ring_01_", -0.03, -0.03], ["pinky_01_", -0.08, -0.19]]:
 		var i := sk.find_bone(String(f[0]) + sd)
 		var t := sk.get_bone_global_pose(i)
 		var v := sk.get_bone_global_pose(sk.find_bone(String(f[0]).left(-3) + "03_" + sd)).origin - t.origin
@@ -364,12 +367,17 @@ func _en_pierna(sd: String) -> float:
 ## Dedos sobre la pared: nunca doblados hacia atrás. Con `flex` = 1 sólo tocan las yemas (dedos en arco, nudillos hacia fuera) y
 ## con 0 van planos. `palma` = lo que la palma mira todavía a la pared.
 const ARCO := [0.34, 0.46, 0.26]       # flexión de cada articulación al llegar (nudillo, media, punta)
+const POSA := [0.17, 0.21, 0.09]       # y ya apoyada: base de la palma y yemas en la pared, nudillos levantados
+const CUENCO := 0.10                   # rad que se levantan los nudillos con la mano apoyada
+func _arco(k: int, flex: float) -> float:
+	return lerpf(POSA[k], ARCO[k], flex)
+
 func _extiende(sd: String, n: Vector3, w: float, palma := 0.0, flex := 0.0) -> void:
 	n = n.normalized()
 	for f in ["index_", "middle_", "ring_", "pinky_"]:
 		var mira := palma
 		for k in 3:
-			mira += ARCO[k] * flex
+			mira += _arco(k, flex)
 			var i := sk.find_bone("%s0%d_%s" % [f, k + 1, sd])
 			var t := sk.get_bone_global_pose(i)
 			var v: Vector3
@@ -412,18 +420,18 @@ func _brazo(sd: String, dt: float, vuelve: Vector3) -> Vector3:
 		var vivo: bool = recibe.has(sd)
 		_asienta[sd] = move_toward(float(_asienta[sd]), 1.0 if vivo and _llega[sd] else 0.0, dt * ((3.6 if _desliza == Vector3.ZERO else 5.0) if vivo else 7.0))
 		var ap: float = _asienta[sd]
-		var a_palma := YEMAS * (1.0 - smoothstep(0.0, 0.85, ap))
-		var flex := 1.0 - smoothstep(0.1, 1.0, ap)
+		var a_palma := lerpf(YEMAS, -CUENCO, smoothstep(0.0, 0.85, ap))
+		var flex := (1.0 - smoothstep(0.1, 1.0, ap)) * (1.0 + 0.5 * (1.0 - rw))      # viene curvada y se abre al acercarse; al irse, lo último que suelta son las yemas
 		var d_palma := dd * cos(a_palma) - _rec_n * sin(a_palma)
 		var dedo := Vector3.ZERO             # del nudillo a la yema, con los dedos en arco
 		var mira := a_palma
 		for k in 3:
-			mira += ARCO[k] * flex
+			mira += _arco(k, flex)
 			dedo += (dd * cos(mira) - _rec_n * sin(mira)) * [0.040, 0.026, 0.024][k]
 		hb = h._mano_plana(hb, sd, (inv.basis * d_palma).normalized(), (inv.basis * -(_rec_n * cos(a_palma) + dd * sin(a_palma))).normalized(), rw)
 		sk.set_bone_global_pose(hi, Transform3D(hb, sk.get_bone_global_pose(hi).origin))
 		_extiende(sd, inv.basis * _rec_n, rw, a_palma, flex)
-		_junta(sd, (inv.basis * _rec_n).normalized(), (inv.basis * dd).normalized(), rw, 0.0 if _desliza != Vector3.ZERO else smoothstep(0.3, 1.0, ap))
+		_junta(sd, (inv.basis * _rec_n).normalized(), (inv.basis * dd).normalized(), rw, 0.0 if _desliza != Vector3.ZERO else 1.0)
 		var muñeca := (_rec_p[sd] as Vector3) + dd * 0.10 - dedo - d_palma * 0.09 + _rec_n * 0.020      # las yemas no se mueven del sitio mientras baja la palma
 		if _desliza != Vector3.ZERO:      # codo por detrás del cuerpo: la muñeca queda a la altura del costado, apenas por delante del hombro
 			var r := muñeca - g * _o("upperarm_" + sd)

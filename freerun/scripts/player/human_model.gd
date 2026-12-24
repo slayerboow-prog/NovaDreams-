@@ -637,6 +637,7 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 	if choque:
 		if escalera: escalera.aplica(baja_escalera, get_process_delta_time())
 		if muro: muro.aplica(muro_n, muro_p, muro_v, get_process_delta_time())
+		if trepa: trepa.aplica(trepa_n, trepa_p, get_process_delta_time())
 		choque.aplica(get_process_delta_time())
 	_reparte_hombros()
 	# Proporciones cartoon: cabeza y manos algo mayores (el cuerpo no cambia)
@@ -649,6 +650,13 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 ## Hombro: dos huesos de reparto (tools/atleta/hombro.py) llevan 1/3 y 2/3 del giro del brazo, para que con los brazos en
 ## alto la carne y la manga rodeen la articulación en vez de estrangularse en ella.
 var _hombros := []
+var inercia: AtletaInercia
+var trepa: AtletaTrepa
+var trepa_n := Vector3.ZERO              # normal y punto de la pared por la que sube corriendo de frente
+var trepa_p := Vector3.ZERO
+var jugador := Vector3.ZERO              # posición del jugador, y si da vueltas en el aire o pisa
+var en_vuelta := false
+var pisando := false
 func _reparte_hombros() -> void:
 	if _hombros.is_empty():
 		for l in ["l", "r"]:

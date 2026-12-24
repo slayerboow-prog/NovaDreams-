@@ -1007,6 +1007,7 @@ func _process(dt: float) -> void:
 			human.escalera = AtletaEscalera.new(human)
 			human.baja_escalera = player.escalera
 			human.muro = AtletaMuro.new(human)
+			human.trepa = AtletaTrepa.new(human)
 		if human.choque:
 			var ch := human.choque
 			apoyo = apoyo.max(ch.abre())
@@ -1017,6 +1018,13 @@ func _process(dt: float) -> void:
 			ch.centro = player.global_position + Vector3.UP * 0.9
 			ch.suelo = player.global_position.y if st != PlayerController.State.AIR else player.global_position.y - 0.05
 			human.muro_n = Vector3.ZERO
+			human.trepa_n = Vector3.ZERO
+			if st == PlayerController.State.WALLCLIMB and player.wall.has("normal") and player.palm_t <= 0.0:
+				var nt := ObstacleSensor.flat(player.wall.normal).normalized()
+				var ot := player.global_position + Vector3.UP * 0.7
+				var ht := player.sensor.ray(ot, ot - nt * 1.1)
+				if not ht.is_empty():
+					human.trepa_n = nt; human.trepa_p = ht.position
 			if st == PlayerController.State.WALLRUN and player.wall.has("normal"):
 				var nm := ObstacleSensor.flat(player.wall.normal).normalized()
 				var om := player.global_position + Vector3.UP * 0.9
@@ -1025,6 +1033,9 @@ func _process(dt: float) -> void:
 					human.muro_n = nm; human.muro_p = hm2.position; human.muro_v = player.velocity
 			ch.agarra = st in [PlayerController.State.HANG, PlayerController.State.CLIMB_UP]
 			ch.manos = Vector2.ONE if ch.agarra else Vector2(contact_w.hl, contact_w.hr)
+		human.jugador = player.global_position
+		human.en_vuelta = st == PlayerController.State.SKILL or (st == PlayerController.State.AIR and player.tricks.active)
+		human.pisando = st in [PlayerController.State.GROUND, PlayerController.State.ROLL]
 		human.sync(cierra, apoyo)      # colgado: puños cerrados alrededor de la barra/borde
 
 ## ANTI-ATRAVESAMIENTO: tras colocar la pose, ninguna parte del cuerpo puede quedar dentro de un
