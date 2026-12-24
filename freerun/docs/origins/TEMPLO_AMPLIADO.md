@@ -935,7 +935,7 @@ De las 28 mecánicas del Templo, 9 funcionan en el juego, 6 están empezadas y s
 | Espejos y piedras que salen con la luz | Por crear | 27 | Que la piedra salga solo donde llega el rayo y avise antes de esconderse |
 | Columnas por parejas | Por crear | 5 | Subir y bajar con saltos seguidos en las doce |
 | Balanza que nota tu peso | Por crear | 11 | Equilibrarla andando y que no oscile sola |
-| Paneles que siguen al Eje | Por crear | 6 | Correr por un panel que se está moviendo |
+| Paneles que siguen al Eje | Prueba aislada hecha, falta unirlos al Eje | 6 | Correr por un panel que se está moviendo: **demostrado** |
 | Barras con contrapeso | Por crear | 5 | Agarrar, bajar y soltarse sin perder el agarre |
 | Arena que baja y sube | Por crear | 2 | Bajar con el suelo sin hundirse ni flotar |
 | Agua que sube de nivel | Por crear | 7 | Nadar, salir y trepar mientras sube el nivel |
@@ -957,6 +957,19 @@ De las 28 mecánicas del Templo, 9 funcionan en el juego, 6 están empezadas y s
 | Plataforma móvil y ascensor | Funciona ya | 3 | Ya se usa en el juego; se comprueba en su sitio |
 | Corriente de aire que empuja | Funciona ya | 8 | Ya se usa en el juego; se comprueba en su sitio |
 | Nadar y zambullirse | Funciona ya | 1 | Ya se usa en el juego; se comprueba en su sitio |
+
+### Prueba aislada de La Garganta
+
+Está en `scripts/origins/garganta.gd` y se juega entera en `tests/garganta/garganta.tscn`. **No está en el mapa.**
+
+| Tramo | Qué se hace | Medido con el atleta |
+|---|---|---|
+| Primera carrera | Un panel quieto sobre un hueco de 6,8 m | Corriendo por la pared gana 7,3 m; en el salto más largo de estas pruebas, 4,4 m |
+| La Garganta respira | Dos paneles enfrentados salen 3 s y se esconden; se enlazan con un salto de pared, 11,6 m | Cruza con el segundo panel ya retirándose |
+| La Frase | Una estela con tres signos; en cada hueco, dos paneles y solo uno dice la verdad | El correcto se enciende. El falso cede y se cae al cauce |
+| Vuelta | Bloques caídos en el cauce | Se vuelve al pilar del que se salió |
+
+Pendiente: acabado final de la piedra, sonido, unirla al Eje y medir en el iPhone.
 
 ## 10. Problemas que veo venir
 
