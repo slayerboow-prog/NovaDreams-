@@ -188,6 +188,18 @@ Cada lámina enseña los cuatro niveles y el alzado. Los cuadros blancos son los
 
 ### Sala 1 · Sala del Salto
 
+> **Construida y conectada al mapa.** Se entra por el **Tajo de los Canteros**, una fachada tallada en la roca al norte del Foro, en el eje del Obelisco. No está publicada ni medida en un iPhone.
+>
+> | Estado | Elementos |
+> |---|---|
+> | Hecho y recorrido por el personaje en las pruebas | D01 Parejas · D02 Escalera que Olvida · Sello 1 · X01 Cripta (reliquia 13 y voz 1) · X02 Palomar (moneda 2) · M02 Columna Sola (moneda 1) · M04 Friso · paso de vuelta a la entrada · partida guardada |
+> | Hecho de otra forma | D03: el sello se abre con tres firmas repartidas por un laberinto con lanzas, hoja, rendijas de 50 cm y una esfera que persigue |
+> | Añadido | Las Espigas (cinco apoyos, un pie en cada uno) · La Losa del Cork · cuatro cofres con otro reparto que el de las tablas |
+> | Pendiente aquí | D04 Veintiséis de Veintiséis y su cofre de maestría · microdesafíos M01, M03, M05 y M06 |
+> | Pendiente de otras salas | Z01 Dibujo del Rayo (sello 5) · Z02 Cuña (sello 6) · galería hacia el Pozo · arco a la Chimenea |
+>
+> La cripta y el fondo se alcanzan sin el nivel de agua Torre, que todavía no existe.
+
 *Aprender a mirar antes de saltar.* Veintiséis columnas de arenisca gastadas por los pies, sobre un aljibe de arena. Luz a rayas desde los óculos.
 
 ![Sala del Salto](img/templo/s1.jpg)
