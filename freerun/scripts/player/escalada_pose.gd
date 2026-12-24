@@ -182,6 +182,29 @@ static func _mano_malla(r: BodyRig, sd: String, pt: Vector3, como: String, w: fl
 	var ir: Vector3 = pt + m.sep
 	var corto := maxf(0.27 - ir.distance_to(hom), 0.0) * (1.0 - smoothstep(0.2, 0.9, w))
 	ir += (r.player.facing * 0.8 + fu * 0.6 - up * 0.25) * corto * 1.3
-	var meta := [ir, m.polo, m.dedos, m.palma, m.w]
+	# Suelta en el aire, el brazo gira en el hombro a velocidad humana: si la mano pasa rozándolo, el codo no da un latigazo
+	var br := ir - hom
+	if m.has("br") and br.length() > 0.01:
+		var ba: Vector3 = m.br
+		var an := ba.angle_to(br)
+		var tope := lerpf(19.0 * dt, PI, smoothstep(0.35, 0.95, w))
+		if an > tope:
+			var ej := ba.cross(br)
+			ej = ej.normalized() if ej.length() > 0.0001 else up
+			br = ba.normalized().rotated(ej, tope) * br.length()
+			ir = hom + br
+	var eb := br.normalized()
+	var pl: Vector3 = (m.polo as Vector3).slide(eb)
+	var cod: Vector3 = pl.normalized() if pl.length() > 0.05 else Vector3.ZERO
+	if m.has("cod") and br.length() > 0.01:
+		var q: Vector3 = Basis(Quaternion((m.br as Vector3).normalized(), eb)) * (m.cod as Vector3)      # el codo de antes, llevado por el brazo
+		q = q.slide(eb).normalized()
+		if cod == Vector3.ZERO: cod = q
+		var tw := q.signed_angle_to(cod, eb)
+		var tt := lerpf(12.0 * dt, PI, smoothstep(0.35, 0.95, w))
+		if absf(tw) > tt: cod = q.rotated(eb, clampf(tw, -tt, tt))
+	if cod != Vector3.ZERO: m.cod = cod
+	m.br = br
+	var meta := [ir, m.get("cod", m.polo), m.dedos, m.palma, m.w]
 	r.human.hand_goals[sd] = meta
 	r.human.manos_fin[sd] = meta
