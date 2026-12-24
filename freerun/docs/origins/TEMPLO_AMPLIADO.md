@@ -80,6 +80,8 @@ El exterior no cambia: 74 × 74 m de base, de −32 a +53. Lo que hago es usar t
 | **Cimientos y Taller** | 26 × 22 m, de −30 a −8 · 26 × 22 m, de −30 a −8 | Quien movía todo esto | 20 |
 | **Cubiertas y Linterna** | 76 × 76 m, de 12 a 20 · 62 × 62 m, de 18 a 30 | La cima que se ve desde la llegada | 17 |
 
+> **A revisar antes de construir cada sala:** quien juega pide que nos sintamos minúsculos. Dentro del Templo el espacio real no lo limita el edificio de fuera (cada sala se carga aparte), así que las medidas de esta tabla pasan a ser mínimos. La Sala del Salto ya construida tiene las suyas.
+
 Las medidas de las cubiertas incluyen las terrazas exteriores y las cuatro torres de las esquinas.
 
 ## 3. La aventura en cinco actos
