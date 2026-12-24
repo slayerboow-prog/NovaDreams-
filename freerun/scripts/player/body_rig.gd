@@ -429,6 +429,7 @@ func _process(dt: float) -> void:
 	var tilt := Basis()
 	pies_punta = 0.0
 	_recta = 0.0
+	_cierra = 0.0
 	_prec_inclina = 0.0
 	_prec_pies = 0.0
 	_prec_suelo = 0.0
@@ -818,7 +819,7 @@ func _process(dt: float) -> void:
 		if dt <= 0.0:
 			continue
 		var steps := maxi(1, int(ceil(dt * wj / 0.45)))
-		var vmax: float = JOINT_MAX_SPEED.get(name, 0.0)
+		var vmax: float = JOINT_MAX_SPEED.get(name, 0.0) * (1.0 + 0.6 * _cierra if String(name).begins_with("hip") else 1.0)
 		var h := dt / float(steps)
 		for i in steps:
 			var acc := (tgt - cur) * (wj * wj) - vel * (2.0 * SPRING_ZETA * wj)
@@ -927,6 +928,7 @@ func _process(dt: float) -> void:
 		_solve_contacts(smp.get("contacts", ground_contacts), dt)
 		if sacude >= 0.0 and st == PlayerController.State.GROUND:
 			_sacude_manos()
+	_gira_en_centro(st, dt)
 	var lift := 0.0
 	var snap := 0.0
 	if st == PlayerController.State.VAULT:
@@ -3681,10 +3683,52 @@ func _postura_mortal(p: Dictionary, tr: TrickSystem) -> void:
 ## por delante del giro y en cuanto puede busca con la mirada el sitio donde va a caer.
 var _una_w := 0.0
 var _una_t := 0.0
+var _cierra := 0.0                      # las piernas se cierran de golpe tras la patada
 var _recta := 0.0                       # piernas de verdad estiradas (sin la flexión mínima de los saltos)
 var _una_n := 1.0                       # vueltas de tirabuzón
 var _una_mira := Vector2.ZERO           # cuello: giro y altura
 const CUELLO_GIRO := 1.05
+## Centro de gravedad real de la postura (pesos por segmento de un cuerpo humano).
+func masa() -> Vector3:
+	var cad := ((joints.hip_l as Node3D).global_position + (joints.hip_r as Node3D).global_position) * 0.5
+	var hom := ((joints.shoulder_l as Node3D).global_position + (joints.shoulder_r as Node3D).global_position) * 0.5
+	var sube := (hom - cad).normalized()
+	var c := cad * 0.142 + (cad.lerp(hom, 0.6)) * 0.355 + (hom + sube * 0.2) * 0.081
+	for sd in ["l", "r"]:
+		var h := (joints["hip_" + sd] as Node3D).global_position
+		var k := joints["knee_" + sd] as Node3D
+		var s := (joints["shoulder_" + sd] as Node3D).global_position
+		var e := joints["elbow_" + sd] as Node3D
+		c += h.lerp(k.global_position, 0.43) * 0.1 + k.global_transform * Vector3(0, -0.24, 0) * 0.061
+		c += s.lerp(e.global_position, 0.45) * 0.028 + e.global_transform * Vector3(0, -0.16, 0) * 0.022
+	return c
+
+## En el aire nada empuja al cuerpo: es su centro de gravedad el que sigue la parábola del salto, no la cadera. Girando sobre
+## la cadera, con el tronco boca abajo el cuerpo entero se hundía a mitad del mortal.
+var _centro := Vector3.ZERO
+var _centro_w := 0.0
+func _gira_en_centro(st: int, dt: float) -> void:
+	var tr := player.tricks
+	var ax := "pitch" if tr.dir.pitch != 0 else "roll"
+	if st != PlayerController.State.AIR or tr.sin_fuerza != 0.0:
+		_centro_w = 0.0
+		return
+	var c := masa() - pivot.global_position
+	if not tr.active or tr.dir[ax] == 0:                 # el truco acaba en el aire: vuelve a su sitio sin tirón
+		if not _dry:
+			_centro_w = move_toward(_centro_w, 0.0, dt * 8.0)
+		pivot.global_position += (_centro - c) * _centro_w
+		return
+	var v := absf(float(tr.total[ax])) / (TAU * maxf(float(tr.goal[ax]), 1.0))
+	if v < 0.03:
+		_centro = c
+		_centro_w = 0.0
+		return
+	var w := smoothstep(0.03, 0.09, v) * (1.0 - smoothstep(0.82, 1.0, v)) * smoothstep(0.03, 0.16, player.time_to_ground())
+	if not _dry:
+		_centro_w = move_toward(_centro_w, w, dt * (12.0 if w > _centro_w else 7.0))
+	pivot.global_position += (_centro - c) * _centro_w
+
 func _una_atras(p: Dictionary, rs: float, rec: float) -> void:
 	var tr := player.tricks
 	if tr.air_time < _una_t or tr.air_time < 0.03:
@@ -3727,15 +3771,20 @@ func _una_atras(p: Dictionary, rs: float, rec: float) -> void:
 	_recta = 0.55 * gira2 * est * w
 	if tr.takeoff_speed > 4.0 or tr.style == "cork":
 		# A una pierna: la libre pega la patada hacia arriba (de ahí sale el giro), la otra empuja el suelo y la alcanza en el aire
-		# (con varias vueltas las piernas se juntan antes: el cuerpo ya está girando)
-		var chuta := 1.0 - _smooth((vuelta - lerpf(0.13, 0.09, gira2)) / lerpf(0.15, 0.09, gira2))
+		# (con varias vueltas sube pegada al tronco, hacia el hombro; el giro arranca después y es la de atrás la que sube a juntarse: si no, el giro la barre de lado)
+		var chuta := 1.0 - _smooth((vuelta - lerpf(0.13, 0.15, gira2)) / lerpf(0.15, 0.04, gira2))
 		_recta = maxf(_recta, chuta * _una_w)
-		if vuelta < 0.2:
+		# se juntan arriba y se abren a la vez que el cuerpo se invierte: los pies no bajan en ningún momento
+		var junta := 1.15 * gira2 * _smooth((vuelta - 0.15) / 0.04) * (1.0 - _smooth((vuelta - 0.2) / 0.16))
+		_cierra = gira2 * _una_w * float(vuelta > 0.13 and vuelta < 0.4)
+		if vuelta < 0.3:
 			_force_blend = 60.0                          # latigazo: la pierna no llega tarde
-		q["hip_r"] = (q.hip_r as Vector3).lerp(Vector3(2.05, 0, 0.0), chuta)
+		q["hip_r"] = (q.hip_r as Vector3).lerp(Vector3(lerpf(2.05, 2.25, gira2), 0, 0.0), chuta)
 		q["knee_r"] = (q.knee_r as Vector3).lerp(Vector3(lerpf(-0.75, lerpf(-1.2, -0.7, gira2), _smooth(vuelta / 0.09)), 0, 0), chuta)      # sube con la rodilla doblada
 		q["hip_l"] = (q.hip_l as Vector3).lerp(Vector3(-0.22, 0, 0.0), chuta * (1.0 - enc))
 		q["knee_l"] = (q.knee_l as Vector3).lerp(Vector3(-0.03, 0, 0), chuta * (1.0 - enc))
+		q["hip_l"] = (q.hip_l as Vector3) + Vector3(junta, 0, 0)
+		q["hip_r"] = (q.hip_r as Vector3) + Vector3(junta * (1.0 - chuta), 0, 0)
 		q["spine"] = (q.spine as Vector3) + Vector3(0.12 * chuta, 0, 0)
 	_apply(p, q, w)
 	_apply(p, {"shoulder_l": Vector3(1.0, 0, -0.75), "shoulder_r": Vector3(1.0, 0, 0.75), "elbow_l": Vector3(0.55, 0, 0), "elbow_r": Vector3(0.55, 0, 0)}, w * fin)

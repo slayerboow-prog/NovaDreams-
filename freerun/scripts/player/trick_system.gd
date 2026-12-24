@@ -466,7 +466,8 @@ const CHUTADA_TURN := PI / 4.0         # 45° justo al despegar, girando la cint
 const CHUTADA_TURN_TIME := 0.1        # s: el giro se hace en el despegue, no durante el mortal
 const CHUTADA_TILT := 0.42             # inclinación del eje durante la chutada
 const TWIST_TILT := 0.32               # mortal con tirabuzón: el eje va algo en diagonal (no tan recto)
-const BACK_TWIST_TILT := deg_to_rad(50.0)   # mortal ATRÁS con tirabuzón (suelo, barra, muro...): eje a 50°
+const BACK_TWIST_TILT := deg_to_rad(45.0)   # mortal ATRÁS con tirabuzón (suelo, barra, muro...): visto de frente gira sobre la diagonal de un cuadrado (de esquina inferior a superior)
+const BACK_TWIST_PLANO := deg_to_rad(2.0)  # apenas abierto alrededor de esa diagonal: un óvalo estrecho, nunca horizontal
 ## Joystick GIRO (modo gestos), dos zonas: inclinarlo un poco = GIRO (gira sin frenar el mortal:
 ## caben dobles, uno con tirabuzón y otro sin); deslizar más allá de TWIST_MODE_AT = TIRABUZÓN
 ## (el cuerpo se estira, el mortal va más despacio y el tirabuzón al máximo: un mortal, muchos giros).
@@ -555,7 +556,7 @@ func _tirabuzon(x: float, u: float, dt: float) -> void:
 	var queda := maxf(_time_left - TB_FIN, dt)
 	if u > 0.0:
 		var s := 1.0 if x > 0.0 else -1.0
-		if _flip_prog() < TB_DESDE and absf(total.twist) < 0.01 and not (_flip_prog() >= TB_PRONTO and _caben(x, queda) > 1.94):
+		if _flip_prog() < TB_DESDE and absf(total.twist) < 0.01 and not (_flip_prog() >= _pronto() and _caben(x, queda) > 1.94):
 			dir.twist = int(s)
 			return
 		if tb_meta == INF or signf(rate.twist) == -s or not twist_hold:
@@ -594,10 +595,16 @@ func _tirabuzon(x: float, u: float, dt: float) -> void:
 	settled.twist = false
 	dir.twist = 1 if falta > 0.0 else -1
 	var v := minf(absf(falta) / queda, TB_MAX * 1.15)
+	if takeoff_speed > 4.0 and absf(tb_meta) > TAU * 1.5 and int(dir.pitch) > 0:
+		v *= lerpf(0.15, 1.0, smoothstep(0.18, 0.28, _flip_prog() / TAU))     # con la pierna aún pateando gira despacio; al cerrarlas, rápido
 	if post_twist_flip and u == 0.0:
 		v = maxf(v, TB_MAX * 0.8)            # se ha pedido otro mortal: el tirabuzón se clava y sigue agrupado
 	rate.twist = move_toward(rate.twist, signf(falta) * v, 700.0 * dt)
 	total.twist += signf(rate.twist) * minf(absf(rate.twist) * dt, absf(falta)) if signf(rate.twist) == signf(falta) else rate.twist * dt
+
+## A una pierna primero patea y luego gira; a dos pies el giro sale casi del suelo.
+func _pronto() -> float:
+	return 0.5 if takeoff_speed > 4.0 else TB_PRONTO
 
 ## Vueltas de tirabuzón que dan tiempo con GIRO así de inclinado.
 func _caben(x: float, queda: float) -> float:
@@ -979,7 +986,7 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 		if ax == "twist" and not post_twist_flip and reparte() and not settled.twist:
 			# Tirabuzón pedido de una vez (cork, mortal con giro): la misma velocidad de principio a fin
 			var mio: float = maxf(goal.twist * twist_period - absf(total.twist), 0.0)
-			if _flip_prog() >= (TB_PRONTO if goal.twist * twist_period > TAU * 1.5 else TB_DESDE):
+			if _flip_prog() >= (_pronto() if goal.twist * twist_period > TAU * 1.5 else TB_DESDE):
 				var v := minf((mio + TAU * twist_queue.size()) / maxf(raw_left - TB_FIN, dt), TB_MAX * 1.3)
 				var da := minf(v * dt, mio)
 				rate.twist = s * v
@@ -1158,18 +1165,25 @@ func _update_basis() -> void:
 			lean = -1.35
 	# Cork: eje fuera de vertical (el cuerpo se inclina hacia el giro durante la inversión)
 	var tilt := 0.0
+	var plano := 0.0
 	if style == "cork" and dir.twist != 0:
 		var fr := clampf(absf(total.pitch) / (TAU * maxf(goal.pitch, 1)), 0.0, 1.0)
 		tilt = CORK_TILT * float(dir.twist) * sin(PI * fr)
 	elif dir.twist != 0 and dir.pitch != 0:
 		# Mortal con tirabuzón: gira un poco en diagonal y se endereza para caer
 		var frt := clampf(absf(total.pitch) / (TAU * maxf(goal.pitch, 1)), 0.0, 1.0)
-		tilt = (BACK_TWIST_TILT if dir.pitch > 0 else TWIST_TILT) * float(dir.twist) * sin(PI * frt)
+		if dir.pitch > 0:
+			# la diagonal entra ya con la patada
+			var dg := smoothstep(0.0, 0.14, frt) * (1.0 - smoothstep(0.74, 1.0, frt)) * float(dir.twist)
+			tilt = BACK_TWIST_TILT * dg
+			plano = -BACK_TWIST_PLANO * dg * (1.0 - smoothstep(0.4, 0.6, frt))
+		else:
+			tilt = TWIST_TILT * float(dir.twist) * sin(PI * frt)
 	elif style == "chutada":
 		# La patada y el pecho fuera inclinan el eje hacia el lado de la mirada
 		var frc := clampf(absf(total.pitch) / (TAU * maxf(goal.pitch, 1)), 0.0, 1.0)
 		tilt = CHUTADA_TILT * float(kick_side) * sin(PI * frc)
-	basis = (Basis(Vector3.UP, total.spin) * Basis(Vector3.BACK, tilt) * Basis(Vector3.RIGHT, total.pitch + lean)
+	basis = (Basis(Vector3.UP, total.spin) * Basis(Vector3.BACK, tilt) * Basis(Vector3.UP, plano) * Basis(Vector3.RIGHT, total.pitch + lean)
 		* Basis(Vector3.UP, side_yaw) * Basis(Vector3.BACK, -total.roll) * Basis(Vector3.UP, -side_yaw) * Basis(Vector3.UP, shown_twist())).orthonormalized()
 
 ## Tirabuzón que se ve: en un mortal con tirabuzón el giro ocurre dentro del mortal (con el cuerpo
