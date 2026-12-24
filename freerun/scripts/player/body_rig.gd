@@ -3411,7 +3411,7 @@ func _mortal_un_pie(p: Dictionary, tr: TrickSystem) -> void:
 			_force_blend = 60.0
 	if player.one_foot_q and player.velocity.y < 0.0:
 		var ap := "l" if (player.cork_side > 0 if tr.style == "chutada" else player.one_foot_side < 0) else "r"          # el lado cambia al caer; de la chutada, sobre la contraria a la que patea
-		var w := _smooth(1.0 - (player.time_to_ground() - 0.04) / 0.22)
+		var w := _smooth(1.0 - (player.time_to_ground() - 0.01) / 0.18)
 		if w > 0.0:
 			var up := tr.basis * Vector3.UP
 			var cae := clampf(atan2(-up.z, up.y), -0.4, 1.3)       # lo que el tronco va echado: la pierna apunta al suelo de verdad
@@ -3809,7 +3809,7 @@ func _postura_mortal(p: Dictionary, tr: TrickSystem) -> void:
 		var ap := "l" if (player.cork_side > 0 if ck else player.one_foot_side < 0) else "r"        # (el lado alterna; el cork, sobre la contraria a la que patea)
 		if ck:
 			# Acabado el tirabuzón, la de apoyo se estira hacia el suelo y la libre se queda atrás, cargada para la patada
-			var wc := _smooth(1.0 - (player.time_to_ground() - 0.05) / 0.24)
+			var wc := _smooth(1.0 - (player.time_to_ground() - 0.01) / 0.21)
 			var up := tr.basis * Vector3.UP
 			var cae := clampf(atan2(-up.z, up.y), -0.4, 1.3)
 			_uno_inclina = wc * clampf(0.95 - cae, 0.0, 0.95)

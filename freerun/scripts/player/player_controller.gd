@@ -263,6 +263,7 @@ const LAND_FLIP_TIME := 0.3
 ## ENLACE DE MORTALES: el siguiente mortal sale de la propia recepción. Las piernas ya llegan flexionadas, así que se saltan
 ## la flexión desde de pie y empujan: un único contacto igual para todos (delante, atrás, lateral), sin parón entre uno y otro.
 const ENLACE_T := 0.13                  # contacto completo si el botón ya estaba pedido al caer
+const PATADA_FIN := 0.34               # s desde el contacto en que la patada de la recepción deja de servir para despegar
 const PATADA_T := 0.15                  # UN PIE: lo que tarda la pierna libre en ir de atrás a la patada
 const ENLACE_MIN := 0.075               # empuje mínimo si se pide con la flexión ya hecha
 const ENLACE_VENTANA := 0.42            # hasta aquí tras caer sigue siendo un enlace
@@ -853,7 +854,7 @@ func _state_ground(dt: float) -> void:
 				enlace_desde = land_timer
 				jump_load = maxf(ENLACE_T - land_timer, ENLACE_MIN)
 				if patea_uno():
-					jump_load = maxf(jump_load, PATADA_T + carga_uno)
+					jump_load = maxf(jump_load, maxf(PATADA_T + carga_uno, 0.035))
 				jump_load_total = jump_load
 				jump_load_kind = kind
 				return
@@ -867,7 +868,7 @@ func _state_ground(dt: float) -> void:
 			var load: float = TAKEOFF[jump_flip].load if t.jump_load_time > 0.0 else 0.0
 			jump_load = maxf(load if not chain.active() else 0.06, 0.16 if side_turn > 0.0 else 0.0)
 			if load > 0.0 and patea_uno():
-				jump_load = maxf(jump_load, PATADA_T + carga_uno)
+				jump_load = maxf(jump_load, maxf(PATADA_T + carga_uno, 0.035))
 			carga_prec = kind == "stand" and jump_flip == "jump" and not chain.active() and load > 0.0 and _va_de_precision()
 			if carga_prec:
 				jump_load = lerpf(CARGA_PRECISION, 0.18, clampf((spd - 1.8) / 1.2, 0.0, 1.0))
@@ -5306,7 +5307,7 @@ func _state_skill(dt: float) -> void:
 				if jump_flip in ["chutada", "cork"]:
 					cork_side = one_foot_side      # patea la libre
 				if patea_uno():
-					jump_load = PATADA_T + carga_uno
+					jump_load = maxf(PATADA_T + carga_uno, 0.035)
 					jump_load_total = jump_load
 			jump_load_kind = "run" if speed() > 3.0 else "stand"
 			return
@@ -5426,7 +5427,12 @@ func _finish_skill(keep_speed: bool) -> void:
 		var v: Vector3 = edir * float(pw.exit_speed)
 		velocity = Vector3(v.x, -1.0, v.z)
 	last_skill.exit_speed = float(pw.exit_speed)
-	carga_uno = 0.15 if skill.id == "one_foot_cork" and float(skill.s) > 0.08 else 0.0
+	carga_uno = 0.0
+	if skill.id in ["one_foot", "one_foot_cork"]:
+		# La libre barre desde el contacto: el salto sigue ese barrido donde vaya; pasada la patada, vuelve antes atrás
+		var tq := float(skill.s) * float(SkillLibrary.SKILLS[skill.id].dur)
+		if skill.has("postura") or skill.id == "one_foot_cork":
+			carga_uno = -PATADA_T * clampf((tq - 0.03) / 0.2, 0.0, 1.0) if tq < PATADA_FIN else 0.12
 	sale_uno = one_foot_q and skill.id in ["one_foot", "one_foot_cork"] and float(skill.s) < 1.0
 	skill = {}
 	skill_serial += 1
