@@ -127,7 +127,7 @@ const TAKEOFF := {
 	"aerial": {"load": 0.16, "vy": -0.4, "fwd": 1.6},
 	"butterfly": {"load": 0.13, "vy": -0.3, "fwd": 0.4},
 	"cork": {"load": 0.12, "vy": 0.45, "fwd": 0.0},
-	"chutada": {"load": 0.12, "vy": 0.45, "fwd": 2.0},       # patada y mortal atrás avanzando
+	"chutada": {"load": 0.2, "vy": 0.45, "fwd": 2.0},       # patada y mortal atrás avanzando
 	"gainer": {"load": 0.14, "vy": 0.2, "fwd": 2.6},          # mortal atrás avanzando: empuje adelante
 }
 var land_quality := ""                  # último aterrizaje (para la animación de recepción)
@@ -2219,7 +2219,7 @@ func _land() -> void:
 	if do_one:
 		# Botón 1 PIE: cae sobre una pierna (alternando) y enlaza lo siguiente sin apoyar la otra
 		_set_state(State.GROUND)
-		one_foot_side = cork_side if de_cork else -one_foot_side       # el cork cae siempre sobre la pierna contraria a la que patea
+		one_foot_side = cork_side if de_cork or String(trick.get("name", "")).contains("Chutada") else -one_foot_side       # el cork cae siempre sobre la pierna contraria a la que patea
 		_start_skill("one_foot_cork" if de_cork else "one_foot", one_foot_side)
 		if not trick.is_empty() and not de_cork:
 			skill.postura = "one_foot_mortal"
@@ -2640,7 +2640,7 @@ func _aplica_ritmo(rebote := 0.0) -> void:
 
 ## Mortal atrás que sale de una recepción a un pie: empuja la de apoyo y la libre, que esperaba atrás, pega la patada
 func patea_uno() -> bool:
-	return sale_uno and one_foot_q and jump_flip in ["back", "double_back", "gainer"]
+	return sale_uno and one_foot_q and jump_flip in ["back", "double_back", "gainer", "chutada", "cork"]
 
 ## 0 pierna libre atrás, cargada .. 1 despega
 func patada_u() -> float:
@@ -5303,6 +5303,8 @@ func _state_skill(dt: float) -> void:
 			jump_load = 0.06
 			if sale_uno:
 				jump_flip = _flip_kind(speed())
+				if jump_flip in ["chutada", "cork"]:
+					cork_side = one_foot_side      # patea la libre
 				if patea_uno():
 					jump_load = PATADA_T + carga_uno
 					jump_load_total = jump_load

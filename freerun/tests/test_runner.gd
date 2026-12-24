@@ -4572,6 +4572,35 @@ func t_un_pie_backflip_patada() -> void:
 	check("BACKFLIP a un pie: la libre y los brazos esperan atrás", st.libre > 0.35 and st.nmin > 0.1 and st.brazo < -0.6, str(st))
 	check("BACKFLIP a un pie: el siguiente sale de la patada con los brazos arriba", st.pata > 1.6 and st.sube > 2.0, str(st))
 
+## CHUTADA -> ST -> CHUTADA: cae estirada sobre una pierna con la otra atrás desde la cadera, y esa misma patea la siguiente
+func t_un_pie_chutada_st() -> void:
+	var rig: BodyRig = game.rig
+	player.one_foot_q = false
+	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
+	var st := {"vuelos": 0, "aire": false, "pie": false, "suelo": 0, "rod": 9.0, "atras": 9.0, "pata": -9.0, "de": "", "patea": 0}
+	await run(func(i, f):
+		if f == 4: i.pattern = {"id": "chutada", "ok": true, "kind": "pattern", "side": 1}
+		var en: bool = player.state == PlayerController.State.AIR
+		if en and not st.aire: st.vuelos += 1
+		st.aire = en
+		if st.vuelos == 1 and en and not st.pie and player.tricks.active and player.tricks.air_time > 0.2:
+			st.pie = true; i.one_foot = true
+		if st.vuelos == 1 and not en:
+			st.suelo += 1
+			if st.suelo == 1:
+				st.de = "l" if player.one_foot_side > 0 else "r"
+				var li := "r" if st.de == "l" else "l"
+				st.rod = -(rig.pose["knee_" + st.de] as Vector3).x
+				st.atras = (rig.pose["hip_" + li] as Vector3).x - (rig.pose["hip_" + st.de] as Vector3).x
+			if st.suelo == 16: i.pattern = {"id": "chutada", "ok": true, "kind": "pattern", "side": 1}
+		if st.vuelos == 2 and en and player.tricks.air_time < 0.2:
+			var lib := "r" if st.de == "l" else "l"
+			st.pata = maxf(st.pata, (rig.pose["hip_" + lib] as Vector3).x - (rig.pose["hip_" + st.de] as Vector3).x), 300,
+		func(): return _f > 30 and st.vuelos >= 2 and player.state != PlayerController.State.AIR)
+	player.one_foot_q = false
+	check("CHUTADA a un pie: toca estirada con la otra pierna atrás desde la cadera", st.rod < 0.35 and st.atras < -0.8, str(st))
+	check("CHUTADA -> ST -> CHUTADA: patea la pierna que esperaba atrás", st.vuelos >= 2 and st.pata > 1.0, str(st))
+
 func t_un_pie_apoyos() -> void:
 	var old_mode := Settings.trick_controls
 	Settings.trick_controls = 5
@@ -4921,6 +4950,7 @@ func t_one_foot_chain() -> void:
 		ones == 1 and not ("One-Foot Landing" in moves) and not player.one_foot_q and lit_now, str(moves))
 	await t_un_pie_segundo()
 	await t_un_pie_backflip_patada()
+	await t_un_pie_chutada_st()
 	await t_un_pie_apoyos()
 	await t_un_pie_cork_patada()
 	await t_scoot_cork()
