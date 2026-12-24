@@ -270,13 +270,13 @@ func _o(b: String) -> Vector3:
 ## El empujón más grande que pide un grupo de huesos.
 func _peor(huesos: Array, ref: Vector3, mas := Vector3.ZERO, solo_lados := false) -> Vector3:
 	var g := sk.global_transform
+	var esc := g.basis.get_scale().y * 1.35      # margen de sobra para los huesos engrosados
 	var out := Vector3.ZERO
 	for b in huesos:
 		if not _pts.has(b): continue
 		var t: Transform3D = g * sk.get_bone_global_pose(_pts[b][0])
 		var ce: Vector3 = t * (_pts[b][2] as Vector3) + mas
-		var es := t.basis.get_scale()
-		var ra: float = float(_pts[b][3]) * maxf(es.x, maxf(es.y, es.z)) + 0.001
+		var ra: float = float(_pts[b][3]) * esc + 0.001
 		var cajas := []
 		for c in _cajas:
 			var l: Vector3 = (c[0] as Transform3D) * ce
