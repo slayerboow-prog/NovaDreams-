@@ -178,7 +178,8 @@ const SLOT_A := [135.0, 105.0, 75.0, 165.0, 195.0]
 const FLIP_BTNS := [["BACK\nFLIP", -2, "back", 135.0], ["FRONT\nFLIP", 2, "front", 105.0], ["SIDE\nFLIP", 0, "side", 75.0],
 	["RONDADA", "roundoff", "roundoff", 165.0], ["FLIC\nFLAC", "bhs", "bhs", 195.0],
 	["CHUTADA", "chutada", "chutada", 135.0], ["WEBSTER", "webster", "webster", 105.0], ["RUEDA", "cartwheel", "cartwheel", 75.0],
-	["PALM\nFLIP", "palm", "palm", 165.0], ["WALL\nFLIP", "wall_flip", "wall_flip", 195.0]]
+	["PALM\nFLIP", "palm", "palm", 165.0], ["WALL\nFLIP", "wall_flip", "wall_flip", 195.0],
+	["SCOOT", "scoot", "scoot", 135.0]]
 const FLIP_SET := 5                   # botones a la vista
 const FLIP_R := 37.0
 const FLIP_RING := 162.0              # distancia de los botones al centro de SALTO
@@ -225,7 +226,7 @@ func _lay(id: String, def: Vector2) -> Vector2:
 const ARROW_NAMES := {"front": "MORTAL ADELANTE", "back": "MORTAL ATRÁS", "side": "MORTAL LATERAL",
 	"full": "TWIST · PIRU (ATRÁS CON GIRO COMPLETO)", "double_back": "DOBLE MORTAL ATRÁS", "cork": "CORK",
 	"roundoff": "RONDADA", "chutada": "CHUTADA", "webster": "WEBSTER", "gainer": "GAINER",
-	"palm": "PALM FLIP", "wall_flip": "WALL FLIP", "bhs": "FLIC-FLAC", "cartwheel": "RUEDA"}
+	"palm": "PALM FLIP", "wall_flip": "WALL FLIP", "bhs": "FLIC-FLAC", "cartwheel": "RUEDA", "scoot": "SCOOT"}
 
 func flip_button_center(i: int) -> Vector2:
 	var a := deg_to_rad(float(FLIP_BTNS[i][3]))
@@ -1175,7 +1176,7 @@ func _arrow_trick(i: int) -> void:
 		return
 	_flash["flipbtn"] = 0.3
 	_flash["flipbtn_i"] = i
-	if id in ["roundoff", "bhs", "cartwheel"]:
+	if id in ["roundoff", "bhs", "cartwheel", "scoot"]:
 		_ground_move(id)
 		return
 	_flash["jump_sec"] = sector_of(Vector2(cos(deg_to_rad(float(FLIP_BTNS[i][3]))), sin(deg_to_rad(float(FLIP_BTNS[i][3])))))
@@ -1196,7 +1197,7 @@ func _arrow_trick(i: int) -> void:
 ## Movimiento de suelo de un botón (rondada, flic-flac, rueda). En el aire queda en espera y
 ## sale en cuanto toca el suelo.
 func _ground_move(id: String) -> void:
-	const AIR_Q := {"roundoff": "rondada", "bhs": "flicflac", "cartwheel": "rueda"}
+	const AIR_Q := {"roundoff": "rondada", "bhs": "flicflac", "cartwheel": "rueda", "scoot": "scoot"}
 	var nm := String(ARROW_NAMES[id])
 	if air_mode:
 		_pending.giro = GestureRecognizer._giro_result(AIR_Q[id], -1 if _joy_vec.x < -0.3 else 1, {"air": true})

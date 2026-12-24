@@ -125,7 +125,7 @@ const MOVES := [
 	{"name": "Butterfly Twist / B-Twist", "cat": "Butterfly y patadas", "lvl": 3, "input": "Butterfly + GIRO (mejor tras scoot o touchdown raiz)", "status": "ok"},
 	{"name": "360 Kick / Tornado Kick", "cat": "Butterfly y patadas", "lvl": 1, "input": "Joystick GIRO ↗ en el suelo, o SALTO + GIRO sin mortal", "status": "ok"},
 	{"name": "Cheat 360 Kick", "cat": "Butterfly y patadas", "lvl": 2, "input": "Joystick GIRO ↗ en la ventana de enlace de un scoot", "status": "ok", "note": "el 360 con despegue de entrada (cheat)"},
-	{"name": "Scoot", "cat": "Tricking", "lvl": 2, "input": "Joystick GIRO: CAMBIO DE DIRECCIÓN (← y enseguida →)", "status": "ok", "note": "interpretación propia de la técnica (no verificada con vídeo)"},
+	{"name": "Scoot", "cat": "Tricking", "lvl": 2, "input": "Botón SCOOT (tercera página de trucos); CORK durante el scoot lo enlaza", "status": "ok"},
 	{"name": "Master Scoot", "cat": "Tricking", "lvl": 3, "input": "-", "status": "pendiente", "note": "no he podido verificar su técnica: no se inventa"},
 	{"name": "540 Kick", "cat": "Butterfly y patadas", "lvl": 1, "input": "360 Kick + GIRO otra vez", "status": "ok"},
 	{"name": "720 · Cheat 720 · 900 · 1080", "cat": "Butterfly y patadas", "lvl": 3, "input": "Más toques de GIRO", "status": "parcial"},

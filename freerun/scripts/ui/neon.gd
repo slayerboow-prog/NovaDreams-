@@ -477,6 +477,8 @@ static func _trick_icon_draw(ci: CanvasItem, id: String, c: Vector2, s: float, c
 			athlete(ci, "tuck", c, s * 0.9, col, deg_to_rad(-60.0))
 		"roundoff", "cartwheel":
 			athlete(ci, "handstand", c + Vector2(0, -s * 0.05), s * 0.92, col, deg_to_rad(15.0 if id == "roundoff" else 0.0))
+		"scoot":
+			athlete(ci, "star", c + Vector2(0, s * 0.05), s * 0.9, col, deg_to_rad(-115.0))
 		"aerial":
 			athlete(ci, "star", c, s * 0.92, col, deg_to_rad(-75.0))
 		"bhs":

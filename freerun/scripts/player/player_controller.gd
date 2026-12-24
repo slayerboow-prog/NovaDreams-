@@ -2206,7 +2206,7 @@ func _land() -> void:
 		_emit_move("ST", 1.0, {"difficulty": 0.8, "chain": true})
 		_set_state(State.GROUND)
 		one_foot_side = cork_side
-		_start_skill("one_foot", cork_side)
+		_start_skill("one_foot_cork", cork_side)
 		return
 	if do_one:
 		# Botón 1 PIE: cae sobre una pierna (alternando) y enlaza lo siguiente sin apoyar la otra
@@ -5118,7 +5118,7 @@ func _ground_flick(sec: int) -> bool:
 ## strong: entrada de potencia (scoot fuerte): más recorrido y más rebote para lo que el jugador
 ## enlace después. Ninguna habilidad encadena otra sola: los combos se hacen movimiento a movimiento.
 ## Tricking de suelo desactivado mientras se rehacen sus animaciones (vuelven más adelante).
-const DISABLED_SKILLS := ["macaco", "td_raiz", "scoot", "spin_entry", "handstand", "pushoff"]
+const DISABLED_SKILLS := ["macaco", "td_raiz", "spin_entry", "handstand", "pushoff"]
 
 func _start_skill(id: String, side: int, start_s := -1.0, strong := false) -> void:
 	if id in DISABLED_SKILLS:
@@ -5176,7 +5176,7 @@ func _state_skill(dt: float) -> void:
 			_emit_move("Handstand", 1.0, {"difficulty": float(d.difficulty) + minf(held, 2.0) * 0.2})
 			_start_skill("pushoff", 1)
 			return
-	if skill.id == "one_foot_cork" and float(skill.s) * float(skill.dur) < 0.25 and intent.move.length() > 0.25:
+	if skill.id == "one_foot_cork" and float(skill.s) * float(skill.dur) < 0.08 and intent.move.length() > 0.25:
 		# El jugador ya manda: recepción a un pie normal, sin la patada ni la media vuelta
 		skill.s = float(skill.s) * float(skill.dur) / float(SkillLibrary.get_def("one_foot").dur)
 		skill.dur = float(SkillLibrary.get_def("one_foot").dur)
@@ -5206,7 +5206,7 @@ func _state_skill(dt: float) -> void:
 		var lat := f0.cross(Vector3.UP).normalized() * 0.09 * float(skill.side)
 		if not skill.has("apoyo"):
 			skill.apoyo = global_position + f0 * 0.38 - lat          # donde ha caído la media planta
-		var falta := pow(1.0 - clampf(float(skill.s) * float(skill.dur) / 0.36, 0.0, 1.0), 2.0)
+		var falta := pow(1.0 - clampf(float(skill.s) * float(skill.dur) / 0.26, 0.0, 1.0), 2.0)
 		var va: Vector3 = (skill.apoyo as Vector3) + (lat - f0 * (0.1 + 0.28 * falta)).rotated(Vector3.UP, g1) - global_position
 		hv = Vector3(va.x, 0.0, va.z).limit_length(4.0 * dt) / dt
 	velocity = Vector3(hv.x, -1.0, hv.z)
