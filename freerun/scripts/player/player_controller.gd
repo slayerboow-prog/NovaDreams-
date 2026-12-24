@@ -282,6 +282,7 @@ var vuelo_flojo := false                # el vuelo en curso salió a contrabote:
 var ritmo_lado := 1
 var vuelo_sin_giro := false             # flojo por pronto (altura sin giro); si no, por tarde (giro sin altura)
 var sale_uno := false                   # el salto en curso sale de una recepción a un pie: patea la libre
+var carga_uno := 0.0                     # s de más si la libre estaba delante (tras la patada del cork): antes tiene que irse atrás
 var enlaza := false                     # la carga en curso es un enlace
 var enlace_desde := 0.0                 # tiempo de recepción que ya llevaba al empezar a empujar
 const MAD_CHARGE_MAX := 0.12
@@ -852,7 +853,7 @@ func _state_ground(dt: float) -> void:
 				enlace_desde = land_timer
 				jump_load = maxf(ENLACE_T - land_timer, ENLACE_MIN)
 				if patea_uno():
-					jump_load = maxf(jump_load, PATADA_T)
+					jump_load = maxf(jump_load, PATADA_T + carga_uno)
 				jump_load_total = jump_load
 				jump_load_kind = kind
 				return
@@ -866,7 +867,7 @@ func _state_ground(dt: float) -> void:
 			var load: float = TAKEOFF[jump_flip].load if t.jump_load_time > 0.0 else 0.0
 			jump_load = maxf(load if not chain.active() else 0.06, 0.16 if side_turn > 0.0 else 0.0)
 			if load > 0.0 and patea_uno():
-				jump_load = maxf(jump_load, PATADA_T)
+				jump_load = maxf(jump_load, PATADA_T + carga_uno)
 			carga_prec = kind == "stand" and jump_flip == "jump" and not chain.active() and load > 0.0 and _va_de_precision()
 			if carga_prec:
 				jump_load = lerpf(CARGA_PRECISION, 0.18, clampf((spd - 1.8) / 1.2, 0.0, 1.0))
@@ -2640,6 +2641,10 @@ func _aplica_ritmo(rebote := 0.0) -> void:
 ## Mortal atrás que sale de una recepción a un pie: empuja la de apoyo y la libre, que esperaba atrás, pega la patada
 func patea_uno() -> bool:
 	return sale_uno and one_foot_q and jump_flip in ["back", "double_back", "gainer"]
+
+## 0 pierna libre atrás, cargada .. 1 despega
+func patada_u() -> float:
+	return clampf(1.0 - jump_load / PATADA_T, 0.0, 1.0)
 
 func _es_enlace() -> bool:
 	return flick_timer > 0.0 and mad_stage == 1 and land_trick and land_timer < ENLACE_VENTANA and stun <= 0.0 and not chain.active() \
@@ -5299,7 +5304,7 @@ func _state_skill(dt: float) -> void:
 			if sale_uno:
 				jump_flip = _flip_kind(speed())
 				if patea_uno():
-					jump_load = PATADA_T
+					jump_load = PATADA_T + carga_uno
 					jump_load_total = jump_load
 			jump_load_kind = "run" if speed() > 3.0 else "stand"
 			return
@@ -5419,6 +5424,7 @@ func _finish_skill(keep_speed: bool) -> void:
 		var v: Vector3 = edir * float(pw.exit_speed)
 		velocity = Vector3(v.x, -1.0, v.z)
 	last_skill.exit_speed = float(pw.exit_speed)
+	carga_uno = 0.15 if skill.id == "one_foot_cork" and float(skill.s) > 0.08 else 0.0
 	sale_uno = one_foot_q and skill.id in ["one_foot", "one_foot_cork"] and float(skill.s) < 1.0
 	skill = {}
 	skill_serial += 1
