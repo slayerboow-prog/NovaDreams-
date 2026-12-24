@@ -127,6 +127,9 @@ func aplica(dt: float) -> void:
 		var w := manos.x if sd == "l" else manos.y
 		var q := _brazo(sd, dt, (antes[sd] as Vector3) - g * _o("hand_" + sd) if w > 0.4 else Vector3.ZERO)
 		if q.y > faltan: faltan = q.y
+	# girando ya en el aire, la mano que acaba de soltar la pared no cruza por las piernas que se encogen
+	if h.brazos and h.en_vuelta and recibe.is_empty() and maxf(_rec.l, _rec.r) > 0.0:
+		h.brazos.aplica(0.0)
 	if faltan > 0.006:                   # el brazo ya no da más de sí: sube el cuerpo entero
 		_sube = (_sube + Vector3.UP * faltan).limit_length(0.25)
 		_mueve(Vector3.UP * faltan)
