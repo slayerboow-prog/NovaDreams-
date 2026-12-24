@@ -22,9 +22,18 @@ func _init(pl: PlayerController) -> void:
 func avance() -> float:
 	return clampf(t / dur, 0.0, 1.0)
 
-## Peso del pie sobre el apoyo: llega a un tercio del camino y no se suelta hasta despegar.
+## Momento en que el pie baja al apoyo: cuanto más alto, más cerca tiene que estar el cuerpo para llegar con la rodilla doblada.
+func pisa() -> float:
+	var queda := lerpf(0.42, 0.3, alto_u())
+	return clampf(1.0 - queda / maxf(ObstacleSensor.flat(punto - desde).length(), 0.1), 0.4, 0.66)
+
+## 0 = apoyo bajo (hasta 0,35 m) · 1 = de 0,65 m o más.
+func alto_u() -> float:
+	return clampf((punto.y - desde.y - 0.35) / 0.3, 0.0, 1.0)
+
+## Peso del pie sobre el apoyo: pisa cuando el cuerpo ya está cerca (la rodilla llega doblada, no estirada) y no se suelta hasta despegar.
 func peso() -> float:
-	return smoothstep(0.22, 0.42, avance())
+	return smoothstep(pisa(), pisa() + 0.17, avance())
 
 ## Busca un apoyo bajo delante, en la dirección del mortal.
 func intenta(d: Vector3, spd: float, k: String) -> bool:
@@ -63,7 +72,7 @@ func intenta(d: Vector3, spd: float, k: String) -> bool:
 	punto = arriba.position
 	dir = d
 	vel = clampf(maxf(spd, 2.7), 2.7, PlayerController.FLIP_HS)
-	dur = clampf(ObstacleSensor.flat(punto - o).length() / maxf(spd, 2.9), 0.2, 0.46)
+	dur = clampf(ObstacleSensor.flat(punto - o).length() / maxf(spd, 2.9), 0.3, 0.46)
 	pierna = 1.0 if p.side_target.cross(Vector3.UP).dot(d) > 0.0 else -1.0     # la que queda hacia donde va
 	tipo = k
 	t = 0.0
@@ -76,7 +85,7 @@ func tick(dt: float) -> void:
 	var u := avance()
 	var ant := p.global_position
 	var q := desde.lerp(punto, u)
-	q.y = lerpf(desde.y, punto.y, smoothstep(0.38, 1.0, u))
+	q.y = lerpf(desde.y, punto.y, smoothstep(lerpf(0.42, 0.25, alto_u()), 1.0, u))
 	p.global_position = q
 	p.velocity = (q - ant) / dt
 	p.facing = p.facing.slerp(p.side_target, clampf(dt / maxf(dur - t + dt, dt), 0.0, 1.0)).normalized()

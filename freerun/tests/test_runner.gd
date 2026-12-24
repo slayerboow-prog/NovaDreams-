@@ -133,6 +133,7 @@ func _run_all() -> void:
 	await t_touch_ghost_finger()
 	await t_roundoff_queue()
 	await t_twist_fit()
+	await t_tirabuzon_atras()
 	await t_park_result_touch()
 	await t_drop_distances()
 	await t_perf_meter()
@@ -151,6 +152,7 @@ func _run_all() -> void:
 	await t_air_control()
 	await t_ritmo_mortales()
 	await t_lateral_apoyo()
+	await t_levanta_pies()
 	await t_mortal_columnas()
 	await t_one_foot_replay_cameras()
 	await t_twist_layout_tuck()
@@ -1126,6 +1128,36 @@ func t_touch_ghost_finger() -> void:
 
 ## GIRO mantenido en un mortal: las vueltas enteras que caben en el vuelo, sin cortarse en 1½ con
 ## aire de sobra. Con rondada, nunca menos que parado, y a tope caben 3. Soltar GIRO sigue mandando.
+## Mortal atrás con tirabuzón: con uno sale estirado, va encogido al tumbarse y se abre al final; con más de uno, piernas estiradas.
+func t_tirabuzon_atras() -> void:
+	var old := Settings.trick_controls
+	Settings.trick_controls = 5
+	var rig: BodyRig = game.rig
+	for caso in [[0.0, 0.45, 1], [1.0, 0.45, 2]]:
+		await place(Vector3(-35, 0.1, 40), Vector3.FORWARD)
+		var st := {"sale": 0.0, "bola": 0.0, "fin": 9.0, "cuello": 0.0, "tw": 0.0, "n": 0}
+		var t0 := 45 if caso[0] > 0.0 else 4
+		await run(func(i, f):
+			i.move = Vector2(0, caso[0]); i.sprint = caso[0] > 0.0
+			if f == t0: i.flip_press = -2
+			if player.state != PlayerController.State.AIR or not player.tricks.active:
+				return
+			st.n += 1
+			if st.n >= 3:
+				i.twist = caso[1]; i.twist_held = true; i.stick_twist = true
+			var v: float = absf(player.tricks.total_pitch) / TAU
+			var u: float = absf(player.tricks.total_twist) / TAU
+			var rod: float = -minf((rig.pose.knee_l as Vector3).x, (rig.pose.knee_r as Vector3).x)
+			st.tw = u
+			if v > 0.08 and v < 0.11: st.sale = maxf(st.sale, rod)
+			if v > 0.27 and v < 0.7: st.bola = maxf(st.bola, rod)
+			if u > caso[2] - 0.12 and player.time_to_ground() > 0.06: st.fin = minf(st.fin, rod)
+			st.cuello = maxf(st.cuello, absf((rig.pose.neck as Vector3).y)), 260,
+			func(): return _f > t0 + 20 and player.state == PlayerController.State.GROUND)
+		var ok: bool = absf(st.tw - caso[2]) < 0.1 and st.cuello > 0.6 and st.sale < 0.75 and (st.bola > 1.4 if caso[2] == 1 else st.bola < 0.6) and st.fin < 0.6
+		check("Tirabuzón atrás de %d: forma del cuerpo y cabeza" % (360 * int(caso[2])), ok, str(st))
+	Settings.trick_controls = old
+
 func t_twist_fit() -> void:
 	var old := Settings.trick_controls
 	Settings.trick_controls = 5
@@ -2569,7 +2601,7 @@ func t_cork_piru() -> void:
 	var rig: BodyRig = game.rig
 	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
 	var y0 := player.global_position.y
-	var ck := {"swing": false, "kick": 0.0, "early_twist": 0.0, "wrap": 0.0, "legs_gap": 9.0, "peak": 0.0, "pitch_at_twist": -1.0, "open_kick_first": false}
+	var ck := {"swing": false, "kick": 0.0, "early_twist": 0.0, "wrap": 0.0, "legs_gap": 9.0, "peak": 0.0, "pitch_at_twist": -1.0, "abre": false}
 	await run(func(i, f):
 		i.stick_twist = true
 		i.jump_pressed = f == 0; i.flick = Vector2(0, -1) if f == 0 else Vector2.ZERO
@@ -2590,14 +2622,14 @@ func t_cork_piru() -> void:
 				ck.wrap = maxf(ck.wrap, rig._wrap_s)
 				ck.legs_gap = minf(ck.legs_gap, absf((rig.pose.hip_l as Vector3).x - (rig.pose.hip_r as Vector3).x))
 				ck["knee"] = absf((rig.pose.knee_l as Vector3).x)
-			if tr.all_settled() and (rig.pose.hip_l as Vector3).x > (rig.pose.hip_r as Vector3).x + 0.2:
-				ck.open_kick_first = true, 200,
+			if tr.all_settled() and absf((rig.pose.hip_l as Vector3).x - (rig.pose.hip_r as Vector3).x) < 0.2 and (rig.pose.hip_l as Vector3).x > 0.2 and (rig.pose.knee_l as Vector3).x > -0.5:
+				ck.abre = true, 200,
 		func(): return _f > 20 and player.state == PlayerController.State.GROUND)
 	check("Cork quieto: carga y patada de la pierna de atrás antes de despegar (un solo apoyo)", ck.swing and ck.kick > 1.0, str(ck))
 	check("Cork quieto: primero se invierte y luego gira (tirabuzón a partir de ~30°, sin perder medio mortal en la patada)", ck.early_twist < 0.15 and ck.pitch_at_twist > 25.0, str(ck))
-	check("Cork quieto: gira con piernas juntas, algo flexionadas (no rectas como una tabla), y brazos cerrados al pecho",
-		ck.wrap > 0.6 and ck.legs_gap < 0.2 and float(ck.get("knee", 0.0)) > 0.35 and float(ck.get("knee", 0.0)) < 1.75, str(ck))
-	check("Cork quieto: abre bajando primero la pierna de patada y recibe limpio", ck.open_kick_first and "Cork" in moves and landings[-1].quality in ["perfect", "clean"],
+	check("Cork quieto: gira encogido con las piernas juntas y brazos cerrados al pecho",
+		ck.wrap > 0.6 and ck.legs_gap < 0.2 and float(ck.get("knee", 0.0)) > 1.4, str(ck))
+	check("Cork quieto: abre estirando las dos piernas algo por delante y recibe limpio", ck.abre and "Cork" in moves and landings[-1].quality in ["perfect", "clean"],
 		"%s %s %s" % [ck, moves, landings.map(func(l): return l.quality)])
 	# Cork desde una altura: cayendo del borde, CORK empieza el cork en ese punto
 	await place(Vector3(-24.25, 5.75, -10.5), Vector3.FORWARD)
@@ -2959,7 +2991,7 @@ func t_lateral_apoyo() -> void:
 		forma.size = Vector3(2.0, h, 0.5)
 		var b := _bloque(Vector3(-35, h * 0.5, 38), forma)
 		await place(Vector3(-35, 0.1, 43.2), Vector3.FORWARD)
-		var st := {"pide": false, "apoyo": false, "pie": 9.0, "giro": 0.0}
+		var st := {"pide": false, "apoyo": false, "pie": 9.0, "giro": 0.0, "rod": 9.0}
 		await run(func(i, _f):
 			i.move = Vector2(0, 1)
 			if not st.pide and player.global_position.z < 39.9:
@@ -2967,14 +2999,51 @@ func t_lateral_apoyo() -> void:
 			st.giro = maxf(st.giro, absf(player.tricks.total_roll))
 			if player.apoyo_lat.activo:
 				st.apoyo = true
+				var pie: String = "fr" if player.apoyo_lat.pierna > 0.0 else "fl"
+				if st.rod > 8.0 and player.apoyo_lat.peso() > 0.9:
+					st.rod = -game.rig.joints["knee_" + pie.substr(1)].rotation.x
 				if player.apoyo_lat.avance() > 0.6:
-					var pie: String = "fr" if player.apoyo_lat.pierna > 0.0 else "fl"
 					st.pie = minf(st.pie, game.rig.limb_end(pie).distance_to(player.apoyo_lat.punto)),
 			200, func(): return landings.size() >= 1)
 		check("Sideflip desde un apoyo de %.2f m: pisa encima (pie a %.0f cm) y cae limpio al otro lado" % [h, st.pie * 100.0], st.apoyo and st.pie < 0.16
 			and landings.size() > 0 and landings[0].quality in ["perfect", "clean"] and player.global_position.z < 37.8 and absf(st.giro) > 6.0 and "Sideflip" in String(player.last_landing.get("trick", {}).get("name", "")), "%s %s" % [landings.map(func(l): return [l.quality, l.trick]), [st.giro, player.last_landing.get("trick")]])
+		check("Al pisar el apoyo de %.2f m la rodilla llega doblada (%d°) para impulsar" % [h, rad_to_deg(st.rod)], st.rod > 0.6 and st.rod < 2.4)
 		b.queue_free()
 		await get_tree().physics_frame
+
+## Al levantarse por la rodilla: el pie de delante pisa entero y quieto; el de atrás, con la media planta y el talón arriba.
+func t_levanta_pies() -> void:
+	await place(Vector3(-35, 0.1, 44), Vector3.FORWARD)
+	var st := {"pide": 0, "del": [], "atr": [], "talon": [], "xz": [], "tipo": "", "codo": {}, "vaiven": 0, "salto": 0.0}
+	var sk: Skeleton3D = game.rig.human.skeleton
+	await run(func(i, f):
+		if st.pide == 0 and f == 3: i.flip_press = -2; st.pide = 1
+		elif st.pide == 1 and landings.size() == 1 and player.is_on_floor() and player.land_timer >= 0.32: i.flip_press = -2; st.pide = 2
+		if player.state == PlayerController.State.CRASH:
+			st.tipo = player.caida.tipo
+			for sd in ["l", "r"]:         # codos: ni saltos ni idas y venidas
+				var c: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("lowerarm_" + sd)).origin - player.global_position
+				var m: Array = st.codo.get(sd, [c, Vector3.ZERO])
+				var v: Vector3 = c - m[0]
+				if v.length() > 0.015 and (m[1] as Vector3).length() > 0.015 and v.dot(m[1]) < -0.2 * v.length() * (m[1] as Vector3).length(): st.vaiven += 1
+				st.salto = maxf(st.salto, v.length())
+				st.codo[sd] = [c, v]
+			var q := player.caida_t - (player.caida_dur - Caidas.ALZA_ROD)
+			if q > 0.24 and q < 0.38:
+				var d := "r" if float(player.caida.lado) > 0.0 else "l"
+				var pos := func(h: String) -> Vector3: return sk.global_transform * sk.get_bone_global_pose(sk.find_bone(h)).origin
+				var a := "l" if d == "r" else "r"
+				var g := player.sensor.ground_below(player.global_position + Vector3.UP * 0.5)
+				st.del.append((pos.call("foot_" + d) as Vector3).y - g); st.xz.append(pos.call("foot_" + d))
+				st.atr.append((pos.call("ball_" + a) as Vector3).y - g); st.talon.append((pos.call("foot_" + a) as Vector3).y - g),
+		400, func(): return st.pide == 2 and st.del.size() > 0 and player.state == PlayerController.State.GROUND)
+	var n: int = st.del.size()
+	var res := 0.0
+	for v in st.xz: res = maxf(res, ObstacleSensor.flat(v - st.xz[0]).length())
+	check("Levantarse (%s): pie de delante plantado entero (tobillo a %.1f cm, resbala %.1f cm) y el de atrás con media planta (dedos a %.1f cm, tobillo a %.1f cm)" % [st.tipo,
+		(st.del.max() if n else 9.0) * 100.0, res * 100.0, (st.atr.max() if n else 9.0) * 100.0, (st.talon.min() if n else 0.0) * 100.0],
+		n >= 5 and st.del.max() < 0.12 and res < 0.03 and st.atr.max() < 0.06 and st.talon.min() > 0.11)
+	check("En la caída los codos no van y vienen (%d vaivenes, lo más rápido %.1f cm en un fotograma)" % [st.vaiven, st.salto * 100.0], n >= 5 and st.vaiven == 0 and st.salto < 0.12)
 
 ## Mortal pedido en pleno salto de una columna a otra (de pie, más alta, más baja o tumbada): gira entero y cae encima.
 func t_mortal_columnas() -> void:

@@ -6355,6 +6355,8 @@ func _caida_clip(dt: float) -> void:
 	caida_t += dt
 
 func _caida_postura(dt: float) -> void:
+	if Caidas.de_rodilla(caida) and caida_t > caida_dur - 0.44 and is_on_floor():
+		move_and_collide(facing * Caidas.AVANZA * dt / 0.44)       # el peso pasa sobre el pie de delante
 	if caida.has("al_apoyo") and caida_t > 0.2:       # el cuerpo se queda donde han apoyado las manos (la malla ya está ahí)
 		var va: Vector3 = caida.al_apoyo * (1.0 - exp(-9.0 * dt))
 		caida.al_apoyo -= va

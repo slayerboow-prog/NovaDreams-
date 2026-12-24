@@ -39,6 +39,8 @@ var _guarda := {}
 var _raros := false                    # hay formas que no son cajas: se miran con rayos
 var _aparta := Vector3.ZERO
 var _sube := Vector3.ZERO
+var _codo := {}                        # lado -> hacia dónde se apartó el codo en el fotograma anterior
+var _giro_codo := {}                   # lado -> hacia dónde apuntaba el codo (mundo)
 var _emp := {}                         # extremidad -> empujón del fotograma anterior (mundo)
 var _plano := {}                       # lado -> [peso, normal]
 var _pts := {}                         # hueso -> [índice, puntos]
@@ -443,7 +445,7 @@ func _brazo(sd: String, dt: float, vuelve: Vector3) -> Vector3:
 	var mano := ["hand_" + sd]
 	for f in DEDOS: mano.append(f + sd)
 	var ref := centro
-	var d: Vector3 = (_emp.get("h" + sd, Vector3.ZERO) as Vector3).move_toward(Vector3.ZERO, 2.5 * dt)
+	var d: Vector3 = (_emp.get("h" + sd, Vector3.ZERO) as Vector3).move_toward(Vector3.ZERO, (2.5 if h.calma <= 0.0 else 0.35) * dt)
 	var pl: Array = _plano.get(sd, [0.0, Vector3.UP])
 	var rw := smoothstep(0.0, 1.0, float(_rec[sd]))
 	if rw > 0.0:                         # la muñeca va a donde deja la palma plana en el punto elegido
@@ -489,7 +491,7 @@ func _brazo(sd: String, dt: float, vuelve: Vector3) -> Vector3:
 		if tang.length() < 0.02: tang = n.cross(fuera_mano(sd))
 		tang = tang.normalized()
 		hb = h._mano_plana(hb, sd, (inv.basis * tang).normalized(), (inv.basis * -n).normalized(), float(pl[0]))
-	var codo := Vector3.ZERO
+	var codo: Vector3 = (_codo.get(sd, Vector3.ZERO) as Vector3).move_toward(Vector3.ZERO, 0.6 * dt) if h.calma > 0.0 else Vector3.ZERO
 	var suelto: bool = rw <= 0.0 and (manos.x if sd == "l" else manos.y) < 0.4 and (h.brazos == null or h.brazos.peso <= 0.0) and not agarra and maxf((_emp.fl as Vector3).length(), (_emp.fr as Vector3).length()) > 0.005
 	var fuera_h := (g * _o("upperarm_" + sd) - g * _o("upperarm_" + ("r" if sd == "l" else "l"))).normalized()
 	var base := g * _o("hand_" + sd) + vuelve
@@ -499,7 +501,7 @@ func _brazo(sd: String, dt: float, vuelve: Vector3) -> Vector3:
 		var fuera := Vector3.UP.cross(_rec_n) * (-1.0 if sd == "l" else 1.0)
 		if _desliza != Vector3.ZERO: fuera = -_desliza * 3.2 - _rec_n * 0.3 + Vector3.UP * 0.4      # rozando de lado: el codo queda detrás del cuerpo, casi a la altura de la mano
 		el0 = el0.lerp(hom.lerp(base, 0.5) + (Vector3.DOWN * 0.8 + fuera * 0.55) * 0.3, rw)
-	var movido := vuelve.length() > 0.002 or float(pl[0]) > 0.01 or d.length() > 0.001
+	var movido := codo != Vector3.ZERO or vuelve.length() > 0.002 or float(pl[0]) > 0.01 or d.length() > 0.001
 	if not movido and toca == Vector3.ZERO and _peor(["lowerarm_" + sd], ref) == Vector3.ZERO and (not suelto or _en_pierna(sd) < 0.01):
 		_emp["h" + sd] = Vector3.ZERO
 		return Vector3.ZERO
@@ -517,8 +519,41 @@ func _brazo(sd: String, dt: float, vuelve: Vector3) -> Vector3:
 		codo -= fuera_h * minf(codo.dot(fuera_h), 0.0)      # el codo se aparta hacia fuera o hacia arriba, nunca hacia el pecho
 		if e == Vector3.ZERO: d += c * (0.5 if i < 4 else 1.0)
 	_emp["h" + sd] = d.limit_length(0.6)
+	_codo[sd] = codo.limit_length(0.5)
 	if rw > 0.0: _llega[sd] = rw > 0.9 and (g * _o("hand_" + sd)).distance_to(base) < 0.035
 	return e
+
+## En una caída el codo no salta de un lado a otro del brazo: gira alrededor de la línea hombro–mano a velocidad humana.
+## La mano no se mueve de donde está.
+const GIRO_CODO := 7.0                 # rad/s
+func calma_codos(dt: float) -> void:
+	if h.calma <= 0.0:
+		_giro_codo.clear()
+		return
+	var g := sk.global_transform
+	var inv := g.affine_inverse()
+	for sd in ["l", "r"]:
+		var hom := g * _o("upperarm_" + sd)
+		var man := g * _o("hand_" + sd)
+		var eje := (man - hom).normalized()
+		var v := g * _o("lowerarm_" + sd) - hom
+		v -= eje * v.dot(eje)
+		if v.length() < 0.01: continue
+		var dir := v.normalized()
+		if _giro_codo.has(sd) and dt > 0.0:
+			var ant: Vector3 = _giro_codo[sd]
+			ant -= eje * ant.dot(eje)
+			if ant.length() > 0.2:
+				ant = ant.normalized()
+				var a := ant.signed_angle_to(dir, eje)
+				var tope := GIRO_CODO * dt
+				if absf(a) > tope:
+					dir = ant.rotated(eje, signf(a) * tope)
+					var hb := sk.get_bone_global_pose(sk.find_bone("hand_" + sd)).basis
+					_ik("upperarm_" + sd, "lowerarm_" + sd, "hand_" + sd, inv * man, inv * (hom + eje * 0.1 + dir * 0.3))
+					var hi := sk.find_bone("hand_" + sd)
+					sk.set_bone_global_pose(hi, Transform3D(hb, sk.get_bone_global_pose(hi).origin))
+		_giro_codo[sd] = dir
 
 ## Devuelve lo que no ha podido sacar.
 func _pierna(sd: String, dt: float) -> Vector3:

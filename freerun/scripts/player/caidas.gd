@@ -64,6 +64,11 @@ static func decide(b: Basis, facing: Vector3, vel: Vector3, impacto: float, golp
 static func entrada(b: Basis) -> float:
 	return 0.34 * _s((acos(clampf(b.y.y, -1.0, 1.0)) - 0.45) / 0.85)
 
+const ALZA_ROD := 0.62        # lo que dura ponerse de pie desde las rodillas
+const AVANZA := 0.2       # cuánto pasa el peso por encima del pie de delante
+static func de_rodilla(c: Dictionary) -> bool:
+	return not c.has("clip") and String(c.tipo) in ["manos", "adelante", "lado"]
+
 ## Una caída fuerte tarda más en levantarse.
 static func dura(base: float, fuerza: float) -> float:
 	return base * lerpf(0.95, 1.2, fuerza)

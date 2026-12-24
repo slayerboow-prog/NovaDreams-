@@ -510,6 +510,15 @@ var _mortal_t0 := -1.0                 # momento del vuelo en que empezó el mor
 func reparte() -> bool:
 	return layout_twist and active and style in REPARTO and (dir.pitch != 0 or dir.roll != 0) and _time_left < INF
 
+## Mortal hacia atrás con tirabuzón (cork incluido): vueltas de tirabuzón con las que va a caer; 0 = no es ese movimiento.
+func vueltas_atras() -> float:
+	if not active or dir.pitch <= 0 or dir.twist == 0 or goal.pitch > 1 or style not in ["back", "cork"] or post_twist_flip or tucked and not layout_twist:
+		return 0.0
+	if tb_meta == INF and absf(total.twist) < 0.1 * TAU:
+		return 1.0 if layout_twist or twist_manual else maxf(float(goal.twist) * twist_period / TAU, 1.0)
+	var v: float = (absf(tb_meta) if tb_meta != INF else (absf(total.twist) if twist_manual else float(goal.twist) * twist_period)) / TAU
+	return v if v > 0.7 else 0.0
+
 ## Peso del giro según el momento del vuelo (0 despegue, 1 suelo): coge velocidad al agruparse y la
 ## pierde al abrirse, como un cuerpo que conserva su impulso.
 static func _peso(k: float, vueltas: int) -> float:
