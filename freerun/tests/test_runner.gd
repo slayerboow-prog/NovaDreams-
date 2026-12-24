@@ -627,6 +627,21 @@ func t_musica() -> void:
 	for k in 120: m._process(1.0 / 60.0)
 	check("Música: el fundido llega al volumen del menú", m.vol.menu > 0.7 and m.vol.accion == 0.0, str(m.vol))
 	game.in_menu = menu0
+	# la segunda canción suena de verdad en los modos, y al volver al menú se cruza con la suya
+	if Musica.ruta("accion") != "":
+		check("Música: el menú y la acción tienen canciones distintas, y se repiten", Musica.ruta("menu") != Musica.ruta("accion") and m.pistas.accion.stream.get("loop") == true and m.pistas.menu.stream.get("loop") == true)
+		var pk := ChallengePark.start(game, "deriva")
+		pk.running = true
+		for k in 120: m._process(1.0 / 60.0)
+		check("Música: en Desafíos suena la de acción", m.vol.accion > 0.95 and m.vol.menu == 0.0, str(m.vol))
+		ChallengePark.clear(game)
+		game.start_comp("race", 0, {"name": "Prueba", "cups": 0, "skill": 0.4, "seed": 5})
+		for k in 120: m._process(1.0 / 60.0)
+		check("Música: en Competitivo suena la de acción", m.vol.accion > 0.95 and m.vol.menu == 0.0, str(m.vol))
+		game.start_mode("freerun")
+		for k in 120: m._process(1.0 / 60.0)
+		check("Música: al volver al mundo libre se apaga", m.vol.accion == 0.0, str(m.vol))
+		game.in_menu = menu0
 	m.queue_free()
 
 func t_kong_vault() -> void:

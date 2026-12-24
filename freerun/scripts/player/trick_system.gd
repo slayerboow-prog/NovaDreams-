@@ -598,7 +598,7 @@ func _tirabuzon(x: float, u: float, dt: float) -> void:
 	dir.twist = 1 if falta > 0.0 else -1
 	var v := minf(absf(falta) / queda, TB_MAX * 1.15)
 	if takeoff_speed > 4.0 and absf(tb_meta) > TAU * 1.5 and int(dir.pitch) > 0:
-		v *= lerpf(0.15, 1.0, smoothstep(0.22, 0.33, _flip_prog() / TAU))     # con la pierna aún pateando gira despacio; al cerrarlas, rápido
+		v *= lerpf(0.15, 1.0, smoothstep(0.13, 0.2, _flip_prog() / TAU))     # con la pierna aún pateando gira despacio; al cerrarlas, rápido
 	if post_twist_flip and u == 0.0:
 		v = maxf(v, TB_MAX * 0.8)            # se ha pedido otro mortal: el tirabuzón se clava y sigue agrupado
 	rate.twist = move_toward(rate.twist, signf(falta) * v, 700.0 * dt)

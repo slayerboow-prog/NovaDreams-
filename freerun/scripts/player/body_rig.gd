@@ -3776,7 +3776,7 @@ func _una_atras(p: Dictionary, rs: float, rec: float) -> void:
 		_recta = maxf(_recta, chuta * _una_w)
 		# se juntan arriba y ahí se quedan: es el cuerpo el que pasa por debajo, y la cadera se abre justo lo que él se invierte.
 		# (si se estiran con el tronco aún tumbado, los pies caen y tienen que volver a subir)
-		var arriba := maxf(deg_to_rad(114.0) - TAU * vuelta, 0.0)
+		var arriba := maxf(deg_to_rad(122.0) - TAU * vuelta, 0.0)
 		var junta := gira2 * _smooth((vuelta - 0.14) / 0.05)
 		_cierra = gira2 * _una_w * float(vuelta > 0.13 and vuelta < 0.4)
 		if vuelta < 0.3:
@@ -3788,7 +3788,7 @@ func _una_atras(p: Dictionary, rs: float, rec: float) -> void:
 		for sd in ["l", "r"]:
 			var ca := q["hip_" + sd] as Vector3
 			# el cuerpo ya gira: lo que la cadera dobla va pasando de delante al costado y las piernas siguen apuntando al mismo sitio
-			var gir := minf(u, 0.5) * TAU
+			var gir := minf(u + 0.06 * junta, 0.5) * TAU      # (se adelanta lo que tarda la cadera en llegar)
 			q["hip_" + sd] = Vector3(lerpf(ca.x, maxf(ca.x, 0.0) * (1.0 - minf(arriba, 1.0)) + arriba * cos(gir), junta), ca.y, ca.z + rs * arriba * sin(gir) * junta)
 		q["spine"] = (q.spine as Vector3) + Vector3(maxf(0.12 * chuta, 0.08 * junta * minf(arriba * 2.0, 1.0)), 0, 0)      # pecho abierto: dobla la cadera, no el tronco
 	_apply(p, q, w)
