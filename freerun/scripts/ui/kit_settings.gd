@@ -77,7 +77,7 @@ func _rows_for(i: int) -> Array:
 				["bool", "Bloquear trucos avanzados", "rpg_skill_locks"],
 				["bool", "Cámara lenta al empezar un mortal", "slow_motion"],
 				["bool", "Tiempo lento en tirabuzones", "twist_slowmo"],
-				["bool", "Cámara de despegue en mortales", "takeoff_cam"],
+				["bool", "Cámara lenta y lateral al despegar", "takeoff_cam"],
 				["opt", "Cámara", "camera_mode", ["Híbrida", "Manual", "Automática", "Pro"]],
 				["range", "Distancia cámara", "camera_distance", 0.8, 2.0],
 				["range", "Altura cámara", "camera_height", 0.4, 2.0],

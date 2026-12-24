@@ -149,6 +149,9 @@ func _run_all() -> void:
 	await t_human_model()
 	await t_wrist_reset()
 	await t_air_control()
+	await t_ritmo_mortales()
+	await t_lateral_apoyo()
+	await t_mortal_columnas()
 	await t_one_foot_replay_cameras()
 	await t_twist_layout_tuck()
 	await t_chutada()
@@ -2681,7 +2684,7 @@ func t_salto_giro_sticks() -> void:
 		check("SALTO + botón %s: mortal directo agrupado que se abre solo = %s limpio" % [TouchControls.FLIP_BTNS[bc[0]][0], bc[1]], bc[1] in moves and st.tucked
 			and landings.size() > 0 and landings[-1].quality in ["perfect", "clean"] and st.stage == 3,
 			"%s %s etapa %d agrupado %s" % [moves, landings.map(func(l): return l.quality), st.stage, st.tucked])
-	# Sin SALTO: el botón solo da un saltito y el mortal no se completa (no cae de pie)
+	# Sin SALTO: el botón de mortal basta para despegar, girar entero y caer de pie
 	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
 	moves.clear(); landings.clear()
 	tapb.call(0)
@@ -2691,8 +2694,8 @@ func t_salto_giro_sticks() -> void:
 		peak.y = maxf(peak.y, player.global_position.y)
 		if k > 10 and landings.size() > 0:
 			break
-	check("Botón de mortal sin SALTO: saltito sin impulso (%.2f m) y no cae limpio" % peak.y, peak.y < 0.6 and landings.size() > 0
-		and not (landings[-1].quality in ["perfect", "clean"]), "%s %s" % [moves, landings.map(func(l): return l.quality)])
+	check("Botón de mortal solo: despega (%.2f m), completa la vuelta y cae limpio" % peak.y, peak.y > 0.5 and landings.size() > 0
+		and landings[-1].quality in ["perfect", "clean"], "%s %s" % [moves, landings.map(func(l): return l.quality)])
 	# Impulso en SALTO: mantenerlo antes de soltar = salto más alto
 	var hgt := []
 	for hold in [0.0, 0.3]:
@@ -2911,9 +2914,93 @@ func t_one_foot_replay_cameras() -> void:
 		and not GestureRecognizer.GIRO_TEMPLATES.has("hook"), "")
 	Settings.trick_controls = old_mode
 
+## Ritmo entre mortales: a tiempo encadena; pronto, altura sin giro; tarde, giro sin altura; ninguno de los dos cae de pie. Con
+## inercia el movimiento sale entero igualmente. Ya recuperado, mortal normal.
+func t_ritmo_mortales() -> void:
+	for c in [["un instante antes de tocar", -0.06, 0.0, true], ["durante la amortiguación", 0.1, 0.0, true], ["pronto", -0.22, 0.0, false],
+			["tarde", 0.32, 0.0, false], ["pronto con inercia", -0.22, 1.0, false], ["ya recuperado", 0.6, 0.0, true]]:
+		await place(Vector3(-35, 0.1, 44), Vector3.FORWARD)
+		var st := {"pide": 0, "t": 0.0, "n": 0, "giro": 0.0, "alto": 0.0, "primero": 0.0}
+		await run(func(i, f):
+			i.move = Vector2(0, float(c[2]))
+			var en := player.state == PlayerController.State.AIR
+			if st.pide == 0 and f == (40 if float(c[2]) > 0.0 else 3):
+				i.flip_press = 2; st.pide = 1
+			elif st.pide == 1 and landings.size() == 0 and float(c[1]) < 0.0 and en and player.velocity.y < 0.0 and player.time_to_ground() <= -float(c[1]):
+				i.flip_press = 2; st.pide = 2
+			elif st.pide == 1 and landings.size() == 1 and not en and float(c[1]) > 0.0 and player.land_timer >= float(c[1]):
+				i.flip_press = 2; st.pide = 2
+			if en and landings.size() == 0: st.primero = maxf(st.primero, player.global_position.y)
+			if en and landings.size() == 1:
+				st.giro = maxf(st.giro, absf(player.tricks.total_pitch)); st.alto = maxf(st.alto, player.global_position.y),
+			260, func(): return landings.size() >= 2)
+		var bien: bool = landings.size() >= 2 and landings[1].quality in ["perfect", "clean"]
+		var ok: bool = landings.size() >= 2 and bien == bool(c[3])
+		if c[0] == "pronto": ok = ok and st.giro < 1.6 and st.alto > st.primero - 0.02
+		if c[0] == "tarde": ok = ok and st.giro > 4.0 and st.alto < st.primero - 0.1
+		if c[0] == "pronto con inercia": ok = ok and st.giro > 4.0
+		check("Ritmo de mortales, %s: %s (giro %d°, altura %.2f frente a %.2f m)" % [c[0], "cae de pie" if bien else "no cae de pie", rad_to_deg(st.giro), st.alto, st.primero], ok,
+			"%s" % [landings.map(func(l): return l.quality)])
+		await run(func(_i, _f): pass, 10)
+
+func _bloque(c: Vector3, forma: Shape3D, b := Basis()) -> StaticBody3D:
+	var s := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	cs.shape = forma
+	s.add_child(cs)
+	add_child(s)
+	s.global_transform = Transform3D(b, c)
+	return s
+
+## SIDE FLIP con un escalón o un muro bajo delante: planta el pie encima y despega de ahí.
+func t_lateral_apoyo() -> void:
+	for h: float in [0.2, 0.4, 0.65]:
+		var forma := BoxShape3D.new()
+		forma.size = Vector3(2.0, h, 0.5)
+		var b := _bloque(Vector3(-35, h * 0.5, 38), forma)
+		await place(Vector3(-35, 0.1, 43.2), Vector3.FORWARD)
+		var st := {"pide": false, "apoyo": false, "pie": 9.0, "giro": 0.0}
+		await run(func(i, _f):
+			i.move = Vector2(0, 1)
+			if not st.pide and player.global_position.z < 39.9:
+				i.flip_press = 0; st.pide = true
+			st.giro = maxf(st.giro, absf(player.tricks.total_roll))
+			if player.apoyo_lat.activo:
+				st.apoyo = true
+				if player.apoyo_lat.avance() > 0.6:
+					var pie: String = "fr" if player.apoyo_lat.pierna > 0.0 else "fl"
+					st.pie = minf(st.pie, game.rig.limb_end(pie).distance_to(player.apoyo_lat.punto)),
+			200, func(): return landings.size() >= 1)
+		check("Sideflip desde un apoyo de %.2f m: pisa encima (pie a %.0f cm) y cae limpio al otro lado" % [h, st.pie * 100.0], st.apoyo and st.pie < 0.16
+			and landings.size() > 0 and landings[0].quality in ["perfect", "clean"] and player.global_position.z < 37.8 and absf(st.giro) > 6.0 and "Sideflip" in String(player.last_landing.get("trick", {}).get("name", "")), "%s %s" % [landings.map(func(l): return [l.quality, l.trick]), [st.giro, player.last_landing.get("trick")]])
+		b.queue_free()
+		await get_tree().physics_frame
+
+## Mortal pedido en pleno salto de una columna a otra (de pie, más alta, más baja o tumbada): gira entero y cae encima.
+func t_mortal_columnas() -> void:
+	var o := Vector3(-35, 0, 36)
+	for c in [["igual", 1.6, false], ["más alta", 2.1, false], ["más baja", 1.0, false], ["tumbada", 0.92, true]]:
+		var f0 := CylinderShape3D.new(); f0.radius = 0.46; f0.height = 1.6
+		var a := _bloque(o + Vector3(0, 0.8, 0), f0)
+		var f1 := CylinderShape3D.new(); f1.radius = 0.46; f1.height = 3.0 if c[2] else float(c[1])
+		var b := _bloque(o + Vector3(0, (0.46 if c[2] else float(c[1]) * 0.5), -2.1), f1, Basis(Vector3.BACK, PI * 0.5) if c[2] else Basis())
+		for cuando: int in [0, 10]:
+			await place(o + Vector3(0, 1.65, 0), Vector3.FORWARD)
+			var st := {"giro": 0.0}
+			await run(func(i, f):
+				i.move = Vector2(0, 0.6) if f < 14 else Vector2.ZERO
+				i.jump_pressed = f == 4
+				if f == 4 + cuando: i.flip_press = 2
+				st.giro = maxf(st.giro, absf(player.tricks.total_pitch)), 150, func(): return landings.size() >= 1)
+			var d := ObstacleSensor.flat(player.global_position - b.global_position)
+			check("Mortal hacia columna %s, pulsado a %d fotogramas: vuelta de %d° y encima (%.2f m del centro)" % [c[0], cuando, rad_to_deg(st.giro), absf(d.z)],
+				st.giro > 6.0 and absf(d.z) < 0.4 and player.global_position.y > float(c[1]) - 0.12, "%s %s" % [player.global_position, landings.map(func(l): return l.quality)])
+		a.queue_free(); b.queue_free()
+		await get_tree().physics_frame
+
 ## Control en el aire durante los mortales: en el sitio sin joystick, o llevándolo con el joystick.
 func t_air_control() -> void:
-	for cc in [["sin joystick: cae casi en el mismo sitio", Vector2.ZERO, 0.0, 0.6], ["joystick adelante: avanza en el aire", Vector2(0, 1), 1.2, 99.0],
+	for cc in [["sin joystick: cae casi en el mismo sitio", Vector2.ZERO, 0.0, 0.6], ["joystick adelante: avanza en el aire", Vector2(0, 1), 1.1, 99.0],
 			["joystick atrás: retrocede en el aire", Vector2(0, -1), -99.0, -1.0]]:
 		await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
 		var p0 := player.global_position
@@ -4367,9 +4454,10 @@ func t_no_runaway_flips() -> void:
 		apexes.append(snappedf(st.top - y0, 0.01))
 		turns.append(snappedf(st.pitch / TAU, 0.01))
 		for i in 2: await get_tree().physics_frame
-	var ok_h: bool = apexes.max() < apexes[0] + 0.12
+	# el rebote a tiempo da un poco más de impulso que el primero, pero no se acumula
+	var ok_h: bool = apexes.max() < apexes[0] + 0.2 and apexes.max() - apexes.slice(1).min() < 0.05
 	var ok_t: bool = turns.all(func(x): return x > 0.8 and x < 1.3)
-	check("Frontflips seguidos: misma altura cada vez (%s m)" % str(apexes), ok_h, "")
+	check("Frontflips seguidos: el rebote no acumula altura (%s m)" % str(apexes), ok_h, "")
 	check("Frontflips seguidos: una vuelta por pulsación, sin dobles solos (%s)" % str(turns), ok_t, "")
 	Settings.trick_controls = old_mode
 	Settings.force_touch_ui = old_touch

@@ -159,6 +159,7 @@ var view_label := "NORMAL"              # vista de cámara actual (botón CÁMAR
 ## Botones pequeños arriba a la derecha (junto a la pausa): [rótulo, acción]
 const TOP_BTNS := [["CÁMARA", "camera"], ["REPETIR", "replay"], ["FOCUS", "focus"]]
 var focus_label := ""          # lo rellena el HUD RPG (energía / ON)
+var rebote := 0.0                      # > 0: ventana del rebote entre mortales abierta (1 al tocar → 0 al cerrarse)
 var context_provider: Callable          # () -> Dictionary: qué permite el entorno (PlayerController.gesture_context)
 var _toasts := []                       # nombres de los movimientos reconocidos (encima del joystick)
 var _trails := []                       # estelas de los trazos ya soltados (se desvanecen)
@@ -1539,6 +1540,8 @@ func _draw_flip_buttons(font: Font, s: float) -> void:
 			_draw_free_slot(font, s, c, r, Neon.GOLD, hot)
 			continue
 		Neon.button(self, c, r, Neon.GOLD, hot, 0.97)
+		if rebote > 0.0:                                 # ahora: las piernas están recibiendo, el rebote está abierto
+			draw_arc(c, r * (1.06 + 0.22 * (1.0 - rebote)), 0.0, TAU, 40, Color(0.45, 1.0, 0.6, 0.95), 4.0 * s, true)
 		_defer_icon(func(ci: CanvasItem): Neon.trick_icon(ci, String(flip_btns[i][2]), c + Vector2(0, -r * 0.26), r * 0.52, Color(1, 1, 1, 0.97)))
 		var lines := String(flip_btns[i][0]).split("\n")
 		var fs := 11.5 * s if lines.size() > 1 else 10.5 * s

@@ -60,7 +60,7 @@ var rpg_survival := true           # vida, daño por caídas, resistencia y lesi
 var rpg_skill_locks := false       # (de momento todo desbloqueado para probar) movimientos avanzados por nivel/atributos
 ## Tiempo algo más lento mientras se gira con el joystick morado en el aire (tirabuzones precisos)
 var twist_slowmo := true
-var takeoff_cam := true            # cámara lenta corta y plano lateral al despegar un mortal
+var takeoff_cam := false           # cámara lenta corta y plano lateral al despegar un mortal
 ## Control del giro aéreo con el joystick morado GIRO (valores iniciales probados para móvil)
 var twist_sensitivity := 1.0      # multiplica la velocidad para la misma inclinación
 var twist_max_speed := 14.0       # rad/s con el joystick a fondo (~2,2 vueltas por segundo)
@@ -124,6 +124,9 @@ func load_settings() -> void:
 	if int(cfg.get_value("settings", "controls_version", 0)) < 9:
 		ui_flip = []                  # fuera GAINER: es el mortal atrás con el joystick hacia delante
 		controls_version = 9
+	if int(cfg.get_value("settings", "controls_version", 0)) < 10:
+		takeoff_cam = false           # mortales a velocidad real: al 30 % parecía que el atleta flotaba (sigue en Ajustes)
+		controls_version = 10
 
 func apply_audio() -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(master_volume, 0.0001)))

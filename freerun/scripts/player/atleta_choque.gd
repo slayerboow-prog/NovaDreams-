@@ -234,6 +234,7 @@ func _saca_caras(caras: Array, p: Vector3, ref: Vector3, solo_lados: bool) -> Ve
 func _saca(cajas: Array, caras: Array, p: Vector3, ref: Vector3, solo_lados := false) -> Vector3:
 	var peor := _saca_caras(caras, p, ref, solo_lados) if not caras.is_empty() else Vector3.ZERO
 	for c in cajas:
+		if solo_lados and float(c[3]) > 0.0: continue      # el suelo no aparta de lado: una rodilla apoyada deslizaba el cuerpo 40 cm
 		var l: Vector3 = (c[0] as Transform3D) * p
 		var m: Vector3 = c[2]
 		if absf(l.x) >= m.x or absf(l.y) >= m.y or absf(l.z) >= m.z: continue

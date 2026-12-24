@@ -119,6 +119,7 @@ func reset(kind := "run", speed := 0.0) -> void:
 		settled[ax] = false
 		goal[ax] = 0
 	max_flips = 0
+	sin_fuerza = 0.0
 	twist_in_flip = false
 	active = false
 	flicks = 0
@@ -851,6 +852,9 @@ func twist_quarters() -> int:
 ## derecho inclinado hacia el giro); negativo = tirar en contra: abrirse y frenar.
 func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning) -> void:
 	_time_left = time_left
+	if sin_fuerza != 0.0 and active and (dir.pitch != 0 or dir.roll != 0):
+		_paso_sin_fuerza(dt, time_left)
+		return
 	var flip_cap := max_flips
 	if ground_cap > 0:
 		flip_cap = ground_cap if flip_cap <= 0 else mini(flip_cap, ground_cap)
@@ -1095,6 +1099,36 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 ## termina suavemente en el cuarto de vuelta más cercano (puede corregir unos grados atrás).
 func _step_manual_twist(_dt: float) -> void:
 	pass                                         # el giro manual se integra en twist_input (cada fotograma)
+
+## Mortal a destiempo: nunca se completa y se cae de costado. Pulsado PRONTO hay altura pero no giro (sube y apenas voltea);
+## pulsado TARDE hay giro pero no altura (voltea deprisa y el suelo llega antes). Todo sale del vuelo que queda, sin tirones.
+var sin_fuerza := 0.0                   # 0 = normal; ±1 = lado hacia el que se vence
+const SF_VUELTA := 0.93                 # adelante / atrás: casi cierra la vuelta, pero ya vencido de lado
+const SF_LATERAL := 0.79                # lateral: se queda corto y cae sobre el costado
+const SF_VUELCO := 1.36
+const SF_POCO := 0.1                    # pronto: lo que llega a voltear adelante / atrás
+const SF_POCO_LAT := 0.225              # pronto: lateral, se queda tumbado de lado
+var sin_giro := false                   # true = pronto (altura sin giro)
+func _paso_sin_fuerza(dt: float, time_left: float) -> void:
+	air_time += dt
+	var p := clampf(air_time / maxf(air_time + time_left, 0.1), 0.0, 1.0)
+	tuck_amount = move_toward(tuck_amount, (0.4 if sin_giro else 0.85) if p < (0.45 if a_manos() else 0.6) else 0.0, dt * 4.0)
+	var ax := "pitch" if dir.pitch != 0 else "roll"
+	sf_p = p
+	var manos := a_manos()
+	var antes: float = total[ax]
+	total[ax] = float(dir[ax]) * TAU * ((SF_POCO if sin_giro else (SF_MANOS if manos else SF_VUELTA)) if ax == "pitch" else (SF_POCO_LAT if sin_giro else SF_LATERAL)) * pow(p, 1.12)
+	rate[ax] = (total[ax] - antes) / maxf(dt, 0.001)
+	vuelco = sin_fuerza * SF_VUELCO * smoothstep(0.3, 1.0, p) if ax == "pitch" and not manos else 0.0
+	_update_basis()
+	basis = (Basis(Vector3.BACK, vuelco) * basis).orthonormalized()
+var vuelco := 0.0
+const SF_MANOS := 0.63                  # mortal atrás mal encadenado: llega aún invertido, con las palmas buscando el suelo; luego bajan las rodillas
+var sf_p := 0.0                         # avance del vuelo flojo
+
+## El mortal atrás que se queda corto no cae de costado: pasa la vertical y lo paran las manos y las rodillas.
+func a_manos() -> bool:
+	return sin_fuerza != 0.0 and not sin_giro and dir.pitch > 0
 
 func _update_basis() -> void:
 	var lean := 0.0
