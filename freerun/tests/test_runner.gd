@@ -3795,12 +3795,22 @@ func t_chutada() -> void:
 	touch.visible = true
 	touch.size = Vector2(1542, 720)
 	game.router.scripted = Callable()
-	for with_giro in [false, true]:
+	for caso in ["sola", "giro", "scoot"]:
+		var with_giro: bool = caso != "sola"
 		await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
 		moves.clear(); landings.clear()
 		touch.air_mode = false
 		# (en el modo gestos la diagonal ↗ es la flecha BACK FLIP: la chutada sale como patrón)
-		touch._salto_execute(GestureRecognizer._result("chutada", "pattern", 1.0, {"side": 1}, {}), {})
+		if caso == "scoot":              # con los botones: SCOOT y, durante la media vuelta, CHUTADA
+			for bt in [["scoot", 26], ["chutada", 0]]:
+				var ib := range(TouchControls.FLIP_BTNS.size()).filter(func(x): return TouchControls.arrow_id(x) == bt[0])
+				touch.flip_page = int(ib[0]) / TouchControls.FLIP_SET
+				var tb := InputEventScreenTouch.new(); tb.index = 13; tb.position = touch.flip_button_center(ib[0]); tb.pressed = true
+				touch._on_touch(tb); tb.pressed = false; touch._on_touch(tb)
+				for k in int(bt[1]): await get_tree().physics_frame
+			touch.flip_page = 0
+		else:
+			touch._salto_execute(GestureRecognizer._result("chutada", "pattern", 1.0, {"side": 1}, {}), {})
 		var st := {"stage": 0, "tw": 0.0, "style": ""}
 		var te := InputEventScreenTouch.new(); te.index = 12
 		for k in 300:
@@ -3816,7 +3826,7 @@ func t_chutada() -> void:
 				st.stage = 1
 			elif st.stage == 1 and (absf(player.tricks.total_twist) > TAU - 0.5 or player.time_to_ground() < 0.12):
 				te.pressed = false; touch._on_touch(te); touch.air_mode = false; st.stage = 2
-			if k > 20 and player.state == PlayerController.State.GROUND and not moves.is_empty():
+			if k > 20 and player.state == PlayerController.State.GROUND and not moves.is_empty() and (caso != "scoot" or not landings.is_empty()):
 				break
 		if st.stage == 1:
 			te.pressed = false; touch._on_touch(te)
@@ -3826,7 +3836,7 @@ func t_chutada() -> void:
 			check("Chutada: patada y mortal atrás con solo el giro de 45° del despegue (%s, %d°)" % [str(moves), rad_to_deg(st.tw)], "Chutada" in moves and absf(st.tw - PI / 4.0) < 0.12 and st.style == "chutada" and clean,
 				"%s %s %s" % [moves, landings.map(func(l): return l.quality), st])
 		else:
-			check("Chutada + GIRO = Cork (%s)" % str(moves), moves.any(func(m): return String(m).begins_with("Cork")) and clean,
+			check("%sChutada + GIRO = Cork (%s)" % ["Botones SCOOT, " if caso == "scoot" else "", str(moves)], (caso != "scoot" or "Scoot" in moves) and moves.any(func(m): return String(m).begins_with("Cork")) and clean,
 				"%s %s %s" % [moves, landings.map(func(l): return l.quality), st])
 	Settings.trick_controls = old_mode
 	game.router.scripted = _drive

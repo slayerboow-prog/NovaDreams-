@@ -1115,7 +1115,6 @@ func _process(dt: float) -> void:
 		human.manos_firmes = st == PlayerController.State.CRASH and Caidas.de_rodilla(player.caida)
 		if not human.manos_firmes:
 			human._firme.clear()
-		_palma_scoot(st)
 		human.calma = 0.4 if st == PlayerController.State.CRASH or (st == PlayerController.State.AIR and player.tricks.sin_fuerza != 0.0 and player.tricks.sf_p > 0.4) else maxf(human.calma - dt, 0.0)
 		human.pisando = st in [PlayerController.State.GROUND, PlayerController.State.ROLL]
 		human.sync(cierra, apoyo)      # colgado: puños cerrados alrededor de la barra/borde
@@ -1221,6 +1220,11 @@ func _capa_caida(st: int) -> void:
 		human.capa_t = player.caida_t
 		human.capa_rumbo = player.caida.rumbo
 		human.capa_w = move_toward(human.capa_w, 1.0, dt / 0.1)
+	elif st == PlayerController.State.SKILL and player.clip_skill() != "":
+		human.capa = ClipCuerpo.carga(player.clip_skill())
+		human.capa_t = maxf(float(player.skill.s) * float(player.skill.dur) - PlayerController.CLIP_ENTRA, 0.0)
+		human.capa_rumbo = player.skill.power.dir
+		human.capa_w = move_toward(human.capa_w, 1.0, dt / 0.13)
 	else:
 		human.capa_w = move_toward(human.capa_w, 0.0, dt / (0.3 if st == PlayerController.State.GROUND else 0.12))
 	if human.capa_w > 0.0:
@@ -4962,26 +4966,3 @@ func _vault_pose(p: Dictionary) -> Basis:
 				vault_mocap = true
 			var roll := (0.6 if kind == "Speed Vault" else 0.8) * arc * (1.0 - 0.6 * out3)
 			return Basis(Vector3.BACK, roll) * Basis(Vector3.UP, (0.5 if kind == "Lazy Vault" else 0.2) * arc)
-
-## Scoot: la mano que aguanta el cuerpo se posa con la palma plana y no se mueve hasta que despega,
-## aunque el cuerpo dé la media vuelta por encima. Se resuelve la última, como en la escalada.
-var _scoot_mano := {}
-func _palma_scoot(st: int) -> void:
-	if st != PlayerController.State.SKILL or player.skill.get("id", "") != "scoot":
-		_scoot_mano = {}
-		return
-	var sd := "l" if contact_w["hl"] >= contact_w["hr"] else "r"
-	var w := _smooth(contact_w["h" + sd])
-	if w <= 0.01:
-		return
-	var sk: Skeleton3D = human.skeleton
-	var mu := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("hand_" + sd))).origin
-	if _scoot_mano.get("lado", "") != sd:
-		var p := limb_end("h" + sd)
-		var h := player.sensor.ray(p + Vector3.UP * 0.5, p - Vector3.UP * 0.6)
-		if h.is_empty():
-			return
-		var fuera := global_basis.x * (0.35 if sd == "r" else -0.35)
-		_scoot_mano = {"lado": sd, "pt": Vector3(p.x, h.position.y + 0.055, p.z), "dedos": (player.facing + fuera).slide(Vector3.UP).normalized()}
-	var polo: Vector3 = (-(_scoot_mano.dedos as Vector3) + Vector3.UP * 0.3).normalized()
-	human.manos_fin[sd] = [mu.lerp(_scoot_mano.pt, w), polo, _scoot_mano.dedos, Vector3.DOWN, w]

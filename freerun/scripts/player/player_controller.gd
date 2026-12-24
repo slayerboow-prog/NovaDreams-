@@ -5156,6 +5156,13 @@ func skill_sample() -> Dictionary:
 		return {}
 	return SkillLibrary.sample(skill.id, clampf(skill.s, 0.0, 1.0), skill.side)
 
+const CLIP_ENTRA := 0.1                  # s en los que el cuerpo pasa de la carrera a la primera postura del clip
+
+## Clip de cuerpo entero del truco en curso, según el lado.
+func clip_skill() -> String:
+	var c := String(SkillLibrary.get_def(skill.id).get("clip", "")) if not skill.is_empty() else ""
+	return "" if c == "" else c + ("_izq" if int(skill.side) >= 0 else "_der")
+
 func _state_skill(dt: float) -> void:
 	var d := SkillLibrary.get_def(skill.id)
 	var hold: bool = d.get("hold", false)
@@ -5209,6 +5216,15 @@ func _state_skill(dt: float) -> void:
 		var falta := pow(1.0 - clampf(float(skill.s) * float(skill.dur) / 0.26, 0.0, 1.0), 2.0)
 		var va: Vector3 = (skill.apoyo as Vector3) + (lat - f0 * (0.1 + 0.28 * falta)).rotated(Vector3.UP, g1) - global_position
 		hv = Vector3(va.x, 0.0, va.z).limit_length(4.0 * dt) / dt
+	if d.has("clip"):
+		# Movimiento reconstruido de vídeo: el jugador avanza justo lo que avanza el cuerpo; la carrera se frena en la zancada
+		var cc := ClipCuerpo.carga(clip_skill())
+		var tc := float(skill.s) * float(skill.dur) - CLIP_ENTRA
+		var pc := cc.paso(maxf(tc - dt, 0.0), maxf(tc, 0.0)) * (0.907 / dt)
+		if not skill.has("empuje"):
+			skill.empuje = minf(horizontal_velocity().length(), 4.0)
+		skill.empuje = move_toward(float(skill.empuje), 0.0, 26.0 * dt)
+		hv = Vector3.UP.cross(tdir) * pc.x + tdir * (pc.z + float(skill.empuje))
 	velocity = Vector3(hv.x, -1.0, hv.z)
 	move_and_slide()
 	if not is_on_floor():
