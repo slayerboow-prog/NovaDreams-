@@ -496,7 +496,7 @@ func _galeria() -> void:
 	for q: Array in [[-AN, s.x - 1.15], [s.x + 1.15, AN]]:          # hueco de la losa que sube
 		k.slab(Vector3(q[0], 4.5, z0), Vector3(q[1], 5.0, z1), "ru_floor", true, 0.05)
 		k.slab(Vector3(q[0], 4.2, z1 - 0.5), Vector3(q[1], 4.5, z1 - 0.1), "ru_stone", false, 0.05)
-	for x: float in [-3.4, 0.6, 4.6, 8.6]:
+	for x: float in [-3.4, 0.6, 4.6]:               # (delante del Sello y del paso de vuelta, ninguna: taparía los dos)
 		k.column(Vector3(x, 5.0, z1 - 0.45), 5.6, 0.3)
 	for x: float in [-10.0, -4.6, -0.6, 3.4, 7.4, 10.4]:
 		k.bevel_box(Vector3(x, 4.1, z1 - 0.35), Vector3(0.5, 0.8, 0.5), "ru_stone", 0.0, false, 0.1)

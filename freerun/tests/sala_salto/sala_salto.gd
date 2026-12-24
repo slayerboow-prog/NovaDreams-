@@ -42,8 +42,32 @@ func _ready() -> void:
 	else:
 		for c in (arg.get("solo", "parejas,olvida,laberinto,esfera,trampas,espigas,cripta,friso,columna,vuelta,guardado") as String).split(","):
 			await call("_" + c)
+		if _cam_pasos > 0:
+			ok(_cam_mal <= 6, "la cámara cruza las rendijas con el atleta y no lo pierde de vista", "%d rendijas, peor racha %d fotogramas" % [_cam_pasos, _cam_mal])
 		print("SALA DEL SALTO %d/%d" % [bien, bien + mal])
 	get_tree().quit(1 if mal else 0)
+
+## CÁMARA EN LAS RENDIJAS: desde que se lanza hasta 1 s después, fotogramas seguidos sin ver al atleta (fuera de plano o tapado)
+var _cam_t := 0.0
+var _cam_n := 0
+var _cam_mal := 0
+var _cam_pasos := 0
+func _physics_process(dt: float) -> void:
+	if player == null: return
+	if player.state == PlayerController.State.VAULT and String(player.vault.get("kind", "")) == "Rendija":
+		if _cam_t <= 0.0: _cam_pasos += 1
+		_cam_t = 1.0
+	if _cam_t <= 0.0: return
+	_cam_t -= dt
+	var cam := get_viewport().get_camera_3d()
+	var ve := false
+	for h: float in [0.25, 0.8, 1.4]:
+		var q := player.global_position + Vector3.UP * h
+		if cam.is_position_in_frustum(q):
+			var rq := PhysicsRayQueryParameters3D.create(cam.global_position, q, 1, [player.get_rid()])
+			ve = ve or player.get_world_3d().direct_space_state.intersect_ray(rq).is_empty()
+	_cam_n = 0 if ve else _cam_n + 1
+	_cam_mal = maxi(_cam_mal, _cam_n)
 
 func ok(c: bool, t: String, d := "") -> void:
 	if c: bien += 1
