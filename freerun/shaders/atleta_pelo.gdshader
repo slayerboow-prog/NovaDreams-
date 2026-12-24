@@ -16,11 +16,13 @@ varying float ao;
 varying vec3 hebra;
 varying float suerte;
 varying float azar;
+varying float barba;
 varying float brillo;
 void vertex() {
 	ao = COLOR.r;
 	suerte = COLOR.g;
 	azar = COLOR.b;
+	barba = COLOR.a * (1.0 - suerte);      // las hebras de la barba: castaño oscuro con alguna cana
 	vec3 d = mix(suelto, firme, azar) + cross(giro, VERTEX - centro);
 	float hacia = dot(d, NORMAL);
 	d -= NORMAL * min(hacia, 0.0) * 0.9;              // hacia la cabeza no puede ir: resbala por encima
@@ -41,6 +43,8 @@ void fragment() {
 	fina = mix(0.8, fina, suerte);
 	NORMAL = normalize(FRONT_FACING ? NORMAL : -NORMAL);      // las cintas no tienen revés
 	ALBEDO = mix(raiz, punta, hondo * hondo * (0.70 + 0.30 * largo)) * mix(0.30, 1.0, hondo) * fina * (0.90 + 0.20 * azar) * sombra_viva;
+	ALBEDO = mix(ALBEDO, vec3(0.034, 0.029, 0.026) * (0.7 + 0.9 * azar) * sombra_viva, barba);
+	ALBEDO = mix(ALBEDO, vec3(0.30, 0.28, 0.265), barba * smoothstep(0.86, 0.92, azar) * smoothstep(0.1, 0.6, largo));
 	hebra = normalize(BINORMAL + NORMAL * (h.r - 0.7) * 0.45);
 	fina_v = h.r;
 	brillo = 1.0 - 0.65 * lejos;
