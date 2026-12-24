@@ -10,6 +10,8 @@ const TOB := 0.09                # tobillo sobre el suelo
 const CORTA := 0.41              # cadera-tobillo con la rodilla a 124º
 const PIE := 0.80                # m que va el pie de delante por delante de la cadera
 
+static var guarda := 0.0          # cuánto protege la cara el brazo de arriba (0..1)
+
 static func inclina(luz: float) -> float:
 	return clampf(acos(clampf((luz - 0.42) / 0.86, -1.0, 1.0)) + 0.22, 0.7, 1.3)
 
@@ -22,7 +24,7 @@ static func pose(t: Dictionary, e: float, u: float, dx: float, luz: float, lado:
 	var bajo := tumba                                        # 1: rendija, todo pegado al suelo
 	var a := smoothstep(0.0, 1.0, e)
 	var sube := smoothstep(0.0, 1.0, u)
-	var ang := lerpf(inclina(luz), 1.55, bajo) * smoothstep(0.1, 1.0, e)
+	var ang := lerpf(inclina(luz), 1.74, bajo) * smoothstep(0.1, 1.0, e)
 	ang = lerpf(ang, -0.16, smoothstep(0.0, 0.8, u))
 	var h := lerpf(lerpf(0.9, lerpf(0.17, 0.175, bajo), a), 0.88, smoothstep(0.05, 1.0, u))
 	# pierna de delante: el pie busca el suelo delante, resbala y al levantarse se queda clavado
@@ -31,7 +33,7 @@ static func pose(t: Dictionary, e: float, u: float, dx: float, luz: float, lado:
 	h = maxf(h, py + sqrt(maxf(CORTA * CORTA - px * px, 0.0)))      # al pasar por encima, la rodilla no se dobla de más
 	var giro := -lado * 0.3 * a * (1.0 - bajo) * (1.0 - sube) # el tronco cae hacia la mano que roza
 	# en la rendija pasa algo de lado, sobre la cadera de la pierna doblada
-	var tilt := Basis(Vector3.RIGHT, ang) * Basis(Vector3.UP, -lado * 0.2 * bajo * (1.0 - smoothstep(0.0, 0.5, u)))
+	var tilt := Basis(Vector3.RIGHT, ang) * Basis(Vector3.UP, -lado * 0.16 * bajo * (1.0 - smoothstep(0.0, 0.5, u)))
 	var inv := tilt.inverse()
 	var v := Vector2(px, py - h)                             # adelante, arriba
 	var l := clampf(v.length(), 0.3, 2.0 * M - 0.004)
@@ -54,9 +56,9 @@ static func pose(t: Dictionary, e: float, u: float, dx: float, luz: float, lado:
 	t["knee_" + f] = Vector3(lerpf(lerpf(-1.25, -2.25, pl), -1.5, sube), 0.0, 0.0)
 	t["ankle_" + f] = Vector3(-0.5 * pl * (1.0 - sube), 0.0, 0.0)
 	# tronco: enrollado lo justo para mirar adelante; nunca doblado
-	var sp := Vector3(lerpf(-0.22, 0.0, bajo) * a - 0.08 * sube, 0.0, giro)
+	var sp := Vector3(lerpf(-0.22, -0.24, bajo) * a - 0.08 * sube, 0.0, giro)
 	t["spine"] = sp
-	t["neck"] = Vector3(lerpf(-0.3, -0.28, bajo) * a * (1.0 - sube), 0.0, -giro * 0.6)
+	t["neck"] = Vector3(lerpf(-0.3, -0.22, bajo) * a * (1.0 - sube), 0.0, -giro * 0.6)
 	var hombro := (tilt * Basis.from_euler(sp)).inverse()
 	# mano que roza: del hombro al suelo, por detrás y por fuera
 	var yh := h + (tilt * Basis.from_euler(sp) * Vector3(lado * 0.19, 0.47, 0.0)).y
@@ -73,10 +75,10 @@ static func pose(t: Dictionary, e: float, u: float, dx: float, luz: float, lado:
 	t["shoulder_" + d] = _mezcla(_brazo(hombro, Vector3(-lado * 0.2, -0.85, lerpf(0.4, -0.5, sube)), -lado), _brazo(hombro, alza, -lado), abre)
 	t["elbow_" + d] = Vector3(lerpf(1.2, 0.7, abre), 0.0, 0.0)
 	var cubre := smoothstep(0.0, 0.6, bajo) * (1.0 - smoothstep(0.0, 0.5, u))
-	if cubre > 0.0:
-		var g := _alcanza(Vector3(lado * 0.15, 0.2, -0.17), Vector3(-lado * 0.87, 0.35, 0.7))
-		t["shoulder_" + d] = _mezcla(t["shoulder_" + d], g[0], cubre)
-		t["elbow_" + d] = Vector3(lerpf(float(t["elbow_" + d].x), float(g[1]), cubre), 0.0, 0.0)
+	if cubre > 0.0:                                          # codo al pecho; la mano la lleva a la cara el HumanModel
+		t["shoulder_" + d] = _mezcla(t["shoulder_" + d], Vector3(0.55, 0.0, -lado * 0.1), cubre)
+		t["elbow_" + d] = Vector3(lerpf(float(t["elbow_" + d].x), 2.2, cubre), 0.0, 0.0)
+	guarda = cubre
 	return [tilt, com - h]
 
 static func _local(inv: Basis, b: Basis) -> Vector3:
@@ -88,19 +90,6 @@ static func _brazo(inv: Basis, q: Vector3, fuera: float) -> Vector3:
 	var z := Vector3(fuera * 0.35, -0.4, 0.85)
 	z = (z - y * z.dot(y)).normalized()
 	return _local(inv, Basis(y.cross(z), y, z))
-
-## Brazo cuya mano llega a `q` (desde el hombro, en el marco del tronco) con el codo hacia `codo`: [hombro, flexión]
-static func _alcanza(q: Vector3, codo: Vector3) -> Array:
-	const B := 0.28
-	const A := 0.26
-	var l := clampf(q.length(), 0.12, B + A - 0.01)
-	var n := q.normalized()
-	var fuera := (codo - n * codo.dot(n)).normalized()
-	var c := (B * B + l * l - A * A) / (2.0 * B * l)
-	var u := n * c + fuera * sqrt(maxf(1.0 - c * c, 0.0))
-	var ante := (n * l - u * B).normalized()
-	var z := -(ante - u * ante.dot(u)).normalized()
-	return [MocapClip.canonical_euler(Basis((-u).cross(z), -u, z).orthonormalized().get_euler()), acos(clampf(u.dot(ante), -1.0, 1.0))]
 
 static func _mezcla(a: Vector3, b: Vector3, w: float) -> Vector3:
 	return MocapClip.canonical_euler(Basis(Quaternion(Basis.from_euler(a)).slerp(Quaternion(Basis.from_euler(b)), w)).get_euler())

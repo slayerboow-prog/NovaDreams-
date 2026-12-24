@@ -1253,7 +1253,18 @@ func _capa_caida(st: int) -> void:
 func _suelo_malla(st: int) -> void:
 	human.suelo_pies.clear()
 	human.suelo_manos.clear()
+	human.mano_roza.clear()
+	human.mano_cara.clear()
 	var S := PlayerController.State
+	if st == S.SLIDE or mocap_active == "rendija":
+		if mocap_active == "rendija" and Deslizo.guarda > 0.0:
+			human.mano_cara["l" if float(player.vault.get("lado", 1.0)) > 0.0 else "r"] = Deslizo.guarda
+		var lado := _desliza if st == S.SLIDE else float(player.vault.get("lado", 1.0))
+		for l: float in [lado, -lado]:
+			var pm := limb_end("hr" if l > 0.0 else "hl")
+			var hs := player.sensor.ray(pm + Vector3.UP * 0.4, pm - Vector3.UP * 0.7) if l == lado else {}
+			var y0: float = float(hs.position.y) if not hs.is_empty() and (hs.normal as Vector3).y > 0.6 else -INF
+			human.mano_roza["r" if l > 0.0 else "l"] = [y0, 1.0 - smoothstep(0.16, 0.4, pm.y - y0) if y0 > -1e6 else 0.0]
 	if human.camiseta:
 		human.camiseta.suelo = ground_y if st in [S.ROLL, S.CRASH] or _apoya_v > 0.0 or (st == S.GROUND and body_drop > 0.4) else -INF
 	_capa_caida(st)
@@ -1269,7 +1280,7 @@ func _suelo_malla(st: int) -> void:
 		var h := player.sensor.ray(p + Vector3.UP * 0.45, p - Vector3.UP * 0.45)
 		if not h.is_empty() and (h.normal as Vector3).y > 0.6:
 			human.suelo_pies[sd] = [float(h.position.y), asienta]
-		if tendido or contact_w["h" + sd] > 0.05:
+		if (tendido or contact_w["h" + sd] > 0.05) and not human.mano_roza.has(sd):
 			var m := limb_end("h" + sd)
 			var hm := player.sensor.ray(m + Vector3.UP * 0.4, m - Vector3.UP * 0.4)
 			if not hm.is_empty() and (hm.normal as Vector3).y > 0.6:

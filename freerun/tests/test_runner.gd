@@ -312,6 +312,7 @@ func t_slide() -> void:
 		i.move = Vector2(0, 1.0); i.sprint = true
 		if player.state == PlayerController.State.GROUND and not st.slid and game.rig.human.choque and not game.rig.human.choque.recibe.is_empty(): st.manos += 1
 		if player.state == PlayerController.State.SLIDE:
+			_munecas_malla(st)
 			var sk2: Skeleton3D = game.rig.human.skeleton
 			for b in sk2.get_bone_count():
 				var qb: Vector3 = (sk2.global_transform * sk2.get_bone_global_pose(b)).origin
@@ -338,6 +339,7 @@ func t_slide() -> void:
 	check("Slide: llega corriendo normal, sin adelantar las manos como contra una pared (%d fotogramas)" % st.manos, st.manos == 0, "")
 	check("Slide: ni la mano levantada ni la cabeza tocan la viga (%.0f cm)" % (st.roza * 100.0), st.roza > 0.02 and st.roza < 2.0, "")
 	check("Slide: se levanta sobre el pie de delante, que no resbala (%.0f cm)" % (st.corre * 100.0), st.corre < 0.06, "")
+	check("Slide: las muñecas no se doblan más de lo humano (%.0f°) y la mano roza el suelo con la palma" % st.dobla, st.dobla < 60.0 and st.get("roza_n", 0) > 5 and st.palma < -0.4, str(st))
 	check("Slide: sale corriendo (%.1f m/s)" % player.speed(), player.speed() > 3.0 and player.state == PlayerController.State.GROUND, "")
 	beam.queue_free()
 	# Barra alta (pasa de pie) y caja (se salta, no se desliza): no hay slide
@@ -352,6 +354,18 @@ func t_slide() -> void:
 		check("Slide: no se desliza %s" % ("bajo una barra alta" if cfg[0] > 1.5 else "contra una caja"), not s2.slid, "")
 		o.queue_free()
 	await frames(2)
+
+## Lo que se dobla cada muñeca en la malla (grados, 0 = recta) y la palma de la mano más baja
+func _munecas_malla(st: Dictionary) -> void:
+	var sk: Skeleton3D = game.rig.human.skeleton
+	for sd in ["l", "r"]:
+		var h := sk.get_bone_global_pose(sk.find_bone("hand_" + sd))
+		var a := h.origin - sk.get_bone_global_pose(sk.find_bone("lowerarm_" + sd)).origin
+		var b := sk.get_bone_global_pose(sk.find_bone("middle_01_" + sd)).origin - h.origin
+		st.dobla = maxf(st.get("dobla", 0.0), rad_to_deg(a.angle_to(b)))
+		if (sk.global_transform * h.origin).y < 0.13:
+			st.roza_n = st.get("roza_n", 0) + 1
+			st.palma = maxf(st.get("palma", -1.0), (sk.global_transform.basis.orthonormalized() * game.rig.human._palma(h.basis, sd)).y)
 
 ## RENDIJA: muro abajo, muro arriba y 50 cm entre los dos.
 func t_rendija() -> void:
@@ -369,6 +383,7 @@ func t_rendija() -> void:
 				i.jump_pressed = true; st.ya = true
 			if player.state != PlayerController.State.VAULT:
 				return
+			_munecas_malla(st)
 			var sk = game.rig.human.skeleton
 			for b in sk.get_bone_count():
 				var q: Vector3 = (sk.global_transform * sk.get_bone_global_pose(b)).origin
@@ -382,6 +397,7 @@ func t_rendija() -> void:
 		else:
 			check("Rendija de 50 cm %s: pasa y sale corriendo (%.1f m/s)" % [cfg[2], player.speed()], pasa and player.state == PlayerController.State.GROUND and player.speed() > 4.0,
 				"z %.2f %s" % [player.global_position.z, moves])
+			check("Rendija de 50 cm %s: las muñecas no se doblan más de lo humano (%.0f°)" % [cfg[2], st.dobla], st.dobla < 60.0 and (bajo > 0.0 or st.get("roza_n", 0) > 5), str(st))
 			check("Rendija de 50 cm %s: ni manos ni cabeza ni ropa tocan los muros (%.0f y %.0f cm)" % [cfg[2], st.abajo * 100.0, st.arriba * 100.0], st.abajo > (0.02 if bajo > 0.0 else 0.0) and st.arriba > 0.02, "")
 		for m in muros:
 			m.queue_free()
