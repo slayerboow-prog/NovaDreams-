@@ -2,9 +2,10 @@ class_name Musica
 extends Node
 ## Música del juego: una pista para el menú y otra para la acción (Origins, Desafíos y Competitivo),
 ## con fundido entre ellas. Los archivos van en assets/music (menu / accion, .ogg o .mp3).
+## Si solo hay una, es la canción de todo el juego: sigue sonando al entrar y salir de un modo, sin reiniciarse.
 
 const DIR := "res://assets/music/"
-const CREDITO := "Música: Infraction · No Copyright Music"
+const CREDITO := ""          # título y autor de la canción, para Ajustes → Audio
 const FUNDIDO := 1.6          # segundos de cruce
 
 var game
@@ -24,6 +25,12 @@ func setup(g) -> void:
 		var r := ruta(n)
 		if r != "":
 			poner(n, load(r))
+
+## La pista que suena para ese momento: la suya o, si falta, la única que hay.
+func pista(n: String) -> String:
+	if n == "" or pistas.has(n) or pistas.is_empty():
+		return n
+	return pistas.keys()[0]
 
 func poner(n: String, s: AudioStream) -> void:
 	if s is AudioStreamMP3 or s is AudioStreamOggVorbis:
@@ -57,9 +64,10 @@ func _process(dt: float) -> void:
 	if game == null or pistas.is_empty():
 		return
 	var q := toca()
+	var suena := pista(q[0])
 	for n in pistas:
 		var a: AudioStreamPlayer = pistas[n]
-		var meta: float = float(q[1]) if n == q[0] else 0.0
+		var meta: float = float(q[1]) if n == suena else 0.0
 		vol[n] = move_toward(float(vol[n]), meta, dt / FUNDIDO)
 		if vol[n] > 0.0 and not a.playing:
 			a.play()

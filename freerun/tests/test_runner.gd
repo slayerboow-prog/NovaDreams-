@@ -607,6 +607,11 @@ func t_musica() -> void:
 	check("Música: en el menú suena la del menú", m.toca()[0] == "menu", str(m.toca()))
 	game.in_menu = false
 	check("Música: en el mundo libre no suena la de acción", m.toca()[0] == "", str(m.toca()))
+	check("Música: hay canción en el juego", not m.pistas.is_empty(), str(m.pistas.keys()))
+	if m.pistas.size() == 1:
+		var unica: String = m.pistas.keys()[0]
+		check("Música: la canción sirve para el menú y para la acción", m.pista("menu") == unica and m.pista("accion") == unica and m.pista("") == "", unica)
+		check("Música: la canción se repite al acabar", m.pistas[unica].stream.get("loop") == true)
 	for n in ["menu", "accion"]:
 		if m.pistas.has(n): continue
 		var w := AudioStreamGenerator.new()

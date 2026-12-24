@@ -98,7 +98,7 @@ func _rows_for(i: int) -> Array:
 				["button", "Ver último informe", "", func(): _last_report()]]
 		2:
 			var au: Array = [["range", "Volumen general", "master_volume", 0.0, 1.0], ["range", "Música", "music_volume", 0.0, 1.0]]
-			if Musica.ruta("menu") != "" or Musica.ruta("accion") != "":
+			if Musica.CREDITO != "":
 				au.append(["button", Musica.CREDITO, "", func(): pass])
 			return au
 		_:
