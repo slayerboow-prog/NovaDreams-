@@ -1,6 +1,6 @@
 class_name SalaSalto
 extends Node3D
-## TEMPLO · Sala 1 · LA SALA DEL SALTO (prueba aislada: aún no está en el mapa).
+## TEMPLO · Sala 1 · LA SALA DEL SALTO. Se entra desde el mapa por EL TAJO DE LOS CANTEROS (TajoCanteros).
 ## Una nave de columnas gastadas sobre un aljibe seco, a siete metros. Arriba, a la vista desde la puerta, el
 ## Sello 1 tras una reja con tres luces apagadas. Las tres firmas que las encienden están abajo, en EL LABERINTO.
 ##   LAS PAREJAS ............ doce columnas unidas de dos en dos: al pisar una sube su pareja; la que dejas se hunde
@@ -9,10 +9,16 @@ extends Node3D
 ##                            y una esfera que echa a rodar al coger la tercera firma
 ##   LAS ESPIGAS ............ cinco columnas de un palmo: de pie en pie, sin apoyar el segundo
 ##   LA LOSA DEL CORK ....... solo despierta si caes en ella con un cork
+##   LA CRIPTA DEL CANTERO .. secreta: abajo hay una base sin columna y, detrás, una rendija a ras de arena
+##   EL FRISO y EL PALOMAR .. nueve metros colgado por la cornisa del sur, hasta el cuarto de los sellos de barro
+##   LA COLUMNA SOLA ........ precisión de 3 m a un capitel de 40 cm, con una moneda encima
+##   EL PASO DE VUELTA ...... se abre con el Sello y une la galería con la puerta
 ## x: este · z: sur · y = 0 el suelo de la puerta.
 
 signal suena(que: String, vol: float, tono: float)
 signal logro(id: String)
+signal voz(lineas: Array)
+signal pista(texto: String)
 
 const AN := 11.0                         # media anchura
 const N0 := -17.0
@@ -71,7 +77,7 @@ func setup(pl: PlayerController) -> void:
 	player = pl
 	player.landed.connect(_cae)
 	k = RuinsKit.new(self, "Geo")
-	k.chunk_size = 9.0
+	k.chunk_size = 12.0
 	k.vis_end = 170.0
 	mech = RuinsMech.new()
 	mech.player = pl
@@ -84,7 +90,13 @@ func setup(pl: PlayerController) -> void:
 	_laberinto()
 	_galeria()
 	_espigas()
+	_muro_sur()
+	_columna_sola()
+	_vuelta()
 	k.commit()
+	for c: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):   # lo menudo no hace sombra (iPhone)
+		if c.get_aabb().size.length() < 1.6 or String(c.get_parent().name).begins_with("Geo") and c.material_override in [k.material("ru_gold"), k.material("ru_dark")]:
+			c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 # ------------------------------------------------------------------ materiales y luces
 
@@ -96,15 +108,27 @@ func _mat(on: bool, col := Color(0.25, 0.78, 1.0)) -> StandardMaterial3D:
 	m.emission_energy_multiplier = 2.4 if on else 0.05
 	return m
 
+## Une en una sola malla los dibujos sueltos de una pieza que comparten material (una llamada de dibujo en vez de 33)
+func _junta(n: Node3D) -> void:
+	var por := {}
+	for c in n.get_children():
+		if c is MeshInstance3D and c.material_override:
+			if not por.has(c.material_override): por[c.material_override] = []
+			por[c.material_override].append(c)
+	for m: Material in por:
+		var st := SurfaceTool.new()
+		for c: MeshInstance3D in por[m]:
+			st.append_from(c.mesh, 0, c.transform)
+			c.free()
+		SealTemple.mesh_node(n, st.commit(), m, Vector3.ZERO)
+
 func _enciende(m: StandardMaterial3D, e := 2.4) -> void:
 	create_tween().tween_property(m, "emission_energy_multiplier", e, 0.35)
 
 func _fuego(p: Vector3, alcance := 10.0, e := 2.6) -> void:
 	k.cyl(p + Vector3.UP * 0.08, 0.16, 0.16, "ru_bronze", false, Basis(), 12)
 	k.cyl(p + Vector3.UP * 0.2, 0.28, 0.12, "ru_bronze", false, Basis(), 12)
-	var s := SphereMesh.new()
-	s.radius = 0.17; s.height = 0.62; s.radial_segments = 8; s.rings = 5
-	SealTemple.mesh_node(self, s, SealTemple.emissive("flame", Color(1.0, 0.55, 0.16), 4.5), p + Vector3.UP * 0.5)
+	TajoCanteros.llama(self, p + Vector3.UP * 0.68, 0.95)
 	var l := OmniLight3D.new()
 	l.position = p + Vector3.UP * 1.1
 	l.light_color = Color(1.0, 0.72, 0.42)
@@ -131,9 +155,15 @@ func _nave() -> void:
 				k.block(Vector3(AN, 0, 5.1), Vector3(AN + 1.5, 4.4, z1), "ru_big")
 				k.portal(Vector3(AN + 0.1, 0, 6.5), 2.8, 3.6, 0.7, "ru_stone", false, 90.0)
 				k.block(Vector3(AN + 1.5, -0.5, 9), Vector3(AN + 6, 0, 4), "ru_floor")
-				k.block(Vector3(AN + 6, -0.5, 9), Vector3(AN + 6.5, 5, 4), "ru_dark")
 				k.block(Vector3(AN + 1.5, 0, 9), Vector3(AN + 6, 5, 8.6), "ru_wall")
-				k.block(Vector3(AN + 1.5, 0, 4.4), Vector3(AN + 6, 5, 4), "ru_wall")
+				k.block(Vector3(AN + 4.2, 0, 4.4), Vector3(AN + 6, 5, 4), "ru_wall")
+				k.block(Vector3(AN + 1.5, 2.9, 4.4), Vector3(AN + 4.2, 5, 4), "ru_wall")
+				k.block(Vector3(AN + 1.5, 5, 9), Vector3(AN + 6, 5.5, 4), "ru_dark")
+			elif s > 0.0 and z1 < N0 + 0.1:                      # arriba, la salida al paso de vuelta
+				k.block(Vector3(AN, HON - 0.5, z), Vector3(AN + 1.5, 5.0, z1), "ru_big")
+				k.block(Vector3(AN, 7.6, z), Vector3(AN + 1.5, TEC, z1), "ru_big")
+				k.block(Vector3(AN, 5.0, z), Vector3(AN + 1.5, 7.6, -14.3), "ru_big")
+				k.block(Vector3(AN, 5.0, -16.2), Vector3(AN + 1.5, 7.6, z1), "ru_big")
 			else:
 				k.block(Vector3(s * AN, HON - 0.5, z), Vector3(s * (AN + 1.5), TEC, z1), "ru_big")
 			z = z1
@@ -146,7 +176,7 @@ func _nave() -> void:
 		k.slab(Vector3(s * AN, 9.5, N0), Vector3(s * (AN - 0.7), 9.8, S1), "ru_gold", false, 0.05)
 		k.slab(Vector3(s * AN, -0.6, N0), Vector3(s * (AN - 0.16), -0.2, S1), "ru_stone", false, 0.04)
 	for s: Vector2 in [Vector2(N0, -1.0), Vector2(S1, 1.0)]:
-		k.block(Vector3(-AN - 1.5, HON - 0.5, s.x), Vector3(AN + 1.5, TEC, s.x + s.y * 1.5), "ru_big")
+		if s.y < 0.0: k.block(Vector3(-AN - 1.5, HON - 0.5, s.x), Vector3(AN + 1.5, TEC, s.x + s.y * 1.5), "ru_big")
 		k.slab(Vector3(-AN, 8.7, s.x), Vector3(AN, 9.5, s.x - s.y * 0.42), "ru_glyph", false, 0.05)
 		k.slab(Vector3(-AN, 9.5, s.x), Vector3(AN, 9.8, s.x - s.y * 0.7), "ru_gold", false, 0.05)
 	# bóveda plana de casetones con seis óculos: la luz cae a rayas
@@ -215,6 +245,7 @@ func _parejas() -> void:
 					var w := SealTemple.mesh_node(n, b, m, Vector3.ZERO)
 					w.transform = Transform3D(Basis(Vector3.UP, PI * 0.5 * f), Vector3.ZERO) * Transform3D(Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, PI / 4), Vector3((a - i * 0.5) * 0.2, -0.26, 0.68))
 					w.scale = Vector3(0.7, 0.7, 0.7)
+			_junta(n)
 			var up := c in ARRIBA
 			cols[c] = {"n": n, "k": 1.0 if up else 0.0, "va": 1.0 if up else 0.0, "pareja": PAR[i][1 - j], "m": m, "t": 0.0}
 
@@ -335,6 +366,12 @@ func _laberinto() -> void:
 	k.ramp(e + Vector3(0.2, 2.2, 0), e + Vector3(CEL * 0.95, 0.0, 0), CEL - GR, "ru_stone", 0.3)
 	bola = mech.ball(self, [e + Vector3(-0.1, 3.2, 0), e + Vector3(0.5, 3.0, 0), e + Vector3(CEL + 0.1, 1.0, 0), celda(Vector2i(6, 3)) + Vector3(CEL * 0.5 - 1.25, 1.0, 0)], 1.0, 6.4)
 	(bola.node as Node3D).visible = true
+	var cb := CollisionShape3D.new()         # parada es una piedra maciza; rodando, golpea (RuinsMech._strike)
+	var eb := SphereShape3D.new()
+	eb.radius = 1.0
+	cb.shape = eb
+	(bola.node as Node3D).add_child(cb)
+	bola.cs = cb
 	bola.on_reach.append([float(bola.len) - 0.1, func():
 		suena.emit("stone", 1.0, 0.45)
 		mech.dust(celda(Vector2i(6, 3)) + Vector3(CEL * 0.5, 1.0, 0), Vector3(0.4, 1.0, 1.0)), false])
@@ -447,7 +484,8 @@ func _tick_firmas() -> void:
 		_hecho("firma%d" % (i + 1))
 	puertas.laberinto.hold = hechos.has("rueda")
 	puertas.corredor.hold = firmas[0].on and firmas[1].on
-	puertas.sello.hold = firmas[0].on and firmas[1].on and firmas[2].on
+	puertas.sello.hold = firmas[0].on and firmas[1].on and firmas[2].on and hechos.has("huida") or hechos.has("sello")
+	puertas.vuelta.hold = hechos.has("sello")
 
 # ------------------------------------------------------------------ LA GALERÍA Y EL SELLO
 
@@ -599,6 +637,284 @@ func _hecho(que: String) -> void:
 	hechos[que] = true
 	logro.emit(que)
 
+# ------------------------------------------------------------------ EL MURO DEL SUR: cripta, friso y palomar
+
+const REN_S := [3.0, 5.7]                # rendija de la cripta, de oeste a este
+const PAL := [-3.4, -0.2, 2.6]           # boca del palomar: x, x, suelo
+const FRISO := [[7.7, 5.0], [4.3, 1.4], [0.7, -0.2]]
+var piezas := {}                         # lo que se recoge: id -> {n, p}
+
+func _muro_sur() -> void:
+	var z := S1
+	k.block(Vector3(-AN - 1.5, HON - 0.5, z), Vector3(PAL[0], TEC, z + 1.5), "ru_big")
+	k.block(Vector3(PAL[0], HON - 0.5, z), Vector3(PAL[1], PAL[2] - 0.5, z + 1.5), "ru_big")
+	k.block(Vector3(PAL[0], PAL[2] + 2.5, z), Vector3(PAL[1], TEC, z + 1.5), "ru_big")
+	k.block(Vector3(PAL[1], HON - 0.5, z), Vector3(REN_S[0], TEC, z + 1.5), "ru_big")
+	k.block(Vector3(REN_S[0], HON - 0.5, z), Vector3(REN_S[1], HON, z + 1.5), "ru_floor")
+	k.block(Vector3(REN_S[0], HON + 0.5, z), Vector3(REN_S[1], HON + 3.0, z + GR), "ru_big")
+	k.block(Vector3(REN_S[0], HON + 3.0, z), Vector3(REN_S[1], TEC, z + 1.5), "ru_big")
+	k.block(Vector3(REN_S[1], HON - 0.5, z), Vector3(AN + 1.5, TEC, z + 1.5), "ru_big")
+	# el friso: cornisa de una mano, con dos huecos. Debajo, canes que la sujetan
+	for q: Array in FRISO:
+		k.slab(Vector3(q[1], PAL[2] - 0.55, z - 0.42), Vector3(q[0], PAL[2], z + 0.02), "ru_stone", true, 0.03)
+		k.slab(Vector3(q[1] + 0.04, PAL[2] - 0.42, z - 0.46), Vector3(q[0] - 0.04, PAL[2] - 0.24, z - 0.4), "ru_gold", false, 0.015)
+		var n := maxi(int((float(q[0]) - float(q[1])) / 1.1), 1)
+		for i in n:
+			k.bevel_box(Vector3(lerpf(q[1], q[0], (i + 0.5) / n), PAL[2] - 0.72, z - 0.14), Vector3(0.26, 0.34, 0.28), "ru_stone", 0.0, false, 0.07)
+	_palomar()
+	_cripta()
+
+func _palomar() -> void:
+	var a := Vector3(PAL[0] - 0.9, PAL[2], S1 + 1.5)
+	var b := Vector3(PAL[1] + 0.9, PAL[2] + 2.9, S1 + 5.0)
+	k.block(Vector3(PAL[0], PAL[2] - 0.5, S1), Vector3(PAL[1], PAL[2], S1 + 1.5), "ru_floor")
+	k.block(Vector3(a.x, a.y - 0.5, a.z), Vector3(b.x, a.y, b.z), "ru_floor")
+	k.block(Vector3(a.x - 0.4, a.y - 0.5, a.z), Vector3(a.x, b.y, b.z), "ru_wall")
+	k.block(Vector3(b.x, a.y - 0.5, a.z), Vector3(b.x + 0.4, b.y, b.z), "ru_wall")
+	k.block(Vector3(a.x - 0.4, a.y - 0.5, b.z), Vector3(b.x + 0.4, b.y, b.z + 0.4), "ru_dark")
+	k.block(Vector3(a.x - 0.4, b.y, a.z), Vector3(b.x + 0.4, b.y + 0.4, b.z + 0.4), "ru_dark")
+	# nidales de barro: donde guardaban los sellos. En cada uno, un tapón con su marca; tres se han caído
+	var r := RandomNumberGenerator.new()
+	r.seed = 13
+	for y in 4:
+		k.slab(Vector3(a.x, a.y + 0.42 + 0.56 * y, b.z - 0.42), Vector3(b.x, a.y + 0.48 + 0.56 * y, b.z), "ru_stone", false, 0.02)
+		for x in 8:
+			var px := lerpf(a.x, b.x, (x + 0.5) / 8)
+			k.slab(Vector3(px - 0.33, a.y + 0.48 + 0.56 * y, b.z - 0.4), Vector3(px - 0.27, a.y + 0.98 + 0.56 * y, b.z), "ru_stone", false, 0.02)
+			if r.randf() < 0.72:
+				k.cyl(Vector3(px + 0.03, a.y + 0.68 + 0.56 * y, b.z - 0.2), 0.17, 0.12, "ru_red", false, Basis(Vector3.RIGHT, PI * 0.5), 12)
+				k.bevel_box(Vector3(px + 0.03, a.y + 0.68 + 0.56 * y, b.z - 0.27), Vector3(0.05, 0.2, 0.03), "ru_dark", r.randf() * 60.0 - 30.0, false, 0.01)
+	for i in 3:
+		k.cyl(Vector3(a.x + 0.7 + 0.9 * i, a.y + 0.06, b.z - 0.8 - 0.3 * (i % 2)), 0.17, 0.12, "ru_red", false, Basis(Vector3.UP, i * 1.1), 12)
+	k.slab(Vector3(b.x - 1.0, a.y, a.z + 0.4), Vector3(b.x, a.y + 0.8, a.z + 1.7), "ru_stone", true, 0.05)      # el banco del que sellaba
+	_moneda("M2", Vector3(b.x - 0.72, a.y + 1.15, a.z + 1.05))
+	_fuego(Vector3(a.x + 0.4, a.y, a.z + 0.5), 7.0, 2.0)
+
+## La base 27: la única sin columna. Detrás, una rendija a ras de arena; dentro, quien talló las columnas.
+func _cripta() -> void:
+	var zc := S1 + GR
+	var a := Vector3(REN_S[0] - 2.2, HON, S1 + 1.5)
+	var b := Vector3(REN_S[1] + 0.5, HON + 3.0, S1 + 8.6)
+	k.cyl(Vector3(7.0, HON + 0.1, 14.9), 0.85, 0.2, "ru_stone", true, Basis(), 20)
+	k.cyl(Vector3(7.0, HON + 0.26, 14.9), 0.68, 0.14, "ru_gold", false, Basis(), 20)
+	k.cyl(Vector3(7.0, HON + 0.34, 14.9), 0.56, 0.06, "ru_dark", false, Basis(), 20)
+	for y: float in [0.62]:                     # el mismo canto de bronce de las otras rendijas
+		k.bevel_box(Vector3((REN_S[0] + REN_S[1]) * 0.5, HON + y, S1 - 0.02), Vector3(REN_S[1] - REN_S[0] - 0.1, 0.2, 0.05), "ru_gold", 0.0, false, 0.015)
+	k.block(Vector3(a.x - 0.4, HON - 0.5, a.z), Vector3(b.x + 0.4, HON, b.z + 0.4), "ru_floor")
+	k.block(Vector3(a.x - 0.4, HON, a.z), Vector3(a.x, b.y, b.z + 0.4), "ru_dark")
+	k.block(Vector3(b.x, HON, a.z), Vector3(b.x + 0.4, b.y, b.z + 0.4), "ru_dark")
+	k.block(Vector3(a.x, HON, b.z), Vector3(b.x, b.y, b.z + 0.4), "ru_wall")
+	k.block(Vector3(a.x - 0.4, b.y, a.z), Vector3(b.x + 0.4, b.y + 0.4, b.z + 0.4), "ru_dark")
+	# el sepulcro, a un lado para no cortar la salida, con el primer plano del Templo tallado en la tapa
+	var t := Vector3(a.x + 0.85, HON, b.z - 2.6)
+	k.slab(t + Vector3(-0.6, 0, -1.2), t + Vector3(0.6, 0.72, 1.2), "ru_stone", true, 0.06)
+	k.slab(t + Vector3(-0.72, 0.72, -1.32), t + Vector3(0.72, 0.92, 1.32), "ru_stone", true, 0.06)
+	for q: Array in [[0.0, 0.0, 0.5, 0.5], [-0.38, -0.7, 0.3, 0.4], [0.38, -0.7, 0.3, 0.4], [-0.4, 0.0, 0.2, 0.44], [0.4, 0.0, 0.2, 0.44], [-0.36, 0.72, 0.34, 0.4], [0.36, 0.72, 0.34, 0.4], [0.0, 1.05, 0.26, 0.26]]:
+		k.slab(t + Vector3(float(q[0]) - float(q[2]) * 0.5, 0.92, float(q[1]) - float(q[3]) * 0.5), t + Vector3(float(q[0]) + float(q[2]) * 0.5, 0.945, float(q[1]) + float(q[3]) * 0.5), "ru_gold", false, 0.01)
+	# en la pared, sus herramientas y la huella de su mano: la reliquia
+	var m := Vector3((a.x + b.x) * 0.5 + 0.7, HON + 1.5, b.z)
+	k.slab(m + Vector3(-0.6, -0.65, -0.16), m + Vector3(0.6, 0.65, 0.0), "ru_stone", false, 0.06)
+	k.slab(m + Vector3(-0.75, -0.85, -0.3), m + Vector3(0.75, -0.65, 0.0), "ru_stone", true, 0.05)
+	var h := Node3D.new()
+	h.position = m + Vector3(0, -0.05, -0.17)
+	add_child(h)
+	var mm := _mat(false, Color(1.0, 0.78, 0.35))
+	mm.albedo_color = Color(0.3, 0.2, 0.12)
+	var palma := BoxMesh.new()
+	palma.size = Vector3(0.19, 0.2, 0.03)
+	SealTemple.mesh_node(h, palma, mm, Vector3(0, -0.06, 0))
+	for i in 5:
+		var d := CapsuleMesh.new()
+		d.radius = 0.021; d.height = [0.15, 0.17, 0.19, 0.17, 0.14][i]
+		var w := SealTemple.mesh_node(h, d, mm, Vector3(-0.076 + 0.05 * (i - 1), 0.1 + [0, 0.02, 0.04, 0.02, 0][i], 0) if i else Vector3(-0.14, -0.03, 0))
+		w.rotation.z = 0.75 if i == 0 else (2.5 - i) * 0.07
+		w.scale.z = 0.6
+	piezas["R13"] = {"n": h, "p": m + Vector3(0, -0.9, -0.9), "m": mm, "queda": true}
+	for i in 3:
+		k.box_basis(Vector3(b.x - 0.08, HON + 1.2 + 0.05 * i, a.z + 3.0 + 0.45 * i), Vector3(0.05, 0.9 - 0.12 * i, 0.08), Basis(Vector3.RIGHT, 0.12 * (i - 1)), "ru_bronze", false)
+	_fuego(Vector3(b.x - 0.45, HON, b.z - 0.5), 8.5, 2.3)
+	_fuego(Vector3(a.x + 0.45, HON, a.z + 0.6), 7.0, 1.6)
+
+func _columna_sola() -> void:
+	var p := Vector3(9.55, 0.0, 0.5)
+	k.cyl(p + Vector3.UP * (HON - 0.5) * 0.5, 0.2, -HON - 0.5, "ru_stone", false, Basis(), 14)
+	for y in 4: k.cyl(p + Vector3.UP * (-1.4 - 1.5 * y), 0.23, 0.07, "ru_dark", false, Basis(), 14)
+	k.cyl(p + Vector3.UP * -0.4, 0.25, 0.14, "ru_gold", false, Basis(), 14)
+	k.bevel_box(p + Vector3.UP * -0.16, Vector3(0.42, 0.32, 0.42), "ru_stone", 0.0, true, 0.03)
+	k.collider(p + Vector3.UP * (HON - 0.32) * 0.5, Vector3(0.4, -HON - 0.32, 0.4))
+	_moneda("M1", p + Vector3.UP * 1.05)
+
+## Moneda de los Trazadores: disco de bronce con su línea, que gira despacio
+func _moneda(id: String, p: Vector3) -> void:
+	var n := Node3D.new()
+	n.position = p
+	add_child(n)
+	var kk := RuinsKit.new(n, "Moneda")
+	kk.chunk_size = 1000000.0
+	kk.cyl(Vector3.ZERO, 0.2, 0.04, "ru_gold~", false, Basis(Vector3.RIGHT, PI * 0.5), 20)
+	kk.cyl(Vector3.ZERO, 0.15, 0.055, "ru_bronze~", false, Basis(Vector3.RIGHT, PI * 0.5), 20)
+	kk.box_basis(Vector3.ZERO, Vector3(0.035, 0.24, 0.07), Basis(Vector3.BACK, 0.5), "ru_gold~", false)
+	kk.commit()
+	piezas[id] = {"n": n, "p": p - Vector3.UP * 0.9, "m": null, "queda": false}
+
+const VOZ_CANTERO := [["QUIEN TALLÓ", "«Conté veintiséis columnas para el Templo. La mía no lleva peso: está aquí abajo.»"],
+	["QUIEN TALLÓ", "«Si has llegado arrastrándote, ya sabes lo que sabíamos nosotros: se entra agachando la cabeza.»"]]
+func _tick_piezas(dt: float) -> void:
+	var q := to_local(player.global_position)
+	for id: String in piezas:
+		var e: Dictionary = piezas[id]
+		if hechos.has(id): continue
+		if not e.queda: (e.n as Node3D).rotation.y += dt * 1.6
+		if q.distance_to(e.p) > (1.35 if e.queda else 1.2): continue
+		_coge(id)
+		suena.emit("chime", 0.8, 1.1)
+		_hecho(id)
+		if id == "R13": voz.emit(VOZ_CANTERO)
+
+func _coge(id: String) -> void:
+	var e: Dictionary = piezas[id]
+	if e.queda: _enciende(e.m, 1.8)
+	else: (e.n as Node3D).visible = false
+
+# ------------------------------------------------------------------ EL PASO DE VUELTA
+
+## Galería de servicio por fuera del muro este: baja de la galería a la puerta. La abre el Sello.
+func _vuelta() -> void:
+	var x0 := AN + 1.5
+	var x1 := AN + 4.2
+	var zp := 4.0                            # pie de la rampa, en el pasillo de la puerta
+	var za := -11.6
+	k.ramp(Vector3((x0 + x1) * 0.5, 5.0, za), Vector3((x0 + x1) * 0.5, 0.0, zp - 0.6), x1 - x0, "ru_floor", 0.4)
+	k.block(Vector3(x0, -0.5, zp), Vector3(x1, 0.0, zp - 0.7), "ru_floor")
+	k.block(Vector3(x0, 4.5, za), Vector3(x1, 5.0, N0), "ru_floor")
+	k.block(Vector3(AN, 4.5, -14.3), Vector3(x0, 5.0, -16.2), "ru_floor")
+	k.block(Vector3(x1, -0.5, zp), Vector3(x1 + 0.5, 8.2, N0), "ru_wall")
+	k.block(Vector3(x0, 4.0, N0), Vector3(x1 + 0.5, 8.2, N0 - 0.5), "ru_dark")
+	var n := 6
+	for i in n:                              # techo a escalones, siguiendo la bajada
+		var a := lerpf(zp - 0.6, za, float(i) / n)
+		var b := lerpf(zp - 0.6, za, float(i + 1) / n)
+		var y := 5.0 * (i + 1) / n + 2.7
+		k.block(Vector3(x0, y, a), Vector3(x1, y + 0.4, b), "ru_dark")
+		if i: k.block(Vector3(x0, y - 5.0 / n, a - 0.01), Vector3(x1, y + 0.1, a - 0.25), "ru_stone")
+	k.block(Vector3(x0, 7.7, za), Vector3(x1, 8.2, N0), "ru_dark")
+	k.block(Vector3(x0, 2.7, zp), Vector3(x1, 3.1, zp - 0.7), "ru_dark")
+	k.portal(Vector3(AN - 0.05, 5.0, -15.25), 1.7, 2.4, 0.4, "ru_stone", false, 90.0)
+	var g := Node3D.new()
+	g.position = Vector3((x0 + x1) * 0.5, 0.0, zp + 0.18)
+	add_child(g)
+	puertas["vuelta"] = mech.gate(g, Vector3.ZERO, x1 - x0, 2.85)
+	_fuego(Vector3(x1 - 0.4, 5.0, -14.0), 9.0, 2.2)
+	# el portal del pasillo: al fondo, la luz del día
+	var p := Vector3(AN + 6.0, 0, 6.5)
+	k.portal(p + Vector3(-0.2, 0, 0), 2.6, 3.4, 0.6, "ru_stone", false, 90.0)
+	k.block(p + Vector3(0, 0, 2.5), p + Vector3(0.5, 5, 1.3), "ru_wall")
+	k.block(p + Vector3(0, 0, -1.3), p + Vector3(0.5, 5, -2.5), "ru_wall")
+	k.block(p + Vector3(0, 3.4, 1.3), p + Vector3(0.5, 5, -1.3), "ru_wall")
+	k.block(p + Vector3(0, -0.5, 1.3), p + Vector3(1.6, 0, -1.3), "ru_floor")
+	k.collider(p + Vector3(1.7, 2, 0), Vector3(0.3, 4, 2.6))
+	var d := QuadMesh.new()
+	d.size = Vector2(6.0, 7.0)
+	var md := StandardMaterial3D.new()
+	md.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	md.albedo_color = Color(1.0, 0.9, 0.72)
+	var w := SealTemple.mesh_node(self, d, md, p + Vector3(1.5, 1.7, 0))
+	w.rotation.y = -PI * 0.5
+	var l := OmniLight3D.new()
+	l.position = p + Vector3(0.3, 1.9, 0)
+	l.light_color = Color(1.0, 0.9, 0.72)
+	l.light_energy = 2.2
+	l.omni_range = 7.0
+	add_child(l)
+
+# ------------------------------------------------------------------ partida guardada y puntos de vuelta
+
+## Deja la sala como quedó: sin repetir premios ni carteles.
+func recuerda(marcas: Dictionary) -> void:
+	hechos = marcas
+	for id: String in cofres:
+		if hechos.has(id):
+			cofres[id].on = true
+			(cofres[id].t as Node3D).rotation.x = -1.7
+	for i in 3:
+		var on := hechos.has("firma%d" % (i + 1)) and (i < 2 or hechos.has("huida"))
+		firmas[i].on = on
+		if on:
+			_enciende(firmas[i].m)
+			_enciende(firmas[i].luz, 3.0)
+	if hechos.has("huida"):                  # la esfera sigue contra el muro donde se paró
+		bola.stay = true
+		bola.s = bola.len
+		(bola.node as Node3D).position = (bola.path as Array)[-1]
+	if hechos.has("cork"): _enciende(losa.m)
+	if hechos.has("espigas"):
+		for e in espigas: _enciende(e.m)
+	if hechos.has("sello"): _enciende(sello.m, 4.0)
+	for id: String in piezas:
+		if hechos.has(id): _coge(id)
+
+## Sitios a los que se vuelve: [desde qué logro vale, dónde, radio, vuelta, mirada, nombre]
+func puntos() -> Array:
+	return [["", Vector3(14.6, 0, 6.5), 2.2, Vector3(14.6, 0, 6.5), Vector3.LEFT, ""],
+		["parejas", Vector3(-8.6, 0, 7.0), 2.2, Vector3(-8.6, 0, 7.0), Vector3.FORWARD, "LA ESCALERA QUE OLVIDA"],
+		["rueda", Vector3(-9.3, 5, -15.6), 2.0, Vector3(-8.6, 5, -15.4), Vector3.RIGHT, "LA GALERÍA"],
+		["rueda", celda(Vector2i(6, 0)) + Vector3(0, 0, 2.6), 1.6, celda(Vector2i(6, 0)) + Vector3(0, 0, 2.8), Vector3.FORWARD, "EL LABERINTO"],
+		["firma2", celda(Vector2i(3, 2)), 1.2, celda(Vector2i(3, 2)), Vector3.FORWARD, "EL CORREDOR DE LA ESFERA"],
+		["huida", celda(Vector2i(7, 4)), 1.2, celda(Vector2i(7, 4)), Vector3.LEFT, "EL ÚLTIMO TRAMO"],
+		["", Vector3(1.9, HON, 21.0), 2.2, Vector3(1.9, HON, 21.0), Vector3.RIGHT, "LA CRIPTA DEL CANTERO"],
+		["", Vector3(-1.8, PAL[2], 19.6), 1.4, Vector3(-1.8, PAL[2], 19.6), Vector3.FORWARD, "EL PALOMAR DEL SELLO"]]
+
+## Adónde ir ahora (para el rombo) y qué se pide.
+func objetivo() -> Array:
+	if not hechos.has("rueda"):
+		if not hechos.has("parejas"): return ["LAS PAREJAS", "Cruza al otro lado: cada columna sube a su pareja", Vector3(-6.0, 1.4, 7.0)]
+		return ["LA ESCALERA QUE OLVIDA", "Sube a la galería y gira la rueda", rueda.p + Vector3.UP * 1.2]
+	var n := firmas.filter(func(e): return e.on).size()
+	if n < 3:
+		var q := to_local(player.global_position)
+		return ["EL LABERINTO", "Enciende las tres firmas del cantero  (%d/3)" % n, celda(Vector2i(6, 0)) + Vector3(0, 1.6, 2.2) if q.z > MZ or q.y > HON + 3.0 else null]
+	if not hechos.has("sello"):
+		return ["EL SELLO DEL SALTO", "La losa de contrapeso sube a la galería", sello.p + Vector3.UP * 1.6 if to_local(player.global_position).y > 4.0 else celda(Vector2i(1, 5)) + Vector3.UP * 1.8]
+	return ["SELLO 1 DE 7", "El paso de la galería baja a la salida. Quedan secretos: %d/9" % secretos(), null]
+
+const SECRETOS := ["K01", "K02", "K03", "K05", "M1", "M2", "R13", "espigas", "cork"]
+func secretos() -> int:
+	return SECRETOS.filter(func(s): return hechos.has(s)).size()
+
+func fuera(p: Vector3) -> bool: return p.x > AN + 6.3 and absf(p.z - 6.5) < 1.5 and p.y < 3.0
+
+## Si la esfera te alcanza (o te quedas a este lado) y tapa la rendija, vuelve a su rampa y la firma se apaga.
+var _esf_t := 0.0
+func _tick_esfera(dt: float) -> void:
+	(bola.cs as CollisionShape3D).disabled = float(bola.s) >= 0.0 and not bola.stay
+	if hechos.has("huida"): return
+	var q := to_local(player.global_position)
+	if q.y < HON + 2.5 and q.distance_to(celda(Vector2i(7, 3))) < 1.0 and firmas[2].on:
+		_hecho("huida")
+		return
+	if float(bola.s) >= 0.0 and not bola.stay:
+		_rueda_t -= dt
+		if _rueda_t <= 0.0:
+			_rueda_t = 0.42
+			suena.emit("roll", clampf(1.3 - q.distance_to((bola.node as Node3D).position) / 16.0, 0.15, 1.0), 0.4)
+	if not bola.stay:
+		_esf_t = 0.0
+		return
+	_esf_t += dt
+	if _esf_t > 2.6:
+		_esf_t = 0.0
+		mech.reset(bola)
+		bola.stay = false
+		(bola.node as Node3D).position = (bola.path as Array)[0]
+		(bola.node as Node3D).visible = true
+		firmas[2].on = false
+		_enciende(firmas[2].m, 0.05)
+		_enciende(firmas[2].luz, 0.05)
+		hechos.erase("firma3")
+		suena.emit("stone", 0.9, 0.6)
+		pista.emit("La esfera vuelve a su rampa: pisa la firma y corre hasta la rendija")
+var _rueda_t := 0.0
+
 func _physics_process(dt: float) -> void:
 	if player == null or sello.is_empty(): return
 	reloj += dt
@@ -609,6 +925,8 @@ func _physics_process(dt: float) -> void:
 	_tick_firmas()
 	_tick_espigas()
 	_tick_cofres()
+	_tick_piezas(dt)
+	_tick_esfera(dt)
 	var q := to_local(player.global_position)
 	if not hechos.has("rueda") and q.distance_to(rueda.p) < 1.1:
 		_hecho("rueda")

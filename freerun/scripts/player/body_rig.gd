@@ -1626,7 +1626,8 @@ func _hang_support(dt: float) -> void:
 		var sgn := -1.0 if side == "l" else 1.0
 		# tangent = n × UP: con el atleta mirando a la pared (-n), +tangent es su izquierda
 		var pt := edge - tangent * sgn * HANG_HAND_SPREAD - n * HANG_HAND_IN
-		targets["h" + side] = Vector3(pt.x, top + HAND_R * 0.6, pt.z)
+		var ps := _hang_pasos("h" + side, base, tangent, dt)
+		targets["h" + side] = Vector3(pt.x, top + HAND_R * 0.6 + ps.y * 0.09, pt.z) + tangent * ps.x + n * ps.y * 0.04
 	# El cuerpo cuelga de las manos: hombros bajo ellas y pegados a la pared
 	var delta := Vector3.ZERO
 	for side in ["l", "r"]:
@@ -1656,8 +1657,10 @@ func _hang_support(dt: float) -> void:
 		_ik(joints["shoulder_" + side], joints["elbow_" + side], targets["h" + side], ARM_L1, ARM_L2, pole, 1.0, 1.0)
 		_flat_hand(side, 1.0)
 	# Los dos pies en la pared con las rodillas recogidas: uno alto y otro más bajo
-	_wall_foot(edge, n, tangent, top - HANG_FOOT_DOWN, 0.95)
-	_wall_foot(edge, n, tangent, top - HANG_FOOT_HI, 0.95, "l")
+	var pr := _hang_pasos("fr", base, tangent, dt)
+	var pl := _hang_pasos("fl", base, tangent, dt)
+	_wall_foot(edge + tangent * pr.x + n * pr.y * 0.1, n, tangent, top - HANG_FOOT_DOWN + pr.y * 0.05, 0.95)
+	_wall_foot(edge + tangent * pl.x + n * pl.y * 0.1, n, tangent, top - HANG_FOOT_HI + pl.y * 0.05, 0.95, "l")
 	if human:
 		for side in ["l", "r"]:
 			# Muñeca a la altura de la arista y algo fuera de la pared; la palma apoya encima y los
@@ -1666,6 +1669,41 @@ func _hang_support(dt: float) -> void:
 			human.hand_goals[side] = [(targets["h" + side] as Vector3) - Vector3.UP * 0.03 + n * 0.06,
 				(-Vector3.UP * 0.75 + out * 0.55 + n * 0.35).normalized(), (-n - Vector3.UP * 0.35).normalized()]
 var _hang_off := Vector3.ZERO
+
+## De lado por una cornisa las manos y los pies dan pasos: cada uno se queda clavado donde se apoyó mientras
+## el cuerpo avanza y pasa al sitio siguiente (mano y pie contrario a la vez). En el salto lateral, primero la mano y
+## el pie de delante y luego los otros. Devuelve (desvío a lo largo de la cornisa, altura del paso 0-1).
+const HANG_PASO := 0.46
+var _hp := {}
+func _hang_pasos(c: String, base: Vector3, tg: Vector3, dt: float) -> Vector2:
+	var s := base.dot(tg)
+	var q: Dictionary = _hp.get(c, {})
+	if q.is_empty() or player.state_time < 0.05 or absf(float(q.s) - s) > 0.6:
+		q = {"s": s, "d": 0.0, "v": 0.0}
+		_hp[c] = q
+	q.v = lerpf(q.v, absf(s - float(q.s)) / maxf(dt, 0.001), 1.0 - exp(-10.0 * dt))
+	var izq := c.ends_with("l")
+	var d := 0.0
+	var alza := 0.0
+	if player.hang.has("paso"):
+		var h: Dictionary = player.hang.paso
+		var a := (h.de as Vector3).dot(tg)
+		var b := (h.a as Vector3).dot(tg)
+		var delante := izq == (b > a)                       # +tangent es su izquierda
+		var u: float = h.u
+		var w := smoothstep(0.16, 0.66, u) if delante else smoothstep(0.42, 0.94, u)
+		if c.begins_with("f"): w = smoothstep(0.12, 0.8, u) if delante else smoothstep(0.24, 0.9, u)
+		d = lerpf(a, b, w) - s
+		alza = 1.6 * sin(PI * w)
+	else:
+		var f := s / HANG_PASO + (0.5 if c in ["hl", "fr"] else 0.0)
+		var r := f - floorf(f)
+		var m := smoothstep(0.5, 1.0, r)
+		d = (floorf(f) + m - f + 0.25) * HANG_PASO * clampf(float(q.v) / 0.5, 0.0, 1.0)
+		alza = sin(PI * m) * clampf(float(q.v) / 0.8, 0.0, 1.0)
+	q.d = lerpf(float(q.d) - (s - float(q.s)), d, 1.0 - exp(-26.0 * dt))
+	q.s = s
+	return Vector2(q.d, alza)
 var _lim_state := -1
 
 ## Subida a un borde: las manos se quedan apoyadas encima del muro (empujan) mientras el cuerpo

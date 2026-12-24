@@ -339,7 +339,7 @@ func t_slide() -> void:
 	check("Slide: llega corriendo normal, sin adelantar las manos como contra una pared (%d fotogramas)" % st.manos, st.manos == 0, "")
 	check("Slide: ni la mano levantada ni la cabeza tocan la viga (%.0f cm)" % (st.roza * 100.0), st.roza > 0.02 and st.roza < 2.0, "")
 	check("Slide: se levanta sobre el pie de delante, que no resbala (%.0f cm)" % (st.corre * 100.0), st.corre < 0.06, "")
-	check("Slide: las muñecas no se doblan más de lo humano (%.0f°) y la mano roza el suelo con la palma" % st.dobla, st.dobla < 60.0 and st.get("roza_n", 0) > 5 and st.palma < -0.4, str(st))
+	check("Slide: las muñecas no se doblan más de lo humano (%.0f°) y la mano roza el suelo con la palma" % st.dobla, st.dobla < 60.0 and st.get("roza_n", 0) > 5 and st.palma < -0.2 and st.palma_s / st.roza_n < -0.5, str(st))
 	check("Slide: sale corriendo (%.1f m/s)" % player.speed(), player.speed() > 3.0 and player.state == PlayerController.State.GROUND, "")
 	beam.queue_free()
 	# Barra alta (pasa de pie) y caja (se salta, no se desliza): no hay slide
@@ -365,7 +365,9 @@ func _munecas_malla(st: Dictionary) -> void:
 		st.dobla = maxf(st.get("dobla", 0.0), rad_to_deg(a.angle_to(b)))
 		if (sk.global_transform * h.origin).y < 0.13:
 			st.roza_n = st.get("roza_n", 0) + 1
-			st.palma = maxf(st.get("palma", -1.0), (sk.global_transform.basis.orthonormalized() * game.rig.human._palma(h.basis, sd)).y)
+			var pn: float = (sk.global_transform.basis.orthonormalized() * game.rig.human._palma(h.basis, sd)).y
+			st.palma = maxf(st.get("palma", -1.0), pn)                # el peor fotograma: nunca de dorso
+			st.palma_s = st.get("palma_s", 0.0) + pn
 
 ## RENDIJA: muro abajo, muro arriba y 50 cm entre los dos.
 func t_rendija() -> void:

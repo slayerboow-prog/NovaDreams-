@@ -40,7 +40,7 @@ func _ready() -> void:
 	if arg.has("vistas"):
 		await _vistas()
 	else:
-		for c in (arg.get("solo", "parejas,olvida,laberinto,esfera,trampas,espigas") as String).split(","):
+		for c in (arg.get("solo", "parejas,olvida,laberinto,esfera,trampas,espigas,cripta,friso,columna,vuelta,guardado") as String).split(","):
 			await call("_" + c)
 		print("SALA DEL SALTO %d/%d" % [bien, bien + mal])
 	get_tree().quit(1 if mal else 0)
@@ -89,12 +89,12 @@ func anda(p: Vector3, corre := false, mx := 260, cerca := 0.35) -> bool:
 	return false
 
 ## De pie en un apoyo: apunta y SALTO, como un jugador
-func salta(p: Vector3, mx := 130) -> bool:
+func salta(p: Vector3, mx := 130, tras := 5) -> bool:
 	var st := {"n": 0}
 	_guion = func(it: InputIntent):
-		hacia(it, p - player.global_position, false, 0.5 if st.n < 5 else 1.0)
-		if st.n == 5: it.jump_pressed = true
-		it.jump_held = st.n > 4 and st.n < 24
+		hacia(it, p - player.global_position, false, 0.5 if st.n < tras else 1.0)
+		if st.n == tras: it.jump_pressed = true
+		it.jump_held = st.n >= tras and st.n < 24
 		if st.n > 30 and player.is_on_floor(): it.move = Vector2.ZERO
 		st.n += 1
 	for n in mx:
@@ -259,11 +259,116 @@ func _espigas() -> void:
 	await anda(Vector3(-10.0, 0, 12.9)); await frames(20)
 	ok(g.hechos.has("K01") and g.hechos.has("K03"), "los dos cofres ganados se abren", str(g.hechos.keys()))
 
+## La base sin columna, la rendija a ras de arena y la mano del cantero; y se vuelve a salir
+func _cripta() -> void:
+	await pon(Vector3(4.35, -7, 11.5), Vector3.BACK)
+	_guion = func(it: InputIntent): hacia(it, Vector3((4.35 - player.global_position.x) * 1.2, 0, 2.0))
+	for n in 220:
+		await paso()
+		if player.global_position.z > 18.6 and player.state == PlayerController.State.GROUND: break
+	_guion = Callable()
+	ok(player.global_position.z > 18.4 and player.global_position.y < -6.5, "la rendija de la cripta se pasa corriendo", str(player.global_position))
+	await anda(g.piezas["R13"].p + Vector3(0, 0, -0.1), false, 260, 0.6)
+	await frames(10)
+	ok(g.hechos.has("R13"), "reliquia 13 y la voz del cantero", str(player.global_position))
+	await anda(Vector3(4.35, -7, 23.0), false, 260, 0.4)
+	_guion = func(it: InputIntent): hacia(it, Vector3((4.35 - player.global_position.x) * 1.2, 0, -2.0))
+	for n in 220:
+		await paso()
+		if player.global_position.z < 15.0 and player.state == PlayerController.State.GROUND: break
+	_guion = Callable()
+	ok(player.global_position.z < 15.4, "y se sale por donde se entró", str(player.global_position))
+
+func _friso() -> void:
+	await pon(Vector3(8.6, 0, 13.2), Vector3(-0.3, 0, 1))
+	var st := {"n": 0, "min": 99.0, "saltos": 0, "quieto": 0, "x": 99.0, "cuelga": 0}
+	_guion = func(it: InputIntent):
+		var q := player.global_position
+		st.n += 1
+		if player.state == PlayerController.State.HANG:
+			st.cuelga += 1
+			it.move = Vector2.ZERO
+			hacia(it, Vector3.LEFT, false)
+			st.quieto = st.quieto + 1 if absf(q.x - st.x) < 0.004 else 0
+			st.x = q.x
+			if st.quieto > 12: it.jump_pressed = true; st.quieto = 0; st.saltos += 1
+			it.jump_held = st.quieto < 3
+		elif st.cuelga == 0:
+			hacia(it, Vector3(7.0, 0, 17.0) - q, true)
+			if q.z > 14.35 and not st.has("j"): it.jump_pressed = true; st.j = true
+			it.jump_held = true
+		else: hacia(it, Vector3(-1.8, 0, 19.0) - q, false)
+	for i in 1100:
+		await paso()
+		var q := player.global_position
+		if st.cuelga > 0: st.min = minf(st.min, q.y)
+		if arg.has("traza") and i % 15 == 0: print("F %d %s %s" % [i, q, PlayerController.STATE_NAMES[player.state]])
+		if player.is_on_floor() and q.z > 17.6 or q.y < -4.0: break
+	ok(player.global_position.z > 17.4 and player.global_position.y > 2.4, "el friso se cruza colgado hasta el Palomar", "%s · colgado %d · saltos %d" % [player.global_position, st.cuelga, st.saltos])
+	_guion = Callable()
+	await anda(g.piezas["M2"].p + Vector3(-0.6, 0, 0), false, 260, 0.35)
+	await frames(10)
+	ok(g.hechos.has("M2"), "moneda 2, en el banco del Palomar", str(player.global_position))
+
+func _columna() -> void:
+	await pon(Vector3(9.55, 0, 4.2), Vector3.FORWARD)
+	await anda(Vector3(9.55, 0, 3.45), false, 90, 0.15)
+	var llega := await salta(Vector3(9.55, 0, 0.5))
+	ok(llega and g.hechos.has("M1"), "La Columna Sola: precisión y moneda 1", str(player.global_position))
+	await frames(20)
+	if arg.has("traza"): _traza()
+	for t in ([int(arg.tras)] if arg.has("tras") else [0, 3, 6, 9]):           # pulse cuando pulse durante la media vuelta
+		await pon(Vector3(9.55, 0, 0.5), Vector3.FORWARD)
+		ok(await salta(Vector3(9.55, 0, 3.7), 130, t), "y se vuelve de un salto (SALTO %d fotogramas después del joystick)" % t, str(player.global_position))
+
+func _traza() -> void:
+	for i in 100:
+		await get_tree().physics_frame
+		if i % 5 == 0: print("T %d %s %s v%s" % [i, player.global_position, PlayerController.STATE_NAMES[player.state], player.velocity])
+
+func _vuelta() -> void:
+	ok(float(g.puertas.vuelta.k) < 0.05 or g.hechos.has("sello"), "el paso de vuelta está cerrado hasta tener el Sello")
+	g._hecho("sello")
+	await pon(Vector3(9.4, 5, -14.6), Vector3.RIGHT)
+	await frames(90)
+	await anda(Vector3(13.8, 5, -15.2), false, 260, 0.5)
+	await anda(Vector3(13.8, 5, -12.0), true, 260, 0.7)
+	await anda(Vector3(13.8, 0, 3.4), true, 300, 0.7)
+	await anda(Vector3(14.2, 0, 6.4), false, 260, 0.6)
+	ok(absf(player.global_position.y) < 0.3 and player.global_position.z > 5.2, "por el paso se baja corriendo a la puerta", str(player.global_position))
+	var n := 0
+	for id in SalaSalto.SECRETOS: if g.hechos.has(id): n += 1
+	ok(g.secretos() == n, "cuenta de secretos", "%d de 9" % n)
+
+## Se entra de nuevo con la partida guardada: todo como quedó y sin repetir premios
+func _guardado() -> void:
+	var m := {}
+	for q in ["parejas", "rueda", "firma1", "firma2", "firma3", "huida", "sello", "K01", "espigas", "cork", "M1", "M2", "R13"]: m[q] = true
+	var o := SalaSalto.new()
+	o.position = Vector3(40, 0, 0)
+	game.add_child(o)
+	o.setup(player)
+	var oye := []
+	o.logro.connect(func(id): oye.append(id))
+	o.recuerda(m)
+	await frames(120)
+	ok(float(o.puertas.laberinto.k) > 0.95 and float(o.puertas.sello.k) > 0.95 and float(o.puertas.vuelta.k) > 0.95, "guardado: las tres puertas siguen abiertas", "%.2f %.2f %.2f" % [o.puertas.laberinto.k, o.puertas.sello.k, o.puertas.vuelta.k])
+	ok(o.firmas[0].on and o.firmas[1].on and o.firmas[2].on and bool(o.bola.stay) and not (o.piezas["M1"].n as Node3D).visible, "guardado: firmas, esfera y monedas como quedaron")
+	ok(oye.is_empty() and o.cofres["K01"].on and not o.cofres["K02"].on, "guardado: no se repite ningún premio", str(oye))
+	var p := SalaSalto.new()                 # a medias: la esfera empezada no cuenta
+	p.position = Vector3(80, 0, 0)
+	game.add_child(p)
+	p.setup(player)
+	p.recuerda({"rueda": true, "firma1": true, "firma2": true, "firma3": true})
+	ok(not p.firmas[2].on and p.firmas[1].on, "guardado: la huida de la esfera se repite si no se acabó")
+	o.queue_free(); p.queue_free()
+
 func _vistas() -> void:
 	cam = Camera3D.new(); add_child(cam); cam.fov = 70; game.ui.visible = false
 	DirAccess.make_dir_recursive_absolute(arg.vistas)
 	var v := [[Vector3(10, 2.2, 6.5), Vector3(-6, 0.5, 2)], [Vector3(-9.5, 7.2, -15.5), Vector3(5, -7, 0)], [Vector3(0, 10, 3), Vector3(0, -7, -8.6)],
-		[SalaSalto.celda(Vector2i(6, 0)) + Vector3(0, 1.7, 0), SalaSalto.celda(Vector2i(3, 0)) + Vector3.UP * 0.8], [SalaSalto.celda(Vector2i(5, 3)) + Vector3(0, 1.7, 0), SalaSalto.celda(Vector2i(0, 3)) + Vector3.UP * 1.8], [Vector3(9.8, 2.4, 14.4), Vector3(-9, 0, 12.6)]]
+		[SalaSalto.celda(Vector2i(6, 0)) + Vector3(0, 1.7, 0), SalaSalto.celda(Vector2i(3, 0)) + Vector3.UP * 0.8], [SalaSalto.celda(Vector2i(5, 3)) + Vector3(0, 1.7, 0), SalaSalto.celda(Vector2i(0, 3)) + Vector3.UP * 1.8], [Vector3(9.8, 2.4, 14.4), Vector3(-9, 0, 12.6)],
+		[Vector3(6, 2.5, 8), Vector3(-1, 2.0, 17)], [Vector3(6, -4.6, 9.5), Vector3(4.6, -6.6, 17)], [Vector3(5.6, -4.9, 19.2), Vector3(2.0, -6.2, 25)], [Vector3(-1.0, 4.6, 17.6), Vector3(-2.4, 3.3, 21.5)], [Vector3(-2, 7.0, -14.6), Vector3(11, 5.8, -15.4)], [Vector3(13.85, 6.6, -13), Vector3(13.85, 2.5, 0)], [Vector3(12.8, 1.9, 6.5), Vector3(17, 1.6, 6.5)], [Vector3(8.6, 1.8, 8.0), Vector3(9.5, -1.0, -1)]]
 	for i in v.size():
 		cam.global_position = v[i][0]; cam.look_at(v[i][1]); cam.make_current()
 		for n in 6: await get_tree().process_frame

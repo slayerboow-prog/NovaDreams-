@@ -1472,23 +1472,36 @@ var batida_uno := false                  # salto en carrera: batida a un pie
 
 ## ¿SALTO va a ser un salto de precisión? (joystick delante, sin truco pedido y sin una pared pegada delante)
 func _va_de_precision() -> bool:
-	if intent.move.length() <= 0.2 or wish_dir().normalized().dot(facing) <= 0.5 or flick_timer > 0.0 or kick_timer > 0.0 \
+	# A medio darse la vuelta (acaba de empujar el joystick hacia atrás) también: termina el giro en la flexión
+	var v0 := horizontal_velocity().length()
+	var girando := v0 > 0.02 and v0 < 1.6 and intent.move.length() > 0.7
+	if intent.move.length() <= 0.2 or (wish_dir().normalized().dot(facing) <= 0.5 and not girando) or flick_timer > 0.0 or kick_timer > 0.0 \
 			or cork_buffer > 0.0 or butterfly_buffer > 0.0 or mad_stage != 0 or not pending_twists.is_empty() or super_jump_q \
 			or (intent.rot.length() > 0.55 and not intent.stick_twist) or not hop_q.is_empty():
 		return false
-	var dir := ObstacleSensor.flat(facing).normalized()
+	var dir := ObstacleSensor.flat(wish_dir() if girando else facing).normalized()
 	for h in [0.5, 1.2]:
 		var fr: Vector3 = global_position + Vector3.UP * float(h)
 		if not sensor.ray(fr, fr + dir * (PRECISION_FLAT + 0.5)).is_empty():
-			var b := sensor.find_landing_edge(global_position, dir, 0.7, PRECISION_REACH, 1.25, 2.6)
+			var b := _borde_prec(dir)
 			return not b.is_empty() and not b.has("blocked")
 	return true
+
+## Dónde cae el salto de precisión. Si lo primero que hay queda muy por debajo (un cascote entre dos pilares) pero algo más
+## allá hay un apoyo a su altura y al alcance, va a ese: es al que está mirando.
+func _borde_prec(dir: Vector3) -> Dictionary:
+	var e := sensor.find_landing_edge(global_position, dir, 0.7, PRECISION_REACH, 1.25, 2.6)
+	if not e.is_empty() and not e.has("blocked") and float(e.dy) < -0.7:
+		var f := sensor.find_landing_edge(global_position, dir, 0.7, PRECISION_REACH, 1.25, 0.6)
+		if not f.is_empty() and not f.has("blocked"):
+			return f
+	return e
 
 func _precision_jump() -> void:
 	var dir := ObstacleSensor.flat(facing).normalized()
 	var edge := _buoy_target(dir, 0.6, 6.0)
 	if edge.is_empty():
-		edge = sensor.find_landing_edge(global_position, dir, 0.7, PRECISION_REACH, 1.25, 2.6)
+		edge = _borde_prec(dir)
 	if edge.has("blocked"):
 		edge = {}
 	if edge.is_empty():
@@ -4659,6 +4672,7 @@ func _try_precision_hop() -> bool:
 		dirs.append(wd.normalized())
 	dirs.append(ObstacleSensor.flat(facing).normalized())
 	var y0 := global_position.y
+	var bajo := []                              # cascote mucho más bajo entre medias: solo si no hay un apoyo mejor detrás
 	for dir in dirs:
 		var d := 1.0
 		while d <= 3.2:
@@ -4705,7 +4719,12 @@ func _try_precision_hop() -> bool:
 			# Sitio para el cuerpo encima
 			if not sensor.ray(to + Vector3.UP * 0.1, to + Vector3.UP * 1.7).is_empty():
 				break
+			if dy < -0.7:
+				if bajo.is_empty(): bajo = [to, dir]
+				continue
 			return _start_hop(to, {}, dir)
+	if not bajo.is_empty():
+		return _start_hop(bajo[0], {}, bajo[1])
 	# Fuste tumbado de través: largo, pero de lomo estrecho
 	var fu := _apoyo_mortal(dirs[0], y0, true)
 	var df := ObstacleSensor.flat(fu - global_position).length() if fu != Vector3.INF else 0.0
@@ -6084,6 +6103,9 @@ func _state_hang(dt: float) -> void:
 		return
 	if hang.has("body") and not _hang_follow():
 		return
+	if hang.has("paso"):
+		_hang_paso(dt)
+		return
 	if bar and (jump_buffer > 0.0 or intent.flick != Vector2.ZERO) and state_time > 0.08:
 		# Barra: soltarse balanceando hacia delante (lache), con mortal si hay botón de mortal
 		jump_buffer = 0.0
@@ -6102,6 +6124,8 @@ func _state_hang(dt: float) -> void:
 			global_position += tangent * lateral * t.shimmy_speed * dt
 			hang.can_stand = info.can_stand
 			hang.wall_point = info.wall_point
+	if jump_buffer > 0.0 and state_time > 0.08 and not bar and absf(lateral) > 0.6 and _hang_lado(tangent * signf(lateral)):
+		return
 	if jump_buffer > 0.0 and state_time > 0.08 and not bar and escalada.desde_colgado():
 		return
 	if jump_buffer > 0.0 and wish.dot(n) > 0.45 and state_time > 0.08:
@@ -6137,6 +6161,46 @@ func _state_hang(dt: float) -> void:
 		ledge_cooldown = 0.5
 		velocity = n * 1.0
 		_enter_air("fall")
+
+## Colgado, joystick a un lado + SALTO con la cornisa cortada: impulso lateral hasta el trozo siguiente.
+const LADO_MAX := 1.75
+func _hang_lado(d: Vector3) -> bool:
+	var n: Vector3 = hang.normal
+	var hueco := false
+	var k := 0.3
+	while k <= LADO_MAX:
+		var i := sensor.probe_ledge(global_position + d * k, -n)
+		var vale: bool = not i.is_empty() and absf(float(i.top_y) - float(hang.top_y)) < 0.4 and (i.normal as Vector3).dot(n) > 0.9
+		if not vale: hueco = true
+		elif hueco:
+			k += 0.22                             # las dos manos caben en el trozo nuevo
+			var j := sensor.probe_ledge(global_position + d * k, -n)
+			if j.is_empty(): j = i
+			var medio := global_position + Vector3.UP * 1.0
+			if not sensor.ray(medio, medio + d * (k + 0.25)).is_empty(): return false
+			jump_buffer = 0.0
+			var wp: Vector3 = j.wall_point
+			hang.paso = {"de": global_position, "a": Vector3(wp.x, float(j.top_y) - HANG_REACH, wp.z) + n * (CAPSULE_RADIUS + 0.05), "t": 0.0,
+				"dur": 0.34 + 0.12 * k, "i": j, "y0": hang.top_y, "u": 0.0}
+			_emit_move("Lateral Dyno", 1.0, {"difficulty": 0.4})
+			return true
+		k += 0.08
+	return false
+
+func _hang_paso(dt: float) -> void:
+	var q: Dictionary = hang.paso
+	q.t += dt
+	q.u = clampf(float(q.t) / float(q.dur), 0.0, 1.0)
+	var u: float = q.u
+	var e := smoothstep(0.0, 1.0, u)
+	global_position = (q.de as Vector3).lerp(q.a, e) + Vector3.UP * (0.16 * sin(PI * clampf((u - 0.12) / 0.88, 0.0, 1.0)) - 0.09 * sin(PI * clampf(u / 0.3, 0.0, 1.0)))
+	hang.top_y = lerpf(q.y0, q.i.top_y, e)
+	if u >= 1.0:
+		hang.erase("paso")
+		hang.top_y = q.i.top_y
+		hang.wall_point = q.i.wall_point
+		hang.can_stand = q.i.can_stand
+		global_position = q.a
 
 ## Colgado de algo que se mueve: el atleta lo acompaña. Si la pieza desaparece o cae a plomo, se suelta.
 func _hang_follow() -> bool:

@@ -4,6 +4,7 @@ extends OriginsRun
 ## y el Foro con sus tres mecanismos.
 ##   el peso (estatua sobre la losa) → palanca que saca la pasarela · el tiempo (interruptor y carrera) → la cámara del este
 ##   · la otra orilla. Con los tres, el Obelisco despierta.
+## Al norte, el Tajo de los Canteros (TajoCanteros) lleva a la primera sala del Templo.
 ## La obra viene cocida en assets/ruinas (en la web se descarga al entrar: RuinasPaquete).
 
 const DATOS := "res://assets/ruinas"
@@ -20,6 +21,7 @@ var plaza: MuestraRuinas
 var mec: Mecanismos
 var ext: RuinasExteriores
 var agua: RuinasAgua
+var tajo: TajoCanteros
 ## Lugares con historia: se nombran la primera vez que se pisan. [centro, radio, nombre, lo que cuenta]
 const LUGARES := [
 	[Vector3(29.5, 0, -7.5), 5.0, "LA GALERÍA DE LOS GUARDIANES", "Tres guardaban el agua del sur. Solo uno sigue en pie… y los carriles llevan a la losa."],
@@ -45,6 +47,8 @@ static func resumen() -> String:
 	var s := hecho()
 	if s.is_empty():
 		return "NUEVA AVENTURA"
+	if (s.get("sala1", {}) as Dictionary).has("sello"):
+		return "SELLO 1 DE 7"
 	return "FORO DESPIERTO" if bool(s.get("done", false)) else "MECANISMOS %d/3" % (s.get("palancas", []) as Array).size()
 
 static func entrar(g: Node) -> RuinasRun:
@@ -83,7 +87,7 @@ static func entrar(g: Node) -> RuinasRun:
 	o.cp = o._salida()
 	o._go(o.cp)
 	o._objetivo()
-	o.hud.title_card("RUINAS OLVIDADAS", "La Puerta del Origen")
+	o.hud.title_card("RUINAS OLVIDADAS", "La Puerta del Origen" if float(o.cp[0].x) < 0.0 else "El Tajo de los Canteros")
 	g._prewarm_shaders.call_deferred()
 	return o
 
@@ -148,6 +152,9 @@ func _levanta() -> void:
 			hud.objective(a, b)
 		else:
 			_objetivo())
+	tajo = TajoCanteros.new()
+	root.add_child(tajo)
+	tajo.montar(self, (hecho().get("sala1", {}) as Dictionary).duplicate())
 	for p in [[Vector3(20, 3.6, -12.2), 300], [Vector3(32.4, 3.6, 0), 310]]:   # la luz entra en las cámaras cuando se abren
 		var l := OmniLight3D.new()
 		l.position = p[0]
@@ -159,9 +166,13 @@ func _levanta() -> void:
 	_haz.visible = bool(hecho().get("done", false))
 
 func _salida() -> Array:
+	if String(hecho().get("en", "")) == "tajo":            # la última vez se quedó en el Templo: se sigue desde su puerta
+		tajo._visto = true
+		return [TajoCanteros.VUELTA, Vector3.FORWARD]
 	return [RuinasExteriores.LLEGADA, Vector3.RIGHT]
 
 func _teardown() -> void:
+	tajo.suelta()
 	player.manos_en = {}
 	player.guia = Vector3.INF
 	if is_instance_valid(root):
@@ -181,6 +192,10 @@ func _echadas() -> Array:
 	return PALANCAS.filter(func(p): return mec.echada(p))
 
 func _objetivo() -> void:
+	if tajo and tajo.dentro:
+		var o := tajo.objetivo()
+		hud.objective(o[0], o[1])
+		return
 	if _aparte:
 		return
 	var p: Vector3 = player.global_position
@@ -191,15 +206,27 @@ func _objetivo() -> void:
 			hud.objective("LA ENTRADA", "Cruza el puente… y no te pares")
 	elif _echadas().size() < 3:
 		hud.objective("LAS TRES AGUAS", "Devuelve el agua al Obelisco  (%d/3)" % _echadas().size())
+	elif not tajo.marcas.has("sello"):
+		hud.objective("EL FORO DESPIERTO", "Al norte, entre los fuegos, hay una puerta tallada en la roca")
 	else:
-		hud.objective("EL FORO DESPIERTO", "Explora las ruinas a tu aire")
+		hud.objective("SELLO 1 DE 7", "Explora las ruinas a tu aire")
 
 func _guarda() -> void:
 	var s := hecho().duplicate(true)
 	s.palancas = _echadas()
 	s.ext = ext.hechos.duplicate()
+	s.sala1 = tajo.marcas.duplicate()
 	s.time = float(s.get("time", 0.0)) + run_t
 	run_t = 0.0
+	SaveData.records[CLAVE] = s
+	SaveData.save()
+
+## Recuerda si la partida sigue por el Templo o por las ruinas.
+func _en_tajo(si: bool) -> void:
+	var s := hecho().duplicate(true)
+	if (String(s.get("en", "")) == "tajo") == si:
+		return
+	s.en = "tajo" if si else ""
 	SaveData.records[CLAVE] = s
 	SaveData.save()
 
@@ -273,6 +300,8 @@ func tick(dt: float) -> void:
 	if not is_instance_valid(root) or game.in_menu:
 		return
 	run_t += dt
+	if tajo.tick(dt):
+		return
 	var p: Vector3 = player.global_position
 	var d := plaza.derrumbe
 	if float(cp[0].x) < 0.0 and player.state == PlayerController.State.GROUND:
@@ -299,8 +328,10 @@ func tick(dt: float) -> void:
 		d.ceder(200, 1.6)
 	var losa := plaza.grupo(290)
 	losa.position.y = move_toward(losa.position.y, -0.11 if d.cede(200) else 0.0, 0.006)
-	if p.x > 1.5 and p.y > -0.5 and float(cp[0].x) < 0.0 and player.state == PlayerController.State.GROUND:
+	var en_foro := Vector2(p.x - 20.0, p.z).length() < 19.0 and p.y > -0.5 and player.state == PlayerController.State.GROUND
+	if en_foro and (float(cp[0].x) < 0.0 or cp[0] == TajoCanteros.VUELTA):
 		cp = [Vector3(3.5, 0.1, 0), Vector3.RIGHT]
+		_en_tajo(false)
 		_objetivo()
 		hud.flash("PUNTO DE CONTROL")
 	if mec.cerca_de_palanca() >= 0:
@@ -324,6 +355,8 @@ func _hacia_la_rueda(p: Vector3) -> Vector3:
 	return Vector3(62.4, 1.9, -4.3) if p.x > 58.8 else Vector3(57.4, 2.4, 5.4)
 
 func marker() -> Variant:
+	if tajo.dentro:
+		return tajo.marca()
 	var pp: Vector3 = player.global_position
 	if pp.y < -1.0 and pp.x < 14.0:                      # en el foso: por dónde se sube
 		return SUBIDAS[0 if pp.z < 0.0 else 1]
@@ -338,6 +371,8 @@ func marker() -> Variant:
 		if l < cerca:
 			cerca = l
 			mejor = q[1]
+	if mejor == null and _echadas().size() == 3 and not tajo.marcas.has("sello"):
+		return TajoCanteros.SITIO + Vector3.UP * 3.0
 	return mejor
 
 func _on_sonido(cual: String, vol: float, tono: float) -> void:

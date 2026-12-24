@@ -132,6 +132,11 @@ func _longi(dir: Vector3, v: float, seguida: bool, d1: Dictionary) -> bool:
 	var f := p._find_rail(p.global_position, dir, 1.7, 4.8, -1.3, 1.2)
 	if f.is_empty():
 		return false
+	if (f.to as Vector3).y < p.global_position.y - 0.7:
+		# El canto de un cascote muy por debajo no es la valla que se busca si detrás hay un apoyo a su altura
+		var e := p.sensor.find_landing_edge(p.global_position, dir, 0.7, 4.8, 1.25, 0.6)
+		if not e.is_empty() and not e.has("blocked"):
+			return false
 	var d := ObstacleSensor.flat((f.to as Vector3) - p.global_position)
 	if not d1.is_empty() and ObstacleSensor.flat((d1.pos as Vector3) - p.global_position).length() < d.length() - 0.6:
 		return false                       # antes hay otro apoyo: se pisa ese
