@@ -2031,7 +2031,7 @@ func _roza_pared(st: int) -> Dictionary:
 		var d := (o - (h.position as Vector3)).dot(n)
 		if not out.is_empty() and d > float(out.d): continue
 		var g := f - n * f.dot(n)
-		var q := o + g * 0.34 + Vector3.UP * 0.02 * sin(phase)
+		var q := o + g * 0.34 + Vector3.UP * (0.02 * sin(phase) if st == S.GROUND else 0.0)
 		var h2 := player.sensor.ray(q, q - n * (d + 0.15))
 		if h2.is_empty() or (h2.normal as Vector3).dot(n) < 0.9: continue       # la pared se acaba: la mano la suelta
 		out = {"n": n, "sep": maxf((0.40 if st == S.GROUND else d) - d, 0.0), "inclina": 0.0, "desliza": g.normalized(), "d": d}

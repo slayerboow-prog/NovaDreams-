@@ -1806,6 +1806,20 @@ func c_atraviesa() -> void:
 				for q in todo.puntos("palma"): dm = minf(dm, q.z - Z_MURO)
 				e["roza_n"] = int(e.get("roza_n", 0)) + 1
 				if dm < 0.025: e["roza_si"] = int(e.get("roza_si", 0)) + 1
+			if String(c[0]).contains("por la pared") and player.state == S.WALLRUN and rig.human.muro and rig.human.muro.w > 0.95:
+				var ks := rig.human.skeleton
+				var en_pecho := func(b: String) -> Vector3: return ks.get_bone_global_pose(ks.find_bone("spine_03")).affine_inverse() * ks.get_bone_global_pose(ks.find_bone(b)).origin
+				if OS.has_environment("TRAZA"): print("W ", e.n, " l ", en_pecho.call("hand_l"), " r ", en_pecho.call("hand_r"), " rec ", rig.human.choque._rec, " asienta ", rig.human.choque._asienta)
+				e["mu_n"] = int(e.get("mu_n", 0)) + 1
+				var nw: Vector3 = rig.human.muro_n
+				var dw := 9.0
+				for q in todo.puntos("palma"): dw = minf(dw, (q - rig.human.muro_p).dot(nw))
+				if dw < 0.025: e["mu_si"] = int(e.get("mu_si", 0)) + 1
+				if int(e.mu_n) > 6:
+					for b in ["hand_l", "hand_r", "lowerarm_l", "lowerarm_r"]:
+						var pp: Vector3 = en_pecho.call(b)
+						var lim: AABB = e.get("mu_" + b, AABB(pp, Vector3.ZERO))
+						e["mu_" + b] = lim.expand(pp)
 			var cerca: Array[AABB] = []
 			for b in solidos:
 				if b.grow(1.6).has_point(player.global_position): cerca.append(b)
@@ -1828,6 +1842,11 @@ func c_atraviesa() -> void:
 		if pared:
 			check("pared: %s, la recibe con las dos palmas antes de pegarse" % c[0], e.has("toca") and float(e.toca[1]) > 0.3, "tocan en %s, pecho mínimo %.2f m" % [e.get("toca"), e.pecho])
 			check("pared: %s, las manos mantienen el cuerpo separado" % c[0], float(e.pecho) > 0.36 and float(e.queda) > 0.36 and float(e.manos) < 0.03, "pecho a %.2f m, palmas a %.3f" % [e.queda, e.manos])
+		if e.has("mu_n"):
+			var mueve := 0.0
+			for b in ["hand_l", "hand_r", "lowerarm_l", "lowerarm_r"]: mueve = maxf(mueve, (e.get("mu_" + b, AABB()) as AABB).size.length())
+			check("por la pared: %s, la palma va apoyada" % c[0], int(e.get("mu_si", 0)) > int(e.mu_n) * 0.75, "%d de %d fotogramas" % [e.get("mu_si", 0), e.mu_n])
+			check("por la pared: %s, los brazos no se mueven" % c[0], mueve < 0.08, "%.1f cm como mucho" % (mueve * 100.0))
 		if e.has("roza_n"): check("roza: %s, la palma va tocando la pared" % c[0], int(e.get("roza_si", 0)) > int(e.roza_n) * 0.9, "%d de %d fotogramas" % [e.get("roza_si", 0), e.roza_n])
 		var mal := ""
 		for g in e.peor:

@@ -29,7 +29,7 @@ var _rec_n := Vector3.BACK
 ## La mano no cae plana: primero tocan las yemas, luego se apoyan los dedos y al final se asienta la palma (0..1).
 var _asienta := {"l": 0.0, "r": 0.0}
 var _llega := {"l": false, "r": false}
-const YEMAS := 0.95                    # rad que lleva la palma levantada cuando tocan las yemas
+const YEMAS := 0.32                    # rad que la palma mira a la pared cuando sólo tocan las yemas
 var _desliza := Vector3.ZERO           # hacia dónde corre mientras la mano roza una pared de lado
 var _rec_w := 0.0                      # inclinación del tronco
 
@@ -333,7 +333,7 @@ func _brazo_libre(dt: float) -> void:
 	for sd in ["l", "r"]:
 		var otro := "r" if sd == "l" else "l"
 		_libre[sd] = move_toward(float(_libre[sd]), 1.0 if recibe.has("desliza") and recibe.has(otro) else 0.0, dt * 6.0)
-		if float(_libre[sd]) <= 0.0: continue
+		if float(_libre[sd]) <= 0.0 or (h.muro and h.muro.w > 0.3): continue      # por la pared lo coloca AtletaMuro
 		var g := sk.global_transform
 		var v := (g * _o("lowerarm_" + sd) - g * _o("upperarm_" + sd)).normalized()
 		var atras := -v.dot(_desliza)
@@ -361,16 +361,35 @@ func _en_pierna(sd: String) -> float:
 	return peor
 
 ## Mano plana en una superficie: el pulgar y los dedos se tumban sobre ella en vez de clavarse (`n` = normal, espacio del esqueleto).
-func _extiende(sd: String, n: Vector3, w: float, entra := 0.0) -> void:
+## Dedos sobre la pared: nunca doblados hacia atrás. Con `flex` = 1 sólo tocan las yemas (dedos en arco, nudillos hacia fuera) y
+## con 0 van planos. `palma` = lo que la palma mira todavía a la pared.
+const ARCO := [0.34, 0.46, 0.26]       # flexión de cada articulación al llegar (nudillo, media, punta)
+func _extiende(sd: String, n: Vector3, w: float, palma := 0.0, flex := 0.0) -> void:
 	n = n.normalized()
-	for f in ["thumb_01_", "index_01_", "middle_01_", "ring_01_", "pinky_01_", "thumb_02_"]:
+	for f in ["index_", "middle_", "ring_", "pinky_"]:
+		var mira := palma
+		for k in 3:
+			mira += ARCO[k] * flex
+			var i := sk.find_bone("%s0%d_%s" % [f, k + 1, sd])
+			var t := sk.get_bone_global_pose(i)
+			var v: Vector3
+			if k < 2: v = sk.get_bone_global_pose(sk.find_bone("%s0%d_%s" % [f, k + 2, sd])).origin - t.origin
+			else:
+				var ri := sk.get_bone_global_rest(i)
+				v = t.basis.orthonormalized() * (ri.basis.orthonormalized().inverse() * (ri.origin - sk.get_bone_global_rest(sk.find_bone("%s02_%s" % [f, sd])).origin))
+			var eje := v.cross(n)
+			if eje.length() < 0.0001: continue
+			var a := asin(clampf(v.normalized().dot(n), -1.0, 1.0))      # negativo: apunta hacia dentro
+			t.basis = Basis(eje.normalized(), clampf(0.02 - mira - a, -1.2, 1.2) * w) * t.basis
+			sk.set_bone_global_pose(i, t)
+	for f in ["thumb_01_", "thumb_02_"]:       # el pulgar tampoco se queda en el aire
 		var i := sk.find_bone(f + sd)
 		var t := sk.get_bone_global_pose(i)
-		var v := sk.get_bone_global_pose(sk.find_bone(f.left(-3) + "03_" + sd)).origin - t.origin
-		var a := asin(clampf(v.normalized().dot(n), -1.0, 1.0))      # negativo: apunta hacia dentro
-		var quiere := (0.08 if f == "thumb_01_" else (-0.06 if f == "thumb_02_" else 0.02)) - entra      # ángulo con el que los dedos aún miran a la pared
+		var v := sk.get_bone_global_pose(sk.find_bone("thumb_03_" + sd)).origin - t.origin
+		var a := asin(clampf(v.normalized().dot(n), -1.0, 1.0))
+		var quiere := (0.08 if f == "thumb_01_" else -0.06) - 0.5 * flex
 		var eje := v.cross(n)
-		if (a < quiere or f == "thumb_01_") and eje.length() > 0.001:      # el pulgar tampoco se queda en el aire
+		if (a < quiere or f == "thumb_01_") and eje.length() > 0.001:
 			t.basis = Basis(eje.normalized(), clampf(quiere - a, -0.8, 0.8) * w) * t.basis
 			sk.set_bone_global_pose(i, t)
 
@@ -391,20 +410,25 @@ func _brazo(sd: String, dt: float, vuelve: Vector3) -> Vector3:
 		var dd := (arriba + lado * -0.15).normalized()
 		if _desliza != Vector3.ZERO: dd = (arriba * 0.22 + _desliza).normalized()      # los dedos siguen la línea del antebrazo
 		var vivo: bool = recibe.has(sd)
-		_asienta[sd] = move_toward(float(_asienta[sd]), 1.0 if vivo and _llega[sd] else 0.0, dt * (3.6 if vivo else 7.0))
+		_asienta[sd] = move_toward(float(_asienta[sd]), 1.0 if vivo and _llega[sd] else 0.0, dt * ((3.6 if _desliza == Vector3.ZERO else 5.0) if vivo else 7.0))
 		var ap: float = _asienta[sd]
-		var a_palma := YEMAS * (1.0 - smoothstep(0.25, 1.0, ap))
-		var a_dedos := YEMAS * 0.8 * (1.0 - smoothstep(0.0, 0.6, ap))
+		var a_palma := YEMAS * (1.0 - smoothstep(0.0, 0.85, ap))
+		var flex := 1.0 - smoothstep(0.1, 1.0, ap)
 		var d_palma := dd * cos(a_palma) - _rec_n * sin(a_palma)
-		var d_dedos := dd * cos(a_dedos) - _rec_n * sin(a_dedos)
+		var dedo := Vector3.ZERO             # del nudillo a la yema, con los dedos en arco
+		var mira := a_palma
+		for k in 3:
+			mira += ARCO[k] * flex
+			dedo += (dd * cos(mira) - _rec_n * sin(mira)) * [0.040, 0.026, 0.024][k]
 		hb = h._mano_plana(hb, sd, (inv.basis * d_palma).normalized(), (inv.basis * -(_rec_n * cos(a_palma) + dd * sin(a_palma))).normalized(), rw)
 		sk.set_bone_global_pose(hi, Transform3D(hb, sk.get_bone_global_pose(hi).origin))
-		_extiende(sd, inv.basis * _rec_n, rw, a_dedos)
+		_extiende(sd, inv.basis * _rec_n, rw, a_palma, flex)
 		_junta(sd, (inv.basis * _rec_n).normalized(), (inv.basis * dd).normalized(), rw, 0.0 if _desliza != Vector3.ZERO else smoothstep(0.3, 1.0, ap))
-		var muñeca := (_rec_p[sd] as Vector3) + dd * 0.10 - d_dedos * 0.09 - d_palma * 0.09 + _rec_n * 0.020      # las yemas no se mueven del sitio mientras baja la palma
+		var muñeca := (_rec_p[sd] as Vector3) + dd * 0.10 - dedo - d_palma * 0.09 + _rec_n * 0.020      # las yemas no se mueven del sitio mientras baja la palma
 		if _desliza != Vector3.ZERO:      # codo por detrás del cuerpo: la muñeca queda a la altura del costado, apenas por delante del hombro
 			var r := muñeca - g * _o("upperarm_" + sd)
-			muñeca += _desliza * (0.09 - r.dot(_desliza)) + arriba * (-0.17 - r.dot(arriba))
+			var mu: float = h.muro.w if h.muro else 0.0      # corriendo por la pared, la mano algo más adelantada y alta
+			muñeca += _desliza * (lerpf(0.09, 0.17, mu) - r.dot(_desliza)) + arriba * (lerpf(-0.17, -0.06, mu) - r.dot(arriba))
 		vuelve = vuelve.lerp(muñeca - g * _o("hand_" + sd), rw)
 	var toca := _peor(mano, ref, vuelve) if rw < 0.3 else Vector3.ZERO
 	# palma abierta contra la superficie: los dedos dejan de apuntar hacia dentro

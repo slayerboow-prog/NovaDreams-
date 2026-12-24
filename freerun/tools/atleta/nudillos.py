@@ -40,16 +40,16 @@ def zona(p, nn, s):                                  # relieve grande, arrugas f
         r = (p - c) / MM; a = r @ e; b = r @ l; cara = sm(.05, .6, nn @ dd) * (np.abs(r @ dd) < 22)
         if k == 'mcp':
             a = a + ATRAS * (f != 1)
-            H += cara * g * (3.1 * np.exp(-a * a / 150 - b * b / 78) - 1.0 * np.exp(-(a - 2) ** 2 / 120 - (np.abs(b) - 11) ** 2 / 16)); R += cara * .42 * np.exp(-a * a / 110 - b * b / 80)
-            w = cara * np.exp(-b * b / 50); lin = [(-3.6, .5), (.2, .6), (3.8, .45)]; x = a + .05 * b * b * np.sign(a) * .4
+            H += cara * g * (5.2 * np.exp(-a * a / 105 - b * b / 58) - 2.0 * np.exp(-(a - 3) ** 2 / 110 - (np.abs(b) - 11) ** 2 / 14)); A += cara * 1.5 * np.exp(-(a - 4) ** 2 / 90 - (np.abs(b) - 10.5) ** 2 / 9); R += cara * .75 * np.exp(-a * a / 110 - b * b / 80)
+            w = cara * np.exp(-b * b / 50); lin = [(-4.6, .7), (-1.6, 1.0), (1.4, 1.0), (4.4, .7)]; x = a + .05 * b * b * np.sign(a) * .4
         elif k == 'pip':
-            H += cara * g * 1.5 * np.exp(-a * a / 50 - b * b / 55); R += cara * np.exp(-a * a / 40 - b * b / 60)
+            H += cara * g * 1.9 * np.exp(-a * a / 50 - b * b / 55); R += cara * np.exp(-a * a / 40 - b * b / 60)
             w = cara * np.exp(-b * b / 45); lin = [(-4.2, .7), (-2.1, 1.0), (0, 1.1), (2.0, 1.0), (4.0, .6)]; x = a * (1 + .012 * b * b)
         else:
             H += cara * g * .6 * np.exp(-a * a / 22 - b * b / 40); R += cara * .6 * np.exp(-a * a / 22 - b * b / 45)
             w = cara * np.exp(-b * b / 34); lin = [(-1.5, .7), (.3, .9), (2.0, .6)]; x = a * (1 + .01 * b * b)
         x = x + .35 * np.sin(b * .9 + g * 9) ; q = sum(m * np.exp(-(x - o) ** 2 / .32) for o, m in lin) * w
-        F -= (.34 if k != 'mcp' else .16) * q; O += (1 if k != 'mcp' else .4) * q
+        F -= (.34 if k != 'mcp' else .26) * q; O += (1 if k != 'mcp' else .65) * q
     D = art[s][0][2]
     for h, q, g in ten[s]:                            # tendones: de la muñeca a cada nudillo
         e = q - h; L = np.linalg.norm(e); e = e / L; t = (p - h) @ e / L; l = u(np.cross(e, D)); b = ((p - h) @ l) / MM

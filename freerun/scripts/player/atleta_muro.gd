@@ -1,7 +1,8 @@
 class_name AtletaMuro
 extends RefCounted
 ## CORRER POR LA PARED (postura, sobre el esqueleto): cada zancada clava la puntera en el muro con la suela contra él, la cadera
-## se separa y el tronco cae hacia fuera. La mano de ese lado va deslizándose (AtletaChoque.recibe) y la otra equilibra.
+## se separa y el tronco cae hacia fuera. Los brazos no bracean: la mano de ese lado va
+## deslizándose por la pared (AtletaChoque.recibe) y el otro brazo se queda abierto y quieto, haciendo equilibrio.
 
 const CADERA := 0.40                   # de la cadera a la pared
 const BAJO := 0.62                     # lo que quedan los pies por debajo de la cadera
@@ -62,6 +63,29 @@ func aplica(n: Vector3, toca: Vector3, vel: Vector3, dt: float) -> void:
 			bola = (_desde[sd] as Vector3).lerp(va, lerpf(t, smoothstep(0.0, 1.0, t), 0.5)) + (n * 0.13 + Vector3.UP * 0.12) * sin(PI * t)
 			cab = lerpf(0.8, 0.1, smoothstep(0.0, 0.5, t)) + 0.25 * smoothstep(0.6, 1.0, t)
 		AtletaEscalera.pisa(h, sd, bola, cab, _f, (n * 0.86 + Vector3.UP * 0.5).normalized(), w)
+	_quieto()
+
+## Pecho, hombros y brazo libre quietos: sólo corren las piernas.
+func _quieto() -> void:
+	var g := sk.global_transform
+	var i := sk.find_bone("spine_03")
+	var t := sk.get_bone_global_pose(i)
+	var alto := (Vector3.UP + _n * 0.34 + _f * 0.14).normalized()      # de frente a la marcha y volcado hacia fuera
+	var fr := (_f - alto * _f.dot(alto)).normalized()
+	var recto := (g.basis.orthonormalized().inverse() * Basis(alto.cross(fr), alto, fr)).get_rotation_quaternion() * sk.get_bone_global_rest(i).basis.get_rotation_quaternion()
+	t.basis = Basis(t.basis.get_rotation_quaternion().slerp(recto, w)) * Basis.from_scale(t.basis.get_scale())
+	sk.set_bone_global_pose(i, t)
+	for sd in ["l", "r"]:
+		var c := sk.find_bone("clavicle_" + sd)
+		sk.set_bone_pose_rotation(c, sk.get_bone_pose_rotation(c).slerp(sk.get_bone_rest(c).basis.get_rotation_quaternion(), w))
+	var sd := "l" if (g * _o("upperarm_l") - g * _o("upperarm_r")).dot(_n) > 0.0 else "r"      # el de fuera
+	var hom := g * _o("upperarm_" + sd)
+	var mano := hom + _n * 0.40 - Vector3.UP * 0.20 + _f * 0.12
+	var codo := hom + _n * 0.22 - Vector3.UP * 0.22 - _f * 0.20
+	var hb := g * _o("hand_" + sd)
+	var ho := sk.find_bone("hand_" + sd)
+	h.choque._ik("upperarm_" + sd, "lowerarm_" + sd, "hand_" + sd, g.affine_inverse() * hb.lerp(mano, w), g.affine_inverse() * (g * _o("lowerarm_" + sd)).lerp(codo, w))
+	sk.set_bone_pose_rotation(ho, sk.get_bone_pose_rotation(ho).slerp(sk.get_bone_rest(ho).basis.get_rotation_quaternion(), w))
 
 func _sitio(k: int, u: float, pel: Vector3, toca: Vector3, vel: Vector3, v: float) -> Vector3:
 	var d := (k - u) * _largo
