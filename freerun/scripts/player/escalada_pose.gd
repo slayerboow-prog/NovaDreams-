@@ -56,22 +56,27 @@ static func _punto(z: Escalada, k: String, s: float, cad: Vector3) -> Array:
 		s = 1.0
 	for i in l.size():
 		var e: Array = l[i]
-		var d: Vector3 = e[2]
+		var d: Vector3 = e[2][-1] if e[3] == "paso" else e[2]
 		if e[3] == "aire":
 			d += cad
 		elif e[3] == "cuerpo":                       # derecha, arriba y delante del cuerpo: gira con él
 			d = cad + z.p.facing.cross(Vector3.UP).normalized() * d.x + Vector3.UP * d.y + z.p.facing * d.z
 		if s < float(e[0]):
-			return [ant, como, 1.0 if not como in ["", "aire", "cuerpo"] else 0.0]
+			return [ant, como, 1.0 if not como in ["", "aire", "cuerpo", "paso"] else 0.0]
 		if s < float(e[1]):
 			var u := smoothstep(0.0, 1.0, (s - float(e[0])) / maxf(float(e[1]) - float(e[0]), 0.001))
+			if e[3] == "paso":                          # curva que pasa por varios puntos sin pararse en ninguno
+				var pts: Array = [ant] + (e[2] as Array)
+				var x := u * (pts.size() - 1)
+				var j := mini(int(x), pts.size() - 2)
+				return [(pts[j] as Vector3).cubic_interpolate(pts[j + 1], pts[maxi(j - 1, 0)], pts[mini(j + 2, pts.size() - 1)], x - j), "paso", 0.0]
 			var arco := minf(ant.distance_to(d) * 0.18, 0.12) * sin(PI * u)
 			var n: Vector3 = z.agarre.get("n", Vector3.ZERO)
 			var nuevo := smoothstep(0.55, 1.0, u)
 			return [ant.lerp(d, u) + (n + Vector3.UP * (0.5 if k.begins_with("h") else 0.9)) * arco, e[3] if u > 0.5 or como == "" or e[3] == "palma" else como, 0.0 if e[3] in ["aire", "cuerpo"] else nuevo]
 		ant = d
 		como = e[3]
-	return [ant, como, 1.0 if not como in ["", "aire", "cuerpo"] else 0.0]
+	return [ant, como, 1.0 if not como in ["", "aire", "cuerpo", "paso"] else 0.0]
 
 static func _miembro(r: BodyRig, k: String, q: Array, n: Vector3, frente: Vector3, der: Vector3, cad: Vector3) -> void:
 	var sd := k.substr(1, 1)
@@ -91,14 +96,51 @@ static func _miembro(r: BodyRig, k: String, q: Array, n: Vector3, frente: Vector
 			_mano_malla(r, sd, pt, como, w, n, fu, polo, clampf((hom.y - pt.y) / 0.25, 0.0, 1.0))
 	else:
 		var cade := (r.joints["hip_" + sd] as Node3D).global_position
-		var polo := (up * 0.75 + fu * 0.38 + frente * 0.35).normalized()
-		if pt.y < cade.y - 0.6:
-			polo = (frente + fu * 0.25 + up * 0.2).normalized()
+		var baja := smoothstep(0.30, 0.80, cade.y - pt.y)      # recogida: rodilla arriba y afuera · estirada: rodilla al frente
+		var polo := (up * lerpf(0.75, 0.2, baja) + fu * lerpf(0.38, 0.22, baja) + frente * lerpf(0.45, 1.0, baja)).normalized()
 		r._ik(r.joints["hip_" + sd], r.joints["knee_" + sd], pt, BodyRig.LEG_L1, BodyRig.LEG_L2, polo, -1.0, 1.0)
 		r.contact_w[k] = w
 		r.plants[k] = pt
-		if r.human and w > 0.3:
-			r.human.foot_dirs[sd] = (-n + up * 0.55).normalized() if como == "puntera" else ObstacleSensor.flat(-n if como == "planta" else frente).normalized()
+		if r.human:
+			_pie_malla(r, sd, pt, como, w, n, polo)
+
+## Pie de la malla: rodilla y apoyo cambian siempre poco a poco; apoyado manda la media planta y el tobillo solo dobla lo que dobla.
+static func _pie_malla(r: BodyRig, sd: String, pt: Vector3, como: String, w: float, n: Vector3, polo: Vector3) -> void:
+	var up := Vector3.UP
+	var pared := ObstacleSensor.flat(-n).normalized()
+	var mira := pared - up * 0.55
+	var bola := pt
+	match como:
+		"puntera":                                   # la media planta y los dedos contra la pared, el talón fuera
+			mira = pared + up * 0.15
+			bola = pt - n * 0.075 - up * 0.04
+		"planta":
+			bola = pt + pared * 0.125 - up * 0.035
+	var m: Dictionary = r.esc_pies.get(sd, {})
+	if m.is_empty():
+		var sk: Skeleton3D = r.human.skeleton
+		var hu := func(b: String) -> Vector3: return (sk.global_transform * sk.get_bone_global_pose(sk.find_bone(b + sd))).origin
+		var q: Vector3 = hu.call("calf_") - (hu.call("thigh_") + hu.call("foot_")) * 0.5
+		m = {"sep": hu.call("foot_") - pt, "polo": q.normalized() if q.length() > 0.04 else polo, "w": 0.0, "mira": mira.normalized(), "bola": Vector3.ZERO}
+		r.esc_pies[sd] = m
+	var dt := r.get_process_delta_time()
+	m.sep = (m.sep as Vector3) * exp(-14.0 * dt)
+	m.polo = _gira(m.polo, polo, dt * 7.0)
+	m.w = lerpf(m.w, w, 1.0 - exp(-20.0 * dt))
+	if como in ["puntera", "planta"]:
+		var k := 1.0 if m.w < 0.05 else 1.0 - exp(-14.0 * dt)
+		m.mira = (m.mira as Vector3).slerp(mira.normalized(), k)
+		m.bola = (m.bola as Vector3).lerp(bola - pt, k)
+	r.human.pies_fin[sd] = {"tob": pt + m.sep, "bola": pt + m.bola, "w": m.w, "polo": m.polo, "mira": m.mira, "suelto": -0.05 if como == "paso" else 0.3}
+
+## Gira un vector unidad hacia otro, suave y con velocidad máxima (rad por fotograma).
+static func _gira(a: Vector3, b: Vector3, tope: float) -> Vector3:
+	var ang := a.angle_to(b)
+	if ang < 0.001:
+		return b
+	var eje := a.cross(b)
+	eje = eje.normalized() if eje.length() > 0.001 else a.cross(Vector3.UP + Vector3.RIGHT * 0.1).normalized()
+	return a.rotated(eje, minf(ang * 0.22, tope)).normalized()
 
 ## Mano de la malla: muñeca, codo, dedos y palma cambian siempre poco a poco; cuando está apoyada no se mueve del agarre.
 static func _mano_malla(r: BodyRig, sd: String, pt: Vector3, como: String, w: float, n: Vector3, fu: Vector3, polo: Vector3, empuja: float) -> void:

@@ -900,6 +900,7 @@ func _process(dt: float) -> void:
 		_climb_edge_ok = false
 		esc_ult = {}
 		esc_manos = {}
+		esc_pies = {}
 		esc_aparta = Vector3.ZERO
 	if st != PlayerController.State.VAULT:
 		_vault_off = Vector3.ZERO
@@ -1664,6 +1665,7 @@ func _wall_foot(edge: Vector3, n: Vector3, tangent: Vector3, y: float, w: float,
 		human.foot_dirs[side] = (-n + Vector3.UP * 0.4).normalized()   # puntera contra la pared
 var _climb_edge := Vector3.ZERO
 var esc_manos := {}
+var esc_pies := {}
 var esc_aparta := Vector3.ZERO
 var esc_roza := Vector3.ZERO
 var esc_ult := {}                     # escalada rápida: manos, pies y cadera del fotograma anterior

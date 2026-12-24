@@ -40,6 +40,10 @@ var wrists := {}          # muñecas del BodyRig: giro de la mano respecto al an
 ## quedaba a ~20 cm de la barra (flotando delante) y el brazo se veía estirado de más.
 var barra_fija := false
 var manos_fin := {}
+var pies_fin := {}
+var _sale := {}
+var _sale_t := 0.0
+const SALE := ["thigh_l", "calf_l", "foot_l", "ball_l", "thigh_r", "calf_r", "foot_r", "ball_r", "upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r"]
 var hand_goals := {}
 var brazos: AtletaBrazos            # los brazos no atraviesan las piernas en el aire
 var foot_dirs := {}
@@ -662,7 +666,22 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 		hand_goals = manos_fin
 		manos_fin = {}
 		_hand_ik(skeleton.global_transform.affine_inverse())
-	elif barra_fija and not hand_goals.is_empty():      # colgado de una barra: las capas de arriba mueven el brazo, la mano no se suelta
+	if not pies_fin.is_empty():
+		_pies_ik(skeleton.global_transform.affine_inverse(), get_process_delta_time())
+		pies_fin = {}
+		_sale = {}
+		for bn in SALE:                       # postura con la que se sale de la escalada
+			var b := skeleton.find_bone(bn)
+			_sale[b] = skeleton.get_bone_pose_rotation(b)
+		_sale_t = 0.0
+	else: _tob_fin = {}
+	if pies_fin.is_empty() and _tob_fin.is_empty() and not _sale.is_empty():                # y de ahí a correr o caer, sin tirón
+		_sale_t += get_process_delta_time()
+		var u := smoothstep(0.0, 0.26, _sale_t)
+		for b in _sale:
+			skeleton.set_bone_pose_rotation(b, (_sale[b] as Quaternion).slerp(skeleton.get_bone_pose_rotation(b), u))
+		if u >= 1.0: _sale = {}
+	if barra_fija and not hand_goals.is_empty():      # colgado de una barra: las capas de arriba mueven el brazo, la mano no se suelta
 		_hand_ik(skeleton.global_transform.affine_inverse())
 	barra_fija = false
 	_reparte_hombros()
@@ -750,6 +769,92 @@ func _limit_speed() -> bool:
 
 ## IK de dos huesos sobre la malla: brazo y antebrazo giran lo justo para que la muñeca llegue al
 ## punto de agarre (el codo dobla hacia su polo; la mano conserva su giro sobre el antebrazo).
+## Piernas escalando: {lado: {tob: tobillo en el aire, bola: media planta apoyada, w: apoyo 0-1, polo: rodilla, mira: hacia dónde
+## quiere apuntar el pie apoyado, suelto: flexión en el aire}}. Se resuelven las últimas. El tobillo respeta sus límites reales:
+## si la espinilla se inclina más de lo que dobla, se levanta el talón y el apoyo queda en la media planta, con los dedos doblados.
+const TOB_SUBE := 0.38      # rad que sube la punta
+const TOB_BAJA := 0.80      # rad que baja
+const TOB_LADO := 0.24
+var _tob_fin := {}
+func _pies_ik(sk_inv: Transform3D, dt: float) -> void:
+	for sd in pies_fin:
+		var g: Dictionary = pies_fin[sd]
+		var ui := skeleton.find_bone("thigh_" + sd)
+		var li := skeleton.find_bone("calf_" + sd)
+		var fi := skeleton.find_bone("foot_" + sd)
+		var bi := skeleton.find_bone("ball_" + sd)
+		var up := skeleton.get_bone_global_pose(ui)
+		var ca := up.origin
+		var ro := skeleton.get_bone_global_pose(li).origin
+		var pie0 := skeleton.get_bone_global_pose(fi).origin
+		var a := ca.distance_to(ro)
+		var b := ro.distance_to(pie0)
+		if a < 0.01 or b < 0.01:
+			continue
+		# Reposo: espinilla, frente y caída natural de la media planta respecto al tobillo
+		var rl := _reposo_global(li)
+		var rf := _reposo_global(fi)
+		var rb := _reposo_global(bi)
+		var s0 := (rf.origin - rl.origin).normalized()
+		var otro := "l" if sd == "r" else "r"
+		var fr := (rb.origin - rf.origin).normalized() + (_reposo_global(skeleton.find_bone("ball_" + otro)).origin - _reposo_global(skeleton.find_bone("foot_" + otro)).origin).normalized()
+		var f0 := (fr - s0 * fr.dot(s0)).normalized()
+		var v0 := rb.origin - rf.origin
+		var caida := atan2(v0.dot(s0), v0.dot(f0))
+		var polo := sk_inv.basis * (g.polo as Vector3)
+		var mira := (sk_inv.basis * (g.mira as Vector3)).normalized()
+		var w: float = g.w
+		var t: Dictionary = _tob_fin.get(sd, {})
+		if t.is_empty():
+			var bo := skeleton.get_bone_global_pose(bi).origin - pie0
+			var es := (pie0 - ro).normalized()
+			var fe := (bo - es * bo.dot(es)).normalized()
+			t = {"flex": clampf(atan2(bo.dot(es), bo.dot(fe)) - caida, -TOB_SUBE, TOB_BAJA), "lado": 0.0, "dedos": 0.0, "bo": bo}
+			_tob_fin[sd] = t
+		var ro2 := ro
+		var tob := pie0
+		var base := Basis()
+		var quiere := 0.0
+		var qlado := 0.0
+		for it in 3:
+			var v := (sk_inv * (g.tob as Vector3)).lerp(sk_inv * (g.bola as Vector3) - (t.bo as Vector3), w) - ca
+			var dir := v.normalized()
+			var d := clampf(v.length(), absf(a - b) + 0.12, (a + b) * 0.995)
+			var pn := (polo - dir * polo.dot(dir)).normalized()
+			var co := clampf((a * a + d * d - b * b) / (2.0 * a * d), -1.0, 1.0)
+			ro2 = ca + dir * a * co + pn * a * sqrt(1.0 - co * co)
+			tob = ca + dir * d
+			var es := (tob - ro2).normalized()
+			var fe := (pn - es * pn.dot(es)).normalized()
+			quiere = atan2(mira.dot(es), Vector2(mira.dot(fe), mira.dot(es.cross(fe))).length()) - caida
+			qlado = clampf(atan2(mira.dot(es.cross(fe)), maxf(mira.dot(fe), 0.01)), -TOB_LADO, TOB_LADO)
+			base = Basis(fe, es, fe.cross(es)) * Basis(f0, s0, f0.cross(s0)).inverse()      # del reposo a la espinilla de ahora
+			if it == 0:
+				var fx := clampf(lerpf(g.suelto, clampf(quiere, -TOB_SUBE, TOB_BAJA), w), -TOB_SUBE, TOB_BAJA)
+				t.flex = move_toward(t.flex, lerpf(t.flex, fx, 1.0 - exp(-16.0 * dt)), 9.0 * dt)
+				t.lado = lerpf(t.lado, qlado * w, 1.0 - exp(-12.0 * dt))
+				t.dedos = lerpf(t.dedos, clampf(t.flex - quiere, 0.0, 0.8) * w, 1.0 - exp(-14.0 * dt))
+			var eje := f0.cross(s0)
+			var giro := base * Basis(s0, -t.lado) * Basis(eje, t.flex)
+			t.bo = giro * v0
+			base = giro
+		skeleton.set_bone_global_pose(ui, Transform3D(Basis(Quaternion((ro - ca).normalized(), (ro2 - ca).normalized())) * up.basis, ca))
+		var lp := skeleton.get_bone_global_pose(li)
+		var pie := skeleton.get_bone_global_pose(fi).origin
+		skeleton.set_bone_global_pose(li, Transform3D(Basis(Quaternion((pie - lp.origin).normalized(), (tob - lp.origin).normalized())) * lp.basis, lp.origin))
+		var esc := skeleton.get_bone_global_pose(fi)
+		skeleton.set_bone_global_pose(fi, Transform3D(base * rf.basis, esc.origin))
+		var bp := skeleton.get_bone_global_pose(bi)
+		skeleton.set_bone_global_pose(bi, Transform3D(base * Basis(f0.cross(s0), -t.dedos) * rb.basis, bp.origin))
+
+func _reposo_global(b: int) -> Transform3D:
+	var t := skeleton.get_bone_rest(b)
+	var q := skeleton.get_bone_parent(b)
+	while q >= 0:
+		t = skeleton.get_bone_rest(q) * t
+		q = skeleton.get_bone_parent(q)
+	return t
+
 func _hand_ik(sk_inv: Transform3D) -> void:
 	for sd in hand_goals:
 		var g: Array = hand_goals[sd]

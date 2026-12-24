@@ -4649,7 +4649,7 @@ func t_escalada_rapida() -> void:
 			pon.call(o + Vector3(1.75, 5, 3), Vector3(0.05, 0.05, 6)); pon.call(o + Vector3(4.6, 3.6, 3), Vector3(3.2, 1, 6))
 			for k in 20: pon.call(o + Vector3(1.75, 4.55, 0.15 + k * 0.3), Vector3(0.025, 0.9, 0.025))
 		await place(o + Vector3(0.35 if caso == 1 else 0.0, 0.05, 7), Vector3.FORWARD)
-		var st := {"pasos": [], "ini": -1, "fin": -1, "salto": false, "vel": 0.0, "ant": {}, "peor": "", "codo": 0.0, "que": "", "suelta": 0.0, "dentro": 0.0, "ult2": {}}
+		var st := {"pasos": [], "ini": -1, "fin": -1, "salto": false, "vel": 0.0, "ant": {}, "peor": "", "codo": 0.0, "que": "", "suelta": 0.0, "dentro": 0.0, "ult2": {}, "rod": 0.0, "pie": 0.0, "punta": 0.0, "tob": [180.0, 0.0], "quep": "", "tras": 0, "ult3": {}}
 		await run(func(i, f):
 			var es: Escalada = player.escalada
 			var tipo: String = es.m.get("tipo", "") if es.activa() else ""
@@ -4685,12 +4685,31 @@ func t_escalada_rapida() -> void:
 					var pm: Vector3 = pos.call("middle_03_") - o
 					if tipo == "pasa": st.dentro = maxf(st.dentro, -1.0 - pm.x)      # pared lateral, cara en x = -1
 			else: st.ant = {}; st.ult2 = {}
+			# Piernas de la MALLA, también al salir de la escalada: rodilla y pie sin sacudidas, puntera sin giros de golpe
+			st.tras = 16 if es.activa() else int(st.tras) - 1
+			if st.tras > 0 and game.rig:
+				var sk: Skeleton3D = game.rig.human.skeleton
+				for sd in ["l", "r"]:
+					var hu := func(b: String) -> Vector3: return (sk.global_transform * sk.get_bone_global_pose(sk.find_bone(b + sd))).origin
+					var cad: Vector3 = hu.call("thigh_")
+					var h: Array = st.ult3.get(sd, [])
+					h.append([(hu.call("calf_") as Vector3) - cad, (hu.call("foot_") as Vector3) - cad, ((hu.call("ball_") as Vector3) - (hu.call("foot_") as Vector3)).normalized()])
+					h[-1].append(rad_to_deg((h[-1][1] - h[-1][0] as Vector3).angle_to(h[-1][2])))      # ángulo espinilla-pie: 120° en reposo
+					if h.size() > 2:
+						var a: float = (h[2][0] - 2.0 * h[1][0] + h[0][0]).length()
+						if a > st.rod: st.rod = a; st.quep = "%s %s %.2f" % [sd, tipo, es.fase() if es.activa() else 0.0]
+						st.pie = maxf(st.pie, (h[2][1] - 2.0 * h[1][1] + h[0][1]).length())
+						if es.activa(): st.punta = maxf(st.punta, absf(h[2][3] - h[1][3])); st.tob = [minf(st.tob[0], h[2][3]), maxf(st.tob[1], h[2][3])]
+						h.pop_front()
+					st.ult3[sd] = h
+			else: st.ult3 = {}
 			if st.fin < 0 and st.pasos.has("salva") and player.state == PlayerController.State.GROUND: st.fin = f, 420,
-			func(): return st.fin > 0)
+			func(): return st.fin > 0 and st.tras <= 0)
 		var espera: Array = ["agarra", "sube", "alcanza", "sube", "salva"] if caso == 1 else ["pasa", "salta", "sube", "salva"]
 		check("Escalada rápida %d: %s" % [caso, " → ".join(espera)], st.pasos == espera and st.fin > 0, str(st))
 		check("  sin pararse (%.1f s) y sin tirones de manos o pies (%.1f m/s, %s)" % [(st.fin - st.ini) / 60.0, st.vel, st.peor], st.fin - st.ini < 290 and st.vel < 16.0, str(player.global_position - o))
 		check("  brazos: codos sin sacudidas (%.0f cm, %s), manos en su agarre (a %.0f cm) y dedos fuera del muro (%.0f cm)" % [st.codo * 100.0, st.que, st.suelta * 100.0, st.dentro * 100.0], st.codo < 0.2 and st.suelta < 0.06 and st.dentro < 0.02, "")
+		check("  piernas: rodillas sin sacudidas (%.0f cm, %s), pies tampoco (%.0f cm) y el tobillo solo dobla lo que dobla (de %.0f a %.0f°, %.0f° por fotograma)" % [st.rod * 100.0, st.quep, st.pie * 100.0, st.tob[0], st.tob[1], st.punta], st.rod < 0.2 and st.pie < 0.2 and st.punta < 12.0 and st.tob[0] > 15.0 and st.tob[1] < 95.0, "")
 		check("  acaba de pie al otro lado de la barandilla", player.global_position.y > o.y + (4.7 if caso == 1 else 3.9) and player.global_position.x > o.x + (1.3 if caso == 1 else 1.8), str(player.global_position - o))
 		for b in nodos: b.queue_free()
 		await get_tree().physics_frame
