@@ -26,7 +26,7 @@ void fragment() {
 }
 void light() {
 	float nl = dot(NORMAL, LIGHT);
-	vec3 env = vec3(0.38, 0.14, 0.08);
+	vec3 env = vec3(0.27, 0.14, 0.09);
 	vec3 d = clamp((vec3(nl) + env) / (1.0 + env), 0.0, 1.0);
 	d = mix(d, d * d * (3.0 - 2.0 * d), 0.35);
 	DIFFUSE_LIGHT += d * ATTENUATION * LIGHT_COLOR / PI;

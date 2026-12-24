@@ -192,7 +192,7 @@ func _premium(n: String) -> Material:
 			mat_piel = _sh("piel", {"mugre": "mugre.png", "color": "piel.jpg", "mapa_n": "piel_n.jpg", "mapa_m": "piel_m.png"})
 			return mat_piel
 		"pelo":
-			mat_pelo = _sh("pelo", {"hebras": "pelo.png"})
+			mat_pelo = _sh("pelo", {"hebras": "pelo.png", "raiz": Color(0.035, 0.032, 0.034), "punta": Color(0.17, 0.158, 0.16)})
 			return mat_pelo
 		"camiseta":
 			var c := _sh("tela", {"mugre": "mugre.png", "sol": 0.17, "mapa_n": "camiseta_n.png", "mapa_m": "camiseta_m.png", "trama": "punto_d.png", "logo": "logo.png",
@@ -221,9 +221,9 @@ func _premium(n: String) -> Material:
 			m.metallic_specular = 0.4
 			_outfit_mats["shoes"] = [m, Color(1, 1, 1)]
 		"ojos":
-			m.albedo_texture = load("res://assets/characters/athlete_real_brown_eye.png")
+			m.albedo_texture = load(DIR_AT + "ojo.png")
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-			m.albedo_color = Color(0.80, 0.77, 0.76)      # el párpado da sombra: el blanco del ojo no es blanco
+			m.albedo_color = Color(0.95, 0.95, 0.95)
 			m.roughness = 0.08
 			m.metallic_specular = 0.6
 		"cejas", "pestanas":
