@@ -263,6 +263,7 @@ const LAND_FLIP_TIME := 0.3
 ## ENLACE DE MORTALES: el siguiente mortal sale de la propia recepción. Las piernas ya llegan flexionadas, así que se saltan
 ## la flexión desde de pie y empujan: un único contacto igual para todos (delante, atrás, lateral), sin parón entre uno y otro.
 const ENLACE_T := 0.13                  # contacto completo si el botón ya estaba pedido al caer
+const PATADA_T := 0.15                  # UN PIE: lo que tarda la pierna libre en ir de atrás a la patada
 const ENLACE_MIN := 0.075               # empuje mínimo si se pide con la flexión ya hecha
 const ENLACE_VENTANA := 0.42            # hasta aquí tras caer sigue siendo un enlace
 ## RITMO: tras un mortal el siguiente sale del rebote de la recepción, y el momento lo pone el jugador. Pulsado cuando las
@@ -280,6 +281,7 @@ var ritmo_n := 0                        # rebotes a tiempo seguidos
 var vuelo_flojo := false                # el vuelo en curso salió a contrabote: un mortal no se completa
 var ritmo_lado := 1
 var vuelo_sin_giro := false             # flojo por pronto (altura sin giro); si no, por tarde (giro sin altura)
+var sale_uno := false                   # el salto en curso sale de una recepción a un pie: patea la libre
 var enlaza := false                     # la carga en curso es un enlace
 var enlace_desde := 0.0                 # tiempo de recepción que ya llevaba al empezar a empujar
 const MAD_CHARGE_MAX := 0.12
@@ -849,6 +851,8 @@ func _state_ground(dt: float) -> void:
 				enlaza = true
 				enlace_desde = land_timer
 				jump_load = maxf(ENLACE_T - land_timer, ENLACE_MIN)
+				if patea_uno():
+					jump_load = maxf(jump_load, PATADA_T)
 				jump_load_total = jump_load
 				jump_load_kind = kind
 				return
@@ -861,6 +865,8 @@ func _state_ground(dt: float) -> void:
 			jump_flip = _flip_kind(spd)
 			var load: float = TAKEOFF[jump_flip].load if t.jump_load_time > 0.0 else 0.0
 			jump_load = maxf(load if not chain.active() else 0.06, 0.16 if side_turn > 0.0 else 0.0)
+			if load > 0.0 and patea_uno():
+				jump_load = maxf(jump_load, PATADA_T)
 			carga_prec = kind == "stand" and jump_flip == "jump" and not chain.active() and load > 0.0 and _va_de_precision()
 			if carga_prec:
 				jump_load = lerpf(CARGA_PRECISION, 0.18, clampf((spd - 1.8) / 1.2, 0.0, 1.0))
@@ -1021,6 +1027,7 @@ func _flip_kind(spd: float) -> String:
 
 func _takeoff(kind: String) -> void:
 	jump_load = 0.0
+	sale_uno = false
 	de_enlace = enlaza
 	enlaza = false
 	batida_hs = speed()
@@ -2213,6 +2220,8 @@ func _land() -> void:
 		_set_state(State.GROUND)
 		one_foot_side = cork_side if de_cork else -one_foot_side       # el cork cae siempre sobre la pierna contraria a la que patea
 		_start_skill("one_foot_cork" if de_cork else "one_foot", one_foot_side)
+		if not trick.is_empty() and not de_cork:
+			skill.postura = "one_foot_mortal"
 		return
 	var hv := horizontal_velocity()
 	if rolled and (impact > 4.7 or hv.length() > 3.0):
@@ -2627,6 +2636,10 @@ func _aplica_ritmo(rebote := 0.0) -> void:
 		else:
 			velocity.y *= BOTE_MAL
 	ritmo_marcado.emit(r, ritmo_n)
+
+## Mortal atrás que sale de una recepción a un pie: empuja la de apoyo y la libre, que esperaba atrás, pega la patada
+func patea_uno() -> bool:
+	return sale_uno and one_foot_q and jump_flip in ["back", "double_back", "gainer"]
 
 func _es_enlace() -> bool:
 	return flick_timer > 0.0 and mad_stage == 1 and land_trick and land_timer < ENLACE_VENTANA and stun <= 0.0 and not chain.active() \
@@ -5154,7 +5167,7 @@ func _start_skill(id: String, side: int, start_s := -1.0, strong := false) -> vo
 func skill_sample() -> Dictionary:
 	if skill.is_empty():
 		return {}
-	return SkillLibrary.sample(skill.id, clampf(skill.s, 0.0, 1.0), skill.side)
+	return SkillLibrary.sample(String(skill.get("postura", skill.id)), clampf(skill.s, 0.0, 1.0), skill.side)
 
 const CLIP_ENTRA := 0.1                  # s en los que el cuerpo pasa de la carrera a la primera postura del clip
 
@@ -5283,6 +5296,11 @@ func _state_skill(dt: float) -> void:
 			_set_state(State.GROUND)
 			# Contacto corto de rebote: el gesto de la rueda/deslizar que llega ahora aún cuenta
 			jump_load = 0.06
+			if sale_uno:
+				jump_flip = _flip_kind(speed())
+				if patea_uno():
+					jump_load = PATADA_T
+					jump_load_total = jump_load
 			jump_load_kind = "run" if speed() > 3.0 else "stand"
 			return
 		if not chain_event.is_empty():
@@ -5401,6 +5419,7 @@ func _finish_skill(keep_speed: bool) -> void:
 		var v: Vector3 = edir * float(pw.exit_speed)
 		velocity = Vector3(v.x, -1.0, v.z)
 	last_skill.exit_speed = float(pw.exit_speed)
+	sale_uno = one_foot_q and skill.id in ["one_foot", "one_foot_cork"] and float(skill.s) < 1.0
 	skill = {}
 	skill_serial += 1
 

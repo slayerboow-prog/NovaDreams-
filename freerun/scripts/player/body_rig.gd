@@ -548,6 +548,9 @@ func _process(dt: float) -> void:
 				blend_speed = 30.0
 				ground_contacts = {"fr" if int(player.zancada.cae.p) > 0 else "fl": 1.0 if player.zancada.cae.quieto and player.zancada.cae.t < 0.9 else 1.0 - _smooth((player.zancada.cae.t - 0.1) / 0.08)}
 			var c := player.land_impact
+			if player.jump_load > 0.0 and player.patea_uno():
+				c = 0.0                      # la recepción de dos pies no manda: empuja la de apoyo y la otra ya viene a patear
+				ground_contacts = {"fr" if player.one_foot_side < 0 else "fl": 1.0}
 			# Salto de precisión clavado: los pies no se mueven y el cuerpo pasa por encima al levantarse
 			if _prec_aire and player.land_timer < SaltoPrecision.DURA_CAE and player.jump_load <= 0.0 and (player.rail.is_empty() or _longi_valla) \
 					and player.land_quality in ["perfect", "clean"] and float(player.last_landing.get("impact", 0.0)) <= 7.5:
@@ -769,6 +772,8 @@ func _process(dt: float) -> void:
 				drop = COM_HEIGHT - float(smp.com)
 				last_phase = String(smp.phase)
 				last_kind = String(player.skill.get("id", ""))
+				if player.skill.has("postura"):
+					_recta = 1.0 - _smooth(float(player.skill.s) / 0.06)      # mortal a un pie: toca con la pierna estirada y luego cede
 			blend_speed = 30.0
 		PlayerController.State.CRASH:
 			var cm := Caidas.muestra(player.caida, player.caida_t, player.caida_dur)
@@ -3384,6 +3389,45 @@ func _mocap_for_kind(kind: String) -> MocapClip:
 	return mocap.get(kind, null)
 
 ## Mortal estirado (plancha): cuerpo largo, pecho abierto, piernas juntas y brazos pegados.
+## MORTAL A UN PIE. Sale con la patada: la libre sube doblada hacia el hombro, la de apoyo acaba de estirarse y los brazos van
+## arriba. Llega con la de apoyo estirada buscando el suelo, y la libre y los brazos atrás, cargados para la patada siguiente.
+func _mortal_un_pie(p: Dictionary, tr: TrickSystem) -> void:
+	if not tr.active or tr.style == "cork":
+		return
+	if tr.un_pie and tr.style == "back" and tr.dir.get("twist", 0) == 0:
+		var w := 1.0 - _smooth((tr.air_time - 0.1) / 0.12)
+		if w > 0.0:
+			var pat := "l" if tr.pie_lado < 0 else "r"
+			_apply(p, _patada_un_pie(pat, 1.0), w)
+			grab_w *= 1.0 - w
+			_force_blend = 60.0
+	if player.one_foot_q and player.velocity.y < 0.0:
+		var ap := "l" if player.one_foot_side < 0 else "r"          # el lado cambia al caer
+		var w := _smooth(1.0 - (player.time_to_ground() - 0.04) / 0.22)
+		if w > 0.0:
+			var up := tr.basis * Vector3.UP
+			var cae := clampf(atan2(-up.z, up.y), -0.4, 1.3)       # lo que el tronco va echado: la pierna apunta al suelo de verdad
+			var q: Dictionary = SkillLibrary.POSES.mortal_uno_toca.duplicate()
+			q["hip_l"] = Vector3(cae + 0.12, 0, 0)
+			q["knee_l"] = Vector3(-0.03, 0, 0)
+			q["hip_r"] = Vector3(cae - 0.72, 0, 0.06)
+			q["knee_r"] = Vector3(-0.7, 0, 0)
+			_apply(p, q if ap == "l" else SkillLibrary.mirror_pose(q), w)
+			grab_w *= 1.0 - w
+			_recta = maxf(_recta, w)
+			_force_blend = maxf(_force_blend, 40.0)
+
+## La patada con impulso (u: 0 libre y brazos atrás, apoyo flexionado .. 1 rodilla al hombro, brazos arriba, apoyo estirado)
+func _patada_un_pie(pat: String, u: float) -> Dictionary:
+	var ap := "r" if pat == "l" else "l"
+	var pasa := sin(PI * clampf(u, 0.0, 1.0))                     # al pasar bajo el cuerpo la rodilla se recoge para no rozar el suelo
+	var emp := _smooth((u - 0.35) / 0.55)
+	return {"spine": Vector3(lerpf(-0.42, 0.12, u), 0, 0), "neck": Vector3(lerpf(0.2, 0.25, u), 0, 0),
+		"hip_" + pat: Vector3(lerpf(-0.85, 2.0, u), 0, 0), "knee_" + pat: Vector3(lerpf(-0.5, -0.7, u) - 0.55 * pasa, 0, 0),
+		"hip_" + ap: Vector3(lerpf(0.72, -0.18, emp), 0, 0), "knee_" + ap: Vector3(lerpf(-0.96, -0.03, emp), 0, 0),
+		"shoulder_l": Vector3(lerpf(-1.0, 2.75, u), 0, -0.35), "shoulder_r": Vector3(lerpf(-1.0, 2.75, u), 0, 0.35),
+		"elbow_l": Vector3(0.25 + 0.5 * pasa, 0, 0), "elbow_r": Vector3(0.25 + 0.5 * pasa, 0, 0)}
+
 const PLANCHA := {"spine": Vector3(0.1, 0, 0), "neck": Vector3(0.12, 0, 0),
 	"hip_l": Vector3(0.02, 0, 0.02), "hip_r": Vector3(0.02, 0, -0.02), "knee_l": Vector3(-0.12, 0, 0), "knee_r": Vector3(-0.12, 0, 0),
 	"shoulder_l": Vector3(0.35, 0, -0.75), "shoulder_r": Vector3(0.35, 0, 0.75),
@@ -3392,6 +3436,7 @@ var _plancha := 0.0
 
 func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 	_postura_mortal(p, tr)
+	_mortal_un_pie(p, tr)
 	# La plancha entra al dejar el suelo y se deshace para recibir
 	var quiere := tr.estirado() if tr.active else 0.0
 	_plancha = 0.0 if tr.air_time < 0.03 else maxf(_plancha, quiere)
@@ -3752,14 +3797,10 @@ func _postura_mortal(p: Dictionary, tr: TrickSystem) -> void:
 		# Va a caer a un pie: una pierna baja a buscar el suelo y la otra se queda recogida detrás
 		var ck: bool = tr.active and tr.style == "cork"
 		var ap := "l" if (player.cork_side > 0 if ck else player.one_foot_side < 0) else "r"        # (el lado alterna; el cork, sobre la contraria a la que patea)
-		var li := "r" if ap == "l" else "l"
-		var wu := _smooth(1.0 - (player.time_to_ground() - 0.03) / 0.2) * (1.0 if tr.active else 0.0)
 		if ck:
 			# Acabado el tirabuzón, la de apoyo se estira hacia el suelo y la libre se queda atrás, cargada para la patada
 			var wc := _smooth(1.0 - (player.time_to_ground() - 0.05) / 0.24)
 			_apply(p, SkillLibrary.POSES.cork_toca if ap == "l" else SkillLibrary.mirror_pose(SkillLibrary.POSES.cork_toca), wc)
-			wu = 0.0
-		_apply(p, {"hip_" + ap: Vector3(0.38, 0, 0.0), "knee_" + ap: Vector3(-0.3, 0, 0), "hip_" + li: Vector3(0.05, 0, 0.05 if li == "r" else -0.05), "knee_" + li: Vector3(-0.95, 0, 0)}, wu)
 	last_kind = kind
 	if imp > 0.5:
 		last_phase = "impulso"
@@ -3991,6 +4032,10 @@ func _load_pose(p: Dictionary) -> float:
 	var prog := clampf(1.0 - player.jump_load / maxf(player.jump_load_total, 0.01), 0.0, 1.0)
 	if player.batida_uno and player.jump_load_kind == "run" and kind == "jump":
 		return Unilateral.impulso(self, p)        # corriendo: batida a un pie, con la rodilla libre y el brazo arriba
+	if player.patea_uno():
+		_apply(p, _patada_un_pie("l" if player.one_foot_side < 0 else "r", 0.72 * prog * prog * (3.0 - 2.0 * prog)), 1.0)
+		_force_blend = 45.0
+		return 0.1 * (1.0 - _smooth((prog - 0.3) / 0.6))
 	if player.enlaza:
 		return _enlace_pose(p, kind, 1.0 if sec in [0, 1, -1] else -1.0, prog)
 	var mc := _mocap_for_kind("back" if kind in ["back", "double_back", "gainer"] else "")

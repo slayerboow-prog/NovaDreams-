@@ -4538,6 +4538,40 @@ func t_un_pie_segundo() -> void:
 	player.one_foot_q = false
 
 ## UN PIE: cinco saltos de pie en pie sobre apoyos de medio metro y un cork desde el último, sin pisar con el otro pie
+## Backflip a un pie: la de apoyo llega estirada, la libre y los brazos esperan atrás, y el siguiente sale de la patada con los brazos arriba
+func t_un_pie_backflip_patada() -> void:
+	var rig: BodyRig = game.rig
+	player.one_foot_q = false
+	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
+	var st := {"vuelos": 0, "aire": false, "pie": false, "suelo": 0, "rod": 9.0, "libre": 9.0, "brazo": 9.0, "pata": -9.0, "sube": -9.0, "nmin": 9.0}
+	await run(func(i, f):
+		if f == 4: i.flip_press = -2
+		var en: bool = player.state == PlayerController.State.AIR
+		if en and not st.aire: st.vuelos += 1
+		st.aire = en
+		if st.vuelos == 1 and en and not st.pie and player.tricks.active and player.tricks.air_time > 0.2:
+			st.pie = true; i.one_foot = true
+		var de := "l" if player.one_foot_side > 0 else "r"          # apoyo una vez en el suelo
+		var li := "r" if de == "l" else "l"
+		var frente := player.facing
+		var pie := func(l: String) -> Vector3: return (rig.joints["knee_" + l] as Node3D).global_transform * Vector3(0, -0.42, 0)
+		if st.vuelos == 1 and not en:
+			st.suelo += 1
+			if st.suelo == 1: st.rod = -(rig.pose["knee_" + de] as Vector3).x
+			if st.suelo >= 3 and st.suelo <= 14:
+				st.libre = minf(st.libre, ((pie.call(de) as Vector3) - (pie.call(li) as Vector3)).dot(frente))
+				st.nmin = minf(st.nmin, (pie.call(li) as Vector3).y - (pie.call(de) as Vector3).y)
+			if st.suelo == 14: st.brazo = maxf((rig.pose.shoulder_l as Vector3).x, (rig.pose.shoulder_r as Vector3).x)
+			if st.suelo == 16: i.flip_press = -2
+		if st.vuelos == 2 and en and player.tricks.air_time < 0.2:
+			st.pata = maxf(st.pata, (rig.pose["hip_" + li] as Vector3).x - (rig.pose["hip_" + de] as Vector3).x)
+			st.sube = maxf(st.sube, minf((rig.pose.shoulder_l as Vector3).x, (rig.pose.shoulder_r as Vector3).x)), 300,
+		func(): return _f > 30 and st.vuelos >= 2 and player.state != PlayerController.State.AIR)
+	player.one_foot_q = false
+	check("BACKFLIP a un pie: la de apoyo toca estirada", st.rod < 0.35, str(st))
+	check("BACKFLIP a un pie: la libre y los brazos esperan atrás", st.libre > 0.35 and st.nmin > 0.1 and st.brazo < -0.6, str(st))
+	check("BACKFLIP a un pie: el siguiente sale de la patada con los brazos arriba", st.pata > 1.6 and st.sube > 2.0, str(st))
+
 func t_un_pie_apoyos() -> void:
 	var old_mode := Settings.trick_controls
 	Settings.trick_controls = 5
@@ -4886,6 +4920,7 @@ func t_one_foot_chain() -> void:
 	check("1 PIE: si no encadena, apoya los dos pies y se apaga solo (%d de 2)" % ones,
 		ones == 1 and not ("One-Foot Landing" in moves) and not player.one_foot_q and lit_now, str(moves))
 	await t_un_pie_segundo()
+	await t_un_pie_backflip_patada()
 	await t_un_pie_apoyos()
 	await t_un_pie_cork_patada()
 	await t_scoot_cork()
