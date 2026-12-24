@@ -667,6 +667,9 @@ func _process(dt: float) -> void:
 			if player.hang.has("pivot"):
 				_bar_pose(target)
 				blend_speed = 18.0
+		PlayerController.State.CLIMB_UP when player.climb.has("esc"):
+			EscaladaPose.base(target, self)
+			blend_speed = 24.0
 		PlayerController.State.CLIMB_UP:
 			# Subida por fases: TIRÓN (codos doblados, el pecho sube al borde) · EMPUJE (brazos
 			# estirándose hacia abajo junto a la cadera, el tronco se inclina por encima del borde y una
@@ -895,6 +898,8 @@ func _process(dt: float) -> void:
 		_hang_off = Vector3.ZERO
 	if st != PlayerController.State.CLIMB_UP:
 		_climb_edge_ok = false
+		esc_ult = {}
+		esc_aparta = Vector3.ZERO
 	if st != PlayerController.State.VAULT:
 		_vault_off = Vector3.ZERO
 	if st == PlayerController.State.VAULT:
@@ -904,7 +909,10 @@ func _process(dt: float) -> void:
 	elif st == PlayerController.State.HANG and not player.hang.is_empty():
 		_hang_support(dt)
 	elif st == PlayerController.State.CLIMB_UP and not player.climb.is_empty():
-		_climb_support()
+		if player.climb.has("esc"):
+			EscaladaPose.apoya(self)
+		else:
+			_climb_support()
 	elif st == PlayerController.State.GROUND and not player.rail.is_empty() and ik_enabled:
 		_rail_feet()
 	elif st == PlayerController.State.GROUND and player.manos_en.has("cuerpo") and ik_enabled:
@@ -962,6 +970,9 @@ func _process(dt: float) -> void:
 		if not _dry:
 			player.canto_vis = maxf(player.canto_vis - maxf(player.canto_vis * 12.0, 0.6) * dt, 0.0)
 	_depenetrate(st)
+	if st == PlayerController.State.CLIMB_UP and player.climb.has("esc") and depen_offset != Vector3.ZERO:
+		pivot.global_position -= depen_offset           # lo corrige EscaladaPose en los fotogramas siguientes, sin tirón
+		esc_roza = Vector3(depen_offset.x, 0.0, depen_offset.z)
 	if not _dry and st == PlayerController.State.VAULT:
 		_vault_com = pivot.global_position.y - player.global_position.y
 		_vault_ade = pivot.global_position - player.global_position
@@ -1002,7 +1013,7 @@ func _process(dt: float) -> void:
 			if st in [S.HANG, S.CLIMB_UP] or _lim_state in [S.HANG, S.CLIMB_UP] or (_lim_state == S.AIR and st == S.GROUND):
 				human.limit_t = 0.3
 			_lim_state = st
-		var hang_grip := 1.0 if st == PlayerController.State.HANG else 0.0
+		var hang_grip: float = 1.0 if st == PlayerController.State.HANG or float(esc_ult.get("puno", 0.0)) > 0.5 else 0.0
 		var apoyo := Vector2(contact_w.hl, contact_w.hr) if hang_grip == 0.0 else Vector2.ZERO      # palma abierta al apoyar
 		_suelo_malla(st)
 		if human.brazos:
@@ -1649,6 +1660,9 @@ func _wall_foot(edge: Vector3, n: Vector3, tangent: Vector3, y: float, w: float,
 	if human and w > 0.5:
 		human.foot_dirs[side] = (-n + Vector3.UP * 0.4).normalized()   # puntera contra la pared
 var _climb_edge := Vector3.ZERO
+var esc_aparta := Vector3.ZERO
+var esc_roza := Vector3.ZERO
+var esc_ult := {}                     # escalada rápida: manos, pies y cadera del fotograma anterior
 var _climb_edge_ok := false
 
 # ------------------------------------------------------------------ apoyos (IK)

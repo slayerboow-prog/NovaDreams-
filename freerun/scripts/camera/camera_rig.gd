@@ -377,6 +377,7 @@ func _auto_align(dt: float, in_air: bool) -> void:
 ## Coloca la cámara detrás del punto de mira evitando la geometría. Si una pared la empujaría a
 ## menos de MIN_DIST, prueba posiciones más altas (más cenitales) y se queda con la que más espacio
 ## deja: así nunca se mete en la cabeza del atleta ni queda atrapada detrás de una columna.
+var _aparta := Vector3.ZERO
 func _place_camera(dt: float) -> void:
 	var from := _focus
 	var chest := player.global_position + Vector3.UP * 1.1    # siempre libre (dentro de la cápsula)
@@ -391,6 +392,13 @@ func _place_camera(dt: float) -> void:
 		var right := Vector3(cos(yaw), 0.0, -sin(yaw))
 		var to := from + right * _shoulder
 		from = from + (to - from) * _cast(from, to)
+	# Trepando: el punto de mira se aparta del muro y de los barrotes (pegado a ellos la cámara no tenía por dónde salir)
+	var sale: Vector3 = player.escalada.agarre.get("n", Vector3.ZERO) * 0.5 if player.escalada.activa() else Vector3.ZERO
+	_aparta = _aparta.lerp(sale, 1.0 - exp(-7.0 * dt)) if dt > 0.0 else sale
+	if _aparta.length() > 0.01:
+		var libre := chest + _aparta * _cast(chest, chest + _aparta)
+		var alto := Vector3(from.x, from.y, from.z) + _aparta
+		from = libre + (alto - libre) * _cast(libre, alto)
 	var need_raise := 0.0
 	var swing := 0.0
 	var yaw0 := yaw
@@ -473,7 +481,10 @@ func _place_camera(dt: float) -> void:
 	if dt > 0.0 and _cam_pos != Vector3.INF and _cam_pos.distance_to(pos) > 0.35:
 		# Salto grande de posición (sale de detrás de un muro): barrido rápido en vez de corte,
 		# sin atravesar nada (si el camino choca, se queda en el punto libre)
-		var sweep := _cam_pos.lerp(pos, 1.0 - exp(-22.0 * dt))
+		var kb := 1.0 - exp(-22.0 * dt)
+		var sweep := _cam_pos.lerp(pos, kb)
+		if (sweep - from).length() > 0.02:       # rodea al atleta a su distancia, no lo cruza por dentro
+			sweep = from + (sweep - from).normalized() * lerpf(_cam_pos.distance_to(from), pos.distance_to(from), kb)
 		var fsw := _cast(from, sweep)
 		pos = from + (sweep - from) * fsw
 		basis = Basis.looking_at(from - pos, Vector3.UP) if from.distance_to(pos) > 0.05 else basis

@@ -1,0 +1,106 @@
+class_name EscaladaPose
+## Postura de la escalada rápida: cadera en su camino, tronco inclinado y cada mano y pie en su apoyo (IK), sin saltos entre movimientos.
+
+const SUELTA := 0.22                   # s: lo que tarda en olvidarse la postura con la que se llegaba
+
+static func base(target: Dictionary, r: BodyRig) -> void:
+	var z: Escalada = r.player.escalada
+	var c := z.cadera(z.fase())
+	var inc: float = c[1]
+	target.spine.x = -0.10 - 0.22 * inc             # se redondea un poco sobre el borde
+	target.neck.x = 0.28 + 0.30 * inc               # la mirada va al agarre siguiente
+	for sd in ["l", "r"]:
+		var s := 1.0 if sd == "r" else -1.0
+		target["shoulder_" + sd] = Vector3(1.6, 0, s * 0.2)
+		target["elbow_" + sd] = Vector3(1.0, 0, 0)
+		target["hip_" + sd] = Vector3(0.7, 0, s * 0.1)
+		target["knee_" + sd] = Vector3(-1.0, 0, 0)
+
+static func apoya(r: BodyRig) -> void:
+	var z: Escalada = r.player.escalada
+	var s := z.fase()
+	var c := z.cadera(s)
+	var pel: Node3D = r.joints.pelvis
+	if z.ini.is_empty() or int(z.ini.get("n", -1)) != z.ultima:
+		z.ini = {"n": z.ultima, "cad": pel.global_position - (c[0] as Vector3) if not r.esc_ult.has("hl") else (r.esc_ult.cad as Vector3) - (c[0] as Vector3), "inc": r.esc_ult.get("inc", 0.0)}
+		for k in ["hl", "hr", "fl", "fr"]:
+			z.ini[k] = r.esc_ult[k] if r.esc_ult.has(k) else r.limb_end(k)
+	var olvido := 1.0 - smoothstep(0.0, SUELTA, z.t) if not z.m.has("fijo") else 0.0
+	# Si el cuerpo rozaba algo se aparta poco a poco, y las manos y los pies no se mueven de su apoyo
+	r.esc_aparta += (r.esc_roza * 0.35).limit_length(0.02)
+	if r.esc_roza.length() < 0.002: r.esc_aparta *= 0.95
+	r.esc_aparta = r.esc_aparta.limit_length(0.3)
+	r.esc_roza = Vector3.ZERO
+	var cad: Vector3 = (c[0] as Vector3) + (z.ini.cad as Vector3) * olvido + r.esc_aparta
+	var inc: float = lerpf(c[1], z.ini.inc, olvido)
+	var frente := r.player.facing
+	var der := frente.cross(Vector3.UP).normalized()
+	# Tronco: gira por la cadera hacia delante (hacia la pared) y la cadera va a su sitio
+	r.pivot.global_position += cad - pel.global_position
+	var p0 := pel.global_position
+	r.pivot.global_transform = Transform3D(Basis(der, -inc), p0) * Transform3D(Basis(), -p0) * r.pivot.global_transform
+	r.esc_ult = {"cad": cad, "inc": inc}
+	var n: Vector3 = z.agarre.get("n", -frente)
+	r.esc_ult.puno = 0.0
+	for k: String in ["hl", "hr", "fl", "fr"]:
+		var q := _punto(z, k, s, cad)
+		r.esc_ult[k] = q[0]
+		_miembro(r, k, q, n, frente, der, cad)
+
+## Dónde está un miembro: [punto, cómo apoya, cuánto apoya 0-1]
+static func _punto(z: Escalada, k: String, s: float, cad: Vector3) -> Array:
+	var l: Array = z.m.ex.get(k, [])
+	var ant: Vector3 = z.ini[k]
+	var como := ""
+	if z.m.has("fijo"):
+		s = 1.0
+	for i in l.size():
+		var e: Array = l[i]
+		var d: Vector3 = e[2]
+		if e[3] == "aire":
+			d += cad
+		if s < float(e[0]):
+			return [ant, como, 1.0 if como != "" and como != "aire" else 0.0]
+		if s < float(e[1]):
+			var u := smoothstep(0.0, 1.0, (s - float(e[0])) / maxf(float(e[1]) - float(e[0]), 0.001))
+			var arco := minf(ant.distance_to(d) * 0.18, 0.12) * sin(PI * u)
+			var n: Vector3 = z.agarre.get("n", Vector3.ZERO)
+			var nuevo := smoothstep(0.55, 1.0, u)
+			return [ant.lerp(d, u) + (n + Vector3.UP * (0.5 if k.begins_with("h") else 0.9)) * arco, e[3] if u > 0.5 or como == "" else como, 0.0 if e[3] == "aire" else nuevo]
+		ant = d
+		como = e[3]
+	return [ant, como, 1.0 if como != "aire" and como != "" else 0.0]
+
+static func _miembro(r: BodyRig, k: String, q: Array, n: Vector3, frente: Vector3, der: Vector3, cad: Vector3) -> void:
+	var sd := k.substr(1, 1)
+	var fu := der if sd == "r" else -der
+	var pt: Vector3 = q[0]
+	var como: String = q[1]
+	var w: float = q[2]
+	var up := Vector3.UP
+	if k.begins_with("h"):
+		var hom := (r.joints["shoulder_" + sd] as Node3D).global_position
+		var alto := clampf((pt.y - hom.y) / 0.35, -1.0, 1.0)      # mano por encima: codo abajo · por debajo (empujando): codo atrás y arriba
+		var polo := (-up * (0.35 + 0.4 * alto) + fu * 0.5 - frente * (0.45 - 0.2 * alto)).normalized()
+		r._ik(r.joints["shoulder_" + sd], r.joints["elbow_" + sd], pt, BodyRig.ARM_L1, BodyRig.ARM_L2, polo, 1.0, 1.0)
+		r.contact_w[k] = w
+		r.plants[k] = pt
+		if r.human and w > 0.35:
+			if como == "agarra":
+				var empuja := clampf((hom.y - pt.y) / 0.25, 0.0, 1.0)
+				var redondo: bool = float(r.player.escalada.agarre.get("fino", 0.0)) > 0.0 or float(r.player.escalada.agarre.get("hondo", 1.0)) < 0.14
+				r.esc_ult.puno = maxf(r.esc_ult.puno, w * (1.0 if redondo else 1.0 - empuja))      # barra o tubería: puño cerrado; repisa: al empujar, palma
+				if redondo: empuja *= 0.35
+				r.human.hand_goals[sd] = [pt + up * lerpf(-0.03, 0.03, empuja) + n * lerpf(0.06, 0.01, empuja), polo, (-n - up * lerpf(0.45, 0.05, empuja)).normalized()]
+			elif como == "palma":
+				r.human.hand_goals[sd] = [pt + n * 0.04 - up * 0.06, polo, (up + fu * 0.12).normalized(), -n, 1.0]
+	else:
+		var cade := (r.joints["hip_" + sd] as Node3D).global_position
+		var polo := (up * 0.75 + fu * 0.38 + frente * 0.35).normalized()
+		if pt.y < cade.y - 0.6:
+			polo = (frente + fu * 0.25 + up * 0.2).normalized()
+		r._ik(r.joints["hip_" + sd], r.joints["knee_" + sd], pt, BodyRig.LEG_L1, BodyRig.LEG_L2, polo, -1.0, 1.0)
+		r.contact_w[k] = w
+		r.plants[k] = pt
+		if r.human and w > 0.3:
+			r.human.foot_dirs[sd] = (-n + up * 0.55).normalized() if como == "puntera" else ObstacleSensor.flat(-n if como == "planta" else frente).normalized()

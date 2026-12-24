@@ -317,6 +317,7 @@ func _ready() -> void:
 	_cap_node = shape
 	sensor = ObstacleSensor.new(self)
 	zancada = Zancada.new(self)
+	escalada = Escalada.new(self)
 	spawn_transform = global_transform
 
 # ---------------------------------------------------------------- utilidades
@@ -371,6 +372,7 @@ func ground_target_speed(mag: float) -> float:
 
 ## Saltos a una pierna (zancadas, laterales y recepción sobre una): Zancada decide, el resto lo hace este controlador.
 var zancada: Zancada
+var escalada: Escalada
 var pierna_apoyo := Callable()              # la pone el cuerpo: qué pie está en el suelo en la carrera (1 derecho, -1 izquierdo)
 
 ## Manos apoyadas en algo del escenario (empujar una piedra, tirar de una palanca): lo rellena cada fotograma quien lo mueve.
@@ -1851,10 +1853,14 @@ func _state_air(dt: float) -> void:
 	if upright and not tricks.has_rotation():
 		if _try_ledge():
 			return
+		if velocity.y < 3.0 and escalada.al_vuelo(-wish_dir()):
+			return
 		if jump_buffer > 0.0 and _try_tic_tac():
 			return
 		if jump_buffer > 0.0 and _try_wall_climb():
 			return
+		if air_kind == "run" and escalada.pisa_muro() and _try_wall_climb():
+			return                         # saltó corriendo de frente a la pared: el pie la pisa y sube
 		if intent.jump_held and _try_wall_run():
 			return
 	# Volver a pulsar SALTO en el aire (lejos de paredes): giro 360/540/720 o tirabuzón completo.
@@ -3811,6 +3817,16 @@ func _is_last_bar(piv: Vector3) -> bool:
 	var off := v - bar_last_axis * v.dot(bar_last_axis)
 	return off.length() < 0.6
 
+## Barra con una pared a menos de 35 cm por detrás o por delante.
+func _tubo_en_pared(c: Vector3, dir: Vector3) -> bool:
+	for s in [1.0, -1.0]:
+		var d := dir * float(s)
+		for dy in [0.25, -0.3]:
+			var o := c - d * 0.3 + Vector3.UP * float(dy)
+			if not sensor.ray(o, o + d * 0.65).is_empty():
+				return true
+	return false
+
 func _try_bar_catch(wide := false) -> bool:
 	var cd := ledge_cooldown > 0.0 or bar_catch_cd > 0.0
 	if velocity.y > (7.0 if wide else 3.5) or tricks.upright_error() > deg_to_rad(80.0 if wide else 60.0):
@@ -3854,6 +3870,8 @@ func _try_bar_catch(wide := false) -> bool:
 		if sfwd.dot(fwd) < 0.0:
 			sfwd = -sfwd
 		var piv := Vector3(c.x, top_y, c.z)
+		if _tubo_en_pared(piv, sfwd):
+			continue                                   # tubería pegada a la pared: no se balancea, se trepa
 		if cd and _is_last_bar(piv):
 			continue
 		var floor_y := sensor.ground_below(piv - Vector3.UP * 0.3)
@@ -4912,7 +4930,7 @@ func _try_bar_jump() -> bool:
 			var bot := sensor.ray(c + Vector3.UP * 1.7, Vector3(c.x, top_y + 0.02, c.z))
 			if bot.is_empty() or top_y - float(bot.position.y) > 0.14:
 				continue
-			if top_y - sensor.ground_below(c + Vector3.UP * 1.0) < 1.95:
+			if top_y - sensor.ground_below(c + Vector3.UP * 1.0) < 1.95 or _tubo_en_pared(Vector3(c.x, top_y, c.z), dir):
 				continue
 			# Llega con los pies a la altura de colgarse, en lo alto del salto
 			var dy := top_y - HANG_REACH + 0.1 - pos.y
@@ -4969,6 +4987,8 @@ func _try_bar_grab() -> bool:
 		var floor_y := sensor.ground_below(Vector3(mid.x, top_y - 0.3, mid.z))
 		if top_y - floor_y < 1.95:
 			return false                 # barra baja: no hay sitio para colgarse (se pasa por encima)
+		if _tubo_en_pared(mid, dir):
+			continue
 		hang = {"top_y": top_y, "normal": -dir, "wall_point": p, "can_stand": false, "bar": true}
 		global_position = Vector3(mid.x, maxf(top_y - HANG_REACH, floor_y + 0.03), mid.z)
 		velocity = Vector3.ZERO
@@ -5837,6 +5857,10 @@ func _state_wallclimb(dt: float) -> void:
 		velocity.z = -n.z * stick
 	if intent.flick == Vector2.ZERO and _try_ledge(true):
 		return
+	if palm_t <= 0.0 and escalada.al_vuelo(n):
+		return
+	if jump_buffer > 0.0 and palm_t <= 0.0 and intent.flick == Vector2.ZERO and escalada.pared_lateral(n):
+		return
 	if jump_buffer > 0.0 or intent.flick != Vector2.ZERO:
 		jump_buffer = 0.0
 		var palm := palm_t > 0.0
@@ -5979,6 +6003,8 @@ func _state_hang(dt: float) -> void:
 			global_position += tangent * lateral * t.shimmy_speed * dt
 			hang.can_stand = info.can_stand
 			hang.wall_point = info.wall_point
+	if jump_buffer > 0.0 and state_time > 0.08 and not bar and escalada.desde_colgado():
+		return
 	if jump_buffer > 0.0 and wish.dot(n) > 0.45 and state_time > 0.08:
 		# Joystick atrás + SALTO: empuja con los pies, se da la vuelta y salta hacia atrás (como un
 		# tic tac) para llegar a otro muro detrás
@@ -6032,6 +6058,9 @@ func _hang_follow() -> bool:
 	return true
 
 func _state_climb_up(_dt: float) -> void:
+	if climb.has("esc"):
+		escalada.tick(_dt)
+		return
 	var dur: float = climb.duration
 	var s := clampf(state_time / dur, 0.0, 1.0)
 	if intent.flick != Vector2.ZERO and s < 0.55:

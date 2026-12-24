@@ -4629,6 +4629,56 @@ func t_un_pie_cadena_larga() -> void:
 	player.one_foot_q = false
 	Settings.trick_controls = old_mode
 
+## ESCALADA RÁPIDA (vídeo de referencia): tubería → pared de al lado → barandilla, y pared → pared lateral → pared contraria
+func t_escalada_rapida() -> void:
+	var old_mode := Settings.trick_controls
+	Settings.trick_controls = 5
+	for caso in [1, 2]:
+		var nodos := []
+		var pon := func(c: Vector3, s: Vector3) -> void:
+			var b := StaticBody3D.new(); var cs := CollisionShape3D.new(); var x := BoxShape3D.new(); x.size = s
+			cs.shape = x; b.add_child(cs); add_child(b); b.global_position = c; nodos.append(b)
+		var o := Vector3(0, 60, 0)
+		pon.call(o + Vector3(0, -0.5, 6), Vector3(20, 1, 20))
+		if caso == 1:
+			pon.call(o + Vector3(-3, 4, -0.5), Vector3(8, 8, 1)); pon.call(o + Vector3(1.75, 2.45, 3.5), Vector3(1.5, 4.9, 8)); pon.call(o + Vector3(5, 4.4, 3.5), Vector3(5.2, 1, 8))
+			pon.call(o + Vector3(-3, 3, 0.05), Vector3(8, 0.09, 0.09)); pon.call(o + Vector3(1.25, 5.95, 3.5), Vector3(0.05, 0.05, 8))
+			for k in 26: pon.call(o + Vector3(1.25, 5.42, 0.2 + k * 0.3), Vector3(0.025, 1.05, 0.025))
+		else:
+			pon.call(o + Vector3(0, 2.3, -0.5), Vector3(6, 4.6, 1)); pon.call(o + Vector3(-1.75, 4, 3), Vector3(1.5, 8, 6)); pon.call(o + Vector3(2.35, 2.05, 3), Vector3(1.5, 4.1, 6))
+			pon.call(o + Vector3(1.75, 5, 3), Vector3(0.05, 0.05, 6)); pon.call(o + Vector3(4.6, 3.6, 3), Vector3(3.2, 1, 6))
+			for k in 20: pon.call(o + Vector3(1.75, 4.55, 0.15 + k * 0.3), Vector3(0.025, 0.9, 0.025))
+		await place(o + Vector3(0.35 if caso == 1 else 0.0, 0.05, 7), Vector3.FORWARD)
+		var st := {"pasos": [], "ini": -1, "fin": -1, "salto": false, "vel": 0.0, "ant": {}, "peor": "", "lejos": 0.0}
+		await run(func(i, f):
+			var es: Escalada = player.escalada
+			var tipo: String = es.m.get("tipo", "") if es.activa() else ""
+			i.move = Vector2(0, 1)
+			if tipo != "" and tipo != "cornisa" and (st.pasos.is_empty() or int(st.ultima) != es.ultima): st.pasos.append(tipo); st.ultima = es.ultima
+			if not st.salto and player.global_position.z < o.z + 1.4: st.salto = true; st.ini = f; i.jump_pressed = true
+			if caso == 2 and player.state == PlayerController.State.WALLCLIMB:
+				i.move = Vector2(-1, 0.3); i.jump_pressed = player.state_time > 0.16
+			if caso == 2 and st.pasos.size() > 1: i.move = Vector2(1, 0)
+			if caso == 1 and st.pasos.size() > 2: i.move = Vector2(1, 0.3)
+			if tipo == "cornisa" and es.t > 0.05 or tipo in ["agarra", "salta", "sube", "alcanza"] and es.fase() > 0.6 and es.fase() < 0.65: i.jump_pressed = true
+			if es.activa() and game.rig:
+				for k in ["hl", "hr", "fl", "fr"]:
+					var q: Vector3 = game.rig.limb_end(k)
+					if st.ant.has(k):
+						var v: float = (q - (st.ant[k] as Vector3)).length() * 60.0
+						if v > st.vel: st.vel = v; st.peor = "%s %s %.2f" % [k, tipo, es.fase()]
+					st.ant[k] = q
+			else: st.ant = {}
+			if st.fin < 0 and st.pasos.has("salva") and player.state == PlayerController.State.GROUND: st.fin = f, 420,
+			func(): return st.fin > 0)
+		var espera: Array = ["agarra", "sube", "alcanza", "sube", "salva"] if caso == 1 else ["pasa", "salta", "sube", "salva"]
+		check("Escalada rápida %d: %s" % [caso, " → ".join(espera)], st.pasos == espera and st.fin > 0, str(st))
+		check("  sin pararse (%.1f s) y sin tirones de manos o pies (%.1f m/s, %s)" % [(st.fin - st.ini) / 60.0, st.vel, st.peor], st.fin - st.ini < 290 and st.vel < 16.0, str(player.global_position - o))
+		check("  acaba de pie al otro lado de la barandilla", player.global_position.y > o.y + (4.7 if caso == 1 else 3.9) and player.global_position.x > o.x + (1.3 if caso == 1 else 1.8), str(player.global_position - o))
+		for b in nodos: b.queue_free()
+		await get_tree().physics_frame
+	Settings.trick_controls = old_mode
+
 func t_one_foot_chain() -> void:
 	var touch: TouchControls = game.ui.touch
 	var old_mode := Settings.trick_controls
@@ -4709,6 +4759,7 @@ func t_one_foot_chain() -> void:
 	await t_un_pie_segundo()
 	await t_un_pie_apoyos()
 	await t_un_pie_cadena_larga()
+	await t_escalada_rapida()
 	player.one_foot_q = false
 	game.router.scripted = Callable()
 	# Sin 1 PIE: ATRÁS justo antes de caer ya no añade una vuelta imposible (antes se estrellaba):
