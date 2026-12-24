@@ -223,11 +223,12 @@ def cabeza(c, w):
     q = c["rot"]["neck_01"]; me = c["rot"]["Head"] * R.from_matrix(AT.r0["Head"].T @ AT.r0["neck_01"]); tr = c["rot"]["spine_03"] * R.from_matrix(AT.r0["spine_03"].T @ AT.r0["neck_01"])
     c["rot"]["neck_01"] = tr * R.from_rotvec((tr.inv() * me).as_rotvec() * .5)
 
-def palma(rot, G, s, abre):
+def palma(rot, G, s, abre, hacia=None):
     """Mano plana en el suelo, con los dedos hacia donde ya apuntaban (o hacia fuera del cuerpo)."""
     P = {x: G[AT.nom[f'{x}_01_{s}']][:3, 3] for x in ('middle', 'index', 'pinky')}; h = G[AT.nom['hand_' + s]][:3, 3]
     f = P['middle'] - h; n = np.cross(f, P['index'] - P['pinky']) * (1 if s == 'l' else -1); m0 = np.column_stack([nrm(f), nrm(n - f * (n @ f) / (f @ f)), np.zeros(3)]); m0[:, 2] = np.cross(m0[:, 0], m0[:, 1])
     a = f * np.array([1, 0, 1]); b = (h - G[AT.nom['lowerarm_' + s]][:3, 3]) * np.array([1, 0, 1]); a = nrm(nrm(a) + (nrm(b) if np.linalg.norm(b) > .05 else 0) * abre)
+    if hacia is not None: a = nrm(np.array(hacia, float))
     a = nrm(a + np.array([0, -.04, 0])); y = np.array([0, -1., 0]); y = nrm(y - a * (y @ a)); m1 = np.column_stack([a, y, np.cross(a, y)])
     return m1 @ m0.T @ rot['hand_' + s]
 
@@ -236,8 +237,8 @@ def manos(c, ev):
     n = len(c["pel"]); out = np.zeros((n, 2))
     for e in ev:
         s, t0, t1, t2, t3 = e[:5]; k0, k1, k2, k3 = (min(n - 1, round(t * 60)) for t in (t0, t1, t2, t3)); mueve = np.array(e[5]) if len(e) > 5 else np.zeros(2)
-        km = (k1 + k2) // 2; G = AT.fk(*cuadro(c, k1 if len(e) > 5 else km)); g = G[AT.nom['middle_01_' + s]][:3, 3] * .5 + G[AT.nom['hand_' + s]][:3, 3] * .5
-        rk, pk = cuadro(c, km); fijo = palma(rk, AT.fk(rk, pk), s, 1.5)
+        km = (k1 + k2) // 2; G = AT.fk(*cuadro(c, k1 if len(e) == 6 else km)); g = G[AT.nom['middle_01_' + s]][:3, 3] * .5 + G[AT.nom['hand_' + s]][:3, 3] * .5
+        rk, pk = cuadro(c, km); fijo = palma(rk, AT.fk(rk, pk), s, 1.5, e[6] if len(e) > 6 else None)
         f = rumbo(c, k1); F = R.from_euler('y', f).as_matrix(); g = g + F @ np.array([mueve[0], 0, mueve[1]])
         for k in range(k0, k3 + 1):
             w = _s((k - k0) / max(k1 - k0, 1)) if k < k1 else 1. if k <= k2 else 1 - _s((k - k2) / max(k3 - k2, 1))

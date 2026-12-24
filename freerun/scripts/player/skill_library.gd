@@ -428,7 +428,7 @@ const SKILLS := {
 	"scoot": {"name": "Scoot", "dur": 1.05, "clip": "scoot",      # el cuerpo entero sale de assets/mocap/cuerpo/scoot_*.json; las claves solo guían cámara y sensores
 		 "travel": Vector2(0, 1), "keep": 0.6, "leg": 1.4, "arm": 0.4,
 		"vmin": 1.8, "vmax": 4.2, "conv": 0.0, "rebound": 0.16, "land_drop": 0.3, "stability": 0.8,
-		"exit_yaw": PI, "link_at": 0.97, "window": 0.45, "difficulty": 0.5, "chain_start": 0.0, "spin": 1.0, "hombro": 0.64,      # brazo estirado del todo
+		"exit_yaw": PI, "link_at": 0.885, "window": 0.45, "difficulty": 0.5, "chain_start": 0.0, "spin": 1.0, "hombro": 0.64,      # brazo estirado del todo
 		"rot": "media vuelta baja con apoyo de una mano",
 		"keys": [[0.000, 0, 0, 0, 0, 0.95, "stand", 0.8, "entrada"],
 			[0.173, -0.4, 0, -0.85, 0, 0.7, "scut_carga", 0.9, "carga girando atrás, el pecho baja"],

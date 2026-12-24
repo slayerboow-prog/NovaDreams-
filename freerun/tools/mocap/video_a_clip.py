@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Movimiento reconstruido en 3D a partir de un vídeo -> clip de cuerpo entero del atleta (y su versión espejo).
 
-Entrada: .npz con J (fotogramas, 15 articulaciones, 3), en metros, y hacia arriba; `oido` y `nariz` para la cabeza.
+Entrada: .npz con J (fotogramas, 15 articulaciones, 3), en metros, y hacia arriba; `oido` y `nariz` para la cabeza, `apoyo` (tiempos de la mano) y
+`dedos` (hacia dónde apuntan, ya en el sistema del clip).
 Articulaciones: caderas, hombros, codos, muñecas, rodillas, tobillos y punteras (izquierda, derecha) y cabeza.
 El avance del movimiento va por -x en la entrada y por +z en el clip.
 
@@ -49,11 +50,15 @@ def clip(J, oido, nariz, eventos, sal, s_mano):
     tor = base(J[:, SL] - J[:, SR], esp) @ base(a0['upperarm_l'] - a0['upperarm_r'], (a0['upperarm_l'] + a0['upperarm_r'] - a0['thigh_l'] - a0['thigh_r']) / 2).T
     P, C = R.from_matrix(pel), R.from_matrix(tor); d = (P.inv() * C).as_rotvec()
     for h, t in (('pelvis', 0), ('spine_01', .35), ('spine_02', .7), ('spine_03', 1.)): rot[h] = (P * R.from_rotvec(d * t)).as_matrix() @ AT.r0[h]
-    for s in 'lr': rot['clavicle_' + s] = tor @ AT.r0['clavicle_' + s]
+    # el hombro acompaña al brazo: adelanta, sube o baja parte de lo que se aparta de su reposo
+    for s, a_, b_ in (('l', SL, EL), ('r', SR, ER)):
+        u0 = nrm(a0['lowerarm_' + s] - a0['upperarm_' + s]); u = np.einsum('kji,kj->ki', tor, nrm(J[:, b_] - J[:, a_])); v = np.cross(u0, u)
+        an = np.arctan2(np.linalg.norm(v, axis=1), u @ u0); v = gaussian_filter1d(nrm(v + 1e-9) * (np.minimum(an * .24, np.radians(24)) * np.clip((np.pi - an) / .5, 0, 1))[:, None], 2, axis=0)
+        rot['clavicle_' + s] = (C * R.from_rotvec(v)).as_matrix() @ AT.r0['clavicle_' + s]
     # cabeza: orejas y nariz, sin pasar de lo que gira un cuello
     cab = base(oido, np.cross(nariz, oido)); rel = (C.inv() * R.from_matrix(cab)).as_rotvec(); rel = gaussian_filter1d(rel, 3, axis=0)
     an = np.linalg.norm(rel, axis=1, keepdims=True); rel = rel * np.minimum(1, np.radians(55) / (an + 1e-9)); H = C * R.from_rotvec(rel)
-    rot['Head'] = H.as_matrix() @ AT.r0['Head']; rot['neck_01'] = (C * R.from_rotvec(rel * .45)).as_matrix() @ AT.r0['neck_01']
+    rot['Head'] = H.as_matrix() @ AT.r0['Head']; rot['neck_01'] = (C * R.from_rotvec(rel * .55)).as_matrix() @ AT.r0['neck_01']
     for s, (a, b, c, t) in {'l': (HL, KL, AL, TL), 'r': (HR, KR, AR, TR)}.items():
         da, db = nrm(J[:, b] - J[:, a]), nrm(J[:, c] - J[:, b]); w = eje_cadera(da, db, pel)
         for h, dd, h2 in ((f'thigh_{s}', da, f'calf_{s}'), (f'calf_{s}', db, f'foot_{s}')):
@@ -63,15 +68,25 @@ def clip(J, oido, nariz, eventos, sal, s_mano):
         rot[f'foot_{s}'] = F @ AT.r0[f'foot_{s}']; rot[f'ball_{s}'] = F @ AT.r0[f'ball_{s}']
     for s, (a, b, c) in {'l': (SL, EL, WL), 'r': (SR, ER, WR)}.items():
         da, db = nrm(J[:, b] - J[:, a]), nrm(J[:, c] - J[:, b]); w = eje(da, db, tor, np.array([0., -1, 0]))
+        for e in eventos:      # brazo que aguanta: el codo mira hacia donde apuntan los dedos, así la muñeca no se retuerce
+            if e[0] == s and len(e) > 5:
+                t = np.arange(n) / 60; m = np.clip((t - e[1] + .1) / .12, 0, 1) * np.clip((e[4] + .06 - t) / .12, 0, 1); m = gaussian_filter1d(m, 1.5)[:, None]
+                w2 = nrm(np.cross(da, np.array(e[5]))); w = nrm(w * (1 - m) + w2 * (m + 1e-3))
         for h, dd, h2 in ((f'upperarm_{s}', da, f'lowerarm_{s}'), (f'lowerarm_{s}', db, f'hand_{s}')):
             d0 = a0[h2] - a0[h]; rot[h] = marco(dd, w) @ marco(d0, np.cross(nrm(d0), np.array([0, 0, 1.]))).T @ AT.r0[h]
         rot[f'hand_{s}'] = rot[f'lowerarm_{s}'] @ AT.r0[f'lowerarm_{s}'].T @ AT.r0[f'hand_{s}']
     off = (a0['thigh_l'] + a0['thigh_r']) / 2 - a0['pelvis']
     c = {"rot": {h: R.from_matrix(rot[h]) for h in ce.HUESOS}, "pel": (J[:, HL] + J[:, HR]) / 2 - pel @ off}
     ce.suaviza(c, 1.3)
+    # el atleta es más ancho de hombros que la persona: con el cuerpo en la mano, sube lo justo para que ese brazo siga recto
+    for e in eventos:
+        if len(e) > 5:
+            t = np.arange(n) / 60; m = gaussian_filter1d(np.clip((t - e[2] - .02) / .12, 0, 1) * np.clip((e[3] + .03 - t) / .12, 0, 1), 1.5)
+            h = np.array([AT.fk(*ce.cuadro(c, k))[AT.nom['upperarm_' + e[0]]][:3, 3] for k in range(n)])
+            c["pel"] = c["pel"] + gaussian_filter1d(J[:, SL if e[0] == 'l' else SR] - h, 2, axis=0) * m[:, None]
     lo = calzado(c); print('malla bajo el suelo: min', lo.min().round(3), 'máx', lo.max().round(3))
     c["pel"][:, 1] += gaussian_filter1d(np.maximum(-lo, 0), 2)
-    ce.fija(c, alto_pie=.17); ce.manos(c, eventos); lo = ce.bajo(c); print('tras fijar', lo.min().round(3), lo.max().round(3))
+    ce.fija(c, alto_pie=.17); ce.manos(c, [e[:5] + [[0, 0], e[5]] if len(e) > 5 else e for e in eventos]); lo = ce.bajo(c); print('tras fijar', lo.min().round(3), lo.max().round(3))
     gir = {h: float(np.degrees(np.linalg.norm((c["rot"][h][:-1].inv() * c["rot"][h][1:]).as_rotvec(), axis=1).max() * 60)) for h in ce.HUESOS}
     print('giro máx °/s', sorted(((round(x), h) for h, x in gir.items()), reverse=True)[:6])
     ce.saca(c, sal, {"rumbo_fin": np.pi * s_mano, "fuente": "Reconstrucción 3D propia a partir de vídeo de referencia"})
@@ -80,6 +95,6 @@ def clip(J, oido, nariz, eventos, sal, s_mano):
 if __name__ == "__main__":
     e = np.load(sys.argv[1]); g = np.array([[0, 0, 1.], [0, 1, 0], [-1, 0, 0]])      # -x -> +z
     J, o, nz = (e[k] @ g.T for k in ('J', 'oido', 'nariz')); ev = [list(x) for x in e['apoyo']]
-    clip(J, o, nz, [['l', *x] for x in ev], sys.argv[2], 1)
+    clip(J, o, nz, [['l', *x, d] for x, d in zip(ev, e['dedos'].tolist())], sys.argv[2], 1)
     E = np.array([-1., 1, 1]); par = [1, 0, 3, 2, 5, 4, 7, 6, 9, 8, 11, 10, 13, 12, 14]
-    clip(J[:, par] * E, -o * E, nz * E, [['r', *x] for x in ev], sys.argv[3], -1)
+    clip(J[:, par] * E, -o * E, nz * E, [['r', *x, [-d[0], d[1], d[2]]] for x, d in zip(ev, e['dedos'].tolist())], sys.argv[3], -1)
