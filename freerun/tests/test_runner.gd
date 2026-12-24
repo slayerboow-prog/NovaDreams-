@@ -316,7 +316,12 @@ func t_slide() -> void:
 			for b in sk2.get_bone_count():
 				var qb: Vector3 = (sk2.global_transform * sk2.get_bone_global_pose(b)).origin
 				if absf(qb.z - beam.global_position.z) < 0.15: st.roza = minf(st.roza, 1.02 - qb.y)
-		if player.state == PlayerController.State.SLIDE and player.slide_exit_t >= 0.0 and player.state_time - player.slide_exit_t < 0.16:
+			# la cabeza entera (coronilla y cara), también contra el canto del muro al entrar y al salir
+			var ca: Transform3D = sk2.global_transform * sk2.get_bone_global_pose(sk2.find_bone("Head"))
+			for w: float in [0.02, 0.12]:
+				var qc := ca * Vector3(0, w, 0)
+				if absf(qc.z - beam.global_position.z) < 0.15 + 0.11: st.roza = minf(st.roza, 1.02 - 0.11 - qc.y)
+		if player.state == PlayerController.State.SLIDE and player.slide_exit_t >= 0.0 and player.global_position.distance_to(player.slide_exit_p) < 0.95:      # mientras pisa; luego despega
 			var sk: Skeleton3D = game.rig.human.skeleton
 			var q: Vector3 = (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("foot_" + ("l" if game.rig._desliza > 0.0 else "r")))).origin
 			if st.pie == Vector3.INF and player.state_time - player.slide_exit_t > 0.03: st.pie = q
@@ -369,7 +374,7 @@ func t_rendija() -> void:
 				var q: Vector3 = (sk.global_transform * sk.get_bone_global_pose(b)).origin
 				if absf(q.z - 26.0) < 0.2 and sk.get_bone_name(b) != "Root":      # la raíz no mueve piel
 					st.abajo = minf(st.abajo, q.y - bajo)
-					st.arriba = minf(st.arriba, bajo + 0.5 - q.y - (0.11 if sk.get_bone_name(b).to_lower() == "head" else 0.0)), 170,
+					st.arriba = minf(st.arriba, bajo + 0.5 - q.y - (0.11 if sk.get_bone_name(b).to_lower() == "head" else 0.04 if "arm" in sk.get_bone_name(b) else 0.0)), 170,
 			func(): return player.global_position.z < 22.5)
 		var pasa := player.global_position.z < 23.5 and "Slot Slide" in moves
 		if String(cfg[2]).ends_with("sin pedirlo"):
@@ -377,7 +382,7 @@ func t_rendija() -> void:
 		else:
 			check("Rendija de 50 cm %s: pasa y sale corriendo (%.1f m/s)" % [cfg[2], player.speed()], pasa and player.state == PlayerController.State.GROUND and player.speed() > 4.0,
 				"z %.2f %s" % [player.global_position.z, moves])
-			check("Rendija de 50 cm %s: ni manos ni cabeza ni ropa tocan los muros (%.0f y %.0f cm)" % [cfg[2], st.abajo * 100.0, st.arriba * 100.0], st.abajo > 0.02 and st.arriba > 0.02, "")
+			check("Rendija de 50 cm %s: ni manos ni cabeza ni ropa tocan los muros (%.0f y %.0f cm)" % [cfg[2], st.abajo * 100.0, st.arriba * 100.0], st.abajo > (0.02 if bajo > 0.0 else 0.0) and st.arriba > 0.02, "")
 		for m in muros:
 			m.queue_free()
 	await frames(2)

@@ -860,7 +860,7 @@ func _process(dt: float) -> void:
 			or (st == PlayerController.State.AIR and player.air_kind == "dive" and not player.tricks.has_rotation()):
 		_empareja_brazos(dt)
 	var direct := st in [PlayerController.State.ROLL, PlayerController.State.VAULT, PlayerController.State.SKILL]
-	body_drop = drop if st == PlayerController.State.SKILL or mocap_active == "rendija" else lerpf(body_drop, drop, 1.0 - exp(-18.0 * dt))
+	body_drop = drop if st == PlayerController.State.SKILL or mocap_active == "rendija" else lerpf(body_drop, drop, 1.0 - exp((-70.0 if st == PlayerController.State.SLIDE else -18.0) * dt))
 	if st == PlayerController.State.AIR and _inclina > 0.0 and player.tricks.has_rotation():
 		tilt = Basis(Vector3.RIGHT, -_inclina) * tilt
 	elif not _dry and st != PlayerController.State.AIR:
@@ -869,7 +869,7 @@ func _process(dt: float) -> void:
 			_carga_br = move_toward(_carga_br, 0.0, dt * 16.0)      # empuja: los brazos sueltan hacia arriba
 		elif player.land_timer > 0.1:
 			_carga_br = move_toward(_carga_br, 0.0, dt * 3.0)
-	_tilt = tilt if direct else _tilt.slerp(tilt, 1.0 - exp(-(16.0 if st == PlayerController.State.CRASH else 22.0) * dt))
+	_tilt = tilt if direct else _tilt.slerp(tilt, 1.0 - exp(-(16.0 if st == PlayerController.State.CRASH else 70.0 if st == PlayerController.State.SLIDE else 22.0) * dt))
 	var trick_basis := player.tricks.basis if st in [PlayerController.State.AIR, PlayerController.State.SWIM] else Basis()
 	pivot.basis = (trick_basis * _tilt).orthonormalized()
 	if st in [PlayerController.State.ROLL, PlayerController.State.CRASH]:

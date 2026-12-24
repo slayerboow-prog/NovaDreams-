@@ -6269,7 +6269,7 @@ func paso_delante(dir: Vector3, spd: float, lejos: float) -> bool:
 
 func _slide_gap_ahead(dir: Vector3, spd: float, lejos := 0.0) -> bool:
 	var feet := global_position
-	var reach := maxf(lejos, clampf(spd * 0.2, 0.7, 1.6))
+	var reach := maxf(lejos, clampf(spd * 0.3, 1.0, 2.5))
 	var hi := sensor.ray(feet + Vector3.UP * 1.3, feet + Vector3.UP * 1.3 + dir * reach)
 	if hi.is_empty() or absf((hi.normal as Vector3).y) > 0.5:
 		return false
@@ -6294,6 +6294,7 @@ func _slide_gap_ahead(dir: Vector3, spd: float, lejos := 0.0) -> bool:
 	if gy == -INF or absf(gy - feet.y) >= 0.3:
 		return false
 	slide_luz = clear
+	slide_d = dist
 	return true
 
 func _can_stand() -> bool:
@@ -6320,7 +6321,12 @@ func _start_slide() -> void:
 	_slide_ini = global_position
 	_slide_quieto = 0.0
 	_slide_paso = false
+	_slide_libre = 0.0
+	slide_entra = clampf((slide_d - 0.4) / maxf(spd, 1.0), 0.14, 0.3)
 
+var slide_d := 1.0                      # del cuerpo a lo que va a pasar por debajo
+var slide_entra := 0.28                 # s que tarda en bajar: la cabeza ya está abajo al llegar
+var _slide_libre := 0.0                 # m desde que dejó de tener algo encima: la cabeza va detrás de la cadera
 var _slide_paso := false                 # ya ha pasado por debajo: se levanta en cuanto cabe
 var slide_exit_p := Vector3.ZERO        # donde clava el pie para levantarse
 var slide_luz := 1.0                     # altura libre bajo lo que pasa
@@ -6448,6 +6454,7 @@ func _state_slide(dt: float) -> void:
 	var standing := slide_exit_t >= 0.0
 	var blocked := not standing and not _can_stand()
 	_slide_paso = _slide_paso or blocked
+	_slide_libre = 0.0 if blocked else _slide_libre + spd * dt
 	# Frena poco a poco; mientras tiene algo encima nunca se queda parado debajo
 	spd = move_toward(spd, 0.0, (2.2 if not standing else 5.0) * dt)
 	if blocked:
@@ -6475,7 +6482,7 @@ func _state_slide(dt: float) -> void:
 	elif not blocked:
 		_slide_quieto = 0.0
 	if not standing and state_time > SLIDE_MIN_T and not blocked \
-			and (_slide_paso or state_time > SLIDE_MAX_T or spd < 3.0 or jump_buffer > 0.0 or not is_on_floor()):
+			and (_slide_paso and _slide_libre > 0.5 or state_time > SLIDE_MAX_T or spd < 3.0 or jump_buffer > 0.0 or not is_on_floor()):
 		slide_exit_t = state_time
 		slide_exit_p = global_position
 		_set_capsule(CAPSULE_HEIGHT)
@@ -6484,9 +6491,9 @@ func _state_slide(dt: float) -> void:
 		return
 	if spd > SLIDE_MIN_SPEED * 0.8 and is_on_floor() and _slide_gap_ahead(dir, maxf(spd, SLIDE_MIN_SPEED)):
 		# Otra viga baja mientras se levanta: vuelve a tumbarse y sigue deslizándose
+		state_time = slide_entra * (1.0 - clampf((state_time - slide_exit_t) / SLIDE_EXIT_T, 0.0, 1.0))
 		slide_exit_t = -1.0
 		_slide_paso = false
-		state_time = 0.28
 		_set_capsule(SLIDE_CAP_H)
 		_emit_move("Slide", 1.0, {})
 		return
@@ -6505,9 +6512,9 @@ func slide_phase() -> float:
 		return 0.0
 	if slide_exit_t >= 0.0:
 		return 2.0 + clampf((state_time - slide_exit_t) / SLIDE_EXIT_T, 0.0, 1.0)
-	if state_time < 0.28:
-		return state_time / 0.28
-	return 1.0 + fmod(state_time - 0.28, 1.0)
+	if state_time < slide_entra:
+		return state_time / slide_entra
+	return 1.0 + fmod(state_time - slide_entra, 1.0)
 
 func roll_progress() -> float:
 	return clampf(state_time / roll_dura, 0.0, 1.0) if state == State.ROLL else 0.0
