@@ -89,6 +89,7 @@ var _roll := 0.0
 var _tras_rendija := 0.0
 var _cine := 0.0                  # 0..1: plano cinematográfico del deslizamiento
 var _cine_lado := 1.0
+var _centro_y := 0.9
 var _barras: Array[ColorRect] = []
 var _paso := {}                   # hueco bajo un muro que la cámara cruza detrás del atleta
 var _dip := 0.0
@@ -568,8 +569,17 @@ func _cine_hueco(lado: float) -> Vector3:
 	var n := ObstacleSensor.flat(player.facing).normalized()
 	return -n * CINE_ATRAS + n.cross(Vector3.UP) * CINE_LADO * lado + Vector3.UP * (CINE_ALTO - 0.5)
 
+## Centro del cuerpo que se ve: tumbado en una rendija alta va por el hueco, y de pie algo por encima de la cadera
+func _centro() -> Vector3:
+	var alto := 0.5 if player.state == PlayerController.State.SLIDE else 1.0
+	var c := player.global_position + Vector3.UP * alto
+	if rig and rig.pivot:
+		c.y = clampf(rig.pivot.global_position.y, player.global_position.y + 0.3, player.global_position.y + 1.7) if _desliza() else c.y
+	_centro_y = lerpf(_centro_y, c.y - player.global_position.y, 1.0 - exp(-12.0 * maxf(get_process_delta_time(), 0.001)))
+	return Vector3(c.x, player.global_position.y + _centro_y, c.z)
+
 func _cine_plano(tr: Transform3D) -> Transform3D:
-	var c := player.global_position + Vector3.UP * 0.5
+	var c := _centro()
 	var h := _cine_hueco(_cine_lado)
 	var libre := _cast(c, c + h)
 	var e := _cine_e() * smoothstep(0.35, 0.7, libre)         # sin sitio al lado, se queda la cámara normal
@@ -649,7 +659,7 @@ func _paso_cruza(tr: Transform3D, dt: float) -> Transform3D:
 	var q: Vector3 = _paso.p0 + n * c
 	q.y = float(_paso.y) + 0.35 * smoothstep(0.15, 1.2, lejos)
 	var pos := tr.origin.lerp(q, w)
-	var ojo := player.global_position + Vector3.UP * 0.6 - pos
+	var ojo := _centro() - pos
 	var b := tr.basis
 	if ObstacleSensor.flat(ojo).length() > 0.12:
 		b = b.slerp(Basis.looking_at(ojo, Vector3.UP), w)

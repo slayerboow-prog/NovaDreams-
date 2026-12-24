@@ -43,6 +43,7 @@ func _ready() -> void:
 		for c in (arg.get("solo", "parejas,olvida,laberinto,esfera,trampas,espigas,cripta,friso,columna,vuelta,guardado") as String).split(","):
 			await call("_" + c)
 		if _cam_pasos > 0:
+			await frames(50)
 			ok(_cine_max > 0.95 and game.camera._cine < 0.01 and is_equal_approx(Engine.time_scale, 1.0), "deslizándose, plano de cine a tiempo real, y después vuelve la cámara normal", "%.2f" % _cine_max)
 			ok(_cam_mal <= 6, "la cámara cruza las rendijas con el atleta y no lo pierde de vista", "%d rendijas, peor racha %d fotogramas" % [_cam_pasos, _cam_mal])
 		print("SALA DEL SALTO %d/%d" % [bien, bien + mal])
