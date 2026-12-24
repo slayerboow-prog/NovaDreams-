@@ -41,6 +41,7 @@ var waypoint: Waypoint                 # destino marcado en el mapa
 var _menu_orbit := 0.0
 
 func _ready() -> void:
+	Rotulos.vigila(get_tree())
 	_build_environment()
 	_build_city()
 	router = InputRouter.new()
