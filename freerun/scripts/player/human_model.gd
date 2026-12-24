@@ -481,6 +481,7 @@ func _alinea_codo(sd: String) -> void:
 ## Base de la mano con los dedos hacia `dedos` y la palma mirando a `abajo` (no basta con apuntar los dedos:
 ## la mano quedaba de canto y se hundía en la tapa).
 func _mano_plana(b: Basis, sd: String, dedos: Vector3, abajo: Vector3, w: float) -> Basis:
+	if dedos.length() < 0.5 or abajo.length() < 0.5 or absf(dedos.dot(abajo)) > 0.999: return b
 	var f := (b * skeleton.get_bone_rest(skeleton.find_bone("middle_01_" + sd)).origin).normalized()
 	var ax := f.cross(dedos)
 	var hb := b

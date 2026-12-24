@@ -445,7 +445,7 @@ func _brazo(sd: String, dt: float, vuelve: Vector3) -> Vector3:
 	# palma abierta contra la superficie: los dedos dejan de apuntar hacia dentro
 	var quiere := 0.0
 	if toca != Vector3.ZERO and not agarra:
-		pl[1] = (pl[1] as Vector3).slerp(toca.normalized(), 0.35).normalized() if pl[0] > 0.05 and (pl[1] as Vector3).dot(toca) > -0.5 * toca.length() else toca.normalized()
+		pl[1] = (pl[1] as Vector3).lerp(toca.normalized(), 0.35).normalized() if pl[0] > 0.05 and (pl[1] as Vector3).dot(toca) > -0.5 * toca.length() else toca.normalized()
 		quiere = smoothstep(0.02, 0.10, toca.length())
 	pl[0] = move_toward(float(pl[0]), quiere, dt * (14.0 if quiere > float(pl[0]) else 5.0))
 	_plano[sd] = pl
@@ -454,7 +454,9 @@ func _brazo(sd: String, dt: float, vuelve: Vector3) -> Vector3:
 		var dedos := (g.basis * (hb * sk.get_bone_rest(sk.find_bone("middle_01_" + sd)).origin)).normalized()
 		var tang := dedos - n * dedos.dot(n)
 		if absf(n.y) < 0.5: tang = tang * 0.5 + Vector3.UP * 0.9
-		tang = (tang - n * tang.dot(n)).normalized()
+		tang -= n * tang.dot(n)
+		if tang.length() < 0.02: tang = n.cross(fuera_mano(sd))
+		tang = tang.normalized()
 		hb = h._mano_plana(hb, sd, (inv.basis * tang).normalized(), (inv.basis * -n).normalized(), float(pl[0]))
 	var codo := Vector3.ZERO
 	var suelto: bool = rw <= 0.0 and (manos.x if sd == "l" else manos.y) < 0.4 and (h.brazos == null or h.brazos.peso <= 0.0) and not agarra and maxf((_emp.fl as Vector3).length(), (_emp.fr as Vector3).length()) > 0.005
@@ -516,6 +518,11 @@ func _pierna(sd: String, dt: float) -> Vector3:
 	return e if e != Vector3.ZERO or c.length() < 0.012 else c      # tampoco la espinilla
 
 ## Dos huesos: `a` y `b` giran lo justo para que `c` llegue a `t`, con la articulación hacia `codo` (espacio del esqueleto).
+## Del hombro contrario al de este lado (para apoyar la mano cuando los dedos caen justo en la normal).
+func fuera_mano(sd: String) -> Vector3:
+	var v := sk.global_transform.basis * (_o("upperarm_" + sd) - _o("upperarm_" + ("r" if sd == "l" else "l")))
+	return v.normalized()
+
 func _ik(a: String, b: String, c: String, t: Vector3, codo: Vector3) -> void:
 	var ai := sk.find_bone(a)
 	var bi := sk.find_bone(b)
@@ -526,7 +533,7 @@ func _ik(a: String, b: String, c: String, t: Vector3, codo: Vector3) -> void:
 	var la := ta.origin.distance_to(pb)
 	var lb := pb.distance_to(pc)
 	var v := t - ta.origin
-	if v.length() < 0.02: return
+	if v.length() < 0.02 or la < 0.01 or lb < 0.01: return
 	var dir := v.normalized()
 	var l := clampf(v.length(), absf(la - lb) + 0.02, (la + lb) * 0.998)
 	var pn := codo - ta.origin

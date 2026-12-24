@@ -34,8 +34,13 @@ func aplica(n: Vector3, toca: Vector3, vel: Vector3, dt: float) -> void:
 	_n = n
 	var ll := vel - n * vel.dot(n)
 	var v := maxf(Vector2(ll.x, ll.z).length(), 1.0)
-	_f = Vector3(ll.x, 0, ll.z).normalized()
 	var g := sk.global_transform
+	# subiendo recto no hay marcha hacia los lados: vale la que llevaba o, si acaba de llegar, hacia donde mira el cuerpo
+	var fl := Vector3(ll.x, 0, ll.z)
+	if fl.length() < 0.15:
+		var lado := Vector3.UP.cross(n)
+		fl = lado * (1.0 if lado.dot(_f if _f != Vector3.ZERO else g.basis.z) >= 0.0 else -1.0)
+	_f = fl.normalized()
 	if _primero < 0:                     # empieza con el pie que venga por delante
 		_primero = 0 if (g * _o("foot_l") - g * _o("foot_r")).dot(_f) > 0.0 else 1
 		_largo = clampf(v * 0.19, 0.7, 1.25)
