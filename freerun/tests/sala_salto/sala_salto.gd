@@ -65,8 +65,10 @@ func _physics_process(dt: float) -> void:
 	_cine_max = maxf(_cine_max, game.camera._cine)
 	var cam := get_viewport().get_camera_3d()
 	var ve := false
-	for h: float in [0.25, 0.8, 1.4]:
-		var q := player.global_position + Vector3.UP * h
+	# (la cadera de verdad: en un hueco alto el cuerpo va por el hueco, no sobre los pies)
+	var puntos := [0.25, 0.8, 1.4].map(func(h): return player.global_position + Vector3.UP * h)
+	puntos.append((game.rig.joints["pelvis"] as Node3D).global_position)
+	for q: Vector3 in puntos:
 		if cam.is_position_in_frustum(q):
 			var rq := PhysicsRayQueryParameters3D.create(cam.global_position, q, 1, [player.get_rid()])
 			ve = ve or player.get_world_3d().direct_space_state.intersect_ray(rq).is_empty()

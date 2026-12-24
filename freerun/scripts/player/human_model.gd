@@ -635,6 +635,8 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 		_manos_suelo()
 	if not hand_goals.is_empty():
 		_hand_ik(sk_inv)
+		if muneca_rueda and not suelo_manos.is_empty():
+			_manos_ceden(sk_inv)
 	if not media_planta.is_empty() or not suelo_pies.is_empty() or not _tob.is_empty() or tob_libre != 0.0:
 		_tobillos()
 	# Pie apoyado en una pared: la puntera (media planta) contra el muro, no el pie colgando
@@ -1100,6 +1102,8 @@ func _protege(sd: String, w: float) -> void:
 ## Últimas en resolverse: la mano sigue al antebrazo y sólo se dobla lo que da una muñeca. La que roza el
 ## suelo lleva la palma hacia abajo y las yemas tocando; el giro lo hace el antebrazo, no la muñeca.
 func _munecas() -> void:
+	if muneca_rueda:
+		_tope_munecas()
 	if mano_roza.is_empty():
 		_mun.clear()
 		return
@@ -1176,6 +1180,46 @@ func _codo_firme(sd: String, meta: Vector3) -> Vector3:
 	var c: Vector3 = _firme[sd][3]
 	var a := c.angle_to(meta)
 	return meta if a < 0.001 or a > 3.1 else c.slerp(meta, minf(2.5 * get_process_delta_time() / a, 1.0)).normalized()
+
+## Rodando, el cuerpo adelanta a la mano apoyada: cuando la muñeca ya no da más, se levanta el talón de la palma y
+## quedan las yemas en el suelo, hasta que la mano se va con el brazo.
+var muneca_rueda := false
+const MUNECA_CARGA := 1.3               # ~75°: tope de una muñeca con peso encima
+func _manos_ceden(sk_inv: Transform3D) -> void:
+	var g := skeleton.global_transform
+	for vuelta in 3:
+		var metas := {}
+		for sd: String in suelo_manos:
+			if not hand_goals.has(sd):
+				continue
+			var hp := (g * skeleton.get_bone_global_pose(skeleton.find_bone("hand_" + sd)))
+			var ante := (hp.origin - (g * skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_" + sd))).origin).normalized()
+			var dedos := ((g * skeleton.get_bone_global_pose(skeleton.find_bone("middle_01_" + sd))).origin - hp.origin).normalized()
+			var dobla := ante.angle_to(dedos)
+			if dobla <= MUNECA_CARGA + 0.02 or dobla > 3.0:
+				continue
+			dedos = dedos.rotated(dedos.cross(ante).normalized(), dobla - MUNECA_CARGA)
+			var falta := maxf(float(suelo_manos[sd]) + 0.02 - (hp.origin.y + dedos.y * 0.17), 0.0)
+			var pal := _palma(hp.basis, sd)
+			metas[sd] = [hp.origin + Vector3.UP * falta, hand_goals[sd][1], dedos, (pal - dedos * pal.dot(dedos)).normalized()]
+		if metas.is_empty():
+			return
+		var otras := hand_goals
+		hand_goals = metas
+		_hand_ik(sk_inv)
+		hand_goals = otras
+
+## Último paso: ninguna muñeca pasa del tope mientras rueda.
+func _tope_munecas() -> void:
+	for sd: String in ["l", "r"]:
+		var hi := skeleton.find_bone("hand_" + sd)
+		var hp := skeleton.get_bone_global_pose(hi)
+		var ante := (hp.origin - skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_" + sd)).origin).normalized()
+		var dedos := (skeleton.get_bone_global_pose(skeleton.find_bone("middle_01_" + sd)).origin - hp.origin).normalized()
+		var dobla := ante.angle_to(dedos)
+		if dobla > MUNECA_CARGA and dobla < 3.1:
+			hp.basis = Basis(dedos.cross(ante).normalized(), dobla - MUNECA_CARGA) * hp.basis
+			skeleton.set_bone_global_pose(hi, hp)
 
 ## Una mano que llegaría a meterse en el suelo se apoya en él: muñeca por encima y dedos extendidos
 ## sobre la superficie.

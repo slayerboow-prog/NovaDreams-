@@ -5767,6 +5767,13 @@ func _state_vault(dt: float) -> void:
 		return
 	if s >= 1.0:
 		var exit: Vector3 = vault.dir * vault.exit_speed
+		if vault.get("cabeza", false):           # de cabeza por la rendija: manos al suelo y rueda
+			velocity = Vector3(exit.x, -1.0, exit.z)
+			_set_state(State.GROUND)
+			_start_roll(true)
+			roll_pitch0 = Rendija.GIRO_FIN
+			_emit_move("Dive Roll", 1.0, {"difficulty": 0.3})
+			return
 		if vault.kind == "Turn Vault":
 			facing = -vault.dir          # termina de cara al obstáculo
 			ledge_cooldown = 0.6         # no se vuelve a agarrar al borde que acaba de pasar

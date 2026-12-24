@@ -75,7 +75,7 @@ const ES := {
 	"Hyper": "Híper", "Hyper (¼ de giro en cualquier mortal)": "Híper (¼ de giro en cualquier mortal)",
 	"Ledge Grab y Shimmy": "Agarre de borde y desplazamiento lateral", "Wall Jump desde borde": "Salto de pared desde borde",
 	# Barras
-	"Underbar": "Paso bajo barra", "Slot Slide": "Paso por la rendija", "Bar Swing": "Balanceo en barra", "Bar Catch": "Agarre a barra", "Giant Swing": "Gigante en barra", "Pole Spin": "Giro en farola", "Kickstart": "Impulso de piernas",
+	"Underbar": "Paso bajo barra", "Slot Slide": "Paso por la rendija", "Slot Dive": "De cabeza por la rendija", "Bar Swing": "Balanceo en barra", "Bar Catch": "Agarre a barra", "Giant Swing": "Gigante en barra", "Pole Spin": "Giro en farola", "Kickstart": "Impulso de piernas",
 	"Muscle Up": "Dominada con subida", "Lache": "Lache (soltar y agarrar)", "Fly Away": "Salida en mortal",
 	"Bar Gainer": "Mortal atrás desde barra", "Back Giant": "Gigante atrás", "Pirouette": "Pirueta en barra",
 	"Bar Kip": "Kip a la barra", "Hip Circle": "Vuelta de cadera", "Cast": "Bajada con impulso", "Underswing": "Salida por debajo de la barra",

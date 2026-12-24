@@ -1256,7 +1256,7 @@ func _suelo_malla(st: int) -> void:
 	human.mano_roza.clear()
 	human.mano_cara.clear()
 	var S := PlayerController.State
-	if st == S.SLIDE or mocap_active == "rendija":
+	if st == S.SLIDE or (mocap_active == "rendija" and not player.vault.get("cabeza", false)):
 		if mocap_active == "rendija" and Deslizo.guarda > 0.0:
 			human.mano_cara["l" if float(player.vault.get("lado", 1.0)) > 0.0 else "r"] = Deslizo.guarda
 		var lado := _desliza if st == S.SLIDE else float(player.vault.get("lado", 1.0))
@@ -1271,9 +1271,11 @@ func _suelo_malla(st: int) -> void:
 	if human.capa_w > 0.5:
 		return                    # manos y pies ya vienen apoyados en la captura
 	human.tob_libre = pies_punta
-	if not ik_enabled or not (st in [S.GROUND, S.ROLL, S.CRASH, S.SLIDE] or (st == S.AIR and pies_punta != 0.0)):
+	var cabeza: bool = mocap_active == "rendija" and player.vault.get("cabeza", false)
+	human.muneca_rueda = st == S.ROLL or cabeza
+	if not ik_enabled or not (st in [S.GROUND, S.ROLL, S.CRASH, S.SLIDE] or (st == S.AIR and pies_punta != 0.0) or cabeza):
 		return
-	var tendido: bool = st in [S.ROLL, S.CRASH] or _apoya_v > 0.0
+	var tendido: bool = cabeza or st in [S.ROLL, S.CRASH] or _apoya_v > 0.0
 	var asienta := 0.0 if st in [S.ROLL, S.SLIDE, S.AIR] else 1.0 - 0.75 * _smooth((player.speed() - 0.8) / 2.5)
 	for sd in ["l", "r"]:
 		var p := limb_end("f" + sd)
@@ -4754,6 +4756,11 @@ func _vault_pose(p: Dictionary) -> Basis:
 		_force_blend = 40.0
 		if not player.vault.has("lado"):
 			player.vault["lado"] = 1.0 if (pose.get("hip_l", Vector3.ZERO) as Vector3).x >= (pose.get("hip_r", Vector3.ZERO) as Vector3).x else -1.0
+		if player.vault.get("cabeza", false):
+			var rc := Rendija.pose_cabeza(player.vault, s, p, COM_HEIGHT)
+			_vdrop = rc[1]
+			pies_punta = -0.62 * float(rc[3])
+			return _de_hombro(Basis(Vector3.RIGHT, -float(rc[0])), rc[2])
 		var rp := Rendija.pose(player.vault, s, p, COM_HEIGHT)
 		_vdrop = rp[1]
 		return rp[0]

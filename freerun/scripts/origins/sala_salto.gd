@@ -39,8 +39,9 @@ const PASOS := [[7,0,6,0],[6,0,5,0],[5,0,4,0],[3,0,2,0],[2,0,1,0],[1,0,0,0], [0,
 	[0,2,1,2],[1,2,2,2],[2,2,3,2], [7,0,7,1],[7,1,6,1],[6,1,5,1],[5,1,4,1],[4,1,4,2],[4,2,5,2],[5,2,6,2],[6,2,7,2],
 	[0,3,1,3],[1,3,2,3],[2,3,3,3],[3,3,4,3],[4,3,5,3],[5,3,6,3],
 	[7,3,7,4],[7,4,6,4],[6,4,5,4],[4,4,3,4],[3,4,2,4],[2,4,1,4],[1,4,0,4],[0,4,0,5],[7,4,7,5],[7,5,6,5],[6,5,5,5],[5,5,4,5],[3,4,3,5],[3,5,2,5],[2,5,1,5]]
-## Rendijas: [celda, celda, alto del canto de abajo]
-const REND := [[4,0,3,0,0.0], [3,2,4,2,0.8], [6,3,7,3,0.0], [5,4,4,4,0.9]]
+## Rendijas, de todos los tipos: [desde, hasta, alto del canto de abajo, grueso]. Las gruesas crecen hacia el lado por el que
+## se llega. A ras de suelo: resbalando. Alta y gruesa: tumbado sobre la piedra. Alta y fina: de cabeza y rodando.
+const REND := [[4,0,3,0,0.0,1.6], [3,2,4,2,0.8,GR], [6,3,7,3,0.0,1.6], [5,4,4,4,0.9,1.6]]
 const FIRMAS := [Vector2i(0, 2), Vector2i(7, 2), Vector2i(1, 3)]
 const LANZAS := [[Vector2i(6, 1), 0.0], [Vector2i(5, 1), 1.3], [Vector2i(2, 5), 0.5]]
 const FALSAS := [Vector2i(5, 2), Vector2i(1, 2)]
@@ -323,11 +324,13 @@ func _rend(a: Vector2i, b: Vector2i) -> float:
 	return -1.0
 
 ## Lienzo de muro en el lado este (dx 1) o norte (dx 0) de una celda, con su albardilla
-func _muro(c: Vector3, este: bool, y0: float, y1: float, remate := true) -> void:
+func _muro(c: Vector3, este: bool, y0: float, y1: float, remate := true, caras := []) -> void:
 	var h := CEL * 0.5
 	var g := GR * 0.5
 	var a := c + (Vector3(h - g, y0, h + g) if este else Vector3(-h - g, y0, -h + g))
 	var b := c + (Vector3(h + g, y1, -h - g) if este else Vector3(h + g, y1, -h - g))
+	if not caras.is_empty():
+		a.x = caras[0]; b.x = caras[1]
 	k.slab(a, b, "ru_wall", true, 0.04)
 	if remate:
 		var o := Vector3(0.07, 0, 0.07)
@@ -364,7 +367,7 @@ func _laberinto() -> void:
 	var e := celda(Vector2i(0, 3))
 	k.slab(e + Vector3(-CEL * 0.5, 0, CEL * 0.5 - 0.2), e + Vector3(0.2, 2.2, -CEL * 0.5 + 0.2), "ru_big", true, 0.06)
 	k.ramp(e + Vector3(0.2, 2.2, 0), e + Vector3(CEL * 0.95, 0.0, 0), CEL - GR, "ru_stone", 0.3)
-	bola = mech.ball(self, [e + Vector3(-0.1, 3.2, 0), e + Vector3(0.5, 3.0, 0), e + Vector3(CEL + 0.1, 1.0, 0), celda(Vector2i(6, 3)) + Vector3(CEL * 0.5 - 1.25, 1.0, 0)], 1.0, 6.4)
+	bola = mech.ball(self, [e + Vector3(-0.1, 3.2, 0), e + Vector3(0.5, 3.0, 0), e + Vector3(CEL + 0.1, 1.0, 0), celda(Vector2i(6, 3)) + Vector3(CEL * 0.5 - 2.42, 1.0, 0)], 1.0, 6.4)
 	(bola.node as Node3D).visible = true
 	var cb := CollisionShape3D.new()         # parada es una piedra maciza; rodando, golpea (RuinsMech._strike)
 	var eb := SphereShape3D.new()
@@ -374,7 +377,7 @@ func _laberinto() -> void:
 	bola.cs = cb
 	bola.on_reach.append([float(bola.len) - 0.1, func():
 		suena.emit("stone", 1.0, 0.45)
-		mech.dust(celda(Vector2i(6, 3)) + Vector3(CEL * 0.5, 1.0, 0), Vector3(0.4, 1.0, 1.0)), false])
+		mech.dust(celda(Vector2i(6, 3)) + Vector3(CEL * 0.5 - 1.4, 1.0, 0), Vector3(0.4, 1.0, 1.0)), false])
 	# salida: la losa de contrapeso sube a la galería
 	var s := celda(Vector2i(1, 5))
 	subida = mech.lift(self, s + Vector3.UP * 0.4, Vector2(2.1, 2.1), 5.0 - HON - 0.4, 7.0, Vector3(-CEL * 0.98, 0, 0))
@@ -400,12 +403,18 @@ func _tabique(c: Vector3, a: Vector2i, b: Vector2i, este: bool) -> void:
 	if bajo < 0.0:
 		_muro(c, este, 0.0, ALM)
 		return
-	if bajo > 0.0: _muro(c, este, 0.0, bajo, false)
-	_muro(c, este, bajo + 0.5, ALM)
-	var x := c.x + CEL * 0.5                   # canto de bronce: así se reconoce una rendija desde lejos
-	for s: float in [-1.0, 1.0]:
-		k.bevel_box(Vector3(x + s * (GR * 0.5 + 0.02), c.y + bajo + 0.62, c.z), Vector3(0.05, 0.2, CEL - GR - 0.1), "ru_gold", 0.0, false, 0.015)
-		if bajo > 0.0: k.bevel_box(Vector3(x + s * (GR * 0.5 + 0.02), c.y + bajo - 0.12, c.z), Vector3(0.05, 0.2, CEL - GR - 0.1), "ru_gold", 0.0, false, 0.015)
+	var x := c.x + CEL * 0.5
+	var ca := [x - GR * 0.5, x + GR * 0.5]     # las dos caras del muro
+	for q: Array in REND:
+		if Vector2i(mini(q[0], q[2]), q[1]) == a:
+			if int(q[0]) == a.x: ca[0] = ca[1] - float(q[5])
+			else: ca[1] = ca[0] + float(q[5])
+	if bajo > 0.0: _muro(c, este, 0.0, bajo, false, ca)
+	_muro(c, este, bajo + 0.5, ALM, true, ca)
+	                                           # canto de bronce: así se reconoce una rendija desde lejos
+	for s: float in [ca[0] - 0.02, ca[1] + 0.02]:
+		k.bevel_box(Vector3(s, c.y + bajo + 0.62, c.z), Vector3(0.05, 0.2, CEL - GR - 0.1), "ru_gold", 0.0, false, 0.015)
+		if bajo > 0.0: k.bevel_box(Vector3(s, c.y + bajo - 0.12, c.z), Vector3(0.05, 0.2, CEL - GR - 0.1), "ru_gold", 0.0, false, 0.015)
 
 ## Firma del cantero: placa de bronce en el suelo que se queda encendida
 func _firma(i: int, p: Vector3) -> void:
@@ -651,7 +660,7 @@ func _muro_sur() -> void:
 	k.block(Vector3(PAL[0], PAL[2] + 2.5, z), Vector3(PAL[1], TEC, z + 1.5), "ru_big")
 	k.block(Vector3(PAL[1], HON - 0.5, z), Vector3(REN_S[0], TEC, z + 1.5), "ru_big")
 	k.block(Vector3(REN_S[0], HON - 0.5, z), Vector3(REN_S[1], HON, z + 1.5), "ru_floor")
-	k.block(Vector3(REN_S[0], HON + 0.5, z), Vector3(REN_S[1], HON + 3.0, z + GR), "ru_big")
+	k.block(Vector3(REN_S[0], HON + 0.5, z), Vector3(REN_S[1], HON + 3.0, z + 1.5), "ru_big")
 	k.block(Vector3(REN_S[0], HON + 3.0, z), Vector3(REN_S[1], TEC, z + 1.5), "ru_big")
 	k.block(Vector3(REN_S[1], HON - 0.5, z), Vector3(AN + 1.5, TEC, z + 1.5), "ru_big")
 	# el friso: cornisa de una mano, con dos huecos. Debajo, canes que la sujetan
