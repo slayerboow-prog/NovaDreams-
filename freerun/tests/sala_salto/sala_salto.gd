@@ -43,6 +43,7 @@ func _ready() -> void:
 		for c in (arg.get("solo", "parejas,olvida,laberinto,esfera,trampas,espigas,cripta,friso,columna,vuelta,guardado") as String).split(","):
 			await call("_" + c)
 		if _cam_pasos > 0:
+			ok(_cine_max > 0.95 and game.camera._cine < 0.01 and is_equal_approx(Engine.time_scale, 1.0), "deslizándose, plano de cine a tiempo real, y después vuelve la cámara normal", "%.2f" % _cine_max)
 			ok(_cam_mal <= 6, "la cámara cruza las rendijas con el atleta y no lo pierde de vista", "%d rendijas, peor racha %d fotogramas" % [_cam_pasos, _cam_mal])
 		print("SALA DEL SALTO %d/%d" % [bien, bien + mal])
 	get_tree().quit(1 if mal else 0)
@@ -52,6 +53,7 @@ var _cam_t := 0.0
 var _cam_n := 0
 var _cam_mal := 0
 var _cam_pasos := 0
+var _cine_max := 0.0
 func _physics_process(dt: float) -> void:
 	if player == null: return
 	if player.state == PlayerController.State.VAULT and String(player.vault.get("kind", "")) == "Rendija":
@@ -59,6 +61,7 @@ func _physics_process(dt: float) -> void:
 		_cam_t = 1.0
 	if _cam_t <= 0.0: return
 	_cam_t -= dt
+	_cine_max = maxf(_cine_max, game.camera._cine)
 	var cam := get_viewport().get_camera_3d()
 	var ve := false
 	for h: float in [0.25, 0.8, 1.4]:

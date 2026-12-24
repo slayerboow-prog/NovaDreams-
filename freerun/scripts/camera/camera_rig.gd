@@ -87,6 +87,9 @@ var _fov := BASE_FOV
 var _fov_vel := 0.0
 var _roll := 0.0
 var _tras_rendija := 0.0
+var _cine := 0.0                  # 0..1: plano cinematográfico del deslizamiento
+var _cine_lado := 1.0
+var _barras: Array[ColorRect] = []
 var _paso := {}                   # hueco bajo un muro que la cámara cruza detrás del atleta
 var _dip := 0.0
 var _recenter := 0.0
@@ -284,7 +287,7 @@ func _process(dt: float) -> void:
 	var fov_want := BASE_FOV * clampf(Settings.camera_fov, 0.8, 1.25) + lerpf(6.0 * speed_t, float(cp.fov) * CameraDirector.fx(), cf)
 	var fv := _damp_f(_fov, fov_want, _fov_vel, 0.6 if cf < 0.01 else 0.35, dt)
 	_fov = fv[0]; _fov_vel = fv[1]
-	cam.fov = _fov - 9.0 * slowmo                    # cámara lenta: acercamiento suave al atleta
+	cam.fov = _fov - 9.0 * slowmo + CINE_FOV * _cine_e()                    # cámara lenta: acercamiento suave al atleta
 	_roll = lerpf(_roll, -0.05 * float(player.wall.get("side", 1.0)) if st == S.WALLRUN else 0.0, 1.0 - exp(-5.0 * dt))
 	# Inclinación: corriendo, la cámara baja; en el aire sigue la trayectoria (sube al subir, mira
 	# hacia abajo al caer) sin pasarse
@@ -390,6 +393,7 @@ func _place_camera(dt: float) -> void:
 		from = chest
 	# Rendija: al salir, el muro queda pegado detrás y el punto de mira va por delante: el atleta se salía del encuadre.
 	# Se mira a él hasta que la cámara vuelve a tener sitio
+	_cine_mira(dt)
 	_paso_mira(dt)
 	if not _paso.is_empty():
 		_tras_rendija = 0.9
@@ -506,6 +510,10 @@ func _place_camera(dt: float) -> void:
 		var w := cerca * smoothstep(1.9, 1.1, _dist)
 		if w > 0.0 and ObstacleSensor.flat(cuerpo).length() > 0.12:
 			basis = basis.slerp(Basis.looking_at(cuerpo, Vector3.UP), w)
+	if _cine > 0.001:
+		var ts := _cine_plano(Transform3D(basis, pos))
+		basis = ts.basis
+		pos = ts.origin
 	if not _paso.is_empty() and dt > 0.0:
 		var tr := _paso_cruza(Transform3D(basis, pos), dt)
 		basis = tr.basis
@@ -516,7 +524,7 @@ func _place_camera(dt: float) -> void:
 		rig.visible = pos.distance_to(player.global_position + Vector3.UP * 1.55) > 0.42 or view != 0
 	cam.global_transform = Transform3D(basis, pos)
 	_apply_framing(dt)
-	cam.rotate_object_local(Vector3.FORWARD, _roll)
+	cam.rotate_object_local(Vector3.FORWARD, _roll + CINE_GIRO * _cine_lado * _cine_e())
 	# Impulso de aterrizaje, vibración y balanceo de carrera (pequeños: sin marear)
 	if view == 0 and dt > 0.0:
 		var so := director.shake_offset()
@@ -528,6 +536,69 @@ func _place_camera(dt: float) -> void:
 	_update_blur()
 	yaw = yaw0 + (yaw - yaw0 - TAKEOFF_YAW * takeoff * takeoff_side)   # solo el giro de esquivar queda
 	rotation = Vector3(eff_pitch, yaw, 0.0)
+
+## DESLIZAMIENTO CINEMATOGRÁFICO, a tiempo real: mientras el atleta va por el suelo la cámara baja casi a ras, en tres
+## cuartos por el lado con más sitio, abre la lente, se inclina un poco y entran las barras de cine. No cambia el giro
+## que lleva el jugador (el joystick sigue apuntando igual). Se apaga con Ajustes > Cámara cinematográfica a 0.
+const CINE_FOV := 9.0
+const CINE_GIRO := 0.07
+const CINE_ATRAS := 1.75
+const CINE_LADO := 1.35
+const CINE_ALTO := 0.42
+const CINE_BARRA := 0.085       # alto de cada barra (fracción de la pantalla)
+func _cine_e() -> float:
+	return smoothstep(0.0, 1.0, _cine) * minf(CameraDirector.fx(), 1.0)
+
+func _desliza() -> bool:
+	return player.state == PlayerController.State.SLIDE \
+		or player.state == PlayerController.State.VAULT and String(player.vault.get("kind", "")) == "Rendija"
+
+func _cine_mira(dt: float) -> void:
+	var va := view == 0 and dt > 0.0 and CameraDirector.fx() > 0.01 and _desliza()
+	if va and _cine <= 0.001:
+		var c := player.global_position + Vector3.UP * 0.5
+		var d := _cast(c, c + _cine_hueco(1.0))
+		var i := _cast(c, c + _cine_hueco(-1.0))
+		_cine_lado = director.shoulder_side if absf(d - i) < 0.1 else (1.0 if d > i else -1.0)
+		_cine_lado = 1.0 if _cine_lado >= 0.0 else -1.0
+	_cine = 0.0 if dt <= 0.0 else move_toward(_cine, 1.0 if va else 0.0, dt * (4.5 if va else 2.6))
+	_pon_barras()
+
+func _cine_hueco(lado: float) -> Vector3:
+	var n := ObstacleSensor.flat(player.facing).normalized()
+	return -n * CINE_ATRAS + n.cross(Vector3.UP) * CINE_LADO * lado + Vector3.UP * (CINE_ALTO - 0.5)
+
+func _cine_plano(tr: Transform3D) -> Transform3D:
+	var c := player.global_position + Vector3.UP * 0.5
+	var h := _cine_hueco(_cine_lado)
+	var libre := _cast(c, c + h)
+	var e := _cine_e() * smoothstep(0.35, 0.7, libre)         # sin sitio al lado, se queda la cámara normal
+	var pos := tr.origin.lerp(c + h * libre, e)
+	var ojo := c - Vector3.UP * 0.05 + ObstacleSensor.flat(player.facing).normalized() * 0.35 - pos
+	var b := tr.basis
+	if ObstacleSensor.flat(ojo).length() > 0.12:
+		b = b.slerp(Basis.looking_at(ojo, Vector3.UP), e)
+	return Transform3D(b, pos)
+
+func _pon_barras() -> void:
+	var e := _cine_e()
+	if _barras.is_empty():
+		if e <= 0.0:
+			return
+		var capa := CanvasLayer.new()
+		capa.layer = _blur_layer.layer if _blur_layer else 0
+		add_child(capa)
+		for i in 2:
+			var q := ColorRect.new()
+			q.color = Color.BLACK
+			q.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			q.anchor_right = 1.0
+			capa.add_child(q)
+			_barras.append(q)
+	for i in 2:
+		_barras[i].visible = e > 0.001
+		_barras[i].anchor_top = 0.0 if i == 0 else 1.0 - CINE_BARRA * e
+		_barras[i].anchor_bottom = CINE_BARRA * e if i == 0 else 1.0
 
 ## PASAR POR DEBAJO CON EL ATLETA. En una rendija, o resbalando bajo un muro alto, la cámara baja a la altura del hueco,
 ## lo cruza detrás de él y sube al otro lado: así nunca queda el muro en medio ni la cámara pegada a la pared.
@@ -543,11 +614,15 @@ func _paso_mira(dt: float) -> void:
 		if player.state == PlayerController.State.VAULT and String(v.get("kind", "")) == "Rendija":
 			_paso = {"p0": v.p0, "n": v.dir, "a": float(v.front), "b": float(v.front) + float(v.depth), "y": (float(v.top_y) + float(v.alto)) * 0.5, "t": 0.0}
 		elif player.state == PlayerController.State.SLIDE:
-			var alto := _bajo_muro(pp)
-			if alto > 0.0:
-				_paso = {"p0": pp, "n": ObstacleSensor.flat(player.facing).normalized(), "a": -0.15, "b": 0.15, "y": pp.y + alto * 0.5, "t": 0.0, "crece": true}
+			var hacia := ObstacleSensor.flat(player.facing).normalized()
+			for i in 9:                                       # el muro se ve venir: la cámara baja antes de llegar
+				var alto := _bajo_muro(pp + hacia * (0.25 * i))
+				if alto > 0.0:
+					_paso = {"p0": pp, "n": hacia, "a": 0.25 * i - 0.2, "b": 0.25 * i + 0.2, "y": pp.y + alto * 0.5, "t": 0.0, "crece": true}
+					break
 		if _paso.is_empty():
 			return
+		_paso["w"] = 0.0
 		_paso["x"] = minf((_cam_pos - (_paso.p0 as Vector3)).dot(_paso.n), -0.6) if _cam_pos != Vector3.INF else -3.0
 	var n: Vector3 = _paso.n
 	var x := (pp - (_paso.p0 as Vector3)).dot(n)
@@ -564,11 +639,13 @@ func _paso_mira(dt: float) -> void:
 	if float(_paso.x) >= float(_paso.b) + PASO_FUERA - 0.05 or float(_paso.t) > 0.7:
 		_paso = {}
 
-func _paso_cruza(tr: Transform3D, _dt: float) -> Transform3D:
+func _paso_cruza(tr: Transform3D, dt: float) -> Transform3D:
 	var n: Vector3 = _paso.n
 	var c: float = _paso.x
 	var lejos := maxf(float(_paso.a) - c, c - float(_paso.b))          # m hasta el muro (negativo: dentro)
 	var w := smoothstep(2.6, 0.7, lejos) if c < float(_paso.a) else 1.0
+	_paso.w = w if c > float(_paso.a) - 0.3 else move_toward(float(_paso.w), w, 6.0 * dt)
+	w = _paso.w
 	var q: Vector3 = _paso.p0 + n * c
 	q.y = float(_paso.y) + 0.35 * smoothstep(0.15, 1.2, lejos)
 	var pos := tr.origin.lerp(q, w)
