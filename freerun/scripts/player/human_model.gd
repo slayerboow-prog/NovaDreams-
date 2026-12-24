@@ -189,10 +189,10 @@ func _sh(n: String, p: Dictionary) -> ShaderMaterial:
 func _premium(n: String) -> Material:
 	match n:
 		"piel":
-			mat_piel = _sh("piel", {"mugre": "mugre.png", "color": "piel.jpg", "mapa_n": "piel_n.jpg", "mapa_m": "piel_m.png"})
+			mat_piel = _sh("piel", {"mugre": "mugre.png", "color": "piel.jpg", "mapa_n": "piel_n.jpg", "mapa_m": "piel_m.png", "rostro": "rostro.jpg", "rostro_n": "rostro_n.jpg"})
 			return mat_piel
 		"pelo":
-			mat_pelo = _sh("pelo", {"hebras": "pelo.png", "raiz": Color(0.035, 0.032, 0.034), "punta": Color(0.17, 0.158, 0.16)})
+			mat_pelo = _sh("pelo", {"hebras": "pelo.png", "raiz": Color(0.030, 0.029, 0.033), "punta": Color(0.150, 0.147, 0.160)})
 			return mat_pelo
 		"camiseta":
 			var c := _sh("tela", {"mugre": "mugre.png", "sol": 0.17, "mapa_n": "camiseta_n.png", "mapa_m": "camiseta_m.png", "trama": "punto_d.png", "logo": "logo.png",

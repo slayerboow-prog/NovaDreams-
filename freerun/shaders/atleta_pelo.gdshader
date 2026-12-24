@@ -60,5 +60,5 @@ void light() {
 	float t1 = dot(normalize(hebra + NORMAL * 0.10), h), t2 = dot(normalize(hebra - NORMAL * 0.16), h);
 	float s1 = pow(sqrt(max(0.0, 1.0 - t1 * t1)), 110.0), s2 = pow(sqrt(max(0.0, 1.0 - t2 * t2)), 26.0);
 	// el brillo es del color del pelo: una banda gris parecía una calva
-	SPECULAR_LIGHT += (ALBEDO / sombra_viva * (0.9 * s1 + 0.5 * s2) + vec3(0.17, 0.176, 0.19) * (s1 + 0.30 * s2) * smoothstep(0.45, 0.95, fina_v)) * brillo * suerte * nl * ATTENUATION * LIGHT_COLOR;
+	SPECULAR_LIGHT += (ALBEDO / sombra_viva * (0.9 * s1 + 0.5 * s2) + vec3(0.30, 0.31, 0.33) * (s1 + 0.32 * s2) * smoothstep(0.45, 0.95, fina_v)) * brillo * suerte * nl * ATTENUATION * LIGHT_COLOR;
 }
