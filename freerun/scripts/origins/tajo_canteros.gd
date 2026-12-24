@@ -438,7 +438,8 @@ func entra() -> void:
 		run._go(run.cp)
 		run._en_tajo(true)
 		run._objetivo()
-		run.hud.title_card("SALA DEL SALTO", "Templo de los Siete Sellos · Sala 1"))
+		run.hud.title_card("SALA DEL SALTO", "Templo de los Siete Sellos · Sala 1")
+		run.cuenta("r_sala"))
 
 func sale() -> void:
 	run._fade(func():
@@ -464,6 +465,7 @@ func _logro(id: String) -> void:
 			run.hud.flash(p[0])
 			run.hud.hint((String(p[1]) + gana).strip_edges())
 		run._sfx("levelup" if id == "sello" else "chime", 0.9, 1.0)
+	for e: String in {"parejas": ["r_parejas", "r_eco"], "R13": ["r_cantero"], "sello": ["r_sello1"]}.get(id, []): run.cuenta(e)
 	if id == "sello": _sello.emission_energy_multiplier = 3.0
 	run._guarda()
 	run._objetivo()
@@ -478,6 +480,7 @@ func tick(dt: float) -> bool:
 			if not _visto:
 				_visto = true
 				run.hud.title_card("EL TAJO DE LOS CANTEROS", "De aquí salieron las columnas del Templo")
+				run.cuenta("r_tajo")
 			if run.cp[0] != VUELTA and run.player.state == PlayerController.State.GROUND and p.z > -60.0:
 				run.cp = [VUELTA, Vector3.FORWARD]
 				run._en_tajo(true)

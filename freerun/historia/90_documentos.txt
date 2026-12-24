@@ -1,0 +1,45 @@
+# DOCUMENTOS Y PISTAS
+@ d_presa1 | doc | Parte de avería | Presa · taquilla de Bruno
+PARTE N.º 212: El anillo grande suena mal. Lo he dicho tres veces. Firmado: B. Arce, puentes y estructuras.
+@ d_presa2 | doc | Nota interna de M.I.A.S.M.A. | Presa · despacho del director
+NOTA: Las piezas no responden a ningún instrumento. Hoy se le ha caído una al becario, ha corrido a cogerla y se ha encendido. Que alguien apunte esto.
+@ d_presa3 | doc | Lista de personal | Presa · tablón de la sala de turbinas
+LISTA: Sesenta y un nombres. Junto a cada uno, la misma letra ha escrito a lápiz la misma hora: 04:17.
+@ d_ruinas1 | doc | Inscripción 1 | Ruinas · Puerta del Origen
+INSCRIPCIÓN: No hicimos caminos. Hicimos recorridos. Quien solo quiera llegar, que dé la vuelta.
+@ d_ruinas2 | doc | Inscripción 2 | Ruinas · Galería de los Guardianes
+INSCRIPCIÓN: Tres guardan el agua del sur. Si uno falta, los otros dos no duermen.
+@ d_ruinas3 | doc | Inscripción 3 | Ruinas · Clepsidra
+INSCRIPCIÓN: El agua mide el tiempo. El que corre, lo gasta mejor.
+@ d_ruinas4 | doc | Inscripción 4 | Ruinas · Ciudad antigua, mural de la barca
+INSCRIPCIÓN: El año de la crecida pusimos la marca en la pared, para no olvidar hasta dónde llegó el miedo.
+@ d_ruinas5 | doc | Inscripción 5 | Ruinas · Templo, Vestíbulo
+INSCRIPCIÓN: Cerramos la casa del Pulso. El río se paró. Hemos dado las gracias tres días. Al cuarto teníamos sed.
+@ d_ruinas6 | doc | Inscripción 6 | Ruinas · Templo, antes del Trazo
+INSCRIPCIÓN: Nos creímos dueños de lo entero. Teníamos un trozo. Si lo lees, busca a los otros cuatro y pídeles perdón.
+@ d_reino1 | doc | Ficha de catálogo | Reino Sepultado · Archivo Mayor
+FICHA 88.014: Un nudo. Lo hizo una niña. No sabemos para qué. Se guarda por si vuelve.
+@ d_reino2 | doc | La Ley de la Tapa | Reino Sepultado · Plaza hundida
+LEY: Se cerrarán las tapas para que nada falte. Si alguien echa de menos el cielo, constará en acta.
+@ d_reino3 | doc | Última acta | Reino Sepultado · Cámara de lo Último
+ACTA: Queda una persona para firmar y ninguna para leer. No falta nada. Está todo.
+@ d_nave1 | doc | Orden de cubierta | La Puntual · sala de guardia
+ORDEN: No se castigan los errores. Se corrigen los minutos. L. Quint.
+@ d_nave2 | doc | Carta sin enviar | La Puntual · camarote de Vega
+CARTA: Me sacó de una torre en llamas y ni siquiera me preguntó el nombre: me preguntó cuánto llevaba esperando. Por eso me quedé. Por eso me cuesta tanto irme.
+@ d_nexus1 | doc | Mensaje de megafonía | Nexus-9 · andén central
+HORA: Se recuerda al personal que la cena es a las nueve. Se recuerda al personal que la cena es a las nueve. ¿Hola?
+@ d_nexus2 | doc | Registro del experimento | Nexus-9 · laboratorio 4
+REGISTRO: La pieza calcula. No sabemos qué. Cada resultado es mejor que el anterior y ninguno le parece suficiente. Me recuerda a alguien.
+@ d_nexus3 | doc | Fotografía | Nexus-9 · taquilla del director
+FOTOGRAFÍA: Lázaro e Inés Quint, de niños, con un cronómetro. Detrás, a lápiz: «Otra vez he ganado yo. I.»
+@ d_tierra1 | doc | Tabla de alturas | Tierra Primitiva · campamento
+TABLA: Marcas de estatura en un tronco. Tres niños. El último mide un metro treinta y dos y ha dibujado al lado un sol.
+@ d_tierra2 | doc | Mapa del río | Tierra Primitiva · última cabaña
+MAPA: Río abajo hay mar. Hemos dejado marcas para quien venga. No corráis, no hace falta.
+@ d_umbral1 | doc | Primer deseo | Umbral · Taller de los Cinco
+TABLILLA: Pedimos que el mar se quedara quieto, para pescar. Se quedó quieto. Tardamos un año en echar de menos las olas.
+@ d_umbral2 | doc | Segundo deseo | Umbral · Casa de los Testigos
+TABLILLA: Pedimos que nadie tuviera frío. Hizo sitio al verano. El invierno se fue a vivir a otra parte. No preguntamos adónde.
+@ d_umbral3 | doc | El tercero | Umbral · Estrado
+TABLILLA: Las cinco casas, de común acuerdo, piden no necesitar acuerdo nunca más.

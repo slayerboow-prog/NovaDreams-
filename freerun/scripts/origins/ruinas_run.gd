@@ -35,6 +35,7 @@ var _viejo := {}                          # ambiente y sol de la ciudad, para de
 var _puente_roto := false
 var _en_foso := 0.0
 var _haz: MeshInstance3D
+var _con_bruno := false                  # acaba de hablar con él: al alejarse, Sebastián comenta
 
 func _init() -> void:
 	id = "ruinas"
@@ -87,7 +88,12 @@ static func entrar(g: Node) -> RuinasRun:
 	o.cp = o._salida()
 	o._go(o.cp)
 	o._objetivo()
-	o.hud.title_card("RUINAS OLVIDADAS", "La Puerta del Origen" if float(o.cp[0].x) < 0.0 else "El Tajo de los Canteros")
+	if Campana.abierta and float(o.cp[0].x) < 0.0 and not Campana.vista("r_llegada"):
+		o.hud.dialogo.presenta("01_ruinas")          # primera vez: la expedición se abre con Sebastián
+	else:
+		o.hud.title_card("RUINAS OLVIDADAS", "La Puerta del Origen" if float(o.cp[0].x) < 0.0 else "El Tajo de los Canteros")
+	if float(o.cp[0].x) < 0.0:
+		o.cuenta("r_llegada")
 	g._prewarm_shaders.call_deferred()
 	RuinasPaquete.montada()
 	return o
@@ -144,7 +150,7 @@ func _levanta() -> void:
 	root.add_child(ext)
 	ext.montar(plaza.man, player, (hecho().get("ext", {}) as Dictionary).duplicate())
 	ext.nota.connect(func(t): hud.hint(t))
-	ext.charla.connect(func(l): hud.talk(l))
+	ext.charla.connect(_on_charla)
 	ext.sonido.connect(_on_sonido)
 	ext.logro.connect(_on_logro)
 	ext.marcador.connect(func(a, b):
@@ -232,6 +238,20 @@ func _en_tajo(si: bool) -> void:
 	SaveData.records[CLAVE] = s
 	SaveData.save()
 
+## Escena de la campaña (una vez por partida). Con la campaña cerrada no dice nada.
+func cuenta(id: String, urgente := false) -> bool:
+	return hud.dialogo.di(id, urgente)
+
+## Bruno: con la campaña, sus tres charlas en orden; después (o sin ella), lo que ya decía.
+func _on_charla(l: Array) -> void:
+	for id: String in ["r_bruno", "r_bruno2", "r_bruno3"]:
+		if Campana.abierta and not Campana.vista(id):
+			if not hud.dialogo.hablando():
+				cuenta(id)
+				_con_bruno = id == "r_bruno"
+			return
+	hud.talk(l)
+
 func _on_logro(id: String, titulo: String, detalle: String, monedas: int, px: int) -> void:
 	_guarda()
 	if id == "":
@@ -241,6 +261,8 @@ func _on_logro(id: String, titulo: String, detalle: String, monedas: int, px: in
 	SaveData.save()
 	_sfx("chime", 0.9, 1.0)
 	hud.title_card(titulo, "%s   +%d MONEDAS   +%d XP" % [detalle, monedas, px])
+	if id in ["pilares", "fragmento1"]:
+		cuenta({"pilares": "r_pilares", "fragmento1": "r_mapa"}[id])
 
 func _on_palanca(p: int) -> void:
 	agua.soltar(p)
@@ -248,6 +270,7 @@ func _on_palanca(p: int) -> void:
 	_sfx("chime", 0.9, 0.8 + 0.2 * _echadas().size())
 	_objetivo()
 	hud.flash({304: "EL AGUA DEL SUR · SE ABRE EL PASO DEL ESTE", 314: "EL AGUA DEL TIEMPO", 330: "SE ABRE LA COMPUERTA"}[p])
+	cuenta(["r_agua1", "r_agua2", "r_foro_vivo"][_echadas().size() - 1])
 	if _echadas().size() == 3:
 		var s := hecho().duplicate(true)
 		if not bool(s.get("done", false)):
@@ -336,6 +359,9 @@ func tick(dt: float) -> void:
 		_en_tajo(false)
 		_objetivo()
 		hud.flash("PUNTO DE CONTROL")
+		if _puente_roto:
+			cuenta("r_puente")
+		cuenta("r_foro")
 	if mec.cerca_de_palanca() >= 0:
 		hud.hint({"cadena": "AGARRAR: tira de la cadena", "rueda": "AGARRAR: gira la rueda"}.get(mec.pz[mec.cerca_de_palanca()].get("estilo", ""), "AGARRAR: echa la palanca"))
 	agua.clepsidra(float(mec.pz[311].get("queda", 0.0)))
@@ -344,9 +370,15 @@ func tick(dt: float) -> void:
 			_vistos.append(l[2])
 			hud.flash(l[2])
 			hud.hint(l[3])
+			if l[2] == "LA GALERÍA DE LOS GUARDIANES":
+				cuenta("r_guardianes")
+	if _con_bruno and Campana.vista("r_bruno") and p.distance_to(RuinasExteriores.BRUNO) > 7.0:
+		_con_bruno = false
+		cuenta("r_bruno_radio")
 	_en_foso = _en_foso + dt if p.y < -4.0 else 0.0
 	if _en_foso > 0.8 and _en_foso - dt <= 0.8:
 		hud.hint("Trepa por los sillares junto al puente: sube y termina de pasarlo")
+		cuenta("r_foso", true)
 	if not _busy and p.y < -11.0:
 		_fall()
 
