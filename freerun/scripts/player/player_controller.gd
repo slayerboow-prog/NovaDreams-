@@ -1634,6 +1634,7 @@ func _enter_air(kind: String) -> void:
 	peak_y = takeoff_y
 	# Velocidad de despegue hacia donde mira (gainer = mortal atrás avanzando) y total
 	tricks.reset(kind if kind != "fall" else "run", horizontal_velocity().dot(facing))
+	tricks.un_pie = one_foot_q and kind != "fall"
 	tricks.travel_speed = speed()
 	_set_state(State.AIR)
 

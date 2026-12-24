@@ -135,6 +135,7 @@ func _run_all() -> void:
 	await t_twist_fit()
 	await t_tirabuzon_atras()
 	await t_batida_tirabuzon()
+	await t_dobles_encadenados()
 	await t_mortal_en_su_centro()
 	await t_park_result_touch()
 	await t_drop_distances()
@@ -1215,6 +1216,7 @@ func t_batida_tirabuzon() -> void:
 	Settings.trick_controls = 5
 	var rig: BodyRig = game.rig
 	await place(Vector3(-35, 0.1, 40), Vector3.FORWARD)
+	player.one_foot_q = true                               # con UN PIE: es la única batida con patada de un mortal atrás
 	var st := {"patea": 0.0, "rod_patea": 0.0, "apoyo": 9.0, "salto_giro": 0.0, "mortal_a_media": -1.0, "u": 0.0, "desvio": 0.0, "pie_min": 9.0, "pie_sube": -9.0, "pie_cae": 0.0, "hunde": 0.0, "alto": -9.0}
 	await run(func(i, f):
 		i.move = Vector2(0, 1); i.sprint = true
@@ -1246,7 +1248,47 @@ func t_batida_tirabuzon() -> void:
 			st.apoyo = minf(st.apoyo, -(rig.pose.knee_l as Vector3).x), 260,
 		func(): return _f > 65 and player.state == PlayerController.State.GROUND)
 	check("Batida del triple: patada alta, apoyo estirado y mortal por delante", st.patea > 1.6 and st.rod_patea > 0.5 and st.apoyo < 0.22 \
-		and st.salto_giro < 0.09 and st.mortal_a_media > 0.3 and st.u > 2.9 and st.desvio < 10.0 and st.pie_min > 0.2 and st.pie_cae < 0.1 and st.hunde < 0.03, str(st))
+		and st.salto_giro < 0.09 and st.mortal_a_media > 0.3 and st.u > 2.9 and st.desvio < 10.0 and st.pie_min > 0.35 and st.pie_cae < 0.15 and st.hunde < 0.03, str(st))
+	player.one_foot_q = false
+	Settings.trick_controls = old
+
+## Dobles tirabuzones encadenados (vídeo de referencia del usuario): giran a un ritmo que se distingue, acaban antes del suelo,
+## se abren con el tronco hacia él y un brazo atrás cargado, y ese impulso da para repetir el doble.
+func t_dobles_encadenados() -> void:
+	var old := Settings.trick_controls
+	Settings.trick_controls = 5
+	var rig: BodyRig = game.rig
+	for corre in [0.0, 1.0]:
+		await place(Vector3(-35, 0.1, 40), Vector3.FORWARD)
+		landings.clear()
+		var st := {"ritmo": 0.0, "u": 0.0, "hecho": -1.0, "inclina": 0.0, "atras": 9.0, "piernas": 0.0, "vuelos": 0, "aire": false, "pedido": false}
+		var t0 := 45 if corre > 0.0 else 4
+		await run(func(i, f):
+			i.move = Vector2(0, corre); i.sprint = corre > 0.0
+			if f == t0: i.flip_press = -2
+			if f >= t0: i.twist = 0.45 if corre > 0.0 else 0.8; i.twist_held = true; i.stick_twist = true
+			var en: bool = player.state == PlayerController.State.AIR and player.tricks.active
+			if en and not st.aire:
+				st.vuelos += 1; st.u = 0.0
+			st.aire = en
+			if not en: return
+			var tt := player.time_to_ground()
+			var u: float = absf(player.tricks.total_twist) / TAU
+			if st.vuelos == 1: st.ritmo = maxf(st.ritmo, (u - st.u) * 60.0)
+			st.u = u
+			if st.vuelos == 1 and absf(player.tricks.total_pitch) < 0.3 * TAU:      # sin UN PIE salta con las dos piernas a la vez, sin patada
+				st.piernas = maxf(st.piernas, absf((rig.pose.hip_l as Vector3).x - (rig.pose.hip_r as Vector3).x))
+			if st.vuelos == 1 and player.velocity.y < 0.0:
+				if u > 1.97 and st.hecho < 0.0: st.hecho = tt
+				if tt < 0.07:
+					st.inclina = maxf(st.inclina, rig._inclina)
+					st.atras = minf(st.atras, minf((rig.pose.shoulder_l as Vector3).x, (rig.pose.shoulder_r as Vector3).x))
+				if tt < 0.05 and not st.pedido:
+					st.pedido = true; i.flip_press = -2, 330,
+			func(): return landings.size() >= 2)
+		var bien: bool = landings.size() >= 2 and landings[0].quality in ["perfect", "clean"] and landings[1].quality in ["perfect", "clean"]
+		check("Dobles encadenados (%s): a la vista, se abre antes del suelo y repite" % ("con carrera" if corre > 0.0 else "parado"),
+			bien and st.vuelos == 2 and st.ritmo < 3.4 and st.hecho > 0.06 and st.inclina > 0.35 and st.atras < -0.5 and st.piernas < 0.45 and st.u > 1.9, str(st) + str(landings.map(func(l): return l.quality)))
 	Settings.trick_controls = old
 
 func t_twist_fit() -> void:

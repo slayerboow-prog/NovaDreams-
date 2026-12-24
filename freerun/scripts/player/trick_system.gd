@@ -43,6 +43,7 @@ var twist_period := TAU              # cork: vueltas completas; tirabuzón añad
 var takeoff_kind := "run"            # run, stand, wall, vault, ledge
 var takeoff_detail := ""             # vault concreto (Kong Vault...) o pared (wallrun, wallclimb, tictac)
 var takeoff_speed := 0.0
+var un_pie := false                    # despega con UN PIE pulsado
 var air_time := 0.0
 var max_height := 0.0
 var _new_axes: Array[String] = []
@@ -499,6 +500,8 @@ const REPARTO := ["back", "front", "side", "aerial", "cork", "chutada", "gainer"
 const MANTENIDO := 12.6                # rad/s: dos vueltas por segundo, bien agrupado
 const MORTAL_FIN := 0.02               # s antes de tocar el suelo en que queda vertical
 const TB_FIN := 0.03                   # s antes de tocar el suelo en que acaba el tirabuzón
+const TB_ABRE := 0.12                  # s que se guarda para abrirse tras varias vueltas
+const TB_VISTO := 20.0                 # rad/s: tres vueltas por segundo; a más ya no se distinguen, solo si no hay otra
 const TB_MAX := 25.0                   # rad/s: 4 vueltas por segundo, un tirabuzón de élite
 const TB_MIN := 9.0                    # GIRO apenas inclinado: una vuelta tranquila
 const TB_DESDE := 0.55                 # rad de mortal: antes de esto aún está de pie y no gira
@@ -528,7 +531,7 @@ func vueltas_atras() -> float:
 static func _peso(k: float, vueltas: int, entra := false) -> float:
 	if entra:
 		# el latigazo de la patada: el tronco pasa rápido por tumbado y cuando las piernas se juntan ya están en línea con él
-		var latigo := 1.0 + 0.75 * smoothstep(0.08, 0.14, k) * (1.0 - smoothstep(0.21, 0.32, k))
+		var latigo := 1.0 + 0.55 * smoothstep(0.08, 0.14, k) * (1.0 - smoothstep(0.21, 0.32, k))
 		return lerpf(1.2, 1.7, smoothstep(0.0, 0.08, k)) * lerpf(1.0, 0.5, smoothstep(0.2, 0.55, k)) * latigo
 	var fin := 0.7 if vueltas <= 1 else 0.8
 	return lerpf(0.6, 1.0, smoothstep(0.0, 0.16, k)) * lerpf(1.0, fin, smoothstep(0.7, 1.0, k))
@@ -597,8 +600,13 @@ func _tirabuzon(x: float, u: float, dt: float) -> void:
 	settled.twist = false
 	dir.twist = 1 if falta > 0.0 else -1
 	var v := minf(absf(falta) / queda, TB_MAX * 1.15)
-	if takeoff_speed > 4.0 and absf(tb_meta) > TAU * 1.5 and int(dir.pitch) > 0:
-		v *= lerpf(0.15, 1.0, smoothstep(0.13, 0.2, _flip_prog() / TAU))     # con la pierna aún pateando gira despacio; al cerrarlas, rápido
+	if absf(tb_meta) > TAU * 1.5:
+		# varias vueltas: acaba un poco antes y se abre buscando el suelo, si no hace falta correr más de la cuenta para ello
+		v = maxf(v, minf(absf(falta) / maxf(queda - TB_ABRE, dt), TB_VISTO))
+	if patada() and absf(tb_meta) > TAU * 1.5 and int(dir.pitch) > 0:
+		# la patada lanza el giro: nace suave con la pierna subiendo (girado del todo, la cadera no podría sostenerla en la
+		# diagonal) y al cerrar las piernas ya va a su ritmo, constante hasta el suelo y sin acelerones
+		v *= lerpf(0.3, 1.0, smoothstep(0.09, 0.17, _flip_prog() / TAU))
 	if post_twist_flip and u == 0.0:
 		v = maxf(v, TB_MAX * 0.8)            # se ha pedido otro mortal: el tirabuzón se clava y sigue agrupado
 	rate.twist = move_toward(rate.twist, signf(falta) * v, 700.0 * dt)
@@ -606,7 +614,11 @@ func _tirabuzon(x: float, u: float, dt: float) -> void:
 
 ## A una pierna primero patea y luego gira; a dos pies el giro sale casi del suelo.
 func _pronto() -> float:
-	return 0.5 if takeoff_speed > 4.0 else TB_PRONTO
+	return 0.25 if patada() else TB_PRONTO
+
+## ¿Lanza el giro con una patada? Solo el cork, la chutada o con UN PIE; un mortal atrás con tirabuzón salta con las dos piernas a la vez.
+func patada() -> bool:
+	return un_pie or style in ["cork", "chutada"]
 
 ## Vueltas de tirabuzón que dan tiempo con GIRO así de inclinado.
 func _caben(x: float, queda: float) -> float:
