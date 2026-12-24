@@ -9,5 +9,5 @@ El juego carga sola la música que encuentre aquí (`.ogg` o `.mp3`):
 
 Si solo hay un archivo, esa canción suena en todos esos momentos sin reiniciarse. En el mundo libre no hay música.
 
-La canción actual (`menu.ogg`, 3:40) la ha aportado el dueño del proyecto. Falta anotar título, autor y licencia aquí y en
-`Musica.CREDITO` (`scripts/fx/musica.gd`), que es lo que sale en Ajustes → Audio.
+Las dos canciones actuales (`menu.ogg`, 3:40, y `accion.ogg`, 3:22) las ha aportado el dueño del proyecto. Falta anotar título,
+autor y licencia de cada una aquí y en `Musica.CREDITO` (`scripts/fx/musica.gd`), que es lo que sale en Ajustes → Audio.
