@@ -40,4 +40,16 @@ Se la conoce por grabaciones. Vivió, y bien. Su último mensaje es la respuesta
 **El Eco** (Ruinas), **La Guardadora** (Reino), **HORA** (Nexus-9), **El Testigo** (Umbral).
 
 ## VÖR
+**Imagen oficial y exacta:** la entregada el 24-12-2026. No se reinterpreta.
+- Figura colosal y frontal, brazos abiertos y palmas hacia arriba; manos pálidas, alargadas, humanas.
+- Capucha con el rostro vacío y oscuro; de ella salen llamas finas de luz blanca y dorada, como una corona.
+- Manto oscuro hecho jirones, translúcido en los bordes, con hilos de luz que siguen flotando.
+- En el pecho, un astrolabio dorado con un núcleo que late; de él baja una línea de luz.
+- Detrás de la cabeza, círculos concéntricos de oro con nodos; un haz vertical le entra por la coronilla.
+- Entorno: suspendido en el espacio, entre galaxias y nebulosas. **Sin suelo, sin piernas ni final por abajo y sin planetas en escena.**
+- Escala: tan grande que un planeta entero le cabría en la mano. Las galaxias se ven menores que su palma.
+- Colores: oro, blanco cálido y negro; azul y violeta solo en el cielo.
+
+**Modelo 3D:** `scenes/vor/vor.tscn` (`scripts/vor/`, `shaders/vor/`, `tools/vor/`). Se ve en Ajustes → DESARROLLO → VOR — Cámara de manifestación. Pendiente de aprobación; aún no está puesto en la escena final.
+
 Sin cara: tiene atención. Frases cortas, sin amenaza y sin adornos. No miente. *«No quito nada. Hago sitio.»*

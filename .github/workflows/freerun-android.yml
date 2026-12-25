@@ -116,6 +116,9 @@ jobs:
           timeout 300 "$HOME/godot" --headless --export-pack "Ruinas movil" export/web/ruinas_movil.pck
           timeout 300 "$HOME/godot" --headless --export-pack "Ruinas PC" export/web/ruinas_pc.pck
           test -s export/web/ruinas_movil.pck && test -s export/web/ruinas_pc.pck
+          timeout 300 "$HOME/godot" --headless --export-pack "VOR movil" export/web/vor_movil.pck
+          timeout 300 "$HOME/godot" --headless --export-pack "VOR PC" export/web/vor_pc.pck
+          test -s export/web/vor_movil.pck && test -s export/web/vor_pc.pck
           # Cada versión nueva llega sola al móvil (sin quedarse la antigua en caché)
           # Paquete según el aparato y música por streaming: menos memoria en el iPhone
           python3 tools/web_ligera.py export/web

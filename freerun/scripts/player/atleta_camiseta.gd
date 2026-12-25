@@ -16,7 +16,9 @@ const MANGA_LARGO := 0.154
 const RECOGE := 0.3          # lo que sube la manga con el codo doblado del todo
 const R_CODO := 0.072        # antebrazo junto al codo, con holgura para la tela
 const MANGA_JUEGO := 0.05    # lo más que se separa la boca de la manga de su sitio
-const VUELO := [0.05, 0.11]      # lo más que se despegan del cuerpo la mitad y el bajo
+const CORTA := 0.70          # el tramo de abajo se queda en esto: el bajo sube unos 5 cm
+const CINE := [0.012, 0.026]     # lo que se ciñen al cuerpo la mitad y el bajo respecto a la prenda cosida (m)
+const VUELO := [0.04, 0.065]     # lo más que se despegan del cuerpo la mitad y el bajo
 const RESBALA := [0.06, 0.17]    # lo más que resbalan por él
 ## Qué huesos mueven el cuerpo bajo cada punto [cadera, vientre, muslo de su lado, el otro] (medido en el modelo):
 ## lado, detrás-lado, detrás, delante-lado, delante
@@ -31,7 +33,7 @@ const TIRA := [0, 1, 2, 1, 0, 3, 4, 3]      # qué caso es cada una de las 8 tir
 const IZQ := [true, true, true, false, false, false, true, true]
 
 ## Muslo con el pantalón puesto (medido en el modelo): radio por detrás, de lado y por delante (m).
-const MUSLO := [0.098, 0.106, 0.152]
+const MUSLO := [0.094, 0.088, 0.140]
 
 const PLIEGUE := 1.45          # flexión de cadera (rad) desde la que la tela queda pellizcada
 
@@ -75,9 +77,11 @@ func _prepara(sk: Skeleton3D) -> void:
 		_h.append(b)
 		var gb := sk.get_bone_global_rest(b)
 		_r0.append(sk.get_bone_global_rest(a).origin)
-		_r1.append(gb.origin)
-		_r2.append(gb.origin + gb.basis.y.normalized() * LARGO_B)
-		_n.append(Vector3(_r1[k].x, 0, _r1[k].z).normalized())
+		var n := Vector3(gb.origin.x, 0, gb.origin.z).normalized()
+		var c: float = [1.0, 0.7, 0.35, 0.7, 0.9][TIRA[k]]      # más de los lados: es lo que la abría como una falda
+		_r1.append(gb.origin - n * CINE[0] * c)
+		_r2.append(gb.origin + gb.basis.y.normalized() * LARGO_B * CORTA - n * CINE[1] * c)
+		_n.append(n)
 	for l in ["l", "r"]:
 		for k in 4:
 			var a := sk.find_bone("tela_m%d_%s" % [k, l])
@@ -195,8 +199,8 @@ func _process_modification() -> void:
 				_p[k] = anc[k] + d * (clampf(l, LARGO_A * 0.45, m) / l)
 				d = _p[8 + k] - _p[k]
 				l = maxf(d.length(), 0.001)
-				m = maxf(LARGO_B * 1.03, _t[8 + k].distance_to(_t[k]))
-				d *= (l - clampf(l, LARGO_B * 0.6, m)) / l
+				m = maxf(LARGO_B * CORTA * 1.03, _t[8 + k].distance_to(_t[k]))
+				d *= (l - clampf(l, LARGO_B * CORTA * 0.6, m)) / l
 				_p[8 + k] -= d * 0.8
 				_p[k] += d * 0.2
 			for a in 2:      # la tela alrededor no se estira
@@ -211,7 +215,7 @@ func _process_modification() -> void:
 						_p[i] += d
 						_p[j] -= d
 			for k in 8:      # del pecho al bajo en una curva: sin quiebro a media altura
-				_p[k] = _p[k].lerp(anc[k].lerp(_p[8 + k], LARGO_A / (LARGO_A + LARGO_B)), 0.3)
+				_p[k] = _p[k].lerp(anc[k].lerp(_p[8 + k], LARGO_A / (LARGO_A + LARGO_B * CORTA)), 0.3)
 			for i in 16:      # tope del cuerpo
 				var a := 0 if i < 8 else 1
 				var piso := _t[i] - (_t[i] - viejo[i]) * (1.0 - u)
@@ -282,7 +286,7 @@ func _desdobla(T: Dictionary, flex: Array) -> void:
 		if w <= 0.0:
 			continue
 		var e: Vector3 = (eje[0] + eje[1]).normalized() if k == 6 else eje[l]
-		var falta := LARGO_B * 0.75 - (_p[8 + k] - _p[k]).dot(e)
+		var falta := LARGO_B * CORTA * 0.75 - (_p[8 + k] - _p[k]).dot(e)
 		if falta > 0.0:
 			_p[8 + k] += e * (falta * 0.4 * w)
 

@@ -25,7 +25,7 @@ SEBASTIÁN (sorpresa): …
 SEBASTIÁN (sonrisa): Un año. Y tú llevas aquí cuatro minutos.
 TÚ: Es que tú duermes poco.
 @ p_vor | escena | El nombre | Al completar el símbolo
-* Sebastián abre una carpeta gastada. Dentro, el calco de un relieve: cinco figuras con la mano levantada alrededor de algo que el escultor no quiso, o no supo, dibujar. Solo dejó el contorno.
+* Sebastián abre una carpeta gastada. Dentro, el calco de un relieve: cinco figuras con la mano levantada alrededor de algo que el escultor no quiso, o no supo, terminar: un manto inmenso, dos manos abiertas, un círculo en el pecho. La cara está en blanco.
 SEBASTIÁN (pensativo): Esto acompañaba al hueso. Cinco personas y… eso.
 TÚ: Le falta la cara.
 SEBASTIÁN (serio): No le falta. El que lo talló dejó escrito que no se podía dibujar, porque cada uno lo vio distinto.

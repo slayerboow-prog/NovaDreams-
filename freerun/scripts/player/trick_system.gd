@@ -504,7 +504,7 @@ const MANTENIDO := 12.6                # rad/s: dos vueltas por segundo, bien ag
 const MORTAL_FIN := 0.02               # s antes de tocar el suelo en que queda vertical
 const TB_FIN := 0.03                   # s antes de tocar el suelo en que acaba el tirabuzón
 const TB_ABRE := 0.12                  # s que se guarda para abrirse tras varias vueltas
-const TB_VISTO := 20.0                 # rad/s: tres vueltas por segundo; a más ya no se distinguen, solo si no hay otra
+const TB_VISTO := 17.0                 # rad/s: dos vueltas y media largas por segundo; a más ya no se distinguen, solo si no hay otra
 const TB_MAX := 25.0                   # rad/s: 4 vueltas por segundo, un tirabuzón de élite
 const TB_MIN := 9.0                    # GIRO apenas inclinado: una vuelta tranquila
 const TB_DESDE := 0.55                 # rad de mortal: antes de esto aún está de pie y no gira
@@ -534,8 +534,8 @@ func vueltas_atras() -> float:
 static func _peso(k: float, vueltas: int, entra := false) -> float:
 	if entra:
 		# el latigazo de la patada: el tronco pasa rápido por tumbado y cuando las piernas se juntan ya están en línea con él
-		var latigo := 1.0 + 0.55 * smoothstep(0.08, 0.14, k) * (1.0 - smoothstep(0.21, 0.32, k))
-		return lerpf(1.2, 1.7, smoothstep(0.0, 0.08, k)) * lerpf(1.0, 0.5, smoothstep(0.2, 0.55, k)) * latigo
+		var latigo := 1.0 + 0.22 * smoothstep(0.08, 0.16, k) * (1.0 - smoothstep(0.21, 0.32, k))
+		return lerpf(1.1, 1.45, smoothstep(0.0, 0.10, k)) * lerpf(1.0, 0.5, smoothstep(0.2, 0.55, k)) * latigo
 	var fin := 0.7 if vueltas <= 1 else 0.8
 	return lerpf(0.6, 1.0, smoothstep(0.0, 0.16, k)) * lerpf(1.0, fin, smoothstep(0.7, 1.0, k))
 
@@ -547,6 +547,10 @@ func estirado() -> float:
 	var medio: float = TAU * maxf(maxf(goal.pitch, goal.roll), 1.0) / maxf(air_time - _mortal_t0 + _time_left, 0.1)
 	return smoothstep(6.2, 4.3, medio)
 
+## Sideflip: primero se sube recto y el giro arranca ya en el aire, al meter las rodillas.
+func _primero_sube(k: float) -> float:
+	return lerpf(0.65, 1.0, smoothstep(0.02, 0.16, k)) if style == "side" else 1.0
+
 ## Velocidad (rad/s) para que `falta` radianes acaben justo al llegar al suelo, con esa forma.
 func _ritmo_mortal(falta: float, queda: float, vueltas: int) -> float:
 	var ido := maxf(air_time - _mortal_t0, 0.0)
@@ -555,8 +559,8 @@ func _ritmo_mortal(falta: float, queda: float, vueltas: int) -> float:
 	var entra := vueltas == 1 and vueltas_atras() > 1.15
 	var suma := 0.0
 	for i in 12:
-		suma += _peso(k + (1.0 - k) * (float(i) + 0.5) / 12.0, vueltas, entra)
-	return falta * _peso(k, vueltas, entra) / maxf(suma / 12.0 * queda, 0.001)
+		suma += _peso(k + (1.0 - k) * (float(i) + 0.5) / 12.0, vueltas, entra) * _primero_sube(k + (1.0 - k) * (float(i) + 0.5) / 12.0)
+	return falta * _peso(k, vueltas, entra) * _primero_sube(k) / maxf(suma / 12.0 * queda, 0.001)
 
 ## GIRO inclinado dentro de un mortal: vueltas enteras que caben y velocidad constante hasta el suelo.
 ## Al soltarlo acaba en el medio tirabuzón que tocaba, repartido en lo que queda de vuelo.

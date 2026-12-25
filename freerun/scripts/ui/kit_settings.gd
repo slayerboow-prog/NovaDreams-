@@ -23,7 +23,7 @@ var _press_pos := Vector2.ZERO
 var _press_scroll := 0.0
 var _moved := false
 
-const TABS := ["JUEGO", "GRÁFICOS", "SONIDO", "CONTROLES"]
+const TABS := ["JUEGO", "GRÁFICOS", "SONIDO", "CONTROLES", "DESARROLLO"]
 const SKIP_RESET := ["controls_version", "gfx_auto_mobile", "ui_layout", "ui_flip"]
 
 func setup(g: GameUI) -> void:
@@ -101,6 +101,15 @@ func _rows_for(i: int) -> Array:
 			if Musica.CREDITO != "":
 				au.append(["button", Musica.CREDITO, "", func(): pass])
 			return au
+		4:                                   # zonas de prueba: no dan progreso ni tocan la historia
+			return [["button", "VOR — Cámara de manifestación", "", func():
+					if await RuinasPaquete.traer_extra(ui, "vor", "VOR", "res://assets/vor/vor.glb"):
+						VorPrueba.abrir(ui.game)
+					else:
+						ui.popup("No se ha podido descargar VOR: prueba otra vez con conexión", KitUI.YEL), "ENTRAR"],
+				["button", "MOVIMIENTO — Arrancada y pivotaje", "", func():
+					visible = false
+					MovPrueba.abrir(ui.game), "ENTRAR"]]
 		_:
 			return [["opt", "Controles de trucos", "trick_controls", ["Doble joystick", "Solo gestos", "Solo cruceta", "Gestos + cruceta", "Botonera", "SALTO + GIRO"]],
 				["range", "Sensibilidad joystick", "gesture_sensitivity", 0.4, 2.0],
@@ -160,8 +169,8 @@ func _layout() -> void:
 	var ph := minf(size.y - 30, 640.0)
 	panel = Rect2((size.x - pw) * 0.5, (size.y - ph) * 0.5, pw, ph)
 	tab_rects.clear()
-	var tw := (pw - 80 - 3 * 10) / 4.0
-	for i in 4:
+	var tw := (pw - 80 - (TABS.size() - 1) * 10) / TABS.size()
+	for i in TABS.size():
 		tab_rects.append(Rect2(panel.position.x + 40 + i * (tw + 10), panel.position.y + 96, tw, 44))
 	list_rect = Rect2(panel.position.x + 40, panel.position.y + 156, pw - 80, ph - 156 - 90)
 	max_scroll = maxf(0.0, rows.size() * row_h - list_rect.size.y)
@@ -333,7 +342,7 @@ func _draw_row(i: int, y: float, a: float) -> void:
 		"button":
 			var br := Rect2(c.position.x + 10, c.position.y + 2, c.size.x - 20, c.size.y - 4)
 			KitUI.brush(self, br, Color(KitUI.CYAN, a))
-			KitUI.txt(self, Vector2(br.position.x, cy + 8), "ABRIR EDITOR", 22, Color(KitUI.INK, a), 0, HORIZONTAL_ALIGNMENT_CENTER, br.size.x)
+			KitUI.txt(self, Vector2(br.position.x, cy + 8), String(row[4]) if row.size() > 4 else "ABRIR EDITOR", 22, Color(KitUI.INK, a), 0, HORIZONTAL_ALIGNMENT_CENTER, br.size.x)
 
 func _arrows(c: Rect2, val: String, a: float, live: bool) -> void:
 	var cy := c.get_center().y

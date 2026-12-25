@@ -4,7 +4,7 @@ extends Node
 ## Se quita quedándose quieto 3 segundos: el atleta se sacude solo la ropa. El agua también limpia.
 
 const QUIETO := 3.0            # segundos sin moverse hasta que empieza a sacudirse
-const DURA := 3.4              # lo que tarda en sacudirse entero
+const DURA := 4.6              # lo que tarda en sacudirse entero
 ## superficie -> [cuánto ensucia una voltereta (1 = un nivel entero), color del polvo]
 const SUPERFICIE := {
 	"arena": [1.0, Color(0.80, 0.68, 0.46)],

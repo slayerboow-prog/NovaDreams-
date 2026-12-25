@@ -584,7 +584,36 @@ func _is_move_side(p: Vector2) -> bool:
 func camera_hint_pos() -> Vector2:
 	return Vector2(_mirror(size.x * 0.62), size.y * 0.3)
 
+## Un dedo perdido no puede dejar un joystick inclinado para siempre: sin dedo, el mando está en el centro. (Con el GIRO
+## pegado, todos los mortales llevaban tirabuzón y salían estirados.)
+const GIRO_QUIETO := 2.5                # s en el suelo sin mover el dedo del GIRO: ese dedo ya no está
+var _web_t := 0.0
+var _web_cero := 0.0
+func _cuida_dedos() -> void:
+	if not _has_role("move"):
+		_joy_vec = Vector2.ZERO
+	var giro := false
+	for fd in _fingers.values():
+		if fd.role in ["twist", "rot"]:
+			if air_mode:
+				fd["mov"] = maxf(float(fd.get("mov", 0.0)), _time - 1.0)
+			elif _time - float(fd.get("mov", fd.get("time", _time))) > GIRO_QUIETO:
+				continue
+			giro = true
+	if not giro:
+		_rot_vec = Vector2.ZERO
+	# En el navegador se sabe cuántos dedos hay de verdad en la pantalla: si no hay ninguno, se sueltan todos
+	if OS.has_feature("web") and _time - _web_t > 0.2:
+		if _web_t == 0.0:
+			JavaScriptBridge.eval("if(!window.__frT){window.__frT={n:-1};['touchstart','touchend','touchcancel'].forEach(function(k){window.addEventListener(k,function(e){window.__frT.n=e.touches.length;},{capture:true,passive:true});});}", true)
+		_web_t = _time
+		var n = JavaScriptBridge.eval("window.__frT.n", true)
+		_web_cero = _web_cero + 0.2 if n != null and int(n) == 0 and not _fingers.is_empty() else 0.0
+		if _web_cero > 0.5:
+			release_fingers()
+
 func collect() -> TouchFrame:
+	_cuida_dedos()
 	var f := _pending
 	f.move = _joy_vec
 	f.twist_held = _has_role("twist") or _has_role("rot")
@@ -720,6 +749,8 @@ func _on_touch(e: InputEventScreenTouch) -> void:
 		if _fingers.has(e.index):
 			if String(_fingers[e.index].get("role", "")) == "move":
 				_joy_vec = Vector2.ZERO
+			elif String(_fingers[e.index].get("role", "")) in ["twist", "rot"]:
+				_rot_vec = Vector2.ZERO
 			_fingers.erase(e.index)
 		var role := ""
 		var info := {"start": p, "pos": p, "time": _time, "flicked": false, "anchor": p, "sector": 99}
@@ -906,7 +937,7 @@ func _on_touch(e: InputEventScreenTouch) -> void:
 			if not f.get("turned", false):
 				ring_turn(1)                      # tocar CAMBIAR = siguiente página
 		elif f.role == "jump" and salto_pages_enabled() and f.get("dive_hold", false):
-			_salto_execute(f.dive_res, f)         # mantenido y soltado: sale el DIVE (no un salto)
+			pass                                  # ya se lanzó al cumplirse el segundo
 		elif f.role == "jump" and salto_pages_enabled():
 			# Sin gestos: tocar (o arrastrar) SALTO es siempre un salto
 			_salto_execute({"id": "tap", "kind": "tap", "ok": true}, f)
@@ -944,6 +975,7 @@ func _on_drag(e: InputEventScreenDrag) -> void:
 	if cam_d.length() > 120.0 * _s():
 		cam_d = Vector2.ZERO
 	f.pos = e.position
+	f["mov"] = _time
 	match f.role:
 		"ringchange":
 			# Deslizar sobre CAMBIAR: arriba = siguiente página, abajo = anterior
@@ -1345,12 +1377,12 @@ func _gesture_rest_checks() -> void:
 			continue
 		if fd.role == "jump" and salto_pages_enabled() and not air_mode and not fd.get("committed", false) \
 				and _time - float(fd.time) >= DIVE_HOLD and (fd.pos as Vector2).distance_to(fd.start) < _jump_radius() * 0.35:
-			# SALTO mantenido (sin dibujar): el DIVE queda preparado y sale AL SOLTAR el botón
+			# SALTO mantenido 1 s (sin dibujar): se lanza de cabeza ya; si hay un obstáculo a su altura, kong. Soltar no hace nada
 			fd["committed"] = true
 			fd["dive_hold"] = true
 			var dres := GestureRecognizer._result("dive", "pattern", 1.0, {"side": 1, "loops": 1, "twist": 1}, _salto_opts())
 			dres.name = "DIVE"
-			fd["dive_res"] = dres
+			_salto_execute(dres, fd)
 			_flash["jump"] = 0.4
 			continue
 		if fd.role != "jump" or fd.get("committed", false) or not fd.has("path"):
@@ -1643,8 +1675,12 @@ func _process(dt: float) -> void:
 	# (lo que dependa del estado del juego se actualiza igual, con como mucho 0,1 s de retraso).
 	_redraw_t -= dt
 	var busy := not _fingers.is_empty() or not _flash.is_empty() or not _toasts.is_empty() or not _trails.is_empty() \
-		or _ring_anim > 0.0 or _hint_time < 9.0 or not _await_tap.is_empty() or edit_mode \
+		or _ring_anim > 0.0 or _hint_time < 9.0 or not _await_tap.is_empty() \
 		or (not train_last.is_empty() and _time - float(train_last.t) < 2.6)
+	if edit_mode:                       # en el editor nada se mueve solo: se redibuja al tocar (los eventos ya lo piden)
+		busy = _editor_visto != size
+		_editor_visto = size
+		_redraw_t = 1.0
 	if busy or _redraw_t <= 0.0:
 		_redraw_t = 0.1
 		queue_redraw()
@@ -1968,7 +2004,7 @@ func _draw_menu_row(font: Font, s: float) -> void:
 		_label(font, c + Vector2(0, r * 0.55), String(MENU_BTNS[i][0]), (9.0 if String(MENU_BTNS[i][0]).length() > 8 else 10.5) * s, Color(1, 1, 1, 0.97))
 
 ## SALTO mantenido este tiempo sin dibujar = DIVE al soltar (la carga del salto llega hasta 0,3 s)
-const DIVE_HOLD := 0.45
+const DIVE_HOLD := InputRouter.KONG_HOLD
 
 ## Hueco libre en el anillo de SALTO: botón apagado con un «+».
 func _draw_free_slot(font: Font, s: float, c: Vector2, r: float, col: Color, hot: bool) -> void:
@@ -2313,6 +2349,7 @@ func _label_on(ci: CanvasItem, font: Font, center: Vector2, text: String, fsize:
 ## intercambia con el botón que lo tenía, así ningún movimiento se pierde). TAMAÑO − / + cambia
 ## el tamaño de todos, RESTABLECER vuelve al diseño de serie y LISTO guarda.
 var edit_mode := false
+var _editor_visto := Vector2.ZERO
 var _edit_pick := {}                      # lista abierta: {"kind": "flip"/"bar", "slot": i}
 signal edit_finished
 const EDIT_BTNS := [["LISTO", "done"], ["TAMAÑO −", "smaller"], ["TAMAÑO +", "bigger"], ["RESTABLECER", "reset"]]
@@ -2467,9 +2504,12 @@ func _draw_editor() -> void:
 	for it in edit_items():
 		var c: Vector2 = it[1]
 		var r: float = it[2]
-		for k in 16:
-			var a0 := TAU * float(k) / 16.0
-			draw_arc(c, r * 1.12, a0, a0 + TAU / 32.0, 4, Color(1, 1, 1, 0.9), 2.0 * s, true)
+		var rayas := PackedVector2Array()        # el aro de trazos, en una sola orden: suelto eran 16 piezas de memoria gráfica
+		for k in 48:
+			if k % 3 < 2:
+				rayas.append(c + Vector2.from_angle(TAU * float(k) / 48.0) * r * 1.12)
+				rayas.append(c + Vector2.from_angle(TAU * float(k + 1) / 48.0) * r * 1.12)
+		draw_multiline(rayas, Color(1, 1, 1, 0.9), 2.0 * s)
 	for i in EDIT_BTNS.size():
 		var r := edit_button_rect(i)
 		Neon.panel_button(self, r, 12.0 * s, Neon.GREEN if i == 0 else Neon.PURPLE, false, 0.97)

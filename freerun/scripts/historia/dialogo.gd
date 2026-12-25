@@ -5,7 +5,7 @@ extends Control
 
 const ANCHO := 760.0                        # entre la palanca y los botones, en un lienzo de 720 de alto
 const COLOR := {"SEBASTIÁN": Color("20bfff"), "TÚ": Color("ffc400"), "LÁZARO": Color("ff5368"), "VEGA": Color("ff9a62"), "BRUNO": Color("ffb65c"),
-	"EL ECO": Color("7fd6ff"), "VÖR": Color("b28cff"), "HORA": Color("19d6a0")}
+	"EL ECO": Color("7fd6ff"), "VÖR": Color("ffd98a"), "HORA": Color("19d6a0")}
 const LETRAS := 46.0                        # letras por segundo al aparecer
 const LETRA := preload("res://assets/fonts/Barlow-600.woff2")
 
@@ -172,7 +172,7 @@ func _draw() -> void:
 	draw_line(p[5], p[4], Color(c, _a), 4.0 * s)
 	if retrato:
 		if Guion.escena(_id).cuerpo:
-			_draw_cuerpo(r.position.x - hueco * 0.5, size.y * 0.86, size.y * 0.8, _a)
+			_draw_cuerpo(r.position.x - hueco * 0.5, size.y * 0.9, size.y * 0.74, _a)
 		else:
 			_draw_retrato(Vector2(r.position.x - hueco + 2.0 * s, r.end.y - ALTO_RETRATO * s), ALTO_RETRATO * s, c)
 	# quién habla: onda si llega por el pinganillo, rombo si está delante

@@ -99,7 +99,7 @@ func _physics_process(dt: float) -> void:
 	_cam_accum += intent.camera_delta
 	_cam_recenter = _cam_recenter or intent.camera_recenter
 
-const KONG_HOLD := 0.16                 # s manteniendo SALTO para que el kong quede preparado
+const KONG_HOLD := 0.5                  # s manteniendo SALTO: se lanza de cabeza y, si hay un obstáculo a su altura, kong
 var _key_hold := 0.0
 
 func _read_intent(_dt: float) -> void:

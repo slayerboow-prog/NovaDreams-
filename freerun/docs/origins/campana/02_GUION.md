@@ -69,7 +69,7 @@ Generado desde `historia/*.txt`, que es lo que lee el juego. No se edita aquí.
 ### El nombre
 `p_vor` · ESCENA · Al completar el símbolo · **escrito, por construir**
 
-*Sebastián abre una carpeta gastada. Dentro, el calco de un relieve: cinco figuras con la mano levantada alrededor de algo que el escultor no quiso, o no supo, dibujar. Solo dejó el contorno.*
+*Sebastián abre una carpeta gastada. Dentro, el calco de un relieve: cinco figuras con la mano levantada alrededor de algo que el escultor no quiso, o no supo, terminar: un manto inmenso, dos manos abiertas, un círculo en el pecho. La cara está en blanco.*
 
 **SEBASTIÁN (pensativo):** Esto acompañaba al hueso. Cinco personas y… eso.
 
@@ -1480,7 +1480,7 @@ Generado desde `historia/*.txt`, que es lo que lee el juego. No se edita aquí.
 ### VÖR
 `f_vor` · ESCENA · En el centro del círculo. Al dejar la Runa en el suelo · **escrito, por construir**
 
-*La Runa se hunde en la piedra. No hay trueno ni luz. Lo que cambia es la escala: el horizonte se pone en pie. Lo que parecía cielo es algo que se inclina para mirar. No tiene cara. Tiene atención. Los cinco mundos se reflejan en él como en el agua.*
+*La Runa se hunde en la piedra. Silencio. Un hilo de luz dorada baja del cielo y no se acaba. La llanura se queda en una roca sola en mitad del espacio, y delante hay alguien. Un manto oscuro bordado de luz que baja y baja y no termina en ningún sitio. Alrededor de la cabeza giran círculos de oro, como un mapa de todos los cielos. En el pecho late un astrolabio encendido. Abre dos manos enormes, con las palmas hacia arriba. Donde debería haber una cara hay un hueco oscuro que escucha. A su lado, las galaxias enteras parecen chispas. En esa palma cabría un mundo.*
 
 **VÖR:** Ah. Una voz sola. Qué descanso.
 
@@ -1578,7 +1578,7 @@ Generado desde `historia/*.txt`, que es lo que lee el juego. No se edita aquí.
 ### Lo que dijo VÖR
 `f_vor_adios` · ESCENA · VÖR se retira · **escrito, por construir**
 
-*VÖR empieza a enderezarse. El cielo vuelve a ser cielo. La Runa queda en el suelo, entera y apagada.*
+*VÖR cierra las manos. Los círculos de oro se pliegan uno dentro de otro, el hilo de luz se recoge hacia arriba y el cielo vuelve a ser cielo. La Runa queda en el suelo, entera y apagada.*
 
 **SEBASTIÁN (sorpresa):** ¡Espera! ¡Yo no he…!
 
