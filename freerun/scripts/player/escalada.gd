@@ -564,7 +564,7 @@ func _agarra(a: Dictionary) -> void:
 	var e: Vector3 = a.e
 	var n: Vector3 = a.n
 	_empieza("agarra", 0.24, [[1.0, e + n * 0.5 - Vector3.UP * 0.80, 0.1]], {
-		"hr": [[0.0, 0.55, _mano(e, n, 1.0), "agarra"]], "hl": [[0.0, 0.8, _mano(e, n, -1.0), "agarra"]],
+		"hr": [[0.0, 0.64, _mano(e, n, 1.0), "agarra"]], "hl": [[0.0, 0.8, _mano(e, n, -1.0), "agarra"]],
 		"fr": [[0.1, 1.0, _pared(e, n, 1.0, 1.0), "puntera"]], "fl": [[0.0, 1.0, _pared(e, n, -1.0, 1.42), "puntera"]]}, "Cat Leap")
 	m.mira = -n
 

@@ -411,11 +411,16 @@ func _process(dt: float) -> void:
 	for w in wrists.values():
 		(w as Node3D).basis = Basis()           # la muñeca vuelve recta; los apoyos la doblan
 	if human:
+		if not quieta: human.reposo = move_toward(human.reposo, 0.0, 6.0 * dt)
+		quieta = false
 		human.foot_dirs.clear()
 		human.pie_rumbo.clear()
 		human.media_planta.clear()
 		human.hand_goals.clear()                # agarres de la malla: solo los del fotograma actual
 		human.wrist_aim.clear()
+		if human.mirada:
+			human.mirada.jugador = player
+			AtletaMirada.mio = human.mirada
 	var st := player.state
 	var spd := player.speed()
 	grab_w = 0.0
@@ -514,6 +519,7 @@ func _process(dt: float) -> void:
 					drop += 0.045 * amt * (0.5 + 0.5 * cos(phase * 2.0))      # más bajo a mitad del apoyo
 			else:
 				idle_bounce = 0.0
+				quieta = true
 				_idle_pose(target)
 				drop += idle_bounce
 			if player.manos_en.has("cuerpo"):
@@ -1170,7 +1176,28 @@ func _process(dt: float) -> void:
 			human._firme.clear()
 		human.calma = 0.4 if st == PlayerController.State.CRASH or (st == PlayerController.State.AIR and player.tricks.sin_fuerza != 0.0 and player.tricks.sf_p > 0.4) else maxf(human.calma - dt, 0.0)
 		human.pisando = st in [PlayerController.State.GROUND, PlayerController.State.ROLL]
+		if gestos == null and human.nuevo and human.choque: gestos = GestosManos.new(human)
+		if st == PlayerController.State.AIR: _caida_v = minf(_caida_v, player.velocity.y)
+		elif _caida_v < 0.0:
+			if gestos and st in [PlayerController.State.GROUND, PlayerController.State.ROLL] and _caida_v < -9.0: gestos.tras_caida()
+			_caida_v = 0.0
+		var plantado: bool = st == PlayerController.State.GROUND and player.speed() < 0.4 and player.wish_dir().length() < 0.1
+		if gestos: gestos.ocupado = idle_action != ""; gestos.vida(dt, plantado and sacude < 0.0 and atiende < 0.5 and _manos_w < 0.05)
+		if gestos and human.mirada: human.mirada.ladea = gestos.cabeza()
+		if gestos and gestos.clase == "suela" and gestos.rasca >= 0.0:      # el peso pasa a la otra pierna, que no se mueve del sitio
+			var dr := global_basis.x
+			var su := gestos.suela(dr, -global_basis.z)
+			pivot.global_position += -dr * float(su.s) * 0.105 * smoothstep(0.0, 0.7, float(su.w)) - Vector3.UP * 0.018 * float(su.w)
+			var e2: String = su.otro
+			human.pies_fin[e2] = {"tob": gestos._pie.tob2, "bola": gestos._pie.bola2, "w": 1.0, "polo": -global_basis.z, "mira": gestos._pie.bola2 - gestos._pie.tob2, "suelto": 0.0}
+			human.pies_fin[gestos._rs] = {"tob": su.tob, "bola": gestos._pie.bola, "w": 1.0 - smoothstep(0.0, 0.10, float(su.w)), "polo": su.polo, "mira": gestos._pie.bola - gestos._pie.tob, "suelto": 0.10 - 0.46 * float(su.w)}
+		if gestos and (plantado or gestos.vivo()) and human.manos_fin.is_empty():
+			gestos.suelta = not plantado
+			gestos.aplica(dt)
+		elif not human.dedos_gesto.is_empty(): human.dedos_gesto.clear()
 		human.sync(cierra, apoyo)      # colgado: puños cerrados alrededor de la barra/borde
+		if joyas == null and human.pro and human.choque:
+			joyas = Joyas.new(human); add_child(joyas)
 
 ## ANTI-ATRAVESAMIENTO: tras colocar la pose, ninguna parte del cuerpo puede quedar dentro de un
 ## obstáculo, una pared o el suelo (rodillas, espinillas, pies con el grosor de la pierna, cadera,
@@ -2474,15 +2501,29 @@ var idle_t := 0.0                # segundos parado (lo pone _process)
 var idle_action := ""            # acción en curso (pruebas)
 const IDLE_ACTIONS := ["brazos", "hombros", "botar", "mirar"]
 
+const EJE_PELVIS := -0.015       # pecho fuera: la pelvis bascula un poco, el lomo se arquea y la cabeza queda a plomo
+const EJE_LOMO := 0.155
+const EJE_CUELLO := -0.115
+const ABRE_PIERNA := 0.068
+const ABRE_PUNTA := 0.22
+## conversación: 1 = atiende a quien le habla (deja de curiosear alrededor)
+var atiende := 0.0
+var _caida_v := 0.0
+var joyas: Joyas                    # collar y pulsera
+var gestos: GestosManos            # manos que acompañan a la palabra (cinemáticas y diálogos)
+
 func _idle_pose(p: Dictionary) -> void:
 	var tm := _nat_t
 	var b := sin(tm * 2.3)                                  # respiración
 	# Base: de pie natural (oreja, hombro y cadera en la vertical), rodillas algo flexionadas
 	p.spine.x = 0.18 + 0.025 * b
 	p.neck.x = -0.04 - 0.02 * b
-	p.shoulder_l.x = -0.30 + 0.025 * b; p.shoulder_r.x = -0.30 + 0.025 * b
-	p.shoulder_l.z = -0.10 - 0.02 * b; p.shoulder_r.z = 0.10 + 0.02 * b
-	p.elbow_l.x = 0.08; p.elbow_r.x = 0.10
+	# Brazos: separados del costado desde el hombro, colgando un poco por delante y con el codo apenas doblado
+	var va := 0.050 * sin(tm * 0.83) + 0.018 * sin(tm * 1.37)          # vaivén lento: un poco hacia delante y hacia atrás…
+	var vl := 0.036 * sin(tm * 0.59 + 0.7)                              # …y de un lado a otro
+	p.shoulder_l.x = -0.20 + 0.02 * b + va; p.shoulder_r.x = -0.20 + 0.02 * b + va * 0.55 + 0.022 * sin(tm * 0.71 + 1.9)
+	p.shoulder_l.z = -0.215 - 0.012 * b + vl; p.shoulder_r.z = 0.215 + 0.012 * b + vl
+	p.elbow_l = Vector3(0.27, 0.10, 0.05); p.elbow_r = Vector3(0.29, -0.10, -0.05)
 	p.hip_l.x = 0.17; p.hip_r.x = 0.2
 	p.hip_l.z = -0.035; p.hip_r.z = 0.035
 	p.knee_l.x = -0.32; p.knee_r.x = -0.36
@@ -2498,7 +2539,7 @@ func _idle_pose(p: Dictionary) -> void:
 	# Posturas de reposo capturadas (Mixamo): entran poco a poco al quedarse quieto y se van
 	# alternando con fundido (peso que cambia de pierna, brazos y cabeza vivos)
 	if use_mixamo and not idle_clips.is_empty() and idle_t > 0.4:
-		var wi := _smooth((idle_t - 0.4) / 1.0) * 0.85
+		var wi := _smooth((idle_t - 0.4) / 1.0) * 0.85 * (1.0 - 0.9 * atiende)
 		var tt := idle_t - 0.4
 		var acc := 0.0
 		var k := 0
@@ -2531,10 +2572,22 @@ func _idle_pose(p: Dictionary) -> void:
 				arms[aj] = pa[aj]
 				pa.erase(aj)
 		_apply(p, pa, wi)
-		_apply(p, arms, wi * 0.2)
+		_apply(p, arms, wi * 0.08)
 	# De pie, relajado: las capturas doblan y abren demasiado las piernas
 	for jn in ["hip_l", "hip_r", "knee_l", "knee_r"]:
-		p[jn] = Vector3((p[jn] as Vector3).x * 0.5, p[jn].y, p[jn].z * 0.1)
+		p[jn] = Vector3((p[jn] as Vector3).x * 0.22, p[jn].y, p[jn].z * 0.35)
+	# Tronco a plomo: oreja, hombro, cadera y tobillo casi en la misma vertical; ni echado atrás ni sacando la cadera
+	# y el pecho abierto con una curva muy leve hacia atrás
+	p.spine = Vector3((p.spine as Vector3).x * 0.10 + EJE_LOMO, p.spine.y, p.spine.z * 0.7)
+	p.pelvis = Vector3((p.pelvis as Vector3).x * 0.10 + EJE_PELVIS, p.pelvis.y, p.pelvis.z * 0.7)
+	p.neck = Vector3((p.neck as Vector3).x * 0.35 + EJE_CUELLO, p.neck.y, p.neck.z)
+	p.hip_l.x = p.hip_l.x * 0.5 - EJE_PELVIS + 0.01; p.hip_r.x = p.hip_r.x * 0.5 - EJE_PELVIS + 0.01
+	p.knee_l.x *= 0.5; p.knee_r.x *= 0.5
+	if human: human.reposo = move_toward(human.reposo, 1.0, 4.0 * get_process_delta_time())
+	# Pose neutra (referencia del jugador): pies algo más abiertos que los hombros con las puntas hacia fuera, piernas casi rectas,
+	# pecho abierto y brazos colgando separados del costado, con las manos a la altura del muslo
+	p.hip_l = Vector3((p.hip_l as Vector3).x, ABRE_PUNTA, -ABRE_PIERNA + (p.hip_l as Vector3).z * 0.4)
+	p.hip_r = Vector3((p.hip_r as Vector3).x, -ABRE_PUNTA, ABRE_PIERNA + (p.hip_r as Vector3).z * 0.4)
 	# Mirar alrededor: giros de cabeza lentos con pausas
 	var look := sin(tm * 0.37) * _smooth(absf(sin(tm * 0.21)) * 1.6 - 0.4)
 	p.neck = (p.neck as Vector3) + Vector3(0.05 * sin(tm * 0.53), 0.45 * look, 0)
@@ -2544,10 +2597,16 @@ func _idle_pose(p: Dictionary) -> void:
 	if sacude >= 0.0:
 		_sacude_pose(p)
 		return
+	if gestos and gestos.rasca >= 0.0:
+		_gesto_cuerpo(p)
+		return
 	if idle_t < 2.5:
 		return
-	var slot := int((idle_t - 2.5) / 6.0)
-	var lt := fmod(idle_t - 2.5, 6.0)
+	var cada := 6.0 if gestos == null else 26.0      # con gestos de persona, calentar es solo de vez en cuando
+	var ti := idle_t - (2.5 if gestos == null else 16.0)
+	if ti < 0.0: return
+	var slot := int(ti / cada)
+	var lt := fmod(ti, cada)
 	if lt > 2.6:
 		return
 	var w := _smooth(lt / 0.35) * (1.0 - _smooth((lt - 2.2) / 0.4))
@@ -2568,7 +2627,7 @@ func _idle_pose(p: Dictionary) -> void:
 			# Botar suave en el sitio con las rodillas, brazos sueltos (listo para moverse)
 			var bo := 0.5 + 0.5 * sin(lt * 12.0)
 			_apply(p, {"knee_l": Vector3(-0.35 - 0.3 * bo, 0, 0), "knee_r": Vector3(-0.38 - 0.3 * bo, 0, 0),
-				"hip_l": Vector3(0.2 + 0.15 * bo, 0, -0.04), "hip_r": Vector3(0.22 + 0.15 * bo, 0, 0.04),
+				"hip_l": Vector3(0.2 + 0.15 * bo, ABRE_PUNTA, -ABRE_PIERNA), "hip_r": Vector3(0.22 + 0.15 * bo, -ABRE_PUNTA, ABRE_PIERNA),
 				"shoulder_l": Vector3(0.1 + 0.15 * bo, 0, -0.25), "shoulder_r": Vector3(0.1 + 0.15 * bo, 0, 0.25),
 				"elbow_l": Vector3(0.5, 0, 0), "elbow_r": Vector3(0.5, 0, 0), "spine": Vector3(0.1 - 0.05 * bo, 0, 0)}, w)
 			idle_bounce = 0.05 * bo * w
@@ -2578,7 +2637,20 @@ func _idle_pose(p: Dictionary) -> void:
 			p.neck = (p.neck as Vector3) + Vector3(0, 0.6 * lk * w, 0)
 			p.spine = (p.spine as Vector3) + Vector3(0, 0.3 * lk * w, 0)
 			p.pelvis = (p.pelvis as Vector3) + Vector3(0, 0.1 * lk * w, 0)
+## El tronco acompaña al gesto: se inclina hacia el pie, hacia el brazo que se rasca o hacia la ropa
+func _gesto_cuerpo(p: Dictionary) -> void:
+	var w := gestos.fuerza(0.8, 0.9)
+	var s := 1.0 if gestos._rs == "r" else -1.0
+	match gestos.clase:
+		"suela": p.spine = (p.spine as Vector3) + Vector3(-0.40, 0.05 * s, 0.05 * s) * w; p.pelvis = (p.pelvis as Vector3) + Vector3(-0.12, 0.0, 0.0) * w; p.neck = (p.neck as Vector3) + Vector3(-0.22, 0.0, 0.0) * w
+		"ropa": p.spine = (p.spine as Vector3) + Vector3(-0.09, 0.0, 0.0) * w; p.neck = (p.neck as Vector3) + Vector3(-0.22, 0.0, 0.0) * w
+		"codo", "antebrazo": p.spine = (p.spine as Vector3) + Vector3(-0.06, 0.05 * s, 0.0) * w; p.neck = (p.neck as Vector3) + Vector3(-0.10, 0.10 * s, 0.0) * w
+		"alrededor":
+			var g := gestos.cabeza().y
+			p.spine = (p.spine as Vector3) + Vector3(0.0, 0.22 * g, 0.0); p.neck = (p.neck as Vector3) + Vector3(0.0, 0.25 * g, 0.0)
+
 var idle_bounce := 0.0
+var quieta := false
 
 ## Sacudirse la ropa (Suciedad): pecho con las dos manos, un brazo con la otra mano, el otro brazo y,
 ## doblando el tronco, los muslos. Las manos van de verdad a la prenda (IK) y barren hacia abajo.

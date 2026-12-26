@@ -38,6 +38,20 @@ static func _postura(sk: Skeleton3D, m: ShaderMaterial, b: Dictionary) -> void:
 	var vi: float = lerpf(m.get_meta("viento", 0.0), (0.22 + 0.78 * smoothstep(0.5, 8.0, vel)) * racha, 1.0 - exp(-5.0 * dt))
 	m.set_meta("viento", vi)
 	m.set_meta("ola", fposmod(ola + dt * lerpf(2.2, 15.0, vi), TAU * 500.0))
-	m.set_shader_parameter("viento", vi)
-	m.set_shader_parameter("ola", ola)
+	# Jirones e hilos: un muelle flojo que se queda atrás cuando el pecho acelera y rebota al parar
+	var pe: Vector3 = sk.global_transform * (p.call("spine_03") as Vector3)
+	var tir: Vector3 = m.get_meta("tiron", Vector3.ZERO)
+	var tv: Vector3 = m.get_meta("tiron_v", Vector3.ZERO)
+	if dt > 0.0001:
+		var va: Vector3 = (pe - (m.get_meta("pecho_en", pe) as Vector3)) / dt
+		if va.length() > 40.0: va = Vector3.ZERO      # teletransporte
+		var ac: Vector3 = (va - (m.get_meta("pecho_v", va) as Vector3)) / dt
+		var h := minf(dt, 0.033)
+		tv += (-ac.limit_length(60.0) * 1.6 - va * 7.0 - tir * 90.0 - tv * 6.0) * h
+		tir = (tir + tv * h).limit_length(1.6)
+		m.set_meta("pecho_en", pe); m.set_meta("pecho_v", va); m.set_meta("tiron", tir); m.set_meta("tiron_v", tv)
+	for q in [m] + (m.get_meta("tambien", []) as Array):      # pantalón e hilos sueltos llevan el mismo aire
+		q.set_shader_parameter("viento", vi)
+		q.set_shader_parameter("ola", ola)
+		q.set_shader_parameter("tiron", tir)
 	m.set_shader_parameter("brazos", smoothstep(-0.55, 0.45, brazo))

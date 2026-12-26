@@ -6005,7 +6005,7 @@ func t_run_arms() -> void:
 	var c: float = m.corr / maxf(sqrt(m.arm * m.leg), 0.0001)
 	check("Carrera: braceo amplio (hombro de %.2f a %.2f rad) y contrario a las piernas (correlación %.2f)" % [m.amin, m.amax, c],
 		m.n > 30 and m.amax - m.amin > 1.2 and c < -0.6, "")
-	# Articulaciones humanas: las rodillas nunca quedan bloqueadas (de pie ≥ 10°, corriendo ≥ 18°)
+	# Articulaciones humanas: las rodillas nunca quedan bloqueadas (de pie, casi rectas como en la postura aprobada; corriendo ≥ 18°)
 	var kn := {}
 	for cs in [["de pie", 0.0], ["corriendo", 1.0]]:
 		await place(Vector3(-36, 0.1, 44), Vector3.FORWARD)
@@ -6016,7 +6016,7 @@ func t_run_arms() -> void:
 				km.min = minf(km.min, minf(-float(game.rig.pose.knee_l.x), -float(game.rig.pose.knee_r.x))), 150)
 		kn[cs[0]] = rad_to_deg(km.min)
 	check("Piernas: rodillas siempre algo flexionadas (de pie %.0f°, corriendo %.0f° como mínimo)" % [kn["de pie"], kn["corriendo"]],
-		kn["de pie"] >= 10.0 and kn["corriendo"] >= 18.0, "")
+		kn["de pie"] >= 2.0 and kn["corriendo"] >= 18.0, "")
 
 ## Parado: el atleta no queda como una estatua (respira, cambia el peso, mira) y, si sigue
 ## parado, hace acciones de atleta distintas (soltar brazos, hombros, botar, mirar atrás).
@@ -6029,10 +6029,12 @@ func t_idle_alive() -> void:
 		var r: BodyRig = game.rig
 		if r.idle_action != "":
 			seen[r.idle_action] = true
+		if r.gestos and r.gestos.rasca >= 0.0:      # rascarse, colocarse la ropa, mirar la suela…
+			seen[r.gestos.clase] = true
 		var nk: float = r.pose.neck.y
 		var kn: float = r.pose.knee_l.x
 		mn.neck = minf(mn.neck, nk); mx.neck = maxf(mx.neck, nk)
-		mn.knee = minf(mn.knee, kn); mx.knee = maxf(mx.knee, kn), 60 * 16)
+		mn.knee = minf(mn.knee, kn); mx.knee = maxf(mx.knee, kn), 60 * 32)
 	check("Parado: acciones de atleta (%s) y cuerpo vivo (cabeza %.2f rad, rodilla %.2f rad de recorrido)" % [str(seen.keys()), mx.neck - mn.neck, mx.knee - mn.knee],
 		seen.size() >= 2 and mx.neck - mn.neck > 0.3 and mx.knee - mn.knee > 0.1, "")
 

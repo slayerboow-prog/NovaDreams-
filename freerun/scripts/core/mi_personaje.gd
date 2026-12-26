@@ -10,6 +10,14 @@ const FICHERO := "/tmp/mio.pck"
 const PIEZAS := ["atleta.glb", "piel.jpg", "piel_m.png", "piel_n.jpg", "ojo.png", "rostro.jpg", "rostro_n.jpg"]
 static var _vivo := []             # lo cargado: el fichero se borra para no ocupar memoria dos veces
 
+## Lo que trae el archivo desde que lleva la ropa nueva (los primeros no lo traían y siguen valiendo).
+const PRO := ["shaders/atleta_piel.gdshader", "shaders/atleta_pelo.gdshader", "shaders/atleta_tela.gdshader", "shaders/atleta_ojo.gdshader", "shaders/atleta_pestana.gdshader", "shaders/atleta_dientes.gdshader", "shaders/atleta_hilo.gdshader", "shaders/atleta_jiron.gdshader", "shaders/atleta_carne.gdshader", "shaders/atleta_joya.gdshader",
+	"camiseta_n.png", "camiseta_m.png", "camiseta_roto.png", "camiseta_tierra.png", "pantalon_m.png", "pantalon_roto.png", "pantalon_tierra.png", "zapatilla.jpg", "logo_ros.png", "logo_ros_h.png", "punto_d.png", "sarga_d.png",
+	"arrugas.png", "labio.png", "labio_n.png", "rostro_ao.jpg", "habla.png", "risa.png", "dientes.png", "dientes_h.png", "joyas/collar.res", "joyas/pulsera.res"]
+
+static func pro() -> bool:
+	return ResourceLoader.exists(DIR + "shaders/atleta_ojo.gdshader")
+
 static func puesto() -> bool:
 	return not _vivo.is_empty() or ResourceLoader.exists(MODELO)
 
@@ -52,7 +60,7 @@ static func carga(arbol: SceneTree) -> void:
 static func monta(ruta: String) -> bool:
 	if not ProjectSettings.load_resource_pack(ruta, false) or not ResourceLoader.exists(MODELO):
 		return false
-	for p: String in PIEZAS:
+	for p: String in PIEZAS + (PRO if pro() else []):
 		_vivo.append(load(DIR + p))
 	if _vivo.has(null):
 		_vivo.clear()

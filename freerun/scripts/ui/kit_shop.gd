@@ -150,6 +150,7 @@ func _process(dt: float) -> void:
 	if tab <= 1 and sel != _preview_skin and ui.game and ui.game.rig and ui.game.rig.human:
 		_preview_skin = sel
 		ui.game.rig.human.apply_outfit(Shop.skin(sel))
+		if ui.game.suciedad: ui.game.suciedad.viste(sel)
 	_update_buy()
 	queue_redraw()
 
@@ -161,6 +162,9 @@ func _update_buy() -> void:
 	if tab == 1 and not Shop.owned(sel):
 		buy_btn.text = "BLOQUEADA"
 		buy_btn.enabled = false
+	elif Shop.equipped() == sel and Shop.rota(sel):
+		buy_btn.text = "COMPRAR NUEVA"
+		buy_btn.enabled = true
 	elif Shop.equipped() == sel:
 		buy_btn.text = "EQUIPADA"
 		buy_btn.enabled = false
@@ -172,6 +176,11 @@ func _update_buy() -> void:
 		buy_btn.enabled = true
 
 func _buy() -> void:
+	if Shop.equipped() == sel and Shop.rota(sel):
+		var mal := Shop.renueva(sel)
+		_preview_skin = ""
+		ui.popup("Ropa nueva puesta" if mal == "" else mal, KitUI.YEL if mal == "" else Color(1, 0.55, 0.4))
+		return
 	if Shop.owned(sel):
 		Shop.equip(sel)
 		ui.popup("Equipación puesta: " + String(Shop.skin(sel).name), KitUI.YEL)
@@ -310,16 +319,21 @@ func _draw_skins(f: float, o: Vector2) -> void:
 	for ln in _wrap(String(sk.desc), int(15 * f), r.size.x - 70.0 * f):
 		KitUI.txt(self, Vector2(r.position.x + 36.0 * f, y), ln, int(15 * f), KitUI.WHITE, 0, HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
 		y += 19.0 * f
+	var rota := Shop.rota(sel)
+	if rota:
+		var v := Shop.desgaste(sel)
+		KitUI.txt(self, Vector2(r.position.x + 36.0 * f, o.y + 168.0 * f), "ROTA · camiseta %d %% · pantalón %d %%" % [int(v.x * 100), int(v.y * 100)], int(12 * f), Color(1, 0.55, 0.4), 0, HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
 	var pr := Rect2(o + Vector2(585, 178) * f, Vector2(190, 36) * f)
 	KitUI.brush(self, pr, Color(0.01, 0.01, 0.04, 0.95))
-	if bool(sk.get("pass", false)):
+	if bool(sk.get("pass", false)) and not (rota and Shop.equipped() == sel):
 		var lab := "TUYA" if Shop.owned(String(sk.id)) else ("PASE PREMIUM" if bool(sk.get("premium", false)) else "PASE DE TEMPORADA")
 		KitUI.txt(self, Vector2(pr.position.x, pr.get_center().y + 7.0 * f), lab, int(17 * f), KitUI.YEL, 0, HORIZONTAL_ALIGNMENT_CENTER, pr.size.x)
 		return
-	var price: String = "MISIÓN" if sk.has("quest") else "GRATIS" if int(sk.price) == 0 else KitUI.fmt_int(int(sk.price))
+	var nueva := rota and Shop.equipped() == sel
+	var price: String = KitUI.fmt_int(Shop.precio_nueva(sel)) if nueva else "MISIÓN" if sk.has("quest") else "GRATIS" if int(sk.price) == 0 else KitUI.fmt_int(int(sk.price))
 	var pw := KitUI.tw(price, int(22 * f))
 	var cx := pr.get_center().x - (pw + 30.0 * f) * 0.5
-	if int(sk.price) > 0:
+	if int(sk.get("price", 0)) > 0 or nueva:
 		KitUI.coin(self, Vector2(cx + 10.0 * f, pr.get_center().y), 11.0 * f)
 	KitUI.txt(self, Vector2(cx + 28.0 * f, pr.get_center().y + 8.0 * f), price, int(22 * f), KitUI.WHITE, 0)
 
