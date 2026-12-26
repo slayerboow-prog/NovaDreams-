@@ -1,12 +1,12 @@
 class_name Waypoint
 extends Node
-## Destino marcado en el mapa (estilo GTA): un haz de luz morado en el mundo y, en pantalla, una
+## Destino marcado en el mapa (estilo GTA): un haz de luz dorado en el mundo y, en pantalla, una
 ## flecha con la distancia (y un pin encima del destino cuando se ve). Al llegar se quita solo.
 
 signal changed
 
 const REACH := 6.0                  # m (en horizontal) para darlo por alcanzado
-const PURPLE := Color("c79bff")
+const DORADO := HudEstilo.ORO
 
 var game: Node
 var target: Variant = null          # Vector3 o null
@@ -28,7 +28,7 @@ func setup(g: Node) -> void:
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_color = Color(0.72, 0.45, 1.0, 0.33)
+	m.albedo_color = Color(1.0, 0.86, 0.5, 0.30)
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	cyl.material = m
 	beacon.mesh = cyl
@@ -72,7 +72,7 @@ func _process(_dt: float) -> void:
 	if distance() < REACH:
 		clear()
 		if game.ui:
-			game.ui.popup("Destino alcanzado", PURPLE)
+			game.ui.popup("Destino alcanzado", DORADO)
 
 
 ## Flecha de destino arriba en el centro (apunta hacia él según la cámara) con la distancia, y pin
@@ -88,15 +88,15 @@ class WaypointHud extends Control:
 			return
 		var s := clampf(size.y / 720.0, 0.6, 2.5)
 		var t: Vector3 = wp.target
-		var col := Waypoint.PURPLE
+		var col := Waypoint.DORADO
 		# Pin sobre el destino si se ve
 		var top := t + Vector3.UP * 2.6
 		if not cam.is_position_behind(top):
 			var q := cam.unproject_position(top)
 			if Rect2(Vector2.ZERO, size).grow(-10).has_point(q):
-				draw_colored_polygon(PackedVector2Array([q + Vector2(0, 12) * s, q + Vector2(-9, -4) * s, q + Vector2(9, -4) * s]), col)
-				draw_circle(q + Vector2(0, -8) * s, 9 * s, col)
-				draw_circle(q + Vector2(0, -8) * s, 4 * s, Color(0.05, 0.02, 0.12))
+				q.y = maxf(q.y, 84.0 * s)              # sin pisar la barra de nivel
+				HudEstilo.rombo(self, q, 17.0 * s)
+				HudEstilo.centro(self, q + Vector2(0, 38) * s, HudEstilo.metros(wp.distance()), int(18 * s), HudEstilo.BLANCO)
 		# Flecha y distancia arriba en el centro (si está el minimapa, la flecha guía es la suya)
 		if wp.game.minimapa and wp.game.minimapa.visible:
 			return
@@ -108,16 +108,11 @@ class WaypointHud extends Control:
 			return
 		var ang := fwd.normalized().signed_angle_to(to.normalized(), Vector3.UP)   # + = a la izquierda
 		var c := Vector2(size.x * 0.5, 74 * s)
-		draw_circle(c, 22 * s, Color(0.05, 0.02, 0.12, 0.82))
+		draw_circle(c, 22 * s, Color(HudEstilo.NOCHE, 0.7))
 		draw_arc(c, 22 * s, 0, TAU, 28, col, 2.0 * s, true)
 		var arrow := PackedVector2Array([Vector2(0, -14), Vector2(9, 8), Vector2(0, 3), Vector2(-9, 8)])
 		var pts := PackedVector2Array()
 		for v in arrow:
 			pts.append(c + (v * s).rotated(-ang))
 		draw_colored_polygon(pts, col)
-		var d := wp.distance()
-		var txt := "%d m" % roundi(d) if d < 1000.0 else "%.1f km" % (d / 1000.0)
-		var f := get_theme_default_font()
-		var fs := int(18 * s)
-		var tw := f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		draw_string(f, Vector2(c.x - tw * 0.5, c.y + 44 * s), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+		HudEstilo.centro(self, c + Vector2(0, 44) * s, HudEstilo.metros(wp.distance()), int(18 * s), HudEstilo.BLANCO)
