@@ -8,6 +8,25 @@ varying vec3 wp;
 varying vec3 wn;
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize(MODEL_NORMAL_MATRIX * NORMAL); }
+// Letra inventada: trazos de tubo sobre una retícula (tres tumbados, tres de pie y uno cruzado), distintos en cada casilla
+float trazo(vec2 p, vec2 a, vec2 b) {
+	vec2 d = b - a;
+	float k = clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0);
+	float r = length(p - a - d * k);
+	float w = min(fwidth(p.x), 0.10) + 0.012;
+	return 1.0 - smoothstep(0.050 - min(w, 0.06) * 0.5, 0.050 + min(w, 0.06), r);
+}
+float letra(vec2 f, vec2 id) {
+	float v = trazo(f, vec2(0.18, 0.84), vec2(0.82, 0.84));
+	v = max(v, step(0.35, h(id + 1.7)) * trazo(f, vec2(0.18, 0.50), vec2(0.82, 0.50)));
+	v = max(v, step(0.45, h(id + 2.9)) * trazo(f, vec2(0.18, 0.16), vec2(0.82, 0.16)));
+	v = max(v, step(0.50, h(id + 4.3)) * trazo(f, vec2(0.20, 0.84), vec2(0.20, 0.16)));
+	v = max(v, step(0.45, h(id + 5.1)) * trazo(f, vec2(0.50, 0.94), vec2(0.50, 0.16)));
+	v = max(v, step(0.50, h(id + 6.7)) * trazo(f, vec2(0.80, 0.84), vec2(0.80, 0.30)));
+	v = max(v, step(0.60, h(id + 8.3)) * trazo(f, vec2(0.78, 0.50), vec2(0.24, 0.10)));
+	return v;
+}
+
 void fragment() {
 	vec2 q = abs(wn.x) > abs(wn.z) ? vec2(wp.z, wp.y) : vec2(wp.x, wp.y);
 	vec3 e = vec3(0.0);
@@ -30,10 +49,9 @@ void fragment() {
 		vec3 fondo = t * (0.16 + 0.85 * lamp) * mix(vec3(0.9), gen, bulto * 0.8) * (1.0 - 0.7 * balda);
 		e = s > 0.62 ? fondo * fuerza * mix(0.55, 1.0, vis) : vec3(0.004, 0.007, 0.010);
 	} else if (tipo == 1) {
-		vec2 g = q * 17.0;
-		vec2 id = floor(g / vec2(4.0, 5.0));
-		vec2 l = mod(floor(g), vec2(4.0, 5.0));
-		float on = step(0.45, h(id * 7.0 + l)) * step(0.5, l.x) * step(0.5, l.y);
+		vec2 g = q / vec2(0.34, 0.40);
+		vec2 id = floor(g);
+		float on = letra(fract(g), id);
 		float par = h(id + floor(TIME * 0.7)) > 0.03 ? 1.0 : 0.25;
 		c = color * 0.10;
 		e = mix(color * 0.32, mix(color, vec3(1.0), 0.55) * fuerza * 1.5, on) * par;
@@ -41,10 +59,8 @@ void fragment() {
 		e = color * fuerza;
 		c = color * 0.3;
 	} else if (tipo == 4) {
-		vec2 g = q * 0.9;
-		vec2 id = floor(g / vec2(4.0, 5.0));
-		vec2 l = mod(floor(g), vec2(4.0, 5.0));
-		float on = step(0.45, h(id * 7.0 + l)) * step(0.5, l.x) * step(0.5, l.y);
+		vec2 g = q / vec2(5.0, 6.0);
+		float on = letra(fract(g), floor(g));
 		c = color * 0.05;
 		e = mix(color * 0.22, color * fuerza, on);
 	} else {

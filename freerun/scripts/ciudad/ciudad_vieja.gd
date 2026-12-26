@@ -175,7 +175,7 @@ func _interior(x0: float, x1: float, zc: float) -> void:
 ## Pieza sobre la fachada: punto de la pared (abajo), normal, ancho, alto, vuelo
 func _p(q: Vector3, n: Vector3, an: float, al: float, vu: float, m: String, choca := false, t := Color.WHITE) -> void:
 	var s := Vector3(absf(n.z), 0, absf(n.x)) * an + Vector3.UP * al + n.abs() * vu
-	o.caja(q + Vector3.UP * al * 0.5 + n * vu * 0.5, s, m, choca, t)
+	o.caja(q + Vector3.UP * al * 0.5 + n * vu * 0.5, s, m, choca, t, Basis(), -n)
 
 func _fachada(c: Dictionary, n: Vector3) -> void:
 	var r: Rect2 = c.r

@@ -62,9 +62,12 @@ static func material(n: String) -> ShaderMaterial:
 	_mats[n] = m
 	return m
 
-func _g(p: Vector3, mat: String) -> Array:
-	var c := Vector2i(floori(p.x / TROZO), floori(p.z / TROZO))
-	var k := [c, mat]
+## Lo menudo (lamas, herrajes, junquillos) va en trozos pequeños que solo se dibujan de cerca
+const TROZO_FINO := 14.0
+const FINO := 0.30
+func _g(p: Vector3, mat: String, fino := false) -> Array:
+	var l := TROZO_FINO if fino else TROZO
+	var k := [Vector2i(floori(p.x / l), floori(p.z / l)), mat, fino]
 	if not _m.has(k):
 		_m[k] = [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedInt32Array()]
 	return _m[k]
@@ -95,14 +98,17 @@ static func _box(t: Vector3) -> BoxShape3D:
 	return _cache[k]
 
 ## Caja: centro, tamaño, material, si choca, tono (color del vértice) y orientación
-func caja(p: Vector3, t: Vector3, mat: String, choca := true, tono := Color.WHITE, b := Basis()) -> void:
-	var a := _g(p, mat)
+func caja(p: Vector3, t: Vector3, mat: String, choca := true, tono := Color.WHITE, b := Basis(), tapada := Vector3.ZERO) -> void:
+	var medio := t.x + t.y + t.z - maxf(t.x, maxf(t.y, t.z)) - minf(t.x, minf(t.y, t.z))
+	var a := _g(p, mat, not choca and medio < FINO and not LUZ.has(mat))
 	var h := t * 0.5
 	for e in 3:
 		var u := Vector3.ZERO; u[(e + 1) % 3] = h[(e + 1) % 3]
 		var w := Vector3.ZERO; w[(e + 2) % 3] = h[(e + 2) % 3]
 		for s: float in [-1.0, 1.0]:
 			var n := Vector3.ZERO; n[e] = s
+			if tapada != Vector3.ZERO and n.dot(tapada) > 0.9:
+				continue                             # la cara pegada a la pared no se ve
 			var c := n * h
 			var i0: int = a[0].size()
 			var bn := b * n
@@ -130,8 +136,8 @@ func tri(p0: Vector3, p1: Vector3, p2: Vector3, n: Vector3, mat: String, tono :=
 	a[3].append_array(PackedInt32Array([i0, i0 + 1, i0 + 2]))
 
 func cil(p: Vector3, r: float, h: float, mat: String, choca := true, bs := Basis(), seg := 10, r2 := -1.0, tono := Color.WHITE) -> void:
-	var a := _g(p, mat)
 	if r2 < 0.0: r2 = r
+	var a := _g(p, mat, not choca and minf(maxf(r, r2) * 2.0, h) < FINO and maxf(r, r2) < 0.25 and h < 1.0)
 	var i0: int = a[0].size()
 	for i in seg + 1:
 		var an := TAU * i / seg
@@ -177,11 +183,13 @@ func acaba() -> int:
 		me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		var mi := MeshInstance3D.new()
 		mi.mesh = me
-		mi.name = "%s_%d_%d" % [k[1], k[0].x, k[0].y]
+		mi.name = "%s_%d_%d%s" % [k[1], k[0].x, k[0].y, "_fino" if k[2] else ""]
 		mi.material_override = material(k[1])
-		if k[1] in SIN_SOMBRA:
+		if k[1] in SIN_SOMBRA or k[2]:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if DETALLE.has(k[1]):                       # lo menudo se deja de dibujar a lo lejos (la bruma lo tapa)
+		if k[2]:
+			mi.visibility_range_end = 32.0 if Settings.is_mobile() else 50.0
+		elif DETALLE.has(k[1]):                       # lo menudo se deja de dibujar a lo lejos (la bruma lo tapa)
 			mi.visibility_range_end = DETALLE[k[1]] * (0.7 if Settings.is_mobile() else 1.0)
 		raiz.add_child(mi)
 		tris += a[3].size() / 3
