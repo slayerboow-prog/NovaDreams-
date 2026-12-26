@@ -148,6 +148,21 @@ func _build_sounds() -> void:
 	sounds["bail"] = _synth(0.4, func(t, i): return (sin(TAU * 60.0 * t) * 0.8 + _noise() * 0.5 * exp(-t * 12.0)) * _env(t, 0.002, 0.38), 0.2)
 
 ## Retumbo de piedra (Origins): se sintetiza la primera vez que hace falta
+## Cristal, cartón y botella: golpe seco y, detrás, la lluvia de trozos (cada trozo, su nota y su momento).
+func add_rotos() -> void:
+	for c: Array in [["cristal", 1.15, 30, 2300.0, 6200.0, 0.55], ["botella", 0.55, 11, 1900.0, 4300.0, 0.4]]:
+		var tr := []
+		for i in int(c[2]):
+			tr.append([_rng.randf() ** 2.0 * float(c[1]) * 0.7, _rng.randf_range(c[3], c[4]), _rng.randf_range(0.04, 0.2), _rng.randf_range(0.03, 0.11)])
+		sounds[c[0]] = _synth(c[1], func(t, _i):
+			var a := _noise() * _env(t, 0.001, 0.07) * float(c[5])
+			for q: Array in tr:
+				var u: float = t - q[0]
+				if u > 0.0 and u < q[3] * 5.0:
+					a += (sin(TAU * q[1] * u) + 0.5 * sin(TAU * q[1] * 2.76 * u)) * exp(-u / q[3]) * q[2]
+			return a)
+	sounds["carton"] = _synth(0.3, func(t, _i): return _noise() * (_env(t, 0.002, 0.09) + 0.5 * _env(maxf(t - 0.08, 0.0), 0.01, 0.16)) + sin(TAU * 95.0 * t) * _env(t, 0.002, 0.1) * 0.7, 0.22)
+
 func add_quake() -> void:
 	sounds["quake"] = _synth(0.9, func(t, _i): return (sin(TAU * (46.0 - 14.0 * t) * t) * 0.6 + _noise() * 0.9) * _env(t, 0.03, 0.87), 0.06)
 

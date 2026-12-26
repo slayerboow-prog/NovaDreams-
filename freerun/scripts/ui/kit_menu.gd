@@ -44,7 +44,7 @@ const CHALLENGES := [
 ## Entrenamiento libre: mundos y las instalaciones de práctica
 const TRAIN := [
 	["arena", "ARENA\nFREERUN", "arena", "", "ffd21f", "circuit"],
-	["city", "CIUDAD\nMODERNA", "freerun", "origins", "7d6bff"],
+	["city", "EL CASCO", "casco", "", "7d6bff"],
 	["industrial", "ZONA\nINDUSTRIAL", "freerun", "industrial", "ff9d3c"],
 	["beach", "PLAYA\nPARADISÍACA", "beach", "", "27c8ff"],
 	["gym", "GIMNASIO\nPARKOUR", "gym", "", "3ef08a"],
@@ -283,9 +283,21 @@ func _world_cb(w: Array) -> Callable:
 		if String(w[2]) == "":
 			ui.popup("Montaña Extrema: próximamente", KitUI.YEL)
 			return
+		if String(w[2]) == "casco":
+			_casco()
+			return
 		ui.mode_selected.emit(String(w[2]))
 		if String(w[3]) != "" and ui.game:
 			ui.game.travel_to(String(w[3]))
+
+## EL CASCO: la ciudad amurallada. Sus texturas viajan con el paquete de las Ruinas (en la web se descarga la primera vez).
+func _casco() -> void:
+	if ui.game == null:
+		return
+	if not await RuinasPaquete.traer(self):
+		ui.popup("No se ha podido descargar la ciudad. Revisa la conexión y vuelve a intentarlo.", KitUI.YEL)
+		return
+	CiudadRun.entrar(ui.game)
 
 ## Arena FREERUN (entrenamiento libre): la arena de la imagen de referencia, sin cronómetro ni
 ## cuenta atrás: se entra y se practica libremente.
