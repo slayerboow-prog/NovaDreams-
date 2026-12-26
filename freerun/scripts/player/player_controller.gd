@@ -6368,6 +6368,12 @@ func _try_ledge(from_climb := false) -> bool:
 		if info.get("body") is AnimatableBody3D:
 			hang.body = info.body                  # borde que se mueve (losa, contrapeso): va con él
 			hang.body_pos = (info.body as Node3D).global_position
+		# Cornisa que vuela sobre la pared: se cuelga de su canto, no con la cabeza metida en ella
+		var canto := Vector3(wp.x, info.top_y - 0.04, wp.z)
+		var labio := sensor.ray(canto + n * 0.62, canto + n * 0.02)
+		if not labio.is_empty() and (labio.normal as Vector3).dot(n) > 0.7:
+			wp = Vector3(labio.position.x, wp.y, labio.position.z)
+			hang.wall_point = wp
 		var grab_speed := hv.length()
 		global_position = Vector3(wp.x, info.top_y - HANG_REACH, wp.z) + n * (CAPSULE_RADIUS + 0.05)
 		velocity = Vector3.ZERO

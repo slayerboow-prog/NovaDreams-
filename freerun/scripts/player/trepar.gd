@@ -360,6 +360,14 @@ func baja_de_borde(nn: Vector3, y: float) -> bool:
 ## Colgado de una cornisa que no deja subirse y joystick arriba: sigue por la pared de encima.
 func sigue_arriba(nn: Vector3, y: float) -> bool:
 	n = nn
+	# Otra cornisa al alcance del brazo (la imposta encima del dintel): la mano va a ella
+	var alto := y - p.global_position.y
+	var a := z.busca(p.global_position, -n, alto + 0.28, alto + 1.15, 1.0)
+	if not a.is_empty() and float(a.fino) <= 0.0 and float(a.hondo) >= 0.12:
+		z.agarre = p.hang.esc if p.hang.has("esc") else {"e": Vector3(p.global_position.x, y, p.global_position.z) - n * 0.4, "n": n, "hondo": 0.2, "pared": true, "libre": false, "fino": 0.0}
+		z._alcanza(a)
+		z.m.sigue = a.libre
+		return true
 	var c := z._cad()
 	c.y = y - 0.30
 	var o := c + Vector3.UP * 0.74
