@@ -16,13 +16,14 @@ varying float ao;
 varying vec3 hebra;
 varying float suerte;
 varying float azar;
+uniform float con_barba = 0.0;
 varying float barba;
 varying float brillo;
 void vertex() {
 	ao = COLOR.r;
 	suerte = COLOR.g;
 	azar = COLOR.b;
-	barba = COLOR.a * (1.0 - suerte);      // las hebras de la barba: castaño oscuro con alguna cana
+	barba = COLOR.a * (1.0 - suerte) * con_barba;      // las hebras de la barba: castaño oscuro con alguna cana
 	vec3 d = mix(suelto, firme, azar) + cross(giro, VERTEX - centro);
 	float hacia = dot(d, NORMAL);
 	d -= NORMAL * min(hacia, 0.0) * 0.9;              // hacia la cabeza no puede ir: resbala por encima

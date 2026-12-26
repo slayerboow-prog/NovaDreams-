@@ -9,7 +9,7 @@ extends Node3D
 const NUEVO := "res://assets/characters/atleta.glb"
 ## El anterior: lo siguen llevando los peatones (sin física de tela) y se vuelve a él con FR_ATLETA=0.
 const MODEL := "res://assets/characters/athlete_real.glb"
-static var modelo := MODEL if OS.get_environment("FR_ATLETA") == "0" else NUEVO
+static var modelo := MODEL if OS.get_environment("FR_ATLETA") == "0" else (MiPersonaje.MODELO if MiPersonaje.puesto() else NUEVO)
 ## Atleta humano realista (MakeHuman, CC0: tools/athlete/v2_build.py con ATH_REAL=1): sombreado
 ## normal con sus texturas, sin cel shading ni contorno.
 const REALISTIC := true
@@ -65,13 +65,15 @@ var _pelvis_off := Vector3.ZERO
 var _pelvis_bone := -1
 
 var nuevo := false
+var mio := false                   # personaje privado, cargado desde el archivo de su dueño (MiPersonaje)
 var camiseta: AtletaCamiseta
 var tela: SkeletonModifier3D      # física de la ropa (sólo el atleta del jugador)
 
 func build(joints: Dictionary, ruta := "") -> bool:
 	_joints = joints
 	var r := ruta if ruta != "" else modelo
-	nuevo = r == NUEVO
+	mio = r == MiPersonaje.MODELO
+	nuevo = r == NUEVO or mio
 	var scn := load(r) as PackedScene
 	if scn == null:
 		return false
@@ -187,20 +189,26 @@ const DIR_AT := "res://assets/characters/atleta/"
 const TEE := Color(0.285, 0.28, 0.277)       # algodón negro lavado: con el negro puro no se ven los pliegues
 const CARGO := Color(0.40, 0.39, 0.375)
 
+func _tex(f: String) -> Resource:
+	return load(MiPersonaje.DIR + f if mio and ResourceLoader.exists(MiPersonaje.DIR + f) else DIR_AT + f)
+
 func _sh(n: String, p: Dictionary) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/atleta_%s.gdshader" % n)
 	for k in p:
-		m.set_shader_parameter(k, load(DIR_AT + p[k]) if p[k] is String else p[k])
+		m.set_shader_parameter(k, _tex(p[k]) if p[k] is String else p[k])
 	return m
 
 func _premium(n: String) -> Material:
 	match n:
 		"piel":
-			mat_piel = _sh("piel", {"mugre": "mugre.png", "color": "piel.jpg", "mapa_n": "piel_n.jpg", "mapa_m": "piel_m.png", "rostro": "rostro.jpg", "rostro_n": "rostro_n.jpg"})
+			mat_piel = _sh("piel", {"mugre": "mugre.png", "color": "piel.jpg", "mapa_n": "piel_n.jpg", "mapa_m": "piel_m.png"})
+			if mio:
+				for t in [["rostro", "rostro.jpg"], ["rostro_n", "rostro_n.jpg"], ["con_rostro", 1.0]]:
+					mat_piel.set_shader_parameter(t[0], _tex(t[1]) if t[1] is String else t[1])
 			return mat_piel
 		"pelo":
-			mat_pelo = _sh("pelo", {"hebras": "pelo.png", "raiz": Color(0.030, 0.029, 0.033), "punta": Color(0.150, 0.147, 0.160)})
+			mat_pelo = _sh("pelo", {"hebras": "pelo.png", "con_barba": 1.0, "raiz": Color(0.030, 0.029, 0.033), "punta": Color(0.150, 0.147, 0.160)} if mio else {"hebras": "pelo.png"})
 			return mat_pelo
 		"camiseta":
 			var c := _sh("tela", {"mugre": "mugre.png", "sol": 0.17, "mapa_n": "camiseta_n.png", "mapa_m": "camiseta_m.png", "trama": "punto_d.png", "logo": "logo.png",
@@ -229,9 +237,9 @@ func _premium(n: String) -> Material:
 			m.metallic_specular = 0.4
 			_outfit_mats["shoes"] = [m, Color(1, 1, 1)]
 		"ojos":
-			m.albedo_texture = load(DIR_AT + "ojo.png")
+			m.albedo_texture = _tex("ojo.png") if mio else load("res://assets/characters/athlete_real_brown_eye.png")
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-			m.albedo_color = Color(0.95, 0.95, 0.95)
+			m.albedo_color = Color(0.95, 0.95, 0.95) if mio else Color(0.80, 0.77, 0.76)
 			m.roughness = 0.08
 			m.metallic_specular = 0.6
 		"cejas", "pestanas":

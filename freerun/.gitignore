@@ -7,3 +7,7 @@ export/
 # FBX de Mixamo de trabajo (no se publican; solo los clips convertidos)
 _mixamo/
 __pycache__/
+
+# Personaje privado de su dueño: nunca se sube
+mio/
+*mi_personaje*.pck

@@ -111,7 +111,10 @@ func _rows_for(i: int) -> Array:
 					visible = false
 					MovPrueba.abrir(ui.game), "ENTRAR"],
 				["button", "VISIÓN CÓSMICA — El origen", "", func():
-					Estallido.lanza(ui.game, "origen"), "VER"]]
+					Estallido.lanza(ui.game, "origen"), "VER"],
+				["button", "MI PERSONAJE — archivo privado", "", func():
+					if OS.has_feature("web"): MiPersonaje.elige()
+					else: ui.popup("Tu personaje se carga desde la versión web", KitUI.YEL), "PUESTO" if MiPersonaje.puesto() else "ELEGIR"]]
 		_:
 			return [["opt", "Controles de trucos", "trick_controls", ["Doble joystick", "Solo gestos", "Solo cruceta", "Gestos + cruceta", "Botonera", "SALTO + GIRO"]],
 				["range", "Sensibilidad joystick", "gesture_sensitivity", 0.4, 2.0],
