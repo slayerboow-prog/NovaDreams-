@@ -40,6 +40,10 @@ func _init(padre: Node3D) -> void:
 	raiz.name = "Obra"
 	padre.add_child(raiz)
 
+## Al salir de la ciudad sus texturas se van de la memoria
+static func suelta() -> void:
+	_mats.clear()
+
 static func material(n: String) -> ShaderMaterial:
 	if _mats.has(n):
 		return _mats[n]

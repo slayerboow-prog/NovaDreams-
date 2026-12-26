@@ -50,8 +50,9 @@ static func traer_extra(ui: Node, que: String, titulo: String, prueba: String) -
 	return ok
 
 ## Devuelve true cuando la región se puede montar. Enseña el avance; si falla, avisa y deja seguir jugando.
-static func traer(ui: Node) -> bool:
+static func traer(ui: Node, titulo := "RUINAS OLVIDADAS", levanta := "Levantando las ruinas…") -> bool:
 	var p := RuinasPaquete.new()
+	p._titulo = titulo
 	p.layer = 60
 	ui.get_tree().root.add_child(p)
 	p._cartel()
@@ -61,7 +62,7 @@ static func traer(ui: Node) -> bool:
 	if not ok and OS.has_feature("web"):
 		ok = await p._baja()
 	if ok:
-		p._nota = "Levantando las ruinas…"
+		p._nota = levanta
 		p._c.queue_redraw()
 		await p.get_tree().process_frame
 		await p.get_tree().process_frame

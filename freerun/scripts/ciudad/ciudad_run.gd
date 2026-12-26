@@ -33,6 +33,7 @@ static func entrar(g: Node) -> CiudadRun:
 	if g.crowd:
 		g.crowd.visible = false
 	c._levanta()
+	RuinasPaquete.montada()            # el fichero bajado ya no hace falta: fuera de la memoria
 	g.mode = c
 	g.in_menu = false
 	g.ui.show_main_menu(false)
@@ -144,6 +145,7 @@ static func gradacion() -> ImageTexture3D:
 	return _lut
 
 func _teardown() -> void:
+	CiudadObra.suelta()
 	if is_instance_valid(root):
 		root.get_parent().remove_child(root)
 		root.free()

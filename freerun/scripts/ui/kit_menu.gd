@@ -294,7 +294,7 @@ func _world_cb(w: Array) -> Callable:
 func _casco() -> void:
 	if ui.game == null:
 		return
-	if not await RuinasPaquete.traer(self):
+	if not await RuinasPaquete.traer(self, "EL CASCO", "Levantando la ciudad…"):
 		ui.popup("No se ha podido descargar la ciudad. Revisa la conexión y vuelve a intentarlo.", KitUI.YEL)
 		return
 	CiudadRun.entrar(ui.game)
