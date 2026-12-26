@@ -6459,6 +6459,10 @@ func _state_hang(dt: float) -> void:
 	if not bar and not hang.has("body") and state_time > 0.05 and jump_buffer <= 0.0:
 		trepar.n = n
 		var mv := trepar.mando()
+		if absf(mv.x) > 0.35 and mv.y > 0.35 and state_time > 0.12 and trepar.sigue_arriba(n, hang.top_y, signf(mv.x)):
+			return
+		if absf(mv.x) > 0.35 and mv.y < -0.35 and state_time > 0.12 and trepar.baja_de_borde(n, hang.top_y, signf(mv.x)):
+			return
 		if absf(mv.x) > 0.35 and absf(mv.x) > absf(mv.y) * 0.8:
 			var ag: Dictionary = hang.get("esc", {})
 			if ag.is_empty():
@@ -6466,10 +6470,14 @@ func _state_hang(dt: float) -> void:
 			trepar.pasos = 0
 			if not ag.is_empty() and trepar.cornisa(ag, mv.x):
 				return
+			if state_time > 0.12 and trepar.sigue_pared(mv):
+				return
 		elif mv.y < -0.6 and state_time > 0.25 and trepar.baja_de_borde(n, hang.top_y):
 			return
 		elif mv.y > 0.6 and state_time > 0.25 and not hang.can_stand and trepar.sigue_arriba(n, hang.top_y):
 			return
+		elif mv.y > 0.6 and state_time > 0.30 and hang.has("esc") and hang.can_stand and escalada.desde_colgado():
+			return                                 # joystick arriba en la pared: se sube sin tener que pulsar nada
 	if absf(lateral) > 0.3 and not bar and hang.has("body"):
 		var test_pos := global_position + tangent * signf(lateral) * 0.45
 		var info := sensor.probe_ledge(test_pos, -n)
@@ -6479,6 +6487,11 @@ func _state_hang(dt: float) -> void:
 			hang.wall_point = info.wall_point
 	if jump_buffer > 0.0 and state_time > 0.08 and not bar and absf(lateral) > 0.6 and _hang_lado(tangent * signf(lateral)):
 		return
+	if jump_buffer > 0.0 and state_time > 0.08 and not bar and not hang.has("body"):
+		trepar.n = n
+		if trepar.salto_borde(trepar.mando()):
+			jump_buffer = 0.0
+			return
 	if jump_buffer > 0.0 and state_time > 0.08 and not bar and escalada.desde_colgado():
 		return
 	if jump_buffer > 0.0 and wish.dot(n) > 0.45 and state_time > 0.08:

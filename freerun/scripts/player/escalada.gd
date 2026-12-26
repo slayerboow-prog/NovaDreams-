@@ -712,6 +712,8 @@ func tick(dt: float) -> void:
 	# SALTO pulsado antes de acabar: se guarda y el siguiente movimiento sale sin pausa
 	if p.jump_buffer > 0.0 and s > 0.35:
 		m.otra = true
+		p.trepar.n = agarre.get("n", p.trepar.n)
+		m.otra_v = p.trepar.mando()
 		p.jump_buffer = 0.0
 	if p.intent.flick != Vector2.ZERO and tipo in ["agarra", "sube"] and s < 0.6:
 		_mortal()
@@ -729,7 +731,14 @@ func _mortal() -> void:
 
 func _acaba(tipo: String) -> void:
 	var sigue: bool = m.get("otra", false)
+	if sigue and tipo in ["lado", "agarra", "alcanza", "salta"]:      # SALTO con el joystick a un lado: sigue lanzándose sin pararse
+		p.trepar.n = agarre.n
+		var v := p.trepar.mando()
+		if p.trepar.salto_borde(v if v != Vector2.ZERO else m.get("otra_v", v)):
+			return
 	match tipo:
+		"repisa":
+			_cornisa()
 		"lado":
 			if sigue:
 				p.jump_buffer = 0.1
@@ -829,6 +838,11 @@ func _en_cornisa() -> void:
 		p.ledge_cooldown = 0.5
 		p.velocity = n * 1.0
 		p._enter_air("fall")
+		return
+	p.trepar.n = n
+	var v := p.trepar.mando()
+	if v != Vector2.ZERO and t > 0.12:
+		p.trepar.repisa(v.normalized())
 
 ## Cadera e inclinación del tronco en un instante: curva suave que pasa por los puntos.
 func cadera(s: float) -> Array:
