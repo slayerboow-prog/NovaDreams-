@@ -79,6 +79,14 @@ func devuelve_inercia() -> void:
 		p.velocity.z = v.z
 	guardada = 0.0
 
+## Corriendo hacia una SERIE de apoyos pequeños separados: se cruzan de zancada en zancada, no clavando los dos pies en cada uno
+func hay_serie(spd: float) -> bool:
+	if spd < VEL_MIN or p.intent.move.length() < 0.35:
+		return false
+	var w := p.wish_dir().normalized()
+	var d1 := apoyo_en(p.global_position, w, 1.3, 4.6)
+	return not d1.is_empty() and bool(d1.hueco) and float(d1.fondo) <= 1.5 and not apoyo_en(d1.pos, w, 1.2, 4.6).is_empty()
+
 ## Mira si este SALTO es a una pierna. Devuelve true si se lo queda.
 func intenta(spd: float) -> bool:
 	if p.stun > 0.0 or p.chain.active() or p.precision_t > 0.0 or not p.rail.is_empty() or p.intent.move.length() < 0.35:
@@ -132,6 +140,11 @@ func _longi(dir: Vector3, v: float, seguida: bool, d1: Dictionary) -> bool:
 	var f := p._find_rail(p.global_position, dir, 1.7, 4.8, -1.3, 1.2)
 	if f.is_empty():
 		return false
+	if (f.to as Vector3).y < p.global_position.y - 0.7:
+		# El canto de un cascote muy por debajo no es la valla que se busca si detrás hay un apoyo a su altura
+		var e := p.sensor.find_landing_edge(p.global_position, dir, 0.7, 4.8, 1.25, 0.6)
+		if not e.is_empty() and not e.has("blocked"):
+			return false
 	var d := ObstacleSensor.flat((f.to as Vector3) - p.global_position)
 	if not d1.is_empty() and ObstacleSensor.flat((d1.pos as Vector3) - p.global_position).length() < d.length() - 0.6:
 		return false                       # antes hay otro apoyo: se pisa ese
@@ -167,6 +180,73 @@ func _hop(f: Dictionary, v: float) -> Dictionary:
 		into = -into
 	return {"to": to, "rail": f.r, "vy": vy, "dur": tt, "g": g, "face": into, "longi": true}
 var _v := 0.0
+
+## SUBIDA AUTOMÁTICA: andando o corriendo contra algo bajo (de un palmo a la rodilla) con sitio encima para el pie, lo
+## sube con una pierna sin pulsar nada y sigue. Lo más alto pide SALTO; lo fino (vallas) no se pisa.
+const SOLO_MIN := 0.13
+const SOLO_MAX := 0.5
+func sube_solo(spd: float) -> bool:
+	if p.jump_buffer > 0.0 or p.vault_buffer > 0.0 or p.flick_timer > 0.0 or p.cork_buffer > 0.0 or p.dive_buffer > 0.0 or p.escalera.act \
+			or p.chain.active() or p.pivote.activo or p.intent.kong_hold or p.intent.jump_held or p.intent.move.length() < 0.3 or not p.rail.is_empty():
+		return false
+	var w := p.wish_dir()
+	w.y = 0.0
+	if w.length() < 0.1:
+		return false
+	w = w.normalized()
+	if p.horizontal_velocity().dot(w) < -0.3:
+		return false
+	var o := p.global_position + Vector3.UP * (SOLO_MIN - 0.03)
+	# corriendo, a lo que es un pasavallas se le deja sitio para SALTO: solo se sube al llegar de verdad
+	var alcance := 0.55 + 0.09 * spd
+	if spd > 3.5:
+		var o2 := p.global_position + Vector3.UP * 0.3
+		if not p.sensor.ray(o2, o2 + w * alcance).is_empty():
+			alcance = 0.42 + 0.035 * spd
+	var f := p.sensor.ray(o, o + w * alcance)
+	if f.is_empty() or absf((f.normal as Vector3).y) > 0.35 or (f.normal as Vector3).dot(w) > -0.55:
+		return false                       # nada delante, una rampa, o se va rozando de lado
+	var a := _apoyo_solo(f.position, w)
+	if a == Vector3.INF:
+		return false
+	var g := p._air_gravity_base()
+	var dy := a.y - p.global_position.y
+	var vy := sqrt(2.0 * g * (dy + 0.1))
+	var tt := (vy + sqrt(vy * vy - 2.0 * g * dy)) / g
+	tipo = "corta"
+	amplitud = 0.25
+	pierna = _de_apoyo()
+	lado = 0.0
+	p.hop_q = {"to": a, "rail": {}, "vy": vy, "dur": tt, "g": g, "face": w, "sigue": minf(maxf(spd, 1.6), 5.2)}
+	p.batida_hs = 0.0
+	p._launch_hop()
+	p.air_kind = "stride"
+	return true
+
+func _apoyo_solo(canto: Vector3, w: Vector3) -> Vector3:
+	var y0 := p.global_position.y
+	var q := canto + w * 0.06
+	var h := p.sensor.ray(Vector3(q.x, y0 + 1.0, q.z), Vector3(q.x, y0 + SOLO_MIN * 0.8, q.z))
+	if h.is_empty() or (h.normal as Vector3).y < 0.9:
+		return Vector3.INF
+	var y := float(h.position.y)
+	if y - y0 > SOLO_MAX or y - y0 < SOLO_MIN:
+		return Vector3.INF
+	for k in [0.15, 0.3]:                  # el pie entero, y que no sea una valla
+		var c := canto + w * float(k)
+		var h2 := p.sensor.ray(Vector3(c.x, y + 0.3, c.z), Vector3(c.x, y - 0.08, c.z))
+		if h2.is_empty() or absf(float(h2.position.y) - y) > 0.06:
+			return Vector3.INF
+	var pos := canto + w * 0.24
+	pos.y = y
+	# sitio para el cuerpo arriba y durante la subida
+	if not p.sensor.ray(pos + Vector3.UP * 0.1, pos + Vector3.UP * 1.75).is_empty():
+		return Vector3.INF
+	for alto in [0.35, 1.3]:
+		var de := Vector3(p.global_position.x, y + float(alto), p.global_position.z)
+		if not p.sensor.ray(de, Vector3(pos.x, de.y, pos.z) + w * 0.3).is_empty():
+			return Vector3.INF
+	return pos
 
 func _lateral(rumbo: Vector3, ang: float, spd: float) -> bool:
 	var d := rumbo.rotated(Vector3.UP, ang)

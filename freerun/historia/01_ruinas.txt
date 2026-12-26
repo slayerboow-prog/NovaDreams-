@@ -1,0 +1,174 @@
+# DIMENSIÓN 1 · RUINAS OLVIDADAS · EL PASO
+@ r_llegada | radio | Al otro lado | Al aparecer ante la Puerta del Origen
+SEBASTIÁN (tenso): ¿Me oyes? Dime que me oyes.
+TÚ: Te oigo. Estoy de una pieza.
+SEBASTIÁN (sonrisa): ¡Jajaja! ¡Que ha funcionado! ¿Qué ves? Cuéntamelo todo.
+TÚ: Ruinas. Enormes. Y ni un ruido.
+SEBASTIÁN: Entonces la vasija decía la verdad. El primer trozo de la Runa está ahí, en algún sitio.
+TÚ: «En algún sitio». Qué preciso eres.
+@ r_bruno | charla | Una cara nueva | Primera vez que se habla con Bruno
+BRUNO: ¡Una cara nueva! Perdona, es que llevo once años hablando con el mortero.
+TÚ: ¿Once años? ¿Cómo has llegado aquí?
+BRUNO: Como tú, supongo. Por los anillos. Luego dejaron de girar y nadie volvió a encenderlos.
+TÚ: ¿Trabajabas en la presa?
+BRUNO: Yo ponía los puentes. Los que cruzaban los puentes eran otros. Ojo con ese, por cierto: se cae a trozos.
+@ r_bruno_radio | radio | Los que se fueron con prisa | Al alejarse de Bruno
+SEBASTIÁN (pensativo): He encontrado a un Bruno Arce en la lista de personal. Pone «desaparecido».
+TÚ: Pues está haciendo cemento.
+SEBASTIÁN (abatido): Hay sesenta y un nombres más en esa lista.
+TÚ: …
+SEBASTIÁN (serio): Una cosa cada vez. Tú, el trozo. Yo, la lista.
+@ r_bruno2 | charla | Los Trazadores | Segunda charla con Bruno
+BRUNO: Los de aquí se llamaban Trazadores. No hacían caminos: hacían recorridos. Fíjate y verás que se nota.
+BRUNO: En lo alto del palacio quedó un trozo de mapa. Yo ya no estoy para saltos.
+@ r_bruno3 | charla | La Puerta del Norte | Tercera charla con Bruno
+BRUNO: La Puerta del Norte está atrancada por dentro. Nadie la ha abierto desde que se secó el río.
+BRUNO: Y en el anfiteatro, el que repite acrobacia aburre al público. Consejo de quien lo ha visto vacío.
+@ r_pilares | radio | Sin pisar el suelo | Al llegar al último pilar sin tocar el suelo
+TÚ: Han dejado una fila de pilares con la distancia justa de un salto. Todos.
+SEBASTIÁN: Bruno tenía razón. No es que se haya caído el camino. Es que el camino era eso.
+@ r_mapa | radio | Un trozo de mapa | Al coger el fragmento de mapa del Palacio Caído
+TÚ: Tengo un trozo de mapa. Está dibujado sin calles. Solo hay flechas.
+SEBASTIÁN (pensativo): Guárdalo. Alguien que dibuja flechas en vez de calles quería que lo siguieran.
+@ r_foso | radio | El foso | Primera vez que se cae al foso
+SEBASTIÁN (sorpresa): He oído un golpe. ¿Estás bien?
+TÚ: El puente y yo hemos tenido una diferencia de opinión.
+SEBASTIÁN (sonrisa): ¿Quién ha ganado?
+TÚ: Estoy en el foso. Saca cuentas.
+@ r_puente | radio | Sin vuelta atrás | Al cruzar el puente que se hunde
+TÚ: Vale. El puente ya no es una opción.
+SEBASTIÁN (sonrisa): Hay un tío ahí que hace puentes, ¿no? Pues tiene trabajo. Tú sigue.
+@ r_foro | radio | El Obelisco | Al llegar al Foro
+SEBASTIÁN (pensativo): Espera, quédate quieto un segundo. Esa piedra del centro… descríbemela.
+TÚ: Un obelisco. Tiene tres canales que llegan hasta él. Los tres, secos.
+SEBASTIÁN (tenso): Tres canales, tres aguas. Alguien las cortó. Y no parece que se rompieran: parece que las cerraron.
+@ r_guardianes | radio | Los que guardaban | En la Galería de los Guardianes
+TÚ: Había tres estatuas. Queda una en pie, y el suelo tiene carriles.
+SEBASTIÁN (pensativo): ¿Carriles? Entonces no era una estatua. Era una pieza.
+@ r_agua1 | radio | La primera | Al soltar la primera de las tres aguas
+TÚ: Corre agua. ¡Corre agua de verdad!
+SEBASTIÁN (sonrisa): Once años con Bruno al lado y nadie le había dado a la palanca. Me cae mejor cada minuto.
+@ r_agua2 | radio | La segunda | Al soltar la segunda
+SEBASTIÁN (pensativo): He leído algo más de la vasija. No dice «agua». Dice «lo que no debe pararse».
+TÚ: ¿El agua, o los que corrían?
+SEBASTIÁN: Creo que para ellos era lo mismo.
+@ r_foro_vivo | radio | El Foro despierta | Al soltar la tercera
+TÚ: Se ha encendido. Entero. Sale una luz por la punta que no se acaba.
+SEBASTIÁN (sorpresa): Se ve desde aquí. No sé cómo, pero el Nexo la está viendo. Señala al norte.
+TÚ: Al norte hay una pared de roca. Y dos fuegos.
+SEBASTIÁN (tenso): ¿Fuegos encendidos? ¿Y quién los ha encendido?
+@ r_tajo | radio | Alguien ha estado aquí | Primera vez en el Tajo de los Canteros
+SEBASTIÁN: ¿Qué hay?
+TÚ: Una puerta tallada en la montaña. Y los dos fuegos, recién cebados. Alguien ha estado aquí hoy.
+SEBASTIÁN (pensativo): ¿Bruno?
+TÚ: Bruno no ha pasado de su puente en once años.
+@ r_sala | radio | El primer sello | Al entrar en la Sala del Salto
+TÚ: Estoy dentro. Esto no es una sala. Es un edificio dentro de una montaña.
+SEBASTIÁN (pensativo): La vasija habla de siete sellos. Cada uno se abre de una manera. Con las manos no.
+TÚ: ¿Con qué, entonces?
+SEBASTIÁN (sonrisa): Pues con lo que haces tú los domingos. Pero aquí nadie te grita que bajes.
+@ r_parejas | eco | Dos columnas | Al resolver las columnas por parejas
+EL ECO: Ninguna sube sola. Nosotros tampoco.
+@ r_eco | radio | La voz | Tras oír al Eco por primera vez
+TÚ: Sebas. ¿Has oído eso?
+SEBASTIÁN (pensativo): He oído… aire. ¿Qué has oído tú?
+TÚ: A alguien. Hablaba de columnas, pero no hablaba de columnas.
+SEBASTIÁN (tenso): Vale. No le contestes. O sí. No sé, no hay manual.
+@ r_cantero | radio | La mano del cantero | Al hallar la Reliquia 13
+TÚ: He encontrado una tumba pequeña. Un cantero. Le dejaron su mano, en piedra.
+SEBASTIÁN (serio): Déjalo todo como estaba. …Bueno. La reliquia no. Pero lo demás, sí.
+@ r_sello1 | radio | Uno de siete | Al encender el Sello del Salto
+TÚ: Primer sello. Ha temblado la montaña entera.
+SEBASTIÁN (serio): Lo ha notado hasta el Nexo. Y no solo el Nexo. Hay otra señal en tu frecuencia.
+TÚ: ¿Otra puerta?
+SEBASTIÁN (tenso): Otra máquina, escuchándonos. Se ha callado en cuanto la he mirado.
+@ r_discos | radio | Los tres Discos del Sol | Al encontrar el primer Disco
+TÚ: Un disco de bronce del tamaño de una casa. Mira al Templo.
+SEBASTIÁN (pensativo): Tiene que haber tres. El Templo no se abre con una llave: se abre con tres amaneceres a la vez.
+@ r_disco_a | radio | El Disco del Vigía | Al encender el Disco A
+TÚ: Se ve la región entera desde aquí arriba. Había sitio para miles.
+SEBASTIÁN (serio): ¿Y adónde se fueron?
+TÚ: Hay una raya de barro en todas las casas. A la misma altura. No se fueron, Sebas. Se les echó el río encima.
+@ r_disco_b | radio | El Disco del Viento | Al encender el Disco B
+SEBASTIÁN (pensativo): Encaja. El río creció y cerraron el Templo para pararlo.
+TÚ: Pues lo pararon del todo.
+SEBASTIÁN (abatido): Eso hacen los miedos, a veces. Arreglan el problema y se quedan a vivir.
+@ r_disco_c | radio | El Disco del Agua | Al encender el Disco C
+TÚ: Los tres. Se cruzan los rayos justo encima del Templo.
+SEBASTIÁN (serio): Come algo antes de entrar.
+TÚ: ¿Me estás hablando en serio?
+SEBASTIÁN (sonrisa): Hay una barrita en tu mochila. La metí yo.
+@ r_templo | radio | La puerta de los colosos | Al abrirse el Templo
+TÚ: Las estatuas se han apartado. Solas. Dieciocho metros de estatua, y se han apartado.
+SEBASTIÁN (sonrisa): ¿Con reverencia o sin reverencia?
+TÚ: Ya bajaré yo a preguntarles.
+@ r_balanza | eco | El peso | Al encender el Sello de la Balanza
+EL ECO: Quien pesa las cosas acaba pesándose. Era una buena costumbre.
+@ r_pozo | radio | La arena se vacía | Cuando baja el suelo del Pozo
+SEBASTIÁN (sorpresa): ¿Por qué se oye como si se cayera todo?
+TÚ: ¡Porque se cae todo! ¡Voy encima!
+@ r_garganta | eco | La Frase | Al encender el Sello de la Garganta
+EL ECO: De dos caminos, uno miente. Corre por el que no te promete nada.
+@ r_pendulos | radio | Los Péndulos | Al encender el Sello de los Péndulos
+TÚ: Pensaba que eran hachas. Eran asientos.
+SEBASTIÁN (sorpresa): ¿Cómo que asientos?
+TÚ: Que hay que montarse. Esta gente se aburría muchísimo o se lo pasaba muy bien.
+@ r_mitad | radio | A medio templo | Tras el cuarto sello, en un descanso
+TÚ: Llevo cuatro. ¿Qué piensas pedirle a VÖR exactamente?
+SEBASTIÁN: Ya te dije que eso me lo voy a guardar.
+TÚ: No me parece muy justo. Yo jugándome el cuello y tú sin contarme nada.
+SEBASTIÁN (sonrisa): Jajaja. Pregúntame por otra cosa y te contesto a todo.
+TÚ: ¿Cuántas barritas te has comido tú?
+SEBASTIÁN (sonrisa): Siguiente pregunta.
+@ r_vuelo | eco | El vuelo | Al encender el Sello del Vuelo
+EL ECO: Soltar es la mitad de agarrar. La otra mitad es no mirar abajo.
+@ r_altura | radio | Amanece | Al encender el Sello de la Altura
+TÚ: Ha entrado el sol. Aquí dentro. Había espejos arriba del todo, esperando.
+SEBASTIÁN: ¿Es bonito?
+TÚ: Ojalá pudieras verlo.
+SEBASTIÁN (sonrisa): Sácale una foto. …No. Mejor me lo cuentas cenando.
+@ r_urraca | charla | La Urraca | Persecución por los tejados: al alcanzarla
+* Una ladrona con capa de plumas de tela. Lleva en el pecho una insignia pequeña: una línea vertical que corta un círculo.
+LA URRACA: Quieto, quieto. Yo solo recojo. Me pagan por pieza.
+TÚ: ¿Quién te paga?
+LA URRACA: Gente muy puntual. No me gustaría estar en tu sitio cuando lleguen.
+@ r_urraca_radio | radio | Una línea y un círculo | Tras la persecución
+SEBASTIÁN (pensativo): ¿Una línea que corta un círculo? Está en la presa. En la puerta del director, rayada con un clavo.
+TÚ: ¿Quién era el director?
+SEBASTIÁN (tenso): Han arrancado el nombre. De todas las hojas. Una a una.
+@ r_trazo | eco | El último sello | Al empezar la Galería del Trazo
+EL ECO: Has hecho mi camino siete veces. Ahora haz el tuyo, y yo te sigo.
+@ r_fragmento | escena | El Paso | En el Corazón del Templo, ante el pedestal
+* Silencio. El trozo de la Runa flota sobre el agua quieta: piedra dorada y bronce, con una vena azul que solo se ilumina cuando el jugador se mueve. Si se queda quieto, se apaga. El jugador decide cuándo cogerlo.
+EL ECO: Lo llamábamos el Pulso. Vive mientras alguien corre.
+EL ECO: Cuando el río creció tuvimos miedo y lo encerramos aquí, para que lo parase todo. Lo paró todo.
+TÚ: Si me lo llevo, ¿qué pasa?
+EL ECO: Que el agua vuelve a ser agua.
+@ r_derrumbe | radio | El Derrumbe | Al coger el fragmento
+SEBASTIÁN (sorpresa): ¡El Nexo se ha vuelto loco! ¿Qué has tocado?
+TÚ: ¡Lo que hemos venido a tocar!
+SEBASTIÁN (sorpresa): ¡Pues sal! ¡Sal ya!
+TÚ: ¡Sebas, no me ayudas!
+@ r_agua | escena | Vuelve el agua | Tras la zambullida en el lago
+* El jugador saca la cabeza del agua. La crecida baja por el cauce, llena las tres fuentes y llega a la ciudad. En las paredes, la vieja raya de barro queda por encima: esta vez el río cabe.
+TÚ: Sebas. Ha vuelto el río.
+SEBASTIÁN (serio): ¿Y tú?
+TÚ: Yo también.
+* Al otro lado del lago, Bruno se sienta en una piedra, se descalza y mete los pies.
+@ r_bruno_fin | charla | El puente nuevo | Al cruzar el puente nuevo
+BRUNO: Este no se cae. Lo prometo.
+TÚ: Vente. Los anillos funcionan. Puedes volver a casa.
+BRUNO: Casa. Qué palabra más larga. …¿Sigue estando el bar de la carretera?
+TÚ: No.
+BRUNO: Entonces dame unos días. Aquí me queda un puente a medias. Pero iré. Esa máquina la atornillé yo, y seguro que suena mal.
+@ r_huellas | escena | Un campamento ajeno | De vuelta hacia la Puerta del Origen
+* Un campamento desmontado con orden absoluto: las piquetas alineadas, la basura en una bolsa cerrada. En una mesa plegable, una taza todavía caliente y una tarjeta con una línea que corta un círculo: MERIDIANO. Detrás, a mano: «Llegas cuarenta y tres segundos tarde».
+TÚ: Había alguien aquí. Hace un momento.
+SEBASTIÁN (pensativo): ¿Y por qué no te ha quitado el trozo?
+TÚ: No lo sé. Y eso me gusta menos que si me lo hubiera quitado.
+@ r_analisis | escena | La primera pista | En el Nexo, al colocar el primer fragmento | cuerpo
+* El fragmento encaja en el expositor. La vena azul proyecta en el techo lo que hay al otro lado de una duna: cúpulas, torres, calles enteras bajo la arena.
+SEBASTIÁN (sorpresa): No es un adorno. Es una dirección. Cada trozo recuerda dónde está el siguiente.
+TÚ: Eso es una ciudad enterrada.
+SEBASTIÁN (pensativo): Eso es una ciudad que alguien enterró. Mira los tejados: les pusieron tapas.
+TÚ: Dame un minuto para cambiarme de calcetines.

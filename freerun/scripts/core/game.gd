@@ -41,6 +41,7 @@ var waypoint: Waypoint                 # destino marcado en el mapa
 var _menu_orbit := 0.0
 
 func _ready() -> void:
+	Rotulos.vigila(get_tree())
 	_build_environment()
 	_build_city()
 	router = InputRouter.new()
@@ -195,6 +196,7 @@ func _build_city() -> void:
 	print("StaticBatch: %d mallas juntas en %d ms" % [_nm, Time.get_ticks_msec() - _t0])
 	for rn in ["Level", "OpenWorld", "Districts", "CityFill"]:
 		StaticBatch.flat_no_shadow(find_child(rn, true, false))
+	Rotulos.ajusta(self)
 	_cap_label_ranges.call_deferred()
 
 func drop_city() -> void:

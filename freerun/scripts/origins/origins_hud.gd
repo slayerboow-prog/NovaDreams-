@@ -7,6 +7,7 @@ const NAVY := Color(0.03, 0.055, 0.11, 0.86)
 const LINE_CPS := 26.0
 
 var run: OriginsRun
+var dialogo: Dialogo                       # conversaciones de la campaña (LA RUNA DEL ORIGEN)
 var room := -1
 var _layer: CanvasLayer
 var _title := ""
@@ -38,6 +39,10 @@ func attach(r: OriginsRun) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_layer.add_child(self)
+	dialogo = Dialogo.new()
+	dialogo.ocupado = func() -> bool: return not _lines.is_empty() or (not _card.is_empty() and _card_t < 4.0) or _fade > 0.05
+	dialogo.quieto = func() -> bool: return not is_instance_valid(run.game) or run.game.in_menu
+	_layer.add_child(dialogo)
 
 func close() -> void:
 	_layer.queue_free()

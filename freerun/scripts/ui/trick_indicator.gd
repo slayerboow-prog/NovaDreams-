@@ -358,14 +358,13 @@ func _athlete_fx() -> void:
 		var c := cam.unproject_position(_rev_pos)
 		var rr := (cam.unproject_position(_rev_pos + cam.global_transform.basis.x * 0.9) - c).length()
 		var t := 1.0 - _rev_flash
-		var col := _trail_color()
 		for i in 8:
 			var a := float(i) / 8.0 * TAU + 0.2
 			var d := Vector2(cos(a), sin(a))
 			var r0 := rr * (0.55 + t * 0.5)
 			var r1 := r0 + rr * (0.25 + (0.2 if i % 2 == 0 else 0.0)) * (1.0 - t * 0.5)
-			draw_line(c + d * r0, c + d * r1, Color(col, 0.35 * _rev_flash), 7.0, true)
-			draw_line(c + d * r0, c + d * r1, Color(1, 1, 1, 0.9 * _rev_flash), 2.5, true)
+			draw_line(c + d * r0, c + d * r1, Color(ESTELA, 0.06 * _rev_flash), 5.0, true)
+			draw_line(c + d * r0, c + d * r1, Color(ESTELA, 0.2 * _rev_flash), 1.5, true)
 	if _land_t < 0.35:
 		var p := _land_pos
 		if not cam.is_position_behind(p):
@@ -375,19 +374,12 @@ func _athlete_fx() -> void:
 			for i in 10:
 				var a := PI + float(i) / 9.0 * PI
 				var d := Vector2(cos(a), sin(a) * 0.45)
-				draw_line(c3 + d * rr2 * (0.3 + t * 0.5), c3 + d * rr2 * (0.6 + t * 0.9), Color(0.85, 0.97, 1.0, (1.0 - t) * 0.9), 3.0, true)
+				draw_line(c3 + d * rr2 * (0.3 + t * 0.5), c3 + d * rr2 * (0.6 + t * 0.9), Color(ESTELA, (1.0 - t) * 0.22), 2.0, true)
 
-## Color de la estela según el multiplicador del combo: cian → magenta → dorado.
-func _trail_color() -> Color:
-	var m := combo.multiplier if combo != null and combo_on else 1.0
-	if m >= 2.5:
-		return YELLOW
-	if m >= 1.5:
-		return MAGENTA
-	return CYAN
+## Estelas y destellos del atleta: blanco grisáceo muy transparente, para que se vea al personaje.
+const ESTELA := Color(0.86, 0.88, 0.9)
 
 func _draw_trail(cam: Camera3D) -> void:
-	var col := _trail_color()
 	for k in TRAIL_LIMBS:
 		var arr: Array = _trail.get(k, [])
 		if arr.size() < 3:
@@ -401,12 +393,12 @@ func _draw_trail(cam: Camera3D) -> void:
 				continue
 			var a := clampf(1.0 - float(e[1]) / TRAIL_LIFE, 0.0, 1.0)
 			pts.append(cam.unproject_position(wp))
-			cols.append(Color(col.lerp(Color.WHITE, a * 0.6), a * a * 0.95))
-			glow.append(Color(col, a * a * 0.3))
+			cols.append(Color(ESTELA, a * a * 0.24))
+			glow.append(Color(ESTELA, a * a * 0.06))
 		if pts.size() < 3:
 			continue
-		draw_polyline_colors(pts, glow, 14.0, true)
-		draw_polyline_colors(pts, cols, 4.0, true)
+		draw_polyline_colors(pts, glow, 9.0, true)
+		draw_polyline_colors(pts, cols, 2.5, true)
 
 static func _thousands(v: int) -> String:
 	var s := str(absi(v))

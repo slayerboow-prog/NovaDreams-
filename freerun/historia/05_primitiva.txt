@@ -1,0 +1,79 @@
+# DIMENSIÓN 4 · TIERRA PRIMITIVA · EL ALIENTO
+@ t_llegada | radio | Todo está vivo | Al llegar a la copa de un árbol gigante
+TÚ: He aparecido en un árbol. En la rama de un árbol. Por la rama cabe un camión.
+SEBASTIÁN (serio): ¿Peligro?
+TÚ: No lo sé. Algo muy grande acaba de respirar y se han movido todas las hojas.
+@ t_manada | radio | La manada | Al cruzar la llanura con la manada de cuellilargos
+TÚ: Pasan por debajo. No me hacen ni caso.
+SEBASTIÁN (sonrisa): Eso es bueno. Lo de que no te hagan caso, digo. Intenta mantenerlo.
+@ t_acecho | radio | Silencio en la selva | Antes de la primera persecución
+TÚ: Se han callado los pájaros.
+SEBASTIÁN (serio): ¿Y eso es malo?
+TÚ: Los de la llanura se han ido todos hacia el mismo lado. Yo estoy en el otro.
+@ t_caza | radio | La Sombra Larga | Durante la persecución del gran depredador
+SEBASTIÁN (sorpresa): ¡Corre!
+TÚ: ¡Gracias, no se me había ocurrido!
+SEBASTIÁN (tenso): ¡Hacia arriba! ¡Eso no trepa!
+TÚ: ¡Eso no le HACE FALTA!
+@ t_marcas | radio | Clavos | Al hallar la primera marca de la expedición
+TÚ: Hay clavos en la corteza. De escalada. Oxidados.
+SEBASTIÁN (pensativo): Hace once años. Síguelos. Quien los puso sabía lo que hacía.
+@ t_campamento | radio | Campamento Quint | Al llegar al refugio en los árboles
+TÚ: Vivieron aquí. Años. Hay camas, un huerto, un columpio.
+SEBASTIÁN (sorpresa): ¿Un columpio?
+TÚ: Alguien nació aquí, Sebas.
+@ t_ines1 | doc | Grabación de Inés · 1 | Primera grabadora
+INÉS: Día uno. La puerta se ha cerrado. Somos veintidós. Mi hermano está al otro lado, así que estamos a salvo: es la persona más puntual que conozco.
+@ t_ines2 | doc | Grabación de Inés · 2 | Segunda grabadora
+INÉS: Día cuatrocientos. Hemos dejado de contar la comida y hemos empezado a plantarla. Hay quien ya no pregunta cuándo vienen. Creo que es buena señal.
+@ t_ines3 | doc | Grabación de Inés · 3 | Tercera grabadora
+INÉS: Hemos encontrado una pieza que respira. Los animales vienen a dormir a su alrededor. No la vamos a sacar de aquí. La hemos escondido donde solo llega quien no tiene prisa.
+@ t_callados | radio | El pueblo que no dejó nada | Al descubrir la cueva de las manos
+TÚ: Una cueva con manos pintadas. Y la última es muy pequeña y está a medias.
+SEBASTIÁN (abatido): La cuarta casa. Pidieron un mundo sin nadie que mandase. Y poco a poco se quedaron sin nadie.
+TÚ: No parece triste. Parece que se durmieron.
+@ t_volcan | radio | El corazón caliente | Al entrar en las galerías del volcán
+SEBASTIÁN (serio): El suelo está a sesenta grados.
+TÚ: Lo noto.
+SEBASTIÁN (pensativo): ¿Cómo lo notas?
+TÚ: Porque huelo a zapatilla.
+@ t_fragmento | escena | El Aliento | En el nido, en el fondo del cráter dormido
+* Ámbar fósil alrededor de un hueso. Se hincha y se vacía, despacio. Una docena de criaturas duermen en círculo. Si el jugador corre, se despiertan. Hay que llegar andando: es el único fragmento que se gana sin correr.
+TÚ: No voy a hablar muy alto.
+SEBASTIÁN: Yo tampoco.
+TÚ: Está caliente. Late a la vez que yo.
+@ t_convoy | escena | El vuelo del dron | A la salida del cráter
+* Un dron de carga cae en picado y arranca el fragmento de la mochila. No hay nadie de MERIDIANO a la vista: solo una voz, desde el dron.
+LÁZARO: Lo siento. Esta vez lo necesitaba un rato antes que tú.
+TÚ: ¡Que te lo has creído!
+@ t_rio | radio | El río | Persecución del dron por el cañón
+SEBASTIÁN (tenso): ¡Va cargado! ¡No puede subir hasta que salga del cañón!
+TÚ: ¿Y cuánto cañón queda?
+SEBASTIÁN (sorpresa): ¡Poco! ¡Salta antes de que se acabe!
+@ t_recupera | radio | Devuelto | Al arrancar el fragmento del dron
+TÚ: ¡Lo tengo! ¡Lo tengo, y no tengo suelo!
+SEBASTIÁN (sorpresa): ¿Qué tienes debajo?
+TÚ: ¡Agua! ¡Creo!
+@ t_ines4 | doc | Grabación de Inés · para Lázaro | En la última cabaña, dentro de una caja con su nombre
+INÉS: Lázaro. Si oyes esto, has tardado. No pasa nada.
+INÉS: Hemos vivido. Hemos enterrado a gente y hemos bailado en bodas. Los demás se han ido río abajo, a ver el mar. Yo ya no estoy para viajes largos.
+INÉS: No vengas a arreglarlo. No hay nada roto. Solo es otra vida.
+@ t_lazaro | charla | La grabación | En la orilla. Lázaro ha venido en persona
+TÚ: Esto es tuyo. Llevaba tu nombre.
+* Lázaro escucha la grabación de principio a fin, de pie, sin moverse. Cuando acaba, la rebobina.
+LÁZARO: Suena mayor.
+TÚ: Dice que no vayas a arreglarlo.
+LÁZARO: Dice que he tardado.
+TÚ: Dice que no pasa nada.
+LÁZARO: Eso lo diré yo. A ella. Antes de que tenga que grabarlo.
+@ t_sebas | radio | Lo que no se dice | De camino a la salida
+TÚ: Le he dado lo que llevaba once años buscando y no le ha servido.
+SEBASTIÁN (abatido): A veces uno quiere tanto una cosa que ya no la oye cuando llega.
+TÚ: ¿Eso va por él?
+SEBASTIÁN (sonrisa): …Ven a casa, anda. Hay sopa.
+@ t_analisis | escena | La cuarta pista | En el Nexo, al colocar el cuarto fragmento | cuerpo
+* Los cuatro fragmentos, juntos, dejan de señalar un sitio y señalan un hueco: el centro vacío del símbolo. Los anillos del Nexo giran hasta quedar alineados, cosa que Bruno no había visto nunca.
+BRUNO: Así no se ponen. Así no hay destino.
+SEBASTIÁN (pensativo): Sí lo hay. Es lo que queda entre los demás.
+TÚ: ¿El espacio de en medio?
+SEBASTIÁN (pensativo): Lo que había antes de que hubiera un «en medio».

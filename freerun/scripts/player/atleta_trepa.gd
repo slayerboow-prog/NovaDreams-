@@ -25,7 +25,7 @@ func _o(b: String) -> Vector3:
 
 func aplica(n: Vector3, toca: Vector3, dt: float) -> void:
 	var si := n != Vector3.ZERO
-	w = move_toward(w, 1.0 if si else 0.0, dt / 0.06)
+	w = move_toward(w, 1.0 if si else 0.0, dt / 0.07)
 	if not si:
 		_plan.clear(); _desde.clear();
 		_y = -INF

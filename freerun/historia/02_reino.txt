@@ -1,0 +1,73 @@
+# DIMENSIÓN 2 · EL REINO SEPULTADO · LA MEMORIA
+@ s_llegada | radio | La duna | Al llegar, en la cresta de la Gran Duna
+TÚ: Arena.
+SEBASTIÁN: ¿Y qué más?
+TÚ: Más arena. Y una punta de piedra que asoma. Espera. No es una piedra. Es lo alto de una torre.
+SEBASTIÁN (sorpresa): ¿Cómo de alta?
+TÚ: No lo sé. Llevo un rato andando por el tejado de una ciudad.
+@ s_exterior | radio | El Mar de Tejados | Al llegar a las primeras cúpulas
+SEBASTIÁN (serio): Bebe agua.
+TÚ: Ya he bebido.
+SEBASTIÁN (sonrisa): Bebe otra vez. Llevo tres pantallas con cosas que no entiendo y esta sí la entiendo.
+@ s_tapas | radio | Las tapas | Al examinar una cúpula sellada
+TÚ: Tenías razón. Las cúpulas tienen tapa. Se cierran desde dentro.
+SEBASTIÁN (pensativo): O sea que se metieron, cerraron y dejaron que la arena los tapara. A propósito.
+TÚ: ¿Quién entierra su propia casa?
+SEBASTIÁN (pensativo): Alguien que quiere que siga exactamente igual.
+@ s_viento | radio | Los Relojes de Viento | Al orientar el primer reloj de viento
+TÚ: Hay unas velas de bronce que mueven la duna. No quitan arena: la cambian de sitio.
+SEBASTIÁN (pensativo): Destapas una calle y entierras otra.
+TÚ: Exacto. Hay que elegir qué se pierde.
+@ s_entrada | radio | Boca abajo | Al entrar en la ciudad por la cúpula
+TÚ: He entrado por el techo. La calle está sesenta metros más abajo. Hay lámparas encendidas, Sebas. Todas.
+SEBASTIÁN (pensativo): ¿Encendidas desde cuándo?
+TÚ: No hay polvo. Eso es lo raro. No hay polvo.
+@ s_archivo | radio | El Archivo Mayor | Al llegar a las galerías del Archivo
+TÚ: Son estanterías. De treinta metros. Han guardado de todo: zapatos, cucharas, un nudo de cuerda. Cada cosa con su nombre.
+SEBASTIÁN (sonrisa): ¿Hay libros?
+TÚ: Hay un catálogo de los libros. Y un catálogo de los catálogos.
+SEBASTIÁN (sonrisa): Me quedaría a vivir ahí.
+TÚ: Creo que eso fue justo lo que les pasó.
+@ s_eco | eco | La Guardadora | En la Sala de los Nombres
+LA GUARDADORA: Nada se pierde si nadie sale. Esa fue la ley.
+LA GUARDADORA: Guardamos el pan. Guardamos las canciones. Guardamos a los niños. Después no hubo quien preguntara por nada.
+@ s_mural | radio | Cinco casas | Al descubrir el mural del Archivo
+TÚ: Hay un mural. Cinco personas y… eso. Lo mismo que en tu carpeta. Pero aquí hay más dibujos.
+SEBASTIÁN (pensativo): Despacio. De izquierda a derecha.
+TÚ: En el primero hay una sola ciudad. Cinco familias. En el último hay cinco ciudades. Una cada una. Y no se tocan.
+SEBASTIÁN (sorpresa): Entonces los mundos no estuvieron siempre separados.
+TÚ: No. Alguien lo pidió.
+@ s_pinganillo | radio | Silencio | Tras el mural, con interferencias
+SEBASTIÁN (pensativo): Se te oye con eco. ¿Hay más gente en el canal?
+TÚ: Aquí no hay nadie desde hace mil años.
+LÁZARO: Bueno. Nadie es mucho decir.
+SEBASTIÁN (tenso): ¿Quién habla? ¡Este canal es mío!
+LÁZARO: Este canal lo diseñé yo, Sebastián. Tranquilo. Solo quería oír qué tal sonaba.
+@ s_camara | radio | La Cámara de lo Último | Al abrir la cámara del fragmento
+SEBASTIÁN (tenso): He cambiado de frecuencia dos veces. Date prisa. Coge el trozo y vuelve.
+TÚ: Está ahí. En una vitrina. Con su etiqueta y todo.
+@ s_fragmento | escena | La Memoria | Al coger el segundo fragmento
+* Obsidiana con vetas de oro. No refleja la sala: refleja la misma sala, llena de gente, hace mil años. El jugador ve su propio reflejo entre ellos. Detrás de él, en el reflejo, hay un hombre que en la sala no estaba.
+LÁZARO: No te asustes. Llevo aquí un rato. Suelo llegar antes.
+* Cincuenta años, abrigo claro sin una arena encima, un reloj de pulsera parado. No levanta la voz ni una sola vez en toda la campaña.
+TÚ: Tú eres el de la tarjeta.
+LÁZARO: Lázaro Quint. Y tú eres quien ha encendido mi máquina. Gracias. A mí nunca volvió a obedecerme.
+TÚ: ¿Qué quieres?
+LÁZARO: Lo mismo que tu amigo. Pedir una cosa. Yo, al menos, te diría cuál.
+@ s_robo | escena | Cuarenta y tres segundos | Continúa la anterior
+* Dos cables caen del techo. Un equipo de MERIDIANO desciende sin hacer ruido. El suelo de la cámara empieza a hundirse por las esquinas: han cortado los pilares.
+LÁZARO: Esta sala se cae en cuarenta y tres segundos. Hay una salida, a tu espalda. Está justo de tiempo si sueltas el fragmento. Con él, no llegas.
+TÚ: ¿Y si no lo suelto?
+LÁZARO: Entonces nos quedamos sin fragmento, y tu amigo sin ti. Yo ya he visto cómo acaba eso. No te lo recomiendo.
+* El fragmento queda en el suelo. Quien elige soltarlo es el jugador, y empieza a correr.
+@ s_huida | radio | Arriba | Durante la huida de la cámara
+SEBASTIÁN (sorpresa): ¡El trozo da igual! ¿Me oyes? ¡Da igual! ¡Sube!
+@ s_superficie | radio | Fuera | Al salir a la superficie
+TÚ: Se lo he dado. Lo tenía en la mano y se lo he dado.
+SEBASTIÁN: Has salido. Es lo que quería que hicieras.
+TÚ: Cerca de un año buscándolo, y…
+SEBASTIÁN (serio): Escúchame bien, que esto lo digo poco: si vuelves sin el trozo, me fastidia. Si no vuelves, no hay trozo.
+@ s_nave | escena | La Puntual | Continúa la anterior
+* La duna se levanta. Debajo había una nave: doscientos metros de casco gris marfil, con una sola línea ámbar de punta a punta. Sube sin levantar viento. La arena cae de sus costados durante un minuto entero.
+TÚ: Sebas. ¿Tú sabes seguir una cosa muy grande?
+SEBASTIÁN (tenso): Cuanto más grande, mejor.

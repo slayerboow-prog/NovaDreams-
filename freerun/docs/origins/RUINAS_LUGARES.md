@@ -6,6 +6,7 @@ Norma permanente, pedida por el director del proyecto. Vale para todo lo que se 
 2. **No se repite la disposición.** Dos lugares no comparten planta, ni objeto principal, ni forma de llegar a él.
 3. **Se descubre antes de usarse.** Desde lejos se ve la obra, no el mando. El marcador lleva a la entrada, y al mando solo cuando ya estás dentro.
 4. **Se ve qué ha cambiado.** Al accionarlo, algo recorre el escenario: agua, cadenas, una reja que sube.
+5. **Escala: minúsculos.** Vale para todos los mapas de Origins. Los escenarios son muy grandes y cada mapa tiene al menos uno gigantesco. Se nota así: el fondo se ve lejos y con bruma, hay piezas que multiplican por diez o más la altura del atleta, siempre queda algo a su tamaño al lado para comparar (una puerta, un peldaño, una huella) y al entrar en un sitio grande se pasa antes por uno estrecho. Un sitio grande no puede quedar vacío: tiene rutas y cosas que mirar en toda su altura.
 
 ## Las Tres Aguas (el Foro)
 

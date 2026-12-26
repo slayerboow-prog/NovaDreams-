@@ -19,7 +19,7 @@ const CELDA := 22.0
 
 func tex(f: String, mip := true) -> Texture2D:
 	if dir.begins_with("res://"):
-		return load(dir + "/tex/" + f)
+		return RuinasPaquete.trae(dir + "/tex/" + f)
 	var im := Image.load_from_file(dir + "/tex/" + f)
 	if mip:
 		im.generate_mipmaps()
@@ -28,7 +28,7 @@ func tex(f: String, mip := true) -> Texture2D:
 func build(d: String) -> void:
 	dir = d
 	if ResourceLoader.exists(d + "/plaza.res"):
-		_montar(load(d + "/plaza.res"))
+		_montar(RuinasPaquete.trae(d + "/plaza.res"))
 		return
 	man = JSON.parse_string(FileAccess.get_file_as_string(d + "/plaza.json"))
 	sun_dir = Vector3(man.sun[0], man.sun[1], man.sun[2])
@@ -162,9 +162,9 @@ static func _chica(m: Mesh) -> ArrayMesh:
 	return im.get_mesh()
 
 func _montar(r: Resource) -> void:
-	man = r.get_meta("man")
+	man = r.get_meta("man").duplicate(true)      # (copia: la obra se vuelve a levantar desde el mismo recurso)
 	sun_dir = Vector3(man.sun[0], man.sun[1], man.sun[2])
-	_rotos = r.get_meta("rotos")
+	_rotos = r.get_meta("rotos").duplicate(true)
 	for p in r.get_meta("piezas"):
 		var mi := MeshInstance3D.new()
 		mi.mesh = p[0]

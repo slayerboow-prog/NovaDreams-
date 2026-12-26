@@ -6,11 +6,48 @@ extends CanvasLayer
 
 const PRUEBA := "res://assets/ruinas/plaza.res"
 const FICHERO := "/tmp/ruinas.pck"
+var _que := "ruinas"             # paquete que se baja: ruinas o vor
+var _titulo := "RUINAS OLVIDADAS"
+var _prueba := PRUEBA
 var _c: Control
 var _nota := "Preparando el viaje…"
 
 static func listo() -> bool:
-	return ResourceLoader.exists(PRUEBA)
+	return ResourceLoader.exists(PRUEBA) and (not OS.has_feature("web") or FileAccess.file_exists(FICHERO))
+
+## Lo que la región tiene cargado. En la web el fichero descargado ocupa memoria (68 MB): en cuanto la obra está en pie
+## se borra, así que volver a levantarla (REINICIAR, caída con el puente roto) tira de aquí.
+static var vivo := {}
+
+static func trae(r: String) -> Resource:
+	if not vivo.has(r):
+		vivo[r] = load(r)
+	return vivo[r]
+
+static func montada() -> void:
+	if OS.has_feature("web") and FileAccess.file_exists(FICHERO):
+		DirAccess.remove_absolute(FICHERO)
+
+static func suelta() -> void:
+	vivo.clear()
+
+## Otra escena que también va aparte (VOR): se baja la primera vez que se abre y el fichero se borra al soltarla.
+static func traer_extra(ui: Node, que: String, titulo: String, prueba: String) -> bool:
+	if ResourceLoader.exists(prueba) and (not OS.has_feature("web") or FileAccess.file_exists("/tmp/%s.pck" % que)):
+		return true
+	if not OS.has_feature("web"):
+		return false
+	var p := RuinasPaquete.new()
+	p.layer = 100
+	p._que = que
+	p._titulo = titulo
+	p._prueba = prueba
+	p.process_mode = Node.PROCESS_MODE_ALWAYS
+	ui.get_tree().root.add_child(p)
+	p._cartel()
+	var ok: bool = await p._baja()
+	p.queue_free()
+	return ok
 
 ## Devuelve true cuando la región se puede montar. Enseña el avance; si falla, avisa y deja seguir jugando.
 static func traer(ui: Node) -> bool:
@@ -49,10 +86,11 @@ window.__frpck = {q: [], n: 0, t: 0, fin: 0, mal: 0, saca: function () {
 var _k := -1.0
 
 func _baja() -> bool:
-	var f := FileAccess.open(FICHERO, FileAccess.WRITE)
+	var fichero := "/tmp/%s.pck" % _que
+	var f := FileAccess.open(fichero, FileAccess.WRITE)
 	if f == null:
 		return false
-	JavaScriptBridge.eval(JS % ("ruinas_%s.pck?v=%s" % ["pc" if OS.has_feature("s3tc") else "movil", GameUI.VERSION]), true)
+	JavaScriptBridge.eval(JS % ("%s_%s.pck?v=%s" % [_que, "pc" if OS.has_feature("s3tc") else "movil", GameUI.VERSION]), true)
 	var d = JavaScriptBridge.get_interface("__frpck")
 	_k = 0.0
 	var parado := 0.0
@@ -73,7 +111,7 @@ func _baja() -> bool:
 		await get_tree().process_frame
 	f.close()
 	JavaScriptBridge.eval("delete window.__frpck", true)
-	return ProjectSettings.load_resource_pack(FICHERO, false) and listo()
+	return ProjectSettings.load_resource_pack(fichero, false) and ResourceLoader.exists(_prueba)
 
 func _cartel() -> void:
 	_c = Control.new()
@@ -83,7 +121,7 @@ func _cartel() -> void:
 		var s := _c.size
 		var u := clampf(s.y / 720.0, 0.55, 2.4)
 		_c.draw_rect(Rect2(Vector2.ZERO, s), Color(0.03, 0.05, 0.1))
-		var t := "RUINAS OLVIDADAS"
+		var t := _titulo
 		KitUI.txt(_c, Vector2((s.x - KitUI.tw(t, int(56 * u))) * 0.5, s.y * 0.45), t, int(56 * u), KitUI.WHITE)
 		var n := _nota
 		if _k >= 0.0 and _k < 1.0:

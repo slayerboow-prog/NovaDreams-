@@ -1,0 +1,57 @@
+# INFILTRACIÓN · LA PUNTUAL
+@ n_plan | escena | El plan | En el Nexo, ante la maqueta de la nave | cuerpo
+* Bruno ha llegado con su caja de herramientas y ha dejado barro en toda la sala. Entre los tres miran una proyección de la nave.
+SEBASTIÁN (pensativo): Está parada entre dos mundos. Es la única cosa que he visto aparcada en ninguna parte.
+BRUNO: Ese casco lo conozco. Es el anillo grande de la presa, el que faltaba. Se hizo la nave con los restos.
+TÚ: ¿Se puede entrar?
+BRUNO: Todo lo que tiene mantenimiento tiene una puerta para el de mantenimiento. Aquí. Fuera. A media altura.
+TÚ: A media altura de doscientos metros de nave.
+BRUNO: Yo iba con arnés.
+SEBASTIÁN (sonrisa): Yo te guío. Tengo sus planos, su frecuencia y muy pocas horas de sueño.
+@ n_casco | radio | El casco | Al empezar a escalar el exterior
+TÚ: No hay arriba ni abajo, Sebas. Solo hay casco.
+SEBASTIÁN (serio): Pues arriba es donde esté la puerta. No mires el resto.
+TÚ: ¿Qué es el resto?
+SEBASTIÁN (sonrisa): Nada. Literalmente. He mirado yo por ti.
+@ n_conducto | radio | El conducto | Al entrar por la esclusa
+SEBASTIÁN (serio): Cada noventa segundos pasa un barrido. No es que miren. Es que ordenan.
+TÚ: ¿Ordenan qué?
+SEBASTIÁN (sonrisa): Lo que esté fuera de su sitio. Tú, por ejemplo.
+@ n_drones | radio | Los drones | Primer dron de vigilancia
+SEBASTIÁN (serio): Ese dron ve movimiento a la altura del pecho. A la altura del pecho de alguien de pie.
+TÚ: Entendido. Me tiro al suelo.
+@ n_reloj | radio | Sesenta y un relojes | Al cruzar la galería de los relojes
+TÚ: Hay un pasillo lleno de relojes. Todos parados a las cuatro y diecisiete. Cada uno tiene un nombre.
+SEBASTIÁN (pensativo): ¿Cuántos son?
+TÚ: Sesenta y uno.
+SEBASTIÁN (abatido): La lista. …Es la lista de la presa. Bruno, siéntate un momento.
+BRUNO: ¿Está el mío?
+TÚ: Está. Lo han parado también.
+@ n_vega | charla | Vega | Encuentro en la sala de trajes
+* Una mujer con el uniforme de MERIDIANO. Jefa de campo. Ve al jugador. Tiene la alarma a un palmo de la mano. No la toca.
+VEGA: Tienes doce segundos para convencerme de que no te he visto.
+TÚ: En el pasillo hay un reloj con un nombre. El dueño está vivo. Hace puentes.
+VEGA: ¿Qué nombre?
+TÚ: Bruno Arce.
+* Vega mira el pasillo. Baja la mano.
+VEGA: Cubierta seis. El maletín blanco. Cuando suene la alarma, la habré dado yo. Corre como si no lo supieras.
+@ n_maletin | radio | El maletín blanco | Al coger el segundo fragmento
+TÚ: Lo tengo. Está apagado. En cuanto lo he cogido, se ha encendido.
+SEBASTIÁN (sonrisa): A lo mejor te ha echado de menos.
+TÚ: En serio. Le han puesto cables por todas partes. No les funcionaba.
+@ n_alarma | radio | La alarma | Empieza la huida
+LÁZARO: A toda la nave: hay alguien corriendo por la cubierta seis. Que nadie se haga daño, por favor. Y cierren las puertas despacio.
+SEBASTIÁN (sorpresa): ¿Por qué despacio?
+TÚ: ¡No lo sé! ¡No voy a quejarme!
+@ n_salto | radio | El salto | Al final de la cubierta exterior
+SEBASTIÁN (tenso): Te abro una puerta debajo. Vas a tener que saltar.
+TÚ: ¿Debajo dónde?
+SEBASTIÁN (sorpresa): ¡Debajo! ¡Tú salta y yo pongo el suelo!
+TÚ: ¡Que sepas que esto lo voy a contar!
+@ n_vuelta | escena | Demasiado fácil | De vuelta en el Nexo
+* Dos fragmentos en el expositor. Se inclinan el uno hacia el otro y encajan. La obsidiana refleja una ciudad de cristal que todavía no existe en ningún libro.
+SEBASTIÁN (pensativo): Hemos entrado en su casa, le hemos quitado lo suyo y hemos salido por la ventana. ¿Por qué no estoy contento?
+TÚ: Porque ha dicho que cerraran despacio.
+BRUNO: Lázaro no ha hecho nada despacio en su vida.
+TÚ: ¿Le conocías?
+BRUNO: Era mi jefe. Y era buen jefe. Eso es lo que peor llevo.

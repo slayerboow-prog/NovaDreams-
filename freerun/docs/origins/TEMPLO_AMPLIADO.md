@@ -80,6 +80,8 @@ El exterior no cambia: 74 × 74 m de base, de −32 a +53. Lo que hago es usar t
 | **Cimientos y Taller** | 26 × 22 m, de −30 a −8 · 26 × 22 m, de −30 a −8 | Quien movía todo esto | 20 |
 | **Cubiertas y Linterna** | 76 × 76 m, de 12 a 20 · 62 × 62 m, de 18 a 30 | La cima que se ve desde la llegada | 17 |
 
+> **A revisar antes de construir cada sala:** quien juega pide que nos sintamos minúsculos. Dentro del Templo el espacio real no lo limita el edificio de fuera (cada sala se carga aparte), así que las medidas de esta tabla pasan a ser mínimos. La Sala del Salto ya construida tiene las suyas.
+
 Las medidas de las cubiertas incluyen las terrazas exteriores y las cuatro torres de las esquinas.
 
 ## 3. La aventura en cinco actos
@@ -187,6 +189,18 @@ Cada mando toca al menos 6 sectores. La tabla dice qué cambia en cada uno.
 Cada lámina enseña los cuatro niveles y el alzado. Los cuadros blancos son los apoyos de cada ruta y las franjas marrones, los muros por los que se corre. El número de cada marca es el del catálogo que va debajo.
 
 ### Sala 1 · Sala del Salto
+
+> **Construida y conectada al mapa.** Se entra por el **Tajo de los Canteros**, una fachada tallada en la roca al norte del Foro, en el eje del Obelisco. No está publicada ni medida en un iPhone.
+>
+> | Estado | Elementos |
+> |---|---|
+> | Hecho y recorrido por el personaje en las pruebas | D01 Parejas · D02 Escalera que Olvida · Sello 1 · X01 Cripta (reliquia 13 y voz 1) · X02 Palomar (moneda 2) · M02 Columna Sola (moneda 1) · M04 Friso · paso de vuelta a la entrada · partida guardada |
+> | Hecho de otra forma | D03: el sello se abre con tres firmas repartidas por un laberinto con lanzas, hoja, rendijas de 50 cm y una esfera que persigue |
+> | Añadido | Las Espigas (cinco apoyos, un pie en cada uno) · La Losa del Cork · cuatro cofres con otro reparto que el de las tablas |
+> | Pendiente aquí | D04 Veintiséis de Veintiséis y su cofre de maestría · microdesafíos M01, M03, M05 y M06 |
+> | Pendiente de otras salas | Z01 Dibujo del Rayo (sello 5) · Z02 Cuña (sello 6) · galería hacia el Pozo · arco a la Chimenea |
+>
+> La cripta y el fondo se alcanzan sin el nivel de agua Torre, que todavía no existe.
 
 *Aprender a mirar antes de saltar.* Veintiséis columnas de arenisca gastadas por los pies, sobre un aljibe de arena. Luz a rayas desde los óculos.
 

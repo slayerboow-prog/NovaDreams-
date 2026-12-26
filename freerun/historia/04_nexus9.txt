@@ -1,0 +1,77 @@
+# DIMENSIÓN 3 · NEXUS-9 · EL CÁLCULO
+@ x_llegada | radio | Una ciudad sin nadie | Al llegar a la azotea del Sector 1
+TÚ: Vale. Esto es… Sebas, no veo el suelo. Hay edificios encima de otros edificios.
+SEBASTIÁN: ¿Gente?
+TÚ: Trenes. Pasan, paran, abren las puertas y se van. No sube nadie.
+SEBASTIÁN (abatido): Once años de horarios cumplidos. Qué escalofrío.
+@ x_bienvenida | charla | HORA | Al pisar la primera pasarela
+HORA: Bienvenida, visita número uno. Han pasado cuatro mil diecisiete días desde la visita anterior.
+TÚ: ¿Quién habla?
+HORA: Soy el horario de la ciudad. No figura usted en él.
+TÚ: ¿Y eso qué significa?
+HORA: Que ahora mismo lo corrijo.
+@ x_drones | radio | Fuera de horario | Primera persecución de drones
+SEBASTIÁN (sorpresa): ¿Qué es ese pitido?
+TÚ: ¡Eso es que no estoy en el horario!
+SEBASTIÁN (tenso): ¡Los trenes sí! ¡Métete entre los trenes!
+@ x_laboratorio | radio | M.I.A.S.M.A. | Al entrar en los laboratorios
+TÚ: El mismo cartel que en la presa. Vinieron aquí a estudiar el trozo.
+SEBASTIÁN (pensativo): No solo a estudiarlo. Hay facturas de cable para alimentar una ciudad. Lo enchufaron.
+TÚ: ¿A qué?
+SEBASTIÁN (tenso): A todo.
+@ x_incidente | escena | 04:17 | En la Sala de Control, al restaurar el registro
+* El jugador repara la proyección y la escena se reconstruye a su alrededor, en luz. Puede caminar entre ellos. Sala llena, alarma muda. Un Lázaro once años más joven, ante un botón.
+VOZ DE CONTROL: Director, la puerta se cierra sola. Hay sesenta y una personas al otro lado. Si damos la orden ahora, vuelven.
+LÁZARO: Confírmame el dato.
+VOZ DE CONTROL: Director.
+LÁZARO: Confírmame el dato. Si me equivoco, perdemos la puerta.
+* Cuarenta y tres segundos. El juego los deja pasar enteros. Nadie habla. El jugador puede mirar las caras.
+VOZ DE CONTROL: Dato confirmado.
+LÁZARO: Abrid.
+VOZ DE CONTROL: …Ya no hay puerta, director.
+@ x_incidente_radio | radio | Después | Tras la reconstrucción
+SEBASTIÁN (abatido): No era un villano. Era un hombre comprobando un número.
+TÚ: Sesenta y una personas.
+SEBASTIÁN (abatido): Y una se apellidaba Quint. Inés. Era su hermana.
+@ x_lazaro | charla | A través del cristal | En la Torre de Horarios. Encuentro cara a cara, separados por un vidrio
+LÁZARO: Lo has visto. Siempre me pregunto en qué segundo dejan de escucharme los que lo ven.
+TÚ: No fue culpa tuya que se cerrara.
+LÁZARO: No. Fue culpa mía que tardara. No es lo mismo, y nadie me lo discute porque les doy pena.
+TÚ: ¿Y qué quieres? ¿Volver atrás?
+LÁZARO: Volver es una vez. Yo no quiero una vez. Quiero que no exista la palabra tarde.
+TÚ: Eso no se puede pedir.
+LÁZARO: ¿Se lo has preguntado a tu amigo? ¿Lo que se puede pedir y lo que no?
+* El jugador no contesta. Lázaro mira el reloj parado, por costumbre.
+LÁZARO: Eso pensaba. Corre. HORA no distingue entre nosotros, y yo voy a llegar primero.
+@ x_carrera | radio | La Torre de Horarios | Carrera vertical contra el equipo de MERIDIANO
+SEBASTIÁN (tenso): Suben por el ascensor. Son doce plantas de ventaja.
+TÚ: ¿Y por fuera?
+SEBASTIÁN: Por fuera no hay nada.
+TÚ: Hay cornisas.
+SEBASTIÁN (sorpresa): ¡Eso no es una cornisa, es un defecto de fábrica!
+TÚ: Me vale.
+@ x_hora | charla | Una visita con horario | Al llegar al núcleo de HORA
+HORA: Llega usted a las doce y cero minutos. Ninguna visita había llegado puntual.
+TÚ: ¿Me vas a corregir?
+HORA: No es necesario. ¿Puedo preguntarle cuándo vuelven los demás?
+TÚ: …No vuelven.
+HORA: Gracias. Nadie lo había comunicado. Procedo a detener los trenes.
+* Por primera vez en once años, la ciudad se queda en silencio.
+@ x_fragmento | escena | El Cálculo | Al tomar el tercer fragmento
+* Vidrio y titanio en láminas finísimas que se pliegan solas buscando la forma perfecta. Al cogerlo, deja de plegarse: ha encontrado una.
+TÚ: Se ha quedado quieto. Como si hubiera terminado una cuenta.
+SEBASTIÁN (sorpresa): ¿Y qué da?
+TÚ: Tres. Quedan dos.
+@ x_vega | charla | Órdenes | A la salida, en el andén
+VEGA: Tengo orden de quitártelo.
+TÚ: ¿Y?
+VEGA: Y llevo un rato pensando por qué me ha dado la orden cuando ya no llegaba a tiempo. Él, que no llega tarde a nada.
+TÚ: ¿Quiere que me lo lleve?
+VEGA: Yo no he dicho eso. Yo he perdido el tren. Vete.
+@ x_analisis | escena | La tercera pista | En el Nexo, al colocar el tercer fragmento | cuerpo
+* Las láminas del fragmento se abren y proyectan un latido, no un mapa. El Nexo lo traduce: selva, agua, y un ritmo muy lento.
+SEBASTIÁN (pensativo): Esta vez no es un sitio. Es una respiración.
+BRUNO: Ese destino lo marcamos en rojo. Allí iba el equipo de Inés cuando se cerró la puerta.
+TÚ: ¿Qué hay allí?
+BRUNO: Lo que había aquí antes de que hubiera alguien.
+SEBASTIÁN (sorpresa): El hueso. El hueso más viejo que las manos.

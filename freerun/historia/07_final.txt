@@ -1,0 +1,105 @@
+# FINAL · EL QUE ESCUCHA
+@ f_runa | escena | Los cinco | En el Nexo. El jugador coloca los fragmentos uno a uno
+* El expositor completo. Arenisca, obsidiana, vidrio, ámbar y piedra negra. El jugador pone la última pieza. La Runa se cierra y, por primera vez, no brilla: escucha.
+BRUNO: No hace nada.
+SEBASTIÁN (serio): Baja la voz.
+BRUNO: ¿Por qué?
+SEBASTIÁN (pensativo): No lo sé. Tengo la sensación de que hay alguien callado.
+@ f_vispera | escena | La víspera | Antes de cruzar. El jugador puede recorrer la base y hablar con todos | cuerpo
+BRUNO: Os dejo la puerta abierta. Esta vez me quedo yo en el mando. Esta vez no se cierra.
+SEBASTIÁN: Llevo todo este tiempo oyéndote correr y nunca he cruzado.
+TÚ: ¿Tienes miedo?
+SEBASTIÁN (sonrisa): Un montón. ¿Tú no tenías?
+TÚ: Todas las veces.
+SEBASTIÁN (abatido): Podías haberlo dicho.
+TÚ: Se te habría quitado el hambre.
+@ f_cruce | escena | Juntos | Al cruzar los anillos | cuerpo
+SEBASTIÁN: Si no te lo digo ahora, luego me va a dar vergüenza. Gracias.
+TÚ: Venga, que se cierra.
+SEBASTIÁN (sonrisa): Que ha dicho que no se cierra.
+TÚ: Ya. Pero corre igual.
+@ f_primer | radio | El Primer Lugar | Travesía hasta el lugar de invocación, los dos a pie
+* Una llanura de piedra clara sin horizonte. Sobre ella, como cinco cielos superpuestos, se ven los cinco mundos. La Runa abre el camino bajo los pies del jugador, y solo mientras se mueve. Sebastián va detrás. El jugador salta, llega y le tiende el camino.
+SEBASTIÁN (sonrisa): ¿Esto es lo que hacías todos los días?
+TÚ: Normalmente había más barro.
+@ f_vor | escena | VÖR | En el centro del círculo. Al dejar la Runa en el suelo
+* La Runa se hunde en la piedra. Silencio. Un hilo de luz dorada baja del cielo y no se acaba. La llanura se queda en una roca sola en mitad del espacio, y delante hay alguien. Un manto oscuro bordado de luz que baja y baja y no termina en ningún sitio. Alrededor de la cabeza giran círculos de oro, como un mapa de todos los cielos. En el pecho late un astrolabio encendido. Abre dos manos enormes, con las palmas hacia arriba. Donde debería haber una cara hay un hueco oscuro que escucha. A su lado, las galaxias enteras parecen chispas. En esa palma cabría un mundo.
+VÖR: Ah. Una voz sola. Qué descanso.
+TÚ: ¿…Tú eres VÖR?
+VÖR: Así me llamaba quien necesitaba llamarme. ¿Eres quien ha corrido?
+TÚ: Sí.
+VÖR: Te oía los pasos. Eran lo único que no pedía nada.
+@ f_sebas | escena | A punto | Continúa la anterior | cuerpo
+VÖR: Y tú. A ti te oigo desde hace mucho. Lo dices muy bajo, pero lo dices siempre.
+* Sebastián da un paso hacia el hueco del centro de la Runa. El jugador le mira. Sebastián respira hondo.
+SEBASTIÁN: Quiero…
+* Un sonido pequeño: el clic de un cronómetro. El suelo se abre bajo los pies de Sebastián.
+@ f_lazaro | escena | Puntual | Continúa la anterior
+* La Puntual asoma sobre el borde del círculo. Dos cargas han partido la piedra. Lázaro baja andando.
+LÁZARO: En el maletín blanco iba algo más que un fragmento. Perdona. Era pequeño y tú tenías prisa.
+TÚ: Por eso cerraron las puertas despacio.
+LÁZARO: A mí las piezas no me hacían caso. Seis años, y ni un destello. Solo se encienden con quien corre por otro. Así que esperé a que corrieras tú.
+* Sebastián cuelga del borde. La losa cede. El jugador está a la misma distancia de los dos: de Sebastián y del centro de la Runa.
+LÁZARO: Esa losa aguanta cuarenta y tres segundos. Lo he medido. Puedes detenerme a mí o llegar a él.
+@ f_eleccion | escena | El que corre | Último recorrido. Solo hay un camino, y va hacia Sebastián
+SEBASTIÁN (sorpresa): ¡La Runa! ¡Ve a por la Runa!
+TÚ: ¡Que no!
+SEBASTIÁN (tenso): ¡Es lo que hemos venido a hacer!
+TÚ: ¡No! ¡Tú has venido a eso! ¡Yo he venido contigo!
+* El jugador llega, se tira y le agarra la muñeca. Al fondo, muy lejos, Lázaro ocupa el centro de la Runa.
+@ f_deseo | escena | Todo el tiempo | Mientras el jugador sostiene a Sebastián
+VÖR: Tú no has corrido.
+LÁZARO: No. He esperado. Es más difícil.
+VÖR: Di.
+LÁZARO: Quiero que el tiempo me obedezca. El que fue, el que es y el que todavía no se atreve. Quiero que nada vuelva a pasar sin mi permiso.
+VÖR: Eso es mucho sitio.
+LÁZARO: Hazlo.
+VÖR: No me lo dices enfadado. Me lo dices triste. Me toca preguntarlo, porque una vez no pregunté: ¿estás seguro?
+* Lázaro mira la hora en su reloj parado. Son las 04:17.
+LÁZARO: Llevo once años seguro.
+VÖR: Concedido. Hago sitio.
+@ f_concede | escena | El segundero | Continúa la anterior
+* El reloj de Lázaro da un paso. Uno solo. El polvo, las piedras que caían y los cinco cielos se detienen con él. Lázaro mueve un dedo hacia atrás y una columna rota se recompone. Sonríe por primera vez. Es una sonrisa buena, y dura muy poco.
+LÁZARO: Inés.
+* Los cinco cielos se tocan. Por la grieta entre dos de ellos cae arena sobre una selva.
+LÁZARO: …No. Eso no lo he pedido.
+VÖR: Un solo tiempo no cabe en cinco mundos. O cinco tiempos, o un mundo. Has pedido uno.
+LÁZARO: Entonces lo repetiré hasta que quepa.
+@ f_vor_adios | escena | Lo que dijo VÖR | VÖR se retira
+* VÖR cierra las manos. Los círculos de oro se pliegan uno dentro de otro, el hilo de luz se recoge hacia arriba y el cielo vuelve a ser cielo. La Runa queda en el suelo, entera y apagada.
+SEBASTIÁN (sorpresa): ¡Espera! ¡Yo no he…!
+VÖR: Lo sé. Lo tuyo sigue ahí. No se ha gastado.
+TÚ: ¡Páralo! ¡Tú puedes pararlo!
+VÖR: Yo no quito. Solo hago sitio. Eso lo tendrá que hacer alguien que corra.
+@ f_huida | radio | La puerta abierta | Huida hacia el Nexo mientras el tiempo se rompe
+* El camino se deshace y se rehace. Un mismo puente cae dos veces. El jugador se cruza, un instante, consigo mismo corriendo en sentido contrario.
+BRUNO: ¡Aquí! ¡La tengo abierta! ¡No la suelto!
+SEBASTIÁN (sorpresa): ¡Acabamos de pasar por aquí!
+TÚ: ¡Pues pasamos otra vez!
+@ f_vega | radio | Meridiano | Mensaje de Vega durante la huida
+VEGA: Aquí Vega Sorel, a quien quede. La nave ha llegado al muelle. Ha llegado ayer. Y mañana. Que alguien me diga qué hago.
+SEBASTIÁN (tenso): ¡Sal de ahí! ¡Coordenadas de la presa! ¡Te abrimos!
+@ f_nexo | escena | Consecuencias | En el Nexo, tras cerrar los anillos
+* Nadie habla. Bruno sigue agarrado a la palanca. El reloj de la pared, parado once años a las 04:17, marca las 04:18. Luego las 04:16.
+TÚ: Podías haberlo pedido. Si yo hubiera ido a por él.
+SEBASTIÁN (abatido): Y me habría caído. Habría sido un deseo muy corto.
+TÚ: ¿Era importante?
+SEBASTIÁN (serio): Sí.
+TÚ: ¿Me lo vas a contar algún día?
+* Sebastián mira la Runa apagada sobre la mesa. Casi habla.
+SEBASTIÁN (abatido): Pon agua a hervir. Que no se me ocurre otra cosa útil.
+@ f_senales | escena | Lugares que no existían | Última escena
+* Las pantallas se encienden solas. Cinco destinos conocidos. Luego seis. Luego once. Una jungla con trenes. Un desierto con el cielo del Umbral.
+BRUNO: Esos sitios no estaban.
+SEBASTIÁN (sorpresa): Esos sitios no existían.
+* Los anillos arrancan sin que nadie los toque. Entre ellos, una silueta con abrigo claro. A su alrededor, la lluvia sube.
+LÁZARO: Buenas noches. O las que sean.
+TÚ: Lázaro. Para esto. Todavía se puede parar.
+LÁZARO: Lo he intentado ya cuatrocientas veces. En casi todas me lo decís vosotros.
+LÁZARO: Esta vez quería avisaros antes. Por educación.
+* Chasquea los dedos. Las luces se apagan. Cuando vuelven, los anillos están quietos y en la mesa falta una cosa: la Runa.
+SEBASTIÁN (tenso): Se la ha llevado.
+TÚ: No.
+* El jugador señala el suelo. Barro fresco, dos pares de huellas que salen de los anillos. Uno es de sus propias zapatillas.
+TÚ: Nos la hemos llevado nosotros.
+* Los anillos vuelven a girar. El jugador echa a correr. Corte. Título: PROJECT FREERUN. LA RUNA DEL ORIGEN. Fin de la primera parte.

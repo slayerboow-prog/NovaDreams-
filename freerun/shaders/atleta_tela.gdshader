@@ -24,10 +24,23 @@ uniform float agrupa = 0.0;        // 1 = rodillas al pecho: ese adelanto llega 
 uniform float sucio = 0.0;         // 0 limpia · 1/3, 2/3 y 1: los tres niveles (Suciedad)
 uniform vec3 polvo : source_color = vec3(0.6, 0.55, 0.48);
 uniform sampler2D mugre : hint_default_black, filter_linear_mipmap, repeat_enable;     // R manchas · G grano · B cerco
+uniform float viento = 0.0;        // 0 en calma · 1 a la carrera: el aire riza el cuerpo de la camiseta (AtletaTela)
+uniform float ola = 0.0;           // por dónde va el rizo
 varying vec3 zona;
+// Pliegues verticales que el aire mueve por delante y por detrás. x altura (0..1) · yz pendiente en la tela
+vec3 rizo(vec2 uv) {
+	float lado = abs(fract(uv.x * 2.0) - 0.474) * 2.0;      // 0 en medio del pecho o de la espalda · ~0,8 en la costura
+	float k = smoothstep(0.70, 0.97, uv.y) * (1.0 - smoothstep(0.55, 0.85, lado));
+	float a = uv.x * 78.0 + sin(uv.y * 17.0 - ola * 1.7) * 1.3 - ola;
+	float b = uv.x * 41.0 - uv.y * 24.0 + ola * 1.4;
+	float h = 0.62 * (0.5 + 0.5 * sin(a)) + 0.38 * (0.5 + 0.5 * sin(b));
+	vec2 d = vec2(0.31 * cos(a) * 78.0 + 0.19 * cos(b) * 41.0, 0.31 * cos(a) * cos(uv.y * 17.0 - ola * 1.7) * 22.0 - 0.19 * cos(b) * 24.0);
+	return vec3(h, d / 1.5) * k;
+}
 varying float estampa;              // 1 en el logotipo (o en el polvo): refleja la luz entera
 void vertex() {
 	zona = COLOR.rgb;
+	if (viento > 0.001) VERTEX += NORMAL * rizo(UV).x * 0.022 * viento;
 	vec4 v = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	vec4 p = PROJECTION_MATRIX * v;
 	vec4 q = PROJECTION_MATRIX * vec4(v.xyz * (1.0 - adelanto * max(COLOR.b, 1.6 * agrupa * smoothstep(0.02, 0.25, COLOR.r)) / max(length(v.xyz), 0.2)), 1.0);
@@ -51,6 +64,7 @@ void fragment() {
 	vec2 nt = (t.rg * 2.0 - 1.0) * fuerza_trama * (1.0 - 0.6 * lg);
 	float pl = clamp(zona.r * encoge + zona.g * brazos, 0.0, 1.0) * step(0.0001, adelanto);
 	vec2 s = n * relieve * (1.0 - 0.35 * pl) + nt + (texture(arrugas, UV * 3.2).rg * 2.0 - 1.0) * pl * 0.4;
+	if (viento > 0.001) s -= rizo(UV).yz * 0.022 * viento;
 	NORMAL_MAP = vec3(s * 0.5 + 0.5, 1.0);
 	NORMAL_MAP_DEPTH = 1.0;
 	float hebra = mix(1.0, t.b * 2.0, 0.55);

@@ -67,6 +67,8 @@ func build(parent: Node3D, level_info: Dictionary) -> Dictionary:
 	info["district_pieces"] = dkit.piece_count
 	info["fill_meshes"] = fkit.commit()
 	info["fill_pieces"] = fkit.piece_count
+	# Y lo mismo con la ciudad: lo que añada la isla va en mallas nuevas
+	var ciudad := main_kit.commit()
 	island.city_solids = main_kit.solids + dkit.solids + fkit.solids
 	island.build_geography(self)
 	info["course_clashes"] = Courses.clashes(main_kit.solids + dkit.solids + fkit.solids, info.water, info.get("island_roads", []))
@@ -76,7 +78,7 @@ func build(parent: Node3D, level_info: Dictionary) -> Dictionary:
 	_boundaries()
 	_sea()
 	_vegetation(parent)
-	var meshes := kit.commit()
+	var meshes := ciudad + kit.commit()
 	info["world_meshes"] = meshes
 	info["world_pieces"] = kit.piece_count
 	info["fill_buildings"] = fill.buildings

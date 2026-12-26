@@ -96,6 +96,7 @@ func build(joints: Dictionary, ruta := "") -> bool:
 	if rig_enabled:
 		_build_light_rig()
 		if nuevo:
+			_entalla()
 			tela = AtletaTela.montar(skeleton, _outfit_mats["top"][0] as ShaderMaterial if _outfit_mats.has("top") else null, mat_pelo)
 			camiseta = skeleton.get_node_or_null("Camiseta") as AtletaCamiseta
 	# Calibración en reposo: base del hueso = base de la articulación * C
@@ -396,7 +397,8 @@ func _relax_clavicle(shoulder: Node3D, sk_inv: Transform3D) -> void:
 	var arm := pecho.inverse() * (shoulder.global_basis.orthonormalized() * Vector3.DOWN).normalized()     # respecto al pecho, no al mundo
 	var elev := arm.angle_to(Vector3.DOWN)                 # 0 colgando · PI/2 horizontal · PI arriba
 	var u := clampf(elev / PI, 0.0, 1.0)
-	var pr := skeleton.get_bone_rest(ui).origin
+	u = lerpf(u, minf(u, 0.10), _corre)                    # corriendo, los hombros bajos: llevar el codo atrás no los encoge
+	var pr := skeleton.get_bone_rest(ui).origin * (HOMBRO_JUNTO if nuevo else 1.0)
 	skeleton.set_bone_pose_position(ui, pr)
 	var cg := skeleton.get_bone_global_pose(ci)
 	var tip := skeleton.get_bone_global_pose(ui).origin - cg.origin
@@ -519,20 +521,80 @@ const CURVA_DEDO := {"index": 0.72, "middle": 0.92, "ring": 1.06, "pinky": 1.14}
 ## Las posturas sólo escriben giros: la longitud y el grosor de cada hueso son los del modelo. Se devuelven a su sitio al empezar
 ## cada fotograma para que los redondeos de las capas (choque, manos, muro) no se vayan sumando partida adelante.
 var _medidas := []                       # [hueso, posición, escala]
+const HOMBRO_JUNTO := 0.76             # el hombro, más cerca del cuello
+const TORSO_ANCHO := 0.91              # caja del pecho, de lado a lado
+const BRAZO_GRUESO := 0.90             # deltoides y manga: sin hinchar
+
+## Estrecha pecho y hombros sin tocar huesos ni malla: solo cambia dónde agarra cada hueso la piel y la ropa.
+func _entalla() -> void:
+	var s := Transform3D(Basis.from_scale(Vector3(TORSO_ANCHO, 1, 1)), Vector3.ZERO)
+	var de := {}
+	for bn in ["spine_01", "spine_02", "spine_03"]: de[bn] = s
+	for k in 8:
+		for h in ["a", "b"]: de["tela_c%d_%s" % [k, h]] = Transform3D(Basis.from_scale(Vector3(TORSO_ANCHO if h == "a" else 0.88, 1, 1)), Vector3.ZERO)
+	for sd in ["l", "r"]:
+		var o := skeleton.get_bone_global_rest(skeleton.find_bone("upperarm_" + sd)).origin
+		var e := (skeleton.get_bone_global_rest(skeleton.find_bone("lowerarm_" + sd)).origin - o).normalized()
+		var f := 1.0 - BRAZO_GRUESO
+		var b := Basis(Vector3(BRAZO_GRUESO, 0, 0) + e * e.x * f, Vector3(0, BRAZO_GRUESO, 0) + e * e.y * f, Vector3(0, 0, BRAZO_GRUESO) + e * e.z * f)
+		var t := Transform3D(b, o - b * o)
+		for h in ["upperarm_", "hombro1_", "hombro2_"]: de[h + sd] = t
+		for k in 4: de["tela_m%d_%s" % [k, sd]] = t
+	var hechas := {}
+	for m: MeshInstance3D in skeleton.find_children("*", "MeshInstance3D", true, false):
+		if m.skin == null: continue
+		if not hechas.has(m.skin):
+			var n: Skin = m.skin.duplicate()
+			for i in n.get_bind_count():
+				var bn := String(n.get_bind_name(i))
+				if bn == "": bn = skeleton.get_bone_name(n.get_bind_bone(i))
+				if de.has(bn): n.set_bind_pose(i, n.get_bind_pose(i) * (de[bn] as Transform3D))
+			hechas[m.skin] = n
+		m.skin = hechas[m.skin]
+
+const CABEZA := 1.09
 func _huesos_a_medida() -> void:
 	if _medidas.is_empty():
 		for i in skeleton.get_bone_count():
 			if i == _pelvis_bone: continue
 			var r := skeleton.get_bone_rest(i)
-			_medidas.append([i, r.origin, r.basis.get_scale()])
+			var o := r.origin
+			var e := r.basis.get_scale()
+			if nuevo:                                # proporciones humanas: hombros menos anchos y cabeza a su tamaño
+				var bn := skeleton.get_bone_name(i)
+				if bn.begins_with("upperarm_"): o *= HOMBRO_JUNTO
+				elif bn == "head" or bn == "Head": e *= CABEZA
+			_medidas.append([i, o, e])
 	for m in _medidas:
 		skeleton.set_bone_pose_position(m[0], m[1])
 		skeleton.set_bone_pose_scale(m[0], m[2])
+
+## Mano suelta: los dedos se juntan hacia el corazón (la malla los trae abiertos en abanico) y el pulgar se acerca al índice.
+var _juntas := {}
+func _junta_dedo(bi: int) -> Quaternion:
+	if _juntas.has(bi): return _juntas[bi]
+	var n := skeleton.get_bone_name(bi)
+	var q := Quaternion.IDENTITY
+	if n.contains("_01_") and not n.begins_with("middle"):
+		var sd := n.right(1)
+		var va := func(d: String) -> Vector3:
+			var b1 := skeleton.get_bone_rest(skeleton.find_bone(d + "_01_" + sd)); var b2 := skeleton.get_bone_rest(skeleton.find_bone(d + "_02_" + sd))
+			return (b1.basis * b2.origin).normalized()
+		var medio: Vector3 = va.call("middle"); var mio: Vector3 = va.call(n.get_slice("_", 0))
+		var eje := (skeleton.get_bone_rest(skeleton.find_bone("index_01_" + sd)).origin - skeleton.get_bone_rest(skeleton.find_bone("pinky_01_" + sd)).origin).cross(medio).normalized()
+		if n.begins_with("thumb"):      # el pulgar cae junto al índice
+			_juntas[bi] = Quaternion.IDENTITY.slerp(Quaternion(mio, medio), 0.5)
+			return _juntas[bi]
+		mio = (mio - eje * mio.dot(eje)).normalized(); medio = (medio - eje * medio.dot(eje)).normalized()
+		q = Quaternion(eje, mio.signed_angle_to(medio, eje) * 0.85)
+	_juntas[bi] = q
+	return q
 
 func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 	if skeleton == null:
 		return
 	_huesos_a_medida()
+	_corre = move_toward(_corre, zancada * (1.0 - clampf(grip, 0.0, 1.0)), 6.0 * get_process_delta_time())
 	if _finger_bones.is_empty():
 		for sd in ["l", "r"]:
 			for f in FINGERS:
@@ -540,10 +602,10 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 					var bi := skeleton.find_bone("%s_0%d_%s" % [f, k, sd])
 					if bi >= 0:
 						_finger_bones.append([bi, skeleton.get_bone_rest(bi).basis.get_rotation_quaternion(), [0.95, 1.4, 1.1][k - 1] if nuevo else (1.15 if k == 1 else 1.3), CURVA_DEDO[f] if nuevo else 1.0, sd == "r"])
-			for k in [2, 3]:
+			for k in ([1, 2, 3] if nuevo else [2, 3]):
 				var tb := skeleton.find_bone("thumb_0%d_%s" % [k, sd])
 				if tb >= 0:
-					_finger_bones.append([tb, skeleton.get_bone_rest(tb).basis.get_rotation_quaternion(), 0.6, 1.0, sd == "r"])
+					_finger_bones.append([tb, skeleton.get_bone_rest(tb).basis.get_rotation_quaternion(), 0.0 if k == 1 else 0.6, 1.0, sd == "r"])
 	# Manos y pies no los mueve ninguna articulación del BodyRig: su giro sobre el antebrazo / la
 	# pierna vuelve cada fotograma al de reposo. Sin esto, la muñeca doblada de un apoyo (kong,
 	# vault, palm) o del agarre se quedaba así para siempre (mano girada con la palma hacia fuera).
@@ -557,14 +619,17 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 	var cierre := clampf(grip, 0.0, 1.0)
 	if not nuevo:
 		palma = Vector2.ZERO
-	var meta := Vector2(lerpf(0.28 * (1.0 - 0.9 * palma.x), 1.0, cierre), lerpf(0.28 * (1.0 - 0.9 * palma.y), 1.0, cierre))
+	var meta := Vector2(lerpf((0.29 if nuevo else 0.28) * (1.0 - 0.93 * palma.x), 1.0, cierre), lerpf((0.29 if nuevo else 0.28) * (1.0 - 0.93 * palma.y), 1.0, cierre))
+	meta = meta.lerp(meta.max(Vector2(0.52, 0.52)), _corre * float(nuevo))      # corriendo: semicerrada, como quien lleva un huevo
 	if capa_w > 0.0 and capa != null:
 		meta = meta.lerp(capa.dedos(capa_t, meta), capa_w)
 	_mano = _mano.lerp(meta, 1.0 - exp(-22.0 * get_process_delta_time())) if nuevo else meta
 	for fb in _finger_bones:
 		var g: float = _mano.y if fb[4] else _mano.x
 		var rel := lerpf(float(fb[3]), 1.0, smoothstep(0.4, 1.0, g))      # al cerrar el puño, todos por igual
-		skeleton.set_bone_pose_rotation(fb[0], (fb[1] as Quaternion) * Quaternion(Vector3.RIGHT, FINGER_SIGN * float(fb[2]) * rel * g))
+		var suelta := (1.0 - (palma.y if fb[4] else palma.x)) * (1.0 - smoothstep(0.5, 0.9, g))
+		var junta: Quaternion = _junta_dedo(fb[0]) if nuevo else Quaternion.IDENTITY
+		skeleton.set_bone_pose_rotation(fb[0], Quaternion.IDENTITY.slerp(junta, suelta) * (fb[1] as Quaternion) * Quaternion(Vector3.RIGHT, FINGER_SIGN * float(fb[2]) * rel * g))
 	var sk_inv := skeleton.global_transform.affine_inverse()
 	var sk_rot := skeleton.global_basis.orthonormalized().inverse()
 	for l in _links:
@@ -635,6 +700,8 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 		_manos_suelo()
 	if not hand_goals.is_empty():
 		_hand_ik(sk_inv)
+		if muneca_rueda and not suelo_manos.is_empty():
+			_manos_ceden(sk_inv)
 	if not media_planta.is_empty() or not suelo_pies.is_empty() or not _tob.is_empty() or tob_libre != 0.0:
 		_tobillos()
 	# Pie apoyado en una pared: la puntera (media planta) contra el muro, no el pie colgando
@@ -666,6 +733,10 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 		hand_goals = manos_fin
 		manos_fin = {}
 		_hand_ik(skeleton.global_transform.affine_inverse())
+		for sd: String in dedos_canto:
+			_tope_muneca(sd)
+			_dedos_canto(sd, dedos_canto[sd][0], dedos_canto[sd][1])
+	dedos_canto = {}
 	if not pies_fin.is_empty():
 		_pies_ik(skeleton.global_transform.affine_inverse(), get_process_delta_time())
 		pies_fin = {}
@@ -684,13 +755,93 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 	if barra_fija and not hand_goals.is_empty():      # colgado de una barra: las capas de arriba mueven el brazo, la mano no se suelta
 		_hand_ik(skeleton.global_transform.affine_inverse())
 	barra_fija = false
+	if _corre > 0.01 and hand_goals.is_empty() and mano_roza.is_empty(): _mano_corre()
+	_munecas()
 	_reparte_hombros()
+	zancada = 0.0
+	_une_posturas(get_process_delta_time())
 	# Proporciones cartoon: cabeza y manos algo mayores (el cuerpo no cambia)
 	for bn in CARTOON_SCALE:
 		var bi := skeleton.find_bone(bn)
 		if bi >= 0:
 			var gp := skeleton.get_bone_global_pose(bi)
 			skeleton.set_bone_global_pose(bi, Transform3D(gp.basis * Basis.from_scale(Vector3.ONE * float(CARTOON_SCALE[bn])), gp.origin))
+
+## Dedos agarrados a un canto: la primera falange sube desde el nudillo, las otras dos se doblan encima de la piedra y el
+## pulgar se apoya en el frente, al lado del índice. `n` = hacia fuera de la pared.
+var dedos_canto := {}                   # lado -> [normal de la pared, cuánto 0-1]
+func _dedos_canto(sd: String, n: Vector3, w: float) -> void:
+	var inv := skeleton.global_transform.affine_inverse().basis.orthonormalized()
+	var up := (inv * Vector3.UP).normalized()
+	var fuera := (inv * n).normalized()
+	var va := [(up * 0.86 - fuera * 0.50).normalized(), (-fuera - up * 0.06).normalized(), (-fuera * 0.90 - up * 0.42).normalized()]
+	for d in FINGERS:
+		for k in 3:
+			_apunta_hueso("%s_0%d_%s" % [d, k + 1, sd], "%s_0%d_%s" % [d, k + 2, sd], va[k], w)
+	var hacia := (skeleton.get_bone_global_pose(skeleton.find_bone("index_01_" + sd)).origin - skeleton.get_bone_global_pose(skeleton.find_bone("thumb_01_" + sd)).origin).normalized()
+	_apunta_hueso("thumb_01_" + sd, "thumb_02_" + sd, (hacia * 0.6 + up * 0.6 + fuera * 0.10).normalized(), w * 0.8)
+	_apunta_hueso("thumb_02_" + sd, "thumb_03_" + sd, (hacia * 0.5 + up * 0.8).normalized(), w * 0.8)
+
+func _apunta_hueso(b: String, sigue: String, dir: Vector3, w: float) -> void:
+	var i := skeleton.find_bone(b)
+	if i < 0: return
+	var t := skeleton.get_bone_global_pose(i)
+	var j := skeleton.find_bone(sigue)
+	var v: Vector3
+	if j >= 0: v = skeleton.get_bone_global_pose(j).origin - t.origin
+	else:                                        # última falange: sigue la línea que trae la mano de fábrica
+		var pa := skeleton.get_bone_parent(i)
+		var r := skeleton.get_bone_global_rest(i)
+		v = t.basis.orthonormalized() * (r.basis.orthonormalized().inverse() * (r.origin - skeleton.get_bone_global_rest(pa).origin))
+	if v.length() < 0.0001: return
+	var eje := v.normalized().cross(dir)
+	if eje.length() < 0.0001: return
+	t.basis = Basis(eje.normalized(), v.angle_to(dir) * w) * t.basis
+	skeleton.set_bone_global_pose(i, t)
+
+## La muñeca no dobla más que la de una persona: si hace falta, la mano se endereza hacia el antebrazo.
+const MUNECA_TOPE := 1.13                  # ~65°
+func _tope_muneca(sd: String) -> void:
+	var hi := skeleton.find_bone("hand_" + sd)
+	var h := skeleton.get_bone_global_pose(hi)
+	var ante := (h.origin - skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_" + sd)).origin).normalized()
+	var f := (skeleton.get_bone_global_pose(skeleton.find_bone("middle_01_" + sd)).origin - h.origin).normalized()
+	var a := f.angle_to(ante)
+	if a <= MUNECA_TOPE: return
+	var eje := f.cross(ante)
+	if eje.length() < 0.001: return
+	h.basis = Basis(eje.normalized(), a - MUNECA_TOPE) * h.basis
+	skeleton.set_bone_global_pose(hi, h)
+
+## Al pasar de un movimiento a otro (correr por la pared, agarrarse, colgarse, trepar) el cuerpo sale de la postura del
+## fotograma anterior y llega a la nueva en un instante, nunca de golpe.
+const UNE_T := 0.18
+var une_t := 9.0
+var _une_de := {}
+var _une_ult := {}
+var _une_pel := Transform3D()              # cadera respecto al jugador, para que tampoco salte el cuerpo entero
+var _une_pel_ult := Transform3D()
+func une() -> void:
+	if _une_ult.is_empty(): return
+	une_t = 0.0
+	_une_de = _une_ult.duplicate()
+	_une_pel = _une_pel_ult
+func _une_posturas(dt: float) -> void:
+	if une_t < UNE_T:
+		une_t += dt
+		var u := smoothstep(0.0, UNE_T, une_t)
+		var g := skeleton.global_transform
+		var ahora := g * skeleton.get_bone_global_pose(_pelvis_bone)
+		var esc := ahora.basis.get_scale()
+		var q := _une_pel.basis.get_rotation_quaternion().slerp(ahora.basis.get_rotation_quaternion(), u)
+		skeleton.set_bone_global_pose(_pelvis_bone, g.affine_inverse() * Transform3D(Basis(q) * Basis.from_scale(esc), (_une_pel.origin + jugador).lerp(ahora.origin, u)))
+		for b: int in _une_de:
+			skeleton.set_bone_pose_rotation(b, (_une_de[b] as Quaternion).slerp(skeleton.get_bone_pose_rotation(b), u))
+	_une_pel_ult = skeleton.global_transform * skeleton.get_bone_global_pose(_pelvis_bone)
+	_une_pel_ult.origin -= jugador
+	for bn in SALE + ["spine_01", "spine_02", "spine_03", "clavicle_l", "clavicle_r", "neck_01", "head"]:
+		var b := skeleton.find_bone(bn)
+		if b >= 0: _une_ult[b] = skeleton.get_bone_pose_rotation(b)
 
 ## Hombro: dos huesos de reparto (tools/atleta/hombro.py) llevan 1/3 y 2/3 del giro del brazo, para que con los brazos en
 ## alto la carne y la manga rodeen la articulación en vez de estrangularse en ella.
@@ -869,6 +1020,8 @@ func _hand_ik(sk_inv: Transform3D) -> void:
 		var sh := up.origin
 		var el := skeleton.get_bone_global_pose(li).origin
 		var wr := skeleton.get_bone_global_pose(hi).origin
+		var qu := skeleton.get_bone_pose_rotation(ui)
+		var ql := skeleton.get_bone_pose_rotation(li)
 		var a := sh.distance_to(el)
 		var b := el.distance_to(wr)
 		var v := t - sh
@@ -888,6 +1041,9 @@ func _hand_ik(sk_inv: Transform3D) -> void:
 		var wr2 := skeleton.get_bone_global_pose(hi).origin
 		var r2 := Quaternion((wr2 - lp.origin).normalized(), (sh + dir * d - lp.origin).normalized())
 		skeleton.set_bone_global_pose(li, Transform3D(Basis(r2) * lp.basis, lp.origin))
+		if g.size() > 5 and float(g[5]) < 1.0:          # sexto dato: cuánto manda (el brazo va y vuelve sin tirones)
+			skeleton.set_bone_pose_rotation(ui, qu.slerp(skeleton.get_bone_pose_rotation(ui), float(g[5])))
+			skeleton.set_bone_pose_rotation(li, ql.slerp(skeleton.get_bone_pose_rotation(li), float(g[5])))
 		# Tercer dato opcional: hacia dónde apuntan los dedos (mano apoyada sobre un borde: palma
 		# encima y dedos por encima de la arista, no siguiendo la línea del antebrazo hacia el aire)
 		if g.size() > 2:
@@ -936,6 +1092,11 @@ const TOB_DORSI := 0.72                # ~41°: puntera hacia la espinilla
 const TOB_PLANTAR := -1.05             # ~60°: pie estirado
 # Zapatilla medida en la malla (m, modelo de 1,85): altura del tobillo, talón, metatarso y punta
 const PIE_ALTO := 0.0955
+## Zancada (0-1, lo pone la carrera en cada fotograma): el pie viaja un poco abierto por el aire y llega recto a la pisada.
+## En carrera real casi todos pisan entre 11° hacia fuera y 6° hacia dentro, y la tibia llega girada hacia fuera al despegue.
+var zancada := 0.0
+var _zanc := {"l": 0.0, "r": 0.0}
+const PIE_FUERA := 0.15      # radianes (~8,5°)
 const PIE_TALON := -0.08
 const PIE_BOLA := 0.139
 const PIE_PUNTA := 0.232
@@ -963,6 +1124,19 @@ func _tobillos() -> void:
 				var gira := clampf(plan.signed_angle_to(pie_rumbo[sd][0], Vector3.UP), -0.7, 0.7) * float(pie_rumbo[sd][1])
 				gp.basis = Basis((rot.inverse() * Vector3.UP).normalized(), gira) * gp.basis
 				r = Basis(Vector3.UP, gira) * r
+				skeleton.set_bone_global_pose(fi, gp)
+		if zancada > 0.0:
+			var alto := 1.0
+			if suelo_pies.has(sd):
+				alto = ((g * gp.origin).y - float(suelo_pies[sd][0])) / esc - PIE_ALTO + minf(r.z.y * PIE_BOLA, r.z.y * PIE_TALON)
+			_zanc[sd] = lerpf(float(_zanc[sd]), smoothstep(0.055, 0.15, alto), 1.0 - exp(-60.0 * dt))
+			var pl := Vector3(r.z.x, 0.0, r.z.z)
+			var fr := Vector3(rot.z.x, 0.0, rot.z.z)
+			if pl.length() > 0.25 and fr.length() > 0.2:
+				var quiere := (1.0 if sd == "l" else -1.0) * PIE_FUERA * float(_zanc[sd])
+				var gz := clampf(quiere - fr.signed_angle_to(pl, Vector3.UP), -0.35, 0.35) * zancada * smoothstep(0.25, 0.6, pl.length())
+				gp.basis = Basis((rot.inverse() * Vector3.UP).normalized(), gz) * gp.basis
+				r = Basis(Vector3.UP, gz) * r
 				skeleton.set_bone_global_pose(fi, gp)
 		var ad: Vector3 = r.z                          # del talón a la punta
 		var ar: Vector3 = r.y                          # de la suela al empeine
@@ -1045,6 +1219,157 @@ func _aire(ad: Vector3, ar: Vector3, lat: Vector3, alto: float, a: float) -> flo
 		minf(alto + d.y * PIE_PUNTA - u.y * (PIE_ALTO - 0.012), alto + d.y * PIE_PUNTA * 0.9 - u.y * 0.045))
 
 ## Hacia dónde mira la palma (con `b`, la base de la mano).
+## Deslizándose: lado -> [altura del suelo (-INF: mano en el aire), peso]. Lo pone el BodyRig.
+var mano_roza := {}
+var mano_cara := {}                     # lado -> peso: palma delante de la cara, codo contra el pecho
+const CARA := Vector3(0.055, 0.0, 0.128)  # la muñeca, desde el hueso de la cabeza: al lado, arriba, delante
+const MUNECA_AIRE := 0.45               # la del aire va casi recta
+var _mun := {}                          # lado -> giro de la muñeca del fotograma anterior
+const MUNECA_EXT := 1.0                 # ~57°: lo que se dobla cómoda una muñeca
+
+## Hacia dónde mira la cara (en el esqueleto)
+func _frente() -> Vector3:
+	var f := skeleton.get_bone_global_rest(skeleton.find_bone("ball_l")).origin - skeleton.get_bone_global_rest(skeleton.find_bone("foot_l")).origin
+	f = Vector3(f.x, 0.0, f.z).normalized()
+	var ci := skeleton.find_bone("Head")
+	return (skeleton.get_bone_global_pose(ci).basis.orthonormalized() * skeleton.get_bone_global_rest(ci).basis.orthonormalized().inverse() * f).normalized()
+
+## Una mano protege la cara: la palma a un palmo de la nariz, el codo recogido contra el pecho.
+func _protege(sd: String, w: float) -> void:
+	var g := skeleton.global_transform
+	var cab := skeleton.get_bone_global_pose(skeleton.find_bone("Head"))
+	var fr := _frente()
+	var arriba := cab.basis.y.normalized()
+	var ho := skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_" + sd)).origin
+	var co := skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_" + sd)).origin
+	var ma := skeleton.get_bone_global_pose(skeleton.find_bone("hand_" + sd)).origin
+	var lat := (ho - cab.origin); lat = (lat - arriba * lat.dot(arriba) - fr * lat.dot(fr)).normalized()
+	var meta := cab.origin + fr * CARA.z + arriba * CARA.y + lat * CARA.x
+	var polo := (-arriba * 0.7 - fr * 0.6 + lat).normalized()
+	var antes := (co - (ho + ma) * 0.5).normalized()
+	var otras := hand_goals
+	hand_goals = {sd: [g * ma.lerp(meta, w), (g.basis * antes.slerp(polo, w)).normalized()]}
+	_hand_ik(g.affine_inverse())
+	hand_goals = otras
+	# el antebrazo gira para que la palma mire a la cara
+	var li := skeleton.find_bone("lowerarm_" + sd)
+	var hi := skeleton.find_bone("hand_" + sd)
+	var lp := skeleton.get_bone_global_pose(li)
+	var fa := (skeleton.get_bone_global_pose(hi).origin - lp.origin).normalized()
+	var recta := lp.basis.orthonormalized() * skeleton.get_bone_rest(hi).basis.orthonormalized()
+	var pal := _palma(recta, sd); pal = (pal - fa * pal.dot(fa)).normalized()
+	var q := -fr; q = (q - fa * q.dot(fa)).normalized()
+	lp.basis = Basis(fa, pal.signed_angle_to(q, fa) * w) * lp.basis
+	skeleton.set_bone_global_pose(li, lp)
+	var hp := skeleton.get_bone_global_pose(hi)
+	var de := hp.basis.get_rotation_quaternion()
+	recta = lp.basis.orthonormalized() * skeleton.get_bone_rest(hi).basis.orthonormalized()
+	var eje := fa.cross(-fr)
+	if eje.length() > 0.05:                  # los dedos se curvan un poco hacia la cara
+		recta = Basis(eje.normalized(), 0.42) * recta
+	hp.basis = Basis(de.slerp(recta.get_rotation_quaternion(), w)).scaled(hp.basis.get_scale())
+	skeleton.set_bone_global_pose(hi, hp)
+
+## Últimas en resolverse: la mano sigue al antebrazo y sólo se dobla lo que da una muñeca. La que roza el
+## suelo lleva la palma hacia abajo y las yemas tocando; el giro lo hace el antebrazo, no la muñeca.
+## Mano al correr: prolongación recta del antebrazo, el pulgar hacia arriba (mira al hombro con el codo a 90°) y la palma
+## hacia el cuerpo. Gira el antebrazo, no la muñeca.
+var _corre := 0.0
+func _mano_corre() -> void:
+	for sd in ["l", "r"]:
+		var li := skeleton.find_bone("lowerarm_" + sd)
+		var hi := skeleton.find_bone("hand_" + sd)
+		var lp := skeleton.get_bone_global_pose(li)
+		var hp := skeleton.get_bone_global_pose(hi)
+		var hombro := skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_" + sd)).origin
+		var fa := (hp.origin - lp.origin).normalized()
+		var arriba := hombro - lp.origin
+		arriba -= fa * arriba.dot(fa)
+		if arriba.length() < 0.05:
+			continue
+		arriba = arriba.normalized()
+		var hr := skeleton.get_bone_rest(hi).basis
+		var i := skeleton.get_bone_rest(skeleton.find_bone("index_01_" + sd)).origin
+		var q := skeleton.get_bone_rest(skeleton.find_bone("pinky_01_" + sd)).origin
+		var recta := lp.basis.orthonormalized() * hr.orthonormalized()
+		var canto := recta * (i - q)
+		canto = (canto - fa * canto.dot(fa)).normalized()
+		var gira := Basis(fa, clampf(canto.signed_angle_to(arriba, fa), -1.3, 1.3) * _corre)
+		lp.basis = gira * lp.basis
+		skeleton.set_bone_global_pose(li, lp)
+		recta = lp.basis.orthonormalized() * hr.orthonormalized()
+		var medio := (recta * skeleton.get_bone_rest(skeleton.find_bone("middle_01_" + sd)).origin).normalized()
+		var ax := medio.cross(fa)
+		if ax.length() > 0.001:
+			recta = Basis(ax.normalized(), medio.angle_to(fa) * 0.85 * _corre) * recta
+		skeleton.set_bone_global_pose(hi, Transform3D(recta * Basis.from_scale(hp.basis.get_scale()), hp.origin))
+
+func _munecas() -> void:
+	if muneca_rueda:
+		_tope_munecas()
+	if mano_roza.is_empty():
+		_mun.clear()
+		return
+	var g := skeleton.global_transform
+	for sd: String in mano_roza:             # la malla tiene el hombro más alto que el BodyRig: la mano baja hasta rozar
+		var m := g * skeleton.get_bone_global_pose(skeleton.find_bone("hand_" + sd)).origin
+		var sobra: float = (m.y - float(mano_roza[sd][0]) - 0.1) * float(mano_roza[sd][1]) if float(mano_roza[sd][0]) > -1e6 else 0.0
+		if sobra > 0.004:
+			var ho := g * skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_" + sd)).origin
+			var co := g * skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_" + sd)).origin
+			var otras := hand_goals
+			hand_goals = {sd: [m + Vector3.DOWN * sobra, (co - (ho + m) * 0.5).normalized()]}
+			_hand_ik(g.affine_inverse())
+			hand_goals = otras
+	for sd: String in mano_cara:
+		_protege(sd, float(mano_cara[sd]))
+	var rot := g.basis.orthonormalized()
+	for sd: String in mano_roza:
+		var y0: float = mano_roza[sd][0]
+		var w: float = mano_roza[sd][1]
+		var hi := skeleton.find_bone("hand_" + sd)
+		var li := skeleton.find_bone("lowerarm_" + sd)
+		var hp := skeleton.get_bone_global_pose(hi)
+		var lp := skeleton.get_bone_global_pose(li)
+		var esc := hp.basis.get_scale()
+		var medio := skeleton.get_bone_rest(skeleton.find_bone("middle_01_" + sd)).origin.normalized()
+		var fa := (rot * (hp.origin - lp.origin)).normalized()
+		var recta := lp.basis.orthonormalized() * skeleton.get_bone_rest(hi).basis.orthonormalized()
+		if y0 > -1e6 and w > 0.0:
+			var alto := (g * hp.origin).y - y0
+			var h := Vector3(fa.x, 0.0, fa.z)
+			var baja := asin(clampf(-fa.y, -1.0, 1.0))                    # cuánto apunta hacia abajo el antebrazo
+			if h.length() > 0.05:
+				h = h.normalized()
+				var toca := asin(clampf((alto - 0.02) / 0.17, 0.0, 1.0))  # las yemas llegan al suelo
+				var cae := maxf(minf(toca, maxf(baja, 0.0)), baja - MUNECA_EXT)
+				var dorso := h * sin(baja) + Vector3.UP * cos(baja)       # el del antebrazo, en el mismo plano
+				var dn := rot * -_palma(recta, sd)
+				dn = (dn - fa * dn.dot(fa)).normalized()
+				var gira := dn.signed_angle_to(dorso, fa) * w
+				lp.basis = (rot.inverse() * Basis(fa, gira) * rot) * lp.basis
+				skeleton.set_bone_global_pose(li, lp)
+				recta = lp.basis.orthonormalized() * skeleton.get_bone_rest(hi).basis.orthonormalized()
+				var f := rot * (recta * medio)
+				var q := h * cos(cae) + Vector3.DOWN * sin(cae)
+				var eje := f.cross(q)
+				var hb := recta
+				if eje.length() > 0.001:
+					hb = rot.inverse() * Basis(eje.normalized(), f.angle_to(q)) * rot * recta
+				var de := hp.basis.get_rotation_quaternion()
+				hp.basis = Basis(de.slerp(hb.orthonormalized().get_rotation_quaternion(), w)).scaled(esc)
+		var dif := (recta.get_rotation_quaternion().inverse() * hp.basis.get_rotation_quaternion()).normalized()
+		if dif.w < 0.0: dif = -dif
+		var tope := lerpf(MUNECA_AIRE, MUNECA_EXT, w)
+		if dif.get_angle() > tope:
+			dif = Quaternion().slerp(dif, tope / dif.get_angle())
+		if _mun.has(sd):                      # y gira a velocidad de muñeca, sin saltos
+			var va: float = (_mun[sd] as Quaternion).angle_to(dif)
+			if va > 0.001: dif = (_mun[sd] as Quaternion).slerp(dif, minf(1.0, 5.0 * get_process_delta_time() / va))
+		_mun[sd] = dif
+		hp.basis = Basis(recta.get_rotation_quaternion() * dif).scaled(esc)
+		skeleton.set_bone_global_pose(hi, hp)
+
 func _palma(b: Basis, sd: String) -> Vector3:
 	var m := skeleton.get_bone_rest(skeleton.find_bone("middle_01_" + sd)).origin
 	var i := skeleton.get_bone_rest(skeleton.find_bone("index_01_" + sd)).origin
@@ -1058,6 +1383,46 @@ func _codo_firme(sd: String, meta: Vector3) -> Vector3:
 	var c: Vector3 = _firme[sd][3]
 	var a := c.angle_to(meta)
 	return meta if a < 0.001 or a > 3.1 else c.slerp(meta, minf(2.5 * get_process_delta_time() / a, 1.0)).normalized()
+
+## Rodando, el cuerpo adelanta a la mano apoyada: cuando la muñeca ya no da más, se levanta el talón de la palma y
+## quedan las yemas en el suelo, hasta que la mano se va con el brazo.
+var muneca_rueda := false
+const MUNECA_CARGA := 1.3               # ~75°: tope de una muñeca con peso encima
+func _manos_ceden(sk_inv: Transform3D) -> void:
+	var g := skeleton.global_transform
+	for vuelta in 3:
+		var metas := {}
+		for sd: String in suelo_manos:
+			if not hand_goals.has(sd):
+				continue
+			var hp := (g * skeleton.get_bone_global_pose(skeleton.find_bone("hand_" + sd)))
+			var ante := (hp.origin - (g * skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_" + sd))).origin).normalized()
+			var dedos := ((g * skeleton.get_bone_global_pose(skeleton.find_bone("middle_01_" + sd))).origin - hp.origin).normalized()
+			var dobla := ante.angle_to(dedos)
+			if dobla <= MUNECA_CARGA + 0.02 or dobla > 3.0:
+				continue
+			dedos = dedos.rotated(dedos.cross(ante).normalized(), dobla - MUNECA_CARGA)
+			var falta := maxf(float(suelo_manos[sd]) + 0.02 - (hp.origin.y + dedos.y * 0.17), 0.0)
+			var pal := _palma(hp.basis, sd)
+			metas[sd] = [hp.origin + Vector3.UP * falta, hand_goals[sd][1], dedos, (pal - dedos * pal.dot(dedos)).normalized()]
+		if metas.is_empty():
+			return
+		var otras := hand_goals
+		hand_goals = metas
+		_hand_ik(sk_inv)
+		hand_goals = otras
+
+## Último paso: ninguna muñeca pasa del tope mientras rueda.
+func _tope_munecas() -> void:
+	for sd: String in ["l", "r"]:
+		var hi := skeleton.find_bone("hand_" + sd)
+		var hp := skeleton.get_bone_global_pose(hi)
+		var ante := (hp.origin - skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_" + sd)).origin).normalized()
+		var dedos := (skeleton.get_bone_global_pose(skeleton.find_bone("middle_01_" + sd)).origin - hp.origin).normalized()
+		var dobla := ante.angle_to(dedos)
+		if dobla > MUNECA_CARGA and dobla < 3.1:
+			hp.basis = Basis(dedos.cross(ante).normalized(), dobla - MUNECA_CARGA) * hp.basis
+			skeleton.set_bone_global_pose(hi, hp)
 
 ## Una mano que llegaría a meterse en el suelo se apoya en él: muñeca por encima y dedos extendidos
 ## sobre la superficie.

@@ -25,6 +25,7 @@ extends Resource
 @export var gravity := 9.81
 @export var trick_gravity_mult := 1.0
 @export var jump_velocity := 3.1        # salto en el sitio de ~0,5 m (como un atleta real)
+@export var stand_jump_velocity := 3.9  # salto parado sin truco: ~0,75 m, para subirse mejor a las cosas
 @export var jump_speed_bonus := 0.08    # la carrera da algo de impulso: a sprint, ~0,7 m
 @export var max_jump_height := 1.6      # lo máximo que sube cualquier salto (m), como un atleta real
 @export var low_jump_mult := 2.2        # soltar salto pronto = salto corto

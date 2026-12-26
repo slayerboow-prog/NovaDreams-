@@ -387,6 +387,9 @@ func tick(dt: float) -> void:
 	if tipo == "cornisa":
 		_en_cornisa()
 		return
+	if tipo == "trepa":
+		p.trepar.tick(s)
+		return
 	# SALTO pulsado antes de acabar: se guarda y el siguiente movimiento sale sin pausa
 	if p.jump_buffer > 0.0 and s > 0.35:
 		m.otra = true
@@ -408,6 +411,12 @@ func _mortal() -> void:
 func _acaba(tipo: String) -> void:
 	var sigue: bool = m.get("otra", false)
 	match tipo:
+		"lado":
+			if sigue:
+				p.jump_buffer = 0.1
+				_cuelga()
+			elif not p.trepar.sigue_cornisa():
+				_cuelga()
 		"agarra", "alcanza", "salta":
 			if (sigue or m.get("sigue", false)) and agarre.libre and float(agarre.fino) <= 0.0:
 				_sube(agarre)

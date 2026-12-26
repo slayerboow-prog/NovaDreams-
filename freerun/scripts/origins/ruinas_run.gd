@@ -4,6 +4,7 @@ extends OriginsRun
 ## y el Foro con sus tres mecanismos.
 ##   el peso (estatua sobre la losa) → palanca que saca la pasarela · el tiempo (interruptor y carrera) → la cámara del este
 ##   · la otra orilla. Con los tres, el Obelisco despierta.
+## Al norte, el Tajo de los Canteros (TajoCanteros) lleva a la primera sala del Templo.
 ## La obra viene cocida en assets/ruinas (en la web se descarga al entrar: RuinasPaquete).
 
 const DATOS := "res://assets/ruinas"
@@ -20,6 +21,7 @@ var plaza: MuestraRuinas
 var mec: Mecanismos
 var ext: RuinasExteriores
 var agua: RuinasAgua
+var tajo: TajoCanteros
 ## Lugares con historia: se nombran la primera vez que se pisan. [centro, radio, nombre, lo que cuenta]
 const LUGARES := [
 	[Vector3(29.5, 0, -7.5), 5.0, "LA GALERÍA DE LOS GUARDIANES", "Tres guardaban el agua del sur. Solo uno sigue en pie… y los carriles llevan a la losa."],
@@ -33,6 +35,7 @@ var _viejo := {}                          # ambiente y sol de la ciudad, para de
 var _puente_roto := false
 var _en_foso := 0.0
 var _haz: MeshInstance3D
+var _con_bruno := false                  # acaba de hablar con él: al alejarse, Sebastián comenta
 
 func _init() -> void:
 	id = "ruinas"
@@ -45,6 +48,8 @@ static func resumen() -> String:
 	var s := hecho()
 	if s.is_empty():
 		return "NUEVA AVENTURA"
+	if (s.get("sala1", {}) as Dictionary).has("sello"):
+		return "SELLO 1 DE 7"
 	return "FORO DESPIERTO" if bool(s.get("done", false)) else "MECANISMOS %d/3" % (s.get("palancas", []) as Array).size()
 
 static func entrar(g: Node) -> RuinasRun:
@@ -83,8 +88,14 @@ static func entrar(g: Node) -> RuinasRun:
 	o.cp = o._salida()
 	o._go(o.cp)
 	o._objetivo()
-	o.hud.title_card("RUINAS OLVIDADAS", "La Puerta del Origen")
+	if Campana.abierta and float(o.cp[0].x) < 0.0 and not Campana.vista("r_llegada"):
+		o.hud.dialogo.presenta("01_ruinas")          # primera vez: la expedición se abre con Sebastián
+	else:
+		o.hud.title_card("RUINAS OLVIDADAS", "La Puerta del Origen" if float(o.cp[0].x) < 0.0 else "El Tajo de los Canteros")
+	if float(o.cp[0].x) < 0.0:
+		o.cuenta("r_llegada")
 	g._prewarm_shaders.call_deferred()
+	RuinasPaquete.montada()
 	return o
 
 const SOL := ["light_color", "light_energy", "shadow_enabled", "directional_shadow_max_distance", "directional_shadow_mode", "shadow_blur", "shadow_normal_bias", "shadow_bias", "global_transform"]
@@ -139,7 +150,7 @@ func _levanta() -> void:
 	root.add_child(ext)
 	ext.montar(plaza.man, player, (hecho().get("ext", {}) as Dictionary).duplicate())
 	ext.nota.connect(func(t): hud.hint(t))
-	ext.charla.connect(func(l): hud.talk(l))
+	ext.charla.connect(_on_charla)
 	ext.sonido.connect(_on_sonido)
 	ext.logro.connect(_on_logro)
 	ext.marcador.connect(func(a, b):
@@ -148,6 +159,9 @@ func _levanta() -> void:
 			hud.objective(a, b)
 		else:
 			_objetivo())
+	tajo = TajoCanteros.new()
+	root.add_child(tajo)
+	tajo.montar(self, (hecho().get("sala1", {}) as Dictionary).duplicate())
 	for p in [[Vector3(20, 3.6, -12.2), 300], [Vector3(32.4, 3.6, 0), 310]]:   # la luz entra en las cámaras cuando se abren
 		var l := OmniLight3D.new()
 		l.position = p[0]
@@ -159,9 +173,13 @@ func _levanta() -> void:
 	_haz.visible = bool(hecho().get("done", false))
 
 func _salida() -> Array:
+	if String(hecho().get("en", "")) == "tajo":            # la última vez se quedó en el Templo: se sigue desde su puerta
+		tajo._visto = true
+		return [TajoCanteros.VUELTA, Vector3.FORWARD]
 	return [RuinasExteriores.LLEGADA, Vector3.RIGHT]
 
 func _teardown() -> void:
+	tajo.suelta()
 	player.manos_en = {}
 	player.guia = Vector3.INF
 	if is_instance_valid(root):
@@ -170,6 +188,7 @@ func _teardown() -> void:
 	if is_instance_valid(hud):
 		hud.close()
 	game.env.environment = _viejo.env
+	RuinasPaquete.suelta()
 	game.get_viewport().mesh_lod_threshold = _viejo.lod
 	for k in SOL:
 		game.sun.set(k, _viejo[k])
@@ -181,6 +200,10 @@ func _echadas() -> Array:
 	return PALANCAS.filter(func(p): return mec.echada(p))
 
 func _objetivo() -> void:
+	if tajo and tajo.dentro:
+		var o := tajo.objetivo()
+		hud.objective(o[0], o[1])
+		return
 	if _aparte:
 		return
 	var p: Vector3 = player.global_position
@@ -191,17 +214,43 @@ func _objetivo() -> void:
 			hud.objective("LA ENTRADA", "Cruza el puente… y no te pares")
 	elif _echadas().size() < 3:
 		hud.objective("LAS TRES AGUAS", "Devuelve el agua al Obelisco  (%d/3)" % _echadas().size())
+	elif not tajo.marcas.has("sello"):
+		hud.objective("EL FORO DESPIERTO", "Al norte, entre los fuegos, hay una puerta tallada en la roca")
 	else:
-		hud.objective("EL FORO DESPIERTO", "Explora las ruinas a tu aire")
+		hud.objective("SELLO 1 DE 7", "Explora las ruinas a tu aire")
 
 func _guarda() -> void:
 	var s := hecho().duplicate(true)
 	s.palancas = _echadas()
 	s.ext = ext.hechos.duplicate()
+	s.sala1 = tajo.marcas.duplicate()
 	s.time = float(s.get("time", 0.0)) + run_t
 	run_t = 0.0
 	SaveData.records[CLAVE] = s
 	SaveData.save()
+
+## Recuerda si la partida sigue por el Templo o por las ruinas.
+func _en_tajo(si: bool) -> void:
+	var s := hecho().duplicate(true)
+	if (String(s.get("en", "")) == "tajo") == si:
+		return
+	s.en = "tajo" if si else ""
+	SaveData.records[CLAVE] = s
+	SaveData.save()
+
+## Escena de la campaña (una vez por partida). Con la campaña cerrada no dice nada.
+func cuenta(id: String, urgente := false) -> bool:
+	return hud.dialogo.di(id, urgente)
+
+## Bruno: con la campaña, sus tres charlas en orden; después (o sin ella), lo que ya decía.
+func _on_charla(l: Array) -> void:
+	for id: String in ["r_bruno", "r_bruno2", "r_bruno3"]:
+		if Campana.abierta and not Campana.vista(id):
+			if not hud.dialogo.hablando():
+				cuenta(id)
+				_con_bruno = id == "r_bruno"
+			return
+	hud.talk(l)
 
 func _on_logro(id: String, titulo: String, detalle: String, monedas: int, px: int) -> void:
 	_guarda()
@@ -212,6 +261,8 @@ func _on_logro(id: String, titulo: String, detalle: String, monedas: int, px: in
 	SaveData.save()
 	_sfx("chime", 0.9, 1.0)
 	hud.title_card(titulo, "%s   +%d MONEDAS   +%d XP" % [detalle, monedas, px])
+	if id in ["pilares", "fragmento1"]:
+		cuenta({"pilares": "r_pilares", "fragmento1": "r_mapa"}[id])
 
 func _on_palanca(p: int) -> void:
 	agua.soltar(p)
@@ -219,6 +270,7 @@ func _on_palanca(p: int) -> void:
 	_sfx("chime", 0.9, 0.8 + 0.2 * _echadas().size())
 	_objetivo()
 	hud.flash({304: "EL AGUA DEL SUR · SE ABRE EL PASO DEL ESTE", 314: "EL AGUA DEL TIEMPO", 330: "SE ABRE LA COMPUERTA"}[p])
+	cuenta(["r_agua1", "r_agua2", "r_foro_vivo"][_echadas().size() - 1])
 	if _echadas().size() == 3:
 		var s := hecho().duplicate(true)
 		if not bool(s.get("done", false)):
@@ -273,6 +325,8 @@ func tick(dt: float) -> void:
 	if not is_instance_valid(root) or game.in_menu:
 		return
 	run_t += dt
+	if tajo.tick(dt):
+		return
 	var p: Vector3 = player.global_position
 	var d := plaza.derrumbe
 	if float(cp[0].x) < 0.0 and player.state == PlayerController.State.GROUND:
@@ -299,10 +353,16 @@ func tick(dt: float) -> void:
 		d.ceder(200, 1.6)
 	var losa := plaza.grupo(290)
 	losa.position.y = move_toward(losa.position.y, -0.11 if d.cede(200) else 0.0, 0.006)
-	if p.x > 1.5 and p.y > -0.5 and float(cp[0].x) < 0.0 and player.state == PlayerController.State.GROUND:
+	var en_foro := Vector2(p.x - 20.0, p.z).length() < 19.0 and p.y > -0.5 and player.state == PlayerController.State.GROUND
+	if en_foro and (float(cp[0].x) < 0.0 or cp[0] == TajoCanteros.VUELTA):
 		cp = [Vector3(3.5, 0.1, 0), Vector3.RIGHT]
+		_en_tajo(false)
 		_objetivo()
 		hud.flash("PUNTO DE CONTROL")
+		if _puente_roto:
+			cuenta("r_puente")
+		cuenta("r_foro")
+	game.ui.touch.usable = {"cadena": "TIRAR", "rueda": "GIRAR"}.get(mec.pz[mec.cerca_de_palanca()].get("estilo", ""), "ACCIONAR") if mec.cerca_de_palanca() >= 0 else ""
 	if mec.cerca_de_palanca() >= 0:
 		hud.hint({"cadena": "AGARRAR: tira de la cadena", "rueda": "AGARRAR: gira la rueda"}.get(mec.pz[mec.cerca_de_palanca()].get("estilo", ""), "AGARRAR: echa la palanca"))
 	agua.clepsidra(float(mec.pz[311].get("queda", 0.0)))
@@ -311,9 +371,15 @@ func tick(dt: float) -> void:
 			_vistos.append(l[2])
 			hud.flash(l[2])
 			hud.hint(l[3])
+			if l[2] == "LA GALERÍA DE LOS GUARDIANES":
+				cuenta("r_guardianes")
+	if _con_bruno and Campana.vista("r_bruno") and p.distance_to(RuinasExteriores.BRUNO) > 7.0:
+		_con_bruno = false
+		cuenta("r_bruno_radio")
 	_en_foso = _en_foso + dt if p.y < -4.0 else 0.0
 	if _en_foso > 0.8 and _en_foso - dt <= 0.8:
 		hud.hint("Trepa por los sillares junto al puente: sube y termina de pasarlo")
+		cuenta("r_foso", true)
 	if not _busy and p.y < -11.0:
 		_fall()
 
@@ -324,6 +390,8 @@ func _hacia_la_rueda(p: Vector3) -> Vector3:
 	return Vector3(62.4, 1.9, -4.3) if p.x > 58.8 else Vector3(57.4, 2.4, 5.4)
 
 func marker() -> Variant:
+	if tajo.dentro:
+		return tajo.marca()
 	var pp: Vector3 = player.global_position
 	if pp.y < -1.0 and pp.x < 14.0:                      # en el foso: por dónde se sube
 		return SUBIDAS[0 if pp.z < 0.0 else 1]
@@ -338,6 +406,8 @@ func marker() -> Variant:
 		if l < cerca:
 			cerca = l
 			mejor = q[1]
+	if mejor == null and _echadas().size() == 3 and not tajo.marcas.has("sello"):
+		return TajoCanteros.SITIO + Vector3.UP * 3.0
 	return mejor
 
 func _on_sonido(cual: String, vol: float, tono: float) -> void:

@@ -1,0 +1,56 @@
+# DIMENSIÓN 5 · EL UMBRAL · LA VOZ
+@ u_llegada | radio | Lo que quedó | Al llegar al Pórtico
+TÚ: ¿Sebas?
+SEBASTIÁN (sorpresa): Te oigo. Te oigo antes de que hables. Hay… ¿has dicho «es bonito»?
+TÚ: Todavía no.
+SEBASTIÁN (sonrisa): Vale. Esto va a ser raro.
+@ u_ciudad | radio | Una sola ciudad | Al ver la ciudad partida desde el Pórtico
+TÚ: Es la ciudad del mural. La primera. Está en trozos, pero los trozos encajan. Una calle acaba aquí y sigue allí enfrente, del revés.
+SEBASTIÁN (pensativo): Entonces no está flotando. Está rota. Y nadie le ha dicho que se caiga.
+@ u_gravedad | radio | Cada calle, su abajo | Primer cambio de suelo
+TÚ: Cada trozo tiene su propio abajo. Salto de una calle y caigo en una pared. Y la pared es la calle.
+SEBASTIÁN (serio): Me estoy mareando yo, y estoy en una silla.
+@ u_barrios | radio | Vecinos | Al reconocer los cinco barrios
+TÚ: Aquí hay canales, como en las Ruinas. Enfrente, tapas en los tejados. Y al lado hay trenes. Eran vecinos, Sebas. Las cinco casas. Se pedían la sal.
+@ u_testigo | eco | El último de la quinta casa | En la Casa de los Testigos
+EL TESTIGO: Cuatro casas se fueron. La quinta se quedó a contarlo. Luego ya no hubo a quién.
+TÚ: ¿Qué pasó aquí?
+EL TESTIGO: Que estuvimos de acuerdo. Una sola vez. En no volver a estarlo nunca.
+@ u_runa | escena | Cómo se hizo la Runa | En el Taller de los Cinco
+* El suelo es el molde de la Runa: cinco surcos y un hueco en el centro. Al recorrer cada surco, el molde se enciende y cuenta.
+EL TESTIGO: Él oye todos los deseos. Todos, siempre, a la vez. Para él es lluvia.
+EL TESTIGO: Hicimos la Runa para que cinco voces sonaran como una. Así podía oírnos.
+TÚ: No sirve para llamarlo. Sirve para que os entienda.
+EL TESTIGO: Tardamos cien años en saber eso. Tú has venido corriendo.
+@ u_deseo | escena | El último deseo | En el Estrado, al completar el molde
+EL TESTIGO: Pedimos que ninguno tuviera que ceder ante otro. Nunca más.
+TÚ: Y os dio un mundo a cada uno.
+EL TESTIGO: No quitó nada. Hizo sitio. Él siempre hace sitio.
+SEBASTIÁN (pensativo): Entonces cada deseo mueve algo.
+TÚ: Cada deseo mueve todo lo demás.
+@ u_duda | radio | La pregunta, otra vez | De camino a la estructura central
+TÚ: ¿Has oído lo que cuesta pedir?
+SEBASTIÁN (serio): Lo he oído.
+TÚ: ¿Y aun así?
+SEBASTIÁN (abatido): …Y aun así.
+TÚ: ¿Me lo cuentas?
+SEBASTIÁN: No. Pero te agradezco que me lo sigas preguntando.
+@ u_aguja | radio | La Aguja | Durante la ascensión a la estructura central
+SEBASTIÁN (tenso): Se te corta la voz.
+TÚ: No se corta. Aquí el sonido no llega lejos. Doy un paso y no lo oigo.
+SEBASTIÁN (serio): Sigue hablando, entonces. De lo que sea.
+TÚ: Cuando era pequeño me caí de un naranjo. Desde entonces me gusta subir a las cosas.
+SEBASTIÁN (sonrisa): Eso no tiene ningún sentido.
+TÚ: Lo sé. Ya casi estoy.
+@ u_fragmento | escena | La Voz | En lo alto de la Aguja
+* Piedra negra que no devuelve ni luz ni sonido. Alrededor, silencio completo: ni pasos, ni viento, ni respiración. Al cogerla, el jugador oye una sola cosa: a sí mismo, diciendo la primera frase que dijo en el estudio.
+TÚ: «¿Esto era el salón?»
+* El sonido vuelve de golpe.
+SEBASTIÁN (sorpresa): ¿…me oyes? ¡Dime algo!
+TÚ: Los tengo todos.
+@ u_regreso | escena | Lo que encontró el Testigo | Al salir de la Aguja
+EL TESTIGO: ¿Vas a pedir?
+TÚ: Yo no. Mi amigo.
+EL TESTIGO: ¿Y qué vas a hacer tú?
+TÚ: Llevarlo hasta allí.
+EL TESTIGO: Ah. En mi casa tampoco pedíamos. Alguien tenía que mirar.

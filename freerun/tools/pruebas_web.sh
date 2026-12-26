@@ -20,7 +20,11 @@ cambia("export_presets.cfg", r'(name="Web".*?custom_features=")[^"]*"', r'\1prue
 P
 timeout 900 "$GODOT" --headless --import
 timeout 600 "$GODOT" --headless --export-release "Web" "$OUT/index.html"
+timeout 300 "$GODOT" --headless --export-pack "Web PC" "$OUT/index_pc.pck"
 timeout 300 "$GODOT" --headless --export-pack "Ruinas movil" "$OUT/ruinas_movil.pck"
 timeout 300 "$GODOT" --headless --export-pack "Ruinas PC" "$OUT/ruinas_pc.pck"
+timeout 300 "$GODOT" --headless --export-pack "VOR movil" "$OUT/vor_movil.pck"
+timeout 300 "$GODOT" --headless --export-pack "VOR PC" "$OUT/vor_pc.pck"
 test -s "$OUT/index.wasm" && test -s "$OUT/ruinas_movil.pck" && test -s "$OUT/ruinas_pc.pck"
+python3 tools/web_ligera.py "$OUT"
 python3 tools/patch_pwa.py "$OUT/index.service.worker.js"

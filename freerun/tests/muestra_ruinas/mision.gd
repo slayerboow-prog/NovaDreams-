@@ -1,6 +1,6 @@
 extends Node3D
 ## El Foro jugado de principio a fin con el personaje real: puente, peso, tiempo y otra orilla.
-##   godot res://tests/muestra_ruinas/mision.tscn -- --parte=puente|peso|reloj|orilla|foso|caida|escombros|dentro|losa|todo [--out=<dir>]
+##   godot res://tests/muestra_ruinas/mision.tscn -- --parte=puente|peso|reloj|orilla|foso|caida|escombros|dentro|losa|tajo|todo [--out=<dir>]
 var game: Node
 var player: PlayerController
 var run: RuinasRun
@@ -357,6 +357,66 @@ func _losa() -> void:
 			b.free()
 
 ## Metido dentro de cada trozo ya caído (como si el derrumbe lo hubiera cubierto): tiene que salir solo y poder correr y saltar.
+## Del Foro al Tajo de los Canteros, dentro de la Sala del Salto, fuera y otra vez dentro con la partida guardada
+func _tajo() -> void:
+	await pon(Vector3(20, 0.1, -37.5), Vector3.FORWARD)
+	corre = true
+	ok(await ve(Vector3(20, 0, -52), 0.8, 500), "se corre por la calzada hasta el tajo")
+	await foto("t_tajo")
+	ok(run.tajo._visto and run.cp[0] == TajoCanteros.VUELTA, "el tajo se presenta y guarda el punto")
+	corre = false
+	meta = Vector3(20, 0, -68)
+	for i in 300:
+		await get_tree().physics_frame
+		if run.tajo.dentro and not run._busy: break
+	meta = Vector3.INF
+	await frames(60)
+	await foto("t_dentro")
+	var s: SalaSalto = run.tajo.sala
+	ok(run.tajo.dentro and s != null and player.state == PlayerController.State.GROUND, "se entra andando en la Sala del Salto")
+	ok(not run.plaza.visible and s.visible and run.marker() != null, "dentro solo se dibuja la sala y hay rombo de guía")
+	if s == null: return
+	await ve(TajoCanteros.SALA + Vector3(9.4, 0, 6.5), 0.4)
+	await foto("t_sala")
+	s._hecho("parejas")
+	s._hecho("K03")
+	game.place_player_at(TajoCanteros.SALA + Vector3(-8.6, 0.1, 7.0), Vector3.FORWARD)
+	await frames(20)
+	game.place_player_at(TajoCanteros.SALA + Vector3(5, -13.0, 40), Vector3.FORWARD)
+	await frames(60)
+	ok(s.to_local(player.global_position).distance_to(Vector3(-8.6, 0, 7.0)) < 0.6, "si se cae, vuelve al último punto de la sala")
+	game.place_player_at(TajoCanteros.SALA + Vector3(12.0, 0.1, 6.5), Vector3.RIGHT)
+	await frames(10)
+	meta = TajoCanteros.SALA + Vector3(20, 0, 6.5)
+	for i in 300:
+		await get_tree().physics_frame
+		if not run.tajo.dentro and not run._busy: break
+	meta = Vector3.INF
+	await frames(30)
+	await foto("t_sale")
+	ok(not run.tajo.dentro and run.plaza.visible and not s.visible and player.global_position.distance_to(TajoCanteros.VUELTA) < 1.5, "se sale por la puerta y vuelve el mapa")
+	ok((RuinasRun.hecho().get("sala1", {}) as Dictionary).has("parejas") and RuinasRun.hecho().get("en", "") == "tajo", "la partida queda guardada")
+	await _salir()
+	run = RuinasRun.entrar(game)
+	player = game.player
+	game.router.scripted = _drive
+	await frames(40)
+	ok(player.global_position.distance_to(TajoCanteros.VUELTA) < 2.0, "al volver a la región se sigue desde el tajo")
+	meta = Vector3(20, 0, -68)
+	for i in 400:
+		await get_tree().physics_frame
+		if run.tajo.dentro and not run._busy: break
+	meta = Vector3.INF
+	await frames(20)
+	ok(run.tajo.dentro and run.tajo.sala.hechos.has("parejas") and bool(run.tajo.sala.cofres["K03"].on), "y la sala está como se dejó")
+	await _salir()
+	run = RuinasRun.entrar(game)
+	player = game.player
+	game.router.scripted = _drive
+	await frames(30)
+	ok(run.plaza.visible and not run.tajo.dentro, "salir de la región desde dentro del Templo no deja nada roto")
+	await pon(Vector3(20, 0.1, -37.5), Vector3.FORWARD)
+
 func _dentro() -> void:
 	var der = run.plaza.derrumbe
 	await pon(Vector3(-41, 0.1, 0.0), Vector3.RIGHT)

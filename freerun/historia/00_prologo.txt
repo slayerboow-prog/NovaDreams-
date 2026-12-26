@@ -1,0 +1,83 @@
+# PRÓLOGO · CINCO TRAZOS
+@ p_estudio | escena | El estudio de Sebastián | Primera vez que se entra en ORIGINS | cuerpo
+* Noche. Un piso bajo lleno de cajas de archivo. Lluvia en la claraboya. Tres pantallas encendidas y una pared cubierta de fotografías unidas con hilo rojo. El jugador entra y se mueve con libertad.
+SEBASTIÁN (sonrisa): ¡Por fin! Cierra, que se me vuelan los papeles. Y no pises Mesopotamia.
+TÚ: ¿Esto era el salón?
+SEBASTIÁN (sonrisa): Sigue siendo el salón. Debajo.
+TÚ: Me has escrito «ven ya» a las tres de la mañana. Dime que hay un incendio, por lo menos.
+SEBASTIÁN: Mejor. Mira la pared. Y dime tú lo que ves, que yo ya no me fío de mí.
+@ p_foto1 | charla | La vasija | Al examinar la primera fotografía
+TÚ: Una vasija rota con un garabato.
+SEBASTIÁN: Un garabato de cuatro mil años. Quédate con la forma y mira la siguiente.
+@ p_foto2 | charla | El plano | Al examinar la segunda fotografía
+TÚ: Esto es el plano de una presa. Y tiene el mismo garabato en una esquina.
+SEBASTIÁN (serio): Mil novecientos ochenta y seis. Un ingeniero que no había visto la vasija en su vida.
+@ p_foto3 | charla | El hueso | Al examinar la tercera fotografía
+TÚ: ¿Un hueso?
+SEBASTIÁN (pensativo): Un hueso grabado. El laboratorio lo ha fechado tres veces y las tres ha pedido perdón.
+TÚ: ¿Por qué?
+SEBASTIÁN (sonrisa): Porque sale más viejo que las manos.
+@ p_encaje | escena | El mismo dibujo | Tras ver las tres fotografías, en la mesa de luz
+* Mesa de luz. El jugador gira y superpone cinco láminas transparentes, una por hallazgo. Ninguna repite el trazo. Al encajar la última, los cinco trazos forman un solo símbolo con un hueco en el centro.
+SEBASTIÁN (pensativo): Llevo un año pensando que eran cinco copias del mismo dibujo. Y no me cuadraba ninguna.
+TÚ: Porque no son copias. Son trozos.
+SEBASTIÁN (sorpresa): …
+SEBASTIÁN (sonrisa): Un año. Y tú llevas aquí cuatro minutos.
+TÚ: Es que tú duermes poco.
+@ p_vor | escena | El nombre | Al completar el símbolo
+* Sebastián abre una carpeta gastada. Dentro, el calco de un relieve: cinco figuras con la mano levantada alrededor de algo que el escultor no quiso, o no supo, terminar: un manto inmenso, dos manos abiertas, un círculo en el pecho. La cara está en blanco.
+SEBASTIÁN (pensativo): Esto acompañaba al hueso. Cinco personas y… eso.
+TÚ: Le falta la cara.
+SEBASTIÁN (serio): No le falta. El que lo talló dejó escrito que no se podía dibujar, porque cada uno lo vio distinto.
+TÚ: ¿Y pone cómo se llama?
+SEBASTIÁN: VÖR. «El que escucha». Le pides algo y te lo concede. Lo que sea.
+TÚ: Lo que sea.
+SEBASTIÁN (serio): Lo que sea. Pero solo si juntas los cinco trozos.
+@ p_decision | escena | La pregunta | Continúa la anterior | cuerpo
+TÚ: Vale. Supongamos que me lo creo. ¿Tú qué pedirías?
+* Sebastián recoge las láminas una a una. Tarda más de lo necesario.
+SEBASTIÁN (abatido): Eso me lo voy a guardar.
+TÚ: ¿Es una moto?
+SEBASTIÁN (sonrisa): No es una moto.
+TÚ: ¿Y para qué me necesitas a mí? Yo de vasijas, lo justo.
+SEBASTIÁN (serio): Porque los trozos no están en vitrinas. Están en sitios a los que se llega saltando. Y yo me canso subiendo a este piso.
+TÚ: Es un bajo.
+SEBASTIÁN (sonrisa): Pues imagínate.
+TÚ: Un año buscando esto y no me habías dicho nada.
+SEBASTIÁN (abatido): Quería estar seguro. Si me equivocaba, prefería equivocarme sin público.
+TÚ: Pues ya tienes público. ¿Por dónde empezamos?
+@ p_presa | escena | La presa | Al salir del estudio. Viaje a la presa abandonada | cuerpo
+* Amanece. Una presa de hormigón entre montañas, seca por un lado. La valla está caída. El dibujo de la esquina del plano está también pintado en la puerta, tapado con cal.
+SEBASTIÁN (pensativo): Nunca dio luz a nadie. Gastaba más de la que hacía. Por eso la cerraron.
+TÚ: ¿Y en qué la gastaba?
+SEBASTIÁN: A eso venimos. La puerta está soldada. ¿Ves algo ahí arriba?
+TÚ: Una rejilla suelta. Y una tubería. Y una mala idea.
+SEBASTIÁN (abatido): Ten cuidado, ¿quieres?
+@ p_presa_dentro | radio | El pinganillo | Al entrar por la rejilla. Recorrido de aprendizaje
+SEBASTIÁN: ¿Me oyes? Son de los baratos, pero llegan.
+TÚ: Te oigo masticar.
+SEBASTIÁN (sonrisa): Son nervios. Busca un cuadro de luces y ábreme desde dentro.
+@ p_nexo | escena | El Nexo Dimensional | Al dar la luz de la sala principal
+* La sala de turbinas, vacía de turbinas. En su lugar, tres anillos de acero de treinta metros, uno dentro de otro, colgados sobre un pozo. Los focos se encienden por filas y tardan en llegar arriba. Jugador y Sebastián, muy pequeños, en la pasarela.
+TÚ: Eso no hace electricidad.
+SEBASTIÁN (sorpresa): No.
+TÚ: Dime que sabes lo que es.
+SEBASTIÁN (serio): Aquí pone «Nexo». Y un destino por cada trazo. Es… creo que es una puerta.
+* En una consola, una placa: M.I.A.S.M.A. · MANDO DE INVESTIGACIÓN DE ANOMALÍAS, SISTEMAS Y MUNDOS ADYACENTES. Debajo, un reloj de pared parado a las 04:17.
+TÚ: ¿Quién se deja una cosa así y se va?
+SEBASTIÁN (pensativo): Alguien que se fue con prisa.
+@ p_energia | radio | Tres frenos | Mientras se sueltan los tres frenos de los anillos
+SEBASTIÁN: Los anillos tienen un freno cada uno. Están arriba, claro. Todo está siempre arriba.
+TÚ: Tú tranquilo, que yo subo.
+SEBASTIÁN (serio): Eso es exactamente lo que no me tranquiliza.
+@ p_activa | escena | La primera puerta | Con los tres frenos sueltos | cuerpo
+* Los anillos arrancan uno a uno. El polvo de once años cae a la vez y se queda quieto en el aire. Entre los anillos deja de verse la pared del fondo: se ve una jungla, de día.
+SEBASTIÁN (sorpresa): Funciona. ¡Funciona! …No me esperaba que funcionara.
+TÚ: ¿Y ahora me lo dices?
+SEBASTIÁN (pensativo): Las coordenadas del primer trazo salen de la vasija. Es lo único que tenemos completo. No sé qué hay al otro lado.
+TÚ: Árboles.
+SEBASTIÁN (sonrisa): Aparte de árboles.
+TÚ: Si no vuelvo, la moto es tuya.
+SEBASTIÁN (serio): Que no quiero una moto. …Oye. Si algo no te gusta, te das la vuelta. No hay trozo de piedra que valga eso.
+TÚ: Vuelvo para cenar.
+* El jugador corre por la pasarela y salta entre los anillos. El control no se pierde: el salto lo da el jugador.

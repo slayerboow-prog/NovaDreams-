@@ -155,6 +155,8 @@ func reset(kind := "run", speed := 0.0) -> void:
 	twist_extra_halves = 0
 	twist_combined = false
 	post_twist_flip = false
+	apura = false
+	forma = 0
 	twist_end_at = -1.0
 	tb_meta = INF
 	clava_al_soltar = false
@@ -504,7 +506,7 @@ const MANTENIDO := 12.6                # rad/s: dos vueltas por segundo, bien ag
 const MORTAL_FIN := 0.02               # s antes de tocar el suelo en que queda vertical
 const TB_FIN := 0.03                   # s antes de tocar el suelo en que acaba el tirabuzón
 const TB_ABRE := 0.12                  # s que se guarda para abrirse tras varias vueltas
-const TB_VISTO := 20.0                 # rad/s: tres vueltas por segundo; a más ya no se distinguen, solo si no hay otra
+const TB_VISTO := 19.2                 # rad/s: dos vueltas y media largas por segundo; a más ya no se distinguen, solo si no hay otra
 const TB_MAX := 25.0                   # rad/s: 4 vueltas por segundo, un tirabuzón de élite
 const TB_MIN := 9.0                    # GIRO apenas inclinado: una vuelta tranquila
 const TB_DESDE := 0.55                 # rad de mortal: antes de esto aún está de pie y no gira
@@ -513,6 +515,13 @@ const TB_DECIDE := 0.1                 # s para acabar de inclinar GIRO antes de
 var tb_meta := INF                     # ángulo (con signo) en que acaba el tirabuzón; INF = sin plan
 var tb_t := 0.0                        # s desde que se fijó el plan
 var clava_al_soltar := false           # hay otro mortal pedido: al soltar GIRO se clava y sigue agrupado
+## PIRU DENTRO, MORTAL FUERA: con vuelo de sobra (rondada, carrera, altura) un solo tirabuzón se hace en la primera
+## parte del salto; así, al verlo terminar, aún se puede pedir otro mortal con el botón y sale agrupado.
+const PIRU_DENTRO := 0.4               # parte del vuelo en que acaba
+const PIRU_VUELO := 0.84               # s de vuelo desde los que se hace así
+const APURA := 20.0                    # rad/s: tope del mortal que se añade detrás (algo más de tres vueltas por segundo, muy agrupado)
+var forma := 0                         # tirabuzón pedido encogido (+1, dedo arriba) o estirado (-1, abajo); 0 = según las vueltas
+var apura := false                     # hay un mortal añadido tras el tirabuzón
 var _mortal_t0 := -1.0                 # momento del vuelo en que empezó el mortal
 
 func reparte() -> bool:
@@ -531,11 +540,13 @@ func vueltas_atras() -> float:
 ## pierde al abrirse, como un cuerpo que conserva su impulso.
 ## Con varios tirabuzones (`entra`) el mortal va por delante: coge vuelta desde el despegue, para que se lea como
 ## mortal con tirabuzón y no como un tirabuzón suelto.
-static func _peso(k: float, vueltas: int, entra := false) -> float:
+static func _peso(k: float, vueltas: int, entra := false, dentro := false) -> float:
+	if dentro:
+		return lerpf(1.0, 1.4, smoothstep(0.0, 0.10, k)) * lerpf(1.0, 0.55, smoothstep(0.38, 0.62, k))
 	if entra:
 		# el latigazo de la patada: el tronco pasa rápido por tumbado y cuando las piernas se juntan ya están en línea con él
-		var latigo := 1.0 + 0.55 * smoothstep(0.08, 0.14, k) * (1.0 - smoothstep(0.21, 0.32, k))
-		return lerpf(1.2, 1.7, smoothstep(0.0, 0.08, k)) * lerpf(1.0, 0.5, smoothstep(0.2, 0.55, k)) * latigo
+		var latigo := 1.0 + 0.22 * smoothstep(0.08, 0.16, k) * (1.0 - smoothstep(0.21, 0.32, k))
+		return lerpf(1.1, 1.45, smoothstep(0.0, 0.10, k)) * lerpf(1.0, 0.5, smoothstep(0.2, 0.55, k)) * latigo
 	var fin := 0.7 if vueltas <= 1 else 0.8
 	return lerpf(0.6, 1.0, smoothstep(0.0, 0.16, k)) * lerpf(1.0, fin, smoothstep(0.7, 1.0, k))
 
@@ -547,16 +558,32 @@ func estirado() -> float:
 	var medio: float = TAU * maxf(maxf(goal.pitch, goal.roll), 1.0) / maxf(air_time - _mortal_t0 + _time_left, 0.1)
 	return smoothstep(6.2, 4.3, medio)
 
+## Sideflip: primero se sube recto y el giro arranca ya en el aire, al meter las rodillas.
+func _primero_sube(k: float) -> float:
+	return lerpf(0.65, 1.0, smoothstep(0.02, 0.16, k)) if style == "side" else 1.0
+
 ## Velocidad (rad/s) para que `falta` radianes acaben justo al llegar al suelo, con esa forma.
 func _ritmo_mortal(falta: float, queda: float, vueltas: int) -> float:
 	var ido := maxf(air_time - _mortal_t0, 0.0)
 	var todo := ido + queda
 	var k := ido / todo
 	var entra := vueltas == 1 and vueltas_atras() > 1.15
+	var dentro := vueltas == 1 and piru_dentro()
 	var suma := 0.0
 	for i in 12:
-		suma += _peso(k + (1.0 - k) * (float(i) + 0.5) / 12.0, vueltas, entra)
-	return falta * _peso(k, vueltas, entra) / maxf(suma / 12.0 * queda, 0.001)
+		suma += _peso(k + (1.0 - k) * (float(i) + 0.5) / 12.0, vueltas, entra, dentro) * _primero_sube(k + (1.0 - k) * (float(i) + 0.5) / 12.0)
+	return falta * _peso(k, vueltas, entra, dentro) * _primero_sube(k) / maxf(suma / 12.0 * queda, 0.001)
+
+## Mortal atrás con un solo tirabuzón y vuelo para hacerlo pronto.
+func piru_dentro() -> bool:
+	if int(dir.pitch) <= 0 or dir.twist == 0 or tb_meta == INF or absf(tb_meta) > TAU * 1.05 or absf(tb_meta) < TAU * 0.7:
+		return false
+	return maxf(air_time - _mortal_t0, 0.0) + _time_left >= PIRU_VUELO and _mortal_t0 >= 0.0
+
+## Tope de giro de un mortal pedido ahora: el segundo (también detrás de un tirabuzón) se hace cerrándose del todo y apurando;
+## del tercero en adelante hace falta altura de verdad.
+func tope_mortal() -> float:
+	return APURA if maxi(goal.pitch, goal.roll) == 1 and (dir.twist == 0 or absf(tb_meta) < TAU * 1.05) else HUMAN_FLIP_MAX
 
 ## GIRO inclinado dentro de un mortal: vueltas enteras que caben y velocidad constante hasta el suelo.
 ## Al soltarlo acaba en el medio tirabuzón que tocaba, repartido en lo que queda de vuelo.
@@ -589,7 +616,7 @@ func _tirabuzon(x: float, u: float, dt: float) -> void:
 		else:
 			var aqui: float = total.twist * s
 			var paso := QUARTER if aqui < QUARTER * 0.8 else PI
-			tb_meta = ceilf((aqui + absf(rate.twist) * 0.02) / paso - 0.02) * paso * s
+			tb_meta = ceilf((aqui + absf(rate.twist) * 0.02) / paso - 0.15) * paso * s
 	twist_hold = u > 0.0
 	var falta: float = tb_meta - total.twist
 	if absf(falta) < 0.004:
@@ -606,6 +633,8 @@ func _tirabuzon(x: float, u: float, dt: float) -> void:
 	if absf(tb_meta) > TAU * 1.5:
 		# varias vueltas: acaba un poco antes y se abre buscando el suelo, si no hace falta correr más de la cuenta para ello
 		v = maxf(v, minf(absf(falta) / maxf(queda - TB_ABRE, dt), TB_VISTO))
+	if piru_dentro():
+		v = maxf(v, minf(absf(falta) / maxf((air_time - _mortal_t0 + _time_left) * PIRU_DENTRO - (air_time - _mortal_t0), dt), TB_VISTO))
 	if patada() and absf(tb_meta) > TAU * 1.5 and int(dir.pitch) > 0:
 		# la patada lanza el giro: nace suave con la pierna subiendo (girado del todo, la cadera no podría sostenerla en la
 		# diagonal) y al cerrar las piernas ya va a su ritmo, constante hasta el suelo y sin acelerones
@@ -872,6 +901,7 @@ func can_add_flip(ax := "") -> bool:
 	return left_rot / maxf(_time_left, 0.05) <= lim
 
 func request_flip(force := false) -> void:
+	apura = tope_mortal() > HUMAN_FLIP_MAX
 	if dir.twist != 0:
 		_mark_post_twist()
 	for ax in ["pitch", "roll"]:
@@ -929,7 +959,7 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 		var ntw := maxf(float(goal.twist) * twist_period, absf(total.twist)) / TAU + float(twist_queue.size())
 		if twist_manual and twist_hold and absf(total.twist) > TAU * 1.02:
 			ntw = maxf(ntw, 1.3)         # sigue girando pasada la 1.ª vuelta: busca más de 1 tirabuzón
-		tuck_target = lerpf(0.5, 0.2, clampf((ntw - 1.0) / 0.25, 0.0, 1.0))
+		tuck_target = lerpf(0.5, 0.2, clampf((ntw - 1.0) / 0.25, 0.0, 1.0)) if forma == 0 else (0.85 if forma > 0 else 0.08)
 	# Modo gestos: el botón de mortal agrupa de golpe (~0,12 s), como un atleta que se encoge
 	var close_rate := 9.5 if layout_twist else 9.0
 	tuck_amount = move_toward(tuck_amount, tuck_target, dt * (close_rate if tuck_target > tuck_amount else 6.0))
@@ -1082,7 +1112,7 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 				_mortal_t0 = air_time - dt
 			var falta: float = goal[ax] * TAU - prog
 			var queda := maxf(raw_left - MORTAL_FIN, dt)
-			var v := minf(_ritmo_mortal(falta, queda, goal[ax]), HUMAN_FLIP_MAX * minf(spin_bonus, 1.1))
+			var v := minf(_ritmo_mortal(falta, queda, goal[ax]), APURA * 1.1 if apura else HUMAN_FLIP_MAX * minf(spin_bonus, 1.1))
 			spotting = falta < TAU * 0.3
 			var da := minf(v * dt, falta)
 			rate[ax] = s * v

@@ -99,7 +99,7 @@ func _physics_process(dt: float) -> void:
 	_cam_accum += intent.camera_delta
 	_cam_recenter = _cam_recenter or intent.camera_recenter
 
-const KONG_HOLD := 0.16                 # s manteniendo SALTO para que el kong quede preparado
+const KONG_HOLD := 0.5                  # s manteniendo SALTO: se lanza de cabeza y, si hay un obstáculo a su altura, kong
 var _key_hold := 0.0
 
 func _read_intent(_dt: float) -> void:
@@ -144,6 +144,7 @@ func _read_intent(_dt: float) -> void:
 	intent.twist = Input.get_action_strength("twist_right") - Input.get_action_strength("twist_left")
 	intent.twist_held = absf(intent.twist) > 0.01
 	intent.stick_twist = false
+	intent.twist_forma = 0
 
 	var sens := Settings.camera_sensitivity
 	var cam := _mouse_delta * 0.0032 * sens
@@ -173,6 +174,7 @@ func _read_intent(_dt: float) -> void:
 		intent.kick = intent.kick or t.kick
 		intent.vault_pressed = intent.vault_pressed or t.vault_pressed
 		intent.grab_pressed = intent.grab_pressed or t.grab_pressed
+		intent.usar = intent.usar or t.usar
 		intent.grab_held = intent.grab_held or t.grab_held
 		if t.rot.length() > 0.01:
 			intent.rot = t.rot
@@ -199,5 +201,6 @@ func _read_intent(_dt: float) -> void:
 			if absf(t.rot.x) > absf(intent.twist):
 				intent.twist = t.rot.x
 			intent.twist_held = intent.twist_held or t.twist_held
+			intent.twist_forma = t.twist_forma
 			intent.rot_flick = t.rot_flick
 	intent.move = mv.limit_length(1.0)

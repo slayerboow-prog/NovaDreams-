@@ -28,4 +28,16 @@ static func _postura(sk: Skeleton3D, m: ShaderMaterial, b: Dictionary) -> void:
 	ag = move_toward(ag, quiere, sk.get_process_delta_time() * (5.0 if quiere > ag else 12.0))
 	m.set_meta("agrupa", ag)
 	m.set_shader_parameter("agrupa", ag * ag)
+	# Viento: el que hace el propio atleta al moverse (y una brisa siempre), con rachas; riza la tela por delante y por detrás
+	var dt := sk.get_process_delta_time()
+	var aqui := sk.global_position
+	var vel: float = minf(aqui.distance_to(m.get_meta("sitio", aqui)) / maxf(dt, 0.001), 14.0)
+	m.set_meta("sitio", aqui)
+	var ola: float = m.get_meta("ola", 0.0)
+	var racha := 0.75 + 0.25 * sin(ola * 0.23) * sin(ola * 0.071 + 1.0)
+	var vi: float = lerpf(m.get_meta("viento", 0.0), (0.22 + 0.78 * smoothstep(0.5, 8.0, vel)) * racha, 1.0 - exp(-5.0 * dt))
+	m.set_meta("viento", vi)
+	m.set_meta("ola", fposmod(ola + dt * lerpf(2.2, 15.0, vi), TAU * 500.0))
+	m.set_shader_parameter("viento", vi)
+	m.set_shader_parameter("ola", ola)
 	m.set_shader_parameter("brazos", smoothstep(-0.55, 0.45, brazo))
