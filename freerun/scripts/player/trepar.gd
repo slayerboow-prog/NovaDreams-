@@ -489,6 +489,9 @@ func salto_borde(v: Vector2) -> bool:
 	if a.is_empty() or float(a.fino) > 0.0:
 		return false
 	n = a.n
+	# con la cámara de lado, el joystick hacia la pared es «sube» o «sigue por ella», no un salto lateral
+	if absf(Vector3(cos(p.camera_yaw), 0.0, -sin(p.camera_yaw)).dot(_tg())) < 0.4 and p.wish_dir().dot(-n) > 0.6:
+		return false
 	var d := _tg() * signf(v.x)
 	var e: Vector3 = a.e
 	var pie := Vector3(e.x, e.y - 1.75, e.z) + n * 0.5
