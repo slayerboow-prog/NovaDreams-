@@ -2876,7 +2876,8 @@ func _tronco(p: Dictionary, spd: float, w: float) -> void:
 	var dl := (-(meta - curva) - pv.x) * w
 	p.pelvis = Vector3(pv.x + dl, pv.y * lerpf(1.0, TRONCO_GIRO, w), pv.z)
 	p.spine = Vector3(lerpf(sv.x, -curva, w), sv.y * lerpf(1.0, TRONCO_GIRO, w), sv.z * lerpf(1.0, 0.5, w))
-	p.neck = Vector3(lerpf(nv.x, meta * 0.62, w), nv.y * lerpf(1.0, TRONCO_GIRO, w), nv.z)
+	# al salir, la barbilla recogida: la cabeza sigue la línea de la espalda y se levanta con el tronco
+	p.neck = Vector3(lerpf(nv.x, meta * lerpf(0.12, 0.62, smoothstep(5.0, 24.0, _tronco_m)), w), nv.y * lerpf(1.0, TRONCO_GIRO, w), nv.z)
 	var sigue := 0.62 if dl < 0.0 else 1.0
 	for h in ["hip_l", "hip_r"]:
 		p[h] = (p[h] as Vector3) - Vector3(dl * sigue, 0, 0)
@@ -2899,8 +2900,10 @@ func _athletic_run(p: Dictionary, spd: float) -> void:
 	# y delante vuelve por inercia, menos; paralelo al costado, sin cruzar las manos ni abrir los codos
 	var arm_l := -hd * g
 	var arm_r := hd * g
-	arm_l = clampf(arm_l * (0.62 if arm_l > 0.0 else 0.78), -0.86, 0.6) - 0.08
-	arm_r = clampf(arm_r * (0.62 if arm_r > 0.0 else 0.78), -0.86, 0.6) - 0.08
+	# Los primeros metros de la salida y de cada cambio de dirección: brazadas muy grandes, de la cara a detrás de la espalda
+	var ex := (1.0 - smoothstep(7.0, 20.0, _tronco_m)) * _smooth((spd - 3.0) / 1.5) if player.state == PlayerController.State.GROUND else 0.0
+	arm_l = clampf(arm_l * (0.62 if arm_l > 0.0 else 0.78) * (1.0 + 0.75 * ex), lerpf(-0.86, -1.32, ex), lerpf(0.6, 1.12, ex)) + 0.02
+	arm_r = clampf(arm_r * (0.62 if arm_r > 0.0 else 0.78) * (1.0 + 0.75 * ex), lerpf(-0.86, -1.32, ex), lerpf(0.6, 1.12, ex)) + 0.02
 	var w := _smooth(amt * 2.5)
 	for sd in [["l", arm_l, -1.0], ["r", arm_r, 1.0]]:
 		var sk: String = "shoulder_" + String(sd[0])
@@ -2908,10 +2911,10 @@ func _athletic_run(p: Dictionary, spd: float) -> void:
 		var sv: Vector3 = p[sk]
 		var a: float = sd[1]
 		var back := maxf(-a, 0.0)
-		p[sk] = Vector3(lerpf(sv.x, a, w), lerpf(sv.y, -float(sd[2]) * GIRO_BRAZO, w), lerpf(sv.z, float(sd[2]) * (0.09 + 0.07 * back), w))
+		p[sk] = Vector3(lerpf(sv.x, a, w), lerpf(sv.y, -float(sd[2]) * GIRO_BRAZO, w), lerpf(sv.z, float(sd[2]) * (0.22 + 0.08 * back), w))      # separados del torso
 		# Codo ~90° delante; atrás se abre (el antebrazo sale hacia atrás, no queda pegado)
 		var ev: Vector3 = p[ek]
-		p[ek] = Vector3(lerpf(ev.x, lerpf(1.40, 1.52, amt) + 0.18 * maxf(a, 0.0) - 0.06 * back, w), ev.y, ev.z)
+		p[ek] = Vector3(lerpf(ev.x, lerpf(1.55, 1.74, amt) + 0.16 * maxf(a, 0.0) - 0.06 * back, w), ev.y, ev.z)
 	last_arm_swing = absf(arm_l - arm_r)
 	# Hombros contra cadera
 	p.spine = (p.spine as Vector3) + Vector3(0, 0.15 * amt * hd, 0)

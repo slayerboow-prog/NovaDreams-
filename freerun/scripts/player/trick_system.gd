@@ -506,7 +506,7 @@ const MANTENIDO := 12.6                # rad/s: dos vueltas por segundo, bien ag
 const MORTAL_FIN := 0.02               # s antes de tocar el suelo en que queda vertical
 const TB_FIN := 0.03                   # s antes de tocar el suelo en que acaba el tirabuzón
 const TB_ABRE := 0.12                  # s que se guarda para abrirse tras varias vueltas
-const TB_VISTO := 17.0                 # rad/s: dos vueltas y media largas por segundo; a más ya no se distinguen, solo si no hay otra
+const TB_VISTO := 19.2                 # rad/s: dos vueltas y media largas por segundo; a más ya no se distinguen, solo si no hay otra
 const TB_MAX := 25.0                   # rad/s: 4 vueltas por segundo, un tirabuzón de élite
 const TB_MIN := 9.0                    # GIRO apenas inclinado: una vuelta tranquila
 const TB_DESDE := 0.55                 # rad de mortal: antes de esto aún está de pie y no gira
@@ -616,7 +616,7 @@ func _tirabuzon(x: float, u: float, dt: float) -> void:
 		else:
 			var aqui: float = total.twist * s
 			var paso := QUARTER if aqui < QUARTER * 0.8 else PI
-			tb_meta = ceilf((aqui + absf(rate.twist) * 0.02) / paso - 0.02) * paso * s
+			tb_meta = ceilf((aqui + absf(rate.twist) * 0.02) / paso - 0.15) * paso * s
 	twist_hold = u > 0.0
 	var falta: float = tb_meta - total.twist
 	if absf(falta) < 0.004:

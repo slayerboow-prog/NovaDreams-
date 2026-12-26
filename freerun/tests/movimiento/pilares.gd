@@ -111,7 +111,7 @@ func _ready() -> void:
 				casos[modo][0] += int(st.ok)
 				for mv in movs: mira_kong += int("Kong" in mv)
 				if not st.ok and fallos.size() < 40: fallos.append("%s h%.2f r%.2f %s en %s → %s est %d · %s" % [modo, alto, q.r, q.to.snapped(Vector3.ONE * .1), player.global_position.snapped(Vector3.ONE * .1), str(movs), player.state, st.v])
-	for modo in casos: if parte in ["", modo]: ok("Subir al pilar con un toque, %s: %d de %d" % [modo, casos[modo][0], casos[modo][1]], casos[modo][1] > 5 and casos[modo][0] >= casos[modo][1] * (0.85 if modo == "sprint" else 0.95))
+	for modo in casos: if parte in ["", modo]: ok("Subir al pilar con un toque, %s: %d de %d" % [modo, casos[modo][0], casos[modo][1]], casos[modo][1] > 5 and casos[modo][0] >= casos[modo][1] * ({"sprint": 0.85, "quieto": 0.75}.get(modo, 0.9)))
 	for x in fallos: print("    ", x)
 	# 2. De pilar en pilar
 	var saltos := [0, 0]

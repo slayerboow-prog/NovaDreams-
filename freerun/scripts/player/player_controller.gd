@@ -1112,6 +1112,7 @@ func _takeoff(kind: String) -> void:
 		if speed() >= t.run_speed * 0.8 and precision_t <= 0.0 and dive_q <= 0.0 and not _jump_needs_speed():
 			_long_jump()
 			return
+	dk_pedido = dive_q > 0.0
 	dive_q = 0.0
 	_do_jump(kind, lp)
 	if target == "jump" and not lp.is_empty():
@@ -1478,6 +1479,7 @@ const PRECISION_MAX_HS := 6.0
 const PRECISION_REACH := 3.7            # hasta dónde busca un borde donde caer (los recorridos tienen huecos de 3 m)
 var jump_target := Vector3.INF          # borde donde caer (salto de precisión / longitud)
 var jump_hs := 0.0                      # velocidad horizontal del salto de precisión / longitud
+var dk_pedido := false                  # este salto lleva el Dive Kong pedido: al llegar con las manos, kong
 var dive_q := 0.0                       # Dive Kong pedido con el joystick GIRO (diagonal arriba)
 var giro_qs: Array = []                 # rondada / flic-flac / rueda dibujadas en el aire: salen en orden al tocar el suelo
 var giro_q_t := 0.0
@@ -3077,7 +3079,7 @@ func _try_bar_swing() -> bool:
 	while k <= 2.5:
 		var c := pos + dir * k
 		var top := sensor.ray(c + Vector3.UP * 2.55, c + Vector3.UP * 1.45)
-		k += 0.1
+		k += 0.03                              # una barra de 6 cm no se cuela entre dos rayos
 		if top.is_empty() or (top.normal as Vector3).y < 0.7:
 			continue
 		var top_y := float(top.position.y)
@@ -3664,7 +3666,7 @@ func _try_dive_kong() -> bool:
 	if dist < 0.9:
 		return false
 	var kind := "Kong Up" if mount else "Dive Kong"
-	if not dove and (vault_pref_t <= 0.0 or vault_pref == ""):
+	if not dove and not dk_pedido and (vault_pref_t <= 0.0 or vault_pref == ""):
 		# Un toque de SALTO nunca es un kong: llega con las manos y lo pasa con la técnica de ese obstáculo
 		if not _pilar_en(dir, 0.3, 1.6, 0.2).is_empty():
 			return false                 # un pilar no se pasa: se cae encima
@@ -4336,8 +4338,8 @@ func _try_rail_hop(only_find := false) -> bool:
 	if intent.move.length() > 0.2 and wd.length() > 0.01:
 		dirs.append(wd.normalized())
 	var ff := ObstacleSensor.flat(facing).normalized()
-	if dirs.is_empty() or dirs[0].dot(ff) < 0.95:
-		dirs.append(ff)
+	if dirs.is_empty():
+		dirs.append(ff)                        # si se empuja hacia otro lado, manda el joystick
 	for dir in dirs:
 		var f := _find_rail(global_position, dir, 0.15, reach, 0.3, 1.45)
 		if f.is_empty():
@@ -4429,11 +4431,11 @@ func _start_hop(to: Vector3, r: Dictionary, face: Vector3, canto := 0.0) -> bool
 		vy += 0.06
 	if vy > vmax:
 		return false
-	hop_q = {"to": to, "rail": r, "vy": vy, "dur": tt, "g": g, "face": face}
+	hop_q = {"to": to, "rail": r, "vy": vy, "dur": tt, "g": g, "face": face, "canto": canto > 0.0 and dy > 0.0}
 	batida_hs = spd
 	if spd < 2.0:
-		jump_load = HOP_LOAD
-		jump_load_total = HOP_LOAD
+		jump_load = lerpf(HOP_LOAD, 0.07, clampf(spd - 0.5, 0.0, 1.0))      # ya andando casi no se para a flexionar
+		jump_load_total = jump_load
 		jump_load_kind = "stand"
 	else:
 		_launch_hop()
@@ -4447,7 +4449,10 @@ func _launch_hop() -> void:
 	h["from"] = global_position
 	h["t"] = 0.0
 	rail_hop = h
-	velocity = ObstacleSensor.flat((h.to as Vector3) - global_position) / float(h.dur) + Vector3.UP * float(h.vy)
+	# Sale con la velocidad y el rumbo que traía y los va corrigiendo en el aire: ni acelerón ni quiebro al despegar
+	var media := ObstacleSensor.flat((h.to as Vector3) - global_position) / float(h.dur)
+	h["v0"] = media + (horizontal_velocity() - media).limit_length(media.length() * (0.15 if h.get("canto", false) else 0.45)) if batida_hs > 0.8 else media
+	velocity = (h.v0 as Vector3) + Vector3.UP * float(h.vy)
 	var corre: bool = speed() > 3.0 and batida_hs > 3.0 or h.get("longi", false)
 	_enter_air("precision")
 	if corre:
@@ -4527,7 +4532,7 @@ func _apoyo_mortal(dir: Vector3, y0: float, solo_curvo := false) -> Vector3:
 			if y == -INF or y > y0 + 0.75 or (h.normal as Vector3).y < 0.55:
 				continue
 			var c := _centro_apoyo(Vector3(q.x, y, q.z), u)
-			if c != Vector3.INF and (not solo_curvo or _es_curvo(c, u)):
+			if c != Vector3.INF and (not solo_curvo or _es_curvo(c, u)) and not _va_a_otra_cosa(c, dir):
 				return c
 	return Vector3.INF
 
@@ -4725,7 +4730,7 @@ func _aim_flip_land(to: Vector3, top_y: float, g: float) -> bool:
 
 ## PILAR: resto de columna, tocón, tambor o poste, al que se sube de un salto con un toque de SALTO, también desde el suelo
 ## y corriendo. No hace falta apuntar fino: busca en abanico hacia donde se empuja el joystick y cae en su centro.
-const PILAR_ANG := 0.62             # rad a cada lado
+const PILAR_ANG := 0.5             # rad a cada lado
 const PILAR_ANCHO := 1.95           # m: más ancho ya es una plataforma
 func _sube_pilar() -> bool:
 	if not is_on_floor():
@@ -4734,11 +4739,33 @@ func _sube_pilar() -> bool:
 	wd.y = 0.0
 	var dir := wd.normalized() if intent.move.length() > 0.2 and wd.length() > 0.01 else ObstacleSensor.flat(facing).normalized()
 	var a := _pilar_en(dir, 0.45, 3.4 + clampf(speed() - 3.0, 0.0, 5.0) * 0.26, PILAR_ANG)
-	return not a.is_empty() and _start_hop(a.to, {}, a.dir, a.r)
+	return not a.is_empty() and not _va_a_otra_cosa(a.to, dir, true) and _start_hop(a.to, {}, a.dir, a.r)
 
 ## SUPERFICIE al alcance del salto (cajón, muro ancho, plataforma, roca, cornisa baja) hacia donde se empuja: si el impulso
 ## da para subir y hay sitio de pie, el salto acaba encima, sin tener que clavar la distancia.
 const SUPERFICIE_ALTO := 1.25
+
+## ¿El jugador empuja hacia un muro u obstáculo y `to` es otra cosa (un bordillo o un poste de al lado, o el escalón pegado
+## a sus pies)? Entonces ese apoyo no se lleva el salto: manda lo que tiene delante.
+func _va_a_otra_cosa(to: Vector3, dir: Vector3, seguido := false) -> bool:
+	var v := ObstacleSensor.flat(to - global_position)
+	var largo := v.dot(dir)
+	var lado := (v - dir * largo).length()
+	for h: float in [0.45, 0.9, 1.35]:
+		var o := global_position + Vector3.UP * h
+		var m := sensor.ray(o, o + dir * 4.6)
+		if m.is_empty() or absf((m.normal as Vector3).y) > 0.5:
+			continue
+		var mp: Vector3 = m.position
+		if to.y > mp.y - 0.2 and ObstacleSensor.flat(to - mp).length() < 0.8:
+			continue                           # es el propio obstáculo: a su parte de arriba
+		var detras := ObstacleSensor.flat(mp - global_position).length() - largo
+		if lado > 0.3 and detras < 1.6:
+			return true                        # (un muro mucho más allá del apoyo no es a lo que va)
+		if seguido and detras > -0.1 and detras < 1.1 and to.y - global_position.y < 0.5 and mp.y > to.y + 0.3:
+			return true
+	return false
+
 func _sube_superficie() -> bool:
 	if not is_on_floor() or intent.move.length() < 0.2:
 		return false
@@ -4751,7 +4778,7 @@ func _sube_superficie() -> bool:
 	var dmax := 2.6 + clampf(speed() - 2.0, 0.0, 6.0) * 0.32
 	# Corriendo, lo que se puede pasar por encima se pasa (vault); solo se pisa lo que es una plataforma
 	var pide := 2.4 if speed() > 2.0 else 0.4
-	for ang: float in [0.0, 0.17, -0.17, 0.34, -0.34]:
+	for ang: float in [0.0, 0.1, -0.1, 0.2, -0.2]:
 		var u := dir.rotated(Vector3.UP, ang)
 		var d := 0.35
 		while d <= dmax:
@@ -4781,7 +4808,12 @@ func _sube_superficie() -> bool:
 			to = hp.position
 			if not sensor.ray(Vector3(global_position.x, y + 0.75, global_position.z), Vector3(to.x, y + 0.75, to.z)).is_empty():
 				break
-			return _start_hop(to, {}, u, ObstacleSensor.flat(to - q).length() + 0.1)
+			if _va_a_otra_cosa(to, dir, true):
+				break
+			if not _start_hop(to, {}, u, ObstacleSensor.flat(to - q).length() + 0.1):
+				return false
+			(rail_hop if hop_q.is_empty() else hop_q)["ancho"] = pide > 1.0
+			return true
 	return false
 
 func _pilar_en(dir: Vector3, dmin: float, dmax: float, abanico: float) -> Dictionary:
@@ -4927,7 +4959,9 @@ func _try_precision_hop() -> bool:
 	wd.y = 0.0
 	if intent.move.length() > 0.2 and wd.length() > 0.01:
 		dirs.append(wd.normalized())
-	dirs.append(ObstacleSensor.flat(facing).normalized())
+	var de_cara := ObstacleSensor.flat(facing).normalized()
+	if dirs.is_empty() or dirs[0].dot(de_cara) > 0.95:
+		dirs.append(de_cara)               # si se empuja hacia otro lado, manda el joystick
 	var y0 := global_position.y
 	var bajo := []                              # cascote mucho más bajo entre medias: solo si no hay un apoyo mejor detrás
 	for dir in dirs:
@@ -4979,6 +5013,8 @@ func _try_precision_hop() -> bool:
 			if dy < -0.7:
 				if bajo.is_empty(): bajo = [to, dir]
 				continue
+			if _va_a_otra_cosa(to, dir):
+				break
 			return _start_hop(to, {}, dir)
 	if not bajo.is_empty():
 		return _start_hop(bajo[0], {}, bajo[1])
@@ -5111,12 +5147,14 @@ func _rail_hop_tick(dt: float) -> void:
 	var tt: float = h.t
 	var u := tt / float(h.dur)
 	var a: Vector3 = h.from
-	var p := a.lerp(h.to, u)
+	var media := ObstacleSensor.flat((h.to as Vector3) - a) / float(h.dur)
+	var v0: Vector3 = h.get("v0", media)
+	var p := a + v0 * tt + (media - v0) * tt * u
 	p.y = a.y + float(h.vy) * tt - 0.5 * float(h.g) * tt * tt
 	if u >= 1.0:
 		p = h.to
 	global_position = p
-	velocity = ObstacleSensor.flat((h.to as Vector3) - a) / float(h.dur) + Vector3.UP * (float(h.vy) - float(h.g) * tt)
+	velocity = v0 + (media - v0) * 2.0 * u + Vector3.UP * (float(h.vy) - float(h.g) * tt)
 	_turn_facing(h.face, 9.0, dt)
 	if u >= 1.0:
 		rail = h.rail
@@ -5126,7 +5164,9 @@ func _rail_hop_tick(dt: float) -> void:
 			land_timer = 0.0
 			land_quality = "perfect"
 			last_landing = {"quality": "perfect", "impact": 7.0, "precision": true, "trick": {}, "rolled": false, "hard": false, "error": 0.0}
-		jump_buffer = 0.0                          # (pulsaciones de SALTO durante el salto: no saltar al llegar)
+		var llega := ObstacleSensor.flat(velocity)
+		# SALTO pulsado justo antes de caer: enlaza el siguiente sin parada; los toques de más atrás no cuentan
+		jump_buffer = 0.12 if not h.has("sigue") and jump_buffer > 0.0 and intent.move.length() > 0.3 else 0.0
 		velocity = Vector3.ZERO
 		if h.has("sigue"):                         # subida automática: apoya una pierna y sigue andando
 			velocity = (h.face as Vector3) * float(h.sigue)
@@ -5136,6 +5176,12 @@ func _rail_hop_tick(dt: float) -> void:
 			_emit_move("Step Up", 1.0, {"difficulty": 0.05})
 			return
 		_set_state(State.GROUND)
+		if h.get("ancho", false) and intent.move.length() > 0.3 and wish_dir().normalized().dot(h.face) > 0.5:
+			velocity = llega.limit_length(maxf(batida_hs, 2.0)) * 0.9      # hay sitio y sigue empujando: cae y sigue corriendo
+			zancada.recibe(2.2, velocity, true, false)
+			zancada.ventana = 0.0
+			_emit_move("Precision Jump", 1.0, {"difficulty": 0.3})
+			return
 		land_impact = 0.35                         # recepción de precisión: flexión suave
 		if rail.is_empty():
 			_emit_move("Precision Jump", 1.0, {"difficulty": 0.3})

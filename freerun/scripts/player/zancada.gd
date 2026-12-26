@@ -197,7 +197,13 @@ func sube_solo(spd: float) -> bool:
 	if p.horizontal_velocity().dot(w) < -0.3:
 		return false
 	var o := p.global_position + Vector3.UP * (SOLO_MIN - 0.03)
-	var f := p.sensor.ray(o, o + w * (0.55 + 0.09 * spd))
+	# corriendo, a lo que es un pasavallas se le deja sitio para SALTO: solo se sube al llegar de verdad
+	var alcance := 0.55 + 0.09 * spd
+	if spd > 3.5:
+		var o2 := p.global_position + Vector3.UP * 0.3
+		if not p.sensor.ray(o2, o2 + w * alcance).is_empty():
+			alcance = 0.42 + 0.035 * spd
+	var f := p.sensor.ray(o, o + w * alcance)
 	if f.is_empty() or absf((f.normal as Vector3).y) > 0.35 or (f.normal as Vector3).dot(w) > -0.55:
 		return false                       # nada delante, una rampa, o se va rozando de lado
 	var a := _apoyo_solo(f.position, w)

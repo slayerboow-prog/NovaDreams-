@@ -34,16 +34,16 @@ func pose(rig: BodyRig, p: Pivote, o: Dictionary) -> Array:
 	var frena := smoothstep(0.0, 0.10, x) * (1.0 - smoothstep(lerpf(0.26, 0.40, p.k), lerpf(0.55, 0.68, p.k), x))
 	o.pelvis = Vector3(lerpf(-0.16 - 0.12 * b - 0.10 * sale, 0.10, frena), 0, p.lado * 0.06 * b)
 	o.spine = Vector3(lerpf(-0.10 - 0.24 * b * f, -0.02, frena), giro, p.lado * -0.10 * b)
-	o.neck = Vector3(lerpf(0.16 + 0.12 * b + 0.10 * sale, -0.10, frena), cab, 0)
+	o.neck = Vector3(lerpf(0.16 + 0.12 * b - 0.30 * sale, -0.10, frena), cab, 0)
 	# Brazos: se abren para equilibrar; al salir, el de fuera delante y el de dentro atrás (contrarios a las piernas)
 	var de := "l" if p.lado > 0.0 else "r"
 	var fu := "r" if p.lado > 0.0 else "l"
 	var sg := {"l": -1.0, "r": 1.0}
 	var abre := 0.16 + lerpf(0.72, 0.92, p.k) * sin(PI * clampf(x * 1.06, 0.0, 1.0))
-	o["shoulder_" + fu] = Vector3(lerpf(lerpf(-0.25, 0.42, smoothstep(0.1, 0.6, x)), 0.62, sale), 0, sg[fu] * abre)
-	o["shoulder_" + de] = Vector3(lerpf(lerpf(0.35, 0.10, smoothstep(0.0, 0.5, x)), -0.72, sale), 0, sg[de] * abre * 0.9)
-	o["elbow_" + fu] = Vector3(lerpf(lerpf(1.35, 0.70, b), 1.55, sale), 0, 0)
-	o["elbow_" + de] = Vector3(lerpf(lerpf(1.35, 0.60, b), 1.45, sale), 0, 0)
+	o["shoulder_" + fu] = Vector3(lerpf(lerpf(-0.25, 0.42, smoothstep(0.1, 0.6, x)), 1.12, sale), 0, sg[fu] * abre)
+	o["shoulder_" + de] = Vector3(lerpf(lerpf(0.35, 0.10, smoothstep(0.0, 0.5, x)), -1.25, sale), 0, sg[de] * abre * 0.9)
+	o["elbow_" + fu] = Vector3(lerpf(lerpf(1.35, 0.70, b), 1.75, sale), 0, 0)
+	o["elbow_" + de] = Vector3(lerpf(lerpf(1.35, 0.60, b), 1.60, sale), 0, 0)
 	for s in ["l", "r"]:                      # base de las piernas: luego mandan los apoyos
 		o["hip_" + s] = Vector3(0.55, 0, sg[s] * 0.12)
 		o["knee_" + s] = Vector3(-0.95, 0, 0)
