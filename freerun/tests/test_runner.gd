@@ -9688,7 +9688,7 @@ func _park_bot(pk: ChallengePark) -> Dictionary:
 				i.sprint = true
 				i.move = Vector2(xc, 1.0)
 				var hz := float(pk.hazards[int(s.hz)].z)
-				if st.phase == "" and l.z < hz + 1.0:
+				if st.phase == "" and l.z < hz + 1.35:
 					i.move = Vector2(xc, -0.7)          # demasiado pegado (tras un golpe): atrás
 				elif st.phase == "" and l.z <= float(s.z):
 					i.jump_pressed = true
