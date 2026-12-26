@@ -1,7 +1,6 @@
 class_name KitPop
 extends Control
-## Rótulo de truco con el estilo de la hoja: pincelada del color del aviso, halo y
-## letra deportiva en cursiva. Sirve para la recepción (PERFECTO, LIMPIO…) y los avisos.
+## Aviso de partida con el estilo del marcador: la recepción (PERFECTO, LIMPIO…) y los avisos cortos.
 
 var text := ""
 var col := KitUI.YEL
@@ -23,28 +22,30 @@ func set_text(t: String, c: Color) -> void:
 	_fit()
 	queue_redraw()
 
+const H := preload("res://scripts/ui/hud_estilo.gd")
+
 func _fit() -> void:
-	var w := KitUI.tw(text, font_px) + font_px * (2.4 if big else 1.6)
-	custom_minimum_size = Vector2(w, font_px * (1.7 if big else 1.45))
+	var w := H.mide(text, font_px, 0.05) + font_px * (3.0 if big else 2.2)
+	custom_minimum_size = Vector2(w, font_px * (1.75 if big else 1.6))
 	size = custom_minimum_size
 
-## Texto oscuro sobre pinceladas claras (amarillo, verde, blanco); blanco sobre las oscuras
-func _ink_on(c: Color) -> bool:
-	return c.get_luminance() > 0.62
-
+## Banda azul noche que se apaga por los dos lados, línea fina arriba y abajo y texto en cursiva.
+## Los avisos corrientes van en blanco; el color se queda para lo bueno (amarillo) y lo malo (rojo).
 func _draw() -> void:
 	if text == "":
 		return
-	var r := Rect2(Vector2.ZERO, size)
-	var c := Color(col, 1.0)
-	if big:
-		KitUI.brush(self, r.grow_individual(18, 12, 18, 12), Color(c, 0.55), true)   # halo
-	KitUI.brush(self, Rect2(r.position + Vector2(5, 4), r.size), Color(0, 0, 0, 0.45))  # sombra
-	KitUI.brush(self, r, c)
-	if big:                                                   # raya de acento debajo
-		KitUI.brush(self, Rect2(r.position.x + r.size.x * 0.18, r.end.y - 4, r.size.x * 0.64, 7),
-			Color(KitUI.MAG if c.h > 0.08 and c.h < 0.45 else KitUI.CYAN, 0.95))
-	var ink := _ink_on(c)
-	var base := Vector2(0, r.size.y * 0.5 + font_px * 0.36)
-	KitUI.txt(self, base, text, font_px, KitUI.INK if ink else KitUI.WHITE, 0 if ink else 4,
-		HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 800)
+	var c := H.BLANCO
+	if col.h < 0.09 or col.h > 0.9:
+		c = H.ROJO.lerp(H.BLANCO, 0.1) if col.s > 0.25 else H.BLANCO
+	elif col.h < 0.2 and col.s > 0.25:
+		c = H.ORO
+	var m := size.x * 0.5
+	var no := Color(H.NOCHE, 0.0)
+	var si := Color(H.NOCHE, 0.68)
+	draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(m, 0), Vector2(m, size.y), Vector2(0, size.y)]), PackedColorArray([no, si, si, no]))
+	draw_polygon(PackedVector2Array([Vector2(m, 0), Vector2(size.x, 0), size, Vector2(m, size.y)]), PackedColorArray([si, no, no, si]))
+	var g := maxf(font_px * 0.05, 1.0)
+	for y: float in [0.0, size.y]:
+		var l := Color(c, 0.75 if big else 0.4)
+		draw_polyline_colors(PackedVector2Array([Vector2(size.x * 0.12, y), Vector2(m, y), Vector2(size.x * 0.88, y)]), PackedColorArray([Color(l, 0), l, Color(l, 0)]), g, true)
+	H.centro(self, Vector2(m, size.y * 0.5 + font_px * 0.36), text, font_px, c, 0.05)

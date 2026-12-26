@@ -15,7 +15,7 @@ const RAYOS := 36                # por paso de física mientras se rellena (de d
 const MIRADAS := 700             # celdas que se repasan por paso buscando las que faltan (al cambiar de celda casi todas valen)
 const REPASO := 6                # por paso cuando ya está lleno (puertas, puentes que caen)
 const NADA := -9999.0
-const AMARILLO := Color("ffd21f")
+const AMARILLO := HudEstilo.ORO
 
 var game: Node
 var img: Image
@@ -198,6 +198,12 @@ func _draw() -> void:
 	var c := centro()
 	var r := radio()
 	var pl: PlayerController = game.player
+	# aro fino con el norte
+	draw_arc(c, r, 0.0, TAU, 72, HudEstilo.LINEA, maxf(1.3 * s, 1.0), true)
+	var no := _a_pantalla(Vector3(0, 0, -1))
+	draw_arc(c, r, no.angle() - 0.5, no.angle() + 0.5, 20, HudEstilo.BLANCO, 3.5 * s, true)
+	var fn := int(13 * s)
+	HudEstilo.centro(self, c + no * (r - 14.0 * s) + Vector2(0, fn * 0.36), "N", fn, HudEstilo.BLANCO, 0.0, 700, false)
 	# atleta: flecha blanca hacia donde mira
 	var f := _a_pantalla(pl.facing)
 	_flecha(c, f.angle() + PI * 0.5, 8.5 * s, Color.WHITE)
@@ -216,11 +222,14 @@ func _draw() -> void:
 	if m > 4.0:
 		var u := v.normalized()
 		_flecha(c + u * (r * 0.9 + 2.0 * lat * s), u.angle() + PI * 0.5, 12.0 * s, AMARILLO)
-	var t := "%d m" % roundi(m) if m < 1000.0 else "%.1f km" % (m / 1000.0)
+	var t := HudEstilo.metros(m)
+	var fs := int(18 * s)
+	var w := HudEstilo.mide(t, fs)
+	var y := c.y + r + 20.0 * s
+	HudEstilo.rombo(self, Vector2(c.x - w * 0.5 - 13.0 * s, y - 6.0 * s), 7.5 * s)
+	HudEstilo.txt(self, Vector2(c.x - w * 0.5, y), t, fs, HudEstilo.BLANCO)
 	if absf(d.y) > 3.0:
-		t += "  ▲" if d.y > 0.0 else "  ▼"
-	var fs := int(17 * s)
-	KitUI.txt(self, Vector2(c.x - KitUI.tw(t, fs) * 0.5, c.y + r + 15.0 * s), t, fs, AMARILLO, int(maxf(4.0 * s, 2.0)))
+		HudEstilo.flecha(self, Vector2(c.x + w * 0.5 + 13.0 * s, y - 6.0 * s), 6.0 * s, d.y < 0.0, AMARILLO)
 
 func _flecha(c: Vector2, ang: float, t: float, col: Color) -> void:
 	var forma := [Vector2(0, -1.15), Vector2(0.8, 0.85), Vector2(0, 0.4), Vector2(-0.8, 0.85)]

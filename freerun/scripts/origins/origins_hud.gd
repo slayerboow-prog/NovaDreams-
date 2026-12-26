@@ -3,7 +3,8 @@ extends Control
 ## ORIGINS · interfaz de la misión: objetivo (arriba, junto a la pausa), marcador del destino, sellos
 ## encendidos, diálogos, cartel de región, recompensa y fundidos.
 
-const NAVY := Color(0.03, 0.055, 0.11, 0.86)
+const H := preload("res://scripts/ui/hud_estilo.gd")
+const NAVY := Color(HudEstilo.NOCHE, 0.72)
 const LINE_CPS := 26.0
 
 var run: OriginsRun
@@ -111,40 +112,40 @@ func _process(dt: float) -> void:
 func _s() -> float:
 	return clampf(size.y / 720.0, 0.55, 2.4)
 
-func _panel(r: Rect2, col := NAVY, edge := KitUI.YEL) -> void:
-	var c := 10.0 * _s()
-	var p := PackedVector2Array([r.position + Vector2(c, 0), Vector2(r.end.x, r.position.y), Vector2(r.end.x, r.end.y - c), Vector2(r.end.x - c, r.end.y), Vector2(r.position.x, r.end.y), r.position + Vector2(0, c)])
-	draw_colored_polygon(p, col)
-	draw_line(p[5], p[4], edge, 3.0 * _s())
+func _panel(r: Rect2, a := 1.0) -> void:
+	H.panel(self, r, _s(), a, false, 0.78)
 
 func _draw() -> void:
 	if run == null or not is_instance_valid(run.root):
 		return
 	var s := _s()
 	# el arte de la botonera ocupa las esquinas de abajo: todo esto va arriba y en el centro
-	var x := 124.0 * s
-	var fs := int(20 * s)
-	var w := maxf(KitUI.tw(_goal, fs), KitUI.tw(_title, int(15 * s))) + 34.0 * s
+	var x := 134.0 * s
+	var fs := int(18 * s)
+	while H.mide(_goal, fs, 0.0, 600, false) > size.x * 0.5 - 455.0 * s and fs > int(13 * s):
+		fs -= 1                                 # un objetivo largo no llega a la barra de nivel
+	var w := maxf(H.mide(_goal, fs, 0.0, 600, false), H.mide(_title, int(16 * s), 0.05)) + 84.0 * s
 	var slide := 1.0 - pow(1.0 - clampf(_obj_t / 0.4, 0.0, 1.0), 3.0)
-	var r := Rect2(Vector2(x - (1.0 - slide) * 60.0 * s, 18 * s), Vector2(w, 62 * s))
-	_panel(r)
-	KitUI.txt(self, r.position + Vector2(17, 23) * s, _title, int(15 * s), KitUI.YEL)
-	KitUI.txt(self, r.position + Vector2(17, 49) * s, _goal, fs, KitUI.WHITE)
-	if run.inside and not run.temple.escaping:
+	var r := Rect2(Vector2(x - (1.0 - slide) * 60.0 * s, 12 * s), Vector2(w, 58 * s))
+	_panel(r, slide)
+	H.rombo(self, r.position + Vector2(28, 29) * s, 15.0 * s, H.ORO, slide)
+	H.txt(self, r.position + Vector2(54, 23) * s, _title, int(16 * s), Color(H.ORO, slide), 0.05)
+	H.txt(self, r.position + Vector2(54, 46) * s, _goal, fs, Color(H.BLANCO, slide), 0.0, 600, false)
+	if run.inside and not run.temple.escaping:     # sellos encendidos, bajo el objetivo y encima de la puntuación
 		for i in 7:
-			var c := Vector2(x + 14 * s + i * 27 * s, 98 * s)
+			var c := Vector2(r.end.x + (16 + i * 24) * s, r.position.y + 29 * s)
 			var on: bool = run.temple.seals[i]
-			draw_circle(c, 9.5 * s, NAVY)
-			draw_arc(c, 9.5 * s, 0, TAU, 22, SealTemple.BLUE if on else Color(1, 1, 1, 0.35), 2.0 * s, true)
-			if on:
-				draw_circle(c, 5.0 * s, SealTemple.BLUE)
+			var q := 9.0 * s
+			var p := PackedVector2Array([c + Vector2(0, -q), c + Vector2(q, 0), c + Vector2(0, q), c + Vector2(-q, 0)])
+			draw_colored_polygon(p, SealTemple.BLUE if on else Color(H.NOCHE, 0.7))
+			H.contorno(self, p, SealTemple.BLUE.lightened(0.4) if on else H.LINEA, maxf(1.4 * s, 1.0))
 	_draw_marker(s)
 	if room >= 0 and _room_t < 4.5 and not run.temple.seals[room]:
 		var a := clampf(_room_t * 3.0, 0, 1) * clampf(4.5 - _room_t, 0, 1)
 		_center("SALA DEL %s" % SealTemple.NAMES[room], size.y * 0.2, int(34 * s), Color(1, 1, 1, a))
-		_center(SealTemple.HINTS[room], size.y * 0.2 + 32 * s, int(19 * s), Color(KitUI.YEL, a))
+		_center(SealTemple.HINTS[room], size.y * 0.2 + 32 * s, int(19 * s), Color(H.ORO, a))
 	if _flash_t > 0.0:
-		_center(_flash, size.y * 0.3, int(32 * s), Color(KitUI.YEL, clampf(_flash_t, 0, 1)))
+		_center(_flash, size.y * 0.3, int(32 * s), Color(H.ORO, clampf(_flash_t, 0, 1)))
 	if _hint_t > 0.0:
 		_center(_hint, size.y * 0.64, int(20 * s), Color(1, 1, 1, clampf(_hint_t, 0, 1)))
 	if not _lines.is_empty():
@@ -152,26 +153,26 @@ func _draw() -> void:
 	if not _card.is_empty() and _card_t < 4.0:
 		var a2 := clampf(_card_t * 1.6, 0, 1) * clampf((4.0 - _card_t) * 1.4, 0, 1)
 		_center(_card[0], size.y * 0.42, int(64 * s), Color(1, 1, 1, a2))
-		_center(_card[1], size.y * 0.42 + 42 * s, int(24 * s), Color(KitUI.YEL, a2))
+		_center(_card[1], size.y * 0.42 + 42 * s, int(24 * s), Color(H.ORO, a2))
 	if not _reward.is_empty() and _rew_t > 8.0 and _rew_t < 16.0:
 		_draw_reward(s)
 	if _fade > 0.001:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.015, 0.01, _fade))
 
 func _center(t: String, y: float, fs: int, c: Color) -> void:
-	KitUI.txt(self, Vector2((size.x - KitUI.tw(t, fs)) * 0.5, y), t, fs, c, int(maxf(fs * 0.16, 3)))
+	H.centro(self, Vector2(size.x * 0.5, y), t, fs, c, 0.03)
 
 func _draw_talk(s: float) -> void:
 	var l: Array = _lines[0]
 	var full := String(l[1])
-	var fs := int(22 * s)
-	var w := maxf(KitUI.tw(full, fs), 220 * s) + 44 * s
+	var fs := int(21 * s)
+	var w := maxf(H.mide(full, fs, 0.0, 600, false), 220 * s) + 60 * s
 	# en el móvil los controles tapan los lados de abajo: el cuadro va centrado y por encima
 	var r := Rect2(Vector2((size.x - w) * 0.5, size.y * 0.7), Vector2(w, 70 * s))
+	_panel(r)
 	var echo := String(l[0]) == "EL ECO"
-	_panel(r, NAVY, SealTemple.BLUE if echo else KitUI.YEL)
-	KitUI.txt(self, r.position + Vector2(20, 25) * s, String(l[0]), int(15 * s), SealTemple.BLUE if echo else KitUI.YEL)
-	KitUI.txt(self, r.position + Vector2(20, 54) * s, full.left(int(_line_t * LINE_CPS * 1.6)), fs, KitUI.WHITE)
+	H.txt(self, r.position + Vector2(26, 26) * s, String(l[0]), int(17 * s), SealTemple.BLUE.lightened(0.3) if echo else H.ORO, 0.04)
+	H.txt(self, r.position + Vector2(26, 54) * s, full.left(int(_line_t * LINE_CPS * 1.6)), fs, H.BLANCO, 0.0, 600, false)
 
 func _draw_marker(s: float) -> void:
 	var m = run.marker()
@@ -191,19 +192,18 @@ func _draw_marker(s: float) -> void:
 	else:
 		q = cam.unproject_position(p)
 	q = q.clamp(Vector2(60 * s, 130 * s), Vector2(size.x - 60 * s, size.y * 0.62))
-	var k := 11.0 * s
-	draw_colored_polygon(PackedVector2Array([q + Vector2(0, -k * 1.35), q + Vector2(k * 1.2, 0), q + Vector2(0, k * 1.35), q + Vector2(-k * 1.2, 0)]), Color(0.02, 0.04, 0.09, 0.9))
-	draw_colored_polygon(PackedVector2Array([q + Vector2(0, -k), q + Vector2(k * 0.88, 0), q + Vector2(0, k), q + Vector2(-k * 0.88, 0)]), KitUI.YEL)
-	var tx := "%d m" % int(d)
-	KitUI.txt(self, q + Vector2(-KitUI.tw(tx, int(15 * s)) * 0.5, k * 1.35 + 16 * s), tx, int(15 * s), KitUI.WHITE, int(4 * s))
+	if run.game.ui.touch.visible and q.y > size.y * 0.32:      # no se mete entre los botones ni bajo la palanca
+		q.x = clampf(q.x, 300 * s, size.x - 500 * s)
+	H.rombo(self, q, 17.0 * s)
+	H.centro(self, q + Vector2(0, 38) * s, H.metros(d), int(18 * s), H.BLANCO)
 
 func _draw_reward(s: float) -> void:
 	var a := clampf((_rew_t - 8.0) * 3.0, 0, 1) * clampf(16.0 - _rew_t, 0, 1)
 	var r := Rect2(Vector2(size.x * 0.5 - 250 * s, size.y * 0.2), Vector2(500, 214) * s)
-	_panel(r, Color(NAVY, 0.94 * a), Color(KitUI.YEL, a))
+	_panel(r, a)
 	_center("RUINAS RESTAURADAS", r.position.y + 44 * s, int(34 * s), Color(1, 1, 1, a))
 	_center("Tiempo %s   ·   Caídas %d" % [ChallengePark.fmt(float(_reward[0])), int(_reward[1])], r.position.y + 78 * s, int(18 * s), Color(0.8, 0.88, 1.0, a))
 	var y := r.position.y + 114 * s
 	for t: String in ["FRAGMENTO DEL PULSO 1/6", "+%d MONEDAS   +%d XP" % [OriginsRun.REWARD_COINS, OriginsRun.REWARD_XP], "EQUIPACIÓN: TRAZADOR"]:
-		_center(t, y, int(21 * s), Color(KitUI.YEL, a))
+		_center(t, y, int(21 * s), Color(H.ORO, a))
 		y += 30 * s

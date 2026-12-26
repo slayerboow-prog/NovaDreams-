@@ -210,6 +210,322 @@ func _enfrente(dir: Vector3) -> Dictionary:
 			return a
 	return {}
 
+# ------------------------------------------------------------------ tic tac entre dos paredes
+
+const REB_HUECO := Vector2(1.35, 3.7)      # m entre las dos paredes para poder rebotar
+const REB_LEJOS := 0.60                # de la pared a la cadera con la pierna apoyada
+const REB_SUBE := 0.62                 # lo que se gana en cada rebote
+const REB_ESPERA := 0.40               # s que aguanta la pierna en la pared: si no se vuelve a saltar, cae
+const REB_ANTES := 0.20                # s antes de tocar en los que SALTO ya cuenta
+var pie_reb := "r"
+
+## Pared lisa que hay hacia d desde un punto (sirve si es casi vertical y no es de las que no se trepan)
+func _lisa(o: Vector3, d: Vector3, lejos: float) -> Dictionary:
+	var h: Dictionary = p.sensor.ray(o, o + d * lejos)
+	if h.is_empty() or absf((h.normal as Vector3).y) > 0.25 or (h.normal as Vector3).dot(-d) < 0.8:
+		return {}
+	if h.collider is Node and (h.collider as Node).is_in_group("sin_trepar"):
+		return {}
+	return h
+
+## En el aire hacia una pared cercana con otra enfrente: la recibe con una pierna y una mano.
+func rebota() -> bool:
+	var v := p.horizontal_velocity()
+	if v.length() < 0.8 or p.wall_cooldown > 0.0:
+		return false
+	var d := v.normalized()
+	var o := _cad()
+	var h := _lisa(o, d, 0.95)
+	if h.is_empty() or _lisa(o - Vector3.UP * 0.35, d, 1.1).is_empty() or _lisa(o + Vector3.UP * 0.7, d, 1.1).is_empty():
+		return false
+	var n := ObstacleSensor.flat(h.normal).normalized()
+	var otra := _lisa(o, n, REB_HUECO.y)
+	if otra.is_empty() or (h.position as Vector3).distance_to(otra.position) < REB_HUECO.x:
+		return false
+	pie_reb = "l" if v.cross(Vector3.UP).dot(n.cross(Vector3.UP)) > 0.0 and pie_reb == "r" else "r"
+	_planta(h.position, n, true)
+	return true
+
+func _planta(q: Vector3, n: Vector3, llega: bool) -> void:
+	var up := Vector3.UP
+	var tg := n.cross(up).normalized()               # derecha del atleta mirando a la pared = -tg
+	var pi := pie_reb
+	var sp := 1.0 if pi == "r" else -1.0
+	var cad := q + n * REB_LEJOS
+	var base := Vector3(cad.x, _cad().y, cad.z)
+	var b := Vector3(q.x, base.y, q.z)               # punto de la pared a la altura de la cadera
+	agarre = {"e": b + up * 1.0, "n": n, "hondo": 0.0, "pared": true, "libre": false, "fino": 0.0}
+	var lib := "l" if pi == "r" else "r"
+	var t0 := 0.22 if llega else 0.05
+	_empieza("planta", REB_ESPERA, [[0.35, base + n * 0.02 - up * 0.05, 0.15], [1.0, base - n * 0.04 - up * 0.12, 0.2]], {
+		"f" + pi: [[0.0, t0, b - tg * sp * 0.09 - up * 0.36 + n * 0.11, "puntera"]],
+		"f" + lib: [[0.0, 0.4, Vector3(-sp * 0.13, -0.66, 0.06), "cuerpo"]],
+		"h" + lib: [[0.0, t0 + 0.08, b + tg * sp * 0.20 + up * 0.58 + n * 0.03, "palma"]],
+		"h" + pi: [[0.0, 0.45, Vector3(sp * 0.34, 0.34, 0.10), "cuerpo"]]}, "Tic Tac" if llega else "")
+	m.mira = -n
+
+## Empuja, media vuelta en el aire y a la pared contraria con la otra pierna, más arriba.
+func _cruza() -> void:
+	var n: Vector3 = agarre.n
+	var up := Vector3.UP
+	var tg := n.cross(up).normalized()
+	var w := p.wish_dir()
+	var alto := _enfrente(n)
+	if not alto.is_empty() and float(alto.e.y) - p.global_position.y > 1.5 and bool(alto.libre):
+		_salta(alto)                                  # hay un borde al que llegar: se cuelga de él
+		return
+	var c0 := _cad()
+	var lado := tg * clampf(w.dot(tg), -1.0, 1.0) * 0.7      # con el joystick de lado se avanza por el callejón
+	var o := c0 + up * REB_SUBE + lado
+	var h := _lisa(o, n, REB_HUECO.y)
+	if h.is_empty() or not p.sensor.ray(c0, o + up * 0.95).is_empty():
+		p.velocity = n * 2.6 + up * 4.4
+		p.facing = n
+		p.wall_cooldown = 0.25
+		p._enter_air("wall")
+		p.tricks.takeoff_detail = "tictac"
+		return
+	var nn := ObstacleSensor.flat(h.normal).normalized()
+	var de := pie_reb
+	pie_reb = "l" if de == "r" else "r"
+	var pi := pie_reb
+	var sp := 1.0 if pi == "r" else -1.0
+	var tn := nn.cross(up).normalized()
+	var b: Vector3 = h.position
+	var c1 := b + nn * REB_LEJOS
+	var vuelo := clampf(ObstacleSensor.flat(c1 - c0).length() / 4.4, 0.24, 0.52)
+	var dur := 0.13 + vuelo
+	var sa := 0.13 / dur
+	var arco := minf(9.81 * vuelo * vuelo / 8.0, 0.32)
+	agarre = {"e": b + up * 1.0, "n": nn, "hondo": 0.0, "pared": true, "libre": false, "fino": 0.0}
+	_empieza("cruza", dur, [[sa, c0 + n * 0.16 + up * 0.10, 0.05], [(sa + 1.0) * 0.5, c0.lerp(c1, 0.5) + up * (0.05 + arco), 0.0], [1.0, c1, 0.15]], {
+		"f" + de: [[sa + 0.06, 0.62, Vector3(-sp * 0.13, -0.62, -0.06), "cuerpo"]],
+		"f" + pi: [[0.02, 0.45, Vector3(sp * 0.13, -0.52, 0.18), "cuerpo"], [0.55, 1.0, b - tn * sp * 0.09 - up * 0.36 + nn * 0.11, "puntera"]],
+		"h" + de: [[0.05, sa + 0.22, Vector3(-sp * 0.40, 0.52, 0.22), "cuerpo"], [0.62, 1.0, b + tn * sp * 0.20 + up * 0.58 + nn * 0.03, "palma"]],
+		"h" + pi: [[0.05, sa + 0.22, Vector3(sp * 0.46, 0.42, 0.12), "cuerpo"]]}, "Tic Tac")
+	m.mira = -nn
+	m.giro = 1.0 if de == "l" else -1.0              # abre la rodilla libre: la pierna que empuja queda por fuera
+	m.gira = [sa * 0.5, 0.80]
+	m.llega = b
+
+## Cada fotograma del rebote. SALTO vale desde un poco antes de tocar; si se pulsa mucho antes o tarde, cae.
+func _tick_rebote(s: float) -> void:
+	var pulsa := p.jump_buffer > 0.0
+	p.jump_buffer = 0.0
+	if String(m.tipo) == "cruza":
+		if pulsa:
+			if (1.0 - s) * float(m.dur) <= REB_ANTES:
+				m.otra = true
+			else:
+				m.pronto = true
+		if s >= 1.0:
+			var otra: bool = m.get("otra", false) and not m.get("pronto", false)
+			var mal: bool = m.get("pronto", false)
+			_planta(m.llega, agarre.n, false)
+			m.otra = otra
+			m.mal = mal
+		return
+	if p.intent.flick != Vector2.ZERO:
+		_mortal()
+		return
+	if pulsa and not m.get("mal", false):
+		m.otra = true
+	if m.get("otra", false) and t > 0.09:
+		_cruza()
+	elif s >= 1.0:
+		p.velocity = (agarre.n as Vector3) * 0.7
+		p.wall_cooldown = 0.5
+		p.ledge_cooldown = 0.3
+		p._enter_air("fall")
+
+# ------------------------------------------------------------------ giro contra el muro y verjas
+
+const GIRO_RAP := 2.8                  # m/s: con menos carrera no hay giro en el muro
+
+## WALL SPIN: rondada o rueda junto a un muro. Las palmas van a la pared y el cuerpo da la vuelta entera alrededor de ellas.
+func giro_muro() -> bool:
+	var v := p.horizontal_velocity()
+	if v.length() < GIRO_RAP or p.wall_cooldown > 0.0:
+		return false
+	var d := v.normalized()
+	var o := _cad()
+	for a: float in [0.0, 0.7, -0.7, 1.35, -1.35]:
+		var h := _lisa(o, d.rotated(Vector3.UP, a), 1.25)
+		if h.is_empty():
+			continue
+		var n := ObstacleSensor.flat(h.normal).normalized()
+		var tg := d - n * d.dot(n)
+		if tg.length() < 0.35 or d.dot(n) > 0.1:
+			continue                                 # de frente o alejándose: no es un giro
+		tg = tg.normalized()
+		var b: Vector3 = h.position
+		b = b + tg * maxf(tg.dot(o - b), 0.0)
+		var fin := o + tg * 1.7
+		if _lisa(o + Vector3.UP * 0.7, -n, 1.6).is_empty() or _lisa(fin, -n, 1.9).is_empty() or not p.sensor.ray(o, fin + tg * 0.4).is_empty():
+			continue                                 # muro bajo, que se acaba, o algo en medio
+		if not p.sensor.ray(o, o + tg * 0.85 + Vector3.UP * 1.35).is_empty():
+			continue
+		_giro(b, n, tg, v.length())
+		return true
+	return false
+
+func _giro(b: Vector3, n: Vector3, tg: Vector3, rap: float) -> void:
+	var up := Vector3.UP
+	var c0 := _cad()
+	var z := 0.60                                  # de la pared a la cadera
+	var q := Vector3(b.x, c0.y, b.z)
+	var ma := q + tg * 0.85                          # donde se apoyan las manos
+	var der := (-n).cross(up).normalized()
+	var s := signf(der.dot(tg))                      # hacia qué lado del cuerpo va
+	var baja := "r" if s > 0.0 else "l"              # mano de delante: abajo, dedos al suelo · la otra, arriba
+	var alta := "l" if s > 0.0 else "r"
+	agarre = {"e": ma + up, "n": n, "hondo": 0.0, "pared": true, "libre": false, "fino": 0.0}
+	var dur := clampf(1.02 - (rap - 3.0) * 0.04, 0.84, 1.02)
+	_empieza("giro", dur, [[0.18, q + tg * 0.32 + n * z - up * 0.06, 0.25], [0.50, ma + n * (z + 0.03) + up * 0.42, 0.10], [0.80, ma + tg * 0.62 + n * (z + 0.05) + up * 0.12, 0.1], [1.0, ma + tg * 0.95 + n * (z + 0.08) - up * 0.10, 0.15]], {
+		"h" + baja: [[0.02, 0.22, ma - tg * 0.02 + up * 0.02 + n * 0.03, "palma"], [0.66, 0.84, Vector3(s * 0.40, 0.36, 0.20), "rueda"], [0.86, 1.0, Vector3(s * 0.27, -0.02, 0.20), "rueda"]],
+		"h" + alta: [[0.06, 0.32, ma - tg * 0.10 + up * 0.50 + n * 0.03, "palma"], [0.58, 0.80, Vector3(-s * 0.40, 0.40, 0.20), "rueda"], [0.82, 1.0, Vector3(-s * 0.26, 0.06, 0.26), "rueda"]],
+		"f" + alta: [[0.10, 0.34, Vector3(-s * 0.42, -0.66, -0.12), "rueda"], [0.40, 0.62, Vector3(-s * 0.30, -0.58, 0.04), "rueda"], [0.70, 0.98, Vector3(-s * 0.10, -0.86, 0.06), "rueda"]],
+		"f" + baja: [[0.20, 0.42, Vector3(s * 0.26, -0.56, -0.06), "rueda"], [0.44, 0.66, Vector3(s * 0.34, -0.62, 0.0), "rueda"], [0.72, 1.0, Vector3(s * 0.12, -0.84, 0.10), "rueda"]]}, "Wall Spin")
+	m.mira = -n
+	m.gira = [0.0, 0.22]
+	m.vuelta = s
+	m.sale = tg * clampf(rap * 0.85, 2.6, 5.5)
+
+## Vuelta del cuerpo alrededor del eje que mira a la pared (rad).
+func vuelta(s: float) -> float:
+	return float(m.vuelta) * TAU * smoothstep(0.0, 1.0, clampf((s - 0.10) / 0.82, 0.0, 1.0)) if m.has("vuelta") else 0.0
+
+const VERJA := Vector2(1.05, 1.5)       # altura de las verjas y barandillas que se pasan doblándose encima
+const VERJA_FINA := 0.22
+
+## GATE VAULT: el vientre se dobla sobre la verja, las piernas pasan estiradas por encima y cae mirando a ella, agarrado.
+func verja(info: Dictionary, dir: Vector3) -> bool:
+	var h: float = info.height
+	if h < VERJA.x or h > VERJA.y or float(info.depth) > VERJA_FINA or absf(float(info.land_y) - p.global_position.y) > 0.5:
+		return false
+	var up := Vector3.UP
+	var n := -dir
+	var tg := n.cross(up).normalized()               # hacia la derecha de quien llega: -tg
+	var e := p.global_position + dir * (float(info.dist) + float(info.depth) * 0.5)
+	e.y = info.top_y
+	var suelo: float = info.land_y
+	agarre = {"e": e, "n": n, "hondo": float(info.depth), "pared": false, "libre": false, "fino": maxf(float(info.depth), 0.04)}
+	var pa := func(x: float, lado: float, alto: float) -> Vector3: return e + n * x + tg * lado + up * alto
+	var piso := func(x: float, lado: float) -> Vector3: return Vector3(e.x, suelo, e.z) + n * x + tg * lado + up * 0.09
+	_empieza("verja", 1.18, [[0.18, pa.call(0.40, 0.0, -0.08), 0.35], [0.38, pa.call(0.12, 0.0, 0.20), 1.35], [0.60, pa.call(-0.06, 0.0, 0.27), 1.52], [0.80, pa.call(-0.38, 0.0, 0.00), 0.70], [1.0, Vector3(e.x, suelo + REPOSO - 0.08, e.z) - n * 0.50, 0.2]], {
+		"hr": [[0.0, 0.16, pa.call(0.0, -0.20, 0.03), "agarra"], [0.44, 0.64, pa.call(0.0, 0.28, 0.03), "agarra"]],
+		"hl": [[0.0, 0.18, pa.call(0.0, 0.16, 0.03), "agarra"], [0.66, 0.84, pa.call(0.0, -0.26, 0.03), "agarra"]],
+		"fr": [[0.12, 0.34, Vector3(0.12, -0.84, -0.12), "tronco"], [0.40, 0.58, Vector3(0.16, -0.83, -0.16), "tronco"], [0.62, 0.80, Vector3(0.12, -0.66, 0.42), "tronco"], [0.80, 0.94, piso.call(-0.52, 0.11), "planta"]],
+		"fl": [[0.16, 0.38, Vector3(-0.12, -0.80, -0.10), "tronco"], [0.42, 0.62, Vector3(-0.14, -0.78, -0.20), "tronco"], [0.66, 0.84, Vector3(-0.12, -0.64, 0.46), "tronco"], [0.84, 0.98, piso.call(-0.58, -0.11), "planta"]]}, "Gate Vault")
+	m.mira = n
+	m.giro = -1.0
+	m.gira = [0.34, 0.80]
+	return true
+
+## Verja (o valla de barrotes, o malla) hacia d: tiene cuerpo por debajo del pasamanos. Los barrotes finos se buscan
+## con varios rayos juntos, porque uno solo pasa entre ellos. {dist, height, top_y, depth, land_y, mount}
+func mira_verja(d: Vector3, lejos: float, alto: Vector2) -> Dictionary:
+	var pie := p.global_position
+	var up := Vector3.UP
+	var der := d.cross(up).normalized()
+	var dist := INF
+	for y: float in [0.45, 0.80]:
+		for x: float in [0.0, 0.03, -0.03, 0.06, -0.06, 0.09, -0.09]:
+			var o := pie + up * y + der * x
+			var h: Dictionary = p.sensor.ray(o, o + d * lejos)
+			if not h.is_empty() and absf((h.normal as Vector3).y) < 0.35:
+				dist = minf(dist, (h.position - o).dot(d))
+	if dist == INF:
+		return {}
+	var arriba := up * (alto.y + 0.25)
+	var top := -INF
+	var a := -1.0
+	var b := -1.0
+	var k := dist - 0.06
+	while k < dist + 0.50:
+		var q := pie + d * k
+		var h: Dictionary = p.sensor.ray(q + arriba, q + up * 0.2)
+		if not h.is_empty() and (h.normal as Vector3).y > 0.7:
+			if a < 0.0: a = k
+			b = k
+			top = maxf(top, h.position.y)
+		k += 0.02
+	if a < 0.0 or b - a > VERJA_FINA or top - pie.y < alto.x or top - pie.y > alto.y:
+		return {}
+	var cima := Vector3(pie.x, top + 0.75, pie.z)
+	if not p.sensor.ray(cima, cima + d * (b + 0.8)).is_empty():
+		return {}
+	var l := pie + d * (b + 0.7)
+	var s: Dictionary = p.sensor.ray(Vector3(l.x, top + 0.3, l.z), Vector3(l.x, pie.y - 2.5, l.z))
+	return {"dist": a, "height": top - pie.y, "top_y": top, "depth": b - a, "land_y": s.position.y if not s.is_empty() else -INF, "mount": false}
+
+## Una barra con barrotes debajo no sirve para balancearse: las piernas los atravesarían.
+func con_barrotes(barra: Vector3, d: Vector3) -> bool:
+	var f := ObstacleSensor.flat(d).normalized()
+	var der := f.cross(Vector3.UP).normalized()
+	for x: float in [0.0, 0.03, -0.03, 0.06, -0.06, 0.09, -0.09]:
+		var o := barra - Vector3.UP * 0.45 - f * 0.35 + der * x
+		if not p.sensor.ray(o, o + f * 0.7).is_empty():
+			return true
+	return false
+
+## SALTO parado o andando, ya junto a una verja (no una barra suelta: esa es para subirse encima).
+func verja_cerca() -> bool:
+	if p.horizontal_velocity().length() > PlayerController.AUTO_SLOW:
+		return false
+	var d := p.wish_dir()
+	d = d.normalized() if d.length() > 0.3 else ObstacleSensor.flat(p.facing).normalized()
+	var info := mira_verja(d, 1.35, VERJA)
+	return not info.is_empty() and verja(info, d)
+
+const ALTA := Vector2(1.45, 2.45)      # verjas que se pasan pisando el muro de al lado
+## TIC TAC SOBRE LA VERJA: corriendo hacia una verja alta con un muro al lado, pisa el muro y pasa encogido por encima.
+func sobre_verja(spd: float) -> bool:
+	if spd < 3.0:
+		return false
+	var d := p.horizontal_velocity().normalized()
+	var pie := p.global_position
+	var up := Vector3.UP
+	var info := mira_verja(d, 2.1, ALTA)
+	if info.is_empty() or pie.y - float(info.land_y) > 1.0:
+		return false
+	var dist: float = info.dist
+	var top: float = info.top_y
+	var der := d.cross(up).normalized()
+	var alto := pie.y + clampf(top - pie.y - 0.50, 1.20, 1.70)      # altura de la cadera al pisar el muro
+	for s: float in [1.0, -1.0]:
+		var o := pie + d * maxf(dist - 0.88, 0.30)
+		o.y = alto
+		var h := _lisa(o, der * s, 1.25)
+		if h.is_empty() or _lisa(o + up * 0.3, der * s, 1.35).is_empty():
+			continue
+		_sobre(info, d, der, s, h)
+		return true
+	return false
+
+func _sobre(info: Dictionary, d: Vector3, der: Vector3, s: float, h: Dictionary) -> void:
+	var up := Vector3.UP
+	var c0 := _cad()
+	var q: Vector3 = h.position
+	var n := ObstacleSensor.flat(h.normal).normalized()
+	var top: float = info.top_y
+	var e := p.global_position + d * (float(info.dist) + float(info.depth) * 0.5)
+	var cerca := clampf(n.dot(c0 - q), 0.54, 0.66)
+	var enc := q + n * (cerca + 0.10)                   # línea por la que pasa: algo separado del muro
+	enc += d * d.dot(e - enc)
+	var pi := "r" if s > 0.0 else "l"               # pisa la pierna del lado del muro
+	var ot := "l" if s > 0.0 else "r"
+	agarre = {"e": q + up, "n": n, "hondo": 0.0, "pared": true, "libre": false, "fino": 0.0}
+	var ce := Vector3(enc.x, top + 0.64, enc.z)
+	var sb := (q + n * (cerca + 0.08)).lerp(ce, 0.42)   # primero sube, luego avanza: las piernas no se meten en la verja
+	_empieza("sobre", 1.02, [[0.36, q + n * cerca, 0.15], [0.48, q + n * (cerca + 0.04) + d * 0.10 + up * 0.26, 0.10], [0.62, Vector3(sb.x, lerpf(q.y, ce.y, 0.86), sb.z), 0.22], [0.80, ce, 0.30], [1.0, ce + d * 0.72 - up * 0.12, 0.25]], {
+		"f" + pi: [[0.08, 0.32, q - up * 0.42 + d * 0.04 + n * 0.11, "puntera"], [0.50, 0.70, Vector3(s * 0.12, -0.36, 0.30), "cuerpo"], [0.88, 1.0, Vector3(s * 0.12, -0.62, 0.28), "cuerpo"]],
+		"f" + ot: [[0.10, 0.34, Vector3(-s * 0.12, -0.52, 0.24), "cuerpo"], [0.46, 0.66, Vector3(-s * 0.13, -0.36, 0.32), "cuerpo"], [0.87, 1.0, Vector3(-s * 0.13, -0.66, 0.16), "cuerpo"]],
+		"h" + pi: [[0.04, 0.30, Vector3(s * 0.34, 0.62, 0.34), "cuerpo"], [0.42, 0.70, Vector3(s * 0.46, 0.78, 0.22), "cuerpo"], [0.78, 1.0, Vector3(s * 0.50, 0.44, 0.24), "cuerpo"]],
+		"h" + ot: [[0.04, 0.30, Vector3(-s * 0.44, 0.50, 0.26), "cuerpo"], [0.42, 0.70, Vector3(-s * 0.58, 0.72, 0.14), "cuerpo"], [0.78, 1.0, Vector3(-s * 0.52, 0.40, 0.26), "cuerpo"]]}, "Tic Tac Over")
+	m.mira = d
+	m.sale = d * 3.3 - up * 1.3
+
 # ------------------------------------------------------------------ movimientos
 
 func _cad() -> Vector3:
@@ -390,6 +706,9 @@ func tick(dt: float) -> void:
 	if tipo == "trepa":
 		p.trepar.tick(s)
 		return
+	if tipo in ["planta", "cruza"]:
+		_tick_rebote(s)
+		return
 	# SALTO pulsado antes de acabar: se guarda y el siguiente movimiento sale sin pausa
 	if p.jump_buffer > 0.0 and s > 0.35:
 		m.otra = true
@@ -432,6 +751,21 @@ func _acaba(tipo: String) -> void:
 			else:
 				p.velocity = -(agarre.n as Vector3) * (3.6 if p.wish_dir().length() > 0.3 else 0.8)
 				_suelta_suelo()
+		"sobre":
+			p.velocity = m.sale
+			p.wall_cooldown = 0.4
+			p.ledge_cooldown = 0.5
+			p._enter_air("vault")
+		"giro":
+			p.velocity = (m.sale as Vector3) - Vector3.UP * 0.6
+			p.facing = (m.sale as Vector3).normalized()
+			p.wall_cooldown = 0.35
+			p.ledge_cooldown = 0.35
+			p._enter_air("vault")
+		"verja":
+			p.velocity = -(agarre.n as Vector3) * 0.4
+			p.ledge_cooldown = 0.5
+			_suelta_suelo()
 		"salva":
 			p.velocity = -(agarre.n as Vector3) * (3.4 if p.wish_dir().length() > 0.3 else 1.5)
 			if p.global_position.y - float(m.suelo) < 0.3:

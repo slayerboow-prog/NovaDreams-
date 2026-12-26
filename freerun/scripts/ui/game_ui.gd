@@ -189,7 +189,7 @@ func _build_hud() -> void:
 	mode_title.position = Vector2(24, 14)
 	hud.add_child(mode_title)
 	status = _label("", 18, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
-	status.add_theme_font_override("font", KitUI.fi(800))   # misma letra en cursiva del kit
+	status.add_theme_font_override("font", HudEstilo.letra(18, 0.03))   # misma letra del marcador
 	status.add_theme_constant_override("outline_size", 6)
 	status.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	status.grow_horizontal = Control.GROW_DIRECTION_BOTH
@@ -242,7 +242,8 @@ func _build_hud() -> void:
 	landing_label = KitPop.new().setup("", KitUI.YEL, 30, true)   # cartel de recepción (PERFECTO…)
 	landing_label.modulate.a = 0.0
 	hud.add_child(landing_label)
-	tutorial_label = _label("", 24, Color(1, 0.92, 0.55), HORIZONTAL_ALIGNMENT_CENTER)
+	tutorial_label = _label("", 24, HudEstilo.BLANCO, HORIZONTAL_ALIGNMENT_CENTER)
+	tutorial_label.add_theme_font_override("font", HudEstilo.letra(24, 0.02, 600))
 	tutorial_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	tutorial_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	tutorial_label.position.y = 118
@@ -279,7 +280,7 @@ func _build_hud() -> void:
 	flow_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	flow_bg.add_child(flow_fill)
 	flow_label = _label("FLOW", 13, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_CENTER)
-	flow_label.add_theme_font_override("font", KitUI.fi(800))
+	flow_label.add_theme_font_override("font", HudEstilo.letra(13, 0.1, 600))
 	flow_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	flow_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	flow_label.position.y = 86
@@ -334,10 +335,10 @@ func update_flow(v: float, flowing: bool) -> void:
 	if flow_bg == null:
 		return
 	flow_fill.size.x = 220.0 * v / 100.0
-	flow_fill.color = Color(1.0, 0.82, 0.3) if flowing else Color(0.2, 0.85, 0.78)
+	flow_fill.color = HudEstilo.ORO if flowing else HudEstilo.BLANCO
 	flow_label.text = ("FLOW %d" % int(v)) + ("  ·  EN FLOW" if flowing else "")
-	flow_bg.modulate.a = 1.0 if v > 0.5 else 0.45
-	flow_label.modulate.a = 1.0 if v > 0.5 else 0.45
+	flow_bg.modulate.a = 1.0 if v > 0.5 else 0.0      # a cero no dice nada: fuera
+	flow_label.modulate.a = flow_bg.modulate.a
 
 func update_hud(combo: ComboSystem, player: PlayerController, mode_status: String, mode_name: String, extra: String) -> void:
 	mode_title.text = mode_name
@@ -352,9 +353,9 @@ func update_hud(combo: ComboSystem, player: PlayerController, mode_status: Strin
 	trick_indicator.mode_name = mode_name if mode_name != "" else "Freerunning"
 	trick_indicator.show_score = not in_comp
 	trick_indicator.touch_on = touch.visible
-	var hs := trick_indicator._s()
-	pause_btn.position = Vector2(34, 32) * hs
-	pause_btn.size = Vector2(72, 66) * hs
+	var zp := trick_indicator.zona_pausa().grow(8.0 * trick_indicator._s())
+	pause_btn.position = zp.position
+	pause_btn.size = zp.size
 	speed_label.visible = false
 	var banner_on: bool = trick_indicator._alpha > 0.01 or trick_indicator._skill_alpha > 0.01
 	mode_title.visible = false                 # el modo va en la etiqueta bajo el cartel
@@ -556,7 +557,7 @@ func open_travel() -> void:
 	travel_panel.visible = true
 	move_child(travel_panel, get_child_count() - 1)
 
-const VERSION := "2026.12.26-b"          # se sube en cada publicación (se ve en el menú de pausa)
+const VERSION := "2026.12.26-c"          # se sube en cada publicación (se ve en el menú de pausa)
 var map_screen: MapScreen
 
 ## Mapa del mundo a pantalla completa (pausa el juego mientras está abierto).

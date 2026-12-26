@@ -43,8 +43,8 @@ static func apoya(r: BodyRig) -> void:
 	r.pivot.global_position += cad - pel.global_position
 	var p0 := pel.global_position
 	var ladea: float = float(z.m.get("ladea", 0.0)) * sin(PI * clampf(s * 1.1 - 0.05, 0.0, 1.0)) if not z.m.has("fijo") else 0.0
-	r.pivot.global_transform = Transform3D(Basis(frente, ladea) * Basis(der, -inc), p0) * Transform3D(Basis(), -p0) * r.pivot.global_transform
-	r.esc_ult = {"cad": cad, "inc": inc}
+	r.pivot.global_transform = Transform3D(Basis(frente, ladea + z.vuelta(s)) * Basis(der, -inc), p0) * Transform3D(Basis(), -p0) * r.pivot.global_transform
+	r.esc_ult = {"cad": cad, "inc": inc, "rueda": Basis(frente, z.vuelta(s))}
 	var n: Vector3 = z.agarre.get("n", -frente)
 	r.esc_ult.puno = 0.0
 	for k: String in ["hl", "hr", "fl", "fr"]:
@@ -74,8 +74,13 @@ static func _punto(z: Escalada, k: String, s: float, cad: Vector3) -> Array:
 			d += cad
 		elif e[3] == "cuerpo":                       # derecha, arriba y delante del cuerpo: gira con él
 			d = cad + z.p.facing.cross(Vector3.UP).normalized() * d.x + Vector3.UP * d.y + z.p.facing * d.z
+		elif e[3] == "rueda":                        # lo mismo, dando la vuelta con el cuerpo
+			d = cad + Basis(z.p.facing, z.vuelta(s)) * (z.p.facing.cross(Vector3.UP).normalized() * d.x + Vector3.UP * d.y + z.p.facing * d.z)
+		elif e[3] == "tronco":                       # atado al tronco: además se inclina con él (piernas estiradas detrás al doblarse)
+			var de := z.p.facing.cross(Vector3.UP).normalized()
+			d = cad + Basis(z.p.facing, z.vuelta(s)) * Basis(de, -float(z.cadera(s)[1])) * (de * d.x + Vector3.UP * d.y + z.p.facing * d.z)
 		if s < float(e[0]):
-			return [ant, como, 1.0 if not como in ["", "aire", "cuerpo", "paso"] else 0.0]
+			return [ant, como, 1.0 if not como in ["", "aire", "cuerpo", "rueda", "tronco", "paso"] else 0.0]
 		if s < float(e[1]):
 			var u := smoothstep(0.0, 1.0, (s - float(e[0])) / maxf(float(e[1]) - float(e[0]), 0.001))
 			if e[3] == "paso":                          # curva que pasa por varios puntos sin pararse en ninguno
@@ -91,10 +96,10 @@ static func _punto(z: Escalada, k: String, s: float, cad: Vector3) -> Array:
 			if k.begins_with("f") and z.p.trepar.activa():      # el pie se separa de la piedra antes de subir: la puntera no la roza
 				arco = clampf(ant.distance_to(d) * 0.30, 0.05, 0.17) * pow(sin(PI * u), 0.7)
 				return [ant.lerp(d, u) + (n + Vector3.UP * 0.35) * arco, e[3] if u > 0.5 or como == "" else como, nuevo]
-			return [ant.lerp(d, u) + (n + Vector3.UP * (0.5 if k.begins_with("h") else 0.9)) * arco, e[3] if u > 0.5 or como == "" or e[3] == "palma" else como, 0.0 if e[3] in ["aire", "cuerpo"] else nuevo]
+			return [ant.lerp(d, u) + (n + Vector3.UP * (0.5 if k.begins_with("h") else 0.9)) * arco, e[3] if u > 0.5 or como == "" or e[3] == "palma" else como, 0.0 if e[3] in ["aire", "cuerpo", "rueda", "tronco"] else nuevo]
 		ant = d
 		como = e[3]
-	return [ant, como, 1.0 if not como in ["", "aire", "cuerpo", "paso"] else 0.0]
+	return [ant, como, 1.0 if not como in ["", "aire", "cuerpo", "rueda", "tronco", "paso"] else 0.0]
 
 static func _miembro(r: BodyRig, k: String, q: Array, n: Vector3, frente: Vector3, der: Vector3, cad: Vector3) -> void:
 	var sd := k.substr(1, 1)
@@ -102,7 +107,8 @@ static func _miembro(r: BodyRig, k: String, q: Array, n: Vector3, frente: Vector
 	var pt: Vector3 = q[0]
 	var como: String = q[1]
 	var w: float = q[2]
-	var up := Vector3.UP
+	var up: Vector3 = (r.esc_ult.rueda as Basis) * Vector3.UP       # en el giro contra el muro el cuerpo va boca abajo
+	fu = (r.esc_ult.rueda as Basis) * fu
 	if k.begins_with("h"):
 		var hom := (r.joints["shoulder_" + sd] as Node3D).global_position
 		var alto := clampf((pt.y - hom.y) / 0.35, -1.0, 1.0)      # mano por encima: codo abajo · por debajo (empujando): codo atrás y arriba
@@ -117,11 +123,42 @@ static func _miembro(r: BodyRig, k: String, q: Array, n: Vector3, frente: Vector
 		var cade := (r.joints["hip_" + sd] as Node3D).global_position
 		var baja := smoothstep(0.30, 0.80, cade.y - pt.y)      # recogida: rodilla arriba y afuera · estirada: rodilla al frente
 		var polo := (up * lerpf(0.75, 0.2, baja) + fu * lerpf(0.75 if r.player.trepar.activa() else 0.38, 0.22, baja) + frente * lerpf(0.45, 1.0, baja)).normalized()
+		if r.player.escalada.m.tipo in SUELTOS:
+			var h := _humana(r, sd, cade, pt, w)
+			pt = h[0]
+			polo = h[1]
+			r.esc_ult[k] = pt
 		r._ik(r.joints["hip_" + sd], r.joints["knee_" + sd], pt, BodyRig.LEG_L1, BodyRig.LEG_L2, polo, -1.0, 1.0)
 		r.contact_w[k] = w
 		r.plants[k] = pt
 		if r.human:
 			_pie_malla(r, sd, pt, como, w, n, polo)
+
+## Movimientos en los que el cuerpo se dobla, gira o se tumba: la pierna va con la pelvis, no con el mundo.
+const SUELTOS := ["verja", "sobre", "giro", "planta", "cruza"]
+const FLEX := Vector2(-0.52, 2.10)     # cadera hacia atrás y hacia delante (rad)
+const ABRE := Vector2(-0.26, 0.85)     # hacia dentro y hacia fuera
+
+## Pie dentro de lo que da una cadera y rodilla mirando adonde mira el muslo: [pie, polo de la rodilla]. Apoyado no se mueve.
+static func _humana(r: BodyRig, sd: String, cade: Vector3, pt: Vector3, w: float) -> Array:
+	var b := (r.joints.pelvis as Node3D).global_basis.orthonormalized()
+	var ar := b.y
+	var fr := -b.z
+	var de := b.x if sd == "r" else -b.x
+	var v := pt - cade
+	var l := v.length()
+	if l < 0.05:
+		return [pt, fr]
+	var fl := atan2(v.dot(fr), -v.dot(ar))
+	var ab := asin(clampf(v.dot(de) / l, -1.0, 1.0))
+	if fl < -2.4: fl = FLEX.y                        # arriba del todo se llega por delante
+	var f2 := clampf(fl, FLEX.x, FLEX.y)
+	var a2 := clampf(ab, ABRE.x, ABRE.y)
+	var u := de * sin(a2) + (fr * sin(f2) - ar * cos(f2)) * cos(a2)
+	var p := pt.lerp(cade + u * l, 1.0 - smoothstep(0.4, 0.9, w))
+	var dir := (p - cade).normalized()
+	var q := Quaternion(-ar, dir) if (-ar).dot(dir) > -0.98 else Quaternion.IDENTITY
+	return [p, (q * fr + de * 0.22).normalized()]
 
 ## Pie de la malla: rodilla y apoyo cambian siempre poco a poco; apoyado manda la media planta y el tobillo solo dobla lo que dobla.
 static func _pie_malla(r: BodyRig, sd: String, pt: Vector3, como: String, w: float, n: Vector3, polo: Vector3) -> void:
@@ -144,7 +181,12 @@ static func _pie_malla(r: BodyRig, sd: String, pt: Vector3, como: String, w: flo
 		r.esc_pies[sd] = m
 	var dt := r.get_process_delta_time()
 	m.sep = (m.sep as Vector3) * exp(-14.0 * dt)
-	m.polo = _gira(m.polo, polo, dt * 7.0)
+	var libre: bool = r.player.escalada.m.tipo in SUELTOS
+	if libre:                                        # el cuerpo gira: la rodilla gira con la pelvis, no se queda mirando atrás
+		var bp := (r.joints.pelvis as Node3D).global_basis.orthonormalized()
+		if m.has("pel"): m.polo = (bp * (m.pel as Basis).inverse() * (m.polo as Vector3)).normalized()
+		m.pel = bp
+	m.polo = _gira(m.polo, polo, dt * (14.0 if libre else 7.0))
 	m.w = lerpf(m.w, w, 1.0 - exp(-20.0 * dt))
 	if como in ["puntera", "planta"]:
 		var k := 1.0 if m.w < 0.05 else 1.0 - exp(-14.0 * dt)

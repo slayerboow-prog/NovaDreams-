@@ -841,6 +841,8 @@ func _state_ground(dt: float) -> void:
 			flip_over_q = _flip_requested()
 			if not flip_over_q and rendija.intenta(spd):
 				return                         # muro abajo y muro arriba: pasa tumbado por el hueco
+			if not flip_over_q and flick_timer <= 0.0 and vault_pref == "" and (escalada.sobre_verja(spd) or escalada.verja_cerca()):
+				return                         # verja alta con muro al lado: lo pisa y pasa por encima · verja delante: Gate Vault
 			if ritmo in ["", "bien"] and not chain.active():
 				# SIDE FLIP con un escalón o muro bajo delante: manda sobre pasarlo con parkour
 				_prepare_side_turn(spd)
@@ -1932,6 +1934,8 @@ func _state_air(dt: float) -> void:
 			return
 		if velocity.y < 3.0 and escalada.al_vuelo(-wish_dir()):
 			return
+		if escalada.rebota():
+			return                         # dos paredes cerca: la recibe con una pierna y una mano, lista para el tic tac
 		if intent.jump_pressed and flick_timer <= 0.0 and trepar.agarra_delante():
 			return                         # doble toque de SALTO delante de algo alto: se agarra
 		if jump_buffer > 0.0 and _try_tic_tac():
@@ -2779,6 +2783,8 @@ const GIRO_SKILLS := {"rondada": "roundoff", "flicflac": "bhs", "rueda": "cartwh
 func _apply_giro(g: Dictionary) -> void:
 	var id := String(g.get("id", ""))
 	var sd := 1 if int(g.get("side", 1)) >= 0 else -1
+	if id in ["rondada", "rueda"] and state == State.AIR and not tricks.active and escalada.giro_muro():
+		return
 	if id in ["rondada", "flicflac", "rueda"] and state in [State.AIR, State.VAULT, State.WALLRUN, State.WALLCLIMB]:
 		# Dibujada en el aire (p. ej. durante un frontflip): sale en cuanto toca el suelo. Varias
 		# seguidas (rondada y flic-flac) quedan en cola y salen encadenadas, en el orden dibujado.
@@ -3082,6 +3088,8 @@ func _try_bar_swing() -> bool:
 		k += 0.03                              # una barra de 6 cm no se cuela entre dos rayos
 		if top.is_empty() or (top.normal as Vector3).y < 0.7:
 			continue
+		if escalada.con_barrotes(top.position, dir):
+			return false                       # es una verja: por debajo no se pasa
 		var top_y := float(top.position.y)
 		var bot := sensor.ray(c + Vector3.UP * 1.3, Vector3(c.x, top_y + 0.05, c.z))
 		if bot.is_empty() or top_y - float(bot.position.y) > 0.16:
@@ -5488,6 +5496,8 @@ const DISABLED_SKILLS := ["macaco", "td_raiz", "spin_entry", "handstand", "pusho
 func _start_skill(id: String, side: int, start_s := -1.0, strong := false) -> void:
 	if id in DISABLED_SKILLS:
 		return
+	if id in ["roundoff", "cartwheel"] and state == State.GROUND and escalada.giro_muro():
+		return                             # junto a un muro: la vuelta se da con las manos en la pared
 	var d := SkillLibrary.get_def(id)
 	# Solo si la habilidad sale del propio joystick GIRO (rondada, flic-flac, rueda dibujadas) y
 	# sigue inclinado: eso no es un tirabuzón. Un botón (cork, mortal...) nunca bloquea el GIRO.

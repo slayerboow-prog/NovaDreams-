@@ -7,7 +7,7 @@ const ANCHO := 760.0                        # entre la palanca y los botones, en
 const COLOR := {"SEBASTIÁN": Color("20bfff"), "TÚ": Color("ffc400"), "LÁZARO": Color("ff5368"), "VEGA": Color("ff9a62"), "BRUNO": Color("ffb65c"),
 	"EL ECO": Color("7fd6ff"), "VÖR": Color("ffd98a"), "HORA": Color("19d6a0")}
 const LETRAS := 46.0                        # letras por segundo al aparecer
-const LETRA := preload("res://assets/fonts/Barlow-600.woff2")
+const LETRA := preload("res://assets/fonts/SairaSemiCondensed-600.woff2")
 
 ## Visiones cósmicas (Estallido) que se ven justo antes de la primera frase de estas escenas
 const VISION := {"r_derrumbe": "paso", "s_fragmento": "memoria", "x_fragmento": "calculo", "t_recupera": "aliento", "u_fragmento": "voz", "f_vor": "origen"}
@@ -151,7 +151,7 @@ func _gesto(dt: float) -> void:
 func _s() -> float:
 	return clampf(size.y / 720.0, 0.55, 2.4)
 
-const MARINO := Color(0.027, 0.075, 0.16)
+const MARINO := HudEstilo.NOCHE
 const HIELO := Color(0.96, 0.973, 1.0)
 const ALTO_RETRATO := 176.0
 
@@ -172,14 +172,7 @@ func _draw() -> void:
 	var alto := maxf(_parrafo.get_size().y + 50.0 * s, 104.0 * s if retrato else 0.0)
 	var r := Rect2(Vector2((size.x - ancho - hueco) * 0.5 + hueco, size.y * 0.79 - alto), Vector2(ancho, alto))
 	r.position.y += (1.0 - _a) * 8.0 * s
-	var k := 13.0 * s
-	var p := PackedVector2Array([r.position + Vector2(k, 0), Vector2(r.end.x, r.position.y), Vector2(r.end.x, r.end.y - k),
-		Vector2(r.end.x - k, r.end.y), Vector2(r.position.x, r.end.y), r.position + Vector2(0, k)])
-	draw_colored_polygon(p, Color(MARINO, 0.86 * _a))
-	var borde := p.duplicate()
-	borde.append(p[0])
-	draw_polyline(borde, Color(c, 0.35 * _a), 1.4 * s, true)
-	draw_line(p[5], p[4], Color(c, _a), 4.0 * s)
+	HudEstilo.panel(self, r, s, _a, false, 0.84)
 	if retrato:
 		if Guion.escena(_id).cuerpo:
 			_draw_cuerpo(r.position.x - hueco * 0.5, size.y * 0.9, size.y * 0.74, _a)
@@ -197,7 +190,7 @@ func _draw() -> void:
 		var q := 10.0 * s
 		draw_colored_polygon(PackedVector2Array([o - Vector2(0, q), o + Vector2(q, 0), o + Vector2(0, q), o - Vector2(q, 0)]), Color(c, _a))
 	var x0 := r.position.x + 72.0 * s
-	KitUI.txt(self, Vector2(x0, r.position.y + 26.0 * s), quien, int(17 * s), Color(c, _a))
+	HudEstilo.txt(self, Vector2(x0, r.position.y + 27.0 * s), quien, int(18 * s), Color(HudEstilo.ORO, _a), 0.04)
 	var ci := get_canvas_item()
 	var y := r.position.y + 34.0 * s
 	# con voz, el texto acompaña a la grabación; sin ella, aparece a su ritmo
@@ -274,20 +267,20 @@ func _draw_presenta() -> void:
 	var fin := size.x * (0.35 + 0.65 * e)
 	draw_polygon(PackedVector2Array([Vector2(0, y0), Vector2(fin, y0), Vector2(fin - d, y1), Vector2(0, y1)]),
 		PackedColorArray([Color(MARINO, 0.94 * a), Color(MARINO, 0.12 * a), Color(MARINO, 0.12 * a), Color(MARINO, 0.94 * a)]))
-	var azul := Color("20bfff")
+	var azul := HudEstilo.BLANCO
 	for y: float in [y0, y1]:
 		draw_polygon(PackedVector2Array([Vector2(0, y - 1.5 * s), Vector2(fin, y - 1.5 * s), Vector2(fin, y + 1.5 * s), Vector2(0, y + 1.5 * s)]),
 			PackedColorArray([Color(azul, a), Color(azul, 0), Color(azul, 0), Color(azul, a)]))
 	_draw_cuerpo(size.x * 0.235 - (1.0 - e) * 90.0 * s + t * 3.0 * s, size.y * 0.99, size.y * 0.85, a)
 	var x := size.x * 0.37 + (1.0 - e) * 60.0 * s
-	KitUI.txt(self, Vector2(x + 8.0 * s, y0 + 58.0 * s), String(_pres[0]), int(25 * s), Color(azul, a))
+	HudEstilo.txt(self, Vector2(x + 8.0 * s, y0 + 58.0 * s), String(_pres[0]), int(25 * s), Color(azul, a))
 	var tam := int(82 * s)
-	while KitUI.tw(_pres[1], tam) > size.x * 0.58 and tam > 20:
+	while HudEstilo.mide(_pres[1], tam) > size.x * 0.58 and tam > 20:
 		tam -= 2
-	KitUI.txt(self, Vector2(x, y0 + 142.0 * s), String(_pres[1]), tam, Color(HIELO, a))
+	HudEstilo.txt(self, Vector2(x, y0 + 142.0 * s), String(_pres[1]), tam, Color(HIELO, a))
 	var g := clampf((t - 0.35) / 0.5, 0.0, 1.0)
-	var barra := minf(KitUI.tw(_pres[1], tam), size.x * 0.5) * (1.0 - pow(1.0 - g, 3.0))
+	var barra := minf(HudEstilo.mide(_pres[1], tam), size.x * 0.5) * (1.0 - pow(1.0 - g, 3.0))
 	draw_colored_polygon(PackedVector2Array([Vector2(x + 3 * s, y0 + 162 * s), Vector2(x + 3 * s + maxf(barra, 1.0), y0 + 162 * s),
-		Vector2(x + maxf(barra, 1.0) - 1 * s, y0 + 168 * s), Vector2(x, y0 + 168 * s)]), Color(Color("ffc400"), a))
+		Vector2(x + maxf(barra, 1.0) - 1 * s, y0 + 168 * s), Vector2(x, y0 + 168 * s)]), Color(HudEstilo.ORO, a))
 	if _pres.size() > 2:
-		KitUI.txt(self, Vector2(x + 4.0 * s, y0 + 208.0 * s), "LA RUNA DEL ORIGEN · " + String(_pres[2]), int(26 * s), Color(Color("ffc400"), a * g))
+		HudEstilo.txt(self, Vector2(x + 4.0 * s, y0 + 208.0 * s), "LA RUNA DEL ORIGEN · " + String(_pres[2]), int(26 * s), Color(HudEstilo.ORO, a * g))

@@ -29,17 +29,10 @@ var _rev_flash := 0.0
 var _rev_pos := Vector3.ZERO
 var _last_pts := 0
 var _last_mult := 1.0
-var _brush: Texture2D = preload("res://assets/ui/hud_brush.png")
-var _glow: Texture2D = preload("res://assets/ui/hud_brush_glow.png")
-var _fi: FontVariation               # cursiva negrita (Barlow Condensed 800 inclinada)
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_fi = FontVariation.new()
-	var bf = load("res://assets/fonts/BarlowCondensed-800.woff2")
-	_fi.base_font = bf if bf is Font else get_theme_default_font()
-	_fi.variation_transform = Transform2D(Vector2(1, 0), Vector2(-0.22, 1), Vector2.ZERO)
 
 func _process(dt: float) -> void:
 	_skill_alpha = move_toward(_skill_alpha, 1.0 if player != null and player.state == PlayerController.State.SKILL else 0.0, dt * 6.0)
@@ -69,6 +62,17 @@ func _process(dt: float) -> void:
 		_last_pts = pts
 		_last_mult = combo.multiplier
 	_combo_pop = move_toward(_combo_pop, 0.0, dt * 4.0)
+	_ult_t = maxf(_ult_t - dt, 0.0)
+	if combo != null:
+		if combo.active:
+			_combo_n = combo.chain.size()
+			if combo.chain.size() > _cadena:
+				_ult = combo.chain[-1]
+				_ult_pts = int((combo.points - (_pts_antes if _cadena > 0 else 0.0)) * combo.multiplier)
+				_ult_t = 1.8
+			_pts_antes = combo.points
+		_cadena = combo.chain.size() if combo.active else 0
+		_combo_a = move_toward(_combo_a, 1.0 if combo_on else 0.0, dt * 4.0)
 	if player != null:
 		var air := player.state == PlayerController.State.AIR
 		if _was_air and not air and player.is_on_floor():
@@ -110,15 +114,10 @@ func _tick_trail(dt: float) -> void:
 	_rev_last = revs
 	_rev_flash = move_toward(_rev_flash, 0.0, dt * 4.0)
 
-## Marcador de partida copiado de la hoja de referencia (escena 1190×544):
-## arriba a la izquierda pausa + cronómetro, PUNTUACIÓN con el multiplicador en brocha amarilla y
-## COMBO; arriba a la derecha el aro de giro con la silueta, los grados y el truco en brocha magenta,
-## y la barra de energía vertical por segmentos (resistencia). Con controles táctiles el bloque de
-## la derecha se reduce y se aparta para no pisar los botones de trucos.
-const YELLOW := Color(1.0, 0.86, 0.0)
-const CYAN := Color(0.15, 0.8, 1.0)
-const MAGENTA := Color(0.83, 0.24, 1.0)
-const REF_H := 544.0
+## Marcador de partida (estilo en HudEstilo). A la izquierda, pausa, PUNTUACIÓN con el multiplicador, MEJOR y COMBO; a la
+## derecha, el aro del giro con los grados, el último movimiento con lo que ha dado y la energía por segmentos.
+## Con los botones táctiles puestos ocupa los huecos que dejan: no mueve ni tapa ninguno.
+const H := preload("res://scripts/ui/hud_estilo.gd")
 
 var ui                                  # GameUI (cronómetro de la partida)
 var show_score := true                  # en el competitivo el marcador propio lo sustituye
@@ -127,9 +126,17 @@ var _deg := 0                           # grados del último truco (se mantienen
 var _pose := "tuck"
 var _rot := 0.0
 var _frac := 0.0
+var _gira := false
+var _combo_a := 0.0                     # el COMBO aparece y se va con el combo
+var _combo_n := 0
+var _ult := ""                          # último movimiento contado y los puntos que dio
+var _ult_pts := 0
+var _ult_t := 0.0
+var _pts_antes := 0.0
+var _cadena := 0
 
 func _s() -> float:
-	return clampf(size.y / REF_H * 0.8, 0.6, 2.0)
+	return clampf(size.y / 720.0, 0.55, 2.4)
 
 func _draw() -> void:
 	if player == null:
@@ -154,6 +161,7 @@ func _draw() -> void:
 			"pitch": _rot = -tr.total.pitch
 			"roll": _rot = tr.total.roll
 			_: _rot = atan2(up.x, up.y)
+		_gira = twisting
 		_pose = "twist" if twisting and not tr.tucked else ("tuck" if tr.tucked else "layout")
 		_deg = int(rad_to_deg(ang) + 0.5)
 		_frac = fposmod(ang, TAU) / TAU
@@ -161,27 +169,25 @@ func _draw() -> void:
 			_frac = 1.0
 	_right_block(s, al)
 
-## Pausa (cuadrado negro con borde blanco) y cronómetro en una pastilla negra
+## Zona de la pausa (la usa GameUI para el botón)
+func zona_pausa() -> Rect2:
+	var s := _s()
+	return Rect2(Vector2(20, 14) * s, Vector2(78, 50) * s)
+
+## Pausa y, cuando cuenta algo, el cronómetro
 func _left_block(s: float) -> void:
-	var pr := Rect2(Vector2(40, 38) * s, Vector2(60, 54) * s)
-	_panel(pr, 8.0 * s)
-	draw_rect(Rect2(pr.position + Vector2(20, 14) * s, Vector2(7, 26) * s), Color.WHITE)
-	draw_rect(Rect2(pr.position + Vector2(33, 14) * s, Vector2(7, 26) * s), Color.WHITE)
+	var pr := zona_pausa()
+	var p := H.tumbado(pr)
+	draw_colored_polygon(p, Color(H.NOCHE, 0.62))
+	H.contorno(self, p, Color(H.LINEA, 0.62), maxf(1.4 * s, 1.0))
+	var c := pr.get_center() + Vector2(pr.size.y * H.INCLINA * 0.5, 0)
+	for x: float in [-10.5, 3.5]:
+		draw_rect(Rect2(c + Vector2(x, -13) * s, Vector2(7, 26) * s), H.BLANCO)
 	var t := _timer_value()
-	if t < 0.0:                                 # modo libre sin recorrido: sin cronómetro
-		_score_block(s)
-		return
-	var tr := Rect2(Vector2(116, 40) * s, Vector2(196, 50) * s)
-	var poly := ArenaStyle.skew(tr, 12.0 * s)
-	draw_colored_polygon(poly, Color(0.02, 0.02, 0.04, 0.88))
-	var pl := poly.duplicate()
-	pl.append(poly[0])
-	for g in 3:                                   # halo azul alrededor del marco
-		draw_polyline(pl, Color(0.2, 0.5, 1.0, 0.22 - 0.06 * g), (5.0 + 5.0 * g) * s, true)
-	draw_polyline(pl, Color(0.75, 0.88, 1.0, 0.95), maxf(1.5, 2.2 * s), true)
-	_stopwatch(tr.position + Vector2(33, 25) * s, 15.0 * s)
-	var ts := "%02d:%05.2f" % [int(t / 60.0) % 100, fmod(t, 60.0)]
-	KitUI.txt(self, tr.position + Vector2(64, 36) * s, ts, int(30 * s), Color.WHITE, 0)
+	if t >= 0.0:
+		var o := Vector2(140, 14) * s
+		H.rotulo(self, o + Vector2(0, 14) * s, "TIEMPO", int(15 * s), H.GRIS)
+		H.txt(self, o + Vector2(-3, 47) * s, "%02d:%05.2f" % [int(t / 60.0) % 100, fmod(t, 60.0)], int(36 * s), H.BLANCO)
 	_score_block(s)
 
 ## El cronómetro solo sale cuando cuenta algo: contrarreloj, recorridos/circuitos, Freestyle
@@ -208,143 +214,118 @@ func _timer_value() -> float:
 		return float(ct.time)
 	return -1.0
 
+## Puntos en juego: los mismos que cuenta la partida
+func _puntos() -> int:
+	var rpg = ui.game.get("rpg") if ui != null and ui.game != null else null
+	if rpg != null and rpg.has_method("temp_score"):
+		return rpg.temp_score()
+	return combo.total_score + combo.current_value()
+
+## Récord de verdad: se guarda cuando el combo se cierra, no en cada punto
+func _mejor(v: int) -> int:
+	var r := int(SaveData.get_record("mejor_puntuacion", 0))
+	if v > r and not combo.active:
+		SaveData.submit_record("mejor_puntuacion", v)
+	return maxi(v, r)
+
 func _score_block(s: float) -> void:
 	if not show_score or combo == null:
 		return
-	# PUNTUACIÓN: rótulo en brocha negra, cifra grande y el multiplicador en brocha amarilla
-	var pop := 1.0 + 0.08 * _combo_pop
-	var lx := 84.0 if touch_on else 0.0           # con táctil, el rótulo va a la derecha del botón MENÚ
-	KitUI.brush(self, Rect2(Vector2(26 + lx, 108) * s, Vector2(190, 54) * s), Color(0, 0, 0.02, 0.92))
-	KitUI.txt(self, Vector2(46 + lx, 146) * s, "PUNTUACIÓN", int(25 * s), Color.WHITE, 0)
-	var score := combo.total_score + combo.current_value()
-	var rpg = ui.game.get("rpg") if ui != null and ui.game != null else null
-	if rpg != null and rpg.has_method("temp_score"):
-		score = rpg.temp_score()
-	var sv := KitUI.fmt_int(score)
-	var vfs := int(64 * s * pop)
-	var vw := KitUI.tw(sv, vfs)
-	KitUI.brush(self, Rect2(Vector2(14, 150) * s, Vector2(maxf(250.0, vw / s + 70.0), 90) * s), Color(0, 0, 0.02, 0.9))
-	KitUI.txt(self, Vector2(44, 222) * s, sv, vfs, Color.WHITE, int(3 * s))
-	var mx := 44.0 * s + vw + 10.0 * s
-	var mr := Rect2(Vector2(mx, 172 * s), Vector2(130, 58) * s)
-	KitUI.brush(self, mr.grow(6.0 * s), Color(YELLOW, 0.35), true)
-	KitUI.brush(self, mr, YELLOW)
-	KitUI.txt(self, mr.position + Vector2(30, 42) * s, "x%.1f" % combo.multiplier, int(38 * s * pop), Color(0.05, 0.05, 0.08), 0)
-	# COMBO en amarillo sobre brocha negra con el trazo morado detrás
-	var on := combo.active
-	var ca := 1.0 if on else 0.55
-	KitUI.brush(self, Rect2(Vector2(30, 262) * s, Vector2(200, 60) * s), Color(MAGENTA, 0.95 * ca), true)
-	KitUI.brush(self, Rect2(Vector2(22, 252) * s, Vector2(190, 62) * s), Color(0, 0, 0.02, 0.94 * ca))
-	KitUI.txt(self, Vector2(44, 302) * s, "COMBO", int(48 * s * (1.0 + 0.06 * _combo_pop)), Color(YELLOW, ca), int(3 * s))
-	if on and not combo.chain.is_empty():
-		var tail: Array = combo.chain.slice(maxi(0, combo.chain.size() - 3)).map(func(n): return MoveNames.es(n))
-		KitUI.txt(self, Vector2(48, 244) * s, " › ".join(tail), int(15 * s), Color(YELLOW, 0.95), int(2 * s))
+	var x := 112.0 * s                         # a la derecha del botón MENÚ
+	var v := _puntos()
+	var sv := H.miles(v)
+	var fs := int(58 * s)
+	var vw := H.mide(sv, fs)
+	var mul := "x%.1f" % combo.multiplier
+	var ms := int(30 * s * (1.0 + 0.12 * _combo_pop))
+	var ancho := maxf(vw + H.mide(mul, int(30 * s)) + 64.0 * s, 250.0 * s)
+	H.panel(self, Rect2(Vector2(x - 20 * s, 84 * s), Vector2(ancho, 118 * s)), s)
+	H.rotulo(self, Vector2(x, 108 * s), "PUNTUACIÓN", int(18 * s))
+	H.txt(self, Vector2(x - 4 * s, 160 * s), sv, fs, H.BLANCO)
+	H.txt(self, Vector2(x + vw + 16 * s, 158 * s), mul, ms, H.ORO)
+	var mt := "MEJOR: "
+	H.txt(self, Vector2(x, 188 * s), mt, int(17 * s), H.GRIS, 0.06, 600)
+	H.txt(self, Vector2(x + H.mide(mt, int(17 * s), 0.06, 600), 188 * s), H.miles(_mejor(v)), int(17 * s), H.ORO.lerp(H.BLANCO, 0.25), 0.06, 600)
+	if _combo_a <= 0.01:
+		return
+	var a := _combo_a
+	var y := 214.0 * s
+	H.panel(self, Rect2(Vector2(x - 20 * s, y), Vector2(230, 80) * s), s, a)
+	H.rotulo(self, Vector2(x, y + 25 * s), "COMBO", int(18 * s), Color(H.BLANCO, a))
+	H.txt(self, Vector2(x - 2 * s, y + 66 * s), "x%d" % maxi(_combo_n, 1), int(40 * s * (1.0 + 0.10 * _combo_pop)), Color(H.BLANCO, a))
+	# lo que le queda al combo antes de cerrarse
+	var q := clampf(combo.grace / maxf(ComboSystem.GRACE * combo.grace_mult, 0.01), 0.0, 1.0) if combo.active else 0.0
+	draw_rect(Rect2(Vector2(x + 84 * s, y + 60 * s), Vector2(100, 3) * s), Color(H.LINEA, 0.25 * a))
+	draw_rect(Rect2(Vector2(x + 84 * s, y + 60 * s), Vector2(100 * q, 3) * s), Color(H.ORO, a))
 
-func _panel(r: Rect2, rad: float) -> void:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.02, 0.02, 0.04, 0.9)
-	sb.border_color = Color(0.75, 0.88, 1.0, 0.95)
-	sb.set_border_width_all(maxi(2, int(2.5 * _s())))
-	sb.set_corner_radius_all(int(rad))
-	sb.anti_aliasing = true
-	sb.shadow_color = Color(0.2, 0.5, 1.0, 0.55)          # brillo azul de la hoja
-	sb.shadow_size = int(9 * _s())
-	draw_style_box(sb, r)
-
-func _stopwatch(c: Vector2, r: float) -> void:
-	draw_arc(c, r, 0.0, TAU, 32, Color.WHITE, maxf(2.0, r * 0.2), true)
-	draw_rect(Rect2(c + Vector2(-r * 0.25, -r * 1.45), Vector2(r * 0.5, r * 0.3)), Color.WHITE)
-	draw_line(c + Vector2(r * 0.75, -r * 0.75), c + Vector2(r * 1.0, -r * 1.0), Color.WHITE, maxf(2.0, r * 0.18))
-	draw_line(c, c + Vector2(r * 0.45, -r * 0.45), Color.WHITE, maxf(2.0, r * 0.16))
-	draw_line(c, c + Vector2(0, -r * 0.65), Color.WHITE, maxf(2.0, r * 0.16))
-
-## Aro de giro con silueta, grados, truco en brocha magenta y barra de energía vertical
+## Aro del giro, último movimiento con sus puntos y energía
 func _right_block(s: float, al: float) -> void:
 	var W := size.x
-	var k := s
-	var rc := Vector2(W - 225.0 * s, 115.0 * s)        # centro del aro (x 965 de 1190 en la referencia)
-	var rr := 98.0 * s
-	var bar := Rect2(Vector2(W - 82.0 * s, 38.0 * s), Vector2(32, 224) * s)
+	var rc := Vector2(W - 196.0 * s, 112.0 * s)
+	var rr := 62.0 * s
+	var bar := Rect2(Vector2(W - 78.0 * s, 26.0 * s), Vector2(34, 208) * s)
 	if touch_on:
-		# Móvil: fila compacta por encima de la rueda de SALTO (aro, grados a su derecha y el
-		# truco debajo), todo por encima de y≈150 y a la izquierda de VAULT
-		k = s * 0.46
-		rc = Vector2(W - 430.0 * s, 58.0 * s)
-		rr = 98.0 * k
-		bar = Rect2(Vector2(W - 150.0 * s, 10.0 * s), Vector2(18, 76) * s)
-	_energy(bar)
-	if al <= 0.01:
-		return
-	# Aro: pista azul oscura, arco del giro (blanco → magenta → cian) y silueta negra dentro
-	Neon.disc(self, rc, rr - 12.0 * k, Color(0.85, 0.92, 1.0, 0.28 * al))
-	draw_arc(rc, rr, 0.0, TAU, 72, Color(0.05, 0.12, 0.35, 0.85 * al), 20.0 * k, true)
-	draw_arc(rc, rr, 0.0, TAU, 72, Color(CYAN, 0.35 * al), 3.0 * k, true)
-	var f := clampf(_frac, 0.0, 1.0) if _deg >= 0 else 1.0
-	var n := maxi(2, int(48.0 * f))
-	for i in n:
-		var a0 := -PI * 0.5 - TAU * f * float(i) / float(n)
-		var a1 := -PI * 0.5 - TAU * f * float(i + 1) / float(n)
-		var t := float(i) / float(n)
-		var col := Color.WHITE.lerp(MAGENTA, clampf(t * 2.0, 0.0, 1.0)).lerp(CYAN, clampf(t * 2.0 - 1.0, 0.0, 1.0))
-		draw_arc(rc, rr, a0, a1, 3, Color(col, al), 16.0 * k, true)
-	KitUI.brush(self, Rect2(rc - Vector2(rr, rr * 0.75), Vector2(rr * 2.0, rr * 1.5)), Color(MAGENTA, 0.18 * al), true)
-	Neon.athlete(self, _pose, rc + Vector2(0, 4) * k, 62.0 * k, Color(0, 0, 0.02, al), _rot)
-	# Grados grandes bajo el aro
-	if _deg >= 0:
-		var ds := "%d°" % _deg
-		var dfs := int(68 * k)
-		var dw := KitUI.tw(ds, dfs)
-		var dp := Vector2(rc.x - dw * 0.5, rc.y + rr + 58.0 * k)
-		if touch_on:
-			dfs = int(52 * s * 0.8)
-			dp = Vector2(rc.x + rr + 16.0 * s, rc.y + 18.0 * s)
-		KitUI.txt(self, dp, ds, dfs, Color(1, 1, 1, al), int(4 * k))
-	# Nombre del truco en brocha magenta
-	var nm := MoveNames.es(_last_name).to_upper()
-	var nfs := int(34 * k)
-	var bw := 230.0 * k
-	while KitUI.tw(nm, nfs) > bw * 1.25 and nfs > int(14 * k):
-		nfs -= 1
-	var nw := KitUI.tw(nm, nfs)
-	var bw2 := maxf(bw, nw + 50.0 * k)
-	var ny := rc.y + rr + (118.0 if _deg >= 0 else 40.0) * k
-	if touch_on:
-		nfs = int(nfs * 1.25)
-		while KitUI.tw(nm, nfs) > 290.0 * s and nfs > 12:
-			nfs -= 1
-		nw = KitUI.tw(nm, nfs)
-		bw2 = nw + 40.0 * s
-		ny = rc.y + rr + 34.0 * s
-	var br := Rect2(Vector2(rc.x - bw2 * 0.5, ny - 40.0 * k), Vector2(bw2, 56.0 * k))
-	if touch_on:
-		br = Rect2(Vector2(rc.x - rr, ny - 26.0 * s), Vector2(bw2, 36.0 * s))
-	KitUI.brush(self, br.grow(6.0 * k), Color(MAGENTA, 0.45 * al), true)
-	KitUI.brush(self, br, Color(MAGENTA, al))
-	KitUI.txt(self, Vector2(br.get_center().x - nw * 0.5, ny), nm, nfs, Color(1, 1, 1, al), int(3 * k))
-	if _tw_flash > 0.01:
-		draw_arc(rc, rr + 10.0 * k, 0.0, TAU, 64, Color(1, 1, 1, _tw_flash * al), 5.0 * k, true)
+		# el aro, a la izquierda del minimapa; la energía, bajo MULTI
+		rc = Vector2(W - 366.0 * s, 160.0 * s)
+		rr = 56.0 * s
+		bar = Rect2(Vector2(W - 72.0 * s, 178.0 * s), Vector2(32, 172) * s)
+	_energy(bar, s)
+	if al > 0.01 and _deg >= 0:
+		draw_circle(rc, rr, Color(H.NOCHE, 0.50 * al))
+		draw_arc(rc, rr, PI * 0.80, PI * 2.20, 64, Color(H.LINEA, 0.6 * al), maxf(1.4 * s, 1.0), true)
+		draw_arc(rc, rr * 0.90, PI * 0.80, PI * 2.20, 64, Color(H.LINEA, 0.25 * al), 1.0, true)
+		var f := clampf(_frac, 0.0, 1.0)
+		draw_arc(rc, rr, -PI * 0.5, -PI * 0.5 + TAU * maxf(f, 0.01), 56, Color(H.BLANCO.lerp(H.ORO, _tw_flash), al), 7.0 * s, true)
+		Neon.athlete(self, _pose, rc + Vector2(0, -rr * 0.40), 19.0 * s, Color(H.BLANCO, al), _rot)
+		H.centro(self, rc + Vector2(3 * s, 19 * s), "%d°" % _deg, int(34 * s), Color(H.BLANCO, al))
+		H.centro(self, rc + Vector2(0, rr * 0.70), "TIRABUZÓN" if _pose == "twist" or _gira else "MORTAL", int(11.5 * s), Color(H.BLANCO, al), 0.08, 600)
+	_ultimo(s, Vector2(rc.x - 92.0 * s, rc.y + rr + 14.0 * s), al)
 
-## Barra de energía: marco negro con borde claro y segmentos verde (arriba) → cian → azul (abajo)
-func _energy(r: Rect2) -> void:
+## El movimiento que se está haciendo y, al cerrarlo, los puntos que ha dado
+func _ultimo(s: float, o: Vector2, al: float) -> void:
+	var a := maxf(al, clampf(_ult_t / 0.4, 0.0, 1.0))
+	if a <= 0.01:
+		return
+	var vivo := al > 0.3 and _ult_t < 1.2
+	var nm := MoveNames.es(_last_name if vivo or _ult == "" else _ult).to_upper()
+	var fs := int(17 * s)
+	while H.mide(nm, fs, 0.05, 600) > 190.0 * s and fs > 9:
+		fs -= 1
+	var w := maxf(H.mide(nm, fs, 0.05, 600) + 92.0 * s, 190.0 * s)
+	var r := Rect2(o, Vector2(w, 58.0 * s))
+	H.panel(self, r, s, a, false, 0.72)
+	Neon.athlete(self, _pose, r.position + Vector2(38, 30) * s, 21.0 * s, Color(H.BLANCO, a), _rot if vivo else -0.7)
+	var x := r.position.x + 74.0 * s
+	if _ult_t > 0.0 and _ult_pts > 0 and not vivo:
+		H.txt(self, Vector2(x, r.position.y + 24.0 * s), nm, fs, Color(H.BLANCO, a), 0.05, 600)
+		H.txt(self, Vector2(x, r.position.y + 48.0 * s), "+" + H.miles(_ult_pts), int(23 * s), Color(H.ORO, a))
+	else:
+		H.txt(self, Vector2(x, r.position.y + 36.0 * s), nm, fs, Color(H.BLANCO, a), 0.05, 600)
+
+## Energía (resistencia): cápsula fina con segmentos, amarillos arriba y blancos abajo; en rojo cuando se agota
+func _energy(r: Rect2, s: float) -> void:
 	var rpg = ui.game.get("rpg") if ui != null and ui.game != null else null
 	var f := 1.0
 	var tired := false
 	if rpg != null:
 		f = clampf(float(rpg.stamina) / maxf(float(rpg.max_stamina()), 1.0), 0.0, 1.0)
 		tired = bool(rpg.exhausted)
-	_panel(r, r.size.x * 0.3)
-	var segs := 16
-	var inner := r.grow(-r.size.x * 0.18)
-	var gap := maxf(1.0, inner.size.y * 0.012)
-	var sh := (inner.size.y - gap * float(segs - 1)) / float(segs)
-	var lit := int(ceilf(f * float(segs)))
-	for i in segs:
-		var y := inner.end.y - float(i + 1) * sh - float(i) * gap
-		var t := float(i) / float(segs - 1)
-		var col := Color(0.15, 0.45, 1.0).lerp(Color(0.1, 0.85, 1.0), clampf(t * 2.0, 0.0, 1.0)).lerp(Color(0.35, 1.0, 0.3), clampf(t * 2.0 - 1.0, 0.0, 1.0))
+	var c := r.size.x * 0.34
+	var p := PackedVector2Array([r.position + Vector2(c, 0), Vector2(r.end.x - c, r.position.y), Vector2(r.end.x, r.position.y + c), Vector2(r.end.x, r.end.y - c),
+		Vector2(r.end.x - c, r.end.y), Vector2(r.position.x + c, r.end.y), Vector2(r.position.x, r.end.y - c), Vector2(r.position.x, r.position.y + c)])
+	draw_colored_polygon(p, Color(H.NOCHE, 0.62))
+	H.contorno(self, p, H.LINEA, maxf(1.3 * s, 1.0))
+	var n := 13
+	var y0 := r.position.y + c * 1.25
+	var paso := (r.size.y - c * 2.5) / float(n)
+	var lit := int(ceilf(f * float(n)))
+	for i in n:                                 # 0 = abajo
+		var t := float(i) / float(n - 1)
+		var col := H.ORO.lerp(H.BLANCO, smoothstep(0.98, 0.62, t)).lerp(Color(0.74, 0.80, 0.90), smoothstep(0.45, 0.0, t))
 		if tired:
-			col = Color(1.0, 0.4, 0.2)
-		draw_rect(Rect2(Vector2(inner.position.x, y), Vector2(inner.size.x, sh)), col if i < lit else Color(0.12, 0.14, 0.2, 0.8))
+			col = H.ROJO
+		draw_rect(Rect2(Vector2(r.position.x + r.size.x * 0.22, y0 + paso * float(n - 1 - i) + paso * 0.2), Vector2(r.size.x * 0.56, paso * 0.6)),
+			col if i < lit else Color(0.55, 0.65, 0.85, 0.16))
 
 ## Efectos sobre el atleta: destello en los pies al aterrizar.
 func _athlete_fx() -> void:
