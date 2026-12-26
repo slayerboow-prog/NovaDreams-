@@ -5,7 +5,7 @@ extends RefCounted
 ## Los movimientos se escriben como los de Escalada (apoyos + camino de la cadera) y EscaladaPose pone el cuerpo.
 
 const PASO := 0.42                     # lo que avanza el cuerpo en cada paso
-const DYNO := 0.80                     # y con SALTO: impulso con las dos piernas
+const LARGOS := [1.05, 0.80, 0.60, 1.35] # y con SALTO: impulso con las dos piernas, hasta donde haya presas (el último salva un hueco)
 const FUERA := 0.41                    # cadera separada de la pared
 const CEL := Vector2(0.27, 0.29)       # separación entre presas
 const TRONCO := -0.16                  # cuelga de los brazos con los hombros atrás, sin pegarse a la piedra
@@ -18,6 +18,8 @@ var puente := {}                       # en un rincón, pie apoyado en la pared 
 var turno := 1                         # mano que toca mover: 1 derecha, -1 izquierda
 var pasos := 0
 var presas: TreparPresas
+var _espera := 0.0                     # sin salida hacia ese lado: se vuelve a mirar un poco después
+var _nada := Vector2.ZERO
 
 func _init(jugador: PlayerController) -> void:
 	p = jugador
@@ -85,9 +87,9 @@ func agarra_delante() -> bool:
 	return empieza(nn, h.position)
 
 ## Se agarra a la pared donde está (hace falta sitio para las dos manos).
-func empieza(nn: Vector3, punto: Vector3) -> bool:
+func empieza(nn: Vector3, punto: Vector3, va := Vector3.ZERO, dur := 0.30) -> bool:
 	n = nn
-	var c := z._cad()
+	var c := z._cad() + va
 	c += n * (n.dot(punto - c) + FUERA)
 	var s := p.sensor.ground_below(c, 3.0)
 	c.y = maxf(c.y, s + 0.98) if s > -INF else c.y
@@ -98,7 +100,7 @@ func empieza(nn: Vector3, punto: Vector3) -> bool:
 	turno = 1
 	pasos = 0
 	_agarre()
-	z._empieza("trepa", 0.30, [[1.0, c, TRONCO]], {"hr": [[0.0, 0.6, _asa(q.hr), "agarra"]], "hl": [[0.0, 0.85, _asa(q.hl), "agarra"]],
+	z._empieza("trepa", dur, [[1.0, c, TRONCO]], {"hr": [[0.0, 0.6, _asa(q.hr), "agarra"]], "hl": [[0.0, 0.85, _asa(q.hl), "agarra"]],
 		"fr": [[0.15, 1.0, _pie(q.fr, "fr"), "puntera"]], "fl": [[0.0, 0.9, _pie(q.fl, "fl"), "puntera"]]}, "Climb Hold")
 	z.m.mira = -n
 	z.m.pn = puente.duplicate()
@@ -165,11 +167,16 @@ func tick(s: float) -> bool:
 	if p.intent.action_pressed or p.intent.grab_pressed:
 		_suelta()
 		return true
+	var v := mando()
+	if p.jump_buffer > 0.0:                         # SALTO a mitad de un paso: se guarda y sale en cuanto el paso acaba
+		p.jump_buffer = 0.0
+		z.m.salto = v
 	if s < 1.0 and not z.m.has("fijo"):
 		return false
-	var v := mando()
-	if p.jump_buffer > 0.0:
-		p.jump_buffer = 0.0
+	if z.m.has("salto"):
+		if v == Vector2.ZERO:
+			v = z.m.salto
+		z.m.erase("salto")
 		if v == Vector2.ZERO:
 			v = Vector2(0, 1)
 		if v.y < -0.7:                             # abajo + SALTO: empuja con las piernas y se va hacia atrás
@@ -179,16 +186,21 @@ func tick(s: float) -> bool:
 			p._enter_air("ledge")
 			p._emit_move("Wall Jump", 1.0, {})
 			return true
-		if paso(v.normalized(), DYNO) or paso(v.normalized(), PASO):
+		if avanza(v.normalized(), true):
 			return true
-	if v != Vector2.ZERO and paso(v.normalized(), PASO):
-		return true
+	_espera -= p.get_physics_process_delta_time()
+	if v != Vector2.ZERO and (_espera <= 0.0 or v.distance_to(_nada) > 0.3):
+		if avanza(v.normalized(), false):
+			_espera = 0.0
+			return true
+		_espera = 0.15
+		_nada = v
 	if not z.m.has("fijo"):
 		_quieto()
 	return true
 
 func _quieto() -> void:
-	z.m = {"tipo": "trepa", "dur": 1.0, "cad": [[0.0, z._cad(), 0.12], [1.0, z._cad(), 0.12]], "ex": z.m.ex, "pn": puente.duplicate(), "fijo": true, "mira0": p.facing, "mira": -n}
+	z.m = {"tipo": "trepa", "dur": 1.0, "cad": [[0.0, z._cad(), TRONCO], [1.0, z._cad() - Vector3.UP * 0.02, TRONCO + 0.05]], "ex": z.m.ex, "pn": puente.duplicate(), "fijo": true, "mira0": p.facing, "mira": -n}
 	z.t = 0.0
 
 func _suelta() -> void:
@@ -198,7 +210,20 @@ func _suelta() -> void:
 
 # ------------------------------------------------------------------ pasos
 
-func paso(v: Vector2, largo: float) -> bool:
+## Hacia donde pide el joystick: el paso de siempre; si ahí no hay presa, más corto o más largo, y si no, rodeando un poco.
+func avanza(v: Vector2, salto: bool) -> bool:
+	var pu := puente.duplicate()
+	for l: float in (LARGOS if salto else [PASO, 0.28, 0.60]):
+		if paso(v, l):
+			return true
+	for g: float in [0.4, -0.4, 0.8, -0.8]:
+		for l: float in ([0.80] if salto else [PASO, 0.60]):
+			if paso(v.rotated(g), l, true):
+				return true
+	puente = pu
+	return salto and avanza(v, false)
+
+func paso(v: Vector2, largo: float, rodeo := false) -> bool:
 	var c0 := z._cad()
 	var tg := _tg()
 	var mov := tg * v.x + Vector3.UP * v.y
@@ -210,9 +235,11 @@ func paso(v: Vector2, largo: float) -> bool:
 			z.m.sigue = a.libre
 			return true
 		if not p.sensor.ray(c0 + n * 0.05, c0 + n * 0.05 + Vector3.UP * (0.95 + largo)).is_empty():
+			if rodeo:
+				return false
 			mov.y = 0.0                              # techo encima
 	# Abajo está el suelo: se baja andando
-	if v.y < -0.35:
+	if v.y < -0.35 and not rodeo:
 		var s := p.sensor.ground_below(c0, 1.6)
 		if s > -INF and p.global_position.y - s < 0.32:
 			p.global_position.y = s
@@ -229,6 +256,8 @@ func paso(v: Vector2, largo: float) -> bool:
 		if not h.is_empty() and absf((h.normal as Vector3).y) < 0.3:
 			return _dobla(ObstacleSensor.flat(h.normal).normalized(), h.position, d, false)
 	var c := c0 + mov * largo
+	if largo > PASO + 0.01 and not p.sensor.ray(c0, c + mov * 0.28).is_empty():
+		return false                                 # algo sale de la pared a mitad del salto
 	var q := c - n * FUERA
 	var h2 := toca(q + Vector3.UP * 0.3, n)
 	if h2.is_empty():
@@ -278,9 +307,9 @@ func _mueve(c: Vector3, mov: Vector3, largo: float) -> bool:
 	if de_lado: cad[0][1] = c0 + mov * PASO * 0.30 - up * 0.02
 	if dyno:
 		# Se recoge en rana con las rodillas abiertas, explota estirándose entero, atrapa con las manos y recoge los pies
-		dur = 0.92
-		cad = [[0.34, c0 - mov * 0.17 + n * 0.05, 0.02], [0.60, c0.lerp(c, 0.92) + n * 0.10, 0.04], [0.76, c - up * 0.05 + n * 0.05, TRONCO], [1.0, c, TRONCO]]
-		ex = {"h" + a: [[0.42, 0.63, _asa(nue["h" + a]), "agarra"]], "h" + b: [[0.45, 0.68, _asa(nue["h" + b]), "agarra"]],
+		dur = 0.46 + 0.34 * largo
+		cad = [[0.28, c0 - mov * 0.17 + n * 0.05, 0.02], [0.64, c0.lerp(c, 0.93) + n * 0.10 + up * 0.05 * absf(lado), 0.04], [0.78, c - up * 0.05 + n * 0.05, TRONCO], [1.0, c, TRONCO]]
+		ex = {"h" + a: [[0.36, 0.64, _asa(nue["h" + a]), "agarra"]], "h" + b: [[0.42, 0.72, _asa(nue["h" + b]), "agarra"]],
 			"f" + b: [[0.52, 0.66, _tg() * (0.10 if b == "l" else -0.10) + n * 0.06 - up * 0.80, "aire"], [0.68, 0.92, _pie(nue["f" + b], "f" + b), "puntera"]], "f" + a: [[0.52, 0.66, _tg() * (0.10 if a == "l" else -0.10) + n * 0.10 - up * 0.76, "aire"], [0.74, 1.0, _pie(nue["f" + a], "f" + a), "puntera"]]}
 	elif de_lado:                                    # mano y pie de delante, pasa el cuerpo, y la mano y el pie de detrás
 		dur = 0.54
@@ -300,7 +329,7 @@ func _mueve(c: Vector3, mov: Vector3, largo: float) -> bool:
 	z._empieza("trepa", dur, cad, ex, "Climb Dyno" if dyno else "")
 	z.m.mira = -n
 	z.m.pn = puente.duplicate()
-	z.m.ladea = 0.0 if dyno else (1.0 if a == "r" else -1.0) * (0.13 - 0.05 * absf(lado))      # el tronco se inclina hacia el brazo que alcanza
+	z.m.ladea = 0.26 * lado if dyno else (1.0 if a == "r" else -1.0) * (0.13 - 0.05 * absf(lado))      # el tronco se inclina hacia el brazo que alcanza
 	return true
 
 func _hombro(k: String, c: Vector3) -> Vector3:
@@ -347,28 +376,30 @@ func _dobla(nn: Vector3, punto: Vector3, d: Vector3, fuera: bool) -> bool:
 # ------------------------------------------------------------------ de la cornisa
 
 ## Colgado de un borde y joystick abajo: baja por la pared si la hay.
-func baja_de_borde(nn: Vector3, y: float) -> bool:
+func baja_de_borde(nn: Vector3, y: float, vx := 0.0) -> bool:
 	n = nn
-	var c := z._cad()
+	var c0 := z._cad()
+	var c := c0 + _tg() * vx * 0.4
 	c.y = y - 1.12
 	var h: Dictionary = p.sensor.ray(c + Vector3.UP * 0.4, c + Vector3.UP * 0.4 - n * 0.9)
 	var s := p.sensor.ground_below(c, 2.0)
 	if h.is_empty() or (s > -INF and c.y - s < 1.0):
 		return false
-	return empieza(nn, h.position)
+	return empieza(nn, h.position, Vector3(c.x - c0.x, minf(c.y - c0.y, 0.0), c.z - c0.z), 0.46)
 
 ## Colgado de una cornisa que no deja subirse y joystick arriba: sigue por la pared de encima.
-func sigue_arriba(nn: Vector3, y: float) -> bool:
+func sigue_arriba(nn: Vector3, y: float, vx := 0.0) -> bool:
 	n = nn
 	# Otra cornisa al alcance del brazo (la imposta encima del dintel): la mano va a ella
 	var alto := y - p.global_position.y
-	var a := z.busca(p.global_position, -n, alto + 0.28, alto + 1.15, 1.0)
+	var a := z.busca(p.global_position + _tg() * vx * 0.5, -n, alto + 0.28, alto + 1.15, 1.0)
 	if not a.is_empty() and float(a.fino) <= 0.0 and float(a.hondo) >= 0.12:
 		z.agarre = p.hang.esc if p.hang.has("esc") else {"e": Vector3(p.global_position.x, y, p.global_position.z) - n * 0.4, "n": n, "hondo": 0.2, "pared": true, "libre": false, "fino": 0.0}
 		z._alcanza(a)
 		z.m.sigue = a.libre
 		return true
 	var c := z._cad()
+	c += _tg() * vx * 0.45
 	c.y = y - 0.30
 	var o := c + Vector3.UP * 0.74
 	var h: Dictionary = p.sensor.ray(o, o - n * 1.2)
@@ -439,11 +470,166 @@ func cornisa(a: Dictionary, sentido: float) -> bool:
 	pasos += 1
 	return true
 
+# ------------------------------------------------------------------ SALTO y joystick desde un borde
+
+func _borde() -> Dictionary:
+	if p.state == PlayerController.State.HANG:
+		var a: Dictionary = p.hang.get("esc", {})
+		return a if not a.is_empty() else z.busca(p.global_position, -(p.hang.normal as Vector3), 1.8, 2.5, 0.9)
+	return z.agarre
+
+func _vale(b: Dictionary) -> bool:
+	return not b.is_empty() and float(b.fino) <= 0.0 and (b.libre or float(b.hondo) >= 0.12) and (b.n as Vector3).dot(n) > 0.9
+
+## Colgado de una cornisa, SALTO con el joystick a un lado o en diagonal: se lanza hacia allí en vez de subirse.
+func salto_borde(v: Vector2) -> bool:
+	if absf(v.x) < 0.35 or v.y < -0.5:
+		return false
+	var a := _borde()
+	if a.is_empty() or float(a.fino) > 0.0:
+		return false
+	n = a.n
+	var d := _tg() * signf(v.x)
+	var e: Vector3 = a.e
+	var pie := Vector3(e.x, e.y - 1.75, e.z) + n * 0.5
+	if v.y > 0.35:                                   # diagonal: al borde de más arriba, o a la pared
+		for l: float in [0.55, 0.9, 0.3]:
+			var b := z.busca(pie + d * l, -n, 2.05, 2.95, 1.0)
+			if _vale(b) and p.sensor.ray(z._cad(), z._cad() + d * (l + 0.25)).is_empty():
+				z.agarre = a
+				z._alcanza(b)
+				z.m.sigue = false
+				return true
+		return sigue_arriba(n, e.y, signf(v.x))
+	var medio := pie + Vector3.UP * 1.1
+	for l: float in [1.05, 0.8, 0.6, 1.35]:
+		if not p.sensor.ray(medio, medio + d * (l + 0.30)).is_empty():
+			continue
+		var b := z.busca(pie + d * l, -n, 1.35, 2.15, 0.9)
+		if _vale(b) and not p.sensor.ray(b.e + d * 0.24 + n * 0.2 - Vector3.UP * 0.06, b.e + d * 0.24 - n * 0.2 - Vector3.UP * 0.06).is_empty():
+			_lanza(b, d, l)
+			return true
+	return cornisa(a, v.x) or sigue_pared(v)
+
+## Impulso de lado colgado: se recoge hacia el otro lado, las dos piernas empujan, vuela estirado y atrapa el borde mano a mano.
+func _lanza(b: Dictionary, d: Vector3, largo: float) -> void:
+	var e: Vector3 = b.e
+	var up := Vector3.UP
+	var c0 := z._cad()
+	var c := e + n * 0.5 - up * 0.80
+	var k := "r" if d.dot(p.facing.cross(up)) > 0.0 else "l"
+	var o := "l" if k == "r" else "r"
+	var sk := 1.0 if k == "r" else -1.0
+	z.agarre = b
+	z._empieza("lado", 0.46 + 0.34 * largo, [[0.28, c0 - d * 0.16 - up * 0.07 + n * 0.04, 0.1], [0.62, c0.lerp(c, 0.90) + up * 0.10 + n * 0.10, 0.02], [0.78, c - up * 0.06 + n * 0.04, 0.04], [1.0, c, 0.1]], {
+		"h" + k: [[0.32, 0.62, z._mano(e, n, sk), "agarra"]], "h" + o: [[0.40, 0.72, z._mano(e, n, -sk), "agarra"]],
+		"f" + o: [[0.48, 0.66, d * -0.30 + n * 0.05 - up * 0.80, "aire"], [0.68, 0.96, z._pared(e, n, -sk, 1.32), "puntera"]],
+		"f" + k: [[0.42, 0.62, d * -0.10 + n * 0.08 - up * 0.76, "aire"], [0.64, 0.90, z._pared(e, n, sk, 1.05), "puntera"]]}, "Lateral Dyno")
+	z.m.mira = -n
+	z.m.sent = signf(d.dot(_tg()))
+	z.m.ladea = 0.26 * sk
+	pasos = 0
+
+## La cornisa se acaba o no deja seguir: baja un poco las manos a la pared y continúa por ella.
+func sigue_pared(v: Vector2) -> bool:
+	var a := _borde()
+	if a.is_empty():
+		return false
+	n = a.n
+	for x: float in [0.42, 0.62, 0.25]:
+		for y: float in [-0.28, 0.12, -0.5]:
+			var va := _tg() * signf(v.x) * x + Vector3.UP * y
+			var c := z._cad() + va
+			var h: Dictionary = p.sensor.ray(c + Vector3.UP * 0.3, c + Vector3.UP * 0.3 - n * 1.0)
+			if h.is_empty() or ObstacleSensor.flat(h.normal).normalized().dot(n) < 0.9 or not p.sensor.ray(z._cad(), c + _tg() * signf(v.x) * 0.25).is_empty():
+				continue
+			if empieza(n, h.position, va, 0.55):
+				return true
+	return false
+
+## De pie en una repisa estrecha, de cara a la pared: arriba sigue trepando, abajo se descuelga y a los lados anda pegado a ella.
+func repisa(v: Vector2) -> bool:
+	var a: Dictionary = z.agarre
+	n = a.n
+	var tg := _tg()
+	var up := Vector3.UP
+	var c0 := z._cad()
+	if v.y > 0.35:
+		var b := z.busca(p.global_position + tg * v.x * 0.4, -n, 1.35, 2.45, 1.0)
+		if _vale(b):
+			z._alcanza(b)
+			z.m.sigue = b.libre
+			return true
+		for x: float in [v.x * 0.42, 0.0, 0.42, -0.42]:
+			var va := tg * x + up * 0.40
+			var h: Dictionary = p.sensor.ray(c0 + va + up * 0.3, c0 + va + up * 0.3 - n * 1.2)
+			if not h.is_empty() and p.sensor.ray(c0, c0 + va + up * 0.95).is_empty() and empieza(n, h.position, va, 0.62):
+				return true
+	if v.y < -0.5 and absf(v.x) < 0.75:
+		_descuelga(a)
+		return true
+	if absf(v.x) < 0.35:
+		return false
+	var d := tg * signf(v.x)
+	for l: float in [0.40, 0.24]:
+		if not p.sensor.ray(c0, c0 + d * (l + 0.30)).is_empty():
+			continue
+		var e: Vector3 = (a.e as Vector3) + d * l
+		var suelo: Dictionary = p.sensor.ray(e - n * 0.05 + d * 0.16 + up * 0.25, e - n * 0.05 + d * 0.16 - up * 0.25)
+		var cara: Dictionary = p.sensor.ray(e + up * 1.2 + n * 0.3, e + up * 1.2 - n * 0.9)
+		if suelo.is_empty() or absf(float(suelo.position.y) - e.y) > 0.06 or cara.is_empty():
+			continue
+		_anda_repisa(a, d, l, cara.position)
+		return true
+	return salto_borde_de_pie(v)
+
+func salto_borde_de_pie(v: Vector2) -> bool:
+	var h: Dictionary = {}
+	for x: float in [0.45, 0.65]:
+		var va := _tg() * signf(v.x) * x + Vector3.UP * 0.15
+		var c := z._cad() + va
+		h = p.sensor.ray(c + Vector3.UP * 0.3, c + Vector3.UP * 0.3 - n * 1.2)
+		if not h.is_empty() and p.sensor.ray(z._cad(), c + _tg() * signf(v.x) * 0.25).is_empty() and empieza(n, h.position, va, 0.62):
+			return true
+	return false
+
+func _anda_repisa(a: Dictionary, d: Vector3, l: float, cara: Vector3) -> void:
+	var up := Vector3.UP
+	var tg := _tg()
+	var k := "r" if d.dot(p.facing.cross(up)) > 0.0 else "l"
+	var o := "l" if k == "r" else "r"
+	var b := a.duplicate()
+	b.e = (a.e as Vector3) + d * l
+	z.agarre = b
+	var c0 := z._cad()
+	var c := c0 + d * l
+	var pisa := -n * minf(float(a.hondo) * 0.5, 0.12) + up * 0.05
+	var der := -tg
+	var pie := func(s: String) -> Vector3: return (b.e as Vector3) + der * (0.13 if s == "r" else -0.13) + pisa
+	var mano := func(s: String) -> Vector3: return Vector3(cara.x, b.e.y, cara.z) + der * (0.25 if s == "r" else -0.25) + up * (1.20 if s == "r" else 1.14) + n * 0.03
+	z._empieza("repisa", 0.56, [[0.5, c0.lerp(c, 0.52) - up * 0.03, 0.12], [1.0, c, 0.12]], {
+		"h" + k: [[0.02, 0.44, mano.call(k), "palma"]], "f" + k: [[0.06, 0.48, pie.call(k), "planta"]],
+		"h" + o: [[0.48, 0.92, mano.call(o), "palma"]], "f" + o: [[0.52, 0.96, pie.call(o), "planta"]]}, "")
+	z.m.mira = -n
+
+## De la repisa a colgar de ella: se agacha, pone las manos en el canto y baja las piernas por la pared, una detrás de otra.
+func _descuelga(a: Dictionary) -> void:
+	var e: Vector3 = a.e
+	var up := Vector3.UP
+	z._empieza("agarra", 1.0, [[0.34, e + n * 0.24 + up * 0.46, 0.75], [0.66, e + n * 0.50 - up * 0.22, 0.35], [1.0, e + n * 0.5 - up * 0.80, 0.1]], {
+		"hr": [[0.08, 0.32, z._mano(e, n, 1.0), "agarra"]], "hl": [[0.12, 0.38, z._mano(e, n, -1.0), "agarra"]],
+		"fr": [[0.36, 0.72, z._pared(e, n, 1.0, 1.0), "puntera"]], "fl": [[0.46, 0.94, z._pared(e, n, -1.0, 1.42), "puntera"]]}, "Climb Down")
+	z.m.mira = -n
+
 ## Al acabar un paso de cornisa, ¿sigue? Devuelve false si se queda colgado.
 func sigue_cornisa() -> bool:
 	n = z.agarre.n
 	var v := mando()
+	if absf(v.x) > 0.35 and v.y > 0.35 and sigue_arriba(n, z.agarre.e.y, signf(v.x)):
+		return true
+	if absf(v.x) > 0.35 and v.y < -0.35 and baja_de_borde(n, z.agarre.e.y, signf(v.x)):
+		return true
 	if absf(v.x) > 0.35 and absf(v.x) > absf(v.y) * 0.8:
-		return cornisa(z.agarre, v.x)
+		return cornisa(z.agarre, v.x) or sigue_pared(v)
 	pasos = 0
 	return false
