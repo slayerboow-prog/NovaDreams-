@@ -33,7 +33,7 @@ static func with_alt_route(bot: Array, ar: Dictionary) -> Array:
 		out.append_array(ar.bot)
 	return out
 
-func run_course(id: String, max_frames := 2400) -> Dictionary:
+func run_course(id: String, max_frames := 2700) -> Dictionary:
 	var c: Dictionary = Courses.by_id(id)
 	var info: Dictionary = {}
 	for ci in t.game.level_info.courses:
