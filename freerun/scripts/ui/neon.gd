@@ -269,6 +269,17 @@ static func icon(ci: CanvasItem, name: String, c: Vector2, s: float, col: Color)
 		"run":
 			_chevron(ci, c + Vector2(-s * 0.35, 0), s * 0.8, Vector2.RIGHT, col, w * 1.2)
 			_chevron(ci, c + Vector2(s * 0.35, 0), s * 0.8, Vector2.RIGHT, col, w * 1.2)
+		"mano":                                # mano abierta que va a cerrarse
+			var g := s * 0.27
+			for d: Array in [[-0.42, -0.5, -0.56], [-0.13, -0.86, -0.17], [0.17, -0.8, 0.22], [0.45, -0.46, 0.58]]:
+				var pie := c + Vector2(float(d[0]) * s, s * 0.15)
+				var yema := c + Vector2(float(d[2]) * s, float(d[1]) * s)
+				ci.draw_line(pie, yema, col, g, true)
+				ci.draw_circle(yema, g * 0.5, col)
+			ci.draw_line(c + Vector2(-s * 0.3, s * 0.5), c + Vector2(-s * 0.86, s * 0.1), col, g * 1.05, true)
+			ci.draw_circle(c + Vector2(-s * 0.86, s * 0.1), g * 0.52, col)
+			ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-s * 0.55, 0), c + Vector2(s * 0.58, 0), c + Vector2(s * 0.56, s * 0.5),
+				c + Vector2(s * 0.34, s * 0.88), c + Vector2(-s * 0.22, s * 0.88), c + Vector2(-s * 0.5, s * 0.55)]), col)
 		"grab":
 			ci.draw_arc(c + Vector2(0, s * 0.1), s * 0.6, deg_to_rad(200), deg_to_rad(340), 16, col, w, true)
 			ci.draw_line(c + Vector2(-s * 0.56, -s * 0.1), c + Vector2(-s * 0.56, s * 0.7), col, w, true)

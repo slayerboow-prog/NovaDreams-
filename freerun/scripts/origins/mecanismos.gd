@@ -347,8 +347,9 @@ func cerca_de_palanca() -> int:
 func _palancas(dt: float) -> void:
 	var id := cerca_de_palanca()
 	if _accion.is_empty():
-		if id >= 0 and player.state == PlayerController.State.GROUND and player.rail.is_empty() and (player.grab_buffer > 0.0 or player.intent.grab_pressed):
+		if id >= 0 and player.state == PlayerController.State.GROUND and player.rail.is_empty() and (player.usa_buffer > 0.0 or player.grab_buffer > 0.0 or player.intent.grab_pressed or player.intent.usar):
 			player.grab_buffer = 0.0
+			player.usa_buffer = 0.0
 			_accion = _sitio(pz[id])
 		else:
 			return

@@ -109,7 +109,9 @@ func _rows_for(i: int) -> Array:
 						ui.popup("No se ha podido descargar VOR: prueba otra vez con conexión", KitUI.YEL), "ENTRAR"],
 				["button", "MOVIMIENTO — Arrancada y pivotaje", "", func():
 					visible = false
-					MovPrueba.abrir(ui.game), "ENTRAR"]]
+					MovPrueba.abrir(ui.game), "ENTRAR"],
+				["button", "VISIÓN CÓSMICA — El origen", "", func():
+					Estallido.lanza(ui.game, "origen"), "VER"]]
 		_:
 			return [["opt", "Controles de trucos", "trick_controls", ["Doble joystick", "Solo gestos", "Solo cruceta", "Gestos + cruceta", "Botonera", "SALTO + GIRO"]],
 				["range", "Sensibilidad joystick", "gesture_sensitivity", 0.4, 2.0],

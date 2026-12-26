@@ -4200,11 +4200,13 @@ func _gira_en_centro(st: int, dt: float) -> void:
 	pivot.global_position += (_centro - c) * _centro_w
 
 const TOB_TIRA := 0.16                  # rad: en los tirabuzones los tobillos van sueltos, algo flexionados, no de puntillas
+var _una_est := -1.0                    # 0 encogido · 1 estirado durante el tirabuzón
 func _una_atras(p: Dictionary, rs: float, rec: float) -> void:
 	var tr := player.tricks
 	if tr.air_time < _una_t or tr.air_time < 0.03:
 		_una_w = 1.0 if tr.vueltas_atras() > 0.0 else 0.0
 		_una_mira = Vector2(0.0, 0.25)
+		_una_est = -1.0
 		_una_t = tr.air_time
 	var dt := maxf(tr.air_time - _una_t, 0.0)
 	var n := tr.vueltas_atras()
@@ -4219,27 +4221,30 @@ func _una_atras(p: Dictionary, rs: float, rec: float) -> void:
 	var u := absf(tr.shown_twist()) / TAU
 	var vuelta := absf(tr.total_pitch) / TAU
 	var enc := _smooth((vuelta - 0.09) / 0.12)       # tumbado (un cuarto de vuelta) ya va encogido
-	enc *= 1.0 - _smooth((_una_n - 1.15) / 0.2)      # con más de un tirabuzón va estirado todo el vuelo
+	var gira2 := _smooth((_una_n - 1.15) / 0.2)
+	# con más de un tirabuzón va estirado todo el vuelo; si el pulgar pide encogido (arriba) o estirado (abajo), manda él
+	var quiere := gira2 if tr.forma == 0 else (1.0 if tr.forma < 0 else 0.0)
+	_una_est = quiere if _una_est < 0.0 else move_toward(_una_est, quiere, dt * 8.0)
+	enc *= 1.0 - _una_est
 	var tramo := clampf(_una_n, 1.0, 3.0)            # si gira más rápido, se abre con más vuelta por delante: el mismo tiempo
 	var fin := _smooth((0.27 * tramo - (_una_n - u)) / (0.18 * tramo))
 	enc *= 1.0 - fin
 	var est := 1.0 - maxf(enc, fin)
-	var gira2 := _smooth((_una_n - 1.15) / 0.2)
-	prieto = move_toward(prieto, gira2 * (1.0 - fin), dt * 8.0)
+	prieto = move_toward(prieto, _una_est * (1.0 - fin), dt * 8.0)
 	var w := _una_w * (1.0 - rec)
 	# hacia dónde cae el suelo visto desde el cuerpo: ahí apuntan las piernas al abrirse
 	var ab := tr.basis.inverse() * Vector3.DOWN
 	var cad := clampf(atan2(-ab.z, maxf(-ab.y, 0.05)) + 0.34, 0.4, 1.4)
-	var hip := (-0.06 + 0.42 * gira2) * est + 1.75 * enc + cad * fin
-	var rod := (-0.05 - 0.6 * gira2) * est - 1.95 * enc - 0.14 * fin
-	var q := {"spine": Vector3((0.1 - 0.2 * gira2) * est - 0.3 * enc - 0.16 * fin, 0.2 * rs * (est + enc), 0)}
+	var hip := (-0.06 + 0.42 * _una_est) * est + 1.75 * enc + cad * fin
+	var rod := (-0.05 - 0.6 * _una_est) * est - 1.95 * enc - 0.14 * fin
+	var q := {"spine": Vector3((0.1 - 0.2 * _una_est) * est - 0.3 * enc - 0.16 * fin, 0.2 * rs * (est + enc), 0)}
 	for sd in ["l", "r"]:
 		var z := 0.07 if sd == "l" else -0.07
 		# varias vueltas: un pie se monta sobre el otro, pegados al eje
-		var cruza := gira2 * est * (1.0 if (sd == "l") == (rs > 0.0) else -1.0)
-		q["hip_" + sd] = Vector3(hip + 0.06 * cruza, 0, z * (1.0 - fin) + (0.03 if sd == "l" else -0.03) * gira2 * est)
+		var cruza := _una_est * est * (1.0 if (sd == "l") == (rs > 0.0) else -1.0)
+		q["hip_" + sd] = Vector3(hip + 0.06 * cruza, 0, z * (1.0 - fin) + (0.03 if sd == "l" else -0.03) * _una_est * est)
 		q["knee_" + sd] = Vector3(rod - 0.05 * cruza, 0, 0)
-	_recta = 0.3 * gira2 * est * w
+	_recta = 0.3 * _una_est * est * w
 	if tr.patada():
 		# A una pierna: la libre pega la patada hacia arriba (de ahí sale el giro), la otra empuja el suelo y la alcanza en el aire
 		# (con varias vueltas sube pegada al tronco, hacia el hombro; el giro arranca después y es la de atrás la que sube a juntarse: si no, el giro la barre de lado)

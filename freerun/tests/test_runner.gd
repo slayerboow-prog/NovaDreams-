@@ -985,7 +985,7 @@ func t_dive_hold_touch() -> void:
 	ev.pressed = true
 	touch._on_touch(ev)
 	var dive := false
-	for k in 30:
+	for k in 40:
 		touch._time += 1.0 / 60.0
 		touch._gesture_rest_checks()
 		var f2 := touch.collect()
@@ -994,7 +994,7 @@ func t_dive_hold_touch() -> void:
 	touch._on_touch(ev)
 	var after := touch.collect()
 	var on_release := String(after.pattern.get("id", "")) == "dive"
-	check("SALTO mantenido = DIVE preparado; sale AL SOLTAR y no hace un salto", not dive and on_release and not after.jump_pressed, "mientras se mantiene %s · al soltar %s · salto %s" % [dive, on_release, after.jump_pressed])
+	check("SALTO mantenido medio segundo = DIVE, y al soltar no hace otro salto", dive and not on_release and not after.jump_pressed, "mientras se mantiene %s · al soltar %s · salto %s" % [dive, on_release, after.jump_pressed])
 	touch.visible = false
 	Settings.trick_controls = old_mode
 	touch.rebuild_moves()
@@ -4027,8 +4027,8 @@ func t_gesture_layout() -> void:
 		items.append(["joy", touch._joy_idle(), TouchControls.JOY_R * s])
 		items.append(["giro", touch._rot_center(), touch._rot_radius()])
 		items.append(["salto", touch._jump_center(), touch._jump_radius()])
-		items.append(["agarrar", touch._grab_center(), TouchControls.PARK_R * s * 0.86])
-		items.append(["multi", touch.multi_center(), 35.0 * s])
+		items.append(["agarrar", touch._grab_center(), TouchControls.PARK_R * s * TouchControls.AGARRA])
+		items.append(["multi", touch.multi_center(), TouchControls.MULTI_R * s])
 		items.append(["unpie", touch.one_foot_center(), TouchControls.FLIP_R * s])
 		items.append(["cambiar", touch.flip_swap_center(), TouchControls.SWAP_R * s])
 		for i in TouchControls.FLIP_SET:
@@ -9246,7 +9246,8 @@ func t_rpg() -> void:
 	rpg._apply_tuning()
 	await place(Vector3(-30.5, 0.1, 35), Vector3.FORWARD)
 	rpg.stamina = 3.0
-	await run(func(i, _f): i.move = Vector2(0, 1); i.sprint = true, 90)
+	await run(func(i, _f): i.move = Vector2(0, 1); i.sprint = true, 260, func(): return rpg.exhausted)      # (la salida es más larga: hasta que se agote)
+	await run(func(i, _f): i.move = Vector2(0, 1); i.sprint = true, 45)
 	check("RPG: sin resistencia se agota y no puede esprintar (velocidad %.1f, sprint %.1f)" % [player.speed(), player.t.sprint_speed],
 		rpg.exhausted and player.sprint_allow == 0.0 and player.speed() < player.t.sprint_speed - 0.5, "resist %.1f" % rpg.stamina)
 	rpg.full_restore()
@@ -9836,3 +9837,68 @@ func t_modalities() -> void:
 		and player.global_position.distance_to(ChallengePark.current.world(ChallengePark.current.cps[0].pos)) < 1.5, "")
 	ChallengePark.clear(game)
 	game.start_mode("freerun")
+
+## Obstáculos bajos: los sube solo andando y corriendo, sin pulsar nada; una valla fina o algo más alto, no.
+func t_sube_solo() -> void:
+	for caso in [[0.2, 1.2, 0.45, true], [0.2, 1.2, 1.0, true], [0.4, 1.2, 0.45, true], [0.5, 1.2, 1.0, true], [0.8, 1.2, 0.45, false], [0.4, 0.1, 0.45, false]]:
+		var b := StaticBody3D.new()
+		var cs := CollisionShape3D.new()
+		var bx := BoxShape3D.new()
+		bx.size = Vector3(4.0, caso[0], caso[1])
+		cs.shape = bx
+		b.add_child(cs)
+		game.add_child(b)
+		b.global_position = Vector3(-35, float(caso[0]) * 0.5, 30.5)
+		await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
+		moves.clear()
+		var st := {"y": 0.0, "salto": 0.0, "py": 0.0}
+		await run(func(i, _f):
+			i.move = Vector2(0, caso[2])
+			st.y = maxf(st.y, player.global_position.y)
+			st.salto = maxf(st.salto, absf(player.global_position.y - st.py) if _f > 5 else 0.0)
+			st.py = player.global_position.y, 260, func(): return player.global_position.z < 28.6)
+		var sube: bool = "Step Up" in moves and player.global_position.z < 29.5
+		check("Obstáculo de %d cm y %.1f m de fondo, joystick %.2f: %s" % [int(float(caso[0]) * 100.0), caso[1], caso[2], "lo sube solo y sigue" if caso[3] else "no lo sube solo"],
+			sube == caso[3] and st.salto < 0.16 and bails.is_empty(), "%s z %.2f alto %.2f" % [moves, player.global_position.z, st.y])
+		b.queue_free()
+		await get_tree().physics_frame
+
+## AGARRAR del táctil: solo acciona mecanismos y objetos; ni trepa ni se cuelga.
+func t_boton_agarrar() -> void:
+	var touch: TouchControls = game.ui.touch
+	var old := Settings.trick_controls
+	Settings.trick_controls = 5
+	touch.visible = true
+	touch.size = Vector2(1560, 720)
+	touch.rebuild_moves()
+	touch.grab_label = "AGARRAR"
+	var ev := InputEventScreenTouch.new()
+	ev.index = 0; ev.position = touch._grab_center(); ev.pressed = true
+	touch._on_touch(ev)
+	var f := touch.collect()
+	ev.pressed = false
+	touch._on_touch(ev)
+	check("Botón AGARRAR: acciona (mecanismos y objetos) y no trepa", f.usar and not f.grab_pressed, "%s %s" % [f.usar, f.grab_pressed])
+	var cerca := touch._grab_center().distance_to(touch.flip_button_center(4)) / touch._s()
+	check("Botón AGARRAR: pegado a los botones de truco (%d)" % int(cerca), cerca < 200.0, "")
+	touch.visible = false
+	Settings.trick_controls = old
+	touch.rebuild_moves()
+
+## Tirabuzón con el pulgar en la mitad de arriba del botón = encogido; en la de abajo = estirado.
+func t_forma_tirabuzon() -> void:
+	var enc := {}
+	for forma: int in [1, -1]:
+		await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
+		moves.clear(); landings.clear()
+		var st := {"rod": 0.0, "p": false}
+		await run(func(i, f):
+			if f == 2: i.flip_press = -2
+			if player.state == PlayerController.State.AIR and absf(player.tricks.shown_twist()) < TAU * 0.8:
+				i.twist = 1.0; i.twist_held = true; i.stick_twist = true; i.twist_forma = forma
+			if player.state == PlayerController.State.AIR and absf(player.tricks.shown_twist()) > TAU * 0.3 and absf(player.tricks.shown_twist()) < TAU * 0.6:
+				st.rod = minf(st.rod, (game.rig.pose.knee_l as Vector3).x), 200,
+			func(): return _f > 20 and landings.size() > 0)
+		enc[forma] = st.rod
+		check("Tirabuzón %s: cae de pie" % ("encogido (dedo arriba)" if forma > 0 else "estirado (dedo abajo)"), landings.size() > 0 and landings[-1].quality in ["perfect", "clean"], "%s %s" % [moves, landings.map(func(l): return l.quality)])
+	check("Tirabuzón: arriba dobla las rodillas (%.2f) y abajo va estirado (%.2f)" % [enc[1], enc[-1]], enc[1] < -1.4 and enc[-1] > -1.15, "")

@@ -16,6 +16,7 @@ var camera_delta := Vector2.ZERO
 var camera_recenter := false        # doble toque en la zona de cámara: detrás del atleta
 var twist := 0.0                    # joystick GIRO (eje x): tirabuzón de cualquier mortal
 var stick_twist := false            # el joystick derecho es el de GIRO (los mortales van en la rueda de SALTO)
+var twist_forma := 0                # GIRO con el dedo arriba (+1: encogido) o abajo (-1: estirado); 0 = el que toque
 var twist_held := false             # hay un dedo en el joystick GIRO (en el centro = frenar/estabilizar)
 var rot_flick := Vector2.ZERO       # inclinación brusca del joystick derecho (movimientos de suelo)
 var respawn_pressed := false
@@ -23,6 +24,7 @@ var kick := false               # giro sobre el eje largo (360/540/720) o tirabu
 var vault_pressed := false      # botón VAULT (flanco)
 var grab_pressed := false       # botón AGARRAR (flanco)
 var grab_held := false
+var usar := false              # botón AGARRAR del táctil: solo mecanismos y objetos (no trepa ni se cuelga)
 var rot := Vector2.ZERO         # joystick derecho analógico (x derecha, y arriba), magnitud 0..1
 var skill_request := ""         # botonera: botón de un movimiento de suelo (rondada, flic-flac...)
 var double_flip := false        # botonera: botón de doble mortal
@@ -57,6 +59,7 @@ func clear_edges() -> void:
 	kick = false
 	vault_pressed = false
 	grab_pressed = false
+	usar = false
 	skill_request = ""
 	double_flip = false
 	cork_request = false
@@ -66,8 +69,8 @@ func copy_from(o: InputIntent) -> void:
 	move = o.move; sprint = o.sprint; jump_pressed = o.jump_pressed; jump_held = o.jump_held
 	action_pressed = o.action_pressed; action_held = o.action_held; flick = o.flick; tuck = o.tuck
 	camera_delta = o.camera_delta; camera_recenter = o.camera_recenter; respawn_pressed = o.respawn_pressed; kick = o.kick; rot = o.rot
-	vault_pressed = o.vault_pressed; grab_pressed = o.grab_pressed; grab_held = o.grab_held
-	twist = o.twist; stick_twist = o.stick_twist; twist_held = o.twist_held; rot_flick = o.rot_flick
+	vault_pressed = o.vault_pressed; grab_pressed = o.grab_pressed; grab_held = o.grab_held; usar = o.usar
+	twist = o.twist; stick_twist = o.stick_twist; twist_forma = o.twist_forma; twist_held = o.twist_held; rot_flick = o.rot_flick
 	skill_request = o.skill_request; double_flip = o.double_flip; cork_request = o.cork_request
 	butterfly_request = o.butterfly_request; skill_hold = o.skill_hold; kong_hold = o.kong_hold
 	pattern = o.pattern; twist_loops = o.twist_loops; giro_sector = o.giro_sector; giro = o.giro; flip_press = o.flip_press; flip_held = o.flip_held; one_foot = o.one_foot; jump_charge = o.jump_charge

@@ -134,6 +134,7 @@ var land_quality := ""                  # último aterrizaje (para la animación
 var land_timer := 9.0                   # tiempo desde el último aterrizaje
 var context_hint := ""                  # texto del botón contextual
 var vault_buffer := 0.0                 # botón VAULT pulsado hace poco
+var usa_buffer := 0.0                   # AGARRAR del táctil: palancas, ruedas, cadenas y objetos
 var grab_buffer := 0.0                  # botón AGARRAR pulsado hace poco
 var ground_pending := 0.22              # espera: joystick derecho en el suelo sin SALTO
 var ground_wait := 0.0                  # = movimiento de suelo (rueda, rondada, flic-flac...)
@@ -539,6 +540,7 @@ func _physics_process(dt: float) -> void:
 		flick_timer = maxf(0.0, flick_timer - dt)    # durante la flexión el gesto pedido se conserva
 	kick_timer = 0.25 if intent.kick else maxf(0.0, kick_timer - dt)
 	vault_buffer = 0.3 if intent.vault_pressed else maxf(0.0, vault_buffer - dt)
+	usa_buffer = 0.3 if intent.usar else maxf(0.0, usa_buffer - dt)
 	grab_buffer = 0.3 if intent.grab_pressed else maxf(0.0, grab_buffer - dt)
 	dive_buffer = maxf(0.0, dive_buffer - dt)
 	stick_t = maxf(0.0, stick_t - dt) if intent.move.length() > 0.2 else 0.0
@@ -676,7 +678,7 @@ func _state_ground(dt: float) -> void:
 		var running := intent.sprint or mag > 0.93
 		if running:
 			# El sprint no es instantáneo: se acumula corriendo recto (y en flow se va algo más rápido).
-			target_speed = lerpf(t.run_speed + 0.6, t.sprint_speed, momentum * sprint_allow) * (1.0 + t.flow_speed_bonus * flow_boost)
+			target_speed = lerpf(t.run_speed + 0.6, t.sprint_speed, momentum * sprint_allow) * (1.0 + t.flow_speed_bonus * flow_boost * sprint_allow)
 		if stun > 0.0:
 			target_speed *= 0.35
 		if stick_t > 0.0:
@@ -813,6 +815,8 @@ func _state_ground(dt: float) -> void:
 	elif stun <= 0.0:
 		if _kong_hold_tick():
 			return
+		if zancada.sube_solo(spd):
+			return                             # algo bajo delante: lo sube solo, sin pulsar nada
 		# VAULT: supera el obstáculo con la técnica viable (variante = dirección del joystick derecho);
 		# si es una pared alta, trepa. AGARRAR junto a una pared: escalada.
 		# VAULT junto a una barra alta corriendo: pasa por debajo (Bar Swing, movimiento automático).
@@ -845,7 +849,7 @@ func _state_ground(dt: float) -> void:
 					return
 				side_turn = 0.0
 			if not flip_over_q and flick_timer <= 0.0 and cork_buffer <= 0.0 and kick_timer <= 0.0 and mad_stage == 0 and not super_jump_q \
-					and not one_foot_q and vault_pref == "" and _sube_pilar():
+					and not one_foot_q and vault_pref == "" and not zancada.hay_serie(spd) and _sube_pilar():
 				return                         # resto de columna, tocón o poste delante: arriba de él
 			if not flip_over_q and flick_timer <= 0.0 and cork_buffer <= 0.0 and kick_timer <= 0.0 and mad_stage == 0 and not super_jump_q \
 					and zancada.intenta(spd):
@@ -1850,6 +1854,8 @@ func _state_air(dt: float) -> void:
 	if twist_lock and absf(intent.twist) < 0.3:
 		twist_lock = false
 	var dive_air := air_kind == "dive" and not tricks.active
+	if intent.twist_forma != 0 and absf(intent.twist) > TrickSystem.TWIST_DEAD and not twist_lock:
+		tricks.forma = intent.twist_forma
 	tricks.twist_input(0.0 if (twist_lock or dive_air) else intent.twist, dt, t, intent.twist_held and not twist_lock and not dive_air)
 	# Modo gestos: mantener pulsado el botón de mortal = sigue agrupado y girando mientras haya
 	# altura; al soltar termina la vuelta en curso (o las pedidas) y se abre para caer
@@ -2727,7 +2733,7 @@ func _es_del_siguiente(sec: int) -> bool:
 	for ax in ["pitch", "roll"]:
 		if tricks.dir.get(ax, 0) != 0:
 			falta = maxf(falta, (float(tricks.goal[ax]) + 1.0) * TAU - absf(float(tricks.total[ax])))
-	return falta / TrickSystem.HUMAN_FLIP_MAX + 0.04 > tt
+	return falta / tricks.tope_mortal() + (0.04 if tricks.tope_mortal() == TrickSystem.HUMAN_FLIP_MAX else 0.02) > tt
 
 ## Cola de movimientos de suelo pedidos en el aire: al aterrizar sale el primero; los siguientes
 ## se meten en el enlace de la habilidad en curso (rondada → flic-flac) hasta que arrancan.
@@ -4744,7 +4750,7 @@ func _sube_superficie() -> bool:
 	var y0 := global_position.y
 	var dmax := 2.6 + clampf(speed() - 2.0, 0.0, 6.0) * 0.32
 	# Corriendo, lo que se puede pasar por encima se pasa (vault); solo se pisa lo que es una plataforma
-	var pide := 2.4 if speed() > 3.0 and Settings.parkour_auto else 0.4
+	var pide := 2.4 if speed() > 2.0 else 0.4
 	for ang: float in [0.0, 0.17, -0.17, 0.34, -0.34]:
 		var u := dir.rotated(Vector3.UP, ang)
 		var d := 0.35
@@ -4803,6 +4809,12 @@ func _pilar_en(dir: Vector3, dmin: float, dmax: float, abanico: float) -> Dictio
 				continue
 			vistos.append(p)
 			var to: Vector3 = m.to
+			if not redondo and float(m.r) > 0.35:
+				# Un cajón tan ancho como alto se pasa como cualquier obstáculo; un pilar es claramente más alto que ancho
+				var pie := to - u * (float(m.r) + 0.4)
+				var sue := sensor.ray(pie + Vector3.UP * 0.1, pie + Vector3.DOWN * 3.0)
+				if not sue.is_empty() and to.y - float(sue.position.y) < float(m.r) * 2.0 * 1.3:
+					continue
 			var lejos := ObstacleSensor.flat(to - global_position)
 			if lejos.length() < maxf(float(m.r) + 0.05, 0.5) or lejos.length() > dmax + 0.3:
 				continue                       # es el pilar en el que ya está
@@ -4831,8 +4843,10 @@ func _medida_pilar(p: Vector3, dir: Vector3, ancho: float) -> Dictionary:
 	var side := Vector3.UP.cross(dir).normalized()
 	var c := p
 	var r := 0.0
+	var largo := 0.0
 	for vuelta in 2:
 		var baja := 0
+		largo = 0.0
 		var o := c
 		r = INF
 		for eje: Vector3 in [dir, side]:
@@ -4860,12 +4874,46 @@ func _medida_pilar(p: Vector3, dir: Vector3, ancho: float) -> Dictionary:
 				return {}
 			c += eje * (float(e[0]) - float(e[1])) * 0.5
 			r = minf(r, w * 0.5)
+			largo = maxf(largo, w)
 		if baja < 4:
 			return {}
 	var t0 := sensor.ray(c + Vector3.UP * 0.35, c - Vector3.UP * 0.35)
 	if t0.is_empty():
 		return {}
-	return {"to": t0.position, "r": r}
+	# Un muro fino mirado en diagonal también parece pequeño en sus dos ejes: se busca su lado estrecho, se centra
+	# ahí y se mide lo más largo que tiene desde ese centro
+	var fino := INF
+	var eje_f := dir
+	var des := 0.0
+	for k in 12:
+		var e8 := dir.rotated(Vector3.UP, PI * k / 12.0)
+		var w8 := _vuela(c, e8, ancho)
+		if w8.x + w8.y < fino:
+			fino = w8.x + w8.y
+			eje_f = e8
+			des = (w8.x - w8.y) * 0.5
+	var medio := c + eje_f * des
+	for k in 12:
+		var w9 := _vuela(medio, dir.rotated(Vector3.UP, PI * k / 12.0), ancho)
+		if maxf(w9.x, w9.y) > ancho - 0.07:
+			return {}                          # hacia un lado no se le ve el final: es la punta de un muro
+		largo = maxf(largo, w9.x + w9.y)
+	if largo > ancho * 1.5:
+		return {}
+	return {"to": t0.position, "r": r, "largo": largo}
+
+## Cuánta piedra hay desde c hacia cada lado del eje (hasta `tope` m)
+func _vuela(c: Vector3, eje: Vector3, tope: float) -> Vector2:
+	var o := Vector2.ZERO
+	for i in 2:
+		var l := 0.06
+		while l <= tope:
+			var q := c + eje * (l if i == 0 else -l)
+			if sensor.ray(Vector3(q.x, c.y + 0.4, q.z), Vector3(q.x, c.y - 0.35, q.z)).is_empty():
+				break
+			l += 0.06
+		o[i] = l - 0.06
+	return o
 
 ## SALTO de precisión a un apoyo pequeño (poste, pilar, bloque estrecho de hasta 1,5 m) que está
 ## delante a 1-3,2 m, separado por un hueco y de -1,6 a +1 m de altura: salto guiado que cae en su
@@ -5080,6 +5128,13 @@ func _rail_hop_tick(dt: float) -> void:
 			last_landing = {"quality": "perfect", "impact": 7.0, "precision": true, "trick": {}, "rolled": false, "hard": false, "error": 0.0}
 		jump_buffer = 0.0                          # (pulsaciones de SALTO durante el salto: no saltar al llegar)
 		velocity = Vector3.ZERO
+		if h.has("sigue"):                         # subida automática: apoya una pierna y sigue andando
+			velocity = (h.face as Vector3) * float(h.sigue)
+			_set_state(State.GROUND)
+			zancada.recibe(2.2, velocity, true, false)
+			zancada.ventana = 0.0
+			_emit_move("Step Up", 1.0, {"difficulty": 0.05})
+			return
 		_set_state(State.GROUND)
 		land_impact = 0.35                         # recepción de precisión: flexión suave
 		if rail.is_empty():

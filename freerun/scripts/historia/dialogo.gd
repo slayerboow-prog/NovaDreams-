@@ -9,7 +9,11 @@ const COLOR := {"SEBASTIÁN": Color("20bfff"), "TÚ": Color("ffc400"), "LÁZARO"
 const LETRAS := 46.0                        # letras por segundo al aparecer
 const LETRA := preload("res://assets/fonts/Barlow-600.woff2")
 
+## Visiones cósmicas (Estallido) que se ven justo antes de la primera frase de estas escenas
+const VISION := {"r_derrumbe": "paso", "s_fragmento": "memoria", "x_fragmento": "calculo", "t_recupera": "aliento", "u_fragmento": "voz", "f_vor": "origen"}
+
 signal termina(id: String)
+var _vision: Estallido
 var ocupado := Callable()                   # devuelve true mientras haya otro cartel en pantalla
 var quieto := Callable()                    # devuelve true si el juego está en pausa o en el menú
 var _cola: Array[String] = []
@@ -84,6 +88,12 @@ func _process(dt: float) -> void:
 		_a = 0.0
 		if _cola.is_empty() or (ocupado.is_valid() and ocupado.call()):
 			return
+		if VISION.has(_cola[0]) and _vision == null:
+			_vision = Estallido.lanza(self, VISION[_cola[0]], true)
+			return
+		if is_instance_valid(_vision) and _vision.is_inside_tree() and not _vision.is_queued_for_deletion():
+			return
+		_vision = null
 		_id = _cola.pop_front()
 		_n = 0
 		_t = 0.0

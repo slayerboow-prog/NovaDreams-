@@ -33,6 +33,7 @@ func _ready() -> void:
 	if dir != "":
 		await _graba(dir)
 	else:
+		await _visiones()
 		await _juego()
 	OriginsRun.leave(game, false)
 	for k in antes:
@@ -90,6 +91,25 @@ func _guion() -> void:
 	ok(not ["odín", "vikingo", "valhalla", "asgard", "escandinav", "nórdic"].any(func(x): return todo.contains(x)), "sin temática nórdica")
 
 ## Espera a que se diga la escena entera
+## Las visiones cósmicas: existen, duran lo suyo, paran el juego y lo devuelven
+func _visiones() -> void:
+	for esc in Dialogo.VISION:
+		ok(not Guion.escena(esc).is_empty() and Estallido.existe(Dialogo.VISION[esc]), "la visión de %s existe" % esc)
+	for id in Estallido.TOMAS:
+		var e := Estallido.lanza(self, id, true)
+		var fin := [false]
+		e.terminado.connect(func(): fin[0] = true)
+		e.manual = true
+		var paro := get_tree().paused
+		var s := 0.0
+		while not fin[0] and s < 60.0:
+			e.avanza(1.0 / 30.0)
+			s += 1.0 / 30.0
+		var golpes: int = e.eventos.filter(func(x): return x[1] == "golpe").size()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		ok(paro and not get_tree().paused and absf(s - Estallido.dura(id)) < 0.3 and golpes >= 2, "visión %s: %.1f s, %d golpes, para el juego y lo devuelve" % [id, s, golpes], str([paro, get_tree().paused, s]))
+
 func oye(id: String, seg := 45.0) -> bool:
 	for i in int(seg * 60):
 		if id in dichas:
