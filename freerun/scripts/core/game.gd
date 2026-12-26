@@ -489,6 +489,7 @@ func _on_game_over_screen() -> void:
 func apply_outfit() -> void:
 	if rig and rig.human and is_instance_valid(rig.human):
 		rig.human.apply_outfit(Shop.skin(Shop.equipped()))
+		if suciedad: suciedad.viste()
 
 ## Precalentado de shaders. En el móvil (WebGL/Safari) cada material se compila la PRIMERA
 ## vez que se dibuja, y eso congela el juego entre 100 y 300 ms: el primer aterrizaje con
@@ -597,6 +598,9 @@ func start_mode(id: String) -> void:
 		mode.stop()
 	mode = GameModes.create(id)
 	mode.setup(self)
+	if suciedad:
+		suciedad.limpiar()
+		suciedad.viste()                  # la ropa rota sigue rota hasta comprar otra en el vestuario
 	_prewarm_shaders.call_deferred()      # materiales nuevos del modo (marcas, metas...)
 	if crowd:
 		crowd.visible = true

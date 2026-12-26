@@ -13,11 +13,12 @@ const FORMA_MANGA := 150.0
 const LARGO_A := 0.14
 const LARGO_B := 0.155
 const MANGA_LARGO := 0.154
-const RECOGE := 0.3          # lo que sube la manga con el codo doblado del todo
-const R_CODO := 0.072        # antebrazo junto al codo, con holgura para la tela
-const MANGA_JUEGO := 0.05    # lo más que se separa la boca de la manga de su sitio
+static var entallada := false      # la camiseta del personaje privado ya viene cosida a su cuerpo
+var RECOGE := 0.06 if entallada else 0.3          # lo que sube la manga con el codo doblado del todo
+var R_CODO := 0.045 if entallada else 0.072        # antebrazo junto al codo, con holgura para la tela
+var MANGA_JUEGO := 0.016 if entallada else 0.05    # lo más que se separa la boca de la manga de su sitio
 const CORTA := 0.70          # el tramo de abajo se queda en esto: el bajo sube unos 5 cm
-const CINE := [0.012, 0.026]     # lo que se ciñen al cuerpo la mitad y el bajo respecto a la prenda cosida (m)
+var CINE := [0.0, 0.0] if entallada else [0.012, 0.026]     # lo que se ciñen al cuerpo la mitad y el bajo respecto a la prenda cosida (m)
 const VUELO := [0.04, 0.065]     # lo más que se despegan del cuerpo la mitad y el bajo
 const RESBALA := [0.06, 0.17]    # lo más que resbalan por él
 ## Qué huesos mueven el cuerpo bajo cada punto [cadera, vientre, muslo de su lado, el otro] (medido en el modelo):

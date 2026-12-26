@@ -72,3 +72,40 @@ static func equip(id: String) -> void:
 		SaveData.shop["equipped"] = id
 		SaveData.save()
 		SaveData.outfit_changed.emit()
+
+## Estado de cada equipación: x camiseta, y pantalón (0 nueva … 1 destrozada). Se guarda y no se arregla sola:
+## hay que comprar ropa nueva en el vestuario. La suciedad va aparte (se sacude o se lava).
+const ROPA_NUEVA := 150            # precio mínimo de reponer una equipación rota
+const ROTA_DESDE := 0.12           # por debajo no se ve ningún agujero
+
+static func desgaste(id: String) -> Vector2:
+	var d: Dictionary = SaveData.shop.get("roto", {})
+	var a: Array = d.get(id, [0.0, 0.0])
+	return Vector2(clampf(float(a[0]), 0.0, 1.0), clampf(float(a[1]), 0.0, 1.0)) if a.size() == 2 else Vector2.ZERO
+
+static func gasta(id: String, v: Vector2) -> void:
+	var d: Dictionary = SaveData.shop.get("roto", {})
+	d[id] = [snappedf(v.x, 0.001), snappedf(v.y, 0.001)]
+	SaveData.shop["roto"] = d
+	SaveData._dirty = true
+
+static func rota(id: String) -> bool:
+	var v := desgaste(id)
+	return owned(id) and maxf(v.x, v.y) >= ROTA_DESDE
+
+static func precio_nueva(id: String) -> int:
+	return maxi(ROPA_NUEVA, int(int(skin(id).get("price", 0)) * 0.25))
+
+## Compra la misma equipación nueva: devuelve "" si salió bien o el motivo si no
+static func renueva(id: String) -> String:
+	if not rota(id):
+		return ""
+	var p := precio_nueva(id)
+	if SaveData.coins < p:
+		return "Te faltan %d monedas" % (p - SaveData.coins)
+	SaveData.coins -= p
+	gasta(id, Vector2.ZERO)
+	SaveData.save()
+	SaveData.coins_changed.emit()
+	SaveData.outfit_changed.emit()
+	return ""

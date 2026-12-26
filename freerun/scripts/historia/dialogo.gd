@@ -132,6 +132,8 @@ func _compone() -> void:
 	_dura = _voz.stream.get_length() + 0.35 if _voz.stream else dura(l[1])
 	if _voz.stream:
 		_voz.play()
+	if l[0] == "TÚ" and is_instance_valid(AtletaMirada.mio):      # el atleta mueve la boca con lo que dice
+		AtletaMirada.mio.decir(String(l[1]), _dura - 0.35 if _voz.stream else minf(_dura - 0.5, String(l[1]).length() * 0.075))
 
 ## Quién se ve: Sebastián, mientras habla. Cuando contesta otro, su ficha se retira.
 func _con_retrato() -> bool:

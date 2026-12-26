@@ -65,6 +65,7 @@ var _pelvis_off := Vector3.ZERO
 var _pelvis_bone := -1
 
 var nuevo := false
+var pro := false                   # y con la ropa, la cadena y los gestos nuevos (el archivo trae también sus sombreados)
 var mio := false                   # personaje privado, cargado desde el archivo de su dueño (MiPersonaje)
 var camiseta: AtletaCamiseta
 var tela: SkeletonModifier3D      # física de la ropa (sólo el atleta del jugador)
@@ -73,6 +74,7 @@ func build(joints: Dictionary, ruta := "") -> bool:
 	_joints = joints
 	var r := ruta if ruta != "" else modelo
 	mio = r == MiPersonaje.MODELO
+	pro = mio and MiPersonaje.pro()
 	nuevo = r == NUEVO or mio
 	var scn := load(r) as PackedScene
 	if scn == null:
@@ -98,9 +100,18 @@ func build(joints: Dictionary, ruta := "") -> bool:
 	if rig_enabled:
 		_build_light_rig()
 		if nuevo:
-			_entalla()
+			if not pro: _entalla()
+			AtletaCamiseta.entallada = pro
 			tela = AtletaTela.montar(skeleton, _outfit_mats["top"][0] as ShaderMaterial if _outfit_mats.has("top") else null, mat_pelo)
 			camiseta = skeleton.get_node_or_null("Camiseta") as AtletaCamiseta
+			if pro:
+				if _outfit_mats.has("top") and _outfit_mats.has("bottom"):
+					_outfit_mats["top"][0].set_meta("tambien", [_outfit_mats["bottom"][0]] + mat_hilos.values())
+				for hs in skeleton.find_children("hilos*", "MeshInstance3D", true, false) + skeleton.find_children("carne*", "MeshInstance3D", true, false): (hs as MeshInstance3D).lod_bias = 128.0      # tiras finísimas: simplificadas desaparecen
+				for piezas in skeleton.find_children("piel*", "MeshInstance3D", true, false): (piezas as MeshInstance3D).lod_bias = 128.0      # la versión simplificada de la importación mezcla mal cara y cuero cabelludo (parche claro) y deforma la boca
+				mirada = AtletaMirada.crear(skeleton, mat_piel, mat_ojos, mat_pestanas, mat_pelo)
+				if mirada: mirada.capas(CHAR_LAYER)
+				camiseta = skeleton.get_node_or_null("Camiseta") as AtletaCamiseta
 	# Calibración en reposo: base del hueso = base de la articulación * C
 	for jn in MAP.keys():
 		var j: Node3D = joints[jn]
@@ -126,6 +137,10 @@ func build(joints: Dictionary, ruta := "") -> bool:
 ## Materiales de la ropa (para teñirlos con la equipación de la tienda)
 var mat_piel: ShaderMaterial
 var mat_pelo: ShaderMaterial
+var mat_ojos: ShaderMaterial
+var mat_pestanas: ShaderMaterial
+var mirada: AtletaMirada
+var mat_hilos := {}
 var _outfit_mats := {}       # "top" / "bottom" / "shoes" -> [material, color base]
 
 func apply_outfit(sk: Dictionary) -> void:
@@ -194,12 +209,13 @@ func _tex(f: String) -> Resource:
 
 func _sh(n: String, p: Dictionary) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/atleta_%s.gdshader" % n)
+	m.shader = load((MiPersonaje.DIR if pro else "res://") + "shaders/atleta_%s.gdshader" % n)
 	for k in p:
 		m.set_shader_parameter(k, _tex(p[k]) if p[k] is String else p[k])
 	return m
 
 func _premium(n: String) -> Material:
+	if pro: return _premium_pro(n)
 	match n:
 		"piel":
 			mat_piel = _sh("piel", {"mugre": "mugre.png", "color": "piel.jpg", "mapa_n": "piel_n.jpg", "mapa_m": "piel_m.png"})
@@ -244,6 +260,96 @@ func _premium(n: String) -> Material:
 			m.metallic_specular = 0.6
 		"cejas", "pestanas":
 			m.albedo_texture = load(DIR_AT + n + ".png")
+			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
+			m.albedo_color = Color(0.17, 0.125, 0.10, 0.9)
+			m.roughness = 0.8
+			m.metallic_specular = 0.1
+		"metal":
+			m.albedo_color = Color(0.8, 0.8, 0.82)
+			m.metallic = 1.0
+			m.roughness = 0.25
+	return m
+
+const TEE_PRO := Color(0.165, 0.190, 0.262)       # algodón negro lavado: con el negro puro no se ven los pliegues
+const CARGO_PRO := Color(0.240, 0.240, 0.250)
+
+## Lo mismo para el personaje privado: sus prendas llevan rotos, hilos y tierra propios.
+func _premium_pro(n: String) -> Material:
+	match n:
+		"piel":
+			if mat_piel: return mat_piel      # cara, cuello y pecho son piezas distintas de la misma piel: un solo material o la cara no gesticula
+			mat_piel = _sh("piel", {"mugre": "mugre.png", "color": "piel.jpg", "mapa_n": "piel_n.jpg", "mapa_m": "piel_m.png", "rostro": "rostro.jpg", "rostro_n": "rostro_n.jpg", "rostro_ao": "rostro_ao.jpg", "arrugas": "arrugas.png", "labio": "labio.png", "labio_n": "labio_n.png"})
+			return mat_piel
+		"pelo":
+			mat_pelo = _sh("pelo", {"hebras": "pelo.png", "raiz": Color(0.030, 0.029, 0.033), "punta": Color(0.150, 0.147, 0.160)})
+			return mat_pelo
+		"ojos":
+			mat_ojos = _sh("ojo", {})
+			return mat_ojos
+		"pestanas":
+			mat_pestanas = _sh("pestana", {"color": "pestanas.png"})
+			return mat_pestanas
+		"camiseta":
+			var c := _sh("tela", {"mapa_tierra": "camiseta_tierra.png", "mapa_roto": "camiseta_roto.png", "hebra_rota": Color(0.34, 0.38, 0.50), "mugre": "mugre.png", "sol": 0.26, "mapa_n": "camiseta_n.png", "mapa_m": "camiseta_m.png", "trama": "punto_d.png", "logo": "logo_ros.png", "logo_h": "logo_ros_h.png", "bordado": 1.0,
+				"tinte": TEE_PRO, "relieve": 1.5, "hilo": Color(0.150, 0.168, 0.25), "pecho": Vector4(0.785, 0.632, 0.046, 0.34), "espalda": Vector4(0.242, 0.645, 0.185, 0),
+				"arrugas": "arrugas_n.png", "adelanto": 0.035, "repite": 9.0, "fuerza_trama": 0.85, "aspereza": 0.92})
+			_outfit_mats["top"] = [c, TEE_PRO]
+			return c
+		"pantalon":
+			var p := _sh("tela", {"mapa_tierra": "pantalon_tierra.png", "mapa_roto": "pantalon_roto.png", "pernera": 1.0, "mugre": "mugre.png", "mapa_n": "pantalon_n.png", "mapa_m": "pantalon_m.png", "trama": "sarga_d.png", "sol": 0.45,
+				"tinte": CARGO_PRO, "hilo": Color(0.185, 0.185, 0.195), "repite": 11.0, "fuerza_trama": 1.0, "aspereza": 0.86, "roce": 0.7})
+			_outfit_mats["bottom"] = [p, CARGO_PRO]
+			return p
+		"hilos_c", "hilos_p":
+			var h := _sh("hilo", {"color": Color(0.36, 0.40, 0.52) if n == "hilos_c" else Color(0.60, 0.58, 0.54)})
+			mat_hilos[n] = h
+			return h
+		"jirones_c", "jirones_p":
+			var cj := n == "jirones_c"
+			var j := _sh("jiron", {"tinte": TEE_PRO if cj else CARGO_PRO, "hebra_rota": Color(0.34, 0.38, 0.50) if cj else Color(0.60, 0.58, 0.54), "sol": 0.17 if cj else 0.45, "repite": 9.0 if cj else 11.0,
+				"trama": "punto_d.png" if cj else "sarga_d.png", "mapa_tierra": "camiseta_tierra.png" if cj else "pantalon_tierra.png"})
+			mat_hilos[n] = j
+			return j
+		"carne_c", "carne_p":
+			var k := _sh("carne", {"mapa_roto": "camiseta_roto.png" if n == "carne_c" else "pantalon_roto.png", "mugre": "mugre.png"})
+			mat_hilos[n] = k
+			return k
+		"canale":
+			return _sh("tela", {"trama": "canale_d.png", "sol": 0.24, "hilo": Color(0.150, 0.172, 0.240), "tinte": Color(0.150, 0.172, 0.240), "repite": 22.0, "fuerza_trama": 1.0, "roce": 0.0})
+	var m := StandardMaterial3D.new()
+	match n:
+		"zapatilla":
+			m.albedo_texture = _tex("zapatilla.jpg")
+			m.normal_enabled = true
+			m.normal_texture = _tex("zapatilla_n.jpg")
+			m.roughness_texture = _tex("zapatilla_m.jpg")
+			m.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+			m.ao_enabled = true
+			m.ao_texture = m.roughness_texture
+			m.ao_light_affect = 0.4
+			m.metallic_specular = 0.4
+			_outfit_mats["shoes"] = [m, Color(1, 1, 1)]
+		"cuero":
+			m.albedo_color = Color(0.040, 0.039, 0.040)
+			m.roughness = 0.52
+			m.metallic_specular = 0.45
+		"caucho":
+			m.albedo_color = Color(0.022, 0.022, 0.024)
+			m.roughness = 0.6
+		"esfera":
+			m.albedo_color = Color(0.008, 0.009, 0.012)
+			m.roughness = 0.07
+			m.metallic_specular = 0.8
+		"cuenta":
+			m.albedo_color = Color(0.030, 0.030, 0.034)
+			m.roughness = 0.45
+		"plata":
+			m.albedo_color = Color(0.62, 0.62, 0.64)
+			m.metallic = 0.35
+			m.roughness = 0.32
+		"cejas":
+			m.albedo_texture = _tex(n + ".png")
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED
 			m.albedo_color = Color(0.17, 0.125, 0.10, 0.9)
@@ -406,7 +512,7 @@ func _relax_clavicle(shoulder: Node3D, sk_inv: Transform3D) -> void:
 	var elev := arm.angle_to(Vector3.DOWN)                 # 0 colgando · PI/2 horizontal · PI arriba
 	var u := clampf(elev / PI, 0.0, 1.0)
 	u = lerpf(u, minf(u, 0.10), _corre)                    # corriendo, los hombros bajos: llevar el codo atrás no los encoge
-	var pr := skeleton.get_bone_rest(ui).origin * (HOMBRO_JUNTO if nuevo else 1.0)
+	var pr := skeleton.get_bone_rest(ui).origin * (HOMBRO_JUNTO if nuevo and not pro else 1.0)
 	skeleton.set_bone_pose_position(ui, pr)
 	var cg := skeleton.get_bone_global_pose(ci)
 	var tip := skeleton.get_bone_global_pose(ui).origin - cg.origin
@@ -560,7 +666,10 @@ func _entalla() -> void:
 			hechas[m.skin] = n
 		m.skin = hechas[m.skin]
 
+var dedos_gesto := {}      # lado -> [[índice, corazón, anular, meñique, pulgar], peso]: lo pone GestosManos
 const CABEZA := 1.09
+const CABEZA_PRO := 1.08
+const CUELLO := {"neck_01": 0.020, "Head": 0.030}      # m que se acorta cada tramo: el cuello del modelo era largo y separaba la cabeza de los hombros
 func _huesos_a_medida() -> void:
 	if _medidas.is_empty():
 		for i in skeleton.get_bone_count():
@@ -570,8 +679,9 @@ func _huesos_a_medida() -> void:
 			var e := r.basis.get_scale()
 			if nuevo:                                # proporciones humanas: hombros menos anchos y cabeza a su tamaño
 				var bn := skeleton.get_bone_name(i)
-				if bn.begins_with("upperarm_"): o *= HOMBRO_JUNTO
-				elif bn == "head" or bn == "Head": e *= CABEZA
+				if bn.begins_with("upperarm_") and not pro: o *= HOMBRO_JUNTO
+				elif bn == "head" or bn == "Head": e *= CABEZA_PRO if pro else CABEZA
+				if pro and CUELLO.has(bn): o -= o.normalized() * float(CUELLO[bn])
 			_medidas.append([i, o, e])
 	for m in _medidas:
 		skeleton.set_bone_pose_position(m[0], m[1])
@@ -629,11 +739,16 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 		palma = Vector2.ZERO
 	var meta := Vector2(lerpf((0.29 if nuevo else 0.28) * (1.0 - 0.93 * palma.x), 1.0, cierre), lerpf((0.29 if nuevo else 0.28) * (1.0 - 0.93 * palma.y), 1.0, cierre))
 	meta = meta.lerp(meta.max(Vector2(0.52, 0.52)), _corre * float(nuevo))      # corriendo: semicerrada, como quien lleva un huevo
+	meta = meta.lerp(meta.max(Vector2(0.44, 0.44)), reposo * float(nuevo))
 	if capa_w > 0.0 and capa != null:
 		meta = meta.lerp(capa.dedos(capa_t, meta), capa_w)
 	_mano = _mano.lerp(meta, 1.0 - exp(-22.0 * get_process_delta_time())) if nuevo else meta
 	for fb in _finger_bones:
 		var g: float = _mano.y if fb[4] else _mano.x
+		var dg = dedos_gesto.get("r" if fb[4] else "l")
+		if dg != null:                    # gesticulando: cada dedo con su cierre
+			var qd: int = {"index": 0, "middle": 1, "ring": 2, "pinky": 3, "thumb": 4}.get(String(skeleton.get_bone_name(fb[0])).get_slice("_", 0), 1)
+			g = lerpf(g, float(dg[0][qd]) / (float(fb[3]) if qd < 4 else 1.0), float(dg[1]))
 		var rel := lerpf(float(fb[3]), 1.0, smoothstep(0.4, 1.0, g))      # al cerrar el puño, todos por igual
 		var suelta := (1.0 - (palma.y if fb[4] else palma.x)) * (1.0 - smoothstep(0.5, 0.9, g))
 		var junta: Quaternion = _junta_dedo(fb[0]) if nuevo else Quaternion.IDENTITY
@@ -668,6 +783,8 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 		var thick: Vector3 = THICK.get(skeleton.get_bone_name(bi), Vector3.ONE)
 		if thick != Vector3.ONE:
 			bt.basis = bt.basis * Basis.from_scale(thick)     # más grueso sin cambiar la longitud
+		if pro and skeleton.get_bone_name(bi) == "Head":
+			bt.basis = bt.basis * Basis.from_scale(Vector3.ONE * CABEZA_PRO)      # el giro llega sin escala: aquí es donde la cabeza toma su tamaño
 		skeleton.set_bone_global_pose(bi, bt)
 	# Las piezas que cuelgan de un hueso engrosado (manos, pies) heredan el grosor: se compensa
 	# (en el espacio del esqueleto: el pie mira hacia delante, no en el eje del gemelo)
@@ -1108,6 +1225,8 @@ const PIE_FUERA := 0.15      # radianes (~8,5°)
 const PIE_TALON := -0.08
 const PIE_BOLA := 0.139
 const PIE_PUNTA := 0.232
+var reposo := 0.0                       # 0..1 de pie y quieto: puntas hacia fuera, suela plana y mano medio cerrada
+const REPOSO_PUNTA := 0.40
 
 ## El tobillo trabaja: el pie deja de ir soldado a la espinilla. Con la planta en el suelo se queda
 ## plano aunque la pierna se incline; de rodillas o tendido, el empeine o los dedos descansan en el
@@ -1132,6 +1251,18 @@ func _tobillos() -> void:
 				var gira := clampf(plan.signed_angle_to(pie_rumbo[sd][0], Vector3.UP), -0.7, 0.7) * float(pie_rumbo[sd][1])
 				gp.basis = Basis((rot.inverse() * Vector3.UP).normalized(), gira) * gp.basis
 				r = Basis(Vector3.UP, gira) * r
+				skeleton.set_bone_global_pose(fi, gp)
+		if reposo > 0.0:
+			var pr := Vector3(r.z.x, 0.0, r.z.z)
+			var fq := Vector3(rot.z.x, 0.0, rot.z.z)
+			if pr.length() > 0.25 and fq.length() > 0.2:
+				var gq := clampf((REPOSO_PUNTA if sd == "l" else -REPOSO_PUNTA) - fq.signed_angle_to(pr, Vector3.UP), -0.5, 0.5) * reposo
+				var bq := Basis(Vector3.UP, gq)
+				var rq := bq * r
+				var lado := rq.z.cross(Vector3.UP) * -1.0            # la suela no se queda apoyada sobre un canto
+				bq = Basis(rq.z.normalized(), clampf(rq.x.signed_angle_to(lado.normalized(), rq.z), -0.25, 0.25) * reposo) * bq
+				gp.basis = (rot.inverse() * bq * rot) * gp.basis
+				r = bq * r
 				skeleton.set_bone_global_pose(fi, gp)
 		if zancada > 0.0:
 			var alto := 1.0
