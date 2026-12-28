@@ -22,16 +22,18 @@ func _ciclo(p: Arrancada, t: float) -> float:
 			return lerpf(ks[i - 1][1], ks[i][1], smoothstep(0.0, 1.0, (t - ks[i - 1][0]) / (ks[i][0] - ks[i - 1][0])))
 	return 1.0
 
+## Pie que empuja (1 derecho, −1 izquierdo): el de delante; el de atrás da el primer paso.
+func elige(rig: BodyRig, d: Vector3) -> int:
+	return -1 if (rig.limb_end("fr") - rig.limb_end("fl")).dot(d) < 0.03 else 1
+
 func pose(rig: BodyRig, p: Arrancada, o: Dictionary) -> float:
 	var t := tiempo(p)
 	if n != p.n:
 		n = p.n
 		sono = {}
 		ini = {"l": rig.limb_end("fl"), "r": rig.limb_end("fr")}
-		var der := ((ini.r as Vector3) - (ini.l as Vector3)).dot(p.d)
-		libre = "r" if der < 0.03 else "l"                  # el pie de atrás da el primer paso, el de delante empuja
-		empuja = "l" if libre == "r" else "r"
-		p.empuja = 1 if empuja == "r" else -1
+		empuja = "r" if p.empuja > 0 else "l"
+		libre = "l" if empuja == "r" else "r"
 	var c := p.carga
 	var cae := smoothstep(0.0, c + 0.13, t)                    # el tronco cae mientras empuja
 	var agacha := smoothstep(0.0, c, t) * (1.0 - smoothstep(c + 0.02, c + 0.24, t))
@@ -68,7 +70,7 @@ func pies(rig: BodyRig, p: Arrancada) -> void:
 		var ancho := (0.10 if s == "r" else -0.10)
 		var ap := []                                            # apoyos de este pie: el del suelo donde estaba y los que le tocan
 		var p0: Vector3 = ini[s]
-		ap.append([0.0, (p.carga * 0.75) if s == libre else p.carga + Arrancada.EMPUJE - 0.045 * clampf(absf(p.ang) - 0.9, 0.0, 1.0), p0, 0.0])
+		ap.append([0.0, p.retraso() + (Arrancada.SUELTA_LIBRE if s == libre else Arrancada.SUELTA_EMPUJA), p0, 0.0])
 		for i in 3:
 			if (i % 2 == 0) == (s == libre):
 				ap.append([p.pasos[i][0], p.pasos[i][1], p.origen + p.d * p.pasos[i][2] + der * ancho, p.ang])

@@ -31,15 +31,10 @@ func aplica(e: Subida, dt: float) -> void:
 		w = minf(w, 0.999)
 	# reparto del paso: -1 apoyado abajo, 0 encima del primer pie, 1 encima del segundo
 	fase = e.primero + (-1.0 + (x - e.x0) / maxf(Subida.PIE - e.x0, 0.05) if x < Subida.PIE else (x - Subida.PIE) / maxf(e.seg - Subida.PIE, 0.35))
-	var sube := smoothstep(e.x_sube, e.x_arriba, x)
-	# el tronco se adelanta para poner el peso sobre la pierna de arriba y se endereza con ella
-	var carga := sin(PI * clampf((x - e.x0) / (e.x_arriba - e.x0), 0.0, 1.0)) * e.alto / 0.5
-	var eje := (g.basis.orthonormalized().inverse() * Vector3.UP.cross(e.dir)).normalized()
-	for q in [["spine_01", 0.2], ["spine_03", 0.08], ["neck_01", -0.14]]:
-		var bi := sk.find_bone(q[0])
-		var tb := sk.get_bone_global_pose(bi)
-		tb.basis = Basis(eje, float(q[1]) * w * carga) * tb.basis
-		sk.set_bone_global_pose(bi, tb)
+	# tronco, cabeza y brazos de una captura real de alguien que sube un cajón sin parar
+	var c := ClipCuerpo.carga("subir_der" if e.primero == 1 else "subir_izq")
+	var pie0 := g * sk.get_bone_global_pose(sk.find_bone("pelvis")).origin
+	c.aplica(sk, float(c.marcas.sobre) + (fase - e.primero) * 0.3, w * smoothstep(0.0, 0.3, e.v - 0.6), pie0, e.dir, true)
 	var der := e.dir.cross(Vector3.UP)
 	var centro := e.canto + der * (h.global_position - e.canto).dot(der)
 	var arr := Vector3.UP * e.alto

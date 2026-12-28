@@ -57,3 +57,7 @@ condiciones y agradecimiento; sujeto 141 toma 33 y sujeto 128 toma 11. Se genera
 
 `cuerpo/rondada_*.json` (rondada): misma base de datos, condiciones y agradecimiento; sujeto 88 toma 05. Se genera con
 `tools/mocap/rondada.py`.
+
+`cuerpo/arranca_*.json` (arrancar a correr; sujeto 143 toma 03), `cuerpo/salto_parado.json` (salto desde parado y su
+recepción; sujeto 13 toma 19) y `cuerpo/subir_*.json` (tronco y brazos al subir un muro bajo; sujeto 127 toma 33): misma
+base de datos, condiciones y agradecimiento. Se generan con `tools/mocap/arranque.py`, `salto_parado.py` y `subir.py`.

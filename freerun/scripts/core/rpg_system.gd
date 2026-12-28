@@ -156,7 +156,7 @@ func _on_move(move_name: String, quality: float, info: Dictionary) -> void:
 		_daily("flips")
 	if n.ends_with("vault"):
 		_daily("vaults")
-	if move_name in ["Bar Swing", "Bar Catch", "Giant Swing", "Back Giant", "Lache", "Fly Away", "Pirouette", "Muscle Up", "Bar Kip", "Hip Circle", "Underswing", "Cast"]:
+	if move_name in ["Bar Swing", "Bar Catch", "Giant Swing", "Back Giant", "Lache", "Fly Away", "Pirouette", "Muscle Up", "Pullover", "Leg Cut", "Leg Cut Back", "Front Stride Circle", "Sole Circle Shoot", "Bar Handstand", "Bar Kip", "Hip Circle", "Underswing", "Cast"]:
 		_daily("bars")
 
 func _on_banked(points: int, _summary: Dictionary) -> void:

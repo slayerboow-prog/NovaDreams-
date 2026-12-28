@@ -471,3 +471,29 @@ Los kongs dobles, largos y con mortal conservan sus apoyos propios. Se mide en `
 - **Caídas:** las piernas llegan recogidas y buscan el suelo poco a poco.
 - **Pruebas ajustadas:** «Parado» no mide mientras se sacude el polvo (ese gesto sí mueve un pie). «Tras recibir» exige brazos abiertos pero no en T, como se pidió para el equilibrio (antes exigía más de 0,8 rad).
 - Pendiente: visto bueno viendo el vídeo e iPhone.
+
+### 28/12/2026 · Arrancada, salto parado, escalón, barra y carrera
+
+- **Arrancar:** captura real (CMU 143_03) con los pies anclados donde estaban hasta que se levantan.
+- **Salto desde parado:** captura real (CMU 13_19): se sienta con los brazos atrás, los lanza, vuela y se hunde al recibir. La carga pasa a 0,15 s.
+- **Subir un muro bajo con un pie:** tronco y brazos de una captura real (CMU 127_33); las piernas las sigue colocando el juego y el paso es más rápido.
+- **Soltarse de la barra sin truco:** cae a dos pies, con las piernas debajo del cuerpo (antes las echaba delante como en un salto de longitud).
+- **Agarre de la barra:** manos a la anchura de los hombros.
+- **Carrera, a velocidad de crucero:** los hombros se inclinan 15° (antes 4), el tronco se mece 7° a los lados y el cuerpo sube y baja 11 cm; el codo se abre y se cierra (60–88°). Los hombros siguen girando más que en las tomas reales (38° frente a 13–22).
+- **Mancha negra del pantalón:** era la sombra pintada en la textura, medida con las piernas juntas.
+- **Web:** la página reutiliza los números de los objetos gráficos (`tools/web_ligera.py`); antes las listas crecían sin fin.
+- **Kong:** la mano de carrera pisaba la palma los primeros fotogramas del apoyo; ahora manda la palma.
+- **Segundo toque de SALTO durante la carga:** ya no se pierde, vale en cuanto despega.
+- **Pruebas ajustadas:** la batida con triple tirabuzón admite la pierna 6 cm más baja (medido igual en el código anterior), el sideflip con botón cae a 62° (igual que antes; el límite pasa de 60 a 65) y los umbrales de velocidad del pivote siguen la arrancada real.
+- **Barra como en gimnasia** (ficha «Nivel 3 – Barras asimétricas» que envió el usuario): manos a la anchura de los hombros, codos a los
+  lados y algo atrás, piernas juntas y extendidas, cabeza neutra; apoyo recto con los pies detrás; vuelta atrás con el cuerpo recto y
+  ahuecado (antes carpado); impulso atrás de verdad (piernas delante, atrás y arriba hasta la horizontal). Movimiento nuevo: **Subida de
+  estómago** (`Pullover`), colgado casi quieto con joystick atrás + VAULT.
+- Pendiente: visto bueno viendo el vídeo, y confirmar en el iPhone que ya no se recarga.
+- **Más movimientos de barra (28/12):** corte de pierna al frente y atrás (joystick ←/→ apoyado), vuelta al frente a caballo (↑), vertical sobre la barra
+  (impulso + VAULT) y salida de plantillas (impulso + SALTO). Prueba permanente `t_barra_gimnasia`: el pie pasa por encima de la barra, las manos no se separan más de
+  14 cm, la vertical queda recta y la salida cae de pie.
+- **Estilo parkour en las barras:** el usuario no lo quiere olímpico. Cada pierna va por su cuenta, rodillas sueltas, una llega tarde a la patada, tijera en la vertical y
+  golpe de rodilla al subir; los movimientos duran menos y se encadenan antes.
+- **Dorsales:** la tela y la piel bajo la axila siguen al tórax y no al hombro (`tools/personaje/dorsal.py` sobre `atleta.glb`), y con el brazo por encima de la cabeza el
+  deltoides se recoge (`HOMBRO_RECOGE`). En reposo la forma no cambia: solo se tocaron los pesos.

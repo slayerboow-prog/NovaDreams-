@@ -113,7 +113,7 @@ func _arranca(gr: float, nom: String) -> void:
 	var r := await _mide(110, func(): return p.arrancada.activo)
 	var v: Array = r.vel
 	_ok(p.arrancada.n == n0 + 1 and p.arrancada.fin_n == p.arrancada.n, "Arrancada %s: salta una vez y termina" % nom, "%d fotogramas" % r.activo)
-	_ok(v[9] < 2.5 and v[24] < 4.8 and v[24] > 2.0 and v[100] > 7.0, "Arrancada %s: la velocidad crece poco a poco" % nom, "%.1f · %.1f · %.1f · %.1f m/s a 0,15/0,4/0,75/1,7 s" % [v[9], v[24], v[45], v[100]])
+	_ok(v[9] < 2.8 and v[24] < 5.3 and v[24] > 2.0 and v[100] > 7.0, "Arrancada %s: la velocidad crece poco a poco" % nom, "%.1f · %.1f · %.1f · %.1f m/s a 0,15/0,4/0,75/1,7 s" % [v[9], v[24], v[45], v[100]])
 	_ok(r.resbala < 1.6 and r.salto_pie < 26.0, "Arrancada %s: los pies apoyados no patinan" % nom, "máx %.2f m/s (%s), pie más rápido %.0f" % [r.resbala, r.cuando, r.salto_pie])
 	_ok(r.rod_min > 35.0 and r.giro < 22.0, "Arrancada %s: rodillas y giro posibles" % nom, "rodilla %.0f°, giro/fotograma %.0f°" % [r.rod_min, r.giro])
 	var fue := p.global_position - x0

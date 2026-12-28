@@ -3,6 +3,8 @@
 
   - Dos paquetes del juego: index.pck (texturas de móvil) e index_pc.pck (de ordenador). Antes iban las dos versiones
     de cada textura en el mismo, y el paquete entero vive en memoria: 40 MB de más. La página elige al abrirse.
+  - Los objetos gráficos reutilizan número. El motor crea y borra cientos por fotograma y la página (emscripten) le daba a cada
+    uno un número nuevo y alargaba ocho listas hasta él, sin acortarlas nunca: tras un rato de juego, cientos de megas.
   - La música se copia junto a la página: el navegador la lee a trozos (scripts/fx/musica.gd).
 Uso: python3 tools/web_ligera.py <carpeta exportada>   (antes de patch_pwa.py)
 """
@@ -34,6 +36,11 @@ const engine = new Engine(GODOT_CONFIG);""" % pc)
 cambia("index.service.worker.js", '"index.wasm","index.pck"]', '"index.wasm","index.pck","index_pc.pck"]')
 # (basta uno de los dos paquetes para poder jugar sin conexión)
 cambia("index.service.worker.js", "FULL_CACHE.map((name)", "FULL_CACHE.filter((n) => !n.endsWith('.pck')).map((name)")
+cambia("index.js", "getNewId:table=>{var ret=GL.counter++;for(var i=table.length;i<ret;i++){table[i]=null}return ret}",
+       # (hueco libre siguiente; si una vuelta entera no encuentra ninguno, alarga la lista un cuarto antes de volver a buscar)
+       "getNewId:table=>{var n=table.length;if(!n){table.push(null);n=1}"
+       "if(!table.nuevos){for(var k=1,c=table.sig||1;k<n;k++,c++){if(c>=n)c=1;if(table[c]===null){table.sig=c+1;return c}}table.nuevos=64+(n>>2)}"
+       "table.nuevos--;table.push(null);if(GL.counter<=n)GL.counter=n+1;return n}")
 os.makedirs(os.path.join(out, "musica"), exist_ok=True)
 for n in ("menu", "accion"):
     shutil.copyfile(os.path.join(aqui, "web", "musica", n + ".mp3"), os.path.join(out, "musica", n + ".mp3"))

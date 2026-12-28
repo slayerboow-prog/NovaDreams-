@@ -5,6 +5,7 @@ uniform vec3 tinte : source_color = vec3(0.1);
 uniform vec3 hilo : source_color = vec3(0.3);
 uniform vec3 estampado : source_color = vec3(0.85);
 uniform sampler2D mapa_n : hint_normal, filter_linear_mipmap_anisotropic;
+uniform float sombra_min : hint_range(0.0, 1.0) = 0.0;   // la oclusión se midió con piernas y brazos quietos: al abrirlos no puede quedar negra
 uniform sampler2D mapa_m : hint_default_white, filter_linear_mipmap_anisotropic;   // R oclusión · G roce · B pespunte
 uniform sampler2D trama : hint_default_white, filter_linear_mipmap_anisotropic;     // RG relieve · B hilo
 uniform sampler2D logo : hint_default_black, filter_linear_mipmap_anisotropic;
@@ -58,6 +59,7 @@ void fragment() {
 	cara *= dot(cara, VIEW) < 0.0 ? -1.0 : 1.0;
 	NORMAL = normalize(mix(cara, NORMAL, smoothstep(-0.05, 0.35, dot(cara, NORMAL)) * smoothstep(-0.3, 0.05, dot(NORMAL, VIEW))));
 	vec3 m = texture(mapa_m, UV).rgb;
+	m.r = sombra_min + (1.0 - sombra_min) * m.r;
 	vec3 t = texture(trama, UV * repite).rgb;
 	vec2 n = texture(mapa_n, UV).rg * 2.0 - 1.0;
 	float lg = max(marca(UV, pecho), marca(UV, espalda));

@@ -1,13 +1,13 @@
 class_name Arrancada
 extends RefCounted
-## ARRANCADA EXPLOSIVA DESDE PARADO: carga, empuje y tres primeras zancadas cortas que se van alargando. Como Pivote, vive
-## dentro del estado de suelo: da la velocidad de cada instante y deja planificados los apoyos; la pose es ArrancadaPose.
-## La velocidad crece como la de un velocista (mucho al principio y cada vez menos): v = VMAX·(1 − e^(−t/TAU)).
+## ARRANCADA EXPLOSIVA DESDE PARADO, sobre una captura real (tools/mocap/arranque.py): el cuerpo se deja caer, empuja y da tres
+## zancadas que se alargan. Como Pivote, vive dentro del estado de suelo. El jugador avanza justo lo que avanza el cuerpo de la
+## captura, así los pies no patinan; los apoyos (ArrancadaPose) son los de la propia captura.
 
-const VMAX := 6.7
-const TAU_V := 0.30
+const ESC := 0.907                # metros del juego por metro de la captura (tamaño del atleta)
 const CARGA := 0.06              # s de flexión antes de que el cuerpo avance
-const EMPUJE := 0.30            # s empujando con el primer pie: hasta que la pierna queda estirada del todo
+const SUELTA_LIBRE := 0.04       # s en que despega cada pie en la captura
+const SUELTA_EMPUJA := 0.19
 const DESVIO := 0.22
 
 var j: PlayerController
@@ -23,7 +23,8 @@ var origen := Vector3.ZERO
 var n := 0
 var fin_n := 0
 var espera := 0.0
-var empuja := 1                  # pie que empuja: 1 derecho, −1 izquierdo
+var empuja := 1                  # pie que empuja (lo elige BodyRig, el de delante): 1 derecho, −1 izquierdo
+var clip: ClipCuerpo
 var pasos := []                  # [[t_apoya, t_suelta, metros por delante del origen], ...] el primero, del pie contrario al que empuja
 
 func _init(jug: PlayerController) -> void:
@@ -49,20 +50,25 @@ func _apunta(hacia: Vector3) -> void:
 	d = hacia
 	ang = cara0.signed_angle_to(d, Vector3.UP)
 	carga = CARGA + 0.06 * maxf(absf(ang) - 0.9, 0.0)            # hacia atrás: primero se gira
-	pasos = [[carga + 0.30, carga + 0.455, 0.0], [carga + 0.485, carga + 0.615, 0.0], [carga + 0.66, INF, 0.0]]
-	var delante := [0.10, 0.17, 0.26]                            # pisa casi debajo del cuerpo, cada vez algo más delante
-	for i in 3:
-		pasos[i][2] = metros(pasos[i][0]) + delante[i]
+	clip = ClipCuerpo.carga("arranca_" + ("izq" if empuja < 0 else "der"))
+	pasos = []
+	for q: Array in clip.pasos:
+		pasos.append([retraso() + float(q[0]), retraso() + float(q[1]), float(q[2]) * ESC])
+	pasos[2][1] = INF
 	dur = pasos[2][0] + 0.01
 
-func vel(x: float) -> float:
-	if x <= carga:
-		return lerpf(v0, 0.35, x / carga)
-	return maxf(VMAX * (1.0 - exp(-(x - carga) / TAU_V)), 0.35)
+func retraso() -> float:
+	return carga - CARGA
+
+## Instante de la captura: si sale hacia atrás, primero se gira.
+func en_clip(x: float) -> float:
+	return maxf(x - retraso(), 0.0)
 
 func metros(x: float) -> float:
-	var y := maxf(x - carga, 0.0)
-	return minf(x, carga) * (v0 + 0.35) * 0.5 + VMAX * (y - TAU_V * (1.0 - exp(-y / TAU_V)))
+	return clip.paso(0.0, en_clip(x)).z * ESC
+
+func vel(x: float) -> float:
+	return maxf((metros(x + 0.0167) - metros(maxf(x - 0.0167, 0.0))) / (0.0167 + minf(x, 0.0167)), 0.35)
 
 func sitio(x: float) -> Vector3:
 	return origen + d * metros(x)

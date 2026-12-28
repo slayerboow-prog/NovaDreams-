@@ -10,6 +10,8 @@ var n := 0
 var huesos: PackedStringArray
 var dur := 0.0
 var de_pie := INF                 # desde cuándo está otra vez sobre los pies
+var pasos: Array = []             # apoyos: [empieza, acaba, puntera por delante de la salida (m), pie]
+var marcas := {}                 # instantes con nombre (s)
 var rumbo_fin := 0.0              # hacia dónde acaba mirando respecto al principio (rad)
 var _q: Array[PackedFloat32Array] = []
 var _pel := PackedVector3Array()
@@ -46,6 +48,8 @@ static func lee(ruta: String) -> ClipCuerpo:
 		c.dur = (c.n - 1) / c.fps
 		c.rumbo_fin = d.rumbo_fin
 		c.de_pie = d.get("de_pie", INF)
+		c.pasos = d.get("pasos", [])
+		c.marcas = d.get("marcas", {})
 	return c
 
 ## Lo que avanza entre dos instantes, en metros del modelo (x = su izquierda, z = delante).
@@ -70,7 +74,8 @@ func _camino(t: float) -> Vector2:
 
 ## Pone el esqueleto en el instante t con peso w. `suelo` = punto del suelo bajo el atleta;
 ## `rumbo` = hacia dónde miraba al empezar.
-func aplica(sk: Skeleton3D, t: float, w: float, suelo: Vector3, rumbo: Vector3) -> void:
+## Con `torso` solo gira la cadera y mueve tronco, cabeza y brazos: ni piernas ni sitio de la cadera.
+func aplica(sk: Skeleton3D, t: float, w: float, suelo: Vector3, rumbo: Vector3, torso := false) -> void:
 	if _ids.is_empty():
 		for h in huesos:
 			_ids.append(sk.find_bone(h))
@@ -87,12 +92,23 @@ func aplica(sk: Skeleton3D, t: float, w: float, suelo: Vector3, rumbo: Vector3) 
 		var o := k * 4
 		var q := Quaternion(a[o], a[o + 1], a[o + 2], a[o + 3]).normalized().slerp(Quaternion(b[o], b[o + 1], b[o + 2], b[o + 3]).normalized(), u)
 		var bi := _ids[k]
+		if torso and (huesos[k].begins_with("thigh") or huesos[k].begins_with("calf") or huesos[k].begins_with("foot") or huesos[k].begins_with("ball")):
+			continue
 		if k == 0:      # pelvis: en el mundo
 			var raiz := sk.get_bone_global_rest(sk.get_bone_parent(bi)).basis.orthonormalized()
 			var meta := Transform3D(F * raiz * Basis(q), suelo + F * (_pel[i].lerp(_pel[i + 1], u) * esc))
 			var act := W * sk.get_bone_global_pose(bi)
 			act.basis = act.basis.orthonormalized()
+			if torso: meta.origin = act.origin
 			var m := act.interpolate_with(meta, w)
+			var cad := _caderas(sk) if torso else Vector3.ZERO
 			sk.set_bone_global_pose(bi, Transform3D(W.basis.orthonormalized().inverse() * m.basis, W.affine_inverse() * m.origin))
+			if torso:                                         # la pelvis gira alrededor de las caderas: las piernas siguen llegando al suelo
+				var pg := sk.get_bone_global_pose(bi)
+				pg.origin += cad - _caderas(sk) + W.affine_inverse().basis * Vector3(0, -0.025 * w, 0)      # carga el peso: la rodilla cede
+				sk.set_bone_global_pose(bi, pg)
 		else:
 			sk.set_bone_pose_rotation(bi, sk.get_bone_pose_rotation(bi).slerp(q, w))
+
+func _caderas(sk: Skeleton3D) -> Vector3:
+	return (sk.get_bone_global_pose(sk.find_bone("thigh_l")).origin + sk.get_bone_global_pose(sk.find_bone("thigh_r")).origin) * 0.5

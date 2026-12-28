@@ -69,11 +69,12 @@ func tick(dt: float) -> void:
 		return
 	# El cuerpo pasa más despacio mientras la pierna levanta el peso, y nunca antes de que al pie le dé tiempo a subir
 	var tope := v
+	var agil := smoothstep(1.6, 3.2, v)      # andando, el paso de siempre; corriendo, sin frenarse
 	if x < x_apoya:
-		tope = minf(v, maxf((x_apoya - x0) / 0.24, 0.45))
+		tope = minf(v, maxf((x_apoya - x0) / lerpf(0.24, 0.17, agil), 0.45))
 	elif x < x_arriba:
 		tope = minf(v, lerpf(v, 0.72 * v, alto / 0.5))
-		tope = minf(tope, (x_arriba - x_sube) / (0.16 + 0.3 * alto))      # la subida dura lo que tarda una pierna de verdad
+		tope = minf(tope, (x_arriba - x_sube) / (lerpf(0.16, 0.10, agil) + lerpf(0.3, 0.2, agil) * alto))      # la subida dura lo que tarda una pierna de verdad
 	var va := move_toward(p.horizontal_velocity().dot(dir), tope, 16.0 * dt) if x > x0 else minf(v, maxf(tope, 0.45))
 	va = maxf(va, 0.35)
 	x += va * dt
