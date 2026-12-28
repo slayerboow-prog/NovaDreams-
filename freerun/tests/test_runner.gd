@@ -166,6 +166,8 @@ func _run_all() -> void:
 	await t_chutada_diagonal()
 	await t_salto_arrows()
 	await t_plancha()
+	await t_cuerpo_vivo()
+	await t_colgado_vivo()
 	await t_ya_saltado()
 	await t_sale_de_prueba()
 	await t_mortal_avance()
@@ -3992,6 +3994,57 @@ func _suelo_alto(c: Vector3, t: Vector3) -> StaticBody3D:
 	var b := StaticBody3D.new(); var cs := CollisionShape3D.new(); var x := BoxShape3D.new()
 	x.size = t; cs.shape = x; b.add_child(cs); game.add_child(b); b.global_position = c
 	return b
+
+## Al andar y al correr el cuerpo se mueve entero, dentro de lo que se mueve una persona, y la cabeza se queda quieta.
+func t_cuerpo_vivo() -> void:
+	var rig: BodyRig = game.rig
+	for c in [["anda", 0.35, 60], ["corre", 1.0, 100]]:
+		await place(Vector3(-35, 0.1, 52), Vector3.FORWARD)
+		var m := {}
+		var mide := func(k: String, v: float):
+			var q: Vector2 = m.get(k, Vector2(INF, -INF))
+			m[k] = Vector2(minf(q.x, v), maxf(q.y, v))
+		await run(func(i, f):
+			i.move = Vector2(0, c[1]); i.sprint = c[1] > 0.9
+			if f < int(c[2]): return
+			var inv := player.global_transform.affine_inverse()
+			var hi: Vector3 = inv * (rig.joints.hip_l as Node3D).global_position
+			var hd: Vector3 = inv * (rig.joints.hip_r as Node3D).global_position
+			var si: Vector3 = inv * (rig.joints.shoulder_l as Node3D).global_position
+			var sd: Vector3 = inv * (rig.joints.shoulder_r as Node3D).global_position
+			var ca: Vector3 = (rig.joints.neck as Node3D).global_basis.z
+			mide.call("cadera", rad_to_deg(atan2(hi.z - hd.z, hd.x - hi.x)))
+			mide.call("hombros", rad_to_deg(atan2(si.z - sd.z, sd.x - si.x)))
+			mide.call("lado", (hi.x + hd.x) * 50.0)
+			mide.call("alto", (hi.y + hd.y) * 50.0)
+			mide.call("cara", rad_to_deg(atan2(ca.x, ca.z))), int(c[2]) + 60)
+		var r := {}
+		for k in m: r[k] = snappedf(m[k].y - m[k].x, 0.1)
+		check("Cuerpo vivo (%s): la cadera gira con cada paso (%.0f°) y los hombros al contrario (%.0f°)" % [c[0], r.cadera, r.hombros],
+			r.cadera > 5.0 and r.cadera < 22.0 and r.hombros > 6.0 and r.hombros < 45.0, str(r))
+		check("Cuerpo vivo (%s): el peso pasa de un pie al otro (%.1f cm) y el cuerpo sube y baja (%.1f cm)" % [c[0], r.lado, r.alto],
+			r.lado > 1.5 and r.lado < 7.0 and r.alto > 2.0 and r.alto < 11.0, str(r))
+		check("Cuerpo vivo (%s): la cara sigue mirando al frente (%.0f°)" % [c[0], r.cara], r.cara < 14.0, str(r))
+
+## Colgado no se queda congelado: respira y cambia el peso, con las manos quietas en el borde.
+func t_colgado_vivo() -> void:
+	var panel := _slide_beam(0.0, Vector3(4.0, 2.4, 0.25), 1.2)
+	await place(Vector3(-35, 0.1, 27.3), Vector3.FORWARD)
+	var rig: BodyRig = game.rig
+	var st := {"c0": Vector3.INF, "c": 0.0, "m0": Vector3.INF, "m": 0.0, "n": 0}
+	await run(func(i, f):
+		if f < 30: i.move = Vector2(0, 0.6)
+		i.jump_pressed = f == 8
+		i.jump_held = f >= 8
+		if player.state == PlayerController.State.HANG and player.state_time > 0.8:
+			var c := (rig.joints.hip_l as Node3D).global_position
+			var m := rig.limb_end("hl")
+			if st.c0 == Vector3.INF: st.c0 = c; st.m0 = m
+			st.n += 1
+			st.c = maxf(st.c, c.distance_to(st.c0)); st.m = maxf(st.m, m.distance_to(st.m0)), 260)
+	check("Colgado: está vivo (la cadera se mueve %.1f cm) y las manos no se mueven del borde (%.1f cm)" % [st.c * 100, st.m * 100], st.n > 60 and st.c > 0.015 and st.c < 0.15 and st.m < 0.02, str(st))
+	panel.queue_free()
+	await frames(2)
 
 ## Los mortales van siempre encogidos, caigan de la altura que caigan; estirado solo con el botón PLANCHA, y sin que se quede puesto.
 func t_plancha() -> void:

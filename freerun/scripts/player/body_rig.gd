@@ -873,6 +873,7 @@ func _process(dt: float) -> void:
 		_apply(target, {"spine": Vector3(-0.42, 0, 0), "neck": Vector3(0.3, 0, 0), "shoulder_l": Vector3(-1.05, 0, -0.25), "shoulder_r": Vector3(-1.05, 0, 0.25),
 			"elbow_l": Vector3(0.35, 0, 0), "elbow_r": Vector3(0.35, 0, 0)}, _smooth(_prep_cabeza))
 	_secondary(st, dt)
+	_cuerpo_vivo(st, spd, dt)
 	# Al despegar, el pie que estaba clavado al suelo se suelta desde donde se veía: si no, la pierna pegaba un salto de
 	# postura en un fotograma (cadera de 36° a 79° en el despegue de los mortales corriendo)
 	if st == PlayerController.State.AIR and _st_piernas == PlayerController.State.GROUND:
@@ -923,7 +924,7 @@ func _process(dt: float) -> void:
 		_apoya_v = move_toward(_apoya_v, 1.0, dt / 0.07)
 	else:
 		_apoya_v = move_toward(_apoya_v, 0.0, dt / 0.16)
-	pivot.position = Vector3(0.0, COM_HEIGHT - body_drop, 0.0)   # (los apoyos desplazan el cuerpo cada fotograma)
+	pivot.position = Vector3(0.0, COM_HEIGHT - body_drop, 0.0) + _vaiven   # (los apoyos desplazan el cuerpo cada fotograma)
 	if st == PlayerController.State.GROUND and player.manos_en.has("cuerpo"):
 		pivot.position.z = -float(player.manos_en.cuerpo.adelante)
 	elif st == PlayerController.State.GROUND and _ult_manos.has("hl") and _manos_w > 0.02:
@@ -1723,11 +1724,16 @@ func _hang_support(dt: float) -> void:
 	delta = (delta * 0.5).limit_length(0.45)
 	# Al agarrarse entra rápido pero sin salto (el cuerpo «cae» hasta quedar colgado de las manos)
 	_hang_off = delta if _hang_off == Vector3.ZERO and player.state_time > 0.3 else _hang_off.lerp(delta, 1.0 - exp(-24.0 * dt))
-	pivot.global_position += _hang_off
+	# Vivo aunque no se mueva: respira, cambia el peso de un brazo a otro; al ir de lado cuelga del brazo que se queda
+	var ml := _hang_pasos("hl", base, tangent, 0.0).y
+	var mr := _hang_pasos("hr", base, tangent, 0.0).y
+	var peso := 0.028 * sin(_nat_t * 1.15) + 0.012 * sin(_nat_t * 2.63)
+	pivot.global_position += _hang_off + tangent * (peso + 0.05 * (mr - ml)) - Vector3.UP * (0.008 + 0.008 * sin(_nat_t * 1.9) + 0.04 * maxf(ml, mr))
 	# Cat hang: el cuerpo se inclina hacia atrás desde los hombros (cadera fuera del muro, en
 	# cuclillas contra la pared), como un atleta real; no cuelga recto pegado a la pared
 	var shc := ((joints.shoulder_l as Node3D).global_position + (joints.shoulder_r as Node3D).global_position) * 0.5
 	var tilt := Transform3D(Basis(tangent, HANG_TILT), shc) * Transform3D(Basis(), -shc)
+	tilt = Transform3D(Basis(n, 1.1 * peso + 0.13 * (mr - ml)), shc) * Transform3D(Basis(), -shc) * tilt
 	pivot.global_transform = tilt * pivot.global_transform
 	# Un pie apoyado en la pared con la rodilla doblada (como un atleta: no cuelga con el cuerpo
 	# pegado al muro); la otra pierna cuelga
@@ -3146,7 +3152,39 @@ func _air_pose_base(p: Dictionary) -> void:
 			# Caída larga: brazos arriba y piernas que buscan el suelo (bucle capturado)
 			var lf := fmod(tr.air_time * 30.0, float(falling_clip.frame_count() - 1))
 			_apply(p, falling_clip.pose_at(lf), clampf((-vy - 4.0) / 5.0, 0.0, 0.8))
+	_vuelo_vivo(p, tr, ttg)
 	_pre_land(p)
+
+## En el aire nadie se queda quieto. Salto de parado hacia delante: los brazos lanzan, las rodillas suben al pecho a mitad
+## del vuelo y las piernas se abren buscando dónde caer. Caída: los brazos dan vueltas para no volcar y las piernas pedalean,
+## cada lado a su ritmo, y todo se calma al acercarse el suelo.
+func _vuelo_vivo(p: Dictionary, tr: TrickSystem, ttg: float) -> void:
+	if player.air_kind == "stand":
+		var av := clampf(tr.air_time / maxf(tr.air_time + ttg, 0.05), 0.0, 1.0)
+		var w := _smooth((tr.air_time + ttg - 0.3) / 0.2)
+		var recoge := lerpf(0.42, 1.0, _smooth((player.horizontal_velocity().length() - 0.6) / 1.4))      # en el sitio, solo cuelgan y se recogen un poco
+		if w > 0.0:
+			var enc := recoge * sin(PI * clampf((av - 0.08) / 0.8, 0.0, 1.0))
+			var fin := recoge * _smooth((av - 0.6) / 0.35)
+			_apply(p, {"spine": Vector3(lerpf(0.08, -0.42 * recoge, _smooth(av / 0.5)), 0, 0), "neck": Vector3(0.18 * enc, 0, 0),
+				"hip_l": Vector3(1.45 * enc + 0.55 * fin, 0, -0.05), "hip_r": Vector3(1.32 * enc + 0.55 * fin, 0, 0.05),
+				"knee_l": Vector3(-1.7 * enc - 0.15, 0, 0), "knee_r": Vector3(-1.58 * enc - 0.15, 0, 0),
+				"shoulder_l": Vector3(lerpf(2.35, 0.85, _smooth(av / 0.75)), 0, -0.28), "shoulder_r": Vector3(lerpf(2.25, 0.78, _smooth(av / 0.75)), 0, 0.28),
+				"elbow_l": Vector3(0.45, 0, 0), "elbow_r": Vector3(0.52, 0, 0)}, 0.85 * w)
+			return
+	var c := _smooth((-player.velocity.y - 0.6) / 1.6) * _smooth((ttg - 0.18) / 0.2) * _smooth(tr.air_time / 0.16)
+	if c <= 0.0 or player.air_kind in ["wall", "dive", "swim"]:
+		return
+	var a := tr.air_time * 10.5
+	var b := tr.air_time * 9.3 + 2.4
+	var q := tr.air_time * 8.0
+	p.shoulder_l = (p.shoulder_l as Vector3).lerp(Vector3(0.95 + 0.75 * sin(a), 0, -0.95 - 0.38 * cos(a)), c)
+	p.shoulder_r = (p.shoulder_r as Vector3).lerp(Vector3(0.95 + 0.75 * sin(b), 0, 0.95 + 0.38 * cos(b)), c)
+	p.elbow_l.x = lerpf(p.elbow_l.x, 0.55 + 0.25 * cos(a), c); p.elbow_r.x = lerpf(p.elbow_r.x, 0.6 + 0.25 * cos(b), c)
+	p.hip_l = (p.hip_l as Vector3).lerp(Vector3(0.62 + 0.42 * sin(q), 0, -0.08), c)
+	p.hip_r = (p.hip_r as Vector3).lerp(Vector3(0.52 - 0.42 * sin(q), 0, 0.08), c)
+	p.knee_l.x = lerpf(p.knee_l.x, -0.95 - 0.4 * cos(q), c); p.knee_r.x = lerpf(p.knee_r.x, -0.9 + 0.4 * cos(q), c)
+	p.spine = (p.spine as Vector3).lerp(Vector3(-0.22, 0.12 * sin(q), 0.07 * (sin(a) - sin(b))), c)
 
 ## Salto corriendo sin truco con la captura real: impulso de una pierna, rodilla libre arriba,
 ## brazos que equilibran y piernas que se adelantan para recibir. El fotograma sale del progreso
@@ -4745,7 +4783,9 @@ func _secondary(st: int, dt: float) -> void:
 	var S := PlayerController.State
 	# Cuánto se nota: entero en carrera, suelo y aire normal; poco en mortales, vaults y colgado
 	var k := 1.0
-	if st in [S.VAULT, S.CLIMB_UP, S.HANG, S.WALLCLIMB, S.SWIM]:
+	if st in [S.HANG, S.CLIMB_UP, S.VAULT]:
+		k = 0.55
+	elif st in [S.WALLCLIMB, S.SWIM]:
 		k = 0.3
 	elif st == S.AIR and player.tricks.active:
 		k = 0.25
@@ -4772,6 +4812,49 @@ func _secondary(st: int, dt: float) -> void:
 	_sec["shoulder_r"] = Vector3(arm_f * 0.9, 0.0, arm_out - tr * 0.3)
 	_sec["elbow_l"] = Vector3(el, 0.0, 0.0)
 	_sec["elbow_r"] = Vector3(el * 0.85, 0.0, 0.0)
+
+## EL CUERPO AL ANDAR Y CORRER. Con cada paso, como en una persona: la cadera gira con la pierna que avanza y cae del lado
+## de la que va por el aire, los hombros giran al revés, el peso pasa de un pie al otro, el tronco cede un poco al recibirlo
+## y el cuerpo baja a mitad del apoyo y sube al volar. La cabeza lo absorbe y sigue mirando al frente. Va sumado al final,
+## sin muelle: a cuatro pasos por segundo el muelle se lo comería. Las piernas descuentan el giro: los pies no se mueven.
+var _vivo_w := 0.0
+var _vaiven := Vector3.ZERO           # m: a los lados y arriba
+var _mira_col := 0.0
+func _cuerpo_vivo(st: int, spd: float, dt: float) -> void:
+	var va := st == PlayerController.State.GROUND and spd > 0.3 and loco.has("run") and player.jump_load <= 0.0 and player.stun <= 0.0 \
+		and player.rail.is_empty() and not player.pivote.activo and not player.arrancada.activo and not player.apoyo_lat.activo and not player.manos_en.has("cuerpo")
+	_vivo_w = move_toward(_vivo_w, clampf(spd / 0.9, 0.0, 1.0) if va else 0.0, dt / (0.16 if va else 0.12))
+	var w := _smooth(_vivo_w) * (1.0 - _manos_w)
+	if human:
+		for capa in [human.escalera, human.subida, human.muro]:
+			if capa: w *= 1.0 - 0.75 * float(capa.w)
+	if st == PlayerController.State.HANG and not player.hang.has("pivot"):
+		# colgado mira a un lado y a otro buscando por dónde seguir; si se mueve, hacia donde va
+		var va_a := clampf(-player.velocity.dot((player.hang.normal as Vector3).cross(Vector3.UP).normalized()) * 0.9, -1.0, 1.0)
+		_mira_col = lerpf(_mira_col, -0.5 * va_a if absf(va_a) > 0.1 else 0.42 * clampf(sin(_nat_t * 0.55) * 2.2, -1.0, 1.0) * _smooth((player.state_time - 0.8) / 0.6), 1.0 - exp(-4.0 * dt))
+		_sec["neck"] = (_sec.get("neck", Vector3.ZERO) as Vector3) + Vector3(0.05 * sin(_nat_t * 0.9), _mira_col, 0.0)
+		_sec["spine"] = (_sec.get("spine", Vector3.ZERO) as Vector3) + Vector3(0.018 * sin(_nat_t * 1.9), 0.0, 0.0)
+	if w <= 0.001:
+		_vaiven = Vector3.ZERO
+		for n in ["pelvis", "hip_l", "hip_r"]: _sec.erase(n)
+		return
+	if _fase_izq < 0.0: _fase_izq = _busca_fase_izq()
+	var a := _smooth((spd - 1.5) / 3.5)                       # 0 andando · 1 corriendo
+	var medio := lerpf(2.92, 3.95, last_sprint_mix)           # medido: punto del ciclo en que el cuerpo pasa por encima del pie izquierdo
+	var th := phase - _fase_izq - medio                       # 0: justo encima del pie izquierdo
+	var g := cos(th + 1.3)                                    # +1: pierna izquierda delante
+	var apoya := cos(th)                                      # +1: todo el peso en el pie izquierdo · -1: en el derecho
+	var gira := -lerpf(0.075, 0.115, a) * g * w
+	var cae := -lerpf(0.052, 0.072, a) * apoya * w
+	var pecho := lerpf(0.055, 0.105, a) * g * w               # hombros contra cadera
+	var cede := -lerpf(0.012, 0.042, a) * cos(2.0 * (th - 0.3)) * w      # se echa adelante al recibir el peso
+	_sec["pelvis"] = Vector3(0.0, gira, cae)
+	_sec["hip_l"] = Vector3(0.0, -gira, -cae)
+	_sec["hip_r"] = Vector3(0.0, -gira, -cae)
+	var ladea := -cae * 1.35                                  # los hombros se nivelan y pasan un poco al pie que carga
+	_sec["spine"] = (_sec.get("spine", Vector3.ZERO) as Vector3) + Vector3(cede, pecho - gira, ladea)
+	_sec["neck"] = (_sec.get("neck", Vector3.ZERO) as Vector3) + Vector3(-cede * 0.8, clampf(-0.88 * (float(pose.pelvis.y) + float(pose.spine.y)) * w - float(pose.neck.y) * w - pecho * 0.9, -0.6, 0.6), -(cae + ladea) * 0.8)
+	_vaiven = Vector3(-lerpf(0.022, 0.014, a) * apoya, -0.021 * a * cos(2.0 * th), 0.0) * w
 
 ## Fotograma de un clip cuyo giro acumulado de cadera es `ang` (radianes, creciente)
 func _clip_frame_for_angle(c: MocapClip, ang: float) -> float:
@@ -5324,11 +5407,18 @@ func _vault_pose(p: Dictionary) -> Basis:
 			return Basis(Vector3.RIGHT, -0.95 * pre_k * (1.0 - _smooth((s - 0.42) / 0.18)) + 0.3 * dash)
 		"Reverse Vault":
 			# Giro completo de espaldas sobre el obstáculo, apoyando una mano
-			p.hip_l.x = 1.0 * arc; p.hip_r.x = 0.8 * arc
-			p.knee_l.x = -0.9 * arc; p.knee_r.x = -1.1 * arc
-			p.shoulder_r.x = 1.2 * arc; p.shoulder_r.z = 0.6 * arc
-			p.shoulder_l.z = -1.0 * arc
-			p.spine.x = -0.3 * arc
+			# (una rodilla abre el giro y la otra la persigue; el brazo libre lo lanza y luego se recoge; la cabeza llega antes)
+			var giro := clampf((s - 0.12) / 0.78, 0.0, 1.0)
+			var lanza := _smooth(s / 0.14) * (1.0 - _smooth((s - 0.2) / 0.2))
+			arc = clampf(sin(s * PI) * 1.45, 0.0, 1.0)
+			p.hip_l.x = 1.3 * arc; p.hip_r.x = 0.95 * arc
+			p.hip_l.z = -0.28 * arc; p.hip_r.z = 0.12 * arc
+			p.knee_l.x = -1.35 * arc; p.knee_r.x = -1.55 * arc
+			p.shoulder_r.x = 1.2 * arc + 0.5 * lanza; p.shoulder_r.z = 0.5 * arc
+			p.shoulder_l.x = 1.3 * lanza + 0.35 * arc; p.shoulder_l.z = -1.05 * arc * (1.0 - 0.45 * giro)
+			p.elbow_r.x = 0.3; p.elbow_l.x = 0.35 + 0.75 * giro * arc
+			p.spine = Vector3(-0.42 * arc - 0.15 * lanza, -0.38 * sin(giro * PI), 0.0)
+			p.neck = Vector3(0.2 * arc, -0.45 * sin(giro * PI), 0.0)
 			return Basis(Vector3.UP, -TAU * _ease_in_out(s)) * Basis(Vector3.BACK, 0.35 * arc)
 		"Thief Vault":
 			arc = clampf(sin(s * PI) * 1.7, 0.0, 1.0)    # la postura se forma ya al despegar
