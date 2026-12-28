@@ -73,6 +73,21 @@ func _init(h: HumanModel) -> void:
 		add_child(c.malla)
 		cadenas.append(c)
 	h.skeleton.skeleton_updated.connect(mueve)
+	RenderingServer.frame_pre_draw.connect(_pega)
+
+func _exit_tree() -> void:
+	if RenderingServer.frame_pre_draw.is_connected(_pega): RenderingServer.frame_pre_draw.disconnect(_pega)
+
+## El cuerpo todavía se recoloca después de calcular la cadena (apoyos, barra): justo antes de dibujar, la cadena va con él
+var _marco := Transform3D()
+func _pega() -> void:
+	if not is_inside_tree() or not is_instance_valid(human): return
+	var de := human.skeleton.global_transform * _marco.affine_inverse()
+	if de.origin.is_equal_approx(Vector3.ZERO) and de.basis.is_equal_approx(Basis()): return
+	for c in cadenas:
+		c.malla.global_transform = de * c.malla.global_transform
+		c.malla.force_update_transform()
+	_marco = human.skeleton.global_transform
 
 ## Del modelo tal como se esculpió al hueso (el enlace de la piel, no la postura de reposo del esqueleto)
 func _enlace(hueso: String) -> Transform3D:
@@ -90,6 +105,7 @@ func _cuerpo(c: Cadena) -> Transform3D:
 ## Se llama con la postura ya terminada (después de los modificadores del esqueleto: balanceo del brazo, ropa...)
 var _cuadro := -1
 func mueve() -> void:
+	_marco = human.skeleton.global_transform
 	var f0 := Engine.get_process_frames()
 	if f0 != _cuadro: _acum = minf(_acum + get_process_delta_time(), PASO * 2.0)
 	_cuadro = f0

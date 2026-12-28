@@ -492,7 +492,7 @@ func _process(_dt: float) -> void:
 ## parece salir de fuera y doblarse como un codo.
 const CLAV_DROP := 0.21
 const CLAV_RAISE := 0.6
-const CLAV_BARRA := 0.42                # colgado de la barra, brazos junto a las orejas: con más, el hombro se sale
+const CLAV_BARRA := 0.72                # colgado, el peso tira del hombro hacia arriba: queda a la altura de la mandíbula
 var en_barra := 0.0
 const CLAV_BACK := 0.16                  # hombros atrás: pecho abierto (no caídos hacia delante)
 const CLAV_FRONT := 0.5
@@ -881,6 +881,7 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 		for b in _sale:
 			skeleton.set_bone_pose_rotation(b, (_sale[b] as Quaternion).slerp(skeleton.get_bone_pose_rotation(b), u))
 		if u >= 1.0: _sale = {}
+	if barra_fija and not hand_goals.is_empty(): _acerca_barra()
 	if barra_fija and not hand_goals.is_empty():      # colgado de una barra: las capas de arriba mueven el brazo, la mano no se suelta
 		_hand_ik(skeleton.global_transform.affine_inverse())
 		for sd in hand_goals:                          # la punta del codo, hacia donde dobla
@@ -994,7 +995,20 @@ var trepa_p := Vector3.ZERO
 var jugador := Vector3.ZERO              # posición del jugador, y si da vueltas en el aire o pisa
 var en_vuelta := false
 var pisando := false
-const HOMBRO_RECOGE := 0.26
+## La camiseta trae una forma esculpida para cada brazo en alto (tools/personaje/brazos_arriba.py): del cuello a la manga en cuesta, sin bultos
+var _tela: MeshInstance3D
+var _tela_ok := true
+func _forma_brazo(lado: String, peso: float) -> void:
+	if not _tela_ok: return
+	if not is_instance_valid(_tela):
+		_tela = skeleton.find_child("camiseta", true, false) as MeshInstance3D
+		if _tela == null or _tela.find_blend_shape_by_name("brazo_arriba_l") < 0:
+			_tela_ok = false
+			return
+	var i := _tela.find_blend_shape_by_name("brazo_arriba_" + lado)
+	if absf(_tela.get_blend_shape_value(i) - peso) > 0.002: _tela.set_blend_shape_value(i, peso)
+
+const HOMBRO_RECOGE := 0.10
 func _reparte_hombros() -> void:
 	if _hombros.is_empty():
 		for l in ["l", "r"]:
@@ -1032,6 +1046,10 @@ func _reparte_hombros() -> void:
 		var alza := smoothstep(0.1, 0.85, (skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_" + ("l" if e == _hombros[0] else "r"))).origin - up.origin).normalized().dot((skeleton.get_bone_global_pose(e[1]).basis.orthonormalized() * (e[5] as Basis).inverse()) * Vector3.UP))
 		var l := lado.normalized()
 		var ap := HOMBRO_RECOGE * alza
+		var sd := "l" if e == _hombros[0] else "r"
+		var ip := skeleton.find_bone("spine_03")
+		var pecho := skeleton.get_bone_global_pose(ip).basis.orthonormalized() * skeleton.get_bone_global_rest(ip).basis.orthonormalized().inverse()
+		_forma_brazo(sd, smoothstep(0.0, 0.62, (skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_" + sd)).origin - up.origin).normalized().dot(pecho * Vector3.UP)))
 		var aprieta := Basis(Vector3.RIGHT - l * l.x * ap, Vector3.UP - l * l.y * ap, Vector3.BACK - l * l.z * ap)
 		for k in 2:
 			skeleton.set_bone_global_pose(e[2 + k], Transform3D(aprieta * Basis(eje, ang * (k + 1) / 3.0) * Basis(a) * Basis.from_scale(esc), up.origin))
@@ -1149,6 +1167,25 @@ func _reposo_global(b: int) -> Transform3D:
 		t = skeleton.get_bone_rest(q) * t
 		q = skeleton.get_bone_parent(q)
 	return t
+
+## Personajes con otros hombros o brazos: si la mano no llega a la barra, se acerca el cuerpo entero (nunca se cuelga del aire).
+func _acerca_barra() -> void:
+	var inv := skeleton.global_transform.affine_inverse()
+	var mueve := Vector3.ZERO
+	var peor := 0.0
+	for sd in hand_goals:
+		var sh := skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_" + sd)).origin
+		var el := skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_" + sd)).origin
+		var wr := skeleton.get_bone_global_pose(skeleton.find_bone("hand_" + sd)).origin
+		var v := inv * (hand_goals[sd][0] as Vector3) - sh
+		var falta := v.length() - (sh.distance_to(el) + el.distance_to(wr)) * 0.985
+		if falta > 0.0:
+			mueve += v.normalized() * falta
+			peor = maxf(peor, falta)
+	if peor <= 0.0 or peor > 0.2:         # más de 20 cm no es de proporciones: es una mano que está pasando la pierna o soltando
+		return
+	var pg := skeleton.get_bone_global_pose(_pelvis_bone)
+	skeleton.set_bone_global_pose(_pelvis_bone, Transform3D(pg.basis, pg.origin + mueve.normalized() * peor))
 
 func _hand_ik(sk_inv: Transform3D) -> void:
 	for sd in hand_goals:

@@ -17,6 +17,8 @@ static var entallada := false      # la camiseta del personaje privado ya viene 
 var RECOGE := 0.06 if entallada else 0.3          # lo que sube la manga con el codo doblado del todo
 var R_CODO := 0.045 if entallada else 0.072        # antebrazo junto al codo, con holgura para la tela
 var MANGA_JUEGO := 0.016 if entallada else 0.05    # lo más que se separa la boca de la manga de su sitio
+const SUBE_ALTO := 0.42      # con el brazo por encima de la cabeza la manga resbala hacia el hombro y se ciñe
+const CINE_ALTO := 0.14
 const CORTA := 0.70          # el tramo de abajo se queda en esto: el bajo sube unos 5 cm
 var CINE := [0.0, 0.0] if entallada else [0.012, 0.026]     # lo que se ciñen al cuerpo la mitad y el bajo respecto a la prenda cosida (m)
 const VUELO := [0.04, 0.065]     # lo más que se despegan del cuerpo la mitad y el bajo
@@ -259,8 +261,10 @@ func _codo(T: Dictionary, k: int, p: Vector3) -> Vector3:
 	var c: Vector3 = (T.lowerarm_l if l == 0 else T.lowerarm_r) * _cod[l]
 	var m: Vector3 = (T.lowerarm_l if l == 0 else T.lowerarm_r) * _mun[l]
 	var dobla := smoothstep(0.7, 1.9, (T.upperarm_l if l == 0 else T.upperarm_r).basis.y.angle_to((T.lowerarm_l if l == 0 else T.lowerarm_r).basis.y))
-	p = a + (p - a) * (1.0 - RECOGE * dobla)
+	var alza := smoothstep(0.2, 0.9, (c - (T.upperarm_l if l == 0 else T.upperarm_r) * _hom[l]).normalized().dot((T.spine_03 as Transform3D).basis.y.normalized()))
+	p = a + (p - a) * (1.0 - maxf(RECOGE * dobla, SUBE_ALTO * alza))
 	var h: Vector3 = (T.upperarm_l if l == 0 else T.upperarm_r) * _hom[l]
+	p += (Geometry3D.get_closest_point_to_segment(p, h, c) - p) * CINE_ALTO * alza
 	p += (p - Geometry3D.get_closest_point_to_segment(p, h, c)).normalized() * 0.014 * dobla      # recogida, la tela hace bulto
 	for vuelta in 2:
 		for u: float in [0.7, 1.0]:

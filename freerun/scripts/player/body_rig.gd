@@ -142,6 +142,9 @@ var loco := {}                            # "walk"/"run" -> {"q": Array[Dictiona
 var run_bob := 0.0                        # sube-baja del cuerpo en la zancada (m, + = más alto)
 
 func setup(p: PlayerController) -> void:
+	# El BodyRig ya suaviza él mismo la posición entre pasos de física (_follow_interpolated). Si el motor interpola también al
+	# jugador, Godot 4.5 suma las dos cosas y el cuerpo se dibuja hasta 8 cm fuera de su sitio (manos lejos de la barra, pulsera suelta).
+	p.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	player = p
 	for k in MOCAP_FLIPS.keys():
 		var c := MocapClip.load_clip(MOCAP_FLIPS[k])
@@ -2224,8 +2227,8 @@ func _limb_ik(c: String, target: Vector3, w: float) -> void:
 ## Manos en la barra: agarradas a la anchura de los hombros sobre el eje de la barra. El cuerpo
 ## cuelga de ellas: los hombros se colocan bajo la barra a la distancia que llega el brazo (codos
 ## apenas doblados), así el brazo nunca se estira de más ni las manos flotan lejos de la barra.
-const BAR_GRIP_W := 0.22         # agarre a la anchura de los hombros: los brazos suben rectos junto a las orejas
-const BAR_SHOULDER := 0.56              # barra → línea de hombros (brazo casi estirado, codo sin bloquear)
+const BAR_GRIP_W := 0.29         # agarre algo más abierto que los hombros: los brazos suben en V
+const BAR_SHOULDER := 0.615              # barra → línea de hombros (brazo casi estirado, codo sin bloquear)
 func _bar_support() -> void:
 	var hg: Dictionary = player.hang
 	var piv: Vector3 = hg.pivot
@@ -2244,7 +2247,7 @@ func _bar_support() -> void:
 	# En apoyo los hombros quedan por encima de la barra y algo por delante (brazos estirados abajo)
 	var cab := float(hg.get("cab", 0.0))                  # a caballo sobre la barra: elevado, con los brazos rectos
 	var alto := sin(clampf(float(hg.t) / PlayerController.BAR_CORTE_TIME, 0.0, 1.0) * PI) if hg.get("mode", "") == "corte" else 0.0
-	var want_sup := piv + radial * (BAR_SUP_SHOULDER + 0.07 * maxf(cab, alto)) + front * 0.06 * (1.0 - cab)
+	var want_sup := piv + radial * (BAR_SUP_SHOULDER + 0.07 * maxf(cab, alto)) + front * 0.005 * (1.0 - cab)
 	want = want.lerp(want_sup, w) - front * 0.8 * w * (1.0 - w)     # al pasar de colgado a apoyo, el pecho rodea la barra
 	# Vertical y plantillas: los brazos van rectos y se abren desde el apoyo (brazo = PI) hasta quedar en línea con el cuerpo (0)
 	var suelto_br := hg.has("brazo")
@@ -2274,6 +2277,8 @@ func _bar_support() -> void:
 			var hang_goal := grip - radial * 0.065 - front * 0.05
 			var sup_goal := grip + radial * 0.05 - front * 0.02
 			human.hand_goals[sd] = [(grip - hacia * 0.055) if suelto_br else hang_goal.lerp(sup_goal, w), pole]
+			if not suelto_br and w < 0.98:      # la palma va contra la barra y los dedos la rodean por encima (antes quedaban en el aire, 4 cm más allá)
+				human.hand_goals[sd].append_array([(radial * 0.97 + front * 0.24).normalized(), front, 1.0 - w])
 			human.barra_fija = true
 	if hg.get("mode", "") == "planta" and float(hg.get("pliegue", 0.0)) > 0.0:
 		# Plantillas: la planta de los pies empuja la barra, por fuera de las manos
