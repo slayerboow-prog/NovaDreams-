@@ -139,7 +139,7 @@ def main(ent, pose, sal, vista_png=None, cenida="si"):
         coef = np.linalg.lstsq(base(ans[cerca], ts[cerca] - tc.mean()), rs[cerca], rcond=None)[0]
         piel_r = base(ac, tc - tc.mean()) @ coef
         sobra = rc - piel_r
-        nuevo = piel_r + 0.010 + np.clip((sobra - np.percentile(sobra, 5)) * 0.1, 0, 0.004)      # un dedo de aire: es una camiseta, no una malla
+        nuevo = piel_r + 0.006 + np.clip((sobra - np.percentile(sobra, 5)) * 0.1, 0, 0.004)      # un dedo de aire: es una camiseta, no una malla
         # la piel que tapa la manga hasta con el brazo en alto no se dibuja (asomaba por la tela)
         borde = np.array([np.sort(tc[np.argsort(abs(np.angle(np.exp(1j * (ac - an)))))[:12]])[0] if ok else 0 for an, ok in zip(ans, (rs < 0.13) & (abs(p_reposo[:, 0]) > hombro[0] - 0.02))])
         oculta |= (rs < 0.13) & (np.sign(p_reposo[:, 0]) == lado) & (abs(p_reposo[:, 0]) > hombro[0] - 0.02) & (ts < borde - 0.003)

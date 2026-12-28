@@ -8271,7 +8271,13 @@ func t_no_clipping() -> void:
 				var bad := false
 				if player.subida.act and nm.substr(0, 4) in ["pie_", "espi", "rodi"]:
 					continue                      # subiendo un pie y luego el otro las piernas las pone la malla (se miden en t_sube_pies)
-				if part[2]:
+				if part[2] and player.state == PlayerController.State.GROUND and rig.human and rig.human.skeleton:
+					# en el suelo los pies los pone la malla (zancada): se mide el que se ve, con menos margen
+					var sk: Skeleton3D = rig.human.skeleton
+					for hu in ["ball_", "foot_"]:
+						var ph: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone(hu + nm.right(1))).origin
+						bad = bad or _clip_inside(ph + Vector3(0, 0.02 if hu == "ball_" else -0.03, 0), true)
+				elif part[2]:
 					bad = _clip_inside(pt + Vector3(0, -0.0275, 0), true) and _clip_inside(pt + Vector3(0, 0.05, 0), true)
 				else:
 					bad = _clip_inside(pt, false)
@@ -9965,7 +9971,7 @@ func _park_bot(pk: ChallengePark) -> Dictionary:
 					var wz := float(s.z) + (0.9 if on_from else 2.2)
 					if l.z > wz + 0.25:
 						i.move = Vector2(xc, 0.6)
-					elif _park_ready(pk, st.cur, to, 0.0, on_from):
+					elif _park_ready(pk, st.cur, to, -0.33 if l.z <= float(s.z) + 0.6 else 0.0, on_from):      # ya en el borde sale sin carrerilla: llega antes
 						st.phase = "go"
 					else:
 						i.move = Vector2(xc, -0.3 if l.z < wz - 0.4 else 0.0)

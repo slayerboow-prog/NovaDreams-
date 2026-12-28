@@ -9,8 +9,12 @@ import sys
 
 import numpy as np
 from scipy.ndimage import gaussian_filter
+from scipy.sparse import csr_matrix
 
 from brazos_arriba import C, T, normales, suave
+
+
+ESPALDA = 0.016      # m que gana cada lado
 
 
 def main(ent, sal, aire=0.012):
@@ -72,12 +76,61 @@ def main(ent, sal, aire=0.012):
     y_, a_ = fy.astype(int), fa.astype(int) % na
     u, v = fy - y_, fa - np.floor(fa)
     d = (dif[y_, a_] * (1 - u) + dif[y_ + 1, a_] * u) * (1 - v) + (dif[y_, (a_ + 1) % na] * (1 - u) + dif[y_ + 1, (a_ + 1) % na] * u) * v
+    # bultos y pliegues de la propia malla: se alisan (el dobladillo conserva su grosor)
+    Rl = gaussian_filter(R, (3.0, 2.2), mode=("nearest", "wrap"))
+    lisa = (Rl[y_, a_] * (1 - u) + Rl[y_ + 1, a_] * u) * (1 - v) + (Rl[y_, (a_ + 1) % na] * (1 - u) + Rl[y_ + 1, (a_ + 1) % na] * u) * v
+    d += (lisa - r) * 0.85 * suave(y0 + 0.02, y0 + 0.07, y) * (1 - suave(0.010, 0.025, abs(lisa - r)))
     d *= (1 - suave(0.1, 0.6, m)) * (1 - suave(1.40, 1.50, y))
+    # sin escalones entre un punto y el de al lado
+    corte = np.cumsum([0] + [len(x) for x in pos])
+    I = np.concatenate([vista(p["indices"]).reshape(-1, 3).astype(int) + corte[i] for i, p in enumerate(prims)])
+    _, pr0, w0 = np.unique(np.round(P * 2e4).astype(int), axis=0, return_index=True, return_inverse=True)
+    w0 = w0.ravel()
+    e = w0[I]
+    e = np.concatenate([e[:, [0, 1]], e[:, [1, 2]], e[:, [2, 0]]])
+    e = np.concatenate([e, e[:, ::-1]])
+    G = csr_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (len(pr0), len(pr0)))
+    gr = np.maximum(np.asarray(G.sum(1)).ravel(), 1)
+    dd = d[pr0]
+    for _ in range(25):
+        dd = 0.4 * dd + 0.6 * (G @ dd) / gr
+    d = dd[w0]
+    # espalda un pelín más ancha: de los hombros a las costillas, en una sola curva
+    P[:, 0] += np.sign(P[:, 0]) * ESPALDA * np.exp(-((y - 1.37) / 0.13) ** 2) * suave(0.06, 0.16, abs(P[:, 0])) * (1 - suave(0.3, 0.9, m) * suave(0.0, 0.35, t))
     P[:, 0] += np.cos(an) * d
     P[:, 2] += np.sin(an) * d
-    ens = 1.0 * aire * manga * suave(0.1, 0.6, t)
-    rn = rb / np.maximum(np.linalg.norm(rb, axis=1), 1e-6)[:, None]
+    # Manga lisa: un tubo que cae recto del hombro a la boca, sin pliegues ni globo; más abierta por debajo
+    ej = eje
+    f1 = np.cross(ej, [0, 0, 1.0])
+    f1 /= np.linalg.norm(f1)
+    f2 = np.cross(ej, f1)
+    rm, am = np.linalg.norm(rb, axis=1), np.arctan2(rb @ f2, rb @ f1)
+    es_m = (m > 0.6) & (t > 0.10) & (rm < 0.14)
+    boca = t[es_m].max()
+    base = lambda an, tt: np.stack([np.ones_like(an), np.cos(an), np.sin(an), np.cos(2 * an), np.sin(2 * an), tt, tt * np.cos(an), tt * np.sin(an)], 1)
+    # se ajusta al hombro y a media manga (donde aún no hay globo) y de ahí sigue recto
+    q = es_m & (t < boca * 0.55)
+    coef = np.linalg.lstsq(base(am[q], t[q]), rm[q], rcond=None)[0]
+    npiel = next(x for x in g["nodes"] if x.get("name") == "piel")
+    Q = np.concatenate([vista(p["attributes"]["POSITION"]) for p in g["meshes"][npiel["mesh"]]["primitives"]]).astype(float)
+    Q[:, 0] = abs(Q[:, 0])
+    tq = (Q - h) @ eje / largo
+    qb = Q - h - np.outer((Q - h) @ eje, eje)
+    rq, aq = np.linalg.norm(qb, axis=1), np.arctan2(qb @ f2, qb @ f1)
+    c2 = (tq > boca - 0.12) & (tq < boca + 0.06) & (rq < 0.10)
+    piel = np.linalg.lstsq(base(aq[c2], tq[c2]), rq[c2], rcond=None)[0]
+    fin = base(am, np.full_like(am, boca)) @ piel + aire * 1.15      # en la boca: el brazo y el aire
+    ini = base(am, np.full_like(am, boca * 0.30)) @ coef
+    k_ = suave(0.0, 1.0, (t / boca - 0.30) / 0.70) * 0.5 + np.clip((t / boca - 0.30) / 0.70, 0, 1) * 0.5
+    liso = np.where(t < boca * 0.30, base(am, t) @ coef, ini + (fin - ini) * k_)
+    # el dobladillo (dos capas) conserva su grosor
+    orilla = suave(boca - 0.10, boca - 0.02, t)
+    capa = np.clip(rm - (base(am, t) @ np.linalg.lstsq(base(am[es_m & (t > boca - 0.10)], t[es_m & (t > boca - 0.10)]), rm[es_m & (t > boca - 0.10)], rcond=None)[0]), -0.004, 0.002)
+    liso += orilla * capa
+    ens = (liso - rm) * suave(0.45, 0.9, m) * suave(0.10, 0.35, t) * (rm < 0.16)
+    rn = rb / np.maximum(rm, 1e-6)[:, None]
     P += rn * ens[:, None] * np.stack([np.sign(P[:, 0]), np.ones(len(P)), np.ones(len(P))], 1)
+    print("manga: boca t %.2f radio hombro cm %.1f boca %.1f" % (boca, 100 * coef[0], 100 * np.median(fin)))
     print("holgura cm: delante %.1f detrás %.1f costado %.1f manga %.1f" % tuple(100 * x for x in (
         dif[int(ny * .7), na * 3 // 4], dif[int(ny * .7), na // 4], dif[int(ny * .7), 0], ens.max())))
     o = 0
