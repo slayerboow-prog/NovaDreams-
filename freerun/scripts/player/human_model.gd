@@ -952,6 +952,10 @@ func une() -> void:
 	une_t = 0.0
 	_une_de = _une_ult.duplicate()
 	_une_pel = _une_pel_ult
+## El punto de referencia del jugador ha cambiado de sitio (de los pies a la cadera al soltarse de la barra) y el cuerpo no.
+func reubica(v: Vector3) -> void:
+	_une_pel_ult.origin -= v
+	if inercia: inercia._jug += v
 func _une_posturas(dt: float) -> void:
 	if une_t < UNE_T:
 		une_t += dt

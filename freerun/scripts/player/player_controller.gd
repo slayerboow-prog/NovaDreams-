@@ -4015,6 +4015,7 @@ const BAR_DAMP := 0.12
 const BAR_TOPE := 0.95                   # rad: con el cuerpo ya casi horizontal no se puede empujar más
 var bar_catch_cd := 0.0
 var bar_release_t := 0.0
+var reubicado := Vector3.ZERO           # lo que ha saltado el punto de referencia sin moverse el cuerpo
 
 var bar_last_piv := Vector3.INF          # barra de la que se acaba de soltar
 var bar_last_axis := Vector3.ZERO
@@ -4115,8 +4116,9 @@ func _try_bar_catch(wide := false) -> bool:
 ## encoge las piernas para no tocar el suelo. Guarda en hang.legs cuánto encoge (0..1) para la pose.
 func _bar_reach(piv: Vector3) -> float:
 	if not hang.has("floor_y"):
-		var gy := _ground_y_at(piv)
-		hang.floor_y = gy if gy > -INF else piv.y - 10.0
+		# desde debajo de la barra: mirando desde ella misma, el «suelo» era la propia barra y encogía siempre las piernas
+		var ab := sensor.ray(piv - Vector3.UP * 0.25, piv - Vector3.UP * 6.0)
+		hang.floor_y = piv.y - 10.0 if ab.is_empty() else float(ab.position.y)
 	var r := clampf(piv.y - float(hang.floor_y) - 0.12, 1.25, HANG_REACH)
 	hang.legs = clampf((HANG_REACH - r) / 0.75, 0.0, 1.0)
 	return r
@@ -4385,7 +4387,9 @@ func _bar_release(piv: Vector3, fwd: Vector3, phi: float, om: float, flip_d: Vec
 	var vf := clampf(0.8 + 0.2 * v_sw, 1.0, 2.6) * (1.1 if good else 1.0)
 	var vy := clampf(1.3 - 0.4 * h_sw, 0.6, 1.3)
 	var flip := flip_d != Vector2.ZERO
-	var rel_pos := _bar_safe_pos(piv, fwd, piv + _bar_rot(phi, fwd) * Vector3(0, -_bar_reach(piv), 0))
+	# Sale desde la CADERA (el centro de gravedad), donde está de verdad: con los pies por referencia, al enderezarse el cuerpo
+	# giraba alrededor de ellos y la cadera corría un metro en dos décimas
+	var rel_pos := _bar_safe_pos(piv, fwd, piv + _bar_rot(phi, fwd) * Vector3(0, -(_bar_reach(piv) - 0.95), 0) - Vector3.UP * 0.95)
 	if flip:
 		# Tiempo de vuelo según el balanceo: poco balanceo = un mortal; balanceo grande (soltando
 		# arriba) = da para un doble, nunca para un triple (a ~2 vueltas/s haría falta >1,5 s)
@@ -4409,6 +4413,7 @@ func _bar_release(piv: Vector3, fwd: Vector3, phi: float, om: float, flip_d: Vec
 			velocity = fwd * float(b[1]) + Vector3.UP * float(b[0])
 	# Sale desde donde está (sin saltos de posición); solo si la cápsula quedara dentro de la barra
 	# (cuerpo casi invertido) se aparta lo justo
+	reubicado += rel_pos - global_position             # (cambia la referencia, no el cuerpo: la malla lo descuenta)
 	global_position = rel_pos
 	_mark_last_bar()
 	ledge_cooldown = 0.45

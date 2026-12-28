@@ -168,6 +168,7 @@ func _run_all() -> void:
 	await t_plancha()
 	await t_cuerpo_vivo()
 	await t_colgado_vivo()
+	await t_parado_vivo()
 	await t_ya_saltado()
 	await t_sale_de_prueba()
 	await t_mortal_avance()
@@ -4025,6 +4026,23 @@ func t_cuerpo_vivo() -> void:
 		check("Cuerpo vivo (%s): el peso pasa de un pie al otro (%.1f cm) y el cuerpo sube y baja (%.1f cm)" % [c[0], r.lado, r.alto],
 			r.lado > 1.5 and r.lado < 7.0 and r.alto > 2.0 and r.alto < 11.0, str(r))
 		check("Cuerpo vivo (%s): la cara sigue mirando al frente (%.0f°)" % [c[0], r.cara], r.cara < 14.0, str(r))
+
+## Parado cambia el peso de una pierna a otra y respira, con los pies clavados.
+func t_parado_vivo() -> void:
+	await place(Vector3(-35, 0.1, 40), Vector3.FORWARD)
+	var rig: BodyRig = game.rig
+	var st := {"a": INF, "b": -INF, "pies": 0.0, "p0": {}}
+	await run(func(i, f):
+		if f < 150: return
+		var sk: Skeleton3D = rig.human.skeleton
+		var x := ((rig.joints.hip_l as Node3D).global_position.x + (rig.joints.hip_r as Node3D).global_position.x) * 0.5
+		st.a = minf(st.a, x); st.b = maxf(st.b, x)
+		for s in ["l", "r"]:
+			var q: Vector3 = (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("ball_" + s))).origin
+			if not st.p0.has(s): st.p0[s] = q
+			st.pies = maxf(st.pies, q.distance_to(st.p0[s])), 800)
+	check("Parado: cambia el peso de pierna (la cadera se mueve %.1f cm) sin mover los pies (%.1f cm)" % [(st.b - st.a) * 100, st.pies * 100],
+		st.b - st.a > 0.03 and st.b - st.a < 0.12 and st.pies < 0.02, "")
 
 ## Colgado no se queda congelado: respira y cambia el peso, con las manos quietas en el borde.
 func t_colgado_vivo() -> void:
