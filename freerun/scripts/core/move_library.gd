@@ -96,7 +96,8 @@ const MOVES := [
 	{"name": "Arabian (Backflip 180 a front)", "cat": "Mortales adelante y atrás", "lvl": 3, "input": "Frontflip + GIRO ½", "status": "parcial"},
 	{"name": "Barani (Front 180)", "cat": "Mortales adelante y atrás", "lvl": 3, "input": "-", "status": "pendiente"},
 	{"name": "Rudi (Front 540)", "cat": "Mortales adelante y atrás", "lvl": 4, "input": "Front Full + GIRO", "status": "parcial"},
-	{"name": "Layout · Pike", "cat": "Mortales adelante y atrás", "lvl": 4, "input": "-", "status": "pendiente", "note": "formas extendida y carpada"},
+	{"name": "Layout", "cat": "Mortales adelante y atrás", "lvl": 3, "input": "Botón PLANCHA (tercera página de trucos)", "status": "ok", "note": "mortal atrás con el cuerpo largo"},
+	{"name": "Pike", "cat": "Mortales adelante y atrás", "lvl": 4, "input": "-", "status": "pendiente", "note": "forma carpada"},
 	{"name": "Ledge Backflip", "cat": "Mortales adelante y atrás", "lvl": 2, "input": "Backflip saliendo de un borde", "status": "ok"},
 	# --- Laterales ---
 	{"name": "Sideflip", "cat": "Laterales", "lvl": 2, "input": "Rueda: LATERAL (se pone de lado y gira hacia delante, parado o corriendo)", "status": "ok"},

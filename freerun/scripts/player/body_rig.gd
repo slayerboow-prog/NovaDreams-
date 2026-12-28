@@ -125,6 +125,8 @@ var mocap_active := ""                    # clip que manda en la pose este fotog
 var vault_mocap := false
 var bar_swing_pitch_sign := 1.0             # sentido del balanceo (piernas hacia delante)                  # el vault de este fotograma usa una captura mezclada
 var _force_blend := 0.0
+var _prep_cabeza := 0.0
+var _st_piernas := -1                    # estado del fotograma anterior (para soltar el pie de apoyo sin tirón)
 var _mocap_recent := 0.0                  # tras una captura, la pose siguiente entra deprisa (sin arrastrar la pierna)
 ## Cambio de pose fuente (carrera → flexión → mortal → recepción…): durante unas centésimas la
 ## pose nueva entra con el muelle normal en vez de "casi al instante", para que brazos y piernas
@@ -864,7 +866,20 @@ func _process(dt: float) -> void:
 		if not _dry:
 			_source_switch_t -= dt
 	_stop_layer(target, st, dt)
+	# SALTO mantenido: se prepara para tirarse de cabeza (pecho adelante y brazos atrás) hasta que se suelta
+	if not _dry:
+		_prep_cabeza = move_toward(_prep_cabeza, 1.0 if st == PlayerController.State.GROUND and player.intent.kong_hold and not player.kong_used and player.jump_load <= 0.0 else 0.0, dt * 6.0)
+	if _prep_cabeza > 0.0 and st == PlayerController.State.GROUND:
+		_apply(target, {"spine": Vector3(-0.42, 0, 0), "neck": Vector3(0.3, 0, 0), "shoulder_l": Vector3(-1.05, 0, -0.25), "shoulder_r": Vector3(-1.05, 0, 0.25),
+			"elbow_l": Vector3(0.35, 0, 0), "elbow_r": Vector3(0.35, 0, 0)}, _smooth(_prep_cabeza))
 	_secondary(st, dt)
+	# Al despegar, el pie que estaba clavado al suelo se suelta desde donde se veía: si no, la pierna pegaba un salto de
+	# postura en un fotograma (cadera de 36° a 79° en el despegue de los mortales corriendo)
+	if st == PlayerController.State.AIR and _st_piernas == PlayerController.State.GROUND:
+		for n: String in ["hip_l", "hip_r", "knee_l", "knee_r"]:
+			pose[n] = (joints[n] as Node3D).rotation - (_sec.get(n, Vector3.ZERO) as Vector3)
+	if not _dry:
+		_st_piernas = st
 	# Mezcla hacia la pose objetivo con un muelle amortiguado por articulación: arranca y frena
 	# con suavidad (sin tirones de velocidad) y se pasa un pelín al final, como un cuerpo real.
 	# Codos, rodillas, cuello y muñecas van un instante por detrás del tronco (inercia de las
@@ -3818,7 +3833,7 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 	_mortal_un_pie(p, tr)
 	# La plancha entra al dejar el suelo y se deshace para recibir
 	var quiere := tr.estirado() if tr.active else 0.0
-	_plancha = 0.0 if tr.air_time < 0.03 else maxf(_plancha, quiere)
+	_plancha = quiere if tr.air_time < 0.06 else move_toward(_plancha, quiere, 6.0 * get_process_delta_time())
 	var w := _plancha * _smooth((tr.air_time - 0.06) / 0.2) * (1.0 - _smooth(1.0 - (player.time_to_ground() - 0.04) / 0.26) if player.velocity.y < 0.0 else 1.0)
 	if w > 0.0:
 		_apply(p, PLANCHA, w)
@@ -4093,7 +4108,8 @@ func _postura_mortal(p: Dictionary, tr: TrickSystem) -> void:
 			var hv: Vector3 = p[hk]
 			var kv: Vector3 = p[kk]
 			p[hk] = Vector3(lerpf(hv.x, 0.12 + rem_r * 0.82, wl), hv.y, hv.z)
-			p[kk] = Vector3(lerpf(kv.x, -0.3 - rem_r * 0.18, wl), kv.y, kv.z)
+			# (las rodillas se estiran a la vez que la cadera, no antes: con la cadera doblada y las piernas rectas el cuerpo hacía una "A")
+			p[kk] = Vector3(lerpf(kv.x, -0.3 - rem_r * 0.18 - 1.25 * _smooth((rem_r - 0.3) / 0.8), wl), kv.y, kv.z)
 		p["spine"] = (p["spine"] as Vector3) - Vector3(0.1 * rem_r * wl, 0, 0)
 	elif open > 0.0 and rem_r > 0.0 and tr.style == "front":
 		# Mortal adelante: el cuerpo va inclinado hacia delante; la cadera flexiona lo justo para
@@ -4299,7 +4315,7 @@ func _una_atras(p: Dictionary, rs: float, rec: float) -> void:
 	var gira2 := _smooth((_una_n - 1.15) / 0.2)
 	# con más de un tirabuzón va estirado todo el vuelo; si el pulgar pide encogido (arriba) o estirado (abajo), manda él
 	var quiere := gira2 if tr.forma == 0 else (1.0 if tr.forma < 0 else 0.0)
-	_una_est = quiere if _una_est < 0.0 else move_toward(_una_est, quiere, dt * 8.0)
+	_una_est = quiere if _una_est < 0.0 else move_toward(_una_est, quiere, dt * (40.0 if vuelta < 0.2 else 8.0))      # al salir se decide ya: nada de encoger y volver a estirar
 	enc *= 1.0 - _una_est
 	var tramo := clampf(_una_n, 1.0, 3.0)            # si gira más rápido, se abre con más vuelta por delante: el mismo tiempo
 	var fin := _smooth((0.27 * tramo - (_una_n - u)) / (0.18 * tramo))

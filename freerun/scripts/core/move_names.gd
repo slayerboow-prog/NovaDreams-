@@ -20,7 +20,7 @@ const ES := {
 	"Full In": "Doble mortal con tirabuzón", "Front Full": "Mortal adelante con tirabuzón",
 	"Front Double Full": "Mortal adelante con doble tirabuzón", "Arabian": "Árabe",
 	"Double Arabian": "Doble árabe", "Barani": "Barani (adelante con medio giro)",
-	"Rudi": "Rudi (adelante con tirabuzón y medio)", "Layout": "Mortal estirado", "Pike": "Mortal carpado",
+	"Rudi": "Rudi (adelante con tirabuzón y medio)", "Layout": "Mortal en plancha", "Pike": "Mortal carpado",
 	"Ledge Backflip": "Mortal atrás desde borde", "Webster": "Webster (mortal adelante a una pierna)",
 	# Gainers
 	"Gainer": "Mortal atrás en carrera", "Double Gainer": "Doble mortal atrás en carrera",

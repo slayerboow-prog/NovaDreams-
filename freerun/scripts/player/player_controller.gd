@@ -169,6 +169,7 @@ var double_buffer := 0.0                # botonera: se pidió doble mortal hace 
 var st_queued := false                  # CORK pulsado durante un cork: caer a un pie (ST); lo siguiente lo enlaza el jugador
 var chutada_q := false                  # el cork pedido es una chutada (sin tirabuzón)
 var chutada_t := 0.0
+var plancha_t := 0.0                    # s que sigue pedido el mortal en plancha (botón PLANCHA)
 var cork_buffer := 0.0                  # botón CORK pulsado hace poco (se aplica en el despegue)
 var butterfly_buffer := 0.0             # botón MARIPOSA pulsado hace poco
 var cork_side := 1
@@ -520,6 +521,10 @@ func _physics_process(dt: float) -> void:
 	stun = maxf(0.0, stun - dt)
 	if kong_used and intent.jump_pressed and intent.jump_charge > 0.0:
 		intent.jump_pressed = false          # al mantener SALTO ya salió el kong: soltarlo no salta
+	if intent.jump_pressed:
+		salto_pies = intent.jump_pies
+	elif jump_buffer <= 0.0 and jump_load <= 0.0 and state == State.GROUND:
+		salto_pies = 0
 	# Las caídas grandes se absorben más despacio (recepción a cuatro apoyos)
 	# Amortiguación de la recepción: dura ~0,35-0,5 s (las rodillas bajan y suben, no es un golpe seco)
 	land_impact = move_toward(land_impact, 0.0, dt * (1.3 if float(last_landing.get("impact", 0.0)) > 6.0 else (1.6 if land_trick else 1.7)))
@@ -854,7 +859,7 @@ func _state_ground(dt: float) -> void:
 					and not one_foot_q and vault_pref == "" and not zancada.hay_serie(spd) and _sube_pilar():
 				return                         # resto de columna, tocón o poste delante: arriba de él
 			if not flip_over_q and flick_timer <= 0.0 and cork_buffer <= 0.0 and kick_timer <= 0.0 and mad_stage == 0 and not super_jump_q \
-					and zancada.intenta(spd):
+					and salto_pies != 2 and zancada.intenta(spd):
 				return                         # zancada, salto lateral o diagonal: a una pierna
 			if not flip_over_q and Settings.parkour_auto and spd > 3.0 and _try_rail_hop(true):
 				# Corriendo y SALTO ya pegado a una valla fina: la pasa con parkour
@@ -863,7 +868,7 @@ func _state_ground(dt: float) -> void:
 				force_vault = false
 				if ok:
 					return
-			if not flip_over_q and spd > 3.0 and intent.move.length() > 0.35 and zancada.longi(wish_dir().normalized(), spd):
+			if not flip_over_q and salto_pies != 2 and spd > 3.0 and intent.move.length() > 0.35 and zancada.longi(wish_dir().normalized(), spd):
 				return                         # corriendo hacia una valla: longi, batida a un pie y dos pies encima
 			if not flip_over_q and _try_rail_hop():
 				return                         # SALTO hacia una valla fina (parado, o corriendo desde 1,3-3 m): arriba de ella
@@ -915,12 +920,12 @@ func _state_ground(dt: float) -> void:
 			jump_load = maxf(load if not chain.active() else 0.06, 0.2 if side_turn > 0.0 else 0.0)
 			if load > 0.0 and patea_uno():
 				jump_load = maxf(jump_load, maxf(PATADA_T + carga_uno, 0.035))
-			carga_prec = kind == "stand" and jump_flip == "jump" and not chain.active() and load > 0.0 and _va_de_precision()
+			carga_prec = salto_pies != 1 and kind == "stand" and jump_flip == "jump" and not chain.active() and load > 0.0 and _va_de_precision()
 			if carga_prec:
 				jump_load = lerpf(CARGA_PRECISION, 0.18, clampf((spd - 1.8) / 1.2, 0.0, 1.0))
 			jump_load_total = maxf(jump_load, 0.01)
 			jump_load_kind = kind
-			batida_uno = kind == "run" and jump_flip == "jump" and spd > 3.0 and not chain.active() and load > 0.0
+			batida_uno = salto_pies != 2 and (kind == "run" and spd > 3.0 or salto_pies == 1) and jump_flip == "jump" and not chain.active() and load > 0.0
 			if batida_uno:
 				zancada.pierna = zancada._de_apoyo()     # corriendo se bate siempre con una pierna
 				zancada.tipo = "larga"
@@ -1108,11 +1113,15 @@ func _takeoff(kind: String) -> void:
 		# "stand"/"run" se decide al pulsar SALTO (durante la flexión el atleta aún acelera)
 		if kind == "stand":
 			_precision_jump()
+			if salto_pies == 1:
+				air_kind = "long"                  # toque: batida con una pierna
 			return
 		# En carrera = salto de longitud (el Dive Kong va en el joystick GIRO: diagonal arriba; con
 		# el gesto de precisión, salto normal clavando la recepción)
 		if speed() >= t.run_speed * 0.8 and precision_t <= 0.0 and dive_q <= 0.0 and not _jump_needs_speed():
 			_long_jump()
+			if salto_pies == 2 and air_kind == "long":
+				air_kind = "precision"             # mantenido: despega y vuela a pies juntos
 			return
 	dk_pedido = dive_q > 0.0
 	dive_q = 0.0
@@ -1515,6 +1524,7 @@ func _ballistic(dist: float, dy: float, vy: float, g_override := 0.0) -> Array:
 ## comprime para que el salto responda). Con la carrera empezada se acorta.
 const CARGA_PRECISION := 0.34
 var carga_prec := false
+var salto_pies := 0                      # cómo se pidió el último SALTO: toque (1), mantenido (2) o sin decir (0)
 var batida_uno := false                  # salto en carrera: batida a un pie
 
 ## ¿SALTO va a ser un salto de precisión? (joystick delante, sin truco pedido y sin una pared pegada delante)
@@ -1858,6 +1868,10 @@ func _state_air(dt: float) -> void:
 	if twist_lock and absf(intent.twist) < 0.3:
 		twist_lock = false
 	var dive_air := air_kind == "dive" and not tricks.active
+	if plancha_t > 0.0 and tricks.active and tricks.style in ["back", "gainer"]:
+		tricks.plancha = true
+		tricks.forma = -1                          # si además se gira, el tirabuzón también va estirado
+		plancha_t = 0.0
 	if intent.twist_forma != 0 and absf(intent.twist) > TrickSystem.TWIST_DEAD and not twist_lock:
 		tricks.forma = intent.twist_forma
 	tricks.twist_input(0.0 if (twist_lock or dive_air) else intent.twist, dt, t, intent.twist_held and not twist_lock and not dive_air)
@@ -2510,7 +2524,14 @@ func _tick_gestures(dt: float) -> void:
 		chutada_q = false
 	if cork_more_t <= 0.0:
 		cork_more = 0
+	if state != State.SKILL and jump_load <= 0.0:
+		plancha_t = maxf(0.0, plancha_t - dt)
+	if intent.flip_press != 99 or state in [State.CRASH, State.SWIM]:
+		plancha_t = 0.0                            # otro mortal: agrupado
+		tricks.plancha = false
 	if not intent.pattern.is_empty():
+		if String(intent.pattern.get("id", "")) != "plancha":
+			plancha_t = 0.0
 		_apply_pattern(intent.pattern)
 	if not intent.kong_hold:
 		kong_used = false
@@ -2940,6 +2961,10 @@ func _apply_pattern(p: Dictionary) -> void:
 				extra_twist_halves = 2 * maxi(int(p.get("loops", 1)), 1)
 				extra_twist_dir = 1 if int(p.get("twist", 1)) >= 0 else -1
 				extra_twist_t = 0.6
+		"plancha":
+			# Mortal atrás con el cuerpo largo: mismo despegue y mismo giro que BACK FLIP; solo cambia la forma
+			plancha_t = 1.2
+			intent.flip_press = -2
 		"chutada":
 			# Mortal chutado: la patada de la pierna de atrás (lado del trazo) y después un backflip
 			# normal, sin tirabuzón. GIRO durante el mortal lo convierte en cork.
@@ -3625,9 +3650,9 @@ const DIVE_MIN_ABOVE := -0.7        # pasando por encima: las manos aún llegan 
 func _try_dive_kong() -> bool:
 	if state != State.AIR or tricks.has_rotation() or air_kind not in ["run", "stand", "dive", "fall", "long", "precision"]:
 		return false
-	if air_kind in ["fall", "long", "precision"] and (vault_pref_t <= 0.0 or vault_pref == ""):
-		return false                 # cayendo o en salto de longitud: solo si pides el kong / vault
 	var dove := air_kind == "dive"
+	if not dove and (vault_pref_t <= 0.0 or vault_pref == "") and (not dk_pedido or air_kind in ["fall", "long", "precision"]):
+		return false                 # si ya ha saltado, cae: el parkour es de quien llega corriendo o andando (o de quien pide el vault)
 	if dove and dive_libre and vault_pref_t <= 0.0:
 		return false                 # va a pasar por encima y rodar
 	var turns := roundi(dive_twist / TAU) if dove else 0
@@ -4445,6 +4470,10 @@ func _start_hop(to: Vector3, r: Dictionary, face: Vector3, canto := 0.0) -> bool
 		jump_load = lerpf(HOP_LOAD, 0.07, clampf(spd - 0.5, 0.0, 1.0))      # ya andando casi no se para a flexionar
 		jump_load_total = jump_load
 		jump_load_kind = "stand"
+		batida_uno = salto_pies == 1 and jump_flip == "jump"
+		if batida_uno:
+			zancada.pierna = zancada._de_apoyo()
+			zancada.tipo = "larga"
 	else:
 		_launch_hop()
 	return true
@@ -4461,7 +4490,7 @@ func _launch_hop() -> void:
 	var media := ObstacleSensor.flat((h.to as Vector3) - global_position) / float(h.dur)
 	h["v0"] = media + (horizontal_velocity() - media).limit_length(media.length() * (0.15 if h.get("canto", false) else 0.45)) if batida_hs > 0.8 else media
 	velocity = (h.v0 as Vector3) + Vector3.UP * float(h.vy)
-	var corre: bool = speed() > 3.0 and batida_hs > 3.0 or h.get("longi", false)
+	var corre: bool = salto_pies != 2 and speed() > 3.0 and batida_hs > 3.0 or salto_pies == 1 or h.get("longi", false)
 	_enter_air("precision")
 	if corre:
 		air_kind = "long"                       # corriendo: longi con batida a un pie; parado, a pies juntos
@@ -4783,9 +4812,9 @@ func _sube_superficie() -> bool:
 		return false
 	var dir := wd.normalized()
 	var y0 := global_position.y
-	var dmax := 2.6 + clampf(speed() - 2.0, 0.0, 6.0) * 0.32
-	# Corriendo, lo que se puede pasar por encima se pasa (vault); solo se pisa lo que es una plataforma
-	var pide := 2.4 if speed() > 2.0 else 0.4
+	var dmax := 2.6 + clampf(speed() - 2.0, 0.0, 6.0) * 0.52
+	# Lo que está a distancia de pasavallas ya se ha pasado: esto es más lejos, y SALTO es caer encima aunque sea estrecho
+	var pide := 0.3
 	for ang: float in [0.0, 0.1, -0.1, 0.2, -0.2]:
 		var u := dir.rotated(Vector3.UP, ang)
 		var d := 0.35
@@ -4800,7 +4829,7 @@ func _sube_superficie() -> bool:
 				break                          # pared o piedra en pico: por aquí no
 			# sitio para los dos pies, un poco metido desde el canto
 			var fondo := 0.0
-			while fondo < maxf(0.7, pide):
+			while fondo < (2.4 if speed() > 2.0 else 0.7):
 				var k := q + u * (fondo + 0.1)
 				var h2 := sensor.ray(Vector3(k.x, y + 0.3, k.z), Vector3(k.x, y - 0.12, k.z))
 				if h2.is_empty() or absf(float(h2.position.y) - y) > 0.1:
@@ -4820,7 +4849,7 @@ func _sube_superficie() -> bool:
 				break
 			if not _start_hop(to, {}, u, ObstacleSensor.flat(to - q).length() + 0.1):
 				return false
-			(rail_hop if hop_q.is_empty() else hop_q)["ancho"] = pide > 1.0
+			(rail_hop if hop_q.is_empty() else hop_q)["ancho"] = fondo > 2.3
 			return true
 	return false
 
@@ -6360,6 +6389,9 @@ func _try_ledge(from_climb := false) -> bool:
 		return false
 	var rel: float = info.rel
 	var into := -n
+	if rel <= 1.15 and info.can_stand and not from_climb and grab_buffer <= 0.0 and vault_buffer <= 0.0 \
+			and float(info.top_y) - sensor.ground_below(global_position + Vector3.UP * 0.3) < SUPERFICIE_ALTO + 0.1:
+		return false                             # algo bajo con el suelo al lado: ha saltado y cae, no trepa
 	if rel <= 1.15 and info.can_stand:
 		_start_climb(info, t.mantle_time, "Mantle")
 		return true
@@ -6368,7 +6400,7 @@ func _try_ledge(from_climb := false) -> bool:
 		# Muro tan bajo que colgado los pies tocarían el suelo: se sube (o no se agarra)
 		var floor_y := sensor.ground_below(Vector3(wp.x, info.top_y - 0.3, wp.z) + n * (CAPSULE_RADIUS + 0.05))
 		if info.top_y - floor_y < HANG_REACH + 0.05:
-			if info.can_stand and not from_climb and hv.length() >= t.run_speed * 0.8 and _try_vault():
+			if info.can_stand and not from_climb and vault_pref != "" and vault_pref_t > 0.0 and hv.length() >= t.run_speed * 0.8 and _try_vault():
 				return true                      # con carrera: sube de un salto (kong up), no trepa
 			if info.can_stand:
 				_start_climb(info, t.climb_up_time, "Climb Up")

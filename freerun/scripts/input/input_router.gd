@@ -99,7 +99,8 @@ func _physics_process(dt: float) -> void:
 	_cam_accum += intent.camera_delta
 	_cam_recenter = _cam_recenter or intent.camera_recenter
 
-const KONG_HOLD := 0.5                  # s manteniendo SALTO: se lanza de cabeza y, si hay un obstáculo a su altura, kong
+const PIES_DOS := 0.4                   # s manteniendo SALTO: por debajo sale con una pierna; por encima, con las dos
+const KONG_HOLD := 0.8                  # s manteniendo SALTO: prepara el tirarse de cabeza (sale al soltar) y, si llega a un obstáculo a su altura, kong
 var _key_hold := 0.0
 
 func _read_intent(_dt: float) -> void:
@@ -195,6 +196,8 @@ func _read_intent(_dt: float) -> void:
 		intent.flip_held = t.flip_held
 		intent.one_foot = intent.one_foot or t.one_foot
 		intent.jump_charge = maxf(intent.jump_charge, t.jump_charge)
+		if t.jump_pies != 0:
+			intent.jump_pies = t.jump_pies
 		if touch.stick_enabled():
 			# Doble joystick: los mortales van en la rueda de SALTO y el joystick derecho es el GIRO
 			intent.stick_twist = true

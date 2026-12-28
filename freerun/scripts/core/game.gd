@@ -205,8 +205,11 @@ func drop_city() -> void:
 			remove_child(n)
 			n.free()
 	_city_nodes.clear()
+	ChallengePark.clear(self)
+	# lista nueva y vacía del mismo tipo: con un [] suelto las que llevan tipo no se vaciaban y el mar de la ciudad seguía aquí, invisible
 	for k in ["water_volumes", "stair_runs", "buoys", "trampolines", "sand_zones", "foam_zones"]:
-		player.set(k, [])
+		var v: Array = player.get(k)
+		player.set(k, Array([], v.get_typed_builtin(), v.get_typed_class_name(), v.get_typed_script()))
 	course_tracker.courses = []
 	course_tracker.active = -1
 	if rpg and rpg.collectibles:
@@ -593,6 +596,7 @@ func start_mode(id: String) -> void:
 	OriginsRun.leave(self)                # sale de la región y vuelve a montar la ciudad si hacía falta
 	Origins.clear(self)
 	ProcCourseHost.clear(self)            # el circuito generado anterior ya no hace falta (se monta después si toca)
+	ChallengePark.clear(self)             # ni la prueba de desafío: seguía viva y devolvía al atleta a su salida
 	_leave_comp()
 	if mode:
 		mode.stop()
@@ -795,9 +799,17 @@ func _tick_slowmo(dt: float) -> void:
 	else:
 		camera.slowmo = (1.0 - sc) / (1.0 - SLOWMO_SCALE)
 
-## Cámara lenta suave al girar: mientras el joystick morado gira un tirabuzón en el aire el tiempo
-## va al 62 % (entra y sale con suavidad), para clavar el 360/540 y decidir cuándo parar.
-const TWIST_SLOW := 0.62
+## Cámara lenta a golpes al girar: al llegar al primer medio giro y a cada giro completo el tiempo se frena un
+## instante, para que se vea que toca decidir (soltar GIRO ahí lo clava); entre medias va casi a velocidad normal.
+const TWIST_SLOW := 0.88
+const TWIST_PULSO := 0.26
+const TWIST_ANTES := 0.13                # vueltas antes de la marca en que empieza a frenar
+const TWIST_TRAS := 0.04
+static func en_marca(u: float) -> bool:
+	for m: float in [0.5, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0]:
+		if u > m - TWIST_ANTES and u < m + TWIST_TRAS:
+			return true
+	return false
 var twist_slow := 1.0
 
 func _tick_twist_slow(dt: float) -> void:
@@ -810,11 +822,11 @@ func _tick_twist_slow(dt: float) -> void:
 	var want := 1.0
 	if Settings.twist_slowmo and not (mode and mode.id == "race" and mode.is_comp()) and player.state == PlayerController.State.AIR and player.tricks.twist_manual \
 			and router and absf(router.intent.twist) > 0.25 and not player.twist_lock:
-		want = TWIST_SLOW
+		want = TWIST_PULSO if en_marca(absf(player.tricks.total_twist) / TAU) else TWIST_SLOW
 	if want == 1.0 and twist_slow == 1.0:
 		return                                   # no toca el tiempo (otros efectos pueden usarlo)
 	var real_dt := dt / maxf(Engine.time_scale, 0.01)
-	twist_slow = move_toward(twist_slow, want, real_dt * (3.0 if want < twist_slow else 5.0))
+	twist_slow = move_toward(twist_slow, want, real_dt * (16.0 if want < twist_slow else 7.0))
 	Engine.time_scale = twist_slow
 
 ## FOCUS MODE (RPG): el tiempo va al 60 % mientras dura, con el mismo mecanismo que la cámara
@@ -845,8 +857,8 @@ func _resume_enabled() -> bool:
 	return DisplayServer.get_name() != "headless"
 
 func _tick_resume(dt: float) -> void:
-	if not _resume_enabled() or mode == null or mode.is_comp() or mode is OriginsRun:
-		return
+	if not _resume_enabled() or mode == null or mode.is_comp() or mode is OriginsRun or ChallengePark.current != null or ProcCourseHost.current != null:
+		return                                   # dentro de una prueba no: al volver al entrenamiento te mandaría a ella
 	_resume_t += dt
 	if _resume_t < RESUME_EVERY:
 		return
@@ -854,14 +866,14 @@ func _tick_resume(dt: float) -> void:
 		return
 	_resume_t = 0.0
 	var p := player.global_position
-	SaveData.records["resume"] = {"mode": mode.id, "x": p.x, "y": p.y, "z": p.z, "yaw": player.camera_yaw, "t": int(Time.get_unix_time_from_system())}
+	SaveData.records["resume"] = {"v": 2, "mode": mode.id, "x": p.x, "y": p.y, "z": p.z, "yaw": player.camera_yaw, "t": int(Time.get_unix_time_from_system())}
 	SaveData.save()
 
 func _try_resume(id: String) -> void:
 	if not _resume_enabled():
 		return
 	var r = SaveData.records.get("resume", null)
-	if not (r is Dictionary) or str(r.get("mode", "")) != id:
+	if not (r is Dictionary) or str(r.get("mode", "")) != id or int(r.get("v", 0)) < 2:      # las de antes podían estar dentro de una prueba
 		return
 	if int(Time.get_unix_time_from_system()) - int(r.get("t", 0)) > RESUME_MAX_AGE:
 		return

@@ -165,6 +165,9 @@ func _run_all() -> void:
 	await t_chutada()
 	await t_chutada_diagonal()
 	await t_salto_arrows()
+	await t_plancha()
+	await t_ya_saltado()
+	await t_sale_de_prueba()
 	await t_gesture_layout()
 	await t_twist_zones()
 	await t_chutada_walls()
@@ -982,20 +985,27 @@ func t_dive_hold_touch() -> void:
 	touch._on_touch(ev)
 	var fr := touch.collect()
 	check("SALTO tocado = salto (sin dive)", fr.jump_pressed and String(fr.pattern.get("id", "")) != "dive", "%s %s" % [fr.jump_pressed, fr.pattern])
-	# Mantenido
-	ev.pressed = true
-	touch._on_touch(ev)
-	var dive := false
-	for k in 40:
-		touch._time += 1.0 / 60.0
-		touch._gesture_rest_checks()
-		var f2 := touch.collect()
-		dive = dive or String(f2.pattern.get("id", "")) == "dive"
-	ev.pressed = false
-	touch._on_touch(ev)
-	var after := touch.collect()
-	var on_release := String(after.pattern.get("id", "")) == "dive"
-	check("SALTO mantenido medio segundo = DIVE, y al soltar no hace otro salto", dive and not on_release and not after.jump_pressed, "mientras se mantiene %s · al soltar %s · salto %s" % [dive, on_release, after.jump_pressed])
+	check("SALTO tocado = con una pierna", fr.jump_pies == 1, str(fr.jump_pies))
+	# Mantenido 0,6 s = a pies juntos · 0,9 s = se prepara y se tira de cabeza solo al soltar
+	for caso in [[0.6, 2], [0.9, 0]]:
+		ev.pressed = true
+		touch._on_touch(ev)
+		var antes := false
+		var prep := false
+		for k in int(float(caso[0]) * 60.0):
+			touch._time += 1.0 / 60.0
+			touch._gesture_rest_checks()
+			var f2 := touch.collect()
+			antes = antes or f2.jump_pressed or not f2.pattern.is_empty()
+			prep = prep or f2.kong_hold
+		ev.pressed = false
+		touch._on_touch(ev)
+		var after := touch.collect()
+		var dive := String(after.pattern.get("id", "")) == "dive"
+		if caso[1] == 2:
+			check("SALTO mantenido 0,6 s = salto a pies juntos al soltar", not antes and after.jump_pressed and after.jump_pies == 2 and not dive and not prep, "%s %s %s" % [antes, after.jump_pies, dive])
+		else:
+			check("SALTO mantenido 0,9 s = se prepara y se tira de cabeza al soltar, no antes", not antes and prep and dive and not after.jump_pressed, "antes %s · al soltar %s" % [antes, dive])
 	touch.visible = false
 	Settings.trick_controls = old_mode
 	touch.rebuild_moves()
@@ -3947,6 +3957,92 @@ func t_chutada() -> void:
 
 ## Flechas de SALTO (modo gestos): una línea recta desde SALTO hacia cada flecha, y el botón de
 ## esa flecha, hacen su truco con el salto completo y caen limpios.
+## Rodilla más estirada con el cuerpo boca abajo (0,35-0,65 vueltas) y la peor "A": cadera doblada con las piernas rectas.
+func _rodilla_en_vuelta(corre: bool, press: int, pat := "") -> Dictionary:
+	var o := Vector3(0, 60, 0)
+	await place(o + Vector3(0, 0.05, 14.0 if corre else 5.4), Vector3.FORWARD)
+	moves.clear(); landings.clear()
+	var st := {"f": -1, "rod": 999.0, "a": -99.0}
+	await run(func(i, f):
+		i.move = Vector2(0, 1.0 if corre else 0.0); i.sprint = corre
+		if st.f < 0 and f > 5 and (not corre or player.global_position.z < o.z + 6.4):
+			st.f = f
+			if pat == "": i.flip_press = press
+			else: i.pattern = {"id": pat, "side": 1}
+		var tr = player.tricks
+		if st.f >= 0 and player.state == PlayerController.State.AIR and tr.active:
+			var v: float = maxf(absf(tr.total_pitch), absf(tr.total_roll)) / TAU
+			for sd in ["l", "r"]:
+				var k := -rad_to_deg((game.rig.joints["knee_" + sd] as Node3D).rotation.x)
+				var c := rad_to_deg((game.rig.joints["hip_" + sd] as Node3D).rotation.x)
+				if v > 0.35 and v < 0.65: st.rod = minf(st.rod, k)
+				if v > 0.3 and v < 0.95: st.a = maxf(st.a, c - k),
+		400, func(): return st.f >= 0 and _f - st.f > 30 and player.state == PlayerController.State.GROUND)
+	return st
+
+func _suelo_alto(c: Vector3, t: Vector3) -> StaticBody3D:
+	var b := StaticBody3D.new(); var cs := CollisionShape3D.new(); var x := BoxShape3D.new()
+	x.size = t; cs.shape = x; b.add_child(cs); game.add_child(b); b.global_position = c
+	return b
+
+## Los mortales van siempre encogidos, caigan de la altura que caigan; estirado solo con el botón PLANCHA, y sin que se quede puesto.
+func t_plancha() -> void:
+	var a := _suelo_alto(Vector3(0, 59.5, 15), Vector3(20, 1, 20))
+	var b := _suelo_alto(Vector3(0, 55.5, -20), Vector3(20, 1, 50))
+	for corre in [false, true]:
+		var m := await _rodilla_en_vuelta(corre, -2)
+		check("Mortal atrás desde 4 m (%s): encogido (rodilla %.0f°) y sin hacer la A (%.0f°)" % ["corriendo" if corre else "parado", m.rod, m.a], m.rod > 80.0 and m.a < 25.0, str(moves))
+	var p := await _rodilla_en_vuelta(false, 99, "plancha")
+	check("Botón PLANCHA: estirado (rodilla %.0f°) y cae de pie" % p.rod, p.rod < 40.0 and "Layout" in moves and (landings.is_empty() or landings[-1].quality != "crash"), str(moves))
+	game.rig._plancha = 1.0
+	for q in [0, -2]:
+		var m2 := await _rodilla_en_vuelta(true, q)
+		check("Después de la plancha, el siguiente mortal (%s) vuelve encogido (%.0f°)" % ["lateral" if q == 0 else "atrás", m2.rod], m2.rod > 80.0, str(moves))
+	a.queue_free(); b.queue_free()
+
+## Quien ya ha saltado hacia un obstáculo cae encima o delante; el pasavallas es de quien llega corriendo y pulsa cerca.
+func t_ya_saltado() -> void:
+	var a := _suelo_alto(Vector3(0, 59.5, 0), Vector3(20, 1, 60))
+	for alto: float in [0.6, 1.1]:
+		for fondo: float in [0.4, 3.0]:
+			var c := _suelo_alto(Vector3(0, 60.0 + alto * 0.5, -fondo * 0.5), Vector3(6, alto, fondo))
+			for d: float in [1.3, 2.6, 3.6, 4.6]:
+				await place(Vector3(0, 60.05, d + 9.0), Vector3.FORWARD)
+				moves.clear()
+				var st := {"f": -1, "v": false, "y": 0.0}
+				await run(func(i, f):
+					i.move = Vector2(0, 1.0 if st.f < 0 or player.state != PlayerController.State.GROUND or f - st.f < 12 else 0.0); i.sprint = true
+					if st.f < 0 and player.global_position.z <= d:
+						st.f = f; i.jump_pressed = true; i.jump_pies = 1
+					if st.f >= 0 and player.state in [PlayerController.State.VAULT, PlayerController.State.CLIMB_UP]: st.v = true,
+					320, func(): return st.f >= 0 and _f - st.f > 25 and player.state == PlayerController.State.GROUND)
+				if d < 2.0:
+					check("Corriendo y SALTO cerca (%.1f m) de %.1f × %.1f m: parkour" % [d, alto, fondo], st.v, str(moves))
+				else:
+					check("SALTO desde %.1f m a %.1f × %.1f m: cae encima, sin parkour en el aire (y %.2f)" % [d, alto, fondo, player.global_position.y - 60.0],
+						not st.v and player.global_position.y - 60.0 > alto - 0.1, str(moves))
+			c.queue_free()
+			await frames(2)
+	a.queue_free()
+
+## Al salir de un desafío la prueba deja de existir: ni devuelve a su salida ni deja su agua en las Ruinas.
+func t_sale_de_prueba() -> void:
+	ChallengePark.start(game, String(ChallengePark.LIST[0].id))
+	await frames(20)
+	game._tick_resume(60.0)
+	var r = SaveData.records.get("resume", {})
+	var lejos: bool = not (r is Dictionary) or r.is_empty() or Vector3(float(r.get("x", 0)), 0, float(r.get("z", 0))).distance_to(ChallengePark.ORIGIN) > 30.0
+	game.ui.menu_requested.emit()
+	await frames(3)
+	game.start_mode("freerun")
+	await frames(30)
+	check("Salir de un desafío: la prueba se cierra y no te devuelve a ella", ChallengePark.current == null and lejos and player.global_position.distance_to(ChallengePark.ORIGIN) > 30.0, str(player.global_position))
+	var agua: int = player.water_volumes.size()
+	game.drop_city()
+	check("Al ir a otra región no queda agua invisible de la ciudad (%d → %d)" % [agua, player.water_volumes.size()], agua > 0 and player.water_volumes.is_empty(), "")
+	game.ensure_city()
+	await frames(5)
+
 func t_salto_arrows() -> void:
 	var touch: TouchControls = game.ui.touch
 	var old_mode := Settings.trick_controls
@@ -3956,7 +4052,7 @@ func t_salto_arrows() -> void:
 	touch.size = Vector2(1542, 720)
 	game.router.scripted = Callable()
 	var expect := {"chutada": "Chutada", "webster": "Webster|Frontflip", 
-		"palm": "", "wall_flip": "", "roundoff": "Round-off", "bhs": "Flic|Back Handspring", "cartwheel": "Cartwheel", "scoot": "Scoot"}
+		"palm": "", "wall_flip": "", "roundoff": "Round-off", "bhs": "Flic|Back Handspring", "cartwheel": "Cartwheel", "scoot": "Scoot", "plancha": "Layout"}
 	var ids := range(TouchControls.FLIP_BTNS.size()).map(func(i): return TouchControls.arrow_id(i))
 	check("Sin botón para lo que ya sale solo: gainer, cork, piru, doble mortal y dive roll",
 		not ["gainer", "cork", "full", "double_back", "dive_roll"].any(func(x): return x in ids), str(ids))

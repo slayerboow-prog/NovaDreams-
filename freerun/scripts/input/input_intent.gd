@@ -39,6 +39,7 @@ var flip_press := 99            # botón de mortal pulsado (sector: -2 atrás ·
 var flip_held := false          # botón de mortal mantenido (carga del salto)
 var one_foot := false           # botón 1 PIE (flanco): la próxima recepción es a un pie
 var kong_hold := false         # SALTO mantenido: al llegar al obstáculo sale el kong
+var jump_pies := 0             # SALTO: 1 = toque (sale con una pierna) · 2 = mantenido (con las dos) · 0 = sin decir
 var jump_charge := 0.0          # SALTO: tiempo mantenido antes de soltar (impulso)
 
 func clear_edges() -> void:
@@ -49,6 +50,7 @@ func clear_edges() -> void:
 	flip_press = 99
 	one_foot = false
 	jump_charge = 0.0
+	jump_pies = 0
 	jump_pressed = false
 	action_pressed = false
 	flick = Vector2.ZERO
@@ -73,4 +75,4 @@ func copy_from(o: InputIntent) -> void:
 	twist = o.twist; stick_twist = o.stick_twist; twist_forma = o.twist_forma; twist_held = o.twist_held; rot_flick = o.rot_flick
 	skill_request = o.skill_request; double_flip = o.double_flip; cork_request = o.cork_request
 	butterfly_request = o.butterfly_request; skill_hold = o.skill_hold; kong_hold = o.kong_hold
-	pattern = o.pattern; twist_loops = o.twist_loops; giro_sector = o.giro_sector; giro = o.giro; flip_press = o.flip_press; flip_held = o.flip_held; one_foot = o.one_foot; jump_charge = o.jump_charge
+	pattern = o.pattern; twist_loops = o.twist_loops; giro_sector = o.giro_sector; giro = o.giro; flip_press = o.flip_press; flip_held = o.flip_held; one_foot = o.one_foot; jump_charge = o.jump_charge; jump_pies = o.jump_pies

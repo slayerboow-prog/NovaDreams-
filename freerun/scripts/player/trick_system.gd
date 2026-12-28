@@ -157,6 +157,7 @@ func reset(kind := "run", speed := 0.0) -> void:
 	post_twist_flip = false
 	apura = false
 	forma = 0
+	plancha = false
 	twist_end_at = -1.0
 	tb_meta = INF
 	clava_al_soltar = false
@@ -550,13 +551,10 @@ static func _peso(k: float, vueltas: int, entra := false, dentro := false) -> fl
 	var fin := 0.7 if vueltas <= 1 else 0.8
 	return lerpf(0.6, 1.0, smoothstep(0.0, 0.16, k)) * lerpf(1.0, fin, smoothstep(0.7, 1.0, k))
 
-## 0..1: con mucho vuelo por delante el mortal gira despacio, y un cuerpo que gira despacio va estirado
-## (plancha), no hecho una bola.
+## EN PLANCHA solo si el jugador lo pide (botón PLANCHA): cualquier otro mortal va agrupado, caiga de donde caiga.
+var plancha := false
 func estirado() -> float:
-	if not reparte() or _mortal_t0 < 0.0 or style == "side" or dir.twist != 0:
-		return 0.0
-	var medio: float = TAU * maxf(maxf(goal.pitch, goal.roll), 1.0) / maxf(air_time - _mortal_t0 + _time_left, 0.1)
-	return smoothstep(6.2, 4.3, medio)
+	return 1.0 if plancha and active and dir.pitch != 0 and dir.twist == 0 else 0.0
 
 ## Sideflip: primero se sube recto y el giro arranca ya en el aire, al meter las rodillas.
 func _primero_sube(k: float) -> float:
@@ -1427,6 +1425,8 @@ func evaluate() -> Dictionary:
 		difficulty += 0.4
 	if tq > 0 and tq % 2 == 1:
 		difficulty += 0.3
+	if plancha and name in ["Backflip", "Gainer", "Ledge Backflip"]:
+		name = "Layout"
 	return {"name": name, "difficulty": difficulty, "chain": linked, "from": takeoff_detail if linked else "", "flips": c.pn, "rolls": c.rn, "spins": c.sn,
 		"twist_halves": c.th, "twist_quarters": tq if tq >= 0 else c.th * 2, "air_time": air_time}
 
@@ -1436,7 +1436,7 @@ func live_name() -> String:
 	if not e.is_empty():
 		return e.name
 	match style:
-		"back": return "Gainer" if takeoff_speed > 4.0 else "Backflip"
+		"back": return "Layout" if plancha else ("Gainer" if takeoff_speed > 4.0 else "Backflip")
 		"front": return "Webster" if takeoff_speed > 4.0 else "Frontflip"
 		"side": return "Sideflip"
 		"aerial": return "Aerial"
