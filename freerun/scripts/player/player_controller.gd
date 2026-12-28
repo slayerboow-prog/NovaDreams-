@@ -418,6 +418,7 @@ func _set_state(s: int) -> void:
 	if old == State.SLIDE:
 		_set_capsule(CAPSULE_HEIGHT)
 	if s != State.GROUND:
+		subida.act = false
 		rail = {}
 	if s != State.AIR:
 		rail_hop = {}
@@ -540,6 +541,10 @@ func _physics_process(dt: float) -> void:
 	jump_buffer = t.jump_buffer_time if intent.jump_pressed else maxf(0.0, jump_buffer - dt)
 	if intent.jump_pressed and air_kind == "stride" and state == State.AIR:
 		jump_buffer = 0.28                   # en plena zancada el dedo puede adelantarse un poco
+	if intent.jump_pressed or intent.jump_held or intent.jump_charge > 0.0:
+		con_salto = true
+	elif state == State.GROUND and jump_load <= 0.0 and jump_buffer <= 0.0 or state == State.SKILL and skill.is_empty():
+		con_salto = false
 	zancada.tick(dt)
 	roll_buffer = t.roll_window if intent.action_pressed else maxf(0.0, roll_buffer - dt)
 	if intent.flick != Vector2.ZERO:
@@ -601,7 +606,11 @@ func _physics_process(dt: float) -> void:
 	if state == State.GROUND and _wade_too_deep():
 		return
 	match state:
-		State.GROUND: _state_ground(dt)
+		State.GROUND:
+			if subida.act and (jump_buffer > 0.0 or vault_buffer > 0.0 or flick_timer > 0.0 or cork_buffer > 0.0 or dive_buffer > 0.0 or stun > 0.0 or intent.flip_press != 99):
+				subida.corta()
+			if subida.act: subida.tick(dt)
+			else: _state_ground(dt)
 		State.AIR: _state_air(dt)
 		State.VAULT: _state_vault(dt)
 		State.WALLRUN: _state_wallrun(dt)
@@ -622,13 +631,13 @@ func _physics_process(dt: float) -> void:
 			tricks.sin_giro = vuelo_sin_giro
 			ritmo_lado = -ritmo_lado
 		if air_kind in ["run", "stand"] and not buoy_air and not buoy_aimed and tricks.air_time < 0.4 \
-				and velocity.y > 0.0 and not vuelo_flojo and _aim_flip_at_rail():
+				and velocity.y > 0.0 and not vuelo_flojo and con_salto and _aim_flip_at_rail():
 			pass                                   # mortal hacia una valla/barra: cae encima
 		elif air_kind in ["run", "stand"] and not buoy_air and not buoy_aimed and tricks.air_time < 0.4:
 			# Un mortal convierte la carrera en giro y altura: no sale lanzado hacia delante
 			var cap := maxf(flip_hs_cap(), flip_over_hs)   # (salvo para pasar un obstáculo)
 			flip_air_cap = cap
-			var gap_hs := _flip_gap_hs(cap)
+			var gap_hs := _flip_gap_hs(cap) if con_salto else -1.0
 			var hvf := horizontal_velocity().limit_length(cap)
 			if gap_hs > 0.0:
 				hvf = ObstacleSensor.flat(horizontal_velocity()).normalized() * gap_hs   # se lanza al otro muro
@@ -842,7 +851,7 @@ func _state_ground(dt: float) -> void:
 			if ritmo in ["", "bien"] and not chain.active():
 				# SIDE FLIP con un escalón o muro bajo delante: manda sobre pasarlo con parkour
 				_prepare_side_turn(spd)
-				if side_turn > 0.0 and apoyo_lat.intenta(side_travel, spd, "run" if spd > 3.0 else "stand"):
+				if side_turn > 0.0 and con_salto and apoyo_lat.intenta(side_travel, spd, "run" if spd > 3.0 else "stand"):
 					jump_flip = _flip_kind(maxf(spd, 1.0))
 					return
 				side_turn = 0.0
@@ -1140,7 +1149,8 @@ func _takeoff(kind: String) -> void:
 		if chutada_q:
 			_make_chutada()
 			tricks.giro_entrada = 0.0 if sale_uno else 1.0        # la diagonal ya se ha hecho en el paso
-			_aim_flip_at_edge()
+			if con_salto:
+				_aim_flip_at_edge()
 		else:
 			_make_cork()
 		cork_buffer = 0.0
@@ -1177,7 +1187,8 @@ func _takeoff(kind: String) -> void:
 	flip_over_hs = 0.0
 	if flip_over_q:
 		flip_over_q = false
-		_flip_over_obstacle()
+		if con_salto:
+			_flip_over_obstacle()
 
 ## Mortal pedido delante de un obstáculo (sin vault): el despegue lleva la altura y el avance justos
 ## para pasar por encima (como un atleta que salta el muro con el mortal), sin pasar del salto máximo.
@@ -1347,6 +1358,7 @@ const EDGE_PUSH := 0.6
 var edge_push_t := 0.0
 var at_edge := false
 var escalera := Escalera.new(self)
+var subida := Subida.new(self)
 var apoyo_lat := ApoyoLateral.new(self)
 var stair_runs: Array = []          # [inicio, fin, ancho] de cada escalera del mundo
 var on_stairs := false
@@ -1433,7 +1445,7 @@ func _edge_flip_assist(style: String, spd: float) -> void:
 	if sgn == 0.0:
 		return
 	var dir := facing * sgn
-	for d: float in [0.25, 0.5, 0.75, 1.0, 1.3]:
+	for d: float in ([0.25, 0.5, 0.75, 1.0, 1.3] if con_salto else [0.25, 0.5]):      # sin SALTO, solo si los 40 cm darían en el canto
 		if sensor.ground_below(global_position + dir * d + Vector3.UP * 0.6, 4.0) < global_position.y - EDGE_DROP:
 			var need := clampf((d + 0.4) * t.gravity / (2.0 * maxf(velocity.y, 2.5)), 0.9, 2.4)      # lo justo para librar el borde
 			var along := Vector3(velocity.x, 0, velocity.z).dot(dir)
@@ -1496,6 +1508,9 @@ func mortal_hs(vy: float, pisada: float, avanza := false) -> float:
 	var hs := lerpf(MORTAL_QUIETO, MORTAL_CORRE, k) / maxf(2.0 * vy / t.gravity, 0.45)
 	hs = maxf(hs, borde_hs)
 	return maxf(hs, FLIP_HS_NEAR) if avanza else hs
+## Un mortal solo se lanza hacia un obstáculo (caer encima, pasarlo, cruzar un hueco) si se pulsa SALTO: antes, a la vez o manteniéndolo.
+## Con el botón de mortal a secas avanza lo suyo (40 cm parado, 1,70 m corriendo).
+var con_salto := false
 var borde_hs := 0.0                      # al filo de una caída: lo justo para librar el canto
 var mortal_avanza := false              # chutada, gainer, aerial, mariposa: su técnica ya lleva avance propio
 var batida_hs := 0.0                    # velocidad con la que se pisó el despegue
@@ -1604,7 +1619,7 @@ func _precision_jump() -> void:
 ## Salto (normal o con mortal) en dirección a una boya: el juego entiende que quieres caer
 ## encima y ajusta la trayectoria (dirección y fuerza) para llegar justo a su parte de arriba.
 func _aim_at_buoy() -> void:
-	if buoys.is_empty():
+	if buoys.is_empty() or not con_salto:
 		return
 	var hv := horizontal_velocity()
 	var dir := hv.normalized() if hv.length() > 0.6 else ObstacleSensor.flat(facing).normalized()
@@ -5225,15 +5240,8 @@ func _rail_hop_tick(dt: float) -> void:
 			last_landing = {"quality": "perfect", "impact": 7.0, "precision": true, "trick": {}, "rolled": false, "hard": false, "error": 0.0}
 		var llega := ObstacleSensor.flat(velocity)
 		# SALTO pulsado justo antes de caer: enlaza el siguiente sin parada; los toques de más atrás no cuentan
-		jump_buffer = 0.12 if not h.has("sigue") and jump_buffer > 0.0 and intent.move.length() > 0.3 else 0.0
+		jump_buffer = 0.12 if jump_buffer > 0.0 and intent.move.length() > 0.3 else 0.0
 		velocity = Vector3.ZERO
-		if h.has("sigue"):                         # subida automática: apoya una pierna y sigue andando
-			velocity = (h.face as Vector3) * float(h.sigue)
-			_set_state(State.GROUND)
-			zancada.recibe(2.2, velocity, true, false)
-			zancada.ventana = 0.0
-			_emit_move("Step Up", 1.0, {"difficulty": 0.05})
-			return
 		_set_state(State.GROUND)
 		if h.get("ancho", false) and intent.move.length() > 0.3 and wish_dir().normalized().dot(h.face) > 0.5:
 			velocity = llega.limit_length(maxf(batida_hs, 2.0)) * 0.9      # hay sitio y sigue empujando: cae y sigue corriendo

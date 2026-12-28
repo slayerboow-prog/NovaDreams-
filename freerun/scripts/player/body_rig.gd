@@ -1061,7 +1061,7 @@ func _process(dt: float) -> void:
 		pivot.global_position.y -= player.canto_vis
 		if not _dry:
 			player.canto_vis = maxf(player.canto_vis - maxf(player.canto_vis * 12.0, 0.6) * dt, 0.0)
-	if mocap_active != "rendija":            # el hueco está medido: pasa entero sin tocar
+	if mocap_active != "rendija" and not (player.subida.act and human != null and human.subida != null):      # subiendo un muro bajo los pies los pone AtletaSubida · el hueco está medido: pasa entero sin tocar
 		_depenetrate(st)
 	if st == PlayerController.State.VAULT:
 		_centro = masa() - global_position              # (lo usa _gira_en_centro al soltar las manos)
@@ -1156,6 +1156,8 @@ func _process(dt: float) -> void:
 			human.choque = AtletaChoque.new(human)
 			human.escalera = AtletaEscalera.new(human)
 			human.baja_escalera = player.escalera
+			human.subida = AtletaSubida.new(human)
+			human.sube_muro = player.subida
 			human.muro = AtletaMuro.new(human)
 			human.trepa = AtletaTrepa.new(human)
 		if human.choque:
@@ -2864,6 +2866,9 @@ func _mocap_run_pose(p: Dictionary, spd: float, dt: float) -> void:
 	if human.escalera and human.escalera.w > 0.3 and player.escalera.act:      # bajando escaleras el paso lo marcan los peldaños
 		if _fase_izq < 0.0: _fase_izq = _busca_fase_izq()
 		phase = lerp_angle(phase, PI * (human.escalera.fase + 0.15) + _fase_izq, human.escalera.w)
+	elif human.subida and human.subida.w > 0.1 and player.subida.act:
+		if _fase_izq < 0.0: _fase_izq = _busca_fase_izq()
+		phase = lerp_angle(phase, PI * (human.subida.fase + 0.15) + _fase_izq, human.subida.w)
 	elif human.muro and human.muro.w > 0.1:
 		if _fase_izq < 0.0: _fase_izq = _busca_fase_izq()
 		phase = lerp_angle(phase, PI * (human.muro.fase + 0.15) + _fase_izq, human.muro.w)
@@ -2950,6 +2955,7 @@ func _tronco(p: Dictionary, spd: float, w: float) -> void:
 		libre = clampf((de.distance_to(da.position) - 1.0) / 1.4, 0.0, 1.0)
 	if human and human.escalera: libre *= 1.0 - human.escalera.w
 	if human and human.muro: libre *= 1.0 - human.muro.w
+	if human and human.subida: libre *= 1.0 - human.subida.w
 	_tronco_libre = lerpf(_tronco_libre, libre, 1.0 - exp(-9.0 * dt))
 	_tronco_w = w
 	var fin: float = deg_to_rad(TRONCO_FASES[-1][1])

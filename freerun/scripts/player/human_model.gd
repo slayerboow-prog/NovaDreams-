@@ -850,6 +850,7 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 	if _limit_speed() and brazos and brazos.activo: brazos.aplica(0.0)      # el tope de giro los había vuelto a meter en las piernas
 	if choque:
 		if escalera: escalera.aplica(baja_escalera, get_process_delta_time())
+		if subida: subida.aplica(sube_muro, get_process_delta_time())
 		if muro: muro.aplica(muro_n, muro_p, muro_v, get_process_delta_time())
 		if trepa: trepa.aplica(trepa_n, trepa_p, get_process_delta_time())
 		choque.aplica(get_process_delta_time())
@@ -1202,6 +1203,8 @@ var capa_suelo := Vector3.ZERO
 var capa_rumbo := Vector3.FORWARD
 var escalera: AtletaEscalera         # pies clavados en los peldaños al bajar escaleras
 var baja_escalera: Escalera
+var subida: AtletaSubida             # pies clavados al subir un muro bajo
+var sube_muro: Subida
 var muro: AtletaMuro                   # correr por la pared
 var muro_n := Vector3.ZERO
 var muro_p := Vector3.ZERO

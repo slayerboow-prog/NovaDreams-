@@ -171,6 +171,8 @@ func _run_all() -> void:
 	await t_mortal_avance()
 	await t_doble_dominado()
 	await t_pulso_giro()
+	await t_sube_pies()
+	await t_mortal_con_salto()
 	await t_gesture_layout()
 	await t_twist_zones()
 	await t_chutada_walls()
@@ -3318,8 +3320,8 @@ func t_mortal_columnas() -> void:
 
 ## Control en el aire durante los mortales: en el sitio sin joystick, o llevándolo con el joystick.
 func t_air_control() -> void:
-	for cc in [["sin joystick: cae casi en el mismo sitio", Vector2.ZERO, 0.0, 0.6], ["joystick adelante: avanza en el aire", Vector2(0, 1), 1.1, 99.0],
-			["joystick atrás: retrocede en el aire", Vector2(0, -1), -99.0, -1.0]]:
+	for cc in [["sin joystick: cae casi en el mismo sitio", Vector2.ZERO, 0.0, 0.6], ["joystick adelante: avanza en el aire", Vector2(0, 1), 0.25, 0.7],
+			["joystick atrás: retrocede en el aire", Vector2(0, -1), -0.7, -0.25]]:
 		await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
 		var p0 := player.global_position
 		var mv: Vector2 = cc[1]
@@ -7670,6 +7672,7 @@ func t_flip_rules() -> void:
 	var fs := {"on": false}
 	await run(func(i, f):
 		i.move = Vector2(0, 0.6) if f < 30 else Vector2.ZERO
+		i.jump_held = f >= 30 and f < 36          # con SALTO: se lanza a la valla
 		if f == 30:
 			i.pattern = {"id": "front", "ok": true, "kind": "pattern", "side": 1}
 		fs.on = fs.on or (player.state == PlayerController.State.GROUND and not player.rail.is_empty() and player.global_position.y > 0.9), 200,
@@ -7694,6 +7697,7 @@ func t_flip_over_fence() -> void:
 		var st := {"crash": false, "maxy": 0.0}
 		await run(func(i, f):
 			i.move = Vector2(0, float(cfg[1]))
+			i.jump_held = f >= 24 and f < 30          # lanzarse a un obstáculo pide SALTO
 			if f == 24:
 				i.pattern = {"id": String(cfg[0]), "ok": true, "kind": "pattern", "side": 1}
 			st.maxy = maxf(st.maxy, player.global_position.y)
@@ -10069,12 +10073,62 @@ func t_sube_solo() -> void:
 			i.move = Vector2(0, caso[2])
 			st.y = maxf(st.y, player.global_position.y)
 			st.salto = maxf(st.salto, absf(player.global_position.y - st.py) if _f > 5 else 0.0)
-			st.py = player.global_position.y, 260, func(): return player.global_position.z < 28.6)
+			st.py = player.global_position.y, 330, func(): return player.global_position.z < 28.6)
 		var sube: bool = "Step Up" in moves and player.global_position.z < 29.5
 		check("Obstáculo de %d cm y %.1f m de fondo, joystick %.2f: %s" % [int(float(caso[0]) * 100.0), caso[1], caso[2], "lo sube solo y sigue" if caso[3] else "no lo sube solo"],
 			sube == caso[3] and st.salto < 0.16 and bails.is_empty(), "%s z %.2f alto %.2f" % [moves, player.global_position.z, st.y])
 		b.queue_free()
 		await get_tree().physics_frame
+
+## Muro casi a la rodilla: sube un pie y luego el otro, cada uno clavado mientras carga, sin saltar (andando siempre hay un pie apoyado).
+func t_sube_pies() -> void:
+	for caso in [[0.2, 0.45], [0.45, 0.45], [0.45, 1.0]]:
+		var bx := BoxShape3D.new()
+		bx.size = Vector3(4.0, caso[0], 4.0)
+		var b := _bloque(Vector3(-35, float(caso[0]) * 0.5, 28.0), bx)
+		await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
+		var sk: Skeleton3D = game.rig.human.skeleton
+		var st := {"l": -1, "r": -1, "aire": 0, "n": 0, "dy": 0.0, "py": 0.0, "salto": false, "desl": 0.0, "pl": Vector3.INF, "pr": Vector3.INF, "dentro": 0.0}
+		await run(func(i, f):
+			i.move = Vector2(0, caso[1])
+			st.dy = maxf(st.dy, absf(player.global_position.y - st.py) if f > 5 else 0.0)
+			st.py = player.global_position.y
+			if not player.subida.act: return
+			st.n += 1
+			st.salto = st.salto or player.state != PlayerController.State.GROUND
+			var pisa := false
+			for sd in ["l", "r"]:
+				var q: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("ball_" + sd)).origin
+				var arriba: bool = q.z < 29.98 and q.y < float(caso[0]) + 0.06
+				if arriba and st[sd] < 0: st[sd] = f
+				if arriba or q.y < 0.07: pisa = true
+				if q.z < 29.95: st.dentro = maxf(st.dentro, float(caso[0]) - q.y)
+				var clave: String = "p" + sd
+				if arriba and st[clave] != Vector3.INF and f - st[sd] > 7 and f - st[sd] < 13: st.desl = maxf(st.desl, (q - (st[clave] as Vector3)).length())
+				st[clave] = q if arriba else Vector3.INF
+			if not pisa: st.aire += 1, 300, func(): return player.global_position.z < 28.6)
+		var entre: int = absi(int(st.l) - int(st.r))
+		check("Muro de %d cm, joystick %.2f: sube un pie y luego el otro (%d fotogramas entre los dos), sin saltar" % [int(float(caso[0]) * 100.0), caso[1], entre],
+			st.l > 0 and st.r > 0 and entre >= 6 and not st.salto and st.dy < 0.12 and st.dentro < 0.03 and st.desl < 0.03 and st.aire <= (2 if caso[1] < 0.6 else 12), str(st))
+		b.queue_free()
+		await get_tree().physics_frame
+
+## Sin SALTO un mortal avanza lo suyo aunque haya un obstáculo a tiro; con SALTO se lanza a él.
+func t_mortal_con_salto() -> void:
+	var bx := BoxShape3D.new()
+	bx.size = Vector3(3.0, 0.6, 0.35)
+	var a := _bloque(Vector3(-35, 0.3, 22.0), bx)
+	var b := _bloque(Vector3(-35, 0.3, 19.5), bx)
+	for salto in [false, true]:
+		await place(Vector3(-35, 0.7, 22.0), Vector3.FORWARD)
+		await run(func(i, f): pass, 20)
+		landings.clear()
+		await run(func(i, f):
+			i.jump_held = salto and f < 12
+			if f == 4: i.flip_press = 2, 200, func(): return landings.size() > 0)
+		var d := 22.0 - player.global_position.z
+		check("Mortal parado de murito a murito %s: %.2f m" % ["con SALTO se lanza al otro" if salto else "sin SALTO avanza solo lo suyo", d], (absf(d - 2.5) < 0.25) if salto else d < 1.2, str(player.global_position))
+	a.queue_free(); b.queue_free()
 
 ## AGARRAR del táctil: solo acciona mecanismos y objetos; ni trepa ni se cuelga.
 func t_boton_agarrar() -> void:
