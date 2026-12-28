@@ -1824,6 +1824,7 @@ func _state_air(dt: float) -> void:
 		# Recién soltado de la barra: el joystick venía empujando el balanceo (con la cámara de lado
 		# eso apuntaba a un lado o atrás); no desvía ni frena el salto hasta pasado un momento
 		bar_release_t -= dt
+		recogido = BAR_RECOGE * smoothstep(0.0, 0.45, bar_release_t)
 		wish = Vector3.ZERO
 	if air_kind == "wall" and tricks.air_time < 0.5:
 		# Recién empujado desde la pared (palm flip, wall flip): no se puede volver hacia ella en el
@@ -4015,6 +4016,8 @@ const BAR_DAMP := 0.12
 const BAR_TOPE := 0.95                   # rad: con el cuerpo ya casi horizontal no se puede empujar más
 var bar_catch_cd := 0.0
 var bar_release_t := 0.0
+const BAR_RECOGE := 0.45
+var recogido := 0.0                     # cuánto lleva recogidas las piernas tras soltarse de una barra (m)
 var reubicado := Vector3.ZERO           # lo que ha saltado el punto de referencia sin moverse el cuerpo
 
 var bar_last_piv := Vector3.INF          # barra de la que se acaba de soltar
@@ -4385,11 +4388,12 @@ func _bar_release(piv: Vector3, fwd: Vector3, phi: float, om: float, flip_d: Vec
 	# lo ha subido) y avanza 1-3 m. Soltando en lo alto del vaivén ya se está arriba: aún menos impulso.
 	var h_sw := BAR_LC * (1.0 - cos(clampf(phi, -PI, PI)))   # altura ganada con el balanceo
 	var vf := clampf(0.8 + 0.2 * v_sw, 1.0, 2.6) * (1.1 if good else 1.0)
-	var vy := clampf(1.3 - 0.4 * h_sw, 0.6, 1.3)
+	var vy := clampf(2.3 - 1.2 * h_sw, 0.9, 2.3)       # tirón de brazos: cuanto más abajo se suelta, más hace falta
 	var flip := flip_d != Vector2.ZERO
 	# Sale desde la CADERA (el centro de gravedad), donde está de verdad: con los pies por referencia, al enderezarse el cuerpo
 	# giraba alrededor de ellos y la cadera corría un metro en dos décimas
-	var rel_pos := _bar_safe_pos(piv, fwd, piv + _bar_rot(phi, fwd) * Vector3(0, -(_bar_reach(piv) - 0.95), 0) - Vector3.UP * 0.95)
+	var rel_pos := _bar_safe_pos(piv, fwd, piv + _bar_rot(phi, fwd) * Vector3(0, -(_bar_reach(piv) - 0.95), 0) - Vector3.UP * (0.95 - BAR_RECOGE))
+	recogido = BAR_RECOGE                              # al soltarse recoge las piernas: los pies suben, la cadera no
 	if flip:
 		# Tiempo de vuelo según el balanceo: poco balanceo = un mortal; balanceo grande (soltando
 		# arriba) = da para un doble, nunca para un triple (a ~2 vueltas/s haría falta >1,5 s)
@@ -4400,6 +4404,11 @@ func _bar_release(piv: Vector3, fwd: Vector3, phi: float, om: float, flip_d: Vec
 		vf = clampf(1.0 + 0.2 * v_sw, 1.0, 2.6)
 		if flip_d.y < -0.5 and om < -0.5:
 			vf = -clampf(1.0 + 0.2 * v_sw, 1.0, 2.4)   # mortal atrás con el balanceo hacia atrás: viaja atrás
+	# La cadera sale por detrás de donde iban los pies: el impulso del balanceo cubre esa diferencia y se cae en el mismo sitio
+	var suelo_b := _ground_y_at(rel_pos)
+	var cae := clampf(rel_pos.y - suelo_b, 0.0, 3.0) if suelo_b > -INF else 0.5
+	var vuelo := (vy + sqrt(vy * vy + 2.0 * 9.81 * cae)) / 9.81
+	vf += 0.95 * sin(clampf(phi, -PI * 0.5, PI * 0.5)) / maxf(vuelo, 0.45)
 	velocity = fwd * vf + Vector3.UP * vy
 	if not flip:
 		# Lache a otra barra delante: si está al alcance del balanceo (de 3 m con poco impulso
@@ -5703,7 +5712,13 @@ func _state_skill(dt: float) -> void:
 		if not skill.has("empuje"):
 			skill.empuje = minf(horizontal_velocity().length(), 4.0)
 		skill.empuje = move_toward(float(skill.empuje), 0.0, 26.0 * dt)
-		hv = Vector3.UP.cross(tdir) * pc.x + tdir * (pc.z + float(skill.empuje))
+		if skill.id == "roundoff":
+			# llega corriendo y no frena: de su velocidad a la de la captura, sin que patinen las manos
+			# (desde parado no hay carrerilla: el paso de entrada y el vuelo hasta los pies son más cortos; con las manos apoyadas, igual)
+			if not skill.has("v0"): skill.v0 = minf(horizontal_velocity().length() / 4.0, 1.0)
+			var corto := lerpf(0.3, 1.0, skill.v0) if tc < 0.17 else (lerpf(0.7, 1.0, skill.v0) if tc > 0.43 else 1.0)
+			hv = hv.lerp(Vector3.UP.cross(tdir) * pc.x + tdir * pc.z * corto, smoothstep(-0.02, 0.06, tc)) if tc < cc.dur else tdir * float(pw.travel) * float(smp.vel)
+		else: hv = Vector3.UP.cross(tdir) * pc.x + tdir * (pc.z + float(skill.empuje))
 	velocity = Vector3(hv.x, -1.0, hv.z)
 	move_and_slide()
 	if not is_on_floor():

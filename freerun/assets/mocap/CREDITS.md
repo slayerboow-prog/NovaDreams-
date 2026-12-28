@@ -54,3 +54,6 @@ revender las capturas sueltas). Copia en FBX: https://huggingface.co/datasets/gb
 
 `cuerpo/caida_lado_*.json` y `cuerpo/caida_rueda_*.json` (caídas a los lados y levantarse): misma base de datos,
 condiciones y agradecimiento; sujeto 141 toma 33 y sujeto 128 toma 11. Se generan con `tools/mocap/caida_rueda.py`.
+
+`cuerpo/rondada_*.json` (rondada): misma base de datos, condiciones y agradecimiento; sujeto 88 toma 05. Se genera con
+`tools/mocap/rondada.py`.

@@ -98,6 +98,10 @@ static func prepara(r: BodyRig, p: Dictionary, sube: float, baja: float, w: floa
 			"hip_l": Vector3(1.3, 0, -0.08), "hip_r": Vector3(1.15, 0, 0.08), "knee_l": Vector3(-1.55, 0, 0), "knee_r": Vector3(-1.5, 0, 0),
 			"shoulder_l": Vector3(1.15, 0, -0.4), "shoulder_r": Vector3(1.05, 0, 0.4), "elbow_l": Vector3(0.55, 0, 0), "elbow_r": Vector3(0.55, 0, 0)}, sube * w)
 	if baja > 0.0:
-		r._apply(p, {"spine": Vector3(-0.2, 0, 0), "neck": Vector3(-0.1, 0, 0),
-			"hip_l": Vector3(0.36, 0, -0.1), "hip_r": Vector3(0.24, 0, 0.1), "knee_l": Vector3(-0.28, 0, 0), "knee_r": Vector3(-0.22, 0, 0),
-			"shoulder_l": Vector3(0.95, 0, -0.85), "shoulder_r": Vector3(0.85, 0, 0.85), "elbow_l": Vector3(0.4, 0, 0), "elbow_r": Vector3(0.4, 0, 0)}, baja * w)
+		# las piernas llegan recogidas y se van estirando hacia el suelo hasta el último momento; los brazos, abiertos, bajan con el cuerpo
+		var e := _s((0.30 - r.player.time_to_ground()) / 0.22)
+		r._apply(p, {"spine": Vector3(-0.24, 0, 0), "neck": Vector3(-0.1, 0, 0),
+			"hip_l": Vector3(lerpf(1.0, 0.58, e), 0, -0.1), "hip_r": Vector3(lerpf(0.62, 0.36, e), 0, 0.1),
+			"knee_l": Vector3(lerpf(-1.15, -0.58, e), 0, 0), "knee_r": Vector3(lerpf(-0.95, -0.42, e), 0, 0),
+			"shoulder_l": Vector3(lerpf(1.35, 0.6, e), 0, lerpf(-1.05, -0.8, e)), "shoulder_r": Vector3(lerpf(1.15, 0.45, e), 0, lerpf(1.1, 0.8, e)),
+			"elbow_l": Vector3(lerpf(0.65, 0.4, e), 0, 0), "elbow_r": Vector3(lerpf(0.75, 0.45, e), 0, 0)}, baja * w)

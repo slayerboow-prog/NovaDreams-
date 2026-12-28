@@ -464,3 +464,10 @@ Los kongs dobles, largos y con mortal conservan sus apoyos propios. Se mide en `
 - **Kong con mortal atrás:** antes el giro empezaba con las piernas a mitad del obstáculo; se tumbaba 34 cm después del cajón y quedaba cabeza abajo a 1,1 m. Ahora el giro nace del empuje (`kong_flip_s`), que va hacia arriba (2,3 m/s) y frena la carrera (3,3 m/s): boca arriba encima del cajón, cabeza abajo a 40-70 cm del borde y caída de pie.
 - Pruebas nuevas: `--solo=gainer` (12 comprobaciones) y en `--solo=kong` altura de los brazos, tronco y arco. Pendiente: iPhone y visto bueno.
 - **Corregido después (lo encontró la batería):** en el kong con mortal la cadera subía 82 cm al soltar, cuando el empuje da 27, y daba un vaivén si se pedía con las manos ya apoyadas. Ahora sube 34-37 cm en una parábola. La prueba «el cuerpo no se eleva solo» compara con lo que da la velocidad real del empuje (v²/2g + 12 cm); el código anterior la suspende.
+
+## 28-12-2026 · Rondada, barra y caídas
+- **Rondada rehecha con una captura real** (CMU 88_05: una persona entra corriendo, hace la rondada y sale en mortal atrás). El cuerpo pasa inclinado y haciendo curva, no por la vertical; el brazo llega estirado a la primera mano (175°) y el codo cede después; la segunda mano se apoya más adelante y los dos pies bajan juntos mirando hacia atrás. Dura 0,71 s. La anterior, dibujada a mano, forzaba los codos.
+- **Suelta de la barra:** las piernas se recogen y se estiran al llegar; la velocidad al soltar compensa el punto del arco en que se suelta.
+- **Caídas:** las piernas llegan recogidas y buscan el suelo poco a poco.
+- **Pruebas ajustadas:** «Parado» no mide mientras se sacude el polvo (ese gesto sí mueve un pie). «Tras recibir» exige brazos abiertos pero no en T, como se pidió para el equilibrio (antes exigía más de 0,8 rad).
+- Pendiente: visto bueno viendo el vídeo e iPhone.

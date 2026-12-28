@@ -932,7 +932,7 @@ func _process(dt: float) -> void:
 		_apoya_v = move_toward(_apoya_v, 1.0, dt / 0.07)
 	else:
 		_apoya_v = move_toward(_apoya_v, 0.0, dt / 0.16)
-	pivot.position = Vector3(0.0, COM_HEIGHT - body_drop, 0.0) + _vaiven   # (los apoyos desplazan el cuerpo cada fotograma)
+	pivot.position = Vector3(0.0, COM_HEIGHT - body_drop - (player.recogido if st == PlayerController.State.AIR else 0.0), 0.0) + _vaiven   # (los apoyos desplazan el cuerpo cada fotograma)
 	if st == PlayerController.State.GROUND and player.manos_en.has("cuerpo"):
 		pivot.position.z = -float(player.manos_en.cuerpo.adelante)
 	elif st == PlayerController.State.GROUND and _ult_manos.has("hl") and _manos_w > 0.02:
@@ -3229,7 +3229,7 @@ func _vuelo_vivo(p: Dictionary, tr: TrickSystem, ttg: float) -> void:
 				"shoulder_l": Vector3(lerpf(2.35, 0.85, _smooth(av / 0.75)), 0, -0.28), "shoulder_r": Vector3(lerpf(2.25, 0.78, _smooth(av / 0.75)), 0, 0.28),
 				"elbow_l": Vector3(0.45, 0, 0), "elbow_r": Vector3(0.52, 0, 0)}, 0.85 * w)
 			return
-	var c := _smooth((-player.velocity.y - 0.6) / 1.6) * _smooth((ttg - 0.18) / 0.2) * _smooth(tr.air_time / 0.16)
+	var c := _smooth((-player.velocity.y - 0.6) / 1.6) * _smooth((ttg - 0.12) / 0.2) * _smooth(tr.air_time / 0.16)
 	if c <= 0.0 or player.air_kind in ["wall", "dive", "swim"]:
 		return
 	var a := tr.air_time * 10.5
@@ -3753,7 +3753,7 @@ func _pre_land(p: Dictionary, k := 1.0) -> void:
 	var vy := player.velocity.y
 	var cae_en := player.global_position.y + vy * ttg - 0.5 * player.t.gravity * ttg * ttg
 	var des := player.takeoff_y - cae_en
-	Recepciones.prepara(self, p, Recepciones._s((-des - 0.2) / 0.5), Recepciones._s((des - 0.8) / 1.4), _smooth((0.42 - ttg) / 0.2) * _smooth(ttg / 0.05) * k)
+	Recepciones.prepara(self, p, Recepciones._s((-des - 0.2) / 0.5), Recepciones._s((des - 0.8) / 1.4), _smooth((lerpf(0.42, 0.32, Recepciones._s((des - 0.8) / 1.4)) - ttg) / 0.18) * _smooth(ttg / 0.05) * k)
 	var reach := (1.0 - Recepciones._s((absf(des + 0.3) - 0.5) / 0.5)) * _smooth((0.34 - ttg) / 0.14)            # de 0,34 s a 0,2 s del suelo: piernas abajo
 	var absorb := _smooth((0.09 - ttg) / 0.09)           # al contacto: flexiona para amortiguar
 	_apply(p, LAND_REACH, reach * (1.0 - absorb) * k)

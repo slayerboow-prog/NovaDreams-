@@ -3761,7 +3761,7 @@ func t_reference_landings() -> void:
 		func(): return landings.size() > 0 and player.land_timer > 1.0)
 	check("Caída grande (%.1f m/s): recepción a cuatro apoyos con las manos en el suelo" % r.imp,
 		r.imp > 6.0 and r.hands >= 5 and r.gap < 0.1 and landings[-1].quality in ["perfect", "clean"], "frames %d hueco %.2f %s" % [r.hands, r.gap, landings.map(func(l): return l.quality)])
-	check("Tras recibir, brazos abiertos a los lados para equilibrarse", r.arms_out > 0.8, "%.2f" % r.arms_out)
+	check("Tras recibir, brazos abiertos para equilibrarse, sin ponerse en T", r.arms_out > 0.5 and r.arms_out < 1.0, "%.2f" % r.arms_out)
 
 ## Cuerpo con piel: una sola malla continua (tronco, brazos y piernas) cuyo esqueleto sigue a las
 ## articulaciones en todo momento (también en pleno mortal, con la IK de las manos).
@@ -4034,13 +4034,16 @@ func t_parado_vivo() -> void:
 	var st := {"a": INF, "b": -INF, "pies": 0.0, "p0": {}}
 	await run(func(i, f):
 		if f < 150: return
+		if rig.sacude >= 0.0 or rig._peso_w < 1.0:            # sacudirse el polvo sí mueve un pie: se vuelve a medir al acabar
+			st.p0.clear()
+			return
 		var sk: Skeleton3D = rig.human.skeleton
 		var x := ((rig.joints.hip_l as Node3D).global_position.x + (rig.joints.hip_r as Node3D).global_position.x) * 0.5
 		st.a = minf(st.a, x); st.b = maxf(st.b, x)
 		for s in ["l", "r"]:
 			var q: Vector3 = (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("ball_" + s))).origin
 			if not st.p0.has(s): st.p0[s] = q
-			st.pies = maxf(st.pies, q.distance_to(st.p0[s])), 800)
+			st.pies = maxf(st.pies, q.distance_to(st.p0[s])), 1100)
 	check("Parado: cambia el peso de pierna (la cadera se mueve %.1f cm) sin mover los pies (%.1f cm)" % [(st.b - st.a) * 100, st.pies * 100],
 		st.b - st.a > 0.03 and st.b - st.a < 0.12 and st.pies < 0.02, "")
 
