@@ -168,6 +168,8 @@ func _run_all() -> void:
 	await t_plancha()
 	await t_ya_saltado()
 	await t_sale_de_prueba()
+	await t_mortal_avance()
+	await t_doble_dominado()
 	await t_gesture_layout()
 	await t_twist_zones()
 	await t_chutada_walls()
@@ -1545,8 +1547,8 @@ func t_perf_meter() -> void:
 		exact and paused_ok and shown and saved and not pp.visible and not game.get_tree().paused, "")
 	game.router.scripted = _drive
 
-## Desde lo alto de un muro (2 y 3 m) los mortales caen a ≤1,9 m de donde despegan (el vuelo
-## dura más, pero no se desplazan más) y los saltos sin borde delante no salen lanzados.
+## Desde lo alto de un muro (2 y 3 m) se llega más lejos que en llano porque la caída dura más (misma velocidad
+## de despegue), sin que nada salga lanzado.
 func t_drop_distances() -> void:
 	var b := StaticBody3D.new()
 	var c := CollisionShape3D.new()
@@ -1558,7 +1560,7 @@ func t_drop_distances() -> void:
 		bs.size = Vector3(4, h, 4)
 		b.global_position = Vector3(-35, h * 0.5, 40)
 		await frames(2)
-		for tr in [["back", Vector2(0, -1), 1.95], ["front", Vector2(0, 1), 1.95], ["salto", Vector2.ZERO, 3.9]]:
+		for tr in [["back", Vector2(0, -1), 2.95], ["front", Vector2(0, 1), 2.95], ["salto", Vector2.ZERO, 6.5]]:
 			moves.clear()
 			var landed := {"p": Vector3.INF, "t0": Vector3.INF}
 			await place(Vector3(-35, h + 0.1, 41.2), Vector3.FORWARD)
@@ -1580,7 +1582,7 @@ func t_drop_distances() -> void:
 			if d < 0.0 or d > float(tr[2]):
 				ok = false
 	b.queue_free()
-	check("Desde un muro de 2-3 m: mortales a ≤1,95 m y salto sin borde a ≤3,9 m (%s)" % ", ".join(res), ok, "")
+	check("Desde un muro de 2-3 m: la caída alarga el vuelo lo que dice la física, sin salir lanzado (%s)" % ", ".join(res), ok, "")
 
 func t_twist_halves() -> void:
 	var old_mode := Settings.trick_controls
@@ -4043,6 +4045,81 @@ func t_sale_de_prueba() -> void:
 	game.ensure_city()
 	await frames(5)
 
+## Avance de los mortales: en llano 40 cm de parado y 1,70 m corriendo; desde altura, lo que da la gravedad real (9,81 m/s²)
+## a la misma velocidad de despegue durante la caída más larga.
+func t_mortal_avance() -> void:
+	var a := _suelo_alto(Vector3(0, 59.5, -30), Vector3(30, 1, 60))
+	for h: float in [0.0, 3.0]:
+		var b := _suelo_alto(Vector3(0, 59.5 + h * 0.5, 10.0), Vector3(30, 1.0 + h, 20.0))
+		for c in [["atrás", -2, false], ["adelante", 2, false], ["lateral", 0, false], ["atrás", -2, true], ["adelante", 2, true], ["lateral", 0, true]]:
+			var filo: bool = h > 0.0 and not c[2]
+			if filo and c[0] == "lateral":
+				continue
+			await place(Vector3(0, 60.05 + h, 13.0 if c[2] else (0.25 if filo else 5.0)), Vector3.BACK if c[1] == -2 and not c[2] else Vector3.FORWARD)
+			landings.clear()
+			var st := {"n": false, "p": Vector3.INF, "vy": 0.0, "q": Vector3.INF}
+			await run(func(i, f):
+				i.move = Vector2(0, 1.0 if c[2] and st.p == Vector3.INF else 0.0); i.sprint = true
+				if not st.n and f > 5 and (not c[2] or player.global_position.z < 1.6):
+					st.n = true; i.flip_press = c[1]
+				if st.n and st.p == Vector3.INF and player.state == PlayerController.State.AIR:
+					st.p = player.global_position; st.vy = player.velocity.y
+				if st.p != Vector3.INF and st.q == Vector3.INF and player.state != PlayerController.State.AIR: st.q = player.global_position,
+				400, func(): return st.q != Vector3.INF)
+			var d := ObstacleSensor.flat(st.q - st.p).length()
+			var vuelo: float = (st.vy + sqrt(st.vy * st.vy + 2.0 * 9.81 * maxf(st.p.y - st.q.y, 0.0))) / 9.81
+			var toca: float = (1.7 if c[2] else 0.4) * vuelo / (2.0 * st.vy / 9.81)
+			var bien: bool = absf(d - toca) < 0.12 if not filo else (st.q.y < 60.2 and d < 1.6)
+			check("Mortal %s %s desde %.0f m: avanza %.2f m%s" % [c[0], "corriendo" if c[2] else "parado", h, d, " y libra el borde" if filo else " (física: %.2f)" % toca],
+				bien and (landings.is_empty() or landings[-1].quality != "crash"), str(st))
+		b.queue_free()
+		await frames(2)
+	a.queue_free()
+
+func _rondada_y_toques(toques: int, giro: bool) -> void:
+	await place(Vector3(0, 60.05, 6), Vector3.FORWARD)
+	moves.clear(); landings.clear()
+	var st := {"n": 0, "f": 0, "ro": false}
+	await run(func(i, f):
+		i.move = Vector2(0, 1.0 if not st.ro else 0.0); i.sprint = true
+		if f == 40:
+			player._start_skill("roundoff", 1); st.ro = true
+		if player.state == PlayerController.State.SKILL and st.n < toques and f - st.f > 7:
+			st.n += 1; st.f = f; i.flip_press = -2
+		if giro and player.state == PlayerController.State.AIR and player.tricks.active and absf(player.tricks.total.twist) < TAU * 0.8:
+			i.twist = 1.0; i.twist_held = true,
+		300, func(): return not landings.is_empty())
+	await frames(20)
+
+## Doble mortal con tirabuzón: se gana cayendo limpio 5 dobles; dominado, dos toques en la rondada aseguran el doble.
+func t_doble_dominado() -> void:
+	var a := _suelo_alto(Vector3(0, 59.5, -20), Vector3(30, 1, 80))
+	var antes: int = int(SaveData.stats.get("dobles_limpios", 0))
+	SaveData.progress.unlock_all = false
+	SaveData.stats["dobles_limpios"] = 0
+	var avisos := []
+	var oye := func(id): avisos.append(id)
+	player.bloqueado.connect(oye)
+	await _rondada_y_toques(2, true)
+	check("Sin dominar el doble: el tirabuzón no entra en el doble y avisa de lo que falta", avisos == ["double_twist"] and landings.size() > 0 and int(landings[-1].trick.get("twist_halves", 0)) == 0, "%s %s" % [avisos, moves])
+	SaveData.stats["dobles_limpios"] = 4
+	await _rondada_y_toques(2, false)
+	check("Quinto doble limpio: se desbloquea el doble con tirabuzón", Skills.unlocked(SaveData.progress, "double_twist"), "%s %s" % [SaveData.stats.dobles_limpios, landings.map(func(l): return l.quality)])
+	for giro in [false, true]:
+		var bien := 0
+		var nombres := []
+		for n in 3:
+			await _rondada_y_toques(2, giro)
+			if landings.size() > 0 and landings[-1].quality in ["perfect", "clean"] and int(landings[-1].trick.get("flips", 0)) == 2: bien += 1
+			nombres.append([landings[-1].trick.get("name", "") if landings else "-", landings[-1].quality if landings else "-"])
+		check("Dominado: rondada + dos toques%s = doble asegurado (%d de 3)" % [" + GIRO" if giro else "", bien], bien == 3 and (not giro or int(landings[-1].trick.get("twist_halves", 0)) != 0), str(nombres))
+	await _rondada_y_toques(1, false)
+	check("Rondada + un toque sigue siendo un solo mortal", landings.size() > 0 and int(landings[-1].trick.get("flips", 0)) == 1, str(moves))
+	player.bloqueado.disconnect(oye)
+	SaveData.stats["dobles_limpios"] = antes
+	SaveData.progress.unlock_all = true
+	a.queue_free()
+
 func t_salto_arrows() -> void:
 	var touch: TouchControls = game.ui.touch
 	var old_mode := Settings.trick_controls
@@ -4424,7 +4501,8 @@ func t_parkour_move_stick() -> void:
 	var st := {"drawn": false}
 	for k in 240:
 		await get_tree().physics_frame
-		if not st.drawn and player.global_position.z < -3.0:
+		var ob := player.sensor.probe_vault(player.global_position, Vector3.FORWARD, 8.0, player.t.vault_max_height, player.t.vault_min_height)
+		if not st.drawn and not ob.is_empty() and float(ob.dist) < 1.4:      # cerca: desde más lejos, SALTO es caer encima
 			st.drawn = true
 			await _draw_on(touch, 16, _gpts("vault", touch._jump_center(), touch._jump_radius() * 0.9))
 		if st.drawn and moves.any(func(m): return "Vault" in String(m) or "Kong" in String(m)):
@@ -6037,19 +6115,21 @@ func t_feel_fixes() -> void:
 	check("Mortal adelante sobre un giro en marcha: arranca el mortal (%s)" % str(moves), st.pitch == -1, "")
 	# 3 · Mortal atrás parado: se abre antes y con las piernas bajo el cuerpo
 	await place(Vector3(-35, 0.1, 30), Vector3.FORWARD)
-	var sh := {"done": false, "tuck_late": 0.0, "plank": 9.0}
+	var sh := {"done": false, "tuck_late": 0.0, "plank": 9.0, "en_a": -9.0}
 	await run(func(i, f):
 		if not sh.done and f > 2:
 			i.pattern = {"id": "back", "ok": true, "kind": "pattern", "side": 1}
 			sh.done = true
 		var deg := rad_to_deg(absf(player.tricks.total_pitch))
 		if player.state == PlayerController.State.AIR:
-			if deg > 275.0 and deg < 300.0:
+			if deg > 320.0 and deg < 345.0:
 				sh.tuck_late = maxf(sh.tuck_late, -float(game.rig.pose.knee_l.x))
+			if deg > 90.0 and deg < 345.0:
+				sh.en_a = maxf(sh.en_a, float(game.rig.pose.hip_l.x) + float(game.rig.pose.knee_l.x))
 			if deg > 285.0 and deg < 335.0:
 				sh.plank = minf(sh.plank, float(game.rig.pose.hip_l.x)), 160,
 		func(): return sh.done and _f > 20 and player.state == PlayerController.State.GROUND)
-	check("Backflip: a los 275-300° ya saca las piernas (rodilla %.2f rad, no sentado)" % sh.tuck_late, sh.tuck_late < 1.3, "")
+	check("Backflip: a los 320-345° ya baja las piernas (rodilla %.2f rad) y se abre a la vez cadera y rodilla, sin hacer la A (%.0f°)" % [sh.tuck_late, rad_to_deg(sh.en_a)], sh.tuck_late < 1.45 and sh.en_a < 0.45, "")
 	check("Backflip: al abrirse la cadera queda en L, nunca como una tabla (cadera mín. %.2f rad)" % sh.plank, sh.plank > 0.3, "")
 	# 3b · Los dos estilos (normal y de captura real): con el tronco ya casi vertical (inclinación
 	# visible < 35°) las piernas van bajo el cuerpo, nunca al frente como sentado en una silla
@@ -7850,7 +7930,7 @@ func t_dive() -> void:
 		if s5.step == 0 and player.global_position.z < 32.9:
 			i.jump_pressed = true
 			s5.step = 1
-		elif s5.step == 1 and player.state == PlayerController.State.AIR and player.tricks.air_time > 0.1:
+		elif s5.step == 1 and player.state == PlayerController.State.AIR and player.state_time > 0.1:
 			i.pattern = {"id": "dive", "ok": true, "kind": "pattern", "side": 1, "name": "DIVE"}
 			s5.step = 2
 		elif s5.step == 2 and player.air_kind == "dive":
@@ -7868,7 +7948,7 @@ func t_dive() -> void:
 		if s6.step == 0 and player.global_position.z < 32.4:
 			i.jump_pressed = true
 			s6.step = 1
-		elif s6.step == 1 and player.state == PlayerController.State.AIR and player.tricks.air_time > 0.08:
+		elif s6.step == 1 and player.state == PlayerController.State.AIR and player.state_time > 0.08:
 			i.pattern = {"id": "kong", "ok": true, "kind": "parkour", "side": 1, "name": "KONG"}
 			s6.step = 2, 240,
 		func(): return s6.step == 2 and _f > 30 and player.state == PlayerController.State.GROUND and player.state_time > 0.3)

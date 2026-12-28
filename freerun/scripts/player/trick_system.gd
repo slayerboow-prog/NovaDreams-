@@ -29,6 +29,7 @@ var max_flips := 0                     # tope de vueltas del salto (0 = sin tope
 # si se puede meter tirabuzón durante un mortal (combinaciones volteta + tirabuzón)
 var skill_max_flips := 0
 var twist_in_flip := false             # el tirabuzón se reparte dentro del mortal
+var seguro := false                   # doble asegurado (rondada + dos toques, ya dominado): se completa pase lo que pase
 var ground_cap := 0                   # suelo a suelo (sin caída grande): 2 mortales como mucho
 var lock_flip_twist := false
 var goal := {}                       # vueltas pedidas con gestos (no se abre antes de cumplirlas)
@@ -122,6 +123,7 @@ func reset(kind := "run", speed := 0.0) -> void:
 		settled[ax] = false
 		goal[ax] = 0
 	max_flips = 0
+	seguro = false
 	sin_fuerza = 0.0
 	twist_in_flip = false
 	active = false
@@ -898,6 +900,10 @@ func can_add_flip(ax := "") -> bool:
 		lim *= 0.96
 	return left_rot / maxf(_time_left, 0.05) <= lim
 
+## Vueltas de mortal pedidas en este salto.
+func vueltas_pedidas() -> int:
+	return maxi(goal.pitch if dir.pitch != 0 else 0, goal.roll if dir.roll != 0 else 0)
+
 func request_flip(force := false) -> void:
 	apura = tope_mortal() > HUMAN_FLIP_MAX
 	if dir.twist != 0:
@@ -1110,7 +1116,7 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 				_mortal_t0 = air_time - dt
 			var falta: float = goal[ax] * TAU - prog
 			var queda := maxf(raw_left - MORTAL_FIN, dt)
-			var v := minf(_ritmo_mortal(falta, queda, goal[ax]), APURA * 1.1 if apura else HUMAN_FLIP_MAX * minf(spin_bonus, 1.1))
+			var v := minf(_ritmo_mortal(falta, queda, goal[ax]), (22.0 if seguro else APURA * 1.1) if apura or seguro else HUMAN_FLIP_MAX * minf(spin_bonus, 1.1))
 			spotting = falta < TAU * 0.3
 			var da := minf(v * dt, falta)
 			rate[ax] = s * v

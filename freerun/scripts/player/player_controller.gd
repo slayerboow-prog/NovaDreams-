@@ -13,6 +13,7 @@ signal bailed(reason: String)
 signal state_changed(old_state: int, new_state: int)
 signal entered_water(result: Dictionary)
 signal respawned
+signal bloqueado(id: String)             # ha pedido algo que aún no domina
 signal trick_started(style: String)       # empieza un mortal (para la cámara lenta)
 
 enum State { GROUND, AIR, VAULT, WALLRUN, WALLCLIMB, HANG, CLIMB_UP, ROLL, CRASH, SWIM, SKILL, SLIDE }
@@ -239,6 +240,9 @@ var super_jump_q := false               # SUPER SALTO (barra de habilidades): el
 const SUPER_JUMP_VY := 3.2
 var super_hold_t := 0.0                 # SUPER SALTO: salto sostenido entero (sin dedo en SALTO)
 var queued_flip_btn := []               # botón de mortal repetido durante la flexión: [id, sector]
+const DOBLE_SEGURO_T := 0.95            # s de vuelo del doble tras rondada (~1,1 m de subida, como un gimnasta)
+var _desde_rondada := false
+var _aviso_tb := false
 var mad_pre_extra := 0                  # pulsaciones de mortal extra antes de despegar (vueltas más)
 var mad_twisted := false                # tirabuzón hecho con el cuerpo abierto desde la última agrupación
 var one_foot_q := false                  # botón 1 PIE: despega y cae a un pie mientras se encadene antes de 1 s; al apoyar el segundo pie se apaga solo
@@ -623,19 +627,6 @@ func _physics_process(dt: float) -> void:
 		elif air_kind in ["run", "stand"] and not buoy_air and not buoy_aimed and tricks.air_time < 0.4:
 			# Un mortal convierte la carrera en giro y altura: no sale lanzado hacia delante
 			var cap := maxf(flip_hs_cap(), flip_over_hs)   # (salvo para pasar un obstáculo)
-			if flip_hs_cap() <= FLIP_HS_NEAR + 0.01 and flip_over_hs <= 0.0:
-				# Cae a ≤1,85 m de donde despega también desde lo alto de un muro (el vuelo dura más:
-				# antes, desde 3 m, recorría más de 4 m). Lanzarse a sprint completo sí va lejos.
-				var tt := tricks.air_time + time_to_ground()
-				var near_cap := maxf(FLIP_MAX_DIST / maxf(tt, 0.35), 1.1)
-				var hdir := ObstacleSensor.flat(horizontal_velocity()).normalized()
-				# Con la velocidad reducida, ¿caería sobre el mismo muro del que salta? Entonces no
-				# se reduce (se separa del borde para caer abajo con vuelo para sus vueltas)
-				# (punto donde vuelve a la altura del despegue: si ahí aún hay muro, caería en él)
-				var t_back := maxf(2.0 * velocity.y / t.gravity - tricks.air_time, 0.0) + 0.05
-				var gy_short := _ground_y_at(global_position + hdir * (near_cap * t_back - 0.35) + Vector3.UP * 0.5)   # (con el radio del cuerpo)
-				if hdir == Vector3.ZERO or gy_short < takeoff_y - 0.8:
-					cap = minf(cap, near_cap)
 			flip_air_cap = cap
 			var gap_hs := _flip_gap_hs(cap)
 			var hvf := horizontal_velocity().limit_length(cap)
@@ -1165,7 +1156,13 @@ func _takeoff(kind: String) -> void:
 		mad_stage = 2                              # botón de mortal: sale agrupado y girando
 		for i in mad_pre_extra:
 			tricks.request_flip(true)              # pulsado varias veces antes de despegar: doble...
+		if mad_pre_extra > 0 and _desde_rondada and _skill("double_twist"):
+			# DOBLE ASEGURADO: dominado el doble, dos toques durante la rondada dan la altura justa para las dos vueltas
+			# y el mortal se cierra solo; al jugador le queda decidir el tirabuzón
+			tricks.seguro = true
+			velocity.y = maxf(velocity.y, t.gravity * DOBLE_SEGURO_T * 0.5)
 	mad_pre_extra = 0
+	_desde_rondada = false
 	if not queued_flip_btn.is_empty() and tricks.active and state == State.AIR:
 		_air_flip_button(String(queued_flip_btn[0]), int(queued_flip_btn[1]))
 	queued_flip_btn = []
@@ -1300,11 +1297,19 @@ func _do_jump(kind: String, link := {}) -> void:
 		# Mortal en el sitio: sin joystick el empuje de la técnica casi no desplaza (para caer donde
 		# se despega o encima del mismo muro); con el joystick, desplaza. Gainer y aerial siempre avanzan.
 		var aim := 1.0 if takeoff_style in ["gainer", "aerial", "butterfly"] else lerpf(0.3 if takeoff_style == "chutada" else _empuje_quieto(), 1.3 if takeoff_style == "chutada" else 1.0, clampf(intent.move.length() / 0.6, 0.0, 1.0))
+		borde_hs = 0.0
+		mortal_avanza = takeoff_style in ["chutada", "gainer", "aerial", "butterfly", "cork"]
+		var fwd := float(tk.fwd)
+		if not mortal_avanza and takeoff_style != "jump":
+			# de parado, 40 cm: hacia atrás el de atrás y hacia delante los demás (encima de algo pequeño, casi nada)
+			fwd = signf(fwd) * mortal_hs(velocity.y, 0.0)
+			aim = 0.3 if _empuje_quieto() < 0.2 else 1.0
+			slow = 1.0 if spd < 0.8 else 0.0
 		var push_dir := facing
 		if takeoff_style in ["side", "double_side"] and side_travel != Vector3.ZERO:
 			push_dir = side_travel                   # de lado, pero avanzando hacia donde miraba
-		velocity.x += push_dir.x * float(tk.fwd) * slow * aim
-		velocity.z += push_dir.z * float(tk.fwd) * slow * aim
+		velocity.x += push_dir.x * fwd * slow * aim
+		velocity.z += push_dir.z * fwd * slow * aim
 		_edge_flip_assist(takeoff_style, spd)
 	takeoff_style = ""
 	side_travel = Vector3.ZERO
@@ -1430,20 +1435,20 @@ func _edge_flip_assist(style: String, spd: float) -> void:
 	var dir := facing * sgn
 	for d: float in [0.25, 0.5, 0.75, 1.0, 1.3]:
 		if sensor.ground_below(global_position + dir * d + Vector3.UP * 0.6, 4.0) < global_position.y - EDGE_DROP:
-			var need := clampf((d + 0.75) / 0.8, 1.6, 3.4)
+			var need := clampf((d + 0.4) * t.gravity / (2.0 * maxf(velocity.y, 2.5)), 0.9, 2.4)      # lo justo para librar el borde
 			var along := Vector3(velocity.x, 0, velocity.z).dot(dir)
 			if along < need:
 				velocity.x += dir.x * (need - along)
 				velocity.z += dir.z * (need - along)
+			borde_hs = need
 			return
 
 const PRECISION_VY := 3.9               # salto parado: ~0,75 m, para subirse mejor a las cosas
 const JUMP_DIST := 3.0                  # precisión y longitud: "10 pasos" (pies de punta a talón)
 const PRECISION_FLAT := 2.3             # sin borde delante: distancia de un salto de precisión
 const FLIP_HS := 3.8                    # velocidad horizontal máxima de un mortal lanzado a sprint completo (busca distancia)
-const FLIP_MAX_DIST := 1.85            # mortal normal: distancia máxima de despegue a recepción (cualquier altura)
 var flip_air_cap := INF                  # velocidad horizontal máxima del mortal en curso (el joystick dirige, no alarga)
-const FLIP_HS_NEAR := 2.0               # mortal normal (parado o trotando): cae a ≤1,9 m de donde despega
+const FLIP_HS_NEAR := 2.0               # tope de los mortales que ya avanzan de por sí (chutada, gainer, aerial)
 const WALL_FLIP_HS := 1.3               # mortal desde un muro: cae a ≤1,8 m de la pared
 
 ## Mortal corriendo desde un muro hacia otro al otro lado de un hueco: si con el mortal corto
@@ -1478,12 +1483,21 @@ func _flip_gap_hs(cap: float) -> float:
 		d += 0.1
 	return -1.0
 
-## Velocidad horizontal máxima al despegar un mortal: corto salvo a sprint completo (lanzarse lejos).
+## AVANCE DE UN MORTAL. En llano: 40 cm de parado y 1,70 m corriendo (andando, entre medias). De ahí sale la velocidad con la
+## que despega = avance / tiempo que tarda en volver a la altura de los pies (2·vy/g, con g = 9,81 m/s²). En el aire nada
+## frena ni empuja: conserva esa velocidad, y desde más altura cae más lejos porque vuela más tiempo.
+const MORTAL_QUIETO := 0.4
+const MORTAL_CORRE := 1.7
 func flip_hs_cap() -> float:
-	# corto por norma; solo el sprint de verdad (la velocidad con la que pisa, no la ya frenada en la batida) lo lanza lejos
-	var k := maxf((horizontal_velocity().length() - 6.2) / 1.4, (batida_hs - 7.6) / 0.35)
-	var c := lerpf(FLIP_HS_NEAR, FLIP_HS, clampf(k, 0.0, 1.0))
-	return maxf(c, minf(batida_hs, FLIP_HS)) if de_enlace else c        # encadenado: sigue con la velocidad que traía
+	var vy := velocity.y + _air_gravity_base() * tricks.air_time
+	return mortal_hs(vy, batida_hs, mortal_avanza)
+func mortal_hs(vy: float, pisada: float, avanza := false) -> float:
+	var k := clampf((pisada - 0.8) / (t.run_speed * 0.75 - 0.8), 0.0, 1.0)
+	var hs := lerpf(MORTAL_QUIETO, MORTAL_CORRE, k) / maxf(2.0 * vy / t.gravity, 0.45)
+	hs = maxf(hs, borde_hs)
+	return maxf(hs, FLIP_HS_NEAR) if avanza else hs
+var borde_hs := 0.0                      # al filo de una caída: lo justo para librar el canto
+var mortal_avanza := false              # chutada, gainer, aerial, mariposa: su técnica ya lleva avance propio
 var batida_hs := 0.0                    # velocidad con la que se pisó el despegue
 var de_enlace := false                  # el vuelo en curso sale de la recepción de otro mortal
 const PRECISION_MAX_HS := 6.0
@@ -1579,8 +1593,6 @@ func _precision_jump() -> void:
 			dir = ObstacleSensor.flat(tp - global_position).normalized()   # corrige hacia la boya
 		dy = float(edge.dy)
 		jump_target = tp
-	if edge.is_empty():
-		dy = _drop_dy(dir, dist)              # sin borde: los 2,3 m se cuentan hasta el suelo de abajo
 	var b := _ballistic(dist, dy, PRECISION_VY)
 	var hs := minf(float(b[1]), PRECISION_MAX_HS)
 	velocity = dir * hs + Vector3.UP * float(b[0])
@@ -1699,10 +1711,7 @@ func _long_jump() -> void:
 				hs = hs2
 				jump_target = tp
 	if jump_target == Vector3.INF:
-		# Sin borde: la misma distancia que en llano aunque caiga desde lo alto de un muro
-		var ddy := _drop_dy(dir, natural)
-		if ddy < -0.2:
-			hs = minf(hs, natural / ((vy + sqrt(vy * vy - 2.0 * t.gravity * ddy)) / t.gravity))
+		pass                                       # sin borde: vuela con la velocidad que lleva; desde más alto, llega más lejos
 	velocity = dir * hs + Vector3.UP * vy
 	jump_hs = hs
 	_enter_air("long")
@@ -1779,6 +1788,9 @@ func _state_air(dt: float) -> void:
 			velocity.z = 0.0 if low else rail_clear_v.z
 		else:
 			rail_clear_v = Vector3.ZERO
+	if not rail_hop.is_empty() and (dive_air_buffer > 0.0 or (vault_pref_t > 0.0 and vault_pref != "")):
+		rail_hop = {}                              # pide tirarse de cabeza o un pasavallas en pleno salto: manda lo que pide
+		air_kind = "run"
 	if not rail_hop.is_empty() and not _mortal_en_salto():
 		_rail_hop_tick(dt)
 		return
@@ -1807,7 +1819,7 @@ func _state_air(dt: float) -> void:
 		# con precisión encima de otro muro
 		var max_s := maxf(hv.length(), t.run_speed)
 		if tricks.active and air_kind in ["run", "stand"] and not buoy_air:
-			max_s = maxf(hv.length(), minf(FLIP_HS_NEAR, flip_air_cap))    # en un mortal el joystick dirige, no acelera
+			max_s = maxf(hv.length(), flip_air_cap)    # en un mortal el joystick dirige, no acelera
 		if tricks.active and air_kind == "wall":
 			max_s = minf(max_s, maxf(hv.length(), WALL_FLIP_HS))   # mortal de pared: cae cerca del muro
 		if air_kind in ["precision", "long", "stride"] or buoy_aimed:
@@ -1874,7 +1886,14 @@ func _state_air(dt: float) -> void:
 		plancha_t = 0.0
 	if intent.twist_forma != 0 and absf(intent.twist) > TrickSystem.TWIST_DEAD and not twist_lock:
 		tricks.forma = intent.twist_forma
-	tricks.twist_input(0.0 if (twist_lock or dive_air) else intent.twist, dt, t, intent.twist_held and not twist_lock and not dive_air)
+	# Tirabuzón dentro de un doble mortal: hay que dominar antes el doble (los corks dobles van aparte)
+	var sin_tb: bool = absf(intent.twist) > TrickSystem.TWIST_DEAD and tricks.active and tricks.vueltas_pedidas() >= 2 and tricks.style != "cork" \
+		and tricks.dir.get("twist", 0) == 0 and not _skill("double_twist")
+	if sin_tb and not _aviso_tb:
+		bloqueado.emit("double_twist")
+	_aviso_tb = sin_tb
+	var no_gira: bool = twist_lock or dive_air or sin_tb
+	tricks.twist_input(0.0 if no_gira else intent.twist, dt, t, intent.twist_held and not no_gira)
 	# Modo gestos: mantener pulsado el botón de mortal = sigue agrupado y girando mientras haya
 	# altura; al soltar termina la vuelta en curso (o las pedidas) y se abre para caer
 	# Botón de mortal mantenido: sigue agrupado y suma vueltas mientras quepan (dobles, triples).
@@ -2678,6 +2697,9 @@ func _tick_flip_buttons(dt: float) -> void:
 				# entonces se abre para caer. También tras un tirabuzón (front + ½ giro + ATRÁS).
 				# Gira lo que haga falta hasta un tope físico: sin altura no se completa.
 				mad_stage = 2
+				if tricks.dir.get("twist", 0) != 0 and tricks.vueltas_pedidas() == 1 and not _skill("double_twist"):
+					bloqueado.emit("double_twist")
+					return
 				tricks.request_flip(true)
 				mad_twisted = false
 				if tricks.dir.get("twist", 0) != 0:
@@ -5683,6 +5705,7 @@ func _state_skill(dt: float) -> void:
 		# Enlace en la recepción: SALTO (mortal con rebote) o un gesto (siguiente habilidad)
 		if jump_buffer > 0.0:
 			jump_buffer = 0.0
+			var de_rondada: bool = skill.id in ["roundoff", "bhs"]
 			_finish_skill(true)
 			_set_state(State.GROUND)
 			# Contacto corto de rebote: el gesto de la rueda/deslizar que llega ahora aún cuenta
@@ -5695,6 +5718,7 @@ func _state_skill(dt: float) -> void:
 					jump_load = maxf(PATADA_T + carga_uno, 0.035)
 					jump_load_total = jump_load
 			jump_load_kind = "run" if speed() > 3.0 else "stand"
+			_desde_rondada = de_rondada
 			return
 		if not chain_event.is_empty():
 			var ev := chain_event
@@ -6707,6 +6731,8 @@ func _state_roll(dt: float) -> void:
 	elif state_time > roll_dura * 0.6 and jump_buffer > 0.0:
 		jump_buffer = 0.0
 		_set_state(State.GROUND)
+		if mad_stage == 0 and flick_timer <= 0.0 and _try_vault():
+			return                                     # sale de la voltereta corriendo con el obstáculo pegado: lo pasa
 		_do_jump("run")
 
 # ---------------------------------------------------------------- slide
