@@ -53,6 +53,14 @@ var _recal: Array[String] = []       # ejes con más vueltas pedidas: recalibrar
 var drive := 0.0                     # -1 frenar/abrir · 0 neutro · +1 empujar/agrupar (joystick, botón)
 var twist_manual := false            # tirabuzón controlado con el joystick GIRO (en cuartos de vuelta)
 var twist_hold := false              # el joystick GIRO está inclinado ahora mismo
+## Medio giro y giros completos: cerca de ellos el tiempo se frena (game.gd) para que se vea cuándo soltar, y soltando ahí el
+## tirabuzón se clava justo en esa marca aunque se vaya muy deprisa. Devuelve la marca (en vueltas) o 0.
+const MARCA_ANTES := 0.13
+const MARCA_TRAS := 0.04
+static func marca(u: float) -> float:
+	var m := 0.5 if u < 0.75 else roundf(u)
+	return m if u > m - MARCA_ANTES and u < m + MARCA_TRAS else 0.0
+var _clava := false                     # soltado en la marca: para en ella
 var twist_stop_at := INF             # al soltar: cuarto de vuelta donde va a parar (frenada natural)
 var twist_stop_dec := 0.0            # frenada (rad/s²) calculada para llegar justo a ese cuarto
 var _time_left := INF                # tiempo hasta el suelo (del último paso)
@@ -757,7 +765,7 @@ func twist_input(x: float, dt: float, t: MoveTuning, held := false) -> void:
 		# siguiente cuarto de vuelta en el sentido del giro (nunca vuelve atrás)
 		var sgn := signf(rate.twist)
 		var dec: float = maxf(Settings.twist_decel, 1.0)
-		if twist_stop_at == INF or signf(twist_stop_at - float(total.twist)) != sgn:
+		if twist_stop_at == INF or (not _clava and signf(twist_stop_at - float(total.twist)) != sgn):
 			# Cuarto de vuelta más cercano, alcanzable frenando entre 0,6× y 3× la frenada configurada
 			# (como un atleta que clava el tirabuzón: firme y muy corto, nunca hacia atrás)
 			var stop_d: float = rate.twist * rate.twist / (2.0 * dec)
@@ -773,6 +781,10 @@ func twist_input(x: float, dt: float, t: MoveTuning, held := false) -> void:
 				q = ceilf(lo / stp) * stp
 			elif q > hi:
 				q = maxf(floorf(hi / stp) * stp, ceilf(lo / stp) * stp)
+			var mk := marca(here / TAU) if Settings.twist_slowmo else 0.0
+			_clava = mk > 0.0
+			if _clava:
+				q = mk * TAU
 			twist_stop_at = q * sgn
 			twist_stop_dec = 0.0
 			_rel_rate = absf(rate.twist)
@@ -786,7 +798,12 @@ func twist_input(x: float, dt: float, t: MoveTuning, held := false) -> void:
 		# Que llegue antes de tocar el suelo (si no, aterrizaría a medio tirabuzón): frena menos
 		if _time_left < INF:
 			want = maxf(want, minf(maxf(rem, 0.0) / maxf(_time_left - 0.1, 0.05), _rel_rate * 1.15))
-		if rem <= absf(want) * dt:
+		if _clava and rem < 0.0:
+			total.twist = move_toward(total.twist, nxt, 4.0 * dt)        # pasado por muy poco: se asienta en la marca
+			rate.twist = 0.0 if absf(float(total.twist) - nxt) < 0.001 else sgn * 0.5
+			if rate.twist == 0.0:
+				twist_stop_at = INF
+		elif rem <= absf(want) * dt:
 			total.twist = nxt
 			rate.twist = 0.0
 			twist_stop_at = INF

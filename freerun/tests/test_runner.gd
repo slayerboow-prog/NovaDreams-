@@ -170,6 +170,7 @@ func _run_all() -> void:
 	await t_sale_de_prueba()
 	await t_mortal_avance()
 	await t_doble_dominado()
+	await t_pulso_giro()
 	await t_gesture_layout()
 	await t_twist_zones()
 	await t_chutada_walls()
@@ -4119,6 +4120,39 @@ func t_doble_dominado() -> void:
 	SaveData.stats["dobles_limpios"] = antes
 	SaveData.progress.unlock_all = true
 	a.queue_free()
+
+## Girando, el tiempo se frena justo al llegar al medio giro y a cada giro completo: es el aviso para soltar. Soltando en
+## ese momento, el tirabuzón se queda clavado ahí y cae de pie.
+func t_pulso_giro() -> void:
+	var a := _suelo_alto(Vector3(0, 59.5, -20), Vector3(30, 1, 80))
+	var b := _suelo_alto(Vector3(0, 61.5, 15), Vector3(30, 5, 20))
+	var c := _suelo_alto(Vector3(40, 69.5, 15), Vector3(30, 1, 20))      # dos giros piden más altura
+	Settings.twist_slowmo = true
+	for suelta: float in [0.5, 1.0, 2.0]:
+		await place(Vector3(0, 64.05, 6.5) if suelta < 1.5 else Vector3(40, 70.05, 5.3), Vector3.FORWARD)
+		landings.clear()
+		var st := {"n": false, "marca": 9.0, "entre": 0.0, "fin": 0.0, "real": 0.0, "sol": false}
+		await run(func(i, f):
+			if not st.n and f > 5:
+				st.n = true; i.flip_press = 2
+			if player.state == PlayerController.State.AIR and player.tricks.active and not st.sol:
+				var u: float = absf(player.tricks.total.twist) / TAU
+				if u > 0.02:
+					var cerca := absf(u - (0.5 if u < 0.75 else roundf(u)))
+					if cerca < 0.09: st.marca = minf(st.marca, Engine.time_scale)
+					if cerca < 0.13: st.real += 1.0 / 60.0
+					if cerca > 0.17: st.entre = maxf(st.entre, Engine.time_scale)
+				if u > suelta - 0.07 and Engine.time_scale < 0.5: st.sol = true
+				else:
+					i.twist = 1.0; i.twist_held = true
+			st.fin = player.tricks.total.twist if player.state == PlayerController.State.AIR else st.fin,
+			900, func(): return not landings.is_empty() or player.global_position.y < 62.0 and suelta > 1.5)
+		await frames(40)
+		check("Pulso de cámara lenta: frena en la marca (%.2f) y suelta entre marcas (%.2f)" % [st.marca, st.entre], st.marca < 0.45 and st.entre > 0.7 and Engine.time_scale > 0.98, str(st))
+		check("  soltando en el pulso de %.1f giros se queda clavado (%.2f)" % [suelta, absf(st.fin) / TAU], st.sol and absf(absf(st.fin) / TAU - suelta) < 0.04 and (suelta > 1.5 or landings.size() > 0 and landings[-1].quality != "crash"), str(landings.map(func(l): return [l.quality, l.trick.get("name", "")])))
+	Settings.twist_slowmo = false
+	Engine.time_scale = 1.0
+	a.queue_free(); b.queue_free(); c.queue_free()
 
 func t_salto_arrows() -> void:
 	var touch: TouchControls = game.ui.touch

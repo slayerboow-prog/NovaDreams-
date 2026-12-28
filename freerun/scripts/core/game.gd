@@ -803,13 +803,6 @@ func _tick_slowmo(dt: float) -> void:
 ## instante, para que se vea que toca decidir (soltar GIRO ahí lo clava); entre medias va casi a velocidad normal.
 const TWIST_SLOW := 0.88
 const TWIST_PULSO := 0.26
-const TWIST_ANTES := 0.13                # vueltas antes de la marca en que empieza a frenar
-const TWIST_TRAS := 0.04
-static func en_marca(u: float) -> bool:
-	for m: float in [0.5, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0]:
-		if u > m - TWIST_ANTES and u < m + TWIST_TRAS:
-			return true
-	return false
 var twist_slow := 1.0
 
 func _tick_twist_slow(dt: float) -> void:
@@ -822,7 +815,7 @@ func _tick_twist_slow(dt: float) -> void:
 	var want := 1.0
 	if Settings.twist_slowmo and not (mode and mode.id == "race" and mode.is_comp()) and player.state == PlayerController.State.AIR and player.tricks.twist_manual \
 			and router and absf(router.intent.twist) > 0.25 and not player.twist_lock:
-		want = TWIST_PULSO if en_marca(absf(player.tricks.total_twist) / TAU) else TWIST_SLOW
+		want = TWIST_PULSO if TrickSystem.marca(absf(player.tricks.total_twist) / TAU) > 0.0 else TWIST_SLOW
 	if want == 1.0 and twist_slow == 1.0:
 		return                                   # no toca el tiempo (otros efectos pueden usarlo)
 	var real_dt := dt / maxf(Engine.time_scale, 0.01)
