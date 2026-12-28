@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://shaders/grietas.gdshaderinc"
 // Hormigón arquitectónico de FREERUN CREATOR: paneles prefabricados con junta hundida, taladros de
 // encofrado en las esquinas del panel, tono propio por panel, manchas de agua y cantos gastados.
 // Coordenadas de mundo (sin UV). Una sola textura de grano: barato en móvil.
@@ -72,6 +73,9 @@ void fragment() {
 	vec3 t = mix(texture(tex, tuv).rgb, texture(tex, tuv.yx * 0.37 + 0.31).rgb, 0.35);
 	float lum = dot(t, vec3(0.333)) / max(dot(tex_avg, vec3(0.333)), 0.02);
 	c *= mix(1.0, clamp(lum, 0.45, 1.6), tex_strength);
+	vec2 gt = grietas(wpos, wnorm, length(VERTEX));
+	c = mix(c, c * 1.3 + vec3(0.02), gt.y * 0.4);
+	c *= 1.0 - 0.8 * gt.x;
 	ALBEDO = c * COLOR.rgb;
 	ROUGHNESS = roughness_value;
 	SPECULAR = 0.35;

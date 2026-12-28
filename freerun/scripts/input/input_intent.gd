@@ -40,6 +40,7 @@ var flip_held := false          # botón de mortal mantenido (carga del salto)
 var one_foot := false           # botón 1 PIE (flanco): la próxima recepción es a un pie
 var kong_hold := false         # SALTO mantenido: al llegar al obstáculo sale el kong
 var jump_pies := 0             # SALTO: 1 = toque (sale con una pierna) · 2 = mantenido (con las dos) · 0 = sin decir
+var salto_dedo := false        # táctil: el dedo sigue en SALTO
 var jump_charge := 0.0          # SALTO: tiempo mantenido antes de soltar (impulso)
 
 func clear_edges() -> void:
@@ -68,7 +69,7 @@ func clear_edges() -> void:
 	butterfly_request = false
 
 func copy_from(o: InputIntent) -> void:
-	move = o.move; sprint = o.sprint; jump_pressed = o.jump_pressed; jump_held = o.jump_held
+	move = o.move; sprint = o.sprint; jump_pressed = o.jump_pressed; jump_held = o.jump_held; salto_dedo = o.salto_dedo
 	action_pressed = o.action_pressed; action_held = o.action_held; flick = o.flick; tuck = o.tuck
 	camera_delta = o.camera_delta; camera_recenter = o.camera_recenter; respawn_pressed = o.respawn_pressed; kick = o.kick; rot = o.rot
 	vault_pressed = o.vault_pressed; grab_pressed = o.grab_pressed; grab_held = o.grab_held; usar = o.usar

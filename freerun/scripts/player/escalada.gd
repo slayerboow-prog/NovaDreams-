@@ -526,6 +526,24 @@ func _sobre(info: Dictionary, d: Vector3, der: Vector3, s: float, h: Dictionary)
 	m.mira = d
 	m.sale = d * 3.3 - up * 1.3
 
+## TIC TAC suelto (un muro o un poste): planta el pie de ese lado, la rodilla cede, empuja y sale con `sale`.
+func tictac(q: Vector3, n: Vector3, d: Vector3, sale: Vector3) -> void:
+	var up := Vector3.UP
+	var c0 := _cad()
+	var s := -1.0 if n.dot(p.facing.cross(up)) > 0.0 else 1.0        # 1: la pared queda a la derecha
+	var pi := "r" if s > 0.0 else "l"
+	var ot := "l" if s > 0.0 else "r"
+	var b := Vector3(q.x, c0.y, q.z)
+	var c1 := b + n * 0.50 - d * 0.06 + up * 0.05
+	agarre = {"e": b + up, "n": n, "hondo": 0.0, "pared": true, "libre": false, "fino": 0.0}
+	_empieza("tictac", 0.27, [[0.50, c1, 0.10], [1.0, c1 + n * 0.16 + d * 0.20 + up * 0.17, 0.05]], {
+		"f" + pi: [[0.0, 0.30, b + d * 0.02 - up * 0.40 + n * 0.11, "puntera"]],
+		"f" + ot: [[0.0, 0.55, Vector3(-s * 0.12, -0.62, 0.10), "cuerpo"], [0.6, 1.0, Vector3(-s * 0.12, -0.42, 0.30), "cuerpo"]],
+		"h" + pi: [[0.0, 0.6, Vector3(s * 0.36, 0.34, 0.10), "cuerpo"], [0.6, 1.0, Vector3(s * 0.40, 0.44, 0.24), "cuerpo"]],
+		"h" + ot: [[0.0, 0.6, Vector3(-s * 0.34, 0.36, 0.30), "cuerpo"], [0.6, 1.0, Vector3(-s * 0.42, 0.40, 0.14), "cuerpo"]]}, "Tic Tac")
+	m.mira = d
+	m.sale = sale
+
 # ------------------------------------------------------------------ movimientos
 
 func _cad() -> Vector3:
@@ -760,6 +778,12 @@ func _acaba(tipo: String) -> void:
 			else:
 				p.velocity = -(agarre.n as Vector3) * (3.6 if p.wish_dir().length() > 0.3 else 0.8)
 				_suelta_suelo()
+		"tictac":
+			p.velocity = m.sale
+			p.facing = ObstacleSensor.flat(m.sale).normalized()
+			p.wall_cooldown = 0.25
+			p._enter_air("wall")
+			p.tricks.takeoff_detail = "tictac"
 		"sobre":
 			p.velocity = m.sale
 			p.wall_cooldown = 0.4

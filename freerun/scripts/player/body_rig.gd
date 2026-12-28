@@ -654,15 +654,15 @@ func _process(dt: float) -> void:
 			if shaky and lt > 0.08 and lt < 1.1 and spd < 4.0 and player.jump_load <= 0.0:
 				var wb := _smooth((lt - 0.08) / 0.18) * _smooth((1.1 - lt) / 0.45)
 				var wob := sin(lt * 9.0) * 0.18 * (1.1 - lt)
-				_apply(target, {"shoulder_l": Vector3(0.35 + wob, 0, -1.2 - wob), "shoulder_r": Vector3(0.3 - wob, 0, 1.2 - wob),
-					"elbow_l": Vector3(0.25, 0, 0), "elbow_r": Vector3(0.25, 0, 0)}, wb)
+				_apply(target, {"shoulder_l": Vector3(0.45 + wob, 0, -0.62 - wob * 0.5), "shoulder_r": Vector3(0.4 - wob, 0, 0.62 - wob * 0.5),
+					"elbow_l": Vector3(0.7, 0, 0), "elbow_r": Vector3(0.7, 0, 0)}, wb)
 				target.spine.z += wob * 0.4 * wb
 			# Equilibrio sobre un apoyo estrecho: brazos en cruz que corrigen poco a poco
 			if player.balance_w > 0.01:
-				var bw: float = player.balance_w
-				var bwob := sin(player.balance_t * 3.1) * 0.22
-				_apply(target, {"shoulder_l": Vector3(0.2 + bwob, 0, -1.3 + bwob * 0.4), "shoulder_r": Vector3(0.2 - bwob, 0, 1.3 + bwob * 0.4),
-					"elbow_l": Vector3(0.2, 0, 0), "elbow_r": Vector3(0.2, 0, 0)}, bw)
+				var bw: float = player.balance_w * lerpf(1.0, 0.55, _smooth((player.balance_t - 0.8) / 1.0)) if spd < 0.3 else player.balance_w
+				var bwob := sin(player.balance_t * 2.6) * 0.10
+				_apply(target, {"shoulder_l": Vector3(0.25 + bwob, 0, -0.60 + bwob * 0.4), "shoulder_r": Vector3(0.25 - bwob, 0, 0.60 + bwob * 0.4),
+					"elbow_l": Vector3(0.65, 0, 0), "elbow_r": Vector3(0.65, 0, 0)}, bw)
 				target.spine.z += bwob * 0.25 * bw
 			if not player.rail.is_empty() and not (_prec_aire and _longi_valla):
 				drop += _rail_pose(target, dt)
@@ -2189,14 +2189,14 @@ func _rail_pose(target: Dictionary, dt: float) -> float:
 		# Recién posado: el impacto lo desequilibra (más si venía de lejos o rápido)
 		var imp := float(player.last_landing.get("impact", 3.0))
 		_rail_sway = 0.0
-		_rail_sway_v = (1.0 if randf() < 0.5 else -1.0) * clampf(1.2 + imp * 0.25, 1.2, 3.2)
+		_rail_sway_v = (1.0 if randf() < 0.5 else -1.0) * clampf(0.5 + imp * 0.14, 0.5, 1.5)
 		_rail_kick_t = randf_range(1.5, 3.0)
 	_rail_was = true
 	# De vez en cuando pierde un poco el equilibrio (más a menudo andando) y lo recupera
 	_rail_kick_t -= dt * (1.0 + spd * 1.5)
 	if _rail_kick_t <= 0.0:
 		_rail_kick_t = randf_range(2.0, 4.5)
-		_rail_sway_v += (1.0 if randf() < 0.5 else -1.0) * randf_range(1.2, 2.4)
+		_rail_sway_v += (1.0 if randf() < 0.5 else -1.0) * randf_range(0.5, 1.2) * (1.0 if spd > 0.2 else 0.5)
 	# Balanceo lateral: muelle con pequeños empujones irregulares (no una onda perfecta)
 	var push := sin(_rail_t * 1.7) * 0.6 + sin(_rail_t * 2.9 + 1.3) * 0.4 + spd * 0.4 * sin(_rail_t * 5.0)
 	# EQUILIBRIO (atributo): con más nivel se tambalea menos y se recupera antes
@@ -2211,25 +2211,26 @@ func _rail_pose(target: Dictionary, dt: float) -> float:
 	var w := clampf(player.state_time / 0.25, 0.0, 1.0)      # entra desde la recepción
 	var p := {}
 	# Brazos: abiertos casi en cruz, el del lado al que cae sube y el otro baja (compensan)
-	var arm_up_l := 0.15 + 0.35 * maxf(sw, 0.0)
-	var arm_up_r := 0.15 + 0.35 * maxf(-sw, 0.0)
-	var a_al := {"shoulder_l": Vector3(0.25 + 0.1 * sw, 0, -1.25 - arm_up_l), "shoulder_r": Vector3(0.25 - 0.1 * sw, 0, 1.25 + arm_up_r),
-		"elbow_l": Vector3(0.35, 0, 0), "elbow_r": Vector3(0.35, 0, 0),
+	var calma := _smooth((player.state_time - 0.35) / 0.7) if spd < 0.2 else 0.0      # ya parado, se yergue y baja los brazos
+	var arm_up_l := 0.55 * maxf(sw, 0.0) - 0.25 * calma
+	var arm_up_r := 0.55 * maxf(-sw, 0.0) - 0.25 * calma
+	var a_al := {"shoulder_l": Vector3(0.3 + 0.1 * sw, 0, -0.68 - arm_up_l), "shoulder_r": Vector3(0.3 - 0.1 * sw, 0, 0.68 + arm_up_r),
+		"elbow_l": Vector3(0.7, 0, 0), "elbow_r": Vector3(0.7, 0, 0),
 		"spine": Vector3(0.18, 0, -0.12 * sw), "neck": Vector3(0.45, 0, 0.1 * sw),
 		"hip_l": Vector3(0.35, 0, 0), "hip_r": Vector3(0.35, 0, 0),
 		"knee_l": Vector3(-0.6, 0, 0), "knee_r": Vector3(-0.6, 0, 0)}
 	# De través: pies juntos, agachado, brazos delante
-	var a_cr := {"shoulder_l": Vector3(1.15 + 0.15 * sw, 0, -0.35), "shoulder_r": Vector3(1.15 - 0.15 * sw, 0, 0.35),
-		"elbow_l": Vector3(0.3, 0, 0), "elbow_r": Vector3(0.3, 0, 0),
-		"spine": Vector3(0.35, 0, -0.08 * sw), "neck": Vector3(0.35, 0, 0),
-		"hip_l": Vector3(0.95, 0, 0.05), "hip_r": Vector3(0.95, 0, -0.05),
-		"knee_l": Vector3(-1.45, 0, 0), "knee_r": Vector3(-1.45, 0, 0)}
+	var a_cr := {"shoulder_l": Vector3(lerpf(0.95, 0.35, calma) + 0.15 * sw, 0, -0.42), "shoulder_r": Vector3(lerpf(0.95, 0.35, calma) - 0.15 * sw, 0, 0.42),
+		"elbow_l": Vector3(0.65, 0, 0), "elbow_r": Vector3(0.65, 0, 0),
+		"spine": Vector3(lerpf(0.35, 0.16, calma), 0, -0.08 * sw), "neck": Vector3(lerpf(0.35, 0.2, calma), 0, 0),
+		"hip_l": Vector3(lerpf(0.95, 0.42, calma), 0, 0.05), "hip_r": Vector3(lerpf(0.95, 0.42, calma), 0, -0.05),
+		"knee_l": Vector3(lerpf(-1.45, -0.7, calma), 0, 0), "knee_r": Vector3(lerpf(-1.45, -0.7, calma), 0, 0)}
 	for k in a_al.keys():
 		p[k] = (a_cr[k] as Vector3).lerp(a_al[k] as Vector3, along)
 	# Recuperación: el brazo del lado al que cae da molinetes rápidos y el tronco se dobla al
 	# lado contrario; la pierna libre se abre (el pie se separa de la barra)
 	if big > 0.01:
-		var mill := sin(_rail_t * 14.0) * 0.9 * big
+		var mill := sin(_rail_t * 9.0) * 0.4 * big
 		var side_l := sw > 0.0
 		var ks := "shoulder_l" if side_l else "shoulder_r"
 		var v: Vector3 = p[ks]
@@ -2243,7 +2244,7 @@ func _rail_pose(target: Dictionary, dt: float) -> float:
 		var kv: Vector3 = p[kk]
 		p[kk] = kv + Vector3(-0.4, 0.0, 0.0) * absf(_rail_lift)
 	_apply(target, p, w)
-	return lerpf(0.2, 0.07, along) * w
+	return lerpf(lerpf(0.2, 0.08, calma), 0.07, along) * w
 
 func _rail_feet() -> void:
 	var r: Dictionary = player.rail
@@ -3131,7 +3132,13 @@ func _air_pose_base(p: Dictionary) -> void:
 			"spine": Vector3(0.1, 0, 0)}, imp)
 	var ttg := player.time_to_ground()
 	if use_mixamo:
-		if player.air_kind == "wall" and wall_jump_clip:
+		if player.air_kind == "wall" and tr.takeoff_detail == "tictac":
+			# Tras la patada: rodilla de fuera arriba, la que ha empujado se recoge detrás y los brazos equilibran a media altura
+			var ab := _smooth(tr.air_time / 0.22)
+			_apply(p, {"spine": Vector3(-0.22, 0, 0), "neck": Vector3(0.12, 0, 0), "hip_l": Vector3(1.05, 0, -0.08), "knee_l": Vector3(-1.25, 0, 0),
+				"hip_r": Vector3(lerpf(-0.1, 0.65, ab), 0, 0.08), "knee_r": Vector3(-1.05, 0, 0),
+				"shoulder_l": Vector3(0.55, 0, -0.55), "shoulder_r": Vector3(0.85, 0, 0.45), "elbow_l": Vector3(1.0, 0, 0), "elbow_r": Vector3(0.9, 0, 0)}, 1.0)
+		elif player.air_kind == "wall" and wall_jump_clip:
 			# Salto desde la pared capturado, según el avance del vuelo
 			var pr := clampf(tr.air_time / maxf(tr.air_time + ttg, 0.05), 0.0, 1.0)
 			_apply(p, wall_jump_clip.pose_at(pr * float(wall_jump_clip.frame_count() - 1)), 0.8)

@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://shaders/grietas.gdshaderinc"
 // Obra del casco antiguo: textura escaneada con relieve, proyectada en el mundo; suciedad que chorrea,
 // zócalo húmedo, charcos en el suelo y tono propio por casa.
 uniform sampler2D ta : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -48,6 +49,11 @@ void fragment() {
 		float ch = textureLod(ruido, vec2(q.x * 0.33, q.y * 0.045), 1.0).g;      // churretes
 		c *= 1.0 - 0.30 * smoothstep(0.50, 0.86, ch) * smoothstep(0.35, 0.65, r2);
 		c *= mix(0.55, 1.0, smoothstep(-0.1, 1.1 + r2, wp.y));                   // zócalo sucio
+	}
+	if (metal < 0.3) {
+		vec2 gr = grietas(wp, wn, length(VERTEX));
+		c = mix(c, c * 1.35 + vec3(0.02), gr.y * 0.45);
+		c *= 1.0 - 0.72 * gr.x;
 	}
 	float ch2 = 0.0;
 	if (mojado > 0.0 && wn.y > 0.8) {

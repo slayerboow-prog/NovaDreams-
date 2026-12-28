@@ -7,7 +7,7 @@ extends RefCounted
 const PASO := 0.42                     # lo que avanza el cuerpo en cada paso
 const LARGOS := [1.05, 0.80, 0.60, 1.35] # y con SALTO: impulso con las dos piernas, hasta donde haya presas (el último salva un hueco)
 const FUERA := 0.41                    # cadera separada de la pared
-const CEL := Vector2(0.27, 0.29)       # separación entre presas
+const CEL := Vector2(0.27, 0.29)       # separación entre grietas
 const TRONCO := -0.16                  # cuelga de los brazos con los hombros atrás, sin pegarse a la piedra
 const CORNISA := 0.40                  # paso de lado colgado de una cornisa
 var p: PlayerController
@@ -17,7 +17,6 @@ var pos := {}                          # presa de cada mano y pie: {hl, hr, fl, 
 var puente := {}                       # en un rincón, pie apoyado en la pared de al lado: {fr/fl: normal de esa pared}
 var turno := 1                         # mano que toca mover: 1 derecha, -1 izquierda
 var pasos := 0
-var presas: TreparPresas
 var _espera := 0.0                     # sin salida hacia ese lado: se vuelve a mirar un poco después
 var _nada := Vector2.ZERO
 
@@ -33,15 +32,24 @@ func activa() -> bool:
 func _tg() -> Vector3:
 	return n.cross(Vector3.UP).normalized()      # hacia la izquierda del atleta
 
-## Presa más cercana a un punto de la pared. Están siempre en el mismo sitio; solo valen donde hay pared de verdad.
-func presa(ideal: Vector3, nn: Vector3, lejos := 0.34, evita := Vector3.INF) -> Vector3:
-	var tg := nn.cross(Vector3.UP).normalized()
-	var i0 := roundi(ideal.dot(tg) / CEL.x)
+## Dónde agarrarse cerca de un punto de la pared: lo primero, un canto de verdad que sobresalga (moldura, alféizar, sillar);
+## si no, la grieta más cercana, que es la que se ve pintada en la pared (shaders/grietas.gdshaderinc).
+func presa(ideal: Vector3, nn: Vector3, lejos := 0.38, evita := Vector3.INF) -> Vector3:
+	var h0 := toca(ideal, nn)
+	if not h0.is_empty():
+		var o: Vector3 = h0.position + nn * 0.035
+		var c: Dictionary = p.sensor.ray(o + Vector3.UP * 0.24, o - Vector3.UP * 0.26)
+		if not c.is_empty() and (c.normal as Vector3).y > 0.7 and (evita == Vector3.INF or (c.position as Vector3).distance_to(evita) > 0.15):
+			return (c.position as Vector3) - nn * 0.03
+	var eje := Vector3.BACK if absf(nn.x) > absf(nn.z) else Vector3.RIGHT
+	var i0 := roundi(ideal.dot(eje) / CEL.x)
 	var j0 := roundi(ideal.y / CEL.y)
 	var lista := []
-	for i in range(i0 - 1, i0 + 2):
-		for j in range(j0 - 1, j0 + 2):
-			var q := sitio(i, j, tg, ideal)
+	for i in range(i0 - 2, i0 + 3):
+		for j in range(j0 - 2, j0 + 3):
+			var q := sitio(i, j, nn, ideal)
+			if q == Vector3.INF:
+				continue
 			var d := q.distance_to(ideal)
 			if d < lejos and (evita == Vector3.INF or q.distance_to(evita) > 0.15):
 				lista.append([d, q])
@@ -52,11 +60,20 @@ func presa(ideal: Vector3, nn: Vector3, lejos := 0.34, evita := Vector3.INF) -> 
 			return h.position
 	return Vector3.INF
 
-static func sitio(i: int, j: int, tg: Vector3, cerca: Vector3) -> Vector3:
-	var r := hash([i, j, roundi(tg.x * 9.0), roundi(tg.z * 9.0)])
-	var u := (float(i) + (float(r % 100) / 100.0 - 0.5) * 0.5) * CEL.x
-	var v := (float(j) + (float((r / 100) % 100) / 100.0 - 0.5) * 0.4) * CEL.y
-	var q := cerca + tg * (u - cerca.dot(tg))
+## Grieta de la casilla (i, j): el mismo cálculo que hace el sombreador para dibujarla. INF si ahí no hay.
+static func sitio(i: int, j: int, nn: Vector3, cerca: Vector3) -> Vector3:
+	var ez := absf(nn.x) > absf(nn.z)
+	var h := ((i * 73856093) & 0xFFFFFFFF) ^ ((j * 19349663) & 0xFFFFFFFF) ^ (83492791 if ez else 0)
+	h ^= h >> 13
+	h = (h * 1274126177) & 0xFFFFFFFF
+	h ^= h >> 16
+	if (h / 1000000) % 100 >= 70:
+		return Vector3.INF
+	var u := (float(i) + (float(h % 100) / 100.0 - 0.5) * 0.5) * CEL.x
+	var v := (float(j) + float(posmod(i * 7, 11)) / 11.0 - 0.5 + (float((h / 100) % 100) / 100.0 - 0.5) * 0.4) * CEL.y
+	var tg := nn.cross(Vector3.UP).normalized()
+	var eje := Vector3.BACK if ez else Vector3.RIGHT
+	var q := cerca + tg * ((u - cerca.dot(eje)) / tg.dot(eje))
 	q.y = v
 	return q
 
@@ -107,20 +124,15 @@ func empieza(nn: Vector3, punto: Vector3, va := Vector3.ZERO, dur := 0.30) -> bo
 	return true
 
 func _agarre() -> void:
-	if presas == null and p.is_inside_tree():
-		presas = TreparPresas.new(self)
-		p.add_child(presas)
-	if presas:
-		presas.refresca()
 	z.agarre = {"e": (pos.hr as Vector3).lerp(pos.hl, 0.5), "n": n, "hondo": 0.2, "pared": true, "libre": false, "fino": 0.0}
 
 func _ideal(k: String, c: Vector3) -> Vector3:
 	var s := 1.0 if k.ends_with("r") else -1.0
 	return c - n * FUERA - _tg() * s * (0.23 if k.begins_with("h") else 0.21) + Vector3.UP * (0.84 if k.begins_with("h") else -0.60)
 
-## Dedos encima de la presa, que asoma unos centímetros.
+## Dedos metidos en la grieta (o encima del canto), con la mano pegada a la pared.
 func _asa(q: Vector3) -> Vector3:
-	return q + n * 0.03 + Vector3.UP * 0.012
+	return q + n * 0.012 + Vector3.UP * 0.012
 
 func _pie(q: Vector3, k := "") -> Vector3:
 	return q + (puente.get(k, n) as Vector3) * 0.15
@@ -129,7 +141,7 @@ func _pie(q: Vector3, k := "") -> Vector3:
 func _cuatro(c: Vector3) -> Dictionary:
 	var r := {}
 	for k in ["hr", "hl"]:
-		r[k] = presa(_ideal(k, c), n, 0.34, r.get("hr", Vector3.INF))
+		r[k] = presa(_ideal(k, c), n, 0.38, r.get("hr", Vector3.INF))
 		if r[k] == Vector3.INF:
 			return {}
 	for k in ["fr", "fl"]:

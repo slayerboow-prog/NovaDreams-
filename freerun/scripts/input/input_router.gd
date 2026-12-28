@@ -112,6 +112,7 @@ func _read_intent(_dt: float) -> void:
 	if not enabled:
 		intent.move = Vector2.ZERO
 		intent.jump_held = false
+		intent.salto_dedo = false
 		intent.tuck = false
 		intent.rot = Vector2.ZERO
 		intent.grab_held = false
@@ -163,6 +164,7 @@ func _read_intent(_dt: float) -> void:
 			mv = t.move
 		intent.jump_pressed = intent.jump_pressed or t.jump_pressed
 		intent.jump_held = intent.jump_held or t.jump_held
+		intent.salto_dedo = t.salto_dedo
 		intent.kong_hold = intent.kong_hold or t.kong_hold
 		intent.action_pressed = intent.action_pressed or t.action_pressed
 		intent.action_held = intent.action_held or t.action_held

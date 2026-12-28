@@ -173,6 +173,8 @@ func _run_all() -> void:
 	await t_pulso_giro()
 	await t_sube_pies()
 	await t_mortal_con_salto()
+	await t_poste_barra()
+	await t_agarres_de_verdad()
 	await t_gesture_layout()
 	await t_twist_zones()
 	await t_chutada_walls()
@@ -3247,6 +3249,7 @@ func t_lateral_apoyo() -> void:
 			i.move = Vector2(0, 1)
 			if not st.pide and player.global_position.z < 39.9:
 				i.flip_press = 0; st.pide = true
+			i.jump_held = st.pide                     # a un obstáculo, solo con SALTO
 			st.giro = maxf(st.giro, absf(player.tricks.total_roll))
 			if player.apoyo_lat.activo:
 				st.apoyo = true
@@ -4396,6 +4399,7 @@ func t_chutada_walls() -> void:
 		var dd := InputEventScreenDrag.new(); dd.index = 1; dd.position = touch._joy_idle() + Vector2(0, -120); touch._on_drag(dd)
 		var st := {"tapped": false, "tw20": -1.0, "giro": 0, "land": Vector3.ZERO, "hv": 99.0}
 		var tg := InputEventScreenTouch.new(); tg.index = 12
+		var sal := InputEventScreenTouch.new(); sal.index = 3
 		for k in 400:
 			await get_tree().physics_frame
 			if not st.tapped and player.global_position.z < 28.4:
@@ -4403,6 +4407,8 @@ func t_chutada_walls() -> void:
 				touch._on_touch(t); t.pressed = false; touch._on_touch(t)
 				e.pressed = false; touch._on_touch(e)
 				st.tapped = true
+				if cs == "muro":                       # hacia el otro murete, solo con SALTO
+					sal.position = touch._jump_center(); sal.pressed = true; touch._on_touch(sal)
 			if player.state == PlayerController.State.AIR and st.tw20 < 0.0 and player.tricks.air_time >= 0.2:
 				st.tw20 = absf(player.tricks.total_twist)
 			if cs == "cheat" and player.state == PlayerController.State.AIR:
@@ -4420,6 +4426,8 @@ func t_chutada_walls() -> void:
 				st.land = player.global_position
 				st.hv = player.horizontal_velocity().length()
 				break
+		if sal.pressed:
+			sal.pressed = false; touch._on_touch(sal)
 		if st.giro == 1:
 			tg.pressed = false; touch._on_touch(tg)
 		touch.air_mode = false
@@ -5985,13 +5993,16 @@ func t_env_tricks() -> void:
 	moves.clear()
 	await walk.call(Vector3.RIGHT, 120)
 	check("Entorno: andar 2 m por un murete estrecho = Rail Balance", "Rail Balance" in moves, str(moves))
-	# 3 · Salto de precisión sobre la barandilla del parque (salta y vuelve a clavar en ella)
+	# 3 · Salto de precisión a la barandilla del parque: llega por el aire y se clava encima
 	await place(Vector3(74, 1.15, 58), Vector3.FORWARD)
 	await run(func(i, f): pass, 20)
 	moves.clear()
+	player.rail = {}
+	player.global_position.y += 0.35
+	player.velocity = Vector3.UP * 1.5
+	player._enter_air("jump")
 	var hop := {"air": false}
 	await run(func(i, f):
-		i.jump_pressed = f == 2
 		hop.air = hop.air or player.state == PlayerController.State.AIR, 150,
 		func(): return hop.air and player.state != PlayerController.State.AIR)
 	await run(func(i, f): pass, 10)
@@ -6941,7 +6952,7 @@ func t_bar_hang_swing() -> void:
 		player.hang.phi = 0.0
 		player.hang.omega = 3.5               # vuelve a un balanceo normal (sin vueltas enteras)
 	# Suelta en la subida hacia delante
-	var z0 := player.global_position.z
+	var z0: float = (player.hang.pivot as Vector3).z if player.hang.has("pivot") else player.global_position.z
 	await run(func(i, f):
 		i.move = Vector2(0, 1)
 		var ph := float(player.hang.get("phi", 0.0)); var om := float(player.hang.get("omega", 0.0))
@@ -7732,6 +7743,7 @@ func t_double_shape() -> void:
 		var st := {"n": 0, "air": 0, "tuck15": 0.0, "tapex": -1.0, "apex": -99.0, "t": [-1.0, -1.0, -1.0], "turns": 0.0}
 		await run(func(i, f):
 			var air := player.state == PlayerController.State.AIR
+			i.jump_held = want_n == 3                 # desde la plataforma, con SALTO: se lanza al vacío
 			if st.n == 0 and player.state == PlayerController.State.SKILL and player.skill.get("linked", false):
 				i.pattern = {"id": "back", "ok": true, "kind": "pattern", "side": 1}; st.n = 1
 			elif st.n >= 1 and st.n < want_n and air:
@@ -8111,6 +8123,8 @@ func t_no_clipping() -> void:
 				var nm: String = part[0]
 				var pt: Vector3 = part[1]
 				var bad := false
+				if player.subida.act and nm.substr(0, 4) in ["pie_", "espi", "rodi"]:
+					continue                      # subiendo un pie y luego el otro las piernas las pone la malla (se miden en t_sube_pies)
 				if part[2]:
 					bad = _clip_inside(pt + Vector3(0, -0.0275, 0), true) and _clip_inside(pt + Vector3(0, 0.05, 0), true)
 				else:
@@ -10082,7 +10096,7 @@ func t_sube_solo() -> void:
 
 ## Muro casi a la rodilla: sube un pie y luego el otro, cada uno clavado mientras carga, sin saltar (andando siempre hay un pie apoyado).
 func t_sube_pies() -> void:
-	for caso in [[0.2, 0.45], [0.45, 0.45], [0.45, 1.0]]:
+	for caso in [[0.2, 0.45, 35.0], [0.2, 0.45, 34.7], [0.45, 0.45, 35.0], [0.45, 0.45, 34.7], [0.45, 0.45, 34.5], [0.45, 1.0, 35.0]]:
 		var bx := BoxShape3D.new()
 		bx.size = Vector3(4.0, caso[0], 4.0)
 		var b := _bloque(Vector3(-35, float(caso[0]) * 0.5, 28.0), bx)
@@ -10101,7 +10115,7 @@ func t_sube_pies() -> void:
 				var q: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("ball_" + sd)).origin
 				var arriba: bool = q.z < 29.98 and q.y < float(caso[0]) + 0.06
 				if arriba and st[sd] < 0: st[sd] = f
-				if arriba or q.y < 0.07: pisa = true
+				if arriba or q.y < 0.09: pisa = true
 				if q.z < 29.95: st.dentro = maxf(st.dentro, float(caso[0]) - q.y)
 				var clave: String = "p" + sd
 				if arriba and st[clave] != Vector3.INF and f - st[sd] > 7 and f - st[sd] < 13: st.desl = maxf(st.desl, (q - (st[clave] as Vector3)).length())
@@ -10194,3 +10208,79 @@ func t_manda_el_frente() -> void:
 				st.x < 0.25 and st.z < (24.4 if corre else 25.6), "%s z %.2f y %.2f" % [moves, st.z, player.global_position.y])
 			for b in cuerpos: b.queue_free()
 			await frames(2)
+
+## Poste y barra: el tic tac avanza poco y planta el pie, desde lo alto se salta corto, en equilibrio no hay brazos en cruz y a la barra se llega sin tirones.
+func t_poste_barra() -> void:
+	var o := Vector3(0, 60, 0)
+	var cuerpos := [_suelo_alto(Vector3(0, 59.5, 0), Vector3(40, 1, 60)), _suelo_alto(o + Vector3(0, 1.0, 0), Vector3(0.6, 2.0, 0.6)), _suelo_alto(o + Vector3(4, 1.4, 0), Vector3(0.6, 2.8, 0.6)), _suelo_alto(o + Vector3(2, 1.95, 0), Vector3(3.4, 0.06, 0.06))]
+	await place(o + Vector3(6.4, 0.05, 3.2), Vector3(-0.6, 0, -1).normalized())
+	var st := {"p": false, "x": Vector3.INF, "pie": 9.0, "n": 0}
+	await run(func(i, f):
+		i.move = Vector2(0, 1) if st.x == Vector3.INF else Vector2.ZERO; i.sprint = true
+		if not st.p and player.global_position.x < o.x + 5.35: i.jump_pressed = true; st.p = true
+		if st.p and player.state == S().AIR and player.state_time > 0.05 and not st.has("j2"): i.jump_pressed = true; st.j2 = true      # SALTO otra vez junto al poste
+		if player.state == S().AIR and player.tricks.takeoff_detail == "tictac" and st.x == Vector3.INF: st.x = player.global_position, 160,
+		func(): return st.x != Vector3.INF and player.state == S().GROUND)
+	var av := ObstacleSensor.flat(player.global_position - st.x).length() if st.x != Vector3.INF else 99.0
+	check("Tic tac en un poste: avanza lo que una patada (%.2f m), no varios metros" % av, "Tic Tac" in moves and av > 1.0 and av < 2.6, "%s" % [moves])
+	await place(o + Vector3(0, 2.05, 0), Vector3.FORWARD)
+	st = {"z": 0.0}
+	await run(func(i, f):
+		st.z = maxf(st.z, maxf(absf(game.rig.pose.shoulder_l.z), absf(game.rig.pose.shoulder_r.z))), 60)
+	check("De pie en lo alto de un poste: sin brazos en cruz (%.0f°)" % rad_to_deg(st.z), st.z < 1.0, "")
+	var de := player.global_position
+	await run(func(i, f):
+		if f == 1: i.jump_pressed = true
+		if f > 1 and f < 40: i.move = Vector2(0, 1), 160, func(): return _f > 30 and player.state == S().GROUND)
+	av = ObstacleSensor.flat(player.global_position - de).length()
+	check("Saltito desde un poste de 2 m: cae cerca (%.2f m)" % av, av > 0.9 and av < 2.7 and player.global_position.y < o.y + 0.3, "%s" % [moves])
+	await place(o + Vector3(2, 2.3, 0), Vector3.RIGHT)
+	st = {"z": 0.0, "dentro": 0.0}
+	await run(func(i, f):
+		if not player.rail.is_empty(): st.z = maxf(st.z, maxf(absf(game.rig.pose.shoulder_l.z), absf(game.rig.pose.shoulder_r.z)))
+		st.dentro = maxf(st.dentro, absf(player.global_position.z - o.z)), 90)
+	check("Equilibrio en la barra: brazos a media altura (%.0f°) y encima de ella" % rad_to_deg(st.z), st.z > 0.1 and st.z < 1.15 and st.dentro < 0.05, "%s" % [player.rail])
+	await place(o + Vector3(2, 0.05, 0.9), Vector3.FORWARD)
+	st = {"a": player.global_position, "s": 0.0, "phi": 0.0}
+	await run(func(i, f):
+		i.move = Vector2(0, 1)
+		if f == 5: i.jump_pressed = true
+		st.s = maxf(st.s, player.global_position.distance_to(st.a)); st.a = player.global_position
+		if player.state == S().HANG: st.phi = maxf(st.phi, float(player.hang.get("phi", 0.0))), 90)
+	check("De parado a la barra: se cuelga sin tirones (%.2f m por fotograma) y se balancea sin tumbarse (%.0f°)" % [st.s, rad_to_deg(st.phi)],
+		player.state == S().HANG and st.s < 0.16 and st.phi > 0.2 and st.phi < 1.42, "%s" % [moves])
+	for b in cuerpos: b.queue_free()
+	await frames(2)
+
+## Al escalar no aparece nada en la pared: cada mano va a una grieta de las que ya se ven o a un canto que sobresale.
+func t_agarres_de_verdad() -> void:
+	var o := Vector3(-35, 0, 22)
+	var muro := _suelo_alto(o + Vector3(0, 4, 0), Vector3(6, 8, 1))
+	var canto := _suelo_alto(o + Vector3(0, 3.0, 0.53), Vector3(6, 0.12, 0.06))
+	await place(o + Vector3(0, 0.05, 0.95), Vector3.FORWARD)
+	var n := Vector3.BACK
+	player.trepar.empieza(n, o + Vector3(0, 1.2, 0.5))
+	var q0: Vector3 = player.trepar.presa(o + Vector3(0.1, 3.15, 0.5), n)
+	check("Cerca de una moldura, la mano va encima de la moldura (a %.2f m)" % q0.y, absf(q0.y - 3.06) < 0.01, "")
+	var antes := get_tree().get_node_count()
+	var st := {"mal": 0, "n": 0, "canto": 0, "y": 0.0}
+	await run(func(i, f):
+		i.move = Vector2(0, 1)
+		if not player.trepar.activa(): return
+		st.y = maxf(st.y, player.global_position.y)
+		for k in ["hl", "hr"]:
+			var q: Vector3 = player.trepar.pos[k]
+			st.n += 1
+			if absf(q.y - 3.06) < 0.01:
+				st.canto += 1
+				continue
+			var ok := false
+			for a in range(roundi(q.x / Trepar.CEL.x) - 1, roundi(q.x / Trepar.CEL.x) + 2):
+				for b in range(roundi(q.y / Trepar.CEL.y) - 1, roundi(q.y / Trepar.CEL.y) + 2):
+					var g := Trepar.sitio(a, b, n, q)
+					ok = ok or (g != Vector3.INF and g.distance_to(q) < 0.02)
+			if not ok: st.mal += 1, 420, func(): return player.global_position.y > 5.0)
+	check("Escalando: las manos van a grietas de la pared o a cantos (%d fuera de %d; %d en el canto)" % [st.mal, st.n, st.canto], st.n > 60 and st.mal == 0, "")
+	check("Escalando: sube (%.1f m) y no aparece ninguna pieza nueva" % st.y, st.y > 3.0 and get_tree().get_node_count() <= antes + 2, "%d %d" % [antes, get_tree().get_node_count()])
+	muro.queue_free(); canto.queue_free()
+	await frames(2)

@@ -64,7 +64,8 @@ func aplica(e: Subida, dt: float) -> void:
 			var va := lado + e.dir * e.seg + arr
 			if x < e.x_suelta:
 				bola = de
-				cab = 0.85 * smoothstep(e.x0, e.x_suelta, x)
+				# cuanto más atrás se queda, más levanta el talón: la puntera no pierde el suelo
+				cab = maxf(0.85 * smoothstep(e.x0, e.x_suelta, x), clampf((x - (de - e.canto).dot(e.dir) - 0.12) * 2.6, 0.0, 0.85))
 				_aire[sd] = de
 			else:
 				de = _aire.get(sd, de)

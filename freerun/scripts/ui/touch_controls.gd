@@ -53,6 +53,7 @@ class TouchFrame:
 	var flip_held := false
 	var one_foot := false                  # botón 1 PIE (flanco)
 	var jump_charge := 0.0                 # SALTO mantenido (impulso)
+	var salto_dedo := false                # hay un dedo en SALTO ahora mismo (mortal hacia un obstáculo)
 	var jump_pies := 0                     # 1 = toque, una pierna · 2 = mantenido, las dos
 
 var usable := ""                      # lo que hay al alcance (TIRAR, GIRAR, ACCIONAR): enciende AGARRAR
@@ -625,12 +626,16 @@ func collect() -> TouchFrame:
 	f.move = _joy_vec
 	f.twist_held = _has_role("twist") or _has_role("rot")
 	f.jump_held = false
+	f.salto_dedo = false
 	f.action_held = false
 	f.grab_held = false
 	f.tuck = false
 	for fd in _fingers.values():
 		match fd.role:
 			"jump":
+				f.salto_dedo = true
+				if fd.get("para_mortal", false):
+					continue                  # ese SALTO era para el mortal: ni kong ni otro salto
 				if _time - float(fd.get("time", _time)) >= InputRouter.KONG_HOLD and not fd.get("grab_hold", false) and not fd.get("skill_hold", false):
 					f.kong_hold = true
 				if salto_pages_enabled() and not fd.get("committed", false):
@@ -858,6 +863,9 @@ func _on_touch(e: InputEventScreenTouch) -> void:
 			_pending.flip_press = fsec
 			info.sector = flip_button_at(p)
 			_flash["flipbtn"] = 0.25
+			for fd in _fingers.values():
+				if fd.role == "jump":
+					fd["para_mortal"] = true
 			_flash["flipbtn_i"] = flip_button_at(p)
 		elif training and _train_button_at(p) >= 0:
 			role = "train_btn"
@@ -1150,6 +1158,8 @@ func _salto_execute(res: Dictionary, f: Dictionary) -> void:
 	var id := String(res.get("id", ""))
 	var kind := String(res.get("kind", ""))
 	if kind == "tap":
+		if f.get("para_mortal", false):
+			return
 		_pending.jump_pressed = true
 		_pending.jump_charge = clampf(_time - float(f.get("time", _time)), 0.0, 0.3)   # mantener = impulso
 		_pending.jump_pies = 1 if _time - float(f.get("time", _time)) < InputRouter.PIES_DOS else 2
@@ -1222,6 +1232,9 @@ func _arrow_trick(i: int) -> void:
 		_toast("Hueco libre: aquí irá un movimiento nuevo", Color(1, 0.75, 0.4), "gold")
 		return
 	_flash["flipbtn"] = 0.3
+	for fd in _fingers.values():
+		if fd.role == "jump":
+			fd["para_mortal"] = true
 	_flash["flipbtn_i"] = i
 	if id in ["roundoff", "bhs", "cartwheel", "scoot"]:
 		_ground_move(id)
