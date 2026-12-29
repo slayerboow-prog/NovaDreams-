@@ -501,7 +501,7 @@ func _suena_grito() -> void:
 		_voz.stream = load(GRITO)
 		add_child(_voz)
 	_voz.volume_db = -3.0
-	_voz.pitch_scale = randf_range(0.97, 1.03)
+	_voz.pitch_scale = randf_range(0.99, 1.01)      # su tono: apenas varía
 	_voz.play()
 	voces += 1
 var voces := 0
