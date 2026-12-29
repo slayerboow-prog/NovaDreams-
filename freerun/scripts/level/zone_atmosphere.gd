@@ -13,8 +13,8 @@ const LOOP_S := 4.0
 const PRESETS := {
 	"neon": {   # noche: cielo morado oscuro, luna fría, niebla densa que recoge el neón
 		"top": Color(0.025, 0.02, 0.07), "hor": Color(0.2, 0.09, 0.28), "ghor": Color(0.12, 0.07, 0.16),
-		"gbot": Color(0.03, 0.03, 0.05), "sun_e": 0.70, "sun_c": Color(0.55, 0.62, 1.0),
-		"sun_r": Vector3(-62, 25, 0), "amb": 2.4, "amb_c": Color(0.5, 0.46, 0.78), "amb_sky": 0.0, "fog_c": Color(0.24, 0.11, 0.3), "fog_d": 0.0042,
+		"gbot": Color(0.03, 0.03, 0.05), "sun_e": 0.46, "sun_c": Color(0.55, 0.62, 1.0),
+		"sun_r": Vector3(-62, 25, 0), "amb": 2.7, "amb_c": Color(0.5, 0.46, 0.78), "amb_sky": 0.0, "fog_c": Color(0.24, 0.11, 0.3), "fog_d": 0.0042,
 		"exp": 1.35, "sat": 1.18, "glow": 1.1, "glow_t": 1.0,
 	},
 	"skyline": {   # hora dorada: sol bajo y cálido, horizonte anaranjado

@@ -2810,7 +2810,7 @@ func _idle_pose(p: Dictionary) -> void:
 	# Posturas de reposo capturadas (Mixamo): entran poco a poco al quedarse quieto y se van
 	# alternando con fundido (peso que cambia de pierna, brazos y cabeza vivos)
 	if use_mixamo and not idle_clips.is_empty() and idle_t > 0.4:
-		var wi := _smooth((idle_t - 0.4) / 1.0) * 0.85 * (1.0 - 0.9 * atiende)
+		var wi := _smooth((idle_t - 0.4) / 1.0) * 0.85 * (1.0 - maxf(0.9 * atiende, float(human != null and human.mirada != null and human.mirada.musculos.fijo)))
 		var tt := idle_t - 0.4
 		var acc := 0.0
 		var k := 0
@@ -2865,6 +2865,8 @@ func _idle_pose(p: Dictionary) -> void:
 	p.spine = (p.spine as Vector3) + Vector3(0, 0.1 * look, 0)
 	# Acciones (tras 2,5 s parado): una cada 6 s, 2,6 s cada una, con fundido de entrada y salida
 	idle_action = ""
+	if human and human.mirada and human.mirada.musculos.fijo:      # actuando en una escena: quieto, manda la secuencia
+		return
 	if sacude >= 0.0:
 		_sacude_pose(p)
 		return
