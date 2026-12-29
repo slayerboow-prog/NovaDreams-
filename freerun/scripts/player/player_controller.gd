@@ -300,7 +300,8 @@ var carga_uno := 0.0                     # s de más si la libre estaba delante 
 var enlaza := false                     # la carga en curso es un enlace
 var enlace_desde := 0.0                 # tiempo de recepción que ya llevaba al empezar a empujar
 const MAD_CHARGE_MAX := 0.12
-const GIRO_VY := 0.3
+const GIRO_VY := 0.36
+const AERIAL_VY := 0.22                    # sin manos y sin encogerse: necesita algo más de vuelo que un mortal
 const FLIP_ARM_VY := 0.15                 # mortales y patadas: el lanzamiento de brazos sube un poco más (~0,54 m parado)
 const HOP_VY := 1.6                      # botón de mortal sin SALTO: saltito sin impulso (13 cm)
 var twist_wait_t := 0.0                  # ventana para combinar el círculo con un mortal del dorado
@@ -522,6 +523,41 @@ func _ground_y_at(p: Vector3) -> float:
 
 # ---------------------------------------------------------------- bucle
 
+## Lo que se pide mientras aún está flexionando para el mortal (otro gesto, un toque, un golpe corto de GIRO) no se pierde:
+## se guarda y sale en cuanto despega, en el mismo orden.
+var _carga_gestos := []
+var _carga_giro := []
+func _guarda_carga(dt: float) -> void:
+	if state == State.GROUND and jump_load > 0.0 and jump_flip != "jump":
+		if Settings.trick_controls != 5 and jump_load < jump_load_total - dt * 1.5:
+			if intent.flick != Vector2.ZERO:
+				_carga_gestos.append(intent.flick)
+				intent.flick = Vector2.ZERO
+			elif intent.jump_pressed:
+				_carga_gestos.append(null)
+				intent.jump_pressed = false
+		if absf(intent.twist) > 0.3: _carga_giro.append(intent.twist)
+		return
+	if state != State.AIR or not tricks.active:
+		_carga_gestos.clear()
+		_carga_giro.clear()
+		return
+	if tricks.air_time < 0.03:
+		if absf(intent.twist) < 0.05 and not _carga_giro.is_empty() and absf(tricks.total_twist) > 0.0:
+			# soltó GIRO antes de despegar: no sale ya girado, el golpe se da en el aire
+			tricks.total.twist = 0.0
+			tricks.rate.twist = 0.0
+			tricks.twist_manual = false
+		return
+	if not _carga_gestos.is_empty():
+		var g = _carga_gestos.pop_front()
+		if g == null: intent.jump_pressed = true
+		else: intent.flick = g
+	if absf(intent.twist) > 0.05: _carga_giro.clear()              # sigue inclinado: manda el dedo
+	elif not _carga_giro.is_empty() and absf(tricks.total_pitch) + absf(tricks.total_roll) > 0.6:
+		intent.twist = _carga_giro.pop_front()
+		intent.twist_held = true
+
 func _physics_process(dt: float) -> void:
 	if router:
 		intent = router.intent
@@ -532,6 +568,7 @@ func _physics_process(dt: float) -> void:
 	stun = maxf(0.0, stun - dt)
 	if kong_used and intent.jump_pressed and intent.jump_charge > 0.0:
 		intent.jump_pressed = false          # al mantener SALTO ya salió el kong: soltarlo no salta
+	_guarda_carga(dt)
 	if intent.jump_pressed:
 		salto_pies = intent.jump_pies
 	elif jump_buffer <= 0.0 and jump_load <= 0.0 and state == State.GROUND:
@@ -1344,8 +1381,8 @@ func _do_jump(kind: String, link := {}) -> void:
 		if takeoff_style != "jump":
 			velocity.y -= spd * t.jump_speed_bonus * 0.5      # un mortal corriendo no es un salto de altura: la carrera sube la mitad
 		if takeoff_style != "jump":
-			velocity.y += FLIP_ARM_VY                # lanzamiento de brazos del mortal
-			if absf(intent.twist) > TrickSystem.TWIST_DEAD: velocity.y += GIRO_VY      # va a girar: extiende del todo para que le dé tiempo a abrirse
+			velocity.y += FLIP_ARM_VY + (AERIAL_VY if takeoff_style == "aerial" else 0.0)      # lanzamiento de brazos del mortal
+			if absf(intent.twist) > TrickSystem.TWIST_DEAD: velocity.y += GIRO_VY + (0.16 if one_foot_q else 0.0)      # va a girar: extiende del todo para que le dé tiempo a abrirse
 		var slow := 1.0 - clampf(spd / 5.0, 0.0, 1.0)
 		# Mortal en el sitio: sin joystick el empuje de la técnica casi no desplaza (para caer donde
 		# se despega o encima del mismo muro); con el joystick, desplaza. Gainer y aerial siempre avanzan.
@@ -2998,7 +3035,7 @@ func _apply_giro(g: Dictionary) -> void:
 ## tirabuzón en curso, la pulsación se ignoraba y seguía estirado.
 const DOUBLE_SET_TIME := 0.0           # (sin fase abierta: se agrupa al despegar; 1.ª vuelta subiendo)
 const DOUBLE_TAKEOFF_WIN := 0.07        # s tras despegar en los que la 2.ª pulsación aún es "despegue de doble"
-const DOUBLE_TAKEOFF_BOOST := 1.0       # m/s de impulso extra como mucho (solo para el doble desde el suelo)
+const DOUBLE_TAKEOFF_BOOST := 1.45       # m/s de impulso extra como mucho (solo para el doble desde el suelo)
 
 func _air_flip_button(id: String, sec: int) -> bool:
 	var want_pitch := 1 if id in ["back", "double_back"] else (-1 if id == "front" else 0)

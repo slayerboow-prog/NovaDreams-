@@ -413,8 +413,9 @@ func _gestos(dt: float) -> void:
 			1: mor = fuerza * 0.65; boca = maxf(boca, fuerza * 0.12)                                       # sopla
 			2: boca = maxf(boca, fuerza * 0.62 * (1.0 - busca)); son = maxf(son, fuerza * 0.22)                              # grito corto
 	_ga = _grito(dt)
+	_suena_grito()
 	var ga := _ga
-	if ga.x > 0.0:                    # arrancada y cambio de sentido: serio mientras se prepara, grito (sin voz) al salir disparado
+	if ga.x > 0.0:                    # arrancada y cambio de sentido: serio mientras se prepara, grito al salir disparado
 		cen = maxf(cen, 0.85 * ga.x)
 		cej = minf(cej, 0.1)
 		var apr := ga.w * (1.0 - ga.y - ga.z)
@@ -480,6 +481,31 @@ func _gestos(dt: float) -> void:
 ## (cuánto manda, HAAA, YYY, dientes apretados)
 var _ga := Vector4.ZERO
 var _gr := 9.0                            # s desde que dispara
+## La voz del grito va en el archivo privado de cada personaje; sin ella, solo se ve. Empieza antes de disparar para que el «HAA»
+## coincida con la boca abierta, también a cámara lenta (el sonido no se ralentiza).
+const GRITO := MiPersonaje.DIR + "grito.ogg"
+const GRITO_HAA := 0.396                 # s del archivo en que se abre la boca
+var _voz: AudioStreamPlayer
+var _gritado := false
+func _suena_grito() -> void:
+	if _gr > 2.0:
+		if _gritado and _voz and _voz.playing and _voz.get_playback_position() < GRITO_HAA: _voz.stop()      # se arrepintió antes de salir
+		_gritado = false
+		return
+	if _gritado and _gr < -0.3: _gritado = false                # otra salida seguida
+	if _gritado or _gr > 0.17 or (0.17 - _gr) / maxf(Engine.time_scale, 0.05) > GRITO_HAA: return
+	_gritado = true
+	if _voz == null:
+		if not ResourceLoader.exists(GRITO): return
+		_voz = AudioStreamPlayer.new()
+		_voz.stream = load(GRITO)
+		add_child(_voz)
+	_voz.volume_db = -3.0
+	_voz.pitch_scale = randf_range(0.97, 1.03)
+	_voz.play()
+	voces += 1
+var voces := 0
+
 func _grito(dt: float) -> Vector4:
 	if jugador == null or not is_instance_valid(jugador): return Vector4.ZERO
 	var pi := jugador.pivote

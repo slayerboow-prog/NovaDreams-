@@ -5889,8 +5889,8 @@ func t_air_twist_control() -> void:
 		func(i, f): i.cork_request = f == 0)
 	check("Giro aéreo 5: corkscrew con cambios de dirección (%s %s)" % [crk.moves, crk.q], crk.rates.max() > 4.0 and crk.rates.min() < -4.0 and ok_land.call(crk), "")
 	# 6. Frenado antes del aterrizaje: dedo en el centro frena más rápido que soltar
-	var brk := await _twist_flight(Vector2(0, 1), func(f): return [1.0, true] if f > 4 and f < 26 else ([0.0, true] if f >= 26 else [0.0, false]))
-	var rel := await _twist_flight(Vector2(0, 1), func(f): return [1.0, true] if f > 4 and f < 26 else [0.0, false])
+	var brk := await _twist_flight(Vector2(0, 1), func(f): return [1.0, true] if f > 4 and f < 33 else ([0.0, true] if f >= 33 else [0.0, false]))
+	var rel := await _twist_flight(Vector2(0, 1), func(f): return [1.0, true] if f > 4 and f < 33 else [0.0, false])
 	var stop_b := -1
 	var stop_r := -1
 	for k in range(22, brk.rates.size()):

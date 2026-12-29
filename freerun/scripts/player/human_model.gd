@@ -1452,7 +1452,10 @@ func _brazos_corre() -> void:
 		var x := minf(absf(q), 1.0)                                   # al compás de la zancada: sin acelerón al pasar por el costado
 		if q < 0.0:
 			u = u.normalized().slerp((la * lerpf(0.40, 0.66, su) + Vector3.UP * lerpf(0.34, 1.35, su) - fr * lerpf(1.0, 0.72, su)).normalized(), x)
-			f = _baja(f.normalized(), -Vector3.UP + la * 0.1, (la * 0.15 + Vector3.UP * lerpf(-0.25, -0.80, su) - fr * lerpf(1.0, 0.72, su)).normalized(), x)
+			var f0 := f.normalized()
+			f = _baja(f0, -Vector3.UP + la * 0.1, (la * 0.15 + Vector3.UP * lerpf(-0.25, -0.80, su) - fr * lerpf(1.0, 0.72, su)).normalized(), x)
+			# arrancando el codo nunca se estira: tira hacia atrás doblado, con el antebrazo colgando
+			f = f.normalized().slerp(f0.slerp((la * 0.10 - Vector3.UP - fr * 0.45).normalized(), x), sale_w)
 		else:
 			_gira_hueso("clavicle_" + sd, Quaternion(Vector3.UP, (-0.40 if sd == "l" else 0.40) * x * w))      # el hombro acompaña hacia delante
 			var br := _a_la_frente(sd, fr, la)
