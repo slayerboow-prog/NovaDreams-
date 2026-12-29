@@ -70,6 +70,7 @@ var _pelvis_bone := -1
 var nuevo := false
 var pro := false                   # y con la ropa, la cadena y los gestos nuevos (el archivo trae también sus sombreados)
 var mio := false                   # personaje privado, cargado desde el archivo de su dueño (MiPersonaje)
+var tiras: AtletaTiras              # cinchas del pantalón
 var camiseta: AtletaCamiseta
 var tela: SkeletonModifier3D      # física de la ropa (sólo el atleta del jugador)
 
@@ -108,6 +109,7 @@ func build(joints: Dictionary, ruta := "") -> bool:
 			tela = AtletaTela.montar(skeleton, _outfit_mats["top"][0] as ShaderMaterial if _outfit_mats.has("top") else null, mat_pelo)
 			camiseta = skeleton.get_node_or_null("Camiseta") as AtletaCamiseta
 			if pro:
+				if _outfit_mats.has("bottom"): tiras = AtletaTiras.crear(skeleton, _outfit_mats["bottom"][0] as ShaderMaterial)
 				if _outfit_mats.has("top") and _outfit_mats.has("bottom"):
 					_outfit_mats["top"][0].set_meta("tambien", [_outfit_mats["bottom"][0]] + mat_hilos.values())
 				for hs in skeleton.find_children("hilos*", "MeshInstance3D", true, false) + skeleton.find_children("carne*", "MeshInstance3D", true, false): (hs as MeshInstance3D).lod_bias = 128.0      # tiras finísimas: simplificadas desaparecen
@@ -275,7 +277,7 @@ func _premium(n: String) -> Material:
 	return m
 
 const TEE_PRO := Color(0.165, 0.190, 0.262)       # algodón negro lavado: con el negro puro no se ven los pliegues
-const CARGO_PRO := Color(0.186, 0.187, 0.194)       # carbón
+const CARGO_PRO := Color(0.172, 0.179, 0.198)       # carbón
 
 ## Lo mismo para el personaje privado: sus prendas llevan rotos, hilos y tierra propios.
 func _premium_pro(n: String) -> Material:
@@ -301,7 +303,7 @@ func _premium_pro(n: String) -> Material:
 			return c
 		"pantalon":
 			var p := _sh("tela", {"mapa_tierra": "pantalon_tierra.png", "mapa_roto": "pantalon_roto.png", "pernera": 1.0, "mugre": "mugre.png", "mapa_n": "pantalon_n.png", "mapa_m": "pantalon_m.png", "trama": "sarga_d.png", "sol": 0.45,
-				"tinte": CARGO_PRO, "hilo": Color(0.30, 0.30, 0.305), "repite": 8.5, "fuerza_trama": 1.35, "aspereza": 0.86, "roce": 0.85})
+				"tinte": CARGO_PRO, "hilo": Color(0.30, 0.30, 0.305), "repite": 8.5, "fuerza_trama": 1.35, "aspereza": 0.86, "roce": 0.62, "lavado": 0.07, "relieve": 1.25})
 			_outfit_mats["bottom"] = [p, CARGO_PRO]
 			return p
 		"hilos_c", "hilos_p":
