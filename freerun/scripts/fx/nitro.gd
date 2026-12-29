@@ -155,7 +155,7 @@ func _pinta_estela(dt: float, fx: float) -> void:
 		var a: Array = _rastro[c]
 		for q: Array in a: q[1] = float(q[1]) + dt
 		while not a.is_empty() and float(a[0][1]) > VIVE: a.pop_front()
-	var sale := player.poderes.estela and t < ESTELA and fx > 0.05 and not player.state in [PlayerController.State.CRASH, PlayerController.State.SWIM]
+	var sale := player.poderes.estela and t < ESTELA * player.poderes.brasa and fx > 0.05 and not player.state in [PlayerController.State.CRASH, PlayerController.State.SWIM]
 	if sale:
 		for c: String in PUNTAS + ["pe"]:
 			if not _rastro.has(c): _rastro[c] = []
@@ -164,7 +164,7 @@ func _pinta_estela(dt: float, fx: float) -> void:
 	_im.clear_surfaces()
 	var viva := false
 	for c: String in _rastro: viva = viva or (_rastro[c] as Array).size() > 2
-	var brilla := (1.0 - smoothstep(ESTELA * 0.7, ESTELA + VIVE * 0.8, t)) * minf(fx, 1.2)
+	var brilla := (1.0 - smoothstep(ESTELA * 0.7 * player.poderes.brasa, ESTELA * player.poderes.brasa + VIVE * 0.8, t)) * minf(fx, 1.2)
 	for i in 2:
 		var l := _luces[i]
 		l.visible = (viva and brilla > 0.01) or _calienta > 0

@@ -1,5 +1,5 @@
 extends Node
-## Artefactos de los Ancestrales. Partes (a la vez): sitios | historia | poderes
+## Artefactos de los Ancestrales. Partes (a la vez): sitios | historia | poderes | tesoro
 ##   godot --headless --fixed-fps 60 res://tests/artefactos/artefactos.tscn -- sitios
 var mal := 0
 var game: Node
@@ -33,6 +33,9 @@ func _ready() -> void:
 	if a.is_empty() or "sitios" in a: await _sitios()
 	if a.is_empty() or "historia" in a: await _historia()
 	if a.is_empty() or "poderes" in a: await _poderes()
+	for x in a:
+		if x.begins_with("llegar"): await _llegar(int(x.substr(6)))
+	if a.is_empty() or "tesoro" in a: await _tesoro()
 	SaveData.records.erase(RuinasRun.CLAVE)
 	SaveData.records.erase(Artefactos.CLAVE)
 	SaveData.save()
@@ -87,7 +90,7 @@ func _historia() -> void:
 		ok(ui.modo == "elige" and ui._zonas.any(func(z): return z[1] == "op1"), "%s: llega a la pregunta en %d toques, con respuestas" % [id, n])
 		ui.haz("op1"); ui.haz("sigue"); ui.haz("sigue")
 		ok(not ui.visible and not get_tree().paused and not game.paused, "%s: al acabar se sigue jugando" % id)
-	ok(RadioSebas.charla("columna").size() == 5 and RadioSebas.charla("aire").size() == 6 and RadioSebas.charla("paso").size() == 3, "la conversación cambia con lo que ya se sabía")
+	ok(RadioSebas.charla("columna").size() == 7 and RadioSebas.charla("aire").size() == 7 and RadioSebas.charla("paso").size() == 4, "la conversación cambia con lo que ya se sabía")
 	ok(Artefactos.lleva() == ["medidas", "columna"], "se lleva dos cosas para Sebastián %s" % [Artefactos.lleva()])
 	ok(Artefactos.informe() == "nombre", "sin salir solo puede contar lo que no hay que llevarle")
 	RadioSebas.marca("hola")
@@ -115,11 +118,112 @@ func _historia() -> void:
 	ok(ui.visible and ui.modo == "altar", "el altar se abre")
 	for i in 6:
 		ui.haz("sel%d" % i); ui.haz("entrega")
+	ok(Artefactos.pega("brasa") == "precursores" and Artefactos.precio("brasa") == 3, "despertarlos pide más Precursores")
 	ok(Artefactos.saldo() == 0 and p.poderes.alas and p.poderes.caida and p.poderes.salto > 1.0 and p.poderes.trepa > 1.0 and p.poderes.estela and p.poderes.pisada, "los seis se consiguen y se notan al momento")
 	ui.haz("codice"); await get_tree().process_frame
 	ui.haz("cierra")
+	game.mode = null
 	r._teardown(); await fs(2)
 	ok(not p.poderes.alas and p.poderes.salto == 1.0 and p.poderes.trepa == 1.0 and not p.poderes.caida and p.poderes.estela, "fuera de la aventura solo queda lo que se ve")
+
+## Los que no están en la red de apoyos: se sube de verdad desde la calle, trepando con la palanca y SALTO
+const ALTOS := ["tejado_n", "tejado_e", "contrafuerte_o", "contrafuerte_e", "tejado_so", "tejado_se", "tejado_ne", "tejado_no", "balcon", "fuente"]
+func _llegar(parte: int) -> void:
+	game.mode = null
+	r._teardown(); await fs(2)
+	OriginsRun.active = null
+	CiudadRun.entrar(game)
+	game.camera.set_process(false)
+	await fs(20)
+	var w := p.get_world_3d().direct_space_state
+	for k in ALTOS.size():
+		if k % 5 != parte: continue
+		var t: Vector3 = Tesoro.CASCO[ALTOS[k]]
+		var alto := 0.0
+		var con := ""
+		for n in 20:
+			var v: Vector3 = [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK][n % 4]
+			var u: Vector3 = v.cross(Vector3.UP) * [0.0, 1.7, -1.7, 3.3, -3.3][n / 4]
+			var q: Vector3 = t + u
+			var libre := false
+			for m in 40:                                   # hacia fuera hasta la calle
+				q -= v * 0.5
+				var h := w.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(q.x, 40, q.z), Vector3(q.x, -1, q.z), 1))
+				var h2 := w.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(q.x, 40, q.z) - v * 0.7, Vector3(q.x, -1, q.z) - v * 0.7, 1))
+				if h and h2 and h.position.y < 0.1 and h2.position.y < 0.1:
+					libre = true; break
+			if not libre: continue
+			q = Vector3(q.x, 0.1, q.z) - v * 0.6
+			p.set_spawn(Transform3D(Basis(), q), v); p.respawn()
+			p.camera_yaw = atan2(-v.x, -v.z)
+			await fs(12)
+			var top := 0.0
+			var sin := 0
+			game.router.scripted = func(i: InputIntent, f0: int):
+				var f := _fr; _fr += 1
+				i.move = Vector2(0, 1); i.sprint = false
+				i.jump_pressed = f == 4 or f == 16 or (f % 45 == 4 and (p.is_on_floor() or String(p.escalada.m.get("tipo", "")) == "cornisa"))
+				i.jump_held = f in range(4, 12) or f in range(16, 24)
+			_fr = 0
+			for f in 1500:
+				await get_tree().physics_frame
+				sin += 1
+				if p.global_position.y > top + 0.1: top = p.global_position.y; sin = 0
+				if sin > 240 or (top > t.y - 0.4 and p.state == PlayerController.State.GROUND and p.global_position.y > t.y - 0.6): break
+			if top > alto: alto = top; con = "%s desde %s" % [v, q.snapped(Vector3.ONE * 0.1)]
+			if alto > t.y - 0.4: break
+		ok(alto > t.y - 0.4, "%s: se sube desde la calle hasta %.1f de %.1f (%s)" % [ALTOS[k], alto, t.y, con])
+
+var _fr := 0
+## Los de fuera de las Ruinas: El Casco, las pruebas y lo que se compra con ellos
+func _tesoro() -> void:
+	game.mode = null
+	r._teardown(); await fs(2)
+	OriginsRun.active = null
+	var c := CiudadRun.entrar(game)
+	await fs(30)
+	var nodos: Array = c.ciudad.nodos
+	var lejos := []
+	# desde los toldos y los puestos (se suben desde la calle), hasta dónde se llega de apoyo en apoyo
+	var ve := {}
+	var pila := []
+	for i in nodos.size():
+		if nodos[i][0].y < 2.8: pila.append(i); ve[i] = true
+	while not pila.is_empty():
+		var i: int = pila.pop_back()
+		for j in nodos.size():
+			if not ve.has(j) and absf(nodos[j][0].x - nodos[i][0].x) < 4.2 and RedAire.pasa(nodos[i], nodos[j]):
+				ve[j] = true; pila.append(j)
+	for q: String in Tesoro.CASCO:
+		var t: Vector3 = Tesoro.CASCO[q]
+		var d := 99.0
+		if t.y < 0.1: d = 0.0
+		for i in ve: d = minf(d, (nodos[i][0] as Vector3).distance_to(t))
+		game.place_player_at(t + Vector3.UP * 0.12, Vector3.FORWARD)
+		await fs(25)
+		var pl := p.global_position
+		ok(p.state == PlayerController.State.GROUND and pl.distance_to(t) < 0.7 and ("casco_" + q) in Artefactos.fuera(), "El Casco %s: se pisa (%.2f) y se recoge" % [q, pl.distance_to(t)])
+		if d > 0.3: lejos.append(q)
+	print("fuera de la red de apoyos (se trepan, parte llegar): ", lejos)
+	ok(Tesoro.de_casco() == 18 and Artefactos.saldo() == 18, "los dieciocho de la ciudad van a la bolsa")
+	ok(Tesoro.gana(game, Tesoro.ids()) == 0, "no se cobran dos veces")
+	game.mode = null
+	c._teardown(); await fs(2)
+	c = CiudadRun.entrar(game); await fs(5)
+	ok(c.root.find_children("*", "Tesoro", true, false).is_empty() or (c.root.find_children("*", "Tesoro", true, false)[0] as Tesoro)._n.is_empty(), "al volver a la ciudad no salen otra vez")
+	var n := 0
+	for d: Dictionary in ChallengePark.LIST:
+		n += Tesoro.prueba(game, d.id, 1); n += Tesoro.prueba(game, d.id, 3); n += Tesoro.prueba(game, d.id, 3)
+	ok(n == 10, "las cinco pruebas dan dos cada una (%d)" % n)
+	var pide := 0
+	for a: String in Artefactos.ORDEN: pide += int(Artefactos.CAT[a].p2)
+	ok(pide == Artefactos.saldo() and pide == 28, "lo de fuera da justo para despertar los seis (%d)" % pide)
+	SaveData.records[RuinasRun.CLAVE] = {"precursores": Precursores.FUERA.keys() + Precursores.de_sala().keys()}
+	for t: String in Artefactos.TEXTOS: Artefactos.lee(t)
+	for k in 2:
+		for a: String in Artefactos.ORDEN: ok(Artefactos.entrega(a), "%s %s" % ["despierta" if k else "consigue", a])
+	Artefactos.aplica(p, true)
+	ok(Artefactos.saldo() == 0 and not Artefactos.entrega("alas") and p.poderes.salto > 1.5 and p.poderes.vuela > 5.0 and p.poderes.trepa > 1.7 and p.poderes.blanda < 0.4 and p.poderes.empuje > 1.4 and p.poderes.brasa > 2.0, "despiertos dan más y no se cobran otra vez")
 
 func _alto_salto(mant := false) -> Array:
 	game.place_player_at(Vector3(-104, 4.1, -21.5), Vector3(1, 0, 0))

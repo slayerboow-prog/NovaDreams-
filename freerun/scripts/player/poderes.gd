@@ -3,16 +3,19 @@ extends RefCounted
 ## Lo que dan los artefactos de los Ancestrales (Artefactos.aplica). Sin ninguno, el atleta se mueve exactamente igual que siempre.
 
 const PLANEA_VY := 1.2                    # m/s a los que baja planeando
-const PLANEA_T := 2.6                     # s de planeo por vuelo
 
 var p: PlayerController
 var estela := false                       # Nitro: rayas, estela y luz
 var pisada := false                       # Nitro: el suelo se quiebra
+var brasa := 1.0                          # veces lo que dura la estela
 var lanza := false                        # la arrancada sale ya a toda velocidad
+var empuje := 1.28                        # con cuánta fuerza
 var trepa := 1.0
 var salto := 1.0
 var caida := false
+var blanda := 0.55                        # parte del golpe fuerte que nota el cuerpo
 var alas := false
+var vuela := 2.6                          # s de planeo por vuelo
 var planea := false
 var abre := 0.0                           # 0..1 lo abiertas que están las alas
 var golpes := 0                           # caídas de las que rompen el suelo (Nitro las dibuja)
@@ -45,7 +48,7 @@ func en_aire(vy: float, dt: float) -> float:
 	var pide: bool = p.intent.jump_held or p.intent.salto_dedo
 	if not pide:
 		_lista = true
-	if pide and _lista and vy < 0.0 and _gasta < PLANEA_T and not p.tricks.active and p.jump_target == Vector3.INF and p.rail_hop.is_empty():
+	if pide and _lista and vy < 0.0 and _gasta < vuela and not p.tricks.active and p.jump_target == Vector3.INF and p.rail_hop.is_empty():
 		planea = true
 		planeos += int(_gasta == 0.0)
 		_gasta += dt
@@ -57,4 +60,4 @@ func impacto(v: float) -> float:
 	if not caida or v < 6.5:
 		return v
 	golpes += 1
-	return minf(v, p.t.hard_impact * 0.55)
+	return minf(v, p.t.hard_impact * blanda)

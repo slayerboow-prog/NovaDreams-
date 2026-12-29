@@ -28,14 +28,16 @@ Seis piezas que se investigan con AGARRAR y dos altares donde se entregan Precur
 
 | Lugar | Qué era | Dónde | Qué da su historia |
 |---|---|---|---|
-| **El primer paso** | Losa escrita con el disco de la cuenta | Campo de Pilares | Brasa del Origen |
-| **El cuaderno de medidas** | Atril con un cuaderno abierto | Palacio Caído | Manos de Piedra |
-| **Los que sostienen** | Pedestal con los pies de bronce de una estatua arrancada | Colosos | Bronce del Coloso |
-| **La escuela del aire** | Templete redondo con dos alas de luz | Anfiteatro | Sandalias Aladas |
-| **Lo que hace la Gema** | Losa escrita, junto a los Guardianes | Foro | Talón del Trueno |
-| **La columna que falta** | Mesa con el plano del Templo y un hueco encendido | Puerta del Tajo | Peso de la Montaña |
+| **La noche que falta** | Losa escrita con un calendario en forma de disco | Campo de Pilares | Brasa del Origen |
+| **El cuaderno del que medía** | Atril con un cuaderno abierto | Palacio Caído | Manos de Piedra |
+| **Los seis** | Pedestal con los pies de bronce de una estatua arrancada | Colosos | Bronce del Coloso |
+| **Las seis voces** | Templete redondo con dos alas de luz | Anfiteatro | Sandalias Aladas |
+| **Por qué entregamos la Gema** | Losa escrita, junto a los Guardianes | Foro | Talón del Trueno |
+| **La habitación de abajo** | Mesa con el plano del Templo y una luz en el centro | Puerta del Tajo | Peso de la Montaña |
 
-Código: `scripts/origins/{artefactos,reliquias,radio}.gd`, `scripts/player/{poderes,adornos}.gd`, `scripts/ui/altar_ui.gd`. Prueba: `tests/artefactos/artefactos.tscn`, partes `sitios`, `historia` y `poderes`.
+Código: `scripts/origins/{artefactos,reliquias,radio}.gd`, `scripts/player/{poderes,adornos}.gd`, `scripts/ui/altar_ui.gd`. Prueba: `tests/artefactos/artefactos.tscn`, partes `sitios`, `historia`, `poderes`, `tesoro` y `llegar0` a `llegar4`.
+
+Precursores: 30 en las Ruinas (`precursores.gd`), 18 en El Casco y 10 en las pruebas de Desafíos (`tesoro.gd`). Los 28 de fuera dan para despertar los seis artefactos.
 
 ## Lugares siguientes
 

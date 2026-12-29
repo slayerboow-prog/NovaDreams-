@@ -1,7 +1,7 @@
 class_name Artefactos
 extends RefCounted
-## ARTEFACTOS DE LOS ANCESTRALES. Se investiga un lugar (muro, escultura, libro, santuario), se aprende qué fue y en el altar se
-## entregan Precursores a cambio de su poder. Aquí están el catálogo, los textos y lo que lleva la partida.
+## ARTEFACTOS DE LOS ANCESTRALES. Se investiga un lugar (muro, escultura, libro, santuario), se aprende qué pasó y en el altar se
+## entregan Precursores a cambio de lo que llevaba puesto uno de los seis aquella noche. Aquí están el catálogo, los textos y la partida.
 ## Los poderes solo valen en la aventura; en los demás modos queda lo que se ve (la estela y el suelo que se quiebra).
 ## (La historia es una propuesta pendiente de que Sebastián la apruebe.)
 
@@ -10,75 +10,77 @@ const ORDEN := ["brasa", "talon", "manos", "monte", "bronce", "alas"]
 
 ## id -> nombre, precio en Precursores, texto que hay que encontrar, qué hace, cómo se usa
 const CAT := {
-	"brasa": {"n": "BRASA DEL ORIGEN", "p": 3, "texto": "paso", "que": "Tu arranque deja una estela de luz que alumbra todo por donde pasas.", "uso": "Sale sola al arrancar y al cambiar de sentido."},
-	"talon": {"n": "TALÓN DEL TRUENO", "p": 3, "texto": "escape", "que": "El primer paso quiebra el suelo y te lanza a toda velocidad.", "uso": "Sale solo al arrancar corriendo desde parado."},
-	"manos": {"n": "MANOS DE PIEDRA", "p": 5, "texto": "medidas", "que": "La pared te reconoce: trepas mucho más rápido.", "uso": "Trepa como siempre."},
-	"monte": {"n": "PESO DE LA MONTAÑA", "p": 5, "texto": "columna", "que": "Caes desde muy alto con las manos en tierra, y es el suelo el que cede.", "uso": "Cae de pie desde lo alto."},
-	"bronce": {"n": "BRONCE DEL COLOSO", "p": 6, "texto": "colosos", "que": "Tobilleras que te devuelven el paso: saltas casi el doble de alto.", "uso": "Tus saltos normales suben más."},
-	"alas": {"n": "SANDALIAS ALADAS", "p": 8, "texto": "aire", "que": "Alas en los tobillos: planeas y llegas mucho más lejos.", "uso": "En el aire, vuelve a pulsar SALTO y mantenlo."}}
+	"brasa": {"n": "BRASA DEL ORIGEN", "p": 3, "texto": "paso", "que": "Era la única luz de aquella noche. Tu arranque deja una estela que alumbra todo.", "uso": "Sale sola al arrancar y al cambiar de sentido.", "p2": 3, "uso2": "Despierto: la estela tarda mucho más en apagarse."},
+	"talon": {"n": "TALÓN DEL TRUENO", "p": 3, "texto": "escape", "que": "De quien se fue sin despedirse. Tu primer paso quiebra el suelo y te lanza.", "uso": "Sale solo al arrancar corriendo desde parado.", "p2": 3, "uso2": "Despierto: la arrancada empuja todavía más."},
+	"manos": {"n": "MANOS DE PIEDRA", "p": 5, "texto": "medidas", "que": "De quien talló los muros y calló lo que sabía. Trepas mucho más rápido.", "uso": "Trepa como siempre.", "p2": 5, "uso2": "Despierto: subes las paredes casi al doble de velocidad."},
+	"monte": {"n": "PESO DE LA MONTAÑA", "p": 5, "texto": "columna", "que": "De quien enterró la habitación. Caes desde muy alto y es el suelo el que cede.", "uso": "Cae de pie desde lo alto.", "p2": 5, "uso2": "Despierto: caes de cualquier altura y sigues como si nada."},
+	"bronce": {"n": "BRONCE DEL COLOSO", "p": 6, "texto": "colosos", "que": "Fueron sus grilletes, y aprendió a saltar con ellos. Saltas casi el doble de alto.", "uso": "Tus saltos normales suben más.", "p2": 5, "uso2": "Despierto: saltas más del doble de alto."},
+	"alas": {"n": "SANDALIAS ALADAS", "p": 8, "texto": "aire", "que": "De quien juró que estaba lejos. Planeas y llegas mucho más allá.", "uso": "En el aire, vuelve a pulsar SALTO y mantenlo.", "p2": 7, "uso2": "Despierto: planeas el doble de tiempo."}}
 
 ## id -> dónde está, clase, título, lo que está escrito, página del códice, la conversación por radio (Sebastián está en la Tierra, con sus
 ## libros; tú le enseñas lo que hallas), lo que puedes contestarle y, si es algo que se le lleva, cómo se llama
 const TEXTOS := {
-	"paso": {"donde": "Al empezar, en el Campo de Pilares", "clase": "MURO", "t": "EL PRIMER PASO",
-		"dice": ["«Antes de todo no había oscuridad. Había quietud, que es peor: la oscuridad, al menos, espera.»",
-			"«Uno de nosotros dio un paso. Todavía no ha terminado de darlo. Vosotros lo llamáis universo.»"],
-		"nota": "Los Ancestrales no hablan de una explosión ni de un milagro. Hablan de un paso. En su escritura, «existir» y «avanzar» son el mismo signo, y no hay ninguno que signifique «parar»: donde debería estar, la piedra se queda lisa. Lo que se mueve deja rastro, y ese rastro tarda en apagarse. A eso lo llaman luz.",
-		"charla": [["TÚ", "«Sebas, mira lo que he encontrado. Un muro entero escrito, y ni un solo dios tallado.»"], ["SEBASTIÁN", "«Espera. Ese disco lo tengo delante ahora mismo. Página catorce. Yo pensaba que era un calendario.»"], ["SEBASTIÁN", "«Quien lo copió dejó una nota al margen: “no cuenta los días que pasan, cuenta lo que falta”.»"]],
-		"op": [["¿Lo que falta para qué?", "«No lo pone. La frase se corta ahí. Y la tinta de esa última palabra está corrida, como si le temblara la mano.»"], ["¿Quién lo copió?", "«Nadie quiso firmarlo. En un libro así, eso no es un olvido. Es una advertencia.»"]]},
-	"medidas": {"donde": "Entre los muros del Palacio", "clase": "LIBRO", "t": "EL CUADERNO DE MEDIDAS",
-		"dice": ["«Medida primera: nada sube sin que algo baje. Segunda: nada se mueve gratis. Tercera: la cuenta siempre cierra.»",
-			"«Medida cuarta, tachada: la cuenta no cierra. Falta muy poco. Falta siempre lo mismo.»"],
-		"nota": "Es el cuaderno de una sola mano, y no estaba hecho para enseñarse. Quien lo escribió medía el impulso de cada cosa: cuánto cuesta subir una piedra, cuánto devuelve al caer. Durante páginas y páginas todo cuadra. Al final hay una resta que no da cero, repetida hasta gastar la hoja. En los muros del Templo se lee que la cuenta es perfecta. El cuaderno dice lo contrario, y está escrito antes.",
-		"charla": [["TÚ", "«Un cuaderno, Sebas. Escrito a mano y con rabia. Hay una línea tachada hasta romper la hoja.»"], ["SEBASTIÁN", "«¿La cuarta? Dime que es la cuarta.»"], ["TÚ", "«La cuarta.»"], ["SEBASTIÁN", "«En mi libro esa página está arrancada. Llevo semanas preguntándome quién se llevó una hoja y dejó las otras. Cuando puedas, tráemelo. Necesito ver la letra.»"]],
-		"op": [["Te lo llevo. No lo abras a solas.", "«Tarde para eso. Llevo noches sin cerrar el otro.»"], ["¿Y si la arrancaron para protegernos?", "«Entonces alguien decidió por nosotros. Eso me quita más el sueño que la cuenta.»"]],
+	"paso": {"donde": "Al empezar, en el Campo de Pilares", "clase": "MURO", "t": "LA NOCHE QUE FALTA",
+		"dice": ["«Contamos todas las noches desde la primera. Falta una. No se perdió: la arrancamos.»",
+			"«Al anochecer éramos siete. Al amanecer, seis, y ninguno supo qué nombre ponerle a lo que había en el suelo.»"],
+		"nota": "El disco es un calendario. Cada muesca es una noche, y están todas menos una, picada con tanta fuerza que la losa se rajó. Los Ancestrales habían creado cuanto existe y nunca habían visto acabarse nada. Cuando encontraron a la séptima en el suelo, esperaron a que se levantara. En este muro no hay ningún signo que signifique «muerte». Hay un hueco, y la piedra gastada de tanto pasarle la mano por encima.",
+		"charla": [["TÚ", "«Sebas, mira lo que he encontrado. Un calendario entero, y le falta una noche.»"], ["SEBASTIÁN", "«Ese disco lo tengo delante ahora mismo. Página catorce. El que lo copió también se saltó un día, y yo pensaba que era un despiste.»"], ["TÚ", "«No es un despiste. La han arrancado a golpes.»"], ["SEBASTIÁN", "«Entonces no has entrado en un templo. Has entrado en el sitio donde pasó algo.»"]],
+		"op": [["¿Siete qué, Sebas?", "«Siete de los que lo hicieron todo. Y lo que estás leyendo es que a uno lo mataron.»"], ["¿Cómo se mata a quien creó el universo?", "«Esa es la segunda pregunta. La primera es quién estaba lo bastante cerca.»"]]},
+	"medidas": {"donde": "Entre los muros del Palacio", "clase": "LIBRO", "t": "EL CUADERNO DEL QUE MEDÍA",
+		"dice": ["«Primer día. No responde. Le he medido el calor: menos que ayer.»",
+			"«Séptimo día. Menos que la piedra. He vuelto a contarle cómo ha ido la mañana, por si acaso.»"],
+		"nota": "Uno de los seis medía las cosas: cuánto pesa una montaña, cuánto tarda la luz. Aquella noche hizo lo único que sabía hacer. Apuntó el calor del cuerpo hora a hora, convencido de que en algún momento volvería a subir. No es la letra de alguien que investiga. Es la de alguien que se niega a entender. En las últimas hojas la cifra ya no cambia, y aun así siguió apuntándola.",
+		"charla": [["TÚ", "«Es un cuaderno. Alguien le tomaba la temperatura a un muerto, Sebas. Durante días.»"], ["SEBASTIÁN", "«No sabía que estaba muerto. No había pasado nunca.»"], ["TÚ", "«Le contaba cómo le había ido la mañana.»"], ["SEBASTIÁN", "«…Cuando puedas, tráemelo. Necesito ver las horas. Alguien así siempre apunta la hora.»"]],
+		"op": [["Te lo llevo. No lo leas de noche.", "«Lo leeré de día. Y luego me pasaré la noche pensando en él.»"], ["Esto no lo escribe un asesino.", "«Lo escribe alguien destrozado. He aprendido a no dar por hecho que sean personas distintas.»"]],
 		"trae": "CUADERNO"},
-	"colosos": {"donde": "A los pies de los Colosos", "clase": "ESCULTURA", "t": "LOS QUE SOSTIENEN",
-		"dice": ["«No son reyes ni dioses. Son contrapesos.»",
-			"«Aquí alguien saltó más alto que nadie. Hubo que levantar todo esto para que el mundo no se inclinara.»"],
-		"nota": "Todos los que han pasado por aquí creyeron que los colosos eran retratos. Son una corrección. Si nada sube sin que algo baje, un salto descomunal deja el mundo desnivelado, y los Ancestrales lo equilibraron con piedra. En la base hay grabada una sola medida: la de ese salto. No pone quién lo dio. El nombre está picado a golpes de cincel.",
-		"charla": [["TÚ", "«Quedan dos pies de bronce. Lo demás lo arrancaron, y picaron el nombre letra por letra.»"], ["SEBASTIÁN", "«En mis libros salen como reyes caídos. Todos se copiaron unos a otros. Si eran contrapesos, llevamos siglos arrodillándonos ante una balanza.»"], ["SEBASTIÁN", "«Y otra cosa. Nadie se toma tanto trabajo en borrar a un muerto.»"]],
-		"op": [["¿Crees que sigue vivo?", "«Creo que ellos lo creían. Con eso basta para coger un cincel.»"], ["Quizá se avergonzaban de él.", "«O de lo que le hicieron. La culpa también borra nombres. Mejor que el odio, incluso.»"]]},
-	"aire": {"donde": "En el centro del Anfiteatro", "clase": "SANTUARIO", "t": "LA ESCUELA DEL AIRE",
-		"dice": ["«Aquí no se enseñaba a volar. Se enseñaba a deberle tiempo a la caída.»",
-			"«Todo el que salta pide prestado. Devuélvelo despacio.»"],
-		"nota": "Las gradas no miran a un escenario: miran al vacío que hay encima. Se sentaban a contar cuánto tardaba cada aprendiz en caer, y el mejor no era el que llegaba más lejos, sino el que caía sin gastar de más. Cosían alas de bronce a las sandalias. No levantaban a nadie. Solo convencían al aire de tener un poco de paciencia.",
-		"charla": [["TÚ", "«No es un teatro. Es una escuela. Enseñaban a caer.»"], ["SEBASTIÁN", "«…Entonces no son edades.»"], ["TÚ", "«¿El qué?»"], ["SEBASTIÁN", "«Tengo una lista de nombres con un número al lado. Los números son pequeñísimos. Creí que era un registro de niños muertos. Son tiempos de caída.»"], ["SEBASTIÁN", "«El último nombre no tiene número.»"]],
-		"op": [["¿No lo apuntaron?", "«Apuntaban hasta el polvo. Si no hay número, es que no lo hubo.»"], ["Entonces no llegó a caer.", "«He leído esa línea cien veces y no me había atrevido a decirlo en voz alta.»"]]},
-	"escape": {"donde": "En el Foro, cerca de los Guardianes", "clase": "MURO", "t": "LO QUE HACE LA GEMA",
-		"dice": ["«La Gema no da fuerza. Reparte la que hay, golpe a golpe, como la pieza que deja avanzar un reloj sin dejarlo correr.»",
-			"«Quítala, y todo lo que tenía que ocurrir ocurrirá a la vez.»"],
-		"nota": "En un reloj hay una pieza diminuta que frena la cuerda y la suelta diente a diente. Sin ella, la cuerda se vaciaría de golpe. Eso es la Gema: no hay otra, y no es un arma ni un tesoro. Mientras late, hay un antes y un después, y las cosas se equilibran. Si alguien la usara para sí, no ganaría poder. Le quitaría el turno a todo lo demás.",
-		"charla": [["TÚ", "«Habla de la Gema, Sebas. Y no dice que dé poder.»"], ["SEBASTIÁN", "«Era lo que me temía. Todos los que escribieron sobre ella la llaman arma. Ninguno la había visto.»"], ["SEBASTIÁN", "«No es la espada. Es el freno. Y al que quita un freno nunca lo ves venir, porque al principio parece que todo va mejor.»"]],
-		"op": [["¿Y si quien la busca no lo sabe?", "«Entonces es peligroso. Si lo sabe y la busca igual, prefiero no terminar la frase.»"], ["Alguien la está guardando.", "«Eso quiero pensar. Pero en ningún libro dice que se lo preguntaran.»"]]},
-	"columna": {"donde": "Junto a la puerta tallada en la roca, al norte", "clase": "PLANO", "t": "LA COLUMNA QUE FALTA",
-		"dice": ["«Veintisiete columnas en el plano. Veintiséis en la piedra. No es un error de cálculo.»",
-			"«La última no se talla. La última llega corriendo.»"],
-		"nota": "El Templo no debería sostenerse. Le falta una columna, justo la que carga con todo, y aun así lleva en pie más de lo que nadie ha sabido contar. En el plano, ese hueco no lleva medida, sino un signo que aparece también en los Precursores: el que corre delante. Construyeron un edificio entero alrededor de alguien que todavía no había llegado.",
-		"charla": [["TÚ", "«He encontrado el plano del Templo. Falta una columna, y el hueco está medido.»"], ["SEBASTIÁN", "«Cópiame la medida exacta. Con decimales si hace falta.»"], ["TÚ", "«No es redonda, Sebas. Es más ancha arriba que abajo. Como unos hombros.»"], ["SEBASTIÁN", "«…Hazme un calco y tráemelo. Y no te quedes de pie dentro del hueco. No me preguntes por qué.»"]],
-		"op": [["¿Por qué?", "«Porque el resto de columnas también tenían un hueco, antes de tener una columna.»"], ["Tranquilo. Ya me he apartado.", "«Bien. Apunta también cuánto tardaste en apartarte. Hay sitios que se entran sin darse uno cuenta.»"]],
+	"colosos": {"donde": "A los pies de los Colosos", "clase": "ESCULTURA", "t": "LOS SEIS",
+		"dice": ["«Nos tallamos mirándonos. No es un homenaje. Es para que ninguno vuelva a estar a solas con otro.»",
+			"«Al que saltaba más alto le cerramos bronce en los tobillos. Dijo que no había sido. Todos lo dijimos.»"],
+		"nota": "Quien ha pasado por aquí ha creído ver reyes. Eran sospechosos. Los seis mandaron tallarse vigilándose unos a otros. De este solo quedan los pies, con dos aros que no son un adorno: son grilletes. Se los pusieron a quien podía entrar por arriba sin tocar una puerta. Los llevó tanto tiempo que aprendió a saltar con ellos, y cuando se los quitaron ya no hubo altura que lo retuviera. Su nombre está picado. Los de los otros cinco, también.",
+		"charla": [["TÚ", "«Queda uno de los colosos, Sebas. De los tobillos para abajo.»"], ["SEBASTIÁN", "«En mis libros salen como reyes caídos. Se copiaron unos a otros durante siglos.»"], ["TÚ", "«Los reyes no llevan grilletes.»"], ["SEBASTIÁN", "«¿Abiertos o rotos?»"], ["TÚ", "«Abiertos. Con llave.»"], ["SEBASTIÁN", "«Entonces alguien cambió de opinión. O descubrió que se habían equivocado de tobillos.»"]],
+		"op": [["Quiero saber quién fue.", "«Ellos también querían. Mira cómo acabaron.»"], ["¿Y si fue alguien que no está tallado?", "«Eran siete. Seis están en piedra y el otro es el cadáver. No queda nadie más en la habitación.»"]]},
+	"aire": {"donde": "En el centro del Anfiteatro", "clase": "SANTUARIO", "t": "LAS SEIS VOCES",
+		"dice": ["«Aquí no se actuaba. Aquí se declaraba. Seis voces, una detrás de otra, y el cielo por testigo.»",
+			"«El de las sandalias juró que estaba lejos. Nadie le preguntó cuánto tardaba en volver.»"],
+		"nota": "El Anfiteatro es un tribunal. Las gradas nunca se llenaron: solo había seis para sentarse, y los seis estaban abajo. Cada uno contó lo que vio, y cada uno señaló a otro. Las declaraciones están completas, sin una duda, sin una palabra tachada. El santuario guarda las sandalias de quien dijo estar lejos. Con ellas en los pies, «lejos» no significa nada.",
+		"charla": [["TÚ", "«No es un teatro. Es un juicio. Y no había público.»"], ["SEBASTIÁN", "«¿Quién juzgaba?»"], ["TÚ", "«Nadie. Estaban solo ellos. Se juzgaban entre sí.»"], ["SEBASTIÁN", "«Dime a quién acusa cada uno. Despacio, que lo voy apuntando.»"], ["TÚ", "«A todos los acusan una vez. Justo una.»"], ["SEBASTIÁN", "«…Justo una.»"]],
+		"op": [["¿Qué tiene de raro?", "«Que la gente asustada no reparte la culpa a partes iguales. Déjame hacer un dibujo.»"], ["Uno de los seis miente.", "«Ojalá sea solo uno.»"]]},
+	"escape": {"donde": "En el Foro, cerca de los Guardianes", "clase": "MURO", "t": "POR QUÉ ENTREGAMOS LA GEMA",
+		"dice": ["«La Gema guarda la paz de todo lo que existe. Aquella noche supimos que no guardaba la nuestra.»",
+			"«Buscamos una raza que no hubiera estado allí. Se la dimos por eso: eran los únicos de los que no sospechábamos.»"],
+		"nota": "La Gema del Universo es una sola y mantiene el equilibrio de todo. Después de aquella noche, ninguno de los seis quiso dormir mientras otro la vigilaba. La entregaron lejos, a un pueblo que no sabía nada, y le encargaron protegerla del mal. Fue una buena decisión. Pero no le contaron de quién tenían miedo. Al pie del muro hay una sola pisada, hundida en la piedra: uno de los seis se marchó antes de que terminara el acuerdo.",
+		"charla": [["TÚ", "«Aquí dice por qué entregaron la Gema. No fue un honor, Sebas. Fue miedo.»"], ["SEBASTIÁN", "«A esa raza le pidieron que la protegiera del mal.»"], ["TÚ", "«Y el mal estaba en la mesa, firmando el acuerdo.»"], ["SEBASTIÁN", "«O eso creían ellos. Un pueblo entero lleva todo este tiempo guardando un secreto de familia, y nadie se lo ha dicho.»"]],
+		"op": [["Habría que decírselo.", "«Habría que estar seguros. Aquí una verdad a medias ya ha hecho bastante daño.»"], ["Primero, la verdad entera.", "«Entonces sigue buscando. Yo no me voy a mover de esta mesa.»"]]},
+	"columna": {"donde": "Junto a la puerta tallada en la roca, al norte", "clase": "PLANO", "t": "LA HABITACIÓN DE ABAJO",
+		"dice": ["«No levantamos el Templo para que viniera nadie. Lo levantamos encima.»",
+			"«Veintiséis columnas alrededor de una habitación. En la habitación, una luz que no hemos sabido apagar.»"],
+		"nota": "El plano lo deja claro: primero fue la habitación y después todo lo demás. Veintiséis columnas que no sostienen nada, solo rodean. En el centro está la sala donde encontraron a la séptima. El más fuerte de los seis le echó media montaña encima con las manos desnudas, y luego construyeron sobre los escombros. Aun así, quien dibujó el plano no quiso olvidarla: están la puerta, las bisagras, hasta el pestillo.",
+		"charla": [["TÚ", "«El Templo es una tapa, Sebas. Todo esto lo construyeron encima de una habitación.»"], ["SEBASTIÁN", "«De esa habitación.»"], ["TÚ", "«Está dibujado hasta el pestillo.»"], ["SEBASTIÁN", "«¿De qué lado? No, no me lo digas a ojo. Hazme un calco y tráemelo.»"], ["SEBASTIÁN", "«Y ahora dime la verdad. La luz del centro… ¿está encendida?»"], ["TÚ", "«Sí.»"]],
+		"op": [["¿Qué es esa luz?", "«Mírala bien. Es lo mismo que llevas recogiendo todo el camino.»"], ["No pienso quedarme aquí de noche.", "«Ellos tampoco se quedaron. Ninguno de los seis.»"]],
 		"trae": "CALCO DEL PLANO"}}
 
 ## Lo que Sebastián descifra en la Tierra uniendo hallazgos: qué hace falta, en qué página del códice queda, la llamada y el resumen.
 ## Lo que hay que llevarle («trae») solo cuenta cuando se ha salido de las Ruinas con ello.
 const INFORMES := {
 	"letra": {"pide": ["medidas"], "pag": "medidas",
-		"dice": [["SEBASTIÁN", "«¿Me oyes? He puesto tu cuaderno junto a mi libro. Es la misma letra. No parecida: la misma, hasta en cómo levanta la mano al acabar.»"],
-			["TÚ", "«Tu libro es de la Tierra, Sebas.»"], ["SEBASTIÁN", "«Y el cuaderno no. Así que una de las dos cosas que dábamos por ciertas es mentira.»"]],
-		"nota": "La letra del cuaderno y la del libro que tengo en casa son de la misma mano. O el libro no nació aquí, o quien lo escribió estuvo aquí. Sigo mirando el papel."},
+		"dice": [["SEBASTIÁN", "«Tengo tu cuaderno abierto. Lo que te dije: apuntaba la hora de todo. A ella la encontraron al amanecer. ¿Sabes de cuándo es la primera medida?»"],
+			["TÚ", "«Dímelo.»"], ["SEBASTIÁN", "«De plena noche. Alguien le tomó el calor al cuerpo horas antes de que nadie lo encontrara.»"]],
+		"nota": "La primera medida es anterior al hallazgo. O el que medía estaba en la habitación cuando pasó, o alguien escribió esa línea por él. He mirado el trazo con lupa. No me quedo tranquilo con ninguna de las dos."},
 	"nombre": {"pide": ["colosos", "aire"], "pag": "aire",
-		"dice": [["SEBASTIÁN", "«He contado los golpes de cincel del coloso. Once signos. ¿Sabes cuántos tiene el último nombre de la lista de la escuela?»"],
-			["TÚ", "«El que no tiene tiempo de caída.»"], ["SEBASTIÁN", "«Once. Al que no cayó y al que borraron les corresponde el mismo hueco. Aún no puedo probar que sea el mismo. Tampoco puedo dormir.»"]],
-		"nota": "Once signos picados en la base del coloso. Once signos en el último nombre de la escuela, el que no lleva número. Puede ser casualidad. Ellos no parecían creer en ellas."},
+		"dice": [["SEBASTIÁN", "«Ya he hecho el dibujo. He puesto a los seis en la mesa y he tirado un hilo de cada uno hasta el que acusa.»"],
+			["TÚ", "«¿Y qué sale?»"], ["SEBASTIÁN", "«Un círculo. Cerrado, perfecto, sin que sobre nadie. Seis personas aterrorizadas no mienten en círculo.»"],
+			["TÚ", "«Se pusieron de acuerdo.»"], ["SEBASTIÁN", "«O alguien les repartió los papeles.»"]],
+		"nota": "Cada uno acusa a otro y todos quedan acusados una sola vez. Un círculo así no se improvisa. Las seis declaraciones se pensaron juntas, y quien las pensó quería que ninguno saliera inocente."},
 	"hueco": {"pide": ["columna"], "pag": "columna",
-		"dice": [["SEBASTIÁN", "«He dibujado el hueco del plano a tamaño real, en el suelo de mi salón. Cabe una persona. Una sola, de pie, con los brazos abiertos.»"],
-			["TÚ", "«¿Una puerta?»"], ["SEBASTIÁN", "«Las puertas son para pasar. Esto es para quedarse.»"]],
-		"nota": "El hueco no está pensado para que alguien lo cruce, sino para que alguien lo ocupe. Los brazos quedan a la altura exacta en que descargan las otras columnas."},
+		"dice": [["SEBASTIÁN", "«He puesto tu calco contra la ventana, a contraluz. El pestillo está por dentro.»"],
+			["TÚ", "«Repítemelo.»"], ["SEBASTIÁN", "«La habitación estaba cerrada por dentro. Y dentro solo la encontraron a ella.»"]],
+		"nota": "Una puerta, un pestillo, y el pestillo por dentro. Nadie salió de esa habitación después de aquella noche. Los seis lo vieron y ninguno lo dijo en su declaración."},
 	"resta": {"pide": ["paso", "medidas", "colosos", "aire", "escape", "columna"], "pag": "paso",
-		"dice": [["SEBASTIÁN", "«Siéntate un momento. La resta que no da cero, el salto de los colosos y la carga de la columna que falta. Es el mismo número. Las tres veces.»"],
-			["TÚ", "«La medida cuarta.»"], ["SEBASTIÁN", "«No les faltaba piedra ni les fallaba la cuenta. Les faltaba alguien. Lo sabían, y en vez de esperarlo, construyeron todo esto para aguantar hasta que llegara.»"],
-			["TÚ", "«El que corre delante.»"], ["SEBASTIÁN", "«Y ahora dime qué hacemos tú y yo siguiendo sus huellas.»"]],
-		"nota": "La medida cuarta no es un error: es una persona. Todo el Templo es la forma de sostener su ausencia. No sé quién es. No sé si corría hacia aquí o si huía. Sé que las huellas van en nuestra dirección."}}
+		"dice": [["SEBASTIÁN", "«Siéntate un momento. He comparado las seis declaraciones trazo a trazo. Son de la misma mano.»"],
+			["TÚ", "«Uno de los seis las escribió todas.»"], ["SEBASTIÁN", "«Eso pensé. Hasta que di con esa letra en una página anterior a aquella noche. No es de ninguno de los seis.»"],
+			["TÚ", "«Sebas…»"], ["SEBASTIÁN", "«Es de la séptima. La muerta escribió las seis declaraciones.»"],
+			["TÚ", "«Nadie se toma tanto trabajo para esconder algo.»"], ["SEBASTIÁN", "«No. Se lo toma para que un día lo encuentren. Abajo hay una línea que no acusa a nadie: “Vendrán dos. Uno correrá y el otro leerá”.»"]],
+		"nota": "La séptima escribió su propio crimen. No sé si murió aquella noche. Sé que quiso que los otros seis lo creyeran y que desconfiaran entre sí para siempre. Y sé que dejó un rastro para que dos desconocidos lo siguieran. Antes de dar un paso más, tendríamos que preguntarnos qué sigue cerrado gracias a esa mentira."}}
 
 static func partida() -> Dictionary:
 	var s = SaveData.records.get(CLAVE)
@@ -96,14 +98,35 @@ static func tiene(id: String) -> bool:
 static func leido(id: String) -> bool:
 	return id in (partida().get("textos", []) as Array)
 
+## Los recogidos en las Ruinas más los de fuera (Tesoro: la ciudad y las misiones secundarias)
 static func hallados() -> int:
-	return (RuinasRun.hecho().get("precursores", []) as Array).size()
+	return (RuinasRun.hecho().get("precursores", []) as Array).size() + fuera().size()
+
+static func fuera() -> Array:
+	return partida().get("fuera", [])
+
+## Suma a la bolsa los de esa lista que aún no se tenían; devuelve cuántos
+static func gana(l: Array) -> int:
+	var n := l.filter(func(k: String) -> bool: return not k in fuera())
+	if not n.is_empty():
+		_pon("fuera", fuera() + n)
+	return n.size()
+
+## Artefacto despierto: entregado por segunda vez, más fuerte
+static func despierto(id: String) -> bool:
+	return id in (partida().get("despierto", []) as Array)
+
+## Lo que pide ahora el altar por ese artefacto
+static func precio(id: String) -> int:
+	return int(CAT[id].p2 if tiene(id) else CAT[id].p)
 
 ## Precursores que quedan por entregar: los hallados menos lo que han costado los artefactos que se tienen
 static func saldo() -> int:
 	var n := hallados()
 	for id: String in partida().get("tiene", []):
 		n -= int((CAT.get(id, {}) as Dictionary).get("p", 0))
+	for id: String in partida().get("despierto", []):
+		n -= int((CAT.get(id, {}) as Dictionary).get("p2", 0))
 	return maxi(n, 0)
 
 static func lee(id: String) -> bool:
@@ -144,27 +167,32 @@ static func contesta(id: String, op: int) -> void:
 
 ## Por qué no se puede conseguir todavía: "" si se puede
 static func pega(id: String) -> String:
-	if tiene(id):
+	if despierto(id):
 		return "ya es tuyo"
 	if not leido(CAT[id].texto):
 		return "historia"
-	if saldo() < int(CAT[id].p):
+	if saldo() < precio(id):
 		return "precursores"
 	return ""
 
 static func entrega(id: String) -> bool:
 	if not CAT.has(id) or pega(id) != "":
 		return false
-	_pon("tiene", (partida().get("tiene", []) as Array) + [id])
+	var k := "despierto" if tiene(id) else "tiene"
+	_pon(k, (partida().get(k, []) as Array) + [id])
 	return true
 
 ## Pone al atleta lo que tiene. `aventura`: con sus poderes; si no, solo lo que se ve.
 static func aplica(p: PlayerController, aventura: bool) -> void:
 	var q := p.poderes
 	q.estela = tiene("brasa")
+	q.brasa = 2.5 if despierto("brasa") else 1.0
 	q.pisada = tiene("talon")
 	q.lanza = aventura and tiene("talon")
-	q.trepa = 1.4 if aventura and tiene("manos") else 1.0
+	q.empuje = 1.42 if despierto("talon") else 1.28
+	q.trepa = (1.8 if despierto("manos") else 1.4) if aventura and tiene("manos") else 1.0
 	q.caida = aventura and tiene("monte")
-	q.salto = 1.38 if aventura and tiene("bronce") else 1.0
+	q.blanda = 0.3 if despierto("monte") else 0.55
+	q.salto = (1.52 if despierto("bronce") else 1.38) if aventura and tiene("bronce") else 1.0
 	q.alas = aventura and tiene("alas")
+	q.vuela = 5.2 if despierto("alas") else 2.6
