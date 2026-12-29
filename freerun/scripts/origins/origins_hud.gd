@@ -60,6 +60,10 @@ func talk(l: Array) -> void:
 	_lines = l.duplicate()
 	_line_t = 0.0
 
+## Nadie habla y no hay cartel a medias
+func callado() -> bool:
+	return _lines.is_empty() and _flash_t <= 0.0
+
 func flash(s: String) -> void:
 	_flash = s
 	_flash_t = 2.6
@@ -174,7 +178,7 @@ func _center(t: String, y: float, fs: int, c: Color) -> void:
 ## Al coger un Precursor: el cristal en su aro y la cuenta, arriba en el centro
 func _draw_precursor(s: float) -> void:
 	var a := clampf((4.0 - _pre_t) * 6.0, 0, 1) * clampf(_pre_t * 2.0, 0, 1)
-	var t := "%d / %d" % [_pre.x, _pre.y]
+	var t := str(_pre.x)                      # los que se llevan para entregar
 	var w := maxf(H.mide(t, int(26 * s), 0.03), H.mide(Precursores.NOMBRES, int(14 * s), 0.05)) + 92.0 * s
 	var r := Rect2(Vector2((size.x - w) * 0.5, 132 * s), Vector2(w, 60 * s))
 	_panel(r, a)

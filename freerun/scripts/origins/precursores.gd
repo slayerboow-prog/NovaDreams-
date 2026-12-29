@@ -24,12 +24,14 @@ const FUERA := {
 	"brecha": Vector3(58.3, 2.01, 5.4), "patio": Vector3(62, 0, 4), "arca": Vector3(68.45, 3.4, 3.0), "tajo": Vector3(14, 0, -58)}
 
 const VOCES := [
-	[[VOZ, "«Al principio solo hubo silencio. Nosotros le dimos forma, y lo llamamos universo.»"],
-		[VOZ, "«Cada piedra de este lugar recuerda todavía nuestras manos.»"]],
-	[[VOZ, "«Creamos una Gema para que todo se mantuviera en equilibrio.»"],
-		[VOZ, "«Y buscamos una raza capaz de protegerla del mal, aunque le costara todo.»"]],
-	[[VOZ, "«Muchos vendrán a estas ruinas buscando poder. El poder nunca fue la respuesta.»"],
-		[VOZ, "«Hay una puerta que solo se abre ante un alma pura. Sigue corriendo.»"]]]
+	[[VOZ, "«Precursor: el que corre delante. No es una moneda. Es una huella que todavía no se ha enfriado.»"],
+		[VOZ, "«Todas las que llevas son del mismo pie.»"],
+		["SEBASTIÁN", "«¿Del mismo pie? Entonces no es dinero lo que estás recogiendo. Es un rastro.»"]],
+	[[VOZ, "«Elegimos una raza para guardar la Gema. Le dijimos lo que hacía.»"],
+		[VOZ, "«No le dijimos lo que cuesta. Fue la primera medida que dejamos sin escribir.»"]],
+	[[VOZ, "«Treinta huellas, y cada una más separada de la anterior. No caminaba: corría.»"],
+		[VOZ, "«Te falta saber si escapaba de algo… o si llegaba tarde.»"],
+		["TÚ", "«Sebas, dime que lo has oído.»"], ["SEBASTIÁN", "«Lo he oído. Y ojalá supiera cuál de las dos es peor.»"]]]
 const HITO := 10
 
 var run: RuinasRun
@@ -98,7 +100,7 @@ func _coge(id: String) -> void:
 	run._sfx("chime", 0.7, 1.1 + 0.05 * ((n - 1) % HITO))
 	SaveData.add_coins(MONEDAS)
 	SaveData.add_xp(PX)
-	run.hud.precursor(n, total())
+	run.hud.precursor(Artefactos.saldo() + 1, total())
 	if n % HITO == 0 and n / HITO <= VOCES.size():
 		SaveData.add_coins(HITO_MONEDAS)
 		SaveData.add_xp(HITO_PX)

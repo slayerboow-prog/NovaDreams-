@@ -16,6 +16,7 @@ uniform float moss = 0.25;             // verde en las caras de arriba y al pie
 uniform float roughness_value = 0.92;
 uniform float metallic_value = 0.0;
 uniform float local_space = 0.0;
+uniform float viejo = 0.0;              // siglos encima: churretes, manchas y picado
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 tex_avg = vec3(0.5);
 
@@ -133,6 +134,13 @@ void fragment() {
 		vec3 dn = tx * bump.x + ty * bump.y;
 		vec3 dw = local_space > 0.5 ? (MODEL_MATRIX * vec4(dn, 0.0)).xyz : dn;
 		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(dw, 0.0)).xyz);
+	}
+	if (viejo > 0.0) {
+		// vnoise a gran escala: manchas anchas y suaves, nada de moteado
+		float cae = topf ? 0.0 : vnoise(vec2((wpos.x + wpos.z) * 3.1, wpos.y * 0.45));
+		float man = vnoise(uv * 1.3 + 9.0) * 0.7 + vnoise(uv * 3.1) * 0.3;
+		c *= mix(vec3(1.0), vec3(0.62, 0.54, 0.46), smoothstep(0.3, 0.9, man * 0.65 + cae * 0.45));
+		c *= 0.94 + 0.12 * vnoise(uv * 14.0) * lod;
 	}
 	vec2 gt = grietas(wpos, wnorm, length(VERTEX));
 	c = mix(c, c * 1.3 + vec3(0.02), gt.y * 0.4);

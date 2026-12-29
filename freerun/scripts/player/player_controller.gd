@@ -155,6 +155,7 @@ const AIR_SIDE_TURN := 0.12
 ## La cabeza cae siempre en el sentido de la carrera (tricks.side_yaw corrige el eje).
 const SIDE_ANG := deg_to_rad(82.0)           # bloqueo del sideflip: el cuerpo se pone de perfil
 var side_axis := Vector3.ZERO            # perfil completo (eje del mortal lateral), aunque el cuerpo gire menos
+var poderes := Poderes.new(self)        # artefactos de los Ancestrales: sin ellos no cambia nada
 var arrancada := Arrancada.new(self)    # de parado a correr a tope
 var pivote := Pivote.new(self)          # cambio brusco de dirección en pleno esprint
 var momentum := 0.0                     # carrera acumulada 0..1: el sprint completo se gana corriendo
@@ -556,6 +557,7 @@ func _physics_process(dt: float) -> void:
 	elif state == State.GROUND and jump_load <= 0.0 and jump_buffer <= 0.0 or state == State.SKILL and skill.is_empty():
 		con_salto = false
 	zancada.tick(dt)
+	poderes.tick(dt)
 	roll_buffer = t.roll_window if intent.action_pressed else maxf(0.0, roll_buffer - dt)
 	if intent.flick != Vector2.ZERO:
 		flick_buffer = intent.flick
@@ -1814,6 +1816,7 @@ func _enter_air(kind: String) -> void:
 	tricks.un_pie = one_foot_q and kind != "fall"
 	tricks.pie_lado = one_foot_side
 	tricks.travel_speed = speed()
+	poderes.despega(kind)
 	_set_state(State.AIR)
 
 # ---------------------------------------------------------------- aire
@@ -1896,6 +1899,7 @@ func _state_air(dt: float) -> void:
 	if velocity.y > 0.0 and not intent.jump_held and intent.rot.length() < 0.3 and not tricks.active and air_kind == "run" and not buoy_air and not buoy_aimed:
 		g *= t.low_jump_mult
 	velocity.y = maxf(velocity.y - g * dt, -t.max_fall)
+	velocity.y = poderes.en_aire(velocity.y, dt)
 	peak_y = maxf(peak_y, global_position.y)
 
 	if air_side_t > 0.0:
@@ -2274,7 +2278,8 @@ func _check_water() -> bool:
 # ---------------------------------------------------------------- aterrizaje
 
 func _land() -> void:
-	var impact := -prev_velocity.y
+	var impact := poderes.impacto(-prev_velocity.y)
+	var en_tierra := impact < -prev_velocity.y        # Peso de la Montaña: el golpe lo recibe el suelo
 	if not sand_zones.is_empty() and _on_sand():
 		impact *= SAND_SOFT
 	var in_foam := false
@@ -2331,6 +2336,12 @@ func _land() -> void:
 			posa_t = POSA_MANOS
 			velocity.x *= 0.5
 			velocity.z *= 0.5
+	elif en_tierra and quality != "crash" and not rolled:       # abajo del todo, con las dos manos en el suelo
+		result["frena"] = 1.0
+		result["posa"] = POSA_MANOS
+		posa_t = POSA_MANOS
+		velocity.x = 0.0
+		velocity.z = 0.0
 	last_landing = result
 	if quality == "crash":
 		momentum = 0.0
@@ -6706,6 +6717,7 @@ func _try_ledge(from_climb := false) -> bool:
 	return false
 
 func _start_climb(info: Dictionary, duration: float, name: String) -> void:
+	duration /= poderes.trepa
 	var n: Vector3 = info.normal
 	var wp: Vector3 = info.wall_point
 	var top_y: float = info.top_y
