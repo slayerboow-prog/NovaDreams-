@@ -551,6 +551,8 @@ func _cad() -> Vector3:
 
 func _empieza(tipo: String, dur: float, cad: Array, ex: Dictionary, nombre := "") -> void:
 	var c0 := _cad()
+	if tipo in ["trepa", "agarra", "sube", "alcanza", "repisa"]:      # los que van por el aire duran lo que dura su parábola
+		dur /= p.poderes.trepa
 	cad.push_front([0.0, c0, 0.0])
 	m = {"tipo": tipo, "dur": dur, "cad": cad, "ex": ex, "mira0": p.facing, "mira": p.facing}
 	t = 0.0

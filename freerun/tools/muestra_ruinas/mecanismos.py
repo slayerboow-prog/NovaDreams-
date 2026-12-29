@@ -36,7 +36,7 @@ def camara(x0, y0, x1, y1, h, puertas):
     for x, y, a, b in ((x0, y0, 1, 1), (x1, y0, -1, 1), (x1, y1, -1, -1), (x0, y1, 1, -1)): quoins(x, y, a, b, 0, h)
     grid('trim', (x0 + t, y1 - t, h - .02), (1, 0, 0), (0, -1, 0), x1 - x0 - 2 * t, y1 - y0 - 2 * t, lambda p, u, v: (0, .5, .5, .1), step=.6)
     grid('floor', (x0, y0, h + .12), (1, 0, 0), (0, 1, 0), x1 - x0, y1 - y0, lambda p, u, v: (0, .5, .5, .3), step=.6); solid(x0, y0, h - .1, x1, y1, h + .12)
-def glifo(x, y, z, an, s=1.):   # signo de los Trazadores en relieve: tres zancadas
+def glifo(x, y, z, an, s=1.):   # signo de los Ancestrales en relieve: tres zancadas
     c, q = math.cos(an), math.sin(an)
     for d, l in ((-.3, .34), (0, .6), (.3, .34)): block(x + c * d * s, y + q * d * s, z + abs(d) * .55 * s, .13 * s, .07, l * s, 'floor', .015, an, (0, .1, .9, 0))
 def losa(g, x, y, w, h, an):

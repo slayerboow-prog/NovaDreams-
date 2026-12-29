@@ -458,6 +458,8 @@ func cornisa(a: Dictionary, sentido: float) -> bool:
 	var n2: Vector3 = b.n
 	if giro and n2.dot(n) > 0.7:
 		return false
+	if giro and n2.dot(d) > 0.0 and not p.sensor.ray(e2 + n2 * 0.4 - Vector3.UP * 0.5, e2 + n2 * 0.4 - Vector3.UP * 0.5 - n * 0.5).is_empty():
+		return false                                 # el canto de una repisa corta: no hay lado por el que seguir, se salta
 	var c0 := z._cad()
 	var c := e2 + n2 * 0.5 - Vector3.UP * 0.80
 	var k := "r" if d.dot(p.facing.cross(Vector3.UP)) > 0.0 else "l"      # la que va delante
@@ -596,7 +598,39 @@ func repisa(v: Vector2) -> bool:
 			continue
 		_anda_repisa(a, d, l, cara.position)
 		return true
-	return salto_borde_de_pie(v)
+	return entra_hueco(a, d) or salto_borde_de_pie(v)
+
+## Al lado se acaba la pared y empieza una ventana o un pasillo con suelo a la altura de la repisa: un paso y dentro.
+func entra_hueco(a: Dictionary, d: Vector3) -> bool:
+	var up := Vector3.UP
+	for l: float in [0.45, 0.6, 0.75]:
+		var e: Vector3 = (a.e as Vector3) + d * l
+		var hondo := maxf(float(a.hondo), 0.0) + 0.45
+		var suelo: Dictionary = p.sensor.ray(e - n * hondo + up * 0.4, e - n * hondo - up * 0.4)
+		if suelo.is_empty() or (suelo.normal as Vector3).y < 0.8:
+			continue
+		var libre := true
+		for x: float in [-0.25, 0.25]:
+			for y: float in [0.5, 1.6]:
+				var o := e + d * x + up * y + n * 0.1
+				libre = libre and p.sensor.ray(o, o - n * (hondo + 0.45)).is_empty()
+		if not libre:
+			continue
+		var pisa: Vector3 = suelo.position
+		var c0 := z._cad()
+		var c := pisa + up * z.REPOSO
+		var k := "r" if d.dot(p.facing.cross(up)) > 0.0 else "l"
+		var o2 := "l" if k == "r" else "r"
+		var der := -_tg()
+		z.agarre = {"e": pisa + n * 0.40, "n": n, "hondo": 1.2, "pared": false, "libre": true, "fino": 0.0}
+		z._empieza("sube", 0.62, [[0.45, c0.lerp(c, 0.45) + d * 0.08, 0.12], [1.0, c, 0.08]], {
+			"f" + k: [[0.04, 0.44, pisa + n * 0.12 + der * (0.12 if k == "r" else -0.12) + up * 0.05, "planta"]],
+			"f" + o2: [[0.48, 0.92, pisa - n * 0.06 + der * (0.12 if o2 == "r" else -0.12) + up * 0.05, "planta"]],
+			"h" + k: [[0.05, 0.6, der * (0.3 if k == "r" else -0.3) - n * 0.15 + up * 0.10, "aire"]],
+			"h" + o2: [[0.40, 0.95, der * (0.3 if o2 == "r" else -0.3) - n * 0.15 + up * 0.05, "aire"]]}, "")
+		z.m.mira = -n
+		return true
+	return false
 
 func salto_borde_de_pie(v: Vector2) -> bool:
 	var h: Dictionary = {}

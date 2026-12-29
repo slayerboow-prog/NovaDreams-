@@ -1,0 +1,200 @@
+extends Node
+## Artefactos de los Ancestrales. Partes (a la vez): sitios | historia | poderes
+##   godot --headless --fixed-fps 60 res://tests/artefactos/artefactos.tscn -- sitios
+var mal := 0
+var game: Node
+var r: RuinasRun
+var p: PlayerController
+var mueve := Vector2.ZERO
+var salta := false
+var mant_salto := false
+
+func ok(c: bool, t: String) -> void:
+	mal += int(not c)
+	print("[OK]   " if c else "[FAIL] ", t)
+
+func fs(n: int) -> void:
+	for i in n: await get_tree().physics_frame
+
+func _ready() -> void:
+	SaveData.records.erase(RuinasRun.CLAVE)
+	SaveData.records.erase(Artefactos.CLAVE)
+	game = load("res://scenes/main.tscn").instantiate()
+	add_child(game)
+	await fs(10)
+	r = RuinasRun.entrar(game)
+	p = game.player
+	game.router.enabled = true
+	game.router.scripted = func(i: InputIntent, _n: int):
+		i.move = mueve; i.sprint = mueve != Vector2.ZERO; i.jump_held = mant_salto; i.jump_pressed = salta
+		salta = false
+	await fs(60)
+	var a := OS.get_cmdline_user_args()
+	if a.is_empty() or "sitios" in a: await _sitios()
+	if a.is_empty() or "historia" in a: await _historia()
+	if a.is_empty() or "poderes" in a: await _poderes()
+	SaveData.records.erase(RuinasRun.CLAVE)
+	SaveData.records.erase(Artefactos.CLAVE)
+	SaveData.save()
+	print("FIN: %d fallos" % mal)
+	get_tree().quit(1 if mal else 0)
+
+func _delante(id: String, m := 1.5) -> Vector3:
+	var n: Node3D = r.rel._p[id].n
+	return n.global_position + n.global_basis.z * m
+
+func _sitios() -> void:
+	var w := p.get_world_3d().direct_space_state
+	for id: String in Reliquias.SITIOS:
+		var n: Node3D = r.rel._p[id].n
+		var propios: Array[RID] = []
+		for b: Node in n.find_children("*", "CollisionObject3D", true, false): propios.append((b as CollisionObject3D).get_rid())
+		var h := w.intersect_ray(PhysicsRayQueryParameters3D.create(n.global_position + Vector3.UP * 1.0, n.global_position + Vector3.DOWN * 1.5, 1, propios))
+		var d := n.global_position.y - (h.position as Vector3).y if h else 9.0
+		var s := PhysicsShapeQueryParameters3D.new()
+		var b := BoxShape3D.new()
+		b.size = Vector3(1.7, 1.9, 1.0) if not id.begins_with("altar") else Vector3(2.6, 1.9, 2.6)
+		s.shape = b
+		s.exclude = propios
+		s.transform = Transform3D(n.global_basis, n.global_position + Vector3.UP * 1.25)
+		var ch := w.intersect_shape(s)
+		ok(absf(d) < 0.12 and ch.is_empty(), "sitio %s: suelo a %.2f, choca con %s" % [id, d, ch.map(func(x): return String(x.collider.name))])
+		var lejos := 99.0
+		for q: String in Precursores.FUERA: lejos = minf(lejos, (Precursores.FUERA[q] as Vector3).distance_to(n.global_position))
+		ok(lejos > 1.5, "sitio %s: ningún Precursor encima (%.1f m)" % [id, lejos])
+		game.place_player_at(_delante(id, 1.7) + Vector3.UP * 0.1, -n.global_basis.z)
+		await fs(40)
+		ok(r.rel.cerca == id and game.ui.touch.usable == r.rel.etiqueta(), "%s se alcanza de pie (%s, botón %s, atleta a %.2f)" % [id, r.rel.cerca, game.ui.touch.usable, p.global_position.distance_to(n.global_position)])
+
+func _abre(id: String) -> void:
+	game.place_player_at(_delante(id, 1.7) + Vector3.UP * 0.1, -(r.rel._p[id].n as Node3D).global_basis.z)
+	await fs(40)
+	p.usa_buffer = 0.2
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+func _historia() -> void:
+	var ui: AltarUI = r.rel.ui
+	for id: String in Artefactos.TEXTOS:
+		await _abre(id)
+		ok(ui.visible and ui.id == id and game.paused and Artefactos.leido(id), "%s se abre con AGARRAR y la partida espera" % id)
+		var n := 0
+		while ui.modo != "elige" and n < 40:
+			ui.haz("sigue"); n += 1
+		ui._t = 99.0
+		await get_tree().process_frame
+		await get_tree().process_frame
+		ok(ui.modo == "elige" and ui._zonas.any(func(z): return z[1] == "op1"), "%s: llega a la pregunta en %d toques, con respuestas" % [id, n])
+		ui.haz("op1"); ui.haz("sigue"); ui.haz("sigue")
+		ok(not ui.visible and not get_tree().paused and not game.paused, "%s: al acabar se sigue jugando" % id)
+	ok(RadioSebas.charla("columna").size() == 5 and RadioSebas.charla("aire").size() == 6 and RadioSebas.charla("paso").size() == 3, "la conversación cambia con lo que ya se sabía")
+	ok(Artefactos.lleva() == ["medidas", "columna"], "se lleva dos cosas para Sebastián %s" % [Artefactos.lleva()])
+	ok(Artefactos.informe() == "nombre", "sin salir solo puede contar lo que no hay que llevarle")
+	RadioSebas.marca("hola")
+	r.rel.radio.espera = 0.0
+	r.hud._lines.clear(); r.hud._flash_t = 0.0
+	p.global_position += Vector3(4, 0, 0)
+	await fs(3)
+	ok(not r.hud._lines.is_empty() and Artefactos.contado("nombre"), "Sebastián llama por radio")
+	r._levanta(); await fs(5)
+	ok(Artefactos.lleva().is_empty() and Artefactos.informe() == "letra", "al salir, lo recibe y lo estudia")
+	for i: String in ["letra", "hueco", "resta"]:
+		ok(Artefactos.informe() == i, "siguiente llamada: " + i); Artefactos.cuenta(i)
+	ok(Artefactos.informe() == "", "no repite llamadas")
+	# el altar
+	ui = r.rel.ui
+	SaveData.records[RuinasRun.CLAVE] = {}
+	ok(Artefactos.saldo() == 0 and not Artefactos.entrega("brasa"), "sin Precursores no se consigue nada")
+	var h := RuinasRun.hecho().duplicate()
+	h["precursores"] = Precursores.FUERA.keys() + Precursores.de_sala().keys()
+	SaveData.records[RuinasRun.CLAVE] = h
+	var suma := 0
+	for a: String in Artefactos.ORDEN: suma += int(Artefactos.CAT[a].p)
+	ok(Artefactos.saldo() == 30 and suma == 30, "treinta huellas dan justo para los seis (%d)" % suma)
+	await _abre("altar_a")
+	ok(ui.visible and ui.modo == "altar", "el altar se abre")
+	for i in 6:
+		ui.haz("sel%d" % i); ui.haz("entrega")
+	ok(Artefactos.saldo() == 0 and p.poderes.alas and p.poderes.caida and p.poderes.salto > 1.0 and p.poderes.trepa > 1.0 and p.poderes.estela and p.poderes.pisada, "los seis se consiguen y se notan al momento")
+	ui.haz("codice"); await get_tree().process_frame
+	ui.haz("cierra")
+	r._teardown(); await fs(2)
+	ok(not p.poderes.alas and p.poderes.salto == 1.0 and p.poderes.trepa == 1.0 and not p.poderes.caida and p.poderes.estela, "fuera de la aventura solo queda lo que se ve")
+
+func _alto_salto(mant := false) -> Array:
+	game.place_player_at(Vector3(-104, 4.1, -21.5), Vector3(1, 0, 0))
+	await fs(30)
+	var y0 := p.global_position.y
+	salta = true
+	var top := 0.0
+	var fr := 0
+	var vmin := 0.0
+	mant_salto = true
+	for i in 400:
+		await get_tree().physics_frame
+		if mant and fr == 14: mant_salto = false
+		if mant and fr == 18: mant_salto = true
+		if p.state == PlayerController.State.AIR:
+			fr += 1
+			top = maxf(top, p.global_position.y - y0)
+			if fr > 60: vmin = minf(vmin, p.velocity.y)
+		elif fr > 0: break
+	mant_salto = false
+	return [top, fr, vmin]
+
+func _cae(alto: float) -> Array:
+	game.place_player_at(Vector3(-104, 4.1, -21.5), Vector3(1, 0, 0))
+	await fs(20)
+	var v0: float = game.rpg.health if "rpg" in game and game.rpg else -1.0
+	p.global_position.y += alto
+	for i in 300:
+		await get_tree().physics_frame
+		if p.state != PlayerController.State.AIR and i > 5: break
+	await fs(3)
+	var res := [p.state, p.last_landing.has("posa"), v0 - (game.rpg.health if v0 >= 0.0 else -1.0), String(p.last_landing.get("quality", "?"))]
+	await fs(150)
+	return res
+
+func _poderes() -> void:
+	var a0: Array = await _alto_salto()
+	p.poderes.salto = 1.38
+	var a1: Array = await _alto_salto()
+	ok(a1[0] > a0[0] * 1.6 and a1[0] < a0[0] * 2.1, "Bronce del Coloso: salta %.2f m en vez de %.2f" % [a1[0], a0[0]])
+	var sin: Array = await _alto_salto(true)
+	p.poderes.alas = true
+	var con: Array = await _alto_salto(true)
+	ok(con[1] > sin[1] * 1.45, "Sandalias Aladas: %.2f s en el aire en vez de %.2f" % [con[1] / 60.0, sin[1] / 60.0])
+	p.poderes.salto = 1.0
+	p.poderes.alas = false
+	var c0: Array = await _cae(9.0)
+	p.poderes.caida = true
+	var c1: Array = await _cae(9.0)
+	ok(c1[1] and c1[0] != PlayerController.State.CRASH and c1[2] <= 0.0, "Peso de la Montaña: 9 m con las manos en tierra, sin daño %s (antes %s)" % [c1, c0])
+	var j1 := await _cae(0.8)
+	ok(not j1[1], "una caída pequeña no cambia")
+	# trepar: mismo movimiento, menos tiempo
+	var n := game.get_children().filter(func(x): return x is Nitro)
+	ok(n.size() == 1 and not n[0]._rayas.visible, "sin la Brasa no hay rayas ni estela")
+	# arrancada
+	var antes := 0.0
+	for con_talon in [false, true]:
+		p.poderes.pisada = con_talon; p.poderes.lanza = con_talon; p.poderes.estela = con_talon
+		game.place_player_at(Vector3(-104, 4.1, -21.5), Vector3(1, 0, 0))
+		await fs(60)
+		var vm := 0.0
+		var ray := false
+		var ho := false
+		var x0 := 0.0
+		for i in 40:
+			mueve = Vector2(0, 1)
+			await get_tree().physics_frame
+			x0 += p.horizontal_velocity().length() / 60.0
+			vm = maxf(vm, p.horizontal_velocity().length())
+			ray = ray or n[0]._rayas.visible
+			ho = ho or n[0]._pisa.visible
+		mueve = Vector2.ZERO
+		print("arranque talón %s: %.2f m en 0,67 s, %.2f m/s, rayas %s, suelo %s" % [con_talon, x0, vm, ray, ho])
+		if con_talon: ok(x0 > antes * 1.15, "el Talón lanza: %.2f m en vez de %.2f" % [x0, antes])
+		antes = x0
+		if con_talon: ok(ray and ho, "con Brasa y Talón: estela y suelo quebrado al arrancar")
+		else: ok(not ray and not ho, "sin ellos, arranque limpio")

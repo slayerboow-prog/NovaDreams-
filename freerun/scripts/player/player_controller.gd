@@ -155,6 +155,7 @@ const AIR_SIDE_TURN := 0.12
 ## La cabeza cae siempre en el sentido de la carrera (tricks.side_yaw corrige el eje).
 const SIDE_ANG := deg_to_rad(82.0)           # bloqueo del sideflip: el cuerpo se pone de perfil
 var side_axis := Vector3.ZERO            # perfil completo (eje del mortal lateral), aunque el cuerpo gire menos
+var poderes := Poderes.new(self)        # artefactos de los Ancestrales: sin ellos no cambia nada
 var arrancada := Arrancada.new(self)    # de parado a correr a tope
 var pivote := Pivote.new(self)          # cambio brusco de dirección en pleno esprint
 var momentum := 0.0                     # carrera acumulada 0..1: el sprint completo se gana corriendo
@@ -418,6 +419,7 @@ func _set_state(s: int) -> void:
 	var old := state
 	state = s
 	state_time = 0.0
+	_hueco = Vector3.INF
 	if old == State.SLIDE:
 		_set_capsule(CAPSULE_HEIGHT)
 	if s != State.GROUND:
@@ -556,6 +558,7 @@ func _physics_process(dt: float) -> void:
 	elif state == State.GROUND and jump_load <= 0.0 and jump_buffer <= 0.0 or state == State.SKILL and skill.is_empty():
 		con_salto = false
 	zancada.tick(dt)
+	poderes.tick(dt)
 	roll_buffer = t.roll_window if intent.action_pressed else maxf(0.0, roll_buffer - dt)
 	if intent.flick != Vector2.ZERO:
 		flick_buffer = intent.flick
@@ -696,6 +699,8 @@ func _state_ground(dt: float) -> void:
 			target_speed = lerpf(t.run_speed + 0.6, t.sprint_speed, momentum * sprint_allow) * (1.0 + t.flow_speed_bonus * flow_boost * sprint_allow)
 		if stun > 0.0:
 			target_speed *= 0.35
+		if guia != Vector3.INF:
+			target_speed = minf(target_speed, t.walk_speed * 0.95)      # va solo a un mecanismo: frena y llega andando (corriendo daba vueltas alrededor sin acertar)
 		if stick_t > 0.0:
 			target_speed = minf(target_speed, stick_cap)   # recién subido a algo corto: clava los pies
 		if posa_t > 0.0:
@@ -1812,6 +1817,7 @@ func _enter_air(kind: String) -> void:
 	tricks.un_pie = one_foot_q and kind != "fall"
 	tricks.pie_lado = one_foot_side
 	tricks.travel_speed = speed()
+	poderes.despega(kind)
 	_set_state(State.AIR)
 
 # ---------------------------------------------------------------- aire
@@ -1894,6 +1900,7 @@ func _state_air(dt: float) -> void:
 	if velocity.y > 0.0 and not intent.jump_held and intent.rot.length() < 0.3 and not tricks.active and air_kind == "run" and not buoy_air and not buoy_aimed:
 		g *= t.low_jump_mult
 	velocity.y = maxf(velocity.y - g * dt, -t.max_fall)
+	velocity.y = poderes.en_aire(velocity.y, dt)
 	peak_y = maxf(peak_y, global_position.y)
 
 	if air_side_t > 0.0:
@@ -2272,7 +2279,8 @@ func _check_water() -> bool:
 # ---------------------------------------------------------------- aterrizaje
 
 func _land() -> void:
-	var impact := -prev_velocity.y
+	var impact := poderes.impacto(-prev_velocity.y)
+	var en_tierra := impact < -prev_velocity.y        # Peso de la Montaña: el golpe lo recibe el suelo
 	if not sand_zones.is_empty() and _on_sand():
 		impact *= SAND_SOFT
 	var in_foam := false
@@ -2329,6 +2337,12 @@ func _land() -> void:
 			posa_t = POSA_MANOS
 			velocity.x *= 0.5
 			velocity.z *= 0.5
+	elif en_tierra and quality != "crash" and not rolled:       # abajo del todo, con las dos manos en el suelo
+		result["frena"] = 1.0
+		result["posa"] = POSA_MANOS
+		posa_t = POSA_MANOS
+		velocity.x = 0.0
+		velocity.z = 0.0
 	last_landing = result
 	if quality == "crash":
 		momentum = 0.0
@@ -2642,6 +2656,8 @@ func _tick_gestures(dt: float) -> void:
 	if intent.one_foot:
 		# 1 PIE: vale también en mitad de un mortal (esa caída ya es a un pie). Volver a pulsarlo lo quita
 		one_foot_q = not one_foot_q
+		if not rail_hop.is_empty():
+			rail_hop["uno"] = one_foot_q          # pedido en pleno salto de precisión: esa caída es a un pie
 		if not one_foot_q:
 			zancada.a_dos()
 	if state == State.CRASH:
@@ -5336,6 +5352,9 @@ func _try_precision_hop() -> bool:
 ## (centro, eje, extremos, altura) o {} si no es fina (más de ~16 cm de ancho) o es muy corta.
 func _rail_from_top(p: Vector3) -> Dictionary:
 	var top_y := p.y
+	var que := sensor.ray(p + Vector3.UP * 0.25, p - Vector3.UP * 0.2)
+	if not que.is_empty() and que.collider is RigidBody3D:
+		return {}                          # el canto de una piedra caída no es una barra: ahí se anda y se salta normal
 	var has_top := func(q: Vector3) -> bool:
 		var h := sensor.ray(Vector3(q.x, top_y + 0.25, q.z), Vector3(q.x, top_y - 0.2, q.z))
 		return not h.is_empty() and absf(float(h.position.y) - top_y) < 0.06
@@ -5468,6 +5487,14 @@ func _rail_hop_tick(dt: float) -> void:
 	if u >= 1.0:
 		rail = h.rail
 		rail_hop = {}
+		if h.get("uno", false) and one_foot_q and rail.is_empty():
+			var trae := ObstacleSensor.flat(velocity)
+			velocity = Vector3.ZERO
+			land_impact = 0.35
+			_set_state(State.GROUND)
+			zancada.recibe(3.0, trae, true, true)          # plantado en una pierna; la carrera se guarda para el siguiente
+			_emit_move("Precision Jump", 1.0, {"difficulty": 0.3})
+			return
 		if air_kind == "long":
 			one_foot_q = false                     # clava los dos pies: acaba la cadena
 			land_timer = 0.0
@@ -6694,6 +6721,7 @@ func _try_ledge(from_climb := false) -> bool:
 	return false
 
 func _start_climb(info: Dictionary, duration: float, name: String) -> void:
+	duration /= poderes.trepa
 	var n: Vector3 = info.normal
 	var wp: Vector3 = info.wall_point
 	var top_y: float = info.top_y
@@ -7085,6 +7113,14 @@ func _mover_sin_clavarse() -> void:
 
 ## Lo mismo en el aire: encajado contra una piedra no puede quedarse colgado acumulando velocidad de caída.
 func _mover_en_aire() -> void:
+	if _hueco != Vector3.INF and global_position.distance_to(_hueco) > 2.5:
+		_hueco = Vector3.INF                 # lo han llevado a otro sitio
+	if _hueco != Vector3.INF:                # sale entre las piedras hacia el hueco, a paso de gatear
+		global_position = global_position.move_toward(_hueco, 3.0 * get_physics_process_delta_time())
+		velocity = Vector3.ZERO
+		if global_position.distance_to(_hueco) < 0.001:
+			_hueco = Vector3.INF
+		return
 	var p := global_position
 	var v := velocity
 	_pisa_escombros()
@@ -7107,6 +7143,8 @@ var escombro_t := 0.0                    # > 0: está tocando piedras sueltas
 var canto_vis := 0.0                     # lo que el cuerpo aún no ha subido del último canto (lo reparte el rig)
 var _aire_ancla := Vector3.INF
 var _aire_quieto := 0.0
+var _aire_veces := 0                     # impulsos seguidos que no lo han sacado
+var _hueco := Vector3.INF                # adonde sale cuando ningún impulso puede
 const AIRE_ENCAJADO := 0.3               # s sin salir de 4 cm: en lo alto de un salto se está como mucho 0,18
 
 func _pisa_escombros() -> void:
@@ -7149,6 +7187,8 @@ func _sube_canto(p: Vector3, v: Vector3) -> void:
 ## En el aire pero apoyado: encajado sin moverse, o sobre una losa suelta demasiado empinada para ser suelo.
 ## El SALTO tiene que saltar (no girar) y el cuerpo no puede quedarse ahí.
 func _apoyo_en_aire(dt: float) -> void:
+	if _aire_ancla == Vector3.INF or global_position.distance_to(_aire_ancla) > 0.04:
+		_aire_veces = 0
 	if _aire_ancla == Vector3.INF or global_position.distance_to(_aire_ancla) > 0.04 or state_time < 0.05:
 		_aire_ancla = global_position
 		_aire_quieto = 0.0
@@ -7169,6 +7209,65 @@ func _apoyo_en_aire(dt: float) -> void:
 			fuera = ObstacleSensor.flat(get_slide_collision(0).get_normal())
 		velocity = fuera.limit_length(1.0) * 2.5 + Vector3.UP * 2.2
 		_aire_quieto = 0.0
+		_aire_veces += 1
+		if _aire_veces >= 3 or _en_piedra():
+			_aire_veces = 0
+			_hueco = _busca_hueco(fuera)
+
+## Entre dos piedras que empujan a la vez en sentidos contrarios ningún impulso lo mueve: el sitio libre más cercano,
+## mejor hacia donde empuja el jugador. Solo se cruza por piedras sueltas, nunca por un muro.
+func _busca_hueco(hacia: Vector3) -> Vector3:
+	var esp := get_world_3d().direct_space_state
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.24
+	cap.height = 1.6
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = cap
+	q.collision_mask = collision_mask
+	q.exclude = [get_rid()]
+	var mejor := Vector3.INF
+	var nota := INF
+	for alto: float in [0.05, 0.3, 0.6, 0.9, 1.3, 1.7]:
+		for k in 8:
+			for rad: float in [0.0, 0.3, 0.6, 1.0]:
+				if rad == 0.0 and k > 0:
+					continue
+				var d := Vector3(cos(TAU * k / 8.0), 0.0, sin(TAU * k / 8.0))
+				var a := global_position + d * rad + Vector3.UP * alto
+				var n := rad + alto - 0.3 * rad * d.dot(hacia)
+				if n >= nota:
+					continue
+				q.transform = Transform3D(Basis(), a + Vector3.UP * 0.85)
+				if esp.intersect_shape(q, 1).is_empty() and not _muro_entre(global_position + Vector3.UP * 0.85, a + Vector3.UP * 0.85):
+					nota = n
+					mejor = a
+	return mejor
+
+## Tiene una piedra dentro del cuerpo (no solo rozándolo).
+func _en_piedra() -> bool:
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.2
+	cap.height = 1.5
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = cap
+	q.collision_mask = collision_mask
+	q.exclude = [get_rid()]
+	q.transform = Transform3D(Basis(), global_position + Vector3.UP * 0.9)
+	for h in get_world_3d().direct_space_state.intersect_shape(q, 4):
+		if h.collider is RigidBody3D:
+			return true
+	return false
+
+func _muro_entre(a: Vector3, b: Vector3) -> bool:
+	var r := PhysicsRayQueryParameters3D.create(a, b, collision_mask, [get_rid()])
+	for i in 8:
+		var h := get_world_3d().direct_space_state.intersect_ray(r)
+		if h.is_empty():
+			return false
+		if not h.collider is RigidBody3D:
+			return true
+		r.exclude = r.exclude + [h.rid]
+	return true
 
 ## Una piedra del puente lo aparta sin tirarlo: sigue de pie y con el control.
 func empuja(push: Vector3) -> void:

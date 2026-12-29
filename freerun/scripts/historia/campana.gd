@@ -3,9 +3,10 @@ class_name Campana
 ## resto de la partida (SaveData.records). No paga recompensas: eso sigue en cada misión.
 
 const CLAVE := "campana"
-const DIMENSIONES := ["ruinas", "reino", "nexus9", "primitiva", "umbral"]
-const FRAGMENTOS := ["paso", "memoria", "calculo", "aliento", "voz"]      # el n.º i se gana en la dimensión i
-## Apagada hasta que exista la introducción jugable: sin ella, Sebastián hablaría sin haberse presentado.
+const TOTAL := 5                            # fragmentos de la Runa, uno por dimensión
+## Solo las dimensiones confirmadas por Sebastián, en orden. Las demás se añaden cuando él las defina.
+const DIMENSIONES: Array[String] = ["ruinas"]
+## Apagada hasta que exista la historia nueva dentro del juego.
 static var abierta := false
 
 static func estado() -> Dictionary:
@@ -36,14 +37,14 @@ static func marca(id: String) -> void:
 	if String(Guion.escena(id).get("tipo", "")) == "doc":
 		_pon("documentos", id)
 
-static func gana_fragmento(id: String) -> void:
-	assert(id in FRAGMENTOS)
-	_pon("fragmentos", id)
+static func gana_fragmento(dimension: String) -> void:
+	assert(dimension in DIMENSIONES)
+	_pon("fragmentos", dimension)
 
 static func fragmentos() -> int:
-	return FRAGMENTOS.filter(func(f): return _tiene("fragmentos", f)).size()
+	return DIMENSIONES.filter(func(f): return _tiene("fragmentos", f)).size()
 
-## Ruinas está abierta desde el principio; cada fragmento abre la siguiente
+## La primera está abierta desde el principio; cada fragmento abre la siguiente
 static func dimension_abierta(d: String) -> bool:
 	var i := DIMENSIONES.find(d)
-	return i == 0 or (i > 0 and _tiene("fragmentos", FRAGMENTOS[i - 1]))
+	return i == 0 or (i > 0 and _tiene("fragmentos", DIMENSIONES[i - 1]))

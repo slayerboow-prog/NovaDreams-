@@ -1,6 +1,6 @@
 class_name TajoCanteros
 extends Node3D
-## EL TAJO DE LOS CANTEROS · al norte del Foro, en el eje del Obelisco. La cantera de donde salieron las
+## EL TAJO DE LOS ANCESTRALES · al norte del Foro, en el eje del Obelisco. La cantera de donde salieron las
 ## columnas del Templo: una portada a medio tallar en el acantilado, con sus tambores y su grúa. Por ella entraban
 ## los canteros, y por ella se llega a la Sala del Salto (SalaSalto).
 ## La sala vive aparte, lejos: dentro no se dibujan las ruinas y fuera no se dibuja la sala.
@@ -15,8 +15,8 @@ const PREMIO := {        # logro -> [título, detalle, monedas, XP]
 	"parejas": ["LAS PAREJAS", "Cada columna sube a su pareja", 0, 40], "rueda": ["EL LABERINTO SE ABRE", "Míralo desde aquí arriba antes de bajar", 0, 40],
 	"sello": ["SELLO 1 · SALTO", "Se abre el paso de vuelta a la puerta", 150, 250], "espigas": ["LAS ESPIGAS", "Cinco apoyos, un pie en cada uno", 40, 80],
 	"cork": ["LA LOSA DEL CORK", "La hornacina se abre", 40, 80], "K01": ["COFRE DE LA GALERÍA", "", 60, 30], "K02": ["COFRE DEL RINCÓN", "", 70, 30],
-	"K03": ["COFRE DEL CANTERO", "", 80, 40], "K05": ["COFRE DE LAS LANZAS", "", 50, 30], "M1": ["MONEDA 1 · EL SALTO", "Colección de los Trazadores", 25, 30],
-	"M2": ["MONEDA 2 · EL BARRO", "Estaba en el Palomar del Sello", 25, 30], "R13": ["RELIQUIA 13 · LA MANO DEL CANTERO", "La Cripta del Cantero", 100, 120]}
+	"K03": ["COFRE ANCESTRAL", "", 80, 40], "K05": ["COFRE DE LAS LANZAS", "", 50, 30], "M1": ["MONEDA 1 · EL SALTO", "Colección de los Ancestrales", 25, 30],
+	"M2": ["MONEDA 2 · EL BARRO", "Estaba en el Palomar del Sello", 25, 30], "R13": ["RELIQUIA 13 · LA MANO ANCESTRAL", "La Cripta Ancestral", 100, 120]}
 const AVISO := {"firma1": "PRIMERA FIRMA", "firma2": "SEGUNDA FIRMA · SE ABRE EL CORREDOR", "firma3": "¡CORRE!", "huida": "TERCERA FIRMA"}
 
 var run: RuinasRun
@@ -479,7 +479,7 @@ func tick(dt: float) -> bool:
 		if cerca(p):
 			if not _visto:
 				_visto = true
-				run.hud.title_card("EL TAJO DE LOS CANTEROS", "De aquí salieron las columnas del Templo")
+				run.hud.title_card("EL TAJO DE LOS ANCESTRALES", "De aquí salieron las columnas del Templo")
 				run.cuenta("r_tajo")
 			if run.cp[0] != VUELTA and run.player.state == PlayerController.State.GROUND and p.z > -60.0:
 				run.cp = [VUELTA, Vector3.FORWARD]

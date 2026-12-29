@@ -82,8 +82,9 @@ func rumbo(x: float) -> Vector3:
 func paso(dt: float, wish: Vector3) -> Vector3:
 	if t < 0.08 and wish.length() > 0.6 and wish.angle_to(d) > 0.10:      # el pulgar aún está llegando
 		_apunta(wish.normalized())
-	t += dt
-	var hv := d * vel(t)
+	var f := 1.28 if j.poderes.lanza else 1.0        # Talón del Trueno: la misma zancada, con más fuerza
+	t += dt * f
+	var hv := d * vel(t) * f
 	var real := j.global_position + hv * dt - sitio(t)
 	real.y = 0.0
 	if wish.length() < 0.3 or wish.angle_to(d) > 0.5 or real.length() > DESVIO:

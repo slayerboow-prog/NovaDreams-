@@ -1,13 +1,13 @@
 class_name Guion
-## LA RUNA DEL ORIGEN · lector del guion. El texto vive en res://historia/*.txt y de ahí sale también el
-## documento (tools/historia/genera.py): el juego y el papel dicen siempre lo mismo.
+## Lector del guion: los textos van en res://historia/*.txt. La campaña anterior se retiró el 29-12 (la
+## sustituye la historia de Sebastián); aquí solo se añade un archivo cuando él haya contado esa parte.
 ##   # CAPÍTULO · NOMBRE · LEMA
 ##   @ id | tipo | título | cuándo ocurre [| cuerpo]     tipo: escena, radio, charla, eco, doc; cuerpo: la figura entera en vez del retrato
 ##   * acotación (no se dice)
 ##   QUIEN (expresión): lo que dice             sin expresión: el retrato principal
 
 const CARPETA := "res://historia"
-const ARCHIVOS := ["00_prologo", "01_ruinas", "02_reino", "03_puntual", "04_nexus9", "05_primitiva", "06_umbral", "07_final", "90_documentos"]
+const ARCHIVOS: Array[String] = []
 static var _todo := {}
 static var _titulos := {}                   # archivo → [capítulo, nombre, lema]
 

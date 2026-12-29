@@ -2,19 +2,18 @@ class_name RuinasExteriores
 extends Node3D
 ## RUINAS EXTERIORES · lo que se juega en la explanada del oeste y en los obeliscos de la plaza:
 ##   Campo de Pilares (sin tocar el suelo) → la Viga del acueducto → Palacio Caído, con el Fragmento de mapa 1 arriba
-##   · el Escenario de los Mortales en el anfiteatro · los 16 obeliscos contra el reloj · Bruno en su campamento.
+##   · el Escenario de los Mortales en el anfiteatro · los 16 obeliscos contra el reloj · el campamento abandonado.
 ## Todo es optativo: el camino de la historia baja por la escalinata hasta el puente.
 
 signal logro(id: String, titulo: String, detalle: String, monedas: int, xp: int)
 signal nota(texto: String)
-signal charla(lineas: Array)
 signal marcador(titulo: String, texto: String)        # texto vacío: vuelve el objetivo normal
 signal sonido(cual: String, vol: float, tono: float)
 
 const Z0 := 4.0
 const LLEGADA := Vector3(-139.0, Z0 + 0.1, -38.2)
 const ESCALERA := Vector3(-80.0, Z0, -13.0)
-const BRUNO := Vector3(-103.4, Z0, -20.6)
+
 const ESCENARIO := Vector3(-58.0, Z0 + 0.15, -26.0)
 const FRAGMENTO := Vector3(-72.4, Z0 + 5.0, -76.4)
 const PUERTA := Vector3(-17.2, Z0, -50.6)
@@ -27,15 +26,9 @@ const PUNTOS := [["CAMPO DE PILARES", Vector3(-124.5, Z0 + 0.1, -45.0), Vector3(
 	["EL PUENTE", Vector3(-41.0, 0.1, 0.3), Vector3(1, 0, 0)]]
 const DUR := 45.0
 const MEDALLAS := [["BRONCE", 250], ["PLATA", 450], ["ORO", 700]]
-const TALK := [["BRUNO", "¡Una cara nueva! Ojo con el puente: se cae a trozos."],
-	["BRUNO", "Los antiguos cruzaban ese campo de pilares sin tocar el suelo. Yo ni lo intento."],
-	["BRUNO", "Dicen que en lo alto del palacio quedó un trozo de mapa."]]
-const TALK2 := [["BRUNO", "La Puerta del Norte está atrancada por dentro. Nadie la ha abierto desde que se secó el río."],
-	["BRUNO", "Y en el anfiteatro, el que repite acrobacia aburre al público."]]
 
 var player: PlayerController
 var hechos := {}                                     # id -> marca guardada
-var bruno: NpcActor
 var pil: Array = []
 var obe: Array = []
 var _k := -1                                         # hasta qué pilar se ha llegado sin pisar tierra
@@ -44,8 +37,6 @@ var _ot := 0.0
 var _haz := {}
 var _frag: Node3D
 var _t := 0.0
-var _hablado := 0
-var _cerca := false
 var acto := -1.0                                     # segundos que quedan del número; -1 = parado
 var puntos := 0
 var _vistos := {}
@@ -64,14 +55,6 @@ func montar(man: Dictionary, j: PlayerController, marcas: Dictionary) -> void:
 	if not hechos.has("fragmento1"):
 		_frag = _pergamino()
 		_haz.fragmento1 = _luz(FRAGMENTO, 5.0)
-	bruno = NpcActor.new()
-	bruno.position = BRUNO
-	add_child(bruno)
-	var g := RandomNumberGenerator.new()
-	g.seed = 31
-	if not bruno.build(g):
-		bruno.queue_free()
-		bruno = null
 
 func _exit_tree() -> void:
 	if player and player.landed.is_connected(_aterriza):
@@ -177,17 +160,6 @@ func _physics_process(dt: float) -> void:
 		_ot += dt
 		marcador.emit("LOS OBELISCOS", "%d/16 · %.1f s" % [_o + 1, _ot])
 	_acto(dt, p)
-	if bruno:
-		var d := p - bruno.global_position
-		if d.length() < 30.0:
-			bruno.animate(0.0, dt)
-		if d.length() < 9.0:
-			bruno.rotation.y = lerp_angle(bruno.rotation.y, atan2(d.x, d.z), 1.0 - exp(-dt * 4.0))
-		var cerca := d.length() < 3.0
-		if cerca and not _cerca:
-			charla.emit(TALK if _hablado % 2 == 0 else TALK2)
-			_hablado += 1
-		_cerca = cerca
 	_puerta_t = maxf(_puerta_t - dt, 0.0)
 	if p.distance_to(PUERTA) < 3.2 and _puerta_t == 0.0:
 		nota.emit("Atrancada por dentro. Tiene que haber otro camino")

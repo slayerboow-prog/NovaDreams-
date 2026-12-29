@@ -88,7 +88,7 @@ func _luces(n: int, vida: float, tam: float, v0: float, v1: float, g: Vector3, a
 	return p
 
 ## `sitio`: punto del suelo donde empuja; `n`: hacia dónde mira ese suelo; `d`: hacia dónde sale el atleta; `suelo`: color del suelo
-func golpe(sitio: Vector3, n: Vector3, d: Vector3, c: Color, suelo: Color, fuerza: float) -> void:
+func golpe(sitio: Vector3, n: Vector3, d: Vector3, c: Color, suelo: Color, fuerza: float, ancho := 1.0) -> void:
 	t = 0.0
 	visible = true
 	_calienta = 0
@@ -96,7 +96,7 @@ func golpe(sitio: Vector3, n: Vector3, d: Vector3, c: Color, suelo: Color, fuerz
 	x = x.normalized() if x.length() > 0.01 else Vector3.RIGHT
 	global_transform = Transform3D(Basis(x, n, x.cross(n)).orthonormalized(), sitio)
 	_hoyo.position = Vector3(0, 0.012, 0)
-	_hoyo.scale = Vector3.ONE * lerpf(0.75, 1.0, fuerza)
+	_hoyo.scale = Vector3.ONE * lerpf(0.75, 1.0, fuerza) * ancho
 	_m.set_shader_parameter("semilla", randf() * 6.0)
 	_m.set_shader_parameter("tinte", c)
 	_m.set_shader_parameter("suelo", suelo)

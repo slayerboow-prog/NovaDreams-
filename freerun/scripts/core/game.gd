@@ -102,6 +102,11 @@ func _ready() -> void:
 	nitro.setup(player, rig)
 	nitro.game_suelo = suciedad.superficie
 	camera.nitro = nitro
+	var ador := Adornos.new()
+	ador.name = "Adornos"
+	add_child(ador)
+	ador.setup(player, rig)
+	Artefactos.aplica(player, false)
 
 	ui = GameUI.new()
 	ui.process_mode = Node.PROCESS_MODE_ALWAYS

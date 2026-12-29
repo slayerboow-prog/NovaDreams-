@@ -14,6 +14,7 @@ const RU := {
 	"ru_floor": [0, Color(0.74, 0.6, 0.43), Color(0.6, 0.47, 0.33), 1.2, 0.3, 0.86, 0.0, 0.0],
 	"ru_red": [3, Color(0.78, 0.6, 0.41), Color(0.6, 0.44, 0.3), 0.6, 0.15, 0.9, 0.0, 0.0],
 	"ru_stone": [1, Color(0.84, 0.68, 0.47), Color(0.68, 0.51, 0.34), 0.6, 0.25, 0.9, 0.0, 0.0],
+	"ru_vieja": [1, Color(0.80, 0.60, 0.40), Color(0.62, 0.44, 0.29), 0.6, 0.12, 0.95, 0.0, 0.0],
 	"ru_gold": [1, Color(1.0, 0.72, 0.24), Color(0.78, 0.5, 0.12), 0.6, 0.0, 0.38, 0.75, 0.0],
 	"ru_bronze": [1, Color(0.42, 0.3, 0.17), Color(0.22, 0.32, 0.27), 0.6, 0.0, 0.5, 0.7, 0.0],
 	"ru_panel": [1, Color(0.66, 0.43, 0.2), Color(0.42, 0.31, 0.17), 0.6, 0.0, 0.52, 0.3, 0.0],
@@ -37,6 +38,7 @@ static func ru_material(name: String) -> ShaderMaterial:
 	m.set_shader_parameter("roughness_value", d[5])
 	m.set_shader_parameter("metallic_value", d[6])
 	m.set_shader_parameter("glow_e", d[7])
+	m.set_shader_parameter("viejo", 1.0 if name == "ru_vieja" else 0.0)
 	m.set_shader_parameter("local_space", 1.0 if name.ends_with("~") else 0.0)
 	var tx: Array = WorldKit.world_texture("rock")
 	m.set_shader_parameter("tex", tx[0])

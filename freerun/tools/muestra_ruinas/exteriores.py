@@ -1,4 +1,4 @@
-"""RUINAS EXTERIORES: la explanada alta al oeste del Foro. Puerta del Origen, campamento de Bruno, Campo de Pilares, acueducto y su viga,
+"""RUINAS EXTERIORES: la explanada alta al oeste del Foro. Puerta del Origen, campamento, Campo de Pilares, acueducto y su viga,
 Palacio Caído, anfiteatro, los dos Colosos y la muralla con la Puerta del Norte. Mismos ejes que puentes.py; Z0 es la explanada."""
 import math, numpy as np
 from mathutils import noise, Vector
@@ -81,7 +81,7 @@ def puerta():
     wall((X + 1.3, a), (X + 1.3, b), Z0, 8.2, ops, .1, dirt=.6, moss=.2, back=2.6, tono=.5); wall((X - 1.3, b), (X - 1.3, a), Z0, 8.2, ops, .1, dirt=.6, moss=.2, back=.1, tono=.5)
     for x, p, q in ((X + 1.3, (X + 1.3, a), (X + 1.3, b)), (X - 1.3, (X - 1.3, b), (X - 1.3, a))): course(p, q, Z0 + 8.1, .3, .5, moss=.2); course(p, q, Z0 + 8.4, .55, .35, l=.9, moss=.3); course(p, q, Z0 + 8.95, .14, .5, l=1.1, moss=.5)
     grid('floor', (X - 1.3, a, Z0 + 8.25), (1, 0, 0), (0, 1, 0), 2.6, 7.2, lambda p, u, v: (0, .5, .5, .3), step=.6)
-    for x in (X - 1.32, X + 1.32):   # signo de los Trazadores sobre el arco
+    for x in (X - 1.32, X + 1.32):   # signo de los Ancestrales sobre el arco
         for d, l in ((-.55, .6), (0, 1.0), (.55, .6)): block(x, Y + d, Z0 + 6.75 + abs(d) * .4, .1, .26, l, 'floor', .02, 0, (0, .1, .9, 0))
     solid(X - 1.3, a, Z0 + 5.6, X + 1.3, b, Z0 + 8.95)
     for s in (-1, 1): solid(X - 1.3, Y + s * 2.95 - .5, Z0, X + 1.3, Y + s * 2.95 + .5, Z0 + 6)
@@ -105,7 +105,7 @@ def campamento():
         zz = z if h != .5 else z + .7
         for i in range(4): c = rot((0, 0), a, (x, y)); block(c[0], c[1], zz + i * h / 4, s, s, h / 4 - .012, 'wood', .012, a, (R.random() * .3, .4, None, 0))
         G.COL.append((x, y, zz + h / 2, s, s, h, a))
-    ax, ay = X + 6.2, Y - .6; dv = math.pi / 9; f = lambda r, t, v: (ax + r * math.cos(t), ay + v, z + .4 + r * math.sin(t))   # el arco que está tallando Bruno, sobre su cimbra
+    ax, ay = X + 6.2, Y - .6; dv = math.pi / 9; f = lambda r, t, v: (ax + r * math.cos(t), ay + v, z + .4 + r * math.sin(t))   # el arco que está a medio tallar, sobre su cimbra
     for i in (0, 1, 2, 3, 4, 7, 8): a0, a1 = math.pi - i * dv - .012, math.pi - (i + 1) * dv + .012; hexa([f(r, t, v) for v in (.4, -.4) for r, t in ((1.3, a0), (1.3, a1), (1.85, a1), (1.85, a0))], .035, 'trim', (0, .2, None, 0), .008)
     for i in range(9): a0, a1 = math.pi - i * dv, math.pi - (i + 1) * dv; [hexa([f(r, t, v) for v in (w + .06, w - .06) for r, t in ((1.12, a0), (1.12, a1), (1.29, a1), (1.29, a0))], .01, 'wood') for w in (-.26, .26)]
     beam((ax - 1.2, ay, z + .42), (ax + 1.2, ay, z + .42), .5, .1); beam((ax, ay, z + .4), (ax - .8, ay, z + 1.25), .1, .1); beam((ax, ay, z + .4), (ax + .8, ay, z + 1.25), .1, .1)
@@ -148,7 +148,7 @@ def acueducto():
         l = min(R.uniform(1.3, 1.9), e - x); l = e - x if e - x - l < .6 else l; block(x + l / 2, y, z1 - .62, l - .01, .52, .62, 'trim', .03, 0, (0, .35, None, .35), .008); x += l
     solid(xs[-1] + .3, y - .26, z1 - .62, e, y + .26, z1)
     for x, h in ((-107.2, 2.3), (-108.6, .9)): block(x, y + (0 if h > 2 else .8), Z0 - .2, 1.6, 2.2 if h > 2 else 1.1, h, 'rubble', .08, .15, (0, .7, None, .5), .06, col=True)
-    beam((-107.2, y, Z0 + 2), (-107.2, y, z1 - .6), .34, .34); beam((-107.2, y, Z0 + 3), (-105.6, y, z1 - .62), .2, .2); beam((-107.2, y, Z0 + 3), (-108.8, y, z1 - .62), .2, .2)   # puntal de los albañiles de Bruno
+    beam((-107.2, y, Z0 + 2), (-107.2, y, z1 - .6), .34, .34); beam((-107.2, y, Z0 + 3), (-105.6, y, z1 - .62), .2, .2); beam((-107.2, y, Z0 + 3), (-108.8, y, z1 - .62), .2, .2)   # puntal de los albañiles de el cantero
 def palacio():
     X, Y = PAL; z = Z0
     M = [(-16, 0, 1, 28, 3), (16, 0, 1, 28, 3), (0, 13.5, 33, 1, 3), (-9, -13.5, 14, 1, 3), (10, -13.5, 13, 1, 3), (-10, 4, 1, 14, 2.4), (-4, -4, 1, 14, 3), (-7, -4, 6, 1, 2.4), (2, 6, 12, 1, 5), (2, -2, 1, 10, 3), (8, -4, 1, 14, 2.4), (5, -9, 6, 1, 3), (12, 3, 8, 1, 5)]

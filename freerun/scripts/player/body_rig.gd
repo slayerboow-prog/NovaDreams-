@@ -3395,6 +3395,16 @@ func _air_pose(p: Dictionary) -> void:
 	if not player.tricks.active:
 		_cat_prep(p)
 		_busca_barra(p)
+		_planea(p)
+
+## SANDALIAS ALADAS: pecho al frente, brazos abiertos algo atrás y piernas largas; al llegar al suelo se recoge para caer.
+func _planea(p: Dictionary) -> void:
+	var w := _smooth(player.poderes.abre) * _smooth((player.time_to_ground() - 0.12) / 0.25)
+	if w <= 0.0: return
+	var o := sin(Time.get_ticks_msec() * 0.0042) * 0.06      # el aire lo mece
+	_apply(p, {"spine": Vector3(-0.42, 0, 0), "neck": Vector3(0.36, 0, 0), "hip_l": Vector3(-0.48 + o, 0, -0.12), "hip_r": Vector3(0.22 - o, 0, 0.10),
+		"knee_l": Vector3(-0.35, 0, 0), "knee_r": Vector3(-1.15, 0, 0), "shoulder_l": Vector3(-0.30, 0, -1.42 + o), "shoulder_r": Vector3(-0.30, 0, 1.42 + o),
+		"elbow_l": Vector3(0.22, 0, 0), "elbow_r": Vector3(0.22, 0, 0)}, w)
 
 ## VOLANDO HACIA UNA BARRA: la ve venir y lleva las manos a donde va a estar (antes las bajaba para caer y pegaban un tirón al agarrarla).
 var _barra_w := 0.0

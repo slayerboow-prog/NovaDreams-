@@ -75,7 +75,10 @@ func _dispara(hacia: Vector3, c: Color) -> void:
 	d = hacia
 	color = c
 	_rastro.clear()
-	_hunde()
+	if player.poderes.lanza:
+		player.momentum = 1.0
+	if player.poderes.pisada:
+		_hunde()
 
 ## El pie que empuja hunde el suelo y levanta chispas (en agua, colchonetas y goma no)
 func _hunde() -> void:
@@ -90,6 +93,14 @@ func _hunde() -> void:
 	if s == "limpia": return
 	_pisa.golpe(h.position, h.normal, d, color, Suciedad.SUPERFICIE.get(s, Suciedad.SUPERFICIE.hormigon)[1], clampf(fx, 0.0, 1.0))
 
+var _golpes := 0
+func _cae() -> void:
+	var q := player.global_position
+	var h := player.sensor.ray(q + Vector3.UP * 0.4, q - Vector3.UP * 0.6)
+	if h.is_empty(): return
+	var s: String = game_suelo.call() if game_suelo.is_valid() else "hormigon"
+	_pisa.golpe(h.position, h.normal, player.facing, AZUL, Suciedad.SUPERFICIE.get(s, Suciedad.SUPERFICIE.hormigon)[1], 1.0, 2.1)
+
 func _process(dt: float) -> void:
 	if player == null or rig == null: return
 	var ar := player.arrancada
@@ -100,6 +111,9 @@ func _process(dt: float) -> void:
 	elif pi.activo and pi.derrape and pi.n != int(_n[1]) and pi.t >= pi.ts:
 		_n[1] = pi.n
 		_dispara(pi.d1, ORO)
+	if player.poderes.golpes != _golpes:                       # Peso de la Montaña: cae y el suelo cede
+		_golpes = player.poderes.golpes
+		_cae()
 	t = minf(t + dt, 9.0)
 	var fx := CameraDirector.fx()
 	k = smoothstep(0.0, 0.24, t / CAMARA) * (1.0 - smoothstep(0.34, 1.0, t / CAMARA)) * fx
@@ -125,6 +139,9 @@ func _process(dt: float) -> void:
 	_pinta_estela(dt, fx)
 
 func _pinta_rayas(fx: float) -> void:
+	if not player.poderes.estela and _calienta == 0:
+		_rayas.visible = false
+		return
 	var f := smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(RAYAS * 0.55, RAYAS, t)) * fx
 	_rayas.visible = f > 0.01 or _calienta > 0
 	if _rayas.visible:
@@ -138,7 +155,7 @@ func _pinta_estela(dt: float, fx: float) -> void:
 		var a: Array = _rastro[c]
 		for q: Array in a: q[1] = float(q[1]) + dt
 		while not a.is_empty() and float(a[0][1]) > VIVE: a.pop_front()
-	var sale := t < ESTELA and fx > 0.05 and not player.state in [PlayerController.State.CRASH, PlayerController.State.SWIM]
+	var sale := player.poderes.estela and t < ESTELA and fx > 0.05 and not player.state in [PlayerController.State.CRASH, PlayerController.State.SWIM]
 	if sale:
 		for c: String in PUNTAS + ["pe"]:
 			if not _rastro.has(c): _rastro[c] = []

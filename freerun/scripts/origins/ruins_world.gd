@@ -16,7 +16,7 @@ const BED := -6.5
 const RIVER_DRY := -8.2
 const RIVER_FULL := -2.6
 const SPAWN := [Vector3(0, 0.1, 78), Vector3(0, 0, -1)]
-const BRUNO := Vector3(4.6, 0.0, 50.5)
+const CAMPAMENTO := Vector3(4.6, 0.0, 50.5)
 const BRIDGE_CP := [Vector3(0, 0.1, 47.0), Vector3(0, 0, -1)]
 const PLAZA_CP := [Vector3(0, 0.1, 13.0), Vector3(0, 0, -1)]
 const INSCR := [Vector3(-32.6, 5.4, 0.4), Vector3(34.0, 0.0, -10.4), Vector3(-3.4, -6.5, 23.6)]
@@ -33,7 +33,6 @@ var read := [false, false, false]
 var river: MeshInstance3D
 var falls: Array = []
 var bridge_new: Node3D
-var npc: NpcActor
 var _ground_mat: ShaderMaterial
 var _river_y := RIVER_DRY
 var _river_want := RIVER_DRY
@@ -147,7 +146,7 @@ func _build_ground() -> void:
 	sb.add_child(cs3)
 	add_child(sb)
 
-# ------------------------------------------------------------------ llegada y campamento de Bruno
+# ------------------------------------------------------------------ llegada y campamento
 
 func _build_arrival(k: RuinsKit) -> void:
 	# mirador de llegada con el arco del Origen
@@ -164,7 +163,7 @@ func _build_arrival(k: RuinsKit) -> void:
 	for i in 12:
 		k.slab(Vector3(-2.0 - 0.2 * sin(i * 3.0), 0.0, 74.0 - i * 2.25), Vector3(2.0 + 0.2 * cos(i * 2.0), 0.07, 71.95 - i * 2.25), "ru_floor", false, 0.03)
 	# campamento: toldo de lona, cajas, tablones y una grúa de madera con su polea
-	var c := BRUNO + Vector3(3.6, 0, 1.2)
+	var c := CAMPAMENTO + Vector3(3.6, 0, 1.2)
 	for q: Vector3 in [Vector3(-2, 0, -1.7), Vector3(2, 0, -1.7), Vector3(-2, 0, 1.7), Vector3(2, 0, 1.7)]:
 		k.cyl(c + q + Vector3.UP * (1.25 if q.z > 0 else 1.05), 0.07, 2.5 if q.z > 0 else 2.1, "bark", true)
 	k.ramp(c + Vector3(0, 2.12, -2.2), c + Vector3(0, 2.62, 2.2), 4.7, "mat_red", 0.05)
@@ -198,7 +197,7 @@ func _build_bridge(k: RuinsKit) -> void:
 	_broken.append(mech.crumble(self, Vector3(-0.2, 0, 24.7), Vector3(3.4, 0.6, 3.4), 0.8, 5.0))
 	k.rubble(Vector3(0.5, BED, 36.5), 2.6, 12, 11)
 	k.rubble(Vector3(-0.5, BED, 25.0), 2.6, 12, 12)
-	# tablero nuevo de Bruno (aparece al terminar la misión)
+	# tablero nuevo (aparece al terminar la misión)
 	bridge_new = Node3D.new()
 	bridge_new.name = "PuenteNuevo"
 	add_child(bridge_new)
@@ -560,20 +559,6 @@ func _isle(k: RuinsKit, c: Vector3, r: float, h: float, m: String) -> void:
 	k.rock(c + Vector3(0, -h * 0.5, 0), Vector3(r * 2.0, h, r * 1.8), m, r, false, 0.25, false)
 	k.rock(c + Vector3(0, -h * 1.5, 0), Vector3(r * 1.35, h * 1.6, r * 1.2), m, r + 30.0, false, 0.4, false)
 	k.rock(c + Vector3(0, -h * 2.5, 0), Vector3(r * 0.6, h * 1.6, r * 0.6), m, r + 70.0, false, 0.5, false)
-
-func spawn_npc() -> void:
-	if npc != null:
-		return
-	npc = NpcActor.new()
-	npc.position = BRUNO
-	add_child(npc)
-	var g := RandomNumberGenerator.new()
-	g.seed = 31
-	if not npc.build(g):
-		npc.queue_free()
-		npc = null
-		return
-	npc.rotation.y = PI * 0.75
 
 # ------------------------------------------------------------------ cada fotograma
 
