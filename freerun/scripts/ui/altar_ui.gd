@@ -307,12 +307,12 @@ func _tabla(s: float) -> void:
 		if modo == "altar":
 			_icono(a, Vector2(r.position.x + 54 * s, cy), 24 * s, H.ORO if tuyo else (H.BLANCO if sabe else Color(H.GRIS, 0.4)))
 			H.txt(self, Vector2(r.position.x + 100 * s, cy + 9 * s), c.n, int(24 * s), H.BLANCO if sabe or tuyo else Color(H.GRIS, 0.55), 0.02)
-			if tuyo:
+			if Artefactos.despierto(a):
 				var k := Vector2(r.end.x - 34 * s, cy)
 				draw_polyline(PackedVector2Array([k + Vector2(-11, 0) * s, k + Vector2(-3, 9) * s, k + Vector2(12, -10) * s]), H.ORO, 4.0 * s, true)
 			else:
 				_precursor(Vector2(r.end.x - 62 * s, cy), 12 * s, 1.0 if sabe else 0.4)
-				H.txt(self, Vector2(r.end.x - 42 * s, cy + 9 * s), str(c.p), int(25 * s), Color(H.BLANCO, 1.0 if sabe else 0.45))
+				H.txt(self, Vector2(r.end.x - 42 * s, cy + 9 * s), str(Artefactos.precio(a)), int(25 * s), Color(H.BLANCO, 1.0 if sabe else 0.45))
 		else:
 			var x: Dictionary = Artefactos.TEXTOS[Artefactos.TEXTOS.keys()[i]]
 			var ley: bool = Artefactos.leido(Artefactos.TEXTOS.keys()[i])
@@ -339,21 +339,21 @@ func _ficha(r: Rect2, s: float) -> void:
 	var an := r.size.x - 64 * s
 	var y := r.position.y + 138 * s
 	y += _parr(Vector2(r.position.x + 32 * s, y), c.que, an, int(26 * s), H.BLANCO) + 14 * s
-	y += _parr(Vector2(r.position.x + 32 * s, y), c.uso, an, int(21 * s), AZUL) + 14 * s
+	y += _parr(Vector2(r.position.x + 32 * s, y), c.uso2 if Artefactos.tiene(a) else c.uso, an, int(21 * s), AZUL) + 14 * s
 	var b := Rect2(Vector2(r.position.x + 32 * s, r.end.y - 112 * s), Vector2(an, 84 * s))
 	match pega:
 		"": 
 			draw_colored_polygon(H.tumbado(b, 0.2), H.ORO)
-			H.centro(self, b.get_center() + Vector2(0, 11 * s), "ENTREGAR %d PRECURSORES" % c.p, int(28 * s), Color(0.07, 0.08, 0.12), 0.03)
+			H.centro(self, b.get_center() + Vector2(0, 11 * s), "%s: %d PRECURSORES" % ["DESPERTAR" if Artefactos.tiene(a) else "ENTREGAR", Artefactos.precio(a)], int(28 * s), Color(0.07, 0.08, 0.12), 0.03)
 			_zonas.append([b, "entrega"])
 		"historia":
 			H.txt(self, b.position + Vector2(0, 20) * s, "PRIMERO DESCUBRE SU HISTORIA", int(20 * s), H.ORO, 0.05)
 			_parr(b.position + Vector2(0, 34 * s), "%s (%s)" % [x.donde, String(x.clase).to_lower()], an, int(22 * s), H.GRIS)
 		"precursores":
-			var f := int(c.p) - Artefactos.saldo()
-			H.txt(self, b.position + Vector2(0, 50) * s, "TE FALTA%s %d PRECURSOR%s" % ["" if f == 1 else "N", f, "" if f == 1 else "ES"], int(24 * s), H.GRIS, 0.04)
+			var f := Artefactos.precio(a) - Artefactos.saldo()
+			H.txt(self, b.position + Vector2(0, 50) * s, "%sTE FALTA%s %d PRECURSOR%s" % ["PARA DESPERTARLO " if Artefactos.tiene(a) else "", "" if f == 1 else "N", f, "" if f == 1 else "ES"], int(24 * s), H.GRIS, 0.04)
 		_:
-			H.txt(self, b.position + Vector2(0, 50) * s, "LO LLEVAS PUESTO", int(26 * s), H.ORO, 0.05)
+			H.txt(self, b.position + Vector2(0, 50) * s, "DESPIERTO", int(26 * s), H.ORO, 0.05)
 
 func _pagina(r: Rect2, s: float) -> void:
 	draw_colored_polygon(PackedVector2Array([r.position + Vector2(18 * s, 0), Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y), r.position + Vector2(0, 18 * s)]), Color(H.NOCHE, 0.9))

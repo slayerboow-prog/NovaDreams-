@@ -32,8 +32,10 @@ var solape := 0.1               # s con los dos pies en el suelo antes de salir
 var uno := false                # recorte de un solo paso (el pie de fuera ya venía delante)
 ## DERRAPE: en los cambios de sentido el cuerpo da medio giro mientras resbala agachado, con una mano rozando el suelo, se queda
 ## cargado mirando ya al rumbo nuevo y sale disparado como de unos tacos.
-const ANG_DERRAPE := 2.2
+const ANG_DERRAPE := 1.80       # ~103°: por debajo es un recorte de pie, sin mano
 var derrape := false
+var hondo := 1.0                # 0 derrape de pie · 1 cadera a ras de suelo y mano apoyada (según el ángulo y la velocidad)
+var arco := 0.0                 # m/s hacia dentro: el cuerpo no se para en seco, describe la curva
 var pies := {}                  # "dentro"/"fuera": [[t_apoya, t_suelta, punto, rumbo], ...]
 
 func _init(jug: PlayerController) -> void:
@@ -44,12 +46,31 @@ func suelta() -> void:
 		activo = false
 		espera = 0.12
 
+## EL PULGAR TARDA: para dar media vuelta el joystick cruza el centro en una o dos décimas. Mientras viaja deprisa la carrera sigue como
+## iba (antes frenaba, o tomaba por bueno un ángulo de paso, y el derrape no llegaba a saltar); se decide cuando llega.
+const VIAJE := 3.5              # radios del joystick por segundo
+const VIAJE_MAX := 0.22         # s que se le espera
+var _w_ant := Vector3.ZERO
+var _viaje := 0.0
+func viaja(wish: Vector3, hv: Vector3, dt: float) -> bool:
+	var v := (wish - _w_ant).length() / maxf(dt, 0.001)
+	_w_ant = wish
+	if v < VIAJE:
+		_viaje = 0.0
+		return false
+	if activo or hv.length() < VEL_MIN or _viaje >= VIAJE_MAX: return false
+	var a := hv.angle_to(wish) if wish.length() > 0.05 else PI
+	if wish.length() > 0.95 and a > ANG_DERRAPE: return false      # ya ha llegado
+	if wish.length() > 0.8 and a < 0.5: return false
+	_viaje += dt
+	return true
+
 ## ¿El joystick pide un pivotaje? (se mira cada paso de física desde el suelo)
 func intenta(wish: Vector3, hv: Vector3, corriendo: bool) -> void:
-	if activo or espera > 0.0 or not corriendo or hv.length() < VEL_MIN or wish.length() < 0.6:
+	if activo or espera > 0.0 or hv.length() < VEL_MIN or wish.length() < 0.6:
 		return
 	var a := hv.signed_angle_to(wish, Vector3.UP)
-	if absf(a) < ANG_MIN:
+	if absf(a) < ANG_MIN or (not corriendo and absf(a) < ANG_DERRAPE):
 		return
 	activo = true
 	n += 1
@@ -71,11 +92,14 @@ func _tiempos() -> void:
 	derrape = absf(ang) > ANG_DERRAPE and v0 > VEL_MIN
 	if derrape:
 		k = 1.0
-		tb = v0 / 7.8
-		ts = tb * 0.97
-		dur = ts + 0.46
-		ve = v0 * 0.78
+		hondo = smoothstep(1.75, 2.45, absf(ang)) * smoothstep(4.4, 5.8, v0)
+		tb = v0 / lerpf(12.5, 11.2, hondo)
+		ts = tb * lerpf(0.80, 0.94, hondo)
+		dur = ts + 0.42
+		ve = v0 * 0.96                          # sale con casi todo lo que traía: el impulso es horizontal
+		arco = v0 * 0.30 * smoothstep(1.9, PI, absf(ang))
 		return
+	arco = 0.0
 	k = clampf((absf(ang) - 1.75) / 1.05, 0.0, 1.0)
 	tb = maxf(v0 / lerpf(36.0 if uno else 27.0, 23.0, k), 0.20 if uno else 0.27)
 	ts = tb * lerpf(0.36, 0.94, k)
@@ -85,7 +109,10 @@ func _tiempos() -> void:
 func vel(x: float) -> Vector3:
 	var vieja := 1.0 - clampf(x / tb, 0.0, 1.0)
 	var nueva := clampf((x - ts) / (dur - ts), 0.0, 1.0)
-	return d0 * v0 * vieja + d1 * ve * nueva
+	return d0 * v0 * vieja + d1 * ve * nueva + _dentro() * arco * pow(sin(PI * _u(x)), 2.0)
+
+func _dentro() -> Vector3: return Vector3.UP.cross(d0) * lado
+func _u(x: float) -> float: return clampf((x - tb * 0.30) / (dur - tb * 0.30), 0.0, 1.0)
 
 func acel(x: float) -> Vector3:
 	return (vel(x + 0.03) - vel(maxf(x - 0.03, 0.0))) / (0.06 if x >= 0.03 else 0.03 + x)
@@ -94,7 +121,8 @@ func acel(x: float) -> Vector3:
 func sitio(x: float) -> Vector3:
 	var a := clampf(x, 0.0, tb)
 	var b := clampf(x - ts, 0.0, dur - ts)
-	return origen + d0 * v0 * (a - a * a / (2.0 * tb)) + d1 * ve * (b * b / (2.0 * (dur - ts)) + maxf(x - dur, 0.0))
+	return origen + d0 * v0 * (a - a * a / (2.0 * tb)) + d1 * ve * (b * b / (2.0 * (dur - ts)) + maxf(x - dur, 0.0)) \
+		+ _dentro() * arco * (dur - tb * 0.30) * (_u(x) * 0.5 - sin(TAU * _u(x)) / (4.0 * PI))
 
 ## Dónde y cuándo pisa cada pie
 func _planta() -> void:
@@ -142,9 +170,9 @@ func _s(x: float, a: float, b: float) -> float:
 	return smoothstep(a, b, x / dur)
 
 ## La mirada va primero, luego la cadera y al final los hombros
-func cadera(x: float) -> float: return ang * (smoothstep(0.0, tb * 0.50, x) if derrape else _s(x, 0.08, 0.90))
-func hombros(x: float) -> float: return ang * (smoothstep(-0.02, tb * 0.46, x) if derrape else _s(x, 0.24, 1.04))
-func mirada(x: float) -> float: return ang * (smoothstep(-0.05, tb * 0.34, x) if derrape else _s(x, -0.10, 0.62))
+func cadera(x: float) -> float: return ang * (smoothstep(0.0, tb * 0.64, x) if derrape else _s(x, 0.08, 0.90))
+func hombros(x: float) -> float: return ang * (smoothstep(-0.02, tb * 0.58, x) if derrape else _s(x, 0.24, 1.04))
+func mirada(x: float) -> float: return ang * (smoothstep(-0.05, tb * 0.42, x) if derrape else _s(x, -0.10, 0.62))
 
 func rumbo(x: float) -> Vector3:
 	return d0.rotated(Vector3.UP, cadera(x))

@@ -142,7 +142,23 @@ func pies(rig: BodyRig, p: Arrancada) -> void:
 			rig.human.media_planta[s] = emp if pisa else 0.0            # empuja con la punta, talón arriba
 			rig.human.pie_rumbo[s] = [p.cara0.rotated(Vector3.UP, rum + (0.08 if s == "l" else -0.08)), smoothstep(0.0, 0.08, t)]
 
+	_muelle(rig, p, t)
 	_tres_apoyos(rig, p, t)
+
+## El cuerpo es un muelle: no para de bajar hasta el instante en que dispara, se estira entero y cede un poco en cada apoyo.
+func _muelle(rig: BodyRig, p: Arrancada, t: float) -> void:
+	if rig.human == null: return
+	var x := p.en_clip(t)
+	var hueco := 1.0 - smoothstep(1.2, 2.2, absf(p.ang))
+	var baja := pow(clampf(x / 0.27, 0.0, 1.0), 0.8) * (1.0 - smoothstep(0.25, 0.37, x)) * hueco
+	var cede := 0.0
+	for i in 3:
+		var u := (t - float(p.pasos[i][0]) + 0.02) / 0.17
+		if u > 0.0 and u < 1.0: cede += sin(PI * u) * [1.0, 0.8, 0.5][i]
+	var la := 1.0 if libre == "l" else -1.0
+	rig.human.muelle = {"baja": 0.19 * baja + 0.055 * cede, "atras": 0.0, "detras": 0.16, "apoya": smoothstep(0.0, 0.10, x) * (1.0 - smoothstep(0.24, 0.44, x)) * hueco, "curva": 0.34 * baja + 0.05 * cede,
+		"gira": -la * 0.30 * baja, "mira": 0.55 * baja,
+		"planta": {libre: smoothstep(0.12, 0.17, x) * (1.0 - smoothstep(0.25, 0.30, x)) * hueco, empuja: smoothstep(0.0, 0.06, x) * (1.0 - smoothstep(0.42, 0.47, x)) * hueco}}
 
 ## Tres apoyos: encogido sobre las piernas, la mano contraria al pie que empuja toca el suelo delante y mira al frente; de ahí sale.
 func _tres_apoyos(rig: BodyRig, p: Arrancada, t: float) -> void:
@@ -152,7 +168,7 @@ func _tres_apoyos(rig: BodyRig, p: Arrancada, t: float) -> void:
 	if w <= 0.0: return
 	var la := p.d.cross(Vector3.UP) * (1.0 if libre == "r" else -1.0)
 	var m := p.origen + p.d * 0.60 + la * 0.20
-	m.y = rig.ground_y + 0.13                 # apoya las yemas, como un velocista
+	m.y = rig.ground_y + 0.145                 # apoya las yemas, como un velocista
 	rig.human.mano_salida[libre] = [m, (la * 0.9 - p.d * 0.3 + Vector3.UP * 0.2).normalized(), (p.d * 0.30 + la * 0.25 + Vector3.DOWN).normalized(), -p.d, w, w]
 
 func entrega(rig: BodyRig, p: Arrancada) -> void:

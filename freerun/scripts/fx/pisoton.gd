@@ -1,115 +1,261 @@
 class_name Pisoton
 extends Node3D
-## El empujón de una salida disparada: el suelo se hunde bajo el pie (grietas con luz dentro), las losas del borde se levantan y saltan
-## chispas luminosas hacia atrás. Todo se crea una vez y se reutiliza: sin tirones ni basura.
+## IMPACTO de una salida disparada, con ritmo de anime: antes, piedras que levitan alrededor del pie; en el golpe, fogonazo, onda de
+## choque por el suelo y otra en el aire, el suelo reventado con sus losas levantadas, rocas lanzadas que se quedan un instante
+## colgadas y un muro de polvo hacia atrás. Todo se crea una vez y se reutiliza: sin tirones ni basura.
 
-const RADIO := 1.05
-const DURA := 2.2
-const LOSAS := 11
+const RADIO := 2.3
+const DURA := 3.0
+const ROCAS := 26
+const NUBES := 30
+const LEVITAN := 11
 
 var t := 9.0
+var carga := 0.0                          # 0..1 antes del golpe
 var _hoyo: MeshInstance3D
 var _m: ShaderMaterial
-var _losas: MultiMeshInstance3D
+var _losas: MeshInstance3D
 var _lm: StandardMaterial3D
-var _datos := []                          # por losa: [ángulo, radio, tamaño, inclinación]
-var _chispas: CPUParticles3D
-var _brasas: CPUParticles3D
+var _rm: StandardMaterial3D
+var _rocas: MultiMeshInstance3D
+var _nubes: MultiMeshInstance3D
+var _nm: ShaderMaterial
+var _r := []                              # por roca: {p, v, tam, eje, gira, lev}
+var _n := []                              # por nube: {p, v, tam, sube, vida, az}
+var _ondas: Array[MeshInstance3D] = []
+var _fogon: MeshInstance3D
+var _luz: OmniLight3D
+var _tam := 1.0
 var _calienta := 12
 
 func _ready() -> void:
 	top_level = true
-	_m = ShaderMaterial.new()
-	_m.shader = preload("res://shaders/pisoton.gdshader")
-	var q := PlaneMesh.new()
-	q.size = Vector2.ONE * RADIO * 2.0
-	_hoyo = MeshInstance3D.new()
-	_hoyo.mesh = q
-	_hoyo.material_override = _m
-	_hoyo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(_hoyo)
-	_lm = StandardMaterial3D.new()
-	_lm.roughness = 0.95
-	var pr := PrismMesh.new()
-	pr.size = Vector3(1.0, 1.0, 0.22)
-	pr.material = _lm
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = pr
-	mm.instance_count = LOSAS
-	_losas = MultiMeshInstance3D.new()
-	_losas.multimesh = mm
+	_m = _mat("pisoton")
+	_hoyo = _plano(PlaneMesh.new(), RADIO * 2.0, _m)
+	_lm = _piedra(true, 0.55)
+	_lm.vertex_color_use_as_albedo = true
+	_losas = MeshInstance3D.new()
+	_losas.material_override = _lm
 	add_child(_losas)
-	_chispas = _luces(34, 0.75, 0.020, 2.6, 6.2, Vector3(0, -7.5, 0), 38.0)
-	_brasas = _luces(18, 1.5, 0.032, 0.5, 1.7, Vector3(0, 0.55, 0), 70.0)
+	_losas.mesh = _placas(1.0)
+	_rocas = _muchos(_roca(), ROCAS, false)
+	_rm = _piedra(false, 1.1)
+	_rocas.material_override = _rm
+	_nm = _mat("polvareda")
+	var q := QuadMesh.new()
+	_nubes = _muchos(q, NUBES, true)
+	_nubes.material_override = _nm
+	_nubes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for i in 2:
+		_ondas.append(_plano(PlaneMesh.new(), 1.0, _mat("onda")))
+	_fogon = _plano(QuadMesh.new(), 1.0, _mat("destello"))
+	_luz = OmniLight3D.new()
+	_luz.omni_range = 7.0
+	_luz.shadow_enabled = false
+	add_child(_luz)
+	for i in ROCAS: _r.append({"p": Vector3.ZERO, "v": Vector3.ZERO, "tam": 0.05, "eje": Vector3.UP, "gira": 1.0, "lev": 0.0})
+	for i in NUBES: _n.append({"p": Vector3.ZERO, "v": Vector3.ZERO, "tam": 0.5, "sube": 0.2, "vida": 1.0, "az": randf()})
 	visible = false
 
-func _luces(n: int, vida: float, tam: float, v0: float, v1: float, g: Vector3, abre: float) -> CPUParticles3D:
-	var p := CPUParticles3D.new()
-	p.amount = n
-	p.lifetime = vida
-	p.one_shot = true
-	p.explosiveness = 0.96
-	p.lifetime_randomness = 0.5
-	p.local_coords = false
-	p.emitting = false
-	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	p.emission_sphere_radius = 0.16
-	p.initial_velocity_min = v0
-	p.initial_velocity_max = v1
-	p.gravity = g
-	p.spread = abre
-	p.damping_min = 0.4; p.damping_max = 1.6
-	p.scale_amount_min = 0.5; p.scale_amount_max = 1.6
-	var cu := Curve.new()
-	cu.add_point(Vector2(0, 1)); cu.add_point(Vector2(0.6, 0.7)); cu.add_point(Vector2(1, 0))
-	p.scale_amount_curve = cu
+## Hormigón de verdad: grano, poros y relieve de textura, sin costuras
+func _piedra(mundo: bool, esc: float) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.vertex_color_use_as_albedo = true
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	m.billboard_keep_scale = true
-	var gr := Gradient.new()
-	gr.offsets = PackedFloat32Array([0.0, 0.28, 0.5, 1.0])
-	gr.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.85), Color(1, 1, 1, 0.22), Color(1, 1, 1, 0)])
-	var gt := GradientTexture2D.new()
-	gt.gradient = gr
-	gt.width = 32; gt.height = 32
-	gt.fill = GradientTexture2D.FILL_RADIAL
-	gt.fill_from = Vector2(0.5, 0.5); gt.fill_to = Vector2(1.0, 0.5)
-	m.albedo_texture = gt
-	var qm := QuadMesh.new()
-	qm.size = Vector2.ONE * tam * 3.2
-	qm.material = m
-	p.mesh = qm
-	add_child(p)
-	return p
+	m.roughness = 0.96
+	m.metallic_specular = 0.25
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = mundo
+	m.uv1_scale = Vector3.ONE * esc
+	m.albedo_texture = preload("res://assets/textures/world/rock.png")
+	m.normal_enabled = true
+	m.normal_scale = 1.3
+	m.normal_texture = preload("res://assets/ruinas/tex/m_boulder_n.png")
+	return m
 
-## `sitio`: punto del suelo donde empuja; `n`: hacia dónde mira ese suelo; `d`: hacia dónde sale el atleta; `suelo`: color del suelo
-func golpe(sitio: Vector3, n: Vector3, d: Vector3, c: Color, suelo: Color, fuerza: float, ancho := 1.0) -> void:
-	t = 0.0
-	visible = true
-	_calienta = 0
+func _mat(n: String) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/%s.gdshader" % n)
+	return m
+
+func _plano(q: Mesh, lado: float, m: Material) -> MeshInstance3D:
+	q.size = Vector2.ONE * lado
+	var x := MeshInstance3D.new()
+	x.mesh = q
+	x.material_override = m
+	x.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(x)
+	return x
+
+func _muchos(me: Mesh, n: int, datos: bool) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = datos
+	mm.mesh = me
+	mm.instance_count = n
+	var x := MultiMeshInstance3D.new()
+	x.multimesh = mm
+	x.custom_aabb = AABB(Vector3.ONE * -8.0, Vector3.ONE * 16.0)
+	add_child(x)
+	return x
+
+func _cara(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
+	var n := (c - a).cross(b - a).normalized()
+	for p: Vector3 in [a, b, c]:
+		st.set_color(col)
+		st.set_normal(n)
+		st.add_vertex(p)
+
+## Cascote: una bola tallada a golpes de plano, como se parte de verdad el hormigón (caras de fractura grandes y aristas vivas)
+func _roca() -> ArrayMesh:
+	var az := RandomNumberGenerator.new()
+	az.seed = 11
+	var cortes := []
+	for i in 13:
+		cortes.append([Vector3(az.randf_range(-1, 1), az.randf_range(-1, 1), az.randf_range(-1, 1)).normalized(), az.randf_range(0.26, 0.46)])
+	var bola := SphereMesh.new()
+	bola.radius = 1.0; bola.height = 2.0
+	bola.radial_segments = 14; bola.rings = 8
+	var ar := bola.get_mesh_arrays()
+	var v: PackedVector3Array = ar[Mesh.ARRAY_VERTEX]
+	var ix: PackedInt32Array = ar[Mesh.ARRAY_INDEX]
+	for i in v.size():
+		var u := v[i].normalized()
+		var r := 0.60
+		for c: Array in cortes:
+			var k := u.dot(c[0])
+			if k > 0.01: r = minf(r, float(c[1]) / k)
+		v[i] = u * r * Vector3(1.0, 0.78, 0.92)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(0, ix.size(), 3):
+		var a := v[ix[i]]
+		var b := v[ix[i + 1]]
+		var c := v[ix[i + 2]]
+		if (c - a).cross(b - a).length() < 0.00001: continue
+		_cara(st, a, b, c, Color.WHITE)
+	return st.commit()
+
+## Dos coronas de losas rotas, con el borde de fuera levantado: el suelo cede en el centro y se alza alrededor. Hacia delante (−Z)
+## son más bajas: el pie empuja hacia atrás.
+func _placas(luz: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for an: Array in [[0.24, 0.56, 7, 0.10, 0.17], [0.60, 1.06, 10, 0.15, 0.30]]:
+		var n: int = an[2]
+		var g := randf()
+		for i in n:
+			if randf() < 0.14: continue
+			var a0 := (i + g + randf_range(0.02, 0.10)) / n * TAU
+			var a1 := (i + g + randf_range(0.86, 0.97)) / n * TAU
+			var am := (a0 + a1) * 0.5
+			var atras := 0.55 + 0.45 * sin(am)                      # +Z = atrás
+			var alto := randf_range(an[3], an[4]) * lerpf(0.55, 1.25, atras)
+			var r0: float = an[0] * randf_range(0.9, 1.1)
+			var r1: float = an[1] * randf_range(0.88, 1.14)
+			var tor := randf_range(-0.35, 0.35) * alto
+			var p := [Vector3(cos(a0) * r0, 0.005, sin(a0) * r0), Vector3(cos(a1) * r0, 0.005, sin(a1) * r0),
+				Vector3(cos(a1) * r1 * randf_range(0.92, 1.08), alto + tor, sin(a1) * r1), Vector3(cos(am) * r1 * randf_range(1.02, 1.16), alto * randf_range(0.9, 1.1), sin(am) * r1 * 1.08),
+				Vector3(cos(a0) * r1 * randf_range(0.92, 1.08), alto - tor, sin(a0) * r1)]
+			var top := Color.WHITE * randf_range(0.82, 1.0) * luz
+			for k in [1, 2, 3]: _cara(st, p[0], p[k], p[k + 1], top)
+			for k in 5:
+				var a: Vector3 = p[k]
+				var b: Vector3 = p[(k + 1) % 5]
+				var gr := Vector3.DOWN * 0.16
+				var co := Color.WHITE * randf_range(0.26, 0.42)
+				_cara(st, a, a + gr, b, co)
+				_cara(st, b, a + gr, b + gr, co)
+	return st.commit()
+
+func _planta(sitio: Vector3, n: Vector3, d: Vector3) -> void:
 	var x := d.cross(n)
 	x = x.normalized() if x.length() > 0.01 else Vector3.RIGHT
 	global_transform = Transform3D(Basis(x, n, x.cross(n)).orthonormalized(), sitio)
+
+## Cogiendo impulso: las piedras sueltas se despegan del suelo. `w` 0..1
+func prepara(sitio: Vector3, n: Vector3, d: Vector3, suelo: Color, w: float) -> void:
+	if t < 1.2: return
+	if carga <= 0.0:
+		t = 9.0
+		for i in ROCAS:
+			var a := randf() * TAU
+			var q: Dictionary = _r[i]
+			q.p = Vector3(cos(a), 0.0, sin(a)) * randf_range(0.35, 1.1)
+			q.tam = randf_range(0.025, 0.075)
+			q.eje = Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5).normalized()
+			q.gira = randf_range(-3.0, 3.0)
+			q.lev = randf_range(0.10, 0.42)
+	carga = w
+	visible = true
+	_planta(sitio, n, d)
+	_lm.albedo_color = Color(suelo.r * 1.25, suelo.g * 1.25, suelo.b * 1.28)
+	_rm.albedo_color = _lm.albedo_color
+	_hoyo.visible = false
+	_losas.visible = false
+	_nubes.visible = false
+	_fogon.visible = false
+	_luz.visible = false
+	for o in _ondas: o.visible = false
+	_rocas.visible = true
+	for i in ROCAS:
+		var q: Dictionary = _r[i]
+		var s: float = q.tam * smoothstep(0.0, 0.35, w) if i < LEVITAN else 0.0
+		_pon_roca(i, q.p + Vector3.UP * float(q.lev) * w * w, s, w * float(q.gira))
+
+func _pon_roca(i: int, p: Vector3, s: float, g: float) -> void:
+	_rocas.multimesh.set_instance_transform(i, Transform3D(Basis(_r[i].eje, g) * Basis.from_scale(Vector3.ONE * maxf(s, 0.0001)), p))
+
+## `sitio`: punto del suelo donde empuja; `n`: hacia dónde mira ese suelo; `d`: hacia dónde sale el atleta; `suelo`: color del suelo
+func golpe(sitio: Vector3, n: Vector3, d: Vector3, c: Color, suelo: Color, fuerza: float, ancho := 1.0) -> void:
+	var colgadas := carga > 0.0
+	t = 0.0
+	carga = 0.0
+	visible = true
+	_calienta = 0
+	_planta(sitio, n, d)
+	_tam = lerpf(0.8, 1.0, fuerza) * lerpf(1.0, ancho, 0.55)
 	_hoyo.position = Vector3(0, 0.012, 0)
-	_hoyo.scale = Vector3.ONE * lerpf(0.75, 1.0, fuerza) * ancho
+	_hoyo.scale = Vector3.ONE * _tam
 	_m.set_shader_parameter("semilla", randf() * 6.0)
 	_m.set_shader_parameter("tinte", c)
 	_m.set_shader_parameter("suelo", suelo)
-	_lm.albedo_color = Color(suelo.r * 0.42, suelo.g * 0.42, suelo.b * 0.44)
-	_datos.clear()
-	for i in LOSAS:
-		_datos.append([(i + randf_range(-0.28, 0.28)) / LOSAS * TAU, randf_range(0.37, 0.47) * _hoyo.scale.x, randf_range(0.10, 0.20), randf_range(0.20, 0.50)])
-	for p: CPUParticles3D in [_chispas, _brasas]:
-		p.color = c.lerp(Color.WHITE, 0.35)
-		p.position = Vector3(0, 0.05, 0)
-		p.direction = Vector3(0, 1.0, 0) - global_basis.inverse() * d * (0.85 if p == _chispas else 0.2)
-		p.restart()
-		p.emitting = true
+	_nm.set_shader_parameter("suelo", suelo.lerp(Color(0.86, 0.80, 0.72), 0.55))
+	_nm.set_shader_parameter("tinte", c)
+	_lm.albedo_color = Color(suelo.r * 1.25, suelo.g * 1.25, suelo.b * 1.28)
+	_rm.albedo_color = _lm.albedo_color
+	_losas.mesh = _placas(1.0)
+	_luz.light_color = c
+	_luz.position = Vector3(0, 0.6, 0.2)
+	for o in _ondas + [_fogon]:
+		(o.material_override as ShaderMaterial).set_shader_parameter("tinte", c)
+		(o.material_override as ShaderMaterial).set_shader_parameter("semilla", randf() * 9.0)
+	_ondas[0].position = Vector3(0, 0.06, 0)
+	_ondas[1].position = Vector3(0, 0.85, -0.25)                          # en el aire, de cara a la salida: la barrera que rompe
+	_ondas[1].basis = Basis(Vector3.RIGHT, PI * 0.5 - 0.22)
+	_fogon.position = Vector3(0, 0.30, 0.15)
+	for i in ROCAS:
+		var q: Dictionary = _r[i]
+		var a := randf() * TAU
+		if not colgadas or i >= LEVITAN:
+			q.p = Vector3(cos(a), 0.0, sin(a)) * randf_range(0.15, 0.7)
+			q.tam = randf_range(0.03, 0.13) if i % 4 else randf_range(0.14, 0.22)
+			q.eje = Vector3(randf() - 0.5, randf() - 0.5, randf() - 0.5).normalized()
+			q.lev = 0.0
+		q.p.y = q.lev
+		q.gira = randf_range(-9.0, 9.0)
+		var fu := Vector3(q.p.x, 0, q.p.z).normalized() * randf_range(0.5, 2.0)
+		q.v = (fu + Vector3(0, randf_range(2.4, 5.6), randf_range(0.4, 3.2))) * lerpf(0.8, 1.0, fuerza)
+	for i in NUBES:                                                       # dos alas de polvo hacia atrás y una corona baja
+		var q: Dictionary = _n[i]
+		var a := randf() * TAU
+		var ala := i < 19
+		var lado := 1.0 if i % 2 else -1.0
+		q.p = Vector3(randf_range(-0.2, 0.2), 0.10, 0.1)
+		q.v = Vector3(lado * randf_range(0.35, 1.15), randf_range(0.1, 0.55), randf_range(0.9, 3.1)) if ala else Vector3(cos(a) * 1.5, 0.08, sin(a) * 1.3)
+		q.tam = randf_range(1.2, 2.5) if ala else randf_range(0.8, 1.4)
+		q.sube = randf_range(0.15, 0.55)
+		q.vida = randf_range(0.9, 1.9)
+		q.az = randf()
 	_pon()
 
 func _process(dt: float) -> void:
@@ -117,6 +263,15 @@ func _process(dt: float) -> void:
 		_calienta -= 1
 		visible = _calienta > 0
 		_m.set_shader_parameter("ver", 0.0)
+		for i in ROCAS: _pon_roca(i, Vector3.ZERO, 0.0, 0.0)
+		for i in NUBES: _nubes.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3.ZERO))
+		for o in _ondas + [_fogon]: (o.material_override as ShaderMaterial).set_shader_parameter("u", 1.0)
+		_losas.scale = Vector3.ONE * 0.001
+		return
+	if carga > 0.0 and t >= 9.0:          # se quedó en un amago: las piedras vuelven al suelo
+		carga = move_toward(carga, 0.0, dt * 3.0)
+		for i in LEVITAN: _pon_roca(i, _r[i].p + Vector3.UP * float(_r[i].lev) * carga * carga, float(_r[i].tam) * smoothstep(0.0, 0.35, carga), carga * float(_r[i].gira))
+		if carga <= 0.0: visible = false
 		return
 	if not visible: return
 	t += dt
@@ -126,17 +281,45 @@ func _process(dt: float) -> void:
 	_pon()
 
 func _pon() -> void:
-	var h := smoothstep(0.0, 0.07, t) * (1.0 + 0.12 * sin(minf(t * 22.0, PI)))      # cede de golpe y asienta
-	var va := 1.0 - smoothstep(DURA * 0.62, DURA, t)
-	_m.set_shader_parameter("hondo", minf(h, 1.12))
-	_m.set_shader_parameter("luz", smoothstep(0.0, 0.05, t) * (1.0 - smoothstep(0.25, 1.35, t)))
+	var va := 1.0 - smoothstep(DURA * 0.72, DURA, t)
+	_hoyo.visible = true
+	_m.set_shader_parameter("hondo", 1.0 - pow(1.0 - clampf(t / 0.20, 0.0, 1.0), 2.5))
+	_m.set_shader_parameter("luz", smoothstep(0.0, 0.03, t) * (1.0 - smoothstep(0.06, 0.95, t)))
 	_m.set_shader_parameter("ver", va)
-	for i in _datos.size():
-		var q: Array = _datos[i]
-		var a: float = q[0]
-		var sal := smoothstep(0.01, 0.10, t) * va
-		var fu := Vector3(cos(a), 0, sin(a))
-		var b := Basis(Vector3.UP.cross(fu).normalized(), Vector3.UP, fu)
-		b = b.rotated(b.x, PI * 0.5 - float(q[3]) * h)                               # tumbada, con el lado del hoyo levantado
-		var tam: float = q[2]
-		_losas.multimesh.set_instance_transform(i, Transform3D(b * Basis.from_scale(Vector3(tam, tam, tam)), fu * float(q[1]) + Vector3.UP * (tam * 0.30 * sal - (1.0 - sal) * 0.16)))
+	_losas.visible = true
+	var h := smoothstep(0.0, 0.07, t) * (1.0 + 0.28 * exp(-t * 9.0) * cos(t * 34.0)) * va          # saltan, se pasan y asientan
+	_losas.scale = Vector3(_tam, maxf(h * _tam, 0.001), _tam)
+	_losas.position = Vector3.DOWN * 0.05 * (1.0 - va)
+	_fogon.visible = t < 0.17
+	_fogon.scale = Vector3.ONE *  0.62 * (2.7 * _tam)
+	(_fogon.material_override as ShaderMaterial).set_shader_parameter("u", clampf(t / 0.17, 0.0, 1.0))
+	for i in 2:
+		var u := clampf((t - 0.02 * i) / (0.42 if i == 0 else 0.24), 0.0, 1.0)
+		_ondas[i].visible = u < 1.0
+		_ondas[i].scale = Vector3.ONE * (6.4 if i == 0 else 3.6) * _tam
+		(_ondas[i].material_override as ShaderMaterial).set_shader_parameter("u", u)
+	_luz.visible = t < 0.5
+	_luz.light_energy = 5.0 * exp(-t * 9.0)
+	_rocas.visible = true
+	# el tiempo de las rocas se frena arriba: se quedan colgadas un instante y luego caen
+	var tr := t if t < 0.16 else 0.16 + (t - 0.16) * lerpf(0.42, 1.0, smoothstep(0.30, 0.75, t))
+	for i in ROCAS:
+		var q: Dictionary = _r[i]
+		var v: Vector3 = q.v
+		var y: float = q.p.y + v.y * tr - 4.9 * tr * tr
+		var ta := tr
+		if y < 0.0:                                                     # ya ha caído: ahí se queda
+			ta = (v.y + sqrt(v.y * v.y + 19.6 * float(q.p.y))) / 9.8
+			y = 0.0
+		_pon_roca(i, Vector3(q.p.x + v.x * ta, y + float(q.tam) * 0.25, q.p.z + v.z * ta), float(q.tam) * _tam * va, float(q.gira) * ta)
+	_nubes.visible = t < 1.9
+	_nm.set_shader_parameter("luz", exp(-t * 4.0))
+	if _nubes.visible:
+		for i in NUBES:
+			var q: Dictionary = _n[i]
+			var u := clampf(t / float(q.vida), 0.0, 1.0)
+			var av := 1.0 - exp(-t * 4.2)                                # sale disparada y se frena
+			var s: float = q.tam * _tam * lerpf(0.35, 1.25, 1.0 - pow(1.0 - u, 2.2))
+			var p: Vector3 = q.p + q.v * av * 0.95 * _tam + Vector3.UP * (float(q.sube) * t + s * 0.30)
+			_nubes.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * s), p))
+			_nubes.multimesh.set_instance_custom_data(i, Color(q.az, u, 0.0 if u >= 1.0 else 0.62 * smoothstep(0.0, 0.05, t)))

@@ -24,14 +24,14 @@ const FUERA := {
 	"brecha": Vector3(58.3, 2.01, 5.4), "patio": Vector3(62, 0, 4), "arca": Vector3(68.45, 3.4, 3.0), "tajo": Vector3(14, 0, -58)}
 
 const VOCES := [
-	[[VOZ, "«Precursor: el que corre delante. No es una moneda. Es una huella que todavía no se ha enfriado.»"],
-		[VOZ, "«Todas las que llevas son del mismo pie.»"],
-		["SEBASTIÁN", "«¿Del mismo pie? Entonces no es dinero lo que estás recogiendo. Es un rastro.»"]],
-	[[VOZ, "«Elegimos una raza para guardar la Gema. Le dijimos lo que hacía.»"],
-		[VOZ, "«No le dijimos lo que cuesta. Fue la primera medida que dejamos sin escribir.»"]],
-	[[VOZ, "«Treinta huellas, y cada una más separada de la anterior. No caminaba: corría.»"],
-		[VOZ, "«Te falta saber si escapaba de algo… o si llegaba tarde.»"],
-		["TÚ", "«Sebas, dime que lo has oído.»"], ["SEBASTIÁN", "«Lo he oído. Y ojalá supiera cuál de las dos es peor.»"]]]
+	[[VOZ, "«Precursor: lo que se paga por adelantado. Cada pieza compró el silencio de alguien que vio algo aquella noche.»"],
+		[VOZ, "«Entrégala en un altar y el silencio se rompe. Por eso el altar te responde.»"],
+		["SEBASTIÁN", "«Entonces no estás recogiendo dinero. Estás recogiendo testigos.»"]],
+	[[VOZ, "«Primero pagamos en los templos. Después, en los caminos. Después, en ciudades que aún no existían.»"],
+		["TÚ", "«Hay más fuera de aquí, Sebas.»"], ["SEBASTIÁN", "«Mucha gente callada para una sola noche.»"]],
+	[[VOZ, "«Se acuñaron para seis culpables. Los tuyos llevan otra marca.»"],
+		[VOZ, "«Los tuyos los pagó la séptima.»"],
+		["TÚ", "«La séptima es la muerta.»"], ["SEBASTIÁN", "«Lo sé. Dime una cosa: ¿con qué paga una muerta?»"]]]
 const HITO := 10
 
 var run: RuinasRun
@@ -91,11 +91,7 @@ func _coge(id: String) -> void:
 	_n.erase(id)
 	_p.erase(id)
 	cogidos.append(id)
-	var t := m.create_tween()
-	t.tween_property(m, "scale", Vector3.ONE * 1.6, 0.1)
-	t.tween_property(m, "scale", Vector3.ONE * 0.02, 0.22).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK)
-	t.parallel().tween_property(m, "position:y", m.position.y + 0.9, 0.22)
-	t.tween_callback(m.queue_free)
+	recoge(m)
 	var n := cogidos.size()
 	run._sfx("chime", 0.7, 1.1 + 0.05 * ((n - 1) % HITO))
 	SaveData.add_coins(MONEDAS)
@@ -107,6 +103,13 @@ func _coge(id: String) -> void:
 		run.hud.title_card("%d %s" % [n, NOMBRES], "Los Ancestrales te hablan   +%d MONEDAS   +%d XP" % [HITO_MONEDAS, HITO_PX])
 		run.hud.talk(VOCES[n / HITO - 1])
 	run._guarda()
+
+static func recoge(m: MeshInstance3D) -> void:
+	var t := m.create_tween()
+	t.tween_property(m, "scale", Vector3.ONE * 1.6, 0.1)
+	t.tween_property(m, "scale", Vector3.ONE * 0.02, 0.22).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK)
+	t.parallel().tween_property(m, "position:y", m.position.y + 0.9, 0.22)
+	t.tween_callback(m.queue_free)
 
 # ------------------------------------------------------------------ la pieza
 

@@ -59,6 +59,9 @@ func _levanta() -> void:
 	root.add_child(romp)
 	romp.monta(player, ciudad.rompibles)
 	romp.roto.connect(_on_roto)
+	var te := Tesoro.new()
+	root.add_child(te)
+	te.montar(game)
 	for i in MAX_LUCES:
 		var l := OmniLight3D.new()
 		l.shadow_enabled = false

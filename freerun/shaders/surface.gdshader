@@ -29,6 +29,7 @@ uniform float tex_strength = 0.7;
 uniform vec3 tex_avg = vec3(0.5);        // color medio de la textura
 // 1 = textura pegada a la pieza (coordenadas locales): piezas que se mueven o giran
 uniform float local_space = 0.0;
+uniform float relieve = 0.022;           // m que separa lo más claro de lo más oscuro
 
 varying vec3 wpos;
 varying vec3 wnorm;
@@ -197,6 +198,15 @@ void fragment() {
 			float slab = 1.0 - smoothstep(0.04, 0.1, sd);
 			c *= 1.0 - slab * 0.12 * step(1.0, yy);
 			c = mix(c, albedo2.rgb * 0.7, (1.0 - step(0.75, yy)) * 0.8);
+			// el hueco es hondo: el dintel y una jamba le echan sombra; el cristal devuelve el cielo al sesgo
+			float hon = win * (1.0 - closed);
+			c *= 1.0 - hon * 0.75 * max(smoothstep(0.70, 0.80, fy), smoothstep(0.37, 0.33, fx));
+			c = mix(c, vec3(0.42, 0.46, 0.55), hon * 0.55 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0));
+			// chorretones bajo los alféizares y la cornisa, y salpicadura de la calle
+			float ch = vnoise(vec2(hx * 9.0, 1.5)) * vnoise(vec2(hx * 31.0, 4.0));
+			float cae = smoothstep(0.0, 0.27, fy) * (1.0 - smoothstep(0.27, 0.29, fy)) * step(0.28, fx) * step(fx, 0.72);
+			c *= 1.0 - 0.26 * smoothstep(0.08, 0.60, ch) * max(cae, smoothstep(0.55, 1.0, fy) * 0.6) * (1.0 - win) * (1.0 - frame);
+			c *= 1.0 - 0.30 * (1.0 - smoothstep(0.0, 1.6, yy)) * (0.4 + 0.6 * fbm(vec2(hx * 1.7, yy * 2.0)));
 		}
 	} else if (pattern == 13) {
 		vec2 q = uv / vec2(1.2, 0.8);
@@ -354,6 +364,24 @@ void fragment() {
 	// Sombra de contacto con la calle: el pie de muros, bancos y obstáculos (a ras de suelo, y = 0)
 	if (abs(wnorm.y) < 0.4 && pattern != 14 && wpos.y > -0.3) {
 		c *= mix(0.72, 1.0, smoothstep(-0.05, 0.75, wpos.y));
+	}
+	float lejos = length(VERTEX);
+	if (pattern != 14 && pattern != 11) {
+		// Los colores de pintura al sol se comen: ninguno queda de plástico recién sacado de la caja
+		float lu = dot(c, vec3(0.30, 0.59, 0.11));
+		float sat = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
+		c = mix(c, vec3(lu), clamp(sat - 0.16, 0.0, 0.5) * 0.62);
+		if (local_space < 0.5) c *= 0.90 + 0.20 * fbm(wpos.xz * 0.11 + wpos.y * 0.07);      // el tono cambia de un rincón a otro
+	}
+	// RELIEVE: lo oscuro está más hondo (juntas, poros, marcos, grano) y el sol lo talla. Solo de cerca, que es donde se ve.
+	if (relieve > 0.0 && lejos < 26.0 && pattern != 14 && pattern != 16) {
+		float al = dot(c, vec3(0.333)) / max(dot(albedo.rgb, vec3(0.333)), 0.08) * relieve * (1.0 - smoothstep(9.0, 26.0, lejos));
+		vec3 px = dFdx(VERTEX), py = dFdy(VERTEX);
+		vec3 r1 = cross(py, NORMAL), r2 = cross(NORMAL, px);
+		float de = dot(px, r1);
+		vec3 g = sign(de) * (dFdx(al) * r1 + dFdy(al) * r2);
+		g *= min(1.0, abs(de) * 1.1 / max(length(g), 1e-7));                          // tope: nunca más de unos 48°
+		NORMAL = normalize(abs(de) * NORMAL - g);
 	}
 	ALBEDO = c;
 	ROUGHNESS = rough;
