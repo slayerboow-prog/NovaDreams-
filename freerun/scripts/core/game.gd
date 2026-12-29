@@ -856,6 +856,17 @@ func _tick_twist_slow(dt: float) -> void:
 const FOCUS_SCALE := 0.6
 var focus_slow := 1.0
 
+## Media vuelta de cine: el juego espera, cargado, a que la cámara llegue detrás; al salir vuelve de golpe a su velocidad
+var giro_slow := 1.0
+func _tick_giro_cine(dt: float) -> void:
+	if camera == null or camera.nitro == null or paused: return
+	camera.nitro.con_cine = not in_menu and slowmo_t < 0.0 and twist_slow == 1.0 and focus_slow == 1.0 and not (mode and mode.is_comp())
+	if camera.nitro.cine.is_empty() and giro_slow == 1.0: return
+	var real_dt := dt / maxf(Engine.time_scale, 0.01)
+	var want := camera.nitro.ritmo(real_dt) if not in_menu else 1.0
+	giro_slow = want if want >= 1.0 else move_toward(giro_slow, want, real_dt * 9.0)
+	if slowmo_t < 0.0 and twist_slow == 1.0: Engine.time_scale = giro_slow
+
 func _tick_focus(dt: float) -> void:
 	var want := FOCUS_SCALE if rpg and rpg.focus_active and not paused and not in_menu and not (mode and mode.is_comp()) else 1.0
 	if want == 1.0 and focus_slow == 1.0:
@@ -1033,6 +1044,7 @@ func _process(dt: float) -> void:
 		_tick_resolution(dt)
 	_tick_twist_slow(dt)
 	_tick_focus(dt)
+	_tick_giro_cine(dt)
 	if in_menu:
 		_menu_orbit += dt * 0.08
 		camera.yaw = _menu_orbit

@@ -197,8 +197,7 @@ func prepara(sitio: Vector3, n: Vector3, d: Vector3, suelo: Color, w: float) -> 
 	carga = w
 	visible = true
 	_planta(sitio, n, d)
-	_lm.albedo_color = Color(suelo.r * 1.25, suelo.g * 1.25, suelo.b * 1.28)
-	_rm.albedo_color = _lm.albedo_color
+	_pinta_piedra(suelo)
 	_hoyo.visible = false
 	_losas.visible = false
 	_nubes.visible = false
@@ -216,6 +215,13 @@ func _pon_roca(i: int, p: Vector3, s: float, g: float) -> void:
 	_rocas.multimesh.set_instance_transform(i, Transform3D(Basis(_r[i].eje, g) * Basis.from_scale(Vector3.ONE * maxf(s, 0.0001)), p))
 
 ## `sitio`: punto del suelo donde empuja; `n`: hacia dónde mira ese suelo; `d`: hacia dónde sale el atleta; `suelo`: color del suelo
+func _pinta_piedra(suelo: Color) -> void:
+	_lm.albedo_color = suelo.lerp(Color(0.66, 0.62, 0.56), 0.6) if suelo.get_luminance() > 0.35 else Color(suelo.r * 1.25, suelo.g * 1.25, suelo.b * 1.28)
+	_lm.emission_enabled = true                    # luz rebotada: los cantos no quedan negros
+	_lm.emission = _lm.albedo_color * Color(0.62, 0.66, 0.78)
+	_lm.emission_energy_multiplier = 0.45
+	_rm.albedo_color = _lm.albedo_color
+
 func golpe(sitio: Vector3, n: Vector3, d: Vector3, c: Color, suelo: Color, fuerza: float, ancho := 1.0) -> void:
 	var colgadas := carga > 0.0
 	t = 0.0
@@ -231,8 +237,7 @@ func golpe(sitio: Vector3, n: Vector3, d: Vector3, c: Color, suelo: Color, fuerz
 	_m.set_shader_parameter("suelo", suelo)
 	_nm.set_shader_parameter("suelo", suelo.lerp(Color(0.86, 0.80, 0.72), 0.55))
 	_nm.set_shader_parameter("tinte", c)
-	_lm.albedo_color = Color(suelo.r * 1.25, suelo.g * 1.25, suelo.b * 1.28)
-	_rm.albedo_color = _lm.albedo_color
+	_pinta_piedra(suelo)
 	_losas.mesh = _placas(1.0)
 	_luz.light_color = Color(1.0, 0.66, 0.34)
 	_luz.position = Vector3(0, 0.35, 0.2)

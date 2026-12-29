@@ -1420,12 +1420,12 @@ func _capa_caida(st: int) -> void:
 		human.braceo_su = 0.40 * smoothstep(player.arrancada.carga + 0.30, player.arrancada.dur, arranca.tiempo(player.arrancada))
 	elif st == PlayerController.State.GROUND and player.pivote.activo and player.pivote.derrape:      # sale del derrape: la mano del suelo sube a la frente
 		var pi := player.pivote
-		var sv := smoothstep(pi.ts + 0.15, pi.dur + 0.02, pivota.tiempo(pi))      # antes, los dos brazos se lanzan atrás
+		var sv := smoothstep(pi.ts - 0.03, pi.ts + 0.20, pivota.tiempo(pi))      # desde el empujón: una mano delante y la otra atrás, a tope
 		human.braceo_w = maxf(human.braceo_w, sv) if sv > 0.0 else human.braceo_w
 		human.braceo = {"l": sv * pi.lado, "r": -sv * pi.lado}
-		human.braceo_su = 0.2
+		human.braceo_su = lerpf(0.35, 0.75, sv)
 	elif zm > 0.0:
-		var q := cos(TAU * (human.zanc_fase - ESPRINT_IZQ))
+		var q := clampf(1.18 * cos(TAU * (human.zanc_fase - ESPRINT_IZQ)), -1.0, 1.0)      # llega al extremo y lo aguanta: brazos separados casi toda la zancada
 		if human.braceo_w > 0.3: q = move_toward(float(human.braceo.r), q, 13.0 * dt)      # sigue donde lo dejó la salida
 		human.braceo = {"l": -q, "r": q}
 		human.braceo_su = move_toward(human.braceo_su, 1.0, dt / 1.3)

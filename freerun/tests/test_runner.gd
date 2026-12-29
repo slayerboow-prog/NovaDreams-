@@ -6803,7 +6803,7 @@ func t_cinematic_camera() -> void:
 		i.vault_pressed = player.global_position.z < 19.6 and player.state == PlayerController.State.GROUND, 280,
 		func(): return player.global_position.z < 15.5 and player.state == PlayerController.State.GROUND)
 	check("Cámara: en sprint baja, se acerca y va al hombro (FOV %.1f→%.1f, hombro %.2f m, dist. %.2f→%.2f)" % [idle_fov, m.fov, m.sh, idle_len, m.len_s],
-		seen.has("SPRINT") and m.fov > idle_fov + 6.0 and m.sh > 0.3 and m.len_s < idle_len, str(seen.keys()))
+		seen.has("SPRINT") and m.fov > idle_fov + 3.0 and m.fov < 66.0 and m.sh > 0.3 and m.len_s < idle_len, str(seen.keys()))
 	check("Cámara: desenfoque de velocidad activo en sprint", m.blur, "")
 	check("Cámara: el vault tiene su propio encuadre (%s)" % str(seen.keys()), seen.has("VAULT") or seen.has("KONG") or seen.has("MONKEY"), str(moves))
 	# 2) Salto en carrera: se aleja; al aterrizar, impulso

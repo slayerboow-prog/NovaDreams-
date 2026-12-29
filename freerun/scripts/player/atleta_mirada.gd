@@ -481,10 +481,10 @@ func _gestos(dt: float) -> void:
 ## (cuánto manda, HAAA, YYY, dientes apretados)
 var _ga := Vector4.ZERO
 var _gr := 9.0                            # s desde que dispara
-## La voz del grito va en el archivo privado de cada personaje; sin ella, solo se ve. Empieza antes de disparar para que el «HAA»
-## coincida con la boca abierta, también a cámara lenta (el sonido no se ralentiza).
+## La voz del grito va en el archivo privado de cada personaje; sin ella, solo se ve. Es corto y va solo en el impulso: la boca se abre
+## justo cuando el pie empuja, también a cámara lenta (el sonido no se ralentiza).
 const GRITO := MiPersonaje.DIR + "grito.ogg"
-const GRITO_HAA := 0.396                 # s del archivo en que se abre la boca
+const GRITO_HAA := 0.10                 # s del archivo en que se abre la boca
 var _voz: AudioStreamPlayer
 var _gritado := false
 func _suena_grito() -> void:
@@ -493,14 +493,14 @@ func _suena_grito() -> void:
 		_gritado = false
 		return
 	if _gritado and _gr < -0.3: _gritado = false                # otra salida seguida
-	if _gritado or _gr > 0.17 or (0.17 - _gr) / maxf(Engine.time_scale, 0.05) > GRITO_HAA: return
+	if _gritado or _gr > 0.05 or -_gr / maxf(Engine.time_scale, 0.05) > GRITO_HAA: return
 	_gritado = true
 	if _voz == null:
 		if not ResourceLoader.exists(GRITO): return
 		_voz = AudioStreamPlayer.new()
 		_voz.stream = load(GRITO)
 		add_child(_voz)
-	_voz.volume_db = -3.0
+	_voz.volume_db = -12.0
 	_voz.pitch_scale = randf_range(0.99, 1.01)      # su tono: apenas varía
 	_voz.play()
 	voces += 1
@@ -521,9 +521,9 @@ func _grito(dt: float) -> Vector4:
 		_gr = 9.0
 		return Vector4.ZERO
 	else: _gr += dt
-	var haa := smoothstep(0.13, 0.22, _gr)
-	var fin := 1.0 - smoothstep(0.66, 0.95, _gr)
-	return Vector4(fin, haa, smoothstep(-0.05, 0.02, _gr) * (1.0 - haa), smoothstep(0.05, 0.16, c) if _gr < 0.0 else 1.0)
+	var haa := smoothstep(-0.03, 0.05, _gr)
+	var fin := 1.0 - smoothstep(0.38, 0.70, _gr)
+	return Vector4(fin, haa, smoothstep(-0.12, -0.06, _gr) * (1.0 - haa), smoothstep(0.05, 0.16, c) if _gr < 0.0 else 1.0)
 
 ## Hacia dónde mira: al correr, al camino que viene; en el aire, a donde va a caer; colgado, arriba; quieto, curiosea
 func _mirar(dt: float, mundo: Basis, ojo: Vector3) -> void:

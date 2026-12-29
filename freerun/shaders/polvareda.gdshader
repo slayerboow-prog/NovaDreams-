@@ -28,4 +28,5 @@ void fragment() {
 	c += tinte * luz * (1.0 - k.y) * (1.0 - d) * 0.45;
 	ALBEDO = c;
 	ALPHA = d * k.z * (1.0 - k.y) * (1.0 - k.y * 0.4);
+	ALPHA *= smoothstep(1.0, 3.4, -VERTEX.z);                                    // delante del objetivo no tapa al atleta
 }

@@ -27,7 +27,11 @@ var camara: CameraRig
 var cara := 0.0                          # 0..1: la cara, dentro de la misma vuelta de cámara que acaba detrás (CameraRig)
 var _cara_t := 9.0
 var _cara_ts := 0.0
-const CARA_SIGUE := 0.62                 # s de cara desde que dispara
+const CARA_SIGUE := 0.30                 # s de cara desde que dispara
+const CINE_DURA := 1.00                  # s reales que tarda la cámara en dar 180° mirándolo a la cara
+const CINE_DESDE := 0.40                 # empieza cuando el cuerpo lleva esta parte de la carga (ya enseña la cara)
+var cine := {}                           # {p: Pivote o Arrancada, n, desde, ts, q: s reales que quedan}: el juego espera a la cámara
+var con_cine := false                    # Game: aquí se puede ralentizar (en competitivo no)
 var _sale_n := 0
 var _giro_n := 0
 var _rastro := {}                        # punta -> [[sitio, edad], ...]
@@ -134,11 +138,13 @@ func _process(dt: float) -> void:
 			if fx > 0.05 and camara and camara.acompana_giro(pi.d1, pi.ang, pi.ts):
 				_cara_t = 0.0
 				_cara_ts = pi.ts
+				_a_cine(pi, pi.n, pi.ts, pi.sitio(pi.ts))
 	if ar.activo and ar.n != _sale_n:                             # arranca hacia la cámara: también la rodea
 		_sale_n = ar.n
 		if fx > 0.05 and camara and camara.acompana_giro(ar.d, ar.ang, EMPUJA + ar.retraso()):
 			_cara_t = 0.0
 			_cara_ts = EMPUJA + ar.retraso()
+			_a_cine(ar, ar.n, EMPUJA + ar.retraso(), ar.sitio(EMPUJA))
 	_cara_t = minf(_cara_t + dt, 9.0)
 	if player.state != PlayerController.State.GROUND: _cara_t = 9.0
 	var qc := smoothstep(0.05, 0.26, _cara_t) * (1.0 - smoothstep(_cara_ts + CARA_SIGUE - 0.34, _cara_ts + CARA_SIGUE, _cara_t)) * clampf(fx, 0.0, 1.0)
@@ -149,6 +155,28 @@ func _process(dt: float) -> void:
 	_calienta = maxi(_calienta - 1, 0)
 	_pinta_rayas(fx)
 	_pinta_estela(dt, fx)
+
+func _a_cine(p: RefCounted, n: int, ts: float, donde: Vector3) -> void:
+	if not con_cine: return
+	var dura := CINE_DURA * clampf(absf(float(camara._vuelta.da)) / PI, 0.5, 1.2)
+	if camara.acompana_cine(ts * CINE_DESDE, dura, donde):
+		cine = {"p": p, "n": n, "desde": ts * CINE_DESDE, "ts": ts, "q": dura}
+
+## A qué velocidad debe ir el juego para que salga justo cuando la cámara llega detrás (1 = normal)
+func ritmo(real_dt: float) -> float:
+	if cine.is_empty(): return 1.0
+	var p: RefCounted = cine.p
+	var falta := float(cine.ts) - float(p.t)
+	if not p.activo or p.n != int(cine.n) or player.state != PlayerController.State.GROUND or camara.manual_timer <= 0.0:
+		cine = {}
+		camara.suelta_cine()
+		return 1.0
+	if falta <= 0.012:
+		cine = {}
+		return 1.0
+	if float(p.t) < float(cine.desde): return 1.0
+	cine.q = maxf(float(cine.q) - real_dt, 0.0)
+	return clampf(falta / maxf(float(cine.q), 0.016), 0.16, 1.0)
 
 func _pinta_rayas(fx: float) -> void:
 	if not player.poderes.estela and _calienta == 0:
