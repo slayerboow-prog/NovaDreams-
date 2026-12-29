@@ -4,13 +4,13 @@ extends Control
 ## pisan ni tapan un cartel, y cada una se oye una sola vez por partida. Una a medias se repite otro día.
 
 const ANCHO := 760.0                        # entre la palanca y los botones, en un lienzo de 720 de alto
-const COLOR := {"SEBASTIÁN": Color("20bfff"), "TÚ": Color("ffc400"), "LÁZARO": Color("ff5368"), "VEGA": Color("ff9a62"), "BRUNO": Color("ffb65c"),
-	"EL ECO": Color("7fd6ff"), "VÖR": Color("ffd98a"), "HORA": Color("19d6a0")}
+const COLOR := {"SEBASTIÁN": Color("20bfff"), "TÚ": Color("ffc400"), "BRUNO": Color("ffb65c"),
+	"EL ECO": Color("7fd6ff"), "VOR": Color("ffd98a")}
 const LETRAS := 46.0                        # letras por segundo al aparecer
 const LETRA := preload("res://assets/fonts/SairaSemiCondensed-600.woff2")
 
 ## Visiones cósmicas (Estallido) que se ven justo antes de la primera frase de estas escenas
-const VISION := {"r_derrumbe": "paso", "s_fragmento": "memoria", "x_fragmento": "calculo", "t_recupera": "aliento", "u_fragmento": "voz", "f_vor": "origen"}
+const VISION := {}
 
 signal termina(id: String)
 var _vision: Estallido

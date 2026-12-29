@@ -1,5 +1,5 @@
 extends Node
-## LA RUNA DEL ORIGEN · el guion entero, y Ruinas jugada con la campaña abierta.
+## El sistema de conversaciones de la campaña, y Ruinas jugada con él encendido.
 ##   godot --headless --fixed-fps 60 res://tests/historia/historia.tscn [-- --graba=<dir>]
 var bien := 0
 var mal := 0
@@ -23,6 +23,8 @@ func _ready() -> void:
 			dir = a.trim_prefix("--graba=")
 	if dir == "":
 		_guion()
+	else:
+		_pon_prueba()
 	game = load("res://scenes/main.tscn").instantiate()
 	add_child(game)
 	await frames(3)
@@ -45,50 +47,29 @@ func _ready() -> void:
 		print("HISTORIA %d/%d" % [bien, bien + mal])
 	get_tree().quit(1 if mal else 0)
 
+## La campaña nueva aún no tiene textos: el sistema se prueba con frases neutras, que no son historia.
+const DE_PRUEBA := ["r_llegada", "r_bruno", "r_bruno_radio", "r_bruno2", "r_bruno3", "r_puente", "r_foro", "r_guardianes", "r_agua1", "r_agua2",
+	"r_foro_vivo", "r_tajo", "r_sala", "r_parejas", "r_eco", "r_sello1", "r_mapa", "r_disco_b"]
+
+func _pon_prueba() -> void:
+	var t := "# PRUEBA · RUINAS · SIN HISTORIA\n"
+	for id in DE_PRUEBA:
+		t += "@ %s | radio | Prueba | al probar\nSEBASTIÁN: Frase uno de prueba.\nTÚ: Frase dos de prueba.\nSEBASTIÁN (serio): Frase tres de prueba.\n" % id
+	Guion.lee(t, "01_ruinas", Guion._todo)
+
 func _guion() -> void:
-	var g := Guion.todo()
-	var ids := 0
-	for a: String in Guion.ARCHIVOS:
-		ids += FileAccess.get_file_as_string("res://historia/%s.txt" % a).count("\n@ ")
-	ok(ids == g.size() and ids > 140, "ningún identificador repetido (%d escenas y documentos)" % g.size(), str(ids))
-	var fallos := []
-	var gente := {}
-	for id in g:
-		var e: Dictionary = g[id]
-		if e.lineas.is_empty() or not e.tipo in ["escena", "radio", "charla", "eco", "doc"] or e.cuando == "" or e.titulo == "":
-			fallos.append(id)
-		for l in e.lineas:
-			gente[l[0]] = true
-			if String(l[1]).length() > 200 or String(l[0]) != String(l[0]).to_upper() or String(l[0]).length() > 20:
-				fallos.append("%s: %s" % [id, l])
-		if e.tipo == "radio" and e.lineas.size() > 7:
-			fallos.append("%s: radio larga" % id)
-	ok(fallos.is_empty(), "todas tienen título, momento y diálogo de tamaño legible", str(fallos))
-	var habla := 0
-	for id in g:
-		habla += int(g[id].lineas.any(func(l): return l[0] == "TÚ"))
-	var gestos := {}
-	var malos := []
-	for id in g:
-		for l in g[id].lineas:
-			if l[0] == "SEBASTIÁN":
-				gestos[l[2] if l[2] != "" else "principal"] = true
-			if l[2] != "" and (l[0] != "SEBASTIÁN" or not l[2] in Retratos.EXPRESIONES):
-				malos.append([id, l])
-	ok(malos.is_empty() and gestos.size() == Retratos.EXPRESIONES.size(), "Sebastián usa sus siete expresiones y ninguna otra", str(malos, gestos.keys()))
-	for e: String in Retratos.EXPRESIONES + ["cuerpo"]:
-		ok(Retratos.imagen("SEBASTIÁN", e) != null, "ilustración: %s" % e)
+	ok(Guion.ARCHIVOS.is_empty() and Guion.todo().is_empty() and not Campana.abierta, "la campaña antigua ya no está en el juego")
+	var lugar := DirAccess.get_files_at("res://historia")
+	ok(not Array(lugar).any(func(f): return f.ends_with(".txt")), "ni sus textos en la versión publicada", str(lugar))
+	_pon_prueba()
+	var e := Guion.escena("r_llegada")
+	ok(e.lineas.size() == 3 and e.lineas[2] == ["SEBASTIÁN", "Frase tres de prueba.", "serio"] and Guion.titulo("01_ruinas").size() == 3, "el lector entiende escenas, voces y expresiones", str(e))
+	for x: String in Retratos.EXPRESIONES + ["cuerpo"]:
+		ok(Retratos.imagen("SEBASTIÁN", x) != null, "ilustración: %s" % x)
 	Retratos.suelta()
 	var m := [[0.5, "sonrisa"], [1.4, "sorpresa"], [2.0, "inventada"]]
 	ok(Retratos.expresion("", m, 0.1) == "principal" and Retratos.expresion("serio", m, 0.1) == "serio"
 		and Retratos.expresion("", m, 0.6) == "sonrisa" and Retratos.expresion("", m, 3.0) == "sorpresa", "la expresión cambia en el segundo marcado de la grabación")
-	ok(habla > g.size() / 2, "el jugador habla en más de la mitad (%d)" % habla)
-	for c: String in ["02_reino", "03_puntual", "04_nexus9", "05_primitiva", "07_final"]:
-		ok(g.values().any(func(e): return e.capitulo == c and e.lineas.any(func(l): return l[0] == "LÁZARO")), "Lázaro habla en %s" % c)
-	var todo := ""
-	for a: String in Guion.ARCHIVOS:
-		todo += FileAccess.get_file_as_string("res://historia/%s.txt" % a).to_lower()
-	ok(not ["odín", "vikingo", "valhalla", "asgard", "escandinav", "nórdic"].any(func(x): return todo.contains(x)), "sin temática nórdica")
 
 ## Espera a que se diga la escena entera
 ## Las visiones cósmicas: existen, duran lo suyo, paran el juego y lo devuelven
@@ -190,10 +171,10 @@ func _juego() -> void:
 	game.in_menu = false
 	OriginsRun.leave(game, false)
 	ok(not Campana.vista("r_mapa"), "una conversación a medias se podrá volver a oír")
-	ok(Campana.dimension_abierta("ruinas") and not Campana.dimension_abierta("reino"), "el Reino está cerrado sin el primer fragmento")
-	Campana.gana_fragmento("paso")
-	Campana.gana_fragmento("paso")
-	ok(Campana.dimension_abierta("reino") and not Campana.dimension_abierta("nexus9") and Campana.fragmentos() == 1, "el fragmento abre el Reino, y solo el Reino")
+	ok(Campana.dimension_abierta("ruinas") and not Campana.dimension_abierta("otra"), "solo está abierta la dimensión confirmada")
+	Campana.gana_fragmento("ruinas")
+	Campana.gana_fragmento("ruinas")
+	ok(Campana.fragmentos() == 1 and Campana.TOTAL == 5, "el fragmento cuenta una sola vez, de cinco")
 	SaveData.records[Campana.CLAVE] = {"vistas": 7, "fragmentos": []}
 	ok(not Campana.vista("r_llegada") and Campana.fragmentos() == 0, "una partida estropeada no rompe la campaña")
 	Campana.abierta = false
@@ -207,7 +188,7 @@ func _graba(dir: String) -> void:
 	var d: Dialogo = run.hud.dialogo
 	await _foto(dir, "0_presenta", 150)
 	d._pres = []
-	var pl := [["r_llegada", 0], ["r_sello1", 1], ["r_llegada", 2], ["r_disco_b", 2], ["r_foro_vivo", 1], ["r_foro", 0], ["r_llegada", 4], ["p_decision", 1]]
+	var pl := [["r_llegada", 0], ["r_sello1", 1], ["r_llegada", 2], ["r_disco_b", 2], ["r_foro_vivo", 1], ["r_foro", 0], ["r_llegada", 4], ["r_sala", 1]]
 	for i in pl.size():
 		d._cola.clear()
 		d._id = pl[i][0]
