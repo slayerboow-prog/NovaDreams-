@@ -640,7 +640,9 @@ func _process(dt: float) -> void:
 				_apply(target, pose, kp)
 				ground_contacts = {hs: _smooth((c - 0.1) / 0.2)}
 				c = 0.0
-			if c > 0.0 and not player.last_landing.is_empty() and player.land_timer < 1.2 and player.stun <= 0.0:
+			var posa := float(player.last_landing.get("posa", 0.0))
+			var posando := posa > 0.0 and (player.posa_t > 0.0 or player.land_timer >= posa and player.land_timer < posa + 0.6 and spd < 2.6) and player.jump_load <= 0.0
+			if (posando or posa <= 0.0 and c > 0.0 and player.land_timer < 1.2) and not player.last_landing.is_empty() and player.stun <= 0.0:
 				# Desnivel, impacto y marcha por separado (Recepciones)
 				var rc_l := Recepciones.pose(self, target, player.last_landing, player.land_timer, player.land_quality)
 				drop += float(rc_l[0])
@@ -1422,6 +1424,8 @@ func _capa_caida(st: int) -> void:
 		if human.braceo_w > 0.3: q = move_toward(float(human.braceo.r), q, 13.0 * dt)      # sigue donde lo dejó la salida
 		human.braceo = {"l": -q, "r": q}
 		human.braceo_su = move_toward(human.braceo_su, 1.0, dt / 1.3)
+	human.pasando = st == PlayerController.State.VAULT
+	human.recien = st == PlayerController.State.GROUND and player.state_time < 0.2
 	human.suelo_y = player.global_position.y if st == PlayerController.State.GROUND and player.is_on_floor() and player.get_floor_normal().y > 0.995 else -INF
 	human.se_desliza = st == PlayerController.State.SLIDE or player.escalada.activa()
 	if st == PlayerController.State.CRASH and player.caida.has("clip"):
@@ -1771,6 +1775,7 @@ func _vault_contacts(s: float) -> Array:
 	if not kn.is_empty():
 		defs = [["hl", kn[0], kn[1], kn[2], -KONG_MANOS_X], ["hr", kn[0], kn[1], kn[2], KONG_MANOS_X]]
 		exact = true
+	var abre := 0.05 if String(v.get("kind", "")) == "Kong Vault" and kn.is_empty() else 0.0      # caja larga: manos tan abiertas como en el kong normal
 	var gira := _kong_gira()
 	var ancho := KONG_MANOS_X / 0.17 if _kong_doble() else 1.0
 	var dir: Vector3 = v.get("dir", player.facing)
@@ -1805,7 +1810,7 @@ func _vault_contacts(s: float) -> Array:
 			# Punto de apoyo: donde está el cuerpo a mitad del apoyo, dentro de la superficie
 			var along: float = float(v.get("length", 1.0)) * (x0 + x1) * 0.5
 			along = clampf(lerpf(along, front + depth * float(h[3]), 1.0 if exact else 0.35), front + (0.09 if gira else 0.08), front + maxf(depth - 0.08, 0.12))
-			var pt := p0 + dir * along + right * float(h[4]) * ancho
+			var pt := p0 + dir * along + right * (float(h[4]) * ancho + abre * signf(float(h[4])))
 			targets[h[0]] = Vector3(pt.x, top + HAND_R, pt.z)
 	if cabeza:
 		body_w = minf(body_w, _smooth(s / 0.14))      # primero tocan las manos y luego cargan el peso

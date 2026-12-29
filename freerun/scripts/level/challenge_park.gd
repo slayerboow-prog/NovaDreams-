@@ -23,6 +23,8 @@ extends Node3D
 const ORIGIN := Vector3(226.0, 0.0, 190.0)   # salida; se avanza hacia -z (mar abierto del este)
 const TOP := 1.2                              # altura de las plataformas sobre el nivel 0
 const SEA_Y := -0.5
+## Los mecanismos van al ritmo del atleta: el sprint es de 6,4 m/s (antes 8) y sale desde parado con más calma.
+const RITMO := 0.78
 const FALL_Y := 0.0                           # por debajo = al agua
 
 ## Las pruebas. par = [3 estrellas (y sin caídas), 2 estrellas] en segundos.
@@ -33,13 +35,13 @@ const LIST := [
 			["lift", 3.2, 1.7, 0.7, 5.0, 0.0], ["pad", 3.6, 1.7], ["vanish", 4, 2.4, 1.6, 3.6], ["pad", 6.0, 1.7, "finish"]]},
 	{"id": "molinos", "title": "LOS\nMOLINOS", "color": "ffd21f", "tag": "OBSTÁCULOS GIRATORIOS", "diff": 2, "par": [38.0, 56.0],
 		"desc": "Rodillos que cruzan la pasarela, aspas que barren las plataformas, una viga y una plataforma móvil. Salta en el momento exacto o al agua.",
-		"segs": [["pad", 6.0], ["roll", 14.0, [-4.0, -8.0, -11.5], 3.0], ["pad", 4.0, 1.7, "cp"],
+		"segs": [["pad", 6.0], ["roll", 15.5, [-4.0, -8.8, -13.0], 3.0], ["pad", 4.0, 1.7, "cp"],
 			["sweep", 9.0, 1.7, 1.1], ["pad", 3.6, 1.7], ["beam", 5.0], ["pad", 3.6, 0.0], ["sweep", 9.0, 1.7, -1.4],
 			["pad", 4.0, 1.7, "cp"], ["slide", 3.2, 1.7, 1.4, 4.2, 0.0], ["pad", 6.0, 1.7, "finish"]]},
 	{"id": "desafiador", "title": "EL\nDESAFIADOR", "color": "ff3c6e", "tag": "PRUEBA COMBINADA", "diff": 3, "par": [50.0, 75.0],
 		"desc": "Péndulos, plataformas a la deriva, baldosas que caen y rodillos: todas las mecánicas en una sola prueba.",
 		"segs": [["pad", 6.0], ["pend", 13.0, [-5.0, -9.5], 3.2], ["slide", 3.2, 1.7, 1.5, 4.4, 0.25], ["pad", 4.0, 1.7, "cp"],
-			["vanish", 5, 2.4, 1.5, 3.2], ["pad", 3.6, 1.7], ["roll", 10.0, [-3.5, -7.0], 3.0], ["pad", 4.0, 1.7, "cp"],
+			["vanish", 5, 2.4, 1.5, 3.2], ["pad", 3.6, 1.7], ["roll", 11.5, [-3.5, -8.0], 3.0], ["pad", 4.0, 1.7, "cp"],
 			["lift", 3.2, 1.7, 0.8, 4.4, 0.3], ["sweep", 9.0, 1.7, 1.6], ["pad", 6.0, 1.7, "finish"]]},
 	{"id": "selva", "title": "SELVA DE\nANILLAS", "color": "3ef08a", "tag": "BALANCEO Y EQUILIBRIO", "diff": 2, "par": [40.0, 60.0],
 		"desc": "Cuélgate, balancéate y suéltate de anilla en anilla sobre el agua; en medio, una viga de 30 cm.",
@@ -345,7 +347,7 @@ func _build() -> void:
 				var gap := float(s[2])
 				var c := Vector3(0, TOP, z - gap - l * 0.5)
 				var k := _platform(kind, c, Vector3(3.2, 0.45, l), palette[pi % palette.size()],
-					{"amp": float(s[3]), "T": float(s[4]), "ph": float(s[5])})
+					{"amp": float(s[3]), "T": float(s[4]) / RITMO, "ph": float(s[5])})
 				pi += 1
 				route.append({"a": "jump", "z": z, "to": k})
 				z = c.z - l * 0.5
@@ -353,10 +355,10 @@ func _build() -> void:
 				var n := int(s[1])
 				var l := float(s[2])
 				var gap := float(s[3])
-				var T := float(s[4])
+				var T := float(s[4]) / RITMO
 				for i in n:
 					var c := Vector3(0, TOP, z - gap - l * 0.5)
-					var k := _platform("vanish", c, Vector3(2.8, 0.4, l), Color("ff9d3c"), {"T": T, "ph": -i * 0.95 / T})
+					var k := _platform("vanish", c, Vector3(2.8, 0.4, l), Color("ff9d3c"), {"T": T, "ph": -i * 0.95 / RITMO / T})
 					route.append({"a": "jump", "z": z, "to": k})
 					z = c.z - l * 0.5
 			"roll", "pend":
@@ -372,7 +374,7 @@ func _build() -> void:
 						_roller(hz, 3.2, float(s[3]))
 						route.append({"a": "hop", "z": hz + 1.6, "hz": hazards.size() - 1})
 					else:
-						_pendulum(hz, float(s[3]), hazards.size() * 0.37)
+						_pendulum(hz, float(s[3]) / RITMO, hazards.size() * 0.37)
 						route.append({"a": "pass", "z": hz + 2.2, "z_end": hz - 1.2, "hz": hazards.size() - 1})
 				z = c.z - l * 0.5
 			"sweep":
@@ -383,7 +385,7 @@ func _build() -> void:
 				route.append({"a": "jump", "z": z, "to": k})
 				# Aspa de 2,8 m desde un poste a 1,9 m del carril: barre el paso en ±2,1 m alrededor
 				# del centro y deja libres la zona de recepción y la de salida (se espera fuera).
-				_sweeper(Vector3(-1.9, TOP, c.z), 2.8, float(s[3]))
+				_sweeper(Vector3(-1.9, TOP, c.z), 2.8, float(s[3]) * RITMO)
 				route.append({"a": "pass", "z": c.z + l * 0.5 - 0.9, "z_end": c.z - 2.7, "hz": hazards.size() - 1})
 				z = c.z - l * 0.5
 			"beam":

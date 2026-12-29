@@ -22,6 +22,10 @@ var giro := 0.0                          # 0..1: plano bajo del cambio de sentid
 var lado := 0.0
 var cara := 0.0                          # 0..1: primer plano de la cara (CameraRig) en el cambio de sentido
 var frente := Vector3.FORWARD
+var cerca := 0.0                         # 0 plano general a ras de suelo · 1 primer plano
+var rodea := 0.0                         # 0 delante de la cara · 1 ya detrás
+const CINE_CARA := 0.50                  # s que se queda en la cara
+const CINE_VUELTA := 0.62                # s en dar la vuelta hasta detrás
 var color := AZUL
 var game_suelo := Callable()             # qué suelo pisa (Suciedad.superficie)
 var _n := [0, 0]
@@ -102,12 +106,20 @@ func _process(dt: float) -> void:
 	var g := 1.0 if pi.activo and pi.derrape and pi.t < pi.ts else 0.0
 	if g > 0.0: lado = pi.lado
 	giro = lerpf(giro, g * fx, 1.0 - exp(-(9.0 if g > 0.0 else 5.0) * dt))
+	# plano de cine del cambio de sentido: a ras de suelo mientras derrapa → se acerca a la cara al salir → rodea y vuelve detrás
 	var pc := 0.0
+	var pr := 0.0
 	if g > 0.0:
-		pc = smoothstep(0.30, 0.62, pi.t / pi.ts)
+		pc = smoothstep(0.04, 0.24, pi.t / pi.ts)
+		pr = smoothstep(0.50, 0.92, pi.t / pi.ts)
 		frente = pi.d1
-	elif color == ORO and pi.derrape: pc = 1.0 - smoothstep(0.16, 0.55, t)
-	cara = lerpf(cara, pc * clampf(fx, 0.0, 1.0), 1.0 - exp(-16.0 * dt))
+	elif color == ORO and t < CINE_CARA + CINE_VUELTA and player.state == PlayerController.State.GROUND and cara > 0.01:
+		pc = 1.0
+		pr = 1.0
+	cara = lerpf(cara, pc * clampf(fx, 0.0, 1.0), 1.0 - exp(-(14.0 if pc > 0.0 else 7.0) * dt))
+	cerca = lerpf(cerca, pr, 1.0 - exp(-12.0 * dt))
+	rodea = smoothstep(0.0, 1.0, (t - CINE_CARA) / CINE_VUELTA) if g <= 0.0 and color == ORO else 0.0
+	if rig.human and rig.human.mirada: rig.human.mirada.plano = cara * cerca * (1.0 - smoothstep(0.0, 0.35, rodea))
 	_calienta = maxi(_calienta - 1, 0)
 	_pinta_rayas(fx)
 	_pinta_estela(dt, fx)

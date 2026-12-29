@@ -1,0 +1,15 @@
+{
+	"nota": "t en segundos. expresion: serio, concentrado, grito, rabia, esfuerzo, miedo, sorpresa, tristeza, dolor, asco, desprecio, duda, sonrisa, risa, alivio, neutra. cabeza: grados de cabeceo, giro y ladeo.",
+	"secuencia": [
+		{"t": 0.0, "expresion": "serio", "dura": 0.4, "mira": "camara"},
+		{"t": 1.2, "expresion": "duda", "dura": 0.35, "mira": [0.35, 0.05, 1.0], "cabeza": [0, 6, 3]},
+		{"t": 2.4, "expresion": "sorpresa", "dura": 0.12, "mira": [-0.3, 0.12, 1.0], "cabeza": [-5, -8, 0], "parpadea": true},
+		{"t": 3.4, "expresion": "miedo", "dura": 0.3},
+		{"t": 4.6, "expresion": "rabia", "dura": 0.45, "mira": "camara", "cabeza": [7, 0, 0]},
+		{"t": 5.8, "expresion": "grito", "dura": 0.14, "cabeza": [-6, 0, 0]},
+		{"t": 6.9, "expresion": "dolor", "dura": 0.3, "cabeza": [12, 5, -4]},
+		{"t": 8.1, "expresion": "alivio", "dura": 0.6, "mira": "camara", "cabeza": [0, 0, 0]},
+		{"t": 9.4, "expresion": "sonrisa", "dura": 0.5},
+		{"t": 10.8, "fin": true}
+	]
+}

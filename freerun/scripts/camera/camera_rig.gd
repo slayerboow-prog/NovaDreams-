@@ -318,7 +318,10 @@ func _process(dt: float) -> void:
 	_shoulder = lerpf(_shoulder, sh_want, 1.0 - exp(-(9.0 if st == S.WALLRUN else 5.0) * dt))
 
 	_place_camera(dt)
-	player.camera_yaw = yaw
+	# la cámara se ha puesto detrás sola: mientras no se suelte o se mueva el joystick, su dirección sigue siendo la misma
+	if _mando_yaw != 0.0 and (player.intent.move.length() < 0.25 or absf(player.intent.move.angle_to(_mando_dir)) > 0.6):
+		_mando_yaw = 0.0
+	player.camera_yaw = yaw + _mando_yaw
 	if view == 1 and rig:
 		Replay._pov(alt_cam, rig)                    # cámara de acción en la cabeza
 	elif view == 2:
@@ -341,23 +344,42 @@ const GIRO_LADEA := 0.10
 const GIRO_CERCA := 0.10
 var nitro: Nitro
 
-## Cambio de sentido: la cámara baja delante de la cara, la acompaña mientras sale disparado y vuelve a su sitio.
-const CARA_LEJOS := 1.45
-const CARA_FOV := 40.0
+## Cambio de sentido, en tres tiempos: a ras de suelo por delante mientras derrapa, primer plano de la cara al salir, y la cámara
+## le rodea hasta quedar detrás (ahí toma el relevo la cámara normal, ya girada).
+const CARA_LEJOS := 0.92
+const CARA_FOV := 34.0
+var _cine_yaw := false
+var _mando_yaw := 0.0
+var _mando_dir := Vector2.ZERO
 func _primer_plano(w: float) -> void:
 	if rig == null or rig.human == null: return
 	var sk: Skeleton3D = rig.human.skeleton
-	var ca := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Head"))).origin + Vector3.UP * 0.07
-	var al := nitro.frente.cross(Vector3.UP) * 0.42 * nitro.lado
-	var q := ca + nitro.frente * CARA_LEJOS + al + Vector3.UP * 0.05
-	q.y = maxf(q.y, player.global_position.y + 0.30)
-	q = ca + (q - ca) * _cast(ca, q)
-	if q.distance_to(ca) < 0.6: return              # sin sitio: se queda la cámara normal
+	var ca := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Head"))).origin + Vector3.UP * 0.075
+	var cu := player.global_position + Vector3.UP * 0.75
+	var c := nitro.cerca * (1.0 - nitro.rodea)
+	var der := nitro.frente.cross(Vector3.UP) * nitro.lado
+	var foco := cu.lerp(ca, maxf(nitro.cerca, 0.0)).lerp(player.global_position + Vector3.UP * 1.25, nitro.rodea)
+	var a := lerpf(lerpf(0.85, 0.30, nitro.cerca), PI, nitro.rodea)      # ángulo alrededor de él: 0 = de frente
+	var lejos := lerpf(lerpf(2.7, CARA_LEJOS, nitro.cerca), _len, nitro.rodea)
+	var q := foco + (nitro.frente * cos(a) + der * sin(a)) * lejos
+	q.y = lerpf(lerpf(player.global_position.y + 0.32, ca.y - 0.04, nitro.cerca), foco.y + sin(-pitch) * _len, nitro.rodea)
+	q = foco + (q - foco) * _cast(foco, q)
+	if q.distance_to(ca) < 0.5: return              # sin sitio: se queda la cámara normal
 	var e := w * w * (3.0 - 2.0 * w)
+	if nitro.rodea > 0.02 and nitro.rodea < 1.0 and w > 0.5:      # la cámara normal, ya detrás para cuando le toque; el mando no se tuerce
+		_cine_yaw = true
+	if _cine_yaw and nitro.rodea >= 0.98:
+		_cine_yaw = false
+		var antes := yaw
+		yaw = atan2(-nitro.frente.x, -nitro.frente.z)
+		_mando_yaw = angle_difference(yaw, antes)
+		_mando_dir = player.intent.move
+		nitro.cara = 0.0
 	var pos := cam.global_position.lerp(q, e)
-	var mira := Basis.looking_at(ca - Vector3.UP * 0.05 - pos, Vector3.UP)
+	var mira := Basis.looking_at(foco - Vector3.UP * 0.03 * c - pos, Vector3.UP)
 	cam.global_transform = Transform3D(cam.global_basis.orthonormalized().slerp(mira, minf(e * 1.6, 1.0)), pos)
-	cam.fov = lerpf(cam.fov, CARA_FOV, e)
+	cam.rotate_object_local(Vector3.FORWARD, 0.09 * nitro.lado * e * (1.0 - nitro.rodea))
+	cam.fov = lerpf(cam.fov, lerpf(lerpf(48.0, CARA_FOV, nitro.cerca), cam.fov, nitro.rodea), e)
 
 ## Arrastres del jugador (y doble toque = detrás del atleta).
 func _read_input(dt: float) -> void:

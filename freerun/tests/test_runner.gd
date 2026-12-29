@@ -156,6 +156,9 @@ func _run_all() -> void:
 	await t_human_model()
 	await t_wrist_reset()
 	await t_candado()
+	await t_kong_recepcion()
+	await t_giro_camara()
+	t_cara_musculos()
 	await t_air_control()
 	await t_ritmo_mortales()
 	await t_lateral_apoyo()
@@ -1847,12 +1850,13 @@ func t_new_controls() -> void:
 		func(): return st.p and _f > 30 and player.state == PlayerController.State.GROUND)
 	check("Combo Kong Vault → Frontflip (Kong Front)", "Kong Vault" in moves and "Kong Front" in moves, str(moves))
 	# Wall Run → Wall Flip: en la pared, joystick derecho ↓
-	await place(Vector3(11.0, 0.1, 3), Vector3.FORWARD)
-	var wst := {"done": false}
+	await place(Vector3(11.0, 0.1, 6.5), Vector3.FORWARD)
+	var wst := {"done": false, "s": false}
 	await run(func(i, f):
 		i.move = Vector2(0, 1); i.sprint = true
-		i.jump_held = f >= 25
-		i.jump_pressed = f == 25
+		i.jump_pressed = not wst.s and player.global_position.z <= 1.2      # ya lanzado, al llegar a la pared (por sitio, no por tiempo)
+		wst.s = wst.s or i.jump_pressed
+		i.jump_held = wst.s
 		var go: bool = player.state == PlayerController.State.WALLRUN and player.state_time > 0.3 and not wst.done
 		i.flick = Vector2(0, -1) if go else Vector2.ZERO
 		wst.done = wst.done or go, 240,
@@ -5563,6 +5567,60 @@ func _move_case(pos: Vector3, face: Vector3, drive: Callable, frames_max := 320)
 	st["q"] = landings.map(func(l): return l.quality)
 	st["pos"] = player.global_position
 	return st
+
+## Kong con mortal atrás: recibe en cuclillas con las dos palmas en el suelo cerca de un segundo, sin sentarse (la cadera no llega
+## al suelo) y se levanta andando, sin despegar los pies.
+func t_kong_recepcion() -> void:
+	await place(Vector3(22, 0.1, -44.6), Vector3.FORWARD)
+	var st := {"d": false, "toca": 0, "cad": 9.0, "vuelo": 0.0, "n": 0}
+	await run(func(i, f):
+		i.move = Vector2(0, 1); i.sprint = true; i.flip_press = 99
+		i.kong_hold = f > 8 and player.state == PlayerController.State.GROUND and not st.d
+		if not st.d and player.state == PlayerController.State.VAULT and player.vault_progress() > 0.12:
+			i.flip_press = -2; st.d = true
+		if st.d and player.last_landing.has("posa") and player.state == PlayerController.State.GROUND and player.land_timer < 1.8:
+			var sk: Skeleton3D = game.rig.human.skeleton
+			var y := func(b: String) -> float: return (sk.global_transform * sk.get_bone_global_pose(sk.find_bone(b))).origin.y - player.global_position.y
+			st.n += 1
+			if player.land_timer > 0.2 and player.land_timer < 1.1: st.cad = minf(st.cad, y.call("pelvis"))
+			if y.call("hand_l") < 0.13 and y.call("hand_r") < 0.13: st.toca += 1
+			if player.land_timer > 1.1 and player.land_timer < 1.3: st.vuelo = maxf(st.vuelo, minf(y.call("ball_l"), y.call("ball_r"))), 330)
+	check("Kong atrás: recibe con las dos manos en el suelo (%.2f s) y en cuclillas (cadera a %.2f m)" % [st.toca / 60.0, st.cad],
+		st.toca >= 48 and st.toca <= 80 and st.cad > 0.4 and st.cad < 0.7, str(moves))
+	check("Kong atrás: se levanta con un pie siempre en el suelo (%.2f m)" % st.vuelo, st.n > 60 and st.vuelo < 0.16, "")
+
+## Cambio de sentido con la cámara de cine: aunque la cámara acabe detrás, el joystick quieto sigue llevando al mismo sitio.
+func t_giro_camara() -> void:
+	var fx := Settings.camera_fx
+	Settings.camera_fx = 1.0
+	await place(Vector3(-35, 0.1, 40), Vector3.FORWARD)
+	var cam: Node = game.camera
+	cam.snap()
+	var st := {"yaw0": player.camera_yaw, "peor": 1.0}
+	await run(func(i, f):
+		i.sprint = true
+		i.move = Vector2(0, 1) if f < 70 else Vector2(0, -1)
+		if f > 170: st.peor = minf(st.peor, player.facing.dot(Vector3.BACK)), 290)
+	check("Cambio de sentido: con el joystick quieto corre recto hacia donde iba (%.2f)" % st.peor, st.peor > 0.9, "z=%.1f x=%.1f" % [player.global_position.z, player.global_position.x])
+	Settings.camera_fx = fx
+
+## Músculos de la cara: cada expresión mueve los suyos, vuelve a reposo, y las secuencias .json se leen y terminan solas.
+func t_cara_musculos() -> void:
+	var m := CaraMusculos.new()
+	var mal := []
+	for e: String in CaraMusculos.EXPRESIONES:
+		m.expresa(e, 1.0, 0.1)
+		for k in 40: m.paso(1.0 / 60.0)
+		if e != "neutra" and m.activos().is_empty(): mal.append(e)
+	m.expresa("neutra", 1.0, 0.1)
+	for k in 90: m.paso(1.0 / 60.0)
+	var quieta := Array(m.activos()).all(func(v): return absf(v.y) < 0.03 and absf(v.z) < 0.03)
+	check("Cara: %d expresiones mueven sus músculos y la neutra la deja en reposo" % CaraMusculos.EXPRESIONES.size(), mal.is_empty() and quieta, str(mal) + str(m.activos()))
+	var seq := CaraMusculos.lee("res://assets/cinematicas/ejemplo.json")
+	m.actua(seq)
+	var iba := m.fijo
+	for k in 60 * 12: m.paso(1.0 / 60.0)
+	check("Cara: la secuencia de ejemplo (%d pasos) se representa entera y devuelve la cara al juego" % seq.size(), seq.size() >= 9 and iba and not m.fijo, "")
 
 func t_kong_gainer_plancha() -> void:
 	var old_mode := Settings.trick_controls
@@ -9997,7 +10055,7 @@ func _park_bot(pk: ChallengePark) -> Dictionary:
 					if l.z > wz + 0.25:
 						i.move = Vector2(xc, 0.6)
 					elif _park_ready(pk, st.cur, to, -0.33 if l.z <= float(s.z) + 0.6 else 0.0, on_from):      # ya en el borde sale sin carrerilla: llega antes
-						st.phase = "go"
+						st.phase = "go"; st.go = pk.time
 					else:
 						i.move = Vector2(xc, -0.3 if l.z < wz - 0.4 else 0.0)
 				if st.phase == "go":
@@ -10006,7 +10064,7 @@ func _park_bot(pk: ChallengePark) -> Dictionary:
 					if l.z <= float(s.z) + 0.4:
 						i.jump_pressed = true
 						i.jump_held = true
-						st.phase = "air"
+						st.phase = "air"; st.sal = pk.time
 				elif st.phase == "air":
 					var b := pk.plat_pos(to, pk.clock)
 					i.move = Vector2(clampf((b.x - l.x) * 0.8, -0.6, 0.6), 0.5)
@@ -10014,7 +10072,7 @@ func _park_bot(pk: ChallengePark) -> Dictionary:
 						st.cur = to
 						st.ri += 1
 						st.phase = ""
-						st.trace.append("en %d (%s) t=%.1f" % [to, pk.plats[to].kind, pk.time])
+						st.trace.append("en %d (%s) t=%.1f sale %.2f llega %.2f" % [to, pk.plats[to].kind, pk.time, st.sal - st.go, pk.time - st.go])
 			"walk":
 				# Viga: al paso, centrado (el atleta abre los brazos para equilibrarse)
 				i.sprint = false
@@ -10095,9 +10153,12 @@ func _park_bot(pk: ChallengePark) -> Dictionary:
 				i.sprint = true
 				i.move = Vector2(xc, 1.0)
 				var hz := float(pk.hazards[int(s.hz)].z)
-				if st.phase == "" and l.z < hz + 1.35:
+				var va := player.speed()
+				var salta := clampf(va * 0.38, 1.1, 2.4)      # el salto se mide por la velocidad que lleva: el rodillo queda en el centro
+				if st.phase == "" and l.z < hz + 1.35 and (va < 3.0 or st.get("atras", false)):
+					st.atras = l.z < hz + 1.3
 					i.move = Vector2(xc, -0.7)          # demasiado pegado (tras un golpe): atrás
-				elif st.phase == "" and l.z <= float(s.z):
+				elif st.phase == "" and l.z <= hz + salta:
 					i.jump_pressed = true
 					i.jump_held = true
 					st.phase = "air"

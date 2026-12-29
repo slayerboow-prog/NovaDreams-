@@ -190,6 +190,8 @@ var flip_over_q := false                # este salto lleva un mortal pedido con 
 var flip_over_hs := 0.0                 # avance que necesita ese mortal para pasar el obstáculo
 var stick_t := 0.0                      # tras subirse a una superficie corta: no acelera hasta soltar o pasar el tiempo
 var stick_cap := 0.0
+var posa_t := 0.0                       # kong back: segundos que le quedan agachado con las dos manos en el suelo
+const POSA_MANOS := 1.12               # lo que tarda en llegar abajo más un segundo entero apoyado
 var dive_libre := false                 # este dive pasa por encima del obstáculo sin apoyar las manos
 var dive_up := false                    # dive desde el suelo (SALTO mantenido): horizontal (90°) mientras sube
 var dive_air_buffer := 0.0              # DIVE pulsado en el aire durante un mortal: sale al terminarlo
@@ -535,6 +537,7 @@ func _physics_process(dt: float) -> void:
 	# Amortiguación de la recepción: dura ~0,35-0,5 s (las rodillas bajan y suben, no es un golpe seco)
 	land_impact = move_toward(land_impact, 0.0, dt * (1.3 if float(last_landing.get("impact", 0.0)) > 6.0 else (1.6 if land_trick else 1.7)))
 	land_timer += dt
+	posa_t = 0.0 if intent.jump_pressed or jump_load > 0.0 or state != State.GROUND else maxf(posa_t - dt, 0.0)      # SALTO lo corta
 	if ritmo != "" and (state in [State.CRASH, State.SWIM, State.ROLL, State.VAULT] or state == State.GROUND and land_timer > 0.12 and jump_load <= 0.0 and jump_buffer <= 0.0 and land_flip_t <= 0.0):
 		ritmo = ""
 	if toque_pronto and jump_load <= 0.0:
@@ -695,11 +698,15 @@ func _state_ground(dt: float) -> void:
 			target_speed *= 0.35
 		if stick_t > 0.0:
 			target_speed = minf(target_speed, stick_cap)   # recién subido a algo corto: clava los pies
+		if posa_t > 0.0:
+			target_speed = 0.0
+		elif last_landing.has("posa") and land_timer < POSA_MANOS + 0.42:      # se levanta y echa a andar a la vez, sin salir disparado
+			target_speed = minf(target_speed, 0.6 + 8.0 * maxf(land_timer - POSA_MANOS, 0.0))
 		var desired := wish.normalized()
 		var heading := hv / spd if spd > 0.4 else desired
 		var ang := heading.signed_angle_to(desired, Vector3.UP)
 		# Arrancar hacia atrás desde parado: primero gira sobre sí mismo, luego acelera.
-		if stun <= 0.0 and jump_load <= 0.0 and stick_t <= 0.0 and is_on_floor() and not chain.active():
+		if stun <= 0.0 and jump_load <= 0.0 and stick_t <= 0.0 and posa_t <= 0.0 and not (last_landing.has("posa") and land_timer < POSA_MANOS + 0.42) and is_on_floor() and not chain.active():
 			pivote.intenta(wish, hv, running)
 			if pivote.activo:                            # la media vuelta pasa por velocidad cero: eso no es arrancar
 				arrancada.suelta()
@@ -2317,6 +2324,11 @@ func _land() -> void:
 		velocity.z *= 0.35
 		stick_t = 0.34
 		stick_cap = 1.5
+		if float(tricks.total.pitch) > PI:      # mortal atrás: se queda abajo con las dos manos apoyadas
+			result["posa"] = POSA_MANOS
+			posa_t = POSA_MANOS
+			velocity.x *= 0.5
+			velocity.z *= 0.5
 	last_landing = result
 	if quality == "crash":
 		momentum = 0.0

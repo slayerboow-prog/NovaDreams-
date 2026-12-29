@@ -715,7 +715,7 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 	if skeleton == null:
 		return
 	_huesos_a_medida()
-	_corre = move_toward(_corre, maxf(zancada, zanc_w) * (1.0 - clampf(grip, 0.0, 1.0)), 6.0 * get_process_delta_time())
+	_corre = move_toward(_corre, maxf(zancada, zanc_w) * (1.0 - clampf(grip, 0.0, 1.0)), (18.0 if pasando else 6.0) * get_process_delta_time())
 	if _finger_bones.is_empty():
 		for sd in ["l", "r"]:
 			for f in FINGERS:
@@ -913,7 +913,7 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 	if nuevo:
 		if fluidez == null: fluidez = AtletaFluidez.new(skeleton)
 		fluidez.aplica(jugador, apoyado or en_vuelta or calma > 0.0 or not limit_enabled, get_process_delta_time(), fijas)
-	if maxf(zanc_w, capa_w) > 0.0 and suelo_y > -INF and choque: _piernas_vivas(1.0)
+	if (maxf(zanc_w, capa_w) > 0.0 or recien) and suelo_y > -INF and choque: _piernas_vivas(1.0)
 	# Proporciones cartoon: cabeza y manos algo mayores (el cuerpo no cambia)
 	for bn in CARTOON_SCALE:
 		var bi := skeleton.find_bone(bn)
@@ -1318,6 +1318,8 @@ var capa: ClipCuerpo
 var capa_t := 0.0
 var capa_w := 0.0
 var se_desliza := false
+var pasando := false         # pasando un obstáculo: los brazos dejan la carrera enseguida
+var recien := false          # acaba de caer: la suela no se hunde aunque aún no corra
 var suelo_y := -INF          # altura del suelo llano que se pisa (−INF: en el aire o en cuesta)
 func _gira_hueso(h: String, q: Quaternion) -> void:
 	var i := skeleton.find_bone(h)
@@ -1357,6 +1359,7 @@ func _a_la_frente(sd: String, fr: Vector3, la: Vector3) -> Array:
 	var a := h.distance_to(c)
 	var b := c.distance_to(m)
 	var meta := cab.origin + gir * Vector3(0.0, FRENTE.x, FRENTE.y) + fr * FRENTE.z + la * 0.08 - Vector3.UP * 0.01
+	if mirada and mirada.plano > 0.01: meta += (la * 0.17 - Vector3.UP * 0.25 - fr * 0.03) * mirada.plano      # primer plano de la cara: el puño no se la tapa
 	var v := meta - h
 	var d := clampf(v.length(), absf(a - b) + 0.02, sqrt(a * a + b * b - 2.0 * a * b * cos(CODO_V)))      # codo en V, no en L
 	v = v.normalized()
