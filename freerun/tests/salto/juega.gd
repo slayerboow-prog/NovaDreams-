@@ -16,6 +16,9 @@ const RUTA := {
 var _i := 0
 var _mundo := ""
 var estados := {}
+var golpes := 0
+var cogidos := 0
+var giro := 0.0
 
 func check(n: String, ok: bool, d := "") -> void:
 	print(("[OK]   " if ok else "[FAIL] ") + n + "  " + d)
@@ -60,6 +63,8 @@ func _ready() -> void:
 				await RenderingServer.frame_post_draw
 				get_viewport().get_texture().get_image().save_jpg("%s/f_%05d.jpg" % [a.video, f / 2], 0.9)
 		estados[PlayerController.STATE_NAMES[pl.state]] = true
+		if not run._pre.is_empty() or not run._at.is_empty():
+			giro = maxf(giro, absf(pl.tricks.total_pitch))
 		quieto = quieto + 1 if pl.global_position.distance_to(antes) < 0.02 and SaltoRun.ORDEN[run.n] != "vuelta" else 0
 		antes = pl.global_position
 		if run.cruces != visto:
@@ -78,6 +83,10 @@ func _ready() -> void:
 	check("La misión se da por completada y se guarda", run._hecho and bool(SaltoRun.hecho().get("done", false)), "%.0f s de juego" % (f / 60.0))
 	check("El piloto la pasa sin atascarse", run.falls <= 6, "%d caídas" % run.falls)
 	check("En el hielo se pasa resbalando bajo las puertas", estados.has("Slide"), str(estados.keys()))
+	check("Por el camino bueno se cogen Precursores", cogidos >= 8, "%d cogidos" % cogidos)
+	check("Antes del portal echa el mortal solo", giro > 4.0, "%.1f rad girados" % giro)
+	check("El piloto baja por El Entre buscando los aros sin chocar", golpes == 0, "%d golpes" % golpes)
+	check("Tras caer del cielo aterriza de pie, sin estamparse", not estados.has("Caída"), str(estados.keys()))
 	print("%d bien, %d mal" % [bien, mal])
 	get_tree().quit(1 if mal > 0 else 0)
 
@@ -93,7 +102,19 @@ func _maneja(i: InputIntent, _x: int) -> void:
 	var k: String = SaltoRun.ORDEN[run.n]
 	if k != _mundo:
 		_mundo = k; _i = 0
-	if k == "entre" or k == "vuelta":
+	if k == "vuelta":
+		return
+	if k == "entre":                                     # cayendo: planea hacia donde diga el mundo (los aros)
+		var a_donde := run.act.piloto(pl.global_position - run.act.position)
+		if a_donde != Vector2.INF:
+			var lq := pl.global_position - run.act.position
+			var dd := a_donde - Vector2(lq.x, lq.z)
+			i.move = Vector2(dd.x, -dd.y).limit_length(1.0) if dd.length() > 0.4 else Vector2.ZERO
+		if (run.act as DimEntre).golpes > golpes:
+			var lg := pl.global_position - run.act.position
+			print("  golpe en (%.1f, %.1f, %.1f); el camino pasa por %s" % [lg.x, lg.y, lg.z, str((run.act as DimEntre).camino_en(-lg.y))])
+		golpes = maxi(golpes, (run.act as DimEntre).golpes)
+		cogidos = maxi(cogidos, (run.act as DimEntre).cogidos)
 		return
 	var lp := pl.global_position - run.act.position
 	var r: Array = RUTA.get(k, run.act.ruta)

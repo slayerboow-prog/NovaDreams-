@@ -23,6 +23,14 @@ var vp: SubViewport
 var ojo: Camera3D
 var charla: DialogoMision
 var cruces := 0
+var cine: Camera3D                       # cámara de cine: la caída vista desde arriba y el aterrizaje de película
+var _cine := false
+var _yaw_fijo := false                   # mientras manda la cámara de cine, el mando se lee mirando al frente
+var _velo: ColorRect
+var _velo_a := 0.0
+var _at := {}                            # aterrizaje de película en curso
+var _pre := {}                           # la escena de antes del portal: mortal y cámara, solos
+var _flick := 0
 var _fl: ShaderMaterial
 var _capa: CanvasLayer
 var _antes := {}
@@ -108,6 +116,10 @@ func _levanta() -> void:
 	ojo = Camera3D.new()
 	vp.add_child(ojo)
 	ojo.current = true
+	cine = Camera3D.new()
+	cine.far = 1400.0
+	root.add_child(cine)
+	game.get_tree().physics_frame.connect(_antes_de_mover)
 	for k: String in ORDEN:
 		var d := _crea(k)
 		d.name = k.capitalize()
@@ -175,10 +187,21 @@ func _pon_destello() -> void:
 	_fl.set_shader_parameter("fuerza", 0.0)
 	q.material = _fl
 	_capa.add_child(q)
+	_velo = ColorRect.new()
+	_velo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_velo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_velo.color = Color(0.75, 0.45, 1.0, 0.0)
+	_capa.add_child(_velo)
 
 func _teardown() -> void:
 	SaveData.save()
 	player.guia = Vector3.INF
+	if game.get_tree().physics_frame.is_connected(_antes_de_mover):
+		game.get_tree().physics_frame.disconnect(_antes_de_mover)
+	_fin_aterrizaje()
+	Engine.time_scale = 1.0
+	if _cine:
+		game.camera.cam.make_current()
 	if is_instance_valid(root):
 		root.get_parent().remove_child(root)
 		root.free()
@@ -216,6 +239,10 @@ func _fall() -> void:
 		return
 	falls += 1
 	_fade(func():
+		_fin_aterrizaje()
+		Engine.time_scale = 1.0
+		if not (act is DimEntre):
+			camara_fuera()
 		act.rehace()
 		_go(cp))
 
@@ -237,8 +264,11 @@ func tick(dt: float) -> void:
 	run_t += dt
 	var p: Vector3 = player.global_position
 	var lp := p - act.position
+	_velo_a = 0.0
 	act.vive(dt, lp, self)
+	_velo.color.a = move_toward(_velo.color.a, _velo_a, dt * 1.8)
 	_mira_portal(p)
+	_aterriza(dt)
 	if act == null or _busy:
 		return
 	lp = p - act.position
@@ -334,7 +364,13 @@ func _cruza() -> void:
 	hud.objective(act.titulo, act.meta)
 	if act.meta != "":
 		hud.flash(act.titulo)
+	charla.calla()
 	charla.di("s_" + ORDEN[n], true)
+	_fin_aterrizaje()
+	if not viejo.portal_giro.is_equal_approx(Basis()) and act.suelo > -1e9:
+		_empieza_aterrizaje()                       # se llega cayendo: entrada de película
+	elif not (act is DimEntre):
+		camara_fuera()
 	_prepara()
 	if sig == null:
 		_fin_t = 0.0
@@ -354,6 +390,127 @@ func _acaba() -> void:
 	_sfx("chime", 0.9, 1.2)
 	hud.title_card("EL SALTO ENTRE UNIVERSOS", "Completado" + ("   +%d MONEDAS   +%d XP" % [MONEDAS, PX] if primera else ""))
 	hud.objective("OTRA VEZ EN CASA", "Sal al menú cuando quieras")
+
+# ------------------------------------------------------------------ cámara de cine
+
+## Antes de cada paso de física: con la cámara de cine, «adelante» en el mando es siempre el frente del mundo
+func _antes_de_mover() -> void:
+	if _yaw_fijo and is_instance_valid(player):
+		player.camera_yaw = 0.0
+
+## Lleva la cámara de cine hacia `pos`, mirando a `mira`. La primera vez sale de donde estaba la cámara del juego.
+func camara(pos: Vector3, mira: Vector3, fov: float, rap: float, dt: float, ladeo := 0.0) -> void:
+	if not _cine:
+		var c := game.get_viewport().get_camera_3d()
+		cine.global_transform = c.global_transform
+		cine.fov = c.fov
+		cine.make_current()
+		_cine = true
+	_yaw_fijo = true
+	var k := 1.0 - exp(-rap * dt)
+	cine.global_position = cine.global_position.lerp(pos, k)
+	var d := mira - cine.global_position
+	if d.length() > 0.01:
+		var arriba := Vector3.FORWARD if absf(d.normalized().y) > 0.96 else Vector3.UP
+		var b := Basis.looking_at(d.normalized(), arriba) * Basis(Vector3.BACK, ladeo)
+		cine.global_transform.basis = cine.global_transform.basis.orthonormalized().slerp(b.orthonormalized(), k)
+	cine.fov = lerpf(cine.fov, fov, k)
+
+## Devuelve la imagen a la cámara del juego, colocada ya detrás del atleta
+func camara_fuera() -> void:
+	_yaw_fijo = false
+	if not _cine:
+		return
+	_cine = false
+	game.camera.cam.make_current()
+	game.camera.snap()
+
+## Un velo de color sobre la pantalla (dentro de una nebulosa no se ve): hay que pedirlo cada fotograma
+func velo(a: float, c := Color(0.75, 0.45, 1.0)) -> void:
+	_velo.color = Color(c.r, c.g, c.b, _velo.color.a)
+	_velo_a = maxf(_velo_a, a)
+
+# ------------------------------------------------------------------ aterrizaje de película
+
+## Un segundo antes del portal: nadie toca el mando. El atleta echa un mortal y la cámara baja a su lado, rodeándolo.
+func pre_entrada(dt: float) -> void:
+	var real := dt / maxf(Engine.time_scale, 0.05)
+	if _pre.is_empty():
+		_pre = {"t": 0.0, "antes": game.router.scripted, "lado": 1.0 if cruces % 2 == 0 else -1.0}
+		game.router.scripted = _mando_cine
+		_flick = 2
+	_pre.t += real
+	var k := clampf(float(_pre.t) / 1.2, 0.0, 1.0)
+	var an := lerpf(-0.5, 1.0, k) * float(_pre.lado)
+	var p := player.global_position + Vector3.UP * 0.9
+	camara(p + Vector3(sin(an) * 3.6, lerpf(1.6, -0.9, k), cos(an) * 3.6), p + Vector3.DOWN * 0.2, 44.0, 8.0, real)
+	Engine.time_scale = 0.8
+
+## El mando durante la escena: quieto, y el gesto del mortal adelante
+func _mando_cine(i: InputIntent, _f: int) -> void:
+	i.move = Vector2.ZERO
+	i.sprint = false
+	i.jump_held = false
+	if _flick > 0 and player.state == PlayerController.State.AIR:
+		i.flick = Vector2(0, 1)
+		_flick -= 1
+
+func _suelta_mando() -> void:
+	if _pre.is_empty():
+		return
+	if game.router.scripted == Callable(self, "_mando_cine"):
+		game.router.scripted = _pre.antes
+	_pre = {}
+
+## Se llega cayendo del cielo: la cámara baja a ras de suelo, por delante, y lo ve caer; el tiempo se frena en el golpe
+## y el suelo se rompe. La caída la aguanta el suelo, no el cuerpo (el poder que ya tiene el juego para eso).
+func _empieza_aterrizaje() -> void:
+	_at = {"fase": "cae", "t": 0.0, "suelo": act.position.y + act.suelo, "antes": player.poderes.caida, "lado": 1.0 if cruces % 2 == 0 else -1.0}
+	player.poderes.caida = true
+
+func _fin_aterrizaje() -> void:
+	_suelta_mando()
+	if _at.is_empty():
+		return
+	if is_instance_valid(player):
+		player.poderes.caida = _at.antes
+	_at = {}
+	Engine.time_scale = 1.0
+
+func _aterriza(dt: float) -> void:
+	if _at.is_empty():
+		return
+	var real := dt / maxf(Engine.time_scale, 0.05)              # segundos de reloj, no de juego
+	_at.t += real
+	var p: Vector3 = player.global_position
+	var pie := Vector3(p.x, _at.suelo, p.z)
+	var lado: float = _at.lado
+	if _at.fase == "cae":
+		camara(pie + Vector3(2.4 * lado, 0.42, -5.4), p + Vector3.UP * 1.0, 40.0, 9.0, real)
+		var falta := (p.y - float(_at.suelo)) / maxf(-player.velocity.y, 1.0)
+		if falta < 0.16:
+			Engine.time_scale = 0.35
+		if player.state != PlayerController.State.AIR or _at.t > 4.0:
+			_at.fase = "golpe"
+			_at.t = 0.0
+			_at.pie = pie
+			var im := Impacto.new()
+			act.add_child(im)
+			im.global_position = pie
+			im.monta(act.suelo_de, act.polvo, act.suelo_brilla, 11 + cruces)
+			tiembla(1.0, 0.6)
+			_sfx("land", 1.0, 0.6)
+			destello(0.6, 0.6)
+			Engine.time_scale = 0.22
+		return
+	# el golpe: la cámara se acerca despacio rodeándolo, y el tiempo vuelve
+	var k := clampf(float(_at.t) / 1.5, 0.0, 1.0)
+	var c: Vector3 = _at.pie
+	camara(c + Vector3((2.4 - 1.5 * k) * lado, 0.42 + 0.5 * k, -5.4 + 1.6 * k), c + Vector3.UP * (0.75 + 0.3 * k), lerpf(40.0, 34.0, k), 6.0, real)
+	Engine.time_scale = lerpf(0.22, 1.0, smoothstep(0.25, 0.9, float(_at.t)))
+	if _at.t > 1.5 or (_at.t > 0.5 and player.state == PlayerController.State.GROUND and player.velocity.length() > 2.5):
+		_fin_aterrizaje()
+		camara_fuera()
 
 ## Fogonazo por los bordes de la pantalla
 func destello(f: float, dura := 0.5) -> void:

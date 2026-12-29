@@ -15,7 +15,8 @@ var _r := RandomNumberGenerator.new()
 func levanta() -> void:
 	titulo = "DOS SOLES"
 	meta = "Corre. Salta donde falte suelo"
-	llegada = Vector3(0.0, F + 5.6, 6.0)                # se llega cayendo del cielo
+	llegada = Vector3(0.0, F + 9.0, 6.0)               # se llega cayendo del cielo
+	suelo = F
 	salida = Vector3(0.0, 4.5, -120.6)
 	portal_escala = 2.0
 	caida = F - 9.0

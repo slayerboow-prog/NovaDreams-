@@ -11,6 +11,9 @@ var meta := ""
 var llegada := Vector3.ZERO
 var salida := Vector3.ZERO
 var llegada_pie := Vector3.INF        # por dónde se llega si el portal anterior estaba de pie (a nivel) y no tumbado (cayendo)
+var suelo_de := "losa"                # de qué es el suelo donde se llega (los cascotes del aterrizaje)
+var polvo := Color(0.85, 0.72, 0.58)   # y de qué color es su polvo
+var suelo_brilla := false             # las grietas del aterrizaje se encienden (hielo, cristal)
 var ruta: Array = []                 # por dónde va el camino (x, z): lo usa el piloto de las pruebas
 var suelo := -INF                     # altura del suelo donde se llega: nunca se aparece por debajo
 var portal_escala := 2.0
@@ -28,6 +31,10 @@ func levanta() -> void:
 ## Cada fotograma, con el atleta ya dentro. `p` es su posición en las medidas de este mundo.
 func vive(_dt: float, _p: Vector3, _run: SaltoRun) -> void:
 	pass
+
+## Hacia dónde debe ir el piloto de las pruebas ahora mismo (x, z), si este mundo lo dice
+func piloto(_p: Vector3) -> Vector2:
+	return Vector2.INF
 
 ## El atleta ha clavado un movimiento
 func truco(_nombre: String, _calidad: float) -> void:

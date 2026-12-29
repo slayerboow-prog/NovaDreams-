@@ -19,6 +19,10 @@ func di(id: String, urgente := false) -> bool:
 		_cola.append(id)
 	return true
 
+## Se cambia de sitio: lo que quedaba por decir del anterior ya no viene a cuento
+func calla() -> void:
+	_cola.clear()
+
 ## Cuando habla el atleta, mueve la boca
 func _compone() -> void:
 	super._compone()

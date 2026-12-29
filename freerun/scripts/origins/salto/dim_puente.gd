@@ -59,6 +59,12 @@ func _losa(c: Vector3, t: Vector3) -> void:
 		var l := _r.randf_range(0.8, 2.6)
 		o.cil(p + Vector3.DOWN * l * 0.5, _r.randf_range(0.18, 0.4), l, "amatista", false, Basis(Vector3.RIGHT, _r.randf_range(-0.15, 0.15)), 5, 0.02)
 
+func piloto(_p: Vector3) -> Vector2:
+	return Vector2.INF
+
+func _haz_peligros() -> void:
+	pass
+
 func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 	var pl: PlayerController = run.player
 	_cayendo = pl.state == PlayerController.State.AIR

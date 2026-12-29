@@ -17,7 +17,10 @@ var _r := RandomNumberGenerator.new()
 func levanta() -> void:
 	titulo = "EL HIELO"
 	meta = "Baja el río. Resbala bajo las puertas"
-	llegada = Vector3(0.0, Y0 + 5.6, -2.0)             # se llega cayendo del cielo…
+	suelo_de = "hielo"
+	polvo = Color(0.85, 0.94, 1.0)
+	suelo_brilla = true
+	llegada = Vector3(0.0, Y0 + 9.0, -2.0)             # se llega cayendo del cielo…
 	llegada_pie = Vector3(0.0, Y0 + 1.7, 9.0)          # …o corriendo, si el portal estaba de pie
 	suelo = Y0
 	salida = Vector3(0.0, Y2 + 2.8, -157.2)
@@ -37,14 +40,14 @@ func levanta() -> void:
 	# las paredes del glaciar: bloques rotos, cada uno a su altura, que no se pueden trepar
 	var z := 16.0
 	while z > -170.0:
-		var suelo := _suelo(z)
+		var sz := _suelo(z)
 		for s: float in [-1.0, 1.0]:
 			var an := _r.randf_range(6.0, 11.0)
 			var al := _r.randf_range(9.0, 24.0)
 			var la := _r.randf_range(8.0, 13.0)
-			_pared(Vector3(s * (5.6 + an * 0.5 + _r.randf_range(0.0, 1.2)), suelo - 4.0 + al * 0.5, z - la * 0.5), Vector3(an, al, la + 1.5))
+			_pared(Vector3(s * (5.6 + an * 0.5 + _r.randf_range(0.0, 1.2)), sz - 4.0 + al * 0.5, z - la * 0.5), Vector3(an, al, la + 1.5))
 			if _r.randf() < 0.6:                              # y detrás, más alto
-				_pared(Vector3(s * (15.0 + _r.randf_range(0.0, 6.0)), suelo + al * 0.7, z - la * 0.5), Vector3(14.0, al * 1.9, la + 4.0), false)
+				_pared(Vector3(s * (15.0 + _r.randf_range(0.0, 6.0)), sz + al * 0.7, z - la * 0.5), Vector3(14.0, al * 1.9, la + 4.0), false)
 		z -= 9.5
 	# témpanos sueltos en el cauce (se saltan o se rodean)
 	for q in [[-2.6, -24.0, 1.3], [2.9, -38.0, 1.6], [-3.4, -50.0, 1.1], [3.2, -96.0, 1.4], [-2.2, -108.0, 1.7], [1.2, -117.0, 1.0]]:
