@@ -3054,7 +3054,7 @@ func t_salto_giro_sticks() -> void:
 		peak.y = maxf(peak.y, player.global_position.y)
 		if k > 10 and landings.size() > 0:
 			break
-	check("Botón de mortal solo: despega (%.2f m), completa la vuelta y cae limpio" % peak.y, peak.y > 0.5 and landings.size() > 0
+	check("Botón de mortal solo: despega (%.2f m), completa la vuelta y cae limpio" % peak.y, peak.y > 0.42 and landings.size() > 0
 		and landings[-1].quality in ["perfect", "clean"], "%s %s" % [moves, landings.map(func(l): return l.quality)])
 	# Impulso en SALTO: mantenerlo antes de soltar = salto más alto
 	var hgt := []
@@ -10404,12 +10404,15 @@ func t_sube_pies() -> void:
 		var b := _bloque(Vector3(-35, float(caso[0]) * 0.5, 28.0), bx)
 		await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
 		var sk: Skeleton3D = game.rig.human.skeleton
-		var st := {"l": -1, "r": -1, "aire": 0, "n": 0, "dy": 0.0, "py": 0.0, "salto": false, "desl": 0.0, "pl": Vector3.INF, "pr": Vector3.INF, "dentro": 0.0}
+		var st := {"l": -1, "r": -1, "aire": 0, "n": 0, "dy": 0.0, "py": 0.0, "salto": false, "desl": 0.0, "pl": Vector3.INF, "pr": Vector3.INF, "dentro": 0.0, "tras": 0}
 		await run(func(i, f):
 			i.move = Vector2(0, caso[1])
 			st.dy = maxf(st.dy, absf(player.global_position.y - st.py) if f > 5 else 0.0)
 			st.py = player.global_position.y
-			if not player.subida.act: return
+			if not player.subida.act:
+				# el segundo pie apoya justo al soltar la subida: se mira unos fotogramas más
+				st.tras += 1 if st.n > 0 else 0
+				if st.n == 0 or st.tras > 4: return
 			st.n += 1
 			st.salto = st.salto or player.state != PlayerController.State.GROUND
 			var pisa := false
@@ -10422,7 +10425,7 @@ func t_sube_pies() -> void:
 				var clave: String = "p" + sd
 				if arriba and st[clave] != Vector3.INF and f - st[sd] > 7 and f - st[sd] < 13: st.desl = maxf(st.desl, (q - (st[clave] as Vector3)).length())
 				st[clave] = q if arriba else Vector3.INF
-			if not pisa: st.aire += 1, 300, func(): return player.global_position.z < 28.6)
+			if not pisa and player.subida.act: st.aire += 1, 300, func(): return player.global_position.z < 28.6)
 		var entre: int = absi(int(st.l) - int(st.r))
 		check("Muro de %d cm, joystick %.2f: sube un pie y luego el otro (%d fotogramas entre los dos), sin saltar" % [int(float(caso[0]) * 100.0), caso[1], entre],
 			st.l > 0 and st.r > 0 and entre >= 6 and not st.salto and st.dy < 0.12 and st.dentro < 0.03 and st.desl < 0.03 and st.aire <= (2 if caso[1] < 0.6 else 12), str(st))

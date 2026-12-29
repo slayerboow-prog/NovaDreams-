@@ -304,6 +304,8 @@ const GIRO_VY := 0.36
 const AERIAL_VY := 0.22                    # sin manos y sin encogerse: necesita algo más de vuelo que un mortal
 const FLIP_ARM_VY := 0.15                 # mortales y patadas: el lanzamiento de brazos sube un poco más (~0,54 m parado)
 const MORTAL_VY := 3.0                   # tope de un mortal de suelo a suelo: 46 cm de subida, 0,61 s de vuelo
+const GIRO_TARDE := 0.12                   # aún extiende las piernas: pedir el giro aquí cuenta como pedirlo al despegar
+var giro_guardado := 0.0                   # impulso que se reserva en el mortal sin giro
 const HOP_VY := 1.6                      # botón de mortal sin SALTO: saltito sin impulso (13 cm)
 var twist_wait_t := 0.0                  # ventana para combinar el círculo con un mortal del dorado
 const TWIST_WAIT := 0.4
@@ -677,6 +679,9 @@ func _physics_process(dt: float) -> void:
 	_cap_jump()
 	_tick_balance(dt)
 	_update_context_hint()
+	if giro_guardado > 0.0 and state == State.AIR and tricks.air_time <= GIRO_TARDE and velocity.y > 0.0 and absf(intent.twist) > TrickSystem.TWIST_DEAD:
+		velocity.y += giro_guardado
+		giro_guardado = 0.0
 	if tricks.active and not _trick_was_active and state == State.AIR:
 		if vuelo_flojo:
 			tricks.sin_fuerza = 1.0 if ritmo_lado > 0 else -1.0
@@ -1155,6 +1160,7 @@ func _flip_kind(spd: float) -> String:
 	return "jump"
 
 func _takeoff(kind: String) -> void:
+	giro_guardado = 0.0
 	jump_load = 0.0
 	a_dos_pies = punteo_v > 0.0
 	if punteo_v > 0.0:                    # el salto se calcula con la carrera que traía
@@ -1386,9 +1392,11 @@ func _do_jump(kind: String, link := {}) -> void:
 			if absf(intent.twist) > TrickSystem.TWIST_DEAD: velocity.y += GIRO_VY + (0.16 if one_foot_q else 0.0)      # va a girar: extiende del todo para que le dé tiempo a abrirse
 		if takeoff_style in ["back", "front", "side"] and not con_salto:
 			# lo que sube de verdad una persona: ni la carrera ni la técnica lo pasan; solo suman el rebote, la carga y el giro
+			# (con tirabuzón no se recorta: esa altura es la que le da tiempo a girar y abrirse)
 			var tope := MORTAL_VY + float(link.get("rebound_vy", 0.0)) + mad_charge / MAD_CHARGE_MAX * 0.5
-			if absf(intent.twist) > TrickSystem.TWIST_DEAD: tope += GIRO_VY + (0.16 if one_foot_q else 0.0)
-			velocity.y = minf(velocity.y, tope)
+			if absf(intent.twist) <= TrickSystem.TWIST_DEAD:
+				giro_guardado = maxf(velocity.y - tope, 0.0) + GIRO_VY
+				velocity.y = minf(velocity.y, tope)
 		var slow := 1.0 - clampf(spd / 5.0, 0.0, 1.0)
 		# Mortal en el sitio: sin joystick el empuje de la técnica casi no desplaza (para caer donde
 		# se despega o encima del mismo muro); con el joystick, desplaza. Gainer y aerial siempre avanzan.
@@ -1675,6 +1683,7 @@ func _borde_prec(dir: Vector3) -> Dictionary:
 			return f
 	return e
 
+const SALTO_A_MURO := 2.6                  # m/s: salto de parado hacia un muro
 func _precision_jump() -> void:
 	var dir := ObstacleSensor.flat(facing).normalized()
 	var edge := _buoy_target(dir, 0.6, 6.0)
@@ -1687,8 +1696,13 @@ func _precision_jump() -> void:
 		# agarrarse al borde o trepar, en vez de estamparse contra él
 		for h in [0.5, 1.2]:
 			var fr: Vector3 = global_position + Vector3.UP * float(h)
-			if not sensor.ray(fr, fr + dir * (PRECISION_FLAT + 0.5)).is_empty():
+			var da := sensor.ray(fr, fr + dir * (PRECISION_FLAT + 0.5))
+			if not da.is_empty():
 				_do_jump("stand")
+				# sale hacia el muro, no en vertical: llega a él en lo alto del salto
+				var hs_m := clampf((ObstacleSensor.flat((da.position as Vector3) - global_position).length() - 0.4) / 0.45, 0.0, SALTO_A_MURO)
+				if speed() < hs_m:
+					velocity.x = dir.x * hs_m; velocity.z = dir.z * hs_m
 				return
 	var dist := PRECISION_FLAT
 	var dy := 0.0

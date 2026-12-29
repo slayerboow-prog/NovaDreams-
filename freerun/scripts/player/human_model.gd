@@ -275,7 +275,7 @@ func _premium(n: String) -> Material:
 	return m
 
 const TEE_PRO := Color(0.165, 0.190, 0.262)       # algodón negro lavado: con el negro puro no se ven los pliegues
-const CARGO_PRO := Color(0.240, 0.240, 0.250)
+const CARGO_PRO := Color(0.186, 0.187, 0.194)       # carbón
 
 ## Lo mismo para el personaje privado: sus prendas llevan rotos, hilos y tierra propios.
 func _premium_pro(n: String) -> Material:
@@ -301,7 +301,7 @@ func _premium_pro(n: String) -> Material:
 			return c
 		"pantalon":
 			var p := _sh("tela", {"mapa_tierra": "pantalon_tierra.png", "mapa_roto": "pantalon_roto.png", "pernera": 1.0, "mugre": "mugre.png", "mapa_n": "pantalon_n.png", "mapa_m": "pantalon_m.png", "trama": "sarga_d.png", "sol": 0.45,
-				"tinte": CARGO_PRO, "hilo": Color(0.185, 0.185, 0.195), "repite": 11.0, "fuerza_trama": 1.0, "aspereza": 0.86, "roce": 0.7})
+				"tinte": CARGO_PRO, "hilo": Color(0.30, 0.30, 0.305), "repite": 8.5, "fuerza_trama": 1.35, "aspereza": 0.86, "roce": 0.85})
 			_outfit_mats["bottom"] = [p, CARGO_PRO]
 			return p
 		"hilos_c", "hilos_p":
@@ -347,6 +347,10 @@ func _premium_pro(n: String) -> Material:
 		"cuenta":
 			m.albedo_color = Color(0.030, 0.030, 0.034)
 			m.roughness = 0.45
+		"herraje":      # hebilla, anilla y tirador del pantalón
+			m.albedo_color = Color(0.27, 0.28, 0.30)
+			m.metallic = 0.45
+			m.roughness = 0.42
 		"plata":
 			m.albedo_color = Color(0.62, 0.62, 0.64)
 			m.metallic = 0.35
@@ -918,7 +922,9 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 		if fluidez == null: fluidez = AtletaFluidez.new(skeleton)
 		fluidez.prisa = prisa
 		fluidez.aplica(jugador, apoyado or en_vuelta or calma > 0.0 or not limit_enabled, get_process_delta_time(), fijas)
-	if (maxf(zanc_w, capa_w) > 0.0 or recien) and suelo_y > -INF and choque: _piernas_vivas(1.0)
+	if subida and sube_muro and subida.w > 0.0: _tras_subir = 0.0 if sube_muro.act else 0.35      # la primera zancada encima del muro
+	else: _tras_subir = maxf(_tras_subir - get_process_delta_time(), 0.0)
+	if (maxf(zanc_w, capa_w) > 0.0 or recien or _tras_subir > 0.0) and suelo_y > -INF and choque: _piernas_vivas(1.0)
 	# Proporciones cartoon: cabeza y manos algo mayores (el cuerpo no cambia)
 	for bn in CARTOON_SCALE:
 		var bi := skeleton.find_bone(bn)
@@ -1374,6 +1380,7 @@ var capa_w := 0.0
 var se_desliza := false
 var pasando := false         # pasando un obstáculo: los brazos dejan la carrera enseguida
 var recien := false          # acaba de caer: la suela no se hunde aunque aún no corra
+var _tras_subir := 0.0
 var suelo_y := -INF          # altura del suelo llano que se pisa (−INF: en el aire o en cuesta)
 func _gira_hueso(h: String, q: Quaternion) -> void:
 	var i := skeleton.find_bone(h)

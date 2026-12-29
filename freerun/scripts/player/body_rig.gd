@@ -4601,8 +4601,8 @@ func _postura_mortal(p: Dictionary, tr: TrickSystem) -> void:
 			var hl: Vector3 = p.get("hip_l", Vector3.ZERO)
 			var hr: Vector3 = p.get("hip_r", Vector3.ZERO)
 			var hx := (hl.x + hr.x) * 0.5
-			p["hip_l"] = Vector3(lerpf(hl.x, hx, lt), lerpf(hl.y, 0.0, lt), lerpf(hl.z, 0.125, lt))
-			p["hip_r"] = Vector3(lerpf(hr.x, hx, lt), lerpf(hr.y, 0.0, lt), lerpf(hr.z, -0.125, lt))
+			p["hip_l"] = Vector3(lerpf(hl.x, hx, lt), lerpf(hl.y, 0.0, lt), lerpf(hl.z, 0.17, lt))
+			p["hip_r"] = Vector3(lerpf(hr.x, hx, lt), lerpf(hr.y, 0.0, lt), lerpf(hr.z, -0.17, lt))
 			var kl: Vector3 = p.get("knee_l", Vector3.ZERO)
 			var kr: Vector3 = p.get("knee_r", Vector3.ZERO)
 			var kx := (kl.x + kr.x) * 0.5
