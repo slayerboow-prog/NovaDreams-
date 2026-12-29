@@ -219,6 +219,7 @@ func _process(dt: float) -> void:
 	var st := player.state
 	var in_air := st == S.AIR
 	_read_input(dt)
+	_acompana(dt)
 	_auto_align(dt, in_air)
 	director.update(dt, _side_room)
 	var cf := minf(CameraDirector.fx(), 1.0) * (0.0 if view != 0 else 1.0)   # 0: cámara clásica
@@ -321,6 +322,7 @@ func _process(dt: float) -> void:
 	# la cámara se ha puesto detrás sola: mientras no se suelte o se mueva el joystick, su dirección sigue siendo la misma
 	if _mando_yaw != 0.0 and (player.intent.move.length() < 0.25 or absf(player.intent.move.angle_to(_mando_dir)) > 0.6):
 		_mando_yaw = 0.0
+		if not _vuelta.is_empty(): _vuelta.mando = false
 	player.camera_yaw = yaw + _mando_yaw
 	if view == 1 and rig:
 		Replay._pov(alt_cam, rig)                    # cámara de acción en la cabeza
@@ -334,52 +336,47 @@ func _process(dt: float) -> void:
 
 ## Salida disparada y cambio de sentido (Nitro): el campo de visión se abre y la cámara se queda atrás un segundo; en el derrape
 ## baja a ras de suelo, se acerca y se ladea.
-const NITRO_FOV := 17.0
+const NITRO_FOV := 8.0
 const NITRO_ATRAS := 0.45
-const GIRO_FOV := -7.0
-const GIRO_MIRA := 0.95
+const GIRO_FOV := -2.0
+const GIRO_MIRA := 0.45
 const NITRO_MIRA := 0.30
 const GIRO_BAJA := 0.10
-const GIRO_LADEA := 0.10
-const GIRO_CERCA := 0.10
+const GIRO_LADEA := 0.02
+const GIRO_CERCA := 0.16
 var nitro: Nitro
 
-## Cambio de sentido, en tres tiempos: a ras de suelo por delante mientras derrapa, primer plano de la cara al salir, y la cámara
-## le rodea hasta quedar detrás (ahí toma el relevo la cámara normal, ya girada).
-const CARA_LEJOS := 0.92
-const CARA_FOV := 34.0
-var _cine_yaw := false
+## Cambio de sentido: la cámara del juego acompaña el giro del cuerpo en una sola vuelta amplia, a la misma distancia, y llega detrás
+## cuando él ya sale corriendo. No hay plano aparte ni corte: solo gira el rumbo (`yaw`), empezando y acabando en reposo.
+const ACOMPANA := 1.05                    # s que sigue girando después de que empiece a empujar
+var _vuelta := {}                         # {t, dur, de, da, v, mando, marco}
 var _mando_yaw := 0.0
 var _mando_dir := Vector2.ZERO
-func _primer_plano(w: float) -> void:
-	if rig == null or rig.human == null: return
-	var sk: Skeleton3D = rig.human.skeleton
-	var ca := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Head"))).origin + Vector3.UP * 0.075
-	var cu := player.global_position + Vector3.UP * 0.75
-	var c := nitro.cerca * (1.0 - nitro.rodea)
-	var der := nitro.frente.cross(Vector3.UP) * nitro.lado
-	var foco := cu.lerp(ca, maxf(nitro.cerca, 0.0)).lerp(player.global_position + Vector3.UP * 1.25, nitro.rodea)
-	var a := lerpf(lerpf(0.85, 0.30, nitro.cerca), PI, nitro.rodea)      # ángulo alrededor de él: 0 = de frente
-	var lejos := lerpf(lerpf(2.7, CARA_LEJOS, nitro.cerca), _len, nitro.rodea)
-	var q := foco + (nitro.frente * cos(a) + der * sin(a)) * lejos
-	q.y = lerpf(lerpf(player.global_position.y + 0.32, ca.y - 0.04, nitro.cerca), foco.y + sin(-pitch) * _len, nitro.rodea)
-	q = foco + (q - foco) * _cast(foco, q)
-	if q.distance_to(ca) < 0.5: return              # sin sitio: se queda la cámara normal
-	var e := w * w * (3.0 - 2.0 * w)
-	if nitro.rodea > 0.02 and nitro.rodea < 1.0 and w > 0.5:      # la cámara normal, ya detrás para cuando le toque; el mando no se tuerce
-		_cine_yaw = true
-	if _cine_yaw and nitro.rodea >= 0.98:
-		_cine_yaw = false
-		var antes := yaw
-		yaw = atan2(-nitro.frente.x, -nitro.frente.z)
-		_mando_yaw = angle_difference(yaw, antes)
-		_mando_dir = player.intent.move
-		nitro.cara = 0.0
-	var pos := cam.global_position.lerp(q, e)
-	var mira := Basis.looking_at(foco - Vector3.UP * 0.03 * c - pos, Vector3.UP)
-	cam.global_transform = Transform3D(cam.global_basis.orthonormalized().slerp(mira, minf(e * 1.6, 1.0)), pos)
-	cam.rotate_object_local(Vector3.FORWARD, 0.09 * nitro.lado * e * (1.0 - nitro.rodea))
-	cam.fov = lerpf(cam.fov, lerpf(lerpf(48.0, CARA_FOV, nitro.cerca), cam.fov, nitro.rodea), e)
+
+func acompana_giro(rumbo: Vector3, ang: float, dura: float) -> void:
+	if view != 0 or rumbo.length() < 0.1: return
+	var da := angle_difference(yaw, atan2(-rumbo.x, -rumbo.z))
+	if absf(da) < 0.6: return
+	if absf(da) > 1.9 and signf(da) != signf(ang): da -= signf(da) * TAU       # por el mismo lado por el que gira el cuerpo
+	_vuelta = {"t": 0.0, "dur": dura + ACOMPANA, "de": yaw, "da": da, "v0": float(_vuelta.get("v", 0.0)), "v": 0.0, "mando": true, "marco": player.camera_yaw}
+	_mando_dir = player.intent.move
+
+func _acompana(dt: float) -> void:
+	if _vuelta.is_empty() or dt <= 0.0: return
+	if manual_timer <= 0.0:                 # el jugador coge la cámara: manda él
+		_vuelta = {}
+		return
+	_vuelta.t = minf(float(_vuelta.t) + dt, float(_vuelta.dur))
+	var u := float(_vuelta.t) / float(_vuelta.dur)
+	var e := u * u * u * (u * (u * 6.0 - 15.0) + 10.0)
+	var arr := u - 6.0 * pow(u, 3) + 8.0 * pow(u, 4) - 3.0 * pow(u, 5)      # si ya venía girando, sigue sin tirón
+	var antes := yaw
+	yaw = float(_vuelta.de) + float(_vuelta.da) * e + float(_vuelta.get("v0", 0.0)) * float(_vuelta.dur) * arr
+	_vuelta.v = (yaw - antes) / dt
+	_yaw_vel = 0.0
+	if _vuelta.mando:                       # el mando no se tuerce mientras la cámara gira
+		_mando_yaw = angle_difference(yaw, float(_vuelta.marco))
+	if u >= 1.0: _vuelta = {}
 
 ## Arrastres del jugador (y doble toque = detrás del atleta).
 func _read_input(dt: float) -> void:
@@ -404,6 +401,9 @@ func _read_input(dt: float) -> void:
 ## Alineado automático: solo en el suelo (en el aire la cámara no gira: el jugador calcula la
 ## trayectoria con un encuadre fijo) y nunca da la vuelta cuando el atleta corre hacia la cámara.
 func _auto_align(dt: float, in_air: bool) -> void:
+	if not _vuelta.is_empty():
+		_was_air = in_air
+		return
 	var S := PlayerController.State
 	var behind := atan2(-player.facing.x, -player.facing.z)
 	# Tras un tirabuzón que cambia hacia dónde mira: vuelve detrás al aterrizar, sin brusquedad
@@ -492,6 +492,12 @@ func _place_camera(dt: float) -> void:
 	var yaw0 := yaw
 	yaw += TAKEOFF_YAW * takeoff * takeoff_side      # plano de despegue (se restaura al final)
 	var free := _cast_dir(from, pitch, _len, yaw)
+	# Ve venir el muro: si está girando, mira también donde estará dentro de un momento y empieza a subir ya
+	var gira := float(_vuelta.v) if not _vuelta.is_empty() else _yaw_vel
+	var luego := free
+	if dt > 0.0 and absf(gira) > 0.4 and player.state == PlayerController.State.GROUND:
+		luego = _cast_dir(from, pitch, _len, yaw + clampf(gira * 0.35, -0.7, 0.7))
+		if luego < RAISE_BELOW and free >= RAISE_BELOW: need_raise = 0.35
 	if free < RAISE_BELOW:
 		# Algo detrás muy cerca (pared, columna): primero se acerca; solo si quedaría pegada al
 		# atleta sube un poco por encima (~20°; en un hueco estrecho, más). Nunca se pone en picado ni gira sola
@@ -535,7 +541,11 @@ func _place_camera(dt: float) -> void:
 					best_side = f3
 					swing = off
 	if dt <= 0.0 or free < 0.6:
-		_raise = maxf(_raise, need_raise) if need_raise >= 0.0 else need_raise            # casi dentro del atleta: sin esperar
+		if dt <= 0.0:
+			_raise = maxf(_raise, need_raise) if need_raise >= 0.0 else need_raise
+		else:                                        # casi dentro del atleta: deprisa, pero sin saltar de un fotograma a otro
+			var ra := _damp_f(_raise, maxf(_raise, need_raise) if need_raise >= 0.0 else need_raise, _raise_vel, 0.10, dt)
+			_raise = ra[0]; _raise_vel = ra[1]
 		yaw += swing * (1.0 if dt <= 0.0 else 1.0 - exp(-8.0 * dt))   # (la posición barre rápido hasta allí, abajo)
 	else:
 		var rr := _damp_f(_raise, need_raise, _raise_vel, 0.18 if need_raise > _raise else 0.8, dt)
@@ -574,8 +584,17 @@ func _place_camera(dt: float) -> void:
 		if (sweep - from).length() > 0.02:       # rodea al atleta a su distancia, no lo cruza por dentro
 			sweep = from + (sweep - from).normalized() * lerpf(_cam_pos.distance_to(from), pos.distance_to(from), kb)
 		var fsw := _cast(from, sweep)
-		pos = from + (sweep - from) * fsw
-		basis = Basis.looking_at(from - pos, Vector3.UP) if from.distance_to(pos) > 0.05 else basis
+		var lib := from + (sweep - from) * fsw
+		# Pegada al cuerpo, la dirección cámara-atleta no significa nada (se invertía y la imagen daba la vuelta entera un instante):
+		# ahí manda la órbita; el barrido solo cuenta con distancia y sin darse la vuelta
+		var dl := from.distance_to(lib)
+		var fia := 0.0
+		if dl > 0.05:
+			var mira := Basis.looking_at(from - lib, Vector3.UP)
+			fia = smoothstep(0.55, 1.1, dl) * (1.0 - smoothstep(0.7, 1.3, mira.get_rotation_quaternion().angle_to(basis.get_rotation_quaternion())))
+			basis = basis.slerp(mira, fia)
+		pos = pos.lerp(lib, fia)
+		pos = from + (pos - from) * _cast(from, pos)
 	if cerca > 0.0:
 		var cuerpo := player.global_position + Vector3.UP * 0.55 - pos
 		var w := cerca * smoothstep(1.9, 1.1, _dist)
@@ -596,7 +615,6 @@ func _place_camera(dt: float) -> void:
 	cam.global_transform = Transform3D(basis, pos)
 	_apply_framing(dt)
 	cam.rotate_object_local(Vector3.FORWARD, _roll + CINE_GIRO * _cine_lado * _cine_e())
-	if nitro and nitro.cara > 0.01 and view == 0: _primer_plano(nitro.cara)
 	# Impulso de aterrizaje, vibración y balanceo de carrera (pequeños: sin marear)
 	if view == 0 and dt > 0.0:
 		var so := director.shake_offset()

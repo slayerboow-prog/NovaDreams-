@@ -2,7 +2,7 @@ class_name Nitro
 extends Node3D
 ## NITRO: lo que acompaña a la salida disparada (arrancada, o salida del derrape). Rayas de velocidad medio segundo y, durante uno,
 ## una estela que brilla desde manos y pies y alumbra de verdad el suelo y las paredes por donde pasa. La cámara (CameraRig) lee de
-## aquí el empujón (`k`, `d`) y el plano bajo del derrape (`giro`). Todo lo gradúa el ajuste de efectos de cámara.
+## aquí el empujón (`k`, `d`) y lo que baja en el derrape (`giro`). Todo lo gradúa el ajuste de efectos de cámara.
 
 const EMPUJA := 0.40                     # s de la arrancada en que el pie empuja
 const CAMARA := 1.0
@@ -20,15 +20,11 @@ var k := 0.0                             # 0..1: cuánto empuja la cámara
 var d := Vector3.ZERO
 var giro := 0.0                          # 0..1: plano bajo del cambio de sentido
 var lado := 0.0
-var cara := 0.0                          # 0..1: primer plano de la cara (CameraRig) en el cambio de sentido
-var frente := Vector3.FORWARD
-var cerca := 0.0                         # 0 plano general a ras de suelo · 1 primer plano
-var rodea := 0.0                         # 0 delante de la cara · 1 ya detrás
-const CINE_CARA := 0.50                  # s que se queda en la cara
-const CINE_VUELTA := 0.62                # s en dar la vuelta hasta detrás
 var color := AZUL
 var game_suelo := Callable()             # qué suelo pisa (Suciedad.superficie)
 var _n := [0, 0]
+var camara: CameraRig
+var _giro_n := 0
 var _rastro := {}                        # punta -> [[sitio, edad], ...]
 var _malla: MeshInstance3D
 var _im := ImmediateMesh.new()
@@ -118,22 +114,12 @@ func _process(dt: float) -> void:
 	var fx := CameraDirector.fx()
 	k = smoothstep(0.0, 0.24, t / CAMARA) * (1.0 - smoothstep(0.34, 1.0, t / CAMARA)) * fx
 	var g := 1.0 if pi.activo and pi.derrape and pi.t < pi.ts else 0.0
-	if g > 0.0: lado = pi.lado
-	giro = lerpf(giro, g * fx, 1.0 - exp(-(9.0 if g > 0.0 else 5.0) * dt))
-	# plano de cine del cambio de sentido: a ras de suelo mientras derrapa → se acerca a la cara al salir → rodea y vuelve detrás
-	var pc := 0.0
-	var pr := 0.0
 	if g > 0.0:
-		pc = smoothstep(0.04, 0.24, pi.t / pi.ts)
-		pr = smoothstep(0.50, 0.92, pi.t / pi.ts)
-		frente = pi.d1
-	elif color == ORO and t < CINE_CARA + CINE_VUELTA and player.state == PlayerController.State.GROUND and cara > 0.01:
-		pc = 1.0
-		pr = 1.0
-	cara = lerpf(cara, pc * clampf(fx, 0.0, 1.0), 1.0 - exp(-(14.0 if pc > 0.0 else 7.0) * dt))
-	cerca = lerpf(cerca, pr, 1.0 - exp(-12.0 * dt))
-	rodea = smoothstep(0.0, 1.0, (t - CINE_CARA) / CINE_VUELTA) if g <= 0.0 and color == ORO else 0.0
-	if rig.human and rig.human.mirada: rig.human.mirada.plano = cara * cerca * (1.0 - smoothstep(0.0, 0.35, rodea))
+		lado = pi.lado
+		if pi.n != _giro_n:                                       # la cámara acompaña el giro desde el primer instante
+			_giro_n = pi.n
+			if fx > 0.05 and camara: camara.acompana_giro(pi.d1, pi.ang, pi.ts)
+	giro = lerpf(giro, g * fx, 1.0 - exp(-(9.0 if g > 0.0 else 5.0) * dt))
 	_calienta = maxi(_calienta - 1, 0)
 	_pinta_rayas(fx)
 	_pinta_estela(dt, fx)
@@ -155,11 +141,11 @@ func _pinta_estela(dt: float, fx: float) -> void:
 		var a: Array = _rastro[c]
 		for q: Array in a: q[1] = float(q[1]) + dt
 		while not a.is_empty() and float(a[0][1]) > VIVE: a.pop_front()
-	var sale := player.poderes.estela and t < ESTELA * player.poderes.brasa and fx > 0.05 and not player.state in [PlayerController.State.CRASH, PlayerController.State.SWIM]
+	var sale := player.poderes.estela and t < ESTELA * player.poderes.brasa and fx > 0.05 and player.velocity.length() > 1.2 and not player.state in [PlayerController.State.CRASH, PlayerController.State.SWIM]
 	if sale:
 		for c: String in PUNTAS + ["pe"]:
 			if not _rastro.has(c): _rastro[c] = []
-			var p := rig.limb_end(c) if c != "pe" else (rig.joints.spine as Node3D).global_position
+			var p := _punta(c)
 			(_rastro[c] as Array).append([p, 0.0])
 	_im.clear_surfaces()
 	var viva := false
@@ -183,8 +169,31 @@ func _pinta_estela(dt: float, fx: float) -> void:
 	_cinta(_rastro.get("pe", []), 0.30, ojo, 0.30 * brilla, 0.0, false)
 	_cinta(_rastro.get("pe", []), 0.75, ojo, 0.42 * brilla, 0.0, true)      # el resplandor sobre el suelo
 
+## De dónde nace cada estela: de la mano y del pie que se ven (la malla), no del esqueleto de cálculo
+const HUESO := {"hl": "hand_l", "hr": "hand_r", "fl": "foot_l", "fr": "foot_r"}
+func _punta(c: String) -> Vector3:
+	if c == "pe": return (rig.joints.spine as Node3D).global_position
+	var sk: Skeleton3D = rig.human.skeleton if rig.human else null
+	var i := sk.find_bone(HUESO[c]) if sk else -1
+	return (sk.global_transform * sk.get_bone_global_pose(i)).origin if i >= 0 else rig.limb_end(c)
+
+## La misma línea, curva: tres puntos entre cada dos fotogramas (Catmull-Rom)
+func _curva(a: Array) -> Array:
+	var r := []
+	for i in a.size() - 1:
+		var p0: Vector3 = a[maxi(i - 1, 0)][0]
+		var p1: Vector3 = a[i][0]
+		var p2: Vector3 = a[i + 1][0]
+		var p3: Vector3 = a[mini(i + 2, a.size() - 1)][0]
+		for j in 3:
+			var u := j / 3.0
+			r.append([p1.cubic_interpolate(p2, p0, p3, u), lerpf(float(a[i][1]), float(a[i + 1][1]), u)])
+	r.append(a[a.size() - 1])
+	return r
+
 func _cinta(a: Array, ancho: float, ojo: Vector3, alfa: float, nucleo: float, suelo: bool) -> void:
 	if a.size() < 3: return
+	a = _curva(a)
 	_im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	for i in a.size():
 		var p: Vector3 = a[i][0]
@@ -194,7 +203,7 @@ func _cinta(a: Array, ancho: float, ojo: Vector3, alfa: float, nucleo: float, su
 		if suelo: p.y = player.global_position.y + 0.025
 		var la := tg.cross(n).normalized()
 		var v := 1.0 - float(a[i][1]) / VIVE
-		var punta := minf(float(a.size() - 1 - i) / 3.0, 1.0) if suelo else 1.0
+		var punta := minf(float(a.size() - 1 - i) / 9.0, 1.0) if suelo else 1.0
 		var w := ancho * (1.0 if suelo else lerpf(0.25, 1.0, v))
 		for s in 2:
 			_im.surface_set_color(Color(color, alfa * v * v * punta))

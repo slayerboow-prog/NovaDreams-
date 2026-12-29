@@ -60,6 +60,7 @@ const LIMIT_BONES := ["spine_01", "spine_02", "spine_03", "neck_01", "Head", "cl
 var _limit_prev := {}
 var _limit_ids := []
 var limit_enabled := true
+var tope_giro := 1.0        # parte de esa velocidad que se permite este fotograma (quiebros: los brazos van con el cuerpo, sin latigazo)
 var limit_t := 0.0          # segundos que queda activo el límite (lo abre el BodyRig en los cambios bruscos)         # lado -> hacia dónde apuntan los dedos del pie (mundo); solo este fotograma
 var _links := []          # [articulación, hueso, base de corrección C]
 var _pelvis_off := Vector3.ZERO
@@ -1087,7 +1088,8 @@ func _limit_speed() -> bool:
 		return false
 	var tope := false
 	var active := limit_t > 0.0
-	var mx := MAX_BONE_SPEED * dt
+	var mx := MAX_BONE_SPEED * dt * tope_giro
+	tope_giro = 1.0
 	limit_t = maxf(limit_t - dt, 0.0)
 	for bi in _limit_ids:
 		var q := skeleton.get_bone_pose_rotation(bi)
@@ -1360,16 +1362,17 @@ func _a_la_frente(sd: String, fr: Vector3, la: Vector3) -> Array:
 	var m := skeleton.get_bone_global_pose(skeleton.find_bone("hand_" + sd)).origin
 	var a := h.distance_to(c)
 	var b := c.distance_to(m)
-	var meta := cab.origin + gir * Vector3(0.0, FRENTE.x, FRENTE.y) + fr * FRENTE.z + la * 0.08 - Vector3.UP * 0.01
+	var meta := cab.origin + gir * Vector3(0.0, FRENTE.x, FRENTE.y) + fr * FRENTE.z + la * FUERA
 	if mirada and mirada.plano > 0.01: meta += (la * 0.17 - Vector3.UP * 0.25 - fr * 0.03) * mirada.plano      # primer plano de la cara: el puño no se la tapa
 	var v := meta - h
 	var d := clampf(v.length(), absf(a - b) + 0.02, sqrt(a * a + b * b - 2.0 * a * b * cos(CODO_V)))      # codo en V, no en L
 	v = v.normalized()
 	var x := (a * a - b * b + d * d) / (2.0 * d)
-	var codo := v * x + (la * 0.75 - Vector3.UP * 0.55 + fr * 0.75).slide(v).normalized() * sqrt(maxf(a * a - x * x, 0.0))
+	var codo := v * x + (la * 0.45 - Vector3.UP * 0.75 + fr * 0.60).slide(v).normalized() * sqrt(maxf(a * a - x * x, 0.0))
 	return [codo.normalized(), (v * d - codo).normalized()]
-const CODO_V := 1.24                           # rad: lo más abierto que queda el codo con la mano arriba (71°)
-const FRENTE := Vector3(0.12, 0.10, 0.14)      # m desde la base del cráneo: alto y saliente de la frente, y cuánto por delante va la mano
+const CODO_V := 1.38                           # rad: lo más abierto que queda el codo con la mano arriba (79°)
+const FRENTE := Vector3(0.02, 0.10, 0.34)      # m desde la base del cráneo: alto y saliente de la frente, y cuánto por delante va la mano
+const FUERA := 0.21                            # m hacia su lado: la mano sube delante del hombro, nunca delante de la cara
 
 ## BRAZOS DE VELOCISTA (la forma elegida): delante, codo en V con la mano a la altura de la frente; detrás, codo por encima del hombro con
 ## el antebrazo colgando. Van sobre la zancada de captura y a su compás: brazo derecho delante cuando va delante la pierna izquierda.
@@ -1396,7 +1399,7 @@ func _brazos_corre() -> void:
 		# el brazo va de un extremo al otro pasando pegado al costado, con el codo a 90°
 		var u := la * 0.40 - tronco
 		var f := la * 0.10 + (fr - tronco * fr.dot(tronco)).normalized() - tronco * 0.12      # codo a 90° pegado a las costillas
-		var x := sin(minf(absf(q), 1.0) * PI * 0.5)
+		var x := minf(absf(q), 1.0)                                   # al compás de la zancada: sin acelerón al pasar por el costado
 		if q < 0.0:
 			u = u.normalized().slerp((la * lerpf(0.40, 0.66, su) + Vector3.UP * lerpf(0.34, 1.35, su) - fr * lerpf(1.0, 0.72, su)).normalized(), x)
 			f = _baja(f.normalized(), -Vector3.UP + la * 0.1, (la * 0.15 + Vector3.UP * lerpf(-0.25, -0.80, su) - fr * lerpf(1.0, 0.72, su)).normalized(), x)

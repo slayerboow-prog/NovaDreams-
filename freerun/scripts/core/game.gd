@@ -102,6 +102,7 @@ func _ready() -> void:
 	nitro.setup(player, rig)
 	nitro.game_suelo = suciedad.superficie
 	camera.nitro = nitro
+	nitro.camara = camera
 	var ador := Adornos.new()
 	ador.name = "Adornos"
 	add_child(ador)

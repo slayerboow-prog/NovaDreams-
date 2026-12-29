@@ -1424,6 +1424,9 @@ func _capa_caida(st: int) -> void:
 		if human.braceo_w > 0.3: q = move_toward(float(human.braceo.r), q, 13.0 * dt)      # sigue donde lo dejó la salida
 		human.braceo = {"l": -q, "r": q}
 		human.braceo_su = move_toward(human.braceo_su, 1.0, dt / 1.3)
+	if st == PlayerController.State.GROUND and player.pivote.activo:      # cambio de dirección: tronco y brazos no saltan de una postura a otra
+		human.limit_t = maxf(human.limit_t, 0.22)
+	if st == PlayerController.State.GROUND and human.limit_t > 0.0: human.tope_giro = 0.62
 	human.pasando = st == PlayerController.State.VAULT
 	human.recien = st == PlayerController.State.GROUND and player.state_time < 0.2
 	human.suelo_y = player.global_position.y if st == PlayerController.State.GROUND and player.is_on_floor() and player.get_floor_normal().y > 0.995 else -INF
