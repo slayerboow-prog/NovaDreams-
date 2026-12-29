@@ -61,9 +61,9 @@ func pose(rig: BodyRig, p: Pivote, o: Dictionary) -> Array:
 ## DERRAPE en cinco tiempos que se funden: clava el pie de fuera y resbala abierto (`abre`), la mano baja, se comprime mirando ya a
 ## la salida (`carga`) y se dispara (`sale`). Todo se mide con la velocidad y el ángulo de verdad (Pivote.hondo).
 static func agacha(p: Pivote, t: float) -> float:
-	return smoothstep(0.0, p.tb * 0.42, t) * (1.0 - smoothstep(p.ts + 0.02, p.ts + 0.44, t))
+	return smoothstep(-p.tb * 0.06, p.tb * 0.34, t) * lerpf(0.86, 1.0, smoothstep(p.tb * 0.30, p.ts, t)) * (1.0 - smoothstep(p.ts + 0.02, p.ts + 0.44, t))
 static func carga(p: Pivote, t: float) -> float:
-	return smoothstep(p.tb * 0.56, p.ts * 0.97, t) * (1.0 - smoothstep(p.ts, p.ts + 0.20, t))
+	return smoothstep(p.tb * 0.40, p.ts, t) * (1.0 - smoothstep(p.ts, p.ts + 0.20, t))
 static func abre(p: Pivote, t: float) -> float:
 	return smoothstep(0.0, p.tb * 0.34, t) * (1.0 - smoothstep(p.tb * 0.58, p.ts, t))
 
@@ -80,9 +80,9 @@ func _derrapa(p: Pivote, o: Dictionary, t: float) -> Array:
 	var fu := "r" if p.lado > 0.0 else "l"
 	var sg := {"l": -1.0, "r": 1.0}
 	var tira := smoothstep(p.ts, p.ts + 0.12, t) * (1.0 - 0.30 * smoothstep(p.ts + 0.28, p.dur, t))        # el disparo: tronco tendido hacia delante
-	o.pelvis = Vector3(-0.10 - 0.62 * b - 0.16 * c - 0.56 * tira, 0, sg[de] * -0.20 * a)
-	o.spine = Vector3(-0.08 - 0.34 * b - 0.16 * c - 0.26 * tira, giro + sg[fu] * (0.50 * a + 0.26 * c), sg[de] * -0.20 * a)
-	o.neck = Vector3(0.06 + 0.56 * b + 0.16 * c + 0.52 * tira, cab - sg[fu] * (0.42 * a + 0.22 * c), 0)      # la cabeza arriba, mirando a donde va
+	o.pelvis = Vector3(-0.10 - 0.44 * b - 0.10 * c - 0.62 * tira, 0, sg[de] * -0.24 * a)
+	o.spine = Vector3(-0.08 - 0.30 * b - 0.34 * c - 0.22 * tira, giro + sg[fu] * (0.56 * a + 0.40 * c), sg[de] * (-0.24 * a + 0.10 * c))
+	o.neck = Vector3(0.06 + 0.42 * b + 0.28 * c + 0.52 * tira, cab - sg[fu] * (0.46 * a + 0.34 * c), 0)      # la cabeza arriba, mirando a donde va
 	# la mano de dentro baja al suelo casi estirada; al salir se va atrás con la otra
 	var mano := smoothstep(p.tb * 0.12, p.tb * 0.42, t) * (1.0 - smoothstep(p.ts, p.ts + 0.16, t)) * p.hondo
 	var atras := smoothstep(p.ts, p.ts + 0.17, t)
@@ -98,7 +98,7 @@ func _derrapa(p: Pivote, o: Dictionary, t: float) -> Array:
 	var fr := smoothstep(0.0, 0.11, t) * (1.0 - smoothstep(p.tb * 0.55, p.tb, t)) * h
 	var hacia := Basis(Vector3.UP, -ca) * Vector3.BACK      # (en el marco del cuerpo: contra la marcha)
 	var til := Basis(Vector3.UP.cross(hacia).normalized(), 0.44 * fr)
-	return [0.47 * b + 0.09 * c + 0.21 * tira * h, til]
+	return [0.52 * b + 0.14 * c + 0.21 * tira * h, til]
 
 ## Altura del suelo de verdad bajo un punto (rampas, bordillos); si ahí no hay suelo cercano, la del cuerpo
 func _suelo(rig: BodyRig, q: Vector3, tope: float) -> float:

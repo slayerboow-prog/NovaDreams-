@@ -93,7 +93,7 @@ func _tiempos() -> void:
 	if derrape:
 		k = 1.0
 		hondo = smoothstep(1.75, 2.45, absf(ang)) * smoothstep(4.4, 5.8, v0)
-		tb = v0 / lerpf(10.5, 8.3, hondo)
+		tb = v0 / lerpf(12.5, 11.2, hondo)
 		ts = tb * lerpf(0.80, 0.94, hondo)
 		dur = ts + 0.42
 		ve = v0 * 0.96                          # sale con casi todo lo que traía: el impulso es horizontal
@@ -170,9 +170,9 @@ func _s(x: float, a: float, b: float) -> float:
 	return smoothstep(a, b, x / dur)
 
 ## La mirada va primero, luego la cadera y al final los hombros
-func cadera(x: float) -> float: return ang * (smoothstep(0.0, tb * 0.50, x) if derrape else _s(x, 0.08, 0.90))
-func hombros(x: float) -> float: return ang * (smoothstep(-0.02, tb * 0.46, x) if derrape else _s(x, 0.24, 1.04))
-func mirada(x: float) -> float: return ang * (smoothstep(-0.05, tb * 0.34, x) if derrape else _s(x, -0.10, 0.62))
+func cadera(x: float) -> float: return ang * (smoothstep(0.0, tb * 0.64, x) if derrape else _s(x, 0.08, 0.90))
+func hombros(x: float) -> float: return ang * (smoothstep(-0.02, tb * 0.58, x) if derrape else _s(x, 0.24, 1.04))
+func mirada(x: float) -> float: return ang * (smoothstep(-0.05, tb * 0.42, x) if derrape else _s(x, -0.10, 0.62))
 
 func rumbo(x: float) -> Vector3:
 	return d0.rotated(Vector3.UP, cadera(x))

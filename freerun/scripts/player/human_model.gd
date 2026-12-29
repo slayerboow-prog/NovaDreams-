@@ -849,7 +849,9 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 	if capa_w > 0.0 and capa != null:
 		capa.aplica(skeleton, capa_t, capa_w, capa_suelo, capa_rumbo)
 		_ancla_pies()
-		if not capa_ancla.is_empty(): _rodillas_fuera(capa_w * (1.0 - 0.6 * smoothstep(0.5, 1.0, capa_t)))
+		if not capa_ancla.is_empty():
+			_comprime(capa_w)
+			_rodillas_fuera(capa_w * (1.0 - 0.6 * smoothstep(0.5, 1.0, capa_t)))
 	_zancada_real()
 	_brazos_corre()
 	if nuevo and brazos == null:
@@ -1305,6 +1307,40 @@ func _ancla_pies() -> void:
 		var f := (inv.basis * capa_rumbo).normalized()
 		choque._ik("thigh_" + sd, "calf_" + sd, "foot_" + sd, fp.origin + inv.basis * des, rod + f * 0.1)
 		skeleton.set_bone_global_pose(fi, Transform3D(fp.basis, skeleton.get_bone_global_pose(fi).origin))
+
+## MUELLE por encima de la captura: con los pies clavados donde están, la cadera baja y se va atrás (doblan las dos rodillas), la
+## espalda se enrosca y los hombros se tuercen; al soltarse, todo se estira. {baja, atras (m), curva, gira (rad, + hacia la izquierda)}
+const BOLA_ALTO := 0.035
+var muelle := {}
+func _comprime(w: float) -> void:
+	if muelle.is_empty(): return
+	var m := muelle
+	muelle = {}
+	var inv := skeleton.global_transform.affine_inverse()
+	var f := (inv.basis * capa_rumbo).normalized()
+	var pies := {}
+	for sd: String in ["l", "r"]:
+		var pt := skeleton.get_bone_global_pose(skeleton.find_bone("foot_" + sd))
+		var bola := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("ball_" + sd)).origin
+		pt.origin += inv.basis * Vector3.DOWN * maxf(bola.y - capa_suelo.y - BOLA_ALTO, 0.0) * float(m.planta[sd]) * w      # la puntera no se despega hasta que empuja
+		pies[sd] = [pt, skeleton.get_bone_global_pose(skeleton.find_bone("calf_" + sd)).origin]
+	var pi := skeleton.find_bone("pelvis")
+	var pp := skeleton.get_bone_global_pose(pi)
+	# el peso, entre los pies: la cadera no adelanta al pie de delante mientras carga (si no, parece que se cae de bruces)
+	var del := maxf((pies.l[0].origin as Vector3).dot(f), (pies.r[0].origin as Vector3).dot(f))
+	pp.origin -= f * maxf(pp.origin.dot(f) - (del - float(m.detras) * inv.basis.get_scale().x), 0.0) * float(m.apoya) * w
+	pp.origin += (Vector3.DOWN * float(m.baja) - f * float(m.atras)) * w * inv.basis.get_scale().x
+	skeleton.set_bone_global_pose(pi, pp)
+	for sd: String in ["l", "r"]:
+		var fp: Transform3D = pies[sd][0]
+		choque._ik("thigh_" + sd, "calf_" + sd, "foot_" + sd, fp.origin, (pies[sd][1] as Vector3) + f * 0.35)
+		var fi := skeleton.find_bone("foot_" + sd)
+		skeleton.set_bone_global_pose(fi, Transform3D(fp.basis, skeleton.get_bone_global_pose(fi).origin))
+	var lat := Vector3.UP.cross(f).normalized()              # izquierda del atleta: girar + sobre ella inclina hacia delante
+	for q in [["spine_01", 0.30], ["spine_02", 0.36], ["spine_03", 0.34]]:
+		_gira_hueso(q[0], Quaternion(lat, float(m.curva) * q[1] * w) * Quaternion(Vector3.UP, float(m.gira) * q[1] * w))
+	for q in [["neck_01", 0.5], ["Head", 0.5]]:                # la mirada no se cae ni se va con los hombros
+		_gira_hueso(q[0], Quaternion(Vector3.UP, -float(m.gira) * q[1] * w) * Quaternion(lat, -float(m.mira) * q[1] * w))
 
 ## Al salir a correr cada rodilla abre hacia fuera, en línea con la punta de su pie: nunca se mete hacia la otra.
 const RODILLA_FUERA := 0.42              # rad que se abre el muslo respecto a la marcha
