@@ -244,12 +244,11 @@ func _caida() -> void:
 		await get_tree().physics_frame
 	corre = false
 	meta = Vector3.INF
-	for i in 400:
-		if player.global_position.y < -2.0:
-			break
+	var bajo := 0.0
+	for i in 490:                                # puede caer y agarrarse enseguida a un trozo: cuenta lo más bajo que ha llegado
+		bajo = minf(bajo, player.global_position.y)
 		await get_tree().physics_frame
-	await frames(90)
-	ok(player.global_position.y < -2.0, "cae con el puente")
+	ok(bajo < -2.0, "cae con el puente (hasta %.1f m)" % bajo)
 	print("CAE en ", player.global_position.snapped(Vector3.ONE * 0.1), " salud ", game.rpg.health if "rpg" in game and "health" in game.rpg else "?")
 	await foto("k_caida")
 	await frames(60)
@@ -544,6 +543,8 @@ func _remonta(que: String) -> void:
 	if player.global_position.y > -0.3 and player.global_position.x < 0.5 and absf(player.global_position.z) < 3.0:
 		await _sube(Vector3(-1.0, 0, 0), 99.0)      # ha salido por los propios trozos: vuelve al eje del puente
 	await _sube(Vector3(20, 0, 0), -0.2)
+	if player.global_position.y > -0.3 and player.global_position.x <= 0.5:
+		await ve(Vector3(2.0, 0, 0), 0.8)            # ya está arriba, en el arranque del puente: los últimos pasos andando
 	ok(player.global_position.y > -0.3 and player.global_position.x > 0.0, "vuelve a subir y acaba en el Foro (%s, de %s a %s)" % [que, ini.snapped(Vector3.ONE * 0.1), player.global_position.snapped(Vector3.ONE * 0.1)])
 
 ## Empujar de cerca: las palmas están en la piedra, los brazos hacen fuerza y la espalda va recta.
@@ -703,9 +704,11 @@ func _orilla() -> void:
 	meta = Vector3(67.2, 0, 1.0)
 	corre = true
 	for i in 200:
-		if player.global_position.z > -2.95 and player.state == PlayerController.State.GROUND and player.global_position.y > 2.7 and player.global_position.y < 3.2:
+		if player.global_position.z > -2.6 and player.state == PlayerController.State.GROUND and player.global_position.y > 2.7 and player.global_position.y < 3.2:
 			salta = true
 			mantiene = 14
+		if player.state == PlayerController.State.HANG and i % 25 == 0:
+			salta = true                              # si llega con las manos al borde, SALTO otra vez y se sube
 		if player.global_position.y > 3.3 and player.global_position.z > 0.0 and player.state == PlayerController.State.GROUND:
 			break
 		await get_tree().physics_frame

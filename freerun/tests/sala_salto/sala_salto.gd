@@ -35,7 +35,7 @@ func _ready() -> void:
 	g.setup(player)
 	game.router.enabled = true
 	game.router.scripted = func(i: InputIntent, _n: int):
-		i.move = Vector2.ZERO; i.sprint = false; i.jump_held = false; i.tuck = false
+		i.move = Vector2.ZERO; i.sprint = false; i.jump_held = false; i.tuck = false; i.jump_pressed = false; i.one_foot = false; i.cork_request = false
 		if _guion.is_valid(): _guion.call(i)
 	if arg.has("vistas"):
 		await _vistas()
@@ -262,17 +262,18 @@ func _trampas() -> void:
 
 func _espigas() -> void:
 	await pon(Vector3(10.2, 0, 13.0), Vector3.LEFT)
-	var st := {"v": 0, "aire": false, "suelo": 0, "sale": false}
+	var st := {"v": 0, "aire": false, "suelo": 0, "sale": false, "vuela": 0}
 	_guion = func(it: InputIntent):
 		var q := player.global_position
 		var meta: Vector3 = g.espigas[clampi(st.v - (1 if st.aire else 0), 0, 4)].p if st.v < 5 or st.aire and st.v == 5 else Vector3(-8.2, 0, 13.2)
 		if st.v < 6 or st.aire: hacia(it, meta - q, false)
 		var en: bool = player.state == PlayerController.State.AIR
 		if en and not st.aire: st.v += 1
+		st.vuela = st.vuela + 1 if en else 0
 		if not en and st.aire: st.suelo = 0
 		st.aire = en; st.suelo += 1
 		if st.v == 0 and not st.sale and q.x < 8.6: st.sale = true; it.jump_pressed = true
-		if st.v == 1 and en and not player.one_foot_q and player.tricks.air_time > 0.12: it.one_foot = true
+		if st.v == 1 and en and not player.one_foot_q and st.vuela == 8: it.one_foot = true
 		if not en and st.v >= 1 and st.v < 6 and st.suelo == 14: it.jump_pressed = true
 	for i in 700:
 		await paso()
@@ -327,6 +328,7 @@ func _friso() -> void:
 			hacia(it, Vector3(7.0, 0, 17.0) - q, true)
 			if q.z > 14.35 and not st.has("j"): it.jump_pressed = true; st.j = true
 			it.jump_held = true
+		elif player.state == PlayerController.State.CLIMB_UP and q.y > 2.3 and q.x > -0.3: hacia(it, Vector3.LEFT, false)      # de pie en la repisa: por ella hasta el hueco
 		else: hacia(it, Vector3(-1.8, 0, 19.0) - q, false)
 	for i in 1100:
 		await paso()

@@ -95,6 +95,9 @@ func setup(pl: PlayerController) -> void:
 	_columna_sola()
 	_vuelta()
 	k.commit()
+	# el sillar pulido del Templo no se trepa (se saltaría la sala entera y saldría por el techo): cornisas y cantos sí se agarran
+	for b: Node in find_children("*", "StaticBody3D", true, false):
+		b.add_to_group("sin_trepar")
 	for c: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):   # lo menudo no hace sombra (iPhone)
 		if c.get_aabb().size.length() < 1.6 or String(c.get_parent().name).begins_with("Geo") and c.material_override in [k.material("ru_gold"), k.material("ru_dark")]:
 			c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -699,7 +702,7 @@ func _palomar() -> void:
 	_moneda("M2", Vector3(b.x - 0.72, a.y + 1.15, a.z + 1.05))
 	_fuego(Vector3(a.x + 0.4, a.y, a.z + 0.5), 7.0, 2.0)
 
-## La base 27: la única sin columna. Detrás, una rendija a ras de arena; dentro, quien talló las columnas.
+## La base 27: la única sin columna. Detrás, una rendija a ras de arena; dentro, la mano de los Ancestrales.
 func _cripta() -> void:
 	var zc := S1 + GR
 	var a := Vector3(REN_S[0] - 2.2, HON, S1 + 1.5)
@@ -766,8 +769,8 @@ func _moneda(id: String, p: Vector3) -> void:
 	kk.commit()
 	piezas[id] = {"n": n, "p": p - Vector3.UP * 0.9, "m": null, "queda": false}
 
-const VOZ_CANTERO := [["QUIEN TALLÓ", "«Conté veintiséis columnas para el Templo. La mía no lleva peso: está aquí abajo.»"],
-	["QUIEN TALLÓ", "«Si has llegado arrastrándote, ya sabes lo que sabíamos nosotros: se entra agachando la cabeza.»"]]
+const VOZ_ANCESTRAL := [["VOZ ANCESTRAL", "«Antes de la primera estrella, esta mano ya estaba abierta. De ella salió todo lo que pisas.»"],
+	["VOZ ANCESTRAL", "«Veintiséis columnas sostienen la piedra de este Templo. La que falta no es de piedra.»"]]
 func _tick_piezas(dt: float) -> void:
 	var q := to_local(player.global_position)
 	for id: String in piezas:
@@ -778,7 +781,7 @@ func _tick_piezas(dt: float) -> void:
 		_coge(id)
 		suena.emit("chime", 0.8, 1.1)
 		_hecho(id)
-		if id == "R13": voz.emit(VOZ_CANTERO)
+		if id == "R13": voz.emit(VOZ_ANCESTRAL)
 
 func _coge(id: String) -> void:
 	var e: Dictionary = piezas[id]

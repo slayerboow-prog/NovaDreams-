@@ -696,6 +696,8 @@ func _state_ground(dt: float) -> void:
 			target_speed = lerpf(t.run_speed + 0.6, t.sprint_speed, momentum * sprint_allow) * (1.0 + t.flow_speed_bonus * flow_boost * sprint_allow)
 		if stun > 0.0:
 			target_speed *= 0.35
+		if guia != Vector3.INF:
+			target_speed = minf(target_speed, t.walk_speed * 0.95)      # va solo a un mecanismo: frena y llega andando (corriendo daba vueltas alrededor sin acertar)
 		if stick_t > 0.0:
 			target_speed = minf(target_speed, stick_cap)   # recién subido a algo corto: clava los pies
 		if posa_t > 0.0:
@@ -2642,6 +2644,8 @@ func _tick_gestures(dt: float) -> void:
 	if intent.one_foot:
 		# 1 PIE: vale también en mitad de un mortal (esa caída ya es a un pie). Volver a pulsarlo lo quita
 		one_foot_q = not one_foot_q
+		if not rail_hop.is_empty():
+			rail_hop["uno"] = one_foot_q          # pedido en pleno salto de precisión: esa caída es a un pie
 		if not one_foot_q:
 			zancada.a_dos()
 	if state == State.CRASH:
@@ -5468,6 +5472,14 @@ func _rail_hop_tick(dt: float) -> void:
 	if u >= 1.0:
 		rail = h.rail
 		rail_hop = {}
+		if h.get("uno", false) and one_foot_q and rail.is_empty():
+			var trae := ObstacleSensor.flat(velocity)
+			velocity = Vector3.ZERO
+			land_impact = 0.35
+			_set_state(State.GROUND)
+			zancada.recibe(3.0, trae, true, true)          # plantado en una pierna; la carrera se guarda para el siguiente
+			_emit_move("Precision Jump", 1.0, {"difficulty": 0.3})
+			return
 		if air_kind == "long":
 			one_foot_q = false                     # clava los dos pies: acaba la cadena
 			land_timer = 0.0

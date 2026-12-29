@@ -31,6 +31,8 @@ var _rew_t := 0.0
 var _room_t := 0.0
 var _last_room := -1
 var _t := 0.0
+var _pre := Vector2i.ZERO                  # Precursores: los que se llevan y los que hay
+var _pre_t := 0.0
 
 func attach(r: OriginsRun) -> void:
 	run = r
@@ -62,6 +64,10 @@ func flash(s: String) -> void:
 	_flash = s
 	_flash_t = 2.6
 
+func precursor(n: int, de: int) -> void:
+	_pre = Vector2i(n, de)
+	_pre_t = 4.0
+
 func hint(s: String) -> void:
 	_hint = s
 	_hint_t = 2.0
@@ -89,6 +95,7 @@ func _process(dt: float) -> void:
 	_obj_t += dt
 	_flash_t = maxf(_flash_t - dt, 0.0)
 	_hint_t = maxf(_hint_t - dt, 0.0)
+	_pre_t = maxf(_pre_t - dt, 0.0)
 	_card_t += dt
 	_rew_t += dt
 	_room_t += dt
@@ -144,6 +151,8 @@ func _draw() -> void:
 		var a := clampf(_room_t * 3.0, 0, 1) * clampf(4.5 - _room_t, 0, 1)
 		_center("SALA DEL %s" % SealTemple.NAMES[room], size.y * 0.2, int(34 * s), Color(1, 1, 1, a))
 		_center(SealTemple.HINTS[room], size.y * 0.2 + 32 * s, int(19 * s), Color(H.ORO, a))
+	if _pre_t > 0.0:
+		_draw_precursor(s)
 	if _flash_t > 0.0:
 		_center(_flash, size.y * 0.3, int(32 * s), Color(H.ORO, clampf(_flash_t, 0, 1)))
 	if _hint_t > 0.0:
@@ -162,6 +171,21 @@ func _draw() -> void:
 func _center(t: String, y: float, fs: int, c: Color) -> void:
 	H.centro(self, Vector2(size.x * 0.5, y), t, fs, c, 0.03)
 
+## Al coger un Precursor: el cristal en su aro y la cuenta, arriba en el centro
+func _draw_precursor(s: float) -> void:
+	var a := clampf((4.0 - _pre_t) * 6.0, 0, 1) * clampf(_pre_t * 2.0, 0, 1)
+	var t := "%d / %d" % [_pre.x, _pre.y]
+	var w := maxf(H.mide(t, int(26 * s), 0.03), H.mide(Precursores.NOMBRES, int(14 * s), 0.05)) + 92.0 * s
+	var r := Rect2(Vector2((size.x - w) * 0.5, 132 * s), Vector2(w, 60 * s))
+	_panel(r, a)
+	var c := r.position + Vector2(36, 30) * s
+	var late := 1.0 + 0.35 * clampf(_pre_t - 3.6, 0, 0.4) / 0.4
+	draw_arc(c, 18.0 * s * late, 0, TAU, 32, Color(H.ORO, a), 3.0 * s, true)
+	var q := Vector2(7, 13) * s * late
+	draw_colored_polygon(PackedVector2Array([c - Vector2(0, q.y), c + Vector2(q.x, 0), c + Vector2(0, q.y), c - Vector2(q.x, 0)]), Color(SealTemple.BLUE.lightened(0.25), a))
+	H.txt(self, r.position + Vector2(68, 22) * s, Precursores.NOMBRES, int(14 * s), Color(H.ORO, a), 0.05)
+	H.txt(self, r.position + Vector2(68, 49) * s, t, int(26 * s), Color(H.BLANCO, a), 0.03)
+
 func _draw_talk(s: float) -> void:
 	var l: Array = _lines[0]
 	var full := String(l[1])
@@ -170,7 +194,7 @@ func _draw_talk(s: float) -> void:
 	# en el móvil los controles tapan los lados de abajo: el cuadro va centrado y por encima
 	var r := Rect2(Vector2((size.x - w) * 0.5, size.y * 0.7), Vector2(w, 70 * s))
 	_panel(r)
-	var echo := String(l[0]) == "EL ECO"
+	var echo := String(l[0]) in ["EL ECO", Precursores.VOZ]
 	H.txt(self, r.position + Vector2(26, 26) * s, String(l[0]), int(17 * s), SealTemple.BLUE.lightened(0.3) if echo else H.ORO, 0.04)
 	H.txt(self, r.position + Vector2(26, 54) * s, full.left(int(_line_t * LINE_CPS * 1.6)), fs, H.BLANCO, 0.0, 600, false)
 

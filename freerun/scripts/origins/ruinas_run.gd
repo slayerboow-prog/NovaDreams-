@@ -22,6 +22,7 @@ var mec: Mecanismos
 var ext: RuinasExteriores
 var agua: RuinasAgua
 var tajo: TajoCanteros
+var pre: Precursores
 ## Lugares con historia: se nombran la primera vez que se pisan. [centro, radio, nombre, lo que cuenta]
 const LUGARES := [
 	[Vector3(29.5, 0, -7.5), 5.0, "LA GALERÍA DE LOS GUARDIANES", "Tres guardaban el agua del sur. Solo uno sigue en pie… y los carriles llevan a la losa."],
@@ -160,6 +161,9 @@ func _levanta() -> void:
 	tajo = TajoCanteros.new()
 	root.add_child(tajo)
 	tajo.montar(self, (hecho().get("sala1", {}) as Dictionary).duplicate())
+	pre = Precursores.new()
+	root.add_child(pre)
+	pre.montar(self, hecho().get("precursores", []))
 	for p in [[Vector3(20, 3.6, -12.2), 300], [Vector3(32.4, 3.6, 0), 310]]:   # la luz entra en las cámaras cuando se abren
 		var l := OmniLight3D.new()
 		l.position = p[0]
@@ -222,6 +226,7 @@ func _guarda() -> void:
 	s.palancas = _echadas()
 	s.ext = ext.hechos.duplicate()
 	s.sala1 = tajo.marcas.duplicate()
+	s.precursores = pre.cogidos.duplicate()
 	s.time = float(s.get("time", 0.0)) + run_t
 	run_t = 0.0
 	SaveData.records[CLAVE] = s
