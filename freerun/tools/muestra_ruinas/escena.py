@@ -71,7 +71,7 @@ def arco(x0, x1, y, th, h, ws, u):
     slabs(x0, y - th / 2 + .1, x1, y + th / 2 - .1, h + .05)
     solid(x0, y - th / 2, 0, x0 + u - 1.65, y + th / 2, h); solid(x0 + u + 1.65, y - th / 2, 0, x1, y + th / 2, h); solid(x0, y - th / 2, 4.1, x1, y + th / 2, h + .05)
     for q in (-1, 1): solid(x0, y + q * th / 2 - .15, h, x1, y + q * th / 2 + .15, h + .67)
-    for i, m in enumerate((-1.0, 0, 1.0)):   # medallones de los Antiguos
+    for i, m in enumerate((-1.0, 0, 1.0)):   # medallones de los Ancestrales
         for j in range(12): a0, a1 = j / 12 * math.tau, (j + .93) / 12 * math.tau; f = lambda r, a, d: (x0 + u + m * 1.35 + r * math.cos(a), y - th / 2 - d, h - .72 + r * math.sin(a)); r1 = .27 if i != 1 else .36; hexa([f(r1 * .62, a1, .07), f(r1 * .62, a0, .07), f(r1 * .62, a0, 0), f(r1 * .62, a1, 0), f(r1, a1, .07), f(r1, a0, .07), f(r1, a0, 0), f(r1, a1, 0)], .012, 'trim', (0, .5, .7, 0))
 arco(-5.7, 5.7, 11.9, 1.9, 5.6, 2.45, 5.2)
 steps(-.5, 16, 0, 3.2, 4.2, 5.2, math.pi / 2)

@@ -81,7 +81,7 @@ def puerta():
     wall((X + 1.3, a), (X + 1.3, b), Z0, 8.2, ops, .1, dirt=.6, moss=.2, back=2.6, tono=.5); wall((X - 1.3, b), (X - 1.3, a), Z0, 8.2, ops, .1, dirt=.6, moss=.2, back=.1, tono=.5)
     for x, p, q in ((X + 1.3, (X + 1.3, a), (X + 1.3, b)), (X - 1.3, (X - 1.3, b), (X - 1.3, a))): course(p, q, Z0 + 8.1, .3, .5, moss=.2); course(p, q, Z0 + 8.4, .55, .35, l=.9, moss=.3); course(p, q, Z0 + 8.95, .14, .5, l=1.1, moss=.5)
     grid('floor', (X - 1.3, a, Z0 + 8.25), (1, 0, 0), (0, 1, 0), 2.6, 7.2, lambda p, u, v: (0, .5, .5, .3), step=.6)
-    for x in (X - 1.32, X + 1.32):   # signo de los Antiguos sobre el arco
+    for x in (X - 1.32, X + 1.32):   # signo de los Ancestrales sobre el arco
         for d, l in ((-.55, .6), (0, 1.0), (.55, .6)): block(x, Y + d, Z0 + 6.75 + abs(d) * .4, .1, .26, l, 'floor', .02, 0, (0, .1, .9, 0))
     solid(X - 1.3, a, Z0 + 5.6, X + 1.3, b, Z0 + 8.95)
     for s in (-1, 1): solid(X - 1.3, Y + s * 2.95 - .5, Z0, X + 1.3, Y + s * 2.95 + .5, Z0 + 6)

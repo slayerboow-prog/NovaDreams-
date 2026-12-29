@@ -90,7 +90,7 @@ static func entrar(g: Node) -> RuinasRun:
 	if Campana.abierta and float(o.cp[0].x) < 0.0 and not Campana.vista("r_llegada"):
 		o.hud.dialogo.presenta("01_ruinas")          # primera vez: la expedición se abre con Sebastián
 	else:
-		o.hud.title_card("RUINAS OLVIDADAS", "La Puerta del Origen" if float(o.cp[0].x) < 0.0 else "El Tajo de los Canteros")
+		o.hud.title_card("RUINAS OLVIDADAS", "La Puerta del Origen" if float(o.cp[0].x) < 0.0 else "El Tajo de los Ancestrales")
 	if float(o.cp[0].x) < 0.0:
 		o.cuenta("r_llegada")
 	g._prewarm_shaders.call_deferred()

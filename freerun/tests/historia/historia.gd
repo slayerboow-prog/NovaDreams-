@@ -132,7 +132,7 @@ func _juego() -> void:
 		n += 1
 		ok(await oye(["r_agua1", "r_agua2", "r_foro_vivo"][n - 1]), "agua %d de 3" % n)
 	await _pon(TajoCanteros.VUELTA, Vector3.FORWARD)
-	ok(await oye("r_tajo"), "el Tajo de los Canteros")
+	ok(await oye("r_tajo"), "el Tajo de los Ancestrales")
 	run.tajo.entra()
 	ok(await oye("r_sala"), "dentro de la Sala del Salto")
 	run.tajo._logro("parejas")

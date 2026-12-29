@@ -6,5 +6,5 @@ El 29-12-2026 Sebastián decidió que sustituye por completo a la campaña anter
 
 - No se recupera nada de la campaña anterior sin que él lo pida.
 - Los demás documentos de esta carpeta (Ruinas, Templo) siguen valiendo para **niveles, medidas y recorridos**. Si alguno contiene trama antigua, no cuenta como historia.
-- Bruno ya no existe en ORIGINS y el pueblo que levantó el Templo se llama «los Antiguos» (nombre provisional, pendiente de que Sebastián lo apruebe), no «los Trazadores». Donde los documentos de niveles digan otra cosa, vale esto.
+- Bruno ya no existe en ORIGINS y el pueblo que levantó el Templo se llama «los Ancestrales», no «los Trazadores» ni «los Canteros». Donde los documentos de niveles digan otra cosa, vale esto.
 - No se inventa ni se rellena lo que él no haya contado.

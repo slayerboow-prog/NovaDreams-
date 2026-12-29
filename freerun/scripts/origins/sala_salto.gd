@@ -9,7 +9,7 @@ extends Node3D
 ##                            y una esfera que echa a rodar al coger la tercera firma
 ##   LAS ESPIGAS ............ cinco columnas de un palmo: de pie en pie, sin apoyar el segundo
 ##   LA LOSA DEL CORK ....... solo despierta si caes en ella con un cork
-##   LA CRIPTA DEL CANTERO .. secreta: abajo hay una base sin columna y, detrás, una rendija a ras de arena
+##   LA CRIPTA ANCESTRAL .. secreta: abajo hay una base sin columna y, detrás, una rendija a ras de arena
 ##   EL FRISO y EL PALOMAR .. nueve metros colgado por la cornisa del sur, hasta el cuarto de los sellos de barro
 ##   LA COLUMNA SOLA ........ precisión de 3 m a un capitel de 40 cm, con una moneda encima
 ##   EL PASO DE VUELTA ...... se abre con el Sello y une la galería con la puerta
@@ -753,7 +753,7 @@ func _columna_sola() -> void:
 	k.collider(p + Vector3.UP * (HON - 0.32) * 0.5, Vector3(0.4, -HON - 0.32, 0.4))
 	_moneda("M1", p + Vector3.UP * 1.05)
 
-## Moneda de los Antiguos: disco de bronce con su línea, que gira despacio
+## Moneda de los Ancestrales: disco de bronce con su línea, que gira despacio
 func _moneda(id: String, p: Vector3) -> void:
 	var n := Node3D.new()
 	n.position = p
@@ -870,7 +870,7 @@ func puntos() -> Array:
 		["rueda", celda(Vector2i(6, 0)) + Vector3(0, 0, 2.6), 1.6, celda(Vector2i(6, 0)) + Vector3(0, 0, 2.8), Vector3.FORWARD, "EL LABERINTO"],
 		["firma2", celda(Vector2i(3, 2)), 1.2, celda(Vector2i(3, 2)), Vector3.FORWARD, "EL CORREDOR DE LA ESFERA"],
 		["huida", celda(Vector2i(7, 4)), 1.2, celda(Vector2i(7, 4)), Vector3.LEFT, "EL ÚLTIMO TRAMO"],
-		["", Vector3(1.9, HON, 21.0), 2.2, Vector3(1.9, HON, 21.0), Vector3.RIGHT, "LA CRIPTA DEL CANTERO"],
+		["", Vector3(1.9, HON, 21.0), 2.2, Vector3(1.9, HON, 21.0), Vector3.RIGHT, "LA CRIPTA ANCESTRAL"],
 		["", Vector3(-1.8, PAL[2], 19.6), 1.4, Vector3(-1.8, PAL[2], 19.6), Vector3.FORWARD, "EL PALOMAR DEL SELLO"]]
 
 ## Adónde ir ahora (para el rombo) y qué se pide.
@@ -881,7 +881,7 @@ func objetivo() -> Array:
 	var n := firmas.filter(func(e): return e.on).size()
 	if n < 3:
 		var q := to_local(player.global_position)
-		return ["EL LABERINTO", "Enciende las tres firmas del cantero  (%d/3)" % n, celda(Vector2i(6, 0)) + Vector3(0, 1.6, 2.2) if q.z > MZ or q.y > HON + 3.0 else null]
+		return ["EL LABERINTO", "Enciende las tres firmas ancestrales  (%d/3)" % n, celda(Vector2i(6, 0)) + Vector3(0, 1.6, 2.2) if q.z > MZ or q.y > HON + 3.0 else null]
 	if not hechos.has("sello"):
 		return ["EL SELLO DEL SALTO", "La losa de contrapeso sube a la galería", sello.p + Vector3.UP * 1.6 if to_local(player.global_position).y > 4.0 else celda(Vector2i(1, 5)) + Vector3.UP * 1.8]
 	return ["SELLO 1 DE 7", "El paso de la galería baja a la salida. Quedan secretos: %d/9" % secretos(), null]

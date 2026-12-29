@@ -1,4 +1,4 @@
-"""Estatua de los Antiguos, tallada a partir del cuerpo y la ropa del atleta del juego.
+"""Estatua de los Ancestrales, tallada a partir del cuerpo y la ropa del atleta del juego.
 blender -b --python estatua.py -- <atleta.glb> <salida.npz>"""
 import bpy, sys, math, numpy as np
 from mathutils import Matrix, Vector

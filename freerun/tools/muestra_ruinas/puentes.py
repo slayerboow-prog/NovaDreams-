@@ -232,7 +232,7 @@ for w, h, t in ((4.6, .5, 1), (4.2, .3, .93), (3.7, 1.8, 1), (4.1, .22, 1), (4.3
 zz = z; HO = 15.5
 while zz < z + HO - .1:
     hh = min(R.uniform(.85, 1.15), z + HO - zz); s0, s1 = (2.5 - 1.0 * (q - z) / HO for q in (zz, zz + hh)); m = [(-1, -1), (1, -1), (1, 1), (-1, 1)]; hexa([(CX + u * s / 2, v * s / 2, q) for s, q in ((s0, zz), (s1, zz + hh - .014)) for u, v in m], .035, 'trim', (0, .2 + .2 * R.random(), None, .04), .012)
-    if int((zz - z) / 1.0) % 2 == 0 and zz > z + 1:   # relieve de los Antiguos
+    if int((zz - z) / 1.0) % 2 == 0 and zz > z + 1:   # relieve de los Ancestrales
         for u, v, an in ((-1, 0, math.pi / 2), (0, -1, 0), (0, 1, 0)):
             sm = (s0 + s1) / 2; f = sm / 2 + .02; [block(CX + u * f + (0 if u else d), v * f + (d if u else 0), zz + .14 + abs(d) * .5, .16, .09, hh * .55, 'trim', .015, an, (0, .75, .75, 0)) for d in (-.42, -.14, .14, .42)]
     zz += hh
