@@ -15,6 +15,7 @@ La base de datos adaptada (`tools/barcelona/datos` y los ficheros que salen de e
 ## Qué hay para jugar
 - 4 casas en construcción, 4 parques de parkour, 25 edificios con interior, cables, farolas, andamios y grúa.
 - Las 4 casas en construcción sustituyen a edificios reales en su misma planta.
+- Coche a medida (`tools/barcelona/avant.py`): familiar alemán de 2006 sin logotipos ni matrícula, modelado por código a partir de sus medidas. `a4` es el detallado (negro, en la plaza) y `a4b` el ligero, en 8 colores por las calles. Pintura, lunas, pilotos y piezas en `shaders/barcelona/coche_*.gdshader`.
 - Interactivo (`bcn_interactivo.gd`): lo ligero se empuja; coches con alarma; toldos que rebotan; el resto suena, tiembla o suelta algo.
 - Tienda: el tipo sale del comercio real más cercano de OSM; el nombre no se usa.
 
@@ -31,3 +32,5 @@ La base de datos adaptada (`tools/barcelona/datos` y los ficheros que salen de e
 ## Piezas
 - `tools/barcelona/haz.sh`: rehace el mapa. `scripts/barcelona`: carga por sectores y modo. `tests/barcelona`: pruebas con el atleta.
 - Se entra con `BcnRun.entrar(game)`; al salir vuelve la ciudad del juego.
+
+Las fuentes se citan también dentro del mapa, en una línea muy pequeña durante unos segundos al entrar (`BcnRun._cita`).

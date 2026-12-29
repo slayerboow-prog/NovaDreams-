@@ -6,8 +6,10 @@ g = collections.defaultdict(list)
 for k in d.files:
     n, q = k.rsplit('|', 1)
     if q == 'v': s, capa, niv, mat = n.split('|'); g[(s, 'base' if niv in ('base', 'lejos', 'x') else 'det')].append((capa, niv, mat, n))
+SOLO = sys.argv[3].split(',') if len(sys.argv) > 3 else None
 tot = 0; PZ = {k.split('|')[0] for k in d.files if '|x|' in k}
 for (s, tipo), L in sorted(g.items()):
+    if SOLO and s not in SOLO: continue
     objs = []; por = collections.defaultdict(list)
     for capa, niv, mat, n in L: por[f'{capa}_{niv}'].append((mat, n))
     for nom, ms in por.items():
@@ -22,6 +24,8 @@ for (s, tipo), L in sorted(g.items()):
         if U[0] is not None:
             uu = np.vstack(U)[T.ravel()]; uu[:,1] = 1-uu[:,1]; me.uv_layers.new(name='UVMap').data.foreach_set('uv', uu.ravel().astype(np.float32))
         SU = [i for i, (mat, _) in enumerate(ms) if mat in ('chapa', 'vidrio', 'trencadis', 'pluma')]; me.polygons.foreach_set('use_smooth', np.isin(M, SU))
+        if all(n+'|n' in d.files for _, n in ms):      # normales propias (superficies curvas)
+            NN = np.vstack([d[n+'|n'] for _, n in ms]); me.polygons.foreach_set('use_smooth', np.ones(len(T), bool)); me.normals_split_custom_set_from_vertices(np.c_[NN[:,0], -NN[:,2], NN[:,1]].tolist())
         ob = bpy.data.objects.new(nom, me); bpy.context.collection.objects.link(ob); objs.append(ob); tot += len(me.polygons)
     bpy.ops.object.select_all(action='DESELECT')
     for o in objs: o.select_set(True)

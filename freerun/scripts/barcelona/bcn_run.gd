@@ -118,23 +118,25 @@ static func ambiente() -> Environment:
 	e.adjustment_saturation = 1.02 if n else 0.94
 	return e
 
-## Las fuentes se citan al entrar (lo piden sus licencias); el detalle está en docs/BARCELONA.md
+## Las licencias obligan a citar las fuentes: una línea diminuta y casi transparente en la esquina, unos segundos.
+## El detalle completo está en docs/BARCELONA.md
 func _cita() -> void:
 	var c := CanvasLayer.new()
 	c.layer = 60
 	var l := Label.new()
-	l.text = "Mapa © OpenStreetMap contributors (ODbL) · Relieve MDT02 © Instituto Geográfico Nacional (CC BY 4.0) · Materiales: Poly Haven (CC0)"
-	l.add_theme_font_size_override("font_size", 13)
-	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+	l.text = "© OpenStreetMap contributors · IGN · Poly Haven"
+	l.add_theme_font_size_override("font_size", 8)
+	l.modulate.a = 0.35
 	l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	l.offset_top = -24
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.offset_top = -13
+	l.offset_right = -6
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.add_child(l)
 	root.add_child(c)
 	var t := l.create_tween()
-	t.tween_interval(9.0)
-	t.tween_property(l, "modulate:a", 0.0, 1.5)
+	t.tween_interval(5.0)
+	t.tween_property(l, "modulate:a", 0.0, 1.0)
 	t.tween_callback(c.queue_free)
 
 func _teardown() -> void:

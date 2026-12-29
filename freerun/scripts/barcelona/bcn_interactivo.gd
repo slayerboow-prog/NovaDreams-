@@ -9,7 +9,7 @@ const MUEVE := {"silla": [Vector3(0.42, 0.85, 0.45), 4.0, "madera"], "cubo": [Ve
 	"maceta": [Vector3(0.24, 0.35, 0.24), 2.0, "barro"], "pizarra": [Vector3(0.6, 0.98, 0.3), 4.0, "madera"], "cono": [Vector3(0.34, 0.66, 0.34), 1.5, "goma"], "bolsa": [Vector3(0.7, 0.45, 0.6), 3.0, "blando"],
 	"pelota": [Vector3(0.22, 0.22, 0.22), 0.45, "goma"], "saco": [Vector3(0.46, 0.18, 0.7), 12.0, "blando"]}
 ## lo que reacciona en su sitio: [radio, alto, sonido, color de lo que suelta, cuántos, temblor]
-const REACCIONA := {"turismo": [2.4, 1.6, "claxon", Color(0, 0, 0, 0), 0, 0.012], "ranchera": [2.5, 1.7, "claxon", Color(0, 0, 0, 0), 0, 0.012], "taxi": [2.5, 1.7, "claxon", Color(0, 0, 0, 0), 0, 0.012],
+const REACCIONA := {"a4": [2.6, 1.6, "claxon", Color(0, 0, 0, 0), 0, 0.012], "a4b": [2.6, 1.6, "claxon", Color(0, 0, 0, 0), 0, 0.012], "turismo": [2.4, 1.6, "claxon", Color(0, 0, 0, 0), 0, 0.012], "ranchera": [2.5, 1.7, "claxon", Color(0, 0, 0, 0), 0, 0.012], "taxi": [2.5, 1.7, "claxon", Color(0, 0, 0, 0), 0, 0.012],
 	"furgoneta": [2.7, 2.1, "claxon", Color(0, 0, 0, 0), 0, 0.01], "moto": [1.25, 1.2, "claxon", Color(0, 0, 0, 0), 0, 0.02], "coche_tapado": [2.4, 1.6, "blando", Color(0.6, 0.6, 0.62), 8, 0.02],
 	"platano": [0.9, 9.0, "hojas", Color(0.42, 0.45, 0.14), 22, 0.012], "naranjo": [0.9, 3.2, "hojas", Color(0.9, 0.42, 0.05), 12, 0.03], "palmera": [0.8, 9.0, "hojas", Color(0.3, 0.38, 0.14), 8, 0.012], "jardinera": [1.25, 1.2, "hojas", Color(0.85, 0.3, 0.45), 14, 0.02],
 	"flores": [1.2, 1.3, "hojas", Color(0.9, 0.3, 0.55), 26, 0.015], "fruta": [1.2, 1.2, "blando", Color(0.9, 0.42, 0.06), 14, 0.015], "puesto": [1.9, 3.0, "madera", Color(0.8, 0.7, 0.4), 12, 0.008], "quiosco": [1.8, 3.6, "papel", Color(0.95, 0.94, 0.9), 22, 0.006],

@@ -253,7 +253,7 @@ CAL = (1.0, .68, .40)
 INST = collections.defaultdict(lambda: collections.defaultdict(list)); ROM = collections.defaultdict(list); tiendas = []; frentes = []; TOL = []
 CAJAS = {'mupi': (1.34,2.6,.24), 'semaforo': (.16,3.5,.16), 'banderola': (.12,4.6,.12), 'senal': (.1,2.6,.1), 'barrera': (1.54,.83,.6), 'palet': (1.2,.15,1.0), 'ladrillos': (1.1,.72,.9), 'hormigonera': (.95,1.1,.95), 'e_caballo': (.12,.17,.08), 'e_gotica': (.9,1.7,.9), 'e_gato': (.13,.26,.2), 'e_ballena': (.7,.9,.9), 'e_toro': (.24,.38,.22), 'mesa': (.6,.74,.6), 'banco': (1.9,.47,.5), 'buzon': (.46,1.3,.46), 'quiosco': (2.7,2.46,1.9), 'contenedor': (1.5,1.45,1.0), 'jardinera': (1.5,.54,.5), 'puesto': (2.8,.88,1.3), 'flores': (1.8,.6,.9), 'fruta': (1.8,.75,.9), 'fuente': (2.4,.62,2.4), 'platano': (.36,3.4,.36), 'naranjo': (.9,.62,.9), 'palmera': (.36,7.4,.36), 'aparcabici': (1.9,.8,.75), 'armario': (.52,1.12,.43), }
 _c = lambda L, w, hb, H, lu, za: [((0, .55*hb+.05, 0), (w*2, hb*.88, L-.1)), ((0, (hb+H)/2, (lu+za)/2-.05), (w*1.62, H-hb+.02, (lu-za)*.72))]
-COCHES = {'turismo': _c(4.05, .87, .92, 1.46, .92, -1.1), 'ranchera': _c(4.45, .90, .92, 1.55, 1.05, -1.72), 'taxi': _c(4.45, .89, .92, 1.50, 1.05, -1.25), 'furgoneta': [((0, .55, 0), (1.9, .95, 4.8)), ((0, 1.5, -.55), (1.75, .98, 3.6))], 'moto': [((0, .5, -.05), (.4, .85, 1.7))], 'coche_tapado': [((0, .5, 0), (1.8, .95, 4.4)), ((0, 1.15, -.1), (1.5, .55, 2.2))], 'drac': [((.05, .75, .2), (1.0, .9, 2.6)), ((.12, 1.2, 2.2), (.7, .7, 1.1)), ((.3, .5, -1.9), (.55, .5, 2.0))]}
+COCHES = {'a4': [((0, .58, 0), (1.76, .72, 4.5)), ((0, 1.17, -.55), (1.36, .48, 2.55))], 'a4b': [((0, .58, 0), (1.76, .72, 4.5)), ((0, 1.17, -.55), (1.36, .48, 2.55))], 'turismo': _c(4.05, .87, .92, 1.46, .92, -1.1), 'ranchera': _c(4.45, .90, .92, 1.55, 1.05, -1.72), 'taxi': _c(4.45, .89, .92, 1.50, 1.05, -1.25), 'furgoneta': [((0, .55, 0), (1.9, .95, 4.8)), ((0, 1.5, -.55), (1.75, .98, 3.6))], 'moto': [((0, .5, -.05), (.4, .85, 1.7))], 'coche_tapado': [((0, .5, 0), (1.8, .95, 4.4)), ((0, 1.15, -.1), (1.5, .55, 2.2))], 'drac': [((.05, .75, .2), (1.0, .9, 2.6)), ((.12, 1.2, 2.2), (.7, .7, 1.1)), ((.3, .5, -1.9), (.55, .5, 2.0))]}
 def pon(nom, x, z, n, y=None, e=1.0, col=(1,1,1), capa='ambiente'):
     """Pieza repetida del mobiliario (props.py): su cara mira hacia n."""
     y = float(suelo(x, z)) if y is None else y; yaw = math.atan2(n[0], n[1]); s_ = sec(x, z); INST[s_][nom].append([round(q, 3) for q in (x, y, z, yaw, e, *col)])
@@ -1077,6 +1077,21 @@ OCU2 = [(*f, 1.0) for f in fars]+[(gc[0], gc[1], 3.5)]+[(o[0], o[2], 1.0) for o 
 def mete(nom, q, rr, n, eje=1.5, **k):
     if not cabe(q, rr, eje) or (not CZ.is_empty and CZB.contains(Point(q))): return False
     OCU2.append((q[0], q[1], rr)); pon(nom, q[0], q[1], n, **k); return True
+A4C = [(.150,.152,.160), (.62,.64,.66), (.05,.13,.42), (.55,.03,.04), (.36,.38,.40), (.86,.86,.84), (.08,.22,.17), (.44,.40,.33)]      # negro, plata, azul, rojo, gris, blanco, verde, arena
+# --- el coche a medida (avant.py), en la plaza, delante de la salida y de tres cuartos
+def _libre_a4(q, f):
+    c = [q+f*o for o in (-1.7, 0, 1.7)]
+    return all(zona.buffer(-1.5).contains(Point(k)) and tope(np.array([k, k+[1.3, 0], k-[1.3, 0], k+[0, 1.3], k-[0, 1.3]])).max() <= -50 and not any(math.hypot(k[0]-o[0], k[1]-o[1]) < 1.3+o[2] for o in OCU2) and RT.distance(Point(k)) > 2.4 and not CERR.contains(Point(k)) and RES.distance(Point(k)) > 1.4 and PT.query(Point(k).buffer(1.8), predicate='intersects').size == 0 and (CZ.is_empty or not CZB.contains(Point(k))) for k in c)
+A4 = None
+for d_, l_ in sorted(((d_, l_) for d_ in np.arange(8, 23.1, 1.) for l_ in np.arange(-13, 13.1, 1.) if abs(l_) >= 4), key=lambda k: abs(k[0]-17)+abs(abs(k[1])-5.5)):
+    q = mpp+npp*d_+upp*l_; f = npp*math.cos(.75)-upp*math.copysign(math.sin(.75), l_)
+    if _libre_a4(q, f): A4 = [q, f]; [OCU2.append((*(q+f*o), 1.4)) for o in (-1.7, 0, 1.7)]; pon('a4', q[0], q[1], f, col=A4C[0]); print('a4 en', q, 'a', d_, l_); break
+if A4:      # a su lado, el mismo modelo en otros colores
+    lt = np.array([A4[1][1], -A4[1][0]]); fila = lambda g_: [o for o in (3.5, 6.4, 9.3, 12.2) if _libre_a4(A4[0]+lt*o*g_, A4[1])]
+    LADO_A4 = max((1, -1), key=lambda g_: len(fila(g_))); k_ = 1
+    for o in fila(LADO_A4): q = A4[0]+lt*o*LADO_A4; [OCU2.append((*(q+A4[1]*z_), 1.4)) for z_ in (-1.7, 0, 1.7)]; pon('a4b', q[0], q[1], A4[1], col=A4C[k_]); k_ += 1
+    print('a4 en fila', k_)
+if A4 is None: print('Error: a4 sin sitio')
 PARA = [(.93,.90,.82),(.72,.16,.13),(.16,.36,.30),(.95,.75,.35)]
 for c, n, ti, lib, w, u in tiendas:
     c = np.array(c); n = np.array(n); u = np.array(u)
@@ -1098,8 +1113,8 @@ for A_, B_, u, n, l, gy, lib in sorted(frentes, key=lambda f: -f[4]):
     esq += 1
     if esq % 2 == 0:      # fila de coches aparcados en paralelo
         for q in np.arange(3.0, l-2.4, 5.6):
-            nom = random.choices(('turismo', 'ranchera', 'taxi', 'furgoneta', 'coche_tapado'), (5, 3, 2, 2, .5))[0]; c = A_+u*q+n*5.4
-            if all(cabe(c+u*o, 1.1, .1) for o in (-1.6, 0, 1.6)): [OCU2.append((*(c+u*o), 1.2)) for o in (-1.6, 0, 1.6)]; pon(nom, c[0], c[1], u if random.random() < .8 else -u, col=(.95,.72,.05) if nom == 'taxi' else (1,1,1) if nom == 'coche_tapado' else random.choice(COLO)); est['coches'] += 1
+            nom = random.choices(('turismo', 'ranchera', 'taxi', 'furgoneta', 'coche_tapado', 'a4b'), (3, 1, 2, 2, .5, 4))[0]; c = A_+u*q+n*5.4
+            if all(cabe(c+u*o, 1.1, .1) for o in (-1.6, 0, 1.6)): [OCU2.append((*(c+u*o), 1.2)) for o in (-1.6, 0, 1.6)]; pon(nom, c[0], c[1], u if random.random() < .8 else -u, col=(.95,.72,.05) if nom == 'taxi' else (1,1,1) if nom == 'coche_tapado' else random.choice(A4C) if nom == 'a4b' else random.choice(COLO)); est['coches'] += 1
     elif esq % 4 == 1:    # motos en batería
         for q in np.arange(2.0, min(l-1, 9), 1.15): mete('moto', A_+u*q+n*3.9, .5, n, .3, col=random.choice(COLO)) if random.random() < .75 else None
     c = A_+u*(l*.5+1.3)+n*2.9; mete(random.choice(('mupi', 'banderola', 'banderola', 'senal')), c, .7, u, .4, col=(random.randrange(8)/8+.03, 1, 1))
@@ -1297,7 +1312,7 @@ for v in V:
     n = v[5].get('name') or (dato(v).get('name') if v[6] >= 0 else None)
     if n and not any(x['nombre'] == n for x in nom): c = (bl[v[6]][0] if v[6] >= 0 else v[0]).centroid; c = Point(*(np.array(c.coords[0])+desp([c.coords[0]])[0])); nom.append({'nombre': n, 'x': round(c.x, 1), 'z': round(c.y, 1), 'y': round(cot.get(v[6] if v[6] >= 0 else ('v', v[7]), 0), 1)})
 man = {'zona': [LA0, LO0, LA1, LO1], 'giro_grados': math.degrees(GIRO), 'cota_msnm': Y0, 'sector_m': SEC, 'sectores': [list(s) for s in sectores], 'limites': [round(q, 2) for q in zona.bounds], 'contorno': [[round(a, 2), round(b, 2)] for a, b in zona.exterior.coords], 'datos': dict(cuenta), 'estimado': dict(est), 'arboles': arb, 'saltos_de_azotea_directos': saltos, 'sitios': nom, 'atribucion': '© OpenStreetMap contributors (ODbL) · Relieve: MDT02 © Instituto Geográfico Nacional (CC BY 4.0)',
-       'ancho_calle': ANCHO_CALLE, 'salida': [*[round(float(q), 2) for q in mpp+npp*26], round(float(suelo(*(mpp+npp*26))), 2), round(float(-npp[0]), 3), round(float(-npp[1]), 3)], 'secretos': SECR, 'parques': PQ, 'obras': OBR, 'tiendas': [[round(float(q), 2) for q in (*c, *n, ti, lib)] for c, n, ti, lib, w, u in tiendas], 'mapa': [round(bx0, 3), round(bz0, 3), round(LAD, 3)], 'ruta': [[round(a, 1), round(float(suelo(a, b)), 1), round(b, 1)] for a, b in RT.coords], 'grua': [round(float(q), 2) for q in (*gc, gy, HG, *dg)], 'aberturas': [[round(float(q), 2) for q in a] for a in ABE], 'agujeros': [[round(float(q), 2) for q in a] for a in AGU], 'abiertos': [[round(v[0].representative_point().x, 1), round(v[8], 2), round(v[0].representative_point().y, 1), round(v[2], 1)] for v in AB], 'vigas': [[round(float(q), 2) for q in (p[0], y, p[1], *n, g_)] for p, y, n, g_ in vigas], 'cadenas': [[round(float(q), 2) for q in (o[0], t_, o[1], *n, g_, d_, Y_, nb_)] for o, t_, n, g_, d_, Y_, nb_ in cadena],
+       'ancho_calle': ANCHO_CALLE, 'salida': [*[round(float(q), 2) for q in mpp+npp*26], round(float(suelo(*(mpp+npp*26))), 2), round(float(-npp[0]), 3), round(float(-npp[1]), 3)], 'coche': [round(float(q), 2) for q in (*A4[0], *A4[1], LADO_A4)] if A4 else [], 'secretos': SECR, 'parques': PQ, 'obras': OBR, 'tiendas': [[round(float(q), 2) for q in (*c, *n, ti, lib)] for c, n, ti, lib, w, u in tiendas], 'mapa': [round(bx0, 3), round(bz0, 3), round(LAD, 3)], 'ruta': [[round(a, 1), round(float(suelo(a, b)), 1), round(b, 1)] for a, b in RT.coords], 'grua': [round(float(q), 2) for q in (*gc, gy, HG, *dg)], 'aberturas': [[round(float(q), 2) for q in a] for a in ABE], 'agujeros': [[round(float(q), 2) for q in a] for a in AGU], 'abiertos': [[round(v[0].representative_point().x, 1), round(v[8], 2), round(v[0].representative_point().y, 1), round(v[2], 1)] for v in AB], 'vigas': [[round(float(q), 2) for q in (p[0], y, p[1], *n, g_)] for p, y, n, g_ in vigas], 'cadenas': [[round(float(q), 2) for q in (o[0], t_, o[1], *n, g_, d_, Y_, nb_)] for o, t_, n, g_, d_, Y_, nb_ in cadena],
        'red': [[round(float(p[0]), 2), round(float(y), 2), round(float(p[1]), 2), k, round(float(w[0]), 3), round(float(w[1]), 3)] for p, y, k, w in red],
        'azoteas': [[round(v[0].representative_point().x, 2), round(v[8]+v[2], 2), round(v[0].representative_point().y, 2), round(v[0].area, 1), v[7]] for v in base0 if v[3] == 0]}
 json.dump(man, open(OUT+'/distrito.json', 'w'), ensure_ascii=False, indent=0)

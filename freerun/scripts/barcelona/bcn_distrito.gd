@@ -41,8 +41,8 @@ static var _mats := {}
 static var _piezas := {}
 ## hasta dónde se dibuja cada pieza del mobiliario (m)
 const VISTA := {"platano": 170.0, "palmera": 170.0, "naranjo": 110.0, "quiosco": 130.0, "puesto": 120.0, "sombrilla": 100.0, "fuente": 110.0, "contenedor": 80.0,
-	"halo": 130.0, "turismo": 120.0, "ranchera": 120.0, "taxi": 120.0, "furgoneta": 120.0, "coche_tapado": 110.0, "moto": 60.0, "drac": 120.0, "semaforo": 110.0, "bolsa": 45.0, "cono": 45.0, "vapor": 60.0, "farol_pared": 60.0, "clima": 45.0, "persiana": 90.0, "silla": 38.0, "mesa": 45.0, "bici": 45.0, "maceta": 40.0, "colgante": 60.0, "ropa": 60.0, "pizarra": 45.0, "papelera": 50.0}
-const SOMBRA := ["turismo", "ranchera", "taxi", "furgoneta", "coche_tapado", "moto", "drac", "e_caballo", "e_gotica", "e_gato", "e_ballena", "e_toro", "platano", "palmera", "naranjo", "quiosco", "puesto", "sombrilla", "fuente", "contenedor", "banco", "jardinera"]
+	"halo": 130.0, "a4": 150.0, "a4b": 110.0, "turismo": 120.0, "ranchera": 120.0, "taxi": 120.0, "furgoneta": 120.0, "coche_tapado": 110.0, "moto": 60.0, "drac": 120.0, "semaforo": 110.0, "bolsa": 45.0, "cono": 45.0, "vapor": 60.0, "farol_pared": 60.0, "clima": 45.0, "persiana": 90.0, "silla": 38.0, "mesa": 45.0, "bici": 45.0, "maceta": 40.0, "colgante": 60.0, "ropa": 60.0, "pizarra": 45.0, "papelera": 50.0}
+const SOMBRA := ["a4", "a4b", "turismo", "ranchera", "taxi", "furgoneta", "coche_tapado", "moto", "drac", "e_caballo", "e_gotica", "e_gato", "e_ballena", "e_toro", "platano", "palmera", "naranjo", "quiosco", "puesto", "sombrilla", "fuente", "contenedor", "banco", "jardinera"]
 
 static func pieza(n: String) -> Mesh:
 	if not _piezas.has(n) and n in ["halo", "vapor"]:
@@ -113,6 +113,8 @@ static func _especial(n: String) -> Material:
 		"vitral": return _sombreador("vitral")
 		"vitral_n": return _sombreador("vitral", {"claro": 1.0})
 		"chapa": return _sombreador("chapa", {"modo": 0})
+		"c_pintura", "c_cristal", "c_piezas", "c_piloto", "c_sombra":
+			return _sombreador("coche_" + n.substr(2), {} if n == "c_sombra" else {"cielo": load(DIR + ("mat/cielo_noche.hdr" if noche else "mat/cielo.hdr")), "fuerza_cielo": 0.55 if noche else 1.05, "aire": Vector3(0.24, 0.23, 0.30) if noche else Vector3(0.80, 0.82, 0.88)})
 		"vidrio": return _sombreador("chapa", {"modo": 1})
 		"goma": return _sombreador("chapa", {"modo": 2})
 		"cromo", "cromo_o": return _sombreador("chapa", {"modo": 3})
