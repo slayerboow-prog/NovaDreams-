@@ -1,0 +1,27 @@
+class_name DialogoMision
+extends Dialogo
+## Conversaciones de una misión con los retratos y la caja de la campaña (Dialogo), pero con los textos de la propia misión:
+## no dependen de que la campaña esté abierta y se pueden volver a oír si se repite la misión.
+
+var dichas := {}
+
+func di(id: String, urgente := false) -> bool:
+	if dichas.has(id) or Guion.escena(id).is_empty():
+		return false
+	dichas[id] = true
+	if urgente:
+		_cola.clear()
+		if _id != "":                       # corta lo que se estuviera diciendo
+			_id = ""
+			_voz.stop()
+		_cola.push_front(id)
+	else:
+		_cola.append(id)
+	return true
+
+## Cuando habla el atleta, mueve la boca
+func _compone() -> void:
+	super._compone()
+	var l := linea()
+	if l.size() > 1 and String(l[0]) == "MÁXIMO" and is_instance_valid(AtletaMirada.mio):
+		AtletaMirada.mio.decir(String(l[1]), minf(_dura - 0.5, String(l[1]).length() * 0.075))
