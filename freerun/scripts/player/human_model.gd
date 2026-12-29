@@ -717,7 +717,7 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 	if skeleton == null:
 		return
 	_huesos_a_medida()
-	_corre = move_toward(_corre, maxf(zancada, zanc_w) * (1.0 - clampf(grip, 0.0, 1.0)), (18.0 if pasando else 6.0) * get_process_delta_time())
+	_corre = move_toward(_corre, maxf(maxf(zancada, zanc_w), sale_w) * (1.0 - clampf(grip, 0.0, 1.0)), (18.0 if pasando or sale_w > _corre else 6.0) * get_process_delta_time())
 	if _finger_bones.is_empty():
 		for sd in ["l", "r"]:
 			for f in FINGERS:
@@ -916,6 +916,7 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 	_une_posturas(get_process_delta_time())
 	if nuevo:
 		if fluidez == null: fluidez = AtletaFluidez.new(skeleton)
+		fluidez.prisa = prisa
 		fluidez.aplica(jugador, apoyado or en_vuelta or calma > 0.0 or not limit_enabled, get_process_delta_time(), fijas)
 	if (maxf(zanc_w, capa_w) > 0.0 or recien) and suelo_y > -INF and choque: _piernas_vivas(1.0)
 	# Proporciones cartoon: cabeza y manos algo mayores (el cuerpo no cambia)
@@ -1011,6 +1012,7 @@ func _une_posturas(dt: float) -> void:
 var _hombros := []
 var inercia: AtletaInercia
 var fluidez: AtletaFluidez
+var prisa := 1.0
 var calma := 0.0                      # s que quedan de caída y recuperación: los codos giran sin saltos
 var manos_firmes := false               # caída a cuatro patas: las palmas quedan donde se han apoyado
 var _firme := {}
@@ -1343,7 +1345,7 @@ func _comprime(w: float) -> void:
 		_gira_hueso(q[0], Quaternion(Vector3.UP, -float(m.gira) * q[1] * w) * Quaternion(lat, -float(m.mira) * q[1] * w))
 
 ## Al salir a correr cada rodilla abre hacia fuera, en línea con la punta de su pie: nunca se mete hacia la otra.
-const RODILLA_FUERA := 0.42              # rad que se abre el muslo respecto a la marcha
+const RODILLA_FUERA := 0.16              # rad que se abre el muslo respecto a la marcha
 func _rodillas_fuera(w: float) -> void:
 	var inv := skeleton.global_transform.affine_inverse()
 	var f := (inv.basis * capa_rumbo).normalized()
@@ -1744,6 +1746,7 @@ func _protege(sd: String, w: float) -> void:
 ## Mano al correr: prolongación recta del antebrazo, el pulgar hacia arriba (mira al hombro con el codo a 90°) y la palma
 ## hacia el cuerpo. Gira el antebrazo, no la muñeca.
 var _corre := 0.0
+var sale_w := 0.0                       # arrancando: la mano ya va de canto, con la palma hacia el muslo, lista para tirar
 func _mano_corre() -> void:
 	for sd in ["l", "r"]:
 		var libre := _corre * (1.0 - clampf((mano_fija.x if sd == "l" else mano_fija.y) * 2.5, 0.0, 1.0))      # apoyada en algo: manda la palma
@@ -1754,18 +1757,22 @@ func _mano_corre() -> void:
 		var hp := skeleton.get_bone_global_pose(hi)
 		var hombro := skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_" + sd)).origin
 		var fa := (hp.origin - lp.origin).normalized()
+		# la palma mira al muslo: el pulgar arriba con el codo doblado y delante con el brazo colgando
+		var der := skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_r")).origin - skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_l")).origin
+		var dentro := der.normalized().cross(fa)
 		var arriba := hombro - lp.origin
 		arriba -= fa * arriba.dot(fa)
-		if arriba.length() < 0.05:
-			continue
-		arriba = arriba.normalized()
+		var dobla := smoothstep(0.05, 0.16, arriba.length())
+		if dentro.length() > 0.2: arriba = dentro.normalized().lerp(arriba.normalized(), dobla * (1.0 - sale_w))
+		elif arriba.length() < 0.05: continue
+		arriba = (arriba - fa * arriba.dot(fa)).normalized()
 		var hr := skeleton.get_bone_rest(hi).basis
 		var i := skeleton.get_bone_rest(skeleton.find_bone("index_01_" + sd)).origin
 		var q := skeleton.get_bone_rest(skeleton.find_bone("pinky_01_" + sd)).origin
 		var recta := lp.basis.orthonormalized() * hr.orthonormalized()
 		var canto := recta * (i - q)
 		canto = (canto - fa * canto.dot(fa)).normalized()
-		var gira := Basis(fa, clampf(canto.signed_angle_to(arriba, fa), -1.3, 1.3) * libre)
+		var gira := Basis(fa, clampf(canto.signed_angle_to(arriba, fa), -1.3 - 0.5 * sale_w, 1.3 + 0.5 * sale_w) * libre)
 		lp.basis = gira * lp.basis
 		skeleton.set_bone_global_pose(li, lp)
 		recta = lp.basis.orthonormalized() * hr.orthonormalized()

@@ -586,6 +586,8 @@ func _process(dt: float) -> void:
 				_prec_carga = true
 			elif player.jump_load > 0.0:
 				drop = _load_pose(target)
+				if player.punteo_v > 0.0: drop -= _punteo(target)
+				else: _pun_x = 0.0
 				if player.jump_flip == "chutada" and not player.patea_uno():
 					# entra en diagonal: el cuerpo gira los 45° durante el paso
 					tilt = Basis(Vector3.UP, (1.0 if player.cork_side >= 0 else -1.0) * TrickSystem.CHUTADA_TURN * _smooth((1.0 - player.jump_load / maxf(player.jump_load_total, 0.01)) / 0.8)) * tilt
@@ -1400,7 +1402,9 @@ func _capa_caida(st: int) -> void:
 		zm = _smooth((player.speed() - 3.0) / 1.6) * smoothstep(0.35, 0.95, _tronco_libre)
 		for x in [human.escalera, human.subida, human.muro]:
 			if x: zm *= 1.0 - float(x.w)
-	human.zanc_w = move_toward(human.zanc_w, zm, dt / (0.16 if st == PlayerController.State.GROUND else 0.08))
+	var puntea := st == PlayerController.State.GROUND and player.punteo_v > 0.0
+	human.prisa = 2.8 if puntea else 1.0
+	human.zanc_w = move_toward(human.zanc_w, zm, dt / (0.09 if puntea else 0.16 if st == PlayerController.State.GROUND else 0.08))
 	if human.zanc_w > 0.0:
 		if _fase_izq < 0.0: _fase_izq = _busca_fase_izq()
 		human.zanc_fase = (phase - _fase_izq) / TAU + ESPRINT_IZQ
@@ -1409,6 +1413,7 @@ func _capa_caida(st: int) -> void:
 		human.zanc_rumbo = -global_basis.orthonormalized().z
 	# braceo: en la salida lo marca cada despegue; corriendo, la propia zancada
 	var enc := st == PlayerController.State.GROUND and player.arrancada.activo and player.jump_load <= 0.0
+	human.sale_w = move_toward(human.sale_w, 1.0 if enc else 0.0, dt / (0.10 if enc else 0.25))
 	human.braceo_w = move_toward(human.braceo_w, 1.0 if enc else zm, dt / (0.13 if st == PlayerController.State.GROUND else 0.08))
 	if enc:
 		human.braceo = arranca.braceo(player.arrancada)
@@ -3739,7 +3744,7 @@ func trick_kind(tr: TrickSystem) -> String:
 		"front":
 			if twisting:
 				return "twist"
-			return "webster" if moving else "front"
+			return "webster" if moving and not player.a_dos_pies else "front"      # punteando, las dos piernas empujan juntas
 		"side":
 			if twisting:
 				return "twist"
@@ -4917,23 +4922,23 @@ func _load_pose(p: Dictionary) -> float:
 			# y los brazos lanzados hacia arriba. Nada de tumbarse aún: primero se sube.
 			var de := "r" if side > 0.0 else "l"            # la del lado hacia el que gira
 			var fu := "l" if side > 0.0 else "r"
-			var baj := _smooth(prog / 0.45)
-			var emp := _smooth((prog - 0.55) / 0.45)
+			var baj := _smooth(prog / 0.58)
+			var emp := _smooth((prog - 0.66) / 0.34)
 			var fl := baj * (1.0 - 0.85 * emp)
-			vals.spine = Vector3(-0.42 * fl - 0.06 * baj, 0, 0.05 * side * emp)
+			vals.spine = Vector3(-0.52 * fl - 0.06 * baj, 0, 0.05 * side * emp)
 			vals.neck = Vector3(0.22 * fl, 0.25 * side * baj, 0)
 			for sd in ["l", "r"]:
 				var o := -1.0 if sd == "l" else 1.0
-				vals["hip_" + sd] = Vector3(1.02 * fl, 0, 0.2 * o * baj)
-				vals["knee_" + sd] = Vector3(-1.5 * fl - 0.08, 0, 0)
+				vals["hip_" + sd] = Vector3(1.22 * fl, 0, 0.2 * o * baj)
+				vals["knee_" + sd] = Vector3(-1.85 * fl - 0.08, 0, 0)
 			var br := lerpf(lerpf(0.2, -0.75, baj), 2.75, emp)
 			vals["shoulder_" + fu] = Vector3(br + 0.1 * emp, 0, -lerpf(0.3, 0.1, emp) * side)
 			vals["shoulder_" + de] = Vector3(lerpf(br, 2.35, emp * 0.6), 0, lerpf(0.3, 0.3, emp) * side)
 			vals["elbow_" + fu] = Vector3(lerpf(0.75, 0.2, emp), 0, 0)
 			vals["elbow_" + de] = Vector3(lerpf(0.75, 0.45, emp), 0, 0)
-			_force_blend = 40.0
+			_force_blend = lerpf(15.0, 40.0, _smooth(prog / 0.45))      # entra en la flexión sin salto desde lo que estuviera haciendo
 			_apply(p, vals, 1.0)
-			return 0.2 * fl
+			return _baja_piernas(vals)
 		"aerial":
 			# Zancada: pierna delantera flexionada, la de atrás estirada, tronco que cae y brazos barriendo
 			vals.spine = Vector3(-0.85 * down, 0.2 * down, 0)
@@ -4956,7 +4961,52 @@ func _load_pose(p: Dictionary) -> float:
 			if sec in [-1, -3]:
 				vals.spine.y = 0.35 * side * down       # cork: carga ligeramente girada
 	_apply(p, vals, 1.0)
-	return (0.24 * depth) * down
+	return _baja_piernas(vals)
+
+## PUNTEO de un mortal en carrera: un paso bajo con las piernas cambiando, los dos pies se clavan por delante de la cadera y
+## el cuerpo les pasa por encima mientras empuja. Devuelve lo que sube la cadera en ese paso (m).
+const PUN_PISA := 0.42
+const PUN_DELANTE := 0.25
+var _pun_x := 0.0                        # m que van los pies por delante de la cadera, en el sentido de la carrera
+func _punteo(p: Dictionary) -> float:
+	var u := player.punteo_u()
+	var v := player.horizontal_velocity()
+	if v.length() < 0.3: return 0.0
+	var d := v.normalized()
+	var a := 0.0
+	if u < PUN_PISA:
+		_pun_x = PUN_DELANTE * _smooth(u / PUN_PISA)
+		a = sin(PI * u / PUN_PISA)
+	else: _pun_x = maxf(_pun_x - v.length() * get_process_delta_time(), -0.24)
+	var de := player.facing.cross(Vector3.UP)
+	var ang := Vector3(d.dot(player.facing), 0, d.dot(de)) * (_pun_x / 0.80)
+	var pri := "r" if player.side_axis.dot(Vector3.UP.cross(d)) >= 0.0 else "l"      # la pierna que entra primero
+	var baja := 0.0
+	if not player.jump_flip.ends_with("side"):      # el lateral ya trae su sentadilla; atrás y adelante la hacen aquí
+		var fl := _smooth((u - 0.12) / 0.40) * (1.0 - _smooth((u - 0.68) / 0.32))
+		var b0 := _baja_piernas(p)
+		var fal := clampf((1.75 + (p["knee_l"] as Vector3).x) / 1.05, 0.0, 1.0)      # sólo lo que le falte a la postura para sentarse
+		_force_blend = lerpf(15.0, 40.0, _smooth(u / 0.45))
+		for sd: String in ["l", "r"]:
+			p["hip_" + sd] = (p["hip_" + sd] as Vector3) + Vector3(0.62 * fl * fal, 0, 0)
+			p["knee_" + sd] = (p["knee_" + sd] as Vector3) + Vector3(-1.05 * fl * fal, 0, 0)
+		baja = maxf(_baja_piernas(p) - b0, 0.0)
+		if player.jump_flip.ends_with("back"): p.spine = (p.get("spine", Vector3.ZERO) as Vector3) + Vector3(0.22 * _smooth(u / 0.5), 0, 0)      # frena con el pecho arriba
+	for sd: String in ["l", "r"]:
+		var h: Vector3 = p.get("hip_" + sd, Vector3.ZERO)
+		var k: Vector3 = p.get("knee_" + sd, Vector3.ZERO)
+		var o := 1.0 if sd == pri else -1.0
+		p["hip_" + sd] = h + Vector3(ang.x + 0.32 * o * a, 0, ang.z)
+		p["knee_" + sd] = k + Vector3(-0.35 * a if o > 0.0 else -0.55 * a, 0, 0)
+	return 0.07 * a - baja
+
+## Lo que baja la cadera con las piernas así dobladas y los pies en el suelo (manda la más estirada)
+func _baja_piernas(v: Dictionary) -> float:
+	var b := 9.0
+	for sd: String in ["l", "r"]:
+		var h: float = (v["hip_" + sd] as Vector3).x
+		b = minf(b, 0.43 * (1.0 - cos(h)) + 0.43 * (1.0 - cos(-(v["knee_" + sd] as Vector3).x - h)))
+	return b
 ## Salida del kong: las piernas pasan por delante recogidas, listas para recibir.
 ## Plancha de un kong real: brazos por delante con los codos sueltos, mirada al obstáculo, espalda
 ## algo arqueada, cadera ligeramente flexionada y las piernas escalonadas (la de impulso estirada

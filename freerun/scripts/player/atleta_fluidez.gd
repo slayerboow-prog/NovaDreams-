@@ -16,6 +16,7 @@ const CADENA := ["t", "l", "r", "pl", "pr"]
 
 var sk: Skeleton3D
 var _grupo: Array[String] = []
+var prisa := 1.0                       # al flexionar para un mortal las piernas llegan antes: retrasadas, los pies se hundían y no se veía la flexión
 var saltos := 0                        # cuántos ha suavizado (pruebas)
 var _b := PackedInt32Array()
 var _q1: Array[Quaternion] = []        # lo que pedía la postura en el paso anterior
@@ -65,7 +66,7 @@ func aplica(jug: Vector3, libre: bool, dt: float, fijas := {}) -> void:
 				_des[k] = d; _t[k] = 0.0; saltos += 1
 			if _t[k] < TIEMPO:
 				s = (Quaternion.IDENTITY.slerp(_des[k], 1.0 - smoothstep(0.0, TIEMPO, _t[k])) * q).normalized()
-				_t[k] += dt * (3.0 if fijas.has(_grupo[k]) else 1.0)
+				_t[k] += dt * (3.0 if fijas.has(_grupo[k]) else prisa)
 				sk.set_bone_pose_rotation(_b[k], g.inverse() * s if k == 0 else s)
 		else:
 			_t[k] = TIEMPO

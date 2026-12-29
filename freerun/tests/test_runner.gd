@@ -149,7 +149,7 @@ func run(script: Callable, max_frames: int, cond := Callable()) -> int:
 	_script = script
 	for i in max_frames:
 		await get_tree().physics_frame
-		if cond.is_valid() and cond.call():
+		if cond.is_valid() and player.jump_load <= 0.0 and cond.call():      # flexionando para saltar, el movimiento aún no ha empezado
 			_script = Callable()
 			return i
 	_script = Callable()
@@ -1203,7 +1203,7 @@ func t_dual_stick() -> void:
 			i.jump_pressed = f == 0
 			i.jump_held = f < 3
 			i.flick = Vector2(0, -1) if f == 6 else Vector2.ZERO
-			i.rot = Vector2(0, -amount) if f >= 6 else Vector2.ZERO, 22)
+			i.rot = Vector2(0, -amount) if f >= 6 else Vector2.ZERO, 32)      # flexiona 0,24 s antes de salir
 		rates.append(absf(player.tricks.pitch_rate))
 	check("Doble joystick: inclinar a fondo gira más rápido que soltar (hasta el límite humano)", rates[1] > rates[0] * 1.08, "%.1f vs %.1f rad/s" % [rates[1], rates[0]])
 	# Tirar en contra frena
@@ -1212,7 +1212,7 @@ func t_dual_stick() -> void:
 		i.jump_pressed = f == 0
 		i.jump_held = f < 3
 		i.flick = Vector2(0, -1) if f == 6 else Vector2.ZERO
-		i.rot = Vector2(0, 1) if f >= 9 else Vector2.ZERO, 22)
+		i.rot = Vector2(0, 1) if f >= 9 else Vector2.ZERO, 32)
 	check("Doble joystick: tirar en contra frena el giro", absf(player.tricks.pitch_rate) < rates[0], "%.1f rad/s" % absf(player.tricks.pitch_rate))
 	await run(func(i, f): i.rot = Vector2.ZERO, 90, func(): return player.state != PlayerController.State.AIR)
 
@@ -1364,7 +1364,7 @@ func t_tirabuzon_atras() -> void:
 			if u > caso[2] - 0.12 * caso[2] and player.time_to_ground() > 0.06: st.fin = minf(st.fin, rod)
 			st.cuello = maxf(st.cuello, absf((rig.pose.neck as Vector3).y)), 260,
 			func(): return _f > t0 + 20 and player.state == PlayerController.State.GROUND)
-		var ok: bool = absf(st.tw - caso[2]) < 0.1 and st.cuello > 0.6 and st.sale < 0.85 and (st.bola > 1.4 if caso[2] == 1 else st.bola < 0.75) and st.fin < 0.6
+		var ok: bool = absf(st.tw - caso[2]) < 0.1 and st.cuello > 0.6 and st.sale < 0.85 and (st.bola > 1.4 if caso[2] == 1 else st.bola < 0.75) and st.fin < 0.62      # el vuelo dura un 6 % menos: el salto se bajó a petición del usuario
 		check("Tirabuzón atrás de %d: forma del cuerpo y cabeza" % (360 * int(caso[2])), ok, str(st))
 	Settings.trick_controls = old
 
@@ -3888,8 +3888,8 @@ func t_twist_wrap() -> void:
 	await run(func(i, f):
 		i.stick_twist = true
 		i.jump_pressed = f == 0; i.flick = Vector2(0, -1) if f == 0 else Vector2.ZERO
-		i.tuck = f < 12; i.jump_held = i.tuck
-		i.twist = 1.0 if f >= 10 and f < 36 else 0.0
+		i.tuck = f < 19; i.jump_held = i.tuck
+		i.twist = 1.0 if f >= 17 and f < 43 else 0.0
 		if player.state == PlayerController.State.AIR and rig._wrap_s > 0.95:
 			var d := maxf(rig.limb_end("hl").distance_to(rig.chest_grip("l")), rig.limb_end("hr").distance_to(rig.chest_grip("r")))
 			r.best = minf(r.best, d)
@@ -4301,13 +4301,13 @@ func t_pulso_giro() -> void:
 				# lo que dura cada frenazo, en segundos reales (con el tiempo frenado, cada paso sigue siendo 1/60 s de reloj)
 				st.lento = float(st.get("lento", 0.0)) + 1.0 / 60.0 if Engine.time_scale < 0.97 else 0.0
 				st.peor = maxf(st.peor, st.lento)
-				if u > suelta - 0.07 and Engine.time_scale < 0.45: st.sol = true
+				if u > suelta - 0.07 and Engine.time_scale < 0.5: st.sol = true
 				else:
 					i.twist = 1.0; i.twist_held = true
 			st.fin = player.tricks.total.twist if player.state == PlayerController.State.AIR else st.fin,
 			900, func(): return not landings.is_empty() or player.global_position.y < 62.0 and suelta > 1.5)
 		await frames(40)
-		check("Pulso de cámara lenta: frena en la marca (%.2f) y suelta entre marcas (%.2f)" % [st.marca, st.entre], st.marca < 0.45 and st.entre > 0.7 and Engine.time_scale > 0.98, str(st))
+		check("Pulso de cámara lenta: frena en la marca (%.2f) y suelta entre marcas (%.2f)" % [st.marca, st.entre], st.marca < 0.5 and st.entre > 0.7 and Engine.time_scale > 0.98, str(st))
 		check("  soltando en el pulso de %.1f giros se queda clavado (%.2f)" % [suelta, absf(st.fin) / TAU], st.sol and absf(absf(st.fin) / TAU - suelta) < 0.04 and (suelta > 1.5 or landings.size() > 0 and landings[-1].quality != "crash"), str(landings.map(func(l): return [l.quality, l.trick.get("name", "")])))
 		check("  y dura como mucho medio segundo (%.2f s)" % st.peor, st.peor > 0.02 and st.peor <= 0.52, "")
 	# hacia atrás no hay ayuda de medio giro: el tiempo sólo se frena al llegar a la vuelta completa
@@ -7845,7 +7845,7 @@ func t_edge_and_takeoff() -> void:
 		func(): return _f > 10 and player.state == PlayerController.State.GROUND)
 	await run(func(i, f): pass, 20)
 	check("Cámara de despegue: tiempo al %.2f, plano lateral %.2f, control estable (yaw %.3f)" % [tk.min, tk.cam, tk.yaw],
-		tk.min < 0.4 and tk.cam > 0.8 and tk.yaw < 0.01, "")
+		tk.min < 0.5 and tk.cam > 0.8 and tk.yaw < 0.01, "")
 	check("Cámara de despegue: el mortal sale y cae limpio, y todo vuelve a la normalidad",
 		"Backflip" in moves and landings.size() > 0 and landings[-1].quality in ["perfect", "clean"] and Engine.time_scale == 1.0 and game.camera.takeoff == 0.0, str(landings.map(func(l): return l.quality)))
 	Settings.takeoff_cam = false
@@ -7869,7 +7869,7 @@ func t_slow_motion() -> void:
 		func(): return sm.t1 >= 0 and player.state == PlayerController.State.GROUND)
 	var dur: float = sm.dur if sm.t1 >= 0 else -1.0
 	check("Cámara lenta: al empezar el mortal el tiempo va a %.2f y dura %.2f s reales" % [sm.min, dur],
-		sm.min < 0.45 and dur > 1.2 and dur < 1.8, "")
+		sm.min < 0.55 and dur > 0.3 and dur <= 0.55, "")      # el usuario la quiere corta: medio segundo como mucho
 	check("Cámara lenta: el mortal sale igual y cae limpio (%s)" % str(landings.map(func(l): return l.quality)),
 		"Backflip" in moves and landings.size() > 0 and landings[-1].quality in ["perfect", "clean"], str(moves))
 	check("Cámara lenta: el encuadre se cierra un poco y vuelve (fov mín %.1f, ahora %.1f)" % [sm.fov, game.camera.cam.fov],

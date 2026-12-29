@@ -222,6 +222,7 @@ func _process_modification() -> void:
 			m.set_shader_parameter("pomulo", clampf(son * 1.9, 0.0, 1.15))
 		if con_musculos:
 			m.set_shader_parameter("mus_n", mu.size())
+			m.set_shader_parameter("fiera", musculos.fiera)
 			if not mu.is_empty(): m.set_shader_parameter("mus", mu)
 		if m == pestanas:      # las cejas en 3D van con la piel
 			m.set_shader_parameter("a_reposo", a)
@@ -246,6 +247,7 @@ func _process_modification() -> void:
 		m.visible = abre
 	if abre:
 		_dientes.set_shader_parameter("boca", boca)
+		_dientes.set_shader_parameter("fiera", musculos.fiera if con_musculos else Vector2.ZERO)
 		_dientes.set_shader_parameter("grito", smoothstep(0.55, 0.95, float(g[0])) if con_musculos else 0.0)
 		_dientes.set_shader_parameter("risa", smoothstep(0.30, 0.80, son * 1.9))
 		_dientes.set_shader_parameter("hueco", clampf(hueco, 0.0, 25.0))
@@ -304,11 +306,13 @@ var _entorna := 0.0
 func _tira(dt: float) -> void:
 	var m := musculos
 	if not m.fijo:
-		var ga := _grito()
+		var ga := _ga
 		var n := {}
 		if ga.x > 0.0:
-			n["concentrado"] = ga.x * (1.0 - ga.y)
-			n["grito"] = ga.y
+			n["concentrado"] = ga.x * (1.0 - ga.w) * (1.0 - ga.y - ga.z)
+			n["aprieta"] = ga.x * ga.w * (1.0 - ga.y - ga.z)
+			n["grito_i"] = ga.x * ga.z
+			n["grito_a"] = ga.x * ga.y
 		else:
 			n["concentrado"] = clampf(float(gesto[3]), 0.0, 1.0) * 0.75
 			n["sorpresa"] = clampf(float(gesto[2]), 0.0, 1.0) * 0.55
@@ -408,14 +412,16 @@ func _gestos(dt: float) -> void:
 			0: son = maxf(son, fuerza * 0.62 * (1.0 - 0.6 * busca)); boca = maxf(boca, fuerza * 0.05)      # aprieta los dientes
 			1: mor = fuerza * 0.65; boca = maxf(boca, fuerza * 0.12)                                       # sopla
 			2: boca = maxf(boca, fuerza * 0.62 * (1.0 - busca)); son = maxf(son, fuerza * 0.22)                              # grito corto
-	var ga := _grito()
+	_ga = _grito(dt)
+	var ga := _ga
 	if ga.x > 0.0:                    # arrancada y cambio de sentido: serio mientras se prepara, grito (sin voz) al salir disparado
 		cen = maxf(cen, 0.85 * ga.x)
 		cej = minf(cej, 0.1)
-		son = lerpf(son, 0.30 * ga.y, ga.x)
-		boca = lerpf(boca, 0.95 * ga.y, ga.x)
+		var apr := ga.w * (1.0 - ga.y - ga.z)
+		son = lerpf(son, 0.30 * ga.y + 0.55 * ga.z + 0.12 * apr, ga.x)
+		boca = lerpf(boca, 0.95 * ga.y + 0.24 * ga.z + 0.05 * apr, ga.x)
 		mor = 0.0
-		aprieta = lerpf(aprieta, 0.55 * (1.0 - ga.y), ga.x)
+		aprieta = lerpf(aprieta, 0.55 * (1.0 - ga.w) * (1.0 - ga.y - ga.z), ga.x)
 		ent = maxf(ent, lerpf(0.22, 0.34, ga.y) * ga.x)
 	if _cae_t < 0.75:
 		var toca := (1.0 - smoothstep(0.08, 0.24, _cae_t)) * _cae_f
@@ -470,16 +476,28 @@ func _gestos(dt: float) -> void:
 	labios.w = maxf(labios.w, aprieta * (1.0 - smoothstep(0.04, 0.2, boca)))
 	lengua = lengua.lerp(Vector2(0.10 + 0.25 * tr, -0.15), k)
 
-## (cuánto manda el gesto, cuánto grita)
-func _grito() -> Vector2:
-	if jugador == null or not is_instance_valid(jugador): return Vector2.ZERO
+## Salida disparada: ceño y dientes apretados mientras carga; al despegar, «YYY…» con los dientes a la vista y «…HAAAA» a boca llena.
+## (cuánto manda, HAAA, YYY, dientes apretados)
+var _ga := Vector4.ZERO
+var _gr := 9.0                            # s desde que dispara
+func _grito(dt: float) -> Vector4:
+	if jugador == null or not is_instance_valid(jugador): return Vector4.ZERO
 	var pi := jugador.pivote
 	var ar := jugador.arrancada
-	var x := 0.0                          # segundos desde que empuja
-	if pi and pi.activo and pi.derrape: x = pi.t - pi.ts
-	elif ar and ar.activo: x = ar.t - Nitro.EMPUJA - ar.retraso()
-	else: return Vector2.ZERO
-	return Vector2(1.0, smoothstep(-0.07, 0.05, x) * (1.0 - smoothstep(0.34, 0.60, x)))
+	var c := 0.0                          # cuánto lleva cargando
+	if pi and pi.activo and pi.derrape:
+		_gr = pi.t - pi.ts
+		c = pi.t
+	elif ar and ar.activo:
+		_gr = ar.t - Nitro.EMPUJA - ar.retraso()
+		c = ar.t
+	elif _gr < 0.0 or _gr > 1.0 or jugador.state != PlayerController.State.GROUND:
+		_gr = 9.0
+		return Vector4.ZERO
+	else: _gr += dt
+	var haa := smoothstep(0.13, 0.22, _gr)
+	var fin := 1.0 - smoothstep(0.66, 0.95, _gr)
+	return Vector4(fin, haa, smoothstep(-0.05, 0.02, _gr) * (1.0 - haa), smoothstep(0.05, 0.16, c) if _gr < 0.0 else 1.0)
 
 ## Hacia dónde mira: al correr, al camino que viene; en el aire, a donde va a caer; colgado, arriba; quieto, curiosea
 func _mirar(dt: float, mundo: Basis, ojo: Vector3) -> void:

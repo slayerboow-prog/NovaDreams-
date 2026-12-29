@@ -272,10 +272,10 @@ func _build_environment() -> void:
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	e.ambient_light_color = Color(0.56, 0.57, 0.66)
 	e.ambient_light_sky_contribution = 0.3
-	e.ambient_light_energy = 0.96
+	e.ambient_light_energy = 1.6
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
 	e.tonemap_white = 6.0
-	e.tonemap_exposure = 0.74
+	e.tonemap_exposure = 0.86
 	# Perspectiva aérea suave, del color del horizonte (sin velo blanco encima de todo)
 	e.fog_enabled = true
 	e.fog_light_color = Color(0.50, 0.46, 0.50)
@@ -738,20 +738,20 @@ func _unhandled_input(event: InputEvent) -> void:
 # ------------------------------------------------------------------ cámara lenta
 
 ## Cámara lenta al empezar un mortal: entra rápido, se mantiene y vuelve suave a velocidad
-## normal. Dura 1,5 s de tiempo real.
-const SLOWMO_TIME := 1.5
-const SLOWMO_SCALE := 0.35
-const SLOWMO_IN := 0.12
-const SLOWMO_HOLD := 1.0
+## normal. Dura medio segundo de tiempo real.
+const SLOWMO_TIME := 0.5
+const SLOWMO_SCALE := 0.5
+const SLOWMO_IN := 0.08
+const SLOWMO_HOLD := 0.25
 var slowmo_t := -1.0                  # segundos (sin escalar) desde que empezó (-1 = inactiva)
 
 ## Cámara de despegue: al despegar cualquier mortal (adelante, lado o atrás) el tiempo va al 30 %
 ## un instante y la cámara se abre hacia un lado para ver el giro: da tiempo a meter los
 ## tirabuzones justo al comienzo del mortal (el momento perfecto) sin perder la sensación de juego.
-const TAKEOFF_TIME := 0.95
-const TAKEOFF_SCALE := 0.3
+const TAKEOFF_TIME := 0.5
+const TAKEOFF_SCALE := 0.45
 const TAKEOFF_IN := 0.05
-const TAKEOFF_HOLD := 0.5
+const TAKEOFF_HOLD := 0.22
 var slowmo_kind := ""                 # "long" (cámara lenta completa) · "takeoff"
 
 func _on_trick_started(_style: String) -> void:
@@ -817,8 +817,8 @@ func _tick_slowmo(dt: float) -> void:
 ## Cámara lenta a golpes al girar: al llegar al primer medio giro y a cada giro completo el tiempo se frena un
 ## instante, para que se vea que toca decidir (soltar GIRO ahí lo clava); entre medias va a velocidad normal. Es una ayuda
 ## breve: cada frenazo dura como mucho TWIST_TOPE segundos reales. El del medio giro es sólo para los mortales hacia delante.
-const TWIST_TOPE := 0.5
-const TWIST_PULSO := 0.26
+const TWIST_TOPE := 0.26                 # s reales en cada marca: un guiño, sin que el mortal se quede colgado
+const TWIST_PULSO := 0.45
 var twist_slow := 1.0
 var _pulso := [0.0, 0.0]              # marca en curso (vueltas) y segundos reales que lleva frenada
 

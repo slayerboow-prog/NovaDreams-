@@ -15,6 +15,9 @@ const EXPRESIONES := {
 	"concentrado": {"corrugador": [0.85, 0.72], "procer": 0.55, "orbicular": 0.8, "nasal": 0.18, "par": 0.24, "labios": [0, 0, 0, 0.55]},
 	"grito": {"corrugador": [1.0, 0.92], "procer": 0.9, "nasal": [0.95, 0.80], "ala": 1.0, "orbicular": 1.0, "elevador_labio": 0.35, "risorio": 0.35, "platisma": 0.7,
 		"boca": 1.0, "par": 0.20, "labios": [0, 0.55, 0.75, 0]},
+	"aprieta": {"corrugador": [0.85, 0.75], "procer": 0.65, "nasal": [0.45, 0.38], "ala": 0.7, "orbicular": 0.85, "risorio": 0.30, "platisma": 0.45, "boca": 0.12, "par": 0.18, "labios": [0, 0.80, 0.45, 0], "fiera": [1.0, 0.0]},      # dientes apretados y a la vista
+	"grito_i": {"corrugador": [0.85, 0.78], "procer": 0.7, "nasal": [0.55, 0.45], "ala": 0.8, "orbicular": 0.85, "risorio": 0.55, "platisma": 0.6, "boca": 0.17, "par": 0.16, "labios": [0, 0.85, 0.55, 0], "fiera": [1.0, 0.0]},      # «YYY…»
+	"grito_a": {"corrugador": [0.85, 0.75], "procer": 0.7, "nasal": [0.5, 0.42], "ala": 0.9, "orbicular": 0.8, "risorio": 0.18, "platisma": 0.6, "boca": 1.0, "par": 0.08, "labios": [0.12, 0.25, 0.40, 0], "fiera": [0.0, 1.0]},      # «…AAAA»
 	"rabia": {"corrugador": [1.0, 0.95], "procer": 1.0, "nasal": [0.85, 0.65], "ala": 0.9, "orbicular": 0.7, "elevador_labio": 0.25, "risorio": 0.25, "platisma": 0.3, "par": 0.10, "labios": [0, 0.2, 0.2, 0.2]},
 	"esfuerzo": {"corrugador": [0.9, 0.8], "procer": 0.7, "nasal": 0.55, "ala": 0.6, "orbicular": 1.0, "cigomatico": 0.12, "risorio": 0.45, "platisma": 0.6, "boca": 0.08, "par": 0.40, "labios": [0, 0.45, 0.45, 0]},
 	"miedo": {"frontal_dentro": 1.0, "frontal": 0.55, "corrugador": 0.25, "ala": 0.4, "risorio": 0.35, "platisma": 0.5, "boca": 0.28, "par": -0.09, "labios": [0, 0, 0.2, 0]},
@@ -33,6 +36,7 @@ var meta := {}                        # expresión → cuánto (se mezclan)
 var fijo := false                     # la manda una secuencia o una escena: el juego no la toca
 var boca := 0.0
 var son := 0.0
+var fiera := Vector2.ZERO            # x dientes apretados · y grito: lo que no hace un músculo solo
 var par := 0.0
 var labios := Vector4.ZERO
 var _v := PackedVector2Array()        # izquierda, derecha
@@ -100,11 +104,13 @@ func paso(dt: float) -> void:
 	var s := 0.0
 	var p := 0.0
 	var l := Vector4.ZERO
+	var fi := Vector2.ZERO
 	var mz := mezcla()
 	for n: String in mz:
 		var w := float(mz[n])
 		var e: Dictionary = EXPRESIONES.get(n, {})
 		b += float(e.get("boca", 0.0)) * w
+		if e.has("fiera"): fi += Vector2(e.fiera[0], e.fiera[1]) * w
 		s += float(e.get("son", 0.0)) * w
 		p += float(e.get("par", 0.0)) * w
 		if e.has("labios"): l += Vector4(e.labios[0], e.labios[1], e.labios[2], e.labios[3]) * w
@@ -118,6 +124,7 @@ func paso(dt: float) -> void:
 		_v[i] = _v[i].lerp(o[i] * viva, 1.0 - exp(-dt * float(VEL[i])))
 	boca = lerpf(boca, b, 1.0 - exp(-dt * 17.0))
 	son = lerpf(son, s, 1.0 - exp(-dt * 11.0))
+	fiera = fiera.lerp(fi, 1.0 - exp(-dt * 16.0))
 	par = lerpf(par, p, 1.0 - exp(-dt * 16.0))
 	labios = labios.lerp(l, 1.0 - exp(-dt * 15.0))
 

@@ -120,13 +120,13 @@ var pre_twist_dir := 0.0
 const CARGA_PARADO := 0.15
 const TAKEOFF := {
 	"jump": {"load": 0.07, "vy": 0.0, "fwd": 0.0},
-	"back": {"load": 0.13, "vy": 0.0, "fwd": -0.9},
-	"double_back": {"load": 0.17, "vy": 1.1, "fwd": -0.6},
-	"front": {"load": 0.12, "vy": -0.2, "fwd": 1.3},
-	"double_front": {"load": 0.16, "vy": 0.9, "fwd": 1.2},
-	"side": {"load": 0.18, "vy": 0.0, "fwd": 1.3},           # avanza como el mortal adelante (de lado)
-	"double_side": {"load": 0.17, "vy": 0.9, "fwd": 1.2},
-	"aerial": {"load": 0.16, "vy": -0.4, "fwd": 1.6},
+	"back": {"load": 0.24, "vy": 0.0, "fwd": -0.9},
+	"double_back": {"load": 0.26, "vy": 1.1, "fwd": -0.6},
+	"front": {"load": 0.24, "vy": -0.2, "fwd": 1.3},
+	"double_front": {"load": 0.26, "vy": 0.9, "fwd": 1.2},
+	"side": {"load": 0.28, "vy": 0.0, "fwd": 1.3},           # avanza como el mortal adelante (de lado)
+	"double_side": {"load": 0.28, "vy": 0.9, "fwd": 1.2},
+	"aerial": {"load": 0.20, "vy": -0.4, "fwd": 1.6},
 	"butterfly": {"load": 0.13, "vy": -0.3, "fwd": 0.4},
 	"cork": {"load": 0.14, "vy": -0.05, "fwd": 0.0},
 	"chutada": {"load": 0.2, "vy": -0.35, "fwd": 2.0},       # patada y mortal atrás avanzando
@@ -300,7 +300,8 @@ var carga_uno := 0.0                     # s de más si la libre estaba delante 
 var enlaza := false                     # la carga en curso es un enlace
 var enlace_desde := 0.0                 # tiempo de recepción que ya llevaba al empezar a empujar
 const MAD_CHARGE_MAX := 0.12
-const FLIP_ARM_VY := 0.6                 # mortales y patadas: el lanzamiento de brazos sube algo más (~0,7 m parado)
+const GIRO_VY := 0.3
+const FLIP_ARM_VY := 0.15                 # mortales y patadas: el lanzamiento de brazos sube un poco más (~0,54 m parado)
 const HOP_VY := 1.6                      # botón de mortal sin SALTO: saltito sin impulso (13 cm)
 var twist_wait_t := 0.0                  # ventana para combinar el círculo con un mortal del dorado
 const TWIST_WAIT := 0.4
@@ -785,13 +786,18 @@ func _state_ground(dt: float) -> void:
 	if hv.length() > tope:                       # llega corriendo a una escalera: frena para poder pisarla
 		hv = hv.normalized() * maxf(tope, hv.length() - Escalera.FRENO * 2.2 * dt)
 		momentum = maxf(0.0, momentum - dt * 1.5)
+	if punteo_v > 0.0:
+		if jump_load > 0.0 and hv.length() > 0.5:
+			# último paso y bloqueo: la carrera se frena mientras los dos pies se clavan delante (antes se deslizaba agachado)
+			hv = hv.normalized() * minf(punteo_v, lerpf(punteo_v, PUNTEO_SALE, smoothstep(0.0, 0.62, punteo_u())))
+		else: punteo_v = 0.0
 	velocity.x = hv.x
 	velocity.z = hv.z
 	velocity.y = -1.0
 	if side_turn > 0.0 and jump_load > 0.0:
 		# Sideflip en carrera: antes de despegar el atleta se pone de lado (eje del mortal
 		# perpendicular a la carrera) y seguirá avanzando mientras gira, mirando al lado.
-		_turn_facing(side_target, absf(facing.signed_angle_to(side_target, Vector3.UP)) / maxf(jump_load, dt), dt)
+		_turn_facing(side_target, absf(facing.signed_angle_to(side_target, Vector3.UP)) / maxf(jump_load - 0.28 * jump_load_total, dt), dt)      # ya de lado al clavar los pies
 	elif pivote.activo:
 		facing = pivote.rumbo(pivote.t)
 	elif arrancada.activo:
@@ -950,6 +956,8 @@ func _state_ground(dt: float) -> void:
 				jump_load = lerpf(CARGA_PRECISION, 0.18, clampf((spd - 1.8) / 1.2, 0.0, 1.0))
 			jump_load_total = maxf(jump_load, 0.01)
 			jump_load_kind = kind
+			punteo_v = spd if spd > 3.2 and jump_load >= 0.18 and jump_flip in PUNTEO and not chain.active() and not patea_uno() \
+				and not (jump_flip == "front" and Settings.flip_anim_style > 0) else 0.0      # el estilo «capturado» es un webster: batida a un pie
 			batida_uno = salto_pies != 2 and (kind == "run" and spd > 3.0 or salto_pies == 1) and jump_flip == "jump" and not chain.active() and load > 0.0
 			if batida_uno:
 				zancada.pierna = zancada._de_apoyo()     # corriendo se bate siempre con una pierna
@@ -1110,6 +1118,11 @@ func _flip_kind(spd: float) -> String:
 
 func _takeoff(kind: String) -> void:
 	jump_load = 0.0
+	a_dos_pies = punteo_v > 0.0
+	if punteo_v > 0.0:                    # el salto se calcula con la carrera que traía
+		var pd := horizontal_velocity().normalized() * punteo_v
+		velocity.x = pd.x; velocity.z = pd.z
+		punteo_v = 0.0
 	sale_uno = false
 	de_enlace = enlaza
 	enlaza = false
@@ -1332,6 +1345,7 @@ func _do_jump(kind: String, link := {}) -> void:
 			velocity.y -= spd * t.jump_speed_bonus * 0.5      # un mortal corriendo no es un salto de altura: la carrera sube la mitad
 		if takeoff_style != "jump":
 			velocity.y += FLIP_ARM_VY                # lanzamiento de brazos del mortal
+			if absf(intent.twist) > TrickSystem.TWIST_DEAD: velocity.y += GIRO_VY      # va a girar: extiende del todo para que le dé tiempo a abrirse
 		var slow := 1.0 - clampf(spd / 5.0, 0.0, 1.0)
 		# Mortal en el sitio: sin joystick el empuje de la técnica casi no desplaza (para caer donde
 		# se despega o encima del mismo muro); con el joystick, desplaza. Gainer y aerial siempre avanzan.
@@ -1475,7 +1489,7 @@ func _edge_flip_assist(style: String, spd: float) -> void:
 	var dir := facing * sgn
 	for d: float in ([0.25, 0.5, 0.75, 1.0, 1.3] if con_salto else [0.25, 0.5]):      # sin SALTO, solo si los 40 cm darían en el canto
 		if sensor.ground_below(global_position + dir * d + Vector3.UP * 0.6, 4.0) < global_position.y - EDGE_DROP:
-			var need := clampf((d + 0.4) * t.gravity / (2.0 * maxf(velocity.y, 2.5)), 0.9, 2.4)      # lo justo para librar el borde
+			var need := clampf((d + 0.34) * t.gravity / (2.0 * maxf(velocity.y, 2.5)), 0.9, 2.4)      # lo justo para librar el borde
 			var along := Vector3(velocity.x, 0, velocity.z).dot(dir)
 			if along < need:
 				velocity.x += dir.x * (need - along)
@@ -1541,6 +1555,13 @@ func mortal_hs(vy: float, pisada: float, avanza := false) -> float:
 var con_salto := false
 var borde_hs := 0.0                      # al filo de una caída: lo justo para librar el canto
 var mortal_avanza := false              # chutada, gainer, aerial, mariposa: su técnica ya lleva avance propio
+## PUNTEO: último paso bajo y dos pies a la vez antes de un mortal en carrera
+const PUNTEO_SALE := 2.6
+const PUNTEO := ["back", "double_back", "front", "double_front", "side", "double_side"]
+var a_dos_pies := false                 # el último despegue fue punteando con los dos pies
+var punteo_v := 0.0                     # velocidad que traía (0 = no hay punteo)
+func punteo_u() -> float:
+	return clampf(1.0 - jump_load / maxf(jump_load_total, 0.01), 0.0, 1.0)
 var batida_hs := 0.0                    # velocidad con la que se pisó el despegue
 var de_enlace := false                  # el vuelo en curso sale de la recepción de otro mortal
 const PRECISION_MAX_HS := 6.0

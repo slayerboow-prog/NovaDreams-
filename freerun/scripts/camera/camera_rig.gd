@@ -305,7 +305,7 @@ func _process(dt: float) -> void:
 	var fov_want := BASE_FOV * clampf(Settings.camera_fov, 0.8, 1.25) + lerpf(6.0 * speed_t, float(cp.fov) * CameraDirector.fx(), cf)
 	var fv := _damp_f(_fov, fov_want, _fov_vel, 0.6 if cf < 0.01 else 0.35, dt)
 	_fov = fv[0]; _fov_vel = fv[1]
-	cam.fov = _fov - 9.0 * slowmo + CINE_FOV * _cine_e() + (NITRO_FOV * nitro.k + GIRO_FOV * nitro.giro if nitro else 0.0)                    # cámara lenta: acercamiento suave al atleta
+	cam.fov = _fov - 9.0 * slowmo + CINE_FOV * _cine_e() + ((NITRO_FOV * nitro.k + GIRO_FOV * nitro.giro) * (1.0 - nitro.cara) + CARA_FOV * nitro.cara if nitro else 0.0)                    # cámara lenta: acercamiento suave al atleta
 	_roll = lerpf(_roll, -0.05 * float(player.wall.get("side", 1.0)) if st == S.WALLRUN else (GIRO_LADEA * nitro.lado * nitro.giro if nitro else 0.0), 1.0 - exp(-(5.0 if nitro == null or nitro.giro < 0.05 else 9.0) * dt))
 	# Inclinación: corriendo, la cámara baja; en el aire sigue la trayectoria (sube al subir, mira
 	# hacia abajo al caer) sin pasarse
@@ -348,18 +348,21 @@ var nitro: Nitro
 
 ## Cambio de sentido: la cámara del juego acompaña el giro del cuerpo en una sola vuelta amplia, a la misma distancia, y llega detrás
 ## cuando él ya sale corriendo. No hay plano aparte ni corte: solo gira el rumbo (`yaw`), empezando y acabando en reposo.
-const ACOMPANA := 1.05                    # s que sigue girando después de que empiece a empujar
+const ACOMPANA := 1.25                    # s que sigue girando después de que empiece a empujar
 var _vuelta := {}                         # {t, dur, de, da, v, mando, marco}
 var _mando_yaw := 0.0
 var _mando_dir := Vector2.ZERO
 
-func acompana_giro(rumbo: Vector3, ang: float, dura: float) -> void:
-	if view != 0 or rumbo.length() < 0.1: return
+## Devuelve si va a pasar por delante de su cara
+func acompana_giro(rumbo: Vector3, ang: float, dura: float) -> bool:
+	if view != 0 or rumbo.length() < 0.1: return false
+	if Settings.camera_mode == 1 or manual_timer < 1.2: return false       # la ha colocado el jugador: se queda donde la puso
 	var da := angle_difference(yaw, atan2(-rumbo.x, -rumbo.z))
-	if absf(da) < 0.6: return
+	if absf(da) < 0.6: return false
 	if absf(da) > 1.9 and signf(da) != signf(ang): da -= signf(da) * TAU       # por el mismo lado por el que gira el cuerpo
 	_vuelta = {"t": 0.0, "dur": dura + ACOMPANA, "de": yaw, "da": da, "v0": float(_vuelta.get("v", 0.0)), "v": 0.0, "mando": true, "marco": player.camera_yaw}
 	_mando_dir = player.intent.move
+	return absf(da) > 1.75
 
 func _acompana(dt: float) -> void:
 	if _vuelta.is_empty() or dt <= 0.0: return
@@ -452,12 +455,25 @@ func _auto_align(dt: float, in_air: bool) -> void:
 ## menos de MIN_DIST, prueba posiciones más altas (más cenitales) y se queda con la que más espacio
 ## deja: así nunca se mete en la cabeza del atleta ni queda atrapada detrás de una columna.
 var _aparta := Vector3.ZERO
+## Al pasar por delante, la cámara baja a la altura del pecho y sigue girando hasta quedar detrás: se le ve la cara sin primer plano
+const CARA_FOV := -4.0
+const CARA_LEJOS := 2.60
+var _cara_foco := Vector3.INF
 const GIRO_TOPE := 4.7                 # rad/s
 var _giro_ant := Quaternion(0, 0, 0, 0)
 func _place_camera(dt: float) -> void:
 	var from := _focus
+	var largo := _len
+	var ca := smoothstep(0.0, 1.0, nitro.cara) if nitro and view == 0 else 0.0
 	if nitro:                                   # el cuerpo va por los suelos: la mira baja con él y no se sale por abajo
 		from.y -= GIRO_MIRA * nitro.giro + NITRO_MIRA * nitro.k
+	if ca > 0.005 and rig and rig.human:
+		var sk: Skeleton3D = rig.human.skeleton
+		var cz := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Head"))).origin - Vector3.UP * 0.22 - player.global_position
+		_cara_foco = cz if _cara_foco == Vector3.INF else _cara_foco.lerp(cz, 1.0 - exp(-16.0 * dt))
+		from = from.lerp(player.global_position + _cara_foco, ca)
+		_len = lerpf(_len, CARA_LEJOS, ca)
+	else: _cara_foco = Vector3.INF
 	var chest := player.global_position + Vector3.UP * 1.1    # siempre libre (dentro de la cápsula)
 	if player.state == PlayerController.State.HANG and player.hang.has("pivot"):
 		chest = _focus                           # en barra (cabeza abajo en un gigante) el pecho no vale
@@ -556,6 +572,7 @@ func _place_camera(dt: float) -> void:
 		if swing != 0.0:
 			yaw += swing * (1.0 - exp(-2.5 * dt))    # se desliza hacia el hueco libre
 	var eff_pitch := clampf(pitch - _raise + TAKEOFF_PITCH * takeoff + _cine_pitch, PITCH_FLOOR, PITCH_MAX + 0.08)
+	eff_pitch = lerpf(eff_pitch, -0.05, ca)
 	# Nunca a ras de suelo: limita la inclinación para que la cámara quede por encima de los pies
 	var feet_y := player.global_position.y if player.state != PlayerController.State.AIR else minf(player.global_position.y, player.takeoff_y)
 	if player.state == PlayerController.State.HANG and player.hang.has("pivot"):
@@ -635,6 +652,7 @@ func _place_camera(dt: float) -> void:
 	_update_blur()
 	yaw = yaw0 + (yaw - yaw0 - TAKEOFF_YAW * takeoff * takeoff_side)   # solo el giro de esquivar queda
 	rotation = Vector3(eff_pitch, yaw, 0.0)
+	_len = largo
 
 ## DESLIZAMIENTO CINEMATOGRÁFICO, a tiempo real: mientras el atleta va por el suelo la cámara baja casi a ras, en tres
 ## cuartos por el lado con más sitio, abre la lente, se inclina un poco y entran las barras de cine. No cambia el giro

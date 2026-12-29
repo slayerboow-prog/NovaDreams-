@@ -1,7 +1,7 @@
 class_name Nitro
 extends Node3D
 ## NITRO: la salida disparada (arrancada, o salida del derrape) contada como en anime. Cargando: aura en el cuerpo y piedras que
-## levitan. Golpe: el suelo revienta (Pisoton) y la lente se abre. Salida: llamas de energía desde manos, pies y espalda, rayos que
+## levitan. Golpe: el suelo revienta (Pisoton) y la lente se abre. Salida: estelas finas desde manos y pies, chispas, rayos que
 ## saltan alrededor y líneas de velocidad. La cámara (CameraRig) lee de aquí el empujón (`k`, `d`) y el derrape (`giro`).
 
 const EMPUJA := 0.40                     # s de la arrancada en que el pie empuja
@@ -24,6 +24,11 @@ var color := AZUL
 var game_suelo := Callable()             # qué suelo pisa (Suciedad.superficie)
 var _n := [0, 0]
 var camara: CameraRig
+var cara := 0.0                          # 0..1: la cara, dentro de la misma vuelta de cámara que acaba detrás (CameraRig)
+var _cara_t := 9.0
+var _cara_ts := 0.0
+const CARA_SIGUE := 0.62                 # s de cara desde que dispara
+var _sale_n := 0
 var _giro_n := 0
 var _rastro := {}                        # punta -> [[sitio, edad], ...]
 var _malla: MeshInstance3D
@@ -126,7 +131,19 @@ func _process(dt: float) -> void:
 		lado = pi.lado
 		if pi.n != _giro_n:                                       # la cámara acompaña el giro desde el primer instante
 			_giro_n = pi.n
-			if fx > 0.05 and camara: camara.acompana_giro(pi.d1, pi.ang, pi.ts)
+			if fx > 0.05 and camara and camara.acompana_giro(pi.d1, pi.ang, pi.ts):
+				_cara_t = 0.0
+				_cara_ts = pi.ts
+	if ar.activo and ar.n != _sale_n:                             # arranca hacia la cámara: también la rodea
+		_sale_n = ar.n
+		if fx > 0.05 and camara and camara.acompana_giro(ar.d, ar.ang, EMPUJA + ar.retraso()):
+			_cara_t = 0.0
+			_cara_ts = EMPUJA + ar.retraso()
+	_cara_t = minf(_cara_t + dt, 9.0)
+	if player.state != PlayerController.State.GROUND: _cara_t = 9.0
+	var qc := smoothstep(0.05, 0.26, _cara_t) * (1.0 - smoothstep(_cara_ts + CARA_SIGUE - 0.34, _cara_ts + CARA_SIGUE, _cara_t)) * clampf(fx, 0.0, 1.0)
+	cara = lerpf(cara, qc, 1.0 - exp(-14.0 * dt))
+	if rig.human and rig.human.mirada: rig.human.mirada.plano = cara if cara > 0.02 else 0.0
 	_carga(ar, pi, fx, dt)
 	giro = lerpf(giro, g * fx, 1.0 - exp(-(9.0 if g > 0.0 else 5.0) * dt))
 	_calienta = maxi(_calienta - 1, 0)
@@ -184,8 +201,6 @@ func _pinta_estela(dt: float, fx: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null: return
 	var ojo := cam.global_position
-	_cinta(_rastro.get("pe", []), 0.95, ojo, 0.34 * brilla, 0.0, true, true)      # el resplandor sobre el suelo
-	_cinta(_rastro.get("pe", []), 0.34, ojo, 0.85 * brilla, 0.0, false)             # la llama grande, de la espalda
 	for c: String in PUNTAS:
 		_cinta(_rastro.get(c, []), 0.115 if c.begins_with("h") else 0.135, ojo, brilla, 1.0, false)
 	_pinta_arcos(dt, ojo, brilla)
@@ -216,6 +231,10 @@ func _carga(ar: Arrancada, pi: Pivote, fx: float, dt: float) -> void:
 	if ve:
 		if w > 0.0 and t > ESTELA: color = c
 		_aura.set_shader_parameter("tinte", color)
+		if rig.human:
+			var sk: Skeleton3D = rig.human.skeleton
+			var hd := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Head"))
+			_aura.set_shader_parameter("cabeza", hd.origin + (hd.basis.orthonormalized() * sk.get_bone_global_rest(sk.find_bone("Head")).basis.orthonormalized().inverse()) * Vector3(0.0, 0.06, 0.04))
 		_aura.set_shader_parameter("fuerza", _au * minf(fx, 1.0))
 	if ve and _cuerpo.is_empty() and rig.human and rig.human.skeleton:
 		for g: Node in rig.human.skeleton.find_children("*", "MeshInstance3D", true, false):

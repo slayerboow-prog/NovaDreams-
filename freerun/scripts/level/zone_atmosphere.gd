@@ -20,22 +20,22 @@ const PRESETS := {
 	"skyline": {   # hora dorada: sol bajo y cálido, horizonte anaranjado
 		"top": Color(0.2, 0.3, 0.58), "hor": Color(1.0, 0.66, 0.4), "ghor": Color(0.8, 0.6, 0.48),
 		"gbot": Color(0.3, 0.26, 0.26), "sun_e": 1.55, "sun_c": Color(1.0, 0.7, 0.42),
-		"sun_r": Vector3(-17, -62, 0), "amb": 0.72, "fog_c": Color(0.62, 0.46, 0.36), "fog_d": 0.0022,
-		"exp": 0.74, "sat": 1.06,
+		"sun_r": Vector3(-17, -62, 0), "amb": 0.98, "fog_c": Color(0.62, 0.46, 0.36), "fog_d": 0.0022,
+		"exp": 0.85, "sat": 1.06,
 	},
 	"origins": {   # claro entre nubes: hormigón mate y sombras marcadas
 		"top": Color(0.20, 0.25, 0.32), "hor": Color(0.46, 0.48, 0.51), "ghor": Color(0.42, 0.44, 0.47),
 		"gbot": Color(0.34, 0.35, 0.37), "sun_e": 1.25, "sun_c": Color(0.94, 0.96, 1.0),
-		"sun_r": Vector3(-34, -40, 0), "amb": 0.66, "fog_c": Color(0.44, 0.47, 0.51), "fog_d": 0.0026,
-		"exp": 0.74, "sat": 0.90,
+		"sun_r": Vector3(-34, -40, 0), "amb": 1.05, "fog_c": Color(0.44, 0.47, 0.51), "fog_d": 0.0026,
+		"exp": 0.90, "sat": 0.90,
 	},
 	"academy": {   # nave cubierta: luz de lucernario, más relleno ambiente
-		"amb": 1.3, "sun_e": 1.2, "exp": 0.84,
+		"amb": 1.3, "sun_e": 1.2, "exp": 0.94,
 	},
 	"arena": {   # arena costera: sol cálido de media mañana, cielo azul intenso, aire limpio
 		"top": Color(0.05, 0.17, 0.42), "hor": Color(0.60, 0.56, 0.56), "ghor": Color(0.40, 0.42, 0.48),
 		"sun_e": 1.45, "sun_c": Color(1.0, 0.92, 0.78), "sun_r": Vector3(-29, -140, 0),
-		"amb": 0.78, "fog_c": Color(0.50, 0.50, 0.56), "fog_d": 0.0006, "exp": 0.78, "sat": 1.10,
+		"amb": 1.10, "fog_c": Color(0.50, 0.50, 0.56), "fog_d": 0.0006, "exp": 0.90, "sat": 1.10,
 	},
 }
 const ZONES := ["neon", "skyline", "origins", "academy", "arena"]
