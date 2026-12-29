@@ -15,7 +15,68 @@ var results: Array = []
 var _script: Callable
 var _f := 0
 
+## La batería entera ya no cabe en un solo proceso en los 20 minutos del servidor: se reparte en
+## cuatro a la vez, por tramos seguidos de la lista de _run_all. Se ejecutan TODAS las pruebas.
+const TRAMOS := [0.0, 0.3, 0.6, 0.8, 1.0]
+
+func _tanda() -> int:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("tanda="):
+			return int(a.trim_prefix("tanda="))
+	return -1
+
+func _reparte() -> void:
+	var casa := OS.get_environment("XDG_DATA_HOME")
+	var base := OS.get_user_data_dir()
+	var pids: Array[int] = []
+	var logs: Array[String] = []
+	for i in TRAMOS.size() - 1:
+		var dir := base.path_join("tanda%d" % i)      # cada una con sus partidas guardadas
+		DirAccess.make_dir_recursive_absolute(dir)
+		OS.set_environment("XDG_DATA_HOME", dir)
+		logs.append(dir.path_join("salida.log"))
+		pids.append(OS.create_process("/bin/sh", ["-c", "exec \"$0\" --headless --fixed-fps 60 res://tests/test_runner.tscn -- tanda=%d > \"$1\" 2>&1" % i, OS.get_executable_path(), logs[i]]))
+	OS.set_environment("XDG_DATA_HOME", casa)
+	while pids.any(func(q): return OS.is_process_running(q)):
+		OS.delay_msec(500)
+		await get_tree().process_frame
+	var bien := 0
+	var total := 0
+	var rota := false
+	for i in logs.size():
+		var t := FileAccess.get_file_as_string(logs[i])
+		print("\n======== TANDA %d ========\n%s" % [i, t])
+		var m := RegEx.create_from_string("(?m)^(\\d+)/(\\d+) pruebas de la tanda").search(t)
+		if m == null:
+			rota = true
+			print("  FAIL Tanda %d: no llegó al final" % i)
+			continue
+		bien += int(m.get_string(1))
+		total += int(m.get_string(2))
+	print("%d/%d pruebas superadas" % [bien, total])
+	get_tree().quit(1 if rota or bien < total or total == 0 else 0)
+
+## Las pruebas de una tanda, en el orden en que están escritas en _run_all.
+func _run_tanda(n: int) -> void:
+	Settings.giro_in_salto = false
+	Settings.parkour_auto = false
+	var src: String = (get_script() as GDScript).source_code
+	src = src.substr(src.find("\nfunc _run_all()"))
+	src = src.substr(0, src.find("\nfunc ", 10))
+	var hallo := RegEx.create_from_string("(?m)^\\t(await )?(t_\\w+)\\(\\)").search_all(src)
+	var con_await := hallo.filter(func(m): return m.get_string(1) != "").size()
+	var k := 0
+	for m in hallo:
+		if k >= int(con_await * TRAMOS[n]) and (k < int(con_await * TRAMOS[n + 1]) or n == TRAMOS.size() - 2):
+			await call(m.get_string(2))
+		if m.get_string(1) != "":
+			k += 1
+
 func _ready() -> void:
+	var tanda := _tanda()
+	if tanda < 0 and scene_file_path == "res://tests/test_runner.tscn" and OS.get_name() == "Linux":
+		await _reparte()
+		return
 	SaveData.reset_progress_for_tests()     # atleta de nivel 1 sin atributos: el comportamiento base
 	game = load("res://scenes/main.tscn").instantiate()
 	add_child(game)
@@ -34,7 +95,10 @@ func _ready() -> void:
 	player.landed.connect(func(r): landings.append(r))
 	player.bailed.connect(func(r): bails.append(r))
 	player.entered_water.connect(func(r): waters.append(r))
-	await _run_all()
+	if tanda >= 0:
+		await _run_tanda(tanda)
+	else:
+		await _run_all()
 	var failed := 0
 	print("\n================ RESULTADOS ================")
 	for r in results:
@@ -42,7 +106,7 @@ func _ready() -> void:
 		if not r[1]:
 			failed += 1
 	print("MOVES_SEEN " + JSON.stringify(moves_seen))
-	print("%d/%d pruebas superadas" % [results.size() - failed, results.size()])
+	print("%d/%d pruebas %s" % [results.size() - failed, results.size(), "de la tanda" if tanda >= 0 else "superadas"])
 	get_tree().quit(1 if failed > 0 else 0)
 
 func _drive(intent: InputIntent, _frame: int) -> void:
