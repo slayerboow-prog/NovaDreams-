@@ -29,8 +29,12 @@ var _cara_t := 9.0
 var _cara_ts := 0.0
 const CARA_SIGUE := 0.30                 # s de cara desde que dispara
 const CINE_DURA := 1.00                  # s reales que tarda la cámara en dar 180° mirándolo a la cara
+const COMBO_BUENO := 1500.0               # puntos de combo en que aparecen las estelas (azules)
+const COMBO_GRANDE := 5000.0              # y en que ya van doradas y a tope
 const CINE_DESDE := 0.40                 # empieza cuando el cuerpo lleva esta parte de la carga (ya enseña la cara)
 var cine := {}                           # {p: Pivote o Arrancada, n, desde, ts, q: s reales que quedan}: el juego espera a la cámara
+var combo: ComboSystem                    # Game: con un combo bueno las estelas siguen encendidas
+var racha := 0.0                         # 0 sin combo .. 1 combo de los buenos
 var con_cine := false                    # Game: aquí se puede ralentizar (en competitivo no)
 var _sale_n := 0
 var _giro_n := 0
@@ -139,12 +143,11 @@ func _process(dt: float) -> void:
 				_cara_t = 0.0
 				_cara_ts = pi.ts
 				_a_cine(pi, pi.n, pi.ts, pi.sitio(pi.ts))
-	if ar.activo and ar.n != _sale_n:                             # arranca hacia la cámara: también la rodea
+	if ar.activo and ar.n != _sale_n:                             # arranca hacia la cámara: también la rodea, sin ralentizar (de parado manda la respuesta)
 		_sale_n = ar.n
 		if fx > 0.05 and camara and camara.acompana_giro(ar.d, ar.ang, EMPUJA + ar.retraso()):
 			_cara_t = 0.0
 			_cara_ts = EMPUJA + ar.retraso()
-			_a_cine(ar, ar.n, EMPUJA + ar.retraso(), ar.sitio(EMPUJA))
 	_cara_t = minf(_cara_t + dt, 9.0)
 	if player.state != PlayerController.State.GROUND: _cara_t = 9.0
 	var qc := smoothstep(0.05, 0.26, _cara_t) * (1.0 - smoothstep(_cara_ts + CARA_SIGUE - 0.34, _cara_ts + CARA_SIGUE, _cara_t)) * clampf(fx, 0.0, 1.0)
@@ -195,7 +198,11 @@ func _pinta_estela(dt: float, fx: float) -> void:
 		var a: Array = _rastro[c]
 		for q: Array in a: q[1] = float(q[1]) + dt
 		while not a.is_empty() and float(a[0][1]) > VIVE: a.pop_front()
-	var sale := player.poderes.estela and t < ESTELA * player.poderes.brasa and fx > 0.05 and player.velocity.length() > 1.2 and not player.state in [PlayerController.State.CRASH, PlayerController.State.SWIM]
+	var pts := float(combo.current_value()) if combo and combo.active else 0.0
+	racha = move_toward(racha, 0.0 if pts < COMBO_BUENO else lerpf(0.65, 1.0, smoothstep(COMBO_BUENO, COMBO_GRANDE, pts)), dt / 0.4)
+	if racha > 0.0 and t > ESTELA * player.poderes.brasa and _arco_t <= 0.0:
+		color = color.lerp(AZUL.lerp(ORO, smoothstep(COMBO_BUENO * 1.5, COMBO_GRANDE, pts)), 1.0 - exp(-5.0 * dt))
+	var sale := player.poderes.estela and (t < ESTELA * player.poderes.brasa or racha > 0.02) and fx > 0.05 and player.velocity.length() > 1.2 and not player.state in [PlayerController.State.CRASH, PlayerController.State.SWIM]
 	if sale:
 		for c: String in PUNTAS + ["pe"]:
 			if not _rastro.has(c): _rastro[c] = []
@@ -213,7 +220,7 @@ func _pinta_estela(dt: float, fx: float) -> void:
 			(_rastro[c] as Array).append([_punta(c), 0.0])
 	var viva := false
 	for c: String in _rastro: viva = viva or (_rastro[c] as Array).size() > 2
-	var brilla := maxf(1.0 - smoothstep(ESTELA * 0.7 * player.poderes.brasa, ESTELA * player.poderes.brasa + VIVE * 0.8, t), smoothstep(0.0, VIVE, _arco_t) * 0.9) * minf(fx, 1.2)
+	var brilla := maxf(1.0 - smoothstep(ESTELA * 0.7 * player.poderes.brasa, ESTELA * player.poderes.brasa + VIVE * 0.8, t), maxf(smoothstep(0.0, VIVE, _arco_t) * 0.9, racha)) * minf(fx, 1.2)
 	for i in 2:
 		var l := _luces[i]
 		l.visible = (viva and brilla > 0.01) or _calienta > 0

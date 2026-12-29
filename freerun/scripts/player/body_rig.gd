@@ -656,6 +656,9 @@ func _process(dt: float) -> void:
 					for sd in ["l", "r"]:
 						target["hip_" + sd] = (target["hip_" + sd] as Vector3) + Vector3(de_mas, 0, 0)
 					_apply(target, {"shoulder_l": Vector3(-0.8, 0, -0.45), "shoulder_r": Vector3(-0.8, 0, 0.45), "elbow_l": Vector3(0.3, 0, 0), "elbow_r": Vector3(0.3, 0, 0)}, _smooth(_carga_br))
+				if _de_mortal > 0.0 and _carga_br <= 0.0:
+					_apply(target, CAE_BRAZOS, _smooth(_de_mortal))
+					_de_mortal = maxf(_de_mortal - get_process_delta_time() / 0.3, 0.0)
 				for k in rc_l[1]:
 					ground_contacts[k] = rc_l[1][k]
 				blend_speed = 34.0
@@ -3770,8 +3773,8 @@ const V0 := Vector3.ZERO
 ## q = 0..1 a lo largo del primer cuarto de vuelta: el brazo de fuera va muy arriba y baja de golpe con el
 ## hombro, el pecho se dobla hacia ese lado y sube la rodilla del lado al que cae la cabeza.
 var lat_uno := false                     # sideflip que sale de un pie (apoyado en algo bajo, o con UN PIE); si no, de los dos a la vez
-## Sale recto hacia arriba, piernas largas al ancho de los hombros y brazos arriba (el de atrás, por encima de la cabeza hacia
-## el giro); ya en el aire mete las rodillas al pecho y los brazos bajan a agarrarlas.
+## Sale recto hacia arriba, piernas largas y casi juntas; sube SOLO el brazo del lado hacia el que gira, el otro va pegado al
+## cuerpo algo flexionado. Ya en el aire mete las rodillas al pecho y las manos van a agarrarlas.
 func _side_sube(rs: float, q: float) -> Dictionary:
 	var bola := _gather_pose("side", rs, 0.0)
 	var tira := _smooth((q - 0.1) / 0.7)
@@ -3779,9 +3782,9 @@ func _side_sube(rs: float, q: float) -> Dictionary:
 	var de := "r" if rs > 0.0 else "l"
 	var o := -1.0 if fu == "l" else 1.0
 	var r := {"spine": Vector3(-0.08, 0, 0.12 * rs), "neck": Vector3(0.05, 0.25 * rs, 0.08 * rs),
-		"hip_l": Vector3(0.05, 0, -0.17), "hip_r": Vector3(0.05, 0, 0.17), "knee_l": Vector3(-0.12, 0, 0), "knee_r": Vector3(-0.12, 0, 0),
-		"shoulder_" + fu: Vector3(2.85, 0, -0.12 * o), "elbow_" + fu: Vector3(0.25, 0, 0),
-		"shoulder_" + de: Vector3(2.45, 0, -0.3 * o), "elbow_" + de: Vector3(0.5, 0, 0)}
+		"hip_l": Vector3(0.05, 0, -0.09), "hip_r": Vector3(0.05, 0, 0.09), "knee_l": Vector3(-0.12, 0, 0), "knee_r": Vector3(-0.12, 0, 0),
+		"shoulder_" + de: Vector3(2.85, 0, -0.12 * o), "elbow_" + de: Vector3(0.3, 0, 0),
+		"shoulder_" + fu: Vector3(0.3, 0, 0.10 * o), "elbow_" + fu: Vector3(0.95, 0, 0)}
 	for k in r:
 		r[k] = (r[k] as Vector3).lerp(bola.get(k, r[k]), tira)
 	return r
@@ -4261,9 +4264,14 @@ var _bisagra_abre := 0.0      # 0 agrupado .. 1 abierto para caer
 ## piernas se estiran y las puntas de los pies van a buscar el suelo.
 const ARCO := {"spine": Vector3(0.5, 0, 0), "neck": Vector3(-0.35, 0, 0),
 	"hip_l": Vector3(-0.3, 0, -0.05), "hip_r": Vector3(-0.36, 0, 0.05), "knee_l": Vector3(-0.22, 0, 0), "knee_r": Vector3(-0.32, 0, 0),
-	"shoulder_l": Vector3(1.8, 0, -0.55), "shoulder_r": Vector3(1.8, 0, 0.55),
-	"elbow_l": Vector3(0.3, 0, 0), "elbow_r": Vector3(0.3, 0, 0)}
+	"shoulder_l": Vector3(0.6, 0, -0.7), "shoulder_r": Vector3(0.45, 0, 0.7),
+	"elbow_l": Vector3(1.1, 0, 0), "elbow_r": Vector3(1.2, 0, 0)}
 ## 1 en el aire .. 0 justo antes de tocar: ahí las piernas ceden para recibir.
+const CAE_BRAZOS := {"shoulder_l": Vector3(0.42, 0, -0.55), "shoulder_r": Vector3(0.28, 0, 0.55), "elbow_l": Vector3(1.4, 0, 0), "elbow_r": Vector3(1.5, 0, 0)}
+func _recibe_mortal(p: Dictionary, w: float) -> void:
+	_apply(p, RECEPTION, w)
+	_apply(p, CAE_BRAZOS, w)
+
 func _aun_vuela() -> float:
 	return _smooth((player.time_to_ground() - 0.02) / 0.08) if player.velocity.y < 0.0 else 1.0
 
@@ -4279,7 +4287,9 @@ func _arquea(p: Dictionary, w: float) -> void:
 	pies_punta = -0.75 * w
 	_force_blend = maxf(_force_blend, 22.0 + 6.0 * w)      # se abre con decisión, no a remolque
 
+var _de_mortal := 0.0         # 1 recién caído de un mortal .. 0: los brazos siguen sueltos al recibir
 func _postura_mortal(p: Dictionary, tr: TrickSystem) -> void:
+	_de_mortal = 1.0 if trick_kind(tr) in ["back", "front", "side", "gainer", "webster"] else 0.0
 	_bisagra_abre = 0.0
 	_endereza = 0.0
 	var kind := trick_kind(tr)
@@ -4362,10 +4372,10 @@ func _postura_mortal(p: Dictionary, tr: TrickSystem) -> void:
 			p["spine"] = (p["spine"] as Vector3).lerp(Vector3(-0.1 - 0.1 * lean_m, 0, 0), wo * 0.6)
 		elif mk in ["front", "webster"]:
 			# la captura suelta el agrupado boca arriba, con las piernas en tijera: sigue agrupado con ellas juntas hasta abrirse
-			arco = _smooth((prog - 0.68) / 0.2)
+			arco = _smooth((prog - 0.74) / 0.18)
 		# Cerca del suelo pasa a la recepción con las dos piernas (la captura cae a un pie)
 		if player.velocity.y < 0.0 and prog > 0.6:
-			_apply(p, RECEPTION, _smooth(1.0 - player.time_to_ground() / 0.25))
+			_recibe_mortal(p, _smooth(1.0 - player.time_to_ground() / 0.25))
 		var bola := 0.0
 		if mk in ["front", "webster"]:
 			bola = _smooth((prog - 0.3) / 0.16) * (1.0 - _smooth((prog - 0.7) / 0.17))
@@ -4377,7 +4387,7 @@ func _postura_mortal(p: Dictionary, tr: TrickSystem) -> void:
 				var med := (iz.x + de.x) * 0.5
 				p[par + "l"] = Vector3(lerpf(iz.x, med + 0.04, junta), iz.y, iz.z)
 				p[par + "r"] = Vector3(lerpf(de.x, med - 0.04, junta), de.y, de.z)
-			_endereza = 1.08 * ENDEREZA * _smooth((prog - 0.36) / 0.38) * clampf(-atan2(-up_m.z, up_m.y), 0.0, 1.8)
+			_endereza = 1.08 * ENDEREZA * _smooth((prog - 0.36) / 0.38) * (1.0 - _smooth((prog - 0.64) / 0.2)) * clampf(-atan2(-up_m.z, up_m.y), 0.0, 1.8)
 		else:
 			# las capturas hacia atrás y de lado llegan al agrupado con la rodilla a medio doblar: se cierra
 			var cierra := _smooth((prog - 0.2) / 0.15) * (1.0 - _smooth((prog - 0.5) / 0.18))
@@ -4387,6 +4397,7 @@ func _postura_mortal(p: Dictionary, tr: TrickSystem) -> void:
 		if arco > 0.0:
 			var tumb := -atan2(-up_m.z, up_m.y) - _endereza
 			_apply(p, LAND_REACH, arco * (1.0 - _arco_giro(tumb)) * _aun_vuela())
+			_apply(p, CAE_BRAZOS, arco * (1.0 - _arco_giro(tumb)))
 			_arquea(p, arco * _arco_giro(tumb) * _aun_vuela())
 		grab_w = 0.0                         # las manos ya van donde las llevaba el atleta
 		_bisagra_abre = _smooth((prog - 0.55) / 0.25) * (1.0 - bola)
@@ -4561,11 +4572,12 @@ func _postura_mortal(p: Dictionary, tr: TrickSystem) -> void:
 		p.neck.x += 0.38 * spot
 	elif kind in ["front", "webster", "fhs", "aerial", "side"]:
 		p.neck.x -= 0.32 * spot
-	_apply(p, RECEPTION, rec)
+	_recibe_mortal(p, rec)
 	if kind in ["front", "webster"]:
-		_endereza = ENDEREZA * _smooth((prog / TAU - float(goal_turns - 1) - 0.36) / 0.38) * clampf(-lean, 0.0, 1.8)
+		_endereza = ENDEREZA * _smooth((prog / TAU - float(goal_turns - 1) - 0.36) / 0.38) * (1.0 - _smooth((prog / TAU - float(goal_turns - 1) - 0.64) / 0.2)) * clampf(-lean, 0.0, 1.8)
 		var va := open * _aun_vuela()
 		_apply(p, LAND_REACH, va * (1.0 - _arco_giro(-lean - _endereza)))
+		_apply(p, CAE_BRAZOS, open * (1.0 - _arco_giro(-lean - _endereza)))
 		_arquea(p, va * _arco_giro(-lean - _endereza))
 	# Agrupado de verdad: las manos agarran las espinillas mientras el cuerpo está cerrado
 	if kind in GRAB_KINDS or kind == "webster":
@@ -4589,8 +4601,8 @@ func _postura_mortal(p: Dictionary, tr: TrickSystem) -> void:
 			var hl: Vector3 = p.get("hip_l", Vector3.ZERO)
 			var hr: Vector3 = p.get("hip_r", Vector3.ZERO)
 			var hx := (hl.x + hr.x) * 0.5
-			p["hip_l"] = Vector3(lerpf(hl.x, hx, lt), lerpf(hl.y, 0.0, lt), lerpf(hl.z, 0.1, lt))
-			p["hip_r"] = Vector3(lerpf(hr.x, hx, lt), lerpf(hr.y, 0.0, lt), lerpf(hr.z, -0.1, lt))
+			p["hip_l"] = Vector3(lerpf(hl.x, hx, lt), lerpf(hl.y, 0.0, lt), lerpf(hl.z, 0.125, lt))
+			p["hip_r"] = Vector3(lerpf(hr.x, hx, lt), lerpf(hr.y, 0.0, lt), lerpf(hr.z, -0.125, lt))
 			var kl: Vector3 = p.get("knee_l", Vector3.ZERO)
 			var kr: Vector3 = p.get("knee_r", Vector3.ZERO)
 			var kx := (kl.x + kr.x) * 0.5
@@ -4915,8 +4927,10 @@ func _load_pose(p: Dictionary) -> float:
 			# Pecho delante y brazos muy atrás arriba: se proyecta adelante
 			vals.spine = Vector3(-0.7 * down, 0, 0)
 			vals.neck = Vector3(-0.1, 0, 0)
-			var fx := lerpf(lerpf(0.4, -1.5, down), 2.6, swing)
-			vals.shoulder_l = Vector3(fx, 0, -0.15); vals.shoulder_r = Vector3(fx, 0, 0.15)
+			var fx := lerpf(lerpf(0.4, -1.0, down), 2.3, swing)
+			vals.shoulder_l = Vector3(fx, 0, -0.2); vals.shoulder_r = Vector3(fx, 0, 0.2)
+			var fc := lerpf(lerpf(1.2, 0.85, down), 0.5, swing)
+			vals.elbow_l = Vector3(fc, 0, 0); vals.elbow_r = Vector3(fc, 0, 0)
 		"side", "double_side":
 			# BLOQUEO: de perfil, los dos pies a la vez y al ancho de los hombros, media sentadilla con el pecho algo adelante
 			# y los brazos lanzados hacia arriba. Nada de tumbarse aún: primero se sube.
@@ -4932,10 +4946,10 @@ func _load_pose(p: Dictionary) -> float:
 				vals["hip_" + sd] = Vector3(1.22 * fl, 0, 0.2 * o * baj)
 				vals["knee_" + sd] = Vector3(-1.85 * fl - 0.08, 0, 0)
 			var br := lerpf(lerpf(0.2, -0.75, baj), 2.75, emp)
-			vals["shoulder_" + fu] = Vector3(br + 0.1 * emp, 0, -lerpf(0.3, 0.1, emp) * side)
-			vals["shoulder_" + de] = Vector3(lerpf(br, 2.35, emp * 0.6), 0, lerpf(0.3, 0.3, emp) * side)
-			vals["elbow_" + fu] = Vector3(lerpf(0.75, 0.2, emp), 0, 0)
-			vals["elbow_" + de] = Vector3(lerpf(0.75, 0.45, emp), 0, 0)
+			vals["shoulder_" + de] = Vector3(br + 0.1 * emp, 0, lerpf(0.3, 0.12, emp) * side)
+			vals["shoulder_" + fu] = Vector3(lerpf(lerpf(0.2, -0.75, baj), 0.3, emp), 0, -lerpf(0.3, 0.10, emp) * side)
+			vals["elbow_" + de] = Vector3(lerpf(0.75, 0.3, emp), 0, 0)
+			vals["elbow_" + fu] = Vector3(lerpf(0.75, 0.95, emp), 0, 0)
 			_force_blend = lerpf(15.0, 40.0, _smooth(prog / 0.45))      # entra en la flexión sin salto desde lo que estuviera haciendo
 			_apply(p, vals, 1.0)
 			return _baja_piernas(vals)

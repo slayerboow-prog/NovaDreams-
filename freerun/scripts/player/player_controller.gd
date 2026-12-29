@@ -303,6 +303,7 @@ const MAD_CHARGE_MAX := 0.12
 const GIRO_VY := 0.36
 const AERIAL_VY := 0.22                    # sin manos y sin encogerse: necesita algo más de vuelo que un mortal
 const FLIP_ARM_VY := 0.15                 # mortales y patadas: el lanzamiento de brazos sube un poco más (~0,54 m parado)
+const MORTAL_VY := 3.0                   # tope de un mortal de suelo a suelo: 46 cm de subida, 0,61 s de vuelo
 const HOP_VY := 1.6                      # botón de mortal sin SALTO: saltito sin impulso (13 cm)
 var twist_wait_t := 0.0                  # ventana para combinar el círculo con un mortal del dorado
 const TWIST_WAIT := 0.4
@@ -754,7 +755,7 @@ func _state_ground(dt: float) -> void:
 			pivote.intenta(wish, hv, running)
 			if pivote.activo:                            # la media vuelta pasa por velocidad cero: eso no es arrancar
 				arrancada.suelta()
-			else:
+			elif poderes.arranque:
 				arrancada.intenta(wish, hv, running)
 		else:
 			pivote.suelta()
@@ -775,7 +776,7 @@ func _state_ground(dt: float) -> void:
 			hv = pivote.paso(dt, wish)
 			spd = hv.length()
 			heading = hv / spd if spd > 0.05 else pivote.d1
-			momentum = maxf(momentum, 0.0) if pivote.activo else minf(momentum, lerpf(0.55, 0.3, pivote.k))
+			momentum = maxf(momentum, 0.0) if pivote.activo or poderes.lanza and pivote.derrape else minf(momentum, lerpf(0.55, 0.3, pivote.k))
 		elif arrancada.activo:
 			hv = arrancada.paso(dt, wish)
 			spd = hv.length()
@@ -1383,6 +1384,11 @@ func _do_jump(kind: String, link := {}) -> void:
 		if takeoff_style != "jump":
 			velocity.y += FLIP_ARM_VY + (AERIAL_VY if takeoff_style == "aerial" else 0.0)      # lanzamiento de brazos del mortal
 			if absf(intent.twist) > TrickSystem.TWIST_DEAD: velocity.y += GIRO_VY + (0.16 if one_foot_q else 0.0)      # va a girar: extiende del todo para que le dé tiempo a abrirse
+		if takeoff_style in ["back", "front", "side"] and not con_salto:
+			# lo que sube de verdad una persona: ni la carrera ni la técnica lo pasan; solo suman el rebote, la carga y el giro
+			var tope := MORTAL_VY + float(link.get("rebound_vy", 0.0)) + mad_charge / MAD_CHARGE_MAX * 0.5
+			if absf(intent.twist) > TrickSystem.TWIST_DEAD: tope += GIRO_VY + (0.16 if one_foot_q else 0.0)
+			velocity.y = minf(velocity.y, tope)
 		var slow := 1.0 - clampf(spd / 5.0, 0.0, 1.0)
 		# Mortal en el sitio: sin joystick el empuje de la técnica casi no desplaza (para caer donde
 		# se despega o encima del mismo muro); con el joystick, desplaza. Gainer y aerial siempre avanzan.

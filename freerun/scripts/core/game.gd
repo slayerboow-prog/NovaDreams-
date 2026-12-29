@@ -101,6 +101,7 @@ func _ready() -> void:
 	add_child(nitro)
 	nitro.setup(player, rig)
 	nitro.game_suelo = suciedad.superficie
+	nitro.combo = combo
 	camera.nitro = nitro
 	nitro.camara = camera
 	var ador := Adornos.new()

@@ -1414,6 +1414,7 @@ func _a_la_frente(sd: String, fr: Vector3, la: Vector3) -> Array:
 	var b := c.distance_to(m)
 	var meta := cab.origin + gir * Vector3(0.0, FRENTE.x, FRENTE.y) + fr * FRENTE.z + la * FUERA
 	if mirada and mirada.plano > 0.01: meta += (la * 0.17 - Vector3.UP * 0.25 - fr * 0.03) * mirada.plano      # primer plano de la cara: el puño no se la tapa
+	meta.y -= 0.17 * _echado
 	var v := meta - h
 	var d := clampf(v.length(), absf(a - b) + 0.02, sqrt(a * a + b * b - 2.0 * a * b * cos(CODO_V)))      # codo en V, no en L
 	v = v.normalized()
@@ -1429,6 +1430,7 @@ const FUERA := 0.21                            # m hacia su lado: la mano sube d
 var braceo := {"l": 0.0, "r": 0.0}      # −1 atrás … 1 delante
 var braceo_w := 0.0
 var braceo_su := 0.0                    # 0 salida … 1 lanzado
+var _echado := 0.0             # 1 = tronco muy inclinado (salida): las manos no pasan de la barbilla ni el codo del hombro
 func _brazos_corre() -> void:
 	if braceo_w <= 0.0: return
 	var pe := skeleton.find_bone("pelvis")
@@ -1439,6 +1441,7 @@ func _brazos_corre() -> void:
 	var iz := Vector3.UP.cross(fr)
 	var w := braceo_w
 	var su := braceo_su
+	_echado = smoothstep(0.45, 0.85, (skeleton.get_bone_global_pose(skeleton.find_bone("neck_01")).origin - skeleton.get_bone_global_pose(pe).origin).angle_to(Vector3.UP))
 	var tw := (float(braceo.r) - float(braceo.l)) * 0.5            # +1 = brazo derecho delante
 	_gira_hueso("spine_02", Quaternion(fr, 0.26 * tw * w) * Quaternion(Vector3.UP, 0.10 * tw * w))         # el hombro de atrás sube y el de delante baja
 	_gira_hueso("neck_01", Quaternion(fr, -0.17 * tw * w))
@@ -1451,7 +1454,7 @@ func _brazos_corre() -> void:
 		var f := la * 0.10 + (fr - tronco * fr.dot(tronco)).normalized() - tronco * 0.12      # codo a 90° pegado a las costillas
 		var x := minf(absf(q), 1.0)                                   # al compás de la zancada: sin acelerón al pasar por el costado
 		if q < 0.0:
-			u = u.normalized().slerp((la * lerpf(0.40, 0.66, su) + Vector3.UP * lerpf(0.34, 1.35, su) - fr * lerpf(1.0, 0.72, su)).normalized(), x)
+			u = u.normalized().slerp((la * lerpf(0.40, 0.66, su) + Vector3.UP * lerpf(0.34, 1.35, su) * (1.0 - 0.55 * _echado) - fr * lerpf(1.0, 0.72, su)).normalized(), x)
 			var f0 := f.normalized()
 			f = _baja(f0, -Vector3.UP + la * 0.1, (la * 0.15 + Vector3.UP * lerpf(-0.25, -0.80, su) - fr * lerpf(1.0, 0.72, su)).normalized(), x)
 			# arrancando el codo nunca se estira: tira hacia atrás doblado, con el antebrazo colgando

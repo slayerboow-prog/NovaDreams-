@@ -28,6 +28,8 @@ func _ready() -> void:
 	game.add_child(pista)
 	pista.global_position = MovPrueba.SITIO
 	pos0 = MovPrueba.SITIO + Vector3(0, 0.05, 0)
+	await _sin_arrancada()
+	p.poderes.arranque = true          # la salida explosiva desde parado está apagada en el juego; aquí se sigue comprobando
 	await _arranca(0.0, "recta")
 	await _arranca(45.0, "en diagonal")
 	await _arranca(180.0, "hacia atrás")
@@ -109,6 +111,23 @@ func _mide(k: int, vivo: Callable) -> Dictionary:
 		r.vmin = minf(r.vmin, v0)
 		r.cadera = minf(r.cadera, _q("pelvis").y - p.global_position.y)
 	return r
+
+## En el juego, desde parado se corre sin más (no rompe el suelo) y SALTO despega enseguida
+func _sin_arrancada() -> void:
+	for gr in [0.0, 180.0]:
+		await _coloca()
+		var n0: int = p.arrancada.n
+		est.d = _dir(gr)
+		await _pasos(14)
+		var viejo: Callable = game.router.scripted
+		_pulsa_salto()
+		var tarda := 0
+		while p.state == PlayerController.State.GROUND and tarda < 40:
+			tarda += 1
+			await get_tree().physics_frame
+		game.router.scripted = viejo
+		_ok(p.arrancada.n == n0 and tarda < 20, "Desde parado a %.0f°: sin arrancada y salta enseguida" % gr, "%d fotogramas" % tarda)
+		await _pasos(70)
 
 func _arranca(gr: float, nom: String) -> void:
 	await _coloca()
