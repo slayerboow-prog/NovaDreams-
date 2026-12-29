@@ -35,6 +35,9 @@ static func pose(r: BodyRig, p: Dictionary, l: Dictionary, t: float, calidad: St
 		k = maxf(k, 0.42)                             # tras un mortal las piernas absorben de verdad
 	var vh: float = r.player.speed()
 	var corre := _s((vh - 1.6) / 2.6)
+	if l.has("frena"):
+		k = maxf(k, 0.78)
+		corre *= 0.35
 	var e := curva(t, k, corre)
 	if e <= 0.001:
 		return [0.0, {}, 0.0]

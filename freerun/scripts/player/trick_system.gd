@@ -60,6 +60,10 @@ const MARCA_TRAS := 0.04
 static func marca(u: float) -> float:
 	var m := 0.5 if u < 0.75 else roundf(u)
 	return m if u > m - MARCA_ANTES and u < m + MARCA_TRAS else 0.0
+## Mortal hacia delante (front, webster, front con tirabuzón…).
+func hacia_delante() -> bool:
+	return active and dir.pitch < 0
+
 var _clava := false                     # soltado en la marca: para en ella
 var twist_stop_at := INF             # al soltar: cuarto de vuelta donde va a parar (frenada natural)
 var twist_stop_dec := 0.0            # frenada (rad/s²) calculada para llegar justo a ese cuarto
@@ -1132,7 +1136,7 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 			if _mortal_t0 < 0.0:
 				_mortal_t0 = air_time - dt
 			var falta: float = goal[ax] * TAU - prog
-			var queda := maxf(raw_left - MORTAL_FIN, dt)
+			var queda := maxf(raw_left - (0.0 if takeoff_detail.contains("Kong") else MORTAL_FIN), dt)      # desde el kong apura hasta el suelo
 			var v := minf(_ritmo_mortal(falta, queda, goal[ax]), (22.0 if seguro else APURA * 1.1) if apura or seguro else HUMAN_FLIP_MAX * minf(spin_bonus, 1.1))
 			spotting = falta < TAU * 0.3
 			var da := minf(v * dt, falta)

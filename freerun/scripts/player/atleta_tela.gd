@@ -4,7 +4,8 @@ extends RefCounted
 ## manga y 8 por pernera. Aquí se montan los tres módulos: AtletaCamiseta, AtletaPernera y AtletaVaiven (pelo).
 
 static func montar(sk: Skeleton3D, tejido: ShaderMaterial = null, pelo: ShaderMaterial = null) -> SkeletonModifier3D:
-	AtletaCamiseta.crear(sk)
+	var c := AtletaCamiseta.crear(sk)
+	if c: c.tela = tejido
 	var s := AtletaPernera.crear(sk)
 	AtletaVaiven.crear(sk, pelo)
 	if tejido and s:

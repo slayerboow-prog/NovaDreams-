@@ -11,6 +11,7 @@ var huesos: PackedStringArray
 var dur := 0.0
 var de_pie := INF                 # desde cuándo está otra vez sobre los pies
 var pasos: Array = []             # apoyos: [empieza, acaba, puntera por delante de la salida (m), pie]
+var zancada := 0.0               # metros que avanza en una vuelta (clips en bucle)
 var marcas := {}                 # instantes con nombre (s)
 var rumbo_fin := 0.0              # hacia dónde acaba mirando respecto al principio (rad)
 var _q: Array[PackedFloat32Array] = []
@@ -50,6 +51,7 @@ static func lee(ruta: String) -> ClipCuerpo:
 		c.de_pie = d.get("de_pie", INF)
 		c.pasos = d.get("pasos", [])
 		c.marcas = d.get("marcas", {})
+		c.zancada = d.get("zancada", 0.0)
 	return c
 
 ## Lo que avanza entre dos instantes, en metros del modelo (x = su izquierda, z = delante).

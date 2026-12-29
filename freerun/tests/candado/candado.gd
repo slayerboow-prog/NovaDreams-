@@ -1,0 +1,86 @@
+class_name Candado
+extends RefCounted
+## CANDADO de animaciones aprobadas. Cada movimiento de LISTA tiene guardada su postura, hueso a hueso, en tests/candado/<nombre>.json.
+## La prueba lo repite y falla si algo lo ha movido: así, al tocar otra cosa, lo aprobado no cambia sin que nadie se entere.
+## Solo se vuelve a grabar a propósito, cuando el usuario aprueba una versión nueva:  GRABA_CANDADO=nombre (o "todo")
+
+const HUESOS := ["pelvis", "spine_02", "neck_01", "Head", "upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r",
+	"thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r"]
+const CADA := 3                       # un fotograma de cada tres
+const MEDIA := 5.0                    # grados que puede cambiar de media un movimiento
+const PEOR := 22.0                    # y una articulación suelta en un fotograma
+## "desde": en los mortales no se mira el gesto de reposo con el que le pilla el salto (es al azar).
+const LISTA := {
+	"arrancada_y_carrera": {"dura": 130, "mueve": Vector2(0, 1)},
+	"mortal_atras": {"dura": 75, "desde": 6, "mortal": -2, "hace": "Backflip"},
+	"mortal_adelante": {"dura": 75, "desde": 6, "mortal": 2, "hace": "Frontflip"},
+	"mortal_lateral": {"dura": 75, "desde": 6, "mortal": 0},
+}
+
+var t: Node
+func _init(pruebas: Node) -> void:
+	t = pruebas
+
+func pasa() -> void:
+	var graba := OS.get_environment("GRABA_CANDADO")
+	var mandos := Settings.trick_controls
+	Settings.trick_controls = 5
+	for n: String in LISTA:
+		var hoy: Array = await _mide(LISTA[n])
+		var f := "res://tests/candado/%s.json" % n
+		if graba == n or graba == "todo":
+			var fa := FileAccess.open(f, FileAccess.WRITE)
+			fa.store_string(JSON.stringify(hoy))
+			fa.close()
+		var ant = JSON.parse_string(FileAccess.get_file_as_string(f)) if FileAccess.file_exists(f) else null
+		if ant == null:
+			t.check("Candado: %s está guardado" % n, false, "falta " + f)
+			continue
+		var r := _compara(hoy, ant, LISTA[n])
+		t.check("Candado: %s sigue como se aprobó (media %.1f°, peor %.0f° en %s)" % [n, r.media, r.peor, r.donde], r.media < MEDIA and r.peor < PEOR and hoy.size() == ant.size(), "")
+	Settings.trick_controls = mandos
+
+func _mide(c: Dictionary) -> Array:
+	seed(7)
+	await t.place(Vector3(-35, 0.1, 45), Vector3.FORWARD)
+	await t.run(func(i, f): pass, 40)
+	var res := []
+	var rig: BodyRig = t.game.rig
+	var gira := func() -> void:
+		var sk: Skeleton3D = rig.human.skeleton
+		var cara := Basis(Vector3.UP, atan2(-t.player.facing.x, -t.player.facing.z)).inverse()
+		var fila := [snappedf((sk.global_transform * sk.get_bone_global_pose(0)).origin.y - t.player.global_position.y, 0.001)]
+		for h: String in HUESOS:
+			var q := (cara * (sk.global_basis * sk.get_bone_global_pose(sk.find_bone(h)).basis).orthonormalized()).get_rotation_quaternion()
+			for v: float in [q.x, q.y, q.z, q.w]: fila.append(snappedf(v, 0.001))
+		res.append(fila)
+	t.moves.clear()
+	await t.run(func(i, f):
+		if c.has("mueve"): i.move = c.mueve
+		if c.has("mortal"):
+			i.jump_pressed = f == 2
+			i.jump_held = f >= 2 and f < 12
+			if f == 4: i.flip_press = int(c.mortal)
+		if f % CADA == 0: gira.call(), int(c.dura))
+	if c.has("hace"): t.check("Candado: hace el movimiento (%s)" % c.hace, c.hace in t.moves, str(t.moves))
+	return res
+
+func _compara(a: Array, b: Array, c: Dictionary) -> Dictionary:
+	var r := {"media": 0.0, "peor": 0.0, "donde": "-"}
+	var n := 0
+	var todos := []
+	for k in range(int(c.get("desde", 0)), mini(a.size(), b.size())):
+		for h in HUESOS.size():
+			var o := 1 + h * 4
+			var g := 999.0
+			for j in range(maxi(k - 1, 0), mini(k + 2, b.size())):      # un fotograma antes o después no es otra animación
+				var q := Quaternion(a[k][o], a[k][o + 1], a[k][o + 2], a[k][o + 3]).normalized()
+				var p := Quaternion(b[j][o], b[j][o + 1], b[j][o + 2], b[j][o + 3]).normalized()
+				g = minf(g, rad_to_deg(2.0 * acos(clampf(absf(q.dot(p)), 0.0, 1.0))))
+			r.media += g
+			n += 1
+			todos.append([g, "%s, fotograma %d" % [HUESOS[h], k * CADA]])
+	r.media /= maxi(n, 1)
+	todos.sort_custom(func(x, y): return x[0] < y[0])
+	if n > 0: r.peor = todos[int(n * 0.97)][0]; r.donde = todos[int(n * 0.97)][1]      # sin contar algún fotograma suelto de un despegue
+	return r

@@ -14,7 +14,10 @@ from scipy.sparse import csr_matrix
 from brazos_arriba import C, T, normales, suave
 
 
-ESPALDA = 0.016      # m que gana cada lado
+MUSCULO = 1.0
+LARGO = 0.045        # m que se alarga por abajo
+CINTURA = 0.012      # m que entra cada lado en la cintura
+ESPALDA = 0.022      # m que gana cada lado
 
 
 def main(ent, sal, aire=0.012):
@@ -69,7 +72,7 @@ def main(ent, sal, aire=0.012):
     lado = abs(np.cos(angs)) ** 4                # en los costados menos: ahí cuelga el brazo
     baja = np.linspace(0, 1, ny)[:, None]
     nuevo = R + (cae - R) * (0.85 - 0.45 * lado) + aire * suave(0.0, 0.35, baja) * (1.35 - 0.7 * lado)
-    tope = aire * (2.0 - 0.7 * lado)               # suelta, no una campana
+    tope = aire * (1.7 - 1.35 * lado)               # suelta, no una campana
     dif = gaussian_filter(tope * np.tanh((nuevo - R) / tope), (3, 2), mode=("nearest", "wrap"))
     # lectura bilineal
     fy, fa = np.clip((y1 - y) / (y1 - y0) * (ny - 1), 0, ny - 1.001), ((an + np.pi) / (2 * np.pi) * na - 0.5) % na
@@ -96,9 +99,34 @@ def main(ent, sal, aire=0.012):
         dd = 0.4 * dd + 0.6 * (G @ dd) / gr
     d = dd[w0]
     # espalda un pelín más ancha: de los hombros a las costillas, en una sola curva
-    P[:, 0] += np.sign(P[:, 0]) * ESPALDA * np.exp(-((y - 1.37) / 0.13) ** 2) * suave(0.06, 0.16, abs(P[:, 0])) * (1 - suave(0.3, 0.9, m) * suave(0.0, 0.35, t))
+    P[:, 0] += np.sign(P[:, 0]) * ESPALDA * (suave(1.10, 1.43, y) * (1 - 0.75 * suave(1.46, 1.56, y))) * suave(0.06, 0.16, abs(P[:, 0])) * (1 - suave(0.3, 0.9, m) * suave(0.0, 0.35, t))
     P[:, 0] += np.cos(an) * d
     P[:, 2] += np.sin(an) * d
+    # Musculatura bajo la tela. x lateral, y altura (la articulación del hombro está a 1,568): columna, trapecios, omóplatos,
+    # dorsales y lumbares por detrás; pectorales, esternón y abdomen por delante. En metros hacia fuera.
+    ax = abs(P[:, 0])
+    gx = lambda x0, y0_, sx, sy, giro=0.0: np.exp(-(((ax - x0) * np.cos(giro) + (y - y0_) * np.sin(giro)) / sx) ** 2 - ((-(ax - x0) * np.sin(giro) + (y - y0_) * np.cos(giro)) / sy) ** 2)
+    franja = lambda a_, b_, c_, d_: suave(a_, b_, y) * (1 - suave(c_, d_, y))
+    atras = MUSCULO * (
+        - 0.0105 * np.exp(-(ax / 0.030) ** 2) * franja(1.02, 1.14, 1.50, 1.60)            # surco de la columna
+        + 0.0070 * np.exp(-((ax - 0.055) / 0.026) ** 2) * franja(1.00, 1.08, 1.22, 1.36)     # lumbares: dos columnas
+        + 0.0120 * gx(0.098, 1.445, 0.038, 0.075, 0.30)                                      # omóplato
+        - 0.0060 * gx(0.130, 1.375, 0.030, 0.022, -0.5)                                      # hueco bajo el omóplato
+        + 0.0130 * gx(0.140, 1.300, 0.042, 0.090, -0.28)                                     # dorsal ancho, hacia la cintura
+        + 0.0080 * gx(0.050, 1.560, 0.045, 0.050)                                            # trapecio
+        - 0.0110 * np.exp(-((y - 1.13) / 0.085) ** 2))                                       # hueco lumbar: la espalda no baja recta
+    alante = MUSCULO * (
+        0.0110 * gx(0.082, 1.405, 0.055, 0.050, 0.25)                                        # pectoral
+        - 0.0060 * np.exp(-(ax / 0.024) ** 2) * franja(1.33, 1.38, 1.47, 1.53)             # esternón
+        - 0.0060 * np.exp(-((y - 1.325) / 0.022) ** 2) * suave(0.0, 0.05, ax)                # sombra bajo el pecho
+        - 0.0050 * np.exp(-((y - 1.16) / 0.09) ** 2))
+    cara = np.clip((P[:, 2] - zc) / 0.07, -1, 1)
+    libre = 1 - suave(0.25, 0.8, m)
+    P[:, 2] += (np.where(cara > 0, alante, 0) * suave(0.1, 0.8, cara) - np.where(cara < 0, atras, 0) * suave(0.1, 0.8, -cara)) * libre
+    # contorno atlético: cintura recogida y costados en V
+    P[:, 0] -= np.sign(P[:, 0]) * CINTURA * np.where(y > 1.13, np.exp(-((y - 1.13) / 0.11) ** 2), 1.0 - 1.9 * suave(0.0, 0.17, 1.13 - y)) * suave(0.05, 0.15, ax) * libre
+    # más larga: se estira de la cintura para abajo
+    P[:, 1] -= LARGO * np.clip((1.20 - y) / (1.20 - y.min()), 0, 1) * libre
     # Manga lisa: un tubo que cae recto del hombro a la boca, sin pliegues ni globo; más abierta por debajo
     ej = eje
     f1 = np.cross(ej, [0, 0, 1.0])

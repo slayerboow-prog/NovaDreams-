@@ -6,8 +6,8 @@ extends RefCounted
 
 const ESC := 0.907                # metros del juego por metro de la captura (tamaño del atleta)
 const CARGA := 0.06              # s de flexión antes de que el cuerpo avance
-const SUELTA_LIBRE := 0.04       # s en que despega cada pie en la captura
-const SUELTA_EMPUJA := 0.19
+const SUELTA_LIBRE := 0.27       # s en que despega cada pie en la captura
+const SUELTA_EMPUJA := 0.47
 const DESVIO := 0.22
 
 var j: PlayerController

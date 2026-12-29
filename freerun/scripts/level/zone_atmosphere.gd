@@ -9,33 +9,33 @@ const BLEND := 40.0                     # metros de transición fuera del borde 
 const AUDIO_RATE := 11025
 const LOOP_S := 4.0
 
-## Presets: los campos que no aparecen se quedan como el cielo base (mediodía mediterráneo)
+## Presets: los campos que no aparecen se quedan como el cielo base (última hora de la tarde)
 const PRESETS := {
 	"neon": {   # noche: cielo morado oscuro, luna fría, niebla densa que recoge el neón
 		"top": Color(0.025, 0.02, 0.07), "hor": Color(0.2, 0.09, 0.28), "ghor": Color(0.12, 0.07, 0.16),
 		"gbot": Color(0.03, 0.03, 0.05), "sun_e": 0.38, "sun_c": Color(0.55, 0.62, 1.0),
-		"sun_r": Vector3(-62, 25, 0), "amb": 1.25, "amb_c": Color(0.5, 0.46, 0.78), "amb_sky": 0.0, "fog_c": Color(0.24, 0.11, 0.3), "fog_d": 0.0042,
-		"exp": 1.3, "sat": 1.18, "glow": 1.1, "glow_t": 1.0,
+		"sun_r": Vector3(-62, 25, 0), "amb": 0.85, "amb_c": Color(0.5, 0.46, 0.78), "amb_sky": 0.0, "fog_c": Color(0.24, 0.11, 0.3), "fog_d": 0.0042,
+		"exp": 1.12, "sat": 1.18, "glow": 1.1, "glow_t": 1.0,
 	},
 	"skyline": {   # hora dorada: sol bajo y cálido, horizonte anaranjado
 		"top": Color(0.2, 0.3, 0.58), "hor": Color(1.0, 0.66, 0.4), "ghor": Color(0.8, 0.6, 0.48),
-		"gbot": Color(0.3, 0.26, 0.26), "sun_e": 1.65, "sun_c": Color(1.0, 0.7, 0.42),
-		"sun_r": Vector3(-17, -62, 0), "amb": 0.5, "fog_c": Color(0.95, 0.7, 0.52), "fog_d": 0.0022,
-		"exp": 0.95, "sat": 1.1,
+		"gbot": Color(0.3, 0.26, 0.26), "sun_e": 1.55, "sun_c": Color(1.0, 0.7, 0.42),
+		"sun_r": Vector3(-17, -62, 0), "amb": 0.50, "fog_c": Color(0.62, 0.46, 0.36), "fog_d": 0.0022,
+		"exp": 0.74, "sat": 1.06,
 	},
-	"origins": {   # cielo cubierto suave: hormigón sin brillos, sombras difusas
-		"top": Color(0.4, 0.46, 0.54), "hor": Color(0.68, 0.71, 0.74), "ghor": Color(0.66, 0.68, 0.7),
-		"gbot": Color(0.34, 0.35, 0.37), "sun_e": 0.85, "sun_c": Color(0.94, 0.96, 1.0),
-		"sun_r": Vector3(-64, -30, 0), "amb": 0.6, "fog_c": Color(0.66, 0.7, 0.74), "fog_d": 0.0026,
-		"exp": 0.84, "sat": 0.88,
+	"origins": {   # claro entre nubes: hormigón mate y sombras marcadas
+		"top": Color(0.20, 0.25, 0.32), "hor": Color(0.46, 0.48, 0.51), "ghor": Color(0.42, 0.44, 0.47),
+		"gbot": Color(0.34, 0.35, 0.37), "sun_e": 1.25, "sun_c": Color(0.94, 0.96, 1.0),
+		"sun_r": Vector3(-34, -40, 0), "amb": 0.52, "fog_c": Color(0.44, 0.47, 0.51), "fog_d": 0.0026,
+		"exp": 0.74, "sat": 0.90,
 	},
 	"academy": {   # nave cubierta: luz de lucernario, más relleno ambiente
-		"amb": 0.8, "sun_e": 1.1, "exp": 1.0,
+		"amb": 0.55, "sun_e": 1.2, "exp": 0.80,
 	},
 	"arena": {   # arena costera: sol cálido de media mañana, cielo azul intenso, aire limpio
-		"top": Color(0.08, 0.3, 0.74), "hor": Color(0.6, 0.78, 0.96), "ghor": Color(0.5, 0.62, 0.74),
-		"sun_e": 1.45, "sun_c": Color(1.0, 0.92, 0.78), "sun_r": Vector3(-42, -140, 0),
-		"amb": 0.55, "fog_c": Color(0.62, 0.76, 0.92), "fog_d": 0.0006, "exp": 1.0, "sat": 1.14,
+		"top": Color(0.05, 0.17, 0.42), "hor": Color(0.60, 0.56, 0.56), "ghor": Color(0.40, 0.42, 0.48),
+		"sun_e": 1.45, "sun_c": Color(1.0, 0.92, 0.78), "sun_r": Vector3(-29, -140, 0),
+		"amb": 0.55, "fog_c": Color(0.50, 0.50, 0.56), "fog_d": 0.0006, "exp": 0.78, "sat": 1.10,
 	},
 }
 const ZONES := ["neon", "skyline", "origins", "academy", "arena"]

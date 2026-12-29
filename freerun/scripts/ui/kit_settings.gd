@@ -91,6 +91,7 @@ func _rows_for(i: int) -> Array:
 		1:
 			return [["opt", "Calidad", "graphics_preset", ["Baja", "Media", "Alta"]],
 				["bool", "Desenfoque de velocidad", "motion_blur"],
+				["bool", "Acabado de cine (nitidez y color)", "acabado"],
 				["range", "Cantidad de desenfoque", "motion_blur_amount", 0.0, 1.5],
 				["range", "Campo de visión", "camera_fov", 0.85, 1.2],
 				["bool", "Mostrar FPS", "show_fps"],
@@ -277,7 +278,7 @@ func _tap_row(i: int, p: Vector2) -> void:
 				Settings.backflip_style = nv
 		"button":
 			(row[3] as Callable).call()
-	if key == "graphics_preset" or key == "motion_blur":
+	if key == "graphics_preset" or key == "motion_blur" or key == "acabado":
 		Settings.changed.emit()
 
 # ------------------------------------------------------------------ dibujo

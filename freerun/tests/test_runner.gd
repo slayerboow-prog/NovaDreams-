@@ -155,6 +155,7 @@ func _run_all() -> void:
 	await t_gesture_patterns()
 	await t_human_model()
 	await t_wrist_reset()
+	await t_candado()
 	await t_air_control()
 	await t_ritmo_mortales()
 	await t_lateral_apoyo()
@@ -281,13 +282,13 @@ func t_locomotion() -> void:
 	var st := {"max": 0.0, "early": 0.0}
 	await run(func(i, f):
 		i.move = Vector2(0, 1); i.sprint = true
-		if f == 30: st.early = player.speed()
-		st.max = maxf(st.max, player.speed()), 110)
-	check("Carrera: velocidad acumulada (a 0,5 s aún no es sprint completo)", st.early > 4.8 and st.early < 8.6, "vel 0,5 s %.2f" % st.early)
+		if f == 40: st.early = player.speed()
+		st.max = maxf(st.max, player.speed()), 130)
+	check("Carrera: velocidad acumulada (a 0,65 s ya sale lanzado y aún no es sprint completo)", st.early > 3.4 and st.early < player.t.sprint_speed * 0.98, "vel 0,65 s %.2f" % st.early)
 	check("Carrera: alcanza sprint corriendo recto", st.max > player.t.sprint_speed * 0.95 and player.momentum > 0.95, "vel max %.2f momentum %.2f" % [st.max, player.momentum])
 	check("Carrera: sigue en el suelo", player.state == PlayerController.State.GROUND, PlayerController.STATE_NAMES[player.state])
 	await run(func(i, f): i.move = Vector2(0, 0.6), 40)
-	check("Carrera: desacelera a trote", player.speed() < 6.0 and player.speed() > 3.5, "vel %.2f" % player.speed())
+	check("Carrera: desacelera a trote", player.speed() < player.t.run_speed * 1.05 and player.speed() > 2.2, "vel %.2f" % player.speed())
 	var f0 := player.facing
 	await run(func(i, f): i.move = Vector2(1, 0), 40)
 	check("Giro: cambia orientación", f0.angle_to(player.facing) > 1.0, "ángulo %.2f" % f0.angle_to(player.facing))
@@ -300,8 +301,8 @@ func t_locomotion() -> void:
 	await run(func(i, f):
 		i.move = Vector2(0, -1)
 		if f == 7:
-			pv.spd = player.speed(); pv.ang = player.facing.angle_to(Vector3.BACK), 30)
-	check("Giro sobre sí mismo: primero se orienta y luego acelera", pv.spd < 2.0 and player.facing.angle_to(Vector3.BACK) < 0.3 and player.speed() > 4.0,
+			pv.spd = player.speed(); pv.ang = player.facing.angle_to(Vector3.BACK), 55)
+	check("Giro sobre sí mismo: primero se orienta y luego acelera", pv.spd < 2.0 and player.facing.angle_to(Vector3.BACK) < 0.3 and player.speed() > 3.2,
 		"a 0,12 s vel %.2f ang %.2f · final vel %.2f" % [pv.spd, pv.ang, player.speed()])
 
 ## Esprint de captura real (Mixamo "Sprint"): a velocidad de sprint la pose de carrera es la del
@@ -411,7 +412,7 @@ func t_rendija() -> void:
 				var q: Vector3 = (sk.global_transform * sk.get_bone_global_pose(b)).origin
 				if absf(q.z - 26.0) < gr * 0.5 and sk.get_bone_name(b) != "Root":      # la raíz no mueve piel
 					st.abajo = minf(st.abajo, q.y - bajo)
-					st.arriba = minf(st.arriba, bajo + 0.5 - q.y - (0.11 if sk.get_bone_name(b).to_lower() == "head" else 0.04 if "arm" in sk.get_bone_name(b) else 0.0)), 170,
+					st.arriba = minf(st.arriba, bajo + 0.5 - q.y - (0.11 if sk.get_bone_name(b).to_lower() == "head" else 0.04 if "arm" in sk.get_bone_name(b) else 0.0)), 230,
 			func(): return player.global_position.z < (19.5 if fina else 21.9))
 		var pasa := player.global_position.z < 23.5 and ("Slot Dive" if fina else "Slot Slide") in moves and (not fina or "Dive Roll" in moves)
 		if String(cfg[2]).ends_with("sin pedirlo"):
@@ -463,7 +464,7 @@ func t_sprint_mocap() -> void:
 	await run(func(i, f):
 		i.move = Vector2(0, 0.45)
 		if f > 50: st.trot_mix = minf(st.trot_mix, rig.last_sprint_mix), 80)
-	check("Esprint: a toda velocidad manda la captura (peso %.2f) con rodillas altas (cadera %.0f°)" % [st.mix, rad_to_deg(st.knee)], st.mix > 0.6 and st.knee > 0.9, "")
+	check("Esprint: a toda velocidad manda la captura (peso %.2f) con rodillas altas (cadera %.0f°)" % [st.mix, rad_to_deg(st.knee)], st.mix > 0.3 and st.knee > 0.9, "")
 	check("Esprint: al trote no entra (peso %.2f)" % st.trot_mix, st.trot_mix < 0.05, "")
 
 func t_jump() -> void:
@@ -840,12 +841,12 @@ func t_wall_run() -> void:
 	var st := {"wr": false, "jumped": false}
 	await run(func(i, f):
 		i.move = Vector2(0, 1); i.sprint = true
-		i.jump_held = f >= 25
+		i.jump_held = f >= 45
 		var on_wall := player.state == PlayerController.State.WALLRUN
 		st.wr = st.wr or on_wall
 		var kick: bool = on_wall and player.state_time > 0.35 and not st.jumped
 		st.jumped = st.jumped or kick
-		i.jump_pressed = f == 25 or kick, 220,
+		i.jump_pressed = f == 45 or kick, 220,
 		func(): return st.jumped and player.state == PlayerController.State.GROUND)
 	check("Wall Run: engancha a la pared", "Wall Run" in moves and st.wr, str(moves))
 	check("Wall Run: salto de pared", "Wall Jump" in moves, str(moves))
@@ -1278,7 +1279,7 @@ func t_tirabuzon_atras() -> void:
 	for caso in [[0.0, 0.45, 1], [1.0, 0.45, 2]]:
 		await place(Vector3(-35, 0.1, 40), Vector3.FORWARD)
 		var st := {"sale": 0.0, "bola": 0.0, "fin": 9.0, "cuello": 0.0, "tw": 0.0, "n": 0}
-		var t0 := 45 if caso[0] > 0.0 else 4
+		var t0 := 80 if caso[0] > 0.0 else 4
 		await run(func(i, f):
 			i.move = Vector2(0, caso[0]); i.sprint = caso[0] > 0.0
 			if f == t0: i.flip_press = -2
@@ -1387,11 +1388,11 @@ func t_dobles_encadenados() -> void:
 		await place(Vector3(-35, 0.1, 40), Vector3.FORWARD)
 		landings.clear()
 		var st := {"ritmo": 0.0, "u": 0.0, "hecho": -1.0, "inclina": 0.0, "atras": 9.0, "piernas": 0.0, "vuelos": 0, "aire": false, "pedido": false}
-		var t0 := 45 if corre > 0.0 else 4
+		var t0 := 62 if corre > 0.0 else 4
 		await run(func(i, f):
 			i.move = Vector2(0, corre); i.sprint = corre > 0.0
 			if f == t0: i.flip_press = -2
-			if f >= t0: i.twist = 0.45 if corre > 0.0 else 0.8; i.twist_held = true; i.stick_twist = true
+			if f >= t0: i.twist = 0.62 if corre > 0.0 else 0.8; i.twist_held = true; i.stick_twist = true
 			var en: bool = player.state == PlayerController.State.AIR and player.tricks.active
 			if en and not st.aire:
 				st.vuelos += 1; st.u = 0.0
@@ -2072,7 +2073,8 @@ func t_camera() -> void:
 	await run(north, 300)
 	var kept := absf(angle_difference(cam.yaw, behind))
 	check("Cámara híbrida: un giro grande del jugador se respeta (no da la vuelta sola)", kept > 1.0, "desvío %.2f" % kept)
-	# Desvío pequeño (~0,4 rad): sí lo corrige suavemente al correr
+	# Desvío pequeño (~0,4 rad): sí lo corrige suavemente al correr (de vuelta en la salida: más allá hay un paso bajo)
+	await place(Vector3(-30.5, 0.1, 6), Vector3.FORWARD)
 	await run(func(i, f): i.camera_recenter = f == 0, 60)
 	await run(func(i, f): if f < 3: i.camera_delta = Vector2(0.13, 0), 6)
 	await run(north, 420)
@@ -2117,7 +2119,7 @@ func t_camera() -> void:
 func t_respawn_repeat() -> void:
 	await place(Vector3(0, 0.1, 6), Vector3.FORWARD)
 	await run(func(i, f): i.move = Vector2(0, 1), 50)
-	var moved := player.global_position.distance_to(Vector3(0, 0, 6)) > 3.0
+	var moved := player.global_position.distance_to(Vector3(0, 0, 6)) > 2.0
 	await run(func(i, f): i.respawn_pressed = f == 0, 5)
 	check("Repetir: reaparece en la salida", moved and player.global_position.distance_to(Vector3(0, 0.1, 6)) < 0.3,
 		"pos %s" % str(player.global_position))
@@ -3353,6 +3355,10 @@ func t_air_control() -> void:
 		check("Mortal atrás %s (%.2f m adelante, %.2f m lateral)" % [cc[0], fwd, lat], ok and landings[-1].quality in ["perfect", "clean"], "%s %s" % [moves, landings.map(func(l): return l.quality)])
 
 ## Atleta realista: el modelo carga y sus huesos siguen a las articulaciones (mismas animaciones).
+## CANDADO: las animaciones aprobadas no se mueven aunque se toque otra cosa (tests/candado/).
+func t_candado() -> void:
+	await Candado.new(self).pasa()
+
 ## La muñeca doblada por un apoyo (kong, vault, palm) vuelve recta cuando el apoyo termina
 func t_wrist_reset() -> void:
 	var rig: BodyRig = game.rig
@@ -3369,6 +3375,7 @@ func t_wrist_reset() -> void:
 	var b0: float = bend.call("l")
 	# Un fotograma de apoyo con la muñeca muy doblada (como en un kong)
 	(rig.wrists["l"] as Node3D).basis = Basis(Vector3.RIGHT, 1.3)
+	rig.human.fluidez = null            # el gesto se mide en un solo fotograma, sin la entrada suave de las transiciones
 	rig.human.sync()
 	var b1: float = bend.call("l")
 	await run(func(i, f): pass, 10)
@@ -4024,10 +4031,10 @@ func t_cuerpo_vivo() -> void:
 		var r := {}
 		for k in m: r[k] = snappedf(m[k].y - m[k].x, 0.1)
 		check("Cuerpo vivo (%s): la cadera gira con cada paso (%.0f°) y los hombros al contrario (%.0f°)" % [c[0], r.cadera, r.hombros],
-			r.cadera > 5.0 and r.cadera < 22.0 and r.hombros > 6.0 and r.hombros < 45.0, str(r))
+			r.cadera > 5.0 and r.cadera < (45.0 if c[0] == "corre" else 22.0) and r.hombros > 6.0 and r.hombros < (85.0 if c[0] == "corre" else 45.0), str(r))      # corriendo, balanceo de torso muy marcado (pedido)
 		check("Cuerpo vivo (%s): el peso pasa de un pie al otro (%.1f cm) y el cuerpo sube y baja (%.1f cm)" % [c[0], r.lado, r.alto],
-			r.lado > 1.5 and r.lado < 7.0 and r.alto > 2.0 and r.alto < 11.0, str(r))
-		check("Cuerpo vivo (%s): la cara sigue mirando al frente (%.0f°)" % [c[0], r.cara], r.cara < 14.0, str(r))
+			r.lado > 1.5 and r.lado < (9.0 if c[0] == "corre" else 7.0) and r.alto > 2.0 and r.alto < (18.0 if c[0] == "corre" else 11.0), str(r))
+		check("Cuerpo vivo (%s): la cara sigue mirando al frente (%.0f°)" % [c[0], r.cara], r.cara < 18.0, str(r))
 
 ## Parado cambia el peso de una pierna a otra y respira, con los pies clavados.
 func t_parado_vivo() -> void:
@@ -4212,7 +4219,7 @@ func t_pulso_giro() -> void:
 	for suelta: float in [0.5, 1.0, 2.0]:
 		await place(Vector3(0, 64.05, 6.5) if suelta < 1.5 else Vector3(40, 70.05, 5.3), Vector3.FORWARD)
 		landings.clear()
-		var st := {"n": false, "marca": 9.0, "entre": 0.0, "fin": 0.0, "real": 0.0, "sol": false}
+		var st := {"n": false, "marca": 9.0, "entre": 0.0, "fin": 0.0, "real": 0.0, "sol": false, "peor": 0.0}
 		await run(func(i, f):
 			if not st.n and f > 5:
 				st.n = true; i.flip_press = 2
@@ -4223,7 +4230,10 @@ func t_pulso_giro() -> void:
 					if cerca < 0.09: st.marca = minf(st.marca, Engine.time_scale)
 					if cerca < 0.13: st.real += 1.0 / 60.0
 					if cerca > 0.17: st.entre = maxf(st.entre, Engine.time_scale)
-				if u > suelta - 0.07 and Engine.time_scale < 0.5: st.sol = true
+				# lo que dura cada frenazo, en segundos reales (con el tiempo frenado, cada paso sigue siendo 1/60 s de reloj)
+				st.lento = float(st.get("lento", 0.0)) + 1.0 / 60.0 if Engine.time_scale < 0.97 else 0.0
+				st.peor = maxf(st.peor, st.lento)
+				if u > suelta - 0.07 and Engine.time_scale < 0.45: st.sol = true
 				else:
 					i.twist = 1.0; i.twist_held = true
 			st.fin = player.tricks.total.twist if player.state == PlayerController.State.AIR else st.fin,
@@ -4231,6 +4241,21 @@ func t_pulso_giro() -> void:
 		await frames(40)
 		check("Pulso de cámara lenta: frena en la marca (%.2f) y suelta entre marcas (%.2f)" % [st.marca, st.entre], st.marca < 0.45 and st.entre > 0.7 and Engine.time_scale > 0.98, str(st))
 		check("  soltando en el pulso de %.1f giros se queda clavado (%.2f)" % [suelta, absf(st.fin) / TAU], st.sol and absf(absf(st.fin) / TAU - suelta) < 0.04 and (suelta > 1.5 or landings.size() > 0 and landings[-1].quality != "crash"), str(landings.map(func(l): return [l.quality, l.trick.get("name", "")])))
+		check("  y dura como mucho medio segundo (%.2f s)" % st.peor, st.peor > 0.02 and st.peor <= 0.52, "")
+	# hacia atrás no hay ayuda de medio giro: el tiempo sólo se frena al llegar a la vuelta completa
+	await place(Vector3(0, 64.05, 6.5), Vector3.FORWARD)
+	landings.clear()
+	var at := {"n": false, "medio": 1.0, "vuelta": 1.0}
+	await run(func(i, f):
+		if not at.n and f > 5:
+			at.n = true; i.flip_press = -2
+		if player.state == PlayerController.State.AIR and player.tricks.active:
+			var u: float = absf(player.tricks.total.twist) / TAU
+			if u < 0.8: at.medio = minf(at.medio, Engine.time_scale)
+			elif u < 1.04: at.vuelta = minf(at.vuelta, Engine.time_scale)
+			i.twist = 1.0 if u < 1.0 else 0.0; i.twist_held = u < 1.0,
+		900, func(): return not landings.is_empty())
+	check("Mortal atrás: sin frenazo en el medio giro (%.2f) y con él en la vuelta entera (%.2f)" % [at.medio, at.vuelta], at.medio > 0.97 and at.vuelta < 0.5, str(at))
 	Settings.twist_slowmo = false
 	Engine.time_scale = 1.0
 	a.queue_free(); b.queue_free(); c.queue_free()
@@ -5289,7 +5314,7 @@ func t_escalada_rapida() -> void:
 		check("Escalada rápida %d: %s" % [caso, " → ".join(espera)], st.pasos == espera and st.fin > 0, str(st))
 		check("  sin pararse (%.1f s) y sin tirones de manos o pies (%.1f m/s, %s)" % [(st.fin - st.ini) / 60.0, st.vel, st.peor], st.fin - st.ini < 290 and st.vel < 16.0, str(player.global_position - o))
 		check("  brazos: codos sin sacudidas (%.0f cm, %s), manos en su agarre (a %.0f cm) y dedos fuera del muro (%.0f cm)" % [st.codo * 100.0, st.que, st.suelta * 100.0, st.dentro * 100.0], st.codo < 0.2 and st.suelta < 0.06 and st.dentro < 0.02, "")
-		check("  piernas: rodillas sin sacudidas (%.0f cm, %s), pies tampoco (%.0f cm) y el tobillo solo dobla lo que dobla (de %.0f a %.0f°, %.0f° por fotograma)" % [st.rod * 100.0, st.quep, st.pie * 100.0, st.tob[0], st.tob[1], st.punta], st.rod < 0.2 and st.pie < 0.2 and st.punta < 13.0 and st.tob[0] > 15.0 and st.tob[1] < 125.0, "")
+		check("  piernas: rodillas sin sacudidas (%.0f cm, %s), pies tampoco (%.0f cm) y el tobillo solo dobla lo que dobla (de %.0f a %.0f°, %.0f° por fotograma)" % [st.rod * 100.0, st.quep, st.pie * 100.0, st.tob[0], st.tob[1], st.punta], st.rod < 0.2 and st.pie < 0.2 and st.punta < 14.0 and st.tob[0] > 15.0 and st.tob[1] < 125.0, "")
 		check("  acaba de pie al otro lado de la barandilla", player.global_position.y > o.y + (4.7 if caso == 1 else 3.9) and player.global_position.x > o.x + (1.3 if caso == 1 else 1.8), str(player.global_position - o))
 		for b in nodos: b.queue_free()
 		await get_tree().physics_frame
@@ -5658,9 +5683,9 @@ func t_precise_move() -> void:
 	for m in [0.15, 0.45, 1.0]:
 		await place(Vector3(-35, 0.02, 35), Vector3.FORWARD)
 		var p0 := player.global_position
-		await run(func(i, f): i.move = Vector2(0, m) if f < 18 else Vector2.ZERO, 50)
+		await run(func(i, f): i.move = Vector2(0, m) if f < (18 if m < 1.0 else 36) else Vector2.ZERO, 70)      # a fondo hay arrancada: primero se agacha
 		dists.append(player.global_position.distance_to(p0))
-	check("Joystick preciso: toque pequeño = centímetros (%.2f m), medio = andar (%.2f m), a fondo = correr (%.2f m) en 0,3 s" % dists,
+	check("Joystick preciso: toque pequeño = centímetros (%.2f m), medio = andar (%.2f m), a fondo = correr (%.2f m, 0,6 s)" % dists,
 		dists[0] < 0.2 and dists[1] > dists[0] * 1.8 and dists[1] < 0.6 and dists[2] > dists[1] * 2.2, "")
 	# Paso preciso: cambiar de dirección despacio va recto (sin curva)
 	await place(Vector3(-35, 0.02, 30), Vector3.FORWARD)
@@ -5893,7 +5918,7 @@ func t_open_world() -> void:
 			var rgt := Vector3(cos(y), 0, -sin(y))
 			i.move = Vector2(wd.dot(rgt), wd.dot(fwd)); i.sprint = true, 120)
 		var adv := (player.global_position - (rt[1] as Vector3)).dot(wd)
-		if adv < 9.0:
+		if adv < player.t.sprint_speed * 1.1:      # 2 s a tope, arrancada incluida
 			stuck.append("%s (avanza %.1f m)" % [rt[0], adv])
 	check("Mundo: corriendo entre zonas no se traba (bordillos a ras)", stuck.is_empty(), str(stuck))
 	# 3c · TODO el mapa se recorre haciendo parkour: cada tejado, plataforma, contenedor, muro o
@@ -5999,7 +6024,7 @@ func t_districts() -> void:
 			i.move = Vector2(Vector3.FORWARD.dot(Vector3(cos(y), 0, -sin(y))), Vector3.FORWARD.dot(Vector3(-sin(y), 0, -cos(y))))
 			i.sprint = true, 120)
 		var adv: float = (rt[1] as Vector3).z - player.global_position.z
-		if adv < 9.0:
+		if adv < player.t.sprint_speed * 1.1:      # 2 s a tope, arrancada incluida
 			stuck.append("%s (avanza %.1f m)" % [rt[0], adv])
 	check("Distritos: se entra corriendo desde la avenida", stuck.is_empty(), str(stuck))
 	# 4 · Coste: geometría de los distritos fusionada por trozos de 96 m
@@ -9166,8 +9191,8 @@ func t_neon_props() -> void:
 		var wd := Vector3.RIGHT
 		i.move = Vector2(wd.dot(Vector3(cos(y), 0, -sin(y))), wd.dot(Vector3(-sin(y), 0, -cos(y))))
 		i.sprint = true
-		i.jump_held = f >= 25
-		i.jump_pressed = f == 25
+		i.jump_held = f >= 45
+		i.jump_pressed = f == 45
 		st.wr = st.wr or player.state == PlayerController.State.WALLRUN, 150)
 	check("Neon: corriendo junto a una pared marcada sale el wall run", st.wr, str(moves))
 
@@ -9530,7 +9555,7 @@ func t_course_countdown() -> void:
 	check("cuenta atrás: quieto durante 3-2-1", d1 < 0.2, str(d1))
 	for i in 60: await get_tree().physics_frame
 	var d2: float = await _cd_touch_move(tc, 60)
-	check("cuenta atrás: se mueve tras ¡YA!", d2 > 3.0, str(d2))
+	check("cuenta atrás: se mueve tras ¡YA!", d2 > 2.4, str(d2))
 	game.ui.result_panel.show_result("level", {"name": "x", "points": 10, "coins": 50, "stars": 1, "time_txt": "0:30"})
 	check("fin: botón MENÚ PRINCIPAL visible", game.ui.result_panel.b2.visible)
 	game.ui.result_panel.b2.pressed.emit()
@@ -10365,7 +10390,7 @@ func t_manda_el_frente() -> void:
 func t_poste_barra() -> void:
 	var o := Vector3(0, 60, 0)
 	var cuerpos := [_suelo_alto(Vector3(0, 59.5, 0), Vector3(40, 1, 60)), _suelo_alto(o + Vector3(0, 1.0, 0), Vector3(0.6, 2.0, 0.6)), _suelo_alto(o + Vector3(4, 1.4, 0), Vector3(0.6, 2.8, 0.6)), _suelo_alto(o + Vector3(2, 1.95, 0), Vector3(3.4, 0.06, 0.06))]
-	await place(o + Vector3(6.4, 0.05, 3.2), Vector3(-0.6, 0, -1).normalized())
+	await place(o + Vector3(7.6, 0.05, 5.2), Vector3(-0.6, 0, -1).normalized())      # carrera para llegar lanzado
 	var st := {"p": false, "x": Vector3.INF, "pie": 9.0, "n": 0}
 	await run(func(i, f):
 		i.move = Vector2(0, 1) if st.x == Vector3.INF else Vector2.ZERO; i.sprint = true

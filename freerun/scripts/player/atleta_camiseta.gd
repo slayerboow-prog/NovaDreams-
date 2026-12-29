@@ -19,9 +19,10 @@ var R_CODO := 0.045 if entallada else 0.072        # antebrazo junto al codo, co
 var MANGA_JUEGO := 0.016 if entallada else 0.05    # lo más que se separa la boca de la manga de su sitio
 const SUBE_ALTO := 0.42      # con el brazo por encima de la cabeza la manga resbala hacia el hombro y se ciñe
 const CINE_ALTO := 0.14
-const CORTA := 0.70          # el tramo de abajo se queda en esto: el bajo sube unos 5 cm
+const CORTA := 1.05          # largo del tramo de abajo: la camiseta tapa la cintura y cae sobre la cadera
 var CINE := [0.0, 0.0] if entallada else [0.012, 0.026]     # lo que se ciñen al cuerpo la mitad y el bajo respecto a la prenda cosida (m)
-const VUELO := [0.04, 0.065]     # lo más que se despegan del cuerpo la mitad y el bajo
+const VUELO := [0.035, 0.03]     # lo más que se despegan del cuerpo la mitad y el bajo
+const VUELO_AIRE := [0.03, 0.05]     # y lo que se hincha además por detrás corriendo deprisa
 const RESBALA := [0.06, 0.17]    # lo más que resbalan por él
 ## Qué huesos mueven el cuerpo bajo cada punto [cadera, vientre, muslo de su lado, el otro] (medido en el modelo):
 ## lado, detrás-lado, detrás, delante-lado, delante
@@ -36,7 +37,7 @@ const TIRA := [0, 1, 2, 1, 0, 3, 4, 3]      # qué caso es cada una de las 8 tir
 const IZQ := [true, true, true, false, false, false, true, true]
 
 ## Muslo con el pantalón puesto (medido en el modelo): radio por detrás, de lado y por delante (m).
-const MUSLO := [0.094, 0.088, 0.140]
+const MUSLO := [0.102, 0.104, 0.160]
 
 const PLIEGUE := 1.45          # flexión de cadera (rad) desde la que la tela queda pellizcada
 
@@ -58,6 +59,15 @@ var _hom := PackedVector3Array()
 var _cod := PackedVector3Array()     # codo y muñeca de cada brazo en reposo
 var _mun := PackedVector3Array()
 var _listo := false
+var _pel0 := Vector3.ZERO
+var _hora := 0.0
+var _vel := Vector3.ZERO     # velocidad del cuerpo suavizada: el aire que se come la camiseta al correr o caer
+## La rodilla empuja la tela al subir, pero al bajar no se la lleva: se separa, queda un instante en el aire y cae a su ritmo.
+const CAE_TELA := 1.15       # m/s, lo más deprisa que cae una tela ligera (la frena el aire)
+const SUELTA := 0.17         # m, lo más que se queda por encima del muslo que baja
+var _suelta := PackedFloat32Array()      # 0-1 por punto del bajo
+var _vp0 := PackedVector3Array()
+var _tira := 0.0             # 0-1, cuánto tira ese aire
 var suelo := -INF           # altura del suelo (mundo) cuando está rodando, sentado o tendido: la tela se posa en él
 
 static func crear(sk: Skeleton3D) -> AtletaCamiseta:
@@ -105,9 +115,17 @@ func _prepara(sk: Skeleton3D) -> void:
 	_v.resize(24)
 	_t.resize(24)
 	_aro.resize(16)
+	_suelta.resize(8)
+	_vp0.resize(8)
 	for i in 8:
 		_aro[i] = _r1[i].distance_to(_r1[(i + 1) % 8])
 		_aro[8 + i] = _r2[i].distance_to(_r2[(i + 1) % 8])
+
+## Brisa: aire suave que va y viene a rachas y mece la tela aun estando quieto (aceleración, m/s²). Cada tira va a su ritmo.
+static func brisa(t: float, fase: float) -> Vector3:
+	var racha := 0.45 + 0.35 * sin(t * 0.61) + 0.30 * sin(t * 0.23 + 1.7) * sin(t * 0.97)
+	var a := 0.9 + 0.35 * sin(t * 0.17)
+	return Vector3(cos(a), 0.10, sin(a)) * maxf(racha, 0.0) * (1.0 + 0.45 * sin(t * 2.3 - fase) + 0.25 * sin(t * 3.9 - fase * 1.7))
 
 func _process_modification() -> void:
 	var sk := get_skeleton()
@@ -177,9 +195,24 @@ func _process_modification() -> void:
 			_p[i] = _t[i]
 			_v[i] = Vector3.ZERO
 		viejo = _t.duplicate()
+	var vpel := PackedVector3Array()      # velocidad del bajo si sólo se moviera la cadera
+	for k in 8:
+		var q := pel * _r2[k]
+		var vq := (q - _vp0[k]) / maxf(dt, 0.001)
+		_vp0[k] = q
+		var vt := (_t[8 + k] - viejo[8 + k]) / maxf(dt, 0.001)
+		vpel.append(vq if (vq - vt).length() < 14.0 else vt)
+		var baja := smoothstep(0.25, 1.2, (vpel[k] - vt).dot(pel.basis.y.normalized())) * (1.0 - maxf(hondo[0], hondo[1])) if TIRA[k] != 1 and TIRA[k] != 2 else 0.0
+		_suelta[k] = maxf(baja, _suelta[k] - dt / 0.38)
 	var pasos := clampi(ceili(dt * 70.0), 1, 3)
 	var h := minf(dt, 0.05) / pasos
 	var g := GRAV / esc
+	_hora += dt
+	var vc := (pel.origin - _pel0) / maxf(dt, 0.001)
+	_pel0 = pel.origin
+	if vc.length() < 40.0: _vel = _vel.lerp(vc, 1.0 - exp(-9.0 * dt))
+	_tira = smoothstep(1.5, 8.0, _vel.length())
+	var viento := -_vel.normalized() if _tira > 0.0 else Vector3.ZERO
 	var y_suelo := (suelo + 0.02) / esc if suelo > -INF else -INF
 	var roce := 1.0 - exp(-ROCE * h)
 	var aire := exp(-AIRE * h)
@@ -191,8 +224,21 @@ func _process_modification() -> void:
 			var vm := (_t[i] - viejo[i]) / maxf(dt, 0.001)
 			var atras := vm * (dt * (1.0 - u))
 			var meta := (cose[i] if i < 16 else _t[i]) - atras
-			var v := _v[i].lerp(vm, roce) * aire
-			v += (g + (meta - _p[i]) * (FORMA if i < 16 else FORMA_MANGA)) * h
+			var su: float = _suelta[i - 8] if i > 7 and i < 16 else 0.0
+			var v := _v[i].lerp(vm.lerp(vpel[i - 8], su) if su > 0.0 else vm, roce) * aire
+			v += (g + brisa(_hora, float(i % 8) * 0.8) * (0.9 if i < 8 else 1.8) / esc + (meta - _p[i]) * (FORMA * (1.0 - 0.7 * su) if i < 16 else FORMA_MANGA)) * h
+			if _tira > 0.0:
+				# El aire aplasta la tela contra el lado que da la cara y la hincha y la hace ondear por detrás y por los costados;
+				# las ondas bajan del pecho al bajo, y cada tira va a su aire
+				var nn: Vector3 = nor[i] if i < 16 else (_t[i] - (T.upperarm_l if i < 20 else T.upperarm_r) * _cod[0 if i < 20 else 1]).normalized()
+				var lee := nn.dot(viento)
+				var baja := 1.0 if i < 8 else 2.0
+				var onda := sin(_hora * 17.0 - baja * 1.5 + float(i % 8) * 1.9) + 0.6 * sin(_hora * 27.0 - baja * 2.1 - float(i % 8) * 1.3)
+				var fuerza := ((maxf(lee, 0.0) * 13.0 + minf(lee + 0.25, 0.0) * 9.0) + onda * (1.2 + 3.5 * maxf(lee, 0.0))) * (0.6 if i < 8 else 1.0)
+				v += (nn * fuerza + viento * 7.0) * _tira * (1.0 if i < 16 else 2.2) / esc * h
+			if su > 0.0:
+				var cae := vpel[i - 8].y - v.y - CAE_TELA / esc
+				if cae > 0.0: v.y += cae * su
 			_p[i] += v * h
 		for it in 3:
 			for k in 8:
@@ -224,7 +270,7 @@ func _process_modification() -> void:
 				var piso := _t[i] - (_t[i] - viejo[i]) * (1.0 - u)
 				var d := _p[i] - piso
 				var f := d.dot(nor[i])
-				_p[i] = piso + nor[i] * clampf(f, 0.0, VUELO[a] * (0.55 * (1.0 - 0.75 * cuc) if TIRA[i % 8] == 1 or TIRA[i % 8] == 2 else 1.0)) + (d - nor[i] * f).limit_length(RESBALA[a] * (1.0 - 0.65 * cuc))
+				_p[i] = piso + nor[i] * clampf(f, 0.0, (SUELTA * (_suelta[i - 8] if i > 7 else 0.5 * _suelta[i]) * maxf(nor[i].dot(pel.basis.y.normalized()), 0.0) + VUELO[a] * (0.55 * (1.0 - 0.75 * cuc) if TIRA[i % 8] == 1 or TIRA[i % 8] == 2 else 1.0) + VUELO_AIRE[a] * _tira * clampf(nor[i].dot(viento), 0.0, 1.0))) + (d - nor[i] * f).limit_length(RESBALA[a] + SUELTA * (_suelta[i - 8] if i > 7 else 0.0) * (1.0 - 0.65 * cuc))
 				if _p[i].y < y_suelo:
 					# el cuerpo está encima: la tela se recoge sobre él hacia la cintura (no asoma por detrás)
 					var c := anc[i % 8]
@@ -238,10 +284,16 @@ func _process_modification() -> void:
 		for k in 8:
 			var i := 16 + k
 			var piso := _t[i] - (_t[i] - viejo[i]) * (1.0 - u)
-			_p[i] = _codo(T, k, piso + (_p[i] - piso).limit_length(MANGA_JUEGO))
+			_p[i] = _codo(T, k, piso + (_p[i] - piso).limit_length(MANGA_JUEGO + 0.022 * _tira))
 		for i in 24:
 			_v[i] = ((_p[i] - ant[i]) / h).limit_length(30.0)
 	_muslos(T)
+	# Es un tubo de algodón: cuelga recto del pecho al bajo. La mitad nunca se queda metida en la cintura con el bajo abierto debajo (campana)
+	for k in 8:
+		var recta := anc[k].lerp(_p[8 + k], LARGO_A / (LARGO_A + LARGO_B * CORTA))
+		var falta := (recta - _p[k]).dot(nor[k])
+		if falta > 0.0: _p[k] += nor[k] * falta * 0.9
+	_avisa_muslos(sk)
 	# huesos
 	var inv := W.affine_inverse()
 	var ma := s1.interpolate_with(s2, 0.3)
@@ -253,6 +305,34 @@ func _process_modification() -> void:
 	for k in 8:
 		var br: Transform3D = T.upperarm_l if k < 4 else T.upperarm_r
 		_pon(sk, inv, 16 + k, br, br * _r0[8 + k], _p[16 + k], MANGA_LARGO)
+
+## La tela de la malla (material de la camiseta): recibe dónde está cada muslo para quedarse por fuera punto por punto, no sólo en las tiras.
+var tela: ShaderMaterial
+func _avisa_muslos(sk: Skeleton3D) -> void:
+	if tela == null: return
+	var a := []
+	var b := []
+	var f := []
+	var x := []
+	var ang := []
+	var arr := sk.get_bone_global_pose(_b.pelvis).basis.orthonormalized() * (_rinv.pelvis as Transform3D).basis.orthonormalized()
+	for l in 2:
+		var n := "thigh_l" if l == 0 else "thigh_r"
+		var m := sk.get_bone_global_pose(_b[n]) * (_rinv[n] as Transform3D)
+		var c := m * _cad[l]
+		var r := m * _rod[l]
+		var e := (r - c).normalized()
+		var fr := (m.basis * Vector3.BACK).slide(e).normalized()
+		var la := e.cross(fr).normalized()
+		if la.dot(m.basis * Vector3.RIGHT) < 0.0: la = -la
+		# hecho una bola (las dos rodillas al pecho) los muslos aprietan la tela contra la barriga: ahí manda el pliegue de siempre
+		ang.append(arr.y.angle_to(m.basis.y))
+		a.append(Vector4(c.x, c.y, c.z, 1.0)); b.append(Vector4(r.x, r.y, r.z, 1.0))
+		f.append(Vector4(fr.x, fr.y, fr.z, 0.0)); x.append(Vector4(la.x, la.y, la.z, 0.0))
+	var bola := 1.0 - smoothstep(1.5, 1.9, minf(ang[0], ang[1]))
+	for l in 2: b[l].w = bola * (1.0 - smoothstep(2.3, 2.6, ang[l]))
+	tela.set_shader_parameter("muslo_a", a); tela.set_shader_parameter("muslo_b", b)
+	tela.set_shader_parameter("muslo_f", f); tela.set_shader_parameter("muslo_x", x)
 
 ## Con el codo muy doblado, el antebrazo y el pico del codo empujan la boca de la manga: se aparta y se recoge, no la atraviesan.
 func _codo(T: Dictionary, k: int, p: Vector3) -> Vector3:
@@ -293,7 +373,7 @@ func _desdobla(T: Dictionary, flex: Array) -> void:
 		var e: Vector3 = (eje[0] + eje[1]).normalized() if k == 6 else eje[l]
 		var falta := LARGO_B * CORTA * 0.75 - (_p[8 + k] - _p[k]).dot(e)
 		if falta > 0.0:
-			_p[8 + k] += e * (falta * 0.4 * w)
+			_p[8 + k] += e * (falta * 0.4 * w * (1.0 - _suelta[k]))
 
 ## Choque con los muslos: cada tira, la mitad de su tramo de abajo y los puntos entre tiras vecinas quedan por fuera de
 ## cada pierna. Se empuja hacia la cara del muslo que mira a esa tira: delante, la tela sube con la rodilla.

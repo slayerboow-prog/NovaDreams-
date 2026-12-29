@@ -299,7 +299,7 @@ func _gestos(dt: float) -> void:
 			if st in [S.AIR, S.VAULT, S.SKILL, S.CLIMB_UP] and _st == S.GROUND: _resp = 1.0      # suelta el aire al impulsarse
 			if _st in [S.GROUND, S.WALLRUN, S.HANG, S.WALLCLIMB, S.SLIDE, S.ROLL] and st in [S.AIR, S.VAULT, S.SKILL, S.CLIMB_UP, S.WALLRUN, S.WALLCLIMB]:
 				_esf_t = 0.0
-				_esf_m = (_esf_m + 1 + _az.randi() % 2) % 3
+				_esf_m = 2 if st == S.AIR else (_esf_m + 1 + _az.randi() % 2) % 3      # al saltar, grito
 				_esf_f = clampf(0.55 + 0.06 * maxf(jugador.velocity.y, 0.0), 0.5, 1.0) if st == S.AIR else (0.9 if st in [S.CLIMB_UP, S.SKILL] else 0.7)
 			if st in [S.GROUND, S.ROLL] and _st in [S.AIR, S.VAULT, S.SKILL]:
 				_cae_t = 0.0
@@ -351,7 +351,16 @@ func _gestos(dt: float) -> void:
 		match _esf_m:
 			0: son = maxf(son, fuerza * 0.62 * (1.0 - 0.6 * busca)); boca = maxf(boca, fuerza * 0.05)      # aprieta los dientes
 			1: mor = fuerza * 0.65; boca = maxf(boca, fuerza * 0.12)                                       # sopla
-			2: boca = maxf(boca, fuerza * 0.34); son = maxf(son, fuerza * 0.22)                              # grito corto
+			2: boca = maxf(boca, fuerza * 0.62 * (1.0 - busca)); son = maxf(son, fuerza * 0.22)                              # grito corto
+	var ga := _grito()
+	if ga.x > 0.0:                    # arrancada y cambio de sentido: serio mientras se prepara, grito (sin voz) al salir disparado
+		cen = maxf(cen, 0.85 * ga.x)
+		cej = minf(cej, 0.1)
+		son = lerpf(son, 0.30 * ga.y, ga.x)
+		boca = lerpf(boca, 0.95 * ga.y, ga.x)
+		mor = 0.0
+		aprieta = lerpf(aprieta, 0.55 * (1.0 - ga.y), ga.x)
+		ent = maxf(ent, lerpf(0.22, 0.34, ga.y) * ga.x)
 	if _cae_t < 0.75:
 		var toca := (1.0 - smoothstep(0.08, 0.24, _cae_t)) * _cae_f
 		var suelta_aire := smoothstep(0.14, 0.26, _cae_t) * (1.0 - smoothstep(0.42, 0.75, _cae_t)) * _cae_f
@@ -405,6 +414,17 @@ func _gestos(dt: float) -> void:
 	labios.w = maxf(labios.w, aprieta * (1.0 - smoothstep(0.04, 0.2, boca)))
 	lengua = lengua.lerp(Vector2(0.10 + 0.25 * tr, -0.15), k)
 
+## (cuánto manda el gesto, cuánto grita)
+func _grito() -> Vector2:
+	if jugador == null or not is_instance_valid(jugador): return Vector2.ZERO
+	var pi := jugador.pivote
+	var ar := jugador.arrancada
+	var x := 0.0                          # segundos desde que empuja
+	if pi and pi.activo and pi.derrape: x = pi.t - pi.ts
+	elif ar and ar.activo: x = ar.t - Nitro.EMPUJA - ar.retraso()
+	else: return Vector2.ZERO
+	return Vector2(1.0, smoothstep(-0.07, 0.05, x) * (1.0 - smoothstep(0.34, 0.60, x)))
+
 ## Hacia dónde mira: al correr, al camino que viene; en el aire, a donde va a caer; colgado, arriba; quieto, curiosea
 func _mirar(dt: float, mundo: Basis, ojo: Vector3) -> void:
 	var d := mundo * Vector3.BACK
@@ -419,6 +439,8 @@ func _mirar(dt: float, mundo: Basis, ojo: Vector3) -> void:
 			d = h.normalized() * maxf(h.length(), 0.5) + Vector3(0, minf(v.y, 0.0) * 0.8 - 1.2, 0)
 		elif jugador.state in [S.HANG, S.WALLCLIMB, S.CLIMB_UP]:
 			d = mundo * Vector3(0, 0.45, 1)
+		elif jugador.pivote and jugador.pivote.activo and jugador.pivote.derrape:
+			d = jugador.pivote.d1 + Vector3(0, -0.04, 0)
 		elif h.length() > 1.2:
 			d = h.normalized() + Vector3(0, -0.13, 0)
 		elif _tf > 0.0:

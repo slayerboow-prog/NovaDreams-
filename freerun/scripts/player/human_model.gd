@@ -45,6 +45,7 @@ var _sale := {}
 var _sale_t := 0.0
 const SALE := ["thigh_l", "calf_l", "foot_l", "ball_l", "thigh_r", "calf_r", "foot_r", "ball_r", "upperarm_l", "lowerarm_l", "hand_l", "upperarm_r", "lowerarm_r", "hand_r"]
 var hand_goals := {}
+var mano_salida := {}
 var brazos: AtletaBrazos            # los brazos no atraviesan las piernas en el aire
 var foot_dirs := {}
 var media_planta := {}                 # lado -> peso: el pie apoya solo metatarso y dedos (talón arriba)
@@ -229,7 +230,7 @@ func _premium(n: String) -> Material:
 		"camiseta":
 			var c := _sh("tela", {"mugre": "mugre.png", "sol": 0.17, "mapa_n": "camiseta_n.png", "mapa_m": "camiseta_m.png", "trama": "punto_d.png", "logo": "logo.png",
 				"tinte": TEE, "sombra_min": 0.62, "relieve": 1.5, "hilo": Color(0.36, 0.35, 0.345), "pecho": Vector4(0.786, 0.652, 0.062, 0), "espalda": Vector4(0.245, 0.678, 0.17, 0),
-				"arrugas": "arrugas_n.png", "adelanto": 0.035, "repite": 9.0, "fuerza_trama": 0.35, "aspereza": 0.9})
+				"arrugas": "arrugas_n.png", "adelanto": 0.055, "repite": 9.0, "fuerza_trama": 0.35, "aspereza": 0.9})
 			_outfit_mats["top"] = [c, TEE]
 			return c
 		"pantalon":
@@ -293,7 +294,7 @@ func _premium_pro(n: String) -> Material:
 		"camiseta":
 			var c := _sh("tela", {"mapa_tierra": "camiseta_tierra.png", "mapa_roto": "camiseta_roto.png", "hebra_rota": Color(0.34, 0.38, 0.50), "mugre": "mugre.png", "sol": 0.26, "mapa_n": "camiseta_n.png", "mapa_m": "camiseta_m.png", "trama": "punto_d.png", "logo": "logo_ros.png", "logo_h": "logo_ros_h.png", "bordado": 1.0,
 				"tinte": TEE_PRO, "relieve": 1.5, "hilo": Color(0.150, 0.168, 0.25), "pecho": Vector4(0.785, 0.632, 0.046, 0.34), "espalda": Vector4(0.242, 0.645, 0.185, 0),
-				"arrugas": "arrugas_n.png", "adelanto": 0.035, "repite": 9.0, "fuerza_trama": 0.85, "aspereza": 0.92})
+				"arrugas": "arrugas_n.png", "adelanto": 0.055, "repite": 9.0, "fuerza_trama": 0.85, "aspereza": 0.92})
 			_outfit_mats["top"] = [c, TEE_PRO]
 			return c
 		"pantalon":
@@ -714,7 +715,7 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 	if skeleton == null:
 		return
 	_huesos_a_medida()
-	_corre = move_toward(_corre, zancada * (1.0 - clampf(grip, 0.0, 1.0)), 6.0 * get_process_delta_time())
+	_corre = move_toward(_corre, maxf(zancada, zanc_w) * (1.0 - clampf(grip, 0.0, 1.0)), 6.0 * get_process_delta_time())
 	if _finger_bones.is_empty():
 		for sd in ["l", "r"]:
 			for f in FINGERS:
@@ -740,7 +741,7 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 	if not nuevo:
 		palma = Vector2.ZERO
 	var meta := Vector2(lerpf((0.29 if nuevo else 0.28) * (1.0 - 0.93 * palma.x), 1.0, cierre), lerpf((0.29 if nuevo else 0.28) * (1.0 - 0.93 * palma.y), 1.0, cierre))
-	meta = meta.lerp(meta.max(Vector2(0.52, 0.52)), _corre * float(nuevo))      # corriendo: semicerrada, como quien lleva un huevo
+	meta = meta.lerp(meta.max(Vector2(0.62, 0.62)), _corre * float(nuevo))      # corriendo: semicerrada, como quien lleva un huevo
 	meta = meta.lerp(meta.max(Vector2(0.44, 0.44)), reposo * float(nuevo))
 	if capa_w > 0.0 and capa != null:
 		meta = meta.lerp(capa.dedos(capa_t, meta), capa_w)
@@ -846,10 +847,19 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 	if capa_w > 0.0 and capa != null:
 		capa.aplica(skeleton, capa_t, capa_w, capa_suelo, capa_rumbo)
 		_ancla_pies()
+		if not capa_ancla.is_empty(): _rodillas_fuera(capa_w * (1.0 - 0.6 * smoothstep(0.5, 1.0, capa_t)))
+	_zancada_real()
+	_brazos_corre()
 	if nuevo and brazos == null:
 		brazos = AtletaBrazos.new(skeleton)
 	if brazos:
 		brazos.aplica(get_process_delta_time())
+	if not mano_salida.is_empty():                       # arrancada: una mano toca el suelo, por encima de la captura y del braceo
+		var antes_g := hand_goals
+		hand_goals = mano_salida
+		_hand_ik(skeleton.global_transform.affine_inverse())
+		hand_goals = antes_g
+		mano_salida = {}
 	if _limit_speed() and brazos and brazos.activo: brazos.aplica(0.0)      # el tope de giro los había vuelto a meter en las piernas
 	if choque:
 		if escalera: escalera.aplica(baja_escalera, get_process_delta_time())
@@ -858,6 +868,11 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 		if trepa: trepa.aplica(trepa_n, trepa_p, get_process_delta_time())
 		choque.aplica(get_process_delta_time())
 		choque.calma_codos(get_process_delta_time())
+	var fijas := {}                       # manos y pies apoyados: el suavizado de transiciones no los mueve
+	for sd: String in ["l", "r"]:
+		if hand_goals.has(sd) or manos_fin.has(sd) or wrist_aim.has(sd) or apoyo_plano.has(sd): fijas[sd] = true
+		if not pies_fin.is_empty(): fijas["p" + sd] = true
+	var apoyado := se_desliza or not pies_fin.is_empty() or not _sale.is_empty()      # escalando o deslizando la postura ya sale resuelta
 	if not manos_fin.is_empty():      # escalando: los brazos se resuelven los últimos, nada los mueve después
 		hand_goals = manos_fin
 		manos_fin = {}
@@ -895,6 +910,10 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 	_reparte_hombros()
 	zancada = 0.0
 	_une_posturas(get_process_delta_time())
+	if nuevo:
+		if fluidez == null: fluidez = AtletaFluidez.new(skeleton)
+		fluidez.aplica(jugador, apoyado or en_vuelta or calma > 0.0 or not limit_enabled, get_process_delta_time(), fijas)
+	if maxf(zanc_w, capa_w) > 0.0 and suelo_y > -INF and choque: _piernas_vivas(1.0)
 	# Proporciones cartoon: cabeza y manos algo mayores (el cuerpo no cambia)
 	for bn in CARTOON_SCALE:
 		var bi := skeleton.find_bone(bn)
@@ -986,6 +1005,7 @@ func _une_posturas(dt: float) -> void:
 ## alto la carne y la manga rodeen la articulación en vez de estrangularse en ella.
 var _hombros := []
 var inercia: AtletaInercia
+var fluidez: AtletaFluidez
 var calma := 0.0                      # s que quedan de caída y recuperación: los codos giran sin saltos
 var manos_firmes := false               # caída a cuatro patas: las palmas quedan donde se han apoyado
 var _firme := {}
@@ -1270,9 +1290,172 @@ func _ancla_pies() -> void:
 		choque._ik("thigh_" + sd, "calf_" + sd, "foot_" + sd, fp.origin + inv.basis * des, rod + f * 0.1)
 		skeleton.set_bone_global_pose(fi, Transform3D(fp.basis, skeleton.get_bone_global_pose(fi).origin))
 
+## Al salir a correr cada rodilla abre hacia fuera, en línea con la punta de su pie: nunca se mete hacia la otra.
+const RODILLA_FUERA := 0.42              # rad que se abre el muslo respecto a la marcha
+func _rodillas_fuera(w: float) -> void:
+	var inv := skeleton.global_transform.affine_inverse()
+	var f := (inv.basis * capa_rumbo).normalized()
+	var iz := Vector3.UP.cross(f)
+	for sd: String in ["l", "r"]:
+		var la := iz if sd == "l" else -iz
+		var ca := skeleton.get_bone_global_pose(skeleton.find_bone("thigh_" + sd)).origin
+		var ro := skeleton.get_bone_global_pose(skeleton.find_bone("calf_" + sd)).origin
+		var fi := skeleton.find_bone("foot_" + sd)
+		var fp := skeleton.get_bone_global_pose(fi)
+		var eje := (fp.origin - ca).normalized()
+		var sale := (ro - ca).slide(eje)
+		if sale.length() < 0.03: continue                    # casi recta: no hay rodilla que abrir
+		var quiere := (f * cos(RODILLA_FUERA) + la * sin(RODILLA_FUERA)).slide(eje)
+		if quiere.length() < 0.15: continue
+		var falta := sale.signed_angle_to(quiere, eje)
+		var fuera := sale.normalized().dot(la) < quiere.normalized().dot(la)       # solo abre, no cierra
+		if not fuera: continue
+		var q := Quaternion(eje, clampf(falta, -1.2, 1.2) * w * smoothstep(0.03, 0.09, sale.length()))
+		_gira_hueso("thigh_" + sd, q)
+		skeleton.set_bone_global_pose(fi, Transform3D(Basis(Quaternion.IDENTITY.slerp(q, 0.4)) * fp.basis, skeleton.get_bone_global_pose(fi).origin))
+
 var capa: ClipCuerpo
 var capa_t := 0.0
 var capa_w := 0.0
+var se_desliza := false
+var suelo_y := -INF          # altura del suelo llano que se pisa (−INF: en el aire o en cuesta)
+func _gira_hueso(h: String, q: Quaternion) -> void:
+	var i := skeleton.find_bone(h)
+	var g := skeleton.get_bone_global_pose(i)
+	skeleton.set_bone_global_pose(i, Transform3D(Basis(q) * g.basis, g.origin))
+
+func _estira_hueso(h: String, hijo: String, a: Vector3, w: float) -> void:
+	var de := (skeleton.get_bone_global_pose(skeleton.find_bone(hijo)).origin - skeleton.get_bone_global_pose(skeleton.find_bone(h)).origin).normalized()
+	var q := Quaternion(de, a.normalized()) if de.dot(a.normalized()) > -0.98 else Quaternion.IDENTITY
+	_gira_hueso(h, Quaternion.IDENTITY.slerp(q, w))
+
+## De a hasta c pasando por b (el antebrazo va de delante a atrás por abajo, nunca por encima).
+func _baja(a: Vector3, b: Vector3, c: Vector3, x: float) -> Vector3:
+	b = b.normalized()
+	return a.slerp(b, x).slerp(b.slerp(c, x), x)
+
+## El húmero rota sobre sí mismo hasta que la bisagra del codo queda donde el antebrazo dobla: hacia delante, nunca al revés ni de lado.
+func _gira_codo(sd: String, u: Vector3, f: Vector3, iz: Vector3, w: float) -> void:
+	var i := skeleton.find_bone("upperarm_" + sd)
+	var r := skeleton.get_bone_global_rest(i)
+	var u0 := (skeleton.get_bone_global_rest(skeleton.find_bone("lowerarm_" + sd)).origin - r.origin).normalized()
+	var h0 := u0.cross(Vector3.BACK).normalized()
+	var hoy := (skeleton.get_bone_global_pose(i).basis.orthonormalized() * r.basis.orthonormalized().inverse() * h0).slide(u)
+	var c := u.cross(f)
+	var h := (-iz).slide(u).normalized().lerp(c.normalized(), smoothstep(0.15, 0.6, c.length())).slide(u)
+	if hoy.length() < 0.05 or h.length() < 0.05: return
+	_gira_hueso("upperarm_" + sd, Quaternion(u, hoy.signed_angle_to(h, u) * w))
+
+## Brazo que sube: la mano queda por DELANTE de la frente y a su altura, con el codo abajo. Devuelve [brazo, antebrazo].
+func _a_la_frente(sd: String, fr: Vector3, la: Vector3) -> Array:
+	var ca := skeleton.find_bone("Head")
+	var cab := skeleton.get_bone_global_pose(ca)
+	var gir := cab.basis.orthonormalized() * skeleton.get_bone_global_rest(ca).basis.orthonormalized().inverse()
+	var h := skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_" + sd)).origin
+	var c := skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_" + sd)).origin
+	var m := skeleton.get_bone_global_pose(skeleton.find_bone("hand_" + sd)).origin
+	var a := h.distance_to(c)
+	var b := c.distance_to(m)
+	var meta := cab.origin + gir * Vector3(0.0, FRENTE.x, FRENTE.y) + fr * FRENTE.z + la * 0.08 - Vector3.UP * 0.01
+	var v := meta - h
+	var d := clampf(v.length(), absf(a - b) + 0.02, sqrt(a * a + b * b - 2.0 * a * b * cos(CODO_V)))      # codo en V, no en L
+	v = v.normalized()
+	var x := (a * a - b * b + d * d) / (2.0 * d)
+	var codo := v * x + (la * 0.75 - Vector3.UP * 0.55 + fr * 0.75).slide(v).normalized() * sqrt(maxf(a * a - x * x, 0.0))
+	return [codo.normalized(), (v * d - codo).normalized()]
+const CODO_V := 1.24                           # rad: lo más abierto que queda el codo con la mano arriba (71°)
+const FRENTE := Vector3(0.12, 0.10, 0.14)      # m desde la base del cráneo: alto y saliente de la frente, y cuánto por delante va la mano
+
+## BRAZOS DE VELOCISTA (la forma elegida): delante, codo en V con la mano a la altura de la frente; detrás, codo por encima del hombro con
+## el antebrazo colgando. Van sobre la zancada de captura y a su compás: brazo derecho delante cuando va delante la pierna izquierda.
+var braceo := {"l": 0.0, "r": 0.0}      # −1 atrás … 1 delante
+var braceo_w := 0.0
+var braceo_su := 0.0                    # 0 salida … 1 lanzado
+func _brazos_corre() -> void:
+	if braceo_w <= 0.0: return
+	var pe := skeleton.find_bone("pelvis")
+	var fr := (skeleton.get_bone_global_pose(pe).basis.orthonormalized() * skeleton.get_bone_global_rest(pe).basis.orthonormalized().inverse() * Vector3.BACK)
+	fr.y = 0.0
+	if fr.length() < 0.2: return
+	fr = fr.normalized()
+	var iz := Vector3.UP.cross(fr)
+	var w := braceo_w
+	var su := braceo_su
+	var tw := (float(braceo.r) - float(braceo.l)) * 0.5            # +1 = brazo derecho delante
+	_gira_hueso("spine_02", Quaternion(fr, 0.26 * tw * w) * Quaternion(Vector3.UP, 0.10 * tw * w))         # el hombro de atrás sube y el de delante baja
+	_gira_hueso("neck_01", Quaternion(fr, -0.17 * tw * w))
+	var tronco := (skeleton.get_bone_global_pose(skeleton.find_bone("neck_01")).origin - skeleton.get_bone_global_pose(pe).origin).normalized()
+	for sd: String in ["l", "r"]:
+		var q: float = braceo[sd]
+		var la := iz * (1.0 if sd == "l" else -1.0)
+		# el brazo va de un extremo al otro pasando pegado al costado, con el codo a 90°
+		var u := la * 0.40 - tronco
+		var f := la * 0.10 + (fr - tronco * fr.dot(tronco)).normalized() - tronco * 0.12      # codo a 90° pegado a las costillas
+		var x := sin(minf(absf(q), 1.0) * PI * 0.5)
+		if q < 0.0:
+			u = u.normalized().slerp((la * lerpf(0.40, 0.66, su) + Vector3.UP * lerpf(0.34, 1.35, su) - fr * lerpf(1.0, 0.72, su)).normalized(), x)
+			f = _baja(f.normalized(), -Vector3.UP + la * 0.1, (la * 0.15 + Vector3.UP * lerpf(-0.25, -0.80, su) - fr * lerpf(1.0, 0.72, su)).normalized(), x)
+		else:
+			_gira_hueso("clavicle_" + sd, Quaternion(Vector3.UP, (-0.40 if sd == "l" else 0.40) * x * w))      # el hombro acompaña hacia delante
+			var br := _a_la_frente(sd, fr, la)
+			u = u.normalized().slerp(br[0], x)
+			f = f.normalized().slerp(br[1], x)
+		_estira_hueso("upperarm_" + sd, "lowerarm_" + sd, u, w)
+		_gira_codo(sd, u.normalized(), f, iz, w)
+		_estira_hueso("lowerarm_" + sd, "hand_" + sd, f, w)
+
+## Lo último al correr: ninguna rodilla llega a bloquearse y ninguna zapatilla se hunde en el suelo.
+const RODILLA_MIN := 0.44      # rad (25°)
+func _piernas_vivas(w: float) -> void:
+	var W := skeleton.global_transform
+	var k := maxf(W.basis.get_scale().y, 0.1)
+	for sd: String in ["l", "r"]:
+		var fi := skeleton.find_bone("foot_" + sd)
+		var pie := skeleton.get_bone_global_pose(fi)
+		var bola := skeleton.get_bone_global_pose(skeleton.find_bone("ball_" + sd)).origin
+		var cad := skeleton.get_bone_global_pose(skeleton.find_bone("thigh_" + sd)).origin
+		var rod := skeleton.get_bone_global_pose(skeleton.find_bone("calf_" + sd)).origin
+		var a := cad.distance_to(rod)
+		var b := rod.distance_to(pie.origin)
+		var meta := pie.origin
+		var bm := bola
+		if suelo_y > -INF:
+			var hunde := maxf(suelo_y + 0.014 - (W * bola).y, suelo_y + 0.085 - (W * pie.origin).y) / k
+			if hunde > 0.0:
+				meta.y += hunde
+				bm.y += hunde
+		var largo := sqrt(a * a + b * b + 2.0 * a * b * cos(RODILLA_MIN))
+		if meta.distance_to(cad) > largo: meta = cad + (meta - cad).normalized() * largo
+		if meta.distance_squared_to(pie.origin) < 0.000001: continue
+		var fuera := rod - (cad + pie.origin) * 0.5
+		choque._ik("thigh_" + sd, "calf_" + sd, "foot_" + sd, pie.origin.lerp(meta, w), rod + (fuera.normalized() if fuera.length() > 0.02 else skeleton.get_bone_global_pose(fi).basis.y.normalized()) * 0.1)
+		skeleton.set_bone_global_pose(fi, Transform3D(pie.basis, skeleton.get_bone_global_pose(fi).origin))
+		_estira_hueso("foot_" + sd, "ball_" + sd, bm - skeleton.get_bone_global_pose(fi).origin, w)      # la puntera se queda donde pisaba
+
+## ESPRINT (assets/mocap/cuerpo/esprint.json): una zancada real de cuerpo entero en bucle. El BodyRig pone cuánto manda, por dónde va
+## la zancada y cuánto mide; aquí solo se alarga el paso de la toma hasta la velocidad que lleva, para que el pie que pisa no patine.
+var zanc: ClipCuerpo
+var zanc_w := 0.0
+var zanc_fase := 0.0         # 0 = pisa el izquierdo, 0.5 = pisa el derecho
+var zanc_largo := 3.2        # metros por zancada completa
+var zanc_suelo := Vector3.ZERO
+var zanc_rumbo := Vector3.FORWARD
+func _zancada_real() -> void:
+	if zanc == null: zanc = ClipCuerpo.carga("esprint")
+	if zanc == null or zanc_w <= 0.0 or choque == null: return
+	zanc.aplica(skeleton, fposmod(zanc_fase, 1.0) * zanc.dur, zanc_w, zanc_suelo, zanc_rumbo)
+	var inv := skeleton.global_transform.affine_inverse()
+	var fr := (inv.basis * zanc_rumbo).normalized()
+	var esc := skeleton.global_transform.basis.get_scale().y
+	var k := clampf(zanc_largo / (zanc.zancada * esc), 0.6, 1.35) - 1.0
+	var o := inv * zanc_suelo
+	for sd: String in ["l", "r"]:
+		var fi := skeleton.find_bone("foot_" + sd)
+		var fp := skeleton.get_bone_global_pose(fi)
+		var rod := skeleton.get_bone_global_pose(skeleton.find_bone("calf_" + sd)).origin
+		choque._ik("thigh_" + sd, "calf_" + sd, "foot_" + sd, fp.origin + fr * (fp.origin - o).dot(fr) * k * zanc_w, rod + fr * 0.1)
+		skeleton.set_bone_global_pose(fi, Transform3D(fp.basis, skeleton.get_bone_global_pose(fi).origin))
+
 var capa_suelo := Vector3.ZERO
 var capa_rumbo := Vector3.FORWARD
 var escalera: AtletaEscalera         # pies clavados en los peldaños al bajar escaleras
@@ -1294,11 +1477,12 @@ const TOB_DORSI := 0.72                # ~41°: puntera hacia la espinilla
 const TOB_PLANTAR := -1.05             # ~60°: pie estirado
 # Zapatilla medida en la malla (m, modelo de 1,85): altura del tobillo, talón, metatarso y punta
 const PIE_ALTO := 0.0955
-## Zancada (0-1, lo pone la carrera en cada fotograma): el pie viaja un poco abierto por el aire y llega recto a la pisada.
+## Zancada (0-1, lo pone la carrera en cada fotograma): el pie viaja abierto por el aire y pisa con la punta algo hacia fuera.
 ## En carrera real casi todos pisan entre 11° hacia fuera y 6° hacia dentro, y la tibia llega girada hacia fuera al despegue.
 var zancada := 0.0
 var _zanc := {"l": 0.0, "r": 0.0}
-const PIE_FUERA := 0.15      # radianes (~8,5°)
+const PIE_FUERA := 0.27      # por el aire, radianes (~15°)
+const PIE_PISA := 0.23       # al pisar (~13°): las puntas, algo abiertas
 const PIE_TALON := -0.08
 const PIE_BOLA := 0.139
 const PIE_PUNTA := 0.232
@@ -1349,10 +1533,23 @@ func _tobillos() -> void:
 			var pl := Vector3(r.z.x, 0.0, r.z.z)
 			var fr := Vector3(rot.z.x, 0.0, rot.z.z)
 			if pl.length() > 0.25 and fr.length() > 0.2:
-				var quiere := (1.0 if sd == "l" else -1.0) * PIE_FUERA * float(_zanc[sd])
+				var quiere := (1.0 if sd == "l" else -1.0) * lerpf(PIE_PISA, PIE_FUERA, float(_zanc[sd]))
 				var gz := clampf(quiere - fr.signed_angle_to(pl, Vector3.UP), -0.35, 0.35) * zancada * smoothstep(0.25, 0.6, pl.length())
 				gp.basis = Basis((rot.inverse() * Vector3.UP).normalized(), gz) * gp.basis
 				r = Basis(Vector3.UP, gz) * r
+				skeleton.set_bone_global_pose(fi, gp)
+		elif reposo <= 0.0 and not pie_rumbo.has(sd) and not foot_dirs.has(sd) and suelo_pies.has(sd):
+			# en los pasos de entrada y salida de un movimiento la captura mete la punta hacia dentro: el pie que apoya se abre un poco
+			var cerca := 1.0 - smoothstep(0.12, 0.30, ((g * gp.origin).y - float(suelo_pies[sd][0])) / esc)
+			var pq := Vector3(r.z.x, 0.0, r.z.z)
+			var fz := Vector3(rot.z.x, 0.0, rot.z.z)
+			var firme := cerca * smoothstep(0.75, 0.95, rot.y.y) * smoothstep(0.5, 0.8, r.y.y)
+			if firme > 0.0 and pq.length() > 0.5 and fz.length() > 0.2:
+				var s_ := 1.0 if sd == "l" else -1.0
+				var ang := fz.signed_angle_to(pq, Vector3.UP) * s_
+				var gi := clampf(PIE_PISA - ang, 0.0, 0.45) * smoothstep(-1.2, -0.7, ang) * firme * s_
+				gp.basis = Basis((rot.inverse() * Vector3.UP).normalized(), gi) * gp.basis
+				r = Basis(Vector3.UP, gi) * r
 				skeleton.set_bone_global_pose(fi, gp)
 		var ad: Vector3 = r.z                          # del talón a la punta
 		var ar: Vector3 = r.y                          # de la suela al empeine

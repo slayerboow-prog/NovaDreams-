@@ -2311,6 +2311,12 @@ func _land() -> void:
 		"rolled": rolled, "hard": hard, "air_time": tricks.air_time,
 		"drop": takeoff_y - global_position.y}
 	result["lado"] = 1.0 if (tricks.basis * Vector3.UP).x >= 0.0 else -1.0      # hacia dónde se vence
+	if not trick.is_empty() and tricks.takeoff_detail.contains("Kong") and quality != "crash" and not rolled:
+		result["frena"] = 1.0                    # viene girando y con carrera: clava los pies, se hunde y de ahí sale
+		velocity.x *= 0.35
+		velocity.z *= 0.35
+		stick_t = 0.34
+		stick_cap = 1.5
 	last_landing = result
 	if quality == "crash":
 		momentum = 0.0
@@ -3374,7 +3380,7 @@ func _bar_swing_point(s: float) -> Vector3:
 	return Vector3(h.x, maxf(y, float(vault.y0)), h.z)
 
 ## Tabla del parkour automático: SALTO delante de un obstáculo. Decide el tipo de obstáculo (fondo),
-## su altura y la velocidad que trae el atleta (despacio < 4,2 m/s · corriendo · sprint > 6,4 m/s).
+## su altura y la velocidad que trae el atleta (despacio < 3,5 m/s · corriendo · esprint > 5 m/s).
 ## | obstáculo                     | altura      | despacio    | corriendo     | sprint        |
 ## | valla (fondo ≤ 0,3 m)         | < 0,75 m    | Step Vault  | Speed Vault   | Speed Vault   |
 ## | valla                         | 0,75–0,95 m | Lazy Vault  | Thief Vault   | Speed Vault   |
@@ -3390,8 +3396,8 @@ func _bar_swing_point(s: float) -> Vector3:
 const AUTO_RAIL := 0.3
 const AUTO_NARROW := 0.65
 const AUTO_BOX := 1.5
-const AUTO_SLOW := 4.2
-const AUTO_FAST := 6.4
+const AUTO_SLOW := 3.5
+const AUTO_FAST := 5.0
 const AUTO_SHAPE := {"Step Up": [0.1, 1.2, 0.75], "Climb Up": [0.1, 1.4, 0.75], "Turn Vault": [0.1, 1.2, 0.0],
 	"Lazy Vault": [0.25, 1.3, 0.95], "Speed Vault": [0.25, 1.8, 1.0], "Thief Vault": [0.5, 1.6, 0.95],
 	"Reverse Vault": [0.25, 1.4, 0.92], "Step Vault": [0.15, 1.1, 0.85], "Dash Vault": [0.6, 2.2, 1.0]}
@@ -3496,7 +3502,7 @@ func _try_vault() -> bool:
 	var kind := "Speed Vault"
 	var ideal := Vector2(0.25, 1.3)
 	var speed_mult := 1.0
-	if info.mount and spd > t.run_speed + 1.2 and h >= 0.55:
+	if info.mount and spd > t.sprint_speed * 0.8 and h >= 0.55:
 		kind = "Kong Up"              # kong a precisión: cae de pie encima del obstáculo largo
 		ideal = Vector2(0.5, 1.9)
 		speed_mult = 0.8
@@ -3507,14 +3513,14 @@ func _try_vault() -> bool:
 	elif rad_to_deg(info.approach) > 28.0:
 		kind = "Lazy Vault"
 		speed_mult = 0.9
-	elif spd > t.run_speed + 1.2 and depth >= 0.75:
+	elif spd > t.sprint_speed * 0.8 and depth >= 0.75:
 		kind = "Kong Vault"
 		ideal = Vector2(0.7, 2.0)
 		speed_mult = 1.08
-	elif spd > t.run_speed + 1.2 and d > 1.1:
+	elif spd > t.sprint_speed * 0.8 and d > 1.1:
 		kind = "Dash Vault"
 		ideal = Vector2(1.0, 2.2)
-	elif spd < 4.6 or h < 0.55:
+	elif spd < t.run_speed * 0.8 or h < 0.55:
 		kind = "Step Vault"
 		speed_mult = 0.85
 		ideal = Vector2(0.15, 1.0)
@@ -6131,9 +6137,9 @@ static func _sm(x: float) -> float:
 ## manos ya fuera no hay de dónde impulsarse: ni un centímetro de más.
 const VAULT_FLIP_KINDS := ["Kong Vault", "Double Kong", "Kash Vault", "Dive Kong", "Speed Vault", "Dash Vault",
 	"Lazy Vault", "Step Vault", "Thief Vault", "Reverse Vault"]
-const VAULT_PUSH_MIN := 0.8              # m/s hacia arriba: ~3 cm
+const VAULT_PUSH_MIN := 0.0              # sin empujón: la altura es la que llevaba y desde ahí cae
 const VAULT_PUSH_MAX := 2.0              # obstáculo muy bajo: ~20 cm, lo justo para que la cabeza pase
-const VAULT_FLIP_AIR := 0.56             # s de vuelo que necesita un mortal agrupado
+const VAULT_FLIP_AIR := 0.46             # s de vuelo que necesita un mortal agrupado (el cuerpo no sube: BodyRig._vault_exit_height)
 
 func _vault_wants_flip() -> bool:
 	return vault.get("gainer", false) or vault.flick != Vector2.ZERO or vault.get("cork", false) or vault.get("kick", false) \
@@ -6151,13 +6157,11 @@ func kong_flip_s() -> float:
 	return clampf((float(vault.front) + float(vault.depth) * a + GAINER_SUELTA) / maxf(float(vault.length), 0.1), 0.25, vault_mid())
 
 const GAINER_SUELTA := -0.38              # m: el cuerpo está justo sobre las manos al empujar
-const GAINER_VY := 2.3                   # m/s: el empuje va hacia arriba...
-const GAINER_HS := 3.3                   # ...y frena la carrera: el mortal se hace encima del obstáculo
+const GAINER_HS := 4.8                   # conserva casi toda la carrera
 
 func _vault_flip_exit() -> void:
 	var s := vault_progress()
 	var de_kong := kong_flip_s() >= 0.0 and float(vault.get("ask_s", 0.0)) < kong_flip_s() + 0.04
-	var push := clampf(1.0 - (float(vault.get("ask_s", 0.0)) - vault_mid()) / 0.16, 0.0, 1.0)
 	var dir: Vector3 = vault.dir
 	var hs := clampf(float(vault.length) / maxf(float(vault.duration), 0.1), 2.0, t.sprint_speed)
 	if vault.get("edge", false):
@@ -6169,9 +6173,12 @@ func _vault_flip_exit() -> void:
 		vy += 0.05
 	if de_kong and not vault.get("edge", false):
 		hs = minf(hs, GAINER_HS)
-		vy = maxf(vy, GAINER_VY)
-		push = 1.0
-	velocity = dir * hs + Vector3.UP * vy * push
+	# El cuerpo no sube (tope en BodyRig._vault_exit_height); los pies aguantan lo justo para librar el canto de salida
+	var falta := float(vault.front) + float(vault.depth) + 0.36 - ObstacleSensor.flat(global_position - vault.p0).dot(dir)
+	if falta > 0.0:
+		var tc := falta / hs
+		vy = maxf(vy, minf((float(vault.top_y) + 0.03 - global_position.y) / tc + 0.5 * g * tc, 2.6))
+	velocity = dir * hs + Vector3.UP * vy
 	facing = dir
 	var v := vault
 	_enter_air("vault")
@@ -6349,7 +6356,7 @@ func _state_vault(dt: float) -> void:
 		if not vault.has("ask_s"):
 			vault["ask_s"] = s
 		# Golpea el obstáculo con más fuerza: los pies suben lo justo para quedar por encima de la tapa
-		vault["lift"] = minf(float(vault.get("lift", 0.0)) + dt / 0.1, 1.0)
+		vault["lift"] = minf(float(vault.get("lift", 0.0)) + dt / (0.05 if kong_flip_s() >= 0.0 else 0.1), 1.0)
 		var over := float(vault.front) + float(vault.depth) + CAPSULE_RADIUS > float(vault.length) * s
 		if over:
 			p.y += maxf(float(vault.top_y) + 0.03 - p.y, 0.0) * _sm(float(vault.lift)) * _sm((s - 0.15) / 0.25)

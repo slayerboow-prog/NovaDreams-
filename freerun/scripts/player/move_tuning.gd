@@ -5,8 +5,8 @@ extends Resource
 
 # Locomoción
 @export var walk_speed := 1.6           # andar (m/s, como una persona)
-@export var run_speed := 5.2            # trote/carrera
-@export var sprint_speed := 8.0         # sprint de un atleta de parkour
+@export var run_speed := 4.5            # trote/carrera
+@export var sprint_speed := 6.4         # sprint de un atleta de parkour
 @export var accel := 18.0              # aceleración cerca de la velocidad máxima
 @export var accel_start := 38.0        # aceleración al arrancar (explosiva)
 @export var overspeed_decel := 6.0      # pierde exceso de velocidad suavemente (conserva momentum)
@@ -26,7 +26,7 @@ extends Resource
 @export var trick_gravity_mult := 1.0
 @export var jump_velocity := 3.1        # salto en el sitio de ~0,5 m (como un atleta real)
 @export var stand_jump_velocity := 3.9  # salto parado sin truco: ~0,75 m, para subirse mejor a las cosas
-@export var jump_speed_bonus := 0.08    # la carrera da algo de impulso: a sprint, ~0,7 m
+@export var jump_speed_bonus := 0.10    # la carrera da algo de impulso: a sprint, ~0,7 m
 @export var max_jump_height := 1.6      # lo máximo que sube cualquier salto (m), como un atleta real
 @export var low_jump_mult := 2.2        # soltar salto pronto = salto corto
 @export var max_fall := 53.0            # velocidad terminal real de una persona
@@ -52,7 +52,7 @@ extends Resource
 @export var vault_max_height := 1.35
 
 # Paredes
-@export var wallrun_min_speed := 5.0
+@export var wallrun_min_speed := 4.0
 @export var wallrun_max_time := 1.15
 @export var wallrun_up_boost := 3.6
 @export var wallrun_gravity := 0.3

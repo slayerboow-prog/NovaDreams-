@@ -255,6 +255,7 @@ func superficie() -> String:
 func _process(dt: float) -> void:
 	if player == null or rig == null or rig.human == null:
 		return
+	_levanta()
 	var S := PlayerController.State
 	if player.state == S.SWIM:
 		cantidad = maxf(cantidad - dt * 1.5, 0.0)
@@ -348,3 +349,70 @@ func _pintar() -> void:
 					(m as ShaderMaterial).set_shader_parameter("polvos", PackedColorArray(c_top if par[0] == "top" else c_bot))
 					(m as ShaderMaterial).set_shader_parameter("mojado", mojado)
 					(m as ShaderMaterial).set_shader_parameter("roto", _v_roto.x if par[0] == "top" else _v_roto.y)
+
+## POLVO Y PIEDRECITAS del derrape y de la salida: salen de cada pie y de la mano mientras rozan el suelo, hacia donde resbalan y
+## del color del suelo. En suelos limpios (gomaespuma, cristal, tarima de gimnasio) no levanta nada.
+var _humo := {}          # "fl"/"fr"/"h" -> [polvo, piedrecitas]
+var _humo_sup := ""
+func _nuevo_humo() -> Array:
+	var p: CPUParticles3D = fb._make_particles(Color.WHITE, 16, 0.85, 1.3, 0.03)
+	var q0 := _polvo.mesh.duplicate() as QuadMesh
+	var m0 := _mat.duplicate() as StandardMaterial3D
+	m0.billboard_keep_scale = true          # sin esto las motas aún sin usar (tamaño cero) se ven como bolas negras
+	q0.material = m0
+	p.mesh = q0
+	p.color_ramp = _polvo.color_ramp
+	var cr := Curve.new()
+	cr.max_value = 4.0
+	cr.add_point(Vector2(0, 0.9)); cr.add_point(Vector2(1, 3.6))
+	p.scale_amount_curve = cr
+	p.gravity = Vector3(0, 0.35, 0)
+	p.spread = 34.0
+	var g: CPUParticles3D = fb._make_particles(Color.WHITE, 12, 0.55, 3.4, 0.014)
+	var m := (g.mesh as SphereMesh)
+	m.radial_segments = 5; m.rings = 2; m.height = 0.021
+	var mt := m.material as StandardMaterial3D
+	mt.vertex_color_use_as_albedo = true
+	mt.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+	mt.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+	g.scale_amount_min = 0.5; g.scale_amount_max = 1.9
+	g.damping_min = 0.0; g.damping_max = 0.6
+	g.spread = 26.0
+	for q: CPUParticles3D in [p, g]:
+		q.one_shot = false
+		q.explosiveness = 0.0
+	return [p, g]
+
+func _levanta() -> void:
+	var pi := player.pivote
+	var ar := player.arrancada
+	var en := {}                        # quién roza -> hacia dónde salta
+	if player.state == PlayerController.State.GROUND and player.jump_load <= 0.0:
+		if pi.activo and pi.derrape:
+			if pi.t > 0.10 and pi.t < pi.ts:
+				en = {"fl": pi.d0, "fr": pi.d0}
+				if pi.t > pi.tb * 0.40: en["h"] = pi.d0
+			elif pi.t < pi.ts + 0.14 and pi.t >= pi.ts:       # el pie que empuja, hacia atrás
+				en["fl" if pi.lado > 0.0 else "fr"] = -pi.d1
+		elif ar.activo and ar.t > 0.30 + ar.retraso() and ar.t < 0.50 + ar.retraso():
+			en["fr" if ar.empuja > 0 else "fl"] = -ar.d
+	if en.is_empty() and _humo.is_empty():
+		return
+	if _humo.is_empty():
+		for k in ["fl", "fr", "h"]: _humo[k] = _nuevo_humo()
+	if _humo_sup == "" and not en.is_empty():
+		_humo_sup = superficie()
+	elif en.is_empty():
+		_humo_sup = ""
+	var limpio := _humo_sup == "" or float(SUPERFICIE[_humo_sup][0]) <= 0.0
+	for k: String in _humo:
+		var on: bool = en.has(k) and not limpio
+		for i in 2:
+			var q: CPUParticles3D = _humo[k][i]
+			if on:
+				var c: Color = SUPERFICIE[_humo_sup][1]
+				q.color = Color(c.lightened(0.15), 0.34) if i == 0 else c.darkened(0.18)
+				var pto := rig.limb_end(k) if k != "h" else rig.human.skeleton.to_global(rig.human.skeleton.get_bone_global_pose(rig.human.skeleton.find_bone("hand_" + ("l" if pi.lado > 0.0 else "r"))).origin)
+				q.global_position = Vector3(pto.x, player.global_position.y + (0.04 if i == 0 else 0.02), pto.z)
+				q.direction = ((en[k] as Vector3) + Vector3.UP * (0.45 if i == 0 else 0.75)).normalized()
+			if q.emitting != on: q.emitting = on

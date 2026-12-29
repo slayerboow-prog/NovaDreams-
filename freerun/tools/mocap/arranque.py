@@ -12,20 +12,28 @@ import cuerpo_entero as ce
 from caida_rueda import espejo, tobillos
 AT = ce.AT
 A, B = 32., 57.
-RITMO = [[32, 1.5], [36, 1.22], [42, 1.03], [57, 1.0]]
-INCLINA = [[0, .02], [.12, .22], [.35, .40], [.62, .34], [.9, .30]]      # rad que se echa además hacia delante
+RITMO = [[32, .46], [33.5, .50], [36, .72], [42, .64], [57, .68]]
+INCLINA = [[0, .02], [.19, .74], [.31, .76], [.57, .46], [1.0, .44], [1.4, .52]]      # rad que se echa además hacia delante
+# cuánto baja la cadera (m): se encoge sobre las piernas, se dispara y en cada paso recibe un poco menos agachado
+AGACHA = [[0, 0], [.16, .42], [.29, .42], [.47, .12], [.60, .15], [.75, .11], [.91, .13], [1.05, .09], [1.4, .07]]
+LARGO = 1.474                                                             # pasos más largos que los de la toma
+SUBE = .13                                                               # m que sube además el pie que va por el aire: la rodilla, más arriba
 BRAZOS = 1.75                                                            # brazadas más amplias que las de la toma
 
 def donde(c, h): return np.array([AT.fk(*ce.cuadro(c, k))[AT.nom[h]][:3, 3] for k in range(len(c["pel"]))])
 
 def echa(c, tabla, cabeza):
     """El tronco entero cae hacia delante desde la cadera y la cadera se adelanta; las piernas llegan a los mismos sitios."""
-    n = len(c["pel"]); P = {s: donde(c, "foot_" + s) for s in "lr"}
+    n = len(c["pel"]); P = {s: donde(c, "foot_" + s) for s in "lr"}; z0 = c["pel"][0, 2]
+    for s in "lr":
+        x = P[s]; v = np.abs(np.gradient(x[:, 2])) * 60; aire = np.clip((v - 2.4) / 4., 0, 1); aire = ce.gaussian_filter1d(aire, 1.5); x[:, 1] += SUBE * aire; x[:, 2] = z0 + (x[:, 2] - z0) * LARGO
+    c["pel"][:, 2] = z0 + (c["pel"][:, 2] - z0) * LARGO
     for k in range(n):
         a = np.interp(k / 60., *zip(*tabla)); f = ce.rumbo(c, k); lat = R.from_euler('y', f).apply([1., 0, 0]); g = R.from_rotvec(lat * a).as_matrix()
-        rot, p = ce.cuadro(c, k)
+        rot, p = ce.cuadro(c, k); p = p - np.array([0, np.interp(k / 60., *zip(*AGACHA)), 0]); c["pel"][k] = p
         for h in ce.HUESOS:
             if not any(x in h for x in ("thigh", "calf", "foot", "ball")): rot[h] = g @ rot[h]
+        cabeza = np.interp(k / 60., [0, .18, .32, .55], [-.12, -.50, -.50, -.12])      # encogido mira al frente
         gc = R.from_rotvec(lat * a * cabeza).as_matrix()
         rot["Head"] = gc @ rot["Head"]; rot["neck_01"] = R.from_rotvec(lat * a * cabeza * .5).as_matrix() @ rot["neck_01"]
         for s in "lr":
@@ -45,8 +53,8 @@ if __name__ == "__main__":
     c = ce.tramo(ce.Toma(sys.argv[1] + '/143_03.npz'), A, B, RITMO)
     a, b = c["pel"][0], c["pel"][-1]; g = R.from_euler('y', -np.arctan2(b[0] - a[0], b[2] - a[2])); c = {"rot": {h: g * v for h, v in c["rot"].items()}, "pel": g.apply(c["pel"])}
     ce.suaviza(c, 1.0); ce.cabeza(c, .3); n = len(c["pel"])
-    lo = ce.bajo(c); c["pel"][:, 1] -= np.interp(np.arange(n), [0, n - 1], [lo[0], np.sort(lo[n // 2:])[2]]); brazadas(c, BRAZOS); echa(c, INCLINA, -.25)
-    inf = ce.fija(c, alto_pie=.22, vel=2.6, largo=3, funde=4); tobillos(c); lo = ce.bajo(c); c["pel"][:, 1] += np.maximum(-lo, 0); lo = ce.bajo(c)
+    lo = ce.bajo(c); c["pel"][:, 1] -= np.interp(np.arange(n), [0, n - 1], [lo[0], np.sort(lo[n // 2:])[2]]); brazadas(c, BRAZOS); echa(c, INCLINA, -.12)
+    inf = ce.fija(c, alto_pie=.22, vel=2.6 * LARGO, largo=3, funde=4); tobillos(c); lo = ce.bajo(c); c["pel"][:, 1] += np.maximum(-lo, 0); lo = ce.bajo(c)
     c["dedos"] = [[.35, .35]] * n; c["palma"] = np.zeros((n, 2))
     v = np.linalg.norm(np.diff(c["pel"][:, [0, 2]], axis=0), axis=1) * 60
     print("pasos", n, "avanza", (c["pel"][-1] - c["pel"][0]).round(2), "v", v[::4].round(1)); print("suelo", lo.round(2)); print("apoyos", {k: [(round(a / 60, 2), round(b / 60, 2)) for a, b in q] for k, q in inf.items()})

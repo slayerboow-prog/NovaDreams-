@@ -35,7 +35,7 @@ static func flat(v: Vector3) -> Vector3:
 
 ## Obstáculo bajo delante: devuelve distancia, altura, profundidad y suelo al otro lado.
 func probe_vault(feet: Vector3, dir: Vector3, speed: float, max_h: float, min_h: float) -> Dictionary:
-	var look := 0.55 + speed * 0.17
+	var look := 0.55 + speed * 0.21      # mismo alcance en metros que cuando el esprint era a 8 m/s
 	var from := feet + Vector3.UP * 0.4
 	var hit := ray(from, from + dir * look)
 	# Barras sueltas (hueco por debajo): se buscan también más arriba, hasta la altura máxima
