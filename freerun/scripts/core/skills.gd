@@ -12,18 +12,28 @@ const TREE := {
 	"quad_flip":    ["Cuádruple mortal", "Voltereta", 25, {"giro_volteta": 9}, "triple_flip", "Cuatro vueltas: élite mundial"],
 	"twist":        ["Tirabuzón", "Tirabuzón", 1, {}, "", "Giros sobre el eje del cuerpo (360, 540...)"],
 	"flip_twist":   ["Voltereta + tirabuzón", "Tirabuzón", 5, {"giro_tirabuzon": 2}, "twist", "Cork, Full, mortal con giro"],
+	"double_twist": ["Doble mortal con tirabuzón", "Tirabuzón", 1, {}, "", "Domina antes el doble mortal: cáelo limpio 5 veces. Después, dos toques de BACK FLIP durante la rondada aseguran el doble y tú solo piensas en el giro"],
 	"kong":         ["Kong / Monkey Vault", "Parkour", 1, {}, "", "Paso de cajas con las dos manos"],
 	"double_kong":  ["Kong avanzado (doble)", "Parkour", 4, {"fuerza": 2}, "kong", "Dos apoyos de manos en cajas largas"],
 	"cat_leap":     ["Cat Leap", "Parkour", 1, {}, "", "Saltar a un borde y quedar colgado"],
 	"wall_flip":    ["Wall Flip", "Parkour", 6, {"fuerza": 3}, "back_flip", "Mortal atrás impulsándose en una pared"],
 	"giant":        ["Gigante en barra", "Barras", 5, {"fuerza": 2}, "", "Vueltas completas alrededor de la barra"],
 }
-const ORDER := ["front_flip", "back_flip", "double_flip", "triple_flip", "quad_flip", "twist", "flip_twist",
+## Las que se ganan DOMINANDO la anterior: id -> [contador de caídas limpias, cuántas, de qué]
+const DOMINIO := {"double_twist": ["dobles_limpios", 5, "dobles mortales limpios"]}
+
+## Caídas limpias que llevas de lo que hay que dominar.
+static func dominio(id: String) -> int:
+	return mini(int(SaveData.stats.get(DOMINIO[id][0], 0)), int(DOMINIO[id][1]))
+
+const ORDER := ["front_flip", "back_flip", "double_flip", "triple_flip", "quad_flip", "twist", "flip_twist", "double_twist",
 	"kong", "double_kong", "cat_leap", "wall_flip", "giant"]
 
 static func unlocked(p: Dictionary, id: String) -> bool:
 	if bool(p.get("unlock_all", false)) or not TREE.has(id):
 		return true
+	if DOMINIO.has(id) and dominio(id) < int(DOMINIO[id][1]):
+		return false
 	var d: Array = TREE[id]
 	if int(p.get("level", 1)) < int(d[2]):
 		return false
@@ -39,6 +49,8 @@ static func missing(p: Dictionary, id: String) -> String:
 		return ""
 	var d: Array = TREE[id]
 	var parts := []
+	if DOMINIO.has(id) and dominio(id) < int(DOMINIO[id][1]):
+		parts.append("%d de %d %s" % [dominio(id), int(DOMINIO[id][1]), DOMINIO[id][2]])
 	if int(p.get("level", 1)) < int(d[2]):
 		parts.append("nivel %d" % int(d[2]))
 	var st: Dictionary = p.get("stats", {})

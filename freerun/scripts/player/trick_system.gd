@@ -29,6 +29,7 @@ var max_flips := 0                     # tope de vueltas del salto (0 = sin tope
 # si se puede meter tirabuzón durante un mortal (combinaciones volteta + tirabuzón)
 var skill_max_flips := 0
 var twist_in_flip := false             # el tirabuzón se reparte dentro del mortal
+var seguro := false                   # doble asegurado (rondada + dos toques, ya dominado): se completa pase lo que pase
 var ground_cap := 0                   # suelo a suelo (sin caída grande): 2 mortales como mucho
 var lock_flip_twist := false
 var goal := {}                       # vueltas pedidas con gestos (no se abre antes de cumplirlas)
@@ -52,6 +53,18 @@ var _recal: Array[String] = []       # ejes con más vueltas pedidas: recalibrar
 var drive := 0.0                     # -1 frenar/abrir · 0 neutro · +1 empujar/agrupar (joystick, botón)
 var twist_manual := false            # tirabuzón controlado con el joystick GIRO (en cuartos de vuelta)
 var twist_hold := false              # el joystick GIRO está inclinado ahora mismo
+## Medio giro y giros completos: cerca de ellos el tiempo se frena (game.gd) para que se vea cuándo soltar, y soltando ahí el
+## tirabuzón se clava justo en esa marca aunque se vaya muy deprisa. Devuelve la marca (en vueltas) o 0.
+const MARCA_ANTES := 0.13
+const MARCA_TRAS := 0.04
+static func marca(u: float) -> float:
+	var m := 0.5 if u < 0.75 else roundf(u)
+	return m if u > m - MARCA_ANTES and u < m + MARCA_TRAS else 0.0
+## Mortal hacia delante (front, webster, front con tirabuzón…).
+func hacia_delante() -> bool:
+	return active and dir.pitch < 0
+
+var _clava := false                     # soltado en la marca: para en ella
 var twist_stop_at := INF             # al soltar: cuarto de vuelta donde va a parar (frenada natural)
 var twist_stop_dec := 0.0            # frenada (rad/s²) calculada para llegar justo a ese cuarto
 var _time_left := INF                # tiempo hasta el suelo (del último paso)
@@ -122,6 +135,7 @@ func reset(kind := "run", speed := 0.0) -> void:
 		settled[ax] = false
 		goal[ax] = 0
 	max_flips = 0
+	seguro = false
 	sin_fuerza = 0.0
 	twist_in_flip = false
 	active = false
@@ -157,6 +171,7 @@ func reset(kind := "run", speed := 0.0) -> void:
 	post_twist_flip = false
 	apura = false
 	forma = 0
+	plancha = false
 	twist_end_at = -1.0
 	tb_meta = INF
 	clava_al_soltar = false
@@ -550,13 +565,10 @@ static func _peso(k: float, vueltas: int, entra := false, dentro := false) -> fl
 	var fin := 0.7 if vueltas <= 1 else 0.8
 	return lerpf(0.6, 1.0, smoothstep(0.0, 0.16, k)) * lerpf(1.0, fin, smoothstep(0.7, 1.0, k))
 
-## 0..1: con mucho vuelo por delante el mortal gira despacio, y un cuerpo que gira despacio va estirado
-## (plancha), no hecho una bola.
+## EN PLANCHA solo si el jugador lo pide (botón PLANCHA): cualquier otro mortal va agrupado, caiga de donde caiga.
+var plancha := false
 func estirado() -> float:
-	if not reparte() or _mortal_t0 < 0.0 or style == "side" or dir.twist != 0:
-		return 0.0
-	var medio: float = TAU * maxf(maxf(goal.pitch, goal.roll), 1.0) / maxf(air_time - _mortal_t0 + _time_left, 0.1)
-	return smoothstep(6.2, 4.3, medio)
+	return 1.0 if plancha and active and dir.pitch != 0 and dir.twist == 0 else 0.0
 
 ## Sideflip: primero se sube recto y el giro arranca ya en el aire, al meter las rodillas.
 func _primero_sube(k: float) -> float:
@@ -757,7 +769,7 @@ func twist_input(x: float, dt: float, t: MoveTuning, held := false) -> void:
 		# siguiente cuarto de vuelta en el sentido del giro (nunca vuelve atrás)
 		var sgn := signf(rate.twist)
 		var dec: float = maxf(Settings.twist_decel, 1.0)
-		if twist_stop_at == INF or signf(twist_stop_at - float(total.twist)) != sgn:
+		if twist_stop_at == INF or (not _clava and signf(twist_stop_at - float(total.twist)) != sgn):
 			# Cuarto de vuelta más cercano, alcanzable frenando entre 0,6× y 3× la frenada configurada
 			# (como un atleta que clava el tirabuzón: firme y muy corto, nunca hacia atrás)
 			var stop_d: float = rate.twist * rate.twist / (2.0 * dec)
@@ -773,6 +785,10 @@ func twist_input(x: float, dt: float, t: MoveTuning, held := false) -> void:
 				q = ceilf(lo / stp) * stp
 			elif q > hi:
 				q = maxf(floorf(hi / stp) * stp, ceilf(lo / stp) * stp)
+			var mk := marca(here / TAU) if Settings.twist_slowmo else 0.0
+			_clava = mk > 0.0
+			if _clava:
+				q = mk * TAU
 			twist_stop_at = q * sgn
 			twist_stop_dec = 0.0
 			_rel_rate = absf(rate.twist)
@@ -786,7 +802,12 @@ func twist_input(x: float, dt: float, t: MoveTuning, held := false) -> void:
 		# Que llegue antes de tocar el suelo (si no, aterrizaría a medio tirabuzón): frena menos
 		if _time_left < INF:
 			want = maxf(want, minf(maxf(rem, 0.0) / maxf(_time_left - 0.1, 0.05), _rel_rate * 1.15))
-		if rem <= absf(want) * dt:
+		if _clava and rem < 0.0:
+			total.twist = move_toward(total.twist, nxt, 4.0 * dt)        # pasado por muy poco: se asienta en la marca
+			rate.twist = 0.0 if absf(float(total.twist) - nxt) < 0.001 else sgn * 0.5
+			if rate.twist == 0.0:
+				twist_stop_at = INF
+		elif rem <= absf(want) * dt:
 			total.twist = nxt
 			rate.twist = 0.0
 			twist_stop_at = INF
@@ -899,6 +920,10 @@ func can_add_flip(ax := "") -> bool:
 	if dir.twist != 0 and not settled.twist:
 		lim *= 0.96
 	return left_rot / maxf(_time_left, 0.05) <= lim
+
+## Vueltas de mortal pedidas en este salto.
+func vueltas_pedidas() -> int:
+	return maxi(goal.pitch if dir.pitch != 0 else 0, goal.roll if dir.roll != 0 else 0)
 
 func request_flip(force := false) -> void:
 	apura = tope_mortal() > HUMAN_FLIP_MAX
@@ -1111,8 +1136,8 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 			if _mortal_t0 < 0.0:
 				_mortal_t0 = air_time - dt
 			var falta: float = goal[ax] * TAU - prog
-			var queda := maxf(raw_left - MORTAL_FIN, dt)
-			var v := minf(_ritmo_mortal(falta, queda, goal[ax]), APURA * 1.1 if apura else HUMAN_FLIP_MAX * minf(spin_bonus, 1.1))
+			var queda := maxf(raw_left - (0.0 if takeoff_detail.contains("Kong") else MORTAL_FIN), dt)      # desde el kong apura hasta el suelo
+			var v := minf(_ritmo_mortal(falta, queda, goal[ax]), (22.0 if seguro else APURA * 1.1) if apura or seguro else HUMAN_FLIP_MAX * minf(spin_bonus, 1.1))
 			spotting = falta < TAU * 0.3
 			var da := minf(v * dt, falta)
 			rate[ax] = s * v
@@ -1427,6 +1452,8 @@ func evaluate() -> Dictionary:
 		difficulty += 0.4
 	if tq > 0 and tq % 2 == 1:
 		difficulty += 0.3
+	if plancha and name in ["Backflip", "Gainer", "Ledge Backflip"]:
+		name = "Layout"
 	return {"name": name, "difficulty": difficulty, "chain": linked, "from": takeoff_detail if linked else "", "flips": c.pn, "rolls": c.rn, "spins": c.sn,
 		"twist_halves": c.th, "twist_quarters": tq if tq >= 0 else c.th * 2, "air_time": air_time}
 
@@ -1436,7 +1463,7 @@ func live_name() -> String:
 	if not e.is_empty():
 		return e.name
 	match style:
-		"back": return "Gainer" if takeoff_speed > 4.0 else "Backflip"
+		"back": return "Layout" if plancha else ("Gainer" if takeoff_speed > 4.0 else "Backflip")
 		"front": return "Webster" if takeoff_speed > 4.0 else "Frontflip"
 		"side": return "Sideflip"
 		"aerial": return "Aerial"

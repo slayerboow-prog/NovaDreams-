@@ -437,7 +437,7 @@ func _fill_skills(p: Dictionary) -> void:
 		if String(d[1]) != branch:
 			branch = String(d[1])
 			_list.add_child(_lab(branch.to_upper(), 15, EDGE_HI, HORIZONTAL_ALIGNMENT_LEFT, _bold))
-		var ok := Skills.unlocked(p, id) or not Settings.rpg_skill_locks
+		var ok := Skills.unlocked(p, id) or not (Settings.rpg_skill_locks or Skills.DOMINIO.has(id))
 		var row := Button.new()
 		row.custom_minimum_size = Vector2(0, 44)
 		row.focus_mode = Control.FOCUS_NONE
@@ -460,7 +460,7 @@ func _fill_skills(p: Dictionary) -> void:
 		hb.add_child(_lab("Nivel %d" % int(d[2]), 13, TXT2))
 		_list.add_child(row)
 	var d2: Array = Skills.TREE[_sel_skill]
-	var ok2 := Skills.unlocked(p, _sel_skill) or not Settings.rpg_skill_locks
+	var ok2 := Skills.unlocked(p, _sel_skill) or not (Settings.rpg_skill_locks or Skills.DOMINIO.has(_sel_skill))
 	var ic := IconRect.new()
 	ic.kind = "run" if String(d2[1]) == "Parkour" else ("twist" if String(d2[1]) == "Tirabuzón" else "flip")
 	ic.col = EDGE_HI; ic.glow = true

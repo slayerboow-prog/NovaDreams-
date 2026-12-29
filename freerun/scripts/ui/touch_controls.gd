@@ -53,6 +53,8 @@ class TouchFrame:
 	var flip_held := false
 	var one_foot := false                  # botón 1 PIE (flanco)
 	var jump_charge := 0.0                 # SALTO mantenido (impulso)
+	var salto_dedo := false                # hay un dedo en SALTO ahora mismo (mortal hacia un obstáculo)
+	var jump_pies := 0                     # 1 = toque, una pierna · 2 = mantenido, las dos
 
 var usable := ""                      # lo que hay al alcance (TIRAR, GIRAR, ACCIONAR): enciende AGARRAR
 var grab_label := "AGARRAR"           # SOLTAR cuando está colgado
@@ -182,7 +184,7 @@ const FLIP_BTNS := [["BACK\nFLIP", -2, "back", 135.0], ["FRONT\nFLIP", 2, "front
 	["RONDADA", "roundoff", "roundoff", 165.0], ["FLIC\nFLAC", "bhs", "bhs", 195.0],
 	["CHUTADA", "chutada", "chutada", 135.0], ["WEBSTER", "webster", "webster", 105.0], ["RUEDA", "cartwheel", "cartwheel", 75.0],
 	["PALM\nFLIP", "palm", "palm", 165.0], ["WALL\nFLIP", "wall_flip", "wall_flip", 195.0],
-	["SCOOT", "scoot", "scoot", 135.0]]
+	["SCOOT", "scoot", "scoot", 135.0], ["PLANCHA", "plancha", "plancha", 105.0]]
 const FLIP_SET := 5                   # botones a la vista
 const FLIP_R := 50.0
 const FLIP_RING := 202.0              # distancia de los botones al centro de SALTO
@@ -229,7 +231,7 @@ func _lay(id: String, def: Vector2) -> Vector2:
 const ARROW_NAMES := {"front": "MORTAL ADELANTE", "back": "MORTAL ATRÁS", "side": "MORTAL LATERAL",
 	"full": "TWIST · PIRU (ATRÁS CON GIRO COMPLETO)", "double_back": "DOBLE MORTAL ATRÁS", "cork": "CORK",
 	"roundoff": "RONDADA", "chutada": "CHUTADA", "webster": "WEBSTER", "gainer": "GAINER",
-	"palm": "PALM FLIP", "wall_flip": "WALL FLIP", "bhs": "FLIC-FLAC", "cartwheel": "RUEDA", "scoot": "SCOOT"}
+	"palm": "PALM FLIP", "wall_flip": "WALL FLIP", "bhs": "FLIC-FLAC", "cartwheel": "RUEDA", "scoot": "SCOOT", "plancha": "MORTAL EN PLANCHA"}
 
 func flip_button_center(i: int) -> Vector2:
 	var a := deg_to_rad(float(FLIP_BTNS[i][3]))
@@ -624,12 +626,16 @@ func collect() -> TouchFrame:
 	f.move = _joy_vec
 	f.twist_held = _has_role("twist") or _has_role("rot")
 	f.jump_held = false
+	f.salto_dedo = false
 	f.action_held = false
 	f.grab_held = false
 	f.tuck = false
 	for fd in _fingers.values():
 		match fd.role:
 			"jump":
+				f.salto_dedo = true
+				if fd.get("para_mortal", false):
+					continue                  # ese SALTO era para el mortal: ni kong ni otro salto
 				if _time - float(fd.get("time", _time)) >= InputRouter.KONG_HOLD and not fd.get("grab_hold", false) and not fd.get("skill_hold", false):
 					f.kong_hold = true
 				if salto_pages_enabled() and not fd.get("committed", false):
@@ -857,6 +863,9 @@ func _on_touch(e: InputEventScreenTouch) -> void:
 			_pending.flip_press = fsec
 			info.sector = flip_button_at(p)
 			_flash["flipbtn"] = 0.25
+			for fd in _fingers.values():
+				if fd.role == "jump":
+					fd["para_mortal"] = true
 			_flash["flipbtn_i"] = flip_button_at(p)
 		elif training and _train_button_at(p) >= 0:
 			role = "train_btn"
@@ -947,7 +956,10 @@ func _on_touch(e: InputEventScreenTouch) -> void:
 			if not f.get("turned", false):
 				ring_turn(1)                      # tocar CAMBIAR = siguiente página
 		elif f.role == "jump" and salto_pages_enabled() and f.get("dive_hold", false):
-			pass                                  # ya se lanzó al cumplirse el segundo
+			# SALTO mantenido (sin dibujar): se lanza de cabeza al soltar, nunca antes
+			var dres := GestureRecognizer._result("dive", "pattern", 1.0, {"side": 1, "loops": 1, "twist": 1}, _salto_opts())
+			dres.name = "DIVE"
+			_salto_execute(dres, f)
 		elif f.role == "jump" and salto_pages_enabled():
 			# Sin gestos: tocar (o arrastrar) SALTO es siempre un salto
 			_salto_execute({"id": "tap", "kind": "tap", "ok": true}, f)
@@ -1146,8 +1158,11 @@ func _salto_execute(res: Dictionary, f: Dictionary) -> void:
 	var id := String(res.get("id", ""))
 	var kind := String(res.get("kind", ""))
 	if kind == "tap":
+		if f.get("para_mortal", false):
+			return
 		_pending.jump_pressed = true
 		_pending.jump_charge = clampf(_time - float(f.get("time", _time)), 0.0, 0.3)   # mantener = impulso
+		_pending.jump_pies = 1 if _time - float(f.get("time", _time)) < InputRouter.PIES_DOS else 2
 		_jump_hold_until = _time + 0.22
 		_flash["jump"] = 0.15
 		return
@@ -1217,6 +1232,9 @@ func _arrow_trick(i: int) -> void:
 		_toast("Hueco libre: aquí irá un movimiento nuevo", Color(1, 0.75, 0.4), "gold")
 		return
 	_flash["flipbtn"] = 0.3
+	for fd in _fingers.values():
+		if fd.role == "jump":
+			fd["para_mortal"] = true
 	_flash["flipbtn_i"] = i
 	if id in ["roundoff", "bhs", "cartwheel", "scoot"]:
 		_ground_move(id)
@@ -1387,12 +1405,9 @@ func _gesture_rest_checks() -> void:
 			continue
 		if fd.role == "jump" and salto_pages_enabled() and not air_mode and not fd.get("committed", false) \
 				and _time - float(fd.time) >= DIVE_HOLD and (fd.pos as Vector2).distance_to(fd.start) < _jump_radius() * 0.35:
-			# SALTO mantenido 1 s (sin dibujar): se lanza de cabeza ya; si hay un obstáculo a su altura, kong. Soltar no hace nada
+			# SALTO mantenido: queda preparado para tirarse de cabeza; sale al soltar el dedo
 			fd["committed"] = true
 			fd["dive_hold"] = true
-			var dres := GestureRecognizer._result("dive", "pattern", 1.0, {"side": 1, "loops": 1, "twist": 1}, _salto_opts())
-			dres.name = "DIVE"
-			_salto_execute(dres, fd)
 			_flash["jump"] = 0.4
 			continue
 		if fd.role != "jump" or fd.get("committed", false) or not fd.has("path"):

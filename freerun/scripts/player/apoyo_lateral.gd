@@ -40,7 +40,7 @@ func intenta(d: Vector3, spd: float, k: String) -> bool:
 	if d == Vector3.ZERO or p.is_on_wall() and spd < 0.5 and p.last_wall_normal != Vector3.ZERO:
 		return false
 	var o := p.global_position
-	var hasta := 0.75 + clampf(spd, 0.0, 6.0) * 0.27
+	var hasta := 0.75 + clampf(spd, 0.0, 6.0) * 0.34
 	var borde := -1.0
 	var alto := 0.0
 	var fondo := 0.0
@@ -72,11 +72,13 @@ func intenta(d: Vector3, spd: float, k: String) -> bool:
 	punto = arriba.position
 	dir = d
 	vel = clampf(maxf(spd, 2.7), 2.7, PlayerController.FLIP_HS)
-	dur = clampf(ObstacleSensor.flat(punto - o).length() / maxf(spd, 2.9), 0.3, 0.46)
+	dur = clampf(ObstacleSensor.flat(punto - o).length() / maxf(spd, 2.9), 0.3, 0.50)
 	pierna = 1.0 if p.side_target.cross(Vector3.UP).dot(d) > 0.0 else -1.0     # la que queda hacia donde va
 	tipo = k
 	t = 0.0
 	activo = true
+	p.arrancada.suelta()                      # si aún estaba saliendo, el apoyo manda sobre esos pasos
+	p.pivote.suelta()
 	return true
 
 func tick(dt: float) -> void:

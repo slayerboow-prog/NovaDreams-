@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://shaders/grietas.gdshaderinc"
 // Piedra de las Ruinas Olvidadas (ORIGINS): sillares de arenisca con junta hundida y canto gastado,
 // losas de suelo, piedra lisa tallada y frisos con glifos de los Trazadores. Sin UV: coordenadas de
 // mundo (o de la pieza, en las que se mueven). Una sola textura de grano: barato en móvil.
@@ -133,6 +134,9 @@ void fragment() {
 		vec3 dw = local_space > 0.5 ? (MODEL_MATRIX * vec4(dn, 0.0)).xyz : dn;
 		NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(dw, 0.0)).xyz);
 	}
+	vec2 gt = grietas(wpos, wnorm, length(VERTEX));
+	c = mix(c, c * 1.3 + vec3(0.02), gt.y * 0.4);
+	c *= 1.0 - 0.8 * gt.x;
 	ALBEDO = c * mix(0.72, 1.0, COLOR.r);
 	EMISSION = glow.rgb * em;
 	ROUGHNESS = clamp(roughness_value * (0.88 + 0.2 * fine), 0.05, 1.0);

@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://shaders/grietas.gdshaderinc"
 // Materiales del mundo de PROFECT FREERUNN, procedurales y baratos (sin texturas: perfecto para
 // móvil y web). Coordenadas de mundo con proyección triplanar simple. Patrones:
 //   0 pintura/estuco · 1 hormigón (juntas de panel) · 2 asfalto · 3 roca caliza (estratos)
@@ -342,6 +343,11 @@ void fragment() {
 		float wet = 1.0 - smoothstep(-0.9, 0.1, wpos.y);
 		c = mix(c, c * vec3(0.5, 0.58, 0.47), wet * 0.75);
 		rough = mix(rough, 0.25, wet * 0.6);
+	}
+	if (pattern != 6 && pattern != 7 && pattern != 8 && pattern != 11 && pattern != 14 && pattern != 16 && pattern != 18 && pattern != 20 && local_space < 0.5) {
+		vec2 gr = grietas(wpos, wnorm, length(VERTEX));
+		c = mix(c, c * 1.35 + vec3(0.02), gr.y * 0.45);
+		c *= 1.0 - 0.72 * gr.x;
 	}
 	// Oclusión barata: la base de las piezas (color de vértice) y las caras de abajo, más oscuras
 	c *= mix(0.78, 1.0, COLOR.r);

@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://shaders/grietas.gdshaderinc"
 render_mode ambient_light_disabled;
 // Material de obra de la muestra: textura escaneada + revoco desconchado + suciedad + musgo + tono por pieza.
 // La luz del cielo y los rebotes van horneados en COLOR (raíz de v/4); el sol y las sombras son en tiempo real.
@@ -54,6 +55,9 @@ void fragment() {
 		vec2 dq = fwidth(q);                 // en los cantos la proyección salta: ahí no hay grieta
 		c *= 1.0 - 0.8 * gr * (1.0 - smoothstep(0.04, 0.2, max(dq.x, dq.y)));
 	}
+	vec2 gt = grietas(wp, wn, length(VERTEX));
+	c = mix(c, c * 1.3 + vec3(0.02), gt.y * 0.4);
+	c *= 1.0 - 0.8 * gt.x;
 	// churretes y polvo
 	float suc = K.g * (0.2 + 0.75 * r2);
 	if (abs(wn.y) < 0.5) { suc += smoothstep(0.55, 0.8, textureLod(ruido, vec2((wp.x + wp.z) * 0.9, wp.y * 0.07), 2.0).g) * 0.2; }

@@ -75,7 +75,8 @@ func _quieto() -> void:
 	var g := sk.global_transform
 	var i := sk.find_bone("spine_03")
 	var t := sk.get_bone_global_pose(i)
-	var alto := (Vector3.UP + _n * 0.34 + _f * 0.14).normalized()      # de frente a la marcha y volcado hacia fuera
+	var paso := TAU * (_x / _largo - 0.25)      # cede un poco hacia fuera al cargar cada pie y se estira al empujar
+	var alto := (Vector3.UP + _n * (0.34 + 0.055 * cos(paso)) + _f * (0.16 + 0.05 * sin(paso)) + Vector3.UP.cross(_n) * 0.03 * cos(paso * 0.5)).normalized()      # de frente a la marcha y volcado hacia fuera
 	var fr := (_f - alto * _f.dot(alto)).normalized()
 	var recto := (g.basis.orthonormalized().inverse() * Basis(alto.cross(fr), alto, fr)).get_rotation_quaternion() * sk.get_bone_global_rest(i).basis.get_rotation_quaternion()
 	t.basis = Basis(t.basis.get_rotation_quaternion().slerp(recto, w)) * Basis.from_scale(t.basis.get_scale())

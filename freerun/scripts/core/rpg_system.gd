@@ -67,7 +67,8 @@ func setup(g: Node) -> void:
 	combo.combo_banked.connect(_on_banked)
 	if g.course_tracker:
 		g.course_tracker.course_finished.connect(_on_course)
-	player.skill_check = func(id: String) -> bool: return not Settings.rpg_skill_locks or Skills.unlocked(SaveData.progress, id)
+	player.skill_check = func(id: String) -> bool: return (not Settings.rpg_skill_locks and not Skills.DOMINIO.has(id)) or Skills.unlocked(SaveData.progress, id)
+	player.bloqueado.connect(func(id: String): g.ui.popup("%s: llevas %s" % [String(Skills.TREE[id][0]).to_upper(), Skills.missing(p(), id).trim_prefix("Necesita: ")], Color(1, 0.8, 0.4)))
 	collectibles = Collectibles.new()
 	collectibles.name = "Collectibles"
 	g.add_child(collectibles)
@@ -155,7 +156,7 @@ func _on_move(move_name: String, quality: float, info: Dictionary) -> void:
 		_daily("flips")
 	if n.ends_with("vault"):
 		_daily("vaults")
-	if move_name in ["Bar Swing", "Bar Catch", "Giant Swing", "Back Giant", "Lache", "Fly Away", "Pirouette", "Muscle Up", "Bar Kip", "Hip Circle", "Underswing", "Cast"]:
+	if move_name in ["Bar Swing", "Bar Catch", "Giant Swing", "Back Giant", "Lache", "Fly Away", "Pirouette", "Muscle Up", "Pullover", "Leg Cut", "Leg Cut Back", "Front Stride Circle", "Sole Circle Shoot", "Bar Handstand", "Bar Kip", "Hip Circle", "Underswing", "Cast"]:
 		_daily("bars")
 
 func _on_banked(points: int, _summary: Dictionary) -> void:
@@ -265,6 +266,14 @@ func _on_landed(r: Dictionary) -> void:
 		add_xp(Progression.XP_PERFECT, "perfecto")
 		SaveData.add_stat("perfect_landings")
 		_daily("perfect")
+	# Dominar el doble mortal: cada doble sin tirabuzón que cae limpio cuenta para el doble con tirabuzón
+	var tk: Dictionary = r.get("trick", {})
+	if r.get("quality", "") in ["perfect", "clean"] and maxi(absi(int(tk.get("flips", 0))), absi(int(tk.get("rolls", 0)))) >= 2 and int(tk.get("twist_halves", 0)) == 0:
+		var antes := Skills.dominio("double_twist")
+		SaveData.add_stat("dobles_limpios")
+		var ahora := Skills.dominio("double_twist")
+		if ahora > antes and not SaveData.progress.get("unlock_all", false):
+			game.ui.popup("DESBLOQUEADO: DOBLE MORTAL CON TIRABUZÓN" if ahora == int(Skills.DOMINIO.double_twist[1]) else "DOBLE MORTAL %d/%d" % [ahora, Skills.DOMINIO.double_twist[1]], Color(0.5, 1, 0.65))
 	var drop := float(r.get("drop", 0.0))
 	if health > 0.0 and drop > float(SaveData.get_record("max_drop", 0.0)):
 		SaveData.submit_record("max_drop", drop)

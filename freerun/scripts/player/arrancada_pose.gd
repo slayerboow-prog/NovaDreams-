@@ -3,8 +3,12 @@ extends RefCounted
 ## Cuerpo de la arrancada: se agacha sobre el pie que empuja, el tronco cae hacia delante de una pieza, el brazo contrario
 ## tira fuerte y las rodillas suben sin talones altos. Los pies van clavados a los apoyos de Arrancada.
 
+const DELANTE := 0.12             # zancada de salida: cuánto va cada pie por delante o por detrás del cuerpo, y hacia su lado
+const ATRAS := -0.40            # la rodilla de atrás queda casi rozando el suelo
+const ANCHO := 0.16
 var n := -1
 var ini := {}
+var ini_m := {}
 var ult := {}
 var sono := {}
 var libre := "r"          # da el primer paso
@@ -22,16 +26,19 @@ func _ciclo(p: Arrancada, t: float) -> float:
 			return lerpf(ks[i - 1][1], ks[i][1], smoothstep(0.0, 1.0, (t - ks[i - 1][0]) / (ks[i][0] - ks[i - 1][0])))
 	return 1.0
 
+## Pie que empuja (1 derecho, −1 izquierdo): el de delante; el de atrás da el primer paso.
+func elige(rig: BodyRig, d: Vector3) -> int:
+	return -1 if (rig.limb_end("fr") - rig.limb_end("fl")).dot(d) < 0.03 else 1
+
 func pose(rig: BodyRig, p: Arrancada, o: Dictionary) -> float:
 	var t := tiempo(p)
 	if n != p.n:
 		n = p.n
 		sono = {}
 		ini = {"l": rig.limb_end("fl"), "r": rig.limb_end("fr")}
-		var der := ((ini.r as Vector3) - (ini.l as Vector3)).dot(p.d)
-		libre = "r" if der < 0.03 else "l"                  # el pie de atrás da el primer paso, el de delante empuja
-		empuja = "l" if libre == "r" else "r"
-		p.empuja = 1 if empuja == "r" else -1
+		ini_m = {}
+		empuja = "r" if p.empuja > 0 else "l"
+		libre = "l" if empuja == "r" else "r"
 	var c := p.carga
 	var cae := smoothstep(0.0, c + 0.13, t)                    # el tronco cae mientras empuja
 	var agacha := smoothstep(0.0, c, t) * (1.0 - smoothstep(c + 0.02, c + 0.24, t))
@@ -57,6 +64,16 @@ func pose(rig: BodyRig, p: Arrancada, o: Dictionary) -> float:
 		o["knee_" + sd] = Vector3(-0.5 - 0.8 * maxf(ql, 0.0), 0, 0)
 	return 0.13 * agacha + lerpf(0.115, 0.055, sube) * smoothstep(c, c + 0.2, t)
 
+## Braceo de la salida (−1 atrás · 1 delante): cada brazo llega a su extremo cuando el pie contrario acaba de despegar.
+func braceo(p: Arrancada) -> Dictionary:
+	var t := tiempo(p)
+	var ks := [[0.0, 0.0], [p.retraso() + Arrancada.SUELTA_EMPUJA + 0.03, 1.0], [float(p.pasos[0][1]) + 0.03, -1.0], [float(p.pasos[1][1]) + 0.03, 1.0]]
+	for i in range(1, ks.size()):
+		if t <= ks[i][0] or i == ks.size() - 1:
+			var s := lerpf(ks[i - 1][1], ks[i][1], clampf((t - ks[i - 1][0]) / (ks[i][0] - ks[i - 1][0]), 0.0, 1.0))
+			return {empuja: s, libre: -s}
+	return {}
+
 func pies(rig: BodyRig, p: Arrancada) -> void:
 	var t := tiempo(p)
 	var gy := rig.player.sensor.ground_below(rig.player.global_position + Vector3.UP * 0.5)
@@ -68,10 +85,22 @@ func pies(rig: BodyRig, p: Arrancada) -> void:
 		var ancho := (0.10 if s == "r" else -0.10)
 		var ap := []                                            # apoyos de este pie: el del suelo donde estaba y los que le tocan
 		var p0: Vector3 = ini[s]
-		ap.append([0.0, (p.carga * 0.75) if s == libre else p.carga + Arrancada.EMPUJE - 0.045 * clampf(absf(p.ang) - 0.9, 0.0, 1.0), p0, 0.0])
+		ap.append([0.0, p.retraso() + (Arrancada.SUELTA_LIBRE if s == libre else Arrancada.SUELTA_EMPUJA), p0, 0.0])
 		for i in 3:
 			if (i % 2 == 0) == (s == libre):
 				ap.append([p.pasos[i][0], p.pasos[i][1], p.origen + p.d * p.pasos[i][2] + der * ancho, p.ang])
+		# Zancada de salida: el pie que empuja se planta delante y el otro atrás, de puntillas, con las piernas separadas
+		var abre := smoothstep(0.0, 0.14, p.en_clip(t)) if s == libre else smoothstep(0.05, 0.18, p.en_clip(t))
+		var hueco := (1.0 - smoothstep(1.2, 2.2, absf(p.ang)))
+		var listo := p.origen + p.d * (ATRAS if s == libre else DELANTE) + der * (ANCHO if s == "r" else -ANCHO)
+		if s == empuja:                      # este no se mueve de donde está: solo el otro da un paso atrás, limpio
+			listo = p0 + der * ((ANCHO if s == "r" else -ANCHO) - (p0 - p.origen).dot(der)) * 0.6
+		listo.y = p0.y
+		ap[0][2] = p0.lerp(listo, abre * hueco)
+		if rig.human and rig.human.capa_ancla.has(s):            # la malla (captura) pisa en los mismos sitios
+			if not ini_m.has(s): ini_m[s] = rig.human.capa_ancla[s][0]
+			rig.human.capa_ancla[s][0] = (ini_m[s] as Vector3).lerp(listo, abre * hueco)
+		var alza := (0.10 if s == libre else 0.015) * sin(PI * abre) * hueco
 		var pos := p0
 		var y := 0.0
 		var rum := 0.0
@@ -87,7 +116,8 @@ func pies(rig: BodyRig, p: Arrancada) -> void:
 				r_pisa = e[3]
 				var fin := minf(e[1], 9.0)
 				emp = smoothstep(0.35, 1.0, (t - e[0]) / (fin - e[0])) if e[1] < 9.0 else 0.0
-				y = 0.15 * emp
+				if i == 0 and s == libre: emp = maxf(emp, 0.8 * abre * hueco)      # el de atrás empuja desde la punta
+				y = 0.15 * emp + (alza if i == 0 else 0.0)
 				if i > 0 and not sono.has("%s%d" % [s, i]):
 					sono["%s%d" % [s, i]] = true
 					rig.footstep.emit(1.0)
@@ -111,6 +141,19 @@ func pies(rig: BodyRig, p: Arrancada) -> void:
 		if rig.human:
 			rig.human.media_planta[s] = emp if pisa else 0.0            # empuja con la punta, talón arriba
 			rig.human.pie_rumbo[s] = [p.cara0.rotated(Vector3.UP, rum + (0.08 if s == "l" else -0.08)), smoothstep(0.0, 0.08, t)]
+
+	_tres_apoyos(rig, p, t)
+
+## Tres apoyos: encogido sobre las piernas, la mano contraria al pie que empuja toca el suelo delante y mira al frente; de ahí sale.
+func _tres_apoyos(rig: BodyRig, p: Arrancada, t: float) -> void:
+	if rig.human == null: return
+	var x := p.en_clip(t)
+	var w := smoothstep(0.06, 0.19, x) * (1.0 - smoothstep(0.31, 0.42, x)) * (1.0 - smoothstep(1.2, 2.2, absf(p.ang)))
+	if w <= 0.0: return
+	var la := p.d.cross(Vector3.UP) * (1.0 if libre == "r" else -1.0)
+	var m := p.origen + p.d * 0.60 + la * 0.20
+	m.y = rig.ground_y + 0.13                 # apoya las yemas, como un velocista
+	rig.human.mano_salida[libre] = [m, (la * 0.9 - p.d * 0.3 + Vector3.UP * 0.2).normalized(), (p.d * 0.30 + la * 0.25 + Vector3.DOWN).normalized(), -p.d, w, w]
 
 func entrega(rig: BodyRig, p: Arrancada) -> void:
 	if not ult.has(libre) or p.fin_n != p.n:

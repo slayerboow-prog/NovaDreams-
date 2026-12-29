@@ -69,6 +69,12 @@ const MOVES := [
 	# --- Barras ---
 	{"name": "Underbar", "cat": "Barras", "lvl": 1, "input": "VAULT junto a una barra baja", "status": "ok"},
 	{"name": "Bar Swing / Kickstart", "cat": "Barras", "lvl": 1, "input": "Colgado en barra: joystick ↑ / ↓", "status": "ok"},
+	{"name": "Pullover", "cat": "Barras", "lvl": 1, "input": "Colgado casi quieto en barra: joystick atrás + VAULT", "status": "ok", "note": "sube de estómago: las piernas pasan por encima de la barra y acaba en apoyo"},
+	{"name": "Leg Cut", "cat": "Barras", "lvl": 1, "input": "En apoyo sobre la barra: joystick ← o →", "status": "ok", "note": "una pierna pasa por encima y queda a caballo"},
+	{"name": "Leg Cut Back", "cat": "Barras", "lvl": 1, "input": "A caballo en la barra: joystick ↓, ← o →", "status": "ok", "note": "la pierna vuelve y queda en apoyo"},
+	{"name": "Front Stride Circle", "cat": "Barras", "lvl": 1, "input": "A caballo en la barra: joystick ↑", "status": "ok", "note": "vuelta completa hacia delante con una pierna a cada lado"},
+	{"name": "Sole Circle Shoot", "cat": "Barras", "lvl": 1, "input": "En apoyo: joystick ↓ y, con las piernas subiendo, SALTO", "status": "ok", "note": "pies en la barra, vuelta por debajo y salida volando"},
+	{"name": "Bar Handstand", "cat": "Barras", "lvl": 1, "input": "En apoyo: joystick ↓ y, con las piernas subiendo, VAULT", "status": "ok", "note": "se aguanta; ↑ cae por delante, ↓ por detrás"},
 	{"name": "Muscle Up", "cat": "Barras", "lvl": 1, "input": "Colgado en barra: VAULT (con balanceo = kip)", "status": "ok", "note": "sube a apoyo sobre la barra"},
 	{"name": "Hip Circle", "cat": "Barras", "lvl": 2, "input": "En apoyo sobre la barra: joystick ↑", "status": "ok"},
 	{"name": "Underswing", "cat": "Barras", "lvl": 2, "input": "En apoyo sobre la barra: SALTO (rueda = en mortal)", "status": "ok"},
@@ -96,7 +102,8 @@ const MOVES := [
 	{"name": "Arabian (Backflip 180 a front)", "cat": "Mortales adelante y atrás", "lvl": 3, "input": "Frontflip + GIRO ½", "status": "parcial"},
 	{"name": "Barani (Front 180)", "cat": "Mortales adelante y atrás", "lvl": 3, "input": "-", "status": "pendiente"},
 	{"name": "Rudi (Front 540)", "cat": "Mortales adelante y atrás", "lvl": 4, "input": "Front Full + GIRO", "status": "parcial"},
-	{"name": "Layout · Pike", "cat": "Mortales adelante y atrás", "lvl": 4, "input": "-", "status": "pendiente", "note": "formas extendida y carpada"},
+	{"name": "Layout", "cat": "Mortales adelante y atrás", "lvl": 3, "input": "Botón PLANCHA (tercera página de trucos)", "status": "ok", "note": "mortal atrás con el cuerpo largo"},
+	{"name": "Pike", "cat": "Mortales adelante y atrás", "lvl": 4, "input": "-", "status": "pendiente", "note": "forma carpada"},
 	{"name": "Ledge Backflip", "cat": "Mortales adelante y atrás", "lvl": 2, "input": "Backflip saliendo de un borde", "status": "ok"},
 	# --- Laterales ---
 	{"name": "Sideflip", "cat": "Laterales", "lvl": 2, "input": "Rueda: LATERAL (se pone de lado y gira hacia delante, parado o corriendo)", "status": "ok"},

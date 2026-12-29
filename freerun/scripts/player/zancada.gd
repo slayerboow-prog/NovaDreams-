@@ -198,7 +198,7 @@ func sube_solo(spd: float) -> bool:
 		return false
 	var o := p.global_position + Vector3.UP * (SOLO_MIN - 0.03)
 	# corriendo, a lo que es un pasavallas se le deja sitio para SALTO: solo se sube al llegar de verdad
-	var alcance := 0.55 + 0.09 * spd
+	var alcance := 0.5 + 0.09 * spd
 	if spd > 3.5:
 		var o2 := p.global_position + Vector3.UP * 0.3
 		if not p.sensor.ray(o2, o2 + w * alcance).is_empty():
@@ -209,18 +209,7 @@ func sube_solo(spd: float) -> bool:
 	var a := _apoyo_solo(f.position, w)
 	if a == Vector3.INF:
 		return false
-	var g := p._air_gravity_base()
-	var dy := a.y - p.global_position.y
-	var vy := sqrt(2.0 * g * (dy + 0.1))
-	var tt := (vy + sqrt(vy * vy - 2.0 * g * dy)) / g
-	tipo = "corta"
-	amplitud = 0.25
-	pierna = _de_apoyo()
-	lado = 0.0
-	p.hop_q = {"to": a, "rail": {}, "vy": vy, "dur": tt, "g": g, "face": w, "sigue": minf(maxf(spd, 1.6), 5.2)}
-	p.batida_hs = 0.0
-	p._launch_hop()
-	p.air_kind = "stride"
+	p.subida.empieza(f.position, w, a.y - p.global_position.y, spd, _de_apoyo() < 0)      # sube la que no está cargando el peso
 	return true
 
 func _apoyo_solo(canto: Vector3, w: Vector3) -> Vector3:

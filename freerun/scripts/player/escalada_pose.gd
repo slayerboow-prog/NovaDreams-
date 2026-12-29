@@ -177,7 +177,8 @@ static func _pie_malla(r: BodyRig, sd: String, pt: Vector3, como: String, w: flo
 		var sk: Skeleton3D = r.human.skeleton
 		var hu := func(b: String) -> Vector3: return (sk.global_transform * sk.get_bone_global_pose(sk.find_bone(b + sd))).origin
 		var q: Vector3 = hu.call("calf_") - (hu.call("thigh_") + hu.call("foot_")) * 0.5
-		m = {"sep": hu.call("foot_") - pt, "polo": q.normalized() if q.length() > 0.04 else polo, "w": 0.0, "mira": mira.normalized(), "bola": Vector3.ZERO}
+		var de_frente := q.normalized().dot(-(r.joints.pelvis as Node3D).global_basis.orthonormalized().z) > 0.15      # una rodilla nunca apunta hacia atrás: casi recta, la medida engaña
+		m = {"sep": hu.call("foot_") - pt, "polo": q.normalized() if q.length() > 0.04 and de_frente else polo, "w": 0.0, "mira": mira.normalized(), "bola": Vector3.ZERO}
 		r.esc_pies[sd] = m
 	var dt := r.get_process_delta_time()
 	m.sep = (m.sep as Vector3) * exp(-14.0 * dt)

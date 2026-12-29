@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ##   0 ─ frenada (pie de dentro) ─ apoyo (pie de fuera) ─ tb: ya no queda velocidad vieja ─ dur: primer paso nuevo
 
-const VEL_MIN := 5.7            # por debajo se gira andando o trotando, sin pivotar
+const VEL_MIN := 4.9            # por debajo se gira andando o trotando, sin pivotar
 const ANG_MIN := 1.13           # ~65°: los ajustes de rumbo siguen siendo una curva
 const DESVIO := 0.35            # m: si algo lo aparta del plan, se suelta y manda la carrera normal
 
@@ -30,6 +30,10 @@ var fin_n := 0                  # el último que terminó entero
 var espera := 0.0
 var solape := 0.1               # s con los dos pies en el suelo antes de salir
 var uno := false                # recorte de un solo paso (el pie de fuera ya venía delante)
+## DERRAPE: en los cambios de sentido el cuerpo da medio giro mientras resbala agachado, con una mano rozando el suelo, se queda
+## cargado mirando ya al rumbo nuevo y sale disparado como de unos tacos.
+const ANG_DERRAPE := 2.2
+var derrape := false
 var pies := {}                  # "dentro"/"fuera": [[t_apoya, t_suelta, punto, rumbo], ...]
 
 func _init(jug: PlayerController) -> void:
@@ -64,6 +68,14 @@ func _apunta(hacia: Vector3, a: float) -> void:
 	_planta()
 
 func _tiempos() -> void:
+	derrape = absf(ang) > ANG_DERRAPE and v0 > VEL_MIN
+	if derrape:
+		k = 1.0
+		tb = v0 / 7.8
+		ts = tb * 0.97
+		dur = ts + 0.46
+		ve = v0 * 0.78
+		return
 	k = clampf((absf(ang) - 1.75) / 1.05, 0.0, 1.0)
 	tb = maxf(v0 / lerpf(36.0 if uno else 27.0, 23.0, k), 0.20 if uno else 0.27)
 	ts = tb * lerpf(0.36, 0.94, k)
@@ -109,6 +121,13 @@ func _planta() -> void:
 ## La pose avisa de con qué pie venía corriendo. Si el de fuera va delante, un recorte se clava directamente con él, de un
 ## solo paso y frenando más; en la media vuelta se gira hacia el lado que ese pie pide.
 func venia(atras: bool) -> void:
+	if derrape:
+		if atras:                                 # el pie de fuera viene detrás: gira hacia el otro lado y ese pie frena
+			ang -= TAU * lado
+			lado = -lado
+			_tiempos()
+			_planta()
+		return
 	if atras and absf(ang) > 2.6:
 		ang -= TAU * lado
 		lado = -lado
@@ -123,9 +142,9 @@ func _s(x: float, a: float, b: float) -> float:
 	return smoothstep(a, b, x / dur)
 
 ## La mirada va primero, luego la cadera y al final los hombros
-func cadera(x: float) -> float: return ang * _s(x, 0.08, 0.90)
-func hombros(x: float) -> float: return ang * _s(x, 0.24, 1.04)
-func mirada(x: float) -> float: return ang * _s(x, -0.10, 0.62)
+func cadera(x: float) -> float: return ang * (smoothstep(0.0, tb * 0.50, x) if derrape else _s(x, 0.08, 0.90))
+func hombros(x: float) -> float: return ang * (smoothstep(-0.02, tb * 0.46, x) if derrape else _s(x, 0.24, 1.04))
+func mirada(x: float) -> float: return ang * (smoothstep(-0.05, tb * 0.34, x) if derrape else _s(x, -0.10, 0.62))
 
 func rumbo(x: float) -> Vector3:
 	return d0.rotated(Vector3.UP, cadera(x))

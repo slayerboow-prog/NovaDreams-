@@ -186,7 +186,7 @@ def ik(rot, G, a, b, c, meta):
     pol = nrm(pol); x = (l1 * l1 - l2 * l2 + d * d) / (2 * d); nb = pa + u * x + pol * np.sqrt(max(l1 * l1 - x * x, 0))
     rot[a] = entre(pb - pa, nb - pa) @ rot[a]; rot[b] = entre(pc - pb, pa + u * d - nb) @ rot[b]
 
-def fija(c, alto_pie=.13, alto_mano=.09, vel=.45):
+def fija(c, alto_pie=.13, alto_mano=.09, vel=.45, largo=7, funde=6):
     """Pie o mano que ya estaba casi quieto en el suelo: se clava (nada de patinar)."""
     n = len(c["pel"]); G = [AT.fk(*cuadro(c, k)) for k in range(n)]; info = {}; meta = {}
     for ex, a, b, h, al in [(e, *x) for e in "lr" for x in ((f"thigh_{e}", f"calf_{e}", f"foot_{e}", alto_pie), (f"upperarm_{e}", f"lowerarm_{e}", f"hand_{e}", alto_mano))]:
@@ -196,14 +196,14 @@ def fija(c, alto_pie=.13, alto_mano=.09, vel=.45):
             if q[k]:
                 e = k
                 while e + 1 < n and (q[e + 1] or (e + 3 < n and q[e + 3])): e += 1
-                if e - k >= 7:
+                if e - k >= largo:
                     T[k:e + 1] = np.median(P[k:e + 1], axis=0) * np.array([1, 0, 1]) + P[k:e + 1] * np.array([0, 1, 0]); w[k:e + 1] = 1; tr.append((k, e))
                 k = e + 1
             else: k += 1
         for (i0, e0) in tr:      # entra y sale en 6 pasos
-            for z in range(1, 7):
-                if i0 - z >= 0 and w[i0 - z] == 0: T[i0 - z] = P[i0 - z] + (T[i0] - P[i0]) * (1 - z / 7); w[i0 - z] = 1
-                if e0 + z < n and w[e0 + z] == 0: T[e0 + z] = P[e0 + z] + (T[e0] - P[e0]) * (1 - z / 7); w[e0 + z] = 1
+            for z in range(1, funde + 1):
+                if i0 - z >= 0 and w[i0 - z] == 0: T[i0 - z] = P[i0 - z] + (T[i0] - P[i0]) * (1 - z / (funde + 1)); w[i0 - z] = 1
+                if e0 + z < n and w[e0 + z] == 0: T[e0 + z] = P[e0 + z] + (T[e0] - P[e0]) * (1 - z / (funde + 1)); w[e0 + z] = 1
         info[h] = tr; meta[h] = (a, b, T, w)
     for k in range(n):
         rot, p = cuadro(c, k)

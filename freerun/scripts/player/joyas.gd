@@ -33,6 +33,7 @@ class Cadena:
 	var eje := Vector3.ZERO           # pulsera: no sale de la muñeca
 	var cen := Vector3.ZERO
 	var listo := false
+	var piel: Array = []              # collar: por nudo, [punto de la piel, normal, huesos, enlaces, pesos, hueco] de la piel real que tiene debajo
 	var tope := 0.014                 # lo más que se mueve un nudo por paso (así no salta al otro lado del brazo)
 	var suelta := 0.055               # lo más que se separa del cuerpo
 
@@ -71,8 +72,24 @@ func _init(h: HumanModel) -> void:
 		c.malla.material_override = c.mat
 		c.malla.custom_aabb = AABB(Vector3(-0.5, -0.5, -0.5), Vector3.ONE)
 		add_child(c.malla)
+		if nom == "collar": _calca_piel(c)
 		cadenas.append(c)
 	h.skeleton.skeleton_updated.connect(mueve)
+	RenderingServer.frame_pre_draw.connect(_pega)
+
+func _exit_tree() -> void:
+	if RenderingServer.frame_pre_draw.is_connected(_pega): RenderingServer.frame_pre_draw.disconnect(_pega)
+
+## El cuerpo todavía se recoloca después de calcular la cadena (apoyos, barra): justo antes de dibujar, la cadena va con él
+var _marco := Transform3D()
+func _pega() -> void:
+	if not is_inside_tree() or not is_instance_valid(human): return
+	var de := human.skeleton.global_transform * _marco.affine_inverse()
+	if de.origin.is_equal_approx(Vector3.ZERO) and de.basis.is_equal_approx(Basis()): return
+	for c in cadenas:
+		c.malla.global_transform = de * c.malla.global_transform
+		c.malla.force_update_transform()
+	_marco = human.skeleton.global_transform
 
 ## Del modelo tal como se esculpió al hueso (el enlace de la piel, no la postura de reposo del esqueleto)
 func _enlace(hueso: String) -> Transform3D:
@@ -84,12 +101,44 @@ func _enlace(hueso: String) -> Transform3D:
 			if nom == hueso: return m.skin.get_bind_pose(k)
 	return human.skeleton.get_bone_global_rest(human.skeleton.find_bone(hueso)).affine_inverse()
 
+## La piel que hay debajo de cada nudo del collar en reposo, con los huesos que la mueven.
+func _calca_piel(c: Cadena) -> void:
+	var caja := AABB(c.reposo[0], Vector3.ZERO)
+	for r in c.reposo: caja = caja.expand(r)
+	caja = caja.grow(0.03)
+	var dis := PackedFloat32Array(); dis.resize(c.n); dis.fill(INF)
+	c.piel.resize(c.n)
+	for m: MeshInstance3D in human.skeleton.find_children("*", "MeshInstance3D", true, false):
+		if m.skin == null or m.mesh == null or not String(m.name).to_lower().contains("piel"): continue
+		for s in m.mesh.get_surface_count():
+			var ar := m.mesh.surface_get_arrays(s)
+			var v: PackedVector3Array = ar[Mesh.ARRAY_VERTEX]; var no: PackedVector3Array = ar[Mesh.ARRAY_NORMAL]
+			var hu: PackedInt32Array = ar[Mesh.ARRAY_BONES]; var pe: PackedFloat32Array = ar[Mesh.ARRAY_WEIGHTS]
+			var por := pe.size() / maxi(v.size(), 1)
+			for j in v.size():
+				if not caja.has_point(v[j]): continue
+				for i in c.n:
+					var d := v[j].distance_squared_to(c.reposo[i])
+					if d >= dis[i]: continue
+					dis[i] = d
+					var bs := []; var en := []; var ws := []
+					for z in por:
+						var w := pe[j * por + z]
+						if w <= 0.001: continue
+						var k := hu[j * por + z]
+						var nb := m.skin.get_bind_name(k)
+						bs.append(human.skeleton.find_bone(nb) if nb != "" else m.skin.get_bind_bone(k)); en.append(m.skin.get_bind_pose(k)); ws.append(w)
+					c.piel[i] = [v[j], no[j], bs, en, ws, clampf((c.reposo[i] - v[j]).dot(no[j]), c.radio + 0.003, 0.012)]
+	for e in c.piel:
+		if e == null: c.piel = []; return
+
 func _cuerpo(c: Cadena) -> Transform3D:
 	return human.skeleton.global_transform * human.skeleton.get_bone_global_pose(c.hueso) * c.rin
 
 ## Se llama con la postura ya terminada (después de los modificadores del esqueleto: balanceo del brazo, ropa...)
 var _cuadro := -1
 func mueve() -> void:
+	_marco = human.skeleton.global_transform
 	var f0 := Engine.get_process_frames()
 	if f0 != _cuadro: _acum = minf(_acum + get_process_delta_time(), PASO * 2.0)
 	_cuadro = f0
@@ -124,7 +173,17 @@ func mueve() -> void:
 				if w <= 0.0: continue
 				ws += w
 				x += (Ts[b] * c.p[i]) * w; y += (Ts[b].basis * c.fuera[i]) * w
-			a[i] = x / ws - ori
+			x /= ws
+			if i < c.piel.size():                    # inclinado o girando, el pecho se dobla más que el collar: nunca queda por debajo de la piel
+				var e: Array = c.piel[i]
+				var pp := Vector3.ZERO; var pn := Vector3.ZERO
+				for b in (e[2] as Array).size():
+					var tb: Transform3D = human.skeleton.global_transform * human.skeleton.get_bone_global_pose(e[2][b]) * (e[3][b] as Transform3D)
+					pp += (tb * (e[0] as Vector3)) * float(e[4][b]); pn += (tb.basis * (e[1] as Vector3)) * float(e[4][b])
+				pn = pn.normalized()
+				var alto := (x - pp).dot(pn)
+				x += pn * (clampf(alto, float(e[5]), float(e[5]) + 0.012) - alto)      # ni debajo de la piel ni flotando detrás de la nuca
+			a[i] = x - ori
 			f[i] = y
 		for v in 3:                                          # la cinta gira despacio: sin quiebros donde pasa de la piel al ribete
 			var f2 := f.duplicate()

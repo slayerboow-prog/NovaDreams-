@@ -96,6 +96,12 @@ func _ready() -> void:
 	rpg.name = "Rpg"
 	add_child(rpg)
 	rpg.setup(self)
+	var nitro := Nitro.new()
+	nitro.name = "Nitro"
+	add_child(nitro)
+	nitro.setup(player, rig)
+	nitro.game_suelo = suciedad.superficie
+	camera.nitro = nitro
 
 	ui = GameUI.new()
 	ui.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -205,8 +211,11 @@ func drop_city() -> void:
 			remove_child(n)
 			n.free()
 	_city_nodes.clear()
+	ChallengePark.clear(self)
+	# lista nueva y vacía del mismo tipo: con un [] suelto las que llevan tipo no se vaciaban y el mar de la ciudad seguía aquí, invisible
 	for k in ["water_volumes", "stair_runs", "buoys", "trampolines", "sand_zones", "foam_zones"]:
-		player.set(k, [])
+		var v: Array = player.get(k)
+		player.set(k, Array([], v.get_typed_builtin(), v.get_typed_class_name(), v.get_typed_script()))
 	course_tracker.courses = []
 	course_tracker.active = -1
 	if rpg and rpg.collectibles:
@@ -237,12 +246,13 @@ func _build_environment() -> void:
 	var e := Environment.new()
 	var sky := Sky.new()
 	var sm := ProceduralSkyMaterial.new()
-	# Cielo mediterráneo de mediodía: azul intenso arriba, horizonte claro algo cálido
-	sm.sky_top_color = Color(0.16, 0.4, 0.82)
-	sm.sky_horizon_color = Color(0.66, 0.79, 0.93)
+	# Última hora de la tarde: azul profundo arriba, horizonte apagado y cálido; sol bajo, sombras largas y poca luz de relleno,
+	# para que destellos, estelas y chispas destaquen
+	sm.sky_top_color = Color(0.08, 0.20, 0.45)
+	sm.sky_horizon_color = Color(0.62, 0.50, 0.46)
 	sm.sky_curve = 0.12
-	sm.ground_horizon_color = Color(0.62, 0.7, 0.78)
-	sm.ground_bottom_color = Color(0.3, 0.33, 0.38)
+	sm.ground_horizon_color = Color(0.46, 0.42, 0.44)
+	sm.ground_bottom_color = Color(0.16, 0.17, 0.21)
 	sm.sun_angle_max = 20.0
 	sky.sky_material = sm
 	# Mapa de reflejos del cielo pequeño: el cielo es un degradado suave y un mapa grande solo
@@ -252,24 +262,24 @@ func _build_environment() -> void:
 	e.sky = sky
 	# Luz de relleno del propio cielo (las sombras quedan azuladas y las caras al sol cálidas)
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	e.ambient_light_color = Color(0.66, 0.66, 0.66)
+	e.ambient_light_color = Color(0.46, 0.54, 0.74)
 	e.ambient_light_sky_contribution = 0.3
-	e.ambient_light_energy = 0.55
+	e.ambient_light_energy = 0.74
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
 	e.tonemap_white = 6.0
-	e.tonemap_exposure = 0.92
+	e.tonemap_exposure = 0.74
 	# Perspectiva aérea suave, del color del horizonte (sin velo blanco encima de todo)
 	e.fog_enabled = true
-	e.fog_light_color = Color(0.64, 0.76, 0.9)
+	e.fog_light_color = Color(0.50, 0.46, 0.50)
 	e.fog_density = 0.0016
 	e.fog_aerial_perspective = 0.35
 	e.fog_sky_affect = 0.0
 	# Resplandor (bloom) solo de lo muy brillante: neones, ventanas encendidas, sol en el agua
 	e.glow_enabled = true
-	e.glow_intensity = 0.45
+	e.glow_intensity = 0.60
 	e.glow_strength = 1.0
 	e.glow_bloom = 0.0
-	e.glow_hdr_threshold = 1.7
+	e.glow_hdr_threshold = 1.2
 	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	e.adjustment_enabled = true
 	e.adjustment_contrast = 1.06
@@ -277,12 +287,12 @@ func _build_environment() -> void:
 	env.environment = e
 	add_child(env)
 	sun = DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48, -35, 0)
-	sun.light_energy = 1.45
-	sun.light_color = Color(1.0, 0.93, 0.82)
+	sun.rotation_degrees = Vector3(-27, -52, 0)
+	sun.light_energy = 1.55
+	sun.light_color = Color(1.0, 0.80, 0.58)
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun.directional_shadow_max_distance = 45.0
+	sun.directional_shadow_max_distance = 55.0
 	sun.shadow_blur = 1.0
 	# la sombra nace en la suela: con los márgenes por defecto se separaba varios centímetros del pie
 	sun.shadow_bias = 0.04
@@ -593,6 +603,7 @@ func start_mode(id: String) -> void:
 	OriginsRun.leave(self)                # sale de la región y vuelve a montar la ciudad si hacía falta
 	Origins.clear(self)
 	ProcCourseHost.clear(self)            # el circuito generado anterior ya no hace falta (se monta después si toca)
+	ChallengePark.clear(self)             # ni la prueba de desafío: seguía viva y devolvía al atleta a su salida
 	_leave_comp()
 	if mode:
 		mode.stop()
@@ -795,10 +806,13 @@ func _tick_slowmo(dt: float) -> void:
 	else:
 		camera.slowmo = (1.0 - sc) / (1.0 - SLOWMO_SCALE)
 
-## Cámara lenta suave al girar: mientras el joystick morado gira un tirabuzón en el aire el tiempo
-## va al 62 % (entra y sale con suavidad), para clavar el 360/540 y decidir cuándo parar.
-const TWIST_SLOW := 0.62
+## Cámara lenta a golpes al girar: al llegar al primer medio giro y a cada giro completo el tiempo se frena un
+## instante, para que se vea que toca decidir (soltar GIRO ahí lo clava); entre medias va a velocidad normal. Es una ayuda
+## breve: cada frenazo dura como mucho TWIST_TOPE segundos reales. El del medio giro es sólo para los mortales hacia delante.
+const TWIST_TOPE := 0.5
+const TWIST_PULSO := 0.26
 var twist_slow := 1.0
+var _pulso := [0.0, 0.0]              # marca en curso (vueltas) y segundos reales que lleva frenada
 
 func _tick_twist_slow(dt: float) -> void:
 	if slowmo_t >= 0.0 or paused or in_menu or player == null:
@@ -810,11 +824,22 @@ func _tick_twist_slow(dt: float) -> void:
 	var want := 1.0
 	if Settings.twist_slowmo and not (mode and mode.id == "race" and mode.is_comp()) and player.state == PlayerController.State.AIR and player.tricks.twist_manual \
 			and router and absf(router.intent.twist) > 0.25 and not player.twist_lock:
-		want = TWIST_SLOW
+		var m := TrickSystem.marca(absf(player.tricks.total_twist) / TAU)
+		if m == 0.5 and not player.tricks.hacia_delante():
+			m = 0.0
+		if m != _pulso[0]:
+			_pulso = [m, 0.0]
+		if m > 0.0:
+			_pulso[1] += dt / maxf(Engine.time_scale, 0.01)
+			# la vuelta a velocidad normal (7 por segundo) también cuenta dentro del medio segundo
+			if _pulso[1] < TWIST_TOPE - (1.0 - TWIST_PULSO) / 7.0:
+				want = TWIST_PULSO
+	else:
+		_pulso = [0.0, 0.0]
 	if want == 1.0 and twist_slow == 1.0:
 		return                                   # no toca el tiempo (otros efectos pueden usarlo)
 	var real_dt := dt / maxf(Engine.time_scale, 0.01)
-	twist_slow = move_toward(twist_slow, want, real_dt * (3.0 if want < twist_slow else 5.0))
+	twist_slow = move_toward(twist_slow, want, real_dt * (16.0 if want < twist_slow else 7.0))
 	Engine.time_scale = twist_slow
 
 ## FOCUS MODE (RPG): el tiempo va al 60 % mientras dura, con el mismo mecanismo que la cámara
@@ -845,8 +870,8 @@ func _resume_enabled() -> bool:
 	return DisplayServer.get_name() != "headless"
 
 func _tick_resume(dt: float) -> void:
-	if not _resume_enabled() or mode == null or mode.is_comp() or mode is OriginsRun:
-		return
+	if not _resume_enabled() or mode == null or mode.is_comp() or mode is OriginsRun or ChallengePark.current != null or ProcCourseHost.current != null:
+		return                                   # dentro de una prueba no: al volver al entrenamiento te mandaría a ella
 	_resume_t += dt
 	if _resume_t < RESUME_EVERY:
 		return
@@ -854,14 +879,14 @@ func _tick_resume(dt: float) -> void:
 		return
 	_resume_t = 0.0
 	var p := player.global_position
-	SaveData.records["resume"] = {"mode": mode.id, "x": p.x, "y": p.y, "z": p.z, "yaw": player.camera_yaw, "t": int(Time.get_unix_time_from_system())}
+	SaveData.records["resume"] = {"v": 2, "mode": mode.id, "x": p.x, "y": p.y, "z": p.z, "yaw": player.camera_yaw, "t": int(Time.get_unix_time_from_system())}
 	SaveData.save()
 
 func _try_resume(id: String) -> void:
 	if not _resume_enabled():
 		return
 	var r = SaveData.records.get("resume", null)
-	if not (r is Dictionary) or str(r.get("mode", "")) != id:
+	if not (r is Dictionary) or str(r.get("mode", "")) != id or int(r.get("v", 0)) < 2:      # las de antes podían estar dentro de una prueba
 		return
 	if int(Time.get_unix_time_from_system()) - int(r.get("t", 0)) > RESUME_MAX_AGE:
 		return

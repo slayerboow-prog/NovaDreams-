@@ -20,7 +20,7 @@ const ES := {
 	"Full In": "Doble mortal con tirabuzón", "Front Full": "Mortal adelante con tirabuzón",
 	"Front Double Full": "Mortal adelante con doble tirabuzón", "Arabian": "Árabe",
 	"Double Arabian": "Doble árabe", "Barani": "Barani (adelante con medio giro)",
-	"Rudi": "Rudi (adelante con tirabuzón y medio)", "Layout": "Mortal estirado", "Pike": "Mortal carpado",
+	"Rudi": "Rudi (adelante con tirabuzón y medio)", "Layout": "Mortal en plancha", "Pike": "Mortal carpado",
 	"Ledge Backflip": "Mortal atrás desde borde", "Webster": "Webster (mortal adelante a una pierna)",
 	# Gainers
 	"Gainer": "Mortal atrás en carrera", "Double Gainer": "Doble mortal atrás en carrera",
@@ -76,7 +76,7 @@ const ES := {
 	"Ledge Grab y Shimmy": "Agarre de borde y desplazamiento lateral", "Wall Jump desde borde": "Salto de pared desde borde",
 	# Barras
 	"Underbar": "Paso bajo barra", "Slot Slide": "Paso por la rendija", "Slot Dive": "De cabeza por la rendija", "Bar Swing": "Balanceo en barra", "Bar Catch": "Agarre a barra", "Giant Swing": "Gigante en barra", "Pole Spin": "Giro en farola", "Kickstart": "Impulso de piernas",
-	"Muscle Up": "Dominada con subida", "Lache": "Lache (soltar y agarrar)", "Fly Away": "Salida en mortal",
+	"Pullover": "Subida de estómago", "Leg Cut": "Corte de pierna al frente", "Leg Cut Back": "Corte de pierna atrás", "Front Stride Circle": "Vuelta al frente en cabalgata", "Sole Circle Shoot": "Salida de plantillas", "Bar Handstand": "Vertical invertida en barra", "Muscle Up": "Dominada con subida", "Lache": "Lache (soltar y agarrar)", "Fly Away": "Salida en mortal",
 	"Bar Gainer": "Mortal atrás desde barra", "Back Giant": "Gigante atrás", "Pirouette": "Pirueta en barra",
 	"Bar Kip": "Kip a la barra", "Hip Circle": "Vuelta de cadera", "Cast": "Bajada con impulso", "Underswing": "Salida por debajo de la barra",
 	# Rolls y recepciones

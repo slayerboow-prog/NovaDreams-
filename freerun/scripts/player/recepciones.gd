@@ -14,9 +14,11 @@ static func fuerza(impacto: float) -> float:
 	return clampf((impacto - 2.2) / 6.6, 0.0, 1.0)
 
 ## Hundimiento en el tiempo: baja deprisa, aguanta y sube más despacio (más cuanto más fuerte).
-static func curva(t: float, k: float, corre: float) -> float:
+static func curva(t: float, k: float, corre: float, aguanta := 0.0) -> float:
 	var baja := lerpf(0.075, 0.13, k)
 	var fondo := lerpf(0.02, 0.13, k) * (1.0 - 0.75 * corre)
+	if aguanta > 0.0:
+		fondo = maxf(aguanta - baja, fondo)
 	var sube := lerpf(0.24, 0.62, k) * (1.0 - 0.5 * corre)
 	if t < baja:
 		return _s(0.25 + 0.75 * t / baja)          # al tocar ya venía cediendo
@@ -35,7 +37,14 @@ static func pose(r: BodyRig, p: Dictionary, l: Dictionary, t: float, calidad: St
 		k = maxf(k, 0.42)                             # tras un mortal las piernas absorben de verdad
 	var vh: float = r.player.speed()
 	var corre := _s((vh - 1.6) / 2.6)
-	var e := curva(t, k, corre)
+	if l.has("frena"):
+		k = maxf(k, 0.78)
+		corre *= 0.35
+	var posa := float(l.get("posa", 0.0))              # kong back: un segundo abajo con las dos manos en el suelo
+	if posa > 0.0:
+		k = maxf(k, 0.85)
+		corre *= _s((t - posa - 0.12) / 0.25)
+	var e := curva(t, k, corre, posa)
 	if e <= 0.001:
 		return [0.0, {}, 0.0]
 	var niv := float(l.get("drop", 0.0))
@@ -43,6 +52,8 @@ static func pose(r: BodyRig, p: Dictionary, l: Dictionary, t: float, calidad: St
 	var cae := _s((niv - 0.6) / 1.2)
 	# profundidad: subiendo, las piernas ya llegan recogidas aunque el golpe sea pequeño
 	var h := lerpf(lerpf(0.3, 1.0, k), maxf(0.5, k), sube) * (1.0 - 0.45 * corre)
+	if posa > 0.0:
+		h = 0.66                                        # en cuclillas, con los pies planos: la cadera no llega al suelo
 	var fe := float(r.pie_de_apoyo())                 # pie que llega delante
 	var asim := lerpf(0.1, 0.32, corre)
 	var q := {}
@@ -64,7 +75,7 @@ static func pose(r: BodyRig, p: Dictionary, l: Dictionary, t: float, calidad: St
 		q["elbow_" + s] = Vector3(0.35 + 0.5 * (1.0 - cae), 0, 0)
 	# manos: una si el golpe es serio; las dos si está al límite
 	var con := {}
-	if corre < 0.5 and not tras_truco:
+	if corre < 0.5 and (not tras_truco or posa > 0.0):
 		var una := _s((k - 0.5) / 0.12)
 		var dos := _s((k - 0.64) / 0.12)
 		var toca := _s((e - 0.72) / 0.2)
@@ -81,7 +92,8 @@ static func pose(r: BodyRig, p: Dictionary, l: Dictionary, t: float, calidad: St
 			q["elbow_" + m2.substr(1)] = Vector3(0.2, 0, 0)
 		# a cuatro apoyos: el tronco se inclina más para que las dos manos lleguen de verdad
 		q.spine = (q.spine as Vector3) - Vector3(0.24 * dos, 0, 0)
-		h += 0.1 * dos
+		if posa > 0.0: q.spine = (q.spine as Vector3) - Vector3(0.42, 0, 0)      # y el pecho baja entre las rodillas hasta apoyar las palmas
+		else: h += 0.1 * dos
 	r._apply(p, q, e * lerpf(1.0, 0.8, corre))
 	# parado, los pies se quedan donde han caído; corriendo manda la zancada
 	if corre < 0.05:
@@ -98,6 +110,10 @@ static func prepara(r: BodyRig, p: Dictionary, sube: float, baja: float, w: floa
 			"hip_l": Vector3(1.3, 0, -0.08), "hip_r": Vector3(1.15, 0, 0.08), "knee_l": Vector3(-1.55, 0, 0), "knee_r": Vector3(-1.5, 0, 0),
 			"shoulder_l": Vector3(1.15, 0, -0.4), "shoulder_r": Vector3(1.05, 0, 0.4), "elbow_l": Vector3(0.55, 0, 0), "elbow_r": Vector3(0.55, 0, 0)}, sube * w)
 	if baja > 0.0:
-		r._apply(p, {"spine": Vector3(-0.2, 0, 0), "neck": Vector3(-0.1, 0, 0),
-			"hip_l": Vector3(0.36, 0, -0.1), "hip_r": Vector3(0.24, 0, 0.1), "knee_l": Vector3(-0.28, 0, 0), "knee_r": Vector3(-0.22, 0, 0),
-			"shoulder_l": Vector3(0.95, 0, -0.85), "shoulder_r": Vector3(0.85, 0, 0.85), "elbow_l": Vector3(0.4, 0, 0), "elbow_r": Vector3(0.4, 0, 0)}, baja * w)
+		# las piernas llegan recogidas y se van estirando hacia el suelo hasta el último momento; los brazos, abiertos, bajan con el cuerpo
+		var e := _s((0.30 - r.player.time_to_ground()) / 0.22)
+		r._apply(p, {"spine": Vector3(-0.24, 0, 0), "neck": Vector3(-0.1, 0, 0),
+			"hip_l": Vector3(lerpf(1.0, 0.58, e), 0, -0.1), "hip_r": Vector3(lerpf(0.62, 0.36, e), 0, 0.1),
+			"knee_l": Vector3(lerpf(-1.15, -0.58, e), 0, 0), "knee_r": Vector3(lerpf(-0.95, -0.42, e), 0, 0),
+			"shoulder_l": Vector3(lerpf(1.35, 0.6, e), 0, lerpf(-1.05, -0.8, e)), "shoulder_r": Vector3(lerpf(1.15, 0.45, e), 0, lerpf(1.1, 0.8, e)),
+			"elbow_l": Vector3(lerpf(0.65, 0.4, e), 0, 0), "elbow_r": Vector3(lerpf(0.75, 0.45, e), 0, 0)}, baja * w)

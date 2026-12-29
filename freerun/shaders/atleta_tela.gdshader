@@ -5,6 +5,7 @@ uniform vec3 tinte : source_color = vec3(0.1);
 uniform vec3 hilo : source_color = vec3(0.3);
 uniform vec3 estampado : source_color = vec3(0.85);
 uniform sampler2D mapa_n : hint_normal, filter_linear_mipmap_anisotropic;
+uniform float sombra_min : hint_range(0.0, 1.0) = 0.0;   // la oclusión se midió con piernas y brazos quietos: al abrirlos no puede quedar negra
 uniform sampler2D mapa_m : hint_default_white, filter_linear_mipmap_anisotropic;   // R oclusión · G roce · B pespunte
 uniform sampler2D trama : hint_default_white, filter_linear_mipmap_anisotropic;     // RG relieve · B hilo
 uniform sampler2D logo : hint_default_black, filter_linear_mipmap_anisotropic;
@@ -30,17 +31,44 @@ varying vec3 zona;
 // Pliegues verticales que el aire mueve por delante y por detrás. x altura (0..1) · yz pendiente en la tela
 vec3 rizo(vec2 uv) {
 	float lado = abs(fract(uv.x * 2.0) - 0.474) * 2.0;      // 0 en medio del pecho o de la espalda · ~0,8 en la costura
-	float k = smoothstep(0.70, 0.97, uv.y) * (1.0 - smoothstep(0.55, 0.85, lado));
+	float k = smoothstep(0.70, 0.97, uv.y) * (1.0 - smoothstep(0.42, 0.67, lado));
 	float a = uv.x * 78.0 + sin(uv.y * 17.0 - ola * 1.7) * 1.3 - ola;
 	float b = uv.x * 41.0 - uv.y * 24.0 + ola * 1.4;
 	float h = 0.62 * (0.5 + 0.5 * sin(a)) + 0.38 * (0.5 + 0.5 * sin(b));
 	vec2 d = vec2(0.31 * cos(a) * 78.0 + 0.19 * cos(b) * 41.0, 0.31 * cos(a) * cos(uv.y * 17.0 - ola * 1.7) * 22.0 - 0.19 * cos(b) * 24.0);
 	return vec3(h, d / 1.5) * k;
 }
+// Muslos con el pantalón puesto: cadera, rodilla (w = cuánto actúa), delante y afuera de cada uno. La tela se queda siempre por fuera.
+uniform vec4 muslo_a[2]; uniform vec4 muslo_b[2]; uniform vec4 muslo_f[2]; uniform vec4 muslo_x[2];
+const vec4 GORDO = vec4(0.160, 0.106, 0.110, 0.0);      // delante, detrás, a los lados
+vec3 fuera_del_muslo(vec3 p, vec2 uv) {
+	float an = uv.x > 0.483 ? (uv.x - 0.7375) / 0.19 : 2.0 + (uv.x - 0.2415) / 0.1775;      // vuelta al cuerpo: 0 delante, 1 su izquierda, 2 detrás
+	vec2 d = vec2(sin(an * 1.5708), cos(an * 1.5708));
+	for (int i = 0; i < 2; i++) {
+		if (muslo_b[i].w < 0.01) continue;
+		vec3 eje = muslo_b[i].xyz - muslo_a[i].xyz;
+		float u = dot(p - muslo_a[i].xyz, eje) / dot(eje, eje);
+		if (u < -0.12 || u > 1.05) continue;
+		vec3 r = p - muslo_a[i].xyz - eje * u;
+		float lado = i == 0 ? 1.0 : -1.0;
+		vec2 h = normalize(vec2(lado * max(d.x * lado, -0.25), d.y));
+		vec2 g = vec2(GORDO.z, mix(GORDO.y, GORDO.x, 0.5 + 0.5 * h.y)) * smoothstep(-0.12, 0.10, u) * muslo_b[i].w + 0.0001;
+		vec2 q = vec2(dot(r, muslo_x[i].xyz), dot(r, muslo_f[i].xyz)) / g;
+		float c = dot(q, q) - 1.0;
+		if (c >= 0.0) continue;
+		vec2 e = h / g;
+		float a = dot(e, e);
+		float b = dot(q, e);
+		float s = min((-b + sqrt(b * b - a * c)) / a, 0.30);
+		p += (muslo_x[i].xyz * h.x + muslo_f[i].xyz * h.y) * s;
+	}
+	return p;
+}
 varying float estampa;              // 1 en el logotipo (o en el polvo): refleja la luz entera
 void vertex() {
 	zona = COLOR.rgb;
-	if (viento > 0.001) VERTEX += NORMAL * rizo(UV).x * 0.022 * viento;
+	if (viento > 0.001) VERTEX += NORMAL * rizo(UV).x * 0.009 * viento;
+	if (muslo_a[0].w > 0.5 && UV.y > 0.80) VERTEX = mix(VERTEX, fuera_del_muslo(VERTEX, UV), smoothstep(0.80, 0.87, UV.y));
 	vec4 v = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
 	vec4 p = PROJECTION_MATRIX * v;
 	vec4 q = PROJECTION_MATRIX * vec4(v.xyz * (1.0 - adelanto * max(COLOR.b, 1.6 * agrupa * smoothstep(0.02, 0.25, COLOR.r)) / max(length(v.xyz), 0.2)), 1.0);
@@ -58,13 +86,16 @@ void fragment() {
 	cara *= dot(cara, VIEW) < 0.0 ? -1.0 : 1.0;
 	NORMAL = normalize(mix(cara, NORMAL, smoothstep(-0.05, 0.35, dot(cara, NORMAL)) * smoothstep(-0.3, 0.05, dot(NORMAL, VIEW))));
 	vec3 m = texture(mapa_m, UV).rgb;
+	m.r = sombra_min + (1.0 - sombra_min) * m.r;
 	vec3 t = texture(trama, UV * repite).rgb;
 	vec2 n = texture(mapa_n, UV).rg * 2.0 - 1.0;
 	float lg = max(marca(UV, pecho), marca(UV, espalda));
+	// La tira que cierra la costura del costado salta de un borde al otro de la textura en un par de milímetros: ahí, tela lisa
+	if (length(dFdx(UV)) + length(dFdy(UV)) > 8.0 * (length(dFdx(VERTEX)) + length(dFdy(VERTEX)))) { lg = 0.0; n = vec2(0.0); m = vec3(0.97, 0.55, 0.0); }
 	vec2 nt = (t.rg * 2.0 - 1.0) * fuerza_trama * (1.0 - 0.6 * lg);
 	float pl = clamp(zona.r * encoge + zona.g * brazos, 0.0, 1.0) * step(0.0001, adelanto);
 	vec2 s = n * relieve * (1.0 - 0.35 * pl) + nt + (texture(arrugas, UV * 3.2).rg * 2.0 - 1.0) * pl * 0.4;
-	if (viento > 0.001) s -= rizo(UV).yz * 0.022 * viento;
+	if (viento > 0.001) s -= rizo(UV).yz * 0.009 * viento;
 	NORMAL_MAP = vec3(s * 0.5 + 0.5, 1.0);
 	NORMAL_MAP_DEPTH = 1.0;
 	float hebra = mix(1.0, t.b * 2.0, 0.55);

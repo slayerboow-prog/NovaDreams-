@@ -556,5 +556,5 @@ func trick(name: String, swipes: Array, running: bool, hold: String) -> void:
 	check(tag + "reconocido como " + name, name in moves, str(moves))
 	check(tag + "recupera el control y sigue corriendo", recovered, "%s %.1f m/s" % [PlayerController.STATE_NAMES[player.state], player.speed()])
 	if running:
-		check(tag + "conserva impulso de la carrera", speed_before > 6.0, "%.1f" % speed_before)
+		check(tag + "conserva impulso de la carrera", speed_before > player.t.sprint_speed * 0.75, "%.1f de %.1f m/s" % [speed_before, player.t.sprint_speed])
 	await frames(15)

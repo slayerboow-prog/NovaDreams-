@@ -107,12 +107,13 @@ func _process_modification() -> void:
 				# el aire hace temblar la tela a contraviento, cada punto a su ritmo
 				var temblor := n * sin(_tiempo * (31.0 + 3.0 * k + 5.0 * a) + i * 1.9) * minf(v_aire, 12.0) * VIBRA
 				# al doblarse la pierna, detrás de la rodilla se junta tela que sale hacia fuera y delante queda tirante
+				var soplo := AtletaCamiseta.brisa(_tiempo, float(k) * 0.9 + l * 1.3 + 0.6) * 2.6 / esc
 				var hueco := (0.018 * rod if k == 1 else (-0.004 * rod if k == 3 else 0.006 * rod))
 				for s in pasos:
 					var u := float(s + 1) / pasos
 					var m := _t[i].lerp(meta, u) + n * hueco
 					var v := vm + (_v[i] - vm) * frena
-					v += (peso - v * AIRE + temblor + (m - _p[i]) * FORMA) * h
+					v += (peso - v * AIRE + temblor + soplo + (m - _p[i]) * FORMA) * h
 					_p[i] += v * h
 					var tirante := 1.0 - 0.55 * clampf(rod if a == 1 else maxf(rod, cad) , 0.0, 1.0) if k == 3 else 1.0
 					var d := _p[i] - _t[i].lerp(meta, u)

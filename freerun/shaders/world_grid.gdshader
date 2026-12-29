@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://shaders/grietas.gdshaderinc"
 // Material del mundo: color plano + rejilla sutil en coordenadas de mundo (triplanar barato).
 // La rejilla de 1 m ayuda a leer distancias, alturas y velocidad. Barato en móvil.
 
@@ -25,6 +26,9 @@ void fragment() {
 	float line = 1.0 - min(min(d.x, d.y), 1.0);
 	vec3 c = albedo.rgb * (1.0 - line * line_strength);
 	c += top_tint * step(0.6, wnorm.y);
+	vec2 gr = grietas(wpos, wnorm, length(VERTEX));
+	c = mix(c, c * 1.35 + vec3(0.02), gr.y * 0.45);
+	c *= 1.0 - 0.72 * gr.x;
 	ALBEDO = c;
 	ROUGHNESS = roughness_value;
 	SPECULAR = 0.25;

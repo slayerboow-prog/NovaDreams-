@@ -38,6 +38,9 @@ var _th := 2.0
 var _dientes: ShaderMaterial
 static var mio: AtletaMirada         # la cara del jugador (los diálogos le hacen hablar)
 var habla := BocaHabla.new()
+var musculos := CaraMusculos.new()
+var con_musculos := false             # el personaje trae el mapa de músculos
+var plano := 0.0                      # 0..1: primer plano de cine; la cara se vuelve a la cámara
 var labios := Vector4.ZERO            # redondos, arriba, abajo, apretados
 var lengua := Vector2.ZERO            # arriba, fuera
 var _traga := 6.0
@@ -62,6 +65,10 @@ static func crear(sk: Skeleton3D, p: ShaderMaterial, o: ShaderMaterial, e: Shade
 	x.pelo = b
 	x._h = h
 	x._az.seed = 7
+	if ResourceLoader.exists(MiPersonaje.DIR + "musculos.png"):
+		x.con_musculos = true
+		for m: ShaderMaterial in [p, b, e]:
+			if m: m.set_shader_parameter("musculos", load(MiPersonaje.DIR + "musculos.png"))
 	for m: ShaderMaterial in [p, b]:
 		if m: m.set_shader_parameter("habla", load(MiPersonaje.DIR + "habla.png"))
 		if m: m.set_shader_parameter("risa", load(MiPersonaje.DIR + "risa.png"))
@@ -139,11 +146,14 @@ func _process_modification() -> void:
 	_cab = _cab.lerp(Vector3(0.050 * habla.acento, 0.045 * sin(tiempo * 1.1), 0.030 * sin(tiempo * 0.7 + 2.0)) if hab else Vector3.ZERO, 1.0 - exp(-dt * (9.0 if hab else 4.0)))
 	# en una conversación la cabeza se vuelve hacia la otra persona (los ojos hacen el resto)
 	var qu := Vector3.ZERO
-	if sitio != null:
+	var cam_ := get_viewport().get_camera_3d()
+	var foco: Variant = cam_.global_position if cam_ and plano > 0.02 else sitio
+	if foco != null:
 		var dq := sk.get_bone_global_pose(_h) * sk.get_bone_global_rest(_h).affine_inverse()
-		var lq := (sk.global_transform.basis.orthonormalized() * dq.basis.orthonormalized()).inverse() * ((sitio as Vector3) - sk.global_transform * (dq * Vector3(0, 1.826, 0.13)))
+		var lq := (sk.global_transform.basis.orthonormalized() * dq.basis.orthonormalized()).inverse() * ((foco as Vector3) - sk.global_transform * (dq * Vector3(0, 1.826, 0.13)))
 		qu = Vector3(clampf(-atan2(lq.y, Vector2(lq.x, lq.z).length()), -0.28, 0.28) * 0.6, clampf(atan2(lq.x, lq.z), -0.75, 0.75) * 0.88, 0)
-	_vuelve = _vuelve.lerp(qu + ladea, 1.0 - exp(-dt * 5.0))
+		if plano > 0.02: qu = Vector3(clampf(-atan2(lq.y, Vector2(lq.x, lq.z).length()), -0.85, 0.5) * 0.85, clampf(atan2(lq.x, lq.z), -0.95, 0.95) * 0.85, 0) * plano
+	_vuelve = _vuelve.lerp(qu + ladea + musculos.cabeza, 1.0 - exp(-dt * (16.0 if plano > 0.02 else 5.0)))
 	_cab += _vuelve
 	if _cab.length_squared() > 1e-7:
 		var gl := sk.get_bone_global_pose(_h)
@@ -155,6 +165,7 @@ func _process_modification() -> void:
 	var mundo := sk.global_transform.basis.orthonormalized() * giro
 	if captura.is_empty(): tiempo += dt
 	_gestos(dt)
+	if con_musculos and gesto_fijo == null and captura.is_empty(): _tira(dt)
 	_mirar(dt, mundo, sk.global_transform * (de * Vector3(0, 1.826, 0.13)))
 	_parpadea(dt)
 	var g: Array = gesto_fijo if gesto_fijo != null else gesto
@@ -198,6 +209,8 @@ func _process_modification() -> void:
 	ojos.set_shader_parameter("abajo", de.basis * Vector3.DOWN)
 	ojos.set_shader_parameter("frente", de.basis * Vector3.BACK)
 	ojos.set_shader_parameter("parpadeo", par)
+	var mu := musculos.activos() if con_musculos and not lejos and captura.is_empty() else PackedVector3Array()
+	var mk := 1.0 if not mu.is_empty() else 0.0
 	for m: ShaderMaterial in [piel, pestanas, pelo]:
 		if m == null:
 			continue
@@ -207,6 +220,9 @@ func _process_modification() -> void:
 			m.set_shader_parameter("abajo", de.basis * Vector3.DOWN)
 			m.set_shader_parameter("frente", de.basis * Vector3.BACK)
 			m.set_shader_parameter("pomulo", clampf(son * 1.9, 0.0, 1.15))
+		if con_musculos:
+			m.set_shader_parameter("mus_n", mu.size())
+			if not mu.is_empty(): m.set_shader_parameter("mus", mu)
 		if m == pestanas:      # las cejas en 3D van con la piel
 			m.set_shader_parameter("a_reposo", a)
 			m.set_shader_parameter("de_reposo", de)
@@ -221,7 +237,7 @@ func _process_modification() -> void:
 			m.set_shader_parameter("forma_a", Vector4(formas[0], formas[1], formas[2], formas[3]))
 			m.set_shader_parameter("forma_b", Vector2(formas[4], formas[5]))
 			m.set_shader_parameter("cara", cara)
-			if m == piel: m.set_shader_parameter("arruga", Vector3(clampf(son * 1.9, 0.0, 1.2), clampf(cara.y, 0.0, 1.2), clampf(cara.z, 0.0, 1.2)))
+			if m == piel: m.set_shader_parameter("arruga", Vector3(clampf(maxf(son * 1.9, mk * maxf(musculos.fuerza("nasal"), musculos.fuerza("cigomatico")) * 0.9), 0.0, 1.2), clampf(maxf(cara.y, mk * maxf(musculos.fuerza("frontal"), musculos.fuerza("frontal_dentro"))), 0.0, 1.2), clampf(maxf(cara.z, mk * maxf(musculos.fuerza("corrugador"), musculos.fuerza("procer")) * 1.15), 0.0, 1.2)))
 			m.set_shader_parameter("labios", labios)
 			m.set_shader_parameter("suelta", suelta)
 			m.set_shader_parameter("pomulo", clampf(son * 1.9, 0.0, 1.15))
@@ -230,6 +246,7 @@ func _process_modification() -> void:
 		m.visible = abre
 	if abre:
 		_dientes.set_shader_parameter("boca", boca)
+		_dientes.set_shader_parameter("grito", smoothstep(0.55, 0.95, float(g[0])) if con_musculos else 0.0)
 		_dientes.set_shader_parameter("risa", smoothstep(0.30, 0.80, son * 1.9))
 		_dientes.set_shader_parameter("hueco", clampf(hueco, 0.0, 25.0))
 		_dientes.set_shader_parameter("lengua", lengua)
@@ -243,7 +260,7 @@ func _parpadea(dt: float) -> void:
 			_doble = not _doble and _az.randf() < 0.14
 			_t = -0.10 if _doble else -_az.randf_range(1.9, 5.6)
 	# el párpado acompaña a la mirada y se entorna con el esfuerzo
-	p = maxf(p, float(gesto[3]) * 0.22 + maxf(float(gesto[1]), 0.0) * 0.36 + _golpe * 0.75 + _entorna)
+	p = maxf(p, float(gesto[3]) * 0.22 + maxf(float(gesto[1]), 0.0) * 0.36 + _golpe * 0.75 + (_entorna if not con_musculos or gesto_fijo != null else 0.0) + musculos.par)
 	parpadeo = fijo if fijo >= 0.0 else p
 
 ## Qué cara pone: según lo que está haciendo y lo cansado que va
@@ -283,6 +300,45 @@ var _cae_t := 9.0             # segundos desde la recepción
 var _cae_f := 0.0
 var _entorna := 0.0
 
+## Los gestos del juego, hechos con músculos: cada estado tira de los suyos y la mandíbula, el párpado y los labios los acompañan
+func _tira(dt: float) -> void:
+	var m := musculos
+	if not m.fijo:
+		var ga := _grito()
+		var n := {}
+		if ga.x > 0.0:
+			n["concentrado"] = ga.x * (1.0 - ga.y)
+			n["grito"] = ga.y
+		else:
+			n["concentrado"] = clampf(float(gesto[3]), 0.0, 1.0) * 0.75
+			n["sorpresa"] = clampf(float(gesto[2]), 0.0, 1.0) * 0.55
+			if _golpe > 0.05: n["dolor"] = _golpe
+			elif jugador and is_instance_valid(jugador):
+				var S := PlayerController.State
+				if jugador.state in [S.CLIMB_UP, S.WALLCLIMB]: n["esfuerzo"] = 0.7
+				elif _esf_t < 0.9 and _esf_m == 2: n["grito"] = 0.6 * smoothstep(0.08, 0.20, _esf_t) * (1.0 - smoothstep(0.45, 0.85, _esf_t)) * _esf_f
+		m.meta = n
+		m._x = 1.0
+	m.paso(dt)
+	if m.di != "":
+		decir(m.di)
+		m.di = ""
+	if m.parpadea:
+		m.parpadea = false
+		_t = 0.0
+	if m.fijo:
+		gesto = [m.boca, m.son, 0.0, 0.0]
+		if not habla.habla(): labios = m.labios
+	else:
+		gesto[0] = maxf(float(gesto[0]), m.boca)
+		labios = Vector4(maxf(labios.x, m.labios.x), maxf(labios.y, m.labios.y), maxf(labios.z, m.labios.z), maxf(labios.w, m.labios.w * (1.0 - smoothstep(0.04, 0.2, float(gesto[0])))))
+	gesto[2] = float(gesto[2]) * 0.2      # la ceja y el ceño ya los llevan los músculos
+	gesto[3] = float(gesto[3]) * 0.2
+
+## Secuencia de cine escrita en un archivo (assets/cinematicas/*.json)
+func actua(ruta: String) -> void:
+	musculos.actua(CaraMusculos.lee(ruta))
+
 func _gestos(dt: float) -> void:
 	var boca := 0.0
 	var son := 0.0
@@ -299,7 +355,7 @@ func _gestos(dt: float) -> void:
 			if st in [S.AIR, S.VAULT, S.SKILL, S.CLIMB_UP] and _st == S.GROUND: _resp = 1.0      # suelta el aire al impulsarse
 			if _st in [S.GROUND, S.WALLRUN, S.HANG, S.WALLCLIMB, S.SLIDE, S.ROLL] and st in [S.AIR, S.VAULT, S.SKILL, S.CLIMB_UP, S.WALLRUN, S.WALLCLIMB]:
 				_esf_t = 0.0
-				_esf_m = (_esf_m + 1 + _az.randi() % 2) % 3
+				_esf_m = 2 if st == S.AIR else (_esf_m + 1 + _az.randi() % 2) % 3      # al saltar, grito
 				_esf_f = clampf(0.55 + 0.06 * maxf(jugador.velocity.y, 0.0), 0.5, 1.0) if st == S.AIR else (0.9 if st in [S.CLIMB_UP, S.SKILL] else 0.7)
 			if st in [S.GROUND, S.ROLL] and _st in [S.AIR, S.VAULT, S.SKILL]:
 				_cae_t = 0.0
@@ -351,7 +407,16 @@ func _gestos(dt: float) -> void:
 		match _esf_m:
 			0: son = maxf(son, fuerza * 0.62 * (1.0 - 0.6 * busca)); boca = maxf(boca, fuerza * 0.05)      # aprieta los dientes
 			1: mor = fuerza * 0.65; boca = maxf(boca, fuerza * 0.12)                                       # sopla
-			2: boca = maxf(boca, fuerza * 0.34); son = maxf(son, fuerza * 0.22)                              # grito corto
+			2: boca = maxf(boca, fuerza * 0.62 * (1.0 - busca)); son = maxf(son, fuerza * 0.22)                              # grito corto
+	var ga := _grito()
+	if ga.x > 0.0:                    # arrancada y cambio de sentido: serio mientras se prepara, grito (sin voz) al salir disparado
+		cen = maxf(cen, 0.85 * ga.x)
+		cej = minf(cej, 0.1)
+		son = lerpf(son, 0.30 * ga.y, ga.x)
+		boca = lerpf(boca, 0.95 * ga.y, ga.x)
+		mor = 0.0
+		aprieta = lerpf(aprieta, 0.55 * (1.0 - ga.y), ga.x)
+		ent = maxf(ent, lerpf(0.22, 0.34, ga.y) * ga.x)
 	if _cae_t < 0.75:
 		var toca := (1.0 - smoothstep(0.08, 0.24, _cae_t)) * _cae_f
 		var suelta_aire := smoothstep(0.14, 0.26, _cae_t) * (1.0 - smoothstep(0.42, 0.75, _cae_t)) * _cae_f
@@ -405,6 +470,17 @@ func _gestos(dt: float) -> void:
 	labios.w = maxf(labios.w, aprieta * (1.0 - smoothstep(0.04, 0.2, boca)))
 	lengua = lengua.lerp(Vector2(0.10 + 0.25 * tr, -0.15), k)
 
+## (cuánto manda el gesto, cuánto grita)
+func _grito() -> Vector2:
+	if jugador == null or not is_instance_valid(jugador): return Vector2.ZERO
+	var pi := jugador.pivote
+	var ar := jugador.arrancada
+	var x := 0.0                          # segundos desde que empuja
+	if pi and pi.activo and pi.derrape: x = pi.t - pi.ts
+	elif ar and ar.activo: x = ar.t - Nitro.EMPUJA - ar.retraso()
+	else: return Vector2.ZERO
+	return Vector2(1.0, smoothstep(-0.07, 0.05, x) * (1.0 - smoothstep(0.34, 0.60, x)))
+
 ## Hacia dónde mira: al correr, al camino que viene; en el aire, a donde va a caer; colgado, arriba; quieto, curiosea
 func _mirar(dt: float, mundo: Basis, ojo: Vector3) -> void:
 	var d := mundo * Vector3.BACK
@@ -419,12 +495,21 @@ func _mirar(dt: float, mundo: Basis, ojo: Vector3) -> void:
 			d = h.normalized() * maxf(h.length(), 0.5) + Vector3(0, minf(v.y, 0.0) * 0.8 - 1.2, 0)
 		elif jugador.state in [S.HANG, S.WALLCLIMB, S.CLIMB_UP]:
 			d = mundo * Vector3(0, 0.45, 1)
+		elif jugador.pivote and jugador.pivote.activo and jugador.pivote.derrape:
+			d = jugador.pivote.d1 + Vector3(0, -0.04, 0)
 		elif h.length() > 1.2:
 			d = h.normalized() + Vector3(0, -0.13, 0)
 		elif _tf > 0.0:
 			d = mundo * _foco
 	elif _tf > 0.0:
 		d = mundo * _foco
+	if musculos.mira is Vector3:
+		d = mundo * (musculos.mira as Vector3).normalized()
+		_tf = 0.3
+	elif musculos.mira is String or plano > 0.02:
+		var ca := get_viewport().get_camera_3d()
+		if ca: d = (ca.global_position - ojo).normalized()
+		_tf = 0.3
 	if _tf <= 0.0:      # quieto: a veces a la cámara, a veces alrededor
 		_tf = _az.randf_range(0.7, 3.0)
 		var cam := get_viewport().get_camera_3d()
