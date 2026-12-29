@@ -1,58 +1,65 @@
 shader_type spatial;
 render_mode blend_mix, unshaded, cull_disabled, depth_draw_never, shadows_disabled;
-// El suelo se hunde bajo el pie: hoyo con fondo falso (la vista se adentra en él), grietas que se abren con luz dentro y polvo claro en el borde.
-uniform float hondo = 0.0;          // 0..1: cuánto se ha hundido
-uniform float luz = 0.0;            // 0..1: brillo de las grietas
+// Suelo reventado: placas que se separan (Voronoi) y fisuras largas en zigzag que corren hacia fuera; la luz de dentro corre con
+// ellas, casi blanca en la punta, y se enfría hasta quedar la grieta oscura.
+uniform float hondo = 0.0;          // 0..1: hasta dónde han corrido
+uniform float luz = 0.0;            // 0..1: calor de dentro
 uniform float ver = 0.0;            // 0..1: se borra al final
 uniform float semilla = 0.0;
 uniform vec3 tinte : source_color = vec3(1.0, 0.72, 0.08);
 uniform vec3 suelo : source_color = vec3(0.6, 0.595, 0.585);
-varying vec3 ojo;
+varying vec2 lugar;
 void vertex() {
 	vec3 c = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
-	ojo = VERTEX - c;
-	VERTEX -= normalize(ojo) * 0.16;         // un poco hacia la cámara, por su mismo rayo: no lo tapa una línea pintada o una junta del suelo
+	lugar = UV * 2.0 - 1.0;
+	VERTEX -= normalize(VERTEX - c) * 0.10;         // un poco hacia la cámara, por su mismo rayo: no lo tapa una junta del suelo
 }
-float azar(float n) { return fract(sin(n * 91.7 + semilla * 13.1) * 4375.85); }
-float grietas(vec2 p, out float r) {
-	r = length(p);
-	float a = atan(p.y, p.x) / 6.28318 + 0.5;
-	float d = 1.0;
-	for (int i = 0; i < 9; i++) {
-		float f = float(i);
-		float an = (f + 0.75 * azar(f)) / 9.0;
-		float qu = 0.022 * sin(r * 21.0 + f * 5.0) + 0.012 * sin(r * 47.0 + f * 9.0);       // quebrada
-		float dd = abs(fract(a - an + qu * smoothstep(0.0, 0.3, r) + 0.5) - 0.5) * 6.28318 * r;
-		float largo = mix(0.55, 0.98, azar(f + 20.0)) * mix(0.35, 1.0, hondo);
-		d = min(d, dd + max(r - largo, 0.0) * 3.0 + r * 0.012);
+float az(float n) { return fract(sin(n * 91.7 + semilla * 13.1) * 4375.85); }
+vec2 az2(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))) + semilla) * 43758.5453); }
+float quiebro(float x, float f) { float i = floor(x); return mix(az(i + f * 17.0), az(i + 1.0 + f * 17.0), fract(x)) - 0.5; }      // recta a recta: zigzag
+float placas(vec2 x) {
+	vec2 n = floor(x), f = fract(x), mr = vec2(0.0);
+	float md = 8.0;
+	for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+		vec2 g = vec2(float(i), float(j)), r = g + az2(n + g) - f;
+		float d = dot(r, r);
+		if (d < md) { md = d; mr = r; }
 	}
-	return d;
+	md = 8.0;
+	for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+		vec2 g = vec2(float(i), float(j)), r = g + az2(n + g) - f;
+		if (dot(mr - r, mr - r) > 0.0001) md = min(md, dot(0.5 * (mr + r), normalize(r - mr)));
+	}
+	return md;
 }
 void fragment() {
-	vec2 p = UV * 2.0 - 1.0;
-	vec3 v = normalize(ojo);
-	vec2 dentro = v.xz / max(-v.y, 0.28);
-	float r;
-	float g = grietas(p, r);
-	float borde = 0.36 + 0.035 * sin(atan(p.y, p.x) * 7.0 + semilla) + 0.02 * sin(atan(p.y, p.x) * 13.0);
-	float hoyo = 1.0 - smoothstep(borde - 0.03, borde, r);
-	vec2 pf = p + dentro * 0.20 * hondo;                        // el fondo, más abajo que la boca
-	float fondo = 1.0 - smoothstep(borde * 0.62, borde * 0.95, length(pf));
-	float r2;
-	float g2 = grietas(pf * 1.3, r2);
-	float tira = 1.0 - smoothstep(0.010, 0.026, g);
-	float brasa = 1.0 - smoothstep(0.0, 0.10, g);
-	vec3 c = suelo * mix(0.30, 0.52, fondo) * (0.85 + 0.3 * step(0.5, fract(sin(dot(floor(pf * 9.0), vec2(12.9, 78.2))) * 437.5)));
-	c = mix(c, suelo * 0.10, (1.0 - smoothstep(0.01, 0.035, g2)) * 0.8);
-	c += tinte * luz * (1.0 - smoothstep(0.0, 0.09, g2)) * 1.3;
-	float a = hoyo * 0.96 * hondo;
-	c = mix(suelo * 0.12, c, hoyo);
-	a = max(a, tira * 0.92 * step(0.02, hondo));
-	c = mix(c, mix(tinte * 1.5, vec3(1.6), 0.35), max(tira, brasa * 0.55) * luz * (1.0 - hoyo * 0.5));
-	a = max(a, brasa * luz * 0.55);
-	float anillo = smoothstep(borde, borde + 0.02, r) * (1.0 - smoothstep(borde + 0.02, borde + 0.16, r));
-	c = mix(c, suelo * 1.25, anillo * (1.0 - tira) * 0.6);
-	a = max(a, anillo * 0.45 * hondo);
+	vec2 p = lugar;
+	float r = length(p), a = atan(p.y, p.x) / 6.28318 + 0.5;
+	float corre = 1.05 * hondo;                                         // hasta dónde ha llegado la rotura
+	float fis = 0.0, calor = 0.0;
+	for (int i = 0; i < 8; i++) {
+		float f = float(i), an = (f + 0.8 * az(f)) / 8.0, largo = mix(0.55, 0.98, az(f + 20.0));
+		float q = quiebro(r * 9.0, f) * 0.10 + quiebro(r * 23.0, f + 9.0) * 0.03;
+		float d = abs(fract(a - an + q * smoothstep(0.0, 0.25, r) + 0.5) - 0.5) * 6.28318 * r;
+		float w = 0.019 * (1.0 - r / largo) * smoothstep(0.02, 0.24, r) * step(r, min(largo, corre));
+		fis = max(fis, smoothstep(w, w * 0.55, d) * step(0.0005, w));
+		calor = max(calor, exp(-d * 34.0) * step(r, min(largo, corre)) * (1.0 - r / largo));
+	}
+	float pl = placas(p * 5.5);
+	float zona = 1.0 - smoothstep(0.30, 0.56, r + 0.10 * (az2(floor(p * 5.5)).x - 0.5));
+	float wp = 0.026 * zona * hondo;
+	float junta = smoothstep(wp, wp * 0.5, pl) * step(0.003, wp);
+	calor = max(calor, exp(-pl * 11.0) * zona * 0.8);
+	float g = max(fis, junta);
+	float frente = exp(-pow((r - corre) * 6.0, 2.0)) * step(hondo, 0.999);
+	vec3 caliente = mix(tinte * 1.25, vec3(1.5), clamp(pow(luz, 5.0) * 0.8 + frente, 0.0, 1.0));
+	float gn = az2(floor(p * 160.0)).x;
+	vec3 c = mix(suelo * (0.05 + 0.06 * gn), caliente, clamp(luz * 1.1 + frente, 0.0, 1.0));
+	float hollin = (0.30 + 0.35 * gn) * hondo * (1.0 - smoothstep(0.25, 0.78, r + 0.16 * (placas(p * 3.0) - 0.4)));      // tierra molida alrededor
+	float al = max(g * 0.96, hollin);
+	c = mix(suelo * (0.20 + 0.22 * gn), c, g);
+	float br = pow(calor, 1.6) * luz * 0.70;
+	c = mix(c, tinte * 1.3, br * (1.0 - g));
 	ALBEDO = c;
-	ALPHA = a * ver * (1.0 - smoothstep(0.93, 1.0, r));
+	ALPHA = max(al, br) * ver * (1.0 - smoothstep(0.92, 1.0, r));
 }

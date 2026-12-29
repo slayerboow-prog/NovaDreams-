@@ -336,7 +336,7 @@ func _process(dt: float) -> void:
 
 ## Salida disparada y cambio de sentido (Nitro): el campo de visión se abre y la cámara se queda atrás un segundo; en el derrape
 ## baja a ras de suelo, se acerca y se ladea.
-const NITRO_FOV := 8.0
+const NITRO_FOV := 15.0
 const NITRO_ATRAS := 0.45
 const GIRO_FOV := -2.0
 const GIRO_MIRA := 0.45

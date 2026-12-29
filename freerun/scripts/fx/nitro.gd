@@ -1,14 +1,14 @@
 class_name Nitro
 extends Node3D
-## NITRO: lo que acompaña a la salida disparada (arrancada, o salida del derrape). Rayas de velocidad medio segundo y, durante uno,
-## una estela que brilla desde manos y pies y alumbra de verdad el suelo y las paredes por donde pasa. La cámara (CameraRig) lee de
-## aquí el empujón (`k`, `d`) y lo que baja en el derrape (`giro`). Todo lo gradúa el ajuste de efectos de cámara.
+## NITRO: la salida disparada (arrancada, o salida del derrape) contada como en anime. Cargando: aura en el cuerpo y piedras que
+## levitan. Golpe: el suelo revienta (Pisoton) y la lente se abre. Salida: llamas de energía desde manos, pies y espalda, rayos que
+## saltan alrededor y líneas de velocidad. La cámara (CameraRig) lee de aquí el empujón (`k`, `d`) y el derrape (`giro`).
 
 const EMPUJA := 0.40                     # s de la arrancada en que el pie empuja
 const CAMARA := 1.0
-const RAYAS := 0.5
+const RAYAS := 0.62
 const ESTELA := 1.0
-const VIVE := 0.42                       # s que tarda en apagarse cada trozo de estela
+const VIVE := 0.46                       # s que tarda en apagarse cada trozo de estela
 const AZUL := Color(0.10, 0.48, 1.0)
 const ORO := Color(1.0, 0.72, 0.08)
 const PUNTAS := ["hl", "hr", "fl", "fr"]
@@ -31,6 +31,10 @@ var _im := ImmediateMesh.new()
 var _luces: Array[OmniLight3D] = []
 var _rayas: ColorRect
 var _pisa := Pisoton.new()
+var _aura: ShaderMaterial
+var _cuerpo: Array[GeometryInstance3D] = []
+var _au := 0.0
+var _arcos := []                          # rayos: [de qué punta, puntos sueltos, cuándo cambia]
 var _calienta := 12                      # fotogramas con las luces y las rayas puestas al cargar: así no hay tirón la primera vez
 
 func setup(p: PlayerController, r: BodyRig) -> void:
@@ -46,6 +50,8 @@ func setup(p: PlayerController, r: BodyRig) -> void:
 	_malla.custom_aabb = AABB(Vector3.ONE * -5000.0, Vector3.ONE * 10000.0)
 	add_child(_malla)
 	add_child(_pisa)
+	_aura = ShaderMaterial.new()
+	_aura.shader = preload("res://shaders/aura_impulso.gdshader")
 	for i in 2:
 		var l := OmniLight3D.new()
 		l.omni_range = 6.0
@@ -71,6 +77,7 @@ func _dispara(hacia: Vector3, c: Color) -> void:
 	d = hacia
 	color = c
 	_rastro.clear()
+	if CameraDirector.fx() > 0.05 and player.poderes.pisada and camara: camara.director.golpe(0.55)
 	if player.poderes.lanza:
 		player.momentum = 1.0
 	if player.poderes.pisada:
@@ -119,6 +126,7 @@ func _process(dt: float) -> void:
 		if pi.n != _giro_n:                                       # la cámara acompaña el giro desde el primer instante
 			_giro_n = pi.n
 			if fx > 0.05 and camara: camara.acompana_giro(pi.d1, pi.ang, pi.ts)
+	_carga(ar, pi, fx, dt)
 	giro = lerpf(giro, g * fx, 1.0 - exp(-(9.0 if g > 0.0 else 5.0) * dt))
 	_calienta = maxi(_calienta - 1, 0)
 	_pinta_rayas(fx)
@@ -128,13 +136,13 @@ func _pinta_rayas(fx: float) -> void:
 	if not player.poderes.estela and _calienta == 0:
 		_rayas.visible = false
 		return
-	var f := smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(RAYAS * 0.55, RAYAS, t)) * fx
+	var f := smoothstep(0.0, 0.05, t) * (1.0 - smoothstep(RAYAS * 0.55, RAYAS, t)) * fx
 	_rayas.visible = f > 0.01 or _calienta > 0
 	if _rayas.visible:
 		var m := _rayas.material as ShaderMaterial
 		m.set_shader_parameter("fuerza", f)
 		m.set_shader_parameter("t", t)
-		m.set_shader_parameter("tinte", color.lerp(Color.WHITE, 0.6))
+		m.set_shader_parameter("tinte", color.lerp(Color.WHITE, 0.45))
 
 func _pinta_estela(dt: float, fx: float) -> void:
 	for c: String in _rastro:
@@ -159,15 +167,77 @@ func _pinta_estela(dt: float, fx: float) -> void:
 		var q: Vector3 = pe[pe.size() - 1][0] if i == 0 else pe[pe.size() / 3][0]
 		l.global_position = Vector3(q.x, player.global_position.y + 0.55, q.z) - d * 0.35
 		l.light_color = color
-		l.light_energy = (3.4 if i == 0 else 2.2) * brilla
+		l.light_energy = (1.7 if i == 0 else 1.2) * brilla
 	if not viva: return
 	var cam := get_viewport().get_camera_3d()
 	if cam == null: return
 	var ojo := cam.global_position
+	_cinta(_rastro.get("pe", []), 0.95, ojo, 0.34 * brilla, 0.0, true, true)      # el resplandor sobre el suelo
+	_cinta(_rastro.get("pe", []), 0.34, ojo, 0.85 * brilla, 0.0, false)             # la llama grande, de la espalda
 	for c: String in PUNTAS:
-		_cinta(_rastro.get(c, []), 0.055 if c.begins_with("h") else 0.045, ojo, 0.95 * brilla, 1.0, false)
-	_cinta(_rastro.get("pe", []), 0.30, ojo, 0.30 * brilla, 0.0, false)
-	_cinta(_rastro.get("pe", []), 0.75, ojo, 0.42 * brilla, 0.0, true)      # el resplandor sobre el suelo
+		_cinta(_rastro.get(c, []), 0.115 if c.begins_with("h") else 0.135, ojo, brilla, 1.0, false)
+	_pinta_arcos(dt, ojo, brilla)
+
+## Cogiendo impulso (arrancada o derrape): el aura prende y las piedras se despegan del suelo; después del golpe se apaga despacio
+func _carga(ar: Arrancada, pi: Pivote, fx: float, dt: float) -> void:
+	var w := 0.0
+	var hacia := d
+	var c := AZUL
+	if ar.activo and ar.n != int(_n[0]):
+		w = clampf(ar.t / (EMPUJA + ar.retraso()), 0.0, 1.0)
+		hacia = ar.d
+	elif pi.activo and pi.derrape and pi.t < pi.ts:
+		w = clampf(pi.t / maxf(pi.ts, 0.01), 0.0, 1.0)
+		hacia = pi.d1
+		c = ORO
+	if w > 0.0 and fx > 0.05 and player.poderes.pisada and player.state == PlayerController.State.GROUND:
+		var q := player.global_position
+		var h := player.sensor.ray(q + Vector3.UP * 0.4, q - Vector3.UP * 0.4)
+		var s: String = game_suelo.call() if game_suelo.is_valid() else "hormigon"
+		if not h.is_empty() and s != "limpia":
+			_pisa.prepara(h.position, h.normal, hacia, Suciedad.SUPERFICIE.get(s, Suciedad.SUPERFICIE.hormigon)[1], smoothstep(0.15, 1.0, w))
+	var quiere := 0.0
+	if player.poderes.estela and fx > 0.05:
+		quiere = maxf(smoothstep(0.25, 1.0, w) * 0.75, (1.0 - smoothstep(0.35, ESTELA * player.poderes.brasa, t)))
+	_au = move_toward(_au, quiere, dt * (9.0 if quiere > _au else 3.0))
+	var ve := _au > 0.01 or _calienta > 0
+	if ve:
+		if w > 0.0 and t > ESTELA: color = c
+		_aura.set_shader_parameter("tinte", color)
+		_aura.set_shader_parameter("fuerza", _au * minf(fx, 1.0))
+	if ve and _cuerpo.is_empty() and rig.human and rig.human.skeleton:
+		for g: Node in rig.human.skeleton.find_children("*", "MeshInstance3D", true, false):
+			var m := g as MeshInstance3D
+			if m.visible and m.mesh and m.mesh.get_aabb().get_longest_axis_size() > 0.24 and m.material_overlay == null:
+				m.material_overlay = _aura
+				_cuerpo.append(m)
+	elif not ve and not _cuerpo.is_empty():
+		for m in _cuerpo:
+			if is_instance_valid(m) and m.material_overlay == _aura: m.material_overlay = null
+		_cuerpo.clear()
+
+## Rayos que saltan del cuerpo hacia atrás: zigzag nuevo cada tres o cuatro fotogramas
+func _pinta_arcos(dt: float, ojo: Vector3, brilla: float) -> void:
+	if t > 0.75: return
+	if _arcos.is_empty():
+		for i in 4: _arcos.append([PUNTAS[i], [], 0.0])
+	for a: Array in _arcos:
+		a[2] = float(a[2]) - dt
+		if float(a[2]) <= 0.0:
+			a[2] = randf_range(0.04, 0.09)
+			a[0] = PUNTAS[randi() % 4]
+			var fin := -d * randf_range(0.5, 1.1) + Vector3(randf_range(-0.45, 0.45), randf_range(-0.25, 0.5), randf_range(-0.45, 0.45))
+			var pts := []
+			for j in 7:
+				var u := j / 6.0
+				var am := 0.15 * sin(u * PI)
+				pts.append(fin * u + Vector3(randf_range(-am, am), randf_range(-am, am), randf_range(-am, am)))
+			a[1] = pts if randf() < 0.75 else []
+		if (a[1] as Array).is_empty(): continue
+		var de := _punta(a[0])
+		var ca := []
+		for p: Vector3 in a[1]: ca.append([de + p, 0.0])
+		_tira(ca, 0.020, ojo, brilla, 1.0, false, true)
 
 ## De dónde nace cada estela: de la mano y del pie que se ven (la malla), no del esqueleto de cálculo
 const HUESO := {"hl": "hand_l", "hr": "hand_r", "fl": "foot_l", "fr": "foot_r"}
@@ -191,23 +261,28 @@ func _curva(a: Array) -> Array:
 	r.append(a[a.size() - 1])
 	return r
 
-func _cinta(a: Array, ancho: float, ojo: Vector3, alfa: float, nucleo: float, suelo: bool) -> void:
-	if a.size() < 3: return
-	a = _curva(a)
+func _cinta(a: Array, ancho: float, ojo: Vector3, alfa: float, nucleo: float, suelo: bool, lisa := false) -> void:
+	if a.size() > 2: _tira(_curva(a), ancho, ojo, alfa, nucleo, suelo, lisa)
+
+func _tira(a: Array, ancho: float, ojo: Vector3, alfa: float, nucleo: float, suelo: bool, lisa: bool) -> void:
+	var largo := 0.0
 	_im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	for i in a.size():
 		var p: Vector3 = a[i][0]
 		var tg := (a[mini(i + 1, a.size() - 1)][0] as Vector3) - (a[maxi(i - 1, 0)][0] as Vector3)
 		if tg.length() < 0.001: tg = d
+		if i > 0: largo += (a[i][0] as Vector3).distance_to(a[i - 1][0])
 		var n := Vector3.UP if suelo else ojo - p
 		if suelo: p.y = player.global_position.y + 0.025
 		var la := tg.cross(n).normalized()
 		var v := 1.0 - float(a[i][1]) / VIVE
 		var punta := minf(float(a.size() - 1 - i) / 9.0, 1.0) if suelo else 1.0
-		var w := ancho * (1.0 if suelo else lerpf(0.25, 1.0, v))
+		# pincelada: nace fina en la mano, se ensancha enseguida y termina en punta
+		var w := ancho if suelo or lisa else ancho * minf(0.30 + float(a.size() - 1 - i) / 7.0, 1.0) * pow(maxf(v, 0.0), 0.55)
+		if lisa and not suelo: w *= 1.0 - 0.8 * float(i) / a.size()
 		for s in 2:
-			_im.surface_set_color(Color(color, alfa * v * v * punta))
-			_im.surface_set_uv(Vector2(0.0, float(s)))
-			_im.surface_set_uv2(Vector2(nucleo, 0.0))
+			_im.surface_set_color(Color(color, alfa * (v * v if suelo else v) * punta))
+			_im.surface_set_uv(Vector2(largo, float(s)))
+			_im.surface_set_uv2(Vector2(nucleo, 1.0 if lisa else 0.0))
 			_im.surface_add_vertex(p + la * w * (1.0 if s == 0 else -1.0))
 	_im.surface_end()

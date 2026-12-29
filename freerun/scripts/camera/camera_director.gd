@@ -70,6 +70,10 @@ func _on_landed(result: Dictionary) -> void:
 	_kick_v -= (2.8 if hard_landing else 1.8) * k * fx()       # la cámara cae con el atleta y rebota (~4 cm normal, ~12 cm fuerte)
 	_trauma = minf(1.0, _trauma + (0.55 if hard_landing else 0.18) * k)
 
+## Sacudida corta de un impacto propio (la salida disparada)
+func golpe(x: float) -> void:
+	_trauma = maxf(_trauma, x * fx())
+
 ## Intensidad general de los efectos (Ajustes)
 static func fx() -> float:
 	return clampf(Settings.camera_fx, 0.0, 1.5)

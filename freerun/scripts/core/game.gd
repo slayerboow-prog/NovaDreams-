@@ -254,9 +254,11 @@ func _build_environment() -> void:
 	var sm := ProceduralSkyMaterial.new()
 	# Última hora de la tarde: azul profundo arriba, horizonte apagado y cálido; sol bajo, sombras largas y poca luz de relleno,
 	# para que destellos, estelas y chispas destaquen
-	sm.sky_top_color = Color(0.08, 0.20, 0.45)
-	sm.sky_horizon_color = Color(0.62, 0.50, 0.46)
-	sm.sky_curve = 0.12
+	sm.sky_top_color = Color(0.13, 0.22, 0.38)
+	sm.sky_cover = preload("res://assets/textures/world/nubes_tarde.png")      # nubes con el sol de costado
+	sm.sky_cover_modulate = Color(0.95, 0.88, 0.84)
+	sm.sky_horizon_color = Color(0.72, 0.56, 0.46)
+	sm.sky_curve = 0.17
 	sm.ground_horizon_color = Color(0.46, 0.42, 0.44)
 	sm.ground_bottom_color = Color(0.16, 0.17, 0.21)
 	sm.sun_angle_max = 20.0
@@ -268,16 +270,16 @@ func _build_environment() -> void:
 	e.sky = sky
 	# Luz de relleno del propio cielo (las sombras quedan azuladas y las caras al sol cálidas)
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	e.ambient_light_color = Color(0.46, 0.54, 0.74)
+	e.ambient_light_color = Color(0.56, 0.57, 0.66)
 	e.ambient_light_sky_contribution = 0.3
-	e.ambient_light_energy = 0.74
+	e.ambient_light_energy = 0.96
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
 	e.tonemap_white = 6.0
 	e.tonemap_exposure = 0.74
 	# Perspectiva aérea suave, del color del horizonte (sin velo blanco encima de todo)
 	e.fog_enabled = true
 	e.fog_light_color = Color(0.50, 0.46, 0.50)
-	e.fog_density = 0.0016
+	e.fog_density = 0.0026
 	e.fog_aerial_perspective = 0.35
 	e.fog_sky_affect = 0.0
 	# Resplandor (bloom) solo de lo muy brillante: neones, ventanas encendidas, sol en el agua
@@ -288,8 +290,8 @@ func _build_environment() -> void:
 	e.glow_hdr_threshold = 1.2
 	e.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 	e.adjustment_enabled = true
-	e.adjustment_contrast = 1.06
-	e.adjustment_saturation = 1.04
+	e.adjustment_contrast = 1.02
+	e.adjustment_saturation = 0.94
 	env.environment = e
 	add_child(env)
 	sun = DirectionalLight3D.new()
