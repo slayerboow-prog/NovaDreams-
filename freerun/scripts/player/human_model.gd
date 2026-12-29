@@ -994,6 +994,7 @@ func _une_posturas(dt: float) -> void:
 		var q := _une_pel.basis.get_rotation_quaternion().slerp(ahora.basis.get_rotation_quaternion(), u)
 		skeleton.set_bone_global_pose(_pelvis_bone, g.affine_inverse() * Transform3D(Basis(q) * Basis.from_scale(esc), (_une_pel.origin + jugador).lerp(ahora.origin, u)))
 		for b: int in _une_de:
+			if not _tob_fin.is_empty() and skeleton.get_bone_name(b).begins_with("foot"): continue      # escalando lo lleva el tobillo
 			skeleton.set_bone_pose_rotation(b, (_une_de[b] as Quaternion).slerp(skeleton.get_bone_pose_rotation(b), u))
 	_une_pel_ult = skeleton.global_transform * skeleton.get_bone_global_pose(_pelvis_bone)
 	_une_pel_ult.origin -= jugador
@@ -1139,6 +1140,7 @@ func _pies_ik(sk_inv: Transform3D, dt: float) -> void:
 		var w: float = g.w
 		var t: Dictionary = _tob_fin.get(sd, {})
 		if t.is_empty():
+			if une_t < UNE_T and _une_ult.has(fi): skeleton.set_bone_pose_rotation(fi, _une_ult[fi])      # el tobillo arranca como venía y se suelta a su ritmo
 			var bo := skeleton.get_bone_global_pose(bi).origin - pie0
 			var es := (pie0 - ro).normalized()
 			var fe := (bo - es * bo.dot(es)).normalized()

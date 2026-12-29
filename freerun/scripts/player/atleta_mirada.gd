@@ -246,6 +246,7 @@ func _process_modification() -> void:
 		m.visible = abre
 	if abre:
 		_dientes.set_shader_parameter("boca", boca)
+		_dientes.set_shader_parameter("grito", smoothstep(0.55, 0.95, float(g[0])) if con_musculos else 0.0)
 		_dientes.set_shader_parameter("risa", smoothstep(0.30, 0.80, son * 1.9))
 		_dientes.set_shader_parameter("hueco", clampf(hueco, 0.0, 25.0))
 		_dientes.set_shader_parameter("lengua", lengua)

@@ -526,9 +526,11 @@ func _brazo(sd: String, dt: float, vuelve: Vector3) -> Vector3:
 ## En una caída el codo no salta de un lado a otro del brazo: gira alrededor de la línea hombro–mano a velocidad humana.
 ## La mano no se mueve de donde está.
 const GIRO_CODO := 7.0                 # rad/s
+var _giro_va := {}                     # lo que giraba cada codo en el paso anterior: frena antes de volver, no rebota
 func calma_codos(dt: float) -> void:
 	if h.calma <= 0.0:
 		_giro_codo.clear()
+		_giro_va.clear()
 		return
 	var g := sk.global_transform
 	var inv := g.affine_inverse()
@@ -547,8 +549,11 @@ func calma_codos(dt: float) -> void:
 				ant = ant.normalized()
 				var a := ant.signed_angle_to(dir, eje)
 				var tope := GIRO_CODO * dt
-				if absf(a) > tope:
-					dir = ant.rotated(eje, signf(a) * tope)
+				var va: float = _giro_va.get(sd, 0.0)
+				var b := move_toward(va, clampf(a * 0.5, -tope, tope), 3.0 * dt)
+				_giro_va[sd] = b
+				if absf(a - b) > 0.0001:
+					dir = ant.rotated(eje, b)
 					var hb := sk.get_bone_global_pose(sk.find_bone("hand_" + sd)).basis
 					_ik("upperarm_" + sd, "lowerarm_" + sd, "hand_" + sd, inv * man, inv * (hom + eje * 0.1 + dir * 0.3))
 					var hi := sk.find_bone("hand_" + sd)
