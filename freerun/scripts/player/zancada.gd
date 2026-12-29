@@ -342,7 +342,14 @@ func apoyo_tras_gato(dir: Vector3) -> Vector3:
 	return mejor
 
 ## ¿Se cae a una pierna? Desde alto no: los dos pies.
+## Acaba de pasar un muro de lado y sigue corriendo: baja una pierna y luego la otra, no las dos a la vez.
+func de_pasavallas() -> bool:
+	return String(p.vault.get("kind", "")) in ["Speed Vault", "Dash Vault", "Lazy Vault"] and not p.vault.get("mount", false) and not p.tricks.active and p.horizontal_velocity().length() > 1.0 and p.intent.move.length() > 0.25
+
 func a_una(impacto: float) -> bool:
+	if not p.one_foot_q and p.air_kind == "vault" and de_pasavallas() and impacto < 6.4:
+		pierna = -1                          # batió con la izquierda: recibe la derecha y la carrera sigue
+		return true
 	if p.air_kind in ["vault", "precision"]:
 		return p.one_foot_q and impacto < 6.4      # gato (kong) o precisión con UN PIE: sigue la cadena
 	return p.air_kind == "stride" and impacto < 6.4

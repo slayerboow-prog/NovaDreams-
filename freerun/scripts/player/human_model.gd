@@ -70,6 +70,8 @@ var _pelvis_bone := -1
 var nuevo := false
 var pro := false                   # y con la ropa, la cadena y los gestos nuevos (el archivo trae también sus sombreados)
 var mio := false                   # personaje privado, cargado desde el archivo de su dueño (MiPersonaje)
+var pasa_canto: AtletaCanto
+var canto := {}                      # el obstáculo que se está pasando (lo pone el BodyRig)
 var tiras: AtletaTiras              # cinchas del pantalón
 var camiseta: AtletaCamiseta
 var tela: SkeletonModifier3D      # física de la ropa (sólo el atleta del jugador)
@@ -927,6 +929,9 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 	if subida and sube_muro and subida.w > 0.0: _tras_subir = 0.0 if sube_muro.act else 0.35      # la primera zancada encima del muro
 	else: _tras_subir = maxf(_tras_subir - get_process_delta_time(), 0.0)
 	if (maxf(zanc_w, capa_w) > 0.0 or recien or _tras_subir > 0.0) and suelo_y > -INF and choque: _piernas_vivas(1.0)
+	if not canto.is_empty() and nuevo:
+		if pasa_canto == null: pasa_canto = AtletaCanto.new(skeleton)
+		pasa_canto.aplica(canto)
 	# Proporciones cartoon: cabeza y manos algo mayores (el cuerpo no cambia)
 	for bn in CARTOON_SCALE:
 		var bi := skeleton.find_bone(bn)

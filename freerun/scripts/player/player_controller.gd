@@ -592,6 +592,7 @@ func _physics_process(dt: float) -> void:
 	if intent.jump_pressed and intent.flip_press == 99:
 		_marca_ritmo()
 	jump_buffer = t.jump_buffer_time if intent.jump_pressed else maxf(0.0, jump_buffer - dt)
+	jump_t_empuja = 0.35 if wish_dir().dot(facing) > 0.25 else maxf(0.0, jump_t_empuja - dt)
 	if intent.jump_pressed and air_kind == "stride" and state == State.AIR:
 		jump_buffer = 0.28                   # en plena zancada el dedo puede adelantarse un poco
 	if intent.jump_pressed or intent.jump_held or intent.salto_dedo or intent.jump_charge > 0.0:
@@ -914,7 +915,7 @@ func _state_ground(dt: float) -> void:
 		if not gesture_event.is_empty() and jump_buffer <= 0.0 and vault_buffer <= 0.0 and not _obstacle_ahead():
 			if _ground_gesture(gesture_event):
 				return
-		if jump_buffer > 0.0:
+		if jump_buffer > 0.0 and not _espera_muro(spd):
 			jump_buffer = 0.0
 			# (el giro en farola agarrando el poste se quitó: saltaba solo al pasar junto a postes)
 			flip_over_q = _flip_requested()
@@ -1683,7 +1684,20 @@ func _borde_prec(dir: Vector3) -> Dictionary:
 			return f
 	return e
 
-const SALTO_A_MURO := 2.6                  # m/s: salto de parado hacia un muro
+const SALTO_A_MURO := 3.6                  # m/s: salto de parado hacia un muro
+## Si el salto cae a menos de un pie del canto de un escalón (8-60 cm), el punto de dentro donde caben los dos pies.
+func _tras_canto(dir: Vector3, dist: float) -> Vector3:
+	var g0 := global_position.y
+	var d := maxf(dist - 0.35, 0.3)
+	while d <= dist + 0.35:
+		var q := global_position + dir * d
+		var y := _ground_y_at(q + Vector3.UP * 0.6)
+		if y - g0 > 0.08 and y - g0 < 0.6:
+			var fin := q + dir * 0.3
+			return Vector3(fin.x, y, fin.z) if absf(_ground_y_at(fin + Vector3.UP * 0.6) - y) < 0.06 else Vector3.INF
+		d += 0.05
+	return Vector3.INF
+
 func _precision_jump() -> void:
 	var dir := ObstacleSensor.flat(facing).normalized()
 	var edge := _buoy_target(dir, 0.6, 6.0)
@@ -1703,6 +1717,7 @@ func _precision_jump() -> void:
 				var hs_m := clampf((ObstacleSensor.flat((da.position as Vector3) - global_position).length() - 0.4) / 0.45, 0.0, SALTO_A_MURO)
 				if speed() < hs_m:
 					velocity.x = dir.x * hs_m; velocity.z = dir.z * hs_m
+				jump_hs = maxf(speed(), hs_m)          # el vuelo conserva lo que sale: con el dato viejo se frenaba y no llegaba
 				return
 	var dist := PRECISION_FLAT
 	var dy := 0.0
@@ -1714,6 +1729,12 @@ func _precision_jump() -> void:
 			dir = ObstacleSensor.flat(tp - global_position).normalized()   # corrige hacia la boya
 		dy = float(edge.dy)
 		jump_target = tp
+	else:
+		var c := _tras_canto(dir, dist)
+		if c != Vector3.INF:                      # iba a caer justo en el canto de un bordillo: un palmo más y pisa encima
+			dist = ObstacleSensor.flat(c - global_position).length()
+			dy = c.y - global_position.y
+			jump_target = c
 	var b := _ballistic(dist, dy, PRECISION_VY)
 	if edge.is_empty() and _drop_dy(dir, 1.0) < -0.6:
 		b = [2.7, 2.0]                            # se deja caer desde lo alto de algo: un saltito, no una longitud
@@ -1792,6 +1813,7 @@ func _jump_needs_speed() -> bool:
 			return true
 	return false
 
+const BATIDA_HS := 0.78
 func _long_jump() -> void:
 	var hv := horizontal_velocity()
 	var spd := hv.length()
@@ -1799,7 +1821,7 @@ func _long_jump() -> void:
 	var vy := t.jump_velocity * 0.98 + spd * t.jump_speed_bonus
 	# Salto de longitud real: arco bajo y rápido. En la batida se frena (las piernas convierten parte
 	# de la carrera en altura): a sprint ~4,3 m con ~0,7 m de subida, como un traceur (antes 5,4 m).
-	var hs := clampf(spd * 0.68, 3.5, 6.0)
+	var hs := clampf(spd * BATIDA_HS, 3.5, 6.0)
 	var natural := hs * 2.0 * vy / t.gravity
 	jump_target = Vector3.INF
 	var edge := _buoy_target(dir, 1.0, 9.5)
@@ -1881,6 +1903,7 @@ func _enter_air(kind: String) -> void:
 	if kind in ["run", "stand"]:
 		zancada.devuelve_inercia()
 	air_kind = kind
+	salto_largo_q = false
 	if kind != "precision": cae_barra = false
 	auto_dive = false
 	rueda_pies = false
@@ -1900,6 +1923,16 @@ func _enter_air(kind: String) -> void:
 	_set_state(State.AIR)
 
 # ---------------------------------------------------------------- aire
+
+## Salto de carrera a un pie, en llano y sin un borde al que clavarse, con el joystick aún hacia delante.
+var salto_largo_q := false
+func _sigue_corriendo(hv: Vector3, wish: Vector3) -> bool:
+	if salto_pies != 1 or not batida_uno or jump_target != Vector3.INF or tricks.active or hv.length() < 3.4 or mad_stage != 0 \
+			or wish.length() < 0.35 or wish.normalized().dot(hv.normalized()) < 0.8:
+		return false
+	var fin := global_position + hv * time_to_ground()
+	var y := _ground_y_at(fin)
+	return absf(takeoff_y - y) < 0.45 and absf(_ground_y_at(fin + hv.normalized() * 1.2) - y) < 0.12
 
 func _state_air(dt: float) -> void:
 	if rail_clear_v != Vector3.ZERO:
@@ -1975,6 +2008,10 @@ func _state_air(dt: float) -> void:
 			hv = (ObstacleSensor.flat(flip_to - global_position) / ft).limit_length(maxf(jump_hs * 1.2, 1.0))
 	velocity.x = hv.x
 	velocity.z = hv.z
+	if air_kind == "long" and velocity.y < 1.2 and _sigue_corriendo(hv, wish):
+		air_kind = "stride"                      # salió con una pierna y sigue corriendo: cae sobre la otra y no para
+		zancada.amplitud = 0.85
+		salto_largo_q = true
 	var g := _air_gravity_base()
 	if velocity.y > 0.0 and not intent.jump_held and intent.rot.length() < 0.3 and not tricks.active and air_kind == "run" and not buoy_air and not buoy_aimed:
 		g *= t.low_jump_mult
@@ -2558,6 +2595,7 @@ func _land() -> void:
 			var corto := narrow or (una and _room_ahead(llega.normalized()) < 1.3)
 			zancada.recibe(impact, llega, una, corto or prec)
 			if una:
+				if salto_largo_q: _emit_move("Long Jump", qmult, {"precision": false})
 				land_impact = 0.0                 # la absorbe una pierna (Unilateral), no las dos
 				if corto and jump_buffer <= 0.0:
 					velocity.x *= 0.12            # apoyo pequeño: clava el pie; si llega SALTO, sale con lo que traía
@@ -3504,6 +3542,7 @@ const AUTO_RAIL := 0.3
 const AUTO_NARROW := 0.65
 const AUTO_BOX := 1.5
 const AUTO_SLOW := 3.5
+const DASH_LEJOS := 1.15            # m de carrera que pide pasar con los pies por delante
 const AUTO_FAST := 5.0
 const AUTO_SHAPE := {"Step Up": [0.1, 1.2, 0.75], "Climb Up": [0.1, 1.4, 0.75], "Turn Vault": [0.1, 1.2, 0.0],
 	"Lazy Vault": [0.25, 1.3, 0.95], "Speed Vault": [0.25, 1.8, 1.0], "Thief Vault": [0.5, 1.6, 0.95],
@@ -3563,7 +3602,7 @@ func _kong_hold_tick() -> bool:
 	if spd < t.vault_min_speed:
 		return false
 	var info := sensor.probe_vault(global_position, hv / spd, spd, MOUNT_MAX_HEIGHT if spd >= t.run_speed * 0.8 else t.vault_max_height, t.vault_min_height)
-	if info.is_empty() or float(info.dist) > clampf(spd * 0.26, 0.9, 2.0):
+	if info.is_empty() or float(info.dist) > clampf(spd * 0.3, 1.1, 2.1):
 		return false
 	var depth: float = info.depth
 	vault_pref = "kong_up" if info.mount or depth > KONG_LONG_MAX or (float(info.height) > 1.2 and depth > 1.6) else ("double_kong" if depth >= KONG_LONG else "kong")
@@ -3580,8 +3619,17 @@ func _try_vault() -> bool:
 	var dir := hv / spd if spd > 0.3 else ObstacleSensor.flat(facing).normalized()
 	var gainer := gainer_q > 0.0
 	if spd < t.vault_min_speed:
-		if vault_pref == "" and not gainer and not force_vault:
+		# Botón VAULT andando hacia el obstáculo: lo pasa despacio. Si aún faltan unos pasos, espera a llegar (antes no hacía nada)
+		var andando := vault_buffer > 0.0 and spd > 0.6 and intent.move.length() > 0.2
+		if vault_pref == "" and not gainer and not force_vault and not andando:
 			return false
+		if andando and vault_pref == "":
+			var ve := sensor.probe_vault(global_position, dir, 5.0, t.vault_max_height, t.vault_min_height)
+			if ve.is_empty():
+				return false
+			if float(ve.dist) > 0.85:
+				vault_buffer = 0.12
+				return false
 		# Vault dibujado con el gesto andando o parado delante del obstáculo: un par de pasos de
 		# impulso y sale igual (antes no hacía nada sin carrera)
 		dir = ObstacleSensor.flat(facing).normalized()
@@ -3638,6 +3686,9 @@ func _try_vault() -> bool:
 	if auto:
 		var ak := auto_vault_kind(info, global_position.y)
 		kind = String(ak.kind)
+		if kind == "Dash Vault" and depth <= AUTO_NARROW and d < DASH_LEJOS:
+			ak = {"kind": "Speed Vault", "ideal": Vector2(0.25, 1.8), "mult": 1.0}      # demasiado cerca para subir los pies por delante: de lado
+			kind = "Speed Vault"
 		ideal = ak.ideal
 		speed_mult = float(ak.mult)
 		if ak.get("boost", false):
@@ -3776,6 +3827,8 @@ func _try_vault() -> bool:
 	var tucked_pass := kind in ["Kong Vault", "Double Kong", "Kash Vault"] and not gainer
 	if tucked_pass:
 		peak = top_y - 0.12 if kind != "Double Kong" else top_y + 0.05
+	if kind == "Dash Vault" and not info.mount and not gainer:
+		peak = top_y - 0.5            # sentado: las piernas van a la altura de la cadera, así que la cadera pasa a un palmo de la tapa
 	# KONG PRECISIÓN: al otro lado hay un apoyo (muro, barandilla, bloque) a la altura de la caja y
 	# al alcance de un salto de precisión: las manos empujan hacia delante y arriba y el vuelo
 	# termina clavado en su borde (en vez de bajar al suelo y chocar con él).
@@ -3790,7 +3843,7 @@ func _try_vault() -> bool:
 			length = minf(length, d + depth + 0.15)     # sale justo pasado el borde trasero de la caja
 	var ctrl := 2.0 * peak - 0.5 * (y0 + y1)
 	if not info.mount and kind not in ["Step Vault", "Turn Vault"]:
-		ctrl = _clear_ctrl(ctrl, y0, y1, top_y - (0.08 if tucked_pass else 0.0), d, depth, length)
+		ctrl = _clear_ctrl(ctrl, y0, y1, top_y - (0.08 if tucked_pass else (0.58 if kind == "Dash Vault" else 0.0)), d, depth, length)
 	vault = {"kind": kind, "p0": global_position, "dir": dir, "length": length, "duration": duration,
 		"y0": y0, "y1": y1, "ctrl": ctrl, "exit_speed": mount_exit if info.mount else exit_speed,
 		"mount": info.mount, "jump_queued": false, "flick": Vector2.ZERO, "top_y": top_y,
@@ -3816,6 +3869,12 @@ func _kong_hands(v: Dictionary) -> void:
 	var depth: float = v.depth
 	var front: float = v.front
 	var length: float = v.length
+	if kind == "Dash Vault":
+		# las manos van al canto cuando la cadera ya lo ha pasado, y empujan por detrás hasta que el cuerpo sale
+		var sx := (front + minf(depth * 0.5, 0.35)) / length
+		v["hands"] = [["hl", sx + 0.02, sx + 0.17, minf(0.5, 0.35 / maxf(depth, 0.01)), -0.27], ["hr", sx + 0.02, sx + 0.17, minf(0.5, 0.35 / maxf(depth, 0.01)), 0.27]]
+		v["hand_exact"] = true
+		return
 	var spots := []
 	if kind in ["Kong Vault", "Kash Vault"] and depth >= 1.0:
 		spots = [0.5 if depth < 1.5 else 0.68]
@@ -5170,6 +5229,37 @@ func _va_a_otra_cosa(to: Vector3, dir: Vector3, seguido := false) -> bool:
 			return true
 	return false
 
+## Corriendo hacia un muro de 1,25 a 2,2 m, desde demasiado lejos para saltar encima y demasiado cerca para un salto entero:
+## saltar ya era estamparse contra él. El SALTO se guarda las dos o tres zancadas que faltan y sale solo a su distancia.
+const MURO_CERCA := 1.7
+const MURO_LEJOS := 3.6
+func _espera_muro(spd: float) -> bool:
+	if spd < 3.0 or intent.move.length() < 0.35 or not Settings.parkour_auto or salto_pies == 0 or _flip_requested() or flick_timer > 0.0 \
+			or mad_stage != 0 or cork_buffer > 0.0 or kick_timer > 0.0 or super_jump_q or one_foot_q or vault_pref != "" or chain.active():
+		return false
+	var dir := wish_dir().normalized()
+	var o := global_position + Vector3.UP * 1.0
+	var m := sensor.ray(o, o + dir * MURO_LEJOS)
+	if m.is_empty() or absf((m.normal as Vector3).y) > 0.3 or dir.dot(-(m.normal as Vector3)) < 0.7:
+		return false
+	var d := ObstacleSensor.flat((m.position as Vector3) - global_position).length()
+	if d < MURO_CERCA:
+		return false
+	# nada antes del muro (un cajón se pisa, un hueco se salta): suelo liso y la misma cara de abajo arriba
+	var o2 := global_position + Vector3.UP * 0.35
+	if not sensor.ray(o2, o2 + dir * (d - 0.25)).is_empty():
+		return false
+	var k := 0.5
+	while k < d - 0.2:
+		if absf(_ground_y_at(global_position + dir * k) - global_position.y) > 0.15: return false
+		k += 0.4
+	var c: Vector3 = (m.position as Vector3) + dir * 0.15
+	var t2 := sensor.ray(Vector3(c.x, global_position.y + 2.3, c.z), Vector3(c.x, global_position.y + 1.0, c.z))
+	if t2.is_empty() or float(t2.position.y) - global_position.y < SUPERFICIE_ALTO - 0.02:
+		return false
+	jump_buffer = 0.1
+	return true
+
 func _sube_superficie() -> bool:
 	if not is_on_floor() or intent.move.length() < 0.2:
 		return false
@@ -5181,7 +5271,7 @@ func _sube_superficie() -> bool:
 	var y0 := global_position.y
 	var dmax := 2.6 + clampf(speed() - 2.0, 0.0, 6.0) * 0.52
 	# Lo que está a distancia de pasavallas ya se ha pasado: esto es más lejos, y SALTO es caer encima aunque sea estrecho
-	var pide := 0.3
+	var pide := 0.24
 	for ang: float in [0.0, 0.1, -0.1, 0.2, -0.2]:
 		var u := dir.rotated(Vector3.UP, ang)
 		var d := 0.35
@@ -5194,6 +5284,12 @@ func _sube_superficie() -> bool:
 			var y := float(h.position.y)
 			if y > y0 + SUPERFICIE_ALTO or (h.normal as Vector3).y < 0.85:
 				break                          # pared o piedra en pico: por aquí no
+			# el canto de verdad: el tanteo va de 10 en 10 cm y un murete de 30 parecía de 20
+			for k in 5:
+				var qa := q - u * 0.02
+				var ha := sensor.ray(Vector3(qa.x, y + 0.3, qa.z), Vector3(qa.x, y - 0.12, qa.z))
+				if ha.is_empty() or absf(float(ha.position.y) - y) > 0.03: break
+				q = qa
 			# sitio para los dos pies, un poco metido desde el canto
 			var fondo := 0.0
 			while fondo < (2.4 if speed() > 2.0 else 0.7):
@@ -5217,6 +5313,7 @@ func _sube_superficie() -> bool:
 			if not _start_hop(to, {}, u, ObstacleSensor.flat(to - q).length() + 0.1):
 				return false
 			(rail_hop if hop_q.is_empty() else hop_q)["ancho"] = fondo > 2.3
+			(rail_hop if hop_q.is_empty() else hop_q)["filo"] = [Vector3(q.x, y, q.z), u, fondo]      # por aquí suben los pies (AtletaCanto)
 			return true
 	return false
 
@@ -5576,9 +5673,11 @@ func _rail_hop_tick(dt: float) -> void:
 			return
 		if air_kind == "long":
 			one_foot_q = false                     # clava los dos pies: acaba la cadena
+		if air_kind == "long" or rail.is_empty():
+			# la recepción es la de ESTE salto: sin esto, a pies juntos caía tieso, con los datos de la anterior
 			land_timer = 0.0
 			land_quality = "perfect"
-			last_landing = {"quality": "perfect", "impact": 7.0, "precision": true, "trick": {}, "rolled": false, "hard": false, "error": 0.0}
+			last_landing = {"quality": "perfect", "impact": 7.0 if air_kind == "long" else clampf(1.5 - velocity.y, 4.6, 7.0), "precision": true, "trick": {}, "rolled": false, "hard": false, "error": 0.0}
 		var llega := ObstacleSensor.flat(velocity)
 		# SALTO pulsado justo antes de caer: enlaza el siguiente sin parada; los toques de más atrás no cuentan
 		jump_buffer = 0.12 if jump_buffer > 0.0 and intent.move.length() > 0.3 else 0.0
@@ -6738,6 +6837,7 @@ func _state_wallclimb(dt: float) -> void:
 
 # ---------------------------------------------------------------- bordes
 
+var jump_t_empuja := 0.0
 func _try_ledge(from_climb := false) -> bool:
 	if ledge_cooldown > 0.0:
 		return false
@@ -6751,10 +6851,12 @@ func _try_ledge(from_climb := false) -> bool:
 	if hv.length() > 1.0:
 		dir = hv.normalized()
 	var wish := wish_dir()
-	var info := sensor.probe_ledge(global_position, dir)
+	var va := jump_t_empuja > 0.0                 # saltó empujando hacia aquí: soltar el joystick un instante antes de llegar no lo anula
+	var bajo := state == State.AIR and not from_climb and va and velocity.y < 1.5 and air_kind != "fall"
+	var info := sensor.probe_ledge(global_position, dir, bajo)
 	if info.is_empty() and wish.length() > 0.3:
 		dir = wish.normalized()
-		info = sensor.probe_ledge(global_position, dir)
+		info = sensor.probe_ledge(global_position, dir, bajo)
 	if info.is_empty():
 		return false
 	var n: Vector3 = info.normal
@@ -6763,7 +6865,7 @@ func _try_ledge(from_climb := false) -> bool:
 	var rel: float = info.rel
 	var into := -n
 	if rel <= 1.15 and info.can_stand and not from_climb and grab_buffer <= 0.0 and vault_buffer <= 0.0 \
-			and float(info.top_y) - sensor.ground_below(global_position + Vector3.UP * 0.3) < SUPERFICIE_ALTO + 0.1:
+			and float(info.top_y) - sensor.ground_below(global_position + Vector3.UP * 0.3) < SUPERFICIE_ALTO + (0.0 if va else 0.1):
 		return false                             # algo bajo con el suelo al lado: ha saltado y cae, no trepa
 	if rel <= 1.15 and info.can_stand:
 		_start_climb(info, t.mantle_time, "Mantle")
