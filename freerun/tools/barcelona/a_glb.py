@@ -21,7 +21,7 @@ for (s, tipo), L in sorted(g.items()):
         me.update(calc_edges=True); ca = me.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT'); ca.data.foreach_set('color', (C if C.shape[1] == 4 else np.c_[C, np.ones(len(C))]).ravel().astype(np.float32)); me.color_attributes.active_color = ca; me.color_attributes.render_color_index = 0
         if U[0] is not None:
             uu = np.vstack(U)[T.ravel()]; uu[:,1] = 1-uu[:,1]; me.uv_layers.new(name='UVMap').data.foreach_set('uv', uu.ravel().astype(np.float32))
-        me.polygons.foreach_set('use_smooth', np.zeros(len(T), bool))
+        SU = [i for i, (mat, _) in enumerate(ms) if mat in ('chapa', 'vidrio', 'trencadis', 'pluma')]; me.polygons.foreach_set('use_smooth', np.isin(M, SU))
         ob = bpy.data.objects.new(nom, me); bpy.context.collection.objects.link(ob); objs.append(ob); tot += len(me.polygons)
     bpy.ops.object.select_all(action='DESELECT')
     for o in objs: o.select_set(True)

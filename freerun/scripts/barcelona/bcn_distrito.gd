@@ -12,10 +12,12 @@ const CHOQUE_FUERA := 70.0
 ## [foto, tinte (color final en lineal), gris, repeticiones/m, relieve, revoco caído, mojado, rugosidad, metal, veta, suave, color medio de la foto, contraste]
 const FOTO := DIR + "mat/"
 const MAT := {
-	"revoco": ["revoco", Vector3(0.66, 0.60, 0.54), 0.75, 0.33, 0.9, 0.26, 0.0, 1.0, 0.0, 0.0, 0.0, Vector3(0.315, 0.205, 0.096), 0.9],
+	"revoco": ["revoco", Vector3(0.62, 0.58, 0.53), 0.6, 0.45, 0.55, 0.05, 0.0, 1.0, 0.0, 0.0, 0.0, Vector3(0.387, 0.347, 0.333), 1.6],
 	"ladrillo": ["ladrillo", Vector3(0.21, 0.13, 0.09), 0.0, 0.5, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, Vector3(0.194, 0.119, 0.078), 1.0],
 	"piedra": ["piedra", Vector3(0.265, 0.215, 0.155), 0.1, 0.42, 0.8, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, Vector3(0.374, 0.284, 0.173), 1.0],
 	"mamposteria": ["silleria", Vector3(0.25, 0.195, 0.135), 0.1, 0.36, 1.25, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, Vector3(0.243, 0.154, 0.082), 1.0],
+	"montjuic": ["montjuic", Vector3(0.235, 0.195, 0.14), 0.2, 0.30, 1.1, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, Vector3(0.136, 0.111, 0.066), 0.9],
+	"hormigon": ["hormigon", Vector3(0.36, 0.35, 0.33), 0.75, 0.33, 0.8, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, Vector3(0.072, 0.055, 0.038), 0.55],
 	"teja": ["teja", Vector3(0.30, 0.115, 0.05), 0.0, 0.42, 1.2, 0.0, 0.0, 0.95, 0.0, 0.0, 0.0, Vector3(0.227, 0.06, 0.016), 1.0],
 	"azotea": ["azotea", Vector3(0.155, 0.072, 0.045), 0.1, 0.55, 0.9, 0.0, 0.0, 0.9, 0.0, 0.0, 0.0, Vector3(0.09, 0.030, 0.018), 0.30],
 	"losa": ["losa", Vector3(0.24, 0.22, 0.20), 0.4, 0.42, 0.8, 0.0, 0.0, 0.9, 0.0, 0.0, 0.0, Vector3(0.173, 0.142, 0.106), 1.0],
@@ -24,9 +26,12 @@ const MAT := {
 	"pintada": ["@wood", Vector3(0.62, 0.62, 0.62), 0.95, 0.60, 0.7, 0.0, 0.0, 0.6, 0.0, 1.0, 0.3, Vector3(0.18, 0.12, 0.08), 0.6],
 	"hierro": ["@wood", Vector3(0.022, 0.024, 0.028), 0.95, 0.6, 0.35, 0.0, 0.0, 0.45, 0.3, 0.0, 0.0, Vector3(0.18, 0.12, 0.08), 0.5],
 }
+static var noche := false
 static var _mapa := Vector3(0, 0, 1)
 static func _con_mapas(m: ShaderMaterial) -> ShaderMaterial:
 	m.set_shader_parameter("mapa", _mapa)
+	m.set_shader_parameter("encendido", 1.0 if noche else 0.40)
+	m.set_shader_parameter("lluvia", 1.0 if noche else 0.45)
 	m.set_shader_parameter("m_luz", load(DIR + "mapa_luz.png"))
 	m.set_shader_parameter("m_focos", load(DIR + "mapa_focos.png"))
 	m.set_shader_parameter("m_alto", load(DIR + "mapa_alto.png"))
@@ -36,8 +41,8 @@ static var _mats := {}
 static var _piezas := {}
 ## hasta dónde se dibuja cada pieza del mobiliario (m)
 const VISTA := {"platano": 170.0, "palmera": 170.0, "naranjo": 110.0, "quiosco": 130.0, "puesto": 120.0, "sombrilla": 100.0, "fuente": 110.0, "contenedor": 80.0,
-	"halo": 130.0, "vapor": 60.0, "farol_pared": 60.0, "clima": 45.0, "persiana": 90.0, "silla": 38.0, "mesa": 45.0, "bici": 45.0, "maceta": 40.0, "colgante": 60.0, "ropa": 60.0, "pizarra": 45.0, "papelera": 50.0}
-const SOMBRA := ["platano", "palmera", "naranjo", "quiosco", "puesto", "sombrilla", "fuente", "contenedor", "banco", "jardinera"]
+	"halo": 130.0, "turismo": 120.0, "ranchera": 120.0, "taxi": 120.0, "furgoneta": 120.0, "coche_tapado": 110.0, "moto": 60.0, "drac": 120.0, "semaforo": 110.0, "bolsa": 45.0, "cono": 45.0, "vapor": 60.0, "farol_pared": 60.0, "clima": 45.0, "persiana": 90.0, "silla": 38.0, "mesa": 45.0, "bici": 45.0, "maceta": 40.0, "colgante": 60.0, "ropa": 60.0, "pizarra": 45.0, "papelera": 50.0}
+const SOMBRA := ["turismo", "ranchera", "taxi", "furgoneta", "coche_tapado", "moto", "drac", "e_caballo", "e_gotica", "e_gato", "e_ballena", "e_toro", "platano", "palmera", "naranjo", "quiosco", "puesto", "sombrilla", "fuente", "contenedor", "banco", "jardinera"]
 
 static func pieza(n: String) -> Mesh:
 	if not _piezas.has(n) and n in ["halo", "vapor"]:
@@ -106,10 +111,28 @@ static func _especial(n: String) -> Material:
 		"toldo": return _sombreador("tela", {"rayas": 1.0, "aire": 0.25})
 		"ala": return _sombreador("paloma")
 		"vitral": return _sombreador("vitral")
+		"vitral_n": return _sombreador("vitral", {"claro": 1.0})
+		"chapa": return _sombreador("chapa", {"modo": 0})
+		"vidrio": return _sombreador("chapa", {"modo": 1})
+		"goma": return _sombreador("chapa", {"modo": 2})
+		"cromo", "cromo_o": return _sombreador("chapa", {"modo": 3})
+		"lente": return _sombreador("lente")
+		"faro": return _sombreador("lente", {"modo": 1})
+		"cartel": return _sombreador("cartel", {"ta": load(DIR + "tex/carteles.png")})
+		"trencadis": return _sombreador("trencadis")
+		"pluma", "blanco", "caucho": return _sombreador("pieza")
+		"persianeta": return _sombreador("persianeta")
+		"calado": return _sombreador("calado")
+		"monte", "mar": return _sombreador("monte", {"mar": 1.0 if n == "mar" else 0.0, "aire": Color(0.40, 0.37, 0.46) if noche else Color(0.80, 0.80, 0.80), "luz": 0.55 if noche else 1.0})
+		"placa":
+			var a := _liso(Color(0.92, 0.90, 0.86), false)
+			a.albedo_texture = load(DIR + "mapa_placas.png")
+			a.roughness = 0.35
+			return a
 		"ventana": return _sombreador("ventana")
 		"aparador": return _sombreador("aparador", {"ruido": ruido})
-		"panot": return _sombreador("suelo", {"ruido": ruido, "tipo": 0, "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.20, 0.19, 0.18), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})
-		"llamborda": return _sombreador("suelo", {"ruido": ruido, "tipo": 1, "ta": load(FOTO + "adoquin_c.jpg"), "na": load(FOTO + "adoquin_n.png"), "tinte": Vector3(0.155, 0.145, 0.135), "escala": 0.4, "media": Vector3(0.216, 0.194, 0.160), "pasos": 3 if Settings.is_mobile() else 7})
+		"panot": return _sombreador("suelo", {"ruido": ruido, "tipo": 0, "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.27, 0.26, 0.245), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})
+		"llamborda": return _sombreador("suelo", {"ruido": ruido, "tipo": 1, "ta": load(FOTO + "adoquin_c.jpg"), "na": load(FOTO + "adoquin_n.png"), "tinte": Vector3(0.215, 0.205, 0.19), "escala": 0.4, "media": Vector3(0.216, 0.194, 0.160), "pasos": 3 if Settings.is_mobile() else 7})
 		"suelo": return _sombreador("suelo", {"ruido": ruido, "tipo": 2, "ta": load(FOTO + "asfalto_c.jpg"), "na": load(FOTO + "asfalto_n.png"), "tinte": Vector3(0.055, 0.056, 0.060), "escala": 0.33, "media": Vector3(0.0715, 0.0695, 0.0615), "pasos": 3 if Settings.is_mobile() else 7})
 		"rotulo":
 			var a := _liso(Color.WHITE, false)
@@ -130,6 +153,8 @@ var cuerpos := {}                      # sector -> StaticBody3D
 var _datos := {}                       # sector -> {cajas, convexos, suelo, piezas, rompibles}
 var rotos: Array[Rompibles] = []
 signal roto(clase: String, pos: Vector3)
+signal puesto(k: Vector2i, piezas: Dictionary)      # mobiliario de un sector listo: nombre -> {mm, base, lista}
+signal quitado(k: Vector2i)
 var _espera := 0
 var _pide := {}                        # sector -> true: detalle en camino
 var tiempos := {"detalle_ms": [], "choque_ms": []}
@@ -147,10 +172,10 @@ static func material(n: String) -> Material:
 		s.albedo_color = Color(0.9, 0.7, 0.45)
 		s.emission_enabled = true
 		s.emission = Color(1.0, 0.66, 0.32)
-		s.emission_energy_multiplier = 2.6
+		s.emission_energy_multiplier = 2.6 if noche else 1.1
 		_mats[n] = s
 		return s
-	var d: Array = MAT[{"esgrafiat": "revoco", "hidraulic": "losa"}.get(n, n)]
+	var d: Array = MAT[{"esgrafiat": "revoco", "carreus": "revoco", "hidraulic": "losa"}.get(n, n)]
 	var m := _con_mapas(ShaderMaterial.new())
 	m.shader = load("res://shaders/barcelona/obra.gdshader")
 	var b: String = (TEX + String(d[0]).substr(1)) if String(d[0]).begins_with("@") else FOTO + d[0]
@@ -161,8 +186,8 @@ static func material(n: String) -> Material:
 	var k := ["tinte", "gris", "escala", "bump", "descon", "mojado", "rugo", "metal", "gira", "suave", "media", "contraste"]
 	for i in k.size():
 		m.set_shader_parameter(k[i], d[i + 1])
-	m.set_shader_parameter("lejos", 1.0 if n in ["revoco", "esgrafiat", "mamposteria"] else 0.0)
-	m.set_shader_parameter("dibujo", {"esgrafiat": 1.0, "hidraulic": 2.0}.get(n, 0.0))
+	m.set_shader_parameter("lejos", 1.0 if n in ["revoco", "esgrafiat", "carreus", "mamposteria", "montjuic"] else 0.0)
+	m.set_shader_parameter("dibujo", {"esgrafiat": 1.0, "hidraulic": 2.0, "carreus": 3.0}.get(n, 0.0))
 	m.set_shader_parameter("propia", 0.42 if n == "hidraulic" else 0.0)
 	_mats[n] = m
 	return m
@@ -189,23 +214,18 @@ func monta(quien: Node3D) -> void:
 	_viste(fo)
 	for mi: MeshInstance3D in fo.find_children("*", "MeshInstance3D", true, false):
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for i in mi.mesh.get_surface_count():
+			var mo := mi.get_surface_override_material(i)
+			if mo is ShaderMaterial and mo == _mats.get("revoco"):
+				var c := mo.duplicate() as ShaderMaterial
+				c.set_shader_parameter("siempre", 1.0)
+				mi.set_surface_override_material(i, c)
 	_limites()
 
-## Se empieza delante de la Catedral, mirando hacia ella
+## Se empieza en la plaza, delante de la portada de la Catedral
 func salida() -> Array:
-	var c := Vector3.ZERO
-	for s in man.sitios:
-		if "Catedral de la" in String(s.nombre):
-			c = Vector3(s.x, 0.0, s.z)
-	var en := Vector3(c.x + 10.0, 0.0, c.z - 85.0)         # Pla de la Seu
-	var mejor := Vector3.ZERO
-	var d := INF
-	for r in man.red:
-		var q := Vector3(r[0], r[1] - 2.9, r[2])
-		if r[3] == "barra" and Vector2(q.x - en.x, q.z - en.z).length() < d:
-			d = Vector2(q.x - en.x, q.z - en.z).length()
-			mejor = q
-	return [mejor + Vector3(0.9, 0.2, 0.9), (c - mejor).slide(Vector3.UP).normalized()]
+	var s: Array = man.salida
+	return [Vector3(s[0], s[2] + 0.2, s[1]), Vector3(s[3], 0, s[4]).normalized()]
 
 func _viste(raiz: Node) -> void:
 	for mi: MeshInstance3D in raiz.find_children("*", "MeshInstance3D", true, false):
@@ -271,6 +291,7 @@ func reparte(p: Vector3, ya := false) -> void:
 		elif d > FUERA and detalle.has(k):
 			if detalle[k]:
 				detalle[k].queue_free()
+				quitado.emit(k)
 			detalle.erase(k)
 	for k in _pide.keys():
 		var f := DIR + "s_%d_%d_det.glb" % [k.x, k.y]
@@ -305,6 +326,7 @@ func _amuebla(n: Node3D, k: Vector2i) -> void:
 	var d := _lee(k)
 	var es := 0.65 if Settings.is_mobile() else 1.0
 	var c := Vector3((k.x + 0.5) * float(man.sector_m), 0, (k.y + 0.5) * float(man.sector_m))
+	var pz := {}
 	for nom: String in d.piezas:
 		var l: Array = d.piezas[nom]
 		var mm := MultiMesh.new()
@@ -323,6 +345,10 @@ func _amuebla(n: Node3D, k: Vector2i) -> void:
 		if not nom in SOMBRA:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		n.add_child(mi)
+		pz[nom] = {"mm": mm, "base": c, "l": l}
+	pz["_toldos"] = d.get("toldos", [])
+	pz["_escaparates"] = d.get("escaparates", [])
+	puesto.emit(k, pz)
 	if not d.rompibles.is_empty() and atleta is PlayerController:
 		var r := Rompibles.new()
 		n.add_child(r)

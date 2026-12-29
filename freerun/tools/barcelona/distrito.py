@@ -250,11 +250,15 @@ def emite(x, y, z, col, i, halo=0.0):
     EMI.append((x, y, z, *col, i))
     if halo: INST[sec(x, z)]['halo'].append([round(q, 3) for q in (x, y, z, 0, halo, *col)])
 CAL = (1.0, .68, .40)
-INST = collections.defaultdict(lambda: collections.defaultdict(list)); ROM = collections.defaultdict(list); tiendas = []; frentes = []
-CAJAS = {'mesa': (.6,.74,.6), 'banco': (1.9,.47,.5), 'papelera': (.4,.86,.4), 'buzon': (.46,1.3,.46), 'quiosco': (2.7,2.46,1.9), 'contenedor': (1.5,1.45,1.0), 'jardinera': (1.5,.54,.5), 'puesto': (2.8,.88,1.3), 'flores': (1.8,.6,.9), 'fruta': (1.8,.75,.9), 'fuente': (2.4,.62,2.4), 'platano': (.36,3.4,.36), 'naranjo': (.9,.62,.9), 'palmera': (.36,7.4,.36), 'aparcabici': (1.9,.8,.75), 'armario': (.52,1.12,.43), 'cubo': (.6,.9,.56), 'pizarra': (.6,.98,.4)}
+INST = collections.defaultdict(lambda: collections.defaultdict(list)); ROM = collections.defaultdict(list); tiendas = []; frentes = []; TOL = []
+CAJAS = {'mupi': (1.34,2.6,.24), 'semaforo': (.16,3.5,.16), 'banderola': (.12,4.6,.12), 'senal': (.1,2.6,.1), 'barrera': (1.54,.83,.6), 'palet': (1.2,.15,1.0), 'ladrillos': (1.1,.72,.9), 'hormigonera': (.95,1.1,.95), 'e_caballo': (.12,.17,.08), 'e_gotica': (.9,1.7,.9), 'e_gato': (.13,.26,.2), 'e_ballena': (.7,.9,.9), 'e_toro': (.24,.38,.22), 'mesa': (.6,.74,.6), 'banco': (1.9,.47,.5), 'buzon': (.46,1.3,.46), 'quiosco': (2.7,2.46,1.9), 'contenedor': (1.5,1.45,1.0), 'jardinera': (1.5,.54,.5), 'puesto': (2.8,.88,1.3), 'flores': (1.8,.6,.9), 'fruta': (1.8,.75,.9), 'fuente': (2.4,.62,2.4), 'platano': (.36,3.4,.36), 'naranjo': (.9,.62,.9), 'palmera': (.36,7.4,.36), 'aparcabici': (1.9,.8,.75), 'armario': (.52,1.12,.43), }
+_c = lambda L, w, hb, H, lu, za: [((0, .55*hb+.05, 0), (w*2, hb*.88, L-.1)), ((0, (hb+H)/2, (lu+za)/2-.05), (w*1.62, H-hb+.02, (lu-za)*.72))]
+COCHES = {'turismo': _c(4.05, .87, .92, 1.46, .92, -1.1), 'ranchera': _c(4.45, .90, .92, 1.55, 1.05, -1.72), 'taxi': _c(4.45, .89, .92, 1.50, 1.05, -1.25), 'furgoneta': [((0, .55, 0), (1.9, .95, 4.8)), ((0, 1.5, -.55), (1.75, .98, 3.6))], 'moto': [((0, .5, -.05), (.4, .85, 1.7))], 'coche_tapado': [((0, .5, 0), (1.8, .95, 4.4)), ((0, 1.15, -.1), (1.5, .55, 2.2))], 'drac': [((.05, .75, .2), (1.0, .9, 2.6)), ((.12, 1.2, 2.2), (.7, .7, 1.1)), ((.3, .5, -1.9), (.55, .5, 2.0))]}
 def pon(nom, x, z, n, y=None, e=1.0, col=(1,1,1), capa='ambiente'):
     """Pieza repetida del mobiliario (props.py): su cara mira hacia n."""
     y = float(suelo(x, z)) if y is None else y; yaw = math.atan2(n[0], n[1]); s_ = sec(x, z); INST[s_][nom].append([round(q, 3) for q in (x, y, z, yaw, e, *col)])
+    if nom in COCHES:
+        for (x_, y_, z_), t in COCHES[nom]: c_ = (x+math.cos(yaw)*x_*e+math.sin(yaw)*z_*e, z-math.sin(yaw)*x_*e+math.cos(yaw)*z_*e); COL[sec(*c_)]['cajas'].append([capa]+[round(q, 3) for q in (c_[0], y+y_*e, c_[1], *(q*e for q in t), yaw)])
     if nom in CAJAS: t = CAJAS[nom]; COL[s_]['cajas'].append([capa]+[round(q, 3) for q in (x, y+t[1]*e/2, z, t[0]*e, t[1]*e, t[2]*e, yaw)])
     est['mobiliario: '+nom] += 1
 def rompe(x, y, z, t, clase, giro): ROM[sec(x, z)].append([round(q, 3) for q in (x, y, z, *t)]+[clase, round(giro, 3)])
@@ -316,8 +320,15 @@ def convexos(p):
     return [[v[i] for i in q] for q in P]
 def choque(capa, pts):
     c = np.mean(pts, axis=0); COL[sec(c[0], c[2])]['convexos'].append([capa]+[round(float(q), 3) for p in pts for q in p])
-TONOS = [(.95,.80,.58),(.88,.66,.48),(.90,.84,.70),(.80,.62,.46),(.93,.88,.78),(.78,.70,.58),(.92,.74,.56),(.70,.72,.64),(.86,.76,.66)]
-PERS = [(.16,.30,.20),(.30,.17,.09),(.20,.26,.24),(.36,.24,.12)]
+COMT, COMK = None, []
+if len(sys.argv) > 9 and os.path.exists(sys.argv[9]):      # comercios reales de OSM: su sitio y su clase (el nombre no se usa)
+    TIPO = {'restaurant':16,'gift':17,'clothes':18,'cafe':2,'ice_cream':11,'bar':14,'pub':14,'shoes':8,'books':4,'art':20,'chocolate':10,'confectionery':21,'perfumery':22,'optician':23,'bank':24,'bag':18,'pharmacy':1,'bakery':0,'convenience':25,'supermarket':25,'greengrocer':6,'stationery':27,'sports':28,'hairdresser':9,'jewelry':26,'fashion_accessories':26,'pottery':13,'florist':3,'furniture':29,'interior_decoration':29,'wine':5,'alcohol':5,'antiques':12}; pt = []
+    for e in json.load(open(sys.argv[9]))['elements']:
+        k = e['tags'].get('shop') or e['tags'].get('amenity')
+        if k in TIPO: pt.append(xz(Point(*plano(e['lat'], e['lon'])))); COMK.append(TIPO[k])
+    COMT = STRtree(pt); print('comercios reales', len(pt))
+TONOS = [(.93,.86,.72),(.89,.75,.52),(.91,.76,.64),(.86,.78,.64),(.95,.92,.85),(.80,.76,.68),(.77,.79,.70),(.84,.66,.50),(.92,.82,.62)]
+PERS = [(.17,.36,.25),(.40,.24,.13),(.22,.34,.32),(.46,.31,.17)]
 # --- tejados inclinados
 def tejado(v, y):
     p, rh, rs = v[0], v[3], v[4]; mat = 'piedra' if v[10] and rs == 'pyramidal' else 'teja'
@@ -343,7 +354,12 @@ def tejado(v, y):
             # orientación por comprobación directa (hacia fuera)
             a, b, c_ = [np.array(vs[q_]) for q_ in tr[0]]; nn = np.cross(b-a, c_-a)
             if nn @ (a-np.array([ce[0], y, ce[1]])) < 0: tr = [(a, c2, b) for a, b, c2 in tr]
-            add((s, 'real', 'base', mat), vs, tr, (1,1,1))
+            add((s, 'real', 'base', 'calado' if v[10] and rh > 12 else mat), vs, tr, (1,1,1))
+        if v[10] and rh > 3:      # aristas con frondas y remate
+            for a in ring:
+                nd = int(rh/1.15)
+                for k in range(nd): f = k/nd; q_ = a+(ce-a)*f; prisma('estimado', 'detalle', 'piedra', (q_[0], y+rh*f, q_[1]), .30*(1-f*.6), .10, .62, 4)
+            prisma('estimado', 'detalle', 'piedra', (ce[0], y+rh-1.0, ce[1]), .35, .5, 1.0, 8); prisma('estimado', 'detalle', 'piedra', (ce[0], y+rh, ce[1]), .3, .03, 2.6, 6); caja0('estimado', 'detalle', 'hierro', (ce[0], y+rh+3.0, ce[1]), (.9, .1, .1), (1.0, 0.0)); caja0('estimado', 'detalle', 'hierro', (ce[0], y+rh+3.0, ce[1]), (.1, 1.8, .1), (1.0, 0.0))
         for q_ in convexos(p): choque('real', [(a[0], y-.3, a[1]) for a in q_]+[((ce+(a-ce)*.02)[0], y+rh, (ce+(a-ce)*.02)[1]) for a in q_])
         return lambda P: np.zeros(len(P))
     ps = [p]
@@ -371,10 +387,10 @@ def pared(capa, mat, a, b, y0, y1a, y1b, n, col):
     s = sec((a[0]+b[0])/2, (a[1]+b[1])/2); vs = [(a[0], y0, a[1]), (b[0], y0, b[1]), (b[0], y1b, b[1]), (a[0], y1a, a[1])]
     nn = np.cross(np.subtract(vs[1], vs[0]), np.subtract(vs[2], vs[0])); t = [(0,1,2),(0,2,3)] if nn[0]*n[0]+nn[2]*n[1] > 0 else [(0,2,1),(0,3,2)]
     add((s, capa, 'base', mat), vs, t, col)
-def arco(u, m, y, w, h, n, mat, sal, col, niv='detalle'):
+def arco(u, m, y, w, h, n, mat, sal, col, niv='detalle', pan='vitral'):
     """Ventana ojival en relieve: hueco oscuro y dos dovelas."""
     c = (m[0]+n[0]*.02, m[1]+n[1]*.02)
-    caja('estimado', niv, 'vitral', (c[0], y+h*.38, c[1]), (w, h*.76, .06), u, (random.random(), random.random(), 1), n=n)
+    caja('estimado', niv, pan, (c[0], y+h*.38, c[1]), (w, h*.76, .06), u, (random.random(), random.random(), 1), n=n)
     for s in (-1, 1):
         caja('estimado', niv, mat, (c[0]+u[0]*s*(w/2+.08), y+h*.38, c[1]+u[1]*s*(w/2+.08)), (.16, h*.76, sal), u, col, n=n)
         p = [(s*w/2, h*.76), (s*(w/2+.16), h*.76), (0, h+.16), (0, h)]; sc_ = sec(*c); o = sal/2
@@ -384,7 +400,7 @@ def arco(u, m, y, w, h, n, mat, sal, col, niv='detalle'):
         add((sc_, 'estimado', niv, mat), vs, t, col)
         vs = [(m[0]+u[0]*a+n[0]*.05, y+b, m[1]+u[1]*a+n[1]*.05) for a, b in ((-w/2, h*.76), (w/2, h*.76), (0, h))]
     nn = np.cross(np.subtract(vs[1], vs[0]), np.subtract(vs[2], vs[0]))
-    add((sec(*c), 'estimado', niv, 'vitral'), vs, [(0,1,2)] if nn[0]*n[0]+nn[2]*n[1] > 0 else [(0,2,1)], (1,1,1))
+    add((sec(*c), 'estimado', niv, pan), vs, [(0,1,2)] if nn[0]*n[0]+nn[2]*n[1] > 0 else [(0,2,1)], (1,1,1))
 def lib_ropa(v): return not v[9]
 def fachada(v, a, b, u, n, L, y0, yb, top, col, mat, libre):
     """Elementos agarrables de la fachada entre yb (primer punto visible) y top."""
@@ -395,69 +411,121 @@ def fachada(v, a, b, u, n, L, y0, yb, top, col, mat, libre):
     for k in ks:   # imposta corrida en cada planta
         c = m(L/2, .11); caja('estimado', 'detalle', 'piedra', (c[0], y+k*PLANTA-.07, c[1]), (L, .14, .24), u, col if not monu else (1,1,1), True); est['impostas'] += 1
     c = m(L/2, .15); caja('estimado', 'detalle', 'piedra', (c[0], top-.11, c[1]), (L+.1, .22, .34), u, (1,1,1), True)
-    if monu:
-        nb = int(L//5.2)
-        if cate and H > 7:
-            for i in range(nb+1):
-                s = L*(i+.0)/max(nb, 1) if nb else L/2; s = min(max(s, .5), L-.5); c = m(s, .28); hh = H*.86
-                caja('estimado', 'detalle', 'piedra', (c[0], yb+hh/2, c[1]), (.8, hh, .56), u, (1,1,1), True); est['contrafuertes'] += 1
-                prisma('estimado', 'detalle', 'piedra', (c[0], yb+hh, c[1]), .42, .02, 1.9, 4)
-        nv = int(L//2.6)
-        for i in range(nv):
-            s = L*(i+.5)/nv
-            for k in ([0] if yb-y < .8 else [])+ks[::1]:
-                if y+k*PLANTA+2.6 > top: continue
-                arco(u, m(s), y+k*PLANTA+.7, .8, 1.75, n, 'piedra', .2, (1,1,1)); est['ventanas ojivales'] += 1
-                if k: c = m(s, .13); caja('estimado', 'detalle', 'piedra', (c[0], y+k*PLANTA+.62, c[1]), (1.3, .12, .28), u, (1,1,1), True)
+    if cate:       # gótico: contrafuertes con pináculo, ventanales altos, arquería ciega y barandilla calada
+        torre = v[2] > 34; nb = max(1, round(L/(3.4 if torre else 6.0))); pas = L/nb
+        for y_ in np.arange(yb+3.3, top-1.2, 3.4): c = m(L/2, .09); caja('estimado', 'detalle', 'piedra', (c[0], y_, c[1]), (L, .12, .18), u, (1,1,1), True)
+        for i in range(nb+1):
+            s = min(max(i*pas, .45), L-.45); an, sa = (.55, .4) if torre else (.95, .85); hh = H*.97 if torre else H*.90
+            c = m(s, sa/2); caja('estimado', 'detalle', 'piedra', (c[0], yb+hh/2, c[1]), (an, hh, sa), u, (1,1,1), True); est['contrafuertes'] += 1
+            if not torre:
+                for f in (.42, .72): c = m(s, sa+.12); caja('estimado', 'detalle', 'piedra', (c[0], yb+hh*f, c[1]), (an+.18, .22, .42), u, (1,1,1), True)
+            c = m(s, sa*.5); prisma('estimado', 'detalle', 'piedra', (c[0], yb+hh, c[1]), an*.55, an*.5, 1.6, 4); prisma('estimado', 'detalle', 'piedra', (c[0], yb+hh+1.6, c[1]), an*.62, .03, 3.6, 4)
+            for k in range(4):      # frondas del pináculo
+                rr = an*.55*(1-k/4.6); q_ = yb+hh+1.9+k*.75; caja0('estimado', 'fino', 'piedra', (c[0], q_, c[1]), (rr*2+.22, .11, .11), u); caja0('estimado', 'fino', 'piedra', (c[0], q_, c[1]), (rr*2+.22, .11, .11), n)
+        for i in range(nb):
+            s = pas*(i+.5); wv = min(2.1, pas*.40) if not torre else min(1.15, pas*.42)
+            if torre: zs = [(top-9.5, 7.0)]+([(yb+H*.35, 5.0)] if H > 24 else [])
+            else: zs = [(yb+max(1.2, H*.26), min(9.5, H*.50))] if H > 7 else [(yb+H*.3, H*.45)]
+            for z_, hv in zs:
+                if z_ < yb+.3 or wv < .5: continue
+                arco(u, m(s), z_, wv, hv, n, 'piedra', .42, (1,1,1)); arco(u, m(s, .0), z_, wv+.5, hv+.35, n, 'piedra', .24, (1,1,1)); est['ventanales góticos'] += 1
+                for q in ((0,) if wv < 1.4 else (-wv/6, wv/6)): c = m(s+q, .10); caja('estimado', 'detalle', 'piedra', (c[0], z_+hv*.38, c[1]), (.09, hv*.76, .12), u)
+                for f in (.36, .74): c = m(s, .10); caja('estimado', 'detalle', 'piedra', (c[0], z_+hv*f, c[1]), (wv, .10, .12), u)
+                if not torre: c = m(s, .2); caja('estimado', 'detalle', 'piedra', (c[0], z_-.1, c[1]), (wv+.6, .16, .4), u, (1,1,1), True)
+        if H > 7:       # arquería ciega bajo la cornisa
+            na = max(1, int(L/.95))
+            for i in range(na): c = m(L*(i+.5)/na, .06); caja('estimado', 'fino', 'piedra', (c[0]+u[0]*L/na*.5, top-1.15, c[1]+u[1]*L/na*.5), (.14, 1.0, .14), u); caja('estimado', 'fino', 'piedra', (c[0], top-.62, c[1]), (L/na, .16, .20), u)
+        return
+    if monu:       # palacio gótico catalán: portal adovelado, ventanas coronelas y galería alta
+        cla = 'vitral' if dato(v).get('building') in ('church', 'chapel') or 'capella' in dato(v).get('name', '').lower() else 'vitral_n'; nk = len(ks)
+        if yb-y < .8 and L > 4.5:
+            for s in (np.arange(L/2, L/2+.1) if L < 16 else np.arange(6, L-4, 13.0)):
+                R0, R1, hp = 1.25, 2.15, 1.5; c = m(s, .05); caja('estimado', 'detalle', 'madera_v', (c[0], y0+(hp+R0*.8)/2, c[1]), (R0*2, hp+R0*.8, .10), u, (.7,.5,.36))
+                for sg in (-1, 1): c = m(s+sg*(R0+R1)/2, .10); caja('estimado', 'detalle', 'piedra', (c[0], y0+hp/2, c[1]), (R1-R0, hp, .20), u, (1,1,1), True)
+                for k in range(13):
+                    a0, a1 = math.pi*(k+.06)/13, math.pi*(k+.94)/13; P_ = [(R0, a0), (R1, a0), (R1, a1), (R0, a1)]; vs = [(*(lambda q: (q[0], y0+hp+r_*math.sin(a_), q[1]))(m(s+r_*math.cos(a_), .19)),) for r_, a_ in P_]; nn = np.cross(np.subtract(vs[1], vs[0]), np.subtract(vs[2], vs[0])); g_ = .86+.14*((k*7)%5)/4; add((sec(vs[0][0], vs[0][2]), 'estimado', 'detalle', 'piedra'), vs, [(0,1,2),(0,2,3)] if nn[0]*n[0]+nn[2]*n[1] > 0 else [(0,2,1),(0,3,2)], (g_, g_, g_))
+                est['portales adovelados'] += 1
+        for q_, k in enumerate(ks):
+            yk = y+k*PLANTA
+            if yk+2.9 > top: continue
+            ult = q_ == nk-1 and nk > 1; pas = 1.5 if ult else 4.2 if q_ == 0 else 3.3; nv = max(1, int((L-.8)//pas)); c = m(L/2, .10); caja('estimado', 'detalle', 'piedra', (c[0], yk+.62, c[1]), (L, .13, .20), u, (1,1,1), True)
+            for i in range(nv):
+                s = L*(i+.5)/nv
+                if ult: arco(u, m(s), yk+.75, min(1.0, L/nv*.68), 1.75, n, 'piedra', .22, (1,1,1), pan=cla); est['arcos de galería'] += 1
+                elif q_ == 0 and L > 4:
+                    for g_ in (-.62, 0, .62): arco(u, m(s+g_), yk+.75, .48, 1.95, n, 'piedra', .22, (1,1,1), pan=cla)
+                    for g_ in (-.31, .31): c = m(s+g_, .10); prisma('estimado', 'detalle', 'piedra', (c[0], yk+.78, c[1]), .055, .055, 1.4, 6)
+                    c = m(s, .12); caja('estimado', 'detalle', 'piedra', (c[0], yk+2.95, c[1]), (2.4, .12, .22), u, (1,1,1), True); est['ventanas coronelas'] += 1
+                else:
+                    c = m(s, .03); cuadro('estimado', 'detalleuv', 'ventana', (c[0], yk+1.55, c[1]), 1.0, 1.6, u, n, (random.random(), random.random(), .75))
+                    for g_ in (-.6, .6): c = m(s+g_, .06); caja('estimado', 'detalle', 'piedra', (c[0], yk+1.55, c[1]), (.2, 1.7, .14), u)
+                    c = m(s, .06); caja('estimado', 'detalle', 'piedra', (c[0], yk+2.45, c[1]), (1.4, .22, .16), u)
         return
     nv = max(1, int(L//2.7)); per = PERS[v[7]%4]
     if L > 3:       # bajantes y cables que cruzan la fachada
         c = m(.18, .07); caja('estimado', 'detalle', 'hierro', (c[0], (yb+top)/2, c[1]), (.10, top-yb, .10), u, (1,.8,.6))
         for k in ks[:4]: c = m(L/2, .03); caja('estimado', 'fino', 'hierro', (c[0], y+k*PLANTA-.22-.05*(k%2), c[1]), (L, .025, .03), u)
+    ult = max(ks) if ks else 0; tip = (v[6]*3+1) % 7 if v[6] >= 0 else v[7] % 7; pcol = [(.20,.42,.28),(.42,.27,.15),(.72,.60,.38),(.24,.40,.38)][tip % 4]
+    corr = L > 4 and libre > 4 and tip % 3 == 0 and 1 in ks and y+PLANTA+2.7 < top
+    if corr:       # balcón corrido del principal
+        yk = y+PLANTA; c = m(L/2, .36); caja('estimado', 'detalle', 'piedra', (c[0], yk+.02, c[1]), (L-.5, .15, .72), u, (1,1,1), True); c = m(L/2, .68); caja('estimado', 'detalle', 'hierro', (c[0], yk+1.05, c[1]), (L-.5, .05, .09), u); caja('estimado', 'detalle', 'hierro', (c[0], yk+.6, c[1]), (L-.5, .95, .05), u, choca=True, ver=False); est['balcones corridos'] += 1
+        for q in np.arange(.35, L-.3, .16): c = m(q, .68); caja('estimado', 'fino', 'hierro', (c[0], yk+.57, c[1]), (.022, .92, .022), u)
+        for q in np.arange(.7, L-.3, 1.4): c = m(q, .30); caja('estimado', 'detalle', 'piedra', (c[0], yk-.16, c[1]), (.16, .24, .5), u)
     for i in range(nv):
         s = L*(i+.5)/nv
         for k in ks:
             yk = y+k*PLANTA
             if yk+2.7 > top: continue
-            bal = (i+k+v[7]) % 3 != 0 and libre > 2.6 and L > 2.6
+            alta = k == ult and len(ks) > 2; bal = not alta and libre > 2.4; d = .46 if libre > 4 else .34; q0 = random.random()
+            if corr and k == 1: d = .70
+            elif bal:
+                c = m(s, d/2); caja('estimado', 'detalle', 'piedra', (c[0], yk+.03, c[1]), (1.42, .10, d), u, (1,1,1), True); est['balcones'] += 1; c = m(s, d-.03)
+                caja('estimado', 'detalle', 'hierro', (c[0], yk+1.02, c[1]), (1.42, .04, .08), u); caja('estimado', 'detalle', 'hierro', (c[0], yk+.58, c[1]), (1.42, .95, .05), u, choca=True, ver=False); caja('estimado', 'detalle', 'hierro', (c[0], yk+.16, c[1]), (1.42, .03, .04), u)
+                for q in np.linspace(-.68, .68, 11): caja('estimado', 'fino', 'hierro', (c[0]+u[0]*q, yk+.58, c[1]+u[1]*q), (.02, .88, .02), u)
+                for q in (-.70, .70): c2 = m(s+q, d/2); caja('estimado', 'detalle', 'hierro', (c2[0], yk+.58, c2[1]), (.03, .95, d), u, choca=True, ver=False); caja('estimado', 'detalle', 'hierro', (c2[0], yk+1.02, c2[1]), (.04, .04, d), u); caja('estimado', 'fino', 'hierro', (c2[0], yk+.58, c2[1]), (.02, .88, .02), u)
+            if alta: yv, hv, wv = yk+1.15, 1.05, .82
+            elif bal or (corr and k == 1): yv, hv, wv = yk+.08, 2.42, .92
+            else: yv, hv, wv = yk+.95, 1.5, .88
+            if not (bal or (corr and k == 1)): c = m(s, .12); caja('estimado', 'detalle', 'piedra', (c[0], yv-.05, c[1]), (wv+.34, .10, .24), u, (1,1,1), True); est['ventanas'] += 1
+            c = m(s, .03); cuadro('estimado', 'detalleuv', 'ventana', (c[0], yv+hv/2, c[1]), wv, hv, u, n, (random.random(), random.random(), hv/2.2))
+            for q in (-wv/2-.07, wv/2+.07): c = m(s+q, .035); caja('estimado', 'detalle', 'piedra', (c[0], yv+hv/2, c[1]), (.14, hv, .09), u)
+            c = m(s, .05); caja('estimado', 'detalle', 'piedra', (c[0], yv+hv+.09, c[1]), (wv+.30, .18, .12), u)
+            if tip in (1, 4):      # porticones de librillo recogidos
+                for q in (-wv/2-.30, wv/2+.30): c = m(s+q, .05); caja('estimado', 'detalle', 'pintada', (c[0], yv+hv/2, c[1]), (.30, hv, .06), u, per)
+            elif q0 < .62:         # persiana de cordel, unas bajadas y otras echadas por fuera de la barandilla
+                f = random.choice((.35, .55, .8)); c = m(s, .07)
+                if bal and f > .5 and random.random() < .6:
+                    y1 = yv+hv; y2 = yk+1.04; add((sec(c[0], c[1]), 'estimado', 'detalleuv', 'persianeta'), [(*(lambda q: (q[0], a, q[1]))(m(s+e*wv/2, o)),) for e, a, o in ((-1, y1, .08), (1, y1, .08), (1, y2, d+.03), (-1, y2, d+.03))], [(0,1,2),(0,2,3)], pcol, [(0,0),(1,0),(1,1.5),(0,1.5)]); c = m(s, d+.03); cuadro('estimado', 'detalleuv', 'persianeta', (c[0], y2-.28, c[1]), wv, .56, u, n, pcol, (0, 0, 1, .55))
+                else: cuadro('estimado', 'detalleuv', 'persianeta', (c[0], yv+hv-hv*f/2, c[1]), wv, hv*f, u, n, pcol, (0, 0, 1, hv*f))
+                c = m(s, .09); caja('estimado', 'detalle', 'pintada', (c[0], yv+hv-.04, c[1]), (wv, .13, .13), u, pcol); est['persianas de cordel'] += 1
             if bal:
-                d = .62 if libre > 4 else .42; c = m(s, d/2); caja('estimado', 'detalle', 'piedra', (c[0], yk+.02, c[1]), (1.7, .13, d), u, (1,1,1), True); est['balcones'] += 1
-                c = m(s, d-.03); caja('estimado', 'detalle', 'hierro', (c[0], yk+1.02, c[1]), (1.7, .05, .09), u); caja('estimado', 'detalle', 'hierro', (c[0], yk+.58, c[1]), (1.7, .95, .05), u, choca=True, ver=False)
-                for q in np.linspace(-.8, .8, 9): caja('estimado', 'fino', 'hierro', (c[0]+u[0]*q, yk+.55, c[1]+u[1]*q), (.025, .9, .025), u)
-                for q in (-.83, .83): c2 = m(s+q, d/2); caja('estimado', 'detalle', 'hierro', (c2[0], yk+.55, c2[1]), (.03, .95, d), u, choca=True, ver=False); caja('estimado', 'detalle', 'hierro', (c2[0], yk+1.02, c2[1]), (.04, .05, d), u)
-                yv, hv = yk+.1, 2.2
-            else:
-                yv, hv = yk+.95, 1.35; c = m(s, .13); caja('estimado', 'detalle', 'piedra', (c[0], yv-.06, c[1]), (1.25, .12, .28), u, (1,1,1), True); est['ventanas'] += 1
-            c = m(s, .03); cuadro('estimado', 'detalleuv', 'ventana', (c[0], yv+hv/2, c[1]), .86, hv, u, n, (random.random(), random.random(), hv/2.2))
-            q0 = random.random()
-            if not bal and q0 < .22: c = m(s+.1, .0); pon('clima', c[0], c[1], n, yv-1.02, .8)
-            c = m(s, .07); caja('estimado', 'detalle', 'piedra', (c[0], yv+hv+.16, c[1]), (1.3, .10, .18), u)
-            if bal and q0 < .55: c = m(s, d-.02); pon('colgante', c[0], c[1], n, yk+.75, 1, random.choice([(.9,.2,.3),(.95,.5,.75),(.98,.8,.3),(.9,.9,.95)]))
-            if bal and .35 < q0 < .7:
-                for g_ in (-.55, .5): c = m(s+g_, d*.55); pon('maceta', c[0], c[1], n, yk+.08, 1, random.choice([(.9,.2,.2),(.95,.7,.2),(.85,.4,.8)]))
-            if bal and q0 > .82 and lib_ropa(v): c = m(s, d+.06); pon('ropa', c[0], c[1], n, yk+.98)
-            for q in (-.62, .62): c2 = m(s+q, .04); caja('estimado', 'detalle', 'pintada', (c2[0], yv+hv/2, c2[1]), (.42, hv, .07), u, per)
-            c = m(s, .05); caja('estimado', 'fino', 'piedra', (c[0], yv+hv+.07, c[1]), (1.1, .14, .12), u)
+                if q0 < .30: c = m(s, d-.02); pon('colgante', c[0], c[1], n, yk+.75, .8, random.choice([(.9,.2,.3),(.95,.5,.75),(.98,.8,.3),(.9,.9,.95)]))
+                elif q0 < .50:
+                    for g_ in (-.45, .42): c = m(s+g_, d*.6); pon('maceta', c[0], c[1], n, yk+.08, .9, random.choice([(.9,.2,.2),(.95,.7,.2),(.85,.4,.8)]))
+                elif q0 > .88: c = m(s, d+.06); pon('ropa', c[0], c[1], n, yk+.98, .8)
+            elif q0 < .10: c = m(s+.1, 0); pon('clima', c[0], c[1], n, yv-1.02, .8)
         if yb-y < .8 and top-y > 3:    # planta baja: tienda con escaparate, rótulo y toldo, o portal
-            w = min(L/nv-.5, 3.2); ti = (v[7]*3+i*5) % 16; ce = lambda o: m(s, o)
-            if w > 1.7 and libre > 3 and random.random() < .13:      # cerrada: persianas pintadas
+            w = min(L/nv-.5, 3.2); ti = (v[7]*3+i*5) % 16; ce = lambda o: m(s, o); near = COMT.query_nearest(Point(ce(1)), max_distance=11) if COMT is not None else []
+            if len(near): ti = COMK[near[0]]; est['tiendas con tipo real'] += 1
+            for q in ((-L/nv/2+.17, L/nv/2-.17) if i == 0 else (L/nv/2-.17,)): c = m(s+q, .06); caja('estimado', 'detalle', 'montjuic', (c[0], y0+1.5, c[1]), (.42, 3.1, .13), u)
+            if w > 1.7 and libre > 3 and random.random() < .06:      # cerrada: persianas pintadas
                 np_ = max(1, int(w//1.08)); [pon('persiana', *ce2, n, y0) for q in range(np_) for ce2 in [m(s+(q-(np_-1)/2)*1.08, .02)]]; c = m(s, .06); caja('estimado', 'detalle', 'piedra', (c[0], y0+2.6, c[1]), (w+.2, .3, .24), u, (1,1,1), True); est['tiendas cerradas'] += 1
             elif w > 1.7 and (i+v[7]) % 3 != 2 and libre > 3:
-                c = ce(.03); cuadro('estimado', 'detalleuv', 'aparador', (c[0], y0+1.28, c[1]), w, 2.3, u, n, (random.random(), random.random(), w/3.2)); c = ce(.06)
+                c = ce(.03); cuadro('estimado', 'detalleuv', 'aparador', (c[0], y0+1.28, c[1]), w, 2.3, u, n, (({0:0,6:0,10:0,21:0,11:0,2:1,5:1,14:1,16:1,25:1,4:3,27:3}.get(ti, 2)+4*random.randrange(9)+.5)/40, random.random(), w/3.2)); c = ce(.06)
                 for q in (-w/2, w/2): c2 = m(s+q, .06); caja('estimado', 'detalle', 'pintada', (c2[0], y0+1.35, c2[1]), (.14, 2.7, .14), u, per)
                 caja('estimado', 'detalle', 'pintada', (c[0], y0+.12, c[1]), (w, .24, .16), u, per); c = ce(.09); caja('estimado', 'detalle', 'pintada', (c[0], y0+2.74, c[1]), (w+.14, .56, .18), u, per, True)
-                c = ce(.19); cuadro('estimado', 'detalleuv', 'rotulo', (c[0], y0+2.74, c[1]), min(w, 2.2), min(w, 2.2)/4, u, n, (1,1,1), ((ti%2)*.5, (ti//2)*.125, (ti%2)*.5+.5, (ti//2)*.125+.125)); est['tiendas'] += 1; neo = (i*7+v[7]) % 5; cl = (1.0, .74, .45)
+                c = ce(.19); cuadro('estimado', 'detalleuv', 'rotulo', (c[0], y0+2.74, c[1]), min(w, 2.2), min(w, 2.2)/4, u, n, (1,1,1), ((ti%2)*.5, (ti//2)*.0625, (ti%2)*.5+.5, (ti//2)*.0625+.0625)); est['tiendas'] += 1; neo = (i*7+v[7]) % 5; cl = (1.0, .74, .45)
                 for q in np.linspace(-w*.38, w*.38, 4): c2 = m(s+q, .25); emite(c2[0], y0+1.5, c2[1], cl, .30)
                 NC = [(1,.16,.2),(.2,.8,1),(1,.7,.2),(1,.2,.7),(.3,1,.6),(1,.42,.12),(.5,.35,1),(1,.8,.5)]
-                if ti == 1 or neo in (0, 1, 3):
+                if ti == 1 or (ti in (2, 14, 16) and neo in (0, 1, 3)):
                     nx = (i*3+v[7]) % 8; al, an, yy, uvn = (1.0, 1.0, y0+3.9, (0, .875, .125, 1)) if ti == 1 else (3.0, .75, y0+5.3, (nx/8, 0, nx/8+.125, .5)); cn = (.25,1,.45) if ti == 1 else NC[nx]; q_ = m(s+w/2+.15, .55 if ti != 1 else .7)
                     for sg in (-1, 1): cuadro('estimado', 'detalleuv', 'neon', (q_[0]+u[0]*sg*.09, yy, q_[1]+u[1]*sg*.09), an, al, n, (u[0]*sg, u[1]*sg), (random.random(), 1, 1), uvn)
                     caja0('estimado', 'detalle', 'hierro', (q_[0], yy, q_[1]), (.15, al+.06, an+.06), u); caja0('estimado', 'detalle', 'hierro', (m(s+w/2+.15, .12)[0], yy+al*.3, m(s+w/2+.15, .12)[1]), (.05, .05, .3), u); emite(q_[0], yy, q_[1], cn, 1.5 if ti != 1 else .9, 2.6 if ti != 1 else 1.6); est['neones'] += 1
-                elif neo == 2 and w > 2: nx = (i+v[7]) % 4; c = m(s, .24); cuadro('estimado', 'detalleuv', 'neon', (c[0], y0+3.42, c[1]), 2.6, .97, u, n, (random.random(), 1, 1), ((nx%2)*.5, .5+(nx//2)*.1875, (nx%2)*.5+.5, .5+(nx//2)*.1875+.1875)); emite(c[0]+n[0]*.3, y0+3.4, c[1]+n[1]*.3, [(1,.25,.32),(1,.68,.2),(.25,.8,1),(1,.2,.5)][nx], 1.2, 2.2); est['neones'] += 1
+                elif ti in (5, 14) and neo == 2 and w > 2: nx = (i+v[7]) % 4; c = m(s, .24); cuadro('estimado', 'detalleuv', 'neon', (c[0], y0+3.42, c[1]), 2.6, .97, u, n, (random.random(), 1, 1), ((nx%2)*.5, .5+(nx//2)*.1875, (nx%2)*.5+.5, .5+(nx//2)*.1875+.1875)); emite(c[0]+n[0]*.3, y0+3.4, c[1]+n[1]*.3, [(1,.25,.32),(1,.68,.2),(.25,.8,1),(1,.2,.5)][nx], 1.2, 2.2); est['neones'] += 1
                 tiendas.append((ce(0), n, ti, libre, w, u))
-                if (i+v[7]) % 2 == 0 and libre > 4: tc = FIESTA[(v[7]+i) % 5]; c = ce(.2); cuadro('estimado', 'detalleuv', 'toldo', (c[0], y0+2.32, c[1]), w+.2, .42, u, n, tc, (0, 0, w/.36, 1), 1.15); c = m(s, 1.35); cuadro('estimado', 'detalleuv', 'toldo', (c[0], y0+2.02, c[1]), w+.2, .2, u, n, tc, (0, 0, w/.36, .2)); c = m(s, .75); caja('estimado', 'detalle', 'hierro', (c[0], y0+2.28, c[1]), (w+.2, .06, 1.1), u, choca=True, ver=False); est['toldos'] += 1
+                if (i+v[7]) % 2 == 0 and libre > 4: tc = FIESTA[(v[7]+i) % 5]; c = ce(.2); cuadro('estimado', 'detalleuv', 'toldo', (c[0], y0+2.32, c[1]), w+.2, .42, u, n, tc, (0, 0, w/.36, 1), 1.15); c = m(s, 1.35); cuadro('estimado', 'detalleuv', 'toldo', (c[0], y0+2.02, c[1]), w+.2, .2, u, n, tc, (0, 0, w/.36, .2)); c = m(s, .75); caja('estimado', 'detalle', 'hierro', (c[0], y0+2.28, c[1]), (w+.2, .06, 1.1), u, choca=True, ver=False); est['toldos'] += 1; TOL.append([*m(s, .75), y0+2.31, (w+.2)*abs(u[0])*.9+1.0*abs(u[1]), (w+.2)*abs(u[1])*.9+1.0*abs(u[0]), sec(*m(s, .75))])
             else:
-                if L > 5 and random.random() < .5: gx = random.randrange(6); c = m(min(s+1.9, L-1.2), .03); cuadro('estimado', 'detalleuv', 'pintadas', (c[0], y0+1.35, c[1]), 2.3, 1.15, u, n, (1,1,1), ((gx%3)/3, (gx//3)*.45+.05, (gx%3)/3+1/3, (gx//3)*.45+.45)); est['pintadas'] += 1
+                if L > 5 and random.random() < .14: gx = random.randrange(6); c = m(min(s+1.9, L-1.2), .03); cuadro('estimado', 'detalleuv', 'pintadas', (c[0], y0+1.35, c[1]), 2.3, 1.15, u, n, (1,1,1), ((gx%3)/3, (gx//3)*.45+.05, (gx%3)/3+1/3, (gx//3)*.45+.45)); est['pintadas'] += 1
                 w = 1.25; c = ce(.03); caja('estimado', 'detalle', 'madera_v', (c[0], y0+1.2, c[1]), (w, 2.4, .08), u, per); c = ce(.07); caja('estimado', 'detalle', 'piedra', (c[0], y0+2.5, c[1]), (w+.4, .22, .2), u, (1,1,1), True)
                 for q in (-w/2-.1, w/2+.1): c2 = m(s+q, .05); caja('estimado', 'detalle', 'piedra', (c2[0], y0+1.2, c2[1]), (.2, 2.4, .14), u)
                 for q in (-.28, .28): c2 = m(s+q, .08); caja('estimado', 'fino', 'pintada', (c2[0], y0+1.5, c2[1]), (.4, 1.1, .05), u, tuple(k*1.5 for k in per))
@@ -501,8 +569,8 @@ def hueco(v):
                     muro(x_, s_-an/2, yk if k else gmin, yk+PLANTA); muro(s_-an/2, s_+an/2, yk+2.42, yk+PLANTA); x_ = s_+an/2
                     if k == 0: muro(s_-an/2, s_+an/2, gmin, y+.02)
                     c = a+u*s_-n*.08; gi = math.atan2(-n[1], n[0]); rompe(c[0], yk+.02, c[1], (.05, 2.4, an), 'cristal', gi); ABE.append([c[0], yk+.02, c[1], n[0], n[1], k]); est['cristales que se rompen'] += 1
-                    for q_ in (-an/2, an/2): c2 = a+u*(s_+q_)+n*.03; caja('interior', 'detalle', 'pintada', (c2[0], yk+1.2, c2[1]), (.1, 2.45, .1), u, (.85,.55,.12))
-                    c2 = a+u*s_+n*.04; caja('interior', 'detalle', 'pintada', (c2[0], yk+2.46, c2[1]), (an+.2, .1, .14), u, (.85,.55,.12))
+                    for q_ in (-an/2, an/2): c2 = a+u*(s_+q_)+n*.03; caja('interior', 'detalle', 'pintada', (c2[0], yk+1.2, c2[1]), (.1, 2.45, .1), u, (.50,.36,.24))
+                    c2 = a+u*s_+n*.04; caja('interior', 'detalle', 'pintada', (c2[0], yk+2.46, c2[1]), (an+.2, .1, .14), u, (.50,.36,.24))
                     if k: c = a+u*s_+n*.4; caja('estimado', 'detalle', 'piedra', (c[0], yk-.06, c[1]), (an+.5, .14, .8), u, (1,1,1), True)
                 muro(x_, L, yk if k else gmin, yk+PLANTA)
                 if k and L > 1.6 and not blo(0, L): c = a+u*L/2+n*.1; caja('estimado', 'detalle', 'piedra', (c[0], yk-.07, c[1]), (L, .14, .22), u, col, True)
@@ -538,12 +606,74 @@ def abribles():
     for f, v in sorted(c_, key=lambda t: -t[0]):
         if len(out) < 34 and all(v[0].distance(o[0]) > 4 for o in out): out.append(v)
     return out
-AB = abribles(); ABI = {id(v) for v in AB}; print('edificios por dentro', len(AB))
+OBR = []
+def obra(v):
+    """Casa en construcción: estructura de hormigón sin fachada, llena de huecos, tablones, barras y ladrillo a medio poner."""
+    p, y, h = v[0], v[8], v[2]; K = max(3, int(round(h/PLANTA))); top = y+K*PLANTA; c0 = np.array(p.exterior.coords); gmin = float(suelo(c0[:,0], c0[:,1]).min())-.6
+    q = np.array(p.minimum_rotated_rectangle.exterior.coords)[:4]; d = q[1]-q[0]; Lx = np.linalg.norm(d); d /= Lx; w = q[3]-q[0]; Lz = np.linalg.norm(w); w /= Lz; dentro = p.buffer(-.35); cua = lambda c, a, b: Polygon([c+d*a+w*b, c-d*a+w*b, c-d*a-w*b, c+d*a-w*b]); HO = 'hormigon'
+    def losa_(pp, y0, y1):
+        for pz in piezas(pp, .3):
+            for q_ in convexos(pz): choque('parkour', [(a[0], yy, a[1]) for a in q_ for yy in (y0, y1)])
+            vv, tr = tria(pz); s_ = sec(*vv.mean(0)); add((s_, 'real', 'base', HO), [(a[0], y1, a[1]) for a in vv], tr, (1,1,1)); add((s_, 'real', 'base', HO), [(a[0], y0, a[1]) for a in vv], [(a, c_, b) for a, b, c_ in tr], (.8,.8,.8))
+            for r_ in anillos(pz):
+                for a, b in zip(r_[:-1], r_[1:]):
+                    L = math.dist(a, b)
+                    if L > .05: u = (b-a)/L; pared('real', HO, a, b, y0, y1, y1, (u[1], -u[0]), (.92,.92,.92))
+    nx, nz = max(2, int(Lx/4.6)+1), max(2, int(Lz/4.6)+1); cols = [q[0]+d*(.5+(Lx-1)*i/(nx-1))+w*(.5+(Lz-1)*k/(nz-1)) for i in range(nx) for k in range(nz)]; cols = [c for c in cols if dentro.contains(Point(c))]
+    hu = []; ran = random.Random(v[7])
+    for k in range(1, K+1):
+        c = cols[ran.randrange(len(cols))]+d*2.2+w*1.6 if cols else q.mean(0); hu.append(c)
+    losa_(p, gmin, y+.03)
+    for k in range(1, K+1):
+        c = hu[k-1]; pp = p.difference(cua(c, 1.5, 1.3))
+        if k == K: pp = pp.difference(cua(q.mean(0)+d*Lx*.28, Lx*.22, Lz))       # arriba, medio forjado sin poner
+        elif k % 2 == 0: pp = pp.difference(cua(q.mean(0)-d*Lx*.30, Lx*.09, Lz*.36))
+        losa_(pp, y+k*PLANTA-.24, y+k*PLANTA)
+        if dentro.contains(Point(c)): pon('palet', c[0]-d[0]*1.0, c[1]-d[1]*1.0, w, y+(k-1)*PLANTA+.03); pon('ladrillos', c[0]-d[0]*1.0, c[1]-d[1]*1.0, w, y+(k-1)*PLANTA+.18, 1.0); caja('parkour', 'detalle', 'madera_v', (c[0]+d[0]*.5, y+(k-1)*PLANTA+.55, c[1]+d[1]*.5), (1.1, 1.05, 1.1), d, (1,.85,.6), True)
+    for c in cols:
+        caja('real', 'base', HO, (c[0], (gmin+top-PLANTA*0)/2, c[1]), (.38, top-gmin, .38), d, (.95,.95,.95), True)
+        for a, b in ((-.12,-.12),(.12,-.12),(-.12,.12),(.12,.12)): e_ = c+d*a+w*b; prisma('parkour', 'detalle', 'hierro', (e_[0], top, e_[1]), .012, .012, 1.0, 4, (1.6,.9,.6))
+    for k in range(K):
+        yk = y+k*PLANTA+.03
+        for a, b in [(a, b) for i, a in enumerate(cols) for b in cols[i+1:] if 2.5 < math.dist(a, b) < 6.2 and min(abs((b-a)@d), abs((b-a)@w)) < .4]:      # barras entre pilares: cuelgue a 2,3 m
+            if ran.random() < .42: caja('parkour', 'detalle', 'pintada', ((a[0]+b[0])/2, yk+2.35, (a[1]+b[1])/2), (math.dist(a, b), .07, .07), (b-a)/math.dist(a, b), (.95,.62,.08), True); est['barras de obra'] += 1
+        for r_ in anillos(p):
+            for a, b in zip(r_[:-1], r_[1:]):
+                L = math.dist(a, b)
+                if L < 2.6: continue
+                u = (b-a)/L; n = np.array([u[1], -u[0]]); nb = tope(((a+b)/2+n*.6)[None])[0]
+                if nb > yk+1.5: c = (a+b)/2-n*.1; caja('real', 'base', 'ladrillo', (c[0], yk+PLANTA/2, c[1]), (L, PLANTA, .2), u, (1,1,1), True); continue
+                for i in range(max(1, int(L/2.6))):
+                    m_ = a+u*(L*(i+.5)/max(1, int(L/2.6)))-n*.14; t = ran.random(); wt = L/max(1, int(L/2.6))
+                    if t < .22: caja('parkour', 'detalle', 'ladrillo', (m_[0], yk+.55, m_[1]), (wt*.95, 1.1, .16), u, (1,1,1), True)
+                    elif t < .32: caja('parkour', 'detalle', 'ladrillo', (m_[0], yk+1.1, m_[1]), (wt*.55, 2.2, .16), u, (1,1,1), True)
+                    elif t < .62 and k:
+                        for yy in (.5, 1.0): caja('parkour', 'detalle', 'pintada', (m_[0], yk+yy, m_[1]), (wt, .05, .05), u, (.93,.35,.08), yy > .9)
+                    if k and t > .80: e_ = m_+n*1.35; caja('parkour', 'detalle', 'madera_v', (e_[0], yk-.02, e_[1]), (.34, .07, 3.0), u, (1,.9,.7), True); est['tablones al vacío'] += 1
+                if k == 1 and L > 5 and nb < y+1: c = (a+b)/2+n*1.1; cuadro('parkour', 'detalleuv', 'tela', (c[0], yk-.4, c[1]), L*.8, .8, u, n, (.95,.45,.08), inc=.6)
+        for _ in range(3):
+            a = q[0]+d*ran.uniform(1, Lx-1)+w*ran.uniform(1, Lz-1)
+            if dentro.buffer(-.6).contains(Point(a)) and math.dist(a, hu[k]) > 2.4 and (k == 0 or math.dist(a, hu[k-1]) > 2.4): nom = ran.choice(('saco', 'cono', 'ladrillos', 'saco', 'cono')); pon(nom, a[0], a[1], w, yk)
+    lados = [((a+b)/2, (b-a)/math.dist(a, b), math.dist(a, b)) for a, b in zip(*(lambda c: (c[:-1], c[1:]))(next(anillos(p)))) if math.dist(a, b) > 5]
+    for m_, u, L in sorted(lados, key=lambda t: -t[2])[:3]:
+        n = np.array([u[1], -u[0]])
+        if tope(np.array([m_+n*2, m_+n*4])).max() > y+1: continue
+        gy = float(suelo(*(m_+n*2))); frentes.append((m_-u*L/2, m_+u*L/2, u, n, L, gy, 9.0)); c = m_+n*1.6+u*(L/2-1.2); pon('hormigonera', c[0], c[1], n); c = m_+n*2.0-u*(L/2-2.0); pon('barrera', c[0], c[1], n); c = m_+n*2.2+u*.5; pon('foco', c[0], c[1], n, None, .55); emite(c[0], gy+2.0, c[1], (1,.95,.85), 1.4, 1.6)
+        for o in (-1.5, -.6, .4): c = m_+n*2.8+u*o; pon('cono', c[0], c[1], n)
+        break
+    OBR.append([round(float(q.mean(0)[0]), 1), round(y, 2), round(float(q.mean(0)[1]), 1), K, round(top, 2)]); est['casas en construcción'] += 1
+AB = abribles(); ABI = {id(v) for v in AB}; AOB = []
+for v in sorted(base0, key=lambda v: -v[0].area):
+    if len(AOB) < 6 and id(v) not in ABI and not v[9] and v[3] == 0 and 9 < v[2] < 26 and 80 < v[0].area < 520 and v[0].area/v[0].convex_hull.area > .72 and zona.buffer(-3).contains(v[0]) and all(v[0].distance(o[0]) > 45 for o in AOB):
+        if sum(math.dist(a, b) for a, b in zip(*(lambda c: (c[:-1], c[1:]))(next(anillos(v[0])))) if tope(np.array([(a+b)/2+np.array([(b-a)[1], -(b-a)[0]])/math.dist(a, b)*k for k in (1.2, 4)])).max() < v[8]+1) > 7: AOB.append(v)
+for v in AOB: v[2] = max(3, int(round(v[2]/PLANTA)))*PLANTA
+bt = STRtree([v[0] for v in base0]); topes = np.array([v[8]+v[2] for v in base0]); AOI = {id(v) for v in AOB}; print('edificios por dentro', len(AB))
 FIESTA = [(.85,.16,.12),(.95,.72,.12),(.12,.42,.62),(.20,.55,.28),(.92,.45,.12)]
 for v in base0+alto_v:
     if id(v) in ABI: hueco(v); continue
+    if id(v) in AOI: obra(v); continue
     p, b0, h, rh, rs = v[:5]; y = v[8]; top = y+h; alto = b0 > .5; YB = y
-    monu = v[9]; mat = 'mamposteria' if monu and not v[10] else 'piedra' if monu else 'esgrafiat' if (v[6]*7+3) % 5 == 0 else 'revoco'
+    monu = v[9]; mat = ('montjuic' if v[7] % 2 else 'mamposteria') if monu and not v[10] else 'piedra' if monu else ('esgrafiat' if (v[6]*7+3) % 6 == 0 else 'carreus' if (v[6]*5+1) % 5 < 2 else 'revoco')
     col = (1,.97,.9) if monu else TONOS[v[6]%len(TONOS) if v[6] >= 0 else v[7]%len(TONOS)]
     f = None
     if rh > 0: f = tejado(v, top)
@@ -590,7 +720,7 @@ for v in base0+alto_v:
                     c = A_-n*.3; prisma('estimado', 'detalle', 'piedra', (c[0], top, c[1]), .34, .30, 1.6, 4, choca=True); prisma('estimado', 'detalle', 'piedra', (c[0], top+1.6, c[1]), .42, .02, 2.4, 4)
 # --- trastos de azotea
 for v in base0:
-    if v[3] > 0 or v[9] or v[2] < 5: continue
+    if v[3] > 0 or v[9] or v[2] < 5 or id(v) in AOI: continue
     evita = v[12][0] if len(v) > 12 else None
     top = v[8]+v[2]; g = v[0].buffer(-1.6)
     if g.is_empty: continue
@@ -679,6 +809,15 @@ if cand:
     for sg in (-1, 1):
         for yy in np.arange(gy+2.2, gy+H-1, 2.2): c = m_+u*sg*(W_/2+1.1)+n*.42; caja('estimado', 'detalle', 'piedra', (c[0], yy, c[1]), (1.5, .22, .95), u, PI_, True)      # contrafuertes con salientes: se trepan
         c = m_+u*sg*(W_/2+1.1)+n*.35; caja('estimado', 'detalle', 'piedra', (c[0], gy+H/2, c[1]), (1.1, H, .7), u, PI_, True); prisma('estimado', 'detalle', 'piedra', (c[0], gy+H, c[1]), .6, .03, 4.6, 4); est['portada de la Catedral'] = 1
+    for sg in (-1, 1):
+        c = m_+u*sg*(L/2-1.7)+n*.9; HT = H+7; prisma('estimado', 'detalle', 'piedra', (c[0], gy-.3, c[1]), 1.75, 1.6, HT, 8, choca=True); prisma('estimado', 'detalle', 'piedra', (c[0], gy+HT-.3, c[1]), 1.85, .05, 11, 8)
+        for yy in np.arange(gy+3, gy+HT, 3.1): prisma('estimado', 'detalle', 'piedra', (c[0], yy, c[1]), 1.85, 1.95, .22, 8, choca=True)
+        for k in range(8):
+            a_ = math.pi*(k+.0)/4+math.pi/8; d_ = np.array([math.cos(a_), math.sin(a_)]); q_ = c+d_*1.72; prisma('estimado', 'detalle', 'piedra', (q_[0], gy, q_[1]), .17, .15, HT+.6, 4); prisma('estimado', 'detalle', 'piedra', (q_[0], gy+HT+.6, q_[1]), .22, .02, 1.9, 4)
+            a_ += math.pi/8; d_ = np.array([math.cos(a_), math.sin(a_)]); q_ = c+d_*1.52
+            for zz in np.arange(gy+4, gy+HT-4, 6.2): arco((-d_[1], d_[0]), tuple(q_), zz, .6, 4.2, d_, 'piedra', .2, (1,1,1))
+    for sg in (-1, 1):       # gablete calado sobre la portada
+        for k in range(14): f = k/14; c = m_+u*sg*(W_/2+.5)*(1-f)+n*.95; yy = gy+min(10.5, H*.55)*.72+f*(min(10.5, H*.55)*.62+2.2); caja('estimado', 'detalle', 'piedra', (c[0], yy, c[1]), (.62, .52, .36), u, (1,1,1), True, n=None); prisma('estimado', 'fino', 'piedra', (c[0], yy+.2, c[1]), .16, .05, .42, 4)
 # --- murallas, muros, vallas y árboles
 for e in E:
     t = e.get('tags', {}); ba = t.get('barrier')
@@ -701,6 +840,48 @@ for e in E:
             y = float(suelo(p.x, p.y)); arb += 1; prisma('real', 'detalle', 'madera_v', (p.x, y, p.y), .19, .13, 4.2, 7, choca=True)
             for _ in range(5):
                 a = random.uniform(0, 6.28); d = random.uniform(0, 1.1); r = random.uniform(1.1, 1.6); c = (p.x+d*math.cos(a), y+random.uniform(3.6, 4.8), p.y+d*math.sin(a)); prisma('real', 'detalle', 'hoja', c, r*.7, r, r*.7, 7); prisma('real', 'detalle', 'hoja', (c[0], c[1]+r*.7, c[2]), r, r*.35, r*.8, 7)
+# --- patios cerrados: ni calles, ni coches, ni cables (son interiores o secretos)
+_li = sorted(piezas(zona.buffer(6).difference(OC.buffer(.05)), 3), key=lambda g: -g.area); CERR = unary_union(_li[1:]) if len(_li) > 1 else Polygon(); CERB = CERR.buffer(.5); shapely.prepare(CERR); shapely.prepare(CERB); print('patios cerrados', len(_li)-1, round(CERR.area), 'm2')
+frentes[:] = [f for f in frentes if not CERB.contains(Point((f[0]+f[1])/2+f[3]*1.5))]; tiendas[:] = [t_ for t_ in tiendas if not CERB.contains(Point(np.array(t_[0])+np.array(t_[1])*1.5))]
+# --- PARQUES de parkour
+from shapely.ops import polylabel as _pl
+PARK = []; RES = Polygon()
+_, _v, mpp, upp, npp, _L = max(cand, key=lambda c: c[0]) if cand else (0, 0, np.zeros(2), np.array([1.,0]), np.array([0,-1.]), 0)
+VIS0 = Polygon([mpp-upp*12, mpp+upp*12, mpp+upp*24+npp*62, mpp-upp*24+npp*62]); hue = libre.intersection(zona.buffer(-3)).difference(OC.buffer(3)).difference(CZ.buffer(2)).difference(VIS0)
+for _ in range(4):
+    gs = piezas(hue.buffer(-.5), 150); best = None
+    for g in gs:
+        c = np.array(_pl(g, 1).coords[0]); R = g.exterior.distance(Point(c))
+        if best is None or R > best[1]: best = (c, R)
+    if best is None or best[1] < 8.2: break
+    c, R = best; hx, hz_ = min(13.0, R*.80), min(9.5, R*.58); PARK.append((c, hx, hz_)); hue = hue.difference(Point(c).buffer(R+26)); RES = RES.union(box(c[0]-hx-1.5, c[1]-hz_-1.5, c[0]+hx+1.5, c[1]+hz_+1.5))
+def parque(c, hx, hz_, idx):
+    X = (1.0, 0.0); Z = (0.0, 1.0); g_ = lambda a, b: float(suelo(c[0]+a, c[1]+b)); gx, gz = np.meshgrid(np.linspace(-hx, hx, 9), np.linspace(-hz_, hz_, 7)); Y = max(g_(a, b) for a, b in zip(gx.ravel(), gz.ravel()))+.06; lo = min(g_(a, b) for a, b in zip(gx.ravel(), gz.ravel())); CO = [(.36,.62,.74),(.93,.58,.30),(.45,.70,.48),(.80,.42,.46)][idx % 4]
+    def bl(a, b, h, sx, sz, col=(1,1,1), mat='hormigon', y0=0.0): caja('parkour', 'detalle', mat, (c[0]+a, Y+y0+h/2, c[1]+b), (sx, h, sz), X, col, True)
+    def ba(a0, b0, a1, b1, h, patas=True, r=.03):
+        cable('parkour', (c[0]+a0, c[1]+b0), (c[0]+a1, c[1]+b1), Y+h, 'cromo_o', r)
+        if patas:
+            for a, b in ((a0, b0), (a1, b1)): prisma('parkour', 'detalle', 'cromo_o', (c[0]+a, Y, c[1]+b), .045, .045, h+.03, 8, choca=True)
+    caja('parkour', 'detalle', 'caucho', (c[0], (Y+lo-.5)/2, c[1]), (2*hx, Y-lo+.5, 2*hz_), X, CO, True)
+    e = min(1.0, hx/12)
+    # línea de precisiones que sube, muros, barras, monos, laberinto de vallas y cubo con ventana
+    for i, h in enumerate((.45, .8, 1.15, 1.5, 1.85, 2.2)): bl((-hx+1.4+i*2.3*e), -hz_+1.0, h, .75, .75)
+    bl(-hx+1.0, 0, 3.4, .35, 6.0*e, (.95,.95,.95)); bl(-hx+3.6*e+.3, 1.2, 2.5, .35, 4.4*e, (.95,.95,.95)); bl(-hx+2.2*e, hz_-1.0, 1.1, 2.2*e, .5)      # pasillo de tic-tac
+    for i in range(4): ba(-.8+i*2.5*e, -1.9, -.8+i*2.5*e, .5, 2.55+(i % 2)*.35)      # barras encadenadas
+    for b in (1.5, 2.9): ba(-2.4*e, b, 3.0*e, b, .95+.35*(b > 2))      # barandillas de equilibrio
+    for i in range(6): ba(4.4*e+i*.75, 2.2, 4.4*e+i*.75, 3.6, 2.45, False, .024)      # escalera de mono
+    for b in (2.2, 3.6): ba(4.2*e, b, 4.6*e+4.2, b, 2.5, True, .035)
+    for i in range(3): bl(-1.6*e+i*3.0*e, hz_-1.1, .9+.15*i, 1.9*e, .4)      # vallas seguidas
+    bx_ = hx-2.0; bl(bx_, hz_-2.4, .75, 2.4, 2.4); bl(bx_, hz_-3.4, 1.25, 2.4, .4, y0=.75+0); bl(bx_, hz_-1.4, 1.25, 2.4, .4, y0=.75); bl(bx_, hz_-2.4, .3, 2.4, 2.4, y0=2.0)      # cubo con ventana
+    for sg in (0, 1): bl(hx-1.2-sg*1.6, -hz_+3.0, 1.0+sg*1.0, 1.5, 2.2)
+    for k in range(5): caja('parkour', 'detalle', 'pintada', (c[0]-hx+.2, Y+.5+k*.02, c[1]-hz_+1+k*(2*hz_-2)/4), (.05, .05, .05), X, (1,1,1))
+    for a, b, gi, wq, hq in ((-hx+1.0-.18, 0, 0, 3.2, 1.6), (-hx+3.6*e+.3+.18, 1.2, 3, 3.0, 1.5)):
+        n = (-1.0, 0.0) if a < -hx+1.5 else (1.0, 0.0); cuadro('parkour', 'detalleuv', 'pintadas', (c[0]+a, Y+1.35, c[1]+b), wq, hq, Z, n, (1,1,1), ((gi%3)/3, (gi//3)*.45+.05, (gi%3)/3+1/3, (gi//3)*.45+.45))
+    for a, b in ((-hx+.4, -hz_+.4), (hx-.4, -hz_+.4), (hx-.4, hz_-.4), (-hx+.4, hz_-.4)): prisma('parkour', 'detalle', 'hierro', (c[0]+a, Y, c[1]+b), .07, .05, 5.0, 8, choca=True); prisma('parkour', 'detalle', 'farol', (c[0]+a, Y+5.0, c[1]+b), .16, .22, .3, 8); emite(c[0]+a, Y+4.8, c[1]+b, (1,.88,.70), 2.0, 1.8)
+    for k in range(4): q = c+np.array([random.uniform(-hx*.6, hx*.6), random.uniform(-hz_*.5, hz_*.2)]); pon('pelota', q[0], q[1], (0, 1), Y+.0) if k < 2 else pon('cono', q[0], q[1], (0, 1), Y)
+    for b in (-1, 1): pon('banco', c[0]+b*hx*.4, c[1]+hz_+1.0, (0, 1), g_(b*hx*.4, hz_+1.0))
+    est['parques de parkour'] += 1; return [round(float(q), 2) for q in (c[0], Y, c[1], hx, hz_)]
+PQ = [parque(*p_, i) for i, p_ in enumerate(PARK)]
 # --- PARKOUR: cables, farolas y mástiles
 red = []
 def ray(o, d, mx, H):
@@ -731,7 +912,7 @@ for e in E:
         s = 1.2; k = 0
         while s < ls.length-.6:
             a, b = ls.interpolate(max(s-.4, 0)), ls.interpolate(min(s+.4, ls.length)); m_ = ls.interpolate(s); q = np.array([m_.x, m_.y]); d = np.array([b.x-a.x, b.y-a.y]); d /= max(np.linalg.norm(d), 1e-6); w = np.array([-d[1], d[0]]); s += 3.3
-            if any(math.dist(q, h_) < 2.7 for h_ in hechos) or tope(q[None])[0] > -50 or (altos.area and Point(q).distance(altos) < 1.6): continue
+            if RES.contains(Point(q)) or RES.distance(Point(q)) < 2.4 or CERR.contains(Point(q)) or any(math.dist(q, h_) < 2.7 for h_ in hechos) or tope(q[None])[0] > -50 or (altos.area and Point(q).distance(altos) < 1.6): continue
             y = float(suelo(*q)); Y = y+3.1; r1, r2 = ray(q, w, 24, Y+.3), ray(q, -w, 24, Y+.3); hechos.append(q); nt += 1; k += 1
             if r1 and r2 and r1[0]+r2[0] < 34 and r1[0]+r2[0] > 1.6:
                 A_, B_ = q+w*(r1[0]+.05), q-w*(r2[0]+.05); M = (A_+B_)/2; cable('parkour', A_, B_, Y); est['cables de calle'] += 1; red.append((M, Y, 'barra', w))
@@ -805,7 +986,9 @@ for A_, B_, u, n, l, gy, lib in sorted(frentes, key=lambda f: -f[4]):
     est['andamios'] += 1
 # la grúa, en el claro más grande
 from shapely.ops import polylabel
-gr = max(piezas(libre.intersection(zona).buffer(-1)), key=lambda g: g.area); gc = np.array(polylabel(gr, 1).coords[0]); gy = float(suelo(*gc)); HG = 27.0; cat_ = next(x for x in [unary_union([v[0] for v in base0 if v[10]]).centroid]); dg = np.array([cat_.x, cat_.y])-gc; dg /= np.linalg.norm(dg); wg = np.array([-dg[1], dg[0]]); AM = (.93,.66,.08)
+VISTA = Polygon()
+if cand: _, v_, mp_, up_, np_, L_ = max(cand, key=lambda c: c[0]); VISTA = Polygon([mp_-up_*9, mp_+up_*9, mp_+up_*24+np_*75, mp_-up_*24+np_*75])      # delante de la Catedral se ve la Catedral
+gr = max(piezas(libre.intersection(zona).difference(VISTA.buffer(6)).difference(RES.buffer(6)).buffer(-1)), key=lambda g: g.area); gc = np.array(polylabel(gr, 1).coords[0]); gy = float(suelo(*gc)); HG = 27.0; cat_ = next(x for x in [unary_union([v[0] for v in base0 if v[10]]).centroid]); dg = np.array([cat_.x, cat_.y])-gc; dg /= np.linalg.norm(dg); wg = np.array([-dg[1], dg[0]]); AM = (.93,.66,.08)
 caja('parkour', 'detalle', 'piedra', (gc[0], gy+.45, gc[1]), (3.6, .9, 3.6), dg, choca=True)
 for a in (-.7, .7):
     for b in (-.7, .7): c = gc+dg*a+wg*b; caja('parkour', 'lejos', 'pintada', (c[0], gy+HG/2, c[1]), (.13, HG, .13), dg, AM)
@@ -828,7 +1011,7 @@ gra = collections.defaultdict(dict)
 for l_, _ in EJES:
     c = [tuple(np.round(q, 1)) for q in l_.coords]
     for a, b in zip(c[:-1], c[1:]):
-        d = math.dist(a, b); q_ = np.array(a)+np.outer(np.linspace(0, 1, max(3, int(d))), np.array(b)-np.array(a)); q_ = q_+desp(q_); d *= 1+40*(tope(q_).max() > -50); gra[a][b] = d; gra[b][a] = d
+        d = math.dist(a, b); q_ = np.array(a)+np.outer(np.linspace(0, 1, max(3, int(d))), np.array(b)-np.array(a)); q_ = q_+desp(q_); d *= 1+40*(tope(q_).max() > -50 or any(RES.contains(Point(o_)) or CERR.contains(Point(o_)) for o_ in q_)); gra[a][b] = d; gra[b][a] = d
 def camino(a, b):
     D_, Q = {a: 0}, [(0, a, None)]; an_ = {}
     while Q:
@@ -851,6 +1034,7 @@ for k in list(gra):
         for m in gra[x]:
             if m not in vis: vis[m] = k; pila.append(m)
 gran = collections.Counter(vis.values()).most_common(1)[0][0]; nodos = np.array([k for k in gra if vis[k] == gran]); rec = []; paradas = []
+def rumbo(b): return np.array([math.sin(b)*COSG-math.cos(b)*SENG, -(math.sin(b)*SENG+math.cos(b)*COSG)])
 def sitio_r(t): return next((np.array((bl[v[6]][0] if v[6] >= 0 else xz_r(Point(0, 0))).centroid.coords[0]) for v in V if t in (dato(v).get('name', '')+v[5].get('name', ''))), None)
 for t in ('Sant Felip Neri', "Casa de l'Ardiaca", 'Pia Almoina', 'Excursionista', 'Pont del Bisbe', 'Casa Vives', 'Sant Felip Neri'):
     q = sitio_r(t)
@@ -866,7 +1050,7 @@ def aparta(L):      # la ruta va por un lado de la calle: el centro es de las fa
         a, b = (np.array(L.interpolate(min(max(k+e, 0), L.length)).coords[0]) for e in (-1.5, 1.5)); d = b-a; d /= max(np.linalg.norm(d), 1e-6); w = np.array([-d[1], d[0]]); c = (a+b)/2; mej = None
         for e in (1.3, 1.7, 1.0, .6, 0, -.6):
             p_ = c+w*e
-            if tope(np.array([p_, p_+w*.6, p_-w*.6, p_+d*.6, p_-d*.6])).max() > -50: continue
+            if RES.contains(Point(p_)) or tope(np.array([p_, p_+w*.6, p_-w*.6, p_+d*.6, p_-d*.6])).max() > -50: continue
             h = min((math.dist(p_, q) for q in obst), default=9)
             if mej is None or min(h, 1.1) > mej[0]+.05: mej = (min(h, 1.1), p_)
         o.append(mej[1] if mej else c)
@@ -883,12 +1067,13 @@ for q in np.arange(4, RT.length, 7.0):
         P_ = [c+d*.55, c+d*.25, c+w*sg*.6-d*.35, c+w*sg*.6-d*.05]; vs = [(x[0], float(suelo(*x))+.025, x[1]) for x in P_]; nn = np.cross(np.subtract(vs[1], vs[0]), np.subtract(vs[2], vs[0])); add((sec(*c), 'parkour', 'detalle', 'pintura'), vs, [(0,1,2),(0,2,3)] if nn[1] > 0 else [(0,2,1),(0,3,2)], (.98,.76,.10))
 # --- AMBIENTE: la calle amueblada
 pas_ = [np.array(q[0]) for q in red if q[2] != 'cruce' and q[2] != 'grua']; PT = shapely.STRtree([Point(q) for q in pas_]); POS = [f for f in fars]
+shapely.prepare(VISTA); shapely.prepare(RES); shapely.prepare(RT)
 def cabe(q, rr, eje=1.5):
     if not zona.buffer(-1.5).contains(Point(q)) or tope(np.array([q, q+[rr, 0], q-[rr, 0], q+[0, rr], q-[0, rr]])).max() > -50: return False
     if any(math.hypot(q[0]-o[0], q[1]-o[1]) < rr+o[2] for o in OCU2): return False
-    if RT.distance(Point(q)) < rr+1.5: return False        # el carril de la ruta, libre
+    if RT.distance(Point(q)) < rr+1.5 or VISTA.contains(Point(q)) or CERR.contains(Point(q)) or RES.distance(Point(q)) < rr+.3: return False        # el carril de la ruta, libre
     return PT.query(Point(q).buffer(rr+eje), predicate='intersects').size == 0
-OCU2 = [(*f, 1.0) for f in fars]+[(gc[0], gc[1], 3.5)]+[(*a, 5.0) for a in andas]+[(a[0]+a[3]*o, a[2]+a[4]*o, 1.5) for a in ABE if a[5] == 0 for o in (1.2, 3.4)]; CZB = CZ.buffer(.8)
+OCU2 = [(*f, 1.0) for f in fars]+[(gc[0], gc[1], 3.5)]+[(o[0], o[2], 1.0) for o in []]+[(*a, 5.0) for a in andas]+[(a[0]+a[3]*o, a[2]+a[4]*o, 1.5) for a in ABE if a[5] == 0 for o in (1.2, 3.4)]; CZB = CZ.buffer(.8)
 def mete(nom, q, rr, n, eje=1.5, **k):
     if not cabe(q, rr, eje) or (not CZ.is_empty and CZB.contains(Point(q))): return False
     OCU2.append((q[0], q[1], rr)); pon(nom, q[0], q[1], n, **k); return True
@@ -898,7 +1083,7 @@ for c, n, ti, lib, w, u in tiendas:
     if lib < 5: continue
     if ti == 3: mete('flores', c+n*.75+u*w*.2, .9, n, 0); mete('flores', c+n*.75-u*w*.45, .9, n, 0)
     elif ti == 6: mete('fruta', c+n*.75, .9, n, 0); mete('fruta', c+n*.75+u*1.95, .9, n, 0)
-    elif ti in (2, 5, 10, 11, 14):
+    elif ti in (2, 5, 10, 11, 14, 16):
         pc = PARA[(ti+int(c[0])) % 4]; mete('pizarra', c+n*.8+u*(w/2+.2), .35, n, 0)
         for o in (-1.5, 1.5):
             q = c+n*2.3+u*o
@@ -906,6 +1091,19 @@ for c, n, ti, lib, w, u in tiendas:
                 for a in (0, 2.1, 4.2): g_ = np.array([math.cos(a+o), math.sin(a+o)]); pon('silla', *(q+g_*.68), -g_)
                 if o < 0: x = q+u*1.5; pon('sombrilla', x[0], x[1], n, col=pc)
     else: mete(random.choice(('jardinera', 'pizarra', 'jardinera')), c+n*.7+u*(w/2+.1), .5, n, 0)
+COLO = [(.86,.87,.88),(.08,.09,.10),(.55,.57,.60),(.62,.08,.07),(.10,.20,.42),(.90,.88,.80),(.18,.30,.24),(.93,.75,.08)]
+esq = 0
+for A_, B_, u, n, l, gy, lib in sorted(frentes, key=lambda f: -f[4]):
+    if lib < 7 or l < 9: continue
+    esq += 1
+    if esq % 2 == 0:      # fila de coches aparcados en paralelo
+        for q in np.arange(3.0, l-2.4, 5.6):
+            nom = random.choices(('turismo', 'ranchera', 'taxi', 'furgoneta', 'coche_tapado'), (5, 3, 2, 2, .5))[0]; c = A_+u*q+n*5.4
+            if all(cabe(c+u*o, 1.1, .1) for o in (-1.6, 0, 1.6)): [OCU2.append((*(c+u*o), 1.2)) for o in (-1.6, 0, 1.6)]; pon(nom, c[0], c[1], u if random.random() < .8 else -u, col=(.95,.72,.05) if nom == 'taxi' else (1,1,1) if nom == 'coche_tapado' else random.choice(COLO)); est['coches'] += 1
+    elif esq % 4 == 1:    # motos en batería
+        for q in np.arange(2.0, min(l-1, 9), 1.15): mete('moto', A_+u*q+n*3.9, .5, n, .3, col=random.choice(COLO)) if random.random() < .75 else None
+    c = A_+u*(l*.5+1.3)+n*2.9; mete(random.choice(('mupi', 'banderola', 'banderola', 'senal')), c, .7, u, .4, col=(random.randrange(8)/8+.03, 1, 1))
+    for q in np.arange(random.uniform(1, 6), l, 13): mete('bolsa', A_+u*q+n*.8, .5, n, 0)
 for A_, B_, u, n, l, gy, lib in frentes:
     if lib < 6: continue
     for q in np.arange(random.uniform(1, 4), l, 8.5): mete('platano', A_+u*q+n*4.2, .7, n, .9, e=random.uniform(.85, 1.15), col=(random.uniform(.9, 1.1),)*3)
@@ -921,8 +1119,50 @@ for A_, B_, u, n, l, gy, lib in frentes:
     for q in np.arange(random.uniform(2, 9), l, 21): c = A_+u*q+n*.5; nom = random.choice(('armario', 'cubo', 'cubo')); mete(nom, c, .4, n, 0) if tope(np.array([c]))[0] < -50 else None
 for q in pas_[::11]:
     c = q+np.array([.9, .5]); y = float(suelo(*c)); INST[sec(*c)]['vapor'].append([round(float(w_), 3) for w_ in (c[0], y, c[1], random.random()*6.28, random.uniform(.8, 1.3), 1, 1, 1)]); prisma('ambiente', 'detalle', 'hierro', (c[0], y-.02, c[1]), .34, .34, .035, 12)
+from PIL import ImageDraw as _ID, ImageFont as _IF
+noms = []; ejd = [(deforma(l_, 4), nm) for l_, nm in EJES if nm]; ejt = STRtree([a for a, _ in ejd]); placas = []
+for A_, B_, u, n, l, gy, lib in frentes:
+    for q in ([1.0, l-1.0] if l > 9 else [l/2]):
+        c = A_+u*q; k = int(ejt.nearest(Point(c+n*3))); nm = ejd[k][1]
+        if ejd[k][0].distance(Point(c)) > 16: continue
+        cn = [(a, b) for a, b, k_ in placas if k_ == nm]
+        if any(math.dist(c, a) < 26 for a, _ in cn): continue
+        if nm not in noms: noms.append(nm)
+        placas.append((c, n, nm)); i_ = noms.index(nm); y_ = float(suelo(*(c+n))); cuadro('estimado', 'detalleuv', 'placa', (c[0]+n[0]*.17, y_+3.42, c[1]+n[1]*.17), 1.5, .47, u, n, (1,1,1), ((i_%2)*.5, (i_//2)/32, (i_%2)*.5+.5, (i_//2+1)/32)); caja0('estimado', 'detalle', 'piedra', (c[0]+n[0]*.07, y_+3.42, c[1]+n[1]*.07), (1.56, .53, .18), u)
+est['placas de calle'] = len(placas); im_ = Image.new('RGB', (1024, 2560), (228, 224, 214)); dr_ = _ID.Draw(im_); fu_ = sys.argv[10] if len(sys.argv) > 10 else None
+for i_, nm in enumerate(noms[:64]):
+    a, b = nm.split(' ', 1) if ' ' in nm else ('', nm); b = b.replace('de la ', 'DE LA ').replace('dels ', 'DELS ').replace('del ', 'DEL ').replace('de ', 'DE '); x, y_ = (i_%2)*512, (i_//2)*80; dr_.rectangle((x+3, y_+3, x+508, y_+76), outline=(40, 40, 44), width=2)
+    for t_, yy, sz in ((a.upper(), 20, 26), (b.upper(), 52, 42)):
+        f = _IF.truetype(fu_, sz) if fu_ else _IF.load_default(sz)
+        while f.getlength(t_) > 480: sz -= 2; f = _IF.truetype(fu_, sz) if fu_ else _IF.load_default(sz)
+        dr_.text((x+256, y_+yy), t_, font=f, fill=(24, 24, 30), anchor='mm')
+im_.save(OUT+'/mapa_placas.png'); print('calles con placa', len(noms), noms[:6])
+# semáforos y pasos de cebra donde hay calzada
+sem = []
+if not CZ.is_empty:
+    for l_, nm in EJES:
+        g = deforma(l_, 4)
+        if not CZ.buffer(-1).intersects(g): continue
+        for q in np.arange(6, g.length-3, 30):
+            a, b = (np.array(g.interpolate(k).coords[0]) for k in (q-.5, q+.5)); d = (b-a)/np.linalg.norm(b-a); w = np.array([-d[1], d[0]]); c = (a+b)/2
+            if not CZ.contains(Point(c)) or any(math.dist(c, o) < 26 for o in sem) or not zona.contains(Point(c)): continue
+            sem.append(c); W2 = [next((k for k in np.arange(0, 16, .25) if not CZ.contains(Point(c+w*sg*k))), 6) for sg in (1, -1)]
+            for sg, k in ((1, W2[0]), (-1, W2[1])):
+                p_ = c+w*sg*(k+.6)
+                if tope(p_[None])[0] < -50: pon('semaforo', p_[0], p_[1], -w*sg); OCU2.append((*p_, .5))
+            for k in np.arange(-W2[1]+.5, W2[0]-.3, 1.0): o = c+w*k; vs = [(*(lambda z: (z[0], float(suelo(*z))-.13+.012, z[1]))(o+w*x_*.25+d*z_*1.5),) for x_, z_ in ((-1,-1),(1,-1),(1,1),(-1,1))]; nn = np.cross(np.subtract(vs[1], vs[0]), np.subtract(vs[2], vs[0])); add((sec(*o), 'ambiente', 'detalle', 'blanco'), vs, [(0,1,2),(0,2,3)] if nn[1] > 0 else [(0,2,1),(0,3,2)], (.85,.85,.83))
+            est['pasos de cebra'] += 1
+        for q in np.arange(1, g.length-2, 6):
+            a, b = (np.array(g.interpolate(k).coords[0]) for k in (q, q+2.6)); 
+            if CZ.buffer(-2).contains(Point((a+b)/2)) and all(math.dist(a, o) > 4 for o in sem): w = np.array([-(b-a)[1], (b-a)[0]])/max(math.dist(a, b), .1)*.07; vs = [(z[0], float(suelo(*z))-.13+.012, z[1]) for z in (a-w, b-w, b+w, a+w)]; nn = np.cross(np.subtract(vs[1], vs[0]), np.subtract(vs[2], vs[0])); add((sec(*a), 'ambiente', 'detalle', 'blanco'), vs, [(0,1,2),(0,2,3)] if nn[1] > 0 else [(0,2,1),(0,3,2)], (.85,.85,.83))
+# esculturas sobre pedestal en las plazas
+lug = zona.buffer(-6).difference(CERR).difference(OC.buffer(6)).difference(CZ.buffer(3)).difference(RES.buffer(3)); ESC = []
+for nom, esc, hp in (('drac', 1.25, .35), ('e_caballo', 13.0, 1.1), ('e_gotica', 1.5, 1.2), ('e_gato', 7.5, .7), ('e_ballena', 2.2, .9), ('e_toro', 5.0, 1.2)):
+    ops = [np.array(_pl(g, 1).coords[0]) for g in piezas(lug.difference(unary_union([Point(o).buffer(22) for o in ESC]) if ESC else Polygon()), 20)]; ops = [o for o in ops if cabe(o, 1.6, .4)]
+    if not ops: continue
+    c = ops[0]; ESC.append(c); y_ = float(suelo(*c)); r_ = 2.6 if nom == 'drac' else 1.25; OCU2.append((*c, r_+.6)); prisma('ambiente', 'detalle', 'piedra', (c[0], y_-.3, c[1]), r_*1.15, r_*1.1, .45, 12, choca=True); prisma('ambiente', 'detalle', 'piedra', (c[0], y_+.15, c[1]), r_, r_*.94, hp, 12, choca=True); pon(nom, c[0], c[1], (0, 1) if random.random() < .5 else (1, 0), y_+.15+hp, esc); est['esculturas'] += 1
 # plazas
-pl = zona.buffer(-4).difference(OC.buffer(9)).difference(CZ.buffer(3)); 
+pl = zona.buffer(-4).difference(CERR).difference(OC.buffer(9)).difference(CZ.buffer(3)); 
 for g in piezas(pl, 60):
     q = np.array(polylabel(g, 1).coords[0]); mete('fuente', q, 2.4, (0, 1), .3); x0, z0, x1, z1 = g.bounds; nq = 0
     for a in np.arange(x0, x1, 5.2):
@@ -930,11 +1170,39 @@ for g in piezas(pl, 60):
             q = np.array([a+random.uniform(-.8, .8), b+random.uniform(-.8, .8)])
             if not g.contains(Point(q)): continue
             fila = int(b//5.2) % 4; ang = random.choice(((0, 1), (0, -1)))
-            if fila == 0: mete('puesto', q, 1.9, ang, .8, col=random.choice([(.93,.90,.82),(.80,.22,.18),(.22,.42,.55),(.93,.72,.28)]))
+            if fila == 0 and random.random() < .3: mete(random.choice(('flores', 'fruta')), q, 1.1, ang, .8)
+            elif fila == 0: mete('puesto', q, 1.9, ang, .8, col=random.choice([(.93,.90,.82),(.80,.22,.18),(.22,.42,.55),(.93,.72,.28)]))
             elif fila == 2: mete(random.choices(('palmera', 'naranjo', 'platano'), (2, 3, 3))[0], q, .9, ang, .9, e=random.uniform(.9, 1.1))
             else:
                 nom = random.choices(('banco', 'jardinera', 'quiosco', 'naranjo', 'papelera', None), (4, 3, 1, 3, 2, 3))[0]
                 if nom: mete(nom, q, 1.9 if nom == 'quiosco' else 1.0, ang, .8)
+# --- SITIOS SECRETOS: datos; el acertijo lo lleva bcn_secretos.gd
+cu = max((v for v in base0 if v[10]), key=lambda v: v[2]); tor = [v for v in base0 if v[10] and v[2] > 34 and v is not cu]; SECR = {}
+uni = unary_union([v[0].buffer(.05) for v in base0 if v[10] or 'capella' in dato(v).get('name', '').lower() or 'canonges' in dato(v).get('name', '').lower()]); pat = [Polygon(r_) for g in piezas(uni) for r_ in g.interiors if 60 < Polygon(r_).area < 900]
+print('patios de la Catedral', [(round(p.area), [round(q) for q in p.centroid.coords[0]]) for p in pat])
+if pat:
+    pat = [g for p in pat for g in piezas(p.difference(OC), 40)]; print('patios libres', [(round(p.area), [round(q) for q in p.representative_point().coords[0]]) for p in pat]); cl = max(pat, key=lambda p: p.area/p.convex_hull.area*min(p.area, 320)/320-(.5 if math.dist(p.centroid.coords[0], cu[0].centroid.coords[0]) < 12 else 0)); q = np.array(cl.minimum_rotated_rectangle.exterior.coords)[:4]; ce = np.array(_pl(cl, .5).coords[0]); alr = [v for v in base0 if v[0].distance(cl) < .3]; yr_ = min(v[8]+v[2] for v in alr); ys = float(suelo(*ce)); u = q[1]-q[0]; lu_ = np.linalg.norm(u); u /= lu_; w = q[3]-q[0]; lw = np.linalg.norm(w); w /= lw
+    SECR['claustro'] = [*ce, ys, yr_, *u, lu_, lw, *q.mean(0)]; pon('fuente', ce[0], ce[1], (0, 1), ys, 1.1)
+    for a, b in ((.3,.3),(-.3,.3),(.3,-.3),(-.3,-.3)): c = q.mean(0)+u*lu_*a+w*lw*b; cl.contains(Point(c).buffer(.8)) and pon(random.choice(('palmera', 'naranjo')), c[0], c[1], (0, 1), float(suelo(*c)))
+az_ = [v for v in base0 if v[3] == 0 and not v[9] and v[2] > 11 and v[0].area > 70 and zona.buffer(-10).contains(v[0]) and id(v) not in AOI and id(v) not in ABI]; dirr = {'mar': rumbo(math.radians(135)), 'montana': rumbo(math.radians(315)), 'ciudad': rumbo(math.radians(45))}; cc_ = np.array(cu[0].centroid.coords[0]); SECR['campanas'] = []
+for nm_, d_ in dirr.items():
+    if not az_: break
+    v = max(az_, key=lambda v: (np.array(v[0].centroid.coords[0])-cc_)@d_/max(math.dist(v[0].centroid.coords[0], cc_), 1)*3.0-abs(math.dist(v[0].centroid.coords[0], cc_)-85)/140); az_.remove(v); c = np.array(_pl(v[0], .5).coords[0]); y_ = v[8]+v[2]; SECR['campanas'].append([*c, y_, nm_])
+    for sg in (-1, 1): caja('ambiente', 'detalle', 'piedra', (c[0]+sg*.95, y_+1.5, c[1]), (.35, 3.0, .5), (1.0, 0.0), (1,1,1), True)
+    caja('ambiente', 'detalle', 'piedra', (c[0], y_+3.1, c[1]), (2.6, .35, .7), (1.0, 0.0), (1,1,1), True); pon('campana', c[0], c[1], (0, 1), y_+1.75, 1.6)
+def _pt(k): pass
+gr_ = sorted([v for v in AB if v[2] < 17], key=lambda v: -v[0].area)
+if gr_:
+    v = gr_[len(gr_)//2]; a_ = [a for a in ABE if v[0].distance(Point(a[0], a[2])) < .4]; SECR['cambra'] = {'puertas': a_, 'centro': [*v[0].representative_point().coords[0], v[8], v[2]]}; c = np.array(v[0].representative_point().coords[0]); pon('drac', c[0], c[1], (0, 1), v[8]+.03, .62)
+    ce = np.array(v[0].centroid.coords[0]); lv = sorted([v2 for v2 in base0 if v2[3] == 0 and v2[2] > 8 and not v2[9] and v2[0].area > 45 and 18 < math.dist(v2[0].centroid.coords[0], ce) < 95 and id(v2) not in AOI], key=lambda v2: math.dist(v2[0].centroid.coords[0], ce)); el = []
+    for v2 in lv:
+        c = np.array(_pl(v2[0], .5).coords[0])
+        if all(math.dist(c, o[:2]) > 22 for o in el): el.append([*c, v2[8]+v2[2]])
+        if len(el) == 3: break
+    SECR['palancas'] = el
+nod = [p_ for p_ in pas_ if cabe(p_+np.array([0, 0]), 1.0, -.9)]; fel = sitio_r('Sant Felip Neri'); fel = fel+desp(fel[None])[0]; pz_ = [np.array(_pl(g, 1).coords[0]) for g in piezas(zona.buffer(-6).difference(OC.buffer(4)).difference(RES.buffer(4)).difference(unary_union([Point(o).buffer(4.5) for o in ESC]) if ESC else Polygon()), 30)]; pz_.sort(key=lambda o: math.dist(o, fel)); c = pz_[0]; SECR['simon'] = [*c, float(suelo(*c))]
+SECR['aguja'] = [*cc_, cu[8]+cu[2], cu[3], math.sqrt(cu[0].area/math.pi)]
+SECR = json.loads(json.dumps(SECR, default=float)); print('secretos', {k: (v if k in ('claustro', 'simon', 'aguja', 'campanas') else len(v)) for k, v in SECR.items()})
 # --- FONDO: los edificios reales de alrededor, solo a la vista
 FK = ('f', 'f'); nf = 0; tapa_z = unary_union([OC, zona]).buffer(1.5)
 for e in E:
@@ -965,6 +1233,40 @@ for a, b in zip(c[:-1], c[1:]):
     if random.random() < .55: gx = random.randrange(6); cuadro('ambiente', 'detalleuv', 'pintadas', (m_[0]+n[0]*.06, y+1.25, m_[1]+n[1]*.06), min(L, 2.7), 1.35, u, n, (1,1,1), ((gx%3)/3, (gx//3)*.45+.05, (gx%3)/3+1/3, (gx//3)*.45+.45))
     est['vallas de obra'] += 1
 sx, sz = zona.centroid.x, zona.centroid.y; add((FK, 'real', 'base', 'suelo'), [(sx+470*math.cos(k*math.pi/12), -9.0, sz+470*math.sin(k*math.pi/12)) for k in range(24)]+[(sx, -9.0, sz)], [(24, (k+1)%24, k) for k in range(24)], (1,1,1)); est['edificios de fondo'] = nf
+cz_ = np.array([zona.centroid.x, zona.centroid.y]); rumbo = lambda b: np.array([math.sin(b)*COSG-math.cos(b)*SENG, -(math.sin(b)*SENG+math.cos(b)*COSG)]); HZ = json.load(open(sys.argv[11])) if len(sys.argv) > 11 else None
+if HZ:
+    EX = 1.45       # realce vertical (el resto, ángulos verdaderos desde la Catedral)
+    for capa_, (perf, R_, cl) in enumerate(zip(HZ, (405, 425, 440), ((.33,.40,.36),(.42,.50,.56),(.58,.65,.74)))):
+        P_ = np.array(perf); P_ = np.array([P_[(k-1)%360]*.25+P_[k]*.5+P_[(k+1)%360]*.25 for k in range(360)])
+        for k in range(360):
+            d0_, d1_ = rumbo(math.radians(k)), rumbo(math.radians(k+1)); h0, h1 = P_[k]*R_*EX, P_[(k+1)%360]*R_*EX
+            if max(h0, h1) < .4: continue
+            a, b = cz_+d0_*R_, cz_+d1_*R_; add((FK, 'real', 'base', 'monte'), [(a[0], -10, a[1]), (b[0], -10, b[1]), (b[0], 8+h1, b[1]), (a[0], 8+h0, a[1])], [(0,1,2),(0,2,3)], cl)
+    def lejano(la_, lo_, fn):      # hito a su rumbo y tamaño aparente verdaderos
+        x, y_ = plano(la_, lo_); g = xz_r(Point(x, y_)); v_ = np.array([g.x, g.y])-np.array(zona_r.centroid.coords[0]); R0 = np.linalg.norm(v_); fn(cz_+v_/R0*398, 398/R0*EX, R0)
+    # Sagrada Família, con sus volúmenes de OSM
+    sf = json.load(open(sys.argv[12]))['elements'] if len(sys.argv) > 12 else []; ps = []
+    for e in sf:
+        t = e.get('tags', {}); h = num(t.get('height')) or (num(t.get('building:levels')) or 0)*3.6
+        for p in polys(e):
+            if h: ps.append((xz_r(p), num(t.get('min_height')) or 0, h, num(t.get('roof:height')) or (h*.35 if h > 60 else 0)))
+    if ps:
+        o_ = np.array(unary_union([p[0] for p in ps]).centroid.coords[0])
+        def sagrada(c, k, R0):
+            for p, b0_, h, rh_ in ps:
+                q = np.array(p.simplify(.8).exterior.coords)[:-1]; q = c+(q-o_)*k; ce = q.mean(0); f_ = [(b0_, 1.0), (h-rh_, .92 if h > 60 else 1.0), (h, .06 if rh_ else 1.0)]
+                for (z0_, e0), (z1_, e1) in zip(f_[:-1], f_[1:]):
+                    if z1_ <= z0_: continue
+                    A0, A1 = ce+(q-ce)*e0, ce+(q-ce)*e1; m0 = len(q); add((FK, 'real', 'base', 'monte'), [(a[0], 8+z0_*k, a[1]) for a in A0]+[(a[0], 8+z1_*k, a[1]) for a in A1], [t_ for i in range(m0) for t_ in ((i, (i+1)%m0, m0+i), ((i+1)%m0, m0+(i+1)%m0, m0+i))], (.70,.62,.52))
+        lejano(41.4036, 2.1744, sagrada); est['Sagrada Família en el horizonte'] = len(ps)
+    pr = lambda c, z0_, r0, r1, h, k, cl, n_=8: add((FK, 'real', 'base', 'monte'), [(c[0]+r_*k*math.cos(6.2832*i/n_), 8+z_*k, c[1]+r_*k*math.sin(6.2832*i/n_)) for r_, z_ in ((r0, z0_), (r1, z0_+h)) for i in range(n_)], [t_ for i in range(n_) for t_ in ((i, (i+1)%n_, n_+i), ((i+1)%n_, n_+(i+1)%n_, n_+i))], cl)
+    lejano(41.4225, 2.1187, lambda c, k, R0: (pr(c, 440, 45, 40, 35, k*1.6, (.66,.62,.60), 4), pr(c, 475, 14, 12, 30, k*1.6, (.70,.66,.62)), pr(c, 505, 9, 1, 26, k*1.6, (.70,.66,.62))))      # Tibidabo
+    lejano(41.4173, 2.1143, lambda c, k, R0: (pr(c, 400, 6, 4, 260, k, (.74,.74,.76)), pr(c, 480, 22, 22, 26, k, (.74,.74,.76))))      # torre de Collserola
+    lejano(41.4035, 2.1895, lambda c, k, R0: (pr(c, 0, 17, 18, 95, k, (.46,.42,.56), 12), pr(c, 95, 18, 3, 48, k, (.46,.42,.56), 12)))      # torre Glòries
+    lejano(41.3868, 2.1975, lambda c, k, R0: (pr(c, 0, 20, 20, 154, k, (.52,.58,.66), 4))); lejano(41.3873, 2.1965, lambda c, k, R0: pr(c, 0, 20, 20, 154, k, (.48,.54,.60), 4))      # torres del port olímpic
+    lejano(41.3683, 2.1901, lambda c, k, R0: pr(c, 0, 34, 14, 99, k, (.55,.64,.74), 4))      # hotel vela
+    for a0 in range(60, 176, 4):      # el mar
+        d0_, d1_ = rumbo(math.radians(a0)), rumbo(math.radians(a0+4)); a, b = cz_+d0_*300, cz_+d1_*300; c_, d_ = cz_+d1_*452, cz_+d0_*452; add((FK, 'real', 'base', 'mar'), [(a[0], -6, a[1]), (b[0], -6, b[1]), (c_[0], 7.2, c_[1]), (d_[0], 7.2, d_[1])], [(0,1,2),(0,2,3),(0,2,1),(0,3,2)], (.3,.45,.6))
 # --- MAPAS: luz que cae (RGB), focos para los reflejos (RGB) y alturas (suelo, tejados, rincones)
 from PIL import ImageDraw, ImageFilter
 bx0, bz0, bx1, bz1 = zona.buffer(8).bounds; LAD = max(bx1-bx0, bz1-bz0); N2, N1 = 2048, 1024
@@ -989,13 +1291,13 @@ for (s, capa, niv, mat), (v, t, c, uv_) in G.items():
     n = f'{s[0]}_{s[1]}|{capa}|{niv}|{mat}'; arr[n+'|v'] = np.array(v, np.float32); arr[n+'|t'] = np.array(t, np.int32); arr[n+'|c'] = np.array(c, np.float32)
     if niv.endswith('uv'): arr[n+'|u'] = np.array(uv_, np.float32)
 np.savez(OUT+'/malla.npz', **arr)
-for s in sectores: COL[s]['piezas'] = INST[s]; COL[s]['rompibles'] = ROM[s]; json.dump(COL[s], open(f'{OUT}/s_{s[0]}_{s[1]}.json', 'w'), separators=(',', ':'))
+for s in sectores: COL[s]['piezas'] = INST[s]; COL[s]['rompibles'] = ROM[s]; COL[s]['escaparates'] = [[round(float(c[0]), 2), round(float(suelo(*(np.array(c)+np.array(n)))), 2), round(float(c[1]), 2)] for c, n, *_ in tiendas if sec(*c) == s]; COL[s]['toldos'] = [[round(float(q), 2) for q in t[:5]] for t in TOL if t[5] == s and min(abs(t[3]), abs(t[4])) > .7]; json.dump(COL[s], open(f'{OUT}/s_{s[0]}_{s[1]}.json', 'w'), separators=(',', ':'))
 nom = []
 for v in V:
     n = v[5].get('name') or (dato(v).get('name') if v[6] >= 0 else None)
     if n and not any(x['nombre'] == n for x in nom): c = (bl[v[6]][0] if v[6] >= 0 else v[0]).centroid; c = Point(*(np.array(c.coords[0])+desp([c.coords[0]])[0])); nom.append({'nombre': n, 'x': round(c.x, 1), 'z': round(c.y, 1), 'y': round(cot.get(v[6] if v[6] >= 0 else ('v', v[7]), 0), 1)})
 man = {'zona': [LA0, LO0, LA1, LO1], 'giro_grados': math.degrees(GIRO), 'cota_msnm': Y0, 'sector_m': SEC, 'sectores': [list(s) for s in sectores], 'limites': [round(q, 2) for q in zona.bounds], 'contorno': [[round(a, 2), round(b, 2)] for a, b in zona.exterior.coords], 'datos': dict(cuenta), 'estimado': dict(est), 'arboles': arb, 'saltos_de_azotea_directos': saltos, 'sitios': nom, 'atribucion': '© OpenStreetMap contributors (ODbL) · Relieve: MDT02 © Instituto Geográfico Nacional (CC BY 4.0)',
-       'ancho_calle': ANCHO_CALLE, 'tiendas': [[round(float(q), 2) for q in (*c, *n, ti, lib)] for c, n, ti, lib, w, u in tiendas], 'mapa': [round(bx0, 3), round(bz0, 3), round(LAD, 3)], 'ruta': [[round(a, 1), round(float(suelo(a, b)), 1), round(b, 1)] for a, b in RT.coords], 'grua': [round(float(q), 2) for q in (*gc, gy, HG, *dg)], 'aberturas': [[round(float(q), 2) for q in a] for a in ABE], 'agujeros': [[round(float(q), 2) for q in a] for a in AGU], 'abiertos': [[round(v[0].representative_point().x, 1), round(v[8], 2), round(v[0].representative_point().y, 1), round(v[2], 1)] for v in AB], 'vigas': [[round(float(q), 2) for q in (p[0], y, p[1], *n, g_)] for p, y, n, g_ in vigas], 'cadenas': [[round(float(q), 2) for q in (o[0], t_, o[1], *n, g_, d_, Y_, nb_)] for o, t_, n, g_, d_, Y_, nb_ in cadena],
+       'ancho_calle': ANCHO_CALLE, 'salida': [*[round(float(q), 2) for q in mpp+npp*26], round(float(suelo(*(mpp+npp*26))), 2), round(float(-npp[0]), 3), round(float(-npp[1]), 3)], 'secretos': SECR, 'parques': PQ, 'obras': OBR, 'tiendas': [[round(float(q), 2) for q in (*c, *n, ti, lib)] for c, n, ti, lib, w, u in tiendas], 'mapa': [round(bx0, 3), round(bz0, 3), round(LAD, 3)], 'ruta': [[round(a, 1), round(float(suelo(a, b)), 1), round(b, 1)] for a, b in RT.coords], 'grua': [round(float(q), 2) for q in (*gc, gy, HG, *dg)], 'aberturas': [[round(float(q), 2) for q in a] for a in ABE], 'agujeros': [[round(float(q), 2) for q in a] for a in AGU], 'abiertos': [[round(v[0].representative_point().x, 1), round(v[8], 2), round(v[0].representative_point().y, 1), round(v[2], 1)] for v in AB], 'vigas': [[round(float(q), 2) for q in (p[0], y, p[1], *n, g_)] for p, y, n, g_ in vigas], 'cadenas': [[round(float(q), 2) for q in (o[0], t_, o[1], *n, g_, d_, Y_, nb_)] for o, t_, n, g_, d_, Y_, nb_ in cadena],
        'red': [[round(float(p[0]), 2), round(float(y), 2), round(float(p[1]), 2), k, round(float(w[0]), 3), round(float(w[1]), 3)] for p, y, k, w in red],
        'azoteas': [[round(v[0].representative_point().x, 2), round(v[8]+v[2], 2), round(v[0].representative_point().y, 2), round(v[0].area, 1), v[7]] for v in base0 if v[3] == 0]}
 json.dump(man, open(OUT+'/distrito.json', 'w'), ensure_ascii=False, indent=0)

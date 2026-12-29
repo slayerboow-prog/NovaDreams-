@@ -1,4 +1,5 @@
 shader_type spatial;
+
 #include "luces.gdshaderinc"
 // Escaparate: tienda con fondo, baldas, mostrador y lámparas, calculada por rayo
 varying vec3 wp; varying vec3 wn; varying vec3 az;

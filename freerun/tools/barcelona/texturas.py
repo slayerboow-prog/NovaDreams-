@@ -3,8 +3,8 @@ import sys, random, math
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 out, fu = sys.argv[1:3]; random.seed(4)
 R = [('FORN DE PA','#7a3b1c','#f6e3bd'),('FARMÀCIA','#0d6b3c','#ffffff'),('BAR · CAFÈ','#1d1a18','#e9c46a'),('FLORS','#3f6b3a','#fbe9ef'),('LLIBRERIA','#23395b','#f3e9d2'),('CELLER','#5b1626','#f0dcb0'),('FRUITES I VERDURES','#2f6d34','#ffe88a'),('QUEVIURES','#a3341f','#fff1d6'),
-     ('SABATERIA','#3a2a20','#e8cfa6'),('PERRUQUERIA','#1f6f78','#ffffff'),('XOCOLATERIA','#4a2616','#f7d9a8'),('GELATS','#d9577a','#fff6ef'),('ANTIQUARI','#2b2f2a','#cfae6a'),('CERÀMICA','#1c5d99','#fdf7e8'),('TAPES I VERMUT','#b3261e','#fff3d0'),('GUITARRES','#6b4423','#f4e2c0')]
-im = Image.new('RGB', (1024, 1024)); d = ImageDraw.Draw(im)
+     ('SABATERIA','#3a2a20','#e8cfa6'),('PERRUQUERIA','#1f6f78','#ffffff'),('XOCOLATERIA','#4a2616','#f7d9a8'),('GELATS','#d9577a','#fff6ef'),('ANTIQUARI','#2b2f2a','#cfae6a'),('CERÀMICA','#1c5d99','#fdf7e8'),('TAPES I VERMUT','#b3261e','#fff3d0'),('GUITARRES','#6b4423','#f4e2c0'),('RESTAURANT','#5a1a14','#f3dfb4'),('RECORDS DE BARCELONA','#1f5fa8','#ffffff'),('ROBA','#26262a','#f1efe9'),('SOUVENIRS','#c8102e','#fff4d6'),("GALERIA D'ART",'#efece4','#222222'),('TORRONS I DOLÇOS','#6d1f3b','#ffe3b0'),('PERFUMERIA','#e9dfe3','#5b2a4a'),('ÒPTICA','#0f4c5c','#ffffff'),('BANC','#123a6b','#ffffff'),('SUPERMERCAT','#1d7a3a','#ffffff'),('JOIERIA','#17171a','#d8b35a'),('PAPERERIA','#d9822b','#fffaf0'),('ESPORTS','#0b0b0d','#7be04b'),('MOBLES','#59402a','#f2e6cf'),('MERCERIA','#7b4b94','#ffffff'),('BODEGA','#4d1020','#f0d9a0')]
+im = Image.new('RGB', (1024, 2048)); d = ImageDraw.Draw(im)
 for i, (t, c, f) in enumerate(R):
     x, y = (i%2)*512, (i//2)*128; d.rectangle((x, y, x+511, y+127), fill=c); d.rectangle((x+10, y+10, x+501, y+117), outline=f, width=3); s = 74
     while ImageFont.truetype(fu, s).getlength(t) > 450: s -= 2
@@ -54,3 +54,21 @@ def hoja(x, y, l, b, g, tono):
 for k in range(9): a = random.uniform(0, 6.28); d.line((256, 256, 256+200*math.cos(a), 256+200*math.sin(a)), fill=(60, 46, 32, 255), width=4)
 for k in range(210): a = random.uniform(0, 6.28); r = 205*math.sqrt(random.random()); hoja(256+r*math.cos(a), 256+r*math.sin(a), random.uniform(24, 40), random.uniform(0, 6.28), .5+.62*k/210, random.choice(((92,122,46),(104,130,50),(120,128,48),(84,112,44),(150,124,44))))
 im.save(out+'/hojas.png')
+
+# --- carteles propios (8 columnas)
+A = Image.new('RGB', (2048, 512))
+for i, (a, b, c1, c2, f_) in enumerate((('FESTA','MAJOR','#f2b705','#c1272d',0),('SALTA','VOLA','#1b3a5b','#f7a440',1),('GÒTIC','DE NIT','#1a1230','#e85d9e',2),('MERCAT','D\'ARTESANS','#e8e0cc','#2f6b4f',3),('PARC DE','PARKOUR','#e4572e','#fff4e0',1),('MAR I','MUNTANYA','#bfe3ea','#0f5e7d',4),('CONCERT','A LA PLAÇA','#0d0d10','#58d6c0',2),('CIRCUIT','URBÀ 1,4 KM','#f7f4ea','#d1342f',5))):
+    im = Image.new('RGB', (512, 1024), c1); d = ImageDraw.Draw(im)
+    if f_ == 0: [d.pieslice((-200, 150, 712, 1062), k*30, k*30+15, fill=c2) for k in range(12)]; d.ellipse((156, 506, 356, 706), fill=c1)
+    elif f_ == 1:
+        for k in range(5): x, y = 70+k*92, 820-150*math.sin(math.pi*k/4)-k*30; d.ellipse((x-24, y-120, x+24, y-72), fill=c2); d.line((x, y-72, x+18, y-10), fill=c2, width=26); d.line((x+18, y-10, x+60, y+30), fill=c2, width=18); d.line((x+18, y-10, x-40, y+34), fill=c2, width=18); d.line((x+4, y-56, x+62, y-80), fill=c2, width=14)
+    elif f_ == 2: [d.arc((256-60*k, 560-60*k, 256+60*k, 560+60*k), 0, 360, fill=c2, width=12) for k in range(1, 6)]
+    elif f_ == 3: [d.polygon([(k*64, 420), (k*64+64, 420), (k*64+50, 560), (k*64+14, 560)], fill=c2 if k % 2 else '#c9b88f') for k in range(8)]; d.rectangle((0, 560, 512, 900), fill=c2)
+    elif f_ == 4: d.polygon([(0, 700), (170, 430), (300, 620), (400, 500), (512, 690), (512, 1024), (0, 1024)], fill=c2); [d.arc((k*90-60, 800, k*90+60, 860), 0, 180, fill=c1, width=10) for k in range(7)]
+    else: d.line([(60, 860), (160, 560), (300, 760), (380, 470), (460, 620)], fill=c2, width=30, joint='curve'); [d.ellipse((x-26, y-26, x+26, y+26), fill='#222222') for x, y in ((60, 860), (300, 760), (460, 620))]
+    for tx, y in ((a, 110), (b, 245)):
+        s = 170
+        while ImageFont.truetype(fu, s).getlength(tx) > 450: s -= 4
+        d.text((256, y), tx, font=ImageFont.truetype(fu, s), fill=c2 if f_ not in (0,) else '#1c1c1c', anchor='mm')
+    d.text((256, 980), 'BARCELONA', font=ImageFont.truetype(fu, 54), fill='#ffffff' if f_ in (1, 2, 4) else '#1c1c1c', anchor='mm'); A.paste(im.resize((256, 512), Image.LANCZOS), (i*256, 0))
+A.save(out+'/carteles.png')

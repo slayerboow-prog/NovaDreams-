@@ -1,4 +1,5 @@
 shader_type spatial;
+uniform float encendido = 1.0;
 // Ventana con habitación de verdad detrás (cuarto calculado por rayo), cortinas, carpintería y reflejo del cielo
 varying vec3 wp; varying vec3 wn; varying vec3 az;
 float h1(float x) { return fract(sin(x * 12.9898 + 4.1) * 437.585); }
@@ -15,9 +16,9 @@ void fragment() {
 	else { c = pared * 0.72; }
 	float lam = 1.0 / (0.55 + dot(q - vec3(0.0, 0.45, 1.6), q - vec3(0.0, 0.45, 1.6)) * 0.42);
 	float on = step(0.40, h1(az.r * 3.1 + az.g)); vec3 tono = mix(vec3(1.0, 0.64, 0.32), mix(vec3(0.95, 0.86, 0.70), vec3(0.45, 0.62, 1.0), step(0.86, az2)), step(0.6, az2));
-	vec3 den = c * mix(vec3(0.10, 0.12, 0.18), tono * lam * 3.6, on);
+	vec3 den = c * mix(mix(vec3(0.20, 0.21, 0.24), vec3(0.10, 0.12, 0.18), encendido), tono * lam * 3.6 * mix(0.35, 1.0, encendido), on);
 	float ab = mix(0.12, 0.42, h1(az.g * 5.0)); float cor = smoothstep(ab, ab + 0.015, abs(UV.x - 0.5)); float pl = 0.72 + 0.28 * sin(UV.x * 80.0 + sin(UV.y * 5.0));
-	vec3 te = mix(vec3(0.70, 0.62, 0.50), vec3(0.45, 0.16, 0.12), step(0.7, h1(az.g))) * pl; den = mix(den, te * mix(vec3(0.05, 0.06, 0.09), tono * 0.95, on), cor * step(0.25, h1(az.r + 5.0)));
+	vec3 te = mix(vec3(0.70, 0.62, 0.50), vec3(0.45, 0.16, 0.12), step(0.7, h1(az.g))) * pl; den = mix(den, te * mix(vec3(0.05, 0.06, 0.09), tono * 0.95 * mix(0.25, 1.0, encendido), on), cor * step(0.25, h1(az.r + 5.0)));
 	float ma = max(step(0.445, abs(UV.x - 0.5)), step(0.476, abs(UV.y - 0.5))); ma = max(ma, step(abs(UV.x - 0.5), 0.032)); ma = max(ma, step(abs(UV.y - 0.33), 0.012)); vec3 cm = mix(vec3(0.10, 0.05, 0.025), vec3(0.34, 0.32, 0.28), step(0.55, az2));
 	float fr = 0.05 + 0.95 * pow(1.0 - clamp(dot(-V, wn), 0.0, 1.0), 4.0);
 	ALBEDO = mix(vec3(0.01), cm, ma); EMISSION = den * (1.0 - ma) * (1.0 - fr * 0.7); ROUGHNESS = mix(0.06, 0.7, ma); SPECULAR = mix(0.75, 0.3, ma);

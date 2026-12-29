@@ -1,4 +1,5 @@
 shader_type spatial;
+
 #include "luces.gdshaderinc"
 // Pared y techo de los pisos abiertos: arrimadero, moldura, papel gastado y lámparas de techo. COLOR.a = cota de la planta baja
 uniform sampler2D ruido : filter_linear_mipmap, repeat_enable;

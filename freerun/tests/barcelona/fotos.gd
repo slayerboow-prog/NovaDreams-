@@ -5,6 +5,7 @@ var solo := ""
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--out="): out = a.substr(6)
+		if a == "--noche": BcnDistrito.noche = true
 		if a.begins_with("--solo="): solo = a.substr(7)
 	var g = load("res://scenes/main.tscn").instantiate()
 	add_child(g)
@@ -52,6 +53,17 @@ func _ready() -> void:
 		if kk == 16: V["c_ventanas"] = [o + Vector3.UP * 3.6, Vector3(c.x, o.y + 4.6, c.z) - t2 * 2.0]
 		kk += 1
 		if kk > 16 or not (solo.contains("a") or solo.contains("b") or solo.contains("c")): break
+	var ob: Array = r.distrito.man.obras[0]; var pq: Array = r.distrito.man.parques[0]; var cu: Array = r.distrito.man.secretos.claustro
+	V["e_obra"] = [Vector3(ob[0] + 17.0, ob[1] + 9.0, ob[2] + 17.0), Vector3(ob[0], ob[1] + 5.0, ob[2])]
+	V["f_parque"] = [Vector3(pq[0] - pq[3] - 3.0, pq[1] + 5.0, pq[2] + pq[4] + 3.0), Vector3(pq[0] + 1.0, pq[1] + 0.6, pq[2])]
+	V["g_claustro"] = [Vector3(cu[0] + 7.5, cu[2] + 2.4, cu[1] + 5.5), Vector3(cu[0], cu[2] + 0.8, cu[1])]
+	for k in r.distrito.sectores:
+		for e in r.distrito._lee(k).piezas.get("taxi", []):
+			V["h_coches"] = [Vector3(e[0], e[1] + 1.7, e[2]) + Basis(Vector3.UP, e[3]) * Vector3(3.2, 0, 4.6), Vector3(e[0], e[1] + 0.7, e[2])]
+		for e in r.distrito._lee(k).piezas.get("drac", []):
+			if e[4] > 1.0: V["i_drac"] = [Vector3(e[0], e[1] + 1.8, e[2]) + Basis(Vector3.UP, e[3]) * Vector3(4.2, 0, 5.5), Vector3(e[0], e[1] + 0.8, e[2])]
+	V["2_catedral"] = [Vector3(43, 0, -45) + Vector3(-4, -1.6, -46), Vector3(43, 17, -45)]
+	V["d_horizonte"] = [cat + Vector3(-60, 34, 40), cat + Vector3(-60, 34, 40) + (Vector3(sin(deg_to_rad(330)) , 0.02, -cos(deg_to_rad(330)))).rotated(Vector3.UP, deg_to_rad(-float(r.distrito.man.giro_grados))) * 50.0]
 	r.distrito.atleta = null
 	g.player.visible = false
 	for k in V:
@@ -64,7 +76,7 @@ func _ready() -> void:
 		RenderingServer.render_loop_enabled = true
 		for i in 3: await get_tree().process_frame
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png(out + "/" + k + ".png")
+		get_viewport().get_texture().get_image().save_png(out + "/" + ("n_" if BcnDistrito.noche else "") + k + ".png")
 		print(k, " dibujos ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " tri ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 	print(r.distrito.tiempos)
 	get_tree().quit()

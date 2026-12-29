@@ -14,5 +14,5 @@ void vertex() {
 void fragment() {
 	vec4 c = texture(ta, UV); if (c.a < 0.45) { discard; }
 	if (!FRONT_FACING) { NORMAL = -NORMAL; }
-	ALBEDO = c.rgb * COLOR.rgb * 1.7; EMISSION = ALBEDO * (vec3(0.05, 0.055, 0.02) + li * 1.1); ROUGHNESS = 0.85; SPECULAR = 0.15;
+	ALBEDO = c.rgb * vec3(0.86, 0.92, 0.80) * COLOR.rgb; EMISSION = ALBEDO * (vec3(0.05, 0.055, 0.02) + li * 1.1); ROUGHNESS = 0.85; SPECULAR = 0.15;
 }

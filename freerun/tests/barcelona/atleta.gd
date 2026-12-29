@@ -119,7 +119,8 @@ func muros() -> void:
 				var e := edificio(p.global_position + Vector3.UP * 0.3, 0.15)
 				if e > -INF and p.global_position.y < e - 0.6 and r.distrito.cuerpos.size() > 0:
 					var arr := p.sensor.ray(Vector3(p.global_position.x, e + 0.5, p.global_position.z), Vector3(p.global_position.x, e - 0.3, p.global_position.z))
-					if not arr.is_empty(): st.m = true; st.p = p.global_position; st.e = e
+					var qq := PhysicsPointQueryParameters3D.new(); qq.position = p.global_position + Vector3.UP * 0.95; qq.collision_mask = 1
+					if not arr.is_empty() and not p.get_world_3d().direct_space_state.intersect_point(qq).is_empty(): st.m = true; st.p = p.global_position; st.e = e
 				if p.global_position.y < s.y - 6.0: st.b = true
 				return st.m or st.b)
 			if st.m: dentro += 1; ej.append([s, d, st.p, st.e, moves.duplicate()])
@@ -370,3 +371,128 @@ func traza2() -> void:
 		var v := b - p.global_position; v.y = 0; v = v.normalized(); var y := p.camera_yaw
 		i.move = Vector2(v.x * cos(y) - v.z * sin(y), -v.x * sin(y) - v.z * cos(y)); i.sprint = true
 		if f % 10 == 0: print("  ", f, " ", p.global_position.snapped(Vector3.ONE * 0.1), " est ", p.state, " yaw ", snappedf(y, 0.01), " mv ", i.move.snapped(Vector2.ONE * 0.01), " v ", p.velocity.snapped(Vector3.ONE * 0.1), " meta ", b), 90)
+
+## correr por la pared: solo donde hay 5 m de acera libre junto a una fachada lisa a la altura del cuerpo
+func pared() -> void:
+	var c := calles(); c.shuffle(); var n := 0; var ok := 0; var err := []; var sin := 0
+	for q in c:
+		if n >= 24 or tarde(): break
+		var w := Vector3(q[4], 0, q[5])
+		r.distrito.reparte(Vector3(q[0], q[1], q[2]), true); await fr(2)
+		var s := suelo_en(q)
+		var h := p.sensor.ray(s + Vector3.UP * 1.2, s + Vector3.UP * 1.2 + w * 14.0)
+		if h.is_empty(): continue
+		var nn := ObstacleSensor.flat(h.normal).normalized(); var tg := nn.cross(Vector3.UP).normalized()
+		var a := (h.position as Vector3) - Vector3.UP * 1.15 + nn * 0.75
+		var limpio := true
+		for y: float in [0.3, 0.9, 1.6, 2.3]:
+			if not p.sensor.ray(a + Vector3.UP * y - tg * 0.2, a + Vector3.UP * y + tg * 6.0).is_empty(): limpio = false
+		for d: float in [1.5, 3.0, 4.5]:
+			if p.sensor.ray(a + tg * d + Vector3.UP * 1.6, a + tg * d + Vector3.UP * 1.6 - nn * 1.1).is_empty(): limpio = false
+		if not limpio: sin += 1; continue
+		n += 1
+		await pon(a, tg)
+		if await corre(func(i, f):
+			i.move = Vector2(-0.12 if tg.cross(Vector3.UP).dot(nn) > 0.0 else 0.12, 1.0); i.sprint = true; i.jump_pressed = f == 32; i.jump_held = f >= 32, 100, func(): return p.state == ST.WALLRUN): ok += 1
+		else: err.append([p.global_position.snapped(Vector3.ONE * 0.1), snappedf((p.global_position - a).dot(nn), 0.1), moves.slice(0, 4)])
+	print("SUBIR PARED wall run: %d de %d (sin tramo libre: %d) " % [ok, n, sin], err.slice(0, 6))
+
+func toca1() -> void: await toca_todo(0)
+func toca2() -> void: await toca_todo(1)
+func toca_todo(mitad := 0) -> void:
+	var it := r.interactivo; var res := {}; var falla := []
+	var tod: Array = BcnInteractivo.MUEVE.keys() + BcnInteractivo.REACCIONA.keys()
+	for idx in tod.size():
+		var n: String = tod[idx]
+		if idx % 2 != mitad or n in ["escaparate", "vapor"]: continue
+		if tarde(): falla.append(n + " (sin tiempo)"); continue
+		var a = null
+		for k in r.distrito.sectores:
+			var l: Array = r.distrito._lee(k).piezas.get(n, [])
+			for e in l:
+				if e[1] < 6.0 and Geometry2D.is_point_in_polygon(Vector2(e[0], e[2]), _zona()): a = e; break
+			if a != null: break
+		if a == null: falla.append(n + " (no hay)"); continue
+		var o := Vector3(a[0], a[1], a[2]); r.distrito.reparte(o, true); await fr(2)
+		var c0: int = it.cuenta.get(n, 0)
+		for ang in 5:
+			var d := Vector3(cos(ang * 1.05), 0, sin(ang * 1.05)); var s := o + d * 3.0
+			var h := p.sensor.ray(s + Vector3.UP * 2.2, s - Vector3.UP * 3.0)
+			s = h.position + Vector3.UP * 0.05 if not h.is_empty() else o + Vector3.UP * 0.5
+			await pon(s, -d)
+			if n in ["turismo", "ranchera", "taxi", "furgoneta"]: await pon(o + Vector3.UP * 2.4, -d)
+			await corre(func(i, _f2): i.move = Vector2(0, 1); i.sprint = true, 85, func(): return it.cuenta.get(n, 0) > c0)
+			if it.cuenta.get(n, 0) > c0: break
+		res[n] = it.cuenta.get(n, 0) > c0
+		if not res[n]: falla.append(n)
+	print("DENTRO interactivo: responden %d de %d clases" % [res.values().count(true), res.size()], " fallan ", falla)
+	var l: Array = p.trampolines; var bote := 0; var m := 0
+	for k in r.distrito.sectores:
+		for z in r.distrito._lee(k).get("toldos", []):
+			if m >= 8: break
+			var q := Vector3(z[0], z[2] + 2.0, z[1])
+			if not Geometry2D.is_point_in_polygon(Vector2(q.x, q.z), _zona()): continue
+			m += 1; r.distrito.reparte(q, true); await fr(2)
+			p.set_spawn(Transform3D(Basis(), q), Vector3.FORWARD); p.respawn(); var sube := {"v": 0.0}
+			await corre(func(_i, _f2): pass, 70, func(): sube.v = maxf(sube.v, p.velocity.y); return sube.v > 2.0)
+			if sube.v > 2.0: bote += 1
+	print("DENTRO toldos: rebota en %d de %d" % [bote, m])
+func secretos() -> void:
+	var s := r.secretos; SaveData.records.erase(BcnSecretos.CLAVE)
+	for k in s.hecho: s.hecho[k] = false
+	var va := func(q: Vector3) -> void:
+		r.distrito.reparte(q, true); await fr(2); await pon(q, Vector3.FORWARD); await fr(8)
+	var c := s._c
+	var tapa := p.sensor.ray(c + Vector3(2, 40, 2), c + Vector3(2, 0.5, 2))
+	print("SUBIR claustro cerrado: lo primero que se pisa está a ", snappedf(tapa.position.y - c.y, 0.1) if not tapa.is_empty() else -1.0, " m")
+	var pos := {}
+	for e in s._campanas: pos[e.n] = e.p
+	await va.call(pos.ciudad + Vector3(1.3, 0.1, 0.6)); await fr(200)
+	var malo: bool = s.hecho.claustro
+	for n in BcnSecretos.ORDEN: await va.call(pos[n] + Vector3(0.0, 0.1, 1.1)); await fr(200)
+	print("SUBIR campanas: orden malo abre ", malo, " · orden bueno abre ", s.hecho.claustro)
+	await va.call(c + Vector3(2.5, 0.2, 0))
+	print("SUBIR claustro abierto: el atleta está dentro a ", snappedf(p.global_position.y - c.y, 0.1), " m del suelo")
+	await corre(func(i, f): i.jump_pressed = f == 3; i.jump_held = f >= 3 and f < 12; i.flick = Vector2(0, -1) if f == 8 else Vector2.ZERO; i.tuck = f > 8 and f < 20, 80)
+	print("SUBIR easter egg de las ocas: ", s.hecho.ocas, " ", moves)
+	for e in s._palancas: await va.call(e.p + Vector3(0.0, 0.1, 0.95))
+	await fr(120)
+	print("SUBIR palancas: cámara abierta ", s.hecho.cambra, " puertas que quedan ", s._puertas.size())
+	var o := Vector3(s.d.simon[0], s.d.simon[2], s.d.simon[1])
+	await va.call(o + Vector3(0, 0.3, 3.0))
+	for vez in 12:
+		if s.hecho.aguja: break
+		await fr(330)
+		for i in s._serie.duplicate():
+			var b: Vector3 = s._bal[i].p
+			p.global_position = o + Vector3(0, 1.4, 0); await fr(6)
+			p.global_position = b + Vector3.UP * 0.05; p.velocity = Vector3.ZERO; await fr(8)
+		p.global_position = o + Vector3(0, 0.3, 3.0)
+	print("SUBIR serie de luces: escalera ", s.hecho.aguja, " · monedas ", SaveData.coins)
+func parques() -> void:
+	await _parques()
+func obras() -> void:
+	var ok := 0; var n := 0; var alt := []
+	for z in man.obras:
+		var q := Vector3(z[0], z[1] + 0.3, z[2]); r.distrito.reparte(q, true); await fr(2)
+		for k in 2:
+			if tarde(): break
+			n += 1
+			await pon(q + Vector3(randf_range(-2, 2), 0, randf_range(-2, 2)), Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)); var mx := {"y": 0.0, "m": 0}
+			await corre(func(i, f): i.move = Vector2(sin(f * 0.013 + k), 1.0); i.sprint = true; i.jump_pressed = f % 34 == 5; i.jump_held = f % 34 > 5 and f % 34 < 18; i.vault_pressed = f % 34 == 25; i.grab_pressed = f % 5 == 0 and p.state == ST.AIR, 420, func(): mx.y = maxf(mx.y, p.global_position.y - q.y); return false)
+			alt.append([snappedf(mx.y, 0.1), moves.size()])
+	print("SUBIR obras [altura, movimientos] a ciegas 7 s: ", alt)
+func _parques() -> void:
+	var pa := []
+	for z in man.parques:
+		var q := Vector3(z[0], z[1] + 0.2, z[2]); r.distrito.reparte(q, true); await fr(2)
+		var cl := {}
+		for k in 4:
+			await pon(q + Vector3(randf_range(-5, 5), 0.1, randf_range(-3, 3)), Vector3.FORWARD.rotated(Vector3.UP, k * 1.57 + 0.3))
+			await corre(func(i, f): i.move = Vector2(sin(f * 0.02 + k * 1.7), 1.0); i.sprint = f % 200 < 120; i.jump_pressed = f % 40 == 5; i.jump_held = f % 40 > 5 and f % 40 < 18; i.vault_pressed = f % 40 == 28; i.grab_pressed = p.state == ST.AIR and f % 6 == 0, 260, func(): return Vector2(p.global_position.x - q.x, p.global_position.z - q.z).length() > 15.0)
+			for u in moves: cl[u] = true
+		pa.append(cl.keys())
+	print("SUBIR parques, movimientos distintos a ciegas: ", pa.map(func(a): return a.size()), " ", pa[0])
+	var s: Array = r.salida; await pon(s[0], s[1]); var a0 := p.global_position
+	await corre(func(i, _f2): i.move = Vector2(0, 1); i.sprint = true, 150)
+	print("SUBIR salida: avanza ", snappedf(p.global_position.distance_to(a0), 0.1), " m · dentro del claustro ", p.global_position.distance_to(r.secretos._c) < 14.0)

@@ -9,6 +9,7 @@ uniform vec3 media = vec3(0.2);
 uniform vec3 tinte = vec3(0.2);
 uniform float escala = 0.5;
 uniform int tipo = 0;
+uniform float lluvia = 1.0;          // 1 = recién llovido, 0.3 = calle regada
 uniform int pasos = 6;
 varying vec3 wp;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
@@ -25,7 +26,7 @@ void fragment() {
 	}
 	c *= 0.70 + 0.55 * n1;
 	float agua = smoothstep(0.50, 0.60, n1 * 0.62 + n2 * 0.30 + hueco * 0.16) * (tipo == 0 ? 0.75 : 1.0);
-	float moja = clamp(0.45 + 0.55 * agua, 0.0, 1.0); c *= mix(1.0, 0.50, moja);
+	agua *= smoothstep(1.0 - lluvia, 1.35 - lluvia, n1 * 0.6 + n2 * 0.6); float moja = clamp(0.45 * lluvia + 0.55 * agua, 0.0, 1.0); c *= mix(1.0, 0.50, moja);
 	vec2 nn = (n.xy * 2.0 - 1.0) * mix(0.75, 0.05, agua) * (1.0 - smoothstep(18.0, 60.0, d) * 0.7);
 	vec3 N = normalize(vec3(nn.x, 1.0, -nn.y)); vec3 V = normalize(wp - CAMERA_POSITION_WORLD); vec3 R = reflect(V, N); R.y = max(R.y, 0.035); R = normalize(R);
 	vec3 re = vec3(0.0); float tapa = 0.0; float lod = mix(3.2, 0.8, agua);
@@ -33,7 +34,7 @@ void fragment() {
 		float h = 1.2 + float(i) * (4.6 / float(pasos)); vec2 q = en_mapa(wp.xz + R.xz * (h / R.y));
 		if (q.x > 0.0 && q.y > 0.0 && q.x < 1.0 && q.y < 1.0) { re += textureLod(m_focos, q, lod).rgb * 2.2; }
 	}
-	re *= 6.0 / float(pasos);
+	re *= 6.0 / float(pasos) * encendido;
 	for (int i = 1; i <= 5; i++) {
 		float k = float(i * i) * 2.0; vec3 p = wp + R * k; vec4 a = textureLod(m_alto, en_mapa(p.xz), 0.0);
 		tapa = max(tapa, smoothstep(-1.0, 1.5, a.g * 100.0 - 10.0 - p.y));

@@ -5,6 +5,8 @@ extends OriginsRun
 var salida := [Vector3.ZERO, Vector3.FORWARD]
 var distrito: BcnDistrito
 var vida: BcnVida
+var interactivo: BcnInteractivo
+var secretos: BcnSecretos
 var _antes := {}
 
 func _init() -> void:
@@ -36,6 +38,9 @@ static func entrar(g: Node) -> BcnRun:
 	g.combo.reset_all()
 	g.flow.reset()
 	CameraRig.far_dist = 500.0
+	c.secretos = BcnSecretos.new()
+	c.root.add_child(c.secretos)
+	c.secretos.monta(c)
 	c.vida = BcnVida.new()
 	c.root.add_child(c.vida)
 	c.vida.monta.call_deferred(c.player, c.distrito, c.salida[0] + Vector3(-10, 55, 85))
@@ -44,6 +49,7 @@ static func entrar(g: Node) -> BcnRun:
 	c.cp = c.salida
 	c.distrito.reparte(c.salida[0], true)
 	c._go(c.salida)
+	c._cita()
 	g._prewarm_shaders.call_deferred()
 	return c
 
@@ -53,6 +59,9 @@ func _levanta() -> void:
 	game.add_child(root)
 	distrito = BcnDistrito.new()
 	root.add_child(distrito)
+	interactivo = BcnInteractivo.new()
+	root.add_child(interactivo)
+	interactivo.monta(player, distrito)
 	distrito.monta(player)
 	distrito.roto.connect(func(c: String, _p: Vector3): _sfx(c, 0.9, randf_range(0.92, 1.1)))
 	var fb := game.get_node_or_null("Feedback") as Feedback
@@ -67,18 +76,20 @@ func _levanta() -> void:
 	game.env.environment = ambiente()
 	game.apply_graphics()
 	var s: DirectionalLight3D = game.sun
-	s.basis = Basis.looking_at(-SOL_CIELO.normalized())
-	s.light_color = Color(1.0, 0.60, 0.34)
-	s.light_energy = 1.6
+	s.basis = Basis.looking_at(-(SOL_NOCHE if BcnDistrito.noche else SOL_TARDE).normalized())
+	s.light_color = Color(1.0, 0.60, 0.34) if BcnDistrito.noche else Color(1.0, 0.86, 0.66)
+	s.light_energy = 1.6 if BcnDistrito.noche else 1.85
 	s.directional_shadow_max_distance = 40.0 if Settings.is_mobile() else 90.0
 
-## Hora mágica después de llover: cielo fotografiado (Poly Haven, CC0), sol rasante y la ciudad encendida
-const SOL_CIELO := Vector3(0.608, 0.27, -0.794)
+## Cielos fotografiados (Poly Haven, CC0): tarde mediterránea o noche recién llovida
+const SOL_TARDE := Vector3(0.652, 0.44, -0.758)
+const SOL_NOCHE := Vector3(0.608, 0.27, -0.794)
 static func ambiente() -> Environment:
+	var n := BcnDistrito.noche
 	var e := Environment.new()
 	var m := PanoramaSkyMaterial.new()
-	m.panorama = load(BcnDistrito.DIR + "mat/cielo.hdr")
-	m.energy_multiplier = 0.55
+	m.panorama = load(BcnDistrito.DIR + ("mat/cielo_noche.hdr" if n else "mat/cielo.hdr"))
+	m.energy_multiplier = 0.55 if n else 1.05
 	var sk := Sky.new()
 	sk.sky_material = m
 	sk.radiance_size = Sky.RADIANCE_SIZE_128
@@ -86,28 +97,48 @@ static func ambiente() -> Environment:
 	e.background_mode = Environment.BG_SKY
 	e.sky = sk
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.62, 0.60, 0.76)
-	e.ambient_light_energy = 0.62
+	e.ambient_light_color = Color(0.62, 0.60, 0.76) if n else Color(0.80, 0.82, 0.88)
+	e.ambient_light_energy = 0.62 if n else 1.22
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
-	e.tonemap_exposure = 1.18
+	e.tonemap_exposure = 1.18 if n else 0.90
 	e.tonemap_white = 6.0
 	e.fog_enabled = true
-	e.fog_light_color = Color(0.50, 0.42, 0.50)
-	e.fog_density = 0.0034
-	e.fog_sun_scatter = 0.35
-	e.fog_sky_affect = 0.30
+	e.fog_light_color = Color(0.50, 0.42, 0.50) if n else Color(0.80, 0.80, 0.80)
+	e.fog_density = 0.0034 if n else 0.0013
+	e.fog_sun_scatter = 0.35 if n else 0.15
+	e.fog_sky_affect = 0.30 if n else 0.0
 	e.glow_enabled = true
-	e.glow_intensity = 0.75
+	e.glow_intensity = 0.75 if n else 0.45
 	e.glow_strength = 1.05
-	e.glow_bloom = 0.04
-	e.glow_hdr_threshold = 0.95
+	e.glow_bloom = 0.04 if n else 0.0
+	e.glow_hdr_threshold = 0.95 if n else 1.25
 	e.adjustment_enabled = true
-	e.adjustment_contrast = 1.06
-	e.adjustment_saturation = 1.02
+	e.adjustment_contrast = 1.06 if n else 0.98
+	e.adjustment_saturation = 1.02 if n else 0.94
 	return e
 
+## Las fuentes se citan al entrar (lo piden sus licencias); el detalle está en docs/BARCELONA.md
+func _cita() -> void:
+	var c := CanvasLayer.new()
+	c.layer = 60
+	var l := Label.new()
+	l.text = "Mapa © OpenStreetMap contributors (ODbL) · Relieve MDT02 © Instituto Geográfico Nacional (CC BY 4.0) · Materiales: Poly Haven (CC0)"
+	l.add_theme_font_size_override("font_size", 13)
+	l.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+	l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	l.offset_top = -24
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.add_child(l)
+	root.add_child(c)
+	var t := l.create_tween()
+	t.tween_interval(9.0)
+	t.tween_property(l, "modulate:a", 0.0, 1.5)
+	t.tween_callback(c.queue_free)
+
 func _teardown() -> void:
+	player.trampolines = []
 	BcnDistrito.suelta_materiales()
 	if is_instance_valid(root):
 		root.get_parent().remove_child(root)
