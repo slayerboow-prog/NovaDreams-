@@ -35,7 +35,6 @@ var _viejo := {}                          # ambiente y sol de la ciudad, para de
 var _puente_roto := false
 var _en_foso := 0.0
 var _haz: MeshInstance3D
-var _con_bruno := false                  # acaba de hablar con él: al alejarse, Sebastián comenta
 
 func _init() -> void:
 	id = "ruinas"
@@ -150,7 +149,6 @@ func _levanta() -> void:
 	root.add_child(ext)
 	ext.montar(plaza.man, player, (hecho().get("ext", {}) as Dictionary).duplicate())
 	ext.nota.connect(func(t): hud.hint(t))
-	ext.charla.connect(_on_charla)
 	ext.sonido.connect(_on_sonido)
 	ext.logro.connect(_on_logro)
 	ext.marcador.connect(func(a, b):
@@ -241,16 +239,6 @@ func _en_tajo(si: bool) -> void:
 ## Escena de la campaña (una vez por partida). Con la campaña cerrada no dice nada.
 func cuenta(id: String, urgente := false) -> bool:
 	return hud.dialogo.di(id, urgente)
-
-## Bruno: con la campaña, sus tres charlas en orden; después (o sin ella), lo que ya decía.
-func _on_charla(l: Array) -> void:
-	for id: String in ["r_bruno", "r_bruno2", "r_bruno3"]:
-		if Campana.abierta and not Campana.vista(id):
-			if not hud.dialogo.hablando():
-				cuenta(id)
-				_con_bruno = id == "r_bruno"
-			return
-	hud.talk(l)
 
 func _on_logro(id: String, titulo: String, detalle: String, monedas: int, px: int) -> void:
 	_guarda()
@@ -373,9 +361,6 @@ func tick(dt: float) -> void:
 			hud.hint(l[3])
 			if l[2] == "LA GALERÍA DE LOS GUARDIANES":
 				cuenta("r_guardianes")
-	if _con_bruno and Campana.vista("r_bruno") and p.distance_to(RuinasExteriores.BRUNO) > 7.0:
-		_con_bruno = false
-		cuenta("r_bruno_radio")
 	_en_foso = _en_foso + dt if p.y < -4.0 else 0.0
 	if _en_foso > 0.8 and _en_foso - dt <= 0.8:
 		hud.hint("Trepa por los sillares junto al puente: sube y termina de pasarlo")

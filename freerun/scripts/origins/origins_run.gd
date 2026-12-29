@@ -15,18 +15,15 @@ const TITLES := {
 	"talk": "EL CAUCE SECO", "inscr": "TRES INSCRIPCIONES", "enter": "LA PUERTA ALTA", "seals": "LOS SIETE SELLOS",
 	"fragment": "EL FRAGMENTO", "escape": "EL DERRUMBE", "return": "VUELVE EL AGUA", "done": "RUINAS RESTAURADAS"}
 const GOALS := {
-	"talk": "Habla con Bruno, junto al puente roto",
+	"talk": "Acércate al puente roto",
 	"inscr": "Cruza el puente y lee las tres inscripciones",
 	"enter": "Sube por la fachada hasta la puerta… o busca otra entrada",
 	"seals": "Enciende los sellos del Templo",
 	"fragment": "Coge el Fragmento del Pulso",
 	"escape": "¡Sal por arriba! El Templo se hunde",
-	"return": "Baja del Templo y vuelve con Bruno",
+	"return": "Baja del Templo y vuelve al puente",
 	"done": "Explora las Ruinas o busca las reliquias que falten"}
 const TALK := {
-	"talk": [["BRUNO", "Ojo con las losas: el puente se cae a trozos."],
-		["BRUNO", "Sin agua no puedo hacer mortero. El río se secó el día que se cerró el Templo."],
-		["BRUNO", "Los Trazadores dejaron tres inscripciones. Léelas: dicen cómo se entra."]],
 	"ins0": [["INSCRIPCIÓN", "«Lo que abre no es la mano, sino el paso.»"]],
 	"ins1": [["INSCRIPCIÓN", "«La puerta alta mira al sur. Tres cornisas, una carrera, un vuelo.»"]],
 	"ins2": [["INSCRIPCIÓN", "«Quien no quiera subir, que busque tras el tapiz, donde se pone el sol.»"]],
@@ -34,10 +31,7 @@ const TALK := {
 	"six": [["EL ECO", "Seis brillan. La séptima puerta está abierta."]],
 	"fragment": [["EL ECO", "Corríamos para que esto no se apagara nunca."], ["EL ECO", "Cuando paramos… cayó todo."]],
 	"escape": [["EL ECO", "¡Sin el Fragmento, el Templo no se sostiene! ¡Corre!"]],
-	"escaped": [["EL ECO", "Mira abajo."]],
-	"done": [["BRUNO", "¡Agua! ¡Has traído el agua!"], ["BRUNO", "Ya está el puente nuevo. Este no se cae, lo prometo."],
-		["BRUNO", "Toma, esto lo llevaban los Trazadores. Te toca a ti."]],
-	"bye": [["BRUNO", "Dicen que en el Templo quedan reliquias escondidas."]]}
+	"escaped": [["EL ECO", "Mira abajo."]]}
 const REWARD_COINS := 400
 const REWARD_XP := 600
 const RELIC_COINS := 100
@@ -168,7 +162,6 @@ func _build() -> void:
 	temple.position = TEMPLE_AT
 	root.add_child(temple)
 	temple.setup(player)
-	world.spawn_npc()
 	world.inscription_read.connect(_on_inscription)
 	world.door_reached.connect(_on_door)
 	temple.seal_touched.connect(_on_seal)
@@ -399,7 +392,6 @@ func _finish() -> void:
 		s.first_time = run_t
 	SaveData.records[KEY] = s
 	world.show_new_bridge()
-	hud.talk(TALK.done)
 	if first:
 		SaveData.add_coins(REWARD_COINS)
 		SaveData.add_xp(REWARD_XP)
@@ -417,14 +409,10 @@ func tick(dt: float) -> void:
 		run_t += dt
 	var pp: Vector3 = player.global_position
 	var lp := world.to_local(pp)
-	if not inside and world.npc:
-		world.npc.animate(0.0, dt)
-		var d := world.npc.global_position - pp
-		if d.length() < 9.0:
-			world.npc.rotation.y = lerp_angle(world.npc.rotation.y, atan2(d.x, d.z), 1.0 - exp(-dt * 4.0))
+	if not inside:
+		var d := world.to_global(RuinsWorld.CAMPAMENTO) - pp
 		if d.length() < 3.2 and not _busy:
 			if phase == "talk":
-				hud.talk(TALK.talk)
 				cp = _w(RuinsWorld.BRIDGE_CP)
 				set_phase("inscr")
 				for i in 3:                       # las que ya se leyeron de paso también cuentan
@@ -505,7 +493,7 @@ func marker() -> Variant:
 				return best
 		return null
 	match phase:
-		"talk", "return": return world.to_global(RuinsWorld.BRUNO + Vector3.UP * 2.3)
+		"talk", "return": return world.to_global(RuinsWorld.CAMPAMENTO + Vector3.UP * 2.3)
 		"inscr":
 			var bp = null
 			var b2 := INF

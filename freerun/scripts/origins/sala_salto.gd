@@ -753,7 +753,7 @@ func _columna_sola() -> void:
 	k.collider(p + Vector3.UP * (HON - 0.32) * 0.5, Vector3(0.4, -HON - 0.32, 0.4))
 	_moneda("M1", p + Vector3.UP * 1.05)
 
-## Moneda de los Trazadores: disco de bronce con su línea, que gira despacio
+## Moneda de los Antiguos: disco de bronce con su línea, que gira despacio
 func _moneda(id: String, p: Vector3) -> void:
 	var n := Node3D.new()
 	n.position = p

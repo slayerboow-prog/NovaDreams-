@@ -4,7 +4,7 @@ extends Control
 ## pisan ni tapan un cartel, y cada una se oye una sola vez por partida. Una a medias se repite otro día.
 
 const ANCHO := 760.0                        # entre la palanca y los botones, en un lienzo de 720 de alto
-const COLOR := {"SEBASTIÁN": Color("20bfff"), "TÚ": Color("ffc400"), "BRUNO": Color("ffb65c"),
+const COLOR := {"SEBASTIÁN": Color("20bfff"), "TÚ": Color("ffc400"),
 	"EL ECO": Color("7fd6ff"), "VOR": Color("ffd98a")}
 const LETRAS := 46.0                        # letras por segundo al aparecer
 const LETRA := preload("res://assets/fonts/SairaSemiCondensed-600.woff2")

@@ -18,7 +18,7 @@ const SKINS := [
 		"top": Color(1.6, 1.6, 1.65), "bottom": Color(0.2, 0.2, 0.22), "shoes": Color(0.3, 0.3, 0.32)},
 	{"id": "neon", "name": "NEÓN", "desc": "Detalles rosa para brillar de noche en Neon.", "price": 1200, "thumb": 6,
 		"top": Color(0.35, 0.3, 0.38), "bottom": Color(0.3, 0.25, 0.4), "shoes": Color(1.4, 0.5, 1.4)},
-	{"id": "trazador", "name": "TRAZADOR", "desc": "Arenisca y oro. Se gana en ORIGINS, no se compra.", "price": 0, "thumb": 1,
+	{"id": "trazador", "name": "ARENISCA", "desc": "Arenisca y oro. Se gana en ORIGINS, no se compra.", "price": 0, "thumb": 1,
 		"quest": "Se consigue restaurando las Ruinas Olvidadas (ORIGINS)",
 		"top": Color(1.35, 0.92, 0.42), "bottom": Color(0.5, 0.36, 0.26), "shoes": Color(0.45, 0.9, 1.3)},
 	{"id": "original", "name": "ORIGINAL", "desc": "La equipación de siempre.", "price": 0, "thumb": 7,

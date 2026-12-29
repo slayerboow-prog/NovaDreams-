@@ -48,7 +48,7 @@ func _ready() -> void:
 	get_tree().quit(1 if mal else 0)
 
 ## La campaña nueva aún no tiene textos: el sistema se prueba con frases neutras, que no son historia.
-const DE_PRUEBA := ["r_llegada", "r_bruno", "r_bruno_radio", "r_bruno2", "r_bruno3", "r_puente", "r_foro", "r_guardianes", "r_agua1", "r_agua2",
+const DE_PRUEBA := ["r_llegada", "r_puente", "r_foro", "r_guardianes", "r_agua1", "r_agua2",
 	"r_foro_vivo", "r_tajo", "r_sala", "r_parejas", "r_eco", "r_sello1", "r_mapa", "r_disco_b"]
 
 func _pon_prueba() -> void:
@@ -120,17 +120,7 @@ func _juego() -> void:
 	ok(run.hud.dialogo._id == "" and not run.hud.dialogo._pres.is_empty() and run.hud._card.is_empty(), "la expedición se presenta con Sebastián, sin otro cartel ni voz encima")
 	ok(await oye("r_llegada"), "Sebastián saluda al llegar")
 	var pl: PlayerController = game.player
-	await _pon(RuinasExteriores.BRUNO + Vector3(1.6, 0.1, 1.6))
-	ok(await oye("r_bruno"), "primera charla con Bruno")
-	await _pon(RuinasExteriores.BRUNO + Vector3(9.0, 0.1, 6.0))
-	ok(await oye("r_bruno_radio"), "al alejarse, Sebastián comenta la lista")
-	for q in ["r_bruno2", "r_bruno3"]:
-		await _pon(RuinasExteriores.BRUNO + Vector3(1.6, 0.1, 1.6))
-		ok(await oye(q), "Bruno: %s" % q)
-		await _pon(RuinasExteriores.BRUNO + Vector3(9.0, 0.1, 6.0))
-	await _pon(RuinasExteriores.BRUNO + Vector3(1.6, 0.1, 1.6))
-	ok(not run.hud._lines.is_empty(), "después, Bruno vuelve a sus frases de siempre")
-	await frames(700)
+	ok(run.ext.find_children("*", "NpcActor", true, false).is_empty(), "en las Ruinas no hay nadie: el campamento está vacío")
 	await _pon(Vector3(3.5, 0.1, 0))
 	ok(await oye("r_foro") and run._puente_roto and dichas.find("r_puente") in range(dichas.find("r_foro")), "al hundirse el puente lo comentan, y después el Foro", str(dichas))
 	await _pon(Vector3(29.5, 0.1, -7.5))

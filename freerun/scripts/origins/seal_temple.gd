@@ -586,7 +586,7 @@ func _build_chamber() -> void:
 	k.block(Vector3(8, 4.2, -10.4), Vector3(8.8, H, -14.6), "ru_big")
 	k.block(Vector3(-8.8, -0.6, -16), Vector3(8.8, H, -16.8), "ru_red")
 	k.block(Vector3(-8.8, H, 0.8), Vector3(8.8, H + 0.6, -16.8), "ru_dark")
-	# relieve del Trazador: gran disco con siete rayos
+	# relieve de los Antiguos: gran disco con siete rayos
 	k.cyl(Vector3(0, 6.6, -15.9), 3.4, 0.5, "ru_stone", false, Basis(Vector3.RIGHT, PI * 0.5), 36)
 	k.cyl(Vector3(0, 6.6, -15.7), 1.4, 0.5, "ru_gold", false, Basis(Vector3.RIGHT, PI * 0.5), 28)
 	for i in 7:

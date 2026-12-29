@@ -204,6 +204,6 @@ func _draw_reward(s: float) -> void:
 	_center("RUINAS RESTAURADAS", r.position.y + 44 * s, int(34 * s), Color(1, 1, 1, a))
 	_center("Tiempo %s   ·   Caídas %d" % [ChallengePark.fmt(float(_reward[0])), int(_reward[1])], r.position.y + 78 * s, int(18 * s), Color(0.8, 0.88, 1.0, a))
 	var y := r.position.y + 114 * s
-	for t: String in ["FRAGMENTO DEL PULSO 1/6", "+%d MONEDAS   +%d XP" % [OriginsRun.REWARD_COINS, OriginsRun.REWARD_XP], "EQUIPACIÓN: TRAZADOR"]:
+	for t: String in ["FRAGMENTO DEL PULSO 1/6", "+%d MONEDAS   +%d XP" % [OriginsRun.REWARD_COINS, OriginsRun.REWARD_XP], "EQUIPACIÓN: ARENISCA"]:
 		_center(t, y, int(21 * s), Color(H.ORO, a))
 		y += 30 * s

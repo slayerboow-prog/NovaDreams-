@@ -15,7 +15,7 @@ const PREMIO := {        # logro -> [título, detalle, monedas, XP]
 	"parejas": ["LAS PAREJAS", "Cada columna sube a su pareja", 0, 40], "rueda": ["EL LABERINTO SE ABRE", "Míralo desde aquí arriba antes de bajar", 0, 40],
 	"sello": ["SELLO 1 · SALTO", "Se abre el paso de vuelta a la puerta", 150, 250], "espigas": ["LAS ESPIGAS", "Cinco apoyos, un pie en cada uno", 40, 80],
 	"cork": ["LA LOSA DEL CORK", "La hornacina se abre", 40, 80], "K01": ["COFRE DE LA GALERÍA", "", 60, 30], "K02": ["COFRE DEL RINCÓN", "", 70, 30],
-	"K03": ["COFRE DEL CANTERO", "", 80, 40], "K05": ["COFRE DE LAS LANZAS", "", 50, 30], "M1": ["MONEDA 1 · EL SALTO", "Colección de los Trazadores", 25, 30],
+	"K03": ["COFRE DEL CANTERO", "", 80, 40], "K05": ["COFRE DE LAS LANZAS", "", 50, 30], "M1": ["MONEDA 1 · EL SALTO", "Colección de los Antiguos", 25, 30],
 	"M2": ["MONEDA 2 · EL BARRO", "Estaba en el Palomar del Sello", 25, 30], "R13": ["RELIQUIA 13 · LA MANO DEL CANTERO", "La Cripta del Cantero", 100, 120]}
 const AVISO := {"firma1": "PRIMERA FIRMA", "firma2": "SEGUNDA FIRMA · SE ABRE EL CORREDOR", "firma3": "¡CORRE!", "huida": "TERCERA FIRMA"}
 
