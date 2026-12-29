@@ -685,8 +685,9 @@ func _state_ground(dt: float) -> void:
 		apoyo_lat.tick(dt)
 		return
 	var wish := wish_dir() if not zancada.plantado() else Vector3.ZERO
-	var mag := wish.length()
 	var hv := horizontal_velocity()
+	if jump_load <= 0.0 and stun <= 0.0 and is_on_floor() and pivote.viaja(wish, hv, dt): wish = hv.normalized()
+	var mag := wish.length()
 	var spd := hv.length()
 	if mag <= 0.08:
 		pivote.suelta()

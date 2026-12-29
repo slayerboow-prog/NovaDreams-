@@ -76,7 +76,7 @@ func _dispara(hacia: Vector3, c: Color) -> void:
 	t = 0.0
 	d = hacia
 	color = c
-	_rastro.clear()
+	if _arco_t <= 0.0: _rastro.clear()          # (saliendo del derrape, el arco sigue y se estira hacia la salida)
 	if CameraDirector.fx() > 0.05 and player.poderes.pisada and camara: camara.director.golpe(0.55)
 	if player.poderes.lanza:
 		player.momentum = 1.0
@@ -94,9 +94,10 @@ func _hunde() -> void:
 	if h.is_empty() or (h.normal as Vector3).y < 0.8: return
 	var s: String = game_suelo.call() if game_suelo.is_valid() else "hormigon"
 	if s == "limpia": return
-	_pisa.golpe(h.position, h.normal, d, color, Suciedad.SUPERFICIE.get(s, Suciedad.SUPERFICIE.hormigon)[1], clampf(fx, 0.0, 1.0))
+	_pisa.golpe(h.position, h.normal, d, color, Suciedad.SUPERFICIE.get(s, Suciedad.SUPERFICIE.hormigon)[1], clampf(fx, 0.0, 1.0), player.poderes.huella)
 
 var _golpes := 0
+var _arco_t := 0.0                       # lo que queda encendido el arco del derrape
 func _cae() -> void:
 	var q := player.global_position
 	var h := player.sensor.ray(q + Vector3.UP * 0.4, q - Vector3.UP * 0.6)
@@ -156,14 +157,25 @@ func _pinta_estela(dt: float, fx: float) -> void:
 			var p := _punta(c)
 			(_rastro[c] as Array).append([p, 0.0])
 	_im.clear_surfaces()
+	# derrapando: la mano y el pie que barren dejan un arco de energía alrededor del cuerpo
+	var pi := player.pivote
+	_arco_t = maxf(_arco_t - dt, 0.0)
+	if player.poderes.estela and fx > 0.05 and pi.activo and pi.derrape and pi.t > 0.10 and pi.t < pi.ts:
+		_arco_t = VIVE
+		color = ORO
+		for c: String in (["hr", "fr"] if pi.lado > 0.0 else ["hl", "fl"]):
+			if not _rastro.has(c): _rastro[c] = []
+			(_rastro[c] as Array).append([_punta(c), 0.0])
 	var viva := false
 	for c: String in _rastro: viva = viva or (_rastro[c] as Array).size() > 2
-	var brilla := (1.0 - smoothstep(ESTELA * 0.7 * player.poderes.brasa, ESTELA * player.poderes.brasa + VIVE * 0.8, t)) * minf(fx, 1.2)
+	var brilla := maxf(1.0 - smoothstep(ESTELA * 0.7 * player.poderes.brasa, ESTELA * player.poderes.brasa + VIVE * 0.8, t), smoothstep(0.0, VIVE, _arco_t) * 0.9) * minf(fx, 1.2)
 	for i in 2:
 		var l := _luces[i]
 		l.visible = (viva and brilla > 0.01) or _calienta > 0
 		if not (viva and l.visible): continue
-		var pe: Array = _rastro.pe          # una va con el cuerpo; la otra, medio metro atrás por donde ha pasado
+		var pe: Array = _rastro.get("pe", [])
+		if pe.is_empty(): pe = _rastro.get("fr" if pi.lado > 0.0 else "fl", [[player.global_position, 0.0]])
+		if pe.is_empty(): pe = [[player.global_position, 0.0]]          # una va con el cuerpo; la otra, medio metro atrás por donde ha pasado
 		var q: Vector3 = pe[pe.size() - 1][0] if i == 0 else pe[pe.size() / 3][0]
 		l.global_position = Vector3(q.x, player.global_position.y + 0.55, q.z) - d * 0.35
 		l.light_color = color

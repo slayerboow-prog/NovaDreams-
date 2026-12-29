@@ -278,7 +278,7 @@ func _poderes() -> void:
 	ok(not j1[1], "una caída pequeña no cambia")
 	# trepar: mismo movimiento, menos tiempo
 	var n := game.get_children().filter(func(x): return x is Nitro)
-	ok(n.size() == 1 and not n[0]._rayas.visible, "sin la Brasa no hay rayas ni estela")
+	ok(n.size() == 1 and not n[0]._rayas.visible, "parado no hay rayas")
 	# arrancada
 	var antes := 0.0
 	for con_talon in [false, true]:
@@ -301,4 +301,4 @@ func _poderes() -> void:
 		if con_talon: ok(x0 > antes * 1.15, "el Talón lanza: %.2f m en vez de %.2f" % [x0, antes])
 		antes = x0
 		if con_talon: ok(ray and ho, "con Brasa y Talón: estela y suelo quebrado al arrancar")
-		else: ok(not ray and not ho, "sin ellos, arranque limpio")
+		else: ok(not ray and not ho, "con el nitro apagado, arranque limpio")

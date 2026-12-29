@@ -5,8 +5,9 @@ extends RefCounted
 const PLANEA_VY := 1.2                    # m/s a los que baja planeando
 
 var p: PlayerController
-var estela := false                       # Nitro: rayas, estela y luz
-var pisada := false                       # Nitro: el suelo se quiebra
+var estela := true                        # Nitro: rayas, estela y luz
+var pisada := true                        # Nitro: el suelo se quiebra
+var huella := 1.0                         # cuánto se abre
 var brasa := 1.0                          # veces lo que dura la estela
 var lanza := false                        # la arrancada sale ya a toda velocidad
 var empuje := 1.28                        # con cuánta fuerza

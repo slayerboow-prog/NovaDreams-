@@ -1415,7 +1415,7 @@ func _capa_caida(st: int) -> void:
 		human.braceo_su = 0.40 * smoothstep(player.arrancada.carga + 0.30, player.arrancada.dur, arranca.tiempo(player.arrancada))
 	elif st == PlayerController.State.GROUND and player.pivote.activo and player.pivote.derrape:      # sale del derrape: la mano del suelo sube a la frente
 		var pi := player.pivote
-		var sv := smoothstep(pi.ts + 0.02, pi.ts + 0.24, pivota.tiempo(pi))
+		var sv := smoothstep(pi.ts + 0.15, pi.dur + 0.02, pivota.tiempo(pi))      # antes, los dos brazos se lanzan atrás
 		human.braceo_w = maxf(human.braceo_w, sv) if sv > 0.0 else human.braceo_w
 		human.braceo = {"l": sv * pi.lado, "r": -sv * pi.lado}
 		human.braceo_su = 0.2
@@ -1426,7 +1426,9 @@ func _capa_caida(st: int) -> void:
 		human.braceo_su = move_toward(human.braceo_su, 1.0, dt / 1.3)
 	if st == PlayerController.State.GROUND and player.pivote.activo:      # cambio de dirección: tronco y brazos no saltan de una postura a otra
 		human.limit_t = maxf(human.limit_t, 0.22)
-	if st == PlayerController.State.GROUND and human.limit_t > 0.0: human.tope_giro = 0.62
+	if st == PlayerController.State.GROUND and human.limit_t > 0.0:
+		human.tope_giro = 0.62
+		if player.pivote.activo and player.pivote.derrape and pivota.tiempo(player.pivote) > player.pivote.ts: human.tope_piernas = 1.2
 	human.pasando = st == PlayerController.State.VAULT
 	human.recien = st == PlayerController.State.GROUND and player.state_time < 0.2
 	human.suelo_y = player.global_position.y if st == PlayerController.State.GROUND and player.is_on_floor() and player.get_floor_normal().y > 0.995 else -INF

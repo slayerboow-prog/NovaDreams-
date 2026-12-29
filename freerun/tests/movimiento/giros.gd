@@ -43,6 +43,11 @@ func _ready() -> void:
 	await _salta("arrancada")
 	await _salta("pivotaje")
 	await _cambia()
+	for q in [[180.0, 7], [180.0, 13], [-150.0, 9], [120.0, 11]]:
+		await _pulgar(q[0], q[1])
+	for gr in [180.0, -180.0, 150.0, -120.0]:
+		await _derrape(gr)
+	await _encadena()
 	print("%d/%d pruebas superadas (GIROS)" % [bien, bien + mal])
 	get_tree().quit(0 if mal == 0 else 1)
 
@@ -201,3 +206,62 @@ func _cambia() -> void:
 	var r := await _mide(60, func(): return false)
 	var u := p.facing
 	_ok(r.giro < 24.0 and rad_to_deg(absf(Vector2(u.x, -u.z).angle_to(_dir(90.0)))) < 8.0 and p.speed() > 5.0, "Cambiar de rumbo en plena arrancada", "%.1f m/s, %.0f°/fotograma" % [p.speed(), r.giro])
+
+## El pulgar cruza el joystick en k pasos: el derrape tiene que saltar igual que de golpe
+func _pulgar(gr: float, k: int) -> void:
+	await _coloca()
+	est.d = _dir(0.0)
+	est.corre = false
+	await _pasos(100)
+	var n0: int = p.pivote.n
+	for i in k:
+		est.d = _dir(0.0).lerp(_dir(gr), (i + 1.0) / (k + 1.0))
+		await get_tree().physics_frame
+	est.d = _dir(gr)
+	var der := false
+	for i in 80:
+		await get_tree().physics_frame
+		der = der or (p.pivote.activo and p.pivote.derrape)
+	_ok(der and p.pivote.n == n0 + 1 and p.pivote.fin_n == p.pivote.n, "Derrape con pulgar lento: %.0f° en %d pasos" % [gr, k])
+
+## Derrape de cerca: la mano se apoya sin hundirse, los pies tampoco, y nunca se queda parado
+func _derrape(gr: float) -> void:
+	await _coloca()
+	est.d = _dir(0.0)
+	await _pasos(100)
+	est.d = _dir(gr)
+	var mano := 9.0
+	var hunde := 9.0
+	var vmin := 99.0
+	var toca := 0
+	var cad := 9.0
+	for i in 72:
+		await get_tree().process_frame
+		if not p.pivote.activo: continue
+		var y0 := p.global_position.y
+		var de := "l" if p.pivote.lado > 0.0 else "r"
+		var bajo := 9.0
+		for h: String in ["hand_", "middle_03_", "index_03_", "thumb_03_", "pinky_03_"]:
+			bajo = minf(bajo, _q(h + de).y - y0)
+		mano = minf(mano, bajo)
+		if bajo < 0.05: toca += 1
+		for s in ["l", "r"]: hunde = minf(hunde, minf(_q("ball_" + s).y, _q("foot_" + s).y) - y0)
+		vmin = minf(vmin, p.speed())
+		cad = minf(cad, _q("pelvis").y - y0)
+	var hay := absf(gr) > 140.0
+	_ok((toca >= 12) if hay else true, "Derrape %+.0f°: la mano se apoya" % gr, "%d fotogramas, a %.3f m" % [toca, mano])
+	_ok(mano > -0.012 and hunde > -0.012, "Derrape %+.0f°: ni la mano ni los pies atraviesan el suelo" % gr, "mano %.3f, pies %.3f" % [mano, hunde])
+	_ok(vmin > 0.5 and cad < 0.55, "Derrape %+.0f°: no se para en seco y baja la cadera" % gr, "mín %.1f m/s, cadera %.2f" % [vmin, cad])
+
+## Dos derrapes seguidos y un salto, sin esperas
+func _encadena() -> void:
+	await _coloca()
+	est.d = _dir(0.0)
+	await _pasos(100)
+	var n0: int = p.pivote.n
+	est.d = _dir(180.0)
+	await _pasos(86)
+	est.d = _dir(0.0)
+	await _pasos(20)
+	_ok(p.pivote.n == n0 + 2 and p.pivote.derrape, "Encadena dos derrapes seguidos", "%.1f m/s" % p.speed())
+	await _pasos(60)

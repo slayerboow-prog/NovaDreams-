@@ -2,7 +2,7 @@ class_name Artefactos
 extends RefCounted
 ## ARTEFACTOS DE LOS ANCESTRALES. Se investiga un lugar (muro, escultura, libro, santuario), se aprende qué pasó y en el altar se
 ## entregan Precursores a cambio de lo que llevaba puesto uno de los seis aquella noche. Aquí están el catálogo, los textos y la partida.
-## Los poderes solo valen en la aventura; en los demás modos la estela y el suelo que se quiebra se ven siempre.
+## Los poderes solo valen en la aventura; la estela y el suelo que se quiebra se ven siempre y los artefactos los agrandan.
 ## (La historia es una propuesta pendiente de que Sebastián la apruebe.)
 
 const CLAVE := "artefactos"
@@ -182,12 +182,13 @@ static func entrega(id: String) -> bool:
 	_pon(k, (partida().get(k, []) as Array) + [id])
 	return true
 
-## Pone al atleta lo que tiene. `aventura`: solo lo que ha conseguido; fuera de ella la estela y el suelo que se quiebra salen siempre.
+## Pone al atleta lo que tiene. `aventura`: solo lo que ha conseguido. La estela y el suelo que se quiebra salen siempre, en versión básica.
 static func aplica(p: PlayerController, aventura: bool) -> void:
 	var q := p.poderes
-	q.estela = not aventura or tiene("brasa")
-	q.brasa = 2.5 if despierto("brasa") else 1.0
-	q.pisada = not aventura or tiene("talon")
+	q.estela = true                              # el nitro básico sale siempre; la Brasa lo hace durar y el Talón abre más el suelo y lanza
+	q.brasa = 2.5 if despierto("brasa") else (1.6 if aventura and tiene("brasa") else 1.0)
+	q.pisada = true
+	q.huella = 1.5 if aventura and tiene("talon") else 1.0
 	q.lanza = aventura and tiene("talon")
 	q.empuje = 1.42 if despierto("talon") else 1.28
 	q.trepa = (1.8 if despierto("manos") else 1.4) if aventura and tiene("manos") else 1.0

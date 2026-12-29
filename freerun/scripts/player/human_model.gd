@@ -61,6 +61,7 @@ var _limit_prev := {}
 var _limit_ids := []
 var limit_enabled := true
 var tope_giro := 1.0        # parte de esa velocidad que se permite este fotograma (quiebros: los brazos van con el cuerpo, sin latigazo)
+var tope_piernas := 0.0     # >0: tope propio de las piernas (el paso explosivo que sale del derrape)
 var limit_t := 0.0          # segundos que queda activo el límite (lo abre el BodyRig en los cambios bruscos)         # lado -> hacia dónde apuntan los dedos del pie (mundo); solo este fotograma
 var _links := []          # [articulación, hueso, base de corrección C]
 var _pelvis_off := Vector3.ZERO
@@ -1089,19 +1090,30 @@ func _limit_speed() -> bool:
 	var tope := false
 	var active := limit_t > 0.0
 	var mx := MAX_BONE_SPEED * dt * tope_giro
+	var mxp := maxf(MAX_BONE_SPEED * dt * tope_piernas, mx)
 	tope_giro = 1.0
+	tope_piernas = 0.0
 	limit_t = maxf(limit_t - dt, 0.0)
 	for bi in _limit_ids:
 		var q := skeleton.get_bone_pose_rotation(bi)
+		var tm := mx
+		if mxp > mx and _pierna(bi): tm = mxp
 		if active and _limit_prev.has(bi):
 			var pq: Quaternion = _limit_prev[bi]
 			var ang := pq.angle_to(q)
-			if ang > mx:
+			if ang > tm:
 				tope = true
-				q = pq.slerp(q, mx / ang)
+				q = pq.slerp(q, tm / ang)
 				skeleton.set_bone_pose_rotation(bi, q)
 		_limit_prev[bi] = q
 	return tope
+
+var _es_pierna := {}
+func _pierna(bi: int) -> bool:
+	if not _es_pierna.has(bi):
+		var n := skeleton.get_bone_name(bi)
+		_es_pierna[bi] = n.begins_with("thigh") or n.begins_with("calf") or n.begins_with("foot") or n.begins_with("ball")
+	return _es_pierna[bi]
 
 ## IK de dos huesos sobre la malla: brazo y antebrazo giran lo justo para que la muñeca llegue al
 ## punto de agarre (el codo dobla hacia su polo; la mano conserva su giro sobre el antebrazo).

@@ -339,7 +339,7 @@ func _process(dt: float) -> void:
 const NITRO_FOV := 15.0
 const NITRO_ATRAS := 0.45
 const GIRO_FOV := -2.0
-const GIRO_MIRA := 0.45
+const GIRO_MIRA := 0.75
 const NITRO_MIRA := 0.30
 const GIRO_BAJA := 0.10
 const GIRO_LADEA := 0.02
@@ -452,6 +452,8 @@ func _auto_align(dt: float, in_air: bool) -> void:
 ## menos de MIN_DIST, prueba posiciones más altas (más cenitales) y se queda con la que más espacio
 ## deja: así nunca se mete en la cabeza del atleta ni queda atrapada detrás de una columna.
 var _aparta := Vector3.ZERO
+const GIRO_TOPE := 4.7                 # rad/s
+var _giro_ant := Quaternion(0, 0, 0, 0)
 func _place_camera(dt: float) -> void:
 	var from := _focus
 	if nitro:                                   # el cuerpo va por los suelos: la mira baja con él y no se sale por abajo
@@ -546,7 +548,8 @@ func _place_camera(dt: float) -> void:
 		else:                                        # casi dentro del atleta: deprisa, pero sin saltar de un fotograma a otro
 			var ra := _damp_f(_raise, maxf(_raise, need_raise) if need_raise >= 0.0 else need_raise, _raise_vel, 0.10, dt)
 			_raise = ra[0]; _raise_vel = ra[1]
-		yaw += swing * (1.0 if dt <= 0.0 else 1.0 - exp(-8.0 * dt))   # (la posición barre rápido hasta allí, abajo)
+		var des := swing * (1.0 - exp(-8.0 * dt))
+		yaw += swing if dt <= 0.0 else clampf(des, -1.2 * dt, 1.2 * dt)   # (la posición barre rápido hasta allí, abajo)
 	else:
 		var rr := _damp_f(_raise, need_raise, _raise_vel, 0.18 if need_raise > _raise else 0.8, dt)
 		_raise = rr[0]; _raise_vel = rr[1]
@@ -612,6 +615,12 @@ func _place_camera(dt: float) -> void:
 	# Si aun así quedara casi dentro de la cabeza, oculta al atleta (nunca se ve el interior)
 	if rig:
 		rig.visible = pos.distance_to(player.global_position + Vector3.UP * 1.55) > 0.42 or view != 0
+	# Pase lo que pase (muros, esquinas, quiebros encadenados), la imagen no gira más deprisa que esto si no la mueve el jugador
+	if dt > 0.0 and view == 0 and _cine <= 0.001 and _paso.is_empty() and manual_timer > 0.15 and _giro_ant != Quaternion(0, 0, 0, 0):
+		var qa := basis.get_rotation_quaternion()
+		var gi := _giro_ant.angle_to(qa)
+		if gi > GIRO_TOPE * dt: basis = Basis(_giro_ant.slerp(qa, GIRO_TOPE * dt / gi))
+	_giro_ant = basis.get_rotation_quaternion()
 	cam.global_transform = Transform3D(basis, pos)
 	_apply_framing(dt)
 	cam.rotate_object_local(Vector3.FORWARD, _roll + CINE_GIRO * _cine_lado * _cine_e())

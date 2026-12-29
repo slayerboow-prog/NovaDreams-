@@ -291,7 +291,7 @@ func _pon() -> void:
 	_losas.scale = Vector3(_tam, maxf(h * _tam, 0.001), _tam)
 	_losas.position = Vector3.DOWN * 0.05 * (1.0 - va)
 	_fogon.visible = t < 0.17
-	_fogon.scale = Vector3.ONE * 2.7 * _tam
+	_fogon.scale = Vector3.ONE *  0.62 * (2.7 * _tam)
 	(_fogon.material_override as ShaderMaterial).set_shader_parameter("u", clampf(t / 0.17, 0.0, 1.0))
 	for i in 2:
 		var u := clampf((t - 0.02 * i) / (0.42 if i == 0 else 0.24), 0.0, 1.0)
