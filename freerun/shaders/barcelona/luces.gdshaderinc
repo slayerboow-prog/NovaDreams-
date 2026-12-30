@@ -31,7 +31,7 @@ float cielo_suelo(vec3 wp) {
 	for (int i = 0; i < 4; i++) {
 		vec2 d = i == 0 ? vec2(1.0, 0.0) : (i == 1 ? vec2(-1.0, 0.0) : (i == 2 ? vec2(0.0, 1.0) : vec2(0.0, -1.0)));
 		float h = textureLod(m_alto, en_mapa(wp.xz + d * 5.0), 0.0).g * 100.0 - 10.0;
-		v += 1.0 - clamp((h - wp.y) / 12.0, 0.0, 1.0) * 0.6;
+		v += 1.0 - clamp((h - wp.y) / 12.0, 0.0, 1.0) * 0.45;
 	}
 	return v * 0.25;
 }

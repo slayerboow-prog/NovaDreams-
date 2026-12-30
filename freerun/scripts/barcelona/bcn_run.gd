@@ -124,7 +124,7 @@ static func ambiente() -> Environment:
 	e.background_mode = Environment.BG_SKY
 	e.sky = sk
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.62, 0.60, 0.76) if n else Color(0.68, 0.73, 0.84)
+	e.ambient_light_color = Color(0.62, 0.60, 0.76) if n else Color(0.74, 0.76, 0.82)
 	e.ambient_light_energy = 0.62 if n else 1.05
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
