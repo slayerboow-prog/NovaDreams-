@@ -84,6 +84,8 @@ func setup(g: Node) -> void:
 	touch = TouchControls.new()
 	touch.name = "Touch"
 	add_child(touch)
+	if Settings.is_mobile():
+		HudCache.pon(touch)          # los mandos, en una imagen que solo se repinta cuando cambian
 	touch.quick_action.connect(_on_quick_action)
 	_build_hud()
 	_build_main_menu()

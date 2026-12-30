@@ -185,3 +185,21 @@ Medido en un ordenador sin tarjeta gráfica, en modo móvil; **no hay medidas de
 - Dentro hay una pieza de trencadís (100 monedas; con las 21, 500 más) y, pintado en la pared, hacia dónde y a cuántos metros queda la siguiente. Lo abierto y lo cogido se guarda.
 - Los sitios los busca `tools/barcelona/busca_tapiados.tscn -- --abierto --lugar=…`: suelo llano, fuera de la calzada y a más de 7 m del borde, sin tapar tiendas, portales, pozos ni vías, con paso alrededor y 7 m de carrera. Hay que repetirlo si se regenera un barrio.
 - Prueba jugada: `tests/barcelona/tapiados.tscn -- --lugar=rambla --movil` (con `XDG_DATA_HOME` limpio): corriendo no se pasa, con mortal y patada se rompe, se entra, se coge la pieza y al volver sigue abierta.
+
+## Por qué iba a 15 imágenes por segundo en el iPhone (30-h) y qué se ha cambiado
+
+Contado en el navegador imitando un iPhone (`tools/barcelona/mide_web.js`), Arc de Triomf. Son órdenes de dibujo por imagen; **no hay medida de un iPhone real**.
+
+| | 30-h | ahora |
+|---|---|---|
+| Ciudad y atleta | unas 408 | unas 160 |
+| Mandos e interfaz | 195 | unas 57, y los mandos aparte como mucho 20 veces por segundo |
+
+- **Pasada de profundidad** (`project.godot`, `driver/depth_prepass/enable` en `mobile`, `web_ios` y `web_android`): Godot dibujaba todo dos veces. La quita solo en Apple, pero Safari esconde la marca de la gráfica. Afecta a todo el juego.
+- **Lejanía unida** (`j_base.scn`, `tools/barcelona/junta_bases.tscn`): una malla por material para todo el barrio (La Rambla, de 569 a 23). Hay que repetirlo si se regenera un barrio, y después `preajustes.py`.
+- **Mandos táctiles en una imagen** (`HudCache`): solo se repintan cuando cambian.
+- **Filtros a pantalla completa** (desenfoque de velocidad y nitidez de la cámara): apagados en Barcelona en el móvil. Leían 3 megapíxeles y el desenfoque dejaba dobles imágenes al correr.
+- **Sin cálculo de ocultación** en el móvil: con la lejanía unida no compensa.
+- **La nitidez solo baja si sirve de algo**: se prueba un escalón y, si no va un 8 % más rápido, se devuelve (`Game._tick_resolution`).
+- **Congelones**: la pantalla de carga lee todo el barrio que quepa en 150 MB; antes, 14 sectores.
+- Los **botines** (`BcnBotines`) están a medias: `botines.json` va vacío y no sale ninguno.

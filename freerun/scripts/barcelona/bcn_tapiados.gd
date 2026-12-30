@@ -88,10 +88,14 @@ func _caseta(n: Node3D, i: int) -> void:
 		[Vector3(0, (h + hp + 0.18) * 0.5, 0), Vector3(p * 2.0, h - hp - 0.18, MURO)],
 		[Vector3(-a + MURO * 0.5, (h - pie) * 0.5, -f * 0.5), Vector3(MURO, h + pie, f - MURO)], [Vector3(a - MURO * 0.5, (h - pie) * 0.5, -f * 0.5), Vector3(MURO, h + pie, f - MURO)],
 		[Vector3(0, (h - pie) * 0.5, -f + MURO * 0.5), Vector3(MEDIDA.x, h + pie, MURO)]]
+	var losa := MURO + 0.08
+	obra(n, [[muros, ["ladrillo", "mamposteria", "revoco"][i % 3]], [[[Vector3(0, hp + 0.09, 0), Vector3(p * 2.0 + 0.4, 0.18, losa)], [Vector3(0, h + 0.05, -f * 0.5 + 0.05), Vector3(MEDIDA.x + 0.3, 0.1, f + 0.3)]], "madera_v"]], 130.0)
+
+## Cajas [centro, tamaño] agrupadas por material: una malla por material y un solo cuerpo para todas
+static func obra(n: Node3D, grupos: Array, vista: float) -> void:
 	var cuerpo := StaticBody3D.new()
 	cuerpo.collision_mask = 0
 	n.add_child(cuerpo)
-	var grupos := [[muros, ["ladrillo", "mamposteria", "revoco"][i % 3]], [[[Vector3(0, hp + 0.09, 0), Vector3(p * 2.0 + 0.4, 0.18, MURO + 0.08)], [Vector3(0, h + 0.05, -f * 0.5 + 0.05), Vector3(MEDIDA.x + 0.3, 0.1, f + 0.3)]], "madera_v"]]
 	for q: Array in grupos:
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -108,7 +112,7 @@ func _caseta(n: Node3D, i: int) -> void:
 		var mi := MeshInstance3D.new()
 		mi.mesh = st.commit()
 		mi.material_override = BcnDistrito.material(q[1])
-		mi.visibility_range_end = 130.0
+		mi.visibility_range_end = vista
 		n.add_child(mi)
 
 func _rotulo(n: Node3D, t: String, pos: Vector3, tam: int, c: Color, giro := 0.0) -> void:
