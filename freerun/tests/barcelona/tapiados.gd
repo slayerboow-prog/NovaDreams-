@@ -69,6 +69,7 @@ func _ready() -> void:
 	p = game.player
 	Settings.slow_motion = false; Settings.twist_slowmo = false; Settings.takeoff_cam = false; Settings.trick_controls = 0
 	Settings.giro_in_salto = false; Settings.parkour_auto = false
+	BcnTapiados.todas = true          # todos los sitios posibles, uno a uno
 	var r := BcnRun.entrar(game, lu)
 	game.router.scripted = _drive
 	game.camera.set_process(false)
@@ -76,7 +77,7 @@ func _ready() -> void:
 	check("hay cámaras", t.paredes.size() >= 3, str(t.paredes.size()))
 	var m0 := SaveData.coins
 	for i in t.paredes.size():
-		if fo != "":
+		if fo != "" and i < 12:
 			r.distrito.reparte(t.paredes[i].global_position, true)
 			game.ui.visible = false
 			p.visible = false
@@ -90,9 +91,18 @@ func _ready() -> void:
 			t.piezas[0].n.visible = true
 			t.piezas[0].n.scale = Vector3.ONE
 			await foto(r, i, true, "%s/%s_dentro.png" % [fo, lu if lu != "" else "gotic"])
-	check("premio en monedas", SaveData.coins >= m0 + BcnTapiados.PREMIO * t.paredes.size(), "%d" % (SaveData.coins - m0))
-	r = BcnRun.entrar(game, lu)
-	for k in 5: await get_tree().physics_frame
-	check("al volver siguen abiertas y sin pieza", r.tapiados.paredes.all(func(w): return w.esta_rota) and r.tapiados.piezas.all(func(e): return e.ya and not e.n.visible))
+	check("premio en monedas", SaveData.coins >= m0 + BcnTapiados.PREMIO * BcnTapiados.A_LA_VEZ + BcnTapiados.PREMIO_REPETIDO * (t.paredes.size() - BcnTapiados.A_LA_VEZ), "%d" % (SaveData.coins - m0))
+	check("las piezas del barrio, guardadas y sin pasarse", BcnTapiados.cogidas() == BcnTapiados.A_LA_VEZ, str(BcnTapiados.cogidas()))
+	BcnTapiados.todas = false
+	var vistos := {}
+	for k in 4:
+		BcnTapiados.semilla = k
+		r = BcnRun.entrar(game, lu)
+		for q in 3: await get_tree().physics_frame
+		var ps: Array = r.tapiados.paredes.map(func(w): return str((w.get_parent() as Node3D).position.snappedf(1.0)))
+		if ps.size() != mini(BcnTapiados.sitios(lu).size(), BcnTapiados.A_LA_VEZ): vistos["mal"] = 1
+		ps.sort()
+		vistos[str(ps)] = 1
+	check("cada vez salen en sitios distintos y cerradas", vistos.size() >= 2 and not vistos.has("mal") and r.tapiados.paredes.all(func(w): return not w.esta_rota), str(vistos.size()))
 	print("TAPIADAS %d/%d %s" % [ok, n, lu])
 	get_tree().quit(0 if ok == n else 1)

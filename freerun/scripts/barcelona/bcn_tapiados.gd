@@ -2,6 +2,7 @@ class_name BcnTapiados
 extends Node3D
 ## CÁMARAS TAPIADAS: casetas de obra vieja en plazas, patios y parques, cerradas con tablas medio rotas (ParedRompible: solo ceden con un
 ## mortal y la patada). Dentro, una pieza de trencadís y una flecha pintada hacia la siguiente. No son reales: están añadidas para jugar.
+## Cada vez que se entra en el barrio se sortean A_LA_VEZ sitios entre los posibles: nunca se sabe dónde estarán.
 ## Los sitios (tapiados.json) los busca tools/barcelona/busca_tapiados.gd: comprueba que cabe la caseta y que hay carrera delante.
 ## Origen de cada una: centro del hueco, a ras de suelo; +Z mira a la calle.
 
@@ -11,6 +12,10 @@ const MEDIDA := Vector3(5.2, 3.5, 4.6)         # por fuera: ancho, alto, fondo
 const PUERTA := Vector3(2.2, 2.7, 0.12)
 const MURO := 0.2
 const PREMIO := 100
+const PREMIO_REPETIDO := 20                    # cuando ya se tienen las piezas del barrio
+const A_LA_VEZ := 3
+static var semilla := -1                        # las pruebas fijan el sorteo; -1 = al azar
+static var todas := false                       # las pruebas las ponen todas
 const PREMIO_TODAS := 500
 const BARRIOS := ["", "sagrada_f", "arc", "rambla", "fabra", "macba", "forum"]
 
@@ -25,7 +30,7 @@ static func sitios(barrio: String) -> Array:
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(FICHERO))
 	return d.get(barrio if barrio != "" else "gotic", []) if d is Dictionary else []
 
-## Lo guardado: barrio -> {"rotas": [i…], "piezas": [i…]}
+## Lo guardado: barrio -> piezas que se tienen de él (0…A_LA_VEZ)
 static func _guardado() -> Dictionary:
 	var g: Variant = SaveData.records.get(CLAVE, {})
 	return g if g is Dictionary else {}
@@ -33,22 +38,31 @@ static func _guardado() -> Dictionary:
 static func total() -> int:
 	var n := 0
 	for b: String in BARRIOS:
-		n += sitios(b).size()
+		n += mini(sitios(b).size(), A_LA_VEZ)
 	return n
 
 static func cogidas() -> int:
 	var n := 0
 	for v in _guardado().values():
-		n += (v.get("piezas", []) as Array).size()
+		n += int(v) if v is float or v is int else 0
 	return n
 
 func monta(r: BcnRun, barrio: String) -> void:
 	run = r
 	donde = barrio if barrio != "" else "gotic"
-	var g: Dictionary = _guardado().get(donde, {})
-	var rotas: Array = (g.get("rotas", []) as Array).map(func(x): return int(x))
-	var ya: Array = (g.get("piezas", []) as Array).map(func(x): return int(x))
 	var l := sitios(barrio)
+	if not todas:                              # el sorteo
+		var az := RandomNumberGenerator.new()
+		if semilla >= 0:
+			az.seed = semilla
+		else:
+			az.randomize()
+		for i in range(l.size() - 1, 0, -1):
+			var k := az.randi_range(0, i)
+			var x: Variant = l[i]
+			l[i] = l[k]
+			l[k] = x
+		l = l.slice(0, A_LA_VEZ)
 	for i in l.size():
 		var e: Array = l[i]
 		var n := Node3D.new()
@@ -58,23 +72,20 @@ func monta(r: BcnRun, barrio: String) -> void:
 		n.rotation.y = e[3]
 		_caseta(n, i)
 		var pared := ParedRompible.pon(n, Vector3.ZERO, 0.0, PUERTA, {"semilla": i * 31 + 5})
-		if i in rotas:
-			pared.abre()
-		pared.rota.connect(func(_p): _apunta("rotas", i))
 		paredes.append(pared)
 		_flecha(n, l, i)
-		piezas.append(_pieza(n, i, i in ya))
+		piezas.append(_pieza(n, i, false))
 
-func _apunta(que: String, i: int) -> void:
+## Una pieza más de este barrio. Devuelve si era nueva
+func _apunta() -> bool:
 	var g := _guardado().duplicate(true)
-	var b: Dictionary = g.get(donde, {"rotas": [], "piezas": []})
-	var l: Array = b.get(que, [])
-	if not l.any(func(x): return int(x) == i):
-		l.append(i)
-	b[que] = l
-	g[donde] = b
+	var v: Variant = g.get(donde, 0)
+	var n := int(v) if v is float or v is int else 0
+	if n >= mini(sitios(donde if donde != "gotic" else "").size(), A_LA_VEZ):
+		return false
+	g[donde] = n + 1
 	SaveData.records[CLAVE] = g
-	SaveData.save()
+	return true
 
 ## Ladrillo visto por fuera y por dentro, dintel de madera y techo de chapa. Una malla y un cuerpo por caseta
 func _caseta(n: Node3D, i: int) -> void:
@@ -203,13 +214,17 @@ func _process(dt: float) -> void:
 
 func _coge(i: int) -> void:
 	piezas[i].ya = true
-	_apunta("piezas", i)
-	SaveData.add_coins(PREMIO)
+	var nueva := _apunta()
+	SaveData.add_coins(PREMIO if nueva else PREMIO_REPETIDO)
+	SaveData.save()
 	var g: Node3D = piezas[i].n
 	run.interactivo.suena("premio", g.global_position)
 	var t := create_tween()
 	t.tween_property(g, "scale", Vector3.ONE * 0.01, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	t.tween_callback(func(): g.visible = false)
+	if not nueva:
+		run.game.ui.popup("Botín · +%d monedas" % PREMIO_REPETIDO, KitUI.YEL)
+		return
 	var n := cogidas()
 	var todas := total()
 	run.game.ui.popup("Pieza de trencadís %d de %d · +%d monedas" % [n, todas, PREMIO], KitUI.YEL)

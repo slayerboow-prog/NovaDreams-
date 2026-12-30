@@ -181,10 +181,10 @@ Medido en un ordenador sin tarjeta gráfica, en modo móvil; **no hay medidas de
 
 ## Cámaras tapiadas (paredes de madera que se rompen con mortal y patada)
 
-- 21 casetas, tres por barrio (`BcnTapiados`, sitios en `assets/barcelona/tapiados.json`). Están **añadidas para jugar**: no son edificios reales. La puerta es una `ParedRompible`: solo cede con un mortal y la patada.
-- Dentro hay una pieza de trencadís (100 monedas; con las 21, 500 más) y, pintado en la pared, hacia dónde y a cuántos metros queda la siguiente. Lo abierto y lo cogido se guarda.
+- 81 sitios posibles y tres casetas cada vez, **sorteadas** al entrar en el barrio (`BcnTapiados`, sitios en `assets/barcelona/tapiados.json`). Están **añadidas para jugar**: no son edificios reales. La puerta es una `ParedRompible`: solo cede con un mortal y la patada.
+- Dentro hay una pieza de trencadís (100 monedas; con las 21, 500 más) y, pintado en la pared, hacia dónde y a cuántos metros queda la siguiente. Se guarda cuántas piezas se tienen de cada barrio (hasta tres); con las tres, cada caseta da 20 monedas.
 - Los sitios los busca `tools/barcelona/busca_tapiados.tscn -- --abierto --lugar=…`: suelo llano, fuera de la calzada y a más de 7 m del borde, sin tapar tiendas, portales, pozos ni vías, con paso alrededor y 7 m de carrera. Hay que repetirlo si se regenera un barrio.
-- Prueba jugada: `tests/barcelona/tapiados.tscn -- --lugar=rambla --movil` (con `XDG_DATA_HOME` limpio): corriendo no se pasa, con mortal y patada se rompe, se entra, se coge la pieza y al volver sigue abierta.
+- Prueba jugada: `tests/barcelona/tapiados.tscn -- --lugar=rambla --movil` (con `XDG_DATA_HOME` limpio): corriendo no se pasa, con mortal y patada se rompe, se entra, se coge la pieza y al volver salen otras. Juega todos los sitios posibles.
 
 ## Por qué iba a 15 imágenes por segundo en el iPhone (30-h) y qué se ha cambiado
 

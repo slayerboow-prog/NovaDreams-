@@ -1,7 +1,7 @@
 extends Node
 ## Busca dónde caben las cámaras tapiadas (BcnTapiados): suelo llano fuera de la calzada y del borde, sin tapar tiendas ni portales, paso alrededor y 7 m de carrera.
 ##   godot --headless --fixed-fps 60 res://tools/barcelona/busca_tapiados.tscn -- --abierto --lugar=rambla --out=fichero.json
-const POR_BARRIO := 3
+const POR_BARRIO := 12           # el juego sortea unas pocas cada vez (BcnTapiados.A_LA_VEZ)
 var sp: PhysicsDirectSpaceState3D
 var ex: Array[RID] = []
 
@@ -150,7 +150,7 @@ func _ready() -> void:
 	print("TAPIADOS ", lu, " candidatos ", L.size(), " casillas de calzada ", calz.size())
 	if abierto and lu != "forum":          # las más recogidas, siempre que queden bastantes para repartir
 		L.sort_custom(func(a, b): return a[2] > b[2])
-		var corte: int = L[mini(24, L.size() - 1)][2] if not L.is_empty() else 0
+		var corte: int = L[mini(60, L.size() - 1)][2] if not L.is_empty() else 0
 		L = L.filter(func(q): return q[2] >= corte)
 		print("   rincones ", L.size(), " con ", corte, " paredes o más de 12")
 	# la primera, a la vuelta de la esquina; las demás, repartidas y lejos unas de otras
@@ -165,7 +165,7 @@ func _ready() -> void:
 			for e in el: cerca = minf(cerca, q[0].distance_to(e[0]))
 			cerca = minf(cerca, 150.0) - 0.15 * q[0].distance_to(sa)
 			if cerca > md: md = cerca; mejor = q
-		if el.any(func(e): return e[0].distance_to(mejor[0]) < 45.0): break
+		if el.any(func(e): return e[0].distance_to(mejor[0]) < 30.0): break
 		el.append(mejor)
 	var S: Array = []
 	for e in el:
