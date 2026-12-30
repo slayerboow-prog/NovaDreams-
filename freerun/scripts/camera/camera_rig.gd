@@ -323,6 +323,7 @@ func _process(dt: float) -> void:
 	_shoulder = lerpf(_shoulder, sh_want, 1.0 - exp(-(9.0 if st == S.WALLRUN else 5.0) * dt))
 
 	_place_camera(dt / maxf(Engine.time_scale, 0.05) if _vuelta.has("real") else dt)
+	_plano_heroe(dt)
 	# la cámara se ha puesto detrás sola: mientras no se suelte o se mueva el joystick, su dirección sigue siendo la misma
 	if _mando_yaw != 0.0 and (player.intent.move.length() < 0.25 or absf(player.intent.move.angle_to(_mando_dir)) > 0.6):
 		_mando_yaw = 0.0
@@ -1099,3 +1100,53 @@ func _damp_angle(cur: float, target: float, smooth: float, dt: float) -> float:
 	var r := _damp_f(cur, t2, _yaw_vel, smooth, dt)
 	_yaw_vel = r[1]
 	return r[0]
+
+## ENTRADA DE HÉROE: plano bajo y de frente con objetivo largo, que se acerca despacio mientras aguanta la pose y vuelve
+## detrás del atleta al levantarse. Solo mueve la imagen: el rumbo del joystick (camera_yaw) no cambia.
+const HEROE_FOV := 30.0
+var _heroe_w := 0.0
+var _heroe_t := 0.0
+var _heroe_eje := Vector3.FORWARD
+var _caida_cw := 0.0
+var _heroe_suelo := 0.0
+func _plano_heroe(dt: float) -> void:
+	var cl: RefCounted = player.caida_l
+	var pp := player.get_global_transform_interpolated().origin
+	# CAÍDA LIBRE: la cámara cae con él, encima y algo detrás, mirándolo contra el vacío (no se queda atrás a 22 m/s)
+	var cayendo: bool = cl.activa and not cl.heroe and player.state == PlayerController.State.AIR
+	_caida_cw = move_toward(_caida_cw, 1.0 if cayendo else 0.0, dt / (0.6 if cayendo else 0.35))
+	if _caida_cw > 0.0:
+		var cw := smoothstep(0.0, 1.0, _caida_cw)
+		var atras := Vector3(sin(yaw), 0.0, cos(yaw))
+		var arriba := pp + Vector3.UP * lerpf(4.4, 5.6, float(cl.cabeza)) + atras * 3.2
+		var p3 := cam.global_position.lerp(arriba, cw)
+		cam.global_transform = Transform3D(Basis.IDENTITY, p3).looking_at((cam.global_position - cam.global_basis.z * 4.0).lerp(pp + Vector3.UP * 0.9 - atras * 0.9, cw), -atras + Vector3.UP * 0.3)
+		cam.fov = lerpf(cam.fov, 46.0, cw)
+	var en: bool = player.state == PlayerController.State.SKILL and String(player.skill.get("id", "")) == "heroe"
+	var entra: bool = cl.heroe and player.state == PlayerController.State.AIR
+	var aguanta: bool = entra or (en and float(player.skill.s) < 0.74)
+	if aguanta and _heroe_w <= 0.0:
+		_heroe_eje = ObstacleSensor.flat(player.facing).normalized()
+		_heroe_t = 0.0
+	if entra:
+		var gy: float = player.sensor.ground_below(pp)
+		_heroe_suelo = gy if gy > -1e6 else pp.y
+	elif en: _heroe_suelo = pp.y
+	_heroe_w = move_toward(_heroe_w, 1.0 if aguanta else 0.0, dt / (0.45 if aguanta else 0.7))
+	if _heroe_w <= 0.0: return
+	_heroe_t += dt
+	var w := smoothstep(0.0, 1.0, _heroe_w)
+	var pie := Vector3(pp.x, _heroe_suelo, pp.z)
+	var izq := -_heroe_eje.cross(Vector3.UP).normalized()
+	var lejos := lerpf(4.9, 3.7, smoothstep(0.0, 2.0, _heroe_t))                  # travelling lento hacia él
+	var desde := pie + _heroe_eje * lejos * 0.95 + izq * lejos * 0.3 + Vector3.UP * 1.0
+	var mira := Vector3(pp.x, maxf(pp.y, _heroe_suelo) + 0.5, pp.z) + izq * 0.1
+	# de detrás a delante rodeándolo, no atravesándolo: se interpola el ángulo alrededor del atleta
+	var a0 := cam.global_position - mira
+	var a1 := desde - mira
+	var ang := Vector2(a0.x, a0.z).angle_to(Vector2(a1.x, a1.z))
+	var d := Vector2(a0.x, a0.z).rotated(ang * w).normalized() * lerpf(Vector2(a0.x, a0.z).length(), Vector2(a1.x, a1.z).length(), w)
+	var pos2 := mira + Vector3(d.x, lerpf(a0.y, a1.y, w), d.y)
+	var obj := (cam.global_position - cam.global_basis.z * 4.0).lerp(mira, w)
+	cam.global_transform = Transform3D(Basis.IDENTITY, pos2).looking_at(obj, Vector3.UP)
+	cam.fov = lerpf(cam.fov, HEROE_FOV, w)
