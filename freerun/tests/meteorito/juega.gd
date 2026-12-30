@@ -1,0 +1,119 @@
+extends Node
+## LA NOCHE DEL METEORITO jugada de punta a punta con el atleta de verdad: un piloto corre la línea de las azoteas, salta los
+## patios, sube y baja de terrado, ve caer el meteorito y baja al cráter hasta el cubo.
+##   godot --headless --fixed-fps 60 res://tests/meteorito/juega.tscn      (-- --video=<carpeta> --de=<fotograma> --a=<fotograma>)
+
+var game: Node
+var pl: PlayerController
+var run: SaltoRun
+var bien := 0
+var mal := 0
+var _salto := 0
+var _i := 0
+var estados := {}
+
+func check(n: String, ok: bool, d := "") -> void:
+	print(("[OK]   " if ok else "[FAIL] ") + n + "  " + d)
+	if ok: bien += 1
+	else: mal += 1
+
+func _ready() -> void:
+	SaveData.reset_progress_for_tests()
+	game = load("res://scenes/main.tscn").instantiate()
+	add_child(game)
+	await get_tree().process_frame
+	run = MeteoritoRun.entrar(game)
+	pl = game.player
+	var a := {}
+	for x in OS.get_cmdline_user_args():
+		var kv := x.trim_prefix("--").split("=")
+		a[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	var graba := a.has("video")
+	var de := int(a.get("de", 0))
+	var hasta := int(a.get("a", 1 << 30))
+	if graba:
+		RenderingServer.render_loop_enabled = false      # sin GPU: solo dibuja el trozo que se graba (pide --fixed-fps 60)
+	else:
+		game.camera.set_process(false)
+	if a.has("limpio"):                             # sin marcador ni conversación: para sacar la imagen de la tarjeta
+		run.hud._layer.visible = false
+		game.ui.visible = false
+	Settings.parkour_auto = true
+	Settings.slow_motion = false
+	game.router.scripted = _maneja
+	var az := run.act as DimAzoteas
+	var f := 0
+	var quieto := 0
+	var antes := Vector3.ZERO
+	var cayo := 0
+	var vio := false
+	var fases := {}
+	while f < 60 * 150 and not run._hecho and quieto < 60 * 10:
+		await get_tree().physics_frame
+		f += 1
+		if graba:
+			if f > hasta: break
+			if f >= de - 6: RenderingServer.render_loop_enabled = true
+			if f >= de and f % 2 == 0:
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_jpg("%s/f_%05d.jpg" % [a.video, f / 2], 0.9)
+		estados[PlayerController.STATE_NAMES[pl.state]] = true
+		if not fases.has(az.fase):
+			fases[az.fase] = f
+			print("  fase %d a los %.1f s (fotograma %d)" % [az.fase, f / 60.0, f])
+		vio = vio or az.fase == 1
+		quieto = quieto + 1 if pl.global_position.distance_to(antes) < 0.02 and az.fase != 3 else 0
+		antes = pl.global_position
+		if run.falls != cayo:
+			cayo = run.falls
+			var lq := pl.global_position - run.act.position
+			print("  cae en (%.1f, %.1f, %.1f) a los %.1f s" % [lq.x, lq.y, lq.z, f / 60.0])
+		if f % 600 == 0 or quieto == 60 * 10:
+			var lp := pl.global_position - run.act.position
+			print("  … %d s  (%.1f, %.1f, %.1f)  %s  caídas %d  fase %d" % [f / 60, lp.x, lp.y, lp.z, PlayerController.STATE_NAMES[pl.state], run.falls, az.fase])
+	check("El meteorito cruza el cielo a media carrera", vio)
+	check("Llega al cubo, al fondo del cráter", az.fase == 3, "fase %d" % az.fase)
+	check("La misión se da por completada y se guarda", run._hecho and bool(SaltoRun.hecho_de(MeteoritoRun.REG_M).get("done", false)), "%.0f s de juego" % (f / 60.0))
+	check("El piloto la pasa sin atascarse", run.falls <= 3, "%d caídas" % run.falls)
+	check("Nunca se estampa: las bajadas son de verdad", not estados.has("Caída"), str(estados.keys()))
+	print("%d bien, %d mal" % [bien, mal])
+	get_tree().quit(1 if mal > 0 else 0)
+
+func _maneja(i: InputIntent, _x: int) -> void:
+	i.move = Vector2.ZERO
+	i.sprint = true
+	i.jump_pressed = false
+	i.jump_held = _salto > 0
+	_salto = maxi(_salto - 1, 0)
+	if run == null or run.act == null or run._busy:
+		return
+	pl.camera_yaw = 0.0
+	var lp := pl.global_position - run.act.position
+	var r: Array = run.act.ruta
+	var meta := Vector2(run.act.salida.x, run.act.salida.z - 1.5)
+	if lp.z > -2.0 and _i > 0:
+		_i = 0                                           # ha vuelto al principio
+	while _i < r.size() and lp.z < (r[_i] as Vector2).y - 0.3:
+		_i += 1
+	if _i < r.size():
+		meta = r[_i]
+		if Vector2(lp.x, lp.z).distance_to(meta) < 0.9:
+			_i += 1
+	var d := meta - Vector2(lp.x, lp.z)
+	if d.length() > 0.05:
+		d = d.normalized()
+		i.move = Vector2(d.x, -d.y)
+	if pl.is_on_floor() and _salto == 0:
+		var esp := pl.get_world_3d().direct_space_state
+		var de := pl.global_position + Vector3(d.x, 0, d.y) * 1.0
+		var q := PhysicsRayQueryParameters3D.create(de + Vector3.UP * 0.6, de + Vector3.DOWN * 1.9, 1)
+		q.exclude = [pl.get_rid()]
+		var hueco := esp.intersect_ray(q).is_empty()
+		var q2 := PhysicsRayQueryParameters3D.create(pl.global_position + Vector3.UP * 0.35, pl.global_position + Vector3.UP * 0.35 + Vector3(d.x, 0, d.y) * 1.5, 1)
+		q2.exclude = [pl.get_rid()]
+		var q3 := PhysicsRayQueryParameters3D.create(pl.global_position + Vector3.UP * 1.45, pl.global_position + Vector3.UP * 1.45 + Vector3(d.x, 0, d.y) * 2.2, 1)
+		q3.exclude = [pl.get_rid()]
+		var bajo := not esp.intersect_ray(q2).is_empty() and esp.intersect_ray(q3).is_empty()
+		if hueco or bajo:
+			i.jump_pressed = true
+			_salto = 16

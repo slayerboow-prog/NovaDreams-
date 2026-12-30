@@ -1,0 +1,408 @@
+class_name DimAzoteas
+extends Dimension
+## LAS AZOTEAS DEL EIXAMPLE, de noche. Máximo y Sebas entrenan de terrado en terrado: muretes de medianera que se pasan con las
+## manos, patios de luces que se saltan, un terrado más alto al que se sube y otro más bajo al que se cae. A media carrera el
+## cielo se enciende: un meteorito cruza la ciudad y cae cuatro terrados más allá. Al fondo del cráter espera el cubo.
+## Medidas de verdad: muretes de 0,9 m, patios de 2,4 a 2,6 m, escalones de 0,45 m, una subida de 1 m y una bajada de 1,4 m.
+
+const SEMI := 6.0                       # media anchura de los terrados
+## Terrados del camino: [z donde empieza, z donde acaba, altura del suelo]
+const TERRADOS := [[8.0, -12.0, 0.0], [-12.3, -18.0, 0.0], [-20.6, -26.0, 0.0], [-26.0, -40.0, 1.0], [-40.0, -58.0, -0.4],
+	[-60.6, -76.0, -0.8], [-76.0, -92.0, 0.1], [-94.4, -110.0, 0.1], [-110.0, -116.0, -0.5]]
+const CRATER := Vector3(0.0, -4.0, -127.0)      # donde está el cubo
+const DE := Vector3(-150.0, 250.0, -470.0)      # de dónde viene el meteorito: de frente, alto y un poco a la izquierda
+const VUELO := 3.4                              # lo que tarda en cruzar el cielo
+var fase := 0                           # 0 entrenando · 1 el meteorito en el aire · 2 ha caído · 3 cubo encontrado
+var _t := 0.0
+var _mt := -1.0
+var _bola: MeshInstance3D
+var _estela: Array = []
+var _fuego: Node3D
+var _luz_fuego: OmniLight3D
+var _brasas: Array = []
+var _humos: Array = []
+var _cubo: Node3D
+var _r := RandomNumberGenerator.new()
+var _mat_luz: StandardMaterial3D
+
+func levanta() -> void:
+	titulo = "BARCELONA · EL EIXAMPLE"
+	meta = "Sigue la línea por las azoteas"
+	suelo_de = "losa"
+	caida = -9.0
+	salida = Vector3(0.0, CRATER.y, CRATER.z + 1.5)
+	controles = [[Vector3(0, 0.05, 3.0), Vector3.FORWARD], [Vector3(0, -0.35, -43.0), Vector3.FORWARD], [Vector3(0, 0.15, -79.0), Vector3.FORWARD], [Vector3(0, 0.15, -97.0), Vector3.FORWARD]]
+	ruta = [Vector2(0, -11), Vector2(0, -27), Vector2(0, -41), Vector2(0, -59), Vector2(0, -77), Vector2(0, -95), Vector2(0, -111), Vector2(0, -117), Vector2(0, -124)]
+	_r.seed = 20261229
+	o = DimObra.new(self)
+	for i in TERRADOS.size():
+		_terrado(TERRADOS[i], i)
+	_pasos()
+	_edificio_del_crater()
+	_ciudad()
+	tris = o.acaba()
+	_haz_meteorito()
+	_haz_fuego()
+	_haz_cubo()
+	ambiente({"alto": Vector3(0.008, 0.012, 0.040), "medio": Vector3(0.035, 0.040, 0.095), "bajo": Vector3(0.34, 0.19, 0.11), "suelo": Vector3(0.02, 0.02, 0.03),
+		"sol_a": Vector3(0.55, 0.62, -1.0), "sol_a_c": Vector3(0.80, 0.86, 1.0), "sol_a_t": 0.034, "estrellas": 1.0, "nubes": 0.30, "nube_c": Vector3(0.34, 0.24, 0.22)},
+		Color(0.44, 0.48, 0.70), 0.86, Color(0.16, 0.12, 0.14), 0.0016)
+	sol(Vector3(0.55, 0.62, -1.0), Color(0.62, 0.72, 1.0), 1.05)
+
+# ------------------------------------------------------------------ la obra
+
+## Un terrado: el suelo de rasilla, los pretiles de los lados, el cuerpo del edificio hasta la calle y lo que hay encima
+func _terrado(q: Array, i: int) -> void:
+	var z0: float = q[0]
+	var z1: float = q[1]
+	var y: float = q[2]
+	var teja := Color(1.0, 0.62, 0.48) * _r.randf_range(0.82, 1.0)
+	o.b(-SEMI, y - 0.5, z1, SEMI, y, z0, "ladrillo", true, teja)
+	var cuerpo := Color(0.62, 0.58, 0.56) * _r.randf_range(0.8, 1.0)
+	o.b(-SEMI, -26.0, z1, SEMI, y - 0.5, z0, "revoco", false, cuerpo)
+	for s: float in [-1.0, 1.0]:                           # pretiles laterales: nadie se cae a la calle por los lados
+		o.b(s * SEMI - 0.15 * (s + 1.0), y, z1, s * SEMI + 0.15 * (1.0 - s), y + 1.15, z0, "revoco", true, cuerpo * 1.1)
+		o.b(s * SEMI - 0.2 * (s + 1.0), y + 1.15, z1, s * SEMI + 0.2 * (1.0 - s), y + 1.22, z0, "losa", false)
+	# lo que hay en cualquier terrado, siempre a los lados: el centro es la línea
+	var largo := z0 - z1
+	if largo < 7.0:
+		return
+	var n := int(largo / 4.5)
+	for k in n:
+		var z := z0 - 2.0 - k * (largo - 3.5) / maxf(n, 1.0) - _r.randf_range(0.0, 1.2)
+		var s := 1.0 if (k + i) % 2 == 0 else -1.0
+		var x := s * _r.randf_range(3.2, 4.9)
+		match (k * 3 + i * 5) % 6:
+			0:      # máquina de aire: una caja a la altura de la cadera
+				o.b(x - 0.5, y, z - 0.4, x + 0.5, y + 0.8, z + 0.4, "hierro", true, Color(3.2, 3.3, 3.5))
+				o.b(x - 0.42, y + 0.8, z - 0.32, x + 0.42, y + 0.84, z + 0.32, "hierro", false)
+			1:      # chimenea de obra con su sombrerete
+				o.b(x - 0.32, y, z - 0.32, x + 0.32, y + 1.7, z + 0.32, "ladrillo", true, teja * 0.85)
+				o.b(x - 0.45, y + 1.7, z - 0.45, x + 0.45, y + 1.82, z + 0.45, "losa", false)
+			2:      # depósito de agua sobre patas
+				o.cil(Vector3(x, y + 1.25, z), 0.62, 1.3, "hierro", true, Basis(), 14, -1.0, Color(2.4, 2.5, 2.7))
+				for a in 4:
+					o.barra(Vector3(x + cos(a * PI * 0.5 + 0.8) * 0.5, y, z + sin(a * PI * 0.5 + 0.8) * 0.5), Vector3(x + cos(a * PI * 0.5 + 0.8) * 0.5, y + 0.62, z + sin(a * PI * 0.5 + 0.8) * 0.5), 0.035, "hierro", false)
+			3:      # antena de televisión
+				o.barra(Vector3(x, y, z), Vector3(x, y + 3.4, z), 0.025, "hierro", false)
+				for a in 4:
+					o.barra(Vector3(x - 0.55 + a * 0.05, y + 2.5 + a * 0.24, z), Vector3(x + 0.55 - a * 0.05, y + 2.5 + a * 0.24, z), 0.012, "hierro", false)
+			4:      # tendedero con ropa
+				o.barra(Vector3(x - 0.9, y, z), Vector3(x - 0.9, y + 1.9, z), 0.022, "hierro", false)
+				o.barra(Vector3(x + 0.9, y, z), Vector3(x + 0.9, y + 1.9, z), 0.022, "hierro", false)
+				o.barra(Vector3(x - 0.9, y + 1.85, z), Vector3(x + 0.9, y + 1.85, z), 0.006, "hierro", false)
+				for a in 3:
+					o.caja(Vector3(x - 0.55 + a * 0.55, y + 1.45, z), Vector3(0.42, 0.78, 0.02), "tela", false, Color.from_hsv(_r.randf(), 0.35, 0.9))
+			5:      # claraboya
+				o.b(x - 0.7, y, z - 0.9, x + 0.7, y + 0.35, z + 0.9, "revoco", true, cuerpo)
+				o.caja(Vector3(x, y + 0.42, z), Vector3(1.3, 0.05, 1.7), "luz", false, DimObra.brillo(Color(1.0, 0.82, 0.55), 0.35))
+	# la caseta de la escalera, con su puerta y su bombilla
+	if i in [0, 3, 6]:
+		var cx := -SEMI + 1.5
+		var cz := z0 - 1.6
+		o.b(cx - 1.3, y, cz - 1.3, cx + 1.3, y + 2.5, cz + 1.3, "revoco", true, cuerpo * 1.05)
+		o.b(cx - 1.45, y + 2.5, cz - 1.45, cx + 1.45, y + 2.62, cz + 1.45, "losa", false)
+		o.caja(Vector3(cx + 1.31, y + 1.0, cz), Vector3(0.02, 2.0, 0.85), "madera", false, Color(0.45, 0.6, 0.5))
+		o.caja(Vector3(cx + 1.36, y + 2.2, cz), Vector3(0.10, 0.10, 0.10), "luz", false, DimObra.brillo(Color(1.0, 0.76, 0.45), 2.2))
+		luz(Vector3(cx + 2.0, y + 2.0, cz), Color(1.0, 0.74, 0.44), 1.5, 8.0)
+
+## Lo que hay que pasar entre terrado y terrado
+func _pasos() -> void:
+	var gris := Color(0.66, 0.62, 0.60)
+	# murete de medianera entre el primero y el segundo: 0,9 m, se pasa con las manos
+	o.b(-SEMI, 0.0, -12.3, SEMI, 0.9, -12.0, "revoco", true, gris)
+	o.b(-SEMI, 0.9, -12.34, SEMI, 0.96, -11.96, "losa", false)
+	# patio de luces: 2,6 m de hueco de pared a pared (se ven las ventanas encendidas de los pisos)
+	_patio(-18.0, -20.6, 0.0)
+	# el terrado alto: un metro de subida, con el canto marcado
+	o.b(-SEMI, 1.0, -26.08, SEMI, 1.06, -25.9, "losa", false)
+	# bajada de 1,4 m al terrado siguiente y el callejón de servicio: 2,6 m
+	_patio(-58.0, -60.6, -0.6)
+	# dos escalones de 0,45 m para subir al terrado de las chimeneas
+	o.b(-2.2, -0.8, -75.2, 2.2, -0.35, -74.3, "revoco", true, gris)
+	o.b(-2.2, -0.8, -76.0, 2.2, 0.1, -75.2, "revoco", true, gris)
+	# una claraboya larga cruza el paso: 0,6 m, se salta o se pasa con las manos
+	o.b(-3.4, 0.1, -85.2, 3.4, 0.7, -84.2, "revoco", true, gris)
+	o.caja(Vector3(0, 0.74, -84.7), Vector3(6.4, 0.05, 0.8), "luz", false, DimObra.brillo(Color(1.0, 0.82, 0.55), 0.3))
+	# otro patio de luces: 2,4 m
+	_patio(-92.0, -94.4, 0.1)
+	# murete de 0,6 m antes del edificio del cráter
+	o.b(-SEMI, 0.1, -110.2, SEMI, 0.7, -109.95, "revoco", true, gris)
+
+## Hueco entre dos terrados: las paredes de dentro, con ventanas encendidas, y el fondo lejos
+func _patio(z0: float, z1: float, y: float) -> void:
+	for k in 9:
+		for s: float in [0.0, 1.0]:
+			if _r.randf() < 0.55:
+				var z := z0 - 0.02 if s < 0.5 else z1 + 0.02
+				var c := Color(1.0, 0.74, 0.42) if _r.randf() < 0.8 else Color(0.5, 0.74, 1.0)
+				o.caja(Vector3(-4.6 + (k % 5) * 2.3, y - 2.0 - (k / 5) * 2.9, z), Vector3(0.9, 1.3, 0.03), "luz", false, DimObra.brillo(c, _r.randf_range(0.3, 0.8)))
+	o.barra(Vector3(-SEMI, y - 1.2, (z0 + z1) * 0.5), Vector3(SEMI, y - 1.2, (z0 + z1) * 0.5), 0.008, "hierro", false)      # una cuerda de tender
+
+## El edificio donde cae: medio terrado hundido, una rampa de cascotes y el piso de abajo abierto al cielo
+func _edificio_del_crater() -> void:
+	var quemado := Color(0.34, 0.30, 0.30)
+	# lo que queda del terrado alrededor del agujero
+	o.b(-SEMI, -1.0, -138.0, -4.6, -0.5, -116.0, "ladrillo", true, Color(0.7, 0.45, 0.36))
+	o.b(4.6, -1.0, -138.0, SEMI, -0.5, -116.0, "ladrillo", true, Color(0.7, 0.45, 0.36))
+	o.b(-4.6, -1.0, -138.0, 4.6, -0.5, -133.0, "ladrillo", true, Color(0.7, 0.45, 0.36))
+	# el piso de abajo y sus paredes
+	o.b(-SEMI, -4.5, -138.0, SEMI, -4.0, -116.0, "losa", true, quemado * 1.6)
+	o.b(-SEMI, -26.0, -138.0, SEMI, -4.5, -110.0, "revoco", false, Color(0.5, 0.47, 0.46))
+	for s: float in [-1.0, 1.0]:
+		o.b(s * SEMI - 0.15 * (s + 1.0), -4.0, -138.0, s * SEMI + 0.15 * (1.0 - s), 0.6, -116.0, "revoco", true, quemado * 1.8)
+	o.b(-SEMI, -4.0, -138.3, SEMI, 0.6, -138.0, "revoco", true, quemado * 1.8)
+	o.b(-SEMI, -4.0, -116.0, SEMI, -1.0, -115.7, "revoco", true, quemado * 1.8)
+	# la rampa de cascotes: del canto del terrado al piso de abajo (3,5 m en 7 m)
+	var ang := -atan2(3.5, 7.0)
+	var nor := Vector3(0, cos(ang), sin(ang))
+	o.caja(Vector3(0, -2.25, -119.5) - nor * 0.3, Vector3(4.6, 0.6, 7.9), "sillar", true, quemado * 2.2, Basis(Vector3.RIGHT, ang))
+	for k in 34:
+		var u := _r.randf()
+		var p := Vector3(_r.randf_range(-4.4, 4.4), lerpf(-0.6, -4.0, u) + _r.randf_range(0.0, 0.25), lerpf(-116.2, -123.6, u) + _r.randf_range(-0.6, 0.6))
+		if absf(p.x) < 1.4:
+			continue                                   # el centro de la rampa queda limpio para bajar
+		o.caja(p, Vector3(_r.randf_range(0.3, 0.9), _r.randf_range(0.2, 0.6), _r.randf_range(0.3, 0.9)), "sillar" if k % 3 else "ladrillo", false, quemado * _r.randf_range(1.4, 2.6), Basis.from_euler(Vector3(_r.randf(), _r.randf(), _r.randf()) * 1.2))
+	# vigas caídas y cascotes en el piso
+	for k in 7:
+		var a := _r.randf_range(-0.9, 0.9)
+		o.caja(Vector3(_r.randf_range(-4.5, 4.5), -3.2 + _r.randf_range(-0.4, 1.4), _r.randf_range(-136.0, -129.5)), Vector3(0.22, 0.26, _r.randf_range(3.0, 5.5)), "madera", false, Color(0.25, 0.2, 0.18), Basis.from_euler(Vector3(_r.randf_range(-0.5, 0.5), a, _r.randf_range(-0.3, 0.3))))
+	# el surco que deja el cubo: una línea encendida hasta donde se paró
+	for k in 9:
+		o.caja(Vector3(sin(k * 0.6) * 0.12, -3.985, -124.4 - k * 0.3), Vector3(0.5 - k * 0.04, 0.012, 0.26), "signo", false, DimObra.brillo(Color(0.62, 0.36, 1.0), 1.4 - k * 0.1))
+
+## La ciudad alrededor: manzanas del Eixample con sus ventanas, y al fondo las agujas del templo y la torre de colores
+func _ciudad() -> void:
+	for ix in range(-9, 10):
+		for iz in range(-9, 4):
+			if ix == 0:
+				continue                               # la manzana del camino ya está hecha
+			var x := ix * 15.5 + _r.randf_range(-0.5, 0.5)
+			var z := iz * 21.0 - 30.0
+			var h := _r.randf_range(-5.0, 2.5) + (9.0 if (ix * 7 + iz * 3) % 11 == 0 else 0.0)
+			var ancho := 13.2 if absi(ix) % 4 != 0 else 9.0          # cada cuatro, una calle
+			o.b(x - ancho * 0.5, -26.0, z - 9.4, x + ancho * 0.5, h, z + 9.4, "revoco", false, Color(0.30, 0.29, 0.31) * _r.randf_range(0.8, 1.2))
+			if absi(ix) > 5 or iz < -6:
+				continue
+			var cara := -1.0 if ix > 0 else 1.0        # la fachada que mira al camino
+			for k in 10:
+				if _r.randf() < 0.5:
+					var c := Color(1.0, 0.72, 0.40) if _r.randf() < 0.82 else Color(0.5, 0.74, 1.0)
+					o.caja(Vector3(x + cara * (ancho * 0.5 + 0.02), h - 1.6 - (k / 5) * 2.9, z - 7.0 + (k % 5) * 3.4), Vector3(0.03, 1.3, 0.9), "luz", false, DimObra.brillo(c, _r.randf_range(0.25, 0.8)))
+	# las agujas: ocho torres afiladas con la punta encendida, lejos y a la izquierda
+	var t := Vector3(-150.0, -26.0, -330.0)
+	for k in 8:
+		var px := t.x + (k % 4) * 13.0 + (5.0 if k >= 4 else 0.0)
+		var pz := t.z - (k / 4) * 26.0
+		var alto := 104.0 if k in [1, 2, 5, 6] else 88.0
+		o.cil(Vector3(px, -26.0 + alto * 0.5, pz), 4.6, alto, "sillar", false, Basis(), 10, 1.2, Color(0.55, 0.50, 0.46))
+		o.cil(Vector3(px, -26.0 + alto + 3.5, pz), 1.5, 7.0, "luz", false, Basis(), 8, 0.2, DimObra.brillo(Color(1.0, 0.86, 0.6), 1.2))
+	o.cil(Vector3(t.x + 22.0, -26.0 + 70.0, t.z - 13.0), 9.0, 140.0, "sillar", false, Basis(), 12, 2.0, Color(0.6, 0.55, 0.5))        # la torre central, la más alta
+	o.cil(Vector3(t.x + 22.0, -26.0 + 146.0, t.z - 13.0), 2.4, 12.0, "luz", false, Basis(), 8, 0.3, DimObra.brillo(Color(1.0, 0.9, 0.7), 1.6))
+	# la torre de colores: un obús de cristal, a la derecha
+	var g := Vector3(210.0, -26.0, -300.0)
+	o.cil(Vector3(g.x, g.y + 55.0, g.z), 16.0, 110.0, "basalto", false, Basis(), 18, 15.0, Color(0.5, 0.5, 0.7))
+	o.cil(Vector3(g.x, g.y + 122.0, g.z), 15.0, 24.0, "basalto", false, Basis(), 18, 4.0, Color(0.5, 0.5, 0.7))
+	for k in 60:
+		var a := _r.randf() * TAU
+		var yy := _r.randf_range(6.0, 118.0)
+		var rr := 16.1 if yy < 110.0 else lerpf(16.1, 6.0, (yy - 110.0) / 24.0)
+		var c := Color(0.25, 0.45, 1.0) if k % 3 else Color(1.0, 0.25, 0.3)
+		o.caja(Vector3(g.x + cos(a) * rr, g.y + yy, g.z + sin(a) * rr), Vector3(1.6, 2.2, 0.2), "luz", false, DimObra.brillo(c, 1.1), Basis(Vector3.UP, -a + PI * 0.5))
+	# luces de la ciudad en el horizonte
+	for k in 160:
+		var a := _r.randf() * TAU
+		var d := _r.randf_range(260.0, 520.0)
+		o.caja(Vector3(cos(a) * d, _r.randf_range(-20.0, 6.0), sin(a) * d - 60.0), Vector3(0.9, 0.9, 0.9), "luz", false, DimObra.brillo(Color(1.0, 0.78, 0.5), 0.8))
+
+# ------------------------------------------------------------------ el meteorito, el fuego y el cubo
+
+func _mat(c: Color, suma := true) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD if suma else BaseMaterial3D.BLEND_MODE_MIX
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.albedo_texture = DimCasa._mota_humo()
+	m.albedo_color = c
+	m.disable_fog = true
+	return m
+
+func _mota(tam: float, c: Color, suma := true) -> MeshInstance3D:
+	var q := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(tam, tam)
+	q.mesh = qm
+	q.material_override = _mat(c, suma)
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	q.extra_cull_margin = 400.0
+	add_child(q)
+	return q
+
+func _haz_meteorito() -> void:
+	_bola = _mota(60.0, Color(1.0, 0.92, 0.75, 1.0))
+	_bola.visible = false
+	var nucleo := _mota(22.0, Color(1.0, 1.0, 1.0, 1.0))
+	remove_child(nucleo)
+	_bola.add_child(nucleo)
+	for i in 26:                                              # la cola: de blanca a naranja, de fina a ancha
+		var u := i / 25.0
+		var e := _mota(lerpf(40.0, 9.0, u), Color(1.0, lerpf(0.85, 0.35, u), lerpf(0.55, 0.08, u), lerpf(0.85, 0.0, u)))
+		e.visible = false
+		_estela.append(e)
+
+func _haz_fuego() -> void:
+	_fuego = Node3D.new()
+	_fuego.position = Vector3(0, CRATER.y, CRATER.z - 2.0)
+	_fuego.visible = false
+	add_child(_fuego)
+	# la columna de luz que deja: se ve desde cualquier terrado
+	for i in 5:
+		var c := _mota(1.0, Color(0.72, 0.42, 1.0, 0.5 - i * 0.07))
+		remove_child(c)
+		_fuego.add_child(c)
+		(c.material_override as StandardMaterial3D).billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y
+		c.scale = Vector3(9.0 + i * 5.0, 150.0, 1.0)
+		c.position = Vector3(0, 62.0, 0)
+	for i in 3:
+		var c2 := _mota(1.0, Color(1.0, 0.55, 0.22, 0.6))
+		remove_child(c2)
+		_fuego.add_child(c2)
+		c2.scale = Vector3.ONE * (26.0 + i * 16.0)
+		c2.position = Vector3(0, 6.0 + i * 5.0, 0)
+	_luz_fuego = OmniLight3D.new()
+	_luz_fuego.light_color = Color(1.0, 0.55, 0.30)
+	_luz_fuego.light_energy = 0.0
+	_luz_fuego.omni_range = 60.0
+	_luz_fuego.position = Vector3(0, 7.0, 0)
+	_fuego.add_child(_luz_fuego)
+	for i in 22:
+		var b := _mota(0.35, Color(1.0, 0.62, 0.25, 0.9))
+		remove_child(b)
+		_fuego.add_child(b)
+		_brasas.append(b)
+	for i in 9:
+		var h := _mota(9.0, Color(0.10, 0.09, 0.10, 0.5), false)
+		remove_child(h)
+		_fuego.add_child(h)
+		_humos.append(h)
+
+func _haz_cubo() -> void:
+	_cubo = Node3D.new()
+	_cubo.position = CRATER + Vector3(0, 0.16, 0)
+	_cubo.visible = false
+	add_child(_cubo)
+	var k := DimObra.new(_cubo)
+	k.caja(Vector3.ZERO, Vector3.ONE * 0.24, "basalto", false, Color(0.9, 0.9, 1.0), Basis(Vector3.UP, 0.5) * Basis(Vector3.RIGHT, 0.3))
+	for s in 3:
+		var t := Vector3.ONE * 0.246
+		t[s] = 0.02
+		k.caja(Vector3.ZERO, t, "signo", false, DimObra.brillo(Color(0.62, 0.36, 1.0), 2.4), Basis(Vector3.UP, 0.5) * Basis(Vector3.RIGHT, 0.3))
+	k.acaba()
+	var l := OmniLight3D.new()
+	l.light_color = Color(0.60, 0.36, 1.0)
+	l.light_energy = 2.2
+	l.omni_range = 7.0
+	l.position = Vector3(0, 0.5, 0)
+	_cubo.add_child(l)
+	var halo := _mota(2.2, Color(0.62, 0.36, 1.0, 0.55))
+	remove_child(halo)
+	_cubo.add_child(halo)
+
+func rehace() -> void:
+	if fase == 1:                                  # si cae durante el vuelo, el meteorito ya ha caído cuando vuelve
+		_cae(null)
+
+func marca() -> Variant:
+	if fase >= 2:
+		return position + CRATER + Vector3(0, 1.0, 0)
+	return position + Vector3(0, 0.6, -44.0)
+
+func piloto(_p: Vector3) -> Vector2:
+	return Vector2.INF
+
+func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
+	_t += dt
+	match fase:
+		0:
+			if p.z < -44.5 and p.y < 0.4:
+				fase = 1
+				_mt = 0.0
+				_bola.visible = true
+				run.tiembla(0.5, 0.6)
+				run.son("meteorito_viene", ["whoosh", 1.0, 0.45])
+				run.charla.di("m_meteorito", true)
+				run.hud.objective("¿QUÉ ES ESO?", "Mira al cielo")
+		1:
+			_vuela(dt, p, run)
+		2, 3:
+			_arde(dt)
+			if fase == 2 and p.distance_to(CRATER) < 14.0:
+				run.charla.di("m_crater")
+			if fase == 2 and p.distance_to(CRATER) < 2.4 and p.y < CRATER.y + 1.0:
+				fase = 3
+				run.charla.di("m_cubo", true)
+				run.hud.objective("EL CUBO", "Lo habéis encontrado")
+				run.destello(0.5, 0.8)
+				run.son("cubo", ["chime", 1.0, 0.6])
+				run.termina()
+	_cubo.rotation.y = _t * 0.6
+	_cubo.position.y = CRATER.y + 0.34 + sin(_t * 1.7) * 0.05
+
+## El meteorito cruza el cielo: la cámara lo sigue, el tiempo se frena y toda la ciudad se tiñe de naranja
+func _vuela(dt: float, p: Vector3, run: SaltoRun) -> void:
+	_mt += dt / maxf(Engine.time_scale, 0.05) / VUELO
+	var hasta := CRATER + Vector3(0, 2.0, -2.0)
+	var u := clampf(_mt, 0.0, 1.0)
+	var pos := DE.lerp(hasta, u) + Vector3(0, sin(u * PI) * 26.0, 0)
+	_bola.position = pos
+	_bola.scale = Vector3.ONE * lerpf(1.6, 1.0, u)
+	for i in _estela.size():
+		var e: MeshInstance3D = _estela[i]
+		var ue := u - (i + 1) * 0.011
+		e.visible = ue > 0.0
+		e.position = DE.lerp(hasta, maxf(ue, 0.0)) + Vector3(0, sin(maxf(ue, 0.0) * PI) * 26.0, 0)
+	env.ambient_light_color = Color(0.44, 0.48, 0.70).lerp(Color(1.0, 0.62, 0.36), sin(u * PI * 0.5) * 0.85)
+	env.ambient_light_energy = 0.86 + 1.1 * u
+	Engine.time_scale = 0.55
+	# la cámara se aparta y mira al cielo, con los dos en primer término
+	run.camara(position + p + Vector3(1.7, 0.75, 4.8), position + Vector3(lerpf(pos.x, p.x, 0.62), lerpf(pos.y, p.y + 2.0, 0.74), p.z - 40.0), 72.0, 4.0, dt)
+	if _mt >= 1.0:
+		_cae(run)
+
+func _cae(run: SaltoRun) -> void:
+	fase = 2
+	_mt = -1.0
+	_bola.visible = false
+	for e: MeshInstance3D in _estela:
+		e.visible = false
+	_fuego.visible = true
+	_cubo.visible = true
+	Engine.time_scale = 1.0
+	env.ambient_light_color = Color(0.52, 0.46, 0.62)
+	env.ambient_light_energy = 0.92
+	meta = "Llega al cráter"
+	if run == null:
+		return
+	run.camara_fuera()
+	run.destello(1.0, 1.4, 1.0)
+	run.tiembla(1.0, 0.4)
+	run.son("meteorito_cae", ["quake", 1.0, 0.5, "cristal", 0.8, 0.4])
+	Settings.vibrate(200)
+	run.hud.objective("EL CRÁTER", "Ha caído cuatro terrados más allá. Llega hasta él")
+	run.charla.di("m_caido")
+
+## El cráter después: la columna de luz late, las brasas suben y el humo se va con el viento
+func _arde(dt: float) -> void:
+	_luz_fuego.light_energy = 2.6 + sin(_t * 7.0) * 0.5 + sin(_t * 13.0) * 0.3
+	for i in _brasas.size():
+		var u := fposmod(_t * 0.22 + i * 0.137, 1.0)
+		var b: MeshInstance3D = _brasas[i]
+		b.position = Vector3(sin(i * 2.4) * 3.5 + sin(u * 6.0 + i) * 1.2, u * 24.0, cos(i * 1.7) * 3.0 + u * 5.0)
+		(b.material_override as StandardMaterial3D).albedo_color.a = sin(u * PI) * 0.9
+	for i in _humos.size():
+		var u := fposmod(_t * 0.07 + i / float(_humos.size()), 1.0)
+		var h: MeshInstance3D = _humos[i]
+		h.position = Vector3(u * 16.0 + sin(i * 3.1) * 2.0, 4.0 + u * 46.0, u * 9.0)
+		h.scale = Vector3.ONE * (0.6 + u * 2.6)
+		(h.material_override as StandardMaterial3D).albedo_color.a = sin(u * PI) * 0.45

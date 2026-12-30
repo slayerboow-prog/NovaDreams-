@@ -50,9 +50,51 @@ func _init() -> void:
 	id = "salto"
 	phase = "salto"
 
+## Lo propio de cada misión de la historia. Las demás heredan de esta (portales, cámara de cine, compañero, rótulos, puntos de
+## control) y cambian solo esto: su registro, su nombre, su guion, sus mundos y cómo se despide.
+func _reg() -> String:
+	return REG
+
+func _nombre() -> String:
+	return "EL SALTO ENTRE UNIVERSOS"
+
+func _texto() -> String:
+	return SaltoGuion.TEXTO
+
+func _mundos() -> Array[String]:
+	var e := ENTRES.duplicate()
+	e.shuffle()
+	if fuerza.size() >= 2:
+		e = fuerza.duplicate()
+	var out: Array[String] = ["casa", String(e[0]), "soles", String(e[1]), "hielo", "vuelta"]
+	return out
+
+func _primera() -> String:
+	return "s_casa"
+
+func _premio() -> Vector2i:
+	return Vector2i(MONEDAS, PX)
+
+func _despedida() -> Array:
+	return ["OTRA VEZ EN CASA", "Sal al menú cuando quieras"]
+
+## La misión ha llegado a su final (lo dice el mundo cuando no acaba en un portal)
+func termina() -> void:
+	if _fin_t < 0.0:
+		_fin_t = 0.0
+
 static func hecho() -> Dictionary:
-	var s = SaveData.records.get(REG, null)
+	return hecho_de(REG)
+
+static func hecho_de(reg: String) -> Dictionary:
+	var s = SaveData.records.get(reg, null)
 	return s if s is Dictionary else {}
+
+static func resumen_de(reg: String) -> String:
+	var s := hecho_de(reg)
+	if s.is_empty():
+		return "NUEVA AVENTURA"
+	return "COMPLETADO" if bool(s.get("done", false)) else "EMPEZADO"
 
 static func resumen() -> String:
 	var s := hecho()
@@ -61,6 +103,10 @@ static func resumen() -> String:
 	return "COMPLETADO" if bool(s.get("done", false)) else "EMPEZADO"
 
 static func entrar(g: Node) -> SaltoRun:
+	return empieza(g, SaltoRun.new())
+
+## Arranca una misión de la historia hecha con esta base
+static func empieza(g: Node, s: SaltoRun) -> SaltoRun:
 	CreatorMode.close_silent(g)
 	Origins.clear(g)
 	OriginsRun.leave(g, false)
@@ -71,7 +117,6 @@ static func entrar(g: Node) -> SaltoRun:
 		g.mode = null
 	g.stop_slowmo()
 	g.drop_city()
-	var s := SaltoRun.new()
 	OriginsRun.active = s
 	s.setup(g)
 	if g.crowd:
@@ -99,19 +144,19 @@ static func entrar(g: Node) -> SaltoRun:
 	s.cp = s._control(0)
 	s._go(s.cp)
 	s.hud.objective(s.act.titulo, s.act.meta)
-	s.titulo.muestra("EL PISO DE SEBASTIÁN", "EL SALTO ENTRE UNIVERSOS")
+	s.titulo.muestra(s.act.titulo, s._nombre())
 	s.son("titulo", [], 0.8)
-	s.charla.di("s_casa")
-	var st := hecho().duplicate(true)
+	s.charla.di(s._primera())
+	var st := hecho_de(s._reg()).duplicate(true)
 	st.veces = int(st.get("veces", 0)) + 1
-	SaveData.records[REG] = st
+	SaveData.records[s._reg()] = st
 	g._prewarm_shaders.call_deferred()
 	return s
 
 # ------------------------------------------------------------------ montar y quitar
 
 func _levanta() -> void:
-	Guion.lee(SaltoGuion.TEXTO, "salto", Guion._todo)
+	Guion.lee(_texto(), id, Guion._todo)
 	root = Node3D.new()
 	root.name = "Salto"
 	game.add_child(root)
@@ -131,11 +176,7 @@ func _levanta() -> void:
 	game.get_tree().physics_frame.connect(_antes_de_mover)
 	if player.has_signal("truco_en_el_aire"):
 		player.connect("truco_en_el_aire", _truco_en_el_aire)
-	var e := ENTRES.duplicate()
-	e.shuffle()
-	if fuerza.size() >= 2:
-		e = fuerza.duplicate()
-	orden = ["casa", String(e[0]), "soles", String(e[1]), "hielo", "vuelta"]
+	orden = _mundos()
 	for k: String in orden:
 		var d := _crea(k)
 		d.name = k.capitalize()
@@ -439,19 +480,21 @@ func _cruza() -> void:
 
 func _acaba() -> void:
 	_hecho = true
-	var s := hecho().duplicate(true)
+	var s := hecho_de(_reg()).duplicate(true)
 	var primera := not bool(s.get("done", false))
 	s.done = true
 	s.time = minf(run_t, float(s.get("time", INF)))
 	s.falls = falls
-	SaveData.records[REG] = s
+	SaveData.records[_reg()] = s
+	var pr := _premio()
 	if primera:
-		SaveData.add_coins(MONEDAS)
-		SaveData.add_xp(PX)
+		SaveData.add_coins(pr.x)
+		SaveData.add_xp(pr.y)
 	SaveData.save()
 	son("completado", ["chime", 0.9, 1.2])
-	titulo.muestra("COMPLETADO", "EL SALTO ENTRE UNIVERSOS", "+%d MONEDAS · +%d XP" % [MONEDAS, PX] if primera else "", 5.5)
-	hud.objective("OTRA VEZ EN CASA", "Sal al menú cuando quieras")
+	titulo.muestra("COMPLETADO", _nombre(), "+%d MONEDAS · +%d XP" % [pr.x, pr.y] if primera else "", 5.5)
+	var dp := _despedida()
+	hud.objective(String(dp[0]), String(dp[1]))
 
 # ------------------------------------------------------------------ cámara de cine
 
@@ -627,8 +670,9 @@ func son(momento: String, de_siempre: Array = [], vol := 1.0) -> void:
 		_sfx(String(de_siempre[i]), float(de_siempre[i + 1]), float(de_siempre[i + 2]))
 
 ## Fogonazo por los bordes de la pantalla
-func destello(f: float, dura := 0.5) -> void:
+func destello(f: float, dura := 0.5, calido := 0.0) -> void:
 	_fl.set_shader_parameter("lleno", 0.0)
+	_fl.set_shader_parameter("calido", calido)
 	root.create_tween().tween_method(func(x: float): _fl.set_shader_parameter("fuerza", x), f, 0.0, dura).set_ease(Tween.EASE_OUT)
 
 ## Un truco completado en plena caída, sin tocar suelo
