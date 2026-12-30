@@ -679,6 +679,7 @@ func _entalla() -> void:
 			hechas[m.skin] = n
 		m.skin = hechas[m.skin]
 
+var dedos_abanico := 0.0
 var dedos_gesto := {}      # lado -> [[índice, corazón, anular, meñique, pulgar], peso]: lo pone GestosManos
 const CABEZA := 1.09
 const CABEZA_PRO := 1.08
@@ -764,6 +765,7 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 			g = lerpf(g, float(dg[0][qd]) / (float(fb[3]) if qd < 4 else 1.0), float(dg[1]))
 		var rel := lerpf(float(fb[3]), 1.0, smoothstep(0.4, 1.0, g))      # al cerrar el puño, todos por igual
 		var suelta := (1.0 - (palma.y if fb[4] else palma.x)) * (1.0 - smoothstep(0.5, 0.9, g))
+		suelta *= 1.0 - dedos_abanico      # dedos abiertos y separados (mano plantada en el suelo, mano de equilibrio)
 		var junta: Quaternion = _junta_dedo(fb[0]) if nuevo else Quaternion.IDENTITY
 		skeleton.set_bone_pose_rotation(fb[0], Quaternion.IDENTITY.slerp(junta, suelta) * (fb[1] as Quaternion) * Quaternion(Vector3.RIGHT, FINGER_SIGN * float(fb[2]) * rel * g))
 	var sk_inv := skeleton.global_transform.affine_inverse()

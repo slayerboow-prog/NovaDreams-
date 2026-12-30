@@ -1163,7 +1163,8 @@ func _process(dt: float) -> void:
 		_suelo_malla(st)
 		if human.brazos:
 			var vuela: bool = st == PlayerController.State.AIR and player.tricks.active
-			human.brazos.activo = vuela or st == PlayerController.State.SKILL or st == PlayerController.State.AIR and _grab_s > 0.0
+			var clava: bool = st == PlayerController.State.SKILL and String(player.skill.get("id", "")) == "heroe"      # la clavada de héroe lleva sus brazos puestos a mano
+			human.brazos.activo = vuela or (st == PlayerController.State.SKILL and not clava) or st == PlayerController.State.AIR and _grab_s > 0.0
 			human.brazos.agarre = _grab_s if vuela else 0.0
 			human.brazos.cruzados = _wrap_s
 			human.brazos.captura = vuela and mocap_active != "" and not last_kind in ["front", "webster"]
@@ -1261,6 +1262,11 @@ func _process(dt: float) -> void:
 			gestos.suelta = not plantado
 			gestos.aplica(dt)
 		elif not human.dedos_gesto.is_empty(): human.dedos_gesto.clear()
+		var clavado: bool = st == PlayerController.State.SKILL and String(player.skill.get("id", "")) == "heroe" and float(player.skill.s) < 0.8
+		human.dedos_abanico = move_toward(human.dedos_abanico, 1.0 if clavado else 0.0, dt * 8.0)
+		if clavado:      # palma entera con los dedos abiertos; la otra mano, relajada y separada
+			human.dedos_gesto["l"] = [[0.0, 0.0, 0.0, 0.0, 0.0], 1.0]
+			human.dedos_gesto["r"] = [[0.14, 0.18, 0.22, 0.26, 0.1], 1.0]
 		if st == PlayerController.State.VAULT and player.vault.get("lanzado", false) or player.empuje.activo: human.brazos_t = 0.3
 		if player.zancada.cae.has("paso"): human.piernas_t = 0.1
 		human.canto = _canto_que_pasa()
@@ -1573,7 +1579,8 @@ func _suelo_malla(st: int) -> void:
 	human.tob_libre = pies_punta
 	var cabeza: bool = mocap_active == "rendija" and player.vault.get("cabeza", false)
 	human.muneca_rueda = st == S.ROLL or cabeza
-	if not ik_enabled or not (st in [S.GROUND, S.ROLL, S.CRASH, S.SLIDE] or (st == S.AIR and pies_punta != 0.0) or cabeza):
+	var heroe: bool = st == S.SKILL and String(player.skill.get("id", "")) == "heroe"      # clavada de héroe: pies y palma de verdad en el suelo
+	if not ik_enabled or not (st in [S.GROUND, S.ROLL, S.CRASH, S.SLIDE] or (st == S.AIR and pies_punta != 0.0) or cabeza or heroe):
 		return
 	var tendido: bool = cabeza or st in [S.ROLL, S.CRASH] or _apoya_v > 0.0
 	var asienta := 0.0 if st in [S.ROLL, S.SLIDE, S.AIR] else 1.0 - 0.75 * _smooth((player.speed() - 0.8) / 2.5)
@@ -1582,7 +1589,7 @@ func _suelo_malla(st: int) -> void:
 		var h := player.sensor.ray(p + Vector3.UP * 0.45, p - Vector3.UP * 0.45)
 		if not h.is_empty() and (h.normal as Vector3).y > 0.6:
 			human.suelo_pies[sd] = [float(h.position.y), asienta]
-		if (tendido or contact_w["h" + sd] > 0.05) and not human.mano_roza.has(sd):
+		if (tendido or contact_w["h" + sd] > 0.05 or (heroe and sd == "l" and float(player.skill.s) > 0.07 and float(player.skill.s) < 0.7)) and not human.mano_roza.has(sd):
 			var m := limb_end("h" + sd)
 			var hm := player.sensor.ray(m + Vector3.UP * 0.4, m - Vector3.UP * 0.4)
 			if not hm.is_empty() and (hm.normal as Vector3).y > 0.6:
