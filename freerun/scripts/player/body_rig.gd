@@ -1110,6 +1110,8 @@ func _process(dt: float) -> void:
 			player.canto_vis = maxf(player.canto_vis - maxf(player.canto_vis * 12.0, 0.6) * dt, 0.0)
 	if mocap_active != "rendija" and not (player.subida.act and human != null and human.subida != null):      # subiendo un muro bajo los pies los pone AtletaSubida · el hueco está medido: pasa entero sin tocar
 		_depenetrate(st)
+	if player.patada.w > 0.0:                 # el pie va a la tabla, esté como esté girado el cuerpo
+		_limb_ik("f" + player.patada.lado, player.patada.punto, _smooth(player.patada.w))
 	if st == PlayerController.State.VAULT:
 		_alto_manos = masa().y
 		_centro = masa() - global_position              # (lo usa _gira_en_centro al soltar las manos)
@@ -4576,6 +4578,10 @@ const PLANCHA := {"spine": Vector3(0.1, 0, 0), "neck": Vector3(0.12, 0, 0),
 	"shoulder_l": Vector3(0.35, 0, -0.75), "shoulder_r": Vector3(0.35, 0, 0.75),
 	"elbow_l": Vector3(0.35, 0, 0), "elbow_r": Vector3(0.35, 0, 0)}
 var _plancha := 0.0
+const PATADA_MURO_R := {"hip_r": Vector3(1.45, 0, -0.08), "knee_r": Vector3(-0.06, 0, 0), "hip_l": Vector3(0.75, 0, 0.1), "knee_l": Vector3(-1.75, 0, 0),
+	"shoulder_l": Vector3(0.5, 0, -1.15), "shoulder_r": Vector3(-0.5, 0, 1.0), "elbow_l": Vector3(0.5, 0, 0), "elbow_r": Vector3(0.7, 0, 0)}
+const PATADA_MURO_L := {"hip_l": Vector3(1.45, 0, 0.08), "knee_l": Vector3(-0.06, 0, 0), "hip_r": Vector3(0.75, 0, -0.1), "knee_r": Vector3(-1.75, 0, 0),
+	"shoulder_r": Vector3(0.5, 0, 1.15), "shoulder_l": Vector3(-0.5, 0, -1.0), "elbow_l": Vector3(0.7, 0, 0), "elbow_r": Vector3(0.5, 0, 0)}
 
 func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 	_postura_mortal(p, tr)
@@ -4587,6 +4593,12 @@ func _trick_pose(p: Dictionary, tr: TrickSystem) -> void:
 	if w > 0.0:
 		_apply(p, PLANCHA, w)
 		grab_w *= 1.0 - w
+	# Patada a la pared de tablas: la última pierna sale estirada, la otra se recoge y los brazos abren para no girar
+	var pw: float = player.patada.w
+	if pw > 0.0:
+		_apply(p, PATADA_MURO_R if player.patada.lado == "r" else PATADA_MURO_L, pw)
+		grab_w *= 1.0 - pw
+		_force_blend = maxf(_force_blend, 55.0)
 
 var _bisagra_sale := 0.0      # lo que queda de la inclinación desde la cadera con que se despegó
 var _endereza := 0.0          # mortal adelante: lo que el cuerpo se adelanta a su giro para abrirse más erguido (rad)

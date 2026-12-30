@@ -106,6 +106,8 @@ func probe_ledge(feet: Vector3, dir: Vector3, bajo := false) -> Dictionary:
 		var hit := ray(from, from + dir * 0.75)
 		if hit.is_empty():
 			continue
+		if _liso(hit):
+			return {}
 		var n: Vector3 = hit.normal
 		if absf(n.y) > 0.3:
 			continue
@@ -130,7 +132,7 @@ func probe_side_wall(feet: Vector3, facing: Vector3, side: float, reach := 0.95)
 	var right := facing.cross(Vector3.UP).normalized()
 	var from := feet + Vector3.UP * 1.0
 	var hit := ray(from, from + right * side * reach)
-	if hit.is_empty() or absf(hit.normal.y) > 0.25:
+	if hit.is_empty() or absf(hit.normal.y) > 0.25 or _liso(hit):
 		return {}
 	# La pared debe tener altura suficiente para correr por ella.
 	var high := feet + Vector3.UP * 1.9
@@ -139,11 +141,15 @@ func probe_side_wall(feet: Vector3, facing: Vector3, side: float, reach := 0.95)
 	hit["distance"] = flat(hit.position - from).length()
 	return hit
 
+## Tablas sueltas y cosas así: ni se trepan, ni se corre por ellas, ni se cuelga uno de su canto (grupo "sin_agarre").
+func _liso(hit: Dictionary) -> bool:
+	return hit.collider is Node and (hit.collider as Node).is_in_group(&"sin_agarre")
+
 ## Pared delante en la dirección dir.
 func probe_front_wall(feet: Vector3, dir: Vector3, reach := 0.9, hgt := 1.0) -> Dictionary:
 	var from := feet + Vector3.UP * hgt
 	var hit := ray(from, from + dir * reach)
-	if hit.is_empty() or absf(hit.normal.y) > 0.25:
+	if hit.is_empty() or absf(hit.normal.y) > 0.25 or _liso(hit):
 		return {}
 	hit["distance"] = flat(hit.position - from).length()
 	return hit

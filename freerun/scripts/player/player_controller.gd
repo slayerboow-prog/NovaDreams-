@@ -162,6 +162,7 @@ var caida_l: RefCounted = preload("res://scripts/player/caida_libre.gd").new(sel
 ## El mortal de entrada de la caída libre, ahora: una vuelta adelante y cae con una rodilla y una mano en el suelo.
 func entrada_heroe() -> void:
 	caida_l.entrada()
+var patada: RefCounted = preload("res://scripts/player/patada_mortal.gd").new(self)      # mortal + patada que revienta una pared de tablas
 var empuje: RefCounted = preload("res://scripts/player/empuje_muro.gd").new(self)      # sideflip a esprint que empuja en el muro
 var carrera_mortal := 0.0                # velocidad que traía el mortal antes de la batida
 var arrancada := Arrancada.new(self)    # de parado a correr a tope
@@ -734,6 +735,7 @@ func _physics_process(dt: float) -> void:
 			perfect_streak = 0                    # no se continuó a tiempo
 	_trick_was_active = tricks.active and state == State.AIR
 	empuje.tick(dt)
+	if state != State.AIR and patada.w > 0.0: patada.suelta()
 	if global_position.y < t.kill_y:
 		bailed.emit("fall")
 		respawn()
@@ -2229,6 +2231,7 @@ func _state_air(dt: float) -> void:
 		tricks.apply_kick(_kick_dir())
 		jump_buffer = 0.0
 
+	patada.mira(dt)
 	_mover_en_aire()
 	if _check_water():
 		return
