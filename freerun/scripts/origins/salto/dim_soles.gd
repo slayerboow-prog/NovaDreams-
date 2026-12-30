@@ -146,21 +146,13 @@ func _fondo() -> void:
 	# mesetas y agujas que salen de la niebla
 	for q in [[-240.0, -260.0, 90.0, 60.0], [300.0, -340.0, 130.0, 44.0], [-380.0, -520.0, 150.0, 90.0], [210.0, -130.0, 60.0, 30.0], [-170.0, -60.0, 50.0, 22.0], [420.0, -620.0, 170.0, 110.0], [-90.0, -330.0, 40.0, 16.0]]:
 		o.roca(Vector3(q[0], -40.0 + q[3] * 0.5, q[1]), Vector3(q[2], q[3] + 40.0, q[2] * 0.8), "roca", q[0], false, Color(1.0, 0.86, 0.80), 8)
-	# tres Ancestrales velan la calzada: uno a cada lado, vueltos hacia quien llega, y el mayor de frente, al fondo
-	_coloso(Vector3(-270.0, -60.0, -470.0), 200.0, Vector3(0, 0, 0), 0)
-	_coloso(Vector3(285.0, -60.0, -520.0), 215.0, Vector3(0, 0, 0), 1)
-	_coloso(Vector3(0.0, -70.0, -570.0), 335.0, Vector3(0, 0, 0), 2)
+	# el Ancestral, de frente al fondo: pintado, con relieve y vivo. Lo de abajo de la pintura queda bajo la niebla
+	var gran := AncestralPintado.crea(720.0)
+	gran.position = Vector3(0.0, -34.0 - 720.0 / AncestralPintado.ASPECTO * 0.19, -590.0)
+	add_child(gran)
 	# islas que flotan, con ruinas encima y un hilo de luz que cae de ellas
-	for q in [[150.0, 110.0, -300.0, 56.0], [-125.0, 60.0, -290.0, 48.0], [95.0, 34.0, -360.0, 36.0], [260.0, 70.0, -250.0, 40.0], [-430.0, 250.0, -760.0, 110.0]]:
+	for q in [[210.0, 120.0, -300.0, 56.0], [-190.0, 70.0, -290.0, 48.0], [330.0, 60.0, -250.0, 40.0], [-300.0, 170.0, -420.0, 70.0]]:
 		_isla(Vector3(q[0], q[1], q[2]), q[3])
-
-## Un Ancestral, colosal, con los pies bajo la niebla y vuelto hacia `mira`
-func _coloso(pie: Vector3, alto: float, mira: Vector3, pose: int) -> void:
-	var a := Ancestral.crea(pose, Color(0.86, 0.60, 0.48), 0.0007)
-	a.position = pie
-	a.rotation.y = atan2(mira.x - pie.x, mira.z - pie.z)           # el Ancestral mira a +Z
-	a.scale = Vector3.ONE * (alto / 10.0)
-	add_child(a)
 
 ## Isla que flota: roca que se afila hacia abajo, unas columnas encima y un hilo de luz que cae
 func _isla(c: Vector3, ancho: float) -> void:
