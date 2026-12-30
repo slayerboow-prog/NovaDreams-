@@ -230,7 +230,8 @@ func _premium(n: String) -> Material:
 	match n:
 		"piel":
 			mat_piel = _sh("piel", {"mugre": "mugre.png", "color": "piel.jpg", "mapa_n": "piel_n.jpg", "mapa_m": "piel_m.png"})
-			if ResourceLoader.exists(DIR_AT + "poros.png"):
+			if mio: mat_piel.set_shader_parameter("vivo", 0.0)      # la piel de un personaje propio es su foto: no se retoca
+			elif ResourceLoader.exists(DIR_AT + "poros.png"):
 				mat_piel.set_shader_parameter("poros", _tex("poros.png"))
 				mat_piel.set_shader_parameter("poro", 1.0)
 			if mio:
