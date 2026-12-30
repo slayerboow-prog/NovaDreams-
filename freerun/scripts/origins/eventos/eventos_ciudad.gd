@@ -55,7 +55,7 @@ static func cuando_este(g: Node) -> void:
 	var n := Node.new()
 	g.add_child(n)
 	var tope := 0
-	while tope < 60 * 90:
+	while tope < 60 * 300:
 		tope += 1
 		await g.get_tree().process_frame
 		if not is_instance_valid(g):
@@ -156,6 +156,8 @@ func _dibuja() -> void:
 		var col: Color = _aviso[2]
 		var f1 := HudEstilo.recta(int(26 * g), 0.14, 800)
 		var f2 := HudEstilo.recta(int(17 * g), 0.1, 700)
+		# (con su sombra: sobre el cielo claro de la tarde, las letras solas no se leen)
+		c.draw_rect(Rect2(tam.x * 0.5 - 300 * g, 122 * g, 600 * g, 66 * g), Color(0.02, 0.04, 0.08, 0.6 * a))
 		c.draw_string(f1, Vector2(0, 150 * g), String(_aviso[0]), HORIZONTAL_ALIGNMENT_CENTER, tam.x, int(26 * g), Color(col.r, col.g, col.b, a))
 		c.draw_string(f2, Vector2(0, 178 * g), String(_aviso[1]), HORIZONTAL_ALIGNMENT_CENTER, tam.x, int(17 * g), Color(1, 1, 1, a * 0.92))
 	# la persecución: a cuánto está y el tiempo que queda

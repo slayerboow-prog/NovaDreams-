@@ -81,23 +81,27 @@ func _quita() -> void:
 
 func _pon(i: int) -> void:
 	var c: Vector3 = sitios[i].p
-	# un hueco de plaza cerca del sitio: se tantea el suelo alrededor, sin nada encima
+	# están en la calle, no donde esté el atleta: en la plaza o el ensanche de calle más cercano al sitio
+	var base := c
+	var dm := 70.0
+	for ab: Array in ev.distrito.man.get("abiertos", []):
+		var q := Vector3(float(ab[0]), float(ab[1]), float(ab[2]))
+		var d := Vector2(q.x - c.x, q.z - c.z).length()
+		if d < dm:
+			dm = d
+			base = q
 	var esp := ev.jugador.get_world_3d().direct_space_state
-	var j: Vector3 = ev.jugador.global_position
 	var mejor: Variant = null
-	for k in 16:
-		var a := TAU * float(k) / 16.0
-		var radio := 6.0 + 5.0 * float(k % 3)
-		var q := Vector3(j.x + (c.x - j.x) * 0.6 + cos(a) * radio, j.y + 30.0, j.z + (c.z - j.z) * 0.6 + sin(a) * radio)
-		var r := esp.intersect_ray(PhysicsRayQueryParameters3D.create(q, q + Vector3.DOWN * 60.0, 1))
-		if r.is_empty() or absf((r.position as Vector3).y - j.y) > 2.5:
-			continue
-		if mejor == null or (r.position as Vector3).distance_to(j) > 9.0:
+	for k in 12:
+		var a := TAU * float(k) / 12.0
+		var radio := 1.5 + 1.5 * float(k % 3)
+		var de := Vector3(base.x + cos(a) * radio, base.y + 3.5, base.z + sin(a) * radio)
+		var r := esp.intersect_ray(PhysicsRayQueryParameters3D.create(de, de + Vector3.DOWN * 8.0, 1))
+		if not r.is_empty() and absf((r.position as Vector3).y - base.y) < 1.6:
 			mejor = r.position
-			if (r.position as Vector3).distance_to(j) > 9.0:
-				break
+			break
 	if mejor == null:
-		return
+		return                                       # aún no hay suelo cargado ahí: se vuelve a mirar enseguida
 	en = i
 	var m: Vector3 = mejor
 	for k in 3:

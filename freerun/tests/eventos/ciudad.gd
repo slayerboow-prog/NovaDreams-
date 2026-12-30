@@ -47,12 +47,20 @@ func _ready() -> void:
 	if ev == null:
 		get_tree().quit(1)
 		return
-	var al_suelo := func(x: float, z: float) -> void:
-		pl.global_position = Vector3(x, pl.global_position.y + 45.0, z)
-		pl.velocity = Vector3.ZERO
+	var al_suelo := func(x: float, y: float, z: float) -> void:      # reaparece ahí, de pie (un simple cambio de sitio lo dejaría colgado de lo que tuviera cogido)
+		pl.set_spawn(Transform3D(Basis(), Vector3(x, y + 0.4, z)), Vector3.FORWARD)
+		pl.respawn()
 	# --- TURISTAS
 	var st: Dictionary = ev.turistas.sitios[0]
-	al_suelo.call((st.p as Vector3).x + 5.0, (st.p as Vector3).z + 3.0)
+	var plaza: Vector3 = st.p
+	var dm := 70.0
+	for ab: Array in run.distrito.man.get("abiertos", []):
+		var q := Vector3(float(ab[0]), float(ab[1]), float(ab[2]))
+		var d := Vector2(q.x - (st.p as Vector3).x, q.z - (st.p as Vector3).z).length()
+		if d < dm:
+			dm = d
+			plaza = q
+	al_suelo.call(plaza.x + 5.0, plaza.y + 1.0, plaza.z + 2.0)
 	var tope := 0
 	while ev.turistas.grupo.is_empty() and tope < 60 * 20:
 		tope += 1
@@ -62,10 +70,8 @@ func _ready() -> void:
 	check("En un sitio turístico aparece un grupo de turistas con cámara", hay == 3, "%d en «%s», a %.0f m" % [hay, st.nombre, ev.turistas.centro().distance_to(pl.global_position) if hay > 0 else -1.0])
 	if hay > 0:
 		var c := ev.turistas.centro()
-		var esp := pl.get_world_3d().direct_space_state
-		var q := c + Vector3(4.5, 20.0, 0.0)
-		var r := esp.intersect_ray(PhysicsRayQueryParameters3D.create(q, q + Vector3.DOWN * 40.0, 1))
-		pl.global_position = (r.position if not r.is_empty() else c + Vector3(4.5, 0, 0)) + Vector3.UP * 0.1
+		check("Están en la calle, no en un tejado", absf(c.y - plaza.y) < 1.8, "a %.1f m de la cota de la plaza" % absf(c.y - plaza.y))
+		pl.global_position = c + Vector3(4.5, 0.4, 0.0)
 		pl.velocity = Vector3.ZERO
 		for i in 40: await get_tree().physics_frame
 		var m0: int = SaveData.coins
@@ -91,11 +97,11 @@ func _ready() -> void:
 	# --- EL LADRÓN
 	var ruta: Array = run.distrito.man.ruta
 	var rp: Array = ruta[120]
-	al_suelo.call(float(rp[0]), float(rp[2]))
+	al_suelo.call(float(rp[0]), float(rp[1]), float(rp[2]))
 	for i in 60 * 7: await get_tree().physics_frame
 	var m2: int = SaveData.coins
 	var ok_robo := ev.roba("bolso")
-	check("Hay un robo en la calle, cerca", ok_robo and is_instance_valid(ev.ladron) and ev.ladron.distancia() > 6.0 and ev.ladron.distancia() < 30.0, "a %.0f m" % (ev.ladron.distancia() if is_instance_valid(ev.ladron) else -1.0))
+	check("Hay un robo en la calle, cerca", ok_robo and is_instance_valid(ev.ladron) and ev.ladron.distancia() > 6.0 and ev.ladron.distancia() < 30.0, "a %.0f m · atleta en %s (%s), el punto de la ruta en %s · ladrón pendiente: %s" % [ev.ladron.distancia() if is_instance_valid(ev.ladron) else -1.0, pl.global_position, PlayerController.STATE_NAMES[pl.state], rp, is_instance_valid(ev.ladron)])
 	if ok_robo:
 		var l := ev.ladron
 		check("Alguien grita y sale la secundaria con aceptar o denegar", not ev._preg.is_empty() and l.estado == "pregunta" and l.victima._rotulo.visible, "«%s»" % l.victima._rotulo.text)
@@ -138,7 +144,7 @@ func _ready() -> void:
 	for i in 60 * 7: await get_tree().physics_frame
 	# --- otra vez: es distinto, y se puede denegar
 	rp = ruta[300]
-	al_suelo.call(float(rp[0]), float(rp[2]))
+	al_suelo.call(float(rp[0]), float(rp[1]), float(rp[2]))
 	for i in 60 * 7: await get_tree().physics_frame
 	var m3: int = SaveData.coins
 	var otro := ev.roba()
@@ -150,11 +156,11 @@ func _ready() -> void:
 	for i in 60 * 15: await get_tree().physics_frame
 	# --- si se le deja ir, se escapa
 	rp = ruta[450]
-	al_suelo.call(float(rp[0]), float(rp[2]))
+	al_suelo.call(float(rp[0]), float(rp[1]), float(rp[2]))
 	for i in 60 * 7: await get_tree().physics_frame
 	if ev.roba("tienda"):
 		ev.responde(true)
-		al_suelo.call(float(rp[0]) + 150.0, float(rp[2]))
+		pl.global_position += Vector3(150.0, 60.0, 0.0)
 		for i in 60 * 2: await get_tree().physics_frame
 		check("Si se le deja demasiada ventaja, se escapa", ev.resultados.back() == "escapado", str(ev.resultados))
 	else:

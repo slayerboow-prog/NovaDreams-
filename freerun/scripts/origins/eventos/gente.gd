@@ -120,8 +120,8 @@ func vive(dt: float) -> void:
 		var w := clampf(_gesto_t / 0.25, 0.0, 1.0)
 		match _gesto:
 			"foto":          # las dos manos a la cara, con la cámara
-				_brazo("r", Vector3(-1.25, 0.0, -0.35), Vector3(-1.75, 0.0, 0.0), w)
-				_brazo("l", Vector3(-1.2, 0.0, 0.4), Vector3(-1.8, 0.0, 0.0), w)
+				_brazo("r", Vector3(-0.95, 0.0, -0.3), Vector3(-2.15, 0.0, 0.0), w)
+				_brazo("l", Vector3(-0.9, 0.0, 0.35), Vector3(-2.2, 0.0, 0.0), w)
 			"arriba":        # los dos brazos arriba: aplauden, celebran
 				var b := sin(Time.get_ticks_msec() * 0.012) * 0.18
 				_brazo("r", Vector3(-2.7 + b, 0.0, -0.25), Vector3(-0.35, 0.0, 0.0), w)

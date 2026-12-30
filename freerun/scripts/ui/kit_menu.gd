@@ -186,7 +186,9 @@ func _build_cards() -> void:
 						gc.foot = SigiloRun.resumen()
 						gc.tooltip_text = "Barcelona · los saqueadores",
 					func():
-						var bc := _card("BARCELONA", Color("ffb347"), "bcn_gotic", func(): _barcelona("", "BARCELONA"))
+						var bc := _card("BARCELONA", Color("ffb347"), "bcn_gotic", func():
+							_barcelona("", "BARCELONA")
+							if ui.game: EventosCiudad.cuando_este(ui.game))      # en Origins, la ciudad tiene su gente: turistas y sucesos
 						bc.foot = "CIUDAD ABIERTA"
 						bc.tooltip_text = "Barcelona · antes del templo",
 					func():
