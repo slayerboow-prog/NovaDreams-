@@ -1125,6 +1125,9 @@ func _brazos_sin_tiron(dt: float) -> void:
 		return
 	brazos_t = maxf(brazos_t - dt, 0.0)
 	piernas_t = maxf(piernas_t - dt, 0.0)
+	if piernas_t <= 0.0:
+		for pn: String in PIERNAS:
+			_br_ant.erase(skeleton.find_bone(pn))      # no comparar luego con una postura de piernas vieja
 	for bn: String in ["clavicle_l", "upperarm_l", "lowerarm_l", "hand_l", "clavicle_r", "upperarm_r", "lowerarm_r", "hand_r"] + (PIERNAS if piernas_t > 0.0 else []):
 		var b := skeleton.find_bone(bn)
 		var q := skeleton.get_bone_pose_rotation(b)
