@@ -17,8 +17,8 @@ def chai(P, n=2):
         P = o+[P[-1]]
     return P
 class Red:
-    def __init__(s, lineas, zona, suelo, tierra, prohibido, ncol=4, semilla=5, seps=(52, 40), maxcol=420):
-        s.rn = random.Random(semilla); s.suelo = suelo; s.maxcol = maxcol; Z = zona.buffer(-7); s.zona = zona
+    def __init__(s, lineas, zona, suelo, tierra, prohibido, ncol=4, semilla=5, seps=(52, 40), maxcol=420, directo=0.0):
+        s.rn = random.Random(semilla); s.suelo = suelo; s.maxcol = maxcol; s.directo = directo; Z = zona.buffer(-7); s.zona = zona
         L = []; ac = Polygon()                                  # se eligen calles que cubran todo el mapa sin amontonarse
         for l in sorted(lineas, key=lambda l: -l.length):
             for g in (lambda k: k.geoms if hasattr(k, 'geoms') else [k])(l.intersection(Z)):
@@ -59,7 +59,13 @@ class Red:
         for _ in range(ncol):                                   # colectores: los recorridos más largos que se pueden hacer sin repetir
             best = (0,)
             for o in list(gr)[:]:
-                D, V = dij(o); m = max(D, key=D.get)
+                D, V = dij(o)
+                if s.directo:                                   # atajo de verdad: lo más lejos posible en línea recta sin dar demasiada vuelta
+                    for m_, d_ in D.items():
+                        e_ = math.dist(nd[o], nd[m_])
+                        if d_ <= s.directo*e_ and e_ > best[0]: best = (e_, o, m_, V)
+                    continue
+                m = max(D, key=D.get)
                 if D[m] > best[0]: best = (D[m], o, m, V)
             if best[0] < 90: break
             _, o, m, V = best; r = [m]
@@ -73,7 +79,7 @@ class Red:
         s.cis = []                                              # cisternas en los cruces grandes
         for k in sorted(gr, key=lambda k: -len(gr[k])):
             p = Point(nd[k])
-            if len(gr[k]) >= 3 and Z.buffer(-6).contains(p) and all(math.dist(nd[k], c) > 45 for c in s.cis) and all(l.distance(p) > 14 for l in s.col): s.cis.append(tuple(nd[k]))
+            if len(gr[k]) >= 3 and Z.buffer(-6).contains(p) and all(math.dist(nd[k], c) > 45 for c in s.cis) and all(l.distance(p) > 10.5 for l in s.col): s.cis.append(tuple(nd[k]))
             if len(s.cis) >= 7: break
         s.CO = unary_union([l.buffer(HC) for l in s.col]) if s.col else Polygon(); s.poli = unary_union([l.buffer(HB) for l in s.L]+[s.CO]+[Point(c).buffer(9) for c in s.cis]).buffer(-.3).buffer(.3)
         s.canal = unary_union([l.buffer(CANC) for l in s.col]+[l.buffer(CAN) for l in s.L]).difference(unary_union([Point(c).buffer(8) for c in s.cis]) if s.cis else Polygon()).intersection(s.poli.buffer(-.9))
@@ -186,7 +192,7 @@ class Red:
         # colectores: canal ancho con corriente y obstáculos
         for k, l in enumerate(s.col):
             t0 = max(0.0, s.atajo[k][1]-1.5) if k in s.atajo else 0.0
-            d_ = tobogan(A, [(p[0], Y(p[0], p[1])-.62, p[1]) for p in (l.interpolate(t).coords[0] for t in np.arange(t0, l.length, 1.0))], CANC-.35, s.rn, 'subsol', lam, epico=True); e, top = s.fin[k]
+            d_ = tobogan(A, [(p[0], Y(p[0], p[1])-.62, p[1]) for p in (l.interpolate(t).coords[0] for t in np.arange(t0, l.length, 1.0))], CANC-.35, s.rn, 'subsol', lam, epico=True, evita=(unary_union([o for o in s.col if o is not l]) if len(s.col) > 1 else None)); e, top = s.fin[k]
             if k in s.atajo: d_['entrada'] = [round(float(v), 2) for v in (s.pozos[s.atajo[k][0]][0], s.suelo(*s.pozos[s.atajo[k][0]]), s.pozos[s.atajo[k][0]][1])]
             if top is not None:
                 yb = Y(*e)-.62; yt_ = float(s.suelo(*top)); s.salidas.append([float(e[0]), yb, float(e[1]), float(top[0]), yt_+.25, float(top[1]), 1.0, 0.0]); d_['salida'] = [round(float(v), 2) for v in (top[0], yt_, top[1])]
@@ -207,10 +213,10 @@ class Red:
         for sz in (-1, 1):
             z = c[1]+sz*1.75; A.caja('subsol', 'base', 'cl_aviso', (c[0], y+.80, z), (3.0, .22, .06), (1, 0), (.5,.5,.5), True)
             for sx in (-1, 1): A.caja('subsol', 'base', 'cl_aviso', (c[0]+sx*1.45, y+.45, z), (.07, .9, .07), (1, 0), (.5,.5,.5))
-def tobogan(A, P, hw, rn, capa, lam, kc=1.0, cada=2, epico=False):
+def tobogan(A, P, hw, rn, capa, lam, kc=1.0, cada=2, epico=False, evita=None, agua=True):
     """Obstáculos y agua con corriente sobre una línea P [(x, y del fondo, z)] de medio ancho hw. Devuelve lo que necesita el juego"""
     P = np.array(P, float); T = np.gradient(P, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True); H = T[:, [0, 2]]/np.linalg.norm(T[:, [0, 2]], axis=1, keepdims=True); W = np.c_[-H[:, 1], H[:, 0]]; S = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]); ob = []
-    for i in range(len(P)-1):                                   # lámina de agua con las coordenadas a lo largo, para que corra
+    for i in range(len(P)-1 if agua else 0):                    # lámina de agua con las coordenadas a lo largo, para que corra
         a, b = P[i], P[i+1]; q = [(a[0]+W[i][0]*k*hw, a[1]+.10, a[2]+W[i][1]*k*hw) for k in (-1, 1)]+[(b[0]+W[i+1][0]*k*hw, b[1]+.10, b[2]+W[i+1][1]*k*hw) for k in (1, -1)]; f = np.cross(np.subtract(q[1], q[0]), np.subtract(q[2], q[0])); A.add((A.sec(a[0], a[2]), capa, 'detalleuv', 'corrent'), q, [(0,1,2),(0,2,3)] if f[1] > 0 else [(0,2,1),(0,3,2)], ((.4,1,1) if capa == 'subsol' else (1,1,1)), [(0, S[i]/4), (1, S[i]/4), (1, S[i+1]/4), (0, S[i+1]/4)])
     s = 22.0; prev = None; lado = 1; F = np.zeros(len(P[::cada]), int); AN = []; usalto = -99.0; cuenta = collections.Counter()
     def aros(s0, s1, amp):                                      # anillas en ese, para ir de lado a lado
@@ -218,7 +224,7 @@ def tobogan(A, P, hw, rn, capa, lam, kc=1.0, cada=2, epico=False):
             j = min(int(np.searchsorted(S, t)), len(P)-1); l = amp*math.sin((t-s0)/7.0); AN.append([round(float(v), 2) for v in (P[j][0]+W[j][0]*l, P[j][1]+.95, P[j][2]+W[j][1]*l)]+[min(j//cada, len(F)-1)])
     while s < S[-1]-(34 if epico else 12):
         i = int(np.searchsorted(S, s)); p, w, u = P[i], W[i], H[i]; tipo = rn.choice([t for t in ('pilar', 'media', 'doble', 'viga', 'puerta', 'zigzag') if t != prev]); lado = -lado if rn.random() < .7 else lado
-        if float(H[max(i-5, 0)]@H[min(i+8, len(H)-1)]) < .97: s += 3.0; continue          # en las curvas, nada: ahí ya hay bastante con girar
+        if float(H[max(i-5, 0)]@H[min(i+8, len(H)-1)]) < .97 or (evita is not None and evita.distance(Point(p[0], p[2])) < 9): s += 3.0; continue          # ni donde se cruza con otro canal          # en las curvas, nada: ahí ya hay bastante con girar
         if epico and prev not in ('turbo', 'salto', 'aros'):
             z_ = rn.random(); recto = float(H[max(i-4, 0)]@H[min(i+16, len(H)-1)]) > .985 and float(H[i]@H[min(i+5, len(H)-1)]) > .996      # los saltos, solo en recta: en curva la rampa y las rejas quedan cruzadas
             tipo = 'salto' if z_ < .30 and recto and s-usalto > 55 and s < S[-1]-60 else 'turbo' if z_ < .42 else 'aros' if z_ < .58 else tipo

@@ -120,7 +120,11 @@ func dice(t: String, seg := 3.5) -> void:
 
 ## Tobogán bajo el punto q: [cuál, índice del tramo, desvío lateral] o []
 func cerca(q: Vector3) -> Array:
-	for k in T.size():
+	var orden: Array = range(T.size())
+	if en > 0:                             # donde se cruzan dos canales manda aquel por el que ya se va
+		orden.erase(en)
+		orden.push_front(en)
+	for k: int in orden:
 		var tb: Dictionary = T[k]
 		if not (tb.caja as AABB).has_point(q):
 			continue

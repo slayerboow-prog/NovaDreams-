@@ -766,7 +766,7 @@ for l_, _ in EJES:
     for g_ in (d_.geoms if hasattr(d_, 'geoms') else [d_]):
         if g_.geom_type != 'LineString' or g_.length < 8: continue
         o_ = g_.parallel_offset(4.5, 'left'); lin_s += [q for q in (o_.geoms if hasattr(o_, 'geoms') else [o_]) if q.geom_type == 'LineString' and q.length > 8]
-SUB = subsol.nueva(lin_s, zona, suelo, tierra, OC.buffer(2.5), ncol=2, seps=(36, 27), maxcol=700); POZ = SUB.pozos
+SUB = subsol.nueva(lin_s, zona, suelo, tierra, OC.buffer(2.5), ncol=3, seps=(36, 27), maxcol=700, directo=1.45); POZ = SUB.pozos
 ACERA = OC.simplify(.5).buffer(3.0, join_style='mitre'); x0, z0, x1, z1 = libre.bounds; CEL = 6.0
 for gx in range(math.floor(x0/CEL), math.ceil(x1/CEL)):
     for gz in range(math.floor(z0/CEL), math.ceil(z1/CEL)):

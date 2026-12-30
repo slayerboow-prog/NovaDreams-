@@ -86,7 +86,7 @@ ESC0 = unary_union([LineString(linea(e)).buffer(3.5) for e, t in vias if t['high
 lin = [LineString(linea(e)) for e, t in vias if t['highway'] in ('footway', 'pedestrian', 'service', 'cycleway', 'path', 'residential', 'tertiary', 'secondary') and 'tunnel' not in t and len(linea(e)) > 1]
 for k in range(-7, 8):                                     # y una malla que asegura galerías bajo todo el mapa
     for sg in (1, -1): lin.append(LineString([(zx0+k*135-400, zz0 if sg > 0 else zz1), (zx0+k*135+400+(zz1-zz0), zz1 if sg > 0 else zz0)]))
-SUB = subsol.nueva(lin, zona, suelo, tierra, unary_union([OC.buffer(2.5), ESC0]), ncol=2)
+SUB = subsol.nueva(lin, zona, suelo, tierra, unary_union([OC.buffer(2.5), ESC0]), ncol=2, maxcol=650)
 tic('red del subsuelo'); hoyc = np.zeros((nz, nx), bool)
 for c in SUB.pozos: hoyc |= (abs(cx-c[0]) < 1.5+C/2+.05) & (abs(cz-c[1]) < 1.5+C/2+.05)
 # ---------------------------------------------------------------- pavimentos
@@ -360,7 +360,7 @@ tic('edificios y parkour')
 TOB = []; ASC = []; rt = random.Random(4); SUP = lambda x, z: float(lee(RH, x, z, True)+lee(RT, x, z, True))-Y0; esmar = lambda q: float(lee(SEA*1.0, q[0], q[1], True)) > .5
 def cara(s, mat, q, d, col):
     f = np.cross(np.subtract(q[1], q[0]), np.subtract(q[2], q[0])); add((s, 'parkour', 'detalle', mat), q, [(0,1,2),(0,2,3)] if f@np.array(d) > 0 else [(0,2,1),(0,3,2)], col)
-def canal(P, hw, nombre, col):
+def canal(P, hw, nombre, col, agua=True):
     P = np.array(P, float); T = np.gradient(P, axis=0); Hh = T[:, [0, 2]]; Hh /= np.linalg.norm(Hh, axis=1, keepdims=True); W = np.c_[-Hh[:, 1], Hh[:, 0]]; v3 = lambda p, w, k, dy=0.0: (p[0]+w[0]*k, p[1]+dy, p[2]+w[1]*k)
     for i in range(len(P)-1):
         a, b, wa, wb = P[i], P[i+1], W[i], W[i+1]; s = sec(a[0], a[2]); q = [v3(a, wa, -hw), v3(a, wa, hw), v3(b, wb, hw), v3(b, wb, -hw)]; qb = [(x, y-.28, z) for x, y, z in q]; cara(s, 'cl_tobo', q, (0, 1, 0), col); cara(s, 'cl_tobo', qb, (0, -1, 0), tuple(k*.6 for k in col)); COL[s]['convexos'].append(['parkour']+[round(float(k), 3) for u in q+qb for k in u])
@@ -370,7 +370,7 @@ def canal(P, hw, nombre, col):
         if i % 8 == 4:
             g = S1(a[0], a[2]); g = g if not esmar((a[0], a[2])) else MAR-2
             if a[1]-SUP(a[0], a[2]) > 2.5 and a[1]-g > 3: pilar('parkour', 'hormigon', (a[0], g-.5, a[2]), (a[0], a[1]-.3, a[2]), .55, .38, 8, (.80,.79,.77), choca=a[1]-g < 30); est['pilares de tobogán'] += 1
-    d = subsol.tobogan(N, P, hw-.25, rt, 'parkour', [], .5, 1); d['nombre'] = nombre; TOB.append(d); print('  tobogán', nombre, round(d['largo']), 'm, baja', round(P[0][1]-P[-1][1], 1), 'm, obstáculos', len(d['obst']))
+    d = subsol.tobogan(N, P, hw-.25, rt, 'parkour', [], .5, 1, agua=agua); d['nombre'] = nombre; TOB.append(d); print('  tobogán', nombre, round(d['largo']), 'm, baja', round(P[0][1]-P[-1][1], 1), 'm, obstáculos', len(d['obst']))
 MOT = collections.Counter()
 def baja(e, d, yt, slope, amp):
     w = np.array([-d[1], d[0]]); P = []; t = -7.0; top = max(SUP(*(e+d*k+w*j)) for k in np.arange(-12.5, 2.1, 1.5) for j in (-2.5, 0, 2.5))      # la plataforma de salida va por encima de lo que haya en la azotea
@@ -414,7 +414,7 @@ def SUPM(x, z): return max(float(HM[min(max(int(z-zz0), 0), HM.shape[0]-1), min(
 gru = collections.defaultdict(list)
 for p_, a_, t_, i_ in EDI: gru[i_].append((a_, p_))
 tor = sorted([(max(a_ for a_, _ in l), unary_union([p_ for _, p_ in l]).convex_hull, i_) for i_, l in gru.items() if max(a_ for a_, _ in l) > 30 and zona.buffer(-25).contains(unary_union([p_ for _, p_ in l]).centroid)], key=lambda k: -k[0])[:5]; nst = 0      # cada edificio entero, con todas sus partes
-for nt, (a, p, i) in enumerate(tor):
+for nt, (a, p, i) in enumerate(tor if os.environ.get('TOBO_CIELO') else []):      # desactivado: nada de toboganes a la vista por el cielo; las bajadas largas son atajos bajo tierra
     if nst >= 2: break
     c = np.array(p.centroid.coords[0]); b = np.vstack(anillos(p)); g = suelo(b[:, 0], b[:, 1]); yt = float(np.median(g[g > MAR+.2]) if (g > MAR+.2).any() else MAR+1)+a; Rt = float(np.hypot(*(b-c).T).max())
     top = max(SUP(c[0]+math.cos(w_)*r_, c[1]+math.sin(w_)*r_) for w_ in np.arange(0, 6.28, .4) for r_ in (Rt*.5, Rt*.9, Rt+4, Rt+10)); top = min(top, yt+14)
@@ -439,7 +439,7 @@ if len(P) > 6:
             break
         y = max(y-1.35, g+.08); P.append((q[0], y, q[1]))
         if y <= g+.1 and k > 3 and len([1 for w_ in P[-5:] if abs(w_[1]-S1(w_[0], w_[2])) < .2]) >= 4: break
-    canal(P, 2.4, 'La Placa', (.10,.36,.55)); OCU += [(np.array((q[0], q[2])), 4.0) for q in P[::2] if q[1]-S1(q[0], q[2]) < 8]; t0_ = T2(0, u1-3.5); ascensor(T2(0, u0-6), [float(t0_[0]), float(fp(*t0_))+.5, float(t0_[1])], up)
+    canal(P, 2.4, 'La Placa', (.05,.06,.08), agua=False)      # del color del vidrio de la placa y en seco: de lejos no se distingue; OCU += [(np.array((q[0], q[2])), 4.0) for q in P[::2] if q[1]-S1(q[0], q[2]) < 8]; t0_ = T2(0, u1-3.5); ascensor(T2(0, u0-6), [float(t0_[0]), float(fp(*t0_))+.5, float(t0_[1])], up)
 # ---------------------------------------------------------------- puerto: pantalanes y veleros
 for e in E:
     if tg(e).get('man_made') != 'pier' or tg(e).get('name'): continue
@@ -583,7 +583,7 @@ for s in sectores: COL[s]['piezas'] = INST[s]; COL[s]['rompibles'] = ROM[s]; jso
 r2 = lambda *a: [round(float(q), 2) for q in a]; cs = [np.array(M_(x, y)) for x in range(650, 720, 4) for y in range(440, 540, 4)]; cs = [c for c in cs if en_llano(c, 2.5)]; sa = min(cs, key=lambda c: math.dist(c, M_(672, 470))) if cs else M_(640, 440); di = np.subtract(M_(1090, 440), sa); di = di/np.linalg.norm(di)
 SIT += [('Edifici Fòrum', np.array(MUS.centroid.coords[0]), S1(*MUS.centroid.coords[0])), ('Port Fòrum', np.array(M_(905, 640)), MAR), ("Parc dels Auditoris", np.array(M_(925, 330)), S1(*M_(925, 330)))]
 man = {'lugar': 'Parc del Fòrum', 'zona': [LA0, LO0, LA1, LO1], 'giro_grados': 0.0, 'cota_msnm': Y0, 'sector_m': SEC, 'sectores': [list(s) for s in sectores], 'contorno': [r2(a, b) for a, b in zona.exterior.coords], 'estimado': {k: round(float(v)) for k, v in est.items()}, 'sitios': [{'nombre': n, 'x': round(float(c[0]), 1), 'y': round(float(y), 1), 'z': round(float(c[1]), 1)} for n, c, y in SIT],
-  'atribucion': '© OpenStreetMap contributors (ODbL) · Relieve y alturas: © Institut Cartogràfic i Geològic de Catalunya (CC BY 4.0)', 'salida': r2(sa[0], sa[1], S1(*sa), di[0], di[1]), 'mapa': [round(bx0, 3), round(bz0, 3), round(LAD, 3)], 'mar': MAR, 'mar_red': r2(zx0, zz0, C), 'toboganes': TOB+[dict(t, nombre='Colector %d' % (k+1)) for k, t in enumerate(SUB.tob)], 'ascensores': ASC+[r2(*q) for q in SUB.salidas], 'n_ascensores': len(ASC), 'pozos': [r2(c[0], S1(*c), c[1], float(SUB.y(*c))) for c in SUB.pozos], 'cisternas': [r2(*c) for c in SUB.salas], 'tubos': [r2(p_[0], y_, p_[1], w_[0], w_[1]) for p_, y_, w_ in SUB.barras], 'coche': r2(*A4) if A4 else [], 'secretos': {}, 'parques': [r2(*q[:1], q[2], q[1], *q[3:5])+[q[5]] for q in PQ], 'obras': [], 'tiendas': [], 'ruta': [r2(a, S1(a, b), b) for a, b in RUT], 'red': [r2(p[0], y, p[1])+['barra']+r2(*w) for p, y, w in barras], 'cadenas': [], 'vigas': [], 'aberturas': [], 'agujeros': [], 'abiertos': [], 'barcas': [r2(*c) for c in bar[nr:]], 'varadas': [r2(*c) for c in ramp], 'azoteas': [r2(p.representative_point().x, y, p.representative_point().y, p.area)+[0] for p, y in azot]}
+  'atribucion': '© OpenStreetMap contributors (ODbL) · Relieve y alturas: © Institut Cartogràfic i Geològic de Catalunya (CC BY 4.0)', 'salida': r2(sa[0], sa[1], S1(*sa), di[0], di[1]), 'mapa': [round(bx0, 3), round(bz0, 3), round(LAD, 3)], 'mar': MAR, 'mar_red': r2(zx0, zz0, C), 'toboganes': TOB+[dict(t, nombre='Atajo %d' % (k+1)) for k, t in enumerate(SUB.tob)], 'ascensores': ASC+[r2(*q) for q in SUB.salidas], 'n_ascensores': len(ASC), 'pozos': [r2(c[0], S1(*c), c[1], float(SUB.y(*c))) for c in SUB.pozos], 'cisternas': [r2(*c) for c in SUB.salas], 'tubos': [r2(p_[0], y_, p_[1], w_[0], w_[1]) for p_, y_, w_ in SUB.barras], 'coche': r2(*A4) if A4 else [], 'secretos': {}, 'parques': [r2(*q[:1], q[2], q[1], *q[3:5])+[q[5]] for q in PQ], 'obras': [], 'tiendas': [], 'ruta': [r2(a, S1(a, b), b) for a, b in RUT], 'red': [r2(p[0], y, p[1])+['barra']+r2(*w) for p, y, w in barras], 'cadenas': [], 'vigas': [], 'aberturas': [], 'agujeros': [], 'abiertos': [], 'barcas': [r2(*c) for c in bar[nr:]], 'varadas': [r2(*c) for c in ramp], 'azoteas': [r2(p.representative_point().x, y, p.representative_point().y, p.area)+[0] for p, y in azot]}
 json.dump(man, open(OUT+'/distrito.json', 'w'), ensure_ascii=False, indent=0); json.dump([[round(float(y), 2), [r2(0,0)[:0]+[[round(a, 2), round(b, 2)] for a, b in r] for r in anillos(p)]] for p, y in huellas if not p.equals(PER) and p.area > 0 and not any(p is f for f in flota)], open(OUT+'/huellas.json', 'w'))
 tr = collections.Counter()
 for (s, capa, niv, mat), g in G.items(): tr[(capa, niv)] += len(g[1])

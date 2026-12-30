@@ -91,3 +91,10 @@ Pruebas del atleta en la última versión (piloto automático que esquiva con ra
 - `BcnTobogan`: el salto se dispara también si llegas de pie o saltando; si te quedas delante de las rejas sales lanzado; un golpe cerca de la meta ya no anula la llegada.
 - Pruebas (piloto automático): Gòtic Atajo 1 (654 m, entrada y salida a 249 m en línea recta) completo en 64,5 s con 3 golpes; Atajo 2 (170 m, 117 m en línea recta) en 15,1 s con 1 golpe; los dos entran por la reja y salen a la calle. Fòrum: colectores de 418 y 420 m completos en 43,8 y 41,4 s (salida a 372 y 415 m de la entrada). A 14 m/s el piloto se iba contra las paredes en las curvas; se deja en 11 m/s.
 - Pendiente: el Atajo 1 del Gòtic no es más rápido que ir corriendo (da muchas vueltas siguiendo las calles); haría falta un túnel más directo.
+
+## Sin toboganes a la vista también en el Fòrum
+
+- Las dos espirales de las torres quedan desactivadas (`TOBO_CIELO` las vuelve a generar). El tobogán de La Placa sigue, pero del color del vidrio y en seco: de lejos no se distingue.
+- Fòrum: 2 atajos subterráneos de 650 m (con 4 se cruzaban y los obstáculos de uno bloqueaban al otro). No se ponen obstáculos a menos de 9 m de otro canal, y en un cruce manda el canal por el que ya se va.
+- Gòtic: 3 atajos elegidos por distancia en línea recta (`directo=1.45`: como mucho un 45 % más largos que la recta): 389, 267 y 154 m. A cambio se pierden las cisternas (0), que quedaban pegadas a los canales.
+- Pruebas (piloto automático): Gòtic Atajo 1 a 297 m en 33,3 s, Atajo 2 a 200 m en 23,8 s, Atajo 3 a 115 m en 13,5 s, los tres con 0 golpes; muros 60 carreras 0/0. Fòrum Atajo 1 (325 m en línea recta) en 67,5 s con 4 golpes, Atajo 2 (563 m) en 63,3 s con 1 golpe y 6 saltos; La Placa 9,4 s; pozos 6 de 6; mar 14 de 14; muros 96 carreras 0/0.
