@@ -291,6 +291,7 @@ func _premium_pro(n: String) -> Material:
 		"piel":
 			if mat_piel: return mat_piel      # cara, cuello y pecho son piezas distintas de la misma piel: un solo material o la cara no gesticula
 			mat_piel = _sh("piel", {"mugre": "mugre.png", "color": "piel.jpg", "mapa_n": "piel_n.jpg", "mapa_m": "piel_m.png", "rostro": "rostro.jpg", "rostro_n": "rostro_n.jpg", "rostro_ao": "rostro_ao.jpg", "arrugas": "arrugas.png", "labio": "labio.png", "labio_n": "labio_n.png"})
+			if ResourceLoader.exists(dir + "poros.png"): mat_piel.set_shader_parameter("poros", load(dir + "poros.png")); mat_piel.set_shader_parameter("poro", 1.0)      # microrrelieve (los paquetes antiguos no lo traen: piel lisa)
 			return mat_piel
 		"pelo":
 			mat_pelo = _sh("pelo", {"hebras": "pelo.png", "raiz": Color(0.030, 0.029, 0.033), "punta": Color(0.150, 0.147, 0.160)})

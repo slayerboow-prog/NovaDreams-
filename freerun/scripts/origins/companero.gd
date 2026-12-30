@@ -39,7 +39,7 @@ const LUZ_CAMARA := 2             # CameraRig.CAPA_ATLETA
 const CAPA := 1 << 10            # capa de dibujo del compañero (la del jugador es HumanModel.CHAR_LAYER)
 const PIEZAS := ["atleta.glb", "arrugas.png", "camiseta_m.png", "camiseta_n.png", "camiseta_roto.png", "camiseta_tierra.png", "dientes.png", "dientes_h.png",
 	"habla.png", "joyas/collar.res", "joyas/pulsera.res", "labio.png", "labio_n.png", "logo_ros.png", "logo_ros_h.png", "musculos.png", "ojo.png",
-	"pantalon_m.png", "pantalon_n.png", "pantalon_roto.png", "pantalon_tierra.png", "piel.jpg", "piel_m.png", "piel_n.jpg", "punto_d.png", "risa.png",
+	"pantalon_m.png", "pantalon_n.png", "pantalon_roto.png", "pantalon_tierra.png", "piel.jpg", "piel_m.png", "piel_n.jpg", "poros.png", "punto_d.png", "risa.png",
 	"rostro.jpg", "rostro_ao.jpg", "rostro_n.jpg", "sarga_d.png", "shaders/atleta_carne.gdshader", "shaders/atleta_dientes.gdshader",
 	"shaders/atleta_hilo.gdshader", "shaders/atleta_jiron.gdshader", "shaders/atleta_joya.gdshader", "shaders/atleta_ojo.gdshader",
 	"shaders/atleta_pelo.gdshader", "shaders/atleta_pestana.gdshader", "shaders/atleta_piel.gdshader", "shaders/atleta_tela.gdshader", "zapatilla.jpg",
