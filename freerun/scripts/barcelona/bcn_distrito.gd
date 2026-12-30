@@ -22,6 +22,7 @@ const MAT := {
 	"mamposteria": ["silleria", Vector3(0.25, 0.195, 0.135), 0.1, 0.36, 1.25, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, Vector3(0.243, 0.154, 0.082), 1.0],
 	"montjuic": ["montjuic", Vector3(0.235, 0.195, 0.14), 0.2, 0.30, 1.1, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, Vector3(0.136, 0.111, 0.066), 0.9],
 	"hormigon": ["hormigon", Vector3(0.27, 0.265, 0.255), 0.75, 0.33, 0.8, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, Vector3(0.072, 0.055, 0.038), 0.55],
+	"blanco": ["hormigon", Vector3(0.66, 0.66, 0.645), 0.9, 0.33, 0.35, 0.0, 0.0, 0.8, 0.0, 0.0, 0.6, Vector3(0.072, 0.055, 0.038), 0.22],      # paneles blancos de un edificio moderno
 	"teja": ["teja", Vector3(0.30, 0.115, 0.05), 0.0, 0.42, 1.2, 0.0, 0.0, 0.95, 0.0, 0.0, 0.0, Vector3(0.227, 0.06, 0.016), 1.0],
 	"azotea": ["azotea", Vector3(0.118, 0.054, 0.034), 0.1, 0.55, 0.9, 0.0, 0.0, 0.9, 0.0, 0.0, 0.0, Vector3(0.09, 0.030, 0.018), 0.30],
 	"losa": ["losa", Vector3(0.24, 0.22, 0.20), 0.4, 0.42, 0.8, 0.0, 0.0, 0.9, 0.0, 0.0, 0.0, Vector3(0.173, 0.142, 0.106), 1.0],
@@ -151,6 +152,7 @@ static func _especial(n: String) -> Material:
 		"ventana": return _sombreador("ventana")
 		"aparador": return _sombreador("aparador", {"ruido": ruido})
 		"panot": return _sombreador("suelo", {"ruido": ruido, "tipo": 0, "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.27, 0.26, 0.245), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})
+		"ones": return _sombreador("suelo", {"ruido": ruido, "tipo": 3, "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.27, 0.26, 0.245), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})
 		"llamborda": return _sombreador("suelo", {"ruido": ruido, "tipo": 1, "ta": load(FOTO + "adoquin_c.jpg"), "na": load(FOTO + "adoquin_n.png"), "tinte": Vector3(0.215, 0.205, 0.19), "escala": 0.4, "media": Vector3(0.216, 0.194, 0.160), "pasos": 3 if Settings.is_mobile() else 7})
 		"suelo": return _sombreador("suelo", {"ruido": ruido, "tipo": 2, "ta": load(FOTO + "asfalto_c.jpg"), "na": load(FOTO + "asfalto_n.png"), "tinte": Vector3(0.055, 0.056, 0.060), "escala": 0.33, "media": Vector3(0.0715, 0.0695, 0.0615), "pasos": 3 if Settings.is_mobile() else 7})
 		"rotulo":
@@ -197,7 +199,7 @@ static func material(n: String) -> Material:
 		s.emission_energy_multiplier = 2.6 if noche else 1.1
 		_mats[n] = s
 		return s
-	var d: Array = MAT[{"esgrafiat": "revoco", "carreus": "revoco", "hidraulic": "losa"}.get(n, n)]
+	var d: Array = MAT[{"esgrafiat": "revoco", "carreus": "revoco", "hidraulic": "losa", "rajola": "ladrillo"}.get(n, n)]
 	var m := _con_mapas(ShaderMaterial.new())
 	m.shader = load("res://shaders/barcelona/obra.gdshader")
 	var b: String = (TEX + String(d[0]).substr(1)) if String(d[0]).begins_with("@") else FOTO + d[0]
@@ -208,9 +210,10 @@ static func material(n: String) -> Material:
 	var k := ["tinte", "gris", "escala", "bump", "descon", "mojado", "rugo", "metal", "gira", "suave", "media", "contraste"]
 	for i in k.size():
 		m.set_shader_parameter(k[i], d[i + 1])
-	m.set_shader_parameter("lejos", 1.0 if n in ["revoco", "esgrafiat", "carreus", "mamposteria", "montjuic"] else 0.0)
+	m.set_shader_parameter("lejos", 1.0 if n in ["revoco", "esgrafiat", "carreus", "mamposteria", "montjuic", "rajola", "blanco"] else 0.0)
 	m.set_shader_parameter("dibujo", {"esgrafiat": 1.0, "hidraulic": 2.0, "carreus": 3.0}.get(n, 0.0))
 	m.set_shader_parameter("propia", 0.42 if n == "hidraulic" else 0.0)
+	m.set_shader_parameter("tope", 0.80 if n == "blanco" else 0.37)
 	_mats[n] = m
 	return m
 
@@ -228,13 +231,13 @@ func monta(quien: Node3D) -> void:
 		for q in man.get("sitios", []):
 			if String(q.nombre).contains("Catedral") and _dist(k, Vector3(q.x, 0, q.z)) < 45.0:
 				_monu[k] = true
-		var f := lugar + "s_%d_%d_base.glb" % [k.x, k.y]
+		var f := _ruta("s_%d_%d_base" % [k.x, k.y])
 		if ResourceLoader.exists(f):
 			var n: Node3D = (load(f) as PackedScene).instantiate()
 			add_child(n)
 			_viste(n)
 			_oculta(n)
-	var fo: Node3D = (load(lugar + "s_f_f_base.glb") as PackedScene).instantiate()
+	var fo: Node3D = (load(_ruta("s_f_f_base")) as PackedScene).instantiate()
 	add_child(fo)
 	_viste(fo)
 	for mi: MeshInstance3D in fo.find_children("*", "MeshInstance3D", true, false):
@@ -296,6 +299,10 @@ func _dist(k: Vector2i, p: Vector3) -> float:
 	var l := float(man.sector_m)
 	return Vector2(maxf(maxf(k.x * l - p.x, p.x - (k.x + 1) * l), 0.0), maxf(maxf(k.y * l - p.z, p.z - (k.y + 1) * l), 0.0)).length()
 
+## Modelo de un sector. Los distritos nuevos se guardan ya convertidos (.scn, unas cinco veces más ligeros que el .glb).
+static func _ruta(n: String) -> String:
+	return lugar + n + (".scn" if ResourceLoader.exists(lugar + n + ".scn") else ".glb")
+
 ## Datos de un sector o del distrito. En los paquetes de móvil van comprimidos (.json.gz): ocupan la cuarta parte.
 static func _json(f: String) -> Variant:
 	if FileAccess.file_exists(f + ".gz"):
@@ -310,7 +317,7 @@ func _fdet(k: Vector2i) -> String:
 		var m := lugar + "s_%d_%d_mov.glb" % [k.x, k.y]
 		if ResourceLoader.exists(m):
 			return m
-	return lugar + "s_%d_%d_det.glb" % [k.x, k.y]
+	return _ruta("s_%d_%d_det" % [k.x, k.y])
 
 ## Reparte sectores alrededor de p. ya: todo de golpe (al entrar o al reaparecer lejos)
 func reparte(p: Vector3, ya := false) -> void:
@@ -450,7 +457,7 @@ func _limites() -> void:
 		var p := Vector3(c[i][0], 40.0, c[i][1])
 		var q := Vector3(c[i + 1][0], 40.0, c[i + 1][1])
 		var s := BoxShape3D.new()
-		s.size = Vector3(p.distance_to(q) + 2.0, 140.0, 1.0)
+		s.size = Vector3(p.distance_to(q) + 2.0, 190.0, 1.0)      # baja hasta -55: los túneles del metro también se cierran
 		var o := b.create_shape_owner(b)
 		var x := (q - p).normalized()
 		b.shape_owner_set_transform(o, Transform3D(Basis(x, Vector3.UP, x.cross(Vector3.UP)), (p + q) * 0.5))

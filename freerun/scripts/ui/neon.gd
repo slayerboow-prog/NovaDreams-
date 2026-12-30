@@ -207,13 +207,9 @@ static func _bake_button(col: Color, pressed: bool, forma := "aro") -> Image:
 			img.set_pixel(x, y, out)
 	return img
 
-## Letra de los botones: condensada muy gruesa y recta (como los rótulos de la hoja)
-static var _heavy: Font
+## Letra de los botones: gruesa y recta, la de todo el juego (Saira)
 static func heavy() -> Font:
-	if _heavy == null:
-		var f = load("res://assets/fonts/BarlowCondensed-800.woff2")
-		_heavy = f if f is Font else ThemeDB.fallback_font
-	return _heavy
+	return TituloCine.ancha(false, 760, 75, 0)
 
 static func _over(top: Color, under: Color) -> Color:
 	var oa := top.a + under.a * (1.0 - top.a)

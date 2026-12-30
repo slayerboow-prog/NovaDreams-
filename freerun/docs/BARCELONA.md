@@ -117,3 +117,23 @@ Pruebas del atleta en la última versión (piloto automático que esquiva con ra
 - **Prueba de extremo a extremo**: juego empaquetado sin el mapa + paquete de móvil cargado aparte: el mapa no está antes de cargarlo, se carga, Gòtic muros 64 carreras 0 dentro/0 caídas y Fòrum Atajo 1 completo con salida a la calle. En modo móvil local: sectores 777 puntos sin huecos y los tres atajos del Gòtic completos.
 - **Sin probar**: en un iPhone o Android real (velocidad y memoria), el botón del menú pulsado a mano y la descarga real desde la web.
 - Aviso aparte para el juego base: con el preajuste «Web», `scripts/fx/pisoton.gd:80` precarga `assets/ruinas/tex/m_boulder_n.png`, que ese preajuste excluye; el paquete así exportado no compila al arrancar.
+
+## Más barrios: La Rambla, Fabra i Puig y el MACBA
+
+- `BcnRun.entrar(game, donde)` con `donde` = "" (Gòtic), `rambla`, `fabra`, `macba` o `forum`. Cada barrio está en `assets/barcelona/<barrio>/`; los tres nuevos en `.scn` (más ligeros). Se generan con `tools/barcelona/haz_zona.sh` (descarga con `baja_zona.py`, relieve con `mdt_zona.py`, alturas láser con `altura_zona.py`).
+- **Real**: planta de calles y edificios (OpenStreetMap, ODbL), relieve y, en Fabra i Puig, alturas láser (ICGC, CC BY 4.0). La anchura de las calles está ampliada en La Rambla y el MACBA.
+- **Inventado**: los muros de gato y las precisiones de la plaza del Hipercor de Fabra i Puig (falta una referencia del sitio real), fachadas, mobiliario y profundidad e interiores del metro.
+
+## Metro y trenes — `bcn_metro.gd`
+
+- Trazados y estaciones de OpenStreetMap. Se baja en ascensor, se entra andando, se viaja dentro o en el techo y se salta de vagón en vagón. Al final del trayecto, La Rambla y Fabra i Puig están unidas entre sí. En el Fòrum, tranvía T4 en la calle.
+- Mientras hay metro, `BcnRun` baja `kill_y` del atleta a −60 y lo devuelve al salir (sin tocar `scripts/player`).
+- Pruebas (piloto automático): L1 y Rodalies en Fabra i Puig, baja, entra, viaja 194 y 481 m, 2 de 2 saltos entre vagones y salto de tren a tren. Liceu: 1 de 2 saltos por el techo (el trayecto acaba a 40 m). T4 del Fòrum: entra, viaja 282 m, 2 de 2 saltos por el techo; **no** llega de un tranvía al otro.
+- Muros sin atravesar nada: MACBA 56 carreras, Fabra i Puig 52, La Rambla 40.
+
+## Menú: solo Barcelona en Entrenamiento y letra única
+
+- `KitMenu.TRAIN` ofrece solo los cinco barrios. Los demás mundos siguen en el juego, sin tarjeta.
+- Letra única (Saira, la de los rótulos de las misiones): títulos en cursiva y metal (`KitUI.Rotulo`), el resto recto. Estilo minimalista: fondos lisos, filos finos y oro como único acento. De FREERUN CREATOR se conserva solo el rótulo grafiti pintado; el resto de sus letras también cambia.
+- Fotos de las pantallas: `tests/barcelona/letras.tscn`; pulsar las cinco tarjetas: `tests/barcelona/menu.tscn`.
+- Paquetes de móvil medidos: Gòtic 78,7 MB, Fòrum 57,6, La Rambla 130,3, Fabra i Puig 76,2, MACBA 94,5. **Falta** añadir al flujo de publicación un `--export-pack` por cada preajuste de Barcelona. Sin probar en un teléfono real.

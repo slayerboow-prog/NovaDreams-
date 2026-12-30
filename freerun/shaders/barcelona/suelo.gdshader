@@ -24,6 +24,10 @@ void fragment() {
 		li = max(li, (1.0 - smoothstep(0.010, 0.024 + px, min(abs(f.x), abs(f.y)))) * smoothstep(0.09 - px, 0.09 + px, r) * (1.0 - smoothstep(0.30 - px, 0.30 + px, r))); li *= 1.0 - smoothstep(0.12, 0.45, px); float ju = smoothstep(0.466 - px, 0.488, max(abs(f.x), abs(f.y))) * (1.0 - smoothstep(0.2, 0.5, px));
 		float v = fract(sin(dot(floor(g), vec2(12.9898, 78.233))) * 43758.5); c *= 0.84 + 0.30 * v; float su = max(li * 0.30, ju * 0.55); c *= 1.0 - su * mix(0.4, 1.0, ce); hueco = max(hueco * 0.5, su);
 	}
+	if (tipo == 3) {                 // pavimento de ondas de La Rambla
+		float on = fract((wp.x + wp.z) * 0.78 + 0.16 * sin((wp.x - wp.z) * 3.1)); float px3 = clamp(fwidth((wp.x + wp.z) * 0.78), 0.0, 0.5); float ba = smoothstep(0.5 - px3 - 0.02, 0.5 + px3 + 0.02, abs(on - 0.5) * 2.0);
+		c *= mix(vec3(0.72, 0.70, 0.67), vec3(1.16, 1.10, 0.98), mix(ba, 0.5, smoothstep(0.15, 0.5, px3)));
+	}
 	c *= 0.70 + 0.55 * n1;
 	// calle usada: tapas de registro de fundición, parches de obra, chicles y manchas, y mugre acumulada al pie de las paredes
 	float met = 0.0;

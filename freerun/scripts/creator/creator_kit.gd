@@ -22,17 +22,11 @@ const AX_X := Color("ff3b3b")
 const AX_Y := Color("38e05a")
 const AX_Z := Color("2f7dff")
 
-static var _fonts := {}
 static var _sb := {}
 
 ## Barlow Condensed recta (los títulos grandes van en cursiva con italic()).
 static func font(weight := 700) -> Font:
-	if _fonts.has(weight):
-		return _fonts[weight]
-	var path := "res://assets/fonts/BarlowCondensed-%d.woff2" % weight
-	var f: Font = load(path) if ResourceLoader.exists(path) else ThemeDB.fallback_font
-	_fonts[weight] = f
-	return f
+	return TituloCine.ancha(false, mini(weight, 760), 75, 0)      # la letra de todo el juego (Saira)
 
 static func italic(weight := 800) -> Font:
 	return KitUI.fi(weight)

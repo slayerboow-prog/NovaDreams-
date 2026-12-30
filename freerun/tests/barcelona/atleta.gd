@@ -586,6 +586,68 @@ func pozos() -> void:
 		await corre(func(i, _f2): var v := pl - p.global_position; i.move = Vector2(v.x, -v.z).limit_length(1.0) * 0.6 if Vector2(v.x, v.z).length() > 0.35 else Vector2.ZERO, 600, func(): return p.global_position.y > c.y - 0.5)
 		if p.global_position.y > c.y - 0.5: sube += 1
 	print("DENTRO pozos: baja hasta la galería ", baja, " de ", n, " · vuelve a la calle por la placa ", sube, " · profundidad ", prof)
+## viaje: dentro del tren hasta el final del trayecto: tiene que aparecer en el andén del otro barrio, y al salir volver la ciudad del juego
+func viaje() -> void:
+	var g = r.game; var antes := BcnDistrito.lugar; var ida := []
+	for v in 2:
+		var mt: BcnMetro = (OriginsRun.active as BcnRun).metro; var t: Dictionary = mt.trenes[0]; t.s = t.L - 45.0; t.fase = "sale"; t.vel = 6.0
+		await fr(3); var b: Node3D = t.coches[1]; g.place_player_at(b.global_transform * Vector3(0, 1.3, 0), Vector3.FORWARD)
+		for i in 900:
+			await get_tree().physics_frame
+			if BcnDistrito.lugar != antes: break
+		await fr(120); ida.append([BcnDistrito.lugar.trim_prefix(BcnDistrito.DIR), g.player.global_position.snappedf(0.1), g.player.state, g.player.is_on_floor()]); antes = BcnDistrito.lugar
+	OriginsRun.leave(g, true); await fr(5); print("METRO viaje entre barrios: ", ida, " · al salir kill_y ", g.player.t.kill_y)
+## metro: bajar en el ascensor de la calle, entrar andando en el vagón, viajar dentro, ir por el techo, saltar de coche a coche y de tren a tren
+func metro() -> void:
+	var mt := r.metro; var ls: Array = man.metro; mt.viaja = false
+	for a_ in OS.get_cmdline_user_args(): if a_.begins_with("--k=") and a_.substr(4).is_valid_int(): ls = [ls[int(a_.substr(4))]]
+	for li in ls.size():
+		var l: Dictionary = ls[li]; var pasa := {"fin": 0, "vias": 0}
+		mt.trayecto.connect(func(): pasa.fin += 1); mt.atropello.connect(func(): pasa.vias += 1)
+		var tr: Array = mt.trenes.filter(func(q): return q.nombre == l.nombre and q.tipo == l.tipo); var t: Dictionary = tr[0]
+		var a: Array = man.ascensores[man.metro.find(l) * 4]; var baja := false
+		if a.size() > 0:
+			await pon(Vector3(a[0], a[1] + 0.2, a[2]), Vector3.FORWARD); await fr(75); baja = p.global_position.distance_to(Vector3(a[3], a[4], a[5])) < 3.5
+		# entrar por la puerta con el tren parado
+		var dentro := func(c: int) -> Vector3: return (t.coches[c] as Node3D).global_transform.affine_inverse() * p.global_position
+		await corre(func(_i, _f): pass, 5000, func(): return t.fase == "para" and t.t > 8.0)
+		var b: Node3D = t.coches[1]; var o: Dictionary = tr[1]; var hacia := (b.global_position - mt._en(o, float(o.para))); var ld := signf(b.global_transform.basis.x.dot(hacia))
+		await pon(b.global_transform * Vector3(ld * 3.0, 1.4, 4.5), -b.global_transform.basis.x * ld); var y0 := p.camera_yaw
+		var entra := await corre(func(i, _f): var vv := b.global_transform * Vector3(0, 1.2, 4.5) - p.global_position; i.move = Vector2(vv.x * cos(p.camera_yaw) - vv.z * sin(p.camera_yaw), -vv.x * sin(p.camera_yaw) - vv.z * cos(p.camera_yaw)).limit_length(0.55) if Vector2(vv.x, vv.z).length() > 0.25 else Vector2.ZERO, 300, func(): return absf(dentro.call(1).x) < 0.5 and p.state == ST.GROUND)
+		await corre(func(_i, _f): pass, 900, func(): return t.fase == "sale"); var q0 := p.global_position; var l0: Vector3 = dentro.call(1); var peor := [0.0]
+		var trz := OS.has_environment("TRAZA")
+		await corre(func(_i, f):
+			if trz and f < 3000 and (f % 240 == 0 or (not p.is_on_floor() and f % 3 == 0) or p.state != ST.GROUND and f % 5 == 0): print("  tr f", f, " loc ", (dentro.call(1) as Vector3).snappedf(0.01), " est ", p.state, " suelo ", p.is_on_floor(), " vel ", snappedf(t.vel, 0.1), " s ", snappedf(t.s, 0.1), " fin ", pasa.fin)
+			peor[0] = maxf(peor[0], (dentro.call(1) as Vector3).distance_to(l0) if pasa.fin == 0 and p.global_position.distance_to(b.global_position) < 9.0 else 0.0), 4200, func(): return pasa.fin > 0)
+		var viaje := q0.distance_to(b.global_position)
+		print("METRO ", l.tipo, " ", l.nombre, ": baja en ascensor ", baja, " · entra andando ", entra, " · viaja dentro ", snappedf(viaje, 1.0), " m, se mueve del sitio ", snappedf(peor[0], 0.01), " m · al final vuelve al andén ", pasa.fin > 0)
+		# techo: corre y salta de coche en coche con el tren en marcha
+		await corre(func(_i, _f): pass, 6000, func(): return t.fase == "para" and t.t < 2.0 and t.t > 1.0); var u: Node3D = t.coches[2]
+		await pon(u.global_transform * Vector3(0, 3.8, 3.0), -u.global_transform.basis.z); await corre(func(_i, _f): pass, 900, func(): return t.vel > 6.0); var lz := [0]; var cae := [false]; var salt := [0]
+		await corre(func(i, f):
+			var k := -1
+			for c in 3: if absf((dentro.call(c) as Vector3).z) < 7.0 and (dentro.call(c) as Vector3).y > 3.3 and absf((dentro.call(c) as Vector3).x) < 1.5: k = c
+			if k >= 0 and p.is_on_floor(): lz[0] = maxi(lz[0], 2 - k)
+			if trz and (f % 20 == 0 or not p.is_on_floor() and f % 4 == 0): print("  th f", f, " k ", k, " loc0 ", (dentro.call(0) as Vector3).snappedf(0.01), " est ", p.state, " suelo ", p.is_on_floor(), " v ", p.velocity.snappedf(0.1), " ", snappedf(t.vel, 0.1))
+			if (dentro.call(0) as Vector3).y < 2.0: cae[0] = true
+			var c0: Vector3 = dentro.call(maxi(k, 0)); i.move = Vector2(0, 1) if k != 0 or c0.z > 0.0 else Vector2.ZERO
+			var fw := (t.coches[maxi(k - 1, 0)] as Node3D).global_transform * Vector3(0, 0, -3.0) - p.global_position; p.camera_yaw = atan2(-fw.x, -fw.z)
+			i.jump_pressed = k > 0 and c0.z < -5.6 and p.is_on_floor() and f % 6 == 0; i.jump_held = i.jump_pressed
+			if i.jump_pressed: salt[0] += 1
+			, 420, func(): return cae[0] or (lz[0] == 2 and (dentro.call(0) as Vector3).z < 0.5))
+		if cae[0]: print("  techo: acabó el trayecto ", pasa.fin > 1, " · local ", (dentro.call(0) as Vector3).snappedf(0.1), " · s ", snappedf(t.s, 1.0), "/", snappedf(t.L, 1.0))
+		print("METRO techo: coches que ha saltado ", lz[0], " de 2, saltos ", salt[0], ", se cae ", cae[0], ", tren a ", snappedf(t.vel, 0.1), " m/s")
+		# de tren a tren: con los dos en la estación, del techo de uno al del otro
+		for q_ in [t, o]: q_.s = q_.para - 20.0; q_.vel = 6.0; q_.fase = "viene"
+		await corre(func(_i, _f): pass, 1500, func(): return t.fase == "para" and o.fase == "para" and minf(t.t, o.t) > 3.0 or tarde())
+		if t.fase == "para" and o.fase == "para":
+			var m: Node3D = t.coches[1]; var d := (((o.coches[1] as Node3D).global_position - m.global_position) as Vector3); d.y = 0; d = d.normalized()
+			await pon(m.global_transform * Vector3(0, 3.8, 0) - d * 0.9, d); p.camera_yaw = atan2(-d.x, -d.z)
+			var ok := await corre(func(i, f): p.camera_yaw = atan2(-d.x, -d.z); i.move = Vector2(0, 1); i.jump_pressed = f == 6; i.jump_held = f >= 6 and f < 20, 90, func(): var z: Vector3 = (o.coches[1] as Node3D).global_transform.affine_inverse() * p.global_position; return absf(z.x) < 1.4 and z.y > 3.3 and p.is_on_floor())
+			print("METRO de tren a tren: ", ok)
+		else: print("METRO de tren a tren: no coinciden en la estación")
+		await corre(func(_i, _f): pass, 5000, func(): return t.fase == "viene" and t.para - t.s > 55.0 and t.vel > 6.0); var v0: Vector3 = mt._en(t, t.s + 28.0)
+		var n0: int = pasa.vias; await pon(v0 + Vector3(0, 0.2, 0), Vector3.FORWARD); await fr(200); print("METRO en la vía: lo aparta ", pasa.vias > n0, " · estado ", p.state, " · queda a ", snappedf(p.global_position.y - v0.y, 0.1), " m sobre el carril")
 ## ascensores: quieto en la plataforma, aparece arriba
 func ascensores() -> void:
 	var ok := 0

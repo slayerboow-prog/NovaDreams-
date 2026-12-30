@@ -130,6 +130,7 @@ func _process(_dt: float) -> void:
 func _make_theme() -> Theme:
 	var th := Theme.new()
 	th.default_font_size = 20
+	th.default_font = TituloCine.ancha(false, 600, 80, 0)      # la letra de todo el juego (Saira)
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.12, 0.14, 0.19, 0.95)
 	sb.set_corner_radius_all(14)

@@ -10375,9 +10375,10 @@ func t_modalities() -> void:
 		ids.append(String(e[2]))
 	for e in KitMenu.challenge_list():
 		ids.append(String(e[0]))
-	var need := ["hub:race", "hub:freestyle", "hub:flip", "generated", "arena", "freestyle", "challenge", "tricking", "water", "gym", "beach", "freerun"]
+	var need := ["hub:race", "hub:freestyle", "hub:flip", "generated", "freestyle", "challenge", "bcn:", "bcn:rambla", "bcn:fabra", "bcn:macba", "bcn:forum"]
 	var miss := need.filter(func(n): return not n in ids)
-	check("Modalidades: todo lo anterior sigue accesible (competición online, circuitos, arena, gimnasio, tricking, agua, playa, contrarreloj)", miss.is_empty(), str(miss))
+	check("Modalidades: competición online, circuitos, contrarreloj y los cinco barrios de Barcelona, accesibles", miss.is_empty(), str(miss))
+	check("Entrenamiento: solo Barcelona (pedido por el autor)", KitMenu.TRAIN.all(func(e): return String(e[2]).begins_with("bcn:")), "")
 	var parks := KitMenu.challenge_list().filter(func(e): return String(e[0]).begins_with("park:"))
 	check("Modalidades: DESAFÍOS abre con las %d pruebas del Parque Extremo" % parks.size(), parks.size() == ChallengePark.LIST.size() and parks.size() >= 3, "")
 	for s in ["comp", "train", "challenges", "origins"]:
@@ -10388,10 +10389,10 @@ func t_modalities() -> void:
 	await get_tree().process_frame
 	check("Competitivo: CARRERA abre el hub con la disciplina elegida", game.ui.comp.hub.visible and game.ui.comp.sel_mode == "race", game.ui.comp.sel_mode)
 	game.ui.comp.close_hub()
-	mm._world_cb(KitMenu.TRAIN[0]).call()
+	mm._arena_cb().call()      # ya no tiene tarjeta en Entrenamiento, pero la arena sigue en el juego
 	await frames(5)
 	check("Entrenamiento libre: ARENA FREERUN se construye sin cuenta atrás ni cronómetro",
-		String(KitMenu.TRAIN[0][0]) == "arena" and not ProcCourseHost.current().is_empty()
+		not ProcCourseHost.current().is_empty()
 		and not (ProcCourseHost.current() in game.level_info.courses) and not game.ui.countdown.running() and game.router.enabled, "")
 	mm._challenge_cb("park:molinos").call()
 	await frames(5)

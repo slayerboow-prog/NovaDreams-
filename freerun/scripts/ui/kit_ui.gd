@@ -4,7 +4,7 @@ extends RefCounted
 ## amarillo, azul eléctrico y magenta, y tipografía deportiva condensada en cursiva.
 ## Solo funciones de dibujo y controles reutilizables (botón de fila y tarjeta inclinada).
 
-const YEL := Color("ffd21f")
+const YEL := Color("f5b928")
 const CYAN := Color("27c8ff")
 const MAG := Color("d43cff")
 const INK := Color(0.035, 0.035, 0.05)
@@ -12,26 +12,29 @@ const WHITE := Color("f4f6ff")
 const GREY := Color(0.72, 0.74, 0.8)
 const GREEN := Color("3ef08a")
 
-static var _fonts := {}
 static var _brush: Texture2D
 static var _glow: Texture2D
 
-## Fuente cursiva (Barlow Condensed inclinada)
+## Letra de los menús: la de los rótulos de las misiones (Saira, ver TituloCine). Los títulos van en cursiva y metal
+## (KitUI.Rotulo); todo lo demás, recto, como el marcador. Este corte ocupa lo que ocupaba la letra anterior.
 static func fi(weight := 800) -> Font:
-	if _fonts.has(weight):
-		return _fonts[weight]
-	var fv := FontVariation.new()
-	var path := "res://assets/fonts/BarlowCondensed-%d.woff2" % weight
-	var bf = load(path) if ResourceLoader.exists(path) else null
-	fv.base_font = bf if bf is Font else ThemeDB.fallback_font
-	fv.variation_transform = Transform2D(Vector2(1, 0), Vector2(-0.2, 1), Vector2.ZERO)
-	_fonts[weight] = fv
-	return fv
+	return TituloCine.ancha(false, mini(weight, 760), 75, 0)
+
+## Título de una pantalla (Ajustes, Logros…): el mismo rótulo de metal, como hijo de quien lo dibuja. Se llama desde _draw
+static func titulo(ci: Control, pos: Vector2, s: String, cuerpo: int, ancho := 600.0) -> Rotulo:
+	var r := ci.get_node_or_null("Titulo") as Rotulo
+	if r == null:
+		r = Rotulo.new()
+		r.name = "Titulo"
+		ci.add_child(r)
+	r.pon(s, cuerpo, ancho, false)
+	r.position = pos
+	return r
 
 static func tw(s: String, size: int, weight := 800) -> float:
 	return fi(weight).get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 
-## Texto en cursiva con contorno negro opcional (como los rótulos de la hoja)
+## Texto con contorno negro opcional (como los rótulos de la hoja)
 static func txt(ci: CanvasItem, pos: Vector2, s: String, size: int, col: Color, outline := 0,
 		align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0, weight := 800) -> void:
 	var f := fi(weight)
@@ -51,15 +54,12 @@ static func glow_tex() -> Texture2D:
 		_glow = load("res://assets/ui/hud_brush_glow.png")
 	return _glow
 
-## Pincelada (textura blanca teñida) que cubre `r`
+## Fondo liso y translúcido detrás de un texto o un botón (estilo minimalista: sin pinceladas ni brillos)
 static func brush(ci: CanvasItem, r: Rect2, col: Color, glow := false) -> void:
-	var tex := glow_tex() if glow else brush_tex()
-	if tex:
-		ci.draw_texture_rect(tex, r, false, col)
-	else:
-		ci.draw_colored_polygon(ArenaStyle.skew(r, r.size.y * 0.3), col)
+	if not glow:
+		ci.draw_rect(r, Color(col, col.a * (0.62 if col.get_luminance() < 0.1 else 1.0)))
 
-## Bloque inclinado con bordes rasgados (paneles grandes)
+## Bloque inclinado de bordes limpios (paneles grandes)
 static func slab(ci: CanvasItem, r: Rect2, col: Color, k := 22.0, seed_ := 1) -> PackedVector2Array:
 	var pts := PackedVector2Array()
 	var n := 14
@@ -67,16 +67,16 @@ static func slab(ci: CanvasItem, r: Rect2, col: Color, k := 22.0, seed_ := 1) ->
 	rng.seed = seed_
 	for i in n + 1:                                    # borde de arriba
 		var x := lerpf(r.position.x + k, r.end.x + 4.0, float(i) / n)
-		pts.append(Vector2(x, r.position.y + rng.randf_range(-3.0, 3.0)))
+		pts.append(Vector2(x, r.position.y + 0.0))
 	for i in 6:                                        # lado derecho mordido
 		var y := lerpf(r.position.y, r.end.y, float(i + 1) / 7.0)
-		pts.append(Vector2(lerpf(r.end.x + 4.0, r.end.x - k, float(i + 1) / 7.0) + rng.randf_range(-9.0, 9.0), y))
+		pts.append(Vector2(lerpf(r.end.x + 4.0, r.end.x - k, float(i + 1) / 7.0) + 0.0, y))
 	for i in n + 1:                                    # borde de abajo
 		var x := lerpf(r.end.x - k, r.position.x - 4.0, float(i) / n)
-		pts.append(Vector2(x, r.end.y + rng.randf_range(-3.0, 3.0)))
+		pts.append(Vector2(x, r.end.y + 0.0))
 	for i in 6:
 		var y := lerpf(r.end.y, r.position.y, float(i + 1) / 7.0)
-		pts.append(Vector2(lerpf(r.position.x - 4.0, r.position.x + k, float(i + 1) / 7.0) + rng.randf_range(-9.0, 9.0), y))
+		pts.append(Vector2(lerpf(r.position.x - 4.0, r.position.x + k, float(i + 1) / 7.0) + 0.0, y))
 	ArenaStyle.shadow(ci, pts, 0.9, 10.0)
 	ci.draw_colored_polygon(pts, col)
 	return pts
@@ -178,23 +178,22 @@ static func icon(ci: CanvasItem, name: String, c: Vector2, s: float, col: Color)
 
 ## Contador de monedas (esquina superior derecha)
 static func coin_chip(ci: CanvasItem, right: Vector2, coins: int, h := 42.0) -> Rect2:
-	# Monedas + gemas + «+» sobre una pincelada negra (como la hoja)
+	# Monedas + gemas + «+» sobre un fondo liso
 	var k := h / 42.0
 	var fs := int(26 * k)
 	var s := fmt_int(coins)
 	var g := fmt_int(int(SaveData.get("gems")) if SaveData.get("gems") != null else 0)
 	var w := tw(s, fs) + tw(g, fs) + 150.0 * k
 	var r := Rect2(right - Vector2(w, 0), Vector2(w, h))
-	brush(ci, r.grow(6 * k), Color(INK, 0.88))
+	brush(ci, r.grow(6 * k), Color(INK, 0.7))
 	coin(ci, r.position + Vector2(22, 21) * k, 15 * k)
 	txt(ci, r.position + Vector2(44 * k, 31 * k), s, fs, WHITE)
 	var gx := r.position.x + 58 * k + tw(s, fs)
 	gem(ci, Vector2(gx + 14 * k, r.position.y + 21 * k), 14 * k)
 	txt(ci, Vector2(gx + 34 * k, r.position.y + 31 * k), g, fs, WHITE)
-	var p := Rect2(r.end.x - 34 * k, r.position.y + 5 * k, 32 * k, 32 * k)
-	ci.draw_rect(p, YEL)
-	ci.draw_rect(Rect2(p.position + Vector2(14, 7) * k, Vector2(4, 18) * k), INK)
-	ci.draw_rect(Rect2(p.position + Vector2(7, 14) * k, Vector2(18, 4) * k), INK)
+	var c := Vector2(r.end.x - 18 * k, r.position.y + 21 * k)          # «+» fino
+	ci.draw_line(c - Vector2(8, 0) * k, c + Vector2(8, 0) * k, YEL, maxf(2.0 * k, 1.0))
+	ci.draw_line(c - Vector2(0, 8) * k, c + Vector2(0, 8) * k, YEL, maxf(2.0 * k, 1.0))
 	return r
 
 ## Gema morada (moneda premium)
@@ -292,18 +291,31 @@ class Btn:
 		if down:
 			r = r.grow(-2)
 		var fs := font_size if font_size > 0 else int(size.y * 0.56)
-		if lit:
-			if primary:
-				KitUI.brush(self, r.grow_individual(10, 8, 18, 8), Color(accent, 0.35 + 0.15 * sin(t * 3.0)), true)
-			KitUI.brush(self, r.grow_individual(4, 2, 10, 2), accent)
+		# minimalista: fondo liso, filo fino y el oro como único acento; se rellena al tocarlo
+		var lleno := down or (hover and primary)
+		draw_rect(r, accent if lleno else Color(KitUI.INK, 0.62 if primary else 0.40))
+		if primary:
+			draw_rect(r.grow(-0.75), accent, false, 1.5)
 		else:
-			KitUI.brush(self, r.grow_individual(4, 2, 10, 2), Color(KitUI.INK, 0.86))
-		var fg := KitUI.INK if lit else (KitUI.WHITE if enabled else Color(KitUI.GREY, 0.5))
+			draw_line(Vector2(r.position.x, r.end.y - 0.5), Vector2(r.end.x, r.end.y - 0.5), accent if lit else Color(1, 1, 1, 0.22), 1.0)
+		var fg := KitUI.INK if lleno else (accent if lit else (KitUI.WHITE if enabled else Color(KitUI.GREY, 0.5)))
 		var x := 18.0
 		if icon != "":
 			KitUI.icon(self, icon, Vector2(x + size.y * 0.32, size.y * 0.5), size.y * 0.56, fg)
 			x += size.y * 0.78
-		KitUI.txt(self, Vector2(x, size.y * 0.5 + fs * 0.36), text, fs, fg, 0)
+		# el corte más ancho de la letra que quepa en el botón
+		var f := KitUI.fi()
+		if KitUI.tw(text, fs) > size.x - x - 14.0:
+			fs = maxi(int(fs * (size.x - x - 14.0) / KitUI.tw(text, fs)), 8)
+		var hueco := size.x - x - 22.0 - (KitUI.tw(tag, 15) + 24.0 if tag != "" else 0.0)
+		for corte: int in [112, 100, 88]:
+			var fa := TituloCine.ancha(false, 600, corte, int(fs * 0.06))
+			if fa.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x <= hueco:
+				f = fa
+				break
+		var pt := Vector2(x, size.y * 0.5 + fs * 0.36)
+		draw_string(f, pt + Vector2(0, maxf(1.5, fs * 0.06)), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, 0.45 * fg.a if not lleno else 0.0))
+		draw_string(f, pt, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, fg)
 		if tag != "":
 			var tw_ := KitUI.tw(tag, 15) + 18
 			var tr := Rect2(size.x - tw_ - 12, size.y * 0.5 - 12, tw_, 24)
@@ -311,7 +323,130 @@ class Btn:
 			KitUI.txt(self, tr.position + Vector2(9, 18), tag, 15, KitUI.WHITE, 0)
 
 
-## Tarjeta inclinada (modos y mundos): ilustración, borde de color, título en dos líneas y pie opcional.
+## Rótulo de los menús, igual que el de las misiones: el lugar arriba, en oro y espaciado; el título ancho, en cursiva y metal,
+## sobre una línea de luz. Se encoge solo hasta caber en `ancho`.
+class Rotulo:
+	extends Control
+	const ESTRECHO := 104               # si a lo ancho saldría muy pequeño, un corte algo más estrecho
+	var lugar := ""
+	var lineas: PackedStringArray = []
+	var fs := 40
+	var ancho := 200.0
+	var centrado := true
+	var apagado := false
+	var alto := 0.0
+	var _labels: Array[Label] = []
+	var _mide: Array[float] = []
+	var _clave := ""
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	## «CAP. 1\nTÍTULO», «BARCELONA\nLA RAMBLA» u «ORIGINS · THE BEGINNING»: lo primero es el lugar; lo demás, el título
+	func pon(titulo: String, cuerpo: int, ancho_: float, centro := true, gris := false) -> void:
+		var k := "%s|%d|%d|%s|%s" % [titulo, cuerpo, int(ancho_), centro, gris]
+		if k == _clave:
+			return
+		_clave = k
+		ancho = ancho_
+		centrado = centro
+		apagado = gris
+		lugar = ""
+		lineas = titulo.to_upper().split("\n")
+		if lineas.size() == 1 and titulo.contains(" · "):
+			lineas = titulo.to_upper().split(" · ")
+			lugar = lineas[0]
+			lineas.remove_at(0)
+		elif lineas.size() > 1 and (lineas[0] == "BARCELONA" or lineas[0].begins_with("CAP.")):
+			lugar = lineas[0]
+			lineas.remove_at(0)
+		var corte := 125
+		fs = _cabe(cuerpo, corte)
+		if fs < int(cuerpo * 0.62):
+			corte = ESTRECHO
+			fs = _cabe(cuerpo, corte)
+		for l in _labels:
+			l.queue_free()
+		_labels.clear()
+		_mide.clear()
+		var f := TituloCine.ancha(true, 790, corte, int(fs * 0.012))
+		var y := lugar_alto()
+		for ln in lineas:
+			var w := f.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			var st := LabelSettings.new()
+			st.font = f
+			st.font_size = fs
+			st.font_color = Color.WHITE if not gris else Color(0.62, 0.64, 0.70)
+			st.outline_size = maxi(int(fs * 0.06), 2)
+			st.outline_color = Color(0.03, 0.04, 0.10, 0.6)
+			st.shadow_size = maxi(int(fs * 0.10), 2)
+			st.shadow_color = Color(0.0, 0.0, 0.05, 0.55)
+			st.shadow_offset = Vector2(fs * 0.03, fs * 0.05)
+			var l := Label.new()
+			l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			l.label_settings = st
+			l.text = ln
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			l.size = Vector2(w + fs, fs * 1.3)
+			var h := l.get_minimum_size().y
+			l.position = Vector2((ancho - w - fs) * 0.5 if centro else -fs * 0.5, y + fs * 0.5 - maxf(h, fs * 1.3) * 0.5)
+			var m := ShaderMaterial.new()
+			m.shader = load("res://shaders/salto/titulo.gdshader")
+			m.set_shader_parameter("alto", maxf(h, fs * 1.3))
+			m.set_shader_parameter("medio", (w + fs) * 0.5)
+			m.set_shader_parameter("semi", maxf(w, 1.0))
+			l.material = m
+			add_child(l)
+			_labels.append(l)
+			_mide.append(w)
+			y += fs * 1.02
+		alto = y + fs * 0.30
+		size = Vector2(ancho, alto)
+		queue_redraw()
+
+	func ancho_titulo() -> float:
+		return _mide.max() if not _mide.is_empty() else 0.0
+
+	func _cabe(cuerpo: int, corte: int) -> int:
+		var f := TituloCine.ancha(true, 790, corte, 0)
+		var w := 1.0
+		for ln in lineas:
+			w = maxf(w, f.get_string_size(ln, HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x * 1.02)
+		return maxi(mini(cuerpo, int(ancho / w * 100.0)), 10)
+
+	func _lugar_fs() -> int:
+		return maxi(int(fs * 0.52), 13)
+
+	func lugar_alto() -> float:
+		return _lugar_fs() * 1.35 if lugar != "" else 0.0
+
+	func _draw() -> void:
+		var oro := TituloCine.ORO if not apagado else Color(0.62, 0.58, 0.45)
+		if lugar != "":
+			var fa := _lugar_fs()
+			var la := TituloCine.ancha(false, 700, 108, int(fa * 0.30))
+			var ta := la.get_string_size(lugar, HORIZONTAL_ALIGNMENT_LEFT, -1, fa).x - fa * 0.30
+			var x := (ancho - ta) * 0.5 if centrado else 0.0
+			draw_string_outline(la, Vector2(x, fa * 0.95), lugar, HORIZONTAL_ALIGNMENT_LEFT, -1, fa, maxi(int(fa * 0.22), 3), Color(0.03, 0.04, 0.10, 0.85))
+			draw_string(la, Vector2(x, fa * 0.95), lugar, HORIZONTAL_ALIGNMENT_LEFT, -1, fa, oro)
+			var raya := minf((ancho - ta) * 0.5 - fa * 0.9, fa * 2.6)       # las dos rayas a los lados, si caben
+			if centrado and raya > fa * 0.5:
+				for sg: float in [-1.0, 1.0]:
+					var x0 := ancho * 0.5 + sg * (ta * 0.5 + fa * 0.6)
+					draw_line(Vector2(x0, fa * 0.60), Vector2(x0 + sg * raya, fa * 0.60), oro, 1.6)
+		if apagado or _mide.is_empty():
+			return
+		var w: float = _mide.max()
+		var cx := ancho * 0.5 if centrado else w * 0.5
+		var yl := alto - fs * 0.10
+		for i in 14:                                                 # una línea de luz muy fina
+			var k := pow(1.0 - i / 14.0, 1.2)
+			for sg: float in [-1.0, 1.0]:
+				draw_line(Vector2(cx + sg * w * 0.54 * i / 14.0, yl), Vector2(cx + sg * w * 0.54 * (i + 1) / 14.0, yl), Color(0.70, 0.86, 1.0, k * 0.9), 1.4)
+
+
+## Tarjeta (modos y mundos): ilustración, filo fino, título en dos líneas y pie opcional.
 class Card:
 	extends Control
 	signal pressed
@@ -326,12 +461,15 @@ class Card:
 	var down := false
 	var t := 0.0
 	var skew := 26.0
+	var rotulo: Rotulo
 	var art_top := false           # el arte ocupa solo la parte de arriba (miniaturas de la hoja)
 
 	func _init(t_ := "", c := YEL, a := "") -> void:
 		title = t_
 		col = c
 		art = a
+		rotulo = Rotulo.new()
+		add_child(rotulo)
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		mouse_entered.connect(func():
 			hover = true)
@@ -358,19 +496,11 @@ class Card:
 		return PackedVector2Array([r.position + Vector2(skew, 0), Vector2(r.end.x, r.position.y), Vector2(r.end.x - skew, r.end.y), Vector2(r.position.x, r.end.y)])
 
 	func _draw() -> void:
-		skew = size.y * 0.15
-		var lift := -6.0 if hover and not locked else 0.0
+		skew = 0.0
+		var lift := -4.0 if hover and not locked else 0.0
 		var r := Rect2(Vector2(0, lift), size)
 		if down:
 			r = r.grow(-3)
-		var outer := _pts(r.grow(3))
-		ArenaStyle.shadow(self, outer, 1.0, 10.0)
-		var bc := col if not locked else Color(0.45, 0.47, 0.55)
-		var gl := 0.32 + (0.25 + 0.1 * sin(t * 4.0) if hover and not locked else 0.0)
-		for k in 4:
-			draw_colored_polygon(_pts(r.grow(5 + k * 5)), Color(bc, gl / (k + 1.6)))
-		draw_colored_polygon(_pts(r.grow(4.5)), bc.lightened(0.35))
-		draw_colored_polygon(outer, bc)
 		var inner := _pts(r)
 		draw_colored_polygon(inner, KitUI.INK)
 		if tex:
@@ -390,24 +520,20 @@ class Card:
 		# oscurecido abajo para el título
 		var low := PackedVector2Array([Vector2(r.position.x + skew * 0.45, r.position.y + r.size.y * 0.55), Vector2(r.end.x - skew * 0.55, r.position.y + r.size.y * 0.55), inner[2], inner[3]])
 		ArenaStyle.vgrad(self, low, Color(0, 0, 0, 0.0), Color(0, 0, 0, 0.85))
-		var lines := title.split("\n")
-		var fs := int(clampf(r.size.x * 0.2, 22.0, 44.0))
-		var y := r.end.y - 18.0 - (fs * 0.95) * (lines.size() - 1) - (34.0 if foot != "" else 0.0)
-		for ln in lines:
-			KitUI.txt(self, Vector2(r.position.x + 8, y), ln, fs, KitUI.WHITE if not locked else KitUI.GREY, 6, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 16)
-			y += fs * 0.95
+		rotulo.pon(title, int(clampf(r.size.x * 0.17, 20.0, 46.0)), r.size.x * 0.90 - skew * 0.5, true, locked)
+		rotulo.position = Vector2(r.position.x + r.size.x * 0.05, r.end.y - 14.0 - rotulo.alto - (36.0 if foot != "" else 0.0))
+		draw_rect(r, TituloCine.ORO if hover and not locked else Color(1, 1, 1, 0.38), false, 2.0 if hover and not locked else 1.0)      # un filo fino, igual en todas
 		if foot != "":
-			var fw := KitUI.tw(foot, 22) + 40
+			var ff := mini(22, int(22.0 * (r.size.x - skew - 44.0) / maxf(KitUI.tw(foot, 22), 1.0)))      # que no se salga de la tarjeta
+			var fw := KitUI.tw(foot, ff) + 40
 			var fr := Rect2(r.position.x + (r.size.x - fw) * 0.5 - 6, r.end.y - 44, fw, 30)
-			KitUI.brush(self, fr.grow(3), Color(KitUI.INK, 0.9))
 			KitUI.star(self, fr.position + Vector2(16, 15), 10)
-			KitUI.txt(self, fr.position + Vector2(32, 23), foot, 22, KitUI.WHITE)
+			KitUI.txt(self, fr.position + Vector2(32, 23), foot, ff, KitUI.WHITE)
 		if locked:
 			ArenaStyle.icon(self, "lock", r.get_center() + Vector2(0, -r.size.y * 0.12), 46, KitUI.WHITE)
-			var lw := KitUI.tw(lock_text, 18) + 24
+			var lw := KitUI.tw(lock_text, 18) + 40
 			var lr := Rect2(r.get_center() + Vector2(-lw * 0.5, -r.size.y * 0.12 + 34), Vector2(lw, 28))
-			KitUI.brush(self, lr, KitUI.YEL)
-			KitUI.txt(self, lr.position + Vector2(12, 21), lock_text, 18, KitUI.INK)
+			KitUI.txt(self, lr.position + Vector2(20, 21), lock_text, 18, KitUI.YEL)
 
 	## Dibujo sencillo cuando no hay captura: cielo degradado, silueta y emblema
 	func _draw_art(r: Rect2, inner: PackedVector2Array) -> void:

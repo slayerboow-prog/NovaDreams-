@@ -109,7 +109,7 @@ func _layout() -> void:
 	var o := _o()
 	panel = Rect2(o, Vector2(834, 311) * f)
 	tab_rects.clear()
-	for r in [Rect2(45, 44, 140, 36), Rect2(195, 42, 78, 34), Rect2(285, 38, 92, 34), Rect2(388, 34, 96, 34), Rect2(494, 30, 70, 34)]:
+	for r in [Rect2(45, 44, 118, 30), Rect2(171, 44, 78, 30), Rect2(257, 44, 92, 30), Rect2(357, 44, 96, 30), Rect2(461, 44, 70, 30)]:
 		tab_rects.append(Rect2(o + r.position * f, r.size * f))
 	preview_rect = Rect2(o + Vector2(10, 80) * f, Vector2(210, 231) * f)
 	tiles.clear()
@@ -220,10 +220,6 @@ func _draw() -> void:
 	var o := _o()
 	KitUI.art_bg(self, size, bg, 0.5)
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.02, 0.12, 0.3))
-	# Salpicadura azul detrás del atleta
-	KitUI.brush(self, Rect2(o + Vector2(-20, 110) * f, Vector2(250, 190) * f), Color(0.1, 0.45, 1.0, 0.85), true)
-	KitUI.brush(self, Rect2(o + Vector2(0, 150) * f, Vector2(210, 120) * f), Color(0.05, 0.25, 0.85, 0.9))
-	KitUI.brush(self, Rect2(o + Vector2(30, 120) * f, Vector2(160, 60) * f), Color(0.3, 0.8, 1.0, 0.35), true)
 	# atleta en directo (fondo transparente sobre la salpicadura), por debajo de las pestañas
 	var pr := preview_rect
 	if preview:
@@ -232,18 +228,13 @@ func _draw() -> void:
 		var sc := pr.size.y * 1.12 / ts.y
 		var dsz := ts * sc
 		draw_texture_rect(tex, Rect2(Vector2(pr.get_center().x - dsz.x * 0.5, pr.end.y - dsz.y * 0.96), dsz), false)
-	# Cabecera «» TIENDA «» y fila de pestañas
-	KitUI.brush(self, Rect2(o + Vector2(30, 6) * f, Vector2(170, 40) * f), Color(0.01, 0.01, 0.04, 0.92))
-	_chev(o + Vector2(45, 30) * f, f, false)
-	KitUI.txt(self, o + Vector2(75, 36) * f, "TIENDA", int(25 * f), KitUI.WHITE, 5)
-	_chev(o + Vector2(75, 30) * f + Vector2(KitUI.tw("TIENDA", int(25 * f)) + 10.0 * f, 0), f, true)
-	KitUI.brush(self, Rect2(o + Vector2(40, 30) * f, Vector2(530, 54) * f), Color(0.01, 0.01, 0.05, 0.85))
+	KitUI.titulo(self, o + Vector2(46, 4) * f, "TIENDA", int(22 * f))
 	for i in tab_rects.size():
 		var tr: Rect2 = tab_rects[i]
 		var on := i == tab
 		if on:
-			KitUI.brush(self, tr, KitUI.YEL)
-		KitUI.txt(self, Vector2(tr.position.x, tr.position.y + tr.size.y * 0.72), TABS[i], int((17 if on else 16) * f), KitUI.INK if on else KitUI.WHITE, 0, HORIZONTAL_ALIGNMENT_CENTER, tr.size.x)
+			draw_line(Vector2(tr.position.x, tr.end.y), tr.end, KitUI.YEL, 2.0)
+		KitUI.txt(self, Vector2(tr.position.x, tr.position.y + tr.size.y * 0.72), TABS[i], int((17 if on else 16) * f), KitUI.YEL if on else KitUI.WHITE, 0, HORIZONTAL_ALIGNMENT_CENTER, tr.size.x)
 	KitUI.coin_chip(self, Vector2(size.x - 24, 22), SaveData.coins, 46.0)
 	match tab:
 		0:
@@ -271,7 +262,7 @@ func _info_panel(f: float, o: Vector2) -> Rect2:
 	draw_colored_polygon(poly, Color(0.02, 0.02, 0.07, 0.88))
 	var pl := poly.duplicate()
 	pl.append(poly[0])
-	draw_polyline(pl, Color(KitUI.MAG, 0.7), maxf(1.5, 1.2 * f), true)
+	draw_polyline(pl, Color(1, 1, 1, 0.38), 1.0, true)
 	return r
 
 func _note(title: String, body: String, f: float, o: Vector2) -> void:
@@ -287,15 +278,14 @@ func _draw_skins(f: float, o: Vector2) -> void:
 	var gr := Rect2(o + Vector2(215, 78) * f, Vector2(340, 214) * f)
 	var gp := ArenaStyle.skew(gr, 8.0 * f)
 	draw_colored_polygon(gp, Color(0.02, 0.02, 0.08, 0.7))
-	var bcols := [Color("ffb020"), Color("ff8a2a"), KitUI.CYAN, Color("3a9bff"), KitUI.MAG, Color("b05cff"), KitUI.MAG, Color("8a6cff")]
+	var filo := Color(1, 1, 1, 0.30)      # minimalista: el mismo filo fino en todas
 	for i in tiles.size():
 		var tl: Array = tiles[i]
 		var tr: Rect2 = tl[0]
 		var sk := Shop.skin(String(tl[1]))
 		var on := String(tl[1]) == sel
-		var bc: Color = KitUI.YEL if on else bcols[i % bcols.size()]
-		draw_rect(tr.grow(5.0 * f), Color(bc, 0.18 if not on else 0.35))
-		draw_rect(tr.grow(2.0 * f), bc)
+		var bc: Color = KitUI.YEL if on else filo
+		draw_rect(tr.grow((1.6 if on else 0.6) * f), bc)
 		var th = thumbs[int(sk.thumb)] if sk.has("thumb") and int(sk.thumb) < thumbs.size() else null
 		if th:
 			draw_texture_rect(th, tr, false)

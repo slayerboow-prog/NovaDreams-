@@ -35,9 +35,9 @@ const PAGES := [
 		"hits": [["page:0", Rect2(42, 226, 330, 76), "btn"], ["page:2", Rect2(42, 313, 318, 72), "btn"],
 			["page:1", Rect2(42, 397, 318, 72), "btn"], ["page:4", Rect2(42, 480, 318, 72), "btn"],
 			["creator", Rect2(32, 556, 350, 82), "btn"], ["back", Rect2(60, 660, 250, 56), "btn"],
-			["play", Rect2(345, 705, 362, 92), "btn"], ["discover", Rect2(718, 705, 332, 92), "btn"],
-			["chip:maps", Rect2(352, 818, 162, 46), "chip"], ["chip:pieces", Rect2(532, 818, 168, 46), "chip"],
-			["chip:net", Rect2(716, 818, 200, 46), "chip"]],
+			["play", Rect2(430, 712, 264, 76), "btn"], ["discover", Rect2(718, 705, 332, 92), "btn"],
+			["chip:maps", Rect2(430, 818, 150, 46), "chip"], ["chip:pieces", Rect2(590, 818, 150, 46), "chip"],
+			["chip:net", Rect2(745, 818, 180, 46), "chip"]],
 		"fx": [[0, 330, 0, 560, 250, 0.006, 1.1], [0, 1352, 312, 1462, 420, 0.005, 1.3], [0, 1500, 640, 1672, 900, 0.004, 1.0],
 			[0, 1150, 860, 1270, 941, 0.004, 1.4], [3, 1058, 112, 1300, 228, 0.008, 0.8], [1, 638, 88, 728, 248, 0.004, 2.2],
 			[1, 1592, 330, 1650, 440, 0.004, 2.6]]},
@@ -158,8 +158,8 @@ func _layer(suffix: String) -> Texture2D:
 func _apply_layers() -> void:
 	var on := layered() and _art.texture != null
 	var m: ShaderMaterial = _art.material
-	_panel.texture = _layer("%s_panel" % pg().art) if on else null
-	_panel.visible = on
+	_panel.texture = null            # los textos ya no van pintados: los dibuja _draw_panel
+	_panel.visible = false
 	m.set_shader_parameter("sky_mask", _layer("%s_sky" % pg().art) if on else null)
 	m.set_shader_parameter("clouds", _layer("clouds") if on else null)
 	m.set_shader_parameter("mist", float(pg().get("mist", 0.0)))
@@ -269,7 +269,7 @@ func _process(dt: float) -> void:
 
 func _hit_at(p: Vector2) -> Array:
 	for h in pg().hits:
-		if to_screen(h[1]).grow(4).has_point(p):
+		if _zona(h).grow(4).has_point(p):
 			return h
 	return []
 
@@ -341,10 +341,12 @@ func _draw() -> void:
 	var s := art_scale()
 	_draw_sky(p)
 	_draw_bits(p)
-	if p.get("drawn", false):
-		_draw_train_panel()
+	if TEXTOS.has(String(p.id)):
+		_draw_panel(p)
+	else:
+		_draw_creator()
 	for h in p.hits:
-		var r := to_screen(h[1])
+		var r := _zona(h)
 		match String(h[2]):
 			"btn":
 				_draw_btn_fx(r, String(h[0]))
@@ -420,26 +422,13 @@ func _glint(c: Vector2, r: float, a: float, col: Color) -> void:
 	draw_line(c - Vector2(r, 0), c + Vector2(r, 0), Color(col, a * 0.7), maxf(1.0, r * 0.12))
 	draw_line(c - Vector2(0, r), c + Vector2(0, r), Color(col, a * 0.7), maxf(1.0, r * 0.12))
 
-## Botón pintado: destello al pulsar y una franja de luz que lo recorre cada pocos segundos
+## Destello al pulsar un botón
 func _draw_btn_fx(r: Rect2, id: String) -> void:
 	if _press == id and _press_t > 0.0:
 		draw_rect(r, Color(1, 1, 1, 0.28 * _press_t / 0.25))
-	if id != "play":
-		return
-	var ph := fmod(t, 3.2) / 0.9
-	if ph < 1.0:
-		var x := r.position.x - r.size.y + (r.size.x + r.size.y * 2.0) * ph
-		var pts := PackedVector2Array()
-		var k := r.size.y * 0.55
-		for q in [Vector2(x, r.end.y), Vector2(x + k, r.end.y), Vector2(x + k + r.size.y * 0.5, r.position.y), Vector2(x + r.size.y * 0.5, r.position.y)]:
-			pts.append(Vector2(clampf(q.x, r.position.x + 4, r.end.x - 4), q.y))
-		draw_colored_polygon(pts, Color(1, 1, 1, 0.22 * sin(ph * PI)))
 
 ## Selector de dificultad: tapa el «Normal» pintado con el valor elegido
 func _draw_chip(r: Rect2, k: String) -> void:
-	var col := Color(0.04, 0.07, 0.17, 0.96)
-	_round(r, col, r.size.y * 0.3)
-	draw_rect(r, Color(0.35, 0.55, 1.0, 0.35), false, 1.5)
 	var n := CreatorStore.list().size()
 	var s: String = {"maps": "%d %s" % [n, "MAPA" if n == 1 else "MAPAS"], "pieces": "%d PIEZAS" % CreatorCatalog.ITEMS.size(),
 		"net": "EN LÍNEA" if _online() else "SIN CONEXIÓN"}.get(k, "")
@@ -461,47 +450,95 @@ func _round(r: Rect2, col: Color, rad: float) -> void:
 	sb.anti_aliasing = true
 	draw_style_box(sb, r)
 
-## ENTRENAMIENTO: no tiene imagen propia; el panel se dibuja con la misma composición
-func _draw_train_panel() -> void:
+## Panel de cada modalidad, igual en todas: título de metal, descripción, tres notas y ENTRAR (letras de verdad, no pintadas)
+const TEXTOS := {
+	"origins": ["ORIGINS", ["Explora los orígenes de", "Project Freerun en un modo", "épico lleno de acción."], ["8 mundos", "Misiones únicas", "Historia profunda"]],
+	"desafios": ["DESAFÍOS", ["Pon a prueba tus habilidades", "con desafíos únicos y", "completa todos los retos."], ["Reto diario", "Reto semanal", "Logros especiales"]],
+	"competitivo": ["COMPETITIVO", ["Demuestra que eres el mejor", "en las clasificaciones globales", "y compite contra jugadores", "de todo el mundo."], ["Rankings globales", "Torneos", "1 vs 1"]],
+	"train": ["ENTRENAMIENTO", ["Barcelona, calle a calle.", "Tejados, atajos escondidos,", "metro y trenes."], ["Cinco barrios", "Mundo abierto", "Sin cronómetro"]],
+}
+var _rotulo: KitUI.Rotulo
+
+func _draw_panel(p: Dictionary) -> void:
 	var k := size.y / 378.0
-	var x0 := maxf(_art_pt(Vector2(292, 0)).x, 260.0 * k)      # hasta aquí el arte no tiene dibujo
-	var navy := Color(0.015, 0.05, 0.17)
-	draw_rect(Rect2(0, 0, x0 + 1.0, size.y), navy)
+	var tx: Array = TEXTOS[String(p.id)]
+	var oscuro := Color(0.03, 0.04, 0.065)
+	var x0 := 262.0 * k
+	draw_rect(Rect2(0, 0, x0 + 1.0, size.y), oscuro)
 	const TIRAS := 12                                          # fundido suave del panel al dibujo
-	var w := 230.0 * k / TIRAS
+	var w := 200.0 * k / TIRAS
 	for i in TIRAS:
 		var a0 := 1.0 - smoothstep(0.0, 1.0, float(i) / TIRAS)
 		var a1 := 1.0 - smoothstep(0.0, 1.0, float(i + 1) / TIRAS)
 		var xa := x0 + w * i
 		draw_polygon(PackedVector2Array([Vector2(xa, 0), Vector2(xa + w, 0), Vector2(xa + w, size.y), Vector2(xa, size.y)]),
-			PackedColorArray([Color(navy, a0), Color(navy, a1), Color(navy, a1), Color(navy, a0)]))
-	# logo
-	KitUI.txt(self, Vector2(20, 30) * k, "PROJECT", int(15 * k), KitUI.WHITE)
-	KitUI.txt(self, Vector2(18, 60) * k, "FREERUN", int(30 * k), KitUI.CYAN, int(3 * k))
-	# insignia
-	var b := Rect2(Vector2(18, 86) * k, Vector2(228, 48) * k)
-	var poly := PackedVector2Array([b.position + Vector2(10 * k, 0), Vector2(b.end.x, b.position.y), Vector2(b.end.x - 10 * k, b.end.y), Vector2(b.position.x, b.end.y)])
-	draw_colored_polygon(poly, Color("2fbf5a"))
-	draw_polyline(poly + PackedVector2Array([poly[0]]), Color("9dffb8"), 2.0 * k, true)
-	CK.icon(self, "gamepad", b.position + Vector2(34, 24) * k, 30 * k, KitUI.WHITE)
-	KitUI.txt(self, b.position + Vector2(62, 34) * k, "ENTRENAMIENTO", int(22 * k), KitUI.WHITE, int(2 * k))
-	var desc := ["Practica sin presión en la isla,", "la Arena FREERUN, el gimnasio", "y los saltos al agua."]
-	for i in desc.size():
-		KitUI.txt(self, Vector2(30, 168 + i * 18) * k, desc[i], int(14 * k), KitUI.WHITE)
-	var feats := [["globe", "Mundo abierto"], ["flag", "Arena FREERUN"], ["clock", "Sin cronómetro"]]
-	for i in feats.size():
-		var y := (238 + i * 24) * k
-		CK.icon(self, feats[i][0], Vector2(40 * k, y - 5 * k), 18 * k, KitUI.YEL)
-		KitUI.txt(self, Vector2(58 * k, y), feats[i][1], int(13 * k), KitUI.WHITE)
-	var pr := to_screen(Rect2(18, 311, 228, 50))
-	var pp := PackedVector2Array([pr.position + Vector2(12 * k, 0), Vector2(pr.end.x, pr.position.y), Vector2(pr.end.x - 12 * k, pr.end.y), Vector2(pr.position.x, pr.end.y)])
-	draw_colored_polygon(pp, KitUI.YEL)
-	draw_polyline(pp + PackedVector2Array([pp[0]]), Color("fff3a0"), 2.0 * k, true)
-	var fs := int(24 * k)
-	var s := "ENTRAR"
-	var tx := pr.position.x + (pr.size.x - KitUI.tw(s, fs) - 26 * k) * 0.5
-	KitUI.txt(self, Vector2(tx, pr.get_center().y + fs * 0.36), s, fs, Color(0.06, 0.06, 0.1))
-	CK.icon(self, "chev_r", Vector2(tx + KitUI.tw(s, fs) + 16 * k, pr.get_center().y), 22 * k, Color(0.06, 0.06, 0.1))
+			PackedColorArray([Color(oscuro, a0), Color(oscuro, a1), Color(oscuro, a1), Color(oscuro, a0)]))
+	var mx := 26.0 * k
+	if _rotulo == null:
+		_rotulo = KitUI.Rotulo.new()
+		add_child(_rotulo)
+	_rotulo.visible = true
+	_rotulo.pon("PROJECT FREERUN · " + String(tx[0]), int(30 * k), 236.0 * k, false)
+	_rotulo.position = Vector2(mx, 62.0 * k)
+	var y := 138.0 * k
+	for ln: String in tx[1]:
+		KitUI.txt(self, Vector2(mx, y), ln, int(13.5 * k), Color(1, 1, 1, 0.86), 0, HORIZONTAL_ALIGNMENT_LEFT, -1, 500)
+		y += 18.0 * k
+	y += 18.0 * k
+	for ln: String in tx[2]:
+		draw_line(Vector2(mx, y - 4.5 * k), Vector2(mx + 12.0 * k, y - 4.5 * k), KitUI.YEL, maxf(k, 1.0))
+		KitUI.txt(self, Vector2(mx + 22.0 * k, y), ln, int(13 * k), KitUI.WHITE, 0, HORIZONTAL_ALIGNMENT_LEFT, -1, 600)
+		y += 21.0 * k
+	var r := _play_rect()
+	draw_rect(r, Color(1, 1, 1, 0.04))
+	draw_rect(r, KitUI.YEL, false, maxf(0.8 * k, 1.0))
+	var fs := int(17 * k)
+	var f := TituloCine.ancha(false, 600, 112, int(fs * 0.12))
+	var tw := f.get_string_size("ENTRAR", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	draw_string(f, Vector2(r.get_center().x - tw * 0.5, r.get_center().y + fs * 0.36), "ENTRAR", HORIZONTAL_ALIGNMENT_LEFT, -1, fs, KitUI.YEL)
+
+## FREERUN CREATOR: del arte se conserva el rótulo grafiti (y el atleta); el menú, la descripción y los botones que iban
+## pintados se tapan con un panel liso y se escriben con la letra del juego. Medidas en píxeles del arte (1672×941)
+func _draw_creator() -> void:
+	var oscuro := Color(0.03, 0.04, 0.065)
+	var e := art_scale()
+	var borde := to_screen(Rect2(394, 574, 536, 367))
+	draw_rect(Rect2(0, 0, borde.position.x, size.y), oscuro)
+	draw_rect(Rect2(borde.position, Vector2(borde.size.x, maxf(size.y - borde.position.y, 0.0))), oscuro)
+	draw_rect(to_screen(Rect2(704, 692, 364, 116)), oscuro)
+	if _rotulo == null:
+		_rotulo = KitUI.Rotulo.new()
+		add_child(_rotulo)
+	_rotulo.visible = true
+	_rotulo.pon("PROJECT · FREERUN", int(50 * e), 300.0 * e, false)
+	_rotulo.position = to_screen(Rect2(58, 60, 1, 1)).position
+	for f: Array in [["ORIGINS", 226, 76], ["COMPETITIVO", 313, 72], ["DESAFÍOS", 397, 72], ["ENTRENAMIENTO", 480, 72], ["FREERUN CREATOR", 556, 82], ["‹  MENÚ PRINCIPAL", 660, 56]]:
+		var on := String(f[0]) == "FREERUN CREATOR"
+		var fr := to_screen(Rect2(58, f[1], 290, f[2]))
+		_letras(String(f[0]), Vector2(fr.position.x, fr.get_center().y), int(25 * e), KitUI.YEL if on else Color(1, 1, 1, 0.86))
+		draw_line(Vector2(fr.position.x, fr.end.y - 6 * e), Vector2(fr.end.x, fr.end.y - 6 * e), KitUI.YEL if on else Color(1, 1, 1, 0.14), 1.0)
+	var y := 610.0
+	for ln: String in ["Construye tus propios circuitos de parkour,", "pruébalos con tu atleta y publícalos para que", "la comunidad compita en ellos."]:
+		KitUI.txt(self, to_screen(Rect2(430, y, 1, 1)).position, ln, int(25 * e), Color(1, 1, 1, 0.86), 0, HORIZONTAL_ALIGNMENT_LEFT, -1, 500)
+		y += 31.0
+	for b: Array in [["ENTRAR", Rect2(430, 712, 264, 76), true], ["DESCUBRIR MAPAS", Rect2(718, 712, 332, 76), false]]:
+		var br := to_screen(b[1])
+		draw_rect(br, Color(1, 1, 1, 0.04))
+		draw_rect(br, KitUI.YEL if b[2] else Color(1, 1, 1, 0.45), false, maxf(1.6 * e, 1.0))
+		_letras(String(b[0]), br.get_center(), int((36 if b[2] else 27) * e), KitUI.YEL if b[2] else KitUI.WHITE, true)
+
+func _letras(s: String, p: Vector2, fs: int, col: Color, centro := false) -> void:
+	var f := TituloCine.ancha(false, 600, 100, int(fs * 0.08))
+	var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x if centro else 0.0
+	draw_string(f, Vector2(p.x - w * 0.5, p.y + fs * 0.36), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+
+func _play_rect() -> Rect2:
+	var k := size.y / 378.0
+	return Rect2(Vector2(26, 312) * k, Vector2(200, 38) * k)
+
+## Zona de pulsación en pantalla (ENTRAR está donde lo dibuja el panel)
+func _zona(h: Array) -> Rect2:
+	return _play_rect() if String(h[0]) == "play" and TEXTOS.has(String(pg().id)) else to_screen(h[1])
 
 ## Barra superior: perfil (avatar, nombre, nivel), monedas y gemas, ajustes — con datos reales
 func _bar_k() -> float:
@@ -515,18 +552,18 @@ func _draw_topbar() -> void:
 	var k := _bar_k()
 	var y := 16 * k
 	var h := 72 * k
-	var edge := Color(0.2, 0.55, 1.0, 0.85)
-	var bg := Color(0.03, 0.07, 0.2, 0.88)
+	var edge := Color(1, 1, 1, 0.30)
+	var bg := Color(0.03, 0.04, 0.065, 0.72)
 	# ajustes
 	var g := _bar_gear()
-	_round(g, bg, 14 * k)
-	draw_rect(g.grow(-1), Color(edge, 0.5), false, 2.0 * k)
+	_round(g, bg, 0)
+	draw_rect(g.grow(-1), edge, false, 1.0)
 	CK.icon(self, "gear", g.get_center(), 40 * k, KitUI.WHITE)
 	# monedas y gemas
 	var cw := 360 * k
 	var cr := Rect2(g.position.x - 16 * k - cw, y, cw, h)
-	_round(cr, bg, 16 * k)
-	draw_rect(cr.grow(-1), Color(edge, 0.5), false, 2.0 * k)
+	_round(cr, bg, 0)
+	draw_rect(cr.grow(-1), edge, false, 1.0)
 	KitUI.coin(self, cr.position + Vector2(40, 36) * k, 20 * k)
 	KitUI.txt(self, cr.position + Vector2(70, 47) * k, KitUI.fmt_int(SaveData.coins), int(30 * k), KitUI.WHITE)
 	draw_line(cr.position + Vector2(cw * 0.55, 14 * k), cr.position + Vector2(cw * 0.55, h - 14 * k), Color(1, 1, 1, 0.2), 2.0 * k)
@@ -535,15 +572,15 @@ func _draw_topbar() -> void:
 	# perfil
 	var pw := 300 * k
 	var pr := Rect2(cr.position.x - 16 * k - pw, y, pw, h)
-	_round(pr, bg, 16 * k)
-	draw_rect(pr.grow(-1), Color(edge, 0.5), false, 2.0 * k)
+	_round(pr, bg, 0)
+	draw_rect(pr.grow(-1), edge, false, 1.0)
 	var av := Rect2(pr.position + Vector2(8, 6) * k, Vector2(60, 60) * k)
 	if _avatar:
 		var ts := _avatar.get_size()
 		draw_texture_rect_region(_avatar, av, Rect2(0, ts.y * 0.04, ts.x, ts.x))
 	else:
 		CK.icon(self, "user", av.get_center(), 40 * k, KitUI.WHITE)
-	draw_rect(av, Color(edge, 0.9), false, 2.0 * k)
+	draw_rect(av, edge, false, 1.0)
 	var nm := String(Cups.player_name) if String(Cups.player_name) != "" else "ATLETA"
 	KitUI.txt(self, pr.position + Vector2(82, 32) * k, CK.clip(nm, int(24 * k), pw - 96 * k), int(24 * k), KitUI.WHITE)
 	KitUI.txt(self, pr.position + Vector2(82, 58) * k, "Nivel %d" % int(SaveData.progress.get("level", 1)), int(20 * k), Color(0.75, 0.82, 1.0))
@@ -568,7 +605,7 @@ func _back_rect() -> Rect2:
 func _draw_nav() -> void:
 	var k := _bar_k()
 	var r := _arrow_rect(1)
-	_round(r, Color(0.03, 0.07, 0.2, 0.7), r.size.y * 0.5)
+	_round(r, Color(0.03, 0.04, 0.065, 0.6), r.size.y * 0.5)
 	CK.icon(self, "chev_r", r.get_center(), 34 * k, KitUI.WHITE)
 	# puntos: una por modalidad
 	for i in PAGES.size():
@@ -576,6 +613,6 @@ func _draw_nav() -> void:
 		draw_circle(_dot_center(i), (7 if on else 5) * k, KitUI.YEL if on else Color(1, 1, 1, 0.55))
 	if String(pg().id) != "creator":
 		var b := _back_rect()
-		_round(b, Color(0.03, 0.07, 0.2, 0.8), 12 * k)
+		_round(b, Color(0.03, 0.04, 0.065, 0.6), 0)
 		CK.icon(self, "back", b.position + Vector2(28, 23) * k, 26 * k, KitUI.WHITE)
 		KitUI.txt(self, b.position + Vector2(52, 31) * k, "MENÚ PRINCIPAL", int(20 * k), KitUI.WHITE)

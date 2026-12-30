@@ -125,7 +125,7 @@ class Red:
         return s.h[i,j]*(1-a)*(1-b)+s.h[i+1,j]*a*(1-b)+s.h[i,j+1]*(1-a)*b+s.h[i+1,j+1]*a*b
     def techo(s, x, z, d): d = np.clip(d, 0, 9); return s.y(x, z)+2.35+1.75*np.sqrt(np.clip(1-(1-np.clip(d/3.0, 0, 1))**2, 0, 1))+np.clip(d-3.0, 0, 5)*.30
     def construye(s, A):
-        SEC = A.SEC; PR = {}; lam = []; K = 2.0; bd = s.poli.boundary; x0, z0, x1, z1 = s.poli.bounds; Y = lambda x, z: float(s.y(x, z))
+        SEC = A.SEC; PR = {}; lam = list(getattr(s, 'extra', [])); K = 2.0; bd = s.poli.boundary; x0, z0, x1, z1 = s.poli.bounds; Y = lambda x, z: float(s.y(x, z))
         def malla(sc, mat, vs, tr, col=(1,1,1), choca=False, niv='detalle'):
             A.add((sc, 'subsol', niv, mat), vs, tr, col)
             if choca: A.COL[sc]['suelo'].extend(round(float(q), 3) for t in tr for i in t for q in vs[i])

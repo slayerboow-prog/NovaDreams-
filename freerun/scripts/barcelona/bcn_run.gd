@@ -8,6 +8,7 @@ var vida: BcnVida
 var interactivo: BcnInteractivo
 var secretos: BcnSecretos
 var tobogan: BcnTobogan
+var metro: BcnMetro
 var _antes := {}
 var _agua: Array[AABB] = []
 
@@ -54,6 +55,12 @@ static func entrar(g: Node, donde := "") -> BcnRun:
 		c.tobogan = BcnTobogan.new()
 		c.root.add_child(c.tobogan)
 		c.tobogan.monta(c, c.distrito.man)
+	if not (c.distrito.man.get("metro", []) as Array).is_empty():
+		c.metro = BcnMetro.new()
+		c.root.add_child(c.metro)
+		c.metro.monta(c, c.distrito.man)
+		c._antes.kill_y = c.player.t.kill_y       # los túneles van muy hondos: la red de caídas al vacío, por debajo de ellos (al salir se devuelve)
+		c.player.t.kill_y = -60.0
 	c.vida = BcnVida.new()
 	c.root.add_child(c.vida)
 	c.vida.monta.call_deferred(c.player, c.distrito, c.salida[0] + Vector3(-10, 55, 85))
@@ -65,6 +72,20 @@ static func entrar(g: Node, donde := "") -> BcnRun:
 	c._cita()
 	g._prewarm_shaders.call_deferred()
 	return c
+
+## ¿Está el mapa en el juego (o ya descargado)?
+static func hay(donde: String) -> bool:
+	var b := BcnDistrito.DIR + (donde + "/" if donde != "" else "") + "s_f_f_base"
+	return ResourceLoader.exists(b + ".scn") or ResourceLoader.exists(b + ".glb")
+
+## De un barrio a otro en metro o tren: monta el otro mapa y deja al atleta en el andén
+static func viajar(g: Node, donde: String, tipo: String) -> void:
+	if not hay(donde):
+		if not await RuinasPaquete.traer_extra(g.ui, "barcelona_" + donde, "PRÓXIMA PARADA", BcnDistrito.DIR + donde + "/s_f_f_base.scn"):
+			return
+	var c := entrar(g, donde)
+	if c.metro:
+		c.metro.llega(tipo)
 
 func _levanta() -> void:
 	root = Node3D.new()
@@ -195,6 +216,8 @@ func _teardown() -> void:
 	if distrito and distrito.man.has("mar"):
 		player.water_volumes = _agua
 	player.trampolines = []
+	if _antes.has("kill_y"):
+		player.t.kill_y = _antes.kill_y
 	BcnDistrito.suelta_materiales()
 	if is_instance_valid(root):
 		root.get_parent().remove_child(root)

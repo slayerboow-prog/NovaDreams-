@@ -23,6 +23,7 @@ uniform float propia = 0.0;          // luz propia (interiores encendidos)
 uniform float siempre = 0.0;        // edificios de fondo: ventanas pintadas también de cerca
 uniform float lejos = 0.0;          // 1: a lo lejos se pintan las ventanas (el detalle de verdad ya no está cargado)
 uniform float dibujo = 0.0;
+uniform float tope = 0.37;                    // claridad máxima de una fachada al sol (los paneles blancos de un museo moderno la suben)
 uniform vec2 lejos_d = vec2(95.0, 125.0);      // a qué distancia empiezan las ventanas pintadas (donde deja de dibujarse el detalle de verdad)         // 1: esgrafiado de dos tonos, 2: mosaico hidráulico
 varying vec3 wp;
 varying vec3 wn;
@@ -120,7 +121,7 @@ void fragment() {
 	}
 	float cv = a.y < 0.5 ? cielo_pared(wp, wn) : (wn.y > 0.5 ? cielo_suelo(wp) : 0.55);
 	if (a.y < 0.5 && metal < 0.3) { c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.86); }      // ocres apagados, no pintura nueva
-	if (a.y < 0.5 && metal < 0.3) { float lu = dot(c, vec3(0.3, 0.6, 0.1)); c *= mix(1.0, 0.37 / max(lu, 0.37), 0.75); }      // tope de claridad: un revoco blanco al sol no debe quemarse
+	if (a.y < 0.5 && metal < 0.3) { float lu = dot(c, vec3(0.3, 0.6, 0.1)); c *= mix(1.0, tope / max(lu, tope), 0.75); }      // tope de claridad: un revoco blanco al sol no debe quemarse
 	c *= mix(1.0, ao, 0.55);
 	AO = clamp(ao * cv, 0.0, 1.0); AO_LIGHT_AFFECT = 0.22;
 	vec3 N = normalize(wn + (T * nn.x + B * nn.y) * bump);
