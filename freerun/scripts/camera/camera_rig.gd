@@ -1125,11 +1125,24 @@ var _heroe_eje := Vector3.FORWARD
 var _caida_cw := 0.0
 var _heroe_suelo := 0.0
 var _heroe_en := 0.0
+var _relleno: OmniLight3D
 func _plano_heroe(dt: float) -> void:
 	if _lente_mat:
 		var tam := get_viewport().get_visible_rect().size
 		_lente_mat.set_shader_parameter("aspecto", tam.x / maxf(tam.y, 1.0))
 		_lente_mat.set_shader_parameter("bandas", smoothstep(0.0, 1.0, _heroe_w))
+	# luz de relleno de cine: en el plano épico la cara no puede quedar en sombra dura (sin sombras propias: no cuesta en móvil)
+	if _relleno == null:
+		_relleno = OmniLight3D.new()
+		_relleno.shadow_enabled = false
+		_relleno.omni_range = 7.0
+		_relleno.omni_attenuation = 0.7
+		_relleno.light_color = Color(1.0, 0.93, 0.84)
+		_relleno.light_specular = 0.25
+		_relleno.position = Vector3(0.9, 0.55, 0.2)
+		cam.add_child(_relleno)
+	_relleno.visible = _heroe_w > 0.01
+	_relleno.light_energy = 1.5 * smoothstep(0.0, 1.0, _heroe_w)
 	var cl: RefCounted = player.caida_l
 	var pp := player.get_global_transform_interpolated().origin
 	# CAÍDA LIBRE: la cámara cae con él, encima y algo detrás, mirándolo contra el vacío (no se queda atrás a 22 m/s)
