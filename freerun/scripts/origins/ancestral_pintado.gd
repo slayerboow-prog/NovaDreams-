@@ -58,8 +58,13 @@ func _tormenta(an: float, al: float) -> void:
 	var sh: Shader = load("res://shaders/salto/ancestral_nube.gdshader")
 	var ruido: Texture2D = load(DimObra.RUIDO)
 	# [centro x, centro y (0 abajo..1 arriba), delante (m), ancho, alto, velocidad, espesor]
-	for q: Array in [[-0.22, 0.30, 26.0, 0.85, 0.42, 0.010, 1.0], [0.26, 0.42, 52.0, 0.80, 0.40, -0.014, 0.95], [0.0, 0.16, 78.0, 1.25, 0.36, 0.008, 1.0],
-			[-0.30, 0.62, 40.0, 0.62, 0.34, 0.016, 0.85], [0.32, 0.70, 64.0, 0.58, 0.30, -0.011, 0.8], [0.02, 0.50, 96.0, 0.70, 0.30, 0.02, 0.7]]:
+	for q: Array in [
+			# abajo: bancos grandes y cerrados que le tapan de la cintura para abajo
+			[0.0, 0.12, 20.0, 1.55, 0.44, 0.006, 1.3], [-0.20, 0.20, 44.0, 1.15, 0.40, -0.009, 1.2], [0.24, 0.18, 70.0, 1.15, 0.40, 0.011, 1.2],
+			# a media altura: masas que cruzan por delante del pecho y de los brazos, con claros entre ellas
+			[-0.30, 0.40, 30.0, 0.72, 0.40, 0.013, 1.0], [0.30, 0.42, 56.0, 0.72, 0.40, -0.016, 1.0], [0.02, 0.34, 86.0, 0.80, 0.34, 0.010, 0.9],
+			# arriba: jirones que pasan por delante de los hombros y las manos; la cabeza asoma entre ellos
+			[-0.36, 0.62, 38.0, 0.58, 0.30, 0.020, 0.8], [0.36, 0.66, 62.0, 0.58, 0.30, -0.016, 0.8], [0.06, 0.80, 96.0, 0.50, 0.22, 0.026, 0.6]]:
 		var mi := MeshInstance3D.new()
 		var qm := QuadMesh.new()
 		qm.size = Vector2(an * float(q[3]), al * float(q[4]))

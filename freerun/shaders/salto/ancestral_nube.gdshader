@@ -27,16 +27,19 @@ void fragment() {
 		ALBEDO = vec3(0.85, 0.9, 1.0) * 3.0;
 		ALPHA = clamp(l, 0.0, 1.0) * rayo;
 	} else {
-		vec2 p = UV * vec2(1.6, 0.9) + vec2(TIME * corre + semilla, sin(TIME * 0.05 + semilla) * 0.04);
+		vec2 p = UV * vec2(0.85, 0.55) + vec2(TIME * corre + semilla, sin(TIME * 0.05 + semilla) * 0.04);
 		float n = nube(p);
 		float n2 = nube(p * 0.5 + vec2(-TIME * corre * 0.6, 0.2));
-		float a = smoothstep(0.42, 0.68, n * 0.65 + n2 * 0.5) * espesa;
+		float cuerpo = n * 0.65 + n2 * 0.5;
+		float a = smoothstep(0.40, 0.60, cuerpo) * espesa;
 		// se deshace hacia los bordes del banco
-		a *= smoothstep(0.0, 0.22, UV.x) * smoothstep(1.0, 0.78, UV.x) * smoothstep(0.0, 0.3, UV.y) * smoothstep(1.0, 0.55, UV.y);
-		float luz = smoothstep(0.35, 0.9, n) * (1.0 - UV.y);
-		vec3 c = mix(oscuro, claro, luz * 0.55);
+		a *= smoothstep(0.0, 0.22, UV.x) * smoothstep(1.0, 0.78, UV.x) * smoothstep(0.0, 0.42, UV.y) * smoothstep(1.0, 0.5, UV.y);
+		// volumen: lo espeso, oscuro por abajo; los bordes y lo alto de cada masa, encendidos por la luz
+		float borde = smoothstep(0.58, 0.36, cuerpo);
+		float luz = clamp(smoothstep(0.35, 0.9, n) * (1.1 - UV.y) + borde * 0.55, 0.0, 1.0);
+		vec3 c = mix(oscuro * (0.7 + 0.5 * n2), claro, luz * 0.6);
 		c += vec3(0.75, 0.82, 1.0) * rayo * (0.5 + n);
 		ALBEDO = c;
-		ALPHA = clamp(a, 0.0, 0.96);
+		ALPHA = clamp(a, 0.0, 0.985);
 	}
 }
