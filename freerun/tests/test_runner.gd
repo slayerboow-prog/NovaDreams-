@@ -4859,8 +4859,9 @@ func t_kong_precision() -> void:
 		var kg := {"j": false, "out": false}
 		await run(func(i, f):
 			i.move = Vector2(0, 1.0); i.sprint = true
-			if not kg.j and player.global_position.z < 87.4:
-				i.jump_pressed = true; i.jump_held = true; kg.j = true
+			kg.j = kg.j or player.state == PlayerController.State.VAULT
+			i.kong_hold = f > 8 and not kg.j                   # el kong, manteniendo SALTO
+			i.jump_held = i.kong_hold
 			if kg.j and player.state == PlayerController.State.AIR and moves.size() > 0: kg.out = true
 			if kg.out and player.state != PlayerController.State.AIR: i.move = Vector2.ZERO, 500,
 			func(): return kg.out and player.state != PlayerController.State.AIR and player.state_time > 0.3)
