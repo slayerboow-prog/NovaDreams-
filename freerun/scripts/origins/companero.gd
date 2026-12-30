@@ -258,7 +258,9 @@ func vive(dt: float, cayendo: bool) -> void:
 		_pon(_reposo, Transform3D(cuerpo.global_transform.basis, acto.sitio_ahora()))
 		if rig.human and rig.human.skeleton:
 			acto.aplica(rig.human.skeleton)
-			rig.human.pule_acto()      # antebrazos, muñecas y hombros, igual que en el jugador
+			rig.human.acto = acto      # para que el pulido sepa qué gesto es (los de hombros y los de cabeza no se calman)
+			rig.human.pule_acto(true)      # dedos, antebrazos, muñecas, hombros y cabeza, igual que en el jugador
+			rig.human.acto = null
 		if not acto.activa(): _coloca_al_lado()      # ha terminado: vuelve a tu lado
 		return
 	_reloj += dt
