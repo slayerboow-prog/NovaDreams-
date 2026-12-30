@@ -66,7 +66,7 @@ func callado() -> bool:
 
 func flash(s: String) -> void:
 	_flash = s
-	_flash_t = 2.6
+	_flash_t = AVISO
 
 func precursor(n: int, de: int) -> void:
 	_pre = Vector2i(n, de)
@@ -158,8 +158,7 @@ func _draw() -> void:
 	if _pre_t > 0.0:
 		_draw_precursor(s)
 	if _flash_t > 0.0:
-		var fa := int(30 * s)                      # aviso del centro: letra recta, gruesa y espaciada, en oro
-		H.txt_recta(self, Vector2(size.x * 0.5 - H.mide_recta(_flash, fa, 0.10) * 0.5, size.y * 0.3), _flash, fa, Color(H.ORO, clampf(_flash_t, 0, 1)), 0.10)
+		_draw_aviso(s)
 	if _hint_t > 0.0:
 		_center(_hint, size.y * 0.64, int(20 * s), Color(1, 1, 1, clampf(_hint_t, 0, 1)))
 	if not _lines.is_empty():
@@ -172,6 +171,34 @@ func _draw() -> void:
 		_draw_reward(s)
 	if _fade > 0.001:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.015, 0.01, _fade))
+
+## Aviso del centro (CAÍDA LIMPIA…): letra recta, gruesa y espaciada, en oro. Entra con un golpe (llega grande y se asienta)
+## mientras un trazo de luz lo cruza por debajo; se va subiendo un poco, con las letras abriéndose.
+const AVISO := 2.6
+func _draw_aviso(s: float) -> void:
+	var t := AVISO - _flash_t                              # lo que lleva
+	var entra := 1.0 - pow(1.0 - clampf(t / 0.28, 0.0, 1.0), 3.0)
+	var sale := clampf(_flash_t / 0.45, 0.0, 1.0)
+	var a := clampf(t / 0.10, 0.0, 1.0) * sale
+	var fa := int(30 * s)
+	var aire := 0.10 + 0.16 * (1.0 - sale)
+	var ancho := H.mide_recta(_flash, fa, aire)
+	var c := Vector2(size.x * 0.5, size.y * 0.3 - (1.0 - sale) * 10.0 * s)
+	var k := lerpf(1.45, 1.0, entra)
+	# un trazo de luz cruza bajo las letras al llegar
+	var paso := clampf(t / 0.5, 0.0, 1.0)
+	if paso < 1.0:
+		var m := ancho * 0.75
+		var x := lerpf(-m, m, paso)
+		var b := sin(paso * PI) * a
+		for i in 6:
+			var u := i / 6.0
+			draw_line(c + Vector2(x - m * 0.5 * (1.0 - u), 12 * s), c + Vector2(x - m * 0.5 * (1.0 - u) + m * 0.085, 12 * s), Color(1.0, 0.86, 0.45, b * u * 0.8), maxf(2.0 * s, 1.0))
+		draw_circle(c + Vector2(x, 12 * s), 3.2 * s, Color(1.0, 0.97, 0.85, b))
+	draw_line(c + Vector2(-ancho * 0.5 * entra, 12 * s), c + Vector2(ancho * 0.5 * entra, 12 * s), Color(H.ORO, 0.45 * a), maxf(1.2 * s, 1.0))
+	draw_set_transform(c, 0.0, Vector2(k, k))
+	H.txt_recta(self, Vector2(-ancho * 0.5, 0), _flash, fa, Color(H.ORO.lerp(Color.WHITE, 0.6 * (1.0 - entra)), a), aire)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _center(t: String, y: float, fs: int, c: Color) -> void:
 	H.centro(self, Vector2(size.x * 0.5, y), t, fs, c, 0.03)
