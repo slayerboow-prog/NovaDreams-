@@ -26,9 +26,12 @@ func _ready() -> void:
 		add_child(c2)
 		c2.current = true
 		c2.fov = 50
+		if a.has("ensaya"):
+			ap.ensaya(Array(String(a["ensaya"]).split(",")))
 		if a.has("video"):
-			for i in 840:
-				var u := float(i) / 839.0
+			var largo := int(a.get("largo", "840"))
+			for i in largo:
+				var u := float(i) / float(largo - 1)
 				var pc := Vector3(lerpf(-2.2, 2.2, 0.5 - 0.5 * cos(u * PI * 2.0)), 8.5 + sin(u * PI) * 1.0, lerpf(23.0, 15.0, u))
 				c2.look_at_from_position(pc, Vector3(pc.x * 0.6, 9.5, 0))
 				await get_tree().process_frame
