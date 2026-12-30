@@ -37,6 +37,34 @@ func _ready() -> void:
 		print(("[OK]   " if q2[1] else "[FAIL] ") + q2[0] + "  " + q2[2])
 		if q2[1]: bien += 1
 		else: mal += 1
+	# el resto de la misión, de un salto a cada sitio: arriba del andamio, el cráter y de vuelta a casa
+	var va := func(q: Vector3) -> void:
+		pl.global_position = q
+		pl.velocity = Vector3.ZERO
+	va.call(Vector3(d.torre.x, d.alto_torre + 1.0, d.torre.z))
+	for i in 60 * 3: await get_tree().physics_frame
+	var en3 := d.acto >= 3
+	var tope := 0
+	while run.pelicula.activa and tope < 60 * 200:
+		tope += 1
+		await get_tree().physics_frame
+	var noche := BcnDistrito.noche and d.acto == 4
+	va.call(d.crater + Vector3(2.0, 30.0, 2.0))
+	tope = 0
+	while d.acto < 6 and tope < 60 * 200:
+		tope += 1
+		await get_tree().physics_frame
+	var en6 := d.acto == 6
+	va.call(d.casa + Vector3(1.0, 1.0, 1.0))
+	tope = 0
+	while not run._hecho and tope < 60 * 120:
+		tope += 1
+		await get_tree().physics_frame
+	for q3: Array in [["Arriba del andamio empieza la escena de la antena", en3, "acto %d" % d.acto], ["Tras la escena cae el meteorito y se hace de noche", noche, ""], ["En el cráter se encuentra el cubo y empieza la huida", en6, ""], ["Al llegar a casa la misión se completa y se guarda", run._hecho and bool(SaltoRun.hecho_de(GoticRun.REG_G).get("done", false)), str(run.pelicula.rodadas)]]:
+		print(("[OK]   " if q3[1] else "[FAIL] ") + q3[0] + "  " + q3[2])
+		if q3[1]: bien += 1
+		else: mal += 1
+	BcnDistrito.noche = false
 	print("SITIOS ", d.sitios.size(), " ", JSON.stringify(d.sitios).substr(0, 1500))
 	print("LLEGADA ", d.llegada)
 	if a.has("out"):

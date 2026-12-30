@@ -169,8 +169,11 @@ func _build_cards() -> void:
 		"origins":
 			if page == 0 and RUINAS_LISTA:
 				var mc := _card("LA CAÍDA\nDE LA TARDE", KitUI.YEL, "meteorito", func():
-					if ui.game: Companero.con_sebas(ui, func(): MeteoritoRun.entrar(ui.game)))
-				mc.foot = MeteoritoRun.resumen()
+					# la misión ocurre en El Gòtic abierto: en la web hay que bajar antes el barrio, como en el modo libre
+					if ui.game: Companero.con_sebas(ui, func():
+						if await BcnRun.trae(ui, "", "LA CAÍDA DE LA TARDE"):
+							GoticRun.entrar(ui.game)))
+				mc.foot = SaltoRun.resumen_de(GoticRun.REG_G)
 				mc.tooltip_text = "Barcelona · las azoteas"
 				var sc := _card("EL SALTO ENTRE\nUNIVERSOS", KitUI.CYAN, "salto", func():
 					if ui.game: Companero.con_sebas(ui, func(): SaltoRun.entrar(ui.game)))

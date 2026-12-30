@@ -10,7 +10,15 @@ var _montado := false
 ## Lo que hay que hacer, todo a la vez y en el orden que se quiera: {id, nombre, pista, p (sitio), radio, hecho}
 var objetivos: Array = []
 var hechos := 0
-var acto := 1                          # 1 la tarde libre (las apuestas) · 2 la antena (por construir)
+var acto := 1        # 1 las apuestas · 2 subir a la antena · 3 la escena y el meteorito · 4 al cráter · 5 el cubo · 6 a casa · 7 hecho
+var torre := Vector3.ZERO              # el pie del andamio de la antena
+var alto_torre := 0.0
+var crater := Vector3.ZERO
+var casa := Vector3.ZERO
+var focos: Array = []                  # los focos que barren el barrio en la huida: [luz, fase]
+var visto := 0.0
+var _t := 0.0
+var _faro: MeshInstance3D
 
 ## Las tres apuestas de la tarde: tres sitios del barrio, cada uno por donde se quiera llegar
 const APUESTAS := [
@@ -40,6 +48,11 @@ func levanta() -> void:
 				break
 	distrito = BcnDistrito.new()
 	add_child(distrito)
+	casa = llegada
+	for st: Dictionary in sitios:
+		if String(st.nombre).contains("Generalitat"):
+			crater = Vector3(float(st.x), float(st.y), float(st.z))
+	_andamio(llegada - Vector3(s[3], 0, s[4]).normalized() * 7.0 - Vector3(0, 0.2, 0))
 	env = BcnRun.ambiente()
 	sol(-BcnRun.SOL_TARDE, Color(1.0, 0.83, 0.60), 2.15)
 
@@ -58,8 +71,15 @@ func marca() -> Variant:
 	var pl := OriginsRun.active.player if OriginsRun.active != null else null
 	if pl == null:
 		return null
-	var o := cercano(pl.global_position)
-	return (o.p as Vector3) + Vector3.UP * 2.0 if not o.is_empty() else null
+	match acto:
+		2:
+			return Vector3(torre.x, alto_torre + 1.0, torre.z)
+		4:
+			return crater + Vector3.UP * 2.0
+		6:
+			return casa + Vector3.UP * 2.0
+	var ob := cercano(pl.global_position)
+	return (ob.p as Vector3) + Vector3.UP * 2.0 if not ob.is_empty() and acto == 1 else null
 
 func _apuestas(p: Vector3, run: SaltoRun) -> void:
 	for o: Dictionary in objetivos:
@@ -80,9 +100,118 @@ func _apuestas(p: Vector3, run: SaltoRun) -> void:
 	else:
 		run.hud.objective("APUESTAS · %d DE %d" % [hechos, objetivos.size()], "%s: %s" % [pend.nombre, pend.pista])
 
+## El andamio de la antena: una torre de obra con descansillos en espiral, que se sube saltando de uno a otro
+func _andamio(pie: Vector3) -> void:
+	torre = pie
+	o = DimObra.new(self)
+	var esq := [Vector2(-1.2, -1.2), Vector2(1.2, -1.2), Vector2(1.2, 1.2), Vector2(-1.2, 1.2)]
+	var n := 16
+	for i in n:
+		var e: Vector2 = esq[i % 4]
+		var y := pie.y + 1.0 * (i + 1)
+		o.b(pie.x + e.x - 1.05, y - 0.16, pie.z + e.y - 1.05, pie.x + e.x + 1.05, y, pie.z + e.y + 1.05, "madera" if i % 2 == 0 else "chapa", true)
+	alto_torre = pie.y + 1.0 * n + 1.0
+	for e: Vector2 in [Vector2(-2.3, -2.3), Vector2(2.3, -2.3), Vector2(2.3, 2.3), Vector2(-2.3, 2.3)]:
+		o.b(pie.x + e.x - 0.06, pie.y, pie.z + e.y - 0.06, pie.x + e.x + 0.06, alto_torre + 1.1, pie.z + e.y + 0.06, "metalp", false)
+	o.b(pie.x - 2.6, alto_torre - 0.2, pie.z - 2.6, pie.x + 2.6, alto_torre, pie.z + 2.6, "chapa", true)                 # la plataforma de arriba
+	o.b(pie.x - 0.08, alto_torre, pie.z - 0.08, pie.x + 0.08, alto_torre + 9.0, pie.z + 0.08, "metalp", false)          # el mástil
+	o.b(pie.x - 0.2, alto_torre + 9.0, pie.z - 0.2, pie.x + 0.2, alto_torre + 9.3, pie.z + 0.2, "signo", false, DimObra.brillo(Color(1.0, 0.15, 0.1), 2.5))
+	o.acaba()
+
+func _cerca(p: Vector3, q: Vector3, r: float) -> bool:
+	return Vector2(p.x - q.x, p.z - q.z).length() < r
+
+## Cae el meteorito: el barrio se queda de noche y a oscuras, y al fondo sube una columna de luz
+func _anochece(run: SaltoRun) -> void:
+	BcnDistrito.noche = true
+	env = BcnRun.ambiente()
+	run.game.env.environment = env
+	if not soles.is_empty():
+		soles[0].basis = Basis.looking_at(-BcnRun.SOL_NOCHE.normalized())
+		soles[0].light_color = Color(1.0, 0.60, 0.34)
+		soles[0].light_energy = 1.2
+	_faro = MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(1.2, 160.0, 1.2)
+	_faro.mesh = bm
+	var st := StandardMaterial3D.new()
+	st.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	st.albedo_color = Color(0.75, 0.5, 1.0, 0.55)
+	st.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	st.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	st.disable_fog = true
+	_faro.material_override = st
+	_faro.position = crater + Vector3(0, 80.0, 0)
+	add_child(_faro)
+	luz(crater + Vector3(0, 3.0, 0), Color(0.7, 0.45, 1.0), 6.0, 40.0)
+	run.destello(1.0, 1.4, 1.0)
+	run.tiembla(1.0, 0.5)
+	run.son("meteorito_cae", ["quake", 1.0, 0.5])
+	Settings.vibrate(200)
+
+## La huida: tres focos barren las calles entre el cráter y casa
+func _pon_focos() -> void:
+	for i in 3:
+		var l := SpotLight3D.new()
+		l.light_color = Color(0.85, 0.92, 1.0)
+		l.light_energy = 9.0
+		l.spot_range = 70.0
+		l.spot_angle = 9.0
+		l.rotation.x = -PI * 0.5
+		add_child(l)
+		focos.append([l, float(i) * 2.1])
+
+func _huida(dt: float, p: Vector3, run: SaltoRun) -> void:
+	var eje := casa - crater
+	var lado := Vector3(-eje.z, 0, eje.x).normalized()
+	var pillado := false
+	for i in focos.size():
+		var c := crater.lerp(casa, float(i + 1) / 4.0) + lado * sin(_t * 0.5 + float(focos[i][1])) * 20.0
+		(focos[i][0] as SpotLight3D).position = Vector3(c.x, p.y + 42.0, c.z)
+		if _cerca(p, c, 6.0):
+			pillado = true
+	visto = visto + dt if pillado else maxf(visto - dt * 2.0, 0.0)
+	if visto > 1.0:
+		visto = 0.0
+		run.hud.flash("OS HAN VISTO")
+		run.caido()
+
 func vive(_dt: float, _p: Vector3, run: SaltoRun) -> void:
+	_t += _dt
 	if _montado and not run.pelicula.activa:
-		_apuestas(_p, run)
+		var pe := run.pelicula
+		match acto:
+			1:
+				_apuestas(_p, run)
+			2:
+				run.hud.objective("LA ANTENA", "El andamio de la obra, junto a casa. Hasta arriba del todo")
+				if _cerca(_p, torre, 3.2) and _p.y > alto_torre - 0.4:
+					acto = 3
+					controles.append([Vector3(torre.x, alto_torre + 0.1, torre.z), Vector3.FORWARD])
+					pe.rueda("g1_antena", [pe.espaldas(3.6, 28.0, 0.5, 2.2, 60.0, 5.0), {"cobertura": "k_03"}, pe.espaldas(4.6, [24.0, 18.0], 1.4, 2.2, 70.0, 22.0)], func() -> void:
+						_anochece(run)
+						run.charla.di("k_04", true)
+						acto = 4)
+			4:
+				run.hud.objective("EL CRÁTER", "Ha caído en la Plaça Sant Jaume. La luz violeta marca el sitio")
+				if _cerca(_p, crater, 8.0):
+					acto = 5
+					controles.append([_p, Vector3.FORWARD])
+					run.son("cubo", ["chime", 1.0, 0.6])
+					pe.rueda("g1_crater", [pe.orbita(func() -> Vector3: return pe.medio() + Vector3.UP * 1.1, 3.4, 0.4, 1.6, 0.4, 5.0, 28.0), {"cobertura": "k_05"}], func() -> void:
+						if is_instance_valid(_faro):
+							_faro.visible = false
+						_pon_focos()
+						run.charla.di("k_06", true)
+						run.titulo.muestra("A CASA")
+						acto = 6)
+			6:
+				run.hud.objective("A CASA", "Con el cubo. Que no os coja ningún foco")
+				_huida(_dt, _p, run)
+				if _cerca(_p, casa, 5.0):
+					acto = 7
+					run.son("a_salvo", ["chime", 0.9, 0.9])
+					pe.rueda("g1_final", [pe.dos(3.0, 35.0, 1.0, 3.6, 0.5), pe.espaldas(5.0, [24.0, 16.0], 3.0, 3.0, 60.0, 14.0).merged({"son": "completado"})], func() -> void: run.termina())
 	if not _montado:
 		_montado = true
 		distrito.monta(run.player)
