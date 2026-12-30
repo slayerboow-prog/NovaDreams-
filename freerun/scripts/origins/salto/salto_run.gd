@@ -732,6 +732,11 @@ func on_move(nombre: String, q: float, _info: Dictionary) -> void:
 	if act:
 		act.truco(nombre, q)
 
+## Lo que se lleva ganado en la misión (objetivos cumplidos, cosas encontradas): las misiones abiertas lo van sumando
+var cumplidos := 0
+func registro(objetivos: int, _secretos: int) -> void:
+	cumplidos += objetivos
+
 func goal() -> String:
 	return act.meta if act else ""
 

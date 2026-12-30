@@ -23,6 +23,20 @@ func _ready() -> void:
 		print(("[OK]   " if q[1] else "[FAIL] ") + q[0] + "  " + q[2])
 		if q[1]: bien += 1
 		else: mal += 1
+	# las apuestas: se cumplen al llegar a cada sitio, en cualquier orden (aquí se le lleva de un salto: lo que se prueba
+	# es que la misión las cuenta, no el camino, que aún no lo recorre ningún piloto)
+	game.router.scripted = func(i: InputIntent, _f: int) -> void: i.move = Vector2.ZERO
+	var orden := [2, 0, 1]
+	for k: int in orden:
+		if k < d.objetivos.size():
+			var o: Dictionary = d.objetivos[k]
+			pl.global_position = (o.p as Vector3) + Vector3(2.0, 30.0, 2.0)
+			pl.velocity = Vector3.ZERO
+			for i in 60 * 6: await get_tree().physics_frame
+	for q2: Array in [["Hay tres apuestas en sitios reales del barrio", d.objetivos.size() == 3, str(d.objetivos.map(func(x): return x.nombre))], ["Se cumplen en cualquier orden y la misión las cuenta", d.hechos == 3 and run.cumplidos == 3 and d.acto == 2, "%d hechas, acto %d" % [d.hechos, d.acto]]]:
+		print(("[OK]   " if q2[1] else "[FAIL] ") + q2[0] + "  " + q2[2])
+		if q2[1]: bien += 1
+		else: mal += 1
 	print("SITIOS ", d.sitios.size(), " ", JSON.stringify(d.sitios).substr(0, 1500))
 	print("LLEGADA ", d.llegada)
 	if a.has("out"):
