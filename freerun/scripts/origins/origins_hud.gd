@@ -135,12 +135,12 @@ func _draw() -> void:
 	var fs := int(18 * s)
 	while H.mide(_goal, fs, 0.0, 600, false) > size.x * 0.5 - 455.0 * s and fs > int(13 * s):
 		fs -= 1                                 # un objetivo largo no llega a la barra de nivel
-	var w := maxf(H.mide(_goal, fs, 0.0, 600, false), H.mide(_title, int(16 * s), 0.05)) + 84.0 * s
+	var w := maxf(H.mide(_goal, fs, 0.0, 600, false), H.mide(_title, int(16 * s), 0.08, 700, false)) + 84.0 * s
 	var slide := 1.0 - pow(1.0 - clampf(_obj_t / 0.4, 0.0, 1.0), 3.0)
 	var r := Rect2(Vector2(x - (1.0 - slide) * 60.0 * s, 12 * s), Vector2(w, 58 * s))
 	_panel(r, slide)
 	H.rombo(self, r.position + Vector2(28, 29) * s, 15.0 * s, H.ORO, slide)
-	H.txt(self, r.position + Vector2(54, 23) * s, _title, int(16 * s), Color(H.ORO, slide), 0.05)
+	H.txt(self, r.position + Vector2(54, 23) * s, _title, int(16 * s), Color(H.ORO, slide), 0.08, 700, false)
 	H.txt(self, r.position + Vector2(54, 46) * s, _goal, fs, Color(H.BLANCO, slide), 0.0, 600, false)
 	if run.inside and not run.temple.escaping:     # sellos encendidos, bajo el objetivo y encima de la puntuación
 		for i in 7:
@@ -158,7 +158,8 @@ func _draw() -> void:
 	if _pre_t > 0.0:
 		_draw_precursor(s)
 	if _flash_t > 0.0:
-		_center(_flash, size.y * 0.3, int(32 * s), Color(H.ORO, clampf(_flash_t, 0, 1)))
+		var fa := int(30 * s)                      # aviso del centro: letra recta, gruesa y espaciada, en oro
+		H.txt_recta(self, Vector2(size.x * 0.5 - H.mide_recta(_flash, fa, 0.10) * 0.5, size.y * 0.3), _flash, fa, Color(H.ORO, clampf(_flash_t, 0, 1)), 0.10)
 	if _hint_t > 0.0:
 		_center(_hint, size.y * 0.64, int(20 * s), Color(1, 1, 1, clampf(_hint_t, 0, 1)))
 	if not _lines.is_empty():

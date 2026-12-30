@@ -35,6 +35,7 @@ var sebas: Companero                     # Sebastián, que viene contigo
 var titulo: TituloCine                   # rótulos de película
 var _velo_a := 0.0
 var _at := {}                            # aterrizaje de película en curso
+const T_MORTAL := 0.82                  # lo que tarda el mortal de entrada del atleta, con un pelo de margen
 var _pre := {}                           # la escena de antes del portal: mortal y cámara, solos
 var _mc := {}                            # el mando lo lleva una escena
 var _mc_antes := Callable()
@@ -325,7 +326,9 @@ func tick(dt: float) -> void:
 	_velo_a = 0.0
 	act.vive(dt, lp, self)
 	if is_instance_valid(sebas):
-		sebas.vive(dt, act is DimEntre and (act as DimEntre).en_el_aire() and player.state == PlayerController.State.AIR and player.velocity.y < -7.0)
+		# cae a tu lado y a la vez que tú: en El Entre y al llegar del cielo a un mundo (si fuera con retraso, se quedaría colgado)
+		var cae_ya := player.state == PlayerController.State.AIR and player.velocity.y < -7.0
+		sebas.vive(dt, cae_ya and ((act is DimEntre and (act as DimEntre).en_el_aire()) or not _at.is_empty() or not _pre.is_empty()))
 	_velo.color.a = move_toward(_velo.color.a, _velo_a, dt * 1.8)
 	_mira_portal(p)
 	_aterriza(dt)
@@ -494,15 +497,27 @@ func velo(a: float, c := Color(0.75, 0.45, 1.0)) -> void:
 
 ## Un segundo antes de llegar: nadie toca el mando. El atleta echa un mortal y la cámara, que venía mirando abajo por encima
 ## de su hombro, baja a su lado sin perder de vista adónde cae.
-func pre_entrada(dt: float) -> void:
+## `falta`: metros que quedan hasta el final de esta caída; `hay_suelo`: si acaba en un suelo de este mundo (si no, acaba en
+## el portal y el suelo es el del mundo siguiente, más abajo).
+func pre_entrada(dt: float, falta := 0.0, hay_suelo := true) -> void:
 	var real := dt / maxf(Engine.time_scale, 0.05)
 	if _pre.is_empty():
-		_pre = {"t": 0.0, "lado": 1.0 if cruces % 2 == 0 else -1.0}
-		if player.has_method("entrada_heroe"):
-			toma_mando({})
-			player.call("entrada_heroe")
-		else:
-			toma_mando({"flick": 2})
+		_pre = {"t": 0.0, "lado": 1.0 if cruces % 2 == 0 else -1.0, "mortal": false}
+		toma_mando({})
+	if not _pre.mortal:
+		# el mortal sale cuando falta lo justo para acabarlo al tocar suelo: ni antes (se quedaría tieso en el aire) ni después
+		var v := maxf(-player.velocity.y, 1.0)
+		var g := maxf(float(player.call("_air_gravity_base")) if player.has_method("_air_gravity_base") else 20.0, 1.0)
+		var h := 0.0
+		if not hay_suelo and sig != null:
+			h = maxf(sig.llegada.y - sig.suelo, 0.0)
+		var t := maxf(falta, 0.0) / v + (-v + sqrt(v * v + 2.0 * g * h)) / g
+		if t <= T_MORTAL:
+			_pre.mortal = true
+			if player.has_method("entrada_heroe"):
+				player.call("entrada_heroe")
+			else:
+				toma_mando({"flick": 2})
 	_pre.t += real
 	var k := smoothstep(0.0, 1.0, clampf(float(_pre.t) / 1.15, 0.0, 1.0))
 	var p := player.global_position + Vector3.UP * 0.9

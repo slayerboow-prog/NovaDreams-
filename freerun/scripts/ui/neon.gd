@@ -64,6 +64,21 @@ static func button(ci: CanvasItem, c: Vector2, r: float, col: Color, pressed: bo
 	# El botón entero va horneado en una textura (una por forma, color y estado): una sola llamada de
 	# dibujo en vez de ~10 círculos y arcos sueltos, que en Android costaban fotogramas.
 	var forma := forma_de(ci, r, col)
+	var pz := _piezas(forma)
+	if not pz.is_empty():
+		# Arte en alta resolución (assets/ui/botones, hecho con tools/botones_arte.py): el cuerpo, y encima el filo de luz
+		# teñido del color del botón; al pulsar, otra capa de brillo. Con mipmaps, para que no salgan dientes al reducir.
+		if ci.texture_filter != CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS:
+			ci.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		var ea := r * ARTE_EXT
+		var caja := Rect2(c - Vector2(ea, ea), Vector2(ea, ea) * 2.0)
+		var luz := Color.from_hsv(col.h, minf(col.s, 0.9), 1.0)
+		ci.draw_texture_rect(pz[0], caja, false, Color(1, 1, 1, alpha))
+		if pz[1] != null:
+			ci.draw_texture_rect(pz[1], caja, false, Color(luz, alpha))
+		if pressed and pz[2] != null:
+			ci.draw_texture_rect(pz[2], caja, false, Color(luz, alpha))
+		return
 	var tex := _button_tex(col, pressed, forma)
 	if tex == null:
 		_button_draw(ci, c, r, col, pressed, alpha)   # aún sin hornear (como mucho una por fotograma)
@@ -79,6 +94,22 @@ static func forma_de(ci: CanvasItem, r: float, col: Color) -> String:
 	if r > ci.get_viewport_rect().size.y * 0.105:
 		return "salto"
 	return "hex" if col.is_equal_approx(GOLD) else "aro"
+
+const ARTE_EXT := 1.3      # el arte de los botones cubre hasta 1,3·r
+static var _arte := {}
+
+## Las tres capas de una forma (cuerpo, filo y pulsado); vacío si el arte no está (entonces se hornea como antes)
+static func _piezas(forma: String) -> Array:
+	if _arte.has(forma):
+		return _arte[forma]
+	var out: Array = []
+	for n in ["base", "filo", "pulsado"]:
+		var ruta := "res://assets/ui/botones/%s_%s.png" % [forma, n]
+		out.append(load(ruta) if ResourceLoader.exists(ruta) else null)
+	if out[0] == null:
+		out = []
+	_arte[forma] = out
+	return out
 
 const BTN_EXT := 1.2       # la textura cubre hasta 1,2·r (halo de brillo y sombra)
 const BTN_PX := 192

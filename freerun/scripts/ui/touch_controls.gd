@@ -1978,9 +1978,6 @@ func _draw_agarrar(font: Font, s: float, al: float, pulsado: bool) -> void:
 		var k := fposmod(_time * 0.9, 1.0)
 		draw_arc(c, r * (1.06 + 0.26 * k), 0.0, TAU, 40, Color(Neon.GOLD, 0.7 * (1.0 - k) * al), 3.0 * s, true)
 	Neon.button(self, c, r, col, pulsado, al)
-	draw_circle(c, r * 0.8, Color(0.03, 0.07, 0.16, (0.2 if pulsado else 0.62) * al))
-	for i in 4:                                # cuatro marcas en el aro
-		draw_arc(c, r * 0.86, PI * 0.5 * i + 0.62, PI * 0.5 * i + 0.95, 8, Color(col.lightened(0.45), al), 3.0 * s, true)
 	var tinta := Neon.GOLD.lightened(0.25) if vivo else Color.WHITE
 	_defer_icon(func(ci: CanvasItem): Neon.icon(ci, "mano", c + Vector2(0, -r * 0.16), r * 0.4, Color(tinta, al)))
 	_label(font, c + Vector2(0, r * 0.5), usable if usable != "" else grab_label, 14.0 * s, Color(tinta, al))

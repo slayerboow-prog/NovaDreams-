@@ -6,6 +6,9 @@ extends Control
 const H := preload("res://scripts/ui/hud_estilo.gd")
 const ORO := Color(1.0, 0.76, 0.16)
 static var _anchas := {}
+const ESTIRA := 1.00                    # el título va más ancho que el corte más ancho de la letra
+const TUMBA := 0.13                     # y un punto más tumbado que la cursiva
+const SOBRA := 1.5                      # se dibuja más grande y se reduce: al estirarlo no pierde filo
 
 ## Saira ancha (la familia del marcador, en su corte expandido): gruesa y en cursiva para el título, recta para el lugar
 static func ancha(cursiva: bool, peso: int, anchura: int, aire: int) -> Font:
@@ -13,13 +16,14 @@ static func ancha(cursiva: bool, peso: int, anchura: int, aire: int) -> Font:
 	if _anchas.has(k):
 		return _anchas[k]
 	var v := FontVariation.new()
-	v.base_font = load("res://assets/fonts/Saira-ancha-cursiva.woff2" if cursiva else "res://assets/fonts/Saira-ancha.woff2")
+	var base: FontFile = load("res://assets/fonts/Saira-ancha-cursiva.woff2" if cursiva else "res://assets/fonts/Saira-ancha.woff2").duplicate()
+	base.hinting = TextServer.HINTING_NONE                      # sin ajuste a la rejilla: todas las letras sobre la misma línea
+	base.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+	v.base_font = base
 	v.fallbacks = [ThemeDB.fallback_font]
 	var ts := TextServerManager.get_primary_interface()
 	v.variation_opentype = {ts.name_to_tag("wght"): peso, ts.name_to_tag("wdth"): anchura}
 	v.spacing_glyph = aire
-	if cursiva:
-		v.variation_transform = Transform2D(Vector2(1, 0), Vector2(-0.07, 1), Vector2.ZERO)      # un punto más tumbada
 	_anchas[k] = v
 	return v
 var _arriba := ""
@@ -29,6 +33,7 @@ var _t := -1.0
 var _dura := 4.4
 var _metal: ShaderMaterial
 var _grande: Label
+var _pieza: Node2D
 var _ancho := 0.0
 var _fs := 60
 
@@ -41,7 +46,10 @@ func _ready() -> void:
 	_grande.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_grande.material = _metal
 	_grande.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	add_child(_grande)
+	# las letras se dibujan rectas, todas sobre la misma línea, y es el rótulo entero el que se estira y se tumba de una pieza
+	_pieza = Node2D.new()
+	add_child(_pieza)
+	_pieza.add_child(_grande)
 	visible = false
 
 ## Rótulo completo. Con `titulo` vacío sale solo el nombre del lugar, pequeño (al entrar en cada mundo)
@@ -60,29 +68,33 @@ func muestra(arriba: String, titulo := "", abajo := "", dura := 4.4) -> void:
 
 func _coloca() -> void:
 	var h := size.y
-	var fs := int(clampf(h * 0.083, 26.0, 120.0))
-	var f := ancha(true, 900, 104, 0)
+	var fs := int(clampf(h * 0.069, 22.0, 110.0))
+	var peso := 790
+	var f := ancha(true, peso, 125, int(fs * SOBRA * 0.012))
 	# que quepa siempre: en un móvil estrecho, se encoge
-	var ancho := f.get_string_size(_titulo, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var ancho := f.get_string_size(_titulo, HORIZONTAL_ALIGNMENT_LEFT, -1, int(fs * SOBRA)).x * ESTIRA / SOBRA
 	if ancho > size.x * 0.80:
 		fs = int(fs * size.x * 0.80 / ancho)
+		f = ancha(true, peso, 125, int(fs * SOBRA * 0.012))
+	var fg := int(fs * SOBRA)                    # cuerpo con el que se dibuja
 	var st := LabelSettings.new()
 	st.font = f
-	st.font_size = fs
+	st.font_size = fg
 	st.font_color = Color.WHITE
-	st.outline_size = maxi(int(fs * 0.035), 1)
+	st.outline_size = maxi(int(fg * 0.035), 1)
 	st.outline_color = Color(0.03, 0.04, 0.10, 0.9)
-	st.shadow_size = maxi(int(fs * 0.05), 2)
+	st.shadow_size = maxi(int(fg * 0.05), 2)
 	st.shadow_color = Color(0.0, 0.0, 0.05, 0.55)
-	st.shadow_offset = Vector2(fs * 0.03, fs * 0.05)
+	st.shadow_offset = Vector2(fg * 0.03, fg * 0.05)
 	_grande.label_settings = st
 	_grande.text = _titulo
-	_grande.size = Vector2(size.x, fs * 1.3)
-	_grande.position = Vector2(0, h * 0.206 - fs * 0.65)
-	_grande.pivot_offset = _grande.size * 0.5
-	_ancho = f.get_string_size(_titulo, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var tw := f.get_string_size(_titulo, HORIZONTAL_ALIGNMENT_LEFT, -1, fg).x
+	_grande.size = Vector2(tw + fg, fg * 1.3)
+	_grande.position = -_grande.size * 0.5
+	_pieza.transform = Transform2D(Vector2(ESTIRA / SOBRA, 0), Vector2(-TUMBA / SOBRA, 1.0 / SOBRA), Vector2(size.x * 0.5, h * 0.206))
+	_ancho = tw * ESTIRA / SOBRA
 	_fs = fs
-	_metal.set_shader_parameter("alto", fs * 1.3)
+	_metal.set_shader_parameter("alto", fg * 1.3)
 
 func _process(dt: float) -> void:
 	if _t < 0.0:

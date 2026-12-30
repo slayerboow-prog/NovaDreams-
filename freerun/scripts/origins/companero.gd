@@ -175,6 +175,7 @@ func _cabe(dx: float) -> bool:
 	return esp.intersect_ray(q2).is_empty()                  # ni una pared en medio
 
 ## `cayendo`: va en caída libre (entonces baja a tu lado, separado)
+var _tras_caer := 0.0
 func vive(dt: float, cayendo: bool) -> void:
 	if not is_instance_valid(jugador):
 		return
@@ -206,7 +207,8 @@ func vive(dt: float, cayendo: bool) -> void:
 		elif izda:
 			_quiere = -SEPARA
 		_sitio = dcha or izda
-	var al_lado := cayendo or _sitio
+	_tras_caer = 1.6 if cayendo else maxf(_tras_caer - dt, 0.0)       # recién caído sigue a tu lado: no vuelve atrás en el tiempo
+	var al_lado := cayendo or _sitio or _tras_caer > 0.0
 	_lado = move_toward(_lado, 1.0 if al_lado else 0.0, dt * (1.6 if al_lado else 2.4))
 	_cae = move_toward(_cae, 1.0 if cayendo else 0.0, dt * 1.5)
 	_dx = move_toward(_dx, _quiere, dt * 3.5)

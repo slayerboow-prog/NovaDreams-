@@ -418,7 +418,7 @@ func _planea(dt: float, p: Vector3, run: SaltoRun, pl: PlayerController, fin: fl
 			pl.dive_pitch = 0.0
 			pl.roll_on_land = false
 		if run._at.is_empty():
-			run.pre_entrada(dt)
+			run.pre_entrada(dt, fin - prof, not suelo.is_empty())
 		if not suelo.is_empty() and prof > fin - 5.5 and run._at.is_empty():
 			run.aterriza_en(position.y - fin, String(suelo.mat), suelo.polvo, bool(suelo.brilla))
 		return
