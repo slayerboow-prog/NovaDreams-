@@ -20,6 +20,11 @@ func _ready() -> void:
 		if not V.has("p_" + q[5]): V["p_" + q[5]] = [Vector3(q[0] - 13, q[1] + 5.5, q[2] + 13), Vector3(q[0], q[1] + 1.0, q[2])]
 	if m.has("toboganes") and not m.toboganes.is_empty():
 		var tq: Array = m.toboganes[0].p; var t0 := Vector3(tq[0][0], tq[0][1], tq[0][2]); var t9 := Vector3(tq[12][0], tq[12][1], tq[12][2]); var tm := Vector3(tq[tq.size() / 2][0], tq[tq.size() / 2][1], tq[tq.size() / 2][2])
+		var fl: Array = m.toboganes[0].get("f", []); var P3 := func(k: int) -> Vector3: return Vector3(tq[clampi(k, 0, tq.size() - 1)][0], tq[clampi(k, 0, tq.size() - 1)][1], tq[clampi(k, 0, tq.size() - 1)][2])
+		var js: int = fl.find(2.0); var tu: int = fl.find(1.0, 60)
+		if js > 0: V["x_salto"] = [P3.call(js - 9) + Vector3.UP * 2.2, P3.call(js + 6) + Vector3.UP * 1.0]; V["y_salto"] = [P3.call(js + 4) + Vector3(14, 7, 10), P3.call(js + 3)]
+		if tu > 0: V["z_tunel"] = [P3.call(tu - 2) + Vector3.UP * 1.6, P3.call(tu + 7) + Vector3.UP * 0.8]
+		V["h_helice"] = [P3.call(30) + Vector3(0, 26, 0) + (P3.call(30) - P3.call(0)).normalized() * 70.0, P3.call(40) - Vector3.UP * 20.0]
 		V["t_torre"] = [t0 + Vector3.UP * 2.6 - (t9 - t0).normalized() * 3.0, t9]; V["u_tobogan"] = [tm + Vector3(26, 9, 30), tm]; V["v_dentro"] = [tm + Vector3.UP * 1.5, Vector3(tq[tq.size() / 2 + 6][0], tq[tq.size() / 2 + 6][1] + 0.6, tq[tq.size() / 2 + 6][2])]
 	if m.has("cisternas") and not m.cisternas.is_empty():
 		var ci := Vector3(m.cisternas[0][0], m.cisternas[0][1], m.cisternas[0][2]); V["s_cisterna"] = [ci + Vector3(6.5, 2.0, 2.5), ci + Vector3(-2, 1.6, -1)]

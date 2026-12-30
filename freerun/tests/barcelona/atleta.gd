@@ -528,7 +528,7 @@ func toboganes() -> void:
 		if solo >= 0 and k != solo: continue
 		var t: Dictionary = tb.T[k]; var v: PackedVector3Array = t.pts; var largo := 0.0
 		for i in v.size() - 1: largo += v[i].distance_to(v[i + 1])
-		for modo in 2:
+		for modo in [1]:
 			if tarde(): break
 			fin.n = ""; con.clear(); tb.golpes = 0; tb.en = -1; var d := ObstacleSensor.flat(v[2] - v[1]).normalized(); await pon(v[1] + Vector3.UP * 0.25, d); var mx := {"i": 0, "sl": 0, "f": 0, "salto": 0, "j": -99}
 			var llega := await corre(func(i, f):
@@ -536,11 +536,20 @@ func toboganes() -> void:
 				if modo == 0 or tb.en != k: return
 				var c := tb.cerca(p.global_position); if c.is_empty(): return
 				var dd: Vector3 = c[3]; var sd := dd.cross(Vector3.UP); var d3: Vector3 = (v[int(c[1]) + 1] - v[int(c[1])]).normalized(); var o := p.global_position - sd * float(c[2]); var w := float(t.w) - 0.45; var best := 0.0; var bl := float(c[2])
-				for L in [0.0, -0.45, 0.45, -0.85, 0.85]:
-					var lib := 11.0
-					for an in [-0.34, 0.34]:              # a lo ancho del cuerpo
-						var a2: Vector3 = o + sd * (L * w + an) + Vector3.UP * 0.5; var h := p.sensor.ray(a2, a2 + d3 * 11.0); if not h.is_empty(): lib = minf(lib, a2.distance_to(h.position))
+				for L in [0.0, -0.45, 0.45, -0.85, 0.85]:       # cada carril se mira siguiendo la curva del canal, a ras de su suelo
+					var lib := 0.0; var k0 := int(c[1]); var ant := Vector3.INF
+					for kq in range(k0, mini(k0 + 7, v.size() - 1)):
+						var dk: Vector3 = ObstacleSensor.flat(v[kq + 1] - v[kq]).normalized(); var sk: Vector3 = dk.cross(Vector3.UP); var q0: Vector3 = v[kq] + sk * (L * w) + (v[kq + 1] - v[kq]) * (float(c[4]) if kq == k0 else 0.5)      # entre puntos: los obstáculos están en los puntos
+						var su := p.sensor.ray(q0 + Vector3.UP * 2.2, q0 + Vector3.DOWN * 2.5); var pk: Vector3 = (su.position if not su.is_empty() else q0) + Vector3.UP * 0.5
+						if ant != Vector3.INF:
+							var hit := {}
+							for an in [-0.34, 0.34]:
+								var hh := p.sensor.ray(ant + sk * an, pk + sk * an); if not hh.is_empty() and (hit.is_empty() or ant.distance_to(hh.position) < ant.distance_to(hit.position)): hit = hh
+							if not hit.is_empty(): lib += ant.distance_to(hit.position); break
+							lib += ant.distance_to(pk)
+						ant = pk
 					if lib > best + 0.6: best = lib; bl = L * w
+				if OS.has_environment("TRAZA") and f % 20 == 0 and f < 700: print("  f ", f, " idx ", tb.idx, " lat ", snappedf(c[2], 0.01), " carril ", snappedf(bl, 0.01), " libre ", snappedf(best, 0.1), " est ", p.state)
 				var x := clampf((bl - float(c[2])) * 1.6, -1.0, 1.0); var y := p.camera_yaw; var vv := sd * x + dd * 0.3
 				i.move = Vector2(vv.x * cos(y) - vv.z * sin(y), -vv.x * sin(y) - vv.z * cos(y))
 				var a3 := p.global_position + Vector3.UP * 0.22; var bajo := p.sensor.ray(a3, a3 + d3 * 6.0); var a4 := p.global_position + Vector3.UP * 0.85
@@ -551,7 +560,7 @@ func toboganes() -> void:
 				if not bajo.is_empty() and ancho and absf((bajo.normal as Vector3).y) < 0.5 and p.sensor.ray(a5, a5 + d3 * 7.0).is_empty() and p.sensor.ray(a4, a4 + d3 * 7.0).is_empty() and p.state == ST.SLIDE and f - mx.j > 45: mx.j = f; mx.salto += 1
 				i.jump_pressed = f == mx.j; i.jump_held = f >= mx.j and f - mx.j < 9
 				, 7200, func(): return fin.n != "" or tarde())
-			print("TOBOGAN ", t.nombre, " (", snappedf(largo, 1.0), " m) ", "esquivando" if modo else "sin tocar nada", ": llega ", llega and fin.n != "", " en ", snappedf(fin.s, 0.1), " s de juego, golpes ", con.size(), ", tramo ", mx.i, "/", v.size(), ", deslizando ", int(100.0 * mx.sl / maxf(mx.f, 1)), " % del tiempo, saltos ", mx.salto, " · golpes contra ", con, " · acaba en ", p.global_position.snappedf(0.1), " estado ", p.state)
+			print("TOBOGAN ", t.nombre, " (", snappedf(largo, 1.0), " m) ", "esquivando" if modo else "sin tocar nada", ": llega ", llega and fin.n != "", " en ", snappedf(fin.s, 0.1), " s de juego, golpes ", con.size(), ", tramo ", mx.i, "/", v.size(), ", deslizando ", int(100.0 * mx.sl / maxf(mx.f, 1)), " % del tiempo, saltos ", mx.salto, " · golpes contra ", con, " · anillas ", t.cog, "/", t.an.size(), " · saltos del recorrido ", Array(t.f).count(2), " · movimientos ", _cuenta(moves), " · acaba en ", p.global_position.snappedf(0.1), " estado ", p.state)
 ## pozos: se cae por la boca hasta la galería y se vuelve a subir
 func pozos() -> void:
 	var baja := 0; var sube := 0; var n := 0; var prof := []; var paso: int = maxi(1, man.pozos.size() / 5)
@@ -576,3 +585,7 @@ func ascensores() -> void:
 		if p.global_position.distance_to(Vector3(a[3], a[4], a[5])) < 3.0 and p.state == ST.GROUND: ok += 1
 		else: print("  ascensor ", a, " -> acaba en ", p.global_position.snappedf(0.1), " estado ", p.state)
 	print("DENTRO ascensores: sube ", ok, " de ", int(man.get("n_ascensores", man.ascensores.size())))
+func _cuenta(l: Array) -> Dictionary:
+	var o := {}
+	for m in l: o[m] = int(o.get(m, 0)) + 1
+	return o

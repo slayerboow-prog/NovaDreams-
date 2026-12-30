@@ -23,6 +23,7 @@ var _ant := Vector3.ZERO
 var _lab: Label
 var _vis := 0.0
 var _rebote := 0.0
+var _turbo := 0.0                    # acelerador pisado
 var _salta := 0.0                    # ha pedido saltar tumbado: se le guarda el salto hasta que se pone de pie
 var _reloj := 0.0                    # tiempo de juego (no de pared)
 
@@ -38,7 +39,24 @@ func monta(r: BcnRun, man: Dictionary) -> void:
 		var rec := PackedFloat32Array([0.0])
 		for i in range(1, v.size()):
 			rec.append(rec[-1] + v[i].distance_to(v[i - 1]))
-		T.append({"pts": v, "w": float(d.w), "nombre": String(d.nombre), "caja": c.grow(float(d.w) + 3.0), "rec": rec, "obst": d.get("obst", [])})
+		var tb := {"pts": v, "w": float(d.w), "nombre": String(d.nombre), "caja": c.grow(float(d.w) + 3.0), "rec": rec, "obst": d.get("obst", []), "f": PackedByteArray(d.get("f", [])), "an": d.get("anillas", []), "mm": null, "cog": 0, "sig": 0, "ya": PackedByteArray()}
+		if not (tb.an as Array).is_empty():           # anillas que se recogen al pasar
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = _anilla()
+			mm.instance_count = tb.an.size()
+			for i in tb.an.size():
+				var a: Array = tb.an[i]
+				var k: int = mini(int(a[3]), v.size() - 2)
+				var dir := ObstacleSensor.flat(v[k + 1] - v[k]).normalized()
+				mm.set_instance_transform(i, Transform3D(Basis.looking_at(dir, Vector3.UP), Vector3(a[0], a[1], a[2])))
+			var mi := MultiMeshInstance3D.new()
+			mi.multimesh = mm
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.visibility_range_end = 260.0
+			add_child(mi)
+			tb.mm = mm
+		T.append(tb)
 	asc = man.get("ascensores", [])
 	var cl := CanvasLayer.new()
 	cl.layer = 62
@@ -53,6 +71,42 @@ func monta(r: BcnRun, man: Dictionary) -> void:
 	_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cl.add_child(_lab)
 	add_child(cl)
+
+func _anilla() -> Mesh:
+	var m := TorusMesh.new()
+	m.inner_radius = 0.34
+	m.outer_radius = 0.48
+	m.rings = 20
+	m.ring_segments = 8
+	var a := ArrayMesh.new()                 # de pie, mirando a lo largo del canal
+	var arr := m.get_mesh_arrays()
+	var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var ns: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+	for i in vs.size():
+		vs[i] = Vector3(vs[i].x, vs[i].z, vs[i].y)
+		ns[i] = Vector3(ns[i].x, ns[i].z, ns[i].y)
+	arr[Mesh.ARRAY_VERTEX] = vs
+	arr[Mesh.ARRAY_NORMAL] = ns
+	a.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	var s := StandardMaterial3D.new()
+	s.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	s.albedo_color = Color(1.0, 0.78, 0.12)
+	s.cull_mode = BaseMaterial3D.CULL_DISABLED
+	a.surface_set_material(0, s)
+	return a
+
+## Vuelven todas las anillas de un tobogán (al empezar otra bajada)
+func _repone(tb: Dictionary) -> void:
+	tb.cog = 0
+	tb.sig = 0
+	var ya := PackedByteArray()
+	ya.resize((tb.an as Array).size())
+	tb.ya = ya
+	if tb.mm:
+		for i in (tb.an as Array).size():
+			var a: Array = tb.an[i]
+			var x: Transform3D = (tb.mm as MultiMesh).get_instance_transform(i)
+			(tb.mm as MultiMesh).set_instance_transform(i, Transform3D(x.basis.orthonormalized(), Vector3(a[0], a[1], a[2])))
 
 func dice(t: String, seg := 3.5) -> void:
 	_lab.text = t
@@ -131,9 +185,26 @@ func _physics_process(dt: float) -> void:
 		en = int(c[0])
 		_t0 = _reloj
 		golpes = 0
+		_repone(tb)
 		if int(c[1]) < 3:
 			dice("TOBOGÁN · %s — gira para esquivar, salta los troncos" % tb.nombre)
 	idx = int(c[1])
+	var marca: int = (tb.f as PackedByteArray)[idx] if idx < (tb.f as PackedByteArray).size() else 0
+	if tb.mm:                                  # anillas cerca
+		var an: Array = tb.an
+		while int(tb.sig) < an.size() and int(an[tb.sig][3]) < idx - 2:
+			tb.sig += 1
+		for i in range(int(tb.sig), mini(int(tb.sig) + 6, an.size())):
+			var a: Array = an[i]
+			var x: Transform3D = (tb.mm as MultiMesh).get_instance_transform(i)
+			if (tb.ya as PackedByteArray).size() > i and tb.ya[i] == 0 and (q + Vector3.UP * 0.6).distance_to(Vector3(a[0], a[1], a[2])) < 1.25:
+				tb.ya[i] = 1
+				(tb.mm as MultiMesh).set_instance_transform(i, Transform3D(x.basis.scaled(Vector3.ONE * 0.001), x.origin))
+				tb.cog += 1
+				dice("Anillas %d / %d" % [tb.cog, an.size()], 1.0)
+	if marca == 3:
+		_turbo = 1.8
+	_turbo -= dt
 	var d: Vector3 = c[3]
 	var side := d.cross(Vector3.UP)
 	if p.state == S.GROUND and p.is_on_floor() and _cd <= 0.0:
@@ -158,7 +229,14 @@ func _physics_process(dt: float) -> void:
 			p.velocity.z = hb.z
 			_ant = q
 			return
-		var sp := move_toward(p.horizontal_velocity().dot(d), V, 9.0 * dt)
+		if marca == 2 and float(c[4]) > 0.35:                # labio del salto: sale volando (en el aire puede hacer trucos)
+			var vs := d * maxf(p.horizontal_velocity().dot(d), 13.0) + Vector3.UP * 6.2
+			p.velocity = vs
+			p._enter_air("jump")
+			dice("¡SALTO!", 1.2)
+			_ant = q
+			return
+		var sp := move_toward(p.horizontal_velocity().dot(d), V + (5.5 if _turbo > 0.0 else 0.0), (16.0 if _turbo > 0.0 else 9.0) * dt)
 		var lat := clampf(p.wish_dir().dot(side), -1.0, 1.0) * LADO
 		var hv := d * sp + side * lat
 		p.velocity.x = hv.x
@@ -186,5 +264,7 @@ func _llega(tb: Dictionary) -> void:
 		return
 	var mejor: float = minf(seg, float(marcas.get(tb.nombre, INF)))
 	marcas[tb.nombre] = mejor
-	dice("%s · %.1f s · %s · mejor %.1f s" % [tb.nombre, seg, "limpio" if golpes == 0 else "%d golpes" % golpes, mejor], 5.0)
+	var an: int = (tb.an as Array).size()
+	var est := 1 + (1 if golpes == 0 else 0) + (1 if an > 0 and float(tb.cog) / an >= 0.7 else 0)
+	dice("%s · %.1f s · %s%s · %s · mejor %.1f s" % [tb.nombre, seg, "limpio" if golpes == 0 else "%d golpes" % golpes, " · anillas %d/%d" % [tb.cog, an] if an > 0 else "", "★".repeat(est), mejor], 6.0)
 	bajada.emit(tb.nombre, seg, golpes)

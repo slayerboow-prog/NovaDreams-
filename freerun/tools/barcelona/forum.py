@@ -394,33 +394,41 @@ def baja(e, d, yt, slope, amp):
         P.append((q[0], y, q[1])); t += 3.0
     return None
 ZC = prep(zona.buffer(-12)); hechas = []; COLT = [(.10,.36,.55),(.55,.30,.08),(.42,.10,.12),(.12,.42,.30),(.40,.38,.10)]
-def ascensor(base, top, d):
+def ascensor(base, top, d, baja=False):
     b = None
     for r_ in (3, 6, 9, 13, 18, 25, 34, 45):
         for s_ in (0, 5, -5, 10, -10, 18, -18):
             q = base+d*r_+np.array([-d[1], d[0]])*s_
             if b is None and tierra(*q) and OC.distance(Point(q)) > 2 and SUP(*q)-S1(*q) < 1.6 and all(math.dist(q, o) > w_+2 for o, w_ in OCU): b = q
     if b is None: print('   sin sitio para el ascensor'); return
-    OCU.append((b, 3)); y = S1(*b); ASC.append([round(float(v), 2) for v in (b[0], y, b[1], top[0], top[1], top[2], d[0], d[1])]); caja('parkour', 'detalle', 'cl_luz', (b[0], y+.05, b[1]), (2.3, .10, 2.3), (1, 0), (.15,.45,.5))
+    OCU.append((b, 3)); y = S1(*b); ASC.append([round(float(v), 2) for v in ((b[0], y, b[1], top[0], top[1], top[2], d[0], d[1]) if not baja else (top[0], top[1], top[2], b[0], y+.2, b[1], d[0], d[1]))]); caja('parkour', 'detalle', 'cl_luz', (b[0], y+.05, b[1]), (2.3, .10, 2.3), (1, 0), (.15,.45,.5))
     for sx in (-1, 1):
         for sz in (-1, 1): caja('parkour', 'detalle', 'cl_aviso', (b[0]+sx*1.15, y+1.4, b[1]+sz*1.15), (.12, 2.8, .12), (1, 0), (.5,.5,.5), True)
     for sx in (-1, 1): caja('parkour', 'detalle', 'cl_aviso', (b[0]+sx*1.15, y+2.75, b[1]), (.14, .22, 2.4), (1, 0), (.5,.5,.5)); caja('parkour', 'detalle', 'cl_aviso', (b[0], y+2.75, b[1]+sx*1.15), (2.4, .22, .14), (1, 0), (.5,.5,.5))
     caja('parkour', 'detalle', 'cl_luz', (top[0], top[1]-.1, top[2]), (2.3, .10, 2.3), (1, 0), (.15,.45,.5)); est['ascensores'] += 1
-tor = sorted([(a, p, i) for p, a, t, i in EDI if a > 30 and zona.buffer(-25).contains(p.centroid) and p.area > 150], key=lambda k: -k[0])[:5]
+import supertobo
+_hm = Image.new('F', (int(zx1-zx0)+1, int(zz1-zz0)+1), -99.0); _dr = ImageDraw.Draw(_hm)      # alturas de lo que de verdad hay construido en el mapa
+for p_, y_ in sorted(huellas, key=lambda v: v[1]): _dr.polygon([(a_-zx0, b_-zz0) for a_, b_ in p_.exterior.coords], fill=float(y_ if not p_.equals(PER) else max(fp(*q_) for q_ in p_.exterior.coords)))
+HM = np.array(_hm)
+def SUPM(x, z): return max(float(HM[min(max(int(z-zz0), 0), HM.shape[0]-1), min(max(int(x-zx0), 0), HM.shape[1]-1)]), S1(x, z))
+gru = collections.defaultdict(list)
+for p_, a_, t_, i_ in EDI: gru[i_].append((a_, p_))
+tor = sorted([(max(a_ for a_, _ in l), unary_union([p_ for _, p_ in l]).convex_hull, i_) for i_, l in gru.items() if max(a_ for a_, _ in l) > 30 and zona.buffer(-25).contains(unary_union([p_ for _, p_ in l]).centroid)], key=lambda k: -k[0])[:5]; nst = 0      # cada edificio entero, con todas sus partes
 for nt, (a, p, i) in enumerate(tor):
-    c = np.array(p.centroid.coords[0]); b = np.vstack(anillos(p)); g = suelo(b[:, 0], b[:, 1]); yt = float(np.median(g[g > MAR+.2]) if (g > MAR+.2).any() else MAR+1)+a; best = None
-    for az in range(0, 360, 10):
-        d = rot(math.radians(az)); x = LineString([c, c+d*300]).intersection(p.exterior); x = [np.array(k.coords[0]) for k in (x.geoms if hasattr(x, 'geoms') else [x]) if k.geom_type == 'Point']
-        if not x: continue
-        e = max(x, key=lambda k: math.dist(k, c))
-        if not (p.contains(Point(e-d*7.5)) and p.contains(Point(e-d*10))): continue
-        for sl in (.16, .21, .27, .34):
-            for amp in (6.0, 0.0):
-                P = baja(e, d, yt, sl, amp)
-                if P and len(P)*3 > (best[0] if best else 110) and all(min(math.dist(q, h) for h in hh[::4]) > 9 for hh in hechas for q in P[::6]): best = (len(P)*3, P, e, d)
-    if not best: print('  torre', i, round(a), 'm: sin bajada libre', MOT.most_common(6)); MOT.clear(); continue
-    _, P, e, d = best; hechas.append(P); canal(P, 2.4, 'Torre de %d m' % round(a), COLT[nt % 5]); OCU += [(np.array((q[0], q[2])), 4.0) for q in P[::2] if q[1]-S1(q[0], q[2]) < 8]
-    t_ = e-d*9.6; yl = P[0][1]; caja('parkour', 'detalle', 'cl_tobo', (t_[0], yl-.14, t_[1]), (5.2, .28, 5.2), tuple(d), COLT[nt % 5], True); ascensor(e, [float(t_[0]), yl+.2, float(t_[1])], d)
+    if nst >= 2: break
+    c = np.array(p.centroid.coords[0]); b = np.vstack(anillos(p)); g = suelo(b[:, 0], b[:, 1]); yt = float(np.median(g[g > MAR+.2]) if (g > MAR+.2).any() else MAR+1)+a; Rt = float(np.hypot(*(b-c).T).max())
+    top = max(SUP(c[0]+math.cos(w_)*r_, c[1]+math.sin(w_)*r_) for w_ in np.arange(0, 6.28, .4) for r_ in (Rt*.5, Rt*.9, Rt+4, Rt+10)); top = min(top, yt+14)
+    ctx = {'rn': rt, 'C': c, 'Rt': Rt, 'y0': max(yt, top-.6)+1.0, 'ZC': ZC, 'torre': prep(p.buffer(4.2)), 'S1': S1, 'SUP': SUPM, 'esmar': esmar, 'MAR': MAR, 'OCU': OCU, 'pilar': pilar, 'meta': M_(800, 470)}
+    r_ = supertobo.haz(N, ctx, 'Súper tobogán de la torre de %d m' % round(a), COLT[nt % 5], 130)
+    if not r_: print('  torre', i, round(a), 'm: sin recorrido'); continue
+    d_, P, res = r_; TOB.append(d_); nst += 1; hechas.append([q[:3] for q in P]); OCU += [(np.array((q[0], q[2])), 5.0) for q in P[::2] if q[1]-S1(q[0], q[2]) < 8]; print('  SÚPER TOBOGÁN torre', round(a), 'm:', round(res['largo']), 'm, vueltas', res['vueltas'], 'saltos', res['saltos'], 'túneles', res['tuneles'], 'caídas', res['caidas'], 'al mar' if res['mar'] else 'a piscina en alto' if res['piscina'] else 'a tierra', 'obstáculos', len(d_['obst']), 'anillas', len(d_['anillas']))
+    ph = res['phi']; dr = np.array([math.cos(ph), math.sin(ph)]); y0 = ctx['y0']; r0, r1 = max(Rt-9, 2), res['Rh']+supertobo.HW; m_ = c+dr*(r0+r1)/2; caja('parkour', 'detalle', 'cl_tobo', (m_[0], y0-.14, m_[1]), (r1-r0, .28, 6.4), tuple(dr), COLT[nt % 5], True)      # pasarela de la azotea a la salida
+    for sg in (-1, 1): k_ = m_+np.array([-dr[1], dr[0]])*sg*3.1; caja('parkour', 'detalle', 'cl_aviso', (k_[0], y0+.5, k_[1]), (r1-r0, 1.0, .12), tuple(dr), (.5,.5,.5), True) if False else None
+    t_ = c+dr*(res['Rh']-supertobo.HW-2.6); ascensor(c+dr*(Rt+1), [float(t_[0]), y0+.2, float(t_[1])], dr)
+    if res['piscina']:                                       # final en alto: tope y placa para bajar a la calle
+        f_ = np.array(P[-1]); df = np.array([math.cos(f_[3]), math.sin(f_[3])]); k_ = np.array([f_[0], f_[2]]); caja('parkour', 'detalle', 'cl_tobo', (k_[0]+df[0]*1.1, f_[1]+.55, k_[1]+df[1]*1.1), (.3, 1.7, supertobo.HW*2+.4), tuple(df), COLT[nt % 5], True)
+        ascensor(k_, [float(k_[0]-df[0]*1.5), float(f_[1])+.1, float(k_[1]-df[1]*1.5)], df, True)
+if os.environ.get('SOLO_TOBO'): sys.exit()
 P = [T2(0, k) for k in np.arange(u1-2.0, u0+.6, -2.5)]; P = [(q[0], fp(*q)+.26, q[1]) for q in P if PER.buffer(-2.9).contains(Point(q))]      # por la gran placa solar
 if len(P) > 6:
     q = np.array([P[-1][0], P[-1][2]]); y = P[-1][1]; dn = -up; k = 0
