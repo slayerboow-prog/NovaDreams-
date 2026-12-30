@@ -490,14 +490,14 @@ func _reaccion(texto: String) -> Array:
 ## Se elige por lo que muestra de verdad cada captura (su ficha en el catálogo), no por su nombre.
 const ACTOS := {"s_demo": [
 	["senala_y_avisa", "espera"],            # «No te muevas. Mira al fondo.»: avisa y señala
-	["idle_talking", "idle_listening"],      # «Lo estoy mirando. Dime que es una montaña.»
+	["idle_talking", "habla_escucha"],      # «Lo estoy mirando. Dime que es una montaña.»
 	["reject", "habla_escucha"],             # «Las montañas no tienen manos.»: las manos por delante, que no
 	["confused", "espera"],                  # «¿Está vivo?»: la mano a la cabeza, sin entender
-	["encoge_hombros", "idle_listening"],    # «No lo sé…»: se encoge de hombros, y luego explica
+	["encoge_hombros", "habla_escucha"],    # «No lo sé…»: se encoge de hombros, y luego explica
 	["idle_talking", "habla_escucha"],       # «Pues tu cuento mide trescientos metros.»
 	["habla_explica", "espera"],             # «Y lleva ahí desde antes de que hubiera nadie…»
 	["idle_talking", "espera"],              # «¿Tienes miedo?»
-	["habla_explica", "idle_listening"],     # «Mucho. Pero de pequeño…»: lo cuenta despacio
+	["habla_explica", "habla_escucha"],     # «Mucho. Pero de pequeño…»: lo cuenta despacio
 	["idle_talking", "habla_escucha"],       # «Entonces vamos a verlo de cerca.»
 	["confused", "espera"],                  # «¿Así, sin plan?»
 	["encoge_hombros", "rie"]]}              # «El plan es no caernos.»: y el otro se ríe
@@ -546,7 +546,7 @@ func _capturas(quien: String, texto: String, gesto: String) -> void:
 		oye = String(escrita[k][1])
 	else:
 		dice = _elige(texto, gesto, String(_cov.cj) if habla_j else String(_cov.cs))
-		oye = ["idle_listening", "habla_escucha", "espera"][k % 3]
+		oye = ["habla_escucha", "habla_escucha", "espera"][k % 3]
 	var cat := Actuacion.catalogo()
 	if not cat.has(dice):
 		dice = "habla_explica"
@@ -572,10 +572,10 @@ func _sigue_capturas(quien: String) -> void:
 		return
 	var habla_j := quien == "MÁXIMO" or quien == "TÚ"
 	if _acto_j != null and _acto_j.activa() and _acto_j.acabada():
-		_cov.cj = "idle_talking" if habla_j else "idle_listening"
+		_cov.cj = "idle_talking" if habla_j else "habla_escucha"
 		_acto_j.pon(String(_cov.cj))
 	if "acto" in run.sebas and run.sebas.acto != null and run.sebas.acto.activa() and run.sebas.acto.acabada():
-		_cov.cs = "idle_listening" if habla_j else "idle_talking"
+		_cov.cs = "habla_escucha" if habla_j else "idle_talking"
 		run.sebas.actua(String(_cov.cs))
 
 func _suelta_capturas() -> void:
