@@ -782,10 +782,10 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 	var vivos := {}                       # actuando, los dedos no son de maniquí: cada uno con su curva, respiran y se abren al gesticular
 	if acto != null and acto.activa() and nuevo:
 		for sd: String in ["l", "r"]:
-			if not dedos_gesto.has(sd): vivos[sd] = [_dedos_de_acto(sd, get_process_delta_time()), clampf(acto.w, 0.0, 1.0)]
+			vivos[sd] = [_dedos_de_acto(sd, get_process_delta_time()), clampf(acto.w, 0.0, 1.0)]
 	for fb in _finger_bones:
 		var g: float = _mano.y if fb[4] else _mano.x
-		var dg = dedos_gesto.get("r" if fb[4] else "l", vivos.get("r" if fb[4] else "l"))
+		var dg = vivos.get("r" if fb[4] else "l", dedos_gesto.get("r" if fb[4] else "l"))      # actuando mandan los dedos de la actuación, no los del reposo
 		if dg != null:                    # gesticulando: cada dedo con su cierre
 			var qd: int = {"index": 0, "middle": 1, "ring": 2, "pinky": 3, "thumb": 4}.get(String(skeleton.get_bone_name(fb[0])).get_slice("_", 0), 1)
 			g = lerpf(g, float(dg[0][qd]) / (float(fb[3]) if qd < 4 else 1.0), float(dg[1]))
@@ -1113,10 +1113,10 @@ func _dedos_de_acto(sd: String, dt: float) -> Array:
 	var abre := lerpf(float(e[1]), smoothstep(0.22, 1.0, v), 1.0 - exp(-(9.0 if v > 0.22 else 1.8) * dt))      # se abre deprisa, se recoge despacio
 	var t := float(e[2]) + dt
 	_dedos_vivos[sd] = [p, abre, t]
-	var base := [0.20, 0.29, 0.37, 0.44, 0.16]                               # índice, corazón, anular, meñique, pulgar: la mano relajada cae en escalera
+	var base := [0.10, 0.15, 0.19, 0.23, 0.08]                               # índice, corazón, anular, meñique, pulgar: la mano relajada cae en escalera
 	var dedos := []
 	for k in 5:
-		var vive := 0.050 * sin(t * (0.61 + 0.13 * k) + k * 1.9) + 0.025 * sin(t * 1.7 + k)
+		var vive := 0.045 * sin(t * (0.61 + 0.13 * k) + k * 1.9) + 0.020 * sin(t * 1.7 + k)
 		dedos.append(clampf((float(base[k]) + vive) * (1.0 - 0.60 * abre), 0.03, 0.9))
 	return dedos
 

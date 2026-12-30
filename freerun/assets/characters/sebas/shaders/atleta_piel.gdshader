@@ -132,6 +132,7 @@ void fragment() {
 	SPECULAR = 0.35 * mix(1.0, COLOR.r, COLOR.a);      // en la cara COLOR.r es la sombra entre los labios
 	ROUGHNESS = mix(ROUGHNESS, mix(mix(0.62, 0.47, lab.w), 0.44, smoothstep(0.30, 0.80, pomulo)), humedo); SPECULAR = mix(SPECULAR, mix(mix(0.30, 0.46, lab.w), 0.48, smoothstep(0.30, 0.80, pomulo)), humedo);      // el de abajo, algo húmedo, como en sus fotos grasa_l = 1.0 - humedo;
 	ROUGHNESS = mix(ROUGHNESS, 0.30, 0.8 * panza); SPECULAR = mix(SPECULAR, 0.70, panza);
+	ROUGHNESS = mix(ROUGHNESS, 0.72, humedo); SPECULAR = mix(SPECULAR, 0.22, humedo);
 	if (humedo * lab.w * pomulo > 0.01) { float bj = bj_, xm = puesta.x * 1000.0 + 1.5;      // la luz de delante se rompe en los surcos del labio
 		float lu = dot(textureGrad(labio, luv, ldx, ldy).rgb, vec3(0.4)) / max(dot(textureLod(labio, luv, 5.0).rgb, vec3(0.4)), 0.01);
 		float gr = xm + 0.35 * sin(bj * 1400.0 + xm * 1.3), tira = 0.86 + 0.16 * sin(gr * 3.3 + 2.4 * sin(xm * 0.9)) + 0.10 * sin(gr * 7.9 + 1.0), fino = 0.5 + 0.5 * sin(bj * 9000.0 + 1.6 * sin(xm * 1.9));
