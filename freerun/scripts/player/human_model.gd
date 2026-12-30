@@ -744,11 +744,8 @@ func _junta_dedo(bi: int) -> Quaternion:
 	_juntas[bi] = q
 	return q
 
-func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
-	if skeleton == null:
-		return
-	_huesos_a_medida()
-	_corre = move_toward(_corre, maxf(maxf(zancada, zanc_w), sale_w) * (1.0 - clampf(grip, 0.0, 1.0)), (18.0 if pasando or sale_w > _corre else 6.0) * get_process_delta_time())
+## Huesos de los dedos con su giro de reposo y cuánto dobla cada falange
+func _dedos_lista() -> void:
 	if _finger_bones.is_empty():
 		for sd in ["l", "r"]:
 			for f in FINGERS:
@@ -760,6 +757,13 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 				var tb := skeleton.find_bone("thumb_0%d_%s" % [k, sd])
 				if tb >= 0:
 					_finger_bones.append([tb, skeleton.get_bone_rest(tb).basis.get_rotation_quaternion(), 0.0 if k == 1 else 0.6, 1.0, sd == "r"])
+
+func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
+	if skeleton == null:
+		return
+	_huesos_a_medida()
+	_corre = move_toward(_corre, maxf(maxf(zancada, zanc_w), sale_w) * (1.0 - clampf(grip, 0.0, 1.0)), (18.0 if pasando or sale_w > _corre else 6.0) * get_process_delta_time())
+	_dedos_lista()
 	# Manos y pies no los mueve ninguna articulación del BodyRig: su giro sobre el antebrazo / la
 	# pierna vuelve cada fotograma al de reposo. Sin esto, la muñeca doblada de un apoyo (kong,
 	# vault, palm) o del agarre se quedaba así para siempre (mano girada con la palma hacia fuera).
@@ -782,16 +786,17 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 	var vivos := {}                       # actuando, los dedos no son de maniquí: cada uno con su curva, respiran y se abren al gesticular
 	if acto != null and acto.activa() and nuevo:
 		for sd: String in ["l", "r"]:
-			if not dedos_gesto.has(sd): vivos[sd] = [_dedos_de_acto(sd, get_process_delta_time()), clampf(acto.w, 0.0, 1.0)]
+			vivos[sd] = [_dedos_de_acto(sd, get_process_delta_time()), clampf(acto.w, 0.0, 1.0)]
 	for fb in _finger_bones:
 		var g: float = _mano.y if fb[4] else _mano.x
-		var dg = dedos_gesto.get("r" if fb[4] else "l", vivos.get("r" if fb[4] else "l"))
+		var dg = vivos.get("r" if fb[4] else "l", dedos_gesto.get("r" if fb[4] else "l"))      # actuando mandan los dedos de la actuación, no los del reposo
 		if dg != null:                    # gesticulando: cada dedo con su cierre
 			var qd: int = {"index": 0, "middle": 1, "ring": 2, "pinky": 3, "thumb": 4}.get(String(skeleton.get_bone_name(fb[0])).get_slice("_", 0), 1)
 			g = lerpf(g, float(dg[0][qd]) / (float(fb[3]) if qd < 4 else 1.0), float(dg[1]))
 		var rel := lerpf(float(fb[3]), 1.0, smoothstep(0.4, 1.0, g))      # al cerrar el puño, todos por igual
 		var suelta := (1.0 - (palma.y if fb[4] else palma.x)) * (1.0 - smoothstep(0.5, 0.9, g))
 		suelta *= 1.0 - dedos_abanico      # dedos abiertos y separados (mano plantada en el suelo, mano de equilibrio)
+		if not vivos.is_empty(): suelta *= 1.0 - 0.50 * float((_dedos_vivos.get("r" if fb[4] else "l", [0, 0.0]) as Array)[1])      # gesticulando, al abrir la mano los dedos se separan
 		var junta: Quaternion = _junta_dedo(fb[0]) if nuevo else Quaternion.IDENTITY
 		skeleton.set_bone_pose_rotation(fb[0], Quaternion.IDENTITY.slerp(junta, suelta) * (fb[1] as Quaternion) * Quaternion(Vector3.RIGHT, FINGER_SIGN * float(fb[2]) * rel * g))
 	var sk_inv := skeleton.global_transform.affine_inverse()
@@ -1110,15 +1115,76 @@ func _dedos_de_acto(sd: String, dt: float) -> Array:
 	var e: Array = _dedos_vivos.get(sd, [p, 0.0, 0.0 if sd == "l" else 3.7])
 	var v := (p - (e[0] as Vector3)).length() / maxf(dt, 0.001)
 	if v > 6.0: v = 0.0                                                       # cambio de clip o de sitio: no es un gesto
-	var abre := lerpf(float(e[1]), smoothstep(0.22, 1.0, v), 1.0 - exp(-(9.0 if v > 0.22 else 1.8) * dt))      # se abre deprisa, se recoge despacio
+	var quiere := smoothstep(0.15, 0.85, v)
+	if mirada != null and mirada.habla.habla(): quiere = maxf(quiere, 0.7 * mirada.habla.acento)      # en la sílaba fuerte la mano se abre, como al recalcar
+	var abre := lerpf(float(e[1]), quiere, 1.0 - exp(-(10.0 if quiere > float(e[1]) else 1.6) * dt))      # se abre deprisa, se recoge despacio
 	var t := float(e[2]) + dt
 	_dedos_vivos[sd] = [p, abre, t]
-	var base := [0.20, 0.29, 0.37, 0.44, 0.16]                               # índice, corazón, anular, meñique, pulgar: la mano relajada cae en escalera
+	var base := [0.15, 0.21, 0.26, 0.31, 0.11]                               # índice, corazón, anular, meñique, pulgar: la mano relajada cae en escalera
 	var dedos := []
 	for k in 5:
-		var vive := 0.050 * sin(t * (0.61 + 0.13 * k) + k * 1.9) + 0.025 * sin(t * 1.7 + k)
-		dedos.append(clampf((float(base[k]) + vive) * (1.0 - 0.60 * abre), 0.03, 0.9))
+		var vive := 0.045 * sin(t * (0.61 + 0.13 * k) + k * 1.9) + 0.020 * sin(t * 1.7 + k)
+		dedos.append(clampf((float(base[k]) + vive) * (1.0 - 0.70 * pow(abre, 0.75 + 0.18 * k)), 0.015, 0.9))      # el índice se estira antes; el meñique, el último
+	if _senala_w > 0.01 and sd == senala_lado:                              # señalando: índice recto, los demás recogidos, el pulgar encima
+		var pose := [0.02, 0.78, 0.82, 0.84, 0.55]
+		for k in 5: dedos[k] = lerpf(float(dedos[k]), float(pose[k]), _senala_w)
 	return dedos
+
+## Señalar: en la biblioteca de capturas no hay ningún gesto de señalar de verdad, así que el brazo se lleva aquí hacia el
+## punto del mundo que diga la escena (`senala_a`), con el índice estirado. Vale encima de cualquier gesto de pie.
+var senala_a = null                        # Vector3 del mundo, o null = no señala
+var senala_lado := "r"
+var _senala_w := 0.0
+var _senala_p := Vector3.ZERO
+func _senala(dt: float) -> void:
+	if senala_a != null: _senala_p = senala_a
+	var quiere := 1.0 if senala_a != null else 0.0
+	_senala_w = lerpf(_senala_w, quiere, 1.0 - exp(-dt * (5.5 if quiere > _senala_w else 3.5)))
+	if _senala_w < 0.01: return
+	var ui := skeleton.find_bone("upperarm_" + senala_lado)
+	var li := skeleton.find_bone("lowerarm_" + senala_lado)
+	var hi := skeleton.find_bone("hand_" + senala_lado)
+	var mi := skeleton.find_bone("middle_01_" + senala_lado)
+	if ui < 0 or li < 0 or hi < 0: return
+	var w := smoothstep(0.0, 1.0, _senala_w)
+	var meta := skeleton.global_transform.affine_inverse() * _senala_p
+	var u := skeleton.get_bone_global_pose(ui)
+	var dir := (meta - u.origin).normalized()
+	dir = (dir + Vector3.DOWN * 0.10).normalized()                             # el brazo queda un poco por debajo de la línea del ojo
+	var l := skeleton.get_bone_global_pose(li)
+	var q := Quaternion((l.origin - u.origin).normalized(), dir)
+	skeleton.set_bone_global_pose(ui, Transform3D(Basis(Quaternion.IDENTITY.slerp(q, w)) * u.basis, u.origin))
+	l = skeleton.get_bone_global_pose(li)
+	var h := skeleton.get_bone_global_pose(hi)
+	q = Quaternion((h.origin - l.origin).normalized(), (dir + Vector3.UP * 0.12).normalized())      # el codo no llega a bloquearse
+	skeleton.set_bone_global_pose(li, Transform3D(Basis(Quaternion.IDENTITY.slerp(q, w)) * l.basis, l.origin))
+	if mi >= 0:
+		h = skeleton.get_bone_global_pose(hi)
+		var m := skeleton.get_bone_global_pose(mi)
+		q = Quaternion((m.origin - h.origin).normalized(), (meta - h.origin).normalized())
+		skeleton.set_bone_global_pose(hi, Transform3D(Basis(Quaternion.IDENTITY.slerp(q, w)) * h.basis, h.origin))
+	# La palma mira al suelo (un poco hacia dentro), como al señalar de verdad: sin esto el brazo llegaba retorcido, palma arriba.
+	# El giro se reparte entre brazo, antebrazo y muñeca para que ninguna articulación lo cargue entera.
+	var ii := skeleton.find_bone("index_01_" + senala_lado)
+	var pi_ := skeleton.find_bone("pinky_01_" + senala_lado)
+	if mi < 0 or ii < 0 or pi_ < 0: return
+	var rf := _reposo_global(mi).origin - _reposo_global(hi).origin
+	var signo := signf(rf.cross(_reposo_global(pi_).origin - _reposo_global(ii).origin).dot(Vector3.DOWN))      # en reposo la palma mira abajo
+	if signo == 0.0: signo = 1.0
+	for parte: Array in [[ui, 0.40], [li, 0.42], [hi, 0.18]]:
+		h = skeleton.get_bone_global_pose(hi)
+		var eje := (h.origin - skeleton.get_bone_global_pose(ui).origin).normalized()
+		var f := skeleton.get_bone_global_pose(mi).origin - h.origin
+		var n := f.cross(skeleton.get_bone_global_pose(pi_).origin - skeleton.get_bone_global_pose(ii).origin) * signo
+		n = (n - eje * n.dot(eje)).normalized()
+		var dentro := Vector3.RIGHT * (1.0 if senala_lado == "r" else -1.0) * -0.25
+		var quiero := Vector3.DOWN + dentro
+		quiero = (quiero - eje * quiero.dot(eje)).normalized()
+		if n.length() < 0.5 or quiero.length() < 0.5: return
+		var ang := n.signed_angle_to(quiero, eje)
+		var b0 := skeleton.get_bone_global_pose(parte[0])
+		var resto := 1.0 if parte[0] == hi else float(parte[1]) / (1.0 if parte[0] == ui else 0.60)
+		skeleton.set_bone_global_pose(parte[0], Transform3D(Basis(eje, ang * resto * w) * b0.basis, b0.origin))
 
 ## La cabeza de las capturas cabecea y se ladea más de lo que una persona hace hablando de pie: aquí se le deja una parte y un
 ## tope respecto al pecho, repartido entre cuello y cabeza. Los gestos que son de cabeza (asentir, reverencia, mirar) no se tocan.
@@ -1146,8 +1212,92 @@ func _calma_cabeza() -> void:
 	var esc := cab.basis.get_scale()
 	skeleton.set_bone_global_pose(ci, Transform3D(pecho * Basis(Quaternion.IDENTITY.slerp(d, f)) * rel0 * Basis.from_scale(esc), skeleton.get_bone_global_pose(ci).origin))
 
-func pule_acto() -> void:
+## Dedos de la actuación puestos directamente (el compañero no pasa por sync: copia tus huesos y luego actúa)
+func _dedos_acto_pon() -> void:
+	_dedos_lista()
+	var dt := get_process_delta_time()
+	var d := {"l": _dedos_de_acto("l", dt), "r": _dedos_de_acto("r", dt)}
+	for fb in _finger_bones:
+		var sd := "r" if fb[4] else "l"
+		var qd: int = {"index": 0, "middle": 1, "ring": 2, "pinky": 3, "thumb": 4}.get(String(skeleton.get_bone_name(fb[0])).get_slice("_", 0), 1)
+		var g := float(d[sd][qd])
+		var junta: Quaternion = _junta_dedo(fb[0]) if nuevo else Quaternion.IDENTITY
+		var suelta := (1.0 - smoothstep(0.5, 0.9, g)) * (1.0 - 0.50 * float((_dedos_vivos[sd] as Array)[1]))
+		skeleton.set_bone_pose_rotation(fb[0], Quaternion.IDENTITY.slerp(junta, suelta) * (fb[1] as Quaternion) * Quaternion(Vector3.RIGHT, FINGER_SIGN * float(fb[2]) * g))
+
+## Las capturas vienen de gente más baja de piernas: puestas en este cuerpo, de pie quedaban con las rodillas dobladas 20-45°
+## (agachados). De pie y con los dos pies en el suelo se sube la cadera hasta dejar la rodilla casi recta y se vuelven a
+## llevar los tobillos a donde estaban. Agachados, sentados, andando o con un pie en el aire no se toca.
+const RODILLA_DE_PIE := 0.16               # ~9°: lo que dobla una pierna relajada
+const RODILLA_PARTE := 0.30                # parte de lo que sobra que se deja
+var _estira := 0.0
+func _estira_piernas() -> void:
+	if acto == null: return
+	for k: String in ["andando", "walk", "run", "corre", "jog", "anda", "crawl", "sneak", "sigilo", "roll", "flip", "salta", "jump", "kick", "patada"]:
+		if acto.id.contains(k): return
+	var arriba := (skeleton.global_basis.orthonormalized().inverse() * Vector3.UP).normalized()
+	var pi := skeleton.find_bone("pelvis")
+	var hu := {}
+	var sube := 9.0
+	var w := 1.0
+	var alto := []
+	for sd: String in ["l", "r"]:
+		var ui := skeleton.find_bone("thigh_" + sd)
+		var li := skeleton.find_bone("calf_" + sd)
+		var fi := skeleton.find_bone("foot_" + sd)
+		if pi < 0 or ui < 0 or li < 0 or fi < 0: return
+		var u := skeleton.get_bone_global_pose(ui)
+		var l := skeleton.get_bone_global_pose(li)
+		var f := skeleton.get_bone_global_pose(fi)
+		var a := u.origin.distance_to(l.origin)
+		var b := l.origin.distance_to(f.origin)
+		if a < 0.01 or b < 0.01: return
+		var flex := (l.origin - u.origin).angle_to(f.origin - l.origin)
+		w *= 1.0 - smoothstep(0.85, 1.25, flex)                                 # agachado o sentado: es la postura, no un fallo
+		var quiere := minf(flex, RODILLA_DE_PIE + maxf(flex - RODILLA_DE_PIE, 0.0) * RODILLA_PARTE)
+		var d := sqrt(a * a + b * b + 2.0 * a * b * cos(quiere))
+		var v := u.origin - f.origin
+		var vy := v.dot(arriba)
+		var raiz := d * d - (v.length_squared() - vy * vy)
+		sube = minf(sube, (sqrt(raiz) - vy) if raiz > 0.0 else 0.0)
+		alto.append(f.origin.dot(arriba))
+		hu[sd] = [ui, li, fi, u, l, f, a, b]
+	w *= 1.0 - smoothstep(0.05, 0.11, absf(float(alto[0]) - float(alto[1])))      # un pie en el aire: está dando un paso
+	_estira = lerpf(_estira, clampf(sube, 0.0, 0.20) * w, 1.0 - exp(-get_process_delta_time() * 9.0))
+	if _estira < 0.0015: return
+	var p := skeleton.get_bone_global_pose(pi)
+	skeleton.set_bone_global_pose(pi, Transform3D(p.basis, p.origin + arriba * _estira))
+	for sd: String in hu:
+		var h: Array = hu[sd]
+		var u: Transform3D = h[3]
+		var f: Transform3D = h[5]
+		var a: float = h[6]
+		var b: float = h[7]
+		var ca := u.origin + arriba * _estira
+		var v := f.origin - ca
+		var dir := v.normalized()
+		var d := clampf(v.length(), absf(a - b) + 0.02, (a + b) * 0.999)
+		var polo := (h[4] as Transform3D).origin - u.origin
+		polo = polo - dir * polo.dot(dir)
+		if polo.length() < 0.003: polo = skeleton.get_bone_global_pose(pi).basis.z
+		polo = (polo - dir * polo.dot(dir)).normalized()
+		var co := clampf((a * a + d * d - b * b) / (2.0 * a * d), -1.0, 1.0)
+		var rod := ca + dir * (a * co) + polo * (a * sqrt(maxf(1.0 - co * co, 0.0)))
+		var esc_u := u.basis.get_scale()
+		var gu := Basis(Quaternion(((h[4] as Transform3D).origin - u.origin).normalized(), (rod - ca).normalized())) * u.basis.orthonormalized()
+		skeleton.set_bone_global_pose(h[0], Transform3D(gu * Basis.from_scale(esc_u), ca))
+		var l2 := skeleton.get_bone_global_pose(h[1])
+		var f2 := skeleton.get_bone_global_pose(h[2])
+		var esc_l := l2.basis.get_scale()
+		var gl := Basis(Quaternion((f2.origin - l2.origin).normalized(), (f.origin - l2.origin).normalized())) * l2.basis.orthonormalized()
+		skeleton.set_bone_global_pose(h[1], Transform3D(gl * Basis.from_scale(esc_l), l2.origin))
+		skeleton.set_bone_global_pose(h[2], Transform3D(f.basis, skeleton.get_bone_global_pose(h[2]).origin))
+
+func pule_acto(con_dedos := false) -> void:
 	if skeleton == null: return
+	_senala(get_process_delta_time())
+	if con_dedos: _dedos_acto_pon()
+	_estira_piernas()
 	_calma_claviculas()
 	_calma_cabeza()
 	_manos_fuera()
