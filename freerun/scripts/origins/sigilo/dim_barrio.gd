@@ -20,6 +20,7 @@ const PLAN := [[0.0, -1.0, ""], [0.0, -16.6, "f0"], [0.0, -31.6, "f0"], [0.0, -4
 	[0.0, -92.0, ""], [0.0, -99.0, "f2"], [0.0, -119.5, "f2"], [0.0, -136.0, ""], [5.0, -148.6, "bus"], [5.0, -167.4, ""], [2.0, -169.5, ""], [0.0, -172.5, ""], [0.0, -177.5, ""]]
 var focos: Array = []                    # [{suelo: Vector3, de: Vector3, r, z0, z1, cono, charco, luz}]
 var refugios: Array[AABB] = []           # dentro de estos huecos no te ven (cobertizos, sitios calientes, el pasaje)
+var _abierta := false
 var fase := 0                            # 0 la bajada · 1 el rastreador · 2 escuchando · 3 los tejados · 4 la cornisa · 5 dentro
 var bus_x := -999.0
 var _t := 0.0
@@ -433,6 +434,18 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 	bus_x = -60.0 + u * 11.0 if u < 10.9 else -999.0
 	_bus.position = Vector3(clampf(bus_x, -90.0, 90.0), -4.5, -189.0)
 	_bus.visible = bus_x > -90.0 and bus_x < 62.0
+	var pe := run.pelicula
+	if not _abierta:
+		# apertura: el barrio desde arriba con los rayos buscando, lo que se dicen en la terraza, y la bajada que les espera
+		_abierta = true
+		var j := pe.j()
+		pe.rueda("m4_apertura", [
+			pe.general(j + Vector3(20, 22, 16), j + Vector3(9, 12, 9), j + Vector3(0, -4, -40), 5.5, 16.0),
+			{"cobertura": "k_19"},
+			pe.espaldas(3.4, 24.0, 0.9, 3.0, 40.0, -4.0)],
+			func() -> void:
+				run.charla.dichas.erase("k_20")
+				run.charla.di("k_20"))
 	# en qué tramo va
 	if fase == 0 and p.z < -44.0:
 		fase = 1
@@ -441,8 +454,12 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 		run.titulo.muestra("EL RASTREADOR")
 	elif fase == 1 and p.z < -90.5:
 		fase = 2
-		run.charla.di("k_22", true)
 		run.hud.objective("LO QUE BUSCAN", "Escucha. Luego, sigue por el pasaje")
+		# desde lo oscuro del pasaje, hacia los dos que hablan tras la reja: la cámara se acerca mientras dura lo que dicen
+		var sq := position + Vector3(4.2, 1.3, -95.1)
+		pe.rueda("m4_escucha", [
+			{"dura": 7.0, "mm": [28.0, 36.0], "mano": 0.008, "charla": "k_22", "espera": true, "de": [position + Vector3(-1.6, 1.7, -90.6), sq], "a": [position + Vector3(-0.6, 1.55, -91.6), sq]},
+			pe.dos(2.8, 50.0, -1.0, 2.6, 0.3)])
 	elif fase == 2 and p.z < -100.5:
 		fase = 3
 		run.charla.di("k_23", true)
@@ -456,7 +473,9 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 		fase = 5
 		run.hud.objective("DENTRO", "La reja de las alcantarillas")
 		run.son("a_salvo", ["chime", 0.9, 0.9])
-		run.termina()
+		# el último plano: la cámara sube desde la reja y deja el barrio con los rayos todavía buscando
+		var w := position + REJA
+		pe.rueda("m4_final", [pe.general(w + Vector3(3, 2.2, 5), w + Vector3(8, 16, 18), position + Vector3(0, 2, -120), 6.0, 14.0)], func() -> void: run.termina())
 	if fase >= 5:
 		return
 	# ¿os ve algún rayo?

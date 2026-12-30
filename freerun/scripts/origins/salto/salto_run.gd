@@ -33,6 +33,7 @@ var _velo: ColorRect
 var _humano_antes: HumanModel            # el aspecto que traía el jugador (se le devuelve al salir)
 var sebas: Companero                     # Sebastián, que viene contigo
 var titulo: TituloCine                   # rótulos de película
+var pelicula: Pelicula                   # el director de las escenas de película
 var _velo_a := 0.0
 var _at := {}                            # aterrizaje de película en curso
 const T_MORTAL := 0.82                  # lo que tarda el mortal de entrada del atleta, con un pelo de margen
@@ -287,9 +288,15 @@ func _pon_destello() -> void:
 	_capa.add_child(_velo)
 	titulo = TituloCine.new()
 	_capa.add_child(titulo)
+	pelicula = Pelicula.new()
+	pelicula.run = self
+	_capa.add_child(pelicula)
 
 func _teardown() -> void:
 	SaveData.save()
+	if is_instance_valid(pelicula) and pelicula.activa:
+		pelicula._fin = Callable()
+		pelicula._acaba(true)
 	player.guia = Vector3.INF
 	if game.get_tree().physics_frame.is_connected(_antes_de_mover):
 		game.get_tree().physics_frame.disconnect(_antes_de_mover)
@@ -366,6 +373,7 @@ func tick(dt: float) -> void:
 	var p: Vector3 = player.global_position
 	var lp := p - act.position
 	_velo_a = 0.0
+	pelicula.tick(dt)
 	act.vive(dt, lp, self)
 	if is_instance_valid(sebas):
 		# cae a tu lado y a la vez que tú: en El Entre y al llegar del cielo a un mundo (si fuera con retraso, se quedaría colgado)
@@ -389,7 +397,7 @@ func tick(dt: float) -> void:
 		_fall()
 	if _fin_t >= 0.0 and not _hecho:
 		_fin_t += dt
-		if _fin_t > 2.0 and not charla.hablando():
+		if _fin_t > 2.0 and not charla.hablando() and not pelicula.activa:
 			_acaba()
 
 func _mira_portal(p: Vector3) -> void:
@@ -520,6 +528,20 @@ func camara(pos: Vector3, mira: Vector3, fov: float, rap: float, dt: float, lade
 		var b := Basis.looking_at(d.normalized(), arriba) * Basis(Vector3.BACK, ladeo)
 		cine.global_transform.basis = cine.global_transform.basis.orthonormalized().slerp(b.orthonormalized(), k)
 	cine.fov = lerpf(cine.fov, fov, k)
+
+## Coloca la cámara de cine de golpe (un corte): la usa el director de las escenas
+func camara_plano(pos: Vector3, mira: Vector3, fov: float, ladeo := 0.0) -> void:
+	if not _cine:
+		cine.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		cine.make_current()
+		_cine = true
+	_yaw_fijo = true
+	cine.global_position = pos
+	var d := mira - pos
+	if d.length() > 0.01:
+		var arriba := Vector3.FORWARD if absf(d.normalized().y) > 0.96 else Vector3.UP
+		cine.global_transform.basis = Basis.looking_at(d.normalized(), arriba) * Basis(Vector3.BACK, ladeo)
+	cine.fov = fov
 
 ## Devuelve la imagen a la cámara del juego, colocada ya detrás del atleta
 func camara_fuera() -> void:

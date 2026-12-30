@@ -15,6 +15,7 @@ const PUERTA := Vector3(0.0, -8.6, -193.0)     # la puerta de la escalera por la
 const ZONA := [-153.0, -175.0]                  # entre estas z barre el foco del helicóptero
 const R_FOCO := 3.1
 const VUELO := 3.4                              # lo que tarda en cruzar el cielo
+var _abierta := false
 var fase := 0                           # 0 entrenando · 1 el meteorito en el aire · 2 ha caído · 3 cubo encontrado · 4 la huida · 5 a salvo
 var foco := Vector3.ZERO                # dónde da ahora el foco del helicóptero (en las medidas de este mundo)
 var _visto := 0.0
@@ -391,26 +392,32 @@ func piloto(_p: Vector3) -> Vector2:
 func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 	_t += dt
 	viva.vive(dt, p)
+	var pe := run.pelicula
 	match fase:
 		0:
+			if not _abierta:
+				# apertura: Barcelona en naranja desde lo alto; la cámara baja y se pone detrás de quien juega
+				_abierta = true
+				var j := pe.j()
+				pe.rueda("m1_apertura", [
+					pe.general(j + Vector3(30, 36, 34), j + Vector3(10, 11, 20), j + Vector3(0, 0, -45), 6.0, 18.0),
+					{"dura": 2.6, "mm": [24.0, 28.0], "de": [j + Vector3(2.2, 3.0, 7.0), j + Vector3(0, 1.4, -14)], "a": [j + Vector3(0.5, 1.9, 3.8), j + Vector3(0, 1.3, -12)]}])
 			if p.z < -9.0:
 				run.charla.di("k_02")
 			if _antena < 0.0 and p.z < -31.0 and p.y > 0.8:
 				# la antena: se paran en lo más alto, de espaldas, con la ciudad encendiéndose delante
 				_antena = 0.0
-				run.toma_mando({})
-				run.charla.di("k_03", true)
 				run.hud.objective("LA ANTENA", "Lo más alto del barrio")
-			if _antena >= 0.0:
-				_antena += dt
-				run.camara(position + p + Vector3(1.9, 1.5, 3.8), position + p + Vector3(-0.4, 2.2, -30.0), 58.0, 2.5, dt)
-				if _antena > 2.6 and not run.charla.hablando():
+				# plano americano de los dos arriba del todo, la conversación en plano y contraplano, y la grúa que sube
+				# por detrás de ellos hacia el cielo, que es por donde viene
+				pe.rueda("m1_antena", [pe.espaldas(3.6, 28.0, 0.5, 3.6, 60.0, 5.0), {"cobertura": "k_03"}, pe.espaldas(4.6, [24.0, 18.0], 1.8, 3.2, 70.0, 22.0)], func() -> void:
 					fase = 1
 					_mt = 0.0
 					_bola.visible = true
+					run.toma_mando({})
 					run.tiembla(0.5, 0.6)
 					run.son("meteorito_viene", ["whoosh", 1.0, 0.45])
-					run.hud.objective("¿QUÉ ES ESO?", "Esa no pasa. Esa viene")
+					run.hud.objective("¿QUÉ ES ESO?", "Esa no pasa. Esa viene"))
 		1:
 			_vuela(dt, p, run)
 		2, 3:
@@ -418,13 +425,18 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 			if fase == 2 and p.distance_to(CRATER) < 2.4 and p.y < CRATER.y + 1.0:
 				fase = 3
 				_f3 = 0.0
-				run.charla.di("k_05", true)
 				run.hud.objective("EL CUBO", "No es una piedra")
 				run.destello(0.5, 0.8)
 				run.son("cubo", ["chime", 1.0, 0.6])
+				# a ras de tierra, entre el humo, hacia lo que brilla en el fondo; lo que dicen; y una vuelta despacio al cubo
+				var c := position + CRATER
+				pe.rueda("m1_crater", [
+					{"dura": 4.6, "mm": 24.0, "mano": 0.012, "de": [c + Vector3(4.6, 3.0, 6.6), c + Vector3(0, 0.6, 0)], "a": [c + Vector3(2.7, 1.3, 3.8), c + Vector3(0, 0.45, 0)]},
+					{"cobertura": "k_05"},
+					pe.orbita(c + Vector3(0, 0.4, 0), 1.5, 0.5, 1.5, 0.7, 4.2, 50.0)])
 			if fase == 3:
 				_f3 += dt
-				if _f3 > 4.0 and not run.charla.hablando() or _f3 > 90.0:
+				if (_f3 > 4.0 and not run.charla.hablando() or _f3 > 90.0) and not pe.activa:
 					_empieza_huida(run)
 		4:
 			_arde(dt)
@@ -433,7 +445,9 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 				fase = 5
 				run.hud.objective("A SALVO", "Escaleras abajo, con el cubo")
 				run.son("a_salvo", ["chime", 0.9, 0.9])
-				run.termina()
+				# el último plano: la grúa se va hacia arriba y deja el barrio con el foco todavía buscando
+				var w := position + PUERTA
+				pe.rueda("m1_final", [pe.general(w + Vector3(5, 5, 9), w + Vector3(13, 30, 26), position + Vector3(0, -4, -150), 6.0, 14.0)], func() -> void: run.termina())
 		5:
 			_arde(dt)
 			_helicoptero(dt, p, null)
@@ -608,9 +622,13 @@ func _empieza_huida(run: SaltoRun) -> void:
 	meta = "Que no os coja la luz"
 	run.tiembla(0.4, 1.4)
 	run.son("helicoptero", ["whoosh", 0.9, 0.35])
-	run.charla.di("k_06", true)
 	run.hud.objective("A CASA", "Por el boquete del fondo y andamio abajo. Que no os coja el foco")
-	run.titulo.muestra("A CASA")
+	# se miran: plano corto de los dos, y un contrapicado con el cielo, que es de donde viene el ruido
+	var pe := run.pelicula
+	pe.rueda("m1_huida", [
+		pe.dos(2.8, 50.0, -1.0, 3.4, 0.5).merged({"charla": "k_06", "mano": 0.02}),
+		{"dura": 2.6, "mm": 24.0, "mano": 0.03, "de": func() -> Array: return [pe.medio() + pe.frente() * 2.3 + Vector3.UP * 0.35, pe.medio() + Vector3.UP * 1.7], "a": func() -> Array: return [pe.medio() + pe.frente() * 2.9 + Vector3.UP * 0.3, pe.medio() + Vector3.UP * 2.0]}],
+		func() -> void: run.titulo.muestra("A CASA"))
 
 ## El helicóptero da vueltas sobre la nave y barre la cubierta con el foco. Si la luz os tiene un segundo, se acabó.
 func _helicoptero(dt: float, p: Vector3, run: SaltoRun) -> void:

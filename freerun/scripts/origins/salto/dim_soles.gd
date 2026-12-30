@@ -177,8 +177,21 @@ func rehace() -> void:
 		(q.n as Node3D).visible = true
 		(q.n as Node3D).process_mode = Node.PROCESS_MODE_INHERIT
 
+var _revelado := false
+var _pie_t := 0.0
 func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 	vida.vive(dt, p)
+	if not _revelado and run._at.is_empty() and run._pre.is_empty() and run.player.state == PlayerController.State.GROUND:
+		_pie_t += dt
+		if _pie_t > 0.4:
+			# recién caídos: la grúa sube por detrás de los dos y descubre al Ancestral; luego, él solo; luego, sus caras
+			_revelado = true
+			var pe := run.pelicula
+			var anc := position + Vector3(0, 150.0, -590.0)
+			pe.rueda("s2_ancestral", [
+				{"dura": 6.5, "mm": [20.0, 14.0], "de": func() -> Array: return [pe.medio() - pe.frente() * 2.6 + Vector3.UP * 1.3, pe.medio() + pe.frente() * 40.0 + Vector3.UP * 6.0], "a": func() -> Array: return [pe.medio() - pe.frente() * 4.6 + Vector3.UP * 4.2, anc]},
+				{"dura": 5.5, "mm": [35.0, 50.0], "de": [position + Vector3(-42.0, 22.0, -10.0), anc], "a": [position + Vector3(-34.0, 30.0, -70.0), anc + Vector3(0, 10, 0)]},
+				pe.dos(3.0, 50.0, 1.0, 3.6, 0.5)])
 	if p.z < -73.0 and p.y > -0.5:
 		run.charla.di("s_pilares")
 	for q: Dictionary in tramos:

@@ -31,7 +31,7 @@ func _ready() -> void:
 	var graba := a.has("video")
 	var de := int(a.get("de", 0))
 	var hasta := int(a.get("a", 1 << 30))
-	if graba:
+	if graba or a.has("cine"):
 		RenderingServer.render_loop_enabled = false      # sin GPU: solo dibuja el trozo que se graba (pide --fixed-fps 60)
 	else:
 		game.camera.set_process(false)
@@ -52,6 +52,12 @@ func _ready() -> void:
 	while f < 60 * 420 and not run._hecho and quieto < 60 * 14:
 		await get_tree().physics_frame
 		f += 1
+		if a.has("cine"):                                # solo dibuja (y guarda una imagen de cuando en cuando) mientras hay escena de película
+			var rod: bool = run.pelicula.activa
+			RenderingServer.render_loop_enabled = rod and f % 40 >= 34
+			if rod and f % 40 == 39:
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_jpg("%s/%s_%05d.jpg" % [a.cine, run.pelicula.nombre, f], 0.88)
 		if graba:
 			if f > hasta: break
 			if f >= de - 6: RenderingServer.render_loop_enabled = true
@@ -78,6 +84,8 @@ func _ready() -> void:
 	check("La misión se da por completada y se guarda", run._hecho and bool(SaltoRun.hecho_de(MeteoritoRun.REG_M).get("done", false)), "%.0f s de juego" % (f / 60.0))
 	check("El piloto la pasa sin atascarse", run.falls <= 4, "%d caídas o veces visto" % run.falls)
 	check("Nunca se estampa: las bajadas son de verdad", not estados.has("Caída"), str(estados.keys()))
+	var rod: Dictionary = run.pelicula.rodadas
+	check("Las cinco escenas de película se ruedan enteras y devuelven el mando", rod.get("m1_apertura", 0) == 2 and rod.get("m1_antena", 0) == 3 and rod.get("m1_crater", 0) == 3 and rod.get("m1_huida", 0) == 2 and rod.get("m1_final", 0) == 1 and not run.pelicula.activa, str(rod))
 	print("%d bien, %d mal" % [bien, mal])
 	get_tree().quit(1 if mal > 0 else 0)
 
