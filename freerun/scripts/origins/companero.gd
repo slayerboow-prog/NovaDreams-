@@ -172,6 +172,18 @@ func _en(t: float) -> Dictionary:
 	var tramo := float(b.t) - float(a.t)
 	return _mezcla(a, b, 0.0 if tramo <= 0.0 else clampf((t - float(a.t)) / tramo, 0.0, 1.0))
 
+## Parado a tu lado te mira a la cara (y la cabeza se vuelve un poco); en marcha, al frente. Nunca a la cámara: no es
+## quien juega. Si una escena le ha puesto otro sitio al que mirar, se respeta.
+var _mi_sitio: Variant = null
+func _mira_al_jugador(p: Vector3, yo: Vector3) -> void:
+	if not is_instance_valid(mirada): return
+	mirada.a_camara = false
+	mirada.vuelta = 0.5
+	if mirada.sitio != null and (_mi_sitio == null or not (mirada.sitio as Vector3).is_equal_approx(_mi_sitio)): return
+	var d := Vector2(p.x - yo.x, p.z - yo.z).length()
+	_mi_sitio = p + Vector3.UP * 1.66 if _para > 0.5 and d > 0.5 and d < 7.0 and absf(p.y - yo.y) < 1.2 else null
+	mirada.sitio = _mi_sitio
+
 func _pon(f: Dictionary, sitio: Transform3D) -> void:
 	cuerpo.global_transform = sitio
 	rig.transform = f.r
@@ -284,6 +296,7 @@ func vive(dt: float, cayendo: bool) -> void:
 			var mira := Basis.looking_at(hacia.normalized().lerp(-x.basis.z, 0.45).normalized(), Vector3.UP)
 			x.basis = x.basis.orthonormalized().slerp(mira, smoothstep(0.0, 1.0, _para) * 0.9)
 	_pon(c, x)
+	_mira_al_jugador(p, x.origin)
 	# si queda pegado a la cámara (va detrás por un paso estrecho), no se dibuja: no tapa
 	var cam := get_viewport().get_camera_3d()
 	if cam:

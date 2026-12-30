@@ -230,6 +230,9 @@ func _premium(n: String) -> Material:
 	match n:
 		"piel":
 			mat_piel = _sh("piel", {"mugre": "mugre.png", "color": "piel.jpg", "mapa_n": "piel_n.jpg", "mapa_m": "piel_m.png"})
+			if ResourceLoader.exists(DIR_AT + "poros.png"):
+				mat_piel.set_shader_parameter("poros", _tex("poros.png"))
+				mat_piel.set_shader_parameter("poro", 1.0)
 			if mio:
 				for t in [["rostro", "rostro.jpg"], ["rostro_n", "rostro_n.jpg"], ["con_rostro", 1.0]]:
 					mat_piel.set_shader_parameter(t[0], _tex(t[1]) if t[1] is String else t[1])
