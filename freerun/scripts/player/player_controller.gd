@@ -372,6 +372,7 @@ func respawn() -> void:
 	balance_w = 0.0
 	facing = spawn_facing
 	tricks.reset()
+	caida_l.suelta()
 	stun = 0.0
 	jump_load = 0.0
 	zancada.corta()
@@ -437,6 +438,8 @@ func _set_state(s: int) -> void:
 		_set_capsule(CAPSULE_HEIGHT)
 	if s != State.GROUND:
 		subida.act = false
+	if s in [State.SWIM, State.HANG, State.CRASH]:
+		caida_l.suelta()                     # el vuelo acabó sin pisar suelo (al agua, a un borde): la próxima caída no es «de héroe»
 		rail = {}
 	if s != State.AIR:
 		rail_hop = {}
