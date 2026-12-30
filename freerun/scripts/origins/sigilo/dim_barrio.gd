@@ -30,6 +30,9 @@ var _dron: Node3D
 var _bus: Node3D
 var _saq: Array = []
 var _r := RandomNumberGenerator.new()
+var viva: CiudadViva
+var _pint := 0
+const PINTURAS := [Color(0.93, 0.86, 0.72), Color(0.90, 0.74, 0.58), Color(0.82, 0.80, 0.76), Color(0.94, 0.80, 0.66), Color(0.78, 0.74, 0.66), Color(0.92, 0.88, 0.80)]
 
 func levanta() -> void:
 	titulo = "BARCELONA · DE MADRUGADA"
@@ -43,12 +46,21 @@ func levanta() -> void:
 		ruta.append(Vector2(q[0], q[1]))
 	_r.seed = 20270104
 	o = DimObra.new(self)
+	viva = CiudadViva.new()
+	add_child(viva)
+	viva.monta(o, 20270105)
 	_bajada()
 	_patio_de_manzana()
 	_pasaje()
 	_tejados()
 	_cornisa()
 	_ciudad()
+	# vida: palomas dormidas en el patio, humo en un par de chimeneas y un avión que cruza
+	viva.palomas(Vector3(-2.6, 0.0, -57.8), 6)
+	viva.palomas(Vector3(2.4, 1.0, -106.0), 8)
+	viva.humo(Vector3(4.2, 3.0, -127.0))
+	viva.humo(Vector3(-4.4, 3.0, -108.0))
+	viva.avion()
 	tris = o.acaba()
 	_haz_focos()
 	_haz_bus()
@@ -56,22 +68,24 @@ func levanta() -> void:
 		"sol_a": Vector3(-0.5, 0.7, -1.0), "sol_a_c": Vector3(0.80, 0.86, 1.0), "sol_a_t": 0.030, "estrellas": 1.0, "nubes": 0.32, "nube_c": Vector3(0.30, 0.20, 0.36)},
 		Color(0.50, 0.50, 0.78), 1.45, Color(0.12, 0.10, 0.18), 0.0020)
 	sol(Vector3(-0.5, 0.7, -1.0), Color(0.62, 0.72, 1.0), 1.45)
+	sol(Vector3(0.6, 0.35, 0.7), Color(0.66, 0.42, 1.0), 0.55)             # el resplandor violeta de las naves, por detrás
 
 # ------------------------------------------------------------------ la obra
 
-func _cuerpo(z0: float, z1: float, y: float, tono: Color) -> void:
-	o.b(-SEMI, -26.0, z1, SEMI, y - 0.4, z0, "revoco", false, tono)
+func _cuerpo(z0: float, z1: float, y: float, _tono: Color) -> void:
+	_pint += 1
+	o.b(-SEMI, -26.0, z1, SEMI, y - 0.4, z0, "fachada", false, PINTURAS[_pint % PINTURAS.size()] * 0.85)
 
 func _pretiles(z0: float, z1: float, y: float, alto := 1.1) -> void:
 	for s: float in [-1.0, 1.0]:
-		o.b(s * SEMI - 0.15 * (s + 1.0), y, z1, s * SEMI + 0.15 * (1.0 - s), y + alto, z0, "revoco", true, Color(0.6, 0.58, 0.58))
+		o.b(s * SEMI - 0.15 * (s + 1.0), y, z1, s * SEMI + 0.15 * (1.0 - s), y + alto, z0, "fachada", true, PINTURAS[_pint % PINTURAS.size()] * 0.9)
 
 ## Cobertizo: cuatro pies y un techo de chapa. Debajo no te ve nadie.
 func _cobertizo(c: Vector3, t: Vector3) -> void:
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:
 			o.barra(c + Vector3(sx * t.x * 0.5, 0, sz * t.z * 0.5), c + Vector3(sx * t.x * 0.5, t.y, sz * t.z * 0.5), 0.04, "hierro", false)
-	o.caja(c + Vector3(0, t.y + 0.04, 0), Vector3(t.x + 0.5, 0.08, t.z + 0.5), "hierro", false, Color(2.2, 2.4, 2.8), Basis(Vector3.RIGHT, 0.05))
+	o.caja(c + Vector3(0, t.y + 0.04, 0), Vector3(t.x + 0.5, 0.08, t.z + 0.5), "chapa", false, Color(1.1, 1.15, 1.25), Basis(Vector3.RIGHT, 0.05))
 	o.caja(c + Vector3(0, 0.012, 0), Vector3(t.x, 0.012, t.z), "signo", false, DimObra.brillo(Color(0.35, 0.9, 0.6), 0.35))       # la sombra segura, marcada
 	refugios.append(AABB(c - Vector3(t.x * 0.5, 0.3, t.z * 0.5), Vector3(t.x, t.y + 0.3, t.z)))
 
@@ -79,7 +93,7 @@ func _bajada() -> void:
 	for i in BAJADA.size():
 		var q: Array = BAJADA[i]
 		var tono := Color(0.58, 0.55, 0.56) * _r.randf_range(0.85, 1.05)
-		o.b(-SEMI, float(q[2]) - 0.4, q[1], SEMI, q[2], q[0], "ladrillo", true, Color(0.9, 0.6, 0.5) * _r.randf_range(0.8, 1.0))
+		o.b(-SEMI, float(q[2]) - 0.4, q[1], SEMI, q[2], q[0], "teja", true, Color(1.0, 0.95, 0.9) * _r.randf_range(0.85, 1.05))
 		_cuerpo(q[0], q[1], q[2], tono)
 		_pretiles(q[0], q[1], q[2])
 		if i % 2 == 1:                                     # una bombilla de galería cada dos terrazas
@@ -91,11 +105,11 @@ func _bajada() -> void:
 				o.caja(Vector3(s * (SEMI - 0.9), float(q[2]) + 0.25, lerpf(q[0], q[1], 0.5)), Vector3(0.5, 0.5, 0.5), "ladrillo", true, Color(0.8, 0.5, 0.4))
 				o.caja(Vector3(s * (SEMI - 0.9), float(q[2]) + 0.75, lerpf(q[0], q[1], 0.5)), Vector3(0.6, 0.6, 0.6), "pintada", false, Color(0.12, 0.34, 0.16))
 			if i % 2 == 0:
-				o.barra(Vector3(s * 2.0, float(q[2]) + 1.9, q[0]), Vector3(s * 2.0, float(q[2]) + 1.9, q[1]), 0.006, "hierro", false)      # cuerda de tender
-				for k in 3:
-					o.caja(Vector3(s * 2.0, float(q[2]) + 1.5, lerpf(q[0], q[1], 0.25 + k * 0.25)), Vector3(0.02, 0.75, 0.5), "tela", false, Color.from_hsv(_r.randf(), 0.25, 0.92))
+				viva.tendedero(Vector3(s * 3.4, float(q[2]) + 1.9, float(q[0]) - 0.4), Vector3(s * 3.4, float(q[2]) + 1.9, float(q[1]) + 0.4), 4)      # cuerda de tender, con la ropa al aire
 	# la casa de Sebastián, detrás: la fachada con su ventana abierta y luz dentro
-	o.b(-SEMI, 12.0, 6.0, SEMI, 20.0, 6.4, "revoco", true, Color(0.62, 0.58, 0.56))
+	o.b(-SEMI, 12.0, 6.0, SEMI, 20.0, 6.4, "fachada", true, PINTURAS[0])
+	viva.ventanas(Vector3(-3.4, 16.0, 5.99), Vector3(0, 0, -1), 4.6, 8.0, 0.6, true)
+	viva.ventanas(Vector3(3.4, 16.0, 5.99), Vector3(0, 0, -1), 4.6, 8.0, 0.6, true)
 	o.caja(Vector3(0, 13.1, 5.98), Vector3(1.4, 2.1, 0.04), "luz", false, DimObra.brillo(Color(0.62, 0.36, 1.0), 0.9))                 # el cubo, que no se apaga
 	luz(Vector3(0, 13.4, 4.6), Color(0.62, 0.40, 1.0), 1.6, 8.0)
 	# dos cobertizos donde esperar a que pase el rayo
@@ -107,7 +121,8 @@ func _bajada() -> void:
 func _aire(c: Vector3) -> void:
 	# batería de máquinas de aire: echan calor. Pegado a ellas, el rastreador no distingue a nadie
 	for k in 3:
-		o.b(c.x - 0.5, 0.0 + k * 0.82, c.z - 0.45, c.x + 0.5, 0.78 + k * 0.82, c.z + 0.45, "hierro", true, Color(3.0, 3.1, 3.3))
+		o.b(c.x - 0.5, 0.0 + k * 0.82, c.z - 0.45, c.x + 0.5, 0.78 + k * 0.82, c.z + 0.45, "chapa", true, Color(1.25, 1.28, 1.3))
+		o.cil(Vector3(c.x - signf(c.x) * 0.515, 0.39 + k * 0.82, c.z), 0.28, 0.03, "metalp", false, Basis(Vector3.BACK, PI * 0.5), 14)
 		o.caja(Vector3(c.x - signf(c.x) * 0.51, 0.4 + k * 0.82, c.z), Vector3(0.03, 0.5, 0.6), "luz", false, DimObra.brillo(Color(1.0, 0.5, 0.2), 1.3))
 	luz(Vector3(c.x - signf(c.x) * 1.2, 1.1, c.z), Color(1.0, 0.55, 0.25), 1.6, 4.5)
 	o.caja(Vector3(c.x - signf(c.x) * 1.25, 0.012, c.z), Vector3(1.9, 0.012, 2.6), "signo", false, DimObra.brillo(Color(1.0, 0.55, 0.2), 0.5))
@@ -115,12 +130,11 @@ func _aire(c: Vector3) -> void:
 
 func _patio_de_manzana() -> void:
 	# el suelo del patio, las traseras de las casas a los lados y lo que hay por medio
-	o.b(-SEMI, -0.5, -90.0, SEMI, 0.0, -44.0, "losa", true, Color(0.62, 0.60, 0.60))
+	o.b(-SEMI, -0.5, -90.0, SEMI, 0.0, -44.0, "hormigon", true)
 	for s: float in [-1.0, 1.0]:
-		o.b(s * SEMI - 0.2 * (s + 1.0) - (0.0 if s < 0 else 0.0), 0.0, -90.0, s * SEMI + 0.2 * (1.0 - s), 9.0, -44.0, "revoco", true, Color(0.5, 0.48, 0.5))
-		for k in 14:
-			if _r.randf() < 0.45:
-				o.caja(Vector3(s * (SEMI - 0.02), 2.4 + (k % 2) * 3.0, -47.0 - (k / 2) * 6.0), Vector3(0.03, 1.4, 1.0), "luz", false, DimObra.brillo(Color(1.0, 0.74, 0.42), _r.randf_range(0.2, 0.6)))
+		o.b(s * SEMI - 0.2 * (s + 1.0), 0.0, -90.0, s * SEMI + 0.2 * (1.0 - s), 9.0, -44.0, "fachada", true, PINTURAS[2 if s > 0.0 else 3] * 0.9)
+		# las traseras de las casas dan al patio: ventanas de verdad, persianas a medio bajar, balcones con macetas
+		viva.ventanas(Vector3(s * (SEMI - 0.41), 5.2, -67.0), Vector3(-s, 0, 0), 45.0, 7.6, 0.4, true)
 	for q in [[4.6, -52.0], [-4.6, -62.0], [4.6, -72.0], [-4.6, -82.0]]:
 		_aire(Vector3(q[0], 0, q[1]))
 	# muretes y jardineras por medio (0,9 m): se pasan con las manos
@@ -160,16 +174,16 @@ func _saqueador(pie: Vector3, giro: float, agachado := false) -> void:
 
 func _pasaje() -> void:
 	# pasaje cubierto entre el patio y la calle de atrás; a la derecha, tras una reja, dos saqueadores hablan
-	o.b(-SEMI, -0.5, -100.0, SEMI, 0.0, -90.0, "losa", true, Color(0.5, 0.5, 0.52))
-	o.b(-SEMI, 2.9, -100.0, 1.8, 3.2, -90.0, "revoco", false, Color(0.5, 0.48, 0.5))               # el techo del pasaje
-	o.b(-SEMI, 0.0, -100.0, -SEMI + 0.3, 2.9, -90.0, "revoco", true, Color(0.5, 0.48, 0.5))
-	o.b(-SEMI, 0.0, -90.3, -2.2, 2.9, -90.0, "revoco", true, Color(0.5, 0.48, 0.5))
-	o.b(2.2, 0.0, -90.3, SEMI, 9.0, -90.0, "revoco", true, Color(0.5, 0.48, 0.5))
+	o.b(-SEMI, -0.5, -100.0, SEMI, 0.0, -90.0, "hormigon", true, Color(0.8, 0.8, 0.82))
+	o.b(-SEMI, 2.9, -100.0, 1.8, 3.2, -90.0, "medianera", false)               # el techo del pasaje
+	o.b(-SEMI, 0.0, -100.0, -SEMI + 0.3, 2.9, -90.0, "medianera", true)
+	o.b(-SEMI, 0.0, -90.3, -2.2, 2.9, -90.0, "medianera", true)
+	o.b(2.2, 0.0, -90.3, SEMI, 9.0, -90.0, "medianera", true)
 	for k in 9:                                            # la reja
 		o.barra(Vector3(1.8, 0.0, -90.6 - k * 1.1), Vector3(1.8, 2.9, -90.6 - k * 1.1), 0.03, "hierro", false)
 	o.forma(Vector3(1.8, 1.45, -95.0), CiudadObra._box(Vector3(0.1, 2.9, 10.0)), Transform3D(Basis(), Vector3(1.8, 1.45, -95.0)))
 	o.barra(Vector3(1.8, 2.9, -90.0), Vector3(1.8, 2.9, -100.0), 0.03, "hierro", false)
-	o.b(SEMI - 0.3, 0.0, -100.0, SEMI, 9.0, -90.3, "revoco", true, Color(0.5, 0.48, 0.5))
+	o.b(SEMI - 0.3, 0.0, -100.0, SEMI, 9.0, -90.3, "medianera", true)
 	refugios.append(AABB(Vector3(-SEMI, -0.3, -100.0), Vector3(SEMI + 1.8, 3.2, 10.0)))
 	_saqueador(Vector3(4.0, 0.0, -94.0), -1.9)
 	_saqueador(Vector3(4.4, 0.0, -96.2), 2.4)
@@ -180,15 +194,15 @@ func _pasaje() -> void:
 
 func _tejados() -> void:
 	# de la calle de atrás se sube a unos tejados bajos (1 m), con un patio de 2,6 m, un murete y una bajada de 1,4 m
-	o.b(-SEMI, 0.5, -111.0, SEMI, 1.0, -100.0, "ladrillo", true, Color(0.9, 0.6, 0.5))
+	o.b(-SEMI, 0.5, -111.0, SEMI, 1.0, -100.0, "teja", true, Color(1.0, 0.95, 0.9) * _r.randf_range(0.85, 1.05))
 	_cuerpo(-100.0, -111.0, 1.0, Color(0.52, 0.5, 0.5))
-	o.b(-SEMI, 0.5, -134.0, SEMI, 1.0, -113.6, "ladrillo", true, Color(0.85, 0.56, 0.46))
+	o.b(-SEMI, 0.5, -134.0, SEMI, 1.0, -113.6, "teja", true, Color(1.0, 0.95, 0.9) * _r.randf_range(0.85, 1.05))
 	_cuerpo(-113.6, -134.0, 1.0, Color(0.55, 0.52, 0.5))
 	_pretiles(-100.0, -111.0, 1.0)
 	_pretiles(-113.6, -134.0, 1.0)
 	o.b(-SEMI, 1.0, -124.3, SEMI, 1.9, -124.0, "revoco", true, Color(0.62, 0.6, 0.6))
 	_cobertizo(Vector3(0, 1.0, -119.5), Vector3(4.4, 2.3, 3.0))
-	o.b(-SEMI, -0.9, -150.4, SEMI, -0.4, -134.0, "ladrillo", true, Color(0.9, 0.62, 0.5))
+	o.b(-SEMI, -0.9, -150.4, SEMI, -0.4, -134.0, "teja", true, Color(1.0, 0.95, 0.9) * _r.randf_range(0.85, 1.05))
 	_cuerpo(-134.0, -150.4, -0.4, Color(0.5, 0.48, 0.5))
 	_pretiles(-134.0, -150.4, -0.4)
 	for k in 6:
@@ -202,12 +216,13 @@ func _tejados() -> void:
 
 func _cornisa() -> void:
 	# el patio de la reja, abajo (4,1 m), con los tres que vigilan; a la derecha, pegada al muro, la cornisa
-	o.b(-SEMI, -5.0, -182.0, SEMI, -4.5, -150.4, "losa", true, Color(0.5, 0.5, 0.54))
-	o.b(SEMI - 0.2, -4.5, -182.0, SEMI, 6.0, -150.4, "revoco", true, Color(0.5, 0.48, 0.5))
-	o.b(-SEMI, -4.5, -182.0, -SEMI + 0.2, 2.0, -150.4, "revoco", true, Color(0.5, 0.48, 0.5))
+	o.b(-SEMI, -5.0, -182.0, SEMI, -4.5, -150.4, "hormigon", true, Color(0.8, 0.8, 0.84))
+	o.b(SEMI - 0.2, -4.5, -182.0, SEMI, 6.0, -150.4, "medianera", true)
+	o.b(-SEMI, -4.5, -182.0, -SEMI + 0.2, 2.0, -150.4, "fachada", true, PINTURAS[4])
+	viva.ventanas(Vector3(-SEMI + 0.21, -1.2, -166.0), Vector3(1, 0, 0), 30.0, 6.0, 0.35, true)
 	o.b(-SEMI, -4.5, -150.7, SEMI, -0.9, -150.4, "ladrillo", false, Color(0.6, 0.42, 0.36))
 	o.b(4.45, -0.62, -166.0, SEMI - 0.2, -0.4, -150.4, "losa", true, Color(0.8, 0.78, 0.76))                 # la cornisa: un palmo de piedra
-	o.b(4.45, -4.5, -166.0, SEMI - 0.2, -0.62, -165.7, "revoco", false, Color(0.5, 0.48, 0.5))
+	o.b(4.45, -4.5, -166.0, SEMI - 0.2, -0.62, -165.7, "medianera", false)
 	# al final de la cornisa, una pila de cajas de los saqueadores por la que se baja de 1,4 en 1,4 m
 	o.b(3.6, -4.5, -169.2, SEMI - 0.2, -0.4, -166.0, "hierro", true, Color(1.5, 1.4, 2.0))
 	o.b(0.8, -4.5, -171.2, 3.6, -1.8, -167.4, "hierro", true, Color(1.3, 1.2, 1.8))
@@ -215,7 +230,7 @@ func _cornisa() -> void:
 	for q in [[4.7, -0.38, -167.6], [2.2, -1.78, -169.3], [0.1, -3.18, -172.7]]:
 		o.caja(Vector3(q[0], q[1], q[2]), Vector3(1.6, 0.02, 0.12), "luz", false, DimObra.brillo(Color(0.62, 0.36, 1.0), 0.8))
 	# la reja de las alcantarillas, en el muro del fondo, entreabierta
-	o.b(-SEMI, -4.5, -182.3, SEMI, 2.0, -182.0, "revoco", true, Color(0.46, 0.45, 0.48))
+	o.b(-SEMI, -4.5, -182.3, SEMI, 2.0, -182.0, "medianera", true)
 	o.caja(Vector3(0, -3.55, -181.97), Vector3(1.9, 1.9, 0.05), "basalto", false, Color(0.2, 0.2, 0.25))
 	for k in 7:
 		o.barra(Vector3(-0.9 + k * 0.3, -4.5, -181.9), Vector3(-0.9 + k * 0.3, -2.6, -181.9), 0.025, "hierro", false)
@@ -237,7 +252,7 @@ func _ciudad() -> void:
 			var x := ix * 15.5 + _r.randf_range(-0.5, 0.5)
 			var z := iz * 21.0 - 20.0
 			var h := _r.randf_range(4.0, 16.0)
-			o.b(x - 6.6, -26.0, z - 9.4, x + 6.6, h, z + 9.4, "revoco", false, Color(0.26, 0.25, 0.29) * _r.randf_range(0.8, 1.2))
+			o.b(x - 6.6, -26.0, z - 9.4, x + 6.6, h, z + 9.4, "fachada", false, PINTURAS[(ix * 3 + iz * 5 + 40) % PINTURAS.size()] * _r.randf_range(0.5, 0.75))
 			if absi(ix) > 4:
 				continue
 			var cara := -1.0 if ix > 0 else 1.0
@@ -249,7 +264,7 @@ func _ciudad() -> void:
 	for k in 6:
 		o.barra(Vector3(-50.0 + k * 20.0, -4.5, -190.0), Vector3(-50.0 + k * 20.0, 1.5, -190.0), 0.06, "hierro", false)
 		o.caja(Vector3(-50.0 + k * 20.0, 1.6, -189.4), Vector3(0.3, 0.12, 0.9), "luz", false, DimObra.brillo(Color(1.0, 0.8, 0.5), 2.0))
-	o.b(-80.0, -5.0, -196.0, 80.0, -4.5, -182.3, "losa", false, Color(0.3, 0.3, 0.32))
+	o.b(-80.0, -5.0, -196.0, 80.0, -4.5, -182.3, "asfalto", false)
 
 # ------------------------------------------------------------------ naves, rayos, rastreador y autobús
 
@@ -411,6 +426,7 @@ func _mueve_focos() -> void:
 
 func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 	_t += dt
+	viva.vive(dt, p)
 	_mueve_focos()
 	# el autobús pasa cada once segundos por la calle de atrás
 	var u := fposmod(_t, 11.0)
