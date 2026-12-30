@@ -20,6 +20,10 @@ var visto := 0.0
 var _t := 0.0
 var _faro: MeshInstance3D
 var _busca := 0.0
+## Precursores escondidos por el barrio: {xz, puesto, cogido, nodo}. Se posan en lo más alto que haya en su sitio
+## (un tejado, un toldo, la calle) cuando quien juega se acerca y el barrio de alrededor ya está cargado.
+var precursores: Array = []
+var cogidos := 0
 
 ## Las tres apuestas de la tarde: tres sitios del barrio, cada uno por donde se quiera llegar
 const APUESTAS := [
@@ -50,6 +54,14 @@ func levanta() -> void:
 	distrito = BcnDistrito.new()
 	add_child(distrito)
 	casa = llegada
+	var az := RandomNumberGenerator.new()
+	az.seed = 20261230
+	for st: Dictionary in sitios:
+		if precursores.size() >= 12:
+			break
+		var a := az.randf() * TAU
+		var r := az.randf_range(9.0, 26.0)
+		precursores.append({"xz": Vector2(float(st.x) + cos(a) * r, float(st.z) + sin(a) * r), "puesto": false, "cogido": false, "nodo": null})
 	for st: Dictionary in sitios:
 		if String(st.nombre).contains("Generalitat"):
 			crater = Vector3(float(st.x), float(st.y), float(st.z))
@@ -141,6 +153,46 @@ func _sitio_andamio(run: SaltoRun) -> bool:
 				return true
 	return false
 
+func _precursores(p: Vector3, run: SaltoRun) -> void:
+	var esp := run.player.get_world_3d().direct_space_state
+	for q: Dictionary in precursores:
+		if q.cogido:
+			continue
+		var xz: Vector2 = q.xz
+		if not q.puesto:
+			if Vector2(p.x - xz.x, p.z - xz.y).length() > 34.0:
+				continue
+			var de := Vector3(xz.x, p.y + 70.0, xz.y)
+			var r := esp.intersect_ray(PhysicsRayQueryParameters3D.create(de, de + Vector3.DOWN * 120.0, 1))
+			if r.is_empty():
+				continue
+			q.puesto = true
+			var m := MeshInstance3D.new()
+			var qm := QuadMesh.new()
+			qm.size = Vector2(0.9, 0.9)
+			m.mesh = qm
+			var st := StandardMaterial3D.new()
+			st.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			st.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			st.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			st.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+			st.albedo_texture = DimObra.mota()
+			st.albedo_color = Color(0.45, 0.85, 1.0, 0.95)
+			st.disable_fog = true
+			m.material_override = st
+			m.position = (r.position as Vector3) + Vector3.UP * 1.1
+			add_child(m)
+			q.nodo = m
+		var n: MeshInstance3D = q.nodo
+		n.scale = Vector3.ONE * (1.0 + 0.18 * sin(_t * 3.0 + xz.x))
+		if n.position.distance_to(p + Vector3.UP * 0.9) < 1.9:
+			q.cogido = true
+			cogidos += 1
+			n.queue_free()
+			run.hud.flash("PRECURSOR · %d DE %d" % [cogidos, precursores.size()])
+			run.son("precursor", ["chime", 1.0, 1.1])
+			run.registro(0, 1)
+
 func _cerca(p: Vector3, q: Vector3, r: float) -> bool:
 	return Vector2(p.x - q.x, p.z - q.z).length() < r
 
@@ -210,6 +262,7 @@ func vive(_dt: float, _p: Vector3, run: SaltoRun) -> void:
 			_busca = 0.6                     # aún no hay suelo cargado alrededor: vuelve a mirar enseguida
 	if _montado and alto_torre > 0.0 and not run.pelicula.activa:
 		var pe := run.pelicula
+		_precursores(_p, run)
 		match acto:
 			1:
 				_apuestas(_p, run)

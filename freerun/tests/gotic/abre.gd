@@ -37,6 +37,19 @@ func _ready() -> void:
 		print(("[OK]   " if q2[1] else "[FAIL] ") + q2[0] + "  " + q2[2])
 		if q2[1]: bien += 1
 		else: mal += 1
+	# un Precursor: al acercarse se posa en lo más alto de su sitio, y al tocarlo se coge
+	var pq: Dictionary = d.precursores[0]
+	pl.global_position = Vector3((pq.xz as Vector2).x + 6.0, pl.global_position.y + 40.0, (pq.xz as Vector2).y)
+	pl.velocity = Vector3.ZERO
+	for i in 60 * 5: await get_tree().physics_frame
+	var puesto: bool = pq.puesto
+	if puesto and not pq.cogido:
+		pl.global_position = (pq.nodo as Node3D).position + Vector3(0, 0.3, 0)
+		pl.velocity = Vector3.ZERO
+		for i in 30: await get_tree().physics_frame
+	print(("[OK]   " if puesto and d.cogidos >= 1 and run.secretos >= 1 else "[FAIL] ") + "Los Precursores se posan al acercarse y se cogen  %d de %d" % [d.cogidos, d.precursores.size()])
+	if puesto and d.cogidos >= 1: bien += 1
+	else: mal += 1
 	# el resto de la misión, de un salto a cada sitio: arriba del andamio, el cráter y de vuelta a casa
 	var va := func(q: Vector3) -> void:
 		pl.global_position = q
