@@ -41,7 +41,7 @@ func _ready() -> void:
 	var va := func(q: Vector3) -> void:
 		pl.global_position = q
 		pl.velocity = Vector3.ZERO
-	va.call(Vector3(d.torre.x, d.alto_torre + 1.0, d.torre.z))
+	va.call(Vector3(d.torre.x - 1.2, d.alto_torre + 1.0, d.torre.z - 1.2))
 	for i in 60 * 3: await get_tree().physics_frame
 	var en3 := d.acto >= 3
 	var tope := 0

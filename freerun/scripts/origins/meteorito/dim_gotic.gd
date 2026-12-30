@@ -19,6 +19,7 @@ var focos: Array = []                  # los focos que barren el barrio en la hu
 var visto := 0.0
 var _t := 0.0
 var _faro: MeshInstance3D
+var _busca := 0.0
 
 ## Las tres apuestas de la tarde: tres sitios del barrio, cada uno por donde se quiera llegar
 const APUESTAS := [
@@ -52,7 +53,6 @@ func levanta() -> void:
 	for st: Dictionary in sitios:
 		if String(st.nombre).contains("Generalitat"):
 			crater = Vector3(float(st.x), float(st.y), float(st.z))
-	_andamio(llegada - Vector3(s[3], 0, s[4]).normalized() * 7.0 - Vector3(0, 0.2, 0))
 	env = BcnRun.ambiente()
 	sol(-BcnRun.SOL_TARDE, Color(1.0, 0.83, 0.60), 2.15)
 
@@ -112,11 +112,34 @@ func _andamio(pie: Vector3) -> void:
 		o.b(pie.x + e.x - 1.05, y - 0.16, pie.z + e.y - 1.05, pie.x + e.x + 1.05, y, pie.z + e.y + 1.05, "madera" if i % 2 == 0 else "chapa", true)
 	alto_torre = pie.y + 1.0 * n + 1.0
 	for e: Vector2 in [Vector2(-2.3, -2.3), Vector2(2.3, -2.3), Vector2(2.3, 2.3), Vector2(-2.3, 2.3)]:
-		o.b(pie.x + e.x - 0.06, pie.y, pie.z + e.y - 0.06, pie.x + e.x + 0.06, alto_torre + 1.1, pie.z + e.y + 0.06, "metalp", false)
-	o.b(pie.x - 2.6, alto_torre - 0.2, pie.z - 2.6, pie.x + 2.6, alto_torre, pie.z + 2.6, "chapa", true)                 # la plataforma de arriba
-	o.b(pie.x - 0.08, alto_torre, pie.z - 0.08, pie.x + 0.08, alto_torre + 9.0, pie.z + 0.08, "metalp", false)          # el mástil
-	o.b(pie.x - 0.2, alto_torre + 9.0, pie.z - 0.2, pie.x + 0.2, alto_torre + 9.3, pie.z + 0.2, "signo", false, DimObra.brillo(Color(1.0, 0.15, 0.1), 2.5))
+		o.b(pie.x + e.x - 0.06, pie.y, pie.z + e.y - 0.06, pie.x + e.x + 0.06, alto_torre - 1.2, pie.z + e.y + 0.06, "metalp", false)
+	# arriba no hay tapa (taparía el último salto): el último descansillo es más ancho y sale hacia fuera, con el mástil en su esquina
+	var u: Vector2 = esq[n % 4]
+	o.b(pie.x + u.x - 1.9, alto_torre - 0.18, pie.z + u.y - 1.9, pie.x + u.x + 1.05, alto_torre, pie.z + u.y + 1.05, "chapa", true)
+	o.b(pie.x + u.x - 1.8, alto_torre, pie.z + u.y - 1.8, pie.x + u.x - 1.64, alto_torre + 9.0, pie.z + u.y - 1.64, "metalp", false)
+	o.b(pie.x + u.x - 1.92, alto_torre + 9.0, pie.z + u.y - 1.92, pie.x + u.x - 1.52, alto_torre + 9.3, pie.z + u.y - 1.52, "signo", false, DimObra.brillo(Color(1.0, 0.15, 0.1), 2.5))
 	o.acaba()
+
+## Dónde cabe el andamio: un hueco de calle despejado cerca de casa (sin edificio ni toldo encima). Se busca con el barrio
+## ya cargado, tirando rayos hacia abajo; si no aparece ninguno, se queda donde se pueda.
+func _sitio_andamio(run: SaltoRun) -> bool:
+	var esp := run.player.get_world_3d().direct_space_state
+	var calle := llegada.y - 0.2
+	for radio: float in [8.0, 11.0, 14.0, 18.0, 23.0, 28.0]:
+		for k in 12:
+			var a := TAU * float(k) / 12.0
+			var c := Vector3(llegada.x + cos(a) * radio, calle, llegada.z + sin(a) * radio)
+			var libre := true
+			for q: Vector2 in [Vector2.ZERO, Vector2(-3.2, -3.2), Vector2(3.2, -3.2), Vector2(3.2, 3.2), Vector2(-3.2, 3.2), Vector2(0, 3.2), Vector2(0, -3.2), Vector2(3.2, 0), Vector2(-3.2, 0)]:
+				var de := Vector3(c.x + q.x, calle + 30.0, c.z + q.y)
+				var r := esp.intersect_ray(PhysicsRayQueryParameters3D.create(de, de + Vector3.DOWN * 34.0, 1))
+				if r.is_empty() or absf((r.position as Vector3).y - calle) > 0.5:
+					libre = false
+					break
+			if libre:
+				_andamio(c)
+				return true
+	return false
 
 func _cerca(p: Vector3, q: Vector3, r: float) -> bool:
 	return Vector2(p.x - q.x, p.z - q.z).length() < r
@@ -178,14 +201,21 @@ func _huida(dt: float, p: Vector3, run: SaltoRun) -> void:
 
 func vive(_dt: float, _p: Vector3, run: SaltoRun) -> void:
 	_t += _dt
-	if _montado and not run.pelicula.activa:
+	if _montado and alto_torre == 0.0:
+		_busca += _dt
+		if _busca > 1.0 and (_sitio_andamio(run) or _busca > 8.0):
+			if alto_torre == 0.0:
+				_andamio(llegada + Vector3(0, -0.2, 9.0))
+		elif _busca > 1.0:
+			_busca = 0.6                     # aún no hay suelo cargado alrededor: vuelve a mirar enseguida
+	if _montado and alto_torre > 0.0 and not run.pelicula.activa:
 		var pe := run.pelicula
 		match acto:
 			1:
 				_apuestas(_p, run)
 			2:
 				run.hud.objective("LA ANTENA", "El andamio de la obra, junto a casa. Hasta arriba del todo")
-				if _cerca(_p, torre, 3.2) and _p.y > alto_torre - 0.4:
+				if _cerca(_p, torre, 4.2) and _p.y > alto_torre - 0.3:
 					acto = 3
 					controles.append([Vector3(torre.x, alto_torre + 0.1, torre.z), Vector3.FORWARD])
 					pe.rueda("g1_antena", [pe.espaldas(3.6, 28.0, 0.5, 2.2, 60.0, 5.0), {"cobertura": "k_03"}, pe.espaldas(4.6, [24.0, 18.0], 1.4, 2.2, 70.0, 22.0)], func() -> void:
