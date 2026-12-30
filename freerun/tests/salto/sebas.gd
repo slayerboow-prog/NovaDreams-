@@ -28,6 +28,14 @@ func _ready() -> void:
 	for m: ShaderMaterial in [h.mat_piel, h.mat_pelo, h.mat_ojos, h.mat_pestanas]:
 		if m == null or m.shader == null or not m.shader.resource_path.begins_with(h.dir): sin.append(m.shader.resource_path if m and m.shader else "nulo")
 	check("piel, pelo, ojos y pestañas con sus sombreados", sin.is_empty(), str(sin))
+	var jy: Joyas = run.sebas.rig.joyas
+	check("lleva su collar y su pulsera", jy != null and jy.cadenas.size() == 2, str(jy.cadenas.size() if jy else -1))
+	var cu: Vector3 = h.skeleton.global_transform * h.skeleton.get_bone_global_pose(h.skeleton.find_bone("neck_01")).origin
+	var mu: Vector3 = h.skeleton.global_transform * h.skeleton.get_bone_global_pose(h.skeleton.find_bone("hand_r")).origin
+	if jy and jy.cadenas.size() == 2:
+		var dc: float = jy.cadenas[0].malla.global_position.distance_to(cu)
+		var dp: float = jy.cadenas[1].malla.global_position.distance_to(mu)
+		check("el collar va en su cuello y la pulsera en su muñeca", dc < 0.25 and dp < 0.2, "collar a %.2f m del cuello, pulsera a %.2f m de la mano" % [dc, dp])
 	check("tiene cara que habla", is_instance_valid(run.sebas.mirada) and run.sebas.mirada.dir == h.dir)
 	var j: HumanModel = game.rig.human
 	check("el jugador sigue siendo el atleta de todos", not j.mio and HumanModel.modelo == antes and AtletaMirada.mio == j.mirada, "%s %s" % [j.mio, HumanModel.modelo])

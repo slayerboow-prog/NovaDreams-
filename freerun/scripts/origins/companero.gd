@@ -98,6 +98,10 @@ func monta(game: Node) -> void:
 		rig.human._fill = null
 		rig.human._rim = null
 		mirada = rig.human.mirada
+		# su collar y su pulsera: al jugador se los pone su cuerpo al moverse; el de Sebas no se mueve solo (copia al jugador)
+		if rig.human.pro and rig.joyas == null:
+			rig.joyas = Joyas.new(rig.human)
+			rig.add_child(rig.joyas)
 		if not rig.human.mio:
 			# Si su modelo no ha llegado (en la web va en un paquete aparte y la descarga puede fallar), es el atleta de todos
 			# con otra ropa y el pelo negro. Con él cargado, Sebas es él tal cual, sin retocar nada.
