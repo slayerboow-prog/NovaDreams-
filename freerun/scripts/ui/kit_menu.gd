@@ -166,11 +166,11 @@ func _build_cards() -> void:
 		"origins":
 			if page == 0 and RUINAS_LISTA:
 				var mc := _card("LA CAÍDA\nDE LA TARDE", KitUI.YEL, "meteorito", func():
-					if ui.game: MeteoritoRun.entrar(ui.game))
+					if ui.game: Companero.con_sebas(ui, func(): MeteoritoRun.entrar(ui.game)))
 				mc.foot = MeteoritoRun.resumen()
 				mc.tooltip_text = "Barcelona · las azoteas"
 				var sc := _card("EL SALTO ENTRE\nUNIVERSOS", KitUI.CYAN, "salto", func():
-					if ui.game: SaltoRun.entrar(ui.game))
+					if ui.game: Companero.con_sebas(ui, func(): SaltoRun.entrar(ui.game)))
 				sc.foot = SaltoRun.resumen()
 				sc.tooltip_text = "Barcelona · el primer portal"
 				var gc := _card("NO HAGAS\nRUIDO", KitUI.CYAN, "sigilo", func():
@@ -237,6 +237,7 @@ func _ruins_cb() -> Callable:
 	return func():
 		if ui.game == null:
 			return
+		Companero.suelta()
 		if not await RuinasPaquete.traer(self):
 			ui.popup("No se han podido descargar las Ruinas. Revisa la conexión y vuelve a intentarlo.", KitUI.YEL)
 			return
