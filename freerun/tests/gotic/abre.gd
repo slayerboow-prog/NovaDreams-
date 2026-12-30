@@ -50,6 +50,29 @@ func _ready() -> void:
 	print(("[OK]   " if puesto and d.cogidos >= 1 and run.secretos >= 1 else "[FAIL] ") + "Los Precursores se posan al acercarse y se cogen  %d de %d" % [d.cogidos, d.precursores.size()])
 	if puesto and d.cogidos >= 1: bien += 1
 	else: mal += 1
+	# la caseta de obra: cerrada con tablas junto a la grúa; al romperlas, el Precursor de dentro se coge
+	var antes: int = d.cogidos
+	var c_ok := false
+	var c_nota := "no ha cabido cerca de la grúa"
+	if d.caseta != null:
+		var dentro: Dictionary = d.precursores[d.precursores.size() - 1]
+		var pn := (dentro.nodo as Node3D).position
+		var fuera := d.caseta.global_position + (d.caseta.global_position - pn).normalized() * 3.0
+		pl.global_position = Vector3(fuera.x, d.caseta.global_position.y + 0.2, fuera.z)
+		pl.velocity = Vector3.ZERO
+		for i in 40: await get_tree().physics_frame
+		var cerrada: bool = not d.caseta.esta_rota and d.cogidos == antes
+		var hacia := (pn - d.caseta.global_position)
+		hacia.y = 0.0
+		d.caseta.rompe(hacia.normalized(), d.caseta.global_position + Vector3.UP * 1.2, 6.0)
+		pl.global_position = pn + Vector3(0, -0.9, 0)
+		pl.velocity = Vector3.ZERO
+		for i in 40: await get_tree().physics_frame
+		c_ok = cerrada and d.caseta.esta_rota and d.cogidos == antes + 1
+		c_nota = "cerrada al llegar: %s, rota: %s, Precursores %d → %d, a %.1f m de la grúa" % [cerrada, d.caseta.esta_rota, antes, d.cogidos, Vector2(d.caseta.global_position.x - d.torre.x, d.caseta.global_position.z - d.torre.z).length()]
+	print(("[OK]   " if c_ok else "[FAIL] ") + "La caseta de obra está cerrada con tablas y, rotas, se coge el Precursor de dentro  " + c_nota)
+	if c_ok: bien += 1
+	else: mal += 1
 	# la grúa: sobre el brazo, mientras gira, quien juega va con él y no se cae
 	pl.global_position = d.brazo.to_global(Vector3(0, 0.15, -14.0))
 	pl.velocity = Vector3.ZERO

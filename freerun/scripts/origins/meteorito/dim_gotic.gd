@@ -23,6 +23,9 @@ var _busca := 0.0
 ## Precursores escondidos por el barrio: {xz, puesto, cogido, nodo}. Se posan en lo más alto que haya en su sitio
 ## (un tejado, un toldo, la calle) cuando quien juega se acerca y el barrio de alrededor ya está cargado.
 var precursores: Array = []
+var caseta: ParedRompible = null        # la caseta de obra: cerrada con tablas, con un Precursor dentro
+var _caseta_t := 0.0
+var _caseta_dicho := false
 var cogidos := 0
 ## La grúa: el brazo gira despacio sobre la torre mientras se corre por él; tras el meteorito se vuelve hacia el cráter y golpea
 var brazo: AnimatableBody3D
@@ -312,6 +315,71 @@ func _sitio_andamio(run: SaltoRun) -> bool:
 				return true
 	return false
 
+## La caseta de obra, junto a la grúa: cerrada por los cuatro lados y por arriba; el frente es de tablas viejas y solo se
+## abre con un mortal y la patada. Dentro, un Precursor. Se busca un hueco de calle con carrerilla delante.
+func _sitio_caseta(run: SaltoRun) -> bool:
+	var esp := run.player.get_world_3d().direct_space_state
+	var calle := torre.y
+	var libre := func(x: float, z: float) -> bool:
+		var de := Vector3(x, calle + 30.0, z)
+		var r := esp.intersect_ray(PhysicsRayQueryParameters3D.create(de, de + Vector3.DOWN * 34.0, 1))
+		return not r.is_empty() and absf((r.position as Vector3).y - calle) < 0.5
+	for radio: float in [7.5, 10.0, 13.0, 17.0, 22.0, 28.0]:
+		for k in 12:
+			var a := TAU * float(k) / 12.0 + 0.26
+			var c := Vector3(torre.x + cos(a) * radio, calle, torre.z + sin(a) * radio)
+			var cabe := true
+			for q: Vector2 in [Vector2.ZERO, Vector2(-2.3, -2.3), Vector2(2.3, -2.3), Vector2(2.3, 2.3), Vector2(-2.3, 2.3), Vector2(0, 2.3), Vector2(0, -2.3), Vector2(2.3, 0), Vector2(-2.3, 0)]:
+				if not libre.call(c.x + q.x, c.z + q.y):
+					cabe = false
+					break
+			if not cabe:
+				continue
+			for f: Vector2 in [Vector2(0, 1), Vector2(1, 0), Vector2(0, -1), Vector2(-1, 0)]:
+				var corre := true
+				for m: float in [3.4, 4.8, 6.2, 7.6]:                # la carrerilla, delante de las tablas
+					for l: float in [-0.9, 0.9]:
+						if not libre.call(c.x + f.x * m - f.y * l, c.z + f.y * m + f.x * l):
+							corre = false
+				if corre and Vector2(c.x + f.x * 6.0 - torre.x, c.z + f.y * 6.0 - torre.z).length() > 4.5:
+					_caseta(c, f)
+					return true
+	return false
+
+func _caseta(c: Vector3, f: Vector2) -> void:
+	var ob := DimObra.new(self)
+	var caja := func(s0: float, f0: float, s1: float, f1: float, y0: float, y1: float, mat: String) -> void:
+		var a := Vector2(c.x - f.y * s0 + f.x * f0, c.z + f.x * s0 + f.y * f0)
+		var b := Vector2(c.x - f.y * s1 + f.x * f1, c.z + f.x * s1 + f.y * f1)
+		ob.b(minf(a.x, b.x), c.y + y0, minf(a.y, b.y), maxf(a.x, b.x), c.y + y1, maxf(a.y, b.y), mat, true)
+	caja.call(-1.6, -1.8, 1.6, -1.7, 0.0, 2.9, "chapa")                  # el fondo
+	caja.call(-1.6, -1.8, -1.5, 1.76, 0.0, 2.9, "chapa")                 # los lados
+	caja.call(1.5, -1.8, 1.6, 1.76, 0.0, 2.9, "chapa")
+	caja.call(-1.6, 1.64, -1.1, 1.76, 0.0, 2.9, "madera")                # las jambas y el dintel, alrededor de las tablas
+	caja.call(1.1, 1.64, 1.6, 1.76, 0.0, 2.9, "madera")
+	caja.call(-1.1, 1.64, 1.1, 1.76, 2.7, 2.9, "madera")
+	caja.call(-1.75, -1.95, 1.75, 1.95, 2.9, 3.02, "chapa")              # el techo
+	ob.acaba()
+	caseta = ParedRompible.pon(self, Vector3(c.x + f.x * 1.7, c.y, c.z + f.y * 1.7), 0.0 if absf(f.y) > 0.5 else PI * 0.5, Vector3(2.2, 2.7, 0.12), {"semilla": 31})
+	caseta.rota.connect(func(_pa: ParedRompible) -> void: _caseta_dicho = true)
+	# dentro, al fondo, la luz que se ve por las rendijas
+	var m := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.9, 0.9)
+	m.mesh = qm
+	var st := StandardMaterial3D.new()
+	st.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	st.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	st.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	st.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	st.albedo_texture = DimObra.mota()
+	st.albedo_color = Color(0.45, 0.85, 1.0, 0.95)
+	st.disable_fog = true
+	m.material_override = st
+	m.position = Vector3(c.x - f.x * 0.7, c.y + 1.1, c.z - f.y * 0.7)
+	add_child(m)
+	precursores.append({"xz": Vector2(m.position.x, m.position.z), "puesto": true, "cogido": false, "nodo": m})
+
 ## Una luz posada en lo más alto que haya en ese punto del barrio (o null si ahí aún no hay nada cargado)
 func _posa(xz: Vector2, p: Vector3, esp: PhysicsDirectSpaceState3D, color: Color, talla := 0.9) -> MeshInstance3D:
 	var de := Vector3(xz.x, p.y + 70.0, xz.y)
@@ -496,6 +564,13 @@ func vive(_dt: float, _p: Vector3, run: SaltoRun) -> void:
 			_busca = 0.6                     # aún no hay suelo cargado alrededor: vuelve a mirar enseguida
 	if _montado and alto_torre > 0.0:
 		_mueve_brazo(_dt, run)
+		if caseta == null and _caseta_t < 12.0:
+			_caseta_t += _dt
+			if fmod(_caseta_t, 1.0) < _dt:
+				_sitio_caseta(run)
+		elif caseta != null and not caseta.esta_rota and not _caseta_dicho and _cerca_xz(_p, caseta.global_position) < 6.5 and not run.pelicula.activa:
+			_caseta_dicho = true
+			run.hud.hint("TABLAS SUELTAS · Solo ceden con un mortal y la patada")
 	if _montado and alto_torre > 0.0 and not run.pelicula.activa:
 		var pe := run.pelicula
 		_precursores(_p, run)
