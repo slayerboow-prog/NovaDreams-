@@ -506,6 +506,13 @@ func trick(name: String, swipes: Array, running: bool, hold: String) -> void:
 	if not running:
 		joystick(true)
 	await frames(40)
+	# la recepción con patada de los giros y medio (0,68 s) forma parte del truco: se espera a que la acabe, con tope
+	var espera := 0
+	while player.state == PlayerController.State.SKILL and String(player.skill.get("id", "")).begins_with("patada_") and espera < 24:
+		await frames(1)
+		espera += 1
+	if espera > 0:
+		await frames(12)
 	var recovered := player.state in [PlayerController.State.GROUND, PlayerController.State.ROLL] and player.speed() > 3.0
 	joystick(false)
 	var tag := "[%s%s] " % [name, " · joystick" if stick else ""]
