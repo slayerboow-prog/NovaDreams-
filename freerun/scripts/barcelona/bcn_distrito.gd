@@ -126,9 +126,9 @@ static func _especial(n: String) -> Material:
 		"vitral_n": return _sombreador("vitral", {"claro": 1.0})
 		"chapa": return _sombreador("chapa", {"modo": 0})
 		"c_pintura", "c_cristal", "c_piezas", "c_piloto", "c_sombra":
-			return _sombreador("coche_" + n.substr(2), {} if n == "c_sombra" else {"cielo": load(DIR + ("mat/cielo_noche.hdr" if noche else "mat/cielo.hdr")), "fuerza_cielo": 0.55 if noche else 1.05, "aire": Vector3(0.24, 0.23, 0.30) if noche else Vector3(0.80, 0.82, 0.88)})
+			return _sombreador("coche_" + n.substr(2), {} if n == "c_sombra" else {"cielo": cielo()[0], "fuerza_cielo": cielo()[1], "aire": Vector3(0.24, 0.23, 0.30) if noche else Vector3(0.80, 0.82, 0.88)})
 		"aigua", "solar":
-			return _sombreador(n, {"ruido": ruido, "cielo": load(DIR + ("mat/cielo_noche.hdr" if noche else "mat/cielo.hdr")), "fuerza_cielo": 0.55 if noche else 1.05, "aire": Vector3(0.24, 0.23, 0.30) if noche else Vector3(0.80, 0.82, 0.88)})
+			return _sombreador(n, {"ruido": ruido, "cielo": cielo()[0], "fuerza_cielo": cielo()[1], "aire": Vector3(0.24, 0.23, 0.30) if noche else Vector3(0.80, 0.82, 0.88)})
 		"cl_ladrillo", "cl_suelo", "cl_metal", "cl_tubo", "cl_aviso", "cl_madera", "cl_tapa", "cl_luz", "cl_tobo":
 			var k := ["cl_ladrillo", "cl_suelo", "cl_metal", "cl_tubo", "cl_aviso", "cl_madera", "cl_tapa", "cl_luz", "cl_tobo"].find(n)
 			return _sombreador("cloaca", {"tipo": k, "ruido": ruido, "ta": load(FOTO + ("hormigon_c.jpg" if k == 1 else "ladrillo_c.jpg"))})
@@ -303,7 +303,15 @@ func _dist(k: Vector2i, p: Vector3) -> float:
 static func _ruta(n: String) -> String:
 	return lugar + n + (".scn" if ResourceLoader.exists(lugar + n + ".scn") else ".glb")
 
-## Datos de un sector o del distrito. En los paquetes de móvil van comprimidos (.json.gz): ocupan la cuarta parte.
+## Cielo fotografiado y su fuerza, para el fondo y para los reflejos (coches, mar y placas). El móvil lleva solo el JPG ligero
+static func cielo() -> Array:
+	var ligero := DIR + "mat/cielo_m.jpg"
+	var hdr := DIR + ("mat/cielo_noche.hdr" if noche else "mat/cielo.hdr")
+	if ResourceLoader.exists(ligero) and (Settings.is_mobile() or not ResourceLoader.exists(hdr)):
+		return [load(ligero), 0.5 if noche else 1.75]
+	return [load(hdr), 0.55 if noche else 1.05]
+
+## Datos de un sector o del distrito. En los paquetes van comprimidos (.json.gz): ocupan la cuarta parte.
 static func _json(f: String) -> Variant:
 	if FileAccess.file_exists(f + ".gz"):
 		return JSON.parse_string(FileAccess.get_file_as_bytes(f + ".gz").decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP).get_string_from_utf8())
