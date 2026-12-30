@@ -103,3 +103,4 @@ Pruebas del atleta en la última versión (piloto automático que esquiva con ra
 
 - Edificios lejanos: las ventanas pintadas dejan de ser rectángulos negros. Ahora llevan marco, cristal que refleja el cielo, parteluz, persiana a medio bajar de tres colores, sombra bajo el alféizar y, en parte de ellas, balcón con barrotes (todo en `obra.gdshader`, sin geometría nueva).
 - Tope de claridad en las fachadas: un revoco claro al sol ya no se quema hasta el blanco y conserva la textura. Sol de 2,3 a 2,15.
+- Árboles: la copa es más oscura por dentro y por abajo y el verde es menos chillón (`hoja.gdshader`).
