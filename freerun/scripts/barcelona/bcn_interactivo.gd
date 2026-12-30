@@ -33,9 +33,14 @@ var _iv := 0
 var _vel := 0.0                        # velocidad de hace un instante: al chocar ya es cero
 var _tol := {}
 static var _son := {}
+var _n_id := 0
+var _distrito: BcnDistrito
+var _frios: Array = []                 # objetos que descansan un momento antes de volver a reaccionar
+var _fijos := {}                       # objeto suelto cercano -> cuerpo sólido: se puede saltar, pisar y usar de escalón
 
 func monta(p: PlayerController, d: BcnDistrito) -> void:
 	jugador = p
+	_distrito = d
 	d.puesto.connect(_entra)
 	d.quitado.connect(_sale)
 	for i in 6:
@@ -45,31 +50,45 @@ func monta(p: PlayerController, d: BcnDistrito) -> void:
 		add_child(a)
 		_voces.append(a)
 
+## Los objetos de un sector recién puesto se apuntan poco a poco (varios cientos de golpe eran un tirón)
+var _llegan: Array = []                # [sector, clase, datos de la clase, por cuál va]
 func _entra(k: Vector2i, pz: Dictionary) -> void:
-	var l := []
+	_sec[k] = []
 	for n: String in pz:
-		if n.begins_with("_") or not (MUEVE.has(n) or REACCIONA.has(n)):
-			continue
-		for i in pz[n].l.size():
-			var e: Array = pz[n].l[i]
-			var o := {"n": n, "mm": pz[n].mm, "i": i, "p": Vector3(e[0], e[1], e[2]), "x": pz[n].mm.get_instance_transform(i), "base": pz[n].base, "e": float(e[4]), "t": 0.0, "k": k, "c": Color(e[5], e[6], e[7])}
-			l.append(o)
-			var c := Vector2i(floori(e[0] / CEL), floori(e[2] / CEL))
-			if not _rej.has(c):
-				_rej[c] = []
-			_rej[c].append(o)
+		if not n.begins_with("_") and (MUEVE.has(n) or REACCIONA.has(n)):
+			_n_id += 100000
+			_llegan.append([k, n, pz[n], 0, _n_id])
 	for e: Array in pz.get("_escaparates", []):
-		var o := {"n": "escaparate", "mm": null, "i": 0, "p": Vector3(e[0], e[1], e[2]), "x": Transform3D(), "e": 1.0, "t": 0.0, "k": k, "c": Color.WHITE}
-		l.append(o)
-		var c := Vector2i(floori(e[0] / CEL), floori(e[2] / CEL))
-		if not _rej.has(c):
-			_rej[c] = []
-		_rej[c].append(o)
-	_sec[k] = l
+		_apunta({"n": "escaparate", "mm": null, "i": 0, "p": Vector3(e[0], e[1], e[2]), "x": Transform3D(), "e": 1.0, "t": 0.0, "k": k, "c": Color.WHITE})
 	_tol[k] = pz["_toldos"]
 	_pon_toldos()
 
+func _apunta(o: Dictionary) -> void:
+	_sec[o.k].append(o)
+	var c := Vector2i(floori(o.p.x / CEL), floori(o.p.z / CEL))
+	if not _rej.has(c):
+		_rej[c] = []
+	_rej[c].append(o)
+
+func _apunta_algunos(hasta: int) -> void:
+	while not _llegan.is_empty():
+		var a: Array = _llegan[0]
+		var z: Dictionary = a[2]
+		var li: PackedFloat32Array = z.l
+		var i: int = a[3]
+		while i * 8 < li.size():
+			var j := i * 8
+			var p := Vector3(li[j], li[j + 1], li[j + 2])
+			_apunta({"n": a[1], "mm": z.mm, "i": i, "p": p, "x": Transform3D(Basis(Vector3.UP, li[j + 3]).scaled(Vector3.ONE * li[j + 4]), p - z.base), "id": a[4] + i,
+				"base": z.base, "e": li[j + 4], "t": 0.0, "k": a[0], "c": Color(li[j + 5], li[j + 6], li[j + 7])})
+			i += 1
+			if i & 7 == 0 and Time.get_ticks_usec() > hasta:
+				a[3] = i
+				return
+		_llegan.pop_front()
+
 func _sale(k: Vector2i) -> void:
+	_llegan = _llegan.filter(func(a): return a[0] != k)
 	for o in _sec.get(k, []):
 		var c := Vector2i(floori(o.p.x / CEL), floori(o.p.z / CEL))
 		if _rej.has(c):
@@ -98,10 +117,13 @@ func _pon_toldos() -> void:
 func _physics_process(dt: float) -> void:
 	if not is_instance_valid(jugador):
 		return
+	if not _llegan.is_empty():
+		_apunta_algunos(Time.get_ticks_usec() + 700)
 	position.y = 0.0                       # (la cama elástica mueve su nodo: aquí no hay lona que hundir)
 	var p := jugador.global_position
 	_vel = maxf(jugador.velocity.length(), _vel - dt * 14.0)
 	var c := Vector2i(floori(p.x / CEL), floori(p.z / CEL))
+	var cerca := {}
 	for dx in [-1, 0, 1]:
 		for dz in [-1, 0, 1]:
 			for o in _rej.get(c + Vector2i(dx, dz), []):
@@ -111,16 +133,23 @@ func _physics_process(dt: float) -> void:
 				var h := Vector2(d.x, d.z).length()
 				if MUEVE.has(o.n):
 					var m: Array = MUEVE[o.n]
-					if h < 0.36 + maxf(m[0].x, m[0].z) * 0.5 and d.y < m[0].y * o.e + 0.1 and d.y > -1.7:
-						_empuja(o, m, d)
+					if o.n != "pelota":
+						cerca[_solido(o, m)] = true
+					if h < 0.50 + maxf(m[0].x, m[0].z) * 0.5 and d.y < m[0].y * o.e - 0.12 and d.y > -1.7:
+						if _vel > EMPUJON or o.n == "pelota":
+							_quita(_id(o))
+							_empuja(o, m, d)
 				else:
 					var r: Array = REACCIONA[o.n]
 					if h < r[0] * maxf(o.e if o.e < 3.0 else 1.0, 0.8) and d.y < r[1] + 0.3 and d.y > -1.9 and (_vel > (3.5 if o.n == "escaparate" else 1.2) or jugador.state == PlayerController.State.HANG):
 						_reacciona(o, r)
-	for l: Array in _sec.values():
-		for o in l:
-			if o.t > 0.0:
-				o.t -= dt
+	for i in _fijos.keys():
+		if not cerca.has(i):
+			_quita(i)
+	for o in _frios.duplicate():               # solo los que acaban de reaccionar
+		o.t -= dt
+		if o.t <= 0.0:
+			_frios.erase(o)
 	for s in _sueltos.duplicate():
 		s.t -= dt
 		if s.t <= 0.0 and s.b.global_position.distance_to(p) > 9.0:
@@ -133,9 +162,36 @@ func _physics_process(dt: float) -> void:
 		var a: float = maxf(o.tt, 0.0) * o.am
 		var x: Transform3D = o.x
 		x.basis = x.basis * Basis(Vector3.RIGHT, sin(o.tt * 46.0) * a) * Basis(Vector3.FORWARD, cos(o.tt * 39.0) * a)
-		o.mm.set_instance_transform(o.i, x if o.tt > 0.0 else o.x)
+		_distrito.mueve(o.n, o.mm, o.i, x if o.tt > 0.0 else o.x)
 		if o.tt <= 0.0:
 			_tiembla.erase(o)
+
+## A menos de esta velocidad (m/s) el objeto aguanta; más deprisa, sale despedido
+const EMPUJON := 3.0
+func _id(o: Dictionary) -> int:
+	return int(o.id)
+
+func _solido(o: Dictionary, m: Array) -> int:
+	var i := _id(o)
+	if not _fijos.has(i):
+		var b := StaticBody3D.new()
+		b.collision_layer = 1
+		b.collision_mask = 0
+		var cs := CollisionShape3D.new()
+		var bx := BoxShape3D.new()
+		bx.size = (m[0] as Vector3) * float(o.e)
+		cs.shape = bx
+		cs.position.y = bx.size.y * 0.5
+		b.add_child(cs)
+		add_child(b)
+		b.global_transform = Transform3D((o.x.basis as Basis).orthonormalized(), o.p)
+		_fijos[i] = b
+	return i
+
+func _quita(i: int) -> void:
+	if _fijos.has(i):
+		_fijos[i].queue_free()
+		_fijos.erase(i)
 
 func _empuja(o: Dictionary, m: Array, d: Vector3) -> void:
 	o.t = 999.0
@@ -177,6 +233,7 @@ func _empuja(o: Dictionary, m: Array, d: Vector3) -> void:
 
 func _reacciona(o: Dictionary, r: Array) -> void:
 	o.t = 6.5 if r[2] == "claxon" else 3.0
+	_frios.append(o)
 	cuenta[o.n] = int(cuenta.get(o.n, 0)) + 1
 	if r[2] == "claxon":                 # solo salta la alarma si se le sube encima o choca
 		if o.n != "moto" and jugador.global_position.y < o.p.y + 0.55 and Vector2(jugador.global_position.x - o.p.x, jugador.global_position.z - o.p.z).length() > 1.7:

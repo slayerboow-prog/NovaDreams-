@@ -10375,9 +10375,9 @@ func t_modalities() -> void:
 		ids.append(String(e[2]))
 	for e in KitMenu.challenge_list():
 		ids.append(String(e[0]))
-	var need := ["hub:race", "hub:freestyle", "hub:flip", "generated", "freestyle", "challenge", "bcn:", "bcn:rambla", "bcn:fabra", "bcn:macba", "bcn:forum"]
+	var need := ["hub:race", "hub:freestyle", "hub:flip", "generated", "freestyle", "challenge", "bcn:", "bcn:rambla", "bcn:fabra", "bcn:macba", "bcn:forum", "bcn:arc", "bcn:sagrada_f"]
 	var miss := need.filter(func(n): return not n in ids)
-	check("Modalidades: competición online, circuitos, contrarreloj y los cinco barrios de Barcelona, accesibles", miss.is_empty(), str(miss))
+	check("Modalidades: competición online, circuitos, contrarreloj y los siete barrios de Barcelona, accesibles", miss.is_empty(), str(miss))
 	check("Entrenamiento: solo Barcelona (pedido por el autor)", KitMenu.TRAIN.all(func(e): return String(e[2]).begins_with("bcn:")), "")
 	var parks := KitMenu.challenge_list().filter(func(e): return String(e[0]).begins_with("park:"))
 	check("Modalidades: DESAFÍOS abre con las %d pruebas del Parque Extremo" % parks.size(), parks.size() == ChallengePark.LIST.size() and parks.size() >= 3, "")

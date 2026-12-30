@@ -122,7 +122,7 @@ jobs:
           timeout 300 "$HOME/godot" --headless --export-pack "Sebas movil" export/web/sebas_movil.pck
           timeout 300 "$HOME/godot" --headless --export-pack "Sebas PC" export/web/sebas_pc.pck
           # Barcelona: una parte común (móvil u ordenador) y un paquete por barrio
-          for n in "comun movil:comun_movil" "comun PC:comun_pc" "Gotic:gotic" "Rambla:rambla" "Fabra i Puig:fabra" "MACBA:macba" "Forum:forum"; do
+          for n in "comun movil:comun_movil" "comun PC:comun_pc" "Gotic:gotic" "Rambla:rambla" "Fabra i Puig:fabra" "MACBA:macba" "Forum:forum" "Arc de Triomf:arc" "Sagrada Familia:sagrada_f"; do
             timeout 300 "$HOME/godot" --headless --export-pack "Barcelona ${n%%:*}" "export/web/barcelona_${n##*:}.pck"
             test -s "export/web/barcelona_${n##*:}.pck"
           done
