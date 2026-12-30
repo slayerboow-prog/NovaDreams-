@@ -16,10 +16,7 @@ func _nombre() -> String:
 	return "NO HAGAS RUIDO"
 
 func _texto() -> String:
-	var ruta := "res://_privado/sigilo_guion.txt"
-	if FileAccess.file_exists(ruta) and OS.get_environment("FR_SIN_PRIVADO") != "1":
-		return FileAccess.get_file_as_string(ruta)
-	return ""                                # las frases se suben cuando su autor las haya visto: sin ellas se juega igual
+	return SigiloGuion.texto()
 
 func _mundos() -> Array[String]:
 	var out: Array[String] = ["barrio"]
