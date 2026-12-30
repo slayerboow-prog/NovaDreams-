@@ -194,13 +194,44 @@ func _draw_talk(s: float) -> void:
 	var l: Array = _lines[0]
 	var full := String(l[1])
 	var fs := int(21 * s)
-	var w := maxf(H.mide(full, fs, 0.0, 600, false), 220 * s) + 60 * s
-	# en el móvil los controles tapan los lados de abajo: el cuadro va centrado y por encima
-	var r := Rect2(Vector2((size.x - w) * 0.5, size.y * 0.7), Vector2(w, 70 * s))
+	# La frase se parte en renglones cortos y el cuadro crece hacia arriba: con los controles táctiles en pantalla solo
+	# queda libre el centro de abajo (a la izquierda está la palanca; a la derecha, los botones), y ahí cabe poco de ancho
+	var tactil: bool = run.game.ui.touch.visible
+	var ancho := minf(size.x * (0.44 if tactil else 0.56), 820.0 * s)
+	var renglones := _parte(full, fs, ancho - 52 * s)
+	var w := 52 * s
+	for r0: String in renglones:
+		w = maxf(w, H.mide(r0, fs, 0.0, 600, false) + 52 * s)
+	w = maxf(w, 240 * s)
+	var alto := (40 + 27 * renglones.size() + 12) * s
+	var cx := size.x * (0.465 if tactil else 0.5)
+	var r := Rect2(Vector2(cx - w * 0.5, size.y * 0.82 - alto), Vector2(w, alto))
 	_panel(r)
 	var echo := String(l[0]) in ["EL ECO", Precursores.VOZ]
 	H.txt(self, r.position + Vector2(26, 26) * s, String(l[0]), int(17 * s), SealTemple.BLUE.lightened(0.3) if echo else H.ORO, 0.04)
-	H.txt(self, r.position + Vector2(26, 54) * s, full.left(int(_line_t * LINE_CPS * 1.6)), fs, H.BLANCO, 0.0, 600, false)
+	var quedan := int(_line_t * LINE_CPS * 1.6)                 # se va escribiendo, renglón a renglón
+	var y := 54.0
+	for r0: String in renglones:
+		if quedan <= 0:
+			break
+		H.txt(self, r.position + Vector2(26, y) * s, r0.left(quedan), fs, H.BLANCO, 0.0, 600, false)
+		quedan -= r0.length() + 1
+		y += 27.0
+
+## Parte un texto en renglones que no pasen de `ancho` píxeles, sin cortar palabras
+func _parte(t: String, fs: int, ancho: float) -> Array:
+	var out: Array = []
+	var linea := ""
+	for palabra: String in t.split(" ", false):
+		var prueba := palabra if linea == "" else linea + " " + palabra
+		if linea != "" and H.mide(prueba, fs, 0.0, 600, false) > ancho:
+			out.append(linea)
+			linea = palabra
+		else:
+			linea = prueba
+	if linea != "":
+		out.append(linea)
+	return out
 
 func _draw_marker(s: float) -> void:
 	var m = run.marker()

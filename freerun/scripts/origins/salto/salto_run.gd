@@ -30,6 +30,7 @@ var cine: Camera3D                       # cámara de cine: la caída vista desd
 var _cine := false
 var _yaw_fijo := false                   # mientras manda la cámara de cine, el mando se lee mirando al frente
 var _velo: ColorRect
+var sebas: Companero                     # Sebastián, que viene contigo
 var titulo: TituloCine                   # rótulos de película
 var _velo_a := 0.0
 var _at := {}                            # aterrizaje de película en curso
@@ -151,6 +152,10 @@ func _levanta() -> void:
 	game.env.environment = act.env
 	act.pisado(true)
 	_prepara()
+	sebas = Companero.new()
+	sebas.name = "Companero"
+	root.add_child(sebas)
+	sebas.monta(game)
 
 func _crea(k: String) -> Dimension:
 	match k:
@@ -284,6 +289,8 @@ func tick(dt: float) -> void:
 	var lp := p - act.position
 	_velo_a = 0.0
 	act.vive(dt, lp, self)
+	if is_instance_valid(sebas):
+		sebas.vive(dt, act is DimEntre and (act as DimEntre).en_el_aire() and player.state == PlayerController.State.AIR and player.velocity.y < -7.0)
 	_velo.color.a = move_toward(_velo.color.a, _velo_a, dt * 1.8)
 	_mira_portal(p)
 	_aterriza(dt)

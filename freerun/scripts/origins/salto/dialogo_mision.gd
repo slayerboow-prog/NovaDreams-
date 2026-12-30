@@ -27,5 +27,7 @@ func calla() -> void:
 func _compone() -> void:
 	super._compone()
 	var l := linea()
+	if l.size() > 1 and String(l[0]) == "SEBASTIÁN" and OriginsRun.active is SaltoRun and is_instance_valid((OriginsRun.active as SaltoRun).sebas):
+		(OriginsRun.active as SaltoRun).sebas.decir(String(l[1]), minf(_dura - 0.5, String(l[1]).length() * 0.075))
 	if l.size() > 1 and String(l[0]) == "MÁXIMO" and is_instance_valid(AtletaMirada.mio):
 		AtletaMirada.mio.decir(String(l[1]), minf(_dura - 0.5, String(l[1]).length() * 0.075))

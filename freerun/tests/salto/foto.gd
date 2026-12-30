@@ -11,6 +11,7 @@ const V := {
 	"entre": [1, Vector3(3, 2, 6), Vector3(0, -30, -8)], "entre2": [1, Vector3(2, -120, 2), Vector3(0, -170, -10)], "entre3": [1, Vector3(6, -60, 8), Vector3(-10, -50, -30)],
 	"puente": [3, Vector3(2.5, 2.2, 5), Vector3(0, 0.5, -30)], "puente2": [3, Vector3(9, 5, -18), Vector3(-2, 0, -45)],
 	"t_torre": [1, Vector3(9, -9, 6), Vector3(0, -17, -8)], "t_arcada": [1, Vector3(14, -28, -24), Vector3(2, -36, -44)], "t_plaza": [1, Vector3(12, -54, -66), Vector3(-5, -62, -80)], "t_sofa": [1, Vector3(-10, -60, -76), Vector3(-18.4, -62, -80)], "t_claustro": [1, Vector3(14, -58, -100), Vector3(2, -66, -114)], "t_lejos": [1, Vector3(2, -30, 10), Vector3(0, -70, -80)],
+	"sebas": [0, Vector3(0.6, 1.45, -2.7), Vector3(0.55, 1.05, 0.2)], "sebas2": [0, Vector3(1.4, 1.6, -1.2), Vector3(1.0, 1.45, 0.4)],
 	"vuelta": [5, Vector3(1.6, 1.7, 4.6), Vector3(-0.3, 0.9, -2.4)]}
 func _ready() -> void:
 	var a := {}
@@ -36,6 +37,9 @@ func _ready() -> void:
 		game.place_player_at(b + (run.act.controles[0][0] as Vector3), Vector3.FORWARD)
 		if String(k).begins_with("t_"): game.mode = null       # que el mundo no devuelva la imagen a la cámara del juego
 		c.look_at_from_position(b + V[k][1], b + V[k][2]); c.make_current()
+		if String(k).begins_with("sebas"):                        # de frente a los dos
+			var pj: Vector3 = b + (run.act.controles[0][0] as Vector3)
+			c.look_at_from_position(pj + (V[k][1] as Vector3), pj + (V[k][2] as Vector3))
 		RenderingServer.render_loop_enabled = false      # sin GPU: no dibuja mientras espera (pide --fixed-fps 60)
 		for i in 150:
 			if run.portal: run.portal.ve = 1.0
