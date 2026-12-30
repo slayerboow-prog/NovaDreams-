@@ -7,7 +7,7 @@ uniform sampler2D mapa_n : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D mapa_m : hint_default_white, filter_linear_mipmap;   // R oclusión · G aspereza · B zonas finas
 uniform float sucio = 0.0;
 uniform vec3 polvo : source_color = vec3(0.6, 0.55, 0.48);
-uniform sampler2D mugre : hint_default_black, filter_linear_mipmap, repeat_enable;
+// (la mugre sale de un ruido calculado: con el mapa de poros la piel llega a 13 texturas, el tope en móvil antes de pisar la de sombras)
 uniform sampler2D rostro : source_color, filter_linear_mipmap_anisotropic;      // la cara, en HD y con sus propias coordenadas (UV2)
 uniform sampler2D rostro_n : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D rostro_ao : hint_default_white, filter_linear_mipmap;      // sombra propia de la cara, calculada de su forma
@@ -22,11 +22,16 @@ uniform float separados = 0.0;                       // labios abiertos: se va l
 uniform float parpadeo = 0.0;                        // AtletaMirada: 0 abierto · 1 cerrado
 uniform vec3 abajo = vec3(0.0, -1.0, 0.0);
 uniform vec3 frente = vec3(0.0, 0.0, 1.0);
-uniform sampler2D poros : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;      // microrrelieve de la piel, repetido: RG normal · B altura (1 = liso; baja en surcos y poros)
+uniform sampler2D poros : filter_linear_mipmap_anisotropic, repeat_enable;      // microrrelieve de la piel, repetido: RG normal · B altura (1 = liso; baja en surcos y poros)
 uniform float poro = 0.0;                            // cuánto se marca (0 sin el mapa: los paquetes antiguos no lo traen)
 uniform vec3 poro_k = vec3(40.0, 6.0, 13.0);           // repeticiones en el cuerpo (UV), en la cara (UV2) y del pelo rapado (UV)
-varying float hoyo;      // fondo de poro o surco: ahí no hay brillo
-uniform float nuca = 0.015;                          // m que sale la nuca
+varying float hoyo;
+
+float azar(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float ruido(vec2 p) {
+	vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(azar(i), azar(i + vec2(1.0, 0.0)), f.x), mix(azar(i + vec2(0.0, 1.0)), azar(i + vec2(1.0, 1.0)), f.x), f.y);
+}      // fondo de poro o surco: ahí no hay brillo
 varying float cuero;      // cuero cabelludo bajo el pelo largo: no brilla
 varying float grasa;      // brillo natural: frente, caballete y punta de la nariz, y pómulos
 // inicio junta
@@ -57,10 +62,6 @@ void vertex() {
 	grasa = hay_cara < 0.5 ? 0.25 : clamp(0.75 * _g(o.y - 1.876, 0.022) * _g(ax, 0.045) + _g(ax, 0.012) * _g(o.y - 1.802, 0.026) + 0.65 * _g(ax - 0.042, 0.014) * _g(o.y - 1.803, 0.012), 0.0, 1.0) * smoothstep(0.06, 0.10, o.z); }
 	cuero = hay_cara < 0.5 ? 0.0 : smoothstep(1.884, 1.900, (a_reposo * vec4(VERTEX, 1.0)).y);
 	forro = hay_cara < 0.5 ? 0.0 : smoothstep(0.12, -0.10, (mat3(a_reposo) * NORMAL).z);      // mira hacia dentro de la boca
-	if (hay_cara > 0.5 && nuca > 0.0) {      // la nuca: al acortar el cuello y agrandar la cabeza quedaba un escalón hundido bajo el occipital; se rellena hacia atrás
-		vec3 o = (a_reposo * vec4(VERTEX, 1.0)).xyz;
-		VERTEX -= mat3(de_reposo) * vec3(0.0, 0.0, nuca) * smoothstep(1.60, 1.735, o.y) * (1.0 - smoothstep(1.735, 1.87, o.y)) * smoothstep(0.035, -0.020, o.z) * (1.0 - smoothstep(0.0, 0.085, abs(o.x)));
-	}
 	NORMAL = gesto_normal(VERTEX, NORMAL);
 	VERTEX = gesto(VERTEX, 1.0 - COLOR.b);
 	if (hay_cara > 0.5 && lab.z > 0.13 && abs(lab.y - 1.747) < 0.015) { VERTEX -= mat3(de_reposo) * vec3(0.0, 0.0, 0.012) * COLOR.a * smoothstep(0.50, 0.12, COLOR.r) * smoothstep(0.30, 0.80, pomulo); }      // el forro de los labios se queda detrás al sonreír
@@ -112,7 +113,7 @@ void fragment() {
 		ALBEDO *= exp(hun * vec3(0.9, 1.05, 1.1));      // el fondo del pliegue es más oscuro y rojizo
 	}
 	if (sucio > 0.001) {
-		float man = texture(mugre, UV * 5.0).r * 0.6 + texture(mugre, UV * 14.0).b * 0.4;
+		float man = clamp((ruido(UV * 40.0) * 0.6 + ruido(UV * 112.0 + 7.3) * 0.4 - 0.5) * 2.2 + 0.5, 0.0, 1.0);
 		ALBEDO = mix(ALBEDO, polvo * 0.85, smoothstep(0.7 - 0.4 * sucio, 1.3 - 0.4 * sucio, man) * (0.2 + 0.35 * sucio));
 	}
 	// a pleno sol la piel no llega a blanco: más densa en la luz, con el mismo color
