@@ -904,7 +904,8 @@ func _on_touch(e: InputEventScreenTouch) -> void:
 			info["path"] = [p]
 			if air_mode:
 				info["air_origin"] = p            # en el aire: joystick con el centro donde apoyas el dedo
-		elif stick_enabled() and p.distance_to(_rot_center()) < hr.rot:
+		elif stick_enabled() and giro_separate() and p.distance_to(_rot_center()) < hr.rot:
+			# Con «GIRO dentro de SALTO» la palanca no se dibuja: su zona no puede seguir viva (un arrastre ahí hacía una rueda sin pedirla)
 			# Joystick flotante: el origen es donde se apoya el pulgar (sin giro accidental al tocar)
 			role = "rot"
 			info["origin"] = p
@@ -1066,7 +1067,8 @@ func _on_drag(e: InputEventScreenDrag) -> void:
 			_pending.camera_delta += cam_d * 0.006 * Settings.camera_sensitivity
 			if e.position.distance_to(f.start) > 20.0:
 				cam_used = true
-	queue_redraw()
+	if not Settings.is_mobile():        # en el móvil ya lo repinta _process mientras haya un dedo
+		queue_redraw()
 
 ## Joystick derecho: vector analógico + eventos de truco al inclinarlo (umbral 0,55) o al
 ## cambiar de dirección manteniéndolo inclinado (tras 70 ms en la nueva dirección).
@@ -1711,7 +1713,7 @@ func _process(dt: float) -> void:
 		busy = _editor_visto != size
 		_editor_visto = size
 		_redraw_t = 1.0
-	if busy or _redraw_t <= 0.0:
+	if (busy and _redraw_t <= (0.05 if Settings.is_mobile() else 0.1)) or _redraw_t <= 0.0:      # con un dedo puesto, 20 veces por segundo en el móvil
 		_redraw_t = 0.1
 		queue_redraw()
 

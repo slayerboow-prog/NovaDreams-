@@ -164,7 +164,8 @@ func _process(dt: float) -> void:
 	var p: Vector3 = game.player.global_position
 	mat.set_shader_parameter("jugador", p)
 	mat.set_shader_parameter("giro", _rumbo())
-	queue_redraw()
+	if not Settings.is_mobile() or Engine.get_process_frames() % 4 == 0:      # las marcas, quince veces por segundo: rehacerlas en cada imagen cuesta
+		queue_redraw()
 
 func _s() -> float:
 	return clampf(size.y / 720.0, 0.55, 2.4)

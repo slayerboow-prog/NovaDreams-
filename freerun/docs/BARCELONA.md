@@ -178,3 +178,40 @@ Medido en un ordenador sin tarjeta gráfica, en modo móvil; **no hay medidas de
 - **Sombra del atleta** (`BcnSombra`): mancha suave a sus pies, orientada con el sol; con las sombras del motor apagadas parecía flotar.
 - **Pantalla de carga** (`BcnCarga`): levanta el barrio, lee los sectores de alrededor (14 sectores o 70 MB como mucho en el móvil) y dibuja una vez cada material y cada pieza, para que se preparen antes de jugar. `BcnDistrito` recuerda los últimos sectores visitados.
 - Prueba: `tests/barcelona/carga.tscn -- --lugar=rambla --movil [--directo]` compara los tirones del primer paseo con y sin la pantalla de carga. Los milisegundos son de un ordenador sin tarjeta gráfica: sirven para comparar, no dicen cómo va en un iPhone.
+
+## Cámaras tapiadas (paredes de madera que se rompen con mortal y patada)
+
+- 79 sitios posibles, todos a más de 25 m de la salida, y tres casetas cada vez, **sorteadas** al entrar en el barrio (`BcnTapiados`, sitios en `assets/barcelona/tapiados.json`). Están **añadidas para jugar**: no son edificios reales. La puerta es una `ParedRompible`: solo cede con un mortal y la patada.
+- Dentro hay una pieza de trencadís (100 monedas; con las 21, 500 más) y, pintado en la pared, hacia dónde y a cuántos metros queda la siguiente. Se guarda cuántas piezas se tienen de cada barrio (hasta tres); con las tres, cada caseta da 20 monedas.
+- Los sitios los busca `tools/barcelona/busca_tapiados.tscn -- --abierto --lugar=…`: suelo llano, fuera de la calzada y a más de 7 m del borde, sin tapar tiendas, portales, pozos ni vías, con paso alrededor y 7 m de carrera. Hay que repetirlo si se regenera un barrio.
+- Prueba jugada: `tests/barcelona/tapiados.tscn -- --lugar=rambla --movil` (con `XDG_DATA_HOME` limpio): corriendo no se pasa, con mortal y patada se rompe, se entra, se coge la pieza y al volver salen otras. Juega todos los sitios posibles.
+
+## Por qué iba a 15 imágenes por segundo en el iPhone (30-h) y qué se ha cambiado
+
+Contado en el navegador imitando un iPhone (`tools/barcelona/mide_web.js`), Arc de Triomf. Son órdenes de dibujo por imagen; **no hay medida de un iPhone real**.
+
+| | 30-h | ahora |
+|---|---|---|
+| Ciudad y atleta | unas 408 | unas 160 |
+| Mandos e interfaz | 195 | unas 57, y los mandos aparte como mucho 20 veces por segundo |
+
+- **Pasada de profundidad** (`project.godot`, `driver/depth_prepass/enable` en `mobile`, `web_ios` y `web_android`): Godot dibujaba todo dos veces. La quita solo en Apple, pero Safari esconde la marca de la gráfica. Afecta a todo el juego.
+- **Lejanía unida** (`j_base.scn`, `tools/barcelona/junta_bases.tscn`): una malla por material para todo el barrio (La Rambla, de 569 a 23). Hay que repetirlo si se regenera un barrio, y después `preajustes.py`.
+- **Mandos táctiles en una imagen** (`HudCache`): solo se repintan cuando cambian.
+- **Filtros a pantalla completa** (desenfoque de velocidad y nitidez de la cámara): apagados en Barcelona en el móvil. Leían 3 megapíxeles y el desenfoque dejaba dobles imágenes al correr.
+- **Sin cálculo de ocultación** en el móvil: con la lejanía unida no compensa.
+- **La nitidez solo baja si sirve de algo**: se prueba un escalón y, si no va un 8 % más rápido, se devuelve (`Game._tick_resolution`).
+- **Y sube si el aparato va sobrado**: cada 6 s a 60 imágenes por segundo gana 0,35 megapíxeles, hasta 2,6; al primer escalón que le cuesta, vuelve al anterior. Prueba: `tests/barcelona/nitidez.tscn`, en una ventana del tamaño del móvil.
+- **Congelones**: la pantalla de carga lee todo el barrio que quepa en 150 MB; antes, 14 sectores.
+
+## Botines tras las puertas
+
+- 70 cuartos cerrados (`BcnBotines`, `botines.json`), diez por barrio: siete con cofre (40, 80 o 200 monedas) y tres vacíos. Están dentro de los edificios en los que se entra; en el Fòrum, contra muros al aire libre. **Añadidos para jugar.**
+- La puerta se abre al llegar a ella. Una cruz de tiza en la fachada marca la entrada de los edificios con cofre; el de oro está en la planta más alta de los elegidos. Lo cogido se guarda.
+- Los sitios los busca `tools/barcelona/busca_botines.tscn -- --lugar=…`. Prueba jugada: `tests/barcelona/botines.tscn -- --lugar=rambla --movil`.
+
+## Bocas de metro: los siete barrios, conectados
+
+- Dos por barrio (`BcnBocas`, `bocas.json`), una cerca de la salida. Son pabellones **añadidos para jugar**, no las bocas reales. Al entrar sale el plano (`BcnPlano`), se elige barrio y se aparece delante de la boca de allí. En la web se descarga el barrio elegido (entre 30 y 105 MB).
+- Los trenes de La Rambla y Fabra i Puig siguen viajando entre sí.
+- Los sitios los busca `tools/barcelona/busca_tapiados.tscn -- --bocas --lugar=…`. Prueba: `tests/barcelona/bocas.tscn -- --movil`, la vuelta a los siete barrios.

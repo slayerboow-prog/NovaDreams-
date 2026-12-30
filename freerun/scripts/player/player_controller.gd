@@ -196,6 +196,7 @@ var dive_pitch := 0.0                   # inclinación hacia delante del cuerpo 
 var dive_twist := 0.0                   # giro acumulado sobre el eje largo (rad)
 var dive_twist_dir := 0.0
 var dive_twist_stop := INF              # al soltar el morado: vuelta completa en la que se para
+var flip_over_dir := Vector3.ZERO       # hacia dónde corría al pedirlo: al despegar puede ir ya de lado o frenado contra el obstáculo
 var flip_over_q := false                # este salto lleva un mortal pedido con un obstáculo delante
 var flip_over_hs := 0.0                 # avance que necesita ese mortal para pasar el obstáculo
 var stick_t := 0.0                      # tras subirse a una superficie corta: no acelera hasta soltar o pasar el tiempo
@@ -948,6 +949,7 @@ func _state_ground(dt: float) -> void:
 			jump_buffer = 0.0
 			# (el giro en farola agarrando el poste se quitó: saltaba solo al pasar junto a postes)
 			flip_over_q = _flip_requested()
+			flip_over_dir = (horizontal_velocity().normalized() if spd > 0.5 else ObstacleSensor.flat(facing).normalized()) if flip_over_q else Vector3.ZERO
 			if not flip_over_q and rendija.intenta(spd):
 				return                         # muro abajo y muro arriba: pasa tumbado por el hueco
 			if not flip_over_q and flick_timer <= 0.0 and vault_pref == "" and (escalada.sobre_verja(spd) or escalada.verja_cerca()):
@@ -1183,8 +1185,19 @@ func _flip_requested() -> bool:
 	var info := sensor.probe_vault(global_position, dir, hv.length(), t.vault_max_height, t.vault_min_height)
 	if info.is_empty():
 		return true
+	# Botón de mortal: el mortal manda sobre el parkour siempre que el salto dé para pasar por encima o caer arriba (antes, con cualquier
+	# caja delante, el botón de mortal hacía un pasavallas)
+	if gesture_sticks() and mad_stage == 1 and mad_axis != 99 and _mortal_alcanza(info):
+		return true
 	# Valla o barandilla fina: el botón de mortal la pasa con el mortal (o cae encima sin joystick)
 	return flick_buffer != Vector2.ZERO and float(info.get("depth", 1.0)) < 0.25 and not bool(info.get("mount", false))
+
+## El salto más alto del atleta llega a pasar ese obstáculo con el cuerpo recogido.
+const MORTAL_HOLGURA := 0.3
+func _mortal_alcanza(info: Dictionary) -> bool:
+	var h: float = float(info.get("top_y", global_position.y)) - global_position.y
+	var vm := t.max_jump_velocity()
+	return vm * vm / (2.0 * _air_gravity_base()) >= h + MORTAL_HOLGURA
 
 ## Qué mortal sale con este salto (zona/botón pulsado) para elegir su despegue.
 func _flip_kind(spd: float) -> String:
@@ -1328,19 +1341,37 @@ func _takeoff(kind: String) -> void:
 	flip_over_hs = 0.0
 	if flip_over_q:
 		flip_over_q = false
-		if con_salto:
-			_flip_over_obstacle()
+		# con o sin SALTO: con un obstáculo delante el mortal lleva la altura para pasarlo (solo con el botón se estrellaba contra la cara)
+		_flip_over_obstacle()
 
 ## Mortal pedido delante de un obstáculo (sin vault): el despegue lleva la altura y el avance justos
 ## para pasar por encima (como un atleta que salta el muro con el mortal), sin pasar del salto máximo.
 func _flip_over_obstacle() -> void:
 	var hv := horizontal_velocity()
 	var dir := hv.normalized() if hv.length() > 0.5 else ObstacleSensor.flat(facing).normalized()
+	if flip_over_dir != Vector3.ZERO:
+		dir = flip_over_dir
+		flip_over_dir = Vector3.ZERO
 	var info := sensor.probe_vault(global_position, dir, 12.0, t.vault_max_height, t.vault_min_height)   # mira ~2,6 m
-	if info.is_empty() or info.mount:
+	if info.is_empty():
 		return
 	var g := _air_gravity_base()
-	if tricks.style == "side":
+	if info.mount:
+		# Obstáculo para subirse (caja grande, muro ancho): el mortal cae de pie arriba, no contra la cara
+		var hm: float = float(info.top_y) - global_position.y
+		var vym := minf(sqrt(2.0 * g * (hm + 0.5)), t.max_jump_velocity())
+		var dm := vym * vym - 2.0 * g * hm
+		if dm <= 0.0:
+			return
+		velocity.y = maxf(velocity.y, vym)
+		var tm := (vym + sqrt(dm)) / g                     # momento en que baja a la altura de arriba
+		var vm := clampf((float(info.dist) + 0.75) / maxf(tm, 0.1), minf(hv.dot(dir), FLIP_HS), t.sprint_speed)
+		velocity.x = dir.x * vm
+		velocity.z = dir.z * vm
+		tricks.travel_speed = maxf(tricks.travel_speed, vm)
+		flip_over_hs = vm
+		return
+	if tricks.style == "side" and con_salto:           # el empuje de mano en la tapa es del mortal lanzado con SALTO; solo con el botón, pasa limpio por encima
 		var ve: float = empuje.prepara(info, dir, carrera_mortal, g)
 		if ve > 0.0:
 			tricks.travel_speed = maxf(tricks.travel_speed, ve)
@@ -3105,8 +3136,13 @@ func _es_del_siguiente(sec: int) -> bool:
 
 ## Cola de movimientos de suelo pedidos en el aire: al aterrizar sale el primero; los siguientes
 ## se meten en el enlace de la habilidad en curso (rondada → flic-flac) hasta que arrancan.
+const GIRO_Q_CERCA := 1.1               # s hasta el suelo: dentro de un mortal normal una rondada o rueda pulsada en el aire se guarda para la recepción; en una caída larga, no
 func _tick_giro_queue() -> void:
 	if giro_qs.is_empty():
+		return
+	if state == State.AIR and intent.flip_press != 99:
+		giro_qs.clear()                         # otro mortal pedido después: lo guardado ya no vale
+		giro_q_serial = -1
 		return
 	if state in [State.AIR, State.VAULT, State.WALLRUN, State.WALLCLIMB]:
 		giro_q_t = 1.5
@@ -3150,6 +3186,9 @@ func _apply_giro(g: Dictionary) -> void:
 	if id in ["rondada", "flicflac", "rueda"] and state in [State.AIR, State.VAULT, State.WALLRUN, State.WALLCLIMB]:
 		# Dibujada en el aire (p. ej. durante un frontflip): sale en cuanto toca el suelo. Varias
 		# seguidas (rondada y flic-flac) quedan en cola y salen encadenadas, en el orden dibujado.
+		# Solo como pulsación adelantada de la recepción: pedida lejos del suelo salía sola segundos después, sin venir a cuento
+		if state == State.AIR and time_to_ground() > GIRO_Q_CERCA:
+			return
 		if giro_qs.size() < GIRO_Q_MAX:
 			giro_qs.append(g)
 		giro_q_t = 1.5

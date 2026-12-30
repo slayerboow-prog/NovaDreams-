@@ -41,6 +41,10 @@ window.__frmio = {ok: 0, b: null, k: 0, saca: function () { var n = Math.min(300
 
 ## Antes de abrir el juego: deja el personaje cargado. Si algo falla, se juega con el de todos.
 static func carga(arbol: SceneTree) -> void:
+	if String(JavaScriptBridge.eval("(function(){try{return localStorage.getItem('%s')||''}catch(e){return ''}})()" % INTENTO, true)) == GameUI.VERSION:
+		fallo = true
+		return
+	_apunta(GameUI.VERSION)
 	JavaScriptBridge.eval(LEE, true)
 	var d = JavaScriptBridge.get_interface("__frmio")
 	var t0 := Time.get_ticks_msec()
@@ -65,8 +69,36 @@ static func monta(ruta: String) -> bool:
 	if _vivo.has(null):
 		_vivo.clear()
 		return false
+	# Y todo lo demás que traiga el archivo: el fichero se borra al terminar, y lo que no quede cargado aquí ya no se puede leer
+	# (un archivo con una pieza fuera de la lista tumbaba la página entera al montar el pantalón)
+	for p: String in _todo(DIR):
+		if ResourceLoader.exists(p):
+			var r := load(p)
+			if r != null and not _vivo.has(r): _vivo.append(r)
 	HumanModel.modelo = MODELO
 	return true
+
+## Cada recurso del archivo, esté o no en las listas. En el juego exportado las carpetas enseñan «pieza.png.import» y «pieza.res.remap».
+static func _todo(carpeta: String) -> Array:
+	var sale := []
+	for f: String in DirAccess.get_files_at(carpeta):
+		var n := f.trim_suffix(".import").trim_suffix(".remap")
+		if n.ends_with(".uid") or n.ends_with(".gdshaderinc") or n.ends_with(".md"): continue
+		if not sale.has(carpeta + n): sale.append(carpeta + n)
+	for c: String in DirAccess.get_directories_at(carpeta):
+		sale.append_array(_todo(carpeta + c + "/"))
+	return sale
+
+## Seguro contra el bloqueo: se apunta el intento antes de montar y se borra cuando el juego ya está abierto. Si la página se cae a
+## medias, la siguiente vez se abre con el atleta de todos en vez de caerse otra vez (antes no había forma de volver a entrar).
+const INTENTO := "fr_mio_intento"
+static var fallo := false          # el archivo guardado tumbó la carga anterior con esta versión: no se ha montado
+
+static func _apunta(v: String) -> void:
+	JavaScriptBridge.eval("(function(){try{%s}catch(e){}})()" % ("localStorage.setItem('%s','%s')" % [INTENTO, v] if v != "" else "localStorage.removeItem('%s')" % INTENTO), true)
+
+static func abierto() -> void:
+	if OS.has_feature("web") and not fallo: _apunta("")
 
 ## Ventana del navegador para elegir el archivo (el selector del teléfono solo se abre tocando un botón de la página).
 const ELIGE := """
@@ -87,13 +119,13 @@ const ELIGE := """
 		r.onsuccess = function () { var t = r.result.transaction('f', 'readwrite'); f(t.objectStore('f'));
 			t.oncomplete = function () { location.reload(); }; t.onabort = t.onerror = function () { di('No hay sitio para guardarlo en este navegador.'); }; }; };
 	document.getElementById('frmio_x').onclick = function () { v.remove(); };
-	if (hay) document.getElementById('frmio_q').onclick = function () { localStorage.removeItem('fr_mio'); base(function (s) { s.delete('pck'); }); };
+	if (hay) document.getElementById('frmio_q').onclick = function () { localStorage.removeItem('fr_mio'); localStorage.removeItem('fr_mio_intento'); base(function (s) { s.delete('pck'); }); };
 	document.getElementById('frmio_f').onchange = function () {
 		var a = this.files[0]; if (!a) return; di('Guardando…');
 		a.arrayBuffer().then(function (b) {
 			var c = new Uint8Array(b, 0, 4);
 			if (b.byteLength < 1000 || c[0] != 71 || c[1] != 68 || c[2] != 80 || c[3] != 67) { di('Ese archivo no es un personaje de Freerun.'); return; }
-			localStorage.setItem('fr_mio', '1'); base(function (s) { s.put(b, 'pck'); });
+			localStorage.setItem('fr_mio', '1'); localStorage.removeItem('fr_mio_intento'); base(function (s) { s.put(b, 'pck'); });
 		}).catch(function () { di('No se ha podido leer el archivo.'); });
 	};
 })();

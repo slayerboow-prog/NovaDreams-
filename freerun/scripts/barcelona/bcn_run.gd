@@ -7,6 +7,9 @@ var distrito: BcnDistrito
 var vida: BcnVida
 var interactivo: BcnInteractivo
 var secretos: BcnSecretos
+var tapiados: BcnTapiados
+var botines: BcnBotines
+var bocas: BcnBocas
 var tobogan: BcnTobogan
 var metro: BcnMetro
 var _antes := {}
@@ -64,6 +67,15 @@ static func entrar(g: Node, donde := "") -> BcnRun:
 		c.metro.monta(c, c.distrito.man)
 		c._antes.kill_y = c.player.t.kill_y       # los túneles van muy hondos: la red de caídas al vacío, por debajo de ellos (al salir se devuelve)
 		c.player.t.kill_y = -60.0
+	c.tapiados = BcnTapiados.new()
+	c.root.add_child(c.tapiados)
+	c.tapiados.monta(c, donde)
+	c.bocas = BcnBocas.new()
+	c.root.add_child(c.bocas)
+	c.bocas.monta(c, donde)
+	c.botines = BcnBotines.new()
+	c.root.add_child(c.botines)
+	c.botines.monta(c, donde)
 	c.vida = BcnVida.new()
 	c.root.add_child(c.vida)
 	c.vida.monta.call_deferred(c.player, c.distrito, c.salida[0] + Vector3(-10, 55, 85))
@@ -115,6 +127,20 @@ static func viajar(g: Node, donde: String, tipo: String) -> void:
 		if c.metro:
 			c.metro.llega(tipo))
 
+## Desde una boca de metro a cualquier barrio: se aparece delante de la boca de allí. Si no se puede descargar, se vuelve a la de aquí
+static func viajar_a(g: Node, donde: String) -> void:
+	var nom: String = BcnBocas.NOMBRES[donde]
+	g.router.enabled = false                   # mientras se descarga, el atleta no se va
+	var ok: bool = await trae(g.ui, donde, "BARCELONA · " + nom.to_upper())
+	g.router.enabled = true
+	if not ok:
+		g.ui.popup("No se ha podido llegar a %s. Revisa la conexión y vuelve a intentarlo." % nom, KitUI.YEL)
+		var r := OriginsRun.active as BcnRun
+		if r and r.bocas:
+			r.bocas.fuera(0)
+		return
+	await BcnCarga.entra(g, donde, "BARCELONA · " + nom.to_upper(), BcnBocas.foto(donde), func(c: BcnRun): c.bocas.fuera(0))
+
 func _levanta() -> void:
 	root = Node3D.new()
 	root.name = "Barcelona"
@@ -137,8 +163,9 @@ func _levanta() -> void:
 		_antes[k] = game.sun.get(k)
 	_antes.oc = game.get_viewport().use_occlusion_culling
 	_antes.msaa = game.get_viewport().msaa_3d
-	game.mp_modo = 1.05 if Settings.is_mobile() else 0.0      # más nítido que el resto del juego; si el aparato no llega, baja solo hasta lo de siempre
-	game.get_viewport().use_occlusion_culling = true
+	game.mp_modo = 1.3 if Settings.is_mobile() else 0.0      # más nítido que el resto del juego; si el aparato no llega, baja solo hasta lo de siempre
+	game.get_viewport().use_occlusion_culling = not Settings.is_mobile()
+	_filtros(not Settings.is_mobile())
 	game.atmosphere.process_mode = Node.PROCESS_MODE_DISABLED
 	game.env.environment = ambiente()
 	game.apply_graphics()
@@ -244,6 +271,11 @@ func _cita() -> void:
 	t.tween_property(l, "modulate:a", 0.0, 1.0)
 	t.tween_callback(c.queue_free)
 
+## Filtros de la cámara que releen la pantalla entera a la resolución del aparato (3 megapíxeles en un iPhone): el desenfoque de velocidad y
+## el de nitidez. En el móvil costaban más que la ciudad, y el desenfoque, con pocas muestras, dejaba dobles imágenes al correr.
+func _filtros(si: bool) -> void:
+	game.camera.filtros = si
+
 func _teardown() -> void:
 	suelta_paquetes(_entra)
 	if distrito and distrito.man.has("mar"):
@@ -256,6 +288,7 @@ func _teardown() -> void:
 		root.get_parent().remove_child(root)
 		root.free()
 	game.mp_modo = 0.0
+	_filtros(true)
 	if _antes.has("env"):
 		game.env.environment = _antes.env
 		game.get_viewport().use_occlusion_culling = _antes.oc

@@ -59,9 +59,14 @@ static func _clean(d: Dictionary) -> Dictionary:
 			d.erase(k)
 	return d
 
+## Escribir la partida en mitad de un truco es un parón: se espera a un momento tranquilo (como mucho, un minuto).
+var tranquilo := Callable()
+const AUTOSAVE_TOPE := 60.0
 func _process(dt: float) -> void:
 	_auto_t += dt
 	if _dirty and _auto_t >= AUTOSAVE:
+		if tranquilo.is_valid() and _auto_t < AUTOSAVE_TOPE and not tranquilo.call():
+			return
 		save()
 
 ## La página se oculta o se cierra: copia inmediata y guardado normal
@@ -77,7 +82,8 @@ func submit_record(key: String, value: float, higher_is_better := true) -> bool:
 	if better:
 		records[key] = value
 		_dirty = true
-		save()
+		if not tranquilo.is_valid():
+			save()                # en partida lo escribe el autoguardado, en un momento tranquilo; al cerrar la página, _on_hide
 	return better
 
 func get_record(key: String, default_value = null):

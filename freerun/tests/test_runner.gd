@@ -6823,7 +6823,7 @@ func t_cinematic_camera() -> void:
 		rec.call()
 		if cr.director.state == CameraDirector.Cam.SPRINT:
 			m.fov = maxf(m.fov, cr.cam.fov); m.sh = maxf(m.sh, absf(cr._shoulder)); m.len_s = cr._len - cr._lead.length()   # distancia al atleta, sin la anticipación
-			m.blur = m.blur or cr._blur_rect.visible
+			m.blur = m.blur or cr.desenfoque
 		i.vault_pressed = player.global_position.z < 19.6 and player.state == PlayerController.State.GROUND, 280,
 		func(): return player.global_position.z < 15.5 and player.state == PlayerController.State.GROUND)
 	check("Cámara: en sprint baja, se acerca y va al hombro (FOV %.1f→%.1f, hombro %.2f m, dist. %.2f→%.2f)" % [idle_fov, m.fov, m.sh, idle_len, m.len_s],
@@ -6860,7 +6860,7 @@ func t_cinematic_camera() -> void:
 	# 4) Parado: vuelve a la normalidad; con intensidad 0, la cámara clásica
 	await run(func(i, f): pass, 150)
 	check("Cámara: parado vuelve al encuadre normal (FOV %.1f, sin desenfoque)" % cr.cam.fov,
-		absf(cr.cam.fov - CameraRig.BASE_FOV * Settings.camera_fov) < 1.5 and not cr._blur_rect.visible and cr.director.state == CameraDirector.Cam.IDLE, CameraDirector.NAMES[cr.director.state])
+		absf(cr.cam.fov - CameraRig.BASE_FOV * Settings.camera_fov) < 1.5 and not cr.desenfoque and cr.director.state == CameraDirector.Cam.IDLE, CameraDirector.NAMES[cr.director.state])
 	Settings.camera_fx = 0.0
 	await run(func(i, f): i.move = Vector2(0, 1), 90)
 	check("Cámara: con intensidad 0 no hay hombro ni balanceo (hombro %.3f)" % cr._shoulder, absf(cr._shoulder) < 0.02, "")
