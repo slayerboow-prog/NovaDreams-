@@ -234,6 +234,14 @@ func _cabe(dx: float) -> bool:
 	var q2 := PhysicsRayQueryParameters3D.create(x.origin + Vector3.UP * 1.0, pie + Vector3.UP * 1.0, 1)
 	return esp.intersect_ray(q2).is_empty()                  # ni una pared en medio
 
+## ACTUACIÓN de escena (hablar, gesticular, reaccionar...): ver scripts/player/actuacion.gd. Mientras actúa no te imita.
+## Sin `sitio` actúa donde está; `mira` es hacia dónde queda de frente.
+var acto := Actuacion.new()
+func actua(clip: String, sitio: Variant = null, mira: Variant = null, mezcla := 0.35, bucle: Variant = null) -> bool:
+	if sitio == null and not acto.activa(): sitio = cuerpo.global_position
+	if mira == null and not acto.activa() and is_instance_valid(jugador): mira = jugador.global_position - cuerpo.global_position
+	return acto.pon(clip, sitio, mira, mezcla, bucle)
+
 ## `cayendo`: va en caída libre (entonces baja a tu lado, separado)
 var _tras_caer := 0.0
 func vive(dt: float, cayendo: bool) -> void:
@@ -242,6 +250,13 @@ func vive(dt: float, cayendo: bool) -> void:
 	var p := jugador.global_position
 	if _antes != Vector3.INF and p.distance_to(_antes) > 5.0:       # el jugador ha reaparecido en otro sitio
 		_coloca_al_lado()
+		return
+	if acto.activa() and not _reposo.is_empty():      # una escena le ha pedido actuar: deja de imitarte y hace su papel donde le toca
+		acto.avanza(dt)
+		_antes = p
+		_pon(_reposo, Transform3D(cuerpo.global_transform.basis, acto.sitio_ahora()))
+		if rig.human and rig.human.skeleton: acto.aplica(rig.human.skeleton)
+		if not acto.activa(): _coloca_al_lado()      # ha terminado: vuelve a tu lado
 		return
 	_reloj += dt
 	var f := _toma()

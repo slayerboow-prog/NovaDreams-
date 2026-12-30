@@ -18,6 +18,7 @@ uniform sampler2D labio : source_color, filter_linear_mipmap_anisotropic, repeat
 uniform sampler2D labio_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
 varying vec4 lab;      // posición de reposo y mandíbula
 varying float fina;
+uniform float labio_vivo = 1.0;                      // cuánto color (rosado cálido) se le da a la foto del labio
 uniform float separados = 0.0;                       // labios abiertos: se va la sombra del roce
 uniform float parpadeo = 0.0;                        // AtletaMirada: 0 abierto · 1 cerrado
 uniform vec3 abajo = vec3(0.0, -1.0, 0.0);
@@ -83,6 +84,7 @@ void fragment() {
 	luv = vec2((lab.x + 0.00166) / 0.060 + 0.5, clamp(v, 0.01, 0.99) * 0.5 + 0.5 * (1.0 - su_)); ldx = dFdx(luv); ldy = dFdy(luv);
 	if (w0 > 0.001 && lab.z > 0.14 && abs(lab.x + 0.00166) < 0.0285 && v > -0.02 && v < 1.02) {
 		vec4 l = textureGrad(labio, luv, ldx, ldy); humedo = l.a * w0;
+		{ float lz_ = dot(l.rgb, vec3(0.30, 0.59, 0.11)); l.rgb = mix(l.rgb, max(mix(vec3(lz_), l.rgb, 1.0 + 0.10 * labio_vivo) * mix(vec3(1.0), vec3(1.07, 1.0, 0.94), labio_vivo), vec3(0.0)), smoothstep(0.55, 0.95, l.a)); }      // labio con sangre: rosado cálido, no malva apagado
 		float roj = w0 * smoothstep(0.50, 0.66, (ALBEDO.r - ALBEDO.g) / max(ALBEDO.r, 0.004)) * smoothstep(0.0285, 0.0255, abs(lab.x + 0.00166)); ALBEDO = mix(ALBEDO, ALBEDO.r * vec3(0.90, 0.46, 0.34), 0.8 * roj);      // sin cerco rojo alrededor
 		ALBEDO = mix(ALBEDO, l.rgb * raya, humedo);
 		// al reír, el labio de abajo es un volumen aparte: su borde de arriba gira hacia los dientes y se queda en sombra

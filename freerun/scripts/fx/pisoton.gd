@@ -77,7 +77,7 @@ func _piedra(mundo: bool, esc: float) -> StandardMaterial3D:
 	m.albedo_texture = preload("res://assets/textures/world/rock.png")
 	m.normal_enabled = true
 	m.normal_scale = 1.3
-	m.normal_texture = preload("res://assets/ruinas/tex/m_boulder_n.png")
+	m.normal_texture = preload("res://assets/textures/world/roca_n.png")
 	return m
 
 func _mat(n: String) -> ShaderMaterial:

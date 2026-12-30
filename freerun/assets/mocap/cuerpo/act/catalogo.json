@@ -1,0 +1,2885 @@
+{
+ "habla_explica": {
+  "cat": "Dialogo",
+  "bucle": true,
+  "que": "Explica algo de pie con las dos manos",
+  "pareja": "habla_escucha",
+  "dura": 9.0,
+  "fuente": "CMU mocap 19_08, mocap.cs.cmu.edu"
+ },
+ "habla_escucha": {
+  "cat": "Dialogo",
+  "bucle": true,
+  "que": "Escucha de pie y contesta con algún gesto",
+  "pareja": "habla_explica",
+  "dura": 9.0,
+  "fuente": "CMU mocap 18_08, mocap.cs.cmu.edu"
+ },
+ "discute_a": {
+  "cat": "Dialogo",
+  "bucle": true,
+  "que": "Discute enfadado, manotea",
+  "pareja": "discute_b",
+  "dura": 9.0,
+  "fuente": "CMU mocap 18_10, mocap.cs.cmu.edu"
+ },
+ "discute_b": {
+  "cat": "Dialogo",
+  "bucle": true,
+  "que": "Discute enfadado, replica",
+  "pareja": "discute_a",
+  "dura": 9.0,
+  "fuente": "CMU mocap 19_10, mocap.cs.cmu.edu"
+ },
+ "habla_andando_a": {
+  "cat": "Dialogo",
+  "bucle": false,
+  "que": "Camina mientras explica con la mano",
+  "pareja": "habla_andando_b",
+  "dura": 1.8,
+  "fuente": "CMU mocap 18_09, mocap.cs.cmu.edu"
+ },
+ "habla_andando_b": {
+  "cat": "Dialogo",
+  "bucle": false,
+  "que": "Camina al lado escuchando",
+  "pareja": "habla_andando_a",
+  "dura": 1.8,
+  "fuente": "CMU mocap 19_09, mocap.cs.cmu.edu"
+ },
+ "golpea_y_senala": {
+  "cat": "Dialogo",
+  "bucle": false,
+  "que": "Da un golpe en la mesa y señala al otro",
+  "pareja": "escucha_reproche",
+  "dura": 3.1,
+  "fuente": "CMU mocap 23_21, mocap.cs.cmu.edu"
+ },
+ "escucha_reproche": {
+  "cat": "Dialogo",
+  "bucle": false,
+  "que": "Aguanta el reproche del otro",
+  "pareja": "golpea_y_senala",
+  "dura": 3.1,
+  "fuente": "CMU mocap 22_21, mocap.cs.cmu.edu"
+ },
+ "saluda": {
+  "cat": "Gestos",
+  "bucle": false,
+  "que": "Saluda con la mano",
+  "pareja": "",
+  "dura": 2.3,
+  "fuente": "CMU mocap 141_16, mocap.cs.cmu.edu"
+ },
+ "encoge_hombros": {
+  "cat": "Gestos",
+  "bucle": false,
+  "que": "Se encoge de hombros: no lo sé",
+  "pareja": "",
+  "dura": 2.1,
+  "fuente": "CMU mocap 141_21, mocap.cs.cmu.edu"
+ },
+ "espera": {
+  "cat": "Gestos",
+  "bucle": true,
+  "que": "Espera de pie, cambia el peso, mira alrededor",
+  "pareja": "",
+  "dura": 6.2,
+  "fuente": "CMU mocap 141_20, mocap.cs.cmu.edu"
+ },
+ "reverencia": {
+  "cat": "Gestos",
+  "bucle": false,
+  "que": "Inclina el cuerpo: respeto o despedida",
+  "pareja": "",
+  "dura": 3.4,
+  "fuente": "CMU mocap 111_02, mocap.cs.cmu.edu"
+ },
+ "choca_mano": {
+  "cat": "Gestos",
+  "bucle": false,
+  "que": "Choca la mano en alto",
+  "pareja": "",
+  "dura": 1.5,
+  "fuente": "CMU mocap 141_22, mocap.cs.cmu.edu"
+ },
+ "rie": {
+  "cat": "Gestos",
+  "bucle": true,
+  "que": "Se ríe con todo el cuerpo",
+  "pareja": "",
+  "dura": 7.0,
+  "fuente": "CMU mocap 13_14, mocap.cs.cmu.edu"
+ },
+ "bosteza": {
+  "cat": "Gestos",
+  "bucle": false,
+  "que": "Se estira y bosteza: cansancio",
+  "pareja": "",
+  "dura": 6.1,
+  "fuente": "CMU mocap 111_32, mocap.cs.cmu.edu"
+ },
+ "senala_y_avisa": {
+  "cat": "Gestos",
+  "bucle": true,
+  "que": "Hace señas, avisa y señala con los brazos",
+  "pareja": "",
+  "dura": 9.0,
+  "fuente": "CMU mocap 13_27, mocap.cs.cmu.edu"
+ },
+ "da_la_mano": {
+  "cat": "Interaccion",
+  "bucle": false,
+  "que": "Da la mano (un actor)",
+  "pareja": "",
+  "dura": 2.0,
+  "fuente": "CMU mocap 141_23, mocap.cs.cmu.edu"
+ },
+ "mano_anda_a": {
+  "cat": "Interaccion",
+  "bucle": false,
+  "que": "Se acerca andando y da la mano",
+  "pareja": "mano_anda_b",
+  "dura": 2.4,
+  "fuente": "CMU mocap 18_01, mocap.cs.cmu.edu"
+ },
+ "mano_anda_b": {
+  "cat": "Interaccion",
+  "bucle": false,
+  "que": "Se acerca andando y da la mano (el otro)",
+  "pareja": "mano_anda_a",
+  "dura": 2.4,
+  "fuente": "CMU mocap 19_01, mocap.cs.cmu.edu"
+ },
+ "consuela": {
+  "cat": "Interaccion",
+  "bucle": false,
+  "que": "Pone la mano en el hombro del otro",
+  "pareja": "consolado",
+  "dura": 4.2,
+  "fuente": "CMU mocap 23_04, mocap.cs.cmu.edu"
+ },
+ "consolado": {
+  "cat": "Interaccion",
+  "bucle": false,
+  "que": "Recibe el consuelo, abatido",
+  "pareja": "consuela",
+  "dura": 4.2,
+  "fuente": "CMU mocap 22_04, mocap.cs.cmu.edu"
+ },
+ "levanta_a_otro": {
+  "cat": "Interaccion",
+  "bucle": false,
+  "que": "Tira del otro para ponerlo en pie",
+  "pareja": "lo_levantan",
+  "dura": 6.4,
+  "fuente": "CMU mocap 22_01, mocap.cs.cmu.edu"
+ },
+ "lo_levantan": {
+  "cat": "Interaccion",
+  "bucle": false,
+  "que": "Sentado en el suelo: lo ponen en pie",
+  "pareja": "levanta_a_otro",
+  "dura": 6.4,
+  "fuente": "CMU mocap 23_01, mocap.cs.cmu.edu"
+ },
+ "tropieza_con_otro": {
+  "cat": "Interaccion",
+  "bucle": false,
+  "que": "Tropieza y se va contra el otro",
+  "pareja": "recibe_tropiezo",
+  "dura": 2.4,
+  "fuente": "CMU mocap 22_12, mocap.cs.cmu.edu"
+ },
+ "recibe_tropiezo": {
+  "cat": "Interaccion",
+  "bucle": false,
+  "que": "Recibe al que tropieza y lo sujeta",
+  "pareja": "tropieza_con_otro",
+  "dura": 2.4,
+  "fuente": "CMU mocap 23_12, mocap.cs.cmu.edu"
+ },
+ "protege": {
+  "cat": "Interaccion",
+  "bucle": false,
+  "que": "Cubre a otro con su cuerpo ante un peligro",
+  "pareja": "protegido",
+  "dura": 4.2,
+  "fuente": "CMU mocap 22_10, mocap.cs.cmu.edu"
+ },
+ "protegido": {
+  "cat": "Interaccion",
+  "bucle": false,
+  "que": "Se refugia detrás del que lo protege",
+  "pareja": "protege",
+  "dura": 4.2,
+  "fuente": "CMU mocap 23_10, mocap.cs.cmu.edu"
+ },
+ "miedo": {
+  "cat": "Reacciones",
+  "bucle": false,
+  "que": "Se encoge de miedo y se cubre",
+  "pareja": "",
+  "dura": 11.0,
+  "fuente": "CMU mocap 142_16, mocap.cs.cmu.edu"
+ },
+ "alegria": {
+  "cat": "Reacciones",
+  "bucle": true,
+  "que": "Celebra, salta de alegría",
+  "pareja": "",
+  "dura": 9.0,
+  "fuente": "CMU mocap 142_08, mocap.cs.cmu.edu"
+ },
+ "tristeza": {
+  "cat": "Reacciones",
+  "bucle": true,
+  "que": "Abatido, cabeza baja",
+  "pareja": "",
+  "dura": 10.0,
+  "fuente": "CMU mocap 142_15, mocap.cs.cmu.edu"
+ },
+ "sorpresa": {
+  "cat": "Reacciones",
+  "bucle": false,
+  "que": "Se sobresalta y retrocede",
+  "pareja": "",
+  "dura": 6.0,
+  "fuente": "CMU mocap 120_15, mocap.cs.cmu.edu"
+ },
+ "anda_miedo": {
+  "cat": "Andar",
+  "bucle": true,
+  "que": "Camina asustado, mirando atrás",
+  "pareja": "",
+  "dura": 8.0,
+  "fuente": "CMU mocap 105_32, mocap.cs.cmu.edu"
+ },
+ "anda_cauto": {
+  "cat": "Andar",
+  "bucle": true,
+  "que": "Camina con cuidado mirando alrededor",
+  "pareja": "",
+  "dura": 9.0,
+  "fuente": "CMU mocap 105_18, mocap.cs.cmu.edu"
+ },
+ "anda_triste": {
+  "cat": "Andar",
+  "bucle": true,
+  "que": "Camina abatido",
+  "pareja": "",
+  "dura": 8.0,
+  "fuente": "CMU mocap 105_13, mocap.cs.cmu.edu"
+ },
+ "sigilo": {
+  "cat": "Andar",
+  "bucle": true,
+  "que": "Avanza con sigilo, agachado",
+  "pareja": "",
+  "dura": 9.0,
+  "fuente": "CMU mocap 139_29, mocap.cs.cmu.edu"
+ },
+ "anda_carga": {
+  "cat": "Andar",
+  "bucle": true,
+  "que": "Camina cargando algo con las dos manos",
+  "pareja": "",
+  "dura": 11.0,
+  "fuente": "CMU mocap 111_36, mocap.cs.cmu.edu"
+ },
+ "agacha": {
+  "cat": "Esquivar",
+  "bucle": false,
+  "que": "Se agacha de golpe para que algo le pase por encima y se levanta",
+  "pareja": "",
+  "dura": 5.7,
+  "fuente": "CMU mocap 139_09, mocap.cs.cmu.edu"
+ },
+ "pasa_agachado": {
+  "cat": "Esquivar",
+  "bucle": false,
+  "que": "Pasa andando por debajo de algo",
+  "pareja": "",
+  "dura": 2.8,
+  "fuente": "CMU mocap 134_01, mocap.cs.cmu.edu"
+ },
+ "arranca_agacha_para": {
+  "cat": "Esquivar",
+  "bucle": false,
+  "que": "Arranca, se agacha bajo un obstáculo y frena",
+  "pareja": "",
+  "dura": 8.5,
+  "fuente": "CMU mocap 131_05, mocap.cs.cmu.edu"
+ },
+ "bloquea_izq": {
+  "cat": "Esquivar",
+  "bucle": true,
+  "que": "Se cubre y bloquea por la izquierda",
+  "pareja": "",
+  "dura": 7.0,
+  "fuente": "CMU mocap 144_07, mocap.cs.cmu.edu"
+ },
+ "bloquea_der": {
+  "cat": "Esquivar",
+  "bucle": true,
+  "que": "Se cubre y bloquea por la derecha",
+  "pareja": "",
+  "dura": 7.0,
+  "fuente": "CMU mocap 144_26, mocap.cs.cmu.edu"
+ },
+ "tropieza_andando": {
+  "cat": "Caer",
+  "bucle": false,
+  "que": "Tropieza andando y recupera el paso",
+  "pareja": "",
+  "dura": 4.4,
+  "fuente": "CMU mocap 104_13, mocap.cs.cmu.edu"
+ },
+ "tropezon": {
+  "cat": "Caer",
+  "bucle": false,
+  "que": "Tropezón corto y recuperación",
+  "pareja": "",
+  "dura": 2.4,
+  "fuente": "CMU mocap 105_59, mocap.cs.cmu.edu"
+ },
+ "levanta_suelo": {
+  "cat": "Recuperar",
+  "bucle": false,
+  "que": "Se levanta del suelo",
+  "pareja": "",
+  "dura": 5.3,
+  "fuente": "CMU mocap 139_16, mocap.cs.cmu.edu"
+ },
+ "levanta_bocabajo": {
+  "cat": "Recuperar",
+  "bucle": false,
+  "que": "Se levanta estando boca abajo",
+  "pareja": "",
+  "dura": 6.8,
+  "fuente": "CMU mocap 140_01, mocap.cs.cmu.edu"
+ },
+ "levanta_bocarriba": {
+  "cat": "Recuperar",
+  "bucle": false,
+  "que": "Se levanta estando boca arriba",
+  "pareja": "",
+  "dura": 7.3,
+  "fuente": "CMU mocap 140_08, mocap.cs.cmu.edu"
+ },
+ "tumba_levanta": {
+  "cat": "Recuperar",
+  "bucle": false,
+  "que": "Se tumba en el suelo y se vuelve a levantar",
+  "pareja": "",
+  "dura": 15.2,
+  "fuente": "CMU mocap 113_08, mocap.cs.cmu.edu"
+ },
+ "recoge": {
+  "cat": "Explorar",
+  "bucle": false,
+  "que": "Se agacha y recoge algo del suelo",
+  "pareja": "",
+  "dura": 4.5,
+  "fuente": "CMU mocap 111_17, mocap.cs.cmu.edu"
+ },
+ "recoge_caja": {
+  "cat": "Explorar",
+  "bucle": false,
+  "que": "Coge una caja doblando la cintura",
+  "pareja": "",
+  "dura": 3.8,
+  "fuente": "CMU mocap 115_01, mocap.cs.cmu.edu"
+ },
+ "anda_recoge": {
+  "cat": "Explorar",
+  "bucle": false,
+  "que": "Llega andando y recoge un objeto pesado",
+  "pareja": "",
+  "dura": 4.6,
+  "fuente": "CMU mocap 143_10, mocap.cs.cmu.edu"
+ },
+ "alcanza": {
+  "cat": "Explorar",
+  "bucle": true,
+  "que": "Se inclina y estira el brazo para alcanzar o examinar algo",
+  "pareja": "",
+  "dura": 8.0,
+  "fuente": "CMU mocap 15_06, mocap.cs.cmu.edu"
+ },
+ "sienta_taburete": {
+  "cat": "Explorar",
+  "bucle": false,
+  "que": "Se sienta en algo alto y se levanta",
+  "pareja": "",
+  "dura": 9.0,
+  "fuente": "CMU mocap 13_01, mocap.cs.cmu.edu"
+ },
+ "sienta_silla": {
+  "cat": "Explorar",
+  "bucle": false,
+  "que": "Se sienta y se levanta",
+  "pareja": "",
+  "dura": 7.8,
+  "fuente": "CMU mocap 113_15, mocap.cs.cmu.edu"
+ },
+ "boxeo": {
+  "cat": "Combate",
+  "bucle": true,
+  "que": "Guardia y golpes de boxeo",
+  "pareja": "",
+  "dura": 10.0,
+  "fuente": "CMU mocap 14_01, mocap.cs.cmu.edu"
+ },
+ "puno_patada": {
+  "cat": "Combate",
+  "bucle": false,
+  "que": "Puñetazos y patada",
+  "pareja": "",
+  "dura": 10.1,
+  "fuente": "CMU mocap 113_13, mocap.cs.cmu.edu"
+ },
+ "angry": {
+  "cat": "Gestos",
+  "bucle": true,
+  "que": "De pie sin moverse del sitio, barre el brazo derecho desde extendido hacia fuera hasta cruzarlo sobre el pecho y lo vuelve a abrir, con el brazo izquierdo estirado hacia delante, todo en 0,7 s.",
+  "sirve": "Gesto brusco y repetido de brazo: manotazo de rechazo, apartar algo de delante, gesticular con vehemencia mientras discute.",
+  "dura": 0.7,
+  "fuente": "angry, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como enfado reconocible por sí solo (no hay puños apretados, pisotón ni postura tensa); tampoco como reacción lenta de disgusto.",
+  "nota": "Muy corto (0,7 s) y cíclico; solo se ve un vaivén del brazo derecho cruzando el pecho. Si se usa como enfado, acompañar con expresión facial o diálogo.",
+  "revisar": true
+ },
+ "attack_ground_pound": {
+  "cat": "Combate",
+  "bucle": false,
+  "que": "Desde de pie levanta ambos brazos y salta, cae agachándose muy bajo golpeando el suelo con los brazos (cadera a media altura), rebota con otro salto con los brazos arriba y termina en postura de combate con las rodillas flexionadas.",
+  "sirve": "Ataque de golpe contra el suelo, impacto de área, aterrizaje contundente de un personaje fuerte.",
+  "dura": 2.9,
+  "fuente": "attack-ground-pound, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve para recoger algo del suelo ni como simple salto de alegría; termina en guardia agachada, no en reposo erguido.",
+  "nota": "No termina en la misma pose que empieza (queda en semi-cuclillas). El golpe al suelo ocurre hacia 0,8 s."
+ },
+ "backflip": {
+  "cat": "Deporte",
+  "bucle": false,
+  "que": "Se agacha para tomar impulso, salta y da una voltereta completa hacia atrás en el aire, aterriza en cuclillas y se incorpora hasta quedar de pie.",
+  "sirve": "Acrobacia, celebración atlética, esquiva vistosa hacia atrás sin desplazarse, exhibición de agilidad.",
+  "dura": 2.5,
+  "fuente": "backflip, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como caída o ser derribado, ni como esquiva con retroceso real (no se desplaza).",
+  "nota": "Empieza y termina de pie en el mismo sitio; en el aire el cuerpo sube mucho (sale del cuadro)."
+ },
+ "bow": {
+  "cat": "Gestos",
+  "bucle": false,
+  "que": "De pie con las piernas juntas y las manos recogidas delante del pecho, inclina el torso hacia delante en una reverencia, la mantiene alrededor de un segundo y vuelve a erguirse.",
+  "sirve": "Saludo respetuoso, agradecimiento, despedida formal, reverencia ante una autoridad o al acabar una actuación.",
+  "dura": 3.7,
+  "fuente": "bow, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No tiene nada que ver con el arco de tiro (el nombre 'bow' engaña junto a bow_pull); no sirve como asentir ni como mirar al suelo.",
+  "nota": "Las manos permanecen a la altura del pecho todo el clip, también antes y después de la reverencia; inclinación moderada, no profunda."
+ },
+ "bow_pull": {
+  "cat": "Armas",
+  "bucle": false,
+  "que": "Desde de pie con los brazos caídos, levanta el brazo izquierdo extendido hacia delante y lleva el derecho del pecho hacia atrás tensando un arco, quedándose en la pose de arco tensado.",
+  "sirve": "Tensar un arco antes de disparar; transición de reposo a apuntar con arco.",
+  "dura": 2.5,
+  "fuente": "bow-pull, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como señalar con el dedo ni como reverencia; no vuelve a reposo, se queda tensado.",
+  "nota": "Necesita un arco en la mano izquierda. Encadenar con bow_pull_hold y bow_release. El movimiento real ocurre en el primer segundo; después mantiene."
+ },
+ "bow_pull_hold": {
+  "cat": "Armas",
+  "bucle": true,
+  "que": "De pie e inmóvil mantiene la pose de arco tensado: brazo izquierdo extendido al frente y brazo derecho abierto hacia atrás a la altura del hombro.",
+  "sirve": "Apuntar con el arco tensado esperando el momento de disparar; tensión antes de soltar la flecha.",
+  "dura": 2.4,
+  "fuente": "bow-pull-hold, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como pose en T ni como brazos abiertos de bienvenida, aunque visualmente se parezca.",
+  "nota": "Pose mantenida casi sin movimiento. Necesita arco.",
+  "casi_igual": "bow_release"
+ },
+ "bow_release": {
+  "cat": "Armas",
+  "bucle": false,
+  "que": "De pie en la pose de arco tensado, con el brazo izquierdo al frente y el derecho hacia atrás, apenas hace un mínimo movimiento del brazo derecho al soltar la cuerda.",
+  "sirve": "Instante de soltar la flecha justo después de bow_pull_hold.",
+  "dura": 1.0,
+  "fuente": "bow-release, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como disparo expresivo visto de lejos: el gesto de soltar casi no se aprecia; no baja el arco al final.",
+  "nota": "El movimiento es casi imperceptible en el esqueleto (puede estar en los dedos). Necesita arco y efecto de flecha para leerse como disparo.",
+  "casi_igual": "bow_pull_hold",
+  "revisar": true
+ },
+ "burpee": {
+  "cat": "Deporte",
+  "bucle": true,
+  "que": "Empieza apoyado en el suelo con manos y pies (posición baja de plancha), recoge las piernas a cuclillas, se pone de pie, salta con los brazos arriba, vuelve a agacharse y regresa a la posición apoyada en el suelo.",
+  "sirve": "Entrenamiento físico, ejercicio en gimnasio o patio, castigo militar, calentamiento.",
+  "dura": 3.3,
+  "fuente": "burpee, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como levantarse del suelo tras una caída (vuelve a tirarse al suelo al final) ni como salto de celebración.",
+  "nota": "Empieza y termina en el suelo en posición de plancha; ciclo repetible."
+ },
+ "cheer_one_arms": {
+  "cat": "Reacciones",
+  "bucle": true,
+  "que": "De pie, mantiene el brazo derecho levantado por encima de la cabeza y lo agita ligeramente, con el brazo izquierdo doblado junto al cuerpo y las piernas casi quietas.",
+  "sirve": "vitorear o animar con un puño en alto, celebrar una victoria, llamar la atención de alguien lejano con el brazo levantado",
+  "dura": 2.1,
+  "fuente": "cheer-one-arms, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como saludo de mano (no hay vaivén lateral claro) ni como celebración eufórica con saltos",
+  "nota": "Movimiento pequeño: el brazo ya empieza arriba y solo bombea un poco."
+ },
+ "cheer_two_arms": {
+  "cat": "Reacciones",
+  "bucle": true,
+  "que": "De pie con las rodillas algo flexionadas, levanta los dos brazos por encima de la cabeza y los agita arriba y abajo.",
+  "sirve": "celebrar con los dos brazos en alto, vitorear en una multitud, alegría por una victoria",
+  "dura": 1.6,
+  "fuente": "cheer-two-arms, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como rendición con manos arriba (los brazos se agitan con energía)",
+  "nota": "Los brazos empiezan y acaban arriba; no hay salto."
+ },
+ "chest_open": {
+  "cat": "Interaccion",
+  "bucle": false,
+  "que": "De pie con los pies separados, inclina el torso hacia delante adelantando las manos a la altura de la cintura y el pecho, y vuelve a erguirse.",
+  "sirve": "abrir un cofre o una tapa a media altura, inclinarse a manipular algo sobre una mesa o caja alta",
+  "dura": 1.3,
+  "fuente": "chest-open, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve para recoger algo del suelo (la cadera apenas baja, 0.92 m) ni como reverencia",
+  "nota": "Necesita un objeto a la altura de la cintura delante del personaje; empieza y acaba en reposo de pie."
+ },
+ "chop_tree": {
+  "cat": "Interaccion",
+  "bucle": true,
+  "que": "Con las piernas muy abiertas y flexionadas, lleva los brazos desde atrás a su derecha y da un golpe horizontal a dos manos cruzando por delante del cuerpo, y vuelve a armar el golpe.",
+  "sirve": "talar un árbol con hacha con golpes laterales, golpear algo vertical con una herramienta a dos manos",
+  "dura": 0.9,
+  "fuente": "chop-tree, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve para partir leña sobre un tocón (el golpe es horizontal, no vertical) ni como ataque de espada en combate serio",
+  "nota": "Necesita un hacha a dos manos y un tronco delante; ciclo corto de 0.9 s."
+ },
+ "chop_wood": {
+  "cat": "Interaccion",
+  "bucle": true,
+  "que": "De pie, sube las dos manos a la altura de los hombros y las baja juntas por delante del pecho en un golpe corto vertical, repitiendo el gesto.",
+  "sirve": "partir leña o golpear hacia abajo con una herramienta a dos manos, machacar algo sobre una superficie delante",
+  "dura": 1.6,
+  "fuente": "chop-wood, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como hachazo amplio por encima de la cabeza (los brazos no pasan de la altura de los hombros) ni para talar un árbol",
+  "nota": "Necesita herramienta en las manos y un tocón delante; amplitud moderada."
+ },
+ "clapping": {
+  "cat": "Gestos",
+  "bucle": true,
+  "que": "De pie y erguido, mantiene las manos juntas delante del pecho y las separa y junta con pequeños movimientos del antebrazo izquierdo.",
+  "sirve": "aplaudir con moderación, público que aprueba, felicitar a alguien",
+  "dura": 1.4,
+  "fuente": "clapping, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como ovación entusiasta (el gesto es pequeño y contenido)",
+  "nota": "Cuerpo y piernas inmóviles."
+ },
+ "climb_ladder": {
+  "cat": "Trepar",
+  "bucle": true,
+  "que": "Erguido, alterna las manos por delante a la altura de los hombros mientras levanta las rodillas alternadamente muy alto, como subiendo peldaños, sin desplazarse.",
+  "sirve": "subir una escalera de mano vertical, trepar por peldaños",
+  "dura": 3.6,
+  "fuente": "climb-ladder, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como marcha en el sitio ni para subir escaleras normales de edificio",
+  "nota": "Necesita una escalera de mano; el clip no sube al personaje (viaje 0), la subida hay que moverla desde la escena."
+ },
+ "climb_pipe": {
+  "cat": "Trepar",
+  "bucle": true,
+  "que": "Con el brazo derecho arriba, sube la pierna izquierda y encoge las dos piernas contra el cuerpo como abrazando un poste, se queda recogido en el aire y luego vuelve a estirarse.",
+  "sirve": "trepar por una tubería, cuerda o poste vertical abrazándolo con brazos y piernas",
+  "dura": 1.8,
+  "fuente": "climb-pipe, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve para escalar una pared ni una escalera; sin poste parece un salto encogido flotando",
+  "nota": "Necesita una tubería o poste vertical; la cadera baja hasta 0.33 m en el clip, así que hay que comprobar que no se hunde o flota respecto al suelo.",
+  "revisar": true
+ },
+ "climb_wall": {
+  "cat": "Trepar",
+  "bucle": true,
+  "que": "Trepa en el sitio por una pared vertical: sube alternando un brazo por encima de la cabeza y la pierna contraria flexionada, con el cuerpo suspendido sin apoyar en el suelo.",
+  "sirve": "Escalar un muro, una pared de roca o una reja en ciclo continuo.",
+  "dura": 2.0,
+  "fuente": "climb-wall, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve para subir una escalera de mano ni para encaramarse a un bordillo; el desplazamiento vertical hay que dárselo por código porque el clip no avanza.",
+  "nota": "Necesita una pared delante. Los pies no tocan el suelo en ningún fotograma."
+ },
+ "climbup_1m_rm": {
+  "cat": "Trepar",
+  "bucle": false,
+  "que": "Desde de pie se echa hacia delante, apoya los brazos, vuelca el tronco casi horizontal y se encarama a un saliente, avanzando 1,4 m y quedando más alto.",
+  "sirve": "Subirse de un impulso a un muro bajo, una caja o una repisa de alrededor de un metro.",
+  "dura": 0.6,
+  "fuente": "climbup-1m-rm, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como salto ni como escalada larga de pared; dura solo 0,6 s y es muy brusco.",
+  "nota": "Tiene desplazamiento propio (root motion) hacia delante y hacia arriba. Necesita un obstáculo de 1 m delante. En los últimos fotogramas la figura se sale del encuadre por arriba, así que el final no se ve entero."
+ },
+ "confused": {
+  "cat": "Gestos",
+  "bucle": false,
+  "que": "De pie con las piernas rectas, levanta la mano derecha hasta la altura de la cabeza, la mantiene ahí unos dos segundos y la vuelve a bajar.",
+  "sirve": "Rascarse la cabeza sin entender algo, dudar ante una pregunta, quedarse pensativo.",
+  "dura": 2.8,
+  "fuente": "confused, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como susto ni como negación; tampoco como saludo aunque la mano suba, porque se queda junto a la cabeza.",
+  "nota": "Empieza y acaba en reposo de pie con los brazos caídos."
+ },
+ "consume": {
+  "cat": "Interaccion",
+  "bucle": false,
+  "que": "De pie, extiende el brazo izquierdo hacia fuera a la altura del hombro, lo mantiene estirado medio segundo y lo recoge.",
+  "sirve": "Alargar la mano para coger, entregar, activar o usar un objeto a la altura del hombro.",
+  "dura": 1.3,
+  "fuente": "consume, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve para comer ni beber: la mano nunca se acerca a la boca.",
+  "nota": "Para beber o tomar algo se ajusta mejor consume_powerup. Dura 1,3 s.",
+  "revisar": true
+ },
+ "consume_powerup": {
+  "cat": "Interaccion",
+  "bucle": false,
+  "que": "De pie, sube la mano izquierda hasta la cara con el codo doblado, echa el tronco ligeramente hacia atrás, la mantiene unos dos segundos junto a la boca y baja el brazo.",
+  "sirve": "Beber de un frasco o una botella, tomar una poción, llevarse algo a la boca.",
+  "dura": 4.1,
+  "fuente": "consume-powerup, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como transformación ni como subida de poder espectacular; es un gesto tranquilo de beber.",
+  "nota": "Necesita un objeto en la mano izquierda. Dura 4,1 s."
+ },
+ "crawl_rm": {
+  "cat": "Andar",
+  "bucle": true,
+  "que": "Tumbado boca abajo y pegado al suelo, se arrastra hacia delante alternando brazos y piernas, avanzando 1,4 m.",
+  "sirve": "Reptar bajo un obstáculo, avanzar a cubierto pegado al suelo, arrastrarse herido.",
+  "dura": 1.7,
+  "fuente": "crawl-rm, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como gateo a cuatro patas: la cadera va a 0,26 m, casi tocando el suelo.",
+  "nota": "Empieza y acaba tumbado. Tiene desplazamiento propio hacia delante."
+ },
+ "crouch_idle": {
+  "cat": "Reposo",
+  "bucle": true,
+  "que": "Permanece agachado con las rodillas muy flexionadas y el tronco inclinado hacia delante, casi inmóvil, con los brazos recogidos.",
+  "sirve": "Esperar escondido tras una cobertura, acechar, mirar algo en el suelo de cerca.",
+  "dura": 3.6,
+  "fuente": "crouch-idle, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como sentado ni como arrodillado: no apoya rodilla ni trasero.",
+  "nota": "Cadera a 0,5 m. Enlaza bien con crouch_walk."
+ },
+ "crouch_walk": {
+  "cat": "Andar",
+  "bucle": true,
+  "que": "Camina agachado con el tronco inclinado hacia delante y pasos cortos, avanzando 1,4 m.",
+  "sirve": "Avanzar con sigilo, moverse tras una cobertura baja, pasar por un túnel de techo bajo.",
+  "dura": 2.4,
+  "fuente": "crouch-walk, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como caminar cansado o herido; es sigilo deliberado.",
+  "nota": "Tiene desplazamiento propio. Misma postura de base que crouch_idle."
+ },
+ "dab": {
+  "cat": "Gestos",
+  "bucle": false,
+  "que": "De pie, levanta el brazo izquierdo estirado en diagonal hacia arriba mientras dobla el derecho por delante de la cara (gesto de 'dab'), lo mantiene alrededor de medio segundo y vuelve a la postura de pie.",
+  "sirve": "celebración chulesca, burla o broma tras ganar algo, momento cómico",
+  "dura": 1.9,
+  "fuente": "dab, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como saludo, como señalar algo ni como taparse la cara por vergüenza o estornudo en una escena seria",
+  "nota": "Empieza y acaba en la misma pose de pie, se puede encadenar con un reposo."
+ },
+ "dagger_stab": {
+  "cat": "Armas",
+  "bucle": false,
+  "que": "En guardia con las piernas abiertas y el brazo derecho doblado delante del pecho, da una estocada corta y rápida hacia delante cruzando el brazo derecho y estirando la pierna derecha atrás, y vuelve a la guardia.",
+  "sirve": "puñalada o pinchazo corto con arma pequeña en la mano derecha, ataque rápido cuerpo a cuerpo",
+  "dura": 1.4,
+  "fuente": "dagger-stab, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como golpe amplio de espada ni como puñetazo potente; el movimiento es muy corto y casi no se ve desde lejos",
+  "nota": "Necesita un arma corta en la mano derecha. El golpe solo ocupa del 0.3 al 0.6 s; el resto es guardia quieta."
+ },
+ "dance_arm_pump": {
+  "cat": "Gestos",
+  "bucle": true,
+  "que": "De pie con las rodillas algo flexionadas, bombea los brazos doblados arriba y abajo de forma alterna al ritmo, sin desplazarse.",
+  "sirve": "bailar en una fiesta o concierto, celebrar con ritmo, personaje de fondo animado",
+  "dura": 1.9,
+  "fuente": "dance-arm-pump, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como celebración de victoria puntual ni como gesto de enfado agitando los puños"
+ },
+ "dance_body_roll": {
+  "cat": "Gestos",
+  "bucle": true,
+  "que": "Baile largo: empieza agachado con las piernas flexionadas, se incorpora abriendo los brazos en cruz, pone las manos en las caderas y luego hace una ondulación del torso con las manos subiendo hacia el pecho y la cabeza, para acabar otra vez agachado.",
+  "sirve": "baile sensual o de discoteca, número de baile en primer plano, fiesta",
+  "dura": 6.4,
+  "fuente": "dance-body-roll, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como estiramiento ni como reacción de dolor aunque el cuerpo se arquee",
+  "nota": "Dura 6.4 s y empieza y termina en cuclillas a media altura (cadera a 0.79 m), no de pie; hay que entrar con transición."
+ },
+ "dance_charleston": {
+  "cat": "Gestos",
+  "bucle": true,
+  "que": "Baila en el sitio lanzando las piernas hacia delante y hacia atrás de forma alterna y cruzándolas, mientras balancea los brazos doblados en contra.",
+  "sirve": "baile alegre y enérgico estilo charlestón, fiesta, celebración cómica",
+  "dura": 2.2,
+  "fuente": "dance-charleston, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como andar ni como trotar en el sitio aunque mueva las piernas como al caminar"
+ },
+ "dance_reach_hip": {
+  "cat": "Gestos",
+  "bucle": true,
+  "que": "Con las rodillas flexionadas, sube el brazo derecho recto hacia arriba, baja en cuclillas recogiendo los brazos y al subir estira el brazo izquierdo en diagonal hacia arriba, volviendo a la postura flexionada inicial.",
+  "sirve": "baile con ritmo marcado de subir y bajar, fiesta, coreografía",
+  "dura": 2.5,
+  "fuente": "dance-reach-hip, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como señalar al cielo ni como pedir la palabra levantando la mano, porque va acompañado de un agachado de baile",
+  "nota": "La cadera baja hasta 0.79 m a mitad del clip."
+ },
+ "dance_simple": {
+  "cat": "Gestos",
+  "bucle": true,
+  "que": "De pie, se balancea muy levemente de un lado a otro con los brazos doblados a la altura de la cintura y pequeños movimientos de manos.",
+  "sirve": "seguir el ritmo de la música con discreción, personaje de fondo en una fiesta, moverse tímidamente",
+  "dura": 1.2,
+  "fuente": "dance-simple, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como baile protagonista ni como celebración; es tan sutil que parece casi un reposo",
+  "nota": "Ciclo muy corto (1.2 s) y de poca amplitud."
+ },
+ "death_a": {
+  "cat": "Caer",
+  "bucle": false,
+  "que": "De pie, abre los brazos como si recibiera un impacto, se tambalea, se le doblan las rodillas y se desploma hasta quedar tumbado e inmóvil en el suelo.",
+  "sirve": "muerte o desmayo tras recibir un golpe o disparo, caer abatido",
+  "dura": 4.6,
+  "fuente": "death-a, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como tropezón o caída de la que el personaje se levanta enseguida, ni como tumbarse a descansar",
+  "nota": "Acaba tumbado en el suelo (cadera a 0.24 m) y se desplaza unos 0.8 m durante la caída; el último tercio es el cuerpo quieto en el suelo."
+ },
+ "death_b": {
+  "cat": "Caer",
+  "bucle": false,
+  "que": "De pie, se tambalea con el torso girando y echándose hacia atrás, se desploma y acaba tumbado en el suelo boca arriba, inmóvil desde el segundo 1,5.",
+  "sirve": "morir o quedar inconsciente tras recibir un golpe o disparo, desplomarse sin fuerzas",
+  "dura": 2.0,
+  "fuente": "death-b, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve para tropezar y levantarse ni para sentarse o tumbarse voluntariamente: no se levanta",
+  "nota": "Empieza de pie y termina tumbado; retrocede unos 0,3 m. El último medio segundo es pose quieta en el suelo."
+ },
+ "death_c": {
+  "cat": "Caer",
+  "bucle": false,
+  "que": "Cae de espaldas de golpe, las piernas salen disparadas hacia arriba mientras la espalda toca el suelo, y luego las piernas bajan hasta quedar tumbado boca arriba.",
+  "sirve": "ser derribado de espaldas por un impacto fuerte (explosión, empujón, golpe frontal), muerte violenta en el sitio",
+  "dura": 2.5,
+  "fuente": "death-c, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve para una muerte lenta o dramática ni para un desmayo suave: la caída es brusca y con las piernas al aire",
+  "nota": "Sin desplazamiento. La caída ocurre en los primeros 0,5 s; termina tumbado boca arriba."
+ },
+ "death_d": {
+  "cat": "Caer",
+  "bucle": false,
+  "que": "De pie, flexiona las rodillas y encoge los brazos como recibiendo un impacto, aguanta un segundo tambaleándose, cae hacia atrás sobre el trasero y queda tumbado boca arriba con los brazos abiertos.",
+  "sirve": "morir tras resistir un instante herido, desplomarse hacia atrás después de un golpe en el pecho",
+  "dura": 2.2,
+  "fuente": "death-d, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como caída instantánea: tarda más de 1 s en empezar a caer",
+  "nota": "Retrocede unos 0,5 m. Termina tumbado boca arriba con brazos y piernas extendidos."
+ },
+ "death_spin_rm": {
+  "cat": "Caer",
+  "bucle": false,
+  "que": "De pie, gira el cuerpo sobre sí mismo tambaleándose, cae hacia delante y de lado y queda tendido en el suelo, inmóvil desde el segundo 3 aproximadamente.",
+  "sirve": "muerte con giro tras un impacto lateral, caer dando una vuelta y quedar tendido",
+  "dura": 4.9,
+  "fuente": "death-spin-rm, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve para una caída rápida: dura casi 5 s y la mitad final es estar quieto en el suelo",
+  "nota": "Con desplazamiento real (root motion): avanza 0,5 m y se va 0,3 m a su derecha. Los últimos 2 s son pose quieta tumbado."
+ },
+ "defend": {
+  "cat": "Combate",
+  "bucle": true,
+  "que": "Pose fija sin movimiento: agachado e inclinado hacia delante, brazo izquierdo extendido al frente como cubriéndose y brazo derecho recogido atrás, piernas flexionadas.",
+  "sirve": "mantener una guardia defensiva agachada, cubrirse tras un escudo o esperar un ataque",
+  "dura": 0.9,
+  "fuente": "defend, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como acción de bloquear un golpe (no hay movimiento de parada) ni como postura de conversación",
+  "nota": "Es una pose congelada de 0,9 s, sin transición de entrada ni salida desde la posición de pie. Cadera baja (0,69 m)."
+ },
+ "dizzy": {
+  "cat": "Reacciones",
+  "bucle": true,
+  "que": "De pie con el torso algo inclinado hacia delante y la cabeza gacha, brazos colgando, se balancea muy levemente sin mover los pies.",
+  "sirve": "estar aturdido, mareado o agotado de pie; recuperarse tras un golpe; esperar cabizbajo",
+  "dura": 2.4,
+  "fuente": "dizzy, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve para un mareo exagerado con tambaleo o manos en la cabeza: el movimiento es muy sutil",
+  "nota": "El balanceo es tan pequeño que en plano general parece una pose de reposo cansada."
+ },
+ "dodge_back_rm": {
+  "cat": "Esquivar",
+  "bucle": false,
+  "que": "Desde de pie se agacha y da un salto corto hacia atrás, aterriza con una pierna retrasada y vuelve a quedar de pie.",
+  "sirve": "esquivar un ataque retrocediendo, apartarse de un peligro que viene de frente",
+  "dura": 1.0,
+  "fuente": "dodge-back-rm, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como retroceso asustado caminando ni como voltereta: es un salto atrás seco",
+  "nota": "Con desplazamiento real: retrocede 1,2 m en 1 s. Empieza y termina de pie."
+ },
+ "dodge_left_rm": {
+  "cat": "Esquivar",
+  "bucle": false,
+  "que": "Se lanza muy inclinado, con el torso casi horizontal y los brazos atrás, en una zancada larga hacia su izquierda, y se reincorpora hasta quedar de pie.",
+  "sirve": "esquivar lateralmente un ataque o proyectil, apartarse de un salto hacia la izquierda",
+  "dura": 1.0,
+  "fuente": "dodge-left-rm, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve para esquivar hacia la derecha ni como rodada por el suelo: no toca el suelo con el cuerpo",
+  "nota": "Con desplazamiento real: 2 m hacia su izquierda en 1 s. Empieza y termina de pie."
+ },
+ "dodge_right_rm": {
+  "cat": "Esquivar",
+  "bucle": false,
+  "que": "Desde de pie se agacha mucho, se lanza de lado unos 2 m hacia su derecha con el torso inclinado y los brazos recogidos, y termina otra vez de pie.",
+  "sirve": "Esquivar un golpe o un proyectil apartándose de un salto bajo hacia la derecha; quitarse de en medio de algo que viene.",
+  "dura": 1.0,
+  "fuente": "dodge-right-rm, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como voltereta ni rodada por el suelo (no llega a tocar el suelo), ni para esquivar hacia la izquierda.",
+  "nota": "Lleva desplazamiento real (root motion) de unos 2,2 m lateral; hay que dejar sitio a su derecha."
+ },
+ "driving": {
+  "cat": "Interaccion",
+  "bucle": true,
+  "que": "Sentado con el torso recto y las dos manos adelantadas a la altura del pecho como sujetando un volante, casi inmóvil.",
+  "sirve": "Conducir un vehículo sentado con las manos al volante; sujetar unos mandos o un manillar estando sentado.",
+  "dura": 2.0,
+  "fuente": "driving, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como sentado relajado ni como conversación sentado: las manos se quedan fijas al frente y sin volante parece raro.",
+  "nota": "Necesita asiento y un volante o mandos delante. Apenas hay movimiento, no gira el volante de forma visible."
+ },
+ "drumming": {
+  "cat": "Interaccion",
+  "bucle": true,
+  "que": "Sentado bajo, sube y baja los antebrazos por delante del cuerpo de forma alterna, sobre todo el brazo derecho, como golpeando algo que tiene delante.",
+  "sirve": "Tocar una batería o unos tambores sentado; golpear rítmicamente una mesa o superficie delante.",
+  "dura": 4.0,
+  "fuente": "drumming, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como hablar gesticulando sentado ni como escribir: los golpes son rítmicos y hacia abajo.",
+  "nota": "Necesita taburete y tambores delante; mejor con baquetas en las manos. El movimiento es poco amplio."
+ },
+ "drunk_walk": {
+  "cat": "Andar",
+  "bucle": true,
+  "que": "Camina hacia delante erguido con pasos inestables que se cruzan, balanceando el torso y los brazos de lado a lado.",
+  "sirve": "Personaje borracho, mareado o aturdido que avanza tambaleándose; alguien recién golpeado que intenta andar.",
+  "dura": 1.6,
+  "fuente": "drunk-walk, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como herido que cojea (no protege ninguna pierna ni se agarra el cuerpo) ni como zombi (va erguido).",
+  "nota": "Avanza 1,1 m por ciclo de 1,6 s; paso lento."
+ },
+ "dual_wield_combo": {
+  "cat": "Armas",
+  "bucle": false,
+  "que": "De pie con las piernas abiertas, abre los dos brazos a los lados y los cruza varias veces por delante del pecho en tajos encadenados, sin moverse del sitio.",
+  "sirve": "Combo de ataque con un arma en cada mano (dos espadas, dos dagas) contra un enemigo que tiene delante.",
+  "dura": 2.2,
+  "fuente": "dual-wield-combo, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como gesto de negación o de enfado en una conversación, ni como ataque con una sola arma o a puñetazos.",
+  "nota": "Necesita un arma en cada mano. Empieza igual que dual_wield_cross_slash pero es más largo y con más tajos."
+ },
+ "dual_wield_cross_slash": {
+  "cat": "Armas",
+  "bucle": false,
+  "que": "De pie, levanta y abre los dos brazos, los baja cruzándolos por delante del cuerpo en un tajo en X mientras flexiona las piernas, y vuelve a la guardia.",
+  "sirve": "Un único tajo cruzado con dos armas, como golpe final o ataque fuerte a un enemigo delante.",
+  "dura": 1.6,
+  "fuente": "dual-wield-cross-slash, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como gesto de 'basta' o de cruzar los brazos, ni como bloqueo defensivo sostenido.",
+  "nota": "Necesita un arma en cada mano. Parecido al inicio de dual_wield_combo pero es un solo golpe."
+ },
+ "farm_harvest": {
+  "cat": "Interaccion",
+  "bucle": false,
+  "que": "De pie, dobla la cintura y las rodillas hasta llevar las dos manos cerca del suelo delante de los pies, trabaja ahí un momento y se vuelve a incorporar.",
+  "sirve": "Recoger algo del suelo con las dos manos, cosechar una planta, arrancar hierbas, coger un objeto bajo.",
+  "dura": 2.3,
+  "fuente": "farm-harvest, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como reverencia ni como dolor de estómago: las manos bajan claramente a manipular algo en el suelo.",
+  "nota": "No se arrodilla, solo se agacha doblando la cintura. Empieza y termina de pie."
+ },
+ "farm_plantseed": {
+  "cat": "Interaccion",
+  "bucle": false,
+  "que": "De pie, baja hasta apoyar una rodilla en el suelo, lleva las manos al suelo delante y trabaja ahí, y luego se levanta hasta quedar de pie.",
+  "sirve": "Plantar una semilla, enterrar o dejar algo en el suelo, examinar una huella o un objeto arrodillado.",
+  "dura": 2.7,
+  "fuente": "farm-plantseed, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como arrodillarse ante alguien ni como rezar: mira y manipula el suelo, no se queda quieto.",
+  "nota": "Baja más que farm_harvest (cadera a unos 0,5 m, rodilla en tierra). Empieza y termina de pie."
+ },
+ "farm_watering": {
+  "cat": "Interaccion",
+  "bucle": true,
+  "que": "De pie y sin moverse del sitio, mantiene el brazo derecho doblado a la altura del pecho y lo inclina suavemente hacia delante varias veces mientras el izquierdo cuelga relajado.",
+  "sirve": "Regar plantas con una regadera, verter líquido despacio de un recipiente sostenido con la mano derecha.",
+  "dura": 3.8,
+  "fuente": "farm-watering, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como gesto de conversación ni como trabajo de campo enérgico (cavar, sembrar); el movimiento es muy sutil y sin objeto en la mano parece que no hace nada.",
+  "nota": "Necesita un objeto (regadera o jarra) en la mano derecha; movimiento muy pequeño, casi una pose."
+ },
+ "fighting_idle": {
+  "cat": "Combate",
+  "bucle": true,
+  "que": "Mantiene una guardia de boxeo de pie, con los dos puños subidos delante del pecho, piernas escalonadas y un leve balanceo.",
+  "sirve": "Esperar en guardia frente a un rival, tensión antes de una pelea a puñetazos, encararse con alguien.",
+  "dura": 1.6,
+  "fuente": "fighting-idle, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como reposo neutro ni para escuchar en una conversación tranquila: la pose es claramente de pelea.",
+  "nota": "Es la pose de inicio y final de los dos jabs."
+ },
+ "fighting_left_jab": {
+  "cat": "Combate",
+  "bucle": false,
+  "que": "Desde la guardia lanza un puñetazo recto con el brazo izquierdo estirado al frente a la altura del hombro y vuelve a la guardia.",
+  "sirve": "Golpe rápido de puño izquierdo a un rival que está delante, a la altura de la cara.",
+  "dura": 0.9,
+  "fuente": "fighting-left-jab, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve para señalar ni para empujar; tampoco como golpe fuerte de derribo, es un jab corto.",
+  "nota": "Empieza y acaba en guardia; no avanza."
+ },
+ "fighting_right_jab": {
+  "cat": "Combate",
+  "bucle": false,
+  "que": "Desde la guardia gira el torso y lanza un puñetazo recto con el brazo derecho al frente a la altura del hombro, y vuelve a la guardia.",
+  "sirve": "Golpe directo de puño derecho a un rival que está delante.",
+  "dura": 0.8,
+  "fuente": "fighting-right-jab, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve para señalar ni empujar; no es un gancho ni un golpe bajo.",
+  "nota": "Empieza y acaba en guardia; no avanza. Es un movimiento distinto del jab izquierdo (lleva giro de torso)."
+ },
+ "fishing_cast": {
+  "cat": "Interaccion",
+  "bucle": false,
+  "que": "De pie, sube las dos manos juntas por encima y detrás de la cabeza y luego las lanza hacia delante, quedándose con los brazos sostenidos al frente a la altura del pecho.",
+  "sirve": "Lanzar la caña de pescar; también lanzar algo sujeto con las dos manos por encima de la cabeza.",
+  "dura": 2.9,
+  "fuente": "fishing-cast, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como golpe de arma a dos manos (es lento y acaba sosteniendo) ni como saludo con los brazos arriba.",
+  "nota": "Necesita una caña en las manos. Acaba en la pose de sostener la caña, no con los brazos abajo; enlaza con fishing_reel."
+ },
+ "fishing_catch": {
+  "cat": "Interaccion",
+  "bucle": false,
+  "que": "De pie con las manos juntas delante, tira de golpe hacia arriba y atrás llevando las dos manos por encima de la cabeza y después las baja hasta el pecho.",
+  "sirve": "Dar el tirón de la caña al picar un pez y sacarlo; tirar hacia arriba de algo sujeto con las dos manos.",
+  "dura": 2.3,
+  "fuente": "fishing-catch, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como celebración con los brazos en alto ni como lanzamiento: el gesto es tirar hacia sí, no soltar.",
+  "nota": "Necesita una caña. Se parece a fishing_cast pero en sentido contrario (primero tira hacia atrás, acaba recogido)."
+ },
+ "fishing_reel": {
+  "cat": "Interaccion",
+  "bucle": true,
+  "que": "De pie y quieto, sostiene los dos antebrazos delante del pecho, el izquierdo adelantado, mientras la mano derecha hace pequeños movimientos repetidos cerca del cuerpo.",
+  "sirve": "Recoger carrete, esperar sosteniendo la caña, girar una manivela pequeña a la altura del pecho.",
+  "dura": 1.4,
+  "fuente": "fishing-reel, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como gesto de hablar ni como reposo neutro; sin caña parece que manipula algo invisible.",
+  "nota": "Necesita una caña (o manivela). Movimiento muy pequeño."
+ },
+ "fixing_kneeling": {
+  "cat": "Interaccion",
+  "bucle": false,
+  "que": "Desde de pie baja hasta apoyar la rodilla derecha en el suelo con el pie izquierdo adelantado, trabaja con las dos manos delante a poca altura durante unos cuatro segundos y vuelve a levantarse.",
+  "sirve": "Arreglar o manipular algo que está en el suelo o a baja altura, examinar un objeto caído, atar o montar algo agachado.",
+  "dura": 6.4,
+  "fuente": "fixing-kneeling, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como arrodillarse en reverencia o súplica ni como atender a un herido tumbado con emoción: las manos están trabajando en algo.",
+  "nota": "Incluye la bajada y la subida (empieza y acaba de pie), así que no vale como bucle de trabajo continuo salvo que se recorte el tramo central."
+ },
+ "flying_forward": {
+  "cat": "Poder",
+  "bucle": true,
+  "que": "Pose mantenida con el cuerpo totalmente horizontal boca abajo, cabeza al frente, los dos brazos pegados hacia atrás a lo largo del cuerpo y las piernas estiradas detrás; apenas hay movimiento.",
+  "sirve": "Volar hacia delante en horizontal con los brazos atrás, planeo rápido de un personaje con poder de vuelo.",
+  "dura": 0.4,
+  "fuente": "flying-forward, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como persona tumbada en el suelo ni como nadar: no hay brazada ni patada, y el desplazamiento lo tiene que poner la escena (viaje 0).",
+  "nota": "Dura 0,4 s, prácticamente una pose fija. La cadera queda a 0,25 m: hay que elevar al personaje en la escena.",
+  "casi_igual": "flying_forward_super"
+ },
+ "flying_forward_super": {
+  "cat": "Poder",
+  "bucle": true,
+  "que": "Pose mantenida con el cuerpo horizontal boca abajo y el brazo izquierdo estirado al frente por delante de la cabeza, el derecho recogido bajo el pecho y las piernas estiradas detrás.",
+  "sirve": "Vuelo de superhéroe con un puño por delante, embestida aérea a gran velocidad.",
+  "dura": 0.4,
+  "fuente": "flying-forward-super, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como nadar ni como estar tumbado; tampoco como despegue o aterrizaje, solo es la pose en pleno vuelo.",
+  "nota": "Se diferencia de flying_forward solo en el brazo izquierdo extendido al frente. Pose casi fija de 0,4 s; el avance lo pone la escena.",
+  "casi_igual": "flying_forward"
+ },
+ "freefall": {
+  "cat": "Caer",
+  "bucle": true,
+  "que": "Cuerpo vertical con los brazos abiertos a los lados que suben y bajan agitándose y las piernas colgando algo flexionadas, sin apoyo firme.",
+  "sirve": "Caída libre en vertical agitando los brazos, personaje que cae al vacío o es lanzado por los aires.",
+  "dura": 1.4,
+  "fuente": "freefall, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como caída al suelo ni como tropiezo: nunca llega a tocar tierra ni termina tumbado; tampoco como paracaidista boca abajo.",
+  "nota": "La caída (descenso) la debe aplicar la escena; el clip no se desplaza. Se parece algo a swim_idle pero con los brazos mucho más agitados."
+ },
+ "glide": {
+  "cat": "Explorar",
+  "bucle": true,
+  "que": "Pose mantenida con los dos brazos levantados por encima de la cabeza como colgando de algo, el torso inclinado y las piernas flexionadas colgando hacia atrás.",
+  "sirve": "Planear colgado de un ala delta, paracaídas o tirolina; descender agarrado a algo por encima de la cabeza.",
+  "dura": 0.7,
+  "fuente": "glide, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como celebrar con los brazos arriba ni como rendirse: el cuerpo está colgando, no de pie.",
+  "nota": "Necesita un objeto del que colgar por encima de las manos. Pose casi fija; el desplazamiento lo pone la escena."
+ },
+ "golf_drive": {
+  "cat": "Deporte",
+  "bucle": false,
+  "que": "De pie con las manos juntas abajo, lleva ambos brazos hacia atrás y arriba, golpea girando el torso y termina con las manos sobre el hombro y el pie derecho apoyado de puntera.",
+  "sirve": "Golpe de golf completo, o un golpe amplio a dos manos con un palo contra algo en el suelo.",
+  "dura": 3.3,
+  "fuente": "golf-drive, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como ataque de espada o bate en combate: el golpe barre a ras de suelo y acaba en pose de final de swing.",
+  "nota": "Necesita un palo sujeto con las dos manos. No vuelve a la pose inicial (termina con el palo al hombro)."
+ },
+ "golf_idle": {
+  "cat": "Deporte",
+  "bucle": true,
+  "que": "De pie casi inmóvil, ligeramente inclinado hacia delante con las dos manos juntas delante del cuerpo a la altura de la cadera.",
+  "sirve": "Esperar colocado ante la bola antes de golpear, apoyar las dos manos en un bastón o palo delante del cuerpo.",
+  "dura": 3.6,
+  "fuente": "golf-idle, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como reposo neutro de conversación: las manos juntas delante y la inclinación se ven raras sin palo.",
+  "nota": "Necesita un palo o bastón sujeto con ambas manos."
+ },
+ "greeting": {
+  "cat": "Gestos",
+  "bucle": false,
+  "que": "De pie, levanta el antebrazo derecho hacia fuera a la altura de la cintura-pecho, lo recoge con la mano cerca del pecho durante un par de segundos y lo vuelve a bajar; el brazo izquierdo no se mueve.",
+  "sirve": "Saludo discreto con la mano derecha a media altura, presentarse, gesto breve de 'hola' o de reconocimiento a alguien cercano.",
+  "dura": 4.9,
+  "fuente": "greeting, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como saludo efusivo a lo lejos: la mano no sube por encima del hombro ni se agita de forma visible.",
+  "nota": "Gesto poco amplio y largo (4,9 s); la mayor parte del tiempo la mano derecha queda quieta junto al pecho."
+ },
+ "grenade_throw": {
+  "cat": "Armas",
+  "bucle": false,
+  "que": "Lleva el brazo derecho atrás mientras extiende el izquierdo al frente, da un paso y lanza inclinando mucho el torso hacia delante, y vuelve a quedar de pie.",
+  "sirve": "Lanzar una granada, piedra u objeto pequeño con la mano derecha a distancia.",
+  "dura": 1.9,
+  "fuente": "grenade-throw, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como entregar un objeto ni como puñetazo: es un lanzamiento con todo el cuerpo.",
+  "nota": "Necesita un objeto en la mano derecha que se suelte hacia el segundo 1,0. Vuelve a la pose de pie.",
+  "casi_igual": "overhandthrow"
+ },
+ "guitar_playing": {
+  "cat": "Interaccion",
+  "bucle": true,
+  "que": "De pie, mantiene el brazo izquierdo extendido hacia abajo y afuera y el derecho doblado delante del abdomen con un pequeño movimiento de rasgueo.",
+  "sirve": "Tocar una guitarra de pie: músico callejero, concierto, escena de fiesta.",
+  "dura": 3.9,
+  "fuente": "guitar-playing, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve sin guitarra visible (parecería rascarse la barriga); no sirve para tocar sentado.",
+  "nota": "Necesita una guitarra colgada; el movimiento es muy sutil, casi una pose mantenida."
+ },
+ "hammering": {
+  "cat": "Interaccion",
+  "bucle": true,
+  "que": "De pie, levanta el brazo derecho por encima del hombro y lo baja con fuerza hasta la altura del pecho-cintura delante del cuerpo, repitiendo el golpe; el brazo izquierdo cuelga quieto.",
+  "sirve": "Martillar un clavo o una pieza a la altura de una mesa o pared, forjar, golpear con una herramienta, llamar a golpes repetidos.",
+  "dura": 0.9,
+  "fuente": "hammering, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve para martillar algo en el suelo (no se agacha) ni como ataque de combate.",
+  "nota": "Necesita un martillo en la mano derecha y algo delante a la altura del pecho-cintura."
+ },
+ "head_nod": {
+  "cat": "Dialogo",
+  "bucle": true,
+  "que": "De pie con los brazos caídos a los lados, el cuerpo queda prácticamente inmóvil; el asentimiento de cabeza apenas se distingue en el esqueleto.",
+  "sirve": "Asentir brevemente mientras escucha, confirmar con un 'sí' en una conversación.",
+  "dura": 0.8,
+  "fuente": "head-nod, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como reverencia ni como gesto de acuerdo enfático visto de lejos; el cuerpo no acompaña.",
+  "nota": "Movimiento solo de cabeza y muy pequeño; no se puede confirmar la amplitud en la hoja. Conviene comprobarlo en primer plano.",
+  "casi_igual": "hit_head",
+  "revisar": true
+ },
+ "help_one_arm": {
+  "cat": "Gestos",
+  "bucle": true,
+  "que": "De pie, levanta el brazo derecho por encima de la cabeza y lo agita de lado a lado mientras el izquierdo cuelga.",
+  "sirve": "Llamar la atención a distancia, pedir ayuda con una mano, saludar de lejos, avisar '¡aquí!'.",
+  "dura": 2.6,
+  "fuente": "help-one-arm, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como saludo cercano de conversación ni como levantar la mano para pedir turno (se agita en alto de forma continua).",
+  "nota": "Brazo derecho siempre en alto durante todo el clip."
+ },
+ "help_two_arms": {
+  "cat": "Gestos",
+  "bucle": true,
+  "que": "De pie con el torso algo inclinado, mantiene ambos brazos levantados por encima de la cabeza y los agita.",
+  "sirve": "Pedir auxilio con urgencia, hacer señales a alguien lejano o a un vehículo, llamar la atención desesperadamente.",
+  "dura": 1.6,
+  "fuente": "help-two-arms, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como celebración de victoria ni como rendirse con las manos en alto (los brazos se agitan).",
+  "nota": "Los dos brazos están en alto todo el clip; más urgente que help_one_arm."
+ },
+ "hit_chest": {
+  "cat": "Reacciones",
+  "bucle": false,
+  "que": "De pie con las piernas separadas, el torso da una sacudida corta hacia atrás y vuelve a su sitio en 0,4 s, con los brazos bajos.",
+  "sirve": "Recibir un golpe o impacto leve en el pecho sin caer; encajar un empujón o un disparo flojo.",
+  "dura": 0.4,
+  "fuente": "hit-chest, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como golpearse el pecho uno mismo ni como reacción fuerte de dolor; es un estremecimiento mínimo.",
+  "nota": "Muy corto y sutil; es una reacción aditiva de impacto, no hay paso atrás."
+ },
+ "hit_head": {
+  "cat": "Reacciones",
+  "bucle": false,
+  "que": "De pie con las piernas separadas y los brazos caídos, apenas se aprecia una sacudida mínima de la cabeza y el torso en 0,5 s.",
+  "sirve": "Recibir un golpe leve en la cabeza sin perder el equilibrio.",
+  "dura": 0.5,
+  "fuente": "hit-head, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como llevarse la mano a la cabeza ni como aturdimiento; las manos no suben.",
+  "nota": "El movimiento casi no se ve en el esqueleto; probablemente solo gira la cabeza. Verificar en primer plano.",
+  "casi_igual": "hit_chest",
+  "revisar": true
+ },
+ "hit_knockback_rm": {
+  "cat": "Caer",
+  "bucle": false,
+  "que": "Empieza encogido recibiendo un impacto, sale despedido por el aire unos 3 metros hacia atrás con brazos y piernas sueltos y cae de espaldas al suelo, quedando tumbado boca arriba con las rodillas flexionadas.",
+  "sirve": "Ser lanzado hacia atrás por una explosión, un golpe muy fuerte o una onda de poder y acabar derribado.",
+  "dura": 0.6,
+  "fuente": "hit-knockback-rm, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como tropezón o caída suave, ni si el personaje debe seguir de pie después; termina tumbado y no se levanta.",
+  "nota": "Con desplazamiento real (root motion) de unos 2,9 m hacia atrás en solo 0,6 s; termina en el suelo boca arriba, necesita después un clip de levantarse."
+ },
+ "idle_a": {
+  "cat": "Reposo",
+  "bucle": true,
+  "que": "De pie, erguido, con los brazos relajados a los lados y los pies separados, prácticamente inmóvil.",
+  "sirve": "esperar de pie, estar presente en una escena sin hacer nada, postura neutra entre acciones",
+  "dura": 3.1,
+  "fuente": "idle-a, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no transmite ninguna emoción concreta; no sirve para mostrar atención, cansancio o tensión",
+  "nota": "Postura neutra de referencia.",
+  "casi_igual": "idle_shakeoff"
+ },
+ "idle_foldarms": {
+  "cat": "Reposo",
+  "bucle": true,
+  "que": "De pie, erguido, con los dos brazos cruzados sobre el pecho, inmóvil.",
+  "sirve": "escuchar a otro con los brazos cruzados, esperar con desconfianza o impaciencia, actitud cerrada o de autoridad",
+  "dura": 2.4,
+  "fuente": "idle-foldarms, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve para un personaje abierto o amistoso que habla gesticulando"
+ },
+ "idle_hurt": {
+  "cat": "Reposo",
+  "bucle": true,
+  "que": "De pie con el torso algo ladeado, la mano izquierda recogida contra el pecho y el brazo derecho doblado junto al costado, con la pierna derecha retrasada y flexionada, mantenido.",
+  "sirve": "aguantar de pie estando herido, sujetarse el pecho o el hombro tras un golpe, mantenerse en pie con dolor",
+  "dura": 1.6,
+  "fuente": "idle-hurt, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como reacción de recibir un golpe (es una pose mantenida, no un impacto) ni como herida en la pierna",
+  "nota": "La cadera está algo baja (0.93 m); pose casi estática."
+ },
+ "idle_lantern": {
+  "cat": "Explorar",
+  "bucle": true,
+  "que": "De pie, erguido, con el antebrazo derecho levantado por delante a la altura del pecho como sosteniendo algo, y el brazo izquierdo relajado al lado.",
+  "sirve": "sostener un farol, una antorcha o un objeto pequeño delante mientras se espera u observa",
+  "dura": 2.4,
+  "fuente": "idle-lantern, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve para alumbrar en alto (la mano queda a la altura del pecho, no levantada) ni sin objeto en la mano",
+  "nota": "Necesita un objeto en la mano derecha."
+ },
+ "idle_listening": {
+  "cat": "Dialogo",
+  "bucle": true,
+  "que": "De pie con el peso algo ladeado, el codo derecho sacado hacia fuera con la mano hacia la cintura (brazo en jarra) y el brazo izquierdo relajado, casi inmóvil.",
+  "sirve": "escuchar a otro con una mano en la cadera, esperar con actitud atenta o algo escéptica durante una conversación",
+  "dura": 1.6,
+  "fuente": "idle-listening, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como gesto de llevarse la mano a la oreja para oír mejor; la mano no sube a la cabeza",
+  "nota": "La actitud de escucha se deduce solo de la postura; no hay asentimientos visibles."
+ },
+ "idle_rail": {
+  "cat": "Reposo",
+  "bucle": true,
+  "que": "De pie con el torso inclinado hacia delante y los dos antebrazos adelantados a la altura de la cintura, como apoyado en una barandilla, inmóvil.",
+  "sirve": "apoyarse en una barandilla, una barra o un alféizar mirando al frente, contemplar desde un balcón o la borda de un barco",
+  "dura": 2.4,
+  "fuente": "idle-rail, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve sin un apoyo delante (parece que se cae hacia delante) ni como postura de cansancio",
+  "nota": "Necesita una barandilla o superficie a la altura de la cintura."
+ },
+ "idle_rail_call": {
+  "cat": "Dialogo",
+  "bucle": false,
+  "que": "Apoyado hacia delante como en una barandilla, se inclina más y sube la mano derecha junto a la boca o la cara durante un segundo, y vuelve a la postura apoyada.",
+  "sirve": "llamar o gritar a alguien desde una barandilla o balcón con la mano junto a la boca, avisar a alguien que está abajo o lejos",
+  "dura": 2.4,
+  "fuente": "idle-rail-call, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como saludo con la mano ni sin una barandilla delante",
+  "nota": "Empieza y acaba en la pose de idle_rail, así que encadena bien con ella; necesita barandilla.",
+  "casi_igual": "idle_rail"
+ },
+ "idle_shakeoff": {
+  "cat": "Reposo",
+  "bucle": true,
+  "que": "De pie, erguido, con los brazos a los lados y los pies separados; apenas se aprecia un leve movimiento de los brazos.",
+  "sirve": "esperar de pie en postura neutra, variación de reposo casi imperceptible",
+  "dura": 2.4,
+  "fuente": "idle-shakeoff, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve para mostrar que se sacude el polvo, el agua o un golpe: en las imágenes no se ve ninguna sacudida",
+  "nota": "En la hoja es prácticamente idéntico a idle_a; si hay sacudida es demasiado sutil (quizá solo de cabeza o manos) para apreciarse.",
+  "casi_igual": "idle_a",
+  "revisar": true
+ },
+ "idle_shield": {
+  "cat": "Armas",
+  "bucle": true,
+  "que": "De pie y quieto, mantiene el antebrazo izquierdo doblado delante del pecho y el brazo derecho caído.",
+  "sirve": "Esperar en guardia con un escudo en el brazo izquierdo.",
+  "dura": 2.4,
+  "fuente": "idle-shield, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como bloqueo activo de un golpe: no hay ningún movimiento de parada.",
+  "nota": "Necesita un escudo en el brazo izquierdo; sin él parece que sujeta algo contra el pecho."
+ },
+ "idle_shield_break": {
+  "cat": "Reacciones",
+  "bucle": false,
+  "que": "Desde la guardia con el antebrazo izquierdo ante el pecho, el brazo izquierdo sale despedido hacia fuera y el tronco se echa atrás, y luego recupera la guardia.",
+  "sirve": "Recibir un golpe fuerte que le abre la guardia del escudo y recomponerse.",
+  "dura": 1.0,
+  "fuente": "idle-shield-break, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como ataque con el escudo ni como escudo que se rompe del todo: vuelve a la guardia.",
+  "nota": "Empieza y acaba en la pose de idle_shield. Dura 1 s."
+ },
+ "idle_subtle": {
+  "cat": "Reposo",
+  "bucle": true,
+  "que": "De pie y relajado, con los brazos caídos a los lados y un balanceo casi imperceptible.",
+  "sirve": "Reposo neutro de cualquier personaje que espera o escucha sin hacer nada.",
+  "dura": 2.5,
+  "fuente": "idle-subtle, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve para mostrar ninguna emoción ni para hablar."
+ },
+ "idle_sword": {
+  "cat": "Armas",
+  "bucle": true,
+  "que": "Quieto en postura de combate, con las piernas abiertas y flexionadas y los dos brazos separados del cuerpo hacia abajo y a los lados.",
+  "sirve": "Esperar en guardia con un arma en la mano, plantarse ante un enemigo antes de pelear.",
+  "dura": 2.0,
+  "fuente": "idle-sword, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como reposo tranquilo en una conversación: la postura es tensa y agachada.",
+  "nota": "Cadera a 0,86 m. Los dos brazos van abiertos de forma simétrica, así que también vale sin arma."
+ },
+ "idle_talking": {
+  "cat": "Dialogo",
+  "bucle": true,
+  "que": "De pie, mantiene el antebrazo derecho doblado a la altura del pecho mientras la mano izquierda hace pequeños gestos bajos.",
+  "sirve": "Hablar con calma con alguien que tiene delante, explicar algo sin énfasis.",
+  "dura": 3.6,
+  "fuente": "idle-talking, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve para una discusión acalorada ni para gesticular con énfasis: los gestos son muy pequeños.",
+  "nota": "Se distingue de idle_talkingphone solo en que la mano derecha queda en el pecho y no en la oreja."
+ },
+ "idle_talkingphone": {
+  "cat": "Dialogo",
+  "bucle": true,
+  "que": "De pie, mantiene la mano derecha levantada junto a la cabeza mientras la mano izquierda hace pequeños gestos bajos.",
+  "sirve": "Hablar por teléfono o por radio, escuchar por un auricular.",
+  "dura": 2.9,
+  "fuente": "idle-talkingphone, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve para hablar cara a cara con otro personaje: la mano pegada a la oreja no tiene sentido.",
+  "nota": "Necesita un teléfono o una radio en la mano derecha. El cuerpo y la mano izquierda son los mismos que en idle_talking."
+ },
+ "idle_torch": {
+  "cat": "Explorar",
+  "bucle": true,
+  "que": "De pie y quieto, mantiene el brazo izquierdo extendido hacia delante y algo levantado, con el derecho caído.",
+  "sirve": "Sostener una antorcha, una linterna o un farol para alumbrar un sitio oscuro.",
+  "dura": 1.5,
+  "fuente": "idle-torch, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve para señalar algo ni para ofrecer un objeto: el brazo no se mueve, es una pose fija.",
+  "nota": "Necesita un objeto en la mano izquierda. Bucle corto de 1,5 s."
+ },
+ "insult": {
+  "cat": "Gestos",
+  "bucle": false,
+  "que": "De pie y visto de perfil, con las manos recogidas ante el pecho, lanza el brazo derecho recto hacia delante a la altura del hombro y lo recoge.",
+  "sirve": "Increpar o señalar con rabia a alguien que tiene delante, hacerle un gesto de desprecio.",
+  "dura": 2.8,
+  "fuente": "insult, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como insulto reconocible por sí solo: no se distingue ningún gesto de mano, solo el brazo que se lanza al frente.",
+  "nota": "La figura aparece girada de lado respecto a los demás clips y las piernas se ven cruzadas; conviene comprobar la orientación en escena antes de usarlo.",
+  "revisar": true
+ },
+ "interact": {
+  "cat": "Interaccion",
+  "bucle": false,
+  "que": "De pie y erguido, adelanta el antebrazo izquierdo a la altura de la cintura-pecho como para tocar o pulsar algo, lo mantiene un instante y lo baja de nuevo.",
+  "sirve": "pulsar un botón, accionar una palanca pequeña, coger o entregar un objeto a media altura, abrir un pomo",
+  "dura": 2.4,
+  "fuente": "interact, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve para recoger algo del suelo ni para alcanzar algo alto; tampoco como gesto de hablar",
+  "nota": "Usa la mano IZQUIERDA; el objeto debe estar delante y a media altura."
+ },
+ "jog": {
+  "cat": "Correr",
+  "bucle": true,
+  "que": "Ciclo de carrera con el torso muy inclinado hacia delante, zancadas amplias con las rodillas altas y los brazos doblados bombeando cerca del pecho.",
+  "sirve": "correr con esfuerzo, huir o perseguir (comprobando antes la dirección del desplazamiento)",
+  "dura": 1.2,
+  "fuente": "jog, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como trote suave y relajado: la postura es de carrera intensa e inclinada, no de footing tranquilo",
+  "nota": "El desplazamiento medido es de 0.9 m HACIA ATRÁS y muy corto para la amplitud de la zancada; revisar orientación o usarlo sin desplazamiento propio. Las poses son casi las de run_anime.",
+  "casi_igual": "run_anime",
+  "revisar": true
+ },
+ "jump_2_rm": {
+  "cat": "Deporte",
+  "bucle": false,
+  "que": "De pie con los pies juntos, salta en vertical muy alto en el sitio, cae flexionando las rodillas con los brazos abiertos para equilibrarse y vuelve a quedar de pie.",
+  "sirve": "salto vertical completo en el sitio, saltar para alcanzar algo alto o esquivar algo a ras de suelo",
+  "dura": 1.7,
+  "fuente": "jump-2-rm, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como salto hacia delante sobre un hueco: no avanza nada",
+  "nota": "Clip completo (impulso, aire y aterrizaje). El cuerpo sube mucho, tanto que se sale del encuadre de la hoja entre 0.3 y 0.9 s; salto exagerado."
+ },
+ "jump_air": {
+  "cat": "Deporte",
+  "bucle": true,
+  "que": "Pose mantenida en el aire: brazos abiertos a los lados, rodilla izquierda levantada y doblada y pierna derecha estirada hacia abajo, casi sin movimiento.",
+  "sirve": "tramo central de un salto o de una caída controlada, estar suspendido en el aire",
+  "dura": 3.1,
+  "fuente": "jump-air, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como equilibrio sobre una pierna en el suelo ni como pose de pie; solo tiene sentido en el aire",
+  "nota": "Es prácticamente una pose fija; va entre jump_start y jump_land."
+ },
+ "jump_attack": {
+  "cat": "Combate",
+  "bucle": false,
+  "que": "Desde una guardia con las piernas abiertas, salta levantando el brazo derecho por encima de la cabeza, cae descargando el golpe hacia abajo hasta quedar muy agachado en zancada y se reincorpora a la guardia.",
+  "sirve": "ataque en salto de arriba abajo con el brazo derecho (golpe o arma), remate contra un enemigo delante",
+  "dura": 2.4,
+  "fuente": "jump-attack, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como salto para superar un obstáculo ni como celebración saltando",
+  "nota": "No se desplaza. Puede llevar un arma en la mano derecha. Cae a cadera de 0.56 m antes de levantarse."
+ },
+ "jump_land": {
+  "cat": "Recuperar",
+  "bucle": false,
+  "que": "Empieza en el aire con los brazos abiertos, aterriza en una sentadilla profunda con los brazos hacia abajo y se levanta hasta quedar de pie.",
+  "sirve": "aterrizar tras un salto o una caída desde altura y reincorporarse",
+  "dura": 1.6,
+  "fuente": "jump-land, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como agacharse a recoger algo ni como levantarse del suelo tras ser derribado",
+  "nota": "Empieza en el aire: debe ir precedido de jump_air u otra pose aérea."
+ },
+ "jump_running": {
+  "cat": "Deporte",
+  "bucle": true,
+  "que": "Pose mantenida de zancada en el aire: torso inclinado hacia delante, pierna izquierda adelantada y doblada, pierna derecha estirada atrás y brazo derecho hacia atrás, casi sin movimiento.",
+  "sirve": "fase aérea de un salto en carrera sobre un hueco u obstáculo",
+  "dura": 1.2,
+  "fuente": "jump-running, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como salto completo: no tiene impulso ni aterrizaje y no avanza por sí solo; tampoco como ciclo de correr",
+  "nota": "Es una pose fija de 1.2 s sin desplazamiento; el avance hay que dárselo desde la escena."
+ },
+ "jump_start": {
+  "cat": "Deporte",
+  "bucle": false,
+  "que": "Empieza agachado, se impulsa estirándose hacia arriba y despega quedando en el aire con los brazos abiertos y las dos rodillas recogidas, pose que mantiene hasta el final.",
+  "sirve": "inicio de un salto desde parado, impulso antes de la fase aérea",
+  "dura": 1.7,
+  "fuente": "jump-start, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como salto completo: termina en el aire sin aterrizar; tampoco como levantarse de estar agachado",
+  "nota": "Empieza en cuclillas (cadera a 0.55 m) y acaba en el aire; hay que continuar con jump_air y jump_land."
+ },
+ "jumping_jacks": {
+  "cat": "Deporte",
+  "bucle": true,
+  "que": "Saltos de tijera: abre piernas y sube los brazos por encima de la cabeza, luego junta piernas y baja los brazos a los costados, repetidamente.",
+  "sirve": "hacer ejercicio, calentar, entrenamiento o clase de gimnasia",
+  "dura": 1.2,
+  "fuente": "jumping-jacks, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como celebración o salto de alegría: es claramente un ejercicio rítmico",
+  "nota": "El ciclo empieza con los brazos arriba y las piernas abiertas, no en posición neutra."
+ },
+ "kick_breach": {
+  "cat": "Combate",
+  "bucle": false,
+  "que": "De pie, levanta la rodilla derecha echando el torso hacia atrás y da una patada frontal de empuje con la pierna derecha, luego vuelve a quedar de pie relajado.",
+  "sirve": "patear una puerta para abrirla, empujar algo o a alguien con la planta del pie",
+  "dura": 2.0,
+  "fuente": "kick-breach, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como patada de artes marciales en combate: sale de postura relajada, no de guardia, y es lenta",
+  "nota": "La patada ocurre entre 0,7 y 1,1 s; el resto es preparación y vuelta a reposo. Pierna derecha."
+ },
+ "kick_front": {
+  "cat": "Combate",
+  "bucle": false,
+  "que": "Desde guardia de combate con los puños arriba, levanta la pierna izquierda y da una patada frontal a la altura de la cintura, y vuelve a la guardia.",
+  "sirve": "atacar con una patada frontal en una pelea cuerpo a cuerpo",
+  "dura": 1.3,
+  "fuente": "kick-front, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve para patear una puerta desde reposo ni para patear un balón: empieza y termina en guardia de pelea",
+  "nota": "Pierna izquierda. Empieza y termina en guardia de combate, no de pie relajado."
+ },
+ "kick_roundhouse": {
+  "cat": "Combate",
+  "bucle": false,
+  "que": "Desde guardia de combate, inclina el torso hacia un lado y lanza la pierna izquierda en una patada circular a la altura de la cadera, y vuelve a la guardia.",
+  "sirve": "atacar con una patada circular en una pelea",
+  "dura": 1.3,
+  "fuente": "kick-roundhouse, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como patada alta a la cabeza: la pierna llega a la altura de la cadera o costado",
+  "nota": "Pierna izquierda. Empieza y termina en guardia de combate."
+ },
+ "kick_side": {
+  "cat": "Combate",
+  "bucle": false,
+  "que": "Desde guardia de combate, extiende la pierna derecha horizontal hacia el lado a la altura de la cadera, la mantiene un instante y vuelve a la guardia.",
+  "sirve": "atacar con una patada lateral a un enemigo que está a su costado derecho o tras girarse",
+  "dura": 1.3,
+  "fuente": "kick-side, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como patada frontal: la pierna sale hacia el lado",
+  "nota": "Pierna derecha, extendida entre 0,2 y 0,7 s. Empieza y termina en guardia de combate."
+ },
+ "kick_spin": {
+  "cat": "Combate",
+  "bucle": false,
+  "que": "Desde una guardia baja con las piernas abiertas, gira el cuerpo entero y lanza la pierna izquierda en una patada giratoria a media altura, acabando de nuevo en guardia.",
+  "sirve": "ataque vistoso con patada giratoria en una pelea, golpe de remate",
+  "dura": 1.9,
+  "fuente": "kick-spin, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como giro para mirar atrás ni como paso de baile",
+  "nota": "Empieza ya en postura de combate con las piernas abiertas y agachado; la pose final difiere ligeramente de la inicial."
+ },
+ "kneel": {
+  "cat": "Gestos",
+  "bucle": false,
+  "que": "Desde de pie baja despacio hasta apoyar la rodilla derecha en el suelo, con el pie izquierdo adelantado, y se queda arrodillado sobre una rodilla.",
+  "sirve": "arrodillarse ante alguien (reverencia, juramento, petición), agacharse a examinar algo en el suelo o junto a un herido",
+  "dura": 2.9,
+  "fuente": "kneel, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve para arrodillarse con las dos rodillas (rezar, rendirse) ni incluye levantarse",
+  "nota": "Termina arrodillado (no vuelve a ponerse de pie). Los brazos quedan colgando, sin gesto con las manos. Retrocede 0,2 m."
+ },
+ "knife_throw": {
+  "cat": "Armas",
+  "bucle": false,
+  "que": "Con las manos delante del pecho, abre ambos brazos hacia los lados un instante y enseguida los recoge inclinando el torso hacia delante, volviendo a la pose inicial.",
+  "sirve": "un lanzamiento rápido y corto de un objeto pequeño desde el pecho, si se acompaña del objeto saliendo de la mano",
+  "dura": 1.2,
+  "fuente": "knife-throw, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como lanzamiento de cuchillo por encima del hombro con un brazo: no se ve un brazo armándose atrás y soltando al frente",
+  "nota": "El gesto de lanzar apenas se lee; dura 1,2 s y los dos brazos se mueven a la vez. Necesitaría un objeto en la mano para entenderse.",
+  "revisar": true
+ },
+ "knock": {
+  "cat": "Interaccion",
+  "bucle": false,
+  "que": "De pie y erguido, levanta el antebrazo derecho hasta la altura del pecho y hace varios golpecitos cortos hacia delante, luego baja el brazo.",
+  "sirve": "Llamar a una puerta con los nudillos de la mano derecha; dar toquecitos en un cristal o una pared.",
+  "dura": 2.9,
+  "fuente": "knock, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como saludo con la mano ni como puñetazo: el gesto es pequeño y pegado al cuerpo.",
+  "nota": "Necesita una puerta o superficie justo delante. Solo se mueve el brazo derecho."
+ },
+ "ladder_idle": {
+  "cat": "Trepar",
+  "bucle": true,
+  "que": "Postura sostenida con el brazo derecho estirado por encima de la cabeza, el cuerpo inclinado hacia delante y las dos rodillas flexionadas a distinta altura, casi sin movimiento.",
+  "sirve": "Quedarse quieto agarrado a una escalera de mano a mitad de subida.",
+  "dura": 2.4,
+  "fuente": "ladder-idle, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como reposo de pie en el suelo ni como colgarse de un borde: sin escalera el personaje parece flotar torcido.",
+  "nota": "Necesita una escalera vertical delante. No sube ni baja, es solo la espera."
+ },
+ "land_three_point": {
+  "cat": "Caer",
+  "bucle": false,
+  "que": "Cae desde arriba con los brazos abiertos y aterriza agachado muy bajo, con una pierna estirada hacia atrás y una mano apoyada en el suelo, quedándose en esa pose.",
+  "sirve": "Aterrizaje heroico tras un salto o una caída desde altura; entrada dramática de un personaje.",
+  "dura": 1.4,
+  "fuente": "land-three-point, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como caída por un golpe ni como tropiezo, y no termina de pie: hace falta otro clip para levantarse.",
+  "nota": "Los primeros 0,3 s no se ven en la hoja (el personaje está fuera de cuadro, en el aire). Avanza unos 0,75 m. Termina agachado en el suelo."
+ },
+ "laytoidle": {
+  "cat": "Recuperar",
+  "bucle": false,
+  "que": "Empieza tumbado boca arriba en el suelo, se incorpora a sentado, recoge las piernas y se levanta hasta quedar de pie.",
+  "sirve": "Levantarse tras haber sido derribado, despertarse de dormir en el suelo, recuperarse de un desmayo.",
+  "dura": 1.5,
+  "fuente": "laytoidle, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve para levantarse de una cama o una silla ni desde boca abajo.",
+  "nota": "Empieza tumbado boca arriba; encaja después de sleeping. Es rápido (1,5 s)."
+ },
+ "ledge_climb_up": {
+  "cat": "Trepar",
+  "bucle": false,
+  "que": "Empieza colgado con los dos brazos por encima de la cabeza y tira del cuerpo hacia arriba; a partir de 1,2 s la figura sale del cuadro y no se ve cómo termina.",
+  "sirve": "Subirse a un saliente o muro desde la posición de colgado, si se comprueba antes el final en el juego.",
+  "dura": 3.4,
+  "fuente": "ledge-climb-up, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como salto ni como subir una escalera.",
+  "nota": "Solo se ve el primer tercio en la hoja (el resto queda fuera de cuadro por arriba), así que no puedo confirmar la pose final; revisar en el visor antes de usarlo. Empieza en la misma pose que ledge_hang. Necesita un borde.",
+  "revisar": true
+ },
+ "ledge_hang": {
+  "cat": "Trepar",
+  "bucle": true,
+  "que": "Cuelga inmóvil con los dos brazos estirados hacia arriba y las piernas sueltas hacia abajo.",
+  "sirve": "Quedarse colgado de un borde, una cornisa o una barra con las dos manos.",
+  "dura": 1.8,
+  "fuente": "ledge-hang, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como manos arriba de rendición ni como celebración: los pies no apoyan y el cuerpo cuelga.",
+  "nota": "Necesita un borde a la altura de las manos. Prácticamente estático."
+ },
+ "levitate_entrance": {
+  "cat": "Poder",
+  "bucle": true,
+  "que": "Pose mantenida en el aire con el torso arqueado, los brazos separados a los lados a media altura y la pierna izquierda flexionada y levantada; casi sin movimiento.",
+  "sirve": "Personaje flotando suspendido en el aire con pose de poder, canalizando magia o siendo elevado.",
+  "dura": 1.9,
+  "fuente": "levitate-entrance, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como transición de despegue desde el suelo: no se ve ninguna subida, es una pose fija.",
+  "nota": "El nombre dice 'entrada' pero lo visible es una pose sostenida que cierra en bucle. Hay que elevar al personaje por código o parecerá a la pata coja.",
+  "revisar": true
+ },
+ "levitate_idle": {
+  "cat": "Poder",
+  "bucle": true,
+  "que": "Cuerpo erguido con los brazos colgando algo separados y las piernas ligeramente flexionadas y sueltas, sin apoyar los pies, casi inmóvil.",
+  "sirve": "Flotar tranquilamente en el aire; personaje suspendido por una fuerza o fantasma que levita.",
+  "dura": 1.9,
+  "fuente": "levitate-idle, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como reposo normal de pie: los pies quedan sueltos sin apoyar en el suelo.",
+  "nota": "Pose menos dramática que levitate_entrance (las dos piernas abajo). Hay que elevar al personaje para que se note que flota."
+ },
+ "meditate": {
+  "cat": "Reposo",
+  "bucle": true,
+  "que": "Permanece sentado en el suelo con las piernas cruzadas, la espalda recta y las manos apoyadas hacia las rodillas, prácticamente inmóvil.",
+  "sirve": "Meditar, descansar sentado en el suelo, esperar junto a una hoguera, escuchar sentado.",
+  "dura": 1.4,
+  "fuente": "meditate, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve para sentarse en una silla ni muestra la acción de sentarse o levantarse: ya empieza en el suelo.",
+  "nota": "Empieza y acaba sentado en el suelo; hace falta otra animación para bajar y subir."
+ },
+ "melee_hook": {
+  "cat": "Combate",
+  "bucle": false,
+  "que": "Desde la guardia se lanza hacia delante en una zancada muy baja barriendo con el brazo derecho de atrás hacia delante, y acaba agachado e inclinado sobre la pierna izquierda.",
+  "sirve": "Golpe amplio de derecha con embestida hacia delante, ataque cuerpo a cuerpo comprometido contra un rival cercano.",
+  "dura": 0.4,
+  "fuente": "melee-hook, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como puñetazo corto en el sitio: avanza unos 0,3 m y acaba agachado, no de pie.",
+  "nota": "Muy corto (0,4 s) y acaba abajo; debe ir seguido de melee_hook_rec para volver a la guardia."
+ },
+ "melee_hook_rec": {
+  "cat": "Combate",
+  "bucle": false,
+  "que": "Parte de una zancada baja e inclinada hacia delante y se incorpora retrocediendo hasta quedar de pie en guardia con los puños arriba.",
+  "sirve": "Recuperar la guardia después del gancho con embestida.",
+  "dura": 0.6,
+  "fuente": "melee-hook-rec, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como levantarse del suelo tras una caída ni como golpe: no hay ataque, solo la vuelta a la guardia.",
+  "nota": "Empieza agachado en zancada; solo tiene sentido a continuación de melee_hook. Retrocede unos 0,35 m."
+ },
+ "mining": {
+  "cat": "Interaccion",
+  "bucle": true,
+  "que": "De pie, levanta las dos manos juntas por encima de la cabeza y descarga un golpe hacia delante y abajo flexionando rodillas e inclinando el torso, para volver arriba.",
+  "sirve": "Picar piedra con un pico, golpear repetidamente con una herramienta a dos manos, cortar leña con golpe vertical.",
+  "dura": 1.4,
+  "fuente": "mining, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como ataque de combate con arma a un enemigo en una escena de pelea ni como cavar con pala: es un golpe de trabajo repetitivo desde arriba.",
+  "nota": "Necesita una herramienta a dos manos (pico o similar). Empieza ya con los brazos arriba."
+ },
+ "moonwalk": {
+  "cat": "Gestos",
+  "bucle": true,
+  "que": "De pie en el sitio, con la mano derecha en la cadera y el brazo izquierdo colgando, desliza alternativamente los pies doblando una rodilla y luego la otra.",
+  "sirve": "Paso de baile deslizándose hacia atrás, momento cómico o de fiesta.",
+  "dura": 0.9,
+  "fuente": "moonwalk, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como andar normal ni como retroceder con cautela: es un paso de baile con pose de mano en la cadera.",
+  "nota": "La animación no desplaza al personaje (0 m); el motor debe moverlo hacia atrás para que se lea como moonwalk."
+ },
+ "mount_idle": {
+  "cat": "Interaccion",
+  "bucle": true,
+  "que": "Mantiene una postura de sentado a horcajadas, con las piernas abiertas y las rodillas dobladas, la cadera baja y las dos manos juntas delante del vientre, casi inmóvil.",
+  "sirve": "Ir montado y parado sobre un caballo u otra montura sujetando las riendas, sentado a horcajadas en una moto o similar.",
+  "dura": 3.7,
+  "fuente": "mount-idle, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve para sentarse en una silla o banco ni como sentadilla: sin montura debajo queda flotando con las piernas abiertas.",
+  "nota": "Necesita una montura debajo; no incluye subir ni bajar."
+ },
+ "ninjajump_idle": {
+  "cat": "Esquivar",
+  "bucle": true,
+  "que": "Mantiene una pose encogida y muy baja, con una pierna recogida bajo el cuerpo y la otra estirada hacia delante, y los dos brazos extendidos hacia los lados.",
+  "sirve": "Pose mantenida en el aire durante un salto acrobático, entre el impulso y el aterrizaje.",
+  "dura": 1.9,
+  "fuente": "ninjajump-idle, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como espera o reposo en el suelo ni como agacharse a esconderse: es una pose de vuelo con las piernas recogidas.",
+  "nota": "La cadera está a solo 0,26 m: el motor tiene que elevar al personaje para que parezca en el aire. No incluye el despegue; enlaza con ninjajump_land."
+ },
+ "ninjajump_land": {
+  "cat": "Recuperar",
+  "bucle": false,
+  "que": "Desde la pose encogida de vuelo con los brazos abiertos cae a una sentadilla amortiguando con los brazos separados y se incorpora hasta quedar de pie con los brazos abajo.",
+  "sirve": "Aterrizar de un salto o de una caída controlada y ponerse de pie.",
+  "dura": 1.2,
+  "fuente": "ninjajump-land, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como levantarse tras ser derribado ni como agacharse voluntariamente: empieza en pose de vuelo.",
+  "nota": "Empieza en la pose de ninjajump_idle y acaba de pie."
+ },
+ "ninjajump_start": {
+  "cat": "Explorar",
+  "bucle": false,
+  "que": "Empieza muy agachado en cuclillas, se impulsa hacia arriba y queda en el aire con las piernas recogidas y el brazo derecho estirado hacia un lado.",
+  "sirve": "Inicio de un salto acrobático desde cuclillas, despegar para un salto alto.",
+  "dura": 0.9,
+  "fuente": "ninjajump-start, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como salto completo: termina en el aire sin aterrizar; tampoco como levantarse del suelo.",
+  "nota": "Empieza agachado (cadera a 0,3 m) y acaba en pose aérea; hay que encadenarlo con un clip de vuelo o aterrizaje. La elevación la pone la escena."
+ },
+ "one_hand_slash_combo": {
+  "cat": "Armas",
+  "bucle": false,
+  "que": "De pie, abre el brazo derecho hacia el lado y da dos tajos cruzados por delante del cuerpo inclinando el torso, y regresa a la postura inicial; el brazo izquierdo queda recogido.",
+  "sirve": "Combo de dos tajos con espada, machete o porra en la mano derecha.",
+  "dura": 1.7,
+  "fuente": "one-hand-slash-combo, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como gesto de enfado o de rechazo en una conversación: son golpes de arma con paso adelante.",
+  "nota": "Necesita un arma en la mano derecha."
+ },
+ "one_hand_weapon_idle": {
+  "cat": "Reposo",
+  "bucle": true,
+  "que": "De pie casi inmóvil, con los brazos caídos a los lados algo separados del cuerpo y un leve balanceo.",
+  "sirve": "Esperar de pie con un arma en la mano bajada, reposo neutro en alerta suave.",
+  "dura": 2.6,
+  "fuente": "one-hand-weapon-idle, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como guardia de combate: el arma no está levantada ni hay postura defensiva.",
+  "nota": "Sin arma se ve como un reposo de pie normal; nada en la pose delata el arma."
+ },
+ "open_door": {
+  "cat": "Interaccion",
+  "bucle": false,
+  "que": "De pie, adelanta la mano derecha a la altura de la cintura, la recoge hacia el cuerpo, vuelve a adelantarla desplazando un poco el peso hacia atrás y termina con los brazos abajo.",
+  "sirve": "Agarrar un pomo y abrir una puerta tirando, accionar una manija o un cajón a la altura de la cintura.",
+  "dura": 4.5,
+  "fuente": "open-door, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve para empujar una puerta con fuerza ni para darle la mano a alguien: el gesto es de agarrar y tirar hacia sí.",
+  "nota": "Necesita una puerta o manija delante a la altura de la cintura, lado derecho. No se desplaza: no cruza la puerta."
+ },
+ "overhandthrow": {
+  "cat": "Combate",
+  "bucle": false,
+  "que": "Abre los brazos, arma el derecho por encima de la cabeza y lanza volcando el torso casi horizontal con una zancada profunda, y después se incorpora de pie.",
+  "sirve": "Lanzar con mucha fuerza por encima del hombro una piedra, pelota o lanza corta con la mano derecha.",
+  "dura": 1.3,
+  "fuente": "overhandthrow, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como lanzamiento suave ni como pasar un objeto a alguien: es un lanzamiento violento con el cuerpo muy volcado.",
+  "nota": "Más rápido y más agachado que grenade_throw (cadera baja a 0,7 m). Necesita un objeto en la mano derecha.",
+  "casi_igual": "grenade_throw"
+ },
+ "pick_up": {
+  "cat": "Interaccion",
+  "bucle": false,
+  "que": "De pie, se agacha en cuclillas hasta llevar las manos al suelo delante de él, se levanta y termina con la mano derecha sujeta a la altura del pecho.",
+  "sirve": "Recoger un objeto del suelo y quedarse con él en la mano, agacharse a examinar algo en el suelo y cogerlo.",
+  "dura": 2.3,
+  "fuente": "pick-up, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve para coger algo de una mesa ni como reverencia: baja hasta el suelo en cuclillas.",
+  "nota": "Termina con la mano derecha levantada al pecho (objeto cogido), no en la pose inicial exacta."
+ },
+ "pickup_table": {
+  "cat": "Interaccion",
+  "bucle": false,
+  "que": "De pie sin agacharse, adelanta el brazo izquierdo a la altura de la cintura-pecho, recoge la mano hacia el pecho y la baja de nuevo.",
+  "sirve": "Coger un objeto pequeño de una mesa o estante con la mano izquierda, tomar algo que le ofrecen.",
+  "dura": 1.0,
+  "fuente": "pickup-table, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve para recoger algo del suelo ni para coger con la mano derecha: el gesto es del brazo izquierdo y de pie.",
+  "nota": "Usa la mano IZQUIERDA. Muy corto (1 s). Necesita una superficie a la altura de la cintura."
+ },
+ "pistol_aim_down": {
+  "cat": "Armas",
+  "bucle": true,
+  "que": "Pose fija de pie con las piernas abiertas y el torso algo ladeado, el brazo derecho doblado hacia arriba junto a la cabeza y el izquierdo doblado delante del cuerpo.",
+  "sirve": "Solo como pose aditiva o de mezcla de puntería en un sistema de apuntado; no como animación suelta en una escena.",
+  "dura": 0.1,
+  "fuente": "pistol-aim-down, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como apuntar con pistola en una escena: dura 0,1 s, es una pose única y no se ve claramente un arma apuntando hacia abajo.",
+  "nota": "Es un solo fotograma (0,1 s). Parece una pose de referencia para mezclar puntería; la posición de los brazos no se lee como apuntar hacia abajo.",
+  "revisar": true,
+  "pose": true
+ },
+ "pistol_aim_neutral": {
+  "cat": "Armas",
+  "bucle": true,
+  "que": "Pose fija de pie con las piernas separadas y las dos manos juntas delante del pecho sujetando un arma corta, sin movimiento.",
+  "sirve": "Pose base de sostener la pistola con ambas manos al frente; capa de apuntado horizontal.",
+  "dura": 0.1,
+  "fuente": "pistol-aim-neutral, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como animación por sí sola (dura 0,1 s, es un solo fotograma); no sirve como manos en oración.",
+  "nota": "Es una pose estática de 0,1 s para mezclar; necesita pistola.",
+  "casi_igual": "pistol_idle",
+  "pose": true
+ },
+ "pistol_aim_up": {
+  "cat": "Armas",
+  "bucle": true,
+  "que": "Pose fija de pie con el torso echado hacia atrás y ambos brazos levantados juntos por encima de la cabeza apuntando hacia arriba.",
+  "sirve": "Capa de apuntar la pistola hacia arriba (a un enemigo en altura o al cielo).",
+  "dura": 0.1,
+  "fuente": "pistol-aim-up, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como animación completa (0,1 s, un solo fotograma) ni como manos arriba de rendición o de celebración.",
+  "nota": "Pose estática de 0,1 s para mezclar con el apuntado neutral; necesita pistola.",
+  "pose": true
+ },
+ "pistol_fire": {
+  "cat": "Armas",
+  "bucle": true,
+  "que": "De pie con una pierna adelantada y ambos brazos extendidos al frente sujetando un arma, hace pequeñas sacudidas de retroceso sin cambiar de postura.",
+  "sirve": "Disparar una pistola a dos manos hacia el frente, repetidamente.",
+  "dura": 0.9,
+  "fuente": "pistol-fire, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como señalar algo ni como disparo a una mano o desde la cadera.",
+  "nota": "El retroceso es muy pequeño; necesita pistola y efecto de fogonazo para leerse como disparo.",
+  "casi_igual": "pistol_idle_aim"
+ },
+ "pistol_idle": {
+  "cat": "Armas",
+  "bucle": true,
+  "que": "De pie con las piernas separadas, mantiene las dos manos juntas delante del pecho sujetando un arma, casi sin moverse.",
+  "sirve": "Esperar armado con la pistola recogida al pecho, vigilar, estar en guardia sin apuntar.",
+  "dura": 2.0,
+  "fuente": "pistol-idle, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como reposo normal sin arma (parecería rezar o frotarse las manos).",
+  "nota": "Necesita pistola en las manos.",
+  "casi_igual": "pistol_aim_neutral"
+ },
+ "pistol_idle_aim": {
+  "cat": "Armas",
+  "bucle": true,
+  "que": "De pie con una pierna adelantada, mantiene ambos brazos extendidos al frente apuntando con un arma, con un leve balanceo de respiración.",
+  "sirve": "Encañonar a alguien, mantener el apuntado mientras habla o avanza la tensión, cubrir una puerta.",
+  "dura": 1.9,
+  "fuente": "pistol-idle-aim, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como disparo (no hay retroceso) ni como señalar con el dedo.",
+  "nota": "Necesita pistola.",
+  "casi_igual": "pistol_fire"
+ },
+ "pistol_prone": {
+  "cat": "Armas",
+  "bucle": true,
+  "que": "Permanece tumbado boca abajo en el suelo con los brazos estirados hacia delante y la cabeza levantada, inmóvil.",
+  "sirve": "Apuntar cuerpo a tierra, francotirador tumbado, esconderse pegado al suelo vigilando al frente.",
+  "dura": 2.4,
+  "fuente": "pistol-prone, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como muerto o inconsciente (la cabeza está levantada y los brazos apuntan) ni como dormir.",
+  "nota": "Empieza y termina tumbado; no incluye tirarse al suelo ni levantarse. Necesita arma en las manos."
+ },
+ "pistol_reload": {
+  "cat": "Armas",
+  "bucle": false,
+  "que": "Desde la postura de apuntar con los brazos al frente, recoge el arma hacia el pecho, baja la mano izquierda a la cintura y la sube de nuevo hasta el arma, y vuelve a extender los brazos para apuntar.",
+  "sirve": "Recargar la pistola en mitad de un tiroteo partiendo de la postura de apuntado.",
+  "dura": 2.5,
+  "fuente": "pistol-reload, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como guardar o desenfundar el arma, ni como buscar algo en el bolsillo sin arma.",
+  "nota": "Empieza y acaba en la pose de pistol_idle_aim. Necesita pistola; la mano izquierda coge el cargador de la cintura."
+ },
+ "pistol_reload_2": {
+  "cat": "Armas",
+  "bucle": false,
+  "que": "Desde la postura con las manos juntas al pecho, suelta la mano izquierda bajándola al costado, la vuelve a subir hasta el arma con un gesto de encajar algo y regresa a la postura inicial.",
+  "sirve": "Recargar la pistola partiendo de la postura de espera con el arma recogida al pecho.",
+  "dura": 2.0,
+  "fuente": "pistol-reload-2, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve encadenada desde la postura de brazos extendidos apuntando (usar pistol_reload); no es desenfundar.",
+  "nota": "Empieza y acaba en la pose de pistol_idle. Necesita pistola. Variante distinta de pistol_reload por la pose de partida."
+ },
+ "pistol_shoot": {
+  "cat": "Armas",
+  "bucle": true,
+  "que": "De pie con los pies separados, mantiene las dos manos juntas por delante a la altura de los hombros en postura de apuntar, casi sin moverse.",
+  "sirve": "apuntar o disparar una pistola a dos manos de pie, mantener a alguien encañonado",
+  "dura": 0.7,
+  "fuente": "pistol-shoot, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como disparo con retroceso marcado ni como acción de desenfundar; el cuerpo casi no se mueve",
+  "nota": "Necesita una pistola en las manos; el retroceso es mínimo, conviene reforzarlo con efecto de fogonazo."
+ },
+ "pistol_walk": {
+  "cat": "Armas",
+  "bucle": true,
+  "que": "Camina hacia delante a paso normal manteniendo los dos brazos levantados por delante a la altura de los hombros, en postura de apuntar.",
+  "sirve": "avanzar apuntando con una pistola, registrar una zona con el arma en alto",
+  "dura": 1.3,
+  "fuente": "pistol-walk, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como andar normal ni como andar sigiloso agachado (va erguido)",
+  "nota": "Avanza 1.45 m por ciclo; necesita arma en las manos."
+ },
+ "polearm_idle": {
+  "cat": "Armas",
+  "bucle": true,
+  "que": "De pie, erguido y con los pies juntos, con el brazo derecho doblado y la mano a la altura del pecho al costado como sujetando un asta vertical, y el brazo izquierdo caído.",
+  "sirve": "guardia en posición de firmes con lanza o alabarda, centinela con bastón o estandarte apoyado en el suelo",
+  "dura": 2.6,
+  "fuente": "polearm-idle, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve sin un asta en la mano derecha (el brazo queda doblado sin motivo) ni como postura de combate",
+  "nota": "Necesita una lanza o bastón vertical en la mano derecha."
+ },
+ "polearm_run": {
+  "cat": "Armas",
+  "bucle": true,
+  "que": "Corre hacia delante con zancada amplia y el torso inclinado, con los dos brazos doblados sujetando algo cruzado por delante del cuerpo en vez de bracear.",
+  "sirve": "correr llevando una lanza, un bastón o un rifle largo a dos manos, cargar hacia el enemigo con un arma de asta",
+  "dura": 0.8,
+  "fuente": "polearm-run, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como carrera normal sin objeto (los brazos no bracean)",
+  "nota": "Avanza 1.89 m en 0.8 s; necesita un arma larga en las manos."
+ },
+ "power_burst": {
+  "cat": "Poder",
+  "bucle": false,
+  "que": "De pie con los brazos recogidos al pecho, levanta el brazo izquierdo recto por encima de la cabeza, lo sostiene y luego baja de golpe a una postura baja con las piernas muy abiertas y los dos brazos abiertos a los lados, donde se queda.",
+  "sirve": "invocar o liberar un poder: carga con el brazo en alto y explosión de energía al abrir los brazos en postura baja, transformación",
+  "dura": 4.2,
+  "fuente": "power-burst, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como bucle (no vuelve a la pose inicial) ni como ataque dirigido a un objetivo concreto delante",
+  "nota": "Dura 4.2 s y acaba en la postura baja abierta (cadera a 0.65 m), parecida a la de power_up; el brazo que sube es el izquierdo."
+ },
+ "power_up": {
+  "cat": "Poder",
+  "bucle": true,
+  "que": "Mantiene una postura baja con las piernas muy abiertas y flexionadas, el torso inclinado hacia delante, el brazo izquierdo extendido hacia un lado y el derecho doblado, sin moverse.",
+  "sirve": "mantener una carga de energía o un aura en postura baja, pose de poder sostenida, continuación de power_burst",
+  "dura": 0.7,
+  "fuente": "power-up, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como acción de 'subir de nivel' con movimiento ascendente: es una pose estática agachada",
+  "nota": "Solo 0.7 s y totalmente estática; pensada para repetirse con efectos visuales encima."
+ },
+ "pray": {
+  "cat": "Gestos",
+  "bucle": true,
+  "que": "Arrodillado en el suelo con el torso erguido y las manos juntas delante del pecho, inmóvil.",
+  "sirve": "rezar arrodillado, suplicar, velar ante una tumba o un altar, meditar de rodillas",
+  "dura": 3.9,
+  "fuente": "pray, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como rezo de pie ni como reverencia; tampoco incluye el gesto de arrodillarse ni de levantarse",
+  "nota": "Empieza y acaba ya arrodillado (cadera a 0.54 m); hace falta otra animación para bajar y subir."
+ },
+ "punch_cross": {
+  "cat": "Combate",
+  "bucle": false,
+  "que": "Desde la guardia con los puños arriba, lanza un puñetazo recto con el brazo derecho a la altura de la cabeza estirando la pierna de atrás, y vuelve a la guardia.",
+  "sirve": "dar un puñetazo directo de derecha en una pelea, boxeo, golpear a alguien de frente",
+  "dura": 1.2,
+  "fuente": "punch-cross, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como gancho ni como empujón; tampoco como gesto de enfado en una conversación",
+  "nota": "Empieza y acaba en guardia de boxeo, no en reposo neutro."
+ },
+ "punch_jab": {
+  "cat": "Combate",
+  "bucle": false,
+  "que": "En guardia de boxeo, lanza un puñetazo recto y rápido con el brazo izquierdo al frente y vuelve a la guardia.",
+  "sirve": "Dar un puñetazo directo en una pelea cuerpo a cuerpo.",
+  "dura": 1.0,
+  "fuente": "punch-jab, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como golpe final ni como golpe potente: es un toque rápido sin girar el cuerpo.",
+  "nota": "Empieza y acaba en guardia con los puños arriba, no en reposo neutro. Dura 1 s."
+ },
+ "push": {
+  "cat": "Interaccion",
+  "bucle": true,
+  "que": "Muy inclinado hacia delante, con los dos brazos estirados al frente a la altura de la cabeza, da pasos de empuje sin avanzar del sitio.",
+  "sirve": "Empujar algo pesado: una caja grande, un carro, una puerta atascada, un bloque de piedra.",
+  "dura": 3.3,
+  "fuente": "push, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve para empujar a una persona ni como empujón brusco: es un esfuerzo sostenido.",
+  "nota": "Necesita un objeto grande delante. No tiene desplazamiento propio, hay que moverlo por código."
+ },
+ "pushup": {
+  "cat": "Deporte",
+  "bucle": true,
+  "que": "En posición de plancha con manos y pies en el suelo, baja el pecho hasta casi tocar el suelo y vuelve a subir.",
+  "sirve": "Hacer flexiones en una escena de entrenamiento o de gimnasio.",
+  "dura": 1.5,
+  "fuente": "pushup, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve para levantarse del suelo tras una caída: nunca se pone de pie.",
+  "nota": "Empieza y acaba en plancha, en el suelo."
+ },
+ "reject": {
+  "cat": "Gestos",
+  "bucle": false,
+  "que": "De pie con las piernas rectas, sube las dos manos delante del pecho, las mantiene unos dos segundos y las baja.",
+  "sirve": "Rechazar una oferta, decir «no, gracias», pedir a alguien que pare o que no se acerque.",
+  "dura": 3.7,
+  "fuente": "reject, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como rechazo furioso ni como empujón: las manos se quedan cerca del pecho.",
+  "nota": "Empieza y acaba en reposo de pie. Dura 3,7 s."
+ },
+ "rifle_fire": {
+  "cat": "Armas",
+  "bucle": true,
+  "que": "De pie, sostiene los dos brazos al frente a la altura del hombro en postura de apuntar, con una sacudida apenas visible.",
+  "sirve": "Apuntar y disparar un fusil de pie, mantener a alguien encañonado.",
+  "dura": 1.2,
+  "fuente": "rifle-fire, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve para un disparo con retroceso fuerte: el cuerpo casi no se mueve.",
+  "nota": "Necesita un fusil a dos manos. El disparo depende del efecto visual y del sonido, porque el retroceso apenas se ve."
+ },
+ "rifle_idle": {
+  "cat": "Armas",
+  "bucle": true,
+  "que": "De pie y quieto, sostiene las dos manos juntas delante del torso, a la altura del pecho y la cintura.",
+  "sirve": "Hacer guardia o esperar con un fusil sujeto delante del cuerpo sin apuntar.",
+  "dura": 1.9,
+  "fuente": "rifle-idle, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve para apuntar a alguien: el arma queda baja.",
+  "nota": "Necesita un fusil a dos manos."
+ },
+ "rifle_reload": {
+  "cat": "Armas",
+  "bucle": false,
+  "que": "Desde la postura de apuntar, baja la mano izquierda hasta la cintura, la sube de nuevo hacia el arma y vuelve a apuntar.",
+  "sirve": "Recargar un fusil cambiando el cargador.",
+  "dura": 2.7,
+  "fuente": "rifle-reload, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve para guardar el arma ni para sacar otro objeto: acaba otra vez apuntando.",
+  "nota": "Necesita un fusil. Empieza y acaba en la postura de rifle_fire. Dura 2,7 s."
+ },
+ "rifle_run": {
+  "cat": "Correr",
+  "bucle": true,
+  "que": "Corre hacia delante con los dos brazos recogidos ante el pecho, avanzando 2,4 m en 0,8 s.",
+  "sirve": "Correr con un fusil sujeto a dos manos, avanzar a la carrera en combate.",
+  "dura": 0.8,
+  "fuente": "rifle-run, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como carrera normal sin arma: los brazos no bracean.",
+  "nota": "Tiene desplazamiento propio. Necesita un fusil a dos manos."
+ },
+ "rifle_walk": {
+  "cat": "Armas",
+  "bucle": true,
+  "que": "Camina hacia delante a paso normal con las dos manos juntas delante del pecho, como sujetando un arma larga, sin bracear.",
+  "sirve": "patrullar o avanzar con un fusil en las manos, soldado o guardia en movimiento",
+  "dura": 1.3,
+  "fuente": "rifle-walk, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como andar normal sin arma (los brazos quedan rígidos delante) ni como apuntar o disparar",
+  "nota": "Necesita un arma larga sujeta con las dos manos; el arma va baja, sin apuntar."
+ },
+ "roll_rm": {
+  "cat": "Esquivar",
+  "bucle": false,
+  "que": "Desde agachado se lanza hacia delante, da una voltereta completa sobre el suelo y se levanta hasta quedar de pie.",
+  "sirve": "esquivar rodando hacia delante, pasar bajo un obstáculo, amortiguar una caída",
+  "dura": 1.8,
+  "fuente": "roll-rm, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como caída o derribo: el personaje controla el giro y acaba de pie",
+  "nota": "El desplazamiento medido es de unos 5 m hacia delante, bastante largo para una voltereta; comprobar que cabe en el espacio de la escena. Empieza en cuclillas."
+ },
+ "rope_hang": {
+  "cat": "Trepar",
+  "bucle": true,
+  "que": "Pose mantenida colgando: brazo derecho estirado por encima de la cabeza y brazo izquierdo doblado a la altura del pecho, con las piernas colgando juntas y algo flexionadas, casi sin movimiento.",
+  "sirve": "estar colgado de una cuerda o liana, esperar agarrado antes de trepar o balancearse",
+  "dura": 2.9,
+  "fuente": "rope-hang, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como saludar o levantar la mano estando de pie: las piernas cuelgan y no apoyan peso",
+  "nota": "Necesita una cuerda o agarre encima de la mano derecha; sin ella parece flotar."
+ },
+ "rope_pull": {
+  "cat": "Interaccion",
+  "bucle": true,
+  "que": "De pie con las piernas abiertas, tira hacia sí con las dos manos delante del pecho, alternando una mano sobre otra de forma repetida.",
+  "sirve": "tirar de una cuerda mano sobre mano, izar algo, recoger un cabo o una red, juego de la soga",
+  "dura": 1.3,
+  "fuente": "rope-pull, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve para trepar por una cuerda (los pies siguen en el suelo) ni para empujar",
+  "nota": "Necesita una cuerda delante a la altura del pecho."
+ },
+ "rope_swing": {
+  "cat": "Trepar",
+  "bucle": true,
+  "que": "Colgado con los dos brazos por encima de la cabeza, balancea las piernas juntas hacia delante hasta ponerlas casi horizontales y las deja volver a colgar.",
+  "sirve": "balancearse agarrado a una cuerda o liana, columpiarse colgado de una barra",
+  "dura": 2.0,
+  "fuente": "rope-swing, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como salto ni como caída; sin un agarre arriba el cuerpo no tiene sentido",
+  "nota": "Necesita una cuerda o barra sobre las manos. El recorrido del balanceo es pequeño (0.2 m), habrá que mover el conjunto desde la escena."
+ },
+ "run_anime": {
+  "cat": "Correr",
+  "bucle": true,
+  "que": "Carrera muy rápida con el torso muy inclinado hacia delante y zancadas largas, con los brazos doblados moviéndose cerca del cuerpo.",
+  "sirve": "esprint a toda velocidad, persecución o huida urgente, carga hacia un enemigo",
+  "dura": 0.7,
+  "fuente": "run-anime, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como trote ni carrera tranquila; tampoco esperes los brazos estirados hacia atrás del típico correr 'ninja', aquí van doblados",
+  "nota": "Avanza 2.3 m en 0.7 s (muy rápido). Ciclo muy corto.",
+  "casi_igual": "jog"
+ },
+ "run_female": {
+  "cat": "Correr",
+  "bucle": true,
+  "que": "Carrera con el torso erguido, brazos doblados braceando a los lados y zancada media, avanzando recto.",
+  "sirve": "correr de forma normal y ligera, llegar corriendo a un sitio, perseguir sin dramatismo",
+  "dura": 0.8,
+  "fuente": "run-female, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como esprint desesperado ni como carrera sigilosa",
+  "nota": "Avanza 2.3 m en 0.8 s. Estilo erguido y ligero, vale para cualquier personaje que corra sin inclinarse."
+ },
+ "run_stealth": {
+  "cat": "Correr",
+  "bucle": true,
+  "que": "Avanza agachado con el torso inclinado hacia delante y las rodillas muy flexionadas, dando pasos cortos y rápidos con los brazos recogidos.",
+  "sirve": "moverse rápido agachado para no ser visto, avanzar a cubierto, infiltrarse",
+  "dura": 0.5,
+  "fuente": "run-stealth, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como carrera abierta: avanza poco (ritmo de paso rápido agachado), no como huida a toda velocidad",
+  "nota": "Cadera baja (0.7 m). Ciclo muy corto de 0.5 s con solo 0.45 m de avance."
+ },
+ "salute": {
+  "cat": "Gestos",
+  "bucle": false,
+  "que": "De pie y firme, lleva la mano derecha a la frente, mantiene el saludo unos 2,5 segundos y baja el brazo.",
+  "sirve": "saludo militar a un superior, mostrar respeto formal, despedida marcial",
+  "dura": 4.4,
+  "fuente": "salute, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como saludo amistoso con la mano ni como gesto de mirar a lo lejos haciéndose sombra",
+  "nota": "Mano derecha. Empieza y termina de pie con los brazos abajo; el saludo se sostiene de 0,8 a 3,2 s."
+ },
+ "shield_dash_rm": {
+  "cat": "Armas",
+  "bucle": false,
+  "que": "Empieza muy agachado en zancada profunda, avanza con el brazo izquierdo doblado delante del cuerpo y el derecho estirado atrás, y se incorpora hasta quedar de pie con las piernas abiertas.",
+  "sirve": "embestir hacia delante cubriéndose con un escudo en el brazo izquierdo, carga corta contra un enemigo",
+  "dura": 1.1,
+  "fuente": "shield-dash-rm, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como carrera ni como esquiva; tampoco empieza de pie",
+  "nota": "Con desplazamiento real: avanza 1 m. La pose inicial es agachada (no neutra), así que necesita transición previa. Necesita un escudo en el brazo izquierdo."
+ },
+ "shield_oneshot": {
+  "cat": "Armas",
+  "bucle": false,
+  "que": "De pie, levanta el antebrazo izquierdo horizontal delante del pecho durante medio segundo y lo vuelve a bajar.",
+  "sirve": "levantar un escudo o el antebrazo izquierdo para parar un golpe puntual, cubrirse brevemente",
+  "dura": 0.8,
+  "fuente": "shield-oneshot, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como guardia sostenida ni como gesto de conversación (mirar el reloj podría valer, pero es muy rápido)",
+  "nota": "Brazo izquierdo. Muy corto (0,8 s). Empieza y termina de pie."
+ },
+ "shiver": {
+  "cat": "Reacciones",
+  "bucle": true,
+  "que": "Pose prácticamente fija: de pie algo encogido, con los dos brazos cruzados abrazándose el pecho y las rodillas levemente flexionadas.",
+  "sirve": "tener frío, tiritar, abrazarse a sí mismo por miedo o desamparo",
+  "dura": 0.2,
+  "fuente": "shiver, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como brazos cruzados de desconfianza o autoridad: la postura es encogida, no erguida",
+  "nota": "Dura solo 0,2 s: es un temblor mínimo en bucle sobre una pose; no tiene entrada ni salida desde de pie.",
+  "pose": true
+ },
+ "shovel_dig": {
+  "cat": "Interaccion",
+  "bucle": true,
+  "que": "Inclinado hacia delante con las piernas flexionadas y las manos juntas al frente, se incorpora llevando el codo derecho hacia atrás y arriba, y vuelve a inclinarse, como clavando y levantando una pala.",
+  "sirve": "cavar con una pala, remover tierra, trabajar con una herramienta larga a dos manos",
+  "dura": 4.1,
+  "fuente": "shovel-dig, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como recoger algo del suelo con la mano ni como golpear con pico o hacha por encima de la cabeza",
+  "nota": "Necesita una pala sujeta con las dos manos. El ciclo empieza y termina agachado, no de pie."
+ },
+ "singing": {
+  "cat": "Gestos",
+  "bucle": true,
+  "que": "De pie, mantiene la mano derecha delante de la boca y va extendiendo el brazo izquierdo hacia fuera y recogiéndolo con expresividad.",
+  "sirve": "cantar con un micrófono en la mano derecha, actuar en un escenario, hablar por un micrófono o megáfono gesticulando",
+  "dura": 3.9,
+  "fuente": "singing, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como conversación normal: la mano derecha queda pegada a la boca todo el tiempo",
+  "nota": "Necesita un micrófono en la mano derecha. Sin el objeto podría parecer que se tapa la boca o tose."
+ },
+ "sit_ground_crying": {
+  "cat": "Reposo",
+  "bucle": true,
+  "que": "Sentado en el suelo con las rodillas recogidas y los brazos cruzados sobre ellas, encogido, casi sin moverse.",
+  "sirve": "estar sentado en el suelo abatido, triste o acurrucado, llorar en silencio, esperar encogido",
+  "dura": 2.4,
+  "fuente": "sit-ground-crying, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve para un llanto visible con sollozos o manos tapando la cara: el movimiento es mínimo",
+  "nota": "Empieza y termina sentado en el suelo; no incluye sentarse ni levantarse. El llanto dependerá de la cara y el sonido."
+ },
+ "sit_ground_idle": {
+  "cat": "Reposo",
+  "bucle": true,
+  "que": "Sentado en el suelo con el torso erguido, el brazo derecho apoyado en el suelo junto al cuerpo y las piernas flexionadas por delante, inmóvil.",
+  "sirve": "descansar sentado en el suelo, escuchar o esperar sentado junto a una hoguera o en el campo",
+  "dura": 2.9,
+  "fuente": "sit-ground-idle, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve para estar sentado en una silla o banco ni para un herido tendido",
+  "nota": "Empieza y termina sentado en el suelo; no incluye sentarse ni levantarse. Prácticamente estático."
+ },
+ "sitting_enter": {
+  "cat": "Reposo",
+  "bucle": false,
+  "que": "De pie, flexiona las piernas, retrocede un poco y se sienta, terminando sentado con las manos sobre los muslos.",
+  "sirve": "Sentarse en una silla, banco o taburete que tiene detrás.",
+  "dura": 1.6,
+  "fuente": "sitting-enter, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve para sentarse en el suelo ni para agacharse a recoger algo.",
+  "nota": "Necesita un asiento detrás; la cadera retrocede unos 0,28 m. Termina en la pose de sitting_idle."
+ },
+ "sitting_exit": {
+  "cat": "Reposo",
+  "bucle": false,
+  "que": "Sentado, inclina el torso hacia delante, se impulsa y se pone de pie avanzando un poco.",
+  "sirve": "Levantarse de una silla o banco para irse o para reaccionar a algo.",
+  "dura": 1.3,
+  "fuente": "sitting-exit, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve para levantarse del suelo.",
+  "nota": "Es el inverso de sitting_enter. Empieza en la pose de sitting_idle y termina de pie."
+ },
+ "sitting_idle": {
+  "cat": "Reposo",
+  "bucle": true,
+  "que": "Sentado con el torso algo inclinado y las manos apoyadas sobre los muslos, prácticamente quieto.",
+  "sirve": "Esperar sentado, escuchar a otro sentado, descansar en una silla o banco.",
+  "dura": 2.0,
+  "fuente": "sitting-idle, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como hablar sentado (no gesticula) ni como sentado en el suelo.",
+  "nota": "Necesita asiento. Pose base de la familia sitting."
+ },
+ "sitting_talking": {
+  "cat": "Dialogo",
+  "bucle": true,
+  "que": "Sentado con los antebrazos levantados por delante, mueve suavemente la mano izquierda arriba y abajo como acompañando lo que dice.",
+  "sirve": "Hablar o explicar algo estando sentado; conversación tranquila en una mesa.",
+  "dura": 3.6,
+  "fuente": "sitting-talking, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve para una discusión acalorada ni para escuchar en silencio: el gesto es suave y continuo.",
+  "nota": "Necesita asiento. La postura de brazos difiere de sitting_idle (manos levantadas, no sobre los muslos), conviene una transición."
+ },
+ "sitting_writing": {
+  "cat": "Interaccion",
+  "bucle": true,
+  "que": "Sentado con los dos antebrazos adelantados a la altura de una mesa, hace pequeños movimientos con la mano derecha mientras la izquierda queda apoyada.",
+  "sirve": "Escribir en un papel o cuaderno sobre una mesa, firmar, dibujar, rellenar un documento.",
+  "dura": 3.9,
+  "fuente": "sitting-writing, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como teclear (solo trabaja una mano) ni como hablar sentado.",
+  "nota": "Necesita asiento y mesa delante; mejor con un lápiz en la mano derecha. Movimiento muy sutil."
+ },
+ "sleeping": {
+  "cat": "Reposo",
+  "bucle": true,
+  "que": "Tumbado boca arriba en el suelo con brazos y piernas estirados, inmóvil.",
+  "sirve": "Dormir tumbado, estar inconsciente o desmayado, yacer en el suelo.",
+  "dura": 1.6,
+  "fuente": "sleeping, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como dormir sentado ni de lado; sin cama queda al nivel del suelo.",
+  "nota": "Totalmente estático, no se aprecia respiración. Enlaza con laytoidle para levantarse."
+ },
+ "slide": {
+  "cat": "Esquivar",
+  "bucle": true,
+  "que": "Pose mantenida casi sentado en el suelo, recostado hacia atrás con una pierna flexionada con la rodilla arriba, la otra adelantada y el brazo derecho extendido hacia atrás para equilibrarse.",
+  "sirve": "Deslizarse por el suelo bajo un obstáculo o por una pendiente mientras el juego mueve al personaje.",
+  "dura": 1.9,
+  "fuente": "slide, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como sentado en el suelo descansando ni como caída: es una pose tensa de deslizamiento y no avanza por sí sola.",
+  "nota": "Sin desplazamiento propio (0 m): hay que moverlo por código. Se sale de la pose con slide_exit."
+ },
+ "slide_exit": {
+  "cat": "Esquivar",
+  "bucle": false,
+  "que": "Desde la pose de deslizamiento en el suelo se incorpora de golpe y sale en zancada de carrera en medio segundo.",
+  "sirve": "Terminar un deslizamiento y seguir corriendo sin parar.",
+  "dura": 0.5,
+  "fuente": "slide-exit, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve para levantarse con calma del suelo ni termina en reposo de pie: acaba en plena zancada.",
+  "nota": "Muy corto (0,5 s). Empieza en la pose de slide y debe enlazar con un clip de correr."
+ },
+ "slide_start": {
+  "cat": "Esquivar",
+  "bucle": false,
+  "que": "Desde una zancada de carrera se deja caer al suelo deslizándose sentado con las piernas por delante y las rodillas dobladas, y en los últimos fotogramas empieza a incorporarse.",
+  "sirve": "Deslizarse por el suelo a la carrera para pasar por debajo de un obstáculo o esquivar un ataque alto.",
+  "dura": 0.8,
+  "fuente": "slide-start, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como caída por golpe o tropiezo ni como sentarse en el suelo: es un deslizamiento voluntario desde la carrera.",
+  "nota": "Empieza corriendo. La animación no desplaza al personaje (0 m), el motor debe moverlo hacia delante. Pese al nombre ya incluye el inicio de la levantada al final."
+ },
+ "spear_throw": {
+  "cat": "Armas",
+  "bucle": false,
+  "que": "De pie, lleva el brazo derecho bien atrás abriendo el izquierdo al frente, da un paso inclinando el torso y lanza con el brazo derecho por encima del hombro hacia delante, acabando erguido con los brazos abajo.",
+  "sirve": "Lanzar una lanza, jabalina u otro objeto con el brazo derecho por encima del hombro.",
+  "dura": 1.3,
+  "fuente": "spear-throw, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como estocada con lanza en la mano ni como puñetazo: el objeto sale despedido y acaba con las manos vacías.",
+  "nota": "Necesita un objeto arrojadizo en la mano derecha que desaparezca hacia la mitad del clip (sobre 0,6 s)."
+ },
+ "spear_thrust": {
+  "cat": "Armas",
+  "bucle": false,
+  "que": "De pie con las dos manos a la altura del pecho y el codo derecho abierto, se inclina hacia delante en una estocada corta flexionando las piernas y vuelve a la pose de sujeción.",
+  "sirve": "Dar una estocada al frente con una lanza o arma de asta sujeta con las dos manos.",
+  "dura": 1.3,
+  "fuente": "spear-thrust, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como lanzamiento ni como golpe en arco de espada: el arma no se suelta y el movimiento es recto y corto.",
+  "nota": "Necesita una lanza a dos manos. Empieza y acaba en la misma pose de sujeción, así que se puede encadenar varias veces."
+ },
+ "spell_simple_enter": {
+  "cat": "Poder",
+  "bucle": false,
+  "que": "De pie con los brazos abajo, levanta el brazo izquierdo recto hacia delante hasta la altura del hombro mientras el derecho se queda bajo.",
+  "sirve": "Empezar a apuntar o lanzar un hechizo con la mano izquierda, alzar la mano para señalar o detener a alguien.",
+  "dura": 0.6,
+  "fuente": "spell-simple-enter, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como saludo ni como dar la mano: el brazo queda extendido y fijo al frente.",
+  "nota": "Es la entrada a spell_simple_idle; el brazo que sube es el IZQUIERDO."
+ },
+ "spell_simple_exit": {
+  "cat": "Poder",
+  "bucle": false,
+  "que": "Parte con el brazo izquierdo extendido recto al frente a la altura del hombro y lo baja hasta dejarlo colgando junto al cuerpo.",
+  "sirve": "Terminar un hechizo o dejar de apuntar o señalar con la mano izquierda.",
+  "dura": 0.5,
+  "fuente": "spell-simple-exit, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como gesto de rendición o de desánimo: solo es bajar el brazo.",
+  "nota": "Empieza con el brazo ya levantado; es el inverso de spell_simple_enter."
+ },
+ "spell_simple_idle": {
+  "cat": "Poder",
+  "bucle": true,
+  "que": "De pie y quieto, mantiene el brazo izquierdo extendido recto hacia delante a la altura del hombro con el derecho bajo y algo separado.",
+  "sirve": "Mantener un hechizo canalizado, apuntar con la mano izquierda, señalar algo de forma sostenida, ordenar alto con la mano.",
+  "dura": 2.6,
+  "fuente": "spell-simple-idle, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como reposo neutro ni como escuchar en una conversación: el brazo está levantado todo el tiempo.",
+  "nota": "No incluye subir ni bajar el brazo; usar con spell_simple_enter y spell_simple_exit.",
+  "casi_igual": "spell_simple_shoot"
+ },
+ "spell_simple_shoot": {
+  "cat": "Poder",
+  "bucle": false,
+  "que": "De pie, mantiene el brazo izquierdo extendido al frente a la altura del hombro sin apenas movimiento apreciable durante 0,6 segundos.",
+  "sirve": "Instante del disparo de un hechizo desde la mano izquierda, siempre que el efecto visual marque el disparo.",
+  "dura": 0.6,
+  "fuente": "spell-simple-shoot, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve para mostrar por sí sola un disparo con retroceso o un lanzamiento enérgico: el cuerpo casi no se mueve.",
+  "nota": "En la hoja es indistinguible de spell_simple_idle; el retroceso, si existe, es mínimo. Depende totalmente del efecto de partículas.",
+  "casi_igual": "spell_simple_idle",
+  "revisar": true
+ },
+ "sprint": {
+  "cat": "Correr",
+  "bucle": true,
+  "que": "Corre a máxima velocidad con el torso inclinado hacia delante, zancadas largas y los brazos doblados bombeando con fuerza.",
+  "sirve": "Huir, perseguir, cargar a toda velocidad.",
+  "dura": 0.8,
+  "fuente": "sprint, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como trote tranquilo ni como andar rápido: la inclinación y la zancada son de carrera a tope.",
+  "nota": "Ciclo en el sitio (0 m de desplazamiento); el motor debe mover al personaje."
+ },
+ "staff_combo": {
+  "cat": "Armas",
+  "bucle": false,
+  "que": "En guardia con las rodillas flexionadas y las dos manos delante del pecho, gira el torso a un lado y a otro dando varios golpes mientras baja un poco el cuerpo, y vuelve a la guardia.",
+  "sirve": "Combo de golpes con bastón, vara o lanza a dos manos.",
+  "dura": 2.9,
+  "fuente": "staff-combo, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como puñetazos ni como gesticular con las manos: las dos manos se mueven juntas como sujetando un palo.",
+  "nota": "Necesita un bastón a dos manos. Empieza y acaba en guardia con las manos al pecho, no en reposo neutro."
+ },
+ "staff_spin": {
+  "cat": "Armas",
+  "bucle": true,
+  "que": "De pie, mantiene la mano derecha delante del pecho haciendo pequeños giros de muñeca y antebrazo mientras el brazo izquierdo cuelga quieto.",
+  "sirve": "Hacer girar un bastón o arma delante del cuerpo con la mano derecha, floritura de exhibición antes de pelear.",
+  "dura": 0.8,
+  "fuente": "staff-spin, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como ataque ni como gesto de conversación: sin el bastón solo se ve una mano moviéndose en pequeño delante del pecho.",
+  "nota": "Necesita un bastón en la mano derecha; el giro lo tiene que hacer visible el objeto. Corto (0,8 s)."
+ },
+ "strafe_left": {
+  "cat": "Andar",
+  "bucle": true,
+  "que": "De pie mirando al frente, da pasos laterales hacia su izquierda abriendo y juntando las piernas, con los brazos caídos a los lados.",
+  "sirve": "Desplazarse de lado hacia la izquierda sin dejar de mirar al frente, rodear a alguien, moverse pegado a una pared.",
+  "dura": 0.9,
+  "fuente": "strafe-left, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como esquiva rápida ni como andar normal hacia delante.",
+  "nota": "Avanza unos 0,8 m a su izquierda por ciclo. Las piernas no se cruzan."
+ },
+ "strafe_right": {
+  "cat": "Andar",
+  "bucle": true,
+  "que": "De pie mirando al frente, da pasos laterales hacia su derecha cruzando una pierna por delante de la otra, con los brazos caídos y algo doblados.",
+  "sirve": "Desplazarse de lado hacia la derecha mirando al frente, rodear a un rival, paso lateral cruzado.",
+  "dura": 0.9,
+  "fuente": "strafe-right, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como espejo exacto de strafe_left: aquí las piernas se cruzan y el estilo es distinto; tampoco como esquiva rápida.",
+  "nota": "Avanza unos 0,7 m a su derecha por ciclo. Paso cruzado, distinto estilo que strafe_left."
+ },
+ "swim_2": {
+  "cat": "Explorar",
+  "bucle": true,
+  "que": "Cuerpo horizontal a ras de suelo dando brazadas alternas, un brazo estirado al frente mientras el otro va hacia atrás, con patada alterna de piernas y balanceo del tronco.",
+  "sirve": "Nadar a crol o brazada alterna en superficie.",
+  "dura": 2.0,
+  "fuente": "swim-2, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como arrastrarse por el suelo ni como caer: es natación y necesita agua; sin ella parece agitarse tumbado.",
+  "nota": "No se desplaza (viaje 0): el avance lo pone la escena. Cadera a 0,24 m: hay que situarlo a la altura del agua."
+ },
+ "swim_fwd": {
+  "cat": "Explorar",
+  "bucle": true,
+  "que": "Cuerpo horizontal boca abajo que lleva los dos brazos a la vez hacia delante y los abre hacia atrás mientras recoge y estira las piernas, como en braza.",
+  "sirve": "Nadar a braza hacia delante, bucear avanzando.",
+  "dura": 1.6,
+  "fuente": "swim-fwd, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como volar ni como gatear por el suelo: brazos y piernas hacen el ciclo de braza.",
+  "nota": "No se desplaza (viaje 0): el avance lo pone la escena. Estilo braza, distinto de swim_2 (brazada alterna)."
+ },
+ "swim_idle": {
+  "cat": "Explorar",
+  "bucle": true,
+  "que": "Cuerpo vertical con los brazos abiertos a los lados a la altura de los hombros ondulando suavemente y las piernas moviéndose despacio debajo sin apoyo.",
+  "sirve": "Mantenerse a flote en el sitio, flotar en vertical en el agua o en gravedad cero.",
+  "dura": 4.1,
+  "fuente": "swim-idle, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como reposo de pie en tierra ni como abrir los brazos para abrazar: los brazos quedan abiertos todo el tiempo.",
+  "nota": "Necesita agua a la altura del pecho. Parecido a freefall pero mucho más lento y calmado."
+ },
+ "sword_attack_air_vertical": {
+  "cat": "Armas",
+  "bucle": false,
+  "que": "Empieza en el aire con el cuerpo arqueado y los brazos sobre la cabeza, da un giro brusco en el que el cuerpo aparece invertido y desde el segundo 1,3 queda inmóvil medio agachado con las manos levantadas junto a la cabeza hasta el final.",
+  "sirve": "Con reservas: ataque de espada en salto con golpe vertical y caída en semicuclillas, recortando la parte final congelada.",
+  "dura": 4.8,
+  "fuente": "sword-attack-air-vertical, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como ataque de espada desde el suelo ni como clip completo de 4,8 s: más de 3 segundos son una pose congelada y no vuelve a ponerse de pie.",
+  "nota": "Empieza ya en el aire (sin despegue). Un fotograma intermedio muestra el cuerpo boca abajo, posible voltereta o error. Los últimos 3,5 s son una pose fija; no cierra con la pose inicial. Necesita espada.",
+  "revisar": true
+ },
+ "sword_attack_rm": {
+  "cat": "Armas",
+  "bucle": false,
+  "que": "Desde una guardia ancha con las rodillas flexionadas y los brazos abiertos, arma el brazo derecho, se lanza hacia delante agachándose y estira el brazo derecho en un tajo o estocada baja, y vuelve a la guardia ancha tras avanzar unos 1,7 m.",
+  "sirve": "Ataque de espada con avance: embestida con tajo contra un enemigo que está a un par de metros.",
+  "dura": 1.9,
+  "fuente": "sword-attack-rm, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve para un ataque en el sitio (se desplaza 1,7 m) ni partiendo de una postura erguida de reposo.",
+  "nota": "Con desplazamiento real hacia delante; empieza y termina en guardia con piernas muy abiertas. Necesita espada en la mano derecha."
+ },
+ "sword_block": {
+  "cat": "Armas",
+  "bucle": false,
+  "que": "Desde de pie flexiona un poco las rodillas y sube ambas manos juntas delante del pecho y la cara en postura de cobertura, la mantiene medio segundo y vuelve a quedar de pie con los brazos bajos.",
+  "sirve": "Bloquear un golpe con la espada o cubrirse de un ataque frontal.",
+  "dura": 1.2,
+  "fuente": "sword-block, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como bloqueo mantenido largo (baja la guardia sola al final) ni como taparse la cara por miedo o llanto.",
+  "nota": "Empieza y termina de pie relajado; necesita espada (o escudo) en las manos."
+ },
+ "sword_dash_rm": {
+  "cat": "Armas",
+  "bucle": false,
+  "que": "Desde de pie se agacha a fondo, sale disparado hacia delante más de 4 m y queda sostenido en una zancada baja con el brazo derecho extendido hacia atrás y el izquierdo hacia delante, y luego se incorpora hasta quedar de pie.",
+  "sirve": "Embestida rápida con espada atravesando al enemigo, ataque relámpago a larga distancia.",
+  "dura": 1.6,
+  "fuente": "sword-dash-rm, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como carrera normal ni como esquiva lateral; recorre 4,3 m en línea recta.",
+  "nota": "Con desplazamiento real de unos 4,3 m hacia delante; mantiene la pose final del tajo casi un segundo antes de levantarse. Necesita espada en la mano derecha."
+ },
+ "sword_regular_a": {
+  "cat": "Armas",
+  "bucle": false,
+  "que": "Desde de pie se agacha rápido, da un paso bajo y lanza el brazo derecho hacia arriba en un tajo ascendente, quedando en zancada baja con el brazo derecho en alto y el izquierdo cruzado delante.",
+  "sirve": "Primer golpe de un combo de espada (tajo ascendente rápido).",
+  "dura": 0.4,
+  "fuente": "sword-regular-a, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve sola como ataque completo: acaba en zancada con el brazo en alto, hay que seguirla con sword_regular_a_rec o sword_regular_b.",
+  "nota": "Dura solo 0,4 s y no vuelve a la pose inicial. Necesita espada en la mano derecha."
+ },
+ "sword_regular_a_rec": {
+  "cat": "Armas",
+  "bucle": false,
+  "que": "Partiendo de la zancada baja con el brazo derecho en alto, recoge las piernas y baja los brazos hasta quedar de pie en reposo.",
+  "sirve": "Recuperar la postura de pie después del primer tajo del combo (sword_regular_a).",
+  "dura": 0.9,
+  "fuente": "sword-regular-a-rec, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como ataque ni partiendo de una pose de pie; empieza en la zancada final de sword_regular_a.",
+  "nota": "Empieza en zancada baja, termina de pie. Solo tiene sentido encadenada tras sword_regular_a."
+ },
+ "sword_regular_b": {
+  "cat": "Armas",
+  "bucle": false,
+  "que": "Partiendo de la zancada con el brazo derecho en alto, se encoge hacia abajo y abre el brazo derecho en un tajo horizontal amplio hacia el lado, con el cuerpo muy bajo e inclinado.",
+  "sirve": "Segundo golpe del combo de espada: tajo horizontal bajo tras el ascendente.",
+  "dura": 0.5,
+  "fuente": "sword-regular-b, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como primer ataque desde reposo (empieza en la zancada final de sword_regular_a).",
+  "nota": "El último fotograma de la hoja parece volver a la pose inicial de zancada; la pose útil de final de tajo es la de brazos muy abiertos. Seguir con sword_regular_b_rec o sword_regular_c_rm."
+ },
+ "sword_regular_b_rec": {
+  "cat": "Armas",
+  "bucle": false,
+  "que": "Partiendo de la pose baja con el brazo derecho muy abierto hacia el lado y el izquierdo extendido, recoge brazos y piernas poco a poco hasta quedar de pie en reposo.",
+  "sirve": "Recuperar la postura de pie después del tajo horizontal (sword_regular_b).",
+  "dura": 0.9,
+  "fuente": "sword-regular-b-rec, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como ataque ni partiendo de pie; empieza con los brazos abiertos tras el tajo.",
+  "nota": "Empieza en la pose final del tajo horizontal, termina de pie."
+ },
+ "sword_regular_c_rm": {
+  "cat": "Armas",
+  "bucle": false,
+  "que": "Partiendo de la pose baja con los brazos abiertos, se yergue girando con una pierna levantada y los brazos arriba, y descarga un golpe hacia abajo cayendo en una zancada muy profunda con el torso volcado hacia delante, tras lo cual se incorpora hasta quedar de pie.",
+  "sirve": "Golpe final del combo de espada: tajo descendente con avance y remate.",
+  "dura": 1.7,
+  "fuente": "sword-regular-c-rm, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como ataque aislado desde reposo (empieza en la pose final de sword_regular_b) ni en el sitio (avanza 1,65 m).",
+  "nota": "Con desplazamiento real de unos 1,65 m hacia delante; incluye ya la recuperación y termina de pie. Necesita espada en la mano derecha."
+ },
+ "sword_regular_combo": {
+  "cat": "Armas",
+  "bucle": false,
+  "que": "Desde reposo de pie se agacha y encadena varios tajos amplios con el brazo derecho, incluida una estocada muy baja con zancada larga y un giro del cuerpo, y termina de nuevo de pie en reposo.",
+  "sirve": "combo de varios golpes de espada contra un enemigo, exhibición de esgrima o entrenamiento con arma",
+  "dura": 2.9,
+  "fuente": "sword-regular-combo, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como un único tajo ni como golpe sin arma; es demasiado largo para un ataque rápido",
+  "nota": "Dura 2.9 s; necesita una espada en la mano derecha; la cadera baja hasta 0.57 m en la estocada."
+ },
+ "texting_walk": {
+  "cat": "Andar",
+  "bucle": true,
+  "que": "Camina despacio hacia delante con los dos antebrazos levantados delante del pecho, el derecho doblado en ángulo recto como sosteniendo algo que mira.",
+  "sirve": "andar mirando el móvil, caminar leyendo una carta, un mapa o un aparato que lleva en las manos",
+  "dura": 1.1,
+  "fuente": "texting-walk, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como andar normal ni como andar llevando una carga pesada",
+  "nota": "Avanza 0.87 m por ciclo (paso lento); necesita un objeto pequeño en las manos."
+ },
+ "throw_ball": {
+  "cat": "Deporte",
+  "bucle": false,
+  "que": "Desde de pie lleva el brazo derecho hacia atrás y arriba, da un paso y lanza por encima del hombro volcando el torso hacia delante, y se queda inclinado con la pierna derecha atrás y el brazo izquierdo levantado sobre la cabeza.",
+  "sirve": "lanzar una pelota, una piedra o una granada por encima del hombro con la mano derecha",
+  "dura": 1.8,
+  "fuente": "throw-ball, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como lanzamiento suave por debajo ni como bucle; tampoco como puñetazo",
+  "nota": "El lanzamiento ocurre en los primeros 0.8 s y el resto del clip (1 s) mantiene la pose final inclinada sin volver a erguirse; la postura final con el brazo izquierdo sobre la cabeza es algo rara. Conviene cortar o enlazar con otra animación.",
+  "revisar": true
+ },
+ "tightrope_walk": {
+  "cat": "Andar",
+  "bucle": true,
+  "que": "Camina despacio hacia delante con los dos brazos extendidos en cruz a los lados, que oscilan para equilibrarse, colocando un pie justo delante del otro.",
+  "sirve": "cruzar una cuerda floja, una viga, un tronco o una cornisa estrecha guardando el equilibrio",
+  "dura": 2.3,
+  "fuente": "tightrope-walk, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como andar normal ni como imitar un avión jugando; tampoco como tambaleo de borracho",
+  "nota": "Avanza 0.86 m en 2.3 s (muy lento)."
+ },
+ "tired_hunched": {
+  "cat": "Reposo",
+  "bucle": true,
+  "que": "En el suelo de rodillas y encorvado hacia delante, con las manos apoyadas en el suelo y la cabeza baja, inmóvil.",
+  "sirve": "quedar exhausto a cuatro patas o de rodillas con las manos en el suelo, derrotado, recuperando el aliento tras un esfuerzo o un golpe",
+  "dura": 0.9,
+  "fuente": "tired-hunched, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como cansancio de pie con las manos en las rodillas: el personaje está en el suelo (cadera a 0.54 m)",
+  "nota": "El nombre sugiere encorvado de pie, pero está arrodillado en el suelo; empieza y acaba ya en el suelo, pose estática de 0.9 s.",
+  "casi_igual": "tired_kneeling",
+  "revisar": true
+ },
+ "tired_kneeling": {
+  "cat": "Reposo",
+  "bucle": true,
+  "que": "Con una rodilla en tierra y el torso volcado hacia delante, apoya el brazo izquierdo recto hacia el suelo y mantiene el derecho doblado con el codo hacia arriba, inmóvil.",
+  "sirve": "hincar una rodilla agotado o herido, recuperar el aliento apoyado en el suelo, héroe abatido tras un combate",
+  "dura": 0.7,
+  "fuente": "tired-kneeling, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como reverencia o juramento de rodilla en tierra (el torso está caído, no erguido) ni como rezo",
+  "nota": "Empieza y acaba ya arrodillado (cadera a 0.69 m); pose estática de 0.7 s.",
+  "casi_igual": "tired_hunched"
+ },
+ "tumbling": {
+  "cat": "Deporte",
+  "bucle": false,
+  "que": "Desde de pie con los brazos en alto se lanza hacia delante, da una voltereta completa pasando por posición invertida y rodando por el suelo, y termina otra vez de pie con los brazos en alto.",
+  "sirve": "voltereta o pirueta acrobática hacia delante, número de gimnasia o de circo, acrobacia de celebración",
+  "dura": 1.5,
+  "fuente": "tumbling, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como caída o tropiezo accidental (acaba de pie y controlado) ni como esquiva con desplazamiento, porque el clip no avanza",
+  "nota": "El viaje registrado es casi 0 m, así que la voltereta se hace en el sitio; la cadera baja hasta 0.11 m al rodar."
+ },
+ "turn_left_180": {
+  "cat": "Andar",
+  "bucle": false,
+  "que": "De pie con los brazos a los lados, gira sobre sí mismo en el sitio con pasos cortos hasta quedar mirando en la dirección contraria.",
+  "sirve": "darse la vuelta tranquilamente para mirar atrás o encarar a alguien que está detrás, media vuelta antes de marcharse",
+  "dura": 2.5,
+  "fuente": "turn-left-180, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como giro brusco de sobresalto ni como bucle (termina mirando al lado opuesto)",
+  "nota": "Giro lento de 2.5 s; acaba orientado 180 grados respecto al inicio, hay que tenerlo en cuenta al encadenar. El sentido (izquierda) no se puede confirmar con seguridad en la hoja."
+ },
+ "turn_left_90": {
+  "cat": "Andar",
+  "bucle": false,
+  "que": "De pie con los brazos caídos, gira el cuerpo sobre el sitio con pasos cortos y termina mirando en otra dirección.",
+  "sirve": "Girarse hacia la izquierda para mirar a otro personaje o cambiar de dirección estando parado.",
+  "dura": 2.0,
+  "fuente": "turn-left-90, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como giro rápido de sobresalto: dura 2 s y es pausado.",
+  "nota": "En la hoja el cambio de orientación parece mayor de 90 grados; conviene comprobar el ángulo real en el juego. Acaba orientado distinto, no se puede repetir en bucle."
+ },
+ "turn_right_180": {
+  "cat": "Andar",
+  "bucle": false,
+  "que": "De pie con los brazos caídos, da media vuelta lenta sobre el sitio con varios pasos y termina mirando en sentido contrario.",
+  "sirve": "Darse la vuelta para marcharse, volverse hacia alguien que llama desde atrás.",
+  "dura": 4.0,
+  "fuente": "turn-right-180, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como giro brusco de alarma: tarda 4 s.",
+  "nota": "Acaba orientado al contrario que al empezar."
+ },
+ "turn_right_90": {
+  "cat": "Andar",
+  "bucle": false,
+  "que": "De pie con los brazos caídos, se queda quieto algo más de un segundo y luego gira el cuerpo hacia un lado con un paso, acabando de perfil.",
+  "sirve": "Girarse hacia la derecha estando parado, tras una pequeña pausa.",
+  "dura": 2.0,
+  "fuente": "turn-right-90, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve si el giro tiene que empezar al instante: el primer segundo largo es de espera.",
+  "nota": "El giro ocurre solo en los últimos 0,7 s."
+ },
+ "two_hand_blast": {
+  "cat": "Poder",
+  "bucle": true,
+  "que": "Pose fija en zancada profunda, con el tronco inclinado hacia delante y los dos brazos estirados al frente, sin movimiento apreciable.",
+  "sirve": "Mantener un rayo o una descarga de energía lanzada con las dos manos.",
+  "dura": 0.4,
+  "fuente": "two-hand-blast, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como el gesto de lanzar el poder: no tiene preparación ni final, solo la pose sostenida.",
+  "nota": "Dura solo 0,4 s y los doce fotogramas son iguales. Cadera a 0,73 m. Necesita una transición de entrada y otra de salida."
+ },
+ "two_handed_horizontal_swing": {
+  "cat": "Armas",
+  "bucle": false,
+  "que": "Con las manos juntas ante el pecho, lleva los brazos hacia su lado derecho, da un tajo horizontal hacia la izquierda adelantando el cuerpo y vuelve a la guardia.",
+  "sirve": "Dar un tajo lateral con una espada grande, un hacha o un martillo a dos manos.",
+  "dura": 1.6,
+  "fuente": "two-handed-horizontal-swing, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como golpe con un arma de una mano ni como puñetazo.",
+  "nota": "Necesita un arma a dos manos. Empieza y acaba en guardia con las manos juntas ante el pecho."
+ },
+ "two_handed_overhead_slam": {
+  "cat": "Armas",
+  "bucle": false,
+  "que": "Con las manos juntas, sube los brazos por encima de la cabeza y descarga un golpe vertical hacia abajo flexionando las piernas, y vuelve a la guardia.",
+  "sirve": "Descargar un golpe vertical con un mazo, un hacha o una espada a dos manos; partir algo de un golpe.",
+  "dura": 1.8,
+  "fuente": "two-handed-overhead-slam, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como golpe al suelo con los puños ni como tajo lateral.",
+  "nota": "Necesita un arma a dos manos. La cadera baja a 0,78 m en el impacto. Empieza y acaba en la misma guardia que two_handed_horizontal_swing."
+ },
+ "victory": {
+  "cat": "Reacciones",
+  "bucle": false,
+  "que": "Se agacha un poco, salta en vertical levantando el brazo derecho por encima de la cabeza, cae y vuelve a quedar de pie con los brazos caídos.",
+  "sirve": "Celebrar una victoria o un logro con un salto de alegría.",
+  "dura": 1.8,
+  "fuente": "victory, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve para una alegría contenida ni para una celebración continua en bucle: es un único salto.",
+  "nota": "Los pies se despegan del suelo entre los 0,7 y los 1,0 s. Dura 1,8 s."
+ },
+ "victory_fist_pump": {
+  "cat": "Reacciones",
+  "bucle": false,
+  "que": "De pie, levanta el brazo derecho con el codo hacia fuera y luego junta las dos manos delante del pecho, girando un poco el cuerpo, y se queda así hasta el final.",
+  "sirve": "Un gesto contenido de «¡sí!» con los puños apretados ante el pecho.",
+  "dura": 2.4,
+  "fuente": "victory-fist-pump, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como celebración eufórica con el puño en alto: el brazo no sube por encima del hombro.",
+  "nota": "No vuelve a la pose inicial: acaba con las manos ante el pecho y el cuerpo algo girado, así que necesita transición de salida. El bombeo del puño es poco claro en la hoja.",
+  "revisar": true
+ },
+ "walk": {
+  "cat": "Andar",
+  "bucle": true,
+  "que": "Camina hacia delante a paso normal con un braceo suave y el torso ligeramente inclinado.",
+  "sirve": "andar neutro de un sitio a otro, desplazamiento por defecto",
+  "dura": 1.6,
+  "fuente": "walk, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve para transmitir un estado de ánimo concreto (prisa, miedo, alegría)",
+  "nota": "Avanza 1.27 m por ciclo de 1.6 s.",
+  "casi_igual": "walk_formal"
+ },
+ "walk_backwards": {
+  "cat": "Andar",
+  "bucle": true,
+  "que": "Camina hacia atrás con pasos cortos, erguido y con los brazos sueltos a los lados.",
+  "sirve": "retroceder sin dejar de mirar al frente, apartarse de alguien o de algo, dejar paso",
+  "dura": 0.9,
+  "fuente": "walk-backwards, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como retroceso asustado o tambaleante: es un paso atrás tranquilo y controlado",
+  "nota": "Se desplaza 1 m hacia atrás por ciclo de 0.9 s."
+ },
+ "walk_carry": {
+  "cat": "Andar",
+  "bucle": true,
+  "que": "Camina hacia delante con el torso algo echado atrás y el brazo derecho doblado sujetando algo contra el pecho, mientras el izquierdo se balancea separado del cuerpo.",
+  "sirve": "andar llevando un objeto, caja pequeña o bulto sujeto con el brazo derecho contra el pecho",
+  "dura": 1.9,
+  "fuente": "walk-carry, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve para cargar algo grande con las dos manos ni algo al hombro; el brazo izquierdo va libre",
+  "nota": "Necesita un objeto en el brazo derecho; sin él el brazo doblado queda raro."
+ },
+ "walk_cautious": {
+  "cat": "Explorar",
+  "bucle": true,
+  "que": "Camina despacio con pasos cortos, con los dos brazos doblados y levantados a los lados, codos abiertos y manos a la altura de los hombros, como en guardia.",
+  "sirve": "avanzar con cautela por un lugar desconocido o peligroso, acercarse desconfiado a algo, tantear el terreno",
+  "dura": 1.8,
+  "fuente": "walk-cautious, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como sigilo agachado (va erguido) ni como andar normal por los brazos levantados",
+  "nota": "Lento: 0.79 m en 1.8 s."
+ },
+ "walk_female": {
+  "cat": "Andar",
+  "bucle": true,
+  "que": "Camina hacia delante poniendo un pie delante del otro sobre una misma línea, con contoneo de cadera y los brazos colgando con poco braceo.",
+  "sirve": "andar con contoneo o estilo de pasarela, personaje que camina con coquetería o seguridad",
+  "dura": 1.3,
+  "fuente": "walk-female, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como andar neutro para cualquier personaje: el cruce de piernas se nota mucho",
+  "nota": "Avanza 1.25 m por ciclo de 1.3 s."
+ },
+ "walk_formal": {
+  "cat": "Andar",
+  "bucle": true,
+  "que": "Camina hacia delante muy erguido, con los brazos pegados al cuerpo y casi sin bracear.",
+  "sirve": "andar serio y contenido, entrar en un despacho o ceremonia, mayordomo, guardia o personaje rígido",
+  "dura": 1.6,
+  "fuente": "walk-formal, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como andar relajado o alegre",
+  "nota": "Se diferencia de walk sobre todo en que va más erguido y con menos braceo; misma velocidad.",
+  "casi_igual": "walk"
+ },
+ "walk_happy": {
+  "cat": "Andar",
+  "bucle": true,
+  "que": "Camina a paso vivo con braceo amplio, sobre todo del brazo izquierdo, el derecho algo doblado y la cabeza ligeramente ladeada.",
+  "sirve": "andar animado o contento, ir con ganas a algún sitio, paseo de buen humor",
+  "dura": 1.0,
+  "fuente": "walk-happy, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como andar apresurado por miedo o urgencia, ni como saltitos de alegría (no salta)",
+  "nota": "Más rápido que walk: 1.2 m en 1.0 s."
+ },
+ "walk_injured": {
+  "cat": "Andar",
+  "bucle": true,
+  "que": "Camina despacio con pasos cortos, con el brazo derecho doblado y el codo hacia fuera como sujetándose el costado, y el brazo izquierdo colgando.",
+  "sirve": "andar dolorido o herido en el costado o el brazo derecho, avanzar con esfuerzo tras un golpe",
+  "dura": 1.6,
+  "fuente": "walk-injured, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como cojera marcada de pierna ni como arrastrarse malherido: las piernas pisan casi normal",
+  "nota": "La herida se lee por el brazo derecho recogido, no por las piernas; cojera muy poco marcada. 0.97 m en 1.6 s."
+ },
+ "walk_large": {
+  "cat": "Andar",
+  "bucle": true,
+  "que": "Camina hacia delante con las rodillas flexionadas, el torso algo inclinado y los brazos doblados y separados del cuerpo, con pasos pesados.",
+  "sirve": "caminar de un personaje corpulento o pesado, andar con aire amenazante o bruto",
+  "dura": 1.4,
+  "fuente": "walk-large, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como paseo tranquilo de un personaje normal: la postura es encorvada y pesada",
+  "nota": "Avanza 1,0 m por ciclo (lento). Los brazos van altos y doblados, no colgando."
+ },
+ "walk_relaxed": {
+  "cat": "Andar",
+  "bucle": true,
+  "que": "Camina hacia delante erguido, con pasos normales y los brazos balanceándose poco a los costados.",
+  "sirve": "pasear tranquilo, desplazarse sin prisa por una escena, caminar charlando",
+  "dura": 1.4,
+  "fuente": "walk-relaxed, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve para andar con prisa, tensión o sigilo",
+  "nota": "Avanza 1,2 m por ciclo de 1,4 s."
+ },
+ "walk_stealth": {
+  "cat": "Andar",
+  "bucle": true,
+  "que": "Camina hacia delante agachado, con el torso inclinado, las rodillas flexionadas y los brazos recogidos, con pasos cuidadosos.",
+  "sirve": "avanzar con sigilo, acercarse a escondidas, moverse sin ser visto",
+  "dura": 1.4,
+  "fuente": "walk-stealth, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como andar cansado o herido aunque vaya encorvado",
+  "nota": "Avanza 1,4 m por ciclo de 1,4 s; cadera baja (0,86 m)."
+ },
+ "wall_run": {
+  "cat": "Trepar",
+  "bucle": true,
+  "que": "Ciclo de zancadas de carrera con el cuerpo muy inclinado, casi tumbado en diagonal, los brazos adelantados y las piernas alternándose, sin avanzar.",
+  "sirve": "correr por una pared en una secuencia de parkour, con el personaje colocado contra un muro",
+  "dura": 0.7,
+  "fuente": "wall-run, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como carrera normal por el suelo: el cuerpo va inclinado y parecería que se cae; tampoco avanza por sí sola",
+  "nota": "Sin desplazamiento propio (0 m): el avance hay que animarlo aparte. Necesita una pared; ciclo muy corto (0,7 s)."
+ },
+ "weapon_block": {
+  "cat": "Armas",
+  "bucle": false,
+  "que": "Desde guardia, sube los dos brazos por encima de la cabeza, el derecho cruzado delante de la frente, mantiene la parada alta algo más de medio segundo y vuelve a la guardia.",
+  "sirve": "parar con un arma a dos manos un golpe que viene desde arriba, cubrirse la cabeza",
+  "dura": 1.9,
+  "fuente": "weapon-block, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve para bloquear golpes bajos o laterales, ni como gesto de rendición con las manos arriba",
+  "nota": "Necesita un arma en las manos. Empieza y termina en guardia de combate, no de pie relajado."
+ },
+ "weapon_draw": {
+  "cat": "Armas",
+  "bucle": false,
+  "que": "Empieza con el brazo derecho ya levantado al costado, lo sube extendido en diagonal por encima de la cabeza y lo baja hasta dejar la mano delante del pecho; el brazo izquierdo no se mueve.",
+  "sirve": "desenvainar un arma que se lleva a la espalda o al hombro con la mano derecha y dejarla lista al frente",
+  "dura": 1.5,
+  "fuente": "weapon-draw, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve para sacar un arma de la cadera o una pistola de la funda; tampoco como saludo con el brazo en alto",
+  "nota": "La pose inicial no es neutra (brazo derecho ya alzado) y la final es distinta, con la mano derecha delante del pecho. Necesita un arma en la mano derecha."
+ },
+ "yes": {
+  "cat": "Gestos",
+  "bucle": false,
+  "que": "De pie, levanta el brazo izquierdo y lo extiende casi horizontal hacia delante, lo mantiene cerca de un segundo y lo baja; el resto del cuerpo no se mueve.",
+  "sirve": "señalar o indicar algo con el brazo izquierdo, ofrecer la mano, dar el visto bueno con el pulgar arriba si las manos lo muestran",
+  "dura": 2.4,
+  "fuente": "yes, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como asentir con la cabeza en una conversación: no se aprecia movimiento de cabeza, solo el brazo extendido",
+  "nota": "Brazo izquierdo. Si el modelo tiene dedos, puede ser un pulgar arriba; en el esqueleto solo se ve el brazo estirado. Empieza y termina de pie.",
+  "revisar": true
+ },
+ "zombie_idle": {
+  "cat": "Criatura",
+  "bucle": true,
+  "que": "Pose casi fija muy agachada y encorvada: cadera baja, torso doblado hacia delante casi horizontal, cabeza adelantada y brazos recogidos delante del cuerpo.",
+  "sirve": "criatura o no-muerto acechando agazapado, personaje encogido de dolor, alguien encorvado en cuclillas",
+  "dura": 2.9,
+  "fuente": "zombie-idle, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "no sirve como zombi de pie con los brazos colgando o estirados: la figura está en cuclillas y encorvada",
+  "nota": "Cadera a 0,69 m, mucho más baja que estar de pie. Apenas hay movimiento; conviene revisarla sobre el modelo antes de usarla.",
+  "revisar": true
+ },
+ "zombie_idle_2": {
+  "cat": "Criatura",
+  "bucle": true,
+  "que": "De pie encorvado, con los hombros caídos, los brazos colgando flojos y las piernas en pose descompensada, balanceándose apenas.",
+  "sirve": "Zombi o criatura parada esperando; también un personaje poseído o en trance.",
+  "dura": 1.3,
+  "fuente": "zombie-idle-2, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como persona cansada o triste en una conversación: la postura es torcida e inhumana.",
+  "nota": "Movimiento mínimo; ciclo corto de 1,3 s."
+ },
+ "zombie_rise": {
+  "cat": "Criatura",
+  "bucle": false,
+  "que": "Empieza tirado en el suelo, se incorpora con torpeza pasando por una pose muy encogida a cuatro apoyos y termina de pie encorvado con los brazos colgando.",
+  "sirve": "Un zombi o muerto que se levanta del suelo; una criatura que revive.",
+  "dura": 3.7,
+  "fuente": "zombie-rise, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve para que un humano normal se levante tras caer: el movimiento es lento, retorcido y acaba encorvado.",
+  "nota": "El primer segundo apenas se ve en la hoja (figura pegada al suelo, recortada). Dura 3,7 s. Termina en pose parecida a zombie_idle_2."
+ },
+ "zombie_run": {
+  "cat": "Criatura",
+  "bucle": true,
+  "que": "Corre en el sitio con el torso echado hacia delante y los dos brazos estirados al frente, el izquierdo totalmente extendido, con zancadas rápidas.",
+  "sirve": "Zombi o criatura que persigue a alguien corriendo con los brazos por delante para agarrar.",
+  "dura": 0.7,
+  "fuente": "zombie-run, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como carrera de una persona normal ni como huida: los brazos van extendidos hacia la presa.",
+  "nota": "No avanza por sí solo (0,03 m): hay que moverlo por código. Ciclo muy corto de 0,7 s."
+ },
+ "zombie_scratch": {
+  "cat": "Combate",
+  "bucle": false,
+  "que": "Desde encorvado abre mucho los dos brazos, lanza un zarpazo cruzado con el brazo derecho doblando el torso muy abajo hacia delante, y vuelve a la pose encorvada.",
+  "sirve": "Ataque de zarpazo de un zombi o criatura contra alguien que tiene delante.",
+  "dura": 1.7,
+  "fuente": "zombie-scratch, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como rascarse el cuerpo (pese al nombre 'scratch') ni como puñetazo de un humano.",
+  "nota": "'Scratch' aquí es arañar a otro. Empieza y termina en la pose de zombie_idle_2, sin desplazarse."
+ },
+ "zombie_walk": {
+  "cat": "Criatura",
+  "bucle": true,
+  "que": "Avanza encorvado arrastrando los pies, con el brazo derecho levantado y doblado por delante y el izquierdo colgando.",
+  "sirve": "Zombi que camina hacia su objetivo a paso medio.",
+  "dura": 1.3,
+  "fuente": "zombie-walk, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como persona herida o cansada andando: el brazo en alto y el torso torcido lo delatan como criatura.",
+  "nota": "Avanza 1,2 m en 1,3 s; es el más rápido de los tres andares de zombi."
+ },
+ "zombie_walk_2": {
+  "cat": "Criatura",
+  "bucle": true,
+  "que": "Avanza muy encorvado y despacio, con la cabeza caída hacia delante, los brazos recogidos y colgando delante del pecho y las piernas arrastrándose y cruzándose.",
+  "sirve": "Zombi lento y torpe que deambula sin rumbo; criatura muy deteriorada.",
+  "dura": 2.9,
+  "fuente": "zombie-walk-2, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como persecución ni amenaza directa: es lento y no extiende los brazos hacia nadie.",
+  "nota": "Avanza 2,0 m en 2,9 s. Es el más encorvado y lento de los tres."
+ },
+ "zombie_walk_3": {
+  "cat": "Criatura",
+  "bucle": true,
+  "que": "Camina bastante erguido con los dos brazos levantados al frente a la altura del pecho y pasos rígidos.",
+  "sirve": "Zombi clásico avanzando con los brazos por delante hacia una víctima; sonámbulo o hipnotizado.",
+  "dura": 2.0,
+  "fuente": "zombie-walk-3, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como andar normal ni como andar a tientas en la oscuridad con cuidado: los pasos son rígidos y mecánicos.",
+  "nota": "Avanza 1,4 m en 2,0 s. Se distingue de zombie_walk por ir erguido y con ambos brazos al frente."
+ },
+ "zombie_yell": {
+  "cat": "Criatura",
+  "bucle": false,
+  "que": "De pie, echa el torso y la cabeza hacia delante separando el brazo derecho del cuerpo, mantiene la postura inclinada unos segundos y vuelve a erguirse.",
+  "sirve": "Rugido o grito de un zombi o criatura hacia alguien que tiene delante; intimidación antes de atacar.",
+  "dura": 3.7,
+  "fuente": "zombie-yell, Mesh2Motion (CC0), github.com/Mesh2Motion/mesh2motion-app",
+  "no_sirve": "No sirve como grito de dolor o de miedo de un humano, ni como llamar a alguien a lo lejos.",
+  "nota": "Sin desplazamiento; 3,7 s. Empieza más erguido que zombie_idle_2, conviene transición."
+ }
+}
