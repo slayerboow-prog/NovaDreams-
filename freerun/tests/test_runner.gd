@@ -2708,8 +2708,12 @@ func t_vault_hands() -> void:
 		var r := {"p": false, "frames": 0, "drift": 0.0, "below": 0.0}
 		await run(func(i, f):
 			i.move = Vector2(0, c[3]); i.sprint = c[4]
-			i.vault_pressed = not r.p and player.global_position.z <= c[2]
-			r.p = r.p or i.vault_pressed
+			if c[0] == "Kong Vault":                      # el kong, manteniendo SALTO
+				r.p = r.p or player.state == PlayerController.State.VAULT
+				i.kong_hold = f > 8 and not r.p
+			else:
+				i.vault_pressed = not r.p and player.global_position.z <= c[2]
+				r.p = r.p or i.vault_pressed
 			if player.state == PlayerController.State.VAULT:
 				var top: float = player.vault.top_y
 				for h in ["hl", "hr"]:
@@ -10086,6 +10090,10 @@ func _park_ready(pk: ChallengePark, from: int, to: int, t0: float, rolling: bool
 		if b.y - a.y > 0.35 or a.y - b.y > 3.0:
 			return false
 		if not pk.solid(to, tt):
+			return false
+	# de baldosa en baldosa se llega antes de lo previsto (≈0,65 s desde que arranca): tiene que haber suelo también entonces
+	for k in 4:
+		if not pk.solid(to, pk.clock + t0 + land - 0.4 + k * 0.1):
 			return false
 	if String(pk.plats[to].kind) == "vanish":
 		for k in 10:

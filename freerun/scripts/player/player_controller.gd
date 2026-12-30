@@ -372,6 +372,10 @@ func respawn() -> void:
 	balance_w = 0.0
 	facing = spawn_facing
 	tricks.reset()
+	caida_l.suelta()
+	empuje.brinco = false; empuje.brinco_t = 0.0; empuje.activo = false; empuje.corre_t = 0.0
+	apoyo_lat.espera = 0.0; reverso_t = 0.0; _rev_espera = false
+	giro_guardado = 0.0; _esp_emp = 0.0
 	stun = 0.0
 	jump_load = 0.0
 	zancada.corta()
@@ -438,6 +442,9 @@ func _set_state(s: int) -> void:
 	if s != State.GROUND:
 		subida.act = false
 		rail = {}
+		apoyo_lat.espera = 0.0
+	if s != State.AIR and s != State.GROUND:
+		caida_l.suelta()                     # el vuelo acabó sin pisar suelo (al agua, a un borde, a un vault): la próxima caída no es «de héroe»
 	if s != State.AIR:
 		rail_hop = {}
 		air_side_t = 0.0
@@ -693,6 +700,8 @@ func _physics_process(dt: float) -> void:
 	if giro_guardado > 0.0 and state == State.AIR and tricks.air_time <= GIRO_TARDE and velocity.y > 0.0 and absf(intent.twist) > TrickSystem.TWIST_DEAD:
 		velocity.y += giro_guardado
 		giro_guardado = 0.0
+	if giro_guardado > 0.0 and (state != State.AIR or tricks.air_time > GIRO_TARDE):
+		giro_guardado = 0.0                  # no se usó en este despegue: no se queda para un vuelo posterior
 	if tricks.active and not _trick_was_active and state == State.AIR:
 		if vuelo_flojo:
 			tricks.sin_fuerza = 1.0 if ritmo_lado > 0 else -1.0
@@ -2338,6 +2347,7 @@ func _tramp_check(dt: float) -> bool:
 	return true
 
 func _tramp_bounce(td: Dictionary, vy: float, pumped: bool) -> void:
+	caida_l.suelta()
 	var y: float = td.y
 	var r: Rect2 = td.rect
 	global_position.y = maxf(global_position.y, y)
@@ -2388,6 +2398,7 @@ func _buoy_credit_trick() -> bool:
 	return true
 
 func _buoy_launch(bd: Dictionary, hv: Vector3) -> void:
+	caida_l.suelta()
 	buoy_cd = 0.5
 	var c: Vector3 = bd.pos
 	var r: float = bd.get("r", 1.0)
@@ -5413,12 +5424,15 @@ const MURO_LEJOS := 3.6
 var _esp_emp := 0.0
 func _espera_empuje(spd: float, dt: float) -> bool:
 	if not con_salto or _esp_emp > 1.2 or vault_pref != "" or chain.active() or _flip_kind(spd) != "side":
-		_esp_emp = 0.0 if jump_buffer <= 0.0 or not con_salto else _esp_emp
+		_esp_emp = 0.0
 		return false
 	var hv := horizontal_velocity()
-	if hv.length() < 3.0: return false
+	if hv.length() < 3.0:
+		_esp_emp = 0.0
+		return false
 	var info := sensor.probe_vault(global_position, hv.normalized(), 26.0, t.vault_max_height, t.vault_min_height)
 	if info.is_empty() or info.mount or not empuje.aun_lejos(info, spd, _air_gravity_base()):
+		_esp_emp = 0.0
 		return false
 	_esp_emp += dt
 	jump_buffer = 0.1

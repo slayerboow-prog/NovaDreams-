@@ -1759,7 +1759,8 @@ func _kong_sube(s: float) -> float:
 	var sube := KONG_IMPULSO * _smooth((s - a) / 0.18) * (1.0 - _smooth((s - 0.6) / 0.4))
 	if not kn.is_empty() and not _kong_de_cabeza():
 		# llega con el pecho alto: los brazos reciben el peso sin doblarse hasta abajo
-		sube = maxf(sube, KONG_LLEGA * _smooth((s - a + 0.08) / 0.12) * (1.0 - _smooth((s - 0.5) / 0.2)))
+		# (a tope el cuerpo ya viene lanzado por encima: con el pecho tan alto las manos no llegaban a tocar la caja)
+		sube = maxf(sube, KONG_LLEGA * (0.75 if player.vault.get("lanzado", false) else 1.0) * _smooth((s - a + 0.08) / 0.12) * (1.0 - _smooth((s - 0.5) / 0.2)))
 	return sube
 
 func _vault_support() -> void:
@@ -1968,7 +1969,7 @@ func _vault_contacts(s: float) -> Array:
 const HANG_HAND_SPREAD := 0.22
 const HANG_ARM_EXT := 0.8            # brazos doblados (codos abajo y abiertos): cabeza a la altura del borde
 const HANG_FOOT_DOWN := 1.15           # pie apoyado en la pared: tanto por debajo del borde
-const HANG_FOOT_OUT := 0.16           # suela sobre la pared (la rodilla no entra en el muro)
+const HANG_FOOT_OUT := 0.17           # suela sobre la pared (la rodilla no entra en el muro)
 const HANG_HAND_IN := 0.04           # centro de la mano un poco por encima del muro (dedos sobre la arista)
 const HANG_SHOULDER_OUT := 0.34      # hombros separados de la pared: el pecho (≈0,15) nunca la toca
 const HANG_TILT := 0.45               # inclinación del cuerpo desde los hombros (rad)

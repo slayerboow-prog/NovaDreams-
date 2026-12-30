@@ -29,6 +29,30 @@ static func letra(fs: int, aire := 0.0, peso := 700, cursiva := true) -> Font:
 	_f[k] = v
 	return v
 
+## Letra recta y gruesa (Saira, la familia del título): cifras de la puntuación y avisos de partida. Sin inclinar.
+static var _rectas := {}
+static func recta(fs: int, aire := 0.0, peso := 700, anchura := 100) -> Font:
+	var e := roundi(fs * aire)
+	var k := peso * 100000 + anchura * 100 + e
+	if _rectas.has(k):
+		return _rectas[k]
+	var v := FontVariation.new()
+	v.base_font = load("res://assets/fonts/Saira-ancha.woff2")
+	v.fallbacks = [ThemeDB.fallback_font]
+	var ts := TextServerManager.get_primary_interface()
+	v.variation_opentype = {ts.name_to_tag("wght"): peso, ts.name_to_tag("wdth"): anchura}
+	v.spacing_glyph = e
+	_rectas[k] = v
+	return v
+
+static func mide_recta(t: String, fs: int, aire := 0.0) -> float:
+	return recta(fs, aire).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+
+static func txt_recta(ci: CanvasItem, p: Vector2, t: String, fs: int, col: Color, aire := 0.0) -> void:
+	var f := recta(fs, aire)
+	ci.draw_string_outline(f, p + Vector2(0, fs * 0.05), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(2, int(fs * 0.16)), Color(0.02, 0.03, 0.07, 0.42 * col.a))
+	ci.draw_string(f, p, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+
 static func mide(t: String, fs: int, aire := 0.0, peso := 700, cursiva := true) -> float:
 	return letra(fs, aire, peso, cursiva).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 

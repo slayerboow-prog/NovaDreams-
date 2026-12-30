@@ -741,7 +741,7 @@ func _place_camera(dt: float) -> void:
 	if rig:
 		rig.visible = pos.distance_to(player.global_position + Vector3.UP * 1.55) > 0.42 or view != 0
 	# Pase lo que pase (muros, esquinas, quiebros encadenados), la imagen no gira más deprisa que esto si no la mueve el jugador
-	if dt > 0.0 and view == 0 and _cine <= 0.001 and _paso.is_empty() and manual_timer > 0.15 and _giro_ant != Quaternion(0, 0, 0, 0):
+	if dt > 0.0 and view == 0 and _cine <= 0.001 and _paso.is_empty() and not _vuelta.has("real") and manual_timer > 0.15 and _giro_ant != Quaternion(0, 0, 0, 0):
 		var qa := basis.get_rotation_quaternion()
 		var gi := _giro_ant.angle_to(qa)
 		if gi > GIRO_TOPE * dt: basis = Basis(_giro_ant.slerp(qa, GIRO_TOPE * dt / gi))
@@ -1142,6 +1142,8 @@ func _plano_heroe(dt: float) -> void:
 		var atras := Vector3(sin(yaw), 0.0, cos(yaw))
 		var arriba := pp + Vector3.UP * lerpf(4.4, 5.6, float(cl.cabeza)) + atras * 3.2
 		var p3 := cam.global_position.lerp(arriba, cw)
+		var ojo := pp + Vector3.UP * 0.9
+		p3 = ojo + (p3 - ojo) * maxf(_cast(ojo, p3), 0.35)      # no se mete en el edificio del que se acaba de saltar
 		cam.global_transform = Transform3D(Basis.IDENTITY, p3).looking_at(pp + (Vector3.UP * 0.9 - atras * 0.9) * cw, -atras + Vector3.UP * 0.3)      # siempre lo mira a él: nunca se queda con el cielo
 		cam.fov = lerpf(cam.fov, 46.0, cw)
 	var en: bool = player.state == PlayerController.State.SKILL and String(player.skill.get("id", "")) == "heroe"
@@ -1195,7 +1197,7 @@ func _no_lo_pierde() -> void:
 	var tx := ty * tam.x / maxf(tam.y, 1.0)
 	if loc.z < -0.05 and absf(loc.x) <= -loc.z * tx and absf(loc.y) <= -loc.z * ty: return
 	var lejos := maxf(loc.length(), 0.2)
-	var dentro := Vector3(clampf(loc.x, -lejos * tx * 0.7, lejos * tx * 0.7), clampf(loc.y, -lejos * ty * 0.7, lejos * ty * 0.7), -lejos).normalized()      # donde debe verse
+	var dentro := Vector3(clampf(loc.x, -lejos * tx, lejos * tx), clampf(loc.y, -lejos * ty, lejos * ty), -lejos).normalized()      # donde debe verse
 	var q := Quaternion(dentro, loc.normalized())      # gira la cámara para que esa dirección apunte al pecho
 	cam.global_basis = (cam.global_basis * Basis(q)).orthonormalized()
 

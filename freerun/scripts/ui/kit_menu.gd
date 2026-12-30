@@ -141,7 +141,7 @@ func _page(d: int) -> void:
 const RUINAS_LISTA := true
 
 func _ruinas_n() -> int:
-	return 1 if RUINAS_LISTA else 0
+	return 3 if RUINAS_LISTA else 0        # La caída de la tarde, El salto entre universos y las Ruinas
 
 func _pages() -> int:
 	if screen in ["challenges", "comp", "train"]:
@@ -165,6 +165,14 @@ func _build_cards() -> void:
 	match screen:
 		"origins":
 			if page == 0 and RUINAS_LISTA:
+				var mc := _card("LA CAÍDA\nDE LA TARDE", KitUI.YEL, "meteorito", func():
+					if ui.game: MeteoritoRun.entrar(ui.game))
+				mc.foot = MeteoritoRun.resumen()
+				mc.tooltip_text = "Barcelona · las azoteas"
+				var sc := _card("EL SALTO ENTRE\nUNIVERSOS", KitUI.CYAN, "salto", func():
+					if ui.game: SaltoRun.entrar(ui.game))
+				sc.foot = SaltoRun.resumen()
+				sc.tooltip_text = "Barcelona · el primer portal"
 				var rc := _card("RUINAS\nOLVIDADAS", KitUI.YEL, "ruinas", _ruins_cb())
 				rc.foot = RuinasRun.resumen()
 				rc.tooltip_text = "El Foro dormido"
