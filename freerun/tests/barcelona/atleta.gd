@@ -568,11 +568,10 @@ func pozos() -> void:
 		if tarde(): break
 		var z: Array = man.pozos[w]; n += 1; var c := Vector3(z[0], z[1], z[2]); var y0 := float(z[3]); var H := c.y - y0; var nn := maxi(2, ceili(H / 1.85))
 		var ce := 1.0; var AN := [Vector2i(1, 1), Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0), Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(1, 0)]
-		await pon(c + Vector3(ce, 0.3, ce), Vector3.FORWARD)
-		if await corre(func(i, _f2):                 # por la rampa de caracol, de casilla en casilla
-			var e := p.global_position - c; var j := AN.find(Vector2i(roundi(e.x / ce), roundi(e.z / ce))); var t2: Vector2 = Vector2(AN[(j + 1) % 8]) * ce if j >= 0 and p.global_position.y - y0 > 0.5 else Vector2(-2.25, 0.0); var v := Vector3(c.x + t2.x, 0, c.z + t2.y) - p.global_position
-			i.move = Vector2(v.x, -v.z).limit_length(1.0) * 0.8, 3600, func(): return p.global_position.y < y0 + 0.4 and p.state == ST.GROUND): baja += 1; prof.append(snappedf(H, 0.1))
-		else: prof.append([snappedf(H, 0.1), "se queda a", snappedf(p.global_position.y - y0, 0.1), c.snappedf(0.1), p.state]); continue
+		await pon(c + Vector3(0, 0.6, 0), Vector3.FORWARD)          # se tira por la boca sin tocar nada
+		var vmax := [0.0]
+		if await corre(func(_i, _f2): vmax[0] = minf(vmax[0], p.velocity.y), 1200, func(): return p.global_position.y < y0 + 0.4 and p.state == ST.GROUND): baja += 1; prof.append([snappedf(H, 0.1), "vel. máx", snappedf(vmax[0], 0.1)])
+		else: prof.append([snappedf(H, 0.1), "se queda a", snappedf(p.global_position.y - y0, 0.1), c.snappedf(0.1), p.state, snappedf(vmax[0], 0.1)]); continue
 		var pl := Vector3(c.x - 2.25, y0, c.z)
 		await corre(func(i, _f2): var v := pl - p.global_position; i.move = Vector2(v.x, -v.z).limit_length(1.0) * 0.6 if Vector2(v.x, v.z).length() > 0.35 else Vector2.ZERO, 600, func(): return p.global_position.y > c.y - 0.5)
 		if p.global_position.y > c.y - 0.5: sube += 1

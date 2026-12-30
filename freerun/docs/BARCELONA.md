@@ -69,3 +69,10 @@ Pruebas del atleta en la última versión (piloto automático que esquiva con ra
 - Farolas de pie de estilo fernandino (basa con anillos, fuste afinado, faroles con tapa y remate).
 - Panot de 20 cm como el real y ocres menos saturados.
 - Coste: el Gòtic pasa de 1,64 a 2,01 millones de triángulos en total (unos 0,15 millones más por vista en las capturas). Sin medir en móvil.
+
+## Alcantarillas: bajada por caída libre
+
+- La rampa de caracol de los pozos se atascaba (1 de 4 con el jugador actual). Ahora el pozo es de caída libre: te tiras por la boca, aros de luz marcan la bajada y `BcnTobogan` frena la caída (colchón de aire) para aterrizar de pie.
+- Prueba `pozos` en el Fòrum: bajan 6 de 6 (velocidad máxima 8,3 m/s) y vuelven a la calle por la placa 6 de 6.
+- Ascensor de La Placa: deja al atleta en la cabecera del tobogán y empieza a deslizar; la prueba lo cuenta como fallo (4 de 5) porque espera que se quede de pie.
+- Taxis y coches aparcados usan el modelo detallado (`avant.py`); la ranchera ya no se coloca. La prueba de interactivos da 25 de 26 (falla «bolsa»; por revisar).

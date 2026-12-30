@@ -11,6 +11,7 @@ var p: PlayerController
 var run: BcnRun
 var T: Array = []                      # {pts, w, nombre, caja}
 var asc: Array = []
+var pozos: Array = []                  # [x, y de la calle, z, y de la galería]: bocas de alcantarilla de caída libre
 var en := -1
 var idx := 0
 var golpes := 0
@@ -58,6 +59,7 @@ func monta(r: BcnRun, man: Dictionary) -> void:
 			tb.mm = mm
 		T.append(tb)
 	asc = man.get("ascensores", [])
+	pozos = man.get("pozos", [])
 	var cl := CanvasLayer.new()
 	cl.layer = 62
 	_lab = Label.new()
@@ -162,6 +164,14 @@ func _physics_process(dt: float) -> void:
 				run.game.camera.snap()
 				dice("Arriba")
 				return
+	for z: Array in pozos:                 # colchón de aire del pozo: la caída se frena y se aterriza de pie
+		if absf(q.x - z[0]) < 1.5 and absf(q.z - z[2]) < 1.5 and q.y < z[1] + 0.4 and q.y > z[3] + 0.25 and p.state == S.AIR:
+			var lim := -8.0 if q.y - z[3] > 4.5 else -3.2
+			if p.velocity.y < lim:
+				p.velocity.y = lerpf(p.velocity.y, lim, 0.35)
+			p.peak_y = minf(p.peak_y, q.y + 1.0)
+			if q.y - z[3] > 4.5 and _vis <= 0.0:
+				dice("Alcantarilla")
 	if not parado:
 		_quieto = 0.0
 	if p.state != S.SLIDE:

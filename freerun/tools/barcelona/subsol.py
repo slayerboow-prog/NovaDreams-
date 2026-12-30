@@ -141,12 +141,11 @@ class Red:
         for c, h in zip(s.pozos, s.hoyos):
             y0 = Y(*c); g = lambda x, z: float(s.suelo(x, z)); yt = min(g(c[0]+a, c[1]+b) for a in (-1.45, 1.45) for b in (-1.45, 1.45)); r = A.anillos(h)[0]; bj = lambda x, z: float(s.techo(x, z, s.dist(x, z)))-.05; muro(r, bj, lambda x, z: g(x, z)+.02, 'cl_ladrillo', False)
             muro(r, lambda x, z: g(x, z)-.02, lambda x, z: g(x, z)+.14, 'hierro', True, 9); H = yt-y0; nr = max(4, round(H/.6)); dd = H/nr; ce = 1.0
-            A.caja('subsol', 'detalle', 'cl_ladrillo', (c[0], y0+H/2, c[1]), (.5, H, .5), (1, 0), (1,1,1), True)      # rampa de caracol alrededor de un machón: se baja y se sube andando
-            for k in range(nr):
-                (i0, j0), (i1, j1), (i2, j2) = (ANI[(2*k) % 8], ANI[(2*k+1) % 8], ANI[(2*k+2) % 8]); ya = yt-k*dd; yb = ya-dd; sc = A.sec(c[0], c[1])
-                if k: A.caja('subsol', 'detalle', 'cl_metal', (c[0]+i0*ce, ya-.06, c[1]+j0*ce), (ce, .12, ce), (1, 0), (1,1,1), True)
-                ux, uz = (i2-i0)/2, (j2-j0)/2; hi = [(c[0]+i1*ce-ux*ce/2-uz*w*ce/2, ya, c[1]+j1*ce-uz*ce/2+ux*w*ce/2) for w in (-1, 1)]; lo = [(c[0]+i1*ce+ux*ce/2-uz*w*ce/2, yb, c[1]+j1*ce+uz*ce/2+ux*w*ce/2) for w in (1, -1)]; q = hi+lo
-                f = np.cross(np.subtract(q[1], q[0]), np.subtract(q[2], q[0])); A.add((sc, 'subsol', 'detalle', 'cl_metal'), q, [(0,1,2),(0,2,3)] if f[1] > 0 else [(0,2,1),(0,3,2)], (1,1,1)); A.COL[sc]['convexos'].append(['subsol']+[round(float(v), 3) for u in q+[(x, y-.14, z) for x, y, z in q] for v in u])
+            # pozo de caída libre: te tiras por la boca y un colchón de aire (lo pone el juego) te frena; aros de luz marcan la bajada
+            for ya in np.arange(yt-1.2, y0+3.2, -2.4):
+                for sx, sz, tx, tz in ((0, 1, 2.9, .07), (0, -1, 2.9, .07), (1, 0, .07, 2.9), (-1, 0, .07, 2.9)): A.caja('subsol', 'detalle', 'cl_luz', (c[0]+sx*1.44, ya, c[1]+sz*1.44), (tx, .09, tz), (1, 0), (.30,.85,1.0))
+                lam.append((c[0], ya, c[1], (.35,.80,1.0), .8))
+            A.caja('subsol', 'detalle', 'cl_luz', (c[0], y0+.03, c[1]), (1.6, .06, 1.6), (1, 0), (.20,.55,.9))
             lam.append((c[0], y0+H*.55, c[1], (.75,.85,1.0), 1.3)); s.boca(A, c, g); A.caja('subsol', 'detalle', 'cl_luz', (c[0]-2.25, y0+.03, c[1]), (1.1, .06, 1.1), (1, 0), (.10,.5,.22)); lam.append((c[0]-2.25, y0+.6, c[1], (.3,1.0,.5), 1.1)); s.salidas.append([float(c[0])-2.25, y0, float(c[1]), float(c[0])+3.3, g(c[0]+3.3, c[1])+.25, float(c[1]), 1.0, 0.0])
         # luces, tuberías con las que balancearse y rótulos de galería
         hechas = []
