@@ -208,3 +208,9 @@ Contado en el navegador imitando un iPhone (`tools/barcelona/mide_web.js`), Arc 
 - 70 cuartos cerrados (`BcnBotines`, `botines.json`), diez por barrio: siete con cofre (40, 80 o 200 monedas) y tres vacíos. Están dentro de los edificios en los que se entra; en el Fòrum, contra muros al aire libre. **Añadidos para jugar.**
 - La puerta se abre al llegar a ella. Una cruz de tiza en la fachada marca la entrada de los edificios con cofre; el de oro está en la planta más alta de los elegidos. Lo cogido se guarda.
 - Los sitios los busca `tools/barcelona/busca_botines.tscn -- --lugar=…`. Prueba jugada: `tests/barcelona/botines.tscn -- --lugar=rambla --movil`.
+
+## Bocas de metro: los siete barrios, conectados
+
+- Dos por barrio (`BcnBocas`, `bocas.json`), una cerca de la salida. Son pabellones **añadidos para jugar**, no las bocas reales. Al entrar sale el plano (`BcnPlano`), se elige barrio y se aparece delante de la boca de allí. En la web se descarga el barrio elegido (entre 30 y 105 MB).
+- Los trenes de La Rambla y Fabra i Puig siguen viajando entre sí.
+- Los sitios los busca `tools/barcelona/busca_tapiados.tscn -- --bocas --lugar=…`. Prueba: `tests/barcelona/bocas.tscn -- --movil`, la vuelta a los siete barrios.
