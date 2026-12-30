@@ -367,7 +367,7 @@ func _actores() -> void:
 		var g := GestosCine.new()
 		g.fase = 0.0 if q[1] == "j" else 1.9
 		# cada uno a su manera: Sebas es expresivo y rápido con las manos; Máximo, contenido
-		g.vigor = 0.72 if q[1] == "j" else 1.15
+		g.vigor = 0.92 if q[1] == "j" else 1.15
 		g.ritmo = 0.86 if q[1] == "j" else 1.1
 		rig.human.skeleton.add_child(g)
 		if q[1] == "j":

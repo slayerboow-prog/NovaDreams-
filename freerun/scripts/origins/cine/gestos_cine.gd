@@ -77,6 +77,7 @@ func _process_modification() -> void:
 	_gira(sk, "Head", der, asiente + 0.03 * _h * sin(t * 3.1))
 	_gira(sk, "Head", frente, 0.04 * _e * sin(t * 0.5 + 2.0))
 	_gira(sk, "Head", Vector3.UP, niega * 0.16 * sin(_t * 7.0))
+	_levanta(sk, frente)
 	# respira: los hombros suben y bajan apenas
 	for lado: String in ["r", "l"]:
 		_gira(sk, "clavicle_" + lado, frente, (0.018 * sin(t * 1.25) + 0.03 * _h) * (1.0 if lado == "l" else -1.0))
@@ -93,7 +94,7 @@ func _process_modification() -> void:
 		var polo := -Vector3.UP * 0.8 + der * sg * 0.7 - frente * 0.3
 		if senala != null and usa:
 			var a := (sk.global_transform.affine_inverse() * (senala as Vector3)) - hom
-			meta = meta.lerp(hom + a.normalized() * hombros * 1.7, _s)
+			meta = meta.lerp(hom + a.normalized() * hombros * 4.0, _s)        # más lejos de lo que llega: el brazo, estirado
 			w = maxf(w, _s)
 		# las manos en la cintura mientras escucha; o una mano a la barbilla, pensando
 		if _p > 0.01 and _s < 0.5:
@@ -101,10 +102,6 @@ func _process_modification() -> void:
 			meta = meta.lerp(cint, _p * (1.0 - w))
 			polo = polo.lerp(der * sg * 1.0 - frente * 0.9, _p)
 			w = maxf(w, _p * 0.95)
-		if _pc > 0.01 and lado == "r" and _s < 0.5:
-			var barb := cabeza + frente * hombros * 0.34 - Vector3.UP * hombros * 0.02 + der * hombros * 0.06
-			meta = meta.lerp(barb, _pc)
-			w = maxf(w, _pc * 0.95)
 		_brazo(sk, lado, meta, w, polo)
 		_dedos(sk, lado, w, senala != null and usa)
 
@@ -177,3 +174,21 @@ func _dedos(sk: Skeleton3D, lado: String, abre: float, apunta: bool) -> void:
 			var g := sk.get_bone_global_pose(ib)
 			g.basis = Basis(nudillos, sentido * cierra * (0.8 if k == 0 else 1.0)) * g.basis
 			sk.set_bone_global_pose(ib, g)
+
+## Si la cabeza viene agachada (la postura de reposo la trae así), la levanta hasta mirar casi al frente
+func _levanta(sk: Skeleton3D, frente: Vector3) -> void:
+	var i := int(_b.Head)
+	var g := sk.get_bone_global_pose(i)
+	var mira := (g.basis * sk.get_bone_global_rest(i).basis.inverse()) * frente
+	if mira.length() < 0.01:
+		return
+	mira = mira.normalized()
+	var baja := asin(clampf(-mira.y, -1.0, 1.0))
+	if baja < 0.10:
+		return
+	var llano := Vector3(mira.x, 0.0, mira.z)
+	if llano.length() < 0.05:
+		llano = frente
+	var meta := (llano.normalized() * cos(0.05) + Vector3.DOWN * sin(0.05)).normalized()
+	g.basis = Basis(Quaternion(mira, meta)) * g.basis
+	sk.set_bone_global_pose(i, g)

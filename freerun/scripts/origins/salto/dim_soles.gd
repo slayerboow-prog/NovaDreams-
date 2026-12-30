@@ -191,7 +191,11 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 			var lejos := func() -> Vector3: return anc
 			pe.rueda("s2_ancestral", [
 				# 1 · el sitio: la calzada sobre la niebla y, al fondo, él
-				{"dura": 6.5, "mm": 18.0, "de": [position + Vector3(-64.0, 34.0, 34.0), position + Vector3(0, 60.0, -300.0)], "a": [position + Vector3(-44.0, 26.0, 16.0), position + Vector3(0, 80.0, -400.0)]},
+				{"dura": 6.5, "mm": 18.0, "hace": func() -> void:
+					if not Guion.escena("s_demo").is_empty():          # con la escena larga, lo de «no te pares» no viene a cuento
+						run.charla.calla()
+						run.charla._id = ""
+						run.charla._voz.stop(), "de": [position + Vector3(-64.0, 34.0, 34.0), position + Vector3(0, 60.0, -300.0)], "a": [position + Vector3(-44.0, 26.0, 16.0), position + Vector3(0, 80.0, -400.0)]},
 				# 2 · los dos, recién caídos: la cámara les da la vuelta desde abajo (contrapicado)
 				pe.orbita(func() -> Vector3: return pe.medio() + Vector3.UP * 1.15, 3.3, 2.5, 3.9, -0.55, 5.5, 28.0).merged({"miran": lejos}),
 				# 3 · y se les acerca, de frente, mientras miran lo que tienen delante
