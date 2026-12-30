@@ -47,7 +47,7 @@ func _cuarto(e: Array, ya: bool) -> Dictionary:
 	var t := 0.1
 	BcnTapiados.obra(n, [[[[Vector3(-(a + p) * 0.5, h * 0.5, 0), Vector3(a - p, h, t)], [Vector3((a + p) * 0.5, h * 0.5, 0), Vector3(a - p, h, t)],
 		[Vector3(0, (h + HOJA.y + 0.03) * 0.5, 0), Vector3(p * 2.0, h - HOJA.y - 0.03, t)], [Vector3(-a + t * 0.5, h * 0.5, -f * 0.5), Vector3(t, h, f - t)],
-		[Vector3(a - t * 0.5, h * 0.5, -f * 0.5), Vector3(t, h, f - t)], [Vector3(0, h - t * 0.5, -f * 0.5), Vector3(MEDIDA.x, t, f)]], "revoco"]], 40.0)
+		[Vector3(a - t * 0.5, h * 0.5, -f * 0.5), Vector3(t, h, f - t)], [Vector3(0, h - t * 0.5, -f * 0.5), Vector3(MEDIDA.x, t, f)]], "madera_v"]], 40.0)
 	# la hoja gira sobre sus goznes; su choque se quita al empezar a abrirse, para no empujar al atleta
 	var hoja := Node3D.new()
 	n.add_child(hoja)
@@ -95,7 +95,7 @@ func _cofre(d: Dictionary) -> void:
 	for x: float in [-0.30, 0.30]:
 		_caja(tapa, Vector3(x, 0.07, 0.23), Vector3(0.07, 0.16, 0.50), h)
 	_caja(tapa, Vector3(0, 0.02, 0.48), Vector3(0.12, 0.14, 0.03), h)
-	var luz := _caja(c, Vector3(0, 0.33, 0), Vector3(0.68, 0.06, 0.34), _brilla(Color(1.0, 0.78, 0.30)))      # el montón de monedas
+	var luz := _caja(c, Vector3(0, 0.40, 0), Vector3(0.66, 0.07, 0.34), _brilla(Color(1.0, 0.78, 0.30)))      # el montón de monedas
 	d.tapa = tapa
 	d.luz = luz
 

@@ -181,7 +181,7 @@ Medido en un ordenador sin tarjeta gráfica, en modo móvil; **no hay medidas de
 
 ## Cámaras tapiadas (paredes de madera que se rompen con mortal y patada)
 
-- 81 sitios posibles y tres casetas cada vez, **sorteadas** al entrar en el barrio (`BcnTapiados`, sitios en `assets/barcelona/tapiados.json`). Están **añadidas para jugar**: no son edificios reales. La puerta es una `ParedRompible`: solo cede con un mortal y la patada.
+- 79 sitios posibles, todos a más de 25 m de la salida, y tres casetas cada vez, **sorteadas** al entrar en el barrio (`BcnTapiados`, sitios en `assets/barcelona/tapiados.json`). Están **añadidas para jugar**: no son edificios reales. La puerta es una `ParedRompible`: solo cede con un mortal y la patada.
 - Dentro hay una pieza de trencadís (100 monedas; con las 21, 500 más) y, pintado en la pared, hacia dónde y a cuántos metros queda la siguiente. Se guarda cuántas piezas se tienen de cada barrio (hasta tres); con las tres, cada caseta da 20 monedas.
 - Los sitios los busca `tools/barcelona/busca_tapiados.tscn -- --abierto --lugar=…`: suelo llano, fuera de la calzada y a más de 7 m del borde, sin tapar tiendas, portales, pozos ni vías, con paso alrededor y 7 m de carrera. Hay que repetirlo si se regenera un barrio.
 - Prueba jugada: `tests/barcelona/tapiados.tscn -- --lugar=rambla --movil` (con `XDG_DATA_HOME` limpio): corriendo no se pasa, con mortal y patada se rompe, se entra, se coge la pieza y al volver salen otras. Juega todos los sitios posibles.
@@ -202,4 +202,9 @@ Contado en el navegador imitando un iPhone (`tools/barcelona/mide_web.js`), Arc 
 - **Sin cálculo de ocultación** en el móvil: con la lejanía unida no compensa.
 - **La nitidez solo baja si sirve de algo**: se prueba un escalón y, si no va un 8 % más rápido, se devuelve (`Game._tick_resolution`).
 - **Congelones**: la pantalla de carga lee todo el barrio que quepa en 150 MB; antes, 14 sectores.
-- Los **botines** (`BcnBotines`) están a medias: `botines.json` va vacío y no sale ninguno.
+
+## Botines tras las puertas
+
+- 70 cuartos cerrados (`BcnBotines`, `botines.json`), diez por barrio: siete con cofre (40, 80 o 200 monedas) y tres vacíos. Están dentro de los edificios en los que se entra; en el Fòrum, contra muros al aire libre. **Añadidos para jugar.**
+- La puerta se abre al llegar a ella. Una cruz de tiza en la fachada marca la entrada de los edificios con cofre; el de oro está en la planta más alta de los elegidos. Lo cogido se guarda.
+- Los sitios los busca `tools/barcelona/busca_botines.tscn -- --lugar=…`. Prueba jugada: `tests/barcelona/botines.tscn -- --lugar=rambla --movil`.
