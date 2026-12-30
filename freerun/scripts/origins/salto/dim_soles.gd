@@ -191,7 +191,7 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 			var lejos := func() -> Vector3: return anc
 			pe.rueda("s2_ancestral", [
 				# 1 · el sitio: la calzada sobre la niebla y, al fondo, él
-				{"dura": 6.5, "mm": 18.0, "hace": func() -> void:
+				{"dura": 6.5, "mm": 18.0, "son": "ancestral", "hace": func() -> void:
 					if not Guion.escena("s_demo").is_empty():          # con la escena larga, lo de «no te pares» no viene a cuento
 						run.charla.calla()
 						run.charla._id = ""
@@ -206,7 +206,7 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 				{"dura": 4.2, "mm": 35.0, "vivo": true, "mando": {"move": Vector2(0, 0.55)}, "miran": lejos, "de": func() -> Array: return [pe.j() + Vector3(3.6, 1.35, -0.6), pe.j() + Vector3(0, 1.2, -0.8)]},
 				{"dura": 2.6, "mm": 50.0, "vivo": true, "miran": lejos, "senala": "j", "de": func() -> Array: return [pe.j() + Vector3(2.4, 1.5, 1.8), pe.j() + Vector3(0, 1.35, -1.0)]},
 				# 12 · la grúa sube por detrás de los dos y lo descubre entero
-				{"dura": 7.5, "mm": [24.0, 14.0], "miran": lejos, "senala": "s", "de": func() -> Array: return [pe.medio() - pe.frente() * 2.4 + Vector3.UP * 1.3, pe.medio() + pe.frente() * 40.0 + Vector3.UP * 8.0], "a": func() -> Array: return [pe.medio() - pe.frente() * 5.2 + Vector3.UP * 5.0, anc]}])
+				{"dura": 7.5, "mm": [24.0, 14.0], "son": "cine_grave", "miran": lejos, "senala": "s", "de": func() -> Array: return [pe.medio() - pe.frente() * 2.4 + Vector3.UP * 1.3, pe.medio() + pe.frente() * 40.0 + Vector3.UP * 8.0], "a": func() -> Array: return [pe.medio() - pe.frente() * 5.2 + Vector3.UP * 5.0, anc]}])
 	if p.z < -73.0 and p.y > -0.5:
 		run.charla.di("s_pilares")
 	for q: Dictionary in tramos:

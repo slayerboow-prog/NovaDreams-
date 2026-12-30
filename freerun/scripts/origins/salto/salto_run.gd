@@ -256,6 +256,7 @@ func _crea(k: String) -> Dimension:
 
 ## Levanta el mundo siguiente detrás del cristal, en su propio espacio, y cuelga el portal en su sitio (todavía cerrado)
 func _prepara() -> void:
+	SaltoSonido.ambiente(game, orden[n] if n < orden.size() else "")       # lo que se oye en este mundo
 	sig = null
 	portal = null
 	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -299,6 +300,7 @@ func _pon_destello() -> void:
 
 func _teardown() -> void:
 	SaveData.save()
+	SaltoSonido.calla(game)
 	if is_instance_valid(pelicula) and pelicula.activa:
 		pelicula._fin = Callable()
 		pelicula._acaba(true)

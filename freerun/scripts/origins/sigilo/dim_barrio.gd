@@ -440,7 +440,7 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 		_abierta = true
 		var j := pe.j()
 		pe.rueda("m4_apertura", [
-			pe.general(j + Vector3(20, 22, 16), j + Vector3(9, 12, 9), j + Vector3(0, -4, -40), 5.5, 16.0),
+			pe.general(j + Vector3(20, 22, 16), j + Vector3(9, 12, 9), j + Vector3(0, -4, -40), 5.5, 16.0).merged({"son": "cine_grave"}),
 			{"cobertura": "k_19"},
 			pe.espaldas(3.4, 24.0, 0.9, 3.0, 40.0, -4.0)],
 			func() -> void:
@@ -475,7 +475,7 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 		run.son("a_salvo", ["chime", 0.9, 0.9])
 		# el último plano: la cámara sube desde la reja y deja el barrio con los rayos todavía buscando
 		var w := position + REJA
-		pe.rueda("m4_final", [pe.general(w + Vector3(3, 2.2, 5), w + Vector3(8, 16, 18), position + Vector3(0, 2, -120), 6.0, 14.0)], func() -> void: run.termina())
+		pe.rueda("m4_final", [pe.general(w + Vector3(3, 2.2, 5), w + Vector3(8, 16, 18), position + Vector3(0, 2, -120), 6.0, 14.0).merged({"son": "completado"})], func() -> void: run.termina())
 	if fase >= 5:
 		return
 	# ¿os ve algún rayo?

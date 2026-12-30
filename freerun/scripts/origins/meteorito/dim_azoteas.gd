@@ -400,7 +400,7 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 				_abierta = true
 				var j := pe.j()
 				pe.rueda("m1_apertura", [
-					pe.general(j + Vector3(30, 36, 34), j + Vector3(10, 11, 20), j + Vector3(0, 0, -45), 6.0, 18.0),
+					pe.general(j + Vector3(30, 36, 34), j + Vector3(10, 11, 20), j + Vector3(0, 0, -45), 6.0, 18.0).merged({"son": "cine_grave"}),
 					{"dura": 2.6, "mm": [24.0, 28.0], "de": [j + Vector3(2.2, 3.0, 7.0), j + Vector3(0, 1.4, -14)], "a": [j + Vector3(0.5, 1.9, 3.8), j + Vector3(0, 1.3, -12)]}])
 			if p.z < -9.0:
 				run.charla.di("k_02")
@@ -447,7 +447,7 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 				run.son("a_salvo", ["chime", 0.9, 0.9])
 				# el último plano: la grúa se va hacia arriba y deja el barrio con el foco todavía buscando
 				var w := position + PUERTA
-				pe.rueda("m1_final", [pe.general(w + Vector3(5, 5, 9), w + Vector3(13, 30, 26), position + Vector3(0, -4, -150), 6.0, 14.0)], func() -> void: run.termina())
+				pe.rueda("m1_final", [pe.general(w + Vector3(5, 5, 9), w + Vector3(13, 30, 26), position + Vector3(0, -4, -150), 6.0, 14.0).merged({"son": "completado"})], func() -> void: run.termina())
 		5:
 			_arde(dt)
 			_helicoptero(dt, p, null)
@@ -626,7 +626,7 @@ func _empieza_huida(run: SaltoRun) -> void:
 	# se miran: plano corto de los dos, y un contrapicado con el cielo, que es de donde viene el ruido
 	var pe := run.pelicula
 	pe.rueda("m1_huida", [
-		pe.dos(2.8, 50.0, -1.0, 3.4, 0.5).merged({"charla": "k_06", "mano": 0.02}),
+		pe.dos(2.8, 50.0, -1.0, 3.4, 0.5).merged({"charla": "k_06", "mano": 0.02, "son": "tension"}),
 		{"dura": 2.6, "mm": 24.0, "mano": 0.03, "de": func() -> Array: return [pe.medio() + pe.frente() * 2.3 + Vector3.UP * 0.35, pe.medio() + Vector3.UP * 1.7], "a": func() -> Array: return [pe.medio() + pe.frente() * 2.9 + Vector3.UP * 0.3, pe.medio() + Vector3.UP * 2.0]}],
 		func() -> void: run.titulo.muestra("A CASA"))
 
