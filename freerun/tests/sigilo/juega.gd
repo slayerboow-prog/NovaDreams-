@@ -35,7 +35,7 @@ func _ready() -> void:
 	var graba := a.has("video")
 	var de := int(a.get("de", 0))
 	var hasta := int(a.get("a", 1 << 30))
-	if graba or a.has("cine"):
+	if graba or a.has("cine") or a.has("rueda"):
 		RenderingServer.render_loop_enabled = false      # sin GPU: solo dibuja el trozo que se graba (pide --fixed-fps 60)
 	else:
 		game.camera.set_process(false)
@@ -51,6 +51,12 @@ func _ready() -> void:
 	while f < 60 * 420 and not run._hecho:
 		await get_tree().physics_frame
 		f += 1
+		if a.has("rueda"):                               # graba entera, a 30 por segundo, la escena de ese nombre (o "todas")
+			var esa: bool = run.pelicula.activa and (String(a.rueda) == "todas" or run.pelicula.nombre == String(a.rueda))
+			RenderingServer.render_loop_enabled = esa
+			if esa and f % 2 == 0:
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_jpg("%s/%s_%05d.jpg" % [a.video_cine, run.pelicula.nombre, f / 2], 0.9)
 		if a.has("cine"):                                # solo dibuja (y guarda una imagen de cuando en cuando) mientras hay escena de película
 			var rod: bool = run.pelicula.activa
 			RenderingServer.render_loop_enabled = rod and f % 40 >= 34

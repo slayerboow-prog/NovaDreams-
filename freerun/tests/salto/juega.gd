@@ -62,12 +62,12 @@ func _ready() -> void:
 	while f < 60 * 420 and not run._hecho and quieto < 60 * 12:
 		await get_tree().physics_frame
 		f += 1
-		if a.has("rueda"):                               # graba entera, a 30 por segundo, la escena de ese nombre
-			var esa: bool = run.pelicula.activa and run.pelicula.nombre == String(a.rueda)
+		if a.has("rueda"):                               # graba entera, a 30 por segundo, la escena de ese nombre (o "todas")
+			var esa: bool = run.pelicula.activa and (String(a.rueda) == "todas" or run.pelicula.nombre == String(a.rueda))
 			RenderingServer.render_loop_enabled = esa
 			if esa and f % 2 == 0:
 				await RenderingServer.frame_post_draw
-				get_viewport().get_texture().get_image().save_jpg("%s/r_%05d.jpg" % [a.video_cine, f / 2], 0.9)
+				get_viewport().get_texture().get_image().save_jpg("%s/%s_%05d.jpg" % [a.video_cine, run.pelicula.nombre, f / 2], 0.9)
 		if a.has("cine"):                                # solo dibuja (y guarda una imagen de cuando en cuando) mientras hay escena de película
 			var rod: bool = run.pelicula.activa
 			RenderingServer.render_loop_enabled = rod and f % 40 >= 34
