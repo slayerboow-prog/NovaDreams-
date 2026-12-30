@@ -4,7 +4,7 @@ extends Node3D
 ## choca con el cuerpo (campo de distancias ya calculado alrededor del cuello y de la muñeca) y siente las sacudidas:
 ## en una carrera el collar bota, en un mortal se levanta y al parar vuelve a caer. La malla la curva el sombreador.
 
-const RUTA := MiPersonaje.DIR + "joyas/%s.res"
+const RUTA := "joyas/%s.res"
 const PASO := 1.0 / 60.0
 
 class Cadena:
@@ -46,8 +46,8 @@ func _init(h: HumanModel) -> void:
 	top_level = true
 	name = "Joyas"
 	for nom: String in ["collar", "pulsera"]:
-		if not ResourceLoader.exists(RUTA % nom): continue
-		var m: ArrayMesh = load(RUTA % nom)
+		if not ResourceLoader.exists(h.dir + RUTA % nom): continue
+		var m: ArrayMesh = load(h.dir + RUTA % nom)
 		var d: Dictionary = m.get_meta("d")
 		var c := Cadena.new()
 		c.hueso = h.skeleton.find_bone("spine_03" if nom == "collar" else "lowerarm_r")
@@ -64,7 +64,7 @@ func _init(h: HumanModel) -> void:
 			c.cen = _enlace("hand_r").affine_inverse().origin
 			c.eje = (c.cen - c.rin.affine_inverse().origin).normalized()
 		c.mat = ShaderMaterial.new()
-		c.mat.shader = load(MiPersonaje.DIR + "shaders/atleta_joya.gdshader")
+		c.mat.shader = load(h.dir + "shaders/atleta_joya.gdshader")
 		c.mat.set_shader_parameter("nudos", c.n)
 		c.mat.set_shader_parameter("trenza", 1.0 if nom == "collar" else 0.0)
 		c.malla = MeshInstance3D.new()

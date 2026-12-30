@@ -126,7 +126,7 @@ func _cartel() -> void:
 		KitUI.txt(_c, Vector2((s.x - KitUI.tw(t, int(56 * u))) * 0.5, s.y * 0.45), t, int(56 * u), KitUI.WHITE)
 		var n := _nota
 		if _k >= 0.0 and _k < 1.0:
-			n = "Descargando la región  %d %%" % int(_k * 100.0)
+			n = ("Descargando a Sebas  %d %%" if _que == "sebas" else "Descargando la región  %d %%") % int(_k * 100.0)
 		KitUI.txt(_c, Vector2((s.x - KitUI.tw(n, int(22 * u))) * 0.5, s.y * 0.53), n, int(22 * u), KitUI.YEL)
 		if _k >= 0.0:
 			var b := Rect2(Vector2(s.x * 0.5 - 220 * u, s.y * 0.58), Vector2(440, 8) * u)
