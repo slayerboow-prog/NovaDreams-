@@ -35,6 +35,8 @@ var _antes := Vector3.INF
 ## El modelo de Sebas. En la aplicación viene dentro; en la web va en un paquete aparte (sebas_movil.pck o sebas_pc.pck)
 ## que se baja la primera vez que se entra en una misión con él. Lo cargado se guarda aquí y el fichero se borra.
 static var _vivo := []
+const LUZ_CAMARA := 2             # CameraRig.CAPA_ATLETA
+const CAPA := 1 << 10            # capa de dibujo del compañero (la del jugador es HumanModel.CHAR_LAYER)
 const PIEZAS := ["atleta.glb", "arrugas.png", "camiseta_m.png", "camiseta_n.png", "camiseta_roto.png", "camiseta_tierra.png", "dientes.png", "dientes_h.png",
 	"habla.png", "joyas/collar.res", "joyas/pulsera.res", "labio.png", "labio_n.png", "logo_ros.png", "logo_ros_h.png", "musculos.png", "ojo.png",
 	"pantalon_m.png", "pantalon_n.png", "pantalon_roto.png", "pantalon_tierra.png", "piel.jpg", "piel_m.png", "piel_n.jpg", "punto_d.png", "risa.png",
@@ -92,11 +94,13 @@ func monta(game: Node) -> void:
 	rig.set_process(false)
 	rig.set_physics_process(false)
 	if rig.human:
-		for l in [rig.human._fill, rig.human._rim]:            # sin luces de estudio propias: se sumarían a las del jugador
-			if l:
-				l.queue_free()
-		rig.human._fill = null
-		rig.human._rim = null
+		# sus luces de estudio (relleno y contraluz) son sólo suyas: en otra capa, para que no se sumen a las del jugador
+		# ni le falten cuando el jugador se aleja (sin ellas el lado en sombra de la cabeza y la nuca se quedan negros)
+		for m: MeshInstance3D in rig.find_children("*", "MeshInstance3D", true, false):
+			if m.layers & HumanModel.CHAR_LAYER: m.layers = (m.layers & ~HumanModel.CHAR_LAYER) | CAPA
+			m.layers |= LUZ_CAMARA          # y la luz de personaje de la cámara también le alumbra la cara, como al jugador
+		for l in [rig.human._fill, rig.human._rim]:
+			if l: (l as OmniLight3D).light_cull_mask = CAPA
 		mirada = rig.human.mirada
 		# su collar y su pulsera: al jugador se los pone su cuerpo al moverse; el de Sebas no se mueve solo (copia al jugador)
 		if rig.human.pro and rig.joyas == null:
