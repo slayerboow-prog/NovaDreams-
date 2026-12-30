@@ -95,7 +95,8 @@ func _ready() -> void:
 	var sa: Vector3 = r.cp[0]
 	var L: Array = []
 	var ks: Array = d.sectores.duplicate()
-	var abierto := lu == "forum" or "--abierto" in OS.get_cmdline_user_args()      # sueltas, sin fachada detrás (explanadas y parques)
+	var bocas := "--bocas" in OS.get_cmdline_user_args()      # bocas de metro (BcnBocas): una cerca de la salida y otra lejos
+	var abierto := bocas or lu == "forum" or "--abierto" in OS.get_cmdline_user_args()      # sueltas, sin fachada detrás (explanadas y parques)
 	for k: Vector2i in ks:
 		var l := float(m.sector_m)
 		var c := Vector3((k.x + 0.5) * l, 0, (k.y + 0.5) * l)
@@ -131,7 +132,7 @@ func _ready() -> void:
 						var malo := false
 						for q in pegas:
 							if Vector2(q[0] - base.x + n.x * 2.3, q[1] - base.z + n.z * 2.3).length() < float(q[2]) + 1.5: malo = true; break
-						if malo or base.distance_to(sa) < 25.0 or al_borde.call(base.x - n.x * 4.6, base.z - n.z * 4.6) < 7.0: continue
+						if malo or base.distance_to(sa) < (9.0 if bocas else 25.0) or al_borde.call(base.x - n.x * 4.6, base.z - n.z * 4.6) < 7.0: continue
 						var sb := rayo(base + Vector3.UP * 2.0, base + Vector3.DOWN * 1.5)
 						if sb.is_empty(): continue
 						base.y = sb.position.y
@@ -148,16 +149,20 @@ func _ready() -> void:
 						break
 					if puesta: break
 	print("TAPIADOS ", lu, " candidatos ", L.size(), " casillas de calzada ", calz.size())
-	if abierto and lu != "forum":          # las más recogidas, siempre que queden bastantes para repartir
+	if bocas:
+		var fr: Vector3 = r.cp[1]           # nunca en mitad de la vista con la que se empieza
+		var ce := L.filter(func(q): return q[0].distance_to(sa) < 60.0 and ((q[0] - sa).dot(fr) < 2.0 or absf((q[0] - sa).cross(fr).y) > 9.0))
+		if not ce.is_empty(): L = ce + L.filter(func(q): return q[0].distance_to(sa) > 130.0)
+	elif abierto and lu != "forum":          # las más recogidas, siempre que queden bastantes para repartir
 		L.sort_custom(func(a, b): return a[2] > b[2])
 		var corte: int = L[mini(60, L.size() - 1)][2] if not L.is_empty() else 0
 		L = L.filter(func(q): return q[2] >= corte)
 		print("   rincones ", L.size(), " con ", corte, " paredes o más de 12")
 	# la primera, a la vuelta de la esquina; las demás, repartidas y lejos unas de otras
 	var el: Array = []
-	L.sort_custom(func(a, b): return absf(a[0].distance_to(sa) - 50.0) < absf(b[0].distance_to(sa) - 50.0))
+	L.sort_custom(func(a, b): return absf(a[0].distance_to(sa) - (16.0 if bocas else 50.0)) < absf(b[0].distance_to(sa) - (16.0 if bocas else 50.0)))
 	if not L.is_empty(): el.append(L[0])
-	while el.size() < POR_BARRIO and el.size() < L.size():
+	while el.size() < (2 if bocas else POR_BARRIO) and el.size() < L.size():
 		var mejor: Array = []
 		var md := -INF
 		for q in L:

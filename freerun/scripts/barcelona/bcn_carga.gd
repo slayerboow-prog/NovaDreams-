@@ -23,7 +23,7 @@ static func entra(g: Node, donde: String, titulo: String, foto: Texture2D = null
 		return null
 	var p := BcnCarga.new()
 	viva = p
-	p._titulo = titulo
+	p._titulo = titulo if titulo != "BARCELONA" else String(BcnBocas.NOMBRES.get(donde, titulo)).to_upper()
 	p._tex = foto
 	g.get_tree().root.add_child(p)
 	for i in 3:                            # que se vea antes de que empiece lo pesado
