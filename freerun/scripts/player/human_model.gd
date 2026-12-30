@@ -796,7 +796,7 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 		var rel := lerpf(float(fb[3]), 1.0, smoothstep(0.4, 1.0, g))      # al cerrar el puño, todos por igual
 		var suelta := (1.0 - (palma.y if fb[4] else palma.x)) * (1.0 - smoothstep(0.5, 0.9, g))
 		suelta *= 1.0 - dedos_abanico      # dedos abiertos y separados (mano plantada en el suelo, mano de equilibrio)
-		if not vivos.is_empty(): suelta *= 1.0 - 0.85 * float((_dedos_vivos.get("r" if fb[4] else "l", [0, 0.0]) as Array)[1])      # gesticulando, al abrir la mano los dedos se separan
+		if not vivos.is_empty(): suelta *= 1.0 - 0.50 * float((_dedos_vivos.get("r" if fb[4] else "l", [0, 0.0]) as Array)[1])      # gesticulando, al abrir la mano los dedos se separan
 		var junta: Quaternion = _junta_dedo(fb[0]) if nuevo else Quaternion.IDENTITY
 		skeleton.set_bone_pose_rotation(fb[0], Quaternion.IDENTITY.slerp(junta, suelta) * (fb[1] as Quaternion) * Quaternion(Vector3.RIGHT, FINGER_SIGN * float(fb[2]) * rel * g))
 	var sk_inv := skeleton.global_transform.affine_inverse()
@@ -1124,7 +1124,7 @@ func _dedos_de_acto(sd: String, dt: float) -> Array:
 	var dedos := []
 	for k in 5:
 		var vive := 0.045 * sin(t * (0.61 + 0.13 * k) + k * 1.9) + 0.020 * sin(t * 1.7 + k)
-		dedos.append(clampf((float(base[k]) + vive) * (1.0 - 0.88 * pow(abre, 0.75 + 0.18 * k)), 0.015, 0.9))      # el índice se estira antes; el meñique, el último
+		dedos.append(clampf((float(base[k]) + vive) * (1.0 - 0.70 * pow(abre, 0.75 + 0.18 * k)), 0.015, 0.9))      # el índice se estira antes; el meñique, el último
 	return dedos
 
 ## La cabeza de las capturas cabecea y se ladea más de lo que una persona hace hablando de pie: aquí se le deja una parte y un
@@ -1163,12 +1163,81 @@ func _dedos_acto_pon() -> void:
 		var qd: int = {"index": 0, "middle": 1, "ring": 2, "pinky": 3, "thumb": 4}.get(String(skeleton.get_bone_name(fb[0])).get_slice("_", 0), 1)
 		var g := float(d[sd][qd])
 		var junta: Quaternion = _junta_dedo(fb[0]) if nuevo else Quaternion.IDENTITY
-		var suelta := (1.0 - smoothstep(0.5, 0.9, g)) * (1.0 - 0.85 * float((_dedos_vivos[sd] as Array)[1]))
+		var suelta := (1.0 - smoothstep(0.5, 0.9, g)) * (1.0 - 0.50 * float((_dedos_vivos[sd] as Array)[1]))
 		skeleton.set_bone_pose_rotation(fb[0], Quaternion.IDENTITY.slerp(junta, suelta) * (fb[1] as Quaternion) * Quaternion(Vector3.RIGHT, FINGER_SIGN * float(fb[2]) * g))
+
+## Las capturas vienen de gente más baja de piernas: puestas en este cuerpo, de pie quedaban con las rodillas dobladas 20-45°
+## (agachados). De pie y con los dos pies en el suelo se sube la cadera hasta dejar la rodilla casi recta y se vuelven a
+## llevar los tobillos a donde estaban. Agachados, sentados, andando o con un pie en el aire no se toca.
+const RODILLA_DE_PIE := 0.16               # ~9°: lo que dobla una pierna relajada
+const RODILLA_PARTE := 0.30                # parte de lo que sobra que se deja
+var _estira := 0.0
+func _estira_piernas() -> void:
+	if acto == null: return
+	for k: String in ["andando", "walk", "run", "corre", "jog", "anda", "crawl", "sneak", "sigilo", "roll", "flip", "salta", "jump", "kick", "patada"]:
+		if acto.id.contains(k): return
+	var arriba := (skeleton.global_basis.orthonormalized().inverse() * Vector3.UP).normalized()
+	var pi := skeleton.find_bone("pelvis")
+	var hu := {}
+	var sube := 9.0
+	var w := 1.0
+	var alto := []
+	for sd: String in ["l", "r"]:
+		var ui := skeleton.find_bone("thigh_" + sd)
+		var li := skeleton.find_bone("calf_" + sd)
+		var fi := skeleton.find_bone("foot_" + sd)
+		if pi < 0 or ui < 0 or li < 0 or fi < 0: return
+		var u := skeleton.get_bone_global_pose(ui)
+		var l := skeleton.get_bone_global_pose(li)
+		var f := skeleton.get_bone_global_pose(fi)
+		var a := u.origin.distance_to(l.origin)
+		var b := l.origin.distance_to(f.origin)
+		if a < 0.01 or b < 0.01: return
+		var flex := (l.origin - u.origin).angle_to(f.origin - l.origin)
+		w *= 1.0 - smoothstep(0.85, 1.25, flex)                                 # agachado o sentado: es la postura, no un fallo
+		var quiere := minf(flex, RODILLA_DE_PIE + maxf(flex - RODILLA_DE_PIE, 0.0) * RODILLA_PARTE)
+		var d := sqrt(a * a + b * b + 2.0 * a * b * cos(quiere))
+		var v := u.origin - f.origin
+		var vy := v.dot(arriba)
+		var raiz := d * d - (v.length_squared() - vy * vy)
+		sube = minf(sube, (sqrt(raiz) - vy) if raiz > 0.0 else 0.0)
+		alto.append(f.origin.dot(arriba))
+		hu[sd] = [ui, li, fi, u, l, f, a, b]
+	w *= 1.0 - smoothstep(0.05, 0.11, absf(float(alto[0]) - float(alto[1])))      # un pie en el aire: está dando un paso
+	_estira = lerpf(_estira, clampf(sube, 0.0, 0.20) * w, 1.0 - exp(-get_process_delta_time() * 9.0))
+	if _estira < 0.0015: return
+	var p := skeleton.get_bone_global_pose(pi)
+	skeleton.set_bone_global_pose(pi, Transform3D(p.basis, p.origin + arriba * _estira))
+	for sd: String in hu:
+		var h: Array = hu[sd]
+		var u: Transform3D = h[3]
+		var f: Transform3D = h[5]
+		var a: float = h[6]
+		var b: float = h[7]
+		var ca := u.origin + arriba * _estira
+		var v := f.origin - ca
+		var dir := v.normalized()
+		var d := clampf(v.length(), absf(a - b) + 0.02, (a + b) * 0.999)
+		var polo := (h[4] as Transform3D).origin - u.origin
+		polo = polo - dir * polo.dot(dir)
+		if polo.length() < 0.003: polo = skeleton.get_bone_global_pose(pi).basis.z
+		polo = (polo - dir * polo.dot(dir)).normalized()
+		var co := clampf((a * a + d * d - b * b) / (2.0 * a * d), -1.0, 1.0)
+		var rod := ca + dir * (a * co) + polo * (a * sqrt(maxf(1.0 - co * co, 0.0)))
+		var esc_u := u.basis.get_scale()
+		var gu := Basis(Quaternion(((h[4] as Transform3D).origin - u.origin).normalized(), (rod - ca).normalized())) * u.basis.orthonormalized()
+		skeleton.set_bone_global_pose(h[0], Transform3D(gu * Basis.from_scale(esc_u), ca))
+		var l2 := skeleton.get_bone_global_pose(h[1])
+		var f2 := skeleton.get_bone_global_pose(h[2])
+		var esc_l := l2.basis.get_scale()
+		var gl := Basis(Quaternion((f2.origin - l2.origin).normalized(), (f.origin - l2.origin).normalized())) * l2.basis.orthonormalized()
+		skeleton.set_bone_global_pose(h[1], Transform3D(gl * Basis.from_scale(esc_l), l2.origin))
+		skeleton.set_bone_global_pose(h[2], Transform3D(f.basis, skeleton.get_bone_global_pose(h[2]).origin))
 
 func pule_acto(con_dedos := false) -> void:
 	if skeleton == null: return
 	if con_dedos: _dedos_acto_pon()
+	_estira_piernas()
 	_calma_claviculas()
 	_calma_cabeza()
 	_manos_fuera()
