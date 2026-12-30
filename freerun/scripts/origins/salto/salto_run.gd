@@ -372,62 +372,11 @@ func caido() -> void:
 # ------------------------------------------------------------------ duelos dentro de la misión
 
 var duelo_ahora: Duelo
-var _sebas_pega := 0.0                    # segundos que le quedan a Sebas de su golpe antes de volver a la guardia
 
-## Un duelo en mitad de la misión. Mientras dura solo se ve el duelo (ni objetivo, ni frases, ni rótulos) y Sebas, si viene,
-## pelea también, él solo: se pone en guardia a la espalda del rival (entre los dos lo rodeáis), entra a golpear cuando le rompes la guardia
-## (así te deja servido el golpe final) y celebra contigo. Nadie lo maneja.
-func duelo(rival: Luchador, sitio: Vector3, mira: Vector3, guion: Array = Duelo.GUION_CORTO, vidas := 3) -> Duelo:
-	charla.calla()
-	hud._layer.visible = false
-	if is_instance_valid(sebas) and is_instance_valid(sebas.rotulo):
-		sebas.rotulo.visible = false
-	var d := Duelo.lanza(game, rival, guion, {"sitio": sitio, "mira": mira, "vidas": vidas})
-	duelo_ahora = d
-	_sebas_pega = 0.0
-	_sebas_en_guardia(0.35)
-	d.paso_resuelto.connect(func(i: int, bien: bool) -> void:
-		if not bien or not is_instance_valid(sebas) or i >= d.pasos.size():
-			return
-		var paso: Dictionary = d.pasos[i]
-		if String(paso.get("t", "")) == "machaca":            # guardia rota: Sebas entra por su lado y le da
-			var lado := _lado_sebas(d)
-			var r := d.rival.sitio()
-			var de := d._eje * 0.85 + lado * 0.3                  # por la espalda del rival, un poco abierto para que se le vea
-			sebas.actua("punch_cross", Vector3(r.x, sebas.cuerpo.global_position.y, r.z) + de, -de, 0.14, false)
-			_sebas_pega = 1.15)
-	d.fin.connect(func(gana: bool) -> void:
-		duelo_ahora = null
-		if is_instance_valid(hud) and is_instance_valid(hud._layer):
-			hud._layer.visible = true
-		if is_instance_valid(sebas):
-			if is_instance_valid(sebas.rotulo):
-				sebas.rotulo.visible = true
-			if gana:
-				sebas.actua("victory", null, null, 0.3, false)
-			else:
-				sebas.acto.para(0.3))
-	return d
-
-## El lado del rival que no tapa la cámara del duelo: ahí se pone Sebas
-func _lado_sebas(d: Duelo) -> Vector3:
-	return -(d._eje.cross(Vector3.UP)).normalized()
-
-func _sebas_en_guardia(mezcla: float) -> void:
-	if not is_instance_valid(sebas) or not is_instance_valid(duelo_ahora):
-		return
-	var lado := _lado_sebas(duelo_ahora)
-	var r := duelo_ahora.rival.sitio()
-	var de := duelo_ahora._eje * 1.45 + lado * 0.6
-	sebas.actua("fighting_idle", Vector3(r.x, sebas.cuerpo.global_position.y, r.z) + de, -de, mezcla, true)
-
-func _vive_duelo(dt: float) -> void:
-	if not is_instance_valid(duelo_ahora):
-		return
-	if _sebas_pega > 0.0:
-		_sebas_pega -= dt
-		if _sebas_pega <= 0.0:
-			_sebas_en_guardia(0.3)
+## Un duelo en mitad de la misión, con el guion largo, lo que se lanza y Sebas peleando por su cuenta (ver DueloMision)
+func duelo(rival: Luchador, sitio: Vector3, mira: Vector3, guion: Array = DueloMision.GUION_LARGO, vidas := 4) -> Duelo:
+	duelo_ahora = DueloMision.lanza(self, rival, sitio, mira, guion, vidas)
+	return duelo_ahora
 
 func tiembla(f: float, tono := 1.0) -> void:
 	_sfx("quake", clampf(f, 0.2, 1.0), tono)
@@ -440,7 +389,6 @@ func tiembla(f: float, tono := 1.0) -> void:
 func tick(dt: float) -> void:
 	if not is_instance_valid(root) or game.in_menu or act == null:
 		return
-	_vive_duelo(dt)
 	run_t += dt
 	var p: Vector3 = player.global_position
 	var lp := p - act.position
