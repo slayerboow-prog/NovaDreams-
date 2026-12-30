@@ -41,6 +41,7 @@ void fragment() {
 	float r2 = texture(ruido, q * 0.21 + 0.3).g;
 	float r3 = texture(ruido, q * 0.9).b;
 	c /= media; c = mix(vec3(1.0), c, contraste);
+	float fino = dot(texture(ta, uv * 4.3 + 0.37).rgb / media, vec3(0.333)); c *= mix(1.0, clamp(0.55 + 0.45 * fino, 0.6, 1.35), (1.0 - smoothstep(4.0, 16.0, length(VERTEX))) * (1.0 - suave) * 0.8);
 	c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))), gris) * tinte * pow(COLOR.rgb, vec3(1.45));
 	c *= 0.74 + 0.50 * r1;
 	float rough = clamp(n.z, 0.45, 1.0) * rugo;

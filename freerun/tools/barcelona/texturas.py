@@ -45,14 +45,21 @@ for i, (t, a, b) in enumerate((('SALTA','#ff4fa3','#ffd23f'),('VOLA','#28d7ff','
         im.alpha_composite(L.rotate(random.uniform(-8, 8), center=(x+60, y), resample=Image.BICUBIC)); x += f.getlength(ch)*.93
     G.alpha_composite(im.resize((341, 170), Image.LANCZOS), ((i%3)*341, 40+(i//3)*230))
 G.save(out+'/pintadas.png')
-N_ = 512; im = Image.new('RGBA', (N_, N_), (58, 82, 34, 0)); d = ImageDraw.Draw(im)
+# copa de plátano: dibujada a 4096 y reducida a 1024 (bordes limpios), hojas pequeñas, las de abajo en sombra y las de arriba al sol
+N_ = 4096; im = Image.new('RGBA', (N_, N_), (62, 88, 36, 0)); d = ImageDraw.Draw(im); H_ = N_/2
 def hoja(x, y, l, b, g, tono):
-    P = [];
+    P = []
     for q, w in ((1.0,0),(.62,.22),(.70,.42),(.40,.52),(.86,.88),(.55,1.12),(.60,1.32),(.34,1.52),(.52,1.95),(.22,2.5),(.10,3.14)): P.append((q, w))
-    P = P+[(q, -w) for q, w in P[-2:0:-1]]; d.polygon([(x+l*q*math.cos(b+w), y+l*q*math.sin(b+w)) for q, w in P], fill=(int(tono[0]*g), int(tono[1]*g), int(tono[2]*g), 255))
-    for w in (0, .88, -.88): d.line((x, y, x+l*.75*math.cos(b+w), y+l*.75*math.sin(b+w)), fill=(int(tono[0]*g*1.28), int(tono[1]*g*1.2), int(tono[2]*g*1.15), 255), width=2)
-for k in range(9): a = random.uniform(0, 6.28); d.line((256, 256, 256+200*math.cos(a), 256+200*math.sin(a)), fill=(60, 46, 32, 255), width=4)
-for k in range(210): a = random.uniform(0, 6.28); r = 205*math.sqrt(random.random()); hoja(256+r*math.cos(a), 256+r*math.sin(a), random.uniform(24, 40), random.uniform(0, 6.28), .5+.62*k/210, random.choice(((92,122,46),(104,130,50),(120,128,48),(84,112,44),(150,124,44))))
+    P = P+[(q, -w) for q, w in P[-2:0:-1]]; pts = [(x+l*q*math.cos(b+w), y+l*q*math.sin(b+w)) for q, w in P]
+    d.polygon([(px+l*.10, py+l*.14) for px, py in pts], fill=(int(tono[0]*g*.38), int(tono[1]*g*.42), int(tono[2]*g*.40), 255))       # sombra sobre las de debajo
+    d.polygon(pts, fill=(int(tono[0]*g), int(tono[1]*g), int(tono[2]*g), 255))
+    d.polygon([(x+l*q*.55*math.cos(b+w+.1), y+l*q*.55*math.sin(b+w+.1)) for q, w in P], fill=(int(tono[0]*g*1.10), int(tono[1]*g*1.10), int(tono[2]*g*1.04), 255))
+    for w in (0, .88, -.88, .44, -.44): d.line((x, y, x+l*(.78 if abs(w) != .44 else .5)*math.cos(b+w), y+l*(.78 if abs(w) != .44 else .5)*math.sin(b+w)), fill=(int(tono[0]*g*1.32), int(tono[1]*g*1.24), int(tono[2]*g*1.15), 255), width=max(3, int(l*.035)))
+for k in range(14):
+    a = random.uniform(0, 6.28); x, y = H_, H_
+    for t in range(9): a += random.uniform(-.35, .35); x2, y2 = x+175*math.cos(a), y+175*math.sin(a); d.line((x, y, x2, y2), fill=(58, 44, 30, 255), width=30-3*t); x, y = x2, y2
+for k in range(1150): a = random.uniform(0, 6.28); r = H_*.80*math.sqrt(random.random())*random.uniform(.82, 1.0); hoja(H_+r*math.cos(a), H_+r*math.sin(a), random.uniform(105, 175), random.uniform(0, 6.28), .42+.74*k/1150, random.choice(((86,120,44),(98,128,48),(112,130,48),(80,110,42),(132,132,46),(74,104,40))))
+im = im.resize((1024, 1024), Image.LANCZOS)
 im.save(out+'/hojas.png')
 
 # --- carteles propios (8 columnas)

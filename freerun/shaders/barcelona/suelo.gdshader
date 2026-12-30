@@ -20,8 +20,8 @@ void fragment() {
 	vec3 c = t * tinte; float hueco = clamp(1.15 - dot(t, vec3(0.34)), 0.0, 1.0);
 	if (tipo == 0) {
 		vec2 g = wp.xz / 0.42; vec2 f = fract(g) - 0.5; float an = atan(f.y, f.x); float r = length(f); float ce = 1.0 - smoothstep(12.0, 30.0, d);
-		float pet = 0.27 + 0.10 * cos(an * 4.0); float li = 1.0 - smoothstep(0.014, 0.032, abs(r - pet)); li = max(li, 1.0 - smoothstep(0.012, 0.028, abs(r - 0.09)));
-		li = max(li, (1.0 - smoothstep(0.010, 0.024, min(abs(f.x), abs(f.y)))) * step(0.09, r) * step(r, 0.30)); float ju = smoothstep(0.466, 0.488, max(abs(f.x), abs(f.y)));
+		float px = clamp(fwidth(g.x) + fwidth(g.y), 0.0, 0.5); float pet = 0.27 + 0.10 * cos(an * 4.0); float li = 1.0 - smoothstep(0.014, 0.032 + px, abs(r - pet)); li = max(li, 1.0 - smoothstep(0.012, 0.028 + px, abs(r - 0.09)));
+		li = max(li, (1.0 - smoothstep(0.010, 0.024 + px, min(abs(f.x), abs(f.y)))) * smoothstep(0.09 - px, 0.09 + px, r) * (1.0 - smoothstep(0.30 - px, 0.30 + px, r))); li *= 1.0 - smoothstep(0.12, 0.45, px); float ju = smoothstep(0.466 - px, 0.488, max(abs(f.x), abs(f.y))) * (1.0 - smoothstep(0.2, 0.5, px));
 		float v = fract(sin(dot(floor(g), vec2(12.9898, 78.233))) * 43758.5); c *= 0.84 + 0.30 * v; float su = max(li * 0.55, ju * 0.7); c *= 1.0 - su * mix(0.4, 1.0, ce); hueco = max(hueco * 0.5, su);
 	}
 	c *= 0.70 + 0.55 * n1;

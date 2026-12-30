@@ -290,7 +290,7 @@ def prisma(capa, niv, mat, c, r0, r1, h, n=6, col=(1,1,1), choca=False):
     add((s, capa, niv, mat), vs, tr, col)
     if choca:
         r = max(r0, r1)*.9; COL[s]['cajas'].append([capa]+[round(q, 3) for q in (c[0], c[1]+h/2, c[2], r*1.8, h, r*1.8, 0)])
-def cable(capa, a, b, y, mat='hierro', r=.03, choca=True):
+def cable(capa, a, b, y, mat='hierro', r=.018, choca=True):
     L = math.hypot(b[0]-a[0], b[1]-a[1])
     # se parte por sectores cortos para que cada tramo viva en el suyo
     caja(capa, 'detalle', mat, ((a[0]+b[0])/2, y, (a[1]+b[1])/2), (L, 2*r, 2*r), ((b[0]-a[0])/L, (b[1]-a[1])/L), choca=choca)

@@ -84,14 +84,17 @@ func _levanta() -> void:
 	for k in CiudadRun.SOL:
 		_antes[k] = game.sun.get(k)
 	_antes.oc = game.get_viewport().use_occlusion_culling
+	_antes.msaa = game.get_viewport().msaa_3d
 	game.get_viewport().use_occlusion_culling = true
 	game.atmosphere.process_mode = Node.PROCESS_MODE_DISABLED
 	game.env.environment = ambiente()
 	game.apply_graphics()
+	if not Settings.is_mobile() and Settings.graphics_preset > 0:      # bordes limpios en ordenador; en el móvil cuesta demasiado
+		game.get_viewport().msaa_3d = Viewport.MSAA_4X if Settings.graphics_preset > 1 else Viewport.MSAA_2X
 	var s: DirectionalLight3D = game.sun
 	s.basis = Basis.looking_at(-(SOL_NOCHE if BcnDistrito.noche else SOL_TARDE).normalized())
-	s.light_color = Color(1.0, 0.60, 0.34) if BcnDistrito.noche else Color(1.0, 0.86, 0.66)
-	s.light_energy = 1.6 if BcnDistrito.noche else 1.85
+	s.light_color = Color(1.0, 0.60, 0.34) if BcnDistrito.noche else Color(1.0, 0.83, 0.60)
+	s.light_energy = 1.6 if BcnDistrito.noche else 2.3
 	s.directional_shadow_max_distance = 40.0 if Settings.is_mobile() else 90.0
 
 ## Cielos fotografiados (Poly Haven, CC0): tarde mediterránea o noche recién llovida
@@ -110,25 +113,25 @@ static func ambiente() -> Environment:
 	e.background_mode = Environment.BG_SKY
 	e.sky = sk
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.62, 0.60, 0.76) if n else Color(0.80, 0.82, 0.88)
-	e.ambient_light_energy = 0.62 if n else 1.22
+	e.ambient_light_color = Color(0.62, 0.60, 0.76) if n else Color(0.68, 0.73, 0.84)
+	e.ambient_light_energy = 0.62 if n else 0.92
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
-	e.tonemap_exposure = 1.18 if n else 0.90
+	e.tonemap_exposure = 1.18 if n else 0.96
 	e.tonemap_white = 6.0
 	e.fog_enabled = true
-	e.fog_light_color = Color(0.50, 0.42, 0.50) if n else Color(0.80, 0.80, 0.80)
-	e.fog_density = 0.0034 if n else 0.0013
+	e.fog_light_color = Color(0.50, 0.42, 0.50) if n else Color(0.72, 0.79, 0.90)
+	e.fog_density = 0.0034 if n else 0.0010
 	e.fog_sun_scatter = 0.35 if n else 0.15
 	e.fog_sky_affect = 0.30 if n else 0.0
 	e.glow_enabled = true
-	e.glow_intensity = 0.75 if n else 0.45
+	e.glow_intensity = 0.75 if n else 0.30
 	e.glow_strength = 1.05
 	e.glow_bloom = 0.04 if n else 0.0
-	e.glow_hdr_threshold = 0.95 if n else 1.25
+	e.glow_hdr_threshold = 0.95 if n else 1.6
 	e.adjustment_enabled = true
-	e.adjustment_contrast = 1.06 if n else 0.98
-	e.adjustment_saturation = 1.02 if n else 0.94
+	e.adjustment_contrast = 1.06 if n else 1.07
+	e.adjustment_saturation = 1.02 if n else 1.08
 	return e
 
 ## Las licencias obligan a citar las fuentes: una línea diminuta y casi transparente en la esquina, unos segundos.
@@ -163,6 +166,7 @@ func _teardown() -> void:
 	if _antes.has("env"):
 		game.env.environment = _antes.env
 		game.get_viewport().use_occlusion_culling = _antes.oc
+		game.get_viewport().msaa_3d = _antes.msaa
 		for k in CiudadRun.SOL:
 			game.sun.set(k, _antes[k])
 	game.atmosphere.process_mode = Node.PROCESS_MODE_INHERIT
