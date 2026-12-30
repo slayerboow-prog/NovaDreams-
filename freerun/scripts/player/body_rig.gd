@@ -3628,6 +3628,9 @@ var _barra_p := Vector3.ZERO
 func _busca_barra(p: Dictionary) -> void:
 	var dt := get_process_delta_time()
 	var si := false
+	if player.tricks.air_time < 0.05:      # vuelo nuevo: no hereda el gesto a medias de una barra del salto anterior
+		_barra_w = 0.0
+		_barra_t = 0.0
 	if player.air_kind != "dive" and player.tricks.air_time > 0.05 and player.velocity.y < 3.5:
 		for k in 7:
 			var t := 0.04 + 0.07 * k
