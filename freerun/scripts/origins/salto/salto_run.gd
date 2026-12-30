@@ -30,6 +30,7 @@ var cine: Camera3D                       # cámara de cine: la caída vista desd
 var _cine := false
 var _yaw_fijo := false                   # mientras manda la cámara de cine, el mando se lee mirando al frente
 var _velo: ColorRect
+var _humano_antes: HumanModel            # el aspecto que traía el jugador (se le devuelve al salir)
 var sebas: Companero                     # Sebastián, que viene contigo
 var titulo: TituloCine                   # rótulos de película
 var _velo_a := 0.0
@@ -152,10 +153,43 @@ func _levanta() -> void:
 	game.env.environment = act.env
 	act.pisado(true)
 	_prepara()
+	_viste_a_maximo()
 	sebas = Companero.new()
 	sebas.name = "Companero"
 	root.add_child(sebas)
 	sebas.monta(game)
+
+## En Origins quien juega es Máximo. Si en este aparato está cargado el personaje privado de Sebastián (su cara y su ropa),
+## ese es Sebas: lo lleva el compañero, y el jugador viste el atleta de todos mientras dura la misión.
+func _viste_a_maximo() -> void:
+	var rig: BodyRig = game.rig
+	var prueba := OS.get_environment("FR_PRUEBA_MAXIMO") == "1"          # para probar el cambio sin el archivo privado
+	if rig == null or rig.human == null or not (rig.human.mio or prueba):
+		return
+	var h := HumanModel.new()
+	h.name = "HumanMaximo"
+	rig.body.add_child(h)
+	h.wrists = rig.wrists
+	if not h.build(rig.joints, HumanModel.NUEVO if rig.human.mio else HumanModel.MODEL):
+		h.queue_free()
+		return
+	_humano_antes = rig.human
+	_humano_antes.visible = false
+	_humano_antes.process_mode = Node.PROCESS_MODE_DISABLED
+	rig.human = h
+	game.apply_outfit()
+
+func _devuelve_aspecto() -> void:
+	if not is_instance_valid(_humano_antes) or not is_instance_valid(game.rig):
+		return
+	var h: HumanModel = game.rig.human
+	game.rig.human = _humano_antes
+	_humano_antes.visible = true
+	_humano_antes.process_mode = Node.PROCESS_MODE_INHERIT
+	_humano_antes = null
+	if is_instance_valid(h):
+		h.queue_free()
+	game.apply_outfit()
 
 func _crea(k: String) -> Dimension:
 	match k:
@@ -225,6 +259,7 @@ func _teardown() -> void:
 	Engine.time_scale = 1.0
 	if _cine:
 		game.camera.cam.make_current()
+	_devuelve_aspecto()
 	if is_instance_valid(root):
 		root.get_parent().remove_child(root)
 		root.free()

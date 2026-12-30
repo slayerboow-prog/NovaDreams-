@@ -62,12 +62,13 @@ func monta(game: Node) -> void:
 		rig.human._fill = null
 		rig.human._rim = null
 		mirada = rig.human.mirada
-		# su aspecto: camiseta clara, pantalón oscuro, pelo negro y barba
-		rig.human.apply_outfit({"top": Color(2.9, 2.85, 2.7), "bottom": Color(0.62, 0.66, 0.78), "shoes": Color(1.0, 1.0, 1.0)})
-		if rig.human.mat_pelo:
-			rig.human.mat_pelo.set_shader_parameter("con_barba", 1.0)
-			rig.human.mat_pelo.set_shader_parameter("raiz", Color(0.030, 0.029, 0.033))
-			rig.human.mat_pelo.set_shader_parameter("punta", Color(0.150, 0.147, 0.160))
+		if not rig.human.mio:
+			# Sin el personaje privado de Sebastián en este aparato (su cara y su ropa no van en el juego publicado), es el
+			# atleta de todos con otra ropa y el pelo negro. Con él cargado, Sebas es él tal cual, sin retocar nada.
+			rig.human.apply_outfit({"top": Color(2.9, 2.85, 2.7), "bottom": Color(0.62, 0.66, 0.78), "shoes": Color(1.0, 1.0, 1.0)})
+			if rig.human.mat_pelo:
+				rig.human.mat_pelo.set_shader_parameter("raiz", Color(0.030, 0.029, 0.033))
+				rig.human.mat_pelo.set_shader_parameter("punta", Color(0.150, 0.147, 0.160))
 	AtletaMirada.mio = cara                # la cara «del jugador» sigue siendo la del jugador
 	_nombres = rig_j.joints.keys()
 	rotulo = Label3D.new()

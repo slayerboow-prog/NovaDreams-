@@ -61,92 +61,117 @@ static func ring(ci: CanvasItem, c: Vector2, r: float, w: float, col: Color) -> 
 ## sombra suave debajo, relleno en degradado de su color (claro arriba, oscuro abajo), contorno
 ## oscuro definido, reflejo de cristal arriba y aro interior claro. Pulsado: se hunde y brilla.
 static func button(ci: CanvasItem, c: Vector2, r: float, col: Color, pressed: bool, alpha := 1.0) -> void:
-	# El botón entero va horneado en una textura (una por color y estado): una sola llamada de
+	# El botón entero va horneado en una textura (una por forma, color y estado): una sola llamada de
 	# dibujo en vez de ~10 círculos y arcos sueltos, que en Android costaban fotogramas.
-	var tex := _button_tex(col, pressed)
+	var forma := forma_de(ci, r, col)
+	var tex := _button_tex(col, pressed, forma)
 	if tex == null:
 		_button_draw(ci, c, r, col, pressed, alpha)   # aún sin hornear (como mucho una por fotograma)
 		return
 	var e := r * BTN_EXT
 	ci.draw_texture_rect(tex, Rect2(c - Vector2(e, e), Vector2(e, e) * 2.0), false, Color(1, 1, 1, alpha))
 
+## Qué forma lleva cada botón: los de truco (dorados), hexágono de grafito con el filo dorado; el SALTO (el grande), disco con
+## dos arcos de oro; el pomo de la palanca, una esfera azul; el resto, disco de grafito con el aro de su color
+static func forma_de(ci: CanvasItem, r: float, col: Color) -> String:
+	if col.is_equal_approx(Color(0.2, 0.5, 1.0)):
+		return "pomo"
+	if r > ci.get_viewport_rect().size.y * 0.105:
+		return "salto"
+	return "hex" if col.is_equal_approx(GOLD) else "aro"
+
 const BTN_EXT := 1.2       # la textura cubre hasta 1,2·r (halo de brillo y sombra)
-const BTN_PX := 176
+const BTN_PX := 192
 static var _btn_cache := {}
 static var _btn_bake_frame := -1
 
-static func _button_tex(col: Color, pressed: bool) -> Texture2D:
-	var key := col.to_html() + ("p" if pressed else "n")
+static func _button_tex(col: Color, pressed: bool, forma := "aro") -> Texture2D:
+	var key := forma + col.to_html() + ("p" if pressed else "n")
 	if _btn_cache.has(key):
 		return _btn_cache[key]
 	var f := Engine.get_process_frames()
 	if f == _btn_bake_frame:
 		return null
 	_btn_bake_frame = f
-	var bimg := _bake_button(col, pressed)
+	var bimg := _bake_button(col, pressed, forma)
 	bimg.generate_mipmaps()
 	var tex := ImageTexture.create_from_image(bimg)
 	_btn_cache[key] = tex
 	return tex
 
-# Botón de la hoja de estilo: halo de neón de su color, aro metálico biselado (claro arriba,
-# oscuro abajo, con filo brillante), surco oscuro y cara en degradado saturado con un reflejo
-# de cristal arriba. Se calcula píxel a píxel (r = 1 en unidades de la textura).
-static func _bake_button(col: Color, pressed: bool) -> Image:
+# Botón de grafito: cuerpo oscuro en degradado, bisel metálico fino (claro arriba, oscuro abajo), surco, y el color solo en el
+# filo: un trazo de luz en parte del contorno (todo el contorno al pulsar). Se calcula píxel a píxel (r = 1 en la textura).
+static func _bake_button(col: Color, pressed: bool, forma := "aro") -> Image:
 	var n := BTN_PX
 	var px := float(n) * 0.5 / BTN_EXT
 	var ctr := Vector2(n, n) * 0.5
-	var c := col
-	var face_dark := Color.from_hsv(c.h, minf(1.0, c.s * 1.1 + 0.1), c.v * 0.5)
-	var face_lit := Color.from_hsv(c.h, minf(1.0, c.s * 1.05), 1.0)
+	var luz := Color.from_hsv(col.h, minf(col.s, 0.9), 1.0)
+	var arriba := Color(0.215, 0.235, 0.285)
+	var abajo := Color(0.060, 0.068, 0.095)
+	if forma == "pomo":
+		arriba = Color(0.20, 0.38, 0.78)
+		abajo = Color(0.03, 0.08, 0.26)
 	if pressed:
-		face_dark = face_dark.lightened(0.2)
-		face_lit = face_lit.lightened(0.25)
-	var rim_hi := Color.from_hsv(c.h, c.s * 0.5, 1.0)
-	var rim_lo := Color.from_hsv(c.h, minf(1.0, c.s * 1.1), c.v * 0.6)
-	var glow := Color.from_hsv(c.h, c.s * 0.8, 1.0)
-	const RIM_IN := 0.82
+		arriba = arriba.lerp(luz, 0.30)
+		abajo = abajo.lerp(luz, 0.16)
+	var borde := 0.085 if forma != "salto" else 0.12          # ancho del bisel
 	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
 	for y in n:
 		for x in n:
 			var q := (Vector2(x + 0.5, y + 0.5) - ctr) / px
-			var d := q.length()
+			var rad := q.length()
+			# distancia normalizada al borde de la forma: 1 justo en el contorno
+			var d := rad
+			if forma == "hex":
+				d = maxf(maxf(absf(q.y), absf(q.x) * 0.866 + absf(q.y) * 0.5) / 0.905, rad / 1.035)
+			var an := atan2(q.y, q.x)                              # 0 a la derecha, π/2 abajo
+			# cuánto filo de color toca en este punto del contorno
+			var filo := 1.0
+			match forma:
+				"hex": filo = smoothstep(1.05, 0.25, absf(angle_difference(an, 0.62)))                       # abajo a la derecha
+				"aro": filo = 0.55 + 0.45 * smoothstep(-0.2, 1.0, sin(an))                                  # todo el aro, más abajo
+				"salto": filo = maxf(smoothstep(0.78, 0.30, absf(angle_difference(an, 0.0))), smoothstep(0.78, 0.30, absf(angle_difference(an, PI))))
+				"pomo": filo = 0.0
+			if forma == "salto":
+				filo = maxf(filo, smoothstep(0.16, 0.05, absf(angle_difference(an, -PI * 0.5))))               # y la muesca de arriba
+			if pressed:
+				filo = maxf(filo, 0.85)
 			var out := Color(0, 0, 0, 0)
-			# Halo exterior (más fuerte al pulsar) y sombra hacia abajo
 			if d > 0.9:
+				# halo del color donde hay filo, y la sombra del botón hacia abajo
 				var g := clampf(1.0 - (d - 1.0) / (BTN_EXT - 1.0), 0.0, 1.0)
-				out = Color(glow, (0.8 if pressed else 0.55) * g * g)
-				var sd := Vector2(q.x, q.y - 0.07).length()
-				var sh := clampf(1.0 - (sd - 0.98) / 0.12, 0.0, 1.0) * 0.45
-				out = _over(Color(0, 0, 0, sh), out)
+				out = Color(luz, (0.75 if pressed else 0.50) * g * g * filo)
+				var q2 := Vector2(q.x, q.y - 0.06)
+				var sd := q2.length() if forma != "hex" else maxf(maxf(absf(q2.y), absf(q2.x) * 0.866 + absf(q2.y) * 0.5) / 0.905, q2.length() / 1.035)
+				out = _over(Color(0, 0, 0, clampf(1.0 - (sd - 0.97) / 0.14, 0.0, 1.0) * 0.55), out)
 			var cov := clampf((1.0 - d) * px + 0.5, 0.0, 1.0)
 			if cov > 0.0:
-				var v := -q.y / maxf(d, 0.001)                     # 1 arriba, -1 abajo
+				var v := clampf(0.5 - 0.5 * q.y, 0.0, 1.0)             # 1 arriba, 0 abajo
 				var body: Color
-				if d >= RIM_IN:
-					# Aro metálico: degradado vertical con dos brillos laterales
-					var t := clampf(0.5 + 0.5 * v, 0.0, 1.0)
-					body = rim_lo.lerp(rim_hi, pow(t, 0.8))
-					var sheen := absf(q.x / maxf(d, 0.001))
-					body = body.lerp(Color.WHITE, 0.25 * pow(sheen, 6.0) * t)
-					var u := (d - RIM_IN) / (1.0 - RIM_IN)            # 0 dentro · 1 fuera
-					body = body.darkened(0.25 * (1.0 - u) * (1.0 - u))
-					if u > 0.84:                                   # filo exterior brillante
-						body = body.lerp(Color.WHITE, 0.35 * t)
-					if u < 0.14:                                   # surco oscuro hacia la cara
-						body = body.darkened(0.55)
+				var u := (d - (1.0 - borde)) / borde                      # 0 donde empieza el bisel, 1 en el contorno
+				if u >= 0.0:
+					# bisel: metal gris, claro arriba a la izquierda y oscuro abajo a la derecha
+					var m := clampf(0.5 - 0.42 * (q.y * 0.8 + q.x * 0.45) / maxf(rad, 0.001), 0.0, 1.0)
+					body = Color(0.10, 0.11, 0.14).lerp(Color(0.62, 0.66, 0.74), pow(m, 1.6))
+					if u < 0.22:
+						body = body.darkened(0.6)                       # surco hacia la cara
+					# el filo de color: una línea de luz por el centro del bisel
+					var linea := exp(-pow((u - 0.60) / 0.26, 2.0)) * filo
+					body = body.lerp(luz, clampf(linea * 1.15, 0.0, 1.0))
+					body = body.lerp(Color.WHITE, clampf(linea - 0.72, 0.0, 1.0) * 0.8)
+					if u > 0.88:
+						body = body.darkened(0.45)                      # canto exterior
 				else:
-					# Cara: degradado radial y vertical, centro alto más claro
-					var k := clampf(0.72 + 0.32 * (-q.y / RIM_IN) - 0.6 * pow(d / RIM_IN, 2.0), 0.0, 1.0)
-					body = face_dark.lerp(face_lit, k)
-					# Reflejo de cristal (elipse arriba)
-					var e := pow(q.x / 0.6, 2.0) + pow((q.y + 0.42) / 0.26, 2.0)
+					# cara: grafito, más claro arriba, con un velo de brillo y una sombra interior junto al bisel
+					body = abajo.lerp(arriba, pow(v, 1.25))
+					var e := pow(q.x / 0.72, 2.0) + pow((q.y + 0.50) / 0.34, 2.0)
 					if e < 1.0:
-						body = body.lerp(Color.WHITE, 0.32 * (1.0 - e) * clampf((-q.y - 0.2) * 3.0, 0.0, 1.0))
-					# Luz de rebote abajo
-					var b := pow(q.x / 0.55, 2.0) + pow((q.y - 0.62) / 0.14, 2.0)
-					if b < 1.0:
-						body = body.lerp(face_lit, 0.35 * (1.0 - b))
+						body = body.lerp(Color(0.80, 0.86, 1.0), (0.42 if forma == "pomo" else 0.13) * (1.0 - e))
+					body = body.darkened(0.35 * smoothstep(-0.45, 0.0, u))
+					if forma == "salto":                                # un segundo aro fino por dentro
+						var u2 := absf(d - 0.74) / 0.02
+						if u2 < 1.0:
+							body = body.lerp(Color(0.42, 0.45, 0.52), (1.0 - u2) * 0.6)
 				out = _over(Color(body, cov), out)
 			img.set_pixel(x, y, out)
 	return img
