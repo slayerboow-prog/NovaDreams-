@@ -15,6 +15,8 @@ var estados := {}
 var _antes := {}
 var _ahora := {}
 
+var _visto := 0.0
+
 func check(n: String, ok: bool, d := "") -> void:
 	print(("[OK]   " if ok else "[FAIL] ") + n + "  " + d)
 	if ok: bien += 1
@@ -71,12 +73,13 @@ func _ready() -> void:
 				await RenderingServer.frame_post_draw
 				get_viewport().get_texture().get_image().save_jpg("%s/f_%05d.jpg" % [a.video, f / 2], 0.9)
 				RenderingServer.render_loop_enabled = false
-		# el duelo de la reja: el piloto dibuja el gesto que se le pide, cuando se le pide
+		# el combate de la reja (cinemática interactiva): el piloto pulsa el botón cuando aparece
 		if bz._duelo != null and is_instance_valid(bz._duelo):
 			duelos[bz._duelo.get_instance_id()] = true
-			var pide: String = bz._duelo.pide()
-			if pide != "" and (bz._duelo._fase == "pide" and bz._duelo._reloj > 0.25 or bz._duelo._fase == "amenaza" and Engine.time_scale < 0.5):
-				bz._duelo.lector.inyecta(pide)
+			_visto = _visto + get_physics_process_delta_time() / maxf(Engine.time_scale, 0.05) if bz._duelo.pide() != "" else 0.0
+			if _visto > 0.14:
+				bz._duelo.mando.inyecta("accion")
+				_visto = 0.0
 			continue
 		estados[PlayerController.STATE_NAMES[pl.state]] = true
 		if not fases.has(bz.fase):

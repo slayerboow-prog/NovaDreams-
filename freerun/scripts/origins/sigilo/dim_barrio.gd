@@ -34,7 +34,7 @@ var _r := RandomNumberGenerator.new()
 var viva: CiudadViva
 var _pint := 0
 var guardian: Luchador                   # el que guarda la reja: no se pasa sin vérselas con él
-var _duelo: Duelo
+var _duelo: CombateCine                  # el combate con él: una cinemática interactiva
 var duelo_ganado := false
 ## El duelo se libra a lo largo del muro de la reja, en la franja despejada entre el muro y las cajas: así la cámara
 ## (que va por el lado del muro) no tiene nada delante
@@ -483,7 +483,13 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 		guardian.planta(position + REJA + Vector3(0, 0, 0.9), Vector3(0, 0, 1))
 	elif fase == 4 and not duelo_ganado and _duelo == null and guardian != null and not pe.activa and not run.charla.hablando() and p.y < REJA.y + 0.6 and p.distance_to(REJA) < 3.6:
 		# al pie de la reja, el cuarto: un duelo. Si se pierde, se vuelve a intentar desde donde se bajó
-		_duelo = run.duelo(guardian, position + PIE_DUELO, MIRA_DUELO)
+		run.charla.calla()
+		run.player.global_position = position + PIE_DUELO + Vector3(0, 0.05, 0)        # (el corte de presentación tapa el cambio de sitio)
+		run.player.velocity = Vector3.ZERO
+		guardian.planta(position + PIE_DUELO + MIRA_DUELO * 1.6, -MIRA_DUELO)
+		_duelo = CombateCine.empieza(run, guardian, {"vida": 110.0})
+		if _duelo == null:
+			return
 		_duelo.fin.connect(func(gana: bool) -> void:
 			_duelo = null
 			duelo_ganado = gana
