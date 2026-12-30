@@ -1,38 +1,38 @@
 class_name AncestralPintado
 extends Node3D
-## El Ancestral como fondo pintado y vivo: la ilustración sobre un plano enorme, con relieve (cada plano de la pintura
-## se mueve según su profundidad cuando quien juega se desplaza o se acerca) y con sus luces, galaxias y velos en marcha.
+## El Ancestral como fondo pintado y vivo. Hace su gesto despacio, sin cortes: de cada postura a la siguiente la imagen se
+## deforma (las manos, los codos y el pecho viajan de un sitio al otro) y a mitad de camino, cuando la tormenta más lo
+## tapa, una se funde con la otra. Entre postura y postura se queda un rato quieto; en la de reposo, más.
 ## Mira hacia +Z. `ancho`: metros de lado a lado.   AncestralPintado.crea(ancho)
 
-const ASPECTO := 1672.0 / 941.0
+const ASPECTO := 1158.0 / 798.0
+const DIR := "res://assets/historia/ancestral/"
+const PASOS := 12
+## De cada paso al siguiente, lo más que se desplaza algo (en fracción del lienzo): la escala de su textura de flujo
+const FLUJO_MAX := [0.19599, 0.49346, 0.14449, 0.37229, 0.08271, 0.19974, 0.18578, 0.47683, 0.39694, 0.24244, 0.27966, 0.11898]
+## En cada paso, dónde están la gema del pecho y las dos manos (para que su luz vaya con ellas)
+const PUNTOS := [
+	[Vector2(.555, .47), Vector2(.13, .70), Vector2(.90, .61)], [Vector2(.565, .47), Vector2(.13, .725), Vector2(.81, .41)],
+	[Vector2(.57, .43), Vector2(.23, .24), Vector2(.84, .30)], [Vector2(.60, .42), Vector2(.28, .10), Vector2(.80, .22)],
+	[Vector2(.56, .48), Vector2(.14, .48), Vector2(.82, .31)], [Vector2(.585, .43), Vector2(.22, .52), Vector2(.82, .31)],
+	[Vector2(.57, .46), Vector2(.21, .68), Vector2(.88, .42)], [Vector2(.585, .49), Vector2(.25, .51), Vector2(.875, .47)],
+	[Vector2(.53, .525), Vector2(.06, .23), Vector2(.83, .92)], [Vector2(.60, .48), Vector2(.45, .71), Vector2(.88, .80)],
+	[Vector2(.53, .54), Vector2(.22, .95), Vector2(.82, .95)], [Vector2(.59, .47), Vector2(.145, .765), Vector2(.93, .67)]]
 var mat: ShaderMaterial
 var ancho := 800.0
-var _lejos := -1.0
-var _giran := []
+var azar := RandomNumberGenerator.new()
 var _nubes: Array = []                  # los materiales de los bancos de nubes
 var _rayos: Array = []                  # los materiales de los rayos
 var _rayo_t := 2.0
 var _fogonazo := 0.0
 var _cual := 0
 var _telones: Array = []                # los grandes bancos que lo cubren casi entero y se abren
-## Las posturas: la ilustración grande y, de las dos láminas del autor, los doce pasos de su gesto (`sec_NN`) y diez posturas
-## sueltas (`pose_NN`). Solo cambia de una a otra cuando la tormenta lo tiene tapado: al abrirse, se ha movido.
-## De vez en cuando encadena varios pasos seguidos del gesto, con las nubes cerrándose más deprisa entre uno y otro.
-const DIR := "res://assets/historia/ancestral/"
-const PRINCIPAL := "pintura.jpg"
-const PASOS := 12
-const POSES := 10
-var azar := RandomNumberGenerator.new()
-var repertorio: Array = []              # las posturas sueltas que salen en este mapa (no todas en todos)
-var _fase := 0                          # 0 a la vista · 1 se cierra · 2 tapado · 3 se abre
-var _t_fase := 5.0
-var _dura := 2.6
-var _cubre := 0.0
-var _cola: Array = []                   # las posturas que vienen
-var _pedida := ""                       # la que se está trayendo
-var _vista := PRINCIPAL
-var _en_b := false                      # cuál de las dos imágenes del material es la que se ve
-var _mezcla := 0.0
+var _reloj := 0.0
+var paso := 0                           # en qué postura está (0..11); va hacia la siguiente
+var _u := 0.0                           # cuánto lleva del movimiento (0..1)
+var _quieto := 3.0                      # lo que le queda de estar quieto antes de moverse
+var _dura := 8.0
+var _sig_pedida := -1                   # la postura de después, que se va trayendo mientras tanto
 
 static func crea(ancho_m: float, semilla := 0) -> AncestralPintado:
 	var a := AncestralPintado.new()
@@ -41,9 +41,6 @@ static func crea(ancho_m: float, semilla := 0) -> AncestralPintado:
 		a.azar.randomize()
 	else:
 		a.azar.seed = semilla
-	var todas := range(1, POSES + 1)
-	for i in 5:                                              # cinco de las diez, distintas en cada mapa
-		a.repertorio.append(todas.pop_at(a.azar.randi() % todas.size()))
 	var alto := ancho_m / ASPECTO
 	var mi := MeshInstance3D.new()
 	var q := QuadMesh.new()
@@ -51,34 +48,34 @@ static func crea(ancho_m: float, semilla := 0) -> AncestralPintado:
 	mi.mesh = q
 	a.mat = ShaderMaterial.new()
 	a.mat.shader = load("res://shaders/salto/ancestral_pintado.gdshader")
-	a.mat.set_shader_parameter("pintura", load(DIR + PRINCIPAL))
-	a.mat.set_shader_parameter("pintura_b", load(DIR + PRINCIPAL))
-	a.mat.set_shader_parameter("fondo", load("res://assets/historia/ancestral/fondo.png"))
 	a.mat.set_shader_parameter("ruido", load(DimObra.RUIDO))
 	a.mat.render_priority = -20
 	mi.material_override = a.mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.position.y = alto * 0.5
 	a.add_child(mi)
-	# delante, de verdad en tres dimensiones: las órbitas del astro y de la galaxia, con sus cuentas de luz
-	for o: Array in [[Vector2(0.818, 0.340), 0.060, 0.5, 0.3, 0.22, 2], [Vector2(0.818, 0.340), 0.085, -0.3, -0.5, -0.15, 1], [Vector2(0.205, 0.202), 0.105, 1.15, 0.12, 0.12, 2]]:
-		var uv: Vector2 = o[0]
-		var s := Ancestral.Sup.new()
-		var radio := float(o[1]) * ancho_m
-		Ancestral._aro(s, Vector3.ZERO, Basis(), radio, radio * 0.004, Ancestral.LUZ, 72, 4)
-		for i in int(o[5]):
-			var al := TAU * float(i) / float(o[5]) + radio
-			Ancestral._bola(s, Vector3(cos(al), 0, sin(al)) * radio, Vector3.ONE * radio * 0.022, Color(1.0, 0.88, 0.62), Basis(), 6, 8)
-		var m := ArrayMesh.new()
-		s.pon(m, Ancestral._mat("luz"))
-		var n := MeshInstance3D.new()
-		n.mesh = m
-		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		n.transform = Transform3D(Basis(Vector3.RIGHT, float(o[2])) * Basis(Vector3.BACK, float(o[3])), Vector3((uv.x - 0.5) * ancho_m, (1.0 - uv.y) * alto, radio * 0.15))
-		a.add_child(n)
-		a._giran.append([n, float(o[4])])
+	a.empieza_en(a.azar.randi() % PASOS)
 	a._tormenta(ancho_m, alto)
 	return a
+
+static func _imagen(i: int) -> String:
+	return DIR + "sec_%02d.jpg" % (posmod(i, PASOS) + 1)
+
+## Se coloca en una postura (0..11), quieto, con la siguiente ya preparada
+func empieza_en(i: int, espera := 3.0) -> void:
+	paso = posmod(i, PASOS)
+	_u = 0.0
+	_quieto = espera
+	_sig_pedida = -1
+	mat.set_shader_parameter("imagen_a", load(_imagen(paso)))
+	mat.set_shader_parameter("imagen_b", load(_imagen(paso + 1)))
+	_pon_flujo()
+
+func _pon_flujo() -> void:
+	mat.set_shader_parameter("flujo", load(DIR + "flujo_%02d.png" % (paso + 1)))
+	mat.set_shader_parameter("flujo_max", float(FLUJO_MAX[paso]))
+	_dura = 6.5 + 9.0 * float(FLUJO_MAX[paso])                  # cuanto más recorrido, más tarda: nunca va deprisa
+	mat.set_shader_parameter("paso", 0.0)
 
 ## La tormenta delante de él: bancos de nubes a tres profundidades que avanzan y lo tapan a medias, y rayos que lo encienden
 func _tormenta(an: float, al: float) -> void:
@@ -147,104 +144,50 @@ func _process(dt: float) -> void:
 	# relámpagos: cada pocos segundos uno, que parpadea dos o tres veces y enciende las nubes y la figura
 	_rayo_t -= dt
 	if _rayo_t <= 0.0:
-		_rayo_t = randf_range(2.2, 6.5)
+		_rayo_t = azar.randf_range(2.6, 7.0)
 		_fogonazo = 1.0
-		_cual = randi() % maxi(_rayos.size(), 1)
+		_cual = azar.randi() % maxi(_rayos.size(), 1)
 		for i in _rayos.size():
-			(_rayos[i] as ShaderMaterial).set_shader_parameter("semilla", randf() * 5.0)
-	# las nubes se cierran y se abren: a ratos se le ve casi entero y a ratos solo la cabeza. Tapado del todo, cambia de
-	# postura; al abrirse parece que se ha movido
-	_t_fase -= dt
-	match _fase:
-		0:
-			if _t_fase <= 0.0:
-				_prepara()
-				_fase = 1
-				_dura = 1.5 if not _cola.is_empty() else 2.6
-				_t_fase = _dura
-		1:
-			_cubre = smoothstep(0.0, 1.0, 1.0 - _t_fase / _dura)
-			if _t_fase <= 0.0:
-				_cambia()
-				_fase = 2
-				_t_fase = 0.9
-		2:
-			_cubre = 1.0
-			if _t_fase <= 0.0:
-				_fase = 3
-				_t_fase = _dura
-		3:
-			_cubre = smoothstep(0.0, 1.0, _t_fase / _dura)
-			if _t_fase <= 0.0:
-				_fase = 0
-				# en mitad de un gesto, poco rato a la vista: el siguiente paso llega enseguida
-				_t_fase = 1.9 if not _cola.is_empty() else azar.randf_range(4.5, 8.5)
+			(_rayos[i] as ShaderMaterial).set_shader_parameter("semilla", azar.randf() * 5.0)
+	# el gesto: quieto un rato, y luego va de esta postura a la siguiente, arrancando y frenando despacio
+	var e := 0.0
+	if _quieto > 0.0:
+		_quieto -= dt
+		if _sig_pedida < 0:                              # mientras está quieto se trae la postura de después de la siguiente
+			_sig_pedida = posmod(paso + 2, PASOS)
+			ResourceLoader.load_threaded_request(_imagen(_sig_pedida))
+	else:
+		_u = minf(_u + dt / _dura, 1.0)
+		e = _u * _u * _u * (_u * (_u * 6.0 - 15.0) + 10.0)
+		if _u >= 1.0:                                    # ha llegado: la segunda pasa a ser la primera, sin que se note
+			var b: Texture2D = mat.get_shader_parameter("imagen_b")
+			var c := ResourceLoader.load_threaded_get(_imagen(_sig_pedida)) as Texture2D if _sig_pedida >= 0 else load(_imagen(paso + 2)) as Texture2D
+			paso = posmod(paso + 1, PASOS)
+			mat.set_shader_parameter("imagen_a", b)
+			mat.set_shader_parameter("imagen_b", c)
+			_pon_flujo()
+			_u = 0.0
+			e = 0.0
+			_sig_pedida = -1
+			# en las posturas de reposo (la primera y la última) se queda más; en mitad del gesto, poco
+			_quieto = azar.randf_range(7.0, 15.0) if paso == 0 else (azar.randf_range(2.5, 5.0) if paso == PASOS - 1 else azar.randf_range(0.6, 2.2))
+	mat.set_shader_parameter("paso", e)
+	var pa: Array = PUNTOS[paso]
+	var pb: Array = PUNTOS[posmod(paso + 1, PASOS)]
+	mat.set_shader_parameter("gema", (pa[0] as Vector2).lerp(pb[0], e))
+	mat.set_shader_parameter("mano_i", (pa[1] as Vector2).lerp(pb[1], e))
+	mat.set_shader_parameter("mano_d", (pa[2] as Vector2).lerp(pb[2], e))
+	# las nubes: van y vienen por su cuenta y, además, se espesan justo cuando una postura se funde con la otra
+	_reloj += dt
+	var vaiven := 0.5 + 0.5 * sin(TAU * _reloj / 19.0 - 1.2)
+	var funde := exp(-pow((e - 0.5) / 0.20, 2.0))
+	var cubre := maxf(vaiven * 0.62, funde * 0.92)
 	for m: ShaderMaterial in _telones:
-		m.set_shader_parameter("espesa", lerpf(0.10, 1.75, _cubre * _cubre))
-	_mezcla = move_toward(_mezcla, 1.0 if _en_b else 0.0, dt / 0.7)
-	mat.set_shader_parameter("mezcla", _mezcla)
+		m.set_shader_parameter("espesa", lerpf(0.10, 1.75, cubre * cubre))
 	_fogonazo = maxf(_fogonazo - dt * 3.2, 0.0)
 	var f := _fogonazo * (0.55 + 0.45 * sin(_fogonazo * 38.0))
 	for i in _rayos.size():
 		(_rayos[i] as ShaderMaterial).set_shader_parameter("rayo", f if i == _cual else 0.0)
 	for m: ShaderMaterial in _nubes:
 		m.set_shader_parameter("rayo", f * 0.8)
-	if mat != null:
-		mat.set_shader_parameter("brillo", 0.92 + f * 0.9)
-	for g: Array in _giran:
-		(g[0] as Node3D).rotate_object_local(Vector3.UP, float(g[1]) * dt)
-	var cam := get_viewport().get_camera_3d()
-	if cam == null:
-		return
-	var l := to_local(cam.global_position)
-	var dist := maxf(l.z, 1.0)
-	if _lejos < 0.0:
-		_lejos = dist
-	_lejos = maxf(_lejos, dist)
-	mat.set_shader_parameter("mira", Vector2(clampf(l.x / dist * 55.0, -1.6, 1.6), clampf((l.y - ancho / ASPECTO * 0.3) / dist * 20.0, -1.0, 1.0)))
-	mat.set_shader_parameter("avance", clampf((_lejos - dist) / (_lejos * 0.35), 0.0, 1.0))
-
-## Qué postura viene: si no hay un gesto en marcha, elige — unos pasos seguidos del gesto, una postura suelta o la grande
-func _prepara() -> void:
-	if _cola.is_empty():
-		var r := azar.randf()
-		if r < 0.38:
-			var n := azar.randi_range(3, 5)
-			var de := azar.randi_range(1, PASOS - n + 1)
-			for k in n:
-				_cola.append("sec_%02d.jpg" % (de + k))
-		elif r < 0.80 or _vista == PRINCIPAL:
-			var c := "pose_%02d.jpg" % int(repertorio[azar.randi() % repertorio.size()])
-			if c == _vista:
-				c = PRINCIPAL
-			_cola.append(c)
-		else:
-			_cola.append(PRINCIPAL)
-	_pedida = String(_cola.pop_front())
-	ResourceLoader.load_threaded_request(DIR + _pedida)
-
-## Tapado del todo: la postura nueva entra en la imagen que no se ve y las dos se funden
-func _cambia() -> void:
-	if _pedida == "":
-		return
-	var t := ResourceLoader.load_threaded_get(DIR + _pedida) as Texture2D
-	if t == null:
-		_pedida = ""
-		return
-	var prin := _pedida == PRINCIPAL
-	var hueco := "a" if _en_b else "b"
-	mat.set_shader_parameter("pintura" if _en_b else "pintura_b", t)
-	mat.set_shader_parameter("rel_" + hueco, 1.0 if prin else clampf(float(t.get_width()) / float(t.get_height()) / ASPECTO, 0.4, 1.0))
-	mat.set_shader_parameter("principal_" + hueco, 1.0 if prin else 0.0)
-	_en_b = not _en_b
-	_vista = _pedida
-	_pedida = ""
-	for g: Array in _giran:                              # las órbitas de las manos son de la postura grande
-		(g[0] as Node3D).visible = prin
-	_fogonazo = 1.0                                      # y un relámpago, que lo disimula
-
-## Para verlo: las posturas que vienen, a mano ("sec_03.jpg", "pose_08.jpg", "pintura.jpg")
-func ensaya(posturas: Array, espera := 1.0) -> void:
-	_cola = posturas.duplicate()
-	_fase = 0
-	_t_fase = espera
+	mat.set_shader_parameter("brillo", 0.92 + f * 0.9)

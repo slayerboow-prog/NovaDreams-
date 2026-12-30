@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b1x0tlftaydm1"
-path="res://.godot/imported/fondo.png-467100eae28749f21f72c140f36bd344.ctex"
+uid="uid://boumcmgm56jwn"
+path="res://.godot/imported/flujo_03.png-d641805058f9a4b428dee0c03fb3079c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/historia/ancestral/fondo.png"
-dest_files=["res://.godot/imported/fondo.png-467100eae28749f21f72c140f36bd344.ctex"]
+source_file="res://assets/historia/ancestral/flujo_03.png"
+dest_files=["res://.godot/imported/flujo_03.png-d641805058f9a4b428dee0c03fb3079c.ctex"]
 
 [params]
 

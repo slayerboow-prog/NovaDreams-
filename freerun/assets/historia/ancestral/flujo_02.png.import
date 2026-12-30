@@ -2,22 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c587yiualln1j"
-path="res://.godot/imported/pose_01.jpg-c3feea107499b58a660b333169d925a5.ctex"
+uid="uid://c1bww1q0swg44"
+path="res://.godot/imported/flujo_02.png-2f88348bfbbc987d98d6b731a4d3fa7a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/historia/ancestral/pose_01.jpg"
-dest_files=["res://.godot/imported/pose_01.jpg-c3feea107499b58a660b333169d925a5.ctex"]
+source_file="res://assets/historia/ancestral/flujo_02.png"
+dest_files=["res://.godot/imported/flujo_02.png-2f88348bfbbc987d98d6b731a4d3fa7a.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
-compress/lossy_quality=0.82
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

@@ -26,8 +26,8 @@ func _ready() -> void:
 		add_child(c2)
 		c2.current = true
 		c2.fov = 50
-		if a.has("ensaya"):
-			ap.ensaya(Array(String(a["ensaya"]).split(",")))
+		if a.has("paso"):
+			ap.empieza_en(int(a["paso"]), 1.0)
 		if a.has("video"):
 			var largo := int(a.get("largo", "840"))
 			for i in largo:
