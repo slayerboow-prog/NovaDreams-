@@ -33,6 +33,10 @@ static func pon(padre: Node3D, pos: Vector3, giro := 0.0, medida := Vector3(2.2,
 	p.position = pos
 	p.rotation.y = giro
 	p._levanta()
+	# el sonido de la madera se prepara al levantar la pared: sintetizarlo en el instante del golpe era un parón
+	if p.is_inside_tree():
+		var fb := p.get_tree().root.find_child("Feedback", true, false) as Feedback
+		if fb and not fb.sounds.has("madera_rota"): fb.add_madera()
 	return p
 
 func _levanta() -> void:

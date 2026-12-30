@@ -106,7 +106,9 @@ var director := CameraDirector.new()
 var _cine_pitch := 0.0
 var _shoulder := 0.0
 var _blur_layer: CanvasLayer
-var _blur_rect: ColorRect
+var _blur_rect: ColorRect                # ya no se dibuja: el desenfoque va dentro de _acabado (una sola copia de pantalla)
+var desenfoque := false                  # hay desenfoque de velocidad en esta imagen
+var filtros := true                      # un mundo puede apagar el acabado y el desenfoque (filtros = false)
 var _blur_mat: ShaderMaterial
 var _acabado: ColorRect                  # nitidez y etalonado de cine, por debajo de la interfaz
 const ACABADO := preload("res://shaders/acabado.gdshader")
@@ -179,9 +181,7 @@ func setup(p: PlayerController, r: InputRouter) -> void:
 	capa_fin.layer = -1
 	add_child(capa_fin)
 	capa_fin.add_child(_acabado)
-	var pon := func(): _acabado.visible = Settings.acabado
-	pon.call()
-	Settings.changed.connect(pon)
+	_acabado.visible = Settings.acabado
 	snap()
 
 func cycle_view() -> void:
@@ -911,14 +911,20 @@ func _side_room(side: float) -> float:
 	var from := player.global_position + Vector3.UP * 1.3
 	return _cast(from, from + right * side * 0.9 + back * 1.6)
 
-## Desenfoque de velocidad en los bordes (no en calidad gráfica Baja: rendimiento en móvil).
+## Desenfoque de velocidad en los bordes y acabado de cine: una sola pasada (shaders/acabado.gdshader).
 func _update_blur() -> void:
-	if _blur_rect == null:
+	if _acabado == null:
 		return
-	# Desenfoque de velocidad siempre, en cualquier calidad (en móvil con 4 muestras)
-	var amt := director.blur_amount() if view == 0 else 0.0
-	_blur_rect.visible = amt > 0.02
-	if not _blur_rect.visible:
+	var amt := director.blur_amount() if view == 0 and filtros else 0.0
+	if _lente_mat:
+		var bn = _lente_mat.get_shader_parameter("bandas")
+		amt *= 1.0 - clampf(float(bn) if bn != null else 0.0, 0.0, 1.0)      # con bandas de cine no: las emborronaría
+	desenfoque = amt > 0.02
+	var ma := _acabado.material as ShaderMaterial
+	_acabado.visible = filtros and (Settings.acabado or desenfoque)
+	ma.set_shader_parameter("etalonado", 1.0 if Settings.acabado else 0.0)
+	ma.set_shader_parameter("mov", amt if desenfoque else 0.0)
+	if not desenfoque:
 		return
 	var vp := get_viewport()
 	var sz := vp.get_visible_rect().size if vp else Vector2(16, 9)
@@ -926,10 +932,9 @@ func _update_blur() -> void:
 	var chest := player.global_position + Vector3.UP * 1.1
 	if not cam.is_position_behind(chest):
 		c = cam.unproject_position(chest) / sz
-	_blur_mat.set_shader_parameter("amount", amt)
-	_blur_mat.set_shader_parameter("samples", 4 if Settings.is_mobile() else 6)
-	_blur_mat.set_shader_parameter("center", c)
-	_blur_mat.set_shader_parameter("aspect", sz.x / maxf(sz.y, 1.0))
+	ma.set_shader_parameter("muestras", 4 if Settings.is_mobile() else 6)
+	ma.set_shader_parameter("centro", c)
+	ma.set_shader_parameter("aspecto", sz.x / maxf(sz.y, 1.0))
 
 ## Lado del plano de despegue: el que tenga más hueco libre detrás del atleta.
 func side_for_takeoff() -> float:

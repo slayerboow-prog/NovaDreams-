@@ -61,7 +61,7 @@ func pose(rig: BodyRig, p: Pivote, o: Dictionary) -> Array:
 ## DERRAPE en cinco tiempos que se funden: clava el pie de fuera y resbala abierto (`abre`), la mano baja, se comprime mirando ya a
 ## la salida (`carga`) y se dispara (`sale`). Todo se mide con la velocidad y el ángulo de verdad (Pivote.hondo).
 static func agacha(p: Pivote, t: float) -> float:
-	return smoothstep(-p.tb * 0.06, p.tb * 0.34, t) * lerpf(0.86, 1.0, smoothstep(p.tb * 0.30, p.ts, t)) * (1.0 - smoothstep(p.ts + 0.02, p.ts + 0.44, t))
+	return smoothstep(-p.tb * 0.06, p.tb * 0.34, t) * lerpf(0.86, 1.0, smoothstep(p.tb * 0.30, p.ts, t)) * (1.0 - smoothstep(p.ts + 0.01, p.ts + 0.24, t))      # al dispararse la cadera sube ya: si se queda abajo mientras las piernas se estiran, acaba en espagat
 static func carga(p: Pivote, t: float) -> float:
 	return smoothstep(p.tb * 0.40, p.ts, t) * (1.0 - smoothstep(p.ts, p.ts + 0.20, t))
 static func abre(p: Pivote, t: float) -> float:
@@ -80,7 +80,7 @@ func _derrapa(p: Pivote, o: Dictionary, t: float) -> Array:
 	var fu := "r" if p.lado > 0.0 else "l"
 	var sg := {"l": -1.0, "r": 1.0}
 	var tira := smoothstep(p.ts, p.ts + 0.12, t) * (1.0 - 0.30 * smoothstep(p.ts + 0.28, p.dur, t))        # el disparo: tronco tendido hacia delante
-	o.pelvis = Vector3(-0.10 - 0.50 * b - 0.24 * c - 0.62 * tira, 0, sg[de] * -0.24 * a)
+	o.pelvis = Vector3(-0.10 - 0.50 * b - 0.24 * c - 0.44 * tira, 0, sg[de] * -0.24 * a)
 	o.spine = Vector3(-0.08 - 0.30 * b - 0.50 * c - 0.22 * tira, giro + sg[fu] * (0.56 * a + 0.40 * c), sg[de] * (-0.24 * a - 0.12 * c))
 	o.neck = Vector3(0.06 + 0.42 * b + 0.54 * c + 0.52 * tira, cab - sg[fu] * (0.46 * a + 0.34 * c), 0)      # la cabeza arriba, mirando a donde va
 	# la mano de dentro baja al suelo con el codo blando y, al salir, sube a la frente mientras la otra tira atrás
@@ -89,7 +89,7 @@ func _derrapa(p: Pivote, o: Dictionary, t: float) -> Array:
 	o["shoulder_" + de] = Vector3(lerpf(lerpf(0.45, 1.55, mano), 1.15, atras), 0, sg[de] * lerpf(lerpf(0.62, 0.30, mano), 0.34, atras))
 	o["elbow_" + de] = Vector3(lerpf(lerpf(0.9, 0.75, mano), 1.75, atras), 0, 0)
 	# el otro se abre alto y atrás, contra la inercia; comprimido se recoge, y se lanza
-	o["shoulder_" + fu] = Vector3(lerpf(lerpf(0.1, -0.70, smoothstep(0.0, p.tb * 0.4, t)), -1.20, atras), 0, sg[fu] * lerpf(lerpf(0.45, 1.30, a / h), 0.42, maxf(atras, 0.55 * c)))
+	o["shoulder_" + fu] = Vector3(lerpf(lerpf(0.1, -1.15, smoothstep(0.0, p.tb * 0.4, t)), -1.20, atras), 0, sg[fu] * lerpf(lerpf(0.45, 1.30, a / h), 0.42, maxf(atras, 0.55 * c)))
 	o["elbow_" + fu] = Vector3(lerpf(lerpf(1.2, 0.85, a / h), 1.45, c), 0, 0)
 	for s in ["l", "r"]:
 		o["hip_" + s] = Vector3(1.2 if s == de else 0.2, 0, sg[s] * 0.16)
@@ -98,7 +98,7 @@ func _derrapa(p: Pivote, o: Dictionary, t: float) -> Array:
 	var fr := smoothstep(0.0, 0.11, t) * (1.0 - smoothstep(p.tb * 0.55, p.tb, t)) * h
 	var hacia := Basis(Vector3.UP, -ca) * Vector3.BACK      # (en el marco del cuerpo: contra la marcha)
 	var til := Basis(Vector3.UP.cross(hacia).normalized(), 0.44 * fr)
-	return [0.56 * b + 0.17 * c + 0.21 * tira * h, til]
+	return [0.49 * b + 0.12 * c + 0.06 * tira * h, til]      # la cadera baja, pero la rodilla de atrás no llega a tumbarse en el suelo
 
 ## Altura del suelo de verdad bajo un punto (rampas, bordillos); si ahí no hay suelo cercano, la del cuerpo
 func _suelo(rig: BodyRig, q: Vector3, tope: float) -> float:
@@ -119,7 +119,7 @@ func _pies_derrape(rig: BodyRig, p: Pivote, t: float) -> void:
 		var b := smoothstep(0.0, p.tb * 0.40, t) * h
 		var q := p.sitio(tq)
 		if s == de: q += f * lerpf(0.10, 0.14, b) + la * lerpf(0.13, 0.17, b)
-		else: q += -f * lerpf(0.26, lerpf(0.50, 0.34, ab), b) + la * lerpf(0.13, lerpf(0.26, 0.60, ab), b)
+		else: q += -f * lerpf(0.26, lerpf(0.38, 0.42, ab), b) + la * lerpf(0.13, lerpf(0.24, 0.76, ab), b)      # recogido: cerca, sobre la puntera, como en unos tacos (más lejos la tibia se tumbaba en el suelo)
 		var gy := _suelo(rig, q, 0.30)
 		var base: float = (gy if gy != INF else rig.ground_y) + BodyRig.SOLE + rig._talon(c)
 		var y := 0.0
@@ -170,7 +170,7 @@ func _pies_derrape(rig: BodyRig, p: Pivote, t: float) -> void:
 		var m := p.sitio(tq) + f * lerpf(0.46, 0.38, ab) + la * lerpf(0.20, 0.36, ab)
 		var gy := _suelo(rig, m, 0.22)
 		if gy == INF: return                                  # un hueco o un escalón alto: se queda en el aire, equilibrando
-		m.y = gy + 0.035
+		m.y = gy + 0.043
 		rig.human.hand_goals[de] = [rig.limb_end("h" + de).lerp(m, w), (la * 0.8 - f * 0.4 + Vector3.UP * 0.2).normalized(), (f * 0.75 + la * 0.65).normalized(), Vector3.DOWN, w]
 
 ## Pies: cada uno va de apoyo en apoyo; apoyado no se mueve, y al empujar levanta el talón
