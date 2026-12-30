@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dnm77d0nxjnca"
-path="res://.godot/imported/corteza_n.png-fb9f0a47b1612aa7e759a0c9cd8c333e.ctex"
+path.s3tc="res://.godot/imported/corteza_n.png-fb9f0a47b1612aa7e759a0c9cd8c333e.s3tc.ctex"
+path.etc2="res://.godot/imported/corteza_n.png-fb9f0a47b1612aa7e759a0c9cd8c333e.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/barcelona/mat/corteza_n.png"
-dest_files=["res://.godot/imported/corteza_n.png-fb9f0a47b1612aa7e759a0c9cd8c333e.ctex"]
+dest_files=["res://.godot/imported/corteza_n.png-fb9f0a47b1612aa7e759a0c9cd8c333e.s3tc.ctex", "res://.godot/imported/corteza_n.png-fb9f0a47b1612aa7e759a0c9cd8c333e.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

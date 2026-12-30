@@ -48,8 +48,8 @@ void fragment() {
 		if (q.x > 0.0 && q.y > 0.0 && q.x < 1.0 && q.y < 1.0) { re += textureLod(m_focos, q, lod).rgb * 2.2; }
 	}
 	re *= 6.0 / float(pasos) * encendido;
-	for (int i = 1; i <= 5; i++) {
-		float k = float(i * i) * 2.0; vec3 p = wp + R * k; vec4 a = textureLod(m_alto, en_mapa(p.xz), 0.0);
+	for (int i = 1; i <= (movil > 0.5 ? 2 : 5); i++) {
+		float k = float(i * i) * (movil > 0.5 ? 6.0 : 2.0); vec3 p = wp + R * k; vec4 a = textureLod(m_alto, en_mapa(p.xz), 0.0);
 		tapa = max(tapa, smoothstep(-1.0, 1.5, a.g * 100.0 - 10.0 - p.y));
 	}
 	float fr = 0.04 + 0.96 * pow(1.0 - clamp(dot(-V, N), 0.0, 1.0), 5.0);

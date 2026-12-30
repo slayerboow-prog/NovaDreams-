@@ -91,7 +91,7 @@ func _levanta() -> void:
 	game.apply_graphics()
 	if not Settings.is_mobile() and Settings.graphics_preset > 0:      # bordes limpios en ordenador; en el móvil cuesta demasiado
 		game.get_viewport().msaa_3d = Viewport.MSAA_4X if Settings.graphics_preset > 1 else Viewport.MSAA_2X
-	var ac := CanvasLayer.new()       # acabado de imagen por debajo de la interfaz
+	var ac := CanvasLayer.new()       # acabado de imagen por debajo de la interfaz (en el móvil no: copiar la pantalla cuesta)
 	ac.layer = -1
 	var rc := ColorRect.new()
 	rc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -101,7 +101,29 @@ func _levanta() -> void:
 	ms.set_shader_parameter("nitidez", 0.0 if Settings.is_mobile() else 0.42)      # en móvil sin nitidez: son cuatro lecturas más por píxel
 	rc.material = ms
 	ac.add_child(rc)
-	root.add_child(ac)
+	if Settings.is_mobile():          # móvil: la viñeta va como un degradado encima (no lee la pantalla, no cuesta); el color ya lo pone el entorno
+		ac.free()
+		var av := CanvasLayer.new()
+		av.layer = -1
+		var gr := Gradient.new()
+		gr.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+		gr.colors = PackedColorArray([Color(0, 0, 0, 0), Color(0, 0, 0, 0), Color(0, 0, 0, 0.20)])
+		var gt := GradientTexture2D.new()
+		gt.gradient = gr
+		gt.fill = GradientTexture2D.FILL_RADIAL
+		gt.fill_from = Vector2(0.5, 0.5)
+		gt.fill_to = Vector2(1.0, 1.0)
+		gt.width = 128
+		gt.height = 128
+		var tv := TextureRect.new()
+		tv.texture = gt
+		tv.stretch_mode = TextureRect.STRETCH_SCALE
+		tv.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		tv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		av.add_child(tv)
+		root.add_child(av)
+	else:
+		root.add_child(ac)
 	var s: DirectionalLight3D = game.sun
 	s.basis = Basis.looking_at(-(SOL_NOCHE if BcnDistrito.noche else SOL_TARDE).normalized())
 	s.light_color = Color(1.0, 0.60, 0.34) if BcnDistrito.noche else Color(1.0, 0.83, 0.60)
@@ -115,8 +137,11 @@ static func ambiente() -> Environment:
 	var n := BcnDistrito.noche
 	var e := Environment.new()
 	var m := PanoramaSkyMaterial.new()
-	m.panorama = load(BcnDistrito.DIR + ("mat/cielo_noche.hdr" if n else "mat/cielo.hdr"))
-	m.energy_multiplier = 0.55 if n else 1.05
+	var ligero := BcnDistrito.DIR + "mat/cielo_m.jpg"      # móvil: el mismo cielo en JPG (pesa la décima parte); si es de noche y no hay otro, también
+	var hdr := BcnDistrito.DIR + ("mat/cielo_noche.hdr" if n else "mat/cielo.hdr")
+	var usa_ligero := ResourceLoader.exists(ligero) and (Settings.is_mobile() or not ResourceLoader.exists(hdr))
+	m.panorama = load(ligero if usa_ligero else hdr)
+	m.energy_multiplier = (0.5 if n else 1.75) if usa_ligero else (0.55 if n else 1.05)
 	var sk := Sky.new()
 	sk.sky_material = m
 	sk.radiance_size = Sky.RADIANCE_SIZE_128

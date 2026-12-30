@@ -22,7 +22,8 @@ uniform float contraste = 1.0;
 uniform float propia = 0.0;          // luz propia (interiores encendidos)
 uniform float siempre = 0.0;        // edificios de fondo: ventanas pintadas también de cerca
 uniform float lejos = 0.0;          // 1: a lo lejos se pintan las ventanas (el detalle de verdad ya no está cargado)
-uniform float dibujo = 0.0;         // 1: esgrafiado de dos tonos, 2: mosaico hidráulico
+uniform float dibujo = 0.0;
+uniform vec2 lejos_d = vec2(95.0, 125.0);      // a qué distancia empiezan las ventanas pintadas (donde deja de dibujarse el detalle de verdad)         // 1: esgrafiado de dos tonos, 2: mosaico hidráulico
 varying vec3 wp;
 varying vec3 wn;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize(MODEL_NORMAL_MATRIX * NORMAL); }
@@ -41,7 +42,7 @@ void fragment() {
 	float r2 = texture(ruido, q * 0.21 + 0.3).g;
 	float r3 = texture(ruido, q * 0.9).b;
 	c /= media; c = mix(vec3(1.0), c, contraste);
-	float fino = dot(texture(ta, uv * 4.3 + 0.37).rgb / media, vec3(0.333)); c *= mix(1.0, clamp(0.55 + 0.45 * fino, 0.6, 1.35), (1.0 - smoothstep(4.0, 16.0, length(VERTEX))) * (1.0 - suave) * 0.8);
+	if (movil < 0.5) { float fino = dot(texture(ta, uv * 4.3 + 0.37).rgb / media, vec3(0.333)); c *= mix(1.0, clamp(0.55 + 0.45 * fino, 0.6, 1.35), (1.0 - smoothstep(4.0, 16.0, length(VERTEX))) * (1.0 - suave) * 0.8); }
 	c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))), gris) * tinte * pow(COLOR.rgb, vec3(1.45));
 	c *= 0.74 + 0.50 * r1;
 	float rough = clamp(n.z, 0.45, 1.0) * rugo;
@@ -73,7 +74,7 @@ void fragment() {
 		c = mix(vec3(0.80, 0.74, 0.62), vec3(0.42, 0.16, 0.12), e); c = mix(c, vec3(0.86, 0.78, 0.55), r); c = mix(c, vec3(0.16, 0.28, 0.34), es); c = mix(c, c * 0.6, b) * (0.8 + 0.4 * r2);
 	}
 	if (lejos > 0.5 && a.y < 0.5) {         // fachada pintada de los edificios lejanos: hueco con marco, cristal que refleja el cielo, persiana a medio bajar, balcón de hierro e imposta
-		float dl = max(siempre, smoothstep(95.0, 125.0, length(VERTEX)));
+		float dl = max(siempre, smoothstep(lejos_d.x, lejos_d.y, length(VERTEX)));
 		vec2 g = vec2(q.x / 2.7, wp.y / 3.2); vec2 f = fract(g) - 0.5; vec2 id = floor(g); float px = clamp(fwidth(g.x) + fwidth(g.y), 0.001, 0.2);
 		float h1 = fract(sin(dot(id, vec2(12.98, 78.2))) * 43758.5); float h2 = fract(h1 * 17.31 + 0.3); float h3 = fract(h1 * 5.77 + 0.7);
 		float w = (1.0 - smoothstep(0.17 - px, 0.17 + px, abs(f.x))) * (1.0 - smoothstep(0.30 - px, 0.30 + px, abs(f.y)));
@@ -127,7 +128,7 @@ void fragment() {
 	ALBEDO = c;
 	vec3 li = farolas(wp, wn); vec3 em = c * li * (0.55 + 0.45 * clamp(dot(N, normalize(vec3(wn.x, 0.55, wn.z))), 0.0, 1.0) * 1.3) + c * vec3(1.0, 0.72, 0.46) * propia * (0.35 + 1.6 / (1.0 + 0.55 * dot(fract(wp.xz / 4.2) - 0.5, fract(wp.xz / 4.2) - 0.5) * 17.6));
 	if (lejos > 0.5 && a.y < 0.5) {         // ventanas encendidas de los edificios lejanos
-		float dl = max(siempre, smoothstep(95.0, 125.0, length(VERTEX))); vec2 g = vec2(q.x / 2.7, wp.y / 3.2); vec2 f = fract(g) - 0.5;
+		float dl = max(siempre, smoothstep(lejos_d.x, lejos_d.y, length(VERTEX))); vec2 g = vec2(q.x / 2.7, wp.y / 3.2); vec2 f = fract(g) - 0.5;
 		float az = fract(sin(dot(floor(g), vec2(12.98, 78.2))) * 43758.5); em += vec3(1.0, 0.62, 0.30) * step(abs(f.x), 0.17) * step(abs(f.y), 0.30) * step(0.62, az) * dl * 0.8 * smoothstep(0.2, 1.0, encendido);
 	}
 	EMISSION = em;

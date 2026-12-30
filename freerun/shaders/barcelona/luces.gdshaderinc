@@ -2,7 +2,8 @@
 uniform sampler2D m_luz : source_color, filter_linear, repeat_disable;
 uniform sampler2D m_focos : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D m_alto : filter_linear, repeat_disable;
-uniform float encendido = 1.0;       // 1 = noche, 0.35 = tarde con las farolas recién encendidas
+uniform float encendido = 1.0;
+uniform float movil = 0.0;           // 1 = móvil: menos lecturas de textura por píxel       // 1 = noche, 0.35 = tarde con las farolas recién encendidas
 uniform vec3 mapa = vec3(0.0, 0.0, 1.0);
 vec2 en_mapa(vec2 p) { return (p - mapa.xy) / mapa.z; }
 float suelo_en(vec2 p) { return textureLod(m_alto, en_mapa(p), 0.0).r * 24.0 - 12.0; }
@@ -18,6 +19,7 @@ vec3 farolas(vec3 wp, vec3 wn) {
 // Cielo visible desde una pared: se mira a 3, 8 y 18 m hacia fuera qué altura tiene lo construido (mapa horneado)
 float cielo_pared(vec3 wp, vec3 wn) {
 	float v = 1.0; vec2 d = normalize(wn.xz + vec2(1e-4));
+	if (movil > 0.5) { float h = textureLod(m_alto, en_mapa(wp.xz + d * 7.0), 0.0).g * 100.0 - 10.0; return 1.0 - clamp((h - wp.y) / 12.0, 0.0, 1.0) * 0.72; }
 	for (int i = 0; i < 3; i++) {
 		float k = i == 0 ? 3.0 : (i == 1 ? 8.0 : 18.0);
 		float h = textureLod(m_alto, en_mapa(wp.xz + d * k), 0.0).g * 100.0 - 10.0;
@@ -28,6 +30,7 @@ float cielo_pared(vec3 wp, vec3 wn) {
 // Cielo visible desde el suelo: lo que tapan los edificios en cuatro direcciones
 float cielo_suelo(vec3 wp) {
 	float v = 0.0;
+	if (movil > 0.5) { return 0.85; }
 	for (int i = 0; i < 4; i++) {
 		vec2 d = i == 0 ? vec2(1.0, 0.0) : (i == 1 ? vec2(-1.0, 0.0) : (i == 2 ? vec2(0.0, 1.0) : vec2(0.0, -1.0)));
 		float h = textureLod(m_alto, en_mapa(wp.xz + d * 5.0), 0.0).g * 100.0 - 10.0;

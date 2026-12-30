@@ -45,6 +45,8 @@ const CHALLENGES := [
 const TRAIN := [
 	["arena", "ARENA\nFREERUN", "arena", "", "ffd21f", "circuit"],
 	["city", "EL CASCO", "casco", "", "7d6bff"],
+	["bcn", "BARCELONA\nEL GÒTIC", "bcn", "", "ffb347", "city"],
+	["bcn_forum", "BARCELONA\nEL FÒRUM", "bcn_forum", "", "3ad0ff", "beach"],
 	["industrial", "ZONA\nINDUSTRIAL", "freerun", "industrial", "ff9d3c"],
 	["beach", "PLAYA\nPARADISÍACA", "beach", "", "27c8ff"],
 	["gym", "GIMNASIO\nPARKOUR", "gym", "", "3ef08a"],
@@ -294,6 +296,9 @@ func _world_cb(w: Array) -> Callable:
 		if String(w[2]) == "casco":
 			_casco()
 			return
+		if String(w[2]) in ["bcn", "bcn_forum"]:
+			_barcelona(String(w[2]) == "bcn_forum")
+			return
 		ui.mode_selected.emit(String(w[2]))
 		if String(w[3]) != "" and ui.game:
 			ui.game.travel_to(String(w[3]))
@@ -306,6 +311,17 @@ func _casco() -> void:
 		ui.popup("No se ha podido descargar la ciudad. Revisa la conexión y vuelve a intentarlo.", KitUI.YEL)
 		return
 	CiudadRun.entrar(ui.game)
+
+## BARCELONA (datos reales de OpenStreetMap): El Gòtic y el Parc del Fòrum. En la web cada mapa va en su paquete
+## (barcelona_movil.pck / barcelona_pc.pck, barcelona_forum_*.pck) y se descarga la primera vez que se entra.
+func _barcelona(forum: bool) -> void:
+	if ui.game == null:
+		return
+	var prueba := "res://assets/barcelona/forum/s_f_f_base.glb" if forum else "res://assets/barcelona/s_f_f_base.glb"
+	if not await RuinasPaquete.traer_extra(ui, "barcelona_forum" if forum else "barcelona", "BARCELONA · EL FÒRUM" if forum else "BARCELONA · EL GÒTIC", prueba):
+		ui.popup("Barcelona no está disponible en este dispositivo o no se ha podido descargar. Revisa la conexión y vuelve a intentarlo.", KitUI.YEL)
+		return
+	BcnRun.entrar(ui.game, "forum" if forum else "")
 
 ## Arena FREERUN (entrenamiento libre): la arena de la imagen de referencia, sin cronómetro ni
 ## cuenta atrás: se entra y se practica libremente.

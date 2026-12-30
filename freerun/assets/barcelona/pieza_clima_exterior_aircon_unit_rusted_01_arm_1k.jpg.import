@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://d34eykjn8ddu7"
-path="res://.godot/imported/pieza_clima_exterior_aircon_unit_rusted_01_arm_1k.jpg-9ae0948cc39294af0439d00359b60f8d.ctex"
+path.s3tc="res://.godot/imported/pieza_clima_exterior_aircon_unit_rusted_01_arm_1k.jpg-9ae0948cc39294af0439d00359b60f8d.s3tc.ctex"
+path.etc2="res://.godot/imported/pieza_clima_exterior_aircon_unit_rusted_01_arm_1k.jpg-9ae0948cc39294af0439d00359b60f8d.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "9348f062445702ac2d8e1d0efeb0abe7"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/barcelona/pieza_clima_exterior_aircon_unit_rusted_01_arm_1k.jpg"
-dest_files=["res://.godot/imported/pieza_clima_exterior_aircon_unit_rusted_01_arm_1k.jpg-9ae0948cc39294af0439d00359b60f8d.ctex"]
+dest_files=["res://.godot/imported/pieza_clima_exterior_aircon_unit_rusted_01_arm_1k.jpg-9ae0948cc39294af0439d00359b60f8d.s3tc.ctex", "res://.godot/imported/pieza_clima_exterior_aircon_unit_rusted_01_arm_1k.jpg-9ae0948cc39294af0439d00359b60f8d.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
+process/size_limit=512
 detect_3d/compress_to=1

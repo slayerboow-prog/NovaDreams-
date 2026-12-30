@@ -11,6 +11,10 @@ func _ready() -> void:
 	add_child(g)
 	for i in 5: await get_tree().process_frame
 	var t := Time.get_ticks_msec()
+	print("¿está el mapa sin paquete? ", ResourceLoader.exists("res://assets/barcelona/s_f_f_base.glb"), " ", ResourceLoader.exists("res://assets/barcelona/forum/s_f_f_base.glb"))
+	for a_ in OS.get_cmdline_user_args():
+		if a_.begins_with("--pck="): print("paquete cargado: ", ProjectSettings.load_resource_pack(a_.substr(6), false), " · mapa dentro del juego antes de cargarlo: ", "ver línea anterior")
+	if "--movil" in OS.get_cmdline_user_args(): Settings._mobile = 1; Settings.graphics_preset = 0      # se comporta como en un móvil en calidad Baja
 	var r := BcnRun.entrar(g)
 	print("entrar ms ", Time.get_ticks_msec() - t)
 	g.ui.visible = false

@@ -105,3 +105,15 @@ Pruebas del atleta en la última versión (piloto automático que esquiva con ra
 - Tope de claridad en las fachadas: un revoco claro al sol ya no se quema hasta el blanco y conserva la textura. Sol de 2,3 a 2,15.
 - Árboles: la copa es más oscura por dentro y por abajo y el verde es menos chillón (`hoja.gdshader`).
 - Suelo usado: tapas de registro de fundición, parches de zanja, chicles, manchas grandes y mugre al pie de las paredes (`suelo.gdshader`). Escaparates: el cristal refleja el cielo y la silueta de las casas de enfrente (`aparador.gdshader`).
+
+## Versión para móvil y botón en el menú
+
+- **Menú**: en «Entrenamiento» hay dos tarjetas nuevas, BARCELONA · EL GÒTIC y BARCELONA · EL FÒRUM (`scripts/ui/kit_menu.gd`, `_barcelona()`).
+- **Paquetes aparte**, como Ruinas y VOR: el mapa no va en el juego base. `export_presets.cfg` tiene cuatro preajustes nuevos («Barcelona movil», «Barcelona PC», «Forum movil», «Forum PC») que generan `barcelona_movil.pck`, `barcelona_pc.pck`, `barcelona_forum_movil.pck` y `barcelona_forum_pc.pck`. `RuinasPaquete.traer_extra()` los descarga la primera vez. `tools/barcelona/preajustes.py freerun/` rehace las listas si cambian los sectores.
+- **Falta en el flujo de publicación** (`.github/workflows/freerun-android.yml`, fuera de `freerun/`, no lo toca esta sesión): cuatro líneas `--export-pack "Barcelona movil" export/web/barcelona_movil.pck`, etc., igual que las de Ruinas y VOR.
+- **Tamaños medidos** (Godot 4.5.1, `--export-pack`): Gòtic móvil 78,4 MB, Gòtic PC 103,1 MB, Fòrum móvil 57,2 MB, Fòrum PC 96,5 MB.
+- **Qué cambia en el móvil** (sin perder el estilo): el detalle de cada sector se pide a 52 m y se dibuja hasta 72 m (PC 78 y 140); a partir de ahí entran las ventanas pintadas (`lejos_d`); la Catedral conserva su detalle desde lejos; menos lecturas de textura por píxel en sombras y reflejos (`movil` en los sombreadores); la viñeta es un degradado fijo en vez de leer la pantalla; el cielo es un JPG (`cielo_m.jpg`, se genera con `tools/barcelona/cielo_movil.gd`); texturas comprimidas para la gráfica y las de los modelos CC0 a 512 px; datos de colisión en `.json.gz`. Se mantienen barrotes, molduras, coches detallados y farolas.
+- **Carga medida en modo móvil emulado** (PC sin GPU, `--movil` en las pruebas): calle 0,50 M de triángulos y 288 órdenes de dibujo (PC 0,94 M y 620); Catedral 0,64 M y 445 (PC 1,43 M y 954); tienda 0,23 M.
+- **Prueba de extremo a extremo**: juego empaquetado sin el mapa + paquete de móvil cargado aparte: el mapa no está antes de cargarlo, se carga, Gòtic muros 64 carreras 0 dentro/0 caídas y Fòrum Atajo 1 completo con salida a la calle. En modo móvil local: sectores 777 puntos sin huecos y los tres atajos del Gòtic completos.
+- **Sin probar**: en un iPhone o Android real (velocidad y memoria), el botón del menú pulsado a mano y la descarga real desde la web.
+- Aviso aparte para el juego base: con el preajuste «Web», `scripts/fx/pisoton.gd:80` precarga `assets/ruinas/tex/m_boulder_n.png`, que ese preajuste excluye; el paquete así exportado no compila al arrancar.

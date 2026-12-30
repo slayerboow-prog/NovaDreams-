@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://37435oibuxqi"
-path="res://.godot/imported/teja_n.png-70ff6ff2da6b3c26ddd7271a8dbd07ea.ctex"
+path.s3tc="res://.godot/imported/teja_n.png-70ff6ff2da6b3c26ddd7271a8dbd07ea.s3tc.ctex"
+path.etc2="res://.godot/imported/teja_n.png-70ff6ff2da6b3c26ddd7271a8dbd07ea.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/barcelona/mat/teja_n.png"
-dest_files=["res://.godot/imported/teja_n.png-70ff6ff2da6b3c26ddd7271a8dbd07ea.ctex"]
+dest_files=["res://.godot/imported/teja_n.png-70ff6ff2da6b3c26ddd7271a8dbd07ea.s3tc.ctex", "res://.godot/imported/teja_n.png-70ff6ff2da6b3c26ddd7271a8dbd07ea.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

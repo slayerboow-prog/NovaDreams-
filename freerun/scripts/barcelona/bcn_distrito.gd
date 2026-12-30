@@ -6,9 +6,11 @@ extends Node3D
 const DIR := "res://assets/barcelona/"
 ## carpeta de datos del lugar en curso (sectores, mapas): el Gòtic en DIR y los demás en su subcarpeta
 static var lugar := DIR
-const TEX := "res://assets/ruinas/tex/"
+const TEX := "res://assets/barcelona/mat/"      # (copia propia del ruido y la madera: en la web las Ruinas van en otro paquete)
 const DENTRO := 78.0                   # m del atleta al sector para pedir su detalle
 const FUERA := 105.0                   # y para soltarlo
+const DENTRO_MOVIL := 52.0             # en el móvil se pide más tarde y se suelta antes: menos sectores con detalle a la vez
+const FUERA_MOVIL := 74.0
 const CHOQUE := 40.0                   # la colisión, mucho antes de pisarla
 const CHOQUE_FUERA := 70.0
 ## [foto, tinte (color final en lineal), gris, repeticiones/m, relieve, revoco caído, mojado, rugosidad, metal, veta, suave, color medio de la foto, contraste]
@@ -35,6 +37,10 @@ static var noche := false
 static var _mapa := Vector3(0, 0, 1)
 static func _con_mapas(m: ShaderMaterial) -> ShaderMaterial:
 	m.set_shader_parameter("mapa", _mapa)
+	m.set_shader_parameter("movil", 1.0 if Settings.is_mobile() else 0.0)
+	if Settings.is_mobile():
+		m.set_shader_parameter("pasos", 2)          # reflejos del suelo con menos lecturas
+		m.set_shader_parameter("lejos_d", Vector2(56.0, 72.0))      # el detalle se quita a 72 m: ahí ya están las ventanas pintadas
 	m.set_shader_parameter("encendido", 1.0 if noche else 0.40)
 	m.set_shader_parameter("lluvia", 1.0 if noche else 0.45)
 	m.set_shader_parameter("m_luz", load(lugar + "mapa_luz.png"))
@@ -214,11 +220,14 @@ static func suelta_materiales() -> void:
 
 func monta(quien: Node3D) -> void:
 	atleta = quien
-	man = JSON.parse_string(FileAccess.get_file_as_string(lugar + "distrito.json"))
+	man = _json(lugar + "distrito.json")
 	_mapa = Vector3(man.mapa[0], man.mapa[1], man.mapa[2])
 	for s in man.sectores:
 		var k := Vector2i(int(s[0]), int(s[1]))
 		sectores.append(k)
+		for q in man.get("sitios", []):
+			if String(q.nombre).contains("Catedral") and _dist(k, Vector3(q.x, 0, q.z)) < 45.0:
+				_monu[k] = true
 		var f := lugar + "s_%d_%d_base.glb" % [k.x, k.y]
 		if ResourceLoader.exists(f):
 			var n: Node3D = (load(f) as PackedScene).instantiate()
@@ -257,7 +266,7 @@ func _viste(raiz: Node) -> void:
 			mi.visibility_range_end = 26.0 if movil else 38.0
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		elif "detalle" in n:
-			mi.visibility_range_end = 100.0 if movil else 140.0
+			mi.visibility_range_end = 72.0 if movil else 140.0
 		if "parkour" in n:
 			mi.visible = con_parkour
 
@@ -287,6 +296,22 @@ func _dist(k: Vector2i, p: Vector3) -> float:
 	var l := float(man.sector_m)
 	return Vector2(maxf(maxf(k.x * l - p.x, p.x - (k.x + 1) * l), 0.0), maxf(maxf(k.y * l - p.z, p.z - (k.y + 1) * l), 0.0)).length()
 
+## Datos de un sector o del distrito. En los paquetes de móvil van comprimidos (.json.gz): ocupan la cuarta parte.
+static func _json(f: String) -> Variant:
+	if FileAccess.file_exists(f + ".gz"):
+		return JSON.parse_string(FileAccess.get_file_as_bytes(f + ".gz").decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP).get_string_from_utf8())
+	return JSON.parse_string(FileAccess.get_file_as_string(f))
+
+var _movil := Settings.is_mobile()
+var _monu := {}                         # sectores con un monumento (la Catedral, el Pont del Bisbe…)
+## El detalle de un sector. En el móvil hay una versión más ligera (sin barrotes ni molduras pequeñas); si no está, la completa.
+func _fdet(k: Vector2i) -> String:
+	if _movil:
+		var m := lugar + "s_%d_%d_mov.glb" % [k.x, k.y]
+		if ResourceLoader.exists(m):
+			return m
+	return lugar + "s_%d_%d_det.glb" % [k.x, k.y]
+
 ## Reparte sectores alrededor de p. ya: todo de golpe (al entrar o al reaparecer lejos)
 func reparte(p: Vector3, ya := false) -> void:
 	if ya:
@@ -300,20 +325,21 @@ func reparte(p: Vector3, ya := false) -> void:
 		elif d > CHOQUE_FUERA and cuerpos.has(k):
 			cuerpos[k].queue_free()
 			cuerpos.erase(k)
-		var f := lugar + "s_%d_%d_det.glb" % [k.x, k.y]
-		if d < DENTRO and not detalle.has(k):
+		var f := _fdet(k)
+		var lejos_ := 1.9 if _movil and _monu.has(k) else 1.0      # los monumentos conservan su detalle desde más lejos también en el móvil
+		if d < (DENTRO_MOVIL if _movil else DENTRO) * lejos_ and not detalle.has(k):
 			if ya:
 				_pon(k, load(f) if ResourceLoader.exists(f) else null)
 			elif not _pide.has(k) and ResourceLoader.exists(f):
 				ResourceLoader.load_threaded_request(f)
 				_pide[k] = true
-		elif d > FUERA and detalle.has(k):
+		elif d > (FUERA_MOVIL if _movil else FUERA) * lejos_ and detalle.has(k):
 			if detalle[k]:
 				detalle[k].queue_free()
 				quitado.emit(k)
 			detalle.erase(k)
 	for k in _pide.keys():
-		var f := lugar + "s_%d_%d_det.glb" % [k.x, k.y]
+		var f := _fdet(k)
 		var e := ResourceLoader.load_threaded_get_status(f)
 		if e == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			continue
@@ -329,6 +355,9 @@ func _pon(k: Vector2i, ps: PackedScene) -> void:
 	var n: Node3D = ps.instantiate() if ps else null
 	if n:
 		_viste(n)
+		if _movil and _monu.has(k):
+			for mi: MeshInstance3D in n.find_children("*detalle*", "MeshInstance3D", true, false):
+				mi.visibility_range_end = 190.0
 		add_child(n)
 	if n:
 		_amuebla(n, k)
@@ -337,7 +366,7 @@ func _pon(k: Vector2i, ps: PackedScene) -> void:
 
 func _lee(k: Vector2i) -> Dictionary:
 	if not _datos.has(k):
-		_datos[k] = JSON.parse_string(FileAccess.get_file_as_string(lugar + "s_%d_%d.json" % [k.x, k.y]))
+		_datos[k] = _json(lugar + "s_%d_%d.json" % [k.x, k.y])
 	return _datos[k]
 
 ## Mobiliario repetido (una orden de dibujo por clase y sector) y cristales que se rompen

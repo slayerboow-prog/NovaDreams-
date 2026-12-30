@@ -7,9 +7,13 @@ for k in d.files:
     n, q = k.rsplit('|', 1)
     if q == 'v': s, capa, niv, mat = n.split('|'); g[(s, 'base' if niv in ('base', 'lejos', 'x') else 'det')].append((capa, niv, mat, n))
 SOLO = sys.argv[3].split(',') if len(sys.argv) > 3 else None
+MOVIL = bool(os.environ.get('MOVIL'))       # versión de móvil: solo el detalle de cada sector, sin el nivel «fino» (barrotes, molduras pequeñas), como s_X_Z_mov.glb
 tot = 0; PZ = {k.split('|')[0] for k in d.files if '|x|' in k}
 for (s, tipo), L in sorted(g.items()):
     if SOLO and s not in SOLO: continue
+    if MOVIL and (tipo != 'det' or s in PZ): continue
+    if MOVIL: L = [q for q in L if q[1] != 'fino']; tipo = 'mov'
+    if not L: continue
     objs = []; por = collections.defaultdict(list)
     for capa, niv, mat, n in L: por[f'{capa}_{niv}'].append((mat, n))
     for nom, ms in por.items():
@@ -31,4 +35,4 @@ for (s, tipo), L in sorted(g.items()):
     for o in objs: o.select_set(True)
     bpy.ops.export_scene.gltf(filepath=f'{out}/s_{s}_{tipo}.glb' if s not in PZ else f'{out}/pieza_{s}.glb', export_format='GLB', use_selection=True, export_yup=True, export_texcoords=True, export_normals=True, export_vertex_color='ACTIVE', export_materials='EXPORT', export_animations=False)
     for o in objs: bpy.data.objects.remove(o)
-print('triángulos exportados', tot, 'MB', sum(os.path.getsize(f'{out}/{f}') for f in os.listdir(out) if f.endswith('.glb'))/1e6)
+print('triángulos exportados', tot, 'MB', sum(os.path.getsize(f'{out}/{f}') for f in os.listdir(out) if f.endswith('_mov.glb' if MOVIL else '.glb'))/1e6)

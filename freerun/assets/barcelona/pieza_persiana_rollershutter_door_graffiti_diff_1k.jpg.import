@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://djasadr5aibnw"
-path="res://.godot/imported/pieza_persiana_rollershutter_door_graffiti_diff_1k.jpg-ebd9261d3bc8fd9fbf3b6c8c196f8956.ctex"
+path.s3tc="res://.godot/imported/pieza_persiana_rollershutter_door_graffiti_diff_1k.jpg-ebd9261d3bc8fd9fbf3b6c8c196f8956.s3tc.ctex"
+path.etc2="res://.godot/imported/pieza_persiana_rollershutter_door_graffiti_diff_1k.jpg-ebd9261d3bc8fd9fbf3b6c8c196f8956.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "401c1c596709e75ad0d55e5f3f3d20d1"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/barcelona/pieza_persiana_rollershutter_door_graffiti_diff_1k.jpg"
-dest_files=["res://.godot/imported/pieza_persiana_rollershutter_door_graffiti_diff_1k.jpg-ebd9261d3bc8fd9fbf3b6c8c196f8956.ctex"]
+dest_files=["res://.godot/imported/pieza_persiana_rollershutter_door_graffiti_diff_1k.jpg-ebd9261d3bc8fd9fbf3b6c8c196f8956.s3tc.ctex", "res://.godot/imported/pieza_persiana_rollershutter_door_graffiti_diff_1k.jpg-ebd9261d3bc8fd9fbf3b6c8c196f8956.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
+process/size_limit=512
 detect_3d/compress_to=1

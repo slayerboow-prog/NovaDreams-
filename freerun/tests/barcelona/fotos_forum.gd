@@ -9,6 +9,10 @@ func _ready() -> void:
 	RenderingServer.render_loop_enabled = false       # requiere --fixed-fps
 	var g: Node = load("res://scenes/main.tscn").instantiate(); add_child(g)
 	for i in 10: await get_tree().process_frame
+	print("¿está el mapa sin paquete? ", ResourceLoader.exists("res://assets/barcelona/s_f_f_base.glb"), " ", ResourceLoader.exists("res://assets/barcelona/forum/s_f_f_base.glb"))
+	for a_ in OS.get_cmdline_user_args():
+		if a_.begins_with("--pck="): print("paquete cargado: ", ProjectSettings.load_resource_pack(a_.substr(6), false), " · mapa dentro del juego antes de cargarlo: ", "ver línea anterior")
+	if "--movil" in OS.get_cmdline_user_args(): Settings._mobile = 1; Settings.graphics_preset = 0      # se comporta como en un móvil en calidad Baja
 	var r := BcnRun.entrar(g, "forum"); g.ui.visible = false; g.player.visible = false; r.distrito.atleta = null
 	var cam := Camera3D.new(); cam.fov = 68; cam.far = 2000; add_child(cam)
 	var m: Dictionary = r.distrito.man; var S := {}

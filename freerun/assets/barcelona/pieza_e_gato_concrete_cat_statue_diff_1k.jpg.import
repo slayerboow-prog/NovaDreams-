@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dxdxinjb4gdvl"
-path="res://.godot/imported/pieza_e_gato_concrete_cat_statue_diff_1k.jpg-7c1c67e7a602a64073a7f89fca6dcd2e.ctex"
+path.s3tc="res://.godot/imported/pieza_e_gato_concrete_cat_statue_diff_1k.jpg-7c1c67e7a602a64073a7f89fca6dcd2e.s3tc.ctex"
+path.etc2="res://.godot/imported/pieza_e_gato_concrete_cat_statue_diff_1k.jpg-7c1c67e7a602a64073a7f89fca6dcd2e.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "9072fea6da25ea0b9e957e688a9feebc"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/barcelona/pieza_e_gato_concrete_cat_statue_diff_1k.jpg"
-dest_files=["res://.godot/imported/pieza_e_gato_concrete_cat_statue_diff_1k.jpg-7c1c67e7a602a64073a7f89fca6dcd2e.ctex"]
+dest_files=["res://.godot/imported/pieza_e_gato_concrete_cat_statue_diff_1k.jpg-7c1c67e7a602a64073a7f89fca6dcd2e.s3tc.ctex", "res://.godot/imported/pieza_e_gato_concrete_cat_statue_diff_1k.jpg-7c1c67e7a602a64073a7f89fca6dcd2e.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -39,5 +41,5 @@ process/premult_alpha=false
 process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
-process/size_limit=0
+process/size_limit=512
 detect_3d/compress_to=1
