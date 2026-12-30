@@ -1163,6 +1163,28 @@ func _senala(dt: float) -> void:
 		var m := skeleton.get_bone_global_pose(mi)
 		q = Quaternion((m.origin - h.origin).normalized(), (meta - h.origin).normalized())
 		skeleton.set_bone_global_pose(hi, Transform3D(Basis(Quaternion.IDENTITY.slerp(q, w)) * h.basis, h.origin))
+	# La palma mira al suelo (un poco hacia dentro), como al señalar de verdad: sin esto el brazo llegaba retorcido, palma arriba.
+	# El giro se reparte entre brazo, antebrazo y muñeca para que ninguna articulación lo cargue entera.
+	var ii := skeleton.find_bone("index_01_" + senala_lado)
+	var pi_ := skeleton.find_bone("pinky_01_" + senala_lado)
+	if mi < 0 or ii < 0 or pi_ < 0: return
+	var rf := _reposo_global(mi).origin - _reposo_global(hi).origin
+	var signo := signf(rf.cross(_reposo_global(pi_).origin - _reposo_global(ii).origin).dot(Vector3.DOWN))      # en reposo la palma mira abajo
+	if signo == 0.0: signo = 1.0
+	for parte: Array in [[ui, 0.40], [li, 0.42], [hi, 0.18]]:
+		h = skeleton.get_bone_global_pose(hi)
+		var eje := (h.origin - skeleton.get_bone_global_pose(ui).origin).normalized()
+		var f := skeleton.get_bone_global_pose(mi).origin - h.origin
+		var n := f.cross(skeleton.get_bone_global_pose(pi_).origin - skeleton.get_bone_global_pose(ii).origin) * signo
+		n = (n - eje * n.dot(eje)).normalized()
+		var dentro := Vector3.RIGHT * (1.0 if senala_lado == "r" else -1.0) * -0.25
+		var quiero := Vector3.DOWN + dentro
+		quiero = (quiero - eje * quiero.dot(eje)).normalized()
+		if n.length() < 0.5 or quiero.length() < 0.5: return
+		var ang := n.signed_angle_to(quiero, eje)
+		var b0 := skeleton.get_bone_global_pose(parte[0])
+		var resto := 1.0 if parte[0] == hi else float(parte[1]) / (1.0 if parte[0] == ui else 0.60)
+		skeleton.set_bone_global_pose(parte[0], Transform3D(Basis(eje, ang * resto * w) * b0.basis, b0.origin))
 
 ## La cabeza de las capturas cabecea y se ladea más de lo que una persona hace hablando de pie: aquí se le deja una parte y un
 ## tope respecto al pecho, repartido entre cuello y cabeza. Los gestos que son de cabeza (asentir, reverencia, mirar) no se tocan.
