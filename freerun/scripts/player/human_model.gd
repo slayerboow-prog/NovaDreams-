@@ -1125,7 +1125,44 @@ func _dedos_de_acto(sd: String, dt: float) -> Array:
 	for k in 5:
 		var vive := 0.045 * sin(t * (0.61 + 0.13 * k) + k * 1.9) + 0.020 * sin(t * 1.7 + k)
 		dedos.append(clampf((float(base[k]) + vive) * (1.0 - 0.70 * pow(abre, 0.75 + 0.18 * k)), 0.015, 0.9))      # el índice se estira antes; el meñique, el último
+	if _senala_w > 0.01 and sd == senala_lado:                              # señalando: índice recto, los demás recogidos, el pulgar encima
+		var pose := [0.02, 0.78, 0.82, 0.84, 0.55]
+		for k in 5: dedos[k] = lerpf(float(dedos[k]), float(pose[k]), _senala_w)
 	return dedos
+
+## Señalar: en la biblioteca de capturas no hay ningún gesto de señalar de verdad, así que el brazo se lleva aquí hacia el
+## punto del mundo que diga la escena (`senala_a`), con el índice estirado. Vale encima de cualquier gesto de pie.
+var senala_a = null                        # Vector3 del mundo, o null = no señala
+var senala_lado := "r"
+var _senala_w := 0.0
+var _senala_p := Vector3.ZERO
+func _senala(dt: float) -> void:
+	if senala_a != null: _senala_p = senala_a
+	var quiere := 1.0 if senala_a != null else 0.0
+	_senala_w = lerpf(_senala_w, quiere, 1.0 - exp(-dt * (5.5 if quiere > _senala_w else 3.5)))
+	if _senala_w < 0.01: return
+	var ui := skeleton.find_bone("upperarm_" + senala_lado)
+	var li := skeleton.find_bone("lowerarm_" + senala_lado)
+	var hi := skeleton.find_bone("hand_" + senala_lado)
+	var mi := skeleton.find_bone("middle_01_" + senala_lado)
+	if ui < 0 or li < 0 or hi < 0: return
+	var w := smoothstep(0.0, 1.0, _senala_w)
+	var meta := skeleton.global_transform.affine_inverse() * _senala_p
+	var u := skeleton.get_bone_global_pose(ui)
+	var dir := (meta - u.origin).normalized()
+	dir = (dir + Vector3.DOWN * 0.10).normalized()                             # el brazo queda un poco por debajo de la línea del ojo
+	var l := skeleton.get_bone_global_pose(li)
+	var q := Quaternion((l.origin - u.origin).normalized(), dir)
+	skeleton.set_bone_global_pose(ui, Transform3D(Basis(Quaternion.IDENTITY.slerp(q, w)) * u.basis, u.origin))
+	l = skeleton.get_bone_global_pose(li)
+	var h := skeleton.get_bone_global_pose(hi)
+	q = Quaternion((h.origin - l.origin).normalized(), (dir + Vector3.UP * 0.12).normalized())      # el codo no llega a bloquearse
+	skeleton.set_bone_global_pose(li, Transform3D(Basis(Quaternion.IDENTITY.slerp(q, w)) * l.basis, l.origin))
+	if mi >= 0:
+		h = skeleton.get_bone_global_pose(hi)
+		var m := skeleton.get_bone_global_pose(mi)
+		q = Quaternion((m.origin - h.origin).normalized(), (meta - h.origin).normalized())
+		skeleton.set_bone_global_pose(hi, Transform3D(Basis(Quaternion.IDENTITY.slerp(q, w)) * h.basis, h.origin))
 
 ## La cabeza de las capturas cabecea y se ladea más de lo que una persona hace hablando de pie: aquí se le deja una parte y un
 ## tope respecto al pecho, repartido entre cuello y cabeza. Los gestos que son de cabeza (asentir, reverencia, mirar) no se tocan.
@@ -1236,6 +1273,7 @@ func _estira_piernas() -> void:
 
 func pule_acto(con_dedos := false) -> void:
 	if skeleton == null: return
+	_senala(get_process_delta_time())
 	if con_dedos: _dedos_acto_pon()
 	_estira_piernas()
 	_calma_claviculas()
