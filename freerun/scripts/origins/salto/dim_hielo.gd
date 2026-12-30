@@ -11,6 +11,7 @@ const PUERTAS := [[-66.0, Y1], [-77.0, Y1], [-134.0, Y2]]
 var frente := 40.0                        # por dónde va el alud (z)
 var suelto := false
 var _alud: Node3D
+var _atras := 0.0                         # s que le quedan al plano mirando atrás
 var _nieve: CPUParticles3D
 var _r := RandomNumberGenerator.new()
 
@@ -171,13 +172,15 @@ func _haz_alud() -> void:
 	add_child(_alud)
 	var s := SphereMesh.new()
 	s.radius = 1.0; s.height = 2.0; s.radial_segments = 14; s.rings = 7
-	for i in 22:
+	for i in 40:
 		var m := MeshInstance3D.new()
 		m.mesh = s
 		m.material_override = DimObra.mat("nieve")
-		var g := _r.randf_range(3.5, 8.0)
+		# delante, bolas del tamaño de una casa; detrás y encima, las de la ladera entera: tapa el cielo
+		var lejos := i >= 22
+		var g := _r.randf_range(9.0, 22.0) if lejos else _r.randf_range(3.5, 8.0)
 		m.scale = Vector3(g, g * _r.randf_range(0.7, 1.0), g)
-		m.position = Vector3(_r.randf_range(-9.0, 9.0), _r.randf_range(0.0, 9.0), _r.randf_range(0.0, 16.0))
+		m.position = Vector3(_r.randf_range(-26.0, 26.0), _r.randf_range(6.0, 46.0), _r.randf_range(14.0, 46.0)) if lejos else Vector3(_r.randf_range(-9.0, 9.0), _r.randf_range(0.0, 9.0), _r.randf_range(0.0, 16.0))
 		m.set_meta("p", m.position)
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_alud.add_child(m)
@@ -185,6 +188,7 @@ func _haz_alud() -> void:
 
 func rehace() -> void:
 	suelto = false
+	_atras = 0.0
 	frente = 40.0
 	_alud.visible = false
 
@@ -200,7 +204,16 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 			_alud.visible = true
 			run.tiembla(1.0, 0.7)
 			run.charla.di("s_alud")
+			_atras = 2.1
 		return
+	# al soltarse la ladera, la cámara se pone delante y mira atrás un momento: se ve venir la montaña entera
+	if _atras > 0.0:
+		_atras -= dt / maxf(Engine.time_scale, 0.05)
+		if _atras > 0.0 and run._at.is_empty() and run._pre.is_empty():
+			run.camara(p + Vector3(1.6, 1.1, -6.5), p + Vector3(0.0, 5.5, 14.0), 66.0, 5.0, dt)
+		else:
+			_atras = 0.0
+			run.camara_fuera()
 	var d := frente - p.z
 	frente -= dt * (11.0 if d > 34.0 else lerpf(2.8, 6.2, clampf((d - 6.0) / 20.0, 0.0, 1.0)))
 	_alud.position = Vector3(0, _suelo(frente), frente)

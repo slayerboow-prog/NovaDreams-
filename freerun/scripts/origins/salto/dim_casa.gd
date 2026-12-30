@@ -6,6 +6,7 @@ extends Dimension
 var vuelta := false                    # la segunda vez: ya no hay portal
 var _lampara: Node3D
 var _t := 0.0
+var _humo: Array = []
 const CREMA := Color(0.86, 0.80, 0.68)
 
 func levanta() -> void:
@@ -111,6 +112,28 @@ func levanta() -> void:
 		cu.caja(Vector3(0, 0.09, -2.4), Vector3(0.186, 0.02, 0.186), "signo", false, DimObra.brillo(Color(0.55, 0.30, 1.0), 1.6), Basis(Vector3.UP, 0.5))
 		cu.acaba()
 		luz(Vector3(0, 0.5, -2.4), Color(0.55, 0.30, 1.0), 1.2, 4.0)
+		# el café de antes de irse, en un taburete que ha quedado en pie: todavía echa humo
+		var kf := DimObra.new(self)
+		kf.b(0.62, 0.0, -1.62, 1.06, 0.46, -1.18, "madera", true, Color(0.5, 0.36, 0.26))
+		kf.cil(Vector3(0.84, 0.53, -1.40), 0.07, 0.14, "luz", false, Basis(), 14, 0.06, DimObra.brillo(Color(0.92, 0.90, 0.86), 0.35))
+		kf.cil(Vector3(0.84, 0.598, -1.40), 0.058, 0.006, "luz", false, Basis(), 14, 0.058, DimObra.brillo(Color(0.16, 0.08, 0.04), 0.2))
+		kf.caja(Vector3(0.93, 0.53, -1.40), Vector3(0.05, 0.08, 0.02), "luz", false, DimObra.brillo(Color(0.92, 0.90, 0.86), 0.35))
+		kf.acaba()
+		luz(Vector3(0.84, 1.0, -1.1), Color(1.0, 0.82, 0.6), 0.9, 2.6)
+		var mh := StandardMaterial3D.new()
+		mh.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mh.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mh.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		mh.albedo_texture = _mota_humo()
+		mh.vertex_color_use_as_albedo = true
+		for i in 7:
+			var q := MeshInstance3D.new()
+			var qm := QuadMesh.new(); qm.size = Vector2(0.22, 0.22)
+			q.mesh = qm
+			q.material_override = mh.duplicate()
+			q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(q)
+			_humo.append(q)
 	ambiente({"alto": Vector3(0.010, 0.014, 0.040), "medio": Vector3(0.05, 0.05, 0.11), "bajo": Vector3(0.30, 0.16, 0.10), "suelo": Vector3(0.02, 0.02, 0.03),
 		"sol_a": Vector3(-0.5, 0.5, 1.0), "sol_a_c": Vector3(0.8, 0.85, 1.0), "sol_a_t": 0.022, "estrellas": 0.5, "nubes": 0.6, "nube_c": Vector3(0.30, 0.22, 0.22)},
 		Color(0.42, 0.44, 0.62), 0.55, Color(0.10, 0.09, 0.14), 0.002)
@@ -147,4 +170,23 @@ func _ciudad(r: RandomNumberGenerator) -> void:
 
 func vive(dt: float, _p: Vector3, _run: SaltoRun) -> void:
 	_t += dt
+	for i in _humo.size():                                   # el humo del café: sube ondeando, se abre y se pierde
+		var u := fposmod(_t * 0.32 + i / float(_humo.size()), 1.0)
+		var q: MeshInstance3D = _humo[i]
+		q.position = Vector3(0.84 + sin(u * 5.0 + i * 1.7) * 0.05 * u, 0.62 + u * 0.75, -1.40 + cos(u * 4.0 + i) * 0.04 * u)
+		q.scale = Vector3.ONE * (0.5 + u * 1.9)
+		(q.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.97, 0.92, 0.42 * sin(u * PI) * (1.0 - u * 0.4))
 	_lampara.rotation = Vector3(sin(_t * 1.9) * 0.34, 0, cos(_t * 1.45) * 0.22) * exp(-_t * 0.07)
+
+## Una mota blanda (blanca en el centro, nada en el borde) para el humo
+static func _mota_humo() -> Texture2D:
+	var g := Gradient.new()
+	g.set_color(0, Color(1, 1, 1, 1))
+	g.set_color(1, Color(1, 1, 1, 0))
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	t.width = 64; t.height = 64
+	return t

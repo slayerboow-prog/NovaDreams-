@@ -676,6 +676,7 @@ func _peligros(dt: float, p: Vector3, run: SaltoRun) -> void:
 					q.erase("n")
 					if Tesoro.gana(run.game, [String(q.id)]) > 0:
 						run.hud.flash("+1 PRECURSOR")
+						run.son("precursor", [], 0.8)
 					else:
 						run._sfx("chime", 0.7, 1.2)
 					_oro = maxf(_oro, 0.7)
@@ -715,7 +716,7 @@ func _choca(run: SaltoRun, desde: Vector3, f: float) -> void:
 	pl.velocity.x = fuera.x * 8.0
 	pl.velocity.z = fuera.z * 8.0
 	run.tiembla(0.9 * f, 1.3)
-	run._sfx("cristal", 1.0, 1.4)
+	run.son("choque", ["cristal", 1.0, 1.4])
 	run.destello(0.8 * f, 0.4)
 	run.hud.flash("¡GOLPE!")
 	run.charla.di("s_choque", true)
@@ -735,9 +736,15 @@ func _suena(dt: float, rapidez: float) -> void:
 func _estalla(run: SaltoRun) -> void:
 	_nova += 1
 	_nova_t = 0.0
-	_cielo.set_shader_parameter("nova_d", Vector3(0.45 if _nova == 1 else -0.5, -0.25 if variante == 0 else 0.15, -1.0))
+	# estalla donde se está mirando, un poco a un lado y arriba: lo que se nombra tiene que verse, y grande
+	var cam := get_viewport().get_camera_3d()
+	var hacia := Vector3(0.45 if _nova == 1 else -0.5, -0.25 if variante == 0 else 0.15, -1.0)
+	if cam != null:
+		var bc := cam.global_transform.basis
+		hacia = -bc.z + bc.x * (0.30 if _nova % 2 == 1 else -0.30) + bc.y * 0.20
+	_cielo.set_shader_parameter("nova_d", hacia.normalized())
 	run.tiembla(1.0, 0.45)
-	run._sfx("cristal", 0.8, 0.4)
+	run.son("estrella", ["cristal", 0.8, 0.4])
 	run.destello(0.8, 0.9)
 	if _nova == 1 and variante == 0:
 		run.charla.di("s_nova")

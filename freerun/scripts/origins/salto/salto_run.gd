@@ -100,6 +100,7 @@ static func entrar(g: Node) -> SaltoRun:
 	s._go(s.cp)
 	s.hud.objective(s.act.titulo, s.act.meta)
 	s.titulo.muestra("EL PISO DE SEBASTIÁN", "EL SALTO ENTRE UNIVERSOS")
+	s.son("titulo", [], 0.8)
 	s.charla.di("s_casa")
 	var st := hecho().duplicate(true)
 	st.veces = int(st.get("veces", 0)) + 1
@@ -357,8 +358,7 @@ func _mira_portal(p: Vector3) -> void:
 	var d := portal.global_position.distance_to(c)
 	if not portal.abierto and d < act.abre_a:
 		portal.abrir()
-		_sfx("cristal", 1.0, 0.62)
-		_sfx("whoosh", 0.8, 0.5)
+		son("portal_abre", ["cristal", 1.0, 0.62, "whoosh", 0.8, 0.5])
 		hud.shake(0.35)
 	var cam := game.get_viewport().get_camera_3d()
 	var pinta: bool = portal.abierto and portal.ve > 0.0 and cam != null and portal.lado(cam.global_position) > -0.5 and d < 160.0
@@ -419,8 +419,7 @@ func _cruza() -> void:
 	t.tween_method(func(x: float): _fl.set_shader_parameter("fuerza", x), 1.0, 0.0, 0.55).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 	if not grande:
 		t.tween_method(func(x: float): _fl.set_shader_parameter("lleno", x), 1.0, 0.0, 0.5).set_ease(Tween.EASE_IN)
-	_sfx("cristal", 1.0, 0.8)
-	_sfx("whoosh", 1.0, 0.7)
+	son("portal_cruza", ["cristal", 1.0, 0.8, "whoosh", 1.0, 0.7])
 	hud.shake(0.5)
 	Settings.vibrate(60)
 	cp = _control(0)
@@ -450,7 +449,7 @@ func _acaba() -> void:
 		SaveData.add_coins(MONEDAS)
 		SaveData.add_xp(PX)
 	SaveData.save()
-	_sfx("chime", 0.9, 1.2)
+	son("completado", ["chime", 0.9, 1.2])
 	titulo.muestra("COMPLETADO", "EL SALTO ENTRE UNIVERSOS", "+%d MONEDAS · +%d XP" % [MONEDAS, PX] if primera else "", 5.5)
 	hud.objective("OTRA VEZ EN CASA", "Sal al menú cuando quieras")
 
@@ -514,6 +513,7 @@ func pre_entrada(dt: float, falta := 0.0, hay_suelo := true) -> void:
 		var t := maxf(falta, 0.0) / v + (-v + sqrt(v * v + 2.0 * g * h)) / g
 		if t <= T_MORTAL:
 			_pre.mortal = true
+			son("mortal_entrada", [], 0.9)
 			if player.has_method("entrada_heroe"):
 				player.call("entrada_heroe")
 			else:
@@ -605,7 +605,7 @@ func _aterriza(dt: float) -> void:
 			im.global_position = pie
 			im.monta(String(_at.mat), _at.polvo, bool(_at.brilla), 11 + cruces)
 			tiembla(1.0, 0.6)
-			_sfx("land", 1.0, 0.6)
+			son("aterriza", ["land", 1.0, 0.6])
 			destello(0.6, 0.6)
 			Engine.time_scale = 0.22
 		return
@@ -617,6 +617,14 @@ func _aterriza(dt: float) -> void:
 	if _at.t > 1.5 or (_at.t > 0.5 and player.state == PlayerController.State.GROUND and player.velocity.length() > 2.5):
 		_fin_aterrizaje()
 		camara_fuera()
+
+## Un momento de la misión que suena: con su archivo propio si lo hay (SaltoSonido); si no, con los sonidos de siempre
+## (`de_siempre`: [nombre, volumen, tono, …] de tres en tres).
+func son(momento: String, de_siempre: Array = [], vol := 1.0) -> void:
+	if SaltoSonido.toca(root, momento, vol):
+		return
+	for i in range(0, de_siempre.size() - 2, 3):
+		_sfx(String(de_siempre[i]), float(de_siempre[i + 1]), float(de_siempre[i + 2]))
 
 ## Fogonazo por los bordes de la pantalla
 func destello(f: float, dura := 0.5) -> void:

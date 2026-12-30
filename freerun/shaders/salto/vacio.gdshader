@@ -96,7 +96,7 @@ void sky() {
 	c = agujero(d, hoyo_d, hoyo_r, TIME, c);
 	if (nova > 0.001) {
 		float a2 = acos(clamp(dot(d, normalize(nova_d)), -1.0, 1.0));
-		c += vec3(1.0, 0.90, 0.78) * (exp(-pow((a2 - nova * 1.7) * 8.0, 2.0)) * 3.0 + exp(-a2 * 4.0) * 2.5 + 0.25) * (1.0 - nova);
+		c += vec3(1.0, 0.90, 0.78) * (exp(-pow((a2 - nova * 1.7) * 8.0, 2.0)) * 3.0 + exp(-pow((a2 - nova * 0.9) * 11.0, 2.0)) * 1.6 + exp(-a2 * 3.0) * 3.2 + exp(-a2 * 14.0) * 6.0 * (1.0 - nova) + 0.25) * (1.0 - nova);
 	}
 	COLOR = c;
 }

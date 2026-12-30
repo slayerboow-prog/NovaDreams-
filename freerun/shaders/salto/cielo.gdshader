@@ -58,10 +58,13 @@ void sky() {
 	}
 	c += sol(d, sol_a, sol_a_c, sol_a_t);
 	if (sol_b_t > 0.0) c += sol(d, sol_b, sol_b_c, sol_b_t);
+	// los discos de los soles no los tapa ninguna nube: tienen que verse enteros
+	float disco = smoothstep(sol_a_t * 1.25, sol_a_t * 0.9, acos(clamp(dot(d, normalize(sol_a)), -1.0, 1.0)));
+	if (sol_b_t > 0.0) disco = max(disco, smoothstep(sol_b_t * 1.25, sol_b_t * 0.9, acos(clamp(dot(d, normalize(sol_b)), -1.0, 1.0))));
 	if (nubes > 0.0 && y > 0.005) {
 		vec2 q = d.xz / (y + 0.12) * 0.11 + TIME * 0.0005;
 		float n = texture(ruido, q).r * 0.6 + texture(ruido, q * 2.9 + 0.3).g * 0.4;
-		float k = smoothstep(0.50 - nubes * 0.12, 0.80, n) * smoothstep(0.01, 0.16, y) * nubes;
+		float k = smoothstep(0.50 - nubes * 0.12, 0.80, n) * smoothstep(0.01, 0.16, y) * nubes * (1.0 - disco);
 		float s = max(dot(d, normalize(sol_a)), 0.0);
 		c = mix(c, mix(medio * 0.55, nube_c * (0.55 + 1.1 * pow(s, 4.0)), 0.35 + 0.65 * (1.0 - smoothstep(0.0, 0.45, y))), k);
 	}
