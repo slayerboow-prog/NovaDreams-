@@ -233,6 +233,7 @@ func _ruins_cb() -> Callable:
 	return func():
 		if ui.game == null:
 			return
+		Companero.suelta()
 		if not await RuinasPaquete.traer(self):
 			ui.popup("No se han podido descargar las Ruinas. Revisa la conexión y vuelve a intentarlo.", KitUI.YEL)
 			return

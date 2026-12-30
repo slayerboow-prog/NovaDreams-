@@ -32,6 +32,18 @@ func _ready() -> void:
 	var j: HumanModel = game.rig.human
 	check("el jugador sigue siendo el atleta de todos", not j.mio and HumanModel.modelo == antes and AtletaMirada.mio == j.mirada, "%s %s" % [j.mio, HumanModel.modelo])
 	var sk: Skeleton3D = h.skeleton
-	check("comparte esqueleto con el jugador (copia sus posturas hueso a hueso)", sk.get_bone_count() == j.skeleton.get_bone_count(), "%d %d" % [sk.get_bone_count(), j.skeleton.get_bone_count()])
+	check("tiene los mismos huesos que el jugador", sk.get_bone_count() == j.skeleton.get_bone_count(), "%d %d" % [sk.get_bone_count(), j.skeleton.get_bone_count()])
+	# copia los giros del jugador pero con sus propias medidas: ni el cuello estirado ni los hombros abiertos
+	var mal := []
+	for b: String in ["neck_01", "Head", "upperarm_l", "upperarm_r", "clavicle_l", "clavicle_r"]:
+		var i := sk.find_bone(b)
+		var suyo: Vector3 = sk.get_bone_rest(i).origin
+		if h.pro and HumanModel.CUELLO.has(b): suyo -= suyo.normalized() * float(HumanModel.CUELLO[b])
+		if sk.get_bone_pose_position(i).distance_to(suyo) > 0.001: mal.append("%s %.3f" % [b, sk.get_bone_pose_position(i).distance_to(suyo)])
+	check("cuello y hombros con sus propias medidas", mal.is_empty(), str(mal))
+	var quieto := 0
+	for i in sk.get_bone_count():
+		if sk.get_bone_pose_rotation(i).is_equal_approx(sk.get_bone_rest(i).basis.get_rotation_quaternion()): quieto += 1
+	check("no está en la postura de reposo: sigue al jugador", quieto < sk.get_bone_count() / 2, "%d de %d huesos sin girar" % [quieto, sk.get_bone_count()])
 	print("%d/%d pruebas superadas" % [_ok, _n])
 	get_tree().quit(0 if _ok == _n else 1)

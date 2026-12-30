@@ -43,12 +43,17 @@ const PIEZAS := ["atleta.glb", "arrugas.png", "camiseta_m.png", "camiseta_n.png"
 	"shaders/atleta_pelo.gdshader", "shaders/atleta_pestana.gdshader", "shaders/atleta_piel.gdshader", "shaders/atleta_tela.gdshader", "zapatilla.jpg",
 	"zapatilla_m.jpg", "zapatilla_n.jpg"]
 
+## Antes de bajar otra región grande: suelta el modelo (en el navegador la memoria es justa). Al volver a una misión suya se baja de nuevo.
+static func suelta() -> void:
+	_vivo.clear()
+
 static func listo() -> bool:
 	return ResourceLoader.exists(HumanModel.SEBAS) and (not OS.has_feature("web") or not _vivo.is_empty())
 
 ## Antes de entrar en una misión: deja a Sebas listo y luego llama a «sigue». Si la descarga falla se juega igual, con el atleta de todos.
 static func con_sebas(ui: Node, sigue: Callable) -> void:
-	if not listo() and OS.has_feature("web"):
+	# quien ya lleva cargado su archivo privado (el mismo modelo) no necesita bajarlo otra vez: Sebas sale de ahí
+	if not listo() and OS.has_feature("web") and not (MiPersonaje.puesto() and MiPersonaje.pro()):
 		if await RuinasPaquete.traer_extra(ui, "sebas", "SEBAS", HumanModel.SEBAS):
 			var d := HumanModel.SEBAS.get_base_dir() + "/"
 			for f: String in PIEZAS:
@@ -125,9 +130,7 @@ func _toma() -> Dictionary:
 	for n in _nombres:
 		js.append((rig_j.joints[n] as Node3D).transform)
 	var hs: Array[Transform3D] = []
-	# hueso a hueso solo si los dos llevan el mismo modelo: con otro cuerpo (otro cuello, otros hombros) se le deformaría;
-	# entonces se coloca él con sus propias medidas a partir de las articulaciones
-	if rig_j.human and rig_j.human.skeleton and rig.human and rig.human.dir == rig_j.human.dir and rig.human.mio == rig_j.human.mio:
+	if rig_j.human and rig_j.human.skeleton:
 		var sk: Skeleton3D = rig_j.human.skeleton
 		for i in sk.get_bone_count():
 			hs.append(sk.get_bone_pose(i))
@@ -175,6 +178,10 @@ func _pon(f: Dictionary, sitio: Transform3D) -> void:
 		if sk and (f.h as Array).size() == sk.get_bone_count():
 			for i in f.h.size():
 				sk.set_bone_pose(i, f.h[i])
+			# con otro cuerpo que el jugador (otro cuello, otros hombros) copia sus giros pero conserva sus propias medidas:
+			# con las del jugador se le estiraba el cuello y se le abrían los brazos
+			if rig.human.dir != rig_j.human.dir or rig.human.mio != rig_j.human.mio:
+				rig.human._huesos_a_medida()
 		else:
 			rig.human.sync(float(f.g))
 
