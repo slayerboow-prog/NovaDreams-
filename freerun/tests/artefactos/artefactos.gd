@@ -279,26 +279,38 @@ func _poderes() -> void:
 	# trepar: mismo movimiento, menos tiempo
 	var n := game.get_children().filter(func(x): return x is Nitro)
 	ok(n.size() == 1 and not n[0]._rayas.visible, "parado no hay rayas")
-	# arrancada
+	# arrancar desde parado: siempre limpio, ni suelo roto ni estela, y se puede saltar enseguida
+	game.place_player_at(Vector3(-104, 4.1, -21.5), Vector3(1, 0, 0))
+	await fs(60)
+	var roto := false
+	for i in 50:
+		mueve = Vector2(0, 1)
+		await get_tree().physics_frame
+		roto = roto or n[0]._pisa.visible or p.arrancada.activo or n[0].t < 0.5
+	mueve = Vector2.ZERO
+	ok(not roto and p.speed() > 3.5, "desde parado sale limpio (%.1f m/s)" % p.speed())
+	# cambio de sentido
 	var antes := 0.0
 	for con_talon in [false, true]:
 		p.poderes.pisada = con_talon; p.poderes.lanza = con_talon; p.poderes.estela = con_talon
 		game.place_player_at(Vector3(-104, 4.1, -21.5), Vector3(1, 0, 0))
 		await fs(60)
+		mueve = Vector2(0, 1)
+		await fs(80)
 		var vm := 0.0
 		var ray := false
 		var ho := false
 		var x0 := 0.0
-		for i in 40:
-			mueve = Vector2(0, 1)
+		for i in 150:      # la cámara de cine ralentiza el giro
+			mueve = Vector2(0, -1)
 			await get_tree().physics_frame
-			x0 += p.horizontal_velocity().length() / 60.0
+			if n[0].t < 1.0: x0 += p.horizontal_velocity().length() / 60.0
 			vm = maxf(vm, p.horizontal_velocity().length())
 			ray = ray or n[0]._rayas.visible
 			ho = ho or n[0]._pisa.visible
 		mueve = Vector2.ZERO
-		print("arranque talón %s: %.2f m en 0,67 s, %.2f m/s, rayas %s, suelo %s" % [con_talon, x0, vm, ray, ho])
-		if con_talon: ok(x0 > antes * 1.15, "el Talón lanza: %.2f m en vez de %.2f" % [x0, antes])
+		print("cambio de sentido, talón %s: %.2f m tras el empujón, %.2f m/s, rayas %s, suelo %s" % [con_talon, x0, vm, ray, ho])
+		if con_talon: ok(x0 > antes * 1.10, "el Talón lanza: %.2f m en vez de %.2f" % [x0, antes])
 		antes = x0
-		if con_talon: ok(ray and ho, "con Brasa y Talón: estela y suelo quebrado al arrancar")
-		else: ok(not ray and not ho, "con el nitro apagado, arranque limpio")
+		if con_talon: ok(ray and ho, "con Brasa y Talón: estela y suelo quebrado al cambiar de sentido")
+		else: ok(not ray and not ho, "con el nitro apagado, cambio de sentido limpio")

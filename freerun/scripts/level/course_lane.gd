@@ -68,7 +68,7 @@ func box(id: String, d: float, mat: String, alt: String, move := "Kong Vault", e
 	return self
 
 ## Barandilla en diagonal (lazy vault) o recta (0,85 m: thief/speed).
-func rail(id: String, h: float, yaw: float, alt: String, move := "Lazy Vault", expect := "Lazy Vault", off := 1.3) -> CourseLane:
+func rail(id: String, h: float, yaw: float, alt: String, move := "Lazy Vault", expect := "Lazy Vault|Speed Vault", off := 1.3) -> CourseLane:
 	_fill(0.6)
 	_add(Courses._p(id, Vector3(0, y, z - 0.08), Vector3(4.2, h, 0.15), "steel", move, "suelo", alt, yaw))
 	_bot(z + off, "jump")

@@ -46,6 +46,12 @@ func _mide(c: Dictionary) -> Array:
 	await t.run(func(i, f): pass, 40)
 	var res := []
 	var rig: BodyRig = t.game.rig
+	# siempre desde el mismo punto del paso y con la misma pierna: si no, según lo que se hubiera ejecutado antes
+	# arrancaba con la otra y la misma animación salía reflejada
+	rig.phase = 0.0
+	rig._nat_t = 0.0
+	t.player.zancada.pierna = 1
+	seed(7)                            # y el mismo azar desde aquí (los 60 fotogramas de espera lo gastan distinto según el estado)
 	var gira := func() -> void:
 		var sk: Skeleton3D = rig.human.skeleton
 		var cara := Basis(Vector3.UP, atan2(-t.player.facing.x, -t.player.facing.z)).inverse()

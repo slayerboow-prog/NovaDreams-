@@ -70,6 +70,9 @@ var _pelvis_bone := -1
 var nuevo := false
 var pro := false                   # y con la ropa, la cadena y los gestos nuevos (el archivo trae también sus sombreados)
 var mio := false                   # personaje privado, cargado desde el archivo de su dueño (MiPersonaje)
+var pasa_canto: AtletaCanto
+var canto := {}                      # el obstáculo que se está pasando (lo pone el BodyRig)
+var tiras: AtletaTiras              # cinchas del pantalón
 var camiseta: AtletaCamiseta
 var tela: SkeletonModifier3D      # física de la ropa (sólo el atleta del jugador)
 
@@ -108,6 +111,7 @@ func build(joints: Dictionary, ruta := "") -> bool:
 			tela = AtletaTela.montar(skeleton, _outfit_mats["top"][0] as ShaderMaterial if _outfit_mats.has("top") else null, mat_pelo)
 			camiseta = skeleton.get_node_or_null("Camiseta") as AtletaCamiseta
 			if pro:
+				if _outfit_mats.has("bottom"): tiras = AtletaTiras.crear(skeleton, _outfit_mats["bottom"][0] as ShaderMaterial)
 				if _outfit_mats.has("top") and _outfit_mats.has("bottom"):
 					_outfit_mats["top"][0].set_meta("tambien", [_outfit_mats["bottom"][0]] + mat_hilos.values())
 				for hs in skeleton.find_children("hilos*", "MeshInstance3D", true, false) + skeleton.find_children("carne*", "MeshInstance3D", true, false): (hs as MeshInstance3D).lod_bias = 128.0      # tiras finísimas: simplificadas desaparecen
@@ -275,7 +279,7 @@ func _premium(n: String) -> Material:
 	return m
 
 const TEE_PRO := Color(0.165, 0.190, 0.262)       # algodón negro lavado: con el negro puro no se ven los pliegues
-const CARGO_PRO := Color(0.240, 0.240, 0.250)
+const CARGO_PRO := Color(0.172, 0.179, 0.198)       # carbón
 
 ## Lo mismo para el personaje privado: sus prendas llevan rotos, hilos y tierra propios.
 func _premium_pro(n: String) -> Material:
@@ -301,7 +305,7 @@ func _premium_pro(n: String) -> Material:
 			return c
 		"pantalon":
 			var p := _sh("tela", {"mapa_tierra": "pantalon_tierra.png", "mapa_roto": "pantalon_roto.png", "pernera": 1.0, "mugre": "mugre.png", "mapa_n": "pantalon_n.png", "mapa_m": "pantalon_m.png", "trama": "sarga_d.png", "sol": 0.45,
-				"tinte": CARGO_PRO, "hilo": Color(0.185, 0.185, 0.195), "repite": 11.0, "fuerza_trama": 1.0, "aspereza": 0.86, "roce": 0.7})
+				"tinte": CARGO_PRO, "hilo": Color(0.30, 0.30, 0.305), "repite": 8.5, "fuerza_trama": 1.35, "aspereza": 0.86, "roce": 0.62, "lavado": 0.07, "relieve": 1.25})
 			_outfit_mats["bottom"] = [p, CARGO_PRO]
 			return p
 		"hilos_c", "hilos_p":
@@ -347,6 +351,10 @@ func _premium_pro(n: String) -> Material:
 		"cuenta":
 			m.albedo_color = Color(0.030, 0.030, 0.034)
 			m.roughness = 0.45
+		"herraje":      # hebilla, anilla y tirador del pantalón
+			m.albedo_color = Color(0.27, 0.28, 0.30)
+			m.metallic = 0.45
+			m.roughness = 0.42
 		"plata":
 			m.albedo_color = Color(0.62, 0.62, 0.64)
 			m.metallic = 0.35
@@ -671,6 +679,7 @@ func _entalla() -> void:
 			hechas[m.skin] = n
 		m.skin = hechas[m.skin]
 
+var dedos_abanico := 0.0
 var dedos_gesto := {}      # lado -> [[índice, corazón, anular, meñique, pulgar], peso]: lo pone GestosManos
 const CABEZA := 1.09
 const CABEZA_PRO := 1.08
@@ -717,7 +726,7 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 	if skeleton == null:
 		return
 	_huesos_a_medida()
-	_corre = move_toward(_corre, maxf(zancada, zanc_w) * (1.0 - clampf(grip, 0.0, 1.0)), (18.0 if pasando else 6.0) * get_process_delta_time())
+	_corre = move_toward(_corre, maxf(maxf(zancada, zanc_w), sale_w) * (1.0 - clampf(grip, 0.0, 1.0)), (18.0 if pasando or sale_w > _corre else 6.0) * get_process_delta_time())
 	if _finger_bones.is_empty():
 		for sd in ["l", "r"]:
 			for f in FINGERS:
@@ -756,6 +765,7 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 			g = lerpf(g, float(dg[0][qd]) / (float(fb[3]) if qd < 4 else 1.0), float(dg[1]))
 		var rel := lerpf(float(fb[3]), 1.0, smoothstep(0.4, 1.0, g))      # al cerrar el puño, todos por igual
 		var suelta := (1.0 - (palma.y if fb[4] else palma.x)) * (1.0 - smoothstep(0.5, 0.9, g))
+		suelta *= 1.0 - dedos_abanico      # dedos abiertos y separados (mano plantada en el suelo, mano de equilibrio)
 		var junta: Quaternion = _junta_dedo(fb[0]) if nuevo else Quaternion.IDENTITY
 		skeleton.set_bone_pose_rotation(fb[0], Quaternion.IDENTITY.slerp(junta, suelta) * (fb[1] as Quaternion) * Quaternion(Vector3.RIGHT, FINGER_SIGN * float(fb[2]) * rel * g))
 	var sk_inv := skeleton.global_transform.affine_inverse()
@@ -916,8 +926,16 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 	_une_posturas(get_process_delta_time())
 	if nuevo:
 		if fluidez == null: fluidez = AtletaFluidez.new(skeleton)
+		fluidez.prisa = prisa
 		fluidez.aplica(jugador, apoyado or en_vuelta or calma > 0.0 or not limit_enabled, get_process_delta_time(), fijas)
-	if (maxf(zanc_w, capa_w) > 0.0 or recien) and suelo_y > -INF and choque: _piernas_vivas(1.0)
+	if subida and sube_muro and subida.w > 0.0: _tras_subir = 0.0 if sube_muro.act else 0.35      # la primera zancada encima del muro
+	else: _tras_subir = maxf(_tras_subir - get_process_delta_time(), 0.0)
+	if (maxf(zanc_w, capa_w) > 0.0 or recien or _tras_subir > 0.0) and suelo_y > -INF and choque: _piernas_vivas(1.0)
+	_brazos_sin_tiron(get_process_delta_time())
+	_planta_mano()
+	if not canto.is_empty() and nuevo:
+		if pasa_canto == null: pasa_canto = AtletaCanto.new(skeleton)
+		pasa_canto.aplica(canto, get_process_delta_time())
 	# Proporciones cartoon: cabeza y manos algo mayores (el cuerpo no cambia)
 	for bn in CARTOON_SCALE:
 		var bi := skeleton.find_bone(bn)
@@ -1011,6 +1029,7 @@ func _une_posturas(dt: float) -> void:
 var _hombros := []
 var inercia: AtletaInercia
 var fluidez: AtletaFluidez
+var prisa := 1.0
 var calma := 0.0                      # s que quedan de caída y recuperación: los codos giran sin saltos
 var manos_firmes := false               # caída a cuatro patas: las palmas quedan donde se han apoyado
 var _firme := {}
@@ -1078,6 +1097,46 @@ func _reparte_hombros() -> void:
 		var aprieta := Basis(Vector3.RIGHT - l * l.x * ap, Vector3.UP - l * l.y * ap, Vector3.BACK - l * l.z * ap)
 		for k in 2:
 			skeleton.set_bone_global_pose(e[2 + k], Transform3D(aprieta * Basis(eje, ang * (k + 1) / 3.0) * Basis(a) * Basis.from_scale(esc), up.origin))
+
+## Pasando algo a la carrera, el último repaso de los brazos: por rápido que vayan a la tapa o vuelvan, no saltan de sitio.
+var piernas_t := 0.0                     # lo mismo para las piernas, al caer en dos pisadas
+var brazos_t := 0.0                      # s que quedan vigilándolos (lo pone el BodyRig)
+const PIERNAS := ["thigh_l", "calf_l", "thigh_r", "calf_r"]
+const BRAZO_MAX := deg_to_rad(1750.0)
+var _br_ant := {}
+## La palma que carga el peso en un muro se pone la última: ninguna otra capa la despega de la piedra.
+var mano_planta := {}                   # lado -> [muñeca, codo, dedos, palma, peso]
+func _planta_mano() -> void:
+	if mano_planta.is_empty(): return
+	var inv := skeleton.global_transform.affine_inverse()
+	var antes := hand_goals
+	hand_goals = {}
+	for sd: String in mano_planta:
+		var g: Array = mano_planta[sd]
+		var ya := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("hand_" + sd)).origin
+		hand_goals[sd] = [ya.lerp(g[0], g[4]), g[1], g[2], g[3], g[4], g[4]]
+	_hand_ik(inv)
+	hand_goals = antes
+	mano_planta = {}
+
+func _brazos_sin_tiron(dt: float) -> void:
+	if (brazos_t <= 0.0 and piernas_t <= 0.0) or dt <= 0.0 or dt > 0.1:
+		_br_ant.clear()
+		return
+	brazos_t = maxf(brazos_t - dt, 0.0)
+	piernas_t = maxf(piernas_t - dt, 0.0)
+	if piernas_t <= 0.0:
+		for pn: String in PIERNAS:
+			_br_ant.erase(skeleton.find_bone(pn))      # no comparar luego con una postura de piernas vieja
+	for bn: String in ["clavicle_l", "upperarm_l", "lowerarm_l", "hand_l", "clavicle_r", "upperarm_r", "lowerarm_r", "hand_r"] + (PIERNAS if piernas_t > 0.0 else []):
+		var b := skeleton.find_bone(bn)
+		var q := skeleton.get_bone_pose_rotation(b)
+		if _br_ant.has(b):
+			var a := (_br_ant[b] as Quaternion).angle_to(q)
+			if a > BRAZO_MAX * dt:
+				q = (_br_ant[b] as Quaternion).slerp(q, BRAZO_MAX * dt / a)
+				skeleton.set_bone_pose_rotation(b, q)
+		_br_ant[b] = q
 
 func _limit_speed() -> bool:
 	if _limit_ids.is_empty():
@@ -1343,7 +1402,7 @@ func _comprime(w: float) -> void:
 		_gira_hueso(q[0], Quaternion(Vector3.UP, -float(m.gira) * q[1] * w) * Quaternion(lat, -float(m.mira) * q[1] * w))
 
 ## Al salir a correr cada rodilla abre hacia fuera, en línea con la punta de su pie: nunca se mete hacia la otra.
-const RODILLA_FUERA := 0.42              # rad que se abre el muslo respecto a la marcha
+const RODILLA_FUERA := 0.16              # rad que se abre el muslo respecto a la marcha
 func _rodillas_fuera(w: float) -> void:
 	var inv := skeleton.global_transform.affine_inverse()
 	var f := (inv.basis * capa_rumbo).normalized()
@@ -1372,6 +1431,7 @@ var capa_w := 0.0
 var se_desliza := false
 var pasando := false         # pasando un obstáculo: los brazos dejan la carrera enseguida
 var recien := false          # acaba de caer: la suela no se hunde aunque aún no corra
+var _tras_subir := 0.0
 var suelo_y := -INF          # altura del suelo llano que se pisa (−INF: en el aire o en cuesta)
 func _gira_hueso(h: String, q: Quaternion) -> void:
 	var i := skeleton.find_bone(h)
@@ -1412,6 +1472,7 @@ func _a_la_frente(sd: String, fr: Vector3, la: Vector3) -> Array:
 	var b := c.distance_to(m)
 	var meta := cab.origin + gir * Vector3(0.0, FRENTE.x, FRENTE.y) + fr * FRENTE.z + la * FUERA
 	if mirada and mirada.plano > 0.01: meta += (la * 0.17 - Vector3.UP * 0.25 - fr * 0.03) * mirada.plano      # primer plano de la cara: el puño no se la tapa
+	meta.y -= 0.17 * _echado
 	var v := meta - h
 	var d := clampf(v.length(), absf(a - b) + 0.02, sqrt(a * a + b * b - 2.0 * a * b * cos(CODO_V)))      # codo en V, no en L
 	v = v.normalized()
@@ -1427,6 +1488,7 @@ const FUERA := 0.21                            # m hacia su lado: la mano sube d
 var braceo := {"l": 0.0, "r": 0.0}      # −1 atrás … 1 delante
 var braceo_w := 0.0
 var braceo_su := 0.0                    # 0 salida … 1 lanzado
+var _echado := 0.0             # 1 = tronco muy inclinado (salida): las manos no pasan de la barbilla ni el codo del hombro
 func _brazos_corre() -> void:
 	if braceo_w <= 0.0: return
 	var pe := skeleton.find_bone("pelvis")
@@ -1437,6 +1499,7 @@ func _brazos_corre() -> void:
 	var iz := Vector3.UP.cross(fr)
 	var w := braceo_w
 	var su := braceo_su
+	_echado = smoothstep(0.45, 0.85, (skeleton.get_bone_global_pose(skeleton.find_bone("neck_01")).origin - skeleton.get_bone_global_pose(pe).origin).angle_to(Vector3.UP))
 	var tw := (float(braceo.r) - float(braceo.l)) * 0.5            # +1 = brazo derecho delante
 	_gira_hueso("spine_02", Quaternion(fr, 0.26 * tw * w) * Quaternion(Vector3.UP, 0.10 * tw * w))         # el hombro de atrás sube y el de delante baja
 	_gira_hueso("neck_01", Quaternion(fr, -0.17 * tw * w))
@@ -1449,8 +1512,11 @@ func _brazos_corre() -> void:
 		var f := la * 0.10 + (fr - tronco * fr.dot(tronco)).normalized() - tronco * 0.12      # codo a 90° pegado a las costillas
 		var x := minf(absf(q), 1.0)                                   # al compás de la zancada: sin acelerón al pasar por el costado
 		if q < 0.0:
-			u = u.normalized().slerp((la * lerpf(0.40, 0.66, su) + Vector3.UP * lerpf(0.34, 1.35, su) - fr * lerpf(1.0, 0.72, su)).normalized(), x)
-			f = _baja(f.normalized(), -Vector3.UP + la * 0.1, (la * 0.15 + Vector3.UP * lerpf(-0.25, -0.80, su) - fr * lerpf(1.0, 0.72, su)).normalized(), x)
+			u = u.normalized().slerp((la * lerpf(0.40, 0.66, su) + Vector3.UP * lerpf(0.34, 1.35, su) * (1.0 - 0.55 * _echado) - fr * lerpf(1.0, 0.72, su)).normalized(), x)
+			var f0 := f.normalized()
+			f = _baja(f0, -Vector3.UP + la * 0.1, (la * 0.15 + Vector3.UP * lerpf(-0.25, -0.80, su) - fr * lerpf(1.0, 0.72, su)).normalized(), x)
+			# arrancando el codo nunca se estira: tira hacia atrás doblado, con el antebrazo colgando
+			f = f.normalized().slerp(f0.slerp((la * 0.10 - Vector3.UP - fr * 0.45).normalized(), x), sale_w)
 		else:
 			_gira_hueso("clavicle_" + sd, Quaternion(Vector3.UP, (-0.40 if sd == "l" else 0.40) * x * w))      # el hombro acompaña hacia delante
 			var br := _a_la_frente(sd, fr, la)
@@ -1744,6 +1810,7 @@ func _protege(sd: String, w: float) -> void:
 ## Mano al correr: prolongación recta del antebrazo, el pulgar hacia arriba (mira al hombro con el codo a 90°) y la palma
 ## hacia el cuerpo. Gira el antebrazo, no la muñeca.
 var _corre := 0.0
+var sale_w := 0.0                       # arrancando: la mano ya va de canto, con la palma hacia el muslo, lista para tirar
 func _mano_corre() -> void:
 	for sd in ["l", "r"]:
 		var libre := _corre * (1.0 - clampf((mano_fija.x if sd == "l" else mano_fija.y) * 2.5, 0.0, 1.0))      # apoyada en algo: manda la palma
@@ -1754,18 +1821,22 @@ func _mano_corre() -> void:
 		var hp := skeleton.get_bone_global_pose(hi)
 		var hombro := skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_" + sd)).origin
 		var fa := (hp.origin - lp.origin).normalized()
+		# la palma mira al muslo: el pulgar arriba con el codo doblado y delante con el brazo colgando
+		var der := skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_r")).origin - skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_l")).origin
+		var dentro := der.normalized().cross(fa)
 		var arriba := hombro - lp.origin
 		arriba -= fa * arriba.dot(fa)
-		if arriba.length() < 0.05:
-			continue
-		arriba = arriba.normalized()
+		var dobla := smoothstep(0.05, 0.16, arriba.length())
+		if dentro.length() > 0.2: arriba = dentro.normalized().lerp(arriba.normalized(), dobla * (1.0 - sale_w))
+		elif arriba.length() < 0.05: continue
+		arriba = (arriba - fa * arriba.dot(fa)).normalized()
 		var hr := skeleton.get_bone_rest(hi).basis
 		var i := skeleton.get_bone_rest(skeleton.find_bone("index_01_" + sd)).origin
 		var q := skeleton.get_bone_rest(skeleton.find_bone("pinky_01_" + sd)).origin
 		var recta := lp.basis.orthonormalized() * hr.orthonormalized()
 		var canto := recta * (i - q)
 		canto = (canto - fa * canto.dot(fa)).normalized()
-		var gira := Basis(fa, clampf(canto.signed_angle_to(arriba, fa), -1.3, 1.3) * libre)
+		var gira := Basis(fa, clampf(canto.signed_angle_to(arriba, fa), -1.3 - 0.5 * sale_w, 1.3 + 0.5 * sale_w) * libre)
 		lp.basis = gira * lp.basis
 		skeleton.set_bone_global_pose(li, lp)
 		recta = lp.basis.orthonormalized() * hr.orthonormalized()

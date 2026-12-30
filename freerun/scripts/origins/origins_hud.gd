@@ -66,7 +66,7 @@ func callado() -> bool:
 
 func flash(s: String) -> void:
 	_flash = s
-	_flash_t = 2.6
+	_flash_t = AVISO
 
 func precursor(n: int, de: int) -> void:
 	_pre = Vector2i(n, de)
@@ -135,12 +135,12 @@ func _draw() -> void:
 	var fs := int(18 * s)
 	while H.mide(_goal, fs, 0.0, 600, false) > size.x * 0.5 - 455.0 * s and fs > int(13 * s):
 		fs -= 1                                 # un objetivo largo no llega a la barra de nivel
-	var w := maxf(H.mide(_goal, fs, 0.0, 600, false), H.mide(_title, int(16 * s), 0.05)) + 84.0 * s
+	var w := maxf(H.mide(_goal, fs, 0.0, 600, false), H.mide(_title, int(16 * s), 0.08, 700, false)) + 84.0 * s
 	var slide := 1.0 - pow(1.0 - clampf(_obj_t / 0.4, 0.0, 1.0), 3.0)
 	var r := Rect2(Vector2(x - (1.0 - slide) * 60.0 * s, 12 * s), Vector2(w, 58 * s))
 	_panel(r, slide)
 	H.rombo(self, r.position + Vector2(28, 29) * s, 15.0 * s, H.ORO, slide)
-	H.txt(self, r.position + Vector2(54, 23) * s, _title, int(16 * s), Color(H.ORO, slide), 0.05)
+	H.txt(self, r.position + Vector2(54, 23) * s, _title, int(16 * s), Color(H.ORO, slide), 0.08, 700, false)
 	H.txt(self, r.position + Vector2(54, 46) * s, _goal, fs, Color(H.BLANCO, slide), 0.0, 600, false)
 	if run.inside and not run.temple.escaping:     # sellos encendidos, bajo el objetivo y encima de la puntuación
 		for i in 7:
@@ -158,7 +158,7 @@ func _draw() -> void:
 	if _pre_t > 0.0:
 		_draw_precursor(s)
 	if _flash_t > 0.0:
-		_center(_flash, size.y * 0.3, int(32 * s), Color(H.ORO, clampf(_flash_t, 0, 1)))
+		_draw_aviso(s)
 	if _hint_t > 0.0:
 		_center(_hint, size.y * 0.64, int(20 * s), Color(1, 1, 1, clampf(_hint_t, 0, 1)))
 	if not _lines.is_empty():
@@ -171,6 +171,34 @@ func _draw() -> void:
 		_draw_reward(s)
 	if _fade > 0.001:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.015, 0.01, _fade))
+
+## Aviso del centro (CAÍDA LIMPIA…): letra recta, gruesa y espaciada, en oro. Entra con un golpe (llega grande y se asienta)
+## mientras un trazo de luz lo cruza por debajo; se va subiendo un poco, con las letras abriéndose.
+const AVISO := 2.6
+func _draw_aviso(s: float) -> void:
+	var t := AVISO - _flash_t                              # lo que lleva
+	var entra := 1.0 - pow(1.0 - clampf(t / 0.28, 0.0, 1.0), 3.0)
+	var sale := clampf(_flash_t / 0.45, 0.0, 1.0)
+	var a := clampf(t / 0.10, 0.0, 1.0) * sale
+	var fa := int(30 * s)
+	var aire := 0.10 + 0.16 * (1.0 - sale)
+	var ancho := H.mide_recta(_flash, fa, aire)
+	var c := Vector2(size.x * 0.5, size.y * 0.3 - (1.0 - sale) * 10.0 * s)
+	var k := lerpf(1.45, 1.0, entra)
+	# un trazo de luz cruza bajo las letras al llegar
+	var paso := clampf(t / 0.5, 0.0, 1.0)
+	if paso < 1.0:
+		var m := ancho * 0.75
+		var x := lerpf(-m, m, paso)
+		var b := sin(paso * PI) * a
+		for i in 6:
+			var u := i / 6.0
+			draw_line(c + Vector2(x - m * 0.5 * (1.0 - u), 12 * s), c + Vector2(x - m * 0.5 * (1.0 - u) + m * 0.085, 12 * s), Color(1.0, 0.86, 0.45, b * u * 0.8), maxf(2.0 * s, 1.0))
+		draw_circle(c + Vector2(x, 12 * s), 3.2 * s, Color(1.0, 0.97, 0.85, b))
+	draw_line(c + Vector2(-ancho * 0.5 * entra, 12 * s), c + Vector2(ancho * 0.5 * entra, 12 * s), Color(H.ORO, 0.45 * a), maxf(1.2 * s, 1.0))
+	draw_set_transform(c, 0.0, Vector2(k, k))
+	H.txt_recta(self, Vector2(-ancho * 0.5, 0), _flash, fa, Color(H.ORO.lerp(Color.WHITE, 0.6 * (1.0 - entra)), a), aire)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _center(t: String, y: float, fs: int, c: Color) -> void:
 	H.centro(self, Vector2(size.x * 0.5, y), t, fs, c, 0.03)
@@ -194,13 +222,44 @@ func _draw_talk(s: float) -> void:
 	var l: Array = _lines[0]
 	var full := String(l[1])
 	var fs := int(21 * s)
-	var w := maxf(H.mide(full, fs, 0.0, 600, false), 220 * s) + 60 * s
-	# en el móvil los controles tapan los lados de abajo: el cuadro va centrado y por encima
-	var r := Rect2(Vector2((size.x - w) * 0.5, size.y * 0.7), Vector2(w, 70 * s))
+	# La frase se parte en renglones cortos y el cuadro crece hacia arriba: con los controles táctiles en pantalla solo
+	# queda libre el centro de abajo (a la izquierda está la palanca; a la derecha, los botones), y ahí cabe poco de ancho
+	var tactil: bool = run.game.ui.touch.visible
+	var ancho := minf(size.x * (0.44 if tactil else 0.56), 820.0 * s)
+	var renglones := _parte(full, fs, ancho - 52 * s)
+	var w := 52 * s
+	for r0: String in renglones:
+		w = maxf(w, H.mide(r0, fs, 0.0, 600, false) + 52 * s)
+	w = maxf(w, 240 * s)
+	var alto := (40 + 27 * renglones.size() + 12) * s
+	var cx := size.x * (0.465 if tactil else 0.5)
+	var r := Rect2(Vector2(cx - w * 0.5, size.y * 0.82 - alto), Vector2(w, alto))
 	_panel(r)
 	var echo := String(l[0]) in ["EL ECO", Precursores.VOZ]
 	H.txt(self, r.position + Vector2(26, 26) * s, String(l[0]), int(17 * s), SealTemple.BLUE.lightened(0.3) if echo else H.ORO, 0.04)
-	H.txt(self, r.position + Vector2(26, 54) * s, full.left(int(_line_t * LINE_CPS * 1.6)), fs, H.BLANCO, 0.0, 600, false)
+	var quedan := int(_line_t * LINE_CPS * 1.6)                 # se va escribiendo, renglón a renglón
+	var y := 54.0
+	for r0: String in renglones:
+		if quedan <= 0:
+			break
+		H.txt(self, r.position + Vector2(26, y) * s, r0.left(quedan), fs, H.BLANCO, 0.0, 600, false)
+		quedan -= r0.length() + 1
+		y += 27.0
+
+## Parte un texto en renglones que no pasen de `ancho` píxeles, sin cortar palabras
+func _parte(t: String, fs: int, ancho: float) -> Array:
+	var out: Array = []
+	var linea := ""
+	for palabra: String in t.split(" ", false):
+		var prueba := palabra if linea == "" else linea + " " + palabra
+		if linea != "" and H.mide(prueba, fs, 0.0, 600, false) > ancho:
+			out.append(linea)
+			linea = palabra
+		else:
+			linea = prueba
+	if linea != "":
+		out.append(linea)
+	return out
 
 func _draw_marker(s: float) -> void:
 	var m = run.marker()

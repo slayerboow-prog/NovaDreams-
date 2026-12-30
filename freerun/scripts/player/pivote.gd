@@ -96,7 +96,7 @@ func _tiempos() -> void:
 		tb = v0 / lerpf(12.5, 11.2, hondo)
 		ts = tb * lerpf(0.80, 0.94, hondo)
 		dur = ts + 0.42
-		ve = v0 * 0.96                          # sale con casi todo lo que traía: el impulso es horizontal
+		ve = v0 * (j.poderes.empuje if j.poderes.lanza else 0.96)      # Talón del Trueno: sale más rápido de lo que venía; sale con casi todo lo que traía: el impulso es horizontal
 		arco = v0 * 0.30 * smoothstep(1.9, PI, absf(ang))
 		return
 	arco = 0.0

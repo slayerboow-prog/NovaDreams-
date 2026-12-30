@@ -114,9 +114,10 @@ void fragment() {
 	}
 	float f = pow(1.0 - clamp(max(dot(NORMAL, VIEW), dot(cara, VIEW)), 0.0, 1.0), 3.0);
 	c += (tinte + 0.02) * f * 0.7;                    // pelusa: el borde de la tela recoge luz
-	float dentro = FRONT_FACING ? 1.0 : 0.62;      // el revés de la prenda está en penumbra
+	float dentro = FRONT_FACING ? 1.0 : 0.80;      // el revés de la prenda está en penumbra
 	ALBEDO = c * mix(0.32, 1.0, smoothstep(0.15, 0.95, FRONT_FACING ? m.r : 0.8)) * dentro;
-	AO = FRONT_FACING ? m.r : 0.7;
+	if (!FRONT_FACING) EMISSION = c * 0.16;      // la luz atraviesa la tela: por dentro se ve tejido, no un hueco negro
+	AO = FRONT_FACING ? m.r : 0.9;
 	AO_LIGHT_AFFECT = 0.35;
 	ROUGHNESS = mix(aspereza, 0.62, lg);
 	SPECULAR = 0.05 * dentro;

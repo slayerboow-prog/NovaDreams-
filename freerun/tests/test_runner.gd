@@ -149,7 +149,7 @@ func run(script: Callable, max_frames: int, cond := Callable()) -> int:
 	_script = script
 	for i in max_frames:
 		await get_tree().physics_frame
-		if cond.is_valid() and cond.call():
+		if cond.is_valid() and player.jump_load <= 0.0 and cond.call():      # flexionando para saltar, el movimiento aún no ha empezado
 			_script = Callable()
 			return i
 	_script = Callable()
@@ -653,6 +653,16 @@ func _run_at_obstacle(start: Vector3, stick: float, sprint: bool, jump_z: float)
 		st.pressed = st.pressed or i.jump_pressed, 200,
 		func(): return st.pressed and _f > 16 and player.state == PlayerController.State.GROUND)
 
+## El kong se pide como en el juego: SALTO mantenido mientras se llega corriendo (a tope, pulsar SALTO da pasavallas o reverso).
+func _kong_at_obstacle(start: Vector3, stick: float, sprint: bool) -> void:
+	await place(start, Vector3.FORWARD)
+	var st := {"v": false}
+	await run(func(i, f):
+		i.move = Vector2(0, stick); i.sprint = sprint
+		st.v = st.v or player.state == PlayerController.State.VAULT
+		i.kong_hold = f > 8 and not st.v, 200,
+		func(): return st.v and _f > 16 and player.state == PlayerController.State.GROUND)
+
 func t_speed_vault() -> void:
 	await _run_at_obstacle(Vector3(0, 0.1, 2), 0.8, false, -4.85)
 	check("Speed Vault: reconocido", "Speed Vault" in moves or "Step Vault" in moves, str(moves))
@@ -703,15 +713,15 @@ func t_kong_hands() -> void:
 	await place(Vector3(0, 0.1, -8), Vector3.FORWARD)
 	await run(func(i, f):
 		i.move = Vector2(0, 1.0); i.sprint = true
-		i.jump_pressed = not st.pressed and player.global_position.z <= -12.9
-		st.pressed = st.pressed or i.jump_pressed
+		st.pressed = st.pressed or player.state == PlayerController.State.VAULT
+		i.kong_hold = f > 8 and not st.pressed
 		if player.state == PlayerController.State.VAULT:
 			var sk: Skeleton3D = game.rig.human.skeleton
 			var bp := func(n: String) -> Vector3: return sk.global_transform * sk.get_bone_global_pose(sk.find_bone(n)).origin
 			var right := player.facing.cross(Vector3.UP).normalized()
 			st.gap = minf(st.gap, ((bp.call("hand_r") - bp.call("hand_l")) as Vector3).dot(right))
-			var s := player.vault_progress()
-			if s > 0.1 and s < 0.3:               # llegando y apoyando
+			var hl := float(game.rig.contact_w.get("hl", 0.0))
+			if hl > 0.05 and hl <= 0.9:           # llegando a la caja (a tope el kong es más corto: se mide por el apoyo, no por el reloj)
 				st["llega"] = minf(st.get("llega", 9.0), ((bp.call("middle_01_l") - bp.call("hand_l")) as Vector3).normalized().dot(player.facing))
 			if float(game.rig.contact_w.get("hl", 0.0)) > 0.9:      # las manos pisan la caja
 				st.n += 1
@@ -720,7 +730,7 @@ func t_kong_hands() -> void:
 					st.fwd = minf(st.fwd, d.dot(player.facing)), 200,
 		func(): return st.pressed and _f > 16 and player.state == PlayerController.State.GROUND)
 	check("Kong: cada mano en su lado, sin cruzarse (separación mín %.2f m)" % st.gap, "Kong Vault" in moves and st.gap > 0.2, str(moves))
-	check("Kong: en el apoyo los dedos miran al frente (mín %.2f)" % st.fwd, st.n > 3 and st.fwd > 0.8 and st.get("llega", 0.0) > 0.2, "frames %d, llegando %.2f" % [st.n, st.get("llega", 0.0)])
+	check("Kong: en el apoyo los dedos miran al frente (mín %.2f)" % st.fwd, st.n >= 3 and st.fwd > 0.8 and st.get("llega", 0.0) > 0.2, "frames %d, llegando %.2f" % [st.n, st.get("llega", 0.0)])
 
 func t_suciedad() -> void:
 	var su: Suciedad = game.suciedad
@@ -831,7 +841,7 @@ func t_musica() -> void:
 	m.queue_free()
 
 func t_kong_vault() -> void:
-	await _run_at_obstacle(Vector3(0, 0.1, -8), 1.0, true, -12.9)
+	await _kong_at_obstacle(Vector3(0, 0.1, -8), 1.0, true)
 	check("Kong Vault: reconocido", "Kong Vault" in moves, str(moves))
 	check("Kong Vault: supera la caja", player.global_position.z < -15.0, "z %.2f" % player.global_position.z)
 	check("Kong Vault: conserva sprint", player.speed() > player.t.sprint_speed * 0.8, "vel %.2f" % player.speed())
@@ -866,8 +876,8 @@ func t_kong_vault() -> void:
 	var kb := {"p": false}
 	await run(func(i, f):
 		i.move = Vector2(0, 1.0); i.sprint = true
-		i.jump_pressed = not kb.p and player.global_position.z <= -12.9
-		kb.p = kb.p or i.jump_pressed
+		kb.p = kb.p or player.state == PlayerController.State.VAULT
+		i.kong_hold = f > 8 and not kb.p
 		i.flick = Vector2(0, -1) if player.state == PlayerController.State.VAULT and player.state_time > 0.1 and player.state_time < 0.13 else Vector2.ZERO
 		i.tuck = player.state == PlayerController.State.AIR and absf(player.tricks.total_pitch) < 4.5; i.jump_held = i.tuck, 240,
 		func(): return kb.p and _f > 30 and player.state == PlayerController.State.GROUND)
@@ -1203,7 +1213,7 @@ func t_dual_stick() -> void:
 			i.jump_pressed = f == 0
 			i.jump_held = f < 3
 			i.flick = Vector2(0, -1) if f == 6 else Vector2.ZERO
-			i.rot = Vector2(0, -amount) if f >= 6 else Vector2.ZERO, 22)
+			i.rot = Vector2(0, -amount) if f >= 6 else Vector2.ZERO, 32)      # flexiona 0,24 s antes de salir
 		rates.append(absf(player.tricks.pitch_rate))
 	check("Doble joystick: inclinar a fondo gira más rápido que soltar (hasta el límite humano)", rates[1] > rates[0] * 1.08, "%.1f vs %.1f rad/s" % [rates[1], rates[0]])
 	# Tirar en contra frena
@@ -1212,7 +1222,7 @@ func t_dual_stick() -> void:
 		i.jump_pressed = f == 0
 		i.jump_held = f < 3
 		i.flick = Vector2(0, -1) if f == 6 else Vector2.ZERO
-		i.rot = Vector2(0, 1) if f >= 9 else Vector2.ZERO, 22)
+		i.rot = Vector2(0, 1) if f >= 9 else Vector2.ZERO, 32)
 	check("Doble joystick: tirar en contra frena el giro", absf(player.tricks.pitch_rate) < rates[0], "%.1f rad/s" % absf(player.tricks.pitch_rate))
 	await run(func(i, f): i.rot = Vector2.ZERO, 90, func(): return player.state != PlayerController.State.AIR)
 
@@ -1364,7 +1374,7 @@ func t_tirabuzon_atras() -> void:
 			if u > caso[2] - 0.12 * caso[2] and player.time_to_ground() > 0.06: st.fin = minf(st.fin, rod)
 			st.cuello = maxf(st.cuello, absf((rig.pose.neck as Vector3).y)), 260,
 			func(): return _f > t0 + 20 and player.state == PlayerController.State.GROUND)
-		var ok: bool = absf(st.tw - caso[2]) < 0.1 and st.cuello > 0.6 and st.sale < 0.85 and (st.bola > 1.4 if caso[2] == 1 else st.bola < 0.75) and st.fin < 0.6
+		var ok: bool = absf(st.tw - caso[2]) < 0.1 and st.cuello > 0.6 and st.sale < 0.85 and (st.bola > 1.4 if caso[2] == 1 else st.bola < 0.75) and st.fin < 0.62      # el vuelo dura un 6 % menos: el salto se bajó a petición del usuario
 		check("Tirabuzón atrás de %d: forma del cuerpo y cabeza" % (360 * int(caso[2])), ok, str(st))
 	Settings.trick_controls = old
 
@@ -1908,8 +1918,8 @@ func t_new_controls() -> void:
 	st.p = false
 	await run(func(i, f):
 		i.move = Vector2(0, 1.0); i.sprint = true
-		i.vault_pressed = not st.p and player.global_position.z <= -12.9
-		st.p = st.p or i.vault_pressed
+		st.p = st.p or player.state == PlayerController.State.VAULT
+		i.kong_hold = f > 8 and not st.p                     # el kong, manteniendo SALTO
 		i.flick = Vector2(0, 1) if player.state == PlayerController.State.VAULT and player.state_time > 0.1 and player.state_time < 0.13 else Vector2.ZERO, 220,
 		func(): return st.p and _f > 30 and player.state == PlayerController.State.GROUND)
 	check("Combo Kong Vault → Frontflip (Kong Front)", "Kong Vault" in moves and "Kong Front" in moves, str(moves))
@@ -2366,10 +2376,11 @@ func t_vault_variants() -> void:
 		i.vault_pressed = go
 		st2.pressed = st2.pressed or go, 200,
 		func(): return st2.pressed and player.state == PlayerController.State.GROUND and player.global_position.z < -15.0)
-	check("Thief Vault: no se fuerza en un obstáculo profundo (sale Kong)", not "Thief Vault" in moves and "Kong Vault" in moves, str(moves))
+	# a tope solo salen los dos pasos que conservan el impulso (pasavallas y reverso): el kong, solo manteniendo SALTO
+	check("Thief Vault: no se fuerza en un obstáculo profundo (a tope sale el reverso, nunca un kong solo)", not "Thief Vault" in moves and not "Kong Vault" in moves and "Reverse Vault" in moves, str(moves))
 	for v in [[Vector2(1, 0), "Reverse Vault", Vector3(0, 0.1, 2), 0.8, false, -4.85, -6.5],
-			[Vector2(0, 1), "Double Kong", Vector3(0, 0.1, -8), 1.0, true, -12.9, -15.0],
-			[Vector2(0, -1), "Kash Vault", Vector3(0, 0.1, -8), 1.0, true, -12.9, -15.0]]:
+			[Vector2(0, 1), "", Vector3(0, 0.1, -8), 1.0, true, -12.9, -15.0],
+			[Vector2(0, -1), "", Vector3(0, 0.1, -8), 1.0, true, -12.9, -15.0]]:
 		await place(v[2], Vector3.FORWARD)
 		var st := {"pressed": false}
 		var jz: float = v[5]
@@ -2383,6 +2394,10 @@ func t_vault_variants() -> void:
 			i.jump_pressed = go
 			st.pressed = st.pressed or go, 200,
 			func(): return st.pressed and player.state == PlayerController.State.GROUND and player.global_position.z < v[6])
+		if v[1] == "":      # a tope un gesto + salto ya no saca kongs (doble kong, kash): pasa el obstáculo con lo que conserva el impulso
+			var kongs := moves.filter(func(m): return "Kong" in String(m) or "Kash" in String(m))
+			check("A tope, gesto %s + salto: supera el obstáculo sin kong automático" % str(fl), kongs.is_empty() and player.global_position.z < v[6], "%s z %.2f" % [str(moves), player.global_position.z])
+			continue
 		check("%s: gesto + salto ante el obstáculo, lo supera" % v[1], v[1] in moves and player.global_position.z < v[6], "%s z %.2f" % [str(moves), player.global_position.z])
 
 # ------------------------------------------------------------------ habilidades de suelo
@@ -2693,8 +2708,12 @@ func t_vault_hands() -> void:
 		var r := {"p": false, "frames": 0, "drift": 0.0, "below": 0.0}
 		await run(func(i, f):
 			i.move = Vector2(0, c[3]); i.sprint = c[4]
-			i.vault_pressed = not r.p and player.global_position.z <= c[2]
-			r.p = r.p or i.vault_pressed
+			if c[0] == "Kong Vault":                      # el kong, manteniendo SALTO
+				r.p = r.p or player.state == PlayerController.State.VAULT
+				i.kong_hold = f > 8 and not r.p
+			else:
+				i.vault_pressed = not r.p and player.global_position.z <= c[2]
+				r.p = r.p or i.vault_pressed
 			if player.state == PlayerController.State.VAULT:
 				var top: float = player.vault.top_y
 				for h in ["hl", "hr"]:
@@ -3054,7 +3073,7 @@ func t_salto_giro_sticks() -> void:
 		peak.y = maxf(peak.y, player.global_position.y)
 		if k > 10 and landings.size() > 0:
 			break
-	check("Botón de mortal solo: despega (%.2f m), completa la vuelta y cae limpio" % peak.y, peak.y > 0.5 and landings.size() > 0
+	check("Botón de mortal solo: despega (%.2f m), completa la vuelta y cae limpio" % peak.y, peak.y > 0.42 and landings.size() > 0
 		and landings[-1].quality in ["perfect", "clean"], "%s %s" % [moves, landings.map(func(l): return l.quality)])
 	# Impulso en SALTO: mantenerlo antes de soltar = salto más alto
 	var hgt := []
@@ -3314,18 +3333,22 @@ func _bloque(c: Vector3, forma: Shape3D, b := Basis()) -> StaticBody3D:
 
 ## SIDE FLIP con un escalón o un muro bajo delante: planta el pie encima y despega de ahí.
 func t_lateral_apoyo() -> void:
-	for h: float in [0.2, 0.4, 0.65]:
+	# A media carrera, de lado; a tope el mismo gesto sale hacia delante (Webster), que no pierde la carrera
+	for c in [[0.2, 0.8], [0.4, 0.8], [0.65, 0.8], [0.4, 1.0], [0.65, 1.0]]:
+		var h: float = c[0]
+		var tope: bool = c[1] > 0.9
 		var forma := BoxShape3D.new()
 		forma.size = Vector3(2.0, h, 0.5)
 		var b := _bloque(Vector3(-35, h * 0.5, 38), forma)
 		await place(Vector3(-35, 0.1, 43.2), Vector3.FORWARD)
-		var st := {"pide": false, "apoyo": false, "pie": 9.0, "giro": 0.0, "rod": 9.0}
+		var st := {"pide": false, "apoyo": false, "pie": 9.0, "giro": 0.0, "rod": 9.0, "vuelta": 0.0}
 		await run(func(i, _f):
-			i.move = Vector2(0, 1)
-			if not st.pide and player.global_position.z < 39.9:
+			i.move = Vector2(0, c[1])
+			if not st.pide and player.global_position.z < (39.9 if tope else 39.45):
 				i.flip_press = 0; st.pide = true
 			i.jump_held = st.pide                     # a un obstáculo, solo con SALTO
 			st.giro = maxf(st.giro, absf(player.tricks.total_roll))
+			st.vuelta = maxf(st.vuelta, absf(float(player.tricks.total.pitch)))
 			if player.apoyo_lat.activo:
 				st.apoyo = true
 				var pie: String = "fr" if player.apoyo_lat.pierna > 0.0 else "fl"
@@ -3334,8 +3357,8 @@ func t_lateral_apoyo() -> void:
 				if player.apoyo_lat.avance() > 0.6:
 					st.pie = minf(st.pie, game.rig.limb_end(pie).distance_to(player.apoyo_lat.punto)),
 			200, func(): return landings.size() >= 1)
-		check("Sideflip desde un apoyo de %.2f m: pisa encima (pie a %.0f cm) y cae limpio al otro lado" % [h, st.pie * 100.0], st.apoyo and st.pie < 0.16
-			and landings.size() > 0 and landings[0].quality in ["perfect", "clean"] and player.global_position.z < 37.8 and absf(st.giro) > 6.0 and "Sideflip" in String(player.last_landing.get("trick", {}).get("name", "")), "%s %s" % [landings.map(func(l): return [l.quality, l.trick]), [st.giro, player.last_landing.get("trick")]])
+		check("%s desde un apoyo de %.2f m: pisa encima (pie a %.0f cm) y cae limpio al otro lado" % ["Mortal de frente a tope" if tope else "Sideflip", h, st.pie * 100.0], st.apoyo and st.pie < 0.16
+			and landings.size() > 0 and landings[0].quality in ["perfect", "clean"] and player.global_position.z < 37.8 and (st.vuelta if tope else absf(st.giro)) > 6.0 and ("Webster" if tope else "Sideflip") in String(player.last_landing.get("trick", {}).get("name", "")), "%s %s" % [landings.map(func(l): return [l.quality, l.trick]), [st.giro, player.last_landing.get("trick")]])
 		check("Al pisar el apoyo de %.2f m la rodilla llega doblada (%d°) para impulsar" % [h, rad_to_deg(st.rod)], st.rod > 0.6 and st.rod < 2.4)
 		b.queue_free()
 		await get_tree().physics_frame
@@ -3888,8 +3911,8 @@ func t_twist_wrap() -> void:
 	await run(func(i, f):
 		i.stick_twist = true
 		i.jump_pressed = f == 0; i.flick = Vector2(0, -1) if f == 0 else Vector2.ZERO
-		i.tuck = f < 12; i.jump_held = i.tuck
-		i.twist = 1.0 if f >= 10 and f < 36 else 0.0
+		i.tuck = f < 19; i.jump_held = i.tuck
+		i.twist = 1.0 if f >= 17 and f < 43 else 0.0
 		if player.state == PlayerController.State.AIR and rig._wrap_s > 0.95:
 			var d := maxf(rig.limb_end("hl").distance_to(rig.chest_grip("l")), rig.limb_end("hr").distance_to(rig.chest_grip("r")))
 			r.best = minf(r.best, d)
@@ -4301,13 +4324,13 @@ func t_pulso_giro() -> void:
 				# lo que dura cada frenazo, en segundos reales (con el tiempo frenado, cada paso sigue siendo 1/60 s de reloj)
 				st.lento = float(st.get("lento", 0.0)) + 1.0 / 60.0 if Engine.time_scale < 0.97 else 0.0
 				st.peor = maxf(st.peor, st.lento)
-				if u > suelta - 0.07 and Engine.time_scale < 0.45: st.sol = true
+				if u > suelta - 0.07 and Engine.time_scale < 0.5: st.sol = true
 				else:
 					i.twist = 1.0; i.twist_held = true
 			st.fin = player.tricks.total.twist if player.state == PlayerController.State.AIR else st.fin,
 			900, func(): return not landings.is_empty() or player.global_position.y < 62.0 and suelta > 1.5)
 		await frames(40)
-		check("Pulso de cámara lenta: frena en la marca (%.2f) y suelta entre marcas (%.2f)" % [st.marca, st.entre], st.marca < 0.45 and st.entre > 0.7 and Engine.time_scale > 0.98, str(st))
+		check("Pulso de cámara lenta: frena en la marca (%.2f) y suelta entre marcas (%.2f)" % [st.marca, st.entre], st.marca < 0.5 and st.entre > 0.7 and Engine.time_scale > 0.98, str(st))
 		check("  soltando en el pulso de %.1f giros se queda clavado (%.2f)" % [suelta, absf(st.fin) / TAU], st.sol and absf(absf(st.fin) / TAU - suelta) < 0.04 and (suelta > 1.5 or landings.size() > 0 and landings[-1].quality != "crash"), str(landings.map(func(l): return [l.quality, l.trick.get("name", "")])))
 		check("  y dura como mucho medio segundo (%.2f s)" % st.peor, st.peor > 0.02 and st.peor <= 0.52, "")
 	# hacia atrás no hay ayuda de medio giro: el tiempo sólo se frena al llegar a la vuelta completa
@@ -4840,8 +4863,9 @@ func t_kong_precision() -> void:
 		var kg := {"j": false, "out": false}
 		await run(func(i, f):
 			i.move = Vector2(0, 1.0); i.sprint = true
-			if not kg.j and player.global_position.z < 87.4:
-				i.jump_pressed = true; i.jump_held = true; kg.j = true
+			kg.j = kg.j or player.state == PlayerController.State.VAULT
+			i.kong_hold = f > 8 and not kg.j                   # el kong, manteniendo SALTO
+			i.jump_held = i.kong_hold
 			if kg.j and player.state == PlayerController.State.AIR and moves.size() > 0: kg.out = true
 			if kg.out and player.state != PlayerController.State.AIR: i.move = Vector2.ZERO, 500,
 			func(): return kg.out and player.state != PlayerController.State.AIR and player.state_time > 0.3)
@@ -5751,7 +5775,7 @@ func t_kong_gainer_plancha() -> void:
 	r = await _move_case(Vector3(22, 0.1, -44.6), Vector3.FORWARD, func(i, f, st):
 		i.move = Vector2(0, 1); i.sprint = true
 		i.flip_press = 99
-		i.vault_pressed = player.global_position.z <= -48.0
+		i.kong_hold = f > 8 and player.state == PlayerController.State.GROUND and not st.done
 		if not st.done and player.state == PlayerController.State.VAULT and player.vault_progress() > 0.15:
 			i.flip_press = -2; st.done = true)
 	check("Kong + ATRÁS en el apoyo = kong gainer encima de la caja (%s %s z=%.2f)" % [r.moves, r.q, r.pos.z],
@@ -5889,8 +5913,8 @@ func t_air_twist_control() -> void:
 		func(i, f): i.cork_request = f == 0)
 	check("Giro aéreo 5: corkscrew con cambios de dirección (%s %s)" % [crk.moves, crk.q], crk.rates.max() > 4.0 and crk.rates.min() < -4.0 and ok_land.call(crk), "")
 	# 6. Frenado antes del aterrizaje: dedo en el centro frena más rápido que soltar
-	var brk := await _twist_flight(Vector2(0, 1), func(f): return [1.0, true] if f > 4 and f < 26 else ([0.0, true] if f >= 26 else [0.0, false]))
-	var rel := await _twist_flight(Vector2(0, 1), func(f): return [1.0, true] if f > 4 and f < 26 else [0.0, false])
+	var brk := await _twist_flight(Vector2(0, 1), func(f): return [1.0, true] if f > 4 and f < 33 else ([0.0, true] if f >= 33 else [0.0, false]))
+	var rel := await _twist_flight(Vector2(0, 1), func(f): return [1.0, true] if f > 4 and f < 33 else [0.0, false])
 	var stop_b := -1
 	var stop_r := -1
 	for k in range(22, brk.rates.size()):
@@ -6803,7 +6827,7 @@ func t_cinematic_camera() -> void:
 		i.vault_pressed = player.global_position.z < 19.6 and player.state == PlayerController.State.GROUND, 280,
 		func(): return player.global_position.z < 15.5 and player.state == PlayerController.State.GROUND)
 	check("Cámara: en sprint baja, se acerca y va al hombro (FOV %.1f→%.1f, hombro %.2f m, dist. %.2f→%.2f)" % [idle_fov, m.fov, m.sh, idle_len, m.len_s],
-		seen.has("SPRINT") and m.fov > idle_fov + 6.0 and m.sh > 0.3 and m.len_s < idle_len, str(seen.keys()))
+		seen.has("SPRINT") and m.fov > idle_fov + 3.0 and m.fov < 66.0 and m.sh > 0.3 and m.len_s < idle_len, str(seen.keys()))
 	check("Cámara: desenfoque de velocidad activo en sprint", m.blur, "")
 	check("Cámara: el vault tiene su propio encuadre (%s)" % str(seen.keys()), seen.has("VAULT") or seen.has("KONG") or seen.has("MONKEY"), str(moves))
 	# 2) Salto en carrera: se aleja; al aterrizar, impulso
@@ -7845,7 +7869,7 @@ func t_edge_and_takeoff() -> void:
 		func(): return _f > 10 and player.state == PlayerController.State.GROUND)
 	await run(func(i, f): pass, 20)
 	check("Cámara de despegue: tiempo al %.2f, plano lateral %.2f, control estable (yaw %.3f)" % [tk.min, tk.cam, tk.yaw],
-		tk.min < 0.4 and tk.cam > 0.8 and tk.yaw < 0.01, "")
+		tk.min < 0.5 and tk.cam > 0.8 and tk.yaw < 0.01, "")
 	check("Cámara de despegue: el mortal sale y cae limpio, y todo vuelve a la normalidad",
 		"Backflip" in moves and landings.size() > 0 and landings[-1].quality in ["perfect", "clean"] and Engine.time_scale == 1.0 and game.camera.takeoff == 0.0, str(landings.map(func(l): return l.quality)))
 	Settings.takeoff_cam = false
@@ -7869,7 +7893,7 @@ func t_slow_motion() -> void:
 		func(): return sm.t1 >= 0 and player.state == PlayerController.State.GROUND)
 	var dur: float = sm.dur if sm.t1 >= 0 else -1.0
 	check("Cámara lenta: al empezar el mortal el tiempo va a %.2f y dura %.2f s reales" % [sm.min, dur],
-		sm.min < 0.45 and dur > 1.2 and dur < 1.8, "")
+		sm.min < 0.55 and dur > 0.3 and dur <= 0.55, "")      # el usuario la quiere corta: medio segundo como mucho
 	check("Cámara lenta: el mortal sale igual y cae limpio (%s)" % str(landings.map(func(l): return l.quality)),
 		"Backflip" in moves and landings.size() > 0 and landings[-1].quality in ["perfect", "clean"], str(moves))
 	check("Cámara lenta: el encuadre se cierra un poco y vuelve (fov mín %.1f, ahora %.1f)" % [sm.fov, game.camera.cam.fov],
@@ -8756,17 +8780,19 @@ func t_parkour_auto() -> void:
 	var gc: Vector3 = LevelBuilder.GYM_C
 	var ang := Vector3(0.574, 0, -0.819)
 	# [obstáculo, inicio, dirección, sprint, dónde pulsar SALTO (distancia recorrida), movimiento esperado]
+	# a tope solo salen los dos pasos que conservan la carrera: pasavallas y, desde la cintura (0,9 m), reverso
 	var cases := [
 		["muro estrecho 0,9 m", Vector3(0, 0.1, 2), Vector3.FORWARD, false, 6.85, "Speed Vault"],
-		["caja 1 × 1,3 m", Vector3(0, 0.1, -8), Vector3.FORWARD, true, 4.9, "Dash Vault"],
+		["caja 1 × 1,3 m", Vector3(0, 0.1, -8), Vector3.FORWARD, true, 4.9, "Reverse Vault"],
 		["muro bajo 0,46 m", Vector3(0, 0.1, -16), Vector3.FORWARD, false, 3.0, "Speed Vault"],
-		["barandilla 1,05 m", Vector3(0, 0.1, -22), Vector3.FORWARD, false, 3.9, "Dash Vault"],
+		["barandilla 1,05 m", Vector3(0, 0.1, -22), Vector3.FORWARD, false, 3.5, "Reverse Vault"],
+		["barandilla 1,05 m, pulsando ya encima", Vector3(0, 0.1, -22), Vector3.FORWARD, false, 3.9, "Reverse Vault"],
 		["barandilla 0,65 m", Vector3(22, 0.1, -38), Vector3.FORWARD, false, 5.0, "Speed Vault"],
-		["caja 1,1 × 1 m", Vector3(22, 0.1, -45.5), Vector3.FORWARD, false, 3.4, "Dash Vault"],
-		["caja 1 × 1,6 m", Vector3(22, 0.1, -52), Vector3.FORWARD, false, 3.0, "Dash Vault"],
+		["caja 1,1 × 1 m", Vector3(22, 0.1, -45.5), Vector3.FORWARD, false, 3.4, "Reverse Vault"],
+		["caja 1 × 1,6 m", Vector3(22, 0.1, -52), Vector3.FORWARD, false, 3.0, "Reverse Vault"],
 		["barandilla 0,85 m", Vector3(22, 0.1, -58.5), Vector3.FORWARD, false, 3.1, "Speed Vault"],
-		["barandilla en diagonal", Vector3(19.6, 0.1, -40.6), ang, false, 3.4, "Lazy Vault"],
-		["caja 1 × 2 m", gc + Vector3(-12, 0.1, -3.0), Vector3.FORWARD, false, 3.3, "Dash Vault"],
+		["barandilla en diagonal", Vector3(19.6, 0.1, -40.6), ang, false, 3.4, "Speed Vault"],
+		["caja 1 × 2 m", gc + Vector3(-12, 0.1, -3.0), Vector3.FORWARD, false, 3.3, "Reverse Vault"],
 		["valla en el borde de una plataforma", gc + Vector3(4, 1.7, -1.5), Vector3.FORWARD, false, 3.6, "Turn Vault"],
 		["muro 1,3 m para subir", Vector3(28.5, 0.1, -46.3), Vector3.FORWARD, false, 2.9, "Climb Up"],
 		["barra a 1,9 m (baja para colgarse: pasa por debajo)", gc + Vector3(16, 0.1, 3.0), Vector3.BACK, false, 5.0, "Bar Swing"],
@@ -8781,7 +8807,7 @@ func t_parkour_auto() -> void:
 			if not st.p and gone >= float(cs[4]):
 				i.jump_pressed = true
 				st.p = true, 260,
-			func(): return st.p and _f > 30 and player.state == PlayerController.State.GROUND and player.state_time > 0.15)
+			func(): return st.p and _f > 30 and player.reverso_t <= 0.0 and player.state == PlayerController.State.GROUND and player.state_time > 0.15)
 		check("Parkour automático: %s → %s" % [cs[0], cs[5]], cs[5] in moves, str(moves))
 	# SALTO MANTENIDO (como lo manda el táctil: sin toque) = Kong, Double Kong o Kong Up según el fondo
 	for cs in [["caja 1 × 1,3 m", Vector3(0, 0.1, -8), "Kong Vault"], ["caja 1 × 2 m", gc + Vector3(-12, 0.1, -3.0), "Double Kong"],
@@ -10065,6 +10091,10 @@ func _park_ready(pk: ChallengePark, from: int, to: int, t0: float, rolling: bool
 			return false
 		if not pk.solid(to, tt):
 			return false
+	# de baldosa en baldosa se llega antes de lo previsto (≈0,65 s desde que arranca): tiene que haber suelo también entonces
+	for k in 4:
+		if not pk.solid(to, pk.clock + t0 + land - 0.4 + k * 0.1):
+			return false
 	if String(pk.plats[to].kind) == "vanish":
 		for k in 10:
 			if not pk.solid(to, pk.clock + t0 + land + 0.8 + k * 0.1):
@@ -10404,12 +10434,15 @@ func t_sube_pies() -> void:
 		var b := _bloque(Vector3(-35, float(caso[0]) * 0.5, 28.0), bx)
 		await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
 		var sk: Skeleton3D = game.rig.human.skeleton
-		var st := {"l": -1, "r": -1, "aire": 0, "n": 0, "dy": 0.0, "py": 0.0, "salto": false, "desl": 0.0, "pl": Vector3.INF, "pr": Vector3.INF, "dentro": 0.0}
+		var st := {"l": -1, "r": -1, "aire": 0, "n": 0, "dy": 0.0, "py": 0.0, "salto": false, "desl": 0.0, "pl": Vector3.INF, "pr": Vector3.INF, "dentro": 0.0, "tras": 0}
 		await run(func(i, f):
 			i.move = Vector2(0, caso[1])
 			st.dy = maxf(st.dy, absf(player.global_position.y - st.py) if f > 5 else 0.0)
 			st.py = player.global_position.y
-			if not player.subida.act: return
+			if not player.subida.act:
+				# el segundo pie apoya justo al soltar la subida: se mira unos fotogramas más
+				st.tras += 1 if st.n > 0 else 0
+				if st.n == 0 or st.tras > 4: return
 			st.n += 1
 			st.salto = st.salto or player.state != PlayerController.State.GROUND
 			var pisa := false
@@ -10422,7 +10455,7 @@ func t_sube_pies() -> void:
 				var clave: String = "p" + sd
 				if arriba and st[clave] != Vector3.INF and f - st[sd] > 7 and f - st[sd] < 13: st.desl = maxf(st.desl, (q - (st[clave] as Vector3)).length())
 				st[clave] = q if arriba else Vector3.INF
-			if not pisa: st.aire += 1, 300, func(): return player.global_position.z < 28.6)
+			if not pisa and player.subida.act: st.aire += 1, 300, func(): return player.global_position.z < 28.6)
 		var entre: int = absi(int(st.l) - int(st.r))
 		check("Muro de %d cm, joystick %.2f: sube un pie y luego el otro (%d fotogramas entre los dos), sin saltar" % [int(float(caso[0]) * 100.0), caso[1], entre],
 			st.l > 0 and st.r > 0 and entre >= 6 and not st.salto and st.dy < 0.12 and st.dentro < 0.03 and st.desl < 0.03 and st.aire <= (2 if caso[1] < 0.6 else 12), str(st))

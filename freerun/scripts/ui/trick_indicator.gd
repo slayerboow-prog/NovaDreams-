@@ -234,25 +234,25 @@ func _score_block(s: float) -> void:
 	var x := 112.0 * s                         # a la derecha del botón MENÚ
 	var v := _puntos()
 	var sv := H.miles(v)
-	var fs := int(58 * s)
-	var vw := H.mide(sv, fs)
+	var fs := int(56 * s)
+	var vw := H.mide_recta(sv, fs)
 	var mul := "x%.1f" % combo.multiplier
 	var ms := int(30 * s * (1.0 + 0.12 * _combo_pop))
-	var ancho := maxf(vw + H.mide(mul, int(30 * s)) + 64.0 * s, 250.0 * s)
+	var ancho := maxf(vw + H.mide_recta(mul, int(30 * s)) + 64.0 * s, 250.0 * s)
 	H.panel(self, Rect2(Vector2(x - 20 * s, 84 * s), Vector2(ancho, 118 * s)), s)
-	H.rotulo(self, Vector2(x, 108 * s), "PUNTUACIÓN", int(18 * s))
-	H.txt(self, Vector2(x - 4 * s, 160 * s), sv, fs, H.BLANCO)
-	H.txt(self, Vector2(x + vw + 16 * s, 158 * s), mul, ms, H.ORO)
+	H.txt(self, Vector2(x, 108 * s), "PUNTUACIÓN", int(18 * s), H.BLANCO, 0.12, 600, false)
+	H.txt_recta(self, Vector2(x - 2 * s, 160 * s), sv, fs, H.BLANCO)          # cifras rectas, sin inclinar
+	H.txt_recta(self, Vector2(x + vw + 18 * s, 158 * s), mul, ms, H.ORO)
 	var mt := "MEJOR: "
-	H.txt(self, Vector2(x, 188 * s), mt, int(17 * s), H.GRIS, 0.06, 600)
-	H.txt(self, Vector2(x + H.mide(mt, int(17 * s), 0.06, 600), 188 * s), H.miles(_mejor(v)), int(17 * s), H.ORO.lerp(H.BLANCO, 0.25), 0.06, 600)
+	H.txt(self, Vector2(x, 188 * s), mt, int(17 * s), H.GRIS, 0.08, 600, false)
+	H.txt(self, Vector2(x + H.mide(mt, int(17 * s), 0.08, 600, false), 188 * s), H.miles(_mejor(v)), int(17 * s), H.ORO.lerp(H.BLANCO, 0.25), 0.08, 600, false)
 	if _combo_a <= 0.01:
 		return
 	var a := _combo_a
 	var y := 214.0 * s
 	H.panel(self, Rect2(Vector2(x - 20 * s, y), Vector2(230, 80) * s), s, a)
-	H.rotulo(self, Vector2(x, y + 25 * s), "COMBO", int(18 * s), Color(H.BLANCO, a))
-	H.txt(self, Vector2(x - 2 * s, y + 66 * s), "x%d" % maxi(_combo_n, 1), int(40 * s * (1.0 + 0.10 * _combo_pop)), Color(H.BLANCO, a))
+	H.txt(self, Vector2(x, y + 25 * s), "COMBO", int(18 * s), Color(H.BLANCO, a), 0.12, 600, false)
+	H.txt_recta(self, Vector2(x - 1 * s, y + 66 * s), "x%d" % maxi(_combo_n, 1), int(38 * s * (1.0 + 0.10 * _combo_pop)), Color(H.BLANCO, a))
 	# lo que le queda al combo antes de cerrarse
 	var q := clampf(combo.grace / maxf(ComboSystem.GRACE * combo.grace_mult, 0.01), 0.0, 1.0) if combo.active else 0.0
 	draw_rect(Rect2(Vector2(x + 84 * s, y + 60 * s), Vector2(100, 3) * s), Color(H.LINEA, 0.25 * a))

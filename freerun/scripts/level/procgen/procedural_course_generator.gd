@@ -288,7 +288,7 @@ func _build(seed_v: int, plan: Array) -> Dictionary:
 			checks.append_array(ParkourPhysics.check_step_up(1.0))
 			checks.append_array(ParkourPhysics.check_precision(1.8, 0.0))
 			alt_routes.append({"from": z0 + run_m - 0.3, "to": z0 - mlen - 0.05, "bot": [
-				[z0 + run_m - 0.3, "run", 3.0], [z0 + 3.6, "jump", 3.0], [z0 + 3.5, "walk", 3.0], [z0 - 0.1, "precision", 3.0]]})
+				[z0 + run_m - 0.3, "run", 3.0], [z0 + 5.4, "jog", 3.0], [z0 + 3.6, "jump", 3.0], [z0 + 3.5, "walk", 3.0], [z0 - 0.1, "precision", 3.0]]})
 			branches += 1
 			last_branch = k
 	var def: Dictionary

@@ -231,7 +231,7 @@ func _lay(id: String, def: Vector2) -> Vector2:
 const ARROW_NAMES := {"front": "MORTAL ADELANTE", "back": "MORTAL ATRÁS", "side": "MORTAL LATERAL",
 	"full": "TWIST · PIRU (ATRÁS CON GIRO COMPLETO)", "double_back": "DOBLE MORTAL ATRÁS", "cork": "CORK",
 	"roundoff": "RONDADA", "chutada": "CHUTADA", "webster": "WEBSTER", "gainer": "GAINER",
-	"palm": "PALM FLIP", "wall_flip": "WALL FLIP", "bhs": "FLIC-FLAC", "cartwheel": "RUEDA", "scoot": "SCOOT", "plancha": "MORTAL EN PLANCHA"}
+	"palm": "PALM FLIP", "wall_flip": "WALL FLIP", "bhs": "FLIC-FLAC", "cartwheel": "RUEDA", "scoot": "SCOOT", "td_raiz": "TD RAIZ", "plancha": "MORTAL EN PLANCHA"}
 
 func flip_button_center(i: int) -> Vector2:
 	var a := deg_to_rad(float(FLIP_BTNS[i][3]))
@@ -1257,7 +1257,7 @@ func _arrow_trick(i: int) -> void:
 ## Movimiento de suelo de un botón (rondada, flic-flac, rueda). En el aire queda en espera y
 ## sale en cuanto toca el suelo.
 func _ground_move(id: String) -> void:
-	const AIR_Q := {"roundoff": "rondada", "bhs": "flicflac", "cartwheel": "rueda", "scoot": "scoot"}
+	const AIR_Q := {"roundoff": "rondada", "bhs": "flicflac", "cartwheel": "rueda", "scoot": "scoot", "td_raiz": "td_raiz"}
 	var nm := String(ARROW_NAMES[id])
 	if air_mode:
 		_pending.giro = GestureRecognizer._giro_result(AIR_Q[id], -1 if _joy_vec.x < -0.3 else 1, {"air": true})
@@ -1340,7 +1340,7 @@ func _twist_release(f: Dictionary, p: Vector2) -> void:
 	gesture_recognized.emit({"id": "g_" + id, "name": res.name, "joystick": "purple"})
 
 ## Tricking de suelo desactivado mientras se rehacen sus animaciones (vuelven más adelante).
-const GIRO_DISABLED := ["macaco", "td_raiz", "scoot", "scoot_power"]
+const GIRO_DISABLED := ["macaco", "scoot", "scoot_power"]
 
 func _train_twist(events: Array) -> void:
 	if events.is_empty():
@@ -1555,11 +1555,8 @@ func _draw_training(font: Font, s: float) -> void:
 
 ## Aro azul de neón común a los botones de arriba (FOCUS, REPETIR, CÁMARA, MULTI), como en la hoja
 func _blue_rim(c: Vector2, r: float) -> void:
-	for k in 3:
-		Neon.ring(self, c, r * (1.04 + 0.05 * k), r * 0.07, Color(0.2, 0.55, 1.0, 0.34 - 0.1 * k))
-	Neon.ring(self, c, r * 0.95, r * 0.11, Color(0.12, 0.38, 0.95, 0.95))
-	Neon.ring(self, c, r * 1.0, r * 0.035, Color(0.7, 0.88, 1.0, 0.95))
-	Neon.ring(self, c, r * 0.89, r * 0.02, Color(0.02, 0.06, 0.2, 0.9))
+	# el aro de color ya va en el propio botón (grafito con filo de luz): aquí solo un resplandor tenue por fuera
+	Neon.ring(self, c, r * 1.07, r * 0.05, Color(0.2, 0.55, 1.0, 0.16))
 
 func _draw_top_buttons(font: Font, s: float) -> void:
 	for i in TOP_BTNS.size():
@@ -1653,10 +1650,18 @@ func _draw_gesture_fx(font: Font, s: float) -> void:
 		var fs := 22.0 * s if String(t.text).length() < 22 else 16.0 * s
 		_pill(font, at + Vector2(0, -(1.1 - float(t.t)) * 18.0 * s), String(t.text), fs, t.col, a2, true)
 
+const RAIZ_MANTIENE := 0.16
+
 func _process(dt: float) -> void:
 	if not visible:
 		return
 	_time += dt
+	for fd in _fingers.values():
+		# SCOOT mantenido = TD RAIZ (sin botón nuevo): arranca con la misma carga
+		if fd.role == "trickbtn" and not fd.has("raiz") and _time - float(fd.time) >= RAIZ_MANTIENE and int(fd.sector) < flip_btns.size() \
+				and flip_move_id(flip_btns[int(fd.sector)]) == "scoot":
+			fd["raiz"] = true
+			_ground_move("td_raiz")
 	if salto_pages_enabled():
 		_gesture_rest_checks()
 		if not _await_tap.is_empty() and _time - float(_await_tap.t) >= PRECISION_WAIT:
@@ -1973,9 +1978,6 @@ func _draw_agarrar(font: Font, s: float, al: float, pulsado: bool) -> void:
 		var k := fposmod(_time * 0.9, 1.0)
 		draw_arc(c, r * (1.06 + 0.26 * k), 0.0, TAU, 40, Color(Neon.GOLD, 0.7 * (1.0 - k) * al), 3.0 * s, true)
 	Neon.button(self, c, r, col, pulsado, al)
-	draw_circle(c, r * 0.8, Color(0.03, 0.07, 0.16, (0.2 if pulsado else 0.62) * al))
-	for i in 4:                                # cuatro marcas en el aro
-		draw_arc(c, r * 0.86, PI * 0.5 * i + 0.62, PI * 0.5 * i + 0.95, 8, Color(col.lightened(0.45), al), 3.0 * s, true)
 	var tinta := Neon.GOLD.lightened(0.25) if vivo else Color.WHITE
 	_defer_icon(func(ci: CanvasItem): Neon.icon(ci, "mano", c + Vector2(0, -r * 0.16), r * 0.4, Color(tinta, al)))
 	_label(font, c + Vector2(0, r * 0.5), usable if usable != "" else grab_label, 14.0 * s, Color(tinta, al))
@@ -2153,14 +2155,15 @@ func _draw_quick(font: Font, s: float, a: float) -> void:
 func _draw_neon_joy(font: Font, s: float, a: float, base: Vector2, active: bool) -> void:
 	var jr := JOY_R * s * (0.85 if salto_pages_enabled() else 1.0)
 	var al := clampf(a + 0.35, 0.5, 1.0)
-	# Base de la hoja: halo azul de neón, aro metálico azul con filo claro y fondo oscuro translúcido
+	# Base: disco de grafito translúcido y un aro de luz azul, doble y fino, con su resplandor
 	for k in 4:
-		Neon.ring(self, base, jr * (1.03 + 0.035 * k), jr * 0.05, Color(0.2, 0.55, 1.0, (0.3 - 0.07 * k) * al))
-	Neon.disc(self, base, jr, Color(0.04, 0.08, 0.2, 0.55 * al))
-	Neon.disc(self, base, jr * 0.8, Color(0.08, 0.16, 0.36, 0.35 * al))
-	Neon.ring(self, base, jr * 0.965, jr * 0.075, Color(0.1, 0.32, 0.8, 0.95 * al))
-	Neon.ring(self, base, jr * 0.995, jr * 0.022, Color(0.62, 0.85, 1.0, 0.95 * al))
-	Neon.ring(self, base, jr * 0.925, jr * 0.015, Color(0.02, 0.06, 0.18, 0.9 * al))
+		Neon.ring(self, base, jr * (1.02 + 0.035 * k), jr * 0.05, Color(0.2, 0.55, 1.0, (0.26 - 0.06 * k) * al))
+	Neon.disc(self, base, jr, Color(0.03, 0.045, 0.085, 0.62 * al))
+	Neon.disc(self, base, jr * 0.78, Color(0.07, 0.10, 0.17, 0.40 * al))
+	Neon.ring(self, base, jr * 0.985, jr * 0.030, Color(0.35, 0.68, 1.0, 0.98 * al))
+	Neon.ring(self, base, jr * 0.990, jr * 0.010, Color(0.85, 0.95, 1.0, 0.95 * al))
+	Neon.ring(self, base, jr * 0.905, jr * 0.012, Color(0.25, 0.55, 1.0, 0.55 * al))
+	Neon.ring(self, base, jr * 0.945, jr * 0.030, Color(0.02, 0.03, 0.07, 0.85 * al))
 	for d in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 		Neon._chevron(self, base + d * jr * 0.74 + Vector2(0, jr * 0.015), jr * 0.12, d, Color(0, 0, 0, 0.5 * al), jr * 0.065)
 		Neon._chevron(self, base + d * jr * 0.74, jr * 0.12, d, Color(1, 1, 1, 0.95 * al), jr * 0.05)

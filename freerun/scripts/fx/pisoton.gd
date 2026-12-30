@@ -1,7 +1,7 @@
 class_name Pisoton
 extends Node3D
-## IMPACTO de una salida disparada, con ritmo de anime: antes, piedras que levitan alrededor del pie; en el golpe, fogonazo, onda de
-## choque por el suelo y otra en el aire, el suelo reventado con sus losas levantadas, rocas lanzadas que se quedan un instante
+## IMPACTO de una salida disparada, con ritmo de anime: antes, piedras que levitan alrededor del pie; en el golpe, un chorro de
+## chispas de soldadura, onda de choque por el suelo, el suelo reventado con sus losas levantadas, rocas lanzadas que se quedan un instante
 ## colgadas y un muro de polvo hacia atrás. Todo se crea una vez y se reutiliza: sin tirones ni basura.
 
 const RADIO := 2.3
@@ -9,6 +9,7 @@ const DURA := 3.0
 const ROCAS := 26
 const NUBES := 30
 const LEVITAN := 11
+const CHISPAS := 200
 
 var t := 9.0
 var carga := 0.0                          # 0..1 antes del golpe
@@ -25,6 +26,8 @@ var _n := []                              # por nube: {p, v, tam, sube, vida, az
 var _ondas: Array[MeshInstance3D] = []
 var _fogon: MeshInstance3D
 var _luz: OmniLight3D
+var _chispas: MultiMeshInstance3D
+var _cm: ShaderMaterial
 var _tam := 1.0
 var _calienta := 12
 
@@ -46,7 +49,12 @@ func _ready() -> void:
 	_nubes = _muchos(q, NUBES, true)
 	_nubes.material_override = _nm
 	_nubes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for i in 2:
+	_cm = _mat("chispa")
+	_chispas = _muchos(QuadMesh.new(), CHISPAS, true, true)
+	_chispas.material_override = _cm
+	_cm.render_priority = 2               # por delante de su propio polvo
+	_chispas.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for i in 1:
 		_ondas.append(_plano(PlaneMesh.new(), 1.0, _mat("onda")))
 	_fogon = _plano(QuadMesh.new(), 1.0, _mat("destello"))
 	_luz = OmniLight3D.new()
@@ -86,10 +94,11 @@ func _plano(q: Mesh, lado: float, m: Material) -> MeshInstance3D:
 	add_child(x)
 	return x
 
-func _muchos(me: Mesh, n: int, datos: bool) -> MultiMeshInstance3D:
+func _muchos(me: Mesh, n: int, datos: bool, colores := false) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = datos
+	mm.use_colors = colores
 	mm.mesh = me
 	mm.instance_count = n
 	var x := MultiMeshInstance3D.new()
@@ -188,12 +197,12 @@ func prepara(sitio: Vector3, n: Vector3, d: Vector3, suelo: Color, w: float) -> 
 	carga = w
 	visible = true
 	_planta(sitio, n, d)
-	_lm.albedo_color = Color(suelo.r * 1.25, suelo.g * 1.25, suelo.b * 1.28)
-	_rm.albedo_color = _lm.albedo_color
+	_pinta_piedra(suelo)
 	_hoyo.visible = false
 	_losas.visible = false
 	_nubes.visible = false
 	_fogon.visible = false
+	_chispas.visible = false
 	_luz.visible = false
 	for o in _ondas: o.visible = false
 	_rocas.visible = true
@@ -206,6 +215,15 @@ func _pon_roca(i: int, p: Vector3, s: float, g: float) -> void:
 	_rocas.multimesh.set_instance_transform(i, Transform3D(Basis(_r[i].eje, g) * Basis.from_scale(Vector3.ONE * maxf(s, 0.0001)), p))
 
 ## `sitio`: punto del suelo donde empuja; `n`: hacia dónde mira ese suelo; `d`: hacia dónde sale el atleta; `suelo`: color del suelo
+func _pinta_piedra(suelo: Color) -> void:
+	_lm.albedo_color = suelo.lerp(Color(0.66, 0.62, 0.56), 0.6) if suelo.get_luminance() > 0.35 else Color(suelo.r * 1.25, suelo.g * 1.25, suelo.b * 1.28)
+	_lm.emission_enabled = true                    # luz rebotada: los cantos no quedan negros
+	_lm.emission = _lm.albedo_color * Color(0.62, 0.66, 0.78)
+	_lm.emission_energy_multiplier = 0.45
+	_rm.albedo_color = _lm.albedo_color
+
+## cuánto se levantan las losas (1 = lo normal). La entrada de héroe las deja bajas: el suelo se parte pero no tapa al atleta
+var chato := 1.0
 func golpe(sitio: Vector3, n: Vector3, d: Vector3, c: Color, suelo: Color, fuerza: float, ancho := 1.0) -> void:
 	var colgadas := carga > 0.0
 	t = 0.0
@@ -221,18 +239,16 @@ func golpe(sitio: Vector3, n: Vector3, d: Vector3, c: Color, suelo: Color, fuerz
 	_m.set_shader_parameter("suelo", suelo)
 	_nm.set_shader_parameter("suelo", suelo.lerp(Color(0.86, 0.80, 0.72), 0.55))
 	_nm.set_shader_parameter("tinte", c)
-	_lm.albedo_color = Color(suelo.r * 1.25, suelo.g * 1.25, suelo.b * 1.28)
-	_rm.albedo_color = _lm.albedo_color
+	_pinta_piedra(suelo)
 	_losas.mesh = _placas(1.0)
-	_luz.light_color = c
-	_luz.position = Vector3(0, 0.6, 0.2)
+	_luz.light_color = Color(1.0, 0.66, 0.34)
+	_luz.position = Vector3(0, 0.35, 0.2)
+	_suelta_chispas(fuerza)
 	for o in _ondas + [_fogon]:
 		(o.material_override as ShaderMaterial).set_shader_parameter("tinte", c)
 		(o.material_override as ShaderMaterial).set_shader_parameter("semilla", randf() * 9.0)
 	_ondas[0].position = Vector3(0, 0.06, 0)
-	_ondas[1].position = Vector3(0, 0.85, -0.25)                          # en el aire, de cara a la salida: la barrera que rompe
-	_ondas[1].basis = Basis(Vector3.RIGHT, PI * 0.5 - 0.22)
-	_fogon.position = Vector3(0, 0.30, 0.15)
+	_fogon.position = Vector3(0, 0.05, 0.10)
 	for i in ROCAS:
 		var q: Dictionary = _r[i]
 		var a := randf() * TAU
@@ -257,6 +273,19 @@ func golpe(sitio: Vector3, n: Vector3, d: Vector3, c: Color, suelo: Color, fuerz
 		q.vida = randf_range(0.9, 1.9)
 		q.az = randf()
 	_pon()
+
+## El chorro sale del pie hacia atrás, en abanico bajo como el de una amoladora, y sigue saliendo un cuarto de segundo
+func _suelta_chispas(fuerza: float) -> void:
+	var mm := _chispas.multimesh
+	for i in CHISPAS:
+		var suelta := i % 5 == 0                                          # una de cada cinco salta por libre
+		var az := randfn(0.0, 0.42) if not suelta else randf() * TAU
+		var el := absf(randfn(0.30, 0.26)) if not suelta else randf_range(0.3, 1.2)
+		var r := (randf_range(3.0, 9.5) if not suelta else randf_range(1.5, 4.5)) * lerpf(0.75, 1.0, fuerza)
+		var v := Vector3(sin(az) * cos(el), sin(el), cos(az) * cos(el)) * r
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(randf_range(-0.06, 0.06), 0.02, randf_range(0.0, 0.14))))
+		mm.set_instance_custom_data(i, Color(v.x, v.y, v.z, randf_range(0.30, 0.95)))
+		mm.set_instance_color(i, Color(maxf(randf_range(-0.10, 0.26), 0.0), pow(randf(), 3.0), 0.0))
 
 func _process(dt: float) -> void:
 	if _calienta > 0:                     # al cargar se dibuja un momento, invisible, para que la primera vez no haya tirón
@@ -288,18 +317,20 @@ func _pon() -> void:
 	_m.set_shader_parameter("ver", va)
 	_losas.visible = true
 	var h := smoothstep(0.0, 0.07, t) * (1.0 + 0.28 * exp(-t * 9.0) * cos(t * 34.0)) * va          # saltan, se pasan y asientan
-	_losas.scale = Vector3(_tam, maxf(h * _tam, 0.001), _tam)
+	_losas.scale = Vector3(_tam, maxf(h * _tam * chato, 0.001), _tam)
 	_losas.position = Vector3.DOWN * 0.05 * (1.0 - va)
-	_fogon.visible = t < 0.17
-	_fogon.scale = Vector3.ONE *  0.62 * (2.7 * _tam)
-	(_fogon.material_override as ShaderMaterial).set_shader_parameter("u", clampf(t / 0.17, 0.0, 1.0))
-	for i in 2:
+	_fogon.visible = t < 0.30
+	_fogon.scale = Vector3.ONE * 0.55
+	_chispas.visible = t < 1.4
+	_cm.set_shader_parameter("t", t)
+	(_fogon.material_override as ShaderMaterial).set_shader_parameter("u", clampf(t / 0.30, 0.0, 1.0))
+	for i in _ondas.size():
 		var u := clampf((t - 0.02 * i) / (0.42 if i == 0 else 0.24), 0.0, 1.0)
 		_ondas[i].visible = u < 1.0
 		_ondas[i].scale = Vector3.ONE * (6.4 if i == 0 else 3.6) * _tam
 		(_ondas[i].material_override as ShaderMaterial).set_shader_parameter("u", u)
 	_luz.visible = t < 0.5
-	_luz.light_energy = 5.0 * exp(-t * 9.0)
+	_luz.light_energy = 4.0 * exp(-t * 7.0) * (0.6 + 0.4 * absf(sin(t * 97.0)))      # chisporrotea
 	_rocas.visible = true
 	# el tiempo de las rocas se frena arriba: se quedan colgadas un instante y luego caen
 	var tr := t if t < 0.16 else 0.16 + (t - 0.16) * lerpf(0.42, 1.0, smoothstep(0.30, 0.75, t))

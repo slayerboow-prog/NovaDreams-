@@ -187,7 +187,7 @@ static func _u1_calle_estuco() -> Dictionary:
 	c.bot = [[-14.5, "jump", 0.0], [-23.6, "jump", 0.0], [-32.2, "jump", 0.0], [-37.9, "jump", 0.0],
 		[-45.6, "wallrun", 0.2], [0.0, "walljump", 0.0], [-67.6, "jump", -0.5], [-73.1, "jump", -0.5],
 		[-81.2, "jump", 0.0], [-83.6, "jump", 0.0], [-85.6, "jump", 0.0], [-92.0, "walk", 0.0], [-95.6, "precision", 0.0]]
-	c.expect = ["Speed Vault", "Kong Vault", "Lazy Vault", "Wall Run", "Precision Jump"]
+	c.expect = ["Speed Vault", "Kong Vault", "Lazy Vault|Speed Vault", "Wall Run", "Precision Jump"]   # a tope la barandilla en diagonal se pasa de pasavallas
 	c.gates = [-20.0, -40.0, -62.0, -90.0]
 	return c
 

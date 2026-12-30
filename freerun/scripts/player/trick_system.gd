@@ -521,9 +521,9 @@ const MANTENIDO := 12.6                # rad/s: dos vueltas por segundo, bien ag
 const MORTAL_FIN := 0.02               # s antes de tocar el suelo en que queda vertical
 const TB_FIN := 0.03                   # s antes de tocar el suelo en que acaba el tirabuzón
 const TB_ABRE := 0.12                  # s que se guarda para abrirse tras varias vueltas
-const TB_VISTO := 19.2                 # rad/s: dos vueltas y media largas por segundo; a más ya no se distinguen, solo si no hay otra
-const TB_MAX := 25.0                   # rad/s: 4 vueltas por segundo, un tirabuzón de élite
-const TB_MIN := 9.0                    # GIRO apenas inclinado: una vuelta tranquila
+const TB_VISTO := 20.5                 # rad/s: algo más de tres vueltas por segundo; a más ya no se distinguen, solo si no hay otra
+const TB_MAX := 26.5                   # rad/s: 4 vueltas por segundo, un tirabuzón de élite
+const TB_MIN := 12.5                    # GIRO apenas inclinado: una vuelta tranquila
 const TB_DESDE := 0.55                 # rad de mortal: antes de esto aún está de pie y no gira
 const TB_PRONTO := 0.17                # con dos o más vueltas por delante el giro arranca en los primeros grados del mortal
 const TB_DECIDE := 0.1                 # s para acabar de inclinar GIRO antes de fijar las vueltas
@@ -543,6 +543,17 @@ func reparte() -> bool:
 	return layout_twist and active and style in REPARTO and (dir.pitch != 0 or dir.roll != 0) and _time_left < INF
 
 ## Mortal hacia atrás con tirabuzón (cork incluido): vueltas de tirabuzón con las que va a caer; 0 = no es ese movimiento.
+## Tirabuzón y medio ya decidido (no de paso hacia más vueltas): 1 en los mortales hacia atrás,
+## -1 en los de delante, 0 si no lo es.
+func uno_y_medio() -> int:
+	if dir.twist == 0 or dir.pitch == 0 or maxi(goal.pitch, goal.roll) > 1 or post_twist_flip:
+		return 0
+	if twist_manual and tb_meta == INF and not settled.twist:
+		# con el giro mantenido no se sabe cuántas serán; al soltarlo ya está decidido dónde para
+		return 0 if twist_stop_at == INF or absf(absf(twist_stop_at) / TAU - 1.5) > 0.12 else (-1 if dir.pitch < 0 else 1)
+	var v: float = (absf(tb_meta) if tb_meta != INF else (absf(total.twist) if twist_manual else float(goal.twist) * twist_period)) / TAU
+	return 0 if absf(v - 1.5) > 0.12 else (-1 if dir.pitch < 0 else 1)
+
 func vueltas_atras() -> float:
 	if not active or dir.pitch <= 0 or dir.twist == 0 or goal.pitch > 1 or style not in ["back", "cork"] or post_twist_flip or tucked and not layout_twist:
 		return 0.0

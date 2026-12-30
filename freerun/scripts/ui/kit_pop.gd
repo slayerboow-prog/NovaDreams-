@@ -25,11 +25,11 @@ func set_text(t: String, c: Color) -> void:
 const H := preload("res://scripts/ui/hud_estilo.gd")
 
 func _fit() -> void:
-	var w := H.mide(text, font_px, 0.05) + font_px * (3.0 if big else 2.2)
+	var w := H.mide_recta(text, _px(), 0.10) + font_px * (3.0 if big else 2.2)
 	custom_minimum_size = Vector2(w, font_px * (1.75 if big else 1.6))
 	size = custom_minimum_size
 
-## Banda azul noche que se apaga por los dos lados, línea fina arriba y abajo y texto en cursiva.
+## Banda azul noche que se apaga por los dos lados, línea fina arriba y abajo y texto recto.
 ## Los avisos corrientes van en blanco; el color se queda para lo bueno (amarillo) y lo malo (rojo).
 func _draw() -> void:
 	if text == "":
@@ -48,4 +48,11 @@ func _draw() -> void:
 	for y: float in [0.0, size.y]:
 		var l := Color(c, 0.75 if big else 0.4)
 		draw_polyline_colors(PackedVector2Array([Vector2(size.x * 0.12, y), Vector2(m, y), Vector2(size.x * 0.88, y)]), PackedColorArray([Color(l, 0), l, Color(l, 0)]), g, true)
-	H.centro(self, Vector2(m, size.y * 0.5 + font_px * 0.36), text, font_px, c, 0.05)
+	# letra recta y gruesa, espaciada (como el nombre del lugar en el rótulo de título)
+	var px := _px()
+	var base := size.y * 0.5 + px * 0.36
+	H.txt_recta(self, Vector2(m - H.mide_recta(text, px, 0.10) * 0.5, base), text, px, c, 0.10)
+
+## La letra recta y espaciada ocupa más que la cursiva de antes: un punto menos de cuerpo
+func _px() -> int:
+	return int(font_px * 0.88)
