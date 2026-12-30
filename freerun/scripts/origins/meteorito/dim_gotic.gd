@@ -27,10 +27,9 @@ var cogidos := 0
 ## Encargos de vecinos, opcionales: {nombre, quien, pide, sitio (xz), cosas: [{xz, nodo, cogida}], estado (0 sin pedir · 1 buscando · 2 hecho)}
 var encargos: Array = []
 var encargos_hechos := 0
-const ENCARGOS := [
-	["LA COLADA", "CARME", "Se me ha volado la ropa a los tejados. Tres piezas", "Sant Sever", 3],
-	["LAS LLAVES", "JORDI", "Las llaves de la tienda: se las llevó una gaviota. Brillan", "Pia Almoina", 2],
-	["LOS FAROLILLOS", "NÚRIA", "Faltan cuatro farolillos de la fiesta, por ahí arriba", "Episcopal", 4]]
+## (Los tres recados de vecinos se quitaron el 30-12: a Sebastián le parecieron infantiles. El mecanismo se queda para historias
+## secundarias serias, cuando las apruebe.)
+const ENCARGOS := []
 
 ## Las tres apuestas de la tarde: tres sitios del barrio, cada uno por donde se quiera llegar
 const APUESTAS := [
@@ -243,7 +242,7 @@ func _encargos(p: Vector3, run: SaltoRun) -> void:
 
 ## La nota de la misión, para el final
 func nota() -> String:
-	return "APUESTAS %d/%d · VECINOS %d/%d · PRECURSORES %d/%d" % [hechos, objetivos.size(), encargos_hechos, encargos.size(), cogidos, precursores.size()]
+	return "APUESTAS %d/%d · PRECURSORES %d/%d" % [hechos, objetivos.size(), cogidos, precursores.size()]
 
 func _precursores(p: Vector3, run: SaltoRun) -> void:
 	var esp := run.player.get_world_3d().direct_space_state

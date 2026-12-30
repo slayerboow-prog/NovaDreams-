@@ -50,29 +50,6 @@ func _ready() -> void:
 	print(("[OK]   " if puesto and d.cogidos >= 1 and run.secretos >= 1 else "[FAIL] ") + "Los Precursores se posan al acercarse y se cogen  %d de %d" % [d.cogidos, d.precursores.size()])
 	if puesto and d.cogidos >= 1: bien += 1
 	else: mal += 1
-	# un encargo entero: ir al vecino, recoger lo que pide y volver
-	var en: Dictionary = d.encargos[0]
-	var ec: Vector2 = en.sitio
-	var lleva := func(q: Vector3) -> void:
-		pl.global_position = q
-		pl.velocity = Vector3.ZERO
-	lleva.call(Vector3(ec.x + 5.0, pl.global_position.y + 40.0, ec.y))
-	for i in 60 * 5: await get_tree().physics_frame
-	if en.nodo != null:
-		lleva.call((en.nodo as Node3D).position + Vector3(0, 0.3, 0))
-		for i in 30: await get_tree().physics_frame
-		for k: Dictionary in en.cosas:
-			lleva.call(Vector3((k.xz as Vector2).x + 5.0, pl.global_position.y + 40.0, (k.xz as Vector2).y))
-			for i in 60 * 5: await get_tree().physics_frame
-			if k.nodo != null and not k.cogida:
-				lleva.call((k.nodo as Node3D).position + Vector3(0, 0.3, 0))
-				for i in 30: await get_tree().physics_frame
-		lleva.call((en.nodo as Node3D).position + Vector3(0, 0.3, 0))
-		for i in 40: await get_tree().physics_frame
-	var e_ok: bool = int(en.estado) == 2 and d.encargos_hechos == 1
-	print(("[OK]   " if e_ok else "[FAIL] ") + "Un encargo de vecino se pide, se cumple y se entrega  %s: estado %d, %d de %d cosas" % [en.nombre, en.estado, en.llevas, (en.cosas as Array).size()])
-	if e_ok: bien += 1
-	else: mal += 1
 	# el resto de la misión, de un salto a cada sitio: arriba del andamio, el cráter y de vuelta a casa
 	var va := func(q: Vector3) -> void:
 		pl.global_position = q
