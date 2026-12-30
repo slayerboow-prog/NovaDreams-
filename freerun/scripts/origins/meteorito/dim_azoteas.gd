@@ -38,6 +38,9 @@ var _humos: Array = []
 var _cubo: Node3D
 var _r := RandomNumberGenerator.new()
 var _mat_luz: StandardMaterial3D
+var viva: CiudadViva
+## Colores de las fachadas del Eixample: cremas, ocres, salmón, gris piedra
+const PINTURAS := [Color(0.93, 0.86, 0.72), Color(0.90, 0.74, 0.58), Color(0.82, 0.80, 0.76), Color(0.94, 0.80, 0.66), Color(0.78, 0.74, 0.66), Color(0.92, 0.88, 0.80)]
 
 func levanta() -> void:
 	titulo = "BARCELONA · EL EIXAMPLE"
@@ -51,12 +54,22 @@ func levanta() -> void:
 		Vector2(0, -137), Vector2(0, -142), Vector2(0, -150), Vector2(0, -177), Vector2(0, -190)]
 	_r.seed = 20261229
 	o = DimObra.new(self)
+	viva = CiudadViva.new()
+	add_child(viva)
+	viva.monta(o, 20261230)
 	for i in TERRADOS.size():
 		_terrado(TERRADOS[i], i)
 	_pasos()
 	_edificio_del_crater()
 	_huida()
 	_ciudad()
+	# las dos calles, abajo, a los lados de la manzana: farolas, plátanos, coches aparcados y coches que pasan
+	for s: float in [-1.0, 1.0]:
+		viva.calle(s * 15.2, 18.4, 40.0, -240.0, -26.0)
+	viva.palomas(Vector3(-3.4, 0.0, -22.6))
+	viva.palomas(Vector3(3.6, -0.8, -68.0), 9)
+	viva.palomas(Vector3(-3.0, 0.1, -101.0))
+	viva.avion()
 	tris = o.acaba()
 	_haz_meteorito()
 	_haz_fuego()
@@ -66,6 +79,7 @@ func levanta() -> void:
 		"sol_a": Vector3(0.55, 0.62, -1.0), "sol_a_c": Vector3(0.80, 0.86, 1.0), "sol_a_t": 0.034, "estrellas": 0.85, "nubes": 0.34, "nube_c": Vector3(0.95, 0.46, 0.30)},
 		Color(0.44, 0.48, 0.70), 0.86, Color(0.16, 0.12, 0.14), 0.0016)
 	sol(Vector3(0.55, 0.62, -1.0), Color(0.62, 0.72, 1.0), 1.05)
+	sol(Vector3(-0.25, 0.10, -1.0), Color(1.0, 0.52, 0.26), 1.15)          # el último sol, rasante, desde el horizonte: tiñe de naranja lo que mira hacia él
 
 # ------------------------------------------------------------------ la obra
 
@@ -75,11 +89,11 @@ func _terrado(q: Array, i: int) -> void:
 	var z1: float = q[1]
 	var y: float = q[2]
 	var teja := Color(1.0, 0.62, 0.48) * _r.randf_range(0.82, 1.0)
-	o.b(-SEMI, y - 0.5, z1, SEMI, y, z0, "ladrillo", true, teja)
-	var cuerpo := Color(0.62, 0.58, 0.56) * _r.randf_range(0.8, 1.0)
-	o.b(-SEMI, -26.0, z1, SEMI, y - 0.5, z0, "revoco", false, cuerpo)
+	o.b(-SEMI, y - 0.5, z1, SEMI, y, z0, "teja", true, Color(1.0, 0.95, 0.9) * _r.randf_range(0.85, 1.05))
+	var cuerpo: Color = PINTURAS[i % PINTURAS.size()] * _r.randf_range(0.9, 1.0)
+	o.b(-SEMI, -26.0, z1, SEMI, y - 0.5, z0, "fachada", false, cuerpo)
 	for s: float in [-1.0, 1.0]:                           # pretiles laterales: nadie se cae a la calle por los lados
-		o.b(s * SEMI - 0.15 * (s + 1.0), y, z1, s * SEMI + 0.15 * (1.0 - s), y + 1.15, z0, "revoco", true, cuerpo * 1.1)
+		o.b(s * SEMI - 0.15 * (s + 1.0), y, z1, s * SEMI + 0.15 * (1.0 - s), y + 1.15, z0, "fachada", true, cuerpo)
 		o.b(s * SEMI - 0.2 * (s + 1.0), y + 1.15, z1, s * SEMI + 0.2 * (1.0 - s), y + 1.22, z0, "losa", false)
 	# lo que hay en cualquier terrado, siempre a los lados: el centro es la línea
 	var largo := z0 - z1
@@ -92,13 +106,21 @@ func _terrado(q: Array, i: int) -> void:
 		var x := s * _r.randf_range(3.2, 4.9)
 		match (k * 3 + i * 5) % 6:
 			0:      # máquina de aire: una caja a la altura de la cadera
-				o.b(x - 0.5, y, z - 0.4, x + 0.5, y + 0.8, z + 0.4, "hierro", true, Color(3.2, 3.3, 3.5))
-				o.b(x - 0.42, y + 0.8, z - 0.32, x + 0.42, y + 0.84, z + 0.32, "hierro", false)
+				o.b(x - 0.5, y + 0.08, z - 0.4, x + 0.5, y + 0.88, z + 0.4, "chapa", true, Color(1.25, 1.28, 1.3))
+				o.b(x - 0.42, y + 0.88, z - 0.32, x + 0.42, y + 0.92, z + 0.32, "metalp", false)
+				o.cil(Vector3(x - signf(x) * 0.51, y + 0.48, z), 0.3, 0.03, "metalp", false, Basis(Vector3.BACK, PI * 0.5), 14)                      # la rejilla del ventilador
+				for sz: float in [-0.3, 0.3]:
+					o.b(x - 0.45, y, z + sz - 0.05, x + 0.45, y + 0.08, z + sz + 0.05, "metalp", false)
+				o.barra(Vector3(x + signf(x) * 0.5, y + 0.6, z), Vector3(signf(x) * (SEMI - 0.2), y + 0.25, z), 0.02, "metalp", false)                 # el tubo al pretil
 			1:      # chimenea de obra con su sombrerete
 				o.b(x - 0.32, y, z - 0.32, x + 0.32, y + 1.7, z + 0.32, "ladrillo", true, teja * 0.85)
 				o.b(x - 0.45, y + 1.7, z - 0.45, x + 0.45, y + 1.82, z + 0.45, "losa", false)
+				o.cil(Vector3(x, y + 2.05, z), 0.14, 0.46, "ladrillo", false, Basis(), 8, 0.11, teja * 0.7)
+				if (k + i) % 2 == 0:
+					viva.humo(Vector3(x, y + 2.3, z))
 			2:      # depósito de agua sobre patas
-				o.cil(Vector3(x, y + 1.25, z), 0.62, 1.3, "hierro", true, Basis(), 14, -1.0, Color(2.4, 2.5, 2.7))
+				o.cil(Vector3(x, y + 1.25, z), 0.62, 1.3, "chapa", true, Basis(), 16, -1.0, Color(1.15, 1.18, 1.2))
+				o.cil(Vector3(x, y + 1.93, z), 0.66, 0.06, "metalp", false, Basis(), 16)
 				for a in 4:
 					o.barra(Vector3(x + cos(a * PI * 0.5 + 0.8) * 0.5, y, z + sin(a * PI * 0.5 + 0.8) * 0.5), Vector3(x + cos(a * PI * 0.5 + 0.8) * 0.5, y + 0.62, z + sin(a * PI * 0.5 + 0.8) * 0.5), 0.035, "hierro", false)
 			3:      # antena de televisión
@@ -108,9 +130,7 @@ func _terrado(q: Array, i: int) -> void:
 			4:      # tendedero con ropa
 				o.barra(Vector3(x - 0.9, y, z), Vector3(x - 0.9, y + 1.9, z), 0.022, "hierro", false)
 				o.barra(Vector3(x + 0.9, y, z), Vector3(x + 0.9, y + 1.9, z), 0.022, "hierro", false)
-				o.barra(Vector3(x - 0.9, y + 1.85, z), Vector3(x + 0.9, y + 1.85, z), 0.006, "hierro", false)
-				for a in 3:
-					o.caja(Vector3(x - 0.55 + a * 0.55, y + 1.45, z), Vector3(0.42, 0.78, 0.02), "tela", false, Color.from_hsv(_r.randf(), 0.35, 0.9))
+				viva.tendedero(Vector3(x - 0.9, y + 1.85, z), Vector3(x + 0.9, y + 1.85, z), 3)
 			5:      # claraboya
 				o.b(x - 0.7, y, z - 0.9, x + 0.7, y + 0.35, z + 0.9, "revoco", true, cuerpo)
 				o.caja(Vector3(x, y + 0.42, z), Vector3(1.3, 0.05, 1.7), "luz", false, DimObra.brillo(Color(1.0, 0.82, 0.55), 0.35))
@@ -118,7 +138,7 @@ func _terrado(q: Array, i: int) -> void:
 	if i in [0, 3, 6]:
 		var cx := -SEMI + 1.5
 		var cz := z0 - 1.6
-		o.b(cx - 1.3, y, cz - 1.3, cx + 1.3, y + 2.5, cz + 1.3, "revoco", true, cuerpo * 1.05)
+		o.b(cx - 1.3, y, cz - 1.3, cx + 1.3, y + 2.5, cz + 1.3, "fachada", true, cuerpo)
 		o.b(cx - 1.45, y + 2.5, cz - 1.45, cx + 1.45, y + 2.62, cz + 1.45, "losa", false)
 		o.caja(Vector3(cx + 1.31, y + 1.0, cz), Vector3(0.02, 2.0, 0.85), "madera", false, Color(0.45, 0.6, 0.5))
 		o.caja(Vector3(cx + 1.36, y + 2.2, cz), Vector3(0.10, 0.10, 0.10), "luz", false, DimObra.brillo(Color(1.0, 0.76, 0.45), 2.2))
@@ -140,7 +160,7 @@ func _pasos() -> void:
 	o.b(3.0, 1.0, -33.6, 4.2, 1.25, -32.4, "revoco", true, gris)
 	luz(Vector3(3.6, 12.6, -33.0), Color(1.0, 0.2, 0.15), 1.2, 9.0)
 	# murete de medianera entre el primero y el segundo: 0,9 m, se pasa con las manos
-	o.b(-SEMI, 0.0, -12.3, SEMI, 0.9, -12.0, "revoco", true, gris)
+	o.b(-SEMI, 0.0, -12.3, SEMI, 0.9, -12.0, "medianera", true)
 	o.b(-SEMI, 0.9, -12.34, SEMI, 0.96, -11.96, "losa", false)
 	# patio de luces: 2,6 m de hueco de pared a pared (se ven las ventanas encendidas de los pisos)
 	_patio(-18.0, -20.6, 0.0)
@@ -157,7 +177,7 @@ func _pasos() -> void:
 	# otro patio de luces: 2,4 m
 	_patio(-92.0, -94.4, 0.1)
 	# murete de 0,6 m antes del edificio del cráter
-	o.b(-SEMI, 0.1, -110.2, SEMI, 0.7, -109.95, "revoco", true, gris)
+	o.b(-SEMI, 0.1, -110.2, SEMI, 0.7, -109.95, "medianera", true)
 
 ## Hueco entre dos terrados: las paredes de dentro, con ventanas encendidas, y el fondo lejos
 func _patio(z0: float, z1: float, y: float) -> void:
@@ -210,16 +230,22 @@ func _edificio_del_crater() -> void:
 func _ciudad() -> void:
 	for ix in range(-9, 10):
 		for iz in range(-9, 4):
-			if ix == 0:
-				continue                               # la manzana del camino ya está hecha
+			if absi(ix) <= 1:
+				continue                               # la manzana del camino ya está hecha, y a sus lados van las calles
 			var x := ix * 15.5 + _r.randf_range(-0.5, 0.5)
 			var z := iz * 21.0 - 30.0
 			var h := _r.randf_range(-5.0, 2.5) + (9.0 if (ix * 7 + iz * 3) % 11 == 0 else 0.0)
 			var ancho := 13.2 if absi(ix) % 4 != 0 else 9.0          # cada cuatro, una calle
-			o.b(x - ancho * 0.5, -26.0, z - 9.4, x + ancho * 0.5, h, z + 9.4, "revoco", false, Color(0.30, 0.29, 0.31) * _r.randf_range(0.8, 1.2))
+			var pint: Color = PINTURAS[(ix * 3 + iz * 5 + 40) % PINTURAS.size()] * _r.randf_range(0.55, 0.8)
+			o.b(x - ancho * 0.5, -26.0, z - 9.4, x + ancho * 0.5, h, z + 9.4, "fachada", false, pint)
+			var cara := -1.0 if ix > 0 else 1.0        # la fachada que mira al camino
+			if absi(ix) == 2:
+				# las casas de enfrente, al otro lado de la calle: ventanas de verdad, persianas y balcones
+				viva.ventanas(Vector3(x + cara * (ancho * 0.5 + 0.01), h - 9.0, z), Vector3(cara, 0, 0), 18.4, 17.0, 0.4, true, false)
+				o.b(x - ancho * 0.5, h, z - 9.4, x + ancho * 0.5, h + 1.0, z - 9.1, "fachada", false, pint)
+				continue
 			if absi(ix) > 5 or iz < -6:
 				continue
-			var cara := -1.0 if ix > 0 else 1.0        # la fachada que mira al camino
 			for k in 10:
 				if _r.randf() < 0.5:
 					var c := Color(1.0, 0.72, 0.40) if _r.randf() < 0.82 else Color(0.5, 0.74, 1.0)
@@ -364,6 +390,7 @@ func piloto(_p: Vector3) -> Vector2:
 
 func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 	_t += dt
+	viva.vive(dt, p)
 	match fase:
 		0:
 			if p.z < -9.0:
@@ -492,7 +519,7 @@ func _huida() -> void:
 		o.caja(Vector3(2.2, float(q[2]) + 1.7, float(q[0]) - 0.3), Vector3(0.22, 0.16, 0.10), "luz", false, DimObra.brillo(Color(1.0, 0.86, 0.6), 2.6))
 		luz(Vector3(1.6, float(q[2]) + 1.6, float(q[0]) - 1.2), Color(1.0, 0.82, 0.56), 1.7, 7.5)
 	# la nave: cubierta ancha con dos lucernarios bajos que cruzan (0,6 m)
-	o.b(-SEMI, -8.7, -176.0, SEMI, -8.2, -149.6, "losa", true, gris)
+	o.b(-SEMI, -8.7, -176.0, SEMI, -8.2, -149.6, "hormigon", true)
 	o.b(-SEMI, -26.0, -176.0, SEMI, -8.7, -149.6, "ladrillo", false, Color(0.5, 0.36, 0.30))
 	for z: float in [-158.0, -168.0]:
 		o.b(-SEMI + 0.4, -8.2, z - 0.45, SEMI - 0.4, -7.6, z + 0.45, "revoco", true, gris * 0.9)
@@ -503,7 +530,7 @@ func _huida() -> void:
 		o.b(s * SEMI - 0.15 * (s + 1.0), -8.2, -176.0, s * SEMI + 0.15 * (1.0 - s), -7.3, -149.6, "revoco", true, gris)
 	# patio de 2,6 m y el terrado de la escalera
 	_patio(-176.0, -178.6, -8.4)
-	o.b(-SEMI, -9.1, -200.0, SEMI, -8.6, -178.6, "ladrillo", true, Color(0.95, 0.58, 0.45))
+	o.b(-SEMI, -9.1, -200.0, SEMI, -8.6, -178.6, "teja", true)
 	o.b(-SEMI, -26.0, -200.0, SEMI, -9.1, -178.6, "revoco", false, Color(0.56, 0.52, 0.5))
 	for s: float in [-1.0, 1.0]:
 		o.b(s * SEMI - 0.15 * (s + 1.0), -8.6, -200.0, s * SEMI + 0.15 * (1.0 - s), -7.5, -178.6, "revoco", true, gris)
@@ -516,7 +543,7 @@ func _huida() -> void:
 	for k in 5:                                            # trastos del terrado, a los lados
 		var x := (1.0 if k % 2 else -1.0) * _r.randf_range(3.4, 5.0)
 		var z := -181.0 - k * 3.2
-		o.b(x - 0.5, -8.6, z - 0.4, x + 0.5, -7.8, z + 0.4, "hierro", true, Color(3.2, 3.3, 3.5))
+		o.b(x - 0.5, -8.6, z - 0.4, x + 0.5, -7.8, z + 0.4, "chapa", true, Color(1.25, 1.28, 1.3))
 
 func _haz_helicoptero() -> void:
 	_heli = Node3D.new()

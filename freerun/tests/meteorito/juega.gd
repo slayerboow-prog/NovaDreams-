@@ -42,6 +42,7 @@ func _ready() -> void:
 	Settings.slow_motion = false
 	game.router.scripted = _maneja
 	var az := run.act as DimAzoteas
+	print("  triángulos de la obra fija: ", az.tris)
 	var f := 0
 	var quieto := 0
 	var antes := Vector3.ZERO
