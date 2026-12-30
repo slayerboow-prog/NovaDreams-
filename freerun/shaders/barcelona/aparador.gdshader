@@ -20,5 +20,8 @@ void fragment() {
 	float se2 = 0.45 / r.z; vec3 e = p + r * se2; if (e.y > 1.95) { vec2 g = vec2(e.x * 3.2, (e.y - 1.95) * 2.6); float rr = h2(vec2(floor(g.x), se)); vec2 u = vec2(fract(g.x) - 0.5, g.y); if (abs(u.x) < 0.36 && u.y > 0.75 - 0.65 * rr) { c = mod(se, 4.0) < 1.0 ? vec3(0.62, 0.36, 0.13) * (0.6 + 0.6 * rr) : 0.30 + 0.22 * cos(6.283 * (vec3(0.0, 0.2, 0.45) + rr + az.g)); q = e; } }
 	vec3 lu = vec3(0.0); for (int i = -1; i <= 1; i++) { vec3 b = q - vec3(float(i) * an * 0.33, 0.75, 1.3); lu += vec3(1.0, 0.76, 0.48) / (0.35 + dot(b, b) * 0.55); }
 	float ma = max(step(0.488, abs(UV.x - 0.5)), step(0.982, UV.y)); ma = max(ma, step(UV.y, 0.018)); ma = max(ma, step(abs(UV.x - 0.5), 0.007)); float fr = 0.04 + 0.96 * pow(1.0 - clamp(dot(-V, wn), 0.0, 1.0), 4.0);
-	ALBEDO = mix(vec3(0.01), vec3(0.03), ma); EMISSION = c * lu * 0.62 * (1.0 - ma) * (1.0 - fr * 0.7); ROUGHNESS = 0.06; SPECULAR = 0.7;
+	// el cristal refleja la calle: cielo arriba y la silueta de las casas de enfrente abajo
+	vec3 R2 = reflect(V, wn); float sk = fract(sin(floor(dot(R2.xz, vec2(-wn.z, wn.x)) * 9.0 + wp.y * 0.0) * 12.99) * 43758.5); float casa = step(R2.y, 0.18 + 0.22 * sk);
+	vec3 refl = mix(mix(vec3(0.55, 0.66, 0.80), vec3(0.85, 0.82, 0.74), clamp(1.0 - R2.y * 2.0, 0.0, 1.0)), vec3(0.30, 0.26, 0.20) * (0.7 + 0.5 * sk), casa);
+	ALBEDO = mix(vec3(0.01), vec3(0.03), ma); EMISSION = c * lu * 0.62 * (1.0 - ma) * (1.0 - fr * 0.7) + refl * (0.10 + 0.55 * fr) * (1.0 - ma) * (1.0 - 0.6 * encendido); ROUGHNESS = 0.06; SPECULAR = 0.7;
 }

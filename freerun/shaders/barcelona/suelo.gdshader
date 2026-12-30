@@ -25,6 +25,19 @@ void fragment() {
 		float v = fract(sin(dot(floor(g), vec2(12.9898, 78.233))) * 43758.5); c *= 0.84 + 0.30 * v; float su = max(li * 0.30, ju * 0.55); c *= 1.0 - su * mix(0.4, 1.0, ce); hueco = max(hueco * 0.5, su);
 	}
 	c *= 0.70 + 0.55 * n1;
+	// calle usada: tapas de registro de fundición, parches de obra, chicles y manchas, y mugre acumulada al pie de las paredes
+	float met = 0.0;
+	{
+		vec2 gt = wp.xz / 13.0; vec2 it = floor(gt); float ht = fract(sin(dot(it, vec2(41.3, 17.9))) * 9173.3); vec2 ct = (it + 0.25 + 0.5 * vec2(ht, fract(ht * 7.3))) * 13.0; vec2 dt = wp.xz - ct; float rt = length(dt); float ce2 = 1.0 - smoothstep(30.0, 70.0, d);
+		if (ht > 0.62 && rt < 0.42) {
+			float an2 = atan(dt.y, dt.x); float dib = step(0.5, fract(rt * 9.0)) * step(0.3, fract(an2 * 2.546)) * step(rt, 0.30) + step(0.33, rt) * step(rt, 0.36);
+			c = mix(c, vec3(0.085, 0.080, 0.075) * (0.75 + 0.5 * dib), ce2); c *= 1.0 - 0.5 * smoothstep(0.385, 0.42, rt) * ce2; met = 0.55 * ce2; hueco = 0.0;
+		}
+		vec2 gp = wp.xz / vec2(7.0, 5.0) + 3.7; vec2 ip = floor(gp); float hp = fract(sin(dot(ip, vec2(7.1, 63.7))) * 3571.1); vec2 fp2 = fract(gp) - 0.5;
+		if (tipo != 0 && hp > 0.80) { float pa = (1.0 - smoothstep(0.22, 0.24, abs(fp2.x))) * (1.0 - smoothstep(0.30, 0.32, abs(fp2.y))); c = mix(c, c * vec3(0.62, 0.62, 0.64), pa * 0.8); }      // parche de zanja
+		float ch = textureLod(ruido, wp.xz * 1.9, 0.0).b; float chi = smoothstep(0.80, 0.84, ch) * (1.0 - smoothstep(10.0, 22.0, d)); c = mix(c, c * 0.45, chi * 0.7);                      // chicles y gotas
+		float ma2 = smoothstep(0.62, 0.86, texture(ruido, wp.xz * 0.027 + 0.61).g); c *= 1.0 - 0.28 * ma2;                                                                             // manchas grandes
+	}
 	float agua = smoothstep(0.50, 0.60, n1 * 0.62 + n2 * 0.30 + hueco * 0.16) * (tipo == 0 ? 0.75 : 1.0);
 	agua *= smoothstep(1.0 - lluvia, 1.35 - lluvia, n1 * 0.6 + n2 * 0.6); float moja = clamp(0.45 * lluvia + 0.55 * agua, 0.0, 1.0); c *= mix(1.0, 0.50, moja);
 	vec2 nn = (n.xy * 2.0 - 1.0) * mix(0.75, 0.05, agua) * (1.0 - smoothstep(18.0, 60.0, d) * 0.7);
@@ -41,7 +54,7 @@ void fragment() {
 	}
 	float fr = 0.04 + 0.96 * pow(1.0 - clamp(dot(-V, N), 0.0, 1.0), 5.0);
 	vec3 li = farolas(wp, vec3(0.0, 1.0, 0.0)); float ri = textureLod(m_alto, en_mapa(wp.xz), 0.0).b;
-	float ao = mix(0.45, 1.0, smoothstep(0.35, 0.95, ri));
+	float ao = mix(0.45, 1.0, smoothstep(0.35, 0.95, ri)); c = mix(c * vec3(0.50, 0.50, 0.44), c, smoothstep(0.30, 0.80, ri + (n2 - 0.5) * 0.25));      // mugre y verdín junto a las paredes
 	ALBEDO = c * mix(1.0, ao, 0.5); AO = clamp(ao * cielo_suelo(wp), 0.0, 1.0); AO_LIGHT_AFFECT = 0.2; ROUGHNESS = mix(clamp(n.z * 0.75, 0.35, 0.9), 0.07, agua); SPECULAR = mix(0.5, 0.06, tapa) * moja;
 	NORMAL = normalize((VIEW_MATRIX * vec4(N, 0.0)).xyz);
 	EMISSION = c * li * 1.25 + re * (fr * 1.7 + 0.05) * moja + vec3(0.045, 0.040, 0.050) * tapa * fr * moja + li * fr * 0.25 * tapa * moja;
