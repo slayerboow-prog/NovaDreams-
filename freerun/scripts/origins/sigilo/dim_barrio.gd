@@ -480,17 +480,10 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 		guardian.planta(position + REJA + Vector3(0, 0, 0.9), Vector3(0, 0, 1))
 	elif fase == 4 and not duelo_ganado and _duelo == null and guardian != null and not pe.activa and not run.charla.hablando() and p.y < REJA.y + 0.6 and p.distance_to(REJA) < 3.6:
 		# al pie de la reja, el cuarto: un duelo. Si se pierde, se vuelve a intentar desde donde se bajó
-		run.charla.calla()                                # durante el duelo solo se ve el duelo: ni objetivo, ni frases, ni rótulos
-		run.hud._layer.visible = false
-		if run.sebas != null and run.sebas.rotulo != null:
-			run.sebas.rotulo.visible = false
-		_duelo = Duelo.lanza(run.game, guardian, Duelo.GUION_CORTO, {"sitio": position + PIE_DUELO, "mira": Vector3(0, 0, -1), "vidas": 3})
+		_duelo = run.duelo(guardian, position + PIE_DUELO, Vector3(0, 0, -1))
 		_duelo.fin.connect(func(gana: bool) -> void:
 			_duelo = null
 			duelo_ganado = gana
-			run.hud._layer.visible = true
-			if run.sebas != null and run.sebas.rotulo != null:
-				run.sebas.rotulo.visible = true
 			if not gana:
 				guardian.planta(position + REJA + Vector3(0, 0, 0.9), Vector3(0, 0, 1))
 				run.caido())
