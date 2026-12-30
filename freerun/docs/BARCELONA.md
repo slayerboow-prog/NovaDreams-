@@ -76,3 +76,9 @@ Pruebas del atleta en la última versión (piloto automático que esquiva con ra
 - Prueba `pozos` en el Fòrum: bajan 6 de 6 (velocidad máxima 8,3 m/s) y vuelven a la calle por la placa 6 de 6.
 - Ascensor de La Placa: deja al atleta en la cabecera del tobogán y empieza a deslizar; la prueba lo cuenta como fallo (4 de 5) porque espera que se quede de pie.
 - Taxis y coches aparcados usan el modelo detallado (`avant.py`); la ranchera ya no se coloca. La prueba de interactivos da 25 de 26 (falla «bolsa»; por revisar).
+
+## Alcantarillas también en el Gòtic
+
+- `distrito.py` usa ahora `subsol.py` (la misma red del Fòrum): 1.313 m de galerías bajo las calles (a 4,5 m del eje, para no chocar con las farolas), 11 bocas de caída libre, 2 colectores para deslizarse (418 y 172 m) y 3 cisternas. Es añadido, no dato real (capa `subsol`).
+- Corregido en los dos mapas: entre la pared de la galería y el arranque de la bóveda quedaba una rendija por la que se veía la ciudad; las paredes suben ahora por encima de la bóveda.
+- Pruebas (piloto automático): Gòtic pozos 6 de 6 bajan y 6 de 6 vuelven a la calle (antes del cambio de separación, 9 de 9), colectores completos con 7 y 5 golpes, muros 68 carreras 0 dentro/0 caídas, sectores sin huecos, ruta larga completa con los 3 atascos de siempre. Fòrum pozos 6 de 6, muros 100 carreras 0/0, colector 1 completo.

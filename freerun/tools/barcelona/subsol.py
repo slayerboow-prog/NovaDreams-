@@ -17,7 +17,7 @@ def chai(P, n=2):
         P = o+[P[-1]]
     return P
 class Red:
-    def __init__(s, lineas, zona, suelo, tierra, prohibido, ncol=4, semilla=5):
+    def __init__(s, lineas, zona, suelo, tierra, prohibido, ncol=4, semilla=5, seps=(52, 40)):
         s.rn = random.Random(semilla); s.suelo = suelo; Z = zona.buffer(-7); s.zona = zona
         L = []; ac = Polygon()                                  # se eligen calles que cubran todo el mapa sin amontonarse
         for l in sorted(lineas, key=lambda l: -l.length):
@@ -93,7 +93,7 @@ class Red:
         # pozos de registro repartidos por todo el mapa
         s.pozos = []; axis = unary_union(s.L)
         cand = [np.array(g.interpolate(t).coords[0]) for g in s.L for t in np.arange(3, max(g.length-2, 3.1), 3.0)]; s.rn.shuffle(cand)
-        for sep in (52, 40):
+        for sep in seps:
             for c in cand:
                 if all(math.dist(c, p) > sep for p in s.pozos) and not s.CO.buffer(1).contains(Point(c)) and all(math.dist(c, q) > 13 for q in s.cis) and tierra(*c) and not prohibido.intersects(Point(c).buffer(2.6)) and np.ptp(suelo(c[0]+np.array([-1.3, 1.3, -1.3, 1.3]), c[1]+np.array([-1.3, -1.3, 1.3, 1.3]))) < .9: s.pozos.append(c)
         for l in s.col:                                         # y uno junto a la salida de cada colector
@@ -134,12 +134,12 @@ class Red:
                 for w in range(k):
                     p, q = a+(b-a)*w/k, a+(b-a)*(w+1)/k; m = (p+q)/2; vs = [(p[0], ya(*p), p[1]), (q[0], ya(*q), q[1]), (q[0], yb(*q), q[1]), (p[0], yb(*p), p[1])]; f = np.cross(np.subtract(vs[1], vs[0]), np.subtract(vs[2], vs[0])); malla(A.sec(*m), mat, vs, [(0,1,2),(0,2,3)] if f[0]*n[0]+f[2]*n[1] > 0 else [(0,2,1),(0,3,2)], (1,1,1), True)
         for p in A.piezas(s.poli):
-            for r in A.anillos(p): muro(r, Y, lambda x, z: Y(x, z)+2.36, 'cl_ladrillo', False)
+            for r in list(A.anillos(p)): muro(r, Y, lambda x, z: Y(x, z)+4.5, 'cl_ladrillo', False)      # más alta que el arranque de la bóveda: sin rendijas
         for p in A.piezas(s.canal):
-            for r in A.anillos(p): muro(r, lambda x, z: Y(x, z)-.62, Y, 'cl_suelo', False)
+            for r in list(A.anillos(p)): muro(r, lambda x, z: Y(x, z)-.62, Y, 'cl_suelo', False)
         # pozos: hueco en la bóveda, paredes hasta la calle y plataformas alternas para bajar y volver a subir
         for c, h in zip(s.pozos, s.hoyos):
-            y0 = Y(*c); g = lambda x, z: float(s.suelo(x, z)); yt = min(g(c[0]+a, c[1]+b) for a in (-1.45, 1.45) for b in (-1.45, 1.45)); r = A.anillos(h)[0]; bj = lambda x, z: float(s.techo(x, z, s.dist(x, z)))-.05; muro(r, bj, lambda x, z: g(x, z)+.02, 'cl_ladrillo', False)
+            y0 = Y(*c); g = lambda x, z: float(s.suelo(x, z)); yt = min(g(c[0]+a, c[1]+b) for a in (-1.45, 1.45) for b in (-1.45, 1.45)); r = list(A.anillos(h))[0]; bj = lambda x, z: float(s.techo(x, z, s.dist(x, z)))-.05; muro(r, bj, lambda x, z: g(x, z)+.02, 'cl_ladrillo', False)
             muro(r, lambda x, z: g(x, z)-.02, lambda x, z: g(x, z)+.14, 'hierro', True, 9); H = yt-y0; nr = max(4, round(H/.6)); dd = H/nr; ce = 1.0
             # pozo de caída libre: te tiras por la boca y un colchón de aire (lo pone el juego) te frena; aros de luz marcan la bajada
             for ya in np.arange(yt-1.2, y0+3.2, -2.4):

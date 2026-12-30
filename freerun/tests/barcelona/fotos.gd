@@ -56,6 +56,17 @@ func _ready() -> void:
 	var ob: Array = r.distrito.man.obras[1]; var pq: Array = r.distrito.man.parques[0]; var cu: Array = r.distrito.man.secretos.claustro
 	V["e_obra"] = [Vector3(ob[0] - 19.0, ob[1] + 11.0, ob[2] - 15.0), Vector3(ob[0], ob[1] + 5.0, ob[2])]
 	V["f_parque"] = [Vector3(pq[0] - pq[3] - 3.0, pq[1] + 5.0, pq[2] + pq[4] + 3.0), Vector3(pq[0] + 1.0, pq[1] + 0.6, pq[2])]
+	if r.distrito.man.has("pozos") and r.distrito.man.pozos.size() > 2:
+		var z0: Array = r.distrito.man.pozos[2]; var pz := Vector3(z0[0], z0[1], z0[2])
+		V["p_boca"] = [pz + Vector3(5.5, 3.2, 5.0), pz + Vector3(0, -0.5, 0)]
+		V["q_pozo"] = [pz + Vector3(0.9, 1.5, 0.9), Vector3(z0[0] - 0.2, z0[3], z0[2] - 0.2)]
+		V["r_galeria"] = [Vector3(z0[0] - 0.8, z0[3] + 1.6, z0[2] + 0.6), Vector3(z0[0] - 6.0, z0[3] + 1.3, z0[2] + 0.2)]
+		V["t_arriba"] = [Vector3(z0[0], z0[3] + 1.2, z0[2]), Vector3(z0[0] + 0.6, z0[1], z0[2] + 0.4)]
+		V["u_lado"] = [Vector3(z0[0], z0[3] + 1.6, z0[2]), Vector3(z0[0] + 0.3, z0[3] + 3.6, z0[2] + 6.0)]
+		V["v_lado"] = [Vector3(z0[0], z0[3] + 1.6, z0[2]), Vector3(z0[0] + 6.0, z0[3] + 3.6, z0[2] + 0.3)]
+		if r.distrito.man.cisternas.size() > 0:
+			var ci: Array = r.distrito.man.cisternas[0]
+			V["s_cisterna"] = [Vector3(ci[0] + 6.5, ci[1] + 2.2, ci[2] + 3.0), Vector3(ci[0], ci[1] + 1.4, ci[2])]
 	V["g_claustro"] = [Vector3(cu[0] + 7.5, cu[2] + 2.4, cu[1] + 5.5), Vector3(cu[0], cu[2] + 0.8, cu[1])]
 	for k in r.distrito.sectores:
 		for e in r.distrito._lee(k).piezas.get("taxi", []):
