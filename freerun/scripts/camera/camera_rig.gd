@@ -1131,18 +1131,7 @@ func _plano_heroe(dt: float) -> void:
 		var tam := get_viewport().get_visible_rect().size
 		_lente_mat.set_shader_parameter("aspecto", tam.x / maxf(tam.y, 1.0))
 		_lente_mat.set_shader_parameter("bandas", smoothstep(0.0, 1.0, _heroe_w))
-	# luz de relleno de cine: en el plano épico la cara no puede quedar en sombra dura (sin sombras propias: no cuesta en móvil)
-	if _relleno == null:
-		_relleno = OmniLight3D.new()
-		_relleno.shadow_enabled = false
-		_relleno.omni_range = 7.0
-		_relleno.omni_attenuation = 0.7
-		_relleno.light_color = Color(1.0, 0.93, 0.84)
-		_relleno.light_specular = 0.25
-		_relleno.position = Vector3(0.9, 0.55, 0.2)
-		cam.add_child(_relleno)
-	_relleno.visible = _heroe_w > 0.01
-	_relleno.light_energy = 1.5 * smoothstep(0.0, 1.0, _heroe_w)
+	_luz_personaje()
 	var cl: RefCounted = player.caida_l
 	var pp := player.get_global_transform_interpolated().origin
 	# CAÍDA LIBRE: la cámara cae con él, encima y algo detrás, mirándolo contra el vacío (no se queda atrás a 22 m/s)
@@ -1209,3 +1198,26 @@ func _no_lo_pierde() -> void:
 	var dentro := Vector3(clampf(loc.x, -lejos * tx * 0.7, lejos * tx * 0.7), clampf(loc.y, -lejos * ty * 0.7, lejos * ty * 0.7), -lejos).normalized()      # donde debe verse
 	var q := Quaternion(dentro, loc.normalized())      # gira la cámara para que esa dirección apunte al pecho
 	cam.global_basis = (cam.global_basis * Basis(q)).orthonormalized()
+
+## LUZ DE PERSONAJE: una luz suave que viaja con la cámara y solo alumbra al atleta (capa 2), no al escenario. Sin ella, a
+## contraluz o a la sombra la cara se queda negra y no se le reconoce. Sin sombras propias: en móvil cuesta una luz simple.
+const CAPA_ATLETA := 2
+var _relleno_n := 0
+func _luz_personaje() -> void:
+	if _relleno == null:
+		_relleno = OmniLight3D.new()
+		_relleno.shadow_enabled = false
+		_relleno.omni_range = 9.0
+		_relleno.omni_attenuation = 0.6
+		_relleno.light_color = Color(1.0, 0.95, 0.88)
+		_relleno.light_specular = 0.2
+		_relleno.light_cull_mask = CAPA_ATLETA
+		_relleno.position = Vector3(0.8, 0.5, 0.3)
+		cam.add_child(_relleno)
+	_relleno_n -= 1
+	if _relleno_n <= 0 and rig:                       # la ropa y el modelo se rehacen: se vuelve a marcar de vez en cuando
+		_relleno_n = 45
+		for m in rig.find_children("*", "GeometryInstance3D", true, false):
+			(m as GeometryInstance3D).layers |= CAPA_ATLETA
+	_relleno.visible = view == 0
+	_relleno.light_energy = lerpf(float(OS.get_environment("LUZ_P")) if OS.get_environment("LUZ_P") != "" else 1.05, 1.5, smoothstep(0.0, 1.0, _heroe_w))
