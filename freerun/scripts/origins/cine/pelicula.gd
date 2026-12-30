@@ -121,9 +121,11 @@ func _cara(quien: String, variante: int, empuja: float) -> Array:
 	var lado := f - d * f.dot(d)
 	lado = lado.normalized() if lado.length() > 0.05 else d.cross(Vector3.UP)
 	if variante % 2 == 0:
-		var cam := b + d * (0.55 - empuja * 0.3) + lado * 1.15 + Vector3.UP * 0.10
-		return [_libre(a, cam), a + Vector3.UP * -0.22 + lado * 0.1]
-	var cam2 := a + d * (lejos * 0.35) + lado * (2.1 - empuja) + Vector3.UP * 0.03
+		# por encima del hombro de quien escucha: su hombro en un borde del cuadro, no tapándolo
+		var cam := b + d * (0.45 - empuja * 0.2) + lado * 1.55 + Vector3.UP * 0.16
+		return [_libre(a, cam), a + Vector3.UP * -0.18 + lado * 0.12]
+	# primer plano limpio: desde más allá de quien escucha y abierto a un lado, para que no entre en cuadro y se vea la cara de frente
+	var cam2 := a + d * (lejos + 0.9 - empuja) + lado * 1.0 + Vector3.UP * 0.03
 	return [_libre(a, cam2), a + Vector3.UP * 0.0]
 
 ## Si entre lo que se mira y la cámara hay una pared, la cámara se pone delante de la pared
