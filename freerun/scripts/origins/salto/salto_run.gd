@@ -54,6 +54,10 @@ func _init() -> void:
 
 ## Lo propio de cada misión de la historia. Las demás heredan de esta (portales, cámara de cine, compañero, rótulos, puntos de
 ## control) y cambian solo esto: su registro, su nombre, su guion, sus mundos y cómo se despide.
+## Dónde se pone el primer mundo. Un mapa abierto con sus propias medidas (Barcelona) va en el origen
+func _base() -> Vector3:
+	return BASE
+
 func _reg() -> String:
 	return REG
 
@@ -197,7 +201,7 @@ func _levanta() -> void:
 	game.atmosphere.process_mode = Node.PROCESS_MODE_DISABLED
 	n = 0
 	act = dims[0]
-	act.position = BASE
+	act.position = _base()
 	root.add_child(act)
 	game.env.environment = act.env
 	act.pisado(true)

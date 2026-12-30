@@ -1,0 +1,34 @@
+extends Node
+## Entra en El Gòtic abierto como misión y comprueba que se carga, que hay suelo y que se puede andar.   -- --out=<dir>
+func _ready() -> void:
+	var a := {}
+	for x in OS.get_cmdline_user_args():
+		var kv := x.trim_prefix("--").split("=")
+		a[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	var game: Node = load("res://scenes/main.tscn").instantiate()
+	add_child(game)
+	for i in 3: await get_tree().process_frame
+	RenderingServer.render_loop_enabled = false          # sin tarjeta gráfica: solo se dibuja la foto del final (pide --fixed-fps 60)
+	var run := GoticRun.entrar(game)
+	var d := run.act as DimGotic
+	var pl: PlayerController = game.player
+	var p0 := pl.global_position
+	game.router.scripted = func(i: InputIntent, _f: int) -> void: i.move = Vector2(0, 1); i.sprint = true
+	for i in 60 * 14: await get_tree().physics_frame
+	if run.pelicula.activa: run.pelicula.salta()
+	for i in 60 * 10: await get_tree().physics_frame
+	var bien := 0
+	var mal := 0
+	for q: Array in [["El barrio se carga por sectores", d.distrito.sectores.size() > 4, str(d.distrito.sectores.size())], ["Hay suelo: no se cae", pl.global_position.y > d.caida and run.falls == 0, str(pl.global_position)], ["Se puede andar por él", pl.global_position.distance_to(p0) > 8.0, "%.1f m" % pl.global_position.distance_to(p0)], ["Sebas viene", is_instance_valid(run.sebas), ""]]:
+		print(("[OK]   " if q[1] else "[FAIL] ") + q[0] + "  " + q[2])
+		if q[1]: bien += 1
+		else: mal += 1
+	print("SITIOS ", d.sitios.size(), " ", JSON.stringify(d.sitios).substr(0, 1500))
+	print("LLEGADA ", d.llegada)
+	if a.has("out"):
+		RenderingServer.render_loop_enabled = true
+		for i in 6: await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_jpg(String(a.out) + "/gotic.jpg", 0.9)
+	print("%d bien, %d mal" % [bien, mal])
+	get_tree().quit(1 if mal > 0 else 0)
