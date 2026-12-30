@@ -6,7 +6,7 @@ var run: SaltoRun
 const V := {
 	"casa": [0, Vector3(1.6, 1.7, 4.6), Vector3(-0.3, 1.1, -2.4)], "casa2": [0, Vector3(-2.2, 1.5, 0.6), Vector3(0.4, 1.2, -2.4)], "balcon": [0, Vector3(0.5, 1.7, 1.5), Vector3(0, 1.3, 7)],
 	"soles": [2, Vector3(1.5, 0.2, 6.0), Vector3(0, 0.5, -30)], "soles_izq": [2, Vector3(1.0, -0.6, 7.5), Vector3(-30, 12, -70)], "soles_dch": [2, Vector3(-1.0, -0.6, 7.5), Vector3(26, 22, -60)], "huecos": [2, Vector3(3.0, 0.4, -28.0), Vector3(0, -2, -46)], "pilares": [2, Vector3(2.5, 2.4, -74.0), Vector3(0, 2.4, -118)], "soles_aire": [2, Vector3(30, 22, 20), Vector3(-6, 0, -80)],
-	"hielo": [4, Vector3(1.0, -2.2, 5.0), Vector3(0, -8, -50)], "puerta": [4, Vector3(1.4, -10.2, -57.0), Vector3(0, -10.6, -70)], "coloso": [4, Vector3(-2, -10.5, -40.0), Vector3(40, 30, -80)], "final": [4, Vector3(2, -18.6, -130.0), Vector3(0, -17, -157)],
+	"hielo": [4, Vector3(1.0, -2.2, 5.0), Vector3(0, -8, -50)], "puerta_lejos": [4, Vector3(0.6, -8.4, -50.0), Vector3(0, -9.0, -66)], "puerta": [4, Vector3(1.4, -10.2, -57.0), Vector3(0, -10.6, -70)], "coloso": [4, Vector3(-2, -10.5, -40.0), Vector3(40, 30, -80)], "final": [4, Vector3(2, -18.6, -130.0), Vector3(0, -17, -157)],
 	"col": [2, Vector3(-4, 3, -16.0), Vector3(-12.5, 9, -22)], "col2": [2, Vector3(-4, 30, -16.0), Vector3(-12.5, 22, -22)],
 	"entre": [1, Vector3(3, 2, 6), Vector3(0, -30, -8)], "entre2": [1, Vector3(2, -120, 2), Vector3(0, -170, -10)], "entre3": [1, Vector3(6, -60, 8), Vector3(-10, -50, -30)],
 	"puente": [3, Vector3(2.5, 2.2, 5), Vector3(0, 0.5, -30)], "puente2": [3, Vector3(9, 5, -18), Vector3(-2, 0, -45)],

@@ -6,6 +6,7 @@ extends Dimension
 var vuelta := false                    # la segunda vez: ya no hay portal
 var _lampara: Node3D
 var _t := 0.0
+var vida: VidaMundo
 var _humo: Array = []
 const CREMA := Color(0.86, 0.80, 0.68)
 
@@ -21,6 +22,12 @@ func levanta() -> void:
 	caida = -3.0
 	controles = [[Vector3(0.6, 0.05, 3.4), Vector3.FORWARD]]
 	o = DimObra.new(self)
+	vida = VidaMundo.new()
+	add_child(vida)
+	vida.monta(20270106)
+	vida.motas(34, Color(1.0, 0.85, 0.65, 0.5), 0.022, Vector3(7, 3.2, 10), 0.04)          # polvo en suspensión, a la luz de la lámpara
+	for sx: float in [-1.15, 1.15]:                                                         # las cortinas del balcón, movidas por el aire de la noche
+		vida.estandarte(Vector3(sx, 2.45, 6.72), 2.3, 0.9, Color(0.92, 0.9, 0.84), 0.0)
 	var r := RandomNumberGenerator.new(); r.seed = 7
 	# caja del piso: salón pasante de 6,4 × 11 m y 3,1 de techo
 	o.b(-3.2, -0.3, -5.0, 3.2, 0.0, 6.0, "baldosa")
@@ -170,6 +177,7 @@ func _ciudad(r: RandomNumberGenerator) -> void:
 
 func vive(dt: float, _p: Vector3, _run: SaltoRun) -> void:
 	_t += dt
+	vida.vive(dt, _p)
 	for i in _humo.size():                                   # el humo del café: sube ondeando, se abre y se pierde
 		var u := fposmod(_t * 0.32 + i / float(_humo.size()), 1.0)
 		var q: MeshInstance3D = _humo[i]

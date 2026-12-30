@@ -11,6 +11,7 @@ const ARENA := Color(1.0, 0.95, 0.88)
 const PILARES := [[0.0, -84.4, 0.0, 2.6], [1.1, -89.6, 0.3, 2.4], [-0.6, -94.8, 0.6, 2.4], [0.8, -100.0, 0.6, 2.4], [-0.9, -105.2, 0.9, 2.4], [0.3, -110.4, 1.2, 2.4], [0.0, -116.0, 1.2, 3.4]]
 var tramos: Array = []                  # la calzada del principio, por trozos que se caen: {n, z0, z1, t}
 var _r := RandomNumberGenerator.new()
+var vida: VidaMundo
 
 func levanta() -> void:
 	titulo = "DOS SOLES"
@@ -24,6 +25,9 @@ func levanta() -> void:
 	controles = [[Vector3(0, F + 0.05, -3.0), Vector3.FORWARD], [Vector3(0, F + 0.05, -52.0), Vector3.FORWARD], [Vector3(0, 0.05, -76.0), Vector3.FORWARD]]
 	_r.seed = 20270101
 	o = DimObra.new(self)
+	vida = VidaMundo.new()
+	add_child(vida)
+	vida.monta(20270102)
 	# plataforma tras los huecos: tambor caído y murete, y la escalinata
 	_calzada(o, -48.6, -66.0, 4.0)
 	o.cil(Vector3(0.2, F + 0.52, -56.0), 0.52, 7.2, "piedra", false, Basis(Vector3.BACK, PI * 0.5) * Basis(Vector3.RIGHT, 0.06), 16, 0.5, ARENA)
@@ -65,6 +69,24 @@ func levanta() -> void:
 		_signo(Vector3(0, q[1] + 1.7, q[0] + 2.45), Vector3(22.0, 0.5, 0.0), 2.2)
 	# lo que se ve al fondo: el arco roto y las mesetas
 	_fondo()
+	# la calzada, viva: braseros que aún arden, estandartes en los dinteles y en las columnas, polvo de oro en el aire y
+	# bandadas alrededor de los colosos
+	for k in 5:
+		for sx: float in [-3.1, 3.1]:
+			if (k + int(sx)) % 2 == 0:
+				vida.brasero(o, Vector3(sx, F, 2.0 - k * 8.5))
+	for sx: float in [-4.2, 4.2]:
+		vida.brasero(o, Vector3(sx, 0.0, -73.5), Color(1.0, 0.6, 0.25), 1.3)
+	for q in [[-82.0, 58.0], [-97.0, 62.0], [-127.0, 56.0]]:
+		for sx: float in [-6.0, 0.0, 6.0]:
+			vida.estandarte(Vector3(sx, float(q[1]) - 0.2, float(q[0]) + 2.6), 22.0, 3.4, Color(0.75, 0.22, 0.12) if sx != 0.0 else Color(0.85, 0.6, 0.2))
+	for zc: float in [8.0, -82.0, -97.0, -112.0]:
+		for sx: float in [-1.0, 1.0]:
+			vida.estandarte(Vector3(sx * 10.1, 14.0, zc), 11.0, 1.8, Color(0.7, 0.2, 0.12), sx * PI * 0.5)
+	vida.bandada(Vector3(-66.0, 100.0, -150.0), 34.0, 11, Color(0.08, 0.06, 0.06), 2.2)
+	vida.bandada(Vector3(64.0, 112.0, -205.0), 40.0, 9, Color(0.08, 0.06, 0.06), 2.4)
+	vida.bandada(Vector3(0.0, 26.0, -60.0), 22.0, 7, Color(0.1, 0.08, 0.08), 1.0)
+	vida.motas(46, Color(1.0, 0.84, 0.5, 0.55), 0.06, Vector3(20, 10, 20), -0.25)
 	tris = o.acaba()
 	_tramos()
 	plano(Vector2(1800, 1800), -34.0, "niebla", {"luz": Vector3(1.05, 0.74, 0.50), "sombra": Vector3(0.30, 0.24, 0.40), "sol": SOL_A, "radio": 780.0})
@@ -131,15 +153,16 @@ func _fondo() -> void:
 		o.caja(Vector3(cos(a) * 150.0, 190.0 + sin(a) * 120.0, -500.0), Vector3(38.0, 22.0, 34.0), "basalto", false, Color(1.0, 0.72, 0.60), Basis(Vector3.BACK, a + PI * 0.5))
 	# mesetas y agujas que salen de la niebla
 	for q in [[-240.0, -260.0, 90.0, 60.0], [300.0, -340.0, 130.0, 44.0], [-380.0, -520.0, 150.0, 90.0], [210.0, -130.0, 60.0, 30.0], [-170.0, -60.0, 50.0, 22.0], [420.0, -620.0, 170.0, 110.0], [-90.0, -330.0, 40.0, 16.0]]:
-		o.roca(Vector3(q[0], -40.0 + q[3] * 0.5, q[1]), Vector3(q[2], q[3] + 40.0, q[2] * 0.8), "roca", q[0], false, Color(1.0, 0.86, 0.80), 5)
+		o.roca(Vector3(q[0], -40.0 + q[3] * 0.5, q[1]), Vector3(q[2], q[3] + 40.0, q[2] * 0.8), "roca", q[0], false, Color(1.0, 0.86, 0.80), 8)
 	# una columnata lejana, a otra escala
 	for k in 9:
 		o.columna(Vector3(-200.0 + k * 21.0, -40.0, -210.0 - k * 9.0), 4.0, 120.0 + (k % 3) * 22.0, "piedra", 90 + k, k % 4 != 2, Color(1.0, 0.82, 0.72))
 
 	# dos colosos de los Titanes guardan la calzada, y un tercero, mucho mayor, arrodillado al fondo
-	_coloso(Vector3(-66.0, -40.0, -150.0), 150.0, 0.42, 0)
-	_coloso(Vector3(64.0, -40.0, -205.0), 165.0, -0.5, 1)
-	_coloso(Vector3(-20.0, -40.0, -760.0), 330.0, 0.0, 2)
+	# los tres miran hacia la calzada: se les ven los ojos y el signo del pecho encendidos
+	_coloso(Vector3(-66.0, -40.0, -150.0), 150.0, PI + 0.41, 0)
+	_coloso(Vector3(64.0, -40.0, -205.0), 165.0, PI - 0.30, 1)
+	_coloso(Vector3(-20.0, -40.0, -760.0), 330.0, PI, 2)
 	# islas que flotan, con ruinas encima y un hilo de luz que cae de ellas
 	for q in [[150.0, 120.0, -330.0, 64.0], [-210.0, 150.0, -430.0, 90.0], [60.0, 170.0, -480.0, 52.0], [260.0, 70.0, -250.0, 40.0], [-40.0, 230.0, -620.0, 110.0]]:
 		_isla(Vector3(q[0], q[1], q[2]), q[3])
@@ -169,8 +192,12 @@ func _coloso(pie: Vector3, alto: float, giro: float, pose: int) -> void:
 	var inc := Basis(Vector3.RIGHT, -0.32) if pose == 2 else Basis()
 	pon.call(Vector3(0, 6.2 + y0, -0.1 if pose != 2 else -0.55), Vector3(2.7, 2.2, 1.55), "basalto", inc)   # torso
 	pon.call(Vector3(0, 7.55 + y0, -0.1 if pose != 2 else -1.0), Vector3(4.3, 0.85, 1.8), "sillar", inc)    # hombros
-	pon.call(Vector3(0, 6.3 + y0, -0.92 if pose != 2 else -1.40), Vector3(0.16, 1.5, 0.06), "signo", inc, luz)                 # el signo del pecho
-	pon.call(Vector3(0, 6.75 + y0, -0.92 if pose != 2 else -1.52), Vector3(1.4, 0.14, 0.06), "signo", inc, luz)
+	# el signo del pecho: el rombo de los Ancestrales, con su centro
+	var zs := -0.92 if pose != 2 else -1.46
+	for k in 4:
+		var a := PI * 0.25 + k * PI * 0.5
+		pon.call(Vector3(cos(a) * 0.42, 6.45 + y0 + sin(a) * 0.42, zs), Vector3(0.86, 0.12, 0.06), "signo", inc * Basis(Vector3.BACK, a + PI * 0.5), luz)
+	pon.call(Vector3(0, 6.45 + y0, zs), Vector3(0.22, 0.22, 0.06), "signo", inc * Basis(Vector3.BACK, PI * 0.25), luz)
 	var cy := 8.75 + y0 - (0.35 if pose == 2 else 0.0)
 	var cz := -0.15 if pose != 2 else -1.55
 	pon.call(Vector3(0, cy, cz), Vector3(1.15, 1.35, 1.25), "basalto", inc)               # cabeza
@@ -201,9 +228,10 @@ func _coloso(pie: Vector3, alto: float, giro: float, pose: int) -> void:
 ## Isla que flota: roca que se afila hacia abajo, unas columnas encima y un hilo de luz que cae
 func _isla(c: Vector3, ancho: float) -> void:
 	var tono := Color(1.0, 0.82, 0.72)
-	o.roca(c, Vector3(ancho, ancho * 0.36, ancho * 0.8), "roca", c.x, false, tono, 5)
-	o.roca(c + Vector3(ancho * 0.08, -ancho * 0.34, 0), Vector3(ancho * 0.55, ancho * 0.5, ancho * 0.45), "roca", c.z, false, tono * 0.9, 4)
-	o.roca(c + Vector3(-ancho * 0.05, -ancho * 0.66, ancho * 0.04), Vector3(ancho * 0.26, ancho * 0.44, ancho * 0.22), "roca", c.x + 3.0, false, tono * 0.82, 4)
+	o.roca(c, Vector3(ancho, ancho * 0.36, ancho * 0.8), "roca", c.x, false, tono, 9)
+	o.roca(c + Vector3(ancho * 0.08, -ancho * 0.34, 0), Vector3(ancho * 0.55, ancho * 0.5, ancho * 0.45), "roca", c.z, false, tono * 0.9, 8)
+	o.roca(c + Vector3(-ancho * 0.05, -ancho * 0.66, ancho * 0.04), Vector3(ancho * 0.26, ancho * 0.44, ancho * 0.22), "roca", c.x + 3.0, false, tono * 0.82, 7)
+	vida.chorro(c + Vector3(ancho * 0.2, -ancho * 0.3, ancho * 0.1), ancho * 1.6, ancho * 0.06, Color(1.0, 0.82, 0.55, 0.42))                 # arena que se le escapa
 	var n := 3 + int(absf(c.x)) % 3
 	for i in n:
 		var a := TAU * i / n + c.z * 0.1
@@ -221,6 +249,7 @@ func rehace() -> void:
 		(q.n as Node3D).process_mode = Node.PROCESS_MODE_INHERIT
 
 func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
+	vida.vive(dt, p)
 	if p.z < -73.0 and p.y > -0.5:
 		run.charla.di("s_pilares")
 	for q: Dictionary in tramos:
