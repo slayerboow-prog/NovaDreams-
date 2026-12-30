@@ -27,6 +27,7 @@ var cine: Camera3D                       # cámara de cine: la caída vista desd
 var _cine := false
 var _yaw_fijo := false                   # mientras manda la cámara de cine, el mando se lee mirando al frente
 var _velo: ColorRect
+var titulo: TituloCine                   # rótulos de película
 var _velo_a := 0.0
 var _at := {}                            # aterrizaje de película en curso
 var _pre := {}                           # la escena de antes del portal: mortal y cámara, solos
@@ -92,7 +93,7 @@ static func entrar(g: Node) -> SaltoRun:
 	s.cp = s._control(0)
 	s._go(s.cp)
 	s.hud.objective(s.act.titulo, s.act.meta)
-	s.hud.title_card("EL SALTO ENTRE UNIVERSOS", "Origins · Barcelona")
+	s.titulo.muestra("EL PISO DE SEBASTIÁN", "EL SALTO ENTRE UNIVERSOS")
 	s.charla.di("s_casa")
 	var st := hecho().duplicate(true)
 	st.veces = int(st.get("veces", 0)) + 1
@@ -195,6 +196,8 @@ func _pon_destello() -> void:
 	_velo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_velo.color = Color(0.75, 0.45, 1.0, 0.0)
 	_capa.add_child(_velo)
+	titulo = TituloCine.new()
+	_capa.add_child(titulo)
 
 func _teardown() -> void:
 	SaveData.save()
@@ -371,7 +374,7 @@ func _cruza() -> void:
 	cp = _control(0)
 	hud.objective(act.titulo, act.meta)
 	if act.meta != "":
-		hud.flash(act.titulo)
+		titulo.muestra(act.titulo)
 	charla.calla()
 	charla.di("s_" + ORDEN[n], true)
 	_fin_aterrizaje()
@@ -396,7 +399,7 @@ func _acaba() -> void:
 		SaveData.add_xp(PX)
 	SaveData.save()
 	_sfx("chime", 0.9, 1.2)
-	hud.title_card("EL SALTO ENTRE UNIVERSOS", "Completado" + ("   +%d MONEDAS   +%d XP" % [MONEDAS, PX] if primera else ""))
+	titulo.muestra("COMPLETADO", "EL SALTO ENTRE UNIVERSOS", "+%d MONEDAS · +%d XP" % [MONEDAS, PX] if primera else "", 5.5)
 	hud.objective("OTRA VEZ EN CASA", "Sal al menú cuando quieras")
 
 # ------------------------------------------------------------------ cámara de cine

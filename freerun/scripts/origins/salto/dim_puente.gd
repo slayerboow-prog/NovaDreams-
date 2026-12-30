@@ -62,6 +62,12 @@ func _losa(c: Vector3, t: Vector3) -> void:
 func piloto(_p: Vector3) -> Vector2:
 	return Vector2.INF
 
+func marca() -> Variant:
+	return null
+
+func en_el_aire() -> bool:
+	return false
+
 func _haz_peligros() -> void:
 	pass
 
