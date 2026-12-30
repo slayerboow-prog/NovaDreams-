@@ -472,10 +472,10 @@ func _caras(quien: String, texto: String, punto: Variant, cj: Vector3, cs: Vecto
 	if is_instance_valid(mj):
 		mj.sitio = punto if punto is Vector3 else cs
 		# quien escucha reacciona a lo que oye: cejas arriba con las preguntas, media sonrisa con las bromas, ceño con lo serio
-		mj.gesto_fijo = _reaccion(texto) if habla_s else null
+		mj.gesto_fijo = _reaccion(texto) if habla_s else (_emocion() if habla_j else null)
 	if is_instance_valid(ms):
 		ms.sitio = punto if punto is Vector3 else cj
-		ms.gesto_fijo = _reaccion(texto) if habla_j else null
+		ms.gesto_fijo = _reaccion(texto) if habla_j else (_emocion() if habla_s else null)
 
 func _reaccion(texto: String) -> Array:
 	if texto.contains("?"):
@@ -489,18 +489,24 @@ func _reaccion(texto: String) -> Array:
 ## La dirección de actores de las escenas escritas: por cada frase, [lo que hace quien la dice, lo que hace quien la oye].
 ## Se elige por lo que muestra de verdad cada captura (su ficha en el catálogo), no por su nombre.
 const ACTOS := {"s_demo": [
-	["senala_y_avisa", "espera"],            # «No te muevas. Mira al fondo.»: avisa y señala
-	["idle_talking", "habla_escucha"],      # «Lo estoy mirando. Dime que es una montaña.»
-	["reject", "habla_escucha"],             # «Las montañas no tienen manos.»: las manos por delante, que no
-	["confused", "espera"],                  # «¿Está vivo?»: la mano a la cabeza, sin entender
-	["encoge_hombros", "habla_escucha"],    # «No lo sé…»: se encoge de hombros, y luego explica
-	["idle_talking", "habla_escucha"],       # «Pues tu cuento mide trescientos metros.»
-	["habla_explica", "espera"],             # «Y lleva ahí desde antes de que hubiera nadie…»
-	["idle_talking", "espera"],              # «¿Tienes miedo?»
-	["habla_explica", "habla_escucha"],     # «Mucho. Pero de pequeño…»: lo cuenta despacio
-	["idle_talking", "habla_escucha"],       # «Entonces vamos a verlo de cerca.»
-	["confused", "espera"],                  # «¿Así, sin plan?»
-	["encoge_hombros", "rie"]]}              # «El plan es no caernos.»: y el otro se ríe
+	["senala_y_avisa", "espera", "sorpresa"],          # «No te muevas. Mira al fondo.»: avisa, con los ojos muy abiertos
+	["idle_talking", "habla_escucha", "sorpresa"],     # «Lo estoy mirando. Dime que es una montaña.»
+	["reject", "habla_escucha", "serio"],              # «Las montañas no tienen manos.»: las manos por delante, que no
+	["confused", "espera", "duda"],                    # «¿Está vivo?»: la mano a la cabeza, sin entender
+	["encoge_hombros", "habla_escucha", "duda"],       # «No lo sé…»: se encoge de hombros, y luego explica
+	["idle_talking", "habla_escucha", "ironia"],       # «Pues tu cuento mide trescientos metros.»: media sonrisa
+	["habla_explica", "espera", "serio"],              # «Y lleva ahí desde antes de que hubiera nadie…»
+	["idle_talking", "espera", "ternura"],             # «¿Tienes miedo?»: lo pregunta bajito
+	["habla_explica", "habla_escucha", "emocion"],     # «Mucho. Pero de pequeño…»: lo cuenta despacio, tocado
+	["idle_talking", "habla_escucha", "decidido"],     # «Entonces vamos a verlo de cerca.»
+	["confused", "espera", "alegre"],                  # «¿Así, sin plan?»: se le escapa la risa
+	["encoge_hombros", "rie", "ironia"]]}              # «El plan es no caernos.»: y el otro se ríe
+
+## La cara de cada emoción al empezar la frase: [boca, sonrisa, cejas, ceño]. Dura un instante y luego deja hablar a la boca.
+const EMOCIONES := {
+	"sorpresa": [0.35, 0.0, 0.95, 0.0], "alegre": [0.12, 0.75, 0.35, 0.0], "serio": [0.0, -0.1, 0.0, 0.6], "duda": [0.0, 0.0, 0.6, 0.3],
+	"ironia": [0.0, 0.45, 0.55, 0.1], "ternura": [0.0, 0.3, 0.3, 0.0], "emocion": [0.05, 0.1, 0.45, 0.35], "decidido": [0.0, 0.15, 0.0, 0.45],
+	"pensativo": [0.0, 0.0, 0.2, 0.4]}
 
 ## Qué captura le toca a una frase que no tiene dirección escrita: según lo que dice
 func _elige(texto: String, gesto: String, antes: String) -> String:
@@ -538,12 +544,15 @@ func _capturas(quien: String, texto: String, gesto: String) -> void:
 	if hacia.length() < 0.3:
 		return
 	var escrita: Array = ACTOS.get(run.charla._id, [])
+	_cov["emo"] = gesto                       # la emoción de la frase: la del guion, o la de la dirección escrita
 	var k: int = run.charla._n
 	var dice := ""
 	var oye := ""
 	if k >= 0 and k < escrita.size():
 		dice = String(escrita[k][0])
 		oye = String(escrita[k][1])
+		if (escrita[k] as Array).size() > 2:
+			_cov.emo = String(escrita[k][2])
 	else:
 		dice = _elige(texto, gesto, String(_cov.cj) if habla_j else String(_cov.cs))
 		oye = ["habla_escucha", "habla_escucha", "espera"][k % 3]
@@ -586,3 +595,13 @@ func _suelta_capturas() -> void:
 		_acto_j.para()
 	if is_instance_valid(run.sebas) and "acto" in run.sebas and run.sebas.acto != null:
 		run.sebas.acto.para()
+
+## La emoción de quien habla, en la cara: al empezar la frase y otra vez hacia la mitad; el resto del tiempo, la boca habla
+func _emocion() -> Variant:
+	var e := String(_cov.get("emo", ""))
+	if not EMOCIONES.has(e):
+		return null
+	var t := float(_cov.get("lt", 0.0))
+	if t < 0.55 or (t > 2.6 and t < 3.0):
+		return EMOCIONES[e]
+	return null

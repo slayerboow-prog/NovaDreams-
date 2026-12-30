@@ -9,6 +9,11 @@ var mat: ShaderMaterial
 var ancho := 800.0
 var _lejos := -1.0
 var _giran := []
+var _nubes: Array = []                  # los materiales de los bancos de nubes
+var _rayos: Array = []                  # los materiales de los rayos
+var _rayo_t := 2.0
+var _fogonazo := 0.0
+var _cual := 0
 
 static func crea(ancho_m: float) -> AncestralPintado:
 	var a := AncestralPintado.new()
@@ -45,9 +50,66 @@ static func crea(ancho_m: float) -> AncestralPintado:
 		n.transform = Transform3D(Basis(Vector3.RIGHT, float(o[2])) * Basis(Vector3.BACK, float(o[3])), Vector3((uv.x - 0.5) * ancho_m, (1.0 - uv.y) * alto, radio * 0.15))
 		a.add_child(n)
 		a._giran.append([n, float(o[4])])
+	a._tormenta(ancho_m, alto)
 	return a
 
+## La tormenta delante de él: bancos de nubes a tres profundidades que avanzan y lo tapan a medias, y rayos que lo encienden
+func _tormenta(an: float, al: float) -> void:
+	var sh: Shader = load("res://shaders/salto/ancestral_nube.gdshader")
+	var ruido: Texture2D = load(DimObra.RUIDO)
+	# [centro x, centro y (0 abajo..1 arriba), delante (m), ancho, alto, velocidad, espesor]
+	for q: Array in [[-0.22, 0.30, 26.0, 0.85, 0.42, 0.010, 1.0], [0.26, 0.42, 52.0, 0.80, 0.40, -0.014, 0.95], [0.0, 0.16, 78.0, 1.25, 0.36, 0.008, 1.0],
+			[-0.30, 0.62, 40.0, 0.62, 0.34, 0.016, 0.85], [0.32, 0.70, 64.0, 0.58, 0.30, -0.011, 0.8], [0.02, 0.50, 96.0, 0.70, 0.30, 0.02, 0.7]]:
+		var mi := MeshInstance3D.new()
+		var qm := QuadMesh.new()
+		qm.size = Vector2(an * float(q[3]), al * float(q[4]))
+		mi.mesh = qm
+		var m := ShaderMaterial.new()
+		m.shader = sh
+		m.set_shader_parameter("ruido", ruido)
+		m.set_shader_parameter("corre", float(q[5]))
+		m.set_shader_parameter("semilla", float(_nubes.size()) * 1.37)
+		m.set_shader_parameter("espesa", float(q[6]))
+		m.render_priority = -19 + _nubes.size()
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position = Vector3(an * float(q[0]), al * float(q[1]), float(q[2]) * an / 720.0)        # (las distancias están pensadas para 720 m de ancho)
+		add_child(mi)
+		_nubes.append(m)
+	for k in 3:
+		var mi := MeshInstance3D.new()
+		var qm := QuadMesh.new()
+		qm.size = Vector2(al * 0.5, al * 0.62)
+		mi.mesh = qm
+		var m := ShaderMaterial.new()
+		m.shader = sh
+		m.set_shader_parameter("ruido", ruido)
+		m.set_shader_parameter("modo", 1)
+		m.set_shader_parameter("semilla", 0.23 + float(k) * 0.41)
+		m.render_priority = -12
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position = Vector3(an * [-0.30, 0.27, 0.04][k], al * [0.50, 0.56, 0.66][k], (34.0 + 22.0 * float(k)) * an / 720.0)
+		add_child(mi)
+		_rayos.append(m)
+
 func _process(dt: float) -> void:
+	# relámpagos: cada pocos segundos uno, que parpadea dos o tres veces y enciende las nubes y la figura
+	_rayo_t -= dt
+	if _rayo_t <= 0.0:
+		_rayo_t = randf_range(2.2, 6.5)
+		_fogonazo = 1.0
+		_cual = randi() % maxi(_rayos.size(), 1)
+		for i in _rayos.size():
+			(_rayos[i] as ShaderMaterial).set_shader_parameter("semilla", randf() * 5.0)
+	_fogonazo = maxf(_fogonazo - dt * 3.2, 0.0)
+	var f := _fogonazo * (0.55 + 0.45 * sin(_fogonazo * 38.0))
+	for i in _rayos.size():
+		(_rayos[i] as ShaderMaterial).set_shader_parameter("rayo", f if i == _cual else 0.0)
+	for m: ShaderMaterial in _nubes:
+		m.set_shader_parameter("rayo", f * 0.8)
+	if mat != null:
+		mat.set_shader_parameter("brillo", 0.92 + f * 0.9)
 	for g: Array in _giran:
 		(g[0] as Node3D).rotate_object_local(Vector3.UP, float(g[1]) * dt)
 	var cam := get_viewport().get_camera_3d()

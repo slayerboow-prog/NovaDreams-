@@ -37,7 +37,7 @@ func _ready() -> void:
 					get_viewport().get_texture().get_image().save_jpg(String(a.get("out", "user://")) + "/v_%04d.jpg" % (i / 2), 0.9)
 			get_tree().quit()
 			return
-		for k: Array in [["centro", Vector3(0, 9, 21)], ["izq", Vector3(-1.2, 9, 21)], ["dch", Vector3(1.2, 9, 21)], ["cerca", Vector3(0, 9, 14)]]:
+		for k: Array in [["centro", Vector3(0, 9, 26)], ["izq", Vector3(-3.0, 9, 26)], ["dch", Vector3(3.0, 9, 26)], ["cerca", Vector3(0, 9, 22)]]:
 			c2.look_at_from_position(k[1], Vector3((k[1] as Vector3).x, 9, 0))
 			for i in 30: await get_tree().process_frame
 			await RenderingServer.frame_post_draw
