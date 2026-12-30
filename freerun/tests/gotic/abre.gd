@@ -50,6 +50,42 @@ func _ready() -> void:
 	print(("[OK]   " if puesto and d.cogidos >= 1 and run.secretos >= 1 else "[FAIL] ") + "Los Precursores se posan al acercarse y se cogen  %d de %d" % [d.cogidos, d.precursores.size()])
 	if puesto and d.cogidos >= 1: bien += 1
 	else: mal += 1
+	# la grúa: sobre el brazo, mientras gira, quien juega va con él y no se cae
+	pl.global_position = d.brazo.to_global(Vector3(0, 0.15, -14.0))
+	pl.velocity = Vector3.ZERO
+	var giro0 := d.brazo.rotation.y
+	var giro := 0.0                                   # lo más que se ha apartado (va y vuelve: no vale mirar solo el final)
+	for i in 60 * 5:
+		await get_tree().physics_frame
+		giro = maxf(giro, absf(d.brazo.rotation.y - giro0))
+	var lb := d.brazo.to_local(pl.global_position)
+	var g_ok := absf(lb.x) < 0.9 and absf(lb.y) < 0.6 and giro > 0.05
+	print(("[OK]   " if g_ok else "[FAIL] ") + "El brazo de la grúa gira y se lleva a quien corre por él  giró %.2f rad, a %.2f m del eje" % [giro, absf(lb.x)])
+	if g_ok: bien += 1
+	else: mal += 1
+	# los miradores: se buscan tejados altos por todo el barrio; en uno, se toca el dron y sale la escena con el mortal
+	var hay := 0
+	var uno: Dictionary = {}
+	for m: Dictionary in d.miradores:
+		pl.global_position = Vector3((m.xz as Vector2).x + 4.0, d.llegada.y + 60.0, (m.xz as Vector2).y)
+		pl.velocity = Vector3.ZERO
+		for i in 20: await get_tree().physics_frame
+		if m.puesto:
+			hay += 1
+			if uno.is_empty(): uno = m
+	var aire := false
+	if not uno.is_empty():
+		pl.global_position = (uno.nodo as Node3D).position + Vector3(0.6, -1.3, 0.6)
+		pl.velocity = Vector3.ZERO
+		var tm := 0
+		while (not run.pelicula.rodadas.has("mirador") or run.pelicula.activa) and tm < 60 * 40:
+			tm += 1
+			aire = aire or (run.pelicula.activa and pl.state == PlayerController.State.AIR)
+			await get_tree().physics_frame
+	var m_ok: bool = hay >= 8 and run.pelicula.rodadas.get("mirador", 0) == 3 and not run.pelicula.activa and aire
+	print(("[OK]   " if m_ok else "[FAIL] ") + "Hay miradores con dron en tejados altos y al tocar uno sale la escena, con salto  %d miradores de %d candidatos, en el aire: %s" % [hay, d.miradores.size(), aire])
+	if m_ok: bien += 1
+	else: mal += 1
 	# el resto de la misión, de un salto a cada sitio: arriba del andamio, el cráter y de vuelta a casa
 	var va := func(q: Vector3) -> void:
 		pl.global_position = q

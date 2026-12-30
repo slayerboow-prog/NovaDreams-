@@ -24,6 +24,15 @@ var _busca := 0.0
 ## (un tejado, un toldo, la calle) cuando quien juega se acerca y el barrio de alrededor ya está cargado.
 var precursores: Array = []
 var cogidos := 0
+## La grúa: el brazo gira despacio sobre la torre mientras se corre por él; tras el meteorito se vuelve hacia el cráter y golpea
+var brazo: AnimatableBody3D
+var _brazo_base := 0.0
+var _brazo_golpe := false
+const LARGO_BRAZO := 28.0
+## Miradores: un dron de luz flotando sobre los tejados altos. Tocarlo lanza una escena de la ciudad, con mortal.
+var miradores: Array = []               # {xz, puesto, visto, nodo, descartado}
+var miradores_vistos := 0
+const ALTO_MIRADOR := 9.0               # metros sobre la calle para que un tejado valga de mirador
 ## Encargos de vecinos, opcionales: {nombre, quien, pide, sitio (xz), cosas: [{xz, nodo, cogida}], estado (0 sin pedir · 1 buscando · 2 hecho)}
 var encargos: Array = []
 var encargos_hechos := 0
@@ -62,6 +71,12 @@ func levanta() -> void:
 	casa = llegada
 	var az := RandomNumberGenerator.new()
 	az.seed = 20261230
+	# candidatos a mirador: repartidos por todo el barrio (solo se quedan los que caen sobre un tejado alto)
+	for st: Dictionary in sitios:
+		for k in 2:
+			var am := az.randf() * TAU
+			var rm := az.randf_range(4.0, 34.0)
+			miradores.append({"xz": Vector2(float(st.x) + cos(am) * rm, float(st.z) + sin(am) * rm), "puesto": false, "visto": false, "nodo": null, "descartado": false, "nombre": String(st.nombre)})
 	for q: Array in ENCARGOS:
 		for st: Dictionary in sitios:
 			if String(st.nombre).contains(String(q[3])):
@@ -147,6 +162,134 @@ func _andamio(pie: Vector3) -> void:
 	o.b(pie.x + u.x - 1.8, alto_torre, pie.z + u.y - 1.8, pie.x + u.x - 1.64, alto_torre + 9.0, pie.z + u.y - 1.64, "metalp", false)
 	o.b(pie.x + u.x - 1.92, alto_torre + 9.0, pie.z + u.y - 1.92, pie.x + u.x - 1.52, alto_torre + 9.3, pie.z + u.y - 1.52, "signo", false, DimObra.brillo(Color(1.0, 0.15, 0.1), 2.5))
 	o.acaba()
+	_pon_brazo(pie)
+
+## El brazo de la grúa: una pasarela larga que gira sobre la torre. Lleva encima a quien esté corriendo por ella.
+func _pon_brazo(pie: Vector3) -> void:
+	brazo = AnimatableBody3D.new()
+	brazo.sync_to_physics = false                    # lo muevo yo cada fotograma, y me llevo a quien va encima
+	brazo.position = Vector3(pie.x, alto_torre, pie.z)
+	var cs := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(1.8, 0.3, LARGO_BRAZO)
+	cs.shape = bs
+	cs.position = Vector3(0, -0.15, -LARGO_BRAZO * 0.5 - 2.6)
+	brazo.add_child(cs)
+	var k := DimObra.new(brazo)
+	k.b(-0.9, -0.3, -LARGO_BRAZO - 2.6, 0.9, 0.0, -2.6, "chapa", false, Color(1.0, 0.78, 0.2))
+	for sx: float in [-0.9, 0.9]:
+		k.b(sx - 0.05, 0.0, -LARGO_BRAZO - 2.6, sx + 0.05, 0.9, -2.6, "metalp", false, Color(1.0, 0.78, 0.2))
+	k.b(-0.6, -0.3, 2.6, 0.6, 0.0, 10.0, "chapa", false, Color(1.0, 0.78, 0.2))                    # el contrapeso
+	k.b(-1.0, -1.6, 8.0, 1.0, -0.3, 10.0, "hormigon", false)
+	k.acaba()
+	add_child(brazo)
+	_brazo_base = brazo.rotation.y
+
+func _mueve_brazo(dt: float, run: SaltoRun) -> void:
+	if brazo == null:
+		return
+	var pl := run.player
+	var loc := brazo.to_local(pl.global_position)
+	var encima := absf(loc.x) < 1.1 and loc.z < -2.0 and loc.z > -LARGO_BRAZO - 3.0 and absf(loc.y) < 0.6 and pl.state == PlayerController.State.GROUND
+	var antes := brazo.rotation.y
+	if acto <= 3:
+		brazo.rotation.y = _brazo_base + sin(_t * 0.22) * 0.75
+	else:
+		var d := crater - brazo.position
+		var meta := atan2(-d.x, -d.z)
+		brazo.rotation.y = rotate_toward(brazo.rotation.y, meta, dt * 0.22)
+		if not _brazo_golpe and absf(angle_difference(brazo.rotation.y, meta)) < 0.01:
+			_brazo_golpe = true                                # ha llegado al tope: golpe seco, y desde la punta se salta a los tejados
+			run.tiembla(0.7, 0.5)
+			run.son("choque", ["quake", 0.8, 0.5])
+	if encima and brazo.rotation.y != antes:
+		pl.global_position = brazo.to_global(loc)              # el brazo se lleva a quien corre por él
+
+## Dron de luz: el cuerpo, cuatro brazos y cuatro rotores, encendido
+func _dron() -> Node3D:
+	var n := Node3D.new()
+	var st := StandardMaterial3D.new()
+	st.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	st.albedo_color = Color(0.55, 0.9, 1.0)
+	st.disable_fog = true
+	for q: Array in [[Vector3(0.36, 0.12, 0.36), Vector3.ZERO], [Vector3(1.3, 0.05, 0.08), Vector3.ZERO], [Vector3(0.08, 0.05, 1.3), Vector3.ZERO]]:
+		var m := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = q[0]
+		m.mesh = bm
+		m.material_override = st
+		m.rotation.y = PI * 0.25
+		n.add_child(m)
+	for e: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+		var r := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.26
+		cm.bottom_radius = 0.26
+		cm.height = 0.03
+		r.mesh = cm
+		r.material_override = st
+		r.position = Vector3(e.x * 0.46, 0.08, e.y * 0.46)
+		n.add_child(r)
+	var g := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(3.2, 3.2)
+	g.mesh = qm
+	var sg := StandardMaterial3D.new()
+	sg.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sg.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sg.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	sg.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	sg.albedo_texture = DimObra.mota()
+	sg.albedo_color = Color(0.45, 0.85, 1.0, 0.6)
+	sg.disable_fog = true
+	g.material_override = sg
+	n.add_child(g)
+	return n
+
+## Los miradores: se posan sobre los tejados altos al acercarse; al tocarlos, la escena de la ciudad
+func _miradores(p: Vector3, run: SaltoRun) -> void:
+	var esp := run.player.get_world_3d().direct_space_state
+	var calle := llegada.y - 0.2
+	for m: Dictionary in miradores:
+		if m.visto or m.descartado:
+			continue
+		var xz: Vector2 = m.xz
+		if not m.puesto:
+			if Vector2(p.x - xz.x, p.z - xz.y).length() > 36.0:
+				continue
+			var de := Vector3(xz.x, calle + 90.0, xz.y)
+			var r := esp.intersect_ray(PhysicsRayQueryParameters3D.create(de, de + Vector3.DOWN * 120.0, 1))
+			if r.is_empty():
+				continue
+			if (r.position as Vector3).y < calle + ALTO_MIRADOR:
+				m.descartado = true                            # ahí no hay tejado alto: no es mirador
+				continue
+			m.puesto = true
+			var n := _dron()
+			n.position = (r.position as Vector3) + Vector3.UP * 1.5
+			add_child(n)
+			m.nodo = n
+		var nd: Node3D = m.nodo
+		nd.rotation.y = _t * 1.2
+		nd.position.y += sin(_t * 2.0 + xz.x) * 0.004
+		if nd.position.distance_to(p + Vector3.UP * 0.9) < 2.2 and run.player.state == PlayerController.State.GROUND:
+			m.visto = true
+			miradores_vistos += 1
+			nd.queue_free()
+			run.registro(0, 1)
+			run.son("titulo", ["chime", 1.0, 0.9])
+			var pe := run.pelicula
+			var c := p + Vector3.UP * 1.0
+			run.titulo.muestra("MIRADOR · %d" % miradores_vistos, String(m.nombre).to_upper())
+			# la ciudad: una vuelta baja alrededor de quien juega, el mortal a cámara lenta con el barrio detrás, y el dron que se va
+			pe.rueda("mirador", [
+				pe.orbita(c, 4.2, 0.6, 2.0, 0.5, 3.2, 28.0),
+				{"dura": 2.4, "mm": 24.0, "lento": 0.4, "mando": {"salta": 16, "flick": 40}, "de": [c + Vector3(3.4, -0.4, 3.4), c + Vector3(0, 0.9, 0)], "a": [c + Vector3(2.6, 0.2, 4.4), c + Vector3(0, 1.3, 0)]},
+				{"dura": 5.0, "mm": [20.0, 14.0], "de": [c + Vector3(-5.0, 2.5, 6.0), c + Vector3(0, 0.5, -20.0)], "a": [c + Vector3(-12.0, 16.0, 16.0), c + Vector3(0, -4.0, -40.0)]}])
+			return
+
+func _cerca_xz(a: Vector3, b: Vector3) -> float:
+	return Vector2(a.x - b.x, a.z - b.z).length()
 
 ## Dónde cabe el andamio: un hueco de calle despejado cerca de casa (sin edificio ni toldo encima). Se busca con el barrio
 ## ya cargado, tirando rayos hacia abajo; si no aparece ninguno, se queda donde se pueda.
@@ -242,7 +385,7 @@ func _encargos(p: Vector3, run: SaltoRun) -> void:
 
 ## La nota de la misión, para el final
 func nota() -> String:
-	return "APUESTAS %d/%d · PRECURSORES %d/%d" % [hechos, objetivos.size(), cogidos, precursores.size()]
+	return "APUESTAS %d/%d · PRECURSORES %d/%d · MIRADORES %d" % [hechos, objetivos.size(), cogidos, precursores.size(), miradores_vistos]
 
 func _precursores(p: Vector3, run: SaltoRun) -> void:
 	var esp := run.player.get_world_3d().direct_space_state
@@ -351,10 +494,13 @@ func vive(_dt: float, _p: Vector3, run: SaltoRun) -> void:
 				_andamio(llegada + Vector3(0, -0.2, 9.0))
 		elif _busca > 1.0:
 			_busca = 0.6                     # aún no hay suelo cargado alrededor: vuelve a mirar enseguida
+	if _montado and alto_torre > 0.0:
+		_mueve_brazo(_dt, run)
 	if _montado and alto_torre > 0.0 and not run.pelicula.activa:
 		var pe := run.pelicula
 		_precursores(_p, run)
 		_encargos(_p, run)
+		_miradores(_p, run)
 		match acto:
 			1:
 				_apuestas(_p, run)
