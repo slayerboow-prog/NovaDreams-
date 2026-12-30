@@ -9,8 +9,6 @@ extends Node3D
 const NUEVO := "res://assets/characters/atleta.glb"
 ## El anterior: lo siguen llevando los peatones (sin física de tela) y se vuelve a él con FR_ATLETA=0.
 const MODEL := "res://assets/characters/athlete_real.glb"
-## Sebas, el compañero de ORIGINS: el modelo de Sebastián, publicado con su permiso (sin su voz). En la web va en un paquete aparte.
-const SEBAS := "res://assets/characters/sebas/atleta.glb"
 static var modelo := MODEL if OS.get_environment("FR_ATLETA") == "0" else (MiPersonaje.MODELO if MiPersonaje.puesto() else NUEVO)
 ## Atleta humano realista (MakeHuman, CC0: tools/athlete/v2_build.py con ATH_REAL=1): sombreado
 ## normal con sus texturas, sin cel shading ni contorno.
@@ -71,8 +69,7 @@ var _pelvis_bone := -1
 
 var nuevo := false
 var pro := false                   # y con la ropa, la cadena y los gestos nuevos (el archivo trae también sus sombreados)
-var mio := false                   # el modelo de Sebastián: el privado de su dueño (MiPersonaje) o el de Sebas
-var dir := MiPersonaje.DIR         # y la carpeta de la que salen sus texturas y sombreados
+var mio := false                   # personaje privado, cargado desde el archivo de su dueño (MiPersonaje)
 var pasa_canto: AtletaCanto
 var canto := {}                      # el obstáculo que se está pasando (lo pone el BodyRig)
 var tiras: AtletaTiras              # cinchas del pantalón
@@ -82,9 +79,8 @@ var tela: SkeletonModifier3D      # física de la ropa (sólo el atleta del juga
 func build(joints: Dictionary, ruta := "") -> bool:
 	_joints = joints
 	var r := ruta if ruta != "" else modelo
-	mio = r == MiPersonaje.MODELO or r == SEBAS
-	dir = r.get_base_dir() + "/" if mio else MiPersonaje.DIR
-	pro = mio and ResourceLoader.exists(dir + "shaders/atleta_ojo.gdshader")
+	mio = r == MiPersonaje.MODELO
+	pro = mio and MiPersonaje.pro()
 	nuevo = r == NUEVO or mio
 	var scn := load(r) as PackedScene
 	if scn == null:
@@ -120,7 +116,7 @@ func build(joints: Dictionary, ruta := "") -> bool:
 					_outfit_mats["top"][0].set_meta("tambien", [_outfit_mats["bottom"][0]] + mat_hilos.values())
 				for hs in skeleton.find_children("hilos*", "MeshInstance3D", true, false) + skeleton.find_children("carne*", "MeshInstance3D", true, false): (hs as MeshInstance3D).lod_bias = 128.0      # tiras finísimas: simplificadas desaparecen
 				for piezas in skeleton.find_children("piel*", "MeshInstance3D", true, false): (piezas as MeshInstance3D).lod_bias = 128.0      # la versión simplificada de la importación mezcla mal cara y cuero cabelludo (parche claro) y deforma la boca
-				mirada = AtletaMirada.crear(skeleton, mat_piel, mat_ojos, mat_pestanas, mat_pelo, dir)
+				mirada = AtletaMirada.crear(skeleton, mat_piel, mat_ojos, mat_pestanas, mat_pelo)
 				if mirada: mirada.capas(CHAR_LAYER)
 				camiseta = skeleton.get_node_or_null("Camiseta") as AtletaCamiseta
 	# Calibración en reposo: base del hueso = base de la articulación * C
@@ -216,11 +212,11 @@ const TEE := Color(0.285, 0.28, 0.277)       # algodón negro lavado: con el neg
 const CARGO := Color(0.40, 0.39, 0.375)
 
 func _tex(f: String) -> Resource:
-	return load(dir + f if mio and ResourceLoader.exists(dir + f) else DIR_AT + f)
+	return load(MiPersonaje.DIR + f if mio and ResourceLoader.exists(MiPersonaje.DIR + f) else DIR_AT + f)
 
 func _sh(n: String, p: Dictionary) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = load((dir if pro else "res://") + "shaders/atleta_%s.gdshader" % n)
+	m.shader = load((MiPersonaje.DIR if pro else "res://") + "shaders/atleta_%s.gdshader" % n)
 	for k in p:
 		m.set_shader_parameter(k, _tex(p[k]) if p[k] is String else p[k])
 	return m

@@ -32,38 +32,6 @@ var _para := 0.0                         # cuánto va ya en esa postura
 var _quieto_t := 0.0
 var _antes := Vector3.INF
 
-## El modelo de Sebas. En la aplicación viene dentro; en la web va en un paquete aparte (sebas_movil.pck o sebas_pc.pck)
-## que se baja la primera vez que se entra en una misión con él. Lo cargado se guarda aquí y el fichero se borra.
-static var _vivo := []
-const PIEZAS := ["atleta.glb", "arrugas.png", "camiseta_m.png", "camiseta_n.png", "camiseta_roto.png", "camiseta_tierra.png", "dientes.png", "dientes_h.png",
-	"habla.png", "joyas/collar.res", "joyas/pulsera.res", "labio.png", "labio_n.png", "logo_ros.png", "logo_ros_h.png", "musculos.png", "ojo.png",
-	"pantalon_m.png", "pantalon_n.png", "pantalon_roto.png", "pantalon_tierra.png", "piel.jpg", "piel_m.png", "piel_n.jpg", "punto_d.png", "risa.png",
-	"rostro.jpg", "rostro_ao.jpg", "rostro_n.jpg", "sarga_d.png", "shaders/atleta_carne.gdshader", "shaders/atleta_dientes.gdshader",
-	"shaders/atleta_hilo.gdshader", "shaders/atleta_jiron.gdshader", "shaders/atleta_joya.gdshader", "shaders/atleta_ojo.gdshader",
-	"shaders/atleta_pelo.gdshader", "shaders/atleta_pestana.gdshader", "shaders/atleta_piel.gdshader", "shaders/atleta_tela.gdshader", "zapatilla.jpg",
-	"zapatilla_m.jpg", "zapatilla_n.jpg"]
-
-## Antes de bajar otra región grande: suelta el modelo (en el navegador la memoria es justa). Al volver a una misión suya se baja de nuevo.
-static func suelta() -> void:
-	_vivo.clear()
-
-static func listo() -> bool:
-	return ResourceLoader.exists(HumanModel.SEBAS) and (not OS.has_feature("web") or not _vivo.is_empty())
-
-## Antes de entrar en una misión: deja a Sebas listo y luego llama a «sigue». Si la descarga falla se juega igual, con el atleta de todos.
-static func con_sebas(ui: Node, sigue: Callable) -> void:
-	# quien ya lleva cargado su archivo privado (el mismo modelo) no necesita bajarlo otra vez: Sebas sale de ahí
-	if not listo() and OS.has_feature("web") and not (MiPersonaje.puesto() and MiPersonaje.pro()):
-		if await RuinasPaquete.traer_extra(ui, "sebas", "SEBAS", HumanModel.SEBAS):
-			var d := HumanModel.SEBAS.get_base_dir() + "/"
-			for f: String in PIEZAS:
-				_vivo.append(load(d + f))
-			if _vivo.has(null):                # paquete incompleto: mejor el atleta de todos que un Sebas a medias
-				_vivo.clear()
-		if FileAccess.file_exists("/tmp/sebas.pck"):
-			DirAccess.remove_absolute("/tmp/sebas.pck")
-	sigue.call()
-
 func monta(game: Node) -> void:
 	jugador = game.player
 	rig_j = game.rig
@@ -84,11 +52,7 @@ func monta(game: Node) -> void:
 	rig = BodyRig.new()
 	rig.name = "CuerpoSebas"
 	cuerpo.add_child(rig)
-	var antes := HumanModel.modelo         # Sebas lleva su propio modelo (el de Sebastián, publicado con su permiso)
-	if listo():
-		HumanModel.modelo = HumanModel.SEBAS
 	rig.setup(cuerpo)
-	HumanModel.modelo = antes
 	rig.set_process(false)
 	rig.set_physics_process(false)
 	if rig.human:
@@ -98,13 +62,9 @@ func monta(game: Node) -> void:
 		rig.human._fill = null
 		rig.human._rim = null
 		mirada = rig.human.mirada
-		# su collar y su pulsera: al jugador se los pone su cuerpo al moverse; el de Sebas no se mueve solo (copia al jugador)
-		if rig.human.pro and rig.joyas == null:
-			rig.joyas = Joyas.new(rig.human)
-			rig.add_child(rig.joyas)
 		if not rig.human.mio:
-			# Si su modelo no ha llegado (en la web va en un paquete aparte y la descarga puede fallar), es el atleta de todos
-			# con otra ropa y el pelo negro. Con él cargado, Sebas es él tal cual, sin retocar nada.
+			# Sin el personaje privado de Sebastián en este aparato (su cara y su ropa no van en el juego publicado), es el
+			# atleta de todos con otra ropa y el pelo negro. Con él cargado, Sebas es él tal cual, sin retocar nada.
 			rig.human.apply_outfit({"top": Color(2.9, 2.85, 2.7), "bottom": Color(0.62, 0.66, 0.78), "shoes": Color(1.0, 1.0, 1.0)})
 			if rig.human.mat_pelo:
 				rig.human.mat_pelo.set_shader_parameter("raiz", Color(0.030, 0.029, 0.033))
@@ -182,10 +142,6 @@ func _pon(f: Dictionary, sitio: Transform3D) -> void:
 		if sk and (f.h as Array).size() == sk.get_bone_count():
 			for i in f.h.size():
 				sk.set_bone_pose(i, f.h[i])
-			# con otro cuerpo que el jugador (otro cuello, otros hombros) copia sus giros pero conserva sus propias medidas:
-			# con las del jugador se le estiraba el cuello y se le abrían los brazos
-			if rig.human.dir != rig_j.human.dir or rig.human.mio != rig_j.human.mio:
-				rig.human._huesos_a_medida()
 		else:
 			rig.human.sync(float(f.g))
 
