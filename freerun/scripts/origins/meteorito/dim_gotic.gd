@@ -24,6 +24,13 @@ var _busca := 0.0
 ## (un tejado, un toldo, la calle) cuando quien juega se acerca y el barrio de alrededor ya está cargado.
 var precursores: Array = []
 var cogidos := 0
+## Encargos de vecinos, opcionales: {nombre, quien, pide, sitio (xz), cosas: [{xz, nodo, cogida}], estado (0 sin pedir · 1 buscando · 2 hecho)}
+var encargos: Array = []
+var encargos_hechos := 0
+const ENCARGOS := [
+	["LA COLADA", "CARME", "Se me ha volado la ropa a los tejados. Tres piezas", "Sant Sever", 3],
+	["LAS LLAVES", "JORDI", "Las llaves de la tienda: se las llevó una gaviota. Brillan", "Pia Almoina", 2],
+	["LOS FAROLILLOS", "NÚRIA", "Faltan cuatro farolillos de la fiesta, por ahí arriba", "Episcopal", 4]]
 
 ## Las tres apuestas de la tarde: tres sitios del barrio, cada uno por donde se quiera llegar
 const APUESTAS := [
@@ -56,6 +63,16 @@ func levanta() -> void:
 	casa = llegada
 	var az := RandomNumberGenerator.new()
 	az.seed = 20261230
+	for q: Array in ENCARGOS:
+		for st: Dictionary in sitios:
+			if String(st.nombre).contains(String(q[3])):
+				var c := Vector2(float(st.x), float(st.z))
+				var cosas := []
+				for k in int(q[4]):
+					var a2 := TAU * float(k) / float(q[4]) + az.randf()
+					cosas.append({"xz": c + Vector2(cos(a2), sin(a2)) * az.randf_range(14.0, 30.0), "nodo": null, "cogida": false})
+				encargos.append({"nombre": q[0], "quien": q[1], "pide": q[2], "sitio": c, "cosas": cosas, "estado": 0, "nodo": null, "llevas": 0})
+				break
 	for st: Dictionary in sitios:
 		if precursores.size() >= 12:
 			break
@@ -152,6 +169,81 @@ func _sitio_andamio(run: SaltoRun) -> bool:
 				_andamio(c)
 				return true
 	return false
+
+## Una luz posada en lo más alto que haya en ese punto del barrio (o null si ahí aún no hay nada cargado)
+func _posa(xz: Vector2, p: Vector3, esp: PhysicsDirectSpaceState3D, color: Color, talla := 0.9) -> MeshInstance3D:
+	var de := Vector3(xz.x, p.y + 70.0, xz.y)
+	var r := esp.intersect_ray(PhysicsRayQueryParameters3D.create(de, de + Vector3.DOWN * 120.0, 1))
+	if r.is_empty():
+		return null
+	var m := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(talla, talla)
+	m.mesh = qm
+	var st := StandardMaterial3D.new()
+	st.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	st.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	st.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	st.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	st.albedo_texture = DimObra.mota()
+	st.albedo_color = color
+	st.disable_fog = true
+	m.material_override = st
+	m.position = (r.position as Vector3) + Vector3.UP * 1.1
+	add_child(m)
+	return m
+
+## Los vecinos: te acercas, te piden algo, lo buscas por los tejados de alrededor y se lo devuelves
+func _encargos(p: Vector3, run: SaltoRun) -> void:
+	var esp := run.player.get_world_3d().direct_space_state
+	for e: Dictionary in encargos:
+		if int(e.estado) == 2:
+			continue
+		var c: Vector2 = e.sitio
+		var lejos := Vector2(p.x - c.x, p.z - c.y).length()
+		if e.nodo == null and lejos < 34.0:
+			e.nodo = _posa(c, p, esp, Color(1.0, 0.8, 0.25, 0.95), 1.6)             # la señal del vecino, en su portal
+			if e.nodo != null:
+				var l := Label3D.new()
+				l.text = String(e.quien)
+				l.font_size = 40
+				l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+				l.modulate = Color(1.0, 0.85, 0.4)
+				l.position = Vector3(0, 1.1, 0)
+				(e.nodo as Node3D).add_child(l)
+		if e.nodo == null:
+			continue
+		var cerca := (e.nodo as Node3D).position.distance_to(p + Vector3.UP * 0.9) < 3.2
+		if int(e.estado) == 0 and cerca:
+			e.estado = 1
+			run.hud.flash("ENCARGO · %s" % e.nombre)
+			run.hud.hint("%s: %s" % [e.quien, e.pide])
+			run.son("precursor", ["chime", 0.8, 0.7])
+		if int(e.estado) == 1:
+			for k: Dictionary in e.cosas:
+				if k.cogida:
+					continue
+				if k.nodo == null:
+					if Vector2(p.x - (k.xz as Vector2).x, p.z - (k.xz as Vector2).y).length() < 34.0:
+						k.nodo = _posa(k.xz, p, esp, Color(1.0, 0.5, 0.2, 0.95))
+					continue
+				if (k.nodo as Node3D).position.distance_to(p + Vector3.UP * 0.9) < 1.9:
+					k.cogida = true
+					e.llevas = int(e.llevas) + 1
+					(k.nodo as Node3D).queue_free()
+					run.hud.flash("%s · %d DE %d" % [e.nombre, e.llevas, (e.cosas as Array).size()])
+					run.son("precursor", ["chime", 1.0, 1.3])
+			if int(e.llevas) == (e.cosas as Array).size() and cerca:
+				e.estado = 2
+				encargos_hechos += 1
+				(e.nodo as Node3D).queue_free()
+				run.hud.flash("%s · HECHO" % e.nombre)
+				run.son("a_salvo", ["chime", 0.9, 0.9])
+				run.registro(1, 0)
+
+## La nota de la misión, para el final
+func nota() -> String:
+	return "APUESTAS %d/%d · VECINOS %d/%d · PRECURSORES %d/%d" % [hechos, objetivos.size(), encargos_hechos, encargos.size(), cogidos, precursores.size()]
 
 func _precursores(p: Vector3, run: SaltoRun) -> void:
 	var esp := run.player.get_world_3d().direct_space_state
@@ -263,6 +355,7 @@ func vive(_dt: float, _p: Vector3, run: SaltoRun) -> void:
 	if _montado and alto_torre > 0.0 and not run.pelicula.activa:
 		var pe := run.pelicula
 		_precursores(_p, run)
+		_encargos(_p, run)
 		match acto:
 			1:
 				_apuestas(_p, run)
@@ -293,6 +386,7 @@ func vive(_dt: float, _p: Vector3, run: SaltoRun) -> void:
 				_huida(_dt, _p, run)
 				if _cerca(_p, casa, 5.0):
 					acto = 7
+					run.hud.objective("A SALVO", nota())
 					run.son("a_salvo", ["chime", 0.9, 0.9])
 					pe.rueda("g1_final", [pe.dos(3.0, 35.0, 1.0, 3.6, 0.5), pe.espaldas(5.0, [24.0, 16.0], 3.0, 3.0, 60.0, 14.0).merged({"son": "completado"})], func() -> void: run.termina())
 	if not _montado:
