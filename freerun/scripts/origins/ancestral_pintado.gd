@@ -14,6 +14,11 @@ var _rayos: Array = []                  # los materiales de los rayos
 var _rayo_t := 2.0
 var _fogonazo := 0.0
 var _cual := 0
+var _telones: Array = []                # los grandes bancos que lo cubren casi entero y se abren
+var _reloj := 0.0
+var _espejo := false
+var _cambiado := false
+const CICLO := 13.0                     # segundos entre una vez que se cubre y la siguiente
 
 static func crea(ancho_m: float) -> AncestralPintado:
 	var a := AncestralPintado.new()
@@ -60,11 +65,11 @@ func _tormenta(an: float, al: float) -> void:
 	# [centro x, centro y (0 abajo..1 arriba), delante (m), ancho, alto, velocidad, espesor]
 	for q: Array in [
 			# abajo: bancos grandes y cerrados que le tapan de la cintura para abajo
-			[0.0, 0.12, 20.0, 1.55, 0.44, 0.006, 1.3], [-0.20, 0.20, 44.0, 1.15, 0.40, -0.009, 1.2], [0.24, 0.18, 70.0, 1.15, 0.40, 0.011, 1.2],
+			[0.0, 0.12, 20.0, 1.55, 0.44, 0.016, 1.3], [-0.20, 0.20, 44.0, 1.15, 0.40, -0.024, 1.2], [0.24, 0.18, 70.0, 1.15, 0.40, 0.028, 1.2],
 			# a media altura: masas que cruzan por delante del pecho y de los brazos, con claros entre ellas
-			[-0.30, 0.40, 30.0, 0.72, 0.40, 0.013, 1.0], [0.30, 0.42, 56.0, 0.72, 0.40, -0.016, 1.0], [0.02, 0.34, 86.0, 0.80, 0.34, 0.010, 0.9],
+			[-0.30, 0.40, 30.0, 0.72, 0.40, 0.034, 1.0], [0.30, 0.42, 56.0, 0.72, 0.40, -0.040, 1.0], [0.02, 0.34, 86.0, 0.80, 0.34, 0.026, 0.9],
 			# arriba: jirones que pasan por delante de los hombros y las manos; la cabeza asoma entre ellos
-			[-0.36, 0.62, 38.0, 0.58, 0.30, 0.020, 0.8], [0.36, 0.66, 62.0, 0.58, 0.30, -0.016, 0.8], [0.06, 0.80, 96.0, 0.50, 0.22, 0.026, 0.6]]:
+			[-0.36, 0.62, 38.0, 0.58, 0.30, 0.050, 0.8], [0.36, 0.66, 62.0, 0.58, 0.30, -0.044, 0.8], [0.06, 0.80, 96.0, 0.50, 0.22, 0.060, 0.6]]:
 		var mi := MeshInstance3D.new()
 		var qm := QuadMesh.new()
 		qm.size = Vector2(an * float(q[3]), al * float(q[4]))
@@ -81,6 +86,24 @@ func _tormenta(an: float, al: float) -> void:
 		mi.position = Vector3(an * float(q[0]), al * float(q[1]), float(q[2]) * an / 720.0)        # (las distancias están pensadas para 720 m de ancho)
 		add_child(mi)
 		_nubes.append(m)
+	# los telones: tres bancos enormes que, cuando se cierran, solo dejan fuera la cabeza
+	for q: Array in [[0.0, 0.34, 14.0, 1.75, 0.84, 0.030], [-0.20, 0.42, 36.0, 1.35, 0.74, -0.042], [0.22, 0.40, 60.0, 1.35, 0.74, 0.036]]:
+		var mi := MeshInstance3D.new()
+		var qm := QuadMesh.new()
+		qm.size = Vector2(an * float(q[3]), al * float(q[4]))
+		mi.mesh = qm
+		var m := ShaderMaterial.new()
+		m.shader = sh
+		m.set_shader_parameter("ruido", ruido)
+		m.set_shader_parameter("corre", float(q[5]))
+		m.set_shader_parameter("semilla", 7.0 + float(_telones.size()) * 2.3)
+		m.set_shader_parameter("espesa", 0.2)
+		m.render_priority = -8 + _telones.size()
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.position = Vector3(an * float(q[0]), al * float(q[1]), float(q[2]) * an / 720.0)
+		add_child(mi)
+		_telones.append(m)
 	for k in 3:
 		var mi := MeshInstance3D.new()
 		var qm := QuadMesh.new()
@@ -107,6 +130,22 @@ func _process(dt: float) -> void:
 		_cual = randi() % maxi(_rayos.size(), 1)
 		for i in _rayos.size():
 			(_rayos[i] as ShaderMaterial).set_shader_parameter("semilla", randf() * 5.0)
+	# las nubes se cierran y se abren: a ratos se le ve casi entero y a ratos solo la cabeza. Cuando está tapado del todo,
+	# cambia de postura (la pintura en espejo: los brazos, cambiados) y al abrirse parece que se ha movido
+	_reloj += dt
+	var c := 0.5 + 0.5 * sin(TAU * _reloj / CICLO - 1.2)
+	var cubre := pow(c, 0.8)
+	for m: ShaderMaterial in _telones:
+		m.set_shader_parameter("espesa", lerpf(0.10, 1.75, cubre * cubre))
+	if cubre > 0.95 and not _cambiado:
+		_cambiado = true
+		_espejo = not _espejo
+		mat.set_shader_parameter("espejo", 1.0 if _espejo else 0.0)
+		for g: Array in _giran:                          # las órbitas de las manos, al otro lado
+			(g[0] as Node3D).position.x = -(g[0] as Node3D).position.x
+		_fogonazo = 1.0                                  # y un relámpago, que lo disimula
+	elif cubre < 0.6:
+		_cambiado = false
 	_fogonazo = maxf(_fogonazo - dt * 3.2, 0.0)
 	var f := _fogonazo * (0.55 + 0.45 * sin(_fogonazo * 38.0))
 	for i in _rayos.size():

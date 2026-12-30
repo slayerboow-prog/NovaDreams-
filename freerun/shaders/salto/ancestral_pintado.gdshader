@@ -8,6 +8,7 @@ uniform sampler2D ruido : filter_linear_mipmap, repeat_enable;
 uniform vec2 mira = vec2(0.0);          // dónde está quien mira, de lado y de alto
 uniform float avance = 0.0;             // cuánto se ha acercado (0..1)
 uniform float relieve = 0.005;
+uniform float espejo = 0.0;            // 1: la pintura en espejo (los brazos, cambiados): la otra postura
 uniform float brillo = 0.92;
 uniform float contraste = 1.2;
 
@@ -17,6 +18,10 @@ const vec2 ASTRO = vec2(0.818, 0.340);
 const vec2 CABEZA = vec2(0.502, 0.137);
 const vec2 PUERTA = vec2(0.514, 0.772);
 const float ASPECTO = 1.777;
+
+void vertex() {
+	UV.x = mix(UV.x, 1.0 - UV.x, espejo);
+}
 
 vec2 gira(vec2 uv, vec2 c, vec2 semi, float ang) {
 	vec2 p = (uv - c) / semi;
