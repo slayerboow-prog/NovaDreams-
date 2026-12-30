@@ -7,6 +7,6 @@ const TEXTO := """
 
 static func texto() -> String:
 	var ruta := "res://_privado/meteorito_guion.txt"
-	if FileAccess.file_exists(ruta):
+	if FileAccess.file_exists(ruta) and OS.get_environment("FR_SIN_PRIVADO") != "1":
 		return FileAccess.get_file_as_string(ruta)
 	return TEXTO

@@ -18,6 +18,7 @@ const VUELO := 3.4                              # lo que tarda en cruzar el ciel
 var fase := 0                           # 0 entrenando · 1 el meteorito en el aire · 2 ha caído · 3 cubo encontrado · 4 la huida · 5 a salvo
 var foco := Vector3.ZERO                # dónde da ahora el foco del helicóptero (en las medidas de este mundo)
 var _visto := 0.0
+var _antena := -1.0                      # s que llevan parados en la antena (negativo: aún no han llegado)
 const LLEGA := 2.4                      # s que tarda el helicóptero en llegar (con su plano)
 var _llega := 0.0
 var _f3 := 0.0
@@ -40,7 +41,7 @@ var _mat_luz: StandardMaterial3D
 
 func levanta() -> void:
 	titulo = "BARCELONA · EL EIXAMPLE"
-	meta = "Sigue la línea por las azoteas"
+	meta = "El último que llegue a la antena paga la cena"
 	suelo_de = "losa"
 	caida = -15.0
 	salida = Vector3(0.0, PUERTA.y, PUERTA.z + 1.5)
@@ -61,8 +62,8 @@ func levanta() -> void:
 	_haz_fuego()
 	_haz_cubo()
 	_haz_helicoptero()
-	ambiente({"alto": Vector3(0.008, 0.012, 0.040), "medio": Vector3(0.035, 0.040, 0.095), "bajo": Vector3(0.34, 0.19, 0.11), "suelo": Vector3(0.02, 0.02, 0.03),
-		"sol_a": Vector3(0.55, 0.62, -1.0), "sol_a_c": Vector3(0.80, 0.86, 1.0), "sol_a_t": 0.034, "estrellas": 1.0, "nubes": 0.30, "nube_c": Vector3(0.34, 0.24, 0.22)},
+	ambiente({"alto": Vector3(0.014, 0.020, 0.070), "medio": Vector3(0.14, 0.085, 0.16), "bajo": Vector3(1.05, 0.46, 0.20), "suelo": Vector3(0.04, 0.03, 0.04),
+		"sol_a": Vector3(0.55, 0.62, -1.0), "sol_a_c": Vector3(0.80, 0.86, 1.0), "sol_a_t": 0.034, "estrellas": 0.85, "nubes": 0.34, "nube_c": Vector3(0.95, 0.46, 0.30)},
 		Color(0.44, 0.48, 0.70), 0.86, Color(0.16, 0.12, 0.14), 0.0016)
 	sol(Vector3(0.55, 0.62, -1.0), Color(0.62, 0.72, 1.0), 1.05)
 
@@ -126,6 +127,18 @@ func _terrado(q: Array, i: int) -> void:
 ## Lo que hay que pasar entre terrado y terrado
 func _pasos() -> void:
 	var gris := Color(0.66, 0.62, 0.60)
+	# LA ANTENA: una torre de celosía con su luz roja, en el terrado alto
+	for sx: float in [-0.5, 0.5]:
+		for sz: float in [-0.5, 0.5]:
+			o.barra(Vector3(3.6 + sx, 1.0, -33.0 + sz), Vector3(3.6 + sx * 0.2, 13.0, -33.0 + sz * 0.2), 0.035, "hierro", false)
+	for k in 8:
+		var yy := 2.2 + k * 1.4
+		var a := 0.5 * (1.0 - (yy - 1.0) / 12.0 * 0.8)
+		o.barra(Vector3(3.6 - a, yy, -33.0 - a), Vector3(3.6 + a, yy + 1.2, -33.0 + a), 0.014, "hierro", false)
+		o.barra(Vector3(3.6 + a, yy, -33.0 - a), Vector3(3.6 - a, yy + 1.2, -33.0 + a), 0.014, "hierro", false)
+	o.caja(Vector3(3.6, 13.2, -33.0), Vector3(0.22, 0.22, 0.22), "luz", false, DimObra.brillo(Color(1.0, 0.12, 0.10), 3.0))
+	o.b(3.0, 1.0, -33.6, 4.2, 1.25, -32.4, "revoco", true, gris)
+	luz(Vector3(3.6, 12.6, -33.0), Color(1.0, 0.2, 0.15), 1.2, 9.0)
 	# murete de medianera entre el primero y el segundo: 0,9 m, se pasa con las manos
 	o.b(-SEMI, 0.0, -12.3, SEMI, 0.9, -12.0, "revoco", true, gris)
 	o.b(-SEMI, 0.9, -12.34, SEMI, 0.96, -11.96, "losa", false)
@@ -336,13 +349,15 @@ func rehace() -> void:
 	_llega = 0.0
 	if fase == 1:                                  # si cae durante el vuelo, el meteorito ya ha caído cuando vuelve
 		_cae(null)
+	if fase == 0:
+		_antena = -1.0
 
 func marca() -> Variant:
 	if fase >= 4:
 		return position + PUERTA + Vector3(0, 1.0, 0)
 	if fase >= 2:
 		return position + CRATER + Vector3(0, 1.0, 0)
-	return position + Vector3(0, 0.6, -44.0)
+	return position + Vector3(0, 1.6, -33.0)
 
 func piloto(_p: Vector3) -> Vector2:
 	return Vector2.INF
@@ -351,37 +366,44 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 	_t += dt
 	match fase:
 		0:
-			if p.z < -44.5 and p.y < 0.4:
-				fase = 1
-				_mt = 0.0
-				_bola.visible = true
-				run.tiembla(0.5, 0.6)
-				run.son("meteorito_viene", ["whoosh", 1.0, 0.45])
-				run.charla.di("m_meteorito", true)
-				run.hud.objective("¿QUÉ ES ESO?", "Mira al cielo")
+			if p.z < -9.0:
+				run.charla.di("k_02")
+			if _antena < 0.0 and p.z < -31.0 and p.y > 0.8:
+				# la antena: se paran en lo más alto, de espaldas, con la ciudad encendiéndose delante
+				_antena = 0.0
+				run.toma_mando({})
+				run.charla.di("k_03", true)
+				run.hud.objective("LA ANTENA", "Lo más alto del barrio")
+			if _antena >= 0.0:
+				_antena += dt
+				run.camara(position + p + Vector3(1.9, 1.5, 3.8), position + p + Vector3(-0.4, 2.2, -30.0), 58.0, 2.5, dt)
+				if _antena > 2.6 and not run.charla.hablando():
+					fase = 1
+					_mt = 0.0
+					_bola.visible = true
+					run.tiembla(0.5, 0.6)
+					run.son("meteorito_viene", ["whoosh", 1.0, 0.45])
+					run.hud.objective("¿QUÉ ES ESO?", "Esa no pasa. Esa viene")
 		1:
 			_vuela(dt, p, run)
 		2, 3:
 			_arde(dt)
-			if fase == 2 and p.distance_to(CRATER) < 14.0:
-				run.charla.di("m_crater")
 			if fase == 2 and p.distance_to(CRATER) < 2.4 and p.y < CRATER.y + 1.0:
 				fase = 3
 				_f3 = 0.0
-				run.charla.di("m_cubo", true)
-				run.hud.objective("EL CUBO", "Lo habéis encontrado")
+				run.charla.di("k_05", true)
+				run.hud.objective("EL CUBO", "No es una piedra")
 				run.destello(0.5, 0.8)
 				run.son("cubo", ["chime", 1.0, 0.6])
 			if fase == 3:
 				_f3 += dt
-				if _f3 > 4.0 and not run.charla.hablando() or _f3 > 14.0:
+				if _f3 > 4.0 and not run.charla.hablando() or _f3 > 90.0:
 					_empieza_huida(run)
 		4:
 			_arde(dt)
 			_helicoptero(dt, p, run)
 			if p.distance_to(PUERTA) < 2.6:
 				fase = 5
-				run.charla.di("m_casa", true)
 				run.hud.objective("A SALVO", "Escaleras abajo, con el cubo")
 				run.son("a_salvo", ["chime", 0.9, 0.9])
 				run.termina()
@@ -409,7 +431,7 @@ func _vuela(dt: float, p: Vector3, run: SaltoRun) -> void:
 	env.ambient_light_energy = 0.86 + 1.1 * u
 	Engine.time_scale = 0.55
 	# la cámara se aparta y mira al cielo, con los dos en primer término
-	run.camara(position + p + Vector3(1.7, 0.75, 4.8), position + Vector3(lerpf(pos.x, p.x, 0.62), lerpf(pos.y, p.y + 2.0, 0.74), p.z - 40.0), 72.0, 4.0, dt)
+	run.camara(position + p + Vector3(1.9, 1.1, 4.4), position + Vector3(lerpf(pos.x, p.x, 0.62), lerpf(pos.y, p.y + 2.0, 0.74), p.z - 40.0), 72.0, 3.0, dt)
 	if _mt >= 1.0:
 		_cae(run)
 
@@ -428,12 +450,13 @@ func _cae(run: SaltoRun) -> void:
 	if run == null:
 		return
 	run.camara_fuera()
+	run.suelta_mando()
 	run.destello(1.0, 1.4, 1.0)
 	run.tiembla(1.0, 0.4)
 	run.son("meteorito_cae", ["quake", 1.0, 0.5, "cristal", 0.8, 0.4])
 	Settings.vibrate(200)
-	run.hud.objective("EL CRÁTER", "Ha caído cuatro terrados más allá. Llega hasta él")
-	run.charla.di("m_caido")
+	run.hud.objective("EL CRÁTER", "Ha caído en el solar de detrás del mercado. Llega hasta él")
+	run.charla.di("k_04", true)
 
 ## El cráter después: la columna de luz late, las brasas suben y el humo se va con el viento
 func _arde(dt: float) -> void:
@@ -558,9 +581,9 @@ func _empieza_huida(run: SaltoRun) -> void:
 	meta = "Que no os coja la luz"
 	run.tiembla(0.4, 1.4)
 	run.son("helicoptero", ["whoosh", 0.9, 0.35])
-	run.charla.di("m_huida", true)
-	run.hud.objective("LA HUIDA", "Por el boquete del fondo y andamio abajo. Que no os coja el foco")
-	run.titulo.muestra("LA HUIDA")
+	run.charla.di("k_06", true)
+	run.hud.objective("A CASA", "Por el boquete del fondo y andamio abajo. Que no os coja el foco")
+	run.titulo.muestra("A CASA")
 
 ## El helicóptero da vueltas sobre la nave y barre la cubierta con el foco. Si la luz os tiene un segundo, se acabó.
 func _helicoptero(dt: float, p: Vector3, run: SaltoRun) -> void:

@@ -1,5 +1,5 @@
 extends Node
-## LA NOCHE DEL METEORITO jugada de punta a punta con el atleta de verdad: un piloto corre la línea de las azoteas, salta los
+## LA CAÍDA DE LA TARDE (la noche del meteorito) jugada de punta a punta con el atleta de verdad: un piloto corre la línea de las azoteas, salta los
 ## patios, sube y baja de terrado, ve caer el meteorito y baja al cráter hasta el cubo.
 ##   godot --headless --fixed-fps 60 res://tests/meteorito/juega.tscn      (-- --video=<carpeta> --de=<fotograma> --a=<fotograma>)
 
@@ -48,7 +48,7 @@ func _ready() -> void:
 	var cayo := 0
 	var vio := false
 	var fases := {}
-	while f < 60 * 240 and not run._hecho and quieto < 60 * 14:
+	while f < 60 * 420 and not run._hecho and quieto < 60 * 14:
 		await get_tree().physics_frame
 		f += 1
 		if graba:
@@ -62,7 +62,7 @@ func _ready() -> void:
 			fases[az.fase] = f
 			print("  fase %d a los %.1f s (fotograma %d)" % [az.fase, f / 60.0, f])
 		vio = vio or az.fase == 1
-		quieto = quieto + 1 if pl.global_position.distance_to(antes) < 0.02 and not az.fase in [3, 5] else 0
+		quieto = quieto + 1 if pl.global_position.distance_to(antes) < 0.02 and not az.fase in [3, 5] and run._mc.is_empty() and not run.charla.hablando() else 0
 		antes = pl.global_position
 		if run.falls != cayo:
 			cayo = run.falls
