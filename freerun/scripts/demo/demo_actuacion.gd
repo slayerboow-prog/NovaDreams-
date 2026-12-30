@@ -172,7 +172,7 @@ func _guion() -> void:
 	# 3 · reacción emocional: Sebas se viene abajo y Máximo lo consuela
 	_titulo(3, "Reacción emocional: tristeza y consuelo")
 	run.sebas.actua("tristeza", null, null, 0.6)
-	am.pon("espera", null, null, 0.5)
+	am.pon("idle_foldarms", null, null, 0.5)             # escucha con los brazos cruzados (biblioteca CC0)
 	_plano(Vector3(3.6, 1.5, 3.2), Vector3(3.2, 1.4, 2.6), 3.6, func(): return _pecho(as_), 30.0)
 	await _espera(3.6)
 	_pareja("consuela", "consolado", O, X)
@@ -181,26 +181,35 @@ func _guion() -> void:
 	# 4 · andar mientras hablan
 	_titulo(4, "Caminar mientras hablan")
 	_pareja("habla_andando_a", "habla_andando_b", O + Vector3(-3, 0, 0), X, 0.01, true)
-	_plano(Vector3(-1.5, 1.5, 5.2), Vector3(2.2, 1.5, 5.0), 5.2, _los_dos, 34.0)
+	_plano(Vector3(5.6, 1.5, 3.4), Vector3(6.4, 1.4, 2.6), 5.2, _los_dos, 34.0)      # por delante, en tres cuartos: se ve a los dos
 	await _espera(5.2)
 	# 5 y 6 · un objeto se acerca y lo esquiva
-	_titulo(5, "Un objeto se aproxima... y lo esquiva agachándose")
+	_titulo(5, "Un objeto se aproxima...")
 	var sm := O
 	am.pon("agacha", sm, X, 0.01, false)
-	run.sebas.actua("miedo", sm + Vector3(-1.6, 0, 0.9), X, 0.01, false)
+	run.sebas.actua("miedo", sm + Vector3(-1.7, 0, -1.5), X, 0.01, false)      # detrás, al otro lado de la cámara
 	bola.visible = true
 	var llega := 1.55                                           # cuando Máximo está abajo del todo
 	_bola_v = Vector3(-9.0, 0, 0)
 	bola.global_position = sm + Vector3(9.0 * llega, 1.5, 0)
 	_plano(Vector3(-4.2, 1.7, 2.6), Vector3(-3.6, 1.5, 2.9), 4.6, func(): return _pecho(am), 38.0)
-	await _espera(4.6)
+	await _espera(llega - 0.5)
+	_titulo(6, "...y lo esquiva agachándose")
+	await _espera(4.6 - llega + 0.5)
 	bola.visible = false
 	# 7 · tropieza, y Sebas lo levanta del suelo
-	_titulo(7, "Tropiezo, y su compañero lo levanta del suelo")
+	_titulo(7, "Tropieza, cae al suelo y se levanta")
 	am.pon("tropieza_andando", O + Vector3(-2, 0, 0), X, 0.01, false)
 	run.sebas.actua("espera", O + Vector3(2.6, 0, 0.6), -X, 0.01)
 	_plano(Vector3(0.5, 1.2, 5.4), Vector3(0.9, 1.2, 4.8), 4.2, func(): return _pecho(am), 34.0)
 	await _espera(4.2)
+	am.pon("death_a", O, X, 0.01, false)                 # se desploma de frente (biblioteca CC0)
+	_plano(Vector3(3.4, 0.9, 3.6), Vector3(2.8, 0.7, 3.0), 4.4, func(): return _pecho(am) - Vector3.UP * 0.4, 34.0)
+	await _espera(4.4)
+	am.pon("levanta_bocabajo", null, null, 0.6, false)   # y se levanta desde boca abajo (captura real)
+	_plano(Vector3(2.8, 0.7, 3.0), Vector3(1.6, 1.3, 4.2), 6.6, func(): return _pecho(am) - Vector3.UP * 0.3, 34.0)
+	await _espera(6.6)
+	_titulo(7, "Su compañero lo ayuda a ponerse en pie")
 	_pareja("lo_levantan", "levanta_a_otro", O, X)
 	_plano(Vector3(2.4, 1.0, 4.4), Vector3(1.2, 1.4, 4.0), 6.2, _los_dos, 34.0)
 	await _espera(6.2)
