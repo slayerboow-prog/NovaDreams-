@@ -21,7 +21,10 @@ static func entrar(g: Node, donde := "") -> BcnRun:
 	BcnDistrito.lugar = BcnDistrito.DIR + (donde + "/" if donde != "" else "")
 	CreatorMode.close_silent(g)
 	Origins.clear(g)
+	_entra = donde
 	OriginsRun.leave(g, false)
+	suelta_paquetes(donde)
+	_entra = "-"
 	ProcCourseHost.clear(g)
 	g._leave_comp()
 	if g.mode:
@@ -78,11 +81,36 @@ static func hay(donde: String) -> bool:
 	var b := BcnDistrito.DIR + (donde + "/" if donde != "" else "") + "s_f_f_base"
 	return ResourceLoader.exists(b + ".scn") or ResourceLoader.exists(b + ".glb")
 
+static func _fichero(donde: String) -> String:
+	return "barcelona_" + (donde if donde != "" else "gotic")
+
+## Deja listo un barrio. En la web se bajan dos paquetes: el común (texturas y piezas, móvil o PC; una sola vez) y el del barrio
+static var _entra := "-"            # barrio al que se está entrando: su paquete no se suelta al salir del anterior
+static func trae(ui: Node, donde: String, titulo: String) -> bool:
+	_entra = donde
+	if not OS.has_feature("web"):
+		return hay(donde)
+	if not await RuinasPaquete.traer_extra(ui, "barcelona_comun", titulo, BcnDistrito.DIR + "pieza_vagon_metro.glb"):
+		return false
+	var b := BcnDistrito.DIR + (donde + "/" if donde != "" else "") + "s_f_f_base"
+	var ok: bool = await RuinasPaquete.traer_extra(ui, _fichero(donde), titulo, b + (".glb" if donde in ["", "forum"] else ".scn"), true)
+	if not ok:
+		_entra = "-"
+	return ok
+
+## En la web el paquete bajado ocupa memoria: fuera los barrios que no se usan (el común se queda)
+static func suelta_paquetes(menos := "-") -> void:
+	if not OS.has_feature("web"):
+		return
+	for z: String in ["", "rambla", "fabra", "macba", "forum"]:
+		var f := "/tmp/%s.pck" % _fichero(z)
+		if z != menos and FileAccess.file_exists(f):
+			DirAccess.remove_absolute(f)
+
 ## De un barrio a otro en metro o tren: monta el otro mapa y deja al atleta en el andén
 static func viajar(g: Node, donde: String, tipo: String) -> void:
-	if not hay(donde):
-		if not await RuinasPaquete.traer_extra(g.ui, "barcelona_" + donde, "PRÓXIMA PARADA", BcnDistrito.DIR + donde + "/s_f_f_base.scn"):
-			return
+	if not await trae(g.ui, donde, "PRÓXIMA PARADA"):
+		return
 	var c := entrar(g, donde)
 	if c.metro:
 		c.metro.llega(tipo)
@@ -213,6 +241,7 @@ func _cita() -> void:
 	t.tween_callback(c.queue_free)
 
 func _teardown() -> void:
+	suelta_paquetes(_entra)
 	if distrito and distrito.man.has("mar"):
 		player.water_volumes = _agua
 	player.trampolines = []

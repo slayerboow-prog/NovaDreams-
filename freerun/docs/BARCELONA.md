@@ -136,4 +136,11 @@ Pruebas del atleta en la última versión (piloto automático que esquiva con ra
 - `KitMenu.TRAIN` ofrece solo los cinco barrios. Los demás mundos siguen en el juego, sin tarjeta.
 - Letra única (Saira, la de los rótulos de las misiones): títulos en cursiva y metal (`KitUI.Rotulo`), el resto recto. Estilo minimalista: fondos lisos, filos finos y oro como único acento. De FREERUN CREATOR se conserva solo el rótulo grafiti pintado; el resto de sus letras también cambia.
 - Fotos de las pantallas: `tests/barcelona/letras.tscn`; pulsar las cinco tarjetas: `tests/barcelona/menu.tscn`.
-- Paquetes de móvil medidos: Gòtic 78,7 MB, Fòrum 57,6, La Rambla 130,3, Fabra i Puig 76,2, MACBA 94,5. **Falta** añadir al flujo de publicación un `--export-pack` por cada preajuste de Barcelona. Sin probar en un teléfono real.
+
+## Paquetes para la web (reparto actual; sustituye a los de móvil/PC por barrio)
+
+- GitHub Pages admite 1 GB por web y la publicada ya ocupa unos 290 MB: con un paquete de móvil y otro de PC por barrio salían 1.029 MB y no cabía. La geometría es la misma en los dos, así que ahora hay un paquete común (texturas y piezas) por tipo de aparato y uno solo por barrio: **362 MB** en total.
+- Medidos: `barcelona_comun_movil` 31,6 MB, `barcelona_comun_pc` 50,5, `barcelona_gotic` 47,2, `barcelona_rambla` 98,8, `barcelona_fabra` 44,7, `barcelona_macba` 63,0, `barcelona_forum` 26,1.
+- `BcnRun.trae()` baja el común (una vez) y el del barrio; `suelta_paquetes()` borra de la memoria del navegador los barrios que ya no se usan.
+- `tools/barcelona/preajustes.py freerun` rehace los siete preajustes («Barcelona comun movil», «Barcelona comun PC», «Barcelona Gotic», «Barcelona Rambla», «Barcelona Fabra i Puig», «Barcelona MACBA», «Barcelona Forum»). El flujo de publicación necesita un `--export-pack` por cada uno.
+- Sin probar en un teléfono real.

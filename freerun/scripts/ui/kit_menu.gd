@@ -314,16 +314,13 @@ func _casco() -> void:
 		return
 	CiudadRun.entrar(ui.game)
 
-## BARCELONA (datos reales de OpenStreetMap). En la web cada barrio va en su paquete (barcelona_movil.pck, barcelona_rambla_movil.pck…,
-## y los _pc) y se descarga la primera vez que se entra.
+## BARCELONA (datos reales de OpenStreetMap). En la web se bajan al entrar el paquete común y el del barrio (BcnRun.trae).
 func _barcelona(barrio: String, titulo: String) -> void:
 	if ui.game == null:
 		return
-	if not BcnRun.hay(barrio) or OS.has_feature("web"):
-		var b := BcnDistrito.DIR + (barrio + "/" if barrio != "" else "") + "s_f_f_base"
-		if not await RuinasPaquete.traer_extra(ui, "barcelona" + ("_" + barrio if barrio != "" else ""), titulo, b + (".glb" if barrio in ["", "forum"] else ".scn")):
-			ui.popup("Barcelona no está disponible en este dispositivo o no se ha podido descargar. Revisa la conexión y vuelve a intentarlo.", KitUI.YEL)
-			return
+	if not await BcnRun.trae(ui, barrio, titulo):
+		ui.popup("Barcelona no está disponible en este dispositivo o no se ha podido descargar. Revisa la conexión y vuelve a intentarlo.", KitUI.YEL)
+		return
 	BcnRun.entrar(ui.game, barrio)
 
 ## Arena FREERUN (entrenamiento libre): la arena de la imagen de referencia, sin cronómetro ni

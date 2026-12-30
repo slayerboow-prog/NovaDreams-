@@ -32,7 +32,8 @@ static func suelta() -> void:
 	vivo.clear()
 
 ## Otra escena que también va aparte (VOR): se baja la primera vez que se abre y el fichero se borra al soltarla.
-static func traer_extra(ui: Node, que: String, titulo: String, prueba: String) -> bool:
+## Con `unico`, el paquete es el mismo en móvil y PC (que.pck, sin _movil ni _pc).
+static func traer_extra(ui: Node, que: String, titulo: String, prueba: String, unico := false) -> bool:
 	if ResourceLoader.exists(prueba) and (not OS.has_feature("web") or FileAccess.file_exists("/tmp/%s.pck" % que)):
 		return true
 	if not OS.has_feature("web"):
@@ -42,6 +43,7 @@ static func traer_extra(ui: Node, que: String, titulo: String, prueba: String) -
 	p._que = que
 	p._titulo = titulo
 	p._prueba = prueba
+	p._unico = unico
 	p.process_mode = Node.PROCESS_MODE_ALWAYS
 	ui.get_tree().root.add_child(p)
 	p._cartel()
@@ -85,13 +87,14 @@ window.__frpck = {q: [], n: 0, t: 0, fin: 0, mal: 0, saca: function () {
 })(window.__frpck);
 """
 var _k := -1.0
+var _unico := false
 
 func _baja() -> bool:
 	var fichero := "/tmp/%s.pck" % _que
 	var f := FileAccess.open(fichero, FileAccess.WRITE)
 	if f == null:
 		return false
-	JavaScriptBridge.eval(JS % ("%s_%s.pck?v=%s" % [_que, "pc" if OS.has_feature("s3tc") else "movil", GameUI.VERSION]), true)
+	JavaScriptBridge.eval(JS % ("%s%s.pck?v=%s" % [_que, "" if _unico else "_pc" if OS.has_feature("s3tc") else "_movil", GameUI.VERSION]), true)
 	var d = JavaScriptBridge.get_interface("__frpck")
 	_k = 0.0
 	var parado := 0.0
