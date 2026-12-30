@@ -871,6 +871,11 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 		if not capa_ancla.is_empty():
 			_comprime(capa_w)
 			_rodillas_fuera(capa_w * (1.0 - 0.6 * smoothstep(0.5, 1.0, capa_t)))
+	if acto != null and acto.activa():      # una escena le ha pedido actuar (hablar, reaccionar, esquivar...)
+		if _acto_cuadro != Engine.get_process_frames():
+			_acto_cuadro = Engine.get_process_frames()
+			acto.avanza(get_process_delta_time())
+		acto.aplica(skeleton)
 	_zancada_real()
 	_brazos_corre()
 	if nuevo and brazos == null:
@@ -1434,6 +1439,8 @@ func _rodillas_fuera(w: float) -> void:
 		_gira_hueso("thigh_" + sd, q)
 		skeleton.set_bone_global_pose(fi, Transform3D(Basis(Quaternion.IDENTITY.slerp(q, 0.4)) * fp.basis, skeleton.get_bone_global_pose(fi).origin))
 
+var acto: Actuacion          # actuación de escena (scripts/player/actuacion.gd); null = ninguna
+var _acto_cuadro := -1
 var capa: ClipCuerpo
 var capa_t := 0.0
 var capa_w := 0.0

@@ -114,6 +114,7 @@ class Toma:
             for a, b, c, atras in (("thigh", "calf", "foot", -1.), ("upperarm", "lowerarm", "hand", 1.)):
                 a, b, c = (f"{x}_{s}" for x in (a, b, c)); A, B, C = (P[DE[x]] for x in (a, b, c)); da, db = nrm(B - A), nrm(C - B)
                 cr = np.cross(da, db); sen = np.linalg.norm(cr, axis=1); ok = sen > .35                                     # flexión > 20 grados
+                if ok.sum() < 3: ok = sen >= np.sort(sen)[-max(3, len(sen) // 10)]      # tomas de pie y quietas: nunca dobla tanto; valen sus cuadros más doblados
                 loc = np.einsum('kji,kj->ki', D[DE[a]], cr / (sen[:, None] + 1e-9)); eje = nrm(np.average(loc[ok], axis=0, weights=sen[ok]))      # el codo y la rodilla de la toma solo tienen un eje
                 w = D[DE[a]] @ eje; self.bisagra[a] = float(np.degrees(np.arccos(np.clip((loc[ok] @ eje), -1, 1))).max())
                 for h, dd, h2 in ((a, da, b), (b, db, c)):
