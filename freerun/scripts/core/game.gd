@@ -755,7 +755,8 @@ const TAKEOFF_IN := 0.05
 const TAKEOFF_HOLD := 0.22
 var slowmo_kind := ""                 # "long" (cámara lenta completa) · "takeoff"
 
-func _on_trick_started(_style: String) -> void:
+func _on_trick_started(style: String) -> void:
+	if not paused and not in_menu and not camera.en_comp: camera.empieza_mortal(style)
 	if slowmo_t >= 0.0 or paused or in_menu:
 		return
 	if mode and mode.is_comp():
@@ -1038,6 +1039,7 @@ func _tick_perf() -> void:
 func _process(dt: float) -> void:
 	_tick_perf()
 	_tick_diag(dt)
+	camera.en_comp = mode != null and mode.is_comp()
 	_tick_slowmo(dt)
 	if not in_menu:
 		_tick_resume(dt)

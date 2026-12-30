@@ -99,8 +99,9 @@ func probe_vault(feet: Vector3, dir: Vector3, speed: float, max_h: float, min_h:
 		"approach": approach, "land_y": land_y, "mount": mount, "edge": hit.position}
 
 ## Borde agarrable delante (para colgarse o subir directamente).
-func probe_ledge(feet: Vector3, dir: Vector3) -> Dictionary:
-	for hgt: float in [1.8, 1.3, 0.85]:
+## `bajo`: también cantos a la altura de las rodillas (en lo alto de un salto el borde ya ha quedado ahí abajo).
+func probe_ledge(feet: Vector3, dir: Vector3, bajo := false) -> Dictionary:
+	for hgt: float in ([1.8, 1.3, 0.85, 0.4, 0.15] if bajo else [1.8, 1.3, 0.85]):
 		var from := feet + Vector3.UP * hgt
 		var hit := ray(from, from + dir * 0.75)
 		if hit.is_empty():
@@ -110,7 +111,7 @@ func probe_ledge(feet: Vector3, dir: Vector3) -> Dictionary:
 			continue
 		var into := -flat(n).normalized()
 		var probe: Vector3 = hit.position + into * 0.18
-		var top := ray(Vector3(probe.x, feet.y + 2.45, probe.z), Vector3(probe.x, feet.y + 0.45, probe.z))
+		var top := ray(Vector3(probe.x, feet.y + 2.45, probe.z), Vector3(probe.x, feet.y + (0.1 if bajo else 0.45), probe.z))
 		if top.is_empty() or top.normal.y < 0.75:
 			return {}
 		var top_y: float = top.position.y

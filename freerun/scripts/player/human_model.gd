@@ -70,6 +70,9 @@ var _pelvis_bone := -1
 var nuevo := false
 var pro := false                   # y con la ropa, la cadena y los gestos nuevos (el archivo trae también sus sombreados)
 var mio := false                   # personaje privado, cargado desde el archivo de su dueño (MiPersonaje)
+var pasa_canto: AtletaCanto
+var canto := {}                      # el obstáculo que se está pasando (lo pone el BodyRig)
+var tiras: AtletaTiras              # cinchas del pantalón
 var camiseta: AtletaCamiseta
 var tela: SkeletonModifier3D      # física de la ropa (sólo el atleta del jugador)
 
@@ -108,6 +111,7 @@ func build(joints: Dictionary, ruta := "") -> bool:
 			tela = AtletaTela.montar(skeleton, _outfit_mats["top"][0] as ShaderMaterial if _outfit_mats.has("top") else null, mat_pelo)
 			camiseta = skeleton.get_node_or_null("Camiseta") as AtletaCamiseta
 			if pro:
+				if _outfit_mats.has("bottom"): tiras = AtletaTiras.crear(skeleton, _outfit_mats["bottom"][0] as ShaderMaterial)
 				if _outfit_mats.has("top") and _outfit_mats.has("bottom"):
 					_outfit_mats["top"][0].set_meta("tambien", [_outfit_mats["bottom"][0]] + mat_hilos.values())
 				for hs in skeleton.find_children("hilos*", "MeshInstance3D", true, false) + skeleton.find_children("carne*", "MeshInstance3D", true, false): (hs as MeshInstance3D).lod_bias = 128.0      # tiras finísimas: simplificadas desaparecen
@@ -275,7 +279,7 @@ func _premium(n: String) -> Material:
 	return m
 
 const TEE_PRO := Color(0.165, 0.190, 0.262)       # algodón negro lavado: con el negro puro no se ven los pliegues
-const CARGO_PRO := Color(0.186, 0.187, 0.194)       # carbón
+const CARGO_PRO := Color(0.172, 0.179, 0.198)       # carbón
 
 ## Lo mismo para el personaje privado: sus prendas llevan rotos, hilos y tierra propios.
 func _premium_pro(n: String) -> Material:
@@ -301,7 +305,7 @@ func _premium_pro(n: String) -> Material:
 			return c
 		"pantalon":
 			var p := _sh("tela", {"mapa_tierra": "pantalon_tierra.png", "mapa_roto": "pantalon_roto.png", "pernera": 1.0, "mugre": "mugre.png", "mapa_n": "pantalon_n.png", "mapa_m": "pantalon_m.png", "trama": "sarga_d.png", "sol": 0.45,
-				"tinte": CARGO_PRO, "hilo": Color(0.30, 0.30, 0.305), "repite": 8.5, "fuerza_trama": 1.35, "aspereza": 0.86, "roce": 0.85})
+				"tinte": CARGO_PRO, "hilo": Color(0.30, 0.30, 0.305), "repite": 8.5, "fuerza_trama": 1.35, "aspereza": 0.86, "roce": 0.62, "lavado": 0.07, "relieve": 1.25})
 			_outfit_mats["bottom"] = [p, CARGO_PRO]
 			return p
 		"hilos_c", "hilos_p":
@@ -925,6 +929,11 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 	if subida and sube_muro and subida.w > 0.0: _tras_subir = 0.0 if sube_muro.act else 0.35      # la primera zancada encima del muro
 	else: _tras_subir = maxf(_tras_subir - get_process_delta_time(), 0.0)
 	if (maxf(zanc_w, capa_w) > 0.0 or recien or _tras_subir > 0.0) and suelo_y > -INF and choque: _piernas_vivas(1.0)
+	_brazos_sin_tiron(get_process_delta_time())
+	_planta_mano()
+	if not canto.is_empty() and nuevo:
+		if pasa_canto == null: pasa_canto = AtletaCanto.new(skeleton)
+		pasa_canto.aplica(canto, get_process_delta_time())
 	# Proporciones cartoon: cabeza y manos algo mayores (el cuerpo no cambia)
 	for bn in CARTOON_SCALE:
 		var bi := skeleton.find_bone(bn)
@@ -1086,6 +1095,43 @@ func _reparte_hombros() -> void:
 		var aprieta := Basis(Vector3.RIGHT - l * l.x * ap, Vector3.UP - l * l.y * ap, Vector3.BACK - l * l.z * ap)
 		for k in 2:
 			skeleton.set_bone_global_pose(e[2 + k], Transform3D(aprieta * Basis(eje, ang * (k + 1) / 3.0) * Basis(a) * Basis.from_scale(esc), up.origin))
+
+## Pasando algo a la carrera, el último repaso de los brazos: por rápido que vayan a la tapa o vuelvan, no saltan de sitio.
+var piernas_t := 0.0                     # lo mismo para las piernas, al caer en dos pisadas
+var brazos_t := 0.0                      # s que quedan vigilándolos (lo pone el BodyRig)
+const PIERNAS := ["thigh_l", "calf_l", "thigh_r", "calf_r"]
+const BRAZO_MAX := deg_to_rad(1750.0)
+var _br_ant := {}
+## La palma que carga el peso en un muro se pone la última: ninguna otra capa la despega de la piedra.
+var mano_planta := {}                   # lado -> [muñeca, codo, dedos, palma, peso]
+func _planta_mano() -> void:
+	if mano_planta.is_empty(): return
+	var inv := skeleton.global_transform.affine_inverse()
+	var antes := hand_goals
+	hand_goals = {}
+	for sd: String in mano_planta:
+		var g: Array = mano_planta[sd]
+		var ya := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("hand_" + sd)).origin
+		hand_goals[sd] = [ya.lerp(g[0], g[4]), g[1], g[2], g[3], g[4], g[4]]
+	_hand_ik(inv)
+	hand_goals = antes
+	mano_planta = {}
+
+func _brazos_sin_tiron(dt: float) -> void:
+	if (brazos_t <= 0.0 and piernas_t <= 0.0) or dt <= 0.0 or dt > 0.1:
+		_br_ant.clear()
+		return
+	brazos_t = maxf(brazos_t - dt, 0.0)
+	piernas_t = maxf(piernas_t - dt, 0.0)
+	for bn: String in ["clavicle_l", "upperarm_l", "lowerarm_l", "hand_l", "clavicle_r", "upperarm_r", "lowerarm_r", "hand_r"] + (PIERNAS if piernas_t > 0.0 else []):
+		var b := skeleton.find_bone(bn)
+		var q := skeleton.get_bone_pose_rotation(b)
+		if _br_ant.has(b):
+			var a := (_br_ant[b] as Quaternion).angle_to(q)
+			if a > BRAZO_MAX * dt:
+				q = (_br_ant[b] as Quaternion).slerp(q, BRAZO_MAX * dt / a)
+				skeleton.set_bone_pose_rotation(b, q)
+		_br_ant[b] = q
 
 func _limit_speed() -> bool:
 	if _limit_ids.is_empty():

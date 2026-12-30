@@ -308,6 +308,7 @@ func _process(dt: float) -> void:
 	var fv := _damp_f(_fov, fov_want, _fov_vel, 0.6 if cf < 0.01 else 0.35, dt)
 	_fov = fv[0]; _fov_vel = fv[1]
 	cam.fov = _fov - 9.0 * slowmo + CINE_FOV * _cine_e() + ((NITRO_FOV * nitro.k + GIRO_FOV * nitro.giro) * (1.0 - nitro.cara) + CARA_FOV * nitro.cara if nitro else 0.0)                    # cámara lenta: acercamiento suave al atleta
+	cam.fov += MORTAL_FOV * _mortal
 	cam.fov = lerpf(cam.fov, rad_to_deg(2.0 * atan(CINE_TALLA / maxf(_cine_lejos, 1.0))), smoothstep(0.0, 1.0, _plan_w))
 	_roll = lerpf(_roll, -0.05 * float(player.wall.get("side", 1.0)) if st == S.WALLRUN else (GIRO_LADEA * nitro.lado * nitro.giro if nitro else 0.0) - (signf(float(_vuelta.da)) * CINE_LADEA * sin(PI * _cine_u()) if _vuelta.has("real") else 0.0), 1.0 - exp(-(5.0 if nitro == null or nitro.giro < 0.05 else 9.0) * dt))
 	# Inclinación: corriendo, la cámara baja; en el aire sigue la trayectoria (sube al subir, mira
@@ -562,7 +563,7 @@ func _place_camera(dt: float) -> void:
 	# los juegos de tercera persona); nunca dentro de una pared
 	if absf(_shoulder) > 0.005:
 		var right := Vector3(cos(yaw), 0.0, -sin(yaw))
-		var to := from + right * _shoulder
+		var to := from + right * _shoulder * (1.0 - _mortal)
 		from = from + (to - from) * _cast(from, to)
 	# Trepando: el punto de mira se aparta del muro y de los barrotes (pegado a ellos la cámara no tenía por dónde salir)
 	var sale: Vector3 = player.escalada.agarre.get("n", Vector3.ZERO) * 0.5 if player.escalada.activa() else Vector3.ZERO
@@ -574,6 +575,11 @@ func _place_camera(dt: float) -> void:
 	var need_raise := 0.0
 	var swing := 0.0
 	var yaw0 := yaw
+	_mortal_mira(dt)
+	var abre := _mortal_arco * _mortal
+	yaw += abre
+	_len = lerpf(_len, minf(_len, MORTAL_LARGO), _mortal)
+	from.y += -0.22 * _mortal + 0.35 * _mortal * maxf(player.global_position.y - player.takeoff_y, 0.0) * (1.0 if player.state == PlayerController.State.AIR else 0.0)
 	yaw += TAKEOFF_YAW * takeoff * takeoff_side      # plano de despegue (se restaura al final)
 	var free := _cast_dir(from, pitch, _len, yaw)
 	# Ve venir el muro: si está girando, mira también donde estará dentro de un momento y empieza a subir ya
@@ -639,6 +645,7 @@ func _place_camera(dt: float) -> void:
 			yaw += swing * (1.0 - exp(-2.5 * dt))    # se desliza hacia el hueco libre
 	var eff_pitch := clampf(pitch - _raise + TAKEOFF_PITCH * takeoff + _cine_pitch, PITCH_FLOOR, PITCH_MAX + 0.08)
 	eff_pitch = lerpf(eff_pitch, -0.05, ca)
+	eff_pitch = lerpf(eff_pitch, MORTAL_INCLINA, _mortal)
 	# Nunca a ras de suelo: limita la inclinación para que la cámara quede por encima de los pies
 	var feet_y := player.global_position.y if player.state != PlayerController.State.AIR else minf(player.global_position.y, player.takeoff_y)
 	if player.state == PlayerController.State.HANG and player.hang.has("pivot"):
@@ -725,7 +732,7 @@ func _place_camera(dt: float) -> void:
 	_giro_ant = basis.get_rotation_quaternion()
 	cam.global_transform = Transform3D(basis, pos)
 	_apply_framing(dt)
-	cam.rotate_object_local(Vector3.FORWARD, _roll + CINE_GIRO * _cine_lado * _cine_e())
+	cam.rotate_object_local(Vector3.FORWARD, _roll + CINE_GIRO * _cine_lado * _cine_e() + MORTAL_LADEA * signf(_mortal_arco) * _mortal)
 	# Impulso de aterrizaje, vibración y balanceo de carrera (pequeños: sin marear)
 	if view == 0 and dt > 0.0:
 		var so := director.shake_offset()
@@ -735,7 +742,7 @@ func _place_camera(dt: float) -> void:
 			cam.global_position += mv
 		cam.rotate_object_local(Vector3.FORWARD, so.z)
 	_update_blur()
-	yaw = yaw0 + (yaw - yaw0 - TAKEOFF_YAW * takeoff * takeoff_side)   # solo el giro de esquivar queda
+	yaw = yaw0 + (yaw - yaw0 - abre - TAKEOFF_YAW * takeoff * takeoff_side)   # solo el giro de esquivar queda
 	rotation = Vector3(eff_pitch, yaw, 0.0)
 	_len = largo
 
@@ -917,9 +924,63 @@ func side_for_takeoff() -> float:
 	var r := _cast_dir(from, pitch, _len, yaw + TAKEOFF_YAW)
 	return 1.0 if r >= l else -1.0
 
+## MORTAL DE CINE: al despegar la cámara se abre en arco hacia tres cuartos, baja y cierra lente mirando al cuerpo entero; acompaña el
+## vuelo y vuelve sola a la espalda al caer. A velocidad real, sin corte ni primer plano, y sin tocar el giro del jugador (`yaw`):
+## el joystick apunta igual antes, durante y después. Encadenando mortales se queda por el mismo lado.
+const MORTAL_ABRE := {"side": 0.6}       # rad; el lateral gira de frente: con menos arco ya se ve entero
+const MORTAL_ARCO := 1.15
+const MORTAL_INCLINA := 0.12              # la lente a la altura del pecho, casi horizontal: el cuerpo se recorta contra el horizonte
+const MORTAL_FOV := -9.0
+const MORTAL_LARGO := 3.15
+const MORTAL_CUADRO := Vector2(0.5, 0.42)
+const MORTAL_LADEA := 0.045
+var en_comp := false                      # competitivo: la cámara no se mueve, igual para todos
+var _mortal := 0.0
+var _mortal_v := 0.0
+var _mortal_arco := 0.0
+var _mortal_queda := 0.0
+
+func empieza_mortal(estilo: String) -> void:
+	if view != 0 or not Settings.flip_cine or CameraDirector.fx() < 0.01 or manual_timer < 0.6 or not _vuelta.is_empty(): return
+	var a: float = MORTAL_ABRE.get(estilo, MORTAL_ARCO)
+	if absf(_mortal) > 0.15:                       # ya está abierta: mismo lado
+		_mortal_queda = 0.12
+		return
+	var de := player.global_position + Vector3.UP * 1.2
+	for k: float in [1.0, 0.6]:                    # si no cabe el arco entero, uno más corto; si tampoco, no hay plano
+		var mejor := 0.0
+		var lado := 0.0
+		for l: float in [director.shoulder_side, -director.shoulder_side]:
+			var sg := 1.0 if l >= 0.0 else -1.0
+			var hueco := minf(_cast_dir(de, pitch, _len, yaw + a * k * sg), _cast_dir(de, pitch, _len, yaw + a * k * sg * 0.5))
+			if hueco > mejor + 0.3:
+				mejor = hueco
+				lado = sg
+		if mejor > _len * 0.85:
+			_mortal_arco = a * k * lado
+			_mortal_queda = 0.12
+			return
+
+func _mortal_mira(dt: float) -> void:
+	if not en_comp and player.jump_load > 0.0 and player.jump_flip != "jump" and _mortal_queda <= 0.0 and dt > 0.0:
+		empieza_mortal(player.jump_flip)            # ya en la flexión: cuando despega, la cámara viene moviéndose
+	if view != 0 or dt <= 0.0 or manual_timer < 0.05:
+		if view != 0 or dt <= 0.0:
+			_mortal = 0.0
+			_mortal_v = 0.0
+		_mortal_queda = 0.0
+		if view != 0 or dt <= 0.0: return
+	var volando := player.state == PlayerController.State.AIR and player.tricks.active
+	if not volando: _mortal_queda = maxf(_mortal_queda - dt, 0.0)
+	var va := _mortal_queda > 0.0
+	var m := _damp_f(_mortal, 1.0 if va else 0.0, _mortal_v, 0.27 if va else 0.45, dt)
+	_mortal = m[0]
+	_mortal_v = m[1]
+
 ## Gira la lente para que el punto de mira caiga en frame_target de la pantalla.
 func _apply_framing(dt: float) -> void:
-	_frame = frame_target if dt <= 0.0 else _frame.lerp(frame_target, 1.0 - exp(-4.0 * dt))
+	var cuadro := frame_target.lerp(MORTAL_CUADRO, _mortal)
+	_frame = cuadro if dt <= 0.0 else _frame.lerp(cuadro, 1.0 - exp(-lerpf(4.0, 9.0, _mortal) * dt))
 	if _frame.distance_to(Vector2(0.5, 0.5)) < 0.002:
 		return
 	var vp := get_viewport()
