@@ -7,6 +7,7 @@ var distrito: BcnDistrito
 var vida: BcnVida
 var interactivo: BcnInteractivo
 var secretos: BcnSecretos
+var tapiados: BcnTapiados
 var tobogan: BcnTobogan
 var metro: BcnMetro
 var _antes := {}
@@ -64,6 +65,9 @@ static func entrar(g: Node, donde := "") -> BcnRun:
 		c.metro.monta(c, c.distrito.man)
 		c._antes.kill_y = c.player.t.kill_y       # los túneles van muy hondos: la red de caídas al vacío, por debajo de ellos (al salir se devuelve)
 		c.player.t.kill_y = -60.0
+	c.tapiados = BcnTapiados.new()
+	c.root.add_child(c.tapiados)
+	c.tapiados.monta(c, donde)
 	c.vida = BcnVida.new()
 	c.root.add_child(c.vida)
 	c.vida.monta.call_deferred(c.player, c.distrito, c.salida[0] + Vector3(-10, 55, 85))

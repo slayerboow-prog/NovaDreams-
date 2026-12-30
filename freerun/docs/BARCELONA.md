@@ -178,3 +178,10 @@ Medido en un ordenador sin tarjeta gráfica, en modo móvil; **no hay medidas de
 - **Sombra del atleta** (`BcnSombra`): mancha suave a sus pies, orientada con el sol; con las sombras del motor apagadas parecía flotar.
 - **Pantalla de carga** (`BcnCarga`): levanta el barrio, lee los sectores de alrededor (14 sectores o 70 MB como mucho en el móvil) y dibuja una vez cada material y cada pieza, para que se preparen antes de jugar. `BcnDistrito` recuerda los últimos sectores visitados.
 - Prueba: `tests/barcelona/carga.tscn -- --lugar=rambla --movil [--directo]` compara los tirones del primer paseo con y sin la pantalla de carga. Los milisegundos son de un ordenador sin tarjeta gráfica: sirven para comparar, no dicen cómo va en un iPhone.
+
+## Cámaras tapiadas (paredes de madera que se rompen con mortal y patada)
+
+- 21 casetas, tres por barrio (`BcnTapiados`, sitios en `assets/barcelona/tapiados.json`). Están **añadidas para jugar**: no son edificios reales. La puerta es una `ParedRompible`: solo cede con un mortal y la patada.
+- Dentro hay una pieza de trencadís (100 monedas; con las 21, 500 más) y, pintado en la pared, hacia dónde y a cuántos metros queda la siguiente. Lo abierto y lo cogido se guarda.
+- Los sitios los busca `tools/barcelona/busca_tapiados.tscn -- --abierto --lugar=…`: suelo llano, fuera de la calzada y a más de 7 m del borde, sin tapar tiendas, portales, pozos ni vías, con paso alrededor y 7 m de carrera. Hay que repetirlo si se regenera un barrio.
+- Prueba jugada: `tests/barcelona/tapiados.tscn -- --lugar=rambla --movil` (con `XDG_DATA_HOME` limpio): corriendo no se pasa, con mortal y patada se rompe, se entra, se coge la pieza y al volver sigue abierta.
