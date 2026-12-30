@@ -66,10 +66,11 @@ func _ready() -> void:
 				get_viewport().get_texture().get_image().save_jpg("%s/%s_%05d.jpg" % [a.cine, run.pelicula.nombre, f], 0.88)
 		if graba:
 			if f > hasta: break
-			if f >= de - 6: RenderingServer.render_loop_enabled = true
-			if f >= de and f % 2 == 0:
+			if f >= de and f % 2 == 0:               # solo se dibuja el fotograma que se guarda (a cámara lenta, entre uno y otro pasan varios)
+				RenderingServer.render_loop_enabled = true
 				await RenderingServer.frame_post_draw
 				get_viewport().get_texture().get_image().save_jpg("%s/f_%05d.jpg" % [a.video, f / 2], 0.9)
+				RenderingServer.render_loop_enabled = false
 		# el duelo de la reja: el piloto dibuja el gesto que se le pide, cuando se le pide
 		if bz._duelo != null and is_instance_valid(bz._duelo):
 			duelos[bz._duelo.get_instance_id()] = true

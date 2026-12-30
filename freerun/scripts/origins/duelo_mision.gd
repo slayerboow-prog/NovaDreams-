@@ -28,7 +28,7 @@ const GUION_LARGO := [
 	{"t": "machaca", "n": 8, "plazo": 3.6, "d": 0.8, "sebas": "punch_cross"},
 	# 5 · se revuelve: barrido bajo, patada lateral, y tus dos mejores golpes
 	{"t": "esquiva", "g": "arriba", "ataque": "melee_hook", "en": 0.32, "d": 1.4},
-	{"t": "esquiva", "g": "izq", "ataque": "kick_side", "en": 0.43, "d": 0.84},
+	{"t": "esquiva", "g": "abajo", "ataque": "kick_side", "en": 0.43, "d": 0.84},      # (tantas esquivas a un lado como al otro: si no, la pelea se va yendo)
 	{"t": "golpea", "g": "semi", "clip": "kick_roundhouse", "en": 0.38, "dano": "idle_shield_break"},
 	{"t": "golpea", "g": "der", "clip": "kick_breach", "en": 0.83, "dano": "hit_chest", "d": 0.98},
 	# 6 · la segunda guardia rota: Sebas otra vez, y el remate es tuyo
@@ -80,7 +80,8 @@ func _guardia(mezcla: float) -> void:
 	if not _hay_sebas():
 		return
 	var p: Dictionary = d.paso()
-	var de := d._eje * 0.5 + _lejos() * 2.1 if String(p.get("t", "")) == "remata" else d._eje * 1.45 + _lejos() * 0.6
+	# en diagonal, detrás y a un lado; más abierto cuando el rival va a saltar atrás o a salir despedido
+	var de := d._eje * 0.3 + _lejos() * 2.3 if (String(p.get("t", "")) == "remata" or p.has("retrocede")) else d._eje * 1.05 + _lejos() * 1.5
 	run.sebas.actua("fighting_idle", _pie_sebas(de), -de, mezcla, true)
 
 func _resuelto(i: int, bien: bool) -> void:
@@ -168,7 +169,7 @@ func _coge(p: Dictionary) -> void:
 	var de := "rival" if p.t == "esquiva" else "yo"
 	_vuela = MeshInstance3D.new()
 	var caja := BoxMesh.new()
-	caja.size = Vector3(0.26, 0.11, 0.13) if de == "rival" else Vector3(0.24, 0.19, 0.2)
+	caja.size = Vector3(0.26, 0.11, 0.13) if de == "rival" else Vector3(0.17, 0.13, 0.14)
 	_vuela.mesh = caja
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.2, 0.12, 0.32) if de == "rival" else Color(0.36, 0.33, 0.31)
@@ -181,7 +182,7 @@ func _coge(p: Dictionary) -> void:
 	# un halo, para que se lea en pantalla aunque sea pequeño
 	var halo := MeshInstance3D.new()
 	var q := QuadMesh.new()
-	q.size = Vector2(0.9, 0.9)
+	q.size = Vector2(0.7, 0.7)
 	halo.mesh = q
 	var hm := StandardMaterial3D.new()
 	hm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

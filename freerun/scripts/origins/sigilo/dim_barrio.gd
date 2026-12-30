@@ -36,7 +36,10 @@ var _pint := 0
 var guardian: Luchador                   # el que guarda la reja: no se pasa sin vérselas con él
 var _duelo: Duelo
 var duelo_ganado := false
-const PIE_DUELO := Vector3(0.0, -4.5, -176.3)
+## El duelo se libra a lo largo del muro de la reja, en la franja despejada entre el muro y las cajas: así la cámara
+## (que va por el lado del muro) no tiene nada delante
+const PIE_DUELO := Vector3(0.65, -4.5, -178.1)         # el centro de esa franja: la pelea se mueve, y que tenga sitio a los cuatro lados
+const MIRA_DUELO := Vector3(-1, 0, 0)
 const PINTURAS := [Color(0.93, 0.86, 0.72), Color(0.90, 0.74, 0.58), Color(0.82, 0.80, 0.76), Color(0.94, 0.80, 0.66), Color(0.78, 0.74, 0.66), Color(0.92, 0.88, 0.80)]
 
 func levanta() -> void:
@@ -480,7 +483,7 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 		guardian.planta(position + REJA + Vector3(0, 0, 0.9), Vector3(0, 0, 1))
 	elif fase == 4 and not duelo_ganado and _duelo == null and guardian != null and not pe.activa and not run.charla.hablando() and p.y < REJA.y + 0.6 and p.distance_to(REJA) < 3.6:
 		# al pie de la reja, el cuarto: un duelo. Si se pierde, se vuelve a intentar desde donde se bajó
-		_duelo = run.duelo(guardian, position + PIE_DUELO, Vector3(0, 0, -1))
+		_duelo = run.duelo(guardian, position + PIE_DUELO, MIRA_DUELO)
 		_duelo.fin.connect(func(gana: bool) -> void:
 			_duelo = null
 			duelo_ganado = gana
