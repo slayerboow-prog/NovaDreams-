@@ -66,7 +66,7 @@ func decir(texto: String, dura := 0.0) -> void:
 		elif LETRA.has(c):
 			k = LETRA[c]
 		if c in ",;:.…?!—\n":
-			_s.append([x + (0.10 if c in ",;:" else 0.17), 0.09 if c in ",;:" else 0.15, POSTURA[" "], 1.0])
+			_s.append([x + (0.10 if c in ",;:" else 0.17), 0.09 if c in ",;:" else 0.15, POSTURA[" "], 1.0, -1.0])
 			x += 0.16 if c in ",;:" else 0.28
 			continue
 		if not POSTURA.has(k) or k == " ":
@@ -77,7 +77,7 @@ func decir(texto: String, dura := 0.0) -> void:
 		var d: float = POSTURA[k][11] * (1.25 if tono else 1.0)
 		if tono or voc and x - _ult > 0.75:
 			_acentos.append(x + d * 0.5); _ult = x; tono = true
-		_s.append([x + d * 0.5, d * (0.80 if voc else 0.60), POSTURA[k], (1.22 if tono else _az.randf_range(0.72, 1.0)) if voc else 1.0])
+		_s.append([x + d * 0.5, d * (0.80 if voc else 0.60), POSTURA[k], (1.22 if tono else _az.randf_range(0.72, 1.0)) if voc else 1.0, (1.25 if tono else 1.0) if voc else 0.0])
 		x += d
 	var f := dura / x if dura > 0.05 and x > 0.0 else 1.0
 	for q in _s:
@@ -103,6 +103,7 @@ func en(t: float) -> Array:
 	var r := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 	var wl := 0.10
 	var wt := 0.02
+	var wv := 0.0      # cuánto de lo que suena ahora es vocal (las pausas restan)
 	for q in _s:
 		var u: float = (t - q[0]) / q[1]
 		if absf(u) > 2.6:
@@ -111,10 +112,20 @@ func en(t: float) -> Array:
 		var p: Array = q[2]
 		wl += g * p[10]
 		wt += g
+		wv += g * float(q[4])
 		for j in 10:
 			r[j] += p[j] * g * (1.0 if j > 7 else p[10] * q[3])
 	for j in 10:
 		r[j] /= wt if j > 7 else wl
+	# La mandíbula marca las sílabas: se abre en la vocal (más en la tónica), casi se cierra en la consonante y se cierra en la
+	# pausa. Sin esto todas las posturas llevaban la boca abierta y, fundidas, quedaba una boca abierta y quieta.
+	var ab := 0.0
+	for j in 6: ab += r[j] * ABRE[j]
+	ab /= 3.14
+	if ab > 0.0:
+		var parte := clampf(wv / wt, -1.0, 1.25)
+		var deja := lerpf(0.16, 0.66, smoothstep(0.30, 0.78, parte)) * (0.25 if parte < 0.0 else 1.0)
+		for j in 6: r[j] -= ABRE[j] * ab * (1.0 - deja)
 	acento = 0.0
 	for a: float in _acentos:
 		acento = maxf(acento, exp(-pow((t - a + 0.04) / 0.16, 2.0)))

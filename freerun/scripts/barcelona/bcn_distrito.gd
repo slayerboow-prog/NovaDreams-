@@ -223,6 +223,7 @@ static func suelta_materiales() -> void:
 
 func monta(quien: Node3D) -> void:
 	atleta = quien
+	_fdet_c.clear(); _hay_det.clear()
 	man = _json(lugar + "distrito.json")
 	_mapa = Vector3(man.mapa[0], man.mapa[1], man.mapa[2])
 	for s in man.sectores:
@@ -320,12 +321,23 @@ static func _json(f: String) -> Variant:
 var _movil := Settings.is_mobile()
 var _monu := {}                         # sectores con un monumento (la Catedral, el Pont del Bisbe…)
 ## El detalle de un sector. En el móvil hay una versión más ligera (sin barrotes ni molduras pequeñas); si no está, la completa.
+## Qué fichero de detalle tiene cada sector y si existe. Se mira UNA vez por sector: `reparte` pasa diez veces por segundo por
+## todos los sectores y antes preguntaba cada vez al disco (dos consultas por sector), que en el navegador del móvil es lento.
+var _fdet_c := {}                          # sector -> ruta
+var _hay_det := {}                         # sector -> bool
 func _fdet(k: Vector2i) -> String:
+	if _fdet_c.has(k):
+		return _fdet_c[k]
+	var f := ""
 	if _movil:
 		var m := lugar + "s_%d_%d_mov.glb" % [k.x, k.y]
 		if ResourceLoader.exists(m):
-			return m
-	return _ruta("s_%d_%d_det" % [k.x, k.y])
+			f = m
+	if f == "":
+		f = _ruta("s_%d_%d_det" % [k.x, k.y])
+	_fdet_c[k] = f
+	_hay_det[k] = ResourceLoader.exists(f)
+	return f
 
 ## Reparte sectores alrededor de p. ya: todo de golpe (al entrar o al reaparecer lejos)
 func reparte(p: Vector3, ya := false) -> void:
@@ -344,8 +356,8 @@ func reparte(p: Vector3, ya := false) -> void:
 		var lejos_ := 1.9 if _movil and _monu.has(k) else 1.0      # los monumentos conservan su detalle desde más lejos también en el móvil
 		if d < (DENTRO_MOVIL if _movil else DENTRO) * lejos_ and not detalle.has(k):
 			if ya:
-				_pon(k, load(f) if ResourceLoader.exists(f) else null)
-			elif not _pide.has(k) and ResourceLoader.exists(f):
+				_pon(k, load(f) if _hay_det[k] else null)
+			elif not _pide.has(k) and _hay_det[k]:
 				ResourceLoader.load_threaded_request(f)
 				_pide[k] = true
 		elif d > (FUERA_MOVIL if _movil else FUERA) * lejos_ and detalle.has(k):
