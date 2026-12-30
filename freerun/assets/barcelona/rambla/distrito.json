@@ -583,6 +583,7 @@
 "tramos de city_wall": 1
 },
 "estimado": {
+"franjas de escalada": 8,
 "impostas": 15763,
 "metros de pretil": 26996,
 "ventanas coronelas": 164,
@@ -676,6 +677,10 @@
 "mobiliario: fuente": 5,
 "vallas de obra": 236,
 "Sagrada Família en el horizonte": 156,
+"relleno: banca": 8,
+"relleno: par": 8,
+"relleno: cubo": 4,
+"relleno: pasa": 4,
 "metros de deslizamiento": 1257.6442736032932,
 "obstáculos de deslizamiento": 44,
 "pozos de alcantarilla": 34,

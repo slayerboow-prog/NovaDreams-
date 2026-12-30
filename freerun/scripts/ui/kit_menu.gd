@@ -43,12 +43,8 @@ const CHALLENGES := [
 	["challenge", "CONTRA-\nRRELOJ", "ffd21f"],
 ]
 ## Entrenamiento libre: mundos y las instalaciones de práctica
-const TRAIN := [      # solo Barcelona, un barrio por tarjeta (datos reales de OpenStreetMap); el resto de mundos sigue en el juego pero no se ofrece aquí
-	["bcn", "BARCELONA\nEL GÒTIC", "bcn:", "", "ffb347", "bcn_gotic"],
-	["bcn", "BARCELONA\nLA RAMBLA", "bcn:rambla", "", "3ef08a", "bcn_rambla"],
-	["bcn", "BARCELONA\nFABRA I PUIG", "bcn:fabra", "", "ff7a3c", "bcn_fabra"],
-	["bcn", "BARCELONA\nEL MACBA", "bcn:macba", "", "d43cff", "bcn_macba"],
-	["bcn", "BARCELONA\nEL FÒRUM", "bcn:forum", "", "3ad0ff", "bcn_forum"],
+const TRAIN := [      # una sola Barcelona (pedido por el autor): se entra por El Gòtic. El resto de mundos y barrios sigue en el juego, pero no se ofrece aquí
+	["bcn", "BARCELONA", "bcn:", "", "ffb347", "bcn_gotic"],
 ]
 ## Circuito generado: dificultades (el entorno se elige al azar con la semilla)
 const GEN_MODULES := [6, 8, 10, 12]      # más difícil = más largo (pide más resistencia)
@@ -144,7 +140,7 @@ func _page(d: int) -> void:
 const RUINAS_LISTA := true
 
 func _ruinas_n() -> int:
-	return 4 if RUINAS_LISTA else 0        # La caída de la tarde, El salto entre universos, No hagas ruido y las Ruinas
+	return 5 if RUINAS_LISTA else 0        # La caída de la tarde, El salto entre universos, No hagas ruido, Barcelona y las Ruinas
 
 func _pages() -> int:
 	if screen in ["challenges", "comp", "train"]:
@@ -167,25 +163,39 @@ func _build_cards() -> void:
 	cards.clear()
 	match screen:
 		"origins":
-			if page == 0 and RUINAS_LISTA:
-				var mc := _card("LA CAÍDA\nDE LA TARDE", KitUI.YEL, "meteorito", func():
-					# la misión ocurre en El Gòtic abierto: en la web hay que bajar antes el barrio, como en el modo libre
-					if ui.game: Companero.con_sebas(ui, func():
-						if await BcnRun.trae(ui, "", "LA CAÍDA DE LA TARDE"):
-							GoticRun.entrar(ui.game)))
-				mc.foot = SaltoRun.resumen_de(GoticRun.REG_G)
-				mc.tooltip_text = "Barcelona · las azoteas"
-				var sc := _card("EL SALTO ENTRE\nUNIVERSOS", KitUI.CYAN, "salto", func():
-					if ui.game: Companero.con_sebas(ui, func(): SaltoRun.entrar(ui.game)))
-				sc.foot = SaltoRun.resumen()
-				sc.tooltip_text = "Barcelona · el primer portal"
-				var gc := _card("NO HAGAS\nRUIDO", KitUI.CYAN, "sigilo", func():
-					if ui.game: Companero.con_sebas(ui, func(): SigiloRun.entrar(ui.game)))
-				gc.foot = SigiloRun.resumen()
-				gc.tooltip_text = "Barcelona · los saqueadores"
-				var rc := _card("RUINAS\nOLVIDADAS", KitUI.YEL, "ruinas", _ruins_cb())
-				rc.foot = RuinasRun.resumen()
-				rc.tooltip_text = "El Foro dormido"
+			# Las misiones propias van primero, en el orden de la historia: Barcelona antes de las Ruinas
+			var propias: Array[Callable] = []
+			if RUINAS_LISTA:
+				propias = [
+					func():
+						var mc := _card("LA CAÍDA\nDE LA TARDE", KitUI.YEL, "meteorito", func():
+							# la misión ocurre en El Gòtic abierto: en la web hay que bajar antes el barrio, como en el modo libre
+							if ui.game: Companero.con_sebas(ui, func():
+								if await BcnRun.trae(ui, "", "LA CAÍDA DE LA TARDE"):
+									GoticRun.entrar(ui.game)))
+						mc.foot = SaltoRun.resumen_de(GoticRun.REG_G)
+						mc.tooltip_text = "Barcelona · las azoteas",
+					func():
+						var sc := _card("EL SALTO ENTRE\nUNIVERSOS", KitUI.CYAN, "salto", func():
+							if ui.game: Companero.con_sebas(ui, func(): SaltoRun.entrar(ui.game)))
+						sc.foot = SaltoRun.resumen()
+						sc.tooltip_text = "Barcelona · el primer portal",
+					func():
+						var gc := _card("NO HAGAS\nRUIDO", KitUI.CYAN, "sigilo", func():
+							if ui.game: Companero.con_sebas(ui, func(): SigiloRun.entrar(ui.game)))
+						gc.foot = SigiloRun.resumen()
+						gc.tooltip_text = "Barcelona · los saqueadores",
+					func():
+						var bc := _card("BARCELONA", Color("ffb347"), "bcn_gotic", func(): _barcelona("", "BARCELONA"))
+						bc.foot = "CIUDAD ABIERTA"
+						bc.tooltip_text = "Barcelona · antes del templo",
+					func():
+						var rc := _card("RUINAS\nOLVIDADAS", KitUI.YEL, "ruinas", _ruins_cb())
+						rc.foot = RuinasRun.resumen()
+						rc.tooltip_text = "El Foro dormido",
+				]
+			for k in range(page * PER_PAGE, mini((page + 1) * PER_PAGE, propias.size())):
+				propias[k].call()
 			for i in range(maxi(page * PER_PAGE - _ruinas_n(), 0), mini((page + 1) * PER_PAGE - _ruinas_n(), Origins.CHAPTERS.size())):
 				var d: Dictionary = Origins.CHAPTERS[i]
 				var c := _card("CAP. %d\n%s" % [i + 1, String(d.title)], Color(d.color), String(d.thumb), _origins_cb(i))
@@ -328,7 +338,7 @@ func _barcelona(barrio: String, titulo: String) -> void:
 	if not await BcnRun.trae(ui, barrio, titulo):
 		ui.popup("Barcelona no está disponible en este dispositivo o no se ha podido descargar. Revisa la conexión y vuelve a intentarlo.", KitUI.YEL)
 		return
-	BcnRun.entrar(ui.game, barrio)
+	BcnCarga.entra(ui.game, barrio, titulo, _thumb("bcn_" + (barrio if barrio != "" else "gotic")))
 
 ## Arena FREERUN (entrenamiento libre): la arena de la imagen de referencia, sin cronómetro ni
 ## cuenta atrás: se entra y se practica libremente.

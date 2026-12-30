@@ -33,6 +33,10 @@ var _saq: Array = []
 var _r := RandomNumberGenerator.new()
 var viva: CiudadViva
 var _pint := 0
+var guardian: Luchador                   # el que guarda la reja: no se pasa sin vérselas con él
+var _duelo: Duelo
+var duelo_ganado := false
+const PIE_DUELO := Vector3(0.0, -4.5, -176.3)
 const PINTURAS := [Color(0.93, 0.86, 0.72), Color(0.90, 0.74, 0.58), Color(0.82, 0.80, 0.76), Color(0.94, 0.80, 0.66), Color(0.78, 0.74, 0.66), Color(0.92, 0.88, 0.80)]
 
 func levanta() -> void:
@@ -386,6 +390,8 @@ func en_refugio(p: Vector3) -> bool:
 func rehace() -> void:
 	_visto = 0.0
 	_oido = 0.0
+	if _duelo == null and not duelo_ganado and guardian != null and fase == 4:
+		guardian.planta(position + REJA + Vector3(0, 0, 0.9), Vector3(0, 0, 1))
 
 func marca() -> Variant:
 	return position + REJA + Vector3(0, 1.0, 0)
@@ -469,14 +475,33 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 		run.charla.di("k_24", true)
 		run.hud.objective("LA CORNISA", "Tres vigilan la reja. Pasa por arriba solo cuando suene el autobús")
 		run.titulo.muestra("LA CORNISA")
-	elif fase == 4 and p.distance_to(REJA) < 2.6:
+		if guardian == null:                              # se trae ahora, con tiempo, y espera de pie junto a la reja
+			guardian = Luchador.crea(run.game, "saqueador")
+		guardian.planta(position + REJA + Vector3(0, 0, 0.9), Vector3(0, 0, 1))
+	elif fase == 4 and not duelo_ganado and _duelo == null and guardian != null and not pe.activa and not run.charla.hablando() and p.y < REJA.y + 0.6 and p.distance_to(REJA) < 3.6:
+		# al pie de la reja, el cuarto: un duelo. Si se pierde, se vuelve a intentar desde donde se bajó
+		run.charla.calla()                                # durante el duelo solo se ve el duelo: ni objetivo, ni frases, ni rótulos
+		run.hud._layer.visible = false
+		if run.sebas != null and run.sebas.rotulo != null:
+			run.sebas.rotulo.visible = false
+		_duelo = Duelo.lanza(run.game, guardian, Duelo.GUION_CORTO, {"sitio": position + PIE_DUELO, "mira": Vector3(0, 0, -1), "vidas": 3})
+		_duelo.fin.connect(func(gana: bool) -> void:
+			_duelo = null
+			duelo_ganado = gana
+			run.hud._layer.visible = true
+			if run.sebas != null and run.sebas.rotulo != null:
+				run.sebas.rotulo.visible = true
+			if not gana:
+				guardian.planta(position + REJA + Vector3(0, 0, 0.9), Vector3(0, 0, 1))
+				run.caido())
+	elif fase == 4 and duelo_ganado:
 		fase = 5
 		run.hud.objective("DENTRO", "La reja de las alcantarillas")
 		run.son("a_salvo", ["chime", 0.9, 0.9])
 		# el último plano: la cámara sube desde la reja y deja el barrio con los rayos todavía buscando
 		var w := position + REJA
 		pe.rueda("m4_final", [pe.general(w + Vector3(3, 2.2, 5), w + Vector3(8, 16, 18), position + Vector3(0, 2, -120), 6.0, 14.0).merged({"son": "completado"})], func() -> void: run.termina())
-	if fase >= 5:
+	if fase >= 5 or _duelo != null:
 		return
 	# ¿os ve algún rayo?
 	var lit := false

@@ -58,6 +58,7 @@ var _chispa_t := 9.0
 var _aviso := ""
 var _aviso_t := 9.0
 var _late := 0.0
+var _lento_fin := 0.45
 var _eje := Vector3.FORWARD             # del jugador hacia el rival
 
 static func lanza(g: Node, r: Luchador, guion: Array = GUION_CORTO, op := {}) -> Duelo:
@@ -101,7 +102,8 @@ func _empieza(op: Dictionary) -> void:
 	_luz.light_cull_mask = 2
 	_luz.position = Vector3(0.8, 0.5, 0.2)
 	_cam.add_child(_luz)
-	_cam.global_transform = _plano()
+	_toma = "cara"
+	_cam.global_transform = _plano()[0]
 	_cam.make_current()
 	_pint = Control.new()
 	_pint.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -113,7 +115,8 @@ func _empieza(op: Dictionary) -> void:
 	lector.gesto.connect(_gesto)
 	activo = true
 	_dice(rival.nombre, 0.0)
-	_sig()
+	_fase = "intro"
+	_reloj = 0.0
 
 func _quieto(i: InputIntent, _f: int) -> void:
 	i.move = Vector2.ZERO
@@ -125,20 +128,65 @@ func _quieto(i: InputIntent, _f: int) -> void:
 func _mio() -> Vector3:
 	return _yo.sitio_ahora()
 
-## El plano: por encima del hombro derecho del atleta, con los dos en cuadro; en el remate se abre.
-func _plano() -> Transform3D:
+## LOS PLANOS. Mientras se pide un trazo manda siempre «hombro» (por encima del hombro derecho del atleta: su izquierda
+## es la izquierda de la pantalla, así deslizar a un lado es esquivar a ese lado). El resto son cortes de montaje:
+## «cara» presenta al rival, «perfil» enseña el golpe de lado, «esquiva» abre el plano bajo, «bajo» es el contrapicado
+## del remate, «vuelo» sigue al rival derribado y «heroe» rodea al atleta en la victoria.
+var _toma := "hombro"
+var _toma_t := 0.0
+var _corte := true
+func _pon_toma(n: String, corte := true) -> void:
+	if n == _toma: return
+	_toma = n
+	_toma_t = 0.0
+	_corte = _corte or corte
+
+func _plano() -> Array:
 	var a := _mio()
 	var b := rival.sitio()
 	var d := b - a
 	d.y = 0.0
 	var largo := maxf(d.length(), 0.5)
-	var e := d / largo
+	var e := d / largo if _toma != "vuelo" and _toma != "heroe" else _eje
 	var lado := e.cross(Vector3.UP)
-	var pos := a - e * (1.75 + largo * 0.4) + lado * 2.25 + Vector3.UP * 1.58
-	var mira := a.lerp(b, 0.5) + e * 0.55 + Vector3.UP * 1.08          # los dos quedan a la izquierda del cuadro: a la derecha va lo que se pide
+	var arr := Vector3.UP
+	var medio := a.lerp(b, 0.5)
+	var pos: Vector3
+	var mira: Vector3
+	var fov := 48.0
+	match _toma:
+		"cara":
+			pos = a - e * 0.55 + lado * 0.62 + arr * 1.58
+			mira = b + arr * 1.5
+			fov = lerpf(27.0, 31.0, clampf(_toma_t / 1.4, 0.0, 1.0))
+		"perfil":
+			pos = medio + lado * (2.5 - 0.25 * clampf(_toma_t, 0.0, 1.0)) + arr * 1.2
+			mira = medio + arr * 1.18
+			fov = 40.0
+		"esquiva":
+			pos = medio - e * 0.9 + lado * 3.1 + arr * 0.75
+			mira = a + arr * 0.95
+			fov = 46.0
+		"bajo":
+			pos = b + e * 1.25 + lado * 2.3 + arr * 0.42          # de lado: la espalda del rival no tapa la patada
+			mira = a.lerp(b, 0.5) + arr * 1.25
+			fov = 52.0
+		"vuelo":
+			pos = a + e * 1.2 + lado * 3.3 + arr * 0.9
+			mira = rival.hueso("pelvis").lerp(a + arr, 0.25)
+			fov = 44.0
+		"heroe":
+			var frente := _yo.rumbo_ahora()                      # de cara: rodea al atleta empezando por delante
+			var th := -0.55 + _toma_t * 0.4
+			pos = a + (frente * cos(th) + frente.cross(Vector3.UP) * sin(th)) * 2.4 + arr * 0.62
+			mira = a + arr * 1.22
+			fov = 44.0
+		_:
+			pos = a - e * (1.75 + largo * 0.4) + lado * 2.25 + arr * 1.58
+			mira = medio + e * 0.55 + arr * 1.08          # los dos quedan a la izquierda del cuadro: a la derecha va lo que se pide
 	var q: Dictionary = game.get_viewport().get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(mira, pos, 1))
 	if not q.is_empty(): pos = (q.position as Vector3).lerp(mira, 0.12)      # una pared detrás: la cámara se acerca
-	return Transform3D(Basis.looking_at((mira - pos).normalized(), Vector3.UP), pos)
+	return [Transform3D(Basis.looking_at((mira - pos).normalized(), Vector3.UP), pos), fov]
 
 func _dice(t: String, _d: float) -> void:
 	_aviso = t
@@ -161,6 +209,7 @@ func _sig() -> void:
 		_acaba(true)
 		return
 	_recoloca()
+	_pon_toma("hombro")
 	_fase = "prep"
 	_reloj = 0.0
 
@@ -190,6 +239,7 @@ func _esquiva(p: Dictionary) -> void:
 	_yo.pon(ESQUIVAS.get(p.g, "dodge_back_rm"), null, null, 0.08)
 	_suena("jump", 0.7, 1.25)
 	_dice("ESQUIVADO", 0.0)
+	_pon_toma("esquiva")
 	_fase = "resuelve"
 	_plazo = 0.95
 	_reloj = 0.0
@@ -197,8 +247,10 @@ func _esquiva(p: Dictionary) -> void:
 
 func _encaja(clip: String) -> void:
 	Engine.time_scale = 1.0
+	_lento_fin = 0.45
 	vidas -= 1
 	_yo.pon(clip, null, null, 0.05)
+	_pon_toma("perfil")
 	_temblor = 1.0
 	_rojo = 1.0
 	_suena("land", 1.0, 0.8)
@@ -210,6 +262,7 @@ func _encaja(clip: String) -> void:
 
 func _ataca(p: Dictionary) -> void:
 	_bien = true
+	if p.t == "remata": _pon_toma("bajo")
 	_yo.pon(p.clip, rival.sitio() - _eje * float(p.get("d", DIST)), _eje.rotated(Vector3.UP, deg_to_rad(float(p.get("giro", 0.0)))), 0.16)
 	_fase = "ataca"
 	_reloj = 0.0
@@ -262,6 +315,8 @@ func _process(dt: float) -> void:
 	_late = move_toward(_late, 0.0, real * 6.0)
 	var p := paso()
 	match _fase:
+		"intro":
+			if _reloj >= 1.5: _sig()
 		"prep":
 			if _reloj >= 0.5:
 				if p.t == "esquiva":
@@ -284,14 +339,18 @@ func _process(dt: float) -> void:
 				var remate: bool = p.t == "remata"
 				rival.actua("hit_knockback_rm" if remate else String(p.get("dano", "hit_head")), null, null, 0.05)
 				_impacto(1.0 if remate else 0.7)
-				if remate: Engine.time_scale = 0.35
+				Engine.time_scale = 0.22 if remate else 0.3          # el golpe se ve: un instante a cámara lenta
+				_lento_fin = 0.85 if remate else 0.2
+				if not remate: _pon_toma("perfil")
 				_dice("¡DERRIBADO!" if remate else "IMPACTO", 0.0)
 				_fase = "resuelve"
-				_plazo = 1.5 if remate else maxf(_yo.dura() - float(p.en), 0.55)
+				_plazo = 2.4 if remate else maxf(_yo.dura() - float(p.en), 0.55)
 				_reloj = 0.0
 				paso_resuelto.emit(_i, true)
 		"resuelve":
-			if _reloj >= 0.45 and Engine.time_scale < 1.0: Engine.time_scale = 1.0
+			if _reloj >= _lento_fin and Engine.time_scale < 1.0:
+				Engine.time_scale = 1.0
+				if paso().get("t", "") == "remata" and _bien: _pon_toma("vuelo")
 			if _reloj >= _plazo:
 				_yo.ritmo = 1.0
 				if vidas <= 0: _cae()
@@ -299,12 +358,16 @@ func _process(dt: float) -> void:
 		"cae":
 			if _reloj >= 2.3: _acaba(false)
 		"gana":
-			if _reloj >= 1.9: _cierra()
+			if _reloj >= 2.6: _cierra()
 	# cámara
-	var q := _plano()
-	var k := 1.0 - exp(-real * 5.0)
+	_toma_t += real
+	var pl := _plano()
+	var q: Transform3D = pl[0]
+	var k := 1.0 if _corte else 1.0 - exp(-real * 5.0)
+	_corte = false
 	_cam.global_position = _cam.global_position.lerp(q.origin, k)
 	_cam.global_transform.basis = _cam.global_transform.basis.orthonormalized().slerp(q.basis, k)
+	_cam.fov = lerpf(_cam.fov, float(pl[1]), k)
 	if _temblor > 0.0:
 		var s := _temblor * _temblor * 0.06 * CameraDirector.fx()
 		_cam.global_position += Vector3(sin(_reloj * 91.0), cos(_reloj * 77.0), sin(_reloj * 63.0)) * s
@@ -320,6 +383,7 @@ func _acaba(victoria: bool) -> void:
 	gana = victoria
 	Engine.time_scale = 1.0
 	if victoria:
+		_pon_toma("heroe")
 		_yo.pon("victory", null, null, 0.3)
 		_dice("VICTORIA", 0.0)
 		_fase = "gana"

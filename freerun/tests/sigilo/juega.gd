@@ -48,6 +48,7 @@ func _ready() -> void:
 	var f := 0
 	var cayo := 0
 	var fases := {}
+	var duelos := {}
 	while f < 60 * 420 and not run._hecho:
 		await get_tree().physics_frame
 		f += 1
@@ -69,6 +70,13 @@ func _ready() -> void:
 			if f >= de and f % 2 == 0:
 				await RenderingServer.frame_post_draw
 				get_viewport().get_texture().get_image().save_jpg("%s/f_%05d.jpg" % [a.video, f / 2], 0.9)
+		# el duelo de la reja: el piloto dibuja el gesto que se le pide, cuando se le pide
+		if bz._duelo != null and is_instance_valid(bz._duelo):
+			duelos[bz._duelo.get_instance_id()] = true
+			var pide: String = bz._duelo.pide()
+			if pide != "" and (bz._duelo._fase == "pide" and bz._duelo._reloj > 0.25 or bz._duelo._fase == "amenaza" and Engine.time_scale < 0.5):
+				bz._duelo.lector.inyecta(pide)
+			continue
 		estados[PlayerController.STATE_NAMES[pl.state]] = true
 		if not fases.has(bz.fase):
 			fases[bz.fase] = f
@@ -83,6 +91,7 @@ func _ready() -> void:
 			print("  … %d s  (%.1f, %.1f, %.1f)  %s  veces %d  tramo %d  parada %d" % [f / 60, lp.x, lp.y, lp.z, PlayerController.STATE_NAMES[pl.state], run.falls, bz.fase, _i])
 	check("Baja por los patios y cruza el patio del rastreador", fases.has(2), str(fases.keys()))
 	check("Pasa los tejados y la cornisa", fases.has(4), str(fases.keys()))
+	check("Al pie de la reja hay un duelo con el que la guarda, y ganándolo se entra", bz.duelo_ganado and duelos.size() >= 1, "duelos: %d, ganado: %s" % [duelos.size(), bz.duelo_ganado])
 	check("Llega a la reja de las alcantarillas", bz.fase == 5, "tramo %d" % bz.fase)
 	check("La misión se da por completada y se guarda", run._hecho and bool(SaltoRun.hecho_de(SigiloRun.REG_S).get("done", false)), "%.0f s de juego" % (f / 60.0))
 	check("Con paciencia se pasa: pocas veces visto u oído", run.falls <= 6, "%d veces" % run.falls)

@@ -57,7 +57,7 @@ Pruebas del atleta en la última versión (piloto automático que esquiva con ra
 - Copa de los árboles redibujada a 1024 px (antes 512 con bordes en escalera).
 - Cables de calle finos (3,6 cm) y gris grafito en vez de barras negras de 6 cm.
 - Panot con el dibujo suavizado según la distancia; fachadas con grano fino de cerca.
-- En ordenador se activa suavizado de bordes (MSAA) al entrar al mapa y se devuelve al salir; en móvil no.
+- En ordenador se activa suavizado de bordes (MSAA) al entrar al mapa y se devuelve al salir; en el móvil también (2x), mientras el aparato pueda.
 - Tejados, césped y hormigón menos quemados por el sol.
 - Pendiente: el Fòrum sigue viéndose pálido; no hay prueba en iPhone.
 
@@ -145,3 +145,36 @@ Pruebas del atleta en la última versión (piloto automático que esquiva con ra
 - `tools/barcelona/preajustes.py freerun` rehace los siete preajustes («Barcelona comun movil», «Barcelona comun PC», «Barcelona Gotic», «Barcelona Rambla», «Barcelona Fabra i Puig», «Barcelona MACBA», «Barcelona Forum»). El flujo de publicación necesita un `--export-pack` por cada uno.
 - Sin probar en un teléfono real.
 - Publicado en la 2026.12.30-d. Con los ficheros publicados, e imitando un iPhone en Chromium (`tools/barcelona/prueba_web_movil.js`), se entra y se juega en el Fòrum y La Rambla. Esa prueba descubrió que en el móvil faltaba el cielo en los reflejos de coches, mar y placas (buscaban `cielo.hdr`, que solo va en el paquete de PC): corregido con `BcnDistrito.cielo()`, y comprobado en el Gòtic y Fabra i Puig.
+
+## Sagrada Família y Arc de Triomf, y nada de calle vacía
+
+- **Barrios nuevos** (siete en total): `sagrada_f` y `arc`. Se empieza delante del monumento (variable `SALIDA` de `distrito.py`).
+  - Real: plantas y alturas de OSM (la torre de Jesús, 170 m; el Arc, 29 m), calles, parques y relieve. Estimado (`hitos.py`): ventanales, nervios, curva de las agujas, pináculos, dovelas y friso.
+  - Añadido para parkour: hiladas salientes cada 2 m para trepar por el Arc, las torres y los edificios de más de 28 m.
+- **Objetos sueltos** (sillas, papeleras, cubos, pizarras, conos, sacos, bolsas, macetas): sólidos cuando el atleta está cerca, sirven de escalón y se saltan; si choca a más de 3 m/s salen despedidos. Sombrillas: poste sólido y lona que devuelve el salto.
+- **Relleno** (`relleno.py`): busca cada punto de calle con menos de 4 apoyos (bordes de 0,35 a 4,5 m) a 8 m y pone el módulo que quepa: muretes en serie, muros de gato, mesa escalonada, barras encadenadas, banco con barandilla, precisiones, cubo o valla. Al final escribe qué huecos quedan y por qué. `usables.py <carpeta>` lo mide desde fuera.
+  - Fòrum: los puntos con menos de 3 apoyos pasan del 70,8 % al 8 %. Dentro de cada barrio quedan entre 0 y 12 puntos sin apoyo; en el Fòrum, además, el agua, las vías del tranvía y algún terraplén.
+- **Césped** en parques y jardines reales de OSM, sin sus caminos.
+- Pruebas (piloto automático): objetos sueltos, sostienen al atleta en 60 de 66 intentos; módulos del Arc, 8 de 10 saltados y 3 de 4 barras agarradas; escalada, Arc hasta 14,5 m y Sagrada Família 9,2 m; muros, Sagrada Família 48 carreras 0/0 y Arc 56 carreras con 1 roce de 19 cm en una esquina (repetido 5 veces: el atleta siempre sale).
+- Regenerados y vueltos a probar: muros Gòtic 48, La Rambla 36, MACBA 48, Fabra i Puig 44 y Fòrum 80 carreras, todas 0/0; módulos del Fòrum 24 de 24 saltados y 23 de 24 barras agarradas; metro de Fabra i Puig completo; Atajo 1 del Gòtic completo. Metro de la Sagrada Família: entra y viaja 57 m; por el techo salta 1 de 2 vagones.
+- Paquetes: Arc 77,6 MB, Sagrada Família 105,3 MB; total de Barcelona 550 MB (con lo demás publicado, por debajo del límite de 1 GB, pero sin sitio para mucho más).
+- Montjuïc: descartado de momento; con los datos solos sale una explanada vacía. Necesita la Font Màgica, las columnas y las escalinatas hechas a medida.
+
+## Rendimiento (sin bajar los gráficos)
+
+Medido en un ordenador sin tarjeta gráfica, en modo móvil; **no hay medidas de un iPhone**.
+
+- **Tirones al avanzar**: los datos de cada sector van preparados en `s_x_z.bin` (los escribe `tools/barcelona/cocina.tscn`; hay que pasarla después de regenerar un barrio) y la colisión se monta a ratitos, sin pasar de `PLAZO` por paso. Montar un sector: de 10–30 ms de golpe (máx. 90) a pasos de 1,2 ms de media (máx. 2,5). El mobiliario y sus objetos, también repartidos.
+- **Trabajo continuo del mapa**: vigilar los objetos sueltos, de 612 a unos 10 microsegundos por paso; repartir sectores, de 6.300 a unos 130 (la consulta al disco la quitó la sesión principal). Paseo de 7.734 pasos por el Gòtic: 0,12 ms de media, 8 pasos por encima de 4 ms.
+- **Coches y faroles de pared**: cada coche son 36.600 triángulos y se dibujaba entero hasta 110 m. Ahora de lejos se usa `pieza_<n>_l.glb` (3.500; `tools/barcelona/ligeras.py`) y la completa solo cerca (`CERCA` en `bcn_distrito.gd`: 15 m en el móvil, 32 m en el ordenador).
+- **Sombreadores a medida**: `_fija()` escribe como constantes los interruptores de cada material; la imagen es la misma.
+- Dibujado (dibujo por programa, 844×390): plaza de la Catedral 228 → 170 ms, 120 → 99 y calle 189 → 161. Diferencia de imagen: 0,54 % de los píxeles en la plaza (los coches lejanos) y 0,02 % o menos en las otras dos vistas.
+- `tests/barcelona/dibuja.tscn` mide el dibujado y qué parte pesa (`--ablacion`); `atleta.tscn --t=coste`, el trabajo por paso.
+
+## Calidad y fluidez en el móvil
+
+- **Sombras calculadas de antemano** (`tools/barcelona/sombras.py` → `mapa_sol.png` de cada barrio): el sol de la tarde no se mueve, así que la sombra de los edificios y el cielo que ve cada punto se guardan en una imagen. En el móvil (y en calidad Baja) sustituyen a las sombras del motor, que allí iban apagadas. Hay que rehacerlas al regenerar un barrio.
+- **Nitidez**: Barcelona se dibuja en el móvil a 1,05 megapíxeles con bordes suavizados (`Game.mp_modo`), en vez de 0,55 sin suavizar. Si el aparato no llega, baja solo: primero la resolución hasta la de siempre, luego el suavizado y, por último, 30 imágenes por segundo estables.
+- **Sombra del atleta** (`BcnSombra`): mancha suave a sus pies, orientada con el sol; con las sombras del motor apagadas parecía flotar.
+- **Pantalla de carga** (`BcnCarga`): levanta el barrio, lee los sectores de alrededor (14 sectores o 70 MB como mucho en el móvil) y dibuja una vez cada material y cada pieza, para que se preparen antes de jugar. `BcnDistrito` recuerda los últimos sectores visitados.
+- Prueba: `tests/barcelona/carga.tscn -- --lugar=rambla --movil [--directo]` compara los tirones del primer paseo con y sin la pantalla de carga. Los milisegundos son de un ordenador sin tarjeta gráfica: sirven para comparar, no dicen cómo va en un iPhone.

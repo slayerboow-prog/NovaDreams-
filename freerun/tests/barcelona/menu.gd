@@ -1,5 +1,5 @@
 extends Node
-## El menú de Entrenamiento de verdad: cinco tarjetas de Barcelona, y pulsar cada una monta su barrio
+## El menú de Entrenamiento de verdad: una sola tarjeta de Barcelona, y pulsarla monta la ciudad
 func _ready() -> void:
 	var out := ""
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--out="): out = a.substr(6)
@@ -18,6 +18,8 @@ func _ready() -> void:
 	else:
 		for w in KitMenu.TRAIN:
 			m._world_cb(w).call()
+			await get_tree().process_frame
+			while is_instance_valid(BcnCarga.viva): await get_tree().process_frame      # la pantalla de carga
 			for i in 40: await get_tree().physics_frame
 			var r = OriginsRun.active
 			print("MENU ", String(w[1]).replace("\n", " · "), " → ", BcnDistrito.lugar, " · en pie ", g.player.is_on_floor(), " · trenes ", r.metro.trenes.size() if r and r.metro else 0)

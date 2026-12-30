@@ -38,6 +38,9 @@ static var noche := false
 static var _mapa := Vector3(0, 0, 1)
 static func _con_mapas(m: ShaderMaterial) -> ShaderMaterial:
 	m.set_shader_parameter("mapa", _mapa)
+	m.set_shader_parameter("sol_fijo", 1.0 if sol_fijo else 0.0)
+	if sol_fijo:
+		m.set_shader_parameter("m_sol", load(lugar + "mapa_sol.png"))
 	m.set_shader_parameter("movil", 1.0 if Settings.is_mobile() else 0.0)
 	if Settings.is_mobile():
 		m.set_shader_parameter("pasos", 2)          # reflejos del suelo con menos lecturas
@@ -63,6 +66,19 @@ static func pieza(n: String) -> Mesh:
 		q.center_offset = Vector3.ZERO if n == "halo" else Vector3(0, 1.7, 0)
 		q.material = material(n)
 		_piezas[n] = q
+	if not _piezas.has(n) and n.ends_with("_l"):      # versión ligera: mismos materiales que la completa
+		var gr := pieza(n.trim_suffix("_l"))
+		var eg: Node = (load(DIR + "pieza_%s.glb" % n.trim_suffix("_l")) as PackedScene).instantiate()
+		var el: Node = (load(DIR + "pieza_%s.glb" % n) as PackedScene).instantiate()
+		var mg: Mesh = (eg.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+		var ml: Mesh = (el.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh.duplicate()
+		for i in ml.get_surface_count():
+			for j in mg.get_surface_count():
+				if mg.surface_get_material(j).resource_name == ml.surface_get_material(i).resource_name:
+					ml.surface_set_material(i, gr.surface_get_material(j))
+		_piezas[n] = ml
+		eg.free()
+		el.free()
 	if not _piezas.has(n):
 		var e: Node = (load(DIR + "pieza_%s.glb" % n) as PackedScene).instantiate()
 		var mi: MeshInstance3D = e.find_children("*", "MeshInstance3D", true, false)[0]
@@ -77,9 +93,48 @@ static func pieza(n: String) -> Mesh:
 		e.free()
 	return _piezas[n]
 
+## El mismo sombreador con los interruptores de este material escritos como constantes: la imagen es idéntica, pero la gráfica ya
+## no lleva a cuestas (ni evalúa en cada píxel) lo que el material no usa: mosaicos, esgrafiados, revoco caído, ventanas pintadas…
+## El sol multiplicado por la sombra calculada de antemano (v_sol)
+const LUZ := """
+void light() {
+	float nl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * ATTENUATION * v_sol;
+	DIFFUSE_LIGHT += nl * LIGHT_COLOR / PI;
+	vec3 h = normalize(LIGHT + VIEW); float nh = clamp(dot(NORMAL, h), 0.0, 1.0); float nv = max(dot(NORMAL, VIEW), 0.0001); float lh = clamp(dot(LIGHT, h), 0.0, 1.0);
+	float a = max(ROUGHNESS * ROUGHNESS, 0.002); float d = nh * nh * (a * a - 1.0) + 1.0; float f5 = pow(1.0 - lh, 5.0);
+	SPECULAR_LIGHT += nl * LIGHT_COLOR * SPECULAR_AMOUNT * (a * a / (PI * d * d)) * (0.5 / max(mix(2.0 * nl * nv, nl + nv, a), 0.0001)) * mix(v_f0, clamp(50.0 * v_f0, 0.0, 1.0), f5);
+}
+"""
+static var sol_fijo := false             # true: sin sombras del motor, las calculadas de antemano
+static var a_medida := true
+static var _hechos := {}
+static func _fija(f: String, vals: Dictionary) -> Shader:
+	var ruta := "res://shaders/barcelona/%s.gdshader" % f
+	var base: Shader = load(ruta)
+	if not a_medida:
+		return base
+	var clave := f + str(vals)
+	if not _hechos.has(clave):
+		var c := base.code.replace("#include \"luces.gdshaderinc\"", (load("res://shaders/barcelona/luces.gdshaderinc") as ShaderInclude).code)
+		for k: String in vals:
+			var re := RegEx.create_from_string("uniform (int|float) %s = [^;]+;" % k)
+			var v: float = vals[k]
+			c = re.sub(c, "const $1 %s = %s;" % [k, "%d" % int(v) if re.search(c) and re.search(c).get_string(1) == "int" else "%.4f" % v])
+		if vals.get("sol_fijo", 0.0) > 0.5 and not c.contains("void light()"):
+			c += LUZ
+		var s := Shader.new()
+		s.code = c
+		_hechos[clave] = s
+	return _hechos[clave]
+
 static func _sombreador(f: String, prm := {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/barcelona/%s.gdshader" % f)
+	if f == "suelo":
+		m.shader = _fija(f, {"tipo": prm.tipo, "movil": 1.0 if Settings.is_mobile() else 0.0, "pasos": 2 if Settings.is_mobile() else prm.pasos, "sol_fijo": 1.0 if sol_fijo else 0.0})
+	elif sol_fijo and f in ["pieza", "hoja"]:
+		m.shader = _fija(f, {"sol_fijo": 1.0})
+	else:
+		m.shader = load("res://shaders/barcelona/%s.gdshader" % f)
 	for k in prm:
 		m.set_shader_parameter(k, prm[k])
 	return _con_mapas(m)
@@ -201,7 +256,6 @@ static func material(n: String) -> Material:
 		return s
 	var d: Array = MAT[{"esgrafiat": "revoco", "carreus": "revoco", "hidraulic": "losa", "rajola": "ladrillo"}.get(n, n)]
 	var m := _con_mapas(ShaderMaterial.new())
-	m.shader = load("res://shaders/barcelona/obra.gdshader")
 	var b: String = (TEX + String(d[0]).substr(1)) if String(d[0]).begins_with("@") else FOTO + d[0]
 	m.set_shader_parameter("ta", load(b + "_c.jpg"))
 	m.set_shader_parameter("na", load(b + "_n.png"))
@@ -214,6 +268,8 @@ static func material(n: String) -> Material:
 	m.set_shader_parameter("dibujo", {"esgrafiat": 1.0, "hidraulic": 2.0, "carreus": 3.0}.get(n, 0.0))
 	m.set_shader_parameter("propia", 0.42 if n == "hidraulic" else 0.0)
 	m.set_shader_parameter("tope", 0.80 if n == "blanco" else 0.37)
+	m.shader = _fija("obra", {"movil": 1.0 if Settings.is_mobile() else 0.0, "gira": d[9], "descon": d[5], "mojado": d[6], "metal": d[8], "suave": d[10],
+		"lejos": m.get_shader_parameter("lejos"), "dibujo": m.get_shader_parameter("dibujo"), "propia": m.get_shader_parameter("propia"), "sol_fijo": 1.0 if sol_fijo else 0.0})
 	_mats[n] = m
 	return m
 
@@ -252,6 +308,13 @@ func monta(quien: Node3D) -> void:
 	if man.has("mar_red"):
 		_mar = (load(lugar + "mapa_mar.png") as Texture2D).get_image()
 		_aguas = [AABB(Vector3(-3000, float(man.mar) - 30.0, -3000), Vector3(6000, 30.0, 6000))] as Array[AABB]
+	for e: String in man.get("estimado", {}):       # los modelos del mobiliario, ya: cargarlos al verlos por primera vez era un tirón
+		if e.begins_with("mobiliario: "):
+			var nom := e.trim_prefix("mobiliario: ")
+			if nom in ["halo", "vapor"] or ResourceLoader.exists(DIR + "pieza_%s.glb" % nom):
+				pieza(nom)
+				if CERCA.has(nom):
+					pieza(nom + "_l")
 	_limites()
 
 ## Se empieza en la plaza, delante de la portada de la Catedral
@@ -266,6 +329,8 @@ func _viste(raiz: Node) -> void:
 			mi.set_surface_override_material(i, material(m.resource_name if m else "piedra"))
 		var movil := Settings.is_mobile()
 		var n := String(mi.name)
+		if sol_fijo:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # su sombra ya está en el mapa
 		if "fino" in n:
 			mi.visibility_range_end = 26.0 if movil else 38.0
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -343,15 +408,21 @@ func _fdet(k: Vector2i) -> String:
 func reparte(p: Vector3, ya := false) -> void:
 	if ya:
 		_espera = Engine.get_physics_frames() + 20     # reaparición lejos: el atleta tarda en llegar y no hay que soltar lo recién pedido
-	var nuevo := false
 	for k in sectores:
 		var d := _dist(k, p)
-		if d < CHOQUE and not cuerpos.has(k) and (ya or not nuevo or d < 12.0):
-			_choca(k)
-			nuevo = true
+		if d < CHOQUE and not cuerpos.has(k):
+			if ya or d < 12.0:
+				_choca(k)                         # lo que está al lado no puede esperar
+			elif not _montando.has(k):
+				_empieza(k)
+		elif d > CHOQUE_FUERA and _montando.has(k):
+			_montando[k].n.queue_free()
+			_montando.erase(k)
 		elif d > CHOQUE_FUERA and cuerpos.has(k):
 			cuerpos[k].queue_free()
 			cuerpos.erase(k)
+			if not detalle.has(k):
+				_datos.erase(k)
 		var f := _fdet(k)
 		var lejos_ := 1.9 if _movil and _monu.has(k) else 1.0      # los monumentos conservan su detalle desde más lejos también en el móvil
 		if d < (DENTRO_MOVIL if _movil else DENTRO) * lejos_ and not detalle.has(k):
@@ -372,57 +443,238 @@ func reparte(p: Vector3, ya := false) -> void:
 			continue
 		_pide.erase(k)
 		if e == ResourceLoader.THREAD_LOAD_LOADED:
-			_pon(k, ResourceLoader.load_threaded_get(f))
+			_pon(k, ResourceLoader.load_threaded_get(f), false)
 			break                             # uno por paso: no se acumula trabajo en un fotograma
 
-func _pon(k: Vector2i, ps: PackedScene) -> void:
+## Piezas pesadas (un coche son 36.000 triángulos): de lejos se dibuja la versión ligera y solo las que están cerca van completas.
+## clase -> [metros en el móvil, metros en el ordenador, cuántas completas a la vez]
+const CERCA := {"a4b": [15.0, 32.0, 10], "taxi": [15.0, 32.0, 6], "farol_pared": [12.0, 24.0, 28]}
+var _pesadas := {}                     # [sector, clase] -> {mm, base, l}
+var _finas := {}                       # clase -> MultiMesh con las completas
+var _puestas := {}                     # clase -> {"id del MultiMesh:i" -> [hueco, mm, i, base]}
+
+func _acerca(p: Vector3) -> void:
+	for nom: String in CERCA:
+		var r: float = CERCA[nom][0 if _movil else 1]
+		var tope: int = CERCA[nom][2]
+		var ahora: Dictionary = _puestas.get(nom, {})
+		var van := {}
+		for q: Array in _pesadas.keys():
+			if q[1] != nom:
+				continue
+			var z: Dictionary = _pesadas[q]
+			if not detalle.has(q[0]) or detalle[q[0]] == null:
+				_pesadas.erase(q)
+				continue
+			if _dist(q[0], p) > r + 3.0:
+				continue
+			var l: PackedFloat32Array = z.l
+			var id := str(z.mm.get_instance_id()) + ":"
+			for i in l.size() / 8:
+				var d := Vector2(l[i * 8] - p.x, l[i * 8 + 2] - p.z).length_squared()
+				if d > (r + 3.0) * (r + 3.0):
+					continue
+				var ce := id + str(i)
+				var li := r + (3.0 if ahora.has(ce) else 0.0)
+				if d < li * li and van.size() < tope:
+					van[ce] = [0, z.mm, i, z.base, l]
+		if van.size() == ahora.size() and van.has_all(ahora.keys()):
+			continue
+		if not _finas.has(nom):
+			var mi := MultiMeshInstance3D.new()
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_colors = true
+			mm.mesh = pieza(nom)
+			mm.instance_count = tope
+			mi.multimesh = mm
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if nom in SOMBRA and not sol_fijo else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(mi)
+			_finas[nom] = mm
+		var fino: MultiMesh = _finas[nom]
+		for ce: String in ahora:                 # las que se alejan vuelven a su versión ligera
+			if not van.has(ce) and is_instance_valid(ahora[ce][1]):
+				ahora[ce][1].set_instance_transform(ahora[ce][2], _donde(ahora[ce]))
+		var h := 0
+		for ce: String in van:
+			var v: Array = van[ce]
+			v[0] = h
+			var x := _donde(v)
+			if not ahora.has(ce):
+				v[1].set_instance_transform(v[2], Transform3D(Basis.from_scale(Vector3.ONE * 0.0001), x.origin))
+			fino.set_instance_transform(h, Transform3D(x.basis, x.origin + (v[3] as Vector3)))
+			var j: int = v[2] * 8
+			fino.set_instance_color(h, Color(v[4][j + 5], v[4][j + 6], v[4][j + 7]))
+			h += 1
+		fino.visible_instance_count = h
+		_puestas[nom] = van
+
+static func _donde(v: Array) -> Transform3D:
+	var l: PackedFloat32Array = v[4]
+	var j: int = v[2] * 8
+	return Transform3D(Basis(Vector3.UP, l[j + 3]).scaled(Vector3.ONE * l[j + 4]), Vector3(l[j], l[j + 1], l[j + 2]) - (v[3] as Vector3))
+
+## Mueve una pieza del mobiliario, esté dibujada en su versión ligera o en la completa (x: respecto a la base de su sector)
+func mueve(nom: String, mm: MultiMesh, i: int, x: Transform3D) -> void:
+	var v = _puestas.get(nom, {}).get("%d:%d" % [mm.get_instance_id(), i]) if CERCA.has(nom) else null
+	if v == null:
+		mm.set_instance_transform(i, x)
+	else:
+		(_finas[nom] as MultiMesh).set_instance_transform(v[0], Transform3D(x.basis, x.origin + (v[3] as Vector3)))
+
+## Sectores ya leídos que se guardan aunque se quiten de la vista: volver a ellos (o llegar por primera vez a los que adelantó la
+## pantalla de carga) no lee nada del disco. Se olvida el que hace más que no se usa; en el móvil, menos memoria.
+var _guardados := {}                     # ruta -> escena
+var _mem := {}                           # ruta -> memoria de la gráfica que ocupó al leerla
+func guarda_tope() -> int:
+	return 14 if _movil else 40
+func _guarda(f: String, ps: PackedScene) -> void:
+	_guardados.erase(f)
+	_guardados[f] = ps
+	while _guardados.size() > guarda_tope():
+		_guardados.erase(_guardados.keys()[0])
+
+## Lee un sector antes de que haga falta. false: ya no cabe más en la memoria reservada
+func adelanta(k: Vector2i) -> bool:
+	var f := _fdet(k)
+	if not _hay_det[k] or _guardados.has(f):
+		return true
+	var usado := 0.0
+	for v in _mem.values():
+		usado += v
+	if usado > (70.0 if _movil else 350.0) * 1048576.0:
+		return false
+	var a := Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED)
+	_guarda(f, load(f))
+	_mem[f] = maxf(Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) - a, 0.0)
+	return true
+
+## Con la pantalla de carga puesta no importan los tirones: `us` microsegundos seguidos de montaje
+func apura(us: int) -> void:
+	var fin := Time.get_ticks_usec() + us
+	while Time.get_ticks_usec() < fin and not _montando.is_empty():
+		_sigue(_montando.keys()[0], fin)
+	if not _tareas.is_empty():
+		_trabaja(fin)
+
+## Pone el detalle de un sector. ya: de una vez; si no, en tareas de un paso cada una (malla, y luego el mobiliario clase a clase)
+func _pon(k: Vector2i, ps: PackedScene, ya := true) -> void:
 	if detalle.has(k):
 		return
 	var t := Time.get_ticks_usec()
 	var n: Node3D = ps.instantiate() if ps else null
+	detalle[k] = n
+	if ps:
+		_guarda(_fdet(k), ps)
 	if n:
 		_viste(n)
 		if _movil and _monu.has(k):
 			for mi: MeshInstance3D in n.find_children("*detalle*", "MeshInstance3D", true, false):
 				mi.visibility_range_end = 190.0
 		add_child(n)
-	if n:
-		_amuebla(n, k)
-	detalle[k] = n
+		if ya:
+			_amuebla(n, k)
+		else:
+			_tareas.append([n, func(): _lee(k)])
+			_tareas.append([n, _amuebla.bind(n, k, false)])
 	tiempos.detalle_ms.append((Time.get_ticks_usec() - t) / 1000.0)
 
+var _tareas: Array = []                    # [nodo del sector, qué hacer]: si el sector ya no está, no se hace
+
+func _trabaja(hasta: int) -> void:
+	while not _tareas.is_empty():
+		var t: Array = _tareas.pop_front()
+		if is_instance_valid(t[0]) and not t[0].is_queued_for_deletion():
+			t[1].call()
+		if Time.get_ticks_usec() > hasta:
+			return
+
+## Datos del sector ya preparados (s_x_z.bin, los escribe tools/barcelona/cocina.gd): listas de números que Godot lee de golpe.
+## Si no está el .bin se preparan aquí a partir del JSON (mucho más lento).
 func _lee(k: Vector2i) -> Dictionary:
 	if not _datos.has(k):
-		_datos[k] = _json(lugar + "s_%d_%d.json" % [k.x, k.y])
+		var f := lugar + "s_%d_%d" % [k.x, k.y]
+		if FileAccess.file_exists(f + ".bin"):
+			_datos[k] = bytes_to_var(FileAccess.get_file_as_bytes(f + ".bin").decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP))
+		else:
+			_datos[k] = cuece(_json(f + ".json"), _centro(k))
 	return _datos[k]
 
-## Mobiliario repetido (una orden de dibujo por clase y sector) y cristales que se rompen
-func _amuebla(n: Node3D, k: Vector2i) -> void:
-	var d := _lee(k)
-	var es := 0.65 if Settings.is_mobile() else 1.0
-	var c := Vector3((k.x + 0.5) * float(man.sector_m), 0, (k.y + 0.5) * float(man.sector_m))
+func _centro(k: Vector2i) -> Vector3:
+	return Vector3((k.x + 0.5) * float(man.sector_m), 0, (k.y + 0.5) * float(man.sector_m))
+
+## JSON del generador -> listas planas. cajas: 7 números cada una; piezas: 8 por objeto y, aparte, el bloque listo para el MultiMesh
+static func cuece(d: Dictionary, c: Vector3) -> Dictionary:
+	var cj := PackedFloat32Array()
+	var pk := PackedByteArray()
+	for q: Array in d.cajas:
+		pk.append(1 if q[0] == "parkour" else 0)
+		for i in range(1, 8):
+			cj.append(q[i])
+	var cv := []
+	for q: Array in d.convexos:
+		var v := PackedVector3Array()
+		for i in range(1, q.size(), 3):
+			v.append(Vector3(q[i], q[i + 1], q[i + 2]))
+		cv.append(v)
+	var su := PackedVector3Array()
+	for i in range(0, d.suelo.size(), 3):
+		su.append(Vector3(d.suelo[i], d.suelo[i + 1], d.suelo[i + 2]))
 	var pz := {}
 	for nom: String in d.piezas:
-		var l: Array = d.piezas[nom]
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = true
-		mm.mesh = pieza(nom)
-		mm.instance_count = l.size()
-		for i in l.size():
-			var e: Array = l[i]
-			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, e[3]) * Basis.from_scale(Vector3.ONE * e[4]), Vector3(e[0], e[1], e[2]) - c))
-			mm.set_instance_color(i, Color(e[5], e[6], e[7]))
-		var mi := MultiMeshInstance3D.new()
-		mi.multimesh = mm
-		mi.position = c
-		mi.visibility_range_end = (float(VISTA.get(nom, 70.0)) + 32.0) * es
-		if not nom in SOMBRA:
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		n.add_child(mi)
-		pz[nom] = {"mm": mm, "base": c, "l": l}
-	pz["_toldos"] = d.get("toldos", [])
-	pz["_escaparates"] = d.get("escaparates", [])
+		var l := PackedFloat32Array()
+		var b := PackedFloat32Array()
+		for e: Array in d.piezas[nom]:
+			for i in 8:
+				l.append(e[i])
+			var co := cos(float(e[3])) * float(e[4])
+			var se := sin(float(e[3])) * float(e[4])
+			b.append_array(PackedFloat32Array([co, 0, se, e[0] - c.x, 0, e[4], 0, e[1] - c.y, -se, 0, co, e[2] - c.z, e[5], e[6], e[7], 1.0]))
+		pz[nom] = [l, b]
+	return {"cajas": cj, "park": pk, "convexos": cv, "suelo": su, "piezas": pz, "rompibles": d.rompibles, "escaparates": d.get("escaparates", []), "toldos": d.get("toldos", [])}
+
+## Mobiliario repetido (una orden de dibujo por clase y sector) y cristales que se rompen
+func _amuebla(n: Node3D, k: Vector2i, ya := true) -> void:
+	var d := _lee(k)
+	var pz := {}
+	var otra: Array = []
+	for nom: String in d.piezas:
+		if ya:
+			_clase(n, k, nom, pz)
+		else:
+			otra.append([n, _clase.bind(n, k, nom, pz)])
+	if ya:
+		_remata(n, k, pz)
+	else:
+		otra.append([n, _remata.bind(n, k, pz)])
+		_tareas = otra + _tareas
+
+func _clase(n: Node3D, k: Vector2i, nom: String, pz: Dictionary) -> void:
+	var d := _lee(k)
+	var c := _centro(k)
+	var l: PackedFloat32Array = d.piezas[nom][0]
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = pieza(nom + "_l" if CERCA.has(nom) else nom)
+	mm.instance_count = l.size() / 8
+	mm.set_instance_transform(0, Transform3D())      # crea la copia en memoria antes de llenarlo: así moverlos luego no obliga a leer de la gráfica
+	mm.buffer = d.piezas[nom][1]
+	var mi := MultiMeshInstance3D.new()
+	mi.multimesh = mm
+	mi.position = c
+	mi.visibility_range_end = (float(VISTA.get(nom, 70.0)) + 32.0) * (0.65 if _movil else 1.0)
+	if sol_fijo or not nom in SOMBRA:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(mi)
+	pz[nom] = {"mm": mm, "base": c, "l": l}
+	if CERCA.has(nom):
+		_pesadas[[k, nom]] = pz[nom]
+
+func _remata(n: Node3D, k: Vector2i, pz: Dictionary) -> void:
+	var d := _lee(k)
+	pz["_toldos"] = d.toldos
+	pz["_escaparates"] = d.escaparates
 	puesto.emit(k, pz)
 	if not d.rompibles.is_empty() and atleta is PlayerController:
 		var r := Rompibles.new()
@@ -430,39 +682,85 @@ func _amuebla(n: Node3D, k: Vector2i) -> void:
 		r.monta(atleta, d.rompibles.map(func(e): return [Vector3(e[0], e[1], e[2]), Vector3(e[3], e[4], e[5]), e[6], e[7]]))
 		r.roto.connect(func(c2, p2): roto.emit(c2, p2))
 
+## El choque de un sector se monta a ratitos, sin pasar de PLAZO por paso, para que no haya tirones al avanzar.
+const PLAZO := 1200                        # microsegundos por paso de física
+var _montando := {}                        # sector -> {n: nodo que junta sus cuerpos, f: fase, i: por dónde va}
+static var _cajas := {}                    # medida -> forma (muchas cajas son iguales)
+
+func _empieza(k: Vector2i) -> void:
+	var n := Node3D.new()
+	n.name = "Choque_%d_%d" % [k.x, k.y]
+	add_child(n)
+	_montando[k] = {"n": n, "f": 0, "i": 0}
+
+## Sigue montando el sector k hasta `hasta` (microsegundos de reloj; 0 = de un tirón). Devuelve true al acabar.
+## Cada tanda es un cuerpo aparte: así tampoco se paga de golpe el alta de todas las formas en la física
+func _sigue(k: Vector2i, hasta := 0) -> bool:
+	var m: Dictionary = _montando[k]
+	if hasta > 0 and not _datos.has(k):
+		_lee(k)
+		return false
+	var d := _lee(k)
+	while true:
+		var b := StaticBody3D.new()
+		b.collision_layer = 1
+		b.collision_mask = 0
+		var i: int = m.i
+		if m.f == 0:
+			var cj: PackedFloat32Array = d.cajas
+			var pk: PackedByteArray = d.park
+			while i < pk.size() and (hasta == 0 or i & 7 != 0 or i == m.i or Time.get_ticks_usec() < hasta):
+				if con_parkour or pk[i] == 0:
+					var j := i * 7
+					var t := Vector3(cj[j + 3], cj[j + 4], cj[j + 5])
+					var s: BoxShape3D = _cajas.get(t)
+					if s == null:
+						s = BoxShape3D.new()
+						s.size = t
+						_cajas[t] = s
+					var q := b.create_shape_owner(b)
+					b.shape_owner_set_transform(q, Transform3D(Basis(Vector3.UP, cj[j + 6]), Vector3(cj[j], cj[j + 1], cj[j + 2])))
+					b.shape_owner_add_shape(q, s)
+				i += 1
+			m.i = i
+			if i >= pk.size():
+				m.f = 1
+				m.i = 0
+		elif m.f == 1:
+			var o := b.create_shape_owner(b)
+			while i < d.convexos.size() and (hasta == 0 or i == m.i or Time.get_ticks_usec() < hasta):
+				var s := ConvexPolygonShape3D.new()
+				s.points = d.convexos[i]
+				b.shape_owner_add_shape(o, s)
+				i += 1
+			m.i = i
+			if i >= d.convexos.size():
+				m.f = 2
+				m.i = 0
+		else:                                  # el suelo, en trozos de 600 triángulos
+			var de: int = i * 1800
+			if de < d.suelo.size():
+				var s := ConcavePolygonShape3D.new()
+				s.backface_collision = true
+				s.set_faces(d.suelo.slice(de, mini(de + 1800, d.suelo.size())))
+				b.shape_owner_add_shape(b.create_shape_owner(b), s)
+			m.i = i + 1
+			if de + 1800 >= d.suelo.size():
+				m.f = 3
+		m.n.add_child(b)
+		if m.f == 3:
+			break
+		if hasta > 0:
+			return false
+	cuerpos[k] = m.n
+	_montando.erase(k)
+	return true
+
 func _choca(k: Vector2i) -> void:
 	var t := Time.get_ticks_usec()
-	var d := _lee(k)
-	var b := StaticBody3D.new()
-	b.collision_layer = 1
-	b.collision_mask = 0
-	b.name = "Choque_%d_%d" % [k.x, k.y]
-	var o := b.create_shape_owner(b)
-	for c in d.cajas:
-		if c[0] == "parkour" and not con_parkour:
-			continue
-		var s := BoxShape3D.new()
-		s.size = Vector3(c[4], c[5], c[6])
-		var q := b.create_shape_owner(b)
-		b.shape_owner_set_transform(q, Transform3D(Basis(Vector3.UP, c[7]), Vector3(c[1], c[2], c[3])))
-		b.shape_owner_add_shape(q, s)
-	for c: Array in d.convexos:
-		var v := PackedVector3Array()
-		for i in range(1, c.size(), 3):
-			v.append(Vector3(c[i], c[i + 1], c[i + 2]))
-		var s := ConvexPolygonShape3D.new()
-		s.points = v
-		b.shape_owner_add_shape(o, s)
-	if not d.suelo.is_empty():
-		var v := PackedVector3Array()
-		for i in range(0, d.suelo.size(), 3):
-			v.append(Vector3(d.suelo[i], d.suelo[i + 1], d.suelo[i + 2]))
-		var s := ConcavePolygonShape3D.new()
-		s.backface_collision = true
-		s.set_faces(v)
-		b.shape_owner_add_shape(o, s)
-	add_child(b)
-	cuerpos[k] = b
+	if not _montando.has(k):
+		_empieza(k)
+	_sigue(k)
 	tiempos.choque_ms.append((Time.get_ticks_usec() - t) / 1000.0)
 
 ## Borde de la prueba: pared invisible, solo de esta demostración (no es geometría real)
@@ -485,8 +783,20 @@ func _limites() -> void:
 	add_child(b)
 
 func _physics_process(_dt: float) -> void:
+	if not _montando.is_empty():
+		var k: Vector2i = _montando.keys()[0]
+		if atleta and is_instance_valid(atleta):      # primero el que está más cerca
+			for q: Vector2i in _montando:
+				if _dist(q, atleta.global_position) < _dist(k, atleta.global_position):
+					k = q
+		var t0 := Time.get_ticks_usec()
+		_sigue(k, t0 + PLAZO)
+		tiempos.choque_ms.append((Time.get_ticks_usec() - t0) / 1000.0)
+	elif not _tareas.is_empty():              # el mobiliario, cuando no hay choque pendiente
+		_trabaja(Time.get_ticks_usec() + PLAZO)
 	if atleta and is_instance_valid(atleta) and Engine.get_physics_frames() % 6 == 0 and Engine.get_physics_frames() > _espera:
 		reparte(atleta.global_position)
+		_acerca(atleta.global_position)
 	if _mar and atleta is PlayerController:          # mar solo donde hay mar: bajo tierra y en el muelle no se nada
 		var q := atleta.global_position
 		var r: Array = man.mar_red
