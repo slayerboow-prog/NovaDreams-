@@ -4,6 +4,7 @@ extends Node
 ## y con velocidad; él gira a los lados, salta los troncos y pasa bajo las vigas. Un choque lo tira y cuenta como golpe.
 
 const V := 10.5                        # m/s de crucero
+const V_ATAJO := 11.0                 # un poco más que un tobogán normal; más deprisa se va contra las paredes en las curvas (probado a 14)
 const LADO := 5.2                      # m/s hacia los lados con la palanca a fondo
 signal bajada(nombre: String, seg: float, golpes: int)
 signal golpe(con: String)
@@ -26,6 +27,9 @@ var _vis := 0.0
 var _rebote := 0.0
 var _turbo := 0.0                    # acelerador pisado
 var _salta := 0.0                    # ha pedido saltar tumbado: se le guarda el salto hasta que se pone de pie
+var _ult := -1
+var _tsalto := -9.0
+var _ult_t := 0.0
 var _reloj := 0.0                    # tiempo de juego (no de pared)
 
 func monta(r: BcnRun, man: Dictionary) -> void:
@@ -40,7 +44,7 @@ func monta(r: BcnRun, man: Dictionary) -> void:
 		var rec := PackedFloat32Array([0.0])
 		for i in range(1, v.size()):
 			rec.append(rec[-1] + v[i].distance_to(v[i - 1]))
-		var tb := {"pts": v, "w": float(d.w), "nombre": String(d.nombre), "caja": c.grow(float(d.w) + 3.0), "rec": rec, "obst": d.get("obst", []), "f": PackedByteArray(d.get("f", [])), "an": d.get("anillas", []), "mm": null, "cog": 0, "sig": 0, "ya": PackedByteArray()}
+		var tb := {"pts": v, "w": float(d.w), "nombre": String(d.nombre), "destino": String(d.get("destino", "")), "salida": d.get("salida", []), "caja": c.grow(float(d.w) + 3.0), "rec": rec, "obst": d.get("obst", []), "f": PackedByteArray(d.get("f", [])), "an": d.get("anillas", []), "mm": null, "cog": 0, "sig": 0, "ya": PackedByteArray()}
 		if not (tb.an as Array).is_empty():           # anillas que se recogen al pasar
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -181,23 +185,28 @@ func _physics_process(dt: float) -> void:
 		if en >= 0 and idx >= (T[en].pts as PackedVector3Array).size() - 6:
 			_llega(T[en])                     # salió por el final (o voló al mar)
 		elif en >= 0 and p.state != S.AIR:
+			_ult = en                       # un golpe puede sacarlo un instante del canal: se recuerda en cuál iba
+			_ult_t = _reloj
 			en = -1
 		_ant = q
 		return
 	var tb: Dictionary = T[c[0]]
 	var n: int = (tb.pts as PackedVector3Array).size()
 	if int(c[1]) >= n - 3:
-		if en == int(c[0]):
+		if en == int(c[0]) or (_ult == int(c[0]) and _reloj - _ult_t < 5.0):
+			_ult = -1
 			_llega(tb)
 		_ant = q
 		return
+	if en != int(c[0]) and _ult == int(c[0]) and _reloj - _ult_t < 5.0:
+		en = int(c[0])                   # vuelve al mismo canal tras un golpe: sigue la misma bajada
 	if en != int(c[0]):
 		en = int(c[0])
 		_t0 = _reloj
 		golpes = 0
 		_repone(tb)
 		if int(c[1]) < 3:
-			dice("TOBOGÁN · %s — gira para esquivar, salta los troncos" % tb.nombre)
+			dice(("ATAJO a %s — esquiva, coge anillas y salta las rejas" % tb.destino) if String(tb.destino) != "" else ("TOBOGÁN · %s — gira para esquivar, salta los troncos" % tb.nombre))
 	idx = int(c[1])
 	var marca: int = (tb.f as PackedByteArray)[idx] if idx < (tb.f as PackedByteArray).size() else 0
 	if tb.mm:                                  # anillas cerca
@@ -217,6 +226,9 @@ func _physics_process(dt: float) -> void:
 	_turbo -= dt
 	var d: Vector3 = c[3]
 	var side := d.cross(Vector3.UP)
+	if marca == 2 and float(c[4]) > 0.35 and _reloj - _tsalto > 1.5 and p.state in [S.GROUND, S.AIR] and p.horizontal_velocity().dot(d) > 3.0:
+		_lanza(d, q)
+		return
 	if p.state == S.GROUND and p.is_on_floor() and _cd <= 0.0:
 		var hv := d * maxf(p.horizontal_velocity().dot(d), 6.0)
 		p.velocity.x = hv.x
@@ -240,18 +252,20 @@ func _physics_process(dt: float) -> void:
 			_ant = q
 			return
 		if marca == 2 and float(c[4]) > 0.35:                # labio del salto: sale volando (en el aire puede hacer trucos)
-			var vs := d * maxf(p.horizontal_velocity().dot(d), 13.0) + Vector3.UP * 6.2
-			p.velocity = vs
-			p._enter_air("jump")
-			dice("¡SALTO!", 1.2)
-			_ant = q
+			_lanza(d, q)
 			return
-		var sp := move_toward(p.horizontal_velocity().dot(d), V + (5.5 if _turbo > 0.0 else 0.0), (16.0 if _turbo > 0.0 else 9.0) * dt)
+		var sp := move_toward(p.horizontal_velocity().dot(d), (V_ATAJO if String(tb.destino) != "" else V) + (5.5 if _turbo > 0.0 else 0.0), (16.0 if _turbo > 0.0 else 9.0) * dt)
 		var lat := clampf(p.wish_dir().dot(side), -1.0, 1.0) * LADO
 		var hv := d * sp + side * lat
 		p.velocity.x = hv.x
 		p.velocity.z = hv.z
 		_lento = _lento + 1 if (q - _ant).dot(d) < 2.0 * dt and p.state_time > 0.25 else 0
+		if _lento >= 5 and _cd <= 0.0 and _hay_salto(tb, idx):      # se ha quedado delante de las rejas de un salto: sale lanzado igualmente, nadie se queda atrapado
+			_lento = 0
+			golpes += 1
+			_cd = 0.9
+			_lanza(d, q)
+			return
 		if _lento >= 5 and _cd <= 0.0:                       # se ha comido un obstáculo
 			golpes += 1
 			_cd = 0.9
@@ -267,6 +281,20 @@ func _physics_process(dt: float) -> void:
 			golpe.emit(con)
 	_ant = q
 
+func _lanza(d: Vector3, q: Vector3) -> void:
+	p.velocity = d * maxf(p.horizontal_velocity().dot(d), 13.0) + Vector3.UP * 6.2
+	p._enter_air("jump")
+	_tsalto = _reloj
+	dice("¡SALTO!", 1.2)
+	_ant = q
+
+func _hay_salto(tb: Dictionary, i: int) -> bool:
+	var f: PackedByteArray = tb.f
+	for k in range(maxi(i - 7, 0), mini(i + 5, f.size())):
+		if f[k] == 2:
+			return true
+	return false
+
 func _llega(tb: Dictionary) -> void:
 	var seg := _reloj - _t0
 	en = -1
@@ -278,3 +306,14 @@ func _llega(tb: Dictionary) -> void:
 	var est := 1 + (1 if golpes == 0 else 0) + (1 if an > 0 and float(tb.cog) / an >= 0.7 else 0)
 	dice("%s · %.1f s · %s%s · %s · mejor %.1f s" % [tb.nombre, seg, "limpio" if golpes == 0 else "%d golpes" % golpes, " · anillas %d/%d" % [tb.cog, an] if an > 0 else "", "★".repeat(est), mejor], 6.0)
 	bajada.emit(tb.nombre, seg, golpes)
+	var sa: Array = tb.get("salida", [])
+	if sa.size() >= 3:                     # atajo: al llegar sales a la calle en el destino, por la reja
+		var arriba := Vector3(sa[0], float(sa[1]) + 0.25, sa[2])
+		var mira: Vector3 = ObstacleSensor.flat((tb.pts as PackedVector3Array)[-1] - (tb.pts as PackedVector3Array)[-3]).normalized()
+		await get_tree().create_timer(0.9, false).timeout
+		if not is_instance_valid(run) or not is_instance_valid(p):
+			return
+		run.distrito.reparte(arriba, true)
+		run.game.place_player_at(arriba, mira)
+		run.game.camera.snap()
+		dice("ATAJO · %s · %.1f s · %s" % [String(tb.destino) if String(tb.destino) != "" else String(tb.nombre), seg, "★".repeat(est)], 5.0)

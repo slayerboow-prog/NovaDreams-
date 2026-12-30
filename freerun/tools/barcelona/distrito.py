@@ -766,7 +766,7 @@ for l_, _ in EJES:
     for g_ in (d_.geoms if hasattr(d_, 'geoms') else [d_]):
         if g_.geom_type != 'LineString' or g_.length < 8: continue
         o_ = g_.parallel_offset(4.5, 'left'); lin_s += [q for q in (o_.geoms if hasattr(o_, 'geoms') else [o_]) if q.geom_type == 'LineString' and q.length > 8]
-SUB = subsol.nueva(lin_s, zona, suelo, tierra, OC.buffer(2.5), ncol=2, seps=(36, 27)); POZ = SUB.pozos
+SUB = subsol.nueva(lin_s, zona, suelo, tierra, OC.buffer(2.5), ncol=2, seps=(36, 27), maxcol=700); POZ = SUB.pozos
 ACERA = OC.simplify(.5).buffer(3.0, join_style='mitre'); x0, z0, x1, z1 = libre.bounds; CEL = 6.0
 for gx in range(math.floor(x0/CEL), math.ceil(x1/CEL)):
     for gz in range(math.floor(z0/CEL), math.ceil(z1/CEL)):
@@ -1324,6 +1324,47 @@ for v in sorted(base0, key=lambda v: v[8]+v[2]): dr.polygon([((a-bx0)/LAD*N1, (b
 tj = np.array(ti_); ed = Image.fromarray(((tj > -9)*255).astype(np.uint8)); ao = .55*np.array(ed.filter(ImageFilter.GaussianBlur(.9/LAD*N1)))/255.+.45*np.array(ed.filter(ImageFilter.GaussianBlur(7/LAD*N1)))/255.
 Image.fromarray(np.dstack([np.clip((hs+12)/24, 0, 1)*255, np.clip((tj+10)/100, 0, 1)*255, (1-ao)*255]).astype(np.uint8)).save(OUT+'/mapa_alto.png'); print('luces', len(EMI), 'luz máx', luz.max().round(2), 'media en calle', luz[tj < -9].mean().round(3))
 # --- salida
+# ---------------------------------------------------------------- SÚPER TOBOGANES desde las torres más altas (añadido): pasan por encima de tejados y calles y acaban en una piscina en alto
+import supertobo
+def pilar(capa, mat, a, b, r0, r1, n=8, col=(1,1,1), choca=True, niv='detalle'):
+    a, b = np.array(a, float), np.array(b, float); s = sec(*(((a+b)/2)[[0, 2]])); d = (b-a)/np.linalg.norm(b-a); e = np.cross(d, (1,0,0) if abs(d[0]) < .7 else (0,0,1)); e /= np.linalg.norm(e); f = np.cross(d, e); V = []
+    for k in range(n): w = 2*math.pi*(k+.5)/n; o = e*math.cos(w)+f*math.sin(w); V += [tuple(a+o*r0), tuple(b+o*r1)]
+    tr = []
+    for k in range(n): p, q = 2*k, 2*((k+1) % n); tr += [(p, p+1, q), (q, p+1, q+1)]
+    tr += [(1, 2*k+1, 2*k+3) for k in range(1, n-1)]+[(0, 2*k+2, 2*k) for k in range(1, n-1)]; v = np.array(V); t = tr[0]; m = np.cross(v[t[1]]-v[t[0]], v[t[2]]-v[t[0]])
+    if m@(v[t[0]]-(a+b)/2) < 0: tr = [(x, z, y) for x, y, z in tr]
+    add((s, capa, niv, mat), V, tr, col)
+    if choca: COL[s]['convexos'].append([capa]+[round(float(q), 3) for p in V for q in p])
+S1_ = lambda x, z: float(suelo(x, z)); SUPR = lambda x, z: max(float(tope(np.array([[x, z]]))[0]), S1_(x, z))
+SUPF = lambda x, z: (lambda t_, g_: t_ if t_ > g_+1.2 else g_+6.0)(float(tope(np.array([[x, z]]))[0]), S1_(x, z))       # sobre la calle se deja libre la altura de cables, farolas y banderines
+OCT = [(np.array((o[0], o[1])), o[2]) for o in OCU2]+[(np.array(c), 3.4) for c in POZ]; ASC = []; TOBS = []; ZC_ = _prep(zona.buffer(-12)); COLT = [(.10,.36,.55),(.55,.30,.08),(.42,.10,.12)]
+def ascensor(base, top, d, baja=False):
+    b = None
+    for r_ in (3, 6, 9, 13, 18, 25, 34, 45):
+        for s_ in (0, 5, -5, 10, -10, 18, -18):
+            q = np.array(base)+np.array(d)*r_+np.array([-d[1], d[0]])*s_
+            if b is None and tierra(*q) and SUPR(*q)-S1_(*q) < 1.2 and all(math.dist(q, o) > w_+2 for o, w_ in OCT): b = q
+    if b is None: print('   sin sitio para el ascensor'); return
+    OCT.append((b, 3)); OCU2.append((b[0], b[1], 3.0)); y = S1_(*b); ASC.append([round(float(v), 2) for v in ((b[0], y, b[1], top[0], top[1], top[2], d[0], d[1]) if not baja else (top[0], top[1], top[2], b[0], y+.2, b[1], d[0], d[1]))]); caja('parkour', 'detalle', 'cl_luz', (b[0], y+.05, b[1]), (2.3, .10, 2.3), (1, 0), (.15,.45,.5))
+    for sx in (-1, 1):
+        for sz in (-1, 1): caja('parkour', 'detalle', 'cl_aviso', (b[0]+sx*1.15, y+1.4, b[1]+sz*1.15), (.12, 2.8, .12), (1, 0), (.5,.5,.5), True)
+    for sx in (-1, 1): caja('parkour', 'detalle', 'cl_aviso', (b[0]+sx*1.15, y+2.75, b[1]), (.14, .22, 2.4), (1, 0), (.5,.5,.5)); caja('parkour', 'detalle', 'cl_aviso', (b[0], y+2.75, b[1]+sx*1.15), (2.4, .22, .14), (1, 0), (.5,.5,.5))
+    caja('parkour', 'detalle', 'cl_luz', (top[0], top[1]-.1, top[2]), (2.3, .10, 2.3), (1, 0), (.15,.45,.5)); est['ascensores'] += 1
+_tor = sorted([(float(v[8]+v[2]-S1_(*v[0].centroid.coords[0])), v[0]) for v in base0 if v[8]+v[2]-S1_(*v[0].centroid.coords[0]) > 30 and zona.buffer(-25).contains(v[0].centroid)], key=lambda k: -k[0]); _he = []; _rt = random.Random(4); print('torres candidatas', [round(a) for a, _ in _tor[:8]])
+for nt, (a, p) in enumerate(_tor[:8] if os.environ.get('TOBO_CIELO') else []):      # desactivado: un tobogán por el cielo del casco antiguo desentona; la bajada larga va por los colectores
+    c = np.array(p.centroid.coords[0])
+    if len(TOBS) >= 2 or any(math.dist(c, o) < 60 for o in _he): continue
+    b = np.vstack(list(anillos(p))); yt = S1_(*c)+a; Rt = float(np.hypot(*(b-c).T).max())
+    top = max(SUPR(c[0]+math.cos(w_)*r_, c[1]+math.sin(w_)*r_) for w_ in np.arange(0, 6.28, .4) for r_ in (Rt*.5, Rt*.9, Rt+4, Rt+10)); top = min(top, yt+14)
+    ctx = {'rn': _rt, 'C': c, 'Rt': Rt, 'y0': max(yt, top-.6)+1.0, 'ZC': ZC_, 'torre': _prep(p.buffer(4.2)), 'S1': S1_, 'SUP': SUPF, 'SUPP': SUPR, 'esmar': lambda q: False, 'MAR': -99.0, 'OCU': OCT, 'pilar': pilar, 'meta': (zona.centroid.x, zona.centroid.y), 'pend': .5, 'pend_helice': .62, 'vueltas': (2.25, 2.75, 3.25)}
+    r_ = supertobo.haz(_A, ctx, 'Súper tobogán de la torre de %d m' % round(a), COLT[nt % 3], 600)
+    if not r_: print('  torre', round(a), 'm: sin recorrido', dict(supertobo.MOT.most_common(5))); continue
+    d_, P, res = r_; TOBS.append(d_); _he.append(c); OCT += [(np.array((q[0], q[2])), 5.0) for q in P[::2] if q[1]-S1_(q[0], q[2]) < 8]; print('  SÚPER TOBOGÁN torre', round(a), 'm:', round(res['largo']), 'm, vueltas', res['vueltas'], 'saltos', res['saltos'], 'túneles', res['tuneles'], 'caídas', res['caidas'], 'eses', res.get('eses', 0), 'olas', res.get('olas', 0), 'a piscina en alto' if res['piscina'] else 'a tierra', 'obstáculos', len(d_['obst']), 'anillas', len(d_['anillas']))
+    ph = res['phi']; dr = np.array([math.cos(ph), math.sin(ph)]); y0 = ctx['y0']; r0, r1 = max(Rt-9, 2), res['Rh']+supertobo.HW; m_ = c+dr*(r0+r1)/2; caja('parkour', 'detalle', 'cl_tobo', (m_[0], y0-.14, m_[1]), (r1-r0, .28, 6.4), tuple(dr), COLT[nt % 3], True)
+    t_ = c+dr*(res['Rh']-supertobo.HW-2.6); ascensor(c+dr*(Rt+1), [float(t_[0]), y0+.2, float(t_[1])], dr)
+    if res['piscina']:
+        f_ = np.array(P[-1]); df = np.array([math.cos(f_[3]), math.sin(f_[3])]); k_ = np.array([f_[0], f_[2]]); caja('parkour', 'detalle', 'cl_tobo', (k_[0]+df[0]*1.1, f_[1]+.55, k_[1]+df[1]*1.1), (.3, 1.7, supertobo.HW*2+.4), tuple(df), COLT[nt % 3], True)
+        ascensor(k_, [float(k_[0]-df[0]*1.5), float(f_[1])+.1, float(k_[1]-df[1]*1.5)], df, True)
 SUB.construye(_A); est['pozos de alcantarilla'] = len(SUB.pozos); est['galerías (m)'] = round(sum(g.length for g in SUB.L)); est['cisternas'] = len(SUB.cis)
 sectores = sorted(({k[0] for k in G} | set(COL) | set(INST) | set(ROM))-{('f', 'f')}); arr = {}
 for (s, capa, niv, mat), (v, t, c, uv_) in G.items():
@@ -1340,7 +1381,8 @@ man = {'zona': [LA0, LO0, LA1, LO1], 'giro_grados': math.degrees(GIRO), 'cota_ms
        'red': [[round(float(p[0]), 2), round(float(y), 2), round(float(p[1]), 2), k, round(float(w[0]), 3), round(float(w[1]), 3)] for p, y, k, w in red],
        'azoteas': [[round(v[0].representative_point().x, 2), round(v[8]+v[2], 2), round(v[0].representative_point().y, 2), round(v[0].area, 1), v[7]] for v in base0 if v[3] == 0]}
 _r2 = lambda *a: [round(float(q), 2) for q in a]
-man.update({'toboganes': [dict(t, nombre='Colector %d' % (k+1)) for k, t in enumerate(SUB.tob)], 'ascensores': [_r2(*q) for q in SUB.salidas], 'n_ascensores': 0, 'pozos': [_r2(c[0], suelo(*c), c[1], SUB.y(*c)) for c in SUB.pozos], 'cisternas': [_r2(*c) for c in SUB.salas], 'tubos': [_r2(p_[0], y_, p_[1], w_[0], w_[1]) for p_, y_, w_ in SUB.barras]})
+_cer = lambda q: min(man['sitios'], key=lambda w: math.hypot(w['x']-q[0], w['z']-q[2]))['nombre'] if man.get('sitios') else ''
+man.update({'toboganes': TOBS+[dict(t, nombre='Atajo %d' % (k+1), destino=_cer(t['salida']) if 'salida' in t else '') for k, t in enumerate(SUB.tob)], 'ascensores': ASC+[_r2(*q) for q in SUB.salidas], 'n_ascensores': len(ASC), 'pozos': [_r2(c[0], suelo(*c), c[1], SUB.y(*c)) for c in SUB.pozos], 'cisternas': [_r2(*c) for c in SUB.salas], 'tubos': [_r2(p_[0], y_, p_[1], w_[0], w_[1]) for p_, y_, w_ in SUB.barras]})
 json.dump(json.loads(json.dumps(man, default=float)), open(OUT+'/distrito.json', 'w'), ensure_ascii=False, indent=0)
 tr = collections.Counter()
 for (s, capa, niv, mat), g in G.items(): tr[(capa, niv)] += len(g[1])

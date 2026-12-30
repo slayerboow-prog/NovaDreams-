@@ -56,6 +56,17 @@ func _ready() -> void:
 	var ob: Array = r.distrito.man.obras[1]; var pq: Array = r.distrito.man.parques[0]; var cu: Array = r.distrito.man.secretos.claustro
 	V["e_obra"] = [Vector3(ob[0] - 19.0, ob[1] + 11.0, ob[2] - 15.0), Vector3(ob[0], ob[1] + 5.0, ob[2])]
 	V["f_parque"] = [Vector3(pq[0] - pq[3] - 3.0, pq[1] + 5.0, pq[2] + pq[4] + 3.0), Vector3(pq[0] + 1.0, pq[1] + 0.6, pq[2])]
+	if r.distrito.man.has("toboganes") and r.distrito.man.toboganes.size() > 0 and r.distrito.man.toboganes[0].has("entrada"):
+		var td: Dictionary = r.distrito.man.toboganes[0]; var tp: Array = td.p; var en: Array = td.entrada; var e0 := Vector3(en[0], en[1], en[2])
+		V["w_atajo"] = [e0 + Vector3(6.5, 2.6, 5.5), e0 + Vector3(0, 0.2, 0)]
+		var pt := func(k: int) -> Vector3: return Vector3(tp[clampi(k, 0, tp.size() - 1)][0], tp[clampi(k, 0, tp.size() - 1)][1], tp[clampi(k, 0, tp.size() - 1)][2])
+		var ks := -1; var kt := -1
+		for o in td.obst:
+			if o[1] == "salto" and ks < 0: ks = int(float(o[0]) / 2.0)
+			if o[1] == "turbo" and kt < 0: kt = int(float(o[0]) / 2.0)
+		if ks >= 0: V["x_atajo"] = [pt.call(ks - 5) + Vector3(0, 1.5, 0), pt.call(ks + 5) + Vector3(0, 0.9, 0)]
+		if kt >= 0: V["y_atajo"] = [pt.call(kt - 4) + Vector3(0, 1.4, 0), pt.call(kt + 8) + Vector3(0, 0.8, 0)]
+		var sa: Array = td.salida; V["z_atajo"] = [Vector3(sa[0] + 5.0, sa[1] + 2.4, sa[2] + 4.0), Vector3(sa[0], sa[1] + 0.3, sa[2])]
 	if r.distrito.man.has("pozos") and r.distrito.man.pozos.size() > 2:
 		var z0: Array = r.distrito.man.pozos[2]; var pz := Vector3(z0[0], z0[1], z0[2])
 		V["p_boca"] = [pz + Vector3(5.5, 3.2, 5.0), pz + Vector3(0, -0.5, 0)]

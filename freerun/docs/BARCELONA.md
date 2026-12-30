@@ -82,3 +82,12 @@ Pruebas del atleta en la última versión (piloto automático que esquiva con ra
 - `distrito.py` usa ahora `subsol.py` (la misma red del Fòrum): 1.313 m de galerías bajo las calles (a 4,5 m del eje, para no chocar con las farolas), 11 bocas de caída libre, 2 colectores para deslizarse (418 y 172 m) y 3 cisternas. Es añadido, no dato real (capa `subsol`).
 - Corregido en los dos mapas: entre la pared de la galería y el arranque de la bóveda quedaba una rendija por la que se veía la ciudad; las paredes suben ahora por encima de la bóveda.
 - Pruebas (piloto automático): Gòtic pozos 6 de 6 bajan y 6 de 6 vuelven a la calle (antes del cambio de separación, 9 de 9), colectores completos con 7 y 5 golpes, muros 68 carreras 0 dentro/0 caídas, sectores sin huecos, ruta larga completa con los 3 atascos de siempre. Fòrum pozos 6 de 6, muros 100 carreras 0/0, colector 1 completo.
+
+## Atajos subterráneos (sin toboganes por el cielo en el Gòtic)
+
+- Decisión del autor del juego: nada de toboganes a la vista sobre el casco antiguo. El súper tobogán de la torre de la Catedral se probó y se desactivó (`TOBO_CIELO` en `distrito.py` lo vuelve a generar). En el Fòrum siguen los dos de las torres.
+- Los colectores son ahora **atajos**: una reja abierta y discreta en la calle (sin vallas) cae al arranque del canal; al llegar al final el juego te saca solo a la calle en el destino (`salida`, `destino` en el manifiesto).
+- Recorrido con más cosas (`subsol.tobogan(epico=True)`): aceleradores con galones de luz, tramos de anillas en ese, saltos con rampa sobre tres rejas (solo en recta), luces cada 7 m y agua que corre (antes la tapaba una lámina de agua quieta). En las curvas no se ponen obstáculos.
+- `BcnTobogan`: el salto se dispara también si llegas de pie o saltando; si te quedas delante de las rejas sales lanzado; un golpe cerca de la meta ya no anula la llegada.
+- Pruebas (piloto automático): Gòtic Atajo 1 (654 m, entrada y salida a 249 m en línea recta) completo en 64,5 s con 3 golpes; Atajo 2 (170 m, 117 m en línea recta) en 15,1 s con 1 golpe; los dos entran por la reja y salen a la calle. Fòrum: colectores de 418 y 420 m completos en 43,8 y 41,4 s (salida a 372 y 415 m de la entrada). A 14 m/s el piloto se iba contra las paredes en las curvas; se deja en 11 m/s.
+- Pendiente: el Atajo 1 del Gòtic no es más rápido que ir corriendo (da muchas vueltas siguiendo las calles); haría falta un túnel más directo.

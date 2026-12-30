@@ -8,7 +8,7 @@ import collections
 MOT = collections.Counter()
 def compone(rn, C, Rt, y0, c):
     """Un intento de recorrido: lista de [x, y, z, rumbo, curvatura, marca] o None. marca: 1 túnel, 2 labio de salto, 3 acelerador, 4 zona limpia"""
-    Rh = Rt+7.5; sg = rn.choice((-1, 1)); phi = rn.uniform(0, 6.283); vueltas = rn.choice((1.25, 1.75, 2.25, 2.75)); cae = rn.uniform(9.5, 12.5); P = []; y = y0; n = int(vueltas*6.283*Rh/DS); sl = cae/(6.283*Rh); tun = False
+    Rh = Rt+7.5; sg = rn.choice((-1, 1)); phi = rn.uniform(0, 6.283); vueltas = rn.choice(c.get('vueltas', (1.25, 1.75, 2.25, 2.75))); cae = rn.uniform(9.5, 12.5)*c.get('pend_helice', 1.0); PF = c.get('pend', 1.0); P = []; y = y0; n = int(vueltas*6.283*Rh/DS); sl = cae/(6.283*Rh); tun = False
     for i in range(n+1):
         a = phi+sg*i*DS/Rh; q = (C[0]+Rh*math.cos(a), C[1]+Rh*math.sin(a)); P.append([q[0], y, q[1], a+sg*math.pi/2, sg/Rh, 1 if (i*DS) % 70 > 46 else 0]); y -= sl*DS
         if not c['ZC'].contains(Point(q)): MOT['la espiral sale de la zona'] += 1; return None
@@ -35,18 +35,30 @@ def compone(rn, C, Rt, y0, c):
         v = 1
         if t == 'curva':
             R = rn.uniform(17, 32); ang = rn.uniform(.9, 2.4); m = c['meta']; lado = 1 if (math.cos(th)*(m[1]-z)-math.sin(th)*(m[0]-x)) > 0 else -1      # tira hacia el centro del mapa
-            k = (lado if rn.random() < .75 else -lado)/R; s_ = rn.uniform(.14, .24); f = 1 if rn.random() < .35 else 0; res['tuneles'] += f
+            k = (lado if rn.random() < .75 else -lado)/R; s_ = rn.uniform(.14, .24)*PF; f = 1 if rn.random() < .35 else 0; res['tuneles'] += f
             for i in range(int(ang*R/DS)):
                 v = paso(k, s_, f)
                 if v != 1: break
         elif t == 'recta':
             for i in range(rn.randint(6, 12)):
-                v = paso(0, .2, 0)
+                v = paso(0, .2*PF, 0)
                 if v != 1: break
         elif t == 'turbo':
             for i in range(11):
-                v = paso(0, .16, 3 if i < 4 else 0)
+                v = paso(0, .16*PF, 3 if i < 4 else 0)
                 if v != 1: break
+        elif t == 'ese':                                  # eses cerradas: tres curvas seguidas a un lado y a otro
+            res['eses'] = res.get('eses', 0)+1
+            R = rn.uniform(13, 17); lado = rn.choice((-1, 1))
+            for j in range(3):
+                for i in range(int(rn.uniform(.75, 1.05)*R/DS)):
+                    if v == 1: v = paso(lado/R, .15*PF, 0)
+                lado = -lado
+        elif t == 'olas':                                 # montaña rusa: tres lomas seguidas
+            res['olas'] = res.get('olas', 0)+1
+            for j in range(3):
+                for s_ in (-.10, -.16, -.06, .12, .34, .34, .20, .06):
+                    if v == 1: v = paso(0, s_, 0)
         elif t == 'caida':
             res['caidas'] += 1
             for i in range(rn.randint(6, 9)):
@@ -63,11 +75,11 @@ def compone(rn, C, Rt, y0, c):
             if v == 1:
                 P[-1][5] = 2; y -= 2.0
                 for i in range(18):
-                    v = paso(0, .16, 4)
+                    v = paso(0, .16*max(PF, .7), 4)
                     if v != 1: break
         return v
     for _ in range(70):
-        h = y-c['S1'](x, z); op = ['curva', 'curva', 'recta', 'caida', 'salto', 'salto', 'turbo'] if h > 14 else ['curva', 'recta']; v = 0
+        h = y-c['S1'](x, z); op = ['curva', 'curva', 'ese', 'olas', 'caida', 'salto', 'salto', 'turbo', 'recta'] if h > 14 else ['curva', 'recta', 'ese']; v = 0
         for prueba in range(9):                         # si un tramo choca, se deshace y se prueba otro
             t = rn.choice([o for o in op if o != ult or o == 'curva']); g0 = (x, z, th, y, len(P), dict(res)); v = elemento(t)
             if v: ult = t; break
@@ -79,7 +91,7 @@ def compone(rn, C, Rt, y0, c):
             for a_ in range(0, 22, 3):
                 for l in (-HW-1, 0, HW+1):
                     q = (x+math.cos(th)*a_+w[0]*l, z+math.sin(th)*a_+w[1]*l)
-                    if not c['ZC'].contains(Point(q)) or c['esmar'](q) or c['SUP'](*q)-c['S1'](*q) > 1.2: ok = False
+                    if not c['ZC'].contains(Point(q)) or c['esmar'](q) or c.get('SUPP', c['SUP'])(*q)-c['S1'](*q) > 1.2: ok = False
             if ok:
                 for i in range(9): x += math.cos(th)*DS; z += math.sin(th)*DS; P.append([x, y, z, th, 0, 4])
                 res['piscina'] = True; break
@@ -94,7 +106,7 @@ def compone(rn, C, Rt, y0, c):
     A = np.array([p[:3] for p in P]); T = cKDTree(A)
     for i, j in T.query_pairs(8.6):
         if abs(i-j)*DS > 44: MOT['se cruza consigo'] += 1; return None
-    res['largo'] = len(P)*DS; res['nota'] = res['largo']+420*min(res['saltos'], 3)+30*res['tuneles']+40*res['caidas']+(120 if res['mar'] else 0)+60*vueltas; res['vueltas'] = vueltas; res['sg'] = sg; res['phi'] = phi; res['Rh'] = Rh
+    res['largo'] = len(P)*DS; res['nota'] = res['largo']+300*min(res['saltos'], 5)+90*res.get('eses', 0)+90*res.get('olas', 0)+30*res['tuneles']+40*res['caidas']+(120 if res['mar'] else 0)+60*vueltas; res['vueltas'] = vueltas; res['sg'] = sg; res['phi'] = phi; res['Rh'] = Rh
     return P, res
 def haz(A, c, nombre, col, intentos=260):
     rn, C, Rt, y0 = c['rn'], c['C'], c['Rt'], c['y0']; mejor = None

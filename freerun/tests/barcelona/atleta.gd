@@ -530,7 +530,10 @@ func toboganes() -> void:
 		for i in v.size() - 1: largo += v[i].distance_to(v[i + 1])
 		for modo in [1]:
 			if tarde(): break
-			fin.n = ""; con.clear(); tb.golpes = 0; tb.en = -1; var d := ObstacleSensor.flat(v[2] - v[1]).normalized(); await pon(v[1] + Vector3.UP * 0.25, d); var mx := {"i": 0, "sl": 0, "f": 0, "salto": 0, "j": -99}
+			fin.n = ""; con.clear(); tb.golpes = 0; tb.en = -1; var d := ObstacleSensor.flat(v[2] - v[1]).normalized(); var md: Dictionary = man.toboganes[k]; var ent: Array = md.get("entrada", [])
+			if ent.is_empty(): await pon(v[1] + Vector3.UP * 0.25, d)
+			else: await pon(Vector3(ent[0], ent[1] + 0.6, ent[2]), d)          # atajo: se tira por la reja de la calle
+			var mx := {"i": 0, "sl": 0, "f": 0, "salto": 0, "j": -99}
 			var llega := await corre(func(i, f):
 				mx.i = maxi(mx.i, tb.idx); mx.f = f; if p.state == ST.SLIDE: mx.sl += 1
 				if modo == 0 or tb.en != k: return
@@ -561,6 +564,9 @@ func toboganes() -> void:
 				i.jump_pressed = f == mx.j; i.jump_held = f >= mx.j and f - mx.j < 9
 				, 7200, func(): return fin.n != "" or tarde())
 			print("TOBOGAN ", t.nombre, " (", snappedf(largo, 1.0), " m) ", "esquivando" if modo else "sin tocar nada", ": llega ", llega and fin.n != "", " en ", snappedf(fin.s, 0.1), " s de juego, golpes ", con.size(), ", tramo ", mx.i, "/", v.size(), ", deslizando ", int(100.0 * mx.sl / maxf(mx.f, 1)), " % del tiempo, saltos ", mx.salto, " · golpes contra ", con, " · anillas ", t.cog, "/", t.an.size(), " · saltos del recorrido ", Array(t.f).count(2), " · movimientos ", _cuenta(moves), " · acaba en ", p.global_position.snappedf(0.1), " estado ", p.state)
+			if md.has("salida"):               # al final, quieto sobre la placa: aparece en la calle del destino
+				var sa: Array = md.salida; await corre(func(i2, _f3): i2.move = Vector2.ZERO, 240, func(): return p.global_position.distance_to(Vector3(sa[0], sa[1], sa[2])) < 4.0)
+				print("  ATAJO ", t.nombre, " → ", md.get("destino", ""), ": entra por la reja ", not ent.is_empty(), ", sale a la calle ", p.global_position.distance_to(Vector3(sa[0], sa[1], sa[2])) < 4.0, " a ", snappedf(Vector3(ent[0], ent[1], ent[2]).distance_to(Vector3(sa[0], sa[1], sa[2])) if not ent.is_empty() else 0.0, 1.0), " m de la entrada · acaba en ", p.global_position.snappedf(0.1), " estado ", p.state)
 ## pozos: se cae por la boca hasta la galería y se vuelve a subir
 func pozos() -> void:
 	var baja := 0; var sube := 0; var n := 0; var prof := []; var paso: int = maxi(1, man.pozos.size() / 5)
