@@ -93,6 +93,8 @@ func brasero(o: DimObra, p: Vector3, tono := Color(1.0, 0.6, 0.25), talla := 1.0
 	l.omni_range = 9.0 * talla
 	l.position = p + Vector3(0, 1.6 * talla, 0)
 	add_child(l)
+	if _fuegos.size() % 2 == 0:                    # uno de cada dos crepita (de cerca): no hace falta que suenen todos
+		SaltoSonido.en_sitio(l, "amb_fuego", 0.9, 18.0)
 	_fuegos.append({"llamas": llamas, "luz": l, "p": p + Vector3(0, 1.15 * talla, 0), "e": 2.2, "s": talla, "f": _r.randf() * TAU})
 
 ## Chorro que cae (arena, agua, luz): de `p` hacia abajo

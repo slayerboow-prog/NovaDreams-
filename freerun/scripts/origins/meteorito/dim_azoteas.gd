@@ -24,6 +24,7 @@ const LLEGA := 2.4                      # s que tarda el helicóptero en llegar 
 var _llega := 0.0
 var _f3 := 0.0
 var _heli: Node3D
+var _heli_son: AudioStreamPlayer3D
 var _rotor: Node3D
 var _haz: MeshInstance3D
 var _charco: MeshInstance3D
@@ -76,6 +77,9 @@ func levanta() -> void:
 	_haz_fuego()
 	_haz_cubo()
 	_haz_helicoptero()
+	_heli_son = SaltoSonido.en_sitio(_heli, "helicoptero_bucle", 1.4, 140.0)       # se le oye venir y pasar por encima
+	if _heli_son != null:
+		_heli_son.stream_paused = true                 # hasta que aparezca
 	ambiente({"alto": Vector3(0.014, 0.020, 0.070), "medio": Vector3(0.14, 0.085, 0.16), "bajo": Vector3(1.05, 0.46, 0.20), "suelo": Vector3(0.04, 0.03, 0.04),
 		"sol_a": Vector3(0.55, 0.62, -1.0), "sol_a_c": Vector3(0.80, 0.86, 1.0), "sol_a_t": 0.034, "estrellas": 0.85, "nubes": 0.34, "nube_c": Vector3(0.95, 0.46, 0.30)},
 		Color(0.44, 0.48, 0.70), 0.86, Color(0.16, 0.12, 0.14), 0.0016)
@@ -632,6 +636,8 @@ func _empieza_huida(run: SaltoRun) -> void:
 
 ## El helicóptero da vueltas sobre la nave y barre la cubierta con el foco. Si la luz os tiene un segundo, se acabó.
 func _helicoptero(dt: float, p: Vector3, run: SaltoRun) -> void:
+	if is_instance_valid(_heli_son):
+		_heli_son.stream_paused = not _heli.visible
 	var c := Vector3(9.0 * sin(_t * 0.31), -1.8 + sin(_t * 0.8) * 0.6, -166.0 + 10.0 * cos(_t * 0.31))
 	if not _heli.visible:
 		if p.z > -140.8:                                     # aún dentro: solo se le oye

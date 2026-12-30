@@ -381,6 +381,7 @@ func tick(dt: float) -> void:
 	var lp := p - act.position
 	_velo_a = 0.0
 	pelicula.tick(dt)
+	SaltoSonido.agacha(charla.hablando(), dt)
 	act.vive(dt, lp, self)
 	if is_instance_valid(sebas):
 		# cae a tu lado y a la vez que tú: en El Entre y al llegar del cielo a un mundo (si fuera con retraso, se quedaría colgado)
