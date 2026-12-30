@@ -28,6 +28,8 @@ var _cov := {}
 var _negro := 0.0
 var _gj: GestosCine           # la interpretación de quien juega
 var _gs: GestosCine           # y la de Sebas
+var _acto_j: Actuacion        # la actuación de cuerpo entero (capturas de actores) de quien juega; la de Sebas la lleva él
+var _capt := false            # hay una captura puesta
 
 static func campo(mm: float) -> float:
 	return rad_to_deg(2.0 * atan(SENSOR * 0.5 / mm))
@@ -155,6 +157,7 @@ func rueda(nom: String, planos: Array, al_acabar := Callable()) -> void:
 	_sig()
 
 func _sig() -> void:
+	_suelta_capturas()
 	_k += 1
 	_t = 0.0
 	_cov = {}
@@ -292,6 +295,8 @@ func _cubre(p: Dictionary, real: float) -> void:
 			_cov.n = int(_cov.n) + 1
 			_cov.t = 0.0
 			var n := int(_cov.n)
+			if cambia_quien:
+				_capturas(quien)
 			var v := 1 if n % 3 == 0 or texto.length() > 110 else 0     # dos planos medios por cada primer plano; lo importante, de cerca
 			_cov["lt"] = 0.0
 			_cov["reac"] = []
@@ -361,6 +366,9 @@ func _actores() -> void:
 	if not is_instance_valid(run.sebas) or run.sebas.rig == null or run.sebas.rig_j == null:
 		return
 	run.sebas.en_escena = true
+	if run.sebas.rig_j.human != null and "acto" in run.sebas.rig_j.human:
+		_acto_j = Actuacion.new()
+		run.sebas.rig_j.human.acto = _acto_j
 	for q: Array in [[run.sebas.rig_j, "j"], [run.sebas.rig, "s"]]:
 		var rig: BodyRig = q[0]
 		if rig.human == null or rig.human.skeleton == null:
@@ -382,6 +390,8 @@ func _fuera_actores() -> void:
 			g.queue_free()
 	_gj = null
 	_gs = null
+	_suelta_capturas()
+	_acto_j = null
 	if is_instance_valid(run.sebas):
 		run.sebas.en_escena = false
 	if is_instance_valid(AtletaMirada.mio):
@@ -414,6 +424,17 @@ func _actua(quien: String, texto: String, miran: Variant, senala: String, gesto 
 	var punto: Variant = (miran as Callable).call() if miran is Callable else miran
 	var habla_j := quien == "MÁXIMO" or quien == "TÚ"
 	var habla_s := quien == "SEBASTIÁN"
+	if _capt:
+		# con una captura de actor puesta, el cuerpo ya actúa: mis gestos se apartan (queda la mirada y la cara)
+		for g: GestosCine in [_gj, _gs]:
+			g.habla = 0.0
+			g.escucha = 0.0
+			g.gira = 0.0
+			g.postura = ""
+			g.niega = 0.0
+			g.senala = null
+		_caras(quien, texto, punto, cj, cs)
+		return
 	_gj.habla = 1.0 if habla_j else 0.0
 	_gs.habla = 1.0 if habla_s else 0.0
 	_gj.escucha = 1.0 if habla_s else 0.0
@@ -438,6 +459,12 @@ func _actua(quien: String, texto: String, miran: Variant, senala: String, gesto 
 		_gs.habla *= 0.55
 	_gj.senala = punto if senala == "j" and punto is Vector3 else null
 	_gs.senala = punto if senala == "s" and punto is Vector3 else null
+	_caras(quien, texto, punto, cj, cs)
+
+## Los ojos y la cara de cada uno: adónde miran y cómo reacciona quien escucha
+func _caras(quien: String, texto: String, punto: Variant, cj: Vector3, cs: Vector3) -> void:
+	var habla_j := quien == "MÁXIMO" or quien == "TÚ"
+	var habla_s := quien == "SEBASTIÁN"
 	var mj: AtletaMirada = run.sebas.rig_j.human.mirada if run.sebas.rig_j != null and run.sebas.rig_j.human != null else null
 	var ms := run.sebas.mirada
 	if is_instance_valid(mj):
@@ -456,3 +483,37 @@ func _reaccion(texto: String) -> Array:
 	if texto.length() > 90:
 		return [0.0, 0.0, 0.1, 0.35]
 	return [0.0, 0.18, 0.15, 0.0]
+
+## Capturas de actores para la conversación: quien habla explica con las manos, quien escucha atiende y contesta con
+## algún gesto. De cuerpo entero, cada uno en su sitio y vuelto hacia el otro.
+func _capturas(quien: String) -> void:
+	if _acto_j == null or not is_instance_valid(run.sebas) or not run.sebas.has_method("actua"):
+		return
+	var habla_j := quien == "MÁXIMO" or quien == "TÚ"
+	if not habla_j and quien != "SEBASTIÁN":
+		return
+	if not _cov.has("pj"):
+		_cov["pj"] = j()
+		_cov["ps"] = s()
+	var pj: Vector3 = _cov.pj
+	var ps: Vector3 = _cov.ps
+	var hacia := ps - pj
+	hacia.y = 0.0
+	if hacia.length() < 0.3:
+		return
+	# no del todo de frente: tres cuartos, abiertos hacia donde miraban, como se habla de pie con alguien al lado
+	var f := frente()
+	var dj := (hacia.normalized() * 0.75 + f * 0.25).normalized()
+	var ds := (-hacia.normalized() * 0.75 + f * 0.25).normalized()
+	_acto_j.pon("habla_explica" if habla_j else "habla_escucha", pj, dj)
+	run.sebas.actua("habla_escucha" if habla_j else "habla_explica", ps, ds)
+	_capt = true
+
+func _suelta_capturas() -> void:
+	if not _capt:
+		return
+	_capt = false
+	if _acto_j != null:
+		_acto_j.para()
+	if is_instance_valid(run.sebas) and "acto" in run.sebas and run.sebas.acto != null:
+		run.sebas.acto.para()
