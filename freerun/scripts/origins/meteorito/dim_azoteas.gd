@@ -11,8 +11,21 @@ const TERRADOS := [[8.0, -12.0, 0.0], [-12.3, -18.0, 0.0], [-20.6, -26.0, 0.0], 
 	[-60.6, -76.0, -0.8], [-76.0, -92.0, 0.1], [-94.4, -110.0, 0.1], [-110.0, -116.0, -0.5]]
 const CRATER := Vector3(0.0, -4.0, -127.0)      # donde está el cubo
 const DE := Vector3(-150.0, 250.0, -470.0)      # de dónde viene el meteorito: de frente, alto y un poco a la izquierda
+const PUERTA := Vector3(0.0, -8.6, -193.0)     # la puerta de la escalera por la que se escapan
+const ZONA := [-153.0, -175.0]                  # entre estas z barre el foco del helicóptero
+const R_FOCO := 3.1
 const VUELO := 3.4                              # lo que tarda en cruzar el cielo
-var fase := 0                           # 0 entrenando · 1 el meteorito en el aire · 2 ha caído · 3 cubo encontrado
+var fase := 0                           # 0 entrenando · 1 el meteorito en el aire · 2 ha caído · 3 cubo encontrado · 4 la huida · 5 a salvo
+var foco := Vector3.ZERO                # dónde da ahora el foco del helicóptero (en las medidas de este mundo)
+var _visto := 0.0
+const LLEGA := 2.4                      # s que tarda el helicóptero en llegar (con su plano)
+var _llega := 0.0
+var _f3 := 0.0
+var _heli: Node3D
+var _rotor: Node3D
+var _haz: MeshInstance3D
+var _charco: MeshInstance3D
+var _luz_foco: SpotLight3D
 var _t := 0.0
 var _mt := -1.0
 var _bola: MeshInstance3D
@@ -29,21 +42,25 @@ func levanta() -> void:
 	titulo = "BARCELONA · EL EIXAMPLE"
 	meta = "Sigue la línea por las azoteas"
 	suelo_de = "losa"
-	caida = -9.0
-	salida = Vector3(0.0, CRATER.y, CRATER.z + 1.5)
-	controles = [[Vector3(0, 0.05, 3.0), Vector3.FORWARD], [Vector3(0, -0.35, -43.0), Vector3.FORWARD], [Vector3(0, 0.15, -79.0), Vector3.FORWARD], [Vector3(0, 0.15, -97.0), Vector3.FORWARD]]
-	ruta = [Vector2(0, -11), Vector2(0, -27), Vector2(0, -41), Vector2(0, -59), Vector2(0, -77), Vector2(0, -95), Vector2(0, -111), Vector2(0, -117), Vector2(0, -124)]
+	caida = -15.0
+	salida = Vector3(0.0, PUERTA.y, PUERTA.z + 1.5)
+	controles = [[Vector3(0, 0.05, 3.0), Vector3.FORWARD], [Vector3(0, -0.35, -43.0), Vector3.FORWARD], [Vector3(0, 0.15, -79.0), Vector3.FORWARD], [Vector3(0, 0.15, -97.0), Vector3.FORWARD],
+		[Vector3(0, -3.95, -132.0), Vector3.FORWARD], [Vector3(0, -8.15, -152.0), Vector3.FORWARD], [Vector3(0, -8.55, -181.0), Vector3.FORWARD]]
+	ruta = [Vector2(0, -11), Vector2(0, -27), Vector2(0, -41), Vector2(0, -59), Vector2(0, -77), Vector2(0, -95), Vector2(0, -111), Vector2(0, -117), Vector2(0, -124), Vector2(0, -127.5),
+		Vector2(0, -137), Vector2(0, -142), Vector2(0, -150), Vector2(0, -177), Vector2(0, -190)]
 	_r.seed = 20261229
 	o = DimObra.new(self)
 	for i in TERRADOS.size():
 		_terrado(TERRADOS[i], i)
 	_pasos()
 	_edificio_del_crater()
+	_huida()
 	_ciudad()
 	tris = o.acaba()
 	_haz_meteorito()
 	_haz_fuego()
 	_haz_cubo()
+	_haz_helicoptero()
 	ambiente({"alto": Vector3(0.008, 0.012, 0.040), "medio": Vector3(0.035, 0.040, 0.095), "bajo": Vector3(0.34, 0.19, 0.11), "suelo": Vector3(0.02, 0.02, 0.03),
 		"sol_a": Vector3(0.55, 0.62, -1.0), "sol_a_c": Vector3(0.80, 0.86, 1.0), "sol_a_t": 0.034, "estrellas": 1.0, "nubes": 0.30, "nube_c": Vector3(0.34, 0.24, 0.22)},
 		Color(0.44, 0.48, 0.70), 0.86, Color(0.16, 0.12, 0.14), 0.0016)
@@ -151,7 +168,10 @@ func _edificio_del_crater() -> void:
 	o.b(-SEMI, -26.0, -138.0, SEMI, -4.5, -110.0, "revoco", false, Color(0.5, 0.47, 0.46))
 	for s: float in [-1.0, 1.0]:
 		o.b(s * SEMI - 0.15 * (s + 1.0), -4.0, -138.0, s * SEMI + 0.15 * (1.0 - s), 0.6, -116.0, "revoco", true, quemado * 1.8)
-	o.b(-SEMI, -4.0, -138.3, SEMI, 0.6, -138.0, "revoco", true, quemado * 1.8)
+	# la pared del fondo, reventada: por ese boquete se sale al andamio
+	o.b(-SEMI, -4.0, -138.3, -1.2, 0.6, -138.0, "revoco", true, quemado * 1.8)
+	o.b(1.2, -4.0, -138.3, SEMI, 0.6, -138.0, "revoco", true, quemado * 1.8)
+	o.b(-1.2, -1.7, -138.3, 1.2, 0.6, -138.0, "revoco", true, quemado * 1.8)
 	o.b(-SEMI, -4.0, -116.0, SEMI, -1.0, -115.7, "revoco", true, quemado * 1.8)
 	# la rampa de cascotes: del canto del terrado al piso de abajo (3,5 m en 7 m)
 	var ang := -atan2(3.5, 7.0)
@@ -163,6 +183,8 @@ func _edificio_del_crater() -> void:
 		if absf(p.x) < 1.4:
 			continue                                   # el centro de la rampa queda limpio para bajar
 		o.caja(p, Vector3(_r.randf_range(0.3, 0.9), _r.randf_range(0.2, 0.6), _r.randf_range(0.3, 0.9)), "sillar" if k % 3 else "ladrillo", false, quemado * _r.randf_range(1.4, 2.6), Basis.from_euler(Vector3(_r.randf(), _r.randf(), _r.randf()) * 1.2))
+	luz(Vector3(0, -2.0, -130.0), Color(1.0, 0.6, 0.36), 1.6, 12.0)
+	luz(Vector3(0, -2.6, -137.0), Color(0.8, 0.86, 1.0), 1.2, 7.0)
 	# vigas caídas y cascotes en el piso
 	for k in 7:
 		var a := _r.randf_range(-0.9, 0.9)
@@ -310,10 +332,14 @@ func _haz_cubo() -> void:
 	_cubo.add_child(halo)
 
 func rehace() -> void:
+	_visto = 0.0
+	_llega = 0.0
 	if fase == 1:                                  # si cae durante el vuelo, el meteorito ya ha caído cuando vuelve
 		_cae(null)
 
 func marca() -> Variant:
+	if fase >= 4:
+		return position + PUERTA + Vector3(0, 1.0, 0)
 	if fase >= 2:
 		return position + CRATER + Vector3(0, 1.0, 0)
 	return position + Vector3(0, 0.6, -44.0)
@@ -341,13 +367,30 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 				run.charla.di("m_crater")
 			if fase == 2 and p.distance_to(CRATER) < 2.4 and p.y < CRATER.y + 1.0:
 				fase = 3
+				_f3 = 0.0
 				run.charla.di("m_cubo", true)
 				run.hud.objective("EL CUBO", "Lo habéis encontrado")
 				run.destello(0.5, 0.8)
 				run.son("cubo", ["chime", 1.0, 0.6])
+			if fase == 3:
+				_f3 += dt
+				if _f3 > 4.0 and not run.charla.hablando() or _f3 > 14.0:
+					_empieza_huida(run)
+		4:
+			_arde(dt)
+			_helicoptero(dt, p, run)
+			if p.distance_to(PUERTA) < 2.6:
+				fase = 5
+				run.charla.di("m_casa", true)
+				run.hud.objective("A SALVO", "Escaleras abajo, con el cubo")
+				run.son("a_salvo", ["chime", 0.9, 0.9])
 				run.termina()
+		5:
+			_arde(dt)
+			_helicoptero(dt, p, null)
 	_cubo.rotation.y = _t * 0.6
 	_cubo.position.y = CRATER.y + 0.34 + sin(_t * 1.7) * 0.05
+	_cubo.visible = fase in [2, 3]                 # después lo llevan ellos
 
 ## El meteorito cruza el cielo: la cámara lo sigue, el tiempo se frena y toda la ciudad se tiñe de naranja
 func _vuela(dt: float, p: Vector3, run: SaltoRun) -> void:
@@ -406,3 +449,163 @@ func _arde(dt: float) -> void:
 		h.position = Vector3(u * 16.0 + sin(i * 3.1) * 2.0, 4.0 + u * 46.0, u * 9.0)
 		h.scale = Vector3.ONE * (0.6 + u * 2.6)
 		(h.material_override as StandardMaterial3D).albedo_color.a = sin(u * PI) * 0.45
+
+# ------------------------------------------------------------------ la huida
+
+## Por dónde se escapan: el andamio de la fachada de atrás, la nave de abajo con sus lucernarios y el terrado de la escalera
+func _huida() -> void:
+	var tabla := Color(0.80, 0.62, 0.42)
+	var gris := Color(0.60, 0.58, 0.58)
+	# andamio: tres plataformas que bajan de 1,4 en 1,4 m
+	var pl := [[-138.3, -141.6, -4.0], [-141.6, -145.6, -5.4], [-145.6, -149.6, -6.8]]
+	for q: Array in pl:
+		o.b(-2.4, float(q[2]) - 0.12, q[1], 2.4, q[2], q[0], "madera", true, tabla * _r.randf_range(0.8, 1.0))
+		for sx: float in [-2.45, 2.45]:
+			o.b(sx - 0.04, q[2], q[1], sx + 0.04, float(q[2]) + 1.0, q[0], "hierro", true)           # barandilla: nadie se cae por los lados
+			o.barra(Vector3(sx, -26.0, q[0]), Vector3(sx, float(q[2]) + 2.0, q[0]), 0.03, "hierro", false)
+		o.barra(Vector3(-2.45, float(q[2]) + 2.0, q[0]), Vector3(2.45, float(q[2]) + 2.0, q[0]), 0.03, "hierro", false)
+		o.barra(Vector3(-2.45, float(q[2]) + 0.1, q[0]), Vector3(2.45, float(q[2]) + 1.9, q[0]), 0.02, "hierro", false)
+	for q: Array in pl:                                    # un foco de obra en cada plataforma
+		o.caja(Vector3(2.2, float(q[2]) + 1.7, float(q[0]) - 0.3), Vector3(0.22, 0.16, 0.10), "luz", false, DimObra.brillo(Color(1.0, 0.86, 0.6), 2.6))
+		luz(Vector3(1.6, float(q[2]) + 1.6, float(q[0]) - 1.2), Color(1.0, 0.82, 0.56), 1.7, 7.5)
+	# la nave: cubierta ancha con dos lucernarios bajos que cruzan (0,6 m)
+	o.b(-SEMI, -8.7, -176.0, SEMI, -8.2, -149.6, "losa", true, gris)
+	o.b(-SEMI, -26.0, -176.0, SEMI, -8.7, -149.6, "ladrillo", false, Color(0.5, 0.36, 0.30))
+	for z: float in [-158.0, -168.0]:
+		o.b(-SEMI + 0.4, -8.2, z - 0.45, SEMI - 0.4, -7.6, z + 0.45, "revoco", true, gris * 0.9)
+		o.caja(Vector3(0, -7.56, z), Vector3(SEMI * 2.0 - 1.2, 0.05, 0.7), "luz", false, DimObra.brillo(Color(0.75, 0.86, 1.0), 0.9))
+		for sx: float in [-3.0, 3.0]:
+			luz(Vector3(sx, -6.6, z), Color(0.70, 0.82, 1.0), 1.1, 8.0)
+	for s: float in [-1.0, 1.0]:
+		o.b(s * SEMI - 0.15 * (s + 1.0), -8.2, -176.0, s * SEMI + 0.15 * (1.0 - s), -7.3, -149.6, "revoco", true, gris)
+	# patio de 2,6 m y el terrado de la escalera
+	_patio(-176.0, -178.6, -8.4)
+	o.b(-SEMI, -9.1, -200.0, SEMI, -8.6, -178.6, "ladrillo", true, Color(0.95, 0.58, 0.45))
+	o.b(-SEMI, -26.0, -200.0, SEMI, -9.1, -178.6, "revoco", false, Color(0.56, 0.52, 0.5))
+	for s: float in [-1.0, 1.0]:
+		o.b(s * SEMI - 0.15 * (s + 1.0), -8.6, -200.0, s * SEMI + 0.15 * (1.0 - s), -7.5, -178.6, "revoco", true, gris)
+	o.b(-SEMI, -8.6, -200.3, SEMI, -7.5, -200.0, "revoco", true, gris)
+	# la caseta de la escalera, con la puerta abierta y luz dentro
+	o.b(-1.6, -8.6, -198.6, 1.6, -6.0, -195.2, "revoco", true, gris * 1.05)
+	o.b(-1.75, -6.0, -198.75, 1.75, -5.88, -195.05, "losa", false)
+	o.caja(Vector3(0, -7.55, -195.18), Vector3(1.0, 2.1, 0.04), "luz", false, DimObra.brillo(Color(1.0, 0.80, 0.50), 1.5))
+	luz(Vector3(0, -7.0, -193.6), Color(1.0, 0.76, 0.46), 2.0, 9.0)
+	for k in 5:                                            # trastos del terrado, a los lados
+		var x := (1.0 if k % 2 else -1.0) * _r.randf_range(3.4, 5.0)
+		var z := -181.0 - k * 3.2
+		o.b(x - 0.5, -8.6, z - 0.4, x + 0.5, -7.8, z + 0.4, "hierro", true, Color(3.2, 3.3, 3.5))
+
+func _haz_helicoptero() -> void:
+	_heli = Node3D.new()
+	_heli.visible = false
+	add_child(_heli)
+	var k := DimObra.new(_heli)
+	var negro := Color(0.5, 0.55, 0.7)
+	k.caja(Vector3(0, 0, 0), Vector3(1.9, 1.7, 4.4), "hierro", false, negro)                 # cabina
+	k.caja(Vector3(0, 0.3, 4.4), Vector3(0.5, 0.5, 4.6), "hierro", false, negro)             # cola
+	k.caja(Vector3(0, 1.1, 6.6), Vector3(0.14, 1.6, 0.7), "hierro", false, negro)
+	k.caja(Vector3(0, -0.2, -2.0), Vector3(1.5, 0.9, 0.6), "luz", false, DimObra.brillo(Color(0.5, 0.7, 1.0), 0.25))     # cristal
+	for sx: float in [-1.0, 1.0]:
+		k.caja(Vector3(sx * 1.0, -1.25, 0), Vector3(0.1, 0.1, 3.6), "hierro", false, negro)     # patines
+	k.caja(Vector3(0.0, -0.95, -1.6), Vector3(0.5, 0.4, 0.5), "luz", false, DimObra.brillo(Color(1.0, 1.0, 0.95), 3.0))   # el foco
+	k.caja(Vector3(1.0, 0.2, 0.0), Vector3(0.12, 0.12, 0.12), "luz", false, DimObra.brillo(Color(0.2, 1.0, 0.3), 2.0))
+	k.caja(Vector3(-1.0, 0.2, 0.0), Vector3(0.12, 0.12, 0.12), "luz", false, DimObra.brillo(Color(1.0, 0.15, 0.15), 2.0))
+	k.acaba()
+	_rotor = Node3D.new()
+	_rotor.position = Vector3(0, 1.1, 0)
+	_heli.add_child(_rotor)
+	var kr := DimObra.new(_rotor)
+	kr.caja(Vector3.ZERO, Vector3(10.4, 0.05, 0.36), "hierro", false, negro)
+	kr.caja(Vector3.ZERO, Vector3(0.36, 0.05, 10.4), "hierro", false, negro)
+	kr.acaba()
+	# el haz: un cono de luz del helicóptero al suelo, y el charco de luz donde da
+	_haz = MeshInstance3D.new()
+	var cono := CylinderMesh.new()
+	cono.top_radius = 0.25
+	cono.bottom_radius = R_FOCO
+	cono.height = 1.0
+	cono.radial_segments = 20
+	cono.cap_top = false
+	cono.cap_bottom = false
+	_haz.mesh = cono
+	var mh := StandardMaterial3D.new()
+	mh.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mh.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mh.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mh.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mh.albedo_color = Color(0.85, 0.92, 1.0, 0.17)
+	mh.disable_fog = true
+	_haz.material_override = mh
+	_haz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_haz.visible = false
+	add_child(_haz)
+	_charco = _mota(R_FOCO * 2.7, Color(0.92, 0.96, 1.0, 0.85))
+	(_charco.material_override as StandardMaterial3D).billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
+	_charco.rotation.x = -PI * 0.5
+	_charco.visible = false
+	_luz_foco = SpotLight3D.new()
+	_luz_foco.light_color = Color(0.86, 0.92, 1.0)
+	_luz_foco.light_energy = 9.0
+	_luz_foco.spot_range = 60.0
+	_luz_foco.spot_angle = 14.0
+	_luz_foco.visible = false
+	add_child(_luz_foco)
+
+func _empieza_huida(run: SaltoRun) -> void:
+	fase = 4
+	_visto = 0.0
+	env.ambient_light_energy = 1.2
+	meta = "Que no os coja la luz"
+	run.tiembla(0.4, 1.4)
+	run.son("helicoptero", ["whoosh", 0.9, 0.35])
+	run.charla.di("m_huida", true)
+	run.hud.objective("LA HUIDA", "Por el boquete del fondo y andamio abajo. Que no os coja el foco")
+	run.titulo.muestra("LA HUIDA")
+
+## El helicóptero da vueltas sobre la nave y barre la cubierta con el foco. Si la luz os tiene un segundo, se acabó.
+func _helicoptero(dt: float, p: Vector3, run: SaltoRun) -> void:
+	var c := Vector3(9.0 * sin(_t * 0.31), -1.8 + sin(_t * 0.8) * 0.6, -166.0 + 10.0 * cos(_t * 0.31))
+	if not _heli.visible:
+		if p.z > -140.8:                                     # aún dentro: solo se le oye
+			return
+		_heli.visible = true                                 # al salir al andamio, aparece
+		_haz.visible = true
+		_charco.visible = true
+		_luz_foco.visible = true
+		_llega = LLEGA
+	if _llega > 0.0:                                         # llega desde lejos, por encima de la ciudad, y la cámara lo mira
+		_llega = maxf(_llega - dt / maxf(Engine.time_scale, 0.05), 0.0)
+		var u := 1.0 - pow(_llega / LLEGA, 2.0)
+		c = Vector3(60.0, 22.0, -250.0).lerp(c, u)
+		if run != null and run._at.is_empty():
+			Engine.time_scale = 0.6
+			run.camara(position + Vector3(p.x + 0.9, p.y + 1.35, minf(p.z + 2.2, -138.9)), position + c.lerp(p + Vector3(0, 1.4, -8.0), 0.22), 74.0, 5.0, dt)
+		if _llega <= 0.0:
+			Engine.time_scale = 1.0
+			if run != null:
+				run.camara_fuera()
+	_heli.position = c
+	_heli.rotation.y = atan2(-(9.0 * 0.31 * cos(_t * 0.31)), 12.0 * 0.31 * sin(_t * 0.31)) + PI
+	_heli.rotation.z = 0.12 * sin(_t * 0.31)
+	_rotor.rotation.y = _t * 21.0
+	foco = Vector3(4.6 * sin(_t * 0.85), -8.2, lerpf(ZONA[0], ZONA[1], 0.5 + 0.42 * sin(_t * 0.33)))
+	var de := c + Vector3(0, -1.0, -1.6)
+	_haz.position = (de + foco) * 0.5
+	var d := foco - de
+	var ey := -d.normalized()                                # el eje del cono: del suelo al helicóptero (la boca estrecha, arriba)
+	var ex := ey.cross(Vector3.FORWARD).normalized()
+	_haz.basis = Basis(ex, ey * d.length(), ex.cross(ey))
+	_charco.position = foco + Vector3(0, 0.03, 0)
+	_luz_foco.position = de
+	_luz_foco.look_at(position + foco, Vector3.RIGHT)
+	if run == null:
+		return
+	var dentro := p.z < ZONA[0] + 3.5 and p.z > ZONA[1] - 3.5 and Vector2(p.x - foco.x, p.z - foco.z).length() < R_FOCO
+	_visto = _visto + dt if dentro else maxf(_visto - dt * 0.7, 0.0)
+	if dentro:
+		run.velo(clampf(_visto / 1.0, 0.0, 1.0) * 0.5, Color(1.0, 1.0, 1.0))
+		run.hud.hint("¡Sal de la luz!")
+	if _visto > 1.0:
+		_visto = 0.0
+		run.hud.flash("OS HAN VISTO")
+		run.caido()

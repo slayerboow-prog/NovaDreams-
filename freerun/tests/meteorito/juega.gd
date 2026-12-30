@@ -48,7 +48,7 @@ func _ready() -> void:
 	var cayo := 0
 	var vio := false
 	var fases := {}
-	while f < 60 * 150 and not run._hecho and quieto < 60 * 10:
+	while f < 60 * 240 and not run._hecho and quieto < 60 * 14:
 		await get_tree().physics_frame
 		f += 1
 		if graba:
@@ -62,7 +62,7 @@ func _ready() -> void:
 			fases[az.fase] = f
 			print("  fase %d a los %.1f s (fotograma %d)" % [az.fase, f / 60.0, f])
 		vio = vio or az.fase == 1
-		quieto = quieto + 1 if pl.global_position.distance_to(antes) < 0.02 and az.fase != 3 else 0
+		quieto = quieto + 1 if pl.global_position.distance_to(antes) < 0.02 and not az.fase in [3, 5] else 0
 		antes = pl.global_position
 		if run.falls != cayo:
 			cayo = run.falls
@@ -72,9 +72,10 @@ func _ready() -> void:
 			var lp := pl.global_position - run.act.position
 			print("  … %d s  (%.1f, %.1f, %.1f)  %s  caídas %d  fase %d" % [f / 60, lp.x, lp.y, lp.z, PlayerController.STATE_NAMES[pl.state], run.falls, az.fase])
 	check("El meteorito cruza el cielo a media carrera", vio)
-	check("Llega al cubo, al fondo del cráter", az.fase == 3, "fase %d" % az.fase)
+	check("Llega al cubo, al fondo del cráter", fases.has(3), "fase %d" % az.fase)
+	check("Escapa andamio abajo y cruza bajo el helicóptero hasta la puerta", az.fase == 5, "fase %d, vistos %d" % [az.fase, run.falls])
 	check("La misión se da por completada y se guarda", run._hecho and bool(SaltoRun.hecho_de(MeteoritoRun.REG_M).get("done", false)), "%.0f s de juego" % (f / 60.0))
-	check("El piloto la pasa sin atascarse", run.falls <= 3, "%d caídas" % run.falls)
+	check("El piloto la pasa sin atascarse", run.falls <= 4, "%d caídas o veces visto" % run.falls)
 	check("Nunca se estampa: las bajadas son de verdad", not estados.has("Caída"), str(estados.keys()))
 	print("%d bien, %d mal" % [bien, mal])
 	get_tree().quit(1 if mal > 0 else 0)
@@ -99,6 +100,14 @@ func _maneja(i: InputIntent, _x: int) -> void:
 		meta = r[_i]
 		if Vector2(lp.x, lp.z).distance_to(meta) < 0.9:
 			_i += 1
+	var az := run.act as DimAzoteas
+	if az.fase < 4 and lp.z < -126.5:
+		return                                           # con el cubo delante, espera a que acaben de hablar
+	if az.fase == 4 and lp.z < DimAzoteas.ZONA[0] + 4.0 and lp.z > DimAzoteas.ZONA[1] - 2.0:
+		# bajo el helicóptero: por el lado contrario al foco; y si el foco está justo delante, espera
+		meta = Vector2(-4.3 if az.foco.x > 0.0 else 4.3, lp.z - 4.0)
+		if absf(az.foco.z - (lp.z - 3.0)) < 4.5 and absf(az.foco.x - meta.x) < 5.0:
+			meta = Vector2(meta.x, lp.z + 0.2)
 	var d := meta - Vector2(lp.x, lp.z)
 	if d.length() > 0.05:
 		d = d.normalized()
