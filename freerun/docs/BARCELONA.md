@@ -178,3 +178,28 @@ Medido en un ordenador sin tarjeta gráfica, en modo móvil; **no hay medidas de
 - **Sombra del atleta** (`BcnSombra`): mancha suave a sus pies, orientada con el sol; con las sombras del motor apagadas parecía flotar.
 - **Pantalla de carga** (`BcnCarga`): levanta el barrio, lee los sectores de alrededor (14 sectores o 70 MB como mucho en el móvil) y dibuja una vez cada material y cada pieza, para que se preparen antes de jugar. `BcnDistrito` recuerda los últimos sectores visitados.
 - Prueba: `tests/barcelona/carga.tscn -- --lugar=rambla --movil [--directo]` compara los tirones del primer paseo con y sin la pantalla de carga. Los milisegundos son de un ordenador sin tarjeta gráfica: sirven para comparar, no dicen cómo va en un iPhone.
+
+## Cámaras tapiadas (paredes de madera que se rompen con mortal y patada)
+
+- 81 sitios posibles y tres casetas cada vez, **sorteadas** al entrar en el barrio (`BcnTapiados`, sitios en `assets/barcelona/tapiados.json`). Están **añadidas para jugar**: no son edificios reales. La puerta es una `ParedRompible`: solo cede con un mortal y la patada.
+- Dentro hay una pieza de trencadís (100 monedas; con las 21, 500 más) y, pintado en la pared, hacia dónde y a cuántos metros queda la siguiente. Se guarda cuántas piezas se tienen de cada barrio (hasta tres); con las tres, cada caseta da 20 monedas.
+- Los sitios los busca `tools/barcelona/busca_tapiados.tscn -- --abierto --lugar=…`: suelo llano, fuera de la calzada y a más de 7 m del borde, sin tapar tiendas, portales, pozos ni vías, con paso alrededor y 7 m de carrera. Hay que repetirlo si se regenera un barrio.
+- Prueba jugada: `tests/barcelona/tapiados.tscn -- --lugar=rambla --movil` (con `XDG_DATA_HOME` limpio): corriendo no se pasa, con mortal y patada se rompe, se entra, se coge la pieza y al volver salen otras. Juega todos los sitios posibles.
+
+## Por qué iba a 15 imágenes por segundo en el iPhone (30-h) y qué se ha cambiado
+
+Contado en el navegador imitando un iPhone (`tools/barcelona/mide_web.js`), Arc de Triomf. Son órdenes de dibujo por imagen; **no hay medida de un iPhone real**.
+
+| | 30-h | ahora |
+|---|---|---|
+| Ciudad y atleta | unas 408 | unas 160 |
+| Mandos e interfaz | 195 | unas 57, y los mandos aparte como mucho 20 veces por segundo |
+
+- **Pasada de profundidad** (`project.godot`, `driver/depth_prepass/enable` en `mobile`, `web_ios` y `web_android`): Godot dibujaba todo dos veces. La quita solo en Apple, pero Safari esconde la marca de la gráfica. Afecta a todo el juego.
+- **Lejanía unida** (`j_base.scn`, `tools/barcelona/junta_bases.tscn`): una malla por material para todo el barrio (La Rambla, de 569 a 23). Hay que repetirlo si se regenera un barrio, y después `preajustes.py`.
+- **Mandos táctiles en una imagen** (`HudCache`): solo se repintan cuando cambian.
+- **Filtros a pantalla completa** (desenfoque de velocidad y nitidez de la cámara): apagados en Barcelona en el móvil. Leían 3 megapíxeles y el desenfoque dejaba dobles imágenes al correr.
+- **Sin cálculo de ocultación** en el móvil: con la lejanía unida no compensa.
+- **La nitidez solo baja si sirve de algo**: se prueba un escalón y, si no va un 8 % más rápido, se devuelve (`Game._tick_resolution`).
+- **Congelones**: la pantalla de carga lee todo el barrio que quepa en 150 MB; antes, 14 sectores.
+- Los **botines** (`BcnBotines`) están a medias: `botines.json` va vacío y no sale ninguno.

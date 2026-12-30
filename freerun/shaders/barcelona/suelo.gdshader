@@ -60,7 +60,7 @@ void fragment() {
 	vec2 qm = en_mapa(wp.xz); vec4 am = textureLod(m_alto, qm, 0.0); float hm = wp.y - (am.r * 24.0 - 12.0); bool enm = qm.x > 0.004 && qm.y > 0.004 && qm.x < 0.996 && qm.y < 0.996;
 	vec3 li = enm ? farolas_q(qm, hm, vec3(0.0, 1.0, 0.0)) : vec3(0.0); float ri = am.b;
 	float ao = mix(0.45, 1.0, smoothstep(0.35, 0.95, ri)); c = mix(c * vec3(0.50, 0.50, 0.44), c, smoothstep(0.30, 0.80, ri + (n2 - 0.5) * 0.25));      // mugre y verdín junto a las paredes
-	ALBEDO = c * mix(1.0, ao, 0.5); AO = clamp(ao * cielo_suelo(wp), 0.0, 1.0); AO_LIGHT_AFFECT = 0.2; ROUGHNESS = mix(clamp(n.z * 0.75, 0.35, 0.9), 0.07, agua); SPECULAR = mix(0.5, 0.06, tapa) * moja; v_f0 = 0.16 * SPECULAR * SPECULAR;
+	ALBEDO = c * mix(1.0, ao, 0.5); AO = clamp(ao * cielo_suelo(wp), 0.0, 1.0); AO_LIGHT_AFFECT = 0.2; ROUGHNESS = mix(clamp(n.z * 0.75, 0.35, 0.9), 0.07 + 0.16 * smoothstep(3.0, 30.0, d), agua); SPECULAR = mix(0.5, 0.06, tapa) * moja; v_f0 = 0.16 * SPECULAR * SPECULAR;
 	if (sol_fijo > 0.5) { vec2 so = enm ? sol_q(qm, max(hm, 0.0)) : vec2(1.0); v_sol = so.x; AO *= mix(0.55, 1.0, so.y); } else { v_sol = 1.0; }
 	NORMAL = normalize((VIEW_MATRIX * vec4(N, 0.0)).xyz);
 	EMISSION = c * li * 1.25 + re * (fr * 1.7 + 0.05) * moja + vec3(0.045, 0.040, 0.050) * tapa * fr * moja + li * fr * 0.25 * tapa * moja;

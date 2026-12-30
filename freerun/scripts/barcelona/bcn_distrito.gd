@@ -101,8 +101,8 @@ void light() {
 	float nl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * ATTENUATION * v_sol;
 	DIFFUSE_LIGHT += nl * LIGHT_COLOR / PI;
 	vec3 h = normalize(LIGHT + VIEW); float nh = clamp(dot(NORMAL, h), 0.0, 1.0); float nv = max(dot(NORMAL, VIEW), 0.0001); float lh = clamp(dot(LIGHT, h), 0.0, 1.0);
-	float a = max(ROUGHNESS * ROUGHNESS, 0.002); float d = nh * nh * (a * a - 1.0) + 1.0; float f5 = pow(1.0 - lh, 5.0);
-	SPECULAR_LIGHT += nl * LIGHT_COLOR * SPECULAR_AMOUNT * (a * a / (PI * d * d)) * (0.5 / max(mix(2.0 * nl * nv, nl + nv, a), 0.0001)) * mix(v_f0, clamp(50.0 * v_f0, 0.0, 1.0), f5);
+	float a = max(ROUGHNESS * ROUGHNESS, 0.012); float d = nh * nh * (a * a - 1.0) + 1.0; float f5 = pow(1.0 - lh, 5.0);
+	SPECULAR_LIGHT += nl * LIGHT_COLOR * SPECULAR_AMOUNT * min(a * a / (PI * d * d), 9.0) * (0.5 / max(mix(2.0 * nl * nv, nl + nv, a), 0.0001)) * mix(v_f0, clamp(50.0 * v_f0, 0.0, 1.0), f5);
 }
 """
 static var sol_fijo := false             # true: sin sombras del motor, las calculadas de antemano
@@ -281,6 +281,7 @@ func monta(quien: Node3D) -> void:
 	atleta = quien
 	_fdet_c.clear(); _hay_det.clear()
 	man = _json(lugar + "distrito.json")
+	var juntos := {}
 	_mapa = Vector3(man.mapa[0], man.mapa[1], man.mapa[2])
 	for s in man.sectores:
 		var k := Vector2i(int(s[0]), int(s[1]))
@@ -288,12 +289,20 @@ func monta(quien: Node3D) -> void:
 		for q in man.get("sitios", []):
 			if String(q.nombre).contains("Catedral") and _dist(k, Vector3(q.x, 0, q.z)) < 45.0:
 				_monu[k] = true
-		var f := _ruta("s_%d_%d_base" % [k.x, k.y])
+		# lo lejano va unido en una malla por material (tools/barcelona/junta_bases.gd): muchas menos órdenes de dibujo
+		var f := lugar + "j_base.scn"
+		if juntos.has(f):
+			continue
+		if ResourceLoader.exists(f):
+			juntos[f] = true
+		else:
+			f = _ruta("s_%d_%d_base" % [k.x, k.y])
 		if ResourceLoader.exists(f):
 			var n: Node3D = (load(f) as PackedScene).instantiate()
 			add_child(n)
 			_viste(n)
-			_oculta(n)
+			if not Settings.is_mobile():      # calcular qué tapa a qué cuesta más en el móvil que dibujarlo
+				_oculta(n)
 	var fo: Node3D = (load(_ruta("s_f_f_base")) as PackedScene).instantiate()
 	add_child(fo)
 	_viste(fo)
@@ -526,8 +535,9 @@ func mueve(nom: String, mm: MultiMesh, i: int, x: Transform3D) -> void:
 ## pantalla de carga) no lee nada del disco. Se olvida el que hace más que no se usa; en el móvil, menos memoria.
 var _guardados := {}                     # ruta -> escena
 var _mem := {}                           # ruta -> memoria de la gráfica que ocupó al leerla
+var _tope := 22
 func guarda_tope() -> int:
-	return 14 if _movil else 40
+	return _tope
 func _guarda(f: String, ps: PackedScene) -> void:
 	_guardados.erase(f)
 	_guardados[f] = ps
@@ -542,10 +552,12 @@ func adelanta(k: Vector2i) -> bool:
 	var usado := 0.0
 	for v in _mem.values():
 		usado += v
-	if usado > (70.0 if _movil else 350.0) * 1048576.0:
+	if usado > (150.0 if _movil else 400.0) * 1048576.0:
 		return false
 	var a := Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED)
+	_tope = maxi(_tope, _guardados.size() + 1)      # lo que quepa al cargar se queda para toda la partida
 	_guarda(f, load(f))
+	_lee(k)
 	_mem[f] = maxf(Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) - a, 0.0)
 	return true
 

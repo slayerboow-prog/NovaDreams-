@@ -84,6 +84,8 @@ func setup(g: Node) -> void:
 	touch = TouchControls.new()
 	touch.name = "Touch"
 	add_child(touch)
+	if Settings.is_mobile():
+		HudCache.pon(touch)          # los mandos, en una imagen que solo se repinta cuando cambian
 	touch.quick_action.connect(_on_quick_action)
 	_build_hud()
 	_build_main_menu()
@@ -558,7 +560,7 @@ func open_travel() -> void:
 	travel_panel.visible = true
 	move_child(travel_panel, get_child_count() - 1)
 
-const VERSION := "2026.12.30-i"          # se sube en cada publicación (se ve en el menú de pausa)
+const VERSION := "2026.12.30-j"          # se sube en cada publicación (se ve en el menú de pausa)
 var map_screen: MapScreen
 
 ## Mapa del mundo a pantalla completa (pausa el juego mientras está abierto).

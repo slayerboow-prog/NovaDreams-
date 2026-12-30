@@ -395,6 +395,9 @@ func _apply_draw_distance(f: float) -> void:
 ## y se recupera poco a poco cuando sobra (por encima de 50).
 var _emergency := 0
 var _res_play_t := 0.0          # segundos medidos (los primeros, con la carga, no bajan la calidad)
+var _res_prueba := 0.0          # imágenes por segundo antes de bajar un escalón (0 = no se está probando)
+var _res_antes := 1.0           # nitidez de antes de ese escalón: a la que se vuelve si no sirve
+var _res_cpu := false           # bajar la nitidez no ayuda en este aparato
 var _res_floor_t := 0.0         # tiempo seguido en la resolución mínima sin llegar al objetivo
 func _tick_resolution(dt: float) -> void:
 	if dt <= 0.0:
@@ -409,15 +412,34 @@ func _tick_resolution(dt: float) -> void:
 	var low := maxf(0.5, top * 0.75) if Settings.is_mobile() else 0.7   # (la calidad nunca se baja sola: solo un poco la resolución)
 	if mp_modo > 0.0 and Settings.is_mobile():      # el modo pidió más nitidez: si no puede con ella, hasta la de siempre
 		var ws := DisplayServer.window_get_size()
-		low = minf(top, clampf(sqrt(MOBILE_MP[clampi(Settings.graphics_preset, 0, 2)] * 1000000.0 / float(maxi(ws.x * ws.y, 1))), 0.35, 1.0))
+		low = minf(top, clampf(sqrt(minf(MOBILE_MP[clampi(Settings.graphics_preset, 0, 2)], 0.8) * 1000000.0 / float(maxi(ws.x * ws.y, 1))), 0.35, 1.0))      # en Alta, hasta 0,8 megapíxeles; antes no podía bajar nada
 	_res_play_t += 1.5
+	if _res_play_t <= 1.5: _res_prueba = 0.0; _res_cpu = false
 	if _res_play_t <= 8.0:
 		return                          # los primeros segundos (carga del mundo) no cuentan
 	var mob := Settings.is_mobile()
 	# Objetivo: 60 FPS (gama alta). Si con la resolución mínima no llega, 30 FPS estables (gama
 	# media) en vez de ir a tirones entre 35 y 50.
 	var want := float(Settings.fps_target) - (4.0 if Settings.fps_target == 60 else 3.0)
-	if _fps_avg < want and vp.scaling_3d_scale > low + 0.01:
+	# Bajar la nitidez solo sirve si el atasco es de la gráfica: se prueba un escalón y, si no va al menos un 8 % más rápido, se
+	# devuelve la nitidez y no se vuelve a tocar (antes se quedaba borroso y seguía igual de lento)
+	if mp_modo > 0.0 and mob and _res_prueba > 0.0:
+		if _fps_avg < _res_prueba * 1.08:
+			_res_cpu = true
+			vp.scaling_3d_scale = _res_antes
+			print("Rendimiento: bajar la nitidez no acelera (", snappedf(_res_prueba, 0.1), " -> ", snappedf(_fps_avg, 0.1), "): se queda en la buena")
+		_res_prueba = 0.0
+		return
+	if _res_cpu and mp_modo > 0.0:
+		if _fps_avg < want and mob and Settings.fps_target == 60 and _fps_avg > 31.0:
+			Settings.fps_target = 30          # entre 31 y 55: mejor 30 estables que a tirones
+			Engine.max_fps = 30
+		return
+	if mp_modo > 0.0 and mob and _fps_avg < want and vp.scaling_3d_scale > low + 0.01:
+		_res_prueba = maxf(_fps_avg, 1.0)
+		_res_antes = vp.scaling_3d_scale
+		vp.scaling_3d_scale = maxf(low, vp.scaling_3d_scale - 0.12)
+	elif _fps_avg < want and vp.scaling_3d_scale > low + 0.01:
 		vp.scaling_3d_scale = maxf(low, vp.scaling_3d_scale - 0.06)
 	elif _fps_avg < want and mob and mp_modo > 0.0 and vp.msaa_3d != Viewport.MSAA_DISABLED:
 		vp.msaa_3d = Viewport.MSAA_DISABLED
