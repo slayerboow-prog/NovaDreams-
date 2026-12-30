@@ -39,6 +39,7 @@ var _dientes: ShaderMaterial
 static var mio: AtletaMirada         # la cara del jugador (los diálogos le hacen hablar)
 var habla := BocaHabla.new()
 var musculos := CaraMusculos.new()
+var dir := MiPersonaje.DIR            # carpeta del personaje: de ahí salen sus dientes, sus gestos y su voz
 var con_musculos := false             # el personaje trae el mapa de músculos
 var plano := 0.0                      # 0..1: primer plano de cine; la cara se vuelve a la cámara
 var labios := Vector4.ZERO            # redondos, arriba, abajo, apretados
@@ -53,7 +54,7 @@ var _hs := 0.0
 var _cab := Vector3.ZERO
 var _mallas: Array[MeshInstance3D] = []
 
-static func crear(sk: Skeleton3D, p: ShaderMaterial, o: ShaderMaterial, e: ShaderMaterial, b: ShaderMaterial = null) -> AtletaMirada:
+static func crear(sk: Skeleton3D, p: ShaderMaterial, o: ShaderMaterial, e: ShaderMaterial, b: ShaderMaterial = null, de := MiPersonaje.DIR) -> AtletaMirada:
 	var h := sk.find_bone("Head")
 	if h < 0 or p == null or o == null:
 		return null
@@ -65,13 +66,14 @@ static func crear(sk: Skeleton3D, p: ShaderMaterial, o: ShaderMaterial, e: Shade
 	x.pelo = b
 	x._h = h
 	x._az.seed = 7
-	if ResourceLoader.exists(MiPersonaje.DIR + "musculos.png"):
+	x.dir = de
+	if ResourceLoader.exists(de + "musculos.png"):
 		x.con_musculos = true
 		for m: ShaderMaterial in [p, b, e]:
-			if m: m.set_shader_parameter("musculos", load(MiPersonaje.DIR + "musculos.png"))
+			if m: m.set_shader_parameter("musculos", load(de + "musculos.png"))
 	for m: ShaderMaterial in [p, b]:
-		if m: m.set_shader_parameter("habla", load(MiPersonaje.DIR + "habla.png"))
-		if m: m.set_shader_parameter("risa", load(MiPersonaje.DIR + "risa.png"))
+		if m: m.set_shader_parameter("habla", load(de + "habla.png"))
+		if m: m.set_shader_parameter("risa", load(de + "risa.png"))
 	sk.add_child(x)
 	x._boca(sk)
 	return x
@@ -91,13 +93,13 @@ func _boca(sk: Skeleton3D) -> void:
 	at.bone_name = "Head"
 	sk.add_child(at)
 	_dientes = ShaderMaterial.new()
-	_dientes.shader = load(MiPersonaje.DIR + "shaders/atleta_dientes.gdshader")
+	_dientes.shader = load(dir + "shaders/atleta_dientes.gdshader")
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_smooth_group(0)
 	# dientes calcados de una foto riendo: una lámina curva por fila; el color, el contorno y el bulto de cada pieza vienen en la textura
-	_dientes.set_shader_parameter("piezas", load(MiPersonaje.DIR + "dientes.png"))
-	_dientes.set_shader_parameter("bulto", load(MiPersonaje.DIR + "dientes_h.png"))
+	_dientes.set_shader_parameter("piezas", load(dir + "dientes.png"))
+	_dientes.set_shader_parameter("bulto", load(dir + "dientes_h.png"))
 	var arco := func(x: float) -> float: return 0.1592 - 12.0 * x * x - 9000.0 * x * x * x * x
 	for cual in 2:
 		var hoja := func(u: float, v: float) -> Vector3:
@@ -483,7 +485,7 @@ var _ga := Vector4.ZERO
 var _gr := 9.0                            # s desde que dispara
 ## La voz del grito va en el archivo privado de cada personaje; sin ella, solo se ve. Es corto y va solo en el impulso: la boca se abre
 ## justo cuando el pie empuja, también a cámara lenta (el sonido no se ralentiza).
-const GRITO := MiPersonaje.DIR + "grito.ogg"
+const GRITO := "grito.ogg"
 const GRITO_HAA := 0.10                 # s del archivo en que se abre la boca
 var _voz: AudioStreamPlayer
 var _gritado := false
@@ -496,9 +498,9 @@ func _suena_grito() -> void:
 	if _gritado or _gr > 0.05 or -_gr / maxf(Engine.time_scale, 0.05) > GRITO_HAA: return
 	_gritado = true
 	if _voz == null:
-		if not ResourceLoader.exists(GRITO): return
+		if not ResourceLoader.exists(dir + GRITO): return
 		_voz = AudioStreamPlayer.new()
-		_voz.stream = load(GRITO)
+		_voz.stream = load(dir + GRITO)
 		add_child(_voz)
 	_voz.volume_db = -12.0
 	_voz.pitch_scale = randf_range(0.99, 1.01)      # su tono: apenas varía
