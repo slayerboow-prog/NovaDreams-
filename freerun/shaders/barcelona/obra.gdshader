@@ -105,7 +105,10 @@ void fragment() {
 		ao *= mix(0.38, 1.0, smoothstep(-0.1, 1.3 + r2, hs));
 		c *= mix(vec3(0.62, 0.60, 0.52), vec3(1.0), smoothstep(0.2, 1.1 + r1 * 1.2, hs));      // humedad del zócalo
 	}
-	c *= ao;
+	float cv = a.y < 0.5 ? cielo_pared(wp, wn) : (wn.y > 0.5 ? cielo_suelo(wp) : 0.55);
+	if (a.y < 0.5 && metal < 0.3) { c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.86); }      // ocres apagados, no pintura nueva
+	c *= mix(1.0, ao, 0.55);
+	AO = clamp(ao * cv, 0.0, 1.0); AO_LIGHT_AFFECT = 0.22;
 	vec3 N = normalize(wn + (T * nn.x + B * nn.y) * bump);
 	NORMAL = normalize((VIEW_MATRIX * vec4(N, 0.0)).xyz);
 	ALBEDO = c;

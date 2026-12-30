@@ -571,7 +571,15 @@ def hueco(v):
                     c = a+u*s_-n*.08; gi = math.atan2(-n[1], n[0]); rompe(c[0], yk+.02, c[1], (.05, 2.4, an), 'cristal', gi); ABE.append([c[0], yk+.02, c[1], n[0], n[1], k]); est['cristales que se rompen'] += 1
                     for q_ in (-an/2, an/2): c2 = a+u*(s_+q_)+n*.03; caja('interior', 'detalle', 'pintada', (c2[0], yk+1.2, c2[1]), (.1, 2.45, .1), u, (.50,.36,.24))
                     c2 = a+u*s_+n*.04; caja('interior', 'detalle', 'pintada', (c2[0], yk+2.46, c2[1]), (an+.2, .1, .14), u, (.50,.36,.24))
-                    if k: c = a+u*s_+n*.4; caja('estimado', 'detalle', 'piedra', (c[0], yk-.06, c[1]), (an+.5, .14, .8), u, (1,1,1), True)
+                    for q_ in (-an/2-.11, an/2+.11): c2 = a+u*(s_+q_)+n*.05; caja('estimado', 'detalle', 'piedra', (c2[0], yk+1.23, c2[1]), (.2, 2.46, .12), u)
+                    c2 = a+u*s_+n*.06; caja('estimado', 'detalle', 'piedra', (c2[0], yk+2.60, c2[1]), (an+.5, .26, .14), u); c2 = a+u*s_+n*.09; caja('estimado', 'detalle', 'piedra', (c2[0], yk+2.62, c2[1]), (.22, .34, .12), u); c2 = a+u*s_+n*.10; caja('estimado', 'detalle', 'piedra', (c2[0], yk+2.77, c2[1]), (an+.62, .07, .22), u)
+                    if k:
+                        c = a+u*s_+n*.4; caja('estimado', 'detalle', 'piedra', (c[0], yk-.06, c[1]), (an+.5, .14, .8), u, (1,1,1), True); c = a+u*s_+n*.36; caja('estimado', 'detalle', 'piedra', (c[0], yk-.16, c[1]), (an+.36, .06, .66), u)
+                        for q_ in (-an/2-.05, an/2+.05):
+                            c2 = a+u*(s_+q_)+n*.24; caja('estimado', 'detalle', 'piedra', (c2[0], yk-.27, c2[1]), (.15, .28, .44), u); c2 = a+u*(s_+q_)+n*.14; caja('estimado', 'detalle', 'piedra', (c2[0], yk-.47, c2[1]), (.13, .14, .22), u)
+                        for q_ in (-an/2-.2, an/2+.2):
+                            c2 = a+u*(s_+q_)+n*.42; caja('estimado', 'detalle', 'hierro', (c2[0], yk+1.0, c2[1]), (.045, .04, .76), u); caja('estimado', 'detalle', 'hierro', (c2[0], yk+.14, c2[1]), (.03, .03, .76), u)
+                            for o_ in np.linspace(.08, .76, 6): c3 = a+u*(s_+q_)+n*o_; caja('estimado', 'fino', 'hierro', (c3[0], yk+.55, c3[1]), (.02, .9, .02), u)
                 muro(x_, L, yk if k else gmin, yk+PLANTA)
                 if k and L > 1.6 and not blo(0, L): c = a+u*L/2+n*.1; caja('estimado', 'detalle', 'piedra', (c[0], yk-.07, c[1]), (L, .14, .22), u, col, True)
             if L > .8 and nb.max() < top-1.2:
@@ -896,12 +904,16 @@ def guirnalda(a, b, y):
         vs = [(c[0]-u[0]*.16, yy, c[1]-u[1]*.16), (c[0]+u[0]*.16, yy, c[1]+u[1]*.16), (c[0], yy-.24, c[1])]; add((s_, 'parkour', 'detalle', 'pintada'), vs+vs, [(0,1,2),(3,5,4)], FIESTA[k%5])
 def farola(p, y, giro):
     emite(p[0], y+2.4, p[1], CAL, 1.7); [emite(p[0]+a*.84*giro[0]+b*.84*-giro[1], y+2.42, p[1]+a*.84*giro[1]+b*.84*giro[0], CAL, .02, .85) for a, b in ((1,0),(-1,0),(0,1),(0,-1))]
-    prisma('parkour', 'detalle', 'hierro', (p[0], y, p[1]), .26, .17, .6, 8, choca=True); prisma('parkour', 'detalle', 'hierro', (p[0], y+.6, p[1]), .08, .06, 2.75, 8)
+    P_ = lambda y0, r0, r1, h, n=8, ch=False: prisma('parkour', 'detalle', 'hierro', (p[0], y+y0, p[1]), r0, r1, h, n, choca=ch)
+    P_(0, .27, .25, .10, 8, True); P_(.10, .21, .19, .42, 8, True); P_(.52, .23, .21, .05); P_(.57, .17, .11, .22); P_(.79, .14, .13, .04); P_(.83, .085, .06, 1.72); P_(2.55, .10, .09, .05); P_(2.60, .06, .05, .68); P_(3.28, .13, .11, .06)
     COL[sec(*p)]['cajas'].append(['parkour']+[round(q, 3) for q in (p[0], y+1.95, p[1], .13, 2.7, .13, 0)])
     for u in (giro, (-giro[1], giro[0])):
         cable('parkour', (p[0]-u[0]*.95, p[1]-u[1]*.95), (p[0]+u[0]*.95, p[1]+u[1]*.95), y+2.72, r=.035)
-        for s in (-1, 1): c = (p[0]+u[0]*s*.84, y+2.2, p[1]+u[1]*s*.84); prisma('parkour', 'detalle', 'farol', c, .09, .15, .4, 6); prisma('parkour', 'detalle', 'hierro', (c[0], c[1]+.4, c[2]), .19, .03, .14, 6)
-    caja('parkour', 'detalle', 'piedra', (p[0], y+3.4, p[1]), (.62, .1, .62), giro, choca=True); est['farolas de pie'] += 1
+        for s in (-1, 1):
+            c = (p[0]+u[0]*s*.84, y+2.2, p[1]+u[1]*s*.84); prisma('parkour', 'detalle', 'hierro', (c[0], c[1]-.07, c[2]), .03, .075, .07, 6); prisma('parkour', 'detalle', 'farol', c, .075, .145, .38, 6)
+            prisma('parkour', 'detalle', 'hierro', (c[0], c[1]+.38, c[2]), .185, .16, .03, 6); prisma('parkour', 'detalle', 'hierro', (c[0], c[1]+.41, c[2]), .16, .04, .13, 6); prisma('parkour', 'detalle', 'hierro', (c[0], c[1]+.54, c[2]), .022, .012, .09, 5)
+            ca = (p[0]+u[0]*s*.42, y+2.52, p[1]+u[1]*s*.42); caja('parkour', 'detalle', 'hierro', ca, (.84, .03, .03), u, n=None)        # tirante bajo el brazo
+    caja('parkour', 'detalle', 'piedra', (p[0], y+3.4, p[1]), (.62, .1, .62), giro, choca=True, ver=False); prisma('parkour', 'detalle', 'hierro', (p[0], y+3.34, p[1]), .30, .34, .05, 10); prisma('parkour', 'detalle', 'hierro', (p[0], y+3.39, p[1]), .34, .32, .06, 10); est['farolas de pie'] += 1
 hechos = []; nt = 0; fars = []
 for e in E:
     t = e.get('tags', {})

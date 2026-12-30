@@ -14,3 +14,24 @@ vec3 farolas(vec3 wp, vec3 wn) {
 	vec3 l = texture(m_luz, q).rgb * 1.5; l /= 1.0 + 0.9 * max(l.r, max(l.g, l.b));
 	return l * 1.25 * encendido * f * (h < -0.5 ? 0.0 : 1.0) * mix(1.0, 0.75, abs(wn.y));
 }
+
+// Cielo visible desde una pared: se mira a 3, 8 y 18 m hacia fuera qué altura tiene lo construido (mapa horneado)
+float cielo_pared(vec3 wp, vec3 wn) {
+	float v = 1.0; vec2 d = normalize(wn.xz + vec2(1e-4));
+	for (int i = 0; i < 3; i++) {
+		float k = i == 0 ? 3.0 : (i == 1 ? 8.0 : 18.0);
+		float h = textureLod(m_alto, en_mapa(wp.xz + d * k), 0.0).g * 100.0 - 10.0;
+		v = min(v, 1.0 - clamp((h - wp.y) / (k * 1.7), 0.0, 1.0) * 0.72);
+	}
+	return v;
+}
+// Cielo visible desde el suelo: lo que tapan los edificios en cuatro direcciones
+float cielo_suelo(vec3 wp) {
+	float v = 0.0;
+	for (int i = 0; i < 4; i++) {
+		vec2 d = i == 0 ? vec2(1.0, 0.0) : (i == 1 ? vec2(-1.0, 0.0) : (i == 2 ? vec2(0.0, 1.0) : vec2(0.0, -1.0)));
+		float h = textureLod(m_alto, en_mapa(wp.xz + d * 5.0), 0.0).g * 100.0 - 10.0;
+		v += 1.0 - clamp((h - wp.y) / 12.0, 0.0, 1.0) * 0.6;
+	}
+	return v * 0.25;
+}

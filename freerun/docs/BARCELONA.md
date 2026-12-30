@@ -60,3 +60,12 @@ Pruebas del atleta en la última versión (piloto automático que esquiva con ra
 - En ordenador se activa suavizado de bordes (MSAA) al entrar al mapa y se devuelve al salir; en móvil no.
 - Tejados, césped y hormigón menos quemados por el sol.
 - Pendiente: el Fòrum sigue viéndose pálido; no hay prueba en iPhone.
+
+## Segundo pase: realismo
+
+- Sombra de rincones y de calle estrecha sin coste de luces: cada pared y cada suelo mira en el mapa de alturas horneado cuánto cielo le tapan los edificios (salida AO del sombreador).
+- Acabado de imagen propio del mapa (`shaders/barcelona/acabado.gdshader`, capa por debajo de la interfaz): nitidez (solo ordenador), viñeta, sombras frías y luces cálidas, grano fino.
+- Edificios en los que se entra: marco de piedra con clave, losa moldurada sobre ménsulas y barandilla de hierro a los lados (el frente queda libre para saltar).
+- Farolas de pie de estilo fernandino (basa con anillos, fuste afinado, faroles con tapa y remate).
+- Panot de 20 cm como el real y ocres menos saturados.
+- Coste: el Gòtic pasa de 1,64 a 2,01 millones de triángulos en total (unos 0,15 millones más por vista en las capturas). Sin medir en móvil.

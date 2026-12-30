@@ -91,6 +91,17 @@ func _levanta() -> void:
 	game.apply_graphics()
 	if not Settings.is_mobile() and Settings.graphics_preset > 0:      # bordes limpios en ordenador; en el móvil cuesta demasiado
 		game.get_viewport().msaa_3d = Viewport.MSAA_4X if Settings.graphics_preset > 1 else Viewport.MSAA_2X
+	var ac := CanvasLayer.new()       # acabado de imagen por debajo de la interfaz
+	ac.layer = -1
+	var rc := ColorRect.new()
+	rc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	rc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ms := ShaderMaterial.new()
+	ms.shader = load("res://shaders/barcelona/acabado.gdshader")
+	ms.set_shader_parameter("nitidez", 0.0 if Settings.is_mobile() else 0.42)      # en móvil sin nitidez: son cuatro lecturas más por píxel
+	rc.material = ms
+	ac.add_child(rc)
+	root.add_child(ac)
 	var s: DirectionalLight3D = game.sun
 	s.basis = Basis.looking_at(-(SOL_NOCHE if BcnDistrito.noche else SOL_TARDE).normalized())
 	s.light_color = Color(1.0, 0.60, 0.34) if BcnDistrito.noche else Color(1.0, 0.83, 0.60)
@@ -114,7 +125,7 @@ static func ambiente() -> Environment:
 	e.sky = sk
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color(0.62, 0.60, 0.76) if n else Color(0.68, 0.73, 0.84)
-	e.ambient_light_energy = 0.62 if n else 0.92
+	e.ambient_light_energy = 0.62 if n else 1.05
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
 	e.tonemap_exposure = 1.18 if n else 0.96
