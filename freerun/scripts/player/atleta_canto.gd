@@ -10,6 +10,9 @@ const DOBLA_MAX := 0.42     # lo más encogida que queda la pierna, en partes de
 
 var sk: Skeleton3D
 var h := {}
+const VEL := 5.5             # m/s a los que la pierna se aparta o vuelve: nunca de golpe
+var _d := {"l": Vector3.ZERO, "r": Vector3.ZERO}
+var _tic := -10
 
 func _init(s: Skeleton3D) -> void:
 	sk = s
@@ -17,7 +20,10 @@ func _init(s: Skeleton3D) -> void:
 		h[sd] = [sk.find_bone("thigh_" + sd), sk.find_bone("calf_" + sd), sk.find_bone("foot_" + sd), sk.find_bone("ball_" + sd)]
 
 ## o: {p0, dir, top, front, depth} del obstáculo, en el mundo
-func aplica(o: Dictionary) -> void:
+func aplica(o: Dictionary, dt := 1.0 / 60.0) -> void:
+	if Engine.get_process_frames() - _tic > 2:
+		_d = {"l": Vector3.ZERO, "r": Vector3.ZERO}
+	_tic = Engine.get_process_frames()
 	var gt := sk.global_transform
 	var inv := gt.affine_inverse()
 	var p0: Vector3 = o.p0
@@ -28,11 +34,36 @@ func aplica(o: Dictionary) -> void:
 		var m: Vector3 = gt * sk.get_bone_global_pose(b[3]).origin
 		var v := (m - a).normalized()
 		var falta := 0.0
+		var atras := 0.0
 		for q: Vector3 in [a, m, m + v * 0.07, a - v * 0.05 + Vector3(0, -0.05, 0)]:
 			var x := (q - p0).dot(dir)
 			var fuera := maxf(maxf(float(o.front) - x, x - float(o.front) - float(o.depth)) - BORDE, 0.0)
-			falta = maxf(falta, float(o.top) + float(o.get("aire", AIRE)) - fuera * RAMPA - q.y)
-		if falta > 0.002: _sube(b, a + Vector3.UP * falta, dir, gt, inv)
+			var f := float(o.top) + float(o.get("aire", AIRE)) - fuera * RAMPA - q.y
+			if f > falta:
+				falta = f
+				atras = signf(x - float(o.front)) * smoothstep(0.0, 0.3, fuera)
+		var mueve := Vector3.ZERO
+		if falta > 0.0:
+			# aún en la rampa el pie se aparta por el camino más corto (casi todo hacia fuera); encima, sube
+			var corto := falta / (1.0 + RAMPA * RAMPA)
+			var w := absf(atras) if o.get("lanzado", false) else 0.0      # sin carrera hay tiempo de sobra: el pie sube y ya
+			mueve = Vector3.UP * lerpf(falta, corto, w) + dir * signf(atras) * corto * RAMPA * w
+		# a la carrera, sin latigazos; en el kong los pies salen de dentro del muro en cuanto empieza
+		var ve := VEL if o.get("lanzado", false) or mueve.length() < (_d[sd] as Vector3).length() else INF      # al volver, nunca de golpe: cortaría la esquina
+		if o.get("rapido", false) and mueve.length() > (_d[sd] as Vector3).length(): ve = maxf(VEL * 2.0, mueve.length() * 56.0)
+		_d[sd] = (_d[sd] as Vector3).move_toward(mueve, minf(ve * dt, 10.0))
+		if (_d[sd] as Vector3).length() > 0.002: _sube(b, a + _d[sd], dir, gt, inv)
+		if mueve == Vector3.ZERO or o.get("lanzado", false): continue
+		# al doblar la pierna el pie gira con ella y la punta puede quedarse dentro: se vuelve a mirar
+		var a2: Vector3 = gt * sk.get_bone_global_pose(b[2]).origin
+		var m2: Vector3 = gt * sk.get_bone_global_pose(b[3]).origin
+		var v2 := (m2 - a2).normalized()
+		var mas := 0.0
+		for q: Vector3 in [m2, m2 + v2 * 0.07]:
+			var x := (q - p0).dot(dir)
+			var fuera := maxf(maxf(float(o.front) - x, x - float(o.front) - float(o.depth)) - BORDE, 0.0)
+			mas = maxf(mas, float(o.top) + float(o.get("aire", AIRE)) - fuera * RAMPA - q.y)
+		if mas > 0.002: _sube(b, a2 + Vector3.UP * mas, dir, gt, inv)
 
 func _sube(b: Array, meta: Vector3, dir: Vector3, gt: Transform3D, inv: Transform3D) -> void:
 	var c := gt * sk.get_bone_global_pose(b[0]).origin
@@ -49,7 +80,8 @@ func _sube(b: Array, meta: Vector3, dir: Vector3, gt: Transform3D, inv: Transfor
 		t = lado * sqrt(maxf(corta * corta - t.y * t.y, hz.length_squared())) + Vector3.UP * t.y
 	var d := clampf(t.length(), 0.05, l1 + l2 - 0.005)
 	var u := t.normalized()
-	var rod := (k - c) - u * (k - c).dot(u)      # la rodilla sigue doblando hacia donde doblaba
+	var rod := (k - c) - u * (k - c).dot(u)      # la rodilla sigue doblando hacia donde doblaba, y siempre hacia delante
+	rod += (dir - u * dir.dot(u)) * 0.12
 	if rod.length() < 0.03: rod = dir - u * dir.dot(u)
 	rod = rod.normalized()
 	var ca := clampf((l1 * l1 + d * d - l2 * l2) / (2.0 * l1 * d), -1.0, 1.0)

@@ -123,6 +123,12 @@ static func recepcion(r: BodyRig, p: Dictionary) -> float:
 		q.neck = Vector3(0.18 + 0.15 * ced, 0, -fs * 0.1 * os)
 		r._apply(p, q, 1.0 - fin)
 		return (0.05 + 0.2 * ced) * (1.0 - fin)
+	if c.has("paso"):      # pisa la de cerca del muro y la otra ya va estirada delante, a por la segunda pisada
+		var wp := 1.0 - _s((t - 0.10) / 0.13)
+		r._apply(p, {"hip_" + s: Vector3(_k([[0, 0.12], [0.1, -0.2], [0.2, -0.55]], t), 0, fs * 0.02), "knee_" + s: Vector3(-0.3 - 0.35 * ced, 0, 0),
+			"hip_" + o: Vector3(_k([[0, 1.15], [0.09, 0.72], [0.2, 0.3]], t), 0, -fs * 0.02), "knee_" + o: Vector3(_k([[0, -0.06], [0.10, -0.14], [0.19, -0.42]], t), 0, 0),
+			"ankle_" + o: Vector3(_k([[0, 0.42], [0.10, 0.38], [0.17, 0.0]], t), 0, 0)}, wp)      # talón, planta y punta
+		return 0.05 * ced * wp
 	var w := 1.0 - _s((t - 0.13) / 0.24)
 	q["hip_" + s] = Vector3(_k([[0, 0.42], [0.2, 0.1], [0.4, -0.35]], t) + 0.25 * ced, 0, fs * 0.04)
 	q["knee_" + s] = Vector3(-0.3 - 0.75 * ced, 0, 0)

@@ -14,6 +14,7 @@ signal state_changed(old_state: int, new_state: int)
 signal entered_water(result: Dictionary)
 signal respawned
 signal bloqueado(id: String)             # ha pedido algo que aún no domina
+signal truco_en_el_aire(nombre: String, info: Dictionary)      # mortal o tirabuzón completado en plena caída libre, sin tocar suelo
 signal trick_started(style: String)       # empieza un mortal (para la cámara lenta)
 
 enum State { GROUND, AIR, VAULT, WALLRUN, WALLCLIMB, HANG, CLIMB_UP, ROLL, CRASH, SWIM, SKILL, SLIDE }
@@ -124,7 +125,7 @@ const TAKEOFF := {
 	"double_back": {"load": 0.26, "vy": 1.1, "fwd": -0.6},
 	"front": {"load": 0.24, "vy": -0.2, "fwd": 1.3},
 	"double_front": {"load": 0.26, "vy": 0.9, "fwd": 1.2},
-	"side": {"load": 0.28, "vy": 0.0, "fwd": 1.3},           # avanza como el mortal adelante (de lado)
+	"side": {"load": 0.32, "vy": 0.0, "fwd": 1.3},           # avanza como el mortal adelante (de lado)
 	"double_side": {"load": 0.28, "vy": 0.9, "fwd": 1.2},
 	"aerial": {"load": 0.20, "vy": -0.4, "fwd": 1.6},
 	"butterfly": {"load": 0.13, "vy": -0.3, "fwd": 0.4},
@@ -156,6 +157,13 @@ const AIR_SIDE_TURN := 0.12
 const SIDE_ANG := deg_to_rad(82.0)           # bloqueo del sideflip: el cuerpo se pone de perfil
 var side_axis := Vector3.ZERO            # perfil completo (eje del mortal lateral), aunque el cuerpo gire menos
 var poderes := Poderes.new(self)        # artefactos de los Ancestrales: sin ellos no cambia nada
+var caida_libre := false                 # de pecho como un paracaidista en cuanto está en el aire (sola entra tras medio segundo cayendo desde muy alto)
+var caida_l: RefCounted = preload("res://scripts/player/caida_libre.gd").new(self)
+## El mortal de entrada de la caída libre, ahora: una vuelta adelante y cae con una rodilla y una mano en el suelo.
+func entrada_heroe() -> void:
+	caida_l.entrada()
+var empuje: RefCounted = preload("res://scripts/player/empuje_muro.gd").new(self)      # sideflip a esprint que empuja en el muro
+var carrera_mortal := 0.0                # velocidad que traía el mortal antes de la batida
 var arrancada := Arrancada.new(self)    # de parado a correr a tope
 var pivote := Pivote.new(self)          # cambio brusco de dirección en pleno esprint
 var momentum := 0.0                     # carrera acumulada 0..1: el sprint completo se gana corriendo
@@ -631,7 +639,9 @@ func _physics_process(dt: float) -> void:
 	# Botonera: botón de un movimiento de suelo (como un gesto: en una habilidad queda en cola)
 	if intent.skill_request != "":
 		var bev := {"type": "skill", "id": intent.skill_request}
-		if state == State.SKILL:
+		if state == State.SKILL and intent.skill_request == "td_raiz" and skill.get("id", "") == "scoot" and float(skill.s) < 0.34:
+			_start_skill("td_raiz", int(skill.side), 0.05)      # SCOOT mantenido: la misma carga acaba en TD RAIZ
+		elif state == State.SKILL:
 			chain_event = bev
 			chain_event_t = 0.45
 		elif state == State.GROUND or state == State.CRASH:
@@ -714,6 +724,7 @@ func _physics_process(dt: float) -> void:
 		if perfect_bonus_t <= 0.0:
 			perfect_streak = 0                    # no se continuó a tiempo
 	_trick_was_active = tricks.active and state == State.AIR
+	empuje.tick(dt)
 	if global_position.y < t.kill_y:
 		bailed.emit("fall")
 		respawn()
@@ -833,7 +844,7 @@ func _state_ground(dt: float) -> void:
 	if punteo_v > 0.0:
 		if jump_load > 0.0 and hv.length() > 0.5:
 			# último paso y bloqueo: la carrera se frena mientras los dos pies se clavan delante (antes se deslizaba agachado)
-			hv = hv.normalized() * minf(punteo_v, lerpf(punteo_v, PUNTEO_SALE, smoothstep(0.0, 0.62, punteo_u())))
+			hv = hv.normalized() * minf(punteo_v, lerpf(punteo_v, punteo_sale, smoothstep(0.0, 0.62, punteo_u())))
 		else: punteo_v = 0.0
 	velocity.x = hv.x
 	velocity.z = hv.z
@@ -895,6 +906,10 @@ func _state_ground(dt: float) -> void:
 	elif stun <= 0.0:
 		if _kong_hold_tick():
 			return
+		if reverso_t > 0.0 and _llega_al_reverso(spd):
+			return
+		if apoyo_lat.llega(dt, spd):
+			return
 		if zancada.sube_solo(spd):
 			return                             # algo bajo delante: lo sube solo, sin pulsar nada
 		# VAULT: supera el obstáculo con la técnica viable (variante = dirección del joystick derecho);
@@ -915,7 +930,7 @@ func _state_ground(dt: float) -> void:
 		if not gesture_event.is_empty() and jump_buffer <= 0.0 and vault_buffer <= 0.0 and not _obstacle_ahead():
 			if _ground_gesture(gesture_event):
 				return
-		if jump_buffer > 0.0 and not _espera_muro(spd):
+		if jump_buffer > 0.0 and not _espera_muro(spd) and not _espera_empuje(spd, dt):
 			jump_buffer = 0.0
 			# (el giro en farola agarrando el poste se quitó: saltaba solo al pasar junto a postes)
 			flip_over_q = _flip_requested()
@@ -925,6 +940,10 @@ func _state_ground(dt: float) -> void:
 				return                         # verja alta con muro al lado: lo pisa y pasa por encima · verja delante: Gate Vault
 			if ritmo in ["", "bien"] and not chain.active():
 				# SIDE FLIP con un escalón o muro bajo delante: manda sobre pasarlo con parkour
+				if con_salto and _mortal_de_frente(spd):
+					if apoyo_lat.activo: apoyo_lat.tick(dt)
+					else: _mover_sin_clavarse()
+					return
 				_prepare_side_turn(spd)
 				if side_turn > 0.0 and con_salto and apoyo_lat.intenta(side_travel, spd, "run" if spd > 3.0 else "stand"):
 					jump_flip = _flip_kind(maxf(spd, 1.0))
@@ -1000,6 +1019,10 @@ func _state_ground(dt: float) -> void:
 				jump_load = lerpf(CARGA_PRECISION, 0.18, clampf((spd - 1.8) / 1.2, 0.0, 1.0))
 			jump_load_total = maxf(jump_load, 0.01)
 			jump_load_kind = kind
+			punteo_sale = PUNTEO_SALE
+			if jump_flip == "side" and spd > t.sprint_speed * A_TOPE:
+				var mu := sensor.probe_vault(global_position, hv.normalized(), 24.0, 1.25, 0.45)
+				if not mu.is_empty() and not mu.mount: punteo_sale = spd * 0.84
 			punteo_v = spd if spd > 3.2 and jump_load >= 0.18 and jump_flip in PUNTEO and not chain.active() and not patea_uno() \
 				and not (jump_flip == "front" and Settings.flip_anim_style > 0) else 0.0      # el estilo «capturado» es un webster: batida a un pie
 			batida_uno = salto_pies != 2 and (kind == "run" and spd > 3.0 or salto_pies == 1) and jump_flip == "jump" and not chain.active() and load > 0.0
@@ -1100,6 +1123,23 @@ func _prepare_side_turn(spd: float) -> void:
 	side_target = v.rotated(Vector3.UP, SIDE_ANG * hs)
 	side_turn = 1.0
 
+## MORTAL DE FRENTE CON UN MURO DELANTE: corriendo, planta un pie en la tapa y sale en mortal adelante (webster). A esprint todo mortal
+## sobre un muro va de frente, también el que se pide de lado: a esa velocidad el cuerpo mira hacia donde corre. A media carrera, el lateral es lateral.
+func _mortal_de_frente(spd: float) -> bool:
+	if spd < 3.0 or not is_on_floor() or intent.move.length() < 0.2:
+		return false
+	var k := _flip_kind(spd)
+	var lado := k == "side"
+	if not k == "front" and not (lado and spd >= t.sprint_speed * A_TOPE):
+		return false
+	if not apoyo_lat.intenta(horizontal_velocity().normalized(), spd, "run", true):
+		return false
+	if lado:
+		flick_buffer = Vector2(0, 1)
+		if mad_axis in [0, 4]: mad_axis = 2
+	jump_flip = "front"
+	return true
+
 ## Modo gestos (dos joysticks): el joystick SALTO elige el mortal por ángulo y nunca añade giros.
 func gesture_sticks() -> bool:
 	return Settings.trick_controls == 5
@@ -1164,6 +1204,7 @@ func _takeoff(kind: String) -> void:
 	giro_guardado = 0.0
 	jump_load = 0.0
 	a_dos_pies = punteo_v > 0.0
+	carrera_mortal = maxf(punteo_v, speed())
 	if punteo_v > 0.0:                    # el salto se calcula con la carrera que traía
 		var pd := horizontal_velocity().normalized() * punteo_v
 		velocity.x = pd.x; velocity.z = pd.z
@@ -1285,6 +1326,12 @@ func _flip_over_obstacle() -> void:
 	if info.is_empty() or info.mount:
 		return
 	var g := _air_gravity_base()
+	if tricks.style == "side":
+		var ve: float = empuje.prepara(info, dir, carrera_mortal, g)
+		if ve > 0.0:
+			tricks.travel_speed = maxf(tricks.travel_speed, ve)
+			flip_over_hs = ve
+			return
 	var h: float = float(info.top_y) - global_position.y
 	var vy := minf(sqrt(2.0 * g * (h + 0.45)), t.max_jump_velocity())
 	velocity.y = maxf(velocity.y, vy)
@@ -1609,6 +1656,7 @@ var borde_hs := 0.0                      # al filo de una caída: lo justo para 
 var mortal_avanza := false              # chutada, gainer, aerial, mariposa: su técnica ya lleva avance propio
 ## PUNTEO: último paso bajo y dos pies a la vez antes de un mortal en carrera
 const PUNTEO_SALE := 2.6
+var punteo_sale := PUNTEO_SALE          # a esprint contra un muro (sideflip con empuje) la batida casi no frena
 const PUNTEO := ["back", "double_back", "front", "double_front", "side", "double_side"]
 var a_dos_pies := false                 # el último despegue fue punteando con los dos pies
 var punteo_v := 0.0                     # velocidad que traía (0 = no hay punteo)
@@ -2082,6 +2130,9 @@ func _state_air(dt: float) -> void:
 	var land_y := _ground_y_at(global_position + horizontal_velocity() * ttg_now)
 	tricks.ground_cap = 2 if (land_y > -INF and takeoff_y - land_y < 2.0 and not buoy_air) else 0
 	tricks.side_yaw = facing.signed_angle_to(side_axis, Vector3.UP) if tricks.style == "side" and side_axis != Vector3.ZERO else 0.0
+	ttg_now = caida_l.tick(dt, ttg_now)
+	if caida_l.vino:
+		tricks.ground_cap = 0
 	tricks.step(dt, trick_push(), ttg_now, Settings.assist_strength(), t)
 	if not tricks.active and hv.length() > 1.0:
 		_turn_facing(hv, 4.0, dt)
@@ -2396,6 +2447,11 @@ func _check_water() -> bool:
 
 func _land() -> void:
 	var impact := poderes.impacto(-prev_velocity.y)
+	var de_heroe: bool = caida_l.aterriza()
+	if de_heroe:                              # viene de caída libre: lo recibe con todo el cuerpo, una rodilla y una mano en el suelo
+		impact = minf(impact, t.hard_impact * 0.4)
+		roll_buffer = 0.0
+		roll_on_land = false
 	var en_tierra := impact < -prev_velocity.y        # Peso de la Montaña: el golpe lo recibe el suelo
 	if not sand_zones.is_empty() and _on_sand():
 		impact *= SAND_SOFT
@@ -2422,6 +2478,8 @@ func _land() -> void:
 		quality = "sloppy"
 	elif err > t.perfect_angle:
 		quality = "clean"
+	if de_heroe:
+		quality = "perfect"
 	if escombro_t > 0.0 and quality == "crash":
 		quality = "sloppy"                       # entre piedras irregulares no se cae por llegar torcido
 	if in_foam and quality == "crash":
@@ -2491,6 +2549,9 @@ func _land() -> void:
 	var de_cork := not trick.is_empty() and String(trick.name).contains("Cork")
 	# 1 PIE activado: la voltereta o el salto caen a un pie (la zancada y el salto de precisión llevan su propia recepción)
 	var do_one := one_foot_q and (not trick.is_empty() or (air_kind in ["run", "stand"] and jump_target == Vector3.INF)) and quality in ["perfect", "clean", "sloppy"] and not hard and not rolled and not do_st
+	# Tirabuzón y medio: cae sobre una pierna con la otra aún en la patada
+	var pat := tricks.uno_y_medio() if not trick.is_empty() and not one_foot_q and not hard and not rolled and quality in ["perfect", "clean"] else 0
+	var pat_lado := 1 if float(tricks.total.twist) > 0.0 else -1
 	tricks.reset()
 	land_impact = clampf(impact / 8.0, 0.3, 1.0)
 	land_trick = not trick.is_empty() and not rolled
@@ -2506,6 +2567,17 @@ func _land() -> void:
 		_set_state(State.GROUND)
 		one_foot_side = cork_side
 		_start_skill("one_foot_cork", cork_side)
+		return
+	if de_heroe:
+		_set_state(State.GROUND)
+		velocity.x = 0.0
+		velocity.z = 0.0
+		poderes.golpes += 1                  # el suelo cede bajo él
+		_start_skill("heroe", 1)
+		return
+	if pat != 0:
+		_set_state(State.GROUND)
+		_start_skill("patada_delante" if pat > 0 else "patada_detras", pat_lado)
 		return
 	if do_one:
 		# Botón 1 PIE: cae sobre una pierna (alternando) y enlaza lo siguiente sin apoyar la otra
@@ -3613,6 +3685,30 @@ func _kong_hold_tick() -> bool:
 const MOUNT_MAX_HEIGHT := 2.0      # muro para subir de un salto con carrera (kong up)
 var force_vault := false        # SALTO junto a una valla fina: vault también parado (pasos de impulso)
 
+## Desde qué parte del esprint se va «a tope»: ahí solo salen pasavallas y reverso (el kong, manteniendo SALTO; los demás, más despacio o pedidos con su gesto).
+const A_TOPE := 0.82
+const REVERSO_ALTO := 0.9            # m: desde la cintura ya no se pasa de lado, se pasa con reverso
+
+const REVERSO_CERCA := 1.3           # m de la cadera al muro a los que la mano ya lo toca (con lo que avanza mientras la planta)
+var brazo_delante := 1.0             # lo dice el cuerpo: +1 si la mano izquierda va por delante en la zancada, -1 la derecha
+var reverso_t := 0.0                 # > 0: reverso pedido, corriendo los últimos pasos con la mano ya buscando el canto
+func _llega_al_reverso(spd: float) -> bool:
+	reverso_t = maxf(reverso_t - get_physics_process_delta_time(), 0.0)
+	if spd < t.vault_min_speed or intent.move.length() < 0.2:
+		reverso_t = 0.0
+		return false
+	vault_pref = "reverse"
+	vault_pref_t = 0.1
+	reverso_t = maxf(reverso_t, 0.001)
+	var antes := reverso_t
+	if not _try_vault():
+		vault_pref = ""
+		reverso_t = 0.0
+		return false
+	if state == State.VAULT: return true
+	reverso_t = antes                # sigue acercándose
+	return false
+
 func _try_vault() -> bool:
 	var hv := horizontal_velocity()
 	var spd := hv.length()
@@ -3695,6 +3791,12 @@ func _try_vault() -> bool:
 			spd = maxf(spd, 4.2)     # la técnica da el impulso que necesita (pasos de impulso del kong)
 		if kind in ["Climb Up", "Step Up"]:
 			info.mount = true
+	if vault_pref == "" and not gainer and not info.mount and spd > t.sprint_speed * A_TOPE and depth <= LONG_TOP:
+		# A TOPE solo los dos pasos que conservan el impulso: pasavallas y, si llega a la cintura, reverso. El kong, manteniendo SALTO (lanzándose de cabeza)
+		if kind != "Turn Vault":
+			kind = "Speed Vault" if h < REVERSO_ALTO else "Reverse Vault"
+			ideal = Vector2(0.25, 2.2)
+			speed_mult = 1.0
 	# Botón KONG: siempre un kong (nunca otro vault). Sin carrera, los pasos de impulso le dan la
 	# velocidad mínima de un kong; en un obstáculo largo o alto apoya las manos y cae encima.
 	var kong_family := vault_pref in ["kong", "double_kong", "kash", "kong_up"]
@@ -3784,6 +3886,11 @@ func _try_vault() -> bool:
 		ideal = Vector2(0.15, 2.3)
 		speed_mult = 1.0
 		flick_timer = 0.0
+	if kind == "Reverse Vault" and not info.mount and spd > VAULT_LANZADO_V and d > REVERSO_CERCA:
+		if reverso_t <= 0.0: move_and_slide()
+		reverso_t = 0.5              # aún no llega con la mano: sigue corriendo hacia el muro y bate al tocarlo
+		return true
+	reverso_t = 0.0
 	var timing := 1.0
 	if d < ideal.x or d > ideal.y:
 		timing = 0.6
@@ -3818,6 +3925,8 @@ func _try_vault() -> bool:
 	var peak := top_y + (0.0 if kind in ["Step Vault", "Step Up", "Climb Up"] else (0.3 if kind == "Double Kong" else 0.14))
 	if kind == "Thief Vault":
 		peak = top_y + 0.08          # trayectoria baja y rasante
+	elif kind == "Reverse Vault" and not info.mount:
+		peak = top_y + 0.3      # bombeo: el empujón del brazo lo saca hacia arriba, con aire bajo la cadera          # sentado en el aire: nada roza la tapa una vez que la mano ha empujado
 	elif kind == "Turn Vault":
 		peak = top_y + 0.32          # cadera alta sobre las manos para girar
 	if info.mount:
@@ -3841,20 +3950,35 @@ func _try_vault() -> bool:
 			kp_target = e.pos - dir * 0.08          # a pocos cm del borde: también en un muro fino
 			y1 = top_y - 0.3
 			length = minf(length, d + depth + 0.15)     # sale justo pasado el borde trasero de la caja
+	# A la carrera el paso no frena: en lo que dura se recorren los metros que tocan a esa velocidad, y se cae ya lanzado
+	var pisa := false
+	var lanzado := false
+	if not info.mount and not gainer and kp_target == Vector3.INF and kind in VAULT_LANZADO and hv.length() > VAULT_LANZADO_V:
+		lanzado = true
+		var pide_l := hv.length() * VAULT_AIRE * duration
+		if pide_l > length:
+			length += _sitio_tras(dir, d + depth, top_y, float(info.land_y), length - d - depth, minf(pide_l - length, 2.4))
+		duration = clampf(length / (hv.length() * VAULT_AIRE), 0.42, duration)
+		var tc := (length - d - depth) / hv.length()
+		y1 = maxf(float(info.land_y) + 0.02, minf(y1, top_y - 0.1 - 4.9 * tc * tc))
+		pisa = y1 < float(info.land_y) + 0.08
 	var ctrl := 2.0 * peak - 0.5 * (y0 + y1)
 	if not info.mount and kind not in ["Step Vault", "Turn Vault"]:
-		ctrl = _clear_ctrl(ctrl, y0, y1, top_y - (0.08 if tucked_pass else (0.58 if kind == "Dash Vault" else 0.0)), d, depth, length)
+		ctrl = _clear_ctrl(ctrl, y0, y1, top_y - (0.08 if tucked_pass else (0.58 if kind == "Dash Vault" else (0.5 if kind == "Reverse Vault" else 0.0))), d, depth, length)
 	vault = {"kind": kind, "p0": global_position, "dir": dir, "length": length, "duration": duration,
 		"y0": y0, "y1": y1, "ctrl": ctrl, "exit_speed": mount_exit if info.mount else exit_speed,
 		"mount": info.mount, "jump_queued": false, "flick": Vector2.ZERO, "top_y": top_y,
 		"front": d, "depth": depth, "land_y": float(info.land_y), "gainer": gainer and not info.mount,
-		"kp_target": kp_target}
+		"kp_target": kp_target, "pisa": pisa, "lanzado": lanzado, "v0": hv.dot(dir)}
 	if not info.mount and not gainer:
 		_kong_hands(vault)
 	gainer_q = 0.0
 	facing = dir
 	tricks.reset("vault", spd)
 	_set_state(State.VAULT)
+	# el primer fotograma ya avanza: si no, el cuerpo se paraba en seco un instante
+	state_time = get_physics_process_delta_time()
+	global_position = _vault_point(vault_progress())
 	_emit_move(kind, timing, {"timing": timing, "height": h})
 	return true
 
@@ -3863,6 +3987,31 @@ func _try_vault() -> bool:
 ## kong apoya al principio y otra vez cerca del final. Guarda en el vault los apoyos (momento del
 ## vault y punto exacto sobre el obstáculo) para la animación.
 const KONG_HAND_LEAD := 0.55        # las manos van por delante de los pies en la plancha (m)
+
+## Metros libres y con suelo que hay detrás del obstáculo para caer más lejos (hasta `pide`).
+const VAULT_LANZADO := ["Speed Vault", "Lazy Vault", "Dash Vault", "Thief Vault", "Reverse Vault", "Step Vault", "Kong Vault", "Kash Vault", "Double Kong"]
+const VAULT_LANZADO_V := 3.8
+const VAULT_AIRE := 0.95              # avance en el aire respecto a la carrera
+func _sitio_tras(dir: Vector3, borde: float, top: float, suelo: float, ya: float, pide: float) -> float:
+	var o := global_position + dir * (borde + 0.1)
+	var hay := pide
+	for y: float in [suelo + 0.35, suelo + 1.0, top + 0.5]:
+		var h := sensor.ray(Vector3(o.x, y, o.z), Vector3(o.x, y, o.z) + dir * (ya + pide + 1.0))
+		if not h.is_empty(): hay = minf(hay, ObstacleSensor.flat(h.position - o).length() - ya - 1.0)
+	while hay > 0.05:
+		var q := global_position + dir * (borde + ya + hay)
+		var g := sensor.ray(Vector3(q.x, suelo + 0.4, q.z), Vector3(q.x, suelo - 0.3, q.z))
+		if not g.is_empty(): break
+		hay -= 0.25
+	return maxf(hay, 0.0)
+
+## Avance del paso (0..1 del largo): entra con la velocidad que traía y sale con la que va a llevar.
+func _vault_avance(s: float) -> float:
+	var l := maxf(float(vault.length), 0.1)
+	var media := l / maxf(float(vault.duration), 0.05)
+	var a := clampf(float(vault.get("v0", media)) / media, 0.55, 1.5)
+	var b := clampf(float(vault.get("exit_speed", media)) / media, 0.55, 1.5)
+	return (s * s * s - 2.0 * s * s + s) * a + (3.0 - 2.0 * s) * s * s + (s * s * s - s * s) * b
 
 func _kong_hands(v: Dictionary) -> void:
 	var kind := String(v.kind)
@@ -3873,6 +4022,23 @@ func _kong_hands(v: Dictionary) -> void:
 		# las manos van al canto cuando la cadera ya lo ha pasado, y empujan por detrás hasta que el cuerpo sale
 		var sx := (front + minf(depth * 0.5, 0.35)) / length
 		v["hands"] = [["hl", sx + 0.02, sx + 0.17, minf(0.5, 0.35 / maxf(depth, 0.01)), -0.27], ["hr", sx + 0.02, sx + 0.17, minf(0.5, 0.35 / maxf(depth, 0.01)), 0.27]]
+		v["hand_exact"] = true
+		return
+	if kind == "Reverse Vault":
+		# la mano se planta en el canto de delante antes de saltar, empuja y ya no vuelve a tocar el muro
+		var a := minf(depth * 0.5, 0.24)
+		var m0 := clampf((front - 0.62) / length, 0.04, 0.3)
+		v["lado"] = brazo_delante          # planta la mano que la zancada ya trae delante; el giro va hacia ese lado
+		v["hands"] = [["hl" if brazo_delante > 0.0 else "hr", m0, clampf((front + a) / length, m0 + 0.1, 0.5), a / maxf(depth, 0.01), -0.05 * brazo_delante]]
+		v["hand_exact"] = true
+		v["bate"] = m0          # los pies dejan el suelo cuando la mano ya está en el muro
+		return
+	if v.get("lanzado", false) and kind in ["Speed Vault", "Lazy Vault", "Thief Vault"]:
+		# la mano toca cuando los hombros llegan, el cuerpo la adelanta y suelta al estirarse el brazo
+		var a := minf(depth * 0.5, 0.3)
+		var mitad := (front + a - (0.12 if kind != "Thief Vault" else -0.12)) / length
+		var medio := maxf(0.24 / length, 0.06)
+		v["hands"] = [["hr" if kind == "Thief Vault" else "hl", mitad - medio, mitad + medio, a / maxf(depth, 0.01), 0.17 if kind == "Thief Vault" else -0.17]]
 		v["hand_exact"] = true
 		return
 	var spots := []
@@ -5233,6 +5399,22 @@ func _va_a_otra_cosa(to: Vector3, dir: Vector3, seguido := false) -> bool:
 ## saltar ya era estamparse contra él. El SALTO se guarda las dos o tres zancadas que faltan y sale solo a su distancia.
 const MURO_CERCA := 1.7
 const MURO_LEJOS := 3.6
+## SIDEFLIP CON LA MANO EN EL MURO pedido desde lejos: sigue corriendo y despega cuando el muro queda a un paso largo.
+var _esp_emp := 0.0
+func _espera_empuje(spd: float, dt: float) -> bool:
+	if not con_salto or _esp_emp > 1.2 or vault_pref != "" or chain.active() or _flip_kind(spd) != "side":
+		_esp_emp = 0.0 if jump_buffer <= 0.0 or not con_salto else _esp_emp
+		return false
+	var hv := horizontal_velocity()
+	if hv.length() < 3.0: return false
+	var info := sensor.probe_vault(global_position, hv.normalized(), 26.0, t.vault_max_height, t.vault_min_height)
+	if info.is_empty() or info.mount or not empuje.aun_lejos(info, spd, _air_gravity_base()):
+		return false
+	_esp_emp += dt
+	jump_buffer = 0.1
+	flick_timer = maxf(flick_timer, 0.25)
+	return true
+
 func _espera_muro(spd: float) -> bool:
 	if spd < 3.0 or intent.move.length() < 0.35 or not Settings.parkour_auto or salto_pies == 0 or _flip_requested() or flick_timer > 0.0 \
 			or mad_stage != 0 or cork_buffer > 0.0 or kick_timer > 0.0 or super_jump_q or one_foot_q or vault_pref != "" or chain.active():
@@ -5990,7 +6172,7 @@ func _ground_flick(sec: int) -> bool:
 ## strong: entrada de potencia (scoot fuerte): más recorrido y más rebote para lo que el jugador
 ## enlace después. Ninguna habilidad encadena otra sola: los combos se hacen movimiento a movimiento.
 ## Tricking de suelo desactivado mientras se rehacen sus animaciones (vuelven más adelante).
-const DISABLED_SKILLS := ["macaco", "td_raiz", "spin_entry", "handstand", "pushoff"]
+const DISABLED_SKILLS := ["macaco", "spin_entry", "handstand", "pushoff"]
 
 func _start_skill(id: String, side: int, start_s := -1.0, strong := false) -> void:
 	if id in DISABLED_SKILLS:
@@ -6090,6 +6272,8 @@ func _state_skill(dt: float) -> void:
 		var falta := pow(1.0 - clampf(float(skill.s) * float(skill.dur) / 0.26, 0.0, 1.0), 2.0)
 		var va: Vector3 = (skill.apoyo as Vector3) + (lat - f0 * (0.1 + 0.28 * falta)).rotated(Vector3.UP, g1) - global_position
 		hv = Vector3(va.x, 0.0, va.z).limit_length(4.0 * dt) / dt
+	if skill.has("deriva"):
+		hv = hv * 0.6 + (skill.deriva as Vector3).limit_length(0.3) * 14.0
 	if d.has("clip"):
 		# Movimiento reconstruido de vídeo: el jugador avanza justo lo que avanza el cuerpo; la carrera se frena en la zancada
 		var cc := ClipCuerpo.carga(clip_skill())
@@ -6332,7 +6516,7 @@ func _vault_point(s: float) -> Vector3:
 		var y: float = float(vault.y0) + lift * _sm((s - 0.18) / 0.3) * (1.0 - _sm((s - 0.58) / 0.22)) + 0.12 * _sm((s - 0.8) / 0.2)
 		var hp: Vector3 = p0 + vault.dir * x
 		return Vector3(hp.x, y, hp.z)
-	var horiz: Vector3 = p0 + vault.dir * vault.length * s
+	var horiz: Vector3 = p0 + vault.dir * vault.length * (_vault_avance(s) if vault.has("v0") and not vault.mount else s)
 	if vault.kind == "Step Vault" and not vault.mount:
 		# Paso encima: el pie de apoyo llega a la tapa (los pies a su altura al apoyar), cruza a
 		# ras y baja al otro lado. Con la curva simple el pie quedaba por debajo de la tapa al
@@ -6341,8 +6525,31 @@ func _vault_point(s: float) -> Vector3:
 		var sy: float = float(vault.y0) + (ty - float(vault.y0)) * _sm(s / 0.34)
 		sy += (float(vault.y1) - ty) * _sm((s - 0.6) / 0.4) * _sm((s - 0.6) / 0.4)
 		return Vector3(horiz.x, sy, horiz.z)
+	var sb: float = vault.get("bate", 0.0)
+	if vault.kind == "Reverse Vault" and not vault.mount and vault.has("hands"):
+		return Vector3(horiz.x, _reverso_alto(s, sb), horiz.z)
+	if sb > 0.0: s = clampf((s - sb) / (1.0 - sb), 0.0, 1.0)
 	var y: float = (1.0 - s) * (1.0 - s) * vault.y0 + 2.0 * s * (1.0 - s) * vault.ctrl + s * s * vault.y1
 	return Vector3(horiz.x, y, horiz.z)
+
+## REVERSO: con la palma plantada el cuerpo sube a pulso, bajo, sobre ese brazo; al estirarse del todo lo lanza hacia arriba y vuela.
+const REV_BRAZO := 0.66                  # m por debajo de la tapa que va la raíz al soltar la mano (hombro a un brazo de la piedra)
+const REV_PICO := 0.06                   # y hasta dónde sube después, respecto a la tapa
+func _reverso_alto(s: float, sb: float) -> float:
+	var m1: float = vault.hands[0][2]
+	var y0: float = vault.y0
+	var y1: float = vault.y1
+	var ya := maxf(float(vault.top_y) - REV_BRAZO, y0 + 0.12)
+	var yp := maxf(float(vault.top_y) + REV_PICO, ya + 0.3)
+	var a := sqrt(yp - ya)
+	var sp := m1 + (1.0 - m1) * a / (a + sqrt(maxf(yp - y1, 0.01)))      # momento del punto más alto
+	if s >= m1:
+		var k := (s - sp) / ((sp - m1) if s < sp else (1.0 - sp))
+		return yp - (yp - (ya if s < sp else y1)) * k * k
+	if s <= sb: return y0
+	var u := (s - sb) / maxf(m1 - sb, 0.01)
+	var v1 := 2.0 * (yp - ya) / (sp - m1) * (m1 - sb)                      # sale con la velocidad con la que va a volar
+	return lerpf(y0, ya, (3.0 - 2.0 * u) * u * u) + v1 * (u * u * u - u * u)
 
 static func _sm(x: float) -> float:
 	x = clampf(x, 0.0, 1.0)
@@ -6595,6 +6802,8 @@ func _state_vault(dt: float) -> void:
 		return
 	if s >= 1.0:
 		var exit: Vector3 = vault.dir * vault.exit_speed
+		if vault.get("lanzado", false) and not vault.mount:      # lo que sobraba del último fotograma también se avanza: sin parón al caer
+			move_and_collide(exit * clampf(dt - (p - prev).length() / maxf(exit.length(), 0.1), 0.0, dt))
 		if vault.get("cabeza", false):           # de cabeza por la rendija: manos al suelo y rueda
 			velocity = Vector3(exit.x, -1.0, exit.z)
 			_set_state(State.GROUND)
@@ -7188,6 +7397,14 @@ func _state_roll(dt: float) -> void:
 		_do_jump("run")
 
 # ---------------------------------------------------------------- slide
+
+## Hecho una bola en un mortal los pies no cuelgan: el choque se encoge por abajo
+var _cap_su := 0.0
+func _cap_sube(q: float) -> void:
+	if is_equal_approx(q, _cap_su) or _cap == null: return
+	_cap_su = q
+	_cap.height = CAPSULE_HEIGHT - q
+	_cap_node.position = Vector3(0, q + (CAPSULE_HEIGHT - q) * 0.5, 0)
 
 func _set_capsule(h: float) -> void:
 	if _cap == null or is_equal_approx(_cap.height, h):

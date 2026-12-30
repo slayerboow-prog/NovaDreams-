@@ -231,7 +231,7 @@ func _lay(id: String, def: Vector2) -> Vector2:
 const ARROW_NAMES := {"front": "MORTAL ADELANTE", "back": "MORTAL ATRÁS", "side": "MORTAL LATERAL",
 	"full": "TWIST · PIRU (ATRÁS CON GIRO COMPLETO)", "double_back": "DOBLE MORTAL ATRÁS", "cork": "CORK",
 	"roundoff": "RONDADA", "chutada": "CHUTADA", "webster": "WEBSTER", "gainer": "GAINER",
-	"palm": "PALM FLIP", "wall_flip": "WALL FLIP", "bhs": "FLIC-FLAC", "cartwheel": "RUEDA", "scoot": "SCOOT", "plancha": "MORTAL EN PLANCHA"}
+	"palm": "PALM FLIP", "wall_flip": "WALL FLIP", "bhs": "FLIC-FLAC", "cartwheel": "RUEDA", "scoot": "SCOOT", "td_raiz": "TD RAIZ", "plancha": "MORTAL EN PLANCHA"}
 
 func flip_button_center(i: int) -> Vector2:
 	var a := deg_to_rad(float(FLIP_BTNS[i][3]))
@@ -1257,7 +1257,7 @@ func _arrow_trick(i: int) -> void:
 ## Movimiento de suelo de un botón (rondada, flic-flac, rueda). En el aire queda en espera y
 ## sale en cuanto toca el suelo.
 func _ground_move(id: String) -> void:
-	const AIR_Q := {"roundoff": "rondada", "bhs": "flicflac", "cartwheel": "rueda", "scoot": "scoot"}
+	const AIR_Q := {"roundoff": "rondada", "bhs": "flicflac", "cartwheel": "rueda", "scoot": "scoot", "td_raiz": "td_raiz"}
 	var nm := String(ARROW_NAMES[id])
 	if air_mode:
 		_pending.giro = GestureRecognizer._giro_result(AIR_Q[id], -1 if _joy_vec.x < -0.3 else 1, {"air": true})
@@ -1340,7 +1340,7 @@ func _twist_release(f: Dictionary, p: Vector2) -> void:
 	gesture_recognized.emit({"id": "g_" + id, "name": res.name, "joystick": "purple"})
 
 ## Tricking de suelo desactivado mientras se rehacen sus animaciones (vuelven más adelante).
-const GIRO_DISABLED := ["macaco", "td_raiz", "scoot", "scoot_power"]
+const GIRO_DISABLED := ["macaco", "scoot", "scoot_power"]
 
 func _train_twist(events: Array) -> void:
 	if events.is_empty():
@@ -1653,10 +1653,18 @@ func _draw_gesture_fx(font: Font, s: float) -> void:
 		var fs := 22.0 * s if String(t.text).length() < 22 else 16.0 * s
 		_pill(font, at + Vector2(0, -(1.1 - float(t.t)) * 18.0 * s), String(t.text), fs, t.col, a2, true)
 
+const RAIZ_MANTIENE := 0.16
+
 func _process(dt: float) -> void:
 	if not visible:
 		return
 	_time += dt
+	for fd in _fingers.values():
+		# SCOOT mantenido = TD RAIZ (sin botón nuevo): arranca con la misma carga
+		if fd.role == "trickbtn" and not fd.has("raiz") and _time - float(fd.time) >= RAIZ_MANTIENE and int(fd.sector) < flip_btns.size() \
+				and flip_move_id(flip_btns[int(fd.sector)]) == "scoot":
+			fd["raiz"] = true
+			_ground_move("td_raiz")
 	if salto_pages_enabled():
 		_gesture_rest_checks()
 		if not _await_tap.is_empty() and _time - float(_await_tap.t) >= PRECISION_WAIT:
