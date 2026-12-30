@@ -10,7 +10,7 @@ const float M[15] = float[15](0.0, 1.0, 0.0, 0.85, 0.0, 0.0, 0.0, 0.95, 0.0, 0.0
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize(MODEL_NORMAL_MATRIX * NORMAL); k = int(UV.x * 16.0); }
 void fragment() {
 	vec3 n = normalize(wn); vec3 v = normalize(CAMERA_POSITION_WORLD - wp); if (dot(n, v) < 0.0) { n = -n; }
-	float nv = clamp(dot(n, v), 0.0, 1.0); vec4 q = C[k]; float m = M[k]; vec3 e = entorno(reflect(-v, n), q.a * 7.0);
+	float nv = clamp(dot(n, v), 0.20, 1.0); vec4 q = C[k]; float m = M[k]; vec3 e = entorno(reflect(-v, n), q.a * 7.0);
 	vec3 li = farolas(wp, n * 0.4); vec3 f0 = mix(vec3(0.04), q.rgb, m); vec3 fr = f0 + (1.0 - f0) * pow(1.0 - nv, 5.0) * (1.0 - q.a);
 	ALBEDO = q.rgb * (1.0 - m * 0.8); ROUGHNESS = max(q.a, 0.12); METALLIC = 0.0; SPECULAR = 0.5 * (1.0 - q.a);
 	EMISSION = q.rgb * (1.0 - m) * aire * mix(0.30, 0.95, n.y * 0.5 + 0.5) * 0.9 + e * fr + li * q.rgb * 0.8;

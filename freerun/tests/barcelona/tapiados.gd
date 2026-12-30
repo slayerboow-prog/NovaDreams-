@@ -91,6 +91,7 @@ func _ready() -> void:
 			t.piezas[0].n.visible = true
 			t.piezas[0].n.scale = Vector3.ONE
 			await foto(r, i, true, "%s/%s_dentro.png" % [fo, lu if lu != "" else "gotic"])
+	check("ninguna cerca de la salida", BcnTapiados.sitios(lu).size() == t.paredes.size() and t.paredes.all(func(w): return w.global_position.distance_to(r.salida[0]) > 25.0))
 	check("premio en monedas", SaveData.coins >= m0 + BcnTapiados.PREMIO * BcnTapiados.A_LA_VEZ + BcnTapiados.PREMIO_REPETIDO * (t.paredes.size() - BcnTapiados.A_LA_VEZ), "%d" % (SaveData.coins - m0))
 	check("las piezas del barrio, guardadas y sin pasarse", BcnTapiados.cogidas() == BcnTapiados.A_LA_VEZ, str(BcnTapiados.cogidas()))
 	BcnTapiados.todas = false

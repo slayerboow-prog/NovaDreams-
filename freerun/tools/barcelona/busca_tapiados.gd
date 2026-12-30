@@ -131,7 +131,7 @@ func _ready() -> void:
 						var malo := false
 						for q in pegas:
 							if Vector2(q[0] - base.x + n.x * 2.3, q[1] - base.z + n.z * 2.3).length() < float(q[2]) + 1.5: malo = true; break
-						if malo or al_borde.call(base.x - n.x * 4.6, base.z - n.z * 4.6) < 7.0: continue
+						if malo or base.distance_to(sa) < 25.0 or al_borde.call(base.x - n.x * 4.6, base.z - n.z * 4.6) < 7.0: continue
 						var sb := rayo(base + Vector3.UP * 2.0, base + Vector3.DOWN * 1.5)
 						if sb.is_empty(): continue
 						base.y = sb.position.y

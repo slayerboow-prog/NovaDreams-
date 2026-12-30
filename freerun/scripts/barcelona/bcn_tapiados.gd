@@ -14,6 +14,7 @@ const MURO := 0.2
 const PREMIO := 100
 const PREMIO_REPETIDO := 20                    # cuando ya se tienen las piezas del barrio
 const A_LA_VEZ := 3
+const LEJOS_DE_SALIDA := 25.0
 static var semilla := -1                        # las pruebas fijan el sorteo; -1 = al azar
 static var todas := false                       # las pruebas las ponen todas
 const PREMIO_TODAS := 500
@@ -50,7 +51,8 @@ static func cogidas() -> int:
 func monta(r: BcnRun, barrio: String) -> void:
 	run = r
 	donde = barrio if barrio != "" else "gotic"
-	var l := sitios(barrio)
+	var sal: Vector3 = r.distrito.salida()[0]
+	var l := sitios(barrio).filter(func(e): return sal.distance_to(Vector3(e[0], e[1], e[2])) > LEJOS_DE_SALIDA)      # nunca delante de donde se empieza
 	if not todas:                              # el sorteo
 		var az := RandomNumberGenerator.new()
 		if semilla >= 0:
