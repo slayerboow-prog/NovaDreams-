@@ -13,12 +13,20 @@ extends Node
 signal fin(gana: bool)
 signal momento(que: String)              # esquiva · golpe_recibido · contra · golpe_dado · remate · perdido
 
-const AVISO := 0.38                      # s de la toma del rival, antes del impacto, en que aparece ESQUIVAR
-const LENTO := 0.18                      # a cuánto va el tiempo mientras se decide
-## Con qué ataca el rival y cómo se le esquiva
-const ATAQUES := [["jab", "lado"], ["directo", "lado"], ["frontal", "lado"], ["circular", "atras"], ["lateral", "atras"], ["empuje", "lado"], ["barrido", "atras"]]
-const CONTRAS := ["directo", "frontal", "circular", "lateral", "jab_izq"]
-const SEGUNDOS := ["empuje", "martillo", "giratoria", "directo"]
+const AVISO := 0.32                      # s de la toma del rival, antes del impacto, en que aparece ESQUIVAR
+const LENTO := 0.26                      # a cuánto va el tiempo mientras se decide (no se para: la escena sigue)
+## Con qué ataca el rival y cómo se le esquiva (a un lado, hacia atrás o rodando por debajo)
+const ATAQUES := [["jab", "lado"], ["directo", "lado"], ["jab_der", "lado"], ["frontal", "lado"], ["circular", "rueda"], ["lateral", "atras"],
+	["empuje", "lado"], ["barrido", "atras"], ["giratoria", "rueda"], ["martillo", "atras"],
+	["zarpazo", "atras"], ["mazazo", "lado"], ["embestida", "lado"], ["reves", "rueda"], ["carga", "lado"], ["lanza", "lado"]]
+const CONTRAS := ["directo", "frontal", "circular", "lateral", "jab_izq", "jab", "barrido"]
+const SEGUNDOS := ["empuje", "martillo", "giratoria", "directo", "circular"]
+## Los planos de cada momento: se va cambiando, nunca el mismo dos veces seguidas
+const PLANOS := {
+	"amenaza": ["hombro", "hombro_rival", "bajo_jugador", "lateral"],
+	"esquiva": ["esquiva", "cenital", "esquiva_frente"],
+	"golpe": ["impacto", "detras_rival", "puno", "lateral"],
+}
 
 var run: OriginsRun
 var game: Node
@@ -56,6 +64,11 @@ var _acusa := Vector3.ZERO
 var _acusa_f := 0.0
 var _acusa_alto := true
 var _pulsado := false
+var _ultimo_plano := {}
+var _mazo: Array = []                    # los ataques del rival que le quedan por hacer
+var _racha_rival := 0                    # ataques del rival seguidos, sin que le hayas contestado
+var _vuela: MeshInstance3D               # lo que tira el rival
+var _v := {}
 
 static func empieza(r: OriginsRun, contra: Luchador, op := {}) -> CombateCine:
 	if r == null or not is_instance_valid(r.root) or r.game == null or r.game.in_menu:
@@ -118,9 +131,9 @@ func _entra() -> void:
 		s.actua("fighting_idle", sitio, r - sitio, 0.35, true)
 	_yo.pon("fighting_idle", p.global_position, _eje, 0.3, true)
 	rival.actua("fighting_idle", p.global_position + _eje * 1.55, -_eje, 0.35, true)
-	_plano("presenta", 1.5)
+	_plano("presenta", 1.2)
 	mando.avisa(mando.nombre_rival)
-	_a("presenta", 1.5)
+	_a("presenta", 1.2)
 
 func _quieto(i: InputIntent, _f: int) -> void:
 	i.move = Vector2.ZERO
@@ -137,8 +150,17 @@ func _a(f: String, plazo := 0.0) -> void:
 	_pulsado = false
 
 func _plano(cual: String, dura: float) -> void:
-	camara.toma(cual, dura)
+	camara.toma(cual, dura, _eje)
 	cuenta.planos[cual] = int(cuenta.planos.get(cual, 0)) + 1
+
+## Un plano de ese momento, distinto del último que se usó para él
+func _plano_de(momento_: String, dura: float) -> void:
+	var l: Array = PLANOS[momento_]
+	var cual: String = l[azar.randi() % l.size()]
+	if cual == String(_ultimo_plano.get(momento_, "")):
+		cual = l[(l.find(cual) + 1 + azar.randi() % (l.size() - 1)) % l.size()]
+	_ultimo_plano[momento_] = cual
+	_plano(cual, dura)
 
 func _pie() -> Vector3:
 	return _yo.sitio_ahora()
@@ -199,22 +221,46 @@ func _exit_tree() -> void:
 
 # ------------------------------------------------------------------ la escena
 
-## El rival se lanza: la toma se coloca para que su puño o su pie acabe justo en el jugador
+## El rival se lanza. Entra con un corte de cámara, y con el corte se coloca donde su puño o su pie acabará justo en el
+## jugador (de cerca, o desde lejos si carga o tira algo). No hay espera: la toma ya trae su propia preparación.
 func _ataca_el_rival() -> void:
-	var l: Array = ATAQUES.duplicate()
-	var q: Array = l[azar.randi() % l.size()]
-	if String(q[0]) == _ultimo_ataque:
-		q = l[(l.find(q) + 1 + azar.randi() % (l.size() - 1)) % l.size()]
+	Engine.time_scale = 1.0
+	_pide("", 0.0)
+	# de una baraja: no repite ningún ataque hasta haberlos hecho todos
+	if _mazo.is_empty():
+		_mazo = ATAQUES.duplicate()
+		for k in range(_mazo.size() - 1, 0, -1):
+			var r := azar.randi() % (k + 1)
+			var tmp: Array = _mazo[k]
+			_mazo[k] = _mazo[r]
+			_mazo[r] = tmp
+		if String((_mazo.back() as Array)[0]) == _ultimo_ataque:
+			_mazo.push_front(_mazo.pop_back())
+	var q: Array = _mazo.pop_back()
 	_ultimo_ataque = String(q[0])
-	_ataque = GolpesCombate.FICHAS[q[0]]
+	_ataque = GolpesCombate.DEL_RIVAL[q[0]] if GolpesCombate.DEL_RIVAL.has(q[0]) else GolpesCombate.FICHAS[q[0]]
 	_como = String(q[1])
+	_racha_rival += 1
 	var a := _pie()
 	var d := rival.sitio() - a
 	d.y = 0.0
 	if d.length() > 0.05:
 		_eje = d.normalized()
-	rival.actua(String(_ataque.clip), a + _eje * float(_ataque.alcance), (-_eje).rotated(Vector3.UP, deg_to_rad(float(_ataque.get("giro", 0.0)))), 0.2, false)
-	_plano("hombro", float(_ataque.en) + 0.3)
+	# si detrás del rival no hay sitio para arrancar desde lejos, se queda con un golpe de cerca
+	if _ataque.has("lejos"):
+		var hasta := a + _eje * (float(_ataque.alcance) + 0.5) + Vector3.UP * 0.9
+		if not game.player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a + Vector3.UP * 0.9, hasta, 1)).is_empty():
+			_ataque = GolpesCombate.FICHAS["directo"]
+			_como = "lado"
+	if not _yo.id.begins_with("fighting_idle") or _yo.acabada():
+		_yo.pon("fighting_idle", a, _eje, 0.22, true)
+	rival.actua(String(_ataque.clip), a + _eje * float(_ataque.alcance), (-_eje).rotated(Vector3.UP, deg_to_rad(float(_ataque.get("giro", 0.0)))), 0.1, false)
+	if _ataque.has("lejos"):
+		_plano("lejos", float(_ataque.en) + 0.2)
+	else:
+		_plano_de("amenaza", float(_ataque.en) + 0.25)
+	if _ataque.has("suelta"):
+		_coge()
 	_a("amenaza")
 
 func _esquiva() -> void:
@@ -222,14 +268,21 @@ func _esquiva() -> void:
 	cuenta.esquivas += 1
 	_pide("", 0.0)
 	_lado = -_lado
-	var toma := "dodge_back_rm" if _como == "atras" else ("dodge_left_rm" if _lado < 0.0 else "dodge_right_rm")
-	_yo.pon(toma, null, _eje, 0.08, false)
-	_plano("esquiva", 0.95)
+	var toma := "dodge_back_rm"
+	var hacia := _eje
+	match _como:
+		"lado":
+			toma = "dodge_left_rm" if _lado < 0.0 else "dodge_right_rm"
+		"rueda":          # rueda por su lado, hacia delante: sale a su espalda
+			toma = "roll_rm"
+			hacia = (_eje + _eje.cross(Vector3.UP) * 0.55 * _lado).normalized()
+	_yo.pon(toma, null, hacia, 0.08, false)
+	_plano_de("esquiva", 0.9)
 	_suena("jump", 0.7, 1.25)
 	mando.avisa("ESQUIVADO")
 	momento.emit("esquiva")
-	# a veces el rival no se da por vencido y ataca otra vez nada más fallar
-	_dobla = not _dobla and azar.randf() < 0.3
+	# muchas veces no se da por vencido y vuelve a atacar nada más fallar (hasta tres seguidos)
+	_dobla = _racha_rival < 3 and azar.randf() < 0.45
 	_a("finta")
 
 func _me_dan() -> void:
@@ -246,7 +299,9 @@ func _me_dan() -> void:
 	_suena("land", 1.0, 0.8)
 	_suena("slap", 1.0, 0.7)
 	momento.emit("golpe_recibido")
-	_a("dolor", 0.9)
+	if is_instance_valid(_vuela):
+		_vuela.queue_free()
+	_a("dolor", 0.55)
 
 ## Mi golpe: se encara, da el paso que falte mientras lo prepara y pega
 func _golpeo(id: String, toma_de_camara := "") -> void:
@@ -261,21 +316,29 @@ func _golpeo(id: String, toma_de_camara := "") -> void:
 		_eje = d / dist
 	_paso = (rival.sitio() - _eje * float(_mio.alcance)) - a
 	_paso.y = 0.0
+	# si ha quedado lejos (rodó, o el rival cargó), entra con el corte de cámara a un paso largo del golpe
+	if _paso.length() > 1.3:
+		a += _paso - _paso.normalized() * 1.3
+		_paso = _paso.normalized() * 1.3
 	_rumbo_a = _eje.rotated(Vector3.UP, deg_to_rad(float(_mio.get("giro", 0.0))))
-	_rumbo_de = _yo.rumbo_ahora()
-	_yo.pon(String(_mio.clip), a, _rumbo_de, 0.18, false)
+	_rumbo_de = _eje if dist > 2.2 else _yo.rumbo_ahora()
+	_yo.pon(String(_mio.clip), a, _rumbo_de, 0.14, false)
 	_paso_dado = 0.0
 	_dado = false
+	_racha_rival = 0
+	rival.actua("fighting_idle", null, -_eje, 0.2, true)
 	if id == "giratoria":
 		_plano("gira", float(_mio.en) + 0.5)
 	elif toma_de_camara != "":
 		_plano(toma_de_camara, float(_mio.en) + 0.25)
+	else:
+		_plano_de("golpe", float(_mio.en) + 0.45)
 	_a("golpea")
 
 func _impacto() -> void:
 	var f := float(_mio.fuerza)
 	var punto := rival.hueso("Head") if String(_mio.encaja) == "hit_head" else rival.hueso("spine_03")
-	vida_rival = maxf(vida_rival - float(_mio.dano) * 1.0, 0.0)
+	vida_rival = maxf(vida_rival - float(_mio.dano) * 0.8, 0.0)
 	cuenta.golpes += 1
 	var s := rival.sitio()
 	var hasta := s + _eje * float(_mio.empuje)
@@ -290,8 +353,6 @@ func _impacto() -> void:
 	_parada_hasta = Time.get_ticks_msec() + int(55.0 + 80.0 * f)
 	_lenta_hasta = Time.get_ticks_msec() + int(260.0 + 340.0 * f)
 	camara.sacude(f)
-	if not camara.en_toma():
-		_plano("impacto", 0.75)
 	mando.avisa(String(_mio.nombre))
 	mando.impacto(camara.unproject_position(punto), f)
 	_suena("slap", 0.7 + 0.3 * f, 0.9 - 0.25 * f)
@@ -317,9 +378,6 @@ func _process(dt: float) -> void:
 	match fase:
 		"presenta":
 			if _reloj >= _plazo:
-				_a("acecha", azar.randf_range(0.45, 0.9))
-		"acecha":            # se miden: los dos en guardia, un instante
-			if _reloj >= _plazo:
 				_ataca_el_rival()
 		"amenaza":           # viene el golpe: justo antes de que llegue, ESQUIVAR
 			var t := rival.acto.t
@@ -332,13 +390,13 @@ func _process(dt: float) -> void:
 					return
 			if t >= en:
 				_me_dan()
-		"finta":             # antes de acabar la finta: CONTRAATACAR (o el rival repite)
-			if _yo.t >= 0.4:
+		"finta":             # antes de acabar la finta: CONTRAATACAR (o el rival repite, sin dejar respirar)
+			if _yo.t >= (0.36 if _como != "rueda" else 0.95):
 				if _dobla:
 					_ataca_el_rival()
 				else:
-					Engine.time_scale = 0.35
-					_a("pide_contra", 0.95)
+					Engine.time_scale = 0.45
+					_a("pide_contra", 0.8)
 		"pide_contra":
 			_pide("CONTRAATACAR", 1.0 - _reloj / _plazo, Color(0.55, 0.9, 1.0))
 			if pulsa:
@@ -350,10 +408,8 @@ func _process(dt: float) -> void:
 				_ultima_contra = id
 				momento.emit("contra")
 				_golpeo(id)
-			elif _reloj >= _plazo:
-				Engine.time_scale = 1.0
-				_pide("", 0.0)
-				_recoloca()
+			elif _reloj >= _plazo:               # se le pasa: el rival aprovecha y vuelve a atacar
+				_ataca_el_rival()
 		"golpea":
 			var t := _yo.t
 			if _paso_dado < 1.0 and "_suelo" in _yo and "_rumbo" in _yo:
@@ -366,26 +422,24 @@ func _process(dt: float) -> void:
 			if not _dado and t >= float(_mio.en):
 				_dado = true
 				_impacto()
-			if _dado and (t >= float(_mio.libre) - 0.28 or _yo.acabada()):
+			if _dado and (t >= float(_mio.en) + 0.2 or _yo.acabada()):       # nada de esperar a que recoja el golpe
 				if vida_rival <= 0.0:
 					rival.actua("dizzy", null, -_eje, 0.25, true)
 					_plano("bajo", 1.8)
 					Engine.time_scale = 0.4
 					_a("pide_remate", 1.7)
 				elif _seguidos < 2 and azar.randf() < 0.6:
-					Engine.time_scale = 0.35
-					_a("pide_otro", 0.75)
+					Engine.time_scale = 0.45
+					_a("pide_otro", 0.65)
 				else:
-					_recoloca()
+					_ataca_el_rival()
 		"pide_otro":         # encadenar otro golpe, más fuerte
 			_pide("OTRO GOLPE", 1.0 - _reloj / _plazo, Color(0.55, 0.9, 1.0))
 			if pulsa:
 				_seguidos += 1
 				_golpeo(SEGUNDOS[azar.randi() % SEGUNDOS.size()])
 			elif _reloj >= _plazo:
-				Engine.time_scale = 1.0
-				_pide("", 0.0)
-				_recoloca()
+				_ataca_el_rival()
 		"pide_remate":
 			_pide("REMATAR", 1.0 - _reloj / _plazo, Color(1.0, 0.4, 0.3))
 			if pulsa:
@@ -397,7 +451,7 @@ func _process(dt: float) -> void:
 				Engine.time_scale = 1.0
 				_pide("", 0.0)
 				vida_rival = vida_rival_max * 0.25
-				_recoloca()
+				_ataca_el_rival()
 		"remata":
 			var t := _yo.t
 			if _paso_dado < 1.0 and "_suelo" in _yo and "_rumbo" in _yo:
@@ -434,29 +488,72 @@ func _process(dt: float) -> void:
 					momento.emit("perdido")
 					_a("pierde", 1.6)
 				else:
-					_recoloca()
+					_ataca_el_rival()
 		"pierde":
 			if _reloj >= _plazo:
 				termina(false)
-		"recoloca":
-			if _reloj >= _plazo:
-				_a("acecha", azar.randf_range(0.25, 0.7))
 	if fase == "fin":
 		return
 	_acusa_golpe(dt)
+	_mueve_lo_que_vuela()
 	camara.sigue(_pie(), rival.sitio(), real)
 	mando.vida_rival = vida_rival / vida_rival_max
 
-## Vuelven a medirse: los dos en guardia, encarados, a un paso
-func _recoloca() -> void:
-	var a := _pie()
-	var d := rival.sitio() - a
-	d.y = 0.0
-	if d.length() > 0.05:
-		_eje = d.normalized()
-	_yo.pon("fighting_idle", a, _eje, 0.3, true)
-	rival.actua("fighting_idle", a + _eje * 1.5, -_eje, 0.38, true)
-	_a("recoloca", 0.45)
+# ------------------------------------------------------------------ lo que tira el rival
+
+## Aparece en su mano: una esquirla de luz violeta
+func _coge() -> void:
+	if is_instance_valid(_vuela):
+		_vuela.queue_free()
+	_vuela = MeshInstance3D.new()
+	var caja := BoxMesh.new()
+	caja.size = Vector3(0.26, 0.11, 0.13)
+	_vuela.mesh = caja
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.2, 0.12, 0.32)
+	mat.emission_enabled = true
+	mat.emission = Color(0.62, 0.36, 1.0)
+	mat.emission_energy_multiplier = 2.6
+	_vuela.material_override = mat
+	_vuela.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var halo := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.7, 0.7)
+	halo.mesh = q
+	var hm := StandardMaterial3D.new()
+	hm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	hm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	hm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	hm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	hm.albedo_texture = DimObra.mota()
+	hm.albedo_color = Color(0.62, 0.36, 1.0, 0.75)
+	hm.disable_fog = true
+	halo.material_override = hm
+	_vuela.add_child(halo)
+	add_child(_vuela)
+	_vuela.global_position = rival.hueso("hand_r")
+	_v = {"suelta": float(_ataque.suelta), "en": float(_ataque.en), "suelto": false, "p0": Vector3.ZERO, "meta": Vector3.ZERO}
+
+func _mueve_lo_que_vuela() -> void:
+	if not is_instance_valid(_vuela):
+		return
+	var t := rival.acto.t
+	if not _v.suelto:
+		_vuela.global_position = rival.hueso("hand_r")
+		if t < float(_v.suelta) or rival.acto.id != "throw_ball":
+			return
+		_v.suelto = true
+		_v.p0 = _vuela.global_position
+		_v.meta = _pie() + Vector3.UP * 1.25
+	if rival.acto.id != "throw_ball":
+		_v.en = -1.0                                 # el rival ya está en otra cosa: sigue de largo y se pierde
+	var u := (t - float(_v.suelta)) / maxf(float(_v.en) - float(_v.suelta), 0.05) if float(_v.en) > 0.0 else 9.0
+	var p0: Vector3 = _v.p0
+	var meta: Vector3 = _v.meta
+	_vuela.global_position = p0 + (meta - p0) * minf(u, 2.6) + Vector3.UP * sin(PI * clampf(u, 0.0, 1.0)) * 0.14
+	_vuela.rotation += Vector3(0.31, 0.47, 0.19)
+	if u > 2.6:
+		_vuela.queue_free()
 
 func _acusa_golpe(dt: float) -> void:
 	_acusa_t += dt

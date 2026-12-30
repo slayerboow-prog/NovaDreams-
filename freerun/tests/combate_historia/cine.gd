@@ -35,7 +35,9 @@ func juega(run: OriginsRun, rival: Luchador, centro: Vector3, eje: Vector3, puls
 		return {"hay": false}
 	var res := []
 	c.fin.connect(func(g: bool) -> void: res.append(g))
-	var datos := {"hay": true, "camara": get_viewport().get_camera_3d() == c.camara, "pedidos": {}, "vidas": c.vidas, "vida_rival": 1.0, "cuenta": c.cuenta}
+	var datos := {"hay": true, "camara": get_viewport().get_camera_3d() == c.camara, "pedidos": {}, "vidas": c.vidas, "vida_rival": 1.0, "cuenta": c.cuenta, "ataques": {}, "hueco": 0.0}
+	var ultima_fase := ""
+	var sin_nada := 0.0
 	var visto := 0.0
 	var t := 0.0
 	while res.is_empty() and t < tope:
@@ -44,11 +46,17 @@ func juega(run: OriginsRun, rival: Luchador, centro: Vector3, eje: Vector3, puls
 		var real := get_process_delta_time() / maxf(Engine.time_scale, 0.05)
 		t += real
 		if not is_instance_valid(c): break
+		if c.fase == "amenaza": datos.ataques[c._ultimo_ataque] = true
+		# un parón es estar en guardia los dos sin que pase nada: ni golpe en marcha, ni finta, ni botón
+		var pasa: bool = c.fase != ultima_fase or c.pide() != "" or c._yo.id != "fighting_idle" or c.rival.acto.id != "fighting_idle"
+		ultima_fase = c.fase
+		sin_nada = 0.0 if pasa or c.fase == "presenta" or c.fase == "gana" else sin_nada + real
+		datos.hueco = maxf(float(datos.hueco), sin_nada)
 		var p := c.pide()
 		if p != "":
 			datos.pedidos[p] = int(datos.pedidos.get(p, 0)) + (1 if visto == 0.0 else 0)
 			visto += real
-			if visto > 0.14 and (pulsa == "todo" or (pulsa == "esquivar" and p == "ESQUIVAR")):
+			if visto > (0.36 if graba else 0.14) and (pulsa == "todo" or (pulsa == "esquivar" and p == "ESQUIVAR")):
 				c.mando.inyecta("accion")
 				visto = 0.0
 		else:
@@ -111,7 +119,9 @@ func _ready() -> void:
 	var ped: Dictionary = a.get("pedidos", {})
 	check("Salen los botones de la cinemática: esquivar, contraatacar, encadenar y rematar", ped.has("ESQUIVAR") and ped.has("CONTRAATACAR") and ped.has("REMATAR"), str(ped))
 	var pl: Dictionary = (a.get("cuenta", {}) as Dictionary).get("planos", {})
-	check("Cada momento tiene su plano de cine", pl.has("presenta") and pl.has("hombro") and pl.has("esquiva") and pl.has("impacto") and pl.has("gira") and pl.has("heroe"), str(pl))
+	check("La cámara va cambiando de plano: muchos distintos en una misma pelea", pl.size() >= 9 and pl.has("presenta") and pl.has("heroe"), "%d planos distintos: %s" % [pl.size(), pl])
+	check("El rival ataca de muchas maneras", (a.get("ataques", {}) as Dictionary).size() >= 6, "%d ataques distintos: %s" % [(a.get("ataques", {}) as Dictionary).size(), (a.get("ataques", {}) as Dictionary).keys()])
+	check("No hay parones: de un momento al siguiente pasa menos de un segundo y medio", float(a.get("hueco", 9.0)) < 1.5, "el hueco más largo sin nada: %.2f s" % float(a.get("hueco", 9.0)))
 	check("Al acabar vuelven el mando, la cámara y la pantalla de correr", Combate.cine == null and game.router.scripted == antes_mando and get_viewport().get_camera_3d() == game.camera.cam and game.ui.hud.visible and is_equal_approx(Engine.time_scale, 1.0))
 	# --- 2) sin pulsar nunca
 	var b: Dictionary = await juega(run, rival, centro, eje, "nada", 90.0)

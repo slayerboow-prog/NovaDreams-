@@ -44,7 +44,9 @@ var _toma_dura := 0.0
 var _toma_ang := 0.0
 var _rumbo := 0.0
 
-func toma(cual: String, dura: float) -> void:
+func toma(cual: String, dura: float, eje: Variant = null) -> void:
+	if eje != null:
+		_eje = (eje as Vector3).normalized()
 	_toma = cual
 	_toma_t = 0.0
 	_toma_dura = dura
@@ -97,6 +99,38 @@ func sigue(a: Vector3, b: Vector3, dt: float) -> void:
 				pos = medio - _eje * 0.5 + lado * (3.3 - 0.3 * u) + Vector3.UP * 0.72
 				mira = a + Vector3.UP * 0.98
 				quiero_fov = 48.0
+			"hombro_rival":  # por encima del hombro del rival: la cara del jugador cuando le viene el golpe
+				pos = b + _eje * (1.35 - 0.2 * u) - lado * 0.7 + Vector3.UP * 1.66
+				mira = a + Vector3.UP * 1.36
+				quiero_fov = lerpf(42.0, 36.0, u)
+			"bajo_jugador":  # a ras de suelo, junto al jugador: el rival se le viene encima
+				pos = a - _eje * 1.15 - lado * 0.95 + Vector3.UP * (0.32 + 0.1 * u)
+				mira = b + Vector3.UP * 1.45
+				quiero_fov = 56.0
+			"lateral":       # de lado, los dos de cuerpo entero, acercándose
+				pos = medio + lado * (3.6 - 0.9 * u) + Vector3.UP * 1.05
+				mira = medio + Vector3.UP * 1.05
+				quiero_fov = 42.0
+			"cenital":       # desde arriba
+				pos = medio + Vector3.UP * (4.4 - 0.5 * u) + lado * 0.9 - _eje * 0.3
+				mira = medio + Vector3.UP * 0.7
+				quiero_fov = 50.0
+			"esquiva_frente":  # delante del jugador, bajo: la finta viene hacia cámara
+				pos = a + _eje * 0.4 + lado * (2.4 + 0.5 * u) + Vector3.UP * 0.55
+				mira = a + Vector3.UP * 1.05 + _eje * 0.5
+				quiero_fov = 50.0
+			"detras_rival":  # desde detrás del rival: se ve llegar el golpe y cómo lo empuja
+				pos = b + _eje * (2.3 + 0.4 * u) + lado * 0.85 + Vector3.UP * 1.15
+				mira = a.lerp(b, 0.6) + Vector3.UP * 1.2
+				quiero_fov = 44.0
+			"puno":          # cerrado sobre el rival, de lado: el golpe en la cara
+				pos = b - _eje * 0.25 + lado * (1.35 - 0.15 * u) + Vector3.UP * 1.5
+				mira = b + Vector3.UP * 1.42
+				quiero_fov = 34.0
+			"lejos":         # abierto, de lado y alto: cuando se separan (la carga, lo que se lanza)
+				pos = medio + lado * (5.0 - 0.6 * u) + Vector3.UP * 1.9
+				mira = medio + Vector3.UP * 1.0
+				quiero_fov = 48.0
 			"bajo":
 				pos = b + _eje * 1.35 + lado * 1.9 + Vector3.UP * 0.5
 				mira = medio + Vector3.UP * 1.25
@@ -119,7 +153,7 @@ func sigue(a: Vector3, b: Vector3, dt: float) -> void:
 		global_position = global_position.lerp(pos, 1.0 - exp(-dt * 6.0))
 	_sacude = move_toward(_sacude, 0.0, dt * 3.4)
 	var t := Time.get_ticks_msec() * 0.001
-	var tiembla := Vector3(sin(t * 71.0), sin(t * 93.0 + 1.3), 0.0) * 0.045 * _sacude
+	var tiembla := Vector3(sin(t * 71.0), sin(t * 93.0 + 1.3), 0.0) * 0.045 * _sacude + Vector3(sin(t * 2.3) + sin(t * 5.1) * 0.5, sin(t * 3.1 + 0.7) + sin(t * 6.3) * 0.4, 0.0) * (0.012 if _toma != "" else 0.004)
 	look_at_from_position(global_position, mira + tiembla, Vector3.UP)
 	fov = lerpf(fov, quiero_fov - 3.0 * _sacude, clampf(dt * 10.0, 0.0, 1.0)) if not corte else quiero_fov
 

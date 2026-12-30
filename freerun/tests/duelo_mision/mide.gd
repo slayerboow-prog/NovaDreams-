@@ -34,6 +34,8 @@ func _ready() -> void:
 				var p := r.hueso(h) - aqui
 				var d := p.dot(mira)
 				if d > float(mejor.d):
-					mejor = {"d": d, "t": r.acto.t, "h": h, "y": p.y}
+					mejor = {"d": d, "t": r.acto.t, "h": h, "y": p.y, "l": p.dot(mira.cross(Vector3.UP))}
+		# para la ficha: el giro con el que la toma pega de verdad y el alcance (hasta dónde llega + medio cuerpo)
+		print("    ficha → \"en\": %.2f, \"alcance\": %.2f, \"giro\": %.1f, \"miembro\": \"%s\"" % [float(mejor.t), Vector2(float(mejor.d), float(mejor.get("l", 0.0))).length() + 0.22, rad_to_deg(atan2(float(mejor.get("l", 0.0)), float(mejor.d))), mejor.h])
 		print("%-22s dura %.2f s · llega más lejos a los %.2f s con %s: %.2f m delante, a %.2f m de alto · el cuerpo acaba %.2f m delante" % [toma, r.acto.dura(), float(mejor.t), mejor.h, float(mejor.d), float(mejor.y), (r.sitio() - aqui).dot(mira)])
 	get_tree().quit()

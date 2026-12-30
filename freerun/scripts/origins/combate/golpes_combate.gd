@@ -25,6 +25,17 @@ const FICHAS := {
 	"lateral": {"nombre": "PATADA LATERAL", "clip": "kick_side", "en": 0.43, "libre": 0.95, "alcance": 1.00, "giro": 42.3, "miembro": "foot_r", "dano": 12, "empuje": 0.60, "encaja": "hit_chest", "fuerza": 0.65},
 	"giratoria": {"nombre": "PATADA GIRATORIA", "clip": "kick_spin", "en": 0.57, "libre": 1.30, "alcance": 1.22, "giro": 74.0, "miembro": "foot_l", "dano": 18, "empuje": 0.90, "encaja": "hit_head", "fuerza": 0.95},
 }
+## Los ataques que solo hace el rival (medidos igual). `lejos`: arranca desde lejos (se coloca con el corte de cámara);
+## `suelta`: el segundo en que suelta lo que tira (entonces «en» es cuando llega)
+const DEL_RIVAL := {
+	"zarpazo": {"nombre": "ZARPAZO", "clip": "zombie_scratch", "en": 0.62, "alcance": 1.08, "giro": 2.6, "fuerza": 0.6},
+	"mazazo": {"nombre": "MAZAZO", "clip": "two_handed_overhead_slam", "en": 0.77, "alcance": 0.99, "giro": -19.0, "fuerza": 0.95},
+	"embestida": {"nombre": "EMBESTIDA", "clip": "shield_dash_rm", "en": 0.22, "alcance": 1.38, "giro": -46.8, "fuerza": 0.8},
+	"reves": {"nombre": "REVÉS", "clip": "one_hand_slash_combo", "en": 0.50, "alcance": 0.88, "giro": 4.9, "fuerza": 0.5},
+	"carga": {"nombre": "CARGA", "clip": "sword_dash_rm", "en": 0.83, "alcance": 4.55, "giro": -15.2, "fuerza": 1.0, "lejos": true},
+	"lanza": {"nombre": "LANZAMIENTO", "clip": "throw_ball", "en": 0.95, "suelta": 0.63, "alcance": 3.3, "giro": -20.1, "fuerza": 0.7, "lejos": true},
+}
+
 ## Qué golpe sale con cada botón según hacia dónde se empuja la palanca respecto al rival
 const MAPA := {
 	"puno": {"neutro": ["jab", "jab_der", "jab_izq"], "delante": ["directo"], "izq": ["barrido"], "der": ["barrido"], "atras": ["martillo"]},
