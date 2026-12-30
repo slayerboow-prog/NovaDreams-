@@ -45,7 +45,7 @@ func _ready() -> void:
 	var graba := a.has("video")               # -- --video=<carpeta> --de=<fotograma> --a=<fotograma>: guarda uno de cada dos
 	var de := int(a.get("de", 0))
 	var hasta := int(a.get("a", 1 << 30))
-	if graba:
+	if graba or a.has("cine") or a.has("rueda"):
 		RenderingServer.render_loop_enabled = false      # sin GPU: solo dibuja el trozo que se graba (pide --fixed-fps 60)
 	else:
 		game.camera.set_process(false)
@@ -59,9 +59,21 @@ func _ready() -> void:
 	var f := 0
 	var quieto := 0
 	var antes := Vector3.ZERO
-	while f < 60 * 240 and not run._hecho and quieto < 60 * 12:
+	while f < 60 * 420 and not run._hecho and quieto < 60 * 12:
 		await get_tree().physics_frame
 		f += 1
+		if a.has("rueda"):                               # graba entera, a 30 por segundo, la escena de ese nombre (o "todas")
+			var esa: bool = run.pelicula.activa and (String(a.rueda) == "todas" or run.pelicula.nombre == String(a.rueda))
+			RenderingServer.render_loop_enabled = esa
+			if esa and f % 2 == 0:
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_jpg("%s/%s_%05d.jpg" % [a.video_cine, run.pelicula.nombre, f / 2], 0.9)
+		if a.has("cine"):                                # solo dibuja (y guarda una imagen de cuando en cuando) mientras hay escena de película
+			var rod: bool = run.pelicula.activa
+			RenderingServer.render_loop_enabled = rod and f % 40 >= 34
+			if rod and f % 40 == 39:
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_jpg("%s/%s_%05d.jpg" % [a.cine, run.pelicula.nombre, f], 0.88)
 		if graba:
 			if f > hasta: break
 			if f >= de - 6: RenderingServer.render_loop_enabled = true
@@ -71,7 +83,7 @@ func _ready() -> void:
 		estados[PlayerController.STATE_NAMES[pl.state]] = true
 		if not run._pre.is_empty() or not run._at.is_empty():
 			giro = maxf(giro, absf(pl.tricks.total_pitch))
-		quieto = quieto + 1 if pl.global_position.distance_to(antes) < 0.02 and run.orden[run.n] != "vuelta" else 0
+		quieto = quieto + 1 if pl.global_position.distance_to(antes) < 0.02 and run.orden[run.n] != "vuelta" and not run.pelicula.activa else 0
 		antes = pl.global_position
 		if run.cruces != visto:
 			visto = run.cruces
@@ -95,6 +107,8 @@ func _ready() -> void:
 	check("Antes del portal echa el mortal solo", giro > 4.0, "%.1f rad girados" % giro)
 	check("El piloto baja por El Entre buscando los aros sin chocar", golpes == 0, "%d golpes" % golpes)
 	check("Tras caer del cielo aterriza de pie, sin estamparse", not estados.has("Caída"), str(estados.keys()))
+	var rod: Dictionary = run.pelicula.rodadas
+	check("Las escenas de película se ruedan enteras y devuelven el mando", rod.get("s1_portal", 0) == 3 and rod.get("s2_ancestral", 0) >= 6 and rod.get("s3_vuelta", 0) == 3 and not run.pelicula.activa, str(rod))
 	print("%d bien, %d mal" % [bien, mal])
 	get_tree().quit(1 if mal > 0 else 0)
 

@@ -17,6 +17,7 @@ var main_btns: Array = []
 var back_btn: KitUI.Btn            # «VOLVER AL JUEGO» (si hay partida)
 var nav_back: KitUI.Btn            # «‹ VOLVER» en las pantallas de selección
 var cards: Array = []
+var cabeza: KitUI.Rotulo           # título de cada pantalla de selección
 var prev_btn: KitUI.Btn
 var next_btn: KitUI.Btn
 var _thumbs := {}
@@ -42,15 +43,12 @@ const CHALLENGES := [
 	["challenge", "CONTRA-\nRRELOJ", "ffd21f"],
 ]
 ## Entrenamiento libre: mundos y las instalaciones de práctica
-const TRAIN := [
-	["arena", "ARENA\nFREERUN", "arena", "", "ffd21f", "circuit"],
-	["city", "EL CASCO", "casco", "", "7d6bff"],
-	["industrial", "ZONA\nINDUSTRIAL", "freerun", "industrial", "ff9d3c"],
-	["beach", "PLAYA\nPARADISÍACA", "beach", "", "27c8ff"],
-	["gym", "GIMNASIO\nPARKOUR", "gym", "", "3ef08a"],
-	["tricking", "TRICKING", "tricking", "", "27c8ff"],
-	["water", "SALTOS\nAL AGUA", "water", "", "3ad0ff"],
-	["mountain", "MONTAÑA\nEXTREMA", "", "", "8a8fa8"],
+const TRAIN := [      # solo Barcelona, un barrio por tarjeta (datos reales de OpenStreetMap); el resto de mundos sigue en el juego pero no se ofrece aquí
+	["bcn", "BARCELONA\nEL GÒTIC", "bcn:", "", "ffb347", "bcn_gotic"],
+	["bcn", "BARCELONA\nLA RAMBLA", "bcn:rambla", "", "3ef08a", "bcn_rambla"],
+	["bcn", "BARCELONA\nFABRA I PUIG", "bcn:fabra", "", "ff7a3c", "bcn_fabra"],
+	["bcn", "BARCELONA\nEL MACBA", "bcn:macba", "", "d43cff", "bcn_macba"],
+	["bcn", "BARCELONA\nEL FÒRUM", "bcn:forum", "", "3ad0ff", "bcn_forum"],
 ]
 ## Circuito generado: dificultades (el entorno se elige al azar con la semilla)
 const GEN_MODULES := [6, 8, 10, 12]      # más difícil = más largo (pide más resistencia)
@@ -80,6 +78,9 @@ func setup(g: GameUI) -> void:
 			ui.mode_selected.emit(String(ui.game.last_mode)))
 	back_btn.visible = false
 	add_child(back_btn)
+	cabeza = KitUI.Rotulo.new()
+	cabeza.visible = false
+	add_child(cabeza)
 	nav_back = KitUI.Btn.new("VOLVER", "chev_l", false)
 	nav_back.pressed.connect(func(): _go("comp" if screen == "gen" else ("modes" if screen in ["train", "origins", "challenges", "comp"] else "main")))
 	add_child(nav_back)
@@ -129,6 +130,8 @@ func _go(s: String) -> void:
 		portada.visible = s == "main"
 	if hub:
 		hub.visible = s == "modes"
+	if cabeza:
+		cabeza.visible = false                       # la enciende _head en las pantallas que la llevan
 	_build_cards()
 	_layout()
 
@@ -141,7 +144,7 @@ func _page(d: int) -> void:
 const RUINAS_LISTA := true
 
 func _ruinas_n() -> int:
-	return 3 if RUINAS_LISTA else 0        # La caída de la tarde, El salto entre universos y las Ruinas
+	return 4 if RUINAS_LISTA else 0        # La caída de la tarde, El salto entre universos, No hagas ruido y las Ruinas
 
 func _pages() -> int:
 	if screen in ["challenges", "comp", "train"]:
@@ -166,13 +169,17 @@ func _build_cards() -> void:
 		"origins":
 			if page == 0 and RUINAS_LISTA:
 				var mc := _card("LA CAÍDA\nDE LA TARDE", KitUI.YEL, "meteorito", func():
-					if ui.game: MeteoritoRun.entrar(ui.game))
+					if ui.game: Companero.con_sebas(ui, func(): MeteoritoRun.entrar(ui.game)))
 				mc.foot = MeteoritoRun.resumen()
 				mc.tooltip_text = "Barcelona · las azoteas"
 				var sc := _card("EL SALTO ENTRE\nUNIVERSOS", KitUI.CYAN, "salto", func():
-					if ui.game: SaltoRun.entrar(ui.game))
+					if ui.game: Companero.con_sebas(ui, func(): SaltoRun.entrar(ui.game)))
 				sc.foot = SaltoRun.resumen()
 				sc.tooltip_text = "Barcelona · el primer portal"
+				var gc := _card("NO HAGAS\nRUIDO", KitUI.CYAN, "sigilo", func():
+					if ui.game: Companero.con_sebas(ui, func(): SigiloRun.entrar(ui.game)))
+				gc.foot = SigiloRun.resumen()
+				gc.tooltip_text = "Barcelona · los saqueadores"
 				var rc := _card("RUINAS\nOLVIDADAS", KitUI.YEL, "ruinas", _ruins_cb())
 				rc.foot = RuinasRun.resumen()
 				rc.tooltip_text = "El Foro dormido"
@@ -233,6 +240,7 @@ func _ruins_cb() -> Callable:
 	return func():
 		if ui.game == null:
 			return
+		Companero.suelta()
 		if not await RuinasPaquete.traer(self):
 			ui.popup("No se han podido descargar las Ruinas. Revisa la conexión y vuelve a intentarlo.", KitUI.YEL)
 			return
@@ -294,6 +302,9 @@ func _world_cb(w: Array) -> Callable:
 		if String(w[2]) == "casco":
 			_casco()
 			return
+		if String(w[2]).begins_with("bcn:"):
+			_barcelona(String(w[2]).substr(4), String(w[1]).replace("\n", " · "))
+			return
 		ui.mode_selected.emit(String(w[2]))
 		if String(w[3]) != "" and ui.game:
 			ui.game.travel_to(String(w[3]))
@@ -306,6 +317,15 @@ func _casco() -> void:
 		ui.popup("No se ha podido descargar la ciudad. Revisa la conexión y vuelve a intentarlo.", KitUI.YEL)
 		return
 	CiudadRun.entrar(ui.game)
+
+## BARCELONA (datos reales de OpenStreetMap). En la web se bajan al entrar el paquete común y el del barrio (BcnRun.trae).
+func _barcelona(barrio: String, titulo: String) -> void:
+	if ui.game == null:
+		return
+	if not await BcnRun.trae(ui, barrio, titulo):
+		ui.popup("Barcelona no está disponible en este dispositivo o no se ha podido descargar. Revisa la conexión y vuelve a intentarlo.", KitUI.YEL)
+		return
+	BcnRun.entrar(ui.game, barrio)
 
 ## Arena FREERUN (entrenamiento libre): la arena de la imagen de referencia, sin cronómetro ni
 ## cuenta atrás: se entra y se practica libremente.
@@ -444,21 +464,19 @@ func coins() -> int:
 func _draw() -> void:
 	var f := _f()
 	if screen == "main":
-		# columna oscura detrás de la lista (como las pinceladas de la hoja)
-		KitUI.brush(self, Rect2(Vector2(-20, 150) * f, Vector2(250, 196) * f), Color(0.01, 0.01, 0.05, 0.55))
 		KitUI.coin_chip(self, Vector2(size.x - 14.0 * f, 8.0 * f), coins(), 19.0 * f)
 		_hints(f, back_btn.visible)
 		return
 	if screen == "modes":
 		return                                    # la pantalla de modalidades la dibuja ModeHub
 	KitUI.art_bg(self, size, _thumb(String(FONDOS.get(screen, "../modes/origins"))), 1.0)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.12, 0.38))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.06, 0.50))
 	KitUI.coin_chip(self, Vector2(size.x - 24, 22), coins(), 46.0)
 	match screen:
 		"modes":
 			_head("SELECCIONA UN MODO")
 		"train":
-			_head("ENTRENAMIENTO LIBRE")
+			_head("BARCELONA · ENTRENAMIENTO LIBRE")
 		"comp":
 			_head("COMPETITIVO")
 		"challenges":
@@ -470,19 +488,11 @@ func _draw() -> void:
 			var s := "%d/%d ★" % [Origins.total_stars(), Origins.CHAPTERS.size() * 3]
 			KitUI.txt(self, Vector2(size.x - KitUI.tw(s, 30) - 40, size.y - 40), s, 30, KitUI.YEL, 6)
 
-## Cabecera «» TÍTULO «» sobre una pincelada negra (arriba a la izquierda)
+## Cabecera (arriba a la izquierda): el rótulo de las misiones, solo sobre el fondo
 func _head(title: String) -> void:
-	var fs := 46
-	var w := KitUI.tw(title, fs) + 150
-	KitUI.brush(self, Rect2(Vector2(22, 18), Vector2(w, 70)), Color(0.01, 0.01, 0.04, 0.92))
-	var y := 70.0
-	var xr := 98.0 + KitUI.tw(title, fs) + 14.0
-	for side in 2:
-		for k in 2:
-			var xx := (52.0 if side == 0 else xr) + k * 15.0
-			var pts := PackedVector2Array([Vector2(xx, y - 34), Vector2(xx + 13, y - 19), Vector2(xx, y - 4)]) if side == 0 else PackedVector2Array([Vector2(xx + 13, y - 34), Vector2(xx, y - 19), Vector2(xx + 13, y - 4)])
-			draw_polyline(pts, KitUI.YEL, 6.0, true)
-	KitUI.txt(self, Vector2(98, y), title, fs, KitUI.WHITE, 6)
+	cabeza.visible = true
+	cabeza.pon(title, 44, size.x * 0.52, false)
+	cabeza.position = Vector2(56, 24)
 
 ## Pistas de mando abajo a la derecha: «◉ VOLVER  ✕ SELECCIONAR»
 func _hints(f: float, can_back: bool) -> void:

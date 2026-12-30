@@ -31,23 +31,10 @@ static func mode_color(m: String) -> Color:
 
 # ------------------------------------------------------------------ tipografía
 
-static var _fonts := {}
-
-## kind: "display" (800) · "head" (700) · "label" (600) · "cond" (500) · "body" (Barlow 500) · "bodyb" (600)
+## kind: "display" (760) · "head" (700) · "label" (600) · "cond" (500) · "body" (500, más ancha) · "bodyb" (600). Saira, la letra de todo el juego
 static func font(kind := "body") -> Font:
-	if _fonts.has(kind):
-		return _fonts[kind]
-	var path: String = {"display": "BarlowCondensed-800", "head": "BarlowCondensed-700", "label": "BarlowCondensed-600",
-		"cond": "BarlowCondensed-500", "body": "Barlow-500", "bodyb": "Barlow-600"}.get(kind, "Barlow-500")
-	var f: Font = ThemeDB.fallback_font
-	var full := "res://assets/fonts/%s.woff2" % path
-	if ResourceLoader.exists(full):
-		var ff := load(full) as FontFile
-		if ff:
-			ff.fallbacks = [ThemeDB.fallback_font]
-			f = ff
-	_fonts[kind] = f
-	return f
+	var e: Array = {"display": [760, 75], "head": [700, 75], "label": [600, 75], "cond": [500, 75], "bodyb": [600, 90]}.get(kind, [500, 90])
+	return TituloCine.ancha(false, e[0], e[1], 0)
 
 static func text_w(s: String, kind: String, size: int) -> float:
 	return font(kind).get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
@@ -56,6 +43,8 @@ static func text_w(s: String, kind: String, size: int) -> float:
 static func text(ci: CanvasItem, pos: Vector2, s: String, kind: String, size: int, col: Color,
 		align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0, shadow := true) -> void:
 	var f := font(kind)
+	if width < 0.0 and align == HORIZONTAL_ALIGNMENT_CENTER:      # sin ancho, Godot no centra: `pos` es el centro
+		pos.x -= text_w(s, kind, size) * 0.5
 	if shadow:
 		ci.draw_string(f, pos + Vector2(0, maxf(1.5, size * 0.06)), s, align, width, size, Color(0, 0, 0, 0.55 * col.a))
 	ci.draw_string(f, pos, s, align, width, size, col)

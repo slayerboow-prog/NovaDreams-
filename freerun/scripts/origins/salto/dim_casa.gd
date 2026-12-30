@@ -6,6 +6,7 @@ extends Dimension
 var vuelta := false                    # la segunda vez: ya no hay portal
 var _lampara: Node3D
 var _t := 0.0
+var vida: VidaMundo
 var _humo: Array = []
 const CREMA := Color(0.86, 0.80, 0.68)
 
@@ -21,6 +22,12 @@ func levanta() -> void:
 	caida = -3.0
 	controles = [[Vector3(0.6, 0.05, 3.4), Vector3.FORWARD]]
 	o = DimObra.new(self)
+	vida = VidaMundo.new()
+	add_child(vida)
+	vida.monta(20270106)
+	vida.motas(34, Color(1.0, 0.85, 0.65, 0.5), 0.022, Vector3(7, 3.2, 10), 0.04)          # polvo en suspensión, a la luz de la lámpara
+	for sx: float in [-1.15, 1.15]:                                                         # las cortinas del balcón, movidas por el aire de la noche
+		vida.estandarte(Vector3(sx, 2.45, 6.72), 2.3, 0.9, Color(0.92, 0.9, 0.84), 0.0)
 	var r := RandomNumberGenerator.new(); r.seed = 7
 	# caja del piso: salón pasante de 6,4 × 11 m y 3,1 de techo
 	o.b(-3.2, -0.3, -5.0, 3.2, 0.0, 6.0, "baldosa")
@@ -168,8 +175,30 @@ func _ciudad(r: RandomNumberGenerator) -> void:
 		var a := r.randf_range(-1.0, 1.0)
 		o.b(a * 300.0, 6.0 + (1.0 - a * a) * 26.0 * r.randf(), 300.0, a * 300.0 + 0.7, 6.6 + (1.0 - a * a) * 26.0 * r.randf(), 300.3, "luz", false, DimObra.brillo(Color(1.0, 0.8, 0.55), 0.7))
 
+var _rodada := false
+var _pie_t := 0.0
 func vive(dt: float, _p: Vector3, _run: SaltoRun) -> void:
 	_t += dt
+	if not _rodada and _run != null and _run._at.is_empty() and _run._pre.is_empty() and _run.player.state == PlayerController.State.GROUND:
+		_pie_t += dt
+		if _pie_t > 0.5:
+			_rodada = true
+			var pe := _run.pelicula
+			var w := position + salida
+			var suelo := position + Vector3(0, llegada.y, 0)
+			if _run.cruces == 0:
+				# el comedor patas arriba: travelling hacia el desgarro, la conversación, y los dos de espaldas ante él
+				pe.rueda("s1_portal", [
+					{"dura": 5.0, "mm": [24.0, 32.0], "mano": 0.01, "de": [suelo + Vector3(2.3, 1.5, 4.4), w + Vector3(0, 0.25, 0)], "a": [suelo + Vector3(0.9, 1.35, 1.7), w + Vector3(0, 0.3, 0)]},
+					{"cobertura": "s_casa"},
+					pe.espaldas(3.2, 28.0, 0.3, 2.2, 6.0, 1.2)])
+			else:
+				# otra vez en casa: los dos de frente, lo que se dicen, y la cámara que se retira y los deja en su comedor
+				pe.rueda("s3_vuelta", [
+					pe.dos(3.4, 35.0, 1.0, 3.0, 0.4),
+					{"cobertura": "s_vuelta"},
+					{"dura": 5.0, "mm": [32.0, 22.0], "de": func() -> Array: return [pe.medio() + pe.frente() * 2.4 + Vector3.UP * 1.4, pe.medio() + Vector3.UP * 1.25], "a": func() -> Array: return [suelo + Vector3(2.4, 2.0, 4.6), pe.medio() + Vector3.UP * 1.0]}])
+	vida.vive(dt, _p)
 	for i in _humo.size():                                   # el humo del café: sube ondeando, se abre y se pierde
 		var u := fposmod(_t * 0.32 + i / float(_humo.size()), 1.0)
 		var q: MeshInstance3D = _humo[i]

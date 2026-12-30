@@ -24,7 +24,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 50
     env:
       GODOT_VERSION: "4.5.1"
     steps:
@@ -119,6 +119,14 @@ jobs:
           timeout 300 "$HOME/godot" --headless --export-pack "VOR movil" export/web/vor_movil.pck
           timeout 300 "$HOME/godot" --headless --export-pack "VOR PC" export/web/vor_pc.pck
           test -s export/web/vor_movil.pck && test -s export/web/vor_pc.pck
+          timeout 300 "$HOME/godot" --headless --export-pack "Sebas movil" export/web/sebas_movil.pck
+          timeout 300 "$HOME/godot" --headless --export-pack "Sebas PC" export/web/sebas_pc.pck
+          # Barcelona: una parte común (móvil u ordenador) y un paquete por barrio
+          for n in "comun movil:comun_movil" "comun PC:comun_pc" "Gotic:gotic" "Rambla:rambla" "Fabra i Puig:fabra" "MACBA:macba" "Forum:forum"; do
+            timeout 300 "$HOME/godot" --headless --export-pack "Barcelona ${n%%:*}" "export/web/barcelona_${n##*:}.pck"
+            test -s "export/web/barcelona_${n##*:}.pck"
+          done
+          test -s export/web/sebas_movil.pck && test -s export/web/sebas_pc.pck
           # Cada versión nueva llega sola al móvil (sin quedarse la antigua en caché)
           # Paquete según el aparato y música por streaming: menos memoria en el iPhone
           python3 tools/web_ligera.py export/web

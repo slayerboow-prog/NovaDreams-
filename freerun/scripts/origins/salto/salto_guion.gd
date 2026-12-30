@@ -70,4 +70,17 @@ MÁXIMO: Otra vez.
 SEBASTIÁN: ¿Qué?
 MÁXIMO: Que otra vez. ¡Vamos otra vez! ¡Dale un golpe al tarro!
 SEBASTIÁN (sonrisa): Déjame vomitar primero y luego hablamos.
+@ s_demo | escena | Lo que hay al final | en la calzada, ante el Ancestral
+SEBASTIÁN (sorpresa): Máximo. No te muevas. Mira al fondo.
+MÁXIMO: Lo estoy mirando. Dime que es una montaña.
+SEBASTIÁN: Las montañas no tienen manos.
+MÁXIMO (serio): ¿Está vivo?
+SEBASTIÁN (pensativo): No lo sé. Los libros lo llaman de muchas maneras. Yo llevo media vida pensando que era un cuento.
+MÁXIMO: Pues tu cuento mide trescientos metros, Sebas.
+SEBASTIÁN: Y lleva ahí desde antes de que hubiera nadie para contarlo.
+MÁXIMO: ¿Tienes miedo?
+SEBASTIÁN (serio): Mucho. Pero de pequeño miraba el cielo desde el campo y pensaba que me iba a morir sin ver nada de lo que había ahí arriba. Y ahora lo tengo delante.
+MÁXIMO: Entonces vamos a verlo de cerca.
+SEBASTIÁN (alegre): ¿Así, sin plan?
+MÁXIMO: El plan es no caernos. Como siempre.
 """

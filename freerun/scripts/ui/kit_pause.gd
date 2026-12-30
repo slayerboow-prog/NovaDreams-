@@ -94,8 +94,7 @@ func _draw() -> void:
 	# Gran pincelada oscura detrás de la lista
 	KitUI.brush(self, Rect2(o + Vector2(92, 18) * f, Vector2(345, 92) * f), Color(0.02, 0.02, 0.06, 0.94 * a))
 	KitUI.brush(self, Rect2(o + Vector2(100, 100) * f, Vector2(330, 165) * f), Color(0.02, 0.02, 0.06, 0.9 * a))
-	KitUI.crown(self, o + Vector2(165, 50) * f, 58.0 * f)
-	KitUI.txt(self, o + Vector2(212, 66) * f, "EN PAUSA", int(27 * f), KitUI.WHITE, 6)
+	KitUI.titulo(self, o + Vector2(114, 32) * f, "EN PAUSA", int(27 * f)).modulate.a = a
 	_progress(o + Vector2(545, 60) * f, Vector2(210, 140) * f, f, a)
 	_hints(o + Vector2(600, 266) * f, f)
 	var info := "Versión %s · calidad %s" % [GameUI.VERSION, ["Baja", "Media", "Alta"][clampi(Settings.graphics_preset, 0, 2)]]
@@ -110,7 +109,7 @@ func _progress(p: Vector2, sz: Vector2, f: float, a: float) -> void:
 	draw_colored_polygon(poly, Color(0.02, 0.03, 0.1, 0.82 * a))
 	var pl := poly.duplicate()
 	pl.append(poly[0])
-	draw_polyline(pl, Color(KitUI.CYAN, 0.55 * a), maxf(1.5, 1.2 * f), true)
+	draw_polyline(pl, Color(1, 1, 1, 0.38 * a), 1.0, true)
 	KitUI.txt(self, p + Vector2(20, 28) * f, "TU PROGRESO", int(16 * f), Color(KitUI.YEL, a), 0)
 	draw_line(p + Vector2(18, 36) * f, p + Vector2(sz.x / f - 16, 36) * f, Color(1, 1, 1, 0.25 * a), 1.0)
 	var st := [0, 0]

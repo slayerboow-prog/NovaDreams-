@@ -105,6 +105,7 @@ func _rows_for(i: int) -> Array:
 			return au
 		4:                                   # zonas de prueba: no dan progreso ni tocan la historia
 			return [["button", "VOR — Cámara de manifestación", "", func():
+					Companero.suelta()
 					if await RuinasPaquete.traer_extra(ui, "vor", "VOR", "res://assets/vor/vor.glb"):
 						VorPrueba.abrir(ui.game)
 					else:
@@ -290,7 +291,7 @@ func _draw() -> void:
 	var r := panel
 	KitUI.slab(self, r, Color(0.05, 0.05, 0.07, 0.97), 24.0, 11)
 	KitUI.icon(self, "gear", r.position + Vector2(66, 58), 44, KitUI.WHITE)
-	KitUI.txt(self, r.position + Vector2(100, 76), "AJUSTES", 50, KitUI.WHITE, 7)
+	KitUI.titulo(self, r.position + Vector2(104, 32), "AJUSTES", 42)
 	for i in tab_rects.size():
 		var tr: Rect2 = tab_rects[i]
 		var sel := i == tab

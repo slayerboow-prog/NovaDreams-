@@ -12,6 +12,10 @@ var jugador: PlayerController
 var fijo := -1.0                 # para las pruebas: parpadeo puesto a mano (0–1)
 var gesto_fijo: Variant = null   # para las pruebas y las escenas: [boca, sonrisa, cejas, ceño]
 var sitio: Variant = null        # para las escenas: punto del mundo al que mirar
+var generico := false            # el atleta de todos: cara por medidas, sin gestos calcados
+var cejas: ShaderMaterial
+var a_camara := true             # quieto, a ratos mira a la cámara (el compañero no: no es quien juega)
+var vuelta := 1.0                # cuánto acompaña la cabeza al mirar a un sitio (el resto lo hacen los ojos)
 var parpadeo := 0.0
 const REPOSO := 0.09            # el párpado descansa un poco bajado, como en el vídeo
 var _h := -1
@@ -39,6 +43,7 @@ var _dientes: ShaderMaterial
 static var mio: AtletaMirada         # la cara del jugador (los diálogos le hacen hablar)
 var habla := BocaHabla.new()
 var musculos := CaraMusculos.new()
+var dir := MiPersonaje.DIR            # carpeta del personaje: de ahí salen sus dientes, sus gestos y su voz
 var con_musculos := false             # el personaje trae el mapa de músculos
 var plano := 0.0                      # 0..1: primer plano de cine; la cara se vuelve a la cámara
 var labios := Vector4.ZERO            # redondos, arriba, abajo, apretados
@@ -53,7 +58,7 @@ var _hs := 0.0
 var _cab := Vector3.ZERO
 var _mallas: Array[MeshInstance3D] = []
 
-static func crear(sk: Skeleton3D, p: ShaderMaterial, o: ShaderMaterial, e: ShaderMaterial, b: ShaderMaterial = null) -> AtletaMirada:
+static func crear(sk: Skeleton3D, p: ShaderMaterial, o: ShaderMaterial, e: ShaderMaterial, b: ShaderMaterial = null, de := MiPersonaje.DIR) -> AtletaMirada:
 	var h := sk.find_bone("Head")
 	if h < 0 or p == null or o == null:
 		return null
@@ -65,16 +70,74 @@ static func crear(sk: Skeleton3D, p: ShaderMaterial, o: ShaderMaterial, e: Shade
 	x.pelo = b
 	x._h = h
 	x._az.seed = 7
-	if ResourceLoader.exists(MiPersonaje.DIR + "musculos.png"):
+	x.dir = de
+	if ResourceLoader.exists(de + "musculos.png"):
 		x.con_musculos = true
 		for m: ShaderMaterial in [p, b, e]:
-			if m: m.set_shader_parameter("musculos", load(MiPersonaje.DIR + "musculos.png"))
+			if m: m.set_shader_parameter("musculos", load(de + "musculos.png"))
 	for m: ShaderMaterial in [p, b]:
-		if m: m.set_shader_parameter("habla", load(MiPersonaje.DIR + "habla.png"))
-		if m: m.set_shader_parameter("risa", load(MiPersonaje.DIR + "risa.png"))
+		if m: m.set_shader_parameter("habla", load(de + "habla.png"))
+		if m: m.set_shader_parameter("risa", load(de + "risa.png"))
 	sk.add_child(x)
 	x._boca(sk)
 	return x
+
+## La cara del atleta de todos: no trae gestos calcados de nadie; boca, párpados, cejas y ojos se mueven por medidas de su
+## cabeza (shaders/atleta_cara.gdshaderinc). Habla, parpadea y mira igual que la otra: misma lógica, mismas órdenes.
+static func crear_gen(sk: Skeleton3D, p: ShaderMaterial, o: ShaderMaterial, e: ShaderMaterial, c: ShaderMaterial) -> AtletaMirada:
+	var h := sk.find_bone("Head")
+	if h < 0 or p == null or o == null:
+		return null
+	var x := AtletaMirada.new()
+	x.name = "Mirada"
+	x.generico = true
+	x.piel = p
+	x.ojos = o
+	x.pestanas = e
+	x.cejas = c
+	x._h = h
+	x._az.seed = 11
+	sk.add_child(x)
+	x._boca_gen(sk)
+	return x
+
+func _boca_gen(sk: Skeleton3D) -> void:
+	var at := BoneAttachment3D.new()
+	at.name = "Boca"
+	at.bone_name = "Head"
+	sk.add_child(at)
+	_dientes = ShaderMaterial.new()
+	_dientes.shader = load("res://shaders/atleta_dientes.gdshader")
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var arco := func(x: float) -> float: return 0.1575 - 14.0 * x * x - 6000.0 * x * x * x * x
+	for cual in 2:
+		var hoja := func(u: float, v: float) -> Vector3:
+			var x := lerpf(-0.024, 0.024, u)
+			var y := lerpf(1.7625, 1.7512, v) if cual == 0 else lerpf(1.7508, 1.7405, v)
+			return Vector3(x, y, arco.call(x) - 0.0015 * cual)
+		_red(st, 28, 6, hoja, Vector2(cual, 0), true)
+	var len := func(u: float, v: float) -> Vector3:
+		var an := (u - 0.5) * PI * 1.25
+		var r := 0.0175 * sqrt(maxf(1.0 - pow(maxf(v - 0.45, 0.0) / 0.55, 2.4), 0.0))
+		var y := 1.7445 + 0.0055 * cos(an) * pow(maxf(1.0 - pow(v, 5.0), 0.0), 0.5) + 0.0028 * sin((1.0 - v) * PI * 0.6)
+		return Vector3(sin(an) * r, y, 0.106 + 0.044 * v)
+	_red(st, 12, 12, len, Vector2(2, 0), true)
+	var fon := func(u: float, v: float) -> Vector3:
+		var a := u * TAU
+		var r := sqrt(maxf(1.0 - v * v, 0.0))
+		return Vector3(cos(a) * 0.029 * r, 1.748 + sin(a) * 0.024 * r, 0.143 - 0.050 * v)
+	_red(st, 16, 4, fon, Vector2(3, 0), false)
+	st.index()
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = _dientes
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.transform = sk.get_bone_global_rest(_h).affine_inverse()
+	mi.visible = false
+	at.add_child(mi)
+	_mallas.append(mi)
 
 func capas(c: int) -> void:
 	for m in _mallas:
@@ -91,13 +154,13 @@ func _boca(sk: Skeleton3D) -> void:
 	at.bone_name = "Head"
 	sk.add_child(at)
 	_dientes = ShaderMaterial.new()
-	_dientes.shader = load(MiPersonaje.DIR + "shaders/atleta_dientes.gdshader")
+	_dientes.shader = load(dir + "shaders/atleta_dientes.gdshader")
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_smooth_group(0)
 	# dientes calcados de una foto riendo: una lámina curva por fila; el color, el contorno y el bulto de cada pieza vienen en la textura
-	_dientes.set_shader_parameter("piezas", load(MiPersonaje.DIR + "dientes.png"))
-	_dientes.set_shader_parameter("bulto", load(MiPersonaje.DIR + "dientes_h.png"))
+	_dientes.set_shader_parameter("piezas", load(dir + "dientes.png"))
+	_dientes.set_shader_parameter("bulto", load(dir + "dientes_h.png"))
 	var arco := func(x: float) -> float: return 0.1592 - 12.0 * x * x - 9000.0 * x * x * x * x
 	for cual in 2:
 		var hoja := func(u: float, v: float) -> Vector3:
@@ -151,7 +214,7 @@ func _process_modification() -> void:
 	if foco != null:
 		var dq := sk.get_bone_global_pose(_h) * sk.get_bone_global_rest(_h).affine_inverse()
 		var lq := (sk.global_transform.basis.orthonormalized() * dq.basis.orthonormalized()).inverse() * ((foco as Vector3) - sk.global_transform * (dq * Vector3(0, 1.826, 0.13)))
-		qu = Vector3(clampf(-atan2(lq.y, Vector2(lq.x, lq.z).length()), -0.28, 0.28) * 0.6, clampf(atan2(lq.x, lq.z), -0.75, 0.75) * 0.88, 0)
+		qu = Vector3(clampf(-atan2(lq.y, Vector2(lq.x, lq.z).length()), -0.28, 0.28) * 0.6, clampf(atan2(lq.x, lq.z), -0.75, 0.75) * 0.88, 0) * vuelta
 		if plano > 0.02: qu = Vector3(clampf(-atan2(lq.y, Vector2(lq.x, lq.z).length()), -0.85, 0.5) * 0.85, clampf(atan2(lq.x, lq.z), -0.95, 0.95) * 0.85, 0) * plano
 	_vuelve = _vuelve.lerp(qu + ladea + musculos.cabeza, 1.0 - exp(-dt * (16.0 if plano > 0.02 else 5.0)))
 	_cab += _vuelve
@@ -242,6 +305,18 @@ func _process_modification() -> void:
 			m.set_shader_parameter("labios", labios)
 			m.set_shader_parameter("suelta", suelta)
 			m.set_shader_parameter("pomulo", clampf(son * 1.9, 0.0, 1.15))
+	if generico:
+		var morro := 0.0
+		for k in 6: morro += formas[k] * BocaHabla.MORRO[k] / 1.40
+		var gg := Vector4(clampf(hueco, 0.0, 26.0), clampf(son * 1.9, 0.0, 1.2), clampf(maxf(morro, labios.x), 0.0, 1.2), labios.w)
+		for m: ShaderMaterial in [piel, pestanas, cejas, ojos]:
+			if m == null: continue
+			m.set_shader_parameter("a_reposo", a)
+			m.set_shader_parameter("de_reposo", de)
+			m.set_shader_parameter("hay_cara", 0.0 if lejos else 1.0)
+			m.set_shader_parameter("parpadeo", par)
+			m.set_shader_parameter("cara", cara)
+			m.set_shader_parameter("gen", gg)
 	var abre := not lejos
 	for m in _mallas:
 		m.visible = abre
@@ -483,7 +558,7 @@ var _ga := Vector4.ZERO
 var _gr := 9.0                            # s desde que dispara
 ## La voz del grito va en el archivo privado de cada personaje; sin ella, solo se ve. Es corto y va solo en el impulso: la boca se abre
 ## justo cuando el pie empuja, también a cámara lenta (el sonido no se ralentiza).
-const GRITO := MiPersonaje.DIR + "grito.ogg"
+const GRITO := "grito.ogg"
 const GRITO_HAA := 0.10                 # s del archivo en que se abre la boca
 var _voz: AudioStreamPlayer
 var _gritado := false
@@ -496,9 +571,9 @@ func _suena_grito() -> void:
 	if _gritado or _gr > 0.05 or -_gr / maxf(Engine.time_scale, 0.05) > GRITO_HAA: return
 	_gritado = true
 	if _voz == null:
-		if not ResourceLoader.exists(GRITO): return
+		if not ResourceLoader.exists(dir + GRITO): return
 		_voz = AudioStreamPlayer.new()
-		_voz.stream = load(GRITO)
+		_voz.stream = load(dir + GRITO)
 		add_child(_voz)
 	_voz.volume_db = -12.0
 	_voz.pitch_scale = randf_range(0.99, 1.01)      # su tono: apenas varía
@@ -558,11 +633,11 @@ func _mirar(dt: float, mundo: Basis, ojo: Vector3) -> void:
 		_tf = _az.randf_range(0.7, 3.0)
 		var cam := get_viewport().get_camera_3d()
 		var a := mundo.inverse() * ((cam.global_position - ojo).normalized() if cam else Vector3.BACK)
-		if cam and a.z > 0.75 and _az.randf() < 0.72:
+		if cam and a_camara and a.z > 0.75 and _az.randf() < 0.72:
 			_foco = a
 			_lejos = cam.global_position.distance_to(ojo)
 		else:
-			_foco = Vector3(_az.randf_range(-0.26, 0.26), _az.randf_range(-0.10, 0.06), 1.0)
+			_foco = Vector3(_az.randf_range(-0.26, 0.26), _az.randf_range(-0.05, 0.07), 1.0)      # al frente y a la altura de los ojos, no al suelo
 			_lejos = 4.0
 	var l := mundo.inverse() * d.normalized()
 	var m := Vector2.ZERO

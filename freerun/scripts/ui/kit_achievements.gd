@@ -86,7 +86,7 @@ func _draw() -> void:
 	var r := panel
 	KitUI.slab(self, r, Color(0.05, 0.05, 0.07, 0.97), 22.0, 3)
 	KitUI.icon(self, "trophy", r.position + Vector2(62, 54), 44, KitUI.YEL)
-	KitUI.txt(self, r.position + Vector2(98, 72), "LOGROS", 48, KitUI.WHITE, 7)
+	KitUI.titulo(self, r.position + Vector2(102, 28), "LOGROS", 42)
 	var n := Achievements.count_done()
 	var tot := Achievements.LIST.size()
 	KitUI.icon(self, "trophy", r.position + Vector2(52, 116), 26, KitUI.YEL)

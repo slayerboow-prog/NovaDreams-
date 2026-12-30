@@ -3562,13 +3562,15 @@ func _caida_pose(p: Dictionary) -> void:
 	var fr: float = c.freno
 	var ca: float = c.cabeza
 	var la: float = c.lado
+	# EN PICADO (la postura de siempre al caer): el cuerpo lanzado de cabeza, pecho abierto y la mirada al frente, los
+	# brazos barridos hacia atrás a los lados del cuerpo y las piernas algo abiertas con las rodillas dobladas, pies arriba.
 	var q := {
-		"spine": Vector3(0.30 - 0.18 * ca + 0.1 * fr, 0.10 * la, -0.16 * la), "neck": Vector3(0.50 - 0.3 * ca, -0.25 * la, 0),
+		"spine": Vector3(0.26 - 0.14 * ca + 0.1 * fr, 0.10 * la, -0.16 * la), "neck": Vector3(0.62 - 0.3 * ca, -0.25 * la, 0),
 		"pelvis": Vector3(0.0, 0.0, 0.0),
-		"shoulder_l": Vector3(-0.2 + a, 1.2, -1.45 + b * 0.6), "shoulder_r": Vector3(-0.2 + b, -1.2, 1.45 + a * 0.6),
-		"elbow_l": Vector3(1.25 + b, 0, 0), "elbow_r": Vector3(1.25 + a, 0, 0),
-		"hip_l": Vector3(-0.30 + a, 0, -0.42), "hip_r": Vector3(-0.30 + b, 0, 0.42),
-		"knee_l": Vector3(-0.85 + b * 1.4, 0, 0), "knee_r": Vector3(-0.85 + a * 1.4, 0, 0),
+		"shoulder_l": Vector3(-0.55 + a, 0, -0.04 + b * 0.5), "shoulder_r": Vector3(-0.55 + b, 0, 0.04 + a * 0.5),
+		"elbow_l": Vector3(0.20 + b, 0, 0), "elbow_r": Vector3(0.20 + a, 0, 0),
+		"hip_l": Vector3(-0.20 + a, 0, -0.24), "hip_r": Vector3(-0.20 + b, 0, 0.24),
+		"knee_l": Vector3(-1.05 + b * 1.4, 0, 0), "knee_r": Vector3(-0.90 + a * 1.4, 0, 0),
 		"ankle_l": Vector3(-0.5, 0, 0), "ankle_r": Vector3(-0.5, 0, 0)}
 	# hacia un lado: el brazo de ese lado se recoge y baja, el otro se abre y sube; las piernas acompañan
 	if la != 0.0:
@@ -3582,7 +3584,7 @@ func _caida_pose(p: Dictionary) -> void:
 		q["elbow_" + o] = (q["elbow_" + o] as Vector3) + Vector3(-0.6 * k, 0, 0)
 		q["hip_" + d] = (q["hip_" + d] as Vector3) + Vector3(-0.1 * k, 0, -0.2 * s * k)
 		q["knee_" + o] = (q["knee_" + o] as Vector3) + Vector3(0.45 * k, 0, 0)
-	# frenándose: se abre en cruz todo lo que da, manos y pies por delante contra el aire, bracea
+	# frenándose: se echa de pecho y se abre en cruz todo lo que da, manos y pies por delante contra el aire, bracea
 	if fr > 0.0:
 		var br := sin(t * 11.0) * 0.16 * fr
 		for sd: String in ["l", "r"]:
@@ -3608,7 +3610,7 @@ func _caida_tilt(tilt: Basis) -> Basis:
 	var w := _smooth(c.w)
 	if w <= 0.0: return tilt
 	var t := Time.get_ticks_msec() * 0.001
-	var ang := lerpf(lerpf(1.52, 1.02, c.freno), 1.95, c.cabeza) + sin(t * 2.3) * 0.04
+	var ang := lerpf(lerpf(2.32, 1.10, c.freno), 2.80, c.cabeza) + sin(t * 2.3) * 0.04      # en picado: la cabeza unos 35° por debajo de los pies; de cabeza del todo, casi vertical
 	var de_pecho := Basis(Vector3.UP, -0.3 * c.lado) * Basis(Vector3.RIGHT, -ang) * Basis(Vector3.UP, -0.5 * c.lado + sin(t * 1.7) * 0.05)
 	return tilt.slerp(de_pecho, w)
 

@@ -8,9 +8,9 @@ extends Control
 
 const AREA := Rect2(-590.0, -330.0, 820.0, 640.0)    # x, z del mundo que abarca la foto (toda la isla)
 const TEX_H := 2048
-const PURPLE := Color("9b4dff")
-const PURPLE_L := Color("c79bff")
-const PURPLE_D := Color("5a1fb8")
+const PURPLE := Color("5b6472")      # minimalista: acero y oro
+const PURPLE_L := Color("f5b928")
+const PURPLE_D := Color("262c37")
 const INK := Color(0.035, 0.025, 0.09, 0.9)
 const CYAN := Color("38e1ff")
 const ZOOM_MIN := 1.0
@@ -1149,8 +1149,8 @@ func _draw_title() -> void:
 	draw_colored_polygon(brush, Color(PURPLE_D, 0.75))
 	_crown(o + Vector2(22 * s, 18 * s), 21 * s)
 	var fd := ArenaStyle.font("display")
-	draw_string(fd, o + Vector2(52 * s, 34 * s) + Vector2(2, 3) * s, "PROFECT", HORIZONTAL_ALIGNMENT_LEFT, -1, int(34 * s), Color(0, 0, 0, 0.6))
-	draw_string(fd, o + Vector2(52 * s, 34 * s), "PROFECT", HORIZONTAL_ALIGNMENT_LEFT, -1, int(34 * s), Color.WHITE)
+	draw_string(fd, o + Vector2(52 * s, 34 * s) + Vector2(2, 3) * s, "PROJECT", HORIZONTAL_ALIGNMENT_LEFT, -1, int(34 * s), Color(0, 0, 0, 0.6))
+	draw_string(fd, o + Vector2(52 * s, 34 * s), "PROJECT", HORIZONTAL_ALIGNMENT_LEFT, -1, int(34 * s), Color.WHITE)
 	draw_string(fd, o + Vector2(52 * s, 80 * s) + Vector2(2, 3) * s, "FREERUNN", HORIZONTAL_ALIGNMENT_LEFT, -1, int(52 * s), Color(0, 0, 0, 0.6))
 	draw_string(fd, o + Vector2(52 * s, 80 * s), "FREERUNN", HORIZONTAL_ALIGNMENT_LEFT, -1, int(52 * s), PURPLE_L)
 	ArenaStyle.caps(self, o + Vector2(54 * s, 104 * s), "MAPA DEL MUNDO", int(13 * s), Color(1, 1, 1, 0.8), 3.0)
