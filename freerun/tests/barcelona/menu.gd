@@ -18,6 +18,8 @@ func _ready() -> void:
 	else:
 		for w in KitMenu.TRAIN:
 			m._world_cb(w).call()
+			await get_tree().process_frame
+			while is_instance_valid(BcnCarga.viva): await get_tree().process_frame      # la pantalla de carga
 			for i in 40: await get_tree().physics_frame
 			var r = OriginsRun.active
 			print("MENU ", String(w[1]).replace("\n", " · "), " → ", BcnDistrito.lugar, " · en pie ", g.player.is_on_floor(), " · trenes ", r.metro.trenes.size() if r and r.metro else 0)

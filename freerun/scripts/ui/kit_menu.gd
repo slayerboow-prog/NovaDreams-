@@ -45,6 +45,8 @@ const CHALLENGES := [
 ## Entrenamiento libre: mundos y las instalaciones de práctica
 const TRAIN := [      # solo Barcelona, un barrio por tarjeta (datos reales de OpenStreetMap); el resto de mundos sigue en el juego pero no se ofrece aquí
 	["bcn", "BARCELONA\nEL GÒTIC", "bcn:", "", "ffb347", "bcn_gotic"],
+	["bcn", "BARCELONA\nSAGRADA FAMÍLIA", "bcn:sagrada_f", "", "ffb347", "bcn_sagrada_f"],
+	["bcn", "BARCELONA\nARC DE TRIOMF", "bcn:arc", "", "ff7a3c", "bcn_arc"],
 	["bcn", "BARCELONA\nLA RAMBLA", "bcn:rambla", "", "3ef08a", "bcn_rambla"],
 	["bcn", "BARCELONA\nFABRA I PUIG", "bcn:fabra", "", "ff7a3c", "bcn_fabra"],
 	["bcn", "BARCELONA\nEL MACBA", "bcn:macba", "", "d43cff", "bcn_macba"],
@@ -325,7 +327,7 @@ func _barcelona(barrio: String, titulo: String) -> void:
 	if not await BcnRun.trae(ui, barrio, titulo):
 		ui.popup("Barcelona no está disponible en este dispositivo o no se ha podido descargar. Revisa la conexión y vuelve a intentarlo.", KitUI.YEL)
 		return
-	BcnRun.entrar(ui.game, barrio)
+	BcnCarga.entra(ui.game, barrio, titulo, _thumb("bcn_" + (barrio if barrio != "" else "gotic")))
 
 ## Arena FREERUN (entrenamiento libre): la arena de la imagen de referencia, sin cronómetro ni
 ## cuenta atrás: se entra y se practica libremente.

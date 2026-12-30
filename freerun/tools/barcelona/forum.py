@@ -561,7 +561,23 @@ for a, b in zip(hit[:-1], hit[1:]): w = camino(a, b); print('  tramo', len(w)*C 
 import metro
 _tr = [LineString(linea(e)) for e in E if e['type'] == 'way' and e.get('tags', {}).get('railway') == 'tram' and len(e.get('geometry', [])) > 1]; _tp = [np.array(xz(e['lat'], e['lon'])) for e in E if e['type'] == 'node' and e.get('tags', {}).get('railway') == 'tram_stop']
 TRAM = metro.tranvia(N, _tr, _tp[0], S1, zona, 'Fòrum · T4', tierra) if _tr and _tp else None
-tic('toboganes, puerto, fondo y ruta'); SUB.construye(N); tic('subsuelo'); est['pozos de alcantarilla'] = len(SUB.pozos); est['galerías (m)'] = sum(g.length for g in SUB.L); est['cisternas'] = len(SUB.cis)
+tic('toboganes, puerto, fondo y ruta'); SUB.construye(N); tic('subsuelo')
+import relleno
+from scipy.spatial import cKDTree as _KD
+_RK = _KD(np.array([[float(p[0]), float(p[-1])] for p in RUT])); _VIA = unary_union([l.buffer(3.2) for l in _tr]) if _tr else Polygon(); shapely.prepare(_VIA); _s0 = np.array(M_(685, 490))
+_zi = prep(zona.buffer(-4)); _ed = unary_union([OC.buffer(.6), RESU]); shapely.prepare(_ed)
+def _porque(q, r):
+    p = Point(q); ch = r < 1.0; y = float(S1(*q))
+    if not _zi.contains(p): return 'zona'
+    if y < MAR+1.0: return 'agua'
+    if _ed.distance(p) < r: return 'edificio o escalera'
+    if _VIA.distance(p) < r: return 'tranvía'
+    if _RK.query(q)[0] < r+(.4 if ch else 1.6): return 'ruta'
+    if math.dist(q, _s0) < r+5: return 'salida'
+    if any(math.dist(q, o) < r+w*(.45 if ch else .8) for o, w in OCU if w < 6): return 'ocupado'
+    P = np.array([q+np.array([math.cos(a), math.sin(a)])*r for a in np.arange(0, 6.28, .79)]+[q]); g = suelo(P[:, 0], P[:, 1]); return '' if np.ptp(g) < r*.16+(.8 if ch else .45) else 'pendiente'
+_cabe = lambda q, r: not _porque(q, r)
+print('relleno', relleno.rellena(COL, zona, _cabe, lambda x, z: float(S1(x, z)), caja, prisma, cable, OC, est, 4.0, porque=_porque), 'módulos'); tic('relleno'); est['pozos de alcantarilla'] = len(SUB.pozos); est['galerías (m)'] = sum(g.length for g in SUB.L); est['cisternas'] = len(SUB.cis)
 Image.fromarray((mar*255).astype(np.uint8)).save(OUT+'/mapa_mar.png')
 # ---------------------------------------------------------------- mapas de luz y alturas
 LAD = max(zx1-zx0, zz1-zz0)+16; bx0, bz0 = zx0-8, zz0-8; N2, N1 = 2048, 1024

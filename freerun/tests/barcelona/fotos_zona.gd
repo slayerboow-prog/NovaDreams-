@@ -6,6 +6,7 @@ func _ready() -> void:
 		if a.begins_with("--out="): out = a.substr(6)
 		if a.begins_with("--solo="): solo = a.substr(7)
 		if a.begins_with("--lugar="): lugar = a.substr(8)
+	RenderingServer.render_loop_enabled = false
 	var g = load("res://scenes/main.tscn").instantiate(); add_child(g)
 	for i in 5: await get_tree().process_frame
 	if "--movil" in OS.get_cmdline_user_args(): Settings._mobile = 1; Settings.graphics_preset = 0
@@ -17,6 +18,7 @@ func _ready() -> void:
 	var V := {"1_aerea": [c + Vector3(-110, 80, 110), c + Vector3(0, 0, 0)], "2_salida": [sa + Vector3(0, 1.7, 0) - di * 3.0, sa + di * 30.0 + Vector3(0, 6, 0)],
 		"3_plaza": [sa + Vector3(0, 7, 0) - di * 16.0 + di.cross(Vector3.UP) * 14.0, sa + di * 14.0 + Vector3(0, 3, 0)], "4_hito": [sa + Vector3(0, 2.2, 0) + di.cross(Vector3.UP) * 22.0, c + Vector3(0, 9, 0)],
 		"5_atras": [sa + Vector3(0, 1.7, 0) + di * 6.0, sa - di * 30.0 + Vector3(0, 5, 0)], "6_alto": [c + Vector3(70, 38, -60), c + Vector3(0, 4, 0)]}
+	V["0_monumento"] = [sa + Vector3(0, 1.7, 0) - di * 4.0, sa + di * 40.0 + Vector3(0, 24, 0)]; V["a_cerca"] = [sa + Vector3(0, 9, 0) + di * 22.0 + di.cross(Vector3.UP) * 20.0, sa + di * 70.0 + Vector3(0, 14, 0)]
 	if r.metro and not (m.metro as Array).is_empty():
 		r.metro.set_physics_process(false); var tr: Array = r.metro.trenes.filter(func(q): return q.nombre == m.metro[0].nombre)
 		for q in tr: q.s = q.para + 14.5; q.vel = 0.0; r.metro._pon(q)
@@ -28,7 +30,10 @@ func _ready() -> void:
 	for k in V:
 		if solo != "" and not solo.contains(k.substr(0, 1)): continue
 		r.distrito.reparte(V[k][0], true); cam.look_at_from_position(V[k][0], V[k][1])
-		for i in 22: await get_tree().process_frame
+		RenderingServer.render_loop_enabled = false      # con --fixed-fps 60: solo se dibujan los últimos fotogramas
+		for i in 18: await get_tree().process_frame
+		RenderingServer.render_loop_enabled = true
+		for i in 3: await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(out + "/M" + k + ".png")
 		print(k, " dibujos ", Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), " tri ", Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))

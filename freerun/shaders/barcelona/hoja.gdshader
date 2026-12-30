@@ -11,11 +11,15 @@ void vertex() {
 	VERTEX.x += (sin(t) * 0.10 + sin(t * 3.7 + w.y * 2.0) * 0.035) * k; VERTEX.z += cos(t * 0.83) * 0.08 * k; VERTEX.y += sin(t * 4.3 + w.x * 3.0) * 0.02 * k;
 	li = farolas(w, vec3(0.0, 1.0, 0.0));
 	alto = VERTEX.y;
+	v_sol = sol_fijo > 0.5 ? max(sol_en(w, vec3(0.0)).x, 0.0) : 1.0;
 	NORMAL = normalize(mix(NORMAL, vec3(0.0, 1.0, 0.0), 0.5));
 }
 void fragment() {
 	vec4 c = texture(ta, UV); if (c.a < 0.5) { discard; }
 	if (!FRONT_FACING) { NORMAL = -NORMAL; }
 	float som = mix(0.42, 1.0, smoothstep(0.25, 0.85, fract(alto * 0.31 + c.g * 0.6)) * 0.35 + 0.65 * smoothstep(2.6, 7.4, alto));      // la copa es más oscura por dentro y por abajo
-	ALBEDO = c.rgb * vec3(0.66, 0.76, 0.56) * COLOR.rgb * som; AO = som; AO_LIGHT_AFFECT = 0.3; EMISSION = ALBEDO * (vec3(0.03, 0.035, 0.012) + li * 1.1); ROUGHNESS = 0.9; SPECULAR = 0.08;
+	ALBEDO = c.rgb * vec3(0.74, 0.84, 0.58) * COLOR.rgb * mix(0.35, 1.0, som); AO = mix(0.6, 1.0, som); AO_LIGHT_AFFECT = 0.3;
+	// la hoja deja pasar la luz: a contraluz no es negra
+	EMISSION = ALBEDO * (vec3(0.16, 0.19, 0.10) * mix(0.55, 1.0, v_sol) + vec3(0.55, 0.95, 0.16) * 0.13 * v_sol * som + li * 1.1); ROUGHNESS = 0.9; SPECULAR = 0.08;
+	v_f0 = 0.16 * SPECULAR * SPECULAR;
 }
