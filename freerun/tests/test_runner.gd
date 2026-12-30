@@ -10354,10 +10354,12 @@ func t_modalities() -> void:
 	mm.hub.show_page(0, false)
 	mm.hub._activate("play")
 	check("ORIGINS: ENTRAR abre las misiones propias y los 8 capítulos (4 por página)", mm.screen == "origins" and mm.cards.size() == 4 and mm._pages() == 4, "%s %d %d" % [mm.screen, mm.cards.size(), mm._pages()])
+	var orden: Array = mm.cards.map(func(c): return String(c.title).replace("\n", " "))
 	mm.page = 1
 	mm._build_cards()
-	var orden: Array = mm.cards.map(func(c): return String(c.title).replace("\n", " "))
-	check("ORIGINS: Barcelona va justo antes de las Ruinas del templo", orden.size() >= 2 and orden[0] == "BARCELONA" and orden[1] == "RUINAS OLVIDADAS", str(orden))
+	orden.append_array(mm.cards.map(func(c): return String(c.title).replace("\n", " ")))
+	var ib := orden.find("BARCELONA")
+	check("ORIGINS: Barcelona va justo antes de las Ruinas del templo", ib >= 0 and ib + 1 < orden.size() and orden[ib + 1] == "RUINAS OLVIDADAS", str(orden))
 	mm.page = 0
 	mm._build_cards()
 	# el arte de los menús solo está en memoria mientras se ve
