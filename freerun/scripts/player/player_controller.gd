@@ -3695,6 +3695,7 @@ const REVERSO_ALTO := 0.9            # m: desde la cintura ya no se pasa de lado
 
 const REVERSO_CERCA := 1.3           # m de la cadera al muro a los que la mano ya lo toca (con lo que avanza mientras la planta)
 var brazo_delante := 1.0             # lo dice el cuerpo: +1 si la mano izquierda va por delante en la zancada, -1 la derecha
+var _rev_espera := false
 var reverso_t := 0.0                 # > 0: reverso pedido, corriendo los últimos pasos con la mano ya buscando el canto
 func _llega_al_reverso(spd: float) -> bool:
 	reverso_t = maxf(reverso_t - get_physics_process_delta_time(), 0.0)
@@ -3705,7 +3706,8 @@ func _llega_al_reverso(spd: float) -> bool:
 	vault_pref_t = 0.1
 	reverso_t = maxf(reverso_t, 0.001)
 	var antes := reverso_t
-	if not _try_vault():
+	_rev_espera = false
+	if not _try_vault() and not _rev_espera:
 		vault_pref = ""
 		reverso_t = 0.0
 		return false
@@ -3797,8 +3799,8 @@ func _try_vault() -> bool:
 			info.mount = true
 	if vault_pref == "" and not gainer and not info.mount and spd > t.sprint_speed * A_TOPE and depth <= LONG_TOP:
 		# A TOPE solo los dos pasos que conservan el impulso: pasavallas y, si llega a la cintura, reverso. El kong, manteniendo SALTO (lanzándose de cabeza)
-		if kind not in ["Turn Vault", "Lazy Vault"]:          # el lazy es el pasavallas de quien llega en diagonal: se queda
-			kind = "Speed Vault" if h < REVERSO_ALTO or depth < REVERSO_CANTO else "Reverse Vault"      # una barandilla no tiene canto donde plantar la mano
+		if kind != "Turn Vault":
+			kind = "Speed Vault" if h < REVERSO_ALTO else "Reverse Vault"      # una barandilla no tiene canto donde plantar la mano
 			ideal = Vector2(0.25, 2.2)
 			speed_mult = 1.0
 	# Botón KONG: siempre un kong (nunca otro vault). Sin carrera, los pasos de impulso le dan la
@@ -3893,9 +3895,11 @@ func _try_vault() -> bool:
 	# ...salvo que ya esté parado contra el muro (llegó en diagonal o el canto queda lejos): ahí bate ya, no se queda corriendo en el sitio
 	var frenado := reverso_t > 0.0 and (is_on_wall() or get_real_velocity().length() < spd * 0.45)
 	if kind == "Reverse Vault" and not info.mount and spd > VAULT_LANZADO_V and d > REVERSO_CERCA and not frenado:
-		if reverso_t <= 0.0: move_and_slide()
+		var primera := reverso_t <= 0.0
+		if primera: move_and_slide()
 		reverso_t = 0.5              # aún no llega con la mano: sigue corriendo hacia el muro y bate al tocarlo
-		return true
+		_rev_espera = true
+		return primera               # ya pedido: quien vuelva a pulsar (SALTO o VAULT mantenidos) no para la carrera
 	reverso_t = 0.0
 	var timing := 1.0
 	if d < ideal.x or d > ideal.y:
