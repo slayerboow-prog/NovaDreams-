@@ -916,10 +916,13 @@ func _state_ground(dt: float) -> void:
 		# si es una pared alta, trepa. AGARRAR junto a una pared: escalada.
 		# VAULT junto a una barra alta corriendo: pasa por debajo (Bar Swing, movimiento automático).
 		# SALTO en cambio se cuelga de ella para balancearse a mano.
+		var llegando := reverso_t > 0.0
 		if vault_buffer > 0.0 and (_try_vault() or _try_bar_swing() or _try_wall_climb()):
 			vault_buffer = 0.0
 			ground_wait = 0.0
-			return
+			# con el reverso ya pedido y aún llegando al muro, VAULT pulsado otra vez no para la carrera (se quedaba clavado en el sitio)
+			if not (llegando and state == State.GROUND and reverso_t > 0.0):
+				return
 		if grab_buffer > 0.0 and _try_wall_climb():
 			grab_buffer = 0.0
 			return
@@ -3794,7 +3797,7 @@ func _try_vault() -> bool:
 			info.mount = true
 	if vault_pref == "" and not gainer and not info.mount and spd > t.sprint_speed * A_TOPE and depth <= LONG_TOP:
 		# A TOPE solo los dos pasos que conservan el impulso: pasavallas y, si llega a la cintura, reverso. El kong, manteniendo SALTO (lanzándose de cabeza)
-		if kind != "Turn Vault":
+		if kind not in ["Turn Vault", "Lazy Vault"]:          # el lazy es el pasavallas de quien llega en diagonal: se queda
 			kind = "Speed Vault" if h < REVERSO_ALTO or depth < REVERSO_CANTO else "Reverse Vault"      # una barandilla no tiene canto donde plantar la mano
 			ideal = Vector2(0.25, 2.2)
 			speed_mult = 1.0
@@ -3887,7 +3890,9 @@ func _try_vault() -> bool:
 		ideal = Vector2(0.15, 2.3)
 		speed_mult = 1.0
 		flick_timer = 0.0
-	if kind == "Reverse Vault" and not info.mount and spd > VAULT_LANZADO_V and d > REVERSO_CERCA:
+	# ...salvo que ya esté parado contra el muro (llegó en diagonal o el canto queda lejos): ahí bate ya, no se queda corriendo en el sitio
+	var frenado := reverso_t > 0.0 and (is_on_wall() or get_real_velocity().length() < spd * 0.45)
+	if kind == "Reverse Vault" and not info.mount and spd > VAULT_LANZADO_V and d > REVERSO_CERCA and not frenado:
 		if reverso_t <= 0.0: move_and_slide()
 		reverso_t = 0.5              # aún no llega con la mano: sigue corriendo hacia el muro y bate al tocarlo
 		return true
