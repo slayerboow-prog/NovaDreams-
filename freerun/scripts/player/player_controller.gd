@@ -1418,6 +1418,22 @@ func _cap_jump() -> void:
 
 const RUN_JUMP_MAX_HS := 6.0            # al saltar corriendo se frena en la batida: ~4,5 m de salto a sprint
 func _do_jump(kind: String, link := {}) -> void:
+	# SALTO EN PLENO CAMBIO DE SENTIDO: el cuerpo ya está girando hacia el rumbo nuevo y casi parado. Antes salía con el
+	# salto de carrera puesto mirando hacia donde venía y resbalando hacia atrás (una pierna colgando y los brazos tiesos).
+	# Ahora salta hacia donde apunta el joystick, con el salto que corresponde a la velocidad que de verdad lleva.
+	if kind in ["run", "stand"] and takeoff_style in ["", "jump"] and kick_timer <= 0.0 and cork_buffer <= 0.0 \
+			and mad_stage == 0 and flick_timer <= 0.0 and butterfly_buffer <= 0.0 and pending_twists.is_empty() and jump_target == Vector3.INF:
+		var quiere := wish_dir()
+		var va := horizontal_velocity()
+		var rumbo := ObstacleSensor.flat(pivote.d1) if pivote.activo else quiere
+		if rumbo.length() > 0.35 and (pivote.activo or va.length() > 1.0 and quiere.normalized().dot(va.normalized()) < 0.15):
+			rumbo = rumbo.normalized()
+			var sale := maxf(va.dot(rumbo), lerpf(2.2, 3.4, clampf(pivote.t / maxf(pivote.dur, 0.05), 0.0, 1.0)) if pivote.activo else 2.4)
+			velocity.x = rumbo.x * sale
+			velocity.z = rumbo.z * sale
+			facing = rumbo
+			kind = "run" if sale > 3.0 else "stand"
+			pivote.suelta()
 	var spd := speed()
 	velocity.y = t.jump_velocity + spd * t.jump_speed_bonus
 	if kind == "stand" and takeoff_style in ["", "jump"]:
