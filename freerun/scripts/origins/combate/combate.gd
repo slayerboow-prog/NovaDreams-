@@ -12,6 +12,7 @@ signal fin(gana: bool)
 signal golpe_dado(id: String, toca: bool)
 
 static var activo: Combate = null
+static var cine: CombateCine = null       # el combate en forma de cinemática interactiva, si hay uno en marcha
 
 var run: OriginsRun
 var game: Node
@@ -38,6 +39,16 @@ var _rival_encaja := 0.0
 var _cae_t := -1.0
 var _quieto_t := 0.0
 var _mota: MeshInstance3D
+var _paso := Vector3.ZERO                # lo que le falta por acercarse (o apartarse) para que el golpe llegue justo
+var _paso_dado := 0.0                    # cuánto de ese paso lleva dado (0..1)
+var _rumbo_de := Vector3.FORWARD         # hacia dónde miraba al empezar el golpe: gira hasta su rumbo mientras se prepara
+var _rumbo_a := Vector3.FORWARD
+var _lenta_hasta := 0                    # ms: la cámara lenta de los golpes grandes
+var _acusa_t := 9.0                      # s desde que el rival recibió el último golpe: el cuerpo lo acusa
+var _acusa := Vector3.ZERO               # hacia dónde lo empuja el golpe
+var _acusa_f := 0.0
+var _acusa_alto := true
+var _gana_t := -1.0
 var _mota_t := 9.0
 
 ## LA PUERTA. Devuelve null (y no hace nada) si no la abre una misión de Origins en marcha.
@@ -45,7 +56,7 @@ static func empieza(r: OriginsRun, contra: Luchador, op := {}) -> Combate:
 	if r == null or not is_instance_valid(r.root) or r.game == null or r.game.in_menu:
 		push_warning("Combate: solo se puede luchar dentro de una misión de Origins")
 		return null
-	if is_instance_valid(activo) or contra == null:
+	if is_instance_valid(activo) or is_instance_valid(cine) or contra == null:
 		return null
 	var c := Combate.new()
 	c.run = r
@@ -100,6 +111,9 @@ func _entra() -> void:
 	add_child(_mota)
 	rival.actua("fighting_idle", null, _al_jugador(), 0.3, true)
 	_aparta_a_sebas()
+	camara.toma("presenta", 1.5)
+	mando.avisa(mando.nombre_rival)
+	_guardia()
 
 ## Sebas, si viene, se queda a un lado (el que no tapa la cámara), en guardia y sin estorbar. Su turno llega en otra fase.
 func _aparta_a_sebas() -> void:
@@ -157,7 +171,7 @@ func _exit_tree() -> void:
 # ------------------------------------------------------------------ dónde están
 
 func _pie() -> Vector3:
-	return _yo.sitio_ahora() if (estado == "ataca" or estado == "guardia") and _yo.activa() else game.player.global_position
+	return _yo.sitio_ahora() if (estado == "ataca" or estado == "guardia" or estado == "gana") and _yo.activa() else game.player.global_position
 
 func _al_rival() -> Vector3:
 	var d := rival.sitio() - _pie()
@@ -207,7 +221,7 @@ func _mueve_mundo() -> Vector3:
 	return Vector3(-sin(y), 0.0, -cos(y)) * v.y + Vector3(cos(y), 0.0, -sin(y)) * v.x
 
 func _boton(n: String) -> void:
-	if estado == "fin":
+	if estado == "fin" or estado == "gana":
 		return
 	if estado == "ataca":
 		# aún no puede: si falta poco, se guarda y sale al quedar libre
@@ -223,7 +237,7 @@ func _boton(n: String) -> void:
 
 ## Lanza ese golpe (por aquí pasan los botones y las pruebas)
 func pide(id: String) -> bool:
-	if estado == "fin" or estado == "ataca" or not GolpesCombate.FICHAS.has(id):
+	if estado == "fin" or estado == "gana" or estado == "ataca" or not GolpesCombate.FICHAS.has(id):
 		return false
 	_deja_donde_esta()
 	var f: Dictionary = GolpesCombate.FICHAS[id]
@@ -231,18 +245,23 @@ func pide(id: String) -> bool:
 	var a := p.global_position
 	var d := _al_rival()
 	var dist := d.length()
-	var sitio := a
 	_dir = p.facing
-	# a tiro: se encara al rival y da el paso que falte (o sobre) para que el golpe llegue justo, no más de 0,7 m
-	if dist < float(f.alcance) + 0.75 and dist > 0.05:
+	_paso = Vector3.ZERO
+	# a tiro: se encara al rival y, mientras prepara el golpe, da el paso que falte (o sobre) para llegar justo
+	if dist < float(f.alcance) + 1.1 and dist > 0.05:
 		_dir = d / dist
-		var paso := (rival.sitio() - _dir * float(f.alcance)) - a
-		paso.y = 0.0
-		if paso.length() > 0.7:
-			paso = paso.normalized() * 0.7
-		sitio = a + paso
+		_paso = (rival.sitio() - _dir * float(f.alcance)) - a
+		_paso.y = 0.0
+		if _paso.length() > 1.1:
+			_paso = _paso.normalized() * 1.1
 	p.velocity = Vector3.ZERO
-	_yo.pon(String(f.clip), sitio, _dir.rotated(Vector3.UP, deg_to_rad(float(f.get("giro", 0.0)))), 0.14, false)
+	_rumbo_a = _dir.rotated(Vector3.UP, deg_to_rad(float(f.get("giro", 0.0))))
+	_rumbo_de = _yo.rumbo_ahora() if _yo.activa() else p.facing
+	var blando: bool = "_suelo" in _yo and "_rumbo" in _yo
+	_yo.pon(String(f.clip), a if blando else a + _paso, _rumbo_de if blando else _rumbo_a, 0.2, false)
+	_paso_dado = 0.0 if blando else 1.0
+	if id == "giratoria":
+		camara.toma("gira", float(f.en) + 0.45)          # la cámara gira con la patada
 	_ficha = f
 	_id = id
 	_dado = false
@@ -252,7 +271,7 @@ func pide(id: String) -> bool:
 
 ## El cuerpo de verdad (el que choca y corre) va adonde ha quedado la figura tras el golpe, si el camino está libre
 func _deja_donde_esta() -> void:
-	if not _yo.activa() or (estado != "ataca" and estado != "guardia"):
+	if not _yo.activa() or (estado != "ataca" and estado != "guardia" and estado != "gana"):
 		return
 	var p: PlayerController = game.player
 	var s := _yo.sitio_ahora()
@@ -270,7 +289,7 @@ func _deja_donde_esta() -> void:
 func _guardia() -> void:
 	var p: PlayerController = game.player
 	var d := _al_rival()
-	_yo.pon("fighting_idle", p.global_position, d.normalized() if d.length() > 0.05 else p.facing, 0.22, true)
+	_yo.pon("fighting_idle", p.global_position, d.normalized() if d.length() > 0.05 else p.facing, 0.32, true)
 	estado = "guardia"
 
 # ------------------------------------------------------------------ cada fotograma
@@ -279,8 +298,12 @@ func _process(dt: float) -> void:
 	if estado == "fin":
 		return
 	# la micro-pausa del impacto dura un tiempo real, no de juego
-	if _parada_hasta > 0 and Time.get_ticks_msec() >= _parada_hasta:
+	var ahora := Time.get_ticks_msec()
+	if _parada_hasta > 0 and ahora >= _parada_hasta:
 		_parada_hasta = 0
+		Engine.time_scale = 0.28 if ahora < _lenta_hasta else 1.0
+	if _parada_hasta == 0 and _lenta_hasta > 0 and ahora >= _lenta_hasta:
+		_lenta_hasta = 0
 		Engine.time_scale = 1.0
 	var real := dt / maxf(Engine.time_scale, 0.05)
 	_racha_t -= dt
@@ -290,6 +313,13 @@ func _process(dt: float) -> void:
 	match estado:
 		"ataca":
 			var t := _yo.t
+			if _paso_dado < 1.0:
+				var hasta := clampf(t / maxf(float(_ficha.en) * 0.8, 0.12), 0.0, 1.0)
+				hasta = hasta * hasta * (3.0 - 2.0 * hasta)
+				_yo._suelo += _paso * (hasta - _paso_dado)
+				_paso_dado = hasta
+				var g := clampf(t / maxf(float(_ficha.en) * 0.55, 0.1), 0.0, 1.0)
+				_yo._rumbo = _rumbo_de.slerp(_rumbo_a, g * g * (3.0 - 2.0 * g)).normalized() if _rumbo_de.dot(_rumbo_a) > -0.98 else _rumbo_a
 			if not _dado and t >= float(_ficha.en):
 				_dado = true
 				_comprueba(t)
@@ -357,9 +387,20 @@ func _encaja(punto: Vector3) -> void:
 	else:
 		rival.actua(String(_ficha.encaja), hasta, _al_jugador(), 0.09, false)
 		_rival_encaja = 0.0
+	# el cuerpo del rival acusa el golpe: la cabeza o el tronco ceden hacia donde va
+	_acusa_t = 0.0
+	_acusa = lejos
+	_acusa_f = f
+	_acusa_alto = punto.y - s.y > 1.3
 	# que se note: micro-pausa, sacudida, destello en el punto de contacto, sonido
 	Engine.time_scale = 0.06
 	_parada_hasta = Time.get_ticks_msec() + int(45.0 + 75.0 * f)
+	if vida_rival <= 0.0:                                # el remate: a cámara lenta, con la cámara girando alrededor
+		_lenta_hasta = Time.get_ticks_msec() + 1500
+		camara.toma("gira", 1.9)
+	elif f >= 0.9 and not camara.en_toma():              # golpe grande: corte de lado y un instante lento
+		_lenta_hasta = Time.get_ticks_msec() + 420
+		camara.toma("impacto", 0.8)
 	camara.sacude(f)
 	mando.avisa(String(_ficha.nombre))
 	mando.impacto(camara.unproject_position(punto), f)
@@ -376,9 +417,21 @@ func _encaja(punto: Vector3) -> void:
 func _vive_rival(dt: float) -> void:
 	if _cae_t >= 0.0:
 		_cae_t += dt
-		if _cae_t > 1.7:
+		if _gana_t < 0.0 and _cae_t > 1.5 and estado != "ataca":
+			_gana_t = 0.0
+			_deja_donde_esta()
+			estado = "gana"
+			_yo.pon("victory", game.player.global_position, _al_rival().normalized() if _al_rival().length() > 0.05 else game.player.facing, 0.3, false)
+			camara.toma("heroe", 1.7)
+			mando.avisa("VICTORIA")
+		if _gana_t >= 0.0:
+			_gana_t += dt
+			if _gana_t > 1.7:
+				termina(true)
+		elif _cae_t > 4.0:
 			termina(true)
 		return
+	_acusa_golpe(dt)
 	var id := rival.acto.id
 	if id != "fighting_idle":
 		_rival_encaja += dt
@@ -386,6 +439,27 @@ func _vive_rival(dt: float) -> void:
 			rival.actua("fighting_idle", null, _al_jugador(), 0.25, true)
 	elif rival.acto.rumbo_ahora().dot(_al_jugador()) < 0.94:
 		rival.actua("fighting_idle", null, _al_jugador(), 0.3, true)
+
+## Unos instantes después del golpe, el cuerpo del rival cede: la cabeza (golpe alto) o el tronco (golpe al cuerpo) se van
+## hacia donde empuja el golpe y vuelven. Se suma a la toma con la que lo encaja, que sola apenas se nota.
+func _acusa_golpe(dt: float) -> void:
+	_acusa_t += dt
+	if _acusa_t > 0.42:
+		return
+	var sk := rival.rig.human.skeleton as Skeleton3D
+	if sk == null:
+		return
+	var u := _acusa_t / 0.42
+	var cuanto := sin(minf(u * 3.2, 1.0) * PI * 0.5) * (1.0 - smoothstep(0.3, 1.0, u)) * (0.25 + 0.45 * _acusa_f)
+	var eje_m := Vector3.UP.cross(_acusa).normalized()                # girar sobre este eje inclina hacia donde va el golpe
+	var eje := (sk.global_transform.basis.inverse() * eje_m).normalized()
+	for q: Array in ([["Head", 1.0], ["spine_03", 0.45]] if _acusa_alto else [["spine_03", 0.9], ["Head", 0.35]]):
+		var b := sk.find_bone(String(q[0]))
+		if b < 0:
+			continue
+		var gp := sk.get_bone_global_pose(b)
+		gp.basis = Basis(eje, cuanto * float(q[1])) * gp.basis
+		sk.set_bone_global_pose(b, gp)
 
 ## Cuánto dura la toma principal de una ficha (para saber cuándo se queda libre tras la de incorporarse)
 class ClipDura:

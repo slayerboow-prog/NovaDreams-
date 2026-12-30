@@ -18,6 +18,16 @@ var _dedo_palanca := -1
 var _origen := Vector2.ZERO
 var _pulsa := {"puno": 0.0, "patada": 0.0}
 var forzada: Variant = null             # las pruebas mandan la palanca por aquí
+## MODO CINEMÁTICA: sin palanca ni botones de golpe. Solo aparece UN botón, cuando toca y con lo que hay que hacer
+## (ESQUIVAR, CONTRAATACAR…), con un aro que se cierra: el tiempo que queda para pulsarlo.
+var cine := false
+var pide := ""                          # lo que dice el botón ahora ("" = no hay nada que pulsar)
+var pide_resto := 1.0                   # 1 → 0: el tiempo que queda
+var pide_tono := Color(1.0, 0.82, 0.3)
+var vidas := -1                         # en cinemática, las vidas del jugador (≥ 0: se pintan en vez de la barra)
+var vidas_max := 3
+var _rojo := 0.0
+var _late := 0.0
 
 func _ready() -> void:
 	layer = 8
@@ -48,11 +58,20 @@ func impacto(en_pantalla: Vector2, fuerza: float) -> void:
 	_blanco = maxf(_blanco, fuerza * 0.35)
 
 func inyecta(n: String) -> void:
-	_pulsa[n] = 1.0
+	if _pulsa.has(n):
+		_pulsa[n] = 1.0
+	_late = 1.0
 	boton.emit(n)
+
+func duele() -> void:
+	_rojo = 1.0
 
 func _toca(pos: Vector2, dedo: int, baja: bool) -> void:
 	var tam := _pint.get_viewport_rect().size
+	if cine:
+		if baja:
+			inyecta("accion")                # toda la pantalla vale: no hay que acertar a un botón pequeño con el golpe encima
+		return
 	if baja:
 		for n: String in ["puno", "patada"]:
 			if pos.distance_to(_centro(n)) < _radio() * 1.25:
@@ -84,7 +103,9 @@ func _input(e: InputEvent) -> void:
 	elif e is InputEventMouseMotion and _dedo_palanca == 99:
 		_arrastra(e.position, 99)
 	elif e is InputEventKey and e.pressed and not e.echo:
-		if e.physical_keycode == KEY_J: inyecta("puno")
+		if cine:
+			if e.physical_keycode == KEY_J or e.physical_keycode == KEY_SPACE or e.physical_keycode == KEY_K: inyecta("accion")
+		elif e.physical_keycode == KEY_J: inyecta("puno")
 		elif e.physical_keycode == KEY_K: inyecta("patada")
 
 ## La palanca que manda ahora: la de las pruebas, la táctil o el teclado
@@ -101,6 +122,8 @@ func _process(dt: float) -> void:
 	_golpe_t += real
 	_chispa_t += real
 	_blanco = move_toward(_blanco, 0.0, real * 5.0)
+	_rojo = move_toward(_rojo, 0.0, real * 1.8)
+	_late = move_toward(_late, 0.0, real * 6.0)
 	for n: String in _pulsa:
 		_pulsa[n] = move_toward(float(_pulsa[n]), 0.0, real * 5.0)
 	_pint.queue_redraw()
@@ -109,8 +132,13 @@ func _dibuja() -> void:
 	var c := _pint
 	var tam := c.get_viewport_rect().size
 	var g := _g()
+	if _rojo > 0.0:
+		c.draw_rect(Rect2(Vector2.ZERO, tam), Color(0.8, 0.05, 0.03, 0.3 * _rojo))
 	if _blanco > 0.0:
 		c.draw_rect(Rect2(Vector2.ZERO, tam), Color(1, 1, 1, 0.2 * _blanco))
+	if cine:                                           # franjas de cine
+		c.draw_rect(Rect2(0, 0, tam.x, 40 * g), Color(0, 0, 0, 0.88))
+		c.draw_rect(Rect2(0, tam.y - 40 * g, tam.x, 40 * g), Color(0, 0, 0, 0.88))
 	# el golpe: estrella de líneas en el punto de contacto
 	if _chispa_t < 0.2:
 		var a := 1.0 - _chispa_t / 0.2
@@ -120,19 +148,36 @@ func _dibuja() -> void:
 	# las vidas
 	var f := HudEstilo.recta(int(15 * g), 0.12, 700)
 	var ancho := 250.0 * g
-	c.draw_string(f, Vector2(34, 52) * g, "MÁXIMO", HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * g), Color(1, 1, 1, 0.9))
-	c.draw_rect(Rect2(34 * g, 62 * g, ancho, 9 * g), Color(1, 1, 1, 0.16))
-	c.draw_rect(Rect2(34 * g, 62 * g, ancho * clampf(vida_yo, 0.0, 1.0), 9 * g), Color(0.35, 0.9, 1.0))
+	var y0 := 34.0 if cine else 0.0
+	c.draw_string(f, Vector2(34, 52 + y0) * g, "MÁXIMO", HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * g), Color(1, 1, 1, 0.9))
+	if vidas >= 0:
+		for j in vidas_max:
+			c.draw_rect(Rect2(Vector2(34 + j * 46, 62 + y0) * g, Vector2(38, 9) * g), Color(0.35, 0.9, 1.0) if j < vidas else Color(1, 1, 1, 0.16))
+	else:
+		c.draw_rect(Rect2(34 * g, (62 + y0) * g, ancho, 9 * g), Color(1, 1, 1, 0.16))
+		c.draw_rect(Rect2(34 * g, (62 + y0) * g, ancho * clampf(vida_yo, 0.0, 1.0), 9 * g), Color(0.35, 0.9, 1.0))
 	var x0 := tam.x - 34 * g - ancho
-	c.draw_string(f, Vector2(x0, 52 * g), nombre_rival, HORIZONTAL_ALIGNMENT_RIGHT, ancho, int(15 * g), Color(1, 1, 1, 0.9))
-	c.draw_rect(Rect2(x0, 62 * g, ancho, 9 * g), Color(1, 1, 1, 0.16))
+	c.draw_string(f, Vector2(x0, (52 + y0) * g), nombre_rival, HORIZONTAL_ALIGNMENT_RIGHT, ancho, int(15 * g), Color(1, 1, 1, 0.9))
+	c.draw_rect(Rect2(x0, (62 + y0) * g, ancho, 9 * g), Color(1, 1, 1, 0.16))
 	var q := clampf(vida_rival, 0.0, 1.0)
-	c.draw_rect(Rect2(x0 + ancho * (1.0 - q), 62 * g, ancho * q, 9 * g), Color(1.0, 0.36, 0.22))
+	c.draw_rect(Rect2(x0 + ancho * (1.0 - q), (62 + y0) * g, ancho * q, 9 * g), Color(1.0, 0.36, 0.22))
 	# el nombre del golpe que ha entrado
 	if _golpe_t < 0.9 and golpe != "":
 		var a := clampf(_golpe_t / 0.06, 0.0, 1.0) * (1.0 - smoothstep(0.55, 0.9, _golpe_t))
 		var fa := HudEstilo.recta(int(24 * g), 0.14, 800)
-		c.draw_string(fa, Vector2(0, 128 * g), golpe, HORIZONTAL_ALIGNMENT_CENTER, tam.x, int(24 * g), Color(1, 1, 1, a))
+		c.draw_string(fa, Vector2(0, (128 + y0) * g), golpe, HORIZONTAL_ALIGNMENT_CENTER, tam.x, int(24 * g), Color(1, 1, 1, a))
+	if cine:
+		# el botón de la cinemática: grande, a la derecha, con el aro del tiempo que queda
+		if pide != "":
+			var o := Vector2(tam.x * 0.78, tam.y * 0.60)
+			var r0 := (78.0 + 9.0 * _late) * g
+			c.draw_circle(o, r0 + 15 * g, Color(0.02, 0.04, 0.08, 0.62))
+			c.draw_arc(o, r0 + 15 * g, 0.0, TAU, 64, Color(1, 1, 1, 0.16), 5.0 * g, true)
+			c.draw_arc(o, r0 + 15 * g, -PI * 0.5, -PI * 0.5 + TAU * clampf(pide_resto, 0.0, 1.0), 64, pide_tono, 6.0 * g, true)
+			c.draw_circle(o, r0 * 0.86, Color(pide_tono.r, pide_tono.g, pide_tono.b, 0.2 + 0.2 * _late))
+			var fp := HudEstilo.recta(int(19 * g), 0.1, 800)
+			c.draw_string(fp, o + Vector2(-r0 * 1.4, 7 * g), pide, HORIZONTAL_ALIGNMENT_CENTER, r0 * 2.8, int(19 * g), Color(1, 1, 1))
+		return
 	# la palanca, donde se apoyó el dedo
 	if _dedo_palanca != -1:
 		c.draw_arc(_origen, 70.0 * g, 0.0, TAU, 48, Color(1, 1, 1, 0.28), 2.5 * g, true)
