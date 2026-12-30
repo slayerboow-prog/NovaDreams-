@@ -904,7 +904,8 @@ func _on_touch(e: InputEventScreenTouch) -> void:
 			info["path"] = [p]
 			if air_mode:
 				info["air_origin"] = p            # en el aire: joystick con el centro donde apoyas el dedo
-		elif stick_enabled() and p.distance_to(_rot_center()) < hr.rot:
+		elif stick_enabled() and giro_separate() and p.distance_to(_rot_center()) < hr.rot:
+			# Con «GIRO dentro de SALTO» la palanca no se dibuja: su zona no puede seguir viva (un arrastre ahí hacía una rueda sin pedirla)
 			# Joystick flotante: el origen es donde se apoya el pulgar (sin giro accidental al tocar)
 			role = "rot"
 			info["origin"] = p

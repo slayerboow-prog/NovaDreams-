@@ -79,6 +79,10 @@ static func crear(sk: Skeleton3D, p: ShaderMaterial, o: ShaderMaterial, e: Shade
 		if m: m.set_shader_parameter("habla", load(de + "habla.png"))
 		if m: m.set_shader_parameter("risa", load(de + "risa.png"))
 	sk.add_child(x)
+	if ResourceLoader.exists(de + GRITO):      # la voz se carga aquí: cargarla en el instante del primer grito daba un parón
+		x._voz = AudioStreamPlayer.new()
+		x._voz.stream = load(de + GRITO)
+		x.add_child(x._voz)
 	x._boca(sk)
 	return x
 

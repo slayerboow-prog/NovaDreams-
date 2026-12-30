@@ -142,6 +142,8 @@ func _ready() -> void:
 	combo.combo_bailed.connect(_on_combo_bailed)
 	ui.mode_selected.connect(start_mode)
 	SaveData.outfit_changed.connect(apply_outfit)
+	SaveData.tranquilo = func() -> bool:
+		return in_menu or paused or not is_instance_valid(player) or (player.state == PlayerController.State.GROUND and player.speed() < 0.6)
 	course_tracker.course_finished.connect(_on_course_result)
 	rpg.game_over.connect(_on_game_over_screen)
 	_prewarm_shaders.call_deferred()
@@ -186,6 +188,7 @@ func _ready() -> void:
 		start_mode(start)
 	else:
 		show_menu()
+	get_tree().create_timer(3.0).timeout.connect(MiPersonaje.abierto)      # el juego ha abierto: el personaje privado, si lo hay, ha cargado bien
 
 ## La ciudad: todo lo que cuelga de aquí se puede quitar entero (drop_city) y volver a montar
 ## (ensure_city). Las regiones de Origins se juegan con la ciudad fuera de la memoria.
@@ -1089,6 +1092,8 @@ func _tick_perf() -> void:
 
 func _process(dt: float) -> void:
 	_tick_perf()
+	if not in_menu:
+		ui.update_flow(flow.value, flow.is_flowing())      # una vez por imagen (iba en cada paso de física: 5 o 6 por imagen en el móvil)
 	_tick_diag(dt)
 	camera.en_comp = mode != null and mode.is_comp()
 	_tick_slowmo(dt)
@@ -1129,7 +1134,6 @@ func _physics_process(dt: float) -> void:
 	combo.tick(dt, busy, player.speed())
 	flow.tick(dt, busy or player.speed() > 2.5)
 	player.flow_boost = flow.boost()
-	ui.update_flow(flow.value, flow.is_flowing())
 
 # ------------------------------------------------------------------ eventos
 
