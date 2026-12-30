@@ -105,7 +105,6 @@ func _rows_for(i: int) -> Array:
 			return au
 		4:                                   # zonas de prueba: no dan progreso ni tocan la historia
 			return [["button", "VOR — Cámara de manifestación", "", func():
-					Companero.suelta()
 					if await RuinasPaquete.traer_extra(ui, "vor", "VOR", "res://assets/vor/vor.glb"):
 						VorPrueba.abrir(ui.game)
 					else:
