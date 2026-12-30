@@ -543,6 +543,17 @@ func reparte() -> bool:
 	return layout_twist and active and style in REPARTO and (dir.pitch != 0 or dir.roll != 0) and _time_left < INF
 
 ## Mortal hacia atrás con tirabuzón (cork incluido): vueltas de tirabuzón con las que va a caer; 0 = no es ese movimiento.
+## Tirabuzón y medio ya decidido (no de paso hacia más vueltas): 1 en los mortales hacia atrás,
+## -1 en los de delante, 0 si no lo es.
+func uno_y_medio() -> int:
+	if dir.twist == 0 or dir.pitch == 0 or maxi(goal.pitch, goal.roll) > 1 or post_twist_flip:
+		return 0
+	if twist_manual and tb_meta == INF and not settled.twist:
+		# con el giro mantenido no se sabe cuántas serán; al soltarlo ya está decidido dónde para
+		return 0 if twist_stop_at == INF or absf(absf(twist_stop_at) / TAU - 1.5) > 0.12 else (-1 if dir.pitch < 0 else 1)
+	var v: float = (absf(tb_meta) if tb_meta != INF else (absf(total.twist) if twist_manual else float(goal.twist) * twist_period)) / TAU
+	return 0 if absf(v - 1.5) > 0.12 else (-1 if dir.pitch < 0 else 1)
+
 func vueltas_atras() -> float:
 	if not active or dir.pitch <= 0 or dir.twist == 0 or goal.pitch > 1 or style not in ["back", "cork"] or post_twist_flip or tucked and not layout_twist:
 		return 0.0

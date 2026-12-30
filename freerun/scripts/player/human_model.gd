@@ -70,6 +70,8 @@ var _pelvis_bone := -1
 var nuevo := false
 var pro := false                   # y con la ropa, la cadena y los gestos nuevos (el archivo trae también sus sombreados)
 var mio := false                   # personaje privado, cargado desde el archivo de su dueño (MiPersonaje)
+var pasa_canto: AtletaCanto
+var canto := {}                      # el obstáculo que se está pasando (lo pone el BodyRig)
 var tiras: AtletaTiras              # cinchas del pantalón
 var camiseta: AtletaCamiseta
 var tela: SkeletonModifier3D      # física de la ropa (sólo el atleta del jugador)
@@ -677,6 +679,7 @@ func _entalla() -> void:
 			hechas[m.skin] = n
 		m.skin = hechas[m.skin]
 
+var dedos_abanico := 0.0
 var dedos_gesto := {}      # lado -> [[índice, corazón, anular, meñique, pulgar], peso]: lo pone GestosManos
 const CABEZA := 1.09
 const CABEZA_PRO := 1.08
@@ -762,6 +765,7 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 			g = lerpf(g, float(dg[0][qd]) / (float(fb[3]) if qd < 4 else 1.0), float(dg[1]))
 		var rel := lerpf(float(fb[3]), 1.0, smoothstep(0.4, 1.0, g))      # al cerrar el puño, todos por igual
 		var suelta := (1.0 - (palma.y if fb[4] else palma.x)) * (1.0 - smoothstep(0.5, 0.9, g))
+		suelta *= 1.0 - dedos_abanico      # dedos abiertos y separados (mano plantada en el suelo, mano de equilibrio)
 		var junta: Quaternion = _junta_dedo(fb[0]) if nuevo else Quaternion.IDENTITY
 		skeleton.set_bone_pose_rotation(fb[0], Quaternion.IDENTITY.slerp(junta, suelta) * (fb[1] as Quaternion) * Quaternion(Vector3.RIGHT, FINGER_SIGN * float(fb[2]) * rel * g))
 	var sk_inv := skeleton.global_transform.affine_inverse()
@@ -927,6 +931,11 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 	if subida and sube_muro and subida.w > 0.0: _tras_subir = 0.0 if sube_muro.act else 0.35      # la primera zancada encima del muro
 	else: _tras_subir = maxf(_tras_subir - get_process_delta_time(), 0.0)
 	if (maxf(zanc_w, capa_w) > 0.0 or recien or _tras_subir > 0.0) and suelo_y > -INF and choque: _piernas_vivas(1.0)
+	_brazos_sin_tiron(get_process_delta_time())
+	_planta_mano()
+	if not canto.is_empty() and nuevo:
+		if pasa_canto == null: pasa_canto = AtletaCanto.new(skeleton)
+		pasa_canto.aplica(canto, get_process_delta_time())
 	# Proporciones cartoon: cabeza y manos algo mayores (el cuerpo no cambia)
 	for bn in CARTOON_SCALE:
 		var bi := skeleton.find_bone(bn)
@@ -1088,6 +1097,43 @@ func _reparte_hombros() -> void:
 		var aprieta := Basis(Vector3.RIGHT - l * l.x * ap, Vector3.UP - l * l.y * ap, Vector3.BACK - l * l.z * ap)
 		for k in 2:
 			skeleton.set_bone_global_pose(e[2 + k], Transform3D(aprieta * Basis(eje, ang * (k + 1) / 3.0) * Basis(a) * Basis.from_scale(esc), up.origin))
+
+## Pasando algo a la carrera, el último repaso de los brazos: por rápido que vayan a la tapa o vuelvan, no saltan de sitio.
+var piernas_t := 0.0                     # lo mismo para las piernas, al caer en dos pisadas
+var brazos_t := 0.0                      # s que quedan vigilándolos (lo pone el BodyRig)
+const PIERNAS := ["thigh_l", "calf_l", "thigh_r", "calf_r"]
+const BRAZO_MAX := deg_to_rad(1750.0)
+var _br_ant := {}
+## La palma que carga el peso en un muro se pone la última: ninguna otra capa la despega de la piedra.
+var mano_planta := {}                   # lado -> [muñeca, codo, dedos, palma, peso]
+func _planta_mano() -> void:
+	if mano_planta.is_empty(): return
+	var inv := skeleton.global_transform.affine_inverse()
+	var antes := hand_goals
+	hand_goals = {}
+	for sd: String in mano_planta:
+		var g: Array = mano_planta[sd]
+		var ya := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("hand_" + sd)).origin
+		hand_goals[sd] = [ya.lerp(g[0], g[4]), g[1], g[2], g[3], g[4], g[4]]
+	_hand_ik(inv)
+	hand_goals = antes
+	mano_planta = {}
+
+func _brazos_sin_tiron(dt: float) -> void:
+	if (brazos_t <= 0.0 and piernas_t <= 0.0) or dt <= 0.0 or dt > 0.1:
+		_br_ant.clear()
+		return
+	brazos_t = maxf(brazos_t - dt, 0.0)
+	piernas_t = maxf(piernas_t - dt, 0.0)
+	for bn: String in ["clavicle_l", "upperarm_l", "lowerarm_l", "hand_l", "clavicle_r", "upperarm_r", "lowerarm_r", "hand_r"] + (PIERNAS if piernas_t > 0.0 else []):
+		var b := skeleton.find_bone(bn)
+		var q := skeleton.get_bone_pose_rotation(b)
+		if _br_ant.has(b):
+			var a := (_br_ant[b] as Quaternion).angle_to(q)
+			if a > BRAZO_MAX * dt:
+				q = (_br_ant[b] as Quaternion).slerp(q, BRAZO_MAX * dt / a)
+				skeleton.set_bone_pose_rotation(b, q)
+		_br_ant[b] = q
 
 func _limit_speed() -> bool:
 	if _limit_ids.is_empty():

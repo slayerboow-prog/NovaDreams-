@@ -75,6 +75,7 @@ func _rows_for(i: int) -> Array:
 				["bool", "Parkour automático con SALTO", "parkour_auto"],
 				["bool", "Modo supervivencia (daño y vida)", "rpg_survival"],
 				["bool", "Bloquear trucos avanzados", "rpg_skill_locks"],
+				["bool", "Cámara de cine en los mortales", "flip_cine"],
 				["bool", "Cámara lenta al empezar un mortal", "slow_motion"],
 				["bool", "Tiempo lento en tirabuzones", "twist_slowmo"],
 				["bool", "Cámara lenta y lateral al despegar", "takeoff_cam"],

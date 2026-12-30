@@ -10,6 +10,7 @@ var rig: BodyRig
 var router: InputRouter
 var cam: Camera3D
 var fotos := ""
+var adelanto := 0.0
 var caso_malla := ""
 var desde_foto := 0               # --desde=n: primer fotograma que se fotografía
 var sin_choque := false           # --sin-choque: apaga la capa de contacto, para comparar
@@ -202,8 +203,9 @@ func corre(nombre: String, g: Callable, maxf: int, fin := Callable(), mide := Ca
 					var vv := arg.trim_prefix("--vista=").split_floats(",")
 					lado = Vector3(vv[0], vv[1], vv[2])
 					dist = lado.length()
-			cam.global_position = player.global_position + Vector3.UP * 1.0 + lado.normalized() * dist
-			cam.look_at(player.global_position + Vector3.UP * 0.95)
+			var donde := player.global_position + player.velocity * adelanto      # cayendo a 22 m/s, entre colocar la cámara y la foto se sale del cuadro
+			cam.global_position = donde + Vector3.UP * 1.0 + lado.normalized() * dist
+			cam.look_at(donde + Vector3.UP * 0.95)
 			for arg in OS.get_cmdline_user_args():
 				if arg.begins_with("--mira="):      # primer plano de un hueso, cada 2 pasos
 					var hm := rig.human.skeleton

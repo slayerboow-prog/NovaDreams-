@@ -222,6 +222,8 @@ func _pinta_piedra(suelo: Color) -> void:
 	_lm.emission_energy_multiplier = 0.45
 	_rm.albedo_color = _lm.albedo_color
 
+## cuánto se levantan las losas (1 = lo normal). La entrada de héroe las deja bajas: el suelo se parte pero no tapa al atleta
+var chato := 1.0
 func golpe(sitio: Vector3, n: Vector3, d: Vector3, c: Color, suelo: Color, fuerza: float, ancho := 1.0) -> void:
 	var colgadas := carga > 0.0
 	t = 0.0
@@ -315,7 +317,7 @@ func _pon() -> void:
 	_m.set_shader_parameter("ver", va)
 	_losas.visible = true
 	var h := smoothstep(0.0, 0.07, t) * (1.0 + 0.28 * exp(-t * 9.0) * cos(t * 34.0)) * va          # saltan, se pasan y asientan
-	_losas.scale = Vector3(_tam, maxf(h * _tam, 0.001), _tam)
+	_losas.scale = Vector3(_tam, maxf(h * _tam * chato, 0.001), _tam)
 	_losas.position = Vector3.DOWN * 0.05 * (1.0 - va)
 	_fogon.visible = t < 0.30
 	_fogon.scale = Vector3.ONE * 0.55

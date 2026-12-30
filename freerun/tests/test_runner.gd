@@ -653,6 +653,16 @@ func _run_at_obstacle(start: Vector3, stick: float, sprint: bool, jump_z: float)
 		st.pressed = st.pressed or i.jump_pressed, 200,
 		func(): return st.pressed and _f > 16 and player.state == PlayerController.State.GROUND)
 
+## El kong se pide como en el juego: SALTO mantenido mientras se llega corriendo (a tope, pulsar SALTO da pasavallas o reverso).
+func _kong_at_obstacle(start: Vector3, stick: float, sprint: bool) -> void:
+	await place(start, Vector3.FORWARD)
+	var st := {"v": false}
+	await run(func(i, f):
+		i.move = Vector2(0, stick); i.sprint = sprint
+		st.v = st.v or player.state == PlayerController.State.VAULT
+		i.kong_hold = f > 8 and not st.v, 200,
+		func(): return st.v and _f > 16 and player.state == PlayerController.State.GROUND)
+
 func t_speed_vault() -> void:
 	await _run_at_obstacle(Vector3(0, 0.1, 2), 0.8, false, -4.85)
 	check("Speed Vault: reconocido", "Speed Vault" in moves or "Step Vault" in moves, str(moves))
@@ -703,8 +713,8 @@ func t_kong_hands() -> void:
 	await place(Vector3(0, 0.1, -8), Vector3.FORWARD)
 	await run(func(i, f):
 		i.move = Vector2(0, 1.0); i.sprint = true
-		i.jump_pressed = not st.pressed and player.global_position.z <= -12.9
-		st.pressed = st.pressed or i.jump_pressed
+		st.pressed = st.pressed or player.state == PlayerController.State.VAULT
+		i.kong_hold = f > 8 and not st.pressed
 		if player.state == PlayerController.State.VAULT:
 			var sk: Skeleton3D = game.rig.human.skeleton
 			var bp := func(n: String) -> Vector3: return sk.global_transform * sk.get_bone_global_pose(sk.find_bone(n)).origin
@@ -831,7 +841,7 @@ func t_musica() -> void:
 	m.queue_free()
 
 func t_kong_vault() -> void:
-	await _run_at_obstacle(Vector3(0, 0.1, -8), 1.0, true, -12.9)
+	await _kong_at_obstacle(Vector3(0, 0.1, -8), 1.0, true)
 	check("Kong Vault: reconocido", "Kong Vault" in moves, str(moves))
 	check("Kong Vault: supera la caja", player.global_position.z < -15.0, "z %.2f" % player.global_position.z)
 	check("Kong Vault: conserva sprint", player.speed() > player.t.sprint_speed * 0.8, "vel %.2f" % player.speed())
@@ -866,8 +876,8 @@ func t_kong_vault() -> void:
 	var kb := {"p": false}
 	await run(func(i, f):
 		i.move = Vector2(0, 1.0); i.sprint = true
-		i.jump_pressed = not kb.p and player.global_position.z <= -12.9
-		kb.p = kb.p or i.jump_pressed
+		kb.p = kb.p or player.state == PlayerController.State.VAULT
+		i.kong_hold = f > 8 and not kb.p
 		i.flick = Vector2(0, -1) if player.state == PlayerController.State.VAULT and player.state_time > 0.1 and player.state_time < 0.13 else Vector2.ZERO
 		i.tuck = player.state == PlayerController.State.AIR and absf(player.tricks.total_pitch) < 4.5; i.jump_held = i.tuck, 240,
 		func(): return kb.p and _f > 30 and player.state == PlayerController.State.GROUND)
@@ -1908,8 +1918,8 @@ func t_new_controls() -> void:
 	st.p = false
 	await run(func(i, f):
 		i.move = Vector2(0, 1.0); i.sprint = true
-		i.vault_pressed = not st.p and player.global_position.z <= -12.9
-		st.p = st.p or i.vault_pressed
+		st.p = st.p or player.state == PlayerController.State.VAULT
+		i.kong_hold = f > 8 and not st.p                     # el kong, manteniendo SALTO
 		i.flick = Vector2(0, 1) if player.state == PlayerController.State.VAULT and player.state_time > 0.1 and player.state_time < 0.13 else Vector2.ZERO, 220,
 		func(): return st.p and _f > 30 and player.state == PlayerController.State.GROUND)
 	check("Combo Kong Vault → Frontflip (Kong Front)", "Kong Vault" in moves and "Kong Front" in moves, str(moves))
@@ -2366,10 +2376,11 @@ func t_vault_variants() -> void:
 		i.vault_pressed = go
 		st2.pressed = st2.pressed or go, 200,
 		func(): return st2.pressed and player.state == PlayerController.State.GROUND and player.global_position.z < -15.0)
-	check("Thief Vault: no se fuerza en un obstáculo profundo (sale Kong)", not "Thief Vault" in moves and "Kong Vault" in moves, str(moves))
+	# a tope solo salen los dos pasos que conservan el impulso (pasavallas y reverso): el kong, solo manteniendo SALTO
+	check("Thief Vault: no se fuerza en un obstáculo profundo (a tope sale el reverso, nunca un kong solo)", not "Thief Vault" in moves and not "Kong Vault" in moves and "Reverse Vault" in moves, str(moves))
 	for v in [[Vector2(1, 0), "Reverse Vault", Vector3(0, 0.1, 2), 0.8, false, -4.85, -6.5],
-			[Vector2(0, 1), "Double Kong", Vector3(0, 0.1, -8), 1.0, true, -12.9, -15.0],
-			[Vector2(0, -1), "Kash Vault", Vector3(0, 0.1, -8), 1.0, true, -12.9, -15.0]]:
+			[Vector2(0, 1), "", Vector3(0, 0.1, -8), 1.0, true, -12.9, -15.0],
+			[Vector2(0, -1), "", Vector3(0, 0.1, -8), 1.0, true, -12.9, -15.0]]:
 		await place(v[2], Vector3.FORWARD)
 		var st := {"pressed": false}
 		var jz: float = v[5]
@@ -2383,6 +2394,10 @@ func t_vault_variants() -> void:
 			i.jump_pressed = go
 			st.pressed = st.pressed or go, 200,
 			func(): return st.pressed and player.state == PlayerController.State.GROUND and player.global_position.z < v[6])
+		if v[1] == "":      # a tope un gesto + salto ya no saca kongs (doble kong, kash): pasa el obstáculo con lo que conserva el impulso
+			var kongs := moves.filter(func(m): return "Kong" in String(m) or "Kash" in String(m))
+			check("A tope, gesto %s + salto: supera el obstáculo sin kong automático" % str(fl), kongs.is_empty() and player.global_position.z < v[6], "%s z %.2f" % [str(moves), player.global_position.z])
+			continue
 		check("%s: gesto + salto ante el obstáculo, lo supera" % v[1], v[1] in moves and player.global_position.z < v[6], "%s z %.2f" % [str(moves), player.global_position.z])
 
 # ------------------------------------------------------------------ habilidades de suelo
@@ -3314,18 +3329,22 @@ func _bloque(c: Vector3, forma: Shape3D, b := Basis()) -> StaticBody3D:
 
 ## SIDE FLIP con un escalón o un muro bajo delante: planta el pie encima y despega de ahí.
 func t_lateral_apoyo() -> void:
-	for h: float in [0.2, 0.4, 0.65]:
+	# A media carrera, de lado; a tope el mismo gesto sale hacia delante (Webster), que no pierde la carrera
+	for c in [[0.2, 0.8], [0.4, 0.8], [0.65, 0.8], [0.4, 1.0], [0.65, 1.0]]:
+		var h: float = c[0]
+		var tope: bool = c[1] > 0.9
 		var forma := BoxShape3D.new()
 		forma.size = Vector3(2.0, h, 0.5)
 		var b := _bloque(Vector3(-35, h * 0.5, 38), forma)
 		await place(Vector3(-35, 0.1, 43.2), Vector3.FORWARD)
-		var st := {"pide": false, "apoyo": false, "pie": 9.0, "giro": 0.0, "rod": 9.0}
+		var st := {"pide": false, "apoyo": false, "pie": 9.0, "giro": 0.0, "rod": 9.0, "vuelta": 0.0}
 		await run(func(i, _f):
-			i.move = Vector2(0, 1)
-			if not st.pide and player.global_position.z < 39.9:
+			i.move = Vector2(0, c[1])
+			if not st.pide and player.global_position.z < (39.9 if tope else 39.45):
 				i.flip_press = 0; st.pide = true
 			i.jump_held = st.pide                     # a un obstáculo, solo con SALTO
 			st.giro = maxf(st.giro, absf(player.tricks.total_roll))
+			st.vuelta = maxf(st.vuelta, absf(float(player.tricks.total.pitch)))
 			if player.apoyo_lat.activo:
 				st.apoyo = true
 				var pie: String = "fr" if player.apoyo_lat.pierna > 0.0 else "fl"
@@ -3334,8 +3353,8 @@ func t_lateral_apoyo() -> void:
 				if player.apoyo_lat.avance() > 0.6:
 					st.pie = minf(st.pie, game.rig.limb_end(pie).distance_to(player.apoyo_lat.punto)),
 			200, func(): return landings.size() >= 1)
-		check("Sideflip desde un apoyo de %.2f m: pisa encima (pie a %.0f cm) y cae limpio al otro lado" % [h, st.pie * 100.0], st.apoyo and st.pie < 0.16
-			and landings.size() > 0 and landings[0].quality in ["perfect", "clean"] and player.global_position.z < 37.8 and absf(st.giro) > 6.0 and "Sideflip" in String(player.last_landing.get("trick", {}).get("name", "")), "%s %s" % [landings.map(func(l): return [l.quality, l.trick]), [st.giro, player.last_landing.get("trick")]])
+		check("%s desde un apoyo de %.2f m: pisa encima (pie a %.0f cm) y cae limpio al otro lado" % ["Mortal de frente a tope" if tope else "Sideflip", h, st.pie * 100.0], st.apoyo and st.pie < 0.16
+			and landings.size() > 0 and landings[0].quality in ["perfect", "clean"] and player.global_position.z < 37.8 and (st.vuelta if tope else absf(st.giro)) > 6.0 and ("Webster" if tope else "Sideflip") in String(player.last_landing.get("trick", {}).get("name", "")), "%s %s" % [landings.map(func(l): return [l.quality, l.trick]), [st.giro, player.last_landing.get("trick")]])
 		check("Al pisar el apoyo de %.2f m la rodilla llega doblada (%d°) para impulsar" % [h, rad_to_deg(st.rod)], st.rod > 0.6 and st.rod < 2.4)
 		b.queue_free()
 		await get_tree().physics_frame
@@ -5751,7 +5770,7 @@ func t_kong_gainer_plancha() -> void:
 	r = await _move_case(Vector3(22, 0.1, -44.6), Vector3.FORWARD, func(i, f, st):
 		i.move = Vector2(0, 1); i.sprint = true
 		i.flip_press = 99
-		i.vault_pressed = player.global_position.z <= -48.0
+		i.kong_hold = f > 8 and player.state == PlayerController.State.GROUND and not st.done
 		if not st.done and player.state == PlayerController.State.VAULT and player.vault_progress() > 0.15:
 			i.flip_press = -2; st.done = true)
 	check("Kong + ATRÁS en el apoyo = kong gainer encima de la caja (%s %s z=%.2f)" % [r.moves, r.q, r.pos.z],
@@ -8756,17 +8775,19 @@ func t_parkour_auto() -> void:
 	var gc: Vector3 = LevelBuilder.GYM_C
 	var ang := Vector3(0.574, 0, -0.819)
 	# [obstáculo, inicio, dirección, sprint, dónde pulsar SALTO (distancia recorrida), movimiento esperado]
+	# a tope solo salen los dos pasos que conservan la carrera: pasavallas y, desde la cintura (0,9 m), reverso
 	var cases := [
 		["muro estrecho 0,9 m", Vector3(0, 0.1, 2), Vector3.FORWARD, false, 6.85, "Speed Vault"],
-		["caja 1 × 1,3 m", Vector3(0, 0.1, -8), Vector3.FORWARD, true, 4.9, "Dash Vault"],
+		["caja 1 × 1,3 m", Vector3(0, 0.1, -8), Vector3.FORWARD, true, 4.9, "Reverse Vault"],
 		["muro bajo 0,46 m", Vector3(0, 0.1, -16), Vector3.FORWARD, false, 3.0, "Speed Vault"],
-		["barandilla 1,05 m", Vector3(0, 0.1, -22), Vector3.FORWARD, false, 3.9, "Dash Vault"],
+		["barandilla 1,05 m", Vector3(0, 0.1, -22), Vector3.FORWARD, false, 3.5, "Reverse Vault"],
+		["barandilla 1,05 m, pulsando ya encima", Vector3(0, 0.1, -22), Vector3.FORWARD, false, 3.9, "Reverse Vault"],
 		["barandilla 0,65 m", Vector3(22, 0.1, -38), Vector3.FORWARD, false, 5.0, "Speed Vault"],
-		["caja 1,1 × 1 m", Vector3(22, 0.1, -45.5), Vector3.FORWARD, false, 3.4, "Dash Vault"],
-		["caja 1 × 1,6 m", Vector3(22, 0.1, -52), Vector3.FORWARD, false, 3.0, "Dash Vault"],
+		["caja 1,1 × 1 m", Vector3(22, 0.1, -45.5), Vector3.FORWARD, false, 3.4, "Reverse Vault"],
+		["caja 1 × 1,6 m", Vector3(22, 0.1, -52), Vector3.FORWARD, false, 3.0, "Reverse Vault"],
 		["barandilla 0,85 m", Vector3(22, 0.1, -58.5), Vector3.FORWARD, false, 3.1, "Speed Vault"],
-		["barandilla en diagonal", Vector3(19.6, 0.1, -40.6), ang, false, 3.4, "Lazy Vault"],
-		["caja 1 × 2 m", gc + Vector3(-12, 0.1, -3.0), Vector3.FORWARD, false, 3.3, "Dash Vault"],
+		["barandilla en diagonal", Vector3(19.6, 0.1, -40.6), ang, false, 3.4, "Speed Vault"],
+		["caja 1 × 2 m", gc + Vector3(-12, 0.1, -3.0), Vector3.FORWARD, false, 3.3, "Reverse Vault"],
 		["valla en el borde de una plataforma", gc + Vector3(4, 1.7, -1.5), Vector3.FORWARD, false, 3.6, "Turn Vault"],
 		["muro 1,3 m para subir", Vector3(28.5, 0.1, -46.3), Vector3.FORWARD, false, 2.9, "Climb Up"],
 		["barra a 1,9 m (baja para colgarse: pasa por debajo)", gc + Vector3(16, 0.1, 3.0), Vector3.BACK, false, 5.0, "Bar Swing"],
@@ -8781,7 +8802,7 @@ func t_parkour_auto() -> void:
 			if not st.p and gone >= float(cs[4]):
 				i.jump_pressed = true
 				st.p = true, 260,
-			func(): return st.p and _f > 30 and player.state == PlayerController.State.GROUND and player.state_time > 0.15)
+			func(): return st.p and _f > 30 and player.reverso_t <= 0.0 and player.state == PlayerController.State.GROUND and player.state_time > 0.15)
 		check("Parkour automático: %s → %s" % [cs[0], cs[5]], cs[5] in moves, str(moves))
 	# SALTO MANTENIDO (como lo manda el táctil: sin toque) = Kong, Double Kong o Kong Up según el fondo
 	for cs in [["caja 1 × 1,3 m", Vector3(0, 0.1, -8), "Kong Vault"], ["caja 1 × 2 m", gc + Vector3(-12, 0.1, -3.0), "Double Kong"],

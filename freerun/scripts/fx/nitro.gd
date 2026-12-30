@@ -44,6 +44,8 @@ var _im := ImmediateMesh.new()
 var _luces: Array[OmniLight3D] = []
 var _rayas: ColorRect
 var _pisa := Pisoton.new()
+var _chispazo: Node3D = preload("res://scripts/fx/chispazo.gd").new()
+var _mano_n := false
 var _aura: ShaderMaterial
 var _cuerpo: Array[GeometryInstance3D] = []
 var _au := 0.0
@@ -63,6 +65,7 @@ func setup(p: PlayerController, r: BodyRig) -> void:
 	_malla.custom_aabb = AABB(Vector3.ONE * -5000.0, Vector3.ONE * 10000.0)
 	add_child(_malla)
 	add_child(_pisa)
+	add_child(_chispazo)
 	_aura = ShaderMaterial.new()
 	_aura.shader = preload("res://shaders/aura_impulso.gdshader")
 	for i in 2:
@@ -85,7 +88,7 @@ func setup(p: PlayerController, r: BodyRig) -> void:
 	_rayas.material = mr
 	capa.add_child(_rayas)
 
-func _dispara(hacia: Vector3, c: Color) -> void:
+func _dispara(hacia: Vector3, c: Color, rompe := true) -> void:
 	t = 0.0
 	d = hacia
 	color = c
@@ -93,7 +96,7 @@ func _dispara(hacia: Vector3, c: Color) -> void:
 	if CameraDirector.fx() > 0.05 and player.poderes.pisada and camara: camara.director.golpe(0.55)
 	if player.poderes.lanza:
 		player.momentum = 1.0
-	if player.poderes.pisada:
+	if player.poderes.pisada and rompe:            # el suelo solo se rompe en los cambios de dirección
 		_hunde()
 
 ## El pie que empuja hunde el suelo y levanta chispas (en agua, colchonetas y goma no)
@@ -110,13 +113,16 @@ func _hunde() -> void:
 	_pisa.golpe(h.position, h.normal, d, color, Suciedad.SUPERFICIE.get(s, Suciedad.SUPERFICIE.hormigon)[1], clampf(fx, 0.0, 1.0), player.poderes.huella)
 
 var _golpes := 0
+var _empujes := 0
 var _arco_t := 0.0                       # lo que queda encendido el arco del derrape
 func _cae() -> void:
 	var q := player.global_position
 	var h := player.sensor.ray(q + Vector3.UP * 0.4, q - Vector3.UP * 0.6)
 	if h.is_empty(): return
 	var s: String = game_suelo.call() if game_suelo.is_valid() else "hormigon"
-	_pisa.golpe(h.position, h.normal, player.facing, AZUL, Suciedad.SUPERFICIE.get(s, Suciedad.SUPERFICIE.hormigon)[1], 1.0, 2.1)
+	var heroe: bool = player.state == PlayerController.State.SKILL and String(player.skill.get("id", "")) == "heroe"
+	_pisa.chato = 0.32 if heroe else 1.0
+	_pisa.golpe(h.position, h.normal, player.facing, AZUL, Suciedad.SUPERFICIE.get(s, Suciedad.SUPERFICIE.hormigon)[1], 1.0, 2.5 if heroe else 2.1)
 
 func _process(dt: float) -> void:
 	if player == null or rig == null: return
@@ -128,6 +134,13 @@ func _process(dt: float) -> void:
 	elif pi.activo and pi.derrape and pi.n != int(_n[1]) and pi.t >= pi.ts:
 		_n[1] = pi.n
 		_dispara(pi.d1, ORO)
+	if player.empuje.n != _empujes:                            # sideflip que ha empujado en el muro: cae y sale disparado
+		_empujes = player.empuje.n
+		_dispara(player.empuje.dir, AZUL, false)
+		_chispazo.salta(rig.limb_end("fr" if player.empuje.cerca > 0 else "fl"), player.empuje.dir, AZUL, CameraDirector.fx())
+	if player.empuje.hecho != _mano_n:                         # y donde la mano se ha apoyado, un chispazo
+		_mano_n = player.empuje.hecho
+		if _mano_n: _chispazo.salta(player.empuje.punto, player.empuje.dir, AZUL, 0.6 * CameraDirector.fx())
 	if player.poderes.golpes != _golpes:                       # Peso de la Montaña: cae y el suelo cede
 		_golpes = player.poderes.golpes
 		_cae()
