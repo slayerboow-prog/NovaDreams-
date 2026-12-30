@@ -34,6 +34,7 @@ var _humano_antes: HumanModel            # el aspecto que traía el jugador (se 
 var sebas: Companero                     # Sebastián, que viene contigo
 var titulo: TituloCine                   # rótulos de película
 var pelicula: Pelicula                   # el director de las escenas de película
+var _luz_cara: OmniLight3D
 var _velo_a := 0.0
 var _at := {}                            # aterrizaje de película en curso
 const T_MORTAL := 0.82                  # lo que tarda el mortal de entrada del atleta, con un pelo de margen
@@ -539,6 +540,18 @@ func camara_plano(pos: Vector3, mira: Vector3, fov: float, ladeo := 0.0) -> void
 		cine.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		cine.make_current()
 		_cine = true
+	# la luz de las caras: la cámara del juego lleva la suya; la de cine, esta (a un lado y algo alta, como una principal suave)
+	if _luz_cara == null:
+		_luz_cara = OmniLight3D.new()
+		_luz_cara.shadow_enabled = false
+		_luz_cara.omni_range = 16.0
+		_luz_cara.omni_attenuation = 0.5
+		_luz_cara.light_color = Color(1.0, 0.94, 0.86)
+		_luz_cara.light_specular = 0.25
+		_luz_cara.light_energy = 1.5
+		_luz_cara.light_cull_mask = 2
+		_luz_cara.position = Vector3(0.9, 0.55, 0.2)
+		cine.add_child(_luz_cara)
 	_yaw_fijo = true
 	cine.global_position = pos
 	var d := mira - pos

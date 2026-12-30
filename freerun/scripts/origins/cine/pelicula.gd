@@ -360,6 +360,7 @@ func _actores() -> void:
 	_fuera_actores()
 	if not is_instance_valid(run.sebas) or run.sebas.rig == null or run.sebas.rig_j == null:
 		return
+	run.sebas.en_escena = true
 	for q: Array in [[run.sebas.rig_j, "j"], [run.sebas.rig, "s"]]:
 		var rig: BodyRig = q[0]
 		if rig.human == null or rig.human.skeleton == null:
@@ -381,6 +382,8 @@ func _fuera_actores() -> void:
 			g.queue_free()
 	_gj = null
 	_gs = null
+	if is_instance_valid(run.sebas):
+		run.sebas.en_escena = false
 	if is_instance_valid(AtletaMirada.mio):
 		AtletaMirada.mio.sitio = null
 		AtletaMirada.mio.gesto_fijo = null
@@ -435,7 +438,7 @@ func _actua(quien: String, texto: String, miran: Variant, senala: String, gesto 
 		_gs.habla *= 0.55
 	_gj.senala = punto if senala == "j" and punto is Vector3 else null
 	_gs.senala = punto if senala == "s" and punto is Vector3 else null
-	var mj := AtletaMirada.mio
+	var mj: AtletaMirada = run.sebas.rig_j.human.mirada if run.sebas.rig_j != null and run.sebas.rig_j.human != null else null
 	var ms := run.sebas.mirada
 	if is_instance_valid(mj):
 		mj.sitio = punto if punto is Vector3 else cs

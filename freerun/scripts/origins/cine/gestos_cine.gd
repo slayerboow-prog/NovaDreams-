@@ -70,7 +70,7 @@ func _process_modification() -> void:
 	_gira(sk, "spine_01", frente, 0.022 * sin(t * 0.55) + 0.012 * sin(t * 1.3))
 	_gira(sk, "spine_02", der, 0.018 * sin(t * 0.9 + 1.0) - 0.05 * _h)
 	# se vuelve hacia el otro: un poco cada tramo de la espalda, y el cuello
-	for q: Array in [["spine_01", 0.2], ["spine_02", 0.2], ["spine_03", 0.25], ["neck_01", 0.2]]:
+	for q: Array in [["spine_01", 0.16], ["spine_02", 0.18], ["spine_03", 0.22], ["neck_01", 0.2], ["Head", 0.3]]:
 		_gira(sk, String(q[0]), Vector3.UP, _g * float(q[1]))
 	# escuchando asiente de vez en cuando; hablando, la cabeza acompaña un poco más
 	var asiente := maxf(0.0, sin(t * 2.6)) * maxf(0.0, sin(t * 0.37 + 0.8)) * 0.10 * _e
@@ -166,7 +166,7 @@ func _dedos(sk: Skeleton3D, lado: String, abre: float, apunta: bool) -> void:
 		n += 1
 		var cierra := lerpf(0.26, 0.07 + 0.05 * sin(_t * 2.1 + n), clampf(abre, 0.0, 1.0)) + 0.03 * n
 		if apunta:
-			cierra = lerpf(cierra, 0.02 if d == "index" else 1.05, _s)
+			cierra = lerpf(cierra, 0.02 if d == "index" else 0.45, _s)
 		for k in 3:
 			var ib := int(_b["%s_0%d_%s" % [d, k + 1, lado]])
 			if ib < 0:

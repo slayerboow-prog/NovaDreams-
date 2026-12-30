@@ -199,14 +199,14 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 				# 2 · los dos, recién caídos: la cámara les da la vuelta desde abajo (contrapicado)
 				pe.orbita(func() -> Vector3: return pe.medio() + Vector3.UP * 1.15, 3.3, 2.5, 3.9, -0.55, 5.5, 28.0).merged({"miran": lejos}),
 				# 3 · y se les acerca, de frente, mientras miran lo que tienen delante
-				pe.dos(4.5, [35.0, 50.0], 1.0, 6.0, 3.0).merged({"miran": lejos, "senala": "s"}),
+				pe.dos(4.5, [35.0, 50.0], 1.0, 6.0, 3.0).merged({"miran": lejos}),
 				# 4–10 · lo que se dicen, en plano y contraplano, con las reacciones de quien escucha
 				{"cobertura": "s_demo"},
 				# 11 · quien juega echa a andar hacia el pretil; la cámara lo acompaña de lado
 				{"dura": 4.2, "mm": 35.0, "vivo": true, "mando": {"move": Vector2(0, 0.55)}, "miran": lejos, "de": func() -> Array: return [pe.j() + Vector3(3.6, 1.35, -0.6), pe.j() + Vector3(0, 1.2, -0.8)]},
 				{"dura": 2.6, "mm": 50.0, "vivo": true, "miran": lejos, "senala": "j", "de": func() -> Array: return [pe.j() + Vector3(2.4, 1.5, 1.8), pe.j() + Vector3(0, 1.35, -1.0)]},
 				# 12 · la grúa sube por detrás de los dos y lo descubre entero
-				{"dura": 7.5, "mm": [24.0, 14.0], "miran": lejos, "de": func() -> Array: return [pe.medio() - pe.frente() * 2.4 + Vector3.UP * 1.3, pe.medio() + pe.frente() * 40.0 + Vector3.UP * 8.0], "a": func() -> Array: return [pe.medio() - pe.frente() * 5.2 + Vector3.UP * 5.0, anc]}])
+				{"dura": 7.5, "mm": [24.0, 14.0], "miran": lejos, "senala": "s", "de": func() -> Array: return [pe.medio() - pe.frente() * 2.4 + Vector3.UP * 1.3, pe.medio() + pe.frente() * 40.0 + Vector3.UP * 8.0], "a": func() -> Array: return [pe.medio() - pe.frente() * 5.2 + Vector3.UP * 5.0, anc]}])
 	if p.z < -73.0 and p.y > -0.5:
 		run.charla.di("s_pilares")
 	for q: Dictionary in tramos:
