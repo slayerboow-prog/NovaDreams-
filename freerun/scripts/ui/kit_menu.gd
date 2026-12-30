@@ -174,7 +174,7 @@ func _build_cards() -> void:
 				sc.foot = SaltoRun.resumen()
 				sc.tooltip_text = "Barcelona · el primer portal"
 				var gc := _card("NO HAGAS\nRUIDO", KitUI.CYAN, "sigilo", func():
-					if ui.game: SigiloRun.entrar(ui.game))
+					if ui.game: Companero.con_sebas(ui, func(): SigiloRun.entrar(ui.game)))
 				gc.foot = SigiloRun.resumen()
 				gc.tooltip_text = "Barcelona · los saqueadores"
 				var rc := _card("RUINAS\nOLVIDADAS", KitUI.YEL, "ruinas", _ruins_cb())
