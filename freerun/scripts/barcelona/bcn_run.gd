@@ -9,6 +9,7 @@ var interactivo: BcnInteractivo
 var secretos: BcnSecretos
 var tapiados: BcnTapiados
 var botines: BcnBotines
+var bocas: BcnBocas
 var tobogan: BcnTobogan
 var metro: BcnMetro
 var _antes := {}
@@ -69,6 +70,9 @@ static func entrar(g: Node, donde := "") -> BcnRun:
 	c.tapiados = BcnTapiados.new()
 	c.root.add_child(c.tapiados)
 	c.tapiados.monta(c, donde)
+	c.bocas = BcnBocas.new()
+	c.root.add_child(c.bocas)
+	c.bocas.monta(c, donde)
 	c.botines = BcnBotines.new()
 	c.root.add_child(c.botines)
 	c.botines.monta(c, donde)
@@ -122,6 +126,20 @@ static func viajar(g: Node, donde: String, tipo: String) -> void:
 	await BcnCarga.entra(g, donde, "PRÓXIMA PARADA", null, func(c: BcnRun):
 		if c.metro:
 			c.metro.llega(tipo))
+
+## Desde una boca de metro a cualquier barrio: se aparece delante de la boca de allí. Si no se puede descargar, se vuelve a la de aquí
+static func viajar_a(g: Node, donde: String) -> void:
+	var nom: String = BcnBocas.NOMBRES[donde]
+	g.router.enabled = false                   # mientras se descarga, el atleta no se va
+	var ok: bool = await trae(g.ui, donde, "BARCELONA · " + nom.to_upper())
+	g.router.enabled = true
+	if not ok:
+		g.ui.popup("No se ha podido llegar a %s. Revisa la conexión y vuelve a intentarlo." % nom, KitUI.YEL)
+		var r := OriginsRun.active as BcnRun
+		if r and r.bocas:
+			r.bocas.fuera(0)
+		return
+	await BcnCarga.entra(g, donde, "BARCELONA · " + nom.to_upper(), BcnBocas.foto(donde), func(c: BcnRun): c.bocas.fuera(0))
 
 func _levanta() -> void:
 	root = Node3D.new()

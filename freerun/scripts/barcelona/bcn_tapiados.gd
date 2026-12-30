@@ -52,7 +52,8 @@ func monta(r: BcnRun, barrio: String) -> void:
 	run = r
 	donde = barrio if barrio != "" else "gotic"
 	var sal: Vector3 = r.distrito.salida()[0]
-	var l := sitios(barrio).filter(func(e): return sal.distance_to(Vector3(e[0], e[1], e[2])) > LEJOS_DE_SALIDA)      # nunca delante de donde se empieza
+	var bo := BcnBocas.sitios(barrio)
+	var l := sitios(barrio).filter(func(e): return sal.distance_to(Vector3(e[0], e[1], e[2])) > LEJOS_DE_SALIDA and bo.all(func(b): return Vector2(b[0] - e[0], b[2] - e[2]).length() > 16.0))      # nunca delante de donde se empieza
 	if not todas:                              # el sorteo
 		var az := RandomNumberGenerator.new()
 		if semilla >= 0:
