@@ -230,6 +230,10 @@ func _premium(n: String) -> Material:
 	match n:
 		"piel":
 			mat_piel = _sh("piel", {"mugre": "mugre.png", "color": "piel.jpg", "mapa_n": "piel_n.jpg", "mapa_m": "piel_m.png"})
+			if mio: mat_piel.set_shader_parameter("vivo", 0.0)      # la piel de un personaje propio es su foto: no se retoca
+			elif ResourceLoader.exists(DIR_AT + "poros.png"):
+				mat_piel.set_shader_parameter("poros", _tex("poros.png"))
+				mat_piel.set_shader_parameter("poro", 1.0)
 			if mio:
 				for t in [["rostro", "rostro.jpg"], ["rostro_n", "rostro_n.jpg"], ["con_rostro", 1.0]]:
 					mat_piel.set_shader_parameter(t[0], _tex(t[1]) if t[1] is String else t[1])
@@ -291,6 +295,7 @@ func _premium_pro(n: String) -> Material:
 		"piel":
 			if mat_piel: return mat_piel      # cara, cuello y pecho son piezas distintas de la misma piel: un solo material o la cara no gesticula
 			mat_piel = _sh("piel", {"mugre": "mugre.png", "color": "piel.jpg", "mapa_n": "piel_n.jpg", "mapa_m": "piel_m.png", "rostro": "rostro.jpg", "rostro_n": "rostro_n.jpg", "rostro_ao": "rostro_ao.jpg", "arrugas": "arrugas.png", "labio": "labio.png", "labio_n": "labio_n.png"})
+			if ResourceLoader.exists(dir + "poros.png"): mat_piel.set_shader_parameter("poros", load(dir + "poros.png")); mat_piel.set_shader_parameter("poro", 1.0)      # microrrelieve (los paquetes antiguos no lo traen: piel lisa)
 			return mat_piel
 		"pelo":
 			mat_pelo = _sh("pelo", {"hebras": "pelo.png", "raiz": Color(0.030, 0.029, 0.033), "punta": Color(0.150, 0.147, 0.160)})
@@ -866,6 +871,11 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 		if not capa_ancla.is_empty():
 			_comprime(capa_w)
 			_rodillas_fuera(capa_w * (1.0 - 0.6 * smoothstep(0.5, 1.0, capa_t)))
+	if acto != null and acto.activa():      # una escena le ha pedido actuar (hablar, reaccionar, esquivar...)
+		if _acto_cuadro != Engine.get_process_frames():
+			_acto_cuadro = Engine.get_process_frames()
+			acto.avanza(get_process_delta_time())
+		acto.aplica(skeleton)
 	_zancada_real()
 	_brazos_corre()
 	if nuevo and brazos == null:
@@ -1429,6 +1439,8 @@ func _rodillas_fuera(w: float) -> void:
 		_gira_hueso("thigh_" + sd, q)
 		skeleton.set_bone_global_pose(fi, Transform3D(Basis(Quaternion.IDENTITY.slerp(q, 0.4)) * fp.basis, skeleton.get_bone_global_pose(fi).origin))
 
+var acto: Actuacion          # actuación de escena (scripts/player/actuacion.gd); null = ninguna
+var _acto_cuadro := -1
 var capa: ClipCuerpo
 var capa_t := 0.0
 var capa_w := 0.0

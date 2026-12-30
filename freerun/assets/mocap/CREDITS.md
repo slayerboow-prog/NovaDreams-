@@ -64,3 +64,20 @@ base de datos, condiciones y agradecimiento. Se generan con `tools/mocap/arranqu
 
 `cuerpo/esprint.json` (zancada de carrera en bucle, esqueleto completo): CMU Graphics Lab Motion Capture Database, sujeto 127, toma 06;
 mismas condiciones y agradecimiento. Se genera con `tools/mocap/carrera.py`.
+
+## Biblioteca de actuación (`cuerpo/act/`, 295 clips; catálogo en `cuerpo/act/catalogo.json` y `docs/ACTUACION_CATALOGO.md`)
+
+**55 capturas del CMU** (conversaciones de dos actores, gestos, reacciones, tropiezos, levantarse, coger cosas…): CMU
+Graphics Lab Motion Capture Database (http://mocap.cs.cmu.edu). The data used in this project was obtained from
+mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. Uso libre, también dentro de productos
+comerciales; no se pueden revender las capturas, ni convertidas (por eso no se venden como paquete ni contenido aparte).
+Cada clip dice su sujeto y toma en su campo `fuente`. Copia en FBX: https://huggingface.co/datasets/gbionics/cmu-fbx.
+Se generan con `tools/mocap/leefbx.py` (Blender) y `tools/mocap/actuacion_lote.py`.
+
+**240 animaciones de Mesh2Motion** (https://github.com/Mesh2Motion/mesh2motion-app, carpeta
+`static/assets/human/animations`): dominio público, **CC0 1.0** («All 3d models, blend files, rigs, animations — CC0 1.0
+Universal», archivo `LICENSE-CC0.MD` del repositorio). Parte de ellas son a su vez la Universal Animation Library de
+Quaternius (CC0). No exige atribución; se agradece igualmente. Los `.glb` vienen con compresión meshopt: se quita con
+`@gltf-transform` + `meshoptimizer` y se generan con `tools/mocap/actuacion_glb.py` (que usa `glb_a_toma.py` y
+`cuerpo_entero.py`). De las 250 del repositorio se dejaron fuera la pose de reposo y las nueve que existen también con
+desplazamiento (se conserva esa versión).

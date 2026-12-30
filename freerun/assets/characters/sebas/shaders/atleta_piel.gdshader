@@ -7,7 +7,7 @@ uniform sampler2D mapa_n : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D mapa_m : hint_default_white, filter_linear_mipmap;   // R oclusión · G aspereza · B zonas finas
 uniform float sucio = 0.0;
 uniform vec3 polvo : source_color = vec3(0.6, 0.55, 0.48);
-uniform sampler2D mugre : hint_default_black, filter_linear_mipmap, repeat_enable;
+// (la mugre sale de un ruido calculado: con el mapa de poros la piel llega a 13 texturas, el tope en móvil antes de pisar la de sombras)
 uniform sampler2D rostro : source_color, filter_linear_mipmap_anisotropic;      // la cara, en HD y con sus propias coordenadas (UV2)
 uniform sampler2D rostro_n : hint_normal, filter_linear_mipmap_anisotropic;
 uniform sampler2D rostro_ao : hint_default_white, filter_linear_mipmap;      // sombra propia de la cara, calculada de su forma
@@ -18,10 +18,21 @@ uniform sampler2D labio : source_color, filter_linear_mipmap_anisotropic, repeat
 uniform sampler2D labio_n : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
 varying vec4 lab;      // posición de reposo y mandíbula
 varying float fina;
+uniform float labio_vivo = 1.0;                      // cuánto color (rosado cálido) se le da a la foto del labio
 uniform float separados = 0.0;                       // labios abiertos: se va la sombra del roce
 uniform float parpadeo = 0.0;                        // AtletaMirada: 0 abierto · 1 cerrado
 uniform vec3 abajo = vec3(0.0, -1.0, 0.0);
 uniform vec3 frente = vec3(0.0, 0.0, 1.0);
+uniform sampler2D poros : filter_linear_mipmap_anisotropic, repeat_enable;      // microrrelieve de la piel, repetido: RG normal · B altura (1 = liso; baja en surcos y poros)
+uniform float poro = 0.0;                            // cuánto se marca (0 sin el mapa: los paquetes antiguos no lo traen)
+uniform vec3 poro_k = vec3(40.0, 6.0, 13.0);           // repeticiones en el cuerpo (UV), en la cara (UV2) y del pelo rapado (UV)
+varying float hoyo;
+
+float azar(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float ruido(vec2 p) {
+	vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(azar(i), azar(i + vec2(1.0, 0.0)), f.x), mix(azar(i + vec2(0.0, 1.0)), azar(i + vec2(1.0, 1.0)), f.x), f.y);
+}      // fondo de poro o surco: ahí no hay brillo
 varying float cuero;      // cuero cabelludo bajo el pelo largo: no brilla
 varying float grasa;      // brillo natural: frente, caballete y punta de la nariz, y pómulos
 // inicio junta
@@ -73,6 +84,7 @@ void fragment() {
 	luv = vec2((lab.x + 0.00166) / 0.060 + 0.5, clamp(v, 0.01, 0.99) * 0.5 + 0.5 * (1.0 - su_)); ldx = dFdx(luv); ldy = dFdy(luv);
 	if (w0 > 0.001 && lab.z > 0.14 && abs(lab.x + 0.00166) < 0.0285 && v > -0.02 && v < 1.02) {
 		vec4 l = textureGrad(labio, luv, ldx, ldy); humedo = l.a * w0;
+		{ float lz_ = dot(l.rgb, vec3(0.30, 0.59, 0.11)); l.rgb = mix(l.rgb, max(mix(vec3(lz_), l.rgb, 1.0 + 0.10 * labio_vivo) * mix(vec3(1.0), vec3(1.07, 1.0, 0.94), labio_vivo), vec3(0.0)), smoothstep(0.55, 0.95, l.a)); }      // labio con sangre: rosado cálido, no malva apagado
 		float roj = w0 * smoothstep(0.50, 0.66, (ALBEDO.r - ALBEDO.g) / max(ALBEDO.r, 0.004)) * smoothstep(0.0285, 0.0255, abs(lab.x + 0.00166)); ALBEDO = mix(ALBEDO, ALBEDO.r * vec3(0.90, 0.46, 0.34), 0.8 * roj);      // sin cerco rojo alrededor
 		ALBEDO = mix(ALBEDO, l.rgb * raya, humedo);
 		// al reír, el labio de abajo es un volumen aparte: su borde de arriba gira hacia los dientes y se queda en sombra
@@ -103,7 +115,7 @@ void fragment() {
 		ALBEDO *= exp(hun * vec3(0.9, 1.05, 1.1));      // el fondo del pliegue es más oscuro y rojizo
 	}
 	if (sucio > 0.001) {
-		float man = texture(mugre, UV * 5.0).r * 0.6 + texture(mugre, UV * 14.0).b * 0.4;
+		float man = clamp((ruido(UV * 40.0) * 0.6 + ruido(UV * 112.0 + 7.3) * 0.4 - 0.5) * 2.2 + 0.5, 0.0, 1.0);
 		ALBEDO = mix(ALBEDO, polvo * 0.85, smoothstep(0.7 - 0.4 * sucio, 1.3 - 0.4 * sucio, man) * (0.2 + 0.35 * sucio));
 	}
 	// a pleno sol la piel no llega a blanco: más densa en la luz, con el mismo color
@@ -124,6 +136,25 @@ void fragment() {
 		float lu = dot(textureGrad(labio, luv, ldx, ldy).rgb, vec3(0.4)) / max(dot(textureLod(labio, luv, 5.0).rgb, vec3(0.4)), 0.01);
 		float gr = xm + 0.35 * sin(bj * 1400.0 + xm * 1.3), tira = 0.86 + 0.16 * sin(gr * 3.3 + 2.4 * sin(xm * 0.9)) + 0.10 * sin(gr * 7.9 + 1.0), fino = 0.5 + 0.5 * sin(bj * 9000.0 + 1.6 * sin(xm * 1.9));
 		agua = humedo * lab.w * smoothstep(0.30, 0.80, pomulo) * smoothstep(0.0022, 0.0040, bj) * smoothstep(0.0090, 0.0058, bj + 0.0006 * sin(xm * 2.3)) * smoothstep(12.5, 4.5, abs(xm)) * smoothstep(0.55, 1.35, tira * lu * lu) * mix(1.0, 0.45 + 0.55 * fino, smoothstep(0.0042, 0.0070, bj)); }      // brillo húmedo en la panza del labio
+	if (poro > 0.0 && COLOR.a < 0.99 && lab.y > 1.74) {	// pelo rapado: el degradado pintado es una mancha gris lisa; de cerca son pelitos sueltos sobre la piel
+		vec3 t = texture(color, UV).rgb;
+		float gris = max(1.0 - smoothstep(0.05, 0.20, dot(t, vec3(0.3, 0.6, 0.1))), 1.0 - COLOR.r);      // el degradado va en el color de los vértices (COLOR.r) y, arriba, pintado (la piel limpia no baja de 0,21)
+		float wr = poro * (1.0 - COLOR.a) * smoothstep(1.74, 1.77, lab.y) * smoothstep(0.06, 0.30, gris) * (1.0 - smoothstep(0.90, 1.0, gris));
+		float um = min(texture(poros, UV * poro_k.z).a, texture(poros, UV.yx * poro_k.z * 1.31 + 0.41).a);
+		float st = smoothstep(um - 0.10, um + 0.10, gris * 1.05);
+		ALBEDO *= mix(1.0, mix(1.0 + 0.55 * gris * (1.0 - 0.7 * gris), 0.34, st), wr);
+		ALBEDO = mix(ALBEDO, ALBEDO * vec3(1.10, 0.97, 0.90), wr * (1.0 - st) * gris);      // entre pelito y pelito se ve la piel, más cálida
+	}
+	{	// microrrelieve: sin él la piel es una superficie lisa que refleja como plastilina
+		vec2 r2 = vec2(0.731, 0.682);
+		vec3 pc = mix(texture(poros, UV * poro_k.x).rgb, texture(poros, UV2 * poro_k.y).rgb, COLOR.a);
+		vec3 pg = mix(texture(poros, vec2(UV.x * r2.x - UV.y * r2.y, UV.x * r2.y + UV.y * r2.x) * poro_k.x * 0.37).rgb, texture(poros, vec2(UV2.x * r2.x - UV2.y * r2.y, UV2.x * r2.y + UV2.y * r2.x) * poro_k.y * 0.37).rgb, COLOR.a);
+		float w = poro * (1.0 - humedo) * (1.0 - dentro) * (1.0 - hueco_);
+		NORMAL_MAP.xy += ((pc.xy - 0.5) * 0.50 + (pg.xy - 0.5) * 0.30) * w;
+		hoyo = w * clamp(1.0 - (0.7 * pc.b + 0.3 * pg.b), 0.0, 1.0);
+		ALBEDO *= mix(vec3(1.0), vec3(0.76, 0.62, 0.59), 0.62 * hoyo);      // el fondo del poro es más oscuro y rojizo
+		ROUGHNESS = clamp(ROUGHNESS - 0.10 * w + 0.45 * hoyo, 0.34, 1.0);      // la piel entre poros brilla algo más; el poro, nada
+	}
 	fina = m.b * mix(1.0, 0.30, COLOR.a);
 	SPECULAR *= 1.0 - hueco_;      // en el fondo de la comisura no hay brillo
 }
@@ -145,5 +176,5 @@ void light() {
 	{ float g2 = 0.024, q = nh * nh * (g2 - 1.0) + 1.0;      // capa de grasa: más lisa que la piel de debajo
 	SPECULAR_LIGHT += vec3(0.95, 0.98, 1.0) * 0.45 * grasa * (0.35 + 0.65 * smoothstep(0.35, 0.65, 1.0 - ROUGHNESS)) * g2 / (PI * q * q) * F * l / (4.0 * mix(l, 1.0, 0.3) * mix(nv, 1.0, 0.3)) * ATTENUATION * LIGHT_COLOR; }
 	SPECULAR_LIGHT += 0.42 * vec3(D * F * l / (4.0 * mix(l, 1.0, a * 0.5) * mix(nv, 1.0, a * 0.5) + 0.001)) * ATTENUATION * LIGHT_COLOR;
-	SPECULAR_LIGHT *= mix(1.0, smoothstep(0.02, 0.12, dot(ALBEDO, vec3(0.3, 0.6, 0.1))), cuero);
+	SPECULAR_LIGHT *= mix(1.0, smoothstep(0.02, 0.12, dot(ALBEDO, vec3(0.3, 0.6, 0.1))), cuero) * (1.0 - 0.75 * hoyo);
 }

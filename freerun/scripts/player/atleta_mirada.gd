@@ -12,6 +12,8 @@ var jugador: PlayerController
 var fijo := -1.0                 # para las pruebas: parpadeo puesto a mano (0–1)
 var gesto_fijo: Variant = null   # para las pruebas y las escenas: [boca, sonrisa, cejas, ceño]
 var sitio: Variant = null        # para las escenas: punto del mundo al que mirar
+var a_camara := true             # quieto, a ratos mira a la cámara (el compañero no: no es quien juega)
+var vuelta := 1.0                # cuánto acompaña la cabeza al mirar a un sitio (el resto lo hacen los ojos)
 var parpadeo := 0.0
 const REPOSO := 0.09            # el párpado descansa un poco bajado, como en el vídeo
 var _h := -1
@@ -153,7 +155,7 @@ func _process_modification() -> void:
 	if foco != null:
 		var dq := sk.get_bone_global_pose(_h) * sk.get_bone_global_rest(_h).affine_inverse()
 		var lq := (sk.global_transform.basis.orthonormalized() * dq.basis.orthonormalized()).inverse() * ((foco as Vector3) - sk.global_transform * (dq * Vector3(0, 1.826, 0.13)))
-		qu = Vector3(clampf(-atan2(lq.y, Vector2(lq.x, lq.z).length()), -0.28, 0.28) * 0.6, clampf(atan2(lq.x, lq.z), -0.75, 0.75) * 0.88, 0)
+		qu = Vector3(clampf(-atan2(lq.y, Vector2(lq.x, lq.z).length()), -0.28, 0.28) * 0.6, clampf(atan2(lq.x, lq.z), -0.75, 0.75) * 0.88, 0) * vuelta
 		if plano > 0.02: qu = Vector3(clampf(-atan2(lq.y, Vector2(lq.x, lq.z).length()), -0.85, 0.5) * 0.85, clampf(atan2(lq.x, lq.z), -0.95, 0.95) * 0.85, 0) * plano
 	_vuelve = _vuelve.lerp(qu + ladea + musculos.cabeza, 1.0 - exp(-dt * (16.0 if plano > 0.02 else 5.0)))
 	_cab += _vuelve
@@ -560,11 +562,11 @@ func _mirar(dt: float, mundo: Basis, ojo: Vector3) -> void:
 		_tf = _az.randf_range(0.7, 3.0)
 		var cam := get_viewport().get_camera_3d()
 		var a := mundo.inverse() * ((cam.global_position - ojo).normalized() if cam else Vector3.BACK)
-		if cam and a.z > 0.75 and _az.randf() < 0.72:
+		if cam and a_camara and a.z > 0.75 and _az.randf() < 0.72:
 			_foco = a
 			_lejos = cam.global_position.distance_to(ojo)
 		else:
-			_foco = Vector3(_az.randf_range(-0.26, 0.26), _az.randf_range(-0.10, 0.06), 1.0)
+			_foco = Vector3(_az.randf_range(-0.26, 0.26), _az.randf_range(-0.05, 0.07), 1.0)      # al frente y a la altura de los ojos, no al suelo
 			_lejos = 4.0
 	var l := mundo.inverse() * d.normalized()
 	var m := Vector2.ZERO

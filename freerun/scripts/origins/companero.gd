@@ -36,9 +36,11 @@ var _antes := Vector3.INF
 ## El modelo de Sebas. En la aplicación viene dentro; en la web va en un paquete aparte (sebas_movil.pck o sebas_pc.pck)
 ## que se baja la primera vez que se entra en una misión con él. Lo cargado se guarda aquí y el fichero se borra.
 static var _vivo := []
+const LUZ_CAMARA := 2             # CameraRig.CAPA_ATLETA
+const CAPA := 1 << 10            # capa de dibujo del compañero (la del jugador es HumanModel.CHAR_LAYER)
 const PIEZAS := ["atleta.glb", "arrugas.png", "camiseta_m.png", "camiseta_n.png", "camiseta_roto.png", "camiseta_tierra.png", "dientes.png", "dientes_h.png",
 	"habla.png", "joyas/collar.res", "joyas/pulsera.res", "labio.png", "labio_n.png", "logo_ros.png", "logo_ros_h.png", "musculos.png", "ojo.png",
-	"pantalon_m.png", "pantalon_n.png", "pantalon_roto.png", "pantalon_tierra.png", "piel.jpg", "piel_m.png", "piel_n.jpg", "punto_d.png", "risa.png",
+	"pantalon_m.png", "pantalon_n.png", "pantalon_roto.png", "pantalon_tierra.png", "piel.jpg", "piel_m.png", "piel_n.jpg", "poros.png", "punto_d.png", "risa.png",
 	"rostro.jpg", "rostro_ao.jpg", "rostro_n.jpg", "sarga_d.png", "shaders/atleta_carne.gdshader", "shaders/atleta_dientes.gdshader",
 	"shaders/atleta_hilo.gdshader", "shaders/atleta_jiron.gdshader", "shaders/atleta_joya.gdshader", "shaders/atleta_ojo.gdshader",
 	"shaders/atleta_pelo.gdshader", "shaders/atleta_pestana.gdshader", "shaders/atleta_piel.gdshader", "shaders/atleta_tela.gdshader", "zapatilla.jpg",
@@ -93,11 +95,13 @@ func monta(game: Node) -> void:
 	rig.set_process(false)
 	rig.set_physics_process(false)
 	if rig.human:
-		for l in [rig.human._fill, rig.human._rim]:            # sin luces de estudio propias: se sumarían a las del jugador
-			if l:
-				l.queue_free()
-		rig.human._fill = null
-		rig.human._rim = null
+		# sus luces de estudio (relleno y contraluz) son sólo suyas: en otra capa, para que no se sumen a las del jugador
+		# ni le falten cuando el jugador se aleja (sin ellas el lado en sombra de la cabeza y la nuca se quedan negros)
+		for m: MeshInstance3D in rig.find_children("*", "MeshInstance3D", true, false):
+			if m.layers & HumanModel.CHAR_LAYER: m.layers = (m.layers & ~HumanModel.CHAR_LAYER) | CAPA
+			m.layers |= LUZ_CAMARA          # y la luz de personaje de la cámara también le alumbra la cara, como al jugador
+		for l in [rig.human._fill, rig.human._rim]:
+			if l: (l as OmniLight3D).light_cull_mask = CAPA
 		mirada = rig.human.mirada
 		# su collar y su pulsera: al jugador se los pone su cuerpo al moverse; el de Sebas no se mueve solo (copia al jugador)
 		if rig.human.pro and rig.joyas == null:
@@ -169,6 +173,18 @@ func _en(t: float) -> Dictionary:
 	var tramo := float(b.t) - float(a.t)
 	return _mezcla(a, b, 0.0 if tramo <= 0.0 else clampf((t - float(a.t)) / tramo, 0.0, 1.0))
 
+## Parado a tu lado te mira a la cara (y la cabeza se vuelve un poco); en marcha, al frente. Nunca a la cámara: no es
+## quien juega. Si una escena le ha puesto otro sitio al que mirar, se respeta.
+var _mi_sitio: Variant = null
+func _mira_al_jugador(p: Vector3, yo: Vector3) -> void:
+	if not is_instance_valid(mirada): return
+	mirada.a_camara = false
+	mirada.vuelta = 0.5
+	if mirada.sitio != null and (_mi_sitio == null or not (mirada.sitio as Vector3).is_equal_approx(_mi_sitio)): return
+	var d := Vector2(p.x - yo.x, p.z - yo.z).length()
+	_mi_sitio = p + Vector3.UP * 1.66 if _para > 0.5 and d > 0.5 and d < 7.0 and absf(p.y - yo.y) < 1.2 else null
+	mirada.sitio = _mi_sitio
+
 func _pon(f: Dictionary, sitio: Transform3D) -> void:
 	cuerpo.global_transform = sitio
 	rig.transform = f.r
@@ -219,6 +235,14 @@ func _cabe(dx: float) -> bool:
 	var q2 := PhysicsRayQueryParameters3D.create(x.origin + Vector3.UP * 1.0, pie + Vector3.UP * 1.0, 1)
 	return esp.intersect_ray(q2).is_empty()                  # ni una pared en medio
 
+## ACTUACIÓN de escena (hablar, gesticular, reaccionar...): ver scripts/player/actuacion.gd. Mientras actúa no te imita.
+## Sin `sitio` actúa donde está; `mira` es hacia dónde queda de frente.
+var acto := Actuacion.new()
+func actua(clip: String, sitio: Variant = null, mira: Variant = null, mezcla := 0.35, bucle: Variant = null) -> bool:
+	if sitio == null and not acto.activa(): sitio = cuerpo.global_position
+	if mira == null and not acto.activa() and is_instance_valid(jugador): mira = jugador.global_position - cuerpo.global_position
+	return acto.pon(clip, sitio, mira, mezcla, bucle)
+
 ## `cayendo`: va en caída libre (entonces baja a tu lado, separado)
 var _tras_caer := 0.0
 func vive(dt: float, cayendo: bool) -> void:
@@ -227,6 +251,13 @@ func vive(dt: float, cayendo: bool) -> void:
 	var p := jugador.global_position
 	if _antes != Vector3.INF and p.distance_to(_antes) > 5.0:       # el jugador ha reaparecido en otro sitio
 		_coloca_al_lado()
+		return
+	if acto.activa() and not _reposo.is_empty():      # una escena le ha pedido actuar: deja de imitarte y hace su papel donde le toca
+		acto.avanza(dt)
+		_antes = p
+		_pon(_reposo, Transform3D(cuerpo.global_transform.basis, acto.sitio_ahora()))
+		if rig.human and rig.human.skeleton: acto.aplica(rig.human.skeleton)
+		if not acto.activa(): _coloca_al_lado()      # ha terminado: vuelve a tu lado
 		return
 	_reloj += dt
 	var f := _toma()
@@ -281,6 +312,7 @@ func vive(dt: float, cayendo: bool) -> void:
 			var mira := Basis.looking_at(hacia.normalized().lerp(-x.basis.z, 0.45).normalized(), Vector3.UP)
 			x.basis = x.basis.orthonormalized().slerp(mira, smoothstep(0.0, 1.0, _para) * 0.9)
 	_pon(c, x)
+	_mira_al_jugador(p, x.origin)
 	# si queda pegado a la cámara (va detrás por un paso estrecho), no se dibuja: no tapa
 	var cam := get_viewport().get_camera_3d()
 	if cam:

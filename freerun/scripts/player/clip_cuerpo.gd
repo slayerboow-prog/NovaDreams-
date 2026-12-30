@@ -19,7 +19,10 @@ var _pel := PackedVector3Array()
 var _cam := PackedVector2Array()
 var _pal := PackedVector2Array()      # palma apoyada (izquierda, derecha)
 var _ded := PackedVector2Array()      # cierre de los dedos de cada mano: 0 estirados, 1 puño
+var ini_sitio := Vector2.ZERO     # dónde empezó en la sala de captura (m) y hacia dónde tenía su izquierda:
+var ini_izq := Vector2.ZERO       # sirve para colocar al otro actor de una toma de dos
 var _ids := PackedInt32Array()
+var _ids_de := 0
 
 static func carga(id: String) -> ClipCuerpo:
 	if _cache.has(id):
@@ -52,6 +55,10 @@ static func lee(ruta: String) -> ClipCuerpo:
 		c.pasos = d.get("pasos", [])
 		c.marcas = d.get("marcas", {})
 		c.zancada = d.get("zancada", 0.0)
+		var ini: Array = d.get("ini", [])
+		if ini.size() == 4:
+			c.ini_sitio = Vector2(ini[0], ini[1])
+			c.ini_izq = Vector2(ini[2], ini[3])
 	return c
 
 ## Lo que avanza entre dos instantes, en metros del modelo (x = su izquierda, z = delante).
@@ -78,7 +85,9 @@ func _camino(t: float) -> Vector2:
 ## `rumbo` = hacia dónde miraba al empezar.
 ## Con `torso` solo gira la cadera y mueve tronco, cabeza y brazos: ni piernas ni sitio de la cadera.
 func aplica(sk: Skeleton3D, t: float, w: float, suelo: Vector3, rumbo: Vector3, torso := false) -> void:
-	if _ids.is_empty():
+	if _ids.is_empty() or _ids_de != sk.get_instance_id():      # el mismo clip puede moverlo más de un personaje
+		_ids.clear()
+		_ids_de = sk.get_instance_id()
 		for h in huesos:
 			_ids.append(sk.find_bone(h))
 	var x := clampf(t * fps, 0.0, n - 1.001)
