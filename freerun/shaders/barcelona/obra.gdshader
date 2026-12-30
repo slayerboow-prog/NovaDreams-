@@ -72,11 +72,23 @@ void fragment() {
 		float e = step(h.x + h.y, 0.32); float r = step(length(f), 0.14); float b = step(0.47, max(h.x, h.y)); float es = step(0.78, h.x + h.y);
 		c = mix(vec3(0.80, 0.74, 0.62), vec3(0.42, 0.16, 0.12), e); c = mix(c, vec3(0.86, 0.78, 0.55), r); c = mix(c, vec3(0.16, 0.28, 0.34), es); c = mix(c, c * 0.6, b) * (0.8 + 0.4 * r2);
 	}
-	if (lejos > 0.5 && a.y < 0.5) {
+	if (lejos > 0.5 && a.y < 0.5) {         // fachada pintada de los edificios lejanos: hueco con marco, cristal que refleja el cielo, persiana a medio bajar, balcón de hierro e imposta
 		float dl = max(siempre, smoothstep(95.0, 125.0, length(VERTEX)));
-		vec2 f = fract(vec2(q.x / 2.7, wp.y / 3.2)) - 0.5;
-		float w = step(abs(f.x), 0.17) * step(abs(f.y), 0.30);
-		c = mix(c, vec3(0.07, 0.10, 0.12), w * dl * 0.85);
+		vec2 g = vec2(q.x / 2.7, wp.y / 3.2); vec2 f = fract(g) - 0.5; vec2 id = floor(g); float px = clamp(fwidth(g.x) + fwidth(g.y), 0.001, 0.2);
+		float h1 = fract(sin(dot(id, vec2(12.98, 78.2))) * 43758.5); float h2 = fract(h1 * 17.31 + 0.3); float h3 = fract(h1 * 5.77 + 0.7);
+		float w = (1.0 - smoothstep(0.17 - px, 0.17 + px, abs(f.x))) * (1.0 - smoothstep(0.30 - px, 0.30 + px, abs(f.y)));
+		float marco = (1.0 - smoothstep(0.215 - px, 0.215 + px, abs(f.x))) * (1.0 - smoothstep(0.345 - px, 0.345 + px, abs(f.y + 0.005))) * (1.0 - w);
+		vec3 cristal = mix(vec3(0.045, 0.060, 0.075), vec3(0.30, 0.40, 0.50), 0.30 + 0.35 * smoothstep(-0.3, 0.3, f.y)) * (0.75 + 0.5 * h2);
+		cristal = mix(cristal, c * 0.45, (1.0 - smoothstep(0.004, 0.010 + px, min(abs(f.x), abs(f.y - 0.06)))) * 0.8);      // parteluz y travesaño
+		float baja = mix(0.10, 0.62, h2) * step(0.42, h1);                                                              // persiana: cuánto tapa desde arriba
+		vec3 per = mix(mix(vec3(0.16, 0.30, 0.20), vec3(0.36, 0.24, 0.14), step(0.5, h3)), vec3(0.62, 0.56, 0.44), step(0.8, h3)) * (0.82 + 0.18 * step(0.5, fract(wp.y * 9.0)));
+		cristal = mix(cristal, per, step(0.30 - baja * 0.6, f.y) * step(0.001, baja));
+		c = mix(c, c * 1.10 + 0.02, marco * dl * 0.8);
+		c = mix(c, cristal, w * dl);
+		c *= 1.0 - 0.30 * dl * (1.0 - smoothstep(0.0, 0.06, -f.y - 0.345)) * step(f.y, -0.345) * (1.0 - smoothstep(0.215, 0.26, abs(f.x)));      // sombra bajo el alféizar
+		float bal = step(0.45, h3) * (1.0 - smoothstep(0.26 - px, 0.26 + px, abs(f.x)));                                 // balcón: losa y barrotes
+		c = mix(c, c * 0.55, bal * dl * (1.0 - smoothstep(0.012, 0.02 + px, abs(f.y + 0.325))));
+		c = mix(c, vec3(0.05, 0.05, 0.055), bal * dl * step(-0.32, f.y) * step(f.y, -0.10) * (0.35 + 0.45 * step(0.6, fract(g.x * 34.0))) * (1.0 - smoothstep(0.02, 0.2, px)));
 		c = mix(c, c * 0.72, step(0.46, abs(f.y)) * dl * 0.6);
 	}
 	if (a.y < 0.5) {
@@ -107,6 +119,7 @@ void fragment() {
 	}
 	float cv = a.y < 0.5 ? cielo_pared(wp, wn) : (wn.y > 0.5 ? cielo_suelo(wp) : 0.55);
 	if (a.y < 0.5 && metal < 0.3) { c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.86); }      // ocres apagados, no pintura nueva
+	if (a.y < 0.5 && metal < 0.3) { float lu = dot(c, vec3(0.3, 0.6, 0.1)); c *= mix(1.0, 0.37 / max(lu, 0.37), 0.75); }      // tope de claridad: un revoco blanco al sol no debe quemarse
 	c *= mix(1.0, ao, 0.55);
 	AO = clamp(ao * cv, 0.0, 1.0); AO_LIGHT_AFFECT = 0.22;
 	vec3 N = normalize(wn + (T * nn.x + B * nn.y) * bump);

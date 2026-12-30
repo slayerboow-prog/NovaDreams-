@@ -105,7 +105,7 @@ func _levanta() -> void:
 	var s: DirectionalLight3D = game.sun
 	s.basis = Basis.looking_at(-(SOL_NOCHE if BcnDistrito.noche else SOL_TARDE).normalized())
 	s.light_color = Color(1.0, 0.60, 0.34) if BcnDistrito.noche else Color(1.0, 0.83, 0.60)
-	s.light_energy = 1.6 if BcnDistrito.noche else 2.3
+	s.light_energy = 1.6 if BcnDistrito.noche else 2.15
 	s.directional_shadow_max_distance = 40.0 if Settings.is_mobile() else 90.0
 
 ## Cielos fotografiados (Poly Haven, CC0): tarde mediterránea o noche recién llovida

@@ -98,3 +98,8 @@ Pruebas del atleta en la última versión (piloto automático que esquiva con ra
 - Fòrum: 2 atajos subterráneos de 650 m (con 4 se cruzaban y los obstáculos de uno bloqueaban al otro). No se ponen obstáculos a menos de 9 m de otro canal, y en un cruce manda el canal por el que ya se va.
 - Gòtic: 3 atajos elegidos por distancia en línea recta (`directo=1.45`: como mucho un 45 % más largos que la recta): 389, 267 y 154 m. A cambio se pierden las cisternas (0), que quedaban pegadas a los canales.
 - Pruebas (piloto automático): Gòtic Atajo 1 a 297 m en 33,3 s, Atajo 2 a 200 m en 23,8 s, Atajo 3 a 115 m en 13,5 s, los tres con 0 golpes; muros 60 carreras 0/0. Fòrum Atajo 1 (325 m en línea recta) en 67,5 s con 4 golpes, Atajo 2 (563 m) en 63,3 s con 1 golpe y 6 saltos; La Placa 9,4 s; pozos 6 de 6; mar 14 de 14; muros 96 carreras 0/0.
+
+## Tercer pase de realismo
+
+- Edificios lejanos: las ventanas pintadas dejan de ser rectángulos negros. Ahora llevan marco, cristal que refleja el cielo, parteluz, persiana a medio bajar de tres colores, sombra bajo el alféizar y, en parte de ellas, balcón con barrotes (todo en `obra.gdshader`, sin geometría nueva).
+- Tope de claridad en las fachadas: un revoco claro al sol ya no se quema hasta el blanco y conserva la textura. Sol de 2,3 a 2,15.
