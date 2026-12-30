@@ -143,87 +143,24 @@ func _tramo(z0: float, z1: float, semi: float, pila: bool) -> void:
 	tramos.append({"n": n, "z0": z0, "z1": z1, "t": -1.0, "v": 0.0, "g": Vector3(_r.randf_range(-0.3, 0.3), 0, _r.randf_range(-0.2, 0.2))})
 
 func _fondo() -> void:
-	# el arco: dos torres de 200 m y un anillo partido, justo donde se ponen los soles
-	for s: float in [-1.0, 1.0]:
-		o.b(s * 150.0 - 22.0, -40.0, -520.0, s * 150.0 + 22.0, 190.0, -480.0, "basalto", false, Color(1.0, 0.72, 0.60))
-		o.b(s * 150.0 - 30.0, 150.0, -528.0, s * 150.0 + 30.0, 166.0, -472.0, "basalto", false, Color(1.0, 0.72, 0.60))
-	for k in 15:
-		if k in [5, 6, 9]: continue
-		var a := PI * (k + 0.5) / 15.0
-		o.caja(Vector3(cos(a) * 150.0, 190.0 + sin(a) * 120.0, -500.0), Vector3(38.0, 22.0, 34.0), "basalto", false, Color(1.0, 0.72, 0.60), Basis(Vector3.BACK, a + PI * 0.5))
 	# mesetas y agujas que salen de la niebla
 	for q in [[-240.0, -260.0, 90.0, 60.0], [300.0, -340.0, 130.0, 44.0], [-380.0, -520.0, 150.0, 90.0], [210.0, -130.0, 60.0, 30.0], [-170.0, -60.0, 50.0, 22.0], [420.0, -620.0, 170.0, 110.0], [-90.0, -330.0, 40.0, 16.0]]:
 		o.roca(Vector3(q[0], -40.0 + q[3] * 0.5, q[1]), Vector3(q[2], q[3] + 40.0, q[2] * 0.8), "roca", q[0], false, Color(1.0, 0.86, 0.80), 8)
-	# una columnata lejana, a otra escala
-	for k in 9:
-		o.columna(Vector3(-200.0 + k * 21.0, -40.0, -210.0 - k * 9.0), 4.0, 120.0 + (k % 3) * 22.0, "piedra", 90 + k, k % 4 != 2, Color(1.0, 0.82, 0.72))
-
-	# dos colosos de los Titanes guardan la calzada, y un tercero, mucho mayor, arrodillado al fondo
-	# los tres miran hacia la calzada: se les ven los ojos y el signo del pecho encendidos
-	_coloso(Vector3(-66.0, -40.0, -150.0), 150.0, PI + 0.41, 0)
-	_coloso(Vector3(64.0, -40.0, -205.0), 165.0, PI - 0.30, 1)
-	_coloso(Vector3(-20.0, -40.0, -760.0), 330.0, PI, 2)
+	# tres Ancestrales velan la calzada: uno a cada lado, vueltos hacia quien llega, y el mayor de frente, al fondo
+	_coloso(Vector3(-270.0, -60.0, -470.0), 200.0, Vector3(0, 0, 0), 0)
+	_coloso(Vector3(285.0, -60.0, -520.0), 215.0, Vector3(0, 0, 0), 1)
+	_coloso(Vector3(0.0, -70.0, -570.0), 335.0, Vector3(0, 0, 0), 2)
 	# islas que flotan, con ruinas encima y un hilo de luz que cae de ellas
-	for q in [[150.0, 120.0, -330.0, 64.0], [-210.0, 150.0, -430.0, 90.0], [60.0, 170.0, -480.0, 52.0], [260.0, 70.0, -250.0, 40.0], [-40.0, 230.0, -620.0, 110.0]]:
+	for q in [[150.0, 110.0, -300.0, 56.0], [-125.0, 60.0, -290.0, 48.0], [95.0, 34.0, -360.0, 36.0], [260.0, 70.0, -250.0, 40.0], [-430.0, 250.0, -760.0, 110.0]]:
 		_isla(Vector3(q[0], q[1], q[2]), q[3])
 
-## Coloso de piedra de los Titanes: piernas, torso, hombros y cabeza coronada, con los signos encendidos en el pecho y los ojos.
-## Pose 0: en pie con la espada clavada. 1: un brazo en alto sosteniendo un trozo de anillo. 2: arrodillado, cabeza baja.
-func _coloso(pie: Vector3, alto: float, giro: float, pose: int) -> void:
-	var u := alto / 10.0                                   # el coloso mide 10 unidades
-	var bs := Basis(Vector3.UP, giro)
-	var tono := Color(1.0, 0.76, 0.64) * (0.78 if pose == 2 else 0.92)
-	var pon := func(c: Vector3, t: Vector3, m: String, extra := Basis(), col := tono) -> void:
-		o.caja(pie + bs * (c * u), t * u, m, false, col, bs * extra)
-	var luz := DimObra.brillo(Color(1.0, 0.78, 0.40), 2.6)
-	var y0 := 0.0
-	if pose == 2:
-		# arrodillado: muslos hacia delante, el torso se inclina
-		pon.call(Vector3(-0.75, 1.2, 0.6), Vector3(1.0, 2.4, 1.1), "basalto")
-		pon.call(Vector3(0.75, 0.55, -0.2), Vector3(1.0, 1.1, 2.6), "basalto")
-		pon.call(Vector3(-0.75, 2.5, -0.5), Vector3(1.05, 1.0, 2.6), "basalto")
-		y0 = -2.2
-	else:
-		for sx: float in [-0.72, 0.72]:
-			pon.call(Vector3(sx, 1.25, 0.0), Vector3(0.95, 2.5, 1.05), "basalto")          # espinillas
-			pon.call(Vector3(sx, 3.45, 0.0), Vector3(1.10, 1.9, 1.20), "basalto")          # muslos
-			pon.call(Vector3(sx, 2.45, -0.10), Vector3(1.22, 0.34, 1.32), "sillar")        # rodilleras
-	pon.call(Vector3(0, 4.75 + y0, 0), Vector3(2.5, 0.9, 1.5), "sillar")                 # cintura
-	var inc := Basis(Vector3.RIGHT, -0.32) if pose == 2 else Basis()
-	pon.call(Vector3(0, 6.2 + y0, -0.1 if pose != 2 else -0.55), Vector3(2.7, 2.2, 1.55), "basalto", inc)   # torso
-	pon.call(Vector3(0, 7.55 + y0, -0.1 if pose != 2 else -1.0), Vector3(4.3, 0.85, 1.8), "sillar", inc)    # hombros
-	# el signo del pecho: el rombo de los Ancestrales, con su centro
-	var zs := -0.92 if pose != 2 else -1.46
-	for k in 4:
-		var a := PI * 0.25 + k * PI * 0.5
-		pon.call(Vector3(cos(a) * 0.42, 6.45 + y0 + sin(a) * 0.42, zs), Vector3(0.86, 0.12, 0.06), "signo", inc * Basis(Vector3.BACK, a + PI * 0.5), luz)
-	pon.call(Vector3(0, 6.45 + y0, zs), Vector3(0.22, 0.22, 0.06), "signo", inc * Basis(Vector3.BACK, PI * 0.25), luz)
-	var cy := 8.75 + y0 - (0.35 if pose == 2 else 0.0)
-	var cz := -0.15 if pose != 2 else -1.55
-	pon.call(Vector3(0, cy, cz), Vector3(1.15, 1.35, 1.25), "basalto", inc)               # cabeza
-	pon.call(Vector3(0, cy + 0.85, cz), Vector3(1.6, 0.34, 1.6), "sillar", inc)           # corona
-	for sx: float in [-0.55, 0.0, 0.55]:
-		pon.call(Vector3(sx, cy + 1.3, cz), Vector3(0.24, 0.7, 0.24), "sillar", inc)
-	for sx: float in [-0.27, 0.27]:
-		pon.call(Vector3(sx, cy + 0.12, cz - 0.64), Vector3(0.24, 0.10, 0.05), "signo", inc, luz)     # los ojos
-	match pose:
-		0:      # los dos brazos bajan a la empuñadura de una espada clavada delante
-			for sx: float in [-1.0, 1.0]:
-				pon.call(Vector3(sx * 1.75, 6.2, -0.55), Vector3(0.8, 2.6, 0.85), "basalto", Basis(Vector3.RIGHT, -0.38))
-				pon.call(Vector3(sx * 0.95, 4.6, -1.35), Vector3(0.75, 0.8, 1.9), "basalto", Basis(Vector3.UP, sx * 0.5))
-			pon.call(Vector3(0, 2.6, -1.9), Vector3(0.55, 5.6, 0.22), "sillar")           # la hoja
-			pon.call(Vector3(0, 5.15, -1.9), Vector3(2.0, 0.3, 0.42), "sillar")           # la guarda
-			pon.call(Vector3(0, 2.6, -2.03), Vector3(0.10, 4.6, 0.04), "signo", Basis(), luz)
-		1:      # un brazo caído y el otro en alto, con un trozo del anillo
-			pon.call(Vector3(-1.85, 5.9, 0.0), Vector3(0.8, 3.0, 0.9), "basalto")
-			pon.call(Vector3(1.95, 8.9, -0.1), Vector3(0.8, 3.0, 0.9), "basalto", Basis(Vector3.BACK, -0.22))
-			for k in 4:
-				var a := 0.5 + k * 0.42
-				pon.call(Vector3(2.3 + cos(a) * 2.6 - 2.2, 10.6 + sin(a) * 2.6 - 1.2, -0.1), Vector3(1.5, 0.7, 0.8), "sillar", Basis(Vector3.BACK, a + PI * 0.5))
-				pon.call(Vector3(2.3 + cos(a) * 2.6 - 2.2, 10.6 + sin(a) * 2.6 - 1.2, -0.52), Vector3(1.1, 0.10, 0.05), "signo", Basis(Vector3.BACK, a + PI * 0.5), luz)
-		2:      # las manos apoyadas en el suelo, delante
-			for sx: float in [-1.0, 1.0]:
-				pon.call(Vector3(sx * 2.0, 3.2, -1.7), Vector3(0.8, 4.6, 0.9), "basalto", Basis(Vector3.RIGHT, -0.30))
+## Un Ancestral, colosal, con los pies bajo la niebla y vuelto hacia `mira`
+func _coloso(pie: Vector3, alto: float, mira: Vector3, pose: int) -> void:
+	var a := Ancestral.crea(pose, Color(0.86, 0.60, 0.48), 0.0007)
+	a.position = pie
+	a.rotation.y = atan2(mira.x - pie.x, mira.z - pie.z)           # el Ancestral mira a +Z
+	a.scale = Vector3.ONE * (alto / 10.0)
+	add_child(a)
 
 ## Isla que flota: roca que se afila hacia abajo, unas columnas encima y un hilo de luz que cae
 func _isla(c: Vector3, ancho: float) -> void:
