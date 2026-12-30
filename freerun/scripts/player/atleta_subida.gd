@@ -9,6 +9,8 @@ var fase := 0.0                        # medias zancadas, para que los brazos va
 var _pie := {}                         # lado -> puntera al empezar
 var _aire := {}                        # lado -> puntera del pie de atrás al despegar
 var _iba := false
+var _x_ap := 0.0                      # cuerpo cuando el primer pie pisa arriba (como mucho, el de Subida)
+const ALCANCE := 0.5                   # lo que puede quedarse atrás un pie apoyado sin perder el suelo
 
 func _init(modelo: HumanModel) -> void:
 	h = modelo
@@ -24,6 +26,10 @@ func aplica(e: Subida, dt: float) -> void:
 		_aire.clear()
 		for sd in ["l", "r"]:
 			_pie[sd] = g * sk.get_bone_global_pose(sk.find_bone("ball_" + sd)).origin
+		# El pie de atrás solo aguanta en el suelo mientras la pierna llega: si viene muy retrasado, el primero pisa arriba antes
+		# (si no, se quedaba unos fotogramas sin ningún pie apoyado).
+		var atras := ((_pie["l" if e.primero == 1 else "r"] as Vector3) - e.canto).dot(e.dir)
+		_x_ap = clampf(atras + ALCANCE, e.x0 + 0.08, e.x_apoya)
 	_iba = e.act
 	var x := (h.global_position - e.canto).dot(e.dir) if e.act else e.x_fin
 	x = clampf(x, e.x0, e.x_fin)
@@ -46,7 +52,7 @@ func aplica(e: Subida, dt: float) -> void:
 			# PRIMER PIE: rodilla arriba, pasa el canto por encima y se planta entero
 			var de: Vector3 = _pie[sd]
 			var va := lado + e.dir * Subida.PIE + arr
-			var q := clampf((x - e.x0) / maxf(e.x_apoya - e.x0, 0.05), 0.0, 1.0)
+			var q := clampf((x - e.x0) / maxf(_x_ap - e.x0, 0.05), 0.0, 1.0)
 			bola = de.lerp(va, pow(q, 1.35))
 			bola.y = lerpf(de.y, va.y, smoothstep(0.0, 0.6, q)) + sin(PI * q) * 0.1
 			cab = lerpf(0.45, -0.12, smoothstep(0.0, 0.5, q)) + 0.12 * smoothstep(0.8, 1.0, q)
