@@ -33,6 +33,7 @@ var _iv := 0
 var _vel := 0.0                        # velocidad de hace un instante: al chocar ya es cero
 var _tol := {}
 static var _son := {}
+var _fijos := {}                       # objeto suelto cercano -> cuerpo sólido: se puede saltar, pisar y usar de escalón
 
 func monta(p: PlayerController, d: BcnDistrito) -> void:
 	jugador = p
@@ -102,6 +103,7 @@ func _physics_process(dt: float) -> void:
 	var p := jugador.global_position
 	_vel = maxf(jugador.velocity.length(), _vel - dt * 14.0)
 	var c := Vector2i(floori(p.x / CEL), floori(p.z / CEL))
+	var cerca := {}
 	for dx in [-1, 0, 1]:
 		for dz in [-1, 0, 1]:
 			for o in _rej.get(c + Vector2i(dx, dz), []):
@@ -111,12 +113,19 @@ func _physics_process(dt: float) -> void:
 				var h := Vector2(d.x, d.z).length()
 				if MUEVE.has(o.n):
 					var m: Array = MUEVE[o.n]
-					if h < 0.36 + maxf(m[0].x, m[0].z) * 0.5 and d.y < m[0].y * o.e + 0.1 and d.y > -1.7:
-						_empuja(o, m, d)
+					if o.n != "pelota":
+						cerca[_solido(o, m)] = true
+					if h < 0.50 + maxf(m[0].x, m[0].z) * 0.5 and d.y < m[0].y * o.e - 0.12 and d.y > -1.7:
+						if _vel > EMPUJON or o.n == "pelota":
+							_quita(_id(o))
+							_empuja(o, m, d)
 				else:
 					var r: Array = REACCIONA[o.n]
 					if h < r[0] * maxf(o.e if o.e < 3.0 else 1.0, 0.8) and d.y < r[1] + 0.3 and d.y > -1.9 and (_vel > (3.5 if o.n == "escaparate" else 1.2) or jugador.state == PlayerController.State.HANG):
 						_reacciona(o, r)
+	for i in _fijos.keys():
+		if not cerca.has(i):
+			_quita(i)
 	for l: Array in _sec.values():
 		for o in l:
 			if o.t > 0.0:
@@ -136,6 +145,33 @@ func _physics_process(dt: float) -> void:
 		o.mm.set_instance_transform(o.i, x if o.tt > 0.0 else o.x)
 		if o.tt <= 0.0:
 			_tiembla.erase(o)
+
+## A menos de esta velocidad (m/s) el objeto aguanta; más deprisa, sale despedido
+const EMPUJON := 3.0
+func _id(o: Dictionary) -> String:
+	return "%s_%.2f_%.2f_%.2f" % [o.n, o.p.x, o.p.y, o.p.z]
+
+func _solido(o: Dictionary, m: Array) -> String:
+	var i := _id(o)
+	if not _fijos.has(i):
+		var b := StaticBody3D.new()
+		b.collision_layer = 1
+		b.collision_mask = 0
+		var cs := CollisionShape3D.new()
+		var bx := BoxShape3D.new()
+		bx.size = (m[0] as Vector3) * float(o.e)
+		cs.shape = bx
+		cs.position.y = bx.size.y * 0.5
+		b.add_child(cs)
+		add_child(b)
+		b.global_transform = Transform3D((o.x.basis as Basis).orthonormalized(), o.p)
+		_fijos[i] = b
+	return i
+
+func _quita(i: String) -> void:
+	if _fijos.has(i):
+		_fijos[i].queue_free()
+		_fijos.erase(i)
 
 func _empuja(o: Dictionary, m: Array, d: Vector3) -> void:
 	o.t = 999.0

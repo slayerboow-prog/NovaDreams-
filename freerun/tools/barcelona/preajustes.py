@@ -2,7 +2,7 @@
 uso: preajustes.py carpeta_de_freerun      (copia las opciones de «Ruinas movil» y «Ruinas PC»)"""
 import re, glob, sys
 B = sys.argv[1].rstrip('/')+'/'; p = B+'export_presets.cfg'; s = open(p).read(); A = B+'assets/barcelona/'
-SITIOS = (('', 'Barcelona'), ('forum', 'Forum'), ('rambla', 'Rambla'), ('fabra', 'Fabra i Puig'), ('macba', 'MACBA'))
+SITIOS = (('', 'Barcelona'), ('forum', 'Forum'), ('rambla', 'Rambla'), ('fabra', 'Fabra i Puig'), ('macba', 'MACBA'), ('arc', 'Arc de Triomf'), ('sagrada_f', 'Sagrada Familia'))
 COM = (('Barcelona comun movil', None, 1), ('Barcelona comun PC', None, 0))
 NOM = COM+tuple(('Barcelona '+('Gotic' if not l else n), l, 1) for l, n in SITIOS)
 VIEJOS = [n+q for _, n in SITIOS for q in (' movil', ' PC')]

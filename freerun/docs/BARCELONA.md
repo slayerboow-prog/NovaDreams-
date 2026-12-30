@@ -145,3 +145,17 @@ Pruebas del atleta en la última versión (piloto automático que esquiva con ra
 - `tools/barcelona/preajustes.py freerun` rehace los siete preajustes («Barcelona comun movil», «Barcelona comun PC», «Barcelona Gotic», «Barcelona Rambla», «Barcelona Fabra i Puig», «Barcelona MACBA», «Barcelona Forum»). El flujo de publicación necesita un `--export-pack` por cada uno.
 - Sin probar en un teléfono real.
 - Publicado en la 2026.12.30-d. Con los ficheros publicados, e imitando un iPhone en Chromium (`tools/barcelona/prueba_web_movil.js`), se entra y se juega en el Fòrum y La Rambla. Esa prueba descubrió que en el móvil faltaba el cielo en los reflejos de coches, mar y placas (buscaban `cielo.hdr`, que solo va en el paquete de PC): corregido con `BcnDistrito.cielo()`, y comprobado en el Gòtic y Fabra i Puig.
+
+## Sagrada Família y Arc de Triomf, y nada de calle vacía
+
+- **Barrios nuevos** (siete en total): `sagrada_f` y `arc`. Se empieza delante del monumento (variable `SALIDA` de `distrito.py`).
+  - Real: plantas y alturas de OSM (la torre de Jesús, 170 m; el Arc, 29 m), calles, parques y relieve. Estimado (`hitos.py`): ventanales, nervios, curva de las agujas, pináculos, dovelas y friso.
+  - Añadido para parkour: hiladas salientes cada 2 m para trepar por el Arc, las torres y los edificios de más de 28 m.
+- **Objetos sueltos** (sillas, papeleras, cubos, pizarras, conos, sacos, bolsas, macetas): sólidos cuando el atleta está cerca, sirven de escalón y se saltan; si choca a más de 3 m/s salen despedidos. Sombrillas: poste sólido y lona que devuelve el salto.
+- **Relleno** (`relleno.py`): busca cada punto de calle con menos de 4 apoyos (bordes de 0,35 a 4,5 m) a 8 m y pone el módulo que quepa: muretes en serie, muros de gato, mesa escalonada, barras encadenadas, banco con barandilla, precisiones, cubo o valla. Al final escribe qué huecos quedan y por qué. `usables.py <carpeta>` lo mide desde fuera.
+  - Fòrum: los puntos con menos de 3 apoyos pasan del 70,8 % al 8 %. Dentro de cada barrio quedan entre 0 y 12 puntos sin apoyo; en el Fòrum, además, el agua, las vías del tranvía y algún terraplén.
+- **Césped** en parques y jardines reales de OSM, sin sus caminos.
+- Pruebas (piloto automático): objetos sueltos, sostienen al atleta en 60 de 66 intentos; módulos del Arc, 8 de 10 saltados y 3 de 4 barras agarradas; escalada, Arc hasta 14,5 m y Sagrada Família 9,2 m; muros, Sagrada Família 48 carreras 0/0 y Arc 56 carreras con 1 roce de 19 cm en una esquina (repetido 5 veces: el atleta siempre sale).
+- Regenerados y vueltos a probar: muros Gòtic 48, La Rambla 36, MACBA 48, Fabra i Puig 44 y Fòrum 80 carreras, todas 0/0; módulos del Fòrum 24 de 24 saltados y 23 de 24 barras agarradas; metro de Fabra i Puig completo; Atajo 1 del Gòtic completo. Metro de la Sagrada Família: entra y viaja 57 m; por el techo salta 1 de 2 vagones.
+- Paquetes: Arc 77,6 MB, Sagrada Família 105,3 MB; total de Barcelona 550 MB (con lo demás publicado, por debajo del límite de 1 GB, pero sin sitio para mucho más).
+- Montjuïc: descartado de momento; con los datos solos sale una explanada vacía. Necesita la Font Màgica, las columnas y las escalinatas hechas a medida.

@@ -102,7 +102,7 @@ static func trae(ui: Node, donde: String, titulo: String) -> bool:
 static func suelta_paquetes(menos := "-") -> void:
 	if not OS.has_feature("web"):
 		return
-	for z: String in ["", "rambla", "fabra", "macba", "forum"]:
+	for z: String in ["", "rambla", "fabra", "macba", "forum", "arc", "sagrada_f"]:
 		var f := "/tmp/%s.pck" % _fichero(z)
 		if z != menos and FileAccess.file_exists(f):
 			DirAccess.remove_absolute(f)

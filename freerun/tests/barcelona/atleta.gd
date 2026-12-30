@@ -660,3 +660,88 @@ func _cuenta(l: Array) -> Dictionary:
 	var o := {}
 	for m in l: o[m] = int(o.get(m, 0)) + 1
 	return o
+
+## Objetos sueltos: caer encima sostiene; andar contra ellos frena; correr contra ellos los lanza
+func sueltos() -> void:
+	var inter = r.interactivo; var zona_ := BcnDistrito.lugar
+	for tipo: String in ["silla", "cubo", "papelera", "pizarra", "cono", "saco"]:
+		var L := []
+		for f in DirAccess.get_files_at(zona_):
+			if f.begins_with("s_") and f.ends_with(".json"):
+				for e in (BcnDistrito._json(zona_ + f).get("piezas", {}) as Dictionary).get(tipo, []): L.append(e)
+		var n := 0; var pisa := 0; var vuela := 0
+		for i in mini(6, L.size()):
+			var e: Array = L[i * maxi(L.size() / 6, 1)]; var alto: float = BcnInteractivo.MUEVE[tipo][0].y * float(e[4]); var q := Vector3(e[0], e[1], e[2]); n += 1
+			await pon(q + Vector3(0, alto + 0.6, 0), Vector3.FORWARD); await corre(func(_a, _b): pass, 60, func(): return false)
+			if p.is_on_floor() and p.global_position.y > q.y + alto - 0.08: pisa += 1
+			var antes := int(inter.cuenta.get(tipo, 0)); var dir := Vector3.FORWARD
+			for a in 16:      # desde un lado despejado
+				var d := Vector3(sin(a * PI / 8), 0, cos(a * PI / 8)); var ray := PhysicsRayQueryParameters3D.create(q + Vector3(0, 1.3, 0) + d * 0.6, q + Vector3(0, 1.3, 0) + d * 5.5, 1); var bajo := PhysicsRayQueryParameters3D.create(q + Vector3(0, 0.45, 0) + d * 0.9, q + Vector3(0, 0.45, 0) + d * 5.5, 1)
+				if p.get_world_3d().direct_space_state.intersect_ray(ray).is_empty() and p.get_world_3d().direct_space_state.intersect_ray(bajo).is_empty(): dir = -d; break
+			await pon(q - dir * 5.0 + Vector3(0, 0.1, 0), dir)
+			await corre(func(inp, _b): inp.move = Vector2(0, 1); inp.sprint = true, 90, func(): return int(inter.cuenta.get(tipo, 0)) > antes)
+			if int(inter.cuenta.get(tipo, 0)) > antes: vuela += 1
+		print("SUELTOS ", tipo, ": ", n, " probados · sostiene al atleta ", pisa, " · sale despedido al correr ", vuela)
+
+## Módulos añadidos a la calle: se saltan o se suben los bajos, se agarran las barras altas
+func modulos() -> void:
+	var bajos := []; var altas := []
+	for f in DirAccess.get_files_at(BcnDistrito.lugar):
+		if not (f.begins_with("s_") and f.ends_with(".json")): continue
+		for q in (BcnDistrito._json(BcnDistrito.lugar + f).get("cajas", []) as Array):
+			if q[0] != "parkour": continue
+			var a := maxf(q[4], q[6]); var b := minf(q[4], q[6])
+			if a > 1.5 and b < 0.9 and q[5] > 0.4 and q[5] < 1.5: bajos.append(q)
+			elif a > 1.5 and b < 0.12 and q[5] < 0.12: altas.append(q)
+	bajos.shuffle(); altas.shuffle(); var n := 0; var pasa := 0; var m := 0; var coge := 0; var como := {}
+	for q: Array in bajos:
+		if n >= 24 or Time.get_ticks_msec() - _t0 > 32000: break
+		var c := Vector3(q[1], q[2] + q[5] * 0.5, q[3]); var u := Vector3(cos(q[7]), 0, -sin(q[7])); var d := (u if q[4] < q[6] else u.cross(Vector3.UP)).normalized(); r.distrito.reparte(c, true); await fr(2)
+		var s := suelo_en([c.x - d.x * 3.0, c.y, c.z - d.z * 3.0]); var h := c.y - s.y
+		if h < 0.35 or h > 1.3 or not p.sensor.ray(s + Vector3.UP * 1.5, c + Vector3.UP * 0.4 + d * 1.5).is_empty() or not p.sensor.ray(s + Vector3.UP * 0.25, c - d * 0.6 - Vector3.UP * (h - 0.25)).is_empty(): continue
+		n += 1; await pon(s + Vector3.UP * 0.05, d); var y0 := s.y
+		var ok := await corre(func(i, f): i.move = Vector2(0, 1); i.vault_pressed = f % 10 == 4; i.jump_pressed = f == 30, 130, func(): return (p.global_position - c).dot(d) > 0.5 or (p.is_on_floor() and p.global_position.y > y0 + h - 0.1))
+		if ok: pasa += 1
+		else: como[moves.duplicate()] = 1
+	for q: Array in altas:
+		if m >= 24 or Time.get_ticks_msec() - _t0 > 62000: break
+		var c := Vector3(q[1], q[2], q[3]); var u := Vector3(cos(q[7]), 0, -sin(q[7])); var d := (u if q[4] < q[6] else u.cross(Vector3.UP)).normalized(); r.distrito.reparte(c, true); await fr(2)
+		var s := suelo_en([c.x - d.x * 3.2, c.y, c.z - d.z * 3.2]); var h := c.y - s.y
+		if h < 2.2 or h > 2.95 or not p.sensor.ray(s + Vector3.UP * 0.4, Vector3(c.x, s.y + 0.4, c.z)).is_empty() or not p.sensor.ray(s + Vector3.UP * 1.4, Vector3(c.x, s.y + 1.4, c.z)).is_empty(): continue
+		m += 1; await pon(s + Vector3.UP * 0.05, d)
+		if await corre(func(i, f):
+			i.move = Vector2(0, 1); var x := (c - p.global_position).dot(d)
+			i.jump_pressed = f > 5 and x < 1.75 and p.state == ST.GROUND; i.jump_held = p.state == ST.AIR; i.grab_pressed = p.state == ST.AIR and f % 4 == 0; i.grab_held = p.state == ST.AIR, 110, func(): return p.state == ST.HANG): coge += 1
+	print("MODULOS en el barrio: ", bajos.size(), " muretes y bancos, ", altas.size(), " barras · pasa por encima ", pasa, " de ", n, " · se cuelga ", coge, " de ", m, " ", como.keys().slice(0, 3))
+
+## Trepar el monumento por sus hiladas salientes
+func monumento() -> void:
+	var col := {}
+	for f in DirAccess.get_files_at(BcnDistrito.lugar):
+		if not (f.begins_with("s_") and f.ends_with(".json")): continue
+		for q in (BcnDistrito._json(BcnDistrito.lugar + f).get("cajas", []) as Array):
+			if q[0] == "parkour" and absf(q[5] - 0.18) < 0.01 and minf(q[4], q[6]) < 0.4: var k := "%d_%d" % [roundi(q[1] / 1.5), roundi(q[3] / 1.5)]; col[k] = col.get(k, []) + [q]
+	var sa := Vector3(man.salida[0], man.salida[2], man.salida[1]); var L := col.values().filter(func(l): return l.size() >= 5); L.shuffle(); var alto := L.filter(func(l): return l.size() > 18); L = alto if alto.size() > 4 else L; var n := 0; var al := []
+	for l: Array in L:
+		if n >= 4 or Time.get_ticks_msec() - _t0 > 130000: break
+		l.sort_custom(func(a, b): return a[2] < b[2]); var q: Array = l[0]; var c := Vector3(q[1], q[2], q[3]); var u := Vector3(cos(q[7]), 0, -sin(q[7])); var w := (u if q[4] < q[6] else u.cross(Vector3.UP)).normalized(); r.distrito.reparte(c, true); await fr(2)
+		if p.sensor.ray(c + w * 1.6 - Vector3.UP * 0.6, c - w * 0.6 - Vector3.UP * 0.6).is_empty(): w = -w
+		var s := suelo_en([c.x + w.x * 1.6, c.y, c.z + w.z * 1.6])
+		if c.y - s.y > 4.5 or c.y - s.y < 1.0: print('  descartada ', c, ' suelo ', s.y); continue
+		n += 1; await pon(s + Vector3.UP * 0.05, -w); var y0 := s.y; var mx := {"y": y0}
+		await corre(func(i, f): i.move = Vector2(0, 1); i.jump_pressed = f == 12 or f == 26 or (f > 40 and f % 40 == 0); i.jump_held = i.jump_pressed; i.grab_pressed = p.state == ST.AIR and f % 4 == 0, 1100, func(): mx.y = maxf(mx.y, p.global_position.y); return mx.y > y0 + 24.0)
+		al.append(snappedf(mx.y - y0, 0.1)); print('  vía ', c.snappedf(0.1), ' sale de ', s.snappedf(0.1), ' sube ', mx.y - y0, ' acaba ', p.global_position.snappedf(0.1), ' ', moves.slice(0, 8))
+	print("MONUMENTO: ", L.size(), " vías de escalada · altura ganada en 18 s: ", al)
+
+
+func caso() -> void:
+	var s := Vector3(-55.85, -3.777, 112.98); var d := Vector3(0.862046, 0.0, -0.506831)
+	for k in 5:
+		var dd := d.rotated(Vector3.UP, (k - 2) * 0.03); await pon(s, dd); var tr := []; var de := [0]
+		await corre(func(i, f):
+			i.move = Vector2(0, 1); i.sprint = true; i.jump_pressed = f % 45 == 25; i.jump_held = f % 45 > 25 and f % 45 < 33; i.vault_pressed = f % 60 == 50
+			if f % 12 == 0: tr.append([p.global_position.snappedf(0.1), p.state]), 260, func():
+			var qq := PhysicsPointQueryParameters3D.new(); qq.position = p.global_position + Vector3.UP * 0.95; qq.collision_mask = 1
+			if not p.get_world_3d().direct_space_state.intersect_point(qq).is_empty(): de[0] += 1
+			return false)
+		print("CASO ", k, " fotogramas con el cuerpo dentro de algo ", de[0], " ", tr)

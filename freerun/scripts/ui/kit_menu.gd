@@ -45,6 +45,8 @@ const CHALLENGES := [
 ## Entrenamiento libre: mundos y las instalaciones de práctica
 const TRAIN := [      # solo Barcelona, un barrio por tarjeta (datos reales de OpenStreetMap); el resto de mundos sigue en el juego pero no se ofrece aquí
 	["bcn", "BARCELONA\nEL GÒTIC", "bcn:", "", "ffb347", "bcn_gotic"],
+	["bcn", "BARCELONA\nSAGRADA FAMÍLIA", "bcn:sagrada_f", "", "ffb347", "bcn_sagrada_f"],
+	["bcn", "BARCELONA\nARC DE TRIOMF", "bcn:arc", "", "ff7a3c", "bcn_arc"],
 	["bcn", "BARCELONA\nLA RAMBLA", "bcn:rambla", "", "3ef08a", "bcn_rambla"],
 	["bcn", "BARCELONA\nFABRA I PUIG", "bcn:fabra", "", "ff7a3c", "bcn_fabra"],
 	["bcn", "BARCELONA\nEL MACBA", "bcn:macba", "", "d43cff", "bcn_macba"],

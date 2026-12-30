@@ -455,7 +455,7 @@ const TEXTOS := {
 	"origins": ["ORIGINS", ["Explora los orígenes de", "Project Freerun en un modo", "épico lleno de acción."], ["8 mundos", "Misiones únicas", "Historia profunda"]],
 	"desafios": ["DESAFÍOS", ["Pon a prueba tus habilidades", "con desafíos únicos y", "completa todos los retos."], ["Reto diario", "Reto semanal", "Logros especiales"]],
 	"competitivo": ["COMPETITIVO", ["Demuestra que eres el mejor", "en las clasificaciones globales", "y compite contra jugadores", "de todo el mundo."], ["Rankings globales", "Torneos", "1 vs 1"]],
-	"train": ["ENTRENAMIENTO", ["Barcelona, calle a calle.", "Tejados, atajos escondidos,", "metro y trenes."], ["Cinco barrios", "Mundo abierto", "Sin cronómetro"]],
+	"train": ["ENTRENAMIENTO", ["Barcelona, calle a calle.", "Tejados, atajos escondidos,", "metro y trenes."], ["Siete barrios", "Mundo abierto", "Sin cronómetro"]],
 }
 var _rotulo: KitUI.Rotulo
 
