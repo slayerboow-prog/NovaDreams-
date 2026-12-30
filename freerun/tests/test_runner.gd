@@ -10091,6 +10091,10 @@ func _park_ready(pk: ChallengePark, from: int, to: int, t0: float, rolling: bool
 			return false
 		if not pk.solid(to, tt):
 			return false
+	# de baldosa en baldosa se llega antes de lo previsto (≈0,65 s desde que arranca): tiene que haber suelo también entonces
+	for k in 4:
+		if not pk.solid(to, pk.clock + t0 + land - 0.4 + k * 0.1):
+			return false
 	if String(pk.plats[to].kind) == "vanish":
 		for k in 10:
 			if not pk.solid(to, pk.clock + t0 + land + 0.8 + k * 0.1):
