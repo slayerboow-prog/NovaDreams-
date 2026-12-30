@@ -7,7 +7,7 @@ uniform sampler2D fondo : filter_linear, repeat_disable;       // profundidad: b
 uniform sampler2D ruido : filter_linear_mipmap, repeat_enable;
 uniform vec2 mira = vec2(0.0);          // dónde está quien mira, de lado y de alto
 uniform float avance = 0.0;             // cuánto se ha acercado (0..1)
-uniform float relieve = 0.016;
+uniform float relieve = 0.005;
 uniform float brillo = 0.92;
 uniform float contraste = 1.2;
 
@@ -31,32 +31,23 @@ float cerca(vec2 uv, vec2 c, vec2 semi) {
 
 // la pintura, con lo que se mueve dentro de ella en la fase `f` (0..1) de su ciclo
 vec3 toma(vec2 uv, float f, float vel, float prof) {
-	float k = f - 0.5;
-	// los velos: la tela clara cae despacio, como agua
-	vec3 base = texture(pintura, uv).rgb;
-	float claro = smoothstep(0.30, 0.75, dot(base, vec3(0.33)));
-	float tela = claro * smoothstep(0.30, 0.42, uv.y) * smoothstep(0.12, 0.3, prof);
-	float n = texture(ruido, uv * 2.5).r - 0.5;
-	uv += vec2(n * 0.35, -1.0) * k * 0.030 * tela;
-	// las galaxias giran: la del pecho de frente, la de la mano tumbada
-	uv = gira(uv, PECHO, vec2(0.050, 0.050 * ASPECTO), cerca(uv, PECHO, vec2(0.050, 0.050 * ASPECTO)) * k * 2.2);
-	uv = gira(uv, GALAXIA, vec2(0.100, 0.072), cerca(uv, GALAXIA, vec2(0.100, 0.072)) * k * 1.8);
-	uv = gira(uv, ASTRO, vec2(0.085, 0.045), cerca(uv, ASTRO, vec2(0.085, 0.045)) * k * -1.2 * smoothstep(0.2, 0.5, length((uv - ASTRO) / vec2(0.085, 0.045))));
+	// la pintura, tal cual: sin deformarla por dentro (los velos que «caían» y las galaxias que «giraban» la rompían)
 	return texture(pintura, uv).rgb;
 }
 
 void fragment() {
 	vec2 uv = UV;
 	// el relieve: lo cercano se desplaza más que lo lejano, con quien mira y con un vaivén muy lento
-	vec2 vaiven = mira + vec2(sin(TIME * 0.23), cos(TIME * 0.17) * 0.6) * 0.45;
+	// el relieve, apenas: solo cuando quien mira se desplaza, y muy poco. Sin vaivén propio, que es lo que la hacía temblar
+	vec2 vaiven = mira * 0.25;
 	float d = texture(fondo, uv).r;
 	for (int i = 0; i < 3; i++) {
 		vec2 q = uv - (d - 0.40) * relieve * vaiven;
-		q = vec2(0.5, 0.45) + (q - vec2(0.5, 0.45)) * (1.0 - (d - 0.40) * 0.10 * avance);
+		q = vec2(0.5, 0.45) + (q - vec2(0.5, 0.45)) * (1.0 - (d - 0.40) * 0.02 * avance);
 		d = texture(fondo, q).r;
 	}
 	vec2 p = UV - (d - 0.40) * relieve * vaiven;
-	p = vec2(0.5, 0.45) + (p - vec2(0.5, 0.45)) * (1.0 - (d - 0.40) * 0.10 * avance);
+	p = vec2(0.5, 0.45) + (p - vec2(0.5, 0.45)) * (1.0 - (d - 0.40) * 0.02 * avance);
 
 	float t = TIME * 0.11;
 	float f1 = fract(t);
