@@ -10,4 +10,5 @@ void fragment() {
 	float tinte = mix(0.62, 0.05, t); float a = clamp(tinte + fr * 1.1, 0.0, 1.0);
 	ALBEDO = vec3(0.0); ROUGHNESS = 0.05; SPECULAR = 0.5; ALPHA = a;
 	EMISSION = (vec3(0.010, 0.014, 0.013) * tinte + e * fr * 1.1) / a;
+	EMISSION = clamp(EMISSION, vec3(0.0), vec3(6.0));      // en los bordes suavizados las variables se salen de la pieza: sin esto, puntos blancos
 }

@@ -368,6 +368,8 @@ func apply_graphics() -> void:
 		vp.scaling_3d_scale = res_top()
 
 ## Escala de render máxima: en móvil, la que da los megapíxeles de la calidad elegida en esta pantalla.
+const MP_TOPE := 2.6          # hasta aquí sube sola la nitidez en los aparatos que van sobrados
+var mp_sobra := 0.0           # megapíxeles de más que se ha ganado este aparato
 var mp_modo := 0.0            # megapíxeles mínimos que pide el modo en marcha en el móvil (0 = los de la calidad elegida)
 func res_top() -> float:
 	var top: float = RES_MAX[clampi(Settings.graphics_preset, 0, 2)]
@@ -376,7 +378,7 @@ func res_top() -> float:
 	var ws := DisplayServer.window_get_size()
 	var px := float(maxi(ws.x, 1) * maxi(ws.y, 1))
 	var mp: float = maxf(MOBILE_MP[clampi(Settings.graphics_preset, 0, 2)], mp_modo) * 1000000.0
-	return clampf(sqrt(mp / px), 0.35, top)
+	return clampf(sqrt((mp + (mp_sobra * 1000000.0 if mp_modo > 0.0 else 0.0)) / px), 0.35, 1.0 if mp_modo > 0.0 else top)
 
 ## Distancia de dibujado de los trozos del mundo (se guarda la original de cada malla).
 func _apply_draw_distance(f: float) -> void:
@@ -397,6 +399,8 @@ var _emergency := 0
 var _res_play_t := 0.0          # segundos medidos (los primeros, con la carga, no bajan la calidad)
 var _res_prueba := 0.0          # imágenes por segundo antes de bajar un escalón (0 = no se está probando)
 var _res_antes := 1.0           # nitidez de antes de ese escalón: a la que se vuelve si no sirve
+var _res_sube := 0              # medidas seguidas yendo sobrado
+var _res_lleno := false         # ya no se prueba a subir más
 var _res_cpu := false           # bajar la nitidez no ayuda en este aparato
 var _res_floor_t := 0.0         # tiempo seguido en la resolución mínima sin llegar al objetivo
 func _tick_resolution(dt: float) -> void:
@@ -414,13 +418,32 @@ func _tick_resolution(dt: float) -> void:
 		var ws := DisplayServer.window_get_size()
 		low = minf(top, clampf(sqrt(minf(MOBILE_MP[clampi(Settings.graphics_preset, 0, 2)], 0.8) * 1000000.0 / float(maxi(ws.x * ws.y, 1))), 0.35, 1.0))      # en Alta, hasta 0,8 megapíxeles; antes no podía bajar nada
 	_res_play_t += 1.5
-	if _res_play_t <= 1.5: _res_prueba = 0.0; _res_cpu = false
+	if _res_play_t <= 1.5: _res_prueba = 0.0; _res_cpu = false; _res_sube = 0; _res_lleno = false; mp_sobra = 0.0
 	if _res_play_t <= 8.0:
 		return                          # los primeros segundos (carga del mundo) no cuentan
 	var mob := Settings.is_mobile()
 	# Objetivo: 60 FPS (gama alta). Si con la resolución mínima no llega, 30 FPS estables (gama
 	# media) en vez de ir a tirones entre 35 y 50.
 	var want := float(Settings.fps_target) - (4.0 if Settings.fps_target == 60 else 3.0)
+	# Aparato que va sobrado: cada 6 s sin perder ritmo, un escalón más de nitidez. En cuanto uno le cuesta, vuelve al anterior y ahí se queda
+	if mp_modo > 0.0 and mob and not _res_lleno and _res_prueba <= 0.0 and not _res_cpu:
+		if _fps_avg < want:
+			if mp_sobra > 0.0:
+				mp_sobra = maxf(mp_sobra - 0.35, 0.0)
+				_res_lleno = true
+				vp.scaling_3d_scale = res_top()
+				print("Rendimiento: nitidez al máximo de este aparato, ", snappedf(vp.scaling_3d_scale, 0.01))
+				return
+		elif Settings.fps_target == 60 and vp.scaling_3d_scale > top - 0.01:
+			_res_sube += 1
+			if _res_sube >= 4:
+				_res_sube = 0
+				if maxf(MOBILE_MP[clampi(Settings.graphics_preset, 0, 2)], mp_modo) + mp_sobra < MP_TOPE and top < 0.99:
+					mp_sobra += 0.35
+					vp.scaling_3d_scale = res_top()
+				else:
+					_res_lleno = true
+			return
 	# Bajar la nitidez solo sirve si el atasco es de la gráfica: se prueba un escalón y, si no va al menos un 8 % más rápido, se
 	# devuelve la nitidez y no se vuelve a tocar (antes se quedaba borroso y seguía igual de lento)
 	if mp_modo > 0.0 and mob and _res_prueba > 0.0:
