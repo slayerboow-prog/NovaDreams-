@@ -614,6 +614,8 @@ func aterriza_en(suelo_y: float, mat: String, polvo: Color, brilla: bool) -> voi
 	_at = {"fase": "cae", "t": 0.0, "suelo": suelo_y, "antes": player.poderes.caida, "lado": 1.0 if cruces % 2 == 0 else -1.0, "mat": mat, "polvo": polvo, "brilla": brilla}
 	if not player.has_method("entrada_heroe"):
 		player.poderes.caida = true                 # sin la entrada de héroe del atleta, la caída la aguanta el suelo
+	elif "caida_libre" in player:
+		player.set("caida_libre", true)                # llega cayendo: con la postura de caída y la entrada de héroe del atleta
 
 func _fin_aterrizaje() -> void:
 	_suelta_mando()
