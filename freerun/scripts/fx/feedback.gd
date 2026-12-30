@@ -57,6 +57,10 @@ func _on_state(old: int, new: int) -> void:
 		_burst(_dust, player.global_position, 10)
 
 func _on_move(name: String, _q: float, info: Dictionary) -> void:
+	if name == "Patada rompemuros":
+		if not sounds.has("madera_rota"): add_madera()
+		play("madera_rota", 1.0, _rng.randf_range(0.92, 1.06))
+		if info.has("punto"): _burst(_dust, info.punto - Vector3.UP * 0.6, 22)
 	if name.ends_with("Vault"):
 		play("slap", 0.8, _rng.randf_range(0.9, 1.1))
 	elif name in ["Tic Tac", "Wall Jump", "Wall Kick"]:
@@ -162,6 +166,26 @@ func add_rotos() -> void:
 					a += (sin(TAU * q[1] * u) + 0.5 * sin(TAU * q[1] * 2.76 * u)) * exp(-u / q[3]) * q[2]
 			return a)
 	sounds["carton"] = _synth(0.3, func(t, _i): return _noise() * (_env(t, 0.002, 0.09) + 0.5 * _env(maxf(t - 0.08, 0.0), 0.01, 0.16)) + sin(TAU * 95.0 * t) * _env(t, 0.002, 0.1) * 0.7, 0.22)
+
+## Tablas que revientan: el golpe seco del pie, el crujido de la madera al partirse y las tablas cayendo detrás.
+func add_madera() -> void:
+	var cr := []
+	for i in 9:
+		cr.append([_rng.randf() ** 1.6 * 0.3, _rng.randf_range(170.0, 520.0), _rng.randf_range(0.25, 0.6), _rng.randf_range(0.012, 0.04)])
+	var cae := []
+	for i in 6:
+		cae.append([0.28 + _rng.randf() * 0.5, _rng.randf_range(210.0, 430.0), _rng.randf_range(0.12, 0.3), _rng.randf_range(0.02, 0.05)])
+	sounds["madera_rota"] = _synth(0.95, func(t, _i):
+		var a := (sin(TAU * (82.0 - 60.0 * t) * t) * 0.9 + _noise() * 0.8) * _env(t, 0.001, 0.09)
+		for q: Array in cr:
+			var u: float = t - q[0]
+			if u > 0.0 and u < q[3] * 6.0:
+				a += (_noise() * 0.7 + sin(TAU * q[1] * u) * 0.6) * exp(-u / q[3]) * q[2]
+		for q: Array in cae:
+			var u: float = t - q[0]
+			if u > 0.0 and u < q[3] * 6.0:
+				a += (sin(TAU * q[1] * u) + 0.4 * sin(TAU * q[1] * 2.4 * u) + _noise() * 0.25) * exp(-u / q[3]) * q[2]
+		return a, 0.3)
 
 func add_quake() -> void:
 	sounds["quake"] = _synth(0.9, func(t, _i): return (sin(TAU * (46.0 - 14.0 * t) * t) * 0.6 + _noise() * 0.9) * _env(t, 0.03, 0.87), 0.06)
