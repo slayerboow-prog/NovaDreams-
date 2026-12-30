@@ -1123,6 +1123,9 @@ var _heroe_w := 0.0
 var _heroe_t := 0.0
 var _heroe_eje := Vector3.FORWARD
 var _caida_cw := 0.0
+var _caida_t := 0.0
+const CAIDA_PLANO := 1.7      # s de primer plano por delante al empezar a caer
+const CAIDA_GIRO := 1.1       # s que tarda en rodearlo hasta la cámara de juego
 var _heroe_suelo := 0.0
 var _heroe_en := 0.0
 var _relleno: OmniLight3D
@@ -1137,15 +1140,28 @@ func _plano_heroe(dt: float) -> void:
 	# CAÍDA LIBRE: la cámara cae con él, encima y algo detrás, mirándolo contra el vacío (no se queda atrás a 22 m/s)
 	var cayendo: bool = (cl.activa or cl.heroe) and player.state == PlayerController.State.AIR      # también en la entrada de héroe: el barrido parte de cerca, no de 30 m atrás
 	_caida_cw = move_toward(_caida_cw, 1.0 if cayendo else 0.0, dt / (0.6 if cayendo else 0.35))
+	_caida_t = _caida_t + dt if cayendo and cl.activa else (0.0 if not cayendo else _caida_t)
 	if _caida_cw > 0.0:
 		var cw := smoothstep(0.0, 1.0, _caida_cw)
 		var atras := Vector3(sin(yaw), 0.0, cos(yaw))
-		var arriba := pp + Vector3.UP * lerpf(4.4, 5.6, float(cl.cabeza)) + atras * 3.2
-		var p3 := cam.global_position.lerp(arriba, cw)
+		var lado := atras.cross(Vector3.UP).normalized()
 		var ojo := pp + Vector3.UP * 0.9
+		# PRIMER PLANO DE PICADO: al echarse a caer la cámara lo recibe de cerca, por delante y algo por debajo, con el
+		# horizonte ladeado y el mundo al fondo; luego lo rodea hasta quedarse detrás y arriba, cerca, para ver adónde cae.
+		var u := smoothstep(CAIDA_PLANO, CAIDA_PLANO + CAIDA_GIRO, _caida_t)
+		var de_cara := (-atras * 1.55 + lado * 1.55 + Vector3.UP * 0.12)      # a la altura de su cara: se le ve el rostro y, detrás, el mundo al que cae
+		var de_juego := (atras * 2.1 + lado * 0.5 + Vector3.UP * lerpf(1.7, 2.5, float(cl.cabeza)))
+		var o := de_cara.normalized().slerp(de_juego.normalized(), u) * lerpf(de_cara.length(), de_juego.length(), u)
+		var p3 := cam.global_position.lerp(ojo + o, cw)
 		p3 = ojo + (p3 - ojo) * maxf(_cast(ojo, p3), 0.35)      # no se mete en el edificio del que se acaba de saltar
-		cam.global_transform = Transform3D(Basis.IDENTITY, p3).looking_at(pp + (Vector3.UP * 0.9 - atras * 0.9) * cw, -atras + Vector3.UP * 0.3)      # siempre lo mira a él: nunca se queda con el cielo
-		cam.fov = lerpf(cam.fov, 46.0, cw)
+		var techo := (Vector3.UP + lado * lerpf(0.26, 0.10, u)).normalized()      # horizonte ladeado, como rodado desde otro paracaidista
+		var cara := ojo                              # en el primer plano el eje óptico va a su cara, no al bulto del cuerpo
+		if rig and rig.human and rig.human.skeleton:
+			var hb: int = rig.human.skeleton.find_bone("Head")
+			if hb >= 0: cara = (rig.human.skeleton.global_transform * rig.human.skeleton.get_bone_global_pose(hb)).origin
+		cara = ojo.lerp(cara, 0.8)
+		cam.global_transform = Transform3D(Basis.IDENTITY, p3).looking_at(cara.lerp(pp + Vector3.UP * 0.75, u), techo)      # siempre lo mira a él: nunca se queda con el cielo
+		cam.fov = lerpf(cam.fov, lerpf(40.0, 50.0, u), cw)
 	var en: bool = player.state == PlayerController.State.SKILL and String(player.skill.get("id", "")) == "heroe"
 	var entra: bool = cl.heroe and player.state == PlayerController.State.AIR
 	var aguanta: bool = entra or (en and float(player.skill.s) < 0.74)

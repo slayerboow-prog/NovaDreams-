@@ -1,0 +1,37 @@
+shader_type spatial;
+render_mode cull_disabled;
+// Dentro de la boca del atleta: dientes de arriba (fijos al cráneo), de abajo y lengua (van con la mandíbula) y fondo.
+// UV2.x: 0 dientes de arriba · 1 de abajo · 2 lengua · 3 fondo
+uniform float hueco = 0.0;      // mm entre los labios
+const vec3 QUIJADA = vec3(0.0, 1.800, 0.035);
+varying float pieza;
+void vertex() {
+	pieza = UV2.x;
+	if (UV2.x > 0.5 && UV2.x < 2.5) {
+		float a = 0.001 * hueco / 0.135, c = cos(a), s = sin(a); vec3 r = VERTEX - QUIJADA;
+		VERTEX = QUIJADA + vec3(r.x, r.y * c - r.z * s, r.y * s + r.z * c);
+	}
+}
+void fragment() {
+	float luz = mix(0.26, 0.74, smoothstep(0.0, 12.0, hueco));      // con la boca casi cerrada dentro no entra luz
+	if (pieza < 1.5) {
+		float abajo = step(0.5, pieza), v = mix(UV.y, 1.0 - UV.y, abajo);      // v: 0 encía → 1 filo
+		float x = abs(UV.x - 0.5) * 2.0;
+		float n = x * 7.0 * mix(1.0, 1.25, abajo) + 0.5, f = abs(fract(n) - 0.5);      // de los incisivos hacia las muelas
+		float junta = smoothstep(0.47, 0.50, f) * smoothstep(0.15, 0.5, v);
+		vec3 diente = mix(vec3(0.80, 0.76, 0.66), vec3(0.88, 0.86, 0.80), smoothstep(0.3, 1.0, v));
+		diente *= 1.0 - 0.55 * junta;
+		vec3 encia = vec3(0.50, 0.20, 0.21);
+		float borde = 0.30 + 0.06 * cos(fract(n) * 6.2832);      // la encía hace su onda en cada diente
+		ALBEDO = mix(encia, diente, smoothstep(borde - 0.03, borde + 0.03, v)) * mix(1.0, 0.30, smoothstep(0.25, 1.0, x)) * luz;
+		ROUGHNESS = mix(0.5, 0.22, smoothstep(borde, borde + 0.05, v));
+		SPECULAR = 0.5;
+	} else if (pieza < 2.5) {
+		ALBEDO = vec3(0.50, 0.19, 0.20) * mix(0.35, 1.0, UV.y) * luz;
+		ROUGHNESS = 0.4;
+	} else {
+		ALBEDO = vec3(0.045, 0.012, 0.016);
+		ROUGHNESS = 1.0;
+		SPECULAR = 0.0;
+	}
+}

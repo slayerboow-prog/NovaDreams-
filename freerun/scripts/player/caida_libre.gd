@@ -49,7 +49,7 @@ func tick(dt: float, ttg: float) -> float:
 	var tr := p.tricks
 	var gira: bool = tr.active and tr.has_rotation()
 	# los mortales se dan desde la postura de pecho y acaban en ella, mirando hacia la caída: el cuerpo no se pone de pie para girar
-	w = move_toward(w, 1.0 if activa else 0.0, dt * (2.6 if activa else 4.5))
+	w = move_toward(w, 1.0 if activa else 0.0, dt * ((14.0 if p.caida_libre else 2.6) if activa else 4.5))      # si se lanza al vacío, ya sale echado: no se queda de pie en el aire
 	# para girar se hace una bola; según completa la última vuelta se va abriendo ya a la postura de caída: enlazan sin pose intermedia
 	var abre := 1.0
 	if gira:

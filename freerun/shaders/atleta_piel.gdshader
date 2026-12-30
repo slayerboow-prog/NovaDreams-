@@ -17,6 +17,19 @@ uniform vec2 poro_k = vec2(38.0, 9.0);               // repeticiones en el cuerp
 uniform float vivo = 1.0;                            // color de piel con sangre: menos pálida, más densa a pleno sol
 varying float fina;
 varying float hoyo;
+#include "res://shaders/atleta_cara.gdshaderinc"
+varying vec4 rep;      // posición de reposo (cabeza) y hacia dónde mira la superficie (z)
+void vertex() {
+	rep = vec4(0.0);
+	if (hay_cara > 0.5) {
+		vec3 o = (a_reposo * vec4(VERTEX, 1.0)).xyz;
+		if (o.y > 1.655 && o.z > 0.02) {
+			vec3 n = normalize(mat3(a_reposo) * NORMAL);
+			rep = vec4(o, n.z);
+			VERTEX += mat3(de_reposo) * cara_gen(o, n);
+		}
+	}
+}
 void fragment() {
 	vec3 m = texture(mapa_m, UV).rgb;
 	ALBEDO = mix(texture(color, UV).rgb, texture(rostro, UV2).rgb, COLOR.a * con_rostro) * tono * mix(vec3(1.0, 0.98, 0.97), vec3(1.0), smoothstep(0.0, 0.8, m.r));      // sin cerco rojo bajo la manga
@@ -39,6 +52,14 @@ void fragment() {
 		NORMAL_MAP.xy += ((pc.xy - 0.5) * 0.50 + (pg.xy - 0.5) * 0.30) * poro;
 		hoyo = poro * clamp(1.0 - (0.7 * pc.b + 0.3 * pg.b), 0.0, 1.0);
 		ALBEDO *= mix(vec3(1.0), vec3(0.76, 0.62, 0.59), 0.62 * hoyo);
+	}
+	// por dentro de la boca no es piel: el forro de los labios es rosado y el fondo, oscuro
+	if (rep.y > 1.722 && rep.y < 1.768 && abs(rep.x) < 0.034) {
+		float zf = 0.168 - 17.0 * rep.x * rep.x;
+		float forro = smoothstep(0.15, -0.25, rep.w) * step(rep.z, zf - 0.002), hondo = max(smoothstep(0.152, 0.134, rep.z) * smoothstep(0.70, 0.30, rep.w), smoothstep(0.124, 0.108, rep.z));      // sólo lo de dentro: la piel de fuera mira al frente
+		ALBEDO = mix(ALBEDO, vec3(0.40, 0.15, 0.15), 0.85 * forro);
+		ALBEDO = mix(ALBEDO, vec3(0.055, 0.016, 0.018), hondo);
+		hoyo = max(hoyo, max(forro * 0.5, hondo));
 	}
 	NORMAL_MAP_DEPTH = 1.0;
 	AO = max(m.r, 0.75);      // bajo la manga la oclusión pintada es casi negra: al subir la manga se veía una mancha
