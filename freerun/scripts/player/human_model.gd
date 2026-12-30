@@ -1080,8 +1080,29 @@ func _manos_fuera() -> void:
 			choque._ik("upperarm_" + sd, "lowerarm_" + sd, "hand_" + sd, hg.origin + saca, codo + saca_codo * 3.0)
 			skeleton.set_bone_global_pose(hi, Transform3D(hg.basis, skeleton.get_bone_global_pose(hi).origin))
 
+## Las clavículas de las capturas vienen con ruido (los marcadores del hombro resbalan sobre la ropa) y el trapecio sube y
+## baja solo. Aquí la clavícula se queda cerca de su reposo y el brazo conserva su orientación: el gesto lo hace el brazo.
+const CLAVICULA_PARTE := 0.30              # parte del giro de la captura que se le deja
+const CLAVICULA_TOPE := 0.11               # ~6° como mucho, salvo en los gestos que son de hombros
+func _calma_claviculas() -> void:
+	var de_hombros := acto != null and (acto.id.contains("encoge") or acto.id.contains("shrug"))
+	for sd: String in ["l", "r"]:
+		var ci := skeleton.find_bone("clavicle_" + sd)
+		var ui := skeleton.find_bone("upperarm_" + sd)
+		if ci < 0 or ui < 0: continue
+		var reposo := skeleton.get_bone_rest(ci).basis.get_rotation_quaternion()
+		var d := skeleton.get_bone_pose_rotation(ci) * reposo.inverse()
+		if d.w < 0.0: d = -d
+		var ang := 2.0 * acos(clampf(d.w, -1.0, 1.0))
+		if ang < 0.01: continue
+		var deja := minf(ang * (0.85 if de_hombros else CLAVICULA_PARTE), 0.42 if de_hombros else CLAVICULA_TOPE)
+		var brazo := skeleton.get_bone_global_pose(ui).basis
+		skeleton.set_bone_pose_rotation(ci, Quaternion.IDENTITY.slerp(d, deja / ang) * reposo)
+		skeleton.set_bone_global_pose(ui, Transform3D(brazo, skeleton.get_bone_global_pose(ui).origin))
+
 func pule_acto() -> void:
 	if skeleton == null: return
+	_calma_claviculas()
 	_manos_fuera()
 	for sd: String in ["l", "r"]:
 		var li := skeleton.find_bone("lowerarm_" + sd)
