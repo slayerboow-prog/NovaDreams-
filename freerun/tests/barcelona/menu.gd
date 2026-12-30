@@ -1,5 +1,5 @@
 extends Node
-## El menú de Entrenamiento de verdad: cinco tarjetas de Barcelona, y pulsar cada una monta su barrio
+## El menú de Entrenamiento de verdad: una sola tarjeta de Barcelona, y pulsarla monta la ciudad
 func _ready() -> void:
 	var out := ""
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--out="): out = a.substr(6)

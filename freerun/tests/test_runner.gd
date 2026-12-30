@@ -10353,7 +10353,15 @@ func t_modalities() -> void:
 	# ENTRAR en ORIGINS abre sus mundos y capítulos
 	mm.hub.show_page(0, false)
 	mm.hub._activate("play")
-	check("ORIGINS: ENTRAR abre las Ruinas y los 8 capítulos (4 por página)", mm.screen == "origins" and mm.cards.size() == 4 and mm._pages() == 3, mm.screen)
+	check("ORIGINS: ENTRAR abre las misiones propias y los 8 capítulos (4 por página)", mm.screen == "origins" and mm.cards.size() == 4 and mm._pages() == 4, "%s %d %d" % [mm.screen, mm.cards.size(), mm._pages()])
+	var orden: Array = mm.cards.map(func(c): return String(c.title).replace("\n", " "))
+	mm.page = 1
+	mm._build_cards()
+	orden.append_array(mm.cards.map(func(c): return String(c.title).replace("\n", " ")))
+	var ib := orden.find("BARCELONA")
+	check("ORIGINS: Barcelona va justo antes de las Ruinas del templo", ib >= 0 and ib + 1 < orden.size() and orden[ib + 1] == "RUINAS OLVIDADAS", str(orden))
+	mm.page = 0
+	mm._build_cards()
 	# el arte de los menús solo está en memoria mientras se ve
 	mm._go("modes")
 	var one := mm.hub._art.texture != null and mm.portada._bg.texture == null
@@ -10375,10 +10383,10 @@ func t_modalities() -> void:
 		ids.append(String(e[2]))
 	for e in KitMenu.challenge_list():
 		ids.append(String(e[0]))
-	var need := ["hub:race", "hub:freestyle", "hub:flip", "generated", "freestyle", "challenge", "bcn:", "bcn:rambla", "bcn:fabra", "bcn:macba", "bcn:forum", "bcn:arc", "bcn:sagrada_f"]
+	var need := ["hub:race", "hub:freestyle", "hub:flip", "generated", "freestyle", "challenge", "bcn:"]
 	var miss := need.filter(func(n): return not n in ids)
-	check("Modalidades: competición online, circuitos, contrarreloj y los siete barrios de Barcelona, accesibles", miss.is_empty(), str(miss))
-	check("Entrenamiento: solo Barcelona (pedido por el autor)", KitMenu.TRAIN.all(func(e): return String(e[2]).begins_with("bcn:")), "")
+	check("Modalidades: competición online, circuitos, contrarreloj y Barcelona, accesibles", miss.is_empty(), str(miss))
+	check("Entrenamiento: una sola Barcelona, sin lista de barrios (pedido por el autor)", KitMenu.TRAIN.size() == 1 and String(KitMenu.TRAIN[0][2]) == "bcn:", str(KitMenu.TRAIN.size()))
 	var parks := KitMenu.challenge_list().filter(func(e): return String(e[0]).begins_with("park:"))
 	check("Modalidades: DESAFÍOS abre con las %d pruebas del Parque Extremo" % parks.size(), parks.size() == ChallengePark.LIST.size() and parks.size() >= 3, "")
 	for s in ["comp", "train", "challenges", "origins"]:
