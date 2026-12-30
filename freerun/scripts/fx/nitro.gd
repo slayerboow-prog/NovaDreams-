@@ -120,7 +120,9 @@ func _cae() -> void:
 	var h := player.sensor.ray(q + Vector3.UP * 0.4, q - Vector3.UP * 0.6)
 	if h.is_empty(): return
 	var s: String = game_suelo.call() if game_suelo.is_valid() else "hormigon"
-	_pisa.golpe(h.position, h.normal, player.facing, AZUL, Suciedad.SUPERFICIE.get(s, Suciedad.SUPERFICIE.hormigon)[1], 1.0, 2.1)
+	var heroe: bool = player.state == PlayerController.State.SKILL and String(player.skill.get("id", "")) == "heroe"
+	_pisa.chato = 0.32 if heroe else 1.0
+	_pisa.golpe(h.position, h.normal, player.facing, AZUL, Suciedad.SUPERFICIE.get(s, Suciedad.SUPERFICIE.hormigon)[1], 1.0, 2.5 if heroe else 2.1)
 
 func _process(dt: float) -> void:
 	if player == null or rig == null: return

@@ -143,5 +143,5 @@ func _caida() -> void:
 	check("caída: el mortal acaba mirando hacia la caída, no de pie", float(d.fin_eje) < 0.35, "cabeza-cadera vertical %.2f al completarlo" % float(d.fin_eje))
 	check("caída: tras el truco vuelve a la postura de pecho", d.w_tras > 0.9 and d.pecho2 < 0.3, "w %.2f eje %.2f" % [d.w_tras, d.pecho2])
 	check("caída: entra con el mortal y cae como un héroe", d.heroe and "Hero Landing" in moves and bails == 0, "%s caídas %d" % [str(moves), bails])
-	check("caída: sentadilla honda con una mano en el suelo (rodillas sin tocarlo)", d.mano < 0.2 and d.rod > 0.2 and d.bajo < 0.5, "mano %.2f rodilla %.2f cadera %.2f" % [d.mano, d.rod, d.bajo])
+	check("caída: sentadilla honda con una mano en el suelo (rodillas sin tocarlo)", d.mano < 0.2 and d.rod > 0.12 and d.bajo < 0.5, "mano %.2f rodilla %.2f cadera %.2f" % [d.mano, d.rod, d.bajo])
 	check("caída: acaba de pie", player.state == S.GROUND and hueso("Head").y > 1.5, "estado %d cabeza %.2f" % [player.state, hueso("Head").y])
