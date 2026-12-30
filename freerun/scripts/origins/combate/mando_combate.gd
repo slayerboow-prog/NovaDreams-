@@ -1,0 +1,149 @@
+class_name MandoCombate
+extends CanvasLayer
+## EL MANDO Y LA PANTALLA DEL COMBATE. Solo existe mientras dura un combate: la palanca (medio lado izquierdo de la
+## pantalla), los botones de PUÑO y PATADA (abajo a la derecha), y las dos barras de vida. Con teclado: WASD, J y K.
+signal boton(nombre: String)
+
+var palanca := Vector2.ZERO             # x derecha, y adelante
+var vida_yo := 1.0
+var vida_rival := 1.0
+var nombre_rival := "RIVAL"
+var golpe := ""                         # el nombre del último golpe que ha dado, un instante
+var _golpe_t := 9.0
+var chispa := Vector2.ZERO
+var _chispa_t := 9.0
+var _blanco := 0.0
+var _pint: Control
+var _dedo_palanca := -1
+var _origen := Vector2.ZERO
+var _pulsa := {"puno": 0.0, "patada": 0.0}
+var forzada: Variant = null             # las pruebas mandan la palanca por aquí
+
+func _ready() -> void:
+	layer = 8
+	_pint = Control.new()
+	_pint.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_pint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_pint.draw.connect(_dibuja)
+	add_child(_pint)
+
+func _g() -> float:
+	return _pint.get_viewport_rect().size.y / 720.0
+
+func _centro(n: String) -> Vector2:
+	var tam := _pint.get_viewport_rect().size
+	var g := _g()
+	return tam - Vector2(250, 120) * g if n == "puno" else tam - Vector2(118, 214) * g
+
+func _radio() -> float:
+	return 62.0 * _g()
+
+func avisa(nombre: String) -> void:
+	golpe = nombre
+	_golpe_t = 0.0
+
+func impacto(en_pantalla: Vector2, fuerza: float) -> void:
+	chispa = en_pantalla
+	_chispa_t = 0.0
+	_blanco = maxf(_blanco, fuerza * 0.35)
+
+func inyecta(n: String) -> void:
+	_pulsa[n] = 1.0
+	boton.emit(n)
+
+func _toca(pos: Vector2, dedo: int, baja: bool) -> void:
+	var tam := _pint.get_viewport_rect().size
+	if baja:
+		for n: String in ["puno", "patada"]:
+			if pos.distance_to(_centro(n)) < _radio() * 1.25:
+				inyecta(n)
+				return
+		if pos.x < tam.x * 0.5 and _dedo_palanca == -1:
+			_dedo_palanca = dedo
+			_origen = pos
+			palanca = Vector2.ZERO
+	elif dedo == _dedo_palanca:
+		_dedo_palanca = -1
+		palanca = Vector2.ZERO
+
+func _arrastra(pos: Vector2, dedo: int) -> void:
+	if dedo != _dedo_palanca:
+		return
+	var v := (pos - _origen) / (70.0 * _g())
+	if v.length() > 1.0:
+		v = v.normalized()
+	palanca = Vector2(v.x, -v.y)
+
+func _input(e: InputEvent) -> void:
+	if e is InputEventScreenTouch:
+		_toca(e.position, e.index, e.pressed)
+	elif e is InputEventScreenDrag:
+		_arrastra(e.position, e.index)
+	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and not DisplayServer.is_touchscreen_available():
+		_toca(e.position, 99, e.pressed)
+	elif e is InputEventMouseMotion and _dedo_palanca == 99:
+		_arrastra(e.position, 99)
+	elif e is InputEventKey and e.pressed and not e.echo:
+		if e.physical_keycode == KEY_J: inyecta("puno")
+		elif e.physical_keycode == KEY_K: inyecta("patada")
+
+## La palanca que manda ahora: la de las pruebas, la táctil o el teclado
+func lee() -> Vector2:
+	if forzada != null:
+		return forzada
+	if _dedo_palanca != -1:
+		return palanca
+	var v := Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)), float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S)))
+	return v.normalized() if v.length() > 1.0 else v
+
+func _process(dt: float) -> void:
+	var real := dt / maxf(Engine.time_scale, 0.05)
+	_golpe_t += real
+	_chispa_t += real
+	_blanco = move_toward(_blanco, 0.0, real * 5.0)
+	for n: String in _pulsa:
+		_pulsa[n] = move_toward(float(_pulsa[n]), 0.0, real * 5.0)
+	_pint.queue_redraw()
+
+func _dibuja() -> void:
+	var c := _pint
+	var tam := c.get_viewport_rect().size
+	var g := _g()
+	if _blanco > 0.0:
+		c.draw_rect(Rect2(Vector2.ZERO, tam), Color(1, 1, 1, 0.2 * _blanco))
+	# el golpe: estrella de líneas en el punto de contacto
+	if _chispa_t < 0.2:
+		var a := 1.0 - _chispa_t / 0.2
+		for j in 9:
+			var v := Vector2.from_angle(j * TAU / 9.0 + 0.3)
+			c.draw_line(chispa + v * (14.0 + 70.0 * (1.0 - a)) * g, chispa + v * (50.0 + 130.0 * (1.0 - a)) * g, Color(1.0, 0.93, 0.7, a), 4.0 * g * a + 1.0, true)
+	# las vidas
+	var f := HudEstilo.recta(int(15 * g), 0.12, 700)
+	var ancho := 250.0 * g
+	c.draw_string(f, Vector2(34, 52) * g, "MÁXIMO", HORIZONTAL_ALIGNMENT_LEFT, -1, int(15 * g), Color(1, 1, 1, 0.9))
+	c.draw_rect(Rect2(34 * g, 62 * g, ancho, 9 * g), Color(1, 1, 1, 0.16))
+	c.draw_rect(Rect2(34 * g, 62 * g, ancho * clampf(vida_yo, 0.0, 1.0), 9 * g), Color(0.35, 0.9, 1.0))
+	var x0 := tam.x - 34 * g - ancho
+	c.draw_string(f, Vector2(x0, 52 * g), nombre_rival, HORIZONTAL_ALIGNMENT_RIGHT, ancho, int(15 * g), Color(1, 1, 1, 0.9))
+	c.draw_rect(Rect2(x0, 62 * g, ancho, 9 * g), Color(1, 1, 1, 0.16))
+	var q := clampf(vida_rival, 0.0, 1.0)
+	c.draw_rect(Rect2(x0 + ancho * (1.0 - q), 62 * g, ancho * q, 9 * g), Color(1.0, 0.36, 0.22))
+	# el nombre del golpe que ha entrado
+	if _golpe_t < 0.9 and golpe != "":
+		var a := clampf(_golpe_t / 0.06, 0.0, 1.0) * (1.0 - smoothstep(0.55, 0.9, _golpe_t))
+		var fa := HudEstilo.recta(int(24 * g), 0.14, 800)
+		c.draw_string(fa, Vector2(0, 128 * g), golpe, HORIZONTAL_ALIGNMENT_CENTER, tam.x, int(24 * g), Color(1, 1, 1, a))
+	# la palanca, donde se apoyó el dedo
+	if _dedo_palanca != -1:
+		c.draw_arc(_origen, 70.0 * g, 0.0, TAU, 48, Color(1, 1, 1, 0.28), 2.5 * g, true)
+		c.draw_circle(_origen + Vector2(palanca.x, -palanca.y) * 70.0 * g, 26.0 * g, Color(1, 1, 1, 0.34))
+	# los dos botones
+	var fb := HudEstilo.recta(int(15 * g), 0.12, 800)
+	for n: String in ["puno", "patada"]:
+		var o := _centro(n)
+		var p := float(_pulsa[n])
+		var col := Color(0.55, 0.9, 1.0) if n == "puno" else Color(1.0, 0.82, 0.3)
+		var r := _radio() * (1.0 - 0.08 * p)
+		c.draw_circle(o, r, Color(0.02, 0.04, 0.08, 0.5 + 0.25 * p))
+		c.draw_arc(o, r, 0.0, TAU, 56, Color(col.r, col.g, col.b, 0.75 + 0.25 * p), (3.0 + 3.0 * p) * g, true)
+		c.draw_string(fb, o + Vector2(-r, 6 * g), "PUÑO" if n == "puno" else "PATADA", HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, int(15 * g), Color(1, 1, 1, 0.95))
