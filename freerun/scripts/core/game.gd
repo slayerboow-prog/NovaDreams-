@@ -188,6 +188,7 @@ func _ready() -> void:
 		start_mode(start)
 	else:
 		show_menu()
+	get_tree().create_timer(3.0).timeout.connect(MiPersonaje.abierto)      # el juego ha abierto: el personaje privado, si lo hay, ha cargado bien
 
 ## La ciudad: todo lo que cuelga de aquí se puede quitar entero (drop_city) y volver a montar
 ## (ensure_city). Las regiones de Origins se juegan con la ciudad fuera de la memoria.
