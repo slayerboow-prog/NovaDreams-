@@ -779,9 +779,13 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 	if capa_w > 0.0 and capa != null:
 		meta = meta.lerp(capa.dedos(capa_t, meta), capa_w)
 	_mano = _mano.lerp(meta, 1.0 - exp(-22.0 * get_process_delta_time())) if nuevo else meta
+	var vivos := {}                       # actuando, los dedos no son de maniquí: cada uno con su curva, respiran y se abren al gesticular
+	if acto != null and acto.activa() and nuevo:
+		for sd: String in ["l", "r"]:
+			if not dedos_gesto.has(sd): vivos[sd] = [_dedos_de_acto(sd, get_process_delta_time()), clampf(acto.w, 0.0, 1.0)]
 	for fb in _finger_bones:
 		var g: float = _mano.y if fb[4] else _mano.x
-		var dg = dedos_gesto.get("r" if fb[4] else "l")
+		var dg = dedos_gesto.get("r" if fb[4] else "l", vivos.get("r" if fb[4] else "l"))
 		if dg != null:                    # gesticulando: cada dedo con su cierre
 			var qd: int = {"index": 0, "middle": 1, "ring": 2, "pinky": 3, "thumb": 4}.get(String(skeleton.get_bone_name(fb[0])).get_slice("_", 0), 1)
 			g = lerpf(g, float(dg[0][qd]) / (float(fb[3]) if qd < 4 else 1.0), float(dg[1]))
@@ -1080,8 +1084,72 @@ func _manos_fuera() -> void:
 			choque._ik("upperarm_" + sd, "lowerarm_" + sd, "hand_" + sd, hg.origin + saca, codo + saca_codo * 3.0)
 			skeleton.set_bone_global_pose(hi, Transform3D(hg.basis, skeleton.get_bone_global_pose(hi).origin))
 
+## Las clavículas de las capturas vienen con ruido (los marcadores del hombro resbalan sobre la ropa) y el trapecio sube y
+## baja solo. Aquí la clavícula se queda cerca de su reposo y el brazo conserva su orientación: el gesto lo hace el brazo.
+const CLAVICULA_PARTE := 0.30              # parte del giro de la captura que se le deja
+const CLAVICULA_TOPE := 0.11               # ~6° como mucho, salvo en los gestos que son de hombros
+func _calma_claviculas() -> void:
+	var de_hombros := acto != null and (acto.id.contains("encoge") or acto.id.contains("shrug"))
+	for sd: String in ["l", "r"]:
+		var ci := skeleton.find_bone("clavicle_" + sd)
+		var ui := skeleton.find_bone("upperarm_" + sd)
+		if ci < 0 or ui < 0: continue
+		var reposo := skeleton.get_bone_rest(ci).basis.get_rotation_quaternion()
+		var d := skeleton.get_bone_pose_rotation(ci) * reposo.inverse()
+		if d.w < 0.0: d = -d
+		var ang := 2.0 * acos(clampf(d.w, -1.0, 1.0))
+		if ang < 0.01: continue
+		var deja := minf(ang * (0.85 if de_hombros else CLAVICULA_PARTE), 0.42 if de_hombros else CLAVICULA_TOPE)
+		var brazo := skeleton.get_bone_global_pose(ui).basis
+		skeleton.set_bone_pose_rotation(ci, Quaternion.IDENTITY.slerp(d, deja / ang) * reposo)
+		skeleton.set_bone_global_pose(ui, Transform3D(brazo, skeleton.get_bone_global_pose(ui).origin))
+
+var _dedos_vivos := {}                 # lado -> [dónde estaba la mano, cuánto se ha abierto, reloj]
+func _dedos_de_acto(sd: String, dt: float) -> Array:
+	var p := skeleton.get_bone_global_pose(skeleton.find_bone("hand_" + sd)).origin
+	var e: Array = _dedos_vivos.get(sd, [p, 0.0, 0.0 if sd == "l" else 3.7])
+	var v := (p - (e[0] as Vector3)).length() / maxf(dt, 0.001)
+	if v > 6.0: v = 0.0                                                       # cambio de clip o de sitio: no es un gesto
+	var abre := lerpf(float(e[1]), smoothstep(0.22, 1.0, v), 1.0 - exp(-(9.0 if v > 0.22 else 1.8) * dt))      # se abre deprisa, se recoge despacio
+	var t := float(e[2]) + dt
+	_dedos_vivos[sd] = [p, abre, t]
+	var base := [0.20, 0.29, 0.37, 0.44, 0.16]                               # índice, corazón, anular, meñique, pulgar: la mano relajada cae en escalera
+	var dedos := []
+	for k in 5:
+		var vive := 0.050 * sin(t * (0.61 + 0.13 * k) + k * 1.9) + 0.025 * sin(t * 1.7 + k)
+		dedos.append(clampf((float(base[k]) + vive) * (1.0 - 0.60 * abre), 0.03, 0.9))
+	return dedos
+
+## La cabeza de las capturas cabecea y se ladea más de lo que una persona hace hablando de pie: aquí se le deja una parte y un
+## tope respecto al pecho, repartido entre cuello y cabeza. Los gestos que son de cabeza (asentir, reverencia, mirar) no se tocan.
+const CABEZA_PARTE := 0.72
+const CABEZA_TOPE := 0.40                  # ~23° respecto al pecho
+func _calma_cabeza() -> void:
+	if acto == null: return
+	for k: String in ["nod", "bow", "reverencia", "mira", "look", "asiente", "yes", "reject", "pray", "kneel", "tumba", "duerme", "suelo", "roll", "flip", "swim", "crawl", "sit", "lay"]:
+		if acto.id.contains(k): return
+	var pi := skeleton.find_bone("spine_03")
+	var ni := skeleton.find_bone("neck_01")
+	var ci := skeleton.find_bone("Head")
+	if pi < 0 or ni < 0 or ci < 0: return
+	var pecho := skeleton.get_bone_global_pose(pi).basis.orthonormalized()
+	var cab := skeleton.get_bone_global_pose(ci)
+	var rel0 := skeleton.get_bone_global_rest(pi).basis.orthonormalized().inverse() * skeleton.get_bone_global_rest(ci).basis.orthonormalized()
+	var d := (pecho.inverse() * cab.basis.orthonormalized() * rel0.inverse()).get_rotation_quaternion()
+	if d.w < 0.0: d = -d
+	var ang := 2.0 * acos(clampf(d.w, -1.0, 1.0))
+	if ang < 0.05: return
+	var f := minf(ang * CABEZA_PARTE, CABEZA_TOPE) / ang
+	var rn := skeleton.get_bone_rest(ni).basis.get_rotation_quaternion()
+	var dn := skeleton.get_bone_pose_rotation(ni) * rn.inverse()
+	skeleton.set_bone_pose_rotation(ni, Quaternion.IDENTITY.slerp(dn, f) * rn)
+	var esc := cab.basis.get_scale()
+	skeleton.set_bone_global_pose(ci, Transform3D(pecho * Basis(Quaternion.IDENTITY.slerp(d, f)) * rel0 * Basis.from_scale(esc), skeleton.get_bone_global_pose(ci).origin))
+
 func pule_acto() -> void:
 	if skeleton == null: return
+	_calma_claviculas()
+	_calma_cabeza()
 	_manos_fuera()
 	for sd: String in ["l", "r"]:
 		var li := skeleton.find_bone("lowerarm_" + sd)

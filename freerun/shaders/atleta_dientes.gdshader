@@ -35,3 +35,9 @@ void fragment() {
 		SPECULAR = 0.0;
 	}
 }
+// La boca es un hueco: la luz directa (el sol, un foco) casi no entra. Sin esto, a pleno sol los dientes salían blancos como
+// una bombilla. Entra una parte pequeña, sin brillo duro, y nunca más que un tope.
+void light() {
+	float n = max(dot(NORMAL, LIGHT), 0.0);
+	DIFFUSE_LIGHT += min(ATTENUATION * LIGHT_COLOR * n * 0.22, vec3(0.55));
+}
