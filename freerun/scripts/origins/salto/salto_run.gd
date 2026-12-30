@@ -8,8 +8,11 @@ extends OriginsRun
 ## hueco. Al cruzar el cristal, ese mundo pasa al espacio del juego y el anterior desaparece: la imagen del centro no cambia.
 
 const REG := "origins_salto"
-## Entre mundo y mundo siempre está El Entre: unas veces se cae, otras se cruza a nivel
-const ORDEN := ["casa", "entre", "soles", "puente", "hielo", "vuelta"]
+## Entre mundo y mundo siempre está El Entre, y cada vez es de una clase, a suertes: la caída con la mole, el puente de cristal
+## que se cruza a nivel, los templos por los que se baja de ruina en ruina…
+const ENTRES := ["entre", "puente", "templos"]
+static var fuerza: Array = []            # las pruebas eligen aquí qué dos salen
+var orden: Array[String] = []            # los mundos de esta partida, en orden
 const BASE := Vector3(0.0, 400.0, 0.0)
 const MONEDAS := 150
 const PX := 250
@@ -124,7 +127,12 @@ func _levanta() -> void:
 	game.get_tree().physics_frame.connect(_antes_de_mover)
 	if player.has_signal("truco_en_el_aire"):
 		player.connect("truco_en_el_aire", _truco_en_el_aire)
-	for k: String in ORDEN:
+	var e := ENTRES.duplicate()
+	e.shuffle()
+	if fuerza.size() >= 2:
+		e = fuerza.duplicate()
+	orden = ["casa", String(e[0]), "soles", String(e[1]), "hielo", "vuelta"]
+	for k: String in orden:
 		var d := _crea(k)
 		d.name = k.capitalize()
 		d.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -147,12 +155,11 @@ func _levanta() -> void:
 func _crea(k: String) -> Dimension:
 	match k:
 		"soles": return DimSoles.new()
-		"entre": return DimEntre.new()
-		"puente":
-			var e := DimPuente.new()
-			e.variante = 1
-			return e
 		"hielo": return DimHielo.new()
+		"entre", "puente", "templos":
+			var e: DimEntre = DimEntre.new() if k == "entre" else (DimPuente.new() if k == "puente" else DimTemplos.new())
+			e.variante = 0 if orden.find(k) == 1 else 1              # el segundo Entre de la partida, de otro color
+			return e
 		"vuelta":
 			var c := DimCasa.new()
 			c.vuelta = true
@@ -376,7 +383,7 @@ func _cruza() -> void:
 	if act.meta != "":
 		titulo.muestra(act.titulo)
 	charla.calla()
-	charla.di("s_" + ORDEN[n], true)
+	charla.di("s_" + orden[n], true)
 	_fin_aterrizaje()
 	if not viejo.portal_giro.is_equal_approx(Basis()) and act.suelo > -1e9:
 		_empieza_aterrizaje()                       # se llega cayendo: entrada de película

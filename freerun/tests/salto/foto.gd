@@ -10,6 +10,7 @@ const V := {
 	"col": [2, Vector3(-4, 3, -16.0), Vector3(-12.5, 9, -22)], "col2": [2, Vector3(-4, 30, -16.0), Vector3(-12.5, 22, -22)],
 	"entre": [1, Vector3(3, 2, 6), Vector3(0, -30, -8)], "entre2": [1, Vector3(2, -120, 2), Vector3(0, -170, -10)], "entre3": [1, Vector3(6, -60, 8), Vector3(-10, -50, -30)],
 	"puente": [3, Vector3(2.5, 2.2, 5), Vector3(0, 0.5, -30)], "puente2": [3, Vector3(9, 5, -18), Vector3(-2, 0, -45)],
+	"t_torre": [1, Vector3(9, -9, 6), Vector3(0, -17, -8)], "t_arcada": [1, Vector3(14, -28, -24), Vector3(2, -36, -44)], "t_plaza": [1, Vector3(12, -54, -66), Vector3(-5, -62, -80)], "t_sofa": [1, Vector3(-10, -60, -76), Vector3(-18.4, -62, -80)], "t_claustro": [1, Vector3(14, -58, -100), Vector3(2, -66, -114)], "t_lejos": [1, Vector3(2, -30, 10), Vector3(0, -70, -80)],
 	"vuelta": [5, Vector3(1.6, 1.7, 4.6), Vector3(-0.3, 0.9, -2.4)]}
 func _ready() -> void:
 	var a := {}
@@ -20,6 +21,7 @@ func _ready() -> void:
 	add_child(game)
 	for i in 3: await get_tree().process_frame
 	var t := Time.get_ticks_msec()
+	SaltoRun.fuerza = Array(String(a.get("entres", "entre,puente")).split(","))
 	run = SaltoRun.entrar(game)
 	var tr := 0
 	for d in run.dims: tr += d.tris
@@ -32,6 +34,7 @@ func _ready() -> void:
 		if run.portal and not run.portal.abierto: run.portal.abrir()
 		var b: Vector3 = run.act.position
 		game.place_player_at(b + (run.act.controles[0][0] as Vector3), Vector3.FORWARD)
+		if String(k).begins_with("t_"): game.mode = null       # que el mundo no devuelva la imagen a la cámara del juego
 		c.look_at_from_position(b + V[k][1], b + V[k][2]); c.make_current()
 		RenderingServer.render_loop_enabled = false      # sin GPU: no dibuja mientras espera (pide --fixed-fps 60)
 		for i in 150:

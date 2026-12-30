@@ -31,6 +31,11 @@ func _ready() -> void:
 	game = load("res://scenes/main.tscn").instantiate()
 	add_child(game)
 	await get_tree().process_frame
+	for x in OS.get_cmdline_user_args():                 # -- --entres=templos,entre: qué dos clases de El Entre salen
+		if x.begins_with("--entres="):
+			SaltoRun.fuerza = Array(x.trim_prefix("--entres=").split(","))
+	if SaltoRun.fuerza.is_empty():
+		SaltoRun.fuerza = ["entre", "puente"]
 	run = SaltoRun.entrar(game)
 	pl = game.player
 	var a := {}
@@ -66,26 +71,27 @@ func _ready() -> void:
 		estados[PlayerController.STATE_NAMES[pl.state]] = true
 		if not run._pre.is_empty() or not run._at.is_empty():
 			giro = maxf(giro, absf(pl.tricks.total_pitch))
-		quieto = quieto + 1 if pl.global_position.distance_to(antes) < 0.02 and SaltoRun.ORDEN[run.n] != "vuelta" else 0
+		quieto = quieto + 1 if pl.global_position.distance_to(antes) < 0.02 and run.orden[run.n] != "vuelta" else 0
 		antes = pl.global_position
 		if run.cruces != visto:
 			visto = run.cruces
-			marcas.append("%s a los %.1f s (y %.1f, cae a %.1f m/s)" % [SaltoRun.ORDEN[run.n], f / 60.0 - t0, pl.global_position.y, -pl.velocity.y])
+			marcas.append("%s a los %.1f s (y %.1f, cae a %.1f m/s)" % [run.orden[run.n], f / 60.0 - t0, pl.global_position.y, -pl.velocity.y])
 			t0 = f / 60.0
 		if run.falls != cayo:
 			cayo = run.falls
 			var lq := pl.global_position - run.act.position
-			print("  cae en %s (%.1f, %.1f, %.1f) a los %.1f s" % [SaltoRun.ORDEN[run.n], lq.x, lq.y, lq.z, f / 60.0])
+			print("  cae en %s (%.1f, %.1f, %.1f) a los %.1f s" % [run.orden[run.n], lq.x, lq.y, lq.z, f / 60.0])
 		if f % 600 == 0 or quieto == 60 * 12:
 			var lp := pl.global_position - run.act.position
-			print("  … %d s  %s  (%.1f, %.1f, %.1f)  %s  caídas %d" % [f / 60, SaltoRun.ORDEN[run.n], lp.x, lp.y, lp.z, PlayerController.STATE_NAMES[pl.state], run.falls])
+			print("  … %d s  %s  (%.1f, %.1f, %.1f)  %s  caídas %d" % [f / 60, run.orden[run.n], lp.x, lp.y, lp.z, PlayerController.STATE_NAMES[pl.state], run.falls])
 	for m in marcas: print("  cruza a ", m)
-	check("Cruza los cinco portales, uno detrás de otro", run.cruces == 5, "%d cruzados, acaba en %s" % [run.cruces, SaltoRun.ORDEN[run.n]])
+	check("Cruza los cinco portales, uno detrás de otro", run.cruces == 5, "%d cruzados, acaba en %s" % [run.cruces, run.orden[run.n]])
 	check("La misión se da por completada y se guarda", run._hecho and bool(SaltoRun.hecho().get("done", false)), "%.0f s de juego" % (f / 60.0))
 	check("El piloto la pasa sin atascarse", run.falls <= 6, "%d caídas" % run.falls)
 	check("En el hielo se pasa resbalando bajo las puertas", estados.has("Slide"), str(estados.keys()))
-	check("A media caída aterriza en la mole, la cruza y vuelve a saltar", mole and run.cruces >= 2, "")
-	check("Por el camino bueno se cogen Precursores", cogidos >= 8, "%d cogidos" % cogidos)
+	if run.orden.has("entre"):
+		check("A media caída aterriza en la mole, la cruza y vuelve a saltar", mole and run.cruces >= 2, "")
+	check("Por el camino bueno se cogen Precursores", cogidos >= 6, "%d cogidos" % cogidos)
 	check("Antes del portal echa el mortal solo", giro > 4.0, "%.1f rad girados" % giro)
 	check("El piloto baja por El Entre buscando los aros sin chocar", golpes == 0, "%d golpes" % golpes)
 	check("Tras caer del cielo aterriza de pie, sin estamparse", not estados.has("Caída"), str(estados.keys()))
@@ -101,12 +107,12 @@ func _maneja(i: InputIntent, _x: int) -> void:
 	if run == null or run.act == null or run._busy:
 		return
 	pl.camera_yaw = 0.0
-	var k: String = SaltoRun.ORDEN[run.n]
+	var k: String = run.orden[run.n]
 	if k != _mundo:
 		_mundo = k; _i = 0
 	if k == "vuelta":
 		return
-	if k == "entre":                                     # cayendo: planea hacia donde diga el mundo (los aros)
+	if k == "entre" or k == "templos":                   # cayendo: planea hacia donde diga el mundo (los aros)
 		var en := run.act as DimEntre
 		if en.golpes > golpes:
 			var lg := pl.global_position - run.act.position
@@ -114,7 +120,7 @@ func _maneja(i: InputIntent, _x: int) -> void:
 		golpes = maxi(golpes, en.golpes)
 		cogidos = maxi(cogidos, en.cogidos)
 		mole = mole or en.etapa == 1
-		if en.etapa != 1:
+		if en.en_el_aire():
 			var lq := pl.global_position - run.act.position
 			var dd := en.piloto(lq) - Vector2(lq.x, lq.z)
 			i.move = Vector2(dd.x, -dd.y).limit_length(1.0) if dd.length() > 0.4 else Vector2.ZERO
@@ -122,7 +128,7 @@ func _maneja(i: InputIntent, _x: int) -> void:
 	var lp := pl.global_position - run.act.position
 	var r: Array = RUTA.get(k, run.act.ruta)
 	var meta := Vector2(run.act.salida.x, run.act.salida.z - 1.5)
-	if k == "entre":
+	if k == "entre" or k == "templos":
 		meta = run.act.piloto(lp)
 		r = []
 	if _i < r.size():

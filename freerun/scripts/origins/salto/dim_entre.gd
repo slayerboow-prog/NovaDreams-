@@ -404,7 +404,7 @@ func _planea(dt: float, p: Vector3, run: SaltoRun, pl: PlayerController, fin: fl
 	var vh := Vector2(pl.velocity.x, pl.velocity.z)
 	vh += Vector2(mm.x, -mm.y) * 17.0 * dt
 	vh -= vh * 1.15 * dt
-	var al_eje := eje - Vector2(p.x, p.z)
+	var al_eje := (eje - Vector2(p.x, p.z)).limit_length(34.0)
 	var k := smoothstep(fin - 34.0, fin - 8.0, prof) * 3.4 + smoothstep(16.0, 24.0, al_eje.length()) * 2.0
 	vh += (al_eje * k * 1.6 - vh * k * 0.9) * dt
 	pl.velocity.x = vh.x
@@ -570,7 +570,8 @@ func _escombros_del_eje() -> void:
 	for j in aros.size():
 		var q: Array = aros[j]
 		var ej := EJE if j < 2 else EJE2
-		if (q[1] as Vector2).distance_to(ej) > 4.5:
+		var fin := MOLE if j < 2 else FONDO
+		if (q[1] as Vector2).distance_to(ej) > 4.5 and float(q[0]) < fin - 36.0:      # nunca donde el eje ya tira del atleta
 			_sitios.append([float(q[0]) + 2.0, ej.lerp(ej * 2.0 - (q[1] as Vector2), 0.25), 2.1])
 
 ## Lo que hay a lo largo de un tramo: puertas de escombros, un rayo, una nebulosa y Precursores por el camino bueno
