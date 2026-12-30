@@ -3687,6 +3687,7 @@ var force_vault := false        # SALTO junto a una valla fina: vault también p
 
 ## Desde qué parte del esprint se va «a tope»: ahí solo salen pasavallas y reverso (el kong, manteniendo SALTO; los demás, más despacio o pedidos con su gesto).
 const A_TOPE := 0.82
+const REVERSO_CANTO := 0.22           # m de fondo mínimo para apoyar la mano del reverso
 const REVERSO_ALTO := 0.9            # m: desde la cintura ya no se pasa de lado, se pasa con reverso
 
 const REVERSO_CERCA := 1.3           # m de la cadera al muro a los que la mano ya lo toca (con lo que avanza mientras la planta)
@@ -3794,7 +3795,7 @@ func _try_vault() -> bool:
 	if vault_pref == "" and not gainer and not info.mount and spd > t.sprint_speed * A_TOPE and depth <= LONG_TOP:
 		# A TOPE solo los dos pasos que conservan el impulso: pasavallas y, si llega a la cintura, reverso. El kong, manteniendo SALTO (lanzándose de cabeza)
 		if kind != "Turn Vault":
-			kind = "Speed Vault" if h < REVERSO_ALTO else "Reverse Vault"
+			kind = "Speed Vault" if h < REVERSO_ALTO or depth < REVERSO_CANTO else "Reverse Vault"      # una barandilla no tiene canto donde plantar la mano
 			ideal = Vector2(0.25, 2.2)
 			speed_mult = 1.0
 	# Botón KONG: siempre un kong (nunca otro vault). Sin carrera, los pasos de impulso le dan la
@@ -6601,7 +6602,8 @@ func _vault_flip_exit() -> void:
 	var falta := float(vault.front) + float(vault.depth) + 0.36 - ObstacleSensor.flat(global_position - vault.p0).dot(dir)
 	if falta > 0.0:
 		var tc := falta / hs
-		vy = maxf(vy, minf((float(vault.top_y) + 0.03 - global_position.y) / tc + 0.5 * g * tc, 2.6))
+		# con margen y siempre hacia arriba: rozando la tapa, el cuerpo se quedaba pegado encima y el mortal no salía (kong manteniendo SALTO)
+		vy = maxf(vy, clampf((float(vault.top_y) + 0.12 - global_position.y) / tc + 0.5 * g * tc, 0.7, 2.6))
 	velocity = dir * hs + Vector3.UP * vy
 	facing = dir
 	var v := vault

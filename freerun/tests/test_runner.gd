@@ -653,6 +653,16 @@ func _run_at_obstacle(start: Vector3, stick: float, sprint: bool, jump_z: float)
 		st.pressed = st.pressed or i.jump_pressed, 200,
 		func(): return st.pressed and _f > 16 and player.state == PlayerController.State.GROUND)
 
+## El kong se pide como en el juego: SALTO mantenido mientras se llega corriendo (a tope, pulsar SALTO da pasavallas o reverso).
+func _kong_at_obstacle(start: Vector3, stick: float, sprint: bool) -> void:
+	await place(start, Vector3.FORWARD)
+	var st := {"v": false}
+	await run(func(i, f):
+		i.move = Vector2(0, stick); i.sprint = sprint
+		st.v = st.v or player.state == PlayerController.State.VAULT
+		i.kong_hold = f > 8 and not st.v, 200,
+		func(): return st.v and _f > 16 and player.state == PlayerController.State.GROUND)
+
 func t_speed_vault() -> void:
 	await _run_at_obstacle(Vector3(0, 0.1, 2), 0.8, false, -4.85)
 	check("Speed Vault: reconocido", "Speed Vault" in moves or "Step Vault" in moves, str(moves))
@@ -703,8 +713,8 @@ func t_kong_hands() -> void:
 	await place(Vector3(0, 0.1, -8), Vector3.FORWARD)
 	await run(func(i, f):
 		i.move = Vector2(0, 1.0); i.sprint = true
-		i.jump_pressed = not st.pressed and player.global_position.z <= -12.9
-		st.pressed = st.pressed or i.jump_pressed
+		st.pressed = st.pressed or player.state == PlayerController.State.VAULT
+		i.kong_hold = f > 8 and not st.pressed
 		if player.state == PlayerController.State.VAULT:
 			var sk: Skeleton3D = game.rig.human.skeleton
 			var bp := func(n: String) -> Vector3: return sk.global_transform * sk.get_bone_global_pose(sk.find_bone(n)).origin
@@ -831,7 +841,7 @@ func t_musica() -> void:
 	m.queue_free()
 
 func t_kong_vault() -> void:
-	await _run_at_obstacle(Vector3(0, 0.1, -8), 1.0, true, -12.9)
+	await _kong_at_obstacle(Vector3(0, 0.1, -8), 1.0, true)
 	check("Kong Vault: reconocido", "Kong Vault" in moves, str(moves))
 	check("Kong Vault: supera la caja", player.global_position.z < -15.0, "z %.2f" % player.global_position.z)
 	check("Kong Vault: conserva sprint", player.speed() > player.t.sprint_speed * 0.8, "vel %.2f" % player.speed())
@@ -866,8 +876,8 @@ func t_kong_vault() -> void:
 	var kb := {"p": false}
 	await run(func(i, f):
 		i.move = Vector2(0, 1.0); i.sprint = true
-		i.jump_pressed = not kb.p and player.global_position.z <= -12.9
-		kb.p = kb.p or i.jump_pressed
+		kb.p = kb.p or player.state == PlayerController.State.VAULT
+		i.kong_hold = f > 8 and not kb.p
 		i.flick = Vector2(0, -1) if player.state == PlayerController.State.VAULT and player.state_time > 0.1 and player.state_time < 0.13 else Vector2.ZERO
 		i.tuck = player.state == PlayerController.State.AIR and absf(player.tricks.total_pitch) < 4.5; i.jump_held = i.tuck, 240,
 		func(): return kb.p and _f > 30 and player.state == PlayerController.State.GROUND)
@@ -1908,8 +1918,8 @@ func t_new_controls() -> void:
 	st.p = false
 	await run(func(i, f):
 		i.move = Vector2(0, 1.0); i.sprint = true
-		i.vault_pressed = not st.p and player.global_position.z <= -12.9
-		st.p = st.p or i.vault_pressed
+		st.p = st.p or player.state == PlayerController.State.VAULT
+		i.kong_hold = f > 8 and not st.p                     # el kong, manteniendo SALTO
 		i.flick = Vector2(0, 1) if player.state == PlayerController.State.VAULT and player.state_time > 0.1 and player.state_time < 0.13 else Vector2.ZERO, 220,
 		func(): return st.p and _f > 30 and player.state == PlayerController.State.GROUND)
 	check("Combo Kong Vault → Frontflip (Kong Front)", "Kong Vault" in moves and "Kong Front" in moves, str(moves))
@@ -5760,7 +5770,7 @@ func t_kong_gainer_plancha() -> void:
 	r = await _move_case(Vector3(22, 0.1, -44.6), Vector3.FORWARD, func(i, f, st):
 		i.move = Vector2(0, 1); i.sprint = true
 		i.flip_press = 99
-		i.vault_pressed = player.global_position.z <= -48.0
+		i.kong_hold = f > 8 and player.state == PlayerController.State.GROUND and not st.done
 		if not st.done and player.state == PlayerController.State.VAULT and player.vault_progress() > 0.15:
 			i.flip_press = -2; st.done = true)
 	check("Kong + ATRÁS en el apoyo = kong gainer encima de la caja (%s %s z=%.2f)" % [r.moves, r.q, r.pos.z],

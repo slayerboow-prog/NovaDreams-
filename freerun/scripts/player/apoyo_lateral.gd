@@ -107,6 +107,8 @@ func llega(dt: float, spd: float) -> bool:
 	espera -= dt
 	if spd < 3.0 or p.intent.move.length() < 0.2:
 		espera = 0.0
+		p.jump_buffer = maxf(p.jump_buffer, 0.12)      # soltó el joystick o frenó: el mortal pedido sale igual, sin pisar el muro (antes no hacía nada)
+		p.flick_timer = maxf(p.flick_timer, 0.2)
 		return false
 	p.flick_timer = maxf(p.flick_timer, 0.2)
 	var d := p.horizontal_velocity().normalized()
