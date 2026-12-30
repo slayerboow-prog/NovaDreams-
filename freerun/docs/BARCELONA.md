@@ -50,3 +50,13 @@ Se entra con `BcnRun.entrar(game, "forum")`. Datos en `assets/barcelona/forum/`;
 Fuente añadida: Institut Cartogràfic i Geològic de Catalunya, CC BY 4.0 (se cita en pantalla junto a OpenStreetMap).
 
 Pruebas del atleta en la última versión (piloto automático que esquiva con rayos): súper tobogán de 887 m completo en 80,7 s de juego, 0 golpes, sus 4 saltos y 111 de 140 anillas; el de 900 m en 84,5 s, 0 golpes, 2 saltos y 122 de 145; La Placa en 9,4 s sin golpes; colectores completos con 4 y 5 golpes. Entradas al mar 14 de 14; muros 0 dentro de edificios y 0 caídas en 100 carreras; sectores sin huecos en 802 puntos; ascensores 4 de 5 (el de La Placa deja al atleta sobre la pendiente y resbala). Pozos: baja andando 2 de 5 (se atasca a media rampa en los profundos); la placa de salida funciona. Sin probar en iPhone ni con mando real.
+
+## Pase de gráficos (luz y texturas)
+
+- Luz de día con más contraste: sol cálido más fuerte, luz ambiente más baja y fría, menos resplandor y menos niebla.
+- Copa de los árboles redibujada a 1024 px (antes 512 con bordes en escalera).
+- Cables de calle finos (3,6 cm) y gris grafito en vez de barras negras de 6 cm.
+- Panot con el dibujo suavizado según la distancia; fachadas con grano fino de cerca.
+- En ordenador se activa suavizado de bordes (MSAA) al entrar al mapa y se devuelve al salir; en móvil no.
+- Tejados, césped y hormigón menos quemados por el sol.
+- Pendiente: el Fòrum sigue viéndose pálido; no hay prueba en iPhone.
