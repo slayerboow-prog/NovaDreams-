@@ -12,6 +12,8 @@ var jugador: PlayerController
 var fijo := -1.0                 # para las pruebas: parpadeo puesto a mano (0–1)
 var gesto_fijo: Variant = null   # para las pruebas y las escenas: [boca, sonrisa, cejas, ceño]
 var sitio: Variant = null        # para las escenas: punto del mundo al que mirar
+var generico := false            # el atleta de todos: cara por medidas, sin gestos calcados
+var cejas: ShaderMaterial
 var a_camara := true             # quieto, a ratos mira a la cámara (el compañero no: no es quien juega)
 var vuelta := 1.0                # cuánto acompaña la cabeza al mirar a un sitio (el resto lo hacen los ojos)
 var parpadeo := 0.0
@@ -79,6 +81,63 @@ static func crear(sk: Skeleton3D, p: ShaderMaterial, o: ShaderMaterial, e: Shade
 	sk.add_child(x)
 	x._boca(sk)
 	return x
+
+## La cara del atleta de todos: no trae gestos calcados de nadie; boca, párpados, cejas y ojos se mueven por medidas de su
+## cabeza (shaders/atleta_cara.gdshaderinc). Habla, parpadea y mira igual que la otra: misma lógica, mismas órdenes.
+static func crear_gen(sk: Skeleton3D, p: ShaderMaterial, o: ShaderMaterial, e: ShaderMaterial, c: ShaderMaterial) -> AtletaMirada:
+	var h := sk.find_bone("Head")
+	if h < 0 or p == null or o == null:
+		return null
+	var x := AtletaMirada.new()
+	x.name = "Mirada"
+	x.generico = true
+	x.piel = p
+	x.ojos = o
+	x.pestanas = e
+	x.cejas = c
+	x._h = h
+	x._az.seed = 11
+	sk.add_child(x)
+	x._boca_gen(sk)
+	return x
+
+func _boca_gen(sk: Skeleton3D) -> void:
+	var at := BoneAttachment3D.new()
+	at.name = "Boca"
+	at.bone_name = "Head"
+	sk.add_child(at)
+	_dientes = ShaderMaterial.new()
+	_dientes.shader = load("res://shaders/atleta_dientes.gdshader")
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var arco := func(x: float) -> float: return 0.1575 - 14.0 * x * x - 6000.0 * x * x * x * x
+	for cual in 2:
+		var hoja := func(u: float, v: float) -> Vector3:
+			var x := lerpf(-0.024, 0.024, u)
+			var y := lerpf(1.7625, 1.7512, v) if cual == 0 else lerpf(1.7508, 1.7405, v)
+			return Vector3(x, y, arco.call(x) - 0.0015 * cual)
+		_red(st, 28, 6, hoja, Vector2(cual, 0), true)
+	var len := func(u: float, v: float) -> Vector3:
+		var an := (u - 0.5) * PI * 1.25
+		var r := 0.0175 * sqrt(maxf(1.0 - pow(maxf(v - 0.45, 0.0) / 0.55, 2.4), 0.0))
+		var y := 1.7445 + 0.0055 * cos(an) * pow(maxf(1.0 - pow(v, 5.0), 0.0), 0.5) + 0.0028 * sin((1.0 - v) * PI * 0.6)
+		return Vector3(sin(an) * r, y, 0.106 + 0.044 * v)
+	_red(st, 12, 12, len, Vector2(2, 0), true)
+	var fon := func(u: float, v: float) -> Vector3:
+		var a := u * TAU
+		var r := sqrt(maxf(1.0 - v * v, 0.0))
+		return Vector3(cos(a) * 0.029 * r, 1.748 + sin(a) * 0.024 * r, 0.143 - 0.050 * v)
+	_red(st, 16, 4, fon, Vector2(3, 0), false)
+	st.index()
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = _dientes
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.transform = sk.get_bone_global_rest(_h).affine_inverse()
+	mi.visible = false
+	at.add_child(mi)
+	_mallas.append(mi)
 
 func capas(c: int) -> void:
 	for m in _mallas:
@@ -246,6 +305,18 @@ func _process_modification() -> void:
 			m.set_shader_parameter("labios", labios)
 			m.set_shader_parameter("suelta", suelta)
 			m.set_shader_parameter("pomulo", clampf(son * 1.9, 0.0, 1.15))
+	if generico:
+		var morro := 0.0
+		for k in 6: morro += formas[k] * BocaHabla.MORRO[k] / 1.40
+		var gg := Vector4(clampf(hueco, 0.0, 26.0), clampf(son * 1.9, 0.0, 1.2), clampf(maxf(morro, labios.x), 0.0, 1.2), labios.w)
+		for m: ShaderMaterial in [piel, pestanas, cejas, ojos]:
+			if m == null: continue
+			m.set_shader_parameter("a_reposo", a)
+			m.set_shader_parameter("de_reposo", de)
+			m.set_shader_parameter("hay_cara", 0.0 if lejos else 1.0)
+			m.set_shader_parameter("parpadeo", par)
+			m.set_shader_parameter("cara", cara)
+			m.set_shader_parameter("gen", gg)
 	var abre := not lejos
 	for m in _mallas:
 		m.visible = abre
