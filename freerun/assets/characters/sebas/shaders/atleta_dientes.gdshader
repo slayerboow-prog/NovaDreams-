@@ -71,8 +71,16 @@ void fragment() {
 		ru = 0.32;
 	} else { c = mix(vec3(0.120, 0.036, 0.036), vec3(0.24, 0.062, 0.068), smoothstep(0.016, 0.024, lx)); ru = 0.7; }
 	luz *= tipo < 1.5 ? mix(1.0, 0.62, max(fiera.x, fiera.y)) * mix(1.0, 0.50, max(fiera.x, fiera.y) * smoothstep(0.008, 0.021, lx)) : mix(1.0, 0.45, fiera.y);      // la boca es un hueco: los de los lados quedan a la sombra
+	// El esmalte dentro de la boca no es blanco de anuncio: está a la sombra de los labios y nunca brilla más que la piel de alrededor.
+	if (tipo < 1.5) { c *= mix(0.60, 0.80, max(risa, fiera.x)); luz = min(luz, 0.86); }
 	ALBEDO = c * luz;
-	EMISSION = c * luz * 0.38 * (tipo > 2.5 ? mix(0.7, 1.3, smoothstep(0.016, 0.024, lx)) : (tipo > 1.5 ? 1.3 : 1.0));      // la boca no refleja el cielo: sólo un poco de luz que rebota dentro
+	EMISSION = c * luz * (tipo < 1.5 ? 0.20 : 0.38) * (tipo > 2.5 ? mix(0.7, 1.3, smoothstep(0.016, 0.024, lx)) : (tipo > 1.5 ? 1.3 : 1.0));      // la boca no refleja el cielo: sólo un poco de luz que rebota dentro
 	ROUGHNESS = ru;
-	SPECULAR = tipo > 2.5 ? 0.0 : 0.3 * luz * mix(1.0, brillo, risa);
+	SPECULAR = tipo > 2.5 ? 0.0 : (tipo < 1.5 ? 0.13 : 0.3) * luz * mix(1.0, brillo, risa);
+}
+// La boca es un hueco: la luz directa (el sol, un foco) casi no entra. Sin esto, a pleno sol los dientes salían blancos como
+// una bombilla. Entra una parte pequeña, sin brillo duro, y nunca más que un tope.
+void light() {
+	float n = max(dot(NORMAL, LIGHT), 0.0);
+	DIFFUSE_LIGHT += min(ATTENUATION * LIGHT_COLOR * n * 0.22, vec3(0.55));
 }

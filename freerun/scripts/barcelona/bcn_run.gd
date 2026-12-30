@@ -186,11 +186,9 @@ static func ambiente() -> Environment:
 	var n := BcnDistrito.noche
 	var e := Environment.new()
 	var m := PanoramaSkyMaterial.new()
-	var ligero := BcnDistrito.DIR + "mat/cielo_m.jpg"      # móvil: el mismo cielo en JPG (pesa la décima parte); si es de noche y no hay otro, también
-	var hdr := BcnDistrito.DIR + ("mat/cielo_noche.hdr" if n else "mat/cielo.hdr")
-	var usa_ligero := ResourceLoader.exists(ligero) and (Settings.is_mobile() or not ResourceLoader.exists(hdr))
-	m.panorama = load(ligero if usa_ligero else hdr)
-	m.energy_multiplier = (0.5 if n else 1.75) if usa_ligero else (0.55 if n else 1.05)
+	var c := BcnDistrito.cielo()
+	m.panorama = c[0]
+	m.energy_multiplier = c[1]
 	var sk := Sky.new()
 	sk.sky_material = m
 	sk.radiance_size = Sky.RADIANCE_SIZE_128

@@ -126,9 +126,9 @@ static func _especial(n: String) -> Material:
 		"vitral_n": return _sombreador("vitral", {"claro": 1.0})
 		"chapa": return _sombreador("chapa", {"modo": 0})
 		"c_pintura", "c_cristal", "c_piezas", "c_piloto", "c_sombra":
-			return _sombreador("coche_" + n.substr(2), {} if n == "c_sombra" else {"cielo": load(DIR + ("mat/cielo_noche.hdr" if noche else "mat/cielo.hdr")), "fuerza_cielo": 0.55 if noche else 1.05, "aire": Vector3(0.24, 0.23, 0.30) if noche else Vector3(0.80, 0.82, 0.88)})
+			return _sombreador("coche_" + n.substr(2), {} if n == "c_sombra" else {"cielo": cielo()[0], "fuerza_cielo": cielo()[1], "aire": Vector3(0.24, 0.23, 0.30) if noche else Vector3(0.80, 0.82, 0.88)})
 		"aigua", "solar":
-			return _sombreador(n, {"ruido": ruido, "cielo": load(DIR + ("mat/cielo_noche.hdr" if noche else "mat/cielo.hdr")), "fuerza_cielo": 0.55 if noche else 1.05, "aire": Vector3(0.24, 0.23, 0.30) if noche else Vector3(0.80, 0.82, 0.88)})
+			return _sombreador(n, {"ruido": ruido, "cielo": cielo()[0], "fuerza_cielo": cielo()[1], "aire": Vector3(0.24, 0.23, 0.30) if noche else Vector3(0.80, 0.82, 0.88)})
 		"cl_ladrillo", "cl_suelo", "cl_metal", "cl_tubo", "cl_aviso", "cl_madera", "cl_tapa", "cl_luz", "cl_tobo":
 			var k := ["cl_ladrillo", "cl_suelo", "cl_metal", "cl_tubo", "cl_aviso", "cl_madera", "cl_tapa", "cl_luz", "cl_tobo"].find(n)
 			return _sombreador("cloaca", {"tipo": k, "ruido": ruido, "ta": load(FOTO + ("hormigon_c.jpg" if k == 1 else "ladrillo_c.jpg"))})
@@ -223,6 +223,7 @@ static func suelta_materiales() -> void:
 
 func monta(quien: Node3D) -> void:
 	atleta = quien
+	_fdet_c.clear(); _hay_det.clear()
 	man = _json(lugar + "distrito.json")
 	_mapa = Vector3(man.mapa[0], man.mapa[1], man.mapa[2])
 	for s in man.sectores:
@@ -303,7 +304,15 @@ func _dist(k: Vector2i, p: Vector3) -> float:
 static func _ruta(n: String) -> String:
 	return lugar + n + (".scn" if ResourceLoader.exists(lugar + n + ".scn") else ".glb")
 
-## Datos de un sector o del distrito. En los paquetes de móvil van comprimidos (.json.gz): ocupan la cuarta parte.
+## Cielo fotografiado y su fuerza, para el fondo y para los reflejos (coches, mar y placas). El móvil lleva solo el JPG ligero
+static func cielo() -> Array:
+	var ligero := DIR + "mat/cielo_m.jpg"
+	var hdr := DIR + ("mat/cielo_noche.hdr" if noche else "mat/cielo.hdr")
+	if ResourceLoader.exists(ligero) and (Settings.is_mobile() or not ResourceLoader.exists(hdr)):
+		return [load(ligero), 0.5 if noche else 1.75]
+	return [load(hdr), 0.55 if noche else 1.05]
+
+## Datos de un sector o del distrito. En los paquetes van comprimidos (.json.gz): ocupan la cuarta parte.
 static func _json(f: String) -> Variant:
 	if FileAccess.file_exists(f + ".gz"):
 		return JSON.parse_string(FileAccess.get_file_as_bytes(f + ".gz").decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP).get_string_from_utf8())
@@ -312,12 +321,23 @@ static func _json(f: String) -> Variant:
 var _movil := Settings.is_mobile()
 var _monu := {}                         # sectores con un monumento (la Catedral, el Pont del Bisbe…)
 ## El detalle de un sector. En el móvil hay una versión más ligera (sin barrotes ni molduras pequeñas); si no está, la completa.
+## Qué fichero de detalle tiene cada sector y si existe. Se mira UNA vez por sector: `reparte` pasa diez veces por segundo por
+## todos los sectores y antes preguntaba cada vez al disco (dos consultas por sector), que en el navegador del móvil es lento.
+var _fdet_c := {}                          # sector -> ruta
+var _hay_det := {}                         # sector -> bool
 func _fdet(k: Vector2i) -> String:
+	if _fdet_c.has(k):
+		return _fdet_c[k]
+	var f := ""
 	if _movil:
 		var m := lugar + "s_%d_%d_mov.glb" % [k.x, k.y]
 		if ResourceLoader.exists(m):
-			return m
-	return _ruta("s_%d_%d_det" % [k.x, k.y])
+			f = m
+	if f == "":
+		f = _ruta("s_%d_%d_det" % [k.x, k.y])
+	_fdet_c[k] = f
+	_hay_det[k] = ResourceLoader.exists(f)
+	return f
 
 ## Reparte sectores alrededor de p. ya: todo de golpe (al entrar o al reaparecer lejos)
 func reparte(p: Vector3, ya := false) -> void:
@@ -336,8 +356,8 @@ func reparte(p: Vector3, ya := false) -> void:
 		var lejos_ := 1.9 if _movil and _monu.has(k) else 1.0      # los monumentos conservan su detalle desde más lejos también en el móvil
 		if d < (DENTRO_MOVIL if _movil else DENTRO) * lejos_ and not detalle.has(k):
 			if ya:
-				_pon(k, load(f) if ResourceLoader.exists(f) else null)
-			elif not _pide.has(k) and ResourceLoader.exists(f):
+				_pon(k, load(f) if _hay_det[k] else null)
+			elif not _pide.has(k) and _hay_det[k]:
 				ResourceLoader.load_threaded_request(f)
 				_pide[k] = true
 		elif d > (FUERA_MOVIL if _movil else FUERA) * lejos_ and detalle.has(k):
