@@ -33,6 +33,8 @@ var _velo: ColorRect
 var _humano_antes: HumanModel            # el aspecto que traía el jugador (se le devuelve al salir)
 var sebas: Companero                     # Sebastián, que viene contigo
 var titulo: TituloCine                   # rótulos de película
+var pelicula: Pelicula                   # el director de las escenas de película
+var _luz_cara: OmniLight3D
 var _velo_a := 0.0
 var _at := {}                            # aterrizaje de película en curso
 const T_MORTAL := 0.82                  # lo que tarda el mortal de entrada del atleta, con un pelo de margen
@@ -59,7 +61,11 @@ func _nombre() -> String:
 	return "EL SALTO ENTRE UNIVERSOS"
 
 func _texto() -> String:
-	return SaltoGuion.TEXTO
+	# frases todavía sin aprobar: se prueban desde una carpeta que no se sube ni se exporta
+	var extra := ""
+	if FileAccess.file_exists("res://_privado/escenas_sin_aprobar.txt"):
+		extra = "\n" + FileAccess.get_file_as_string("res://_privado/escenas_sin_aprobar.txt")
+	return SaltoGuion.TEXTO + extra
 
 func _mundos() -> Array[String]:
 	var e := ENTRES.duplicate()
@@ -250,6 +256,7 @@ func _crea(k: String) -> Dimension:
 
 ## Levanta el mundo siguiente detrás del cristal, en su propio espacio, y cuelga el portal en su sitio (todavía cerrado)
 func _prepara() -> void:
+	SaltoSonido.ambiente(game, orden[n] if n < orden.size() else "")       # lo que se oye en este mundo
 	sig = null
 	portal = null
 	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -287,9 +294,16 @@ func _pon_destello() -> void:
 	_capa.add_child(_velo)
 	titulo = TituloCine.new()
 	_capa.add_child(titulo)
+	pelicula = Pelicula.new()
+	pelicula.run = self
+	_capa.add_child(pelicula)
 
 func _teardown() -> void:
 	SaveData.save()
+	SaltoSonido.calla(game)
+	if is_instance_valid(pelicula) and pelicula.activa:
+		pelicula._fin = Callable()
+		pelicula._acaba(true)
 	player.guia = Vector3.INF
 	if game.get_tree().physics_frame.is_connected(_antes_de_mover):
 		game.get_tree().physics_frame.disconnect(_antes_de_mover)
@@ -366,6 +380,8 @@ func tick(dt: float) -> void:
 	var p: Vector3 = player.global_position
 	var lp := p - act.position
 	_velo_a = 0.0
+	pelicula.tick(dt)
+	SaltoSonido.agacha(charla.hablando(), dt)
 	act.vive(dt, lp, self)
 	if is_instance_valid(sebas):
 		# cae a tu lado y a la vez que tú: en El Entre y al llegar del cielo a un mundo (si fuera con retraso, se quedaría colgado)
@@ -389,7 +405,7 @@ func tick(dt: float) -> void:
 		_fall()
 	if _fin_t >= 0.0 and not _hecho:
 		_fin_t += dt
-		if _fin_t > 2.0 and not charla.hablando():
+		if _fin_t > 2.0 and not charla.hablando() and not pelicula.activa:
 			_acaba()
 
 func _mira_portal(p: Vector3) -> void:
@@ -521,6 +537,32 @@ func camara(pos: Vector3, mira: Vector3, fov: float, rap: float, dt: float, lade
 		cine.global_transform.basis = cine.global_transform.basis.orthonormalized().slerp(b.orthonormalized(), k)
 	cine.fov = lerpf(cine.fov, fov, k)
 
+## Coloca la cámara de cine de golpe (un corte): la usa el director de las escenas
+func camara_plano(pos: Vector3, mira: Vector3, fov: float, ladeo := 0.0) -> void:
+	if not _cine:
+		cine.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		cine.make_current()
+		_cine = true
+	# la luz de las caras: la cámara del juego lleva la suya; la de cine, esta (a un lado y algo alta, como una principal suave)
+	if _luz_cara == null:
+		_luz_cara = OmniLight3D.new()
+		_luz_cara.shadow_enabled = false
+		_luz_cara.omni_range = 16.0
+		_luz_cara.omni_attenuation = 0.5
+		_luz_cara.light_color = Color(1.0, 0.94, 0.86)
+		_luz_cara.light_specular = 0.25
+		_luz_cara.light_energy = 1.5
+		_luz_cara.light_cull_mask = 2
+		_luz_cara.position = Vector3(0.9, 0.55, 0.2)
+		cine.add_child(_luz_cara)
+	_yaw_fijo = true
+	cine.global_position = pos
+	var d := mira - pos
+	if d.length() > 0.01:
+		var arriba := Vector3.FORWARD if absf(d.normalized().y) > 0.96 else Vector3.UP
+		cine.global_transform.basis = Basis.looking_at(d.normalized(), arriba) * Basis(Vector3.BACK, ladeo)
+	cine.fov = fov
+
 ## Devuelve la imagen a la cámara del juego, colocada ya detrás del atleta
 func camara_fuera() -> void:
 	_yaw_fijo = false
@@ -614,6 +656,8 @@ func aterriza_en(suelo_y: float, mat: String, polvo: Color, brilla: bool) -> voi
 	_at = {"fase": "cae", "t": 0.0, "suelo": suelo_y, "antes": player.poderes.caida, "lado": 1.0 if cruces % 2 == 0 else -1.0, "mat": mat, "polvo": polvo, "brilla": brilla}
 	if not player.has_method("entrada_heroe"):
 		player.poderes.caida = true                 # sin la entrada de héroe del atleta, la caída la aguanta el suelo
+	elif "caida_libre" in player:
+		player.set("caida_libre", true)                # llega cayendo: con la postura de caída y la entrada de héroe del atleta
 
 func _fin_aterrizaje() -> void:
 	_suelta_mando()

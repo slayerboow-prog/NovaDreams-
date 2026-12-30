@@ -17,6 +17,7 @@ var cuerpo: PlayerController
 var rig: BodyRig
 var rotulo: Label3D
 var mirada: AtletaMirada
+var en_escena := false                   # lo dirige una escena de película
 var cuadros: Array = []                  # lo que ha hecho el jugador: {t, s, p, r, pv, b, j, h, g}
 var _nombres: Array = []
 var _reloj := 0.0
@@ -309,7 +310,7 @@ func vive(dt: float, cayendo: bool) -> void:
 		c = _mezcla(c, _reposo, smoothstep(0.0, 1.0, _para))
 		var hacia := p - x.origin
 		hacia.y = 0.0
-		if hacia.length() > 0.6:
+		if hacia.length() > 0.6 and not en_escena:        # en una escena de película no se vuelve entero: lo dirige el director
 			var mira := Basis.looking_at(hacia.normalized().lerp(-x.basis.z, 0.45).normalized(), Vector3.UP)
 			x.basis = x.basis.orthonormalized().slerp(mira, smoothstep(0.0, 1.0, _para) * 0.9)
 	_pon(c, x)

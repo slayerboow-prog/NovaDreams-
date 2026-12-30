@@ -20,6 +20,14 @@ const OBRA := {
 	"pintada": ["wood", Vector3(1.0, 1.0, 1.0), 0.95, 0.60, 0.7, 0.0, 0.0, 0.70, 0.0, 1.0, 0.50],
 	"tela": ["plaster", Vector3(1.0, 1.0, 1.0), 0.95, 0.90, 0.35, 0.0, 0.0, 1.0, 0.0, 0.0, 0.85],
 	"hierro": ["wood", Vector3(0.10, 0.11, 0.125), 0.95, 0.60, 0.4, 0.0, 0.0, 0.50, 0.6, 0.0, 0.00],
+	# la ciudad de verdad (fotos CC0 de ambientCG): terrado de adoquín mojado, fachada pintada, medianera desconchada, chapa…
+	"teja": ["teja", Vector3(1.0, 0.92, 0.86), 0.10, 0.42, 1.2, 0.0, 0.55, 0.62, 0.0, 0.0, 0.10],
+	"fachada": ["fachada", Vector3(1.0, 1.0, 1.0), 0.20, 0.30, 0.9, 0.0, 0.0, 0.95, 0.0, 0.0, 0.20],
+	"medianera": ["medianera", Vector3(1.0, 1.0, 1.0), 0.10, 0.20, 1.2, 0.0, 0.0, 1.0, 0.0, 0.0, 0.05],
+	"chapa": ["chapa", Vector3(0.80, 0.84, 0.90), 0.40, 0.55, 1.8, 0.0, 0.25, 0.42, 0.75, 0.0, 0.00],
+	"hormigon": ["hormigon", Vector3(0.92, 0.92, 0.92), 0.50, 0.28, 0.9, 0.0, 0.50, 0.70, 0.0, 0.0, 0.15],
+	"asfalto": ["asfalto", Vector3(0.80, 0.80, 0.86), 0.40, 0.30, 1.0, 0.0, 0.75, 0.50, 0.0, 0.0, 0.10],
+	"metalp": ["metalp", Vector3(0.75, 0.78, 0.84), 0.50, 0.70, 0.6, 0.0, 0.20, 0.38, 0.85, 0.0, 0.20],
 }
 const HIELO := {"hielo": 0.12, "glaciar": 0.55, "nieve": 1.0}
 const SIN_SOMBRA_D := ["luz", "signo", "baldosa", "nieve"]

@@ -144,7 +144,7 @@ func _page(d: int) -> void:
 const RUINAS_LISTA := true
 
 func _ruinas_n() -> int:
-	return 3 if RUINAS_LISTA else 0        # La caída de la tarde, El salto entre universos y las Ruinas
+	return 4 if RUINAS_LISTA else 0        # La caída de la tarde, El salto entre universos, No hagas ruido y las Ruinas
 
 func _pages() -> int:
 	if screen in ["challenges", "comp", "train"]:
@@ -176,6 +176,10 @@ func _build_cards() -> void:
 					if ui.game: Companero.con_sebas(ui, func(): SaltoRun.entrar(ui.game)))
 				sc.foot = SaltoRun.resumen()
 				sc.tooltip_text = "Barcelona · el primer portal"
+				var gc := _card("NO HAGAS\nRUIDO", KitUI.CYAN, "sigilo", func():
+					if ui.game: Companero.con_sebas(ui, func(): SigiloRun.entrar(ui.game)))
+				gc.foot = SigiloRun.resumen()
+				gc.tooltip_text = "Barcelona · los saqueadores"
 				var rc := _card("RUINAS\nOLVIDADAS", KitUI.YEL, "ruinas", _ruins_cb())
 				rc.foot = RuinasRun.resumen()
 				rc.tooltip_text = "El Foro dormido"

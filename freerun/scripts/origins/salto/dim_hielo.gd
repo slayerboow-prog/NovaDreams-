@@ -14,6 +14,7 @@ var _alud: Node3D
 var _atras := 0.0                         # s que le quedan al plano mirando atrás
 var _nieve: CPUParticles3D
 var _r := RandomNumberGenerator.new()
+var vida: VidaMundo
 
 func levanta() -> void:
 	titulo = "EL HIELO"
@@ -30,6 +31,9 @@ func levanta() -> void:
 	controles = [[Vector3(0, Y0 + 0.05, -3.0), Vector3.FORWARD], [Vector3(0, Y1 + 0.05, -60.0), Vector3.FORWARD], [Vector3(0, Y2 + 0.05, -126.0), Vector3.FORWARD]]
 	_r.seed = 20270102
 	o = DimObra.new(self)
+	vida = VidaMundo.new()
+	add_child(vida)
+	vida.monta(20270103)
 	# el río: rellano, cuesta, rellano, cuesta, rellano y el trampolín del final
 	o.b(-7.0, Y0 - 2.0, -8.0, 7.0, Y0, 14.0, "hielo")
 	_cuesta(-8.0, -58.0, Y0, Y1)
@@ -53,9 +57,16 @@ func levanta() -> void:
 	# témpanos sueltos en el cauce (se saltan o se rodean)
 	for q in [[-2.6, -24.0, 1.3], [2.9, -38.0, 1.6], [-3.4, -50.0, 1.1], [3.2, -96.0, 1.4], [-2.2, -108.0, 1.7], [1.2, -117.0, 1.0]]:
 		var sy := _suelo(q[1])
-		o.roca(Vector3(q[0], sy + 0.42, q[1]), Vector3(q[2] * 1.5, 0.95, q[2] * 1.3), "glaciar", q[1], true, Color.WHITE, 3)
+		o.roca(Vector3(q[0], sy + 0.42, q[1]), Vector3(q[2] * 1.5, 0.95, q[2] * 1.3), "glaciar", q[1], true, Color.WHITE, 6)
 	for p: Array in PUERTAS:
 		_puerta(p[0], p[1])
+		# a cada lado de la puerta, un fuego frío que no se ha apagado en siglos, y los estandartes helados de los Titanes
+		for sx: float in [-5.2, 5.2]:
+			vida.brasero(o, Vector3(sx, float(p[1]), float(p[0]) + 2.6), Color(0.45, 0.85, 1.0), 1.2, "titan", "titan")
+			vida.estandarte(Vector3(sx * 0.85, float(p[1]) + 6.2, float(p[0]) + 1.02), 3.8, 1.7, Color(0.10, 0.20, 0.42))
+	vida.bandada(Vector3(64.0, 70.0, -78.0), 30.0, 10, Color(0.9, 0.95, 1.0), 2.0)      # aves blancas alrededor de la cabeza de la estatua
+	vida.bandada(Vector3(-20.0, 16.0, -100.0), 18.0, 6, Color(0.9, 0.95, 1.0), 1.0)
+	vida.motas(40, Color(0.75, 0.92, 1.0, 0.7), 0.045, Vector3(16, 8, 16), 0.15)          # escarcha que brilla en el aire
 	_estatua()
 	_lejos()
 	tris = o.acaba()
@@ -83,7 +94,7 @@ func _cuesta(z0: float, z1: float, y0: float, y1: float) -> void:
 	o.caja(c, Vector3(14.0, 2.0, sqrt(largo * largo + (y1 - y0) * (y1 - y0)) + 0.05), "hielo", true, Color.WHITE, bs)
 
 func _pared(c: Vector3, t: Vector3, choca := true) -> void:
-	o.roca(c, t, "glaciar", c.z + c.x, false, Color.WHITE, 4)
+	o.roca(c, t, "glaciar", c.z + c.x, false, Color.WHITE, 7)
 	if choca:
 		o.forma(c, CiudadObra._box(Vector3(t.x * 0.86, t.y, t.z)), Transform3D(Basis(), c), false)
 
@@ -193,6 +204,7 @@ func rehace() -> void:
 	_alud.visible = false
 
 func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
+	vida.vive(dt, p)
 	_nieve.position = Vector3(p.x, p.y + 9.0, p.z - 6.0)
 	for q: Array in PUERTAS:
 		if p.z < float(q[0]) + 16.0 and p.z > float(q[0]) + 3.0:

@@ -31,3 +31,10 @@ func _compone() -> void:
 		(OriginsRun.active as SaltoRun).sebas.decir(String(l[1]), minf(_dura - 0.5, String(l[1]).length() * 0.075))
 	if l.size() > 1 and String(l[0]) == "MÁXIMO" and is_instance_valid(AtletaMirada.mio):
 		AtletaMirada.mio.decir(String(l[1]), minf(_dura - 0.5, String(l[1]).length() * 0.075))
+
+## En una escena de película no hay caja ni retrato: los subtítulos los pone el director (Pelicula), sobre sus bandas
+func _draw() -> void:
+	var r := OriginsRun.active
+	if r is SaltoRun and is_instance_valid((r as SaltoRun).pelicula) and (r as SaltoRun).pelicula.activa and _pres.is_empty():
+		return
+	super._draw()
