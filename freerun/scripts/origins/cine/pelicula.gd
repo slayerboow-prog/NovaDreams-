@@ -289,14 +289,13 @@ func _cubre(p: Dictionary, real: float) -> void:
 	_actua(quien, texto, p.get("miran"), "", String(l[2]) if l.size() > 2 else "", int(_cov.get("n", 0)) if not _cov.is_empty() else 0)
 	if quien != "" and (quien != String(_cov.quien) or texto != String(_cov.get("texto", ""))):
 		var cambia_quien := quien != String(_cov.quien)
+		_capturas(quien, texto, String(l[2]) if l.size() > 2 else "")
 		_cov.quien = quien
 		_cov["texto"] = texto
 		if cambia_quien or float(_cov.t) > 5.0:
 			_cov.n = int(_cov.n) + 1
 			_cov.t = 0.0
 			var n := int(_cov.n)
-			if cambia_quien:
-				_capturas(quien)
 			var v := 1 if n % 3 == 0 or texto.length() > 110 else 0     # dos planos medios por cada primer plano; lo importante, de cerca
 			_cov["lt"] = 0.0
 			_cov["reac"] = []
@@ -320,6 +319,7 @@ func _cubre(p: Dictionary, real: float) -> void:
 		_cov.a = (d.a as Callable).call()
 		_cov["mm"] = 35.0
 	_cov.t = float(_cov.t) + real
+	_sigue_capturas(quien)
 	_cov["lt"] = float(_cov.get("lt", 0.0)) + real
 	var rc: Array = _cov.get("reac", [])
 	if rc.size() == 3 and float(_cov.lt) > float(rc[2]) * 0.48 and float(_cov.lt) < float(rc[2]) * 0.48 + 1.9:
@@ -484,9 +484,41 @@ func _reaccion(texto: String) -> Array:
 		return [0.0, 0.0, 0.1, 0.35]
 	return [0.0, 0.18, 0.15, 0.0]
 
-## Capturas de actores para la conversación: quien habla explica con las manos, quien escucha atiende y contesta con
-## algún gesto. De cuerpo entero, cada uno en su sitio y vuelto hacia el otro.
-func _capturas(quien: String) -> void:
+## La dirección de actores de las escenas escritas: por cada frase, [lo que hace quien la dice, lo que hace quien la oye].
+## Se elige por lo que muestra de verdad cada captura (su ficha en el catálogo), no por su nombre.
+const ACTOS := {"s_demo": [
+	["senala_y_avisa", "espera"],            # «No te muevas. Mira al fondo.»: avisa y señala
+	["idle_talking", "idle_listening"],      # «Lo estoy mirando. Dime que es una montaña.»
+	["reject", "habla_escucha"],             # «Las montañas no tienen manos.»: las manos por delante, que no
+	["confused", "espera"],                  # «¿Está vivo?»: la mano a la cabeza, sin entender
+	["encoge_hombros", "idle_listening"],    # «No lo sé…»: se encoge de hombros, y luego explica
+	["idle_talking", "habla_escucha"],       # «Pues tu cuento mide trescientos metros.»
+	["habla_explica", "espera"],             # «Y lleva ahí desde antes de que hubiera nadie…»
+	["idle_talking", "espera"],              # «¿Tienes miedo?»
+	["habla_explica", "idle_listening"],     # «Mucho. Pero de pequeño…»: lo cuenta despacio
+	["idle_talking", "habla_escucha"],       # «Entonces vamos a verlo de cerca.»
+	["confused", "espera"],                  # «¿Así, sin plan?»
+	["encoge_hombros", "rie"]]}              # «El plan es no caernos.»: y el otro se ríe
+
+## Qué captura le toca a una frase que no tiene dirección escrita: según lo que dice
+func _elige(texto: String, gesto: String, antes: String) -> String:
+	var t := texto.to_lower()
+	if t.contains("no lo sé") or t.contains("no sé") or t.contains("ni idea"):
+		return "encoge_hombros"
+	if gesto == "alegre" and texto.length() < 40:
+		return "rie"
+	if t.contains("mira") and texto.contains("!"):
+		return "senala_y_avisa"
+	if t.begins_with("no ") or t.begins_with("no,") or t.begins_with("no."):
+		return "reject"
+	if texto.contains("?") and texto.length() < 45:
+		return "confused"
+	# lo demás: hablar, alternando la manera para no repetir el mismo gesto dos veces seguidas
+	return "idle_talking" if antes == "habla_explica" else "habla_explica"
+
+## Capturas de actores para la conversación: cada frase lleva el gesto que le corresponde; quien escucha, el suyo.
+## De cuerpo entero, cada uno en su sitio y vuelto hacia el otro.
+func _capturas(quien: String, texto: String, gesto: String) -> void:
 	if _acto_j == null or not is_instance_valid(run.sebas) or not run.sebas.has_method("actua"):
 		return
 	var habla_j := quien == "MÁXIMO" or quien == "TÚ"
@@ -495,19 +527,54 @@ func _capturas(quien: String) -> void:
 	if not _cov.has("pj"):
 		_cov["pj"] = j()
 		_cov["ps"] = s()
+		_cov["cj"] = ""
+		_cov["cs"] = ""
 	var pj: Vector3 = _cov.pj
 	var ps: Vector3 = _cov.ps
 	var hacia := ps - pj
 	hacia.y = 0.0
 	if hacia.length() < 0.3:
 		return
+	var escrita: Array = ACTOS.get(run.charla._id, [])
+	var k: int = run.charla._n
+	var dice := ""
+	var oye := ""
+	if k >= 0 and k < escrita.size():
+		dice = String(escrita[k][0])
+		oye = String(escrita[k][1])
+	else:
+		dice = _elige(texto, gesto, String(_cov.cj) if habla_j else String(_cov.cs))
+		oye = ["idle_listening", "habla_escucha", "espera"][k % 3]
+	var cat := Actuacion.catalogo()
+	if not cat.has(dice):
+		dice = "habla_explica"
+	if not cat.has(oye):
+		oye = "habla_escucha"
 	# no del todo de frente: tres cuartos, abiertos hacia donde miraban, como se habla de pie con alguien al lado
 	var f := frente()
 	var dj := (hacia.normalized() * 0.75 + f * 0.25).normalized()
 	var ds := (-hacia.normalized() * 0.75 + f * 0.25).normalized()
-	_acto_j.pon("habla_explica" if habla_j else "habla_escucha", pj, dj)
-	run.sebas.actua("habla_escucha" if habla_j else "habla_explica", ps, ds)
+	var para_j := dice if habla_j else oye
+	var para_s := oye if habla_j else dice
+	if para_j != String(_cov.cj):                    # si ya está en ello, sigue: no vuelve a empezar el gesto
+		_acto_j.pon(para_j, pj, dj)
+		_cov.cj = para_j
+	if para_s != String(_cov.cs):
+		run.sebas.actua(para_s, ps, ds)
+		_cov.cs = para_s
 	_capt = true
+
+## Un gesto corto (encogerse de hombros, negar) se acaba antes que la frase: entonces sigue hablando o escuchando
+func _sigue_capturas(quien: String) -> void:
+	if not _capt or not _cov.has("pj"):
+		return
+	var habla_j := quien == "MÁXIMO" or quien == "TÚ"
+	if _acto_j != null and _acto_j.activa() and _acto_j.acabada():
+		_cov.cj = "idle_talking" if habla_j else "idle_listening"
+		_acto_j.pon(String(_cov.cj))
+	if "acto" in run.sebas and run.sebas.acto != null and run.sebas.acto.activa() and run.sebas.acto.acabada():
+		_cov.cs = "idle_listening" if habla_j else "idle_talking"
+		run.sebas.actua(String(_cov.cs))
 
 func _suelta_capturas() -> void:
 	if not _capt:
