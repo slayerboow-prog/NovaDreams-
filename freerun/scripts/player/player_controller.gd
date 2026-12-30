@@ -6602,7 +6602,8 @@ func _vault_flip_exit() -> void:
 	var falta := float(vault.front) + float(vault.depth) + 0.36 - ObstacleSensor.flat(global_position - vault.p0).dot(dir)
 	if falta > 0.0:
 		var tc := falta / hs
-		vy = maxf(vy, minf((float(vault.top_y) + 0.03 - global_position.y) / tc + 0.5 * g * tc, 2.6))
+		# con margen y siempre hacia arriba: rozando la tapa, el cuerpo se quedaba pegado encima y el mortal no salía (kong manteniendo SALTO)
+		vy = maxf(vy, clampf((float(vault.top_y) + 0.12 - global_position.y) / tc + 0.5 * g * tc, 0.7, 2.6))
 	velocity = dir * hs + Vector3.UP * vy
 	facing = dir
 	var v := vault
