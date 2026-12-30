@@ -41,6 +41,9 @@ common/physics_interpolation=true
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+driver/depth_prepass/enable.mobile=false
+driver/depth_prepass/enable.web_android=false
+driver/depth_prepass/enable.web_ios=false
 textures/vram_compression/import_etc2_astc=true
 lights_and_shadows/directional_shadow/size=2048
 lights_and_shadows/directional_shadow/size.mobile=1024

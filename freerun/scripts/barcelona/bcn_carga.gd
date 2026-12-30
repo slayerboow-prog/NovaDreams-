@@ -88,7 +88,6 @@ func _prepara(r: BcnRun) -> void:
 	var ks: Array = d.sectores.duplicate()
 	var p: Vector3 = r.cp[0]
 	ks.sort_custom(func(a, b): return d._dist(a, p) < d._dist(b, p))
-	ks.resize(mini(ks.size(), d.guarda_tope()))
 	for i in ks.size():
 		if not is_instance_valid(d) or Time.get_ticks_msec() - t0 > PLAZO_S * 600.0:
 			break
