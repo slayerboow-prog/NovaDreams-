@@ -188,10 +188,21 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 			_revelado = true
 			var pe := run.pelicula
 			var anc := position + Vector3(0, 150.0, -590.0)
+			var lejos := func() -> Vector3: return anc
 			pe.rueda("s2_ancestral", [
-				{"dura": 6.5, "mm": [20.0, 14.0], "de": func() -> Array: return [pe.medio() - pe.frente() * 2.6 + Vector3.UP * 1.3, pe.medio() + pe.frente() * 40.0 + Vector3.UP * 6.0], "a": func() -> Array: return [pe.medio() - pe.frente() * 4.6 + Vector3.UP * 4.2, anc]},
-				{"dura": 5.5, "mm": [35.0, 50.0], "de": [position + Vector3(-42.0, 22.0, -10.0), anc], "a": [position + Vector3(-34.0, 30.0, -70.0), anc + Vector3(0, 10, 0)]},
-				pe.dos(3.0, 50.0, 1.0, 3.6, 0.5)])
+				# 1 · el sitio: la calzada sobre la niebla y, al fondo, él
+				{"dura": 6.5, "mm": 18.0, "de": [position + Vector3(-64.0, 34.0, 34.0), position + Vector3(0, 60.0, -300.0)], "a": [position + Vector3(-44.0, 26.0, 16.0), position + Vector3(0, 80.0, -400.0)]},
+				# 2 · los dos, recién caídos: la cámara les da la vuelta desde abajo (contrapicado)
+				pe.orbita(func() -> Vector3: return pe.medio() + Vector3.UP * 1.15, 3.3, 2.5, 3.9, -0.55, 5.5, 28.0).merged({"miran": lejos}),
+				# 3 · y se les acerca, de frente, mientras miran lo que tienen delante
+				pe.dos(4.5, [35.0, 50.0], 1.0, 6.0, 3.0).merged({"miran": lejos, "senala": "s"}),
+				# 4–10 · lo que se dicen, en plano y contraplano, con las reacciones de quien escucha
+				{"cobertura": "s_demo"},
+				# 11 · quien juega echa a andar hacia el pretil; la cámara lo acompaña de lado
+				{"dura": 4.2, "mm": 35.0, "vivo": true, "mando": {"move": Vector2(0, 0.55)}, "miran": lejos, "de": func() -> Array: return [pe.j() + Vector3(3.6, 1.35, -0.6), pe.j() + Vector3(0, 1.2, -0.8)]},
+				{"dura": 2.6, "mm": 50.0, "vivo": true, "miran": lejos, "senala": "j", "de": func() -> Array: return [pe.j() + Vector3(2.4, 1.5, 1.8), pe.j() + Vector3(0, 1.35, -1.0)]},
+				# 12 · la grúa sube por detrás de los dos y lo descubre entero
+				{"dura": 7.5, "mm": [24.0, 14.0], "miran": lejos, "de": func() -> Array: return [pe.medio() - pe.frente() * 2.4 + Vector3.UP * 1.3, pe.medio() + pe.frente() * 40.0 + Vector3.UP * 8.0], "a": func() -> Array: return [pe.medio() - pe.frente() * 5.2 + Vector3.UP * 5.0, anc]}])
 	if p.z < -73.0 and p.y > -0.5:
 		run.charla.di("s_pilares")
 	for q: Dictionary in tramos:

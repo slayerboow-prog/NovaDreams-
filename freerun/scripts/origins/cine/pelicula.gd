@@ -26,6 +26,8 @@ var _de := []
 var _a := []
 var _cov := {}
 var _negro := 0.0
+var _gj: GestosCine           # la interpretación de quien juega
+var _gs: GestosCine           # y la de Sebas
 
 static func campo(mm: float) -> float:
 	return rad_to_deg(2.0 * atan(SENSOR * 0.5 / mm))
@@ -102,18 +104,25 @@ func primer(quien := "j", dura := 3.0, mm := 60.0) -> Dictionary:
 	return {"dura": dura, "mm": mm, "de": func() -> Array: return _cara(quien, 0, 0.0), "a": func() -> Array: return _cara(quien, 0, 0.25)}
 
 func _cara(quien: String, variante: int, empuja: float) -> Array:
+	# quien habla mira al otro: la cámara se pone del lado del que escucha. Variante 0: plano medio por encima de su hombro
+	# (se ven las manos de quien habla); variante 1: primer plano limpio
 	var yo := j() if quien == "j" else s()
+	var otro := s() if quien == "j" else j()
 	var a := yo + Vector3.UP * OJOS
-	# de frente a él, tres cuartos: hacia donde mira de verdad su cuerpo (Sebas, parado, se vuelve hacia quien juega)
+	var b := otro + Vector3.UP * OJOS
+	var d := b - a
+	d.y = 0.0
+	var lejos := maxf(d.length(), 0.6)
+	d = d.normalized() if d.length() > 0.05 else frente()
 	var f := frente()
-	if quien == "s" and is_instance_valid(run.sebas) and is_instance_valid(run.sebas.cuerpo):
-		f = -run.sebas.cuerpo.global_transform.basis.z
-		f.y = 0.0
-		f = f.normalized() if f.length() > 0.01 else frente()
-	var d := f.cross(Vector3.UP)
-	var lado := 1.0 if variante % 2 == 0 else -1.0
-	var cam := a + f * (2.35 - empuja) + d * lado * 0.75 + Vector3.UP * 0.04
-	return [_libre(a, cam), a + Vector3.UP * 0.03]
+	# el lado: hacia delante de los dos (están hombro con hombro, mirando al mismo sitio), para verles la cara y no la nuca
+	var lado := f - d * f.dot(d)
+	lado = lado.normalized() if lado.length() > 0.05 else d.cross(Vector3.UP)
+	if variante % 2 == 0:
+		var cam := b + d * (0.55 - empuja * 0.3) + lado * 1.15 + Vector3.UP * 0.10
+		return [_libre(a, cam), a + Vector3.UP * -0.22 + lado * 0.1]
+	var cam2 := a + d * (lejos * 0.35) + lado * (2.1 - empuja) + Vector3.UP * 0.03
+	return [_libre(a, cam2), a + Vector3.UP * 0.0]
 
 ## Si entre lo que se mira y la cámara hay una pared, la cámara se pone delante de la pared
 func _libre(mira: Vector3, cam: Vector3) -> Vector3:
@@ -138,6 +147,7 @@ func rueda(nom: String, planos: Array, al_acabar := Callable()) -> void:
 	rodadas[nom] = 0
 	run.toma_mando({})
 	run.game.ui.show_hud(false)
+	_actores()
 	if is_instance_valid(run.hud) and is_instance_valid(run.hud._layer):
 		run.hud._layer.visible = false
 	if is_instance_valid(run.sebas) and is_instance_valid(run.sebas.rotulo):
@@ -167,6 +177,8 @@ func _sig() -> void:
 		return
 	if p.has("charla"):
 		run.charla.di(String(p.charla), true)
+	if p.has("mando"):
+		run.toma_mando(p.mando)
 	_de = _vale(p.get("de", []))
 	_a = _vale(p.get("a", p.get("de", [])))
 
@@ -193,6 +205,7 @@ func salta() -> void:
 
 func _acaba(cortada: bool) -> void:
 	activa = false
+	_fuera_actores()
 	Engine.time_scale = 1.0
 	_saltar.visible = false
 	run.camara_fuera()
@@ -224,6 +237,7 @@ func tick(dt: float) -> void:
 	if p.has("cobertura"):
 		_cubre(p, real)
 		return
+	_actua("", "", p.get("miran"), String(p.get("senala", "")))
 	var dura := float(p.get("dura", 4.0))
 	var u := clampf(_t / dura, 0.0, 1.0)
 	var e := u if String(p.get("suave", "io")) == "lin" else smoothstep(0.0, 1.0, u)
@@ -236,6 +250,9 @@ func tick(dt: float) -> void:
 		pos = _libre(c, c + Vector3(sin(an) * float(o[1]), float(o[4]), cos(an) * float(o[1])))
 		mira = c
 	else:
+		if bool(p.get("vivo", false)):
+			_de = _vale(p.de)
+			_a = _vale(p.get("a", p.de))
 		pos = (_de[0] as Vector3).lerp(_a[0], e)
 		mira = (_de[1] as Vector3).lerp(_a[1], e)
 	var mm: Variant = p.get("mm", 24.0)
@@ -250,6 +267,8 @@ func tick(dt: float) -> void:
 	if _t >= dura and not (bool(p.get("espera", false)) and run.charla.hablando() and _t < dura + 45.0):
 		if p.has("lento"):
 			Engine.time_scale = 1.0
+		if p.has("mando"):
+			run.toma_mando({})
 		_sig()
 
 ## La conversación, en plano y contraplano: cada vez que cambia quien habla, corta
@@ -264,6 +283,7 @@ func _cubre(p: Dictionary, real: float) -> void:
 		_sig()
 		return
 	var texto := String(l[1]) if l.size() > 1 else ""
+	_actua(quien, texto, p.get("miran"), "", String(l[2]) if l.size() > 2 else "", int(_cov.get("n", 0)) if not _cov.is_empty() else 0)
 	if quien != "" and (quien != String(_cov.quien) or texto != String(_cov.get("texto", ""))):
 		var cambia_quien := quien != String(_cov.quien)
 		_cov.quien = quien
@@ -272,14 +292,18 @@ func _cubre(p: Dictionary, real: float) -> void:
 			_cov.n = int(_cov.n) + 1
 			_cov.t = 0.0
 			var n := int(_cov.n)
-			if quien == "SEBASTIÁN":
-				_cov.de = _cara("s", n % 2, 0.0)
-				_cov.a = _cara("s", n % 2, 0.3)
-				_cov["mm"] = 50.0 if n % 2 == 1 else 62.0
-			elif quien == "MÁXIMO" or quien == "TÚ":
-				_cov.de = _cara("j", 0, 0.0)
-				_cov.a = _cara("j", 0, 0.3)
-				_cov["mm"] = 58.0 if n % 3 != 0 else 75.0
+			var v := 1 if n % 3 == 0 or texto.length() > 110 else 0     # dos planos medios por cada primer plano; lo importante, de cerca
+			_cov["lt"] = 0.0
+			_cov["reac"] = []
+			if quien == "SEBASTIÁN" or quien == "MÁXIMO" or quien == "TÚ":
+				var qn := "s" if quien == "SEBASTIÁN" else "j"
+				_cov.de = _cara(qn, v, 0.0)
+				_cov.a = _cara(qn, v, 0.3)
+				_cov["mm"] = 40.0 if v == 0 else (85.0 if texto.length() > 110 else 65.0)
+				# en las frases largas, a media frase, un plano de quien escucha: su reacción
+				if Dialogo.dura(texto) > 5.0:
+					var otro := "j" if qn == "s" else "s"
+					_cov.reac = [_cara(otro, 1, 0.0), _cara(otro, 1, 0.2), Dialogo.dura(texto)]
 			else:
 				var d := dos(8.0, 35.0, 1.0 if n % 2 == 0 else -1.0)
 				_cov.de = (d.de as Callable).call()
@@ -291,6 +315,12 @@ func _cubre(p: Dictionary, real: float) -> void:
 		_cov.a = (d.a as Callable).call()
 		_cov["mm"] = 35.0
 	_cov.t = float(_cov.t) + real
+	_cov["lt"] = float(_cov.get("lt", 0.0)) + real
+	var rc: Array = _cov.get("reac", [])
+	if rc.size() == 3 and float(_cov.lt) > float(rc[2]) * 0.48 and float(_cov.lt) < float(rc[2]) * 0.48 + 1.9:
+		var er := clampf((float(_cov.lt) - float(rc[2]) * 0.48) / 1.9, 0.0, 1.0)
+		_pon(((rc[0] as Array)[0] as Vector3).lerp((rc[1] as Array)[0], er), (rc[0] as Array)[1], 70.0, 0.0, 0.01)
+		return
 	var e := smoothstep(0.0, 1.0, clampf(float(_cov.t) / 7.0, 0.0, 1.0))
 	_pon(((_cov.de as Array)[0] as Vector3).lerp((_cov.a as Array)[0], e), ((_cov.de as Array)[1] as Vector3).lerp((_cov.a as Array)[1], e), float(_cov.mm), 0.0, 0.012)
 
@@ -310,3 +340,116 @@ func _draw() -> void:
 	draw_rect(Rect2(0, h - alto, w, alto), Color.BLACK)
 	if _negro > 0.001:
 		draw_rect(Rect2(0, 0, w, h), Color(0, 0, 0, _negro))
+	# subtítulos, sobre la banda de abajo: quién habla, en su color, y lo que dice
+	var l := run.charla.linea() if activa else []
+	if l.size() > 1 and run.charla._a > 0.01:
+		var op: float = run.charla._a
+		var k := h / 720.0
+		var fs := int(22.0 * k)
+		var ancho := minf(w * 0.74, 940.0 * k)
+		var f := HudEstilo.recta(fs, 0.03, 600)
+		var txt := String(l[1])
+		var alto_t := f.get_multiline_string_size(txt, HORIZONTAL_ALIGNMENT_CENTER, ancho, fs, 3).y
+		var y := h - alto * 0.5 - alto_t * 0.5 + 2.0 * k
+		var c: Color = Dialogo.COLOR.get(String(l[0]), Color("f5f8ff"))
+		draw_string(HudEstilo.recta(int(12.0 * k), 0.28, 700), Vector2((w - ancho) * 0.5, y - 5.0 * k), String(l[0]), HORIZONTAL_ALIGNMENT_CENTER, ancho, int(12.0 * k), Color(c, op * 0.95))
+		draw_multiline_string(f, Vector2((w - ancho) * 0.5, y + fs * 0.9), txt, HORIZONTAL_ALIGNMENT_CENTER, ancho, fs, 3, Color(1, 1, 1, op))
+
+# ------------------------------------------------------------------ la interpretación
+func _actores() -> void:
+	_fuera_actores()
+	if not is_instance_valid(run.sebas) or run.sebas.rig == null or run.sebas.rig_j == null:
+		return
+	for q: Array in [[run.sebas.rig_j, "j"], [run.sebas.rig, "s"]]:
+		var rig: BodyRig = q[0]
+		if rig.human == null or rig.human.skeleton == null:
+			continue
+		var g := GestosCine.new()
+		g.fase = 0.0 if q[1] == "j" else 1.9
+		# cada uno a su manera: Sebas es expresivo y rápido con las manos; Máximo, contenido
+		g.vigor = 0.72 if q[1] == "j" else 1.15
+		g.ritmo = 0.86 if q[1] == "j" else 1.1
+		rig.human.skeleton.add_child(g)
+		if q[1] == "j":
+			_gj = g
+		else:
+			_gs = g
+
+func _fuera_actores() -> void:
+	for g: GestosCine in [_gj, _gs]:
+		if is_instance_valid(g):
+			g.queue_free()
+	_gj = null
+	_gs = null
+	if is_instance_valid(AtletaMirada.mio):
+		AtletaMirada.mio.sitio = null
+		AtletaMirada.mio.gesto_fijo = null
+	if is_instance_valid(run.sebas) and is_instance_valid(run.sebas.mirada):
+		run.sebas.mirada.sitio = null
+		run.sebas.mirada.gesto_fijo = null
+
+## Cuánto tiene que volverse un cuerpo (que mira hacia `f`) para encarar el punto `a` desde `de`
+func _vuelta(de: Vector3, f: Vector3, a: Vector3) -> float:
+	var d := a - de
+	d.y = 0.0
+	if d.length() < 0.2 or f.length() < 0.01:
+		return 0.0
+	return clampf(f.signed_angle_to(d.normalized(), Vector3.UP), -1.0, 1.0) * 0.85
+
+## Lo que hacen los dos en este instante: quién habla (gesticula), quién escucha (asiente, reacciona), adónde miran
+func _actua(quien: String, texto: String, miran: Variant, senala: String, gesto := "", n := 0) -> void:
+	if not is_instance_valid(_gj) or not is_instance_valid(_gs):
+		return
+	var pj := j()
+	var ps := s()
+	var fj := frente()
+	var fs := -run.sebas.cuerpo.global_transform.basis.z
+	fs.y = 0.0
+	fs = fs.normalized() if fs.length() > 0.01 else fj
+	var cj := pj + Vector3.UP * OJOS
+	var cs := ps + Vector3.UP * OJOS
+	var punto: Variant = (miran as Callable).call() if miran is Callable else miran
+	var habla_j := quien == "MÁXIMO" or quien == "TÚ"
+	var habla_s := quien == "SEBASTIÁN"
+	_gj.habla = 1.0 if habla_j else 0.0
+	_gs.habla = 1.0 if habla_s else 0.0
+	_gj.escucha = 1.0 if habla_s else 0.0
+	_gs.escucha = 1.0 if habla_j else 0.0
+	# con qué mano: cambia de una frase a otra; si la frase es larga o va con exclamación, las dos
+	var semilla := texto.length()
+	var m := 2 if texto.length() > 70 or texto.contains("!") else semilla % 2
+	if habla_j:
+		_gj.mano = m
+	if habla_s:
+		_gs.mano = m
+	_gj.gira = _vuelta(pj, fj, punto if punto is Vector3 else cs)
+	_gs.gira = _vuelta(ps, fs, punto if punto is Vector3 else cj)
+	# lo que hace cada uno con las manos cuando calla: Máximo se las lleva a la cintura de vez en cuando; quien piensa,
+	# a la barbilla. Y quien oye un «no» que no comparte, niega con la cabeza
+	_gj.postura = "cintura" if habla_s and n % 3 == 1 else ("cara" if habla_j and gesto == "pensativo" else "")
+	_gs.postura = "cintura" if habla_j and n % 4 == 2 else ("cara" if habla_s and gesto == "pensativo" else "")
+	_gj.niega = 1.0 if habla_j and texto.begins_with("No") else 0.0
+	_gs.niega = 1.0 if habla_s and texto.begins_with("No") else 0.0
+	if gesto == "serio":
+		_gj.habla *= 0.55
+		_gs.habla *= 0.55
+	_gj.senala = punto if senala == "j" and punto is Vector3 else null
+	_gs.senala = punto if senala == "s" and punto is Vector3 else null
+	var mj := AtletaMirada.mio
+	var ms := run.sebas.mirada
+	if is_instance_valid(mj):
+		mj.sitio = punto if punto is Vector3 else cs
+		# quien escucha reacciona a lo que oye: cejas arriba con las preguntas, media sonrisa con las bromas, ceño con lo serio
+		mj.gesto_fijo = _reaccion(texto) if habla_s else null
+	if is_instance_valid(ms):
+		ms.sitio = punto if punto is Vector3 else cj
+		ms.gesto_fijo = _reaccion(texto) if habla_j else null
+
+func _reaccion(texto: String) -> Array:
+	if texto.contains("?"):
+		return [0.0, 0.05, 0.55, 0.0]
+	if texto.contains("!"):
+		return [0.05, 0.25, 0.45, 0.0]
+	if texto.length() > 90:
+		return [0.0, 0.0, 0.1, 0.35]
+	return [0.0, 0.18, 0.15, 0.0]

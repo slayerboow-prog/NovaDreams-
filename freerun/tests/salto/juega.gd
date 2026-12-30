@@ -108,7 +108,7 @@ func _ready() -> void:
 	check("El piloto baja por El Entre buscando los aros sin chocar", golpes == 0, "%d golpes" % golpes)
 	check("Tras caer del cielo aterriza de pie, sin estamparse", not estados.has("Caída"), str(estados.keys()))
 	var rod: Dictionary = run.pelicula.rodadas
-	check("Las escenas de película se ruedan enteras y devuelven el mando", rod.get("s1_portal", 0) == 3 and rod.get("s2_ancestral", 0) == 3 and rod.get("s3_vuelta", 0) == 3 and not run.pelicula.activa, str(rod))
+	check("Las escenas de película se ruedan enteras y devuelven el mando", rod.get("s1_portal", 0) == 3 and rod.get("s2_ancestral", 0) >= 6 and rod.get("s3_vuelta", 0) == 3 and not run.pelicula.activa, str(rod))
 	print("%d bien, %d mal" % [bien, mal])
 	get_tree().quit(1 if mal > 0 else 0)
 

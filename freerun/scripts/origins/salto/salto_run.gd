@@ -60,7 +60,11 @@ func _nombre() -> String:
 	return "EL SALTO ENTRE UNIVERSOS"
 
 func _texto() -> String:
-	return SaltoGuion.TEXTO
+	# frases todavía sin aprobar: se prueban desde una carpeta que no se sube ni se exporta
+	var extra := ""
+	if FileAccess.file_exists("res://_privado/escenas_sin_aprobar.txt"):
+		extra = "\n" + FileAccess.get_file_as_string("res://_privado/escenas_sin_aprobar.txt")
+	return SaltoGuion.TEXTO + extra
 
 func _mundos() -> Array[String]:
 	var e := ENTRES.duplicate()
