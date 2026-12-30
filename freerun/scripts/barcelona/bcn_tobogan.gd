@@ -1,0 +1,190 @@
+class_name BcnTobogan
+extends Node
+## Toboganes de agua y ascensores. El deslizamiento es el SLIDE del propio atleta: dentro del canal se le mantiene tumbado
+## y con velocidad; él gira a los lados, salta los troncos y pasa bajo las vigas. Un choque lo tira y cuenta como golpe.
+
+const V := 10.5                        # m/s de crucero
+const LADO := 5.2                      # m/s hacia los lados con la palanca a fondo
+signal bajada(nombre: String, seg: float, golpes: int)
+signal golpe(con: String)
+var p: PlayerController
+var run: BcnRun
+var T: Array = []                      # {pts, w, nombre, caja}
+var asc: Array = []
+var en := -1
+var idx := 0
+var golpes := 0
+var marcas := {}
+var _t0 := 0.0
+var _cd := 0.0
+var _lento := 0
+var _quieto := 0.0
+var _ant := Vector3.ZERO
+var _lab: Label
+var _vis := 0.0
+var _rebote := 0.0
+var _salta := 0.0                    # ha pedido saltar tumbado: se le guarda el salto hasta que se pone de pie
+var _reloj := 0.0                    # tiempo de juego (no de pared)
+
+func monta(r: BcnRun, man: Dictionary) -> void:
+	run = r
+	p = r.player
+	for d: Dictionary in man.get("toboganes", []):
+		var v := PackedVector3Array()
+		var c := AABB(Vector3(d.p[0][0], d.p[0][1], d.p[0][2]), Vector3.ZERO)
+		for q: Array in d.p:
+			v.append(Vector3(q[0], q[1], q[2]))
+			c = c.expand(v[-1])
+		var rec := PackedFloat32Array([0.0])
+		for i in range(1, v.size()):
+			rec.append(rec[-1] + v[i].distance_to(v[i - 1]))
+		T.append({"pts": v, "w": float(d.w), "nombre": String(d.nombre), "caja": c.grow(float(d.w) + 3.0), "rec": rec, "obst": d.get("obst", [])})
+	asc = man.get("ascensores", [])
+	var cl := CanvasLayer.new()
+	cl.layer = 62
+	_lab = Label.new()
+	_lab.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_lab.offset_top = 64
+	_lab.offset_left = -420
+	_lab.offset_right = 420
+	_lab.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lab.add_theme_font_size_override("font_size", 22)
+	_lab.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
+	_lab.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cl.add_child(_lab)
+	add_child(cl)
+
+func dice(t: String, seg := 3.5) -> void:
+	_lab.text = t
+	_vis = seg
+
+## Tobogán bajo el punto q: [cuál, índice del tramo, desvío lateral] o []
+func cerca(q: Vector3) -> Array:
+	for k in T.size():
+		var tb: Dictionary = T[k]
+		if not (tb.caja as AABB).has_point(q):
+			continue
+		var v: PackedVector3Array = tb.pts
+		var bi := 0
+		var bd := INF
+		for i in v.size():
+			var d := v[i].distance_squared_to(q)
+			if d < bd:
+				bd = d
+				bi = i
+		var a := maxi(bi - 1, 0) if bi == v.size() - 1 or (bi > 0 and v[bi - 1].distance_squared_to(q) < v[bi + 1].distance_squared_to(q)) else bi
+		var s := v[a + 1] - v[a]
+		var f0 := (q - v[a]).dot(s) / s.length_squared()
+		if a == 0 and f0 < 0.0:
+			continue                         # aún no ha entrado
+		var f := clampf(f0, 0.0, 1.0)
+		var m := v[a] + s * f
+		var d2 := ObstacleSensor.flat(s).normalized()
+		var lat := (q - m).dot(d2.cross(Vector3.UP))
+		if absf(lat) < float(tb.w) + 0.45 and q.y - m.y > -0.9 and q.y - m.y < 1.5:
+			return [k, a, lat, d2, f]
+	return []
+
+func _physics_process(dt: float) -> void:
+	if not is_instance_valid(p):
+		return
+	_cd -= dt
+	_reloj += dt
+	if _vis > 0.0:
+		_vis -= dt
+		_lab.modulate.a = clampf(_vis * 2.0, 0.0, 1.0)
+	var S := PlayerController.State
+	var q := p.global_position
+	var parado := false
+	for a: Array in asc:                   # ascensor: quieto un momento sobre la plataforma
+		if p.state == S.GROUND and q.distance_to(Vector3(a[0], a[1], a[2])) < 1.5 and p.horizontal_velocity().length() < 2.0:
+			parado = true
+			_quieto += dt
+			if _quieto > 0.7:
+				_quieto = 0.0
+				var arriba := Vector3(a[3], a[4], a[5])
+				run.distrito.reparte(arriba, true)
+				run.game.place_player_at(arriba, Vector3(a[6], 0, a[7]))
+				run.game.camera.snap()
+				dice("Arriba")
+				return
+	if not parado:
+		_quieto = 0.0
+	if p.state != S.SLIDE:
+		_salta = 0.0
+	var c := cerca(q)
+	if c.is_empty():
+		if en >= 0 and idx >= (T[en].pts as PackedVector3Array).size() - 6:
+			_llega(T[en])                     # salió por el final (o voló al mar)
+		elif en >= 0 and p.state != S.AIR:
+			en = -1
+		_ant = q
+		return
+	var tb: Dictionary = T[c[0]]
+	var n: int = (tb.pts as PackedVector3Array).size()
+	if int(c[1]) >= n - 3:
+		if en == int(c[0]):
+			_llega(tb)
+		_ant = q
+		return
+	if en != int(c[0]):
+		en = int(c[0])
+		_t0 = _reloj
+		golpes = 0
+		if int(c[1]) < 3:
+			dice("TOBOGÁN · %s — gira para esquivar, salta los troncos" % tb.nombre)
+	idx = int(c[1])
+	var d: Vector3 = c[3]
+	var side := d.cross(Vector3.UP)
+	if p.state == S.GROUND and p.is_on_floor() and _cd <= 0.0:
+		var hv := d * maxf(p.horizontal_velocity().dot(d), 6.0)
+		p.velocity.x = hv.x
+		p.velocity.z = hv.z
+		p._start_slide()
+		_lento = 0
+	elif p.state == S.SLIDE:
+		if p.jump_buffer > 0.0 and _salta <= 0.0 and _rebote <= 0.0:
+			_salta = 0.5
+		if _salta > 0.0:
+			_salta -= dt
+			p.jump_buffer = maxf(p.jump_buffer, 0.12)        # levantarse tarda más que la memoria del botón
+			p.state_time = maxf(p.state_time, 0.46)
+		elif p.slide_exit_t < 0.0:
+			p.state_time = minf(p.state_time, 0.40)        # sigue tumbado mientras dure el canal
+		if _rebote > 0.0:                                    # acaba de chocar: rebota hacia atrás, sin perder la postura
+			_rebote -= dt
+			var hb := -d * 3.4 * clampf(_rebote / 0.45, 0.0, 1.0) + side * clampf(p.wish_dir().dot(side), -1.0, 1.0) * LADO * 0.6
+			p.velocity.x = hb.x
+			p.velocity.z = hb.z
+			_ant = q
+			return
+		var sp := move_toward(p.horizontal_velocity().dot(d), V, 9.0 * dt)
+		var lat := clampf(p.wish_dir().dot(side), -1.0, 1.0) * LADO
+		var hv := d * sp + side * lat
+		p.velocity.x = hv.x
+		p.velocity.z = hv.z
+		_lento = _lento + 1 if (q - _ant).dot(d) < 2.0 * dt and p.state_time > 0.25 else 0
+		if _lento >= 5 and _cd <= 0.0:                       # se ha comido un obstáculo
+			golpes += 1
+			_cd = 0.9
+			_lento = 0
+			_rebote = 0.45
+			dice("¡Golpe! (%d)" % golpes, 1.2)
+			var aqui: float = (tb.rec as PackedFloat32Array)[idx] + float(c[4]) * ((tb.rec as PackedFloat32Array)[idx + 1] - (tb.rec as PackedFloat32Array)[idx])
+			var con := "pared"
+			for o: Array in tb.obst:
+				if float(o[0]) > aqui - 2.0 and float(o[0]) < aqui + 12.0:
+					con = String(o[1])
+					break
+			golpe.emit(con)
+	_ant = q
+
+func _llega(tb: Dictionary) -> void:
+	var seg := _reloj - _t0
+	en = -1
+	if seg < 4.0:
+		return
+	var mejor: float = minf(seg, float(marcas.get(tb.nombre, INF)))
+	marcas[tb.nombre] = mejor
+	dice("%s · %.1f s · %s · mejor %.1f s" % [tb.nombre, seg, "limpio" if golpes == 0 else "%d golpes" % golpes, mejor], 5.0)
+	bajada.emit(tb.nombre, seg, golpes)

@@ -4,6 +4,8 @@ extends Node3D
 ## y las colisiones van por sectores que entran y salen alrededor del atleta.
 
 const DIR := "res://assets/barcelona/"
+## carpeta de datos del lugar en curso (sectores, mapas): el Gòtic en DIR y los demás en su subcarpeta
+static var lugar := DIR
 const TEX := "res://assets/ruinas/tex/"
 const DENTRO := 78.0                   # m del atleta al sector para pedir su detalle
 const FUERA := 105.0                   # y para soltarlo
@@ -21,6 +23,9 @@ const MAT := {
 	"teja": ["teja", Vector3(0.30, 0.115, 0.05), 0.0, 0.42, 1.2, 0.0, 0.0, 0.95, 0.0, 0.0, 0.0, Vector3(0.227, 0.06, 0.016), 1.0],
 	"azotea": ["azotea", Vector3(0.155, 0.072, 0.045), 0.1, 0.55, 0.9, 0.0, 0.0, 0.9, 0.0, 0.0, 0.0, Vector3(0.09, 0.030, 0.018), 0.30],
 	"losa": ["losa", Vector3(0.24, 0.22, 0.20), 0.4, 0.42, 0.8, 0.0, 0.0, 0.9, 0.0, 0.0, 0.0, Vector3(0.173, 0.142, 0.106), 1.0],
+	"asfalto": ["asfalto", Vector3(0.205, 0.195, 0.180), 0.55, 0.30, 0.9, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, Vector3(0.0715, 0.0695, 0.0615), 0.8],
+	"cesped": ["cesped", Vector3(0.105, 0.150, 0.045), 0.75, 0.42, 1.1, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, Vector3(0.324, 0.238, 0.103), 0.9],
+	"arena": ["arena", Vector3(0.42, 0.33, 0.21), 0.2, 0.30, 0.9, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, Vector3(0.288, 0.241, 0.199), 0.8],
 	"corteza": ["corteza", Vector3(0.19, 0.16, 0.115), 0.1, 0.9, 1.2, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, Vector3(0.087, 0.056, 0.038), 1.0],
 	"madera_v": ["@wood", Vector3(0.24, 0.13, 0.07), 0.2, 0.55, 1.0, 0.0, 0.0, 0.8, 0.0, 1.0, 0.0, Vector3(0.18, 0.12, 0.08), 1.0],
 	"pintada": ["@wood", Vector3(0.62, 0.62, 0.62), 0.95, 0.60, 0.7, 0.0, 0.0, 0.6, 0.0, 1.0, 0.3, Vector3(0.18, 0.12, 0.08), 0.6],
@@ -32,17 +37,17 @@ static func _con_mapas(m: ShaderMaterial) -> ShaderMaterial:
 	m.set_shader_parameter("mapa", _mapa)
 	m.set_shader_parameter("encendido", 1.0 if noche else 0.40)
 	m.set_shader_parameter("lluvia", 1.0 if noche else 0.45)
-	m.set_shader_parameter("m_luz", load(DIR + "mapa_luz.png"))
-	m.set_shader_parameter("m_focos", load(DIR + "mapa_focos.png"))
-	m.set_shader_parameter("m_alto", load(DIR + "mapa_alto.png"))
+	m.set_shader_parameter("m_luz", load(lugar + "mapa_luz.png"))
+	m.set_shader_parameter("m_focos", load(lugar + "mapa_focos.png"))
+	m.set_shader_parameter("m_alto", load(lugar + "mapa_alto.png"))
 	return m
 
 static var _mats := {}
 static var _piezas := {}
 ## hasta dónde se dibuja cada pieza del mobiliario (m)
 const VISTA := {"platano": 170.0, "palmera": 170.0, "naranjo": 110.0, "quiosco": 130.0, "puesto": 120.0, "sombrilla": 100.0, "fuente": 110.0, "contenedor": 80.0,
-	"halo": 130.0, "a4": 150.0, "a4b": 110.0, "turismo": 120.0, "ranchera": 120.0, "taxi": 120.0, "furgoneta": 120.0, "coche_tapado": 110.0, "moto": 60.0, "drac": 120.0, "semaforo": 110.0, "bolsa": 45.0, "cono": 45.0, "vapor": 60.0, "farol_pared": 60.0, "clima": 45.0, "persiana": 90.0, "silla": 38.0, "mesa": 45.0, "bici": 45.0, "maceta": 40.0, "colgante": 60.0, "ropa": 60.0, "pizarra": 45.0, "papelera": 50.0}
-const SOMBRA := ["a4", "a4b", "turismo", "ranchera", "taxi", "furgoneta", "coche_tapado", "moto", "drac", "e_caballo", "e_gotica", "e_gato", "e_ballena", "e_toro", "platano", "palmera", "naranjo", "quiosco", "puesto", "sombrilla", "fuente", "contenedor", "banco", "jardinera"]
+	"halo": 130.0, "a4": 150.0, "barca": 420.0, "a4b": 110.0, "turismo": 120.0, "ranchera": 120.0, "taxi": 120.0, "furgoneta": 120.0, "coche_tapado": 110.0, "moto": 60.0, "drac": 120.0, "semaforo": 110.0, "bolsa": 45.0, "cono": 45.0, "vapor": 60.0, "farol_pared": 60.0, "clima": 45.0, "persiana": 90.0, "silla": 38.0, "mesa": 45.0, "bici": 45.0, "maceta": 40.0, "colgante": 60.0, "ropa": 60.0, "pizarra": 45.0, "papelera": 50.0}
+const SOMBRA := ["a4", "barca", "a4b", "turismo", "ranchera", "taxi", "furgoneta", "coche_tapado", "moto", "drac", "e_caballo", "e_gotica", "e_gato", "e_ballena", "e_toro", "platano", "palmera", "naranjo", "quiosco", "puesto", "sombrilla", "fuente", "contenedor", "banco", "jardinera"]
 
 static func pieza(n: String) -> Mesh:
 	if not _piezas.has(n) and n in ["halo", "vapor"]:
@@ -115,6 +120,12 @@ static func _especial(n: String) -> Material:
 		"chapa": return _sombreador("chapa", {"modo": 0})
 		"c_pintura", "c_cristal", "c_piezas", "c_piloto", "c_sombra":
 			return _sombreador("coche_" + n.substr(2), {} if n == "c_sombra" else {"cielo": load(DIR + ("mat/cielo_noche.hdr" if noche else "mat/cielo.hdr")), "fuerza_cielo": 0.55 if noche else 1.05, "aire": Vector3(0.24, 0.23, 0.30) if noche else Vector3(0.80, 0.82, 0.88)})
+		"aigua", "solar":
+			return _sombreador(n, {"ruido": ruido, "cielo": load(DIR + ("mat/cielo_noche.hdr" if noche else "mat/cielo.hdr")), "fuerza_cielo": 0.55 if noche else 1.05, "aire": Vector3(0.24, 0.23, 0.30) if noche else Vector3(0.80, 0.82, 0.88)})
+		"cl_ladrillo", "cl_suelo", "cl_metal", "cl_tubo", "cl_aviso", "cl_madera", "cl_tapa", "cl_luz", "cl_tobo":
+			var k := ["cl_ladrillo", "cl_suelo", "cl_metal", "cl_tubo", "cl_aviso", "cl_madera", "cl_tapa", "cl_luz", "cl_tobo"].find(n)
+			return _sombreador("cloaca", {"tipo": k, "ruido": ruido, "ta": load(FOTO + ("hormigon_c.jpg" if k == 1 else "ladrillo_c.jpg"))})
+		"aiguota", "corrent": return _sombreador("cloaca_agua", {"ruido": ruido, "corre": 1.0 if n == "corrent" else 0.0})
 		"vidrio": return _sombreador("chapa", {"modo": 1})
 		"goma": return _sombreador("chapa", {"modo": 2})
 		"cromo", "cromo_o": return _sombreador("chapa", {"modo": 3})
@@ -128,7 +139,7 @@ static func _especial(n: String) -> Material:
 		"monte", "mar": return _sombreador("monte", {"mar": 1.0 if n == "mar" else 0.0, "aire": Color(0.40, 0.37, 0.46) if noche else Color(0.80, 0.80, 0.80), "luz": 0.55 if noche else 1.0})
 		"placa":
 			var a := _liso(Color(0.92, 0.90, 0.86), false)
-			a.albedo_texture = load(DIR + "mapa_placas.png")
+			a.albedo_texture = load(lugar + "mapa_placas.png")
 			a.roughness = 0.35
 			return a
 		"ventana": return _sombreador("ventana")
@@ -161,6 +172,9 @@ var _espera := 0
 var _pide := {}                        # sector -> true: detalle en camino
 var tiempos := {"detalle_ms": [], "choque_ms": []}
 var con_parkour := true
+var _mar: Image
+var _aguas: Array[AABB] = []
+var _sin_agua: Array[AABB] = []
 
 static func material(n: String) -> Material:
 	if _mats.has(n):
@@ -200,18 +214,18 @@ static func suelta_materiales() -> void:
 
 func monta(quien: Node3D) -> void:
 	atleta = quien
-	man = JSON.parse_string(FileAccess.get_file_as_string(DIR + "distrito.json"))
+	man = JSON.parse_string(FileAccess.get_file_as_string(lugar + "distrito.json"))
 	_mapa = Vector3(man.mapa[0], man.mapa[1], man.mapa[2])
 	for s in man.sectores:
 		var k := Vector2i(int(s[0]), int(s[1]))
 		sectores.append(k)
-		var f := DIR + "s_%d_%d_base.glb" % [k.x, k.y]
+		var f := lugar + "s_%d_%d_base.glb" % [k.x, k.y]
 		if ResourceLoader.exists(f):
 			var n: Node3D = (load(f) as PackedScene).instantiate()
 			add_child(n)
 			_viste(n)
 			_oculta(n)
-	var fo: Node3D = (load(DIR + "s_f_f_base.glb") as PackedScene).instantiate()
+	var fo: Node3D = (load(lugar + "s_f_f_base.glb") as PackedScene).instantiate()
 	add_child(fo)
 	_viste(fo)
 	for mi: MeshInstance3D in fo.find_children("*", "MeshInstance3D", true, false):
@@ -222,6 +236,9 @@ func monta(quien: Node3D) -> void:
 				var c := mo.duplicate() as ShaderMaterial
 				c.set_shader_parameter("siempre", 1.0)
 				mi.set_surface_override_material(i, c)
+	if man.has("mar_red"):
+		_mar = (load(lugar + "mapa_mar.png") as Texture2D).get_image()
+		_aguas = [AABB(Vector3(-3000, float(man.mar) - 30.0, -3000), Vector3(6000, 30.0, 6000))] as Array[AABB]
 	_limites()
 
 ## Se empieza en la plaza, delante de la portada de la Catedral
@@ -252,7 +269,7 @@ func _oculta(raiz: Node) -> void:
 		for i in mi.mesh.get_surface_count():
 			var a := mi.mesh.surface_get_arrays(i)
 			var m := mi.mesh.surface_get_material(i)
-			if m and m.resource_name in ["losa", "suelo"]:
+			if m and m.resource_name in ["losa", "suelo", "asfalto", "cesped", "arena"]:
 				continue
 			var o := v.size()
 			v.append_array(a[Mesh.ARRAY_VERTEX])
@@ -283,7 +300,7 @@ func reparte(p: Vector3, ya := false) -> void:
 		elif d > CHOQUE_FUERA and cuerpos.has(k):
 			cuerpos[k].queue_free()
 			cuerpos.erase(k)
-		var f := DIR + "s_%d_%d_det.glb" % [k.x, k.y]
+		var f := lugar + "s_%d_%d_det.glb" % [k.x, k.y]
 		if d < DENTRO and not detalle.has(k):
 			if ya:
 				_pon(k, load(f) if ResourceLoader.exists(f) else null)
@@ -296,7 +313,7 @@ func reparte(p: Vector3, ya := false) -> void:
 				quitado.emit(k)
 			detalle.erase(k)
 	for k in _pide.keys():
-		var f := DIR + "s_%d_%d_det.glb" % [k.x, k.y]
+		var f := lugar + "s_%d_%d_det.glb" % [k.x, k.y]
 		var e := ResourceLoader.load_threaded_get_status(f)
 		if e == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			continue
@@ -320,7 +337,7 @@ func _pon(k: Vector2i, ps: PackedScene) -> void:
 
 func _lee(k: Vector2i) -> Dictionary:
 	if not _datos.has(k):
-		_datos[k] = JSON.parse_string(FileAccess.get_file_as_string(DIR + "s_%d_%d.json" % [k.x, k.y]))
+		_datos[k] = JSON.parse_string(FileAccess.get_file_as_string(lugar + "s_%d_%d.json" % [k.x, k.y]))
 	return _datos[k]
 
 ## Mobiliario repetido (una orden de dibujo por clase y sector) y cristales que se rompen
@@ -414,3 +431,10 @@ func _limites() -> void:
 func _physics_process(_dt: float) -> void:
 	if atleta and is_instance_valid(atleta) and Engine.get_physics_frames() % 6 == 0 and Engine.get_physics_frames() > _espera:
 		reparte(atleta.global_position)
+	if _mar and atleta is PlayerController:          # mar solo donde hay mar: bajo tierra y en el muelle no se nada
+		var q := atleta.global_position
+		var r: Array = man.mar_red
+		var i := Vector2i(int((q.x - float(r[0])) / float(r[2])), int((q.z - float(r[1])) / float(r[2])))
+		var fuera := i.x < 0 or i.y < 0 or i.x >= _mar.get_width() or i.y >= _mar.get_height()      # más allá del mapa solo hay mar
+		var agua := q.y > float(man.mar) - 5.0 and (fuera or _mar.get_pixel(i.x, i.y).r > 0.5)
+		(atleta as PlayerController).water_volumes = _aguas if agua else _sin_agua

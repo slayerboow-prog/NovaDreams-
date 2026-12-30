@@ -7,13 +7,17 @@ var distrito: BcnDistrito
 var vida: BcnVida
 var interactivo: BcnInteractivo
 var secretos: BcnSecretos
+var tobogan: BcnTobogan
 var _antes := {}
+var _agua: Array[AABB] = []
 
 func _init() -> void:
 	id = "barcelona"
 	phase = "talk"
 
-static func entrar(g: Node) -> BcnRun:
+## donde: "" = El Gòtic; "forum" = Parc del Fòrum
+static func entrar(g: Node, donde := "") -> BcnRun:
+	BcnDistrito.lugar = BcnDistrito.DIR + (donde + "/" if donde != "" else "")
 	CreatorMode.close_silent(g)
 	Origins.clear(g)
 	OriginsRun.leave(g, false)
@@ -37,10 +41,19 @@ static func entrar(g: Node) -> BcnRun:
 	g.router.enabled = true
 	g.combo.reset_all()
 	g.flow.reset()
-	CameraRig.far_dist = 500.0
-	c.secretos = BcnSecretos.new()
-	c.root.add_child(c.secretos)
-	c.secretos.monta(c)
+	if donde == "forum":
+		g.env.environment.fog_density *= 0.45      # sitio abierto: se ve el mar y la sierra
+	CameraRig.far_dist = 500.0 if donde == "" else 1700.0
+	if not (c.distrito.man.secretos as Dictionary).is_empty():
+		c.secretos = BcnSecretos.new()
+		c.root.add_child(c.secretos)
+		c.secretos.monta(c)
+	if c.distrito.man.has("mar"):          # mar de verdad: se nada y puntúan las entradas de cabeza (lo activa BcnDistrito donde hay agua)
+		c._agua = g.player.water_volumes
+	if c.distrito.man.has("toboganes"):
+		c.tobogan = BcnTobogan.new()
+		c.root.add_child(c.tobogan)
+		c.tobogan.monta(c, c.distrito.man)
 	c.vida = BcnVida.new()
 	c.root.add_child(c.vida)
 	c.vida.monta.call_deferred(c.player, c.distrito, c.salida[0] + Vector3(-10, 55, 85))
@@ -124,7 +137,7 @@ func _cita() -> void:
 	var c := CanvasLayer.new()
 	c.layer = 60
 	var l := Label.new()
-	l.text = "© OpenStreetMap contributors · IGN · Poly Haven"
+	l.text = "© OpenStreetMap contributors · %s · Poly Haven" % ("ICGC" if distrito.man.has("mar") else "IGN")
 	l.add_theme_font_size_override("font_size", 8)
 	l.modulate.a = 0.35
 	l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -140,6 +153,8 @@ func _cita() -> void:
 	t.tween_callback(c.queue_free)
 
 func _teardown() -> void:
+	if distrito and distrito.man.has("mar"):
+		player.water_volumes = _agua
 	player.trampolines = []
 	BcnDistrito.suelta_materiales()
 	if is_instance_valid(root):

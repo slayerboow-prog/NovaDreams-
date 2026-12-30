@@ -9,21 +9,22 @@ var _s := Callable()
 var _f := 0
 var _t0 := 0
 ## tope de tiempo real: se imprime lo medido hasta ahí (y cuántos casos)
-func tarde() -> bool: return Time.get_ticks_msec() - _t0 > 55000
+func tarde() -> bool: return Time.get_ticks_msec() - _t0 > 70000
 var moves: Array = []
 var ST := PlayerController.State
 func _ready() -> void:
-	var t := ""
+	var t := ""; var lu := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--t="): t = a.substr(4)
+		if a.begins_with("--lugar="): lu = a.substr(8)
 	RenderingServer.render_loop_enabled = false       # solo física; con --fixed-fps 60
 	g = load("res://scenes/main.tscn").instantiate()
 	add_child(g)
 	await fr(10)
-	r = BcnRun.entrar(g)
+	r = BcnRun.entrar(g, lu)
 	p = g.player
 	man = r.distrito.man
-	hu = JSON.parse_string(FileAccess.get_file_as_string("res://tests/barcelona/huellas.json"))
+	hu = JSON.parse_string(FileAccess.get_file_as_string("res://tests/barcelona/huellas%s.json" % ("_" + lu if lu != "" else "")))
 	for h in hu:
 		var rs := []
 		for q in h[1]:
@@ -496,3 +497,82 @@ func _parques() -> void:
 	var s: Array = r.salida; await pon(s[0], s[1]); var a0 := p.global_position
 	await corre(func(i, _f2): i.move = Vector2(0, 1); i.sprint = true, 150)
 	print("SUBIR salida: avanza ", snappedf(p.global_position.distance_to(a0), 0.1), " m · dentro del claustro ", p.global_position.distance_to(r.secretos._c) < 14.0)
+## mar: tirarse desde los muros del puerto y nadar (el estado SWIM es del juego)
+func mar() -> void:
+	var ok := 0; var n := 0; var sale := 0; var ent := []; var ce := Vector3.ZERO
+	p.entered_water.connect(func(d: Dictionary): ent.append([d.quality, snappedf(d.height, 0.1)]))
+	for b in man.varadas:
+		if tarde() or n >= 14: break
+		var c := Vector3(b[0], float(man.mar), b[1]); var d := Vector3.ZERO; r.distrito.reparte(c, true); await fr(2)
+		for k in 16:                     # hacia dónde está el agua
+			var v := Vector3(cos(k * 0.3927), 0, sin(k * 0.3927)); var h := p.sensor.ray(c + v * 14.0 + Vector3.UP * 12.0, c + v * 14.0 + Vector3.DOWN * 3.0); if h.is_empty(): d += v
+		if d.length() < 0.5: continue
+		d = d.normalized(); n += 1; await pon(c + d * 17.0 + Vector3.UP * 7.0, -d)
+		if await corre(func(_i, _f2): pass, 240, func(): return p.state == ST.SWIM): ok += 1
+		if await corre(func(i, _f2): var v := c - p.global_position; v = v.normalized(); var y := p.camera_yaw; i.move = Vector2(v.x * cos(y) - v.z * sin(y), -v.x * sin(y) - v.z * cos(y)), 1500, func(): return p.state == ST.GROUND and p.global_position.y > c.y + 0.5): sale += 1
+	print("MAR entradas al agua ", ok, " de ", n, " · salen por la rampa ", sale, " · ", ent.slice(0, 8))
+## reaparición y suelo bajo los pies en puntos al azar del recorrido y de los parques
+func suelos() -> void:
+	var mal := []; var n := 0
+	for q in man.parques:
+		if tarde(): break
+		n += 1; await pon(Vector3(q[0] + 0.2, q[1] + 3.6, q[2] + 0.2), Vector3.FORWARD); await fr(70)
+		if p.global_position.y < q[1] - 1.5: mal.append(q)
+	print("DENTRO parques con suelo ", n - mal.size(), " de ", n, " ", mal)
+## toboganes: se baja cada uno dos veces, sin tocar nada y esquivando (rayos por carriles; salto si lo de delante es bajo)
+func toboganes() -> void:
+	var tb := r.tobogan; var fin := {"n": "", "s": 0.0, "g": 0}; tb.bajada.connect(func(n: String, s: float, g2: int): fin.n = n; fin.s = s; fin.g = g2)
+	var solo := -1; var con := []; tb.golpe.connect(func(q: String): con.append(q))
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--k="): solo = int(a.substr(4))
+	for k in tb.T.size():
+		if solo >= 0 and k != solo: continue
+		var t: Dictionary = tb.T[k]; var v: PackedVector3Array = t.pts; var largo := 0.0
+		for i in v.size() - 1: largo += v[i].distance_to(v[i + 1])
+		for modo in 2:
+			if tarde(): break
+			fin.n = ""; con.clear(); tb.golpes = 0; tb.en = -1; var d := ObstacleSensor.flat(v[2] - v[1]).normalized(); await pon(v[1] + Vector3.UP * 0.25, d); var mx := {"i": 0, "sl": 0, "f": 0, "salto": 0, "j": -99}
+			var llega := await corre(func(i, f):
+				mx.i = maxi(mx.i, tb.idx); mx.f = f; if p.state == ST.SLIDE: mx.sl += 1
+				if modo == 0 or tb.en != k: return
+				var c := tb.cerca(p.global_position); if c.is_empty(): return
+				var dd: Vector3 = c[3]; var sd := dd.cross(Vector3.UP); var d3: Vector3 = (v[int(c[1]) + 1] - v[int(c[1])]).normalized(); var o := p.global_position - sd * float(c[2]); var w := float(t.w) - 0.45; var best := 0.0; var bl := float(c[2])
+				for L in [0.0, -0.45, 0.45, -0.85, 0.85]:
+					var lib := 11.0
+					for an in [-0.34, 0.34]:              # a lo ancho del cuerpo
+						var a2: Vector3 = o + sd * (L * w + an) + Vector3.UP * 0.5; var h := p.sensor.ray(a2, a2 + d3 * 11.0); if not h.is_empty(): lib = minf(lib, a2.distance_to(h.position))
+					if lib > best + 0.6: best = lib; bl = L * w
+				var x := clampf((bl - float(c[2])) * 1.6, -1.0, 1.0); var y := p.camera_yaw; var vv := sd * x + dd * 0.3
+				i.move = Vector2(vv.x * cos(y) - vv.z * sin(y), -vv.x * sin(y) - vv.z * cos(y))
+				var a3 := p.global_position + Vector3.UP * 0.22; var bajo := p.sensor.ray(a3, a3 + d3 * 6.0); var a4 := p.global_position + Vector3.UP * 0.85
+				var a5 := p.global_position + Vector3.UP * 0.58; var ancho := true        # un tronco cruza todo el canal: a los lados se ve a la misma distancia
+				if not bajo.is_empty():
+					for an in [-1.0, 1.0]:
+						var hb := p.sensor.ray(a3 + sd * an, a3 + sd * an + d3 * 6.0); if hb.is_empty() or absf(a3.distance_to(bajo.position) - (a3 + sd * an).distance_to(hb.position)) > 0.5: ancho = false
+				if not bajo.is_empty() and ancho and absf((bajo.normal as Vector3).y) < 0.5 and p.sensor.ray(a5, a5 + d3 * 7.0).is_empty() and p.sensor.ray(a4, a4 + d3 * 7.0).is_empty() and p.state == ST.SLIDE and f - mx.j > 45: mx.j = f; mx.salto += 1
+				i.jump_pressed = f == mx.j; i.jump_held = f >= mx.j and f - mx.j < 9
+				, 7200, func(): return fin.n != "" or tarde())
+			print("TOBOGAN ", t.nombre, " (", snappedf(largo, 1.0), " m) ", "esquivando" if modo else "sin tocar nada", ": llega ", llega and fin.n != "", " en ", snappedf(fin.s, 0.1), " s de juego, golpes ", con.size(), ", tramo ", mx.i, "/", v.size(), ", deslizando ", int(100.0 * mx.sl / maxf(mx.f, 1)), " % del tiempo, saltos ", mx.salto, " · golpes contra ", con, " · acaba en ", p.global_position.snappedf(0.1), " estado ", p.state)
+## pozos: se cae por la boca hasta la galería y se vuelve a subir
+func pozos() -> void:
+	var baja := 0; var sube := 0; var n := 0; var prof := []; var paso: int = maxi(1, man.pozos.size() / 5)
+	for w in range(0, man.pozos.size(), paso):
+		if tarde(): break
+		var z: Array = man.pozos[w]; n += 1; var c := Vector3(z[0], z[1], z[2]); var y0 := float(z[3]); var H := c.y - y0; var nn := maxi(2, ceili(H / 1.85))
+		var ce := 1.0; var AN := [Vector2i(1, 1), Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0), Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(1, 0)]
+		await pon(c + Vector3(ce, 0.3, ce), Vector3.FORWARD)
+		if await corre(func(i, _f2):                 # por la rampa de caracol, de casilla en casilla
+			var e := p.global_position - c; var j := AN.find(Vector2i(roundi(e.x / ce), roundi(e.z / ce))); var t2: Vector2 = Vector2(AN[(j + 1) % 8]) * ce if j >= 0 and p.global_position.y - y0 > 0.5 else Vector2(-2.25, 0.0); var v := Vector3(c.x + t2.x, 0, c.z + t2.y) - p.global_position
+			i.move = Vector2(v.x, -v.z).limit_length(1.0) * 0.8, 3600, func(): return p.global_position.y < y0 + 0.4 and p.state == ST.GROUND): baja += 1; prof.append(snappedf(H, 0.1))
+		else: prof.append([snappedf(H, 0.1), "se queda a", snappedf(p.global_position.y - y0, 0.1), c.snappedf(0.1), p.state]); continue
+		var pl := Vector3(c.x - 2.25, y0, c.z)
+		await corre(func(i, _f2): var v := pl - p.global_position; i.move = Vector2(v.x, -v.z).limit_length(1.0) * 0.6 if Vector2(v.x, v.z).length() > 0.35 else Vector2.ZERO, 600, func(): return p.global_position.y > c.y - 0.5)
+		if p.global_position.y > c.y - 0.5: sube += 1
+	print("DENTRO pozos: baja hasta la galería ", baja, " de ", n, " · vuelve a la calle por la placa ", sube, " · profundidad ", prof)
+## ascensores: quieto en la plataforma, aparece arriba
+func ascensores() -> void:
+	var ok := 0
+	for a in man.ascensores.slice(0, int(man.get("n_ascensores", 99))):
+		await pon(Vector3(a[0], a[1] + 0.2, a[2]), Vector3.FORWARD); await fr(90)
+		if p.global_position.distance_to(Vector3(a[3], a[4], a[5])) < 3.0 and p.state == ST.GROUND: ok += 1
+		else: print("  ascensor ", a, " -> acaba en ", p.global_position.snappedf(0.1), " estado ", p.state)
+	print("DENTRO ascensores: sube ", ok, " de ", int(man.get("n_ascensores", man.ascensores.size())))

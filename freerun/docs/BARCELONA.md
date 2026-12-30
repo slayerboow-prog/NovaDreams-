@@ -34,3 +34,18 @@ La base de datos adaptada (`tools/barcelona/datos` y los ficheros que salen de e
 - Se entra con `BcnRun.entrar(game)`; al salir vuelve la ciudad del juego.
 
 Las fuentes se citan también dentro del mapa, en una línea muy pequeña durante unos segundos al entrar (`BcnRun._cita`).
+
+## Parc del Fòrum (segundo lugar, en pruebas)
+
+Se entra con `BcnRun.entrar(game, "forum")`. Datos en `assets/barcelona/forum/`; generador en `tools/barcelona/forum.py` (usa `nucleo.py` y `subsol.py`).
+
+- **Real:** huellas de OpenStreetMap; relieve y alturas del modelo láser de 1 m del ICGC (2021-2023), calibrado con error de 6 cm (`calibra_icgc.py`). La placa fotovoltaica sale con su inclinación medida (30°).
+- **Estimado:** fachadas, pretiles, barandillas, pilares y colores del pavimento.
+- **Parkour añadido:** escenario, contenedores, campos de bloques, jaulas de barras, andamios, rampas para salir del agua.
+- **Subsuelo añadido (capa `subsol`):** 8,4 km de galerías, 7 cisternas y 103 bocas con rampa de caracol y placa de salida. No es alcantarillado real.
+- **Toboganes añadidos:** 3 al aire libre (413, 191 y 106 m) y 2 en colectores. `bcn_tobogan.gd` mantiene el SLIDE del atleta dentro del canal; usa `_start_slide`, `state_time`, `jump_buffer` y `velocity` del jugador sin modificar sus archivos. **Convendría que el jugador ofreciera un «deslizamiento largo» propio.**
+- **Mar:** se nada (estado SWIM del juego); `BcnDistrito` activa el agua solo donde hay mar.
+
+Fuente añadida: Institut Cartogràfic i Geològic de Catalunya, CC BY 4.0 (se cita en pantalla junto a OpenStreetMap).
+
+Pruebas del atleta en la última versión: toboganes 5 de 5 completos esquivando, con 0 golpes; entradas al mar 14 de 14; muros 0 dentro de edificios y 0 caídas en 100 carreras; sectores sin huecos en 802 puntos; ascensores 2 de 3; pozos: baja andando 2 de 5 (se atasca a media rampa en los profundos), la placa de salida funciona. Sin probar en iPhone.
