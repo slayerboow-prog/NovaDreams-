@@ -33,6 +33,8 @@ var _inmune := 0.0
 var _rayos: ImmediateMesh
 var _rotura: CPUParticles3D
 var _limpia := false
+var _picado := 0.0                       # mando adelante/atrás, suavizado: de cabeza o en estrella
+var _ladeo := 0.0
 
 func levanta() -> void:
 	titulo = "EL ENTRE"
@@ -264,7 +266,14 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 	_inmune = maxf(_inmune - dt, 0.0)
 	if prof > 1.0:
 		# el aire sostiene: se cae deprisa pero no a plomo, y cerca del portal frena
-		var tope := lerpf(V_CAE, V_ENTRA, smoothstep(FONDO - 50.0, FONDO - 6.0, prof))
+		# la postura manda: de cabeza (mando adelante) se cae más deprisa; abierto en estrella (mando atrás), se frena
+		var mm: Vector2 = pl.intent.move
+		_picado = lerpf(_picado, mm.y, 1.0 - exp(-5.0 * dt))
+		_ladeo = lerpf(_ladeo, mm.x, 1.0 - exp(-6.0 * dt))
+		var cae := V_CAE + (6.5 * _picado if _picado > 0.0 else 8.5 * _picado)
+		var tope := lerpf(cae, V_ENTRA, smoothstep(FONDO - 50.0, FONDO - 6.0, prof))
+		if pl.velocity.y > -tope + 0.5 and pl.velocity.y < -6.0:
+			pl.velocity.y = move_toward(pl.velocity.y, -tope, 14.0 * dt)      # y al cerrarse otra vez, vuelve a coger velocidad
 		if pl.velocity.y < -tope:
 			pl.velocity.y = move_toward(pl.velocity.y, -tope, 46.0 * dt)
 		# se planea con el mando, como un paracaidista; el eje solo tira al final, para que al portal se llegue
@@ -278,11 +287,21 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 		pl.velocity.x = vh.x
 		pl.velocity.z = vh.y
 		if prof > FONDO - 10.0:
+			if pl.air_kind == "dive":                 # se endereza para el mortal de entrada
+				pl.air_kind = "fall"
+				pl.dive_pitch = 0.0
+				pl.roll_on_land = false
 			run.pre_entrada(dt)                    # un segundo antes del portal: mortal y cámara de película, solos
 		else:
+			# cae de pecho, tumbado en el aire, con la plancha que ya sabe hacer el atleta (entre truco y truco vuelve a ella)
+			if pl.state == PlayerController.State.AIR and not pl.tricks.active and prof > 2.5:
+				pl.air_kind = "dive"
+				pl.dive_up = false
+				pl.dive_pitch = 1.42 + (0.36 * _picado if _picado > 0.0 else 0.32 * _picado)      # cabeza abajo al picar, pecho arriba al frenar
+				pl.dive_twist = -_ladeo * 0.6                                                     # y se ladea hacia donde va
 			# la cámara, encima y algo detrás, mirando hacia donde se cae: se ve lo que viene
 			var c := pl.global_position
-			run.camara(c + Vector3(0.0, 5.2, 2.9), c + Vector3(vh.x * 0.22, -14.0, vh.y * 0.22 - 3.4), 72.0, 9.0, dt, -vh.x * 0.014)
+			run.camara(c + Vector3(0.0, 3.9 - _picado * 0.5, 2.7), c + Vector3(vh.x * 0.2, -9.0, vh.y * 0.2 - 2.4), 72.0 + 7.0 * maxf(_picado, 0.0), 9.0, dt, -_ladeo * 0.12)
 	if _aro < AROS.size() and prof > float(AROS[_aro][0]):
 		if Vector2(p.x, p.z).distance_to(AROS[_aro][1]) < R_ARO:
 			run._sfx("chime", 0.9, 0.8 + _aro * 0.18)
