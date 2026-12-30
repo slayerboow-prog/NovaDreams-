@@ -27,6 +27,34 @@ MÁXIMO: Eso ERA una estrella.
 @ s_puente | escena | Más o menos | al pisar el cristal
 MÁXIMO: Esta vez hay suelo. Más o menos.
 SEBASTIÁN (tenso): ¡Define «suelo»!
+@ s_firma | escena | Yo no he firmado | cuando estalla la estrella
+SEBASTIÁN (tenso): ¡Máximo! ¡Yo no he firmado nada para esto!
+MÁXIMO: ¡Tú le diste el golpe al tarro!
+SEBASTIÁN: ¡Le di un golpecito! ¡De cortesía!
+@ s_frena | escena | Abre los brazos | al frenar en la caída
+MÁXIMO: ¡Abre los brazos, que frenas!
+SEBASTIÁN (tenso): ¡Los llevo abiertos desde que nací y no he frenado nunca!
+@ s_hoyo | escena | Documentales | con el agujero negro delante
+SEBASTIÁN (sorpresa): ¿Eso es un agujero negro? Vale. Tranquilo. He visto documentales.
+MÁXIMO: ¿Y qué decían?
+SEBASTIÁN (serio): Que no te acerques.
+@ s_choque | escena | Una columna | al chocar
+SEBASTIÁN (sorpresa): ¡Eso era una columna! ¡Has roto una columna de otro universo!
+MÁXIMO: ¡Se me ha cruzado ella!
+@ s_mole | escena | Alquiler | en la mole
+SEBASTIÁN (pensativo): Un templo flotando en la nada. Y yo pagando alquiler.
+MÁXIMO: Móntate aquí el negocio. Vistas tiene.
+SEBASTIÁN (sonrisa): «Parkour en el fin del universo. Niños, mitad de precio.» … Pues no es mala idea.
+@ s_perra | escena | Duerme en la cama | antes de saltar de la proa
+SEBASTIÁN (serio): Si no vuelvo, la perra se queda contigo. Come dos veces al día y duerme en la cama. No es negociable.
+MÁXIMO: Vas a volver.
+SEBASTIÁN: Ya. Pero duerme en la cama.
+@ s_eterno | escena | Para verlo todo | cruzando el cristal, con las galaxias alrededor
+SEBASTIÁN (pensativo): Mira eso… Ojalá fuera eterno, tío. Para verlo todo.
+MÁXIMO: De momento vamos a ver esto. Que no es poco.
+@ s_portal | escena | Cabemos los dos | ante el portal
+MÁXIMO: ¡Cabemos los dos!
+SEBASTIÁN (sonrisa): ¡Yo quepo! ¡Tú no sé, con ese ego!
 @ s_hielo | escena | El hielo | al llegar al río helado
 MÁXIMO: ¡Esto no se corre, se resbala!
 SEBASTIÁN (tenso): ¡Voy de espaldas! ¡Voy de espaldas, Máximo!

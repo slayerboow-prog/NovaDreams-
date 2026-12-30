@@ -71,5 +71,9 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 	_suena(dt, clampf(pl.velocity.length() / 9.0, 0.0, 1.0) * 0.6)
 	if _nova < 2 and p.z < [_fin * 0.28, _fin * 0.68][_nova]:
 		_estalla(run)
+		if _nova == 1:
+			run.charla.di("s_firma")
+	if p.z < _fin * 0.45:
+		run.charla.di("s_eterno")
 	_arde(dt)
 	_pinta_estela(dt, pl)

@@ -121,6 +121,8 @@ func _levanta() -> void:
 	cine.far = 1400.0
 	root.add_child(cine)
 	game.get_tree().physics_frame.connect(_antes_de_mover)
+	if player.has_signal("truco_en_el_aire"):
+		player.connect("truco_en_el_aire", _truco_en_el_aire)
 	for k: String in ORDEN:
 		var d := _crea(k)
 		d.name = k.capitalize()
@@ -199,6 +201,11 @@ func _teardown() -> void:
 	player.guia = Vector3.INF
 	if game.get_tree().physics_frame.is_connected(_antes_de_mover):
 		game.get_tree().physics_frame.disconnect(_antes_de_mover)
+	if is_instance_valid(player):
+		if player.has_signal("truco_en_el_aire") and player.is_connected("truco_en_el_aire", _truco_en_el_aire):
+			player.disconnect("truco_en_el_aire", _truco_en_el_aire)
+		if "caida_libre" in player:
+			player.set("caida_libre", false)
 	_fin_aterrizaje()
 	Engine.time_scale = 1.0
 	if _cine:
@@ -495,7 +502,8 @@ func _empieza_aterrizaje() -> void:
 ## Aterrizaje de película sobre un suelo a esa altura (del mundo), de ese material
 func aterriza_en(suelo_y: float, mat: String, polvo: Color, brilla: bool) -> void:
 	_at = {"fase": "cae", "t": 0.0, "suelo": suelo_y, "antes": player.poderes.caida, "lado": 1.0 if cruces % 2 == 0 else -1.0, "mat": mat, "polvo": polvo, "brilla": brilla}
-	player.poderes.caida = true
+	if not player.has_method("entrada_heroe"):
+		player.poderes.caida = true                 # sin la entrada de héroe del atleta, la caída la aguanta el suelo
 
 func _fin_aterrizaje() -> void:
 	_suelta_mando()
@@ -503,6 +511,8 @@ func _fin_aterrizaje() -> void:
 		return
 	if is_instance_valid(player):
 		player.poderes.caida = _at.antes
+		if "caida_libre" in player:
+			player.set("caida_libre", false)            # ya en el suelo: los saltos vuelven a ser saltos
 	_at = {}
 	Engine.time_scale = 1.0
 
@@ -545,6 +555,11 @@ func _aterriza(dt: float) -> void:
 func destello(f: float, dura := 0.5) -> void:
 	_fl.set_shader_parameter("lleno", 0.0)
 	root.create_tween().tween_method(func(x: float): _fl.set_shader_parameter("fuerza", x), f, 0.0, dura).set_ease(Tween.EASE_OUT)
+
+## Un truco completado en plena caída, sin tocar suelo
+func _truco_en_el_aire(nombre: String, _info: Dictionary) -> void:
+	if act:
+		act.truco(nombre, 1.0)
 
 func on_move(nombre: String, q: float, _info: Dictionary) -> void:
 	if act:

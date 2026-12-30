@@ -382,6 +382,12 @@ func _cae(dt: float, p: Vector3, run: SaltoRun, pl: PlayerController) -> void:
 	vh += (al_eje * k * 1.6 - vh * k * 0.9) * dt
 	pl.velocity.x = vh.x
 	pl.velocity.z = vh.y
+	if _picado < -0.6 and prof > 12.0:
+		run.charla.di("s_frena")
+	if etapa == 2 and _vuela < 0.0:
+		run.charla.di("s_hoyo")
+		if prof > FONDO - 42.0:
+			run.charla.di("s_portal", true)
 	var c := pl.global_position
 	if prof > fin - 10.0:
 		# un segundo antes de llegar: se endereza, echa el mortal y la cámara baja con él. Nadie toca el mando.
@@ -390,8 +396,6 @@ func _cae(dt: float, p: Vector3, run: SaltoRun, pl: PlayerController) -> void:
 			pl.air_kind = "fall"
 			pl.dive_pitch = 0.0
 			pl.roll_on_land = false
-		if "caida_libre" in pl:
-			pl.set("caida_libre", false)
 		if run._at.is_empty():
 			run.pre_entrada(dt)
 		if etapa == 0:
@@ -405,7 +409,8 @@ func _cae(dt: float, p: Vector3, run: SaltoRun, pl: PlayerController) -> void:
 	# cae de pecho. Si el atleta ya trae su caída libre, es la suya; si no, la plancha que ya sabe hacer
 	if pl.state == PlayerController.State.AIR and not pl.tricks.active and prof > 2.5 and _vuela < 0.0:
 		if "caida_libre" in pl:
-			pl.set("caida_libre", true)
+			pl.set("caida_libre", true)                    # la caída libre del atleta: de pecho, picado, ladeo y estrella
+			pl.get("caida_l").set("planea", false)         # hacia los lados lo lleva este mundo
 		else:
 			pl.air_kind = "dive"
 			pl.dive_up = false
@@ -430,6 +435,9 @@ func _cae(dt: float, p: Vector3, run: SaltoRun, pl: PlayerController) -> void:
 func _en_mole(dt: float, p: Vector3, run: SaltoRun, pl: PlayerController) -> void:
 	if not run._at.is_empty():
 		return                                             # aún dura el aterrizaje
+	run.charla.di("s_mole")
+	if p.z < -31.0:
+		run.charla.di("s_perra")
 	var real := dt / maxf(Engine.time_scale, 0.05)
 	if _vuela < 0.0:
 		if p.y < -MOLE - 5.0:
@@ -458,6 +466,7 @@ func _escena_salto(real: float, run: SaltoRun, pl: PlayerController) -> void:
 		if p.z < PROA - 0.8 or p.y < -MOLE - 3.0 or _vuela > 3.0:
 			etapa = 2
 			_vuela = 0.6
+			run.charla.calla()
 			run.hud.objective(titulo, "Esquiva y cae dentro del portal")
 			run.destello(0.4, 0.5)
 	var k := clampf((_vuela - 0.3) / 1.5, 0.0, 1.0) if etapa == 2 else 0.0
@@ -679,6 +688,7 @@ func _choca(run: SaltoRun, desde: Vector3, f: float) -> void:
 	run._sfx("cristal", 1.0, 1.4)
 	run.destello(0.8 * f, 0.4)
 	run.hud.flash("¡GOLPE!")
+	run.charla.di("s_choque", true)
 	if run._pre.is_empty() and run._at.is_empty() and _vuela < 0.0:
 		_gc = 0.0
 		_gc_lado = 1.0 if fuera.x >= 0.0 else -1.0
