@@ -132,7 +132,7 @@ func _caida() -> void:
 		if d.cae > 0 and f > d.cae + 20 and f < d.cae + 60:
 			d.mano = minf(d.mano, hueso("hand_l").y)
 			d.rod = minf(d.rod, hueso("calf_r").y)
-			d.bajo = minf(d.bajo, hueso("pelvis").y), Vector3(2.4, 1.5, -3.2), (func(): return f > 120) if OS.has_environment("CADA") else Callable(), int(OS.get_environment("CADA")) if OS.has_environment("CADA") else 7, 5.6, 900 if OS.has_environment("CADA") else 110)
+			d.bajo = minf(d.bajo, hueso("pelvis").y), (Vector3(float(OS.get_environment("VX")), 0.7, float(OS.get_environment("VZ"))) if OS.has_environment("HEROE") else Vector3(2.4, 1.5, -3.2)), (func(): return (player.global_position.y < 9.0) if OS.has_environment("HEROE") else f > 120) if OS.has_environment("CADA") else Callable(), int(OS.get_environment("CADA")) if OS.has_environment("CADA") else 7, 3.4 if OS.has_environment("HEROE") else 5.6, 900 if OS.has_environment("CADA") else 110)
 	adelanto = 0.0
 	RenderingServer.render_loop_enabled = false
 	check("caída: se echa de pecho sola", d.pecho < 0.3 and d.pecho > -0.6, "cabeza-cadera vertical %.2f" % d.pecho)
@@ -143,5 +143,5 @@ func _caida() -> void:
 	check("caída: el mortal acaba mirando hacia la caída, no de pie", float(d.fin_eje) < 0.35, "cabeza-cadera vertical %.2f al completarlo" % float(d.fin_eje))
 	check("caída: tras el truco vuelve a la postura de pecho", d.w_tras > 0.9 and d.pecho2 < 0.3, "w %.2f eje %.2f" % [d.w_tras, d.pecho2])
 	check("caída: entra con el mortal y cae como un héroe", d.heroe and "Hero Landing" in moves and bails == 0, "%s caídas %d" % [str(moves), bails])
-	check("caída: una rodilla y una mano en el suelo", d.mano < 0.2 and d.rod < 0.2 and d.bajo < 0.62, "mano %.2f rodilla %.2f cadera %.2f" % [d.mano, d.rod, d.bajo])
+	check("caída: sentadilla honda con una mano en el suelo (rodillas sin tocarlo)", d.mano < 0.2 and d.rod > 0.2 and d.bajo < 0.5, "mano %.2f rodilla %.2f cadera %.2f" % [d.mano, d.rod, d.bajo])
 	check("caída: acaba de pie", player.state == S.GROUND and hueso("Head").y > 1.5, "estado %d cabeza %.2f" % [player.state, hueso("Head").y])
