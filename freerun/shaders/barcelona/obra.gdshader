@@ -37,11 +37,10 @@ void fragment() {
 	vec2 uv = q * escala;
 	if (gira > 0.5) { uv = uv.yx; }
 	vec3 c = texture(ta, uv).rgb;
-	c = mix(c, textureLod(ta, uv, 7.0).rgb, suave);
+	if (suave > 0.0) { c = mix(c, textureLod(ta, uv, 7.0).rgb, suave); }
 	vec3 n = texture(na, uv).xyz;
 	float r1 = texture(ruido, q * 0.045).r;
 	float r2 = texture(ruido, q * 0.21 + 0.3).g;
-	float r3 = texture(ruido, q * 0.9).b;
 	c /= media; c = mix(vec3(1.0), c, contraste);
 	if (movil < 0.5) { float fino = dot(texture(ta, uv * 4.3 + 0.37).rgb / media, vec3(0.333)); c *= mix(1.0, clamp(0.55 + 0.45 * fino, 0.6, 1.35), (1.0 - smoothstep(4.0, 16.0, length(VERTEX))) * (1.0 - suave) * 0.8); }
 	c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))), gris) * tinte * pow(COLOR.rgb, vec3(1.45));
@@ -50,6 +49,7 @@ void fragment() {
 	vec2 nn = n.xy * 2.0 - 1.0;
 	if (gira > 0.5) { nn = nn.yx; }
 	if (descon > 0.0) {
+		float r3 = texture(ruido, q * 0.9).b;
 		float m = r1 * 0.55 + r2 * 0.35 + r3 * 0.12;
 		float p = smoothstep(1.0 - descon, 1.03 - descon, m);
 		float borde = smoothstep(0.955 - descon, 1.0 - descon, m) * (1.0 - p);
@@ -127,7 +127,8 @@ void fragment() {
 	vec3 N = normalize(wn + (T * nn.x + B * nn.y) * bump);
 	NORMAL = normalize((VIEW_MATRIX * vec4(N, 0.0)).xyz);
 	ALBEDO = c;
-	vec3 li = farolas(wp, wn); vec3 em = c * li * (0.55 + 0.45 * clamp(dot(N, normalize(vec3(wn.x, 0.55, wn.z))), 0.0, 1.0) * 1.3) + c * vec3(1.0, 0.72, 0.46) * propia * (0.35 + 1.6 / (1.0 + 0.55 * dot(fract(wp.xz / 4.2) - 0.5, fract(wp.xz / 4.2) - 0.5) * 17.6));
+	vec3 li = farolas(wp, wn); vec3 em = c * li * (0.55 + 0.45 * clamp(dot(N, normalize(vec3(wn.x, 0.55, wn.z))), 0.0, 1.0) * 1.3);
+	if (propia > 0.0) { em += c * vec3(1.0, 0.72, 0.46) * propia * (0.35 + 1.6 / (1.0 + 0.55 * dot(fract(wp.xz / 4.2) - 0.5, fract(wp.xz / 4.2) - 0.5) * 17.6)); }
 	if (lejos > 0.5 && a.y < 0.5) {         // ventanas encendidas de los edificios lejanos
 		float dl = max(siempre, smoothstep(lejos_d.x, lejos_d.y, length(VERTEX))); vec2 g = vec2(q.x / 2.7, wp.y / 3.2); vec2 f = fract(g) - 0.5;
 		float az = fract(sin(dot(floor(g), vec2(12.98, 78.2))) * 43758.5); em += vec3(1.0, 0.62, 0.30) * step(abs(f.x), 0.17) * step(abs(f.y), 0.30) * step(0.62, az) * dl * 0.8 * smoothstep(0.2, 1.0, encendido);

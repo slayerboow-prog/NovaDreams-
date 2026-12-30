@@ -159,3 +159,14 @@ Pruebas del atleta en la última versión (piloto automático que esquiva con ra
 - Regenerados y vueltos a probar: muros Gòtic 48, La Rambla 36, MACBA 48, Fabra i Puig 44 y Fòrum 80 carreras, todas 0/0; módulos del Fòrum 24 de 24 saltados y 23 de 24 barras agarradas; metro de Fabra i Puig completo; Atajo 1 del Gòtic completo. Metro de la Sagrada Família: entra y viaja 57 m; por el techo salta 1 de 2 vagones.
 - Paquetes: Arc 77,6 MB, Sagrada Família 105,3 MB; total de Barcelona 550 MB (con lo demás publicado, por debajo del límite de 1 GB, pero sin sitio para mucho más).
 - Montjuïc: descartado de momento; con los datos solos sale una explanada vacía. Necesita la Font Màgica, las columnas y las escalinatas hechas a medida.
+
+## Rendimiento (sin bajar los gráficos)
+
+Medido en un ordenador sin tarjeta gráfica, en modo móvil; **no hay medidas de un iPhone**.
+
+- **Tirones al avanzar**: los datos de cada sector van preparados en `s_x_z.bin` (los escribe `tools/barcelona/cocina.tscn`; hay que pasarla después de regenerar un barrio) y la colisión se monta a ratitos, sin pasar de `PLAZO` por paso. Montar un sector: de 10–30 ms de golpe (máx. 90) a pasos de 1,2 ms de media (máx. 2,5). El mobiliario y sus objetos, también repartidos.
+- **Trabajo continuo del mapa**: vigilar los objetos sueltos, de 612 a unos 10 microsegundos por paso; repartir sectores, de 6.300 a unos 130 (la consulta al disco la quitó la sesión principal). Paseo de 7.734 pasos por el Gòtic: 0,12 ms de media, 8 pasos por encima de 4 ms.
+- **Coches y faroles de pared**: cada coche son 36.600 triángulos y se dibujaba entero hasta 110 m. Ahora de lejos se usa `pieza_<n>_l.glb` (3.500; `tools/barcelona/ligeras.py`) y la completa solo cerca (`CERCA` en `bcn_distrito.gd`: 15 m en el móvil, 32 m en el ordenador).
+- **Sombreadores a medida**: `_fija()` escribe como constantes los interruptores de cada material; la imagen es la misma.
+- Dibujado (dibujo por programa, 844×390): plaza de la Catedral 228 → 170 ms, 120 → 99 y calle 189 → 161. Diferencia de imagen: 0,54 % de los píxeles en la plaza (los coches lejanos) y 0,02 % o menos en las otras dos vistas.
+- `tests/barcelona/dibuja.tscn` mide el dibujado y qué parte pesa (`--ablacion`); `atleta.tscn --t=coste`, el trabajo por paso.

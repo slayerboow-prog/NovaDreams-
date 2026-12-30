@@ -413,7 +413,7 @@ func toca_todo(mitad := 0) -> void:
 		if tarde(): falla.append(n + " (sin tiempo)"); continue
 		var a = null
 		for k in r.distrito.sectores:
-			var l: Array = r.distrito._lee(k).piezas.get(n, [])
+			var l: Array = _lista(k, n)
 			for e in l:
 				if e[1] < 6.0 and Geometry2D.is_point_in_polygon(Vector2(e[0], e[2]), _zona()): a = e; break
 			if a != null: break
@@ -745,3 +745,46 @@ func caso() -> void:
 			if not p.get_world_3d().direct_space_state.intersect_point(qq).is_empty(): de[0] += 1
 			return false)
 		print("CASO ", k, " fotogramas con el cuerpo dentro de algo ", de[0], " ", tr)
+
+## Cuánto cuesta cada parte por paso (microsegundos), con el atleta parado y luego moviéndose por el barrio
+func coste() -> void:
+	var sa := Vector3(man.salida[0], man.salida[2], man.salida[1]); await pon(sa, Vector3.FORWARD); await fr(60)
+	var N := []
+	for n in [r] + r.root.find_children("*", "", true, false):
+		if n is Object and n.get_script() != null and n is Node: N.append(n)
+	for n: Node in N:
+		for m in ["_process", "_physics_process"]:
+			if n.has_method(m) and not n == p:
+				var t0 := Time.get_ticks_usec()
+				for i in 60: n.call(m, 1.0 / 60.0)
+				var us := (Time.get_ticks_usec() - t0) / 60.0
+				if us > 5.0: print("COSTE ", n.get_script().resource_path.get_file(), " ", m, " ", snappedf(us, 1.0), " us")
+	var t1 := Time.get_ticks_usec(); for i in 60: r.tick(1.0 / 60.0)
+	print("COSTE BcnRun.tick ", (Time.get_ticks_usec() - t1) / 60.0, " us")
+	var d := r.distrito; var K: Array = d.man.sectores; var a := [0, 0, 0, 0, 0]; var mx := [0, 0, 0, 0, 0]
+	for k in K.slice(0, 16):
+		var kk := Vector2i(k[0], k[1]); d._datos.erase(kk)
+		var t := Time.get_ticks_usec(); d._lee(kk); var t2 := Time.get_ticks_usec(); var viejo = d.cuerpos.get(kk); d.cuerpos.erase(kk)
+		d._empieza(kk); var pasos := 0; var peor := 0; var t4 := Time.get_ticks_usec()
+		while true:
+			var q := Time.get_ticks_usec(); pasos += 1; var fin: bool = d._sigue(kk, q + d.PLAZO); peor = maxi(peor, Time.get_ticks_usec() - q)
+			if fin: break
+		var t5 := Time.get_ticks_usec(); d.cuerpos[kk].queue_free(); d.cuerpos.erase(kk)
+		if viejo: d.cuerpos[kk] = viejo
+		var v := [t2 - t, t5 - t4, peor, pasos]
+		for i in 4: a[i] += v[i]; mx[i] = maxi(mx[i], v[i])
+	print("COSTE sector (media/máx ms): leer datos ", a[0] / 16000.0, "/", mx[0] / 1000.0, " · choque entero ", a[1] / 16000.0, "/", mx[1] / 1000.0, " · peor paso ", a[2] / 16000.0, "/", mx[2] / 1000.0, " · pasos ", a[3] / 16.0)
+	# paseo de verdad por la ruta, a 9 m/s: cuánto tarda cada paso de física del mapa
+	var P: Array = man.ruta; var L := []; var gran := 0
+	await fr(60); d.set_physics_process(false); r.interactivo.set_physics_process(false); p.set_physics_process(false)
+	var i := 0.0
+	while int(i) < P.size() - 1 and Time.get_ticks_msec() - _t0 < 55000:
+		var q: Array = P[int(i)]; p.global_position = Vector3(q[0], 0.0 if q.size() < 3 else q[1], q[-1]); i += 0.075
+		await get_tree().physics_frame
+		var t := Time.get_ticks_usec(); d._physics_process(1.0 / 60.0); r.interactivo._physics_process(1.0 / 60.0); L.append((Time.get_ticks_usec() - t) / 1000.0)
+	L.sort(); print("COSTE paseo de ", L.size(), " pasos (ms por paso): media ", snappedf(L.reduce(func(a_, b_): return a_ + b_, 0.0) / L.size(), 0.01), " · 99 % por debajo de ", L[int(L.size() * 0.99)], " · peores ", L.slice(-5), " · pasos de más de 4 ms: ", L.filter(func(v): return v > 4.0).size())
+	print("COSTE objetos vigilados ", r.interactivo._sec.values().map(func(l): return l.size()))
+
+func _lista(k: Vector2i, n: String) -> Array:
+	var f: PackedFloat32Array = r.distrito._lee(k).piezas.get(n, [PackedFloat32Array()])[0]
+	return range(f.size() / 8).map(func(i): return Array(f.slice(i * 8, i * 8 + 8)))

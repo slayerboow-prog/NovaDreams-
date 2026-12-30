@@ -84,9 +84,9 @@ func _ready() -> void:
 			V["s_cisterna"] = [Vector3(ci[0] + 6.5, ci[1] + 2.2, ci[2] + 3.0), Vector3(ci[0], ci[1] + 1.4, ci[2])]
 	V["g_claustro"] = [Vector3(cu[0] + 7.5, cu[2] + 2.4, cu[1] + 5.5), Vector3(cu[0], cu[2] + 0.8, cu[1])]
 	for k in r.distrito.sectores:
-		for e in r.distrito._lee(k).piezas.get("taxi", []):
+		for e in range(r.distrito._lee(k).piezas.get("taxi", [PackedFloat32Array()])[0].size() / 8).map(func(i): return Array(r.distrito._lee(k).piezas["taxi"][0].slice(i * 8, i * 8 + 8))):
 			V["h_coches"] = [Vector3(e[0], e[1] + 1.7, e[2]) + Basis(Vector3.UP, e[3]) * Vector3(-3.4, 0.2, 5.0), Vector3(e[0], e[1] + 0.7, e[2])]
-		for e in r.distrito._lee(k).piezas.get("drac", []):
+		for e in range(r.distrito._lee(k).piezas.get("drac", [PackedFloat32Array()])[0].size() / 8).map(func(i): return Array(r.distrito._lee(k).piezas["drac"][0].slice(i * 8, i * 8 + 8))):
 			if e[4] > 1.0: V["i_drac"] = [Vector3(e[0], e[1] + 1.8, e[2]) + Basis(Vector3.UP, e[3]) * Vector3(4.2, 0, 5.5), Vector3(e[0], e[1] + 0.8, e[2])]
 	V["2_catedral"] = [Vector3(43, 0, -45) + Vector3(-4, -1.6, -46), Vector3(43, 17, -45)]
 	V["d_horizonte"] = [cat + Vector3(-60, 34, 40), cat + Vector3(-60, 34, 40) + (Vector3(sin(deg_to_rad(330)) , 0.02, -cos(deg_to_rad(330)))).rotated(Vector3.UP, deg_to_rad(-float(r.distrito.man.giro_grados))) * 50.0]
