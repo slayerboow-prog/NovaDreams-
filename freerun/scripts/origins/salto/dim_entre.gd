@@ -4,12 +4,15 @@ extends Dimension
 ## pasando por aros de cristal, y al fondo espera el portal tumbado: se cae dentro y se entra al mundo siguiente desde el cielo.
 ## En el aire se pueden hacer los trucos de siempre; el atleta deja dos estelas y chispas, y cada truco clavado estalla en oro.
 
-const FONDO := 170.0                    # metros de caída hasta el portal
-const EJE := Vector2(0.0, -12.0)        # por dónde baja el eje (x, z)
+const MOLE := 78.0                      # a esta profundidad flota la mole que tapa el pozo: se aterriza en ella
+const FONDO := 192.0                    # metros de caída hasta el portal
+const EJE := Vector2(0.0, -12.0)        # primera caída: al centro de la mole
+const EJE2 := Vector2(0.0, -74.0)       # segunda: desde la proa de la mole hasta el portal
+const PROA := -58.0                     # z donde acaba la mole
 ## Aros de cristal: [metros de caída, centro (x, z)]. Van a un lado y a otro: hay que buscarlos
-const AROS := [[36.0, Vector2(-5.5, -10.0)], [70.0, Vector2(5.0, -15.5)], [104.0, Vector2(-4.5, -8.5)], [136.0, Vector2(1.5, -12.5)]]
+const AROS := [[30.0, Vector2(-5.5, -10.0)], [56.0, Vector2(4.5, -14.5)], [114.0, Vector2(5.5, -70.0)], [150.0, Vector2(-4.5, -77.0)]]
 const R_ARO := 3.7
-const NOVAS := [56.0, 122.0]
+const NOVAS := [44.0, 128.0]
 const V_CAE := 21.0                     # no se cae más deprisa que esto: aquí el aire sostiene
 const V_ENTRA := 9.0                    # y el portal frena
 const DURA := 0.55                      # segundos que vive la estela
@@ -33,21 +36,26 @@ var _inmune := 0.0
 var _rayos: ImmediateMesh
 var _rotura: CPUParticles3D
 var _limpia := false
+var etapa := 0                          # 0: cae hacia la mole · 1: corre por ella · 2: cae hacia el portal
+var _gc := -1.0                         # escena del choque en curso (segundos de reloj)
+var _gc_lado := 1.0
+var _vuela := -1.0                      # escena del salto desde la proa
 var _picado := 0.0                       # mando adelante/atrás, suavizado: de cabeza o en estrella
 var _ladeo := 0.0
 
 func levanta() -> void:
 	titulo = "EL ENTRE"
-	meta = "Planea con el mando: esquiva, coge Precursores, cae en el portal"
-	salida = Vector3(EJE.x, -FONDO, EJE.y)
-	portal_escala = 3.0
+	meta = "Planea con el mando: esquiva, coge Precursores y aterriza en la mole"
+	salida = Vector3(EJE2.x, -FONDO, EJE2.y)
+	portal_escala = 4.6                    # ancho: por él caben el atleta y la cámara que lo acompaña
 	portal_giro = Basis(Vector3.RIGHT, -PI * 0.5)
-	abre_a = 150.0
+	abre_a = 118.0
 	caida = -FONDO - 30.0
 	controles = [[Vector3(0, 0.3, -0.6), Vector3.FORWARD]]
 	_r.seed = 20270103 + variante * 77
 	o = DimObra.new(self)
-	_decorado(-FONDO - 40.0, 24.0, 11.0)
+	_decorado(-MOLE + 8.0, 24.0, 11.0)
+	_decorado(-FONDO - 40.0, -MOLE - 12.0, 11.0, EJE2)
 	# aros de cristal: por dentro se pasa
 	for k in AROS.size():
 		var n := 22
@@ -57,6 +65,7 @@ func levanta() -> void:
 			var p := Vector3(ce.x + cos(a) * R_ARO, -float(AROS[k][0]), ce.y + sin(a) * R_ARO)
 			var bs := Basis(Vector3.UP, -a) * Basis(Vector3.RIGHT, _r.randf_range(-0.5, 0.5)) * Basis(Vector3.BACK, _r.randf_range(-0.4, 0.4))
 			o.caja(p, Vector3(0.45, _r.randf_range(0.6, 1.7), 0.04), "signo", false, DimObra.brillo([Color(0.35, 0.80, 1.0), Color(0.75, 0.45, 1.0), Color(1.0, 0.60, 0.85), Color(1.0, 0.85, 0.45)][k], 1.5), bs)
+	_haz_mole()
 	tris = o.acaba()
 	_haz_peligros()
 	_haz_estela()
@@ -65,8 +74,58 @@ func levanta() -> void:
 	ambiente({"ruido": load(DimObra.RUIDO), "celdas": load("res://assets/historia/cosmos/ruido.png"), "tinte": [Vector3(1.0, 1.0, 1.0), Vector3(0.45, 1.15, 0.95)][variante], "gira": variante * 2.1},
 		[Color(0.50, 0.38, 0.95), Color(0.25, 0.75, 0.80)][variante], 0.75, Color(0.20, 0.08, 0.40), 0.0012, "vacio")
 	sol(Vector3(0.2, -1.0, 0.15), Color(0.75, 0.50, 1.0), 1.5)                  # la garganta alumbra desde abajo
-	sol(Vector3(-0.5, 0.6, 0.6), Color(0.35, 0.80, 1.0), 0.9)
-	sol(Vector3(0.8, 0.1, -0.6), Color(1.0, 0.55, 0.30), 0.6)
+	sol(Vector3(-0.5, 0.6, 0.6), Color(0.35, 0.80, 1.0), 1.1)
+	sol(Vector3(0.62, -0.20, -0.50), Color(1.0, 0.60, 0.30), 1.0)               # y el disco del agujero negro, de lado
+
+## LA MOLE: un trozo de templo de los Titanes, grande como una plaza, que flota atravesado en el pozo. Se aterriza en ella,
+## se cruza corriendo (un tambor caído, una grieta) y se salta otra vez al vacío desde la proa.
+func _haz_mole() -> void:
+	var y := -MOLE
+	var t := Color(1.0, 0.96, 1.08)
+	o.b(-17.0, y - 7.0, -36.0, 17.0, y, 9.0, "titan", true, t)                    # la losa
+	o.b(-17.0, y - 7.0, -52.0, 17.0, y, -38.4, "titan", true, t * 0.95)           # al otro lado de la grieta
+	o.b(-17.0, y - 9.0, -38.4, 17.0, y - 6.0, -36.0, "titan", false, t * 0.6)     # el fondo de la grieta, hundido
+	for s: float in [-1.0, 1.0]:                                                  # pretiles rotos
+		var z := 9.0
+		while z > -52.0:
+			var l := _r.randf_range(2.5, 6.0)
+			if _r.randf() < 0.7:
+				o.b(s * 17.0, y, z - l, s * 15.8, y + _r.randf_range(0.6, 2.4), z, "titan", true, t * _r.randf_range(0.8, 1.0))
+			z -= l + _r.randf_range(0.0, 1.5)
+	# la proa: una rampa estrecha que sale al vacío, entre dos pilonos
+	var bs := Basis(Vector3.RIGHT, atan2(1.5, 6.0))
+	var c := Vector3(0.0, y + 0.75, -55.0) + bs * Vector3.DOWN * 1.0
+	o.caja(c, Vector3(8.0, 2.0, sqrt(6.0 * 6.0 + 1.5 * 1.5) + 0.05), "titan", true, t, bs)
+	o.b(-9.0, y - 7.0, -55.0, -4.0, y, -52.0, "titan", true, t * 0.9)
+	o.b(4.0, y - 7.0, -55.0, 9.0, y, -52.0, "titan", true, t * 0.9)
+	for s: float in [-1.0, 1.0]:
+		o.b(s * 5.2, y, -53.6, s * 8.6, y + 17.0, -50.4, "titan", true, t * 0.9)
+		o.b(s * 4.9, y + 17.0, -53.9, s * 8.9, y + 18.2, -50.1, "titan", false, t)
+		o.b(s * 5.19, y + 2.0, -53.0, s * 5.2, y + 15.0, -52.6, "signo", false, DimObra.brillo(Color(0.55, 0.85, 1.0), 1.6))
+	o.b(-8.9, y + 18.2, -53.6, -1.5, y + 21.2, -50.4, "titan", false, t * 0.85)      # el dintel, partido
+	o.b(3.2, y + 18.2, -53.6, 8.9, y + 21.2, -50.4, "titan", false, t * 0.85)
+	# columnas colosales, unas enteras y otras tronchadas
+	var i := 0
+	for z: float in [3.0, -12.0, -27.0, -44.0]:
+		for s: float in [-1.0, 1.0]:
+			var rota := (i * 5 + int(s + 1.0)) % 3 != 0
+			o.columna(Vector3(s * 12.0, y, z), 1.9, _r.randf_range(7.0, 13.0) if rota else 27.0, "titan", 300 + i, not rota, t * _r.randf_range(0.85, 1.0))
+			i += 1
+	# un tambor caído cruzado en el camino (se salta) y cascotes
+	o.cil(Vector3(-0.6, y + 0.95, -24.0), 0.95, 9.0, "titan", false, Basis(Vector3.BACK, PI * 0.5) * Basis(Vector3.RIGHT, 0.10), 16, 0.92, t * 0.9)
+	o.forma(Vector3(-0.6, y + 0.5, -24.0), CiudadObra._box(Vector3(9.0, 1.0, 1.5)), Transform3D(Basis(Vector3.UP, 0.10), Vector3(-0.6, y + 0.5, -24.0)))
+	for k in 12:
+		var q := Vector3(_r.randf_range(-13.0, 13.0), y + 0.3, _r.randf_range(-48.0, 6.0))
+		if absf(q.x) < 3.2: q.x = 3.2 * signf(q.x + 0.01) + q.x * 0.4
+		o.roca(q, Vector3(_r.randf_range(0.8, 2.4), _r.randf_range(0.5, 1.2), _r.randf_range(0.8, 2.0)), "titan", k * 3.1, true, t * 0.8, 3)
+	# el camino marcado: dos líneas de luz hasta la proa
+	for s: float in [-1.0, 1.0]:
+		o.b(s * 1.5 - 0.04, y + 0.004, -36.0, s * 1.5 + 0.04, y + 0.016, -1.0, "signo", false, DimObra.brillo(Color(0.55, 0.85, 1.0), 1.0))
+		o.b(s * 1.5 - 0.04, y + 0.004, -52.0, s * 1.5 + 0.04, y + 0.016, -38.4, "signo", false, DimObra.brillo(Color(0.55, 0.85, 1.0), 1.0))
+	# por debajo: roca viva colgando, como arrancada de cuajo
+	for k in 10:
+		var q := Vector3(_r.randf_range(-13.0, 13.0), y - 7.0 - _r.randf_range(2.0, 9.0), _r.randf_range(-48.0, 4.0))
+		o.roca(q, Vector3(_r.randf_range(7.0, 14.0), _r.randf_range(8.0, 20.0), _r.randf_range(7.0, 14.0)), "roca", k * 1.7, false, Color(0.75, 0.70, 0.95), 4)
 
 ## Rayas de luz (quietas: es el atleta quien pasa entre ellas), esquirlas y trozos de otros mundos a la deriva
 func _decorado(y0: float, y1: float, cerca: float, eje := EJE) -> void:
@@ -220,16 +279,23 @@ func _haz_sonido() -> void:
 # ------------------------------------------------------------------ la caída
 
 func rehace() -> void:
-	_aro = 0
 	golpes = 0
 	_limpia = false
+	_gc = -1.0
+	_vuela = -1.0
+	Engine.time_scale = 1.0
+	if etapa >= 1:
+		etapa = 1                                            # ya había llegado a la mole: se vuelve a ella
+		_aro = 2
+	else:
+		_aro = 0
+		_nova = 0
 	for q: Dictionary in _pel:
 		if String(q.tipo) == "precursor":
 			continue
 		q.vivo = true
 		if q.has("n"):
 			(q.n as Node3D).visible = true
-	_nova = 0
 	_rastro = [[], []]
 	_estela.clear_surfaces()
 
@@ -240,23 +306,27 @@ func truco(_nombre: String, _calidad: float) -> void:
 	_estallido.restart()
 	_estallido.emitting = true
 
-## Por dónde baja el camino bueno: de la entrada al primer aro, de aro en aro y del último al portal. [metros de caída, (x, z)]
-func _camino() -> Array:
-	var c := [[0.0, Vector2(0.0, -1.5)]]
-	c.append_array(AROS)
-	c.append([FONDO, EJE])
-	return c
+## Por dónde baja el camino bueno en cada caída: [metros de caída, (x, z)]
+func _camino(et: int) -> Array:
+	if et == 0:
+		return [[0.0, Vector2(0.0, -1.5)], AROS[0], AROS[1], [MOLE, EJE]]
+	return [[MOLE, Vector2(0.0, PROA - 5.0)], AROS[2], AROS[3], [FONDO, EJE2]]
 
 ## Dónde está el camino bueno a esa profundidad
 func camino_en(prof: float) -> Vector2:
-	var c := _camino()
+	var c := _camino(0 if prof <= MOLE and etapa == 0 else 2)
 	for i in c.size() - 1:
 		if prof <= float(c[i + 1][0]):
 			return (c[i][1] as Vector2).lerp(c[i + 1][1], clampf((prof - float(c[i][0])) / (float(c[i + 1][0]) - float(c[i][0])), 0.0, 1.0))
-	return EJE
+	return c[c.size() - 1][1]
 
 func piloto(p: Vector3) -> Vector2:
+	if etapa == 1:
+		return Vector2(0.0, PROA - 6.0)        # por la mole: recto a la proa
 	return camino_en(-p.y + 5.0)
+
+func marca() -> Variant:
+	return position + Vector3(0.0, -MOLE + 2.0, PROA) if etapa == 1 else null
 
 func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 	var pl: PlayerController = run.player
@@ -264,44 +334,10 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 	_cayendo = prof > 1.5 and pl.state != PlayerController.State.GROUND
 	_suena(dt, clampf(-pl.velocity.y / V_CAE, 0.0, 1.0))
 	_inmune = maxf(_inmune - dt, 0.0)
-	if prof > 1.0:
-		# el aire sostiene: se cae deprisa pero no a plomo, y cerca del portal frena
-		# la postura manda: de cabeza (mando adelante) se cae más deprisa; abierto en estrella (mando atrás), se frena
-		var mm: Vector2 = pl.intent.move
-		_picado = lerpf(_picado, mm.y, 1.0 - exp(-5.0 * dt))
-		_ladeo = lerpf(_ladeo, mm.x, 1.0 - exp(-6.0 * dt))
-		var cae := V_CAE + (6.5 * _picado if _picado > 0.0 else 8.5 * _picado)
-		var tope := lerpf(cae, V_ENTRA, smoothstep(FONDO - 50.0, FONDO - 6.0, prof))
-		if pl.velocity.y > -tope + 0.5 and pl.velocity.y < -6.0:
-			pl.velocity.y = move_toward(pl.velocity.y, -tope, 14.0 * dt)      # y al cerrarse otra vez, vuelve a coger velocidad
-		if pl.velocity.y < -tope:
-			pl.velocity.y = move_toward(pl.velocity.y, -tope, 46.0 * dt)
-		# se planea con el mando, como un paracaidista; el eje solo tira al final, para que al portal se llegue
-		var vh := Vector2(pl.velocity.x, pl.velocity.z)
-		var m: Vector2 = pl.intent.move
-		vh += Vector2(m.x, -m.y) * 17.0 * dt
-		vh -= vh * 1.15 * dt
-		var al_eje := EJE - Vector2(p.x, p.z)
-		var k := smoothstep(FONDO - 34.0, FONDO - 8.0, prof) * 3.4 + smoothstep(16.0, 24.0, al_eje.length()) * 2.0
-		vh += (al_eje * k * 1.6 - vh * k * 0.9) * dt
-		pl.velocity.x = vh.x
-		pl.velocity.z = vh.y
-		if prof > FONDO - 10.0:
-			if pl.air_kind == "dive":                 # se endereza para el mortal de entrada
-				pl.air_kind = "fall"
-				pl.dive_pitch = 0.0
-				pl.roll_on_land = false
-			run.pre_entrada(dt)                    # un segundo antes del portal: mortal y cámara de película, solos
-		else:
-			# cae de pecho, tumbado en el aire, con la plancha que ya sabe hacer el atleta (entre truco y truco vuelve a ella)
-			if pl.state == PlayerController.State.AIR and not pl.tricks.active and prof > 2.5:
-				pl.air_kind = "dive"
-				pl.dive_up = false
-				pl.dive_pitch = 1.42 + (0.36 * _picado if _picado > 0.0 else 0.32 * _picado)      # cabeza abajo al picar, pecho arriba al frenar
-				pl.dive_twist = -_ladeo * 0.6                                                     # y se ladea hacia donde va
-			# la cámara, encima y algo detrás, mirando hacia donde se cae: se ve lo que viene
-			var c := pl.global_position
-			run.camara(c + Vector3(0.0, 3.9 - _picado * 0.5, 2.7), c + Vector3(vh.x * 0.2, -9.0, vh.y * 0.2 - 2.4), 72.0 + 7.0 * maxf(_picado, 0.0), 9.0, dt, -_ladeo * 0.12)
+	if etapa == 1:
+		_en_mole(dt, p, run, pl)
+	elif prof > 1.0:
+		_cae(dt, p, run, pl)
 	if _aro < AROS.size() and prof > float(AROS[_aro][0]):
 		if Vector2(p.x, p.z).distance_to(AROS[_aro][1]) < R_ARO:
 			run._sfx("chime", 0.9, 0.8 + _aro * 0.18)
@@ -321,6 +357,121 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 			run._sfx("chime", 1.0, 1.5)
 	_pinta_estela(dt, pl)
 
+## Cayendo: hacia la mole (etapa 0) o hacia el portal (etapa 2)
+func _cae(dt: float, p: Vector3, run: SaltoRun, pl: PlayerController) -> void:
+	var prof := -p.y
+	var fin := MOLE if etapa == 0 else FONDO
+	var eje := EJE if etapa == 0 else EJE2
+	var real := dt / maxf(Engine.time_scale, 0.05)
+	# la postura manda: de cabeza (mando adelante) se cae más deprisa; abierto en estrella (mando atrás), se frena
+	var mm: Vector2 = pl.intent.move
+	_picado = lerpf(_picado, mm.y, 1.0 - exp(-5.0 * dt))
+	_ladeo = lerpf(_ladeo, mm.x, 1.0 - exp(-6.0 * dt))
+	var cae := V_CAE + (6.5 * _picado if _picado > 0.0 else 8.5 * _picado)
+	var tope := lerpf(cae, V_ENTRA, smoothstep(fin - 46.0, fin - 6.0, prof))
+	if pl.velocity.y > -tope + 0.5 and pl.velocity.y < -6.0:
+		pl.velocity.y = move_toward(pl.velocity.y, -tope, 14.0 * dt)          # y al cerrarse otra vez, vuelve a coger velocidad
+	if pl.velocity.y < -tope:
+		pl.velocity.y = move_toward(pl.velocity.y, -tope, 46.0 * dt)
+	# se planea con el mando, como un paracaidista; el eje solo tira al final, para que se llegue
+	var vh := Vector2(pl.velocity.x, pl.velocity.z)
+	vh += Vector2(mm.x, -mm.y) * 17.0 * dt
+	vh -= vh * 1.15 * dt
+	var al_eje := eje - Vector2(p.x, p.z)
+	var k := smoothstep(fin - 34.0, fin - 8.0, prof) * 3.4 + smoothstep(16.0, 24.0, al_eje.length()) * 2.0
+	vh += (al_eje * k * 1.6 - vh * k * 0.9) * dt
+	pl.velocity.x = vh.x
+	pl.velocity.z = vh.y
+	var c := pl.global_position
+	if prof > fin - 10.0:
+		# un segundo antes de llegar: se endereza, echa el mortal y la cámara baja con él. Nadie toca el mando.
+		_gc = -1.0
+		if pl.air_kind == "dive":
+			pl.air_kind = "fall"
+			pl.dive_pitch = 0.0
+			pl.roll_on_land = false
+		if "caida_libre" in pl:
+			pl.set("caida_libre", false)
+		if run._at.is_empty():
+			run.pre_entrada(dt)
+		if etapa == 0:
+			if prof > fin - 5.5 and run._at.is_empty():
+				run.aterriza_en(position.y - MOLE, "titan", Color(0.62, 0.58, 0.85), true)
+			if pl.state == PlayerController.State.GROUND:
+				etapa = 1
+				run.cp = [position + Vector3(0.0, -MOLE + 0.05, EJE.y), Vector3.FORWARD]
+				run.hud.objective(titulo, "Corre hasta la proa y salta al vacío")
+		return
+	# cae de pecho. Si el atleta ya trae su caída libre, es la suya; si no, la plancha que ya sabe hacer
+	if pl.state == PlayerController.State.AIR and not pl.tricks.active and prof > 2.5 and _vuela < 0.0:
+		if "caida_libre" in pl:
+			pl.set("caida_libre", true)
+		else:
+			pl.air_kind = "dive"
+			pl.dive_up = false
+			pl.dive_pitch = 1.42 + (0.36 * _picado if _picado > 0.0 else 0.32 * _picado) + sin(Time.get_ticks_msec() * 0.0031) * 0.035
+			pl.dive_twist = -_ladeo * 0.6 + sin(Time.get_ticks_msec() * 0.0019) * 0.04
+	if _vuela >= 0.0:
+		_escena_salto(real, run, pl)
+	elif _gc >= 0.0:
+		# ha chocado: el tiempo se frena y la cámara baja a su lado a verlo
+		_gc += real
+		var g := clampf(_gc / 0.8, 0.0, 1.0)
+		Engine.time_scale = lerpf(0.16, 1.0, smoothstep(0.4, 1.0, g))
+		run.camara(c + Vector3(2.7 * _gc_lado, 0.8, 1.5), c + Vector3.UP * 0.7, 46.0, 14.0, real)
+		if g >= 1.0:
+			_gc = -1.0
+			Engine.time_scale = 1.0
+	else:
+		# la cámara, encima y algo detrás, mirando hacia donde se cae: se ve lo que viene
+		run.camara(c + Vector3(0.0, 3.9 - _picado * 0.5, 2.7), c + Vector3(vh.x * 0.2, -9.0, vh.y * 0.2 - 2.4), 72.0 + 7.0 * maxf(_picado, 0.0), 9.0, dt, -_ladeo * 0.12)
+
+## En la mole: se corre con la cámara de siempre. Al llegar a la proa, el salto al vacío es una escena.
+func _en_mole(dt: float, p: Vector3, run: SaltoRun, pl: PlayerController) -> void:
+	if not run._at.is_empty():
+		return                                             # aún dura el aterrizaje
+	var real := dt / maxf(Engine.time_scale, 0.05)
+	if _vuela < 0.0:
+		if p.y < -MOLE - 5.0:
+			if p.z < PROA + 2.5:                               # se ha tirado por la proa sin esperar a la escena: vale
+				etapa = 2
+				run.hud.objective(titulo, "Esquiva y cae dentro del portal")
+			else:
+				run.caido()
+			return
+		if p.z < PROA + 3.6 and absf(p.x) < 4.2 and pl.state == PlayerController.State.GROUND:
+			_vuela = 0.0
+			run.toma_mando({"move": Vector2(0, 1), "sprint": true})
+			run._sfx("whoosh", 1.0, 0.6)
+		return
+	_escena_salto(real, run, pl)
+
+## El salto desde la proa: corre solo los últimos metros, salta, el tiempo se estira y la cámara lo rodea por delante
+## con el agujero negro detrás; luego se tumba de pecho y la cámara vuelve arriba.
+func _escena_salto(real: float, run: SaltoRun, pl: PlayerController) -> void:
+	_vuela += real
+	var p := pl.global_position - position
+	var c := pl.global_position
+	if etapa == 1:
+		if p.z < PROA + 1.0 and pl.state == PlayerController.State.GROUND:
+			run.toma_mando({"move": Vector2(0, 1), "sprint": true, "salta": 18})
+		if p.z < PROA - 0.8 or p.y < -MOLE - 3.0 or _vuela > 3.0:
+			etapa = 2
+			_vuela = 0.6
+			run.hud.objective(titulo, "Esquiva y cae dentro del portal")
+			run.destello(0.4, 0.5)
+	var k := clampf((_vuela - 0.3) / 1.5, 0.0, 1.0) if etapa == 2 else 0.0
+	if etapa == 1:
+		run.camara(c + Vector3(1.9, 0.5, 4.2), c + Vector3(0.0, 1.0, -3.0), 44.0, 7.0, real)          # baja, detrás: la proa y el vacío
+	else:
+		var an := lerpf(0.5, 2.6, smoothstep(0.0, 1.0, k))                                           # lo rodea hasta verlo de frente
+		run.camara(c + Vector3(sin(an) * 4.4, lerpf(0.6, 2.2, k), cos(an) * 4.4), c + Vector3.UP * 0.5, lerpf(44.0, 52.0, k), 8.0, real)
+		Engine.time_scale = lerpf(0.30, 1.0, smoothstep(0.55, 1.0, k))
+		if k >= 1.0:
+			_vuela = -1.0
+			Engine.time_scale = 1.0
+			run.suelta_mando()
+
 # ------------------------------------------------------------------ lo que hay que esquivar
 
 ## Escombros que giran en mitad del camino, rayos que saltan entre dos cristales y nebulosas que ciegan
@@ -330,33 +481,36 @@ func _haz_peligros() -> void:
 	(formas[1] as CylinderMesh).top_radius = 1.9; (formas[1] as CylinderMesh).bottom_radius = 2.05; (formas[1] as CylinderMesh).height = 4.4
 	(formas[2] as BoxMesh).size = Vector3(5.4, 0.9, 3.6)
 	var de := ["sillar", "piedra", "glaciar"]
-	var cam := _camino()
 	var k := 0
 	var sitios := []                                           # [profundidad, (x, z), radio]
-	for q: Array in AROS:                                      # en el eje, a la altura de cada aro: quien baja recto, choca
-		if (q[1] as Vector2).distance_to(EJE) > 4.5:
-			sitios.append([float(q[0]) + 2.0, EJE.lerp(EJE * 2.0 - (q[1] as Vector2), 0.25), 2.1])
-	for i in cam.size() - 1:
-		var a: Vector2 = cam[i][1]
-		var b: Vector2 = cam[i + 1][1]
-		var m := (a + b) * 0.5
-		var d := (b - a).normalized() if a.distance_to(b) > 0.1 else Vector2.RIGHT
-		var nn := Vector2(-d.y, d.x)
-		var pm := (float(cam[i][0]) + float(cam[i + 1][0])) * 0.5
-		if i > 0:                                              # una puerta de escombros: se pasa por el medio
-			sitios.append([pm - 3.0, m + nn * 5.8, 2.7])
-			sitios.append([pm - 3.0, m - nn * 5.8, 2.7])
-		if i in [1, 2, 3]:                                     # un rayo que cierra un lado
-			var c0 := m + nn * 3.2
-			var c1 := m + nn * 13.0
-			_pel.append({"tipo": "rayo", "a": Vector3(c0.x, -(pm + 7.0), c0.y), "b": Vector3(c1.x, -(pm + 7.0) + 2.0, c1.y), "fase": i * 0.37, "vivo": true})
-		if i in [1, 3]:                                        # y una nebulosa que ciega el otro
-			_nebulosa(Vector3((m - nn * 8.2).x, -(pm + 8.0), (m - nn * 8.2).y), [Color(1.0, 0.35, 0.75), Color(0.45, 0.55, 1.0)][i / 2 % 2])
-		for f: float in [0.3, 0.62, 0.9]:                      # Precursores a lo largo del camino bueno
-			if i == cam.size() - 2 and f > 0.7: continue
-			_precursor(Vector3(a.lerp(b, f).x, -lerpf(float(cam[i][0]), float(cam[i + 1][0]), f), a.lerp(b, f).y))
-		if i > 0:                                              # y uno goloso, pegado a un escombro
-			_precursor(Vector3((m + nn * 2.6).x, -(pm - 3.0), (m + nn * 2.6).y))
+	for j in AROS.size():                                      # en el eje, a la altura de cada aro: quien baja recto, choca
+		var q: Array = AROS[j]
+		var ej := EJE if j < 2 else EJE2
+		if (q[1] as Vector2).distance_to(ej) > 4.5:
+			sitios.append([float(q[0]) + 2.0, ej.lerp(ej * 2.0 - (q[1] as Vector2), 0.25), 2.1])
+	for et: int in [0, 2]:
+		var cam := _camino(et)
+		for i in cam.size() - 1:
+			var a: Vector2 = cam[i][1]
+			var b: Vector2 = cam[i + 1][1]
+			var m := (a + b) * 0.5
+			var d := (b - a).normalized() if a.distance_to(b) > 0.1 else Vector2.RIGHT
+			var nn := Vector2(-d.y, d.x)
+			var pm := (float(cam[i][0]) + float(cam[i + 1][0])) * 0.5
+			if i > 0:                                              # una puerta de escombros: se pasa por el medio
+				sitios.append([pm - 3.0, m + nn * 5.8, 2.7])
+				sitios.append([pm - 3.0, m - nn * 5.8, 2.7])
+			if i == 1 or (et == 2 and i == 2):                                     # un rayo que cierra un lado
+				var c0 := m + nn * 3.2
+				var c1 := m + nn * 13.0
+				_pel.append({"tipo": "rayo", "a": Vector3(c0.x, -(pm + 7.0), c0.y), "b": Vector3(c1.x, -(pm + 7.0) + 2.0, c1.y), "fase": i * 0.37 + et * 0.2, "vivo": true})
+			if i == 2 or (et == 2 and i == 1):                                        # y una nebulosa que ciega el otro
+				_nebulosa(Vector3((m - nn * 8.2).x, -(pm + 8.0), (m - nn * 8.2).y), [Color(1.0, 0.35, 0.75), Color(0.45, 0.55, 1.0)][et / 2])
+			for f: float in [0.3, 0.62, 0.9]:                      # Precursores a lo largo del camino bueno
+				if i == cam.size() - 2 and f > 0.7: continue
+				_precursor(Vector3(a.lerp(b, f).x, -lerpf(float(cam[i][0]), float(cam[i + 1][0]), f), a.lerp(b, f).y))
+			if i > 0:                                              # y uno goloso, pegado a un escombro
+				_precursor(Vector3((m + nn * 2.6).x, -(pm - 3.0), (m + nn * 2.6).y))
 	for h: Array in sitios:
 		var n := MeshInstance3D.new()
 		n.mesh = formas[k % 3]
@@ -525,6 +679,9 @@ func _choca(run: SaltoRun, desde: Vector3, f: float) -> void:
 	run._sfx("cristal", 1.0, 1.4)
 	run.destello(0.8 * f, 0.4)
 	run.hud.flash("¡GOLPE!")
+	if run._pre.is_empty() and run._at.is_empty() and _vuela < 0.0:
+		_gc = 0.0
+		_gc_lado = 1.0 if fuera.x >= 0.0 else -1.0
 	Settings.vibrate(120)
 
 func _suena(dt: float, rapidez: float) -> void:

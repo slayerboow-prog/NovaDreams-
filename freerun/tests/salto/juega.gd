@@ -19,6 +19,7 @@ var estados := {}
 var golpes := 0
 var cogidos := 0
 var giro := 0.0
+var mole := false
 
 func check(n: String, ok: bool, d := "") -> void:
 	print(("[OK]   " if ok else "[FAIL] ") + n + "  " + d)
@@ -83,6 +84,7 @@ func _ready() -> void:
 	check("La misión se da por completada y se guarda", run._hecho and bool(SaltoRun.hecho().get("done", false)), "%.0f s de juego" % (f / 60.0))
 	check("El piloto la pasa sin atascarse", run.falls <= 6, "%d caídas" % run.falls)
 	check("En el hielo se pasa resbalando bajo las puertas", estados.has("Slide"), str(estados.keys()))
+	check("A media caída aterriza en la mole, la cruza y vuelve a saltar", mole and run.cruces >= 2, "")
 	check("Por el camino bueno se cogen Precursores", cogidos >= 8, "%d cogidos" % cogidos)
 	check("Antes del portal echa el mortal solo", giro > 4.0, "%.1f rad girados" % giro)
 	check("El piloto baja por El Entre buscando los aros sin chocar", golpes == 0, "%d golpes" % golpes)
@@ -105,20 +107,24 @@ func _maneja(i: InputIntent, _x: int) -> void:
 	if k == "vuelta":
 		return
 	if k == "entre":                                     # cayendo: planea hacia donde diga el mundo (los aros)
-		var a_donde := run.act.piloto(pl.global_position - run.act.position)
-		if a_donde != Vector2.INF:
-			var lq := pl.global_position - run.act.position
-			var dd := a_donde - Vector2(lq.x, lq.z)
-			i.move = Vector2(dd.x, -dd.y).limit_length(1.0) if dd.length() > 0.4 else Vector2.ZERO
-		if (run.act as DimEntre).golpes > golpes:
+		var en := run.act as DimEntre
+		if en.golpes > golpes:
 			var lg := pl.global_position - run.act.position
-			print("  golpe en (%.1f, %.1f, %.1f); el camino pasa por %s" % [lg.x, lg.y, lg.z, str((run.act as DimEntre).camino_en(-lg.y))])
-		golpes = maxi(golpes, (run.act as DimEntre).golpes)
-		cogidos = maxi(cogidos, (run.act as DimEntre).cogidos)
-		return
+			print("  golpe en (%.1f, %.1f, %.1f); el camino pasa por %s" % [lg.x, lg.y, lg.z, str(en.camino_en(-lg.y))])
+		golpes = maxi(golpes, en.golpes)
+		cogidos = maxi(cogidos, en.cogidos)
+		mole = mole or en.etapa == 1
+		if en.etapa != 1:
+			var lq := pl.global_position - run.act.position
+			var dd := en.piloto(lq) - Vector2(lq.x, lq.z)
+			i.move = Vector2(dd.x, -dd.y).limit_length(1.0) if dd.length() > 0.4 else Vector2.ZERO
+			return
 	var lp := pl.global_position - run.act.position
 	var r: Array = RUTA.get(k, run.act.ruta)
 	var meta := Vector2(run.act.salida.x, run.act.salida.z - 1.5)
+	if k == "entre":
+		meta = run.act.piloto(lp)
+		r = []
 	if _i < r.size():
 		meta = r[_i]
 		if Vector2(lp.x, lp.z).distance_to(meta) < 0.9 or lp.z < meta.y - 0.3:

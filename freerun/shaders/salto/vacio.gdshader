@@ -6,18 +6,65 @@ uniform sampler2D celdas : filter_linear_mipmap, repeat_enable;
 uniform float nova = 0.0;
 uniform vec3 tinte = vec3(1.0);        // cada caída, de un color
 uniform float gira = 0.0;
+uniform vec3 hoyo_d = vec3(0.62, -0.60, -0.50);      // hacia dónde queda el agujero negro
+uniform float hoyo_r = 0.085;
 uniform vec3 nova_d = vec3(0.35, -0.10, -1.0);
 float h(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 vec3 super(vec3 d, vec3 s, vec3 col, float fase, float ahora) {
 	s = normalize(s);
 	float a = acos(clamp(dot(d, s), -1.0, 1.0));
-	float t = fract(ahora * 0.09 + fase);
+	float t = fract(ahora * 0.13 + fase);
 	float anillo = exp(-pow((a - t * 0.60) * 24.0, 2.0)) * (1.0 - t) * 1.5 + exp(-pow((a - t * 0.34) * 30.0, 2.0)) * (1.0 - t) * 0.6;
-	float nucleo = exp(-a * 34.0) * 3.5 + exp(-a * 7.0) * 0.45 * (1.0 - t * 0.6);
+	float nucleo = exp(-a * 34.0) * 3.5 + exp(-a * 7.0) * 0.45 * (1.0 - t * 0.6) + exp(-a * 3.2) * pow(1.0 - t, 9.0) * 2.4;
 	vec3 px = normalize(cross(s, vec3(0.0, 1.0, 0.13))); vec3 py = cross(s, px);
 	float an = atan(dot(d, py), dot(d, px));
 	float rayos = (pow(abs(sin(an * 2.0 + fase * 20.0)), 60.0) + pow(abs(sin(an * 7.0 + fase * 9.0)), 30.0) * 0.4) * exp(-a * 8.0) * 1.3;
 	return col * (anillo + nucleo + rayos);
+}
+// Galaxia espiral vista de lado: núcleo, brazos que giran y polvo
+vec3 galaxia(vec3 d, vec3 g, float tam, float incl, float giro, vec3 nucleo, vec3 brazos, float ahora) {
+	g = normalize(g);
+	float cz = dot(d, g);
+	if (cz < 0.3) return vec3(0.0);
+	vec3 gx = normalize(cross(g, vec3(0.0, 1.0, 0.21))); vec3 gy = cross(g, gx);
+	vec2 q = vec2(dot(d, gx), dot(d, gy)) / cz / tam;
+	q = mat2(vec2(cos(giro), sin(giro)), vec2(-sin(giro), cos(giro))) * q;
+	vec2 e = vec2(q.x, q.y / incl);
+	float r = length(e);
+	if (r > 1.7) return vec3(0.0);
+	float a = atan(e.y, e.x);
+	float espiral = pow(0.5 + 0.5 * cos(2.0 * a - log(r + 0.04) * 4.4 + ahora * 0.05), 3.0);
+	float polvo = texture(ruido, e * 1.3 + 0.37).r;
+	float granos = step(0.86, texture(celdas, e * 4.0).b) * 0.6;
+	vec3 c = nucleo * (exp(-r * 13.0) * 2.6 + exp(-r * 4.0) * 0.35) + brazos * exp(-r * 2.6) * (0.18 + espiral * 1.5) * (0.5 + polvo) * (1.0 + granos);
+	return c * smoothstep(1.7, 0.9, r);
+}
+// Agujero negro: la esfera que no deja pasar la luz, el anillo de luz doblada y el disco de gas, más encendido por el lado que viene
+vec3 agujero(vec3 d, vec3 b, float R, float ahora, vec3 fondo) {
+	b = normalize(b);
+	float cz = dot(d, b);
+	if (cz < 0.25) return fondo;
+	vec3 bx = normalize(cross(b, vec3(0.0, 1.0, 0.17))); vec3 by = cross(b, bx);
+	vec2 q = vec2(dot(d, bx), dot(d, by)) / cz;
+	float r = length(q);
+	if (r > R * 5.2) return fondo;
+	float gi = 0.42;
+	vec2 qr = mat2(vec2(cos(gi), sin(gi)), vec2(-sin(gi), cos(gi))) * q;
+	vec2 e = vec2(qr.x, qr.y / 0.26);
+	float re = length(e);
+	float an = atan(e.y, e.x);
+	float vetas = texture(ruido, vec2(an / 6.28318 * 3.0 + ahora * 0.07, re / R * 0.9 - ahora * 0.03)).r * 0.65 + texture(celdas, vec2(an / 6.28318 * 6.0 + ahora * 0.11, re / R * 1.7)).g * 0.35;
+	float disco = smoothstep(R * 1.25, R * 1.75, re) * smoothstep(R * 4.6, R * 2.4, re);
+	float viene = 0.45 + 0.55 * cos(an - 2.6);
+	vec3 gas = mix(vec3(1.0, 0.36, 0.08), vec3(1.0, 0.93, 0.78), smoothstep(R * 3.2, R * 1.4, re)) * disco * (0.35 + vetas * 1.5) * viene * 2.6;
+	float hoyo = smoothstep(R * 1.03, R * 0.95, r);
+	float delante = smoothstep(-0.004, 0.004, -qr.y);
+	float lente = exp(-pow((r - R * 1.36) / (R * 0.17), 2.0)) * (0.5 + vetas) * 1.1 + exp(-pow((r - R * 1.05) / (R * 0.04), 2.0)) * 2.2;
+	vec3 c = fondo * (1.0 - hoyo) * smoothstep(R * 0.9, R * 2.2, r);              // cerca, el propio cielo se apaga
+	c += vec3(1.0, 0.72, 0.42) * lente * (1.0 - hoyo);
+	c += gas * mix(1.0 - hoyo, 1.0, delante);
+	c += vec3(1.0, 0.55, 0.25) * exp(-r / (R * 2.4)) * 0.10;
+	return c;
 }
 void sky() {
 	vec3 d = EYEDIR;
@@ -43,6 +90,10 @@ void sky() {
 	c += super(d, vec3(0.72, -0.18, -0.68), vec3(0.35, 0.70, 1.0), 0.37, TIME);
 	c += super(d, vec3(0.25, 0.42, 0.87), vec3(1.0, 0.40, 0.80), 0.71, TIME);
 	c += super(d, vec3(-0.45, -0.50, 0.74), vec3(0.70, 0.50, 1.0), 0.55, TIME);
+	c += galaxia(d, vec3(-0.72, -0.52, -0.46), 0.34, 0.42, 0.5, vec3(1.0, 0.86, 0.62), vec3(0.45, 0.62, 1.0), TIME);
+	c += galaxia(d, vec3(-0.15, -0.50, 0.85), 0.24, 0.30, 2.0, vec3(1.0, 0.78, 0.70), vec3(1.0, 0.45, 0.75), TIME);
+	c += galaxia(d, vec3(0.35, 0.55, -0.76), 0.40, 0.55, 1.1, vec3(0.90, 0.95, 1.0), vec3(0.55, 0.45, 1.0), TIME);
+	c = agujero(d, hoyo_d, hoyo_r, TIME, c);
 	if (nova > 0.001) {
 		float a2 = acos(clamp(dot(d, normalize(nova_d)), -1.0, 1.0));
 		c += vec3(1.0, 0.90, 0.78) * (exp(-pow((a2 - nova * 1.7) * 8.0, 2.0)) * 3.0 + exp(-a2 * 4.0) * 2.5 + 0.25) * (1.0 - nova);

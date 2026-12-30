@@ -30,7 +30,8 @@ var _velo: ColorRect
 var _velo_a := 0.0
 var _at := {}                            # aterrizaje de película en curso
 var _pre := {}                           # la escena de antes del portal: mortal y cámara, solos
-var _flick := 0
+var _mc := {}                            # el mando lo lleva una escena
+var _mc_antes := Callable()
 var _fl: ShaderMaterial
 var _capa: CanvasLayer
 var _antes := {}
@@ -432,40 +433,68 @@ func velo(a: float, c := Color(0.75, 0.45, 1.0)) -> void:
 
 # ------------------------------------------------------------------ aterrizaje de película
 
-## Un segundo antes del portal: nadie toca el mando. El atleta echa un mortal y la cámara baja a su lado, rodeándolo.
+## Un segundo antes de llegar: nadie toca el mando. El atleta echa un mortal y la cámara, que venía mirando abajo por encima
+## de su hombro, baja a su lado sin perder de vista adónde cae.
 func pre_entrada(dt: float) -> void:
 	var real := dt / maxf(Engine.time_scale, 0.05)
 	if _pre.is_empty():
-		_pre = {"t": 0.0, "antes": game.router.scripted, "lado": 1.0 if cruces % 2 == 0 else -1.0}
-		game.router.scripted = _mando_cine
-		_flick = 2
+		_pre = {"t": 0.0, "lado": 1.0 if cruces % 2 == 0 else -1.0}
+		if player.has_method("entrada_heroe"):
+			toma_mando({})
+			player.call("entrada_heroe")
+		else:
+			toma_mando({"flick": 2})
 	_pre.t += real
-	var k := clampf(float(_pre.t) / 1.2, 0.0, 1.0)
-	var an := lerpf(-0.5, 1.0, k) * float(_pre.lado)
+	var k := smoothstep(0.0, 1.0, clampf(float(_pre.t) / 1.15, 0.0, 1.0))
 	var p := player.global_position + Vector3.UP * 0.9
-	camara(p + Vector3(sin(an) * 3.6, lerpf(1.6, -0.9, k), cos(an) * 3.6), p + Vector3.DOWN * 0.2, 44.0, 8.0, real)
+	var lado: float = _pre.lado
+	camara(p + Vector3(2.6 * lado * k, lerpf(3.0, 0.5, k), lerpf(2.6, 1.3, k)), p + Vector3(0.0, lerpf(-4.0, -0.4, k), lerpf(-1.2, 0.0, k)), lerpf(64.0, 46.0, k), 9.0, real)
 	Engine.time_scale = 0.8
 
-## El mando durante la escena: quieto, y el gesto del mortal adelante
-func _mando_cine(i: InputIntent, _f: int) -> void:
-	i.move = Vector2.ZERO
-	i.sprint = false
-	i.jump_held = false
-	if _flick > 0 and player.state == PlayerController.State.AIR:
-		i.flick = Vector2(0, 1)
-		_flick -= 1
+## El mando pasa a la escena (lo que hubiera, la mano del jugador o un piloto, vuelve al soltarlo).
+## `d`: move, sprint, flick (fotogramas con el gesto de mortal adelante), salta (fotogramas con SALTO pulsado)
+func toma_mando(d: Dictionary) -> void:
+	if _mc.is_empty():
+		_mc_antes = game.router.scripted
+		game.router.scripted = _mando_cine
+	_mc = d.duplicate()
+	_mc["tomado"] = true
 
-func _suelta_mando() -> void:
-	if _pre.is_empty():
+func suelta_mando() -> void:
+	if _mc.is_empty():
 		return
 	if game.router.scripted == Callable(self, "_mando_cine"):
-		game.router.scripted = _pre.antes
+		game.router.scripted = _mc_antes
+	_mc = {}
+	_mc_antes = Callable()
+
+func _mando_cine(i: InputIntent, _f: int) -> void:
+	i.move = _mc.get("move", Vector2.ZERO)
+	i.sprint = bool(_mc.get("sprint", false))
+	i.jump_held = false
+	var fl := int(_mc.get("flick", 0))
+	if fl > 0 and player.state == PlayerController.State.AIR:
+		i.flick = Vector2(0, 1)
+		_mc["flick"] = fl - 1
+	var sa := int(_mc.get("salta", 0))
+	if sa > 0:
+		i.jump_pressed = not bool(_mc.get("saltado", false))
+		i.jump_held = true
+		_mc["saltado"] = true
+		_mc["salta"] = sa - 1
+
+func _suelta_mando() -> void:
 	_pre = {}
+	suelta_mando()
 
 ## Se llega cayendo del cielo: la cámara baja a ras de suelo, por delante, y lo ve caer; el tiempo se frena en el golpe
 ## y el suelo se rompe. La caída la aguanta el suelo, no el cuerpo (el poder que ya tiene el juego para eso).
 func _empieza_aterrizaje() -> void:
-	_at = {"fase": "cae", "t": 0.0, "suelo": act.position.y + act.suelo, "antes": player.poderes.caida, "lado": 1.0 if cruces % 2 == 0 else -1.0}
+	aterriza_en(act.position.y + act.suelo, act.suelo_de, act.polvo, act.suelo_brilla)
+
+## Aterrizaje de película sobre un suelo a esa altura (del mundo), de ese material
+func aterriza_en(suelo_y: float, mat: String, polvo: Color, brilla: bool) -> void:
+	_at = {"fase": "cae", "t": 0.0, "suelo": suelo_y, "antes": player.poderes.caida, "lado": 1.0 if cruces % 2 == 0 else -1.0, "mat": mat, "polvo": polvo, "brilla": brilla}
 	player.poderes.caida = true
 
 func _fin_aterrizaje() -> void:
@@ -497,7 +526,7 @@ func _aterriza(dt: float) -> void:
 			var im := Impacto.new()
 			act.add_child(im)
 			im.global_position = pie
-			im.monta(act.suelo_de, act.polvo, act.suelo_brilla, 11 + cruces)
+			im.monta(String(_at.mat), _at.polvo, bool(_at.brilla), 11 + cruces)
 			tiembla(1.0, 0.6)
 			_sfx("land", 1.0, 0.6)
 			destello(0.6, 0.6)
@@ -525,6 +554,8 @@ func goal() -> String:
 	return act.meta if act else ""
 
 func marker() -> Variant:
+	if act != null and act.marca() != null:
+		return act.marca()
 	if portal != null and not portal.roto and portal.abierto:
 		return portal.global_position
 	return null

@@ -36,6 +36,10 @@ func vive(_dt: float, _p: Vector3, _run: SaltoRun) -> void:
 func piloto(_p: Vector3) -> Vector2:
 	return Vector2.INF
 
+## Adónde apunta la flecha del objetivo, si no es al portal
+func marca() -> Variant:
+	return null
+
 ## El atleta ha clavado un movimiento
 func truco(_nombre: String, _calidad: float) -> void:
 	pass
