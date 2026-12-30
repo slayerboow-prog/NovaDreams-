@@ -144,3 +144,4 @@ Pruebas del atleta en la última versión (piloto automático que esquiva con ra
 - `BcnRun.trae()` baja el común (una vez) y el del barrio; `suelta_paquetes()` borra de la memoria del navegador los barrios que ya no se usan.
 - `tools/barcelona/preajustes.py freerun` rehace los siete preajustes («Barcelona comun movil», «Barcelona comun PC», «Barcelona Gotic», «Barcelona Rambla», «Barcelona Fabra i Puig», «Barcelona MACBA», «Barcelona Forum»). El flujo de publicación necesita un `--export-pack` por cada uno.
 - Sin probar en un teléfono real.
+- Publicado en la 2026.12.30-d. Con los ficheros publicados, e imitando un iPhone en Chromium (`tools/barcelona/prueba_web_movil.js`), se entra y se juega en el Fòrum y La Rambla. Esa prueba descubrió que en el móvil faltaba el cielo en los reflejos de coches, mar y placas (buscaban `cielo.hdr`, que solo va en el paquete de PC): corregido con `BcnDistrito.cielo()`, y comprobado en el Gòtic y Fabra i Puig.
