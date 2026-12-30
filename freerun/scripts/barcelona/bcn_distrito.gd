@@ -38,6 +38,9 @@ static var noche := false
 static var _mapa := Vector3(0, 0, 1)
 static func _con_mapas(m: ShaderMaterial) -> ShaderMaterial:
 	m.set_shader_parameter("mapa", _mapa)
+	m.set_shader_parameter("sol_fijo", 1.0 if sol_fijo else 0.0)
+	if sol_fijo:
+		m.set_shader_parameter("m_sol", load(lugar + "mapa_sol.png"))
 	m.set_shader_parameter("movil", 1.0 if Settings.is_mobile() else 0.0)
 	if Settings.is_mobile():
 		m.set_shader_parameter("pasos", 2)          # reflejos del suelo con menos lecturas
@@ -92,6 +95,17 @@ static func pieza(n: String) -> Mesh:
 
 ## El mismo sombreador con los interruptores de este material escritos como constantes: la imagen es idéntica, pero la gráfica ya
 ## no lleva a cuestas (ni evalúa en cada píxel) lo que el material no usa: mosaicos, esgrafiados, revoco caído, ventanas pintadas…
+## El sol multiplicado por la sombra calculada de antemano (v_sol)
+const LUZ := """
+void light() {
+	float nl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * ATTENUATION * v_sol;
+	DIFFUSE_LIGHT += nl * LIGHT_COLOR / PI;
+	vec3 h = normalize(LIGHT + VIEW); float nh = clamp(dot(NORMAL, h), 0.0, 1.0); float nv = max(dot(NORMAL, VIEW), 0.0001); float lh = clamp(dot(LIGHT, h), 0.0, 1.0);
+	float a = max(ROUGHNESS * ROUGHNESS, 0.002); float d = nh * nh * (a * a - 1.0) + 1.0; float f5 = pow(1.0 - lh, 5.0);
+	SPECULAR_LIGHT += nl * LIGHT_COLOR * SPECULAR_AMOUNT * (a * a / (PI * d * d)) * (0.5 / max(mix(2.0 * nl * nv, nl + nv, a), 0.0001)) * mix(v_f0, clamp(50.0 * v_f0, 0.0, 1.0), f5);
+}
+"""
+static var sol_fijo := false             # true: sin sombras del motor, las calculadas de antemano
 static var a_medida := true
 static var _hechos := {}
 static func _fija(f: String, vals: Dictionary) -> Shader:
@@ -106,6 +120,8 @@ static func _fija(f: String, vals: Dictionary) -> Shader:
 			var re := RegEx.create_from_string("uniform (int|float) %s = [^;]+;" % k)
 			var v: float = vals[k]
 			c = re.sub(c, "const $1 %s = %s;" % [k, "%d" % int(v) if re.search(c) and re.search(c).get_string(1) == "int" else "%.4f" % v])
+		if vals.get("sol_fijo", 0.0) > 0.5 and not c.contains("void light()"):
+			c += LUZ
 		var s := Shader.new()
 		s.code = c
 		_hechos[clave] = s
@@ -114,7 +130,9 @@ static func _fija(f: String, vals: Dictionary) -> Shader:
 static func _sombreador(f: String, prm := {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	if f == "suelo":
-		m.shader = _fija(f, {"tipo": prm.tipo, "movil": 1.0 if Settings.is_mobile() else 0.0, "pasos": 2 if Settings.is_mobile() else prm.pasos})
+		m.shader = _fija(f, {"tipo": prm.tipo, "movil": 1.0 if Settings.is_mobile() else 0.0, "pasos": 2 if Settings.is_mobile() else prm.pasos, "sol_fijo": 1.0 if sol_fijo else 0.0})
+	elif sol_fijo and f in ["pieza", "hoja"]:
+		m.shader = _fija(f, {"sol_fijo": 1.0})
 	else:
 		m.shader = load("res://shaders/barcelona/%s.gdshader" % f)
 	for k in prm:
@@ -251,7 +269,7 @@ static func material(n: String) -> Material:
 	m.set_shader_parameter("propia", 0.42 if n == "hidraulic" else 0.0)
 	m.set_shader_parameter("tope", 0.80 if n == "blanco" else 0.37)
 	m.shader = _fija("obra", {"movil": 1.0 if Settings.is_mobile() else 0.0, "gira": d[9], "descon": d[5], "mojado": d[6], "metal": d[8], "suave": d[10],
-		"lejos": m.get_shader_parameter("lejos"), "dibujo": m.get_shader_parameter("dibujo"), "propia": m.get_shader_parameter("propia")})
+		"lejos": m.get_shader_parameter("lejos"), "dibujo": m.get_shader_parameter("dibujo"), "propia": m.get_shader_parameter("propia"), "sol_fijo": 1.0 if sol_fijo else 0.0})
 	_mats[n] = m
 	return m
 
@@ -311,6 +329,8 @@ func _viste(raiz: Node) -> void:
 			mi.set_surface_override_material(i, material(m.resource_name if m else "piedra"))
 		var movil := Settings.is_mobile()
 		var n := String(mi.name)
+		if sol_fijo:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # su sombra ya está en el mapa
 		if "fino" in n:
 			mi.visibility_range_end = 26.0 if movil else 38.0
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -468,7 +488,7 @@ func _acerca(p: Vector3) -> void:
 			mm.mesh = pieza(nom)
 			mm.instance_count = tope
 			mi.multimesh = mm
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if nom in SOMBRA else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if nom in SOMBRA and not sol_fijo else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(mi)
 			_finas[nom] = mm
 		var fino: MultiMesh = _finas[nom]
@@ -502,6 +522,41 @@ func mueve(nom: String, mm: MultiMesh, i: int, x: Transform3D) -> void:
 	else:
 		(_finas[nom] as MultiMesh).set_instance_transform(v[0], Transform3D(x.basis, x.origin + (v[3] as Vector3)))
 
+## Sectores ya leídos que se guardan aunque se quiten de la vista: volver a ellos (o llegar por primera vez a los que adelantó la
+## pantalla de carga) no lee nada del disco. Se olvida el que hace más que no se usa; en el móvil, menos memoria.
+var _guardados := {}                     # ruta -> escena
+var _mem := {}                           # ruta -> memoria de la gráfica que ocupó al leerla
+func guarda_tope() -> int:
+	return 14 if _movil else 40
+func _guarda(f: String, ps: PackedScene) -> void:
+	_guardados.erase(f)
+	_guardados[f] = ps
+	while _guardados.size() > guarda_tope():
+		_guardados.erase(_guardados.keys()[0])
+
+## Lee un sector antes de que haga falta. false: ya no cabe más en la memoria reservada
+func adelanta(k: Vector2i) -> bool:
+	var f := _fdet(k)
+	if not _hay_det[k] or _guardados.has(f):
+		return true
+	var usado := 0.0
+	for v in _mem.values():
+		usado += v
+	if usado > (70.0 if _movil else 350.0) * 1048576.0:
+		return false
+	var a := Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED)
+	_guarda(f, load(f))
+	_mem[f] = maxf(Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) - a, 0.0)
+	return true
+
+## Con la pantalla de carga puesta no importan los tirones: `us` microsegundos seguidos de montaje
+func apura(us: int) -> void:
+	var fin := Time.get_ticks_usec() + us
+	while Time.get_ticks_usec() < fin and not _montando.is_empty():
+		_sigue(_montando.keys()[0], fin)
+	if not _tareas.is_empty():
+		_trabaja(fin)
+
 ## Pone el detalle de un sector. ya: de una vez; si no, en tareas de un paso cada una (malla, y luego el mobiliario clase a clase)
 func _pon(k: Vector2i, ps: PackedScene, ya := true) -> void:
 	if detalle.has(k):
@@ -509,6 +564,8 @@ func _pon(k: Vector2i, ps: PackedScene, ya := true) -> void:
 	var t := Time.get_ticks_usec()
 	var n: Node3D = ps.instantiate() if ps else null
 	detalle[k] = n
+	if ps:
+		_guarda(_fdet(k), ps)
 	if n:
 		_viste(n)
 		if _movil and _monu.has(k):
@@ -607,7 +664,7 @@ func _clase(n: Node3D, k: Vector2i, nom: String, pz: Dictionary) -> void:
 	mi.multimesh = mm
 	mi.position = c
 	mi.visibility_range_end = (float(VISTA.get(nom, 70.0)) + 32.0) * (0.65 if _movil else 1.0)
-	if not nom in SOMBRA:
+	if sol_fijo or not nom in SOMBRA:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.add_child(mi)
 	pz[nom] = {"mm": mm, "base": c, "l": l}

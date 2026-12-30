@@ -30,6 +30,9 @@ varying vec3 wn;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize(MODEL_NORMAL_MATRIX * NORMAL); }
 void fragment() {
 	vec3 a = abs(wn);
+	// una sola lectura del suelo de la calle para todo lo que la necesita (zócalo, farolas y sombra)
+	vec2 qm = en_mapa(wp.xz + wn.xz * 0.9); float hm = wp.y - (textureLod(m_alto, qm, 0.0).r * 24.0 - 12.0); bool enm = qm.x > 0.004 && qm.y > 0.004 && qm.x < 0.996 && qm.y < 0.996;
+	vec2 so = vec2(1.0); if (sol_fijo > 0.5 && enm) { so = sol_q(qm, hm); }
 	vec3 T; vec3 B; vec2 q;
 	if (a.y > 0.62) { q = wp.xz; T = vec3(1.0, 0.0, 0.0); B = vec3(0.0, 0.0, -1.0); }
 	else if (a.x > a.z) { q = vec2(wp.z, -wp.y); T = vec3(0.0, 0.0, 1.0); B = vec3(0.0, 1.0, 0.0); }
@@ -115,11 +118,11 @@ void fragment() {
 			float f = fract((wp.y - (COLOR.a * 24.0 - 12.0)) / 3.2);
 			ao *= mix(0.50, 1.0, smoothstep(0.0, 0.16, 1.0 - f)) * mix(0.72, 1.0, smoothstep(0.0, 0.05, f));
 		}
-		float hs = wp.y - suelo_en(wp.xz + wn.xz * 0.9);
+		float hs = hm;
 		ao *= mix(0.38, 1.0, smoothstep(-0.1, 1.3 + r2, hs));
 		c *= mix(vec3(0.62, 0.60, 0.52), vec3(1.0), smoothstep(0.2, 1.1 + r1 * 1.2, hs));      // humedad del zócalo
 	}
-	float cv = a.y < 0.5 ? cielo_pared(wp, wn) : (wn.y > 0.5 ? cielo_suelo(wp) : 0.55);
+	float cv = sol_fijo > 0.5 ? mix(0.55, 1.0, so.y) : a.y < 0.5 ? cielo_pared(wp, wn) : (wn.y > 0.5 ? cielo_suelo(wp) : 0.55);
 	if (a.y < 0.5 && metal < 0.3) { c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.86); }      // ocres apagados, no pintura nueva
 	if (a.y < 0.5 && metal < 0.3) { float lu = dot(c, vec3(0.3, 0.6, 0.1)); c *= mix(1.0, tope / max(lu, tope), 0.75); }      // tope de claridad: un revoco blanco al sol no debe quemarse
 	c *= mix(1.0, ao, 0.55);
@@ -127,14 +130,16 @@ void fragment() {
 	vec3 N = normalize(wn + (T * nn.x + B * nn.y) * bump);
 	NORMAL = normalize((VIEW_MATRIX * vec4(N, 0.0)).xyz);
 	ALBEDO = c;
-	vec3 li = farolas(wp, wn); vec3 em = c * li * (0.55 + 0.45 * clamp(dot(N, normalize(vec3(wn.x, 0.55, wn.z))), 0.0, 1.0) * 1.3);
+	vec3 li = enm ? farolas_q(qm, hm, wn) : vec3(0.0); vec3 em = c * li * (0.55 + 0.45 * clamp(dot(N, normalize(vec3(wn.x, 0.55, wn.z))), 0.0, 1.0) * 1.3);
 	if (propia > 0.0) { em += c * vec3(1.0, 0.72, 0.46) * propia * (0.35 + 1.6 / (1.0 + 0.55 * dot(fract(wp.xz / 4.2) - 0.5, fract(wp.xz / 4.2) - 0.5) * 17.6)); }
 	if (lejos > 0.5 && a.y < 0.5) {         // ventanas encendidas de los edificios lejanos
 		float dl = max(siempre, smoothstep(lejos_d.x, lejos_d.y, length(VERTEX))); vec2 g = vec2(q.x / 2.7, wp.y / 3.2); vec2 f = fract(g) - 0.5;
 		float az = fract(sin(dot(floor(g), vec2(12.98, 78.2))) * 43758.5); em += vec3(1.0, 0.62, 0.30) * step(abs(f.x), 0.17) * step(abs(f.y), 0.30) * step(0.62, az) * dl * 0.8 * smoothstep(0.2, 1.0, encendido);
 	}
+	v_sol = so.x;
 	EMISSION = em;
 	ROUGHNESS = rough;
 	METALLIC = metal;
 	SPECULAR = mix(0.28, 0.6, ch2);
+	v_f0 = 0.16 * SPECULAR * SPECULAR;
 }

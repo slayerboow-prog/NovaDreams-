@@ -10,7 +10,10 @@ func _ready() -> void:
 	var g = load("res://scenes/main.tscn").instantiate(); add_child(g)
 	for i in 5: await get_tree().process_frame
 	if mov: Settings._mobile = 1; Settings.graphics_preset = 0
-	var r := BcnRun.entrar(g, lu); g.ui.visible = false; g.player.visible = false; r.distrito.atleta = null; get_viewport().scaling_3d_scale = 1.0
+	for q in a: if q.begins_with("--calidad="): Settings.graphics_preset = int(q.substr(10))
+	var r := BcnRun.entrar(g, lu); g.ui.visible = false; g.player.visible = false; r.distrito.atleta = null; 
+	if not "--real" in a: get_viewport().scaling_3d_scale = 1.0
+	get_viewport().msaa_3d = 0 if "--nomsaa" in a else get_viewport().msaa_3d; print("DIBUJA escala ", get_viewport().scaling_3d_scale, " msaa ", get_viewport().msaa_3d, " sombras ", g.sun.shadow_enabled, " sol fijo ", BcnDistrito.sol_fijo)
 	r.vida.set_process(false)
 	var cam := Camera3D.new(); cam.far = 700; cam.fov = 65; add_child(cam); cam.make_current()
 	var m: Dictionary = r.distrito.man; var sa := Vector3(m.salida[0], m.salida[2], m.salida[1]); var di := Vector3(m.salida[3], 0, m.salida[4])
@@ -50,12 +53,13 @@ func _ready() -> void:
 		get_tree().quit(); return
 	var L := []
 	for i in V.size():
+		if "--una" in a and i > 0: break
 		r.distrito.reparte(V[i][0], true); r.distrito._acerca(V[i][0]); cam.look_at_from_position(V[i][0], V[i][0] + V[i][1] * 10.0 + Vector3(0, 1.0, 0))
 		for q in 6: await get_tree().process_frame
 		RenderingServer.render_loop_enabled = true
 		for q in 3: await RenderingServer.frame_post_draw
 		var t := Time.get_ticks_usec()
-		for q in 6: await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image()
+		for q in (1 if "--real" in a else 6): await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image()
 		L.append(snappedf((Time.get_ticks_usec() - t) / 6000.0, 0.1))
 		get_viewport().get_texture().get_image().save_png(out + "/D%d%s.png" % [i, "s" if "--sin" in a else ""])
 		RenderingServer.render_loop_enabled = false

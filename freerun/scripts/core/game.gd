@@ -368,13 +368,14 @@ func apply_graphics() -> void:
 		vp.scaling_3d_scale = res_top()
 
 ## Escala de render máxima: en móvil, la que da los megapíxeles de la calidad elegida en esta pantalla.
+var mp_modo := 0.0            # megapíxeles mínimos que pide el modo en marcha en el móvil (0 = los de la calidad elegida)
 func res_top() -> float:
 	var top: float = RES_MAX[clampi(Settings.graphics_preset, 0, 2)]
 	if not Settings.is_mobile():
 		return top
 	var ws := DisplayServer.window_get_size()
 	var px := float(maxi(ws.x, 1) * maxi(ws.y, 1))
-	var mp: float = MOBILE_MP[clampi(Settings.graphics_preset, 0, 2)] * 1000000.0
+	var mp: float = maxf(MOBILE_MP[clampi(Settings.graphics_preset, 0, 2)], mp_modo) * 1000000.0
 	return clampf(sqrt(mp / px), 0.35, top)
 
 ## Distancia de dibujado de los trozos del mundo (se guarda la original de cada malla).
@@ -406,6 +407,9 @@ func _tick_resolution(dt: float) -> void:
 	var vp := get_viewport()
 	var top := res_top()
 	var low := maxf(0.5, top * 0.75) if Settings.is_mobile() else 0.7   # (la calidad nunca se baja sola: solo un poco la resolución)
+	if mp_modo > 0.0 and Settings.is_mobile():      # el modo pidió más nitidez: si no puede con ella, hasta la de siempre
+		var ws := DisplayServer.window_get_size()
+		low = minf(top, clampf(sqrt(MOBILE_MP[clampi(Settings.graphics_preset, 0, 2)] * 1000000.0 / float(maxi(ws.x * ws.y, 1))), 0.35, 1.0))
 	_res_play_t += 1.5
 	if _res_play_t <= 8.0:
 		return                          # los primeros segundos (carga del mundo) no cuentan
@@ -415,6 +419,8 @@ func _tick_resolution(dt: float) -> void:
 	var want := float(Settings.fps_target) - (4.0 if Settings.fps_target == 60 else 3.0)
 	if _fps_avg < want and vp.scaling_3d_scale > low + 0.01:
 		vp.scaling_3d_scale = maxf(low, vp.scaling_3d_scale - 0.06)
+	elif _fps_avg < want and mob and mp_modo > 0.0 and vp.msaa_3d != Viewport.MSAA_DISABLED:
+		vp.msaa_3d = Viewport.MSAA_DISABLED
 	elif _fps_avg < want and mob and Settings.fps_target == 60:
 		_res_floor_t += 1.5
 		if _res_floor_t >= 6.0:

@@ -57,7 +57,7 @@ Pruebas del atleta en la última versión (piloto automático que esquiva con ra
 - Copa de los árboles redibujada a 1024 px (antes 512 con bordes en escalera).
 - Cables de calle finos (3,6 cm) y gris grafito en vez de barras negras de 6 cm.
 - Panot con el dibujo suavizado según la distancia; fachadas con grano fino de cerca.
-- En ordenador se activa suavizado de bordes (MSAA) al entrar al mapa y se devuelve al salir; en móvil no.
+- En ordenador se activa suavizado de bordes (MSAA) al entrar al mapa y se devuelve al salir; en el móvil también (2x), mientras el aparato pueda.
 - Tejados, césped y hormigón menos quemados por el sol.
 - Pendiente: el Fòrum sigue viéndose pálido; no hay prueba en iPhone.
 
@@ -170,3 +170,11 @@ Medido en un ordenador sin tarjeta gráfica, en modo móvil; **no hay medidas de
 - **Sombreadores a medida**: `_fija()` escribe como constantes los interruptores de cada material; la imagen es la misma.
 - Dibujado (dibujo por programa, 844×390): plaza de la Catedral 228 → 170 ms, 120 → 99 y calle 189 → 161. Diferencia de imagen: 0,54 % de los píxeles en la plaza (los coches lejanos) y 0,02 % o menos en las otras dos vistas.
 - `tests/barcelona/dibuja.tscn` mide el dibujado y qué parte pesa (`--ablacion`); `atleta.tscn --t=coste`, el trabajo por paso.
+
+## Calidad y fluidez en el móvil
+
+- **Sombras calculadas de antemano** (`tools/barcelona/sombras.py` → `mapa_sol.png` de cada barrio): el sol de la tarde no se mueve, así que la sombra de los edificios y el cielo que ve cada punto se guardan en una imagen. En el móvil (y en calidad Baja) sustituyen a las sombras del motor, que allí iban apagadas. Hay que rehacerlas al regenerar un barrio.
+- **Nitidez**: Barcelona se dibuja en el móvil a 1,05 megapíxeles con bordes suavizados (`Game.mp_modo`), en vez de 0,55 sin suavizar. Si el aparato no llega, baja solo: primero la resolución hasta la de siempre, luego el suavizado y, por último, 30 imágenes por segundo estables.
+- **Sombra del atleta** (`BcnSombra`): mancha suave a sus pies, orientada con el sol; con las sombras del motor apagadas parecía flotar.
+- **Pantalla de carga** (`BcnCarga`): levanta el barrio, lee los sectores de alrededor (14 sectores o 70 MB como mucho en el móvil) y dibuja una vez cada material y cada pieza, para que se preparen antes de jugar. `BcnDistrito` recuerda los últimos sectores visitados.
+- Prueba: `tests/barcelona/carga.tscn -- --lugar=rambla --movil [--directo]` compara los tirones del primer paseo con y sin la pantalla de carga. Los milisegundos son de un ordenador sin tarjeta gráfica: sirven para comparar, no dicen cómo va en un iPhone.

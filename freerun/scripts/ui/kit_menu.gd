@@ -327,7 +327,7 @@ func _barcelona(barrio: String, titulo: String) -> void:
 	if not await BcnRun.trae(ui, barrio, titulo):
 		ui.popup("Barcelona no está disponible en este dispositivo o no se ha podido descargar. Revisa la conexión y vuelve a intentarlo.", KitUI.YEL)
 		return
-	BcnRun.entrar(ui.game, barrio)
+	BcnCarga.entra(ui.game, barrio, titulo, _thumb("bcn_" + (barrio if barrio != "" else "gotic")))
 
 ## Arena FREERUN (entrenamiento libre): la arena de la imagen de referencia, sin cronómetro ni
 ## cuenta atrás: se entra y se practica libremente.

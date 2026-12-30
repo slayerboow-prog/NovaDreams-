@@ -39,7 +39,7 @@ void fragment() {
 		}
 		vec2 gp = wp.xz / vec2(7.0, 5.0) + 3.7; vec2 ip = floor(gp); float hp = fract(sin(dot(ip, vec2(7.1, 63.7))) * 3571.1); vec2 fp2 = fract(gp) - 0.5;
 		if (tipo != 0 && hp > 0.80) { float pa = (1.0 - smoothstep(0.22, 0.24, abs(fp2.x))) * (1.0 - smoothstep(0.30, 0.32, abs(fp2.y))); c = mix(c, c * vec3(0.62, 0.62, 0.64), pa * 0.8); }      // parche de zanja
-		float ch = textureLod(ruido, wp.xz * 1.9, 0.0).b; float chi = smoothstep(0.80, 0.84, ch) * (1.0 - smoothstep(10.0, 22.0, d)); c = mix(c, c * 0.45, chi * 0.7);                      // chicles y gotas
+		float ch = texture(ruido, wp.xz * 1.1).b; float chi = smoothstep(0.86, 0.96, ch) * (1.0 - smoothstep(6.0, 14.0, d)); c = mix(c, c * 0.62, chi * 0.5);                      // chicles y gotas
 		float ma2 = smoothstep(0.62, 0.86, texture(ruido, wp.xz * 0.027 + 0.61).g); c *= 1.0 - 0.28 * ma2;                                                                             // manchas grandes
 	}
 	float agua = smoothstep(0.50, 0.60, n1 * 0.62 + n2 * 0.30 + hueco * 0.16) * (tipo == 0 ? 0.75 : 1.0);
@@ -47,19 +47,21 @@ void fragment() {
 	vec2 nn = (n.xy * 2.0 - 1.0) * mix(0.75, 0.05, agua) * (1.0 - smoothstep(18.0, 60.0, d) * 0.7);
 	vec3 N = normalize(vec3(nn.x, 1.0, -nn.y)); vec3 V = normalize(wp - CAMERA_POSITION_WORLD); vec3 R = reflect(V, N); R.y = max(R.y, 0.035); R = normalize(R);
 	vec3 re = vec3(0.0); float tapa = 0.0; float lod = mix(3.2, 0.8, agua);
-	for (int i = 0; i < pasos; i++) {
+	if (sol_fijo < 0.5 || agua > 0.02) { for (int i = 0; i < pasos; i++) {
 		float h = 1.2 + float(i) * (4.6 / float(pasos)); vec2 q = en_mapa(wp.xz + R.xz * (h / R.y));
 		if (q.x > 0.0 && q.y > 0.0 && q.x < 1.0 && q.y < 1.0) { re += textureLod(m_focos, q, lod).rgb * 2.2; }
-	}
+	} }      // sin charco no hay reflejo que buscar
 	re *= 6.0 / float(pasos) * encendido;
-	for (int i = 1; i <= (movil > 0.5 ? 2 : 5); i++) {
+	if (sol_fijo < 0.5 || agua > 0.02) { for (int i = 1; i <= (movil > 0.5 ? 2 : 5); i++) {
 		float k = float(i * i) * (movil > 0.5 ? 6.0 : 2.0); vec3 p = wp + R * k; vec4 a = textureLod(m_alto, en_mapa(p.xz), 0.0);
 		tapa = max(tapa, smoothstep(-1.0, 1.5, a.g * 100.0 - 10.0 - p.y));
-	}
+	} }
 	float fr = 0.04 + 0.96 * pow(1.0 - clamp(dot(-V, N), 0.0, 1.0), 5.0);
-	vec3 li = farolas(wp, vec3(0.0, 1.0, 0.0)); float ri = textureLod(m_alto, en_mapa(wp.xz), 0.0).b;
+	vec2 qm = en_mapa(wp.xz); vec4 am = textureLod(m_alto, qm, 0.0); float hm = wp.y - (am.r * 24.0 - 12.0); bool enm = qm.x > 0.004 && qm.y > 0.004 && qm.x < 0.996 && qm.y < 0.996;
+	vec3 li = enm ? farolas_q(qm, hm, vec3(0.0, 1.0, 0.0)) : vec3(0.0); float ri = am.b;
 	float ao = mix(0.45, 1.0, smoothstep(0.35, 0.95, ri)); c = mix(c * vec3(0.50, 0.50, 0.44), c, smoothstep(0.30, 0.80, ri + (n2 - 0.5) * 0.25));      // mugre y verdín junto a las paredes
-	ALBEDO = c * mix(1.0, ao, 0.5); AO = clamp(ao * cielo_suelo(wp), 0.0, 1.0); AO_LIGHT_AFFECT = 0.2; ROUGHNESS = mix(clamp(n.z * 0.75, 0.35, 0.9), 0.07, agua); SPECULAR = mix(0.5, 0.06, tapa) * moja;
+	ALBEDO = c * mix(1.0, ao, 0.5); AO = clamp(ao * cielo_suelo(wp), 0.0, 1.0); AO_LIGHT_AFFECT = 0.2; ROUGHNESS = mix(clamp(n.z * 0.75, 0.35, 0.9), 0.07, agua); SPECULAR = mix(0.5, 0.06, tapa) * moja; v_f0 = 0.16 * SPECULAR * SPECULAR;
+	if (sol_fijo > 0.5) { vec2 so = enm ? sol_q(qm, max(hm, 0.0)) : vec2(1.0); v_sol = so.x; AO *= mix(0.55, 1.0, so.y); } else { v_sol = 1.0; }
 	NORMAL = normalize((VIEW_MATRIX * vec4(N, 0.0)).xyz);
 	EMISSION = c * li * 1.25 + re * (fr * 1.7 + 0.05) * moja + vec3(0.045, 0.040, 0.050) * tapa * fr * moja + li * fr * 0.25 * tapa * moja;
 }

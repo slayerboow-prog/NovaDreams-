@@ -111,9 +111,9 @@ static func suelta_paquetes(menos := "-") -> void:
 static func viajar(g: Node, donde: String, tipo: String) -> void:
 	if not await trae(g.ui, donde, "PRÓXIMA PARADA"):
 		return
-	var c := entrar(g, donde)
-	if c.metro:
-		c.metro.llega(tipo)
+	await BcnCarga.entra(g, donde, "PRÓXIMA PARADA", null, func(c: BcnRun):
+		if c.metro:
+			c.metro.llega(tipo))
 
 func _levanta() -> void:
 	root = Node3D.new()
@@ -124,8 +124,11 @@ func _levanta() -> void:
 	interactivo = BcnInteractivo.new()
 	root.add_child(interactivo)
 	interactivo.monta(player, distrito)
+	BcnDistrito.sol_fijo = (Settings.is_mobile() or Settings.graphics_preset == 0) and not BcnDistrito.noche and ResourceLoader.exists(BcnDistrito.lugar + "mapa_sol.png")
 	distrito.monta(player)
 	distrito.roto.connect(func(c: String, _p: Vector3): _sfx(c, 0.9, randf_range(0.92, 1.1)))
+	if BcnDistrito.sol_fijo:
+		BcnSombra.pon(root, player, SOL_TARDE)
 	var fb := game.get_node_or_null("Feedback") as Feedback
 	if fb and not fb.sounds.has("cristal"):
 		fb.add_rotos()
@@ -134,11 +137,14 @@ func _levanta() -> void:
 		_antes[k] = game.sun.get(k)
 	_antes.oc = game.get_viewport().use_occlusion_culling
 	_antes.msaa = game.get_viewport().msaa_3d
+	game.mp_modo = 1.05 if Settings.is_mobile() else 0.0      # más nítido que el resto del juego; si el aparato no llega, baja solo hasta lo de siempre
 	game.get_viewport().use_occlusion_culling = true
 	game.atmosphere.process_mode = Node.PROCESS_MODE_DISABLED
 	game.env.environment = ambiente()
 	game.apply_graphics()
-	if not Settings.is_mobile() and Settings.graphics_preset > 0:      # bordes limpios en ordenador; en el móvil cuesta demasiado
+	if Settings.is_mobile():          # bordes limpios; si el aparato no llega, es lo primero que se quita (Game._tick_resolution)
+		game.get_viewport().msaa_3d = Viewport.MSAA_2X
+	elif Settings.graphics_preset > 0:
 		game.get_viewport().msaa_3d = Viewport.MSAA_4X if Settings.graphics_preset > 1 else Viewport.MSAA_2X
 	var ac := CanvasLayer.new()       # acabado de imagen por debajo de la interfaz (en el móvil no: copiar la pantalla cuesta)
 	ac.layer = -1
@@ -177,7 +183,7 @@ func _levanta() -> void:
 	s.basis = Basis.looking_at(-(SOL_NOCHE if BcnDistrito.noche else SOL_TARDE).normalized())
 	s.light_color = Color(1.0, 0.60, 0.34) if BcnDistrito.noche else Color(1.0, 0.83, 0.60)
 	s.light_energy = 1.6 if BcnDistrito.noche else 2.15
-	s.directional_shadow_max_distance = 40.0 if Settings.is_mobile() else 90.0
+	s.directional_shadow_max_distance = 14.0 if BcnDistrito.sol_fijo else 90.0      # con las sombras de la ciudad ya calculadas, solo queda la del atleta
 
 ## Cielos fotografiados (Poly Haven, CC0): tarde mediterránea o noche recién llovida
 const SOL_TARDE := Vector3(0.652, 0.44, -0.758)
@@ -196,8 +202,8 @@ static func ambiente() -> Environment:
 	e.background_mode = Environment.BG_SKY
 	e.sky = sk
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.62, 0.60, 0.76) if n else Color(0.74, 0.76, 0.82)
-	e.ambient_light_energy = 0.62 if n else 1.05
+	e.ambient_light_color = Color(0.62, 0.60, 0.76) if n else Color(0.83, 0.79, 0.77) if BcnDistrito.sol_fijo else Color(0.74, 0.76, 0.82)
+	e.ambient_light_energy = 0.62 if n else 1.6 if BcnDistrito.sol_fijo else 1.05      # con sombras de verdad en el móvil, lo que queda a la sombra necesita la luz del cielo
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
 	e.tonemap_exposure = 1.18 if n else 0.96
@@ -249,10 +255,13 @@ func _teardown() -> void:
 	if is_instance_valid(root):
 		root.get_parent().remove_child(root)
 		root.free()
+	game.mp_modo = 0.0
 	if _antes.has("env"):
 		game.env.environment = _antes.env
 		game.get_viewport().use_occlusion_culling = _antes.oc
 		game.get_viewport().msaa_3d = _antes.msaa
+		if Settings.is_mobile():
+			game.get_viewport().scaling_3d_scale = game.res_top()
 		for k in CiudadRun.SOL:
 			game.sun.set(k, _antes[k])
 	game.atmosphere.process_mode = Node.PROCESS_MODE_INHERIT
