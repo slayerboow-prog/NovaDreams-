@@ -67,6 +67,7 @@ func _saca() -> void:
 	_hay_ancla = false
 	_zurdo = Settings.left_handed      # el panel va al lado contrario de la palanca: móvil en la mano de ese lado
 	rig.gestos.haz("menu_movil_izq" if _zurdo else "menu_movil")
+	rig.gestos.aguanta = true
 	var sk: Skeleton3D = rig.human.skeleton
 	var hueso := "hand_l" if _zurdo else "hand_r"
 	if _at == null or not is_instance_valid(_at) or _at.get_parent() != sk or _at.bone_name != hueso:
@@ -82,7 +83,9 @@ func _saca() -> void:
 func _guarda() -> void:
 	con_cuerpo = false
 	var rig := _rig()
-	if rig and rig.gestos: rig.gestos.haz("")
+	if rig and rig.gestos:
+		rig.gestos.haz("")
+		rig.gestos.aguanta = false
 	if _movil and is_instance_valid(_movil): _movil.visible = false
 
 ## Teléfono: marco metálico y pantalla encendida (7,8 × 15,8 cm)
@@ -196,7 +199,7 @@ func _draw() -> void:
 	var e := 16.0 * k
 	var pts := PackedVector2Array([r.position + Vector2(e, 0), Vector2(r.end.x - e, r.position.y), Vector2(r.end.x, r.position.y + e), Vector2(r.end.x, r.end.y - e),
 		Vector2(r.end.x - e, r.end.y), Vector2(r.position.x + e, r.end.y), Vector2(r.position.x, r.end.y - e), Vector2(r.position.x, r.position.y + e)])
-	draw_colored_polygon(pts, Color(0.03, 0.10, 0.22, 0.62 * al))
+	draw_colored_polygon(pts, Color(0.03, 0.10, 0.22, 0.86 * al))
 	var borde := pts.duplicate()
 	borde.append(pts[0])
 	draw_polyline(borde, Color(AZUL, 0.95 * al), 2.0 * k, true)

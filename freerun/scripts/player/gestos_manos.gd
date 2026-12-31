@@ -299,6 +299,7 @@ func _pose_rasca(sd: String, g3: Transform3D, der: Vector3, fr: Vector3) -> Arra
 	return [loc.call(mu - ho), loc.call(f), loc.call((cen - mu).normalized()), [0.34 + 0.16 * vaiven, 0.38 + 0.18 * vaiven, 0.40 + 0.18 * sin(rasca * TAU * 3.4 - 0.5) * va, 0.42 + 0.14 * sin(rasca * TAU * 3.4 - 0.9) * va, 0.25]]
 
 var suelta := false                # se echa a andar: las manos vuelven solas, sin tirón
+var aguanta := false               # …salvo que lleve algo en la mano (el teléfono): lo sigue sujetando al andar
 func aplica(dt: float) -> void:
 	t += dt
 	var q := ["", ""]

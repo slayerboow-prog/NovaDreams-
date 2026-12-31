@@ -1261,7 +1261,7 @@ func _process(dt: float) -> void:
 			human.pies_fin[e2] = {"tob": gestos._pie.tob2, "bola": gestos._pie.bola2, "w": 1.0, "polo": -global_basis.z, "mira": gestos._pie.bola2 - gestos._pie.tob2, "suelto": 0.0}
 			human.pies_fin[gestos._rs] = {"tob": su.tob, "bola": gestos._pie.bola, "w": 1.0 - smoothstep(0.0, 0.10, float(su.w)), "polo": su.polo, "mira": gestos._pie.bola - gestos._pie.tob, "suelto": 0.10 - 0.46 * float(su.w)}
 		if gestos and (plantado or gestos.vivo()) and human.manos_fin.is_empty():
-			gestos.suelta = not plantado
+			gestos.suelta = not plantado and not gestos.aguanta
 			gestos.aplica(dt)
 		elif not human.dedos_gesto.is_empty(): human.dedos_gesto.clear()
 		var clavado: bool = st == PlayerController.State.SKILL and String(player.skill.get("id", "")) == "heroe" and float(player.skill.s) < 0.8
