@@ -345,8 +345,10 @@ func _process_modification() -> void:
 	if abre:
 		_dientes.set_shader_parameter("boca", boca)
 		_dientes.set_shader_parameter("fiera", musculos.fiera if con_musculos else Vector2.ZERO)
-		_dientes.set_shader_parameter("grito", smoothstep(0.55, 0.95, float(g[0])) if con_musculos else 0.0)
-		_dientes.set_shader_parameter("risa", maxf(smoothstep(0.30, 0.80, son * 1.9), _emo2.w if generico else 0.0))
+		var ri := maxf(smoothstep(0.30, 0.80, son * 1.9), _emo2.w if generico else 0.0)
+		# la fila de abajo va con la mandíbula en cuanto los labios se separan de verdad (no sólo al gritar): si no, queda la lengua flotando sobre un hueco negro. En su vídeo, al reír con ganas se le ven las dos filas
+		_dientes.set_shader_parameter("grito", maxf(smoothstep(0.55, 0.95, float(g[0])), smoothstep(5.0, 12.0, hueco) * (1.0 - ri)) if con_musculos else 0.0)
+		_dientes.set_shader_parameter("risa", ri)
 		_dientes.set_shader_parameter("hueco", clampf(hueco, 0.0, 25.0))
 		_dientes.set_shader_parameter("lengua", lengua)
 	for k in 6: formas[k] -= emo_f[k]
