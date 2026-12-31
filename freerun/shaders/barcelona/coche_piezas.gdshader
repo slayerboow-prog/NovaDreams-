@@ -15,4 +15,5 @@ void fragment() {
 	ALBEDO = q.rgb * (1.0 - m * 0.8); ROUGHNESS = max(q.a, 0.12); METALLIC = 0.0; SPECULAR = 0.5 * (1.0 - q.a);
 	EMISSION = q.rgb * (1.0 - m) * aire * mix(0.30, 0.95, n.y * 0.5 + 0.5) * 0.9 + e * fr + li * q.rgb * 0.8;
 	if (k == 8) { EMISSION += vec3(0.16, 0.035, 0.0) + q.rgb * 0.25 * (0.5 + 0.5 * sin(wp.y * 900.0)); }
+	EMISSION = clamp(EMISSION, vec3(0.0), vec3(6.0));      // en los bordes suavizados las variables se salen de la pieza: sin esto, puntos blancos
 }

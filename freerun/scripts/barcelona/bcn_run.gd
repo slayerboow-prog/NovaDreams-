@@ -274,10 +274,7 @@ func _cita() -> void:
 ## Filtros de la cámara que releen la pantalla entera a la resolución del aparato (3 megapíxeles en un iPhone): el desenfoque de velocidad y
 ## el de nitidez. En el móvil costaban más que la ciudad, y el desenfoque, con pocas muestras, dejaba dobles imágenes al correr.
 func _filtros(si: bool) -> void:
-	for f: String in ["_blur_rect", "_acabado"]:
-		var c: Variant = game.camera.get(f)
-		if c is Control and (c as Control).get_parent() is CanvasLayer:
-			((c as Control).get_parent() as CanvasLayer).visible = si
+	game.camera.filtros = si
 
 func _teardown() -> void:
 	suelta_paquetes(_entra)

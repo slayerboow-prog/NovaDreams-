@@ -201,6 +201,7 @@ Contado en el navegador imitando un iPhone (`tools/barcelona/mide_web.js`), Arc 
 - **Filtros a pantalla completa** (desenfoque de velocidad y nitidez de la cámara): apagados en Barcelona en el móvil. Leían 3 megapíxeles y el desenfoque dejaba dobles imágenes al correr.
 - **Sin cálculo de ocultación** en el móvil: con la lejanía unida no compensa.
 - **La nitidez solo baja si sirve de algo**: se prueba un escalón y, si no va un 8 % más rápido, se devuelve (`Game._tick_resolution`).
+- **Y sube si el aparato va sobrado**: cada 6 s a 60 imágenes por segundo gana 0,35 megapíxeles, hasta 2,6; al primer escalón que le cuesta, vuelve al anterior. Prueba: `tests/barcelona/nitidez.tscn`, en una ventana del tamaño del móvil.
 - **Congelones**: la pantalla de carga lee todo el barrio que quepa en 150 MB; antes, 14 sectores.
 
 ## Botines tras las puertas
