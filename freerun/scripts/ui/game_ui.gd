@@ -423,7 +423,7 @@ func _kit_tint(c: Color) -> Color:
 		return KitUI.CYAN
 	return KitUI.MAG
 
-func popup(text: String, color := Color.WHITE) -> void:
+func popup(text: String, color := Color.WHITE, dura := 1.8) -> void:
 	var pill := KitPop.new().setup(MoveNames.safe(text).to_upper(), _kit_tint(color), 17)
 	pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	popups.add_child(pill)
@@ -434,7 +434,7 @@ func popup(text: String, color := Color.WHITE) -> void:
 	pill.modulate.a = 0.0
 	var tw := pill.create_tween()
 	tw.tween_property(pill, "modulate:a", 1.0, 0.12)
-	tw.tween_interval(1.8)
+	tw.tween_interval(dura)
 	tw.tween_property(pill, "modulate:a", 0.0, 0.45)
 	tw.tween_callback(pill.queue_free)
 
@@ -560,7 +560,7 @@ func open_travel() -> void:
 	travel_panel.visible = true
 	move_child(travel_panel, get_child_count() - 1)
 
-const VERSION := "2026.12.30-n"          # se sube en cada publicación (se ve en el menú de pausa)
+const VERSION := "2026.12.31-a"          # se sube en cada publicación (se ve en el menú de pausa)
 var map_screen: MapScreen
 
 ## Mapa del mundo a pantalla completa (pausa el juego mientras está abierto).

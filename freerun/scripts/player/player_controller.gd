@@ -383,7 +383,7 @@ func respawn() -> void:
 	zancada.corta()
 	mad_stage = 0; mad_axis = 99; mad_charge = 0.0; roll_on_land = false; super_jump_q = false; super_hold_t = 0.0; land_flip_t = 0.0; perfect_bonus_t = 0.0; perfect_streak = 0; perfect_ready = 0; mad_twisted = false; chutada_q = false; mad_pre_extra = 0; giro_qs = []
 	keep_t = 0.0; air_grab_t = 0.0; wallflip_t = 0.0; wallrun_hold_t = 0.0; precision_t = 0.0
-	extra_twist_t = 0.0; cork_more = 0; pending_twists.clear(); vault_pref = ""
+	extra_twist_t = 0.0; cork_more = 0; pending_twists.clear(); vault_pref = ""; pasa_t = 0.0
 	ground_wait = 0.0
 	roundoff_timer = 0.0
 	momentum = 0.0
@@ -918,6 +918,10 @@ func _state_ground(dt: float) -> void:
 	elif stun <= 0.0:
 		if _kong_hold_tick():
 			return
+		if _kong_llega_tick(dt):
+			return
+		if _pasa_tick(dt):
+			return
 		if reverso_t > 0.0 and _llega_al_reverso(spd):
 			return
 		if apoyo_lat.llega(dt, spd):
@@ -940,7 +944,8 @@ func _state_ground(dt: float) -> void:
 			return
 		if dive_buffer > 0.0:
 			dive_buffer = 0.0
-			_dive()
+			if not _kong_por_dive():
+				_dive()
 			return
 		if not gesture_event.is_empty() and jump_buffer <= 0.0 and vault_buffer <= 0.0 and not _obstacle_ahead():
 			if _ground_gesture(gesture_event):
@@ -971,6 +976,9 @@ func _state_ground(dt: float) -> void:
 			if not flip_over_q and flick_timer <= 0.0 and cork_buffer <= 0.0 and kick_timer <= 0.0 and mad_stage == 0 and not super_jump_q \
 					and salto_pies != 2 and zancada.intenta(spd):
 				return                         # zancada, salto lateral o diagonal: a una pierna
+			if not flip_over_q and flick_timer <= 0.0 and cork_buffer <= 0.0 and kick_timer <= 0.0 and mad_stage == 0 and not super_jump_q \
+					and not one_foot_q and vault_pref == "" and dive_q <= 0.0 and not chain.active() and _pasa_al_llegar(spd):
+				return                         # corriendo hacia algo que se pasa: el toque es el paso de parkour, no el salto que cae encima
 			if not flip_over_q and Settings.parkour_auto and spd > 3.0 and _try_rail_hop(true):
 				# Corriendo y SALTO ya pegado a una valla fina: la pasa con parkour
 				force_vault = true
@@ -3812,7 +3820,7 @@ func _try_vault() -> bool:
 		# se pulsa desde más lejos. Antes, pulsado cerca, se agarraba al borde y trepaba; pulsado
 		# lejos subía de un salto, y parecía que a veces funcionaba y a veces no
 		var hi := sensor.probe_vault(global_position, dir, spd, MOUNT_MAX_HEIGHT, t.vault_min_height)
-		if not hi.is_empty() and (hi.mount or float(hi.depth) > LONG_TOP):
+		if not hi.is_empty() and (hi.mount or float(hi.depth) > LONG_TOP or (vault_pref == "kong_up" and float(hi.depth) >= 0.45)):
 			info = hi
 			high_mount = true
 	if info.is_empty():
@@ -4254,6 +4262,104 @@ func _try_dive_kong() -> bool:
 
 var last_dive_kong := 0.0
 
+## SALTO mantenido delante de un muro: el parkour manda sobre el salto. Si a menos de tres metros hay algo que se pasa
+## o se sube con las manos y el dive no lo libra por encima, y se sale parado o ya pegado a él, sale el kong (dando
+## los pasos que falten) en vez de tirarse de cabeza contra el muro: sin carrera el dive no llega y se estampaba.
+func _kong_por_dive() -> bool:
+	var hv := horizontal_velocity()
+	var spd := hv.length()
+	var dir := hv / spd if spd > 1.0 else ObstacleSensor.flat(facing).normalized()
+	var w := wish_dir()
+	if w.length() > 0.3 and spd <= 1.0:
+		dir = w.normalized()
+	var info := sensor.probe_vault(global_position, dir, 11.7, MOUNT_MAX_HEIGHT, t.vault_min_height)      # mira 3 m
+	if info.is_empty():
+		return false
+	if spd >= 1.0 and float(info.dist) > 1.4:
+		return false                       # con carrera y sitio: el dive llega y sale el Dive Kong al tocar el muro
+	if _dive_sobre(dir, clampf(spd * 0.95 + 0.7, DIVE_SPEED_MIN, DIVE_SPEED_MAX)) > 0.0:
+		return false                       # bajo y fino: el dive lo pasa limpio por encima
+	var depth: float = info.depth
+	facing = dir
+	vault_pref = "kong_up" if info.mount or depth > KONG_LONG_MAX or (float(info.height) > 1.2 and depth > 1.6) else ("double_kong" if depth >= KONG_LONG else "kong")
+	if float(info.height) > t.vault_max_height:
+		vault_pref = "kong_up"             # más alto que el pecho: un kong no lo pasa; apoya las manos y cae de pie encima (antes no hacía nada)
+	vault_pref_t = 1.3
+	if _try_vault():
+		return true
+	kong_llega_t = 0.9                     # aún lejos: da los pasos que faltan y lo pasa al llegar
+	kong_llega_dir = dir
+	kong_llega_pref = vault_pref
+	return true
+
+var kong_llega_t := 0.0
+var kong_llega_dir := Vector3.FORWARD
+var kong_llega_pref := ""
+func _kong_llega_tick(dt: float) -> bool:
+	if kong_llega_t <= 0.0:
+		return false
+	kong_llega_t -= dt
+	var w := wish_dir()
+	if w.length() > 0.3 and w.normalized().dot(kong_llega_dir) < 0.2:
+		kong_llega_t = 0.0                 # el jugador se va hacia otro lado: se deja
+		return false
+	var v := maxf(horizontal_velocity().length(), t.run_speed)
+	velocity.x = kong_llega_dir.x * v
+	velocity.z = kong_llega_dir.z * v
+	facing = kong_llega_dir
+	vault_pref = kong_llega_pref
+	vault_pref_t = 0.2
+	if _try_vault():
+		kong_llega_t = 0.0
+		return true
+	return false
+
+## SALTO corriendo hacia algo que se pasa (valla, murete, caja): el paso de parkour (pasavallas, reverso) tiene más alcance que el salto
+## que cae encima. Pulsado hasta medio segundo de carrera antes, da los pasos que faltan y lo pasa al llegar. Antes el paso solo salía
+## pulsando a menos de 1,5 m (un cuarto de segundo esprintando); desde más lejos saltaba y se quedaba encima, y casi nunca se veía.
+## Caer encima sigue estando: parado o andando (salto estático, corto), pulsando desde más lejos, soltando el joystick o tocando
+## SALTO otra vez antes de llegar, o SALTO otra vez en el aire.
+const PASA_TIEMPO := 0.5
+var pasa_t := 0.0
+var pasa_dir := Vector3.FORWARD
+var _pasa_no := 0
+func _pasa_al_llegar(spd: float) -> bool:
+	if not Settings.parkour_auto or spd < 3.0 or intent.move.length() < 0.35 or Engine.get_physics_frames() < _pasa_no:
+		return false
+	var dir := ObstacleSensor.flat(horizontal_velocity()).normalized()
+	if wish_dir().normalized().dot(dir) < 0.7:
+		return false
+	var alcance := clampf(spd * PASA_TIEMPO, 1.6, 3.4)
+	var info := sensor.probe_vault(global_position, dir, (alcance - 0.55) / 0.21, t.vault_max_height, t.vault_min_height)
+	if info.is_empty() or bool(info.mount) or float(info.depth) > LONG_TOP or float(info.dist) > alcance:
+		return false
+	if global_position.y - float(info.land_y) > 1.2:
+		return false                       # caída al otro lado: eso lo decide quien salta
+	pasa_dir = dir
+	if _try_vault():
+		return true
+	pasa_t = 0.9
+	return true
+
+func _pasa_tick(dt: float) -> bool:
+	if pasa_t <= 0.0:
+		return false
+	pasa_t -= dt
+	var w := wish_dir()
+	if w.length() < 0.2 or jump_buffer > 0.0:
+		# Suelta el joystick o vuelve a tocar SALTO antes de llegar: no quiere pasarlo, quiere caer encima (equilibrio en la valla)
+		pasa_t = 0.0
+		_pasa_no = Engine.get_physics_frames() + 30
+		jump_buffer = maxf(jump_buffer, 0.12)
+		return false
+	if w.normalized().dot(pasa_dir) < 0.5:
+		pasa_t = 0.0                       # se va hacia otro lado: se deja
+		return false
+	if _try_vault():
+		pasa_t = 0.0
+		return true
+	return false
+
 ## DIVE: despegue de cabeza hacia delante (más lejos y más rasante que un salto).
 func _dive() -> void:
 	var hv := horizontal_velocity()
@@ -4488,11 +4594,18 @@ func _try_bar_catch(wide := false) -> bool:
 	var h_lo := 1.3 if wide else 1.75      # pulsando: alcanza la barra con los brazos (más baja o más alta)
 	var h_hi := 2.75 if wide else 2.55
 	# Cada 4 cm (corriendo avanza 10 cm por fotograma: con pasos de 20 cm una barra fina se escapaba)
+	# Primero, por donde va; pulsando SALTO o AGARRAR alarga los brazos a los lados: también vale la barra que le pasa al lado
+	var puntos: Array[Vector3] = []
 	var dd := -0.45 if wide else -0.3
 	while dd <= (1.1 if wide else 0.75):
-		var d := dd
+		puntos.append(pos + fwd * dd)
 		dd += 0.04
-		var c := pos + fwd * d
+	if wide:
+		for gr: float in [30.0, -30.0, 60.0, -60.0, 90.0, -90.0]:
+			var la := fwd.rotated(Vector3.UP, deg_to_rad(gr))
+			for k in range(3, 22):
+				puntos.append(pos + la * (0.04 * k))
+	for c: Vector3 in puntos:
 		var top := sensor.ray(c + Vector3.UP * (h_hi + 0.15), c + Vector3.UP * (h_lo - 0.1))
 		if top.is_empty() or (top.normal as Vector3).y < 0.7:
 			continue
@@ -4506,15 +4619,20 @@ func _try_bar_catch(wide := false) -> bool:
 		# Eje de la barra: hacia donde continúa (a los lados del punto) y libre en perpendicular
 		var right := fwd.cross(Vector3.UP).normalized()
 		var axis := Vector3.ZERO
-		for ax: Vector3 in [right, fwd, (right + fwd).normalized(), (right - fwd).normalized()]:
+		# La barra puede ir en cualquier dirección, no solo cruzada, de frente o a 45°: se prueba cada 5° y vale el centro de los que encajan
+		var suma := Vector2.ZERO               # ángulo doble: un eje y su contrario son el mismo
+		for ia in 36:
+			var an := deg_to_rad(5.0 * ia)
+			var ax := right.rotated(Vector3.UP, an)
+			if sensor.ray(c + ax * 0.3 + Vector3.UP * (hh + 0.1), c + ax * 0.3 + Vector3.UP * (hh - 0.1)).is_empty() \
+				or sensor.ray(c - ax * 0.3 + Vector3.UP * (hh + 0.1), c - ax * 0.3 + Vector3.UP * (hh - 0.1)).is_empty():
+				continue
 			var perp := ax.cross(Vector3.UP).normalized()
-			var along := not sensor.ray(c + ax * 0.3 + Vector3.UP * 2.6, c + ax * 0.3 + Vector3.UP * 1.75).is_empty() \
-				and not sensor.ray(c - ax * 0.3 + Vector3.UP * 2.6, c - ax * 0.3 + Vector3.UP * 1.75).is_empty()
-			var free := sensor.ray(c + perp * 0.2 + Vector3.UP * (hh + 0.1), c + perp * 0.2 + Vector3.UP * (hh - 0.1)).is_empty() \
-				and sensor.ray(c - perp * 0.2 + Vector3.UP * (hh + 0.1), c - perp * 0.2 + Vector3.UP * (hh - 0.1)).is_empty()
-			if along and free:
-				axis = ax
-				break
+			if sensor.ray(c + perp * 0.2 + Vector3.UP * (hh + 0.1), c + perp * 0.2 + Vector3.UP * (hh - 0.1)).is_empty() \
+				and sensor.ray(c - perp * 0.2 + Vector3.UP * (hh + 0.1), c - perp * 0.2 + Vector3.UP * (hh - 0.1)).is_empty():
+				suma += Vector2.from_angle(an * 2.0)
+		if suma.length() > 0.01:
+			axis = right.rotated(Vector3.UP, suma.angle() * 0.5)
 		if axis == Vector3.ZERO:
 			continue
 		var sfwd := axis.cross(Vector3.UP).normalized()
@@ -4746,16 +4864,24 @@ func _bar_support_tick(dt: float) -> bool:
 			hang.circ = 0.0
 			global_position = _bar_support_pos(piv, fwd, 0.0)
 			var mv := clampf(intent.move.y, -1.0, 1.0) if intent.move.length() > 0.3 else 0.0
+			if mv < 0.3: hang.vuelta_dada = false          # otra vuelta de cadera: soltar y volver a empujar
 			var sfl := TouchControls.sector_dir(intent.flip_press) if intent.flip_press != 99 else intent.flick
 			if (jump_buffer > 0.0 or sfl != Vector2.ZERO) and tt > 0.12:
 				hang.flip = sfl
 				jump_buffer = 0.0
 				hang.mode = "under"
 				hang.t = 0.0
-			elif mv > 0.6 and tt > 0.08:
+			elif mv > 0.6 and tt > 0.08 and not hang.get("vuelta_dada", false):
 				hang.mode = "circle"
 				hang.t = 0.0
+				hang.vuelta_dada = true
 				_emit_move("Hip Circle", 1.0, {"difficulty": 0.6})
+			elif mv > 0.6 and tt > 0.35 and hang.get("vuelta_dada", false):
+				# Sigue empujando hacia delante tras la vuelta: quiere seguir su camino, no otra vuelta (antes se quedaba dando
+				# vueltas de cadera sin fin hasta tocar SALTO). Sale por debajo hacia delante.
+				hang.flip = Vector2.ZERO
+				hang.mode = "under"
+				hang.t = 0.0
 			elif absf(intent.move.x) > 0.6 and absf(intent.move.y) < 0.5 and tt > 0.08:
 				hang.mode = "corte"
 				hang.t = 0.0
@@ -5002,6 +5128,25 @@ func _bar_release(piv: Vector3, fwd: Vector3, phi: float, om: float, flip_d: Vec
 		cae_barra = nb.is_empty()
 	# Sale desde donde está (sin saltos de posición); solo si la cápsula quedara dentro de la barra
 	# (cuerpo casi invertido) se aparta lo justo
+	# Colgado, el cuerpo se mueve con el balanceo sin mirar paredes: si la barra está pegada a un muro, el punto de suelta
+	# podía quedar dentro de él o al otro lado, y salía atravesándolo. Desde la vertical de la barra hasta ese punto no
+	# puede haber pared: si la hay, se suelta delante de ella y sin velocidad hacia dentro
+	var plomo := Vector3(piv.x, rel_pos.y, piv.z)
+	var va := ObstacleSensor.flat(rel_pos - plomo)
+	if va.length() > 0.02:
+		var vd := va.normalized()
+		for dy: float in [0.0, 0.45, -0.3]:
+			var hw := sensor.ray(plomo + Vector3.UP * dy, rel_pos + Vector3.UP * dy + vd * 0.32)
+			if hw.is_empty() or absf((hw.normal as Vector3).y) > 0.5:
+				continue
+			var cabe := maxf(ObstacleSensor.flat((hw.position as Vector3) - plomo).length() - 0.32, 0.0)
+			if cabe < va.length():
+				rel_pos = plomo + vd * cabe
+				va = vd * cabe
+			var nw := ObstacleSensor.flat(hw.normal).normalized()
+			var hacia := velocity.dot(-nw)
+			if hacia > 0.0:
+				velocity += nw * hacia
 	reubicado += rel_pos - global_position             # (cambia la referencia, no el cuerpo: la malla lo descuenta)
 	global_position = rel_pos
 	_mark_last_bar()
@@ -5795,6 +5940,15 @@ func _rail_from_top(p: Vector3) -> Dictionary:
 	var que := sensor.ray(p + Vector3.UP * 0.25, p - Vector3.UP * 0.2)
 	if not que.is_empty() and que.collider is RigidBody3D:
 		return {}                          # el canto de una piedra caída no es una barra: ahí se anda y se salta normal
+	# la parte de arriba está inclinada y sigue subiendo en plano: es un tejado o una rampa (también en su borde),
+	# no una barra. Una barra redonda también da la normal ladeada, pero 10 cm más arriba ya no hay nada
+	if not que.is_empty() and (que.normal as Vector3).y < 0.95:
+		var nq: Vector3 = que.normal
+		var sube := -ObstacleSensor.flat(nq).normalized() * 0.1
+		var y1 := float(que.position.y) + 0.1 * sqrt(1.0 - nq.y * nq.y) / maxf(nq.y, 0.2)
+		var h1 := sensor.ray(Vector3(p.x, y1 + 0.25, p.z) + sube, Vector3(p.x, y1 - 0.2, p.z) + sube)
+		if not h1.is_empty() and absf(float(h1.position.y) - y1) < 0.03:
+			return {}
 	var has_top := func(q: Vector3) -> bool:
 		var h := sensor.ray(Vector3(q.x, top_y + 0.25, q.z), Vector3(q.x, top_y - 0.2, q.z))
 		return not h.is_empty() and absf(float(h.position.y) - top_y) < 0.06
@@ -5817,6 +5971,12 @@ func _rail_from_top(p: Vector3) -> Dictionary:
 		if not (has_top.call(p + ax * 0.25) and has_top.call(p - ax * 0.25)):
 			continue
 		if has_top.call(p + perp * 0.1) or has_top.call(p - perp * 0.1):
+			continue
+		# un faldón de tejado o una rampa no es una barra: a los dos lados sigue habiendo suelo, uno más alto y otro
+		# más bajo, y el punto queda justo en medio (en un bordillo o una cumbrera los dos lados quedan por debajo)
+		var la := sensor.ray(Vector3(p.x, top_y + 0.25, p.z) + perp * 0.1, Vector3(p.x, top_y - 0.2, p.z) + perp * 0.1)
+		var lb := sensor.ray(Vector3(p.x, top_y + 0.25, p.z) - perp * 0.1, Vector3(p.x, top_y - 0.2, p.z) - perp * 0.1)
+		if not la.is_empty() and not lb.is_empty() and absf((float(la.position.y) + float(lb.position.y)) * 0.5 - top_y) < 0.03:
 			continue
 		# Centro exacto a lo ancho (rayos desde los dos lados justo bajo la parte de arriba)
 		var yy := top_y - 0.025

@@ -81,7 +81,7 @@ func _ready() -> void:
 			r.distrito.reparte(t.paredes[i].global_position, true)
 			game.ui.visible = false
 			p.visible = false
-			await foto(r, i, false, "%s/%s%d.png" % [fo, lu if lu != "" else "gotic", i])
+			await foto(r, i, false, "%s/%s%d.png" % [fo, lu if lu != "" else "centro", i])
 		var q := await corre(r, i, -1, 150)
 		check("%d corriendo no se pasa" % i, not t.paredes[i].esta_rota and q.z > 0.1, "z %.1f" % q.z)
 		q = await corre(r, i, 24, 170)
@@ -90,7 +90,7 @@ func _ready() -> void:
 		if fo != "" and i == 0:
 			t.piezas[0].n.visible = true
 			t.piezas[0].n.scale = Vector3.ONE
-			await foto(r, i, true, "%s/%s_dentro.png" % [fo, lu if lu != "" else "gotic"])
+			await foto(r, i, true, "%s/%s_dentro.png" % [fo, lu if lu != "" else "centro"])
 	check("ninguna cerca de la salida", BcnTapiados.sitios(lu).size() == t.paredes.size() and t.paredes.all(func(w): return w.global_position.distance_to(r.salida[0]) > 25.0))
 	check("premio en monedas", SaveData.coins >= m0 + BcnTapiados.PREMIO * BcnTapiados.A_LA_VEZ + BcnTapiados.PREMIO_REPETIDO * (t.paredes.size() - BcnTapiados.A_LA_VEZ), "%d" % (SaveData.coins - m0))
 	check("las piezas del barrio, guardadas y sin pasarse", BcnTapiados.cogidas() == BcnTapiados.A_LA_VEZ, str(BcnTapiados.cogidas()))

@@ -220,7 +220,7 @@ func _process_modification() -> void:
 		var lq := (sk.global_transform.basis.orthonormalized() * dq.basis.orthonormalized()).inverse() * ((foco as Vector3) - sk.global_transform * (dq * Vector3(0, 1.826, 0.13)))
 		qu = Vector3(clampf(-atan2(lq.y, Vector2(lq.x, lq.z).length()), -0.28, 0.28) * 0.6, clampf(atan2(lq.x, lq.z), -0.75, 0.75) * 0.88, 0) * vuelta
 		if plano > 0.02: qu = Vector3(clampf(-atan2(lq.y, Vector2(lq.x, lq.z).length()), -0.85, 0.5) * 0.85, clampf(atan2(lq.x, lq.z), -0.95, 0.95) * 0.85, 0) * plano
-	_vuelve = _vuelve.lerp(qu + ladea + musculos.cabeza, 1.0 - exp(-dt * (16.0 if plano > 0.02 else 5.0)))
+	_vuelve = _vuelve.lerp(qu + ladea + musculos.cabeza + _emo_cab, 1.0 - exp(-dt * (16.0 if plano > 0.02 else 5.0)))
 	_cab += _vuelve
 	if _cab.length_squared() > 1e-7:
 		var gl := sk.get_bone_global_pose(_h)
@@ -255,6 +255,19 @@ func _process_modification() -> void:
 		_tapa_dientes()
 	elif not (habla.habla() and gesto_fijo == null):
 		for k in 6: formas[k] = BocaHabla.ABRE[k] * float(g[0]) * 1.2 + BocaHabla.SONRIE[k] * float(g[1]) + BocaHabla.MORRO[k] * labios.x * 0.8
+	# emoción pedida por una escena: se suma a lo que la cara ya hace (también mientras habla) y entra y sale poco a poco
+	_emo = _emo.lerp(_emo_meta, 1.0 - exp(-dt * 5.0))
+	_emo_cab = _emo_cab.lerp(_emo_cab_meta, 1.0 - exp(-dt * 4.0))
+	_emo_ojo = lerpf(_emo_ojo, _emo_ojo_meta, 1.0 - exp(-dt * 7.0))
+	var emo_f := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+	if captura.is_empty() and _emo.length_squared() > 0.00001:
+		var con_m := con_musculos and gesto_fijo == null      # con músculos la mandíbula la abre la expresión, y la sonrisa pide menos (si no, la boca se rasga)
+		for k in 6:
+			emo_f[k] = BocaHabla.SONRIE[k] * _emo.x * (0.20 if con_m else 1.0) + BocaHabla.ABRE[k] * _emo.w * (0.0 if con_m else 1.0)
+			formas[k] += emo_f[k]
+		if not (con_musculos and gesto_fijo == null):      # con músculos, la ceja y el ceño los llevan ellos (ver _tira)
+			cara.y = clampf(cara.y + _emo.y, -0.3, 1.4)
+			cara.z = clampf(cara.z + _emo.z, 0.0, 1.0)
 	var boca := 0.0
 	for k in 6: boca += formas[k] * BocaHabla.MENTON[k]
 	boca = clampf(boca, 0.0, 1.0)
@@ -270,6 +283,7 @@ func _process_modification() -> void:
 	var alza := clampf(_mira.y / 0.0042, -1.0, 0.7) * 0.085 - 0.095 * smoothstep(0.0016, 0.0040, -_mira.y)
 	var baja := smoothstep(0.0012, 0.0040, -_mira.y) * (1.0 - parpadeo)      # y el de abajo cede: visto desde abajo hace su curva      # el párpado de arriba acompaña al ojo, lo medido en las fotos
 	var par := clampf(0.075 * smoothstep(0.3, 1.0, son * 1.9) * (1.0 - parpadeo) + REPOSO - alza + (1.0 - REPOSO + alza) * parpadeo, 0.0, 1.03)
+	par = clampf(par + _emo_ojo * (1.0 - parpadeo), 0.0, 1.03)      # la emoción abre o entorna los ojos
 	var a := de.affine_inverse()
 	ojos.set_shader_parameter("mirada", _mira)
 	ojos.set_shader_parameter("cruce", _cruce)
@@ -331,6 +345,57 @@ func _process_modification() -> void:
 		_dientes.set_shader_parameter("risa", smoothstep(0.30, 0.80, son * 1.9))
 		_dientes.set_shader_parameter("hueco", clampf(hueco, 0.0, 25.0))
 		_dientes.set_shader_parameter("lengua", lengua)
+	for k in 6: formas[k] -= emo_f[k]
+
+## EMOCIÓN PARA LAS ESCENAS (las de la lámina de expresiones del personaje): neutro, alegre, feliz, risa, enojado, furia, triste, muy_triste,
+## sorprendido, atonito, con_miedo, terror, determinado, confiado, soberbio, confundido, pensativo, sospechoso, avergonzado, timido,
+## frustrado, cansado, dolor, desmayo, alivio. Fuerza 0–1,5. No pisa el habla ni el parpadeo: se suma. Devuelve false si el nombre no existe.
+const EMOCIONES := {      # [sonrisa, cejas arriba, ceño, boca abierta] · expresión de músculos y su fuerza · cabeza [cabeceo (+ abajo), giro, ladeo] · ojos (− muy abiertos, + cerrados)
+	"neutro": [Vector4(0.0, 0.0, 0.0, 0.0), "", 0.0, Vector3.ZERO, 0.0],
+	"alegre": [Vector4(0.70, 0.20, 0.0, 0.05), "sonrisa", 1.0, Vector3(-0.03, 0.0, 0.03), 0.08],
+	"feliz": [Vector4(1.05, 0.30, 0.0, 0.20), "risa", 0.55, Vector3(-0.07, 0.0, 0.05), 0.14],
+	"risa": [Vector4(1.15, 0.25, 0.0, 0.55), "risa", 1.0, Vector3(-0.30, 0.05, 0.14), 0.80],
+	"enojado": [Vector4(-0.35, -0.30, 1.0, 0.0), "rabia", 1.0, Vector3(0.10, 0.0, 0.0), 0.14],
+	"furia": [Vector4(-0.20, -0.30, 1.0, 1.0), "grito_a", 0.9, Vector3(0.04, 0.0, 0.0), 0.30],
+	"triste": [Vector4(-0.50, 0.75, 0.50, 0.0), "tristeza", 1.35, Vector3(0.30, 0.05, 0.06), 0.38],
+	"muy_triste": [Vector4(-0.60, 0.85, 0.60, 0.0), "tristeza", 1.5, Vector3(0.44, 0.06, 0.08), 0.62],
+	"sorprendido": [Vector4(0.0, 1.30, 0.0, 0.55), "sorpresa", 1.0, Vector3(-0.08, 0.0, 0.0), -0.09],
+	"atonito": [Vector4(0.0, 1.40, 0.0, 0.90), "sorpresa", 1.3, Vector3(-0.05, 0.0, 0.0), -0.09],
+	"con_miedo": [Vector4(-0.20, 1.15, 0.45, 0.36), "miedo", 1.3, Vector3(-0.06, 0.10, -0.05), -0.09],
+	"terror": [Vector4(-0.10, 1.40, 0.30, 1.0), "miedo", 1.5, Vector3(-0.12, 0.0, 0.0), -0.09],
+	"determinado": [Vector4(0.0, -0.20, 0.90, 0.0), "concentrado", 1.1, Vector3(0.22, 0.0, 0.0), 0.14],
+	"confiado": [Vector4(0.30, 0.10, 0.0, 0.0), "sonrisa", 0.45, Vector3(-0.22, 0.0, 0.0), 0.20],
+	"soberbio": [Vector4(-0.10, 0.35, 0.10, 0.0), "desprecio", 1.3, Vector3(-0.30, 0.06, 0.0), 0.32],
+	"confundido": [Vector4(-0.15, 0.55, 0.65, 0.0), "duda", 1.3, Vector3(0.0, 0.05, 0.14), 0.08],
+	"pensativo": [Vector4(-0.10, 0.20, 0.55, 0.0), "duda", 0.9, Vector3(0.12, 0.14, 0.10), 0.18],
+	"sospechoso": [Vector4(-0.20, 0.0, 0.80, 0.0), "duda", 1.1, Vector3(0.06, 0.24, 0.0), 0.34],
+	"avergonzado": [Vector4(-0.15, 0.30, 0.20, 0.0), "tristeza", 0.7, Vector3(0.46, 0.0, 0.0), 0.55],
+	"timido": [Vector4(0.18, 0.30, 0.0, 0.0), "tristeza", 0.4, Vector3(0.38, 0.20, 0.06), 0.42],
+	"frustrado": [Vector4(-0.30, 0.0, 0.95, 0.0), "dolor", 0.7, Vector3(0.36, 0.0, 0.10), 0.85],
+	"cansado": [Vector4(-0.10, 0.20, 0.10, 0.14), "alivio", 0.8, Vector3(0.10, 0.0, 0.16), 0.58],
+	"dolor": [Vector4(-0.25, 0.0, 1.0, 0.32), "dolor", 1.2, Vector3(0.12, 0.0, 0.10), 0.78],
+	"desmayo": [Vector4(0.0, 0.30, 0.0, 0.28), "alivio", 0.6, Vector3(-0.36, 0.0, 0.18), 0.95],
+	"alivio": [Vector4(0.50, 0.45, 0.0, 0.14), "alivio", 1.3, Vector3(-0.05, 0.0, 0.06), 0.28]}
+const EMO_ALIAS := {"alegria": "feliz", "sorpresa": "sorprendido", "miedo": "con_miedo", "enfado": "enojado", "tristeza": "triste", "duda": "confundido", "determinacion": "determinado"}
+var _emo_cab := Vector3.ZERO
+var _emo_cab_meta := Vector3.ZERO
+var _emo_ojo := 0.0
+var _emo_ojo_meta := 0.0
+var _emo_mus := ""
+var _emo_mf := 0.0
+var _emo := Vector4.ZERO
+var _emo_meta := Vector4.ZERO
+func emocion(nombre: String, fuerza := 1.0) -> bool:
+	nombre = String(EMO_ALIAS.get(nombre, nombre))
+	if not EMOCIONES.has(nombre):
+		return false
+	var f := clampf(fuerza, 0.0, 1.5)
+	_emo_meta = (EMOCIONES[nombre][0] as Vector4) * f
+	_emo_mus = String(EMOCIONES[nombre][1])
+	_emo_mf = float(EMOCIONES[nombre][2]) * f
+	_emo_cab_meta = (EMOCIONES[nombre][3] as Vector3) * minf(f, 1.2)
+	_emo_ojo_meta = float(EMOCIONES[nombre][4]) * minf(f, 1.2) * (0.6 if con_musculos else 1.0)      # con músculos parte del párpado ya lo lleva la expresión
+	return true
 
 func _parpadea(dt: float) -> void:
 	_t += dt
@@ -400,6 +465,9 @@ func _tira(dt: float) -> void:
 				var S := PlayerController.State
 				if jugador.state in [S.CLIMB_UP, S.WALLCLIMB]: n["esfuerzo"] = 0.7
 				elif _esf_t < 0.9 and _esf_m == 2: n["grito"] = 0.6 * smoothstep(0.08, 0.20, _esf_t) * (1.0 - smoothstep(0.45, 0.85, _esf_t)) * _esf_f
+		if _emo_mus != "":      # la emoción de la escena manda sobre los gestos sueltos del juego
+			for k: String in n: n[k] = float(n[k]) * 0.25
+			n[_emo_mus] = float(n.get(_emo_mus, 0.0)) + _emo_mf
 		m.meta = n
 		m._x = 1.0
 	m.paso(dt)

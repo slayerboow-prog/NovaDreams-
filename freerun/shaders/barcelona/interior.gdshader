@@ -6,7 +6,7 @@ uniform sampler2D ruido : filter_linear_mipmap, repeat_enable;
 varying vec3 wp; varying vec3 wn;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize(MODEL_NORMAL_MATRIX * NORMAL); }
 void fragment() {
-	vec3 c = pow(COLOR.rgb, vec3(2.4)) * 0.75; float h = fract((wp.y - (COLOR.a * 24.0 - 12.0)) / 3.2) * 3.2; float u = abs(wn.x) > abs(wn.z) ? wp.z : wp.x;
+	vec3 c = pow(COLOR.rgb, vec3(2.4)) * 0.75; float h = fract((wp.y - (COLOR.a * cota.y + cota.x)) / 3.2) * 3.2; float u = abs(wn.x) > abs(wn.z) ? wp.z : wp.x;
 	float n1 = texture(ruido, wp.xz * 0.11 + wp.y * 0.07).r; float n2 = texture(ruido, vec2(u, wp.y) * 0.43).g;
 	if (abs(wn.y) < 0.5) {
 		float rom = 1.0 - smoothstep(0.03, 0.05, abs(length(fract(vec2(u, h) / vec2(0.34, 0.42)) - 0.5) - 0.24)); c *= 1.0 - 0.18 * rom;

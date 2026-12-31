@@ -97,6 +97,7 @@ func _rows_for(i: int) -> Array:
 				["range", "Campo de visión", "camera_fov", 0.85, 1.2],
 				["bool", "Mostrar FPS", "show_fps"],
 				["button", "Medir rendimiento (60 s)", "", func(): _measure()],
+				["button", "Diagnóstico de Barcelona (50 s)", "", func(): _diagnostico()],
 				["button", "Ver último informe", "", func(): _last_report()]]
 		2:
 			var au: Array = [["range", "Volumen general", "master_volume", 0.0, 1.0], ["range", "Música", "music_volume", 0.0, 1.0]]
@@ -139,6 +140,17 @@ func _measure() -> void:
 	ui.game.set_paused(false)
 	ui.show_pause(false)
 	ui.game.start_perf_measure()
+
+## Apaga cosas una a una y mide: dice qué es lo que frena en ESTE aparato
+func _diagnostico() -> void:
+	if ui.game == null or ui.game.in_menu or not (OriginsRun.active is BcnRun):
+		ui.popup("Entra en Barcelona y lánzalo desde la pausa", KitUI.YEL)
+		return
+	Settings.save_settings()
+	visible = false
+	ui.game.set_paused(false)
+	ui.show_pause(false)
+	BcnDiagnostico.lanza(ui.game)
 
 func _last_report() -> void:
 	var h := PerfPanel.history()

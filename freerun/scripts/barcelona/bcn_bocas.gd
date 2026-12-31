@@ -6,7 +6,7 @@ extends Node3D
 
 const FICHERO := "res://assets/barcelona/bocas.json"
 const MEDIDA := Vector3(3.6, 3.1, 3.4)
-const NOMBRES := {"": "El Gòtic", "sagrada_f": "Sagrada Família", "arc": "Arc de Triomf", "rambla": "La Rambla", "fabra": "Fabra i Puig", "macba": "El MACBA", "forum": "El Fòrum"}
+const NOMBRES := {"centro": "El centro", "sagrada_f": "Sagrada Família", "eix": "Passeig de Gràcia", "arc": "Arc de Triomf", "mj": "Montjuïc", "fabra": "Fabra i Puig", "forum": "El Fòrum"}
 
 var run: BcnRun
 var donde := ""
@@ -18,10 +18,10 @@ static func sitios(barrio: String) -> Array:
 	if not FileAccess.file_exists(FICHERO):
 		return []
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(FICHERO))
-	return d.get(barrio if barrio != "" else "gotic", []) if d is Dictionary else []
+	return d.get(barrio if barrio != "" else "centro", []) if d is Dictionary else []
 
 static func foto(barrio: String) -> Texture2D:
-	var f := "res://assets/ui/thumbs/bcn_%s.jpg" % (barrio if barrio != "" else "gotic")
+	var f := "res://assets/ui/thumbs/bcn_%s.jpg" % (barrio if barrio != "" else "centro")
 	return load(f) if ResourceLoader.exists(f) else null
 
 func monta(r: BcnRun, barrio: String) -> void:
@@ -113,5 +113,6 @@ func fuera(i := 0) -> void:
 		return
 	var n := bocas[i]
 	var q := n.global_transform * Vector3(0, 0.15, 1.6)
+	run.cp = [q, n.global_basis.z]            # si aún se están bajando los bloques, la carga lo vuelve a poner aquí y no en la salida del barrio
 	run.distrito.reparte(q, true)
 	run.game.place_player_at(q, n.global_basis.z)

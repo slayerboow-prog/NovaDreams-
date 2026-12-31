@@ -17,7 +17,7 @@ var _cd := 0.0
 var _en_tren := {}                    # el tren que lleva al atleta (aunque ahora esté en el aire sobre él)
 var _aire := 0.0
 ## barrios con estación, en el orden en que los recorre el tren
-const RED := ["rambla", "fabra"]
+const RED := ["centro", "fabra"]
 var viaja := true                     # las pruebas lo apagan para quedarse en el mismo mapa
 signal atropello
 signal trayecto
@@ -183,10 +183,11 @@ func _mueve(t: Dictionary, dt: float) -> void:
 				t.vel = vm
 
 func _siguiente() -> String:
-	var yo := RED.find(BcnDistrito.lugar.trim_prefix(BcnDistrito.DIR).trim_suffix("/"))
+	var aqui := BcnDistrito.lugar.trim_prefix(BcnDistrito.DIR).trim_suffix("/")
+	var yo := RED.find(aqui)
 	if yo < 0:
 		return ""
-	var d: String = RED[(yo + 1) % RED.size()]
+	var d := BcnRun.entero(RED[(yo + 1) % RED.size()])
 	return d if OS.has_feature("web") or BcnRun.hay(d) else ""
 
 ## Dentro o encima al final del trazado: baja en la estación. En la vía delante de un tren: lo aparta a la acera.

@@ -1075,8 +1075,8 @@ func t_dive_hold_touch() -> void:
 	var fr := touch.collect()
 	check("SALTO tocado = salto (sin dive)", fr.jump_pressed and String(fr.pattern.get("id", "")) != "dive", "%s %s" % [fr.jump_pressed, fr.pattern])
 	check("SALTO tocado = con una pierna", fr.jump_pies == 1, str(fr.jump_pies))
-	# Mantenido 0,6 s = a pies juntos · 0,9 s = se prepara y se tira de cabeza solo al soltar
-	for caso in [[0.6, 2], [0.9, 0]]:
+	# Mantenido 0,6 s (o 1,2 s) = a pies juntos · 1,7 s (más de 1,5) = se prepara y se tira de cabeza solo al soltar
+	for caso in [[0.6, 2], [1.2, 2], [1.7, 0]]:
 		ev.pressed = true
 		touch._on_touch(ev)
 		var antes := false
@@ -1092,9 +1092,9 @@ func t_dive_hold_touch() -> void:
 		var after := touch.collect()
 		var dive := String(after.pattern.get("id", "")) == "dive"
 		if caso[1] == 2:
-			check("SALTO mantenido 0,6 s = salto a pies juntos al soltar", not antes and after.jump_pressed and after.jump_pies == 2 and not dive and not prep, "%s %s %s" % [antes, after.jump_pies, dive])
+			check("SALTO mantenido %.1f s = salto a pies juntos al soltar" % caso[0], not antes and after.jump_pressed and after.jump_pies == 2 and not dive and not prep, "%s %s %s" % [antes, after.jump_pies, dive])
 		else:
-			check("SALTO mantenido 0,9 s = se prepara y se tira de cabeza al soltar, no antes", not antes and prep and dive and not after.jump_pressed, "antes %s · al soltar %s" % [antes, dive])
+			check("SALTO mantenido 1,7 s = se prepara y se tira de cabeza al soltar, no antes", not antes and prep and dive and not after.jump_pressed, "antes %s · al soltar %s" % [antes, dive])
 	touch.visible = false
 	Settings.trick_controls = old_mode
 	touch.rebuild_moves()
@@ -4620,6 +4620,7 @@ func t_chutada_walls() -> void:
 				break
 		if sal.pressed:
 			sal.pressed = false; touch._on_touch(sal)
+			await frames(40)                           # el salto de soltar SALTO es de este caso: que no se cuele en el siguiente
 		if st.giro == 1:
 			tg.pressed = false; touch._on_touch(tg)
 		touch.air_mode = false
@@ -6586,6 +6587,18 @@ func t_giro_in_salto() -> void:
 	touch.air_mode = true
 	var is_giro := touch.salto_is_giro()
 	var sep_hidden := not touch.giro_separate()
+	# El pulgar que aprieta SALTO resbala: un poco de lado, en diagonal o una deriva lenta no es un GIRO (salían patadas giratorias sin pedirlas)
+	var resbala := false
+	for caso in [[Vector2(24, 6), 3], [Vector2(40, 40), 4], [Vector2(-30, -8), 3], [Vector2(90, 10), 70]]:
+		mk.call(7, jc, true)
+		var pasos: int = caso[1]
+		for k in pasos:
+			drag.call(7, jc + (caso[0] as Vector2) * float(k + 1) / float(pasos))
+			touch._time += 1.0 / 60.0
+			resbala = resbala or touch.collect().twist_held
+		mk.call(7, jc + (caso[0] as Vector2), false)
+		touch.collect()
+	check("GIRO dentro de SALTO: el resbalón del pulgar al apretar SALTO en el aire no es un giro", not resbala, str(resbala))
 	mk.call(6, jc, true)
 	var rate := 0.0
 	for k in 12:
@@ -6892,6 +6905,19 @@ func t_rail_and_bar_side() -> void:
 	await run(func(i, f): i.jump_pressed = f == 3; i.jump_held = f >= 3 and f < 8, 90, func(): return not player.rail.is_empty() and player.state == PlayerController.State.GROUND)
 	var on_top: bool = player.state == PlayerController.State.GROUND and absf(player.global_position.y - 1.0) < 0.08 and not player.rail.is_empty()
 	check("Valla: parado, un solo SALTO hacia ella sube encima y queda de pie (y=%.2f, %s)" % [player.global_position.y, str(moves)], on_top and "Rail Precision" in moves, str(player.state))
+	# Corriendo y sin soltar el joystick: el mismo toque, a 2,7 m, es el paso de parkour (antes solo salía pulsando a menos de 1,5 m)
+	await place(Vector3(-35, 0.1, 27.0), Vector3.FORWARD)
+	moves.clear()
+	var rp := {"t": -1}
+	await run(func(i, f):
+		i.move = Vector2(0, 1)
+		i.jump_pressed = false
+		if rp.t < 0 and player.global_position.z < 24.6 and player.state == PlayerController.State.GROUND:
+			i.jump_pressed = true
+			rp.t = f
+		i.jump_held = i.jump_pressed, 150, func(): return player.global_position.z < 20.5 and player.state == PlayerController.State.GROUND)
+	check("Valla: corriendo sin soltar el joystick, SALTO a 2,7 m la pasa con parkour (z=%.2f, %s)" % [player.global_position.z, str(moves)],
+		player.global_position.z < 21.5 and ("Reverse Vault" in moves or "Speed Vault" in moves) and not "Rail Precision" in moves, str(moves))
 	# Corriendo: un solo SALTO hacia la valla → arriba de ella
 	await place(Vector3(-35, 0.1, 27.0), Vector3.FORWARD)
 	moves.clear()
