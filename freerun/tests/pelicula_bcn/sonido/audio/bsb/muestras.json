@@ -1,0 +1,135 @@
+{
+ "licencia": "CC0 1.0 — BigSoundBank.com (Joseph Sardin) — https://bigsoundbank.com/licenses.html",
+ "titulos": {
+  "1319": "Fast Steps on Concrete (correr sobre hormigón)",
+  "0514": "Footsteps, Shoe on Concrete (zapatillas)",
+  "0510": "Footsteps on gravels #1",
+  "1835": "Jumping on concrete #1",
+  "1836": "Jumping on Concrete #2",
+  "1837": "Jumping on dirt road #1",
+  "2452": "Body Fall #1",
+  "0597": "Slaps",
+  "1795": "Whoosh #3",
+  "1796": "Whoosh #4",
+  "1798": "Whoosh #10",
+  "1799": "Whoosh #6",
+  "1802": "Whoosh #9",
+  "1104": "Synthetic Coat Rubbed",
+  "0024": "Broom (escoba sobre hormigón)",
+  "0608": "Street and Roads (cruce con tráfico)",
+  "0526": "Pedestrian Place (plaza con terrazas)"
+ },
+ "archivos": {
+  "pasos_hormigon": {
+   "n": 10,
+   "casilla_s": 0.25,
+   "fuente": "BSB 1319",
+   "pico_s": [
+    0.0333,
+    0.0128,
+    0.0127,
+    0.0122,
+    0.0124,
+    0.0119,
+    0.0107,
+    0.0298,
+    0.0112,
+    0.0117
+   ]
+  },
+  "pasos_zapatilla": {
+   "n": 8,
+   "casilla_s": 0.27,
+   "fuente": "BSB 0514",
+   "pico_s": [
+    0.0349,
+    0.0494,
+    0.0453,
+    0.0341,
+    0.0311,
+    0.0371,
+    0.0308,
+    0.049
+   ]
+  },
+  "pasos_grava": {
+   "n": 8,
+   "casilla_s": 0.3,
+   "fuente": "BSB 0510",
+   "pico_s": [
+    0.0426,
+    0.0154,
+    0.0144,
+    0.0154,
+    0.0147,
+    0.0154,
+    0.0163,
+    0.0144
+   ]
+  },
+  "cae": {
+   "n": 4,
+   "casilla_s": 0.6,
+   "fuente": "BSB 1835, 1836, 1837, 2452",
+   "pico_s": [
+    0.0287,
+    0.0364,
+    0.0236,
+    0.023
+   ]
+  },
+  "mano": {
+   "n": 10,
+   "casilla_s": 0.17,
+   "fuente": "BSB 0597",
+   "pico_s": [
+    0.0075,
+    0.0074,
+    0.0074,
+    0.0078,
+    0.0072,
+    0.0069,
+    0.0077,
+    0.0073,
+    0.0074,
+    0.007
+   ]
+  },
+  "giro": {
+   "n": 5,
+   "casilla_s": 1.1,
+   "fuente": "BSB 1795, 1796, 1798, 1799, 1802",
+   "pico_s": [
+    0.3381,
+    0.3402,
+    0.257,
+    0.2214,
+    0.141
+   ]
+  },
+  "ropa": {
+   "n": 5,
+   "casilla_s": 0.5,
+   "fuente": "BSB 1104",
+   "pico_s": [
+    0.1605,
+    0.129,
+    0.138,
+    0.092,
+    0.1258
+   ]
+  },
+  "roce": {
+   "bucle_s": 1.7,
+   "fuente": "BSB 0024"
+  },
+  "amb_calle": {
+   "bucle_s": 24.0,
+   "fuente": "BSB 0608, de 30 a 54 s"
+  },
+  "amb_plaza": {
+   "bucle_s": 24.0,
+   "fuente": "BSB 0526, de 13 a 37 s"
+  }
+ }
+}
