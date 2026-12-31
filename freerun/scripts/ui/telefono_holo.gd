@@ -1,24 +1,26 @@
 class_name TelefonoHolo
 extends Control
 ## EL MENÚ DE LA PARTIDA SALE DEL TELÉFONO DEL PERSONAJE.
-## Al abrir MENÚ (o una de sus ventanas) el atleta saca el móvil y lo mira; la cámara pasa a verlo de frente y de la
-## pantalla sube un haz de luz que «proyecta» los botones. Al cerrar, lo guarda y la cámara vuelve a su sitio.
-## Sólo con el personaje quieto y en el suelo: en plena carrera el menú se abre como siempre, sin teléfono.
+## Al abrir MENÚ el atleta saca el móvil con una mano y lo mira; de la pantalla sube un haz que proyecta un panel
+## con las opciones. La cámara NO cambia: se puede seguir andando con el móvil fuera. Al correr, saltar o cerrar, lo guarda.
 
-const SACA := 0.38                # segundos en sacar o guardar
-const AZUL := Color(0.35, 0.85, 1.0)
+const SACA := 0.30                # segundos en sacar o guardar
+const AZUL := Color(0.35, 0.80, 1.0)
+const ANDANDO := 4.2              # m/s: por encima de esto ya corre y lo guarda
+const FILA := 44.0                # alto de cada opción (px a 720 de alto)
+const ANCHO := 220.0
+const CABEZA := 40.0
+const SALIR := 99
 
 var game: Node
 var a := 0.0                      # 0 guardado … 1 fuera
 var con_cuerpo := false
-var _cam: Camera3D
-var _de: Transform3D
-var _fov_de := 60.0
 var _at: BoneAttachment3D
 var _movil: Node3D
-var _pantalla: Node3D
 var _t := 0.0
-var _lado := 1.0
+var _ancla := Vector2.ZERO        # dónde está el pie del panel (suavizado: no tiembla con el paso)
+var _hay_ancla := false
+var _zurdo := false
 
 func setup(g: Node) -> void:
 	game = g
@@ -26,31 +28,32 @@ func setup(g: Node) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-## ¿Hay algo del menú de partida abierto?
-func quiere() -> bool:
+## ¿El panel está puesto (los botones del menú son los suyos)?
+func activo() -> bool:
+	return con_cuerpo and a > 0.5
+
+func _menu() -> bool:
 	var ui: Node = game.ui
 	if ui == null or ui.touch == null or game.player == null: return false
 	if ui.main_menu and ui.main_menu.visible: return false
 	if ui.replay_ui and ui.replay_ui.visible: return false
-	if ui.touch.visible and ui.touch.menu_open: return true
-	if a <= 0.0: return false      # las ventanas sólo lo mantienen fuera si ya lo había sacado
-	for w: Variant in [ui.library_panel, ui.athlete_panel, ui.settings_panel, ui.map_screen]:
-		if w != null and (w as CanvasItem).visible: return true
-	return false
+	return ui.touch.visible and ui.touch.menu_open
 
-func _quieto() -> bool:
+func _puede() -> bool:
 	var p: CharacterBody3D = game.player
-	return p.is_on_floor() and Vector2(p.velocity.x, p.velocity.z).length() < 1.2
+	return p.is_on_floor() and Vector2(p.velocity.x, p.velocity.z).length() < ANDANDO
 
 func _process(dt: float) -> void:
 	if game == null: return
 	_t += dt
-	var q := quiere()
-	if q and a <= 0.0 and not con_cuerpo and _quieto(): _saca()
-	if con_cuerpo and not get_tree().paused and not _quieto(): q = false      # echa a andar: lo guarda
+	var q := _menu()
+	if q and not con_cuerpo and _puede(): _saca()
+	if con_cuerpo and q and not get_tree().paused and not _puede():      # echa a correr o salta: lo guarda y cierra el menú
+		game.ui.touch.menu_open = false
+		q = false
 	a = move_toward(a, 1.0 if (q and con_cuerpo) else 0.0, dt / SACA)
 	if con_cuerpo:
-		_encuadra()
+		_coloca_movil()
 		if a <= 0.0: _guarda()
 	queue_redraw()
 
@@ -61,76 +64,57 @@ func _saca() -> void:
 	var rig := _rig()
 	if rig == null or rig.gestos == null or rig.human == null or rig.human.skeleton == null: return
 	con_cuerpo = true
-	rig.gestos.haz("usar_movil")
+	_hay_ancla = false
+	_zurdo = Settings.left_handed      # el panel va al lado contrario de la palanca: móvil en la mano de ese lado
+	rig.gestos.haz("menu_movil_izq" if _zurdo else "menu_movil")
 	var sk: Skeleton3D = rig.human.skeleton
-	if _at == null or not is_instance_valid(_at) or _at.get_parent() != sk:
+	var hueso := "hand_l" if _zurdo else "hand_r"
+	if _at == null or not is_instance_valid(_at) or _at.get_parent() != sk or _at.bone_name != hueso:
+		if _at and is_instance_valid(_at): _at.queue_free()
 		_at = BoneAttachment3D.new()
 		_at.name = "Telefono"
-		_at.bone_name = "hand_r"
+		_at.bone_name = hueso
 		sk.add_child(_at)
 		_movil = _haz_movil()
 		_at.add_child(_movil)
 	_movil.visible = true
-	var c: Camera3D = game.camera.cam
-	_de = c.global_transform
-	_fov_de = c.fov
-	if _cam == null or not is_instance_valid(_cam):
-		_cam = Camera3D.new()
-		_cam.name = "CamaraTelefono"
-		_cam.process_mode = Node.PROCESS_MODE_ALWAYS
-		game.add_child(_cam)
-	_cam.global_transform = _de
-	_cam.fov = _fov_de
-	_cam.near = c.near
-	_cam.far = c.far
-	# por el lado que esté libre
-	_lado = 1.0
-	if _tapado(_meta(1.0).origin) and not _tapado(_meta(-1.0).origin): _lado = -1.0
-	_cam.current = true
 
 func _guarda() -> void:
 	con_cuerpo = false
 	var rig := _rig()
 	if rig and rig.gestos: rig.gestos.haz("")
 	if _movil and is_instance_valid(_movil): _movil.visible = false
-	if _cam and is_instance_valid(_cam) and _cam.current:
-		_cam.current = false
-		if game.camera and game.camera.cam: game.camera.cam.current = true
 
-## Teléfono de cristal: una lámina translúcida que brilla, con el marco fino (se ve por las dos caras, 7,2 × 15 cm)
+## Teléfono: marco metálico y pantalla encendida (7,8 × 15,8 cm)
 func _haz_movil() -> Node3D:
 	var n := Node3D.new()
 	n.top_level = true
 	var marco := MeshInstance3D.new()
 	var b := BoxMesh.new()
-	b.size = Vector3(0.078, 0.158, 0.006)
+	b.size = Vector3(0.078, 0.158, 0.007)
 	marco.mesh = b
 	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.55, 0.62, 0.70)
-	m.metallic = 0.9
-	m.roughness = 0.25
+	m.albedo_color = Color(0.06, 0.07, 0.09)
+	m.metallic = 0.8
+	m.roughness = 0.3
 	marco.material_override = m
 	n.add_child(marco)
-	for lado: float in [1.0, -1.0]:
-		var pan := MeshInstance3D.new()
-		var q := QuadMesh.new()
-		q.size = Vector2(0.072, 0.152)
-		pan.mesh = q
-		var mp := StandardMaterial3D.new()
-		mp.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mp.albedo_color = Color(0.45, 0.90, 1.0) if lado > 0.0 else Color(0.16, 0.42, 0.55)
-		pan.material_override = mp
-		pan.position = Vector3(0, 0, 0.0034 * lado)
-		if lado < 0.0: pan.rotation.y = PI
-		n.add_child(pan)
-		if lado > 0.0: _pantalla = pan
+	var pan := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(0.070, 0.148)
+	pan.mesh = q
+	var mp := StandardMaterial3D.new()
+	mp.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mp.albedo_color = Color(0.40, 0.85, 1.0)
+	pan.material_override = mp
+	pan.position = Vector3(0, 0, 0.0040)
+	n.add_child(pan)
 	return n
 
-## El teléfono va en la mano, de pie y con la pantalla hacia los ojos
+## El teléfono va en la palma, de pie y con la pantalla hacia los ojos
 func _coloca_movil() -> void:
-	if _movil == null or not is_instance_valid(_movil) or _at == null: return
-	var rig := _rig()
-	var sk: Skeleton3D = rig.human.skeleton
+	if _movil == null or not is_instance_valid(_movil) or _at == null or not is_instance_valid(_at): return
+	var sk: Skeleton3D = _rig().human.skeleton
 	var ojos: Vector3 = (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Head"))).origin + Vector3.UP * 0.04
 	var mano := _at.global_position + _at.global_transform.basis.y.normalized() * 0.085      # el hueso nace en la muñeca: la palma queda más allá
 	var z := (ojos - mano).normalized()
@@ -138,74 +122,110 @@ func _coloca_movil() -> void:
 	var y := z.cross(x).normalized()
 	_movil.global_transform = Transform3D(Basis(x, y, z), mano + y * 0.045 + z * 0.040)
 
-func _pecho() -> Vector3:
-	return (game.player as Node3D).global_position + Vector3.UP * 1.30
+func _k() -> float:
+	return size.y / 720.0
 
-func _tapado(p: Vector3) -> bool:
-	var q := PhysicsRayQueryParameters3D.create(_pecho(), p)
-	q.exclude = [(game.player as CollisionObject3D).get_rid()]
-	return not (game.player as Node3D).get_world_3d().direct_space_state.intersect_ray(q).is_empty()
-
-## Dónde se pone la cámara: delante y a un lado, con el personaje a la izquierda de la imagen y sitio arriba para el menú
-func _meta(lado: float) -> Transform3D:
-	var f: Vector3 = game.player.facing
-	f.y = 0.0
-	f = f.normalized() if f.length() > 0.01 else Vector3.FORWARD
-	var pos := _pecho() + f.rotated(Vector3.UP, -0.50 * lado) * 1.75 + Vector3.UP * 0.12
-	var tr := Transform3D(Basis.IDENTITY, pos).looking_at(_pecho() + Vector3.UP * 0.10, Vector3.UP)
-	tr.origin += tr.basis.x * 0.42 * lado
-	return tr
-
-func _encuadra() -> void:
-	if _cam == null or not is_instance_valid(_cam): return
-	var k := smoothstep(0.0, 1.0, a)
-	var m := _meta(_lado)
-	if _tapado(m.origin):      # una pared delante: se acerca lo que haga falta
-		var q := PhysicsRayQueryParameters3D.create(_pecho(), m.origin)
-		q.exclude = [(game.player as CollisionObject3D).get_rid()]
-		var h := (game.player as Node3D).get_world_3d().direct_space_state.intersect_ray(q)
-		if not h.is_empty(): m.origin = _pecho().lerp(h.position, 0.85)
-	# gira alrededor del personaje (no en línea recta, que pasaría por dentro de su cabeza)
-	var c := _pecho()
-	var d0 := _de.origin - c
-	var d1 := m.origin - c
-	var a0 := atan2(d0.x, d0.z)
-	var a1 := a0 + wrapf(atan2(d1.x, d1.z) - a0, -PI, PI)
-	var ang := lerpf(a0, a1, k)
-	var rad := lerpf(Vector2(d0.x, d0.z).length(), Vector2(d1.x, d1.z).length(), k)
-	var pos := c + Vector3(sin(ang) * rad, lerpf(d0.y, d1.y, k), cos(ang) * rad)
-	_cam.global_transform = Transform3D(_de.basis.slerp(m.basis, k), pos)
-	_coloca_movil()
-	_cam.fov = lerpf(_fov_de, 42.0, k)
-
-## Punto de la pantalla del juego donde está la pantalla del teléfono
+## Punto de la pantalla del juego donde está el borde de arriba del teléfono
 func foco() -> Vector2:
-	if _cam == null or _pantalla == null or not is_instance_valid(_pantalla): return size * Vector2(0.3, 0.7)
-	return _cam.unproject_position(_movil.global_position + _movil.global_transform.basis.y * 0.077)      # el borde de arriba
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or _movil == null or not is_instance_valid(_movil): return size * 0.5
+	var p := _movil.global_position + _movil.global_transform.basis.y * 0.079
+	if cam.is_position_behind(p): return size * Vector2(0.5, 0.6)
+	return cam.unproject_position(p)
+
+func _n() -> int:
+	return game.ui.touch.MENU_BTNS.size() + 1      # las opciones y SALIR
+
+## El panel proyectado: encima del teléfono, sin salirse ni pisar los mandos
+func panel() -> Rect2:
+	var k := _k()
+	var alto := (CABEZA + FILA * float(_n()) + 14.0) * k
+	var ancho := ANCHO * k
+	# al lado del teléfono, hacia fuera (el personaje y su mano quedan a la vista), en el hueco que dejan los mandos
+	var x := clampf(_ancla.x + 30.0 * k, size.x * 0.40, size.x * 0.745 - ancho)
+	if _zurdo: x = clampf(_ancla.x - 30.0 * k - ancho, size.x * 0.255, size.x * 0.60 - ancho)
+	var y := clampf(_ancla.y - alto * 0.55, 66.0 * k, size.y * 0.60 - alto)
+	return Rect2(x, y, ancho, alto)
+
+func fila(i: int) -> Rect2:
+	var k := _k()
+	var r := panel()
+	return Rect2(r.position.x + 10.0 * k, r.position.y + (CABEZA + FILA * float(i)) * k + 3.0 * k, r.size.x - 20.0 * k, (FILA - 6.0) * k)
+
+func fila_centro(i: int) -> Vector2:
+	return fila(i).get_center()
+
+## Opción bajo el dedo: su índice, SALIR o -1
+func fila_en(p: Vector2) -> int:
+	if not activo(): return -1
+	for i in _n():
+		if fila(i).grow(3.0 * _k()).has_point(p):
+			return i if i < _n() - 1 else SALIR
+	return -1
+
+## ¿El dedo cae en el panel? (para que no mueva la cámara ni otro mando)
+func tapa(p: Vector2) -> bool:
+	return activo() and panel().has_point(p)
 
 func _draw() -> void:
-	if a <= 0.02 or not con_cuerpo or _cam == null: return
-	var ui: Node = game.ui
-	var k := smoothstep(0.35, 1.0, a) * (0.90 + 0.10 * sin(_t * 23.0) * sin(_t * 7.3))
+	if a <= 0.02 or not con_cuerpo: return
 	var f := foco()
-	# a dónde proyecta: la fila de botones del menú
-	var r := Rect2(size.x * 0.25, size.y * 0.10, size.x * 0.5, size.y * 0.12)
-	if ui.touch.visible and ui.touch.menu_open:
-		var p0: Vector2 = ui.touch.menu_toggle_center()
-		var p1: Vector2 = ui.touch.menu_button_center(ui.touch.MENU_BTNS.size() - 1)
-		var rr: float = ui.touch.MENU_R * 1.5 * size.y / 720.0
-		r = Rect2(Vector2(minf(p0.x, p1.x) - rr, p0.y - rr), Vector2(absf(p1.x - p0.x) + 2.0 * rr, 2.0 * rr))
-	var abajo := r.position.y + r.size.y
-	var c0 := Color(AZUL, 0.42 * k)
-	var c1 := Color(AZUL, 0.05 * k)
-	var w := 11.0 * size.y / 720.0
-	draw_polygon(PackedVector2Array([f + Vector2(-w, 0), f + Vector2(w, 0), Vector2(r.end.x, abajo), Vector2(r.position.x, abajo)]),
-		PackedColorArray([c0, c0, c1, c1]))
-	for i in 14:      # rayas del holograma, subiendo
-		var u := fmod(float(i) / 14.0 + _t * 0.22, 1.0)
-		var y := lerpf(f.y, abajo, u)
-		var xa := lerpf(f.x - w, r.position.x, u)
-		var xb := lerpf(f.x + w, r.end.x, u)
-		draw_line(Vector2(xa, y), Vector2(xb, y), Color(AZUL, 0.20 * k * (1.0 - u)), 1.5)
-	draw_rect(r.grow(2.0), Color(AZUL, 0.10 * k))
-	draw_rect(r.grow(2.0), Color(AZUL, 0.55 * k), false, 2.0)
+	if not _hay_ancla:
+		_ancla = f
+		_hay_ancla = true
+	_ancla = _ancla.lerp(f, 0.18)
+	var k := _k()
+	var al := smoothstep(0.3, 1.0, a) * (0.93 + 0.07 * sin(_t * 23.0) * sin(_t * 7.3))
+	var r := panel()
+	r = Rect2(r.position + Vector2(0, (1.0 - smoothstep(0.0, 1.0, a)) * 30.0 * k), r.size)
+	var font: Font = Neon.heavy()
+	# haz del teléfono al costado del panel
+	var w := 7.0 * k
+	var c0 := Color(AZUL, 0.55 * al)
+	var c1 := Color(AZUL, 0.05 * al)
+	var bx := r.end.x if _zurdo else r.position.x
+	var p0 := Vector2(bx, r.position.y + r.size.y * 0.06)
+	var p1 := Vector2(bx, r.end.y - r.size.y * 0.06)
+	if absf(f.x - bx) > 4.0 and (f.x > bx) == _zurdo:
+		draw_polygon(PackedVector2Array([f + Vector2(0, -w), f + Vector2(0, w), p1, p0]), PackedColorArray([c0, c0, c1, c1]))
+		for i in 6:
+			var u := fmod(float(i) / 6.0 + _t * 0.40, 1.0)
+			draw_line((f + Vector2(0, -w)).lerp(p0, u), (f + Vector2(0, w)).lerp(p1, u), Color(AZUL, 0.32 * al * (1.0 - u)), 1.5)
+		draw_circle(f, w * 1.5, Color(0.8, 0.97, 1.0, 0.60 * al))
+	# cristal del panel, con las esquinas cortadas
+	var e := 16.0 * k
+	var pts := PackedVector2Array([r.position + Vector2(e, 0), Vector2(r.end.x - e, r.position.y), Vector2(r.end.x, r.position.y + e), Vector2(r.end.x, r.end.y - e),
+		Vector2(r.end.x - e, r.end.y), Vector2(r.position.x + e, r.end.y), Vector2(r.position.x, r.end.y - e), Vector2(r.position.x, r.position.y + e)])
+	draw_colored_polygon(pts, Color(0.03, 0.10, 0.22, 0.62 * al))
+	var borde := pts.duplicate()
+	borde.append(pts[0])
+	draw_polyline(borde, Color(AZUL, 0.95 * al), 2.0 * k, true)
+	for i in 9:      # líneas de barrido
+		var yy := r.position.y + fmod(float(i) * r.size.y / 9.0 + _t * 22.0 * k, r.size.y)
+		draw_line(Vector2(r.position.x + 3.0, yy), Vector2(r.end.x - 3.0, yy), Color(AZUL, 0.07 * al), 1.0)
+	_texto(font, Vector2(r.get_center().x, r.position.y + 13.0 * k), "PROJECT", 12.0 * k, Color(0.80, 0.93, 1.0, 0.85 * al))
+	_texto(font, Vector2(r.get_center().x, r.position.y + 29.0 * k), "FREERUN", 20.0 * k, Color(1, 1, 1, al))
+	var tc: Node = game.ui.touch
+	var hot := int(tc._flash.get("menu_i", -1)) if tc._flash.has("menu_t") else -1
+	for i in _n():
+		var b := fila(i)
+		b.position.y += r.position.y - panel().position.y
+		var ultimo := i == _n() - 1
+		var on := i == hot
+		draw_rect(b, Color(AZUL, 0.55 * al) if on else Color(0.08, 0.22, 0.40, 0.55 * al))
+		draw_rect(b, Color(AZUL, (0.95 if on else 0.45) * al), false, 1.5 * k)
+		var nom := "CERRAR" if ultimo else String(tc.MENU_BTNS[i][0])
+		var ico := "close" if ultimo else String(tc.MENU_BTNS[i][1])
+		var ci := Vector2(b.position.x + 24.0 * k, b.get_center().y)
+		if ultimo:
+			draw_line(ci + Vector2(-7, -7) * k, ci + Vector2(7, 7) * k, Color(1, 1, 1, al), 2.5 * k, true)
+			draw_line(ci + Vector2(7, -7) * k, ci + Vector2(-7, 7) * k, Color(1, 1, 1, al), 2.5 * k, true)
+		else:
+			Neon.trick_icon(self, ico, ci, 11.0 * k, Color(1, 1, 1, al))
+		var fs := int(17.0 * k)
+		draw_string(font, Vector2(b.position.x + 48.0 * k, b.get_center().y + fs * 0.36), nom, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, al))
+
+func _texto(font: Font, c: Vector2, t: String, fs: float, col: Color) -> void:
+	var n := int(fs)
+	var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, n).x
+	draw_string(font, c + Vector2(-w * 0.5, n * 0.36), t, HORIZONTAL_ALIGNMENT_LEFT, -1, n, col)

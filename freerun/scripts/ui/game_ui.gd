@@ -101,8 +101,9 @@ func setup(g: Node) -> void:
 	telefono = TelefonoHolo.new()
 	telefono.name = "Telefono"
 	add_child(telefono)
-	move_child(telefono, 0)
+	move_child(telefono, touch.get_index())      # por encima del marcador, por debajo de los mandos
 	telefono.setup(g)
+	touch.holo = telefono
 	_build_rotate_overlay()
 	Settings.changed.connect(_apply_settings)
 	_apply_settings()

@@ -382,6 +382,8 @@ const EMOCIONES := {      # [sonrisa, cejas arriba, ceño, boca abierta] · expr
 	"dolor": [Vector4(0.25, 0.0, 1.0, 0.40), "dolor", 1.2, Vector3(0.12, 0.0, 0.10), 0.78],
 	"desmayo": [Vector4(0.0, 0.30, 0.0, 0.28), "alivio", 0.6, Vector3(-0.36, 0.0, 0.18), 0.95],
 	"mirando_arriba": [Vector4(0.0, 0.25, 0.0, 0.0), "", 0.0, Vector3(-0.62, 0.0, 0.0), 0.0],
+	"mirando_movil_izq": [Vector4(0.0, 0.0, 0.0, 0.0), "", 0.0, Vector3(0.30, 0.45, 0.0), 0.0],
+	"mirando_movil_der": [Vector4(0.0, 0.0, 0.0, 0.0), "", 0.0, Vector3(0.30, -0.45, 0.0), 0.0],
 	"mirando_abajo": [Vector4(0.0, 0.0, 0.0, 0.0), "", 0.0, Vector3(0.42, 0.0, 0.0), 0.0],
 	"mirando_lado": [Vector4(0.0, 0.0, 0.0, 0.0), "", 0.0, Vector3(0.0, 0.62, 0.0), 0.0],
 	"alivio": [Vector4(0.50, 0.45, 0.0, 0.14), "alivio", 1.3, Vector3(-0.05, 0.0, 0.06), 0.28]}

@@ -2017,6 +2017,7 @@ const MENU_R := 37.0
 ## El menú va plegado en un solo botón (MENÚ); al tocarlo se despliega en fila a su lado
 var menu_open := false
 const MENU_TOGGLE := -2
+var holo: TelefonoHolo            # con el teléfono fuera, las opciones son las del panel que proyecta
 
 func menu_toggle_center() -> Vector2:
 	var s := _s()
@@ -2038,6 +2039,9 @@ func menu_button_at(p: Vector2) -> int:
 		return MENU_TOGGLE
 	if not menu_open:
 		return -1
+	if holo and holo.activo():
+		var f := holo.fila_en(p)
+		return MENU_TOGGLE if f == TelefonoHolo.SALIR else f
 	for i in MENU_BTNS.size():
 		if p.distance_to(menu_button_center(i)) < MENU_R * 1.1 * _s():
 			return i
@@ -2056,7 +2060,7 @@ func _draw_menu_row(font: Font, s: float) -> void:
 			var y := (-0.42 + 0.22 * k) * r
 			draw_line(tc + Vector2(-0.34 * r, y), tc + Vector2(0.34 * r, y), Color.WHITE, 3.0 * s, true)
 	_label(font, tc + Vector2(0, r * 0.55), "MENÚ", 13.0 * s, Color(1, 1, 1, 0.97))
-	if not menu_open:
+	if not menu_open or (holo and holo.con_cuerpo):      # (con el teléfono fuera las pinta su panel)
 		return
 	for i in MENU_BTNS.size():
 		var c := menu_button_center(i)
