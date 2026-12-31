@@ -2,7 +2,7 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cjcgxh50n4eco"
+uid="uid://dr1av3136soj6"
 path="res://.godot/imported/mapa_luz.png-938955ecaa27a0415c6b4869a3c8806c.ctex"
 metadata={
 "vram_texture": false
@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/mapa_luz.png-938955ecaa27a0415c6b4869a3c8806c
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.9
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

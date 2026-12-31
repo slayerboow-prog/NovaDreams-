@@ -1,0 +1,2 @@
+S=/tmp/claude-0/s/230363906054/scratchpad; cd $S; rm -f eixg/fin; date > eixg/ini
+ORTO=orto_eix.npz VIALS=osm/eix_municipal.json ALT=alt_eix.npz SALIDA=41.38925,2.16755,41.38975,2.16800 v/bin/python -W ignore -u centro/lanza.py eixg/pila.txt tubo/distrito.py osm/eix_l.json mdt_eix.tif salida_eix 41.3862 2.1615 41.3932 2.1725 1 osm/eix_comercios.json copia/freerun/assets/fonts/BarlowCondensed-600.woff2 osm/horizonte.json osm/sagrada.json > eixg/gen.log 2>&1; date > eixg/fin

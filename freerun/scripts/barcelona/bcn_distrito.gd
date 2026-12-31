@@ -9,6 +9,7 @@ static var lugar := DIR
 const TEX := "res://assets/barcelona/mat/"      # (copia propia del ruido y la madera: en la web las Ruinas van en otro paquete)
 const DENTRO := 78.0                   # m del atleta al sector para pedir su detalle
 const FUERA := 105.0                   # y para soltarlo
+const ADELANTO := 20.0                 # m que se adelanta la carga en el sentido de la carrera
 const DENTRO_MOVIL := 52.0             # en el móvil se pide más tarde y se suelta antes: menos sectores con detalle a la vez
 const FUERA_MOVIL := 74.0
 const CHOQUE := 40.0                   # la colisión, mucho antes de pisarla
@@ -22,9 +23,10 @@ const MAT := {
 	"mamposteria": ["silleria", Vector3(0.25, 0.195, 0.135), 0.1, 0.36, 1.25, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, Vector3(0.243, 0.154, 0.082), 1.0],
 	"montjuic": ["montjuic", Vector3(0.235, 0.195, 0.14), 0.2, 0.30, 1.1, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, Vector3(0.136, 0.111, 0.066), 0.9],
 	"hormigon": ["hormigon", Vector3(0.27, 0.265, 0.255), 0.75, 0.33, 0.8, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, Vector3(0.072, 0.055, 0.038), 0.55],
-	"blanco": ["hormigon", Vector3(0.66, 0.66, 0.645), 0.9, 0.33, 0.35, 0.0, 0.0, 0.8, 0.0, 0.0, 0.6, Vector3(0.072, 0.055, 0.038), 0.22],      # paneles blancos de un edificio moderno
+	"blanco": ["hormigon", Vector3(0.47, 0.47, 0.455), 0.9, 0.33, 0.35, 0.0, 0.0, 0.8, 0.0, 0.0, 0.6, Vector3(0.072, 0.055, 0.038), 0.22],      # paneles blancos de un edificio moderno
 	"teja": ["teja", Vector3(0.30, 0.115, 0.05), 0.0, 0.42, 1.2, 0.0, 0.0, 0.95, 0.0, 0.0, 0.0, Vector3(0.227, 0.06, 0.016), 1.0],
 	"azotea": ["azotea", Vector3(0.118, 0.054, 0.034), 0.1, 0.55, 0.9, 0.0, 0.0, 0.9, 0.0, 0.0, 0.0, Vector3(0.09, 0.030, 0.018), 0.30],
+	"terrat": ["azotea", Vector3(1.0, 1.0, 1.0), 1.0, 0.55, 0.6, 0.0, 0.0, 0.9, 0.0, 0.0, 0.0, Vector3(0.09, 0.030, 0.018), 0.22],      # azotea con el color de la foto aérea en el vértice
 	"losa": ["losa", Vector3(0.24, 0.22, 0.20), 0.4, 0.42, 0.8, 0.0, 0.0, 0.9, 0.0, 0.0, 0.0, Vector3(0.173, 0.142, 0.106), 1.0],
 	"asfalto": ["asfalto", Vector3(0.205, 0.195, 0.180), 0.55, 0.30, 0.9, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, Vector3(0.0715, 0.0695, 0.0615), 0.8],
 	"cesped": ["cesped", Vector3(0.078, 0.108, 0.040), 0.75, 0.42, 1.1, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, Vector3(0.324, 0.238, 0.103), 0.9],
@@ -36,8 +38,11 @@ const MAT := {
 }
 static var noche := false
 static var _mapa := Vector3(0, 0, 1)
+static var _cota := Vector2(-12.0, 24.0)
+static var ensanche := false             # barrio de calles anchas con tráfico
 static func _con_mapas(m: ShaderMaterial) -> ShaderMaterial:
 	m.set_shader_parameter("mapa", _mapa)
+	m.set_shader_parameter("cota", _cota)
 	m.set_shader_parameter("sol_fijo", 1.0 if sol_fijo else 0.0)
 	if sol_fijo:
 		m.set_shader_parameter("m_sol", load(lugar + "mapa_sol.png"))
@@ -46,7 +51,7 @@ static func _con_mapas(m: ShaderMaterial) -> ShaderMaterial:
 		m.set_shader_parameter("pasos", 2)          # reflejos del suelo con menos lecturas
 		m.set_shader_parameter("lejos_d", Vector2(56.0, 72.0))      # el detalle se quita a 72 m: ahí ya están las ventanas pintadas
 	m.set_shader_parameter("encendido", 1.0 if noche else 0.40)
-	m.set_shader_parameter("lluvia", 1.0 if noche else 0.45)
+	m.set_shader_parameter("lluvia", 1.0 if noche else 0.12 if ensanche else 0.45)      # en el Eixample, calle seca: se tienen que leer los carriles
 	m.set_shader_parameter("m_luz", load(lugar + "mapa_luz.png"))
 	m.set_shader_parameter("m_focos", load(lugar + "mapa_focos.png"))
 	m.set_shader_parameter("m_alto", load(lugar + "mapa_alto.png"))
@@ -56,7 +61,7 @@ static var _mats := {}
 static var _piezas := {}
 ## hasta dónde se dibuja cada pieza del mobiliario (m)
 const VISTA := {"platano": 170.0, "palmera": 170.0, "naranjo": 110.0, "quiosco": 130.0, "puesto": 120.0, "sombrilla": 100.0, "fuente": 110.0, "contenedor": 80.0,
-	"halo": 130.0, "a4": 150.0, "barca": 420.0, "a4b": 110.0, "turismo": 120.0, "ranchera": 120.0, "taxi": 120.0, "furgoneta": 120.0, "coche_tapado": 110.0, "moto": 60.0, "drac": 120.0, "semaforo": 110.0, "bolsa": 45.0, "cono": 45.0, "vapor": 60.0, "farol_pared": 60.0, "clima": 45.0, "persiana": 90.0, "silla": 38.0, "mesa": 45.0, "bici": 45.0, "maceta": 40.0, "colgante": 60.0, "ropa": 60.0, "pizarra": 45.0, "papelera": 50.0}
+	"halo": 130.0, "bajante": 62.0, "a4": 150.0, "barca": 420.0, "a4b": 110.0, "turismo": 120.0, "ranchera": 120.0, "taxi": 120.0, "furgoneta": 120.0, "coche_tapado": 110.0, "moto": 60.0, "drac": 120.0, "semaforo": 110.0, "bolsa": 45.0, "cono": 45.0, "vapor": 60.0, "farol_pared": 60.0, "clima": 45.0, "persiana": 90.0, "silla": 38.0, "mesa": 45.0, "bici": 45.0, "maceta": 40.0, "colgante": 60.0, "ropa": 60.0, "pizarra": 45.0, "papelera": 50.0}
 const SOMBRA := ["a4", "barca", "a4b", "turismo", "ranchera", "taxi", "furgoneta", "coche_tapado", "moto", "drac", "e_caballo", "e_gotica", "e_gato", "e_ballena", "e_toro", "platano", "palmera", "naranjo", "quiosco", "puesto", "sombrilla", "fuente", "contenedor", "banco", "jardinera"]
 
 static func pieza(n: String) -> Mesh:
@@ -131,7 +136,7 @@ static func _sombreador(f: String, prm := {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	if f == "suelo":
 		m.shader = _fija(f, {"tipo": prm.tipo, "movil": 1.0 if Settings.is_mobile() else 0.0, "pasos": 2 if Settings.is_mobile() else prm.pasos, "sol_fijo": 1.0 if sol_fijo else 0.0})
-	elif sol_fijo and f in ["pieza", "hoja"]:
+	elif sol_fijo and f in ["pieza", "hoja", "gente"]:
 		m.shader = _fija(f, {"sol_fijo": 1.0})
 	else:
 		m.shader = load("res://shaders/barcelona/%s.gdshader" % f)
@@ -164,7 +169,8 @@ static func _especial(n: String) -> Material:
 			a.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 			return a
 		"agua":
-			var a := _liso(Color(0.75, 0.9, 0.95))
+			var a := _liso(Color(0.75, 0.9, 0.95, 0.62))
+			a.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			a.roughness = 0.05
 			a.metallic_specular = 0.8
 			return a
@@ -198,6 +204,7 @@ static func _especial(n: String) -> Material:
 		"pluma", "blanco", "caucho": return _sombreador("pieza")
 		"persianeta": return _sombreador("persianeta")
 		"calado": return _sombreador("calado")
+		"reixa": return _sombreador("reixa")
 		"monte", "mar": return _sombreador("monte", {"mar": 1.0 if n == "mar" else 0.0, "aire": Color(0.40, 0.37, 0.46) if noche else Color(0.80, 0.80, 0.80), "luz": 0.55 if noche else 1.0})
 		"placa":
 			var a := _liso(Color(0.92, 0.90, 0.86), false)
@@ -206,10 +213,11 @@ static func _especial(n: String) -> Material:
 			return a
 		"ventana": return _sombreador("ventana")
 		"aparador": return _sombreador("aparador", {"ruido": ruido})
-		"panot": return _sombreador("suelo", {"ruido": ruido, "tipo": 0, "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.27, 0.26, 0.245), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})
+		"panot": return _sombreador("suelo", {"ruido": ruido, "tipo": 0, "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.150, 0.146, 0.140) if ensanche else Vector3(0.27, 0.26, 0.245), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})
 		"ones": return _sombreador("suelo", {"ruido": ruido, "tipo": 3, "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.27, 0.26, 0.245), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})
+		"gaudi": return _sombreador("suelo", {"ruido": ruido, "tipo": 4, "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.150, 0.157, 0.156), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})
 		"llamborda": return _sombreador("suelo", {"ruido": ruido, "tipo": 1, "ta": load(FOTO + "adoquin_c.jpg"), "na": load(FOTO + "adoquin_n.png"), "tinte": Vector3(0.215, 0.205, 0.19), "escala": 0.4, "media": Vector3(0.216, 0.194, 0.160), "pasos": 3 if Settings.is_mobile() else 7})
-		"suelo": return _sombreador("suelo", {"ruido": ruido, "tipo": 2, "ta": load(FOTO + "asfalto_c.jpg"), "na": load(FOTO + "asfalto_n.png"), "tinte": Vector3(0.055, 0.056, 0.060), "escala": 0.33, "media": Vector3(0.0715, 0.0695, 0.0615), "pasos": 3 if Settings.is_mobile() else 7})
+		"suelo": return _sombreador("suelo", {"ruido": ruido, "tipo": 2, "ta": load(FOTO + "asfalto_c.jpg"), "na": load(FOTO + "asfalto_n.png"), "tinte": Vector3(0.072, 0.073, 0.077) if ensanche else Vector3(0.055, 0.056, 0.060), "escala": 0.33, "media": Vector3(0.0715, 0.0695, 0.0615), "pasos": 3 if Settings.is_mobile() else 7})
 		"rotulo":
 			var a := _liso(Color.WHITE, false)
 			a.albedo_texture = load(DIR + "tex/rotulos.png")
@@ -275,6 +283,7 @@ static func material(n: String) -> Material:
 
 static func suelta_materiales() -> void:
 	_mats.clear()
+	_mats_b.clear()
 	_piezas.clear()
 
 func monta(quien: Node3D) -> void:
@@ -283,14 +292,25 @@ func monta(quien: Node3D) -> void:
 	man = _json(lugar + "distrito.json")
 	var juntos := {}
 	_mapa = Vector3(man.mapa[0], man.mapa[1], man.mapa[2])
+	ensanche = man.has("cota_mapa")
+	_cota = Vector2(man.cota_mapa[0], man.cota_mapa[1]) if man.has("cota_mapa") else Vector2(-12.0, 24.0)
+	por_bloque = int(man.get("por_bloque", 0))
+	if por_bloque > 0:
+		var lb := float(man.sector_m) * por_bloque
+		var mg := float(man.get("margen_mapa", 24.0))
+		_mapa_b = func(b: Vector2i): return Vector3(b.x * lb - mg, b.y * lb - mg, lb + mg * 2.0)
 	for s in man.sectores:
 		var k := Vector2i(int(s[0]), int(s[1]))
 		sectores.append(k)
+		_son[k] = true
 		for q in man.get("sitios", []):
 			if String(q.nombre).contains("Catedral") and _dist(k, Vector3(q.x, 0, q.z)) < 45.0:
 				_monu[k] = true
 		# lo lejano va unido en una malla por material (tools/barcelona/junta_bases.gd): muchas menos órdenes de dibujo
 		var f := lugar + "j_base.scn"
+		var bq := BcnBloques.de(k, por_bloque) if por_bloque > 0 else Vector2i.ZERO
+		if por_bloque > 0:
+			f = lugar + "j_%d_%d.scn" % [bq.x, bq.y]
 		if juntos.has(f):
 			continue
 		if ResourceLoader.exists(f):
@@ -300,11 +320,24 @@ func monta(quien: Node3D) -> void:
 		if ResourceLoader.exists(f):
 			var n: Node3D = (load(f) as PackedScene).instantiate()
 			add_child(n)
+			_suelo_y_casas.append(n)
 			_viste(n)
+			if por_bloque > 0:
+				_bases[bq] = n
 			if not Settings.is_mobile():      # calcular qué tapa a qué cuesta más en el móvil que dibujarlo
 				_oculta(n)
+	if por_bloque > 0:
+		bloques = BcnBloques.new()
+		add_child(bloques)
+		bloques.monta(self)
+		bloques.listo.connect(_llega)
+		for b: Vector2i in bloques.listos:
+			if not Settings.is_mobile():
+				_llega(b)
 	var fo: Node3D = (load(_ruta("s_f_f_base")) as PackedScene).instantiate()
+	_baja_contorno(fo)
 	add_child(fo)
+	_suelo_y_casas.append(fo)
 	_viste(fo)
 	for mi: MeshInstance3D in fo.find_children("*", "MeshInstance3D", true, false):
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -326,16 +359,105 @@ func monta(quien: Node3D) -> void:
 					pieza(nom + "_l")
 	_limites()
 
+## El suelo que rodea el mapa iba a -9 m fijos: donde la calle del borde es más baja quedaba por encima, como una losa. Se hunde hasta debajo de ella.
+func _baja_contorno(fo: Node3D) -> void:
+	var fondo := _cota.x - 1.0
+	if fondo > -9.5:
+		return
+	for mi: MeshInstance3D in fo.find_children("*", "MeshInstance3D", true, false):
+		var hay := false
+		var nueva := ArrayMesh.new()
+		for i in mi.mesh.get_surface_count():
+			var ar := mi.mesh.surface_get_arrays(i)
+			var mt := mi.mesh.surface_get_material(i)
+			if mt and mt.resource_name == "monte":
+				var v: PackedVector3Array = ar[Mesh.ARRAY_VERTEX]
+				for k in v.size():
+					if absf(v[k].y + 9.0) < 0.05:
+						v[k].y = fondo
+						hay = true
+				ar[Mesh.ARRAY_VERTEX] = v
+			nueva.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar)
+			nueva.surface_set_material(i, mt)
+		if hay:
+			mi.mesh = nueva
+
+## --- ciudad grande por bloques (ver bcn_bloques.gd). En los barrios pequeños por_bloque es 0 y todo sigue igual
+var por_bloque := 0
+var bloques: BcnBloques
+var _bases := {}                         # bloque -> nodo con sus edificios (siempre a la vista)
+static var _mats_b := {}                 # bloque -> {material -> copia con los mapas de luz de ese bloque}
+
+func zona() -> String:
+	return lugar.trim_prefix(DIR).trim_suffix("/")
+
+func esta(k: Vector2i) -> bool:
+	return bloques == null or bloques.esta(k)
+
+## El mismo material con los mapas (luz, focos, alturas y sol) de su bloque: cada uno cubre 256 m a buena resolución
+static func material_de(n: String, b: Vector2i) -> Material:
+	var m := material(n)
+	if not (m is ShaderMaterial) or (m as ShaderMaterial).get_shader_parameter("m_alto") == null:
+		return m
+	var t: Dictionary = _mats_b.get_or_add(b, {})
+	if not t.has(n):
+		var pre := lugar + "b_%d_%d_" % [b.x, b.y]
+		if not ResourceLoader.exists(pre + "alto.png"):
+			return m
+		var c := m.duplicate() as ShaderMaterial
+		c.set_shader_parameter("mapa", _mapa_b.call(b))
+		for q: String in ["luz", "focos", "alto"]:
+			c.set_shader_parameter("m_" + q, load(pre + q + ".png"))
+		if sol_fijo and ResourceLoader.exists(pre + "sol.png"):
+			c.set_shader_parameter("m_sol", load(pre + "sol.png"))
+		t[n] = c
+	return t[n]
+
+static var _mapa_b := Callable()
+
+func _llega(b: Vector2i) -> void:
+	if _bases.has(b) and is_instance_valid(_bases[b]):
+		_viste(_bases[b], b)
+
+## Su paquete ya no está: lo que quedaba guardado de él, fuera
+func olvida(b: Vector2i) -> void:
+	if _bases.has(b) and is_instance_valid(_bases[b]):
+		_viste(_bases[b])
+	_mats_b.erase(b)
+	for k: Vector2i in _fdet_c.keys():
+		if BcnBloques.de(k, por_bloque) == b:
+			_guardados.erase(_fdet_c[k])
+			_fdet_c.erase(k)
+			_hay_det.erase(k)
+			_datos.erase(k)
+
+## Los sectores que pueden importar alrededor de p: los cercanos y los que ya están puestos (con cientos de sectores no se miran todos)
+func _alrededor(p: Vector3) -> Array:
+	if por_bloque == 0:
+		return sectores
+	var l := float(man.sector_m)
+	var c := Vector2i(floori(p.x / l), floori(p.z / l))
+	var v := {}
+	for x in range(c.x - 3, c.x + 4):
+		for z in range(c.y - 3, c.y + 4):
+			if _son.has(Vector2i(x, z)):
+				v[Vector2i(x, z)] = true
+	for q: Dictionary in [cuerpos, _montando, detalle]:
+		for k: Vector2i in q:
+			v[k] = true
+	return v.keys()
+var _son := {}
+
 ## Se empieza en la plaza, delante de la portada de la Catedral
 func salida() -> Array:
 	var s: Array = man.salida
 	return [Vector3(s[0], s[2] + 0.2, s[1]), Vector3(s[3], 0, s[4]).normalized()]
 
-func _viste(raiz: Node) -> void:
+func _viste(raiz: Node, b = null) -> void:
 	for mi: MeshInstance3D in raiz.find_children("*", "MeshInstance3D", true, false):
 		for i in mi.mesh.get_surface_count():
 			var m := mi.mesh.surface_get_material(i)
-			mi.set_surface_override_material(i, material(m.resource_name if m else "piedra"))
+			mi.set_surface_override_material(i, material_de(m.resource_name if m else "piedra", b) if b != null else material(m.resource_name if m else "piedra"))
 		var movil := Settings.is_mobile()
 		var n := String(mi.name)
 		if sol_fijo:
@@ -348,6 +470,51 @@ func _viste(raiz: Node) -> void:
 		if "parkour" in n:
 			mi.visible = con_parkour
 
+## Por plantas: desde la calle no se dibujan las alcantarillas, y desde las alcantarillas no se dibuja la ciudad. Cerca de un hueco (pozo, ascensor)
+## se ve todo. hondo = metros sobre la calle (negativo, bajo tierra); lo dice BcnSonido, que ya lo calcula
+var planta := 0                          # 0 todo, 1 calle, -1 subsuelo
+var _huecos := PackedVector2Array()
+var bajo_tierra := false
+func plantas(q: Vector3, hondo: float) -> void:
+	bajo_tierra = hondo < -2.6
+	if _huecos.is_empty():
+		for z: Array in man.get("pozos", []):
+			_huecos.append(Vector2(z[0], z[2]))
+		for z: Array in man.get("ascensores", []):
+			_huecos.append(Vector2(z[0], z[2]))
+			_huecos.append(Vector2(z[3], z[5]))
+		for z: Dictionary in man.get("toboganes", []):
+			if z.has("entrada"):
+				_huecos.append(Vector2(z.entrada[0], z.entrada[2]))
+	var c := INF
+	for h in _huecos:
+		c = minf(c, h.distance_squared_to(Vector2(q.x, q.z)))
+	c = sqrt(c)
+	var va := planta
+	if hondo > -0.6 and c > (24.0 if planta == 1 else 28.0):
+		va = 1
+	elif hondo < -4.0 and c > (18.0 if planta == -1 else 22.0):
+		va = -1
+	else:
+		va = 0
+	if va == planta:
+		return
+	planta = va
+	for b: Node3D in _suelo_y_casas:
+		if is_instance_valid(b):
+			b.visible = planta >= 0
+	for k: Vector2i in detalle:
+		if detalle[k]:
+			_planta_de(detalle[k])
+
+var _suelo_y_casas: Array[Node3D] = []
+func _planta_de(n: Node3D) -> void:
+	for h: Node in n.find_children("*", "GeometryInstance3D", true, false):
+		var nm := String(h.name)
+		if "parkour" in nm and not con_parkour:
+			continue
+		(h as GeometryInstance3D).visible = planta == 0 or ("subsol" in nm) == (planta < 0)
+
 ## Los volúmenes reales tapan lo que hay detrás (occlusion culling)
 func _oculta(raiz: Node) -> void:
 	for mi: MeshInstance3D in raiz.find_children("*base*", "MeshInstance3D", true, false):
@@ -356,7 +523,7 @@ func _oculta(raiz: Node) -> void:
 		for i in mi.mesh.get_surface_count():
 			var a := mi.mesh.surface_get_arrays(i)
 			var m := mi.mesh.surface_get_material(i)
-			if m and m.resource_name in ["losa", "suelo", "asfalto", "cesped", "arena"]:
+			if m and m.resource_name in ["losa", "suelo", "asfalto", "cesped", "arena", "panot", "gaudi"]:
 				continue
 			var o := v.size()
 			v.append_array(a[Mesh.ARRAY_VERTEX])
@@ -376,7 +543,32 @@ func _dist(k: Vector2i, p: Vector3) -> float:
 
 ## Modelo de un sector. Los distritos nuevos se guardan ya convertidos (.scn, unas cinco veces más ligeros que el .glb).
 static func _ruta(n: String) -> String:
+	if FileAccess.file_exists(lugar + n + ".scn.br"):
+		return lugar + n + ".scn.br"
 	return lugar + n + (".scn" if ResourceLoader.exists(lugar + n + ".scn") else ".glb")
+
+## Los modelos van comprimidos enteros (brotli): ocupan la mitad que con la compresión de Godot, que va en trocitos de 4 KB. Se abren en dos
+## pasos, para poder repartirlos en dos imágenes: descomprimir a un fichero de paso y cargarlo
+static func _temporal(f: String) -> String:
+	return ("/tmp/" if OS.has_feature("web") else "user://") + "br_%d_%s.scn" % [OS.get_process_id(), f.md5_text().left(10)]
+
+static func _descomprime(f: String) -> void:
+	var w := FileAccess.open(_temporal(f), FileAccess.WRITE)
+	w.store_buffer(FileAccess.get_file_as_bytes(f).decompress_dynamic(-1, FileAccess.COMPRESSION_BROTLI))
+	w.close()
+
+static func _carga(f: String) -> PackedScene:
+	if not f.ends_with(".br"):
+		return load(f)
+	var t := _temporal(f)
+	if not FileAccess.file_exists(t):
+		_descomprime(f)
+	var ps := ResourceLoader.load(t, "", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
+	DirAccess.remove_absolute(t)
+	return ps
+
+static func _existe(f: String) -> bool:
+	return FileAccess.file_exists(f) if f.ends_with(".br") else ResourceLoader.exists(f)
 
 ## Cielo fotografiado y su fuerza, para el fondo y para los reflejos (coches, mar y placas). El móvil lleva solo el JPG ligero
 static func cielo() -> Array:
@@ -410,14 +602,22 @@ func _fdet(k: Vector2i) -> String:
 	if f == "":
 		f = _ruta("s_%d_%d_det" % [k.x, k.y])
 	_fdet_c[k] = f
-	_hay_det[k] = ResourceLoader.exists(f)
+	_hay_det[k] = _existe(f)
 	return f
 
 ## Reparte sectores alrededor de p. ya: todo de golpe (al entrar o al reaparecer lejos)
 func reparte(p: Vector3, ya := false) -> void:
 	if ya:
 		_espera = Engine.get_physics_frames() + 20     # reaparición lejos: el atleta tarda en llegar y no hay que soltar lo recién pedido
-	for k in sectores:
+	# se carga hacia donde se corre: el detalle se mide también desde donde estará el atleta dentro de un segundo, y lo que queda atrás espera más
+	var va := Vector3.ZERO
+	if not ya and atleta is CharacterBody3D:
+		va = ((atleta as CharacterBody3D).velocity * Vector3(1, 0, 1)).limit_length(ADELANTO)
+	if bloques:
+		bloques.mira(p + va * 2.0)
+	for k: Vector2i in _alrededor(p):
+		if not esta(k):
+			continue
 		var d := _dist(k, p)
 		if d < CHOQUE and not cuerpos.has(k):
 			if ya or d < 12.0:
@@ -433,27 +633,44 @@ func reparte(p: Vector3, ya := false) -> void:
 			if not detalle.has(k):
 				_datos.erase(k)
 		var f := _fdet(k)
+		if va.length_squared() > 9.0:
+			d = minf(d, _dist(k, p + va)) if (_centro(k) - p).dot(va) > 0.0 else d + (8.0 if d > 20.0 else 0.0)
 		var lejos_ := 1.9 if _movil and _monu.has(k) else 1.0      # los monumentos conservan su detalle desde más lejos también en el móvil
 		if d < (DENTRO_MOVIL if _movil else DENTRO) * lejos_ and not detalle.has(k):
 			if ya:
-				_pon(k, load(f) if _hay_det[k] else null)
+				_pon(k, _carga(f) if _hay_det[k] else null)
 			elif not _pide.has(k) and _hay_det[k]:
-				ResourceLoader.load_threaded_request(f)
-				_pide[k] = true
+				_pide[k] = _encarga(f)
 		elif d > (FUERA_MOVIL if _movil else FUERA) * lejos_ and detalle.has(k):
 			if detalle[k]:
 				detalle[k].queue_free()
 				quitado.emit(k)
 			detalle.erase(k)
 	for k in _pide.keys():
-		var f := _fdet(k)
-		var e := ResourceLoader.load_threaded_get_status(f)
-		if e == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			continue
+		var q: Dictionary = _pide[k]
+		if q.tarea >= 0:                          # con hilos: se abre fuera del juego
+			if not WorkerThreadPool.is_task_completed(q.tarea):
+				continue
+			WorkerThreadPool.wait_for_task_completion(q.tarea)
+		elif q.f.ends_with(".br") and not q.abierto:      # sin hilos (la web): hoy se descomprime y en la siguiente vuelta se carga
+			q.abierto = true
+			_descomprime(q.f)
+			break
 		_pide.erase(k)
-		if e == ResourceLoader.THREAD_LOAD_LOADED:
-			_pon(k, ResourceLoader.load_threaded_get(f), false)
+		if q.tarea < 0 and q.ps == null:
+			q.ps = _carga(q.f)
+		if q.ps:
+			_pon(k, q.ps, false)
 			break                             # uno por paso: no se acumula trabajo en un fotograma
+
+func _encarga(f: String) -> Dictionary:
+	var q := {"f": f, "ps": _guardados.get(f), "tarea": -1, "abierto": false}
+	if q.ps == null and not OS.has_feature("web"):
+		q.tarea = WorkerThreadPool.add_task(func(): q.ps = _carga(f))
+	elif q.ps:
+		q.abierto = true
+		q.f = ""
+	return q
 
 ## Piezas pesadas (un coche son 36.000 triángulos): de lejos se dibuja la versión ligera y solo las que están cerca van completas.
 ## clase -> [metros en el móvil, metros en el ordenador, cuántas completas a la vez]
@@ -556,7 +773,7 @@ func adelanta(k: Vector2i) -> bool:
 		return false
 	var a := Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED)
 	_tope = maxi(_tope, _guardados.size() + 1)      # lo que quepa al cargar se queda para toda la partida
-	_guarda(f, load(f))
+	_guarda(f, _carga(f))
 	_lee(k)
 	_mem[f] = maxf(Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) - a, 0.0)
 	return true
@@ -579,10 +796,12 @@ func _pon(k: Vector2i, ps: PackedScene, ya := true) -> void:
 	if ps:
 		_guarda(_fdet(k), ps)
 	if n:
-		_viste(n)
+		_viste(n, BcnBloques.de(k, por_bloque) if por_bloque > 0 else null)
 		if _movil and _monu.has(k):
 			for mi: MeshInstance3D in n.find_children("*detalle*", "MeshInstance3D", true, false):
 				mi.visibility_range_end = 190.0
+		if planta != 0:
+			_planta_de(n)
 		add_child(n)
 		if ya:
 			_amuebla(n, k)
@@ -616,22 +835,43 @@ func _centro(k: Vector2i) -> Vector3:
 	return Vector3((k.x + 0.5) * float(man.sector_m), 0, (k.y + 0.5) * float(man.sector_m))
 
 ## JSON del generador -> listas planas. cajas: 7 números cada una; piezas: 8 por objeto y, aparte, el bloque listo para el MultiMesh
+## Los faldones de teja vienen como prismas triangulares pegados. Entre uno y otro queda un canto que no se ve, y el atleta, subiendo, se
+## quedaba clavado en él. Un faldón: tres puntos de base a la misma altura y los tres de arriba en su vertical, inclinados.
+static func _es_faldon(v: PackedVector3Array) -> bool:
+	if v.size() != 6 or absf(v[0].y - v[1].y) > 0.01 or absf(v[0].y - v[2].y) > 0.01:
+		return false
+	for i in 3:
+		if Vector2(v[i].x - v[i + 3].x, v[i].z - v[i + 3].z).length() > 0.01 or v[i + 3].y < v[i].y + 0.2:
+			return false
+	return maxf(v[3].y, maxf(v[4].y, v[5].y)) - minf(v[3].y, minf(v[4].y, v[5].y)) > 0.05
+
+const BARRA := 0.10
 static func cuece(d: Dictionary, c: Vector3) -> Dictionary:
 	var cj := PackedFloat32Array()
 	var pk := PackedByteArray()
 	for q: Array in d.cajas:
 		pk.append(1 if q[0] == "parkour" else 0)
-		for i in range(1, 8):
-			cj.append(q[i])
+		var m := [q[1], q[2], q[3], q[4], q[5], q[6], q[7]]      # x, y, z, largo, alto, fondo, giro
+		if q[0] == "parkour" and float(m[4]) < BARRA and float(m[5]) < BARRA and float(m[3]) > 0.8:
+			m[1] = float(m[1]) - (BARRA - float(m[4])) * 0.5      # barra o cable: se ve igual de fino, pero se deja agarrar como un tubo de 10 cm
+			m[4] = BARRA                                          # (la parte de arriba, donde van las manos, no se mueve)
+			m[5] = BARRA
+		cj.append_array(PackedFloat32Array(m))
 	var cv := []
+	var techo := PackedVector3Array()
 	for q: Array in d.convexos:
 		var v := PackedVector3Array()
 		for i in range(1, q.size(), 3):
 			v.append(Vector3(q[i], q[i + 1], q[i + 2]))
+		if _es_faldon(v):                    # tejado: la cara de arriba va a la malla continua; el macizo, hundido, solo rellena
+			techo.append_array(PackedVector3Array([v[3], v[4], v[5]]))
+			for i in range(3, 6):
+				v[i].y -= 0.08
 		cv.append(v)
 	var su := PackedVector3Array()
 	for i in range(0, d.suelo.size(), 3):
 		su.append(Vector3(d.suelo[i], d.suelo[i + 1], d.suelo[i + 2]))
+	su.append_array(techo)
 	var pz := {}
 	for nom: String in d.piezas:
 		var l := PackedFloat32Array()
@@ -794,7 +1034,64 @@ func _limites() -> void:
 		b.shape_owner_add_shape(o, s)
 	add_child(b)
 
-func _physics_process(_dt: float) -> void:
+## Red de seguridad: si por lo que sea el atleta se sale del mundo (atraviesa la pared de una galería, cae por una rendija…), vuelve al último
+## sitio firme que pisó en vez de caer al vacío. Solo actúa cuando debajo no hay absolutamente nada y el choque de alrededor ya está puesto.
+var _firme := Vector3.INF
+var _firme_dir := Vector3.FORWARD
+var _vacio := 0.0
+var rescates := 0
+signal rescatado(desde: Vector3, a: Vector3)
+
+func _red(dt: float) -> void:
+	var p := atleta as PlayerController
+	if p == null or not _montando.is_empty():
+		return
+	var q := p.global_position
+	if q.distance_to(_ult) > 6.0:            # lo han llevado a otro sitio: lo firme de antes ya no vale
+		_firme = q
+	_ult = q
+	# encajado en el aire (ni cae ni pisa) más de dos segundos y medio: también se le saca
+	if p.state == PlayerController.State.AIR and q.distance_to(_fijo) < 0.2:
+		_encajado += dt
+		if _encajado > 2.5:
+			_devuelve(q)
+			return
+	else:
+		_encajado = 0.0
+		_fijo = q
+	if p.state == PlayerController.State.GROUND and p.is_on_floor():
+		_vacio = 0.0
+		if Engine.get_physics_frames() % 10 == 0 and p.get_floor_normal().y > 0.8:
+			_firme = q
+			_firme_dir = ObstacleSensor.flat(p.facing).normalized()
+		return
+	if p.velocity.y > -3.0 or _firme == Vector3.INF or p.sensor.ground_below(q, 150.0) != -INF:
+		_vacio = 0.0
+		return
+	_vacio += dt
+	if _vacio < 0.2 or not cuerpos.has(Vector2i(floori(q.x / float(man.sector_m)), floori(q.z / float(man.sector_m)))) and _vacio < 1.0:
+		return
+	_devuelve(q)
+
+var _ult := Vector3.INF
+var _fijo := Vector3.INF
+var _encajado := 0.0
+func _devuelve(q: Vector3) -> void:
+	var p := atleta as PlayerController
+	_vacio = 0.0
+	_encajado = 0.0
+	if _firme == Vector3.INF:
+		return
+	rescates += 1
+	rescatado.emit(q, _firme)
+	reparte(_firme, true)
+	var antes := [p.spawn_transform, p.spawn_facing]
+	p.set_spawn(Transform3D(Basis(), _firme + Vector3.UP * 0.05), _firme_dir)
+	p.respawn()
+	p.set_spawn(antes[0], antes[1])
+
+func _physics_process(dt: float) -> void:
+	_red(dt)
 	if not _montando.is_empty():
 		var k: Vector2i = _montando.keys()[0]
 		if atleta and is_instance_valid(atleta):      # primero el que está más cerca

@@ -10,7 +10,7 @@ void fragment() {
 	vec2 a = textureLod(ruido, wp.xz * 0.060 + vec2(t * 0.012, t * 0.007), clamp(d / 60.0, 0.0, 4.0)).rg - 0.5; vec2 b = textureLod(ruido, wp.zx * 0.021 - vec2(t * 0.006, -t * 0.004), clamp(d / 160.0, 0.0, 4.0)).gr - 0.5; vec2 e = textureLod(ruido, wp.xz * 0.23 + vec2(-t * 0.03, t * 0.02), clamp(d / 16.0, 0.0, 5.0)).rg - 0.5;
 	vec2 o = (a * 0.24 + b * 0.20 + e * 0.13) * mix(1.0, 0.25, smoothstep(60.0, 700.0, d));
 	vec3 n = normalize(vec3(o.x, 1.0, o.y)); vec3 v = normalize(CAMERA_POSITION_WORLD - wp); float nv = clamp(dot(n, v), 0.0, 1.0); vec3 r = reflect(-v, n); r.y = abs(r.y) + 0.02; r.y = max(r.y, 0.26); r = normalize(r);
-	float fr = 0.02 + 0.98 * pow(1.0 - nv, 5.0); vec3 fondo = mix(vec3(0.016, 0.105, 0.135), vec3(0.030, 0.190, 0.200), clamp(o.x * 2.0 + 0.4, 0.0, 1.0)) * aire;
+	float fr = 0.02 + 0.98 * pow(1.0 - nv, 5.0); vec3 fondo = mix(vec3(0.022, 0.150, 0.190), vec3(0.045, 0.260, 0.275), clamp(o.x * 2.0 + 0.4, 0.0, 1.0)) * aire;
 	ALBEDO = vec3(0.0); ROUGHNESS = 0.10; SPECULAR = 0.6; NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	EMISSION = mix(fondo, entorno(r, 1.5) * 0.85, min(fr, 0.75));
 }

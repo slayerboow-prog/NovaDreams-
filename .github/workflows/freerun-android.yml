@@ -121,12 +121,17 @@ jobs:
           test -s export/web/vor_movil.pck && test -s export/web/vor_pc.pck
           timeout 300 "$HOME/godot" --headless --export-pack "Sebas movil" export/web/sebas_movil.pck
           timeout 300 "$HOME/godot" --headless --export-pack "Sebas PC" export/web/sebas_pc.pck
-          # Barcelona: una parte común (móvil u ordenador) y un paquete por barrio
-          for n in "comun movil:comun_movil" "comun PC:comun_pc" "Gotic:gotic" "Rambla:rambla" "Fabra i Puig:fabra" "MACBA:macba" "Forum:forum" "Arc de Triomf:arc" "Sagrada Familia:sagrada_f"; do
+          # Barcelona: una parte común (móvil u ordenador) y el Fòrum
+          for n in "comun movil:comun_movil" "comun PC:comun_pc" "Forum:forum"; do
             timeout 300 "$HOME/godot" --headless --export-pack "Barcelona ${n%%:*}" "export/web/barcelona_${n##*:}.pck"
             test -s "export/web/barcelona_${n##*:}.pck"
           done
           test -s export/web/sebas_movil.pck && test -s export/web/sebas_pc.pck
+          # Los barrios grandes van por bloques de 256 m, que se bajan jugando
+          Z="centro sagrada_f eix arc mj fabra ripollet cerdanyola montcada"
+          timeout 600 "$HOME/godot" --headless --script res://tools/barcelona/empaqueta.gd -- export/web $Z
+          for z in $Z; do test -s "export/web/barcelona_$z.pck"; done
+          du -sm export/web
           # Cada versión nueva llega sola al móvil (sin quedarse la antigua en caché)
           # Paquete según el aparato y música por streaming: menos memoria en el iPhone
           python3 tools/web_ligera.py export/web

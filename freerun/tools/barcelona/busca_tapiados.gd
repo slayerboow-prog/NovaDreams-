@@ -70,7 +70,7 @@ func _ready() -> void:
 	var sue := func(x: float, z: float) -> float:
 		var u := Vector2((x - m.mapa[0]) / m.mapa[2], (z - m.mapa[1]) / m.mapa[2])
 		if u.x < 0.03 or u.y < 0.03 or u.x > 0.97 or u.y > 0.97: return INF
-		return im.get_pixel(int(u.x * im.get_width()), int(u.y * im.get_height())).r * 24.0 - 12.0
+		return im.get_pixel(int(u.x * im.get_width()), int(u.y * im.get_height())).r * BcnDistrito._cota.y + BcnDistrito._cota.x
 	var pegas: Array = []                 # [x, z, radio]: lo que no se puede tapar
 	for e in m.tiendas: pegas.append([e[0], e[1], 3.4])
 	for e in m.aberturas:
@@ -97,6 +97,7 @@ func _ready() -> void:
 	var ks: Array = d.sectores.duplicate()
 	var bocas := "--bocas" in OS.get_cmdline_user_args()      # bocas de metro (BcnBocas): una cerca de la salida y otra lejos
 	var abierto := bocas or lu == "forum" or "--abierto" in OS.get_cmdline_user_args()      # sueltas, sin fachada detrás (explanadas y parques)
+	var fino := "--fino" in OS.get_cmdline_user_args()
 	for k: Vector2i in ks:
 		var l := float(m.sector_m)
 		var c := Vector3((k.x + 0.5) * l, 0, (k.y + 0.5) * l)
@@ -107,9 +108,11 @@ func _ready() -> void:
 		await get_tree().physics_frame
 		await get_tree().physics_frame
 		var de_aqui := 0
-		for ix in 14:
-			for iz in 14:
-				var o := c + Vector3((ix - 6.5) * l / 14.0, 0, (iz - 6.5) * l / 14.0)
+		if fino and bocas and Vector2(c.x - sa.x, c.z - sa.z).length() > 190.0: continue
+		var fi := 32 if fino else 14              # --fino: rejilla de 2 m, para barrios con poco sitio
+		for ix in fi:
+			for iz in fi:
+				var o := c + Vector3((ix - (fi - 1) * 0.5) * l / fi, 0, (iz - (fi - 1) * 0.5) * l / fi)
 				o.y = sue.call(o.x, o.z)
 				if o.y == INF or de_aqui > 5: continue
 				var s := rayo(o + Vector3.UP * 2.0, o + Vector3.DOWN * 1.5)
@@ -138,7 +141,7 @@ func _ready() -> void:
 						base.y = sb.position.y
 						if not _vale(Transform3D(Basis(Vector3.UP, g0), base), abierto): continue
 						if [Vector3(-2.6, 0, 0), Vector3(2.6, 0, 0), Vector3(-2.6, 0, -4.6), Vector3(2.6, 0, -4.6), Vector3(0, 0, -2.3)].any(func(q): return en_calzada(Transform3D(Basis(Vector3.UP, g0), base) * q)): continue
-						if abierto and not libre(Transform3D(Basis(Vector3.UP, g0), base), Vector3(0, 2.0, -2.8), Vector3(8.0, 3.0, 7.0)): continue      # paso alrededor
+						if abierto and not libre(Transform3D(Basis(Vector3.UP, g0), base), Vector3(0, 2.0, -2.8), Vector3(6.4 if fino else 8.0, 3.0, 6.0 if fino else 7.0)): continue      # paso alrededor
 						var rin := 0          # cuántas paredes la rodean de cerca: cuanto más recogido, más escondida
 						for ar in 12:
 							var hh := rayo(base + Vector3.UP * 5.0, base + Vector3.UP * 5.0 + Vector3(sin(ar * TAU / 12.0), 0, cos(ar * TAU / 12.0)) * 16.0)

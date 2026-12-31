@@ -2,7 +2,7 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://u6fu5fgwpc7w"
+uid="uid://br3expl3i6pbc"
 path="res://.godot/imported/mapa_focos.png-401e6b87eca61eea0c773f1a651ea1c1.ctex"
 metadata={
 "vram_texture": false
@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/mapa_focos.png-401e6b87eca61eea0c773f1a651ea1
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.9
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
