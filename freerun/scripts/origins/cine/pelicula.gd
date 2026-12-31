@@ -33,6 +33,9 @@ const SALE := 1.1               # lo que tarda la cámara en volver a la del jue
 var _sale_t := -1.0             # volviendo a la cámara del juego (-1: no)
 var _sale_de := Transform3D.IDENTITY
 var _sale_fov := 50.0
+var _cerca := 1.0               # cuánto se ha tenido que acercar la cámara para que nada la tape (1: nada)
+var tapadas := 0                # fotogramas en que ha hecho falta
+var choque: Variant = null       # punto (del mundo) donde chocan el puño los dos (null: no)
 var _capt := false            # hay una captura puesta
 
 static func campo(mm: float) -> float:
@@ -166,6 +169,7 @@ func _sig() -> void:
 	_suelta_capturas()
 	_k += 1
 	_t = 0.0
+	_cerca = 1.0
 	_cov = {}
 	if _k >= _planos.size():
 		# la escena ha acabado: en vez de cortar, la cámara vuela hasta ponerse donde la del juego (salvo que el último plano pida corte)
@@ -225,6 +229,7 @@ func salta() -> void:
 
 func _acaba(cortada: bool) -> void:
 	activa = false
+	choque = null
 	_sale_t = -1.0
 	_fuera_actores()
 	Engine.time_scale = 1.0
@@ -296,7 +301,11 @@ func tick(dt: float) -> void:
 		Engine.time_scale = float(p.lento)
 	if p.has("sigue"):
 		(p.sigue as Callable).call(u, real)
-	if _t >= dura and not (bool(p.get("espera", false)) and run.charla.hablando() and _t < dura + 45.0):
+	# un plano dura lo que dice, o hasta que pase algo (`hasta`: se pregunta cada fotograma; `tope`: por si no pasa nunca)
+	var cumplido := _t >= dura
+	if p.has("hasta"):
+		cumplido = bool((p.hasta as Callable).call()) or _t >= float(p.get("tope", 14.0))
+	if cumplido and not (bool(p.get("espera", false)) and run.charla.hablando() and _t < dura + 45.0):
 		if p.has("lento"):
 			Engine.time_scale = 1.0
 		if p.has("mando"):
@@ -358,7 +367,42 @@ func _cubre(p: Dictionary, real: float) -> void:
 	var e := smoothstep(0.0, 1.0, clampf(float(_cov.t) / 7.0, 0.0, 1.0))
 	_pon(((_cov.de as Array)[0] as Vector3).lerp((_cov.a as Array)[0], e), ((_cov.de as Array)[1] as Vector3).lerp((_cov.a as Array)[1], e), float(_cov.mm), 0.0, 0.012)
 
+## Nada entre la cámara y ellos. Si una pared, un murete o un trasto se cruza entre la cámara y a quien se está mirando,
+## la cámara se adelanta hasta pasarlo (de golpe: mejor un salto que un fotograma tapado) y luego vuelve despacio a su sitio.
+func _despeja(pos: Vector3, mira: Vector3) -> Vector3:
+	if not is_instance_valid(run.player) or not run.player.is_inside_tree():
+		return pos
+	# a quién se mira: al que esté más cerca del punto de mira (si el plano mira a otra cosa, lejos de los dos, no hay a quién tapar)
+	var quien := j() + Vector3.UP * 1.05
+	var lejos := quien.distance_to(mira)
+	if is_instance_valid(run.sebas) and is_instance_valid(run.sebas.cuerpo) and run.sebas.cuerpo.visible:
+		var cs := s() + Vector3.UP * 1.05
+		if cs.distance_to(mira) < lejos:
+			quien = cs
+			lejos = cs.distance_to(mira)
+	var tramo := pos - quien
+	var largo := tramo.length()
+	if lejos > 9.0 or largo < 1.0 or largo > 70.0:
+		_cerca = 1.0
+		return pos
+	var esp := run.player.get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(quien, pos, 1)
+	var fuera: Array[RID] = [run.player.get_rid()]
+	if is_instance_valid(run.sebas) and run.sebas.cuerpo is CollisionObject3D:
+		fuera.append((run.sebas.cuerpo as CollisionObject3D).get_rid())
+	q.exclude = fuera
+	var r := esp.intersect_ray(q)
+	var quiere := 1.0
+	if not r.is_empty():
+		quiere = clampf((quien.distance_to(r.position) - 0.35) / largo, minf(0.9 / largo, 1.0), 1.0)
+	_cerca = quiere if quiere < _cerca else move_toward(_cerca, quiere, 0.012)
+	if _cerca >= 0.999:
+		return pos
+	tapadas += 1
+	return quien + tramo * _cerca
+
 func _pon(pos: Vector3, mira: Vector3, mm: float, ladeo: float, mano: float) -> void:
+	pos = _despeja(pos, mira)
 	if mano > 0.0:
 		var t := _vida
 		pos += Vector3(sin(t * 1.7) + sin(t * 4.1) * 0.4, sin(t * 2.3 + 1.0) + sin(t * 5.2) * 0.35, sin(t * 1.3 + 2.0)) * mano
@@ -488,6 +532,19 @@ func _actua(quien: String, texto: String, miran: Variant, senala: String, gesto 
 		_gs.habla *= 0.55
 	_gj.senala = punto if senala == "j" and punto is Vector3 else null
 	_gs.senala = punto if senala == "s" and punto is Vector3 else null
+	# chocan el puño: cada uno lleva el de dentro (el del lado del otro) al mismo punto, entre los dos
+	_gj.toca = null
+	_gs.toca = null
+	if choque != null:
+		var sebas_a_la_derecha := (ps - pj).dot(fj.cross(Vector3.UP)) > 0.0
+		_gj.mano = 0 if sebas_a_la_derecha else 1
+		_gs.mano = 1 if (pj - ps).dot(fs.cross(Vector3.UP)) < 0.0 else 0
+		_gj.toca = choque
+		_gs.toca = choque
+		_gj.gira = _vuelta(pj, fj, ps) * 0.6
+		_gs.gira = _vuelta(ps, fs, pj) * 0.6
+		_gj.postura = ""
+		_gs.postura = ""
 	_caras(quien, texto, punto, cj, cs)
 
 ## Los ojos y la cara de cada uno: adónde miran y cómo reacciona quien escucha

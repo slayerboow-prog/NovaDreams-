@@ -54,7 +54,7 @@ func _ready() -> void:
 		await get_tree().physics_frame
 		f += 1
 		if a.has("rueda"):                               # graba entera, a 30 por segundo, la escena de ese nombre (o "todas")
-			var esa: bool = run.pelicula.activa and (String(a.rueda) == "todas" or run.pelicula.nombre == String(a.rueda))
+			var esa: bool = run.pelicula.activa and (String(a.rueda) == "todas" or run.pelicula.nombre in String(a.rueda).split(","))
 			RenderingServer.render_loop_enabled = esa
 			if esa and f % 2 == 0:
 				await RenderingServer.frame_post_draw
@@ -92,7 +92,7 @@ func _ready() -> void:
 	check("El piloto la pasa sin atascarse", run.falls <= 4, "%d caídas o veces visto" % run.falls)
 	check("Nunca se estampa: las bajadas son de verdad", not estados.has("Caída"), str(estados.keys()))
 	var rod: Dictionary = run.pelicula.rodadas
-	check("Las cinco escenas de película se ruedan enteras y devuelven el mando", rod.get("m1_apertura", 0) == 2 and rod.get("m1_antena", 0) == 3 and rod.get("m1_crater", 0) == 3 and rod.get("m1_huida", 0) == 2 and rod.get("m1_final", 0) == 1 and not run.pelicula.activa, str(rod))
+	check("Las seis escenas de película se ruedan enteras y devuelven el mando", rod.get("m1_apertura", 0) == 2 and rod.get("m1_antena", 0) == 3 and rod.get("m1_meteoro", 0) == 4 and rod.get("m1_crater", 0) == 3 and rod.get("m1_huida", 0) == 2 and rod.get("m1_final", 0) == 1 and not run.pelicula.activa, str(rod))
 	print("%d bien, %d mal" % [bien, mal])
 	get_tree().quit(1 if mal > 0 else 0)
 

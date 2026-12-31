@@ -32,6 +32,8 @@ var _luz_foco: SpotLight3D
 var _t := 0.0
 var _mt := -1.0
 var _bola: MeshInstance3D
+var _espacio: EscenaEspacio              # las tomas del meteorito en el espacio, mientras se ruedan
+var _viene := -1.0                       # desde que se ve la luz que no se va (-1: no)
 var _estela: Array = []
 var _fuego: Node3D
 var _luz_fuego: OmniLight3D
@@ -383,6 +385,11 @@ func rehace() -> void:
 	if fase == 0:
 		_antena = -1.0
 
+## La carrera de la presentación: por dónde compiten (en mis medidas) y dónde se prepara el truco antes de volar
+## ("t": mortal · "l": mortal lateral)
+func pista_presentacion() -> Array:
+	return [[Vector3(0, 0, -11), ""], [Vector3(0, 0, -27), ""], [Vector3(0, 0, -38.6), "t"], [Vector3(0, 0, -41), ""], [Vector3(0, 0, -55.4), "l"], [Vector3(0, 0, -56.5), ""], [Vector3(0, 0, -66.5), ""]]
+
 func marca() -> Variant:
 	if fase >= 4:
 		return position + PUERTA + Vector3(0, 1.0, 0)
@@ -399,6 +406,12 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 	var pe := run.pelicula
 	if run.abriendo:                        # la presentación va delante: la misión aún no ha empezado
 		return
+	if _viene >= 0.0:
+		# «las estrellas fugaces pasan. Esa viene»: una luz quieta en el cielo, que crece
+		_viene += dt
+		_bola.visible = _viene > 2.2
+		_bola.position = DE + (DE - CRATER).normalized() * 520.0
+		_bola.scale = Vector3.ONE * lerpf(0.35, 2.4, smoothstep(2.2, 9.0, _viene))
 	match fase:
 		0:
 			if not _abierta:
@@ -416,14 +429,15 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 				run.hud.objective("LA ANTENA", "Lo más alto del barrio")
 				# plano americano de los dos arriba del todo, la conversación en plano y contraplano, y la grúa que sube
 				# por detrás de ellos hacia el cielo, que es por donde viene
-				pe.rueda("m1_antena", [pe.espaldas(3.6, 28.0, 0.5, 3.6, 60.0, 5.0), {"cobertura": "k_03"}, pe.espaldas(4.6, [24.0, 18.0], 1.8, 3.2, 70.0, 22.0)], func() -> void:
-					fase = 1
-					_mt = 0.0
-					_bola.visible = true
-					run.toma_mando({})
-					run.tiembla(0.5, 0.6)
-					run.son("meteorito_viene", ["whoosh", 1.0, 0.45])
-					run.hud.objective("¿QUÉ ES ESO?", "Esa no pasa. Esa viene"))
+				# …y al final miran al cielo: cruza una estrella fugaz, y otra luz, quieta, que no se va y crece
+				pe.rueda("m1_antena", [pe.espaldas(3.6, 28.0, 0.5, 3.6, 60.0, 5.0), {"cobertura": "k_03"},
+					pe.espaldas(7.5, [24.0, 17.0], 2.2, 3.2, 70.0, 40.0).merged({"charla": "k_03b", "espera": true, "corte": true, "miran": func() -> Vector3: return position + DE,
+						"hace": func() -> void:
+							estrella_fugaz(Vector3(0.55, 0.50, -0.67), Vector3(-0.05, 0.36, -0.93), 1.2)
+							_viene = 0.0})], func() -> void:
+					_viene = -1.0
+					_bola.visible = false
+					_rueda_meteoro(run))
 		1:
 			_vuela(dt, p, run)
 		2, 3:
@@ -462,6 +476,61 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 	_cubo.visible = fase in [2, 3]                 # después lo llevan ellos
 
 ## El meteorito cruza el cielo: la cámara lo sigue, el tiempo se frena y toda la ciudad se tiñe de naranja
+## El meteorito, de cerca: en el espacio, con el cubo brillando dentro; cayendo hacia la Tierra; y entrando sobre la
+## ciudad, visto desde detrás. Luego se le ve llegar desde la antena.
+func _rueda_meteoro(run: SaltoRun) -> void:
+	var pe := run.pelicula
+	var m := MeteoroCine.crea(self)
+	m.visible = false
+	# la entrada: llega al punto del cielo desde donde luego se le ve venir
+	var q1 := position + DE
+	var hasta := position + CRATER
+	var rumbo := (hasta - q1).normalized()
+	var q0 := q1 - rumbo * 300.0 + Vector3(0, 70.0, 0)
+	var lado := rumbo.cross(Vector3.UP).normalized()
+	var lejos := [position + Vector3(0, 400, 0), position + Vector3(0, 900, -400)]
+	pe.rueda("m1_meteoro", [
+		# en el espacio: la roca, de cerca, girando; el boquete con el cubo queda de cara, y detrás, la Tierra
+		{"dura": 5.4, "de": lejos, "son": "cine_grave", "hace": func() -> void:
+				_espacio = EscenaEspacio.abre(run._capa, pe)
+				_espacio.toma(0),
+			"sigue": func(u: float, _r: float) -> void:
+				if is_instance_valid(_espacio): _espacio.avanza(u)},
+		# la Tierra entera, de noche, con España encendida: la roca va hacia ella y empieza a arder
+		{"dura": 5.2, "de": lejos, "hace": func() -> void:
+				if is_instance_valid(_espacio): _espacio.toma(1),
+			"sigue": func(u: float, _r: float) -> void:
+				if is_instance_valid(_espacio): _espacio.avanza(u)},
+		# sobre la Península: la bola de fuego baja a la costa de Barcelona
+		{"dura": 4.6, "de": lejos, "son": "meteorito_viene", "hace": func() -> void:
+				if is_instance_valid(_espacio): _espacio.toma(2),
+			"sigue": func(u: float, _r: float) -> void:
+				if is_instance_valid(_espacio): _espacio.avanza(u)},
+		# y caemos con él: desde detrás, envuelto en fuego, con Barcelona viniéndose encima
+		{"dura": 4.6, "mm": [16.0, 20.0], "mano": 0.06, "suave": "lin", "vivo": true, "corte": true,
+			"de": func() -> Array: return [m.global_position - rumbo * 8.5 + Vector3.UP * 2.3 + lado * 1.3, m.global_position + rumbo * 60.0 - Vector3.UP * 4.0],
+			"hace": func() -> void:
+				if is_instance_valid(_espacio): _espacio.cierra()
+				_espacio = null
+				m.visible = true
+				m.global_position = q0
+				m._gira = Vector3(1.4, 2.2, 0.6)
+				run.destello(0.8, 0.6, 1.0)
+				run.tiembla(0.4, 3.6),
+			"sigue": func(u: float, _r: float) -> void:
+				m.global_position = q0.lerp(q1, u)
+				m.calor(1.0, rumbo)}],
+		func() -> void:
+			if is_instance_valid(_espacio): _espacio.cierra()
+			_espacio = null
+			m.queue_free()
+			fase = 1
+			_mt = 0.0
+			_bola.visible = true
+			run.toma_mando({})
+			run.tiembla(0.5, 0.6)
+			run.hud.objective("¿QUÉ ES ESO?", "Esa no pasa. Esa viene"))
+
 func _vuela(dt: float, p: Vector3, run: SaltoRun) -> void:
 	_mt += dt / maxf(Engine.time_scale, 0.05) / VUELO
 	var hasta := CRATER + Vector3(0, 2.0, -2.0)

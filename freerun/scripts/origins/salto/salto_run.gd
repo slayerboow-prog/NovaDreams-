@@ -434,7 +434,7 @@ func tick(dt: float) -> void:
 	if act == null or _busy:
 		return
 	lp = p - act.position
-	if player.state == PlayerController.State.GROUND:
+	if player.state == PlayerController.State.GROUND and not abriendo:      # en la presentación se rueda: no se guarda nada
 		for i in act.controles.size():
 			var c := _control(i)
 			var d: Vector3 = (c[0] as Vector3) - p
@@ -682,7 +682,7 @@ func _mando_cine(i: InputIntent, _f: int) -> void:
 	i.jump_held = false
 	var fl := int(_mc.get("flick", 0))
 	if fl > 0 and player.state == PlayerController.State.AIR:
-		i.flick = Vector2(0, 1)
+		i.flick = _mc.get("flick_dir", Vector2(0, 1))        # hacia dónde gira: adelante (mortal), a un lado (lateral) o atrás
 		_mc["flick"] = fl - 1
 	var sa := int(_mc.get("salta", 0))
 	if sa > 0:

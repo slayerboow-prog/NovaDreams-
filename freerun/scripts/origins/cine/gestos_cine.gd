@@ -9,6 +9,7 @@ var gira := 0.0             # hacia dónde se vuelve, en radianes (positivo, a s
 var mano := 0               # con qué gesticula: 0 derecha · 1 izquierda · 2 las dos
 var escucha := 0.0          # 0..1: atiende a quien habla
 var senala: Variant = null  # punto (en el mundo) que señala con el brazo
+var toca: Variant = null    # punto (en el mundo) adonde lleva el puño cerrado: para chocarlo con el de otro
 var fase := 0.0             # para que dos actores no se muevan a la vez
 var vigor := 1.0            # su manera de ser: cuánto abre los gestos…
 var ritmo := 1.0            # …y a qué velocidad los hace
@@ -20,8 +21,10 @@ var _h := 0.0
 var _g := 0.0
 var _e := 0.0
 var _s := 0.0
+var _tc := 0.0
 var _t := 0.0
 var _b := {}
+var _toca_en := Vector3.ZERO
 
 func _huesos(sk: Skeleton3D) -> bool:
 	if not _b.is_empty():
@@ -48,6 +51,7 @@ func _process_modification() -> void:
 	_g = lerpf(_g, gira, 1.0 - exp(-dt * 3.2))
 	_e = lerpf(_e, escucha, 1.0 - exp(-dt * 3.0))
 	_s = lerpf(_s, 1.0 if senala != null else 0.0, 1.0 - exp(-dt * 4.0))
+	_tc = lerpf(_tc, 1.0 if toca != null else 0.0, 1.0 - exp(-dt * (11.0 if toca != null else 5.0)))
 	# los ejes del cuerpo, sacados de la postura: a su derecha, arriba y al frente
 	var hd := sk.get_bone_global_pose(int(_b.upperarm_r)).origin
 	var hi := sk.get_bone_global_pose(int(_b.upperarm_l)).origin
@@ -96,6 +100,12 @@ func _process_modification() -> void:
 			var a := (sk.global_transform.affine_inverse() * (senala as Vector3)) - hom
 			meta = meta.lerp(hom + a.normalized() * hombros * 4.0, _s)        # más lejos de lo que llega: el brazo, estirado
 			w = maxf(w, _s)
+		if (toca != null or _tc > 0.01) and usa:
+			if toca != null:
+				_toca_en = sk.global_transform.affine_inverse() * (toca as Vector3)
+			meta = meta.lerp(_toca_en, _tc)                                   # el puño va justo a ese punto
+			polo = polo.lerp(-Vector3.UP * 1.0 + der * sg * 0.5, _tc)
+			w = maxf(w, _tc)
 		# las manos en la cintura mientras escucha; o una mano a la barbilla, pensando
 		if _p > 0.01 and _s < 0.5:
 			var cint := pelvis + der * sg * hombros * 0.52 + Vector3.UP * hombros * 0.22 + frente * hombros * 0.10
@@ -103,7 +113,7 @@ func _process_modification() -> void:
 			polo = polo.lerp(der * sg * 1.0 - frente * 0.9, _p)
 			w = maxf(w, _p * 0.95)
 		_brazo(sk, lado, meta, w, polo)
-		_dedos(sk, lado, w, senala != null and usa)
+		_dedos(sk, lado, w, senala != null and usa, _tc if usa else 0.0)
 
 func _gira(sk: Skeleton3D, hueso: String, eje: Vector3, ang: float) -> void:
 	if absf(ang) < 0.0005:
@@ -146,7 +156,7 @@ func _brazo(sk: Skeleton3D, lado: String, meta: Vector3, w: float, polo: Vector3
 	sk.set_bone_global_pose(il, gl)
 
 ## Los dedos: sueltos y un poco recogidos en reposo, abiertos al gesticular; al señalar, el índice recto y los demás cerrados
-func _dedos(sk: Skeleton3D, lado: String, abre: float, apunta: bool) -> void:
+func _dedos(sk: Skeleton3D, lado: String, abre: float, apunta: bool, puno := 0.0) -> void:
 	var i1 := int(_b["index_01_" + lado])
 	var p1 := int(_b["pinky_01_" + lado])
 	var pg := int(_b["thumb_02_" + lado])
@@ -167,6 +177,7 @@ func _dedos(sk: Skeleton3D, lado: String, abre: float, apunta: bool) -> void:
 		var cierra := lerpf(0.26, 0.07 + 0.05 * sin(_t * 2.1 + n), clampf(abre, 0.0, 1.0)) + 0.03 * n
 		if apunta:
 			cierra = lerpf(cierra, 0.02 if d == "index" else 0.45, _s)
+		cierra = lerpf(cierra, 0.52, puno)                                   # el puño, cerrado
 		for k in 3:
 			var ib := int(_b["%s_0%d_%s" % [d, k + 1, lado]])
 			if ib < 0:

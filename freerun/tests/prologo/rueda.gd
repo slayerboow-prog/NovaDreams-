@@ -42,11 +42,19 @@ func _ready() -> void:
 	var parado := 0
 	var cp: Vector3 = run.cp[0]
 	var otras := ""
+	var trucos: Array = []
+	pl.landed.connect(func(r: Dictionary) -> void:
+		if run.abriendo and not (r.get("trick", {}) as Dictionary).is_empty():
+			trucos.append(String((r.trick as Dictionary).get("name", "?")) + ":" + String(r.get("quality", ""))))
+	var congelado_s := false
+	var caidas0 := run.falls
 	var dicho_antes := false
 	while run.abriendo and f < 60 * 240:
 		await get_tree().physics_frame
 		f += 1
 		aire = aire or (pl.state == PlayerController.State.AIR and Engine.time_scale < 0.2)
+		if Engine.time_scale < 0.2 and is_instance_valid(run.sebas) and not pro._ficha.is_empty() and String(pro._ficha[0]).begins_with("SEBAS"):
+			congelado_s = congelado_s or run.sebas.cuerpo.global_position.y - run.act.position.y > -0.5      # el terrado donde cae está a -0,79
 		lejos = maxf(lejos, Vector2(pl.global_position.x - cp.x, pl.global_position.z - cp.z).length())
 		if run.abriendo and run.pelicula.activa and run.pelicula.nombre != Prologo.NOMBRE:
 			otras = run.pelicula.nombre
@@ -62,7 +70,11 @@ func _ready() -> void:
 	if entero:
 		check("Salen las tres frases de la leyenda, el Ancestral, el título, el lugar con la fecha y las dos fichas", int(v.get("leyenda", 0)) == 3 and v.has("ancestral") and v.has("cartel_ORIGINS") and v.has("lugar") and v.has("ficha_j") and v.has("ficha_s"), str(v.keys()))
 		check("La imagen se congela con Máximo en el aire", aire)
-		check("Nadie se sale del primer tejado durante la presentación", lejos < 16.0, "%.1f m" % lejos)
+		if run.act is DimAzoteas:
+			check("Compiten de verdad por las azoteas: saltos, trucos clavados y ninguna caída", pro.saltos >= 3 and trucos.size() >= 2 and str(trucos).contains("Sideflip") and run.falls == caidas0 and lejos > 55.0, "%d saltos, trucos %s, %.0f m" % [pro.saltos, str(trucos), lejos])
+			check("A Sebas también se le presenta en el aire, y al final chocan la mano y cruza una estrella fugaz", congelado_s and v.has("choque") and v.has("fugaz"), str(v.keys()))
+		else:
+			check("Nadie se sale del primer tejado durante la presentación", lejos < 16.0, "%.1f m" % lejos)
 	check("Sale el cartel del capítulo", v.has("cartel_" + String(run._capitulo()[1])), str(run._capitulo()))
 	check("Ninguna otra escena la pisa y lo primero de la misión no se dice antes de tiempo", otras == "" and not dicho_antes, otras)
 	await get_tree().physics_frame

@@ -32,6 +32,7 @@ SEBASTIÁN: Hablo en serio. A veces pienso que tiene que haber algo más. No sé
 MÁXIMO: Tienes una terraza.
 SEBASTIÁN: Tengo un balcón en el que solo cabe una silla. Y la silla está ocupada por otra silla.
 MÁXIMO: Sebas, son las nueve de la noche, hace buena temperatura y hoy pagas tú. ¿Qué más quieres?
+@ k_03b | escena | La estrella | mirando al cielo desde la antena
 SEBASTIÁN (pensativo): No lo sé. Mira, una estrella fugaz.
 MÁXIMO: Pide algo.
 SEBASTIÁN: Máximo… las estrellas fugaces pasan. Esa viene.

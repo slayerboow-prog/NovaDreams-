@@ -7,7 +7,7 @@ extends Control
 
 const NOMBRE := "prologo"
 const LEYENDA := ["Antes de que hubiera años que contar, alguien encendió las estrellas.", "Dicen que uno de ellos sigue ahí, dormido.", "Casi nadie lo cree."]
-const LEYENDA_DURA := [5.4, 4.4, 3.8]
+const LEYENDA_DURA := [5.0, 4.0, 3.6]
 const LUGAR := "BARCELONA"
 const FECHA := "29 de diciembre de 2026 · 18:40"
 const FICHAS := {"j": ["MÁXIMO", "", "«No mira abajo. Nunca.»"], "s": ["SEBASTIÁN «SEBAS»", "32 AÑOS", "«Paga las cenas.»"]}
@@ -37,6 +37,7 @@ var _negro_v := 1.2
 var _ley := ""
 var _ley_t := 0.0
 var _ley_d := 0.0
+var _ley_ant: Array = ["", 0.0, 0.0]
 var _lugar_t := -99.0                   # segundos desde que empezó a escribirse (-99: no está)
 var _lugar_sale := -1.0
 var _ficha: Array = []
@@ -50,6 +51,17 @@ var _gris_f := 0.0
 var _sub := ""
 var _sub_t := -1.0
 var _sub_d := 0.0
+var _cielo_a := 0.0                     # el cielo de estrellas de la leyenda: cuánto se ve
+var _cielo_quiere := 0.0
+var _cielo_t := 0.0
+var _pista: Array = []                  # la carrera: [punto del mundo, marca]
+var _pi := 0
+var _corre := false
+var _auto_antes := true
+var saltos := 0
+var _choque_en := Vector3.ZERO
+var _chocando := false
+var _chocado := false
 
 static func abre(r: SaltoRun, capitulo: Array, completo: bool) -> Prologo:
 	var p := Prologo.new()
@@ -106,7 +118,7 @@ func _empieza() -> void:
 		_negro_a = 1.0
 		P.append({"dura": 1.2, "de": arriba, "son": "cine_grave"})
 		for i in LEYENDA.size():
-			P.append({"dura": LEYENDA_DURA[i], "de": arriba, "hace": _leyenda.bind(LEYENDA[i], LEYENDA_DURA[i] - 0.5)})
+			P.append({"dura": LEYENDA_DURA[i] - 0.55, "de": arriba, "hace": _leyenda.bind(LEYENDA[i], LEYENDA_DURA[i])})
 		# el Ancestral, unos segundos, entre la tormenta; y otra vez negro
 		P.append({"dura": 7.5, "de": arriba, "son": "ancestral", "hace": _ancestral.bind(true)})
 		P.append({"dura": 1.3, "de": arriba, "hace": _ancestral.bind(false)})
@@ -118,36 +130,39 @@ func _empieza() -> void:
 				_a_negro(0.0, 0.55)
 				_lugar_t = -1.4
 				_lugar_sale = 6.6})
-		# Máximo: sale corriendo, salta y gira; la imagen se congela con él en el aire
-		var cam_j := func() -> Array:
-			var p := pe.j()
-			return [Vector3(p.x, j0.y, p.z) + f * 4.3 + d * 2.1 + Vector3.UP * 0.4, p + Vector3.UP * 1.0 + d * 0.95]
-		var corre := {"move": Vector2(0, 1), "sprint": true}
-		P.append({"dura": 1.05, "mm": 34.0, "mano": 0.02, "vivo": true, "de": cam_j, "charla": "p_01", "mando": corre, "hace": func() -> void:
-			_lugar_t = -99.0
-			_sebas(false)
-			_recoloca()})
-		P.append({"dura": 0.5, "mm": 34.0, "mano": 0.02, "vivo": true, "de": cam_j, "mando": {"move": Vector2(0, 1), "sprint": true, "salta": 16, "flick": 40}})
-		P.append({"dura": 3.6, "mm": [44.0, 48.0], "vivo": true, "de": cam_j, "lento": 0.05, "son": "estrella", "hace": _pon_ficha.bind("j", -1.0)})
-		P.append({"dura": 1.1, "mm": 34.0, "mano": 0.02, "vivo": true, "de": cam_j, "mando": {"move": Vector2(0, 0.6)}, "espera": true, "hace": _quita_ficha})
-		# los dos, andando por el terrado; y Sebas, el de detrás
-		var cam_dos := func() -> Array:
-			var m := pe.medio()
-			return [Vector3(m.x, j0.y, m.z) + f * 4.6 - d * 1.5 + Vector3.UP * 1.25, m + Vector3.UP * 1.25]
-		var cam_s := func() -> Array:
-			var p := pe.s()
-			return [Vector3(p.x, j0.y, p.z) + f * 3.3 + d * 0.5 + Vector3.UP * 1.3, p + Vector3.UP * 1.34 + d * 0.22]
-		var anda := {"move": Vector2(0, 0.42)}
-		P.append({"dura": 3.6, "mm": 35.0, "mano": 0.015, "vivo": true, "de": cam_dos, "charla": "p_02", "mando": anda, "espera": true, "hace": func() -> void:
-			_sebas(true)
-			_recoloca()})
-		P.append({"dura": 1.3, "mm": 66.0, "mano": 0.012, "vivo": true, "de": cam_s, "charla": "p_03", "mando": anda})
-		P.append({"dura": 3.6, "mm": [70.0, 74.0], "vivo": true, "de": cam_s, "lento": 0.05, "son": "estrella", "hace": _pon_ficha.bind("s", -1.0)})
-		P.append({"dura": 0.9, "mm": 66.0, "mano": 0.012, "vivo": true, "de": cam_s, "mando": anda, "espera": true, "hace": _quita_ficha})
-		# parados arriba, con la ciudad delante; y la cámara sube al cielo, que es adonde mira él
-		var cielo := func() -> Vector3: return pe.medio() + f * 60.0 + Vector3.UP * 38.0
-		P.append(pe.dos(4.2, 40.0, -1.0, 3.1, 0.5).merged({"charla": "p_04", "hace": _recoloca, "miran": cielo}))
-		P.append(pe.espaldas(9.5, [26.0, 18.0], 2.6, 3.2, 70.0, 46.0).merged({"espera": true, "miran": cielo}))
+		if run.act is DimAzoteas:
+			_montaje(P, pe, j0, f, d)
+		else:
+			# Máximo: sale corriendo, salta y gira; la imagen se congela con él en el aire
+			var cam_j := func() -> Array:
+				var p := pe.j()
+				return [Vector3(p.x, j0.y, p.z) + f * 4.3 + d * 2.1 + Vector3.UP * 0.4, p + Vector3.UP * 1.0 + d * 0.95]
+			var corre := {"move": Vector2(0, 1), "sprint": true}
+			P.append({"dura": 1.05, "mm": 34.0, "mano": 0.02, "vivo": true, "de": cam_j, "charla": "p_01", "mando": corre, "hace": func() -> void:
+				_lugar_t = -99.0
+				_sebas(false)
+				_recoloca()})
+			P.append({"dura": 0.5, "mm": 34.0, "mano": 0.02, "vivo": true, "de": cam_j, "mando": {"move": Vector2(0, 1), "sprint": true, "salta": 16, "flick": 40}})
+			P.append({"dura": 3.6, "mm": [44.0, 48.0], "vivo": true, "de": cam_j, "lento": 0.05, "son": "estrella", "hace": _pon_ficha.bind("j", -1.0)})
+			P.append({"dura": 1.1, "mm": 34.0, "mano": 0.02, "vivo": true, "de": cam_j, "mando": {"move": Vector2(0, 0.6)}, "espera": true, "hace": _quita_ficha})
+			# los dos, andando por el terrado; y Sebas, el de detrás
+			var cam_dos := func() -> Array:
+				var m := pe.medio()
+				return [Vector3(m.x, j0.y, m.z) + f * 4.6 - d * 1.5 + Vector3.UP * 1.25, m + Vector3.UP * 1.25]
+			var cam_s := func() -> Array:
+				var p := pe.s()
+				return [Vector3(p.x, j0.y, p.z) + f * 3.3 + d * 0.5 + Vector3.UP * 1.3, p + Vector3.UP * 1.34 + d * 0.22]
+			var anda := {"move": Vector2(0, 0.42)}
+			P.append({"dura": 3.6, "mm": 35.0, "mano": 0.015, "vivo": true, "de": cam_dos, "charla": "p_02", "mando": anda, "espera": true, "hace": func() -> void:
+				_sebas(true)
+				_recoloca()})
+			P.append({"dura": 1.3, "mm": 66.0, "mano": 0.012, "vivo": true, "de": cam_s, "charla": "p_03", "mando": anda})
+			P.append({"dura": 3.6, "mm": [70.0, 74.0], "vivo": true, "de": cam_s, "lento": 0.05, "son": "estrella", "hace": _pon_ficha.bind("s", -1.0)})
+			P.append({"dura": 0.9, "mm": 66.0, "mano": 0.012, "vivo": true, "de": cam_s, "mando": anda, "espera": true, "hace": _quita_ficha})
+			# parados arriba, con la ciudad delante; y la cámara sube al cielo, que es adonde mira él
+			var cielo := func() -> Vector3: return pe.medio() + f * 60.0 + Vector3.UP * 38.0
+			P.append(pe.dos(4.2, 40.0, -1.0, 3.1, 0.5).merged({"charla": "p_04", "hace": _recoloca, "miran": cielo}))
+			P.append(pe.espaldas(9.5, [26.0, 18.0], 2.6, 3.2, 70.0, 46.0).merged({"espera": true, "miran": cielo}))
 		P.append({"dura": 1.1, "de": arriba, "hace": _a_negro.bind(1.0, 0.0)})
 	else:
 		_negro = 1.0
@@ -166,8 +181,13 @@ func _fin() -> void:
 	run.charla.en_off = false
 	Engine.time_scale = 1.0
 	_quita_ficha()
+	_para_carrera()
+	_suelta_actos()
 	_sebas(true)
 	_ley = ""
+	_ley_ant = ["", 0.0, 0.0]
+	_cielo_quiere = 0.0
+	_cielo_a = 0.0
 	_lugar_t = -99.0
 	_sub_t = -1.0
 	_ancestral(false)
@@ -201,6 +221,8 @@ func _a_negro(cuanto: float, en: float) -> void:
 		_negro_v = 1.0 / en
 
 func _leyenda(texto: String, dura: float) -> void:
+	_cielo_quiere = 1.0
+	_ley_ant = [_ley, _ley_t, _ley_d]                 # la anterior acaba de irse mientras entra esta
 	_ley = texto
 	_ley_t = 0.0
 	_ley_d = dura
@@ -222,8 +244,8 @@ func _pon_ficha(quien: String, lado: float) -> void:
 	_ficha = FICHAS[quien]
 	_ficha_t = 0.0
 	_ficha_lado = lado
-	_flash = 1.0
-	_gris_a = 1.0
+	_flash = 0.7
+	_gris_a = 0.55
 	vistos["ficha_" + quien] = true
 
 func _quita_ficha() -> void:
@@ -231,8 +253,201 @@ func _quita_ficha() -> void:
 	_gris_a = 0.0
 	Engine.time_scale = 1.0
 
+# ------------------------------------------------------------------ la carrera por las azoteas
+## Los dos compiten de terrado en terrado, de verdad (corre el atleta, con sus saltos y sus trucos, y Sebas detrás haciendo
+## lo mismo). Cada salto, desde un sitio distinto; en el aire, la imagen se congela y sale quién es cada uno. Tras el último
+## salto chocan la mano y echan a andar hacia el atardecer.
+func _montaje(P: Array, pe: Pelicula, j0: Vector3, f: Vector3, d: Vector3) -> void:
+	var ar := Vector3.UP
+	var o: Vector3 = run.act.position
+	for q: Array in (run.act as DimAzoteas).pista_presentacion():
+		_pista.append([o + (q[0] as Vector3), String(q[1])])
+	var zj := func() -> float: return (pe.j() - o).z
+	var zs := func() -> float: return (pe.s() - o).z
+	# la salida: a ras de suelo, por delante, vienen los dos hacia la cámara
+	P.append({"hasta": func() -> bool: return zj.call() < -8.4, "tope": 5.0, "mm": 30.0, "mano": 0.03, "vivo": true, "de": func() -> Array:
+			var p := pe.j()
+			return [Vector3(p.x, j0.y, p.z) + f * 5.2 + d * 2.0 + ar * 0.45, pe.medio() + ar * 1.0],
+		"hace": func() -> void:
+			_lugar_t = -99.0
+			_arranca_carrera()})
+	# el murete, de lado: lo pasan con las manos, uno detrás de otro
+	P.append({"hasta": func() -> bool: return zj.call() < -16.7, "tope": 4.0, "mm": 26.0, "mano": 0.02, "vivo": true, "de": func() -> Array:
+			return [o + Vector3(4.8, 1.5, -15.5), pe.medio() + ar * 0.8]})
+	# el patio de luces, por detrás y a ras de suelo: vuelan sobre el hueco, contra el atardecer
+	P.append({"hasta": func() -> bool: return zj.call() < -25.6, "tope": 4.0, "mm": 30.0, "vivo": true, "de": func() -> Array:
+			return [o + Vector3(-3.4, 0.35, -14.6), pe.medio() + ar * 0.9]})
+	# el terrado alto: la cámara vuela por detrás y por encima de los dos
+	P.append({"hasta": func() -> bool: return zj.call() < -38.4, "tope": 5.0, "mm": 24.0, "mano": 0.02, "vivo": true, "de": func() -> Array:
+			var p := pe.j()
+			return [p - f * 6.5 - d * 3.2 + ar * 4.2, p + f * 5.0 + ar * 0.6]})
+	# la bajada: Máximo se tira girando al atardecer… y en mitad del mortal, la imagen se queda
+	var cam_mortal := func() -> Array: return _encuadra(o + Vector3(-2.9, 1.45, -36.2), pe.j() + ar * 0.75, 0.0, 0.88)
+	var cam_mortal_gira := func() -> Array: return _encuadra(o + Vector3(-2.9, 1.45, -36.2), pe.j() + ar * 0.75, pe._t * 0.11, 0.88)
+	P.append({"hasta": func() -> bool: return zj.call() < -40.8, "tope": 3.0, "mm": 34.0, "vivo": true, "charla": "p_01", "de": cam_mortal})
+	P.append({"dura": 3.4, "mm": [34.0, 46.0], "suave": "lin", "vivo": true, "de": cam_mortal_gira, "lento": 0.05, "son": "estrella", "hace": _pon_ficha.bind("j", -1.0)})
+	# desde abajo: cae clavado, y detrás llega Sebas girando también
+	P.append({"hasta": func() -> bool: return zj.call() < -46.2, "tope": 3.0, "mm": 32.0, "vivo": true, "charla": "p_02", "hace": _quita_ficha, "de": func() -> Array:
+			return [o + Vector3(3.6, 0.45, -48.6), pe.medio() + ar * 0.9]})
+	# de perfil, a la carrera
+	P.append({"hasta": func() -> bool: return zj.call() < -56.7, "tope": 2.5, "mm": 30.0, "mano": 0.03, "vivo": true, "de": func() -> Array:
+			var m := pe.medio()
+			return [Vector3(m.x, o.y - 0.38, m.z) + d * 5.0 + ar * 0.7 - f * 1.2, m + ar * 1.0]})
+	# el salto del callejón, el grande: despacio, Máximo en doble lateral sobre el vacío, contra el atardecer
+	P.append({"hasta": func() -> bool: return zj.call() < -60.55, "tope": 6.0, "lento": 0.3, "mm": [24.0, 32.0], "vivo": true, "son": "cine_grave", "de": func() -> Array:
+			return [o + Vector3(-4.4, 0.55, -53.2), pe.j() + ar * 0.9]})
+	# y por delante y desde abajo llega Sebas, en pleno mortal lateral: ahí se queda él
+	var cam_sebas := func() -> Array: return _encuadra(o + Vector3(3.3, -0.55, -65.6), pe.s() + ar * 0.8, 0.0, 0.88)
+	var cam_sebas_gira := func() -> Array: return _encuadra(o + Vector3(3.3, -0.55, -65.6), pe.s() + ar * 0.8, -pe._t * 0.10, 0.88)
+	P.append({"hasta": func() -> bool: return zs.call() < -58.0, "tope": 4.0, "lento": 0.3, "mm": 36.0, "vivo": true, "charla": "p_03", "de": cam_sebas})
+	P.append({"dura": 3.4, "mm": [36.0, 48.0], "suave": "lin", "vivo": true, "de": cam_sebas_gira, "lento": 0.05, "son": "estrella", "hace": _pon_ficha.bind("s", -1.0)})
+	P.append({"hasta": func() -> bool: return zs.call() < -62.4, "tope": 4.0, "lento": 0.45, "mm": [48.0, 40.0], "vivo": true, "hace": _quita_ficha, "de": func() -> Array:
+			return _encuadra(o + Vector3(3.3, -0.55, -65.6), pe.s() + ar * 0.8, -3.4 * 0.10, 0.88)})
+	# frenan, se vuelven el uno al otro y chocan el puño, a contraluz; la cámara no deja de acercarse
+	var cam_choque := func() -> Array:
+		var m := pe.medio()
+		var cerca := clampf(pe._t / 2.4, 0.0, 1.0) if _chocando else 0.0
+		return [m - f * (3.4 - 0.55 * cerca) - d * 0.35 + ar * (1.15 + 0.06 * cerca), m + ar * 1.22 + f * 1.0]
+	P.append({"hasta": func() -> bool: return not _corre, "tope": 3.0, "mm": 35.0, "mano": 0.02, "vivo": true, "de": cam_choque})
+	P.append({"dura": 0.5, "mm": 35.0, "vivo": true, "de": cam_choque, "hace": _encara})
+	P.append({"dura": 2.1, "mm": [35.0, 41.0], "suave": "lin", "mano": 0.008, "vivo": true, "de": cam_choque, "hace": _choque, "sigue": _choque_sigue})
+	# y echan a andar hacia el atardecer: la cámara va con ellos, por detrás
+	P.append({"dura": 4.6, "mm": [34.0, 30.0], "mano": 0.012, "vivo": true, "charla": "p_04", "mando": {"move": Vector2(0, 0.42)}, "hace": _suelta_actos, "de": func() -> Array:
+			var m := pe.medio()
+			return [m - f * 3.7 + d * 0.9 + ar * 1.35, m + f * 8.0 + ar * 1.3]})
+	# se paran, y la cámara sube al cielo: las estrellas parpadean y una cruza
+	var cielo := func() -> Vector3: return pe.medio() + f * 60.0 + ar * 38.0
+	P.append(pe.espaldas(10.5, [26.0, 18.0], 2.6, 3.2, 70.0, 46.0).merged({"espera": true, "miran": cielo, "hace": _fugaz}))
+
+## La cámara, desde `pos` (girada `giro` radianes alrededor de quien mira), encuadra a `c` dejándolo a un lado de la imagen
+## (`lado` metros a la derecha: el otro lado es para su nombre)
+func _encuadra(pos: Vector3, c: Vector3, giro: float, lado: float) -> Array:
+	var r := pos - c
+	var alto := r.y
+	r.y = 0.0
+	var donde := c + r.rotated(Vector3.UP, giro) + Vector3.UP * alto
+	var v := c - donde
+	v.y = 0.0
+	var der := v.normalized().cross(Vector3.UP)
+	return [donde, c - der * lado]
+
+func _arranca_carrera() -> void:
+	_recoloca()
+	_sebas(true)
+	_pi = 0
+	saltos = 0
+	if not _corre:
+		_auto_antes = Settings.parkour_auto
+	_corre = true
+	Settings.parkour_auto = true                     # en la película pasan los obstáculos como saben
+	run.toma_mando({"move": Vector2(0, 1), "sprint": true})
+
+func _para_carrera() -> void:
+	if _corre:
+		Settings.parkour_auto = _auto_antes
+	_corre = false
+
+## El piloto de la carrera: va de punto en punto, salta lo que hay que saltar y prepara el truco donde toca
+func _physics_process(_dt: float) -> void:
+	if not _corre or not activo or not is_instance_valid(run) or run._mc.is_empty():
+		return
+	var pl: PlayerController = run.player
+	var p := pl.global_position
+	while _pi < _pista.size():
+		var q: Vector3 = _pista[_pi][0]
+		var ant: Vector3 = _pista[_pi - 1][0] if _pi > 0 else (run.cp[0] as Vector3)
+		var dir := Vector2(q.x - ant.x, q.z - ant.z).normalized()
+		if Vector2(p.x - q.x, p.z - q.z).dot(dir) < -0.3:
+			break
+		var marca := String(_pista[_pi][1])
+		if marca != "":                                  # aquí se prepara el truco del salto que viene: "t" mortal, "l" lateral
+			run._mc["flick"] = 34
+			run._mc["flick_dir"] = Vector2(1, 0) if marca == "l" else Vector2(0, 1)
+		_pi += 1
+	if _pi >= _pista.size():
+		Settings.parkour_auto = _auto_antes
+		_corre = false
+		run._mc["move"] = Vector2.ZERO
+		run._mc["sprint"] = false
+		return
+	var meta: Vector3 = _pista[_pi][0]
+	var v := Vector2(meta.x - p.x, meta.z - p.z).normalized()
+	run._mc["move"] = Vector2(v.x, -v.y)
+	run._mc["sprint"] = true
+	if pl.is_on_floor() and int(run._mc.get("salta", 0)) == 0:
+		var esp := pl.get_world_3d().direct_space_state
+		var de := p + Vector3(v.x, 0, v.y) * 1.0
+		var q1 := PhysicsRayQueryParameters3D.create(de + Vector3.UP * 0.6, de + Vector3.DOWN * 1.9, 1)
+		q1.exclude = [pl.get_rid()]
+		var hueco := esp.intersect_ray(q1).is_empty()
+		var q2 := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.35, p + Vector3.UP * 0.35 + Vector3(v.x, 0, v.y) * 1.5, 1)
+		q2.exclude = [pl.get_rid()]
+		var q3 := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 1.45, p + Vector3.UP * 1.45 + Vector3(v.x, 0, v.y) * 2.2, 1)
+		q3.exclude = [pl.get_rid()]
+		var bajo := not esp.intersect_ray(q2).is_empty() and esp.intersect_ray(q3).is_empty()
+		if hueco or bajo:
+			run._mc["salta"] = 16
+			run._mc.erase("saltado")
+			saltos += 1
+
+## Se paran y se vuelven el uno hacia el otro, a un brazo de distancia
+func _encara() -> void:
+	_para_carrera()
+	if not is_instance_valid(run) or not is_instance_valid(run.sebas) or run.pelicula._acto_j == null:
+		return
+	var pj: Vector3 = run.player.global_position
+	var lado: Vector3 = run.sebas.cuerpo.global_position - pj
+	lado.y = 0.0
+	lado = lado.normalized() if lado.length() > 0.2 else Vector3.RIGHT
+	var fr := -run.player.global_transform.basis.z
+	fr.y = 0.0
+	fr = fr.normalized() if fr.length() > 0.01 else Vector3.FORWARD
+	var ps := pj + lado * 1.08
+	# tres cuartos: medio de frente el uno al otro, medio hacia donde iban
+	run.pelicula._acto_j.pon("idle_a", pj, (lado * 0.8 + fr * 0.6).normalized(), 0.3, true)
+	run.sebas.actua("idle_a", ps, (-lado * 0.8 + fr * 0.6).normalized(), 0.3, true)
+	_choque_en = (pj + ps) * 0.5 + Vector3.UP * 1.18 + fr * 0.22
+
+## Chocan el puño: cada uno lleva el suyo al mismo punto, entre los dos
+func _choque() -> void:
+	_chocando = true
+	_chocado = false
+	if is_instance_valid(run):
+		run.pelicula.choque = _choque_en
+	vistos["choque"] = true
+
+func _choque_sigue(u: float, _real: float) -> void:
+	if not is_instance_valid(run):
+		return
+	if u > 0.20 and not _chocado:                    # el golpe: un destello corto y el suelo que lo nota
+		_chocado = true
+		_flash = 0.32
+		run.son("choque_puno", ["slap", 0.9, 0.9])
+		run.tiembla(0.25, 0.18)
+	if u > 0.52:
+		run.pelicula.choque = null                   # y sueltan
+
+func _suelta_actos() -> void:
+	_chocando = false
+	if is_instance_valid(run):
+		run.pelicula.choque = null
+	if is_instance_valid(run) and run.pelicula._acto_j != null:
+		run.pelicula._acto_j.para(0.3)
+	if is_instance_valid(run) and is_instance_valid(run.sebas):
+		run.sebas.acto.para(0.3)
+
+## Una estrella fugaz cruza el cielo que están mirando
+func _fugaz() -> void:
+	if not is_inside_tree():
+		return
+	get_tree().create_timer(5.2).timeout.connect(func() -> void:
+		if activo and is_instance_valid(run) and is_instance_valid(run.act):
+			run.act.estrella_fugaz(Vector3(-0.50, 0.66, -0.62), Vector3(0.30, 0.42, -0.86), 1.3)
+			vistos["fugaz"] = true)
+
 # ------------------------------------------------------------------ el Ancestral, en su propio cielo
 func _ancestral(si: bool) -> void:
+	_cielo_quiere = 0.0
 	if not si:
 		_anc_a = 0.0
 		return
@@ -291,6 +506,13 @@ func _process(delta: float) -> void:
 		# con el tiempo casi parado, la frase de Sebas no se para con él
 		if is_instance_valid(run) and run.charla._id != "":
 			run.charla._t += dt - delta
+	_cielo_a = move_toward(_cielo_a, _cielo_quiere, dt * 0.7)
+	if _cielo_a > 0.0:
+		_cielo_t += dt
+	if String(_ley_ant[0]) != "":
+		_ley_ant[1] = float(_ley_ant[1]) + dt
+		if float(_ley_ant[1]) > float(_ley_ant[2]):
+			_ley_ant[0] = ""
 	if _ley != "":
 		_ley_t += dt
 		if _ley_t > _ley_d:
@@ -321,17 +543,53 @@ func _pinta() -> void:
 	var w := size.x
 	var h := size.y
 	var ci := _tinta
+	# --- las estrellas, sobre el negro: se van encendiendo con la primera frase, parpadean, y todo el cielo deriva despacio
+	if _cielo_a > 0.01:
+		var n := 150
+		for i in n:
+			var hx := fposmod(sin(i * 127.1) * 43758.5453, 1.0)
+			var hy := fposmod(sin(i * 311.7) * 24634.6345, 1.0)
+			var hz := fposmod(sin(i * 74.7) * 12741.3312, 1.0)
+			var nace := clampf((_cielo_t - hz * 5.5) / 1.2, 0.0, 1.0)                 # cada una se enciende a su tiempo
+			if nace <= 0.0:
+				continue
+			var prof := 0.35 + hz * 0.65                                               # las de delante se mueven más
+			var px := fposmod(hx + _cielo_t * 0.004 * prof, 1.0) * w
+			var py := fposmod(hy - _cielo_t * 0.0022 * prof, 1.0) * h
+			var guino := 0.55 + 0.45 * sin(_cielo_t * (1.3 + 4.2 * hx) + i * 1.7)
+			var al := _cielo_a * nace * guino * (0.35 + 0.65 * prof)
+			var rr := maxf(h * 0.0012 * (0.6 + prof * 1.5), 0.7)
+			ci.draw_circle(Vector2(px, py), rr, Color(0.86, 0.92, 1.0, al))
+			if prof > 0.86:                                                             # las más vivas llevan su destello
+				ci.draw_circle(Vector2(px, py), rr * 3.2, Color(0.6, 0.75, 1.0, al * 0.16))
+		# y una fugaz, a la segunda frase
+		var uf := (_cielo_t - 8.4) / 1.1
+		if uf > 0.0 and uf < 1.0:
+			var a0 := Vector2(w * 0.68, h * 0.16)
+			var a1 := Vector2(w * 0.38, h * 0.34)
+			var cab := a0.lerp(a1, uf)
+			var col := a0.lerp(a1, maxf(uf - 0.22, 0.0))
+			var af := sin(uf * PI) * _cielo_a
+			ci.draw_line(col, cab, Color(1.0, 0.95, 0.85, af * 0.5), maxf(h * 0.0022, 1.0))
+			ci.draw_line(col.lerp(cab, 0.6), cab, Color(1.0, 0.97, 0.9, af), maxf(h * 0.0032, 1.5))
+			ci.draw_circle(cab, h * 0.0042, Color(1, 1, 1, af))
 	# --- la leyenda: letras claras sobre negro, que llegan despacio, se quedan y se van
-	if _ley != "":
-		var a := clampf(_ley_t / 1.1, 0.0, 1.0) * clampf((_ley_d - _ley_t) / 0.9, 0.0, 1.0)
+	for q: Array in [[String(_ley_ant[0]), float(_ley_ant[1]), float(_ley_ant[2])], [_ley, _ley_t, _ley_d]]:
+		var texto: String = q[0]
+		if texto == "":
+			continue
+		var lt: float = q[1]
+		var ld: float = q[2]
+		var a := clampf(lt / 1.1, 0.0, 1.0) * clampf((ld - lt) / 0.9, 0.0, 1.0)
 		var fs := int(clampf(h * 0.054, 16.0, 72.0))
 		var f := HudEstilo.recta(fs, 0.06, 400)
 		var ancho := minf(w * 0.72, h * 1.5)
-		var alto := f.get_multiline_string_size(_ley, HORIZONTAL_ALIGNMENT_CENTER, ancho, fs).y
-		var sube := (1.0 - _sale(_ley_t / 1.6)) * h * 0.012
-		ci.draw_multiline_string(f, Vector2((w - ancho) * 0.5, h * 0.5 - alto * 0.5 + fs * 0.8 + sube), _ley, HORIZONTAL_ALIGNMENT_CENTER, ancho, fs, -1, Color(HUESO, a))
-		var raya := w * 0.035 * _sale(_ley_t / 1.4)
-		ci.draw_line(Vector2(w * 0.5 - raya, h * 0.5 + alto * 0.5 + fs * 0.9), Vector2(w * 0.5 + raya, h * 0.5 + alto * 0.5 + fs * 0.9), Color(ORO, a * 0.7), maxf(h * 0.002, 1.0))
+		var alto := f.get_multiline_string_size(texto, HORIZONTAL_ALIGNMENT_CENTER, ancho, fs).y
+		# no se queda quieta: sube muy despacio mientras está en pantalla
+		var sube := (0.5 - lt / maxf(ld, 0.1)) * h * 0.022
+		ci.draw_multiline_string(f, Vector2((w - ancho) * 0.5, h * 0.5 - alto * 0.5 + fs * 0.8 + sube), texto, HORIZONTAL_ALIGNMENT_CENTER, ancho, fs, -1, Color(HUESO, a))
+		var raya := w * 0.035 * _sale(lt / 1.4)
+		ci.draw_line(Vector2(w * 0.5 - raya, h * 0.5 + alto * 0.5 + fs * 0.9 + sube), Vector2(w * 0.5 + raya, h * 0.5 + alto * 0.5 + fs * 0.9 + sube), Color(ORO, a * 0.7), maxf(h * 0.002, 1.0))
 	# --- el lugar y la fecha: se escriben letra a letra, abajo a la izquierda, junto a una raya de oro
 	if _lugar_t > 0.0:
 		var a2 := clampf(_lugar_t / 0.3, 0.0, 1.0) * (clampf((_lugar_sale + 1.0 - _lugar_t) / 0.8, 0.0, 1.0) if _lugar_sale > 0.0 else 1.0)
