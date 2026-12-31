@@ -251,3 +251,9 @@ Se generan con `tools/barcelona/centro/zona.sh` (colas en `cola2.sh`, `cola3.sh`
 - Donde el mapa oficial no dibuja bordillo (calles tipo del Eixample) la acera se deduce del ancho real entre fachadas: un cuarto a cada lado, hasta 5 m. Es una estimación, no un dato.
 - Doble comprobación obligatoria antes de dar por buena una zona: `centro/calles.sh` dibuja el plano sobre la foto aérea y `revisa_calles.py` mide coincidencia con el bordillo oficial y fachadas sin acera (Eixample 0,0 %, Sant Pau 0,3 %, Cerdanyola 1,1 %).
 - Farolas: de pie, separadas al menos 24 m; de pared, solo en calle estrecha.
+
+### Peso: menos cosas repetidas
+
+- Farolas: ver arriba. Terrazas en uno de cada dos bares y con dos sillas por mesa; macetas en uno de cada tres comercios.
+- Patios de manzana con fachada sencilla (`eixample.patio`), y del tercer piso para arriba marcos de ventana planos. La fachada de la calle no cambia hasta el tercero.
+- Medido en el mismo trozo de Passeig de Gràcia: 2,24 → 1,53 millones de triángulos (−32 %); por imagen, en dos puntos, −17 % y −18 %. En iPhone, sin medir. `pesa.py <zona>` dice qué pesa.

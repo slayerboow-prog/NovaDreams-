@@ -296,7 +296,7 @@ def rompe(x, y, z, t, clase, giro): ROM[sec(x, z)].append([round(q, 3) for q in 
 est = collections.Counter()
 CU = [(-1,-1,-1),(1,-1,-1),(1,1,-1),(-1,1,-1),(-1,-1,1),(1,-1,1),(1,1,1),(-1,1,1)]
 CI = [(0,2,1),(0,3,2),(4,5,6),(4,6,7),(0,1,5),(0,5,4),(3,6,2),(3,7,6),(0,4,7),(0,7,3),(1,2,6),(1,6,5)]
-def caja(capa, niv, mat, c, t, u, col=(1,1,1), choca=False, ver=True, n=None):
+def caja(capa, niv, mat, c, t, u, col=(1,1,1), choca=False, ver=True, n=None, sin=()):
     """Caja: centro, tamaño (a lo largo de u, alto, a lo ancho), u = dirección horizontal unitaria."""
     ux, uz = u; s = sec(c[0], c[2]); hx, hy, hz = t[0]/2, t[1]/2, t[2]/2
     if ver:
@@ -306,6 +306,7 @@ def caja(capa, niv, mat, c, t, u, col=(1,1,1), choca=False, ver=True, n=None):
             f = 1 if -uz*n[0]+ux*n[1] > 0 else -1; fr = [t_ for t_ in CI if all(CU[i][2] == f for i in t_)]
             ci = fr if t[2] <= .085 else [t_ for t_ in CI if not all(CU[i][2] == -f for i in t_)]
         elif niv == 'fino': ci = [t_ for t_ in CI if len({CU[i][1] for i in t_}) > 1]
+        if sin: ci = [t_ for t_ in ci if not any(all(CU[i][1] == q_ for i in t_) for q_ in sin)]      # caras de arriba (1) o de abajo (-1) que quedan tapadas
         add((s, capa, niv, mat), vs, ci, col)
     if choca: COL[s]['cajas'].append([capa]+[round(q, 3) for q in (*c, *t, math.atan2(-uz, ux))])
 caja0 = caja
@@ -761,6 +762,9 @@ for v in sorted(base0, key=lambda v: -v[0].area):
         if sum(math.dist(a, b) for a, b in zip(*(lambda c: (c[:-1], c[1:]))(next(anillos(v[0])))) if tope(np.array([(a+b)/2+np.array([(b-a)[1], -(b-a)[0]])/math.dist(a, b)*k for k in (1.2, 4)])).max() < v[8]+1) > 7: AOB.append(v)
 for v in AOB: v[2] = max(3, int(round(v[2]/PLANTA)))*PLANTA
 bt = STRtree([v[0] for v in base0]); topes = np.array([v[8]+v[2] for v in base0]); AOI = {id(v) for v in AOB}; print('edificios por dentro', len(AB))
+PATIOS = None
+if VIALS:      # patios de manzana: lo que queda dentro de las casas sin salida ancha a la calle
+    _mz = unary_union([v[0] for v in base0]).buffer(3.2, join_style='mitre').buffer(-3.2, join_style='mitre'); _mz = unary_union([Polygon(p.exterior) for p in piezas(_mz, 30)]); PATIOS = _mz.difference(unary_union([v[0].buffer(.02) for v in base0])); shapely.prepare(PATIOS); print('patios de manzana m2', round(PATIOS.area))
 SOLO_BAJO = False; import eixample, iconos; _YO = sys.modules[__name__]
 FIESTA = [(.85,.16,.12),(.95,.72,.12),(.12,.42,.62),(.20,.55,.28),(.92,.45,.12)]
 for v in base0+alto_v:
@@ -816,7 +820,7 @@ for v in base0+alto_v:
                     for d in (2, 3, 4, 6):
                         if tope(((A_+B_)/2+n*d)[None])[0] > yv+2: lib = d-.5; break
                     if TP: hitos.vanos(A_, u, n, l, yv, top, arco, caja, col, est)
-                    elif VIALS and not monu and id(v) not in MODERNOS and not hito_: SOLO_BAJO = True; fachada(v, A_, B_, u, n, l, gy, yv, top, col, mat, lib); SOLO_BAJO = False; eixample.fachada(_YO, v, A_, B_, u, n, l, gy, yv, top, col, mat, lib, nom_v)
+                    elif VIALS and not monu and id(v) not in MODERNOS and not hito_: PAT_ = PATIOS is not None and PATIOS.contains(Point((A_+B_)/2+n*1.2)); SOLO_BAJO = True; None if PAT_ else fachada(v, A_, B_, u, n, l, gy, yv, top, col, mat, lib); SOLO_BAJO = False; eixample.patio(_YO, v, A_, B_, u, n, l, gy, yv, top, col, mat, lib) if PAT_ else eixample.fachada(_YO, v, A_, B_, u, n, l, gy, yv, top, col, mat, lib, nom_v)
                     else: fachada(v, A_, B_, u, n, l, gy, yv, top, col, mat, lib)
                     if yv-gy < .8 and lib > 4 and not TP: frentes.append((A_, B_, u, n, l, gy, lib))
                 if rh == 0 and top-max(yb, cerca if cerca < top-.02 else yb) > 1.2 and l > .8:
@@ -843,7 +847,7 @@ for v in base0:
         w = (1.0, 0.0) if v[7] % 2 else (0.0, 1.0); P_ = [(q[0]+w[0]*s*1.9, q[1]+w[1]*s*1.9) for s in (-1, 1)]
         for c in P_: caja('estimado', 'detalle', 'hierro', (c[0], top+1.14, c[1]), (.07, 2.28, .07), u, choca=True)
         cable('estimado', P_[0], P_[1], top+2.25, r=.025); est['tendederos'] += 1
-    for _ in range(min(4, int(a//40)+1)):
+    for _ in range(min(2 if VIALS else 4, int(a//40)+1)):
         if q := sitio(.8):
             hh = random.choice((.9, 1.3, 1.8)); caja('estimado', 'detalle', 'ladrillo', (q[0], top+hh/2, q[1]), (.6, hh, .9), u, (1,1,1), True); caja('estimado', 'detalle', 'piedra', (q[0], top+hh+.05, q[1]), (.8, .1, 1.1), u, (1,1,1), True); est['chimeneas'] += 1
 # --- suelo, calzadas y bordillos
@@ -864,13 +868,14 @@ if VIALS:      # barrio con tráfico: calzadas con sus carriles reales (vials.py
 import subsol
 from shapely.prepared import prep as _prep
 _A = sys.modules[__name__]; _LI = _prep(libre.buffer(-2.6)); _ZB = _prep(zona.buffer(-6)); tierra = lambda x, z: _ZB.contains(Point(x, z)) and _LI.contains(Point(x, z)); lin_s = []
+m_ = OC.buffer(2.6) if VIALS else None      # una sola vez: dentro del bucle dejaba la zona parada
 for l_, _ in EJES:
     d_ = deforma(l_, 4)
     for g_ in (d_.geoms if hasattr(d_, 'geoms') else [d_]):
         if g_.geom_type != 'LineString' or g_.length < 8: continue
         o_ = g_.parallel_offset(4.5, 'left')
         if VIALS:       # la galería va bajo la acera, para que las bocas no queden en medio de la calzada
-            m_ = OC.buffer(2.6); of_ = [g_] if CZ.intersection(g_).length < .15*g_.length else []; of_ += [g_.parallel_offset(k_, l__) for k_ in (4.5, 6.5, 8.5, 10.5, 13, 16) for l__ in ('left', 'right')]
+            of_ = [g_] if CZ.intersection(g_).length < .15*g_.length else []; of_ += [g_.parallel_offset(k_, l__) for k_ in (4.5, 6.5, 8.5, 10.5, 13, 16) for l__ in ('left', 'right')]
             of_ = [q for q in of_ if not q.is_empty and q.length > .4*g_.length]; o_ = min(of_, key=lambda q: (q.intersection(CZ).length+1.5*q.intersection(m_).length)/q.length) if of_ else o_
         lin_s += [q for q in (o_.geoms if hasattr(o_, 'geoms') else [o_]) if q.geom_type == 'LineString' and q.length > 8]
 SUB = subsol.nueva(lin_s, zona, suelo, tierra, unary_union([OC.buffer(2.5), CZ.buffer(.4)]) if VIALS else OC.buffer(2.5), ncol=3, seps=(95, 75) if VIALS else (36, 27), maxcol=round(700*FA**.5), directo=1.45); POZ = SUB.pozos
@@ -1300,6 +1305,8 @@ PARA = [(.93,.90,.82),(.72,.16,.13),(.16,.36,.30),(.95,.75,.35)]
 for c, n, ti, lib, w, u in tiendas:
     c = np.array(c); n = np.array(n); u = np.array(u)
     if lib < 5: continue
+    ter_ = int(abs(c[0])*7+abs(c[1])*3)      # en las zonas de calles reales, una terraza de cada dos y macetas en uno de cada tres comercios
+    if VIALS and (ter_ % 2 if ti in (2, 5, 10, 11, 14, 16) else ter_ % 3): continue
     if ti == 3: mete('flores', c+n*.75+u*w*.2, .9, n, 0); mete('flores', c+n*.75-u*w*.45, .9, n, 0)
     elif ti == 6: mete('fruta', c+n*.75, .9, n, 0); mete('fruta', c+n*.75+u*1.95, .9, n, 0)
     elif ti in (2, 5, 10, 11, 14, 16):
@@ -1307,7 +1314,7 @@ for c, n, ti, lib, w, u in tiendas:
         for o in (-1.5, 1.5):
             q = c+n*2.3+u*o
             if mete('mesa', q, 1.05, n, .3, col=(1,1,1)):
-                for a in (0, 2.1, 4.2): g_ = np.array([math.cos(a+o), math.sin(a+o)]); pon('silla', *(q+g_*.68), -g_)
+                for a in ((0, 3.14) if VIALS else (0, 2.1, 4.2)): g_ = np.array([math.cos(a+o), math.sin(a+o)]); pon('silla', *(q+g_*.68), -g_)
                 if o < 0: x = q+u*1.5; pon('sombrilla', x[0], x[1], n, col=pc)
     else: mete(random.choice(('jardinera', 'pizarra', 'jardinera')), c+n*.7+u*(w/2+.1), .5, n, 0)
 COLO = [(.86,.87,.88),(.08,.09,.10),(.55,.57,.60),(.62,.08,.07),(.10,.20,.42),(.90,.88,.80),(.18,.30,.24),(.93,.75,.08)]
