@@ -783,6 +783,7 @@ func _on_touch(e: InputEventScreenTouch) -> void:
 			quick_action.emit(String(MENU_BTNS[mb][2]))
 		elif holo and holo.tapa(p):
 			role = "quick"      # el dedo cae en el cristal del panel: no mueve la cámara ni la palanca
+			holo.toque(p)      # y si hay una aplicación debajo, es suya
 		elif tb >= 0:
 			role = "quick"
 			_flash["top_i"] = 0.25

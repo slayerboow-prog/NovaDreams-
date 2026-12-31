@@ -15,6 +15,7 @@ var progress := {}      # nivel, XP, puntos y atributos del atleta (ver Progress
 var gems := 0           # moneda premium (para el pase de batalla; de momento solo se muestra)
 var coins := 0          # monedas ganadas jugando (tienda de equipaciones, sin dinero real)
 var shop := {}          # owned: equipaciones compradas · equipped · claimed: logros cobrados
+var movil := {}         # el teléfono: chats (contacto -> respuestas elegidas) y visto (contacto -> mensajes leídos)
 var _coin_frac := 0.0
 
 signal coins_changed
@@ -40,6 +41,7 @@ func load_data() -> void:
 	ghosts = _dict(cfg, "ghosts")
 	progress = _dict(cfg, "progress")
 	shop = _dict(cfg, "shop")
+	movil = _dict(cfg, "movil")
 	coins = _count(cfg, "coins")
 	gems = _count(cfg, "gems")
 	_fix_progress()
@@ -139,6 +141,10 @@ func add_stat(key: String, amount := 1) -> void:
 	stats[key] = stats.get(key, 0) + amount
 	_dirty = true
 
+## El móvil ha cambiado (un mensaje leído, una respuesta dada): se guardará con lo demás
+func cambia_movil() -> void:
+	_dirty = true
+
 func _cfg() -> ConfigFile:
 	var cfg := ConfigFile.new()
 	cfg.set_value("data", "records", records)
@@ -148,6 +154,7 @@ func _cfg() -> ConfigFile:
 	cfg.set_value("data", "coins", coins)
 	cfg.set_value("data", "gems", gems)
 	cfg.set_value("data", "shop", shop)
+	cfg.set_value("data", "movil", movil)
 	return cfg
 
 func save() -> void:

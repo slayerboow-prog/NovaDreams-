@@ -9,10 +9,10 @@ const AZUL := Color(0.35, 0.80, 1.0)
 const CLARO := Color(0.80, 0.95, 1.0)
 const ANDANDO := 4.2              # m/s: por encima de esto todavía corre y no puede sacarlo
 const PASO := 0.55                 # con el móvil fuera la palanca a fondo es andar: no se cierra por empujarla de más
-const COLS := 3
-const TW := 150.0                 # cada opción (px a 720 de alto): 74 px son 44 pt en el iPhone, tamaño de dedo
+const COLS := 4
+const TW := 132.0                 # cada opción (px a 720 de alto): 74 px son 44 pt en el iPhone, tamaño de dedo
 const TH := 74.0
-const GAP := 10.0
+const GAP := 8.0
 const MARGEN := 14.0
 const CABEZA := 62.0
 const HAZ := 70.0                 # alto mínimo del haz entre el móvil y el panel
@@ -30,6 +30,7 @@ var _luz3d: OmniLight3D
 var _luz: Control                 # lo que brilla (haz, halo): se suma a la imagen
 var _t := 0.0
 var _encoge := 1.0
+var apps := TelefonoApps.new()      # MÚSICA y MENSAJES: al abrir una, el cristal pasa a ser una pantalla vertical junto al personaje
 var _fijo := Rect2()
 var _hay_fijo := false
 var _sigue := false
@@ -82,6 +83,7 @@ func _puede() -> bool:
 func _process(dt: float) -> void:
 	if game == null: return
 	_t += dt
+	apps.avanza(dt)
 	var q := _menu()
 	var hay := _rig() != null and _rig().gestos != null
 	if q and not con_cuerpo:
@@ -160,6 +162,7 @@ func _saca() -> void:
 
 func _guarda() -> void:
 	con_cuerpo = false
+	apps.inicio()
 	var rig := _rig()
 	if rig and rig.gestos and String(rig.gestos.fijo[0] + rig.gestos.fijo[1]) == "g_movil_lado":      # si una escena ya ha puesto su gesto, no se lo quita
 		rig.gestos.haz("")
@@ -275,7 +278,7 @@ func _n() -> int:
 		for ac: String in ORDEN:
 			for i in game.ui.touch.MENU_BTNS.size():
 				if String(game.ui.touch.MENU_BTNS[i][2]) == ac: _ops.append(i)
-	return _ops.size() + 1      # las opciones y CERRAR
+	return _ops.size() + 3      # las opciones, MÚSICA, MENSAJES y CERRAR
 
 func _abre() -> float:
 	var u := smoothstep(0.15, 1.0, a)
@@ -283,6 +286,7 @@ func _abre() -> float:
 
 ## Dónde querría estar el panel: ENCIMA del teléfono y por encima de la cabeza, sin pisar los mandos ni los botones de arriba
 func _quiere() -> Rect2:
+	if apps.app != "": return _quiere_app()
 	var k := _k()
 	var filas := ceili(float(_n()) / float(COLS))
 	var ancho := (TW * float(COLS) + GAP * float(COLS - 1) + MARGEN * 2.0) * k
@@ -291,6 +295,16 @@ func _quiere() -> Rect2:
 	var x := clampf(_ancla.x + (-90.0 if _zurdo else 90.0) * k - ancho * 0.5, lo, maxf(lo, size.x * (0.92 if _zurdo else 0.725) - ancho))
 	var pie := minf(_ancla.y - HAZ * k, _cabeza.y - 14.0 * k)
 	return Rect2(x, maxf(14.0 * k, pie - alto), ancho, alto)
+
+## Con una aplicación abierta el cristal es una pantalla vertical, al lado libre del personaje y por encima del móvil
+func _quiere_app() -> Rect2:
+	var k := _base()
+	var x0 := size.x * 0.275 if _zurdo else _cabeza.x + 46.0 * k
+	var x1 := _cabeza.x - 46.0 * k if _zurdo else size.x * 0.725
+	var ancho := clampf(x1 - x0, 250.0 * k, 340.0 * k)
+	var pie := maxf(_ancla.y - 26.0 * k, 300.0 * k)
+	var alto := minf(pie - 14.0 * k, 330.0 * k)
+	return Rect2((x1 - ancho) if _zurdo else x0, pie - alto, ancho, alto)
 
 ## El panel: una vez abierto se queda quieto en la pantalla (se toca con el dedo); solo el haz sigue al móvil
 func panel() -> Rect2:
@@ -313,12 +327,27 @@ func fila_centro(i: int) -> Vector2:
 
 ## Opción bajo el dedo: su índice en el menú, SALIR o -1
 func fila_en(p: Vector2) -> int:
-	if not activo(): return -1
+	if not activo() or apps.app != "": return -1
 	var q := _xf().affine_inverse() * p
 	for i in _n():
 		if fila(i).grow(GAP * 0.5 * _k()).has_point(q):      # casillas contiguas: no hay franja que se trague el dedo
-			return _ops[i] if i < _ops.size() else SALIR
+			return _ops[i] if i < _ops.size() else (SALIR if i == _n() - 1 else -1)
 	return -1
+
+## Toque en el cristal que no es una opción del menú: las aplicaciones (abrir una desde el inicio, o lo que haya dentro)
+func toque(p: Vector2) -> void:
+	if not activo(): return
+	var q := _xf().affine_inverse() * p
+	var antes := apps.app
+	if apps.app == "":
+		for i in [_ops.size(), _ops.size() + 1]:
+			if fila(i).grow(GAP * 0.5 * _k()).has_point(q):
+				apps.abre("musica" if i == _ops.size() else "mensajes")
+	else:
+		apps.toque(q)
+	if (antes == "") != (apps.app == ""):      # cambia de forma: el cristal se recoloca
+		_hay_fijo = false
+		_encoge = 1.0
 
 ## ¿El dedo cae en el panel? (para que no mueva la cámara ni otro mando)
 func tapa(p: Vector2) -> bool:
@@ -357,13 +386,21 @@ func _draw() -> void:
 	# canto del cristal y reflejo: es una lámina con grosor, no un cartel
 	draw_polygon(PackedVector2Array([r.position + Vector2(r.size.x * 0.10, 2.0 * k), r.position + Vector2(r.size.x * 0.30, 2.0 * k), r.position + Vector2(r.size.x * 0.12, r.size.y - 2.0 * k), r.position + Vector2(8.0 * k, r.size.y - 2.0 * k), r.position + Vector2(8.0 * k, r.size.y * 0.55)]),
 		PackedColorArray([Color(1, 1, 1, 0.10 * al), Color(1, 1, 1, 0.03 * al), Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.05 * al)]))
-	draw_rect(Rect2(r.position + Vector2(10.0, 4.0) * k, Vector2(r.size.x - 34.0 * k, (CABEZA - 12.0) * k)), Color(0.01, 0.05, 0.14, 0.50 * al))      # más tinta tras el nombre
+	draw_rect(Rect2(r.position + Vector2(10.0, 4.0) * k, Vector2(r.size.x - 34.0 * k, ((CABEZA if apps.app == "" else TelefonoApps.CAB) - 12.0) * k)), Color(0.01, 0.05, 0.14, 0.50 * al))      # más tinta tras el nombre
 	for i in 9:      # líneas de barrido
 		var yy := r.position.y + fmod(float(i) * r.size.y / 9.0 + _t * 18.0 * k, r.size.y)
 		draw_line(Vector2(r.position.x + 8.0 * k, yy), Vector2(r.end.x - 8.0 * k, yy), Color(AZUL, 0.11 * al), 1.0)
 	var borde := pts.duplicate()
 	borde.append(pts[0])
 	draw_polyline(borde, Color(AZUL, 0.95 * al), 2.4 * k, true)
+	if apps.app == "":
+		_pinta_inicio(k, al, r, font, xf, tinta, gr)
+	else:
+		apps.pinta(self, r, _base(), al, _t)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+## La pantalla de inicio: el nombre del juego y las opciones
+func _pinta_inicio(k: float, al: float, r: Rect2, font: Font, xf: Transform2D, tinta: Color, gr: int) -> void:
 	# cabecera: el nombre grande, en cursiva y centrado, con el corredor pegado
 	var f1 := int(17.0 * k)
 	var f2 := int(34.0 * k)
@@ -382,11 +419,12 @@ func _draw() -> void:
 		PackedColorArray([Color(AZUL, 0.0), Color(CLARO, 0.9 * al), Color(AZUL, 0.0)]), 1.6 * k, true)
 	var tc: Node = game.ui.touch
 	var hot := int(tc._flash.get("menu_i", -1)) if tc._flash.has("menu_t") else -1
-	var fs := int(22.0 * k)
+	var fs := int(20.0 * k)
 	for i in _n():
 		var b := fila(i)
-		var ultimo := i >= _ops.size()
-		var on := not ultimo and _ops[i] == hot
+		var ultimo := i == _n() - 1
+		var propia := i - _ops.size() if (i >= _ops.size() and not ultimo) else -1      # 0 MÚSICA, 1 MENSAJES
+		var on := not ultimo and propia < 0 and _ops[i] == hot
 		var prim := i == 0
 		var caja := _cristal(b, 11.0 * k, 4.0 * k)
 		draw_colored_polygon(caja, Color(0.45, 0.85, 1.0, 0.70 * al) if on else (Color(0.10, 0.55, 0.95, 0.52 * al) if prim else Color(0.04, 0.15, 0.32, 0.46 * al)))
@@ -398,15 +436,22 @@ func _draw() -> void:
 		if ultimo:
 			draw_line(ci + Vector2(-10, -10) * k, ci + Vector2(10, 10) * k, col, 3.0 * k, true)
 			draw_line(ci + Vector2(10, -10) * k, ci + Vector2(-10, 10) * k, col, 3.0 * k, true)
+		elif propia >= 0:
+			TelefonoApps.icono(self, "nota" if propia == 0 else "chat", ci + Vector2(0, -1.0 * k), 14.0 * k, col)
+			var nuevos := TelefonoApps.sin_leer_total() if propia == 1 else 0
+			if nuevos > 0:      # mensajes sin leer
+				var pc := Vector2(b.end.x - 17.0 * k, b.position.y + 17.0 * k)
+				draw_circle(pc, 11.0 * k, Color(1.0, 0.35, 0.35, al))
+				var sn := str(mini(nuevos, 9))
+				draw_string(font, pc + Vector2(-font.get_string_size(sn, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15.0 * k)).x * 0.5, 5.5 * k), sn, HORIZONTAL_ALIGNMENT_LEFT, -1, int(15.0 * k), Color(1, 1, 1, al))
 		else:
 			Neon.trick_icon(self, String(tc.MENU_BTNS[_ops[i]][1]), ci, 17.0 * k, col)
-		var nom := "CERRAR" if ultimo else String(tc.MENU_BTNS[_ops[i]][0])
+		var nom: String = "CERRAR" if ultimo else (String(["MÚSICA", "MENSAJES"][propia]) if propia >= 0 else String(tc.MENU_BTNS[_ops[i]][0]))
 		if nom == "MOVIMIENTO": nom = "MOVIMIENTOS"
 		var wn := font.get_string_size(nom, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var pn := Vector2(b.get_center().x - wn * 0.5, b.end.y - 13.0 * k)
 		draw_string_outline(font, pn, nom, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, gr, tinta)
 		draw_string(font, pn, nom, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
-	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 ## Lo que es luz: el cono que sube de la pantalla del móvil, su destello y el halo del panel
 func _pinta_luz() -> void:
@@ -464,8 +509,9 @@ func _pinta_luz() -> void:
 	_luz.draw_polyline(PackedVector2Array([Vector2(r.position.x + g + l, r.end.y), Vector2(r.position.x + g, r.end.y), Vector2(r.position.x, r.end.y - g), Vector2(r.position.x, r.end.y - g - l)]), cc, 2.2 * k, true)
 	_luz.draw_polyline(PackedVector2Array([Vector2(r.position.x, r.position.y + c + l), Vector2(r.position.x, r.position.y + c), Vector2(r.position.x + c, r.position.y), Vector2(r.position.x + c + l, r.position.y)]), Color(cc, 0.55 * al), 1.8 * k, true)
 	_luz.draw_polyline(PackedVector2Array([Vector2(r.end.x, r.end.y - c - l), Vector2(r.end.x, r.end.y - c), Vector2(r.end.x - c, r.end.y), Vector2(r.end.x - c - l, r.end.y)]), Color(cc, 0.55 * al), 1.8 * k, true)
-	var b := _cristal(fila(0), 11.0 * k, 4.0 * k)      # la primera opción, encendida
-	b.append(b[0])
-	_luz.draw_polyline(b, Color(AZUL, 0.14 * al), 12.0 * k, true)
-	_luz.draw_polyline(b, Color(AZUL, 0.22 * al), 5.0 * k, true)
+	if apps.app == "":
+		var b := _cristal(fila(0), 11.0 * k, 4.0 * k)      # la primera opción, encendida
+		b.append(b[0])
+		_luz.draw_polyline(b, Color(AZUL, 0.14 * al), 12.0 * k, true)
+		_luz.draw_polyline(b, Color(AZUL, 0.22 * al), 5.0 * k, true)
 	_luz.draw_set_transform_matrix(Transform2D.IDENTITY)

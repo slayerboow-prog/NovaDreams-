@@ -247,6 +247,7 @@ func _run_all() -> void:
 	await t_poste_barra()
 	await t_agarres_de_verdad()
 	await t_gesture_layout()
+	t_movil()
 	await t_twist_zones()
 	await t_chutada_walls()
 	await t_double_presses()
@@ -4415,6 +4416,63 @@ func t_salto_arrows() -> void:
 ## Diseño del modo gestos (imagen de referencia): menú redondo arriba, MULTI y AGARRAR a la
 ## derecha, 8 trucos alrededor de SALTO y barra de habilidades abajo; nada se solapa ni se sale y
 ## cada botón responde.
+## El móvil del personaje: los guiones de MENSAJES están bien enlazados, lo respondido se guarda y se reconstruye,
+## y la canción elegida en MÚSICA es la que suena en la partida.
+func t_movil() -> void:
+	var era_movil: Dictionary = SaveData.movil.duplicate(true)
+	var era_radio := Settings.radio
+	var era_menu: bool = game.in_menu
+	SaveData.movil = {}
+	var mal := []
+	for id: String in TelefonoApps.ORDEN:
+		var c: Dictionary = TelefonoApps.CHATS[id]
+		if not c.nodos.has(c.inicio): mal.append("%s: falta el nodo de inicio" % id)
+		for n: String in c.nodos:
+			var nodo: Dictionary = c.nodos[n]
+			if (nodo.get("ellos", []) as Array).is_empty(): mal.append("%s/%s: nodo sin mensajes" % [id, n])
+			for t in nodo.get("ellos", []):
+				if String(t).length() > 90: mal.append("%s/%s: mensaje demasiado largo" % [id, n])
+			if (nodo.get("resp", []) as Array).size() > 3: mal.append("%s/%s: más de 3 respuestas no caben" % [id, n])
+			for r in nodo.get("resp", []):
+				if not c.nodos.has(String(r[1])): mal.append("%s/%s: respuesta a un nodo que no existe (%s)" % [id, n, r[1]])
+				if String(r[0]).length() > 30: mal.append("%s/%s: respuesta demasiado larga" % [id, n])
+	check("Móvil: los guiones de los mensajes están bien enlazados y caben", mal.is_empty(), "; ".join(mal))
+	var h := TelefonoApps.hilo("sebas")
+	check("Móvil: una conversación nueva trae sus mensajes sin leer y respuestas a elegir",
+		(h.burbujas as Array).size() == 2 and (h.resp as Array).size() == 2 and TelefonoApps.sin_leer("sebas") == 2, str(h))
+	var ap := TelefonoApps.new()
+	ap.contacto = "sebas"
+	ap._responde(1)
+	h = TelefonoApps.hilo("sebas")
+	var b: Array = h.burbujas
+	check("Móvil: la respuesta elegida se guarda y la conversación sigue por ahí",
+		b.size() == 5 and b[2][0] == true and String(b[2][1]) == "¿Qué entreno hoy?" and b[3][0] == false and int(h.recientes) == 2
+		and (SaveData.movil.get("chats", {}) as Dictionary).get("sebas", []) == [1], str(h))
+	ap._leido("sebas", int(h.ellos))
+	check("Móvil: lo leído deja de contar como nuevo", TelefonoApps.sin_leer("sebas") == 0 and TelefonoApps.sin_leer_total() > 0)
+	SaveData.movil = {"chats": {"sebas": [9, 0]}, "visto": 3}
+	h = TelefonoApps.hilo("sebas")
+	check("Móvil: un guardado que no encaja con el guion no rompe la conversación", (h.burbujas as Array).size() == 2 and TelefonoApps.sin_leer("sebas") == 2)
+	game.in_menu = false
+	Settings.radio = String(Musica.CANCIONES[0][0])
+	var q: Array = game.musica.toca()
+	var con_pista: bool = game.musica.pistas.has(Settings.radio)
+	check("Móvil: la canción elegida suena en la partida (también en el mundo libre)", not con_pista or (String(q[0]) == Settings.radio and float(q[1]) > 0.3), str(q))
+	Settings.radio = "-"
+	q = game.musica.toca()
+	check("Móvil: «sin música» calla la partida", float(q[1]) == 0.0, str(q))
+	game.in_menu = true
+	Settings.radio = String(Musica.CANCIONES[0][0])
+	check("Móvil: en el menú principal sigue sonando su música", String(game.musica.toca()[0]) == "menu")
+	var faltan := []
+	for c2 in Musica.CANCIONES:
+		if Musica.ruta(String(c2[0])) == "": faltan.append(String(c2[0]))
+		if not FileAccess.file_exists("res://web/musica/%s.mp3" % String(c2[0])) and DirAccess.dir_exists_absolute("res://web/musica"): faltan.append("web/" + String(c2[0]))
+	check("Móvil: cada canción de la lista tiene su archivo (y su copia para la web)", faltan.is_empty(), ", ".join(faltan))
+	game.in_menu = era_menu
+	Settings.radio = era_radio
+	SaveData.movil = era_movil
+
 func t_gesture_layout() -> void:
 	var touch: TouchControls = game.ui.touch
 	var old_mode := Settings.trick_controls

@@ -3,10 +3,18 @@ extends Node
 ## Música del juego: una pista para el menú y otra para la acción (Origins, Desafíos y Competitivo),
 ## con fundido entre ellas. Los archivos van en assets/music (menu / accion, .ogg o .mp3).
 ## Si solo hay una, es la canción de todo el juego: sigue sonando al entrar y salir de un modo, sin reiniciarse.
+## Desde el móvil del personaje el jugador puede elegir una canción (Settings.radio): suena en toda la partida, también en el mundo libre.
 
 const DIR := "res://assets/music/"
 const CREDITO := ""          # título y autor de la canción, para Ajustes → Audio
 const FUNDIDO := 1.6          # segundos de cruce
+
+## Las canciones del móvil: [archivo sin extensión, título, autor]. Para añadir una: el .ogg/.mp3 en assets/music,
+## su copia .mp3 en web/musica y una línea aquí.
+const CANCIONES := [
+	["menu", "TEMA DEL MENÚ", ""],
+	["accion", "TEMA DE ACCIÓN", ""],
+]
 
 ## EN LA WEB la música la pone el navegador (musica/menu.mp3 y musica/accion.mp3, junto a la página): se va leyendo a
 ## trozos. Con el reproductor del motor, cada canción se descomprimía entera (77 MB en el juego y otros tantos en el
@@ -20,7 +28,7 @@ const WEB := """
 		a.loop = true; a.preload = 'none'; a.setAttribute('playsinline', '');
 		p[n] = {a: a, g: null, v: 0, listo: false};
 	}
-	crea('menu'); crea('accion');
+	window.__frcrea = crea;
 	function toque() {
 		if (!x && C) {
 			x = new C();
@@ -69,14 +77,15 @@ func setup(g) -> void:
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval(WEB, true)
 		_web = JavaScriptBridge.get_interface("__frmus")
-		for n in ["menu", "accion"]:
-			pistas[n] = null
-			vol[n] = 0.0
+		for c in CANCIONES:
+			JavaScriptBridge.eval("window.__frcrea('%s')" % String(c[0]), true)
+			pistas[String(c[0])] = null
+			vol[String(c[0])] = 0.0
 		return
-	for n in ["menu", "accion"]:
-		var r := ruta(n)
+	for c in CANCIONES:
+		var r := ruta(String(c[0]))
 		if r != "":
-			poner(n, load(r))
+			poner(String(c[0]), load(r))
 
 ## La pista que suena para ese momento: la suya o, si falta, la única que hay.
 func pista(n: String) -> String:
@@ -108,9 +117,14 @@ func toca() -> Array:
 	elif ChallengePark.current != null and is_instance_valid(ChallengePark.current):
 		accion = true
 		en_juego = ChallengePark.current.running
+	var fuerza := (1.0 if en_juego else 0.55) * (0.4 if game.paused else 1.0)
+	if Settings.radio == "-":      # el jugador ha quitado la música
+		return ["", 0.0]
+	if Settings.radio != "" and pistas.has(Settings.radio):      # la canción que ha puesto en el móvil suena en toda la partida
+		return [Settings.radio, 0.9 * fuerza]
 	if not accion:
 		return ["", 0.0]
-	return ["accion", (1.0 if en_juego else 0.55) * (0.4 if game.paused else 1.0)]
+	return ["accion", fuerza]
 
 func _process(dt: float) -> void:
 	if game == null or pistas.is_empty():
