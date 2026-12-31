@@ -96,9 +96,18 @@ func levanta() -> void:
 		var a := az.randf() * TAU
 		var r := az.randf_range(9.0, 26.0)
 		precursores.append({"xz": Vector2(float(st.x) + cos(a) * r, float(st.z) + sin(a) * r), "puesto": false, "cogido": false, "nodo": null})
-	for st: Dictionary in sitios:
-		if String(st.nombre).contains("Generalitat"):
-			crater = Vector3(float(st.x), float(st.y), float(st.z))
+	# el cráter: en mitad de la Plaça Sant Jaume, entre el Palau de la Generalitat y la Casa de la Ciutat (los dos dan a ella;
+	# el punto de cada uno en el mapa es el edificio, no la plaza)
+	var fachadas: Array[Vector3] = []
+	for nombre: String in ["Palau de la Generalitat", "Casa de la Ciutat"]:
+		for st: Dictionary in sitios:
+			if String(st.nombre).contains(nombre):
+				fachadas.append(Vector3(float(st.x), float(st.y), float(st.z)))
+				break
+	if fachadas.size() == 2:
+		crater = fachadas[0].lerp(fachadas[1], 0.6) + Vector3(4.0, -1.2, 0.0)      # comprobado con rayos: 30 m de plaza libre alrededor
+	elif fachadas.size() == 1:
+		crater = fachadas[0]
 	env = BcnRun.ambiente()
 	sol(-BcnRun.SOL_TARDE, Color(1.0, 0.83, 0.60), 2.15)
 
@@ -161,7 +170,11 @@ func _andamio(pie: Vector3) -> void:
 	for i in n:
 		var e: Vector2 = esq[i % 4]
 		var y := pie.y + 1.0 * (i + 1)
-		o.b(pie.x + e.x - 1.05, y - 0.16, pie.z + e.y - 1.05, pie.x + e.x + 1.05, y, pie.z + e.y + 1.05, "madera" if i % 2 == 0 else "chapa", true)
+		# el primero sale más hacia la calle: se entra corriendo desde cualquier lado sin pasarlo por encima
+		var fx := 1.35 if i == 0 else 0.0
+		o.b(pie.x + e.x - 1.05 - fx, y - 0.16, pie.z + e.y - 1.05 - fx, pie.x + e.x + 1.05, y, pie.z + e.y + 1.05, "madera" if i % 2 == 0 else "chapa", true)
+		if i > 0:
+			_red(Vector3(pie.x + e.x, y, pie.z + e.y), signf(e.x), signf(e.y), minf(2.2, pie.y + float(n) + 0.55 - y))
 	alto_torre = pie.y + 1.0 * n + 1.0
 	for e: Vector2 in [Vector2(-2.3, -2.3), Vector2(2.3, -2.3), Vector2(2.3, 2.3), Vector2(-2.3, 2.3)]:
 		o.b(pie.x + e.x - 0.06, pie.y, pie.z + e.y - 0.06, pie.x + e.x + 0.06, alto_torre - 1.2, pie.z + e.y + 0.06, "metalp", false)
@@ -172,6 +185,33 @@ func _andamio(pie: Vector3) -> void:
 	o.b(pie.x + u.x - 1.92, alto_torre + 9.0, pie.z + u.y - 1.92, pie.x + u.x - 1.52, alto_torre + 9.3, pie.z + u.y - 1.52, "signo", false, DimObra.brillo(Color(1.0, 0.15, 0.1), 2.5))
 	o.acaba()
 	_pon_brazo(pie)
+
+## La red de obra de un descansillo, por sus dos lados de fuera. Además de no dejar caer a nadie, le dice al parkour automático
+## que detrás del descansillo no hay nada que cruzar: sin ella lo pasaba por encima de un salto y se iba a la calle.
+func _red(c: Vector3, sx: float, sz: float, alto: float) -> void:
+	var cuerpo := StaticBody3D.new()
+	cuerpo.add_to_group(&"sin_agarre")                 # es malla: ni se trepa, ni se corre por ella
+	add_child(cuerpo)
+	var tela := StandardMaterial3D.new()
+	tela.albedo_color = Color(0.16, 0.42, 0.26, 0.34)
+	tela.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	tela.cull_mode = BaseMaterial3D.CULL_DISABLED
+	tela.roughness = 1.0
+	for lado: Array in [[Vector3(c.x + sx * 1.08, c.y + alto * 0.5, c.z), Vector3(0.05, alto, 2.1)], [Vector3(c.x, c.y + alto * 0.5, c.z + sz * 1.08), Vector3(2.1, alto, 0.05)]]:
+		var cs := CollisionShape3D.new()
+		var bs := BoxShape3D.new()
+		bs.size = lado[1]
+		cs.shape = bs
+		cs.position = lado[0]
+		cuerpo.add_child(cs)
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = lado[1]
+		bm.material = tela
+		mi.mesh = bm
+		mi.position = lado[0]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cuerpo.add_child(mi)
 
 ## El brazo de la grúa: una pasarela larga que gira sobre la torre. Lleva encima a quien esté corriendo por ella.
 func _pon_brazo(pie: Vector3) -> void:
@@ -602,7 +642,7 @@ func vive(_dt: float, _p: Vector3, run: SaltoRun) -> void:
 							acto = 4))
 			4:
 				run.hud.objective("EL CRÁTER", "Ha caído en la Plaça Sant Jaume. La luz violeta marca el sitio")
-				if _cerca(_p, crater, 8.0):
+				if _cerca(_p, crater, 8.0) and _p.y < crater.y + 6.0:            # en la plaza, no desde un tejado
 					acto = 5
 					controles.append([_p, Vector3.FORWARD])
 					run.son("cubo", ["chime", 1.0, 0.6])

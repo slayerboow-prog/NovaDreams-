@@ -23,7 +23,7 @@ func _ready() -> void:
 		await get_tree().physics_frame
 	print("ANDAMIO en ", d.torre, " a ", d.torre.distance_to(d.llegada), " m de casa")
 	d.acto = 2
-	pl.global_position = d.torre + Vector3(-3.4, 0.3, -1.2)          # en la calle, al pie del primer descansillo
+	pl.global_position = d.torre + Vector3(-6.5, 0.4, -1.2)          # en la calle, con unos pasos hasta el primer descansillo
 	pl.velocity = Vector3.ZERO
 	game.router.scripted = _maneja
 	var f := 0
@@ -50,6 +50,6 @@ func _maneja(i: InputIntent, _x: int) -> void:
 	var meta := Vector3(d.torre.x + e.x, p.y, d.torre.z + e.y)
 	var dd := Vector2(meta.x - p.x, meta.z - p.z)
 	i.move = Vector2(dd.x, -dd.y).limit_length(1.0) if dd.length() > 0.15 else Vector2.ZERO
-	if pl.state == PlayerController.State.GROUND and dd.length() < 2.3 and dd.length() > 0.5 and k < 17:
+	if pl.state == PlayerController.State.GROUND and dd.length() < (3.3 if k == 0 else 2.3) and dd.length() > 0.5 and k < 17:
 		i.jump_pressed = true
 		_salta = 14

@@ -52,14 +52,7 @@ func _ready() -> void:
 		pl.respawn()
 	# --- TURISTAS
 	var st: Dictionary = ev.turistas.sitios[0]
-	var plaza: Vector3 = st.p
-	var dm := 70.0
-	for ab: Array in run.distrito.man.get("abiertos", []):
-		var q := Vector3(float(ab[0]), float(ab[1]), float(ab[2]))
-		var d := Vector2(q.x - (st.p as Vector3).x, q.z - (st.p as Vector3).z).length()
-		if d < dm:
-			dm = d
-			plaza = q
+	var plaza: Vector3 = st.p                         # ya es la plaza donde se ponen
 	al_suelo.call(plaza.x + 5.0, plaza.y + 1.0, plaza.z + 2.0)
 	var tope := 0
 	while ev.turistas.grupo.is_empty() and tope < 60 * 20:
@@ -94,6 +87,9 @@ func _ready() -> void:
 		ev.turistas._ha_caido({"quality": "crash", "trick": {"name": "mortal"}, "hard": true})
 		check("Si te caes, se corta la racha y no pagan", ev.turistas.racha == 0 and SaveData.coins == m1)
 		check("Escuchan al atleta de verdad (sus caídas y sus combos)", pl.landed.is_connected(ev.turistas._ha_caido) and game.combo.combo_banked.is_connected(ev.turistas._combo))
+	else:
+		for falta in 7:
+			check("Comprobación de turistas %d de 7, sin hacer: no hay grupo" % (falta + 1), false)
 	# --- EL LADRÓN
 	var ruta: Array = run.distrito.man.ruta
 	var rp: Array = ruta[120]

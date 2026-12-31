@@ -122,7 +122,7 @@ func _ready() -> void:
 		tope += 1
 		await get_tree().physics_frame
 	var noche := BcnDistrito.noche and d.acto == 4
-	va.call(d.crater + Vector3(2.0, 30.0, 2.0))
+	va.call(d.crater + Vector3(2.0, 1.5, 2.0))          # a pie de plaza
 	tope = 0
 	while d.acto < 6 and tope < 60 * 200:
 		tope += 1
@@ -175,6 +175,9 @@ func _ready() -> void:
 			print(("[OK]   " if q4[1] else "[FAIL] ") + q4[0])
 			if q4[1]: bien += 1
 			else: mal += 1
+	else:
+		print("[FAIL] Las 4 comprobaciones del capítulo 2 no se han podido hacer: no ha aparecido")
+		mal += 4
 	BcnDistrito.noche = false
 	if a.has("out"):
 		RenderingServer.render_loop_enabled = true

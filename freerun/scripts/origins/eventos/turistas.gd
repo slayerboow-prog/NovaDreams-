@@ -27,7 +27,7 @@ func monta(e: EventosCiudad) -> void:
 	ev = e
 	# los sitios con nombre del barrio, sin repetir los que caen en el mismo punto
 	for st: Dictionary in ev.distrito.man.get("sitios", []):
-		var p := Vector3(float(st.x), float(st.get("y", 0.0)), float(st.z))
+		var p := _plaza_de(Vector3(float(st.x), float(st.get("y", 0.0)), float(st.z)))
 		var hay := false
 		for q: Dictionary in sitios:
 			if (q.p as Vector3).distance_to(p) < 30.0:
@@ -79,9 +79,9 @@ func _quita() -> void:
 	grupo.clear()
 	en = -1
 
-func _pon(i: int) -> void:
-	var c: Vector3 = sitios[i].p
-	# están en la calle, no donde esté el atleta: en la plaza o el ensanche de calle más cercano al sitio
+## Dónde se ponen: en la calle, no dentro del edificio. La plaza o el ensanche más cercano al sitio; de ahí se mide si uno
+## está cerca (medido al edificio, en los sitios grandes no salían nunca).
+func _plaza_de(c: Vector3) -> Vector3:
 	var base := c
 	var dm := 70.0
 	for ab: Array in ev.distrito.man.get("abiertos", []):
@@ -90,6 +90,10 @@ func _pon(i: int) -> void:
 		if d < dm:
 			dm = d
 			base = q
+	return base
+
+func _pon(i: int) -> void:
+	var base: Vector3 = sitios[i].p
 	var esp := ev.jugador.get_world_3d().direct_space_state
 	var mejor: Variant = null
 	for k in 12:
