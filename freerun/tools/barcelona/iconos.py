@@ -243,3 +243,122 @@ def prepara(D):
         if n != 'casa milà': v[3] = 99.0
         v[9] = True
 def _ascensor(D, v): return v[0].area < 260 and _cerca(D, v[0], 41.3757525, 2.1492608, 3)      # el ascensor del mirador de Les Arenes
+# ---------------------------------------------------------------- segunda tanda: Sant Pau, Tibidabo, Palau de la Música, castillo y anilla olímpica
+def _recinto(D):
+    if not hasattr(D, 'SANTPAU'):
+        ps = [D.xz(p).buffer(0) for e in D.E if e.get('tags', {}).get('name') == 'Sant Pau Recinte Modernista' for p in D.polys(e)]; D.SANTPAU = unary_union(ps) if ps else Polygon()
+    return D.SANTPAU
+def aspecto(D, v, nom):
+    """Material y color propios de algunos edificios que sí llevan la fachada normal. None = el de siempre."""
+    r = _recinto(D)
+    if not r.is_empty and r.contains(v[0].centroid): return 'rajola', (1.0,.86,.74)
+    if nom.startswith('palau de la música'): return 'rajola', (1.0,.80,.66)
+    if v[5].get('building') == 'stadium' or 'estadi olímpic' in nom: return 'piedra', (.94,.84,.66)
+    return None
+def _coronas(D):
+    """Sant Pau: cúpulas de cerámica y torrecillas sobre los pabellones reales; en el más cercano a la entrada, la torre del reloj."""
+    r = _recinto(D)
+    if r.is_empty: return
+    B = [v for v in D.base0 if v[0].area > 220 and r.contains(v[0].centroid) and v[3] == 0]
+    if not B: return
+    sur = D.xz(Point(*D.plano(41.4113, 2.1744))); pr = min(B, key=lambda v: v[0].distance(sur))
+    for v in B:
+        c, d, L, w, W = ejes(v[0]); q = v[0].representative_point(); t = v[8]+v[2]; pp = v is pr; R = min(W*.24, 5.5); m = np.array(v[0].centroid.coords[0]) if v[0].buffer(-R).contains(v[0].centroid) else np.array([q.x, q.y])
+        if not v[0].buffer(-R*.6).contains(Point(m)): continue
+        k = K(D, m, d, w); i = v[7] % 3; C = ((.90,.62,.30), (.35,.58,.45), (.80,.40,.28))[i]
+        if pp:
+            k.bx('ladrillo', 0, 0, t, t+12, 6.4, 6.4, MAO); k.bx('piedra', 0, 0, t+12, t+12.8, 7.4, 7.4, PIE)
+            for s in (-1, 1): k.bx('pintada', 0, s*3.28, t+7.4, t+10.2, 2.8, .1, (.96,.95,.9), False); k.bx('pintada', 0, s*3.36, t+8.7, t+9.9, .14, .06, (.1,.1,.1), False); k.bx('pintada', .5, s*3.36, t+8.65, t+8.8, 1.0, .06, (.1,.1,.1), False)
+            k.ci('ladrillo', 0, 0, t+12.8, t+18, 2.4, 2.2, 8, MAO); k.ci('trencadis', 0, 0, t+18, t+29, 2.5, .15, 8, (.95,.80,.50)); _agarres(k, 6.4, 6.4, t, t+12, PIE)
+        else: k.ci('ladrillo', 0, 0, t, t+3.2, R, R, 12, MAO); k.ci('piedra', 0, 0, t+3.2, t+3.7, R+.35, R+.35, 12, PIE); k.cupula('trencadis', 0, 0, t+3.7, R, R*1.05, C, 14)
+        for a in (-1, 1):
+            for b in (-1, 1):
+                z = c+d*a*(L/2-1.6)+w*b*(W/2-1.6)
+                if v[0].buffer(-.9).contains(Point(z)): j = K(D, z, d, w); j.ci('ladrillo', 0, 0, t, t+3.4, .95, .95, 8, MAO); j.ci('trencadis', 0, 0, t+3.4, t+6.6, 1.15, .06, 8, C)
+        D.est['pabellones de Sant Pau'] += 1
+def sagratcor(D, v, y):
+    """Temple del Sagrat Cor (Tibidabo): cripta de piedra tostada, iglesia clara con cinco torres y la figura de brazos abiertos."""
+    c, d, L, w, W = ejes(v[0]); k = K(D, c, d, w); L, W = min(L, 40.), min(W, 34.); TO, CL = (.80,.64,.46), (.93,.91,.86)
+    k.bx('piedra', 0, 0, y-2, y+13, L, W, TO, capa='real'); k.bx('piedra', 0, 0, y+13, y+13.8, L+1.2, W+1.2, CL); l = min(L, W)*.80
+    for s in (-1, 1):
+        for a in (-L*.3, 0, L*.3): k.arco(a, s*W/2, y+.2, 4.0, 8.0, 'piedra', CL, 'pintada', .5)
+        for b in (-W*.28, W*.28): k.arco(b, s*L/2, y+.2, 3.4, 7.0, 'piedra', CL, 'pintada', .5, gir=True)
+    k.bx('piedra', 0, 0, y+13.8, y+32, l, l*.62, CL, capa='real'); k.bx('piedra', 0, 0, y+13.8, y+32, l*.62, l, CL, capa='real')
+    for s in (-1, 1):
+        k.arco(0, s*l/2, y+15, 5.0, 11, 'piedra', CL, 'pintada', .6); k.arco(0, s*l/2, y+15, 5.0, 11, 'piedra', CL, 'pintada', .6, gir=True)
+        for b in (-1, 1): k.bx('piedra', s*l*.38, b*l*.38, y+13.8, y+36, 4.6, 4.6, CL); k.ci('piedra', s*l*.38, b*l*.38, y+36, y+40, 2.2, 2.0, 8, CL); k.ci('piedra', s*l*.38, b*l*.38, y+40, y+49, 2.3, .1, 8, (.80,.76,.68))
+    k.ci('piedra', 0, 0, y+32, y+45, 6.6, 6.0, 8, CL); k.ci('piedra', 0, 0, y+45, y+46, 7.2, 7.2, 8, CL); k.ci('piedra', 0, 0, y+46, y+57, 5.4, 1.7, 8, (.86,.82,.74)); k.ci('piedra', 0, 0, y+57, y+58, 2.3, 2.3, 8, CL)
+    e = K(D, c, *_mirando(D)); z = y+58; e.ci('hierro', 0, 0, z, z+5.4, 1.0, .75, 8, (.95,.80,.45)); e.ci('hierro', 0, 0, z+5.6, z+7, .48, .4, 8, (.95,.80,.45)); [e.bx('hierro', .25, s*1.9, z+4.6, z+5.1, .5, 2.6, (.95,.80,.45)) for s in (-1, 1)]
+    _agarres(k, L, W, y, y+13, CL); [k.ci('piedra', 0, 0, y+32+t-.18, y+32+t, 6.9, 6.9, 8, CL, True, 'detalle', 'parkour') for t in np.arange(2, 13, 2.)]; [k.bx('piedra', l*.31+.15, 0, y+13.8+t-.18, y+13.8+t, l*.4, 2.0, CL, True, 'detalle', 'parkour') for t in np.arange(2, 18, 2.)]; D.est['Temple del Tibidabo'] += 1
+def fuerte(D, v, y):
+    """Murallas de piedra de Montjuïc sin ventanas, con garitas en las esquinas y pretil."""
+    p = v[0].simplify(.3); q = np.array(p.exterior.coords); g = float(D.suelo(q[:, 0], q[:, 1]).min())-.8; h = max(v[2], 5.0); t = y+h; ST = (.90,.80,.64)
+    for r in D.anillos(p):
+        for a, b in zip(r[:-1], r[1:]):
+            L = math.dist(a, b)
+            if L < .1: continue
+            u = (b-a)/L; n = np.array([u[1], -u[0]]); n = n if not p.contains(Point((a+b)/2+n*.05)) else -n; D.pared('real', 'montjuic', a, b, g, t, t, n, ST)
+            if L > 1: m = (a+b)/2-n*.3; D.caja('estimado', 'detalle', 'montjuic', (m[0], t+.5, m[1]), (L, 1.0, .6), tuple(u), ST, True)
+            for z in np.arange(g+2.4, t-.6, 2.0):
+                if L > 4: m = (a+b)/2+n*.12; D.caja('parkour', 'detalle', 'piedra', (m[0], z, m[1]), (min(L*.5, 6), .18, .34), tuple(u), PIE, True)
+    vv, tr = D.tria(p); [D.add((D.sec(*vv[list(i)].mean(0)), 'real', 'base', 'losa'), [(vv[j][0], t, vv[j][1]) for j in i], [(0,1,2)], (1,.95,.85)) for i in tr]
+    for o in D.convexos(p): D.choque('real', [(a[0], yy, a[1]) for a in o for yy in (g, t)])
+    D.est['murallas del castillo'] += 1
+def calatrava(D, c):
+    """Torre de Calatrava: 136 m, blanca, con el aro inclinado y la aguja."""
+    y = float(D.suelo(*c)); k = K(D, c, *_mirando(D)); B = (.96,.96,.97); P = []
+    k.ci('trencadis', 0, 0, y-.5, y+2.4, 8.5, 7.5, 16, (1,1,1))
+    for i in range(23): t = i/22; P.append((-9*math.sin(t*math.pi*.62)*(1-t*.55), y+2+t*86, 0.0))
+    for a, b in zip(P[:-1], P[1:]): _viga(D, k, a, b, 3.4-1.6*(a[1]-y)/90, B, 'real')
+    for i in range(20): a0, a1 = math.radians(200+i*13), math.radians(213+i*13); f = lambda t: (4+15*math.cos(t), y+72+19*math.sin(t), 5*math.cos(t)); _viga(D, k, f(a0), f(a1), 1.7, B)
+    _viga(D, k, P[-1], (P[-1][0]+1, y+136, 0), .9, B); _viga(D, k, (-9, y+60, 0), (-11, y+62, 0), 1.2, B)
+    for z in np.arange(4, 86, 2.0): t = (z-2)/86; x = -9*math.sin(t*math.pi*.62)*(1-t*.55); k.bx('hierro', x+1.9, 0, y+z-.1, y+z, .5, 1.6, (.6,.6,.62), True, 'detalle', 'parkour')
+    D.est['Torre de Calatrava'] += 1
+def santjordi(D, v, y):
+    """Palau Sant Jordi: muros bajos y la gran cubierta curva."""
+    c, d, L, w, W = ejes(v[0]); k = K(D, c, d, w); g = float(D.suelo(*c)); k.bx('hormigon', 0, 0, g-1, g+13, L, W, (.92,.90,.86), capa='real'); [k.arco(a, s*W/2, g+.5, 6, 9, 'hormigon', (1,1,1), 'pintada', .8) for s in (-1, 1) for a in np.arange(-L/2+8, L/2-6, 10)]
+    for i in range(6): t0, t1 = math.radians(i*14), math.radians((i+1)*14); f = math.cos(t0); k.bx('chapa' if False else 'hierro', 0, 0, g+13+22*math.sin(t0)*.9, g+13+22*math.sin(t1)*.9, L*(.35+.63*f), W*(.25+.73*f), (.50,.53,.58))
+    D.est['Palau Sant Jordi'] += 1
+def musica(D, v, y):
+    """Palau de la Música: columnas de mosaico, arcos de ladrillo y remates con cúpula sobre la fachada."""
+    p = v[0]; t = y+v[2]; q = np.array(p.exterior.coords)
+    for a, b in zip(q[:-1], q[1:]):
+        L = math.dist(a, b)
+        if L < 9: continue
+        u = (b-a)/L; n = np.array([u[1], -u[0]]); n = n if not p.contains(Point((a+b)/2+n*.1)) else -n; m = (a+b)/2; g = float(D.suelo(*(m+n)))
+        if D.tope((m+n*2.5)[None])[0] > g+3: continue
+        k = K(D, m, u, n); N = max(2, int(L/3.4))
+        for i in range(N):
+            x = -L/2+L*(i+.5)/N; k.arco(x, .02, g+5.6, L/N*.72, 6.2, 'ladrillo', (1.0,.80,.66), None, .5); k.ci('trencadis', x-L/N/2, .45, g+5.4, g+10.4, .24, .22, 10, (1,1,1)); k.ci('piedra', x-L/N/2, .45, g+10.4, g+11, .24, .44, 10, PIE)
+        k.bx('piedra', 0, .5, g+5.0, g+5.4, L, 1.1, PIE); k.bx('trencadis', 0, .12, t-1.8, t-.5, L, .22, (1,1,1), False)
+        for x in (-L*.36, L*.36): k.ci('ladrillo', x, -1.3, t, t+3.2, 1.1, 1.1, 10, MAO); k.cupula('trencadis', x, -1.3, t+3.2, 1.3, 1.5, (.95,.70,.55), 12)
+    D.est['Palau de la Música'] += 1
+_pieza1, _extra1, _prep1 = pieza, extra, prepara
+def _clase(D, v):
+    t = v[5]; n = nombre(D, v); b = t.get('building') or (D.bl[v[6]][1].get('building') if v[6] >= 0 else '')
+    if 'sagrat cor' in n and v[0].area > 200: return 'sagratcor'
+    if 'palau sant jordi' in n and v[0].area > 3000: return 'santjordi'
+    if b in ('castle', 'fort', 'fortress', 'bastion') or 'castell de montjuïc' in n: return 'fuerte'
+    return None
+def prepara(D):
+    _prep1(D)
+    for v in D.base0+D.alto_v:
+        if aspecto(D, v, nombre(D, v)): v[9] = True      # ni obras, ni bajos abiertos, ni trastos: la fachada sigue siendo la suya
+        c = _clase(D, v)
+        if c: v[9] = True; v[3] = 99.0 if c != 'fuerte' else v[3]
+def pieza(D, v, nom, y):
+    c = _clase(D, v)
+    if c == 'fuerte': fuerte(D, v, y); return True
+    if c:
+        if not hasattr(D, 'HECHOS2'): D.HECHOS2 = set()
+        if c in D.HECHOS2: return True
+        D.HECHOS2.add(c); w = max((o for o in D.base0+D.alto_v if _clase(D, o) == c), key=lambda o: o[0].area); globals()[c](D, w, y); return True
+    if nom.startswith('palau de la música'): musica(D, v, y)
+    return _pieza1(D, v, nom, y)
+def extra(D):
+    _extra1(D); _coronas(D)
+    for e in D.E:
+        t = e.get('tags', {}); n = t.get('name', '').lower()
+        if ('calatrava' in n or 'comunicacions de montjuïc' in n or 'torre telefònica' in n) and t.get('man_made') and (e.get('geometry') or 'lat' in e):
+            g = e.get('geometry') or [e]; q = D.xz(Point(*D.plano(np.mean([p['lat'] for p in g]), np.mean([p['lon'] for p in g]))))
+            if D.zona.buffer(-12).contains(q) and not D.est['Torre de Calatrava']: calatrava(D, np.array([q.x, q.y]))

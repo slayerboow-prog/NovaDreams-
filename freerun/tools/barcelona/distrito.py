@@ -769,11 +769,12 @@ for v in base0+alto_v:
     if dato(v).get('building') == 'triumphal_arch': hitos.arc(v, v[8], caja, prisma, choque, add, sec, suelo, est); continue
     p, b0, h, rh, rs = v[:5]; y = v[8]; top = y+h; alto = b0 > .5; YB = y
     if h > 28 and rh < 90 and 12 < p.area < 700 and not v[10] and id(v) not in MODERNOS and not MODERNO: hitos.franja(p, y+b0, h-b0, caja, est, zona)
-    monu = v[9]; mat = 'blanco' if id(v) in MODERNOS else ('montjuic' if v[7] % 2 else 'mamposteria') if monu and not v[10] else 'piedra' if monu else (('rajola', 'revoco', 'rajola', 'revoco', 'revoco')[v[7] % 5]) if MODERNO else ('esgrafiat' if (v[6]*7+3) % 6 == 0 else 'carreus' if (v[6]*5+1) % 5 < 2 else 'revoco')
+    monu = v[9] and not (VIALS and iconos.aspecto(_YO, v, iconos.nombre(_YO, v))); mat = 'blanco' if id(v) in MODERNOS else ('montjuic' if v[7] % 2 else 'mamposteria') if monu and not v[10] else 'piedra' if monu else (('rajola', 'revoco', 'rajola', 'revoco', 'revoco')[v[7] % 5]) if MODERNO else ('esgrafiat' if (v[6]*7+3) % 6 == 0 else 'carreus' if (v[6]*5+1) % 5 < 2 else 'revoco')
     col = (1,.97,.9) if monu else tono(v)
     if id(v) in MODERNOS: col = (1,1,1)
     nom_v = (v[5].get('name') or (bl[v[6]][1].get('name') if v[6] >= 0 else '') or '').lower(); hito_ = False
     if VIALS and (nom_v.startswith(('palau ', 'casa milà', 'ajuntament')) or 'estació del nord' in nom_v): mat, col = 'piedra', (.96,.90,.78)
+    if VIALS and (asp_ := iconos.aspecto(_YO, v, nom_v)): mat, col = asp_
     if iconos.pieza(_YO, v, nom_v, y): continue
     TP = templo(v)
     if TP: mat, col = 'piedra', (.96,.86,.70)
