@@ -616,6 +616,16 @@ func _centro(k: Vector2i) -> Vector3:
 	return Vector3((k.x + 0.5) * float(man.sector_m), 0, (k.y + 0.5) * float(man.sector_m))
 
 ## JSON del generador -> listas planas. cajas: 7 números cada una; piezas: 8 por objeto y, aparte, el bloque listo para el MultiMesh
+## Los faldones de teja vienen como prismas triangulares pegados. Entre uno y otro queda un canto que no se ve, y el atleta, subiendo, se
+## quedaba clavado en él. Un faldón: tres puntos de base a la misma altura y los tres de arriba en su vertical, inclinados.
+static func _es_faldon(v: PackedVector3Array) -> bool:
+	if v.size() != 6 or absf(v[0].y - v[1].y) > 0.01 or absf(v[0].y - v[2].y) > 0.01:
+		return false
+	for i in 3:
+		if Vector2(v[i].x - v[i + 3].x, v[i].z - v[i + 3].z).length() > 0.01 or v[i + 3].y < v[i].y + 0.2:
+			return false
+	return maxf(v[3].y, maxf(v[4].y, v[5].y)) - minf(v[3].y, minf(v[4].y, v[5].y)) > 0.05
+
 static func cuece(d: Dictionary, c: Vector3) -> Dictionary:
 	var cj := PackedFloat32Array()
 	var pk := PackedByteArray()
@@ -624,14 +634,20 @@ static func cuece(d: Dictionary, c: Vector3) -> Dictionary:
 		for i in range(1, 8):
 			cj.append(q[i])
 	var cv := []
+	var techo := PackedVector3Array()
 	for q: Array in d.convexos:
 		var v := PackedVector3Array()
 		for i in range(1, q.size(), 3):
 			v.append(Vector3(q[i], q[i + 1], q[i + 2]))
+		if _es_faldon(v):                    # tejado: la cara de arriba va a la malla continua; el macizo, hundido, solo rellena
+			techo.append_array(PackedVector3Array([v[3], v[4], v[5]]))
+			for i in range(3, 6):
+				v[i].y -= 0.08
 		cv.append(v)
 	var su := PackedVector3Array()
 	for i in range(0, d.suelo.size(), 3):
 		su.append(Vector3(d.suelo[i], d.suelo[i + 1], d.suelo[i + 2]))
+	su.append_array(techo)
 	var pz := {}
 	for nom: String in d.piezas:
 		var l := PackedFloat32Array()
