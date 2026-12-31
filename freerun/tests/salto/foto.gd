@@ -23,6 +23,7 @@ func _ready() -> void:
 	for i in 3: await get_tree().process_frame
 	var t := Time.get_ticks_msec()
 	SaltoRun.fuerza = Array(String(a.get("entres", "entre,puente")).split(","))
+	Prologo.sin_presentacion = true                  # la presentación tiene su prueba: tests/prologo
 	run = SaltoRun.entrar(game)
 	var tr := 0
 	for d in run.dims: tr += d.tris

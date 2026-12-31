@@ -9,6 +9,7 @@ func _ready() -> void:
 	add_child(game)
 	for i in 3: await get_tree().process_frame
 	RenderingServer.render_loop_enabled = false          # sin tarjeta gráfica: solo se dibuja la foto del final (pide --fixed-fps 60)
+	Prologo.sin_presentacion = true                  # la presentación tiene su prueba: tests/prologo
 	var run := GoticRun.entrar(game)
 	var d := run.act as DimGotic
 	var pl: PlayerController = game.player

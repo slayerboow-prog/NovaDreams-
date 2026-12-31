@@ -444,6 +444,8 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 	_bus.position = Vector3(clampf(bus_x, -90.0, 90.0), -4.5, -189.0)
 	_bus.visible = bus_x > -90.0 and bus_x < 62.0
 	var pe := run.pelicula
+	if run.abriendo:                        # el cartel del capítulo va delante
+		return
 	if not _abierta:
 		# apertura: el barrio desde arriba con los rayos buscando, lo que se dicen en la terraza, y la bajada que les espera
 		_abierta = true

@@ -3,6 +3,16 @@ class_name MeteoritoGuion
 ## y la huida a casa.
 
 const TEXTO := """
+@ p_01 | escena | Prólogo | la voz de Sebas sobre la carrera
+SEBASTIÁN: Ese que corre por donde no hay calle es Máximo.
+@ p_02 | escena | Prólogo | los dos por el terrado
+SEBASTIÁN: Lleva ganándome desde marzo. Yo digo que le dejo.
+@ p_03 | escena | Prólogo | el de detrás
+SEBASTIÁN: Y el de detrás, el de la rodilla que suena, soy yo.
+@ p_04 | escena | Prólogo | mirando al cielo
+SEBASTIÁN: Tengo un piso de cuarenta metros, una perra negra que manda más que yo y la manía de mirar al cielo.
+SEBASTIÁN: Siempre he pensado que ahí arriba tenía que haber algo más.
+SEBASTIÁN: Esa tarde dejó de ser una manía.
 @ k_01 | escena | Los de siempre | azoteas de Barcelona, última hora de la tarde
 SEBASTIÁN (sonrisa): ¡El último en llegar a la antena paga la cena!
 MÁXIMO: ¡Llevas pagando la cena desde marzo, Sebas!

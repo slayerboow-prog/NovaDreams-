@@ -53,6 +53,7 @@ func _ready() -> void:
 		if FileAccess.get_file_as_string(f).contains("Combate.empieza("): fuera.append(f)
 	check("Nadie fuera de Origins llama a la puerta del combate", fuera.is_empty(), str(fuera))
 	# --- dentro de una misión de la historia
+	Prologo.sin_presentacion = true                  # la presentación tiene su prueba: tests/prologo
 	var run: SaltoRun = SigiloRun.entrar(game)
 	var bz := run.act as DimBarrio
 	var pl: PlayerController = game.player

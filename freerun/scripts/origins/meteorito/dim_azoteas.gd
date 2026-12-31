@@ -397,6 +397,8 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 	_t += dt
 	viva.vive(dt, p)
 	var pe := run.pelicula
+	if run.abriendo:                        # la presentación va delante: la misión aún no ha empezado
+		return
 	match fase:
 		0:
 			if not _abierta:

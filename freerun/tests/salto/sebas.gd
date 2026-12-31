@@ -19,6 +19,7 @@ func _ready() -> void:
 			check("pieza " + f, false, "no está")
 	check("su voz no va en el juego", not ResourceLoader.exists(HumanModel.SEBAS.get_base_dir() + "/grito.ogg"))
 	var antes := HumanModel.modelo
+	Prologo.sin_presentacion = true                  # la presentación tiene su prueba: tests/prologo
 	var run := SaltoRun.entrar(game)
 	for i in 30: await get_tree().physics_frame
 	check("el compañero está en la misión", is_instance_valid(run.sebas) and run.sebas.rig != null and run.sebas.rig.human != null)

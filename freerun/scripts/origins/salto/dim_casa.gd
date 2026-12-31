@@ -179,7 +179,7 @@ var _rodada := false
 var _pie_t := 0.0
 func vive(dt: float, _p: Vector3, _run: SaltoRun) -> void:
 	_t += dt
-	if not _rodada and _run != null and _run._at.is_empty() and _run._pre.is_empty() and _run.player.state == PlayerController.State.GROUND:
+	if not _rodada and _run != null and not _run.abriendo and _run._at.is_empty() and _run._pre.is_empty() and _run.player.state == PlayerController.State.GROUND:
 		_pie_t += dt
 		if _pie_t > 0.5:
 			_rodada = true

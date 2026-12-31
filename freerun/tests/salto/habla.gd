@@ -10,6 +10,7 @@ func _ready() -> void:
 	add_child(game)
 	for i in 3: await get_tree().process_frame
 	SaltoRun.fuerza = ["entre", "puente"]
+	Prologo.sin_presentacion = true                  # la presentación tiene su prueba: tests/prologo
 	var run := SaltoRun.entrar(game)
 	run.charla.calla()
 	run.hud.talk([["SEBASTIÁN", "«Te oigo. Mal, pero te oigo. Tengo la mesa llena de libros que nadie ha abierto en siglos y ninguno se parece a lo que tengo delante.»"]])

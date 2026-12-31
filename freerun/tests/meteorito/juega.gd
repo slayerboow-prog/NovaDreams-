@@ -22,6 +22,7 @@ func _ready() -> void:
 	game = load("res://scenes/main.tscn").instantiate()
 	add_child(game)
 	await get_tree().process_frame
+	Prologo.sin_presentacion = true                  # la presentación tiene su prueba: tests/prologo
 	run = MeteoritoRun.entrar(game)
 	pl = game.player
 	var a := {}

@@ -19,6 +19,8 @@ func di(id: String, urgente := false) -> bool:
 		_cola.append(id)
 	return true
 
+var en_off := false
+
 ## Se cambia de sitio: lo que quedaba por decir del anterior ya no viene a cuento
 func calla() -> void:
 	_cola.clear()
@@ -27,6 +29,8 @@ func calla() -> void:
 func _compone() -> void:
 	super._compone()
 	var l := linea()
+	if en_off:                              # voz en off: se oye (se lee), pero nadie mueve la boca
+		return
 	if l.size() > 1 and String(l[0]) == "SEBASTIÁN" and OriginsRun.active is SaltoRun and is_instance_valid((OriginsRun.active as SaltoRun).sebas):
 		(OriginsRun.active as SaltoRun).sebas.decir(String(l[1]), minf(_dura - 0.5, String(l[1]).length() * 0.075))
 	if l.size() > 1 and String(l[0]) == "MÁXIMO" and is_instance_valid(AtletaMirada.mio):

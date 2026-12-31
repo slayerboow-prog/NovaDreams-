@@ -23,6 +23,12 @@ func _mundos() -> Array[String]:
 func _crea(_k: String) -> Dimension:
 	return DimGotic.new()
 
+func _capitulo() -> Array:
+	return ["CAPÍTULO 1", "LA CAÍDA DE LA TARDE", ""]
+
+func _con_prologo() -> bool:
+	return true
+
 func _primera() -> String:
 	return "k_01"
 

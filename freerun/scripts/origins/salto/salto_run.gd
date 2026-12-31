@@ -43,6 +43,8 @@ var _mc := {}                            # el mando lo lleva una escena
 var _mc_antes := Callable()
 var _fl: ShaderMaterial
 var _capa: CanvasLayer
+var abriendo := false                   # se está rodando la presentación (prólogo o cartel de capítulo): la misión aún no empieza
+var prologo: Prologo
 var _antes := {}
 var _lado := 1.0
 var _fin_t := -1.0
@@ -154,14 +156,35 @@ static func empieza(g: Node, s: SaltoRun) -> SaltoRun:
 	s.cp = s._control(0)
 	s._go(s.cp)
 	s.hud.objective(s.act.titulo, s.act.meta)
-	s.titulo.muestra(s.act.titulo, s._nombre())
-	s.son("titulo", [], 0.8)
-	s.charla.di(s._primera())
+	var cap := s._capitulo()
+	if cap.is_empty() or Prologo.sin_presentacion:
+		s._abre_mision(true)
+	else:
+		s.prologo = Prologo.abre(s, cap, s._con_prologo())
 	var st := hecho_de(s._reg()).duplicate(true)
 	st.veces = int(st.get("veces", 0)) + 1
 	SaveData.records[s._reg()] = st
 	g._prewarm_shaders.call_deferred()
 	return s
+
+## El cartel con que se abre: [«CAPÍTULO 1», nombre, cuándo y dónde]. Vacío: sin cartel
+func _capitulo() -> Array:
+	return ["CAPÍTULO 2", "EL SALTO ENTRE UNIVERSOS", "Tres días después. El piso de Sebas."]
+
+## Si delante del cartel va la presentación entera de la historia
+func _con_prologo() -> bool:
+	return false
+
+## La misión echa a andar: su rótulo (si no lo ha puesto ya el cartel del capítulo) y lo primero que se dicen
+func _abre_mision(con_rotulo: bool) -> void:
+	if con_rotulo:
+		var cap := _capitulo()
+		if cap.is_empty():
+			titulo.muestra(act.titulo, _nombre())
+		else:
+			titulo.muestra(String(cap[0]), String(cap[1]))
+		son("titulo", [], 0.8)
+	charla.di(_primera())
 
 # ------------------------------------------------------------------ montar y quitar
 

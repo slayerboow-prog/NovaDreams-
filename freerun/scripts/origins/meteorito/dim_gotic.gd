@@ -113,6 +113,10 @@ func cercano(p: Vector3) -> Dictionary:
 			mejor = o
 	return mejor
 
+## Desde dónde se ve el barrio en la presentación: [de, a, mira], en metros a la derecha, arriba y por detrás de la salida
+func vista_presentacion() -> Array:
+	return [Vector3(-70.0, 95.0, 130.0), Vector3(-30.0, 58.0, 70.0), Vector3(0.0, 8.0, -90.0)]
+
 func marca() -> Variant:
 	var pl := OriginsRun.active.player if OriginsRun.active != null else null
 	if pl == null:

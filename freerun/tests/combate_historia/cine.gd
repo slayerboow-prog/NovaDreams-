@@ -103,6 +103,7 @@ func _ready() -> void:
 	for f: String in fuentes:
 		if not f.begins_with("res://scripts/origins/") and FileAccess.get_file_as_string(f).contains("CombateCine.empieza("): fuera.append(f)
 	check("Nadie fuera de Origins la llama", fuera.is_empty(), str(fuera))
+	Prologo.sin_presentacion = true                  # la presentación tiene su prueba: tests/prologo
 	var run: SaltoRun = SigiloRun.entrar(game)
 	var bz := run.act as DimBarrio
 	Settings.slow_motion = false
