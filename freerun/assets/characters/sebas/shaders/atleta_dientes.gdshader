@@ -29,7 +29,7 @@ void vertex() {
 	}
 	if (tipo < 1.5) { VERTEX.x = (VERTEX.x + 0.0030) * 0.96 - 0.0030 + 0.0025; }      // calcado de su foto: el centro de las paletas
 	if (tipo > 1.5) { VERTEX.x -= 0.0022; }
-	if (tipo > 1.5 && tipo < 2.5) { VERTEX.y -= 0.0075 * fiera.y; VERTEX.z += 0.0040 * fiera.y; }      // al gritar la lengua se aplana abajo
+	if (tipo > 1.5 && tipo < 2.5) { float bj = max(fiera.y, 0.45 * grito); VERTEX.y -= 0.0080 * bj; VERTEX.z += 0.0040 * bj; VERTEX.x *= 1.0 + 0.12 * smoothstep(6.0, 17.0, hueco) * (1.0 - risa); }      // al gritar la lengua se aplana abajo y se ensancha: llena el suelo de la boca
 	if (tipo < 0.5) { VERTEX.z += (UV2.y > 0.5 ? -0.0010 : 0.0042) * risa; }
 	if (tipo < 0.5) { VERTEX.y += UV2.y > 0.5 ? mix(mix(0.0046, -0.0080, grito), -0.0110, risa) : mix(0.0046, -0.0008, grito) * (1.0 - risa) + 0.0036 * risa * (1.0 - smoothstep(0.6, 5.0, hueco)); }      // al hablar asoma sólo el filo; al reír, la fila entera
 	if (tipo < 0.5) { VERTEX.y += UV2.y > 0.5 ? 0.0100 * fiera.x - 0.0085 * fiera.y : -0.0034 * fiera.x - 0.0016 * fiera.y; VERTEX.z += UV2.y > 0.5 ? 0.0006 * fiera.x : 0.0024 * fiera.x; }
@@ -65,12 +65,12 @@ void fragment() {
 		ru = 0.20;
 	}
 	else if (tipo < 2.5) {
-		c = mix(vec3(0.27, 0.115, 0.11), vec3(0.45, 0.245, 0.225), UV.y) * mix(1.0, 0.30, risa);
+		c = mix(vec3(0.40, 0.150, 0.165), vec3(0.66, 0.325, 0.350), UV.y) * mix(1.0, 0.30, risa);      // rosa, como la suya
 		c *= 0.88 + 0.24 * az(floor(UV * vec2(70.0, 90.0)));
-		c *= 1.0 - 0.35 * exp(-pow((UV.x - 0.5) / 0.035, 2.0));
+		c *= 1.0 - 0.16 * exp(-pow((UV.x - 0.5) / 0.035, 2.0));
 		ru = 0.32;
-	} else { c = mix(vec3(0.120, 0.036, 0.036), vec3(0.24, 0.062, 0.068), smoothstep(0.016, 0.024, lx)); ru = 0.7; }
-	luz *= tipo < 1.5 ? mix(1.0, 0.62, max(fiera.x, fiera.y)) * mix(1.0, 0.50, max(fiera.x, fiera.y) * smoothstep(0.008, 0.021, lx)) : mix(1.0, 0.45, fiera.y);      // la boca es un hueco: los de los lados quedan a la sombra
+	} else { c = mix(vec3(0.200, 0.060, 0.064), vec3(0.30, 0.085, 0.092), smoothstep(0.016, 0.024, lx)); ru = 0.7; }
+	luz *= tipo < 1.5 ? mix(1.0, 0.62, max(fiera.x, fiera.y)) * mix(1.0, 0.50, max(fiera.x, fiera.y) * smoothstep(0.008, 0.021, lx)) : mix(1.0, tipo < 2.5 ? 0.85 : 0.70, fiera.y);      // la boca es un hueco: los de los lados quedan a la sombra
 	// El esmalte dentro de la boca no es blanco de anuncio: está a la sombra de los labios y nunca brilla más que la piel de alrededor.
 	if (tipo < 1.5) { c *= mix(0.60, 0.80, max(risa, fiera.x)); luz = min(luz, 0.86); }
 	ALBEDO = c * luz;

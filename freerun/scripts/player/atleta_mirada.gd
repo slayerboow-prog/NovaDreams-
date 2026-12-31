@@ -174,8 +174,9 @@ func _boca(sk: Skeleton3D) -> void:
 	var len := func(u: float, v: float) -> Vector3:      # lengua: ancha, con surco y punta redonda
 		var an := (u - 0.5) * PI * 1.25
 		var r := 0.0185 * sqrt(maxf(1.0 - pow(maxf(v - 0.45, 0.0) / 0.55, 2.4), 0.0))
-		var y := 1.7462 + 0.0060 * cos(an) * pow(maxf(1.0 - pow(v, 5.0), 0.0), 0.5) - 0.0012 * exp(-pow((u - 0.5) / 0.07, 2.0)) * (1.0 - v) + 0.0030 * sin((1.0 - v) * PI * 0.6)
-		return Vector3(sin(an) * r + 0.0005, y, 0.106 + 0.0465 * v)
+		# un lomo con cuerpo: los lados bajan hasta el suelo de la boca, así al abrir se ve una lengua entera y no una lámina
+		var y := 1.7462 + (0.0060 - 0.0150 * (1.0 - cos(an))) * pow(maxf(1.0 - pow(v, 5.0), 0.0), 0.5) - 0.0012 * exp(-pow((u - 0.5) / 0.07, 2.0)) * (1.0 - v) + 0.0030 * sin((1.0 - v) * PI * 0.6)
+		return Vector3(sin(an) * r + 0.0005, y, 0.106 + 0.0400 * v)      # la punta queda por detrás de los dientes de abajo
 	_red(st, 14, 16, len, Vector2(2, 0.85), true)
 	var fon := func(u: float, v: float) -> Vector3:
 		var a := u * TAU
