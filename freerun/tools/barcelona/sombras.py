@@ -11,7 +11,7 @@ px = LAD/N; h = SOL[[0, 2]]; tg = SOL[1]/np.hypot(*h); h /= np.hypot(*h)
 if BQ:
     from scipy.ndimage import map_coordinates
     nt = T_['h'].shape[0]; q_ = (np.arange(N)+.5)*px; f_ = lambda v, o: (v-float(o))/float(T_['lad'])*nt-.5; I_, J_ = np.meshgrid(f_(q_+z0, T_['z0']), f_(q_+x0, T_['x0']), indexing='ij'); G = map_coordinates(T_['h'], [I_, J_], order=1, mode='nearest').astype(np.float32)
-else: al = Image.open(A+'mapa_alto.png').convert('RGB'); G = np.array(al.getchannel(0).convert('F').resize((N, N), Image.BICUBIC))/255*24-12
+else: al = Image.open(A+'mapa_alto.png').convert('RGB'); G = np.array(al.getchannel(0).convert('F').resize((N, N), Image.BICUBIC))/255*m.get('cota_mapa', (-12, 24))[1]+m.get('cota_mapa', (-12, 24))[0]
 im = Image.new('F', (N, N), -99.0); dr = ImageDraw.Draw(im); P = lambda x, z: ((x-x0)/px, (z-z0)/px); L = []
 for y, r in json.load(open(HU)): L.append((y, [P(*c) for c in r[0]], [[P(*c) for c in q] for q in r[1:]]))
 arb = []

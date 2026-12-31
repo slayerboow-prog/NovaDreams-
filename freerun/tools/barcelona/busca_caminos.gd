@@ -38,6 +38,10 @@ func _ready() -> void:
 	var M := {}                              # casilla -> vecinos (4 bits)
 	var sem: Array = [r.salida[0]]
 	for q: Array in d.man.ruta: sem.append(Vector3(q[0], q[1], q[2]))
+	for q: Array in d.man.get("tiendas", []):      # delante de cada tienda hay acera: así entran todas las manzanas, aunque la salida quede aislada
+		var f := Vector3(q[0] + q[2] * 2.2, 0, q[1] + q[3] * 2.2)
+		var h2: Dictionary = rayo.call(f + Vector3.UP * 90.0, f + Vector3.DOWN * 90.0)
+		if not h2.is_empty(): sem.append(h2.position)
 	var t0 := Time.get_ticks_msec()
 	for o: Vector3 in sem:
 		var k := Vector2i(floori(o.x / C), floori(o.z / C))

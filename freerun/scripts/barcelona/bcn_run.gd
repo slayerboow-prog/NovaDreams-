@@ -14,6 +14,7 @@ var tobogan: BcnTobogan
 var metro: BcnMetro
 var gente: BcnGente
 var sonido: BcnSonido
+var trafico: BcnTrafico
 var _antes := {}
 var _agua: Array[AABB] = []
 
@@ -99,6 +100,11 @@ static func entrar(g: Node, donde := "") -> BcnRun:
 		c.sonido = BcnSonido.new()
 		c.root.add_child(c.sonido)
 		c.sonido.monta(c)
+	if BcnTrafico.hay():
+		c.trafico = BcnTrafico.new()
+		c.root.add_child(c.trafico)
+		c.trafico.monta(c)
+		c.trafico.puebla()
 	c._cita()
 	g._prewarm_shaders.call_deferred()
 	return c

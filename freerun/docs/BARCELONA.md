@@ -229,3 +229,10 @@ Contado en el navegador imitando un iPhone (`tools/barcelona/mide_web.js`), Arc 
 
 Raval, Rambla y Gòtic en un solo mapa de 1,6 x 1,5 km de juego, por bloques de 256 m (`BcnBloques`). Se genera con `tools/barcelona/centro/`. Los modelos (unos 540 MB)
 no están en el repositorio.
+
+## Eixample (en preparación, sin activar)
+
+Calles a tamaño real generadas por `tools/barcelona/vials.py`: anchura y número de carriles, carril bus, flechas, carril bici, medianas, islas y rotonda de OpenStreetMap;
+pasos de peatones (tacos o cebra), semáforos, bancos y bolardos del inventario municipal (Open Data BCN, CC BY 4.0, por su API); alturas y relieve láser y color de las
+azoteas de la foto aérea (ICGC, CC BY 4.0). Los colores de fachada NO vienen de ningún dato: los de edificios conocidos están puestos a mano y el resto son tonos habituales.
+`BcnTrafico` mueve coches y autobuses por esos carriles (`trafico.json.gz`).

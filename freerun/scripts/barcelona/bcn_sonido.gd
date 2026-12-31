@@ -112,6 +112,16 @@ func toca_en(n: String, q: Vector3, db: float, tono := 1.0, cerca := 6.0) -> voi
 	a.global_position = q
 	a.play()
 
+func claxon(q: Vector3) -> void:
+	var a := _tres[_n3]
+	_n3 = (_n3 + 1) % _tres.size()
+	a.stream = BcnInteractivo.sonido("claxon")
+	a.unit_size = 9.0
+	a.volume_db = -5.0
+	a.pitch_scale = _rng.randf_range(0.9, 1.1)
+	a.global_position = q
+	a.play()
+
 # ---------------------------------------------------------------- pasos
 func _variante(s: String) -> String:
 	var n: int = PASOS[s]

@@ -25,6 +25,7 @@ const MAT := {
 	"blanco": ["hormigon", Vector3(0.66, 0.66, 0.645), 0.9, 0.33, 0.35, 0.0, 0.0, 0.8, 0.0, 0.0, 0.6, Vector3(0.072, 0.055, 0.038), 0.22],      # paneles blancos de un edificio moderno
 	"teja": ["teja", Vector3(0.30, 0.115, 0.05), 0.0, 0.42, 1.2, 0.0, 0.0, 0.95, 0.0, 0.0, 0.0, Vector3(0.227, 0.06, 0.016), 1.0],
 	"azotea": ["azotea", Vector3(0.118, 0.054, 0.034), 0.1, 0.55, 0.9, 0.0, 0.0, 0.9, 0.0, 0.0, 0.0, Vector3(0.09, 0.030, 0.018), 0.30],
+	"terrat": ["azotea", Vector3(1.0, 1.0, 1.0), 1.0, 0.55, 0.6, 0.0, 0.0, 0.9, 0.0, 0.0, 0.0, Vector3(0.09, 0.030, 0.018), 0.22],      # azotea con el color de la foto aérea en el vértice
 	"losa": ["losa", Vector3(0.24, 0.22, 0.20), 0.4, 0.42, 0.8, 0.0, 0.0, 0.9, 0.0, 0.0, 0.0, Vector3(0.173, 0.142, 0.106), 1.0],
 	"asfalto": ["asfalto", Vector3(0.205, 0.195, 0.180), 0.55, 0.30, 0.9, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, Vector3(0.0715, 0.0695, 0.0615), 0.8],
 	"cesped": ["cesped", Vector3(0.078, 0.108, 0.040), 0.75, 0.42, 1.1, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, Vector3(0.324, 0.238, 0.103), 0.9],
@@ -36,8 +37,11 @@ const MAT := {
 }
 static var noche := false
 static var _mapa := Vector3(0, 0, 1)
+static var _cota := Vector2(-12.0, 24.0)
+static var ensanche := false             # barrio de calles anchas con tráfico
 static func _con_mapas(m: ShaderMaterial) -> ShaderMaterial:
 	m.set_shader_parameter("mapa", _mapa)
+	m.set_shader_parameter("cota", _cota)
 	m.set_shader_parameter("sol_fijo", 1.0 if sol_fijo else 0.0)
 	if sol_fijo:
 		m.set_shader_parameter("m_sol", load(lugar + "mapa_sol.png"))
@@ -46,7 +50,7 @@ static func _con_mapas(m: ShaderMaterial) -> ShaderMaterial:
 		m.set_shader_parameter("pasos", 2)          # reflejos del suelo con menos lecturas
 		m.set_shader_parameter("lejos_d", Vector2(56.0, 72.0))      # el detalle se quita a 72 m: ahí ya están las ventanas pintadas
 	m.set_shader_parameter("encendido", 1.0 if noche else 0.40)
-	m.set_shader_parameter("lluvia", 1.0 if noche else 0.45)
+	m.set_shader_parameter("lluvia", 1.0 if noche else 0.12 if ensanche else 0.45)      # en el Eixample, calle seca: se tienen que leer los carriles
 	m.set_shader_parameter("m_luz", load(lugar + "mapa_luz.png"))
 	m.set_shader_parameter("m_focos", load(lugar + "mapa_focos.png"))
 	m.set_shader_parameter("m_alto", load(lugar + "mapa_alto.png"))
@@ -206,10 +210,11 @@ static func _especial(n: String) -> Material:
 			return a
 		"ventana": return _sombreador("ventana")
 		"aparador": return _sombreador("aparador", {"ruido": ruido})
-		"panot": return _sombreador("suelo", {"ruido": ruido, "tipo": 0, "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.27, 0.26, 0.245), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})
+		"panot": return _sombreador("suelo", {"ruido": ruido, "tipo": 0, "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.185, 0.180, 0.172) if ensanche else Vector3(0.27, 0.26, 0.245), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})
 		"ones": return _sombreador("suelo", {"ruido": ruido, "tipo": 3, "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.27, 0.26, 0.245), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})
+		"gaudi": return _sombreador("suelo", {"ruido": ruido, "tipo": 4, "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.150, 0.168, 0.176), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})
 		"llamborda": return _sombreador("suelo", {"ruido": ruido, "tipo": 1, "ta": load(FOTO + "adoquin_c.jpg"), "na": load(FOTO + "adoquin_n.png"), "tinte": Vector3(0.215, 0.205, 0.19), "escala": 0.4, "media": Vector3(0.216, 0.194, 0.160), "pasos": 3 if Settings.is_mobile() else 7})
-		"suelo": return _sombreador("suelo", {"ruido": ruido, "tipo": 2, "ta": load(FOTO + "asfalto_c.jpg"), "na": load(FOTO + "asfalto_n.png"), "tinte": Vector3(0.055, 0.056, 0.060), "escala": 0.33, "media": Vector3(0.0715, 0.0695, 0.0615), "pasos": 3 if Settings.is_mobile() else 7})
+		"suelo": return _sombreador("suelo", {"ruido": ruido, "tipo": 2, "ta": load(FOTO + "asfalto_c.jpg"), "na": load(FOTO + "asfalto_n.png"), "tinte": Vector3(0.072, 0.073, 0.077) if ensanche else Vector3(0.055, 0.056, 0.060), "escala": 0.33, "media": Vector3(0.0715, 0.0695, 0.0615), "pasos": 3 if Settings.is_mobile() else 7})
 		"rotulo":
 			var a := _liso(Color.WHITE, false)
 			a.albedo_texture = load(DIR + "tex/rotulos.png")
@@ -284,6 +289,8 @@ func monta(quien: Node3D) -> void:
 	man = _json(lugar + "distrito.json")
 	var juntos := {}
 	_mapa = Vector3(man.mapa[0], man.mapa[1], man.mapa[2])
+	ensanche = man.has("cota_mapa")
+	_cota = Vector2(man.cota_mapa[0], man.cota_mapa[1]) if man.has("cota_mapa") else Vector2(-12.0, 24.0)
 	por_bloque = int(man.get("por_bloque", 0))
 	if por_bloque > 0:
 		var lb := float(man.sector_m) * por_bloque
@@ -442,7 +449,7 @@ func _oculta(raiz: Node) -> void:
 		for i in mi.mesh.get_surface_count():
 			var a := mi.mesh.surface_get_arrays(i)
 			var m := mi.mesh.surface_get_material(i)
-			if m and m.resource_name in ["losa", "suelo", "asfalto", "cesped", "arena"]:
+			if m and m.resource_name in ["losa", "suelo", "asfalto", "cesped", "arena", "panot", "gaudi"]:
 				continue
 			var o := v.size()
 			v.append_array(a[Mesh.ARRAY_VERTEX])
