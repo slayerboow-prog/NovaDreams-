@@ -4541,11 +4541,18 @@ func _try_bar_catch(wide := false) -> bool:
 	var h_lo := 1.3 if wide else 1.75      # pulsando: alcanza la barra con los brazos (más baja o más alta)
 	var h_hi := 2.75 if wide else 2.55
 	# Cada 4 cm (corriendo avanza 10 cm por fotograma: con pasos de 20 cm una barra fina se escapaba)
+	# Primero, por donde va; pulsando SALTO o AGARRAR alarga los brazos a los lados: también vale la barra que le pasa al lado
+	var puntos: Array[Vector3] = []
 	var dd := -0.45 if wide else -0.3
 	while dd <= (1.1 if wide else 0.75):
-		var d := dd
+		puntos.append(pos + fwd * dd)
 		dd += 0.04
-		var c := pos + fwd * d
+	if wide:
+		for gr: float in [30.0, -30.0, 60.0, -60.0, 90.0, -90.0]:
+			var la := fwd.rotated(Vector3.UP, deg_to_rad(gr))
+			for k in range(3, 22):
+				puntos.append(pos + la * (0.04 * k))
+	for c: Vector3 in puntos:
 		var top := sensor.ray(c + Vector3.UP * (h_hi + 0.15), c + Vector3.UP * (h_lo - 0.1))
 		if top.is_empty() or (top.normal as Vector3).y < 0.7:
 			continue
@@ -4559,15 +4566,20 @@ func _try_bar_catch(wide := false) -> bool:
 		# Eje de la barra: hacia donde continúa (a los lados del punto) y libre en perpendicular
 		var right := fwd.cross(Vector3.UP).normalized()
 		var axis := Vector3.ZERO
-		for ax: Vector3 in [right, fwd, (right + fwd).normalized(), (right - fwd).normalized()]:
+		# La barra puede ir en cualquier dirección, no solo cruzada, de frente o a 45°: se prueba cada 5° y vale el centro de los que encajan
+		var suma := Vector2.ZERO               # ángulo doble: un eje y su contrario son el mismo
+		for ia in 36:
+			var an := deg_to_rad(5.0 * ia)
+			var ax := right.rotated(Vector3.UP, an)
+			if sensor.ray(c + ax * 0.3 + Vector3.UP * (hh + 0.1), c + ax * 0.3 + Vector3.UP * (hh - 0.1)).is_empty() \
+				or sensor.ray(c - ax * 0.3 + Vector3.UP * (hh + 0.1), c - ax * 0.3 + Vector3.UP * (hh - 0.1)).is_empty():
+				continue
 			var perp := ax.cross(Vector3.UP).normalized()
-			var along := not sensor.ray(c + ax * 0.3 + Vector3.UP * 2.6, c + ax * 0.3 + Vector3.UP * 1.75).is_empty() \
-				and not sensor.ray(c - ax * 0.3 + Vector3.UP * 2.6, c - ax * 0.3 + Vector3.UP * 1.75).is_empty()
-			var free := sensor.ray(c + perp * 0.2 + Vector3.UP * (hh + 0.1), c + perp * 0.2 + Vector3.UP * (hh - 0.1)).is_empty() \
-				and sensor.ray(c - perp * 0.2 + Vector3.UP * (hh + 0.1), c - perp * 0.2 + Vector3.UP * (hh - 0.1)).is_empty()
-			if along and free:
-				axis = ax
-				break
+			if sensor.ray(c + perp * 0.2 + Vector3.UP * (hh + 0.1), c + perp * 0.2 + Vector3.UP * (hh - 0.1)).is_empty() \
+				and sensor.ray(c - perp * 0.2 + Vector3.UP * (hh + 0.1), c - perp * 0.2 + Vector3.UP * (hh - 0.1)).is_empty():
+				suma += Vector2.from_angle(an * 2.0)
+		if suma.length() > 0.01:
+			axis = right.rotated(Vector3.UP, suma.angle() * 0.5)
 		if axis == Vector3.ZERO:
 			continue
 		var sfwd := axis.cross(Vector3.UP).normalized()
@@ -5055,6 +5067,25 @@ func _bar_release(piv: Vector3, fwd: Vector3, phi: float, om: float, flip_d: Vec
 		cae_barra = nb.is_empty()
 	# Sale desde donde está (sin saltos de posición); solo si la cápsula quedara dentro de la barra
 	# (cuerpo casi invertido) se aparta lo justo
+	# Colgado, el cuerpo se mueve con el balanceo sin mirar paredes: si la barra está pegada a un muro, el punto de suelta
+	# podía quedar dentro de él o al otro lado, y salía atravesándolo. Desde la vertical de la barra hasta ese punto no
+	# puede haber pared: si la hay, se suelta delante de ella y sin velocidad hacia dentro
+	var plomo := Vector3(piv.x, rel_pos.y, piv.z)
+	var va := ObstacleSensor.flat(rel_pos - plomo)
+	if va.length() > 0.02:
+		var vd := va.normalized()
+		for dy: float in [0.0, 0.45, -0.3]:
+			var hw := sensor.ray(plomo + Vector3.UP * dy, rel_pos + Vector3.UP * dy + vd * 0.32)
+			if hw.is_empty() or absf((hw.normal as Vector3).y) > 0.5:
+				continue
+			var cabe := maxf(ObstacleSensor.flat((hw.position as Vector3) - plomo).length() - 0.32, 0.0)
+			if cabe < va.length():
+				rel_pos = plomo + vd * cabe
+				va = vd * cabe
+			var nw := ObstacleSensor.flat(hw.normal).normalized()
+			var hacia := velocity.dot(-nw)
+			if hacia > 0.0:
+				velocity += nw * hacia
 	reubicado += rel_pos - global_position             # (cambia la referencia, no el cuerpo: la malla lo descuenta)
 	global_position = rel_pos
 	_mark_last_bar()
