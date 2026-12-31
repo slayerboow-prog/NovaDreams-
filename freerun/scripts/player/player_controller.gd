@@ -4864,16 +4864,24 @@ func _bar_support_tick(dt: float) -> bool:
 			hang.circ = 0.0
 			global_position = _bar_support_pos(piv, fwd, 0.0)
 			var mv := clampf(intent.move.y, -1.0, 1.0) if intent.move.length() > 0.3 else 0.0
+			if mv < 0.3: hang.vuelta_dada = false          # otra vuelta de cadera: soltar y volver a empujar
 			var sfl := TouchControls.sector_dir(intent.flip_press) if intent.flip_press != 99 else intent.flick
 			if (jump_buffer > 0.0 or sfl != Vector2.ZERO) and tt > 0.12:
 				hang.flip = sfl
 				jump_buffer = 0.0
 				hang.mode = "under"
 				hang.t = 0.0
-			elif mv > 0.6 and tt > 0.08:
+			elif mv > 0.6 and tt > 0.08 and not hang.get("vuelta_dada", false):
 				hang.mode = "circle"
 				hang.t = 0.0
+				hang.vuelta_dada = true
 				_emit_move("Hip Circle", 1.0, {"difficulty": 0.6})
+			elif mv > 0.6 and tt > 0.35 and hang.get("vuelta_dada", false):
+				# Sigue empujando hacia delante tras la vuelta: quiere seguir su camino, no otra vuelta (antes se quedaba dando
+				# vueltas de cadera sin fin hasta tocar SALTO). Sale por debajo hacia delante.
+				hang.flip = Vector2.ZERO
+				hang.mode = "under"
+				hang.t = 0.0
 			elif absf(intent.move.x) > 0.6 and absf(intent.move.y) < 0.5 and tt > 0.08:
 				hang.mode = "corte"
 				hang.t = 0.0
