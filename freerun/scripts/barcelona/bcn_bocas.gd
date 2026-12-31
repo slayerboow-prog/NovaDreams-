@@ -1,12 +1,12 @@
 class_name BcnBocas
 extends Node3D
-## BOCAS DE METRO: unen los siete barrios. Al entrar en una sale el plano (BcnPlano); se elige barrio y se aparece en la boca de allí.
+## BOCAS DE METRO: unen todos los barrios. Al entrar en una sale el plano (BcnPlano); se elige barrio y se aparece en la boca de allí.
 ## Son pabellones añadidos para jugar, no las bocas reales. Los sitios (bocas.json: x, y, z, giro) los busca
 ## tools/barcelona/busca_tapiados.gd con --bocas. Origen: centro de la entrada, a ras de suelo; +Z mira a la calle.
 
 const FICHERO := "res://assets/barcelona/bocas.json"
 const MEDIDA := Vector3(3.6, 3.1, 3.4)
-const NOMBRES := {"centro": "El centro", "sagrada_f": "Sagrada Família", "eix": "Passeig de Gràcia", "arc": "Arc de Triomf", "mj": "Montjuïc", "fabra": "Fabra i Puig", "forum": "El Fòrum"}
+const NOMBRES := {"centro": "El centro", "sagrada_f": "Sagrada Família", "eix": "Passeig de Gràcia", "arc": "Arc de Triomf", "mj": "Montjuïc", "fabra": "Fabra i Puig", "forum": "El Fòrum", "ripollet": "Ripollet", "cerdanyola": "Cerdanyola", "montcada": "Montcada"}
 
 var run: BcnRun
 var donde := ""

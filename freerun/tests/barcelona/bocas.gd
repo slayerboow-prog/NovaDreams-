@@ -1,5 +1,5 @@
 extends Node
-## La vuelta a los siete barrios en metro: andar hasta la boca, que salga el plano, elegir, y aparecer delante de la boca de allí.
+## La vuelta a todos los barrios en metro: andar hasta la boca, que salga el plano, elegir, y aparecer delante de la boca de allí.
 ##   -- [--movil] [--fotos=carpeta]
 var ok := 0
 var n := 0
@@ -68,11 +68,19 @@ func _ready() -> void:
 		for k in 20: await get_tree().process_frame
 		await foto(fo + "/plano.png")
 	for k in 20: await get_tree().process_frame
-	(r.bocas.plano._botones[7] as Button).pressed.emit()
+	(r.bocas.plano._botones[-1] as Button).pressed.emit()
 	for k in 60: await get_tree().physics_frame
 	check("volver: en la calle, sin plano y jugando", r.bocas.plano == null and not get_tree().paused and r.bocas.dentro(p.global_position) < 0 and p.is_on_floor())
 	var l := BcnTapiados.BARRIOS
-	for i in l.size():
+	var desde := 0                               # --desde=N --hasta=M: la vuelta en tramos, para probarlos a la vez
+	var hasta := l.size()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--desde="): desde = int(a.substr(8))
+		if a.begins_with("--hasta="): hasta = int(a.substr(8))
+	if desde > 0:
+		r = BcnRun.entrar(game, l[desde])
+		game.camera.set_process(false)
+	for i in range(desde, hasta):
 		var va: String = l[(i + 1) % l.size()]
 		await entra(r, 1)                    # la segunda boca: entrar y volver
 		check("%s: la boca lejana también abre" % BcnBocas.NOMBRES[l[i]], r.bocas.plano != null)

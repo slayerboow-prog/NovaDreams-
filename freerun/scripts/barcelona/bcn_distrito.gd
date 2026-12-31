@@ -335,6 +335,7 @@ func monta(quien: Node3D) -> void:
 			if not Settings.is_mobile():
 				_llega(b)
 	var fo: Node3D = (load(_ruta("s_f_f_base")) as PackedScene).instantiate()
+	_baja_contorno(fo)
 	add_child(fo)
 	_suelo_y_casas.append(fo)
 	_viste(fo)
@@ -357,6 +358,29 @@ func monta(quien: Node3D) -> void:
 				if CERCA.has(nom):
 					pieza(nom + "_l")
 	_limites()
+
+## El suelo que rodea el mapa iba a -9 m fijos: donde la calle del borde es más baja quedaba por encima, como una losa. Se hunde hasta debajo de ella.
+func _baja_contorno(fo: Node3D) -> void:
+	var fondo := _cota.x - 1.0
+	if fondo > -9.5:
+		return
+	for mi: MeshInstance3D in fo.find_children("*", "MeshInstance3D", true, false):
+		var hay := false
+		var nueva := ArrayMesh.new()
+		for i in mi.mesh.get_surface_count():
+			var ar := mi.mesh.surface_get_arrays(i)
+			var mt := mi.mesh.surface_get_material(i)
+			if mt and mt.resource_name == "monte":
+				var v: PackedVector3Array = ar[Mesh.ARRAY_VERTEX]
+				for k in v.size():
+					if absf(v[k].y + 9.0) < 0.05:
+						v[k].y = fondo
+						hay = true
+				ar[Mesh.ARRAY_VERTEX] = v
+			nueva.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar)
+			nueva.surface_set_material(i, mt)
+		if hay:
+			mi.mesh = nueva
 
 ## --- ciudad grande por bloques (ver bcn_bloques.gd). En los barrios pequeños por_bloque es 0 y todo sigue igual
 var por_bloque := 0
