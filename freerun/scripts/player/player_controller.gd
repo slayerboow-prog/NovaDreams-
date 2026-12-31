@@ -3820,7 +3820,7 @@ func _try_vault() -> bool:
 		# se pulsa desde más lejos. Antes, pulsado cerca, se agarraba al borde y trepaba; pulsado
 		# lejos subía de un salto, y parecía que a veces funcionaba y a veces no
 		var hi := sensor.probe_vault(global_position, dir, spd, MOUNT_MAX_HEIGHT, t.vault_min_height)
-		if not hi.is_empty() and (hi.mount or float(hi.depth) > LONG_TOP):
+		if not hi.is_empty() and (hi.mount or float(hi.depth) > LONG_TOP or (vault_pref == "kong_up" and float(hi.depth) >= 0.45)):
 			info = hi
 			high_mount = true
 	if info.is_empty():
@@ -4282,6 +4282,8 @@ func _kong_por_dive() -> bool:
 	var depth: float = info.depth
 	facing = dir
 	vault_pref = "kong_up" if info.mount or depth > KONG_LONG_MAX or (float(info.height) > 1.2 and depth > 1.6) else ("double_kong" if depth >= KONG_LONG else "kong")
+	if float(info.height) > t.vault_max_height:
+		vault_pref = "kong_up"             # más alto que el pecho: un kong no lo pasa; apoya las manos y cae de pie encima (antes no hacía nada)
 	vault_pref_t = 1.3
 	if _try_vault():
 		return true
