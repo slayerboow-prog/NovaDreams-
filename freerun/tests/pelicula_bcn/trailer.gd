@@ -29,6 +29,28 @@ const PLANOS := {
 	"pareja_lateral": ["arc", "_pareja", ["Arc de Triomf", "lateral"]],
 	"pareja_frontal": ["forum", "_pareja", ["Pèrgola", "frontal"]],
 	"final": ["arc", "_final", ["Arc de Triomf"]],
+	"r_esprint_freno": ["?", "_receta", ["esprint_freno", "lateral", [3.4, 0.55, 0.0, 0.0], 0, 330, true]],
+	"r_pivote": ["?", "_receta", ["pivote", "lateral", [5.5, 0.9, 0.0, 0.0], 60, 480, false]],
+	"r_vault_kong": ["?", "_receta", ["vault_kong", "fija", [3.2, 0.6, 9.5, 0.0], 20, 170, false]],
+	"r_vault_speed": ["?", "_receta", ["vault_speed", "lateral", [4.2, 0.8, 0.0, 0.0], 30, 180, false]],
+	"r_doble_kong": ["?", "_receta", ["doble_kong", "fija", [3.0, 0.6, 9.0, 0.0], 20, 190, false]],
+	"r_precision": ["?", "_receta", ["precision_pilares", "lateral", [5.2, 1.5, 0.0, 0.0], 30, 330, false]],
+	"r_wallrun": ["?", "_receta", ["wallrun", "fija", [1.6, 0.9, 12.5, -1.0], 30, 190, false]],
+	"r_wallrun_salto": ["?", "_receta", ["wallrun_salto", "trasera", [3.6, 1.3, 0.0, -1.0], 20, 215, false]],
+	"r_wallflip": ["?", "_receta", ["wallflip", "fija", [2.2, 0.8, 14.0, -1.0], 40, 220, false]],
+	"r_tictac": ["?", "_receta", ["tictac", "lateral", [4.0, 0.9, 0.0, 0.0], 20, 190, false]],
+	"r_trepa": ["?", "_receta", ["trepa_muro", "lateral", [6.0, 1.8, 0.0, 0.0], 30, 330, false]],
+	"r_barras": ["?", "_receta", ["barras", "lateral", [5.0, 1.7, 0.0, 0.0], 10, 300, false]],
+	"r_muscle_up": ["?", "_receta", ["muscle_up", "lateral", [4.5, 1.9, 0.0, 0.0], 10, 330, false]],
+	"r_baranda": ["?", "_receta", ["baranda", "lateral", [4.6, 1.0, 0.0, 0.0], 20, 330, false]],
+	"r_cadena": ["?", "_receta", ["cadena", "lateral", [6.0, 0.6, 0.0, 0.0], 0, 360, false]],
+	"r_viga": ["?", "_receta", ["viga", "dron", [5.0, 2.6, 0.0, 0.0], 100, 400, false]],
+	"r_azotea_salto": ["?", "_receta", ["azotea_salto", "dron", [4.4, 1.7, 0.0, 0.0], 40, 280, false]],
+	"r_azotea_rueda": ["?", "_receta", ["azotea_rueda", "lateral", [6.0, 1.2, 0.0, 0.0], 60, 240, false]],
+	"r_tobogan": ["?", "_receta", ["tobogan", "frontal", [6.5, 0.2, 0.0, 0.0], 150, 420, false]],
+	"r_kipup": ["?", "_receta", ["caida_kipup", "lateral", [4.2, 0.8, 0.0, 0.0], 20, 230, false]],
+	"r_heroe": ["?", "_receta", ["heroe", "heroe", [5.5, 0.35, 0.0, 0.0], 20, 460, false]],
+	"r_caida_rueda": ["?", "_receta", ["caida_rueda", "lateral", [5.0, 1.0, 0.0, 0.0], 40, 200, false]],
 	"final_sagrada": ["sagrada_f", "_final", ["Basílica"]],
 }
 
@@ -247,7 +269,14 @@ var m_flick := Vector2.ZERO             # el gesto de mortal sobre SALTO (un toq
 var m_kick := false                     # segundo toque de SALTO en el aire: giro
 var acro: Acrobata                      # las cadenas de suelo (rondada, flic-flac…) las lleva ella
 
+var _rec := {}                          # la receta de parkour que se está rodando (RecetasBcn)
+var _rec_f := 0
 func _mando(i: InputIntent, x: int) -> void:
+	if not _rec.is_empty():
+		if _rec_f < int(_rec.frames):
+			(_rec.mando as Callable).call(i, _rec_f, pl)
+		_rec_f += 1
+		return
 	if acro != null and not acro.libre():
 		acro.mando(i, x)
 		return
@@ -366,6 +395,9 @@ func rueda(tope: float, cola := 0.5) -> void:
 		run.distrito.reparte(pl.global_position)
 		_ps = _ps.lerp(pl.global_position, 0.22)
 		_suena()
+		if k % 30 == 1:
+			for cl in get_tree().root.find_children("*", "CanvasLayer", true, false):
+				(cl as CanvasLayer).visible = false
 		tt += 1.0 / 60.0
 		if _fin:
 			if resto < 0.0:
@@ -606,15 +638,89 @@ func _final(trozo: String) -> void:
 	var cima: Vector3 = (m.lugar as Vector3) + Vector3.UP * minf(float(m.alto) * 0.8, 70.0)
 	_fin = false
 	_cam = func() -> Array:
-		var u := clampf((tt - t0) / 6.5, 0.0, 1.0)
-		var e := u * u * (3.0 - 2.0 * u)
+		var u := clampf((tt - t0) / 10.5, 0.0, 1.0)
+		var e := 1.0 - pow(1.0 - u, 2.2)                 # sale decidida y se va posando: bajo el título sigue moviéndose
 		var medio := pl.global_position.lerp(sebas.cuerpo.global_position, 0.5)
 		return [medio - al * lerpf(2.6, 5.2, e) + lado * lerpf(0.5, 0.0, e) + Vector3.UP * lerpf(0.55, 1.5, e), (medio + Vector3.UP * 1.5).lerp(cima, 0.10 + 0.45 * e), lerpf(40.0, 50.0, e)]
 	var piloto := func() -> void:
-		await f(400)
+		await f(680)
 		_fin = true
 	piloto.call()
-	await rueda(tt + 6.5, 0.1)
+	await rueda(tt + 11.0, 0.1)
+
+## Una receta de parkour verificada (RecetasBcn): el sitio, la dirección y los toques los trae ella.
+## cam: lateral | trasera | frontal | fija | dron | heroe · args: [distancia, alto, adelante(fija), lado(+1 dcha, -1 izda, 0 = el más despejado)]
+func _receta(nombre: String, cam: String, args: Array, desde: int, hasta: int, con_sebas: bool) -> void:
+	if con_sebas:
+		await _trae_sebas()
+	var r: Dictionary = RecetasBcn.receta(nombre, run, pl)
+	Settings.parkour_auto = bool(r.auto)
+	Settings.rotation_assist = int(r.asiste)
+	for k: String in (r.get("ajustes", {}) as Dictionary):
+		Settings.set(k, r.ajustes[k])
+	var pos: Vector3 = r.pos
+	var dir: Vector3 = (r.dir as Vector3).normalized()
+	await _ve_a(pos - Vector3.UP * 0.3, 40, dir)
+	var der := -dir.cross(Vector3.UP).normalized() * -1.0
+	der = dir.cross(Vector3.UP).normalized()         # a la derecha de la marcha
+	var lado := der * float(args[3])
+	if float(args[3]) == 0.0:
+		var li := 0.0
+		var ld := 0.0
+		for paso: float in [0.0, 4.0, 8.0]:
+			li += _libre(pos + dir * paso + Vector3.UP * 1.3, -der, 12.0)
+			ld += _libre(pos + dir * paso + Vector3.UP * 1.3, der, 12.0)
+		lado = der if ld >= li else -der
+	_pon_sol(pos, dir, 8.0, lado)
+	var lejos: float = args[0]
+	var alto: float = args[1]
+	var fijo := pos + dir * float(args[2]) + lado * lejos + Vector3.UP * alto
+	var t0 := tt
+	match cam:
+		"lateral":
+			_cam = func() -> Array: return [_ps + lado * lejos + dir * 0.6 + Vector3.UP * alto, _ps + Vector3.UP * 1.1 + dir * 0.5, 38.0]
+		"trasera":
+			_cam = func() -> Array: return [_ps - dir * lejos + lado * 1.0 + Vector3.UP * alto, _ps + dir * 2.0 + Vector3.UP * 1.2, 46.0]
+		"frontal":
+			_cam = func() -> Array: return [_ps + dir * lejos + lado * 1.2 + Vector3.UP * alto, _ps + Vector3.UP * 1.2, 40.0]
+		"fija":
+			_cam = func() -> Array: return [fijo, pl.global_position + Vector3.UP * 1.1, 42.0]
+		"dron":
+			_cam = func() -> Array: return [_ps - dir * lejos * 0.8 + lado * lejos * 0.7 + Vector3.UP * alto, _ps + dir * 1.5 + Vector3.UP * 0.9, 48.0]
+		"heroe":
+			# arriba, por detrás, hasta que salta; en el aire, a su lado, cayendo con él; al final, en el suelo, esperándolo
+			var suelo_cam := [Vector3.ZERO, 0.0]
+			_cam = func() -> Array:
+				if pl.global_position.y > pos.y - 2.5:
+					return [_ps - dir * 4.2 + lado * 1.6 + Vector3.UP * 2.0, _ps + dir * 1.5 + Vector3.UP * 1.1, 50.0]
+				if suelo_cam[0] == Vector3.ZERO:
+					var abajo := _rayo(pl.global_position + Vector3.DOWN * 2.0, pl.global_position + Vector3.DOWN * 90.0)
+					var base: Vector3 = abajo.position if not abajo.is_empty() else pl.global_position + Vector3.DOWN * 50.0
+					suelo_cam[0] = base + dir * lejos + lado * 2.0 + Vector3.UP * alto
+					suelo_cam[1] = base.y
+					_corr = Vector3.ZERO
+				var queda: float = pl.global_position.y - float(suelo_cam[1])
+				if queda > 11.0:
+					return [pl.global_position + dir * 6.5 + lado * 3.0 + Vector3.UP * 1.2, pl.global_position + Vector3.UP * 0.9, 46.0]
+				return [suelo_cam[0], pl.global_position + Vector3.UP * 1.0, 44.0]
+	_fin = false
+	_rec = r
+	_rec_f = 0
+	var piloto := func() -> void:
+		while _rec_f < mini(int(r.frames), hasta):
+			await f(1)
+		_fin = true
+	piloto.call()
+	# no se rueda el principio que no interesa: se deja correr sin dibujar
+	while _rec_f < desde:
+		await get_tree().physics_frame
+		if _con_sebas:
+			sebas.vive(1.0 / 60.0, false)
+		run.distrito.reparte(pl.global_position)
+		_ps = _ps.lerp(pl.global_position, 0.22)
+	await rueda(tt + 20.0, 0.25)
+	_rec = {}
+	print("PLANO ", nombre, " → ", hechos, " visto ", r.get("visto", {}), " ", "BIEN" if (r.espera as Array).all(func(e: String) -> bool: return e.begins_with("~") or hechos.has(e)) else "MAL")
 
 ## Ensayo: todos los trucos de gesto, uno tras otro, en el mismo sitio (con --seco, sin dibujar)
 func _prueba(trozo: String) -> void:
@@ -688,6 +794,9 @@ func _ready() -> void:
 	await get_tree().process_frame
 	RenderingServer.render_loop_enabled = false
 	Settings.rotation_assist = 2
+	if String(plano[0]) == "?":
+		plano = plano.duplicate()
+		plano[0] = RecetasBcn.barrio_de(String(plano[2][0]))
 	run = BcnRun.entrar(game, String(plano[0]))
 	pl = game.player
 	acro = Acrobata.new(pl)
