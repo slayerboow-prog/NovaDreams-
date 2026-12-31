@@ -11,6 +11,7 @@ var tapiados: BcnTapiados
 var botines: BcnBotines
 var bocas: BcnBocas
 var tobogan: BcnTobogan
+var escalon: BcnEscalon
 var metro: BcnMetro
 var gente: BcnGente
 var sonido: BcnSonido
@@ -24,6 +25,8 @@ func _init() -> void:
 
 ## donde: "" = El Gòtic; "forum" = Parc del Fòrum
 static func entrar(g: Node, donde := "") -> BcnRun:
+	if not hay(donde):                         # los trozos sueltos del casco antiguo ya no existen: son el centro
+		donde = entero(donde)
 	BcnDistrito.lugar = BcnDistrito.DIR + (donde + "/" if donde != "" else "")
 	CreatorMode.close_silent(g)
 	Origins.clear(g)
@@ -66,6 +69,9 @@ static func entrar(g: Node, donde := "") -> BcnRun:
 		var ro := BcnRotulos.new()
 		c.root.add_child(ro)
 		ro.monta(c)
+	c.escalon = BcnEscalon.new()
+	c.root.add_child(c.escalon)
+	c.escalon.monta(c)
 	if c.distrito.man.has("toboganes"):
 		c.tobogan = BcnTobogan.new()
 		c.root.add_child(c.tobogan)
@@ -114,9 +120,8 @@ static func entrar(g: Node, donde := "") -> BcnRun:
 	return c
 
 ## Los trozos sueltos del casco antiguo (Gòtic, Rambla y MACBA) son ahora una sola ciudad: el centro entero, sin paredes entre ellos
-const CENTRO_WEB := false          # true cuando los paquetes del centro estén publicados
 static func entero(donde: String) -> String:
-	return "centro" if donde in ["", "rambla", "macba"] and ((CENTRO_WEB and OS.has_feature("web")) or hay("centro")) else donde
+	return "centro" if donde in ["", "rambla", "macba"] else donde
 
 ## ¿Está el mapa en el juego (o ya descargado)?
 static func hay(donde: String) -> bool:
@@ -124,7 +129,7 @@ static func hay(donde: String) -> bool:
 	return ResourceLoader.exists(b + ".scn") or ResourceLoader.exists(b + ".glb")
 
 static func _fichero(donde: String) -> String:
-	return "barcelona_" + (donde if donde != "" else "gotic")
+	return "barcelona_" + (donde if donde != "" else "centro")
 
 ## Deja listo un barrio. En la web se bajan dos paquetes: el común (texturas y piezas, móvil o PC; una sola vez) y el del barrio
 static var _entra := "-"            # barrio al que se está entrando: su paquete no se suelta al salir del anterior
@@ -135,7 +140,7 @@ static func trae(ui: Node, donde: String, titulo: String) -> bool:
 	if not await RuinasPaquete.traer_extra(ui, "barcelona_comun", titulo, BcnDistrito.DIR + "pieza_vagon_metro.glb"):
 		return false
 	var b := BcnDistrito.DIR + (donde + "/" if donde != "" else "") + "s_f_f_base"
-	var ok: bool = await RuinasPaquete.traer_extra(ui, _fichero(donde), titulo, b + (".glb" if donde in ["", "forum"] else ".scn"), true)
+	var ok: bool = await RuinasPaquete.traer_extra(ui, _fichero(donde), titulo, b + (".glb" if donde == "forum" else ".scn"), true)
 	if not ok:
 		_entra = "-"
 	return ok
@@ -144,7 +149,7 @@ static func trae(ui: Node, donde: String, titulo: String) -> bool:
 static func suelta_paquetes(menos := "-") -> void:
 	if not OS.has_feature("web"):
 		return
-	for z: String in ["", "centro", "rambla", "fabra", "macba", "forum", "arc", "sagrada_f"]:
+	for z: String in BcnBocas.NOMBRES:
 		var f := "/tmp/%s.pck" % _fichero(z)
 		if z != menos and FileAccess.file_exists(f):
 			DirAccess.remove_absolute(f)
@@ -182,7 +187,9 @@ func _levanta() -> void:
 	interactivo.monta(player, distrito)
 	BcnDistrito.sol_fijo = (Settings.is_mobile() or Settings.graphics_preset == 0) and not BcnDistrito.noche and ResourceLoader.exists(BcnDistrito.lugar + "mapa_sol.png")
 	distrito.monta(player)
-	distrito.roto.connect(func(c: String, _p: Vector3): _sfx(c, 0.9, randf_range(0.92, 1.1)))
+	distrito.roto.connect(func(c: String, q: Vector3):      # se oye donde se rompe
+		if c == "cristal" and sonido: sonido.toca_en("cristal%d" % (randi() % 2), q, 0.0, randf_range(0.92, 1.1), 8.0)
+		else: _sfx(c, 0.9, randf_range(0.92, 1.1)))
 	if BcnDistrito.sol_fijo:
 		BcnSombra.pon(root, player, SOL_TARDE)
 	var fb := game.get_node_or_null("Feedback") as Feedback
@@ -260,7 +267,7 @@ static func ambiente() -> Environment:
 	e.sky = sk
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color(0.62, 0.60, 0.76) if n else Color(0.83, 0.79, 0.77) if BcnDistrito.sol_fijo else Color(0.80, 0.79, 0.80)
-	e.ambient_light_energy = 0.62 if n else 1.6 if BcnDistrito.sol_fijo else 1.3      # con sombras de verdad en el móvil, lo que queda a la sombra necesita la luz del cielo
+	e.ambient_light_energy = 0.62 if n else 1.6 if BcnDistrito.sol_fijo else 1.6      # con sombras de verdad en el móvil, lo que queda a la sombra necesita la luz del cielo
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
 	e.tonemap_exposure = 1.18 if n else 0.96

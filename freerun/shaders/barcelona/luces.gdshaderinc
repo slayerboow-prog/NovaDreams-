@@ -22,11 +22,11 @@ vec3 farolas(vec3 wp, vec3 wn) {
 // Cielo visible desde una pared: se mira a 3, 8 y 18 m hacia fuera qué altura tiene lo construido (mapa horneado)
 float cielo_pared(vec3 wp, vec3 wn) {
 	float v = 1.0; vec2 d = normalize(wn.xz + vec2(1e-4));
-	if (movil > 0.5) { float h = textureLod(m_alto, en_mapa(wp.xz + d * 7.0), 0.0).g * 100.0 - 10.0; return 1.0 - clamp((h - wp.y) / 12.0, 0.0, 1.0) * 0.72; }
+	if (movil > 0.5) { float h = textureLod(m_alto, en_mapa(wp.xz + d * 7.0), 0.0).g * 100.0 - 10.0; return 1.0 - clamp((h - wp.y) / 12.0, 0.0, 1.0) * 0.52; }
 	for (int i = 0; i < 3; i++) {
 		float k = i == 0 ? 3.0 : (i == 1 ? 8.0 : 18.0);
 		float h = textureLod(m_alto, en_mapa(wp.xz + d * k), 0.0).g * 100.0 - 10.0;
-		v = min(v, 1.0 - clamp((h - wp.y) / (k * 1.7), 0.0, 1.0) * 0.72);
+		v = min(v, 1.0 - clamp((h - wp.y) / (k * 1.7), 0.0, 1.0) * 0.52);
 	}
 	return v;
 }

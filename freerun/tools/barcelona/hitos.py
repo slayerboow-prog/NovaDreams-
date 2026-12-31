@@ -6,14 +6,14 @@ def ejes(p):
     return q.mean(0), a/np.hypot(*a), np.hypot(*a), b/np.hypot(*b), np.hypot(*b)
 def arc(v, y, caja, prisma, choque, add, sec, suelo, est):
     """Arc de Triomf: ladrillo visto, 29 m, un solo vano con arco, friso de piedra y coronas"""
-    c, d, L, w, W = ejes(v[0]); H = 29.0; LA, PI = (.66,.45,.36), (.90,.84,.72); vano = min(14.0, L*.52); R = vano/2; imp = 12.0; pl = (L-vano)/2; cl = imp+R+1.2
+    c, d, L, w, W = ejes(v[0]); H = 29.0; LA, PI = (1.0,.88,.76), (.90,.84,.72); vano = min(14.0, L*.52); R = vano/2; imp = 12.0; pl = (L-vano)/2; cl = imp+R+1.2
     c2 = np.array(v[0].exterior.coords); g = float(suelo(c2[:, 0], c2[:, 1]).min())-.5; P = lambda a, b: c+d*a+w*b
     def bx(capa, mat, a, b, y0, y1, la, an, col, ch=True, niv='base'): q = P(a, b); caja(capa, niv, mat, (q[0], (y0+y1)/2, q[1]), (la, y1-y0, an), tuple(d), col, ch)
     bx('real', 'losa', 0, 0, g, y+.03, L, W, (1,1,1))
     for s in (-1, 1):
         a = s*(vano/2+pl/2); bx('real', 'ladrillo', a, 0, y, y+cl, pl, W-.8, LA); bx('estimado', 'piedra', a, 0, y, y+1.1, pl+.5, W, PI)
         for e in (-1, 1):
-            for b in (-1, 1): bx('estimado', 'ladrillo', a+e*(pl/2-.7), b*(W/2-.35), y+1.1, y+cl, 1.3, .7, (.60,.40,.32), True, 'detalle')
+            for b in (-1, 1): bx('estimado', 'ladrillo', a+e*(pl/2-.7), b*(W/2-.35), y+1.1, y+cl, 1.3, .7, (.92,.80,.70), True, 'detalle')
         for k in range(int((cl-2)/2.05)):       # hiladas salientes: se trepa por las cuatro caras hasta arriba
             yk = y+2.6+k*2.05
             for b in (-1, 1): bx('parkour', 'piedra', a, b*(W/2-.28), yk-.18, yk, pl-2.8, .34, PI, True, 'detalle')

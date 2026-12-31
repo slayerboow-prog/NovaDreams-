@@ -2,12 +2,10 @@
 uso: preajustes.py carpeta_de_freerun      (copia las opciones de «Ruinas movil» y «Ruinas PC»)"""
 import re, glob, sys
 B = sys.argv[1].rstrip('/')+'/'; p = B+'export_presets.cfg'; s = open(p).read(); A = B+'assets/barcelona/'
-SITIOS = (('', 'Barcelona'), ('forum', 'Forum'), ('rambla', 'Rambla'), ('fabra', 'Fabra i Puig'), ('macba', 'MACBA'), ('arc', 'Arc de Triomf'), ('sagrada_f', 'Sagrada Familia'))
+SITIOS = (('forum', 'Forum'),)      # los demás barrios los empaqueta empaqueta.gd
 COM = (('Barcelona comun movil', None, 1), ('Barcelona comun PC', None, 0))
 import os, collections, math, json, gzip
 BLO = collections.defaultdict(list)      # ciudad grande: un paquete con lo de siempre y uno por bloque de 256 m
-for f in sorted(glob.glob(A+'centro/s_*_det.scn')):
-    a, b = [int(v) for v in os.path.basename(f)[2:-8].split('_')]; BLO[(math.floor(a/4), math.floor(b/4))].append(f)
 NOM = COM+((('Barcelona centro', 'centro', 1),) if BLO else ())+tuple(('Barcelona centro %d %d' % b, ('centro', b), 1) for b in sorted(BLO))+tuple(('Barcelona '+('Gotic' if not l else n), l, 1) for l, n in SITIOS)
 VIEJOS = [n+q for _, n in SITIOS for q in (' movil', ' PC')]
 pre = [b for b in re.split(r'(?m)^(?=\[preset\.\d+\]$)', s) if b.startswith('[preset.')]; pre = [b for b in pre if not 'name="Barcelona ' in b]

@@ -42,7 +42,9 @@ func monta(a: Node3D, d: BcnDistrito, torre: Vector3) -> void:
 			s += sin(TAU * 196.0 * q[0] * t) * q[1] * exp(-t * q[2])
 		return s * 0.22 * minf(t * 400.0, 1.0)), 60.0, -4.0)
 	_campana.global_position = torre
+	_real(_campana, "campana0")
 	_aleteo = _voz(_tono(0.8, func(t: float) -> float: return _rng.randf_range(-1, 1) * maxf(sin(TAU * 13.0 * t), 0.0) ** 3 * exp(-t * 3.0) * 0.5), 9.0, -8.0)
+	_real(_aleteo, "aleteo0")
 	_hojas = CPUParticles3D.new()
 	_hojas.amount = 26
 	_hojas.lifetime = 7.0
@@ -171,3 +173,8 @@ func _process(dt: float) -> void:
 		_campana.play()
 		_golpes += 1
 		_tc = 2.4 if _golpes % 4 != 0 else 75.0
+
+## La grabación de verdad, si está (la campana es la de Santa Maria del Pi); si no, se queda la sintética
+func _real(a: AudioStreamPlayer3D, n: String) -> void:
+	var f := BcnSonido.DIR + n + ".ogg"
+	if ResourceLoader.exists(f): a.stream = load(f)

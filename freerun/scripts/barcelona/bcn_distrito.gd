@@ -23,7 +23,7 @@ const MAT := {
 	"mamposteria": ["silleria", Vector3(0.25, 0.195, 0.135), 0.1, 0.36, 1.25, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, Vector3(0.243, 0.154, 0.082), 1.0],
 	"montjuic": ["montjuic", Vector3(0.235, 0.195, 0.14), 0.2, 0.30, 1.1, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, Vector3(0.136, 0.111, 0.066), 0.9],
 	"hormigon": ["hormigon", Vector3(0.27, 0.265, 0.255), 0.75, 0.33, 0.8, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, Vector3(0.072, 0.055, 0.038), 0.55],
-	"blanco": ["hormigon", Vector3(0.66, 0.66, 0.645), 0.9, 0.33, 0.35, 0.0, 0.0, 0.8, 0.0, 0.0, 0.6, Vector3(0.072, 0.055, 0.038), 0.22],      # paneles blancos de un edificio moderno
+	"blanco": ["hormigon", Vector3(0.47, 0.47, 0.455), 0.9, 0.33, 0.35, 0.0, 0.0, 0.8, 0.0, 0.0, 0.6, Vector3(0.072, 0.055, 0.038), 0.22],      # paneles blancos de un edificio moderno
 	"teja": ["teja", Vector3(0.30, 0.115, 0.05), 0.0, 0.42, 1.2, 0.0, 0.0, 0.95, 0.0, 0.0, 0.0, Vector3(0.227, 0.06, 0.016), 1.0],
 	"azotea": ["azotea", Vector3(0.118, 0.054, 0.034), 0.1, 0.55, 0.9, 0.0, 0.0, 0.9, 0.0, 0.0, 0.0, Vector3(0.09, 0.030, 0.018), 0.30],
 	"terrat": ["azotea", Vector3(1.0, 1.0, 1.0), 1.0, 0.55, 0.6, 0.0, 0.0, 0.9, 0.0, 0.0, 0.0, Vector3(0.09, 0.030, 0.018), 0.22],      # azotea con el color de la foto aérea en el vértice
@@ -61,7 +61,7 @@ static var _mats := {}
 static var _piezas := {}
 ## hasta dónde se dibuja cada pieza del mobiliario (m)
 const VISTA := {"platano": 170.0, "palmera": 170.0, "naranjo": 110.0, "quiosco": 130.0, "puesto": 120.0, "sombrilla": 100.0, "fuente": 110.0, "contenedor": 80.0,
-	"halo": 130.0, "a4": 150.0, "barca": 420.0, "a4b": 110.0, "turismo": 120.0, "ranchera": 120.0, "taxi": 120.0, "furgoneta": 120.0, "coche_tapado": 110.0, "moto": 60.0, "drac": 120.0, "semaforo": 110.0, "bolsa": 45.0, "cono": 45.0, "vapor": 60.0, "farol_pared": 60.0, "clima": 45.0, "persiana": 90.0, "silla": 38.0, "mesa": 45.0, "bici": 45.0, "maceta": 40.0, "colgante": 60.0, "ropa": 60.0, "pizarra": 45.0, "papelera": 50.0}
+	"halo": 130.0, "bajante": 62.0, "a4": 150.0, "barca": 420.0, "a4b": 110.0, "turismo": 120.0, "ranchera": 120.0, "taxi": 120.0, "furgoneta": 120.0, "coche_tapado": 110.0, "moto": 60.0, "drac": 120.0, "semaforo": 110.0, "bolsa": 45.0, "cono": 45.0, "vapor": 60.0, "farol_pared": 60.0, "clima": 45.0, "persiana": 90.0, "silla": 38.0, "mesa": 45.0, "bici": 45.0, "maceta": 40.0, "colgante": 60.0, "ropa": 60.0, "pizarra": 45.0, "papelera": 50.0}
 const SOMBRA := ["a4", "barca", "a4b", "turismo", "ranchera", "taxi", "furgoneta", "coche_tapado", "moto", "drac", "e_caballo", "e_gotica", "e_gato", "e_ballena", "e_toro", "platano", "palmera", "naranjo", "quiosco", "puesto", "sombrilla", "fuente", "contenedor", "banco", "jardinera"]
 
 static func pieza(n: String) -> Mesh:
@@ -519,7 +519,32 @@ func _dist(k: Vector2i, p: Vector3) -> float:
 
 ## Modelo de un sector. Los distritos nuevos se guardan ya convertidos (.scn, unas cinco veces más ligeros que el .glb).
 static func _ruta(n: String) -> String:
+	if FileAccess.file_exists(lugar + n + ".scn.br"):
+		return lugar + n + ".scn.br"
 	return lugar + n + (".scn" if ResourceLoader.exists(lugar + n + ".scn") else ".glb")
+
+## Los modelos van comprimidos enteros (brotli): ocupan la mitad que con la compresión de Godot, que va en trocitos de 4 KB. Se abren en dos
+## pasos, para poder repartirlos en dos imágenes: descomprimir a un fichero de paso y cargarlo
+static func _temporal(f: String) -> String:
+	return ("/tmp/" if OS.has_feature("web") else "user://") + "br_%d_%s.scn" % [OS.get_process_id(), f.md5_text().left(10)]
+
+static func _descomprime(f: String) -> void:
+	var w := FileAccess.open(_temporal(f), FileAccess.WRITE)
+	w.store_buffer(FileAccess.get_file_as_bytes(f).decompress_dynamic(-1, FileAccess.COMPRESSION_BROTLI))
+	w.close()
+
+static func _carga(f: String) -> PackedScene:
+	if not f.ends_with(".br"):
+		return load(f)
+	var t := _temporal(f)
+	if not FileAccess.file_exists(t):
+		_descomprime(f)
+	var ps := ResourceLoader.load(t, "", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
+	DirAccess.remove_absolute(t)
+	return ps
+
+static func _existe(f: String) -> bool:
+	return FileAccess.file_exists(f) if f.ends_with(".br") else ResourceLoader.exists(f)
 
 ## Cielo fotografiado y su fuerza, para el fondo y para los reflejos (coches, mar y placas). El móvil lleva solo el JPG ligero
 static func cielo() -> Array:
@@ -553,7 +578,7 @@ func _fdet(k: Vector2i) -> String:
 	if f == "":
 		f = _ruta("s_%d_%d_det" % [k.x, k.y])
 	_fdet_c[k] = f
-	_hay_det[k] = ResourceLoader.exists(f)
+	_hay_det[k] = _existe(f)
 	return f
 
 ## Reparte sectores alrededor de p. ya: todo de golpe (al entrar o al reaparecer lejos)
@@ -589,24 +614,39 @@ func reparte(p: Vector3, ya := false) -> void:
 		var lejos_ := 1.9 if _movil and _monu.has(k) else 1.0      # los monumentos conservan su detalle desde más lejos también en el móvil
 		if d < (DENTRO_MOVIL if _movil else DENTRO) * lejos_ and not detalle.has(k):
 			if ya:
-				_pon(k, load(f) if _hay_det[k] else null)
+				_pon(k, _carga(f) if _hay_det[k] else null)
 			elif not _pide.has(k) and _hay_det[k]:
-				ResourceLoader.load_threaded_request(f)
-				_pide[k] = true
+				_pide[k] = _encarga(f)
 		elif d > (FUERA_MOVIL if _movil else FUERA) * lejos_ and detalle.has(k):
 			if detalle[k]:
 				detalle[k].queue_free()
 				quitado.emit(k)
 			detalle.erase(k)
 	for k in _pide.keys():
-		var f := _fdet(k)
-		var e := ResourceLoader.load_threaded_get_status(f)
-		if e == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			continue
+		var q: Dictionary = _pide[k]
+		if q.tarea >= 0:                          # con hilos: se abre fuera del juego
+			if not WorkerThreadPool.is_task_completed(q.tarea):
+				continue
+			WorkerThreadPool.wait_for_task_completion(q.tarea)
+		elif q.f.ends_with(".br") and not q.abierto:      # sin hilos (la web): hoy se descomprime y en la siguiente vuelta se carga
+			q.abierto = true
+			_descomprime(q.f)
+			break
 		_pide.erase(k)
-		if e == ResourceLoader.THREAD_LOAD_LOADED:
-			_pon(k, ResourceLoader.load_threaded_get(f), false)
+		if q.tarea < 0 and q.ps == null:
+			q.ps = _carga(q.f)
+		if q.ps:
+			_pon(k, q.ps, false)
 			break                             # uno por paso: no se acumula trabajo en un fotograma
+
+func _encarga(f: String) -> Dictionary:
+	var q := {"f": f, "ps": _guardados.get(f), "tarea": -1, "abierto": false}
+	if q.ps == null and not OS.has_feature("web"):
+		q.tarea = WorkerThreadPool.add_task(func(): q.ps = _carga(f))
+	elif q.ps:
+		q.abierto = true
+		q.f = ""
+	return q
 
 ## Piezas pesadas (un coche son 36.000 triángulos): de lejos se dibuja la versión ligera y solo las que están cerca van completas.
 ## clase -> [metros en el móvil, metros en el ordenador, cuántas completas a la vez]
@@ -709,7 +749,7 @@ func adelanta(k: Vector2i) -> bool:
 		return false
 	var a := Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED)
 	_tope = maxi(_tope, _guardados.size() + 1)      # lo que quepa al cargar se queda para toda la partida
-	_guarda(f, load(f))
+	_guarda(f, _carga(f))
 	_lee(k)
 	_mem[f] = maxf(Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) - a, 0.0)
 	return true

@@ -151,10 +151,10 @@ def extra(D):
     dentro = lambda c: D.zona.buffer(-3).contains(Point(c)); hechos = set()
     for e, ps in _el(D, 'Font Màgica de Montjuïc'):
         if not ps or not dentro(ps[0].centroid): continue
-        p = max(ps, key=lambda q: q.area); c, d, L, w, W = ejes(p); b = np.array(p.exterior.coords); y = float(np.median(D.suelo(b[:, 0], b[:, 1]))); k = K(D, c, d, w); n = 36; el = lambda f, t: k.P(L/2*f*math.cos(t), W/2*f*math.sin(t))
+        p = max(ps, key=lambda q: q.area); c, d, L, w, W = ejes(p); b = np.array(p.exterior.coords); y = float(np.max(D.suelo(b[:, 0], b[:, 1])))-.35; k = K(D, c, d, w); n = 36      # por el borde más alto: si no, el terreno asomaba dentro del agua; el = lambda f, t: k.P(L/2*f*math.cos(t), W/2*f*math.sin(t))
         for f0, h, ag in ((.96, .75, .55), (.62, 1.7, 1.5), (.30, 3.0, 2.8)):        # tres tazas ovaladas en escalera
             for i in range(n):
-                t0, t1 = 2*math.pi*i/n, 2*math.pi*(i+1)/n; A, B = el(f0, t0), el(f0, t1); m = (A+B)/2; u = (B-A)/math.dist(A, B); D.caja('real', 'base', 'piedra', (m[0], y+h/2-.4, m[1]), (math.dist(A, B)+.15, h+.8, .8), tuple(u), PIE, True)
+                t0, t1 = 2*math.pi*i/n, 2*math.pi*(i+1)/n; A, B = el(f0, t0), el(f0, t1); m = (A+B)/2; u = (B-A)/math.dist(A, B); D.caja('real', 'base', 'piedra', (m[0], y+h/2-1.4, m[1]), (math.dist(A, B)+.15, h+2.8, .8), tuple(u), PIE, True)
             P_ = Polygon([el(f0, 2*math.pi*i/n) for i in range(n)]); vv, tr = D.tria(P_); D.add((D.sec(*c), 'real', 'base', 'aigua'), [(a[0], y+ag, a[1]) for a in vv], tr, (1,1,1)); D.choque('real', [(q[0], yy, q[1]) for i in range(16) for q in [el(f0-.02, 2*math.pi*i/16)] for yy in (y-.6, y+ag-.35)])
         for f0, h, m_ in ((.80, 4.0, 40), (.46, 8.0, 26), (.16, 15.0, 11), (0, 22.0, 1)):       # chorros
             for i in range(m_): q = el(f0, 2*math.pi*i/m_); _chorro(D, q, y+.4, h, i)

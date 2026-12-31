@@ -8,6 +8,7 @@ def fachada(A, v, a, b, u, n, L, y0, yb, top, col, mat, libre, nom=''):
     def C(s, yy, d, t, mt='piedra', cl=(1, 1, 1), ch=False, niv='detalle', ver=True, sin=()): c = m(s, d); A.caja0('estimado', niv, mt, (c[0], yy, c[1]), t, u, cl, choca=ch, ver=ver, n=n if niv != 'fino' else None, sin=sin)
     Q = lambda s, yy, d, w, h, mt, cl, inc=0.0: A.cuadro('estimado', 'detalleuv', mt, (m(s, d)[0], yy, m(s, d)[1]), w, h, u, n, cl, inc=inc)
     ks = [k for k in range(max(1, math.ceil((yb-y+.3)/P)), 40) if y+k*P+2.7 < top]; tp = tipo(v)
+    if A.MODERNO: tp = 'racional' if v[7] % 7 else tp      # barrio de bloques de los sesenta: ventana apaisada y balcón de losa
     if 'batlló' in nom and 'casa batlló' == nom: tp = 'batllo'
     if nom == 'casa amatller': tp = 'amatller'
     cl = tuple(min(1, q*1.06) for q in col); est['fachadas del Eixample: '+tp] += 1

@@ -44,7 +44,7 @@ const CHALLENGES := [
 ]
 ## Entrenamiento libre: mundos y las instalaciones de práctica
 const TRAIN := [      # una sola Barcelona (pedido por el autor): se entra por El Gòtic. El resto de mundos y barrios sigue en el juego, pero no se ofrece aquí
-	["bcn", "BARCELONA", "bcn:", "", "ffb347", "bcn_gotic"],
+	["bcn", "BARCELONA", "bcn:", "", "ffb347", "bcn_centro"],
 ]
 ## Circuito generado: dificultades (el entorno se elige al azar con la semilla)
 const GEN_MODULES := [6, 8, 10, 12]      # más difícil = más largo (pide más resistencia)
@@ -183,7 +183,7 @@ func _build_cards() -> void:
 						gc.foot = SigiloRun.resumen()
 						gc.tooltip_text = "Barcelona · los saqueadores",
 					func():
-						var bc := _card("BARCELONA", Color("ffb347"), "bcn_gotic", func(): _barcelona("", "BARCELONA"))
+						var bc := _card("BARCELONA", Color("ffb347"), "bcn_centro", func(): _barcelona("", "BARCELONA"))
 						bc.foot = "CIUDAD ABIERTA"
 						bc.tooltip_text = "Barcelona · antes del templo",
 					func():
@@ -336,7 +336,7 @@ func _barcelona(barrio: String, titulo: String) -> void:
 	if not await BcnRun.trae(ui, barrio, titulo):
 		ui.popup("Barcelona no está disponible en este dispositivo o no se ha podido descargar. Revisa la conexión y vuelve a intentarlo.", KitUI.YEL)
 		return
-	var r := await BcnCarga.entra(ui.game, barrio, titulo, _thumb("bcn_" + (barrio if barrio not in ["", "centro"] else "gotic")))
+	var r := await BcnCarga.entra(ui.game, barrio, titulo, _thumb("bcn_" + barrio))
 	if r and r.bocas:
 		r.bocas.anuncia()
 

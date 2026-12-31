@@ -862,7 +862,8 @@ CZ = unary_union(calz).intersection(libre) if calz else Polygon(); GAU = Polygon
 if VIALS:      # barrio con tráfico: calzadas con sus carriles reales (vials.py)
     import vials
     VI = vials.Vials(sys.modules[__name__]); CZ = VI.calz
-    if os.environ.get('SOLO_CALLES'): import pickle; pickle.dump(dict(cz=CZ, l=VI.lineas, v=[(v['l'], v['w'], v['nom']) for v in VI.vias], oc=OCB, giro=(COSG, SENG), c=(CLA, CLO, KX, KY)), open(os.environ['SOLO_CALLES'], 'wb')); sys.exit()
+    if os.environ.get('SOLO_CALLES'):
+        import pickle; _DM = json.load(open(os.environ['VIALS'])); _pt = lambda q: np.array(xz(Point(*plano(q[0], q[1]))).coords[0]); VI.pinta([(_pt(q), q[2]) for q in _DM['pasos']], [_pt(q) for q in _DM['semaforos']]); pickle.dump(dict(cz=CZ, l=VI.lineas, v=[(v['l'], v['w'], v['nom']) for v in VI.vias], oc=OCB, giro=(COSG, SENG), c=(CLA, CLO, KX, KY), libre=libre, tr=json.loads(json.dumps(VI.trafico(), default=float))), open(os.environ['SOLO_CALLES'], 'wb')); sys.exit()
     _g0 = [v['l'] for v in VI.vias if v['nom'] == 'Passeig de Gràcia']; GAU = unary_union(_g0).buffer(31).intersection(libre).difference(CZ) if _g0 else Polygon()      # el panot hexagonal de Gaudí
 # ---------------------------------------------------------------- SUBSUELO (añadido, no es dato real): alcantarillas bajo las calles, a un lado del eje
 import subsol
@@ -883,7 +884,9 @@ ACERA = OC.simplify(.5).buffer(3.0, join_style='mitre'); x0, z0, x1, z1 = libre.
 # paseo central señalado (La Rambla): su polígono real de OSM lleva pavimento de ondas y doble fila de árboles
 if _np:
     PASEO = unary_union([deforma(xz(Polygon([plano(p['lat'], p['lon']) for p in e['geometry']])).buffer(0), 4) for e in E if e['type'] == 'way' and e.get('tags', {}).get('name') == _np and e['tags'].get('area') == 'yes' and e['tags'].get('highway') == 'pedestrian']).buffer(0).intersection(libre).intersection(zona)
-    if PASEO.area < 500: PASEO = unary_union([deforma(xz(LineString([plano(p['lat'], p['lon']) for p in e['geometry']])), 4).buffer(6.5, cap_style='flat') for e in E if e['type'] == 'way' and e.get('tags', {}).get('name') == _np and e['tags'].get('highway') in ('living_street', 'pedestrian') and len(e['geometry']) > 1]).buffer(1).buffer(-1).intersection(libre).intersection(zona)      # sin polígono en este tramo: 13 m a lo largo de su eje
+    _pr = [p for e in E if e['type'] == 'relation' and e.get('tags', {}).get('name') == _np and e['tags'].get('highway') == 'pedestrian' for p in polys(e)]      # la figura compuesta (el paseo entero)
+    if _pr: PASEO = unary_union([PASEO]+[deforma(xz(p).buffer(0), 4) for p in _pr]).buffer(0).intersection(libre).intersection(zona)
+    if PASEO.area < 3000: PASEO = unary_union([deforma(xz(LineString([plano(p['lat'], p['lon']) for p in e['geometry']])), 4).buffer(6.5, cap_style='flat') for e in E if e['type'] == 'way' and e.get('tags', {}).get('name') == _np and e['tags'].get('highway') in ('living_street', 'pedestrian') and len(e['geometry']) > 1]).buffer(1).buffer(-1).intersection(libre).intersection(zona)      # sin polígono en este tramo: 13 m a lo largo de su eje
     print('paseo m2', round(PASEO.area))
 _vp = lambda e: e.get('tags', {}).get('leisure') in ('park', 'garden') or e.get('tags', {}).get('landuse') in ('grass', 'flowerbed', 'village_green') or e.get('tags', {}).get('natural') in ('grassland', 'scrub', 'wood')
 _ve = [p for e in E if _vp(e) for p in polys(e)]; VERDE = Polygon()
@@ -975,12 +978,13 @@ if cand:
     for sg in (-1, 1):       # gablete calado sobre la portada
         for k in range(14): f = k/14; c = m_+u*sg*(W_/2+.5)*(1-f)+n*.95; yy = gy+min(10.5, H*.55)*.72+f*(min(10.5, H*.55)*.62+2.2); caja('estimado', 'detalle', 'piedra', (c[0], yy, c[1]), (.62, .52, .36), u, (1,1,1), True, n=None); prisma('estimado', 'fino', 'piedra', (c[0], yy+.2, c[1]), .16, .05, .42, 4)
 # --- murallas, muros, vallas y árboles
+_oc3 = OC.buffer(.3); shapely.prepare(_oc3)      # una sola vez: en el centro costaba trece minutos
 for e in E:
     t = e.get('tags', {}); ba = t.get('barrier')
     if ba in ('city_wall', 'wall', 'retaining_wall', 'fence') and e['type'] == 'way':
         g = xz(LineString([plano(p['lat'], p['lon']) for p in e['geometry']]))
         hh, w = {'city_wall': (6.4, 1.3), 'wall': (1.8, .3), 'retaining_wall': (1.0, .4), 'fence': (1.1, .08)}[ba]
-        g = g.intersection(zona).difference(OC.buffer(.3))
+        g = g.intersection(zona).difference(_oc3)
         for s_ in (g.geoms if hasattr(g, 'geoms') else [g]):
             if s_.geom_type != 'LineString' or s_.length < .8: continue
             c = np.array(s_.coords)
@@ -1291,12 +1295,19 @@ A4C = [(.150,.152,.160), (.62,.64,.66), (.05,.13,.42), (.55,.03,.04), (.36,.38,.
 def _libre_a4(q, f):
     c = [q+f*o for o in (-1.7, 0, 1.7)]
     return all(zona.buffer(-1.5).contains(Point(k)) and tope(np.array([k, k+[1.3, 0], k-[1.3, 0], k+[0, 1.3], k-[0, 1.3]])).max() <= -50 and not any(math.hypot(k[0]-o[0], k[1]-o[1]) < 1.3+o[2] for o in OCU2) and RT.distance(Point(k)) > 2.4 and not CERR.contains(Point(k)) and RES.distance(Point(k)) > 1.4 and PT.query(Point(k).buffer(1.8), predicate='intersects').size == 0 and (CZ.is_empty or not CZB.contains(Point(k))) for k in c)
-A4 = None
-for d_, l_ in sorted(((d_, l_) for d_ in np.arange(8, 23.1, 1.) for l_ in np.arange(-13, 13.1, 1.) if abs(l_) >= 4), key=lambda k: abs(k[0]-17)+abs(abs(k[1])-5.5)):
+A4 = None; _a4o = (mpp, npp, upp)
+if os.environ.get('SALIDA'):      # el coche espera junto a donde se empieza, en la acera o la plaza
+    _k = [float(k) for k in os.environ['SALIDA'].split(',')]; _p0, _p1 = (np.array(xz(Point(*plano(_k[i], _k[i+1]))).coords[0]) for i in (0, 2)); _n = (_p1-_p0)/max(np.linalg.norm(_p1-_p0), 1e-6); _a4o = (_p0, _n, np.array([-_n[1], _n[0]]))
+    _cab = lambda q, f: all(zona.buffer(-1.5).contains(Point(k)) and tope(np.array([k, k+[1.3, 0], k-[1.3, 0], k+[0, 1.3], k-[0, 1.3]])).max() <= -50 and CZ.distance(Point(k)) > 1.2 and not any(math.hypot(k[0]-o[0], k[1]-o[1]) < 1.3+o[2] for o in OCU2) and not MARX.agua.intersects(Point(k).buffer(2)) for k in (q+f*o for o in (-1.7, 0, 1.7))) and abs(float(suelo(*(q+f*2)))-float(suelo(*(q-f*2)))) < .5
+    _pr = [(d_, l_) for d_ in np.arange(-24, 40, 2.) for l_ in np.arange(-26, 26.1, 2.) if math.hypot(d_, l_) > 5 and not (abs(l_) < 3 and d_ > 0)]
+    for d_, l_ in sorted(_pr, key=lambda k: abs(math.hypot(*k)-11)-(6 if k[0] > 2 else 0)):
+        q = _p0+_n*d_+_a4o[2]*l_; f = next((g for w_ in (0, .8, 1.57, 2.36) for g in [_n*math.cos(w_)+_a4o[2]*math.sin(w_)] if _cab(q, g)), None)
+        if f is not None: A4 = [q, f]; [OCU2.append((*(q+f*o), 1.4)) for o in (-1.7, 0, 1.7)]; pon('a4', q[0], q[1], f, col=A4C[0]); print('a4 en', q.round(1), 'a', round(math.hypot(d_, l_), 1), 'm de la salida'); break
+for d_, l_ in () if A4 else sorted(((d_, l_) for d_ in np.arange(8, 23.1, 1.) for l_ in np.arange(-13, 13.1, 1.) if abs(l_) >= 4), key=lambda k: abs(k[0]-17)+abs(abs(k[1])-5.5)):
     q = mpp+npp*d_+upp*l_; f = npp*math.cos(.75)-upp*math.copysign(math.sin(.75), l_)
     if _libre_a4(q, f): A4 = [q, f]; [OCU2.append((*(q+f*o), 1.4)) for o in (-1.7, 0, 1.7)]; pon('a4', q[0], q[1], f, col=A4C[0]); print('a4 en', q, 'a', d_, l_); break
 if A4:      # a su lado, el mismo modelo en otros colores
-    lt = np.array([A4[1][1], -A4[1][0]]); fila = lambda g_: [o for o in (3.5, 6.4, 9.3, 12.2) if _libre_a4(A4[0]+lt*o*g_, A4[1])]
+    lt = np.array([A4[1][1], -A4[1][0]]); fila = lambda g_: [] if VIALS else [o for o in (3.5, 6.4, 9.3, 12.2) if _libre_a4(A4[0]+lt*o*g_, A4[1])]
     LADO_A4 = max((1, -1), key=lambda g_: len(fila(g_))); k_ = 1
     for o in fila(LADO_A4): q = A4[0]+lt*o*LADO_A4; [OCU2.append((*(q+A4[1]*z_), 1.4)) for z_ in (-1.7, 0, 1.7)]; pon('a4b', q[0], q[1], A4[1], col=A4C[k_]); k_ += 1
     print('a4 en fila', k_)

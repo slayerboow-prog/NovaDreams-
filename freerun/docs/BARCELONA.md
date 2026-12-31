@@ -272,3 +272,27 @@ Regla del usuario: casetas, balcones, cornisas, tendederos, barras y demás agar
 - `suburbio.py`: obstáculos cada ~6 m, carteles con flecha y metros a la salida y al metro, escalerillas a la acera (también para bajar) y puerta al andén. `metro.py`: poste con rombo en cada boca, y las bocas reales de OSM llevan a su estación.
 - En toboganes y bajo tierra no hay plano de cine al deslizarse (`BcnTobogan._process` pone a cero `CameraRig._cine`; estaría mejor un interruptor en la cámara).
 - `tests/barcelona/suburbio.tscn -- <zona> 0|1|2|fotos` y `cloacas.tscn -- --lugar=<zona>`.
+
+### Cantidades de verdad en la acera (`mobiliario.py`)
+
+- Se quita lo que el generador se inventaba (cubos, armarios, jardineras, pizarras, vapor, mesas) y se ponen las terrazas con licencia, cada una en su dirección y con su número de mesas y sillas: *Terrasses de comerços vigents* (2.º semestre de 2019, Open Data BCN, CC BY 4.0). Semáforos, bancos, pilones, señales, árboles, bicis y papeleras ya salían del inventario municipal y de OpenStreetMap.
+- Sigue siendo invención: farolas (cada 24 m), obras, andamios, casetas y lo que lleva la capa `parkour`.
+- Los carriles siguen la calzada de verdad: antes entre un 22 % y un 33 % del recorrido se subía a la acera. `estorbos.py <zona>` cuenta lo que hay en el paso de un coche.
+
+### Bordillos
+
+- `BcnEscalon` sube al atleta en bordillos, peldaños y resaltos de hasta 31 cm. El jugador no tiene «subir escalón»: estaría mejor en su propio controlador, para todos los mapas. Prueba: `bordillos.tscn` (con `--sin` se compara sin la ayuda).
+
+### Un camino a cada azotea (`bajantes.py`)
+
+- Cada edificio tiene una bajante con abrazaderas a pasos que el atleta alcanza: de 1,85 a 2,5 m de pie, de 0,45 a 0,78 colgado. En esa columna la cornisa se recorta a 30 cm. Es añadido (capa `parkour`), no dato real.
+- Prueba: `azoteas.tscn -- --lugar=<zona> --parte=pisar|trepar`.
+
+### Sonido
+
+- `BcnSonido` pone coches, trenes, manos (piedra o metal), roce, caída, cristal, terraza, obra y cotorras donde pasan. Grabaciones CC0 o de dominio público, varias hechas en la propia Barcelona (`assets/barcelona/son/CREDITS.md`). Prueba: `oido.tscn`.
+
+### Paquetes de la web por bloques (`empaqueta.gd`)
+
+- Los seis barrios grandes no tienen preajuste: `empaqueta.gd` hace un paquete principal y uno por bloque de 256 m, que `BcnBloques` baja jugando. El detalle va en `.scn.br`.
+

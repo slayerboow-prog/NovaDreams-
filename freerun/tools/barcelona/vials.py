@@ -217,14 +217,31 @@ class Vials:
 
     def trafico(s):
         """Carriles para los coches que circulan: puntos cada ~4 m por el eje de cada carril y por cuáles se puede seguir."""
-        A = s.A; L = []; ini = collections.defaultdict(list)
+        A = s.A; L = []; ini = collections.defaultdict(list); CI_ = s.calz.buffer(-.95).simplify(.1); shapely.prepare(CI_); s.calz_int = CI_
+        def encarrila(P, N, W, i, n, uno):
+            """Lleva cada punto del carril a la calzada que hay de verdad (bordillos medidos): reparte los carriles en el ancho real. Donde no la hay, None."""
+            Q = []
+            for p_, n_ in zip(P, N):
+                if CI_.contains(Point(p_)): Q.append(p_); continue
+                x_ = CI_.intersection(LineString([p_-n_*(W/2+4), p_+n_*(W/2+4)]))
+                if x_.is_empty: Q.append(None); continue
+                Q.append(np.array(shapely.shortest_line(Point(p_), x_).coords[-1]))
+            bu = [k for k, q in enumerate(Q) if q is not None]
+            if len(bu) < max(2, .5*len(Q)): return None
+            of_ = np.array([(Q[k]-P[k])@N[k] for k in bu]); of_ = np.interp(range(len(P)), bu, of_)
+            for _ in range(3):      # sin volantazos de un punto a otro
+                so = np.convolve(np.r_[of_[0], of_, of_[-1]], (.25, .5, .25), 'valid'); R = P+N*so[:, None]; of_ = np.where([CI_.distance(Point(r)) < .25 for r in R], so, of_)
+            return P+N*of_[:, None]
         for v in s.vias:
             if v['h'] == 'service' or v['l'].length < 6 or len(v['nodos']) < 2: continue
+            hechos = []
             for sentido in ((1,) if v['uno'] else (1, -1)):
                 l = v['l'] if sentido == 1 else shapely.reverse(v['l']); nn = v['nodos'] if sentido == 1 else v['nodos'][::-1]; n = v['n'] if v['uno'] else max(1, v['n']//2); lw = v['w']/v['n']
                 T = np.linspace(0, l.length, max(2, int(l.length/4)+1)); C = np.array([l.interpolate(t).coords[0] for t in T]); D = np.gradient(C, axis=0); D /= np.maximum(np.linalg.norm(D, axis=1), 1e-6)[:, None]; N = np.c_[D[:, 1], -D[:, 0]]      # izquierda
                 for i in range(n):
-                    of = v['w']/2-(i+.5)*lw if v['uno'] else -(i+.5)*lw; P = C+N*of; bus = v['uno'] and len(v['bus']) == n and v['bus'][i] == 'designated'
+                    of = v['w']/2-(i+.5)*lw if v['uno'] else -(i+.5)*lw; P = encarrila(C+N*of, N, v['w'], i, n, v['uno'])
+                    if P is None or any(shapely.LineString(P).hausdorff_distance(shapely.LineString(h)) < 1.9 or np.median([np.min(np.linalg.norm(h-q, axis=1)) for q in P]) < 1.7 for h in hechos): s.est['carriles sin calzada'] = s.est.get('carriles sin calzada', 0)+1; continue
+                    hechos.append(P); bus = v['uno'] and len(v['bus']) == n and v['bus'][i] == 'designated'
                     para = [round(float(l.project(l.intersection(LineString([m-d*(LL/2+1), m+d*(LL/2+1)])))-4.2), 1) for m, d, LL, sem in s.zc if sem and not l.intersection(LineString([m-d*(LL/2+1), m+d*(LL/2+1)])).is_empty and l.intersection(LineString([m-d*(LL/2+1), m+d*(LL/2+1)])).geom_type == 'Point']
                     ini[nn[0]].append(len(L)); L.append(dict(p=[[round(float(a), 2), round(float(A.suelo(a, b))-.13, 2), round(float(b), 2)] for a, b in P], fin=nn[-1], d0=D[0], d1=D[-1], a=P[0], b=P[-1], bus=bool(bus), rap={'primary': 12.5, 'secondary': 11.5, 'tertiary': 9.0}.get(v['h'], 7.0), para=sorted(q for q in para if q > 3), eje=int(abs(D[-1][0]) > abs(D[-1][1]))))
         for q in L: q['sig'] = [j for j in ini.get(q['fin'], []) if float(L[j]['d0']@q['d1']) > -.35 and math.dist(L[j]['a'], q['b']) < 22]
