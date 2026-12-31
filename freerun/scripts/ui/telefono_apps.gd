@@ -8,7 +8,9 @@ extends RefCounted
 
 const AZUL := Color(0.35, 0.80, 1.0)
 const CLARO := Color(0.80, 0.95, 1.0)
-const CAB := 52.0                 # alto de la cabecera de una aplicación (px a 720 de alto)
+const CAB := 72.0
+const FILA := 68.0                # filas y botones: con su hueco hacen 74 px, que son 44 pt en el iPhone
+const HUECO := 6.0                 # alto de la cabecera de una aplicación (px a 720 de alto)
 const ESCRIBE := 0.9              # segundos que tarda en llegar cada mensaje de respuesta
 
 ## Conversaciones. Cada nodo: lo que escriben ("ellos") y las respuestas que se pueden dar ([texto, nodo siguiente]).
@@ -44,17 +46,21 @@ var app := ""                     # "" (inicio), "musica", "mensajes" o "chat"
 var contacto := ""
 var pagina := 0
 var _zonas: Array = []            # [Rect2, Callable]: lo que se puede tocar en la pantalla actual
+var cerrar := false                # se ha pulsado la X: el móvil se guarda
+var suena := ""                    # la pista que suena de verdad ahora (la pone el teléfono)
 var _llega := 99.0                # tiempo desde la última respuesta del jugador: los mensajes de vuelta van llegando
 var _toque_t := 0.0
 var _toque_r := Rect2()
 
 func inicio() -> void:
+	_toque_t = 0.0
 	app = ""
 	contacto = ""
 	pagina = 0
 	_zonas.clear()
 
 func abre(cual: String) -> void:
+	_toque_t = 0.0
 	app = cual
 	pagina = 0
 	_zonas.clear()
@@ -72,18 +78,42 @@ func toque(q: Vector2) -> bool:
 			_toque_r = z[0]
 			_toque_t = 0.22
 			(z[1] as Callable).call()
+			_zonas.clear()      # lo de debajo ya es otra cosa hasta el próximo dibujo
 			break
 	return antes != app + contacto
 
 # ───────── conversaciones ─────────
 
+static var _hc := {}       # conversaciones ya reconstruidas (se tiran cuando cambia lo respondido)
+static var _hc_h := -1
+static var _rc := {}       # vistas previas ya recortadas
+
+## Con quién se puede hablar ahora: en Origins quien juega es Máximo, así que no se escribe a sí mismo.
+static func contactos() -> Array:
+	var l := []
+	for id: String in ORDEN:
+		if id == "maximo" and OriginsRun.active != null: continue
+		l.append(id)
+	return l
+
+static func _dadas(id: String) -> Array:
+	var cs = SaveData.movil.get("chats", {})
+	var crudo = (cs as Dictionary).get(id, []) if cs is Dictionary else []
+	return crudo if crudo is Array else []
+
 ## La conversación con ese contacto hasta donde ha llegado:
 ## burbujas [[es_mía, texto]...], resp (respuestas que se pueden dar ahora), ellos (cuántos mensajes han escrito)
-## y recientes (cuántas burbujas del final son la contestación a la última respuesta dada).
+## y recientes (cuántas burbujas del final son la contestación a la última respuesta dada). No modificar lo devuelto.
 static func hilo(id: String) -> Dictionary:
+	var cs = SaveData.movil.get("chats", {})
+	var hh: int = (cs as Dictionary).hash() if cs is Dictionary else 0
+	if hh != _hc_h:
+		_hc.clear()
+		_hc_h = hh
+	if _hc.has(id): return _hc[id]
 	var c: Dictionary = CHATS[id]
 	var nodos: Dictionary = c.nodos
-	var dadas: Array = (SaveData.movil.get("chats", {}) as Dictionary).get(id, []) if SaveData.movil.get("chats", {}) is Dictionary else []
+	var dadas := _dadas(id)
 	var b: Array = []
 	var ellos := 0
 	var recientes := 0
@@ -97,7 +127,7 @@ static func hilo(id: String) -> Dictionary:
 		ellos += suyas.size()
 		recientes = suyas.size()
 		var ops: Array = nodo.get("resp", [])
-		if i >= dadas.size():
+		if i >= dadas.size() or not (dadas[i] is int or dadas[i] is float):
 			resp = ops
 			break
 		var e := int(dadas[i])
@@ -107,7 +137,9 @@ static func hilo(id: String) -> Dictionary:
 		b.append([true, String(ops[e][0])])
 		nodo = nodos[String(ops[e][1])]
 		i += 1
-	return {"burbujas": b, "resp": resp, "ellos": ellos, "recientes": recientes if i > 0 else 0}
+	var res := {"burbujas": b, "resp": resp, "ellos": ellos, "recientes": recientes if i > 0 else 0, "dadas": i}
+	_hc[id] = res
+	return res
 
 static func sin_leer(id: String) -> int:
 	var visto: Dictionary = SaveData.movil.get("visto", {}) if SaveData.movil.get("visto", {}) is Dictionary else {}
@@ -115,8 +147,15 @@ static func sin_leer(id: String) -> int:
 
 static func sin_leer_total() -> int:
 	var n := 0
-	for id: String in ORDEN:
+	for id: String in contactos():
 		n += sin_leer(id)
+	return n
+
+## Cuántas conversaciones tienen algo nuevo (lo que enseña el aviso)
+static func chats_nuevos() -> int:
+	var n := 0
+	for id: String in contactos():
+		if sin_leer(id) > 0: n += 1
 	return n
 
 func _leido(id: String, n: int) -> void:
@@ -128,17 +167,35 @@ func _leido(id: String, n: int) -> void:
 
 func _responde(i: int) -> void:
 	var chats: Dictionary = SaveData.movil.get("chats", {}) if SaveData.movil.get("chats", {}) is Dictionary else {}
-	var dadas: Array = chats.get(contacto, [])
+	var dadas := _dadas(contacto).duplicate()
 	dadas.append(i)
 	chats[contacto] = dadas
 	SaveData.movil["chats"] = chats
 	SaveData.cambia_movil()
 	_llega = 0.0
 
+## Volver a empezar una conversación terminada (una respuesta mal pulsada no es para siempre)
+func _reinicia() -> void:
+	var chats: Dictionary = SaveData.movil.get("chats", {}) if SaveData.movil.get("chats", {}) is Dictionary else {}
+	chats.erase(contacto)
+	SaveData.movil["chats"] = chats
+	var visto: Dictionary = SaveData.movil.get("visto", {}) if SaveData.movil.get("visto", {}) is Dictionary else {}
+	visto[contacto] = int(hilo(contacto).ellos)
+	SaveData.movil["visto"] = visto
+	SaveData.cambia_movil()
+	_llega = 99.0
+
 func _pon(id: String) -> void:
 	if Settings.radio == id: return
 	Settings.radio = id
 	Settings.save_settings()
+
+## Alto que pide el contenido de la pantalla abierta (px a 720): el cristal se ajusta a él
+func alto_cuerpo() -> float:
+	match app:
+		"musica": return float(Musica.CANCIONES.size() + 2) * (FILA + HUECO) - HUECO
+		"mensajes": return float(contactos().size()) * (FILA + HUECO) - HUECO
+	return 320.0
 
 # ───────── dibujo ─────────
 
@@ -181,19 +238,27 @@ func pinta(ci: CanvasItem, r: Rect2, k: float, al: float, t: float) -> void:
 	_zonas.clear()
 	var font: Font = Neon.heavy()
 	var tinta := Color(0.01, 0.04, 0.10, 0.75 * al)
-	# cabecera: volver a la izquierda y el nombre de la aplicación
+	# cabecera: volver a la izquierda, el nombre en el centro y guardar el móvil a la derecha
 	var titulo := "MÚSICA" if app == "musica" else ("MENSAJES" if app == "mensajes" else String(CHATS[contacto].nombre))
-	var vuelve := Rect2(r.position, Vector2(104.0, CAB) * k)
+	var vuelve := Rect2(r.position, Vector2(r.size.x * 0.42, CAB * k))
+	var equis := Rect2(r.end.x - 76.0 * k, r.position.y, 76.0 * k, CAB * k)
 	var cy := r.position.y + CAB * 0.5 * k
-	ci.draw_polyline(PackedVector2Array([Vector2(r.position.x + 30.0 * k, cy - 10.0 * k), Vector2(r.position.x + 19.0 * k, cy), Vector2(r.position.x + 30.0 * k, cy + 10.0 * k)]), Color(CLARO, al), 3.0 * k, true)
-	_texto(ci, font, Vector2(r.position.x + 38.0 * k, cy + 6.0 * k), "CHATS" if app == "chat" else "INICIO", int(16.0 * k), Color(CLARO, 0.9 * al), tinta)
+	ci.draw_polyline(PackedVector2Array([Vector2(r.position.x + 31.0 * k, cy - 11.0 * k), Vector2(r.position.x + 19.0 * k, cy), Vector2(r.position.x + 31.0 * k, cy + 11.0 * k)]), Color(CLARO, al), 3.2 * k, true)
+	var atras := "CHATS" if app == "chat" else "INICIO"
+	_texto(ci, font, Vector2(r.position.x + 40.0 * k, cy + 6.5 * k), atras, int(20.0 * k), Color(CLARO, al), tinta)
+	var xc := equis.get_center() + Vector2(4.0 * k, 0.0)
+	ci.draw_line(xc + Vector2(-9, -9) * k, xc + Vector2(9, 9) * k, Color(CLARO, 0.95 * al), 3.0 * k, true)
+	ci.draw_line(xc + Vector2(9, -9) * k, xc + Vector2(-9, 9) * k, Color(CLARO, 0.95 * al), 3.0 * k, true)
 	if app == "chat":
 		_zonas.append([vuelve, func(): abre("mensajes")])
 	else:
 		_zonas.append([vuelve, func(): inicio()])
+	_zonas.append([equis, func(): cerrar = true])
 	var ft := int(24.0 * k)
 	var wt := font.get_string_size(titulo, HORIZONTAL_ALIGNMENT_LEFT, -1, ft).x
-	_texto(ci, font, Vector2(r.get_center().x - wt * 0.5 + 22.0 * k, cy + 9.0 * k), titulo, ft, Color(1, 1, 1, al), tinta)
+	var x_izq := r.position.x + 40.0 * k + font.get_string_size(atras, HORIZONTAL_ALIGNMENT_LEFT, -1, int(20.0 * k)).x + 10.0 * k
+	var cxt := maxf(r.get_center().x, x_izq + wt * 0.5)
+	_texto(ci, font, Vector2(minf(cxt - wt * 0.5, equis.position.x - wt), cy + 9.0 * k), titulo, ft, Color(1, 1, 1, al), tinta)
 	var ys := r.position.y + (CAB - 3.0) * k
 	ci.draw_polyline_colors(PackedVector2Array([Vector2(r.position.x + 12.0 * k, ys), Vector2(r.get_center().x, ys), Vector2(r.end.x - 12.0 * k, ys)]),
 		PackedColorArray([Color(AZUL, 0.0), Color(CLARO, 0.9 * al), Color(AZUL, 0.0)]), 1.6 * k, true)
@@ -206,13 +271,15 @@ func pinta(ci: CanvasItem, r: Rect2, k: float, al: float, t: float) -> void:
 		ci.draw_rect(_toque_r, Color(CLARO, 0.30 * (_toque_t / 0.22) * al))
 
 func _musica(ci: CanvasItem, c: Rect2, k: float, al: float, t: float, font: Font, tinta: Color) -> void:
-	var filas: Array = [["", "MÚSICA DEL JUEGO", "la que toque en cada momento"]]
+	var filas: Array = [["", "MÚSICA DEL JUEGO", "la de cada modo de juego"]]
 	for s in Musica.CANCIONES:
 		filas.append([String(s[0]), String(s[1]), String(s[2])])
-	filas.append(["-", "SIN MÚSICA", ""])
-	var alto := 56.0 * k
-	var hueco := 6.0 * k
-	var caben := maxi(2, int((c.size.y + hueco) / (alto + hueco)))
+	filas.append(["-", "SIN MÚSICA", "en la partida"])
+	var alto := FILA * k
+	var hueco := HUECO * k
+	var justo := (c.size.y + hueco) / float(filas.size()) - hueco      # con poco sitio (zurdo), filas algo más bajas antes que paginar
+	if justo < alto and justo >= 54.0 * k: alto = justo
+	var caben := maxi(2, int((c.size.y + hueco + 1.0) / (alto + hueco)))
 	var paginas := 1
 	var por := caben
 	if filas.size() > caben:      # no caben todas: la última fila es para pasar de página
@@ -224,63 +291,82 @@ func _musica(ci: CanvasItem, c: Rect2, k: float, al: float, t: float, font: Font
 		var i := pagina * por + j
 		if i >= filas.size(): break
 		var f: Array = filas[i]
+		var id := String(f[0])
 		var b := Rect2(c.position.x, y, c.size.x, alto)
-		var on := Settings.radio == String(f[0])
-		_placa(ci, b, 8.0 * k, Color(0.10, 0.55, 0.95, 0.52 * al) if on else Color(0.04, 0.15, 0.32, 0.46 * al), Color(CLARO if on else AZUL, (1.0 if on else 0.55) * al), (2.0 if on else 1.4) * k)
-		var ic := Vector2(b.position.x + 28.0 * k, b.get_center().y)
-		if on and String(f[0]) != "-":
-			icono(ci, "onda", ic, 14.0 * k, Color(1, 1, 1, al), t)
-		elif String(f[0]) == "-":
-			ci.draw_line(ic + Vector2(-9, -9) * k, ic + Vector2(9, 9) * k, Color(1, 1, 1, 0.9 * al), 2.6 * k, true)
-			ci.draw_line(ic + Vector2(9, -9) * k, ic + Vector2(-9, 9) * k, Color(1, 1, 1, 0.9 * al), 2.6 * k, true)
+		var on := Settings.radio == id
+		_placa(ci, b, 8.0 * k, Color(0.10, 0.55, 0.95, 0.56 * al) if on else Color(0.03, 0.12, 0.28, 0.66 * al), Color(CLARO if on else AZUL, (1.0 if on else 0.55) * al), (2.2 if on else 1.4) * k)
+		var ic := Vector2(b.position.x + 30.0 * k, b.get_center().y)
+		var oye := on and id != "-" and (suena == id if id != "" else suena != "")      # las barras solo bailan si de verdad suena
+		if oye:
+			icono(ci, "onda", ic, 15.0 * k, Color(1, 1, 1, al), t)
 		else:
 			icono(ci, "nota", ic, 13.0 * k, Color(1, 1, 1, 0.9 * al))
+			if id == "-":      # la nota tachada
+				ci.draw_line(ic + Vector2(-13, 12) * k, ic + Vector2(14, -13) * k, Color(0.01, 0.05, 0.14, al), 6.0 * k, true)
+				ci.draw_line(ic + Vector2(-13, 12) * k, ic + Vector2(14, -13) * k, Color(1.0, 0.45, 0.45, al), 2.8 * k, true)
 		var sub := String(f[2])
-		_texto(ci, font, Vector2(b.position.x + 56.0 * k, b.get_center().y + (0.0 if sub != "" else 7.0) * k), String(f[1]), int(20.0 * k), Color(1, 1, 1, al), tinta)
+		_texto(ci, font, Vector2(b.position.x + 60.0 * k, b.get_center().y + (-2.0 if sub != "" else 8.0) * k), String(f[1]), int(22.0 * k), Color(1, 1, 1, al), tinta)
 		if sub != "":
-			_texto(ci, font, Vector2(b.position.x + 56.0 * k, b.get_center().y + 18.0 * k), sub, int(15.0 * k), Color(CLARO, 0.8 * al), tinta)
-		var id := String(f[0])
+			_texto(ci, font, Vector2(b.position.x + 60.0 * k, b.get_center().y + 20.0 * k), sub, int(19.0 * k), Color(CLARO, al), tinta)
+		if on:      # marca de elegida
+			var m := Vector2(b.end.x - 26.0 * k, b.get_center().y)
+			ci.draw_polyline(PackedVector2Array([m + Vector2(-8, 0) * k, m + Vector2(-2, 7) * k, m + Vector2(10, -8) * k]), Color(1, 1, 1, al), 3.0 * k, true)
 		_zonas.append([b.grow(hueco * 0.5), func(): _pon(id)])
 		y += alto + hueco
 	if paginas > 1:
 		var b2 := Rect2(c.position.x, c.end.y - alto, c.size.x, alto)
-		_placa(ci, b2, 8.0 * k, Color(0.04, 0.15, 0.32, 0.30 * al), Color(AZUL, 0.45 * al), 1.2 * k)
-		var s := "MÁS  %d/%d" % [pagina + 1, paginas]
-		var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, int(18.0 * k)).x
-		_texto(ci, font, Vector2(b2.get_center().x - w * 0.5, b2.get_center().y + 6.0 * k), s, int(18.0 * k), Color(CLARO, al), tinta)
-		_zonas.append([b2, func(): pagina = (pagina + 1) % paginas])
+		_placa(ci, b2, 8.0 * k, Color(0.04, 0.15, 0.32, 0.40 * al), Color(AZUL, 0.45 * al), 1.2 * k)
+		var s2 := "MÁS  %d/%d" % [pagina + 1, paginas]
+		var w := font.get_string_size(s2, HORIZONTAL_ALIGNMENT_LEFT, -1, int(20.0 * k)).x
+		_texto(ci, font, Vector2(b2.get_center().x - w * 0.5, b2.get_center().y + 7.0 * k), s2, int(20.0 * k), Color(CLARO, al), tinta)
+		_zonas.append([b2.grow(hueco * 0.5), func(): pagina = (pagina + 1) % paginas])
+
+## El retrato de un contacto: una placa biselada con su color y su inicial
+func _retrato(ci: CanvasItem, font: Font, cc: Vector2, lado: float, d: Dictionary, al: float) -> void:
+	var rr := Rect2(cc - Vector2(lado, lado) * 0.5, Vector2(lado, lado))
+	var col: Color = d.color
+	_placa(ci, rr, lado * 0.24, Color(col.r * 0.22, col.g * 0.22, col.b * 0.26 + 0.05, 0.92 * al), Color(col, al), lado * 0.055)
+	var ini := String(d.nombre).substr(0, 1)
+	var fs := int(lado * 0.60)
+	var wi := font.get_string_size(ini, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	ci.draw_string(font, cc + Vector2(-wi * 0.5, lado * 0.22), ini, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(col.lerp(Color.WHITE, 0.55), al))
+
+func _recorta(font: Font, txt: String, tope: float, fs: int) -> String:
+	var clave := "%s|%d|%d" % [txt, int(tope), fs]
+	if _rc.has(clave): return _rc[clave]
+	var corto := txt
+	if font.get_string_size(corto, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > tope:
+		while corto.length() > 4 and font.get_string_size(corto.strip_edges() + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > tope:
+			corto = corto.substr(0, corto.length() - 1)
+		corto = corto.strip_edges() + "…"
+	if _rc.size() > 60: _rc.clear()
+	_rc[clave] = corto
+	return corto
 
 func _lista(ci: CanvasItem, c: Rect2, k: float, al: float, font: Font, tinta: Color) -> void:
-	var alto := 62.0 * k
-	var hueco := 6.0 * k
+	var alto := FILA * k
+	var hueco := HUECO * k
 	var y := c.position.y
-	for id: String in ORDEN:
-		if y + alto > c.end.y + 1.0: break
+	for id: String in contactos():
+		if y + alto > c.end.y + 2.0: break
 		var d: Dictionary = CHATS[id]
 		var h := hilo(id)
 		var b := Rect2(c.position.x, y, c.size.x, alto)
 		var nuevos := sin_leer(id)
-		_placa(ci, b, 8.0 * k, Color(0.04, 0.15, 0.32, 0.46 * al), Color(AZUL, 0.55 * al), 1.4 * k)
-		var cc := Vector2(b.position.x + 32.0 * k, b.get_center().y)
-		ci.draw_circle(cc, 21.0 * k, Color(d.color, 0.95 * al))
-		var ini := String(d.nombre).substr(0, 1)
-		var wi := font.get_string_size(ini, HORIZONTAL_ALIGNMENT_LEFT, -1, int(24.0 * k)).x
-		ci.draw_string(font, cc + Vector2(-wi * 0.5, 9.0 * k), ini, HORIZONTAL_ALIGNMENT_LEFT, -1, int(24.0 * k), Color(0.02, 0.08, 0.20, al))
-		_texto(ci, font, Vector2(b.position.x + 64.0 * k, b.get_center().y - 3.0 * k), String(d.nombre), int(20.0 * k), Color(1, 1, 1, al), tinta)
+		_placa(ci, b, 8.0 * k, Color(0.03, 0.12, 0.28, 0.70 * al), Color(CLARO if nuevos > 0 else AZUL, (0.85 if nuevos > 0 else 0.55) * al), 1.5 * k)
+		_retrato(ci, font, Vector2(b.position.x + 35.0 * k, b.get_center().y), 46.0 * k, d, al)
+		_texto(ci, font, Vector2(b.position.x + 68.0 * k, b.get_center().y - 4.0 * k), String(d.nombre), int(22.0 * k), Color(1, 1, 1, al), tinta)
 		var ult: Array = (h.burbujas as Array).back()
-		var corto := ("Tú: " if ult[0] else "") + String(ult[1])
-		var fsn := int(15.0 * k)
-		var tope := b.size.x - (64.0 + (44.0 if nuevos > 0 else 12.0)) * k
-		while corto.length() > 4 and font.get_string_size(corto + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, fsn).x > tope:
-			corto = corto.substr(0, corto.length() - 1)
-		if corto != ("Tú: " if ult[0] else "") + String(ult[1]): corto += "…"
-		_texto(ci, font, Vector2(b.position.x + 64.0 * k, b.get_center().y + 17.0 * k), corto, fsn, Color(CLARO, (1.0 if nuevos > 0 else 0.75) * al), tinta)
+		var fsn := int(19.0 * k)
+		var tope := b.size.x - (68.0 + (46.0 if nuevos > 0 else 12.0)) * k
+		var corto := _recorta(font, ("Tú: " if ult[0] else "") + String(ult[1]), tope, fsn)
+		_texto(ci, font, Vector2(b.position.x + 68.0 * k, b.get_center().y + 20.0 * k), corto, fsn, Color(CLARO if nuevos > 0 else CLARO.lerp(AZUL, 0.35), al), tinta)
 		if nuevos > 0:
-			var pc := Vector2(b.end.x - 24.0 * k, b.get_center().y)
-			ci.draw_circle(pc, 12.0 * k, Color(1.0, 0.35, 0.35, al))
+			var pc := Vector2(b.end.x - 25.0 * k, b.get_center().y)
+			ci.draw_circle(pc, 13.0 * k, Color(1.0, 0.35, 0.35, al))
 			var sn := str(mini(nuevos, 9))
-			var wn := font.get_string_size(sn, HORIZONTAL_ALIGNMENT_LEFT, -1, int(16.0 * k)).x
-			ci.draw_string(font, pc + Vector2(-wn * 0.5, 6.0 * k), sn, HORIZONTAL_ALIGNMENT_LEFT, -1, int(16.0 * k), Color(1, 1, 1, al))
+			var wn := font.get_string_size(sn, HORIZONTAL_ALIGNMENT_LEFT, -1, int(18.0 * k)).x
+			ci.draw_string(font, pc + Vector2(-wn * 0.5, 6.5 * k), sn, HORIZONTAL_ALIGNMENT_LEFT, -1, int(18.0 * k), Color(1, 1, 1, al))
 		_zonas.append([b.grow(hueco * 0.5), func():
 			contacto = id
 			abre("chat")])
@@ -293,34 +379,58 @@ func _chat(ci: CanvasItem, c: Rect2, k: float, al: float, t: float, font: Font, 
 	var faltan := clampi(int(h.recientes) - int(_llega / ESCRIBE), 0, int(h.recientes))
 	var visibles := b.size() - faltan
 	_leido(contacto, int(h.ellos) - faltan)
-	# respuestas, abajo
+	# respuestas, abajo: botones a medida de dedo, separados de la conversación
 	var resp: Array = h.resp if faltan == 0 else []
-	var ar := 42.0 * k
-	var hueco := 5.0 * k
+	var otra_vez := faltan == 0 and resp.is_empty() and int(h.dadas) > 0
+	var ar := 64.0 * k      # con el hueco, 74 px: 44 pt en el iPhone
+	var hueco := 10.0 * k
 	var y := c.end.y
-	var fr := int(18.0 * k)
-	for i in range(resp.size() - 1, -1, -1):
-		y -= ar
-		var rb := Rect2(c.position.x + c.size.x * 0.10, y, c.size.x * 0.90, ar)
-		_placa(ci, rb, 8.0 * k, Color(0.10, 0.55, 0.95, 0.42 * al), Color(CLARO, 0.9 * al), 1.6 * k)
-		var s := String(resp[i][0])
-		var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fr).x
-		_texto(ci, font, Vector2(rb.get_center().x - w * 0.5, rb.get_center().y + 6.0 * k), s, fr, Color(1, 1, 1, al), tinta)
+	var fr := int(20.0 * k)
+	var n := 1 if otra_vez else resp.size()
+	var juntas := n == 2 and c.size.y - (2.0 * ar + hueco + 16.0 * k) < 110.0 * k      # con poco alto (zurdo), las dos respuestas en una fila: que se vea a qué se contesta
+	if n > 0:
+		var alto_r := (ar if juntas else float(n) * ar + float(n - 1) * hueco) + 10.0 * k
+		ci.draw_rect(Rect2(c.position.x - 6.0 * k, c.end.y - alto_r - 2.0 * k, c.size.x + 12.0 * k, alto_r + 8.0 * k), Color(0.01, 0.04, 0.12, 0.55 * al))
+		var yl := c.end.y - alto_r - 2.0 * k
+		ci.draw_polyline_colors(PackedVector2Array([Vector2(c.position.x, yl), Vector2(c.get_center().x, yl), Vector2(c.end.x, yl)]),
+			PackedColorArray([Color(AZUL, 0.0), Color(CLARO, 0.7 * al), Color(AZUL, 0.0)]), 1.4 * k, true)
+	for i in range(n - 1, -1, -1):
+		if not juntas or i == n - 1: y -= ar
+		var rb := Rect2(c.position.x, y, c.size.x, ar)
+		if juntas:
+			var medio := (c.size.x - hueco) * 0.5
+			rb = Rect2(c.position.x + float(i) * (medio + hueco), y, medio, ar)
+		var s := "EMPEZAR DE NUEVO" if otra_vez else String(resp[i][0])
+		_placa(ci, rb, 10.0 * k, Color(0.02, 0.08, 0.20, 0.90 * al), Color(CLARO, (0.55 if otra_vez else 1.0) * al), 2.0 * k)
+		if juntas:
+			var fj := int(18.0 * k)
+			var tj := font.get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_CENTER, rb.size.x - 16.0 * k, fj)
+			ci.draw_multiline_string(font, Vector2(rb.position.x + 8.0 * k, rb.get_center().y - tj.y * 0.5 + font.get_ascent(fj)), s, HORIZONTAL_ALIGNMENT_CENTER, rb.size.x - 16.0 * k, fj, -1, Color(1, 1, 1, al))
+		else:
+			var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fr).x
+			_texto(ci, font, Vector2(rb.get_center().x - w * 0.5, rb.get_center().y + 7.0 * k), s, fr, Color(1, 1, 1, (0.8 if otra_vez else 1.0) * al), tinta)
+			if not otra_vez:      # flecha de enviar
+				var fx := Vector2(rb.end.x - 22.0 * k, rb.get_center().y)
+				ci.draw_polyline(PackedVector2Array([fx + Vector2(-6, -8) * k, fx + Vector2(4, 0) * k, fx + Vector2(-6, 8) * k]), Color(CLARO, al), 2.6 * k, true)
 		var e := i
-		_zonas.append([rb.grow(hueco * 0.5), func(): _responde(e)])
-		y -= hueco
-	var suelo := y - 2.0 * k
+		if otra_vez:
+			_zonas.append([rb.grow(hueco * 0.5), func(): _reinicia()])
+		else:
+			_zonas.append([rb.grow(hueco * 0.5), func(): _responde(e)])
+		if not juntas: y -= hueco
+	if juntas: y -= hueco
+	var suelo := y - 6.0 * k
 	# "escribiendo…"
 	if faltan > 0:
-		var pr := Rect2(c.position.x, suelo - 26.0 * k, 58.0 * k, 26.0 * k)
-		_placa(ci, pr, 8.0 * k, Color(0.03, 0.12, 0.26, 0.80 * al), Color(AZUL, 0.5 * al), 1.2 * k)
+		var pr := Rect2(c.position.x, suelo - 30.0 * k, 64.0 * k, 30.0 * k)
+		_placa(ci, pr, 8.0 * k, Color(0.03, 0.12, 0.26, 0.85 * al), Color(AZUL, 0.5 * al), 1.2 * k)
 		for i in 3:
-			ci.draw_circle(pr.position + Vector2((17.0 + 12.0 * float(i)) * k, 13.0 * k - 3.0 * k * maxf(0.0, sin(t * 6.0 - float(i) * 0.9))), 3.2 * k, Color(CLARO, 0.9 * al))
-		suelo = pr.position.y - 6.0 * k
+			ci.draw_circle(pr.position + Vector2((19.0 + 13.0 * float(i)) * k, 16.0 * k - 3.5 * k * maxf(0.0, sin(t * 6.0 - float(i) * 0.9))), 3.6 * k, Color(CLARO, 0.9 * al))
+		suelo = pr.position.y - 7.0 * k
 	# burbujas, de la última hacia arriba, hasta donde quepan
-	var fs := int(18.0 * k)
-	var ancho := c.size.x * 0.82
-	var mar := 9.0 * k
+	var fs := int(22.0 * k)
+	var ancho := c.size.x * 0.88
+	var mar := 10.0 * k
 	for i in range(visibles - 1, -1, -1):
 		var mio: bool = b[i][0]
 		var txt := String(b[i][1])
@@ -329,6 +439,13 @@ func _chat(ci: CanvasItem, c: Rect2, k: float, al: float, t: float, font: Font, 
 		if suelo - bh < c.position.y: break
 		var bw := minf(ancho, tam.x + mar * 2.0)
 		var br := Rect2(c.end.x - bw if mio else c.position.x, suelo - bh, bw, bh)
-		_placa(ci, br, 8.0 * k, Color(0.10, 0.50, 0.90, 0.62 * al) if mio else Color(0.03, 0.12, 0.26, 0.82 * al), Color(CLARO if mio else AZUL, (0.8 if mio else 0.5) * al), 1.2 * k)
+		_placa(ci, br, 9.0 * k, Color(0.12, 0.52, 0.92, 0.80 * al) if mio else Color(0.03, 0.11, 0.25, 0.88 * al), Color(CLARO if mio else AZUL, (0.8 if mio else 0.5) * al), 1.2 * k)
 		ci.draw_multiline_string(font, br.position + Vector2(mar, mar * 0.7 + font.get_ascent(fs)), txt, HORIZONTAL_ALIGNMENT_LEFT, ancho - mar * 2.0, fs, -1, Color(1, 1, 1, al))
-		suelo = br.position.y - 6.0 * k
+		suelo = br.position.y - 7.0 * k
+	if suelo - c.position.y > 34.0 * k and not b.is_empty():      # arriba, el día, como en cualquier mensajería
+		var hoy := "HOY"
+		var fh := int(15.0 * k)
+		var wh := font.get_string_size(hoy, HORIZONTAL_ALIGNMENT_LEFT, -1, fh).x
+		var ch := Rect2(c.get_center().x - wh * 0.5 - 12.0 * k, suelo - 26.0 * k, wh + 24.0 * k, 22.0 * k)
+		_placa(ci, ch, 6.0 * k, Color(0.02, 0.08, 0.20, 0.70 * al), Color(AZUL, 0.35 * al), 1.0 * k)
+		ci.draw_string(font, Vector2(ch.get_center().x - wh * 0.5, ch.get_center().y + 5.0 * k), hoy, HORIZONTAL_ALIGNMENT_LEFT, -1, fh, Color(CLARO, 0.85 * al))

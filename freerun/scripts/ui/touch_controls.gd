@@ -2063,6 +2063,13 @@ func _draw_menu_row(font: Font, s: float) -> void:
 			var y := (-0.42 + 0.22 * k) * r
 			draw_line(tc + Vector2(-0.34 * r, y), tc + Vector2(0.34 * r, y), Color.WHITE, 3.0 * s, true)
 	_label(font, tc + Vector2(0, r * 0.55), "MENÚ", 13.0 * s, Color(1, 1, 1, 0.97))
+	if holo and not menu_open:      # mensajes sin leer en el móvil
+		var nuevos := TelefonoApps.chats_nuevos()
+		if nuevos > 0:
+			var pc := tc + Vector2(0.70, -0.70) * r
+			draw_circle(pc, 11.5 * s, Color(0.02, 0.06, 0.14))
+			draw_circle(pc, 9.5 * s, Color(1.0, 0.35, 0.35))
+			_label(font, pc + Vector2(0, 5.0 * s), str(mini(nuevos, 9)), 14.0 * s, Color.WHITE)
 	if not menu_open or (holo and (holo.con_cuerpo or holo.espera)):      # (con el teléfono fuera las pinta su panel)
 		return
 	for i in MENU_BTNS.size():

@@ -77,15 +77,40 @@ func setup(g) -> void:
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval(WEB, true)
 		_web = JavaScriptBridge.get_interface("__frmus")
-		for c in CANCIONES:
-			JavaScriptBridge.eval("window.__frcrea('%s')" % String(c[0]), true)
-			pistas[String(c[0])] = null
-			vol[String(c[0])] = 0.0
+		for id: String in _todas():
+			JavaScriptBridge.eval("window.__frcrea('%s')" % id, true)
+			pistas[id] = null
+			vol[id] = 0.0
+		_radio_valida()
 		return
-	for c in CANCIONES:
-		var r := ruta(String(c[0]))
+	for id: String in _todas():
+		var r := ruta(id)
 		if r != "":
-			poner(String(c[0]), load(r))
+			poner(id, load(r))
+	_radio_valida()
+
+## Las pistas del juego (siempre) y las del catálogo del móvil
+func _todas() -> Array:
+	var l := ["menu", "accion"]
+	for c in CANCIONES:
+		if not l.has(String(c[0])): l.append(String(c[0]))
+	return l
+
+## Una canción guardada que ya no está en la lista vuelve a «música del juego»
+func _radio_valida() -> void:
+	if Settings.radio != "" and Settings.radio != "-" and not pistas.has(Settings.radio):
+		Settings.radio = ""
+
+## La pista que se oye de verdad ahora ("" si hay silencio)
+func sonando() -> String:
+	if Settings.music_volume <= 0.01: return ""
+	var m := ""
+	var mv := 0.05
+	for n: String in vol:
+		if float(vol[n]) > mv:
+			mv = float(vol[n])
+			m = n
+	return m
 
 ## La pista que suena para ese momento: la suya o, si falta, la única que hay.
 func pista(n: String) -> String:
@@ -107,6 +132,8 @@ func poner(n: String, s: AudioStream) -> void:
 func toca() -> Array:
 	if game.in_menu:
 		return ["menu", 0.8]
+	if Settings.radio == "-":      # el jugador ha quitado la música de la partida (el menú principal conserva la suya)
+		return ["", 0.0]
 	var accion := false
 	var en_juego := true
 	if game.mode != null and game.mode.is_comp():
@@ -118,8 +145,6 @@ func toca() -> Array:
 		accion = true
 		en_juego = ChallengePark.current.running
 	var fuerza := (1.0 if en_juego else 0.55) * (0.4 if game.paused else 1.0)
-	if Settings.radio == "-":      # el jugador ha quitado la música
-		return ["", 0.0]
 	if Settings.radio != "" and pistas.has(Settings.radio):      # la canción que ha puesto en el móvil suena en toda la partida
 		return [Settings.radio, 0.9 * fuerza]
 	if not accion:

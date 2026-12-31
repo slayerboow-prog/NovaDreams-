@@ -84,6 +84,7 @@ func _process(dt: float) -> void:
 	if game == null: return
 	_t += dt
 	apps.avanza(dt)
+	apps.suena = game.musica.sonando() if game.musica else ""
 	var q := _menu()
 	var hay := _rig() != null and _rig().gestos != null
 	if q and not con_cuerpo:
@@ -291,19 +292,26 @@ func _quiere() -> Rect2:
 	var filas := ceili(float(_n()) / float(COLS))
 	var ancho := (TW * float(COLS) + GAP * float(COLS - 1) + MARGEN * 2.0) * k
 	var alto := (CABEZA + TH * float(filas) + GAP * float(filas - 1) + MARGEN) * k
-	var lo := size.x * (0.275 if _zurdo else 0.08)
-	var x := clampf(_ancla.x + (-90.0 if _zurdo else 90.0) * k - ancho * 0.5, lo, maxf(lo, size.x * (0.92 if _zurdo else 0.725) - ancho))
+	var lo := size.x * (0.295 if _zurdo else 0.08)      # con aire hasta los botones de arriba
+	var x := clampf(_ancla.x + (-90.0 if _zurdo else 90.0) * k - ancho * 0.5, lo, maxf(lo, size.x * (0.92 if _zurdo else 0.705) - ancho))
 	var pie := minf(_ancla.y - HAZ * k, _cabeza.y - 14.0 * k)
 	return Rect2(x, maxf(14.0 * k, pie - alto), ancho, alto)
 
 ## Con una aplicación abierta el cristal es una pantalla vertical, al lado libre del personaje y por encima del móvil
 func _quiere_app() -> Rect2:
 	var k := _base()
-	var x0 := size.x * 0.275 if _zurdo else _cabeza.x + 46.0 * k
-	var x1 := _cabeza.x - 46.0 * k if _zurdo else size.x * 0.725
-	var ancho := clampf(x1 - x0, 250.0 * k, 340.0 * k)
-	var pie := maxf(_ancla.y - 26.0 * k, 300.0 * k)
-	var alto := minf(pie - 14.0 * k, 330.0 * k)
+	var x0 := size.x * 0.290 if _zurdo else maxf(_cabeza.x + 46.0 * k, _ancla.x + 34.0 * k)      # al lado del móvil, sin taparlo
+	var x1 := minf(_cabeza.x - 46.0 * k, _ancla.x - 34.0 * k) if _zurdo else size.x * 0.710
+	var techo := 12.0 * k
+	var pie := clampf(_ancla.y + 52.0 * k, 340.0 * k, size.y * 0.60)
+	var ancho := minf(x1 - x0, 340.0 * k)
+	if ancho < 290.0 * k:      # no cabe entre el móvil y los botones de arriba: baja por debajo de ellos y gana el ancho que falta
+		techo = 98.0 * k
+		ancho = 340.0 * k
+		if _zurdo: x0 = maxf(x1 - ancho, 112.0 * k)
+		else: x1 = minf(x0 + ancho, size.x - 112.0 * k)
+		ancho = x1 - x0
+	var alto := minf(pie - techo, (TelefonoApps.CAB + 16.0 + apps.alto_cuerpo()) * k)
 	return Rect2((x1 - ancho) if _zurdo else x0, pie - alto, ancho, alto)
 
 ## El panel: una vez abierto se queda quieto en la pantalla (se toca con el dedo); solo el haz sigue al móvil
@@ -345,7 +353,11 @@ func toque(p: Vector2) -> void:
 				apps.abre("musica" if i == _ops.size() else "mensajes")
 	else:
 		apps.toque(q)
-	if (antes == "") != (apps.app == ""):      # cambia de forma: el cristal se recoloca
+	if apps.cerrar:
+		apps.cerrar = false
+		game.ui.touch.menu_open = false
+		return
+	if antes != apps.app:      # cambia de pantalla: el cristal se ajusta a lo que enseña
 		_hay_fijo = false
 		_encoge = 1.0
 
@@ -375,7 +387,7 @@ func _draw() -> void:
 	var cols := PackedColorArray()
 	for p in pts:
 		var u := (p.y - r.position.y) / r.size.y
-		cols.append(Color(0.02, 0.08, 0.20, 0.74 * al).lerp(Color(0.04, 0.18, 0.40, 0.60 * al), u))
+		cols.append(Color(0.015, 0.06, 0.17, 0.72 * al).lerp(Color(0.04, 0.20, 0.44, 0.44 * al), u))      # holograma: más denso arriba, más luz abajo
 	var tras := PackedVector2Array()      # el canto: una segunda lámina detrás, es un cristal con grosor
 	for p in pts: tras.append(p + Vector2(7.0, 6.0) * k)
 	draw_colored_polygon(tras, Color(0.03, 0.14, 0.34, 0.30 * al))
@@ -387,17 +399,62 @@ func _draw() -> void:
 	draw_polygon(PackedVector2Array([r.position + Vector2(r.size.x * 0.10, 2.0 * k), r.position + Vector2(r.size.x * 0.30, 2.0 * k), r.position + Vector2(r.size.x * 0.12, r.size.y - 2.0 * k), r.position + Vector2(8.0 * k, r.size.y - 2.0 * k), r.position + Vector2(8.0 * k, r.size.y * 0.55)]),
 		PackedColorArray([Color(1, 1, 1, 0.10 * al), Color(1, 1, 1, 0.03 * al), Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.05 * al)]))
 	draw_rect(Rect2(r.position + Vector2(10.0, 4.0) * k, Vector2(r.size.x - 34.0 * k, ((CABEZA if apps.app == "" else TelefonoApps.CAB) - 12.0) * k)), Color(0.01, 0.05, 0.14, 0.50 * al))      # más tinta tras el nombre
-	for i in 9:      # líneas de barrido
-		var yy := r.position.y + fmod(float(i) * r.size.y / 9.0 + _t * 18.0 * k, r.size.y)
-		draw_line(Vector2(r.position.x + 8.0 * k, yy), Vector2(r.end.x - 8.0 * k, yy), Color(AZUL, 0.11 * al), 1.0)
+	# trama fina: la imagen está hecha de líneas, como una proyección
+	var paso := 4.0 * k
+	var nl := int(r.size.y / paso)
+	for i in nl:
+		var yy := r.position.y + (float(i) + 0.5) * paso
+		draw_line(Vector2(r.position.x + 6.0 * k, yy), Vector2(r.end.x - 6.0 * k, yy), Color(AZUL, 0.065 * al), 1.0)
+	# barrido: una franja de luz que baja despacio por el cristal
+	var yb := r.position.y + fposmod(_t * 0.22, 1.25) * r.size.y
+	var hb := 46.0 * k
+	var y0 := clampf(yb - hb, r.position.y + 3.0 * k, r.end.y - 3.0 * k)
+	var y1 := clampf(yb, r.position.y + 3.0 * k, r.end.y - 3.0 * k)
+	if y1 - y0 > 1.0:
+		draw_polygon(PackedVector2Array([Vector2(r.position.x + 5.0 * k, y0), Vector2(r.end.x - 5.0 * k, y0), Vector2(r.end.x - 5.0 * k, y1), Vector2(r.position.x + 5.0 * k, y1)]),
+			PackedColorArray([Color(CLARO, 0.0), Color(CLARO, 0.0), Color(CLARO, 0.085 * al), Color(CLARO, 0.085 * al)]))
+		draw_line(Vector2(r.position.x + 5.0 * k, y1), Vector2(r.end.x - 5.0 * k, y1), Color(CLARO, 0.20 * al), 1.2 * k, true)
+	# marcas técnicas en el canto izquierdo y nudos de luz en los vértices
+	for i in 7:
+		var ym := r.position.y + r.size.y * (0.16 + 0.11 * float(i))
+		if ym > r.end.y - 30.0 * k: break
+		draw_line(Vector2(r.position.x + 3.0 * k, ym), Vector2(r.position.x + (9.0 if i % 3 == 0 else 6.0) * k, ym), Color(CLARO, 0.55 * al), 1.2 * k, true)
 	var borde := pts.duplicate()
 	borde.append(pts[0])
+	draw_polyline(borde, Color(AZUL, 0.22 * al), 7.0 * k, true)      # resplandor del borde
+	var dentro := _cristal(r.grow(-5.0 * k), 22.0 * k, 6.0 * k)
+	dentro.append(dentro[0])
+	draw_polyline(dentro, Color(AZUL, 0.28 * al), 1.0 * k, true)      # segundo filo, por dentro
 	draw_polyline(borde, Color(AZUL, 0.95 * al), 2.4 * k, true)
+	draw_polyline(PackedVector2Array([pts[7], pts[0], pts[1], pts[2]]), Color(CLARO, 0.75 * al), 1.3 * k, true)      # el filo de arriba pilla la luz
+	for e in [1, 2, 5, 6]:
+		draw_circle(pts[e], 3.2 * k, Color(CLARO, 0.95 * al))
+		draw_circle(pts[e], 6.5 * k, Color(AZUL, 0.22 * al))
+	_estado(r, k, al, font)
 	if apps.app == "":
 		_pinta_inicio(k, al, r, font, xf, tinta, gr)
 	else:
 		apps.pinta(self, r, _base(), al, _t)
 	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+## Lo que tiene cualquier móvil arriba: la hora, la cobertura y la batería (en el inicio; las aplicaciones tienen su cabecera)
+func _estado(r: Rect2, k: float, al: float, font: Font) -> void:
+	if apps.app != "": return
+	var h := Time.get_time_dict_from_system()
+	var hora := "%02d:%02d" % [int(h.hour), int(h.minute)]
+	var fs := int(20.0 * k)
+	var col := Color(CLARO, 0.95 * al)
+	var y := r.position.y + 36.0 * k
+	draw_string_outline(font, Vector2(r.position.x + 22.0 * k, y), hora, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, int(3.0 * k), Color(0.01, 0.04, 0.10, 0.75 * al))
+	draw_string(font, Vector2(r.position.x + 22.0 * k, y), hora, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+	var x := r.end.x - 112.0 * k
+	for i in 4:      # cobertura
+		var hb := (5.0 + 3.5 * float(i)) * k
+		draw_rect(Rect2(x + float(i) * 7.5 * k, y - hb, 5.0 * k, hb), col)
+	var bx := Rect2(x + 40.0 * k, y - 15.0 * k, 32.0 * k, 15.0 * k)      # batería
+	draw_rect(bx, col, false, 2.0 * k)
+	draw_rect(Rect2(bx.end.x + 1.5 * k, bx.position.y + 4.5 * k, 3.0 * k, 6.0 * k), col)
+	draw_rect(Rect2(bx.position + Vector2(3.5, 3.5) * k, Vector2(19.0, 8.0) * k), col)
 
 ## La pantalla de inicio: el nombre del juego y las opciones
 func _pinta_inicio(k: float, al: float, r: Rect2, font: Font, xf: Transform2D, tinta: Color, gr: int) -> void:
@@ -427,7 +484,7 @@ func _pinta_inicio(k: float, al: float, r: Rect2, font: Font, xf: Transform2D, t
 		var on := not ultimo and propia < 0 and _ops[i] == hot
 		var prim := i == 0
 		var caja := _cristal(b, 11.0 * k, 4.0 * k)
-		draw_colored_polygon(caja, Color(0.45, 0.85, 1.0, 0.70 * al) if on else (Color(0.10, 0.55, 0.95, 0.52 * al) if prim else Color(0.04, 0.15, 0.32, 0.46 * al)))
+		draw_colored_polygon(caja, Color(0.45, 0.85, 1.0, 0.70 * al) if on else (Color(0.10, 0.55, 0.95, 0.52 * al) if prim else Color(0.04, 0.15, 0.32, 0.40 * al)))
 		var cb := caja.duplicate()
 		cb.append(caja[0])
 		draw_polyline(cb, Color(CLARO if (on or prim) else AZUL, (1.0 if (on or prim) else 0.60) * al), (2.2 if prim else 1.5) * k, true)
@@ -438,7 +495,7 @@ func _pinta_inicio(k: float, al: float, r: Rect2, font: Font, xf: Transform2D, t
 			draw_line(ci + Vector2(10, -10) * k, ci + Vector2(-10, 10) * k, col, 3.0 * k, true)
 		elif propia >= 0:
 			TelefonoApps.icono(self, "nota" if propia == 0 else "chat", ci + Vector2(0, -1.0 * k), 14.0 * k, col)
-			var nuevos := TelefonoApps.sin_leer_total() if propia == 1 else 0
+			var nuevos := TelefonoApps.chats_nuevos() if propia == 1 else 0
 			if nuevos > 0:      # mensajes sin leer
 				var pc := Vector2(b.end.x - 17.0 * k, b.position.y + 17.0 * k)
 				draw_circle(pc, 11.0 * k, Color(1.0, 0.35, 0.35, al))
@@ -464,31 +521,54 @@ func _pinta_luz() -> void:
 	var an := r.size.x      # la boca se coloca por la cabeza, no por un porcentaje: el haz nunca la cruza
 	var bl := Vector2.ZERO
 	var br := Vector2.ZERO
-	if _zurdo:
-		br = Vector2(clampf(_cabeza.x - 30.0 * k, r.position.x + an * 0.42, r.end.x - an * 0.08), r.end.y)
-		bl = br - Vector2(an * 0.34, 0.0)
+	var w := Vector2(6.0 * k, 0.0)
+	var lado := apps.app != ""      # la pantalla vertical queda al lado del móvil: el haz entra por su canto
+	if lado:
+		var ex := r.end.x if _zurdo else r.position.x
+		var medio_l := minf(120.0 * k, r.size.y * 0.36)
+		var ym := clampf(f.y - 40.0 * k, r.position.y + medio_l + 20.0 * k, r.end.y - medio_l - 10.0 * k)
+		bl = Vector2(ex, ym - medio_l)
+		br = Vector2(ex, ym + medio_l)
+		w = Vector2(0.0, 6.0 * k)
+		an = medio_l * 2.4
+	elif _zurdo:
+		br = Vector2(clampf(_cabeza.x - 30.0 * k, r.position.x + an * 0.62, r.end.x - an * 0.06), r.end.y)
+		bl = br - Vector2(an * 0.56, 0.0)
 	else:
-		bl = Vector2(clampf(_cabeza.x + 30.0 * k, r.position.x + an * 0.08, r.end.x - an * 0.42), r.end.y)
-		br = bl + Vector2(an * 0.34, 0.0)
+		bl = Vector2(clampf(_cabeza.x + 30.0 * k, r.position.x + an * 0.06, r.end.x - an * 0.62), r.end.y)
+		br = bl + Vector2(an * 0.56, 0.0)
 	bl = xf * bl
 	br = xf * br
-	var w := Vector2(6.0 * k, 0.0)
-	_luz.draw_polygon(PackedVector2Array([f - w * 1.6, f + w * 1.6, br + w * 3.0, bl - w * 3.0]), PackedColorArray([Color(AZUL, 0.20 * al), Color(AZUL, 0.20 * al), Color(AZUL, 0.0), Color(AZUL, 0.0)]))
-	_luz.draw_polygon(PackedVector2Array([f - w, f + w, br, bl]), PackedColorArray([Color(AZUL, 0.46 * al), Color(AZUL, 0.46 * al), Color(AZUL, 0.10 * al), Color(AZUL, 0.10 * al)]))
-	_luz.draw_polygon(PackedVector2Array([f - w * 0.5, f + w * 0.5, bl.lerp(br, 0.70), bl.lerp(br, 0.30)]),
-		PackedColorArray([Color(CLARO, 0.34 * al), Color(CLARO, 0.34 * al), Color(AZUL, 0.03 * al), Color(AZUL, 0.03 * al)]))
-	for i in 5:      # rayos, anchos y tenues
-		var u := (float(i) + 0.5) / 5.0
-		_luz.draw_line(f + w * (u * 2.0 - 1.0) * 0.7, bl.lerp(br, u), Color(CLARO, (0.07 + 0.04 * sin(_t * 3.1 + float(i) * 1.7)) * al), 3.0 * k, true)
-	var cae := (bl + br) * 0.5      # donde aterriza: una mancha de luz en el borde del cristal, sin corte seco
-	_luz.draw_set_transform(cae, 0.0, Vector2(1.0, 0.16))
+	# el cono: sale del móvil y se abre hasta el canto del cristal; halo ancho, cuerpo y núcleo
+	_luz.draw_polygon(PackedVector2Array([f - w * 1.8, f + w * 1.8, br + (br - bl) * 0.07, bl - (br - bl) * 0.07]), PackedColorArray([Color(AZUL, 0.22 * al), Color(AZUL, 0.22 * al), Color(AZUL, 0.02 * al), Color(AZUL, 0.02 * al)]))
+	_luz.draw_polygon(PackedVector2Array([f - w, f + w, br, bl]), PackedColorArray([Color(AZUL, 0.52 * al), Color(AZUL, 0.52 * al), Color(AZUL, 0.16 * al), Color(AZUL, 0.16 * al)]))
+	_luz.draw_polygon(PackedVector2Array([f - w * 0.5, f + w * 0.5, bl.lerp(br, 0.68), bl.lerp(br, 0.32)]),
+		PackedColorArray([Color(CLARO, 0.40 * al), Color(CLARO, 0.40 * al), Color(CLARO, 0.05 * al), Color(CLARO, 0.05 * al)]))
+	for i in 6:      # rayos dentro del cono
+		var u := (float(i) + 0.5) / 6.0
+		_luz.draw_line(f + w * (u * 2.0 - 1.0) * 0.7, bl.lerp(br, u), Color(CLARO, (0.09 + 0.05 * sin(_t * 3.1 + float(i) * 1.7)) * al), 2.6 * k, true)
+	# las dos aristas del cono, nítidas
+	_luz.draw_polyline_colors(PackedVector2Array([f - w, bl]), PackedColorArray([Color(CLARO, 0.75 * al), Color(CLARO, 0.30 * al)]), 1.8 * k, true)
+	_luz.draw_polyline_colors(PackedVector2Array([f + w, br]), PackedColorArray([Color(CLARO, 0.75 * al), Color(CLARO, 0.30 * al)]), 1.8 * k, true)
+	# cortes de luz que suben por el cono (detalle, tenues)
+	var eje := (bl + br) * 0.5 - f
+	var ang := (br - bl).angle()
+	for i in 3:
+		var u := fposmod(float(i) / 3.0 + _t * 0.14, 1.0)
+		_luz.draw_line((f - w).lerp(bl, u), (f + w).lerp(br, u), Color(CLARO, 0.20 * al * sin(u * PI)), 1.3 * k, true)
+	# donde aterriza: el canto del cristal se enciende
+	var cae := f + eje
+	_luz.draw_polyline_colors(PackedVector2Array([bl, bl.lerp(br, 0.5), br]), PackedColorArray([Color(CLARO, 0.25 * al), Color(1, 1, 1, 0.95 * al), Color(CLARO, 0.25 * al)]), 3.0 * k, true)
+	_luz.draw_polyline_colors(PackedVector2Array([bl, bl.lerp(br, 0.5), br]), PackedColorArray([Color(AZUL, 0.0), Color(AZUL, 0.40 * al), Color(AZUL, 0.0)]), 11.0 * k, true)
+	_luz.draw_set_transform(cae, ang, Vector2(1.0, 0.16))
 	for rr: Vector2 in [Vector2(0.30, 0.07), Vector2(0.22, 0.10), Vector2(0.14, 0.14)]:
-		_luz.draw_circle(Vector2.ZERO, an * rr.x, Color(AZUL, rr.y * al))
+		_luz.draw_circle(Vector2.ZERO, an * rr.x, Color(AZUL.lerp(CLARO, 0.3), rr.y * al))
 	_luz.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	for i in 16:      # motas que suben
-		var u := fposmod(float(i) * 0.618 + _t * (0.20 + 0.12 * fposmod(float(i) * 0.37, 1.0)), 1.0)
+	for i in 22:      # motas que suben, de tamaños distintos y con parpadeo
+		var u := fposmod(float(i) * 0.618 + _t * (0.16 + 0.14 * fposmod(float(i) * 0.37, 1.0)), 1.0)
 		var d := bl.lerp(br, fposmod(float(i) * 0.271 + 0.13, 1.0))
-		_luz.draw_circle((f + w * (fposmod(float(i) * 0.53, 1.0) * 2.0 - 1.0)).lerp(d, u), 1.8 * k, Color(CLARO, 0.60 * al * (1.0 - u)))
+		var tam := (1.0 + 1.6 * fposmod(float(i) * 0.43, 1.0)) * k
+		_luz.draw_circle((f + w * (fposmod(float(i) * 0.53, 1.0) * 2.0 - 1.0)).lerp(d, u), tam, Color(CLARO, (0.45 + 0.25 * sin(_t * 9.0 + float(i))) * al * (1.0 - u)))
 	# destello de la pantalla: pequeño, para no borrar el móvil, y dos anillos tumbados sobre ella
 	_luz.draw_set_transform(f, 0.0, Vector2(1.0, 0.42))
 	_luz.draw_circle(Vector2.ZERO, 12.0 * k, Color(AZUL, 0.10 * al))
