@@ -255,6 +255,15 @@ func _process_modification() -> void:
 		_tapa_dientes()
 	elif not (habla.habla() and gesto_fijo == null):
 		for k in 6: formas[k] = BocaHabla.ABRE[k] * float(g[0]) * 1.2 + BocaHabla.SONRIE[k] * float(g[1]) + BocaHabla.MORRO[k] * labios.x * 0.8
+	# emoción pedida por una escena: se suma a lo que la cara ya hace (también mientras habla) y entra y sale poco a poco
+	_emo = _emo.lerp(_emo_meta, 1.0 - exp(-dt * 5.0))
+	var emo_f := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+	if captura.is_empty() and _emo.length_squared() > 0.00001:
+		for k in 6:
+			emo_f[k] = BocaHabla.SONRIE[k] * _emo.x + BocaHabla.ABRE[k] * _emo.w
+			formas[k] += emo_f[k]
+		cara.y = clampf(cara.y + _emo.y, -0.3, 1.3)
+		cara.z = clampf(cara.z + _emo.z, 0.0, 1.0)
 	var boca := 0.0
 	for k in 6: boca += formas[k] * BocaHabla.MENTON[k]
 	boca = clampf(boca, 0.0, 1.0)
@@ -331,6 +340,22 @@ func _process_modification() -> void:
 		_dientes.set_shader_parameter("risa", smoothstep(0.30, 0.80, son * 1.9))
 		_dientes.set_shader_parameter("hueco", clampf(hueco, 0.0, 25.0))
 		_dientes.set_shader_parameter("lengua", lengua)
+	for k in 6: formas[k] -= emo_f[k]
+
+## EMOCIÓN PARA LAS ESCENAS: «alegria», «sorpresa», «miedo», «enfado», «tristeza», «duda», «determinacion», «dolor», «alivio» o
+## «neutro» (la quita). Fuerza 0–1,5. No pisa el habla ni el parpadeo: se suma. Devuelve false si el nombre no existe.
+const EMOCIONES := {      # sonrisa, cejas arriba, ceño, boca abierta
+	"neutro": Vector4(0.0, 0.0, 0.0, 0.0), "alegria": Vector4(0.55, 0.15, 0.0, 0.04), "sorpresa": Vector4(0.0, 0.85, 0.0, 0.30),
+	"miedo": Vector4(-0.10, 0.75, 0.30, 0.18), "enfado": Vector4(-0.12, 0.0, 0.85, 0.0), "tristeza": Vector4(-0.20, 0.40, 0.25, 0.0),
+	"duda": Vector4(0.0, 0.35, 0.40, 0.0), "determinacion": Vector4(0.05, 0.0, 0.55, 0.0), "dolor": Vector4(-0.10, 0.0, 0.95, 0.15),
+	"alivio": Vector4(0.30, 0.25, 0.0, 0.06)}
+var _emo := Vector4.ZERO
+var _emo_meta := Vector4.ZERO
+func emocion(nombre: String, fuerza := 1.0) -> bool:
+	if not EMOCIONES.has(nombre):
+		return false
+	_emo_meta = (EMOCIONES[nombre] as Vector4) * clampf(fuerza, 0.0, 1.5)
+	return true
 
 func _parpadea(dt: float) -> void:
 	_t += dt
