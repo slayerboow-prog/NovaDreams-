@@ -13,7 +13,54 @@ const POSE := {
 	"pecho": [Vector3(-0.17, -0.19, 0.215), Vector3(-0.93, 0.30, 0.05), Vector3(0.0, -0.05, -1.0), [0.20, 0.24, 0.28, 0.34, 0.10]],
 	"senala": [Vector3(-0.02, -0.25, 0.30), Vector3(-0.10, 0.26, 0.96), Vector3(-0.86, -0.10, 0.20), [0.08, 0.62, 0.70, 0.76, 0.52]],
 	"abre": [Vector3(0.03, -0.27, 0.29), Vector3(0.10, 0.24, 0.96), Vector3(-0.55, 0.80, 0.15), [0.08, 0.11, 0.16, 0.23, 0.04]],
-	"encoge": [Vector3(0.08, -0.32, 0.24), Vector3(0.32, 0.06, 0.94), Vector3(-0.20, 0.98, 0.0), [0.15, 0.20, 0.26, 0.34, 0.08]]}
+	"encoge": [Vector3(0.08, -0.32, 0.24), Vector3(0.32, 0.06, 0.94), Vector3(-0.20, 0.98, 0.0), [0.15, 0.20, 0.26, 0.34, 0.08]],
+	# --- gestos de la lámina «gestos con las manos»: [muñeca desde el hombro (fuera, arriba, delante), hacia dónde van los dedos, hacia dónde mira la palma,
+	#     dedos (índice, corazón, anular, meñique, pulgar: 0 abierto · 1 cerrado), y, si hace falta, hacia dónde cae el codo]
+	"g_senalar": [Vector3(-0.05, 0.02, 0.54), Vector3(0.0, 0.0, 1.0), Vector3(-0.75, -0.65, 0.0), [0.0, 0.88, 0.92, 0.95, 0.62]],
+	"g_ven": [Vector3(0.0, -0.06, 0.36), Vector3(0.0, 0.62, 0.78), Vector3(0.0, 0.70, -0.70), [0.46, 0.50, 0.55, 0.60, 0.18]],
+	"g_detener": [Vector3(0.0, 0.08, 0.43), Vector3(0.0, 1.0, 0.12), Vector3(0.0, -0.12, 1.0), [0.0, 0.0, 0.0, 0.02, 0.0]],
+	"g_ok": [Vector3(0.10, 0.08, 0.26), Vector3(0.0, 1.0, 0.0), Vector3(0.0, 0.0, 1.0), [0.62, 0.0, 0.0, 0.04, 0.70]],
+	"g_pregunta": [Vector3(0.10, -0.10, 0.33), Vector3(0.28, 0.0, 0.96), Vector3(0.0, 1.0, 0.0), [0.08, 0.11, 0.15, 0.20, 0.04]],
+	"g_desconoce": [Vector3(0.20, -0.04, 0.26), Vector3(0.50, 0.10, 0.86), Vector3(-0.10, 0.99, 0.0), [0.10, 0.14, 0.18, 0.24, 0.04]],
+	"g_menton": [Vector3(-0.15, -0.03, 0.17), Vector3(-0.30, 0.95, 0.0), Vector3(-0.30, 0.0, -0.95), [0.30, 0.86, 0.90, 0.92, 0.18]],
+	"g_cruza": [Vector3(-0.24, -0.27, 0.17), Vector3(-1.0, 0.05, 0.05), Vector3(0.0, 0.25, -0.97), [0.30, 0.34, 0.38, 0.44, 0.20]],
+	"g_silencio": [Vector3(-0.185, 0.03, 0.19), Vector3(0.0, 1.0, 0.0), Vector3(-1.0, 0.0, 0.0), [0.0, 0.92, 0.95, 0.96, 0.70]],
+	"g_amenaza": [Vector3(-0.03, -0.10, 0.50), Vector3(0.0, -0.22, 0.97), Vector3(-0.60, -0.80, 0.0), [0.0, 0.90, 0.94, 0.96, 0.30]],
+	"g_puno_alto": [Vector3(0.10, 0.20, 0.14), Vector3(0.0, 1.0, 0.0), Vector3(-1.0, 0.0, 0.0), [1.0, 1.0, 1.0, 1.0, 0.85], Vector3(0.75, -0.60, 0.10)],
+	"g_punos": [Vector3(0.05, 0.03, 0.23), Vector3(0.0, 1.0, 0.0), Vector3(-1.0, 0.0, 0.0), [1.0, 1.0, 1.0, 1.0, 0.85]],
+	"g_palmas": [Vector3(-0.15, -0.10, 0.28), Vector3(0.0, 0.90, 0.44), Vector3(-1.0, 0.0, 0.0), [0.02, 0.02, 0.03, 0.05, 0.05]],
+	"g_cara": [Vector3(-0.13, 0.06, 0.17), Vector3(0.0, 1.0, -0.10), Vector3(0.0, 0.0, -1.0), [0.14, 0.14, 0.16, 0.20, 0.10]],
+	"g_hombro": [Vector3(-0.21, -0.02, 0.15), Vector3(-0.95, 0.30, -0.10), Vector3(0.0, 0.0, -1.0), [0.34, 0.36, 0.40, 0.44, 0.20], Vector3(0.30, -0.80, 0.50)],
+	"g_frente": [Vector3(-0.06, 0.21, 0.17), Vector3(-0.85, 0.50, 0.0), Vector3(0.0, 0.0, -1.0), [0.16, 0.18, 0.20, 0.26, 0.14], Vector3(0.80, -0.30, 0.45)],
+	"g_victoria": [Vector3(0.14, 0.24, 0.12), Vector3(0.0, 1.0, 0.0), Vector3(0.0, 0.0, 1.0), [0.0, 0.0, 0.95, 0.97, 0.85], Vector3(0.75, -0.60, 0.10)],
+	"g_cintura": [Vector3(0.07, -0.40, 0.02), Vector3(-0.35, -0.55, 0.75), Vector3(-0.95, 0.0, -0.30), [0.30, 0.32, 0.34, 0.38, 0.10], Vector3(0.95, -0.20, -0.25)],
+	"g_saludo": [Vector3(0.18, 0.20, 0.16), Vector3(0.0, 1.0, 0.0), Vector3(0.0, 0.0, 1.0), [0.0, 0.0, 0.02, 0.05, 0.0], Vector3(0.75, -0.60, 0.10)],
+	"g_arriba": [Vector3(0.14, 0.42, 0.04), Vector3(0.0, 1.0, 0.0), Vector3(0.0, 0.0, 1.0), [0.04, 0.04, 0.06, 0.10, 0.02], Vector3(0.80, -0.45, 0.20)],
+	"g_cabeza": [Vector3(0.0, 0.24, 0.04), Vector3(-0.90, 0.30, -0.20), Vector3(0.0, -1.0, 0.0), [0.22, 0.24, 0.26, 0.30, 0.14], Vector3(0.90, 0.10, 0.25)],
+	"g_empuja": [Vector3(0.0, 0.0, 0.48), Vector3(0.0, 1.0, 0.10), Vector3(0.0, -0.10, 1.0), [0.02, 0.02, 0.03, 0.05, 0.04]],
+	"g_invita": [Vector3(0.20, -0.10, 0.36), Vector3(0.55, 0.0, 0.84), Vector3(0.0, 1.0, 0.0), [0.06, 0.08, 0.12, 0.16, 0.02]],
+	"g_oido": [Vector3(0.02, 0.13, 0.03), Vector3(0.0, 1.0, 0.0), Vector3(0.30, 0.0, 0.95), [0.18, 0.20, 0.22, 0.26, 0.10], Vector3(0.85, -0.40, 0.25)]}
+
+## GESTOS CON NOMBRE para las escenas: nombre -> [mano izquierda, mano derecha, expresión de la cara]. `haz("pensar")` lo pone y `haz("")` lo quita.
+const GESTOS := {
+	"senalar": ["", "g_senalar", "determinado"], "ven_aqui": ["", "g_ven", "confiado"], "detener": ["", "g_detener", "enojado"], "ok": ["", "g_ok", "alegre"],
+	"preguntar": ["g_pregunta", "g_pregunta", "confundido"], "desconocer": ["g_desconoce", "g_desconoce", "confundido"], "pensar": ["g_cruza", "g_menton", "pensativo"],
+	"silencio": ["", "g_silencio", "determinado"], "amenaza": ["", "g_amenaza", "enojado"], "festejar": ["", "g_puno_alto", "feliz"], "animar": ["g_punos", "g_punos", "alegre"],
+	"aplaudir": ["g_palmas", "g_palmas", "alegre"], "gracias": ["g_palmas", "g_palmas", "alivio"], "tristeza": ["g_cara", "g_cara", "muy_triste"],
+	"dolor": ["", "g_hombro", "dolor"], "cansancio": ["", "g_frente", "cansado"], "victoria": ["g_victoria", "g_victoria", "feliz"], "seguro": ["g_cintura", "g_cintura", "confiado"],
+	"saludar": ["", "g_saludo", "alegre"], "celebrar": ["g_arriba", "g_arriba", "risa"], "desesperado": ["g_cabeza", "g_cabeza", "frustrado"], "empujar": ["g_empuja", "g_empuja", "enojado"],
+	"invitar": ["", "g_invita", "alegre"], "explicar": ["g_pregunta", "g_invita", "neutro"], "escuchar": ["", "g_oido", "pensativo"], "asustado": ["g_detener", "g_detener", "con_miedo"]}
+var fijo := ["", ""]               # gesto mantenido por una escena (ver `haz`)
+func haz(nombre: String) -> bool:
+	if nombre == "":
+		fijo = ["", ""]
+		if human.mirada: human.mirada.emocion("neutro")
+		return true
+	if not GESTOS.has(nombre):
+		return false
+	fijo = [GESTOS[nombre][0], GESTOS[nombre][1]]
+	if human.mirada: human.mirada.emocion(String(GESTOS[nombre][2]))
+	return true
 
 var human: HumanModel
 var guion := []
@@ -89,6 +136,15 @@ func fuerza(entra := 0.55, sale := 0.6) -> float:
 
 ## quieto = de pie, sin moverse, sin hablar y sin estar sacudiéndose
 func vida(dt: float, quieto: bool) -> void:
+	# con un gesto o una emoción de escena puestos no se rasca ni se mira la ropa: actúa
+	if fijo[0] != "" or fijo[1] != "" or (human.mirada and human.mirada._emo_meta != Vector4.ZERO):
+		if rasca >= 0.0:
+			rasca = -1.0
+			_pie.clear()
+		_espera = maxf(_espera, 3.0)
+		_pronto = 0.0
+		quieto_w = move_toward(quieto_w, 0.0, dt * 1.6)
+		return
 	_desde += dt
 	quieto_w = move_toward(quieto_w, 1.0 if quieto else 0.0, dt * 1.6)
 	if _espera <= 0.0: _espera = _az.randf_range(5.0, 9.0)
@@ -145,7 +201,7 @@ func suela(der: Vector3, fr: Vector3) -> Dictionary:
 	var polo := (fr * (1.0 - 0.35 * w) + der * s * 0.95 * w - Vector3.UP * 0.35 * w).normalized()
 	return {"w": w, "tob": tob, "polo": polo, "s": s, "otro": otro, "cad": cad}
 
-func vivo() -> bool: return float(_m.l.w) > 0.004 or float(_m.r.w) > 0.004
+func vivo() -> bool: return float(_m.l.w) > 0.004 or float(_m.r.w) > 0.004 or fijo[0] != "" or fijo[1] != ""
 
 ## Posturas que dependen de otra parte del cuerpo: rascarse el brazo contrario, alisarse la camiseta, sujetar el pie
 func _pose_reposo(sd: String, g3: Transform3D, der: Vector3, fr: Vector3) -> Array:
@@ -222,6 +278,8 @@ func aplica(dt: float) -> void:
 			if t >= float(g[0]):
 				q = [g[1], g[2]]
 				if t - float(g[0]) < dt * 1.01 and g.size() > 3: _golpe = 1.0
+	elif fijo[0] != "" or fijo[1] != "":
+		q = [fijo[0], fijo[1]]
 	elif automatico:
 		_elige()
 		q = _auto
@@ -257,7 +315,7 @@ func aplica(dt: float) -> void:
 				# cada dedo a su aire: se recogen entre palabras y se abren uno tras otro (del meñique al índice) en la sílaba fuerte
 				var ola := 0.045 * sin(t * 1.15 - k * 0.45 + i * 1.9) + 0.02 * sin(t * (2.1 - 0.2 * k) + k * 1.3)
 				var abre := 0.20 * smoothstep(0.0, 0.35, _golpe - 0.06 * (3 - mini(k, 3))) if _golpe > 0.0 else 0.0
-				var suelto := 0.35 if q[i] in ["agarra", "pinza", "senala"] else (0.0 if ras else 1.0)
+				var suelto := 0.35 if q[i] in ["agarra", "pinza", "senala"] else (0.0 if ras or String(q[i]).begins_with("g_") else 1.0)
 				m.d[k] = lerpf(m.d[k], clampf(float(p[3][k]) + (0.10 + ola - abre) * suelto, -0.04, 1.0), 1.0 - exp(-dt * (ret + 4.0)))
 		else:
 			m.p = (m.p as Vector3).lerp(Vector3(0.09, -0.46, 0.10), 1.0 - exp(-dt * 3.5)); m.v = Vector3.ZERO
@@ -273,5 +331,5 @@ func aplica(dt: float) -> void:
 		var mundo := func(v: Vector3) -> Vector3: return der * (v.x * s) + Vector3.UP * v.y + fr * v.z
 		var ho := (g3 * sk.get_bone_global_pose(sk.find_bone("upperarm_" + sd))).origin
 		var u := smoothstep(0.0, 1.0, float(m.w))
-		human.manos_fin[sd] = [ho + (mundo.call(m.p) as Vector3), mundo.call(Vector3(0.95, -0.35, 0.45) if ras and clase == "cabeza" else (Vector3(1.0, -0.30, -0.55) if clase == "suela" else Vector3(0.85, -0.75, -0.10) if ras else Vector3(0.40, -1.0, -0.55))), (mundo.call(m.f) as Vector3).normalized(), (mundo.call(m.n) as Vector3).normalized(), u, u]
+		human.manos_fin[sd] = [ho + (mundo.call(m.p) as Vector3), mundo.call(Vector3(0.95, -0.35, 0.45) if ras and clase == "cabeza" else (Vector3(1.0, -0.30, -0.55) if clase == "suela" else Vector3(0.85, -0.75, -0.10) if ras else ((POSE[q[i]][4] as Vector3) if q[i] != "" and (POSE[q[i]] as Array).size() > 4 else Vector3(0.40, -1.0, -0.55)))), (mundo.call(m.f) as Vector3).normalized(), (mundo.call(m.n) as Vector3).normalized(), u, u]
 		human.dedos_gesto[sd] = [m.d, maxf(u, quieto_w * 0.9)]
