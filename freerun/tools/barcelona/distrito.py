@@ -252,15 +252,19 @@ if ANCHO_CALLE > 1:
         g = deforma(v[0], 0); v[0] = g if g.is_valid and g.geom_type == 'Polygon' else shapely.geometry.Polygon(g.convex_hull.exterior)
     zona = deforma(zona_r, 10).buffer(0).simplify(1.0)
     xz = lambda g: deforma(xz_r(g), 4).simplify(.08) if g.geom_type != 'Point' else deforma(xz_r(g))
+FA = max(1.0, zona.area/150000.0); print('tamaño', round(zona.area), 'm2 de juego · factor', round(FA, 1), '· lado', [round(q) for q in zona.bounds])
 bt = STRtree([v[0] for v in base0]); topes = np.array([v[8]+v[2] for v in base0])
 altos = unary_union([v[0] for v in alto_v]) if alto_v else Polygon()
 def tope(pts):
     r = np.full(len(pts), -99.0); a, b = bt.query(shapely.points(pts), predicate='intersects'); np.maximum.at(r, a, topes[b]); return r
 # --- acumulador de geometría
-G = collections.defaultdict(lambda: [[], [], [], []]); COL = collections.defaultdict(lambda: {'cajas': [], 'convexos': [], 'suelo': []})
+from array import array
+G = collections.defaultdict(lambda: [array('f'), array('i'), array('f'), array('f')]); COL = collections.defaultdict(lambda: {'cajas': [], 'convexos': [], 'suelo': []})
 def sec(x, z): return (math.floor(x/SEC), math.floor(z/SEC))
 def add(k, vs, tri, col, uv=None):
-    g = G[k]; o = len(g[0]); g[3].extend(uv or [(0.0, 0.0)]*len(vs)); g[0].extend(vs); g[1].extend([(a+o, b+o, c+o) for a, b, c in tri]); g[2].extend([(*col, 1.0)[:4]]*len(vs))
+    g = G[k]; o = len(g[0])//3; m_ = len(vs)
+    if k[2].endswith('uv') or uv: g[3].extend([q for p in (uv or [(0.0, 0.0)]*m_) for q in p])
+    g[0].extend([q for p in vs for q in p]); g[1].extend([q+o for p in tri for q in p]); g[2].extend([float(q) for q in (*col, 1.0)[:4]]*m_)
 def cuadro(capa, niv, mat, c, w, h, u, n, col=(1,1,1), uv=(0,0,1,1), inc=0.0):
     """Panel plano que mira hacia n (c = centro). inc: cuánto sale por abajo (toldos)."""
     x0, y0, x1, y1 = uv; vs = [(c[0]+u[0]*a*w/2+n[0]*o, c[1]+b*h/2, c[2]+u[1]*a*w/2+n[1]*o) for a, b, o in ((-1,1,0),(1,1,0),(1,-1,inc),(-1,-1,inc))]; uvs = [(x0,y0),(x1,y0),(x1,y1),(x0,y1)]
@@ -670,7 +674,7 @@ def abribles():
         if not nor: continue
         paso = max((-(a@b) for a in nor for b in nor), default=-1); c_.append((paso+.3*min(len(nor), 3)+p.area/900, v))
     for f, v in sorted(c_, key=lambda t: -t[0]):
-        if len(out) < 34 and all(v[0].distance(o[0]) > 4 for o in out): out.append(v)
+        if len(out) < 34*FA and all(v[0].distance(o[0]) > 4 for o in out): out.append(v)
     return out
 OBR = []
 def obra(v):
@@ -730,7 +734,7 @@ def obra(v):
     OBR.append([round(float(q.mean(0)[0]), 1), round(y, 2), round(float(q.mean(0)[1]), 1), K, round(top, 2)]); est['casas en construcción'] += 1
 AB = abribles(); ABI = {id(v) for v in AB}; AOB = []
 for v in sorted(base0, key=lambda v: -v[0].area):
-    if len(AOB) < 6 and id(v) not in ABI and not v[9] and v[3] == 0 and 9 < v[2] < 26 and 80 < v[0].area < 520 and v[0].area/v[0].convex_hull.area > .72 and zona.buffer(-3).contains(v[0]) and all(v[0].distance(o[0]) > 45 for o in AOB):
+    if len(AOB) < 6*FA**.75 and id(v) not in ABI and not v[9] and v[3] == 0 and 9 < v[2] < 26 and 80 < v[0].area < 520 and v[0].area/v[0].convex_hull.area > .72 and zona.buffer(-3).contains(v[0]) and all(v[0].distance(o[0]) > 45 for o in AOB):
         if sum(math.dist(a, b) for a, b in zip(*(lambda c: (c[:-1], c[1:]))(next(anillos(v[0])))) if tope(np.array([(a+b)/2+np.array([(b-a)[1], -(b-a)[0]])/math.dist(a, b)*k for k in (1.2, 4)])).max() < v[8]+1) > 7: AOB.append(v)
 for v in AOB: v[2] = max(3, int(round(v[2]/PLANTA)))*PLANTA
 bt = STRtree([v[0] for v in base0]); topes = np.array([v[8]+v[2] for v in base0]); AOI = {id(v) for v in AOB}; print('edificios por dentro', len(AB))
@@ -831,7 +835,7 @@ for l_, _ in EJES:
     for g_ in (d_.geoms if hasattr(d_, 'geoms') else [d_]):
         if g_.geom_type != 'LineString' or g_.length < 8: continue
         o_ = g_.parallel_offset(4.5, 'left'); lin_s += [q for q in (o_.geoms if hasattr(o_, 'geoms') else [o_]) if q.geom_type == 'LineString' and q.length > 8]
-SUB = subsol.nueva(lin_s, zona, suelo, tierra, OC.buffer(2.5), ncol=3, seps=(36, 27), maxcol=700, directo=1.45); POZ = SUB.pozos
+SUB = subsol.nueva(lin_s, zona, suelo, tierra, OC.buffer(2.5), ncol=3, seps=(36, 27), maxcol=round(700*FA**.5), directo=1.45); POZ = SUB.pozos
 ACERA = OC.simplify(.5).buffer(3.0, join_style='mitre'); x0, z0, x1, z1 = libre.bounds; CEL = 6.0
 # paseo central señalado (La Rambla): su polígono real de OSM lleva pavimento de ondas y doble fila de árboles
 if _np:
@@ -844,16 +848,24 @@ if _ve:
     _ca = [xz(LineString([plano(p['lat'], p['lon']) for p in e['geometry']])).buffer(1.7 if e['tags']['highway'] in ('footway', 'path', 'steps') else 2.6) for e in E if e['type'] == 'way' and 'highway' in e.get('tags', {}) and len(e.get('geometry', [])) > 1]
     _pl = [p for e in E if e.get('tags', {}).get('highway') == 'pedestrian' and (e['tags'].get('area') == 'yes' or e['type'] == 'relation') for p in polys(e)]
     VERDE = unary_union([xz(p).buffer(0) for p in _ve]).difference(unary_union(_ca+[xz(p).buffer(0) for p in _pl])).difference(CZ).difference(PASEO if _np else Polygon()).buffer(-.4).buffer(.4).intersection(libre); shapely.prepare(VERDE); print('césped m2', round(VERDE.area))
+_tz = {}
+def trozo(n_, g, gx, gz):
+    q = (n_, math.floor(gx*CEL/64), math.floor(gz*CEL/64))
+    if q not in _tz: _tz[q] = g.intersection(box(q[1]*64-CEL-1, q[2]*64-CEL-1, q[1]*64+65+CEL, q[2]*64+65+CEL))
+    return _tz[q]
+_g = dict(libre=libre, PASEO=PASEO if _np else Polygon(), CZ=CZ, VERDE=VERDE, ACERA=ACERA, HO=SUB.HO if POZ else Polygon()); _CP = CZ.difference(PASEO) if _np else CZ
 for gx in range(math.floor(x0/CEL), math.ceil(x1/CEL)):
     for gz in range(math.floor(z0/CEL), math.ceil(z1/CEL)):
+        libre, PASEO, CZ, VERDE, ACERA, HO_ = (trozo(k_, g_, gx, gz) for k_, g_ in _g.items())
         c = box(gx*CEL, gz*CEL, (gx+1)*CEL, (gz+1)*CEL); L = libre.intersection(c)
-        if POZ and L.intersects(SUB.HO): L = L.difference(SUB.HO)
+        if POZ and L.intersects(HO_): L = L.difference(HO_)
         if L.is_empty: continue
         Lp = L.intersection(PASEO) if _np and L.intersects(PASEO) else Polygon(); Lr = L.difference(CZ) if Lp.is_empty else L.difference(CZ).difference(PASEO); Lv = Lr.intersection(VERDE) if L.intersects(VERDE) else Polygon(); Lr = Lr if Lv.is_empty else Lr.difference(VERDE)
-        for g, mat, dy in ((Lp, 'ones' if (_np or '').lower() == 'la rambla' else 'panot', 0), (Lv, 'cesped', 0), (Lr.intersection(ACERA), 'panot', 0), (Lr.difference(ACERA), 'panot' if MODERNO else 'llamborda', 0), (L.intersection(CZ.difference(PASEO) if _np else CZ), 'suelo', -.13)):
+        for g, mat, dy in ((Lp, 'ones' if (_np or '').lower() == 'la rambla' else 'panot', 0), (Lv, 'cesped', 0), (Lr.intersection(ACERA), 'panot', 0), (Lr.difference(ACERA), 'panot' if MODERNO else 'llamborda', 0), (L.intersection(trozo('CP', _CP, gx, gz)), 'suelo', -.13)):
             for p in piezas(g, .02):
                 vv, tr = tria(p); ys = suelo(vv[:,0], vv[:,1])+dy; s = sec((gx+.5)*CEL, (gz+.5)*CEL); vs = [(a[0], float(q), a[1]) for a, q in zip(vv, ys)]
                 add((s, 'real', 'base', mat), vs, tr, (1,1,1)); COL[s]['suelo'].extend(round(q, 3) for t in tr for i in t for q in vs[i])
+libre, PASEO, CZ, VERDE, ACERA = (_g[k_] for k_ in ('libre', 'PASEO', 'CZ', 'VERDE', 'ACERA'))
 for p in piezas(CZ):
     for r in anillos(p):
         for a, b in zip(r[:-1], r[1:]):
@@ -969,7 +981,7 @@ VIS0 = Polygon([mpp-upp*12, mpp+upp*12, mpp+upp*24+npp*62, mpp-upp*24+npp*62])
 if os.environ.get('SALIDA'):      # la vista del monumento desde la salida, sin parques delante
     _q = [float(k) for k in os.environ['SALIDA'].split(',')]; VIS0 = unary_union([VIS0, LineString([xz(Point(*plano(_q[k], _q[k+1]))).coords[0] for k in (0, 2)]).buffer(9)])
 hue = libre.intersection(zona.buffer(-3)).difference(OC.buffer(3)).difference(CZ.buffer(2)).difference(VIS0)
-for _ in range(4):
+for _ in range(round(4*FA)):
     gs = piezas(hue.buffer(-.5), 150); best = None
     for g in gs:
         c = np.array(_pl(g, 1).coords[0]); R = g.exterior.distance(Point(c))
@@ -1094,7 +1106,7 @@ for A_, B_, u, n, l, top in bordes:
         for sg in (-w, w):
             e1, e2 = o+u*sg-n*.55, o+u*sg+n*(gap+.55)
             for c, tt in ((e1, top), (e2, dst)): prisma('parkour', 'detalle', 'hierro', (c[0], tt, c[1]), .07, .05, Y-tt+.35, 7, choca=True)
-            cable('parkour', e1, e2, Y+.0, r=.022, choca=False)
+            cable('parkour', e1, e2, Y+.0, r=.03)
         nb = 1 if gap <= 3.4 else 1+max(1, math.ceil((gap-2.6)/2.95)); cadena.append((o, top, n, gap, dst, Y, nb))
         for q in range(nb):
             c = o+n*(gap/2 if nb == 1 else 1.3+(gap-2.6)*q/(nb-1)); cable('parkour', c-u*w, c+u*w, Y, r=.035); red.append((c, Y, 'cruce', u))
@@ -1104,7 +1116,7 @@ def lejosde(q, L_, d): return all(math.dist(q, o) > d for o in L_)
 andas = []
 for A_, B_, u, n, l, gy, lib in sorted(frentes, key=lambda f: -f[4]):
     m_ = (A_+B_)/2
-    if len(andas) >= 14 or l < 7.5 or lib < 7 or not lejosde(m_, andas, 38) or not zona.buffer(-3).contains(Point(m_)): continue
+    if len(andas) >= 14*FA or l < 7.5 or lib < 7 or not lejosde(m_, andas, 38) or not zona.buffer(-3).contains(Point(m_)): continue
     H = tope((m_-n*.4)[None])[0]-gy
     if H < 9: continue
     andas.append(m_); W_ = min(l-1, 9.0); niv = int(H//2.05)
@@ -1275,7 +1287,7 @@ for A_, B_, u, n, l, gy, lib in frentes:
 for q in pas_[::11]:
     c = q+np.array([.9, .5]); y = float(suelo(*c)); INST[sec(*c)]['vapor'].append([round(float(w_), 3) for w_ in (c[0], y, c[1], random.random()*6.28, random.uniform(.8, 1.3), 1, 1, 1)]); prisma('ambiente', 'detalle', 'hierro', (c[0], y-.02, c[1]), .34, .34, .035, 12)
 from PIL import ImageDraw as _ID, ImageFont as _IF
-noms = []; ejd = [(deforma(l_, 4), nm) for l_, nm in EJES if nm]; ejt = STRtree([a for a, _ in ejd]); placas = []
+PC_, PF_ = (2, 32) if FA < 2 else (4, 64); noms = []; ejd = [(deforma(l_, 4), nm) for l_, nm in EJES if nm]; ejt = STRtree([a for a, _ in ejd]); placas = []
 for A_, B_, u, n, l, gy, lib in frentes:
     for q in ([1.0, l-1.0] if l > 9 else [l/2]):
         c = A_+u*q; k = int(ejt.nearest(Point(c+n*3))); nm = ejd[k][1]
@@ -1283,10 +1295,10 @@ for A_, B_, u, n, l, gy, lib in frentes:
         cn = [(a, b) for a, b, k_ in placas if k_ == nm]
         if any(math.dist(c, a) < 26 for a, _ in cn): continue
         if nm not in noms: noms.append(nm)
-        placas.append((c, n, nm)); i_ = noms.index(nm); y_ = float(suelo(*(c+n))); cuadro('estimado', 'detalleuv', 'placa', (c[0]+n[0]*.17, y_+3.42, c[1]+n[1]*.17), 1.5, .47, u, n, (1,1,1), ((i_%2)*.5, (i_//2)/32, (i_%2)*.5+.5, (i_//2+1)/32)); caja0('estimado', 'detalle', 'piedra', (c[0]+n[0]*.07, y_+3.42, c[1]+n[1]*.07), (1.56, .53, .18), u)
-est['placas de calle'] = len(placas); im_ = Image.new('RGB', (1024, 2560), (228, 224, 214)); dr_ = _ID.Draw(im_); fu_ = sys.argv[10] if len(sys.argv) > 10 else None
-for i_, nm in enumerate(noms[:64]):
-    a, b = nm.split(' ', 1) if ' ' in nm else ('', nm); b = b.replace('de la ', 'DE LA ').replace('dels ', 'DELS ').replace('del ', 'DEL ').replace('de ', 'DE '); x, y_ = (i_%2)*512, (i_//2)*80; dr_.rectangle((x+3, y_+3, x+508, y_+76), outline=(40, 40, 44), width=2)
+        placas.append((c, n, nm)); i_ = noms.index(nm); y_ = float(suelo(*(c+n))); cuadro('estimado', 'detalleuv', 'placa', (c[0]+n[0]*.17, y_+3.42, c[1]+n[1]*.17), 1.5, .47, u, n, (1,1,1), ((i_%PC_)/PC_, (i_//PC_)/PF_, (i_%PC_+1)/PC_, (i_//PC_+1)/PF_)); caja0('estimado', 'detalle', 'piedra', (c[0]+n[0]*.07, y_+3.42, c[1]+n[1]*.07), (1.56, .53, .18), u)
+est['placas de calle'] = len(placas); im_ = Image.new('RGB', (512*PC_, 80*PF_), (228, 224, 214)); dr_ = _ID.Draw(im_); fu_ = sys.argv[10] if len(sys.argv) > 10 else None
+for i_, nm in enumerate(noms[:PC_*PF_]):
+    a, b = nm.split(' ', 1) if ' ' in nm else ('', nm); b = b.replace('de la ', 'DE LA ').replace('dels ', 'DELS ').replace('del ', 'DEL ').replace('de ', 'DE '); x, y_ = (i_%PC_)*512, (i_//PC_)*80; dr_.rectangle((x+3, y_+3, x+508, y_+76), outline=(40, 40, 44), width=2)
     for t_, yy, sz in ((a.upper(), 20, 26), (b.upper(), 52, 42)):
         f = _IF.truetype(fu_, sz) if fu_ else _IF.load_default(sz)
         while f.getlength(t_) > 480: sz -= 2; f = _IF.truetype(fu_, sz) if fu_ else _IF.load_default(sz)
@@ -1312,7 +1324,7 @@ if not CZ.is_empty:
             if CZ.buffer(-2).contains(Point((a+b)/2)) and all(math.dist(a, o) > 4 for o in sem): w = np.array([-(b-a)[1], (b-a)[0]])/max(math.dist(a, b), .1)*.07; vs = [(z[0], float(suelo(*z))-.13+.012, z[1]) for z in (a-w, b-w, b+w, a+w)]; nn = np.cross(np.subtract(vs[1], vs[0]), np.subtract(vs[2], vs[0])); add((sec(*a), 'ambiente', 'detalle', 'blanco'), vs, [(0,1,2),(0,2,3)] if nn[1] > 0 else [(0,2,1),(0,3,2)], (.85,.85,.83))
 # esculturas sobre pedestal en las plazas
 lug = zona.buffer(-6).difference(CERR).difference(OC.buffer(6)).difference(CZ.buffer(3)).difference(RES.buffer(3)); ESC = []
-for nom, esc, hp in (('drac', 1.25, .35), ('e_caballo', 13.0, 1.1), ('e_gotica', 1.5, 1.2), ('e_gato', 7.5, .7), ('e_ballena', 2.2, .9), ('e_toro', 5.0, 1.2)):
+for nom, esc, hp in int(max(1, round(FA/2.5)))*(('drac', 1.25, .35), ('e_caballo', 13.0, 1.1), ('e_gotica', 1.5, 1.2), ('e_gato', 7.5, .7), ('e_ballena', 2.2, .9), ('e_toro', 5.0, 1.2)):
     ops = [np.array(_pl(g, 1).coords[0]) for g in piezas(lug.difference(unary_union([Point(o).buffer(22) for o in ESC]) if ESC else Polygon()), 20)]; ops = [o for o in ops if cabe(o, 1.6, .4)]
     if not ops: continue
     c = ops[0]; ESC.append(c); y_ = float(suelo(*c)); r_ = 2.6 if nom == 'drac' else 1.25; OCU2.append((*c, r_+.6)); prisma('ambiente', 'detalle', 'piedra', (c[0], y_-.3, c[1]), r_*1.15, r_*1.1, .45, 12, choca=True); prisma('ambiente', 'detalle', 'piedra', (c[0], y_+.15, c[1]), r_, r_*.94, hp, 12, choca=True); pon(nom, c[0], c[1], (0, 1) if random.random() < .5 else (1, 0), y_+.15+hp, esc); est['esculturas'] += 1
@@ -1395,11 +1407,11 @@ for a, b in zip(c[:-1], c[1:]):
     u = (b-a)/L; n = np.array([u[1], -u[0]]); n = n if zona.contains(Point(m_+n*.6)) else -n; y = float(suelo(*m_)); caja0('ambiente', 'detalle', 'pintada', (m_[0], y+1.2, m_[1]), (L+.02, 2.5, .08), u, (.30,.36,.40), True); caja0('ambiente', 'detalle', 'hierro', (a[0], y+1.3, a[1]), (.08, 2.7, .12), u); caja0('ambiente', 'detalle', 'pintada', (m_[0], y+2.48, m_[1]), (L, .10, .14), u, (.85,.30,.08))
     if random.random() < .55: gx = random.randrange(6); cuadro('ambiente', 'detalleuv', 'pintadas', (m_[0]+n[0]*.06, y+1.25, m_[1]+n[1]*.06), min(L, 2.7), 1.35, u, n, (1,1,1), ((gx%3)/3, (gx//3)*.45+.05, (gx%3)/3+1/3, (gx//3)*.45+.45))
     est['vallas de obra'] += 1
-sx, sz = zona.centroid.x, zona.centroid.y; _vv, _tr = tria(Point(sx, sz).buffer(470, 6).difference(zona.buffer(-14))); add((FK, 'real', 'base', 'suelo'), [(a[0], -9.0, a[1]) for a in _vv], _tr, (1,1,1))      # con hueco bajo la ciudad: ahí van las alcantarillas; est['edificios de fondo'] = nf
+KH = max(1.0, (math.hypot(zona.bounds[2]-zona.bounds[0], zona.bounds[3]-zona.bounds[1])/2+15)/300); sx, sz = zona.centroid.x, zona.centroid.y; _vv, _tr = tria(Point(sx, sz).buffer(470*KH, 6).difference(zona.buffer(-14))); add((FK, 'real', 'base', 'suelo'), [(a[0], -9.0, a[1]) for a in _vv], _tr, (1,1,1))      # con hueco bajo la ciudad: ahí van las alcantarillas; est['edificios de fondo'] = nf
 cz_ = np.array([zona.centroid.x, zona.centroid.y]); rumbo = lambda b: np.array([math.sin(b)*COSG-math.cos(b)*SENG, -(math.sin(b)*SENG+math.cos(b)*COSG)]); HZ = json.load(open(sys.argv[11])) if len(sys.argv) > 11 else None
 if HZ:
     EX = 1.45       # realce vertical (el resto, ángulos verdaderos desde la Catedral)
-    for capa_, (perf, R_, cl) in enumerate(zip(HZ, (405, 425, 440), ((.33,.40,.36),(.42,.50,.56),(.58,.65,.74)))):
+    for capa_, (perf, R_, cl) in enumerate(zip(HZ, (405*KH, 425*KH, 440*KH), ((.33,.40,.36),(.42,.50,.56),(.58,.65,.74)))):
         P_ = np.array(perf); P_ = np.array([P_[(k-1)%360]*.25+P_[k]*.5+P_[(k+1)%360]*.25 for k in range(360)])
         for k in range(360):
             d0_, d1_ = rumbo(math.radians(k)), rumbo(math.radians(k+1)); h0, h1 = P_[k]*R_*EX, P_[(k+1)%360]*R_*EX
@@ -1408,7 +1420,7 @@ if HZ:
     def lejano(la_, lo_, fn):      # hito a su rumbo y tamaño aparente verdaderos
         x, y_ = plano(la_, lo_); g = xz_r(Point(x, y_)); v_ = np.array([g.x, g.y])-np.array(zona_r.centroid.coords[0]); R0 = np.linalg.norm(v_)
         if R0 < 900: return      # está aquí mismo: no hace falta dibujarlo en el horizonte
-        fn(cz_+v_/R0*398, 398/R0*EX, R0)
+        fn(cz_+v_/R0*398*KH, 398*KH/R0*EX, R0)
     # Sagrada Família, con sus volúmenes de OSM
     sf = json.load(open(sys.argv[12]))['elements'] if len(sys.argv) > 12 else []; ps = []
     for e in sf:
@@ -1431,7 +1443,7 @@ if HZ:
     lejano(41.3868, 2.1975, lambda c, k, R0: (pr(c, 0, 20, 20, 154, k, (.52,.58,.66), 4))); lejano(41.3873, 2.1965, lambda c, k, R0: pr(c, 0, 20, 20, 154, k, (.48,.54,.60), 4))      # torres del port olímpic
     lejano(41.3683, 2.1901, lambda c, k, R0: pr(c, 0, 34, 14, 99, k, (.55,.64,.74), 4))      # hotel vela
     for a0 in range(60, 176, 4):      # el mar
-        d0_, d1_ = rumbo(math.radians(a0)), rumbo(math.radians(a0+4)); a, b = cz_+d0_*300, cz_+d1_*300; c_, d_ = cz_+d1_*452, cz_+d0_*452; add((FK, 'real', 'base', 'mar'), [(a[0], -6, a[1]), (b[0], -6, b[1]), (c_[0], 7.2, c_[1]), (d_[0], 7.2, d_[1])], [(0,1,2),(0,2,3),(0,2,1),(0,3,2)], (.3,.45,.6))
+        d0_, d1_ = rumbo(math.radians(a0)), rumbo(math.radians(a0+4)); a, b = cz_+d0_*300*KH, cz_+d1_*300*KH; c_, d_ = cz_+d1_*452*KH, cz_+d0_*452*KH; add((FK, 'real', 'base', 'mar'), [(a[0], -6, a[1]), (b[0], -6, b[1]), (c_[0], 7.2, c_[1]), (d_[0], 7.2, d_[1])], [(0,1,2),(0,2,3),(0,2,1),(0,3,2)], (.3,.45,.6))
 # --- RELLENO: ningún trozo de calle sin algo que usar cerca (relleno.py)
 import relleno
 _zi = shapely.prepared.prep(zona.buffer(-2.5)); _se = [float(k) for k in os.environ['SALIDA'].split(',')] if os.environ.get('SALIDA') else None; _sal = ([np.array(xz(Point(*plano(_se[0], _se[1]))).coords[0])] if _se else [])+[mpp+npp*k for k in (26, 21, 31)]+([np.array(_ps[:2])] if (_ps := globals().get('SALIDA_')) else [])
@@ -1459,6 +1471,21 @@ ce_ = (np.arange(N1)+.5)/N1*LAD; X_, Z_ = np.meshgrid(ce_+bx0, ce_+bz0); hs = su
 for v in sorted(base0, key=lambda v: v[8]+v[2]): dr.polygon([((a-bx0)/LAD*N1, (b-bz0)/LAD*N1) for a, b in v[0].exterior.coords], fill=float(v[8]+v[2]))
 tj = np.array(ti_); ed = Image.fromarray(((tj > -9)*255).astype(np.uint8)); ao = .55*np.array(ed.filter(ImageFilter.GaussianBlur(.9/LAD*N1)))/255.+.45*np.array(ed.filter(ImageFilter.GaussianBlur(7/LAD*N1)))/255.
 Image.fromarray(np.dstack([np.clip((hs+12)/24, 0, 1)*255, np.clip((tj+10)/100, 0, 1)*255, (1-ao)*255]).astype(np.uint8)).save(OUT+'/mapa_alto.png'); print('luces', len(EMI), 'luz máx', luz.max().round(2), 'media en calle', luz[tj < -9].mean().round(3))
+if FA >= 2:
+    np.savez_compressed(OUT+'/terreno.npz', h=hs.astype(np.float32), x0=bx0, z0=bz0, lad=LAD); LB, MG = SEC*4, 24.0; LM = LB+2*MG; F2, F1 = 1536, 768; _bs = sorted({(math.floor(a/4), math.floor(b/4)) for a, b in (k[0] for k in G if k[0][0] != 'f')}); em = np.array(EMI, float); _bo = sorted(base0, key=lambda v: v[8]+v[2])
+    print('cota de calle', round(float(hs[tj < -9].min()), 1), round(float(hs[tj < -9].max()), 1), 'bloques', len(_bs))
+    for bi, bj in _bs:
+        X0, Z0 = bi*LB-MG, bj*LB-MG; fo_ = np.zeros((F2, F2, 3)); lu_ = np.zeros((F1, F1, 3)); q_ = em[(em[:,0] > X0-14) & (em[:,0] < X0+LM+14) & (em[:,2] > Z0-14) & (em[:,2] < Z0+LM+14)]
+        for im, n_ in ((fo_, F2), (lu_, F1)):
+            a, b = np.floor((q_[:,2]-Z0)/LM*n_).astype(int), np.floor((q_[:,0]-X0)/LM*n_).astype(int); ok = (a >= 0) & (b >= 0) & (a < n_) & (b < n_); np.add.at(im, (a[ok], b[ok]), (q_[:,3:6]*q_[:,6:7])[ok])
+        px = LM/F1; R_ = int(13/px); gy_, gx_ = np.mgrid[-R_:R_+1, -R_:R_+1]*px; d2 = gx_**2+gy_**2; nuc = 5.8/(d2+5.8)**1.35*np.clip(1-np.sqrt(d2)/13, 0, 1); lu_ = np.dstack([difunde(lu_[..., k], nuc) for k in range(3)])
+        px = LM/F2; R_ = int(1.6/px); gy_, gx_ = np.mgrid[-R_:R_+1, -R_:R_+1]*px; nuc = np.exp(-(gx_**2+gy_**2)/(2*.30**2)); fo_ = np.dstack([difunde(fo_[..., k], nuc) for k in range(3)])
+        Image.fromarray(g8(lu_, LMAX)).save(OUT+f'/b_{bi}_{bj}_luz.png'); Image.fromarray(g8(fo_, FMAX)).save(OUT+f'/b_{bi}_{bj}_focos.png')
+        ce_ = (np.arange(F1)+.5)/F1*LM; X_, Z_ = np.meshgrid(ce_+X0, ce_+Z0); h1 = suelo(X_.ravel(), Z_.ravel()).reshape(F1, F1); ti_ = Image.new('F', (F1, F1), -10.0); dr = ImageDraw.Draw(ti_); caja_b = box(X0, Z0, X0+LM, Z0+LM)
+        for v in _bo:
+            if v[0].intersects(caja_b): dr.polygon([((a-X0)/LM*F1, (b-Z0)/LM*F1) for a, b in v[0].exterior.coords], fill=float(v[8]+v[2]))
+        t1 = np.array(ti_); ed = Image.fromarray(((t1 > -9)*255).astype(np.uint8)); ao = .55*np.array(ed.filter(ImageFilter.GaussianBlur(.9/LM*F1)))/255.+.45*np.array(ed.filter(ImageFilter.GaussianBlur(7/LM*F1)))/255.
+        Image.fromarray(np.dstack([np.clip((h1+12)/24, 0, 1)*255, np.clip((t1+10)/100, 0, 1)*255, (1-ao)*255]).astype(np.uint8)).save(OUT+f'/b_{bi}_{bj}_alto.png')
 # --- salida
 # ---------------------------------------------------------------- SÚPER TOBOGANES desde las torres más altas (añadido): pasan por encima de tejados y calles y acaban en una piscina en alto
 import supertobo
@@ -1510,8 +1537,8 @@ _bo = [np.array(_en(e).coords[0]) for e in E if e['type'] == 'node' and e.get('t
 SUB.construye(_A); est['pozos de alcantarilla'] = len(SUB.pozos); est['galerías (m)'] = round(sum(g.length for g in SUB.L)); est['cisternas'] = len(SUB.cis)
 sectores = sorted(({k[0] for k in G} | set(COL) | set(INST) | set(ROM))-{('f', 'f')}); arr = {}
 for (s, capa, niv, mat), (v, t, c, uv_) in G.items():
-    n = f'{s[0]}_{s[1]}|{capa}|{niv}|{mat}'; arr[n+'|v'] = np.array(v, np.float32); arr[n+'|t'] = np.array(t, np.int32); arr[n+'|c'] = np.array(c, np.float32)
-    if niv.endswith('uv'): arr[n+'|u'] = np.array(uv_, np.float32)
+    n = f'{s[0]}_{s[1]}|{capa}|{niv}|{mat}'; arr[n+'|v'] = np.frombuffer(v, np.float32).reshape(-1, 3); arr[n+'|t'] = np.frombuffer(t, np.int32).reshape(-1, 3); arr[n+'|c'] = np.frombuffer(c, np.float32).reshape(-1, 4)
+    if niv.endswith('uv'): arr[n+'|u'] = np.frombuffer(uv_, np.float32).reshape(-1, 2)
 np.savez(OUT+'/malla.npz', **arr)
 for s in sectores: COL[s]['piezas'] = INST[s]; COL[s]['rompibles'] = ROM[s]; COL[s]['escaparates'] = [[round(float(c[0]), 2), round(float(suelo(*(np.array(c)+np.array(n)))), 2), round(float(c[1]), 2)] for c, n, *_ in tiendas if sec(*c) == s]; COL[s]['toldos'] = [[round(float(q), 2) for q in t[:5]] for t in TOL if t[5] == s and min(abs(t[3]), abs(t[4])) > .7]; json.dump(COL[s], open(f'{OUT}/s_{s[0]}_{s[1]}.json', 'w'), separators=(',', ':'))
 nom = []
@@ -1529,7 +1556,7 @@ if not PASEO.is_empty:      # se empieza en un extremo del paseo, mirando a lo l
 if os.environ.get('SALIDA'):      # salida elegida: lat,lon de donde se empieza y lat,lon de adonde se mira
     _q = [float(k) for k in os.environ['SALIDA'].split(',')]; _a, _b = (np.array(xz(Point(*plano(_q[k], _q[k+1]))).coords[0]) for k in (0, 2)); _d = (_b-_a)/np.linalg.norm(_b-_a)
     SALIDA_ = [round(float(_a[0]), 2), round(float(_a[1]), 2), round(float(suelo(*_a)), 2), round(float(_d[0]), 3), round(float(_d[1]), 3)]
-man = {'zona': [LA0, LO0, LA1, LO1], 'giro_grados': math.degrees(GIRO), 'cota_msnm': Y0, 'sector_m': SEC, 'sectores': [list(s) for s in sectores], 'limites': [round(q, 2) for q in zona.bounds], 'contorno': [[round(a, 2), round(b, 2)] for a, b in zona.exterior.coords], 'datos': dict(cuenta), 'estimado': dict(est), 'arboles': arb, 'saltos_de_azotea_directos': saltos, 'sitios': nom, 'atribucion': '© OpenStreetMap contributors (ODbL) · Relieve: MDT02 © Instituto Geográfico Nacional (CC BY 4.0)',
+man = {**({'por_bloque': 4, 'margen_mapa': 24.0} if FA >= 2 else {}), 'zona': [LA0, LO0, LA1, LO1], 'giro_grados': math.degrees(GIRO), 'cota_msnm': Y0, 'sector_m': SEC, 'sectores': [list(s) for s in sectores], 'limites': [round(q, 2) for q in zona.bounds], 'contorno': [[round(a, 2), round(b, 2)] for a, b in zona.exterior.coords], 'datos': dict(cuenta), 'estimado': dict(est), 'arboles': arb, 'saltos_de_azotea_directos': saltos, 'sitios': nom, 'atribucion': '© OpenStreetMap contributors (ODbL) · Relieve: MDT02 © Instituto Geográfico Nacional (CC BY 4.0)',
        'ancho_calle': ANCHO_CALLE, 'salida': SALIDA_ or [*[round(float(q), 2) for q in mpp+npp*26], round(float(suelo(*(mpp+npp*26))), 2), round(float(-npp[0]), 3), round(float(-npp[1]), 3)], 'coche': [round(float(q), 2) for q in (*A4[0], *A4[1], LADO_A4)] if A4 else [], 'secretos': SECR, 'parques': PQ, 'obras': OBR, 'tiendas': [[round(float(q), 2) for q in (*c, *n, ti, lib)] for c, n, ti, lib, w, u in tiendas], 'mapa': [round(bx0, 3), round(bz0, 3), round(LAD, 3)], 'ruta': [[round(a, 1), round(float(suelo(a, b)), 1), round(b, 1)] for a, b in RT.coords], 'grua': [round(float(q), 2) for q in (*gc, gy, HG, *dg)], 'aberturas': [[round(float(q), 2) for q in a] for a in ABE], 'agujeros': [[round(float(q), 2) for q in a] for a in AGU], 'abiertos': [[round(v[0].representative_point().x, 1), round(v[8], 2), round(v[0].representative_point().y, 1), round(v[2], 1)] for v in AB], 'vigas': [[round(float(q), 2) for q in (p[0], y, p[1], *n, g_)] for p, y, n, g_ in vigas], 'cadenas': [[round(float(q), 2) for q in (o[0], t_, o[1], *n, g_, d_, Y_, nb_)] for o, t_, n, g_, d_, Y_, nb_ in cadena],
        'red': [[round(float(p[0]), 2), round(float(y), 2), round(float(p[1]), 2), k, round(float(w[0]), 3), round(float(w[1]), 3)] for p, y, k, w in red],
        'azoteas': [[round(v[0].representative_point().x, 2), round(v[8]+v[2], 2), round(v[0].representative_point().y, 2), round(v[0].area, 1), v[7]] for v in base0 if v[3] == 0]}
@@ -1538,7 +1565,7 @@ _cer = lambda q: min(man['sitios'], key=lambda w: math.hypot(w['x']-q[0], w['z']
 man.update({'toboganes': TOBS+[dict(t, nombre='Atajo %d' % (k+1), destino=_cer(t['salida']) if 'salida' in t else '') for k, t in enumerate(SUB.tob)], 'metro': METRO, 'ascensores': [_r2(*q) for q in _ascm]+ASC+[_r2(*q) for q in SUB.salidas], 'n_ascensores': len(ASC)+len(_ascm), 'pozos': [_r2(c[0], suelo(*c), c[1], SUB.y(*c)) for c in SUB.pozos], 'cisternas': [_r2(*c) for c in SUB.salas], 'tubos': [_r2(p_[0], y_, p_[1], w_[0], w_[1]) for p_, y_, w_ in SUB.barras]})
 json.dump(json.loads(json.dumps(man, default=float)), open(OUT+'/distrito.json', 'w'), ensure_ascii=False, indent=0)
 tr = collections.Counter()
-for (s, capa, niv, mat), g in G.items(): tr[(capa, niv)] += len(g[1])
+for (s, capa, niv, mat), g in G.items(): tr[(capa, niv)] += len(g[1])//3
 json.dump([[round(v[8]+v[2], 2), [[[round(a, 2), round(b, 2)] for a, b in r] for r in anillos(v[0])]] for v in base0], open(OUT+'/huellas.json', 'w'))
 print('sectores', len(sectores), 'vol', len(base0), '+', len(alto_v), 'giro', round(man['giro_grados'], 1), 'cota', Y0, 'crudo', A.min(), A.max()); print(dict(cuenta)); print(dict(est), 'arboles', arb, 'saltos', saltos); print('triángulos', dict(tr), sum(tr.values()))
 print('choque: cajas', sum(len(c['cajas']) for c in COL.values()), 'convexos', sum(len(c['convexos']) for c in COL.values())); print('restos', restos[:20])

@@ -716,13 +716,18 @@ static func _es_faldon(v: PackedVector3Array) -> bool:
 			return false
 	return maxf(v[3].y, maxf(v[4].y, v[5].y)) - minf(v[3].y, minf(v[4].y, v[5].y)) > 0.05
 
+const BARRA := 0.10
 static func cuece(d: Dictionary, c: Vector3) -> Dictionary:
 	var cj := PackedFloat32Array()
 	var pk := PackedByteArray()
 	for q: Array in d.cajas:
 		pk.append(1 if q[0] == "parkour" else 0)
-		for i in range(1, 8):
-			cj.append(q[i])
+		var m := [q[1], q[2], q[3], q[4], q[5], q[6], q[7]]      # x, y, z, largo, alto, fondo, giro
+		if q[0] == "parkour" and float(m[4]) < BARRA and float(m[5]) < BARRA and float(m[3]) > 0.8:
+			m[1] = float(m[1]) - (BARRA - float(m[4])) * 0.5      # barra o cable: se ve igual de fino, pero se deja agarrar como un tubo de 10 cm
+			m[4] = BARRA                                          # (la parte de arriba, donde van las manos, no se mueve)
+			m[5] = BARRA
+		cj.append_array(PackedFloat32Array(m))
 	var cv := []
 	var techo := PackedVector3Array()
 	for q: Array in d.convexos:
@@ -900,7 +905,42 @@ func _limites() -> void:
 		b.shape_owner_add_shape(o, s)
 	add_child(b)
 
-func _physics_process(_dt: float) -> void:
+## Red de seguridad: si por lo que sea el atleta se sale del mundo (atraviesa la pared de una galería, cae por una rendija…), vuelve al último
+## sitio firme que pisó en vez de caer al vacío. Solo actúa cuando debajo no hay absolutamente nada y el choque de alrededor ya está puesto.
+var _firme := Vector3.INF
+var _firme_dir := Vector3.FORWARD
+var _vacio := 0.0
+var rescates := 0
+signal rescatado(desde: Vector3, a: Vector3)
+
+func _red(dt: float) -> void:
+	var p := atleta as PlayerController
+	if p == null or not _montando.is_empty():
+		return
+	var q := p.global_position
+	if p.state == PlayerController.State.GROUND and p.is_on_floor():
+		_vacio = 0.0
+		if Engine.get_physics_frames() % 10 == 0 and p.get_floor_normal().y > 0.8:
+			_firme = q
+			_firme_dir = ObstacleSensor.flat(p.facing).normalized()
+		return
+	if p.velocity.y > -3.0 or _firme == Vector3.INF or p.sensor.ground_below(q, 150.0) != -INF:
+		_vacio = 0.0
+		return
+	_vacio += dt
+	if _vacio < 0.2 or not cuerpos.has(Vector2i(floori(q.x / float(man.sector_m)), floori(q.z / float(man.sector_m)))) and _vacio < 1.0:
+		return
+	_vacio = 0.0
+	rescates += 1
+	rescatado.emit(q, _firme)
+	reparte(_firme, true)
+	var antes := [p.spawn_transform, p.spawn_facing]
+	p.set_spawn(Transform3D(Basis(), _firme + Vector3.UP * 0.05), _firme_dir)
+	p.respawn()
+	p.set_spawn(antes[0], antes[1])
+
+func _physics_process(dt: float) -> void:
+	_red(dt)
 	if not _montando.is_empty():
 		var k: Vector2i = _montando.keys()[0]
 		if atleta and is_instance_valid(atleta):      # primero el que está más cerca

@@ -202,7 +202,7 @@ class Red:
         T = cKDTree([q[:3] for q in lam]); LC = np.array([[*q[3], q[4]] for q in lam])
         for k, (v, t, c, uv) in A.G.items():
             if k[1] != 'subsol' or k[2] == 'base' or k[3] in ('cl_luz', 'corrent') or not len(v): continue
-            V = np.array(v, float); d, i = T.query(V, k=min(6, len(lam))); f = .62*LC[i][..., 3]/(1+(d/2.1)**2)*np.clip(1.15-d/13, 0, 1); col = (LC[i][..., :3]*f[..., None]).sum(1)+np.array([.045, .055, .065]); C = np.array([q[:3] for q in c])*np.clip(col, 0, 1.9)*.5; c[:] = [(*q, 1.0) for q in C]
+            V = np.array(v, float).reshape(-1, 3); d, i = T.query(V, k=min(6, len(lam))); f = .62*LC[i][..., 3]/(1+(d/2.1)**2)*np.clip(1.15-d/13, 0, 1); col = (LC[i][..., :3]*f[..., None]).sum(1)+np.array([.045, .055, .065]); C = np.array(c, float).reshape(-1, 4)*np.c_[np.clip(col, 0, 1.9)*.5, np.zeros(len(V))]+(0, 0, 0, 1.0); c[:] = type(c)('f', C.ravel().tolist())
     barras = None
     def boca(s, A, c, g, discreta=False):
         """Lo que se ve desde la calle: marco, tapas levantadas y valla baja con hueco para entrar. discreta: solo la reja abierta (entrada de atajo)"""
