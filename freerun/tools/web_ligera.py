@@ -41,6 +41,10 @@ cambia("index.js", "getNewId:table=>{var ret=GL.counter++;for(var i=table.length
        "getNewId:table=>{var n=table.length;if(!n){table.push(null);n=1}"
        "if(!table.nuevos){for(var k=1,c=table.sig||1;k<n;k++,c++){if(c>=n)c=1;if(table[c]===null){table.sig=c+1;return c}}table.nuevos=64+(n>>2)}"
        "table.nuevos--;table.push(null);if(GL.counter<=n)GL.counter=n+1;return n}")
+# El paquete (100 MB) se copiaba entero al sistema de archivos de la página: un rato con las dos copias, justo al arrancar
+cambia("index.js", "FS.writeFile(path,new Uint8Array(buffer))", "FS.writeFile(path,new Uint8Array(buffer),{canOwn:true})")
+# La memoria del programa crecía un 20 % de más cada vez que se quedaba corta, y no se devuelve nunca: un 4 %
+cambia("index.js", "oldSize*(1+.2/cutDown)", "oldSize*(1+.04/cutDown)")
 os.makedirs(os.path.join(out, "musica"), exist_ok=True)
 for n in ("menu", "accion"):
     shutil.copyfile(os.path.join(aqui, "web", "musica", n + ".mp3"), os.path.join(out, "musica", n + ".mp3"))

@@ -27,6 +27,9 @@ const DISTRICTS := [
 	["meeting", "PUNTO DE ENCUENTRO", "Refugio", "home", Color(1.0, 0.85, 0.55), "Plaza con fuente para quedar con otros jugadores"],
 ]
 
+## La isla vista desde arriba, ya hecha (tools/cuece_mapa.gd: relanzarlo si cambia la isla)
+const FOTO := "res://assets/ui/mapa_isla.jpg"
+
 signal closed
 
 var game: Node
@@ -104,14 +107,15 @@ func open() -> void:
 	center = Vector2(p.x, p.z)
 	_clamp_center()
 	if tex == null and not rendering:
-		render_aerial()
+		tex = load(FOTO)
 	queue_redraw()
 
 func close() -> void:
 	visible = false
 	selected = ""
 	if Settings.is_mobile() and not rendering:
-		tex = null                        # móvil: suelta la foto aérea (~20-30 MB); se rehace al abrir
+		tex = null                        # móvil: suelta la foto aérea; al abrir se vuelve a leer
+		_img.texture = null
 	closed.emit()
 
 func _build_badges() -> void:
@@ -340,7 +344,7 @@ func badge(key: String) -> Dictionary:
 
 # ------------------------------------------------------------------ foto aérea
 
-## Fotografía el mundo desde arriba (una sola vez) con una cámara ortográfica en un SubViewport que
+## Solo para tools/cuece_mapa.gd (en el juego no se llama: congelaba el móvil). Fotografía el mundo desde arriba con una cámara ortográfica en un SubViewport que
 ## comparte el mundo 3D. Durante esa foto se quitan las distancias de dibujado, se esconden el
 ## jugador, los peatones y los rótulos 3D, y se amplía la distancia de sombras del sol.
 func render_aerial() -> void:
@@ -348,15 +352,13 @@ func render_aerial() -> void:
 		return
 	rendering = true
 	var vp := SubViewport.new()
-	# Móvil: foto de 1536 px de alto y sin MSAA (a 2048 con MSAA 2× pedía de golpe ~100 MB de memoria
-	# gráfica y Safari podía cerrar la pestaña y recargar el juego)
-	var th := 1536 if Settings.is_mobile() else TEX_H
+	var th := TEX_H
 	vp.size = Vector2i(int(th * AREA.size.x / AREA.size.y), th)
 	vp.world_3d = game.get_viewport().world_3d
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	vp.mesh_lod_threshold = 0.0
 	vp.transparent_bg = true
-	vp.msaa_3d = Viewport.MSAA_DISABLED if Settings.is_mobile() else Viewport.MSAA_2X
+	vp.msaa_3d = Viewport.MSAA_2X
 	vp.positional_shadow_atlas_size = 0
 	var cam := Camera3D.new()
 	cam.projection = Camera3D.PROJECTION_ORTHOGONAL

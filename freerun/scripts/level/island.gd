@@ -496,25 +496,33 @@ func _coverage() -> void:
 				covered[j * gnx + i] = 1
 
 func _terrain_mesh(sand: PackedFloat32Array, rockw: PackedFloat32Array, deep: PackedByteArray) -> Mesh:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Los vértices se comparten desde el principio: con SurfaceTool la lista intermedia llegaba a 55 MB (y otros 36 al crecer), un
+	# pico al arrancar que el navegador del móvil no devuelve nunca
+	var num := PackedInt32Array()                 # vértice de la rejilla -> su número en la malla (-1: sin usar)
+	num.resize(gnx * gnz)
+	num.fill(-1)
+	var vs := PackedVector3Array()
+	var ns := PackedVector3Array()
+	var cs := PackedColorArray()
+	var tri := PackedInt32Array()
 	for j in gnz - 1:
 		for i in gnx - 1:
-			var ks := [j * gnx + i, j * gnx + i + 1, (j + 1) * gnx + i + 1, (j + 1) * gnx + i]
-			if deep[ks[0]] == 1 and deep[ks[1]] == 1 and deep[ks[2]] == 1 and deep[ks[3]] == 1:
+			var k0 := j * gnx + i
+			var k3 := k0 + gnx
+			if deep[k0] == 1 and deep[k0 + 1] == 1 and deep[k3 + 1] == 1 and deep[k3] == 1:
 				continue
-			var ij := [Vector2i(i, j), Vector2i(i + 1, j), Vector2i(i + 1, j + 1), Vector2i(i, j + 1)]
-			for t in [0, 1, 2, 0, 2, 3]:
-				var g: Vector2i = ij[t]
-				var k: int = ks[t]
-				var nrm := Vector3(_hk(g.x - 1, g.y) - _hk(g.x + 1, g.y), 2.0 * CELL, _hk(g.x, g.y - 1) - _hk(g.x, g.y + 1)).normalized()
-				st.set_color(Color(sand[k], rockw[k], 0.0))
-				st.set_normal(nrm)
-				st.add_vertex(Vector3(GRID.position.x + g.x * CELL, heights[k], GRID.position.y + g.y * CELL))
+			for k: int in [k0, k0 + 1, k3 + 1, k0, k3 + 1, k3]:
+				if num[k] < 0:
+					var gi := k % gnx
+					var gj := k / gnx
+					num[k] = vs.size()
+					vs.append(Vector3(GRID.position.x + gi * CELL, heights[k], GRID.position.y + gj * CELL))
+					ns.append(Vector3(_hk(gi - 1, gj) - _hk(gi + 1, gj), 2.0 * CELL, _hk(gi, gj - 1) - _hk(gi, gj + 1)).normalized())
+					cs.append(Color(sand[k], rockw[k], 0.0))
+				tri.append(num[k])
 	var mi := MeshInstance3D.new()
 	mi.name = "IslandTerrain"
-	st.index()   # vértices compartidos (sin índice, cada vértice se repetía ~6 veces)
-	mi.mesh = st.commit()
+	mi.mesh = _malla(vs, ns, cs, tri)
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/terrain.gdshader")
 	for t in ["grass", "sand", "rock", "dirt"]:
@@ -526,6 +534,17 @@ func _terrain_mesh(sand: PackedFloat32Array, rockw: PackedFloat32Array, deep: Pa
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	kit.root.add_child(mi)
 	return mi.mesh
+
+static func _malla(vs: PackedVector3Array, ns: PackedVector3Array, cs: PackedColorArray, tri: PackedInt32Array) -> ArrayMesh:
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = vs
+	a[Mesh.ARRAY_NORMAL] = ns
+	a[Mesh.ARRAY_COLOR] = cs
+	a[Mesh.ARRAY_INDEX] = tri
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return m
 
 ## Colisión exacta de la malla del terreno (triángulos; sin las celdas escondidas bajo la ciudad).
 func _terrain_collision(mesh: Mesh) -> void:
@@ -595,8 +614,13 @@ func _wet_cell(i: int, j: int, deep: PackedByteArray) -> bool:
 ## Superficie del mar: rejilla sobre el agua cercana (color por distancia a la orilla, espuma
 ## en la línea de costa) y cuatro paños lisos mar adentro.
 func _sea_surface(dist: PackedFloat32Array, deep: PackedByteArray) -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var num := PackedInt32Array()                 # (como el terreno: vértices compartidos desde el principio)
+	num.resize(gnx * gnz)
+	num.fill(-1)
+	var vs := PackedVector3Array()
+	var ns := PackedVector3Array()
+	var cs := PackedColorArray()
+	var tri := PackedInt32Array()
 	var y := WorldBuilder.SEA_Y
 	var col := func(k: int) -> Color:
 		var d := -dist[k]
@@ -616,11 +640,12 @@ func _sea_surface(dist: PackedFloat32Array, deep: PackedByteArray) -> void:
 				continue
 			for t in [0, 1, 2, 0, 2, 3]:
 				var k: int = ks[t]
-				var gi := k % gnx
-				var gj := k / gnx
-				st.set_color(col.call(k))
-				st.set_normal(Vector3.UP)
-				st.add_vertex(Vector3(GRID.position.x + gi * CELL, y, GRID.position.y + gj * CELL))
+				if num[k] < 0:
+					num[k] = vs.size()
+					vs.append(Vector3(GRID.position.x + (k % gnx) * CELL, y, GRID.position.y + (k / gnx) * CELL))
+					ns.append(Vector3.UP)
+					cs.append(col.call(k))
+				tri.append(num[k])
 	# paños de mar adentro (subdivididos para el oleaje del vértice)
 	var g := GRID
 	for r: Rect2 in [Rect2(SEA.position.x, SEA.position.y, g.position.x - SEA.position.x, SEA.size.y),
@@ -636,13 +661,15 @@ func _sea_surface(dist: PackedFloat32Array, deep: PackedByteArray) -> void:
 			for ii in nx:
 				var p0 := Vector3(r.position.x + ii * sx, y, r.position.y + jj * sz)
 				var quad := [p0, p0 + Vector3(sx, 0, 0), p0 + Vector3(sx, 0, sz), p0 + Vector3(0, 0, sz)]
-				for t in [0, 1, 2, 0, 2, 3]:
-					st.set_color(Color(1, 0, 0))
-					st.set_normal(Vector3.UP)
-					st.add_vertex(quad[t])
+				var n0 := vs.size()
+				for t in 4:
+					vs.append(quad[t])
+					ns.append(Vector3.UP)
+					cs.append(Color(1, 0, 0))
+				for t: int in [0, 1, 2, 0, 2, 3]:
+					tri.append(n0 + t)
 	var mi := MeshInstance3D.new()
-	st.index()   # vértices compartidos (sin índice, cada vértice se repetía ~6 veces)
-	mi.mesh = st.commit()
+	mi.mesh = _malla(vs, ns, cs, tri)
 	var m := ShaderMaterial.new()
 	m.shader = WorldBuilder.SEA_MAT
 	mi.material_override = m

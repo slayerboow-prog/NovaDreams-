@@ -5,4 +5,6 @@ func _ready() -> void:
 	if MiPersonaje.guardado():
 		await get_tree().process_frame
 		await MiPersonaje.carga(get_tree())
-	get_tree().change_scene_to_file.call_deferred("res://scenes/main.tscn")
+	var juego: PackedScene = load("res://scenes/main.tscn")      # (con sus guiones)
+	SueltaGuiones.suelta()                                        # antes de levantar la ciudad: usará el sitio que queda libre
+	get_tree().change_scene_to_packed.call_deferred(juego)

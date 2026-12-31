@@ -249,6 +249,8 @@ func _run_all() -> void:
 	await t_gesture_layout()
 	t_movil()
 	t_encargos()
+	t_suelta_guiones()
+	t_heroe_rodilla()
 	await t_twist_zones()
 	await t_chutada_walls()
 	await t_double_presses()
@@ -4476,6 +4478,25 @@ func t_movil() -> void:
 
 ## Encargos: las misiones secundarias que llegan por MENSAJES. Se ofrecen al acabar la charla, se aceptan en el chat,
 ## marcan el sitio en el mapa, se cobran al llegar al tesoro y el aliado contesta.
+## Al arrancar se sueltan los árboles de análisis de los guiones (más de 100 MB): los guiones, sus variables y sus tipos siguen siendo los mismos.
+func t_suelta_guiones() -> void:
+	var g: GDScript = load("res://scripts/core/settings.gd")
+	var antes := Settings.trick_controls
+	Settings.trick_controls = 3
+	var n := SueltaGuiones.suelta()
+	var guion := GDScript.new()
+	guion.source_code = "extends RefCounted\nfunc f() -> int:\n\treturn Settings.trick_controls\n"      # se compila contra los sueltos
+	var ok: bool = guion.reload() == OK and guion.new().f() == 3
+	check("Memoria: soltar los guiones no los cambia (%d)" % n, n > 200 and ok and load("res://scripts/core/settings.gd") == g
+		and g.resource_path == "res://scripts/core/settings.gd" and is_instance_of(player, load("res://scripts/player/player_controller.gd")), "%d %s %s" % [n, ok, g.resource_path])
+	Settings.trick_controls = antes
+
+## Caída épica: la rodilla doblada se abre hacia fuera (cerrada, atravesaba el pecho).
+func t_heroe_rodilla() -> void:
+	for p: String in ["heroe", "heroe_mira"]:
+		var q: Dictionary = SkillLibrary.POSES[p]
+		check("Caída épica (%s): la rodilla doblada queda fuera del pecho" % p, (q["hip_l"] as Vector3).y >= 1.4, str(q["hip_l"]))
+
 func t_encargos() -> void:
 	var era_movil: Dictionary = SaveData.movil.duplicate(true)
 	var era_monedas: int = SaveData.coins

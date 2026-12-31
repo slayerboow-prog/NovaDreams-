@@ -166,13 +166,14 @@ const POSES := {
 	# Macaco: muy bajo, mano derecha atrás al suelo, tronco girado hacia ella
 	# entrada de héroe: sentadilla honda y muy abierta con las dos plantas en el suelo, una rodilla alta junto al hombro y la otra
 	# pierna tendida a un lado; torso volcado, una mano en el suelo delante, el otro brazo tendido atrás y la cara al frente
-	"heroe": {"spine": Vector3(-1.00, -0.4, 0.45), "neck": Vector3(0.60, 0.3, -0.3), "shoulder_l": Vector3(1.21, 0, 0.15), "elbow_l": Vector3(0.83, 0, 0),
-		"shoulder_r": Vector3(0.02, -0.58, 1.23), "elbow_r": Vector3(0.30, 0, 0),
-		"hip_l": Vector3(2.2, 0.5, 0.0), "knee_l": Vector3(-2.5, 0, 0), "ankle_l": Vector3(0.3, 0, 0),
+	# (la rodilla doblada va por fuera del costado, nunca delante del pecho: lo atravesaba)
+	"heroe": {"spine": Vector3(-1.05, -0.45, 0.2), "neck": Vector3(0.60, 0.3, -0.3), "shoulder_l": Vector3(1.15, 0, 0.45), "elbow_l": Vector3(0.30, 0, 0),
+		"shoulder_r": Vector3(0.10, -0.3, 1.5), "elbow_r": Vector3(0.30, 0, 0),
+		"hip_l": Vector3(1.8, 1.5, 0.0), "knee_l": Vector3(-2.3, 0, 0), "ankle_l": Vector3(0.3, 0, 0),
 		"hip_r": Vector3(1.47, -1.35, 0.0), "knee_r": Vector3(-0.2, 0, 0), "ankle_r": Vector3(-0.1, 0, 0)},
-	"heroe_mira": {"spine": Vector3(-0.97, -0.4, 0.45), "neck": Vector3(1.05, 0.3, -0.3), "shoulder_l": Vector3(1.21, 0, 0.13), "elbow_l": Vector3(0.77, 0, 0),
-		"shoulder_r": Vector3(0.00, -0.57, 1.24), "elbow_r": Vector3(0.30, 0, 0),
-		"hip_l": Vector3(2.2, 0.5, 0.0), "knee_l": Vector3(-2.5, 0, 0), "ankle_l": Vector3(0.3, 0, 0),
+	"heroe_mira": {"spine": Vector3(-1.02, -0.45, 0.2), "neck": Vector3(1.05, 0.3, -0.3), "shoulder_l": Vector3(1.15, 0, 0.43), "elbow_l": Vector3(0.27, 0, 0),
+		"shoulder_r": Vector3(0.08, -0.29, 1.51), "elbow_r": Vector3(0.30, 0, 0),
+		"hip_l": Vector3(1.8, 1.5, 0.0), "knee_l": Vector3(-2.3, 0, 0), "ankle_l": Vector3(0.3, 0, 0),
 		"hip_r": Vector3(1.47, -1.35, 0.0), "knee_r": Vector3(-0.2, 0, 0), "ankle_r": Vector3(-0.1, 0, 0)},
 	"crouch_hand_back": {"spine": Vector3(-0.35, -0.45, 0), "neck": Vector3(0.1, -0.3, 0), "shoulder_r": Vector3(-1.35, 0, 0.35),
 		"elbow_r": Vector3(0.1, 0, 0), "shoulder_l": Vector3(1.1, 0, -0.3), "elbow_l": Vector3(0.9, 0, 0),
