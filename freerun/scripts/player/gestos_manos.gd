@@ -40,6 +40,11 @@ const POSE := {
 	"g_empuja": [Vector3(0.0, 0.0, 0.48), Vector3(0.0, 1.0, 0.10), Vector3(0.0, -0.10, 1.0), [0.02, 0.02, 0.03, 0.05, 0.04]],
 	"g_invita": [Vector3(0.20, -0.10, 0.36), Vector3(0.55, 0.0, 0.84), Vector3(0.0, 1.0, 0.0), [0.06, 0.08, 0.12, 0.16, 0.02]],
 	"g_oido": [Vector3(0.100, 1.805, 0.010), Vector3(0.0, 1.0, 0.0), Vector3(0.45, 0.0, 0.89), [0.20, 0.22, 0.24, 0.30, 0.10], Vector3(0.80, -0.55, 0.30), "Head", 0.090],
+	# --- poses de actitud de pie
+	"g_cruza_d": [Vector3(-0.330, -0.235, 0.215), Vector3(-1.0, 0.12, -0.10), Vector3(0.0, 0.20, -0.98), [0.30, 0.32, 0.36, 0.42, 0.16], Vector3(0.55, -0.80, 0.20)],
+	"g_cruza_i": [Vector3(-0.185, -0.290, 0.165), Vector3(-1.0, 0.30, -0.15), Vector3(0.0, 0.30, -0.95), [0.62, 0.66, 0.70, 0.74, 0.40], Vector3(0.55, -0.80, 0.20)],
+	"g_bolsillo": [Vector3(0.030, -0.500, 0.085), Vector3(-0.12, -0.97, 0.20), Vector3(-0.90, 0.0, -0.40), [0.55, 0.58, 0.60, 0.62, 0.05], Vector3(0.80, -0.30, -0.50)],
+	"g_nuca": [Vector3(0.020, 1.715, -0.075), Vector3(-0.95, 0.10, -0.25), Vector3(0.0, 0.10, 0.99), [0.26, 0.28, 0.30, 0.34, 0.16], Vector3(0.90, 0.35, 0.15), "Head", 0.085],
 	"g_insulto": [Vector3(0.10, 0.02, 0.28), Vector3(0.0, 1.0, 0.0), Vector3(0.0, 0.0, -1.0), [0.94, 0.0, 0.94, 0.97, 0.80]]}
 
 ## GESTOS CON NOMBRE para las escenas: nombre -> [mano izquierda, mano derecha, expresión de la cara]. `haz("pensar")` lo pone y `haz("")` lo quita.
@@ -50,6 +55,9 @@ const GESTOS := {
 	"aplaudir": ["g_palmas", "g_palmas", "alegre"], "gracias": ["g_palmas", "g_palmas", "alivio"], "tristeza": ["g_cara", "g_cara", "muy_triste"],
 	"dolor": ["", "g_hombro", "dolor"], "cansancio": ["", "g_frente", "cansado"], "victoria": ["g_victoria", "g_victoria", "feliz"], "seguro": ["g_cintura", "g_cintura", "confiado"],
 	"saludar": ["", "g_saludo", "alegre"], "celebrar": ["g_arriba", "g_arriba", "risa"], "desesperado": ["g_cabeza", "g_cabeza", "frustrado"], "empujar": ["g_empuja", "g_empuja", "enojado"],
+	"brazos_cruzados": ["g_cruza_i", "g_cruza_d", "neutro"], "manos_bolsillos": ["g_bolsillo", "g_bolsillo", "neutro"], "relajado": ["g_bolsillo", "g_nuca", "confiado"],
+	"mirando_arriba": ["g_bolsillo", "g_bolsillo", "mirando_arriba"], "mirando_lado": ["g_bolsillo", "g_bolsillo", "mirando_lado"], "despreocupado": ["g_desconoce", "g_desconoce", "confiado"],
+	"gesticulando": ["g_invita", "g_pregunta", "neutro"],
 	"invitar": ["", "g_invita", "alegre"], "insultar": ["", "g_insulto", "enojado"], "explicar": ["g_pregunta", "g_invita", "neutro"], "escuchar": ["", "g_oido", "pensativo"], "asustado": ["g_detener", "g_detener", "con_miedo"]}
 var fijo := ["", ""]               # gesto mantenido por una escena (ver `haz`)
 func haz(nombre: String) -> bool:

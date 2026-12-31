@@ -379,6 +379,8 @@ const EMOCIONES := {      # [sonrisa, cejas arriba, ceño, boca abierta] · expr
 	"cansado": [Vector4(-0.10, 0.20, 0.10, 0.14), "alivio", 0.8, Vector3(0.10, 0.0, 0.16), 0.58],
 	"dolor": [Vector4(0.25, 0.0, 1.0, 0.40), "dolor", 1.2, Vector3(0.12, 0.0, 0.10), 0.78],
 	"desmayo": [Vector4(0.0, 0.30, 0.0, 0.28), "alivio", 0.6, Vector3(-0.36, 0.0, 0.18), 0.95],
+	"mirando_arriba": [Vector4(0.0, 0.25, 0.0, 0.0), "", 0.0, Vector3(-0.62, 0.0, 0.0), 0.0],
+	"mirando_lado": [Vector4(0.0, 0.0, 0.0, 0.0), "", 0.0, Vector3(0.0, 0.62, 0.0), 0.0],
 	"alivio": [Vector4(0.50, 0.45, 0.0, 0.14), "alivio", 1.3, Vector3(-0.05, 0.0, 0.06), 0.28]}
 const EMO2 := {      # atleta común: [comisuras abajo, cejas arriba por dentro, una ceja arriba y otra abajo, labio de arriba sube]
 	"alegre": Vector4(0.0, 0.0, 0.0, 0.45), "feliz": Vector4(0.0, 0.0, 0.0, 0.95), "risa": Vector4(0.0, 0.0, 0.0, 1.0),
