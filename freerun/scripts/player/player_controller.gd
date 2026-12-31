@@ -5795,6 +5795,15 @@ func _rail_from_top(p: Vector3) -> Dictionary:
 	var que := sensor.ray(p + Vector3.UP * 0.25, p - Vector3.UP * 0.2)
 	if not que.is_empty() and que.collider is RigidBody3D:
 		return {}                          # el canto de una piedra caída no es una barra: ahí se anda y se salta normal
+	# la parte de arriba está inclinada y sigue subiendo en plano: es un tejado o una rampa (también en su borde),
+	# no una barra. Una barra redonda también da la normal ladeada, pero 10 cm más arriba ya no hay nada
+	if not que.is_empty() and (que.normal as Vector3).y < 0.95:
+		var nq: Vector3 = que.normal
+		var sube := -ObstacleSensor.flat(nq).normalized() * 0.1
+		var y1 := float(que.position.y) + 0.1 * sqrt(1.0 - nq.y * nq.y) / maxf(nq.y, 0.2)
+		var h1 := sensor.ray(Vector3(p.x, y1 + 0.25, p.z) + sube, Vector3(p.x, y1 - 0.2, p.z) + sube)
+		if not h1.is_empty() and absf(float(h1.position.y) - y1) < 0.03:
+			return {}
 	var has_top := func(q: Vector3) -> bool:
 		var h := sensor.ray(Vector3(q.x, top_y + 0.25, q.z), Vector3(q.x, top_y - 0.2, q.z))
 		return not h.is_empty() and absf(float(h.position.y) - top_y) < 0.06
@@ -5817,6 +5826,12 @@ func _rail_from_top(p: Vector3) -> Dictionary:
 		if not (has_top.call(p + ax * 0.25) and has_top.call(p - ax * 0.25)):
 			continue
 		if has_top.call(p + perp * 0.1) or has_top.call(p - perp * 0.1):
+			continue
+		# un faldón de tejado o una rampa no es una barra: a los dos lados sigue habiendo suelo, uno más alto y otro
+		# más bajo, y el punto queda justo en medio (en un bordillo o una cumbrera los dos lados quedan por debajo)
+		var la := sensor.ray(Vector3(p.x, top_y + 0.25, p.z) + perp * 0.1, Vector3(p.x, top_y - 0.2, p.z) + perp * 0.1)
+		var lb := sensor.ray(Vector3(p.x, top_y + 0.25, p.z) - perp * 0.1, Vector3(p.x, top_y - 0.2, p.z) - perp * 0.1)
+		if not la.is_empty() and not lb.is_empty() and absf((float(la.position.y) + float(lb.position.y)) * 0.5 - top_y) < 0.03:
 			continue
 		# Centro exacto a lo ancho (rayos desde los dos lados justo bajo la parte de arriba)
 		var yy := top_y - 0.025
