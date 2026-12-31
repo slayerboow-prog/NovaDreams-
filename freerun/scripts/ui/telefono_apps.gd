@@ -46,6 +46,7 @@ var app := ""                     # "" (inicio), "musica", "mensajes" o "chat"
 var contacto := ""
 var pagina := 0
 var _zonas: Array = []            # [Rect2, Callable]: lo que se puede tocar en la pantalla actual
+var aviso := ""                    # algo que decir en pantalla (lo recoge el teléfono)
 var cerrar := false                # se ha pulsado la X: el móvil se guarda
 var suena := ""                    # la pista que suena de verdad ahora (la pone el teléfono)
 var _llega := 99.0                # tiempo desde la última respuesta del jugador: los mensajes de vuelta van llegando
@@ -105,8 +106,7 @@ static func _dadas(id: String) -> Array:
 ## burbujas [[es_mía, texto]...], resp (respuestas que se pueden dar ahora), ellos (cuántos mensajes han escrito)
 ## y recientes (cuántas burbujas del final son la contestación a la última respuesta dada). No modificar lo devuelto.
 static func hilo(id: String) -> Dictionary:
-	var cs = SaveData.movil.get("chats", {})
-	var hh: int = (cs as Dictionary).hash() if cs is Dictionary else 0
+	var hh: int = [SaveData.movil.get("chats", {}), SaveData.movil.get("enc", {})].hash()
 	if hh != _hc_h:
 		_hc.clear()
 		_hc_h = hh
@@ -120,6 +120,7 @@ static func hilo(id: String) -> Dictionary:
 	var nodo: Dictionary = nodos[c.inicio]
 	var resp: Array = []
 	var i := 0
+	var acabado := false      # el guion base ha llegado a su final: después vienen los encargos
 	while true:
 		var suyas: Array = nodo.get("ellos", [])
 		for t in suyas:
@@ -129,6 +130,7 @@ static func hilo(id: String) -> Dictionary:
 		var ops: Array = nodo.get("resp", [])
 		if i >= dadas.size() or not (dadas[i] is int or dadas[i] is float):
 			resp = ops
+			acabado = ops.is_empty()
 			break
 		var e := int(dadas[i])
 		if e < 0 or e >= ops.size() or not nodos.has(String(ops[e][1])):      # guardado de otra versión del guion: hasta aquí
@@ -137,7 +139,48 @@ static func hilo(id: String) -> Dictionary:
 		b.append([true, String(ops[e][0])])
 		nodo = nodos[String(ops[e][1])]
 		i += 1
-	var res := {"burbujas": b, "resp": resp, "ellos": ellos, "recientes": recientes if i > 0 else 0, "dadas": i}
+	# los encargos de este contacto, uno detrás de otro: oferta → aceptar o dejar para luego → en curso → hecho
+	var encargo := ""
+	var hay_mas := false
+	if acabado:
+		for f: Dictionary in Encargos.de(id):
+			var est := Encargos.estado(String(f.id))
+			for t in f.oferta: b.append([false, String(t)])
+			ellos += (f.oferta as Array).size()
+			if est == "":
+				resp = [[String(f.si), "@si:" + String(f.id)], [String(f.no), "@no:" + String(f.id)]]
+				recientes = 0
+				hay_mas = true
+				break
+			if est == "no":
+				b.append([true, String(f.no)])
+				for t in f.espera: b.append([false, String(t)])
+				ellos += (f.espera as Array).size()
+				recientes = (f.espera as Array).size()
+				resp = [[String(f.retoma), "@si:" + String(f.id)]]
+				hay_mas = true
+				break
+			b.append([true, String(f.si)])
+			for t in f.dentro: b.append([false, String(t)])
+			ellos += (f.dentro as Array).size()
+			recientes = (f.dentro as Array).size()
+			if est == "si":
+				encargo = String(f.id)
+				hay_mas = true
+				break
+			for t in f.fin: b.append([false, String(t)])      # hecho
+			ellos += (f.fin as Array).size()
+			recientes = 0
+	# lo reciente: lo que han escrito ellos desde lo último que dijiste tú (llega de uno en uno al contestar)
+	recientes = 0
+	var hay_mio := false
+	for j in range(b.size() - 1, -1, -1):
+		if b[j][0]:
+			hay_mio = true
+			break
+		recientes += 1
+	if not hay_mio: recientes = 0
+	var res := {"burbujas": b, "resp": resp, "ellos": ellos, "recientes": recientes, "dadas": i, "encargo": encargo, "pendiente": hay_mas}
 	_hc[id] = res
 	return res
 
@@ -166,6 +209,14 @@ func _leido(id: String, n: int) -> void:
 	SaveData.cambia_movil()
 
 func _responde(i: int) -> void:
+	var ops: Array = hilo(contacto).resp
+	if i >= 0 and i < ops.size() and String(ops[i][1]).begins_with("@"):      # respuesta a un encargo
+		var q := String(ops[i][1]).substr(1).split(":")
+		Encargos.pon_estado(q[1], q[0])
+		if q[0] == "si" and Encargos.actual:
+			aviso = "MISIÓN MARCADA EN EL MAPA" if Encargos.actual.marca(q[1]) else "MISIÓN ACEPTADA · sal al mundo libre para ir a por ella"
+		_llega = 0.0
+		return
 	var chats: Dictionary = SaveData.movil.get("chats", {}) if SaveData.movil.get("chats", {}) is Dictionary else {}
 	var dadas := _dadas(contacto).duplicate()
 	dadas.append(i)
@@ -356,6 +407,11 @@ func _lista(ci: CanvasItem, c: Rect2, k: float, al: float, font: Font, tinta: Co
 		_placa(ci, b, 8.0 * k, Color(0.03, 0.12, 0.28, 0.70 * al), Color(CLARO if nuevos > 0 else AZUL, (0.85 if nuevos > 0 else 0.55) * al), 1.5 * k)
 		_retrato(ci, font, Vector2(b.position.x + 35.0 * k, b.get_center().y), 46.0 * k, d, al)
 		_texto(ci, font, Vector2(b.position.x + 68.0 * k, b.get_center().y - 4.0 * k), String(d.nombre), int(22.0 * k), Color(1, 1, 1, al), tinta)
+		if String(h.encargo) != "":      # tiene una misión tuya en curso
+			var wn0 := font.get_string_size(String(d.nombre), HORIZONTAL_ALIGNMENT_LEFT, -1, int(22.0 * k)).x
+			var et := Rect2(b.position.x + 68.0 * k + wn0 + 10.0 * k, b.get_center().y - 22.0 * k, 66.0 * k, 21.0 * k)
+			_placa(ci, et, 5.0 * k, Color(Encargos.ORO, 0.22 * al), Color(Encargos.ORO, al), 1.3 * k)
+			ci.draw_string(font, Vector2(et.position.x + 8.0 * k, et.end.y - 5.0 * k), "MISIÓN", HORIZONTAL_ALIGNMENT_LEFT, -1, int(15.0 * k), Color(Encargos.ORO.lerp(Color.WHITE, 0.4), al))
 		var ult: Array = (h.burbujas as Array).back()
 		var fsn := int(19.0 * k)
 		var tope := b.size.x - (68.0 + (46.0 if nuevos > 0 else 12.0)) * k
@@ -381,7 +437,9 @@ func _chat(ci: CanvasItem, c: Rect2, k: float, al: float, t: float, font: Font, 
 	_leido(contacto, int(h.ellos) - faltan)
 	# respuestas, abajo: botones a medida de dedo, separados de la conversación
 	var resp: Array = h.resp if faltan == 0 else []
-	var otra_vez := faltan == 0 and resp.is_empty() and int(h.dadas) > 0
+	var en_curso := String(h.encargo) if faltan == 0 else ""      # hay un encargo aceptado: el botón lo marca en el mapa
+	var otra_vez := faltan == 0 and resp.is_empty() and int(h.dadas) > 0 and Encargos.de(contacto).is_empty()      # con encargos el hilo sigue vivo: no se reinicia
+	if en_curso != "": otra_vez = true      # (misma casilla, otro rótulo)
 	var ar := 64.0 * k      # con el hueco, 74 px: 44 pt en el iPhone
 	var hueco := 10.0 * k
 	var y := c.end.y
@@ -400,8 +458,9 @@ func _chat(ci: CanvasItem, c: Rect2, k: float, al: float, t: float, font: Font, 
 		if juntas:
 			var medio := (c.size.x - hueco) * 0.5
 			rb = Rect2(c.position.x + float(i) * (medio + hueco), y, medio, ar)
-		var s := "EMPEZAR DE NUEVO" if otra_vez else String(resp[i][0])
-		_placa(ci, rb, 10.0 * k, Color(0.02, 0.08, 0.20, 0.90 * al), Color(CLARO, (0.55 if otra_vez else 1.0) * al), 2.0 * k)
+		var s := ("MARCAR EN EL MAPA" if en_curso != "" else "EMPEZAR DE NUEVO") if otra_vez else String(resp[i][0])
+		var cb := Encargos.ORO if en_curso != "" else CLARO
+		_placa(ci, rb, 10.0 * k, Color(0.02, 0.08, 0.20, 0.90 * al), Color(cb, (0.55 if (otra_vez and en_curso == "") else 1.0) * al), 2.0 * k)
 		if juntas:
 			var fj := int(18.0 * k)
 			var tj := font.get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_CENTER, rb.size.x - 16.0 * k, fj)
@@ -414,7 +473,11 @@ func _chat(ci: CanvasItem, c: Rect2, k: float, al: float, t: float, font: Font, 
 				ci.draw_polyline(PackedVector2Array([fx + Vector2(-6, -8) * k, fx + Vector2(4, 0) * k, fx + Vector2(-6, 8) * k]), Color(CLARO, al), 2.6 * k, true)
 		var e := i
 		if otra_vez:
-			_zonas.append([rb.grow(hueco * 0.5), func(): _reinicia()])
+			if en_curso != "":
+				_zonas.append([rb.grow(hueco * 0.5), func():
+					aviso = "MISIÓN MARCADA EN EL MAPA" if (Encargos.actual and Encargos.actual.marca(en_curso)) else "Sal al mundo libre para ir a por ella"])
+			else:
+				_zonas.append([rb.grow(hueco * 0.5), func(): _reinicia()])
 		else:
 			_zonas.append([rb.grow(hueco * 0.5), func(): _responde(e)])
 		if not juntas: y -= hueco

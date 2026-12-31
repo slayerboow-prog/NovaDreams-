@@ -248,6 +248,7 @@ func _run_all() -> void:
 	await t_agarres_de_verdad()
 	await t_gesture_layout()
 	t_movil()
+	t_encargos()
 	await t_twist_zones()
 	await t_chutada_walls()
 	await t_double_presses()
@@ -4472,6 +4473,102 @@ func t_movil() -> void:
 	game.in_menu = era_menu
 	Settings.radio = era_radio
 	SaveData.movil = era_movil
+
+## Encargos: las misiones secundarias que llegan por MENSAJES. Se ofrecen al acabar la charla, se aceptan en el chat,
+## marcan el sitio en el mapa, se cobran al llegar al tesoro y el aliado contesta.
+func t_encargos() -> void:
+	var era_movil: Dictionary = SaveData.movil.duplicate(true)
+	var era_monedas: int = SaveData.coins
+	var era_prog: Dictionary = SaveData.progress.duplicate(true)
+	var era_pos: Vector3 = game.player.global_position
+	var era_vel: Vector3 = game.player.velocity
+	var era_menu: bool = game.in_menu
+	var era_rpg = game.rpg
+	game.rpg = null                     # la XP por la vía sencilla: así las monedas cobradas son exactas
+	var mal := []
+	var ids := {}
+	var espacio: PhysicsDirectSpaceState3D = game.player.get_world_3d().direct_space_state
+	for f: Dictionary in Encargos.LISTA:
+		var id := String(f.id)
+		if ids.has(id): mal.append(id + ": repetido")
+		ids[id] = true
+		if not TelefonoApps.CHATS.has(String(f.de)): mal.append(id + ": contacto desconocido")
+		for k in ["oferta", "dentro", "espera", "fin"]:
+			if (f[k] as Array).is_empty(): mal.append("%s: sin «%s»" % [id, k])
+			for t in f[k]:
+				if String(t).length() > 90: mal.append("%s: mensaje demasiado largo" % id)
+		for k in ["si", "no", "retoma"]:
+			if String(f[k]).length() > 30 or String(f[k]) == "": mal.append("%s: respuesta «%s» vacía o larga" % [id, k])
+		if not ("%d monedas" % int(f.monedas)) in " ".join(f.fin): mal.append(id + ": el mensaje final no dice las monedas que da")
+		var p = game.encargos.lugar(id)
+		if not (p is Vector3):
+			mal.append(id + ": el mundo libre no tiene ese sitio")
+			continue
+		var q := PhysicsRayQueryParameters3D.create((p as Vector3) + Vector3.UP * 1.5, (p as Vector3) + Vector3.DOWN * 2.5)
+		q.exclude = [game.player.get_rid()]
+		if espacio.intersect_ray(q).is_empty(): mal.append(id + ": no hay suelo bajo el tesoro")
+	check("Encargos: fichas completas y cada sitio existe y tiene suelo", mal.is_empty(), "; ".join(mal))
+	# la charla de Sebas hasta el final (siempre la primera respuesta) y entonces llega la primera oferta
+	SaveData.movil = {}
+	var ap := TelefonoApps.new()
+	ap.contacto = "sebas"
+	var tope := 0
+	while tope < 20 and not (TelefonoApps.hilo("sebas").resp as Array).is_empty() and not String(TelefonoApps.hilo("sebas").resp[0][1]).begins_with("@"):
+		ap._responde(0)
+		tope += 1
+	var h := TelefonoApps.hilo("sebas")
+	var f0: Dictionary = Encargos.de("sebas")[0]
+	check("Encargos: al acabar la charla el aliado ofrece la misión, con aceptar o dejarla para luego",
+		(h.resp as Array).size() == 2 and String(h.resp[0][1]) == "@si:" + String(f0.id) and String((h.burbujas as Array).back()[1]) == String((f0.oferta as Array).back()), str(h.resp))
+	ap._responde(1)      # «ahora no»
+	h = TelefonoApps.hilo("sebas")
+	check("Encargos: dejada para luego, se puede retomar", Encargos.estado(String(f0.id)) == "no" and (h.resp as Array).size() == 1 and String(h.resp[0][0]) == String(f0.retoma))
+	game.in_menu = false
+	game.waypoint.clear()
+	ap._responde(0)      # la retoma
+	h = TelefonoApps.hilo("sebas")
+	var sitio = game.encargos.lugar(String(f0.id))
+	check("Encargos: aceptada, queda en curso y marcada en el mapa (el destino no se quita solo)",
+		Encargos.estado(String(f0.id)) == "si" and String(h.encargo) == String(f0.id) and (h.resp as Array).is_empty() and game.waypoint.target == sitio and game.waypoint.fijo, str(game.waypoint.target))
+	game.encargos._repaso = 0.0
+	game.encargos._process(0.016)
+	check("Encargos: el tesoro aparece en el sitio", game.encargos._obj.has(String(f0.id)) and Encargos.estado(String(f0.id)) == "si")
+	var antes_leer := TelefonoApps.sin_leer("sebas")
+	game.player.global_position = (sitio as Vector3) + Vector3(1.0, 0.2, 0.5)      # de golpe: un viaje rápido
+	game.player.velocity = Vector3.ZERO
+	game.encargos._process(0.016)
+	game.encargos._process(0.016)
+	check("Encargos: aparecer al lado con un viaje rápido no cobra el tesoro", Encargos.estado(String(f0.id)) == "si" and SaveData.coins == era_monedas)
+	game.player.global_position = (sitio as Vector3) + Vector3(Encargos.ALEJA + 5.0, 0.2, 0.0)      # se aleja...
+	game.encargos._antes = game.player.global_position
+	game.encargos._process(0.016)
+	game.player.global_position = (sitio as Vector3) + Vector3(1.0, 0.2, 0.5)      # ...y vuelve por su pie
+	game.encargos._antes = game.player.global_position
+	game.encargos._process(0.016)
+	h = TelefonoApps.hilo("sebas")
+	var f1: Dictionary = Encargos.de("sebas")[1]
+	check("Encargos: al llegar se cobra, se quita la marca y el aliado contesta y ofrece la siguiente",
+		Encargos.estado(String(f0.id)) == "ok" and SaveData.coins == era_monedas + int(f0.monedas) and game.waypoint.target == null
+		and not game.encargos._obj.has(String(f0.id)) and TelefonoApps.sin_leer("sebas") > antes_leer and String(h.resp[0][1]) == "@si:" + String(f1.id),
+		"monedas %d → %d, estado %s" % [era_monedas, SaveData.coins, Encargos.estado(String(f0.id))])
+	game.in_menu = true
+	Encargos.pon_estado(String(f1.id), "si")
+	game.waypoint.set_target(sitio)
+	game.waypoint.fijo = true
+	game.encargos._repaso = 0.0
+	game.encargos._process(0.016)
+	check("Encargos: fuera de la partida no hay tesoros en el mundo ni flecha de misión", game.encargos._obj.is_empty() and game.waypoint.target == null)
+	game.in_menu = era_menu
+	game.rpg = era_rpg
+	game.waypoint.clear()
+	game.player.global_position = era_pos
+	game.player.velocity = era_vel
+	SaveData.coins = era_monedas
+	SaveData.progress = era_prog
+	SaveData.movil = era_movil
+	game.encargos._repaso = 0.0
+	game.encargos._process(0.016)
+	game.waypoint.clear()
 
 func t_gesture_layout() -> void:
 	var touch: TouchControls = game.ui.touch

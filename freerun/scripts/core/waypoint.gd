@@ -10,6 +10,7 @@ const DORADO := HudEstilo.ORO
 
 var game: Node
 var target: Variant = null          # Vector3 o null
+var fijo := false                   # destino de un encargo: no se quita al pasar cerca (lo quita quien lo puso)
 var beacon: MeshInstance3D
 var hud: WaypointHud
 
@@ -44,12 +45,14 @@ func setup(g: Node) -> void:
 
 func set_target(p: Vector3) -> void:
 	target = p
+	fijo = false
 	beacon.global_position = p + Vector3.UP * 40.0
 	beacon.visible = true
 	changed.emit()
 
 func clear() -> void:
 	target = null
+	fijo = false
 	beacon.visible = false
 	changed.emit()
 
@@ -69,7 +72,7 @@ func _process(_dt: float) -> void:
 	if target == null or game.in_menu:
 		return
 	hud.queue_redraw()
-	if distance() < REACH:
+	if distance() < REACH and not fijo:
 		clear()
 		if game.ui:
 			game.ui.popup("Destino alcanzado", DORADO)

@@ -38,6 +38,7 @@ var atmosphere: ZoneAtmosphere
 var paused := false
 var minimapa: Minimapa                 # arriba a la derecha, con la flecha guía
 var waypoint: Waypoint                 # destino marcado en el mapa
+var encargos: Encargos                 # misiones secundarias que llegan por MENSAJES
 var _menu_orbit := 0.0
 
 func _ready() -> void:
@@ -125,6 +126,10 @@ func _ready() -> void:
 	waypoint.name = "Waypoint"
 	add_child(waypoint)
 	waypoint.setup(self)
+	encargos = Encargos.new()
+	encargos.name = "Encargos"
+	add_child(encargos)
+	encargos.setup(self)
 	minimapa = Minimapa.new()
 	minimapa.name = "Minimapa"
 	ui.add_child(minimapa)

@@ -353,6 +353,9 @@ func toque(p: Vector2) -> void:
 				apps.abre("musica" if i == _ops.size() else "mensajes")
 	else:
 		apps.toque(q)
+	if apps.aviso != "":
+		game.ui.popup(apps.aviso, Encargos.ORO, 2.4)
+		apps.aviso = ""
 	if apps.cerrar:
 		apps.cerrar = false
 		game.ui.touch.menu_open = false
