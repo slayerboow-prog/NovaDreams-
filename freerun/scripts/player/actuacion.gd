@@ -76,8 +76,22 @@ var _meta_w := 0.0
 var _w_dur := 0.35
 var _esc := 1.0
 
+## Nombres llanos de las láminas de poses y acciones -> el clip que lo hace. `pon("sentado")` vale igual que `pon("sit_ground_idle")`.
+const POSES := {
+	"sentado": "sit_ground_idle", "sentado_cruzado": "meditate", "sentado_encogido": "sit_ground_crying", "sentado_silla": "sitting_idle",
+	"sentarse": "sitting_enter", "levantarse_silla": "sitting_exit", "sentado_hablando": "sitting_talking", "escribir": "sitting_writing",
+	"arrodillado": "pray", "hincado": "kneel", "rodilla_en_tierra": "tired_kneeling", "agotado_suelo": "tired_hunched",
+	"tumbado_boca_arriba": "sleeping", "tumbado_boca_abajo": "pistol_prone", "levantarse": "laytoidle", "levantarse_boca_abajo": "levanta_bocabajo",
+	"agachado": "crouch_idle", "agacharse": "agacha", "andar_agachado": "crouch_walk", "reptar": "crawl_rm", "rodar": "roll_rm",
+	"esquivar": "dodge_left_rm", "esquivar_derecha": "dodge_right_rm", "bloquear": "bloquea_izq", "defender": "defend",
+	"atacar": "punch_cross", "patada": "kick_roundhouse", "lanzar": "throw_ball", "tirar": "overhandthrow", "empujar": "push",
+	"levantar": "pick_up", "recoger": "recoge", "agarrar": "pickup_table", "abrir": "open_door", "brazos_cruzados_quieto": "idle_foldarms",
+	"apoyado_barandilla": "idle_rail", "escuchar_de_pie": "idle_listening", "frio": "shiver",
+}
+
 ## Empieza un clip. Sin `sitio`, sigue donde el anterior tenga ahora los pies; sin `mira`, con su mismo rumbo.
 func pon(nuevo: String, sitio: Variant = null, mira: Variant = null, mezcla := 0.35, bucle: Variant = null) -> bool:
+	nuevo = String(POSES.get(nuevo, nuevo))
 	var c := ClipCuerpo.carga(DIR + nuevo)
 	if c == null:
 		push_warning("Actuacion: no existe el clip " + nuevo)
