@@ -7,13 +7,21 @@ const ALTO := 0.31                     # m; desde aquí ya es un obstáculo de p
 const MINIMO := 0.025
 var p: PlayerController
 var subidos := 0
+var resbala := true                    # las pruebas lo apagan para comparar
+var _hacia := Vector3.ZERO             # por dónde se cae del canto en el que ha quedado tumbado
 
 func monta(r: BcnRun) -> void:
 	p = r.player
 	process_physics_priority = p.process_physics_priority - 10
 
 func _physics_process(dt: float) -> void:
-	if not is_instance_valid(p) or p.state != PlayerController.State.GROUND or not p.is_on_floor():
+	if not is_instance_valid(p):
+		return
+	if p.state == PlayerController.State.CRASH and resbala:
+		_del_canto(dt)
+		return
+	_hacia = Vector3.ZERO
+	if p.state != PlayerController.State.GROUND or not p.is_on_floor():
 		return
 	var d := ObstacleSensor.flat(p.wish_dir())
 	if d.length() < 0.15:
@@ -37,3 +45,30 @@ func _physics_process(dt: float) -> void:
 		return
 	p.global_position += Vector3.UP * (h + 0.004) + d * 0.08
 	subidos += 1
+
+## Tumbado encima de algo estrecho (el travesaño de una valla, una barra): de pie se guarda el equilibrio, tendido no. Se escurre hacia el lado con suelo
+## más cerca en vez de quedarse flotando. En el borde de un tejado no actúa: ahí un lado sí sostiene.
+func _del_canto(dt: float) -> void:
+	if not p.is_on_floor():
+		return
+	if _hacia == Vector3.ZERO:
+		var w := p.get_world_3d().direct_space_state
+		var mejor := INF
+		for i in 4:
+			var u := Vector3.RIGHT.rotated(Vector3.UP, i * PI / 4.0)
+			var a := _hondo(w, u)
+			var b := _hondo(w, -u)
+			if minf(a, b) > 0.45 and minf(a, b) < mejor:
+				mejor = minf(a, b)
+				_hacia = u if a <= b else -u
+		if _hacia == Vector3.ZERO:
+			return
+	var paso := _hacia * 1.7 * dt
+	if not p.test_move(p.global_transform, paso):
+		p.global_position += paso
+
+## Cuánto baja el suelo a 40 cm del cuerpo en esa dirección
+func _hondo(w: PhysicsDirectSpaceState3D, u: Vector3) -> float:
+	var a := p.global_position + u * 0.4 + Vector3.UP * 0.3
+	var c := w.intersect_ray(PhysicsRayQueryParameters3D.create(a, a + Vector3.DOWN * 4.0, 1, [p.get_rid()]))
+	return a.y - 0.3 - (c.position as Vector3).y if not c.is_empty() else 4.0

@@ -945,6 +945,18 @@ func _empieza(k: Vector2i) -> void:
 	add_child(n)
 	_montando[k] = {"n": n, "f": 0, "i": 0}
 
+const BOCA_CALLE := Vector3(3.2, 1.06, 4.7)
+
+func _caja(b: StaticBody3D, en: Transform3D, t: Vector3) -> void:
+	var s: BoxShape3D = _cajas.get(t)
+	if s == null:
+		s = BoxShape3D.new()
+		s.size = t
+		_cajas[t] = s
+	var q := b.create_shape_owner(b)
+	b.shape_owner_set_transform(q, en)
+	b.shape_owner_add_shape(q, s)
+
 ## Sigue montando el sector k hasta `hasta` (microsegundos de reloj; 0 = de un tirón). Devuelve true al acabar.
 ## Cada tanda es un cuerpo aparte: así tampoco se paga de golpe el alta de todas las formas en la física
 func _sigue(k: Vector2i, hasta := 0) -> bool:
@@ -965,14 +977,13 @@ func _sigue(k: Vector2i, hasta := 0) -> bool:
 				if con_parkour or pk[i] == 0:
 					var j := i * 7
 					var t := Vector3(cj[j + 3], cj[j + 4], cj[j + 5])
-					var s: BoxShape3D = _cajas.get(t)
-					if s == null:
-						s = BoxShape3D.new()
-						s.size = t
-						_cajas[t] = s
-					var q := b.create_shape_owner(b)
-					b.shape_owner_set_transform(q, Transform3D(Basis(Vector3.UP, cj[j + 6]), Vector3(cj[j], cj[j + 1], cj[j + 2])))
-					b.shape_owner_add_shape(q, s)
+					var en := Transform3D(Basis(Vector3.UP, cj[j + 6]), Vector3(cj[j], cj[j + 1], cj[j + 2]))
+					if t.is_equal_approx(BOCA_CALLE):      # la entrada de metro es una baranda en U, no un bloque: hueca por dentro y abierta por delante
+						_caja(b, en * Transform3D(Basis.IDENTITY, Vector3(-1.5, 0, 0)), Vector3(0.14, t.y, t.z))
+						_caja(b, en * Transform3D(Basis.IDENTITY, Vector3(1.5, 0, 0)), Vector3(0.14, t.y, t.z))
+						_caja(b, en * Transform3D(Basis.IDENTITY, Vector3(0, -0.03, -2.3)), Vector3(3.1, t.y - 0.06, 0.10))
+					else:
+						_caja(b, en, t)
 				i += 1
 			m.i = i
 			if i >= pk.size():
