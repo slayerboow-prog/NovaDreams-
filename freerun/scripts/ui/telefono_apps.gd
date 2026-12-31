@@ -10,6 +10,7 @@ const AZUL := Color(0.35, 0.80, 1.0)
 const CLARO := Color(0.80, 0.95, 1.0)
 const CAB := 72.0
 const FILA := 68.0                # filas y botones: con su hueco hacen 74 px, que son 44 pt en el iPhone
+const FILA_CHAT := 90.0             # en la lista de chats cabe el nombre y dos líneas del último mensaje
 const HUECO := 6.0                 # alto de la cabecera de una aplicación (px a 720 de alto)
 const ESCRIBE := 0.9              # segundos que tarda en llegar cada mensaje de respuesta
 
@@ -245,7 +246,7 @@ func _pon(id: String) -> void:
 func alto_cuerpo() -> float:
 	match app:
 		"musica": return float(Musica.CANCIONES.size() + 2) * (FILA + HUECO) - HUECO
-		"mensajes": return float(contactos().size()) * (FILA + HUECO) - HUECO
+		"mensajes": return float(contactos().size()) * (FILA_CHAT + HUECO) - HUECO
 	return 320.0
 
 # ───────── dibujo ─────────
@@ -394,9 +395,27 @@ func _recorta(font: Font, txt: String, tope: float, fs: int) -> String:
 	_rc[clave] = corto
 	return corto
 
+## El texto partido en las líneas que ocupa a ese ancho
+var _lc := {}
+func _lineas(font: Font, txt: String, ancho: float, fs: int) -> PackedStringArray:
+	var clave := "%s|%d|%d" % [txt, int(ancho), fs]
+	if _lc.has(clave): return _lc[clave]
+	var p := TextParagraph.new()
+	p.width = ancho
+	p.add_string(txt, font, fs)
+	var l := PackedStringArray()
+	for i in p.get_line_count():
+		var g := p.get_line_range(i)
+		l.append(txt.substr(g.x, g.y - g.x).strip_edges())
+	if _lc.size() > 60: _lc.clear()
+	_lc[clave] = l
+	return l
+
 func _lista(ci: CanvasItem, c: Rect2, k: float, al: float, font: Font, tinta: Color) -> void:
-	var alto := FILA * k
 	var hueco := HUECO * k
+	var nc := maxi(contactos().size(), 1)
+	var alto := clampf((c.size.y + hueco) / float(nc) - hueco, FILA * k, FILA_CHAT * k)
+	var dos := alto >= 86.0 * k      # ¿caben dos líneas de mensaje?
 	var y := c.position.y
 	for id: String in contactos():
 		if y + alto > c.end.y + 2.0: break
@@ -404,19 +423,23 @@ func _lista(ci: CanvasItem, c: Rect2, k: float, al: float, font: Font, tinta: Co
 		var h := hilo(id)
 		var b := Rect2(c.position.x, y, c.size.x, alto)
 		var nuevos := sin_leer(id)
+		var yn := b.get_center().y - (18.0 if dos else 4.0) * k      # línea del nombre
 		_placa(ci, b, 8.0 * k, Color(0.03, 0.12, 0.28, 0.70 * al), Color(CLARO if nuevos > 0 else AZUL, (0.85 if nuevos > 0 else 0.55) * al), 1.5 * k)
 		_retrato(ci, font, Vector2(b.position.x + 35.0 * k, b.get_center().y), 46.0 * k, d, al)
-		_texto(ci, font, Vector2(b.position.x + 68.0 * k, b.get_center().y - 4.0 * k), String(d.nombre), int(22.0 * k), Color(1, 1, 1, al), tinta)
+		_texto(ci, font, Vector2(b.position.x + 68.0 * k, yn), String(d.nombre), int(22.0 * k), Color(1, 1, 1, al), tinta)
 		if String(h.encargo) != "":      # tiene una misión tuya en curso
 			var wn0 := font.get_string_size(String(d.nombre), HORIZONTAL_ALIGNMENT_LEFT, -1, int(22.0 * k)).x
-			var et := Rect2(b.position.x + 68.0 * k + wn0 + 10.0 * k, b.get_center().y - 22.0 * k, 66.0 * k, 21.0 * k)
+			var et := Rect2(b.position.x + 68.0 * k + wn0 + 10.0 * k, yn - 18.0 * k, 66.0 * k, 21.0 * k)
 			_placa(ci, et, 5.0 * k, Color(Encargos.ORO, 0.22 * al), Color(Encargos.ORO, al), 1.3 * k)
 			ci.draw_string(font, Vector2(et.position.x + 8.0 * k, et.end.y - 5.0 * k), "MISIÓN", HORIZONTAL_ALIGNMENT_LEFT, -1, int(15.0 * k), Color(Encargos.ORO.lerp(Color.WHITE, 0.4), al))
 		var ult: Array = (h.burbujas as Array).back()
 		var fsn := int(19.0 * k)
 		var tope := b.size.x - (68.0 + (46.0 if nuevos > 0 else 12.0)) * k
-		var corto := _recorta(font, ("Tú: " if ult[0] else "") + String(ult[1]), tope, fsn)
-		_texto(ci, font, Vector2(b.position.x + 68.0 * k, b.get_center().y + 20.0 * k), corto, fsn, Color(CLARO if nuevos > 0 else CLARO.lerp(AZUL, 0.35), al), tinta)
+		var lin := _lineas(font, ("Tú: " if ult[0] else "") + String(ult[1]), tope, fsn) if dos else PackedStringArray([("Tú: " if ult[0] else "") + String(ult[1])])
+		if lin.size() > 2: lin = PackedStringArray([lin[0], " ".join(lin.slice(1))])
+		for q in lin.size():
+			var corto := _recorta(font, lin[q], tope, fsn)
+			_texto(ci, font, Vector2(b.position.x + 68.0 * k, yn + (24.0 + 21.0 * float(q)) * k), corto, fsn, Color(CLARO if nuevos > 0 else CLARO.lerp(AZUL, 0.35), al), tinta)
 		if nuevos > 0:
 			var pc := Vector2(b.end.x - 25.0 * k, b.get_center().y)
 			ci.draw_circle(pc, 13.0 * k, Color(1.0, 0.35, 0.35, al))
@@ -462,7 +485,7 @@ func _chat(ci: CanvasItem, c: Rect2, k: float, al: float, t: float, font: Font, 
 		var cb := Encargos.ORO if en_curso != "" else CLARO
 		_placa(ci, rb, 10.0 * k, Color(0.02, 0.08, 0.20, 0.90 * al), Color(cb, (0.55 if (otra_vez and en_curso == "") else 1.0) * al), 2.0 * k)
 		if juntas:
-			var fj := int(18.0 * k)
+			var fj := int(20.0 * k)
 			var tj := font.get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_CENTER, rb.size.x - 16.0 * k, fj)
 			ci.draw_multiline_string(font, Vector2(rb.position.x + 8.0 * k, rb.get_center().y - tj.y * 0.5 + font.get_ascent(fj)), s, HORIZONTAL_ALIGNMENT_CENTER, rb.size.x - 16.0 * k, fj, -1, Color(1, 1, 1, al))
 		else:
@@ -499,7 +522,18 @@ func _chat(ci: CanvasItem, c: Rect2, k: float, al: float, t: float, font: Font, 
 		var txt := String(b[i][1])
 		var tam := font.get_multiline_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, ancho - mar * 2.0, fs)
 		var bh := tam.y + mar * 1.4
-		if suelo - bh < c.position.y: break
+		if suelo - bh < c.position.y:      # no cabe entera: se ven sus últimas líneas, como al deslizar un chat
+			var lin := _lineas(font, txt, ancho - mar * 2.0, fs)
+			var al1 := tam.y / float(maxi(lin.size(), 1))
+			var cab := mini(int((suelo - c.position.y - mar * 0.7) / al1), lin.size() - 1)
+			if cab < 1: break
+			var bp := Rect2(c.end.x - minf(ancho, tam.x + mar * 2.0) if mio else c.position.x, suelo - (al1 * float(cab) + mar * 0.7), minf(ancho, tam.x + mar * 2.0), al1 * float(cab) + mar * 0.7)
+			var fp := Color(0.12, 0.52, 0.92, 0.80 * al) if mio else Color(0.03, 0.11, 0.25, 0.88 * al)
+			ci.draw_polygon(PackedVector2Array([bp.position, Vector2(bp.end.x, bp.position.y), bp.end, Vector2(bp.position.x, bp.end.y)]), PackedColorArray([Color(fp, 0.25 * al), Color(fp, 0.25 * al), fp, fp]))
+			for q in cab:
+				ci.draw_string(font, Vector2(bp.position.x + mar, bp.position.y + al1 * float(q) + font.get_ascent(fs)), lin[lin.size() - cab + q], HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, (0.75 if q == 0 else 1.0) * al))
+			suelo = bp.position.y
+			break
 		var bw := minf(ancho, tam.x + mar * 2.0)
 		var br := Rect2(c.end.x - bw if mio else c.position.x, suelo - bh, bw, bh)
 		_placa(ci, br, 9.0 * k, Color(0.12, 0.52, 0.92, 0.80 * al) if mio else Color(0.03, 0.11, 0.25, 0.88 * al), Color(CLARO if mio else AZUL, (0.8 if mio else 0.5) * al), 1.2 * k)

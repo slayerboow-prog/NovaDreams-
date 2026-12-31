@@ -390,10 +390,10 @@ func _draw() -> void:
 	var cols := PackedColorArray()
 	for p in pts:
 		var u := (p.y - r.position.y) / r.size.y
-		cols.append(Color(0.015, 0.06, 0.17, 0.72 * al).lerp(Color(0.04, 0.20, 0.44, 0.44 * al), u))      # holograma: más denso arriba, más luz abajo
+		cols.append(Color(0.015, 0.07, 0.19, 0.52 * al).lerp(Color(0.05, 0.24, 0.50, 0.27 * al), u))      # holograma: más denso arriba, más luz abajo
 	var tras := PackedVector2Array()      # el canto: una segunda lámina detrás, es un cristal con grosor
 	for p in pts: tras.append(p + Vector2(7.0, 6.0) * k)
-	draw_colored_polygon(tras, Color(0.03, 0.14, 0.34, 0.30 * al))
+	draw_colored_polygon(tras, Color(0.03, 0.16, 0.38, 0.16 * al))
 	tras.append(tras[0])
 	draw_polyline(tras, Color(AZUL, 0.55 * al), 1.4 * k, true)
 	for e in [1, 2, 3, 4, 5]: draw_line(pts[e], tras[e], Color(AZUL, 0.45 * al), 1.2 * k, true)
@@ -528,11 +528,11 @@ func _pinta_luz() -> void:
 	var lado := apps.app != ""      # la pantalla vertical queda al lado del móvil: el haz entra por su canto
 	if lado:
 		var ex := r.end.x if _zurdo else r.position.x
-		var medio_l := minf(120.0 * k, r.size.y * 0.36)
+		var medio_l := minf(78.0 * k, r.size.y * 0.24)
 		var ym := clampf(f.y - 40.0 * k, r.position.y + medio_l + 20.0 * k, r.end.y - medio_l - 10.0 * k)
 		bl = Vector2(ex, ym - medio_l)
 		br = Vector2(ex, ym + medio_l)
-		w = Vector2(0.0, 6.0 * k)
+		w = Vector2(0.0, 3.0 * k)
 		an = medio_l * 2.4
 	elif _zurdo:
 		br = Vector2(clampf(_cabeza.x - 30.0 * k, r.position.x + an * 0.62, r.end.x - an * 0.06), r.end.y)
@@ -542,11 +542,12 @@ func _pinta_luz() -> void:
 		br = bl + Vector2(an * 0.56, 0.0)
 	bl = xf * bl
 	br = xf * br
+	var ll := 0.42 if lado else 1.0      # de lado cruza por delante del brazo: el relleno, apenas un velo; lo dibujan los rayos y las aristas
 	# el cono: sale del móvil y se abre hasta el canto del cristal; halo ancho, cuerpo y núcleo
-	_luz.draw_polygon(PackedVector2Array([f - w * 1.8, f + w * 1.8, br + (br - bl) * 0.07, bl - (br - bl) * 0.07]), PackedColorArray([Color(AZUL, 0.22 * al), Color(AZUL, 0.22 * al), Color(AZUL, 0.02 * al), Color(AZUL, 0.02 * al)]))
-	_luz.draw_polygon(PackedVector2Array([f - w, f + w, br, bl]), PackedColorArray([Color(AZUL, 0.52 * al), Color(AZUL, 0.52 * al), Color(AZUL, 0.16 * al), Color(AZUL, 0.16 * al)]))
+	_luz.draw_polygon(PackedVector2Array([f - w * 1.8, f + w * 1.8, br + (br - bl) * 0.07, bl - (br - bl) * 0.07]), PackedColorArray([Color(AZUL, 0.22 * ll * al), Color(AZUL, 0.22 * ll * al), Color(AZUL, 0.02 * ll * al), Color(AZUL, 0.02 * ll * al)]))
+	_luz.draw_polygon(PackedVector2Array([f - w, f + w, br, bl]), PackedColorArray([Color(AZUL, 0.52 * ll * al), Color(AZUL, 0.52 * ll * al), Color(AZUL, 0.16 * ll * al), Color(AZUL, 0.16 * ll * al)]))
 	_luz.draw_polygon(PackedVector2Array([f - w * 0.5, f + w * 0.5, bl.lerp(br, 0.68), bl.lerp(br, 0.32)]),
-		PackedColorArray([Color(CLARO, 0.40 * al), Color(CLARO, 0.40 * al), Color(CLARO, 0.05 * al), Color(CLARO, 0.05 * al)]))
+		PackedColorArray([Color(CLARO, 0.40 * ll * al), Color(CLARO, 0.40 * ll * al), Color(CLARO, 0.05 * ll * al), Color(CLARO, 0.05 * ll * al)]))
 	for i in 6:      # rayos dentro del cono
 		var u := (float(i) + 0.5) / 6.0
 		_luz.draw_line(f + w * (u * 2.0 - 1.0) * 0.7, bl.lerp(br, u), Color(CLARO, (0.09 + 0.05 * sin(_t * 3.1 + float(i) * 1.7)) * al), 2.6 * k, true)
@@ -564,7 +565,7 @@ func _pinta_luz() -> void:
 	_luz.draw_polyline_colors(PackedVector2Array([bl, bl.lerp(br, 0.5), br]), PackedColorArray([Color(CLARO, 0.25 * al), Color(1, 1, 1, 0.95 * al), Color(CLARO, 0.25 * al)]), 3.0 * k, true)
 	_luz.draw_polyline_colors(PackedVector2Array([bl, bl.lerp(br, 0.5), br]), PackedColorArray([Color(AZUL, 0.0), Color(AZUL, 0.40 * al), Color(AZUL, 0.0)]), 11.0 * k, true)
 	_luz.draw_set_transform(cae, ang, Vector2(1.0, 0.16))
-	for rr: Vector2 in [Vector2(0.30, 0.07), Vector2(0.22, 0.10), Vector2(0.14, 0.14)]:
+	for rr: Vector2 in ([] if lado else [Vector2(0.30, 0.07), Vector2(0.22, 0.10), Vector2(0.14, 0.14)]):      # de lado quedaban aros flotando junto al hombro
 		_luz.draw_circle(Vector2.ZERO, an * rr.x, Color(AZUL.lerp(CLARO, 0.3), rr.y * al))
 	_luz.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	for i in 22:      # motas que suben, de tamaños distintos y con parpadeo
@@ -578,6 +579,15 @@ func _pinta_luz() -> void:
 	_luz.draw_circle(Vector2.ZERO, 5.0 * k, Color(CLARO, 0.30 * al))
 	_luz.draw_arc(Vector2.ZERO, 9.0 * k, _t * 1.3, _t * 1.3 + 4.6, 28, Color(CLARO, 0.60 * al), 1.6 * k, true)
 	_luz.draw_arc(Vector2.ZERO, 14.0 * k, -_t * 0.9, -_t * 0.9 + 3.4, 28, Color(AZUL, 0.45 * al), 1.3 * k, true)
+	# el punto donde nace la luz: núcleo blanco y destello en cruz
+	var pulso := 0.88 + 0.12 * sin(_t * 7.0)
+	_luz.draw_set_transform(f, 0.0, Vector2.ONE)
+	for q: Vector2 in [Vector2(11.0, 0.10), Vector2(7.0, 0.20), Vector2(4.0, 0.45)]:
+		_luz.draw_circle(Vector2.ZERO, q.x * k * pulso, Color(CLARO, q.y * al))
+	_luz.draw_circle(Vector2.ZERO, 2.2 * k, Color(1, 1, 1, 0.95 * al))
+	for q: Vector2 in [Vector2(22.0, 0.0), Vector2(0.0, 11.0)]:
+		var e := q * k * pulso
+		_luz.draw_polyline_colors(PackedVector2Array([-e, Vector2.ZERO, e]), PackedColorArray([Color(CLARO, 0.0), Color(1, 1, 1, 0.85 * al), Color(CLARO, 0.0)]), 1.6 * k, true)
 	# halo del cristal y esquinas encendidas
 	_luz.draw_set_transform_matrix(xf)
 	var pts := _cristal(r, 24.0 * k, 8.0 * k)
