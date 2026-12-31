@@ -12,6 +12,9 @@ var cam: Camera3D
 var met: MeteoroCine
 var tierra: MeshInstance3D
 var tm: ShaderMaterial
+var ciudad: MeshInstance3D                # Barcelona de noche, desde arriba (aparte, lejos de la Tierra de la escena)
+var _velo: ColorRect                     # las nubes que se atraviesan al entrar
+const LEJOS := Vector3(0.0, -40000.0, 0.0)
 var sol: DirectionalLight3D
 var cual := -1
 var _img: TextureRect
@@ -96,7 +99,26 @@ func _ready() -> void:
 	sol.shadow_enabled = false
 	vp.add_child(sol)
 	sol.look_at_from_position(al_sol * 10.0, Vector3.ZERO, Vector3.UP)
-	met = MeteoroCine.crea(tierra)
+	var mundo := Node3D.new()
+	vp.add_child(mundo)
+	met = MeteoroCine.crea(mundo)
+	# Barcelona de noche, desde arriba: para la toma en que se cae con él
+	var plano := PlaneMesh.new()
+	plano.size = Vector2(14000.0, 14000.0)
+	ciudad = MeshInstance3D.new()
+	ciudad.mesh = plano
+	var cm := ShaderMaterial.new()
+	cm.shader = load("res://shaders/cine/barcelona_noche.gdshader")
+	cm.set_shader_parameter("ruido", ruido)
+	ciudad.material_override = cm
+	ciudad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ciudad.position = LEJOS
+	ciudad.visible = false
+	vp.add_child(ciudad)
+	_velo = ColorRect.new()
+	_velo.color = Color(0.72, 0.78, 0.9, 0.0)
+	_velo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_velo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cam = Camera3D.new()
 	cam.near = 0.1
 	cam.far = 2500.0
@@ -110,13 +132,14 @@ func _ready() -> void:
 	_img.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_img.modulate.a = 0.0
 	add_child(_img)
+	add_child(_velo)
 	_p0 = _b * (R * 3.1) + _e * 60.0 - _n * 40.0
 
 func _process(dt: float) -> void:
 	_a = move_toward(_a, 1.0, dt * 1.6)
 	_img.modulate.a = _a
 
-## Empieza una toma (0: la roca de cerca · 1: la Tierra entera · 2: sobre la Península)
+## Empieza una toma (0: la roca de cerca · 1: la Tierra entera · 2: sobre la Península · 3: cayendo con él sobre Barcelona)
 func toma(i: int) -> void:
 	cual = i
 	match i:
@@ -129,6 +152,14 @@ func toma(i: int) -> void:
 		2:
 			met._gira = Vector3(1.6, 2.4, 0.7)
 			met.scale = Vector3.ONE * 1.6
+		3:
+			met._gira = Vector3(1.4, 2.2, 0.6)
+			met.scale = Vector3.ONE
+			tierra.visible = false
+			ciudad.visible = true
+			cam.near = 0.3
+			cam.far = 9000.0
+			tm.set_shader_parameter("destello", 0.0)
 	avanza(0.0)
 
 static func _suave(x: float) -> float:
@@ -175,6 +206,23 @@ func avanza(u: float) -> void:
 			cam.fov = lerpf(40.0, 34.0, u)
 			cam.look_at_from_position(donde, _b * R + _n * 3.0 - _e * 3.0, _n)
 			tm.set_shader_parameter("destello", smoothstep(0.86, 1.0, u))
+
+		3:
+			# se cae con él: la cámara va detrás y un poco por encima, se atraviesan las nubes y debajo se abre Barcelona encendida
+			var o := LEJOS
+			var de := o + Vector3(-760.0, 1500.0, -1150.0)
+			var a := o + Vector3(-150.0, 250.0, -240.0)
+			var rumbo := (a - de).normalized()
+			var p := de.lerp(a, u)
+			met.global_position = p
+			met.calor(1.0, rumbo)
+			var lado := rumbo.cross(Vector3.UP).normalized()
+			var arriba := lado.cross(rumbo).normalized()
+			var tiembla := Vector3(sin(u * 190.0) + sin(u * 71.0) * 0.6, sin(u * 233.0 + 1.0), 0.0) * 0.07
+			var donde := p - rumbo * lerpf(11.0, 8.0, u) + arriba * 2.6 + lado * (1.2 + tiembla.x) + arriba * tiembla.y
+			cam.fov = lerpf(58.0, 66.0, u)
+			cam.look_at_from_position(donde, p + rumbo * 70.0 - arriba * 3.0, arriba)
+			_velo.color.a = smoothstep(0.30, 0.0, u) * 0.92 + smoothstep(0.93, 1.0, u) * 0.9
 
 func cierra() -> void:
 	queue_free()

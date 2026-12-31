@@ -480,14 +480,6 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 ## ciudad, visto desde detrás. Luego se le ve llegar desde la antena.
 func _rueda_meteoro(run: SaltoRun) -> void:
 	var pe := run.pelicula
-	var m := MeteoroCine.crea(self)
-	m.visible = false
-	# la entrada: llega al punto del cielo desde donde luego se le ve venir
-	var q1 := position + DE
-	var hasta := position + CRATER
-	var rumbo := (hasta - q1).normalized()
-	var q0 := q1 - rumbo * 300.0 + Vector3(0, 70.0, 0)
-	var lado := rumbo.cross(Vector3.UP).normalized()
 	var lejos := [position + Vector3(0, 400, 0), position + Vector3(0, 900, -400)]
 	pe.rueda("m1_meteoro", [
 		# en el espacio: la roca, de cerca, girando; el boquete con el cubo queda de cara, y detrás, la Tierra
@@ -506,24 +498,16 @@ func _rueda_meteoro(run: SaltoRun) -> void:
 				if is_instance_valid(_espacio): _espacio.toma(2),
 			"sigue": func(u: float, _r: float) -> void:
 				if is_instance_valid(_espacio): _espacio.avanza(u)},
-		# y caemos con él: desde detrás, envuelto en fuego, con Barcelona viniéndose encima
-		{"dura": 4.6, "mm": [16.0, 20.0], "mano": 0.06, "suave": "lin", "vivo": true, "corte": true,
-			"de": func() -> Array: return [m.global_position - rumbo * 8.5 + Vector3.UP * 2.3 + lado * 1.3, m.global_position + rumbo * 60.0 - Vector3.UP * 4.0],
-			"hace": func() -> void:
-				if is_instance_valid(_espacio): _espacio.cierra()
-				_espacio = null
-				m.visible = true
-				m.global_position = q0
-				m._gira = Vector3(1.4, 2.2, 0.6)
-				run.destello(0.8, 0.6, 1.0)
-				run.tiembla(0.4, 3.6),
+		# y caemos con él: desde detrás, envuelto en fuego, a través de las nubes, con Barcelona encendida viniéndose encima
+		{"dura": 5.0, "de": lejos, "corte": true, "hace": func() -> void:
+				if is_instance_valid(_espacio): _espacio.toma(3)
+				run.tiembla(0.4, 3.8),
 			"sigue": func(u: float, _r: float) -> void:
-				m.global_position = q0.lerp(q1, u)
-				m.calor(1.0, rumbo)}],
+				if is_instance_valid(_espacio): _espacio.avanza(u)}],
 		func() -> void:
 			if is_instance_valid(_espacio): _espacio.cierra()
 			_espacio = null
-			m.queue_free()
+			run.destello(0.9, 0.7, 1.0)
 			fase = 1
 			_mt = 0.0
 			_bola.visible = true
