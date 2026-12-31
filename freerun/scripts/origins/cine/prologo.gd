@@ -6,6 +6,9 @@ extends Control
 ##   Prologo.abre(run, ["CAPÍTULO 1", "LA CAÍDA DE LA TARDE", ""], true)
 
 const NOMBRE := "prologo"
+## La película de Barcelona (los barrios, el dron y los dos saltando), rodada aparte y guardada como vídeo. Si está, va en
+## lugar de la carrera rodada en directo
+const PELI := "res://assets/historia/pelicula/barcelona.ogv"
 const LEYENDA := ["Antes de que hubiera años que contar, alguien encendió las estrellas.", "Dicen que uno de ellos sigue ahí, dormido.", "Casi nadie lo cree."]
 const LEYENDA_DURA := [5.0, 4.0, 3.6]
 const LUGAR := "BARCELONA"
@@ -54,6 +57,8 @@ var _sub_d := 0.0
 var _cielo_a := 0.0                     # el cielo de estrellas de la leyenda: cuánto se ve
 var _cielo_quiere := 0.0
 var _cielo_t := 0.0
+var _vid: VideoStreamPlayer              # la película de Barcelona, mientras se pasa
+var _vid_t := 0.0
 var _pista: Array = []                  # la carrera: [punto del mundo, marca]
 var _pi := 0
 var _corre := false
@@ -123,46 +128,51 @@ func _empieza() -> void:
 		P.append({"dura": 7.5, "de": arriba, "son": "ancestral", "hace": _ancestral.bind(true)})
 		P.append({"dura": 1.3, "de": arriba, "hace": _ancestral.bind(false)})
 		P.append({"dura": 5.6, "de": arriba, "son": "titulo", "hace": _cartel.bind("PROJECT FREERUN", "ORIGINS", "", 5.0)})
-		# Barcelona desde lo alto, con el lugar y la fecha
-		P.append({"dura": 8.5, "mm": 20.0, "de": arriba, "a": [_v.call(vista[1]), _v.call(vista[2])],
-			"son": "cine_grave", "hace": func() -> void:
-				_recoloca()
-				_a_negro(0.0, 0.55)
-				_lugar_t = -1.4
-				_lugar_sale = 6.6})
-		if run.act is DimAzoteas:
-			_montaje(P, pe, j0, f, d)
+		if ResourceLoader.exists(PELI):
+			# la película de Barcelona: se pone encima y dura lo que dure
+			P.append({"hasta": func() -> bool: return _vid_t > 2.0 and (not is_instance_valid(_vid) or not _vid.is_playing()), "tope": 90.0, "de": arriba, "son": "cine_grave", "hace": _pelicula.bind(true)})
+			P.append({"dura": 0.7, "de": arriba, "hace": _pelicula.bind(false)})
 		else:
-			# Máximo: sale corriendo, salta y gira; la imagen se congela con él en el aire
-			var cam_j := func() -> Array:
-				var p := pe.j()
-				return [Vector3(p.x, j0.y, p.z) + f * 4.3 + d * 2.1 + Vector3.UP * 0.4, p + Vector3.UP * 1.0 + d * 0.95]
-			var corre := {"move": Vector2(0, 1), "sprint": true}
-			P.append({"dura": 1.05, "mm": 34.0, "mano": 0.02, "vivo": true, "de": cam_j, "charla": "p_01", "mando": corre, "hace": func() -> void:
-				_lugar_t = -99.0
-				_sebas(false)
-				_recoloca()})
-			P.append({"dura": 0.5, "mm": 34.0, "mano": 0.02, "vivo": true, "de": cam_j, "mando": {"move": Vector2(0, 1), "sprint": true, "salta": 16, "flick": 40}})
-			P.append({"dura": 3.6, "mm": [44.0, 48.0], "vivo": true, "de": cam_j, "lento": 0.05, "son": "estrella", "hace": _pon_ficha.bind("j", -1.0)})
-			P.append({"dura": 1.1, "mm": 34.0, "mano": 0.02, "vivo": true, "de": cam_j, "mando": {"move": Vector2(0, 0.6)}, "espera": true, "hace": _quita_ficha})
-			# los dos, andando por el terrado; y Sebas, el de detrás
-			var cam_dos := func() -> Array:
-				var m := pe.medio()
-				return [Vector3(m.x, j0.y, m.z) + f * 4.6 - d * 1.5 + Vector3.UP * 1.25, m + Vector3.UP * 1.25]
-			var cam_s := func() -> Array:
-				var p := pe.s()
-				return [Vector3(p.x, j0.y, p.z) + f * 3.3 + d * 0.5 + Vector3.UP * 1.3, p + Vector3.UP * 1.34 + d * 0.22]
-			var anda := {"move": Vector2(0, 0.42)}
-			P.append({"dura": 3.6, "mm": 35.0, "mano": 0.015, "vivo": true, "de": cam_dos, "charla": "p_02", "mando": anda, "espera": true, "hace": func() -> void:
-				_sebas(true)
-				_recoloca()})
-			P.append({"dura": 1.3, "mm": 66.0, "mano": 0.012, "vivo": true, "de": cam_s, "charla": "p_03", "mando": anda})
-			P.append({"dura": 3.6, "mm": [70.0, 74.0], "vivo": true, "de": cam_s, "lento": 0.05, "son": "estrella", "hace": _pon_ficha.bind("s", -1.0)})
-			P.append({"dura": 0.9, "mm": 66.0, "mano": 0.012, "vivo": true, "de": cam_s, "mando": anda, "espera": true, "hace": _quita_ficha})
-			# parados arriba, con la ciudad delante; y la cámara sube al cielo, que es adonde mira él
-			var cielo := func() -> Vector3: return pe.medio() + f * 60.0 + Vector3.UP * 38.0
-			P.append(pe.dos(4.2, 40.0, -1.0, 3.1, 0.5).merged({"charla": "p_04", "hace": _recoloca, "miran": cielo}))
-			P.append(pe.espaldas(9.5, [26.0, 18.0], 2.6, 3.2, 70.0, 46.0).merged({"espera": true, "miran": cielo}))
+			# Barcelona desde lo alto, con el lugar y la fecha
+			P.append({"dura": 8.5, "mm": 20.0, "de": arriba, "a": [_v.call(vista[1]), _v.call(vista[2])],
+				"son": "cine_grave", "hace": func() -> void:
+					_recoloca()
+					_a_negro(0.0, 0.55)
+					_lugar_t = -1.4
+					_lugar_sale = 6.6})
+			if run.act is DimAzoteas:
+				_montaje(P, pe, j0, f, d)
+			else:
+				# Máximo: sale corriendo, salta y gira; la imagen se congela con él en el aire
+				var cam_j := func() -> Array:
+					var p := pe.j()
+					return [Vector3(p.x, j0.y, p.z) + f * 4.3 + d * 2.1 + Vector3.UP * 0.4, p + Vector3.UP * 1.0 + d * 0.95]
+				var corre := {"move": Vector2(0, 1), "sprint": true}
+				P.append({"dura": 1.05, "mm": 34.0, "mano": 0.02, "vivo": true, "de": cam_j, "charla": "p_01", "mando": corre, "hace": func() -> void:
+					_lugar_t = -99.0
+					_sebas(false)
+					_recoloca()})
+				P.append({"dura": 0.5, "mm": 34.0, "mano": 0.02, "vivo": true, "de": cam_j, "mando": {"move": Vector2(0, 1), "sprint": true, "salta": 16, "flick": 40}})
+				P.append({"dura": 3.6, "mm": [44.0, 48.0], "vivo": true, "de": cam_j, "lento": 0.05, "son": "estrella", "hace": _pon_ficha.bind("j", -1.0)})
+				P.append({"dura": 1.1, "mm": 34.0, "mano": 0.02, "vivo": true, "de": cam_j, "mando": {"move": Vector2(0, 0.6)}, "espera": true, "hace": _quita_ficha})
+				# los dos, andando por el terrado; y Sebas, el de detrás
+				var cam_dos := func() -> Array:
+					var m := pe.medio()
+					return [Vector3(m.x, j0.y, m.z) + f * 4.6 - d * 1.5 + Vector3.UP * 1.25, m + Vector3.UP * 1.25]
+				var cam_s := func() -> Array:
+					var p := pe.s()
+					return [Vector3(p.x, j0.y, p.z) + f * 3.3 + d * 0.5 + Vector3.UP * 1.3, p + Vector3.UP * 1.34 + d * 0.22]
+				var anda := {"move": Vector2(0, 0.42)}
+				P.append({"dura": 3.6, "mm": 35.0, "mano": 0.015, "vivo": true, "de": cam_dos, "charla": "p_02", "mando": anda, "espera": true, "hace": func() -> void:
+					_sebas(true)
+					_recoloca()})
+				P.append({"dura": 1.3, "mm": 66.0, "mano": 0.012, "vivo": true, "de": cam_s, "charla": "p_03", "mando": anda})
+				P.append({"dura": 3.6, "mm": [70.0, 74.0], "vivo": true, "de": cam_s, "lento": 0.05, "son": "estrella", "hace": _pon_ficha.bind("s", -1.0)})
+				P.append({"dura": 0.9, "mm": 66.0, "mano": 0.012, "vivo": true, "de": cam_s, "mando": anda, "espera": true, "hace": _quita_ficha})
+				# parados arriba, con la ciudad delante; y la cámara sube al cielo, que es adonde mira él
+				var cielo := func() -> Vector3: return pe.medio() + f * 60.0 + Vector3.UP * 38.0
+				P.append(pe.dos(4.2, 40.0, -1.0, 3.1, 0.5).merged({"charla": "p_04", "hace": _recoloca, "miran": cielo}))
+				P.append(pe.espaldas(9.5, [26.0, 18.0], 2.6, 3.2, 70.0, 46.0).merged({"espera": true, "miran": cielo}))
 		P.append({"dura": 1.1, "de": arriba, "hace": _a_negro.bind(1.0, 0.0)})
 	else:
 		_negro = 1.0
@@ -181,6 +191,10 @@ func _fin() -> void:
 	run.charla.en_off = false
 	Engine.time_scale = 1.0
 	_quita_ficha()
+	if is_instance_valid(_vid):
+		_vid.stop()
+		_vid.get_parent().queue_free()
+	_vid = null
 	_para_carrera()
 	_suelta_actos()
 	_sebas(true)
@@ -212,6 +226,34 @@ func _recoloca() -> void:
 func _sebas(se_ve: bool) -> void:
 	if is_instance_valid(run) and is_instance_valid(run.sebas):
 		run.sebas.escondido = not se_ve
+
+## La película de Barcelona: encima de todo lo del juego, a pantalla completa (sin deformarla), y debajo de mis rótulos
+func _pelicula(si: bool) -> void:
+	if not si:
+		_a_negro(1.0, 0.0)
+		if is_instance_valid(_vid):
+			_vid.stop()
+			_vid.get_parent().queue_free()
+		_vid = null
+		return
+	if is_instance_valid(_vid) or not ResourceLoader.exists(PELI):
+		return
+	_lugar_t = -99.0
+	var marco := AspectRatioContainer.new()
+	marco.ratio = 16.0 / 9.0
+	marco.stretch_mode = AspectRatioContainer.STRETCH_COVER
+	marco.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	marco.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(marco)
+	move_child(marco, _anc.get_index() + 1)
+	_vid = VideoStreamPlayer.new()
+	_vid.stream = load(PELI)
+	_vid.expand = true
+	_vid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	marco.add_child(_vid)
+	_vid.play()
+	_vid_t = 0.0
+	vistos["pelicula"] = true
 
 func _a_negro(cuanto: float, en: float) -> void:
 	_negro_a = cuanto
@@ -506,6 +548,8 @@ func _process(delta: float) -> void:
 		# con el tiempo casi parado, la frase de Sebas no se para con él
 		if is_instance_valid(run) and run.charla._id != "":
 			run.charla._t += dt - delta
+	if is_instance_valid(_vid):
+		_vid_t += dt
 	_cielo_a = move_toward(_cielo_a, _cielo_quiere, dt * 0.7)
 	if _cielo_a > 0.0:
 		_cielo_t += dt

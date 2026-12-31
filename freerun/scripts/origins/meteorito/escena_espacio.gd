@@ -77,9 +77,11 @@ func _ready() -> void:
 	vp = SubViewport.new()
 	vp.own_world_3d = true
 	var tam := get_viewport_rect().size
-	var k := minf(1.0, 1280.0 / maxf(tam.x, 1.0))
+	# en un móvil, la escena entera cabe en poca memoria: imagen más pequeña, sin suavizado y el mapa de la Tierra reducido
+	var ligero := Settings.is_mobile()
+	var k := minf(1.0, (854.0 if ligero else 1280.0) / maxf(tam.x, 1.0))
 	vp.size = Vector2i(maxi(int(tam.x * k), 320), maxi(int(tam.y * k), 180))
-	vp.msaa_3d = Viewport.MSAA_2X
+	vp.msaa_3d = Viewport.MSAA_DISABLED if ligero else Viewport.MSAA_2X
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(vp)
 	var ruido: Texture2D = load(MeteoroCine.RUIDO)
@@ -104,14 +106,15 @@ func _ready() -> void:
 	var bola := SphereMesh.new()
 	bola.radius = R
 	bola.height = R * 2.0
-	bola.radial_segments = 128
-	bola.rings = 64
+	bola.radial_segments = 64 if ligero else 128
+	bola.rings = 32 if ligero else 64
 	tierra = MeshInstance3D.new()
 	tierra.mesh = bola
 	tm = ShaderMaterial.new()
 	tm.shader = load("res://shaders/cine/tierra.gdshader")
-	tm.set_shader_parameter("noche", load("res://assets/historia/tierra/tierra_noche.jpg"))
-	tm.set_shader_parameter("dia", load("res://assets/historia/tierra/tierra_dia.jpg"))
+	var sufijo := "_m" if ligero else ""
+	tm.set_shader_parameter("noche", load("res://assets/historia/tierra/tierra_noche%s.jpg" % sufijo))
+	tm.set_shader_parameter("dia", load("res://assets/historia/tierra/tierra_dia%s.jpg" % sufijo))
 	tm.set_shader_parameter("ruido", ruido)
 	var al_sol := hacia(-98.0, -23.0)
 	tm.set_shader_parameter("sol", al_sol)

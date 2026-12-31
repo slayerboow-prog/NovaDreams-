@@ -82,8 +82,11 @@ func mando(i: InputIntent, _x: int) -> void:
 			if _f == 1:
 				i.jump_pressed = true
 			i.jump_held = _f < 16
-			if en_aire and int(_st.get("pedido", 0)) < (3 if que == "webster" else 1):
-				_st["pedido"] = int(_st.get("pedido", 0)) + 1
+			if en_aire:
+				_st["en_aire"] = int(_st.get("en_aire", 0)) + 1
+			# el gesto, una sola vez (dos seguidos piden el doble), con el cuerpo ya en el aire
+			if en_aire and not _st.has("pedido") and int(_st.en_aire) >= (3 if que == "webster" else 1):
+				_st["pedido"] = true
 				i.flick = Vector2(0, 1) if que == "webster" else (Vector2(0, -1) if que == "gainer" else Vector2(1, 0))
 			if en_aire:
 				i.tuck = true

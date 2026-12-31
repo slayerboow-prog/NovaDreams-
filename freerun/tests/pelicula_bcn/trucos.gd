@@ -32,9 +32,8 @@ func _ready() -> void:
 	print("rumbo ", mejor, " libre ", largo)
 	var a := Acrobata.new(pl)
 	game.router.scripted = a.mando
-	var series := [["corre:0.9", "webster", "corre:0.3"], ["corre:0.9", "gainer", "corre:0.3"], ["corre:0.9", "lateral", "corre:0.3"], ["quieto:0.3", "atras", "quieto:0.3"], ["quieto:0.3", "adelante", "quieto:0.3"],
-		["quieto:0.3", "doble_atras", "quieto:0.3"], ["corre:0.5", "cadena:roundoff,bhs,flip_back", "quieto:0.3"], ["corre:0.5", "cadena:roundoff,bhs,bhs,double_back", "quieto:0.3"], ["corre:0.8", "cork", "corre:0.3"], ["corre:0.8", "mariposa", "corre:0.3"],
-		["quieto:0.2", "rueda", "quieto:0.2"], ["quieto:0.2", "macaco", "quieto:0.2"], ["corre:0.5", "cadena:cartwheel,flip_back", "quieto:0.3"], ["corre:0.5", "cadena:macaco,bhs,flip_back", "quieto:0.3"]]
+	var series := [["corre:0.9", "webster", "corre:0.3"], ["corre:0.7", "lateral", "corre:0.5", "gainer", "corre:0.3"], ["corre:0.7", "lateral", "corre:0.5", "cork", "corre:0.3"],
+		["corre:0.8", "webster", "corre:0.5", "lateral", "corre:0.3"], ["corre:0.7", "gainer", "corre:0.5", "lateral", "corre:0.3"]]
 	for s: Array in series:
 		pl.set_spawn(Transform3D(Basis(), p0 + Vector3(0, 0.4, 0) - mejor * 8.0), mejor)
 		pl.respawn()
@@ -48,5 +47,5 @@ func _ready() -> void:
 		while not a.libre() and f < 60 * 12:
 			await get_tree().physics_frame
 			f += 1
-		print("%s → %s  | %.1f s, %.1f m, caídas %d, estado %s" % [str(s[1]), str(a.hechos), f / 60.0, z0.distance_to(pl.global_position), a.caidas - c0, PlayerController.State.keys()[pl.state]])
+		print("%s → %s  | %.1f s, %.1f m, caídas %d, estado %s" % [str(s), str(a.hechos), f / 60.0, z0.distance_to(pl.global_position), a.caidas - c0, PlayerController.State.keys()[pl.state]])
 	get_tree().quit()
