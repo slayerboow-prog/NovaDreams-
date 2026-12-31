@@ -82,8 +82,8 @@ func mando(i: InputIntent, _x: int) -> void:
 			if _f == 1:
 				i.jump_pressed = true
 			i.jump_held = _f < 16
-			if en_aire and not _st.has("pedido"):
-				_st["pedido"] = true
+			if en_aire and int(_st.get("pedido", 0)) < (3 if que == "webster" else 1):
+				_st["pedido"] = int(_st.get("pedido", 0)) + 1
 				i.flick = Vector2(0, 1) if que == "webster" else (Vector2(0, -1) if que == "gainer" else Vector2(1, 0))
 			if en_aire:
 				i.tuck = true
@@ -134,10 +134,12 @@ func mando(i: InputIntent, _x: int) -> void:
 						_st["doble_f"] = _f + 4
 					else:
 						i.skill_request = nx
+					if q.is_empty():
+						_st.aire = false                 # lo último acaba de pedirse: falta que vuele y caiga
 				elif bool(_st.doble) and _f == int(_st.get("doble_f", -1)) and pl.state == S.SKILL:
 					i.flip_press = -2
 					_st.doble = false
-				elif q.is_empty() and not bool(_st.aire) and pl.state == S.GROUND and _t > 1.2 and not _st.has("vuela"):
+				elif q.is_empty() and not bool(_st.aire) and pl.state == S.GROUND and _t > 2.6:
 					_sig()                               # la cadena no tenía mortal final: acabó en el suelo
 					return
 			if _t > 7.0:
@@ -145,9 +147,12 @@ func mando(i: InputIntent, _x: int) -> void:
 		"cork", "mariposa":
 			i.move = adelante
 			i.sprint = true
+			i.stick_twist = true
 			if _f == 1:
-				if que == "cork":
+				if que == "cork":                        # CORK + SALTO con el gesto atrás
 					i.cork_request = true
+					i.jump_pressed = true
+					i.flick = Vector2(0, -1)
 				else:
 					i.butterfly_request = true
 			if posado or _t > 3.5:
