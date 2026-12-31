@@ -293,7 +293,9 @@ func _cita() -> void:
 	var c := CanvasLayer.new()
 	c.layer = 60
 	var l := Label.new()
-	l.text = "© OpenStreetMap contributors · %s · Poly Haven" % ("ICGC" if distrito.man.has("mar") else "IGN")
+	var fu := String(distrito.man.get("atribucion", ""))      # de quién es cada dato de este mapa
+	var icgc: bool = fu.contains("Cartogr") or distrito.man.has("mar") and not fu.contains("PNOA") or distrito.man.has("cota_mapa") and not fu.contains("PNOA")
+	l.text = "© OpenStreetMap contributors · %s%s · Poly Haven" % ["ICGC" if icgc else "IGN", " · Catastro" if fu.contains("Catastro") else ""]
 	l.add_theme_font_size_override("font_size", 8)
 	l.modulate.a = 0.35
 	l.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)

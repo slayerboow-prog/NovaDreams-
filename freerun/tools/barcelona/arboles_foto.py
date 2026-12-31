@@ -3,6 +3,7 @@ Los apunta en el inventario de la zona. uso: arboles_foto.py zona [--mide] (comp
 import sys, json, math, numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 S=__import__('os').environ.get('TRABAJO','./'); z=sys.argv[1]; o=np.load(S+f'orto_{z}.npz'); a=np.load(S+f'alt_{z}.npz'); la1,lo0=float(o['lat1']),float(o['lon0']); H,W=o['im'].shape[:2]; dla,dlo=float(o['dla']),float(o['dlo']); MY,MX=111200,83300
+SL=bool(__import__('os').environ.get('SIN_LASER'))      # fuera de Cataluña no hay láser: copas solo por color y sombra
 mh,mw=int(H*dla*MY/.5),int(W*dlo*MX/.5)      # rejilla de medio metro
 R=np.asarray(Image.fromarray(o['im']).resize((mw,mh),Image.BOX)).astype(float); h=np.asarray(Image.fromarray(a['h']).resize((mw,mh),Image.BILINEAR)); px=lambda la,lo:((lo-lo0)*MX/.5,(la1-la)*MY/.5)
 d=json.load(open(S+f'osm/{z}_l.json')); d=d.get('elements',d); T=lambda e:e.get('tags',{}); ed=Image.new('L',(mw,mh),0); q=ImageDraw.Draw(ed)
@@ -11,9 +12,17 @@ for e in d:
     if 'building' in T(e) or 'building:part' in T(e):
         for g in anillos(e):
             if len(g)>2: q.polygon([px(p['lat'],p['lon']) for p in g],fill=255)
-ed=np.asarray(ed.filter(ImageFilter.MaxFilter(5)))>0; s=R.sum(2)+1; verde=(R[...,1]/s>.352)&(2*R[...,1]-R[...,0]-R[...,2]>6); copa=(R[...,1]>R[...,0]*.90)&(R[...,1]>R[...,2]*1.05)&(s<430)&(h>2.2)&(h<28)&~ed
+ed=np.asarray(ed.filter(ImageFilter.MaxFilter(5)))>0; s=R.sum(2)+1; verde=(R[...,1]/s>.352)&(2*R[...,1]-R[...,0]-R[...,2]>6); copa=(R[...,1]>R[...,0]*.90)&(R[...,1]>R[...,2]*1.05)&(s<430)&((h>2.2)&(h<28)|SL)&~ed
 c=np.asarray(Image.fromarray((copa*255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.6))).astype(float)/255; hs=np.asarray(Image.fromarray((np.where(copa,h,0)*9).clip(0,255).astype(np.uint8)).filter(ImageFilter.BoxBlur(2))).astype(float)/9; v=c*2+hs*.12
-ys,xs=np.nonzero((c>.45)&(hs>1.6)); L=[]; oc=np.zeros((mh,mw),bool)
+if SL:                                   # verde de verdad: ni mar (sin rojo), ni sombra (azulada), ni roca
+    r0,g0,b0=(R[...,k] for k in range(3)); copa=(g0>r0*.97)&(g0>b0*float(__import__('os').environ.get('VB','1.13')))&(r0>g0*.72)&(s>95)&(s<400)&~ed
+    c=np.asarray(Image.fromarray((copa*255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.6))).astype(float)/255; hs=np.where(c>.2,4.5,0.); v=c*2
+    co=Image.new('L',(mw,mh),0); w=ImageDraw.Draw(co)      # la orilla tiene algas y rocas verdosas: a menos de 6 m de la costa, solo lo que esté en el mapa
+    for e in d:
+        if T(e).get('natural') in('coastline','water') or T(e).get('man_made') in('pier','breakwater','quay'):
+            for g in anillos(e): w.line([px(p['lat'],p['lon']) for p in g],fill=255,width=24)
+    c=np.where(np.asarray(co)>0,0,c)
+ys,xs=np.nonzero((c>(.38 if SL else .45))&(hs>1.6)); L=[]; oc=np.zeros((mh,mw),bool)
 for i in np.argsort(-v[ys,xs]):      # de la copa más clara a la menos, sin repetir dentro de la misma copa (5,5 a 10 m según su altura)
     y,x=ys[i],xs[i]
     if oc[y,x]: continue

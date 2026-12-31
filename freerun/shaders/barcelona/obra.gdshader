@@ -76,6 +76,7 @@ void fragment() {
 		vec2 g = wp.xz / 0.40; vec2 f = fract(g) - 0.5; vec2 h = abs(f);
 		float e = step(h.x + h.y, 0.32); float r = step(length(f), 0.14); float b = step(0.47, max(h.x, h.y)); float es = step(0.78, h.x + h.y);
 		c = mix(vec3(0.80, 0.74, 0.62), vec3(0.42, 0.16, 0.12), e); c = mix(c, vec3(0.86, 0.78, 0.55), r); c = mix(c, vec3(0.16, 0.28, 0.34), es); c = mix(c, c * 0.6, b) * (0.8 + 0.4 * r2);
+		c = mix(c, vec3(0.50, 0.40, 0.33), smoothstep(0.25, 0.9, fwidth(g.x) + fwidth(g.y))) * 0.42;      // de lejos el dibujo no cabe en un píxel: su color medio, no puntos; y está bajo techo
 	}
 	if (lejos > 0.5 && a.y < 0.5) {         // fachada pintada de los edificios lejanos: hueco con marco, cristal que refleja el cielo, persiana a medio bajar, balcón de hierro e imposta
 		float dl = max(siempre, smoothstep(lejos_d.x, lejos_d.y, length(VERTEX)));
@@ -125,8 +126,10 @@ void fragment() {
 	float cv = sol_fijo > 0.5 ? mix(0.55, 1.0, so.y) : a.y < 0.5 ? cielo_pared(wp, wn) : (wn.y > 0.5 ? cielo_suelo(wp) : 0.55);
 	if (a.y < 0.5 && metal < 0.3) { c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.86); }      // ocres apagados, no pintura nueva
 	if (a.y < 0.5 && metal < 0.3) { float lu = dot(c, vec3(0.3, 0.6, 0.1)); c *= mix(1.0, tope / max(lu, tope), 0.75); }      // tope de claridad: un revoco blanco al sol no debe quemarse
+	if (a.y > 0.5 && metal < 0.3) { float lu = dot(c, vec3(0.3, 0.6, 0.1)); c *= mix(1.0, 0.34 / max(lu, 0.34), 0.8); }      // y una azotea clara al sol, tampoco
 	c *= mix(1.0, ao, 0.55);
-	AO = clamp(ao * cv, 0.0, 1.0); AO_LIGHT_AFFECT = 0.22;
+	AO = clamp(ao * cv, 0.46, 1.0);      // en la sombra de una calle estrecha sigue entrando luz del cielo: nunca negro
+	 AO_LIGHT_AFFECT = 0.22;
 	vec3 N = normalize(wn + (T * nn.x + B * nn.y) * bump);
 	NORMAL = normalize((VIEW_MATRIX * vec4(N, 0.0)).xyz);
 	ALBEDO = c;

@@ -74,5 +74,6 @@ void fragment() {
 	ALBEDO = c * mix(1.0, ao, 0.5); AO = clamp(ao * cielo_suelo(wp), 0.0, 1.0); AO_LIGHT_AFFECT = 0.2; ROUGHNESS = mix(clamp(n.z * 0.75, 0.35, 0.9), 0.07 + 0.16 * smoothstep(3.0, 30.0, d), agua); SPECULAR = mix(0.5, 0.06, tapa) * moja; v_f0 = 0.16 * SPECULAR * SPECULAR;
 	if (sol_fijo > 0.5) { vec2 so = enm ? sol_q(qm, max(hm, 0.0)) : vec2(1.0); v_sol = so.x; AO *= mix(0.55, 1.0, so.y); } else { v_sol = 1.0; }
 	NORMAL = normalize((VIEW_MATRIX * vec4(N, 0.0)).xyz);
+	AO = max(AO, 0.52);      // acera a la sombra, no negra
 	EMISSION = c * li * 1.25 + re * (fr * 1.7 + 0.05) * moja + vec3(0.045, 0.040, 0.050) * tapa * fr * moja + li * fr * 0.25 * tapa * moja;
 }
