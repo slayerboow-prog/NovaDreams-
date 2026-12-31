@@ -657,7 +657,7 @@ func _place_camera(dt: float) -> void:
 			var ra := _damp_f(_raise, maxf(_raise, need_raise) if need_raise >= 0.0 else need_raise, _raise_vel, 0.10, dt)
 			_raise = ra[0]; _raise_vel = ra[1]
 		var des := swing * (1.0 - exp(-8.0 * dt))
-		yaw += swing if dt <= 0.0 else clampf(des, -1.2 * dt, 1.2 * dt)   # (la posición barre rápido hasta allí, abajo)
+		yaw += swing if dt <= 0.0 else clampf(des, -3.0 * dt, 3.0 * dt)   # (la posición barre rápido hasta allí, abajo)
 	else:
 		var rr := _damp_f(_raise, need_raise, _raise_vel, 0.18 if need_raise > _raise else 0.8, dt)
 		_raise = rr[0]; _raise_vel = rr[1]
