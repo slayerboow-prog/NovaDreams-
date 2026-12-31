@@ -101,7 +101,7 @@ func setup(g: Node) -> void:
 	telefono = TelefonoHolo.new()
 	telefono.name = "Telefono"
 	add_child(telefono)
-	move_child(telefono, touch.get_index())      # por encima del marcador, por debajo de los mandos
+	move_child(telefono, hud.get_index() + 1)      # por encima del marcador y por debajo de los mandos, también en móvil (donde lo que se ve de ellos es su imagen)
 	telefono.setup(g)
 	touch.holo = telefono
 	_build_rotate_overlay()

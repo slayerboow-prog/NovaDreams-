@@ -2041,7 +2041,7 @@ func menu_button_at(p: Vector2) -> int:
 		return MENU_TOGGLE
 	if not menu_open:
 		return -1
-	if holo and holo.con_cuerpo:      # las opciones son las del panel, y mientras sale todavía no hay ninguna
+	if holo and (holo.con_cuerpo or holo.espera):      # las opciones son las del panel, y mientras sale todavía no hay ninguna
 		var f := holo.fila_en(p)
 		return MENU_TOGGLE if f == TelefonoHolo.SALIR else f
 	for i in MENU_BTNS.size():
