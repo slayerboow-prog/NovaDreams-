@@ -259,6 +259,8 @@ func _process_modification() -> void:
 	_emo = _emo.lerp(_emo_meta, 1.0 - exp(-dt * 5.0))
 	_emo_cab = _emo_cab.lerp(_emo_cab_meta, 1.0 - exp(-dt * 4.0))
 	_emo_ojo = lerpf(_emo_ojo, _emo_ojo_meta, 1.0 - exp(-dt * 7.0))
+	_emo2 = _emo2.lerp(_emo2_meta, 1.0 - exp(-dt * 5.0))
+	var abre_ojo := clampf(-_emo_ojo / 0.09, 0.0, 1.4) * (1.0 - parpadeo)
 	var emo_f := PackedFloat32Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 	if captura.is_empty() and _emo.length_squared() > 0.00001:
 		var con_m := con_musculos and gesto_fijo == null      # con músculos la mandíbula la abre la expresión, y la sonrisa pide menos (si no, la boca se rasga)
@@ -334,6 +336,8 @@ func _process_modification() -> void:
 			m.set_shader_parameter("hay_cara", 0.0 if lejos else 1.0)
 			m.set_shader_parameter("parpadeo", par)
 			m.set_shader_parameter("cara", cara)
+			m.set_shader_parameter("cara2", _emo2)
+			m.set_shader_parameter("abre_ojo", abre_ojo)
 			m.set_shader_parameter("gen", gg)
 	var abre := not lejos
 	for m in _mallas:
@@ -342,7 +346,7 @@ func _process_modification() -> void:
 		_dientes.set_shader_parameter("boca", boca)
 		_dientes.set_shader_parameter("fiera", musculos.fiera if con_musculos else Vector2.ZERO)
 		_dientes.set_shader_parameter("grito", smoothstep(0.55, 0.95, float(g[0])) if con_musculos else 0.0)
-		_dientes.set_shader_parameter("risa", smoothstep(0.30, 0.80, son * 1.9))
+		_dientes.set_shader_parameter("risa", maxf(smoothstep(0.30, 0.80, son * 1.9), _emo2.w if generico else 0.0))
 		_dientes.set_shader_parameter("hueco", clampf(hueco, 0.0, 25.0))
 		_dientes.set_shader_parameter("lengua", lengua)
 	for k in 6: formas[k] -= emo_f[k]
@@ -352,30 +356,40 @@ func _process_modification() -> void:
 ## frustrado, cansado, dolor, desmayo, alivio. Fuerza 0–1,5. No pisa el habla ni el parpadeo: se suma. Devuelve false si el nombre no existe.
 const EMOCIONES := {      # [sonrisa, cejas arriba, ceño, boca abierta] · expresión de músculos y su fuerza · cabeza [cabeceo (+ abajo), giro, ladeo] · ojos (− muy abiertos, + cerrados)
 	"neutro": [Vector4(0.0, 0.0, 0.0, 0.0), "", 0.0, Vector3.ZERO, 0.0],
-	"alegre": [Vector4(0.70, 0.20, 0.0, 0.05), "sonrisa", 1.0, Vector3(-0.03, 0.0, 0.03), 0.08],
-	"feliz": [Vector4(1.05, 0.30, 0.0, 0.20), "risa", 0.55, Vector3(-0.07, 0.0, 0.05), 0.14],
-	"risa": [Vector4(1.15, 0.25, 0.0, 0.55), "risa", 1.0, Vector3(-0.30, 0.05, 0.14), 0.80],
-	"enojado": [Vector4(-0.35, -0.30, 1.0, 0.0), "rabia", 1.0, Vector3(0.10, 0.0, 0.0), 0.14],
-	"furia": [Vector4(-0.20, -0.30, 1.0, 1.0), "grito_a", 0.9, Vector3(0.04, 0.0, 0.0), 0.30],
-	"triste": [Vector4(-0.50, 0.75, 0.50, 0.0), "tristeza", 1.35, Vector3(0.30, 0.05, 0.06), 0.38],
-	"muy_triste": [Vector4(-0.60, 0.85, 0.60, 0.0), "tristeza", 1.5, Vector3(0.44, 0.06, 0.08), 0.62],
-	"sorprendido": [Vector4(0.0, 1.30, 0.0, 0.55), "sorpresa", 1.0, Vector3(-0.08, 0.0, 0.0), -0.09],
-	"atonito": [Vector4(0.0, 1.40, 0.0, 0.90), "sorpresa", 1.3, Vector3(-0.05, 0.0, 0.0), -0.09],
-	"con_miedo": [Vector4(-0.20, 1.15, 0.45, 0.36), "miedo", 1.3, Vector3(-0.06, 0.10, -0.05), -0.09],
-	"terror": [Vector4(-0.10, 1.40, 0.30, 1.0), "miedo", 1.5, Vector3(-0.12, 0.0, 0.0), -0.09],
+	"alegre": [Vector4(0.80, 0.20, 0.0, 0.10), "sonrisa", 1.0, Vector3(-0.03, 0.0, 0.03), 0.08],
+	"feliz": [Vector4(1.10, 0.30, 0.0, 0.34), "risa", 0.55, Vector3(-0.07, 0.0, 0.05), 0.14],
+	"risa": [Vector4(1.20, 0.25, 0.0, 0.72), "risa", 1.0, Vector3(-0.30, 0.05, 0.14), 0.80],
+	"enojado": [Vector4(-0.2, -0.30, 1.0, 0.0), "rabia", 1.0, Vector3(0.10, 0.0, 0.0), 0.14],
+	"furia": [Vector4(0.0, -0.30, 1.0, 0.95), "grito_a", 0.9, Vector3(0.04, 0.0, 0.0), 0.30],
+	"triste": [Vector4(0.0, 0.10, 0.35, 0.0), "tristeza", 1.35, Vector3(0.30, 0.05, 0.06), 0.38],
+	"muy_triste": [Vector4(0.0, 0.10, 0.45, 0.10), "tristeza", 1.5, Vector3(0.44, 0.06, 0.08), 0.62],
+	"sorprendido": [Vector4(0.0, 1.40, 0.0, 0.62), "sorpresa", 1.0, Vector3(-0.08, 0.0, 0.0), -0.09],
+	"atonito": [Vector4(0.0, 1.40, 0.0, 0.90), "sorpresa", 1.3, Vector3(-0.05, 0.0, 0.0), -0.125],
+	"con_miedo": [Vector4(0.0, 0.70, 0.30, 0.42), "miedo", 1.3, Vector3(-0.06, 0.10, -0.05), -0.09],
+	"terror": [Vector4(0.0, 0.90, 0.20, 1.0), "miedo", 1.5, Vector3(-0.12, 0.0, 0.0), -0.125],
 	"determinado": [Vector4(0.0, -0.20, 0.90, 0.0), "concentrado", 1.1, Vector3(0.22, 0.0, 0.0), 0.14],
 	"confiado": [Vector4(0.30, 0.10, 0.0, 0.0), "sonrisa", 0.45, Vector3(-0.22, 0.0, 0.0), 0.20],
 	"soberbio": [Vector4(-0.10, 0.35, 0.10, 0.0), "desprecio", 1.3, Vector3(-0.30, 0.06, 0.0), 0.32],
-	"confundido": [Vector4(-0.15, 0.55, 0.65, 0.0), "duda", 1.3, Vector3(0.0, 0.05, 0.14), 0.08],
+	"confundido": [Vector4(0.0, 0.35, 0.45, 0.06), "duda", 1.3, Vector3(0.0, 0.05, 0.14), 0.08],
 	"pensativo": [Vector4(-0.10, 0.20, 0.55, 0.0), "duda", 0.9, Vector3(0.12, 0.14, 0.10), 0.18],
 	"sospechoso": [Vector4(-0.20, 0.0, 0.80, 0.0), "duda", 1.1, Vector3(0.06, 0.24, 0.0), 0.34],
 	"avergonzado": [Vector4(-0.15, 0.30, 0.20, 0.0), "tristeza", 0.7, Vector3(0.46, 0.0, 0.0), 0.55],
 	"timido": [Vector4(0.18, 0.30, 0.0, 0.0), "tristeza", 0.4, Vector3(0.38, 0.20, 0.06), 0.42],
-	"frustrado": [Vector4(-0.30, 0.0, 0.95, 0.0), "dolor", 0.7, Vector3(0.36, 0.0, 0.10), 0.85],
+	"frustrado": [Vector4(0.0, 0.0, 0.95, 0.10), "dolor", 0.7, Vector3(0.36, 0.0, 0.10), 0.85],
 	"cansado": [Vector4(-0.10, 0.20, 0.10, 0.14), "alivio", 0.8, Vector3(0.10, 0.0, 0.16), 0.58],
-	"dolor": [Vector4(-0.25, 0.0, 1.0, 0.32), "dolor", 1.2, Vector3(0.12, 0.0, 0.10), 0.78],
+	"dolor": [Vector4(0.25, 0.0, 1.0, 0.40), "dolor", 1.2, Vector3(0.12, 0.0, 0.10), 0.78],
 	"desmayo": [Vector4(0.0, 0.30, 0.0, 0.28), "alivio", 0.6, Vector3(-0.36, 0.0, 0.18), 0.95],
 	"alivio": [Vector4(0.50, 0.45, 0.0, 0.14), "alivio", 1.3, Vector3(-0.05, 0.0, 0.06), 0.28]}
+const EMO2 := {      # atleta común: [comisuras abajo, cejas arriba por dentro, una ceja arriba y otra abajo, labio de arriba sube]
+	"alegre": Vector4(0.0, 0.0, 0.0, 0.45), "feliz": Vector4(0.0, 0.0, 0.0, 0.95), "risa": Vector4(0.0, 0.0, 0.0, 1.0),
+	"enojado": Vector4(0.75, 0.0, 0.0, 0.35), "furia": Vector4(0.25, 0.0, 0.0, 1.0),
+	"triste": Vector4(1.0, 0.95, 0.0, 0.0), "muy_triste": Vector4(1.2, 1.15, 0.0, 0.0),
+	"sorprendido": Vector4(0.0, 0.30, 0.0, 0.0), "atonito": Vector4(0.10, 0.35, 0.0, 0.0),
+	"con_miedo": Vector4(0.55, 1.0, 0.0, 0.25), "terror": Vector4(0.50, 1.15, 0.0, 0.55),
+	"determinado": Vector4(0.35, 0.0, 0.0, 0.0), "confiado": Vector4(0.0, 0.0, 0.45, 0.15), "soberbio": Vector4(0.55, 0.0, 0.75, 0.0),
+	"confundido": Vector4(0.30, 0.25, 1.0, 0.0), "pensativo": Vector4(0.25, 0.0, 0.55, 0.0), "sospechoso": Vector4(0.45, 0.0, 0.90, 0.0),
+	"avergonzado": Vector4(0.40, 0.75, 0.0, 0.0), "timido": Vector4(0.0, 0.60, 0.0, 0.0), "frustrado": Vector4(0.90, 0.20, 0.0, 0.40),
+	"cansado": Vector4(0.50, 0.55, 0.0, 0.0), "dolor": Vector4(0.60, 0.50, 0.0, 0.95), "desmayo": Vector4(0.20, 0.30, 0.0, 0.0), "alivio": Vector4(0.0, 0.35, 0.0, 0.20)}
 const EMO_ALIAS := {"alegria": "feliz", "sorpresa": "sorprendido", "miedo": "con_miedo", "enfado": "enojado", "tristeza": "triste", "duda": "confundido", "determinacion": "determinado"}
 var _emo_cab := Vector3.ZERO
 var _emo_cab_meta := Vector3.ZERO
@@ -384,6 +398,8 @@ var _emo_ojo_meta := 0.0
 var _emo_mus := ""
 var _emo_mf := 0.0
 var _emo := Vector4.ZERO
+var _emo2 := Vector4.ZERO           # atleta común: comisuras abajo · cejas arriba por dentro · ceja suelta · labio de arriba (enseña dientes)
+var _emo2_meta := Vector4.ZERO
 var _emo_meta := Vector4.ZERO
 func emocion(nombre: String, fuerza := 1.0) -> bool:
 	nombre = String(EMO_ALIAS.get(nombre, nombre))
@@ -392,6 +408,7 @@ func emocion(nombre: String, fuerza := 1.0) -> bool:
 	var f := clampf(fuerza, 0.0, 1.5)
 	_emo_meta = (EMOCIONES[nombre][0] as Vector4) * f
 	_emo_mus = String(EMOCIONES[nombre][1])
+	_emo2_meta = (EMO2.get(nombre, Vector4.ZERO) as Vector4) * minf(f, 1.25)
 	_emo_mf = float(EMOCIONES[nombre][2]) * f
 	_emo_cab_meta = (EMOCIONES[nombre][3] as Vector3) * minf(f, 1.2)
 	_emo_ojo_meta = float(EMOCIONES[nombre][4]) * minf(f, 1.2) * (0.6 if con_musculos else 1.0)      # con músculos parte del párpado ya lo lleva la expresión
