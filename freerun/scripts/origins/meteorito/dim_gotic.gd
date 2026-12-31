@@ -114,6 +114,8 @@ func cercano(p: Vector3) -> Dictionary:
 	return mejor
 
 ## Desde dónde se ve el barrio en la presentación: [de, a, mira], en metros a la derecha, arriba y por detrás de la salida
+var eventos: EventosCiudad              # tras el capítulo: la gente, los sucesos y lo que toca de la historia
+
 func vista_presentacion() -> Array:
 	return [Vector3(-70.0, 95.0, 130.0), Vector3(-30.0, 58.0, 70.0), Vector3(0.0, 8.0, -90.0)]
 
@@ -613,6 +615,14 @@ func vive(_dt: float, _p: Vector3, run: SaltoRun) -> void:
 					run.hud.objective("A SALVO", nota())
 					run.son("a_salvo", ["chime", 0.9, 0.9])
 					pe.rueda("g1_final", [pe.dos(3.0, 35.0, 1.0, 3.6, 0.5), pe.espaldas(5.0, [24.0, 16.0], 3.0, 3.0, 60.0, 14.0).merged({"son": "completado"})], func() -> void: run.termina())
+			7:
+				# capítulo hecho: no se sale a ningún menú. La ciudad queda libre, con su gente, sus sucesos y el capítulo siguiente
+				if run._hecho and eventos == null and not run.charla.hablando():
+					acto = 8
+					eventos = EventosCiudad.monta(run, distrito)
+					if eventos:
+						eventos.capitulos = CapitulosCiudad.monta(eventos)
+					run.hud.objective("BARCELONA", "Ciudad libre. El siguiente capítulo espera bajo la luz dorada")
 	if not _montado:
 		_montado = true
 		distrito.monta(run.player)

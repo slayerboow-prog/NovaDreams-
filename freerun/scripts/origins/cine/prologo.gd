@@ -154,7 +154,7 @@ func _empieza() -> void:
 		_negro_a = 1.0
 		P.append({"dura": 0.5, "de": arriba})
 	# el cartel del capítulo, sobre negro; y se abre a la misión
-	P.append({"dura": 5.2, "de": arriba, "son": "titulo", "hace": _cartel.bind(String(cap[0]), String(cap[1]), String(cap[2]) if cap.size() > 2 else "", 4.8)})
+	P.append({"dura": 5.2, "de": arriba, "corte": true, "son": "titulo", "hace": _cartel.bind(String(cap[0]), String(cap[1]), String(cap[2]) if cap.size() > 2 else "", 4.8)})
 	planos = P.size()
 	run.charla.en_off = entero
 	pe.rueda(NOMBRE, P, _fin)

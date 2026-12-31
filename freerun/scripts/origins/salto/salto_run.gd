@@ -48,6 +48,7 @@ var prologo: Prologo
 var _antes := {}
 var _lado := 1.0
 var _fin_t := -1.0
+var _vuelve_t := -1.0                    # hecho el capítulo, lo que falta para volver a la ciudad (-1: no se vuelve)
 var _hecho := false
 
 func _init() -> void:
@@ -88,7 +89,11 @@ func _premio() -> Vector2i:
 	return Vector2i(MONEDAS, PX)
 
 func _despedida() -> Array:
-	return ["OTRA VEZ EN CASA", "Sal al menú cuando quieras"]
+	return ["OTRA VEZ EN CASA", "Volviendo a la ciudad…"]
+
+## Si, hecho el capítulo, hay que volver a la ciudad (las misiones que ya ocurren en ella dicen que no)
+func _vuelve_a_la_ciudad() -> bool:
+	return true
 
 ## La misión ha llegado a su final (lo dice el mundo cuando no acaba en un portal)
 func termina() -> void:
@@ -443,6 +448,12 @@ func tick(dt: float) -> void:
 		_fin_t += dt
 		if _fin_t > 2.0 and not charla.hablando() and not pelicula.activa:
 			_acaba()
+	elif _hecho and _vuelve_t >= 0.0 and not Prologo.sin_presentacion:
+		# capítulo hecho: tras el rótulo, de vuelta a la ciudad, libre, con el siguiente esperando
+		_vuelve_t += dt
+		if _vuelve_t > 7.5 and not charla.hablando() and not pelicula.activa:
+			_vuelve_t = -1.0
+			CapitulosCiudad.a_la_ciudad(game)
 
 func _mira_portal(p: Vector3) -> void:
 	if portal == null or portal.roto:
@@ -547,6 +558,8 @@ func _acaba() -> void:
 	titulo.muestra("COMPLETADO", _nombre(), "+%d MONEDAS · +%d XP" % [pr.x, pr.y] if primera else "", 5.5)
 	var dp := _despedida()
 	hud.objective(String(dp[0]), String(dp[1]))
+	if _vuelve_a_la_ciudad():
+		_vuelve_t = 0.0
 
 # ------------------------------------------------------------------ cámara de cine
 

@@ -11,6 +11,7 @@ var distrito: BcnDistrito
 var azar := RandomNumberGenerator.new()
 var turistas: Turistas
 var ladron: Ladron
+var capitulos: CapitulosCiudad         # el capítulo de la historia que toca, esperando en su sitio
 var rival: Luchador                     # el cuerpo del ladrón cuando hay que pelear: se trae al montar, no en mitad
 var robos := 0
 var ultimo_caso := ""
@@ -62,7 +63,9 @@ static func cuando_este(g: Node) -> void:
 			return
 		var r := OriginsRun.active
 		if r is BcnRun and is_instance_valid(r.root) and (r as BcnRun).distrito != null and not g.in_menu and not is_instance_valid(BcnCarga.viva):
-			monta(r, (r as BcnRun).distrito)
+			var e := monta(r, (r as BcnRun).distrito)
+			if e:
+				e.capitulos = CapitulosCiudad.monta(e)
 			break
 	n.queue_free()
 

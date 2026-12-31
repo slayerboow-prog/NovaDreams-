@@ -137,9 +137,45 @@ func _ready() -> void:
 		print(("[OK]   " if q3[1] else "[FAIL] ") + q3[0] + "  " + q3[2])
 		if q3[1]: bien += 1
 		else: mal += 1
-	BcnDistrito.noche = false
 	print("SITIOS ", d.sitios.size(), " ", JSON.stringify(d.sitios).substr(0, 1500))
 	print("LLEGADA ", d.llegada)
+	# hecho el capítulo, la ciudad queda libre: su gente, sus sucesos y el capítulo 2 esperando bajo la luz
+	tope = 0
+	while d.eventos == null and tope < 60 * 30:
+		tope += 1
+		await get_tree().physics_frame
+	var ev: EventosCiudad = d.eventos
+	var cap: CapitulosCiudad = ev.capitulos if ev else null
+	var libre: bool = d.acto == 8 and ev != null and is_instance_valid(ev.turistas) and cap != null and int(cap.cap.n) == 2 and not run.pelicula.activa and run._mc.is_empty() and OriginsRun.active == run
+	print(("[OK]   " if libre else "[FAIL] ") + "Hecho el capítulo no se sale: ciudad libre, con su gente y el capítulo 2 esperando  acto %d" % d.acto)
+	if libre: bien += 1
+	else: mal += 1
+	if cap != null:
+		# recién llegado a casa la marca está delante: no pregunta hasta que uno se ha alejado y vuelve
+		for i in 90: await get_tree().physics_frame
+		var callada: bool = not cap.preguntando and ev._preg.is_empty()
+		va.call(cap.sitio + Vector3(16.0, 1.0, 0.0))
+		for i in 30: await get_tree().physics_frame
+		va.call(cap.sitio + Vector3(0.6, 0.6, 0.0))
+		for i in 60: await get_tree().physics_frame
+		var pregunta: bool = cap.preguntando and String(ev._preg.get("titulo", "")).begins_with("CAPÍTULO 2")
+		ev.responde(false)
+		for i in 20: await get_tree().physics_frame
+		var no: bool = OriginsRun.active == run and ev._preg.is_empty()
+		va.call(cap.sitio + Vector3(16.0, 1.0, 0.0))
+		for i in 60 * 13: await get_tree().physics_frame      # tras un «no», deja un rato en paz
+		va.call(cap.sitio + Vector3(0.6, 0.6, 0.0))
+		for i in 60: await get_tree().physics_frame
+		var otra: bool = cap.preguntando
+		ev.responde(true)
+		for i in 240: await get_tree().physics_frame
+		var r2 := OriginsRun.active
+		var empieza: bool = r2 != run and r2 is SaltoRun and (r2 as SaltoRun)._nombre() == "EL SALTO ENTRE UNIVERSOS"
+		for q4: Array in [["La marca del capítulo no pregunta hasta que uno se aleja y vuelve", callada], ["Al llegar a la luz pregunta si empezar el capítulo 2", pregunta], ["Diciendo que no, se sigue en la ciudad", no and otra], ["Diciendo que sí, empieza «El salto entre universos»", empieza]]:
+			print(("[OK]   " if q4[1] else "[FAIL] ") + q4[0])
+			if q4[1]: bien += 1
+			else: mal += 1
+	BcnDistrito.noche = false
 	if a.has("out"):
 		RenderingServer.render_loop_enabled = true
 		for i in 6: await get_tree().process_frame

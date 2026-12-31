@@ -32,6 +32,13 @@ func _con_prologo() -> bool:
 func _primera() -> String:
 	return "k_01"
 
+func _despedida() -> Array:
+	return ["BARCELONA", "Ciudad libre. El siguiente capítulo espera bajo la luz dorada"]
+
+## Ya está en la ciudad: al acabar no hay que traerla
+func _vuelve_a_la_ciudad() -> bool:
+	return false
+
 func _premio() -> Vector2i:
 	return Vector2i(300, 500)
 

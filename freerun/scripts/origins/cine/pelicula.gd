@@ -29,6 +29,10 @@ var _negro := 0.0
 var _gj: GestosCine           # la interpretación de quien juega
 var _gs: GestosCine           # y la de Sebas
 var _acto_j: Actuacion        # la actuación de cuerpo entero (capturas de actores) de quien juega; la de Sebas la lleva él
+const SALE := 1.1               # lo que tarda la cámara en volver a la del juego
+var _sale_t := -1.0             # volviendo a la cámara del juego (-1: no)
+var _sale_de := Transform3D.IDENTITY
+var _sale_fov := 50.0
 var _capt := false            # hay una captura puesta
 
 static func campo(mm: float) -> float:
@@ -164,6 +168,14 @@ func _sig() -> void:
 	_t = 0.0
 	_cov = {}
 	if _k >= _planos.size():
+		# la escena ha acabado: en vez de cortar, la cámara vuela hasta ponerse donde la del juego (salvo que el último plano pida corte)
+		var ultimo: Dictionary = _planos[_planos.size() - 1] if not _planos.is_empty() else {}
+		if _sale_t < 0.0 and not bool(ultimo.get("corte", false)) and _negro < 0.5 and run._cine and is_instance_valid(run.cine):
+			_sale_t = 0.0
+			_sale_de = run.cine.global_transform
+			_sale_fov = run.cine.fov
+			run.game.camera.snap()
+			return
 		_acaba(false)
 		return
 	rodadas[nombre] = _k + 1
@@ -193,6 +205,9 @@ func _vale(v: Variant) -> Array:
 func salta() -> void:
 	if not activa:
 		return
+	if _sale_t >= 0.0:                      # ya estaba acabando: se acaba
+		_acaba(false)
+		return
 	# lo que los planos que faltan iban a hacer, se hace; lo que iban a decir, se da por dicho
 	for i in range(_k + 1, _planos.size()):
 		var p: Dictionary = _planos[i]
@@ -210,6 +225,7 @@ func salta() -> void:
 
 func _acaba(cortada: bool) -> void:
 	activa = false
+	_sale_t = -1.0
 	_fuera_actores()
 	Engine.time_scale = 1.0
 	_saltar.visible = false
@@ -230,12 +246,23 @@ func _acaba(cortada: bool) -> void:
 
 func tick(dt: float) -> void:
 	var real := dt / maxf(Engine.time_scale, 0.05)
-	_bandas = move_toward(_bandas, 1.0 if activa else 0.0, real * (2.4 if activa else 1.6))
+	_bandas = move_toward(_bandas, 1.0 if activa and _sale_t < 0.0 else 0.0, real * (2.4 if activa and _sale_t < 0.0 else 1.6))
 	_negro = move_toward(_negro, 0.0, real * 1.2)
 	queue_redraw()
 	if not activa:
 		return
 	_vida += real
+	if _sale_t >= 0.0:
+		# de la escena al juego, de un tirón: la cámara de cine va hasta donde espera la del juego y entonces se cambia
+		_sale_t += real
+		_saltar.visible = false
+		var u := smoothstep(0.0, 1.0, clampf(_sale_t / SALE, 0.0, 1.0))
+		var meta: Camera3D = run.game.camera.cam
+		run.cine.global_transform = _sale_de.interpolate_with(meta.global_transform, u)
+		run.cine.fov = lerpf(_sale_fov, meta.fov, u)
+		if _sale_t >= SALE:
+			_acaba(false)
+		return
 	_saltar.visible = _vida > 1.0
 	var p: Dictionary = _planos[_k]
 	_t += real
