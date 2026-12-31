@@ -6,7 +6,7 @@ extends Node3D
 
 const FICHERO := "res://assets/barcelona/bocas.json"
 const MEDIDA := Vector3(3.6, 3.1, 3.4)
-const NOMBRES := {"": "El Gòtic", "sagrada_f": "Sagrada Família", "arc": "Arc de Triomf", "rambla": "La Rambla", "fabra": "Fabra i Puig", "macba": "El MACBA", "forum": "El Fòrum"}
+const NOMBRES := {"centro": "El centro", "": "El Gòtic", "sagrada_f": "Sagrada Família", "arc": "Arc de Triomf", "rambla": "La Rambla", "fabra": "Fabra i Puig", "macba": "El MACBA", "forum": "El Fòrum"}
 
 var run: BcnRun
 var donde := ""

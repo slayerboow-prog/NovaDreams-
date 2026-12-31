@@ -87,6 +87,22 @@ func _prepara(r: BcnRun) -> void:
 	_nota = "Leyendo las calles"
 	var ks: Array = d.sectores.duplicate()
 	var p: Vector3 = r.cp[0]
+	if d.bloques:                          # ciudad grande: primero, los bloques que rodean la salida; el resto llega mientras se juega
+		_nota = "Bajando las calles"
+		d.bloques.mira(p)
+		var t9 := Time.get_ticks_msec()
+		get_tree().paused = true               # sin suelo todavía: el atleta no se mueve
+		while is_instance_valid(d) and not d.bloques.faltan(p, 60.0).is_empty() and Time.get_ticks_msec() - t9 < 60000:
+			d.bloques.mira(p)
+			await get_tree().process_frame
+		get_tree().paused = false
+		if not is_instance_valid(d):
+			return
+		d.reparte(p, true)
+		r._go(r.cp)
+		_nota = "Leyendo las calles"
+		t0 = Time.get_ticks_msec()
+		ks = d._alrededor(p).filter(func(k): return d.esta(k))
 	ks.sort_custom(func(a, b): return d._dist(a, p) < d._dist(b, p))
 	for i in ks.size():
 		if not is_instance_valid(d) or Time.get_ticks_msec() - t0 > PLAZO_S * 600.0:

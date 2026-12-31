@@ -275,6 +275,7 @@ static func material(n: String) -> Material:
 
 static func suelta_materiales() -> void:
 	_mats.clear()
+	_mats_b.clear()
 	_piezas.clear()
 
 func monta(quien: Node3D) -> void:
@@ -283,14 +284,23 @@ func monta(quien: Node3D) -> void:
 	man = _json(lugar + "distrito.json")
 	var juntos := {}
 	_mapa = Vector3(man.mapa[0], man.mapa[1], man.mapa[2])
+	por_bloque = int(man.get("por_bloque", 0))
+	if por_bloque > 0:
+		var lb := float(man.sector_m) * por_bloque
+		var mg := float(man.get("margen_mapa", 24.0))
+		_mapa_b = func(b: Vector2i): return Vector3(b.x * lb - mg, b.y * lb - mg, lb + mg * 2.0)
 	for s in man.sectores:
 		var k := Vector2i(int(s[0]), int(s[1]))
 		sectores.append(k)
+		_son[k] = true
 		for q in man.get("sitios", []):
 			if String(q.nombre).contains("Catedral") and _dist(k, Vector3(q.x, 0, q.z)) < 45.0:
 				_monu[k] = true
 		# lo lejano va unido en una malla por material (tools/barcelona/junta_bases.gd): muchas menos órdenes de dibujo
 		var f := lugar + "j_base.scn"
+		var bq := BcnBloques.de(k, por_bloque) if por_bloque > 0 else Vector2i.ZERO
+		if por_bloque > 0:
+			f = lugar + "j_%d_%d.scn" % [bq.x, bq.y]
 		if juntos.has(f):
 			continue
 		if ResourceLoader.exists(f):
@@ -301,8 +311,18 @@ func monta(quien: Node3D) -> void:
 			var n: Node3D = (load(f) as PackedScene).instantiate()
 			add_child(n)
 			_viste(n)
+			if por_bloque > 0:
+				_bases[bq] = n
 			if not Settings.is_mobile():      # calcular qué tapa a qué cuesta más en el móvil que dibujarlo
 				_oculta(n)
+	if por_bloque > 0:
+		bloques = BcnBloques.new()
+		add_child(bloques)
+		bloques.monta(self)
+		bloques.listo.connect(_llega)
+		for b: Vector2i in bloques.listos:
+			if not Settings.is_mobile():
+				_llega(b)
 	var fo: Node3D = (load(_ruta("s_f_f_base")) as PackedScene).instantiate()
 	add_child(fo)
 	_viste(fo)
@@ -326,16 +346,82 @@ func monta(quien: Node3D) -> void:
 					pieza(nom + "_l")
 	_limites()
 
+## --- ciudad grande por bloques (ver bcn_bloques.gd). En los barrios pequeños por_bloque es 0 y todo sigue igual
+var por_bloque := 0
+var bloques: BcnBloques
+var _bases := {}                         # bloque -> nodo con sus edificios (siempre a la vista)
+static var _mats_b := {}                 # bloque -> {material -> copia con los mapas de luz de ese bloque}
+
+func zona() -> String:
+	return lugar.trim_prefix(DIR).trim_suffix("/")
+
+func esta(k: Vector2i) -> bool:
+	return bloques == null or bloques.esta(k)
+
+## El mismo material con los mapas (luz, focos, alturas y sol) de su bloque: cada uno cubre 256 m a buena resolución
+static func material_de(n: String, b: Vector2i) -> Material:
+	var m := material(n)
+	if not (m is ShaderMaterial) or (m as ShaderMaterial).get_shader_parameter("m_alto") == null:
+		return m
+	var t: Dictionary = _mats_b.get_or_add(b, {})
+	if not t.has(n):
+		var pre := lugar + "b_%d_%d_" % [b.x, b.y]
+		if not ResourceLoader.exists(pre + "alto.png"):
+			return m
+		var c := m.duplicate() as ShaderMaterial
+		c.set_shader_parameter("mapa", _mapa_b.call(b))
+		for q: String in ["luz", "focos", "alto"]:
+			c.set_shader_parameter("m_" + q, load(pre + q + ".png"))
+		if sol_fijo and ResourceLoader.exists(pre + "sol.png"):
+			c.set_shader_parameter("m_sol", load(pre + "sol.png"))
+		t[n] = c
+	return t[n]
+
+static var _mapa_b := Callable()
+
+func _llega(b: Vector2i) -> void:
+	if _bases.has(b) and is_instance_valid(_bases[b]):
+		_viste(_bases[b], b)
+
+## Su paquete ya no está: lo que quedaba guardado de él, fuera
+func olvida(b: Vector2i) -> void:
+	if _bases.has(b) and is_instance_valid(_bases[b]):
+		_viste(_bases[b])
+	_mats_b.erase(b)
+	for k: Vector2i in _fdet_c.keys():
+		if BcnBloques.de(k, por_bloque) == b:
+			_guardados.erase(_fdet_c[k])
+			_fdet_c.erase(k)
+			_hay_det.erase(k)
+			_datos.erase(k)
+
+## Los sectores que pueden importar alrededor de p: los cercanos y los que ya están puestos (con cientos de sectores no se miran todos)
+func _alrededor(p: Vector3) -> Array:
+	if por_bloque == 0:
+		return sectores
+	var l := float(man.sector_m)
+	var c := Vector2i(floori(p.x / l), floori(p.z / l))
+	var v := {}
+	for x in range(c.x - 3, c.x + 4):
+		for z in range(c.y - 3, c.y + 4):
+			if _son.has(Vector2i(x, z)):
+				v[Vector2i(x, z)] = true
+	for q: Dictionary in [cuerpos, _montando, detalle]:
+		for k: Vector2i in q:
+			v[k] = true
+	return v.keys()
+var _son := {}
+
 ## Se empieza en la plaza, delante de la portada de la Catedral
 func salida() -> Array:
 	var s: Array = man.salida
 	return [Vector3(s[0], s[2] + 0.2, s[1]), Vector3(s[3], 0, s[4]).normalized()]
 
-func _viste(raiz: Node) -> void:
+func _viste(raiz: Node, b = null) -> void:
 	for mi: MeshInstance3D in raiz.find_children("*", "MeshInstance3D", true, false):
 		for i in mi.mesh.get_surface_count():
 			var m := mi.mesh.surface_get_material(i)
-			mi.set_surface_override_material(i, material(m.resource_name if m else "piedra"))
+			mi.set_surface_override_material(i, material_de(m.resource_name if m else "piedra", b) if b != null else material(m.resource_name if m else "piedra"))
 		var movil := Settings.is_mobile()
 		var n := String(mi.name)
 		if sol_fijo:
@@ -417,7 +503,11 @@ func _fdet(k: Vector2i) -> String:
 func reparte(p: Vector3, ya := false) -> void:
 	if ya:
 		_espera = Engine.get_physics_frames() + 20     # reaparición lejos: el atleta tarda en llegar y no hay que soltar lo recién pedido
-	for k in sectores:
+	if bloques:
+		bloques.mira(p)
+	for k: Vector2i in _alrededor(p):
+		if not esta(k):
+			continue
 		var d := _dist(k, p)
 		if d < CHOQUE and not cuerpos.has(k):
 			if ya or d < 12.0:
@@ -579,7 +669,7 @@ func _pon(k: Vector2i, ps: PackedScene, ya := true) -> void:
 	if ps:
 		_guarda(_fdet(k), ps)
 	if n:
-		_viste(n)
+		_viste(n, BcnBloques.de(k, por_bloque) if por_bloque > 0 else null)
 		if _movil and _monu.has(k):
 			for mi: MeshInstance3D in n.find_children("*detalle*", "MeshInstance3D", true, false):
 				mi.visibility_range_end = 190.0

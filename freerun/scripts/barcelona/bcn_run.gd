@@ -50,7 +50,7 @@ static func entrar(g: Node, donde := "") -> BcnRun:
 	g.flow.reset()
 	if donde == "forum":
 		g.env.environment.fog_density *= 0.45      # sitio abierto: se ve el mar y la sierra
-	CameraRig.far_dist = 500.0 if donde == "" else 1700.0
+	CameraRig.far_dist = 500.0 if donde == "" else 2600.0 if c.distrito.por_bloque > 0 else 1700.0
 	if not (c.distrito.man.secretos as Dictionary).is_empty():
 		c.secretos = BcnSecretos.new()
 		c.root.add_child(c.secretos)
@@ -88,6 +88,11 @@ static func entrar(g: Node, donde := "") -> BcnRun:
 	g._prewarm_shaders.call_deferred()
 	return c
 
+## Los trozos sueltos del casco antiguo (Gòtic, Rambla y MACBA) son ahora una sola ciudad: el centro entero, sin paredes entre ellos
+const CENTRO_WEB := false          # true cuando los paquetes del centro estén publicados
+static func entero(donde: String) -> String:
+	return "centro" if donde in ["", "rambla", "macba"] and ((CENTRO_WEB and OS.has_feature("web")) or hay("centro")) else donde
+
 ## ¿Está el mapa en el juego (o ya descargado)?
 static func hay(donde: String) -> bool:
 	var b := BcnDistrito.DIR + (donde + "/" if donde != "" else "") + "s_f_f_base"
@@ -114,7 +119,7 @@ static func trae(ui: Node, donde: String, titulo: String) -> bool:
 static func suelta_paquetes(menos := "-") -> void:
 	if not OS.has_feature("web"):
 		return
-	for z: String in ["", "rambla", "fabra", "macba", "forum", "arc", "sagrada_f"]:
+	for z: String in ["", "centro", "rambla", "fabra", "macba", "forum", "arc", "sagrada_f"]:
 		var f := "/tmp/%s.pck" % _fichero(z)
 		if z != menos and FileAccess.file_exists(f):
 			DirAccess.remove_absolute(f)

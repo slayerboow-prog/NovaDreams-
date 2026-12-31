@@ -332,10 +332,11 @@ func _casco() -> void:
 func _barcelona(barrio: String, titulo: String) -> void:
 	if ui.game == null:
 		return
+	barrio = BcnRun.entero(barrio)
 	if not await BcnRun.trae(ui, barrio, titulo):
 		ui.popup("Barcelona no está disponible en este dispositivo o no se ha podido descargar. Revisa la conexión y vuelve a intentarlo.", KitUI.YEL)
 		return
-	var r := await BcnCarga.entra(ui.game, barrio, titulo, _thumb("bcn_" + (barrio if barrio != "" else "gotic")))
+	var r := await BcnCarga.entra(ui.game, barrio, titulo, _thumb("bcn_" + (barrio if barrio not in ["", "centro"] else "gotic")))
 	if r and r.bocas:
 		r.bocas.anuncia()
 
