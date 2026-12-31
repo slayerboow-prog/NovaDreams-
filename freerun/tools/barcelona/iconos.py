@@ -136,7 +136,9 @@ def pieza(D, v, nom, y):
         P_ = unary_union([q.buffer(.05) for q in tr]); P_ = max(P_.geoms, key=lambda q: q.area) if hasattr(P_, 'geoms') else P_; g.append(P_); w = list(v); w[0] = Polygon(P_.exterior).simplify(.1); b_ = np.array(w[0].exterior.coords); UNI[nom](D, w, float(np.median(D.suelo(b_[:, 0], b_[:, 1])))); return True
     if _ascensor(D, v): c = np.array(v[0].centroid.coords[0]); q = K(D, c, (1, 0), (0, 1)); q.ci('blanco', 0, 0, y-.6, y+20, 3.2, 3.2, 16, (.9,.92,.95), True, capa='real'); q.ci('hormigon', 0, 0, y+20, y+20.6, 5.2, 5.2, 16, (.8,.8,.8)); [q.ci('hierro', 0, 0, y+z-.16, y+z, 3.6, 3.6, 16, (.6,.6,.62), True, 'detalle', 'parkour') for z in np.arange(2, 20, 2.0)]; return True
     if nom == "font de la plaça d'espanya": return True      # la hace extra()
-    if D.VIALS and nom == 'casa del guarda' or v[5].get('building') == 'public' and _cerca(D, v[0], 41.41342, 2.15297, 14): _pavello(D, v, y, nom != 'casa del guarda'); return True
+    for i, (la, lo) in enumerate(PAVS):
+        if _cerca(D, v[0].centroid, la, lo, 13):       # todas las partes del pabellón se hacen de una vez, con su contorno entero
+            w = list(v); w[0] = unary_union([o[0].buffer(.05) for o in D.base0+D.alto_v if _cerca(D, o[0].centroid, la, lo, 13)]).convex_hull; _pavello(D, w, y, i == 1); return True
     if nom == 'casa milà': mila(D, v, y)
     if nom == 'palau nacional' or t.get('building:part') == 'dome':
         if any(w is not v and (w[5].get('building:part') == 'dome' or w[5].get('roof:shape') == 'dome') and w[0].area > 2*v[0].area and w[0].buffer(1).contains(v[0].centroid) for w in D.base0+D.alto_v): return True      # es la linterna de una cúpula mayor
@@ -227,16 +229,17 @@ def _chorro(D, q, y, h, i):
     """Chorro fino que se abre arriba y cae en gotas."""
     a = i*2.4; C = (.72,.84,.92); D.prisma('ambiente', 'detalle', 'agua', (q[0], y, q[1]), .05+h*.004, .035, h, 5, C)
     for k in range(5): t = a+k*1.2566; z = h*(.62+.07*(k % 3)); D.prisma('ambiente', 'detalle', 'agua', (q[0]+math.cos(t)*(.14+h*.011), y+z*.55, q[1]+math.sin(t)*(.14+h*.011)), .02, .035+h*.002, z*.42, 4, C)
+PAVS = ((41.41356, 2.15319), (41.41342, 2.15297))      # los dos pabellones de la entrada del Park Güell
 ALTO = {'arenas de barcelona': 17.0}
 SOLOS = ('torres venecianes', 'arenas de barcelona', 'monument a colom', 'torre de sant sebastià', 'torre del rellotge', "font de la plaça d'espanya", 'casa del guarda', 'casa milà')
 def nombre(D, v): return (v[5].get('name') or (D.bl[v[6]][1].get('name') if v[6] >= 0 else '') or '').lower()
 def prepara(D):
     """Antes de levantar nada: los volúmenes que se hacen a mano no llevan casetas, chimeneas ni caminos de azotea encima."""
     for v in D.base0+D.alto_v:
-        n = nombre(D, v); t = v[5]; asc = _ascensor(D, v)
+        n = nombre(D, v); t = v[5]; asc = _ascensor(D, v) or any(_cerca(D, v[0].centroid, *q, 13) for q in PAVS)
         if not (n in SOLOS or t.get('roof:shape') == 'dome' or t.get('building:part') == 'dome' or asc): continue
         if n in ALTO: v[2] = ALTO[n]
-        if asc: v[2] = 21.0
+        if _ascensor(D, v): v[2] = 21.0
         if n != 'casa milà': v[3] = 99.0
         v[9] = True
 def _ascensor(D, v): return v[0].area < 260 and _cerca(D, v[0], 41.3757525, 2.1492608, 3)      # el ascensor del mirador de Les Arenes

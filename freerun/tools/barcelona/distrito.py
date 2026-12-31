@@ -167,6 +167,7 @@ for v in base0+alto_v:
     v.append(id(v) not in MODERNOS and (d.get('building') in (MONU if not VIALS else {'cathedral','church','chapel'}) or v[5].get('building:part') in ('palace','chapel') or ('historic' in v[5] and not VIALS) or any(w in n for w in ('catedral',)+(() if VIALS else ('palau','casa de l'))+('capella','pont del','basílica de la sagrada')) or v[5].get('man_made') == 'tower'))
     v.append('catedral de la santa' in n)
 base0 = [v for v in base0 if v[0].is_valid]
+import iconos; iconos.prepara(sys.modules[__name__]) if VIALS else None      # antes de elegir obras y edificios abiertos
 # --- ENSANCHE: las manzanas se separan enteras (los edificios no cambian de forma ni de medida) hasta que cada calle mide ANCHO_CALLE veces la real
 EJES = []
 for e in E:
@@ -759,7 +760,6 @@ for v in sorted(base0, key=lambda v: -v[0].area):
     if len(AOB) < 6*FA**.75 and id(v) not in ABI and not v[9] and v[3] == 0 and 9 < v[2] < 26 and 80 < v[0].area < 520 and v[0].area/v[0].convex_hull.area > .72 and zona.buffer(-3).contains(v[0]) and all(v[0].distance(o[0]) > 45 for o in AOB):
         if sum(math.dist(a, b) for a, b in zip(*(lambda c: (c[:-1], c[1:]))(next(anillos(v[0])))) if tope(np.array([(a+b)/2+np.array([(b-a)[1], -(b-a)[0]])/math.dist(a, b)*k for k in (1.2, 4)])).max() < v[8]+1) > 7: AOB.append(v)
 for v in AOB: v[2] = max(3, int(round(v[2]/PLANTA)))*PLANTA
-import iconos; iconos.prepara(sys.modules[__name__]) if VIALS else None
 bt = STRtree([v[0] for v in base0]); topes = np.array([v[8]+v[2] for v in base0]); AOI = {id(v) for v in AOB}; print('edificios por dentro', len(AB))
 SOLO_BAJO = False; import eixample, iconos; _YO = sys.modules[__name__]
 FIESTA = [(.85,.16,.12),(.95,.72,.12),(.12,.42,.62),(.20,.55,.28),(.92,.45,.12)]
@@ -880,12 +880,17 @@ if _ve:
     _ca = [xz(LineString([plano(p['lat'], p['lon']) for p in e['geometry']])).buffer(1.7 if e['tags']['highway'] in ('footway', 'path', 'steps') else 2.6) for e in E if e['type'] == 'way' and 'highway' in e.get('tags', {}) and len(e.get('geometry', [])) > 1]
     _pl = [p for e in E if e.get('tags', {}).get('highway') == 'pedestrian' and (e['tags'].get('area') == 'yes' or e['type'] == 'relation') for p in polys(e)]
     VERDE = unary_union([xz(p).buffer(0) for p in _ve]).difference(unary_union(_ca+[xz(p).buffer(0) for p in _pl])).difference(CZ).difference(PASEO if _np else Polygon()).buffer(-.4).buffer(.4).intersection(libre); shapely.prepare(VERDE); print('césped m2', round(VERDE.area))
+TIERRA = MARX.arena      # playa, plazas y senderos de tierra según su superficie en OSM
+if VIALS:
+    _sv = ('ground', 'compacted', 'fine_gravel', 'gravel', 'dirt', 'earth', 'sand', 'unpaved', 'pebblestone'); _t = [xz(p).buffer(0) for e in E if e.get('tags', {}).get('surface') in _sv and ('highway' in e['tags'] or e['tags'].get('leisure') in ('playground', 'pitch', 'dog_park')) and (e['type'] == 'relation' or e['tags'].get('area') == 'yes' or 'leisure' in e['tags']) for p in polys(e)]
+    _t += [xz(LineString([plano(p['lat'], p['lon']) for p in e['geometry']])).buffer(1.7 if e['tags']['highway'] in ('footway', 'path', 'steps') else 2.6) for e in E if e['type'] == 'way' and e.get('tags', {}).get('surface') in _sv and 'highway' in e['tags'] and e['tags'].get('area') != 'yes' and len(e.get('geometry', [])) > 1]
+    if _t: TIERRA = unary_union(_t+[TIERRA]).intersection(zona.buffer(8)).buffer(0); print('tierra m2', round(TIERRA.area))
 _tz = {}
 def trozo(n_, g, gx, gz):
     q = (n_, math.floor(gx*CEL/64), math.floor(gz*CEL/64))
     if q not in _tz: _tz[q] = g.intersection(box(q[1]*64-CEL-1, q[2]*64-CEL-1, q[1]*64+65+CEL, q[2]*64+65+CEL))
     return _tz[q]
-_g = dict(libre=libre, PASEO=PASEO if _np else Polygon(), CZ=CZ, VERDE=VERDE, ACERA=zona.buffer(20) if VIALS else ACERA, GAU=GAU, ARE=MARX.arena, HO=SUB.HO if POZ else Polygon()); _CP = CZ.difference(PASEO) if _np else CZ
+_g = dict(libre=libre, PASEO=PASEO if _np else Polygon(), CZ=CZ, VERDE=VERDE, ACERA=zona.buffer(20) if VIALS else ACERA, GAU=GAU, ARE=TIERRA, HO=SUB.HO if POZ else Polygon()); _CP = CZ.difference(PASEO) if _np else CZ
 for gx in range(math.floor(x0/CEL), math.ceil(x1/CEL)):
     for gz in range(math.floor(z0/CEL), math.ceil(z1/CEL)):
         libre, PASEO, CZ, VERDE, ACERA, GAU, ARE, HO_ = (trozo(k_, g_, gx, gz) for k_, g_ in _g.items())
