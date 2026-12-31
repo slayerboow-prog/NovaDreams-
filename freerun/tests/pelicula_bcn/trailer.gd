@@ -80,7 +80,8 @@ const PLANOS := {
 	"gs_duo_pla": ["?", "_gran", ["truco_triple_full@sagrada",
 		[{"t": 0.0, "fija": [27.0, 3.0, -10.45], "mh": 1.0, "zoom": 5.2}, {"t": "c1-0.3", "fija": [27.0, 3.0, -10.45], "mh": 1.0, "zoom": 4.6}, {"t": "c1+0.5", "fija": [27.0, 3.0, -10.45], "mh": 0.9, "zoom": 4.0}, {"t": "fin", "fija": [27.1, 3.0, -10.45], "mh": 1.0, "zoom": 3.6}],
 		{"lado": 1.0, "desde": "s1+0.15", "hasta": "c1+1.5", "guarda": false, "sebas": true}]],
-	"aereo_final": ["sagrada_f", "_aereo", ["Basílica", 0.75, 1.5, 0.22, 2.0, 0.45, 8.0]],
+	"aereo_final": ["sagrada_f", "_aereo", ["Basílica", 0.75, 1.5, 0.22, 2.0, 0.45, 8.0, 6.4]],
+	"aereo_catedral_c": ["centro", "_aereo", ["Catedral", 1.5, 0.95, 0.42, -1.1, -0.30, 4.5, 2.7]],
 	# --- los mismos saltos en la SAGRADA FAMÍLIA: desde la plaza, mirando atrás y arriba, la Basílica queda detrás del atleta
 	"gs_triple_cork_pla": ["?", "_gran", ["truco_triple_cork@sagrada",
 		[{"t": 0.0, "fija": [26.5, 2.5, -10.45], "mh": 1.0, "zoom": 4.0}, {"t": "c1-0.3", "fija": [26.5, 2.5, -10.45], "mh": 1.0, "zoom": 3.6}, {"t": "c1+0.5", "fija": [26.5, 2.5, -10.45], "mh": 0.9, "zoom": 3.2}, {"t": "fin", "fija": [26.6, 2.5, -10.45], "mh": 1.0, "zoom": 3.0}],
@@ -119,6 +120,33 @@ const PLANOS := {
 	"gzs_triple_full_lat": ["?", "_gran", ["truco_triple_full@azoteas_sagrada",
 		[{"t": "s1-0.5", "az": 112.0, "d": 7.5, "h": 0.6, "mh": 0.9, "fov": 40.0, "sy": 1.0}, {"t": "s1+0.8", "az": 96.0, "d": 6.5, "h": -0.3, "mh": 0.9, "fov": 38.0, "sy": 1.0}, {"t": "c1", "az": 70.0, "d": 5.5, "h": 0.4, "mh": 0.9, "fov": 40.0, "sy": 1.0}, {"t": "fin", "az": 40.0, "d": 4.6, "h": 0.4, "mh": 1.05, "fov": 42.0, "sy": 1.0}],
 		{"lado": 1.0, "desde": "s1+0.3", "hasta": "c1-0.1", "guarda": false}]],
+	# --- LO MÁS DIFÍCIL (v4, segunda tanda): la torre de la Catedral (54 m), muro + doble cork, barras y la coreografía de Batlló
+	"h_torre_arriba": ["?", "_gran", ["heroe_triple_full",
+		[{"t": 0.15, "az": 190.0, "d": 3.4, "h": 1.5, "mh": 1.2, "ad": 1.5, "fov": 54.0, "sy": 1.0}, {"t": "s1", "az": 176.0, "d": 3.6, "h": 1.9, "mh": 1.0, "ad": 1.0, "fov": 54.0, "sy": 1.0},
+		 {"t": "s1+0.7", "fija": [3.0, -0.9, 2.4], "mh": 0.8, "zoom": 9.0}, {"t": "s1+2.2", "fija": [3.4, -0.9, 2.6], "mh": 0.8, "zoom": 7.0}],
+		{"lado": 1.0, "desde": 0.15, "hasta": "s1+0.3", "limpia": true, "vuelo": [58, [Vector2(0, -1), Vector2(0, -1), Vector2(0, -1), Vector2(1, 0), Vector2(1, 0), Vector2(1, 0), Vector2(1, 0)]]}]],
+	"h_torre_cae": ["?", "_gran", ["heroe_triple_full",
+		[{"t": "s1", "az": 104.0, "d": 6.0, "h": 0.4, "mh": 0.6, "fov": 42.0, "sy": 1.0}, {"t": "s1+1.2", "az": 90.0, "d": 4.4, "h": -0.6, "mh": 0.5, "fov": 40.0, "sy": 1.0},
+		 {"t": "c1-0.2", "az": 60.0, "d": 7.0, "h": -0.5, "mh": 0.9, "fov": 40.0, "sy": 1.0}, {"t": "c1+0.6", "az": 50.0, "d": 5.5, "h": 0.4, "mh": 0.8, "fov": 42.0, "sy": 1.0}],
+		{"lado": 1.0, "desde": "s1+0.6", "hasta": "s1+2.05", "guarda": false, "limpia": true, "vuelo": [58, [Vector2(0, -1), Vector2(0, -1), Vector2(0, -1), Vector2(1, 0), Vector2(1, 0), Vector2(1, 0), Vector2(1, 0)]]}]],
+	"h_torre_suelo": ["?", "_gran", ["heroe_triple_full",
+		[{"t": 0.0, "fija": [11.6, 2.8, -54.0], "mh": 0.8, "zoom": 3.8}, {"t": "c1-0.2", "fija": [11.6, 2.8, -54.0], "mh": 0.9, "zoom": 3.6}, {"t": "c1+0.8", "fija": [11.6, 2.8, -54.0], "mh": 0.8, "zoom": 3.0},
+		 {"t": "fin", "fija": [11.7, 2.8, -54.0], "mh": 1.0, "zoom": 3.2}],
+		{"lado": 1.0, "desde": "c1-1.8", "hasta": "c1+2.5", "guarda": false, "limpia": true, "lentas": [["s1", 82, 0.4, 34]], "vuelo": [58, [Vector2(0, -1), Vector2(0, -1), Vector2(0, -1), Vector2(1, 0), Vector2(1, 0), Vector2(1, 0), Vector2(1, 0)]]}]],
+	"m_muro": ["?", "_gran", ["coreo_muro_catedral",
+		[{"t": 0.9, "az": 150.0, "d": 4.0, "h": 0.5, "mh": 1.2, "ad": 1.5, "fov": 48.0, "sy": 0.6}, {"t": "s1", "az": 110.0, "d": 4.6, "h": 0.4, "mh": 1.4, "fov": 46.0, "sy": 0.6},
+		 {"t": "s1+0.9", "az": 80.0, "d": 4.8, "h": 0.3, "mh": 1.5, "fov": 46.0, "sy": 0.6}, {"t": "c1+0.3", "az": 55.0, "d": 4.4, "h": 0.4, "mh": 1.2, "fov": 44.0, "sy": 0.6},
+		 {"t": "fin", "az": 28.0, "d": 4.6, "h": 0.3, "mh": 1.25, "fov": 44.0, "sy": 0.6}],
+		{"lado": -1.0, "desde": 1.3, "hasta": "fin", "limpia": true}]],
+	"b_barras": ["?", "_gran", ["coreo_barras",
+		[{"t": 0.1, "az": 120.0, "d": 6.5, "h": 1.0, "mh": 1.0, "fov": 44.0, "sy": 1.0}, {"t": 2.0, "az": 95.0, "d": 6.0, "h": 0.2, "mh": 1.0, "fov": 42.0, "sy": 1.0},
+		 {"t": 4.0, "az": 70.0, "d": 6.0, "h": -0.4, "mh": 1.0, "fov": 42.0, "sy": 1.0}, {"t": 5.4, "az": 50.0, "d": 5.5, "h": 0.3, "mh": 1.0, "fov": 42.0, "sy": 1.0}],
+		{"lado": 1.0, "desde": 1.5, "hasta": 5.3, "guarda": false, "limpia": true, "mobiliario": true}]],
+	"k_batllo": ["?", "_gran", ["coreo_batllo",
+		[{"t": 1.0, "az": 160.0, "d": 3.8, "h": 0.6, "mh": 1.3, "ad": 1.5, "fov": 50.0, "sy": 0.8}, {"t": 1.9, "az": 125.0, "d": 4.2, "h": 0.4, "mh": 1.5, "fov": 48.0, "sy": 0.8},
+		 {"t": 3.2, "az": 100.0, "d": 4.6, "h": 0.0, "mh": 1.2, "fov": 46.0, "sy": 0.8}, {"t": 5.6, "az": 110.0, "d": 4.6, "h": 0.6, "mh": 1.2, "fov": 46.0, "sy": 0.9},
+		 {"t": 7.4, "az": 80.0, "d": 5.0, "h": -0.6, "mh": 1.0, "fov": 44.0, "sy": 0.9}, {"t": "fin", "az": 40.0, "d": 4.6, "h": 0.4, "mh": 1.1, "fov": 44.0, "sy": 1.0}],
+		{"lado": -1.0, "desde": 1.0, "hasta": "fin", "guarda": false, "limpia": true}]],
 	# cenital: desde muy arriba, a plomo sobre la plaza
 	"g_triple_gainer_cen": ["?", "_gran", ["truco_triple_gainer",
 		[{"t": 0.0, "fija": [15.0, 1.5, 10.0], "mh": 0.9, "zoom": 9.0}, {"t": "c1", "fija": [17.0, 1.5, 9.0], "mh": 0.9, "zoom": 7.0}, {"t": "fin", "fija": [18.0, 1.5, 8.5], "mh": 0.9, "zoom": 6.5}],
@@ -141,7 +169,7 @@ const PLANOS := {
 		[{"t": "s1-1.0", "az": 196.0, "d": 3.0, "h": 0.45, "mh": 1.2, "ad": 1.2, "fov": 52.0}, {"t": "s1+0.2", "az": 130.0, "d": 3.4, "h": 0.4, "mh": 1.3, "fov": 46.0},
 		 {"t": "s2", "az": 88.0, "d": 3.8, "h": 0.3, "mh": 1.3, "fov": 44.0}, {"t": "c2+0.2", "az": 50.0, "d": 3.6, "h": 0.5, "mh": 1.2, "fov": 44.0},
 		 {"t": "s3+0.2", "az": 24.0, "d": 4.2, "h": 0.25, "mh": 1.35, "fov": 46.0}, {"t": "fin", "az": 8.0, "d": 5.5, "h": 0.3, "mh": 1.2, "fov": 42.0}],
-		{"desde": "s1-1.0", "hasta": "fin", "lentas": [["s2", 26, 0.35, 30]], "espera": ["Sideflip", "Piru 540", "Front Full"]}]],
+		{"desde": "s1-0.3", "hasta": "fin", "lentas": [["s2", 26, 0.35, 30]], "espera": ["Sideflip", "Piru 540", "Front Full"]}]],
 	"c_sagrada": ["sagrada_f", "_toma", ["Basílica", 46.0,
 		[["veloz", 6.4], ["gesto", [Vector2(0.7, -0.7), Vector2(1, 0)]], ["corre", 34], ["acro", "cadena:roundoff,bhs,double_back"], ["corre", 62]],
 		[{"t": "s1-1.1", "az": 20.0, "d": 4.0, "h": 0.25, "mh": 1.3, "fov": 48.0}, {"t": "s1+0.3", "az": 62.0, "d": 3.4, "h": 0.3, "mh": 1.4, "fov": 46.0},
@@ -153,7 +181,7 @@ const PLANOS := {
 		[{"t": "s1-1.0", "az": 100.0, "d": 5.5, "h": 1.6, "mh": 1.1, "fov": 40.0}, {"t": "s1+0.2", "az": 80.0, "d": 3.6, "h": 0.3, "mh": 1.3, "fov": 44.0},
 		 {"t": "s2+0.2", "az": 40.0, "d": 3.8, "h": 0.3, "mh": 1.3, "fov": 46.0}, {"t": "c2+0.3", "az": 80.0, "d": 4.4, "h": 0.6, "mh": 1.2, "fov": 42.0},
 		 {"t": "s3+0.2", "az": 120.0, "d": 3.6, "h": 0.35, "mh": 1.3, "fov": 46.0}, {"t": "fin", "az": 150.0, "d": 4.0, "h": 0.8, "mh": 1.2, "ad": 1.5, "fov": 46.0}],
-		{"desde": "s1-1.0", "hasta": "fin", "espera": ["Cheat Gainer", "Cork 720", "Piru"]}]],
+		{"desde": "s1-0.5", "hasta": "c3+0.7", "espera": ["Cheat Gainer", "Cork 720", "Piru"]}]],
 	"c_venecianes": ["mj", "_toma", ["Torres Venecianes", 40.0,
 		[["veloz", 6.4], ["gesto", [Vector2(0, 1)]], ["corre", 26], ["gesto", [Vector2(0, -1)]], ["corre", 22], ["gesto", [Vector2(0.7, -0.7)]], ["corre", 62]],
 		[{"t": "s1-1.0", "az": 40.0, "d": 4.4, "h": 0.25, "mh": 1.3, "fov": 46.0}, {"t": "s1+0.3", "az": 75.0, "d": 3.6, "h": 0.3, "mh": 1.4, "fov": 46.0},
@@ -592,7 +620,7 @@ func rueda(tope: float, cola := 0.5) -> void:
 # ------------------------------------------------------------------ los planos
 
 ## Vista de dron del monumento: una vuelta corta y lenta, acercándose. Sin nadie.
-func _aereo(trozo: String, r0: float, r1: float, sube: float, an0: float, giro: float, dura: float) -> void:
+func _aereo(trozo: String, r0: float, r1: float, sube: float, an0: float, giro: float, dura: float, corta := 0.0) -> void:
 	var m: Dictionary = await _monumento(trozo)
 	var centro: Vector3 = m.lugar
 	var alto: float = m.alto
@@ -608,7 +636,7 @@ func _aereo(trozo: String, r0: float, r1: float, sube: float, an0: float, giro: 
 		var radio := maxf(alto, 40.0) * lerpf(r0, r1, e)
 		var cam := centro + Vector3(cos(an) * radio, alto * lerpf(sube + 0.25, sube, e) + 10.0, sin(an) * radio)
 		return [cam, centro + Vector3.UP * alto * 0.52, lerpf(46.0, 40.0, e)]
-	await rueda(tt + dura)
+	await rueda(tt + (corta if corta > 0.0 else dura))
 
 func _estilo(como: String, sp: Dictionary, corre: bool) -> void:
 	var rumbo: Vector3 = sp.rumbo
@@ -866,6 +894,9 @@ func _rueda_toma(sitio: Vector3, rumbo: Vector3, lado: Vector3, lanza: Callable,
 				break
 			await f(90)
 		joystick(false)
+		if bool(op.get("limpia", false)):                 # sin racha ni «flow» de la pasada anterior: corre igual en las dos
+			game.combo.reset_all()
+			game.flow.reset()
 		hitos = []
 		hechos = []
 		ev = []
@@ -934,6 +965,37 @@ func _toma(trozo: String, carrera: float, actos: Array, claves: Array, op: Dicti
 	Settings.parkour_auto = false
 	await _rueda_toma(sp.sitio, sp.rumbo, -(sp.al as Vector3), func() -> void: _actua(actos), claves, op)
 
+## El salto desde una torre, como se cae en el juego desde muy alto: en cuanto deja el borde se echa de pecho, VOLANDO
+## (la caída libre del juego, que por sí sola tarda medio segundo en entrar); tras `espera` fotogramas volando hace el truco
+## (un gesto cada 7 fotogramas), vuelve a la postura de vuelo y cerca del suelo el juego saca solo el mortal de entrada y cae como un héroe.
+func _mando_torre(pos: Vector3, d: Vector3, gestos: Array, espera: int) -> Callable:
+	var yaw := atan2(-d.x, -d.z)
+	var e := {"cae": false, "act": -1, "suelo": false}
+	return func(i: InputIntent, fr: int, p: PlayerController) -> void:
+		RecetasBcn.limpia(i)
+		p.camera_yaw = yaw
+		e.cae = e.cae or p.global_position.y < pos.y - 1.2
+		if not e.cae:
+			i.move = Vector2(0, 1)
+			i.sprint = true
+			i.vault_pressed = fr % 30 == 20
+			return
+		if p.state == S.AIR and not e.suelo:
+			p.caida_libre = true
+		if e.act < 0 and p.caida_l.activa:
+			e.act = fr
+		if e.act >= 0 and p.state == S.AIR:
+			var k := fr - int(e.act) - espera
+			if k >= 0 and k % 7 == 0 and k / 7 < gestos.size():
+				i.flick = gestos[k / 7]
+			i.tuck = p.tricks.active and p.tricks.has_rotation() and not p.tricks.all_settled()
+		if p.state == S.SKILL or (e.act >= 0 and p.state == S.GROUND):
+			e.suelo = true
+			p.caida_libre = false
+		if e.suelo and p.state == S.GROUND:
+			i.move = Vector2(0, 1)
+			i.sprint = true
+
 ## Toma continua de una receta comprobada (RecetasBcn): salto grande desde una azotea, muro, barra…
 ## op.lado: +1 la cámara a la derecha de la marcha · -1 a la izquierda
 func _gran(nombre: String, claves: Array, op: Dictionary) -> void:
@@ -947,7 +1009,7 @@ func _gran(nombre: String, claves: Array, op: Dictionary) -> void:
 	var dir: Vector3 = (r.dir as Vector3).normalized()
 	var lado := dir.cross(Vector3.UP).normalized() * float(op.get("lado", 1.0))
 	await _ve_a((r.pos as Vector3) - Vector3.UP * 0.3, 40, dir)
-	_mobiliario(false)
+	_mobiliario(bool(op.get("mobiliario", false)))       # las barras de las azoteas van en esa capa: en esos planos se deja
 	if op.has("sol"):
 		var sv: Array = op.sol                            # [de frente/espalda, de lado, alto] respecto a la marcha
 		SOL = (dir * float(sv[0]) + lado * float(sv[1]) + Vector3.UP * float(sv[2])).normalized()
@@ -961,6 +1023,9 @@ func _gran(nombre: String, claves: Array, op: Dictionary) -> void:
 		o2["espera"] = (r.espera as Array).filter(func(e: String) -> bool: return not e.begins_with("~"))
 	var lanza := func() -> void:
 		_rec = RecetasBcn.receta(nombre, run, pl)        # una receta nueva en cada pasada: guarda por dónde va
+		pl.caida_libre = false
+		if op.has("vuelo"):
+			_rec.mando = _mando_torre(r.pos, dir, op.vuelo[1], int(op.vuelo[0]))
 		_rec_f = 0
 		var piloto := func() -> void:
 			while not _rec.is_empty() and _rec_f < int(r.frames):

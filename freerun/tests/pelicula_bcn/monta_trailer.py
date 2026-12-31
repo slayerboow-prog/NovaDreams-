@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Monta el tráiler: corta cada plano rodado (trailer.gd) según el guion de montaje, los pone sobre el compás de la
-música (120 pulsos por minuto: un pulso cada 0,5 s), añade el título y mezcla el sonido con lo que pasó en cada plano.
+música (la canción del menú va a 100 pulsos por minuto: un pulso cada 0,6 s), añade el título y mezcla el sonido con lo que pasó en cada plano.
 
     python3 monta_trailer.py guion.json <carpeta de planos> <carpeta del título> <salida.mp4>
 
@@ -23,11 +23,9 @@ def carga(carpeta, plano):
     n = len([x for x in os.listdir(os.path.join(carpeta, plano)) if x.startswith("f_") and x.endswith(".jpg")])
     d["n"] = n
     # el juego avisa del mortal cuando lo clava; el soplido del giro va cuando gira: un cuarto de segundo tras despegar
-    saltos = [e[0] for e in d["eventos"] if e[1] == "salto" and e[0] > 0.3]
+    saltos = [e[0] for e in d["eventos"] if e[1] == "salto"]
     ev = []
     for e in d["eventos"]:
-        if e[0] < 0.07:
-            continue                      # recepciones de cuando se le coloca, antes de rodar
         if e[1] == "giro":
             antes = [s for s in saltos if s < e[0]]
             if antes:
@@ -42,6 +40,12 @@ def entrada(c, d):
     total = d["n"] / FPS
     ancla = c.get("ancla", "inicio")
     pre = float(c.get("pre", 0.0))
+    if "sinc" in c:
+        # sinc: [tipo de evento, cuál (1 = el primero), segundo del montaje en el que tiene que caer]
+        tipo, cual, cuando = c["sinc"]
+        ts = [e[0] for e in d["eventos"] if e[1] == tipo]
+        t = (ts[int(cual) - 1] if len(ts) >= int(cual) else total * 0.5) - (float(cuando) - float(c["t"]))
+        return max(0.0, min(t, total - c["d"]))
     if ancla == "salto" and d["saltos"]:
         t = d["saltos"][0] - pre
     elif ancla == "cae":
@@ -53,7 +57,7 @@ def entrada(c, d):
         t = float(ancla) - pre
     else:
         t = pre
-    return max(2.0 / FPS, min(t, total - c["d"]))
+    return max(0.0, min(t, total - c["d"]))
 
 
 def main():
@@ -87,6 +91,15 @@ def main():
         for e in d["eventos"]:
             if t_in <= e[0] < t_in + c["d"]:
                 eventos.append([round(c["t"] + e[0] - t_in, 3)] + e[1:])
+                # salto grande: al pisar se rompe el suelo y saltan chispas de la estela
+                if c.get("gran") and e[1] == "cae" and float(e[2]) >= float(c.get("gran_min", 6.0)):
+                    t0 = round(c["t"] + e[0] - t_in, 3)
+                    eventos.append([t0, "suelo_roto", float(c.get("gran_f", 0.8))])
+                    for k, dt in enumerate((0.06, 0.2, 0.38, 0.6)):
+                        if t0 + dt < c["t"] + c["d"]:
+                            eventos.append([round(t0 + dt, 3), "chispa", 0.7 - 0.12 * k])
+        for x in c.get("fx", []):                       # [segundos desde el principio del plano en el montaje, tipo, valor]
+            eventos.append([round(c["t"] + float(x[0]), 3), x[1], x[2]])
         # lo que se queda a medias al cortar se cierra en el corte
         for tipo in ("aire", "silencio", "desliza"):
             abiertos = sum(1 for e in d["eventos"] if t_in <= e[0] < t_in + c["d"] and e[1] == tipo + "_ini") - \
@@ -106,7 +119,9 @@ def main():
     for i, p in enumerate(cuadro):
         os.symlink(p, os.path.join(tmp, "m_%05d.jpg" % i))
     tit = float(g.get("titulo_en", dura - 6.0))
-    eventos.append([float(g["musica"]["final"]), "golpe", 1])
+    eventos.append([float(g.get("golpe_final", g["musica"].get("final", dura - 6.0))), "golpe", 1])
+    for x in g.get("extras", []):
+        eventos.append(list(x))
     eventos.sort(key=lambda e: e[0])
     mezcla = {"dura": dura, "musica": g["musica"], "cortes": cortes, "eventos": eventos}
     with open(salida + ".eventos.json", "w", encoding="utf-8") as f:
@@ -114,14 +129,20 @@ def main():
     aqui = os.path.dirname(os.path.abspath(__file__))
     subprocess.run([sys.executable, os.path.join(aqui, "sonido", "mezcla.py"), salida + ".eventos.json", salida + ".wav"], check=True)
     n_tit = len([x for x in os.listdir(titulo_dir) if x.endswith(".png")])
+    # ETALONAJE (en RGB): halo suave en las luces, curva de contraste, sombras algo frías y luces cálidas, viñeta y grano fino.
+    # Destellos blancos muy cortos en los golpes del guion ("destellos": [segundos...]).
+    dest = "+".join("0.55*exp(-14*(t-%.3f))*between(t,%.3f,%.3f)" % (x, x, x + 0.3) for x in g.get("destellos", [])) or "0"
     filtro = (
-        "[0:v]eq=contrast=1.04:saturation=1.05,vignette=PI/7,fade=t=in:st=0:d=0.5,fade=t=out:st=%.2f:d=1.2[v];"
+        "[0:v]format=gbrp,split[o][g];[g]gblur=sigma=22,curves=all='0/0 0.6/0 1/0.8'[gl];"
+        "[o][gl]blend=all_mode=screen:all_opacity=0.5,curves=all='0/0 0.22/0.19 0.5/0.5 0.78/0.82 1/1',"
+        "colorbalance=rs=-0.03:bs=0.05:rh=0.03:bh=-0.04,eq=saturation=1.06:brightness='%s':eval=frame,vignette=PI/6.2,"
+        "noise=alls=3:allf=t,fade=t=in:st=0:d=0.6,fade=t=out:st=%.2f:d=1.2,format=yuv420p[v];"
         "[1:v]setpts=PTS+%.3f/TB,fade=t=out:st=%.2f:d=1.0:alpha=1[t];"
-        "[v][t]overlay=0:0:eof_action=repeat:enable='gte(t,%.3f)',format=yuv420p[o]" % (dura - 1.2, tit, dura - 1.2, tit))
+        "[v][t]overlay=0:0:eof_action=repeat:enable='gte(t,%.3f)',format=yuv420p[o2]" % (dest, dura - 1.2, tit, dura - 1.2, tit))
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-framerate", str(FPS), "-i", os.path.join(tmp, "m_%05d.jpg"),
                     "-framerate", str(FPS), "-i", os.path.join(titulo_dir, "t_%04d.png"), "-i", salida + ".wav",
-                    "-filter_complex", filtro, "-map", "[o]", "-map", "2:a", "-c:v", "libx264", "-crf", "19", "-preset", "slow",
-                    "-c:a", "aac", "-b:a", "256k", "-t", "%.3f" % dura, "-movflags", "+faststart", salida], check=True)
+                    "-filter_complex", filtro, "-map", "[o2]", "-map", "2:a", "-c:v", "libx264", "-crf", str(g.get("crf", 17)), "-preset", "slow",
+                    "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "256k", "-t", "%.3f" % dura, "-movflags", "+faststart", salida], check=True)
     print("\n".join(resumen))
     print("fotogramas %d (%.1f s), huecos rellenados %d, eventos de sonido %d, título desde %.1f s (%d fotogramas)" % (total_f, dura, huecos, len(eventos), tit, n_tit))
 

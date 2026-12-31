@@ -24,9 +24,10 @@ func _ready() -> void:
 	caja.position.y = tam.y * float(a.get("baja", "0.30"))
 	await get_tree().process_frame
 	t.muestra(String(a.get("arriba", "")), String(a.get("texto", "PROJECT FREERUN")), "", 9.0)
+	var paso := 1 if String(a.get("fps", "30")) == "60" else 2       # --fps=60: un PNG por fotograma
 	for k in int(float(a.get("dura", "6.0")) * 60.0):
 		await get_tree().process_frame
-		if k % 2 == 1:
+		if k % paso == paso - 1:
 			await RenderingServer.frame_post_draw
-			get_viewport().get_texture().get_image().save_png("%s/t_%04d.png" % [out, k / 2])
+			get_viewport().get_texture().get_image().save_png("%s/t_%04d.png" % [out, k / paso])
 	get_tree().quit()

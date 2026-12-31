@@ -1,48 +1,202 @@
 class_name RecetasBcn
 extends RefCounted
-## RECETAS DEL TRÁILER: demostraciones de parkour dentro del mapa de Barcelona, hechas solo con los botones del juego.
-## Cada receta es un diccionario:
-##   {"barrio", "pos", "dir", "frames", "mando", "espera", "auto", "asiste", ["ajustes"], ["visto"], ["cae"]}
+## RECETAS DEL TRÁILER (mapa nuevo de Barcelona: centro, eix, mj, sagrada_f, arc, forum): demostraciones de parkour y trucos grandes
+## hechas solo con los botones del juego. Cada receta es un diccionario:
+##   {"barrio", "pos", "dir", "frames", "mando", "espera", "auto", "asiste", "ajustes", "f_ini", "f_fin", "hitos", ["visto"], ["cae"]}
 ##   "auto" = Settings.parkour_auto · "asiste" = Settings.rotation_assist · "ajustes" = otros Settings que hay que poner (y devolver después)
+##   "f_ini" / "f_fin": primer fotograma en que ya va lanzado y último antes de pararse (para cortar el plano con el atleta en movimiento)
+##   "hitos": [[fotograma, "nombre"], …] medidos en el verificador: movimientos (`move_performed`), "despega" y "cae:calidad"
 ##   "cae": true = la receta incluye una caída a propósito (bailed)
 ## Uso (lo mismo que hace el verificador recetas_prueba.gd):
 ##   var run := BcnRun.entrar(game, RecetasBcn.barrio_de(nombre))
 ##   var r := RecetasBcn.receta(nombre, run, pl)        # UNA POR TOMA: el mando guarda su estado dentro
-##   Settings.parkour_auto = r.auto; Settings.rotation_assist = r.asiste
+##   Settings.parkour_auto = r.auto; Settings.rotation_assist = r.asiste; for k in r.ajustes: Settings.set(k, r.ajustes[k])
 ##   run.distrito.reparte(r.pos, true)
 ##   pl.set_spawn(Transform3D(Basis(), r.pos), r.dir); pl.respawn(); pl.camera_yaw = atan2(-r.dir.x, -r.dir.z)
 ##   (20 fotogramas quieto)  ·  game.router.scripted = func(i, _n): r.mando.call(i, f, pl); f += 1   durante r.frames
+##   Antes de cada toma: game.combo.reset_all(); game.flow.reset()  (en flow el atleta corre un 6 % más y los fotogramas bailan)
 ## El mando limpia él mismo los botones mantenidos y fija `pl.camera_yaw` (el joystick va respecto a la cámara del juego),
-## así que da igual dónde esté la cámara de cine.
+## así que da igual dónde esté la cámara de cine. Los fotogramas se cuentan desde la primera llamada al mando.
 ## `espera`: nombres que `move_performed` tiene que emitir («A|B» = cualquiera de los dos). Los que empiezan por «~» no son
 ## movimientos con nombre del juego sino hechos medidos por el propio mando (velocidad, pivote...) y quedan en r.visto.
+##
+## VERIFICADO en el mapa nuevo con recetas_prueba.gd (3 tomas de cada una, con combo y flow reiniciados antes de cada toma): todas las de
+## nombres() dan 3/3. Los fotogramas de cada una están en MEDIDO (toma 1; la primera toma de un proceso puede bailar 1 fotograma).
+## NO SALE / NO HAY en el mapa nuevo: parques de parkour (man.parques vacío salvo en forum), barras de calle agarrables con carrera libre
+## (las de man.red están a 2,2 m sobre un escalón de 0,5 m y con el paso tapado: solo las cadenas entre azoteas), Quadruple Gainer con
+## menos de ~17 m de caída, quíntuple (cae mal) y Piru 1080 (cae mal) desde 17 m. Las azoteas tienen pretil casi siempre: se sale pasándolo.
 const S := PlayerController.State
 
-## VERIFICADO (recetas_prueba.gd, 3 tomas de cada una, todas 3/3; los fotogramas son los de `move_performed`, contados desde que empieza el mando):
-##   vault_kong f83 · vault_reverso f89 · vault_speed f94 · vault_thief f94 (auto=false) · vault_turn f94 (auto=false) · vault_lazy f91 (auto=false)
-##   doble_kong f79 · caida_drop f94–129 · caida_rueda f94 · esprint_freno (esprint a los 5 m, frena en 1 m) · salto_largo f218
-##   cadena: Bar Catch f30 … 5 barras … Safety Roll f304 · viga: Rail Balance f129, cruza en ~820 f · heroe: Turn Vault f65, toca suelo f299, Hero Landing f394
-##   bar_swing f87 · wallrun f90 · wallrun_salto f69/f92/f171 · tictac f79 · wallflip f90/f110/f188 · pivote / recorte (sin nombre: r.visto)
-##   azotea_salto f161/f161/f210 · baranda f62/f201/f249/f288 · barras f41…f226 (4 barras) · muscle_up f41/f227 · caida_kipup cae f75, Kip-up f146
-##   azotea_rueda f191 · precision_pilares f63…f416 (6 saltos) · trepa_muro f80/f92/f113/f280 · tobogan (estado SLIDE 567 f, 0 golpes)
-## NO CONSEGUIDO: Kong Up (no encontré un obstáculo de tapa larga con carrera libre; en el cajón de 2 m del parque no sale), Slide bajo
-## un obstáculo al aire libre (las barandillas son demasiado finas para el slide automático y no hallé vigas bajas despejadas: el único
-## slide rodable es el del tobogán). «Parkour Roll» y «Underbar» no existen con ese nombre en el juego (hay Safety Roll / Dive Roll / Roll
-## y «Bar Swing»). La arrancada explosiva (pl.poderes.arranque) está apagada de serie: la salida de parado es la aceleración normal.
-## Sin probar: Dive Roll, Step/Dash/Gate Vault, Wall Flip desde Wall Climb (desde la carrera por la pared sale «Wall Gainer»).
-##
-## Parques de parkour del mapa (todos con la misma planta de 26 × 19 m, sin girar): [barrio, índice en man.parques]
-## Las recetas de parque valen en otros con `forzar_parque` (una toma de prueba en cada uno): en "rambla" salen todas menos doble_kong;
-## en "arc" las de dentro (pilares, baranda, wallrun*, tictac, wallflip, barras, muscle_up, doble_kong, caida_rueda) pero no las que llegan
-## desde fuera (vaults, trepa_muro: el parque está 0,65 m por encima de la calle); en "macba" todas menos vault_kong/reverso/speed/thief y doble_kong.
-const PARQUES := {"gotic": ["", 2], "rambla": ["rambla", 1], "arc": ["arc", 0], "macba": ["macba", 0]}
+## nombre → [barrio, …]. Los trucos grandes («truco_*») salen todos del mismo borde de azotea: ver TRUCOS.
+const SITIO := {
+	"cadena": ["centro"], "viga": ["centro"], "tobogan": ["forum"],
+	# muros de verdad: carrera por la pared, salto de pared, mortal desde la pared
+	"wallrun_batllo": ["eix"], "wallgainer_batllo": ["eix"], "walljump_gracia": ["eix"],
+	"wallrun_catedral": ["centro"], "walljump_catedral": ["centro"], "wallgainer_catedral": ["centro"],
+	# mobiliario de verdad
+	"vault_banco_gracia": ["eix"], "kong_banco_gracia": ["eix"], "precision_mesa": ["eix"],
+	"vault_banco_catedral": ["centro"], "kong_banco_catedral": ["centro"], "kongup_coche": ["centro"], "vault_mesa": ["centro"],
+	"kong_moto_espanya": ["mj"], "reverso_moto_espanya": ["mj"],
+	# fachadas (man.subidas)
+	"trepa_batllo": ["eix"], "trepa_catedral": ["centro"], "trepa_venecianes": ["mj"],
+	# rectas
+	"esprint_freno": ["eix"], "pivote": ["eix"], "recorte": ["eix"], "salto_largo": ["eix"], "caida_kipup": ["eix"],
+	"esprint_freno_espanya": ["mj"], "pivote_espanya": ["mj"],
+	# trucos saliendo de la carrera por la pared
+	"wall_doble_cork_catedral": ["centro"], "wall_doble_gainer_catedral": ["centro"], "wall_full_catedral": ["centro"], "wall_doble_front_catedral": ["centro"],
+	"wall_doble_cork_batllo": ["eix"],
+	# caída de héroe desde una torre, sola o con truco en la caída libre
+	"heroe_catedral": ["centro"], "heroe_triple_full": ["centro"], "heroe_triple_cork": ["centro"], "heroe_cuadruple": ["centro"], "heroe_palau": ["mj"],
+	# coreografías
+	"coreo_azotea_plaza": ["centro"], "coreo_muro_catedral": ["centro"], "coreo_torre": ["centro"], "coreo_batllo": ["eix"], "coreo_barras": ["centro"],
+}
+## TRUCOS GRANDES. Esprint por la azotea, SALTO junto al pretil (el juego lo pasa con un Reverse Vault y sale al vacío) y, ya en el aire,
+## un gesto cada 7 fotogramas con AGRUPAR mantenido: ↓ atrás · ↑ adelante · → lateral / tirabuzón · ↘ cork · ↗ adelante con tirabuzón · ↖ aerial.
+## Repetir el gesto del mortal = otra vuelta; cada → tras un mortal = medio tirabuzón más. Ajustes: trick_controls = 1, parkour_auto = false.
+const B := Vector2(0, -1)
+const F := Vector2(0, 1)
+const L := Vector2(1, 0)
+const CK := Vector2(0.7, -0.7)
+const FT := Vector2(0.7, 0.7)
+const AE := Vector2(-0.7, 0.7)
+const TRUCOS := {
+	"truco_doble_gainer": [[B, B], "Double Gainer"], "truco_triple_gainer": [[B, B, B], "Triple Gainer"], "truco_cuadruple_gainer": [[B, B, B, B], "Quadruple Gainer"],
+	"truco_doble_front": [[F, F], "Double Front"], "truco_triple_front": [[F, F, F], "Triple Front"], "truco_cuadruple_front": [[F, F, F, F], "Quadruple Front"],
+	"truco_triple_sideflip": [[L, L, L], "Triple Sideflip"],
+	"truco_piru_720": [[B, L, L, L, L], "Piru 720"], "truco_full_in": [[B, B, L, L], "Full In"], "truco_double_full": [[B, B, L, L, L, L], "Double Full"],
+	"truco_triple_full_in": [[B, B, B, L, L], "Triple Full In"], "truco_triple_full": [[B, B, B, L, L, L, L], "Triple Full"],
+	"truco_cork_1080": [[CK, L, L], "Cork 1080"], "truco_cork_1440": [[CK, L, L, L, L], "Cork 1440"],
+	"truco_doble_cork": [[CK, CK], "Double Cork"], "truco_triple_cork": [[CK, CK, CK], "Triple Cork"],
+	"truco_front_double_full": [[F, L, L, L, L], "Front Double Full"], "truco_triple_arabian": [[F, F, F, L, L], "Triple Arabian"],
+	"truco_doble_aerial": [[AE, AE], "Double Aerial"],
+}
+## dónde se hacen los trucos: sitio → [barrio, pos, dir, metros de carrera hasta el pretil]. «truco_triple_cork» a secas = sitio "centro";
+## en otro sitio, «truco_triple_cork@sagrada» (vale cualquier truco de TRUCOS con cualquier sitio) o `truco_en(sitio, gestos, espera)`.
+const BORDES := {
+	"centro": ["centro", Vector3(396.09, 16.47, 51.79), Vector3(-0.383, 0, -0.924), 9.0],
+	"sagrada": ["sagrada_f", Vector3(69.66, 10.76, 37.19), Vector3(0.707, 0, 0.707), 9.0],
+	"sagrada2": ["sagrada_f", Vector3(-26.0, 17.92, 29.19), Vector3(0.707, 0, 0.707), 9.0],
+	"arc": ["arc", Vector3(-13.8, 20.33, -128.65), Vector3(0.707, 0, 0.707), 8.0],
+	"eix": ["eix", Vector3(-8.95, 29.75, -343.9), Vector3(0, 0, 1), 9.0],
+	# de azotea a azotea, por encima de la calle (cae en otra azotea más baja)
+	"azoteas_centro": ["centro", Vector3(520.69, 34.41, 176.62), Vector3(0.292, 0, -0.956), 9.0],
+	"azoteas_sagrada": ["sagrada_f", Vector3(-44.74, 23.85, 125.25), Vector3(1, 0, 0), 9.0, "vault"],
+}
+## los que pasa el verificador en los sitios que no son "centro"
+const EN_SITIOS := ["truco_triple_cork", "truco_triple_full", "truco_doble_cork", "truco_cork_1440", "truco_cuadruple_gainer"]
+const SIN_CUADRUPLE := ["sagrada", "azoteas_centro", "azoteas_sagrada"]            # caída de unos 10 m: el cuádruple no cabe
 
-const NOMBRES: Array[String] = ["vault_kong", "vault_reverso", "vault_speed", "vault_thief", "vault_turn", "vault_lazy", "precision_pilares", "baranda",
-	"wallrun", "wallrun_salto", "tictac", "wallflip", "trepa_muro", "barras", "muscle_up", "doble_kong", "caida_drop", "caida_rueda",
-	"esprint_freno", "salto_largo", "pivote", "recorte", "caida_kipup", "cadena", "viga", "azotea_salto", "azotea_rueda", "tobogan", "heroe", "bar_swing"]
+## medido por el verificador (toma 1; las tres tomas dan lo mismo salvo que se diga)
+const MEDIDO := {
+	"truco_doble_gainer": {"f_ini": 7, "f_fin": 329, "hitos": [[90, "despega"], [90, "Reverse Vault"], [222, "Double Gainer"], [222, "Safety Roll"], [222, "cae:perfect"]]},
+	"truco_triple_gainer": {"f_ini": 7, "f_fin": 329, "hitos": [[90, "despega"], [90, "Reverse Vault"], [222, "Triple Gainer"], [222, "Safety Roll"], [222, "cae:perfect"]]},
+	"truco_cuadruple_gainer": {"f_ini": 7, "f_fin": 329, "hitos": [[90, "despega"], [90, "Reverse Vault"], [222, "Quadruple Gainer"], [222, "Safety Roll"], [222, "cae:perfect"]]},   # ¡las tomas no dan los mismos hitos!
+	"truco_doble_front": {"f_ini": 7, "f_fin": 329, "hitos": [[91, "despega"], [91, "Reverse Vault"], [223, "Double Front"], [223, "Safety Roll"], [223, "cae:perfect"]]},
+	"truco_triple_front": {"f_ini": 7, "f_fin": 329, "hitos": [[91, "despega"], [91, "Reverse Vault"], [223, "Triple Front"], [223, "Safety Roll"], [223, "cae:perfect"]]},
+	"truco_cuadruple_front": {"f_ini": 7, "f_fin": 329, "hitos": [[91, "despega"], [91, "Reverse Vault"], [223, "Quadruple Front"], [223, "Safety Roll"], [223, "cae:perfect"]]},
+	"truco_triple_sideflip": {"f_ini": 7, "f_fin": 329, "hitos": [[91, "despega"], [91, "Reverse Vault"], [223, "Triple Sideflip"], [223, "Safety Roll"], [223, "cae:perfect"]]},
+	"truco_piru_720": {"f_ini": 7, "f_fin": 329, "hitos": [[91, "despega"], [91, "Reverse Vault"], [223, "Piru 720"], [223, "Safety Roll"], [223, "cae:perfect"]]},
+	"truco_full_in": {"f_ini": 7, "f_fin": 329, "hitos": [[91, "despega"], [91, "Reverse Vault"], [223, "Full In"], [223, "Safety Roll"], [223, "cae:perfect"]]},
+	"truco_double_full": {"f_ini": 7, "f_fin": 329, "hitos": [[91, "despega"], [91, "Reverse Vault"], [223, "Double Full"], [223, "Safety Roll"], [223, "cae:perfect"]]},
+	"truco_triple_full_in": {"f_ini": 7, "f_fin": 329, "hitos": [[91, "despega"], [91, "Reverse Vault"], [223, "Triple Full In"], [223, "Safety Roll"], [223, "cae:perfect"]]},
+	"truco_triple_full": {"f_ini": 7, "f_fin": 329, "hitos": [[91, "despega"], [91, "Reverse Vault"], [223, "Triple Full"], [223, "Safety Roll"], [223, "cae:perfect"]]},
+	"truco_cork_1080": {"f_ini": 7, "f_fin": 329, "hitos": [[91, "despega"], [91, "Reverse Vault"], [223, "Cork 1080"], [223, "Safety Roll"], [223, "cae:perfect"]]},
+	"truco_cork_1440": {"f_ini": 7, "f_fin": 329, "hitos": [[91, "despega"], [91, "Reverse Vault"], [223, "Cork 1440"], [223, "Safety Roll"], [223, "cae:perfect"]]},
+	"truco_doble_cork": {"f_ini": 7, "f_fin": 329, "hitos": [[91, "despega"], [91, "Reverse Vault"], [223, "Double Cork"], [223, "Safety Roll"], [223, "cae:perfect"]]},
+	"truco_triple_cork": {"f_ini": 7, "f_fin": 329, "hitos": [[91, "despega"], [91, "Reverse Vault"], [223, "Triple Cork"], [223, "Safety Roll"], [223, "cae:perfect"]]},
+	"truco_front_double_full": {"f_ini": 7, "f_fin": 329, "hitos": [[91, "despega"], [91, "Reverse Vault"], [223, "Front Double Full"], [223, "Safety Roll"], [223, "cae:perfect"]]},
+	"truco_triple_arabian": {"f_ini": 7, "f_fin": 329, "hitos": [[91, "despega"], [91, "Reverse Vault"], [223, "Triple Arabian"], [223, "Safety Roll"], [223, "cae:perfect"]]},
+	"truco_doble_aerial": {"f_ini": 7, "f_fin": 329, "hitos": [[91, "despega"], [91, "Reverse Vault"], [223, "Double Aerial"], [223, "Safety Roll"], [223, "cae:perfect"]]},
+	"truco_triple_cork@sagrada": {"f_ini": 7, "f_fin": 329, "hitos": [[90, "despega"], [90, "Reverse Vault"], [199, "Triple Cork"], [199, "Safety Roll"], [199, "cae:perfect"]]},
+	"truco_triple_full@sagrada": {"f_ini": 7, "f_fin": 329, "hitos": [[90, "despega"], [90, "Reverse Vault"], [199, "Triple Full"], [199, "Safety Roll"], [199, "cae:perfect"]]},
+	"truco_doble_cork@sagrada": {"f_ini": 7, "f_fin": 329, "hitos": [[90, "despega"], [90, "Reverse Vault"], [199, "Double Cork"], [199, "Safety Roll"], [199, "cae:perfect"]]},
+	"truco_cork_1440@sagrada": {"f_ini": 7, "f_fin": 329, "hitos": [[90, "despega"], [90, "Reverse Vault"], [199, "Cork 1440"], [199, "Safety Roll"], [199, "cae:perfect"]]},
+	"truco_cuadruple_gainer@sagrada": {"f_ini": 7, "f_fin": 329, "hitos": [[90, "despega"], [90, "Reverse Vault"], [199, "cae:crash"]]},
+	"truco_triple_cork@sagrada2": {"f_ini": 7, "f_fin": 329, "hitos": [[90, "despega"], [90, "Reverse Vault"], [225, "Triple Cork"], [225, "Safety Roll"], [225, "cae:perfect"]]},
+	"truco_triple_full@sagrada2": {"f_ini": 7, "f_fin": 329, "hitos": [[90, "despega"], [90, "Reverse Vault"], [225, "Triple Full"], [225, "Safety Roll"], [225, "cae:perfect"]]},
+	"truco_doble_cork@sagrada2": {"f_ini": 7, "f_fin": 329, "hitos": [[90, "despega"], [90, "Reverse Vault"], [225, "Double Cork"], [225, "Safety Roll"], [225, "cae:perfect"]]},
+	"truco_cork_1440@sagrada2": {"f_ini": 7, "f_fin": 329, "hitos": [[90, "despega"], [90, "Reverse Vault"], [225, "Cork 1440"], [225, "Safety Roll"], [225, "cae:perfect"]]},
+	"truco_cuadruple_gainer@sagrada2": {"f_ini": 7, "f_fin": 329, "hitos": [[90, "despega"], [90, "Reverse Vault"], [225, "Quadruple Gainer"], [225, "Safety Roll"], [225, "cae:perfect"]]},
+	"wallrun_batllo": {"f_ini": 11, "f_fin": 205, "hitos": [[89, "despega"], [90, "Wall Run"], [166, "cae:perfect"]]},
+	"wallgainer_batllo": {"f_ini": 11, "f_fin": 201, "hitos": [[89, "despega"], [90, "Wall Run"], [110, "Wall Jump"], [189, "Wall Gainer"], [189, "cae:perfect"]]},
+	"walljump_gracia": {"f_ini": 11, "f_fin": 249, "hitos": [[84, "despega"], [85, "Wall Run"], [108, "Wall Jump"], [142, "cae:perfect"]]},
+	"vault_banco_gracia": {"f_ini": 7, "f_fin": 163, "hitos": [[66, "despega"], [66, "Speed Vault"], [112, "cae:perfect"]]},
+	"kong_banco_gracia": {"f_ini": 7, "f_fin": 166, "hitos": [[66, "despega"], [66, "Double Kong"], [126, "cae:perfect"]]},
+	"precision_mesa": {"f_ini": 7, "f_fin": 199, "hitos": [[54, "despega"], [93, "Precision Jump"], [131, "despega"], [152, "cae:perfect"]]},
+	"trepa_batllo": {"f_ini": 7, "f_fin": 206, "hitos": [[18, "despega"], [39, "Cat Leap"], [54, "Climb Up"], [106, "Speed Climb"], [144, "Climb Up"]]},
+	"esprint_freno": {"f_ini": 9, "f_fin": 190, "hitos": []},
+	"pivote": {"f_ini": 9, "f_fin": 393, "hitos": []},
+	"recorte": {"f_ini": 9, "f_fin": 299, "hitos": []},
+	"salto_largo": {"f_ini": 9, "f_fin": 299, "hitos": [[152, "despega"], [199, "Long Jump"], [199, "cae:perfect"]]},
+	"caida_kipup": {"f_ini": 21, "f_fin": 259, "hitos": [[21, "despega"], [59, "cae:crash"], [130, "Kip-up"]]},
+	"kong_moto_espanya": {"f_ini": 7, "f_fin": 199, "hitos": [[64, "despega"], [64, "Kong Vault"], [151, "Precision Jump"], [151, "cae:perfect"], [160, "despega"], [163, "cae:perfect"], [171, "despega"], [173, "cae:perfect"], [181, "despega"], [183, "cae:perfect"], [190, "despega"], [193, "cae:perfect"], [199, "despega"]]},
+	"reverso_moto_espanya": {"f_ini": 7, "f_fin": 199, "hitos": [[70, "despega"], [70, "Reverse Vault"], [114, "Precision Jump"], [114, "One-Leg Landing"], [114, "cae:perfect"], [120, "despega"], [140, "cae:perfect"]]},
+	"trepa_venecianes": {"f_ini": 7, "f_fin": 286, "hitos": [[18, "despega"], [39, "Cat Leap"], [54, "Climb Up"], [106, "Speed Climb"], [137, "Climb Up"], [189, "Rail Vault"]]},
+	"cadena": {"f_ini": 27, "f_fin": 325, "hitos": [[27, "despega"], [30, "Bar Catch"], [58, "Lache"], [84, "Bar Catch"], [112, "Lache"], [138, "Bar Catch"], [166, "Lache"], [192, "Bar Catch"], [220, "Lache"], [246, "Bar Catch"], [274, "Lache"], [326, "Precision Jump"], [326, "cae:perfect"]]},
+	"viga": {"f_ini": 27, "f_fin": 416, "hitos": [[129, "Rail Balance"], [392, "despega"], [414, "cae:perfect"]]},
+	"wallrun_catedral": {"f_ini": 11, "f_fin": 249, "hitos": [[97, "despega"], [98, "Wall Run"], [172, "cae:perfect"]]},
+	"walljump_catedral": {"f_ini": 11, "f_fin": 249, "hitos": [[97, "despega"], [98, "Wall Run"], [121, "Wall Jump"], [200, "Safety Roll"], [200, "cae:perfect"]]},
+	"wallgainer_catedral": {"f_ini": 11, "f_fin": 249, "hitos": [[97, "despega"], [98, "Wall Run"], [118, "Wall Jump"], [196, "Wall Gainer"], [196, "cae:perfect"]]},
+	"vault_banco_catedral": {"f_ini": 7, "f_fin": 199, "hitos": [[66, "despega"], [66, "Speed Vault"], [111, "cae:perfect"]]},
+	"kong_banco_catedral": {"f_ini": 7, "f_fin": 177, "hitos": [[66, "despega"], [66, "Double Kong"], [126, "cae:perfect"]]},
+	"kongup_coche": {"f_ini": 7, "f_fin": 199, "hitos": [[62, "despega"], [62, "Kong Up"], [127, "despega"], [150, "cae:perfect"]]},
+	"thief_mesa": {"f_ini": 7, "f_fin": 199, "hitos": [[79, "despega"], [79, "Speed Vault"], [123, "Precision Jump"], [123, "One-Leg Landing"], [123, "cae:perfect"], [146, "despega"], [165, "cae:perfect"]]},   # ¡las tomas no dan los mismos hitos!
+	"trepa_catedral": {"f_ini": 7, "f_fin": 198, "hitos": [[18, "despega"], [39, "Cat Leap"], [54, "Speed Climb"], [85, "Climb Up"], [137, "Rail Vault"]]},
+	"truco_triple_cork@arc": {"f_ini": 6, "f_fin": 329, "hitos": [[85, "despega"], [230, "Triple Cork"], [230, "Safety Roll"], [230, "cae:perfect"]]},
+	"truco_triple_full@arc": {"f_ini": 7, "f_fin": 329, "hitos": [[85, "despega"], [230, "Triple Full"], [230, "Safety Roll"], [230, "cae:perfect"]]},
+	"truco_doble_cork@arc": {"f_ini": 7, "f_fin": 329, "hitos": [[85, "despega"], [230, "Double Cork"], [230, "Safety Roll"], [230, "cae:perfect"]]},
+	"truco_cork_1440@arc": {"f_ini": 7, "f_fin": 329, "hitos": [[85, "despega"], [230, "Cork 1440"], [230, "Safety Roll"], [230, "cae:perfect"]]},
+	"truco_cuadruple_gainer@arc": {"f_ini": 7, "f_fin": 329, "hitos": [[85, "despega"], [230, "Quadruple Gainer"], [230, "Safety Roll"], [230, "cae:perfect"]]},
+	"truco_triple_cork@eix": {"f_ini": 7, "f_fin": 329, "hitos": [[90, "despega"], [90, "Reverse Vault"], [246, "Triple Cork"], [246, "Safety Roll"], [246, "cae:perfect"]]},
+	"truco_triple_full@eix": {"f_ini": 7, "f_fin": 329, "hitos": [[90, "despega"], [90, "Reverse Vault"], [246, "Triple Full"], [246, "Safety Roll"], [246, "cae:perfect"]]},
+	"truco_doble_cork@eix": {"f_ini": 7, "f_fin": 329, "hitos": [[90, "despega"], [90, "Reverse Vault"], [246, "Double Cork"], [246, "Safety Roll"], [246, "cae:perfect"]]},
+	"truco_cork_1440@eix": {"f_ini": 7, "f_fin": 329, "hitos": [[90, "despega"], [90, "Reverse Vault"], [246, "Cork 1440"], [246, "Safety Roll"], [246, "cae:perfect"]]},
+	"truco_cuadruple_gainer@eix": {"f_ini": 7, "f_fin": 329, "hitos": [[90, "despega"], [90, "Reverse Vault"], [246, "Quadruple Gainer"], [246, "Safety Roll"], [246, "cae:perfect"]]},
+	"truco_triple_cork@azoteas_centro": {"f_ini": 7, "f_fin": 329, "hitos": [[90, "despega"], [90, "Reverse Vault"], [206, "Triple Cork"], [206, "Safety Roll"], [206, "cae:perfect"]]},
+	"truco_triple_full@azoteas_centro": {"f_ini": 7, "f_fin": 329, "hitos": [[90, "despega"], [90, "Reverse Vault"], [206, "Triple Full"], [206, "Safety Roll"], [206, "cae:clean"]]},
+	"truco_doble_cork@azoteas_centro": {"f_ini": 7, "f_fin": 329, "hitos": [[90, "despega"], [90, "Reverse Vault"], [206, "Double Cork"], [206, "Safety Roll"], [206, "cae:perfect"]]},
+	"truco_cork_1440@azoteas_centro": {"f_ini": 7, "f_fin": 329, "hitos": [[90, "despega"], [90, "Reverse Vault"], [206, "Cork 1440"], [206, "Safety Roll"], [206, "cae:perfect"]]},
+	"truco_triple_cork@azoteas_sagrada": {"f_ini": 7, "f_fin": 329, "hitos": [[94, "despega"], [94, "Reverse Vault"], [222, "Triple Cork"], [222, "Safety Roll"], [222, "cae:perfect"], [259, "despega"], [259, "Speed Vault"], [309, "cae:perfect"]]},   # ¡las tomas no dan los mismos hitos!
+	"truco_triple_full@azoteas_sagrada": {"f_ini": 7, "f_fin": 329, "hitos": [[93, "despega"], [93, "Reverse Vault"], [218, "Triple Full"], [218, "Safety Roll"], [218, "cae:perfect"], [245, "cae:perfect"]]},   # ¡las tomas no dan los mismos hitos!
+	"truco_doble_cork@azoteas_sagrada": {"f_ini": 7, "f_fin": 329, "hitos": [[91, "despega"], [91, "Reverse Vault"], [216, "Double Cork"], [216, "Safety Roll"], [216, "cae:perfect"], [242, "cae:perfect"]]},
+	"truco_cork_1440@azoteas_sagrada": {"f_ini": 7, "f_fin": 329, "hitos": [[91, "despega"], [91, "Reverse Vault"], [216, "Cork 1440"], [216, "Safety Roll"], [216, "cae:perfect"], [243, "cae:perfect"]]},   # ¡las tomas no dan los mismos hitos!
+	"vault_mesa": {"f_ini": 7, "f_fin": 199, "hitos": [[79, "despega"], [79, "Speed Vault"], [123, "Precision Jump"], [123, "One-Leg Landing"], [123, "cae:perfect"], [146, "despega"], [165, "cae:perfect"]]},   # ¡las tomas no dan los mismos hitos!
+	"wall_doble_cork_catedral": {"f_ini": 11, "f_fin": 249, "hitos": [[98, "despega"], [99, "Wall Run"], [119, "Wall Jump"], [197, "Double Cork"], [197, "cae:perfect"]]},
+	"wall_doble_gainer_catedral": {"f_ini": 11, "f_fin": 249, "hitos": [[98, "despega"], [99, "Wall Run"], [119, "Wall Jump"], [197, "Double Gainer"], [197, "cae:perfect"]]},
+	"wall_full_catedral": {"f_ini": 11, "f_fin": 249, "hitos": [[98, "despega"], [99, "Wall Run"], [119, "Wall Jump"], [197, "Wall Full"], [197, "cae:perfect"]]},
+	"wall_doble_front_catedral": {"f_ini": 11, "f_fin": 249, "hitos": [[98, "despega"], [99, "Wall Run"], [119, "Wall Jump"], [197, "Double Front"], [197, "cae:perfect"]]},
+	"heroe_catedral": {"f_ini": 7, "f_fin": 457, "hitos": [[34, "despega"], [34, "Turn Vault"], [280, "Frontflip"], [280, "cae:perfect"], [375, "Hero Landing"]]},
+	"heroe_triple_full": {"f_ini": 7, "f_fin": 457, "hitos": [[34, "despega"], [34, "Turn Vault"], [280, "Triple Full"], [280, "cae:perfect"], [375, "Hero Landing"]]},
+	"heroe_triple_cork": {"f_ini": 7, "f_fin": 457, "hitos": [[34, "despega"], [34, "Turn Vault"], [280, "Triple Cork"], [280, "cae:perfect"], [375, "Hero Landing"]]},
+	"heroe_cuadruple": {"f_ini": 7, "f_fin": 457, "hitos": [[34, "despega"], [34, "Turn Vault"], [280, "Quadruple Backflip"], [280, "cae:perfect"], [375, "Hero Landing"]]},
+	"coreo_azotea_plaza": {"f_ini": 7, "f_fin": 399, "hitos": [[90, "despega"], [90, "Reverse Vault"], [222, "Triple Full"], [222, "Safety Roll"], [222, "cae:perfect"], [297, "despega"], [342, "Cork"], [342, "cae:perfect"]]},   # ¡las tomas no dan los mismos hitos!
+	"coreo_muro_catedral": {"f_ini": 11, "f_fin": 329, "hitos": [[97, "despega"], [98, "Wall Run"], [118, "Wall Jump"], [196, "Double Cork"], [196, "cae:perfect"], [243, "despega"], [243, "Perfect Bonus"], [285, "Webster"], [285, "cae:perfect"]]},
+	"coreo_torre": {"f_ini": 7, "f_fin": 457, "hitos": [[34, "despega"], [34, "Turn Vault"], [280, "Triple Full"], [280, "cae:perfect"], [375, "Hero Landing"]]},
+	"coreo_barras": {"f_ini": 11, "f_fin": 401, "hitos": [[19, "despega"], [19, "Stride"], [22, "Bar Catch"], [45, "Lache"], [72, "Bar Catch"], [93, "Lache"], [120, "Bar Catch"], [141, "Lache"], [168, "Bar Catch"], [189, "Lache"], [216, "Bar Catch"], [237, "Fly Away"], [288, "Ledge Backflip"], [288, "cae:perfect"]]},
+	"wall_doble_cork_batllo": {"f_ini": 11, "f_fin": 201, "hitos": [[89, "despega"], [90, "Wall Run"], [110, "Wall Jump"], [189, "Double Cork"], [189, "cae:perfect"]]},
+	"coreo_batllo": {"f_ini": 11, "f_fin": 539, "hitos": [[89, "despega"], [90, "Wall Run"], [113, "Wall Jump"], [173, "Cat Leap"], [188, "Climb Up"], [240, "Rail Vault"], [313, "despega"], [353, "Precision Jump"], [362, "despega"], [448, "Double Gainer"], [448, "Safety Roll"], [448, "cae:perfect"]]},
+	"heroe_palau": {"f_ini": 7, "f_fin": 469, "hitos": [[52, "despega"], [52, "Turn Vault"], [271, "Frontflip"], [271, "cae:perfect"], [366, "Hero Landing"]]},
+	"tobogan": {"f_ini": 0, "f_fin": 579, "hitos": []},
+	"truco_cuadruple_gainer@azoteas_sagrada": {"f_ini": 7, "f_fin": 329, "hitos": [[94, "despega"], [94, "Reverse Vault"], [222, "Triple Gainer"], [222, "Safety Roll"], [222, "cae:sloppy"], [259, "despega"], [259, "Speed Vault"], [309, "cae:perfect"]]},
+	"esprint_freno_espanya": {"f_ini": 0, "f_fin": 191, "hitos": [[2, "cae:perfect"]]},   # ¡las tomas no dan los mismos hitos!
+	"pivote_espanya": {"f_ini": 0, "f_fin": 419, "hitos": [[1, "cae:perfect"]]},
+}
+
+static func nombres() -> Array:
+	var l: Array = SITIO.keys()
+	l.append_array(TRUCOS.keys())
+	for sitio: String in BORDES:
+		if sitio != "centro":
+			for t: String in EN_SITIOS:
+				if not (t == "truco_cuadruple_gainer" and sitio in SIN_CUADRUPLE):
+					l.append(t + "@" + sitio)
+	return l
 
 static func barrio_de(n: String) -> String:
-	return String(_tabla()[n][0]) if _tabla().has(n) else ""
+	if n.contains("@"):
+		return String(BORDES[n.get_slice("@", 1)][0]) if BORDES.has(n.get_slice("@", 1)) else ""
+	if TRUCOS.has(n): return String(BORDES.centro[0])
+	return String(SITIO[n][0]) if SITIO.has(n) else ""
 
 static func limpia(i: InputIntent) -> void:
 	i.move = Vector2.ZERO; i.sprint = false; i.jump_held = false; i.tuck = false; i.action_held = false
@@ -63,357 +217,168 @@ static func _yaw(d: Vector3) -> float:
 	return atan2(-d.x, -d.z)
 
 static func _r(barrio: String, pos: Vector3, dir: Vector3, frames: int, espera: Array, mando: Callable, mas := {}) -> Dictionary:
-	var r := {"barrio": barrio, "pos": pos, "dir": dir.normalized(), "frames": frames, "espera": espera, "mando": mando, "auto": true, "asiste": 2}
+	var r := {"barrio": barrio, "pos": pos, "dir": dir.normalized(), "frames": frames, "espera": espera, "mando": mando, "auto": true, "asiste": 2,
+		"ajustes": {}, "f_ini": 0, "f_fin": frames, "hitos": []}
 	r.merge(mas, true)
 	return r
 
-## centro del parque (a ras de su suelo)
-static func parque(run: BcnRun, k: int) -> Vector3:
-	var z: Array = run.distrito.man.parques[k]
-	return Vector3(float(z[0]), float(z[1]), float(z[2]))
-
-## nombre → parque en el que está verificada (clave de PARQUES). Con `forzar_parque` se rueda la misma receta en otro.
-const EN_PARQUE := {
-	"vault_kong": "gotic", "vault_reverso": "gotic", "vault_speed": "gotic", "vault_thief": "gotic", "vault_turn": "gotic", "vault_lazy": "gotic",
-	"doble_kong": "gotic", "caida_drop": "gotic", "caida_rueda": "gotic",
-	"barras": "rambla", "muscle_up": "rambla", "baranda": "rambla",
-	"wallrun": "arc", "wallrun_salto": "arc", "tictac": "arc", "wallflip": "arc",
-	"trepa_muro": "macba", "precision_pilares": "macba"}
-## las demás: nombre → barrio
-const EN_BARRIO := {"esprint_freno": "", "salto_largo": "", "cadena": "", "viga": "", "pivote": "arc", "recorte": "arc", "azotea_salto": "arc",
-	"azotea_rueda": "rambla", "caida_kipup": "rambla", "tobogan": "forum", "heroe": "", "bar_swing": ""}
-static var forzar_parque := ""
-
-static func _clave(n: String) -> String:
-	return forzar_parque if forzar_parque != "" else String(EN_PARQUE.get(n, ""))
-
-static func _tabla() -> Dictionary:
-	var t := {}
-	for n: String in EN_PARQUE:
-		t[n] = [PARQUES[_clave(n)][0]]
-	for n: String in EN_BARRIO:
-		t[n] = [EN_BARRIO[n]]
-	return t
-
-static func receta(n: String, run: BcnRun, pl: PlayerController) -> Dictionary:
-	var c := Vector3.ZERO
+static func receta(n: String, run: BcnRun, _pl: PlayerController) -> Dictionary:
 	var b := barrio_de(n)
-	if EN_PARQUE.has(n):
-		c = parque(run, int(PARQUES[_clave(n)][1]))
-	match n:
-		"vault_kong": return _vault(b, c, 1.4, "kong", ["Kong Vault"])
-		"vault_reverso": return _vault(b, c, 1.4, "reverso", ["Reverse Vault"])
-		"vault_speed": return _vault(b, c, 1.4, "speed", ["Speed Vault"])
-		"vault_thief": return _vault(b, c, 1.4, "thief", ["Thief Vault"])
-		"vault_turn": return _vault(b, c, 1.4, "turn", ["Turn Vault"])
-		"vault_lazy": return _vault(b, c, -1.6, "lazy", ["Lazy Vault"])
-		"precision_pilares": return _pilares(b, c)
-		"baranda": return _baranda(b, c)
-		"wallrun": return _wallrun(b, c)
-		"wallrun_salto": return _wallrun_salto(b, c)
-		"tictac": return _tictac(b, c)
-		"wallflip": return _wallflip(b, c)
-		"trepa_muro": return _trepa_muro(b, c)
-		"barras": return _barras(b, c)
-		"muscle_up": return _muscle_up(b, c)
-		"doble_kong": return _doble_kong(b, c)
-		"esprint_freno": return _esprint(b, Vector3(24.0, -2.55, -61.7), Vector3(0.866, 0, -0.5), "freno")
-		"salto_largo": return _esprint(b, Vector3(24.0, -2.55, -61.7), Vector3(0.866, 0, -0.5), "salto")
-		"pivote": return _esprint(b, Vector3(-139.5, 1.4, 0.85), Vector3(0.94, 0, -0.342), "vuelta")
-		"recorte": return _esprint(b, Vector3(-139.5, 1.4, 0.85), Vector3(0.94, 0, -0.342), "recorte")
-		"caida_kipup": return _kipup(b, Vector3(14.0, -0.85, 187.5), Vector3(-1, 0, 0))
-		"cadena": return _cadena(b, run.distrito.man.cadenas, Vector3(52.92, 18.87, 133.61))
-		"viga": return _viga(b, run.distrito.man.vigas, Vector3(16.31, 19.51, 142.78))
-		"azotea_salto": return _azotea(b, Vector3(38.49, 23.04, -201.07), Vector3(-0.707, 0, 0.707), 9.0, ["Long Jump", "Roof Gap", "Safety Roll"])
-		"azotea_rueda": return _azotea(b, Vector3(131.65, 14.96, 36.06), Vector3(0, 0, 1), 9.0, ["Safety Roll"])
-		"tobogan": return _tobogan(b, run, 0)
-		"heroe": return _heroe(b, Vector3(65.38, 53.3, 8.17), Vector3(1, 0, 0))
-		"bar_swing": return _bar_swing(b, Vector3(103.86, -2.6, -4.39), Vector3(105.46, -0.55, -12.23))
-		"caida_drop": return _caida(b, c, false)
-		"caida_rueda": return _caida(b, c, true)
-	return {}
+	var r := {}
+	var base := n.get_slice("@", 0)
+	if TRUCOS.has(base):
+		var sitio := n.get_slice("@", 1) if n.contains("@") else "centro"
+		if BORDES.has(sitio):
+			r = truco_en(sitio, TRUCOS[base][0], [TRUCOS[base][1], "Safety Roll"])
+	else:
+		match n:
+			"cadena": r = _cadena(b, run.distrito.man.cadenas, Vector3(54.59, 6.59, 131.38))
+			"viga": r = _viga(b, run.distrito.man.vigas, Vector3(14.6, 17.51, 121.24))
+			"tobogan": r = _tobogan(b, run, 0)
+			"wallrun_batllo": r = _pared(b, Vector3(-14.88, 4.34, -293.82), Vector3(1, 0, -0.03), Vector3(0.03, 0, 1), "run")
+			"wallgainer_batllo": r = _pared(b, Vector3(-14.88, 4.34, -293.82), Vector3(1, 0, -0.03), Vector3(0.03, 0, 1), "gainer")
+			"walljump_gracia": r = _pared(b, Vector3(89.67, 2.95, -233.68), Vector3(-1, 0, 0), Vector3(0, 0, -1), "salto")
+			"wall_doble_cork_catedral": r = _pared(b, Vector3(340.13, 0.63, -18.63), Vector3(-0.94, 0, -0.34), Vector3(0.34, 0, -0.94), "truco", [CK, CK], ["Wall Run", "Wall Jump", "Double Cork"])
+			"wall_doble_gainer_catedral": r = _pared(b, Vector3(340.13, 0.63, -18.63), Vector3(-0.94, 0, -0.34), Vector3(0.34, 0, -0.94), "truco", [B, B], ["Wall Run", "Wall Jump", "Double Gainer"])
+			"wall_full_catedral": r = _pared(b, Vector3(340.13, 0.63, -18.63), Vector3(-0.94, 0, -0.34), Vector3(0.34, 0, -0.94), "truco", [B, L, L], ["Wall Run", "Wall Jump", "Wall Full"])
+			"wall_doble_front_catedral": r = _pared(b, Vector3(340.13, 0.63, -18.63), Vector3(-0.94, 0, -0.34), Vector3(0.34, 0, -0.94), "truco", [F, F], ["Wall Run", "Wall Jump", "Double Front"])
+			"wall_doble_cork_batllo": r = _pared(b, Vector3(-14.88, 4.34, -293.82), Vector3(1, 0, -0.03), Vector3(0.03, 0, 1), "truco", [CK, CK], ["Wall Run", "Wall Jump", "Double Cork"])
+			"heroe_catedral": r = _heroe(b, Vector3(394.23, 58.43, 133.37), Vector3(1, 0, 0), [], ["Hero Landing"])
+			"heroe_triple_full", "coreo_torre": r = _heroe(b, Vector3(394.23, 58.43, 133.37), Vector3(1, 0, 0), [B, B, B, L, L, L, L], ["Triple Full", "Hero Landing"])
+			"heroe_triple_cork": r = _heroe(b, Vector3(394.23, 58.43, 133.37), Vector3(1, 0, 0), [CK, CK, CK], ["Triple Cork", "Hero Landing"])
+			"heroe_cuadruple": r = _heroe(b, Vector3(394.23, 58.43, 133.37), Vector3(1, 0, 0), [B, B, B, B, B], ["Quadruple Backflip", "Hero Landing"])
+			"heroe_palau": r = _heroe(b, Vector3(-31.4, 92.02, 430.35), Vector3(0, 0, 1), [], ["Hero Landing"])
+			"coreo_azotea_plaza": r = _coreo_azotea()
+			"coreo_batllo": r = _coreo_batllo(b)
+			"coreo_barras": r = _coreo_barras(b, run.distrito.man.cadenas, Vector3(54.59, 6.59, 131.38))
+			"coreo_muro_catedral": r = _coreo_muro(b, Vector3(340.13, 0.63, -18.63), Vector3(-0.94, 0, -0.34), Vector3(0.34, 0, -0.94))
+			"wallrun_catedral": r = _pared(b, Vector3(340.13, 0.63, -18.63), Vector3(-0.94, 0, -0.34), Vector3(0.34, 0, -0.94), "run")
+			"walljump_catedral": r = _pared(b, Vector3(340.13, 0.63, -18.63), Vector3(-0.94, 0, -0.34), Vector3(0.34, 0, -0.94), "salto")
+			"wallgainer_catedral": r = _pared(b, Vector3(340.13, 0.63, -18.63), Vector3(-0.94, 0, -0.34), Vector3(0.34, 0, -0.94), "gainer")
+			"vault_banco_gracia": r = _paso(b, Vector3(-9.46, 1.83, -179.35), Vector3(-0.004, 0, -1), 7.55, "vault", ["Speed Vault"])
+			"kong_banco_gracia": r = _paso(b, Vector3(-9.46, 1.83, -179.35), Vector3(-0.004, 0, -1), 7.55, "kong", ["Double Kong"])
+			"precision_mesa": r = _paso(b, Vector3(-115.26, 3.6, -275.04), Vector3(0.999, 0, 0.051), 6.44, "salto", ["Precision Jump"])
+			"vault_banco_catedral": r = _paso(b, Vector3(360.28, -0.37, 22.03), Vector3(0.407, 0, -0.913), 7.55, "vault", ["Speed Vault"])
+			"kong_banco_catedral": r = _paso(b, Vector3(360.28, -0.37, 22.03), Vector3(0.407, 0, -0.913), 7.55, "kong", ["Double Kong"])
+			"kongup_coche": r = _paso(b, Vector3(373.86, 0.27, 39.76), Vector3(-0.667, 0, 0.745), 7.09, "kong", ["Kong Up"])
+			"vault_mesa": r = _paso(b, Vector3(283.47, 0.15, 22.13), Vector3(0.575, 0, -0.818), 6.06, "thief", ["Speed Vault", "Precision Jump"])
+			"kong_moto_espanya": r = _paso(b, Vector3(-82.82, -6.44, -350.29), Vector3(-0.898, 0, 0.441), 7.34, "kong", ["Kong Vault"])
+			"reverso_moto_espanya": r = _paso(b, Vector3(-82.82, -6.44, -350.29), Vector3(-0.898, 0, 0.441), 7.34, "vault", ["Reverse Vault"])
+			"trepa_batllo": r = _trepa(b, Vector3(-12.59, 4.36, -288.01), Vector3(0.02, 0, 1), 8.41, 250)
+			"trepa_catedral": r = _trepa(b, Vector3(341.34, 0.06, 12.85), Vector3(0.02, 0, 1), 3.11, 240)
+			"trepa_venecianes": r = _trepa(b, Vector3(-16.83, -4.35, -248.5), Vector3(-1, 0, 0.02), 0.59, 300)
+			"esprint_freno": r = _esprint(b, Vector3(44.0, 3.75, -290.0), Vector3(0, 0, 1), "freno")
+			"salto_largo": r = _esprint(b, Vector3(44.0, 3.75, -290.0), Vector3(0, 0, 1), "salto")
+			"pivote": r = _esprint(b, Vector3(44.0, 3.75, -290.0), Vector3(0, 0, 1), "vuelta")
+			"recorte": r = _esprint(b, Vector3(44.0, 3.75, -290.0), Vector3(0, 0, 1), "recorte")
+			"esprint_freno_espanya": r = _esprint(b, Vector3(-63.0, -5.29, -358.0), Vector3(1, 0, 0), "freno")
+			"pivote_espanya": r = _esprint(b, Vector3(-63.0, -5.29, -358.0), Vector3(1, 0, 0), "vuelta")
+			"caida_kipup": r = _kipup(b, Vector3(44.0, 3.75, -270.0), Vector3(0, 0, 1))
+	if not r.is_empty() and MEDIDO.has(n):
+		r.merge(MEDIDO[n], true)
+	return r
 
-# ------------------------------------------------------------------ PARQUE (medidas respecto a su centro `c`)
-# muretes en z=+8,4 (x=-10,8 alto 1,1 · -1,6 alto 0,9 · +1,4 alto 1,05 · +4,4 alto 1,2) · pilares en z=-8,5 (x=-11,6…-0,1, altos 0,45…2,2)
-# muro A x=-12,0 (3,4 m de alto, z -3…3) · muro B x=-9,1 (2,5 m, z -1…3,4) · barandillas z=+1,5 (0,98 m) y z=+2,9 (1,3 m), x -2,4…3,0
-# barras altas x=-0,8 / 1,7 / 4,2 / 6,7 (2,55 / 2,9 / 2,55 / 2,9 m), a lo largo de z -1,9…0,5 · cajón 2 m en (10,2, -6,5) y 1 m en (11,8, -6,5)
+# ------------------------------------------------------------------ TRUCOS GRANDES
+## Truco a la carta desde un borde de BORDES: `gestos` = lista de Vector2 (ver TRUCOS), `espera` = nombres que tiene que dar el juego.
+static func truco(gestos: Array, espera: Array, cada := 7) -> Dictionary:
+	return truco_en("centro", gestos, espera, cada)
 
-## Pasos de obstáculo en los muretes del borde norte: llega corriendo desde fuera del parque (hacia -z).
-static func _vault(b: String, c: Vector3, xm: float, modo: String, esp: Array) -> Dictionary:
-	var lazy := modo == "lazy"
-	var d := Vector3(0, 0, -1) if not lazy else Vector3(-0.55, 0, -0.835).normalized()
-	var cara := c + Vector3(xm, 0, 8.6)                       # cara norte del murete
-	var pos := cara - d * (8.5 if modo in ["kong", "reverso"] else 6.5) + Vector3.UP * 0.12
+static func truco_en(sitio: String, gestos: Array, espera: Array, cada := 7) -> Dictionary:
+	var borde: Array = BORDES[sitio]
+	var pos: Vector3 = borde[1]
+	var d: Vector3 = (borde[2] as Vector3).normalized()
+	var carrera: float = borde[3]
 	var yaw := _yaw(d)
-	var e := {"v": false, "p": false, "fin": false}
-	var manual := modo in ["thief", "turn", "lazy"]
-	var mando := func(i: InputIntent, f: int, pl: PlayerController) -> void:
-		limpia(i)
-		var x := (cara - pl.global_position).dot(Vector3(0, 0, -1))          # metros hasta la cara del murete
-		e.v = e.v or pl.state == S.VAULT
-		if e.v and pl.state == S.GROUND and x < -3.2: e.fin = true
-		if f < 8 or e.fin or (modo == "turn" and e.v and pl.state != S.VAULT):
-			pl.camera_yaw = yaw
-			return
-		var trote := modo in ["speed", "thief", "turn", "lazy"]
-		hacia(i, pl, yaw, d, 0.8 if trote else 1.0)
-		i.sprint = not trote
-		if modo == "kong":
-			i.kong_hold = not e.v                              # SALTO mantenido: el kong sale solo al llegar
-		elif modo == "reverso":
-			i.vault_pressed = not e.p and x < 2.6
-			e.p = e.p or i.vault_pressed
-		else:
-			if modo == "thief": i.rot = Vector2(0.7, 0.7) if x < 1.9 and not e.p else Vector2.ZERO
-			if modo == "turn": i.rot = Vector2(-0.7, -0.7) if x < 1.9 and not e.p else Vector2.ZERO
-			i.vault_pressed = not e.p and x < 1.05
-			e.p = e.p or i.vault_pressed
-	return _r(b, pos, d, 190, esp, mando, {"auto": not manual})
-
-## Salto de precisión de pilar en pilar (cada uno 35 cm más alto que el anterior) y bajada del último.
-static func _pilares(b: String, c: Vector3) -> Dictionary:
-	var d := Vector3(1, 0, 0)
-	var pos := c + Vector3(-12.9, 0.12, -8.5)
-	var yaw := _yaw(d)
-	var e := {"t": 0, "n": 0}
+	var e := {"j": -1, "a": -1, "cayo": -1}
+	var sigue: String = borde[4] if borde.size() > 4 else ""
 	var mando := func(i: InputIntent, f: int, pl: PlayerController) -> void:
 		limpia(i)
 		pl.camera_yaw = yaw
-		var quieto := pl.state == S.GROUND and pl.speed() < 0.25 and pl.jump_load <= 0.0
-		e.t = e.t + 1 if quieto else 0
-		if f < 10: return
-		if pl.state == S.GROUND and pl.jump_load > 0.0:
-			hacia(i, pl, yaw, d, 0.6)                          # durante la flexión sigue pidiendo adelante
-			i.jump_held = true
-		elif pl.state == S.AIR:
-			i.jump_held = true
-		if e.t == 22 and e.n < 6:
-			hacia(i, pl, yaw, d, 0.6)
-			i.jump_pressed = true
-			i.jump_held = true
-			e.n += 1
-	return _r(b, pos, d, 560, ["Precision Jump"], mando)
-
-## Barandilla: salto a pies juntos encima (Rail Precision), equilibrio andando por ella (Rail Balance) y salto a la barandilla alta (Rail Hop).
-static func _baranda(b: String, c: Vector3) -> Dictionary:
-	var d := Vector3(0, 0, 1)
-	var pos := c + Vector3(0.45, 0.12, -0.25)
-	var yaw := _yaw(d)
-	var e := {"fase": 0, "t": 0, "x0": 0.0}
-	var mando := func(i: InputIntent, f: int, pl: PlayerController) -> void:
-		limpia(i)
-		pl.camera_yaw = yaw
-		e.t += 1
-		var arriba: bool = pl.state == S.GROUND and pl.global_position.y > c.y + 0.7
-		match int(e.fase):
-			0:
-				if f >= 12:
-					hacia(i, pl, yaw, d, 0.6)
-					i.jump_pressed = f == 12
-					i.jump_held = true
-				if arriba and pl.speed() < 0.3: e.fase = 1; e.t = 0; e.x0 = pl.global_position.x
-			1:
-				if e.t > 25: hacia(i, pl, yaw, Vector3(1, 0, 0), 0.45)
-				if pl.global_position.x - float(e.x0) > 2.3: e.fase = 2; e.t = 0
-			2:
-				if e.t > 30:
-					hacia(i, pl, yaw, d, 0.6)
-					i.jump_pressed = e.t == 31
-					i.jump_held = true
-	return _r(b, pos, d, 520, ["Rail Precision", "Rail Balance"], mando)
-
-## Carrera por la pared del muro B (cara que da al parque).
-static func _wallrun(b: String, c: Vector3) -> Dictionary:
-	var d := Vector3(0, 0, 1)
-	var pos := c + Vector3(-8.925 + 0.62, 0.12, -7.6)
-	var yaw := _yaw(d)
-	var e := {"p": false}
-	var mando := func(i: InputIntent, f: int, pl: PlayerController) -> void:
-		limpia(i)
-		pl.camera_yaw = yaw
-		if f < 8: return
-		var z := pl.global_position.z - c.z
-		if z > 7.0 and pl.state == S.GROUND: return
-		hacia(i, pl, yaw, Vector3(-0.12 if e.p else 0.0, 0, 1)); i.sprint = true
-		i.jump_pressed = not e.p and z > -0.85
-		e.p = e.p or i.jump_pressed
-		i.jump_held = e.p
-	return _r(b, pos, d, 200, ["Wall Run"], mando)
-
-## Carrera por la pared del muro A y salto a la pared de enfrente (muro B), dentro del pasillo de 2,5 m.
-static func _wallrun_salto(b: String, c: Vector3) -> Dictionary:
-	var d := Vector3(0, 0, 1)
-	var pos := c + Vector3(-11.825 + 0.75, 0.12, -7.6)
-	var yaw := _yaw(d)
-	var e := {"p": false, "s": false}
-	var mando := func(i: InputIntent, f: int, pl: PlayerController) -> void:
-		limpia(i)
-		pl.camera_yaw = yaw
-		if f < 8: return
-		var z := pl.global_position.z - c.z
-		if z > 7.0 and pl.state == S.GROUND: return
-		hacia(i, pl, yaw, Vector3(-0.12 if not e.s else 0.12, 0, 1)); i.sprint = true
-		var salta: bool = pl.state == S.WALLRUN and pl.state_time > 0.35 and not e.s
-		e.s = e.s or salta
-		i.jump_pressed = (not e.p and z > -3.1) or salta
-		e.p = e.p or i.jump_pressed
-		i.jump_held = e.p
-	return _r(b, pos, d, 220, ["Wall Run", "Wall Jump"], mando)
-
-## Tic tac: llega en diagonal al muro B, salta y patea la pared.
-static func _tictac(b: String, c: Vector3) -> Dictionary:
-	var d := Vector3(-0.72, 0, 0.69).normalized()
-	var toca := c + Vector3(-8.925, 0, 1.2)
-	var pos := toca - d * 7.5 + Vector3.UP * 0.12
-	var yaw := _yaw(d)
-	var e := {"p": 0, "f": 0}
-	var mando := func(i: InputIntent, f: int, pl: PlayerController) -> void:
-		limpia(i)
-		pl.camera_yaw = yaw
-		if f < 8: return
-		var x := pl.global_position.x - (c.x - 8.925)             # metros a la pared
-		if e.p >= 2 and pl.state == S.GROUND:
-			return
-		hacia(i, pl, yaw, d if e.p < 2 else Vector3(0, 0, 1)); i.sprint = true
-		if e.p == 0 and x < 1.9:
-			i.jump_pressed = true; e.p = 1; e.f = f
-		elif e.p == 1 and pl.state == S.AIR and x < 0.95 and f - int(e.f) > 4:
-			i.jump_pressed = true; e.p = 2
-	return _r(b, pos, d, 200, ["Tic Tac"], mando)
-
-## Carrera por la pared y mortal atrás desde ella (joystick derecho ↓ en la pared).
-static func _wallflip(b: String, c: Vector3) -> Dictionary:
-	var d := Vector3(0, 0, 1)
-	var pos := c + Vector3(-8.925 + 0.62, 0.12, -7.6)
-	var yaw := _yaw(d)
-	var e := {"p": false, "h": false}
-	var mando := func(i: InputIntent, f: int, pl: PlayerController) -> void:
-		limpia(i)
-		pl.camera_yaw = yaw
-		if f < 8: return
-		var z := pl.global_position.z - c.z
-		if e.h and pl.state == S.GROUND: return
-		if not e.h: hacia(i, pl, yaw, Vector3(-0.12 if e.p else 0.0, 0, 1))
-		i.sprint = true
-		i.jump_pressed = not e.p and z > -0.85
-		e.p = e.p or i.jump_pressed
-		i.jump_held = e.p
-		var ya: bool = pl.state == S.WALLRUN and pl.state_time > 0.3 and not e.h
-		i.flick = Vector2(0, -1) if ya else Vector2.ZERO
-		e.h = e.h or ya
-		i.tuck = e.h and pl.state == S.AIR and absf(pl.tricks.total_pitch) < 4.4
-	return _r(b, pos, d, 220, ["Wall Run", "Wall Flip|Wall Gainer"], mando)
-
-## Sube el muro A (3,4 m) por fuera: carrera, pasos por la pared, agarre al canto y arriba. Luego salto de precisión
-## del canto del muro A al del muro B (2,5 m) y de ahí al suelo.
-static func _trepa_muro(b: String, c: Vector3) -> Dictionary:
-	var d := Vector3(1, 0, 0)
-	var pos := c + Vector3(-12.175 - 5.0, 0.3, 1.2)
-	var yaw := _yaw(d)
-	var e := {"sube": false, "t": 0, "n": 0}
-	var mando := func(i: InputIntent, f: int, pl: PlayerController) -> void:
-		limpia(i)
-		pl.camera_yaw = yaw
-		if f < 8: return
-		var arriba: bool = pl.state == S.GROUND and pl.global_position.y > c.y + 2.0
-		e.sube = e.sube or pl.state == S.CLIMB_UP
-		if not e.sube:
-			i.move = Vector2(0, 0.8)
-			var x := (c.x - 12.175) - pl.global_position.x
-			i.jump_pressed = (pl.state == S.GROUND and x < 1.1 and f % 24 == 0) or (pl.state == S.HANG and pl.state_time > 0.25 and f % 8 == 0)
-			i.jump_held = true
-			return
-		var quieto := arriba and pl.speed() < 0.25 and pl.jump_load <= 0.0
-		e.t = e.t + 1 if quieto else 0
-		if pl.state == S.GROUND and pl.jump_load > 0.0:
-			hacia(i, pl, yaw, d, 0.6); i.jump_held = true
-		elif pl.state == S.AIR:
-			i.jump_held = true
-		if e.t == 30 and e.n < 1:
-			hacia(i, pl, yaw, d, 0.6)
-			i.jump_pressed = true; i.jump_held = true
-			e.n += 1
-	return _r(b, pos, d, 360, ["Wall Climb", "Ledge Grab|Cat Leap", "Climb Up", "Precision Jump"], mando)
-
-## Caída desde lo alto del muro A (3,4 m) hacia fuera del parque: recepción de caída (Drop Landing) o, pulsando RODAR, rodada (Safety Roll).
-static func _caida(b: String, c: Vector3, rueda: bool) -> Dictionary:
-	var d := Vector3(-1, 0, 0)
-	var pos := c + Vector3(-12.0, 3.4 + 0.15, 1.2)
-	var yaw := _yaw(d)
-	var e := {"aire": false}
-	var mando := func(i: InputIntent, f: int, pl: PlayerController) -> void:
-		limpia(i)
-		pl.camera_yaw = yaw
-		if f < 30: return
-		e.aire = e.aire or (pl.state == S.AIR and pl.global_position.y < c.y + 3.2)
-		if not e.aire:
-			hacia(i, pl, yaw, d, 0.5)
-		elif rueda and pl.state == S.AIR:
-			hacia(i, pl, yaw, d, 0.5)
-			i.action_pressed = pl.global_position.y < c.y + 1.2 and pl.velocity.y < 0.0
-	return _r(b, pos, d, 200, ["Safety Roll"] if rueda else ["Drop Landing"], mando)
-
-## Barras: salta y se cuelga de la primera, se balancea y suelta a la siguiente (lache), así las cuatro.
-static func _barras(b: String, c: Vector3) -> Dictionary:
-	var d := Vector3(1, 0, 0)
-	var pos := c + Vector3(-0.8 - 3.4, 0.12, -0.7)
-	var yaw := _yaw(d)
-	var e := {"n": 0, "u": Vector3.INF}
-	var mando := func(i: InputIntent, f: int, pl: PlayerController) -> void:
-		limpia(i)
-		pl.camera_yaw = yaw
-		if f < 8: return
-		var hg: bool = pl.state == S.HANG and pl.hang.get("bar", false)
-		if hg and (e.u as Vector3).distance_to(pl.hang.pivot) > 1.0:
-			e.u = pl.hang.pivot; e.n += 1
-		if e.n > 0 and pl.state == S.GROUND:
-			return
-		i.move = Vector2(0, 1)
-		var x := (c.x - 0.8) - pl.global_position.x
-		i.jump_pressed = (e.n == 0 and x < 1.75 and pl.state == S.GROUND) or (hg and pl.state_time > 0.3 and float(pl.hang.phi) > 0.5 and float(pl.hang.omega) > 0.3)
-		i.jump_held = pl.state == S.AIR
-		i.grab_pressed = pl.state == S.AIR and f % 3 == 0
-		i.grab_held = pl.state == S.AIR
-	return _r(b, pos, d, 900, ["Bar Catch", "Lache"], mando)
-
-## Barra: se cuelga y sube a pulso hasta el apoyo (VAULT colgado y quieto).
-static func _muscle_up(b: String, c: Vector3) -> Dictionary:
-	var d := Vector3(1, 0, 0)
-	var pos := c + Vector3(-0.8 - 3.4, 0.12, -0.7)
-	var yaw := _yaw(d)
-	var e := {"n": 0, "m": false}
-	var mando := func(i: InputIntent, f: int, pl: PlayerController) -> void:
-		limpia(i)
-		pl.camera_yaw = yaw
-		if f < 8: return
-		var hg: bool = pl.state == S.HANG and pl.hang.get("bar", false)
-		if not hg and not e.m:
-			i.move = Vector2(0, 1)
-			var x := (c.x - 0.8) - pl.global_position.x
-			i.jump_pressed = x < 1.75 and pl.state == S.GROUND
-			i.jump_held = pl.state == S.AIR
-			i.grab_pressed = pl.state == S.AIR and f % 3 == 0
-			i.grab_held = pl.state == S.AIR
-		elif hg and not e.m and pl.state_time > 1.6 and absf(float(pl.hang.omega)) < 0.5 and absf(float(pl.hang.phi)) < 0.3:
-			i.vault_pressed = true
-			e.m = true
-	return _r(b, pos, d, 420, ["Bar Catch", "Muscle Up"], mando)
-
-## Cajón de 1 m de alto y 2,2 m de fondo, desde fuera del parque por el sur: esprint con SALTO mantenido = doble kong (dos apoyos de manos).
-static func _doble_kong(b: String, c: Vector3) -> Dictionary:
-	var d := Vector3(0, 0, 1)
-	var pos := c + Vector3(11.8, 0.12, -7.6 - 8.0)
-	var yaw := _yaw(d)
-	var e := {"v": false}
-	var mando := func(i: InputIntent, f: int, pl: PlayerController) -> void:
-		limpia(i)
-		pl.camera_yaw = yaw
-		if f < 8: return
-		e.v = e.v or pl.state == S.VAULT
-		if e.v and pl.state == S.GROUND: return
+		var x := carrera - (pl.global_position - pos).dot(d)
 		i.move = Vector2(0, 1); i.sprint = true
-		i.kong_hold = not e.v
-	return _r(b, pos, d, 200, ["Double Kong"], mando)
+		if e.a >= 0 and e.cayo < 0 and pl.state in [S.GROUND, S.ROLL]: e.cayo = f
+		if sigue == "vault" and e.cayo >= 0 and pl.state == S.GROUND:
+			i.vault_pressed = (f - int(e.cayo)) % 12 == 0           # al otro lado hay un pretil: lo pasa y sigue
+		if e.j < 0 and x < 0.75 and pl.state == S.GROUND:
+			e.j = f; i.jump_pressed = true
+		if e.j >= 0:
+			i.jump_held = f - int(e.j) < 14
+			if e.a < 0 and pl.state == S.AIR: e.a = f
+			if e.a >= 0:
+				var k := f - int(e.a) - 1
+				if k >= 0 and k % cada == 0 and k / cada < gestos.size(): i.flick = gestos[k / cada]
+			i.tuck = pl.state == S.AIR
+	return _r(String(borde[0]), pos, d, 330, espera, mando, {"auto": false, "ajustes": {"trick_controls": 1}})
+
+# ------------------------------------------------------------------ MUROS, MOBILIARIO Y FACHADAS
+## Carrera por una pared de verdad. `w` = punto de la pared a ras de suelo donde empieza a correr por ella, `n` = normal hacia fuera,
+## `t` = sentido de la carrera. Sale 7 m antes, a 62 cm de la pared, esprintando recto; al llegar a `w` salta manteniendo SALTO.
+## modo: "run" (la recorre hasta que se acaba) · "salto" (a los 0,35 s, SALTO otra vez = Wall Jump) · "gainer" (a los 0,3 s, gesto ↓ =
+## Wall Jump + mortal atrás agrupado = Wall Gainer). Después sigue esprintando.
+## "truco": como "gainer" pero con la lista `gestos` (uno cada 7 fotogramas desde que suelta la pared; ver TRUCOS) y trick_controls = 1.
+static func _pared(b: String, w: Vector3, n: Vector3, t: Vector3, modo: String, gestos := [], espera := []) -> Dictionary:
+	n = n.normalized(); t = t.normalized()
+	var pos := w + n * 0.62 - t * 7.0 + Vector3.UP * 0.06
+	var yaw := _yaw(t)
+	var e := {"p": false, "s": -1}
+	if modo == "gainer": gestos = [B]
+	var mando := func(i: InputIntent, f: int, pl: PlayerController) -> void:
+		limpia(i)
+		pl.camera_yaw = yaw
+		if f < 4: return
+		var z := (pl.global_position - w).dot(t)
+		hacia(i, pl, yaw, t - n * (0.12 if e.p and e.s < 0 else 0.0)); i.sprint = true
+		var ya: bool = pl.state == S.WALLRUN and pl.state_time > (0.35 if modo == "salto" else 0.3) and e.s < 0 and modo != "run"
+		i.jump_pressed = (not e.p and z > 0.15) or (ya and modo == "salto")
+		if ya: e.s = f
+		if e.s >= 0 and modo != "salto":
+			var k := f - int(e.s)
+			if k % 7 == 0 and k / 7 < gestos.size(): i.flick = gestos[k / 7]
+		e.p = e.p or i.jump_pressed
+		i.jump_held = e.p
+		i.tuck = modo in ["gainer", "truco"] and e.s >= 0 and pl.state == S.AIR
+	var esp := {"run": ["Wall Run"], "salto": ["Wall Run", "Wall Jump"], "gainer": ["Wall Run", "Wall Jump", "Wall Gainer"], "truco": espera}
+	return _r(b, pos, t, 250, esp[modo], mando, {"ajustes": {"trick_controls": 1}} if modo == "truco" else {})
+
+## Paso por encima de un mueble de la calle. Sale de `pos` hacia `d`; el frente del obstáculo está a `frente` m.
+## modo: "kong" (esprint con SALTO mantenido: sale solo al llegar) · "vault" (esprint y VAULT a 2,4 m) · "salto" (esprint y SALTO a 2 m:
+## cae encima a pies juntos) · "thief" (trote, parkour manual, joystick derecho ↗ y VAULT a 1 m). Después sigue corriendo.
+static func _paso(b: String, pos: Vector3, d: Vector3, frente: float, modo: String, esp: Array) -> Dictionary:
+	d = d.normalized()
+	var yaw := _yaw(d)
+	var e := {"v": false, "p": false}
+	var trote := modo == "thief"
+	var mando := func(i: InputIntent, _f: int, pl: PlayerController) -> void:
+		limpia(i)
+		pl.camera_yaw = yaw
+		var x := frente - (pl.global_position - pos).dot(d)
+		hacia(i, pl, yaw, d, 0.8 if trote else 1.0); i.sprint = not trote
+		e.v = e.v or pl.state == S.VAULT
+		match modo:
+			"kong": i.kong_hold = not e.v
+			"vault":
+				i.vault_pressed = not e.p and x < 2.4; e.p = e.p or i.vault_pressed
+			"salto":
+				i.jump_pressed = not e.p and x < 2.0; e.p = e.p or i.jump_pressed
+			"thief":
+				i.rot = Vector2(0.7, 0.7) if x < 1.9 and not e.p else Vector2.ZERO
+				i.vault_pressed = not e.p and x < 1.05; e.p = e.p or i.vault_pressed
+	return _r(b, pos, d, 200, esp, mando, {"auto": modo != "thief"})
+
+## Fachada con subida (man.subidas): llega corriendo, se lanza al muro y lo trepa con la palanca arriba y SALTO a ritmo; arriba sigue andando.
+static func _trepa(b: String, pos: Vector3, d: Vector3, techo: float, frames: int) -> Dictionary:
+	d = d.normalized()
+	var yaw := _yaw(d)
+	var e := {"arriba": false}
+	var mando := func(i: InputIntent, f: int, pl: PlayerController) -> void:
+		limpia(i)
+		pl.camera_yaw = yaw
+		e.arriba = e.arriba or (pl.global_position.y > techo - 0.3 and pl.is_on_floor())
+		i.move = Vector2(0, 1); i.sprint = f < 40
+		if not e.arriba:
+			i.jump_pressed = f % 26 == 12 or f % 26 == 13
+			i.jump_held = i.jump_pressed
+	return _r(b, pos, d, frames, ["Cat Leap|Ledge Grab|Wall Climb", "Climb Up"], mando)
 
 # ------------------------------------------------------------------ CALLE Y AZOTEAS
 ## Carrera en una recta despejada. `modo`: "freno" (arranca de parado, esprint y frena hasta pararse) · "salto" (esprint y salto de
@@ -428,7 +393,7 @@ static func _esprint(b: String, pos: Vector3, d: Vector3, modo: String) -> Dicti
 	var mando := func(i: InputIntent, f: int, pl: PlayerController) -> void:
 		limpia(i)
 		pl.camera_yaw = yaw
-		if f < 20: return
+		if f < 2: return
 		var x := (pl.global_position - pos).dot(d)
 		var v := pl.speed()
 		visto.vmax = maxf(float(visto.vmax), v)
@@ -452,32 +417,32 @@ static func _esprint(b: String, pos: Vector3, d: Vector3, modo: String) -> Dicti
 					if e.t > 20 and pl.state == S.GROUND: e.fase = 2; e.t = 0
 				elif modo == "vuelta":
 					hacia(i, pl, yaw, -d); i.sprint = true
-					if x < 4.0: e.fase = 2; e.t = 0
 				else:
 					hacia(i, pl, yaw, izq); i.sprint = true
-					if e.t > 110: e.fase = 2; e.t = 0
 			2:
-				if modo == "salto" and e.t < 50:
-					hacia(i, pl, yaw, d); i.sprint = true
+				hacia(i, pl, yaw, d); i.sprint = true
 	var esp := {"freno": ["~Sprint", "~Parado"], "salto": ["Long Jump|Long Stride"], "vuelta": ["~Sprint", "~Pivote", "~Derrape"], "recorte": ["~Sprint", "~Pivote"]}
-	return _r(b, pos, d, {"freno": 330, "salto": 330, "vuelta": 480, "recorte": 380}[modo], esp[modo], mando, {"visto": visto})
+	return _r(b, pos, d, {"freno": 330, "salto": 300, "vuelta": 420, "recorte": 300}[modo], esp[modo], mando, {"visto": visto})
 
 ## Caída y recuperación: mortal adelante de parado sin agruparse (ayuda de rotación a 0) = cae mal (bail); SALTO en el suelo = kip-up.
 static func _kipup(b: String, pos: Vector3, d: Vector3) -> Dictionary:
 	var yaw := _yaw(d)
-	var e := {"cae": -1}
+	var e := {"cae": -1, "kip": false}
 	var mando := func(i: InputIntent, f: int, pl: PlayerController) -> void:
 		limpia(i)
 		pl.camera_yaw = yaw
-		if f < 20: return
+		if f < 4: return
 		if e.cae < 0:
-			i.jump_pressed = f == 20
+			i.jump_pressed = f == 4
 			i.jump_held = true
-			i.flick = Vector2(0, 1) if f == 22 else Vector2.ZERO
+			i.flick = Vector2(0, 1) if f == 6 else Vector2.ZERO
 			if pl.state == S.CRASH: e.cae = f
 		else:
 			i.jump_pressed = f == int(e.cae) + 25
-	return _r(b, pos, d, 330, ["Kip-up"], mando, {"asiste": 0, "cae": true, "ajustes": {"trick_controls": 0, "rotation_assist": 0}})
+			e.kip = e.kip or pl.state == S.SKILL
+			if e.kip and pl.state == S.GROUND:
+				i.move = Vector2(0, 1); i.sprint = true          # ya de pie: sale corriendo
+	return _r(b, pos, d, 260, ["Kip-up"], mando, {"asiste": 0, "cae": true, "ajustes": {"trick_controls": 0}})
 
 static func _mas_cerca(l: Array, q: Vector3) -> Array:
 	var m := []
@@ -525,22 +490,7 @@ static func _viga(b: String, vigas: Array, cerca: Vector3) -> Dictionary:
 		if (pl.global_position - a).dot(d) < largo + 1.0:
 			i.move = Vector2(0, 0.45)
 	print("RecetasBcn viga: sale de ", a, " rumbo ", d, " largo ", largo, " m")
-	return _r(b, a + Vector3.UP * 0.05, d, int(largo / 1.05 * 60.0) + 120, ["Rail Balance"], mando)
-
-## Salto entre azoteas: esprint hasta el borde (a `carrera` m), salto de longitud sobre el hueco y sigue corriendo.
-static func _azotea(b: String, pos: Vector3, d: Vector3, carrera: float, esp: Array) -> Dictionary:
-	d = d.normalized()
-	var yaw := _yaw(d)
-	var e := {"p": false}
-	var mando := func(i: InputIntent, f: int, pl: PlayerController) -> void:
-		limpia(i)
-		pl.camera_yaw = yaw
-		if f < 20: return
-		var x := carrera - (pl.global_position - pos).dot(d)
-		hacia(i, pl, yaw, d); i.sprint = true
-		i.jump_pressed = not e.p and x < 0.75
-		e.p = e.p or i.jump_pressed
-	return _r(b, pos, d, 290, esp, mando)
+	return _r(b, a + Vector3.UP * 0.05, d, int(largo / 1.05 * 60.0) + 120, ["Rail Balance"], mando, {"lento": true})
 
 ## Tobogán (BcnTobogan, el slide del propio atleta dentro del canal): baja esquivando por el carril más despejado y saltando lo bajo.
 ## Es el piloto de tests/barcelona/atleta.gd (toboganes).
@@ -587,34 +537,149 @@ static func _tobogan(b: String, run: BcnRun, k: int) -> Dictionary:
 	print("RecetasBcn tobogán «", t.nombre, "»: sale de ", v[1], " rumbo ", d, ", acaba en ", v[v.size() - 1])
 	return _r(b, v[1] + Vector3.UP * 0.25, d, 900, ["~Slide"], mando, {"visto": visto})
 
-## Caída de héroe: desde lo alto de la torre de la Catedral (53 m) corre al pretil, lo pasa (VAULT) y se deja caer a la calle.
-## La caída libre, el mortal de entrada y la recepción con rodilla y mano en el suelo los pone el juego solo (CaidaLibre).
-static func _heroe(b: String, pos: Vector3, d: Vector3) -> Dictionary:
-	var yaw := _yaw(d)
-	var e := {"cae": false}
-	var mando := func(i: InputIntent, f: int, pl: PlayerController) -> void:
-		limpia(i)
-		pl.camera_yaw = yaw
-		if f < 20: return
-		e.cae = e.cae or pl.global_position.y < pos.y - 3.5
-		if e.cae: return
-		i.move = Vector2(0, 1); i.sprint = true
-		i.vault_pressed = f % 30 == 4
-	return _r(b, pos, d, 470, ["Hero Landing"], mando)
 
-## Barra de calle a 2,2 m: llega esprintando, VAULT a 2 m y pasa por debajo colgándose de ella (Bar Swing, el «underbar» del juego).
-static func _bar_swing(b: String, pos: Vector3, barra: Vector3) -> Dictionary:
-	var d := Vector3(barra.x - pos.x, 0, barra.z - pos.z).normalized()
+## Caída de héroe desde una torre: corre al pretil, lo pasa con VAULT y se deja caer. La caída libre, el mortal de entrada y la recepción
+## (rodilla y mano en el suelo) los pone el juego (CaidaLibre). Con `gestos`, ya en caída libre manda un truco (un gesto cada 7 fotogramas,
+## agrupado mientras gira): el juego lo da al tocar el suelo, antes del Hero Landing. Al levantarse sale corriendo.
+static func _heroe(b: String, pos: Vector3, d: Vector3, gestos: Array, esp: Array) -> Dictionary:
+	d = d.normalized()
 	var yaw := _yaw(d)
-	var e := {"p": false, "v": false}
+	var e := {"cae": false, "act": -1, "suelo": false}
 	var mando := func(i: InputIntent, f: int, pl: PlayerController) -> void:
 		limpia(i)
 		pl.camera_yaw = yaw
-		if f < 20: return
-		var x := (barra - pl.global_position).dot(d)
-		e.v = e.v or pl.state == S.VAULT
-		if e.v and pl.state == S.GROUND and x < -4.0: return
-		hacia(i, pl, yaw, d); i.sprint = true
-		i.vault_pressed = not e.p and x < 2.2
-		e.p = e.p or i.vault_pressed
-	return _r(b, pos, d, 200, ["Bar Swing"], mando)
+		e.cae = e.cae or pl.global_position.y < pos.y - 3.5
+		if not e.cae:
+			i.move = Vector2(0, 1); i.sprint = true
+			i.vault_pressed = f % 30 == 20
+			return
+		if e.act < 0 and pl.caida_l.activa: e.act = f
+		if e.act >= 0 and pl.state == S.AIR:
+			var k := f - int(e.act) - 4
+			if k >= 0 and k % 7 == 0 and k / 7 < gestos.size(): i.flick = gestos[k / 7]
+			i.tuck = pl.tricks.active and pl.tricks.has_rotation() and not pl.tricks.all_settled()
+		e.suelo = e.suelo or pl.state == S.SKILL
+		if e.suelo and pl.state == S.GROUND:
+			i.move = Vector2(0, 1); i.sprint = true
+	return _r(b, pos, d, 470, esp, mando, {"ajustes": {"trick_controls": 1}})
+
+# ------------------------------------------------------------------ COREOGRAFÍAS
+## Azotea → plaza: esprint por la azotea, Reverse Vault sobre el pretil, Triple Full en los 17 m de caída, Safety Roll, sigue esprintando
+## y, sin parar, Cork en carrera (SALTO + gesto ↘ a la vez) y sigue.
+static func _coreo_azotea() -> Dictionary:
+	var r := truco_en("centro", [B, B, B, L, L, L, L], ["Reverse Vault", "Triple Full", "Safety Roll", "Cork"])
+	var base: Callable = r.mando
+	var e := {"cayo": -1, "j": -1}
+	r.mando = func(i: InputIntent, f: int, pl: PlayerController) -> void:
+		base.call(i, f, pl)
+		if e.cayo < 0 and f > 150 and pl.state == S.ROLL: e.cayo = f
+		if e.cayo >= 0 and e.j < 0 and pl.state == S.GROUND and f - int(e.cayo) > 58 and pl.speed() > 5.5:
+			e.j = f
+			i.jump_pressed = true; i.flick = CK
+		if e.j >= 0:
+			i.jump_held = f - int(e.j) < 14
+			i.tuck = pl.state == S.AIR
+	r.frames = 400
+	return r
+
+## Muro: carrera por la pared, salto de pared con Double Cork, cae, sigue esprintando y Webster en carrera (SALTO + gesto ↑), y sigue.
+static func _coreo_muro(b: String, w: Vector3, n: Vector3, t: Vector3) -> Dictionary:
+	var r := _pared(b, w, n, t, "truco", [CK, CK], ["Wall Run", "Wall Jump", "Double Cork", "Webster"])
+	var base: Callable = r.mando
+	var e := {"cayo": -1, "j": -1}
+	r.mando = func(i: InputIntent, f: int, pl: PlayerController) -> void:
+		base.call(i, f, pl)
+		if e.cayo < 0 and f > 120 and pl.state == S.GROUND: e.cayo = f
+		if e.cayo >= 0 and e.j < 0 and pl.state == S.GROUND and f - int(e.cayo) > 30 and pl.speed() > 5.5:
+			e.j = f
+			i.jump_pressed = true; i.flick = F
+		if e.j >= 0:
+			i.jump_held = f - int(e.j) < 14
+			i.tuck = pl.state == S.AIR
+	r.frames = 330
+	return r
+
+## Casa Batlló: carrera por la pared, salto de pared hasta la fachada de enfrente, se agarra al canto (Cat Leap), sube, sigue trepando hasta
+## la cornisa (4,2 m), se da la vuelta, salta al vacío con un doble mortal atrás, rueda y sale corriendo.
+static func _coreo_batllo(b: String) -> Dictionary:
+	var w := Vector3(-14.88, 4.34, -293.82)
+	var n := Vector3(1, 0, -0.03).normalized()
+	var t := Vector3(0.03, 0, 1).normalized()
+	var r := _pared(b, w, n, t, "salto")
+	var base: Callable = r.mando
+	var yaw: float = _yaw(t)
+	var e := {"fase": 0, "t": 0, "j": -1, "a": -1}
+	var techo := 8.41
+	r.mando = func(i: InputIntent, f: int, pl: PlayerController) -> void:
+		match int(e.fase):
+			0:
+				base.call(i, f, pl)
+				if pl.state in [S.HANG, S.CLIMB_UP]: e.fase = 1
+			1:                                               # trepa: palanca hacia la fachada y SALTO a ritmo
+				limpia(i)
+				pl.camera_yaw = yaw
+				e.t += 1
+				i.move = Vector2(0, 1)
+				i.jump_pressed = e.t % 26 == 12 or e.t % 26 == 13
+				i.jump_held = i.jump_pressed
+				if pl.global_position.y > techo - 0.3 and pl.is_on_floor(): e.fase = 2; e.t = 0
+			2:                                               # en el balcón: media vuelta y salto a la barandilla
+				limpia(i)
+				pl.camera_yaw = yaw
+				e.t += 1
+				hacia(i, pl, yaw, -t); i.sprint = true
+				i.jump_pressed = e.t == 15
+				i.jump_held = e.t >= 15
+				if e.t > 25 and pl.state == S.GROUND and pl.global_position.y > techo + 0.6: e.fase = 3; e.t = 0
+			3:                                               # de pie en la barandilla: al vacío con doble mortal atrás
+				limpia(i)
+				pl.camera_yaw = yaw
+				e.t += 1
+				hacia(i, pl, yaw, -t); i.sprint = true
+				if e.j < 0 and e.t > 6 and pl.state == S.GROUND:
+					e.j = f; i.jump_pressed = true
+				if e.j >= 0:
+					i.jump_held = f - int(e.j) < 14
+					if e.a < 0 and pl.state == S.AIR: e.a = f
+					if e.a >= 0:
+						var k := f - int(e.a) - 1
+						if k == 0 or k == 7: i.flick = B
+					i.tuck = pl.state == S.AIR
+	r.frames = 540
+	r.espera = ["Wall Run", "Wall Jump", "Cat Leap", "Climb Up", "Rail Vault", "Double Gainer", "Safety Roll"]
+	r.ajustes = {"trick_controls": 1}
+	return r
+
+## Barras entre azoteas: salta a la primera, lache de barra en barra y, en la última, se suelta con mortal atrás; cae rodando en la otra azotea.
+static func _coreo_barras(b: String, cadenas: Array, cerca: Vector3) -> Dictionary:
+	var z := _mas_cerca(cadenas, cerca)
+	var o := Vector3(z[0], z[1], z[2])
+	var d := Vector3(z[3], 0, z[4]).normalized()
+	var hueco: float = z[5]
+	var nb := int(z[8])
+	var yaw := _yaw(d)
+	var pos := o - d * 0.12 + Vector3.UP * 0.96
+	var e := {"fin": false, "n": 0, "u": Vector3.INF, "suelta": -1}
+	var mando := func(i: InputIntent, f: int, pl: PlayerController) -> void:
+		limpia(i)
+		pl.camera_yaw = yaw
+		if f < 4: return
+		var hg: bool = pl.state == S.HANG and pl.hang.get("bar", false)
+		if hg and (e.u as Vector3).distance_to(pl.hang.pivot) > 1.0:
+			e.u = pl.hang.pivot; e.n += 1
+		e.fin = e.fin or (e.suelta >= 0 and pl.state in [S.GROUND, S.ROLL])
+		i.move = Vector2(0, 1)
+		if e.fin:
+			i.sprint = true
+			return
+		var listo: bool = hg and pl.state_time > 0.3 and float(pl.hang.phi) > 0.5 and float(pl.hang.omega) > 0.3
+		if listo and e.n >= nb and e.suelta < 0:
+			e.suelta = f
+			i.flick = B                                     # última barra: se suelta con mortal atrás
+		else:
+			i.jump_pressed = (pl.state == S.GROUND and f == 10) or listo or (pl.state == S.HANG and not hg and f % 20 == 0)
+		i.jump_held = pl.state == S.AIR
+		i.grab_pressed = pl.state == S.AIR and f % 3 == 0 and e.suelta < 0
+		i.grab_held = pl.state == S.AIR and e.suelta < 0
+		i.tuck = e.suelta >= 0 and pl.state == S.AIR
+	return _r(b, pos, d, 460, ["Bar Catch", "Lache"], mando, {"ajustes": {"trick_controls": 1}})

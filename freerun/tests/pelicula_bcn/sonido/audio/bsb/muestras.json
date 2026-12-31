@@ -17,7 +17,21 @@
   "1104": "Synthetic Coat Rubbed",
   "0024": "Broom (escoba sobre hormigón)",
   "0608": "Street and Roads (cruce con tráfico)",
-  "0526": "Pedestrian Place (plaza con terrazas)"
+  "0526": "Pedestrian Place (plaza con terrazas)",
+  "1022": "Fall of Stone (piedras que caen)",
+  "2205": "Cracking ice #1",
+  "2206": "Cracking ice #2",
+  "2207": "Cracking ice #3",
+  "0952": "Short welds (arco de soldadura)",
+  "3114": "Thunder #3",
+  "3572": "Barn Swallows in the City #1",
+  "2889": "Feet in leaves #2",
+  "1519": "Splash, Big #1",
+  "1529": "Splash, Small #1",
+  "1771": "Falling sheet steel bar #1",
+  "0235": "Iron bar falls #2",
+  "0165": "Man Footsteps on the Wooden Floor",
+  "1300": "Broken twigs #2"
  },
  "archivos": {
   "pasos_hormigon": {
@@ -130,6 +144,106 @@
   "amb_plaza": {
    "bucle_s": 24.0,
    "fuente": "BSB 0526, de 13 a 37 s"
+  },
+  "piedras": {
+   "n": 12,
+   "casilla_s": 0.3,
+   "fuente": "BSB 1022",
+   "pico_s": [
+    0.0085,
+    0.0083,
+    0.0089,
+    0.0084,
+    0.0085,
+    0.0294,
+    0.0086,
+    0.0096,
+    0.0092,
+    0.0113,
+    0.0086,
+    0.0088
+   ]
+  },
+  "crujido": {
+   "n": 3,
+   "casilla_s": 1.75,
+   "fuente": "BSB 2205, 2206, 2207",
+   "pico_s": [
+    0.2104,
+    0.186,
+    0.0296
+   ]
+  },
+  "arco": {
+   "n": 4,
+   "casilla_s": 0.95,
+   "fuente": "BSB 0952",
+   "pico_s": [
+    0.0274,
+    0.0168,
+    0.0654,
+    0.0254
+   ]
+  },
+  "trueno": {
+   "n": 1,
+   "casilla_s": 5.0,
+   "fuente": "BSB 3114",
+   "pico_s": [
+    0.2849
+   ]
+  },
+  "pajaros": {
+   "n": 3,
+   "casilla_s": 3.0,
+   "fuente": "BSB 3572, tramos en s: [88, 83, 75]",
+   "pico_s": [
+    0.0272,
+    0.245,
+    0.0469
+   ]
+  },
+  "hojas": {
+   "n": 4,
+   "casilla_s": 0.7,
+   "fuente": "BSB 2889",
+   "pico_s": [
+    0.1776,
+    0.2961,
+    0.2033,
+    0.333
+   ]
+  },
+  "agua": {
+   "n": 2,
+   "casilla_s": 1.9,
+   "fuente": "BSB 1519, 1529",
+   "pico_s": [
+    0.2104,
+    0.1778
+   ]
+  },
+  "metal": {
+   "n": 2,
+   "casilla_s": 1.2,
+   "fuente": "BSB 1771, 0235",
+   "pico_s": [
+    0.0697,
+    0.1062
+   ]
+  },
+  "madera": {
+   "n": 6,
+   "casilla_s": 0.35,
+   "fuente": "BSB 0165 (golpes) y 1300 (chasquido)",
+   "pico_s": [
+    0.0152,
+    0.0133,
+    0.0136,
+    0.0243,
+    0.0146,
+    0.016
+   ]
   }
  }
 }

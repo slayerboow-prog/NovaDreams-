@@ -28,7 +28,9 @@ ORIGINS = os.path.normpath(os.path.join(AQUI, "..", "..", "..", "assets", "audio
 OBJETIVO_LUFS = -14.0
 TECHO_DBTP = -1.0
 TIPOS = {"paso", "salto", "cae", "mano", "desliza_ini", "desliza_fin", "aire_ini", "aire_fin", "giro", "ambiente_ini",
-         "ambiente_fin", "golpe", "silencio_ini", "silencio_fin", "campana", "claxon"}
+         "ambiente_fin", "golpe", "silencio_ini", "silencio_fin", "campana", "claxon",
+         "suelo_roto", "chispa", "rayo", "riser", "subdrop", "impacto_cine", "stinger",
+         "pajaros", "hojas", "agua", "metal", "madera", "derrumbe"}
 SUELO_DE = {"calle": "hormigon", "plaza": "hormigon", "azotea": "zapatilla", "parque": "grava"}
 
 
@@ -51,6 +53,8 @@ class Muestras:
         self.s["mano"] = [pasa_bajo(y, 4500.0, 1) for y in self.s["mano"]]       # palma sobre piedra: menos chasquido
         self.roce = lee(os.path.join(AUDIO, "bsb", "roce.wav"))
         self.juego = {k: lee(os.path.join(AUDIO, "juego", "fb_" + k + ".wav")) for k in ("step", "jump", "land", "slap", "roll", "whoosh")}
+        self.bcn = {k: lee(os.path.join(AUDIO, "juego", "bcn_" + k + ".wav")) for k in ("metal", "madera", "hojas")}
+        self.juego["splash"] = lee(os.path.join(AUDIO, "juego", "fb_splash.wav"))
         self.amb = {"calle": lee(os.path.join(AUDIO, "bsb", "amb_calle.ogg")), "plaza": lee(os.path.join(AUDIO, "bsb", "amb_plaza.ogg"))}
         self.lejos = {k: pasa_bajo(lee(os.path.join(AUDIO, "juego", "bcn_" + k + ".wav")), 2800.0, 1) for k in ("campana", "claxon")}
         self.amb["azotea"] = self._origins("amb_ciudad.ogg", -27.0)
@@ -135,6 +139,58 @@ def musica_en_cache(antes, pico, cola):
     return x, info
 
 
+def musica_de_archivo(dm, dura, avisos):
+    """Música grabada: un tramo de la canción tal cual, sin estirar. `desde` = segundo de la canción con el que empieza el
+    montaje; `saltos` = tramos [ini, fin] de la canción que se quitan (pensado para cortar en líneas de compás).
+    Devuelve (audio estéreo ya colocado desde `entra`, mapa [[t_montaje, t_cancion], ...] del inicio de cada trozo)."""
+    ruta = dm["archivo"]
+    if not os.path.isabs(ruta) and not os.path.exists(ruta):
+        ruta = os.path.join(AQUI, ruta)
+    x = lee(ruta, 2)
+    fin_cancion = x.shape[0] / SR
+    entra = float(dm.get("entra", 0.0))
+    pos = float(dm.get("desde", 0.0))
+    trozos = []
+    for (a, b) in sorted([float(q[0]), float(q[1])] for q in dm.get("saltos", [])):
+        if b <= pos:
+            continue
+        if a > pos:
+            trozos.append((pos, a))
+        pos = b
+    trozos.append((pos, fin_cancion))
+    n_tot = int(round((dura - entra) * SR))
+    out = np.zeros((n_tot + SR, 2), dtype=np.float32)
+    nc = int(0.03 * SR)                               # cruce de 30 ms que acaba justo en el corte
+    w = 0
+    mapa = []
+    for k, (a, b) in enumerate(trozos):
+        ia, ib = int(round(a * SR)), min(int(round(b * SR)), x.shape[0])
+        if ia < 0:                                    # `desde` negativo: silencio antes de la canción
+            w += -ia
+            ia = 0
+        if w >= n_tot or ib <= ia:
+            break
+        if k > 0 and w >= nc and ia >= nc:
+            f = np.linspace(0.0, np.pi / 2.0, nc, dtype=np.float32)[:, None]
+            out[w - nc:w] = out[w - nc:w] * np.cos(f) + x[ia - nc:ia] * np.sin(f)
+        n = min(ib - ia, out.shape[0] - w)
+        out[w:w + n] = x[ia:ia + n]
+        mapa.append([round(entra + w / SR, 4), round(ia / SR, 4)])
+        w += n
+    if w < n_tot - SR:
+        avisos.append("La canción se acaba en %.1f s del montaje, antes del final del vídeo." % (entra + w / SR))
+    out = out[:n_tot]
+    e = envolvente(out, 400.0)[::SR // 10]            # mismo nivel de partida para cualquier canción: su tramo fuerte a -13,5 dB
+    e = e[e > 1e-5]
+    ref = float(np.percentile(e, 95)) if len(e) else 1.0
+    out *= float(lin(-13.5 + float(dm.get("nivel_db", 0.0)))) / max(ref, 1e-6)
+    ne = max(int(float(dm.get("fundido_inicial", 0.03)) * SR), 1)
+    ns = max(min(int(float(dm.get("fundido_final", 1.5)) * SR), n_tot), 1)
+    out[:ne] *= np.linspace(0.0, 1.0, ne, dtype=np.float32)[:, None]
+    out[-ns:] *= (np.linspace(1.0, 0.0, ns, dtype=np.float32) ** 1.5)[:, None]
+    return out, mapa
+
+
 def pico_real_por_muestra(x):
     """Pico entre muestras (4 veces más resolución), por FFT: lo que mide un medidor de «pico real»."""
     n = x.shape[0]
@@ -161,6 +217,7 @@ def limita_pico_real(x, techo_db, ms=4.0):
     gm = np.minimum(gm, np.concatenate([np.ones(w // 2, dtype=np.float32), gm[:-(w // 2)]]))   # aguanta un poco tras el pico
     c = np.cumsum(np.concatenate([np.ones(w, dtype=np.float64), gm.astype(np.float64)]))
     gs = ((c[w:] - c[:-w]) / w).astype(np.float32)
+    limita_pico_real.donde = float(np.argmin(gs)) / SR            # segundo donde más recorta (para el informe)
     return (x * gs[:, None]).astype(np.float32), float(db(gs.min()))
 
 
@@ -192,9 +249,14 @@ def mezcla(datos, con_musica=True):
     sala = np.zeros((N, 2), dtype=np.float32)       # envío a una sala corta: pega los efectos a la imagen
     sala_amb = np.zeros((N, 2), dtype=np.float32)   # eco de calle para los detalles lejanos
 
-    ambientes = empareja(ev, "ambiente_ini", "ambiente_fin", dura, avisos)
+    ambientes = []
+    for (a, b, v) in empareja(ev, "ambiente_ini", "ambiente_fin", dura, avisos):
+        if ambientes and ambientes[-1][2] == v and a - ambientes[-1][1] <= 0.06:   # mismo sitio y seguido: un solo fondo, sin costura
+            ambientes[-1] = (ambientes[-1][0], b, v)
+        else:
+            ambientes.append((a, b, v))
     silencios = empareja(ev, "silencio_ini", "silencio_fin", dura, avisos)
-    golpes = [e[0] for e in ev if e[1] == "golpe"]
+    golpes = [e[0] for e in ev if e[1] in ("golpe", "impacto_cine")]
 
     def suelo_en(t, pedido):
         if pedido in ("hormigon", "zapatilla", "grava"):
@@ -236,7 +298,9 @@ def mezcla(datos, con_musica=True):
 
     dm = datos.get("musica") if con_musica else None
     final_musica = None                              # dónde cae el golpe final de la música (ya trae su propio trueno)
-    if dm:
+    if dm and dm.get("archivo"):
+        final_musica = float(dm["final"]) if "final" in dm else None      # con canción grabada: dónde cae su golpe final, si se sabe
+    elif dm:
         if not float(dm.get("entra", 0.0)) < float(dm["pico"]) < float(dm["final"]):
             raise ValueError("En 'musica' tiene que cumplirse entra < pico < final.")
         final_musica = float(dm.get("entra", 0.0)) + musica.plan(float(dm["pico"]) - float(dm.get("entra", 0.0)),
@@ -257,6 +321,94 @@ def mezcla(datos, con_musica=True):
         y = np.stack([mono * np.cos(ang) * 1.414, mono * np.sin(ang) * 1.414], 1).astype(np.float32)
         pon(sfx, y, t_pico - 0.235)
         pon(sala, y, t_pico - 0.235, 0.15)
+
+    def fuerza(val, por_defecto):
+        try:
+            return float(np.clip(float(val), 0.1, 1.5)) if val is not None else por_defecto
+        except (TypeError, ValueError):
+            return por_defecto
+
+    def cascotes(t, cuantos, dura_s, nivel_db, a_sala=0.25):
+        """Piedras sueltas que caen después de un golpe: cada vez menos y más flojas."""
+        for _ in range(cuantos):
+            d = 0.05 + rn.exponential(dura_s * 0.3)
+            if d > dura_s:
+                continue
+            toca("piedras", elige("piedras", len(M.s["piedras"]), 3), t + d, nivel_db - 9.0 * d / dura_s + rn.uniform(-3.0, 2.0),
+                 rn.uniform(0.7, 1.3), rn.uniform(-0.7, 0.7), a_sala)
+
+    def polvo(t, dura_s, nivel_db):
+        n = int(dura_s * SR)
+        tt = np.arange(n) / SR
+        y = pasa_banda(rn.standard_normal(n).astype(np.float32), 1800.0, 7000.0, 1) * np.minimum(tt / 0.03, 1.0) * np.exp(-tt / (dura_s * 0.3))
+        y *= float(lin(nivel_db)) / max(float(envolvente(y, 30.0).max()), 1e-6)
+        pon(sfx, y.astype(np.float32), t, 1.0, rn.uniform(-0.2, 0.2))
+
+    def suelo_roto(t, f):
+        """Suelo que se parte bajo una caída: golpe sordo, crujido (hielo que cruje, bajado de tono), piedras y polvo."""
+        golpe_grave(t, -9.0 + 8.0 * f, 40.0)
+        i = elige("crujido", len(M.s["crujido"]))
+        toca("crujido", i, t, -7.0 + 7.0 * f, rn.uniform(0.5, 0.62), rn.uniform(-0.15, 0.15), 0.3)
+        toca("piedras", elige("piedras", len(M.s["piedras"]), 3), t, -3.0 + 6.0 * f, rn.uniform(0.55, 0.7), 0.0, 0.3)
+        cascotes(t, 4 + int(9 * f), 0.7 + 0.9 * f, -9.0 + 6.0 * f)
+        polvo(t + 0.02, 0.5 + 0.6 * f, -24.0 + 6.0 * f)
+
+    def derrumbe(t, f):
+        """Derrumbe: retumbo largo, crujidos y muchas piedras cayendo."""
+        d = 1.8 + 1.6 * f
+        n = int(d * SR)
+        tt = np.arange(n) / SR
+        r = pasa_banda(rn.standard_normal(n).astype(np.float32), 28.0, 190.0, 2)
+        r = r / max(float(np.abs(r).max()), 1e-6) * np.minimum(tt / 0.012, 1.0) * np.exp(-tt / (d * 0.35)) * (0.75 + 0.25 * np.sin(2 * np.pi * 7.0 * tt))
+        pon(sfx, r.astype(np.float32), t, 0.55 * (0.5 + 0.5 * f))
+        golpe_grave(t, -7.0 + 6.0 * f, 36.0)
+        for k in range(2 + int(2 * f)):
+            toca("crujido", elige("crujido", len(M.s["crujido"])), t + k * rn.uniform(0.25, 0.5), -9.0 + 6.0 * f - 3.0 * k,
+                 rn.uniform(0.42, 0.6), rn.uniform(-0.4, 0.4), 0.35)
+        toca("piedras", elige("piedras", len(M.s["piedras"]), 3), t, -2.0 + 5.0 * f, rn.uniform(0.5, 0.65), 0.0, 0.3)
+        cascotes(t, 10 + int(16 * f), d, -7.0 + 6.0 * f, 0.35)
+        polvo(t + 0.02, d * 0.8, -22.0 + 6.0 * f)
+
+    def chisporroteo(t, dura_s, nivel_db, pan):
+        """Chasquidos eléctricos sueltos: impulsos muy cortos y agudos, cada vez más espaciados."""
+        n = int((dura_s + 0.02) * SR)
+        y = np.zeros(n, dtype=np.float32)
+        for _ in range(int(rn.integers(7, 15))):
+            i = int(min(rn.exponential(dura_s * 0.35), dura_s) * SR)
+            m = int(rn.integers(30, 140))
+            y[i:i + m] += rn.standard_normal(min(m, n - i)).astype(np.float32) * rn.uniform(0.3, 1.0)
+        y[:60] += rn.standard_normal(60).astype(np.float32)                          # el primero, justo en t
+        y = pasa_alto(y, 2600.0, 2)
+        y *= float(lin(nivel_db)) / max(float(np.abs(y).max()), 1e-6)
+        pon(sfx, y, t, 1.0, pan)
+        pon(sala, y, t, 0.2, pan)
+
+    def chispa(t, f):
+        """Chispa eléctrica: arco de soldadura grabado + chasquidos calculados. Corta y aguda."""
+        pan = rn.uniform(-0.45, 0.45)
+        i = elige("arco", len(M.s["arco"]))
+        y = fundidos(M.s["arco"][i][:int((0.16 + 0.22 * f) * SR)], 0.001, 0.08)
+        y = cambia_tono(y, rn.uniform(0.95, 1.3))
+        pon(sfx, y, t - M.pico["arco"][i] / 1.1, float(lin(-11.0 + 7.0 * f)), pan)
+        chisporroteo(t, 0.1 + 0.2 * f, -8.0 + 6.0 * f, pan)
+
+    def rayo(t, f):
+        """Descarga: chasquido seco y brillante con zumbido que cae, arco, y el trueno grabado detrás, más bajo."""
+        n = int(0.26 * SR)
+        tt = np.arange(n) / SR
+        zum = np.sign(np.sin(2 * np.pi * np.cumsum(170.0 + 5200.0 * np.exp(-tt / 0.03)) / SR)) * np.exp(-tt / 0.055)
+        zum *= 0.6 + 0.4 * np.sign(np.sin(2 * np.pi * 97.0 * tt))
+        seco = pasa_alto(rn.standard_normal(n).astype(np.float32), 1200.0, 1) * np.exp(-tt / 0.02)
+        y = pasa_bajo((zum * 0.45 + seco).astype(np.float32), 9000.0, 1)
+        y *= float(lin(-7.0 + 6.0 * f)) / max(float(np.abs(y).max()), 1e-6)
+        pon(sfx, fundidos(y, 0.0005, 0.05), t, 1.0, rn.uniform(-0.15, 0.15))
+        pon(sala, y, t, 0.35)
+        i = 1 if rn.random() < 0.5 else 3
+        pon(sfx, M.s["arco"][i], t - M.pico["arco"][i], float(lin(-11.0 + 6.0 * f)), rn.uniform(-0.4, 0.4))
+        chisporroteo(t + 0.03, 0.35, -13.0 + 6.0 * f, rn.uniform(-0.5, 0.5))
+        tr = pasa_bajo(M.s["trueno"][0], 1800.0, 1)
+        pon(sfx, tr, t + 0.04 - M.pico["trueno"][0], float(lin(-12.0 + 6.0 * f)))
+        golpe_grave(t, -14.0 + 8.0 * f, 38.0)
 
     pie = 1
     cuenta_giros = 0
@@ -281,7 +433,7 @@ def mezcla(datos, con_musica=True):
             k = v / 14.0
             grava = suelo_en(t, e[3] if len(e) > 3 else None) == "grava"
             i = 2 if grava else elige("cae01", 2, 1)
-            toca("cae", i, t, -9.0 + 11.0 * k + rn.uniform(-1.0, 1.0), (1.0 - 0.12 * k) * rn.uniform(0.97, 1.03), 0.0, 0.1 + 0.25 * k)
+            toca("cae", i, t, -3.0 + 6.0 * k + rn.uniform(-1.0, 1.0), (1.0 - 0.12 * k) * rn.uniform(0.97, 1.03), 0.0, 0.1 + 0.25 * k)
             del_juego("land", t, -24.0 + 10.0 * k, rn.uniform(0.9, 1.05) - (0.15 if v > 9.0 else 0.0))
             golpe_grave(t, -20.0 + 16.0 * k)
             if v > 6.0:                                                            # caída fuerte: se oye el cuerpo
@@ -302,7 +454,66 @@ def mezcla(datos, con_musica=True):
                 toca("giro", i, tj, -6.0 + rn.uniform(-1.0, 1.0), (1.0 + 0.08 * j) * rn.uniform(0.96, 1.04), 0.2 * lado, 0.15, 0.12)
                 toca("ropa", elige("ropa", len(M.s["ropa"])), tj, -15.0, rn.uniform(0.9, 1.1), 0.25 if j % 2 == 0 else -0.25, 0.1, 0.1)
                 del_juego("whoosh", tj - 0.04, -15.0, rn.uniform(0.9, 1.15))
-        elif tipo == "golpe":
+        elif tipo == "suelo_roto":
+            suelo_roto(t, fuerza(val, 0.7))
+        elif tipo == "derrumbe":
+            derrumbe(t, fuerza(val, 0.7))
+        elif tipo == "chispa":
+            chispa(t, fuerza(val, 0.6))
+        elif tipo == "rayo":
+            rayo(t, fuerza(val, 0.8))
+        elif tipo == "riser":                              # valor = segundos de subida; acaba justo en t
+            d = float(np.clip(val if val is not None else 2.0, 0.3, 12.0))
+            y = musica.Banda(41).subida(d)
+            y *= float(lin(-12.0)) / max(float(envolvente(y, 50.0).max()), 1e-6)
+            y[-int(0.006 * SR):] *= np.linspace(1.0, 0.0, int(0.006 * SR))[:, None]
+            pon(cine, y, t - d)
+        elif tipo == "subdrop":                            # caída de graves desde el golpe
+            f = fuerza(val, 1.0)
+            n = int(1.7 * SR)
+            tt = np.arange(n) / SR
+            y = np.sin(2 * np.pi * np.cumsum(27.0 + 75.0 * np.exp(-tt / 0.22)) / SR) * np.exp(-tt / 0.5)
+            pon(cine, fundidos(y.astype(np.float32), 0.002, 0.3), t, 0.4 * f)
+        elif tipo == "stinger":                            # acento corto y brillante para un corte
+            f = fuerza(val, 1.0)
+            n = int(0.9 * SR)
+            tt = np.arange(n) / SR
+            y = np.zeros(n)
+            for (fr, tau, g) in ((1870.0, 0.26, 1.0), (2810.0, 0.2, 0.8), (3540.0, 0.17, 0.6), (4720.0, 0.13, 0.5), (6130.0, 0.1, 0.35)):
+                y += np.sin(2 * np.pi * fr * tt + rn.uniform(0, 6.28)) * np.exp(-tt / tau) * g
+            y = fundidos((y * np.minimum(tt / 0.0015, 1.0)).astype(np.float32), 0.0, 0.2) * 0.065 * f
+            nr = int(0.14 * SR)
+            pre = pasa_alto(rn.standard_normal(nr).astype(np.float32), 3000.0, 1) * (np.linspace(0.0, 1.0, nr) ** 3) * 0.035 * f
+            lado = rn.choice([-0.3, 0.3])
+            pon(cine, pre.astype(np.float32), t - nr / SR, 1.0, -lado)
+            pon(cine, y, t, 1.0, lado)
+            pon(sala, y, t, 0.5, lado)
+        elif tipo == "pajaros":                            # canto de pájaros de ciudad, al fondo
+            f = fuerza(val, 1.0)
+            i = elige("pajaros", len(M.s["pajaros"]))
+            pan = rn.uniform(-0.6, 0.6)
+            pon(amb, M.s["pajaros"][i], t - M.pico["pajaros"][i], 0.22 * f, pan)
+            pon(sala_amb, M.s["pajaros"][i], t - M.pico["pajaros"][i], 0.05 * f, pan)
+        elif tipo == "hojas":
+            f = fuerza(val, 0.7)
+            toca("hojas", elige("hojas", len(M.s["hojas"])), t, -4.0 + 8.0 * (f - 0.7), rn.uniform(0.9, 1.1), rn.uniform(-0.3, 0.3), 0.1)
+            pon(sfx, M.bcn["hojas"], t - 0.01, 0.12 * f)
+        elif tipo == "agua":
+            f = fuerza(val, 0.7)
+            i = 0 if f >= 0.5 else 1
+            toca("agua", i, t, -5.0 + 8.0 * (f - 0.7), rn.uniform(0.92, 1.05), rn.uniform(-0.2, 0.2), 0.2)
+            del_juego("splash", t, -16.0 + 8.0 * (f - 0.7), rn.uniform(0.95, 1.1))
+        elif tipo == "metal":
+            f = fuerza(val, 0.7)
+            pan = rn.uniform(-0.3, 0.3)
+            toca("metal", elige("metal", 2, 1), t, -8.0 + 8.0 * (f - 0.7), rn.uniform(0.92, 1.08), pan, 0.3)
+            pon(sfx, M.bcn["metal"], t - 0.002, 0.14 * f, pan)
+        elif tipo == "madera":
+            f = fuerza(val, 0.7)
+            pan = rn.uniform(-0.3, 0.3)
+            toca("madera", elige("madera", len(M.s["madera"])), t, -5.0 + 8.0 * (f - 0.7), rn.uniform(0.9, 1.05), pan, 0.2)
+            pon(sfx, M.bcn["madera"], t - 0.002, 0.25 * f, pan)
+        elif tipo in ("golpe", "impacto_cine"):
             f = float(np.clip(val if val is not None else 1.0, 0.2, 1.5))
             if final_musica is not None and abs(t - final_musica) < 0.15:
                 f *= 0.55                            # coincide con el golpe final de la música: solo lo refuerza
@@ -406,7 +617,12 @@ def mezcla(datos, con_musica=True):
     # --- música
     mus = np.zeros((N, 2), dtype=np.float32)
     ritmo = None
-    if dm:
+    if dm and dm.get("archivo"):
+        x, mapa = musica_de_archivo(dm, dura, avisos)
+        pon(mus, x, float(dm.get("entra", 0.0)))
+        ritmo = {"archivo": dm["archivo"], "desde": float(dm.get("desde", 0.0)), "saltos": dm.get("saltos", []),
+                 "mapa_montaje_cancion": mapa, "nota": "Los pulsos están en el ritmo_*.json de la canción."}
+    elif dm:
         entra = float(dm.get("entra", 0.0))
         t_pico = float(dm["pico"])
         t_final = float(dm["final"])
@@ -446,8 +662,9 @@ def mezcla(datos, con_musica=True):
 
     # --- los efectos suben un poco cuando la música va fuerte, y la música baja ~3 dB cuando hay muchos efectos
     if np.abs(mus).max() > 0.0:
-        nivel_mus = db(media_movil(envolvente(mus, 400.0), SR))
-        sube = np.clip(0.45 * (nivel_mus + 20.0), -3.0, 4.5)
+        # lo que tapa a los efectos es la música entre 1 y 6 kHz: se mira ahí, no en toda la banda
+        nivel_mus = db(media_movil(envolvente(pasa_banda(mus, 1000.0, 6000.0, 2), 400.0), SR))
+        sube = np.clip(0.6 * (nivel_mus + 30.0), -3.0, 6.0)
         sfx *= lin(sube).astype(np.float32)[:, None]
         e_sfx = envolvente(sfx + cine * 0.5, 60.0)
         n_ag = int(0.25 * SR)
@@ -482,10 +699,10 @@ def mezcla(datos, con_musica=True):
         y, red = limita_pico_real(x * g, techo)
         guarda_wav(tmp, y)
         m = mide(tmp)
-        if (sin_mus or abs(m["lufs"] - OBJETIVO_LUFS) <= 0.15) and m["pico_real"] <= TECHO_DBTP:
+        if (sin_mus or abs(m["lufs"] - OBJETIVO_LUFS) <= 0.15) and m["pico_real"] <= TECHO_DBTP - 0.1:
             break
-        if m["pico_real"] > TECHO_DBTP:
-            techo -= m["pico_real"] - TECHO_DBTP + 0.1
+        if m["pico_real"] > TECHO_DBTP - 0.1:
+            techo -= m["pico_real"] - TECHO_DBTP + 0.2
         if not sin_mus:
             g *= float(lin(OBJETIVO_LUFS - m["lufs"]))
     try:
@@ -495,7 +712,7 @@ def mezcla(datos, con_musica=True):
     if red < -5.0:
         avisos.append("El limitador recorta hasta %.1f dB: hay golpes muy fuertes para -14 LUFS." % -red)
     informe = {"dura": dura, "muestras": N, "lufs": m.get("lufs"), "rango_lu": m.get("lra"), "pico_real_dbtp": m.get("pico_real"),
-               "pico_muestra_dbfs": m.get("pico"), "ganancia_final_db": round(float(db(g)), 2), "limitador_max_db": round(red, 2), "musica_baja_max_db": round(agacha, 2),
+               "pico_muestra_dbfs": m.get("pico"), "ganancia_final_db": round(float(db(g)), 2), "limitador_max_db": round(red, 2), "limitador_max_en_s": round(getattr(limita_pico_real, "donde", 0.0), 2), "musica_baja_max_db": round(agacha, 2),
                "eventos": cuenta, "acentos_en_cortes": [round(c, 3) for c in acentos], "ritmo": ritmo, "avisos": avisos}
     gf = g                                                                          # las pistas sueltas, con la misma ganancia final
     return {"final": y, "musica": mus * gf, "efectos": (sfx + cine) * gf, "ambiente": amb * gf}, informe
@@ -518,8 +735,11 @@ def main():
         json.dump(informe, f, ensure_ascii=False, indent=1)
     print("%s: %.3f s, %.1f LUFS, pico real %.1f dBTP, limitador %.1f dB" % (sal, informe["dura"], informe["lufs"],
                                                                          informe["pico_real_dbtp"], informe["limitador_max_db"]))
-    for a in informe["avisos"]:
-        print("AVISO:", a, flush=True)
+    try:
+        for a in informe["avisos"]:
+            print("AVISO:", a, flush=True)
+    except BrokenPipeError:
+        pass
 
 
 if __name__ == "__main__":

@@ -21,7 +21,13 @@ FUENTES = {"1319": "Fast Steps on Concrete (correr sobre hormigón)", "0514": "F
            "1837": "Jumping on dirt road #1", "2452": "Body Fall #1", "0597": "Slaps", "1795": "Whoosh #3", "1796": "Whoosh #4",
            "1798": "Whoosh #10", "1799": "Whoosh #6", "1802": "Whoosh #9", "1104": "Synthetic Coat Rubbed",
            "0024": "Broom (escoba sobre hormigón)", "0608": "Street and Roads (cruce con tráfico)",
-           "0526": "Pedestrian Place (plaza con terrazas)"}
+           "0526": "Pedestrian Place (plaza con terrazas)",
+           # segunda tanda: suelo roto, chispas, rayo y detalles de entorno
+           "1022": "Fall of Stone (piedras que caen)", "2205": "Cracking ice #1", "2206": "Cracking ice #2", "2207": "Cracking ice #3",
+           "0952": "Short welds (arco de soldadura)", "3114": "Thunder #3", "3572": "Barn Swallows in the City #1",
+           "2889": "Feet in leaves #2", "1519": "Splash, Big #1", "1529": "Splash, Small #1",
+           "1771": "Falling sheet steel bar #1", "0235": "Iron bar falls #2", "0165": "Man Footsteps on the Wooden Floor",
+           "1300": "Broken twigs #2"}
 
 
 def picos(x, sep=0.25, rel=-22.0):
@@ -125,6 +131,43 @@ def main():
     idx["amb_calle"] = {"bucle_s": 24.0, "fuente": "BSB 0608, de 30 a 54 s"}
     ogg(os.path.join(DEST, "amb_plaza.ogg"), bucle(L["0526"], 13.0, 24.0))
     idx["amb_plaza"] = {"bucle_s": 24.0, "fuente": "BSB 0526, de 13 a 37 s"}
+    # --- segunda tanda
+    def entero(k, a, b, pico=0.7, sal=0.15):
+        y = fundidos(L[k][int(a * SR):int(b * SR)], 0.003, sal)
+        return (y * (pico / max(np.abs(y).max(), 1e-6))).astype(np.float32)
+
+    def guarda_ini(nombre, trozos, largo, fuente, umbral=0.3):
+        """Como guarda(), pero el «golpe» es el primer momento en que el sonido pasa de `umbral` de su máximo."""
+        guarda(nombre, trozos, largo, fuente)
+        idx[nombre]["pico_s"] = [round(float(np.argmax(np.abs(y) > umbral * np.abs(y).max())) / SR, 4) for y in trozos]
+
+    p = [q for q in picos(L["1022"], 0.2, -16.0) if q[3] <= -40.0][:12]
+    guarda("piedras", [corta(L["1022"], q[0], 0.28, 0.006, 0.08) for q in p], 0.3, "BSB 1022")
+    guarda_ini("crujido", [entero("2205", 0.2, 1.9), entero("2206", 0.05, 1.3), entero("2207", 0.05, 0.86)], 1.75, "BSB 2205, 2206, 2207")
+    guarda_ini("arco", [entero("0952", 0.2, 0.55, 0.7, 0.1), entero("0952", 2.76, 3.7, 0.7, 0.1), entero("0952", 5.36, 5.95, 0.7, 0.1),
+                        entero("0952", 7.95, 8.85, 0.7, 0.1)], 0.95, "BSB 0952")
+    guarda_ini("trueno", [entero("3114", 0.9, 5.9, 0.7, 1.5)], 5.0, "BSB 3114", 0.5)
+    e = np.array([np.sqrt((L["3572"][i * SR:(i + 3) * SR] ** 2).mean()) for i in range(0, len(L["3572"]) // SR - 3)])
+    ini = []
+    for i in np.argsort(e)[::-1]:                    # los tres tramos de 3 s con más canto, sin pisarse
+        if all(abs(int(i) - j) >= 4 for j in ini):
+            ini.append(int(i))
+        if len(ini) == 3:
+            break
+    guarda_ini("pajaros", [entero("3572", i, i + 3.0, 0.7, 0.6) for i in ini], 3.0, "BSB 3572, tramos en s: %s" % ini, 0.35)
+    e = np.array([np.sqrt((L["2889"][int(i * 0.1 * SR):int((i * 0.1 + 0.7) * SR)] ** 2).mean()) for i in range(0, int(len(L["2889"]) / SR * 10) - 8)])
+    ini = []
+    for i in np.argsort(e)[::-1]:
+        if all(abs(int(i) - j) >= 12 for j in ini):
+            ini.append(int(i))
+        if len(ini) == 4:
+            break
+    guarda("hojas", [entero("2889", i * 0.1, i * 0.1 + 0.7, 0.6, 0.25) for i in ini], 0.7, "BSB 2889")
+    guarda("agua", [entero("1519", 0.1, 2.0, 0.7, 0.6), entero("1529", 0.0, 1.5, 0.7, 0.5)], 1.9, "BSB 1519, 1529")
+    guarda("metal", [entero("1771", 0.0, 1.03, 0.7, 0.2), entero("0235", 0.0, 1.2, 0.7, 0.3)], 1.2, "BSB 1771, 0235")
+    p = [q for q in picos(L["0165"], 0.3, -12.0)][:5]
+    guarda("madera", [corta(L["0165"], q[0], 0.34, 0.01, 0.12) for q in p] + [corta(L["1300"], 0.17, 0.3, 0.004, 0.1)], 0.35,
+           "BSB 0165 (golpes) y 1300 (chasquido)")
     with open(os.path.join(DEST, "muestras.json"), "w", encoding="utf-8") as f:
         json.dump({"licencia": "CC0 1.0 — BigSoundBank.com (Joseph Sardin) — https://bigsoundbank.com/licenses.html",
                    "titulos": FUENTES, "archivos": idx}, f, ensure_ascii=False, indent=1)
