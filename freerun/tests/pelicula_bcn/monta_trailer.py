@@ -22,10 +22,13 @@ def carga(carpeta, plano):
         d = json.load(f)
     n = len([x for x in os.listdir(os.path.join(carpeta, plano)) if x.startswith("f_") and x.endswith(".jpg")])
     d["n"] = n
+    d["fps"] = float(d.get("fps", FPS))             # las aéreas se ruedan a 30 y se pasan a 60 antes de montar (o se repite cada fotograma)
     # el juego avisa del mortal cuando lo clava; el soplido del giro va cuando gira: un cuarto de segundo tras despegar
     saltos = [e[0] for e in d["eventos"] if e[1] == "salto"]
     ev = []
     for e in d["eventos"]:
+        if e[0] < 0.05 and e[1] in ("cae", "aire_fin", "aire_ini", "salto", "mano"):
+            continue                      # recepciones de cuando se le coloca, antes de rodar
         if e[1] == "giro":
             antes = [s for s in saltos if s < e[0]]
             if antes:
@@ -37,7 +40,7 @@ def carga(carpeta, plano):
 
 
 def entrada(c, d):
-    total = d["n"] / FPS
+    total = d["n"] / d["fps"]
     ancla = c.get("ancla", "inicio")
     pre = float(c.get("pre", 0.0))
     if "sinc" in c:
@@ -82,7 +85,7 @@ def main():
         for k in range(nf):
             if f0 + k >= total_f:
                 break
-            i = min(int(round(t_in * FPS)) + k, d["n"] - 1)
+            i = min(int(round((t_in + k / FPS) * d["fps"])), d["n"] - 1)
             cuadro[f0 + k] = os.path.join(planos_dir, c["plano"], "f_%05d.jpg" % i)
         if c["t"] > 0.01:
             cortes.append(round(c["t"], 3))
@@ -107,7 +110,7 @@ def main():
             if abiertos > 0:
                 eventos.append([round(c["t"] + c["d"] - 0.02, 3), tipo + "_fin", 0])
         eventos.append([round(min(c["t"] + c["d"], dura) - 0.01, 3), "ambiente_fin", amb])
-        resumen.append("%5.1f s  %-16s %4.1f s  (desde %.2f de %.1f)  %s" % (c["t"], c["plano"], c["d"], t_in, d["n"] / FPS, ",".join(d.get("hechos", [])[:3])))
+        resumen.append("%5.1f s  %-16s %4.1f s  (desde %.2f de %.1f)  %s" % (c["t"], c["plano"], c["d"], t_in, d["n"] / d["fps"], ",".join(d.get("hechos", [])[:3])))
     # huecos: se alarga el plano anterior (no debe haber ninguno si el guion cuadra)
     ultimo = None
     huecos = 0
@@ -130,12 +133,13 @@ def main():
     subprocess.run([sys.executable, os.path.join(aqui, "sonido", "mezcla.py"), salida + ".eventos.json", salida + ".wav"], check=True)
     n_tit = len([x for x in os.listdir(titulo_dir) if x.endswith(".png")])
     # ETALONAJE (en RGB): halo suave en las luces, curva de contraste, sombras algo frías y luces cálidas, viñeta y grano fino.
-    # Destellos blancos muy cortos en los golpes del guion ("destellos": [segundos...]).
-    dest = "+".join("0.55*exp(-14*(t-%.3f))*between(t,%.3f,%.3f)" % (x, x, x + 0.3) for x in g.get("destellos", [])) or "0"
+    # Destellos blancos muy cortos en los golpes del guion ("destellos": [segundos...]). El exp() va dentro de un if: mucho antes del
+    # golpe se desborda (infinito × 0) y deja la imagen en rojo oscuro.
+    dest = "+".join("if(between(t,%.3f,%.3f),0.55*exp(-14*(t-%.3f)),0)" % (x, x + 0.3, x) for x in g.get("destellos", [])) or "0"
     filtro = (
         "[0:v]format=gbrp,split[o][g];[g]gblur=sigma=22,curves=all='0/0 0.6/0 1/0.8'[gl];"
-        "[o][gl]blend=all_mode=screen:all_opacity=0.5,curves=all='0/0 0.22/0.19 0.5/0.5 0.78/0.82 1/1',"
-        "colorbalance=rs=-0.03:bs=0.05:rh=0.03:bh=-0.04,eq=saturation=1.06:brightness='%s':eval=frame,vignette=PI/6.2,"
+        "[o][gl]blend=all_mode=screen:all_opacity=0.5,curves=all='0/0 0.12/0.135 0.3/0.31 0.5/0.52 0.78/0.81 1/0.985',"
+        "colorbalance=rs=-0.03:bs=0.05:rh=0.03:bh=-0.04,eq=saturation=1.06:brightness='%s':eval=frame,vignette=PI/8,"
         "noise=alls=3:allf=t,fade=t=in:st=0:d=0.6,fade=t=out:st=%.2f:d=1.2,format=yuv420p[v];"
         "[1:v]setpts=PTS+%.3f/TB,fade=t=out:st=%.2f:d=1.0:alpha=1[t];"
         "[v][t]overlay=0:0:eof_action=repeat:enable='gte(t,%.3f)',format=yuv420p[o2]" % (dest, dura - 1.2, tit, dura - 1.2, tit))

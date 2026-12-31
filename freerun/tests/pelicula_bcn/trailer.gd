@@ -10,6 +10,7 @@ const PLANOS := {
 	"aereo_sagrada": ["sagrada_f", "_aereo", ["Basílica", 1.25, 0.62, 0.20, 2.0, 0.35, 5.0]],
 	"aereo_catedral": ["centro", "_aereo", ["Catedral", 1.5, 0.95, 0.42, -1.1, -0.30, 4.5]],
 	"aereo_arc": ["arc", "_aereo", ["Arc de Triomf", 2.3, 1.5, 0.75, 0.4, 0.28, 4.0]],
+	"aereo_arc_l": ["arc", "_aereo", ["Arc de Triomf", 2.3, 1.5, 0.75, 0.4, 0.28, 4.8]],
 	"aereo_batllo": ["eix", "_aereo", ["Casa Batlló", 2.2, 1.3, 0.5, -1.2, 0.5, 5.0]],
 	"aereo_palau": ["mj", "_aereo", ["Palau Nacional", 3.2, 2.0, 0.6, -1.9, 0.5, 5.0]],
 	"aereo_espanya": ["mj", "_aereo", ["Font de la Plaça", 4.5, 2.6, 1.6, -1.57, 0.6, 5.0]],
@@ -41,7 +42,7 @@ const PLANOS := {
 		{"lado": 1.0, "desde": "s1+0.08", "hasta": "c1-0.15", "guarda": false}]],
 	"g_cork_1440_fre": ["?", "_gran", ["truco_cork_1440",
 		[{"t": "s1+0.3", "az": 38.0, "d": 7.0, "h": -2.2, "mh": 0.9, "fov": 46.0, "sy": 1.0}, {"t": "c1-0.25", "az": 24.0, "d": 6.2, "h": -0.6, "mh": 0.9, "fov": 42.0, "sy": 1.0}, {"t": "c1+0.4", "az": 20.0, "d": 4.6, "h": 0.3, "mh": 1.0, "fov": 44.0, "sy": 1.0}, {"t": "fin", "az": 14.0, "d": 4.2, "h": 0.35, "mh": 1.1, "fov": 42.0, "sy": 1.0}],
-		{"lado": 1.0, "desde": "c1-0.4", "hasta": "c1+1.7", "guarda": false, "lentas": [["s1", 40, 0.3, 60]]}]],
+		{"lado": 1.0, "desde": "c1-0.6", "hasta": "fin", "guarda": false}]],
 	"g_triple_gainer_lat": ["?", "_gran", ["truco_triple_gainer",
 		[{"t": "s1", "az": 112.0, "d": 7.5, "h": 0.6, "mh": 0.9, "fov": 40.0, "sy": 1.0}, {"t": "s1+0.8", "az": 96.0, "d": 6.5, "h": -0.3, "mh": 0.9, "fov": 38.0, "sy": 1.0}, {"t": "c1", "az": 70.0, "d": 5.5, "h": 0.4, "mh": 0.9, "fov": 40.0, "sy": 1.0}, {"t": "fin", "az": 40.0, "d": 4.6, "h": 0.4, "mh": 1.05, "fov": 42.0, "sy": 1.0}],
 		{"lado": 1.0, "desde": "s1+0.22", "hasta": "c1+1.2", "guarda": false}]],
@@ -81,7 +82,7 @@ const PLANOS := {
 		[{"t": 0.0, "fija": [27.0, 3.0, -10.45], "mh": 1.0, "zoom": 5.2}, {"t": "c1-0.3", "fija": [27.0, 3.0, -10.45], "mh": 1.0, "zoom": 4.6}, {"t": "c1+0.5", "fija": [27.0, 3.0, -10.45], "mh": 0.9, "zoom": 4.0}, {"t": "fin", "fija": [27.1, 3.0, -10.45], "mh": 1.0, "zoom": 3.6}],
 		{"lado": 1.0, "desde": "s1+0.15", "hasta": "c1+1.5", "guarda": false, "sebas": true}]],
 	"aereo_final": ["sagrada_f", "_aereo", ["Basílica", 0.75, 1.5, 0.22, 2.0, 0.45, 8.0, 6.4]],
-	"aereo_catedral_c": ["centro", "_aereo", ["Catedral", 1.5, 0.95, 0.42, -1.1, -0.30, 4.5, 2.7]],
+	"aereo_catedral_c": ["centro", "_aereo", ["Catedral", 1.5, 0.95, 0.42, -1.1, -0.30, 5.2, 3.75]],
 	# --- los mismos saltos en la SAGRADA FAMÍLIA: desde la plaza, mirando atrás y arriba, la Basílica queda detrás del atleta
 	"gs_triple_cork_pla": ["?", "_gran", ["truco_triple_cork@sagrada",
 		[{"t": 0.0, "fija": [26.5, 2.5, -10.45], "mh": 1.0, "zoom": 4.0}, {"t": "c1-0.3", "fija": [26.5, 2.5, -10.45], "mh": 1.0, "zoom": 3.6}, {"t": "c1+0.5", "fija": [26.5, 2.5, -10.45], "mh": 0.9, "zoom": 3.2}, {"t": "fin", "fija": [26.6, 2.5, -10.45], "mh": 1.0, "zoom": 3.0}],
@@ -106,8 +107,8 @@ const PLANOS := {
 		[{"t": "s1", "az": 112.0, "d": 7.5, "h": 0.6, "mh": 0.9, "fov": 40.0, "sy": 1.0}, {"t": "s1+0.8", "az": 96.0, "d": 6.5, "h": -0.3, "mh": 0.9, "fov": 38.0, "sy": 1.0}, {"t": "c1", "az": 70.0, "d": 5.5, "h": 0.4, "mh": 0.9, "fov": 40.0, "sy": 1.0}, {"t": "fin", "az": 40.0, "d": 4.6, "h": 0.4, "mh": 1.05, "fov": 42.0, "sy": 1.0}],
 		{"lado": 1.0, "desde": "s1+0.15", "hasta": "c1+1.2", "guarda": false}]],
 	"ge_triple_cork_det": ["?", "_gran", ["truco_triple_cork@eix",
-		[{"t": 1.0, "az": 186.0, "d": 3.0, "h": 1.25, "mh": 1.2, "ad": 1.5, "fov": 52.0, "sy": 1.0}, {"t": "s1-0.1", "az": 176.0, "d": 3.3, "h": 1.5, "mh": 1.1, "ad": 1.0, "fov": 50.0, "sy": 1.0}, {"t": "s1+0.5", "fija": [7.4, -0.7, 2.1], "mh": 0.8, "zoom": 9.0}, {"t": "c1+0.4", "fija": [7.7, -0.7, 2.3], "mh": 0.8, "zoom": 7.0}],
-		{"lado": 1.0, "desde": 1.0, "hasta": "s1+0.6"}]],
+		[{"t": 0.6, "az": 186.0, "d": 3.0, "h": 1.25, "mh": 1.2, "ad": 1.5, "fov": 52.0, "sy": 1.0}, {"t": "s1-0.1", "az": 176.0, "d": 3.3, "h": 1.5, "mh": 1.1, "ad": 1.0, "fov": 50.0, "sy": 1.0}, {"t": "s1+0.5", "fija": [7.4, -0.7, 2.1], "mh": 0.8, "zoom": 9.0}, {"t": "c1+0.4", "fija": [7.7, -0.7, 2.3], "mh": 0.8, "zoom": 7.0}],
+		{"lado": 1.0, "desde": 0.6, "hasta": "s1+0.75"}]],
 	"ge_cork_1440_lat": ["?", "_gran", ["truco_cork_1440@eix",
 		[{"t": "s1", "az": 112.0, "d": 7.5, "h": 0.6, "mh": 0.9, "fov": 40.0, "sy": 1.0}, {"t": "s1+0.8", "az": 96.0, "d": 6.5, "h": -0.3, "mh": 0.9, "fov": 38.0, "sy": 1.0}, {"t": "c1", "az": 70.0, "d": 5.5, "h": 0.4, "mh": 0.9, "fov": 40.0, "sy": 1.0}, {"t": "fin", "az": 40.0, "d": 4.6, "h": 0.4, "mh": 1.05, "fov": 42.0, "sy": 1.0}],
 		{"lado": -1.0, "desde": "s1+0.4", "hasta": "c1+1.2", "guarda": false}]],
@@ -124,7 +125,11 @@ const PLANOS := {
 	"h_torre_arriba": ["?", "_gran", ["heroe_triple_full",
 		[{"t": 0.15, "az": 190.0, "d": 3.4, "h": 1.5, "mh": 1.2, "ad": 1.5, "fov": 54.0, "sy": 1.0}, {"t": "s1", "az": 176.0, "d": 3.6, "h": 1.9, "mh": 1.0, "ad": 1.0, "fov": 54.0, "sy": 1.0},
 		 {"t": "s1+0.7", "fija": [3.0, -0.9, 2.4], "mh": 0.8, "zoom": 9.0}, {"t": "s1+2.2", "fija": [3.4, -0.9, 2.6], "mh": 0.8, "zoom": 7.0}],
-		{"lado": 1.0, "desde": 0.15, "hasta": "s1+0.3", "limpia": true, "vuelo": [58, [Vector2(0, -1), Vector2(0, -1), Vector2(0, -1), Vector2(1, 0), Vector2(1, 0), Vector2(1, 0), Vector2(1, 0)]]}]],
+		{"lado": 1.0, "desde": 0.15, "hasta": "s1+0.55", "limpia": true, "lentas": [["s1", -4, 0.35, 36]], "vuelo": [58, [Vector2(0, -1), Vector2(0, -1), Vector2(0, -1), Vector2(1, 0), Vector2(1, 0), Vector2(1, 0), Vector2(1, 0)]]}]],
+	"h_torre_arriba_b": ["?", "_gran", ["heroe_triple_full",
+		[{"t": 0.15, "az": 190.0, "d": 3.4, "h": 1.5, "mh": 1.2, "ad": 1.5, "fov": 54.0, "sy": 1.0}, {"t": "s1", "az": 176.0, "d": 3.6, "h": 1.9, "mh": 1.0, "ad": 1.0, "fov": 54.0, "sy": 1.0},
+		 {"t": "s1+0.9", "az": 178.0, "d": 3.0, "h": 2.1, "mh": 0.8, "ad": 1.0, "fov": 54.0, "sy": 0.0}, {"t": "s1+2.2", "az": 180.0, "d": 2.6, "h": 2.3, "mh": 0.6, "ad": 1.0, "fov": 54.0, "sy": 0.0}],
+		{"lado": 1.0, "desde": 0.15, "hasta": "s1+0.62", "limpia": true, "lentas": [["s1", -4, 0.35, 36]], "vuelo": [58, [Vector2(0, -1), Vector2(0, -1), Vector2(0, -1), Vector2(1, 0), Vector2(1, 0), Vector2(1, 0), Vector2(1, 0)]]}]],
 	"h_torre_cae": ["?", "_gran", ["heroe_triple_full",
 		[{"t": "s1", "az": 104.0, "d": 6.0, "h": 0.4, "mh": 0.6, "fov": 42.0, "sy": 1.0}, {"t": "s1+1.2", "az": 90.0, "d": 4.4, "h": -0.6, "mh": 0.5, "fov": 40.0, "sy": 1.0},
 		 {"t": "c1-0.2", "az": 60.0, "d": 7.0, "h": -0.5, "mh": 0.9, "fov": 40.0, "sy": 1.0}, {"t": "c1+0.6", "az": 50.0, "d": 5.5, "h": 0.4, "mh": 0.8, "fov": 42.0, "sy": 1.0}],
@@ -138,6 +143,10 @@ const PLANOS := {
 		 {"t": "s1+0.9", "az": 80.0, "d": 4.8, "h": 0.3, "mh": 1.5, "fov": 46.0, "sy": 0.6}, {"t": "c1+0.3", "az": 55.0, "d": 4.4, "h": 0.4, "mh": 1.2, "fov": 44.0, "sy": 0.6},
 		 {"t": "fin", "az": 28.0, "d": 4.6, "h": 0.3, "mh": 1.25, "fov": 44.0, "sy": 0.6}],
 		{"lado": -1.0, "desde": 1.3, "hasta": "fin", "limpia": true}]],
+	"m_muro_f": ["?", "_gran", ["coreo_muro_catedral",
+		[{"t": 1.0, "az": 16.0, "d": 6.2, "h": 0.3, "mh": 1.3, "fov": 44.0, "sy": 0.5}, {"t": "s1", "az": 10.0, "d": 5.6, "h": 0.3, "mh": 1.6, "fov": 44.0, "sy": 0.5},
+		 {"t": "c2+0.2", "az": 4.0, "d": 5.0, "h": 0.35, "mh": 1.2, "fov": 44.0, "sy": 0.5}, {"t": "fin", "az": 2.0, "d": 4.4, "h": 0.3, "mh": 1.25, "fov": 42.0, "sy": 0.5}],
+		{"lado": -1.0, "desde": 1.0, "hasta": "fin", "limpia": true}]],
 	"b_barras": ["?", "_gran", ["coreo_barras",
 		[{"t": 0.1, "az": 120.0, "d": 6.5, "h": 1.0, "mh": 1.0, "fov": 44.0, "sy": 1.0}, {"t": 2.0, "az": 95.0, "d": 6.0, "h": 0.2, "mh": 1.0, "fov": 42.0, "sy": 1.0},
 		 {"t": 4.0, "az": 70.0, "d": 6.0, "h": -0.4, "mh": 1.0, "fov": 42.0, "sy": 1.0}, {"t": 5.4, "az": 50.0, "d": 5.5, "h": 0.3, "mh": 1.0, "fov": 42.0, "sy": 1.0}],
@@ -147,6 +156,64 @@ const PLANOS := {
 		 {"t": 3.2, "az": 100.0, "d": 4.6, "h": 0.0, "mh": 1.2, "fov": 46.0, "sy": 0.8}, {"t": 5.6, "az": 110.0, "d": 4.6, "h": 0.6, "mh": 1.2, "fov": 46.0, "sy": 0.9},
 		 {"t": 7.4, "az": 80.0, "d": 5.0, "h": -0.6, "mh": 1.0, "fov": 44.0, "sy": 0.9}, {"t": "fin", "az": 40.0, "d": 4.6, "h": 0.4, "mh": 1.1, "fov": 44.0, "sy": 1.0}],
 		{"lado": -1.0, "desde": 1.0, "hasta": "fin", "guarda": false, "limpia": true}]],
+	# --- RONDA 2: los saltos grandes en la caída libre del juego (en picado → truco → aterrizaje de héroe), sin tramo cayendo de pie
+	"r_sag_pla": ["?", "_gran", ["truco_triple_cork@sagrada",
+		[{"t": 0.0, "fija": [26.5, 2.5, -10.45], "mh": 1.0, "zoom": 3.4}, {"t": "c1-0.3", "fija": [26.5, 2.5, -10.45], "mh": 1.0, "zoom": 3.1999999999999997}, {"t": "fin", "fija": [26.5, 2.5, -10.45], "mh": 0.8, "zoom": 3.0}],
+		{"lado": 1.0, "desde": "s1+0.1", "hasta": "c1+1.0", "guarda": false, "limpia": true, "pecho": 4}]],
+	"r_sag2_pla": ["?", "_gran", ["truco_triple_full@sagrada2",
+		[{"t": 0.0, "fija": [29.5, 5.0, -17.85], "mh": 1.0, "zoom": 3.4}, {"t": "c1-0.3", "fija": [29.5, 5.0, -17.85], "mh": 1.0, "zoom": 3.1999999999999997}, {"t": "fin", "fija": [29.5, 5.0, -17.85], "mh": 0.8, "zoom": 3.0}],
+		{"lado": 1.0, "desde": "s1+0.1", "hasta": "c1+1.0", "guarda": false, "limpia": true, "pecho": 4}]],
+	"r_sag2_lat": ["?", "_gran", ["truco_cuadruple_gainer@sagrada2",
+		[{"t": "s1", "az": 112.0, "d": 7.0, "h": 0.6, "mh": 0.9, "fov": 40.0, "sy": 1.0}, {"t": "s1+0.8", "az": 96.0, "d": 6.0, "h": -0.3, "mh": 0.9, "fov": 38.0, "sy": 1.0}, {"t": "c1", "az": 70.0, "d": 5.2, "h": 0.4, "mh": 0.8, "fov": 40.0, "sy": 1.0}, {"t": "fin", "az": 50.0, "d": 4.6, "h": 0.4, "mh": 0.8, "fov": 42.0, "sy": 1.0}],
+		{"lado": 1.0, "desde": "s1+0.6", "hasta": "c1+1.0", "guarda": false, "limpia": true, "pecho": 4}]],
+	"r_cen_pla": ["?", "_gran", ["truco_triple_cork",
+		[{"t": 0.0, "fija": [27.0, 5.2, -16.7], "mh": 1.0, "zoom": 3.4}, {"t": "c1-0.3", "fija": [27.0, 5.2, -16.7], "mh": 1.0, "zoom": 3.1999999999999997}, {"t": "fin", "fija": [27.0, 5.2, -16.7], "mh": 0.8, "zoom": 3.0}],
+		{"lado": 1.0, "desde": "s1+0.1", "hasta": "c1-0.1", "guarda": false, "limpia": true, "pecho": 4}]],
+	"r_cen_sal": ["?", "_gran", ["truco_triple_full",
+		[{"t": "c1-0.6", "az": 30.0, "d": 6.4, "h": -0.6, "mh": 0.9, "fov": 42.0, "sy": 1.0}, {"t": "c1+0.3", "az": 20.0, "d": 4.8, "h": 0.3, "mh": 0.8, "fov": 44.0, "sy": 1.0}, {"t": "fin", "az": 14.0, "d": 4.4, "h": 0.35, "mh": 0.9, "fov": 42.0, "sy": 1.0}],
+		{"lado": 1.0, "desde": "c1-0.6", "hasta": "c1+1.1", "guarda": false, "limpia": true, "pecho": 4}]],
+	"r_eix_lat": ["?", "_gran", ["truco_cork_1440@eix",
+		[{"t": "s1", "az": 112.0, "d": 7.0, "h": 0.6, "mh": 0.9, "fov": 40.0, "sy": 1.0}, {"t": "s1+0.8", "az": 96.0, "d": 6.0, "h": -0.3, "mh": 0.9, "fov": 38.0, "sy": 1.0}, {"t": "c1", "az": 70.0, "d": 5.2, "h": 0.4, "mh": 0.8, "fov": 40.0, "sy": 1.0}, {"t": "fin", "az": 50.0, "d": 4.6, "h": 0.4, "mh": 0.8, "fov": 42.0, "sy": 1.0}],
+		{"lado": -1.0, "desde": "s1+0.45", "hasta": "c1+1.0", "guarda": false, "limpia": true, "pecho": 4}]],
+	"r_duo_pla": ["?", "_gran", ["truco_triple_full@sagrada",
+		[{"t": 0.0, "fija": [27.0, 3.0, -10.45], "mh": 1.0, "zoom": 4.2}, {"t": "c1-0.3", "fija": [27.0, 3.0, -10.45], "mh": 1.0, "zoom": 4.0}, {"t": "fin", "fija": [27.0, 3.0, -10.45], "mh": 0.8, "zoom": 3.0}],
+		{"lado": 1.0, "desde": "s1+0.1", "hasta": "c1+1.0", "guarda": false, "limpia": true, "pecho": 4, "sebas": true}]],
+	"r_eix_det": ["?", "_gran", ["truco_triple_cork@eix",
+		[{"t": 0.6, "az": 186.0, "d": 3.0, "h": 1.25, "mh": 1.2, "ad": 1.5, "fov": 52.0, "sy": 1.0}, {"t": "s1-0.1", "az": 178.0, "d": 3.3, "h": 1.5, "mh": 1.1, "ad": 1.0, "fov": 52.0, "sy": 1.0},
+		 {"t": "s1+0.9", "az": 180.0, "d": 2.6, "h": 2.3, "mh": 0.5, "ad": 0.5, "fov": 56.0, "sy": 0.0}, {"t": "s1+1.6", "az": 180.0, "d": 2.4, "h": 2.4, "mh": 0.4, "ad": 0.3, "fov": 56.0, "sy": 0.0}],
+		{"lado": 1.0, "desde": 0.6, "hasta": "s1+1.3", "limpia": true, "pecho": 4}]],
+	"r_torre_arriba": ["?", "_gran", ["heroe_triple_full",
+		[{"t": 0.15, "az": 190.0, "d": 3.4, "h": 1.5, "mh": 1.2, "ad": 1.5, "fov": 54.0, "sy": 1.0}, {"t": "s1", "az": 176.0, "d": 3.6, "h": 1.9, "mh": 1.0, "ad": 1.0, "fov": 54.0, "sy": 1.0},
+		 {"t": "s1+0.8", "az": 178.0, "d": 3.0, "h": 2.3, "mh": 0.5, "ad": 0.6, "fov": 56.0, "sy": 0.0}, {"t": "s1+2.0", "az": 180.0, "d": 2.6, "h": 2.5, "mh": 0.3, "ad": 0.3, "fov": 56.0, "sy": 0.0}],
+		{"lado": 1.0, "desde": 0.15, "hasta": "s1+1.1", "limpia": true, "vuelo": [58, [Vector2(0, -1), Vector2(0, -1), Vector2(0, -1), Vector2(1, 0), Vector2(1, 0), Vector2(1, 0), Vector2(1, 0)]]}]],
+	"r_torre_suelo": ["?", "_gran", ["heroe_triple_full",
+		[{"t": 0.0, "fija": [12.5, 2.8, -54.0], "mh": 0.8, "zoom": 3.8}, {"t": "c1-0.2", "fija": [12.5, 2.8, -54.0], "mh": 0.9, "zoom": 3.6}, {"t": "c1+0.8", "fija": [12.5, 2.8, -54.0], "mh": 0.8, "zoom": 3.0},
+		 {"t": "fin", "fija": [12.6, 2.8, -54.0], "mh": 1.0, "zoom": 3.2}],
+		{"lado": 1.0, "desde": "c1-1.6", "hasta": "c1+1.5", "sol": [0.62, 0.5, 0.42], "guarda": false, "limpia": true, "lentas": [["s1", 82, 0.4, 34]], "vuelo": [58, [Vector2(0, -1), Vector2(0, -1), Vector2(0, -1), Vector2(1, 0), Vector2(1, 0), Vector2(1, 0), Vector2(1, 0)]]}]],
+	"c_batllo2": ["eix", "_toma", ["Casa Batlló", 44.0,
+		[["veloz", 6.4], ["gesto", [Vector2(0, -1)]], ["corre", 26], ["gesto", [Vector2(0.7, -0.7)]], ["corre", 22], ["gesto", [Vector2(0, 1)]], ["corre", 62]],
+		[{"t": "s1-1.2", "az": 28.0, "d": 3.4, "h": 0.22, "mh": 1.2, "fov": 50.0}, {"t": "s1", "az": 60.0, "d": 3.2, "h": 0.3, "mh": 1.3, "fov": 46.0},
+		 {"t": "c1+0.2", "az": 96.0, "d": 3.6, "h": 0.7, "mh": 1.15, "fov": 42.0}, {"t": "s2+0.25", "az": 130.0, "d": 3.3, "h": 0.5, "mh": 1.3, "fov": 44.0},
+		 {"t": "c2+0.3", "az": 100.0, "d": 4.2, "h": 0.9, "mh": 1.2, "fov": 40.0}, {"t": "s3+0.2", "az": 62.0, "d": 3.4, "h": 0.3, "mh": 1.35, "fov": 46.0},
+		 {"t": "fin", "az": 30.0, "d": 4.6, "h": 0.5, "mh": 1.2, "fov": 44.0}],
+		{"desde": "s1-1.2", "hasta": "c2+0.45", "lentas": [["s2", 14, 0.35, 34]], "limpia": true, "espera": ["Gainer", "Cork", "Webster"]}]],
+	"p_arranque2": ["sagrada_f", "_toma", ["Basílica", 46.0,
+		[["corre", 230]],
+		[{"t": 0.9, "az": 16.0, "d": 4.8, "h": 0.25, "mh": 1.05, "la": -0.6, "fov": 46.0}, {"t": 2.0, "az": 26.0, "d": 4.4, "h": 0.3, "mh": 1.1, "la": -0.6, "fov": 46.0},
+		 {"t": 3.1, "az": 36.0, "d": 4.4, "h": 0.35, "mh": 1.15, "la": -0.6, "fov": 44.0}],
+		{"desde": 0.9, "hasta": 3.0, "sebas": true, "limpia": true}]],
+	"r_cen_lat": ["?", "_gran", ["truco_triple_gainer",
+		[{"t": "s1", "az": 112.0, "d": 7.0, "h": 0.6, "mh": 0.9, "fov": 40.0, "sy": 1.0}, {"t": "s1+0.8", "az": 96.0, "d": 6.0, "h": -0.3, "mh": 0.9, "fov": 38.0, "sy": 1.0}, {"t": "c1", "az": 70.0, "d": 5.2, "h": 0.4, "mh": 0.8, "fov": 40.0, "sy": 1.0}, {"t": "fin", "az": 50.0, "d": 4.6, "h": 0.4, "mh": 0.8, "fov": 42.0, "sy": 1.0}],
+		{"lado": 1.0, "desde": "s1+0.3", "hasta": "c1+1.0", "guarda": false, "limpia": true, "pecho": 4}]],
+	"r_sag_sal": ["?", "_gran", ["truco_doble_cork@sagrada",
+		[{"t": "c1-0.6", "az": 30.0, "d": 6.4, "h": -0.6, "mh": 0.9, "fov": 42.0, "sy": 1.0}, {"t": "c1+0.3", "az": 20.0, "d": 4.8, "h": 0.3, "mh": 0.8, "fov": 44.0, "sy": 1.0}, {"t": "fin", "az": 14.0, "d": 4.4, "h": 0.35, "mh": 0.9, "fov": 42.0, "sy": 1.0}],
+		{"lado": 1.0, "desde": "c1-0.6", "hasta": "c1+1.2", "guarda": false, "limpia": true, "pecho": 4}]],
+	"r_sag2_sal": ["?", "_gran", ["truco_triple_cork@sagrada2",
+		[{"t": "c1-0.6", "az": 30.0, "d": 6.4, "h": -0.6, "mh": 0.9, "fov": 42.0, "sy": 1.0}, {"t": "c1+0.3", "az": 20.0, "d": 4.8, "h": 0.3, "mh": 0.8, "fov": 44.0, "sy": 1.0}, {"t": "fin", "az": 14.0, "d": 4.4, "h": 0.35, "mh": 0.9, "fov": 42.0, "sy": 1.0}],
+		{"lado": -1.0, "desde": "c1-0.6", "hasta": "c1+1.2", "guarda": false, "limpia": true, "pecho": 4}]],
+	"x_pecho": ["?", "_gran", ["truco_triple_cork@sagrada",
+		[{"t": 0.0, "fija": [26.5, 2.5, -10.45], "mh": 1.0, "zoom": 3.4}, {"t": "c1-0.3", "fija": [26.5, 2.5, -10.45], "mh": 1.0, "zoom": 3.2}, {"t": "fin", "fija": [26.5, 2.5, -10.45], "mh": 0.8, "zoom": 3.0}],
+		{"lado": 1.0, "desde": "s1+0.1", "hasta": "c1+1.0", "guarda": false, "limpia": true, "pecho": 4}]],
 	# cenital: desde muy arriba, a plomo sobre la plaza
 	"g_triple_gainer_cen": ["?", "_gran", ["truco_triple_gainer",
 		[{"t": 0.0, "fija": [15.0, 1.5, 10.0], "mh": 0.9, "zoom": 9.0}, {"t": "c1", "fija": [17.0, 1.5, 9.0], "mh": 0.9, "zoom": 7.0}, {"t": "fin", "fija": [18.0, 1.5, 8.5], "mh": 0.9, "zoom": 6.5}],
@@ -164,12 +231,19 @@ const PLANOS := {
 		 {"t": "c2+0.3", "az": 100.0, "d": 4.2, "h": 0.9, "mh": 1.2, "fov": 40.0}, {"t": "s3+0.2", "az": 62.0, "d": 3.4, "h": 0.3, "mh": 1.35, "fov": 46.0},
 		 {"t": "fin", "az": 30.0, "d": 4.6, "h": 0.5, "mh": 1.2, "fov": 44.0}],
 		{"desde": "s1-1.2", "hasta": "fin", "lentas": [["s2", 14, 0.35, 34]], "espera": ["Gainer", "Cork", "Webster"]}]],
+	"c_batllo_b": ["eix", "_toma", ["Casa Batlló", 44.0,
+		[["veloz", 6.4], ["gesto", [Vector2(0, -1)]], ["corre", 26], ["gesto", [Vector2(0.7, -0.7)]], ["corre", 22], ["gesto", [Vector2(0, 1)]], ["corre", 62]],
+		[{"t": "s1-1.2", "az": 28.0, "d": 3.4, "h": 0.22, "mh": 1.2, "fov": 50.0}, {"t": "s1", "az": 60.0, "d": 3.2, "h": 0.3, "mh": 1.3, "fov": 46.0},
+		 {"t": "c1+0.2", "az": 96.0, "d": 3.6, "h": 0.7, "mh": 1.15, "fov": 42.0}, {"t": "s2+0.25", "az": 130.0, "d": 3.3, "h": 0.5, "mh": 1.3, "fov": 44.0},
+		 {"t": "c2+0.3", "az": 100.0, "d": 4.2, "h": 0.9, "mh": 1.2, "fov": 40.0}, {"t": "s3+0.2", "az": 62.0, "d": 3.4, "h": 0.3, "mh": 1.35, "fov": 46.0},
+		 {"t": "fin", "az": 30.0, "d": 4.6, "h": 0.5, "mh": 1.2, "fov": 44.0}],
+		{"desde": "s1-1.2", "hasta": "fin", "lentas": [["s2", 14, 0.35, 34]], "limpia": true, "espera": ["Gainer", "Cork", "Webster"]}]],
 	"c_arc": ["arc", "_toma", ["Arc de Triomf", 44.0,
 		[["veloz", 6.4], ["gesto", [Vector2(-1, 0)]], ["corre", 24], ["gesto", [Vector2(0, -1), Vector2(1, 0), Vector2(1, 0), Vector2(1, 0), Vector2(1, 0)]], ["corre", 24], ["gesto", [Vector2(0.7, 0.7)]], ["corre", 62]],
 		[{"t": "s1-1.0", "az": 196.0, "d": 3.0, "h": 0.45, "mh": 1.2, "ad": 1.2, "fov": 52.0}, {"t": "s1+0.2", "az": 130.0, "d": 3.4, "h": 0.4, "mh": 1.3, "fov": 46.0},
 		 {"t": "s2", "az": 88.0, "d": 3.8, "h": 0.3, "mh": 1.3, "fov": 44.0}, {"t": "c2+0.2", "az": 50.0, "d": 3.6, "h": 0.5, "mh": 1.2, "fov": 44.0},
 		 {"t": "s3+0.2", "az": 24.0, "d": 4.2, "h": 0.25, "mh": 1.35, "fov": 46.0}, {"t": "fin", "az": 8.0, "d": 5.5, "h": 0.3, "mh": 1.2, "fov": 42.0}],
-		{"desde": "s1-0.3", "hasta": "fin", "lentas": [["s2", 26, 0.35, 30]], "espera": ["Sideflip", "Piru 540", "Front Full"]}]],
+		{"desde": "s1-0.6", "hasta": "fin", "lentas": [["s2", 26, 0.35, 30]], "limpia": true, "espera": ["Sideflip", "Piru 540", "Front Full"]}]],
 	"c_sagrada": ["sagrada_f", "_toma", ["Basílica", 46.0,
 		[["veloz", 6.4], ["gesto", [Vector2(0.7, -0.7), Vector2(1, 0)]], ["corre", 34], ["acro", "cadena:roundoff,bhs,double_back"], ["corre", 62]],
 		[{"t": "s1-1.1", "az": 20.0, "d": 4.0, "h": 0.25, "mh": 1.3, "fov": 48.0}, {"t": "s1+0.3", "az": 62.0, "d": 3.4, "h": 0.3, "mh": 1.4, "fov": 46.0},
@@ -181,7 +255,7 @@ const PLANOS := {
 		[{"t": "s1-1.0", "az": 100.0, "d": 5.5, "h": 1.6, "mh": 1.1, "fov": 40.0}, {"t": "s1+0.2", "az": 80.0, "d": 3.6, "h": 0.3, "mh": 1.3, "fov": 44.0},
 		 {"t": "s2+0.2", "az": 40.0, "d": 3.8, "h": 0.3, "mh": 1.3, "fov": 46.0}, {"t": "c2+0.3", "az": 80.0, "d": 4.4, "h": 0.6, "mh": 1.2, "fov": 42.0},
 		 {"t": "s3+0.2", "az": 120.0, "d": 3.6, "h": 0.35, "mh": 1.3, "fov": 46.0}, {"t": "fin", "az": 150.0, "d": 4.0, "h": 0.8, "mh": 1.2, "ad": 1.5, "fov": 46.0}],
-		{"desde": "s1-0.5", "hasta": "c3+0.7", "espera": ["Cheat Gainer", "Cork 720", "Piru"]}]],
+		{"desde": "s1-0.5", "hasta": "c3+0.7", "limpia": true, "espera": ["Cheat Gainer", "Cork 720", "Piru"]}]],
 	"c_venecianes": ["mj", "_toma", ["Torres Venecianes", 40.0,
 		[["veloz", 6.4], ["gesto", [Vector2(0, 1)]], ["corre", 26], ["gesto", [Vector2(0, -1)]], ["corre", 22], ["gesto", [Vector2(0.7, -0.7)]], ["corre", 62]],
 		[{"t": "s1-1.0", "az": 40.0, "d": 4.4, "h": 0.25, "mh": 1.3, "fov": 46.0}, {"t": "s1+0.3", "az": 75.0, "d": 3.6, "h": 0.3, "mh": 1.4, "fov": 46.0},
@@ -591,11 +665,19 @@ func rueda(tope: float, cola := 0.5) -> void:
 		_ps = _ps.lerp(pl.global_position, 0.22)
 		_suena()
 		_lentas_vive()
+		if run.gente != null:                           # nadie se le cruza al atleta, tampoco en el ensayo (si no, la toma no sale igual)
+			for a2: Dictionary in run.gente.L.duplicate():
+				if (a2.p as Vector3).distance_to(pl.global_position) < 3.0:
+					run.gente._quita(a2)
 		if tt > _graba_fin:
 			break
 		if k % 30 == 1:
 			for cl in get_tree().root.find_children("*", "CanvasLayer", true, false):
 				(cl as CanvasLayer).visible = false
+			for lb in get_tree().root.find_children("*", "Label3D", true, false):      # rótulos del mapa: en cine parecen letreros flotando
+				(lb as Label3D).visible = false
+			if run.vida != null and is_instance_valid(run.vida._hojas):                # hojas al viento: pegadas a la lente son triángulos amarillos
+				run.vida._hojas.visible = false
 		tt += 1.0 / 60.0
 		if _fin:
 			if resto < 0.0:
@@ -809,7 +891,7 @@ func _dirige() -> Array:
 	var b: Dictionary = cs[mini(i + 1, cs.size() - 1)]
 	var u := clampf((tt - float(a._t)) / maxf(float(b._t) - float(a._t), 0.001), 0.0, 1.0)
 	var sy := _herm(cs, i, "sy", 0.35, u)
-	_d_y = lerpf(_d_y, pl.global_position.y, 0.10)
+	_d_y = lerpf(_d_y, pl.global_position.y, 0.10 + 0.45 * clampf(absf(pl.velocity.y) / 22.0, 0.0, 1.0))      # cayendo deprisa la cámara baja pegada a él
 	var base := Vector3(_ps.x, lerpf(_d_sitio.y, _d_y, sy), _ps.z)
 	_pm = _pm.lerp(pl.global_position, 0.45)
 	var mira := (Vector3(_ps.x, lerpf(_d_y, _ps.y, 0.6), _ps.z) if not (a.has("fija") or b.has("fija")) else _pm) + Vector3.UP * _herm(cs, i, "mh", 1.15, u) + _d_rumbo * _herm(cs, i, "ad", 0.4, u) + _d_lado * _herm(cs, i, "la", 0.0, u)
@@ -975,6 +1057,8 @@ func _mando_torre(pos: Vector3, d: Vector3, gestos: Array, espera: int) -> Calla
 		RecetasBcn.limpia(i)
 		p.camera_yaw = yaw
 		e.cae = e.cae or p.global_position.y < pos.y - 1.2
+		if p.state == S.AIR and fr > 20 and p.global_position.y < pos.y - 0.2 and not e.suelo:
+			p.caida_libre = true                         # pasado el pretil, en cuanto empieza a bajar: en picado, sin quedarse de pie en el aire
 		if not e.cae:
 			i.move = Vector2(0, 1)
 			i.sprint = true
@@ -995,6 +1079,28 @@ func _mando_torre(pos: Vector3, d: Vector3, gestos: Array, espera: int) -> Calla
 		if e.suelo and p.state == S.GROUND:
 			i.move = Vector2(0, 1)
 			i.sprint = true
+
+## Salto grande desde una azotea SIN caer de pie: la carrera y el salto los pone la receta; en cuanto baja del borde va en la
+## caída libre del juego (en picado), hace el truco desde esa postura, vuelve a ella si sobra altura y el juego lo recibe como un héroe.
+func _mando_pecho(base: Callable, pos: Vector3, gestos: Array, espera: int) -> Callable:
+	var e := {"act": -1, "suelo": false}
+	return func(i: InputIntent, fr: int, p: PlayerController) -> void:
+		base.call(i, fr, p)
+		if e.suelo:
+			return
+		i.flick = Vector2.ZERO                           # los gestos se dan ya en postura de vuelo
+		if p.state == S.AIR and p.global_position.y < pos.y - 0.6:
+			p.caida_libre = true
+		if e.act < 0 and p.caida_l.activa:
+			e.act = fr
+		if e.act >= 0 and p.state == S.AIR:
+			var k := fr - int(e.act) - espera
+			if k >= 0 and k % 7 == 0 and k / 7 < gestos.size():
+				i.flick = gestos[k / 7]
+			i.tuck = p.tricks.active and p.tricks.has_rotation() and not p.tricks.all_settled()
+		if e.act >= 0 and p.state != S.AIR:
+			e.suelo = true
+			p.caida_libre = false
 
 ## Toma continua de una receta comprobada (RecetasBcn): salto grande desde una azotea, muro, barra…
 ## op.lado: +1 la cámara a la derecha de la marcha · -1 a la izquierda
@@ -1026,6 +1132,8 @@ func _gran(nombre: String, claves: Array, op: Dictionary) -> void:
 		pl.caida_libre = false
 		if op.has("vuelo"):
 			_rec.mando = _mando_torre(r.pos, dir, op.vuelo[1], int(op.vuelo[0]))
+		elif op.has("pecho"):
+			_rec.mando = _mando_pecho(_rec.mando, r.pos, RecetasBcn.TRUCOS[nombre.get_slice("@", 0)][0], int(op.pecho))
 		_rec_f = 0
 		var piloto := func() -> void:
 			while not _rec.is_empty() and _rec_f < int(r.frames):
