@@ -394,6 +394,9 @@ func piloto(_p: Vector3) -> Vector2:
 	return Vector2.INF
 
 func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
+	_pj = p
+	if fase == 0:
+		_asoma(dt, run)
 	_t += dt
 	viva.vive(dt, p)
 	var pe := run.pelicula
@@ -414,10 +417,12 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 				run.hud.objective("LA ANTENA", "Lo más alto del barrio")
 				# plano americano de los dos arriba del todo, la conversación en plano y contraplano, y la grúa que sube
 				# por detrás de ellos hacia el cielo, que es por donde viene
-				pe.rueda("m1_antena", [pe.espaldas(3.6, 28.0, 0.5, 3.6, 60.0, 5.0), {"cobertura": "k_03"}, pe.espaldas(4.6, [24.0, 18.0], 1.8, 3.2, 70.0, 22.0)], func() -> void:
+				pe.rueda("m1_antena", [pe.espaldas(3.6, 28.0, 0.5, 3.6, 60.0, 5.0), {"cobertura": "k_03", "insertos": {"estrella fugaz": _plano_estrella, "Esa viene": _plano_estrella}}, pe.espaldas(4.6, [24.0, 18.0], 1.8, 3.2, 70.0, 22.0)], func() -> void:
 					fase = 1
 					_mt = 0.0
 					_bola.visible = true
+					for e: MeshInstance3D in _estela:
+						e.scale = Vector3.ONE
 					run.toma_mando({})
 					run.tiembla(0.5, 0.6)
 					run.son("meteorito_viene", ["whoosh", 1.0, 0.45])
@@ -458,6 +463,37 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 	_cubo.rotation.y = _t * 0.6
 	_cubo.position.y = CRATER.y + 0.34 + sin(_t * 1.7) * 0.05
 	_cubo.visible = fase in [2, 3]                 # después lo llevan ellos
+
+## Antes de caer se la ve venir: cuando Sebas dice «mira, una estrella fugaz» ya está en el cielo, pequeña y
+## lejos, con su cola; mientras hablan crece, hasta que deja de pasar y viene
+var _asoma_t := -1.0
+func _asoma(dt: float, run: SaltoRun) -> void:
+	if _asoma_t < 0.0:
+		var ln: Array = run.charla.linea()
+		if ln.size() < 2 or not String(ln[1]).contains("estrella fugaz"):
+			return
+		_asoma_t = 0.0
+	_asoma_t += dt
+	var u := clampf(_asoma_t / 9.0, 0.0, 1.0)
+	var lejos := DE * 1.55 + Vector3(120.0, 40.0, 0.0)
+	_bola.visible = true
+	_bola.position = lejos.lerp(DE, u * u)
+	_bola.scale = Vector3.ONE * lerpf(0.45, 1.6, u * u)
+	var atras := (lejos - DE).normalized()
+	for i in _estela.size():
+		var e: MeshInstance3D = _estela[i]
+		e.visible = i < 12
+		e.scale = Vector3.ONE * lerpf(0.42, 1.0, u * u) * (1.0 - i / 14.0)
+		e.position = _bola.position + atras * (i + 1) * lerpf(7.0, 12.0, u)
+
+## El plano de la estrella: por detrás de los dos, con el cielo delante
+func _plano_estrella() -> Array:
+	var p := _pj
+	var estrella := position + _bola.position
+	var cabezas := position + p + Vector3(0, 1.6, 0)
+	return [position + p + Vector3(1.7, 2.3, 4.2), cabezas.lerp(estrella, 0.80), 40.0]
+
+var _pj := Vector3.ZERO
 
 ## El meteorito cruza el cielo: la cámara lo sigue, el tiempo se frena y toda la ciudad se tiñe de naranja
 func _vuela(dt: float, p: Vector3, run: SaltoRun) -> void:

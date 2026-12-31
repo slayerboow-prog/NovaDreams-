@@ -100,7 +100,7 @@ func _physics_process(dt: float) -> void:
 	_cam_recenter = _cam_recenter or intent.camera_recenter
 
 const PIES_DOS := 0.4                   # s manteniendo SALTO: por debajo sale con una pierna; por encima, con las dos
-const KONG_HOLD := 0.8                  # s manteniendo SALTO: prepara el tirarse de cabeza (sale al soltar) y, si llega a un obstáculo a su altura, kong
+const KONG_HOLD := 1.5                  # s manteniendo SALTO: prepara el tirarse de cabeza (sale al soltar) y, si llega a un obstáculo a su altura, kong
 var _key_hold := 0.0
 
 func _read_intent(_dt: float) -> void:

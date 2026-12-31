@@ -1004,9 +1004,8 @@ return JSON.stringify(r);})()"""
 	SaveData.records["last_reload"] = last_reload_report
 	SaveData.save()
 	_diag_send(hb, str(r.get("bg", "0")) == "1")
-	for k in 3:
-		ui.popup(last_reload_report, Color(1, 0.75, 0.4))
-		await get_tree().create_timer(6.0).timeout
+	# se queda un minuto en pantalla, para que dé tiempo a hacerle una captura (y sigue en el menú de pausa)
+	ui.popup(last_reload_report, Color(1, 0.75, 0.4), 60.0)
 
 ## Manda el informe de la recarga al servidor del modo online (sin datos personales: minutos,
 ## memoria, FPS, zona, versión y navegador) para poder ver qué la provoca sin pedir capturas.

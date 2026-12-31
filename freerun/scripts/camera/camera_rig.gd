@@ -380,7 +380,7 @@ func acompana_giro(rumbo: Vector3, ang: float, dura: float) -> bool:
 	var da := angle_difference(yaw, atan2(-rumbo.x, -rumbo.z))
 	if absf(da) < 0.6: return false
 	if absf(da) > 1.9 and signf(da) != signf(ang): da -= signf(da) * TAU       # por el mismo lado por el que gira el cuerpo
-	_vuelta = {"t": 0.0, "dur": dura + ACOMPANA, "de": yaw, "da": da, "v0": float(_vuelta.get("v", 0.0)), "v": 0.0, "mando": true, "marco": player.camera_yaw}
+	_vuelta = {"t": 0.0, "dur": dura + ACOMPANA, "de": yaw, "da": da, "v0": clampf(float(_vuelta.get("v", 0.0)), -GIRO_TOPE, GIRO_TOPE), "v": 0.0, "mando": true, "marco": player.camera_yaw}
 	_mando_dir = player.intent.move
 	return absf(da) > 1.75
 
@@ -456,9 +456,12 @@ func _acompana(dt: float) -> void:
 	var u := maxf(float(_vuelta.t) / float(_vuelta.dur), 0.0)
 	var e := _curva(u) if cine else u * u * u * (u * (u * 6.0 - 15.0) + 10.0)
 	var arr := u - 6.0 * pow(u, 3) + 8.0 * pow(u, 4) - 3.0 * pow(u, 5)      # si ya venía girando, sigue sin tirón
-	var antes := yaw
+	# La velocidad del giro se mide contra su propio valor anterior: el `yaw` lleva sumados otros ajustes de la imagen (esquivar, despegue),
+	# y medida contra él salía cuarenta veces mayor; un segundo cambio de sentido la heredaba y la cámara daba vueltas al atleta
+	var antes := float(_vuelta.get("y", _vuelta.de))
 	yaw = float(_vuelta.de) + float(_vuelta.da) * e + float(_vuelta.get("v0", 0.0)) * float(_vuelta.dur) * arr
-	_vuelta.v = (yaw - antes) / dt
+	_vuelta.v = clampf((yaw - antes) / dt, -GIRO_TOPE, GIRO_TOPE)
+	_vuelta.y = yaw
 	_yaw_vel = 0.0
 	if _vuelta.mando:                       # el mando no se tuerce mientras la cámara gira
 		_mando_yaw = angle_difference(yaw, float(_vuelta.marco))
@@ -588,6 +591,7 @@ func _place_camera(dt: float) -> void:
 		var libre := chest + _aparta * _cast(chest, chest + _aparta)
 		var alto := Vector3(from.x, from.y, from.z) + _aparta
 		from = libre + (alto - libre) * _cast(libre, alto)
+	from = _despega(from)
 	var need_raise := 0.0
 	var swing := 0.0
 	var yaw0 := yaw
@@ -653,7 +657,7 @@ func _place_camera(dt: float) -> void:
 			var ra := _damp_f(_raise, maxf(_raise, need_raise) if need_raise >= 0.0 else need_raise, _raise_vel, 0.10, dt)
 			_raise = ra[0]; _raise_vel = ra[1]
 		var des := swing * (1.0 - exp(-8.0 * dt))
-		yaw += swing if dt <= 0.0 else clampf(des, -1.2 * dt, 1.2 * dt)   # (la posición barre rápido hasta allí, abajo)
+		yaw += swing if dt <= 0.0 else clampf(des, -3.0 * dt, 3.0 * dt)   # (la posición barre rápido hasta allí, abajo)
 	else:
 		var rr := _damp_f(_raise, need_raise, _raise_vel, 0.18 if need_raise > _raise else 0.8, dt)
 		_raise = rr[0]; _raise_vel = rr[1]
@@ -1016,6 +1020,30 @@ func _apply_framing(dt: float) -> void:
 	xf.basis = Basis(Vector3.UP, atan(ndc.x * ht * aspect)) * xf.basis
 	cam.global_transform = xf
 	cam.rotate_object_local(Vector3.RIGHT, atan(ndc.y * ht))
+
+## El punto desde el que se mide no puede quedar rozando una pared: corriendo pegado a un muro, la bola del barrido empezaba ya
+## en contacto, el barrido devolvía cero y la cámara se metía en la cabeza del atleta. Se aparta unos centímetros del muro.
+const DESPEGA := 0.08
+var _roce: PhysicsShapeQueryParameters3D
+func _despega(from: Vector3) -> Vector3:
+	var space := get_world_3d().direct_space_state if is_inside_tree() else null
+	if space == null: return from
+	if _roce == null:
+		var bola := SphereShape3D.new()
+		bola.radius = COLL_RADIUS + DESPEGA
+		_roce = PhysicsShapeQueryParameters3D.new()
+		_roce.shape = bola
+		_roce.collision_mask = 1 | 2
+	_roce.exclude = _query.exclude
+	for _i in 3:                               # en un rincón tocan dos o tres caras
+		_roce.transform = Transform3D(Basis(), from)
+		var info := space.get_rest_info(_roce)
+		if info.is_empty() or _thin_shape(info): break
+		var n: Vector3 = info.normal
+		var hueco := (from - (info.point as Vector3)).dot(n)
+		if hueco >= COLL_RADIUS + DESPEGA - 0.002: break
+		from += n * (COLL_RADIUS + DESPEGA - hueco)
+	return from
 
 ## Distancia libre en la dirección de la órbita (giro y, inclinación p).
 func _cast_dir(from: Vector3, p: float, length: float, y: float, q: PhysicsShapeQueryParameters3D = null) -> float:
