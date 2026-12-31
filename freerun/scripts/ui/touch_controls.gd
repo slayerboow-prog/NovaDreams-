@@ -2062,7 +2062,7 @@ func _draw_menu_row(font: Font, s: float) -> void:
 			var y := (-0.42 + 0.22 * k) * r
 			draw_line(tc + Vector2(-0.34 * r, y), tc + Vector2(0.34 * r, y), Color.WHITE, 3.0 * s, true)
 	_label(font, tc + Vector2(0, r * 0.55), "MENÚ", 13.0 * s, Color(1, 1, 1, 0.97))
-	if not menu_open or (holo and holo.con_cuerpo):      # (con el teléfono fuera las pinta su panel)
+	if not menu_open or (holo and (holo.con_cuerpo or holo.espera)):      # (con el teléfono fuera las pinta su panel)
 		return
 	for i in MENU_BTNS.size():
 		var c := menu_button_center(i)

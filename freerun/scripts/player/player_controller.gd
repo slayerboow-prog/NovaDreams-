@@ -402,7 +402,9 @@ func respawn() -> void:
 ## Velocidad en el suelo según la inclinación del joystick (0..1): curva progresiva para poder
 ## moverse centímetros. Poco = paso muy lento (0,4 m/s) · medio = andar · más = correr · tope = sprint.
 const CREEP_SPEED := 0.4
+var tope_palanca := 1.0      # con el móvil fuera, la palanca a fondo es andar
 func ground_target_speed(mag: float) -> float:
+	mag = minf(mag, tope_palanca)
 	if mag < 0.55:
 		var u := clampf((mag - 0.08) / 0.47, 0.0, 1.0)
 		return lerpf(CREEP_SPEED, t.walk_speed, pow(u, 1.6))
@@ -762,7 +764,7 @@ func _state_ground(dt: float) -> void:
 		arrancada.suelta()
 	if mag > 0.08:
 		var target_speed := ground_target_speed(mag)
-		var running := intent.sprint or mag > 0.93
+		var running := (intent.sprint or mag > 0.93) and tope_palanca >= 1.0
 		if running:
 			# El sprint no es instantáneo: se acumula corriendo recto (y en flow se va algo más rápido).
 			target_speed = lerpf(t.run_speed + 0.6, t.sprint_speed, momentum * sprint_allow) * (1.0 + t.flow_speed_bonus * flow_boost * sprint_allow)

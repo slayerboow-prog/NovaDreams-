@@ -4,30 +4,52 @@ extends Control
 ## Al abrir MENÚ el atleta saca el móvil con una mano y lo mira; de la pantalla sube un haz que proyecta un panel
 ## con las opciones. La cámara NO cambia: se puede seguir andando con el móvil fuera. Al correr, saltar o cerrar, lo guarda.
 
-const SACA := 0.30                # segundos en sacar o guardar
+const SACA := 0.34                # segundos en sacar o guardar
 const AZUL := Color(0.35, 0.80, 1.0)
-const ANDANDO := 4.2              # m/s: por encima de esto ya corre y lo guarda
-const FILA := 44.0                # alto de cada opción (px a 720 de alto)
-const ANCHO := 220.0
-const CABEZA := 40.0
+const CLARO := Color(0.80, 0.95, 1.0)
+const ANDANDO := 4.2              # m/s: por encima de esto todavía corre y no puede sacarlo
+const PASO := 0.5                 # con el móvil fuera la palanca a fondo es andar: no se cierra por empujarla de más
+const TW := 172.0                 # cada opción (px a 720 de alto): grande para el dedo
+const TH := 58.0
+const GAP := 8.0
+const MARGEN := 14.0
+const CABEZA := 60.0
+const HAZ := 48.0                 # alto del haz entre el móvil y el panel
+const INCLINA := 0.05             # el panel flota algo ladeado, no pegado a la pantalla
+const GRANDE := 1.25              # el móvil, algo mayor que uno real para que se lea a distancia
 const SALIR := 99
+const ORDEN := ["missions", "map", "athlete", "library", "settings"]
 
 var game: Node
 var a := 0.0                      # 0 guardado … 1 fuera
 var con_cuerpo := false
+var espera := false               # menú pedido corriendo: frena y lo saca (mientras, no se pinta la fila antigua)
 var _at: BoneAttachment3D
 var _movil: Node3D
+var _luz3d: OmniLight3D
+var _luz: Control                 # lo que brilla (haz, halo): se suma a la imagen
 var _t := 0.0
-var _ancla := Vector2.ZERO        # dónde está el pie del panel (suavizado: no tiembla con el paso)
+var _ancla := Vector2.ZERO        # dónde está el borde de arriba del móvil (suavizado: no tiembla con el paso)
 var _hay_ancla := false
 var _zurdo := false
 var _fuera_t := 0.0
+var _espera_t := 0.0
+var _ops: Array[int] = []
+var _sitio_antes: Variant = null
 
 func setup(g: Node) -> void:
 	game = g
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_luz = Control.new()
+	_luz.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_luz.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var m := CanvasItemMaterial.new()
+	m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_luz.material = m
+	_luz.draw.connect(_pinta_luz)
+	add_child(_luz)
 
 ## ¿El panel está puesto (los botones del menú son los suyos)?
 func activo() -> bool:
@@ -52,9 +74,15 @@ func _process(dt: float) -> void:
 	if game == null: return
 	_t += dt
 	var q := _menu()
-	if q and not con_cuerpo and _puede(): _saca()
-	_fuera_t = 0.0 if (not con_cuerpo or _puede() or get_tree().paused) else _fuera_t + dt
-	if con_cuerpo and q and _fuera_t > 0.22:      # echa a correr o salta (no un bordillo de un instante): lo guarda y cierra el menú
+	if game.player: game.player.tope_palanca = PASO if q else 1.0
+	if q and not con_cuerpo:
+		if _puede(): _saca()
+		_espera_t += dt
+	else:
+		_espera_t = 0.0
+	espera = q and not con_cuerpo and _espera_t < 1.0 and _rig() != null and _rig().gestos != null
+	_fuera_t = 0.0 if (not con_cuerpo or game.player.is_on_floor() or get_tree().paused) else _fuera_t + dt
+	if con_cuerpo and q and _fuera_t > 0.22:      # salta o se cae (no un bordillo de un instante): lo guarda y cierra el menú
 		game.ui.touch.menu_open = false
 		q = false
 	a = move_toward(a, 1.0 if (q and con_cuerpo) else 0.0, dt / SACA)
@@ -63,8 +91,14 @@ func _process(dt: float) -> void:
 		var f := foco()
 		_ancla = f if not _hay_ancla else _ancla.lerp(f, 1.0 - exp(-dt * 12.0))
 		_hay_ancla = true
+		var e := _abre()
+		if _luz3d: _luz3d.light_energy = 1.1 * e
+		if not game.paused and game.ui.hud: game.ui.hud.modulate.a = 1.0 - 0.8 * e      # el marcador se aparta: manda el panel
+		var rig := _rig()
+		if rig and rig.human and rig.human.mirada and _movil: rig.human.mirada.sitio = _movil.global_position      # los ojos, al móvil
 		if a <= 0.0: _guarda()
 	queue_redraw()
+	_luz.queue_redraw()
 
 func _rig() -> Node:
 	return game.camera.rig if game.camera else null
@@ -74,6 +108,7 @@ func _saca() -> void:
 	if rig == null or rig.gestos == null or rig.human == null or rig.human.skeleton == null: return
 	con_cuerpo = true
 	_hay_ancla = false
+	_sitio_antes = rig.human.mirada.sitio if rig.human.mirada else null
 	_zurdo = Settings.left_handed      # el panel va al lado contrario de la palanca: móvil en la mano de ese lado
 	rig.gestos.haz("menu_movil_izq" if _zurdo else "menu_movil")
 	rig.gestos.aguanta = true
@@ -95,32 +130,56 @@ func _guarda() -> void:
 	if rig and rig.gestos:
 		rig.gestos.haz("")
 		rig.gestos.aguanta = false
+		if rig.human and rig.human.mirada: rig.human.mirada.sitio = _sitio_antes
+	if not game.paused and game.ui and game.ui.hud: game.ui.hud.modulate.a = 1.0
 	if _movil and is_instance_valid(_movil): _movil.visible = false
 
-## Teléfono: marco metálico y pantalla encendida (7,8 × 15,8 cm)
+## Teléfono: marco oscuro con el canto encendido, pantalla que alumbra y un emblema detrás (es lo que ve la cámara)
 func _haz_movil() -> Node3D:
 	var n := Node3D.new()
 	n.top_level = true
 	var marco := MeshInstance3D.new()
 	var b := BoxMesh.new()
-	b.size = Vector3(0.078, 0.158, 0.007)
+	b.size = Vector3(0.078, 0.158, 0.008) * GRANDE
 	marco.mesh = b
 	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.06, 0.07, 0.09)
+	m.albedo_color = Color(0.05, 0.06, 0.08)
 	m.metallic = 0.8
 	m.roughness = 0.3
 	marco.material_override = m
 	n.add_child(marco)
+	var luz := StandardMaterial3D.new()
+	luz.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	luz.albedo_color = Color(0.45, 0.88, 1.0)
+	var canto := MeshInstance3D.new()
+	var bc := BoxMesh.new()
+	bc.size = Vector3(0.083, 0.163, 0.0035) * GRANDE
+	canto.mesh = bc
+	canto.material_override = luz
+	n.add_child(canto)
 	var pan := MeshInstance3D.new()
 	var q := QuadMesh.new()
-	q.size = Vector2(0.070, 0.148)
+	q.size = Vector2(0.070, 0.148) * GRANDE
 	pan.mesh = q
-	var mp := StandardMaterial3D.new()
-	mp.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mp.albedo_color = Color(0.40, 0.85, 1.0)
-	pan.material_override = mp
-	pan.position = Vector3(0, 0, 0.0040)
+	pan.material_override = luz
+	pan.position = Vector3(0, 0, 0.0045 * GRANDE)
 	n.add_child(pan)
+	var emb := MeshInstance3D.new()
+	var d := SphereMesh.new()
+	d.radius = 0.017 * GRANDE
+	d.height = 0.034 * GRANDE
+	emb.mesh = d
+	emb.scale = Vector3(1, 1, 0.05)
+	emb.material_override = luz
+	emb.position = Vector3(0, 0.018 * GRANDE, -0.0042 * GRANDE)
+	n.add_child(emb)
+	_luz3d = OmniLight3D.new()      # la pantalla alumbra la mano, el pecho y la cara
+	_luz3d.light_color = AZUL
+	_luz3d.omni_range = 1.3
+	_luz3d.light_energy = 0.0
+	_luz3d.shadow_enabled = false
+	_luz3d.position = Vector3(0, 0.03, 0.14)
+	n.add_child(_luz3d)
 	return n
 
 ## El teléfono va en la palma, de pie y con la pantalla hacia los ojos
@@ -132,7 +191,7 @@ func _coloca_movil() -> void:
 	var z := (ojos - mano).normalized()
 	var x := Vector3.UP.cross(z).normalized()
 	var y := z.cross(x).normalized()
-	_movil.global_transform = Transform3D(Basis(x, y, z), mano + y * 0.045 + z * 0.040)
+	_movil.global_transform = Transform3D(Basis(x, y, z), mano + y * 0.055 + z * 0.040)
 
 func _k() -> float:
 	return size.y / 720.0
@@ -141,99 +200,167 @@ func _k() -> float:
 func foco() -> Vector2:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or _movil == null or not is_instance_valid(_movil): return size * 0.5
-	var p := _movil.global_position + _movil.global_transform.basis.y * 0.079
+	var p := _movil.global_position + _movil.global_transform.basis.y * 0.079 * GRANDE
 	if cam.is_position_behind(p): return size * Vector2(0.5, 0.6)
 	return cam.unproject_position(p)
 
 func _n() -> int:
-	return game.ui.touch.MENU_BTNS.size() + 1      # las opciones y SALIR
+	if _ops.is_empty():      # las opciones del menú, en el orden del panel (PARKOUR no: en este modo de control no hace nada)
+		for ac: String in ORDEN:
+			for i in game.ui.touch.MENU_BTNS.size():
+				if String(game.ui.touch.MENU_BTNS[i][2]) == ac: _ops.append(i)
+	return _ops.size() + 1      # las opciones y CERRAR
 
-## El panel proyectado: encima del teléfono, sin salirse ni pisar los mandos
+func _abre() -> float:
+	var u := smoothstep(0.15, 1.0, a)
+	return 1.0 - (1.0 - u) * (1.0 - u)
+
+## El panel proyectado (sin ladear): ENCIMA del teléfono y hacia fuera, para no tapar al personaje ni pisar los mandos
 func panel() -> Rect2:
 	var k := _k()
-	var alto := (CABEZA + FILA * float(_n()) + 14.0) * k
-	var ancho := ANCHO * k
-	# al lado del teléfono, hacia fuera (el personaje y su mano quedan a la vista), en el hueco que dejan los mandos
-	var x := clampf(_ancla.x + 30.0 * k, size.x * 0.40, size.x * 0.745 - ancho)
-	if _zurdo: x = clampf(_ancla.x - 30.0 * k - ancho, size.x * 0.255, size.x * 0.60 - ancho)
-	var y := clampf(_ancla.y - alto * 0.55, 66.0 * k, size.y * 0.60 - alto)
-	return Rect2(x, y, ancho, alto)
+	var filas := ceili(float(_n()) / 2.0)
+	var ancho := (TW * 2.0 + GAP + MARGEN * 2.0) * k
+	var alto := (CABEZA + TH * float(filas) + GAP * float(filas - 1) + MARGEN) * k
+	var cx := _ancla.x + (-118.0 if _zurdo else 118.0) * k
+	var lo := size.x * (0.275 if _zurdo else 0.36)      # entre los mandos de un lado y los botones de arriba del otro
+	var x := clampf(cx - ancho * 0.5, lo, maxf(lo, size.x * (0.64 if _zurdo else 0.725) - ancho))
+	return Rect2(x, maxf(8.0 * k, _ancla.y - HAZ * k - alto), ancho, alto)
 
+## Cómo se coloca el panel en la pantalla: algo ladeado y, al salir, creciendo desde el móvil
+func _xf() -> Transform2D:
+	var r := panel()
+	var p := Vector2(r.get_center().x, r.end.y)
+	var s := -INCLINA if _zurdo else INCLINA
+	var m := Transform2D(Vector2(1.0, -s), Vector2(0.0, 1.0), Vector2.ZERO)
+	var t := Transform2D(m.x, m.y, p - m.basis_xform(p))
+	var esc := lerpf(0.2, 1.0, _abre())
+	return Transform2D(Vector2(esc, 0.0), Vector2(0.0, esc), _ancla * (1.0 - esc)) * t
+
+## Hueco de la opción i en el panel sin ladear (dos columnas)
 func fila(i: int) -> Rect2:
 	var k := _k()
 	var r := panel()
-	return Rect2(r.position.x + 10.0 * k, r.position.y + (CABEZA + FILA * float(i)) * k + 3.0 * k, r.size.x - 20.0 * k, (FILA - 6.0) * k)
+	return Rect2(r.position + Vector2(MARGEN + float(i % 2) * (TW + GAP), CABEZA + float(i / 2) * (TH + GAP)) * k, Vector2(TW, TH) * k)
 
+## Dónde tocar la opción i, ya en la pantalla
 func fila_centro(i: int) -> Vector2:
-	return fila(i).get_center()
+	return _xf() * fila(i).get_center()
 
-## Opción bajo el dedo: su índice, SALIR o -1
+## Opción bajo el dedo: su índice en el menú, SALIR o -1
 func fila_en(p: Vector2) -> int:
 	if not activo(): return -1
+	var q := _xf().affine_inverse() * p
 	for i in _n():
-		if fila(i).grow(3.0 * _k()).has_point(p):
-			return i if i < _n() - 1 else SALIR
+		if fila(i).grow(3.0 * _k()).has_point(q):
+			return _ops[i] if i < _ops.size() else SALIR
 	return -1
 
 ## ¿El dedo cae en el panel? (para que no mueva la cámara ni otro mando)
 func tapa(p: Vector2) -> bool:
-	return activo() and panel().has_point(p)
+	return activo() and panel().grow(4.0 * _k()).has_point(_xf().affine_inverse() * p)
+
+## Contorno de un cristal con dos esquinas cortadas grandes (arriba derecha, abajo izquierda) y dos pequeñas
+func _cristal(r: Rect2, g: float, c: float) -> PackedVector2Array:
+	return PackedVector2Array([r.position + Vector2(c, 0), Vector2(r.end.x - g, r.position.y), Vector2(r.end.x, r.position.y + g), Vector2(r.end.x, r.end.y - c),
+		Vector2(r.end.x - c, r.end.y), Vector2(r.position.x + g, r.end.y), Vector2(r.position.x, r.end.y - g), Vector2(r.position.x, r.position.y + c)])
+
+func _visible() -> bool:
+	return a > 0.02 and con_cuerpo
 
 func _draw() -> void:
-	if a <= 0.02 or not con_cuerpo: return
-	var f := foco()
+	if not _visible(): return
 	var k := _k()
-	var al := smoothstep(0.3, 1.0, a) * (0.93 + 0.07 * sin(_t * 23.0) * sin(_t * 7.3))
+	var al := smoothstep(0.2, 1.0, a) * (0.95 + 0.05 * sin(_t * 23.0) * sin(_t * 7.3))
 	var r := panel()
-	r = Rect2(r.position + Vector2(0, (1.0 - smoothstep(0.0, 1.0, a)) * 30.0 * k), r.size)
 	var font: Font = Neon.heavy()
-	# haz del teléfono al costado del panel
-	var w := 7.0 * k
-	var c0 := Color(AZUL, 0.55 * al)
-	var c1 := Color(AZUL, 0.05 * al)
-	var bx := r.end.x if _zurdo else r.position.x
-	var p0 := Vector2(bx, r.position.y + r.size.y * 0.06)
-	var p1 := Vector2(bx, r.end.y - r.size.y * 0.06)
-	if absf(f.x - bx) > 4.0 and (f.x > bx) == _zurdo:
-		draw_polygon(PackedVector2Array([f + Vector2(0, -w), f + Vector2(0, w), p1, p0]), PackedColorArray([c0, c0, c1, c1]))
-		for i in 6:
-			var u := fmod(float(i) / 6.0 + _t * 0.40, 1.0)
-			draw_line((f + Vector2(0, -w)).lerp(p0, u), (f + Vector2(0, w)).lerp(p1, u), Color(AZUL, 0.32 * al * (1.0 - u)), 1.5)
-		draw_circle(f, w * 1.5, Color(0.8, 0.97, 1.0, 0.60 * al))
-	# cristal del panel, con las esquinas cortadas
-	var e := 16.0 * k
-	var pts := PackedVector2Array([r.position + Vector2(e, 0), Vector2(r.end.x - e, r.position.y), Vector2(r.end.x, r.position.y + e), Vector2(r.end.x, r.end.y - e),
-		Vector2(r.end.x - e, r.end.y), Vector2(r.position.x + e, r.end.y), Vector2(r.position.x, r.end.y - e), Vector2(r.position.x, r.position.y + e)])
-	draw_colored_polygon(pts, Color(0.03, 0.10, 0.22, 0.86 * al))
+	draw_set_transform_matrix(_xf())
+	var pts := _cristal(r, 22.0 * k, 7.0 * k)
+	var cols := PackedColorArray()
+	for p in pts:
+		var u := (p.y - r.position.y) / r.size.y
+		cols.append(Color(0.02, 0.07, 0.17, 0.86 * al).lerp(Color(0.04, 0.17, 0.36, 0.72 * al), u))
+	draw_polygon(pts, cols)
+	for i in 7:      # líneas de barrido
+		var yy := r.position.y + fmod(float(i) * r.size.y / 7.0 + _t * 18.0 * k, r.size.y)
+		draw_line(Vector2(r.position.x + 6.0 * k, yy), Vector2(r.end.x - 6.0 * k, yy), Color(AZUL, 0.05 * al), 1.0)
 	var borde := pts.duplicate()
 	borde.append(pts[0])
-	draw_polyline(borde, Color(AZUL, 0.95 * al), 2.0 * k, true)
-	for i in 9:      # líneas de barrido
-		var yy := r.position.y + fmod(float(i) * r.size.y / 9.0 + _t * 22.0 * k, r.size.y)
-		draw_line(Vector2(r.position.x + 3.0, yy), Vector2(r.end.x - 3.0, yy), Color(AZUL, 0.07 * al), 1.0)
-	_texto(font, Vector2(r.get_center().x, r.position.y + 13.0 * k), "PROJECT", 12.0 * k, Color(0.80, 0.93, 1.0, 0.85 * al))
-	_texto(font, Vector2(r.get_center().x, r.position.y + 29.0 * k), "FREERUN", 20.0 * k, Color(1, 1, 1, al))
+	draw_polyline(borde, Color(AZUL, 0.9 * al), 1.6 * k, true)
+	# cabecera: el nombre a la izquierda y el corredor a la derecha
+	var x0 := r.position.x + MARGEN * k + 4.0 * k
+	draw_string(font, Vector2(x0, r.position.y + 20.0 * k), "PROJECT", HORIZONTAL_ALIGNMENT_LEFT, -1, int(13.0 * k), Color(CLARO, 0.85 * al))
+	draw_string(font, Vector2(x0, r.position.y + 48.0 * k), "FREERUN", HORIZONTAL_ALIGNMENT_LEFT, -1, int(31.0 * k), Color(1, 1, 1, al))
+	Neon.trick_icon(self, "run", Vector2(r.end.x - 54.0 * k, r.position.y + 30.0 * k), 20.0 * k, Color(1, 1, 1, al))
+	var ys := r.position.y + (CABEZA - 6.0) * k
+	draw_polyline_colors(PackedVector2Array([Vector2(r.position.x + MARGEN * k, ys), Vector2(r.get_center().x, ys), Vector2(r.end.x - MARGEN * k, ys)]),
+		PackedColorArray([Color(AZUL, 0.0), Color(AZUL, 0.8 * al), Color(AZUL, 0.0)]), 1.5 * k, true)
 	var tc: Node = game.ui.touch
 	var hot := int(tc._flash.get("menu_i", -1)) if tc._flash.has("menu_t") else -1
 	for i in _n():
 		var b := fila(i)
-		b.position.y += r.position.y - panel().position.y
-		var ultimo := i == _n() - 1
-		var on := i == hot
-		draw_rect(b, Color(AZUL, 0.55 * al) if on else Color(0.08, 0.22, 0.40, 0.55 * al))
-		draw_rect(b, Color(AZUL, (0.95 if on else 0.45) * al), false, 1.5 * k)
-		var nom := "CERRAR" if ultimo else String(tc.MENU_BTNS[i][0])
-		var ico := "close" if ultimo else String(tc.MENU_BTNS[i][1])
-		var ci := Vector2(b.position.x + 24.0 * k, b.get_center().y)
+		var ultimo := i >= _ops.size()
+		var on := (not ultimo and _ops[i] == hot) or (ultimo and hot == -2)
+		var prim := i == 0
+		var caja := _cristal(b, 9.0 * k, 3.0 * k)
+		draw_colored_polygon(caja, Color(AZUL, 0.62 * al) if on else (Color(0.16, 0.50, 0.86, 0.50 * al) if prim else Color(0.07, 0.20, 0.38, 0.62 * al)))
+		var cb := caja.duplicate()
+		cb.append(caja[0])
+		draw_polyline(cb, Color(CLARO if (on or prim) else AZUL, (0.95 if (on or prim) else 0.42) * al), (1.8 if prim else 1.3) * k, true)
+		var ci := Vector2(b.position.x + 30.0 * k, b.get_center().y)
+		var col := Color(1, 1, 1, (0.80 if ultimo else 1.0) * al)
 		if ultimo:
-			draw_line(ci + Vector2(-7, -7) * k, ci + Vector2(7, 7) * k, Color(1, 1, 1, al), 2.5 * k, true)
-			draw_line(ci + Vector2(7, -7) * k, ci + Vector2(-7, 7) * k, Color(1, 1, 1, al), 2.5 * k, true)
+			draw_line(ci + Vector2(-8, -8) * k, ci + Vector2(8, 8) * k, col, 2.6 * k, true)
+			draw_line(ci + Vector2(8, -8) * k, ci + Vector2(-8, 8) * k, col, 2.6 * k, true)
 		else:
-			Neon.trick_icon(self, ico, ci, 11.0 * k, Color(1, 1, 1, al))
-		var fs := int(17.0 * k)
-		draw_string(font, Vector2(b.position.x + 48.0 * k, b.get_center().y + fs * 0.36), nom, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, al))
+			Neon.trick_icon(self, String(tc.MENU_BTNS[_ops[i]][1]), ci, 15.0 * k, col)
+		var nom := "CERRAR" if ultimo else String(tc.MENU_BTNS[_ops[i]][0])
+		var fs := int(18.0 * k)
+		draw_string(font, Vector2(b.position.x + 56.0 * k, b.get_center().y + fs * 0.36), nom, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+	draw_set_transform_matrix(Transform2D.IDENTITY)
 
-func _texto(font: Font, c: Vector2, t: String, fs: float, col: Color) -> void:
-	var n := int(fs)
-	var w := font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, n).x
-	draw_string(font, c + Vector2(-w * 0.5, n * 0.36), t, HORIZONTAL_ALIGNMENT_LEFT, -1, n, col)
+## Lo que es luz: el haz que sube del móvil, el destello de su pantalla y el halo del panel
+func _pinta_luz() -> void:
+	if not _visible(): return
+	var k := _k()
+	var al := smoothstep(0.1, 0.8, a) * (0.92 + 0.08 * sin(_t * 17.0) * sin(_t * 5.1))
+	var r := panel()
+	var xf := _xf()
+	var f := _ancla
+	var bl := xf * Vector2(r.position.x + 22.0 * k, r.end.y)
+	var br := xf * Vector2(r.end.x - 7.0 * k, r.end.y)
+	var w := Vector2(10.0 * k, 0.0)
+	_luz.draw_polygon(PackedVector2Array([f - w, f + w, br, bl]), PackedColorArray([Color(AZUL, 0.62 * al), Color(AZUL, 0.62 * al), Color(AZUL, 0.12 * al), Color(AZUL, 0.12 * al)]))
+	_luz.draw_polygon(PackedVector2Array([f - w * 2.6, f + w * 2.6, br + w * 1.5, bl - w * 1.5]), PackedColorArray([Color(AZUL, 0.16 * al), Color(AZUL, 0.16 * al), Color(AZUL, 0.0), Color(AZUL, 0.0)]))
+	_luz.draw_polygon(PackedVector2Array([f - w * 0.5, f + w * 0.5, bl.lerp(br, 0.72), bl.lerp(br, 0.28)]),
+		PackedColorArray([Color(CLARO, 0.55 * al), Color(CLARO, 0.55 * al), Color(AZUL, 0.04 * al), Color(AZUL, 0.04 * al)]))
+	for i in 7:      # rayos
+		var u := (float(i) + 0.5) / 7.0
+		_luz.draw_line(f + w * (u * 2.0 - 1.0) * 0.8, bl.lerp(br, u), Color(CLARO, (0.12 + 0.07 * sin(_t * 3.1 + float(i) * 1.7)) * al), 1.2 * k, true)
+	for i in 12:      # motas que suben
+		var u := fposmod(float(i) * 0.618 + _t * (0.22 + 0.13 * fposmod(float(i) * 0.37, 1.0)), 1.0)
+		var d := bl.lerp(br, fposmod(float(i) * 0.271 + 0.13, 1.0))
+		_luz.draw_circle((f + w * (fposmod(float(i) * 0.53, 1.0) * 2.0 - 1.0)).lerp(d, u), 1.7 * k, Color(CLARO, 0.55 * al * (1.0 - u)))
+	# destello de la pantalla: un charco de luz y dos anillos, tumbados
+	_luz.draw_set_transform(f, 0.0, Vector2(1.0, 0.40))
+	_luz.draw_circle(Vector2.ZERO, 34.0 * k, Color(AZUL, 0.10 * al))
+	_luz.draw_circle(Vector2.ZERO, 20.0 * k, Color(AZUL, 0.20 * al))
+	_luz.draw_circle(Vector2.ZERO, 9.0 * k, Color(CLARO, 0.55 * al))
+	_luz.draw_arc(Vector2.ZERO, 26.0 * k, _t * 1.3, _t * 1.3 + 4.6, 28, Color(CLARO, 0.55 * al), 1.6 * k, true)
+	_luz.draw_arc(Vector2.ZERO, 36.0 * k, -_t * 0.9, -_t * 0.9 + 3.4, 28, Color(AZUL, 0.40 * al), 1.3 * k, true)
+	# halo del cristal y esquinas encendidas
+	_luz.draw_set_transform_matrix(xf)
+	var pts := _cristal(r, 22.0 * k, 7.0 * k)
+	pts.append(pts[0])
+	for h: Vector2 in [Vector2(16.0, 0.035), Vector2(9.0, 0.06), Vector2(4.5, 0.11)]:
+		_luz.draw_polyline(pts, Color(AZUL, h.y * al), h.x * k, true)
+	var g := 22.0 * k
+	var l := 30.0 * k
+	var cc := Color(CLARO, 0.85 * al)
+	_luz.draw_polyline(PackedVector2Array([Vector2(r.end.x - g - l, r.position.y), Vector2(r.end.x - g, r.position.y), Vector2(r.end.x, r.position.y + g), Vector2(r.end.x, r.position.y + g + l)]), cc, 3.0 * k, true)
+	_luz.draw_polyline(PackedVector2Array([Vector2(r.position.x + g + l, r.end.y), Vector2(r.position.x + g, r.end.y), Vector2(r.position.x, r.end.y - g), Vector2(r.position.x, r.end.y - g - l)]), cc, 3.0 * k, true)
+	_luz.draw_polyline(PackedVector2Array([Vector2(r.position.x, r.position.y + 7.0 * k + l), Vector2(r.position.x, r.position.y + 7.0 * k), Vector2(r.position.x + 7.0 * k, r.position.y), Vector2(r.position.x + 7.0 * k + l, r.position.y)]), Color(cc, 0.5 * al), 2.2 * k, true)
+	_luz.draw_polyline(PackedVector2Array([Vector2(r.end.x, r.end.y - 7.0 * k - l), Vector2(r.end.x, r.end.y - 7.0 * k), Vector2(r.end.x - 7.0 * k, r.end.y), Vector2(r.end.x - 7.0 * k - l, r.end.y)]), Color(cc, 0.5 * al), 2.2 * k, true)
+	var b := _cristal(fila(0), 9.0 * k, 3.0 * k)      # la primera opción, encendida
+	b.append(b[0])
+	_luz.draw_polyline(b, Color(AZUL, 0.16 * al), 6.0 * k, true)
+	_luz.draw_set_transform_matrix(Transform2D.IDENTITY)
