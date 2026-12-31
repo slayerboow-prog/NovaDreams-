@@ -98,6 +98,11 @@ func setup(g: Node) -> void:
 	comp.name = "Competitive"
 	add_child(comp)
 	comp.setup(g)
+	telefono = TelefonoHolo.new()
+	telefono.name = "Telefono"
+	add_child(telefono)
+	move_child(telefono, 0)
+	telefono.setup(g)
 	_build_rotate_overlay()
 	Settings.changed.connect(_apply_settings)
 	_apply_settings()
@@ -562,6 +567,7 @@ func open_travel() -> void:
 
 const VERSION := "2026.12.30-n"          # se sube en cada publicación (se ve en el menú de pausa)
 var map_screen: MapScreen
+var telefono: TelefonoHolo      # el menú de la partida sale del teléfono del personaje
 
 ## Mapa del mundo a pantalla completa (pausa el juego mientras está abierto).
 func open_map() -> void:
