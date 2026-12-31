@@ -3,6 +3,8 @@ extends Control
 ## Conversaciones de la campaña en pantalla, sin quitar el control. Las escenas esperan su turno: nunca se
 ## pisan ni tapan un cartel, y cada una se oye una sola vez por partida. Una a medias se repite otro día.
 
+const TOPE_IZQ := 0.24                     # hasta aquí llega la palanca (fracción del ancho)
+const TOPE_DER := 0.665                    # y aquí empiezan los botones de acción
 const ANCHO := 760.0                        # entre la palanca y los botones, en un lienzo de 720 de alto
 const COLOR := {"SEBASTIÁN": Color("20bfff"), "TÚ": Color("ffc400"),
 	"EL ECO": Color("7fd6ff"), "VOR": Color("ffd98a")}
@@ -125,6 +127,11 @@ func _compone() -> void:
 	var l := linea()
 	_parrafo.clear()
 	_parrafo.width = (ANCHO - (ALTO_RETRATO if _con_retrato() else 0.0)) * s
+	# en el móvil, los botones de la derecha empiezan al 68 % del ancho y la palanca acaba al 24 %: el cuadro
+	# (retrato + texto) cabe entero entre los dos, y si la frase es larga da más líneas en vez de ensancharse
+	if Settings.is_mobile():
+		var hueco := (ALTO_RETRATO * Retratos.REL - 6.0) * s if _con_retrato() else 0.0
+		_parrafo.width = minf(_parrafo.width, maxf(size.x * (TOPE_DER - TOPE_IZQ) - hueco - 96.0 * s, 200.0 * s))
 	_parrafo.add_string(String(l[1]), LETRA, int(23 * s))
 	var clave := Guion.clave(_id, _n)
 	_voz.stream = Retratos.voz(l[0], clave)
@@ -173,6 +180,8 @@ func _draw() -> void:
 	var ancho := maxf(_parrafo.get_size().x, 230.0 * s) + 96.0 * s
 	var alto := maxf(_parrafo.get_size().y + 50.0 * s, 104.0 * s if retrato else 0.0)
 	var r := Rect2(Vector2((size.x - ancho - hueco) * 0.5 + hueco, size.y * 0.79 - alto), Vector2(ancho, alto))
+	if Settings.is_mobile():
+		r.position.x = clampf(r.position.x, size.x * TOPE_IZQ + hueco, maxf(size.x * TOPE_DER - ancho, size.x * TOPE_IZQ + hueco))
 	r.position.y += (1.0 - _a) * 8.0 * s
 	HudEstilo.panel(self, r, s, _a, false, 0.84)
 	if retrato:

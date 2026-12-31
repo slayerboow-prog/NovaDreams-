@@ -32,7 +32,6 @@ var _luz_foco: SpotLight3D
 var _t := 0.0
 var _mt := -1.0
 var _bola: MeshInstance3D
-var _viene := -1.0                       # desde que se ve la luz que no se va (-1: no)
 var _estela: Array = []
 var _fuego: Node3D
 var _luz_fuego: OmniLight3D
@@ -400,17 +399,14 @@ func piloto(_p: Vector3) -> Vector2:
 	return Vector2.INF
 
 func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
+	_pj = p
+	if fase == 0:
+		_asoma(dt, run)
 	_t += dt
 	viva.vive(dt, p)
 	var pe := run.pelicula
 	if run.abriendo:                        # la presentación va delante: la misión aún no ha empezado
 		return
-	if _viene >= 0.0:
-		# «las estrellas fugaces pasan. Esa viene»: una luz quieta en el cielo, que crece
-		_viene += dt
-		_bola.visible = _viene > 2.2
-		_bola.position = DE + (DE - CRATER).normalized() * 520.0
-		_bola.scale = Vector3.ONE * lerpf(0.35, 2.4, smoothstep(2.2, 9.0, _viene))
 	match fase:
 		0:
 			if not _abierta:
@@ -428,14 +424,14 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 				run.hud.objective("LA ANTENA", "Lo más alto del barrio")
 				# plano americano de los dos arriba del todo, la conversación en plano y contraplano, y la grúa que sube
 				# por detrás de ellos hacia el cielo, que es por donde viene
-				# …y al final miran al cielo: cruza una estrella fugaz, y otra luz, quieta, que no se va y crece
+				# …y al final miran al cielo: cruza una estrella fugaz y, desde que Sebas la nombra, otra luz con su cola que no pasa: crece
 				pe.rueda("m1_antena", [pe.espaldas(3.6, 28.0, 0.5, 3.6, 60.0, 5.0), {"cobertura": "k_03"},
 					pe.espaldas(7.5, [24.0, 17.0], 2.2, 3.2, 70.0, 40.0).merged({"charla": "k_03b", "espera": true, "corte": true, "miran": func() -> Vector3: return position + DE,
-						"hace": func() -> void:
-							estrella_fugaz(Vector3(0.55, 0.50, -0.67), Vector3(-0.05, 0.36, -0.93), 1.2)
-							_viene = 0.0})], func() -> void:
-					_viene = -1.0
+						"hace": func() -> void: estrella_fugaz(Vector3(0.55, 0.50, -0.67), Vector3(-0.05, 0.36, -0.93), 1.2)})], func() -> void:
 					_bola.visible = false
+					for e: MeshInstance3D in _estela:
+						e.visible = false
+						e.scale = Vector3.ONE
 					_rueda_meteoro(run))
 		1:
 			_vuela(dt, p, run)
@@ -474,6 +470,37 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 	_cubo.position.y = CRATER.y + 0.34 + sin(_t * 1.7) * 0.05
 	_cubo.visible = fase in [2, 3]                 # después lo llevan ellos
 
+## Antes de caer se la ve venir: cuando Sebas dice «mira, una estrella fugaz» ya está en el cielo, pequeña y
+## lejos, con su cola; mientras hablan crece, hasta que deja de pasar y viene
+var _asoma_t := -1.0
+func _asoma(dt: float, run: SaltoRun) -> void:
+	if _asoma_t < 0.0:
+		var ln: Array = run.charla.linea()
+		if ln.size() < 2 or not String(ln[1]).contains("estrella fugaz"):
+			return
+		_asoma_t = 0.0
+	_asoma_t += dt
+	var u := clampf(_asoma_t / 9.0, 0.0, 1.0)
+	var lejos := DE * 1.55 + Vector3(120.0, 40.0, 0.0)
+	_bola.visible = true
+	_bola.position = lejos.lerp(DE, u * u)
+	_bola.scale = Vector3.ONE * lerpf(0.45, 1.6, u * u)
+	var atras := (lejos - DE).normalized()
+	for i in _estela.size():
+		var e: MeshInstance3D = _estela[i]
+		e.visible = i < 12
+		e.scale = Vector3.ONE * lerpf(0.42, 1.0, u * u) * (1.0 - i / 14.0)
+		e.position = _bola.position + atras * (i + 1) * lerpf(7.0, 12.0, u)
+
+## El plano de la estrella: por detrás de los dos, con el cielo delante
+func _plano_estrella() -> Array:
+	var p := _pj
+	var estrella := position + _bola.position
+	var cabezas := position + p + Vector3(0, 1.6, 0)
+	return [position + p + Vector3(1.7, 2.3, 4.2), cabezas.lerp(estrella, 0.80), 40.0]
+
+var _pj := Vector3.ZERO
+
 ## El meteorito cruza el cielo: la cámara lo sigue, el tiempo se frena y toda la ciudad se tiñe de naranja
 ## El meteorito, de cerca: en el espacio, con el cubo brillando dentro; cayendo hacia la Tierra; y entrando sobre la
 ## ciudad, visto desde detrás. Luego se le ve llegar desde la antena.
@@ -486,6 +513,8 @@ func _rueda_meteoro(run: SaltoRun) -> void:
 		fase = 1
 		_mt = 0.0
 		_bola.visible = true
+		for e: MeshInstance3D in _estela:
+			e.scale = Vector3.ONE
 		run.toma_mando({})
 		run.tiembla(0.5, 0.6)
 		run.hud.objective("¿QUÉ ES ESO?", "Esa no pasa. Esa viene"))

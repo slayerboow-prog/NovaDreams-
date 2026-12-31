@@ -359,6 +359,13 @@ func _cubre(p: Dictionary, real: float) -> void:
 	_cov.t = float(_cov.t) + real
 	_sigue_capturas(quien)
 	_cov["lt"] = float(_cov.get("lt", 0.0)) + real
+	# insertos: cuando la frase habla de algo que hay que ver (una estrella fugaz), el plano va a eso un momento
+	var ins: Dictionary = p.get("insertos", {})
+	for clave: String in ins:
+		if texto.contains(clave) and float(_cov.lt) > 0.5 and float(_cov.lt) < clampf(Dialogo.dura(texto) * 0.8, 2.0, 3.6):
+			var q: Array = (ins[clave] as Callable).call()
+			_pon(q[0], q[1], float(q[2]), 0.0, 0.006)
+			return
 	var rc: Array = _cov.get("reac", [])
 	if rc.size() == 3 and float(_cov.lt) > float(rc[2]) * 0.48 and float(_cov.lt) < float(rc[2]) * 0.48 + 1.9:
 		var er := clampf((float(_cov.lt) - float(rc[2]) * 0.48) / 1.9, 0.0, 1.0)
@@ -506,8 +513,19 @@ func _actua(quien: String, texto: String, miran: Variant, senala: String, gesto 
 			g.postura = ""
 			g.niega = 0.0
 			g.senala = null
+		# …salvo que la captura sea solo «estar de pie»: entonces las manos dicen lo que dice la frase
+		if habla_j and bool(_cov.get("nj", false)):
+			_gj.habla = 1.0
+			_gj.frase(texto, gesto)
+		if habla_s and bool(_cov.get("ns", false)):
+			_gs.habla = 1.0
+			_gs.frase(texto, gesto)
 		_caras(quien, texto, punto, cj, cs)
 		return
+	if habla_j:
+		_gj.frase(texto, gesto)
+	if habla_s:
+		_gs.frase(texto, gesto)
 	_gj.habla = 1.0 if habla_j else 0.0
 	_gs.habla = 1.0 if habla_s else 0.0
 	_gj.escucha = 1.0 if habla_s else 0.0
@@ -639,7 +657,18 @@ func _capturas(quien: String, texto: String, gesto: String) -> void:
 			_cov.emo = String(escrita[k][2])
 	else:
 		dice = _elige(texto, gesto, String(_cov.cj) if habla_j else String(_cov.cs))
-		oye = ["habla_escucha", "habla_escucha", "espera"][k % 3]
+		oye = ["idle_listening", "habla_escucha", "espera"][k % 3]
+	# hablar «en general» no es un gesto: el cuerpo se queda de pie y las manos hacen el gesto de lo que dice.
+	# Y una captura que ya ha salido hace poco no se repite
+	var hechas: Array = _cov.get("hj" if habla_j else "hs", [])
+	var neutro := dice in ["idle_talking", "habla_explica"] or hechas.slice(maxi(0, hechas.size() - 3)).has(dice)
+	if neutro:
+		dice = "idle_subtle"
+	else:
+		hechas.append(dice)
+		_cov["hj" if habla_j else "hs"] = hechas
+	_cov["nj"] = neutro and habla_j
+	_cov["ns"] = neutro and not habla_j
 	var cat := Actuacion.catalogo()
 	if not cat.has(dice):
 		dice = "habla_explica"
