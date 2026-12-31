@@ -34,6 +34,25 @@ func _ready() -> void:
 		s.exclude = ex
 		s.transform = Transform3D(Basis(), q + Vector3.UP * 1.15)
 		return sp.intersect_shape(s, 1).is_empty()
+	# barrio con tráfico: la calzada no se pisa más que por los pasos de peatones
+	var calz := {}
+	if d.man.has("cruces") and BcnTrafico.hay():
+		for l: Dictionary in BcnDistrito._json(BcnDistrito.lugar + "trafico.json"):
+			for i in range(1, (l.p as Array).size()):
+				var a := Vector2(l.p[i - 1][0], l.p[i - 1][2])
+				var b := Vector2(l.p[i][0], l.p[i][2])
+				var pe := (b - a).normalized().orthogonal()
+				for t in ceili(a.distance_to(b) / 0.7) + 1:
+					for o: float in [-1.6, -0.8, 0.0, 0.8, 1.6]:
+						var q := a.lerp(b, minf(t * 0.7 / maxf(a.distance_to(b), 0.01), 1.0)) + pe * o
+						calz[Vector2i(floori(q.x / C), floori(q.y / C))] = true
+		for z: Array in d.man.cruces:
+			var m := Vector2(z[0], z[1])
+			var u := Vector2(z[2], z[3])
+			for t in ceili(float(z[4]) / 0.6) + 7:
+				for o: float in [-2.2, -1.5, -0.8, 0.0, 0.8, 1.5, 2.2]:
+					var q := m + u * (t * 0.6 - float(z[4]) * 0.5 - 1.8) + u.orthogonal() * o
+					calz.erase(Vector2i(floori(q.x / C), floori(q.y / C)))
 	var N := {}                              # casilla -> altura
 	var M := {}                              # casilla -> vecinos (4 bits)
 	var sem: Array = [r.salida[0]]
@@ -45,7 +64,7 @@ func _ready() -> void:
 	var t0 := Time.get_ticks_msec()
 	for o: Vector3 in sem:
 		var k := Vector2i(floori(o.x / C), floori(o.z / C))
-		if N.has(k): continue
+		if N.has(k) or calz.has(k): continue
 		var c := Vector3((k.x + 0.5) * C, o.y, (k.y + 0.5) * C)
 		var h: Dictionary = rayo.call(c + Vector3.UP * 1.5, c + Vector3.DOWN * 3.0)
 		if h.is_empty() or (h.normal as Vector3).y < 0.85 or not cabe.call(h.position): continue
@@ -59,6 +78,7 @@ func _ready() -> void:
 			var pa := Vector3((a.x + 0.5) * C, N[a], (a.y + 0.5) * C)
 			for w in 4:
 				var b: Vector2i = a + DIR[w]
+				if calz.has(b): continue
 				var pb := Vector3((b.x + 0.5) * C, N[a], (b.y + 0.5) * C)
 				if not N.has(b):
 					var e: Dictionary = rayo.call(pb + Vector3.UP * 0.9, pb + Vector3.DOWN * 0.7)

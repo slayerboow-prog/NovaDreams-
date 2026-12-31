@@ -202,6 +202,7 @@ static func _especial(n: String) -> Material:
 		"pluma", "blanco", "caucho": return _sombreador("pieza")
 		"persianeta": return _sombreador("persianeta")
 		"calado": return _sombreador("calado")
+		"reixa": return _sombreador("reixa")
 		"monte", "mar": return _sombreador("monte", {"mar": 1.0 if n == "mar" else 0.0, "aire": Color(0.40, 0.37, 0.46) if noche else Color(0.80, 0.80, 0.80), "luz": 0.55 if noche else 1.0})
 		"placa":
 			var a := _liso(Color(0.92, 0.90, 0.86), false)
