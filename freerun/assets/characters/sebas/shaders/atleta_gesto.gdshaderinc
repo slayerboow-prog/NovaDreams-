@@ -84,10 +84,11 @@ vec3 gesto(vec3 v, float mand) {
 	if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) {
 		uv = clamp(uv, vec2(0.006), vec2(0.994));
 		vec3 d = vec3(0.0);
+		float mb = mix(mand, 0.5, smoothstep(0.010, 0.026, ax));      // hacia la comisura los dos labios se mueven como una pieza: la boca abre en óvalo, sin pico
 		for (int k = 0; k < 6; k++) {
 			float c = k < 4 ? forma_a[k] : forma_b[k - 4];
 			vec2 t = vec2((float(k) + uv.x) / 6.0, uv.y * 0.5);
-			d += (mix(textureLod(habla, t, 0.0).rgb, textureLod(habla, t + vec2(0.0, 0.5), 0.0).rgb, mand) - 0.50196) * 2.0079 * FMAX[k] * c;
+			d += (mix(textureLod(habla, t, 0.0).rgb, textureLod(habla, t + vec2(0.0, 0.5), 0.0).rgb, mb) - 0.50196) * 2.0079 * FMAX[k] * c;
 		}
 		d.x = -d.x * (1.0 - 0.85 * smoothstep(0.031, 0.022, ax) * smoothstep(1.763, 1.771, o.y) * smoothstep(1.808, 1.797, o.y));   // el ala de la nariz se abre lo que en el vídeo (7 %); el signo, porque las formas se aprendieron en espejo
 		if (d.z < 0.0) { d.z *= 1.0 - 0.75 * mand; }      // la mandíbula baja girando; no se mete hacia dentro

@@ -89,6 +89,7 @@ var _fov_vel := 0.0
 var _roll := 0.0
 var _tras_rendija := 0.0
 var _cine := 0.0                  # 0..1: plano cinematográfico del deslizamiento
+var sin_cine := false             # un mapa lo pone donde el plano de deslizamiento no deja ver (túneles, toboganes): cámara normal
 var _cine_lado := 1.0
 var _centro_y := 0.9
 var _barras: Array[ColorRect] = []
@@ -783,7 +784,8 @@ func _desliza() -> bool:
 		or player.state == PlayerController.State.VAULT and String(player.vault.get("kind", "")) == "Rendija"
 
 func _cine_mira(dt: float) -> void:
-	var va := view == 0 and dt > 0.0 and CameraDirector.fx() > 0.01 and _desliza()
+	var va := view == 0 and dt > 0.0 and CameraDirector.fx() > 0.01 and _desliza() and not sin_cine
+	if sin_cine: _cine = 0.0
 	if va and _cine <= 0.001:
 		var c := player.global_position + Vector3.UP * 0.5
 		var d := _cast(c, c + _cine_hueco(1.0))
