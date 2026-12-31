@@ -135,6 +135,8 @@ func _process(dt: float) -> void:
 		return
 	var c := atleta.global_position
 	_hojas.global_position = c + Vector3(0, 6.5, 0)
+	_hojas.speed_scale = 0.7 + BcnSonido.racha * 1.1          # con la racha que se oye, las hojas corren
+	_hojas.gravity = Vector3(0.25 + BcnSonido.racha * 2.2, -0.55, 0.1 + BcnSonido.racha * 0.9)
 	_gav.rotate_y(-dt * 0.16)
 	for b in BANDADAS:
 		var e: Dictionary = _p[b * CADA]

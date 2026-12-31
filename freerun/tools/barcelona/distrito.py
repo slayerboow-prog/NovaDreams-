@@ -1436,8 +1436,8 @@ if HZ:
                     if z1_ <= z0_: continue
                     A0, A1 = ce+(q-ce)*e0, ce+(q-ce)*e1; m0 = len(q); add((FK, 'real', 'base', 'monte'), [(a[0], 8+z0_*k, a[1]) for a in A0]+[(a[0], 8+z1_*k, a[1]) for a in A1], [t_ for i in range(m0) for t_ in ((i, (i+1)%m0, m0+i), ((i+1)%m0, m0+(i+1)%m0, m0+i))], (.70,.62,.52))
         lejano(41.4036, 2.1744, sagrada); est['Sagrada Família en el horizonte'] = len(ps)
-    pr = lambda c, z0_, r0, r1, h, k, cl, n_=8: add((FK, 'real', 'base', 'monte'), [(c[0]+r_*k*math.cos(6.2832*i/n_), 8+z_*k, c[1]+r_*k*math.sin(6.2832*i/n_)) for r_, z_ in ((r0, z0_), (r1, z0_+h)) for i in range(n_)], [t_ for i in range(n_) for t_ in ((i, (i+1)%n_, n_+i), ((i+1)%n_, n_+(i+1)%n_, n_+i))], cl)
-    lejano(41.4225, 2.1187, lambda c, k, R0: (pr(c, 440, 45, 40, 35, k*1.6, (.66,.62,.60), 4), pr(c, 475, 14, 12, 30, k*1.6, (.70,.66,.62)), pr(c, 505, 9, 1, 26, k*1.6, (.70,.66,.62))))      # Tibidabo
+    pr = lambda c, z0_, r0, r1, h, k, cl, n_=8, kh=None: add((FK, 'real', 'base', 'monte'), [(c[0]+r_*k*math.cos(6.2832*i/n_), 8+z_, c[1]+r_*k*math.sin(6.2832*i/n_)) for r_, z_ in ((r0, z0_*(kh or k)), (r1, z0_*(kh or k)+h*k)) for i in range(n_)], [t_ for i in range(n_) for t_ in ((i, (i+1)%n_, n_+i), ((i+1)%n_, n_+(i+1)%n_, n_+i))], cl)
+    lejano(41.4225, 2.1187, lambda c, k, R0: (pr(c, 440, 45, 40, 40, k*1.6, (.66,.62,.60), 4, k), pr(c, 500, 14, 12, 30, k*1.6, (.70,.66,.62), 8, k), pr(c, 545, 9, 1, 26, k*1.6, (.70,.66,.62), 8, k)))      # Tibidabo
     lejano(41.4173, 2.1143, lambda c, k, R0: (pr(c, 400, 6, 4, 260, k, (.74,.74,.76)), pr(c, 480, 22, 22, 26, k, (.74,.74,.76))))      # torre de Collserola
     lejano(41.4035, 2.1895, lambda c, k, R0: (pr(c, 0, 17, 18, 95, k, (.46,.42,.56), 12), pr(c, 95, 18, 3, 48, k, (.46,.42,.56), 12)))      # torre Glòries
     lejano(41.3868, 2.1975, lambda c, k, R0: (pr(c, 0, 20, 20, 154, k, (.52,.58,.66), 4))); lejano(41.3873, 2.1965, lambda c, k, R0: pr(c, 0, 20, 20, 154, k, (.48,.54,.60), 4))      # torres del port olímpic

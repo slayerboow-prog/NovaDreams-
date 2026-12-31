@@ -215,3 +215,17 @@ Contado en el navegador imitando un iPhone (`tools/barcelona/mide_web.js`), Arc 
 - Dos por barrio (`BcnBocas`, `bocas.json`), una cerca de la salida. Son pabellones **añadidos para jugar**, no las bocas reales. Al entrar sale el plano (`BcnPlano`), se elige barrio y se aparece delante de la boca de allí. En la web se descarga el barrio elegido (entre 30 y 105 MB).
 - Los trenes de La Rambla y Fabra i Puig siguen viajando entre sí.
 - Los sitios los busca `tools/barcelona/busca_tapiados.tscn -- --bocas --lugar=…`. Prueba: `tests/barcelona/bocas.tscn -- --movil`, la vuelta a los siete barrios.
+
+## Peatones y sonido
+
+- `BcnGente`: diez personas inventadas (`tools/barcelona/gente.py`: MakeHuman CC0 + animaciones CC0 de Quaternius), dibujadas con MultiMesh y huesos en textura. Andan por
+  `gente.bin` (lo calcula `tools/barcelona/busca_caminos.tscn`), charlan, se sientan, se apartan y miran los trucos. No tienen choque. En el móvil salen 14-26; en el ordenador, 24-64.
+- `BcnSonido`: capas en bucle según el sitio (calle, azotea, interior, subsuelo), aire en los oídos según la velocidad y pasos según el suelo. Grabaciones CC0 en
+  `assets/barcelona/son` (`tools/barcelona/sonidos.py`). Sin efectos de audio: en la web no los hay.
+- Red de seguridad en `BcnDistrito`: quien se sale del mundo o se queda encajado en el aire vuelve al último sitio firme.
+- Pruebas: `ambiente`, `barras`, `pasarelas`, `cloacas`, `suelto`, `tejados` y `diagnostico` en `tests/barcelona`.
+
+## El centro entero (en preparación, sin activar)
+
+Raval, Rambla y Gòtic en un solo mapa de 1,6 x 1,5 km de juego, por bloques de 256 m (`BcnBloques`). Se genera con `tools/barcelona/centro/`. Los modelos (unos 540 MB)
+no están en el repositorio.

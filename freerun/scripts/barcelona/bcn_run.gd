@@ -12,6 +12,8 @@ var botines: BcnBotines
 var bocas: BcnBocas
 var tobogan: BcnTobogan
 var metro: BcnMetro
+var gente: BcnGente
+var sonido: BcnSonido
 var _antes := {}
 var _agua: Array[AABB] = []
 
@@ -50,6 +52,8 @@ static func entrar(g: Node, donde := "") -> BcnRun:
 	g.flow.reset()
 	if donde == "forum":
 		g.env.environment.fog_density *= 0.45      # sitio abierto: se ve el mar y la sierra
+	if c.distrito.por_bloque > 0:
+		g.env.environment.fog_density *= 0.4        # ciudad grande: desde una azotea se tiene que ver el otro extremo
 	CameraRig.far_dist = 500.0 if donde == "" else 2600.0 if c.distrito.por_bloque > 0 else 1700.0
 	if not (c.distrito.man.secretos as Dictionary).is_empty():
 		c.secretos = BcnSecretos.new()
@@ -79,11 +83,22 @@ static func entrar(g: Node, donde := "") -> BcnRun:
 	c.vida = BcnVida.new()
 	c.root.add_child(c.vida)
 	c.vida.monta.call_deferred(c.player, c.distrito, c.salida[0] + Vector3(-10, 55, 85))
+	c.gente = BcnGente.new()
+	c.root.add_child(c.gente)
+	if not c.gente.monta(c.player, c.distrito):
+		c.gente.queue_free()
+		c.gente = null
 	g.camera.cam.make_current()
 	c.salida = c.distrito.salida()
 	c.cp = c.salida
 	c.distrito.reparte(c.salida[0], true)
 	c._go(c.salida)
+	if c.gente:
+		c.gente.puebla()
+	if ResourceLoader.exists(BcnSonido.DIR + "viento_calle.ogg"):
+		c.sonido = BcnSonido.new()
+		c.root.add_child(c.sonido)
+		c.sonido.monta(c)
 	c._cita()
 	g._prewarm_shaders.call_deferred()
 	return c

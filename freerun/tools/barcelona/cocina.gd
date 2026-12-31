@@ -3,7 +3,11 @@ extends Node
 func _ready() -> void:
 	var D := "res://assets/barcelona/"
 	var n := 0
-	for z: String in ["", "rambla/", "fabra/", "macba/", "forum/", "arc/", "sagrada_f/"]:
+	var zonas := ["", "rambla/", "fabra/", "macba/", "forum/", "arc/", "sagrada_f/", "centro/"]
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--lugar="): zonas = [a.substr(8) + "/"]
+	for z: String in zonas:
+		if not FileAccess.file_exists(D + z + "distrito.json") and not FileAccess.file_exists(D + z + "distrito.json.gz"): continue
 		var man: Dictionary = BcnDistrito._json(D + z + "distrito.json")
 		for k: Array in man.sectores:
 			var f := D + z + "s_%d_%d" % [k[0], k[1]]

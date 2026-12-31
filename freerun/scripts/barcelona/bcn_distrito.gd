@@ -131,7 +131,7 @@ static func _sombreador(f: String, prm := {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	if f == "suelo":
 		m.shader = _fija(f, {"tipo": prm.tipo, "movil": 1.0 if Settings.is_mobile() else 0.0, "pasos": 2 if Settings.is_mobile() else prm.pasos, "sol_fijo": 1.0 if sol_fijo else 0.0})
-	elif sol_fijo and f in ["pieza", "hoja"]:
+	elif sol_fijo and f in ["pieza", "hoja", "gente"]:
 		m.shader = _fija(f, {"sol_fijo": 1.0})
 	else:
 		m.shader = load("res://shaders/barcelona/%s.gdshader" % f)
@@ -918,6 +918,18 @@ func _red(dt: float) -> void:
 	if p == null or not _montando.is_empty():
 		return
 	var q := p.global_position
+	if q.distance_to(_ult) > 6.0:            # lo han llevado a otro sitio: lo firme de antes ya no vale
+		_firme = q
+	_ult = q
+	# encajado en el aire (ni cae ni pisa) más de dos segundos y medio: también se le saca
+	if p.state == PlayerController.State.AIR and q.distance_to(_fijo) < 0.2:
+		_encajado += dt
+		if _encajado > 2.5:
+			_devuelve(q)
+			return
+	else:
+		_encajado = 0.0
+		_fijo = q
 	if p.state == PlayerController.State.GROUND and p.is_on_floor():
 		_vacio = 0.0
 		if Engine.get_physics_frames() % 10 == 0 and p.get_floor_normal().y > 0.8:
@@ -930,7 +942,17 @@ func _red(dt: float) -> void:
 	_vacio += dt
 	if _vacio < 0.2 or not cuerpos.has(Vector2i(floori(q.x / float(man.sector_m)), floori(q.z / float(man.sector_m)))) and _vacio < 1.0:
 		return
+	_devuelve(q)
+
+var _ult := Vector3.INF
+var _fijo := Vector3.INF
+var _encajado := 0.0
+func _devuelve(q: Vector3) -> void:
+	var p := atleta as PlayerController
 	_vacio = 0.0
+	_encajado = 0.0
+	if _firme == Vector3.INF:
+		return
 	rescates += 1
 	rescatado.emit(q, _firme)
 	reparte(_firme, true)
