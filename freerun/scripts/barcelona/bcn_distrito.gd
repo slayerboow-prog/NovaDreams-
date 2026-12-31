@@ -30,6 +30,7 @@ const MAT := {
 	"losa": ["losa", Vector3(0.24, 0.22, 0.20), 0.4, 0.42, 0.8, 0.0, 0.0, 0.9, 0.0, 0.0, 0.0, Vector3(0.173, 0.142, 0.106), 1.0],
 	"asfalto": ["asfalto", Vector3(0.205, 0.195, 0.180), 0.55, 0.30, 0.9, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, Vector3(0.0715, 0.0695, 0.0615), 0.8],
 	"cesped": ["cesped", Vector3(0.078, 0.108, 0.040), 0.75, 0.42, 1.1, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, Vector3(0.324, 0.238, 0.103), 0.9],
+	"roca": ["roca", Vector3(0.235, 0.195, 0.150), 0.15, 0.42, 1.7, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, Vector3(0.400, 0.339, 0.272), 1.15],      # costa de Torrevieja: caliza ocre (Poly Haven, CC0)
 	"arena": ["arena", Vector3(0.42, 0.33, 0.21), 0.2, 0.30, 0.9, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, Vector3(0.288, 0.241, 0.199), 0.8],
 	"corteza": ["corteza", Vector3(0.19, 0.16, 0.115), 0.1, 0.9, 1.2, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, Vector3(0.087, 0.056, 0.038), 1.0],
 	"madera_v": ["@wood", Vector3(0.24, 0.13, 0.07), 0.2, 0.55, 1.0, 0.0, 0.0, 0.8, 0.0, 1.0, 0.0, Vector3(0.18, 0.12, 0.08), 1.0],
@@ -214,7 +215,7 @@ static func _especial(n: String) -> Material:
 			return a
 		"ventana": return _sombreador("ventana")
 		"aparador": return _sombreador("aparador", {"ruido": ruido})
-		"panot": return _sombreador("suelo", {"ruido": ruido, "tipo": {"costa": 5, "poble": 6}.get(caracter, 0), "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.132, 0.130, 0.127) if caracter == "costa" else Vector3(0.105, 0.102, 0.097) if caracter == "poble" else Vector3(0.150, 0.146, 0.140) if ensanche else Vector3(0.27, 0.26, 0.245), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})
+		"panot": return _sombreador("suelo", {"ruido": ruido, "tipo": {"costa": 5, "poble": 6}.get(caracter, 0), "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.108, 0.103, 0.097) if caracter == "costa" else Vector3(0.105, 0.102, 0.097) if caracter == "poble" else Vector3(0.150, 0.146, 0.140) if ensanche else Vector3(0.27, 0.26, 0.245), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})
 		"ones": return _sombreador("suelo", {"ruido": ruido, "tipo": 3, "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.27, 0.26, 0.245), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})
 		"vorera": return _sombreador("suelo", {"ruido": ruido, "tipo": 6, "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.175, 0.112, 0.094), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})      # acera rojiza de Torrevieja
 		"gaudi": return _sombreador("suelo", {"ruido": ruido, "tipo": 4, "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.150, 0.157, 0.156), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})
@@ -479,6 +480,14 @@ func _viste(raiz: Node, b = null) -> void:
 var planta := 0                          # 0 todo, 1 calle, -1 subsuelo
 var _huecos := PackedVector2Array()
 var bajo_tierra := false
+## Mar, repisas y rocas al pie de un acantilado: por debajo de la calle, pero al aire libre (canal verde de mapa_mar.png)
+func a_cielo(q: Vector3) -> bool:
+	if not _mar or q.y < float(man.mar) - 5.0:
+		return false
+	var r: Array = man.mar_red
+	var i := Vector2i(int((q.x - float(r[0])) / float(r[2])), int((q.z - float(r[1])) / float(r[2])))
+	return i.x < 0 or i.y < 0 or i.x >= _mar.get_width() or i.y >= _mar.get_height() or _mar.get_pixel(i.x, i.y).g > 0.5
+
 func plantas(q: Vector3, hondo: float) -> void:
 	bajo_tierra = hondo < -2.6
 	if _huecos.is_empty():
@@ -576,6 +585,8 @@ static func _existe(f: String) -> bool:
 
 ## Cielo fotografiado y su fuerza, para el fondo y para los reflejos (coches, mar y placas). El móvil lleva solo el JPG ligero
 static func cielo() -> Array:
+	if caracter == "costa" and not noche and ResourceLoader.exists(DIR + "mat/cielo_costa.jpg"):
+		return [load(DIR + "mat/cielo_costa.jpg"), 1.45]
 	var ligero := DIR + "mat/cielo_m.jpg"
 	var hdr := DIR + ("mat/cielo_noche.hdr" if noche else "mat/cielo.hdr")
 	if ResourceLoader.exists(ligero) and (Settings.is_mobile() or not ResourceLoader.exists(hdr)):

@@ -191,7 +191,7 @@ func _levanta() -> void:
 		if c == "cristal" and sonido: sonido.toca_en("cristal%d" % (randi() % 2), q, 0.0, randf_range(0.92, 1.1), 8.0)
 		else: _sfx(c, 0.9, randf_range(0.92, 1.1)))
 	if BcnDistrito.sol_fijo:
-		BcnSombra.pon(root, player, SOL_TARDE)
+		BcnSombra.pon(root, player, sol_dia())
 	var fb := game.get_node_or_null("Feedback") as Feedback
 	if fb and not fb.sounds.has("cristal"):
 		fb.add_rotos()
@@ -244,13 +244,16 @@ func _levanta() -> void:
 	else:
 		root.add_child(ac)
 	var s: DirectionalLight3D = game.sun
-	s.basis = Basis.looking_at(-(SOL_NOCHE if BcnDistrito.noche else SOL_TARDE).normalized())
-	s.light_color = Color(1.0, 0.60, 0.34) if BcnDistrito.noche else Color(1.0, 0.83, 0.60)
+	s.basis = Basis.looking_at(-(SOL_NOCHE if BcnDistrito.noche else sol_dia()).normalized())
+	s.light_color = Color(1.0, 0.60, 0.34) if BcnDistrito.noche else Color(1.0, 0.95, 0.86) if BcnDistrito.caracter == "costa" else Color(1.0, 0.83, 0.60)
 	s.light_energy = 1.6 if BcnDistrito.noche else 1.95
 	s.directional_shadow_max_distance = 14.0 if BcnDistrito.sol_fijo else 90.0      # con las sombras de la ciudad ya calculadas, solo queda la del atleta
 
 ## Cielos fotografiados (Poly Haven, CC0): tarde mediterránea o noche recién llovida
 const SOL_TARDE := Vector3(0.652, 0.44, -0.758)
+const SOL_COSTA := Vector3(0.368, 0.743, 0.559)      # mediodía largo, desde el mar: el mismo de tools/barcelona/sombras.py y cielo_costa.gd
+static func sol_dia() -> Vector3:
+	return SOL_COSTA if BcnDistrito.caracter == "costa" else SOL_TARDE
 const SOL_NOCHE := Vector3(0.608, 0.27, -0.794)
 static func ambiente() -> Environment:
 	var n := BcnDistrito.noche

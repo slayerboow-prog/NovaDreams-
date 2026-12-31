@@ -5,6 +5,7 @@
 - Relieve: **MDT02 © Instituto Geográfico Nacional de España**, CC BY 4.0 — https://www.ign.es
 - Perfil de montañas del horizonte: Terrain Tiles (AWS Open Data; Mapzen/Tilezen y sus fuentes) — https://registry.opendata.aws/terrain-tiles/
 - Texturas, cielos y algunos modelos: **Poly Haven**, CC0 — https://polyhaven.com
+- Torrevieja (en preparación): plantas y alturas del **Catastro** (INSPIRE), ortofoto **PNOA** y relieve **MDT02** del **IGN** (CC BY 4.0). En las calas son reales la planta de la roca, las alturas y las escaleras; el grano de la roca y la profundidad del mar son estimados.
 La base de datos adaptada (`tools/barcelona/datos` y los ficheros que salen de ella) sigue siendo ODbL.
 
 ## Qué es real y qué no

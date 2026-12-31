@@ -290,6 +290,8 @@ func _calle(q: Vector3) -> float:
 func _situa() -> void:
 	var q := p.global_position
 	altura = q.y - _calle(q)
+	if altura < 0.0 and run.distrito.a_cielo(q):      # al pie de un acantilado o en el mar se está al aire libre, por muy arriba que quede la calle
+		altura = 0.0
 	run.distrito.plantas(q, altura)
 	var arriba := p.sensor.ray(q + Vector3.UP * 2.1, q + Vector3.UP * 9.0)
 	if altura < -2.6:

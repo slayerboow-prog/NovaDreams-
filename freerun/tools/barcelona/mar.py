@@ -24,6 +24,7 @@ def prepara(D):
                         if cars[i].contains(p): voto[i] += L*sg
         ag = [f for f, v in zip(cars, voto) if v > 0]
     AG = unary_union([p.buffer(0) for p in ag+dar]).intersection(Z)
+    import cala; AG = cala.orilla(D, AG)
     pue = [p for e in D.E if e.get('tags', {}).get('man_made') == 'bridge' for p in D.polys(e)]
     if pue: AG = AG.difference(unary_union(pue).buffer(0))       # los puentes (Rambla de Mar) son suelo firme
     s.agua = D.xz(AG).buffer(-.05).buffer(.05); s.arena = D.xz(unary_union([p.buffer(0) for e in D.E if e.get('tags', {}).get('natural') in ('beach', 'sand') for p in D.polys(e)])).buffer(0); s.hay = s.agua.area > 400
@@ -90,7 +91,7 @@ def monta(D, s):
                     A_, B_ = a+(b-a)*k/m, a+(b-a)*(k+1)/m; c = (A_+B_)/2; u = (b-a)/L0; n = np.array([u[1], -u[0]]); n = n if AG.contains(Point(c+n*.2)) else -n
                     if not hz.buffer(-.1).contains(Point(c)) or D.OCB.distance(Point(c)) < .1: continue
                     pla = PL.contains(Point(c)); ya, yb = (float(suelo(*w)) for w in (A_, B_))
-                    if pla: continue
+                    if pla or getattr(s, 'roca', None) is not None and s.roca.distance(Point(c)) < 1.5: continue
                     muro('real', A_, B_, NIV-FONDO, NIV-FONDO, ya, yb, n, 'piedra', (.90,.80,.66) if CAR == 'costa' else (.74,.72,.68))
                     if CAR == 'costa' and mue.distance(Point(c)) > 0:
                         al = max(.5, min(ya, yb)-NIV)
@@ -117,6 +118,7 @@ def monta(D, s):
     # para salir del agua andando: rampas de varada cada ~45 m (añadidas)
     ram = []; ocu = []
     for c, n, y, u in bor:
+        if getattr(s, 'roca', None) is not None and s.roca.distance(Point(c)) < 6: continue      # en la roca se sale por la repisa
         L = max(5.0, (y-NIV+2.2)*1.9)
         if y-NIV > 6 or any(math.dist(c, w) < 45 for w in ram) or not lib.contains(LineString([c+n*.6, c+n*(L+.5)]).buffer(1.8, cap_style='flat')) or not zona.contains(Point(c+n*L)) or D.OCB.distance(Point(c-n*2)) < 2: continue
         t = np.array([-n[1], n[0]]); i0, i1 = c-n*.3, c+n*L; ks = sec(*c); V = [(i0[0]+t[0]*w, y+.02, i0[1]+t[1]*w) for w in (-1.7, 1.7)]+[(i1[0]+t[0]*w, NIV-2.2, i1[1]+t[1]*w) for w in (1.7, -1.7)]; VB = [(q[0], q[1]-1.2, q[2]) for q in V]
@@ -146,4 +148,5 @@ def monta(D, s):
     s.lib = lib; s.celda = 2.5
     from PIL import Image
     nx, nz = int((x1-x0)/2.5), int((z1-z0)/2.5); X, Z = np.meshgrid(x0+(np.arange(nx)+.5)*2.5, z0+(np.arange(nz)+.5)*2.5); M = s.lamina.buffer(.2); shapely.prepare(M)
-    Image.fromarray((shapely.contains_xy(M, X.ravel(), Z.ravel()).reshape(nz, nx)*255).astype(np.uint8)).save(D.OUT+'/mapa_mar.png'); s.red = [round(x0, 3), round(z0, 3), 2.5]
+    _mm = shapely.contains_xy(M, X.ravel(), Z.ravel()).reshape(nz, nx); _ab = _mm if getattr(s, 'roca', None) is None or s.roca.is_empty else _mm | shapely.contains_xy(s.roca.buffer(3), X.ravel(), Z.ravel()).reshape(nz, nx)
+    Image.fromarray((np.dstack([_mm, _ab, _mm])*255).astype(np.uint8)).save(D.OUT+'/mapa_mar.png'); s.red = [round(x0, 3), round(z0, 3), 2.5]

@@ -3,7 +3,7 @@ R: cuánto sol llega al suelo · G: hasta qué altura sobre el suelo llega la so
 uso: sombras.py carpeta_del_barrio huellas.json"""
 import os, sys, json, gzip, glob, math, numpy as np
 from PIL import Image, ImageDraw, ImageFilter
-A, HU = sys.argv[1].rstrip('/')+'/', sys.argv[2]; N = 1536; SOL = np.array((.652, .44, -.758)); SOL /= np.linalg.norm(SOL)
+A, HU = sys.argv[1].rstrip('/')+'/', sys.argv[2]; N = 1536; SOL = np.array((.368, .743, .559) if __import__('os').environ.get('CARACTER') == 'costa' else (.652, .44, -.758)); SOL /= np.linalg.norm(SOL)
 m = json.load(gzip.open(A+'distrito.json.gz')); x0, z0, LAD = m['mapa']; BQ = [int(q) for q in sys.argv[3].split(',')] if len(sys.argv) > 3 else None
 if BQ:      # ciudad grande: un bloque de 256 m con 24 de margen, calculado con 150 m más alrededor (las sombras de fuera también caen dentro)
     LB, MG, CX = m['sector_m']*m['por_bloque'], m['margen_mapa'], 150.0; T_ = np.load(sys.argv[4]); mapa0 = (x0, z0, LAD); x0, z0, LAD = BQ[0]*LB-MG-CX, BQ[1]*LB-MG-CX, LB+2*(MG+CX); N = round(1536*LAD/(LB+2*MG))

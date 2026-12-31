@@ -51,7 +51,7 @@ m = M('palmera')      # datilera: tronco anillado, corona de hojas arqueadas con
 _r = random.Random(12); _h = 7.2; _tr = [(.27, 0), (.22, .5), (.20, 1.6), (.195, 3.2), (.20, 5.0), (.24, 6.2), (.33, 6.9), (.20, _h)]
 for (r0, y0), (r1, y1) in zip(_tr[:-1], _tr[1:]):
     n_ = max(1, int((y1-y0)/.42))
-    for k in range(n_): a_, b_ = y0+(y1-y0)*k/n_, y0+(y1-y0)*(k+1)/n_; ra, rb = r0+(r1-r0)*k/n_, r0+(r1-r0)*(k+1)/n_; g = .92+.16*(k % 2); m.tubo((.05*math.sin(a_*.5), a_, 0), (.05*math.sin(b_*.5), b_, 0), ra*1.10, rb*.94, (.50*g, .41*g, .31*g), 7, tapa=False)
+    for k in range(n_): a_, b_ = y0+(y1-y0)*k/n_, y0+(y1-y0)*(k+1)/n_; ra, rb = r0+(r1-r0)*k/n_, r0+(r1-r0)*(k+1)/n_; g = .92+.16*(k % 2); m.tubo((.05*math.sin(a_*.5), a_, 0), (.05*math.sin(b_*.5), b_, 0), ra*1.10, rb*.94, (.36*g, .33*g, .28*g), 7, tapa=False)
 def _hoja(az, alza, largo, col, seca=False):
     d = np.array([math.cos(az), 0, math.sin(az)]); lado = np.array([-d[2], 0, d[0]]); P = []; o = np.array([.05*math.sin(_h*.5), _h+.05, 0.])
     for k in range(8): t = k/7; P.append(o+d*(largo*(t*math.cos(alza)+.10*t*t)*(1 if not seca else .55))+np.array([0, largo*(t*math.sin(alza)-(.62 if not seca else 1.0)*t*t), 0]))

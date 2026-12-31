@@ -67,6 +67,7 @@ import mar as _mar; MARX = _mar.prepara(sys.modules[__name__])      # costa, dá
 AS = A.copy()
 for _ in range(6):
     P = np.pad(AS, 1, 'edge'); AS = (P[:-2,1:-1]+P[2:,1:-1]+P[1:-1,:-2]+P[1:-1,2:]+4*P[1:-1,1:-1])/8
+import cala; cala.afina(sys.modules[__name__])
 Y0 = 0.0; Y0 = float(suelo(0, 0)); _ch = AS-Y0; COTA = (-12.0, 24.0) if not VIALS else (math.floor(float(_ch.min()))-3.0, math.ceil(float(_ch.max()-_ch.min()))+6.0)      # intervalo de alturas de la calle que guardan los mapas
 # --- volúmenes
 MONU = {'cathedral','church','chapel','palace','townhall','synagogue'}
@@ -865,7 +866,7 @@ for v in base0:
         if q := sitio(.8):
             hh = random.choice((.9, 1.3, 1.8)); caja('estimado', 'detalle', 'ladrillo', (q[0], top+hh/2, q[1]), (.6, hh, .9), u, (1,1,1), True); caja('estimado', 'detalle', 'piedra', (q[0], top+hh+.05, q[1]), (.8, .1, 1.1), u, (1,1,1), True); est['chimeneas'] += 1
 # --- suelo, calzadas y bordillos
-OCB = unary_union([v[0] for v in base0]); OC = unary_union([OCB, MARX.agua]) if MARX.hay else OCB; hz = zona.buffer(6, join_style='mitre'); libre = shapely.set_precision(hz.difference(OC.buffer(-.02)), .01)
+OCB = unary_union([v[0] for v in base0]); hz = zona.buffer(6, join_style='mitre'); MARX.roca = cala.region(sys.modules[__name__]); OC = unary_union([OCB, MARX.agua, MARX.roca, MARX.agua.buffer(2.5).intersection(MARX.roca.buffer(4))]) if MARX.hay else OCB; libre = shapely.set_precision(hz.difference(OC.buffer(-.02)), .01)
 calz = []
 ANCHO = {'secondary': 6.5, 'residential': 3.0, 'primary': 7, 'tertiary': 4, 'service': 2.2}
 for e in E:
@@ -925,6 +926,9 @@ if VIALS:
         else: _t.append(_m.difference(VERDE))
         print('monte', _k, round(_m.area))
     if pobles.CAR == 'costa': import costa; _t = _t+[costa.zona_roca(sys.modules[__name__]).intersection(libre)]
+    if CAR == 'costa' and MARX.hay and not MARX.roca.is_empty:      # sobre los acantilados no hay acera por todas partes: lo que queda a más de 3 m de calles, caminos y casas es tierra
+        _cm = [xz(LineString([plano(p['lat'], p['lon']) for p in e['geometry']])).buffer(1.6) for e in E if e['type'] == 'way' and e.get('tags', {}).get('highway') in ('footway', 'pedestrian', 'path', 'steps') and e['tags'].get('surface') not in _sv and len(e.get('geometry', [])) > 1]
+        _t.append(libre.difference(unary_union(_cm+[CZ.buffer(3.0), OCB.buffer(2.6)])).buffer(-2.2).buffer(2.2).difference(VERDE))
     if _t: TIERRA = unary_union(_t+[TIERRA]).intersection(zona.buffer(8)).buffer(0); print('tierra m2', round(TIERRA.area))
 _tz = {}
 def trozo(n_, g, gx, gz):
@@ -1428,7 +1432,7 @@ if VIALS:
         _ta = STRtree([Point(q[0], q[1]) for q in ARB]) if ARB else None
         for q in _DM['arbres']:
             p_ = _pt(q)
-            if MARX.hay and (MARX.agua.distance(Point(p_)) < 2.5 or MARX.arena.contains(Point(p_))): continue      # algas, barcos y rocas: un árbol sobre el agua o la playa solo vale si está en el mapa
+            if MARX.hay and (MARX.agua.distance(Point(p_)) < 2.5 or MARX.arena.contains(Point(p_)) or MARX.roca.distance(Point(p_)) < 2): continue      # algas, barcos y rocas: un árbol sobre el agua o la playa solo vale si está en el mapa
             if zona.buffer(-1).contains(Point(p_)) and tope(p_[None])[0] < -50 and (_ta is None or not len(_ta.query(Point(p_).buffer(2.5), predicate='intersects'))): ARB.append((float(p_[0]), float(p_[1]), {'species': q[2], 'foto': 1}))
     for x_, z_, t in ARB:      # árboles reales, uno a uno
         q_ = np.array([x_, z_])

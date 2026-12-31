@@ -12,7 +12,7 @@ def roca(D, x, z, y0, r, h, rn):
 SALVO = []      # lo que tiene sitio medido: que el repaso del mobiliario inventado no lo quite
 def pon(D, nom, x, z, *a): D.pon(nom, x, z, *a); SALVO.append([round(float(x), 3), round(float(z), 3)])
 def monta(D, M):
-    playa(D, M); espigones(D, M); paseo(D, M)
+    import cala; cala.monta(D, M, M.roca); playa(D, M); espigones(D, M); paseo(D, M)
     for e in D.E:
         t = e.get('tags', {})
         if t.get('historic') == 'ship' and 'S-61' in t.get('name', ''):
@@ -84,13 +84,17 @@ def espigones(D, M):
 def zona_roca(D):      # celdas de 2 m vistas en la foto (roca.py)
     from shapely.geometry import Polygon
     g = [D.xz(Polygon([D.plano(a, b), D.plano(a, d), D.plano(c, d), D.plano(c, b)])).buffer(.15) for a, b, c, d in _datos('roca')]
-    return unary_union(g).buffer(.8).buffer(-.8).simplify(.4) if g else Point(0, 9e6).buffer(1)
+    if not g or not D.MARX.hay: return Point(0, 9e6).buffer(1)
+    M = D.MARX; tie = D.zona.buffer(-2).difference(M.agua); r = unary_union(g).buffer(.8).buffer(-.8).simplify(.4).intersection(tie).difference(M.arena.buffer(.5)).buffer(-1.6).buffer(1.6).buffer(4).buffer(-4).intersection(tie).difference(M.arena.buffer(.5))
+    toca = lambda p: p.boundary.intersection(M.agua.buffer(3.5)).length > .18*p.length      # una mancha ocre que no llega al mar es suelo, no roca de la costa
+    return unary_union([Polygon(p.exterior).simplify(1.0) for p in D.piezas(r, 90) if toca(p)]+[Point(0, 9e6).buffer(1)])
 def paseo(D, M):
+    from shapely.geometry import Polygon
     """El borde del paseo, como en las fotos de la web municipal de turismo: murete blanco donde hay arena; banco corrido de madera donde hay roca; roca ocre hasta el
     agua, muretes blancos sobre ella y farolas negras altas con focos. La línea sale de los datos; el reparto exacto de farolas y muretes sueltos es estimado."""
     rn = random.Random(21); est = D.est; mue = unary_union([g for e in D.E if e.get('tags', {}).get('man_made') in ('pier', 'quay', 'breakwater') and e['type'] != 'node' for g in [D.xz(q).buffer(8) for q in D.polys(e)]]+[Point(0, 9e6).buffer(1)])
     tie = D.zona.buffer(-2).difference(M.agua); anc = tie.buffer(-7.5).buffer(8.4); lejos_ = Point(0, 9e6).buffer(1)
-    roca_ = zona_roca(D).intersection(tie).difference(M.arena.buffer(.5)).difference(D.OC.buffer(1.5)).difference(D.CZ.buffer(1.5)); roca_ = unary_union(D.piezas(roca_, 20)+[lejos_]); n = 0
+    roca_ = zona_roca(D).difference(D.CZ.buffer(1.5)); roca_ = unary_union(D.piezas(roca_, 60)+[lejos_]); n = 0
     for p in D.piezas(roca_, 30):
         if p.centroid.y > 8e6: continue
         x0, z0, x1, z1 = p.bounds
@@ -107,7 +111,7 @@ def paseo(D, M):
                 if L > .5: yield a, b, L, (b-a)/L, t
     from shapely.ops import linemerge
     une = lambda g: linemerge(g) if g.geom_type == 'MultiLineString' else g
-    ok = lambda c: D.tope(np.array([c]))[0] < -50 and D.CZ.distance(Point(c)) > 1.2 and D.zona.buffer(-4).contains(Point(c))
+    nat = M.roca if getattr(M, 'roca', None) is not None and not M.roca.is_empty else lejos_; ok = lambda c: nat.distance(Point(c)) > 30 and D.tope(np.array([c]))[0] < -50 and D.CZ.distance(Point(c)) > 1.2 and D.zona.buffer(-4).contains(Point(c))
     pav = tie.difference(M.arena).difference(roca_).buffer(-.3).buffer(.3); al = 0
     if not M.arena.is_empty:      # murete blanco entre la arena y el paseo, con pasos cada 36 m
         for a, b, L, u, t in tramos(une(M.arena.buffer(.4).boundary.intersection(anc).difference(M.agua.buffer(3.5))), 3.0):
