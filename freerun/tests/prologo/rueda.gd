@@ -29,6 +29,8 @@ func _ready() -> void:
 		a[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	var cual := String(a.get("mision", "meteorito"))
 	var graba := a.has("video")
+	Prologo.sin_pelicula = a.has("sin_peli")        # --sin_peli: la presentación en vivo, como cuando no hay vídeo
+	var con_peli := ResourceLoader.exists(Prologo.PELI) and not Prologo.sin_pelicula
 	if graba:
 		RenderingServer.render_loop_enabled = false
 	run = _entra(cual)
@@ -67,7 +69,11 @@ func _ready() -> void:
 	var seg := f / 60.0
 	print("  la presentación dura %.1f s de juego" % seg)
 	var v: Dictionary = pro.vistos
-	if entero:
+	if entero and con_peli:
+		check("Salen las tres frases de la leyenda, el Ancestral, el título y la película de Barcelona", int(v.get("leyenda", 0)) == 3 and v.has("ancestral") and v.has("cartel_ORIGINS") and v.has("pelicula"), str(v.keys()))
+		check("La película se pasa entera y acaba sola", pro.peli_s > 50.0 and pro.peli_s < 60.0 and v.has("pelicula_fin"), "%.1f s" % pro.peli_s)
+		check("Mientras dura, nadie se mueve del primer tejado ni se cae", lejos < 16.0 and run.falls == caidas0, "%.1f m" % lejos)
+	elif entero:
 		check("Salen las tres frases de la leyenda, el Ancestral, el título, el lugar con la fecha y las dos fichas", int(v.get("leyenda", 0)) == 3 and v.has("ancestral") and v.has("cartel_ORIGINS") and v.has("lugar") and v.has("ficha_j") and v.has("ficha_s"), str(v.keys()))
 		check("La imagen se congela con Máximo en el aire", aire)
 		if run.act is DimAzoteas:

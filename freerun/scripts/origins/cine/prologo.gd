@@ -19,6 +19,7 @@ const HUESO := Color(0.95, 0.92, 0.86)
 
 ## Las pruebas que juegan la misión de principio a fin entran sin presentación (la presentación tiene la suya)
 static var sin_presentacion := false
+static var sin_pelicula := false         # pruebas: la presentación de Barcelona en vivo (la carrera por las azoteas), no el vídeo
 
 var run: SaltoRun
 var cap: Array = []
@@ -59,6 +60,7 @@ var _cielo_quiere := 0.0
 var _cielo_t := 0.0
 var _vid: VideoStreamPlayer              # la película de Barcelona, mientras se pasa
 var _vid_t := 0.0
+var peli_s := 0.0                       # segundos de película que se han pasado de verdad
 var _pista: Array = []                  # la carrera: [punto del mundo, marca]
 var _pi := 0
 var _corre := false
@@ -128,9 +130,9 @@ func _empieza() -> void:
 		P.append({"dura": 7.5, "de": arriba, "son": "ancestral", "hace": _ancestral.bind(true)})
 		P.append({"dura": 1.3, "de": arriba, "hace": _ancestral.bind(false)})
 		P.append({"dura": 5.6, "de": arriba, "son": "titulo", "hace": _cartel.bind("PROJECT FREERUN", "ORIGINS", "", 5.0)})
-		if ResourceLoader.exists(PELI):
+		if ResourceLoader.exists(PELI) and not sin_pelicula:
 			# la película de Barcelona: se pone encima y dura lo que dure
-			P.append({"hasta": func() -> bool: return _vid_t > 2.0 and (not is_instance_valid(_vid) or not _vid.is_playing()), "tope": 90.0, "de": arriba, "son": "cine_grave", "hace": _pelicula.bind(true)})
+			P.append({"hasta": _peli_acabada, "tope": 90.0, "de": arriba, "son": "cine_grave", "hace": _pelicula.bind(true)})
 			P.append({"dura": 0.7, "de": arriba, "hace": _pelicula.bind(false)})
 		else:
 			# Barcelona desde lo alto, con el lugar y la fecha
@@ -228,6 +230,13 @@ func _sebas(se_ve: bool) -> void:
 		run.sebas.escondido = not se_ve
 
 ## La película de Barcelona: encima de todo lo del juego, a pantalla completa (sin deformarla), y debajo de mis rótulos
+## ¿Ha llegado el vídeo a su final? (los dos primeros segundos no cuentan: aún está arrancando)
+func _peli_acabada() -> bool:
+	if _vid_t > 2.0 and (not is_instance_valid(_vid) or not _vid.is_playing()):
+		vistos["pelicula_fin"] = true
+		return true
+	return false
+
 func _pelicula(si: bool) -> void:
 	if not si:
 		_a_negro(1.0, 0.0)
@@ -550,6 +559,8 @@ func _process(delta: float) -> void:
 			run.charla._t += dt - delta
 	if is_instance_valid(_vid):
 		_vid_t += dt
+		if _vid.is_playing():
+			peli_s += dt
 	_cielo_a = move_toward(_cielo_a, _cielo_quiere, dt * 0.7)
 	if _cielo_a > 0.0:
 		_cielo_t += dt

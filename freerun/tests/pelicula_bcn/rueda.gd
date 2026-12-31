@@ -102,6 +102,58 @@ func _apunta_postes(centro: Vector3) -> void:
 				_postes.append([Vector2(c2.get_center().x, c2.get_center().z), clampf(maxf(c2.size.x, c2.size.z) * 0.5, 0.2, 1.6), c2.end.y])
 	print("POSTES ", _postes.size())
 
+## Sebastián: «Quítale farolas, no parece la vida real con tanta farola». En el mapa van fundidas con el resto del
+## mobiliario de parkour de cada sector (farolas de brazos, banderines, barras); en la película esa capa no se dibuja.
+## Los sectores se cargan según se mueve el atleta: se repasa cada poco.
+const SIN := ["parkour_detalle"]
+func _sin_farolas() -> void:
+	if OS.get_environment("FR_CON_FAROLAS") != "":
+		return
+	var cola: Array = [game]
+	while not cola.is_empty():
+		var nd: Node = cola.pop_back()
+		for h in nd.get_children():
+			cola.append(h)
+		if nd is MeshInstance3D and (nd as MeshInstance3D).visible:
+			for trozo: String in SIN:
+				if String(nd.name).contains(trozo):
+					(nd as MeshInstance3D).visible = false
+
+## Los trastos sueltos de la calle (jardineras, puestos, bancos, motos): por donde corren no puede haber ninguno,
+## que el atleta los salta por su cuenta y se queda sin carrera para el mortal.
+var _trastos: PackedVector2Array = []
+
+func _apunta_trastos(centro: Vector3, radio: float) -> void:
+	_trastos.clear()
+	var cola: Array = [game]
+	while not cola.is_empty():
+		var nd: Node = cola.pop_back()
+		for h in nd.get_children():
+			cola.append(h)
+		if nd is MultiMeshInstance3D and (nd as MultiMeshInstance3D).is_visible_in_tree() and (nd as MultiMeshInstance3D).multimesh != null:
+			var mm := (nd as MultiMeshInstance3D).multimesh
+			if mm.mesh == null or mm.transform_format != MultiMesh.TRANSFORM_3D:
+				continue
+			var caja := mm.mesh.get_aabb()
+			if caja.size.y < 0.4 or minf(caja.size.x, caja.size.z) < 0.2:
+				continue                                   # palomas, halos, ropa tendida: no estorban
+			var cuenta := mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count
+			for i in cuenta:
+				var o := (nd as MultiMeshInstance3D).global_transform * mm.get_instance_transform(i) * caja.get_center()
+				if absf(o.x - centro.x) < radio and absf(o.z - centro.z) < radio and o.y - centro.y < 6.0:
+					_trastos.append(Vector2(o.x, o.z))
+	print("TRASTOS ", _trastos.size())
+
+func _pasillo_libre(de: Vector3, a: Vector3, ancho: float) -> bool:
+	var a2 := Vector2(de.x, de.z)
+	var d2 := Vector2(a.x, a.z) - a2
+	var l2 := d2.length_squared()
+	for q in _trastos:
+		var u := clampf((q - a2).dot(d2) / l2, 0.0, 1.0)
+		if (a2 + d2 * u).distance_to(q) < ancho:
+			return false
+	return true
+
 ## Lo que va fundido en las mallas del mapa y no choca (farolas, postes de banderines): una rejilla de celdas de medio
 ## metro con todo lo fino y vertical que hay alrededor. Se saca de los triángulos, una vez por barrio.
 var _rej := {}
@@ -211,6 +263,8 @@ func _fotograma(cam: Array, fov: float) -> void:
 	if not _ficha.is_empty(): _ficha_t += dt
 	_flash = move_toward(_flash, 0.0, dt * 2.6)
 	tinta.queue_redraw()
+	if _par % 24 == 0:
+		_sin_farolas()
 	if _par % 2 == 0 and (n % cada != 0):
 		n += 1                                           # ensayo: de cada tantos fotogramas solo se dibuja uno
 		await get_tree().process_frame
@@ -291,7 +345,9 @@ func _ready() -> void:
 	print("MONUMENTO ", plan.sitio, " en ", lugar, " alto ", alto)
 	# --- la explanada: alrededor del monumento, a pie de calle, un sitio despejado desde el que se le vea y con carrera libre
 	var esp := pl.get_world_3d().direct_space_state
+	_sin_farolas()
 	_apunta_rejilla(lugar, 135.0)
+	_apunta_trastos(lugar, 135.0)
 	var sitio := Vector3.ZERO
 	var rumbo := Vector3.FORWARD
 	var nota := -1.0
@@ -322,7 +378,7 @@ func _ready() -> void:
 					var rs := esp.intersect_ray(PhysicsRayQueryParameters3D.create(c + dir * paso + Vector3.UP * 1.5, c + dir * paso + Vector3.DOWN * 1.5, 1))
 					if rs.is_empty() or absf((rs.position as Vector3).y - c.y) > 0.25:
 						llano = false
-				if not llano:
+				if not llano or not _pasillo_libre(c - dir * 5.0, c + dir * 22.0, 1.9):
 					continue
 				var cam_libre := minf(_libre(c + dir * 6.0, -al, 14.0), _libre(c + dir * 14.0, -al, 14.0))
 				if cam_libre < float(plan.get("camara", 8.5)):
