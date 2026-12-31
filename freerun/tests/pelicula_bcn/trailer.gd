@@ -10,6 +10,10 @@ const PLANOS := {
 	"aereo_sagrada": ["sagrada_f", "_aereo", ["Basílica", 1.25, 0.62, 0.20, 2.0, 0.35, 5.0]],
 	"aereo_catedral": ["centro", "_aereo", ["Catedral", 1.5, 0.95, 0.42, -1.1, -0.30, 4.5]],
 	"aereo_arc": ["arc", "_aereo", ["Arc de Triomf", 2.3, 1.5, 0.75, 0.4, 0.28, 4.0]],
+	"aereo_batllo": ["eix", "_aereo", ["Casa Batlló", 2.2, 1.3, 0.5, -1.2, 0.5, 5.0]],
+	"aereo_palau": ["mj", "_aereo", ["Palau Nacional", 3.2, 2.0, 0.6, -1.9, 0.5, 5.0]],
+	"aereo_espanya": ["mj", "_aereo", ["Font de la Plaça", 4.5, 2.6, 1.6, -1.57, 0.6, 5.0]],
+	"aereo_venecianes": ["mj", "_aereo", ["Torres Venecianes", 2.4, 1.5, 0.5, -1.2, 0.5, 5.0]],
 	"aereo_forum": ["forum", "_aereo", ["Pèrgola", 2.4, 1.6, 0.9, 2.6, 0.30, 4.0]],
 	"t_gainer": ["eix", "_truco", ["Casa Batlló", "Gainer", [Vector2(0, -1)], true, "heroica"]],
 	"t_webster": ["mj", "_truco", ["Palau Nacional", "Webster", [Vector2(0, 1)], true, "frente"]],
@@ -19,6 +23,143 @@ const PLANOS := {
 	"t_cheat": ["eix", "_truco", ["Casa Batlló", "Cheat Gainer", [Vector2(0, -1), Vector2(1, 0)], true, "vuelta"]],
 	"t_piru": ["mj", "_truco", ["Font de la Plaça", "Piru", [Vector2(0, -1), Vector2.ZERO], true, "heroica"]],
 	"t_cadena": ["forum", "_cadena", ["Pèrgola"]],
+	# --- SALTOS GRANDES (v4): desde la azotea de 17 m junto a la Catedral. La misma receta se rueda desde varias cámaras
+	"g_triple_cork_pla": ["?", "_gran", ["truco_triple_cork",
+		[{"t": 0.0, "fija": [27.0, 5.2, -16.7], "mh": 1.0, "zoom": 4.0}, {"t": "c1-0.3", "fija": [27.0, 5.2, -16.7], "mh": 1.0, "zoom": 3.6}, {"t": "c1+0.5", "fija": [27.0, 5.2, -16.7], "mh": 0.9, "zoom": 3.2}, {"t": "fin", "fija": [27.1, 5.2, -16.7], "mh": 1.0, "zoom": 3.0}],
+		{"lado": 1.0, "desde": "s1+0.08", "hasta": "c1-0.15", "guarda": false, "lentas": [["s1", 26, 0.22, 150]]}]],
+	"g_triple_cork_fre": ["?", "_gran", ["truco_triple_cork",
+		[{"t": "s1+0.3", "az": 38.0, "d": 7.0, "h": -2.2, "mh": 0.9, "fov": 46.0, "sy": 1.0}, {"t": "c1-0.25", "az": 24.0, "d": 6.2, "h": -0.6, "mh": 0.9, "fov": 42.0, "sy": 1.0}, {"t": "c1+0.4", "az": 20.0, "d": 4.6, "h": 0.3, "mh": 1.0, "fov": 44.0, "sy": 1.0}, {"t": "fin", "az": 14.0, "d": 4.2, "h": 0.35, "mh": 1.1, "fov": 42.0, "sy": 1.0}],
+		{"lado": 1.0, "desde": "c1-0.4", "hasta": "c1+1.7", "guarda": false}]],
+	"g_triple_cork_det": ["?", "_gran", ["truco_triple_cork",
+		[{"t": 1.45, "az": 186.0, "d": 3.0, "h": 1.25, "mh": 1.2, "ad": 1.5, "fov": 52.0, "sy": 1.0}, {"t": "s1-0.1", "az": 176.0, "d": 3.3, "h": 1.5, "mh": 1.1, "ad": 1.0, "fov": 50.0, "sy": 1.0}, {"t": "s1+0.5", "fija": [9.6, -0.7, 2.1], "mh": 0.8, "zoom": 9.0}, {"t": "c1+0.4", "fija": [9.9, -0.7, 2.3], "mh": 0.8, "zoom": 7.0}],
+		{"lado": 1.0, "desde": 1.45, "hasta": "s1+0.6"}]],
+	"g_triple_full_lat": ["?", "_gran", ["truco_triple_full",
+		[{"t": "s1", "az": 112.0, "d": 7.5, "h": 0.6, "mh": 0.9, "fov": 40.0, "sy": 1.0}, {"t": "s1+0.8", "az": 96.0, "d": 6.5, "h": -0.3, "mh": 0.9, "fov": 38.0, "sy": 1.0}, {"t": "c1", "az": 70.0, "d": 5.5, "h": 0.4, "mh": 0.9, "fov": 40.0, "sy": 1.0}, {"t": "fin", "az": 40.0, "d": 4.6, "h": 0.4, "mh": 1.05, "fov": 42.0, "sy": 1.0}],
+		{"lado": 1.0, "desde": "s1+0.22", "hasta": "c1+1.2", "guarda": false}]],
+	"g_doble_cork_pla": ["?", "_gran", ["truco_doble_cork",
+		[{"t": 0.0, "fija": [27.0, 5.2, -16.7], "mh": 1.0, "zoom": 4.0}, {"t": "c1-0.3", "fija": [27.0, 5.2, -16.7], "mh": 1.0, "zoom": 3.6}, {"t": "c1+0.5", "fija": [27.0, 5.2, -16.7], "mh": 0.9, "zoom": 3.2}, {"t": "fin", "fija": [27.1, 5.2, -16.7], "mh": 1.0, "zoom": 3.0}],
+		{"lado": 1.0, "desde": "s1+0.08", "hasta": "c1-0.15", "guarda": false}]],
+	"g_cork_1440_fre": ["?", "_gran", ["truco_cork_1440",
+		[{"t": "s1+0.3", "az": 38.0, "d": 7.0, "h": -2.2, "mh": 0.9, "fov": 46.0, "sy": 1.0}, {"t": "c1-0.25", "az": 24.0, "d": 6.2, "h": -0.6, "mh": 0.9, "fov": 42.0, "sy": 1.0}, {"t": "c1+0.4", "az": 20.0, "d": 4.6, "h": 0.3, "mh": 1.0, "fov": 44.0, "sy": 1.0}, {"t": "fin", "az": 14.0, "d": 4.2, "h": 0.35, "mh": 1.1, "fov": 42.0, "sy": 1.0}],
+		{"lado": 1.0, "desde": "c1-0.4", "hasta": "c1+1.7", "guarda": false, "lentas": [["s1", 40, 0.3, 60]]}]],
+	"g_triple_gainer_lat": ["?", "_gran", ["truco_triple_gainer",
+		[{"t": "s1", "az": 112.0, "d": 7.5, "h": 0.6, "mh": 0.9, "fov": 40.0, "sy": 1.0}, {"t": "s1+0.8", "az": 96.0, "d": 6.5, "h": -0.3, "mh": 0.9, "fov": 38.0, "sy": 1.0}, {"t": "c1", "az": 70.0, "d": 5.5, "h": 0.4, "mh": 0.9, "fov": 40.0, "sy": 1.0}, {"t": "fin", "az": 40.0, "d": 4.6, "h": 0.4, "mh": 1.05, "fov": 42.0, "sy": 1.0}],
+		{"lado": 1.0, "desde": "s1+0.22", "hasta": "c1+1.2", "guarda": false}]],
+	"g_triple_front_pla": ["?", "_gran", ["truco_triple_front",
+		[{"t": 0.0, "fija": [27.0, 5.2, -16.7], "mh": 1.0, "zoom": 4.0}, {"t": "c1-0.3", "fija": [27.0, 5.2, -16.7], "mh": 1.0, "zoom": 3.6}, {"t": "c1+0.5", "fija": [27.0, 5.2, -16.7], "mh": 0.9, "zoom": 3.2}, {"t": "fin", "fija": [27.1, 5.2, -16.7], "mh": 1.0, "zoom": 3.0}],
+		{"lado": 1.0, "desde": "s1+0.08", "hasta": "c1-0.15", "guarda": false}]],
+	"g_double_full_det": ["?", "_gran", ["truco_double_full",
+		[{"t": 1.45, "az": 186.0, "d": 3.0, "h": 1.25, "mh": 1.2, "ad": 1.5, "fov": 52.0, "sy": 1.0}, {"t": "s1-0.1", "az": 176.0, "d": 3.3, "h": 1.5, "mh": 1.1, "ad": 1.0, "fov": 50.0, "sy": 1.0}, {"t": "s1+0.5", "fija": [9.6, -0.7, 2.1], "mh": 0.8, "zoom": 9.0}, {"t": "c1+0.4", "fija": [9.9, -0.7, 2.3], "mh": 0.8, "zoom": 7.0}],
+		{"lado": 1.0, "desde": 1.45, "hasta": "s1+0.55"}]],
+	"g_full_in_lat": ["?", "_gran", ["truco_full_in",
+		[{"t": "s1", "az": 112.0, "d": 7.5, "h": 0.6, "mh": 0.9, "fov": 40.0, "sy": 1.0}, {"t": "s1+0.8", "az": 96.0, "d": 6.5, "h": -0.3, "mh": 0.9, "fov": 38.0, "sy": 1.0}, {"t": "c1", "az": 70.0, "d": 5.5, "h": 0.4, "mh": 0.9, "fov": 40.0, "sy": 1.0}, {"t": "fin", "az": 40.0, "d": 4.6, "h": 0.4, "mh": 1.05, "fov": 42.0, "sy": 1.0}],
+		{"lado": 1.0, "desde": "s1+0.22", "hasta": "c1+1.2", "guarda": false}]],
+	"g_triple_arabian_fre": ["?", "_gran", ["truco_triple_arabian",
+		[{"t": "s1+0.3", "az": 38.0, "d": 7.0, "h": -2.2, "mh": 0.9, "fov": 46.0, "sy": 1.0}, {"t": "c1-0.25", "az": 24.0, "d": 6.2, "h": -0.6, "mh": 0.9, "fov": 42.0, "sy": 1.0}, {"t": "c1+0.4", "az": 20.0, "d": 4.6, "h": 0.3, "mh": 1.0, "fov": 44.0, "sy": 1.0}, {"t": "fin", "az": 14.0, "d": 4.2, "h": 0.35, "mh": 1.1, "fov": 42.0, "sy": 1.0}],
+		{"lado": 1.0, "desde": "c1-0.4", "hasta": "c1+1.7", "guarda": false}]],
+	"g_cuadruple_gainer_pla": ["?", "_gran", ["truco_cuadruple_gainer",
+		[{"t": 0.0, "fija": [27.0, 5.2, -16.7], "mh": 1.0, "zoom": 4.0}, {"t": "c1-0.3", "fija": [27.0, 5.2, -16.7], "mh": 1.0, "zoom": 3.6}, {"t": "c1+0.5", "fija": [27.0, 5.2, -16.7], "mh": 0.9, "zoom": 3.2}, {"t": "fin", "fija": [27.1, 5.2, -16.7], "mh": 1.0, "zoom": 3.0}],
+		{"lado": 1.0, "desde": "s1+0.08", "hasta": "c1-0.15", "guarda": false}]],
+	"g_triple_sideflip_lat": ["?", "_gran", ["truco_triple_sideflip",
+		[{"t": "s1", "az": 112.0, "d": 7.5, "h": 0.6, "mh": 0.9, "fov": 40.0, "sy": 1.0}, {"t": "s1+0.8", "az": 96.0, "d": 6.5, "h": -0.3, "mh": 0.9, "fov": 38.0, "sy": 1.0}, {"t": "c1", "az": 70.0, "d": 5.5, "h": 0.4, "mh": 0.9, "fov": 40.0, "sy": 1.0}, {"t": "fin", "az": 40.0, "d": 4.6, "h": 0.4, "mh": 1.05, "fov": 42.0, "sy": 1.0}],
+		{"lado": 1.0, "desde": "s1+0.22", "hasta": "c1+1.2", "guarda": false}]],
+	"g_piru_720_fre": ["?", "_gran", ["truco_piru_720",
+		[{"t": "s1+0.3", "az": 38.0, "d": 7.0, "h": -2.2, "mh": 0.9, "fov": 46.0, "sy": 1.0}, {"t": "c1-0.25", "az": 24.0, "d": 6.2, "h": -0.6, "mh": 0.9, "fov": 42.0, "sy": 1.0}, {"t": "c1+0.4", "az": 20.0, "d": 4.6, "h": 0.3, "mh": 1.0, "fov": 44.0, "sy": 1.0}, {"t": "fin", "az": 14.0, "d": 4.2, "h": 0.35, "mh": 1.1, "fov": 42.0, "sy": 1.0}],
+		{"lado": 1.0, "desde": "c1-0.4", "hasta": "c1+1.7", "guarda": false}]],
+	# --- LOS DOS: Sebas va con Máximo (hace lo mismo que él, medio segundo detrás)
+	"p_arranque": ["sagrada_f", "_toma", ["Basílica", 46.0,
+		[["anda", 70], ["corre", 170]],
+		[{"t": 0.3, "az": 14.0, "d": 2.6, "h": 0.16, "mh": 0.5, "la": -0.6, "fov": 44.0}, {"t": 1.3, "az": 22.0, "d": 3.0, "h": 0.2, "mh": 0.8, "la": -0.6, "fov": 44.0},
+		 {"t": 2.6, "az": 34.0, "d": 3.8, "h": 0.3, "mh": 1.2, "la": -0.6, "fov": 42.0}, {"t": 4.0, "az": 44.0, "d": 4.4, "h": 0.4, "mh": 1.25, "la": -0.6, "fov": 40.0}],
+		{"desde": 0.3, "hasta": 2.3, "sebas": true}]],
+	"p_frontal": ["arc", "_toma", ["Arc de Triomf", 44.0,
+		[["corre", 240]],
+		[{"t": 0.8, "az": 4.0, "d": 7.5, "h": 0.5, "mh": 1.2, "la": -0.6, "fov": 30.0}, {"t": 2.4, "az": 8.0, "d": 5.6, "h": 0.35, "mh": 1.25, "la": -0.6, "fov": 34.0},
+		 {"t": 4.0, "az": 16.0, "d": 4.2, "h": 0.25, "mh": 1.3, "la": -0.6, "fov": 40.0}],
+		{"desde": 0.8, "hasta": 2.4, "sebas": true}]],
+	"gs_duo_pla": ["?", "_gran", ["truco_triple_full@sagrada",
+		[{"t": 0.0, "fija": [27.0, 3.0, -10.45], "mh": 1.0, "zoom": 5.2}, {"t": "c1-0.3", "fija": [27.0, 3.0, -10.45], "mh": 1.0, "zoom": 4.6}, {"t": "c1+0.5", "fija": [27.0, 3.0, -10.45], "mh": 0.9, "zoom": 4.0}, {"t": "fin", "fija": [27.1, 3.0, -10.45], "mh": 1.0, "zoom": 3.6}],
+		{"lado": 1.0, "desde": "s1+0.15", "hasta": "c1+1.5", "guarda": false, "sebas": true}]],
+	"aereo_final": ["sagrada_f", "_aereo", ["Basílica", 0.75, 1.5, 0.22, 2.0, 0.45, 8.0]],
+	# --- los mismos saltos en la SAGRADA FAMÍLIA: desde la plaza, mirando atrás y arriba, la Basílica queda detrás del atleta
+	"gs_triple_cork_pla": ["?", "_gran", ["truco_triple_cork@sagrada",
+		[{"t": 0.0, "fija": [26.5, 2.5, -10.45], "mh": 1.0, "zoom": 4.0}, {"t": "c1-0.3", "fija": [26.5, 2.5, -10.45], "mh": 1.0, "zoom": 3.6}, {"t": "c1+0.5", "fija": [26.5, 2.5, -10.45], "mh": 0.9, "zoom": 3.2}, {"t": "fin", "fija": [26.6, 2.5, -10.45], "mh": 1.0, "zoom": 3.0}],
+		{"lado": 1.0, "desde": "s1+0.15", "hasta": "c1+1.3", "guarda": false, "lentas": [["s1", 26, 0.22, 150]]}]],
+	"gs_cork_1440_pla": ["?", "_gran", ["truco_cork_1440@sagrada",
+		[{"t": 0.0, "fija": [27.5, 3.5, -10.45], "mh": 1.0, "zoom": 4.4}, {"t": "c1-0.3", "fija": [27.5, 3.5, -10.45], "mh": 1.0, "zoom": 4.0}, {"t": "c1+0.5", "fija": [27.5, 3.5, -10.45], "mh": 0.9, "zoom": 3.2}, {"t": "fin", "fija": [27.6, 3.5, -10.45], "mh": 1.0, "zoom": 3.0}],
+		{"lado": -1.0, "desde": "s1+0.15", "hasta": "c1+1.3", "guarda": false}]],
+	"gs_doble_cork_sal": ["?", "_gran", ["truco_doble_cork@sagrada",
+		[{"t": "c1-0.5", "az": 30.0, "d": 6.4, "h": -0.6, "mh": 0.9, "fov": 42.0, "sy": 1.0}, {"t": "c1+0.4", "az": 20.0, "d": 4.6, "h": 0.3, "mh": 1.0, "fov": 44.0, "sy": 1.0}, {"t": "fin", "az": 14.0, "d": 4.2, "h": 0.35, "mh": 1.1, "fov": 42.0, "sy": 1.0}],
+		{"lado": 1.0, "desde": "c1-0.35", "hasta": "c1+1.7", "guarda": false}]],
+	"gs2_cuadruple_gainer_lat": ["?", "_gran", ["truco_cuadruple_gainer@sagrada2",
+		[{"t": "s1", "az": 112.0, "d": 7.5, "h": 0.6, "mh": 0.9, "fov": 40.0, "sy": 1.0}, {"t": "s1+0.8", "az": 96.0, "d": 6.5, "h": -0.3, "mh": 0.9, "fov": 38.0, "sy": 1.0}, {"t": "c1", "az": 70.0, "d": 5.5, "h": 0.4, "mh": 0.9, "fov": 40.0, "sy": 1.0}, {"t": "fin", "az": 40.0, "d": 4.6, "h": 0.4, "mh": 1.05, "fov": 42.0, "sy": 1.0}],
+		{"lado": 1.0, "desde": "s1+0.95", "hasta": "c1+1.2", "guarda": false}]],
+	"gs2_triple_full_pla": ["?", "_gran", ["truco_triple_full@sagrada2",
+		[{"t": 0.0, "fija": [29.5, 5.0, -17.85], "mh": 1.0, "zoom": 4.0}, {"t": "c1-0.3", "fija": [29.5, 5.0, -17.85], "mh": 1.0, "zoom": 3.6}, {"t": "c1+0.5", "fija": [29.5, 5.0, -17.85], "mh": 0.9, "zoom": 3.2}, {"t": "fin", "fija": [29.6, 5.0, -17.85], "mh": 1.0, "zoom": 3.0}],
+		{"lado": 1.0, "desde": "s1+0.15", "hasta": "c1+1.3", "guarda": false}]],
+	# --- más sitios: Arc de Triomf (20 m), Passeig de Gràcia junto a Casa Batlló (25 m) y de azotea a azotea
+	"ga_cuadruple_gainer_pla": ["?", "_gran", ["truco_cuadruple_gainer@arc",
+		[{"t": 0.0, "fija": [27.5, 3.5, -19.8], "mh": 1.0, "zoom": 4.0}, {"t": "c1-0.3", "fija": [27.5, 3.5, -19.8], "mh": 1.0, "zoom": 3.6}, {"t": "c1+0.5", "fija": [27.5, 3.5, -19.8], "mh": 0.9, "zoom": 3.2}, {"t": "fin", "fija": [27.6, 3.5, -19.8], "mh": 1.0, "zoom": 3.0}],
+		{"lado": 1.0, "desde": "s1+0.15", "hasta": "c1+1.3", "guarda": false}]],
+	"ga_triple_full_lat": ["?", "_gran", ["truco_triple_full@arc",
+		[{"t": "s1", "az": 112.0, "d": 7.5, "h": 0.6, "mh": 0.9, "fov": 40.0, "sy": 1.0}, {"t": "s1+0.8", "az": 96.0, "d": 6.5, "h": -0.3, "mh": 0.9, "fov": 38.0, "sy": 1.0}, {"t": "c1", "az": 70.0, "d": 5.5, "h": 0.4, "mh": 0.9, "fov": 40.0, "sy": 1.0}, {"t": "fin", "az": 40.0, "d": 4.6, "h": 0.4, "mh": 1.05, "fov": 42.0, "sy": 1.0}],
+		{"lado": 1.0, "desde": "s1+0.15", "hasta": "c1+1.2", "guarda": false}]],
+	"ge_triple_cork_det": ["?", "_gran", ["truco_triple_cork@eix",
+		[{"t": 1.0, "az": 186.0, "d": 3.0, "h": 1.25, "mh": 1.2, "ad": 1.5, "fov": 52.0, "sy": 1.0}, {"t": "s1-0.1", "az": 176.0, "d": 3.3, "h": 1.5, "mh": 1.1, "ad": 1.0, "fov": 50.0, "sy": 1.0}, {"t": "s1+0.5", "fija": [7.4, -0.7, 2.1], "mh": 0.8, "zoom": 9.0}, {"t": "c1+0.4", "fija": [7.7, -0.7, 2.3], "mh": 0.8, "zoom": 7.0}],
+		{"lado": 1.0, "desde": 1.0, "hasta": "s1+0.6"}]],
+	"ge_cork_1440_lat": ["?", "_gran", ["truco_cork_1440@eix",
+		[{"t": "s1", "az": 112.0, "d": 7.5, "h": 0.6, "mh": 0.9, "fov": 40.0, "sy": 1.0}, {"t": "s1+0.8", "az": 96.0, "d": 6.5, "h": -0.3, "mh": 0.9, "fov": 38.0, "sy": 1.0}, {"t": "c1", "az": 70.0, "d": 5.5, "h": 0.4, "mh": 0.9, "fov": 40.0, "sy": 1.0}, {"t": "fin", "az": 40.0, "d": 4.6, "h": 0.4, "mh": 1.05, "fov": 42.0, "sy": 1.0}],
+		{"lado": -1.0, "desde": "s1+0.4", "hasta": "c1+1.2", "guarda": false}]],
+	"gz_triple_cork_lat": ["?", "_gran", ["truco_triple_cork@azoteas_centro",
+		[{"t": "s1-0.5", "az": 112.0, "d": 7.5, "h": 0.6, "mh": 0.9, "fov": 40.0, "sy": 1.0}, {"t": "s1+0.8", "az": 96.0, "d": 6.5, "h": -0.3, "mh": 0.9, "fov": 38.0, "sy": 1.0}, {"t": "c1", "az": 70.0, "d": 5.5, "h": 0.4, "mh": 0.9, "fov": 40.0, "sy": 1.0}, {"t": "fin", "az": 40.0, "d": 4.6, "h": 0.4, "mh": 1.05, "fov": 42.0, "sy": 1.0}],
+		{"lado": 1.0, "desde": "s1-0.5", "hasta": "c1+1.2", "guarda": false}]],
+	"gz_doble_cork_lat2": ["?", "_gran", ["truco_doble_cork@azoteas_centro",
+		[{"t": "s1-0.5", "az": 112.0, "d": 7.5, "h": 0.6, "mh": 0.9, "fov": 40.0, "sy": 1.0}, {"t": "s1+0.8", "az": 96.0, "d": 6.5, "h": -0.3, "mh": 0.9, "fov": 38.0, "sy": 1.0}, {"t": "c1", "az": 70.0, "d": 5.5, "h": 0.4, "mh": 0.9, "fov": 40.0, "sy": 1.0}, {"t": "fin", "az": 40.0, "d": 4.6, "h": 0.4, "mh": 1.05, "fov": 42.0, "sy": 1.0}],
+		{"lado": -1.0, "desde": "s1-0.5", "hasta": "c1+1.2", "guarda": false}]],
+	"gzs_triple_full_lat": ["?", "_gran", ["truco_triple_full@azoteas_sagrada",
+		[{"t": "s1-0.5", "az": 112.0, "d": 7.5, "h": 0.6, "mh": 0.9, "fov": 40.0, "sy": 1.0}, {"t": "s1+0.8", "az": 96.0, "d": 6.5, "h": -0.3, "mh": 0.9, "fov": 38.0, "sy": 1.0}, {"t": "c1", "az": 70.0, "d": 5.5, "h": 0.4, "mh": 0.9, "fov": 40.0, "sy": 1.0}, {"t": "fin", "az": 40.0, "d": 4.6, "h": 0.4, "mh": 1.05, "fov": 42.0, "sy": 1.0}],
+		{"lado": 1.0, "desde": "s1+0.3", "hasta": "c1-0.1", "guarda": false}]],
+	# cenital: desde muy arriba, a plomo sobre la plaza
+	"g_triple_gainer_cen": ["?", "_gran", ["truco_triple_gainer",
+		[{"t": 0.0, "fija": [15.0, 1.5, 10.0], "mh": 0.9, "zoom": 9.0}, {"t": "c1", "fija": [17.0, 1.5, 9.0], "mh": 0.9, "zoom": 7.0}, {"t": "fin", "fija": [18.0, 1.5, 8.5], "mh": 0.9, "zoom": 6.5}],
+		{"lado": 1.0, "desde": "s1+0.1", "hasta": "c1+0.9", "guarda": false}]],
+	# persecución: detrás y encima, se tira con él
+	"g_doble_cork_seg": ["?", "_gran", ["truco_doble_cork",
+		[{"t": 1.45, "az": 184.0, "d": 3.2, "h": 1.5, "mh": 1.1, "ad": 1.5, "fov": 56.0, "sy": 1.0}, {"t": "s1+0.3", "az": 180.0, "d": 3.6, "h": 2.6, "mh": 0.9, "ad": 1.0, "fov": 60.0, "sy": 1.0},
+		 {"t": "c1-0.2", "az": 176.0, "d": 4.2, "h": 3.4, "mh": 0.9, "ad": 0.6, "fov": 58.0, "sy": 1.0}, {"t": "fin", "az": 168.0, "d": 4.0, "h": 1.6, "mh": 1.0, "ad": 1.5, "fov": 52.0, "sy": 1.0}],
+		{"lado": 1.0, "desde": 1.45, "hasta": "c1+1.0", "guarda": false}]],
+	# --- TOMAS CONTINUAS (v4): varios trucos seguidos sin dejar de correr, la cámara cambia de sitio sin cortar
+	"c_batllo": ["eix", "_toma", ["Casa Batlló", 44.0,
+		[["veloz", 6.4], ["gesto", [Vector2(0, -1)]], ["corre", 26], ["gesto", [Vector2(0.7, -0.7)]], ["corre", 22], ["gesto", [Vector2(0, 1)]], ["corre", 62]],
+		[{"t": "s1-1.2", "az": 28.0, "d": 3.4, "h": 0.22, "mh": 1.2, "fov": 50.0}, {"t": "s1", "az": 60.0, "d": 3.2, "h": 0.3, "mh": 1.3, "fov": 46.0},
+		 {"t": "c1+0.2", "az": 96.0, "d": 3.6, "h": 0.7, "mh": 1.15, "fov": 42.0}, {"t": "s2+0.25", "az": 130.0, "d": 3.3, "h": 0.5, "mh": 1.3, "fov": 44.0},
+		 {"t": "c2+0.3", "az": 100.0, "d": 4.2, "h": 0.9, "mh": 1.2, "fov": 40.0}, {"t": "s3+0.2", "az": 62.0, "d": 3.4, "h": 0.3, "mh": 1.35, "fov": 46.0},
+		 {"t": "fin", "az": 30.0, "d": 4.6, "h": 0.5, "mh": 1.2, "fov": 44.0}],
+		{"desde": "s1-1.2", "hasta": "fin", "lentas": [["s2", 14, 0.35, 34]], "espera": ["Gainer", "Cork", "Webster"]}]],
+	"c_arc": ["arc", "_toma", ["Arc de Triomf", 44.0,
+		[["veloz", 6.4], ["gesto", [Vector2(-1, 0)]], ["corre", 24], ["gesto", [Vector2(0, -1), Vector2(1, 0), Vector2(1, 0), Vector2(1, 0), Vector2(1, 0)]], ["corre", 24], ["gesto", [Vector2(0.7, 0.7)]], ["corre", 62]],
+		[{"t": "s1-1.0", "az": 196.0, "d": 3.0, "h": 0.45, "mh": 1.2, "ad": 1.2, "fov": 52.0}, {"t": "s1+0.2", "az": 130.0, "d": 3.4, "h": 0.4, "mh": 1.3, "fov": 46.0},
+		 {"t": "s2", "az": 88.0, "d": 3.8, "h": 0.3, "mh": 1.3, "fov": 44.0}, {"t": "c2+0.2", "az": 50.0, "d": 3.6, "h": 0.5, "mh": 1.2, "fov": 44.0},
+		 {"t": "s3+0.2", "az": 24.0, "d": 4.2, "h": 0.25, "mh": 1.35, "fov": 46.0}, {"t": "fin", "az": 8.0, "d": 5.5, "h": 0.3, "mh": 1.2, "fov": 42.0}],
+		{"desde": "s1-1.0", "hasta": "fin", "lentas": [["s2", 26, 0.35, 30]], "espera": ["Sideflip", "Piru 540", "Front Full"]}]],
+	"c_sagrada": ["sagrada_f", "_toma", ["Basílica", 46.0,
+		[["veloz", 6.4], ["gesto", [Vector2(0.7, -0.7), Vector2(1, 0)]], ["corre", 34], ["acro", "cadena:roundoff,bhs,double_back"], ["corre", 62]],
+		[{"t": "s1-1.1", "az": 20.0, "d": 4.0, "h": 0.25, "mh": 1.3, "fov": 48.0}, {"t": "s1+0.3", "az": 62.0, "d": 3.4, "h": 0.3, "mh": 1.4, "fov": 46.0},
+		 {"t": "c1+0.3", "az": 100.0, "d": 4.0, "h": 0.5, "mh": 1.2, "fov": 42.0}, {"t": "fin-1.6", "az": 92.0, "d": 4.6, "h": 0.3, "mh": 1.3, "fov": 44.0},
+		 {"t": "fin", "az": 60.0, "d": 4.2, "h": 0.3, "mh": 1.3, "fov": 44.0}],
+		{"desde": "s1-1.1", "hasta": "fin", "lentas": [["s1", 20, 0.35, 34]], "espera": ["Cork 720", "Round-off", "Double Backflip"]}]],
+	"c_forum": ["forum", "_toma", ["Pèrgola", 44.0,
+		[["veloz", 6.4], ["gesto", [Vector2(0, -1), Vector2(1, 0)]], ["corre", 24], ["gesto", [Vector2(0.7, -0.7), Vector2(1, 0)]], ["corre", 26], ["gesto", [Vector2(0, -1), Vector2.ZERO]], ["corre", 62]],
+		[{"t": "s1-1.0", "az": 100.0, "d": 5.5, "h": 1.6, "mh": 1.1, "fov": 40.0}, {"t": "s1+0.2", "az": 80.0, "d": 3.6, "h": 0.3, "mh": 1.3, "fov": 44.0},
+		 {"t": "s2+0.2", "az": 40.0, "d": 3.8, "h": 0.3, "mh": 1.3, "fov": 46.0}, {"t": "c2+0.3", "az": 80.0, "d": 4.4, "h": 0.6, "mh": 1.2, "fov": 42.0},
+		 {"t": "s3+0.2", "az": 120.0, "d": 3.6, "h": 0.35, "mh": 1.3, "fov": 46.0}, {"t": "fin", "az": 150.0, "d": 4.0, "h": 0.8, "mh": 1.2, "ad": 1.5, "fov": 46.0}],
+		{"desde": "s1-1.0", "hasta": "fin", "espera": ["Cheat Gainer", "Cork 720", "Piru"]}]],
+	"c_venecianes": ["mj", "_toma", ["Torres Venecianes", 40.0,
+		[["veloz", 6.4], ["gesto", [Vector2(0, 1)]], ["corre", 26], ["gesto", [Vector2(0, -1)]], ["corre", 22], ["gesto", [Vector2(0.7, -0.7)]], ["corre", 62]],
+		[{"t": "s1-1.0", "az": 40.0, "d": 4.4, "h": 0.25, "mh": 1.3, "fov": 46.0}, {"t": "s1+0.3", "az": 75.0, "d": 3.6, "h": 0.3, "mh": 1.4, "fov": 46.0},
+		 {"t": "c1+0.3", "az": 110.0, "d": 3.8, "h": 0.5, "mh": 1.2, "fov": 44.0}, {"t": "s2+0.2", "az": 96.0, "d": 3.4, "h": 0.3, "mh": 1.35, "fov": 46.0},
+		 {"t": "s3", "az": 70.0, "d": 3.6, "h": 0.3, "mh": 1.3, "fov": 46.0}, {"t": "fin", "az": 30.0, "d": 4.6, "h": 0.4, "mh": 1.2, "fov": 44.0}],
+		{"desde": "s1-1.0", "hasta": "fin", "espera": ["Webster", "Gainer", "Cork"]}]],
 	"prueba": ["sagrada_f", "_prueba", ["Basílica"]],
 	"retrato": ["centro", "_retrato", ["Catedral"]],
 	"arranque": ["arc", "_arranque", ["Arc de Triomf"]],
@@ -308,7 +449,7 @@ func gesto(gestos: Array) -> void:
 		await f(9)
 		m_kick = true
 	for si in range(1, gestos.size()):
-		await f(10)
+		await f(10 if gestos.size() <= 2 else 6)
 		var dv: Vector2 = gestos[si]
 		if dv == Vector2.ZERO:
 			m_kick = true
@@ -358,6 +499,21 @@ func _guarda(pos: Vector3, mira: Vector3) -> Vector3:
 		pos.y = maxf(pos.y, (s.position as Vector3).y + 0.3)
 	return pos
 
+## Nadie se planta delante del objetivo: el vecino que vaya a taparlo se retira antes de entrar en cuadro
+func _despeja(cam: Vector3, mira: Vector3) -> void:
+	if run.gente == null:
+		return
+	var eje := (mira - cam)
+	var largo := eje.length()
+	eje /= maxf(largo, 0.01)
+	for a: Dictionary in run.gente.L.duplicate():
+		var q: Vector3 = a.p
+		var d := q + Vector3.UP * 0.9 - cam
+		var s := clampf(d.dot(eje), 0.0, largo)
+		var fuera := (d - eje * s).length()
+		if d.length() < 7.0 or (fuera < 1.6 and s < largo - 1.5) or q.distance_to(pl.global_position) < 2.2:
+			run.gente._quita(a)
+
 func _suena() -> void:
 	var v := Vector3(pl.velocity.x, 0, pl.velocity.z).length()
 	if pl.state == S.GROUND and v > 1.0:
@@ -372,10 +528,22 @@ func _suena() -> void:
 		ev.append([snappedf(tt, 0.001), "aire_ini" if aire else "aire_fin", 0])
 		if aire:
 			ev.append([snappedf(tt, 0.001), "salto", 0])
+			_y_salto = pl.global_position.y
+		elif tt - _golpe_t > 0.4:
+			_golpe_t = tt
+			_golpe_f = clampf((_y_salto - pl.global_position.y) / 6.0 + 0.25, 0.25, 1.6)
+	var vuela: bool = pl.state in [S.AIR, S.SKILL] and not pl.is_on_floor()
+	if vuela != _vuela:
+		_vuela = vuela
+		if hitos.is_empty() or tt - float(hitos[-1][0]) > 0.12 or String(hitos[-1][1]) != ("s" if vuela else "c"):
+			hitos.append([tt, "s" if vuela else "c"])
+			if _ensayo:
+				var rel := pl.global_position - _d_sitio
+				print("  HITO ", "s" if vuela else "c", " t=", snappedf(tt, 0.01), " adelante ", snappedf(rel.dot(_d_rumbo), 0.1), " lado ", snappedf(rel.dot(_d_lado), 0.1), " alto ", snappedf(rel.y, 0.1))
 
 ## Rueda hasta que el piloto acabe (más una cola) o hasta `tope` segundos de vídeo
 func rueda(tope: float, cola := 0.5) -> void:
-	if not seco and n == 0:                         # un fotograma de calentamiento, que no se guarda
+	if not seco and n == 0 and not _ensayo:         # un fotograma de calentamiento, que no se guarda
 		var c0: Array = _cam.call()
 		ojo.look_at_from_position(c0[0], c0[1], Vector3.UP)
 		ojo.fov = c0[2]
@@ -394,6 +562,9 @@ func rueda(tope: float, cola := 0.5) -> void:
 		run.distrito.reparte(pl.global_position)
 		_ps = _ps.lerp(pl.global_position, 0.22)
 		_suena()
+		_lentas_vive()
+		if tt > _graba_fin:
+			break
 		if k % 30 == 1:
 			for cl in get_tree().root.find_children("*", "CanvasLayer", true, false):
 				(cl as CanvasLayer).visible = false
@@ -404,11 +575,12 @@ func rueda(tope: float, cola := 0.5) -> void:
 			resto -= 1.0 / 60.0
 			if resto <= 0.0:
 				break
-		if k % paso_f == 0:
+		if k % paso_f == 0 and not _ensayo and tt >= _graba_ini:
 			var c: Array = _cam.call()
 			var pos: Vector3 = _guarda(c[0], c[1]) if _guardar else c[0]
 			ojo.look_at_from_position(pos, c[1], Vector3.UP)
 			ojo.fov = c[2]
+			_despeja(pos, c[1])
 			if n % cada == 0 and not seco:
 				RenderingServer.render_loop_enabled = true      # sin GPU: solo se dibuja lo que se guarda (pide --fixed-fps 60)
 				await get_tree().process_frame
@@ -519,6 +691,283 @@ func _truco(trozo: String, nombre: String, gestos: Array, corre: bool, cam: Stri
 	piloto.call()
 	await rueda(tt + 9.0, 0.3)
 	print("PLANO ", nombre, " → ", hechos, " ", "BIEN" if str(hechos).contains(nombre) else "MAL")
+
+# ------------------------------------------------------------------ EL DIRECTOR: una toma continua, la cámara cambia de sitio sin cortar
+
+var hitos: Array = []                   # [segundo, "s" despega | "c" pisa] de esta pasada
+var _vuela := false
+var _ensayo := false                    # pasada sin cámara ni fotogramas: solo para saber cuándo pasa cada cosa
+var _graba_ini := 0.0
+var _graba_fin := 1.0e9
+var _y_salto := 0.0
+var _golpe_t := -9.0
+var _golpe_f := 0.0
+var _lentas: Array = []                 # [hito, fotogramas después, cuánto, fotogramas que dura, hecho]
+var _lenta_k := 0
+var _lenta_a := 1.0
+var _d_claves: Array = []
+var _d_rumbo := Vector3.FORWARD
+var _d_lado := Vector3.RIGHT
+var _d_sitio := Vector3.ZERO
+var _d_y := 0.0
+var _pm := Vector3.ZERO
+
+## "s2-0.4" = 0,4 s antes del segundo despegue · "c1+0.2" = 0,2 s después de la primera recepción · "fin-0.5" · o segundos
+func _cuando(spec: Variant, hs: Array, fin: float) -> float:
+	if spec is float or spec is int:
+		return float(spec)
+	var s := String(spec)
+	var base := fin
+	var resto := ""
+	if s.begins_with("fin"):
+		resto = s.substr(3)
+	else:
+		var i := 1
+		while i < s.length() and s[i].is_valid_int():
+			i += 1
+		var k := int(s.substr(1, i - 1))
+		resto = s.substr(i)
+		var c := 0
+		for h: Array in hs:
+			if String(h[1]) == s.substr(0, 1):
+				c += 1
+				if c == k:
+					base = float(h[0])
+					break
+	return base + (float(resto) if resto != "" else 0.0)
+
+## La cámara lenta entra y sale poco a poco, y se dispara sola tantos fotogramas después de un despegue o una recepción
+func _lentas_vive() -> void:
+	for l: Array in _lentas:
+		if not bool(l[4]) and tt >= _cuando(String(l[0]), hitos, 1.0e9) + float(l[1]) / 60.0:
+			l[4] = true
+			_lenta_k = int(l[3])
+			_lenta_a = float(l[2])
+			ev.append([snappedf(tt, 0.001), "silencio_ini", 0])
+	if _lenta_k > 0:
+		_lenta_k -= 1
+		Engine.time_scale = move_toward(Engine.time_scale, _lenta_a, 0.09)
+		if _lenta_k == 0:
+			ev.append([snappedf(tt, 0.001), "silencio_fin", 0])
+	elif Engine.time_scale < 1.0:
+		Engine.time_scale = move_toward(Engine.time_scale, 1.0, 0.07)
+
+func _herm(cs: Array, i: int, k: String, def: float, u: float) -> float:
+	var a: Dictionary = cs[i]
+	var b: Dictionary = cs[mini(i + 1, cs.size() - 1)]
+	var v0 := float(a.get(k, def))
+	var v1 := float(b.get(k, def))
+	var dt := maxf(float(b._t) - float(a._t), 0.001)
+	var m0 := (v1 - v0) / dt
+	var m1 := m0
+	if i > 0:
+		var z: Dictionary = cs[i - 1]
+		m0 = (v1 - float(z.get(k, def))) / maxf(float(b._t) - float(z._t), 0.001)
+	if i + 2 < cs.size():
+		var y: Dictionary = cs[i + 2]
+		m1 = (float(y.get(k, def)) - v0) / maxf(float(y._t) - float(a._t), 0.001)
+	var u2 := u * u
+	var u3 := u2 * u
+	return (2.0 * u3 - 3.0 * u2 + 1.0) * v0 + (u3 - 2.0 * u2 + u) * dt * m0 + (-2.0 * u3 + 3.0 * u2) * v1 + (u3 - u2) * dt * m1
+
+## Cada clave: {t, az (grados: 0 delante · 90 del lado libre, con el monumento detrás · 180 detrás), d, h, mh, ad, la, fov, sy}
+##             o {t, fija: [adelante, al lado, alto], mh, fov}: la cámara espera clavada en ese punto de la calle
+func _dirige() -> Array:
+	var cs := _d_claves
+	var i := 0
+	while i < cs.size() - 2 and tt > float(cs[i + 1]._t):
+		i += 1
+	var a: Dictionary = cs[i]
+	var b: Dictionary = cs[mini(i + 1, cs.size() - 1)]
+	var u := clampf((tt - float(a._t)) / maxf(float(b._t) - float(a._t), 0.001), 0.0, 1.0)
+	var sy := _herm(cs, i, "sy", 0.35, u)
+	_d_y = lerpf(_d_y, pl.global_position.y, 0.10)
+	var base := Vector3(_ps.x, lerpf(_d_sitio.y, _d_y, sy), _ps.z)
+	_pm = _pm.lerp(pl.global_position, 0.45)
+	var mira := (Vector3(_ps.x, lerpf(_d_y, _ps.y, 0.6), _ps.z) if not (a.has("fija") or b.has("fija")) else _pm) + Vector3.UP * _herm(cs, i, "mh", 1.15, u) + _d_rumbo * _herm(cs, i, "ad", 0.4, u) + _d_lado * _herm(cs, i, "la", 0.0, u)
+	var fov := _herm(cs, i, "fov", 42.0, u)
+	var pos := Vector3.ZERO
+	if a.has("fija") or b.has("fija"):
+		var e := u * u * u * (u * (u * 6.0 - 15.0) + 10.0)
+		pos = _pos_clave(a, base).lerp(_pos_clave(b, base), e)
+	else:
+		var az := deg_to_rad(_herm(cs, i, "az", 90.0, u))
+		pos = base + (_d_rumbo * cos(az) + _d_lado * sin(az)) * _herm(cs, i, "d", 4.0, u) + Vector3.UP * _herm(cs, i, "h", 0.8, u)
+	var zoom := _herm(cs, i, "zoom", 0.0, u)             # teleobjetivo que sigue: el atleta ocupa siempre lo mismo
+	if zoom > 0.0:
+		fov = clampf(rad_to_deg(2.0 * atan(zoom * 0.5 / maxf(pos.distance_to(mira), 0.5))), 7.0, 75.0)
+	var bajo := _rayo(Vector3(pos.x, maxf(pos.y, pl.global_position.y) + 2.5, pos.z), Vector3(pos.x, pos.y - 1.0, pos.z))
+	if not bajo.is_empty():
+		pos.y = maxf(pos.y, (bajo.position as Vector3).y + 0.22)      # nunca por debajo del suelo ni metida en un tejado
+	# pulso de cámara al hombro, muy leve, y sacudida corta cuando cae de alto
+	var dist := pos.distance_to(mira)
+	mira += (ojo.global_transform.basis.x * (sin(tt * 5.3) + 0.6 * sin(tt * 8.9 + 1.0)) + Vector3.UP * (sin(tt * 6.1 + 2.0) + 0.6 * sin(tt * 9.7))) * 0.0035 * dist
+	var g := tt - _golpe_t
+	if g < 0.45:
+		mira += Vector3.UP * sin(g * 55.0) * exp(-g * 9.0) * 0.05 * _golpe_f * dist * 0.25
+	return [pos, mira, fov]
+
+func _pos_clave(c: Dictionary, base: Vector3) -> Vector3:
+	if c.has("fija"):
+		var fj: Array = c.fija
+		return _d_sitio + _d_rumbo * float(fj[0]) + _d_lado * float(fj[1]) + Vector3.UP * float(fj[2])
+	var az := deg_to_rad(float(c.get("az", 90.0)))
+	return base + (_d_rumbo * cos(az) + _d_lado * sin(az)) * float(c.get("d", 4.0)) + Vector3.UP * float(c.get("h", 0.8))
+
+## El piloto de una toma: una lista de actos, uno tras otro, sin soltar la carrera
+##   ["corre", fotogramas] · ["gesto", [toques]] · ["acro", "cadena:roundoff,bhs,flip_back"] · ["salta"] · ["anda", fotogramas]
+func _actua(actos: Array) -> void:
+	for ac: Array in actos:
+		match String(ac[0]):
+			"corre":
+				joystick(true)
+				await f(int(ac[1]))
+			"veloz":                                   # corre hasta ir lanzado
+				joystick(true)
+				for k in 140:
+					await f(1)
+					if k > 30 and pl.speed() > float(ac[1]):
+						break
+			"anda":
+				m_move = Vector2(0, 0.45)
+				m_sprint = false
+				await f(int(ac[1]))
+			"gesto":
+				await gesto(ac[1])
+				joystick(true)
+			"salta":
+				m_jump = true
+				await tierra()
+			"acro":
+				joystick(false)
+				acro.rumbo = _d_rumbo
+				acro.haz([String(ac[1])])
+				await f(2)
+				while not acro.libre():
+					await f(1)
+				pl.camera_yaw = atan2(-_d_rumbo.x, -_d_rumbo.z)
+				joystick(true)
+	_fin = true
+
+## TOMA CONTINUA: se ensaya una vez sin cámara (para saber cuándo despega y cuándo pisa) y se rueda igual con la cámara
+## ya colocada para cada momento. op: desde, hasta (qué trozo se guarda), lentas, espera (nombres), sebas
+func _rueda_toma(sitio: Vector3, rumbo: Vector3, lado: Vector3, lanza: Callable, claves: Array, op: Dictionary) -> void:
+	_d_rumbo = rumbo
+	_d_lado = lado
+	_d_sitio = sitio
+	var h0: Array = []
+	var fin0 := 0.0
+	for pasada in 2:
+		_ensayo = pasada == 0
+		_rec = {}
+		for intento in 6:                                # recién llegado al barrio el juego aún lo recoloca: hasta que se quede en su marca
+			await _ve_a(sitio - Vector3.UP * float(op.get("baja", 0.0)), int(op.get("reposo", 70)), rumbo)
+			if Vector2(pl.global_position.x - sitio.x, pl.global_position.z - sitio.z).length() < 0.6 and pl.state == S.GROUND:
+				break
+			await f(90)
+		joystick(false)
+		hitos = []
+		hechos = []
+		ev = []
+		tt = 0.0
+		_fin = false
+		_vuela = false
+		_golpe_t = -9.0
+		_corr = Vector3.ZERO
+		_tapado = 0
+		_d_y = pl.global_position.y
+		_pm = pl.global_position
+		_guardar = bool(op.get("guarda", true))
+		_lentas = []
+		for l: Array in op.get("lentas", []):
+			_lentas.append([l[0], l[1], l[2], l[3], false])
+		_graba_ini = 0.0
+		_graba_fin = 1.0e9
+		if not _ensayo:
+			_d_claves = []
+			for c: Dictionary in claves:
+				var c2 := c.duplicate()
+				c2["_t"] = _cuando(c.t, h0, fin0)
+				_d_claves.append(c2)
+			_d_claves.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return float(x._t) < float(y._t))
+			_graba_ini = _cuando(op.get("desde", 0.0), h0, fin0)
+			_graba_fin = _cuando(op.get("hasta", "fin"), h0, fin0)
+			_cam = _dirige
+			print("HITOS ensayo ", h0, " fin ", snappedf(fin0, 0.01), " · graba ", snappedf(_graba_ini, 0.01), "–", snappedf(_graba_fin, 0.01))
+		lanza.call()
+		await rueda(60.0, 0.0)
+		Engine.time_scale = 1.0
+		if _ensayo:
+			h0 = hitos.duplicate(true)
+			fin0 = tt
+			print("ENSAYO → ", hechos)
+			if hechos.is_empty() and not (op.get("espera", []) as Array).is_empty():      # recién llegado al barrio aún no obedecía: se ensaya otra vez
+				_fin = false
+				await _ve_a(sitio - Vector3.UP * float(op.get("baja", 0.0)), 120, rumbo)
+				hitos = []
+				tt = 0.0
+				lanza.call()
+				await rueda(60.0, 0.0)
+				h0 = hitos.duplicate(true)
+				fin0 = tt
+				print("ENSAYO (2) → ", hechos)
+	_rec = {}
+	# lo que suena, contado desde el primer fotograma guardado
+	var ev2: Array = []
+	for e: Array in ev:
+		if float(e[0]) >= _graba_ini and float(e[0]) <= _graba_fin:
+			ev2.append([snappedf(float(e[0]) - _graba_ini, 0.001), e[1], e[2]])
+	ev = ev2
+	var ok := true
+	for nombre: String in op.get("espera", []):
+		if not str(hechos).contains(nombre):
+			ok = false
+	print("PLANO toma → ", hechos, " ", "BIEN" if ok and _caidas == 0 else "MAL", "" if hitos.size() == h0.size() else " (¡la toma no ha salido igual que el ensayo!)", " caídas ", _caidas)
+
+## Toma continua junto a un monumento, en una recta llana: varios trucos seguidos sin dejar de correr
+func _toma(trozo: String, carrera: float, actos: Array, claves: Array, op: Dictionary) -> void:
+	if bool(op.get("sebas", false)):
+		await _trae_sebas()
+	var sp: Dictionary = await _prepara_truco(trozo, carrera, true)
+	if sp.is_empty():
+		return
+	Settings.parkour_auto = false
+	await _rueda_toma(sp.sitio, sp.rumbo, -(sp.al as Vector3), func() -> void: _actua(actos), claves, op)
+
+## Toma continua de una receta comprobada (RecetasBcn): salto grande desde una azotea, muro, barra…
+## op.lado: +1 la cámara a la derecha de la marcha · -1 a la izquierda
+func _gran(nombre: String, claves: Array, op: Dictionary) -> void:
+	if bool(op.get("sebas", false)):
+		await _trae_sebas()
+	var r: Dictionary = RecetasBcn.receta(nombre, run, pl)
+	Settings.parkour_auto = bool(r.auto)
+	Settings.rotation_assist = int(r.asiste)
+	for k: String in (r.get("ajustes", {}) as Dictionary):
+		Settings.set(k, r.ajustes[k])
+	var dir: Vector3 = (r.dir as Vector3).normalized()
+	var lado := dir.cross(Vector3.UP).normalized() * float(op.get("lado", 1.0))
+	await _ve_a((r.pos as Vector3) - Vector3.UP * 0.3, 40, dir)
+	_mobiliario(false)
+	if op.has("sol"):
+		var sv: Array = op.sol                            # [de frente/espalda, de lado, alto] respecto a la marcha
+		SOL = (dir * float(sv[0]) + lado * float(sv[1]) + Vector3.UP * float(sv[2])).normalized()
+		(game.sun as DirectionalLight3D).basis = Basis.looking_at(-SOL)
+	else:
+		_pon_sol(r.pos, dir, 8.0, lado)
+	var o2 := op.duplicate()
+	o2["baja"] = 0.3
+	o2["reposo"] = 40
+	if not o2.has("espera"):
+		o2["espera"] = (r.espera as Array).filter(func(e: String) -> bool: return not e.begins_with("~"))
+	var lanza := func() -> void:
+		_rec = RecetasBcn.receta(nombre, run, pl)        # una receta nueva en cada pasada: guarda por dónde va
+		_rec_f = 0
+		var piloto := func() -> void:
+			while not _rec.is_empty() and _rec_f < int(r.frames):
+				await f(1)
+			_fin = true
+		piloto.call()
+	await _rueda_toma(r.pos, dir, lado, lanza, claves, o2)
 
 func _lenta(cuanto: float, dura: float, tras: int) -> void:
 	await f(tras)                                    # cuando ya están dados todos los toques
@@ -742,10 +1191,14 @@ func _prueba(trozo: String) -> void:
 		return
 	Settings.parkour_auto = false
 	_cam = func() -> Array: return [_ps + Vector3(4, 2, 4), _ps, 50.0]
-	for q: Array in [["Backflip", [Vector2(0, -1)], false], ["Frontflip", [Vector2(0, 1)], false], ["Sideflip", [Vector2(1, 0)], false], ["Sideflip", [Vector2(-1, 0)], true],
-			["Aerial", [Vector2(-0.7, 0.7)], false], ["Aerial", [Vector2(-0.7, 0.7)], true], ["Gainer", [Vector2(0, -1)], true], ["Webster", [Vector2(0, 1)], true],
-			["Cheat Gainer", [Vector2(0, -1), Vector2(1, 0)], true], ["Cork", [Vector2(0.7, -0.7)], true], ["Cork 720", [Vector2(-0.7, -0.7), Vector2(-1, 0)], true],
-			["360 Kick", [Vector2.ZERO], false], ["Piru", [Vector2(0, -1), Vector2.ZERO], false], ["Piru", [Vector2(0, -1), Vector2.ZERO], true]]:
+	var B := Vector2(0, -1)
+	var F := Vector2(0, 1)
+	var L := Vector2(1, 0)
+	var CK := Vector2(0.7, -0.7)
+	var FT := Vector2(0.7, 0.7)
+	for q: Array in [["Double Gainer", [B, B], true], ["Double Front", [F, F], true], ["Double Sideflip", [L, L], true], ["Full In", [B, B, L, L], true], ["Double Cork", [CK, CK], true],
+			["Cork 1080", [CK, L, L], true], ["Front Full", [FT], true], ["Rudi", [F, L, L, L], true], ["Piru 540", [B, L, L, L], true], ["Piru", [B, L, L], true],
+			["Double Full", [B, L, L, L, L], true], ["Cork 720", [CK, L], true], ["Sideflip", [Vector2(-1, 0)], true], ["Double Backflip", [B, B], false]]:
 		await _ve_a((sp.sitio as Vector3) + (sp.rumbo as Vector3) * (0.0 if q[2] else 5.0), 40, sp.rumbo)
 		hechos.clear()
 		var caidas0 := _caidas
