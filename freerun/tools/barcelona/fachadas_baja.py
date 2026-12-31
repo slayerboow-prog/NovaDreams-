@@ -6,19 +6,16 @@ S=os.environ.get('TRABAJO','./'); z,la,lo=sys.argv[1],float(sys.argv[2]),float(s
 B=[e for e in json.load(open(S+f'osm/{z}_catastro.json'))['elements'] if 'building' in e['tags']]
 def c(e): g=e.get('geometry') or e['members'][0]['geometry']; return math.hypot((g[0]['lat']-la)*111,(g[0]['lon']-lo)*88)
 R=[]; [R.append(r) for e in sorted(B,key=c) if (r:=e['tags']['ref:catastro'].split('.')[-1]) not in R]
-n=no=0; esp=.35
-for r in R:
-    f=D+r+'.jpg'
-    if os.path.exists(f) or os.path.exists(D+r+'.no'): continue
-    for k in range(6):
+n=no=0; falta=[r for r in R if not os.path.exists(D+r+'.jpg') and not os.path.exists(D+r+'.no')]
+for vuelta in range(4):      # el servicio corta alguna conexión suelta: las que fallan se dejan para la vuelta siguiente
+    luego=[]
+    for r in falta:
         try:
-            b=urllib.request.urlopen(urllib.request.Request('http://ovc.catastro.meh.es/OVCServWeb/OVCWcfLibres/OVCFotoFachada.svc/RecuperarFotoFachadaGet?ReferenciaCatastral='+r,headers={'User-Agent':'map-tool/1.0'}),timeout=30).read()
-            if b[:2]!=b'\xff\xd8': open(D+r+'.no','w').close(); no+=1; break
-            Image.open(io.BytesIO(b)).convert('RGB').resize((640,480),Image.LANCZOS).save(f,quality=82); n+=1; esp=max(.3,esp*.98); break
-        except urllib.error.HTTPError as e:
-            if e.code in(404,400): open(D+r+'.no','w').close(); no+=1; break
-            time.sleep(1+2*k)      # el servicio corta conexiones sueltas: se espera un poco más cada vez
-        except Exception: time.sleep(1+2*k)
-    time.sleep(esp)
-    if (n+no)%50==0: print(time.strftime('%H:%M:%S'),n,'fotos',no,'sin foto de',len(R),'pausa %.2f'%esp,flush=True)
-print('FIN',n,no,len(R))
+            b=urllib.request.urlopen(urllib.request.Request('http://ovc.catastro.meh.es/OVCServWeb/OVCWcfLibres/OVCFotoFachada.svc/RecuperarFotoFachadaGet?ReferenciaCatastral='+r,headers={'User-Agent':'map-tool/1.0'}),timeout=25).read()
+            if b[:2]!=b'\xff\xd8': open(D+r+'.no','w').close(); no+=1
+            else: Image.open(io.BytesIO(b)).convert('RGB').resize((640,480),Image.LANCZOS).save(D+r+'.jpg',quality=82); n+=1
+        except Exception: luego.append(r); time.sleep(1.0)
+        time.sleep(.3)
+        if (n+no)%50==0: print(time.strftime('%H:%M:%S'),n,'fotos',no,'sin foto,',len(luego),'para luego, de',len(falta),flush=True)
+    falta=luego; time.sleep(20)
+print('FIN',n,no,'sin bajar',falta)

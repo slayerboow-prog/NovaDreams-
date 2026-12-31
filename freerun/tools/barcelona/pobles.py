@@ -1,6 +1,7 @@
 """Fachadas de fuera del Eixample. Dato real: planta, número de pisos, tiendas y color de la azotea. El dibujo de la fachada es una estimación con los tipos de casa
 del lugar. CARACTER=poble (pueblo del Vallès: casa entre medianeras, bloques de los sesenta) o costa (casa blanca de una o dos plantas, apartamentos con terraza)."""
 import os, json, math, random, numpy as np
+from shapely.geometry import Point
 P = 3.2; CAR = os.environ.get('CARACTER', '')
 COL = {'poble': [(.93,.88,.77),(.90,.80,.62),(.95,.93,.88),(.86,.72,.55),(.88,.84,.76),(.92,.84,.70),(.83,.77,.68),(.90,.76,.64),(.96,.94,.90),(.84,.80,.74)],
        'costa': [(.97,.96,.93),(.96,.94,.88),(.98,.97,.95),(.95,.89,.76),(.97,.95,.91),(.94,.85,.70),(.96,.96,.96),(.92,.80,.68),(.95,.92,.84),(.86,.90,.92)]}
@@ -10,6 +11,15 @@ BL = None
 def real(v):
     t = BL[v[6]][1] if BL is not None and v[6] >= 0 else v[5]
     return REAL.get(str(t.get('ref:catastro', '')).split('.')[-1][:14])
+def _hex(h, o=None): return o if h == '-' else tuple(int(h[i:i+2], 16)/255 for i in (0, 2, 4))
+FICHA = {}
+if os.environ.get('FICHAS') and os.path.exists(os.environ['FICHAS']):      # fichas hechas mirando la foto de cada edificio
+    for l in open(os.environ['FICHAS']):
+        q = l.strip().split('|')
+        if len(q) == 9: c = _hex(q[3]); FICHA[q[0]] = dict(vanos=q[1], bar=q[2], pared=c, acento=_hex(q[4], c), mat=q[5], bajos=q[6], bajo=_hex(q[7], c), zoc=_hex(q[8]))
+def ficha(v):
+    t = BL[v[6]][1] if BL is not None and v[6] >= 0 else v[5]
+    return FICHA.get(str(t.get('ref:catastro', '')).split('.')[-1][:7])
 def pisos(v): return max(1, round(v[2]/P))
 def clave(v): return (v[6] if v[6] >= 0 else v[7])*7+3
 def tipo(v):      # el uso lo dice el Catastro; si no, una planta enorme y baja es una nave
@@ -17,8 +27,9 @@ def tipo(v):      # el uso lo dice el Catastro; si no, una planta enorme y baja 
     if v[2] < 17 and ('industrial' in str(t.get('uso', ''))+str(t.get('building', '')) or t.get('building') in ('warehouse', 'retail') or v[0].area > 1100 and pisos(v) <= 3): return 'nau'
     return 'casa' if pisos(v) <= 3 else 'bloc'
 def aspecto(v):
-    h = clave(v); c = COL[CAR][h % 10]; r = real(v)
-    if r: return ('rajola', tuple(min(1, q*1.12) for q in r['pared'])) if r['ladrillo'] else ('revoco', tuple(r['pared']))
+    h = clave(v); c = COL[CAR][h % 10]; r = real(v); k = ficha(v)
+    if k: return ('rajola', tuple(min(1, q*1.45+.16) for q in k['pared'])) if k['mat'] == 'b' else ('revoco', k['pared'])
+    if r: return ('rajola', tuple(min(1, q*1.45+.16) for q in r['pared'])) if r['ladrillo'] else ('revoco', tuple(r['pared']))
     if tipo(v) == 'nau': return 'revoco', [(.86,.87,.86),(.78,.81,.83),(.90,.88,.82),(.70,.74,.76)][h % 4]
     return ('rajola', (.93,.80,.70)) if CAR == 'poble' and tipo(v) == 'bloc' and h % 3 == 0 else ('revoco', c)
 def teulada(v, color):
@@ -45,6 +56,8 @@ def fachada(A, v, a, b, u, n, L, y0, yb, top, col, mat, libre, tienda=False):
         for q in (-w/2+.02, w/2-.02): c = m(s+q, d/2); A.caja0('estimado', 'detalle', 'hierro', (c[0], yk+alto+.07, c[1]), (.05, .05, d), u); A.caja0('estimado', 'detalle', 'hierro', (c[0], yk+alto/2+.08, c[1]), (.04, alto, d), u, choca=True, ver=False)
     if v[3] > 0: C(L/2, top-.05, .20, (L+.05, .12, .42), 'teja' if CAR == 'poble' else 'piedra', ch=True)      # alero
     else: C(L/2, top-.10, .11, (L+.05, .18, .24), c_=cl, ch=True)
+    k_ = ficha(v)
+    if k_: return _segun_ficha(A, v, k_, C, Q, ventana, reja, y, y0, yb, top, L, ks, bajo, libre, rn, est, per, m, n, u)
     if tp == 'nau':      # chapa con nervios, portones, franja de luz arriba y zócalo de hormigón; los nervios y los marquesinas dan agarre
         H = top-y0; C(L/2, y0+.55, .05, (L, 1.1, .10), 'piedra', (.74,.73,.70))
         for s in np.arange(.6, L-.3, 1.2): C(s, (y0+1.1+top)/2, .03, (.10, top-y0-1.1, .06), 'pintada', cl)
@@ -108,3 +121,56 @@ def fachada(A, v, a, b, u, n, L, y0, yb, top, col, mat, libre, tienda=False):
     for q0, q1 in sorted(hu)+[(L, L)]:
         if q0-x0 > .15: C((x0+q0)/2, y0+.38, .03, (q0-x0, .80, .06), 'piedra', ZOC[h % 4])
         x0 = max(x0, q1)
+
+def _reparte(p, L, paso):
+    """Los vanos de la ficha son los de la fachada principal: en un paño más corto caben menos, y en uno mucho más largo se repiten."""
+    nn = max(1, round(L/paso)); k = len(p)
+    if nn >= k*.55 and nn <= k*1.7: return p
+    return ''.join(p[int((i+.5)*k/nn) % k] for i in range(nn)) if nn < k else (p*(nn//k+1))[:nn]
+def _segun_ficha(A, v, f, C, Q, ventana, reja, y, y0, yb, top, L, ks, bajo, libre, rn, est, per, m, n, u):
+    est['fachadas con ficha propia'] += 1; ac = f['acento']; cl = f['pared']; d = 1.15 if libre > 4 else .55; mw = 'rajola' if f['mat'] == 'b' else 'revoco'
+    def ante(s, yk, w, dd):      # antepecho según la foto
+        if f['bar'] == 'h': return reja(s, yk+.06, w, dd)
+        if f['bar'] == 'v': C(s, yk+1.0, dd, (w, .05, .06), 'hierro', (.75,.76,.78)); Q(s, yk+.55, dd, w, .82, 'ventana', (.2, .4, .35)); C(s, yk+.55, dd, (w, .85, .05), 'hierro', ch=True, ver=False)
+        elif f['bar'] == 'l':
+            C(s, yk+1.0, dd, (w, .12, .20), 'blanco', ac, ch=True); C(s, yk+.16, dd, (w, .12, .18), 'blanco', ac); C(s, yk+.55, dd, (w, .85, .06), 'blanco', ac, ch=True, ver=False)
+            for q in np.arange(-w/2+.12, w/2-.05, .24): C(s+q, yk+.58, dd, (.11, .74, .11), 'blanco', ac, niv='fino')
+        else: C(s, yk+.55, dd, (w, .95, .10), mw if ac == cl else 'revoco', ac, ch=True)
+        for q in (-w/2+.04, w/2-.04): c = m(s+q, dd/2); A.caja0('estimado', 'detalle', 'revoco' if f['bar'] in 'ml' else 'hierro', (c[0], yk+.55, c[1]), (.07, .9, dd-.05), u, ac if f['bar'] in 'ml' else (.6,.6,.62), choca=True)
+    van = f['vanos'] if f['vanos'] != '-' else 'V'
+    for k in ks:
+        yk = y+k*P; alto_ok = yk-y0 > 3.0
+        if van == 'C' and libre > 2.4 and L > 3.2 and alto_ok:
+            C(L/2, yk, d/2, (L-.12, .18, d), c_=ac, ch=True); ante(L/2, yk, L-.2, d-.05); nb = max(1, round(L/3.9))
+            for i in range(nb):
+                s = L*(i+.5)/nb; ventana(s, yk+.10, 2.3, 2.2, rn.choice((0, 0, .25, .5)))
+                if i: C(L*i/nb, yk+1.45, d/2-.03, (.12, 2.75, d-.1), 'revoco', cl, ch=True)
+            est['balcones'] += 1; continue
+        p = _reparte('V' if van == 'C' else van, L, 3.1); w = L/len(p)
+        for i, q in enumerate(p):
+            s = w*(i+.5); wv = min(w-.35, 2.5); cai = rn.choice((0, .25, .45, .8))
+            if q in 'BA' and libre > 2.4 and alto_ok and wv > 1.1:
+                C(s, yk, d/2, (wv+.2, .17, d), c_=ac, ch=True); ante(s, yk, wv+.16, d-.04); ventana(s, yk+.10, min(wv-.2, 2.1), 2.15, min(cai, .45)); est['balcones'] += 1
+                if q == 'A':
+                    for j in range(7): a0 = math.pi*(j+.5)/7; C(s+math.cos(a0)*wv/2, yk+2.15+math.sin(a0)*.55, d-.06, (.42, .30, .14), 'revoco', ac)
+            elif q == 'M' and alto_ok: C(s, yk+.02, .30, (w-.08, .16, .60), c_=ac, ch=True); C(s, yk+.50, .52, (w-.1, .86, .10), 'revoco', ac, ch=True); Q(s, yk+1.85, .56, w-.2, 1.85, 'ventana', (rn.random(), rn.random(), .8)); C(s, yk+2.88, .30, (w-.08, .16, .62), c_=ac, ch=True); [C(s+g*(w/2-.09), yk+1.85, .5, (.10, 1.9, .14), 'pintada', (.92,.92,.90)) for g in (-1, 1)]; est['miradores'] += 1
+            elif q == 'L':
+                C(s, yk+1.45, .05, (w-.2, 2.5, .08), 'pintada', (.30,.28,.27))
+                for g in np.arange(.35, 2.7, .42): C(s, yk+g, .12, (w-.15, .08, .12), 'revoco', ac, ch=True)
+                for g in np.arange(-w/2+.2, w/2-.1, .42): C(s+g, yk+1.45, .12, (.08, 2.5, .10), 'revoco', ac)
+            else: ventana(s, yk+.95, min(w-.7, 1.45), 1.25, cai); C(s, yk+.88, .12, (min(w-.4, 1.75), .09, .26), c_=(.93,.92,.88), ch=True); est['ventanas'] += 1
+        if f['mat'] == 'z':      # azulejo a cuadros: hiladas alternas en relieve corto
+            for g in np.arange(.2, P-.1, .55): C(L/2, yk+g, .012, (L-.05, .06, .02), 'pintada', (.93,.93,.95))
+    if not bajo: return
+    H = min(P-.05, top-y0-.1); C(L/2, y0+H/2, .02, (L, H, .05), 'revoco', f['bajo'])
+    p = _reparte(f['bajos'], L, 2.7); w = L/len(p)
+    if f['zoc']: C(L/2, y0+.45, .05, (L, .90, .05), 'piedra', f['zoc'])
+    for i, q in enumerate(p):
+        s = w*(i+.5); wv = min(w-.3, 3.0)
+        if q == 'P': g = min(1.15, wv); C(s, y0+1.12, .08, (g, 2.24, .06), 'madera_v' if rn.random() < .5 else 'pintada', per); C(s, y0+2.36, .09, (g+.3, .16, .14), c_=(.93,.92,.88), ch=True); est['portales'] += 1
+        elif q == 'G': Q(s, y0+1.22, .08, wv, 2.42, 'persianeta', (.70,.71,.72) if rn.random() < .7 else (.50,.42,.36), uv=(0, 0, 2, 2.4)); C(s, y0+2.52, .10, (wv+.15, .16, .18), c_=(.93,.92,.88), ch=True); est['garajes'] += 1
+        elif q == 'T':
+            Q(s, y0+1.28, .08, wv, 2.2, 'aparador', ((2+4*rn.randrange(9)+.5)/40, rn.random(), wv/3.2)); C(s, y0+2.66, .13, (wv+.2, .50, .16), 'pintada', per, ch=True); ti = 16; c = m(s, .22); near = A.COMT.query_nearest(Point(m(s, 1)), max_distance=14) if A.COMT is not None else []
+            if len(near): ti = A.COMK[near[0]]; A.cuadro('estimado', 'detalleuv', 'rotulo', (c[0], y0+2.66, c[1]), min(wv, 2.0), min(wv, 2.0)/4, u, n, (1, 1, 1), ((ti % 2)*.5, (ti//2)*.0625, (ti % 2)*.5+.5, (ti//2)*.0625+.0625)); est['tiendas con tipo real'] += 1
+            est['tiendas'] += 1
+        else: ventana(s, y0+1.0, min(wv, 1.5), 1.25, rn.choice((0, .4, .8))); Q(s, y0+1.62, .16, min(wv, 1.5)+.1, 1.35, 'reixa', (.12,.12,.13)); C(s, y0+.94, .14, (min(wv, 1.5)+.25, .09, .26), c_=(.93,.92,.88), ch=True)

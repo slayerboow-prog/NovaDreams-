@@ -30,7 +30,7 @@ void fragment() {
 		vec2 ju2 = smoothstep(vec2(0.485) - px5, vec2(0.495), f); float ju = max(ju2.x, ju2.y) * (1.0 - smoothstep(0.15, 0.5, max(px5.x, px5.y)));
 		if (tipo == 6) { vec2 f9 = abs(fract(g * 3.0) - 0.5); vec2 p9 = clamp(fwidth(g) * 3.0, vec2(0.0), vec2(0.5)); vec2 j9 = smoothstep(vec2(0.40) - p9, vec2(0.47), f9); ju = max(ju, 0.55 * max(j9.x, j9.y) * (1.0 - smoothstep(0.12, 0.4, max(p9.x, p9.y)))); }
 		c *= (0.93 + 0.14 * fract(sin(dot(floor(g), vec2(12.9898, 78.233))) * 43758.5)) * (1.0 - 0.32 * ju); hueco = max(hueco * 0.3, ju);
-		if (tipo == 5) { vec2 gb = abs(fract(wp.xz / 7.0) - 0.5); float pb = clamp(fwidth(wp.x / 7.0) + fwidth(wp.z / 7.0), 0.0, 0.5); c = mix(c, c * vec3(0.60, 0.60, 0.62), smoothstep(0.466 - pb, 0.472 + pb, max(gb.x, gb.y)) * (1.0 - smoothstep(0.12, 0.5, pb))); }
+		if (tipo == 5) { vec2 gb = abs(fract(wp.xz / 7.0) - 0.5); float pb = clamp(fwidth(wp.x / 7.0) + fwidth(wp.z / 7.0), 0.0, 0.5); c = mix(c, c * vec3(0.84, 0.84, 0.85), smoothstep(0.466 - pb, 0.472 + pb, max(gb.x, gb.y)) * (1.0 - smoothstep(0.12, 0.5, pb))); }
 	}
 	if (tipo == 0) {                 // aceras anchas: encintado de granito cada 4,2 m y paños con distinto tono, para que de lejos se lea el dibujo
 		vec2 gb = wp.xz / 4.2; vec2 fb = abs(fract(gb) - 0.5); float pb = clamp(fwidth(gb.x) + fwidth(gb.y), 0.0, 0.5); float ci = smoothstep(0.455 - pb, 0.462 + pb, max(fb.x, fb.y)) * (1.0 - smoothstep(0.10, 0.5, pb));
@@ -82,6 +82,6 @@ void fragment() {
 	ALBEDO = c * mix(1.0, ao, 0.5); AO = clamp(ao * cielo_suelo(wp), 0.0, 1.0); AO_LIGHT_AFFECT = 0.2; ROUGHNESS = mix(clamp(n.z * 0.75, 0.35, 0.9), 0.07 + 0.16 * smoothstep(3.0, 30.0, d), agua); SPECULAR = mix(0.5, 0.06, tapa) * moja; v_f0 = 0.16 * SPECULAR * SPECULAR;
 	if (sol_fijo > 0.5) { vec2 so = enm ? sol_q(qm, max(hm, 0.0)) : vec2(1.0); v_sol = so.x; AO *= mix(0.55, 1.0, so.y); } else { v_sol = 1.0; }
 	NORMAL = normalize((VIEW_MATRIX * vec4(N, 0.0)).xyz);
-	AO = max(AO, 0.52);      // acera a la sombra, no negra
+	AO = max(AO, tipo >= 5 ? 0.85 : 0.52);      // acera a la sombra, no negra
 	EMISSION = c * li * 1.25 + re * (fr * 1.7 + 0.05) * moja + vec3(0.045, 0.040, 0.050) * tapa * fr * moja + li * fr * 0.25 * tapa * moja;
 }

@@ -1,0 +1,7 @@
+Ficha de fachada, una línea por edificio, mirada en su foto oficial:
+ref7 | vanos de las plantas altas | barandilla | color pared | color balcones/acento | material | bajos | color bajos | color zócalo
+vanos: B balcón  V ventana  M mirador acristalado  L celosía  A balcón bajo arco ; una C sola = terraza corrida de lado a lado
+barandilla: h hierro  m obra  v vidrio  l balaustres
+material: r enfoscado  b ladrillo visto  z azulejo a cuadros
+bajos: P puerta  G garaje/persiana  T tienda  R ventana con reja
+colores en hex; - = como la pared / sin zócalo

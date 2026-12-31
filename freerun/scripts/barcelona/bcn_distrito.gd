@@ -214,8 +214,9 @@ static func _especial(n: String) -> Material:
 			return a
 		"ventana": return _sombreador("ventana")
 		"aparador": return _sombreador("aparador", {"ruido": ruido})
-		"panot": return _sombreador("suelo", {"ruido": ruido, "tipo": {"costa": 5, "poble": 6}.get(caracter, 0), "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.112, 0.109, 0.104) if caracter == "costa" else Vector3(0.105, 0.102, 0.097) if caracter == "poble" else Vector3(0.150, 0.146, 0.140) if ensanche else Vector3(0.27, 0.26, 0.245), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})
+		"panot": return _sombreador("suelo", {"ruido": ruido, "tipo": {"costa": 5, "poble": 6}.get(caracter, 0), "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.150, 0.146, 0.139) if caracter == "costa" else Vector3(0.105, 0.102, 0.097) if caracter == "poble" else Vector3(0.150, 0.146, 0.140) if ensanche else Vector3(0.27, 0.26, 0.245), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})
 		"ones": return _sombreador("suelo", {"ruido": ruido, "tipo": 3, "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.27, 0.26, 0.245), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})
+		"vorera": return _sombreador("suelo", {"ruido": ruido, "tipo": 6, "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.175, 0.112, 0.094), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})      # acera rojiza de Torrevieja
 		"gaudi": return _sombreador("suelo", {"ruido": ruido, "tipo": 4, "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.150, 0.157, 0.156), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})
 		"llamborda": return _sombreador("suelo", {"ruido": ruido, "tipo": 1, "ta": load(FOTO + "adoquin_c.jpg"), "na": load(FOTO + "adoquin_n.png"), "tinte": Vector3(0.215, 0.205, 0.19), "escala": 0.4, "media": Vector3(0.216, 0.194, 0.160), "pasos": 3 if Settings.is_mobile() else 7})
 		"suelo": return _sombreador("suelo", {"ruido": ruido, "tipo": 2, "ta": load(FOTO + "asfalto_c.jpg"), "na": load(FOTO + "asfalto_n.png"), "tinte": Vector3(0.072, 0.073, 0.077) if ensanche else Vector3(0.055, 0.056, 0.060), "escala": 0.33, "media": Vector3(0.0715, 0.0695, 0.0615), "pasos": 3 if Settings.is_mobile() else 7})
@@ -360,6 +361,7 @@ func monta(quien: Node3D) -> void:
 				if CERCA.has(nom):
 					pieza(nom + "_l")
 	_limites()
+	_planta_copas()
 
 ## El suelo que rodea el mapa iba a -9 m fijos: donde la calle del borde es más baja quedaba por encima, como una losa. Se hunde hasta debajo de ella.
 func _baja_contorno(fo: Node3D) -> void:
@@ -525,7 +527,7 @@ func _oculta(raiz: Node) -> void:
 		for i in mi.mesh.get_surface_count():
 			var a := mi.mesh.surface_get_arrays(i)
 			var m := mi.mesh.surface_get_material(i)
-			if m and m.resource_name in ["losa", "suelo", "asfalto", "cesped", "arena", "panot", "gaudi"]:
+			if m and m.resource_name in ["losa", "suelo", "asfalto", "cesped", "arena", "panot", "gaudi", "vorera"]:
 				continue
 			var o := v.size()
 			v.append_array(a[Mesh.ARRAY_VERTEX])
@@ -608,6 +610,75 @@ func _fdet(k: Vector2i) -> String:
 	return f
 
 ## Reparte sectores alrededor de p. ya: todo de golpe (al entrar o al reaparecer lejos)
+## Los árboles vistos de lejos: un bulto de pocas caras por sector, que se esconde cuando está puesto el detalle de ese sector. Sin esto la calle y el
+## paseo se quedaban pelados a partir de 80 m.
+var _copas := {}
+
+func _planta_copas() -> void:
+	var por := {}
+	for t: Array in man.get("copas", []):
+		var q := [Vector2i(floori(t[0] / float(man.sector_m)), floori(t[2] / float(man.sector_m))), int(t[4])]
+		if not por.has(q):
+			por[q] = []
+		por[q].append(t)
+	var formas := [_copa(true), _copa(false)]
+	for q: Array in por:
+		var l: Array = por[q]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = formas[0 if q[1] == 0 else 1]
+		mm.instance_count = l.size()
+		var c := _centro(q[0])
+		for i in l.size():
+			var e: float = float(l[i][3]) * (0.45 if q[1] == 2 else 1.0)
+			mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, float(i) * 1.7).scaled(Vector3.ONE * e), Vector3(l[i][0], l[i][1], l[i][2]) - c))
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.position = c
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visibility_range_end = 260.0 if _movil else 520.0
+		add_child(mi)
+		if not _copas.has(q[0]):
+			_copas[q[0]] = []
+		_copas[q[0]].append(mi)
+
+func _copa(palmera: bool) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tronco := Color(0.20, 0.16, 0.12)
+	var h := 7.2 if palmera else 4.2
+	for k in 3:
+		var a := Vector3(0.16, 0, 0).rotated(Vector3.UP, k * TAU / 3.0)
+		var b := Vector3(0.16, 0, 0).rotated(Vector3.UP, (k + 1) * TAU / 3.0)
+		for v: Vector3 in [a, b + Vector3.UP * h, b, a, a + Vector3.UP * h, b + Vector3.UP * h]:
+			st.set_color(tronco)
+			st.add_vertex(v)
+	if palmera:
+		for k in 11:
+			var d := Vector3.RIGHT.rotated(Vector3.UP, k * 2.4)
+			var w := d.cross(Vector3.UP) * 0.42
+			var u := 0.9 - 0.16 * (k % 5)
+			var o := Vector3.UP * h
+			var m := o + d * 1.5 + Vector3.UP * u
+			st.set_color(Color(0.13, 0.20, 0.08) * (0.8 + 0.08 * (k % 4)))
+			for v: Vector3 in [o, m + w, m - w, m - w, m + w, o + d * 2.7 + Vector3.UP * (u - 1.35)]:
+				st.add_vertex(v)
+	else:
+		for k in 6:
+			for s: float in [-1.0, 1.0]:
+				var a := Vector3(2.0, 0, 0).rotated(Vector3.UP, k * TAU / 6.0)
+				var b := Vector3(2.0, 0, 0).rotated(Vector3.UP, (k + 1) * TAU / 6.0)
+				st.set_color(Color(0.09, 0.15, 0.05) if s < 0 else Color(0.15, 0.23, 0.08))
+				for v: Vector3 in [a, b, Vector3.UP * 1.75 * s]:
+					st.add_vertex(v + Vector3.UP * (h + 1.2))
+	st.generate_normals()
+	var mt := StandardMaterial3D.new()
+	mt.vertex_color_use_as_albedo = true
+	mt.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mt.roughness = 1.0
+	st.set_material(mt)
+	return st.commit()
+
 func reparte(p: Vector3, ya := false) -> void:
 	if ya:
 		_espera = Engine.get_physics_frames() + 20     # reaparición lejos: el atleta tarda en llegar y no hay que soltar lo recién pedido
@@ -648,6 +719,9 @@ func reparte(p: Vector3, ya := false) -> void:
 				detalle[k].queue_free()
 				quitado.emit(k)
 			detalle.erase(k)
+	for k: Vector2i in _copas:
+		for mi: Node3D in _copas[k]:
+			mi.visible = not detalle.has(k)
 	for k in _pide.keys():
 		var q: Dictionary = _pide[k]
 		if q.tarea >= 0:                          # con hilos: se abre fuera del juego

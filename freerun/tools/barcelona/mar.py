@@ -79,7 +79,7 @@ def monta(D, s):
         if len(ns) == 2: lam.append(Polygon([P[i], P[i]+ns[0]*R, P[i]+(ns[0]+ns[1])*R, P[i]+ns[1]*R]).convex_hull)
     s.lamina = unary_union([shapely.set_precision(g, .01) for g in lam]); pieza('real', 'base', 'aigua', s.lamina, lambda x, z: np.full(len(x), NIV), choca=False, k=FK)
     # muros de muelle donde la orilla no es playa; en costa abierta, además, escollera y roca por la que se puede trepar y salir del agua
-    bor = []; CAR = getattr(D, 'CAR', ''); rr = np.random.default_rng(5)
+    bor = []; CAR = getattr(D, 'CAR', ''); rr = np.random.default_rng(5); import costa as COSTA, random; RN_ = random.Random(6)
     mue = unary_union([g for e in D.E if e.get('tags', {}).get('man_made') in ('pier', 'quay') or e.get('tags', {}).get('leisure') == 'marina' for g in ([D.xz(q).buffer(9) for q in D.polys(e)] if e['type'] != 'node' and (e['type'] == 'relation' or e['geometry'][0] == e['geometry'][-1]) else [D.xz(LineString([D.plano(p['lat'], p['lon']) for p in e['geometry']])).buffer(9)] if e['type'] == 'way' else [])]) if CAR == 'costa' else Polygon()
     for q in piezas(AG, 5):
         for r in D.anillos(q):
@@ -95,7 +95,7 @@ def monta(D, s):
                     if CAR == 'costa' and mue.distance(Point(c)) > 0:
                         al = max(.5, min(ya, yb)-NIV)
                         for f_ in range(3):
-                            for t_ in np.arange(.5, L0/m, 1.7-.2*f_): r_ = float(rr.uniform(.75, 1.35)); w_ = A_+u*(t_+rr.uniform(-.3, .3))+n*(.35+f_*1.25+rr.uniform(-.2, .3)); g_ = float(rr.uniform(.84, 1.08)); h_ = al*(1.02-.42*f_)+rr.uniform(-.25, .2); D.prisma('estimado', 'detalle', 'piedra', (w_[0], NIV-1.2, w_[1]), r_, r_*float(rr.uniform(.45, .75)), 1.2+max(.15, h_), int(rr.integers(5, 8)), (.86*g_, .74*g_, .58*g_), choca=True); est['rocas de la orilla'] += 1
+                            for t_ in np.arange(.5, L0/m, 1.7-.2*f_): r_ = float(rr.uniform(.75, 1.3)); w_ = A_+u*(t_+rr.uniform(-.3, .3))+n*(.35+f_*1.25+rr.uniform(-.2, .3)); h_ = al*(1.02-.42*f_)+rr.uniform(-.25, .2); COSTA.roca(D, float(w_[0]), float(w_[1]), NIV-1.2, r_, 1.3+max(.15, float(h_)), RN_); est['rocas de la orilla'] += 1
                     est['metros de muelle'] += int(round(L0/m)); bor.append((c, n, min(ya, yb), u))
     # pantalanes: tablas a 85 cm del agua
     pan = []

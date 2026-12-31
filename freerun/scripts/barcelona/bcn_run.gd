@@ -267,7 +267,7 @@ static func ambiente() -> Environment:
 	e.sky = sk
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color(0.62, 0.60, 0.76) if n else Color(0.83, 0.79, 0.77) if BcnDistrito.sol_fijo else Color(0.80, 0.79, 0.80)
-	e.ambient_light_energy = 0.62 if n else 1.6 if BcnDistrito.sol_fijo else 1.6      # con sombras de verdad en el móvil, lo que queda a la sombra necesita la luz del cielo
+	e.ambient_light_energy = 0.62 if n else 2.9 if BcnDistrito.caracter != "" else 1.6      # con sombras de verdad en el móvil, lo que queda a la sombra necesita la luz del cielo
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
 	e.tonemap_exposure = 1.18 if n else 0.96
