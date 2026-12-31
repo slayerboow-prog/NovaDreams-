@@ -8,23 +8,19 @@ const S := PlayerController.State
 ## plano → [barrio, función, argumentos]
 const PLANOS := {
 	"aereo_sagrada": ["sagrada_f", "_aereo", ["Basílica", 1.25, 0.62, 0.20, 2.0, 0.35, 5.0]],
-	"aereo_catedral": ["", "_aereo", ["Catedral", 1.5, 0.95, 0.42, -1.1, -0.30, 4.5]],
+	"aereo_catedral": ["centro", "_aereo", ["Catedral", 1.5, 0.95, 0.42, -1.1, -0.30, 4.5]],
 	"aereo_arc": ["arc", "_aereo", ["Arc de Triomf", 2.3, 1.5, 0.75, 0.4, 0.28, 4.0]],
 	"aereo_forum": ["forum", "_aereo", ["Pèrgola", 2.4, 1.6, 0.9, 2.6, 0.30, 4.0]],
-	"t_frontflip": ["macba", "_truco", ["Museu d'Art", "Frontflip", [Vector2(0, 1)], false, "orbita"]],
-	"t_backflip": ["rambla", "_truco", ["Campanar", "Backflip", [Vector2(0, -1)], false, "bajo"]],
-	"t_sideflip": ["arc", "_truco", ["Arc de Triomf", "Sideflip", [Vector2(-1, 0)], true, "lateral"]],
-	"t_aerial": ["", "_truco", ["Catedral", "Aerial", [Vector2(-0.7, 0.7)], true, "lateral"]],
-	"t_gainer": ["sagrada_f", "_truco", ["Basílica", "Gainer", [Vector2(0, -1)], true, "grua"]],
-	"t_webster": ["forum", "_truco", ["Pèrgola", "Webster", [Vector2(0, 1)], true, "trasera"]],
-	"t_cork": ["arc", "_truco", ["Arc de Triomf", "Cork", [Vector2(0.7, -0.7)], true, "bajo"]],
+	"t_gainer": ["eix", "_truco", ["Casa Batlló", "Gainer", [Vector2(0, -1)], true, "heroica"]],
+	"t_webster": ["mj", "_truco", ["Palau Nacional", "Webster", [Vector2(0, 1)], true, "frente"]],
+	"t_sideflip": ["arc", "_truco", ["Arc de Triomf", "Sideflip", [Vector2(-1, 0)], true, "vuelta"]],
+	"t_cork": ["centro", "_truco", ["Catedral", "Cork", [Vector2(0.7, -0.7)], true, "frente"]],
 	"t_cork720": ["sagrada_f", "_truco", ["Basílica", "Cork 720", [Vector2(-0.7, -0.7), Vector2(-1, 0)], true, "lenta"]],
-	"t_cheat": ["macba", "_truco", ["Museu d'Art", "Cheat Gainer", [Vector2(0, -1), Vector2(1, 0)], true, "lateral"]],
-	"t_piru": ["", "_truco", ["Catedral", "Piru", [Vector2(0, -1), Vector2.ZERO], true, "orbita"]],
-	"t_360": ["rambla", "_truco", ["Campanar", "360 Kick", [Vector2.ZERO], false, "lateral"]],
+	"t_cheat": ["eix", "_truco", ["Casa Batlló", "Cheat Gainer", [Vector2(0, -1), Vector2(1, 0)], true, "vuelta"]],
+	"t_piru": ["mj", "_truco", ["Font de la Plaça", "Piru", [Vector2(0, -1), Vector2.ZERO], true, "heroica"]],
 	"t_cadena": ["forum", "_cadena", ["Pèrgola"]],
 	"prueba": ["sagrada_f", "_prueba", ["Basílica"]],
-	"retrato": ["", "_retrato", ["Catedral"]],
+	"retrato": ["centro", "_retrato", ["Catedral"]],
 	"arranque": ["arc", "_arranque", ["Arc de Triomf"]],
 	"pareja_lateral": ["arc", "_pareja", ["Arc de Triomf", "lateral"]],
 	"pareja_frontal": ["forum", "_pareja", ["Pèrgola", "frontal"]],
@@ -62,6 +58,7 @@ var ojo: Camera3D
 var out := ""
 var cada := 1
 var seco := false                       # --seco: ensayo sin dibujar (se puede en headless)
+var paso_f := 1                         # 1: 60 fotogramas por segundo (lo normal) · 2: 30 (--fps=30)
 var n := 0
 var tt := 0.0                           # segundos de vídeo rodados
 var ev: Array = []                      # [t, tipo, valor]: lo que suena
@@ -176,6 +173,8 @@ func _explanada(m: Dictionary, carrera: float) -> Dictionary:
 			if r.is_empty() or (r.normal as Vector3).y < 0.9:
 				continue
 			var c: Vector3 = r.position
+			if absf(c.y - lugar.y) > 3.5:
+				continue                                   # a pie de calle: nada de tejados ni terrazas del propio monumento
 			var se_ve := _ve(c + Vector3.UP * 1.6, lugar + Vector3.UP * (float(m.alto) + 2.0))
 			var al := lugar - c
 			al.y = 0.0
@@ -405,7 +404,7 @@ func rueda(tope: float, cola := 0.5) -> void:
 			resto -= 1.0 / 60.0
 			if resto <= 0.0:
 				break
-		if k % 2 == 0:
+		if k % paso_f == 0:
 			var c: Array = _cam.call()
 			var pos: Vector3 = _guarda(c[0], c[1]) if _guardar else c[0]
 			ojo.look_at_from_position(pos, c[1], Vector3.UP)
@@ -460,6 +459,20 @@ func _estilo(como: String, sp: Dictionary, corre: bool) -> void:
 			_cam = func() -> Array:
 				var an := 0.5 + (tt - t0) * 0.55
 				return [_ps + (lado * cos(an) + rumbo * sin(an)) * minf(3.9, hueco) + Vector3.UP * (0.8 + 0.25 * sin(an)), _ps + Vector3.UP * 1.1, 40.0]
+		"heroica":
+			# baja y pegada, por delante: el atleta crece en cuadro con el monumento detrás
+			_cam = func() -> Array:
+				return [_ps + lado * minf(3.1, hueco) + rumbo * 2.2 + Vector3.UP * 0.28, _ps + Vector3.UP * 1.25 - lado * 2.0, 52.0]
+		"frente":
+			# espera en el suelo y él viene de frente: el truco le pasa por encima
+			var espera := sitio + rumbo * 13.5 + lado * 0.9 + Vector3.UP * 0.25
+			_cam = func() -> Array:
+				return [espera, pl.global_position + Vector3.UP * 1.3, 50.0]
+		"vuelta":
+			# travelling que lo adelanta girando a su alrededor mientras corre y gira
+			_cam = func() -> Array:
+				var an := -0.9 + (tt - t0) * 0.7
+				return [_ps + (lado * cos(an) + rumbo * sin(an)) * minf(3.4, hueco) + Vector3.UP * (0.45 + 0.35 * sin(an * 0.7 + 1.0)), _ps + Vector3.UP * 1.2, 46.0]
 		"grua", "lenta":
 			_cam = func() -> Array:
 				var u := clampf((tt - t0) / 3.2, 0.0, 1.0)
@@ -498,11 +511,11 @@ func _truco(trozo: String, nombre: String, gestos: Array, corre: bool, cam: Stri
 		if cam == "lenta":                              # el único momento a cámara lenta: el más difícil
 			_lenta(0.30, 1.2, 8 + 10 * gestos.size())
 		await gesto(gestos)
-		joystick(true)
-		await f(34)
-		joystick(false)                                 # frena
-		await f(26)
+		joystick(true)                                  # cae y sigue corriendo: el plano se corta en marcha
+		await f(50)
 		_fin = true
+		await f(30)
+		joystick(false)
 	piloto.call()
 	await rueda(tt + 9.0, 0.3)
 	print("PLANO ", nombre, " → ", hechos, " ", "BIEN" if str(hechos).contains(nombre) else "MAL")
@@ -781,6 +794,7 @@ func _ready() -> void:
 	out = String(a.get("out", ""))
 	cada = maxi(int(a.get("cada", 1)), 1)
 	seco = a.has("seco")
+	paso_f = 2 if String(a.get("fps", "60")) == "30" else 1
 	DirAccess.make_dir_recursive_absolute(out)
 	SaveData.reset_progress_for_tests()
 	SaveData.progress.unlock_all = true
@@ -824,7 +838,7 @@ func _ready() -> void:
 	_luz()
 	await callv(String(plano[1]), plano[2])
 	var fa := FileAccess.open(out + "/eventos.json", FileAccess.WRITE)
-	fa.store_string(JSON.stringify({"plano": id, "fotogramas": n, "dura": n / 30.0, "eventos": ev, "hechos": hechos}))
+	fa.store_string(JSON.stringify({"plano": id, "fotogramas": n, "fps": 60 / paso_f, "dura": n * paso_f / 60.0, "eventos": ev, "hechos": hechos}))
 	fa.close()
-	print("RODADO ", id, " ", n, " fotogramas (", snappedf(n / 30.0, 0.1), " s)")
+	print("RODADO ", id, " ", n, " fotogramas (", snappedf(n * paso_f / 60.0, 0.1), " s)")
 	get_tree().quit()

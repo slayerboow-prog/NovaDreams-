@@ -14,7 +14,7 @@ import os
 import subprocess
 import sys
 
-FPS = 30
+FPS = 60
 
 
 def carga(carpeta, plano):
