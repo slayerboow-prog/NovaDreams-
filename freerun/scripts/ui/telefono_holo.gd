@@ -21,6 +21,7 @@ var _t := 0.0
 var _ancla := Vector2.ZERO        # dónde está el pie del panel (suavizado: no tiembla con el paso)
 var _hay_ancla := false
 var _zurdo := false
+var _fuera_t := 0.0
 
 func setup(g: Node) -> void:
 	game = g
@@ -35,25 +36,33 @@ func activo() -> bool:
 func _menu() -> bool:
 	var ui: Node = game.ui
 	if ui == null or ui.touch == null or game.player == null: return false
-	if ui.main_menu and ui.main_menu.visible: return false
-	if ui.replay_ui and ui.replay_ui.visible: return false
+	if (ui.main_menu and ui.main_menu.visible) or (ui.replay_ui and ui.replay_ui.visible):
+		ui.touch.menu_open = false      # al salir de la partida el menú no se queda abierto para la siguiente
+		return false
+	if game.paused:      # en pausa manda el menú de pausa: el móvil se guarda y el menú queda cerrado
+		ui.touch.menu_open = false
+		return false
 	return ui.touch.visible and ui.touch.menu_open
 
 func _puede() -> bool:
 	var p: CharacterBody3D = game.player
-	return p.is_on_floor() and Vector2(p.velocity.x, p.velocity.z).length() < ANDANDO
+	return p.is_on_floor() and p.stun <= 0.0 and Vector2(p.velocity.x, p.velocity.z).length() < ANDANDO
 
 func _process(dt: float) -> void:
 	if game == null: return
 	_t += dt
 	var q := _menu()
 	if q and not con_cuerpo and _puede(): _saca()
-	if con_cuerpo and q and not get_tree().paused and not _puede():      # echa a correr o salta: lo guarda y cierra el menú
+	_fuera_t = 0.0 if (not con_cuerpo or _puede() or get_tree().paused) else _fuera_t + dt
+	if con_cuerpo and q and _fuera_t > 0.22:      # echa a correr o salta (no un bordillo de un instante): lo guarda y cierra el menú
 		game.ui.touch.menu_open = false
 		q = false
 	a = move_toward(a, 1.0 if (q and con_cuerpo) else 0.0, dt / SACA)
 	if con_cuerpo:
 		_coloca_movil()
+		var f := foco()
+		_ancla = f if not _hay_ancla else _ancla.lerp(f, 1.0 - exp(-dt * 12.0))
+		_hay_ancla = true
 		if a <= 0.0: _guarda()
 	queue_redraw()
 
@@ -173,10 +182,6 @@ func tapa(p: Vector2) -> bool:
 func _draw() -> void:
 	if a <= 0.02 or not con_cuerpo: return
 	var f := foco()
-	if not _hay_ancla:
-		_ancla = f
-		_hay_ancla = true
-	_ancla = _ancla.lerp(f, 0.18)
 	var k := _k()
 	var al := smoothstep(0.3, 1.0, a) * (0.93 + 0.07 * sin(_t * 23.0) * sin(_t * 7.3))
 	var r := panel()

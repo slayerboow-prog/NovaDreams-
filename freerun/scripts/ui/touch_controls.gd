@@ -781,6 +781,8 @@ func _on_touch(e: InputEventScreenTouch) -> void:
 			_flash["menu_t"] = 0.25
 			menu_open = false
 			quick_action.emit(String(MENU_BTNS[mb][2]))
+		elif holo and holo.tapa(p):
+			role = "quick"      # el dedo cae en el cristal del panel: no mueve la cámara ni la palanca
 		elif tb >= 0:
 			role = "quick"
 			_flash["top_i"] = 0.25
@@ -2039,7 +2041,7 @@ func menu_button_at(p: Vector2) -> int:
 		return MENU_TOGGLE
 	if not menu_open:
 		return -1
-	if holo and holo.activo():
+	if holo and holo.con_cuerpo:      # las opciones son las del panel, y mientras sale todavía no hay ninguna
 		var f := holo.fila_en(p)
 		return MENU_TOGGLE if f == TelefonoHolo.SALIR else f
 	for i in MENU_BTNS.size():
