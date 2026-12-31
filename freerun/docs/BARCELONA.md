@@ -244,3 +244,10 @@ Se generan con `tools/barcelona/centro/zona.sh` (colas en `cola2.sh`, `cola3.sh`
 - `mar.py`: mar, dársenas, playas, muelles y pantalanes de OSM. Lo añadido (no real): rampas de varada, veleros, sombrillas y espuma.
 - `iconos.py`: Torres Venecianes, Les Arenes, Palau Nacional (cúpulas), Font Màgica, Quatre Columnes, monumento de Plaça d'Espanya, Colom, Torre de Sant Sebastià, Torre del Rellotge, azotea de La Pedrera, pabellones, banco, dragón y sala hipóstila del Park Güell. Planta y altura, de los datos; la forma fina es interpretación propia y los salientes para trepar van en la capa «parkour».
 - Los modelos no están en el repositorio (pesan demasiado) ni en el menú.
+
+### Aceras, calzadas y bordillos
+
+- `bordillos.py` baja la línea oficial de cada bordillo, mediana e isleta (ICGC, topografia territorial, CC BY 4.0). La calle va de fachada a fachada: entre bordillos, calzada; del bordillo a la fachada, acera.
+- Donde el mapa oficial no dibuja bordillo (calles tipo del Eixample) la acera se deduce del ancho real entre fachadas: un cuarto a cada lado, hasta 5 m. Es una estimación, no un dato.
+- Doble comprobación obligatoria antes de dar por buena una zona: `centro/calles.sh` dibuja el plano sobre la foto aérea y `revisa_calles.py` mide coincidencia con el bordillo oficial y fachadas sin acera (Eixample 0,0 %, Sant Pau 0,3 %, Cerdanyola 1,1 %).
+- Farolas: de pie, separadas al menos 24 m; de pared, solo en calle estrecha.

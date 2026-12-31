@@ -858,6 +858,7 @@ CZ = unary_union(calz).intersection(libre) if calz else Polygon(); GAU = Polygon
 if VIALS:      # barrio con tráfico: calzadas con sus carriles reales (vials.py)
     import vials
     VI = vials.Vials(sys.modules[__name__]); CZ = VI.calz
+    if os.environ.get('SOLO_CALLES'): import pickle; pickle.dump(dict(cz=CZ, l=VI.lineas, v=[(v['l'], v['w'], v['nom']) for v in VI.vias], oc=OCB, giro=(COSG, SENG), c=(CLA, CLO, KX, KY)), open(os.environ['SOLO_CALLES'], 'wb')); sys.exit()
     _g0 = [v['l'] for v in VI.vias if v['nom'] == 'Passeig de Gràcia']; GAU = unary_union(_g0).buffer(31).intersection(libre).difference(CZ) if _g0 else Polygon()      # el panot hexagonal de Gaudí
 # ---------------------------------------------------------------- SUBSUELO (añadido, no es dato real): alcantarillas bajo las calles, a un lado del eje
 import subsol
@@ -867,8 +868,12 @@ for l_, _ in EJES:
     d_ = deforma(l_, 4)
     for g_ in (d_.geoms if hasattr(d_, 'geoms') else [d_]):
         if g_.geom_type != 'LineString' or g_.length < 8: continue
-        o_ = g_.parallel_offset(4.5, 'left'); lin_s += [q for q in (o_.geoms if hasattr(o_, 'geoms') else [o_]) if q.geom_type == 'LineString' and q.length > 8]
-SUB = subsol.nueva(lin_s, zona, suelo, tierra, OC.buffer(2.5), ncol=3, seps=(95, 75) if VIALS else (36, 27), maxcol=round(700*FA**.5), directo=1.45); POZ = SUB.pozos
+        o_ = g_.parallel_offset(4.5, 'left')
+        if VIALS:       # la galería va bajo la acera, para que las bocas no queden en medio de la calzada
+            m_ = OC.buffer(2.6); of_ = [g_] if CZ.intersection(g_).length < .15*g_.length else []; of_ += [g_.parallel_offset(k_, l__) for k_ in (4.5, 6.5, 8.5, 10.5, 13, 16) for l__ in ('left', 'right')]
+            of_ = [q for q in of_ if not q.is_empty and q.length > .4*g_.length]; o_ = min(of_, key=lambda q: (q.intersection(CZ).length+1.5*q.intersection(m_).length)/q.length) if of_ else o_
+        lin_s += [q for q in (o_.geoms if hasattr(o_, 'geoms') else [o_]) if q.geom_type == 'LineString' and q.length > 8]
+SUB = subsol.nueva(lin_s, zona, suelo, tierra, unary_union([OC.buffer(2.5), CZ.buffer(.4)]) if VIALS else OC.buffer(2.5), ncol=3, seps=(95, 75) if VIALS else (36, 27), maxcol=round(700*FA**.5), directo=1.45); POZ = SUB.pozos
 ACERA = OC.simplify(.5).buffer(3.0, join_style='mitre'); x0, z0, x1, z1 = libre.bounds; CEL = 6.0
 # paseo central señalado (La Rambla): su polígono real de OSM lleva pavimento de ondas y doble fila de árboles
 if _np:
@@ -1086,12 +1091,12 @@ def farola(p, y, giro):
             ca = (p[0]+u[0]*s*.42, y+2.52, p[1]+u[1]*s*.42); caja('parkour', 'detalle', 'hierro', ca, (.84, .03, .03), u, n=None)        # tirante bajo el brazo
     caja('parkour', 'detalle', 'piedra', (p[0], y+3.4, p[1]), (.62, .1, .62), giro, choca=True, ver=False); prisma('parkour', 'detalle', 'hierro', (p[0], y+3.34, p[1]), .30, .34, .05, 10); prisma('parkour', 'detalle', 'hierro', (p[0], y+3.39, p[1]), .34, .32, .06, 10); est['farolas de pie'] += 1
 hechos = []; nt = 0; fars = []
-if VIALS:      # farolas a pie de bordillo cada 24 m, como en la calle real; los cables y guirnaldas del casco antiguo aquí no pintan nada
+if VIALS:      # farolas a pie de bordillo cada 30 m y solo en una acera si la calle es estrecha, como en la calle real; los cables y guirnaldas del casco antiguo aquí no pintan nada
     for p in piezas(CZ, 60):
         for r in [p.exterior, *p.interiors]:
-            for s_ in np.arange(6, r.length-6, 24.0):
+            for s_ in np.arange(8, r.length-6, 30.0):
                 a, b, m_ = (np.array(r.interpolate(k).coords[0]) for k in (s_-.6, s_+.6, s_)); d = (b-a)/max(math.dist(a, b), 1e-6); w = np.array([-d[1], d[0]]); w = -w if CZ.contains(Point(m_+w*.5)) else w; f_ = m_+w*.8
-                if not zona.buffer(-3).contains(Point(f_)) or tope(np.array([f_, f_+w*1.6, f_+d, f_-d])).max() > -50 or any(math.dist(f_, h_) < 13 for h_ in fars) or RES.distance(Point(f_)) < 1.5 or CZ.distance(Point(f_)) < .5: continue
+                if not zona.buffer(-3).contains(Point(f_)) or tope(np.array([f_, f_+w*1.6, f_+d, f_-d])).max() > -50 or any(math.dist(f_, h_) < 24 for h_ in fars) or RES.distance(Point(f_)) < 1.5 or CZ.distance(Point(f_)) < .5: continue
                 y = float(suelo(*f_)); fars.append(f_); farola(f_, y, tuple(-w)); red.append((f_, y+2.72, 'barra', d)); red.append((f_, y+3.45, 'pie', d))
 for e in ([] if VIALS else E):
     t = e.get('tags', {})
@@ -1106,17 +1111,17 @@ for e in ([] if VIALS else E):
             y = float(suelo(*q)); Y = y+3.1; r1, r2 = ray(q, w, 24, Y+.3), ray(q, -w, 24, Y+.3); hechos.append(q); nt += 1; k += 1
             if r1 and r2 and r1[0]+r2[0] < 34 and r1[0]+r2[0] > 1.6:
                 A_, B_ = q+w*(r1[0]+.05), q-w*(r2[0]+.05); M = (A_+B_)/2; cable('parkour', A_, B_, Y); est['cables de calle'] += 1; red.append((M, Y, 'barra', w))
-                if k % 2:    # farol colgado encima del cable (no estorba al balanceo)
+                if k % 8 == 1:    # farol colgado encima del cable (no estorba al balanceo)
                     c = q+w*.0; prisma('parkour', 'detalle', 'hierro', (c[0], Y+.03, c[1]), .02, .02, .28, 5); prisma('parkour', 'detalle', 'farol', (c[0], Y+.3, c[1]), .13, .19, .42, 6); prisma('parkour', 'detalle', 'hierro', (c[0], Y+.72, c[1]), .25, .03, .18, 6); emite(c[0], Y+.5, c[1], CAL, 1.0, 1.1); est['faroles colgados'] += 1
                 if k % 2 == 0: guirnalda(A_, B_, Y)
                 if min(r1[1], r2[1]) > y+10:   # segundo nivel
                     cable('parkour', A_, B_, y+7.9); est['cables altos'] += 1; red.append((M, y+7.9, 'alta', w))
                 if r1[0]+r2[0] > 7.5:       # calle ancha: farolas junto a las dos aceras, alternas
                     lado = w*(r1[0]-2.1) if k % 2 else -w*(r2[0]-2.1); f_ = q+lado
-                    if tope(np.array([f_, f_+w, f_-w])).max() < -50 and all(math.dist(f_, h_) > 5.5 for h_ in fars): fars.append(f_); farola(f_, float(suelo(*f_)), tuple(d)); red.append((f_, float(suelo(*f_))+3.45, 'pie', w))
+                    if tope(np.array([f_, f_+w, f_-w])).max() < -50 and all(math.dist(f_, h_) > 24 for h_ in fars): fars.append(f_); farola(f_, float(suelo(*f_)), tuple(d)); red.append((f_, float(suelo(*f_))+3.45, 'pie', w))
             else:
-                if k % 2: farola(q, y, tuple(d)); red.append((q, y+2.72, 'barra', w)); red.append((q, y+3.45, 'pie', w))
-                else:        # tramo abierto: guirnalda entre dos postes
+                if all(math.dist(q, h_) > 24 for h_ in fars): fars.append(q); farola(q, y, tuple(d)); red.append((q, y+2.72, 'barra', w)); red.append((q, y+3.45, 'pie', w))
+                elif k % 4 == 0:        # tramo abierto: guirnalda entre dos postes
                     A_, B_ = q+w*2.2, q-w*2.2
                     if tope(np.array([A_, B_])).max() > -50: continue
                     for c in (A_, B_): prisma('parkour', 'detalle', 'hierro', (c[0], y-.1, c[1]), .07, .05, 3.9, 7, choca=True); prisma('parkour', 'detalle', 'farol', (c[0], y+3.8, c[1]), .12, .18, .3, 7); emite(c[0], y+3.95, c[1], CAL, .6, .9)
@@ -1330,8 +1335,9 @@ for A_, B_, u, n, l, gy, lib in frentes:
         elif nom == 'aparcabici':
             if mete(nom, c, 1.0, n, .6): [pon('bici', *(c+u*o), (n+u*.12)/np.linalg.norm(n+u*.12), col=random.choice([(.75,.12,.10),(.12,.30,.55),(.9,.9,.88),(.15,.45,.35)])) for o in (-1.05, -.15, .75) if random.random() < .8]
         else: mete(nom, c, 1.0 if nom in ('banco', 'jardinera') else .5, n if nom != 'banco' else (n if random.random() < .5 else -n), .6)
+FPAR = []      # farolas de pared: de pie en calle ancha, de pared solo en la estrecha y separadas
 for A_, B_, u, n, l, gy, lib in frentes:
-    for q in np.arange(2.7, l-.5, 10.8): c = A_+u*q; pon('farol_pared', c[0], c[1], n, float(suelo(*(c+n)))+2.35, .82); c = c+n*.42; emite(c[0], gy+3.5, c[1], CAL, .6, 1.0)
+    for q in (np.arange(2.7, l-.5, 10.8) if not VIALS else [l/2] if lib < 7.5 and all(math.dist((A_+B_)/2, o_) > 22 for o_ in FPAR+fars) else []): c = A_+u*q; FPAR.append(np.array(c)); pon('farol_pared', c[0], c[1], n, float(suelo(*(c+n)))+2.35, .82); c = c+n*.42; emite(c[0], gy+3.5, c[1], CAL, .6, 1.0)
     for q in np.arange(random.uniform(2, 9), l, 21): c = A_+u*q+n*.5; nom = random.choice(('armario', 'cubo', 'cubo')); mete(nom, c, .4, n, 0) if tope(np.array([c]))[0] < -50 else None
 for q in pas_[::11]:
     c = q+np.array([.9, .5]); y = float(suelo(*c)); INST[sec(*c)]['vapor'].append([round(float(w_), 3) for w_ in (c[0], y, c[1], random.random()*6.28, random.uniform(.8, 1.3), 1, 1, 1)]); prisma('ambiente', 'detalle', 'hierro', (c[0], y-.02, c[1]), .34, .34, .035, 12)

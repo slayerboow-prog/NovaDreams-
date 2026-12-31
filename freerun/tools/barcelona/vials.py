@@ -3,7 +3,7 @@ flechas, líneas de parada y pasos de peatones del tipo que hay en cada sitio (d
 Datos: OpenStreetMap (ODbL) e inventario municipal de pasos, semáforos y bancos (Open Data BCN, CC BY 4.0)."""
 import math, json, os, collections, numpy as np, shapely
 from shapely.geometry import LineString, Point, Polygon, MultiPolygon, box
-from shapely.ops import unary_union
+from shapely.ops import unary_union, polygonize
 from shapely.strtree import STRtree
 from shapely.prepared import prep
 CLASE = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'primary_link', 'secondary_link', 'tertiary_link', 'service', 'busway', 'living_street'}
@@ -42,9 +42,56 @@ class Vials:
             if any(math.dist(c, o[0]) < 12 for o in s.rot): continue
             s.rot.append((c, r)); s.islas.append(Point(c).buffer(r+3.4))
         U = U.difference(unary_union([p.buffer(.05) for p in s.islas])) if s.islas else U
+        if os.environ.get('BORD'): U = s.bordillos(U, json.load(open(os.environ['BORD'])))
         s.calz = unary_union([p for p in A.piezas(U, 6)]).intersection(A.libre); s.huecos = [Polygon(r) for p in A.piezas(s.calz) for r in p.interiors if Polygon(r).area < 1.5]
         if s.huecos: s.calz = s.calz.union(unary_union(s.huecos))
         s.P = prep(s.calz); s.P1 = prep(s.calz.buffer(-.12)); print('calles: vías', len(s.vias), 'calzada m2', round(s.calz.area), 'islas', len(s.islas), 'rotondas con fuente', [(q[0].round().tolist(), round(q[1], 1)) for q in s.rot], 'bici', len(s.bici), 'cruces', len(s.cruces))
+    def bordillos(s, U, L):
+        """Calzada sobre los bordillos reales (ICGC). Se parte la calle en celdas con los bordillos, los edificios y cortes a través de cada vía;
+        la celda por la que pasa una vía y que cierra bien es calzada entera; donde no hay bordillo dibujado (calle a un nivel) queda la anchura de OSM."""
+        A = s.A; Z = A.zona.buffer(8, join_style='mitre'); ls = [A.xz(LineString([A.plano(*p) for p in l])) for l in L]; ls = [l for l in ls if l.intersects(Z)]; s.lineas = ls
+        muros = unary_union([shapely.set_precision(l, .02) for l in ls]+[A.OCB.boundary]); tb = STRtree(ls); cor = []
+        dur = shapely.STRtree(list(getattr(muros, 'geoms', [muros])))
+        def rayo(m, n, mx=26.0):
+            r = LineString([m, m+n*mx]); best = None
+            for i in dur.query(r, predicate='intersects'):
+                g = r.intersection(dur.geometries[i])
+                if not g.is_empty: d = Point(m).distance(g); best = d if best is None or d < best else best
+            return best
+        CO = []; oc = A.OCB.boundary; shapely.prepare(oc); shapely.prepare(A.OCB)
+        for v in s.vias:
+            l = v['l']; k = max(1, int(l.length/9)); des = []
+            for i in range(k):
+                t = l.length*(i+.5)/k; a, b = (np.array(l.interpolate(min(max(t+o, 0), l.length)).coords[0]) for o in (-.8, .8)); d = (b-a)/max(math.dist(a, b), 1e-6); n = perp(d); m = (a+b)/2; r0, r1 = rayo(m, n), rayo(m, -n)
+                if r0 is not None and r1 is not None: cor.append(LineString([m+n*(r0+.03), m-n*(r1+.03)])); des.append((t, r0, r1, m, n)); q0, q1 = (A.OCB.distance(Point(m+n*o)) < .15 for o in (r0, -r1)); CO.append((m, r0+r1, q0, q1))
+            v['cortes'] = des
+        caras = list(polygonize(unary_union([muros, Z.exterior]+cor))); ta = STRtree([v['l'] for v in s.vias]); si = []; buenas = malas = 0; T0 = []
+        U = U.intersection(Z); tc = STRtree([Point(c[0]) for c in CO]); acera = 0
+        for f in caras:
+            f = f.difference(A.OCB) if f.intersects(A.OCB) else f
+            if f.is_empty or f.area < .3: continue
+            pasa = sum(s.vias[i]['l'].intersection(f).length for i in ta.query(f)); u = U.intersection(f).area
+            if pasa < .6: T0.append(f); continue
+            fach = f.boundary.intersection(A.OCB.intersection(box(*f.buffer(1).bounds)).buffer(.12)).length if f.distance(A.OCB) < .1 else 0.0
+            if fach > 1.5 and f.area <= u*3.2+30:       # sin bordillo dibujado a un lado: la acera sale del ancho de la calle entre fachadas (5+10+5 m en una calle tipo del Eixample)
+                c = [CO[i] for i in tc.query(f.buffer(9))]
+                if c:
+                    W = float(np.median([q[1] for q in c])); dos = np.mean([q[2] and q[3] for q in c]) > .5; a = float(np.clip(W*(.25 if dos else .38), .9, 5.0)); g = f.difference(A.OCB.intersection(box(*f.buffer(a+1).bounds)).buffer(a, join_style='mitre')); si.append(g); acera += g.area; continue
+            if f.area <= u*2.1+12: si.append(f); buenas += f.area
+            else: si.append(U.intersection(f)); malas += u
+        R = unary_union([shapely.make_valid(p).buffer(.03) for p in si]).buffer(-.03).buffer(.9).buffer(-1.8).buffer(.9)
+        # motas de acera encerradas en la calzada por un corte, y calzada suelta sin vía
+        R = unary_union([p for p in A.piezas(R, 8)]); s.est['m2 de calzada con bordillo oficial'] += int(buenas); s.est['m2 de calzada sin bordillo (OSM)'] += int(malas); s.est['m2 de calzada con acera deducida del ancho de la calle'] += int(acera); print('bordillos reales: calzada con bordillo', int(buenas), 'm2, por ancho de calle', int(acera), ', sin él', int(malas), 'trazos', len(ls))
+        # cada vía se centra entre sus bordillos para que las líneas de carril caigan bien
+        for v in s.vias:
+            D = [q for q in v['cortes'] if q[1]+q[2] < 24]
+            if len(D) < 2 or v['h'] == 'service': continue
+            an, of = np.array([q[1]+q[2] for q in D]), np.array([(q[1]-q[2])/2 for q in D])
+            if np.std(an) > 2.2 or np.std(of) > 1.3: continue
+            w, o = float(np.median(an)), float(np.median(of)); x = LineString([D[len(D)//2][3]+D[len(D)//2][4]*D[len(D)//2][1], D[len(D)//2][3]-D[len(D)//2][4]*D[len(D)//2][2]])
+            if any(s.vias[i] is not v and s.vias[i]['l'].intersects(x) for i in ta.query(x)) or abs(o) > 4: continue
+            c = np.array(v['l'].coords); g = np.gradient(c, axis=0); g /= np.maximum(np.linalg.norm(g, axis=1), 1e-6)[:, None]; v['l'] = LineString(c+np.c_[-g[:, 1], g[:, 0]]*o); v['w'] = min(w, v['n']*3.5); s.est['vías centradas entre sus bordillos'] += 1
+        return R
     # --- pintura
     def poli(s, P, mat='blanco', col=(.86, .86, .83), alza=.012):
         """Polígono pintado sobre la calzada (o la acera), pegado al terreno."""
