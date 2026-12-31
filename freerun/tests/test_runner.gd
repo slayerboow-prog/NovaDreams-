@@ -6587,6 +6587,18 @@ func t_giro_in_salto() -> void:
 	touch.air_mode = true
 	var is_giro := touch.salto_is_giro()
 	var sep_hidden := not touch.giro_separate()
+	# El pulgar que aprieta SALTO resbala: un poco de lado, en diagonal o una deriva lenta no es un GIRO (salían patadas giratorias sin pedirlas)
+	var resbala := false
+	for caso in [[Vector2(24, 6), 3], [Vector2(40, 40), 4], [Vector2(-30, -8), 3], [Vector2(90, 10), 70]]:
+		mk.call(7, jc, true)
+		var pasos: int = caso[1]
+		for k in pasos:
+			drag.call(7, jc + (caso[0] as Vector2) * float(k + 1) / float(pasos))
+			touch._time += 1.0 / 60.0
+			resbala = resbala or touch.collect().twist_held
+		mk.call(7, jc + (caso[0] as Vector2), false)
+		touch.collect()
+	check("GIRO dentro de SALTO: el resbalón del pulgar al apretar SALTO en el aire no es un giro", not resbala, str(resbala))
 	mk.call(6, jc, true)
 	var rate := 0.0
 	for k in 12:

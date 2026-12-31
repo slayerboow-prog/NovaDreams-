@@ -872,6 +872,7 @@ func _on_touch(e: InputEventScreenTouch) -> void:
 			_train_button(_train_button_at(p))
 		elif p.distance_to(_jump_center()) < hr.jump:
 			role = "jump"
+			info["en_aire"] = air_mode
 			if salto_pages_enabled():
 				# Modo gestos: SALTO es solo saltar (sin gestos dibujados); sale al soltar y
 				# mantenerlo pulsado carga el impulso
@@ -1017,15 +1018,26 @@ func _on_drag(e: InputEventScreenDrag) -> void:
 			if salto_pages_enabled():
 				# GIRO dentro de SALTO: en el aire, al deslizar el pulgar desde SALTO se convierte en
 				# el joystick de tirabuzón (centro donde se apoyó el dedo); un toque sigue siendo salto
-				if salto_is_giro() and e.position.distance_to(f.start) > 16.0 * _s():
+				# Un pulgar que aprieta SALTO siempre resbala un poco: con 16 px bastaba para que el toque se volviera GIRO y saliera una
+				# patada giratoria sin pedirla (al saltar muros, con el segundo SALTO en el aire). Ahora hace falta un deslizamiento claro
+				# y hacia un lado; el dedo que ya venía apretado desde el suelo necesita aún más
+				# (y rápido: se mide desde donde estaba el dedo hace un momento, así una deriva lenta con SALTO apretado no cuenta)
+				if not f.has("g_t"):
+					f["g_t"] = float(f.time)
+					f["g_ref"] = f.start
+				if _time - float(f.g_t) > 0.3:
+					f["g_t"] = _time
+					f["g_ref"] = e.position
+				var dg: Vector2 = e.position - (f.g_ref as Vector2)
+				if salto_is_giro() and absf(dg.x) > (GIRO_DESLIZA if f.get("en_aire", false) else GIRO_DESLIZA_SUELO) * _s() and absf(dg.x) > 1.3 * absf(dg.y):
 					f.role = "twist"
-					f["air_origin"] = f.start
+					f["air_origin"] = f.g_ref
 					var lc2 := GestureRecognizer.LoopCounter.new(_jump_radius())
 					lc2.feed(f.start)
 					f["lc"] = lc2
 					f["path"] = [f.start, e.position]
 					f["from_salto"] = true
-					var dv0: Vector2 = e.position - (f.start as Vector2)
+					var dv0: Vector2 = e.position - (f.g_ref as Vector2)
 					_rot_vec = (Vector2(dv0.x, 0.0) / _rot_travel()).limit_length(1.0)
 					f["air_used"] = true
 			elif gestures_enabled():
@@ -2052,6 +2064,10 @@ func _draw_menu_row(font: Font, s: float) -> void:
 		Neon.button(self, c, r, Neon.BLUE, hot, 0.97)
 		_defer_icon(func(ci: CanvasItem): Neon.trick_icon(ci, String(MENU_BTNS[i][1]), c + Vector2(0, -r * 0.2), r * 0.38, Color(1, 1, 1, 0.97)))
 		_label(font, c + Vector2(0, r * 0.55), String(MENU_BTNS[i][0]), (11.0 if String(MENU_BTNS[i][0]).length() > 8 else 13.0) * s, Color(1, 1, 1, 0.97))
+
+## GIRO dentro de SALTO: lo que hay que deslizar el pulgar (px a escala 1) para que el toque sea un giro y no un salto
+const GIRO_DESLIZA := 38.0
+const GIRO_DESLIZA_SUELO := 55.0
 
 ## SALTO mantenido este tiempo sin dibujar = DIVE al soltar (la carga del salto llega hasta 0,3 s)
 const DIVE_HOLD := InputRouter.KONG_HOLD
