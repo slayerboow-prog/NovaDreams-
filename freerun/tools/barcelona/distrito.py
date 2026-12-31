@@ -771,7 +771,7 @@ if VIALS:      # patios de manzana: lo que queda dentro de las casas sin salida 
     _mz = unary_union([v[0] for v in base0]).buffer(3.2, join_style='mitre').buffer(-3.2, join_style='mitre'); _mz = unary_union([Polygon(p.exterior) for p in piezas(_mz, 30)]); PATIOS = _mz.difference(unary_union([v[0].buffer(.02) for v in base0])); shapely.prepare(PATIOS); print('patios de manzana m2', round(PATIOS.area))
 SOLO_BAJO = False; import eixample, iconos, pobles; _YO = sys.modules[__name__]
 FIESTA = [(.85,.16,.12),(.95,.72,.12),(.12,.42,.62),(.20,.55,.28),(.92,.45,.12)]
-CAR = pobles.CAR; pobles.BL = bl
+CAR = pobles.CAR; pobles.BL = bl; pobles.MAR = MARX.agua.union(MARX.arena) if MARX.hay else None
 if CAR:
     for v in base0:
         if id(v) not in ABI and id(v) not in AOI: pobles.teulada(v, color_techo(v[0], id(v)))
@@ -924,6 +924,7 @@ if VIALS:
         if _k == 'verde': VERDE = VERDE.union(_m); shapely.prepare(VERDE)
         else: _t.append(_m.difference(VERDE))
         print('monte', _k, round(_m.area))
+    if pobles.CAR == 'costa': import costa; _t = _t+[costa.zona_roca(sys.modules[__name__]).intersection(libre)]
     if _t: TIERRA = unary_union(_t+[TIERRA]).intersection(zona.buffer(8)).buffer(0); print('tierra m2', round(TIERRA.area))
 _tz = {}
 def trozo(n_, g, gx, gz):

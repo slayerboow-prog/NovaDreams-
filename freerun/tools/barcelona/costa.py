@@ -12,7 +12,7 @@ def roca(D, x, z, y0, r, h, rn):
 SALVO = []      # lo que tiene sitio medido: que el repaso del mobiliario inventado no lo quite
 def pon(D, nom, x, z, *a): D.pon(nom, x, z, *a); SALVO.append([round(float(x), 3), round(float(z), 3)])
 def monta(D, M):
-    playa(D, M); espigones(D, M)
+    playa(D, M); espigones(D, M); paseo(D, M)
     for e in D.E:
         t = e.get('tags', {})
         if t.get('historic') == 'ship' and 'S-61' in t.get('name', ''):
@@ -70,7 +70,7 @@ def playa(D, M):
         D.est['terrazas medidas a mano'] += 1
 def espigones(D, M):
     """Las lenguas estrechas de tierra que entran en el mar son escollera, no acera: se llenan de roca."""
-    tie = D.zona.difference(M.agua); fin = tie.difference(tie.buffer(-7.5).buffer(8.4)).intersection(M.agua.buffer(16)).difference(D.OC.buffer(3)).difference(D.CZ.buffer(3)).difference(M.arena.buffer(1.5)); rn = random.Random(3)
+    tie = D.zona.difference(M.agua); fin = tie.difference(tie.buffer(-7.5).buffer(8.4)).intersection(M.agua.buffer(16)).difference(D.OC.buffer(3)).difference(D.CZ.buffer(3)).difference(M.arena.buffer(1.5)).difference(zona_roca(D).buffer(2)); rn = random.Random(3)
     mue = unary_union([g for e in D.E if e.get('tags', {}).get('man_made') in ('pier', 'quay') and e['type'] != 'node' for g in [D.xz(q).buffer(6) for q in D.polys(e)]]); n = 0
     for p in D.piezas(fin.difference(mue), 45):
         x0, z0, x1, z1 = p.bounds
@@ -80,3 +80,56 @@ def espigones(D, M):
                 if n > 7000 or not p.contains(Point(q)): continue
                 roca(D, q[0], q[1], float(D.suelo(*q))-.55, rn.uniform(.75, 1.2), rn.uniform(1.0, 1.9), rn); n += 1
     D.est['rocas de espigón'] += n; print('rocas de espigón', n)
+
+def zona_roca(D):      # celdas de 2 m vistas en la foto (roca.py)
+    from shapely.geometry import Polygon
+    g = [D.xz(Polygon([D.plano(a, b), D.plano(a, d), D.plano(c, d), D.plano(c, b)])).buffer(.15) for a, b, c, d in _datos('roca')]
+    return unary_union(g).buffer(.8).buffer(-.8).simplify(.4) if g else Point(0, 9e6).buffer(1)
+def paseo(D, M):
+    """El borde del paseo, como en las fotos de la web municipal de turismo: murete blanco donde hay arena; banco corrido de madera donde hay roca; roca ocre hasta el
+    agua, muretes blancos sobre ella y farolas negras altas con focos. La línea sale de los datos; el reparto exacto de farolas y muretes sueltos es estimado."""
+    rn = random.Random(21); est = D.est; mue = unary_union([g for e in D.E if e.get('tags', {}).get('man_made') in ('pier', 'quay', 'breakwater') and e['type'] != 'node' for g in [D.xz(q).buffer(8) for q in D.polys(e)]]+[Point(0, 9e6).buffer(1)])
+    tie = D.zona.buffer(-2).difference(M.agua); anc = tie.buffer(-7.5).buffer(8.4); lejos_ = Point(0, 9e6).buffer(1)
+    roca_ = zona_roca(D).intersection(tie).difference(M.arena.buffer(.5)).difference(D.OC.buffer(1.5)).difference(D.CZ.buffer(1.5)); roca_ = unary_union(D.piezas(roca_, 20)+[lejos_]); n = 0
+    for p in D.piezas(roca_, 30):
+        if p.centroid.y > 8e6: continue
+        x0, z0, x1, z1 = p.bounds
+        for x in np.arange(x0, x1, 2.1):
+            for z in np.arange(z0, z1, 2.1):
+                q = (x+rn.uniform(-.6, .6), z+rn.uniform(-.6, .6))
+                if n < 6000 and p.contains(Point(q)): roca(D, q[0], q[1], float(D.suelo(*q))-.45, rn.uniform(1.1, 1.9), rn.uniform(.7, 1.25), rn); n += 1
+    est['rocas junto al paseo'] += n
+    def tramos(li, paso):
+        for l in getattr(li, 'geoms', [li]):
+            if l.geom_type != 'LineString' or l.length < 5: continue
+            for t in np.arange(0, l.length-paso*.6, paso):
+                a, b = (np.array(l.interpolate(min(k, l.length)).coords[0]) for k in (t, t+paso)); L = math.dist(a, b)
+                if L > .5: yield a, b, L, (b-a)/L, t
+    from shapely.ops import linemerge
+    une = lambda g: linemerge(g) if g.geom_type == 'MultiLineString' else g
+    ok = lambda c: D.tope(np.array([c]))[0] < -50 and D.CZ.distance(Point(c)) > 1.2 and D.zona.buffer(-4).contains(Point(c))
+    pav = tie.difference(M.arena).difference(roca_).buffer(-.3).buffer(.3); al = 0
+    if not M.arena.is_empty:      # murete blanco entre la arena y el paseo, con pasos cada 36 m
+        for a, b, L, u, t in tramos(une(M.arena.buffer(.4).boundary.intersection(anc).difference(M.agua.buffer(3.5))), 3.0):
+            c = (a+b)/2
+            if (t % 36) < 3 or not ok(c): continue
+            y = max(float(D.suelo(*a)), float(D.suelo(*b))); D.caja0('estimado', 'detalle', 'blanco', (c[0], y+.18, c[1]), (L+.05, 1.35, .38), (float(u[0]), float(u[1])), (.95,.95,.94), choca=True); est['metros de murete blanco'] += int(L)
+    for a, b, L, u, t in tramos(une(pav.boundary.intersection(roca_.buffer(1.4))), 2.4):      # banco corrido: 1,3 m de fondo y 50 cm de alto
+        c = (a+b)/2; w = np.array([-u[1], u[0]]); w = w if pav.contains(Point(c+w*1.2)) else -w; c = c+w*.75
+        if (t % 48) < 2.5 or not ok(c): continue
+        U = (float(u[0]), float(u[1])); y = float(D.suelo(*c)); est['metros de banco corrido'] += int(round(L))
+        for k in range(5): q = c+w*(-.52+k*.26); D.caja0('estimado', 'detalle', 'madera_v', (q[0], y+.49, q[1]), (L+.02, .06, .23), U, (.42,.27,.22))
+        D.COL[D.sec(*c)]['cajas'].append(['estimado']+[round(float(q), 3) for q in (c[0], y+.26, c[1], L+.02, .52, 1.3, math.atan2(-u[1], u[0]))])
+        for g in (-.4, .4): q = c+w*g; D.caja0('estimado', 'detalle', 'blanco', (q[0], y+.23, q[1]), (.07, .46, .07), U, (.95,.95,.95))
+    bor = unary_union([g for g in (roca_, M.arena) if not g.is_empty])
+    for a, b, L, u, t in tramos(une(pav.boundary.intersection(bor.buffer(1.6))), 27.0):      # farolas del paseo: 9 m, negras, con tres focos
+        c = a; w = np.array([-u[1], u[0]]); w = w if pav.contains(Point(c+w*2)) else -w; c = c+w*2.6
+        if not ok(c): continue
+        y = float(D.suelo(*c)); D.prisma('estimado', 'detalle', 'hierro', (c[0], y, c[1]), .13, .11, 9.0, 8, (.5,.5,.5), choca=True); est['farolas del paseo (sitio estimado)'] += 1
+        for k in range(3): an = k*2.1; D.caja0('estimado', 'detalle', 'pintada', (c[0]+math.cos(an)*.3, y+8.7-k*.45, c[1]+math.sin(an)*.3), (.36, .36, .30), (math.cos(an), math.sin(an)), (.82,.83,.84)); D.emite(c[0]+math.cos(an), y+3.2, c[1]+math.sin(an), (1, .9, .72), .5)
+    for p in D.piezas(roca_, 220):      # muretes blancos sobre la roca
+        if p.centroid.y > 8e6: continue
+        for k in range(min(5, int(p.area/420)+1)):
+            x0, z0, x1, z1 = p.bounds; q = next((q for _ in range(30) for q in [(rn.uniform(x0, x1), rn.uniform(z0, z1))] if p.buffer(-2).contains(Point(q))), None)
+            if q is None: continue
+            a0 = rn.uniform(0, 3.1); y = float(D.suelo(*q)); D.caja0('estimado', 'detalle', 'blanco', (q[0], y+.55, q[1]), (6.5, 1.1, .5), (math.cos(a0), math.sin(a0)), (.95,.95,.94), choca=True); est['muretes sobre la roca (sitio estimado)'] += 1

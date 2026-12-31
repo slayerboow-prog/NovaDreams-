@@ -17,6 +17,23 @@ if os.environ.get('FICHAS') and os.path.exists(os.environ['FICHAS']):      # fic
     for l in open(os.environ['FICHAS']):
         q = l.strip().split('|')
         if len(q) == 9: c = _hex(q[3]); FICHA[q[0]] = dict(vanos=q[1], bar=q[2], pared=c, acento=_hex(q[4], c), mat=q[5], bajos=q[6], bajo=_hex(q[7], c), zoc=_hex(q[8]))
+MAR = None      # lo que cuenta como mar o playa (lo pone distrito.py)
+MARF = {}
+if os.environ.get('FICHAS'):
+    _fm = os.environ['FICHAS'].replace('.txt', '_mar.txt')
+    for l in open(_fm) if os.path.exists(_fm) else []:
+        q = l.strip().split('|')
+        if len(q) == 10: c = _hex(q[3]); MARF[q[0]] = dict(vanos=q[1], bar=q[2], pared=c, acento=_hex(q[4], c), mat=q[5], bajos=q[6], bajo=_hex(q[7], c), zoc=_hex(q[8]), tol=_hex(q[9]))
+def al_mar(v, A, m, L, n):
+    """La foto del Catastro enseña la calle; en primera línea la otra cara mira a la playa: terraza corrida de lado a lado, como se ve en las fotos del paseo."""
+    if MAR is None or MAR.is_empty or pisos(v) < 3: return None
+    from shapely.geometry import LineString
+    c = m(L/2, .5); f = next((d for d in range(6, 75, 4) if MAR.contains(Point(m(L/2, d)))), None)
+    if f is None or A.tope(np.array([m(L/2, d) for d in np.arange(3, f, 2.5)])).max() > -50: return None
+    t = BL[v[6]][1] if BL is not None and v[6] >= 0 else v[5]; r = str(t.get('ref:catastro', '')).split('.')[-1][:7]
+    if r in MARF: return MARF[r]
+    b = ficha(v) or {}; h = clave(v); re_ = real(v); c = b.get('pared') or (tuple(re_['pared']) if re_ else COL['costa'][h % 10])
+    return dict(vanos='C', bar='hhmhv'[h % 5], pared=c, acento=(.93,.92,.90), mat=b.get('mat', 'r'), bajos='T', bajo=(.90,.88,.84), zoc=None, tol=[(.16,.42,.32),(.93,.90,.82),(.93,.80,.45),None][h % 4])
 def ficha(v):
     t = BL[v[6]][1] if BL is not None and v[6] >= 0 else v[5]
     return FICHA.get(str(t.get('ref:catastro', '')).split('.')[-1][:7])
@@ -58,7 +75,7 @@ def fachada(A, v, a, b, u, n, L, y0, yb, top, col, mat, libre, tienda=False):
         for q in (-w/2+.02, w/2-.02): c = m(s+q, d/2); A.caja0('estimado', 'detalle', 'hierro', (c[0], yk+alto+.07, c[1]), (.05, .05, d), u); A.caja0('estimado', 'detalle', 'hierro', (c[0], yk+alto/2+.08, c[1]), (.04, alto, d), u, choca=True, ver=False)
     if v[3] > 0: C(L/2, top-.05, .20, (L+.05, .12, .42), 'teja' if CAR == 'poble' else 'piedra', ch=True)      # alero
     else: C(L/2, top-.10, .11, (L+.05, .18, .24), c_=cl, ch=True)
-    k_ = ficha(v)
+    k_ = al_mar(v, A, m, L, n) or ficha(v)
     if k_: return _segun_ficha(A, v, k_, C, Q, ventana, reja, y, y0, yb, top, L, ks, bajo, libre, rn, est, per, m, n, u)
     if tp == 'nau':      # chapa con nervios, portones, franja de luz arriba y zócalo de hormigón; los nervios y los marquesinas dan agarre
         H = top-y0; C(L/2, y0+.55, .05, (L, 1.1, .10), 'piedra', (.74,.73,.70))
@@ -145,7 +162,7 @@ def _segun_ficha(A, v, f, C, Q, ventana, reja, y, y0, yb, top, L, ks, bajo, libr
         if van == 'C' and libre > 2.4 and L > 3.2 and alto_ok:
             C(L/2, yk, d/2, (L-.12, .18, d), c_=ac, ch=True); ante(L/2, yk, L-.2, d-.05); nb = max(1, round(L/3.9))
             for i in range(nb):
-                s = L*(i+.5)/nb; ventana(s, yk+.10, 2.3, 2.2, rn.choice((0, 0, .25, .5)))
+                s = L*(i+.5)/nb; ventana(s, yk+.10, 2.3, 2.2, rn.choice((0, 0, .25, .5))); (Q(s, yk+2.35, .16, 3.0, .9, 'tela', f['tol'], d*.95) if f.get('tol') and rn.random() < .38 else None)
                 if i: C(L*i/nb, yk+1.45, d/2-.03, (.12, 2.75, d-.1), 'revoco', cl, ch=True)
             est['balcones'] += 1; continue
         p = _reparte('V' if van == 'C' else van, L, 3.1); w = L/len(p)
