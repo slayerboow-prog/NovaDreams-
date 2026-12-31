@@ -30,6 +30,9 @@ var _luz3d: OmniLight3D
 var _luz: Control                 # lo que brilla (haz, halo): se suma a la imagen
 var _t := 0.0
 var _encoge := 1.0
+var _fijo := Rect2()
+var _hay_fijo := false
+var _sigue := false
 var _se_veia := false
 var _cabeza := Vector2.ZERO       # la coronilla en la pantalla: el panel queda por encima, sin apoyarse en ella
 var _ancla := Vector2.ZERO        # dónde está el borde de arriba del móvil (suavizado: no tiembla con el paso)
@@ -107,11 +110,22 @@ func _process(dt: float) -> void:
 		_hay_ancla = true
 		var e := _abre()
 		if _luz3d: _luz3d.light_energy = 0.45 * e
-		_encoge = clampf((minf(_ancla.y - HAZ * _base(), _cabeza.y - 14.0 * _base()) - 14.0 * _base()) / (_alto() * _base()), 0.72, 1.0)      # si la cabeza queda alta en pantalla, el panel mengua antes que taparla
-		if game.minimapa: game.minimapa.modulate.a = 1.0 - 0.75 * e
+		if not _hay_fijo:
+			_encoge = clampf((minf(_ancla.y - HAZ * _base(), _cabeza.y - 14.0 * _base()) - 14.0 * _base()) / (_alto() * _base()), 0.9, 1.0)      # con la cabeza alta en pantalla mengua un poco; menos no, que deja de caber el dedo
+			if a >= 1.0:
+				_fijo = _quiere()
+				_hay_fijo = true
+				_sigue = false
+		else:
+			var d := _quiere()
+			if absf(d.position.x - _fijo.position.x) > 70.0 * _k() or absf(d.position.y - _fijo.position.y) > 40.0 * _k(): _sigue = true      # solo se recoloca si el personaje se ha ido lejos
+			if _sigue:
+				_fijo.position = _fijo.position.lerp(d.position, 1.0 - exp(-dt * 5.0))
+				if _fijo.position.distance_to(d.position) < 2.0: _sigue = false
+		if game.minimapa: game.minimapa.modulate.a = 1.0 - e
 		if not game.paused and game.ui.hud: game.ui.hud.modulate.a = 1.0 - e      # el marcador se aparta: manda el panel
 		var rig := _rig()
-		if rig and rig.human and rig.human.mirada and _movil: rig.human.mirada.sitio = _movil.global_position      # los ojos, al móvil
+		if q and rig and rig.human and rig.human.mirada and _movil: rig.human.mirada.sitio = _movil.global_position      # los ojos, al móvil
 		if a <= 0.0: _guarda()
 	var v := _visible()
 	if v or _se_veia:      # guardado no repinta nada
@@ -127,6 +141,7 @@ func _saca() -> void:
 	if rig == null or rig.gestos == null or rig.human == null or rig.human.skeleton == null: return
 	con_cuerpo = true
 	_hay_ancla = false
+	_hay_fijo = false
 	_sitio_antes = rig.human.mirada.sitio if rig.human.mirada else null
 	_zurdo = Settings.left_handed      # el panel va al lado contrario de la palanca: móvil en la mano de ese lado
 	rig.gestos.haz("menu_movil_izq" if _zurdo else "menu_movil")
@@ -148,8 +163,8 @@ func _guarda() -> void:
 	var rig := _rig()
 	if rig and rig.gestos and String(rig.gestos.fijo[0] + rig.gestos.fijo[1]) == "g_movil_lado":      # si una escena ya ha puesto su gesto, no se lo quita
 		rig.gestos.haz("")
-		rig.gestos.aguanta = false
 		if rig.human and rig.human.mirada: rig.human.mirada.sitio = _sitio_antes
+	if rig and rig.gestos: rig.gestos.aguanta = false
 	if game.minimapa: game.minimapa.modulate.a = 1.0
 	if not game.paused and game.ui and game.ui.hud: game.ui.hud.modulate.a = 1.0
 	if _movil and is_instance_valid(_movil): _movil.visible = false
@@ -173,13 +188,13 @@ func _haz_movil() -> Node3D:
 	luz.albedo_color = Color(0.28, 0.72, 1.0)
 	var canto := MeshInstance3D.new()
 	var bc := BoxMesh.new()
-	bc.size = Vector3(0.0795, 0.1595, 0.0030) * GRANDE
+	bc.size = Vector3(0.0790, 0.1590, 0.0016) * GRANDE
 	canto.mesh = bc
 	canto.material_override = luz
 	n.add_child(canto)
 	var pan := MeshInstance3D.new()
 	var q := QuadMesh.new()
-	q.size = Vector2(0.066, 0.142) * GRANDE
+	q.size = Vector2(0.061, 0.136) * GRANDE
 	pan.mesh = q
 	var fondo := StandardMaterial3D.new()      # la pantalla: azul hondo, con un anillo claro, para que se distinga del marco
 	fondo.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -225,7 +240,7 @@ func _coloca_movil() -> void:
 	var z := (a_ojos * 0.55 + Vector3.UP).normalized()
 	var x := Vector3.UP.cross(a_ojos).normalized()
 	var y := z.cross(x).normalized()
-	_movil.global_transform = Transform3D(Basis(x, y, z), mano + y * 0.03 + z * 0.035)
+	_movil.global_transform = Transform3D(Basis(x, y, z), mano + y * 0.06 + z * 0.035)
 
 ## La coronilla del personaje en la pantalla
 func _coronilla() -> Vector2:
@@ -266,8 +281,8 @@ func _abre() -> float:
 	var u := smoothstep(0.15, 1.0, a)
 	return 1.0 - (1.0 - u) * (1.0 - u)
 
-## El panel proyectado: ENCIMA del teléfono y por encima de la cabeza, sin pisar los mandos ni los botones de arriba
-func panel() -> Rect2:
+## Dónde querría estar el panel: ENCIMA del teléfono y por encima de la cabeza, sin pisar los mandos ni los botones de arriba
+func _quiere() -> Rect2:
 	var k := _k()
 	var filas := ceili(float(_n()) / float(COLS))
 	var ancho := (TW * float(COLS) + GAP * float(COLS - 1) + MARGEN * 2.0) * k
@@ -276,6 +291,10 @@ func panel() -> Rect2:
 	var x := clampf(_ancla.x + (-90.0 if _zurdo else 90.0) * k - ancho * 0.5, lo, maxf(lo, size.x * (0.92 if _zurdo else 0.725) - ancho))
 	var pie := minf(_ancla.y - HAZ * k, _cabeza.y - 14.0 * k)
 	return Rect2(x, maxf(14.0 * k, pie - alto), ancho, alto)
+
+## El panel: una vez abierto se queda quieto en la pantalla (se toca con el dedo); solo el haz sigue al móvil
+func panel() -> Rect2:
+	return _fijo if _hay_fijo else _quiere()
 
 ## Al salir, el panel crece desde la pantalla del móvil
 func _xf() -> Transform2D:
@@ -286,7 +305,7 @@ func _xf() -> Transform2D:
 func fila(i: int) -> Rect2:
 	var k := _k()
 	var r := panel()
-	return Rect2(r.position + Vector2(MARGEN + float(i % COLS) * (TW + GAP), CABEZA + float(i / COLS) * (TH + GAP)) * k, Vector2(TW, TH) * k)
+	return Rect2(r.position + Vector2(MARGEN + float((COLS - 1 - i % COLS) if _zurdo else (i % COLS)) * (TW + GAP), CABEZA + float(i / COLS) * (TH + GAP)) * k, Vector2(TW, TH) * k)
 
 ## Dónde tocar la opción i, ya en la pantalla
 func fila_centro(i: int) -> Vector2:
@@ -297,13 +316,13 @@ func fila_en(p: Vector2) -> int:
 	if not activo(): return -1
 	var q := _xf().affine_inverse() * p
 	for i in _n():
-		if fila(i).grow(3.0 * _k()).has_point(q):
+		if fila(i).grow(GAP * 0.5 * _k()).has_point(q):      # casillas contiguas: no hay franja que se trague el dedo
 			return _ops[i] if i < _ops.size() else SALIR
 	return -1
 
 ## ¿El dedo cae en el panel? (para que no mueva la cámara ni otro mando)
 func tapa(p: Vector2) -> bool:
-	return activo() and panel().grow(4.0 * _k()).has_point(_xf().affine_inverse() * p)
+	return activo() and game.ui.touch.menu_open and panel().grow(4.0 * _k()).has_point(_xf().affine_inverse() * p)
 
 ## Contorno de un cristal con dos esquinas cortadas grandes (arriba derecha, abajo izquierda) y dos pequeñas
 func _cristal(r: Rect2, g: float, c: float) -> PackedVector2Array:
@@ -321,22 +340,24 @@ func _draw() -> void:
 	var font: Font = Neon.heavy()
 	var xf := _xf()
 	var tinta := Color(0.01, 0.04, 0.10, 0.75 * al)      # el cristal deja ver el mundo: la letra lleva su sombra para leerse sobre cualquier fondo
-	var gr := int(5.0 * k)
+	var gr := int(3.0 * k)
 	draw_set_transform_matrix(xf)
 	var pts := _cristal(r, 24.0 * k, 8.0 * k)
 	var cols := PackedColorArray()
 	for p in pts:
 		var u := (p.y - r.position.y) / r.size.y
-		cols.append(Color(0.02, 0.08, 0.20, 0.50 * al).lerp(Color(0.05, 0.22, 0.46, 0.36 * al), u))
+		cols.append(Color(0.02, 0.08, 0.20, 0.74 * al).lerp(Color(0.04, 0.18, 0.40, 0.60 * al), u))
+	var tras := PackedVector2Array()      # el canto: una segunda lámina detrás, es un cristal con grosor
+	for p in pts: tras.append(p + Vector2(7.0, 6.0) * k)
+	draw_colored_polygon(tras, Color(0.03, 0.14, 0.34, 0.30 * al))
+	tras.append(tras[0])
+	draw_polyline(tras, Color(AZUL, 0.55 * al), 1.4 * k, true)
+	for e in [1, 2, 3, 4, 5]: draw_line(pts[e], tras[e], Color(AZUL, 0.45 * al), 1.2 * k, true)
 	draw_polygon(pts, cols)
 	# canto del cristal y reflejo: es una lámina con grosor, no un cartel
-	var canto := PackedVector2Array()
-	for p in pts: canto.append(p + Vector2(4.0, 4.0) * k)
-	canto.append(canto[0])
-	draw_polyline(canto, Color(AZUL, 0.30 * al), 1.2 * k, true)
 	draw_polygon(PackedVector2Array([r.position + Vector2(r.size.x * 0.10, 2.0 * k), r.position + Vector2(r.size.x * 0.30, 2.0 * k), r.position + Vector2(r.size.x * 0.12, r.size.y - 2.0 * k), r.position + Vector2(8.0 * k, r.size.y - 2.0 * k), r.position + Vector2(8.0 * k, r.size.y * 0.55)]),
 		PackedColorArray([Color(1, 1, 1, 0.10 * al), Color(1, 1, 1, 0.03 * al), Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.05 * al)]))
-	draw_rect(Rect2(r.position + Vector2(10.0, 4.0) * k, Vector2(r.size.x - 34.0 * k, (CABEZA - 12.0) * k)), Color(0.01, 0.05, 0.14, 0.34 * al))      # más tinta tras el nombre
+	draw_rect(Rect2(r.position + Vector2(10.0, 4.0) * k, Vector2(r.size.x - 34.0 * k, (CABEZA - 12.0) * k)), Color(0.01, 0.05, 0.14, 0.50 * al))      # más tinta tras el nombre
 	for i in 9:      # líneas de barrido
 		var yy := r.position.y + fmod(float(i) * r.size.y / 9.0 + _t * 18.0 * k, r.size.y)
 		draw_line(Vector2(r.position.x + 8.0 * k, yy), Vector2(r.end.x - 8.0 * k, yy), Color(AZUL, 0.11 * al), 1.0)
@@ -368,7 +389,7 @@ func _draw() -> void:
 		var on := not ultimo and _ops[i] == hot
 		var prim := i == 0
 		var caja := _cristal(b, 11.0 * k, 4.0 * k)
-		draw_colored_polygon(caja, Color(0.45, 0.85, 1.0, 0.70 * al) if on else (Color(0.10, 0.55, 0.95, 0.52 * al) if prim else Color(0.05, 0.18, 0.36, 0.24 * al)))
+		draw_colored_polygon(caja, Color(0.45, 0.85, 1.0, 0.70 * al) if on else (Color(0.10, 0.55, 0.95, 0.52 * al) if prim else Color(0.04, 0.15, 0.32, 0.46 * al)))
 		var cb := caja.duplicate()
 		cb.append(caja[0])
 		draw_polyline(cb, Color(CLARO if (on or prim) else AZUL, (1.0 if (on or prim) else 0.60) * al), (2.2 if prim else 1.5) * k, true)
@@ -395,27 +416,40 @@ func _pinta_luz() -> void:
 	var r := panel()
 	var xf := _xf()
 	var f := _ancla
-	var b0 := 0.26 if _zurdo else 0.34      # boca estrecha y ladeada hacia el lado libre: el haz no cruza la cabeza
-	var bl := xf * Vector2(lerpf(r.position.x, r.end.x, b0), r.end.y)
-	var br := xf * Vector2(lerpf(r.position.x, r.end.x, b0 + 0.40), r.end.y)
-	var w := Vector2(11.0 * k, 0.0)
-	_luz.draw_polygon(PackedVector2Array([f - w * 2.4, f + w * 2.4, br + w * 2.0, bl - w * 2.0]), PackedColorArray([Color(AZUL, 0.20 * al), Color(AZUL, 0.20 * al), Color(AZUL, 0.0), Color(AZUL, 0.0)]))
+	var an := r.size.x      # la boca se coloca por la cabeza, no por un porcentaje: el haz nunca la cruza
+	var bl := Vector2.ZERO
+	var br := Vector2.ZERO
+	if _zurdo:
+		br = Vector2(clampf(_cabeza.x - 30.0 * k, r.position.x + an * 0.42, r.end.x - an * 0.08), r.end.y)
+		bl = br - Vector2(an * 0.34, 0.0)
+	else:
+		bl = Vector2(clampf(_cabeza.x + 30.0 * k, r.position.x + an * 0.08, r.end.x - an * 0.42), r.end.y)
+		br = bl + Vector2(an * 0.34, 0.0)
+	bl = xf * bl
+	br = xf * br
+	var w := Vector2(6.0 * k, 0.0)
+	_luz.draw_polygon(PackedVector2Array([f - w * 1.6, f + w * 1.6, br + w * 3.0, bl - w * 3.0]), PackedColorArray([Color(AZUL, 0.20 * al), Color(AZUL, 0.20 * al), Color(AZUL, 0.0), Color(AZUL, 0.0)]))
 	_luz.draw_polygon(PackedVector2Array([f - w, f + w, br, bl]), PackedColorArray([Color(AZUL, 0.46 * al), Color(AZUL, 0.46 * al), Color(AZUL, 0.10 * al), Color(AZUL, 0.10 * al)]))
 	_luz.draw_polygon(PackedVector2Array([f - w * 0.5, f + w * 0.5, bl.lerp(br, 0.70), bl.lerp(br, 0.30)]),
 		PackedColorArray([Color(CLARO, 0.34 * al), Color(CLARO, 0.34 * al), Color(AZUL, 0.03 * al), Color(AZUL, 0.03 * al)]))
-	for i in 9:      # rayos
-		var u := (float(i) + 0.5) / 9.0
-		_luz.draw_line(f + w * (u * 2.0 - 1.0) * 0.8, bl.lerp(br, u), Color(CLARO, (0.13 + 0.08 * sin(_t * 3.1 + float(i) * 1.7)) * al), 1.3 * k, true)
+	for i in 5:      # rayos, anchos y tenues
+		var u := (float(i) + 0.5) / 5.0
+		_luz.draw_line(f + w * (u * 2.0 - 1.0) * 0.7, bl.lerp(br, u), Color(CLARO, (0.07 + 0.04 * sin(_t * 3.1 + float(i) * 1.7)) * al), 3.0 * k, true)
+	var cae := (bl + br) * 0.5      # donde aterriza: una mancha de luz en el borde del cristal, sin corte seco
+	_luz.draw_set_transform(cae, 0.0, Vector2(1.0, 0.16))
+	for rr: Vector2 in [Vector2(0.30, 0.07), Vector2(0.22, 0.10), Vector2(0.14, 0.14)]:
+		_luz.draw_circle(Vector2.ZERO, an * rr.x, Color(AZUL, rr.y * al))
+	_luz.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	for i in 16:      # motas que suben
 		var u := fposmod(float(i) * 0.618 + _t * (0.20 + 0.12 * fposmod(float(i) * 0.37, 1.0)), 1.0)
 		var d := bl.lerp(br, fposmod(float(i) * 0.271 + 0.13, 1.0))
 		_luz.draw_circle((f + w * (fposmod(float(i) * 0.53, 1.0) * 2.0 - 1.0)).lerp(d, u), 1.8 * k, Color(CLARO, 0.60 * al * (1.0 - u)))
 	# destello de la pantalla: pequeño, para no borrar el móvil, y dos anillos tumbados sobre ella
 	_luz.draw_set_transform(f, 0.0, Vector2(1.0, 0.42))
-	_luz.draw_circle(Vector2.ZERO, 16.0 * k, Color(AZUL, 0.10 * al))
+	_luz.draw_circle(Vector2.ZERO, 12.0 * k, Color(AZUL, 0.10 * al))
 	_luz.draw_circle(Vector2.ZERO, 5.0 * k, Color(CLARO, 0.30 * al))
-	_luz.draw_arc(Vector2.ZERO, 13.0 * k, _t * 1.3, _t * 1.3 + 4.6, 28, Color(CLARO, 0.60 * al), 1.6 * k, true)
-	_luz.draw_arc(Vector2.ZERO, 19.0 * k, -_t * 0.9, -_t * 0.9 + 3.4, 28, Color(AZUL, 0.45 * al), 1.3 * k, true)
+	_luz.draw_arc(Vector2.ZERO, 9.0 * k, _t * 1.3, _t * 1.3 + 4.6, 28, Color(CLARO, 0.60 * al), 1.6 * k, true)
+	_luz.draw_arc(Vector2.ZERO, 14.0 * k, -_t * 0.9, -_t * 0.9 + 3.4, 28, Color(AZUL, 0.45 * al), 1.3 * k, true)
 	# halo del cristal y esquinas encendidas
 	_luz.draw_set_transform_matrix(xf)
 	var pts := _cristal(r, 24.0 * k, 8.0 * k)
