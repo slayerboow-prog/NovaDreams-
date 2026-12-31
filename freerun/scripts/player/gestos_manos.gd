@@ -44,6 +44,8 @@ const POSE := {
 	"g_cruza_d": [Vector3(-0.330, -0.235, 0.215), Vector3(-1.0, 0.12, -0.10), Vector3(0.0, 0.20, -0.98), [0.30, 0.32, 0.36, 0.42, 0.16], Vector3(0.55, -0.80, 0.20)],
 	"g_cruza_i": [Vector3(-0.185, -0.290, 0.165), Vector3(-1.0, 0.30, -0.15), Vector3(0.0, 0.30, -0.95), [0.62, 0.66, 0.70, 0.74, 0.40], Vector3(0.55, -0.80, 0.20)],
 	"g_bolsillo": [Vector3(0.030, -0.500, 0.085), Vector3(-0.12, -0.97, 0.20), Vector3(-0.90, 0.0, -0.40), [0.55, 0.58, 0.60, 0.62, 0.05], Vector3(0.80, -0.30, -0.50)],
+	"g_bebe": [Vector3(-0.005, 1.745, 0.245), Vector3(-0.90, 0.40, 0.10), Vector3(-0.10, -0.25, -0.96), [0.55, 0.58, 0.60, 0.62, 0.30], Vector3(0.55, -0.75, 0.30), "Head", 0.120],
+	"g_movil": [Vector3(0.050, 1.385, 0.300), Vector3(-0.60, 0.60, 0.50), Vector3(-0.20, 0.55, -0.80), [0.35, 0.40, 0.42, 0.45, 0.25], Vector3(0.40, -0.90, 0.10), "spine_03", 0.100],
 	"g_nuca": [Vector3(0.020, 1.715, -0.075), Vector3(-0.95, 0.10, -0.25), Vector3(0.0, 0.10, 0.99), [0.26, 0.28, 0.30, 0.34, 0.16], Vector3(0.90, 0.35, 0.15), "Head", 0.085],
 	"g_insulto": [Vector3(0.10, 0.02, 0.28), Vector3(0.0, 1.0, 0.0), Vector3(0.0, 0.0, -1.0), [0.94, 0.0, 0.94, 0.97, 0.80]]}
 
@@ -58,6 +60,7 @@ const GESTOS := {
 	"brazos_cruzados": ["g_cruza_i", "g_cruza_d", "neutro"], "manos_bolsillos": ["g_bolsillo", "g_bolsillo", "neutro"], "relajado": ["g_bolsillo", "g_nuca", "confiado"],
 	"mirando_arriba": ["g_bolsillo", "g_bolsillo", "mirando_arriba"], "mirando_lado": ["g_bolsillo", "g_bolsillo", "mirando_lado"], "despreocupado": ["g_desconoce", "g_desconoce", "confiado"],
 	"gesticulando": ["g_invita", "g_pregunta", "neutro"],
+	"beber": ["", "g_bebe", "neutro"], "usar_movil": ["", "g_movil", "mirando_abajo"],
 	"invitar": ["", "g_invita", "alegre"], "insultar": ["", "g_insulto", "enojado"], "explicar": ["g_pregunta", "g_invita", "neutro"], "escuchar": ["", "g_oido", "pensativo"], "asustado": ["g_detener", "g_detener", "con_miedo"]}
 var fijo := ["", ""]               # gesto mantenido por una escena (ver `haz`)
 func haz(nombre: String) -> bool:
