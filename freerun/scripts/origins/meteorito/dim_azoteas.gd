@@ -32,7 +32,6 @@ var _luz_foco: SpotLight3D
 var _t := 0.0
 var _mt := -1.0
 var _bola: MeshInstance3D
-var _espacio: EscenaEspacio              # las tomas del meteorito en el espacio, mientras se ruedan
 var _viene := -1.0                       # desde que se ve la luz que no se va (-1: no)
 var _estela: Array = []
 var _fuego: Node3D
@@ -481,39 +480,15 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 func _rueda_meteoro(run: SaltoRun) -> void:
 	var pe := run.pelicula
 	var lejos := [position + Vector3(0, 400, 0), position + Vector3(0, 900, -400)]
-	pe.rueda("m1_meteoro", [
-		# en el espacio: la roca, de cerca, girando; el boquete con el cubo queda de cara, y detrás, la Tierra
-		{"dura": 5.4, "de": lejos, "son": "cine_grave", "hace": func() -> void:
-				_espacio = EscenaEspacio.abre(run._capa, pe)
-				_espacio.toma(0),
-			"sigue": func(u: float, _r: float) -> void:
-				if is_instance_valid(_espacio): _espacio.avanza(u)},
-		# la Tierra entera, de noche, con España encendida: la roca va hacia ella y empieza a arder
-		{"dura": 5.2, "de": lejos, "hace": func() -> void:
-				if is_instance_valid(_espacio): _espacio.toma(1),
-			"sigue": func(u: float, _r: float) -> void:
-				if is_instance_valid(_espacio): _espacio.avanza(u)},
-		# sobre la Península: la bola de fuego baja a la costa de Barcelona
-		{"dura": 4.6, "de": lejos, "son": "meteorito_viene", "hace": func() -> void:
-				if is_instance_valid(_espacio): _espacio.toma(2),
-			"sigue": func(u: float, _r: float) -> void:
-				if is_instance_valid(_espacio): _espacio.avanza(u)},
-		# y caemos con él: desde detrás, envuelto en fuego, a través de las nubes, con Barcelona encendida viniéndose encima
-		{"dura": 5.0, "de": lejos, "corte": true, "hace": func() -> void:
-				if is_instance_valid(_espacio): _espacio.toma(3)
-				run.tiembla(0.4, 3.8),
-			"sigue": func(u: float, _r: float) -> void:
-				if is_instance_valid(_espacio): _espacio.avanza(u)}],
-		func() -> void:
-			if is_instance_valid(_espacio): _espacio.cierra()
-			_espacio = null
-			run.destello(0.9, 0.7, 1.0)
-			fase = 1
-			_mt = 0.0
-			_bola.visible = true
-			run.toma_mando({})
-			run.tiembla(0.5, 0.6)
-			run.hud.objective("¿QUÉ ES ESO?", "Esa no pasa. Esa viene"))
+	pe.rueda("m1_meteoro", EscenaEspacio.planos(run, lejos), func() -> void:
+		EscenaEspacio.fuera(run)
+		run.destello(0.9, 0.7, 1.0)
+		fase = 1
+		_mt = 0.0
+		_bola.visible = true
+		run.toma_mando({})
+		run.tiembla(0.5, 0.6)
+		run.hud.objective("¿QUÉ ES ESO?", "Esa no pasa. Esa viene"))
 
 func _vuela(dt: float, p: Vector3, run: SaltoRun) -> void:
 	_mt += dt / maxf(Engine.time_scale, 0.05) / VUELO

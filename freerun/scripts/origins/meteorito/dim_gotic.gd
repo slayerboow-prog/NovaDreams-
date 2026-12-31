@@ -590,10 +590,16 @@ func vive(_dt: float, _p: Vector3, run: SaltoRun) -> void:
 				if _cerca(_p, torre, 4.2) and _p.y > alto_torre - 0.3:
 					acto = 3
 					controles.append([Vector3(torre.x, alto_torre + 0.1, torre.z), Vector3.FORWARD])
-					pe.rueda("g1_antena", [pe.espaldas(3.6, 28.0, 0.5, 2.2, 60.0, 5.0), {"cobertura": "k_03"}, pe.espaldas(4.6, [24.0, 18.0], 1.4, 2.2, 70.0, 22.0)], func() -> void:
-						_anochece(run)
-						run.charla.di("k_04", true)
-						acto = 4)
+					# arriba del todo: lo que hablan, el cielo (la estrella fugaz, «Esa viene») y el meteorito visto desde el espacio
+					pe.rueda("g1_antena", [pe.espaldas(3.6, 28.0, 0.5, 2.2, 60.0, 5.0), {"cobertura": "k_03"},
+						pe.espaldas(7.5, [24.0, 17.0], 2.0, 2.2, 70.0, 40.0).merged({"charla": "k_03b", "espera": true, "corte": true})], func() -> void:
+						var arriba := [torre + Vector3(0, 400, 0), torre + Vector3(0, 900, -400)]
+						pe.rueda("g1_meteoro", EscenaEspacio.planos(run, arriba), func() -> void:
+							EscenaEspacio.fuera(run)
+							run.destello(0.9, 0.7, 1.0)
+							_anochece(run)
+							run.charla.di("k_04", true)
+							acto = 4))
 			4:
 				run.hud.objective("EL CRÁTER", "Ha caído en la Plaça Sant Jaume. La luz violeta marca el sitio")
 				if _cerca(_p, crater, 8.0):

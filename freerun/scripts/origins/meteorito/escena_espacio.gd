@@ -31,6 +31,36 @@ static func abre(capa: CanvasLayer, debajo_de: Node = null) -> EscenaEspacio:
 		capa.move_child(e, debajo_de.get_index())
 	return e
 
+## Los cuatro planos de la escena, para que los ruede el director de la misión (Pelicula). `lejos`: adónde mira mientras
+## tanto la cámara del juego (no se ve). Al acabar, llamar a `fuera(run)`.
+static func planos(run: SaltoRun, lejos: Array) -> Array:
+	var caja := {"e": null}
+	var sigue := func(u: float, _r: float) -> void:
+		if is_instance_valid(caja.e): (caja.e as EscenaEspacio).avanza(u)
+	var toma_n := func(i: int) -> void:
+		if not is_instance_valid(caja.e):
+			caja.e = EscenaEspacio.abre(run._capa, run.pelicula)
+		(caja.e as EscenaEspacio).toma(i)
+	return [
+		# en el espacio: la roca, de cerca, girando; el boquete con el cubo queda de cara, y detrás, la Tierra
+		{"dura": 5.4, "de": lejos, "son": "cine_grave", "hace": toma_n.bind(0), "sigue": sigue},
+		# la Tierra entera, de noche, con España encendida: la roca va hacia ella y empieza a arder
+		{"dura": 5.2, "de": lejos, "hace": toma_n.bind(1), "sigue": sigue},
+		# sobre la Península: la bola de fuego baja a la costa de Barcelona
+		{"dura": 4.6, "de": lejos, "son": "meteorito_viene", "hace": toma_n.bind(2), "sigue": sigue},
+		# y caemos con él: desde detrás, envuelto en fuego, a través de las nubes, con Barcelona encendida viniéndose encima
+		{"dura": 5.0, "de": lejos, "corte": true, "hace": func() -> void:
+				toma_n.call(3)
+				run.tiembla(0.4, 3.8), "sigue": sigue}]
+
+## Quita la escena (si sigue puesta)
+static func fuera(run: SaltoRun) -> void:
+	if not is_instance_valid(run) or not is_instance_valid(run._capa):
+		return
+	for n in run._capa.get_children():
+		if n is EscenaEspacio:
+			n.queue_free()
+
 static func hacia(lon: float, lat: float) -> Vector3:
 	var lo := deg_to_rad(lon)
 	var la := deg_to_rad(lat)
