@@ -10,7 +10,7 @@ def suelo(x,z):
     return float(H[j,i]*(1-a)*(1-b)+H[j,i+1]*a*(1-b)+H[j+1,i]*(1-a)*b+H[j+1,i+1]*a*b)
 def xz(la,lo): e,n=(lo-CLO)*KX,(la-CLA)*KY; return np.array([e*C-n*Sn,-(e*Sn+n*C)])
 FUERA={'cubo','armario','jardinera','pizarra','vapor','mesa','silla','sombrilla'}
-bk=A+'/antes_mob'; os.makedirs(bk,exist_ok=True); D={}; MOL={}; est=collections.Counter()
+bk=os.environ.get('BK') or A+'/antes_mob'; os.makedirs(bk,exist_ok=True); D={}; MOL={}; est=collections.Counter()
 for f in glob.glob(A+'/s_*_*.json'):
     n=os.path.basename(f)
     if not os.path.exists(bk+'/'+n): shutil.copy(f,bk+'/'+n)

@@ -296,3 +296,11 @@ Regla del usuario: casetas, balcones, cornisas, tendederos, barras y demás agar
 
 - Los seis barrios grandes no tienen preajuste: `empaqueta.gd` hace un paquete principal y uno por bloque de 256 m, que `BcnBloques` baja jugando. El detalle va en `.scn.br`.
 
+
+## Ripollet, Cerdanyola y Montcada (2026.12.31-b)
+- Son la parte central de cada pueblo, no el término entero: Ripollet va de 41.4945 a 41.5005 N y de 2.1535 a 2.1615 E.
+- **Real:** planta y altura de los edificios (OpenStreetMap y láser del ICGC), calles y desniveles, y los bancos, semáforos, pilones y hileras de árboles que figuran en OpenStreetMap.
+- **Medido:** aquí no hay inventario municipal de árboles; `arboles_foto.py` los saca de la foto aérea y el láser, junto con el tipo de suelo (tierra, hierba, pavimento). Se le escapan algunos.
+- **Inventado:** el dibujo de las fachadas, sus colores y los rótulos, con el estilo del generador. También los elementos de parkour, puestos solo en parques y plazas reales.
+- `mueve_salida.py` pone la salida en una plaza abierta; `junta_barrios.py` rehace bocas, tapiados y botines de todos los barrios.
+- Comprobado jugando: ambiente, alcantarillas, botines, bocas de metro de los diez barrios. Trepando desde la calle se llega arriba en 7 de 11 fachadas probadas en Ripollet, 13 de 16 en Cerdanyola y 18 de 20 en Montcada.
