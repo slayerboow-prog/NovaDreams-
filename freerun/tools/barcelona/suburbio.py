@@ -1,4 +1,5 @@
 """Vida bajo tierra (añadido, no es real): recorridos de parkour en las galerías, señales hacia la salida y el metro más cercanos, y puertas al andén."""
+import os; SORT, CLAV = ('SALIDA', 'ALCANTARILLAS') if os.environ.get('CARACTER') == 'costa' else ('SORTIDA', 'CLAVEGUERAM')
 import math, numpy as np
 from scipy.spatial import cKDTree
 from scipy.sparse import csr_matrix
@@ -36,7 +37,7 @@ def llena(s, A, lam):
             w = W[i]*sg; q = P[i]+w*(R-.85); y = Y(q); d = P[i]+w*(R-.08); u = tuple(U[i])
             C('cl_tapa', (d[0], y+1.05, d[1]), (1.7, 2.1, .10), u, (.6, .7, 1.1), False); C('cl_luz', (d[0], y+2.12, d[1]), (2.1, .16, .16), u, AZUL, False); [C('cl_luz', (d[0]+u[0]*o, y+1.06, d[1]+u[1]*o), (.12, 2.12, .16), u, AZUL, False) for o in (-.98, .98)]; C('cl_luz', (q[0], y+.03, q[1]), (1.6, .05, 1.2), u, AZUL, False); lam.append((q[0], y+1.8, q[1], (.45, .65, 1.4), 2.2))
             s.salidas.append([float(q[0]), y, float(q[1]), *[float(v) for v in an], float(fr[0]), float(fr[1])]); b = -w; s.salidas.append([*[float(v) for v in vuelta], *pie(i, q, y)])
-            C('cl_luz', (vuelta[0], vuelta[1]+.03, vuelta[2]), (1.5, .05, 1.2), (float(fr[0]), float(fr[1])), (.30, .15, .03), False); s.carteles.append([vuelta[0], vuelta[1]+2.1, vuelta[2], 0, 0, 'puerta', 'CLAVEGUERAM', 0, 0]); f_ = P[i]+w*(R-.2); s.carteles.append([float(f_[0]), y+2.42, float(f_[1]), float(-w[0]), float(-w[1]), 'metro', 'METRO · '+nom, 0, 0]); s.puertas.append((P[i], nom, i)); ocu.append(P[i]); est['puertas del alcantarillado al metro'] += 1; break
+            C('cl_luz', (vuelta[0], vuelta[1]+.03, vuelta[2]), (1.5, .05, 1.2), (float(fr[0]), float(fr[1])), (.30, .15, .03), False); s.carteles.append([vuelta[0], vuelta[1]+2.1, vuelta[2], 0, 0, 'puerta', CLAV, 0, 0]); f_ = P[i]+w*(R-.2); s.carteles.append([float(f_[0]), y+2.42, float(f_[1]), float(-w[0]), float(-w[1]), 'metro', 'METRO · '+nom, 0, 0]); s.puertas.append((P[i], nom, i)); ocu.append(P[i]); est['puertas del alcantarillado al metro'] += 1; break
     # ---- salidas con escalerilla: donde no hay pozo cerca, una puerta verde sube a la acera más próxima, y desde la acera se baja por el mismo sitio
     sal = [int(T.query(c)[1]) for c in pz]; arriba = [c for c in pz]
     dd = dijkstra(M, directed=False, indices=sorted(set(sal)), min_only=True) if sal else np.full(len(P), np.inf)
@@ -55,7 +56,7 @@ def llena(s, A, lam):
             [C('cl_metal', (d[0]+u[0]*o, y+1.7, d[1]+u[1]*o), (.06, 3.2, .07), u, (1.5, 1.6, 1.5), False) for o in (-.33, .33)]; C('cl_luz', (q[0], y+.03, q[1]), (1.5, .05, 1.1), u, VERDE, False); C('cl_luz', (d[0], y+2.70, d[1]), (1.3, .08, .08), u, VERDE, False); lam.append((q[0], y+1.7, q[1], (.35, 1.1, .5), 1.9))
             A.caja('subsol', 'base', 'cl_tapa', (top[0], gy+.04, top[1]), (1.3, .05, 1.3), (1, 0), (.6, .6, .6)); [A.caja('subsol', 'base', 'cl_luz', (top[0]+o[0]*.72, gy+.05, top[1]+o[1]*.72), (.06, .04, 1.4) if o[0] else (1.4, .04, .06), (1, 0), VERDE) for o in ((1, 0), (-1, 0), (0, 1), (0, -1))]
             s.salidas.append([float(q[0]), y, float(q[1]), float(top[0]+2.1), float(s.suelo(top[0]+2.1, top[1]))+.2, float(top[1]), 1.0, 0.0]); s.salidas.append([float(top[0]), gy, float(top[1]), *pie(i, q, y)])
-            f_ = P[i]+w*(R-.16); s.carteles.append([float(f_[0]), y+2.42, float(f_[1]), float(-w[0]), float(-w[1]), 'salida', 'SORTIDA', 0, 0]); s.carteles.append([float(top[0]), gy+1.5, float(top[1]), 0, 0, 'salida', 'CLAVEGUERAM ↓', 0, 0]); sal.append(int(i)); arriba.append(top); ocu.append(P[i]); est['salidas con escalerilla'] += 1; puesta = True; break
+            f_ = P[i]+w*(R-.16); s.carteles.append([float(f_[0]), y+2.42, float(f_[1]), float(-w[0]), float(-w[1]), 'salida', SORT, 0, 0]); s.carteles.append([float(top[0]), gy+1.5, float(top[1]), 0, 0, 'salida', CLAV+' ↓', 0, 0]); sal.append(int(i)); arriba.append(top); ocu.append(P[i]); est['salidas con escalerilla'] += 1; puesta = True; break
         if not puesta: break
         dd = np.minimum(dd, dijkstra(M, directed=False, indices=[sal[-1]], min_only=True))
     # ---- camino más corto a la salida y al metro desde cada punto
@@ -81,7 +82,7 @@ def llena(s, A, lam):
             v = P[j]-P[i]; ha = 1 if v @ der > 0 else -1; d0 = i
             while pre[d0] >= 0: d0 = pre[d0]
             nom = next((n for p, n, a in s.puertas if a == d0), '') if meta == 'metro' else s.calle_de(P[d0]) if hasattr(s, 'calle_de') else ''
-            s.carteles.append([round(float(q[0]), 2), round(Y(P[i])+2.45-.42*k, 2), round(float(q[1]), 2), round(float(-w[0]), 3), round(float(-w[1]), 3), meta, ('SORTIDA' if meta == 'salida' else 'METRO')+(' · '+nom if nom else ''), int(round(dis[i])), ha]); k += 1
+            s.carteles.append([round(float(q[0]), 2), round(Y(P[i])+2.45-.42*k, 2), round(float(q[1]), 2), round(float(-w[0]), 3), round(float(-w[1]), 3), meta, (SORT if meta == 'salida' else 'METRO')+(' · '+nom if nom else ''), int(round(dis[i])), ha]); k += 1
         if k: C('cl_tapa', (q[0], Y(P[i])+2.25, q[1]), (2.9, .95, .06), tuple(U[i]), (.4, .6, .5), False); puestos.append(P[i]); est['carteles del subsuelo'] += 1
     # ---- obstáculos: uno cada ~6 m, a un lado o a otro; siempre queda paso
     hechos = []; tipos = ('cajas', 'muro', 'viga', 'bidones', 'pasarela', 'escalon', 'doble', 'tubo'); n = 0

@@ -41,7 +41,7 @@ def fachada(A, v, a, b, u, n, L, y0, yb, top, col, mat, libre, tienda=False):
             yk = y+k*P
             for i in range(nv):
                 s = pas*(i+.5); caida = rn.choice((0, .3, .5, .75, 1.0))
-                if i in bal and k == ks[0]:
+                if i in bal and k == ks[0] and yk-y0 > 3.3:      # nunca a la altura de un camión
                     C(s, yk+.02, .32, (1.7, .12, .64), c_=cl, ch=True); reja(s, yk+.05, 1.7, .60); ventana(s, yk+.10, 1.05, 2.15, min(caida, .6)); est['balcones'] += 1
                     if rn.random() < .3:
                         c = m(s+.5, .4); A.pon('maceta', c[0], c[1], n, yk+.08, .9, rn.choice([(.9,.2,.2),(.95,.7,.2),(.85,.4,.8)]))
@@ -54,14 +54,14 @@ def fachada(A, v, a, b, u, n, L, y0, yb, top, col, mat, libre, tienda=False):
         nb = max(1, int(L//3.7)); pas = L/nb; corrida = CAR == 'costa' and h % 3 and L > 5 and libre > 4; macizo = h % 2
         for k in ks:
             yk = y+k*P; C(L/2, yk-.06, .05, (L, .14, .08), c_=cl)
-            if corrida:
+            if corrida and yk-y0 > 3.1:
                 C(L/2, yk, .65, (L-.4, .16, 1.3), c_=cl, ch=True)
                 if macizo: C(L/2, yk+.55, 1.25, (L-.4, .94, .09), 'blanco', cl, ch=True)
                 else: reja(L/2, yk+.08, L-.4, 1.24)
                 for i in range(1, nb): C(pas*i, yk+1.4, .6, (.10, 2.6, 1.15), 'blanco', cl, ch=True)
             for i in range(nb):
                 s = pas*(i+.5); caida = rn.choice((0, .25, .4, .6)); t_ = TOL[CAR][h % len(TOL[CAR])]
-                if corrida or ((i+h) % 2 == 0 and libre > 3 and L > 4):
+                if yk-y0 > 3.1 and (corrida or ((i+h) % 2 == 0 and libre > 3 and L > 4)):
                     d = 1.25 if corrida else 1.0
                     if not corrida:
                         C(s, yk, d/2, (2.9, .15, d), c_=cl, ch=True); est['balcones'] += 1

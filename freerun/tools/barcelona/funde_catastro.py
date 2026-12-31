@@ -32,6 +32,13 @@ for n,e in enumerate(d):
         elif 'name' in t: c['con nombre conservados']+=1; continue
         quita.add(n); c['osm sustituidos']+=1
     else: c['solo en osm']+=1
+IG=[k for k,e in enumerate(B) if T(e).get('amenity')=='place_of_worship' and T(e).get('building')=='church']      # una nave de iglesia tiene una planta, pero no 3 metros
+fuera=set()
+for k in IG:
+    B[k]['tags'].update({'height':B[k]['tags'].get('height','12'),'roof:shape':B[k]['tags'].get('roof:shape','flat')}); B[k]['tags'].pop('building:levels',None); fuera|={int(j) for j in TP.query(PB[k]) if PT[j].intersection(PB[k]).area>.5*PT[j].area}
+for n,e in enumerate(d):
+    if T(e).get('building:part')=='tower' and 'height' not in T(e): e['tags'].update({'height':'27','roof:height':'5'}); e['tags'].pop('building:levels',None); quita.discard(n); c['campanarios (altura estimada)']+=1
+pt=[e for j,e in enumerate(pt) if j not in fuera]
 E=[e for n,e in enumerate(d) if n not in quita]+B+pt; K2={'building','building:part','leisure','natural','landuse','highway','man_made','amenity','tourism','historic','area','area:highway','barrier','railway','waterway','sport'}
 def vale(e): t=T(e); return not(e['type']=='relation' and (t.get('type') in('boundary','route','route_master','network','public_transport') or 'boundary' in t or not(K2&set(t))))
 json.dump({'elements':[e for e in E if vale(e)]},open(S+f'osm/{z}_l.json','w'))

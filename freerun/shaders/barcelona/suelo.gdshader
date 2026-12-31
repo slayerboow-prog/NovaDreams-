@@ -24,6 +24,14 @@ void fragment() {
 		li = max(li, (1.0 - smoothstep(0.010, 0.024 + px, min(abs(f.x), abs(f.y)))) * smoothstep(0.09 - px, 0.09 + px, r) * (1.0 - smoothstep(0.30 - px, 0.30 + px, r))); li *= 1.0 - smoothstep(0.12, 0.45, px); float ju = smoothstep(0.466 - px, 0.488, max(abs(f.x), abs(f.y))) * (1.0 - smoothstep(0.2, 0.5, px));
 		float v = fract(sin(dot(floor(g), vec2(12.9898, 78.233))) * 43758.5); c *= 0.84 + 0.30 * v; float su = max(li * 0.30, ju * 0.55); c *= 1.0 - su * mix(0.4, 1.0, ce); hueco = max(hueco * 0.5, su);
 	}
+	bool liso = tipo == 0 || tipo >= 5;
+	if (tipo >= 5) {                 // 5 = costa: losa gris clara de 60 x 40 y cenefa más oscura cada 7 m, como se ve en la foto aérea del paseo; 6 = pueblo: baldosa gris de 20 cm con nueve pastillas
+		vec2 lo = tipo == 5 ? vec2(0.60, 0.40) : vec2(0.20); vec2 g = wp.xz / lo; g.x += tipo == 5 ? 0.5 * mod(floor(g.y), 2.0) : 0.0; vec2 f = abs(fract(g) - 0.5); vec2 px5 = clamp(fwidth(g), vec2(0.0), vec2(0.5));
+		vec2 ju2 = smoothstep(vec2(0.485) - px5, vec2(0.495), f); float ju = max(ju2.x, ju2.y) * (1.0 - smoothstep(0.15, 0.5, max(px5.x, px5.y)));
+		if (tipo == 6) { vec2 f9 = abs(fract(g * 3.0) - 0.5); vec2 p9 = clamp(fwidth(g) * 3.0, vec2(0.0), vec2(0.5)); vec2 j9 = smoothstep(vec2(0.40) - p9, vec2(0.47), f9); ju = max(ju, 0.55 * max(j9.x, j9.y) * (1.0 - smoothstep(0.12, 0.4, max(p9.x, p9.y)))); }
+		c *= (0.93 + 0.14 * fract(sin(dot(floor(g), vec2(12.9898, 78.233))) * 43758.5)) * (1.0 - 0.32 * ju); hueco = max(hueco * 0.3, ju);
+		if (tipo == 5) { vec2 gb = abs(fract(wp.xz / 7.0) - 0.5); float pb = clamp(fwidth(wp.x / 7.0) + fwidth(wp.z / 7.0), 0.0, 0.5); c = mix(c, c * vec3(0.60, 0.60, 0.62), smoothstep(0.466 - pb, 0.472 + pb, max(gb.x, gb.y)) * (1.0 - smoothstep(0.12, 0.5, pb))); }
+	}
 	if (tipo == 0) {                 // aceras anchas: encintado de granito cada 4,2 m y paños con distinto tono, para que de lejos se lea el dibujo
 		vec2 gb = wp.xz / 4.2; vec2 fb = abs(fract(gb) - 0.5); float pb = clamp(fwidth(gb.x) + fwidth(gb.y), 0.0, 0.5); float ci = smoothstep(0.455 - pb, 0.462 + pb, max(fb.x, fb.y)) * (1.0 - smoothstep(0.10, 0.5, pb));
 		vec2 ib = floor(gb); float tb = fract(sin(dot(ib, vec2(27.17, 61.7))) * 5813.3); c *= mix(0.88 + 0.18 * tb, 0.76, ci);
@@ -39,7 +47,7 @@ void fragment() {
 		float re4 = smoothstep(0.02, 0.10 + pxg, abs(fract(rr * 5.0 - an * 0.4774648) - 0.5)) * (1.0 - smoothstep(0.36, 0.42, rr)); float ce = 1.0 - smoothstep(9.0, 26.0, d);
 		c *= (1.0 - 0.42 * ju) * mix(0.93, 0.78 + 0.30 * re4, ce) * (0.92 + 0.16 * fract(sin(dot(id, vec2(41.3, 17.1))) * 913.7)); hueco = max(hueco * 0.4, ju);
 	}
-	c *= tipo == 0 ? 0.86 + 0.26 * n1 : 0.70 + 0.55 * n1;
+	c *= liso ? 0.86 + 0.26 * n1 : 0.70 + 0.55 * n1;
 	// calle usada: tapas de registro de fundición, parches de obra, chicles y manchas, y mugre acumulada al pie de las paredes
 	float met = 0.0;
 	{
@@ -49,11 +57,11 @@ void fragment() {
 			c = mix(c, vec3(0.085, 0.080, 0.075) * (0.75 + 0.5 * dib), ce2); c *= 1.0 - 0.5 * smoothstep(0.385, 0.42, rt) * ce2; met = 0.55 * ce2; hueco = 0.0;
 		}
 		vec2 gp = wp.xz / vec2(7.0, 5.0) + 3.7; vec2 ip = floor(gp); float hp = fract(sin(dot(ip, vec2(7.1, 63.7))) * 3571.1); vec2 fp2 = fract(gp) - 0.5;
-		if (tipo != 0 && hp > 0.80) { float pa = (1.0 - smoothstep(0.22, 0.24, abs(fp2.x))) * (1.0 - smoothstep(0.30, 0.32, abs(fp2.y))); c = mix(c, c * vec3(0.62, 0.62, 0.64), pa * 0.8); }      // parche de zanja
+		if (!liso && hp > 0.80) { float pa = (1.0 - smoothstep(0.22, 0.24, abs(fp2.x))) * (1.0 - smoothstep(0.30, 0.32, abs(fp2.y))); c = mix(c, c * vec3(0.62, 0.62, 0.64), pa * 0.8); }      // parche de zanja
 		float ch = texture(ruido, wp.xz * 1.1).b; float chi = smoothstep(0.86, 0.96, ch) * (1.0 - smoothstep(6.0, 14.0, d)); c = mix(c, c * 0.62, chi * 0.5);                      // chicles y gotas
-		float ma2 = smoothstep(0.62, 0.86, texture(ruido, wp.xz * 0.027 + 0.61).g); c *= 1.0 - (tipo == 0 ? 0.12 : 0.28) * ma2;                                                                             // manchas grandes
+		float ma2 = smoothstep(0.62, 0.86, texture(ruido, wp.xz * 0.027 + 0.61).g); c *= 1.0 - (liso ? 0.12 : 0.28) * ma2;                                                                             // manchas grandes
 	}
-	float agua = smoothstep(0.50, 0.60, n1 * 0.62 + n2 * 0.30 + hueco * 0.16) * (tipo == 0 ? 0.75 : 1.0);
+	float agua = smoothstep(0.50, 0.60, n1 * 0.62 + n2 * 0.30 + hueco * 0.16) * (liso ? 0.75 : 1.0);
 	agua *= smoothstep(1.0 - lluvia, 1.35 - lluvia, n1 * 0.6 + n2 * 0.6); float moja = clamp(0.45 * lluvia + 0.55 * agua, 0.0, 1.0); c *= mix(1.0, 0.50, moja);
 	vec2 nn = (n.xy * 2.0 - 1.0) * mix(0.75, 0.05, agua) * (1.0 - smoothstep(18.0, 60.0, d) * 0.7);
 	vec3 N = normalize(vec3(nn.x, 1.0, -nn.y)); vec3 V = normalize(wp - CAMERA_POSITION_WORLD); vec3 R = reflect(V, N); R.y = max(R.y, 0.035); R = normalize(R);

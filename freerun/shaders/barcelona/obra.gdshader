@@ -21,6 +21,7 @@ uniform vec3 media = vec3(0.2);       // color medio de la foto: la textura solo
 uniform float contraste = 1.0;
 uniform float propia = 0.0;          // luz propia (interiores encendidos)
 uniform float siempre = 0.0;        // edificios de fondo: ventanas pintadas también de cerca
+uniform float costa = 0.0;          // fachadas lejanas de apartamento de playa: puerta corredera ancha y terraza de antepecho blanco
 uniform float lejos = 0.0;          // 1: a lo lejos se pintan las ventanas (el detalle de verdad ya no está cargado)
 uniform float dibujo = 0.0;
 uniform float tope = 0.37;                    // claridad máxima de una fachada al sol (los paneles blancos de un museo moderno la suben)
@@ -80,10 +81,10 @@ void fragment() {
 	}
 	if (lejos > 0.5 && a.y < 0.5) {         // fachada pintada de los edificios lejanos: hueco con marco, cristal que refleja el cielo, persiana a medio bajar, balcón de hierro e imposta
 		float dl = max(siempre, smoothstep(lejos_d.x, lejos_d.y, length(VERTEX)));
-		vec2 g = vec2(q.x / 2.7, wp.y / 3.2); vec2 f = fract(g) - 0.5; vec2 id = floor(g); float px = clamp(fwidth(g.x) + fwidth(g.y), 0.001, 0.2);
+		vec2 g = vec2(q.x / 2.7, wp.y / 3.2); vec2 f = fract(g) - 0.5; vec2 id = floor(g); float px = clamp(0.55 * max(fwidth(g.x), fwidth(g.y)), 0.001, 0.2);
 		float h1 = fract(sin(dot(id, vec2(12.98, 78.2))) * 43758.5); float h2 = fract(h1 * 17.31 + 0.3); float h3 = fract(h1 * 5.77 + 0.7);
-		float w = (1.0 - smoothstep(0.17 - px, 0.17 + px, abs(f.x))) * (1.0 - smoothstep(0.30 - px, 0.30 + px, abs(f.y)));
-		float marco = (1.0 - smoothstep(0.215 - px, 0.215 + px, abs(f.x))) * (1.0 - smoothstep(0.345 - px, 0.345 + px, abs(f.y + 0.005))) * (1.0 - w);
+		float mw = mix(0.17, 0.31, costa); float w = (1.0 - smoothstep(mw - px, mw + px, abs(f.x))) * (1.0 - smoothstep(0.30 - px, 0.30 + px, abs(f.y)));
+		float marco = (1.0 - smoothstep(mw + 0.045 - px, mw + 0.045 + px, abs(f.x))) * (1.0 - smoothstep(0.345 - px, 0.345 + px, abs(f.y + 0.005))) * (1.0 - w);
 		vec3 cristal = mix(vec3(0.045, 0.060, 0.075), vec3(0.30, 0.40, 0.50), 0.30 + 0.35 * smoothstep(-0.3, 0.3, f.y)) * (0.75 + 0.5 * h2);
 		cristal = mix(cristal, c * 0.45, (1.0 - smoothstep(0.004, 0.010 + px, min(abs(f.x), abs(f.y - 0.06)))) * 0.8);      // parteluz y travesaño
 		float baja = mix(0.10, 0.62, h2) * step(0.42, h1);                                                              // persiana: cuánto tapa desde arriba
@@ -92,7 +93,8 @@ void fragment() {
 		c = mix(c, c * 1.10 + 0.02, marco * dl * 0.8);
 		c = mix(c, cristal, w * dl);
 		c *= 1.0 - 0.30 * dl * (1.0 - smoothstep(0.0, 0.06, -f.y - 0.345)) * step(f.y, -0.345) * (1.0 - smoothstep(0.215, 0.26, abs(f.x)));      // sombra bajo el alféizar
-		float bal = step(0.45, h3) * (1.0 - smoothstep(0.26 - px, 0.26 + px, abs(f.x)));                                 // balcón: losa y barrotes
+		float te5 = costa * dl * step(0.35, fract(sin(floor(g.x) * 7.13 + floor(wp.y / 60.0)) * 317.7)); c = mix(c, vec3(0.62, 0.60, 0.55) * (0.9 + 0.1 * r1), te5 * step(f.y, -0.14)); c *= 1.0 - 0.45 * te5 * smoothstep(0.40, 0.47, f.y);      // antepecho corrido y sombra bajo la losa de arriba
+		float bal = (1.0 - costa) * step(0.45, h3) * (1.0 - smoothstep(0.26 - px, 0.26 + px, abs(f.x)));                                 // balcón: losa y barrotes
 		c = mix(c, c * 0.55, bal * dl * (1.0 - smoothstep(0.012, 0.02 + px, abs(f.y + 0.325))));
 		c = mix(c, vec3(0.05, 0.05, 0.055), bal * dl * step(-0.32, f.y) * step(f.y, -0.10) * (0.35 + 0.45 * step(0.6, fract(g.x * 34.0))) * (1.0 - smoothstep(0.02, 0.2, px)));
 		c = mix(c, c * 0.72, step(0.46, abs(f.y)) * dl * 0.6);

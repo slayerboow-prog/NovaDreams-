@@ -39,6 +39,7 @@ const MAT := {
 static var noche := false
 static var _mapa := Vector3(0, 0, 1)
 static var _cota := Vector2(-12.0, 24.0)
+static var caracter := ""               # "poble" o "costa": fuera de Barcelona el suelo, los rótulos y las fachadas lejanas son otros
 static var ensanche := false             # barrio de calles anchas con tráfico
 static func _con_mapas(m: ShaderMaterial) -> ShaderMaterial:
 	m.set_shader_parameter("mapa", _mapa)
@@ -51,7 +52,7 @@ static func _con_mapas(m: ShaderMaterial) -> ShaderMaterial:
 		m.set_shader_parameter("pasos", 2)          # reflejos del suelo con menos lecturas
 		m.set_shader_parameter("lejos_d", Vector2(56.0, 72.0))      # el detalle se quita a 72 m: ahí ya están las ventanas pintadas
 	m.set_shader_parameter("encendido", 1.0 if noche else 0.40)
-	m.set_shader_parameter("lluvia", 1.0 if noche else 0.12 if ensanche else 0.45)      # en el Eixample, calle seca: se tienen que leer los carriles
+	m.set_shader_parameter("lluvia", 1.0 if noche else 0.0 if caracter == "costa" else 0.12 if ensanche else 0.45)      # en el Eixample, calle seca: se tienen que leer los carriles
 	m.set_shader_parameter("m_luz", load(lugar + "mapa_luz.png"))
 	m.set_shader_parameter("m_focos", load(lugar + "mapa_focos.png"))
 	m.set_shader_parameter("m_alto", load(lugar + "mapa_alto.png"))
@@ -213,14 +214,14 @@ static func _especial(n: String) -> Material:
 			return a
 		"ventana": return _sombreador("ventana")
 		"aparador": return _sombreador("aparador", {"ruido": ruido})
-		"panot": return _sombreador("suelo", {"ruido": ruido, "tipo": 0, "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.150, 0.146, 0.140) if ensanche else Vector3(0.27, 0.26, 0.245), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})
+		"panot": return _sombreador("suelo", {"ruido": ruido, "tipo": {"costa": 5, "poble": 6}.get(caracter, 0), "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.112, 0.109, 0.104) if caracter == "costa" else Vector3(0.105, 0.102, 0.097) if caracter == "poble" else Vector3(0.150, 0.146, 0.140) if ensanche else Vector3(0.27, 0.26, 0.245), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})
 		"ones": return _sombreador("suelo", {"ruido": ruido, "tipo": 3, "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.27, 0.26, 0.245), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})
 		"gaudi": return _sombreador("suelo", {"ruido": ruido, "tipo": 4, "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.150, 0.157, 0.156), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})
 		"llamborda": return _sombreador("suelo", {"ruido": ruido, "tipo": 1, "ta": load(FOTO + "adoquin_c.jpg"), "na": load(FOTO + "adoquin_n.png"), "tinte": Vector3(0.215, 0.205, 0.19), "escala": 0.4, "media": Vector3(0.216, 0.194, 0.160), "pasos": 3 if Settings.is_mobile() else 7})
 		"suelo": return _sombreador("suelo", {"ruido": ruido, "tipo": 2, "ta": load(FOTO + "asfalto_c.jpg"), "na": load(FOTO + "asfalto_n.png"), "tinte": Vector3(0.072, 0.073, 0.077) if ensanche else Vector3(0.055, 0.056, 0.060), "escala": 0.33, "media": Vector3(0.0715, 0.0695, 0.0615), "pasos": 3 if Settings.is_mobile() else 7})
 		"rotulo":
 			var a := _liso(Color.WHITE, false)
-			a.albedo_texture = load(DIR + "tex/rotulos.png")
+			a.albedo_texture = load(DIR + ("tex/rotulos_es.png" if caracter == "costa" else "tex/rotulos.png"))
 			a.emission_enabled = true
 			a.emission = Color.WHITE
 			a.emission_texture = a.albedo_texture
@@ -293,6 +294,7 @@ func monta(quien: Node3D) -> void:
 	var juntos := {}
 	_mapa = Vector3(man.mapa[0], man.mapa[1], man.mapa[2])
 	ensanche = man.has("cota_mapa")
+	caracter = String(man.get("caracter", ""))
 	_cota = Vector2(man.cota_mapa[0], man.cota_mapa[1]) if man.has("cota_mapa") else Vector2(-12.0, 24.0)
 	por_bloque = int(man.get("por_bloque", 0))
 	if por_bloque > 0:

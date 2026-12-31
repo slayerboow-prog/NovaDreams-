@@ -919,6 +919,7 @@ if VIALS:
     for _k, _r in _MO.items():
         if not _r: continue
         _m = unary_union([xz(Polygon([plano(la1, lo1), plano(la1, lo2), plano(la2, lo2), plano(la2, lo1)])) for la1, lo1, la2, lo2 in _r]).buffer(1.2).buffer(-1.2).simplify(.8).difference(OC.buffer(1.8)).difference(CZ.buffer(2.6)).difference(PASEO).intersection(libre).buffer(-.6).buffer(.6); _m = unary_union([g for g in piezas(_m, 40)]) if not _m.is_empty else _m
+        if CAR == 'costa' and MARX.hay: _m = _m.difference(MARX.agua.buffer(45)); _m = unary_union(piezas(_m, 25)) if not _m.is_empty else _m      # junto al mar es roca, no césped
         if _k == 'verde': VERDE = VERDE.union(_m); shapely.prepare(VERDE)
         else: _t.append(_m.difference(VERDE))
         print('monte', _k, round(_m.area))
@@ -1061,7 +1062,9 @@ if os.environ.get('SALIDA'):      # la vista del monumento desde la salida, sin 
 hue = libre.intersection(zona.buffer(-3)).difference(OC.buffer(3)).difference(CZ.buffer(2)).difference(VIS0)
 if VIALS:      # con calles reales, solo dentro de parques, jardines, zonas de juego y plazas de verdad, y lejos de los árboles
     _pq = [xz(p).buffer(0) for e in E if e.get('tags', {}).get('leisure') in ('park', 'garden', 'playground', 'pitch', 'fitness_station') or e.get('tags', {}).get('place') == 'square' or (e.get('tags', {}).get('highway') == 'pedestrian' and (e['type'] == 'relation' or e['tags'].get('area') == 'yes')) for p in polys(e)]
-    _pq = unary_union(_pq) if _pq else Polygon(); _ar = unary_union([Point(q[0], q[1]).buffer(1.6) for q in ARB]) if ARB else Polygon(); hue = hue.intersection(_pq).difference(_ar).difference(CZ.buffer(4)).difference(PASEO); print('parques y plazas reales m2', round(_pq.area), 'aprovechables', round(hue.area))
+    _pq = unary_union(_pq) if _pq else Polygon(); _ar = unary_union([Point(q[0], q[1]).buffer(1.6) for q in ARB]) if ARB else Polygon(); hue = hue.intersection(_pq).difference(_ar).difference(CZ.buffer(4)).difference(PASEO); _fx = unary_union([g_ for e in E if e.get('tags', {}).get('amenity') == 'fountain' or e.get('tags', {}).get('historic') or e.get('tags', {}).get('tourism') == 'artwork' for g_ in ([xz(Point(*plano(e['lat'], e['lon']))).buffer(26)] if e['type'] == 'node' else [xz(q_).buffer(24) for q_ in polys(e)])]) if CAR else Polygon(); hue = hue.difference(_fx)      # nunca encima de una fuente o un monumento
+    if CAR: hue = hue.difference(unary_union([xz(q_).buffer(1) for e in E if (e.get('tags', {}).get('name') or '').lower().startswith(('plaza', 'plaça', 'paseo', 'passeig')) for q_ in polys(e)]))
+    print('parques y plazas reales m2', round(_pq.area), 'aprovechables', round(hue.area))
 for _ in range(4 if VIALS else round(4*FA)):
     gs = piezas(hue.buffer(-.5), 150); best = None
     for g in gs:
@@ -1131,7 +1134,7 @@ if VIALS:      # farolas a pie de bordillo cada 30 m y solo en una acera si la c
     for p in piezas(CZ, 60):
         for r in [p.exterior, *p.interiors]:
             for s_ in np.arange(8, r.length-6, 30.0):
-                a, b, m_ = (np.array(r.interpolate(k).coords[0]) for k in (s_-.6, s_+.6, s_)); d = (b-a)/max(math.dist(a, b), 1e-6); w = np.array([-d[1], d[0]]); w = -w if CZ.contains(Point(m_+w*.5)) else w; f_ = m_+w*.8
+                a, b, m_ = (np.array(r.interpolate(k).coords[0]) for k in (s_-.6, s_+.6, s_)); d = (b-a)/max(math.dist(a, b), 1e-6); w = np.array([-d[1], d[0]]); w = -w if CZ.contains(Point(m_+w*.5)) else w; f_ = m_+w*1.2      # los brazos de colgarse miden 95 cm: que no asomen a la calzada
                 if not zona.buffer(-3).contains(Point(f_)) or tope(np.array([f_, f_+w*1.6, f_+d, f_-d])).max() > -50 or any(math.dist(f_, h_) < 24 for h_ in fars) or RES.distance(Point(f_)) < 1.5 or CZ.distance(Point(f_)) < .5: continue
                 y = float(suelo(*f_)); fars.append(f_); farola(f_, y, tuple(-w)); red.append((f_, y+2.72, 'barra', d)); red.append((f_, y+3.45, 'pie', d))
 for e in ([] if VIALS else E):
@@ -1415,7 +1418,7 @@ if VIALS:
     VI.pinta(_PS, [p for p, _ in _SM])
     for p_, k_ in _SM:      # semáforos del inventario, mirando a los coches que llegan
         if any(math.dist(p_, o) < 1.2 for o in sem) or not zona.buffer(-2).contains(Point(p_)) or tope(p_[None])[0] > -50: continue
-        if CZ.contains(Point(p_)): b_ = np.array(shapely.shortest_line(CZ.boundary, Point(p_)).coords[0]); v_ = b_-p_; p_ = b_+v_/max(np.linalg.norm(v_), 1e-6)*.5
+        if CZ.contains(Point(p_)): b_ = np.array(shapely.shortest_line(CZ.boundary, Point(p_)).coords[0]); v_ = b_-p_; p_ = b_+v_/max(np.linalg.norm(v_), 1e-6)*.7
         if tope(p_[None])[0] > -50 or CZ.contains(Point(p_)): continue
         v_ = min(VI.vias, key=lambda v: v['l'].distance(Point(p_))); t_ = v_['l'].project(Point(p_)); a, b = (np.array(v_['l'].interpolate(min(max(t_+o, 0), v_['l'].length)).coords[0]) for o in (-1, 1)); d = (b-a)/max(math.dist(a, b), 1e-6)
         sem.append(p_); pon('semaforo', p_[0], p_[1], -d); OCU2.append((*p_, .5))
@@ -1423,11 +1426,12 @@ if VIALS:
         _ta = STRtree([Point(q[0], q[1]) for q in ARB]) if ARB else None
         for q in _DM['arbres']:
             p_ = _pt(q)
-            if zona.buffer(-1).contains(Point(p_)) and tope(p_[None])[0] < -50 and (_ta is None or not len(_ta.query(Point(p_).buffer(2.5), predicate='intersects'))): ARB.append((float(p_[0]), float(p_[1]), {'species': q[2]}))
+            if MARX.hay and (MARX.agua.distance(Point(p_)) < 2.5 or MARX.arena.contains(Point(p_))): continue      # algas, barcos y rocas: un árbol sobre el agua o la playa solo vale si está en el mapa
+            if zona.buffer(-1).contains(Point(p_)) and tope(p_[None])[0] < -50 and (_ta is None or not len(_ta.query(Point(p_).buffer(2.5), predicate='intersects'))): ARB.append((float(p_[0]), float(p_[1]), {'species': q[2], 'foto': 1}))
     for x_, z_, t in ARB:      # árboles reales, uno a uno
         q_ = np.array([x_, z_])
-        if CZ.contains(Point(q_)): continue
-        sp = (t.get('species') or t.get('genus') or '').lower(); pon('palmera' if 'phoenix' in sp or 'washington' in sp or 'chamaerops' in sp else 'platano', x_, z_, (1, 0), e=random.uniform(.95, 1.3), col=(random.uniform(.88, 1.1),)*3); OCU2.append((x_, z_, .7)); est['árboles reales'] += 1
+        if CZ.contains(Point(q_)) or (MARX.hay and MARX.agua.contains(Point(q_))): continue
+        sp = (t.get('species') or t.get('genus') or '').lower(); _pal = any(w_ in sp for w_ in ('phoenix', 'washington', 'chamaerops', 'palm')) or (CAR == 'costa' and not sp and (MARX.agua.distance(Point(q_)) < 170 or (int(x_*3)+int(z_*5)) % 3 == 0)); pon('palmera' if _pal else 'naranjo' if CAR == 'costa' and not sp and int(x_*7) % 2 else 'platano', x_, z_, (1, 0), e=random.uniform(.95, 1.3), col=(random.uniform(.88, 1.1),)*3); OCU2.append((x_, z_, .7)); est['árboles vistos en la foto aérea (posición medida, especie estimada)' if t.get('foto') else 'árboles reales'] += 1; est['palmeras'] += int(_pal)
         cuadro_ = [(x_+a*.55, z_+b*.55) for a, b in ((-1,-1),(1,-1),(1,1),(-1,1))]; VI.poli(cuadro_, 'suelo', (.45,.36,.28), .01)
     for q in _DM['bancos']:      # bancos del inventario municipal, de cara a la acera
         p_ = _pt(q)
@@ -1638,6 +1642,7 @@ if HZ:
     for a0 in range(60, 176, 4) if not MARX.hay and not CAR else ():      # el mar
         d0_, d1_ = rumbo(math.radians(a0)), rumbo(math.radians(a0+4)); a, b = cz_+d0_*300*KH, cz_+d1_*300*KH; c_, d_ = cz_+d1_*452*KH, cz_+d0_*452*KH; add((FK, 'real', 'base', 'mar'), [(a[0], -6, a[1]), (b[0], -6, b[1]), (c_[0], 7.2, c_[1]), (d_[0], 7.2, d_[1])], [(0,1,2),(0,2,3),(0,2,1),(0,3,2)], (.3,.45,.6))
 if MARX.hay: _mar.monta(_YO, MARX)
+if CAR == 'costa': import costa; costa.monta(_YO, MARX)
 iconos.extra(_YO)
 # --- RELLENO: ningún trozo de calle sin algo que usar cerca (relleno.py)
 import relleno
@@ -1765,7 +1770,7 @@ if os.environ.get('SALIDA'):      # salida elegida: lat,lon de donde se empieza 
         _c = [(_a+np.array([math.cos(t), math.sin(t)])*d_) for d_ in np.arange(1, 60, 1.0) for t in np.arange(0, 6.28, max(.12, 1.2/d_))]; _n = next((q for q in _c if _buena(q)), None)
         if _n is not None: print('salida movida', round(math.dist(_n, _a), 1), 'm'); _a = _n
     SALIDA_ = [round(float(_a[0]), 2), round(float(_a[1]), 2), round(float(suelo(*_a)), 2), round(float(_d[0]), 3), round(float(_d[1]), 3)]
-man = {**({'mar': round(MARX.nivel, 3), 'mar_red': MARX.red} if MARX.hay else {}), **({'cota_mapa': list(COTA), 'cruces': [[round(float(q), 2) for q in (*m_, *d_, L_)] for m_, d_, L_, _ in VI.zc]} if VIALS else {}), **({'por_bloque': 4, 'margen_mapa': 24.0} if FA >= 2 else {}), 'zona': [LA0, LO0, LA1, LO1], 'giro_grados': math.degrees(GIRO), 'cota_msnm': Y0, 'sector_m': SEC, 'sectores': [list(s) for s in sectores], 'limites': [round(q, 2) for q in zona.bounds], 'contorno': [[round(a, 2), round(b, 2)] for a, b in zona.exterior.coords], 'datos': dict(cuenta), 'estimado': dict(est), 'arboles': arb, 'saltos_de_azotea_directos': saltos, 'sitios': nom, 'atribucion': '© OpenStreetMap contributors (ODbL) · '+('Relieve y foto aérea: MDT02 y PNOA © Instituto Geográfico Nacional (CC BY 4.0) · Edificios: © Dirección General del Catastro' if CAR == 'costa' else 'Relieve, alturas y foto aérea: © Institut Cartogràfic i Geològic de Catalunya (CC BY 4.0)'+(' · Edificios: © Dirección General del Catastro' if CAR else ' · Inventario: Open Data BCN (CC BY 4.0)') if VIALS else 'Relieve: MDT02 © Instituto Geográfico Nacional (CC BY 4.0)'),
+man = {**({'caracter': CAR} if CAR else {}), **({'mar': round(MARX.nivel, 3), 'mar_red': MARX.red} if MARX.hay else {}), **({'cota_mapa': list(COTA), 'cruces': [[round(float(q), 2) for q in (*m_, *d_, L_)] for m_, d_, L_, _ in VI.zc]} if VIALS else {}), **({'por_bloque': 4, 'margen_mapa': 24.0} if FA >= 2 else {}), 'zona': [LA0, LO0, LA1, LO1], 'giro_grados': math.degrees(GIRO), 'cota_msnm': Y0, 'sector_m': SEC, 'sectores': [list(s) for s in sectores], 'limites': [round(q, 2) for q in zona.bounds], 'contorno': [[round(a, 2), round(b, 2)] for a, b in zona.exterior.coords], 'datos': dict(cuenta), 'estimado': dict(est), 'arboles': arb, 'saltos_de_azotea_directos': saltos, 'sitios': nom, 'atribucion': '© OpenStreetMap contributors (ODbL) · '+('Relieve y foto aérea: MDT02 y PNOA © Instituto Geográfico Nacional (CC BY 4.0) · Edificios: © Dirección General del Catastro' if CAR == 'costa' else 'Relieve, alturas y foto aérea: © Institut Cartogràfic i Geològic de Catalunya (CC BY 4.0)'+(' · Edificios: © Dirección General del Catastro' if CAR else ' · Inventario: Open Data BCN (CC BY 4.0)') if VIALS else 'Relieve: MDT02 © Instituto Geográfico Nacional (CC BY 4.0)'),
        'ancho_calle': ANCHO_CALLE, 'salida': SALIDA_ or [*[round(float(q), 2) for q in mpp+npp*26], round(float(suelo(*(mpp+npp*26))), 2), round(float(-npp[0]), 3), round(float(-npp[1]), 3)], 'coche': [round(float(q), 2) for q in (*A4[0], *A4[1], LADO_A4)] if A4 else [], 'secretos': SECR, 'parques': PQ, 'obras': OBR, 'tiendas': [[round(float(q), 2) for q in (*c, *n, ti, lib)] for c, n, ti, lib, w, u in tiendas], 'mapa': [round(bx0, 3), round(bz0, 3), round(LAD, 3)], 'ruta': [[round(a, 1), round(float(suelo(a, b)), 1), round(b, 1)] for a, b in RT.coords], 'grua': [round(float(q), 2) for q in (*gc, gy, HG, *dg)], 'aberturas': [[round(float(q), 2) for q in a] for a in ABE], 'agujeros': [[round(float(q), 2) for q in a] for a in AGU], 'abiertos': [[round(v[0].representative_point().x, 1), round(v[8], 2), round(v[0].representative_point().y, 1), round(v[2], 1)] for v in AB], 'vigas': [[round(float(q), 2) for q in (p[0], y, p[1], *n, g_)] for p, y, n, g_ in vigas], 'cadenas': [[round(float(q), 2) for q in (o[0], t_, o[1], *n, g_, d_, Y_, nb_)] for o, t_, n, g_, d_, Y_, nb_ in cadena],
        'red': [[round(float(p[0]), 2), round(float(y), 2), round(float(p[1]), 2), k, round(float(w[0]), 3), round(float(w[1]), 3)] for p, y, k, w in red],
        'azoteas': [[round(v[0].representative_point().x, 2), round(v[8]+v[2], 2), round(v[0].representative_point().y, 2), round(v[0].area, 1), v[7]] for v in base0 if v[3] == 0]}
