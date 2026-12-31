@@ -918,6 +918,8 @@ func _state_ground(dt: float) -> void:
 	elif stun <= 0.0:
 		if _kong_hold_tick():
 			return
+		if _kong_llega_tick(dt):
+			return
 		if reverso_t > 0.0 and _llega_al_reverso(spd):
 			return
 		if apoyo_lat.llega(dt, spd):
@@ -940,7 +942,8 @@ func _state_ground(dt: float) -> void:
 			return
 		if dive_buffer > 0.0:
 			dive_buffer = 0.0
-			_dive()
+			if not _kong_por_dive():
+				_dive()
 			return
 		if not gesture_event.is_empty() and jump_buffer <= 0.0 and vault_buffer <= 0.0 and not _obstacle_ahead():
 			if _ground_gesture(gesture_event):
@@ -4253,6 +4256,56 @@ func _try_dive_kong() -> bool:
 	return true
 
 var last_dive_kong := 0.0
+
+## SALTO mantenido delante de un muro: el parkour manda sobre el salto. Si a menos de tres metros hay algo que se pasa
+## o se sube con las manos y el dive no lo libra por encima, y se sale parado o ya pegado a él, sale el kong (dando
+## los pasos que falten) en vez de tirarse de cabeza contra el muro: sin carrera el dive no llega y se estampaba.
+func _kong_por_dive() -> bool:
+	var hv := horizontal_velocity()
+	var spd := hv.length()
+	var dir := hv / spd if spd > 1.0 else ObstacleSensor.flat(facing).normalized()
+	var w := wish_dir()
+	if w.length() > 0.3 and spd <= 1.0:
+		dir = w.normalized()
+	var info := sensor.probe_vault(global_position, dir, 11.7, MOUNT_MAX_HEIGHT, t.vault_min_height)      # mira 3 m
+	if info.is_empty():
+		return false
+	if spd >= 1.0 and float(info.dist) > 1.4:
+		return false                       # con carrera y sitio: el dive llega y sale el Dive Kong al tocar el muro
+	if _dive_sobre(dir, clampf(spd * 0.95 + 0.7, DIVE_SPEED_MIN, DIVE_SPEED_MAX)) > 0.0:
+		return false                       # bajo y fino: el dive lo pasa limpio por encima
+	var depth: float = info.depth
+	facing = dir
+	vault_pref = "kong_up" if info.mount or depth > KONG_LONG_MAX or (float(info.height) > 1.2 and depth > 1.6) else ("double_kong" if depth >= KONG_LONG else "kong")
+	vault_pref_t = 1.3
+	if _try_vault():
+		return true
+	kong_llega_t = 0.9                     # aún lejos: da los pasos que faltan y lo pasa al llegar
+	kong_llega_dir = dir
+	kong_llega_pref = vault_pref
+	return true
+
+var kong_llega_t := 0.0
+var kong_llega_dir := Vector3.FORWARD
+var kong_llega_pref := ""
+func _kong_llega_tick(dt: float) -> bool:
+	if kong_llega_t <= 0.0:
+		return false
+	kong_llega_t -= dt
+	var w := wish_dir()
+	if w.length() > 0.3 and w.normalized().dot(kong_llega_dir) < 0.2:
+		kong_llega_t = 0.0                 # el jugador se va hacia otro lado: se deja
+		return false
+	var v := maxf(horizontal_velocity().length(), t.run_speed)
+	velocity.x = kong_llega_dir.x * v
+	velocity.z = kong_llega_dir.z * v
+	facing = kong_llega_dir
+	vault_pref = kong_llega_pref
+	vault_pref_t = 0.2
+	if _try_vault():
+		kong_llega_t = 0.0
+		return true
+	return false
 
 ## DIVE: despegue de cabeza hacia delante (más lejos y más rasante que un salto).
 func _dive() -> void:
