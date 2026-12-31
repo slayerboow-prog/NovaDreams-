@@ -31,5 +31,16 @@ Un agente que no ha construido el mapa recibe este documento, el informe de la p
 6. Algo inventado que se presenta como real, o una cifra sin prueba que la respalde.
 7. Material privado del usuario (fotos, vídeos, voz, personaje) en el repositorio.
 
+### Listón: un videojuego con un millón de jugadores
+Lo pidió el usuario. No basta con que no haya fallos: el revisor compara cada captura con lo que se espera de un juego comercial de mundo abierto y **rechaza** si alguna no se podría enseñar en la página de la tienda. Puntúa de 0 a 10 y hace falta un **8 o más en cada apartado**, no de media:
+1. **Parecido:** quien ha vivido allí reconoce el sitio sin leer el nombre (suelo, vegetación, tipo de casas, mobiliario).
+2. **Materiales y luz:** nada plano, negro, quemado ni repetido a la vista; las sombras tienen detalle.
+3. **Acabado:** ninguna pieza cortada, flotando, sin grosor o atravesada; las uniones entre suelos están resueltas.
+4. **Vida:** gente, tráfico y objetos creíbles, en su sitio y en cantidad real.
+5. **Lejanía:** el fondo y los edificios lejanos no parecen cajas.
+6. **Recorrido:** se ve por dónde trepar, saltar y seguir la línea.
+
+El revisor justifica cada nota con lo que ve y dice qué falta para llegar al 8. La fluidez en un móvil real se mide aparte y también cuenta: sin medirla, el mapa no se da por terminado.
+
 ## Después
 Lo rechazado se arregla y vuelve a pasar **las dos** puertas enteras. Publicar sigue necesitando el permiso expreso del usuario: aprobar no es publicar. Lo que no se puede medir aquí (fluidez en un iPhone real) se dice siempre.
