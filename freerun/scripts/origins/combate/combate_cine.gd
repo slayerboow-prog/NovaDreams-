@@ -284,7 +284,7 @@ func _ataca_el_rival() -> void:
 		_coge()
 	elif _ataque.has("miembro"):
 		var m := String(_ataque.miembro)
-		fx.estela(func() -> Vector3: return rival.hueso(m), Color(0.75, 0.45, 1.0, 0.55), float(_ataque.en) + 0.15)
+		fx.estela(func() -> Vector3: return rival.hueso(m), Color(0.75, 0.45, 1.0, 0.42), float(_ataque.en) + 0.15)
 	_whoosh = false
 	_a("amenaza")
 
@@ -381,7 +381,7 @@ func _golpeo(id: String, toma_de_camara := "") -> void:
 	if not _derribado:
 		rival.actua("fighting_idle", null, -_eje, 0.2, true)
 	var m := String(_mio.miembro)
-	fx.estela(func() -> Vector3: return _hueso_mio(m), Color(1.0, 0.85, 0.5, 0.7), float(_mio.en) + 0.15, 0.1)
+	fx.estela(func() -> Vector3: return _hueso_mio(m), Color(1.0, 0.85, 0.5, 0.5), float(_mio.en) + 0.15, 0.07)
 	_suena("whoosh", 0.6 + 0.4 * float(_mio.fuerza), 1.5 - 0.5 * float(_mio.fuerza))
 	if id == "giratoria":
 		_plano("gira", float(_mio.en) + 0.5)
@@ -542,6 +542,7 @@ func _process(dt: float) -> void:
 					Engine.time_scale = 0.4
 					_a("pide_remate", 1.7)
 				elif _derribado:
+					_yo.pon("fighting_idle", null, _eje, 0.35, true)     # no se queda mirando: vuelve a la guardia
 					_a("rival_en_el_suelo")
 				elif _seguidos < 2 and azar.randf() < 0.6:
 					Engine.time_scale = 0.45

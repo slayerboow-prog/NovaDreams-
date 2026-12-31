@@ -110,7 +110,7 @@ func ilumina(cam: Camera3D, a: Vector3, b: Vector3) -> void:
 	_contra.global_position = medio + (d.normalized() * 2.6 if d.length() > 0.1 else Vector3.ZERO) + Vector3.UP * 2.3
 
 ## La estela de un puño o de un pie durante `dura` segundos de juego. `de`: dónde está ahora ese miembro
-func estela(de: Callable, color: Color, dura: float, ancho := 0.085) -> void:
+func estela(de: Callable, color: Color, dura: float, ancho := 0.06) -> void:
 	var m := MeshInstance3D.new()
 	m.mesh = ImmediateMesh.new()
 	var mat := StandardMaterial3D.new()
@@ -177,11 +177,12 @@ func vive(dt: float, cam: Camera3D) -> void:
 				var lado := (sig - ant).cross(vista)
 				lado = lado.normalized() if lado.length() > 0.0001 else Vector3.UP
 				var edad := 1.0 - (_reloj - float(pts[k][1])) / 0.16
-				var w := float(e.ancho) * edad
-				im.surface_set_color(Color(col.r, col.g, col.b, col.a * edad))
+				var w := float(e.ancho) * (0.25 + 0.75 * edad)
+				var alfa := col.a * edad * edad                      # fina y que se apague pronto: un trazo, no una sábana
+				im.surface_set_color(Color(col.r, col.g, col.b, 0.0))
 				im.surface_add_vertex(p + lado * w)
-				im.surface_set_color(Color(col.r, col.g, col.b, col.a * edad))
-				im.surface_add_vertex(p - lado * w)
+				im.surface_set_color(Color(col.r, col.g, col.b, alfa))
+				im.surface_add_vertex(p - lado * w * 0.2)
 			im.surface_end()
 		elif _reloj >= float(e.hasta):
 			(e.malla as MeshInstance3D).queue_free()
