@@ -304,3 +304,10 @@ Regla del usuario: casetas, balcones, cornisas, tendederos, barras y demás agar
 - **Inventado:** el dibujo de las fachadas, sus colores y los rótulos, con el estilo del generador. También los elementos de parkour, puestos solo en parques y plazas reales.
 - `mueve_salida.py` pone la salida en una plaza abierta; `junta_barrios.py` rehace bocas, tapiados y botines de todos los barrios.
 - Comprobado jugando: ambiente, alcantarillas, botines, bocas de metro de los diez barrios. Trepando desde la calle se llega arriba en 7 de 11 fachadas probadas en Ripollet, 13 de 16 en Cerdanyola y 18 de 20 en Montcada.
+
+## Fachadas medidas (Torrevieja y Ripollet, en preparación, sin publicar)
+- El Catastro tiene un servicio libre con una foto de la fachada de casi cada edificio. `fachadas_baja.py` las baja de una en una y `fachadas_color.py` mide el color de la pared y el segundo color; el juego usa esos números en cada edificio.
+- **Las fotos no se suben al proyecto ni se pegan en las paredes:** salen personas y matrículas. Solo se guardan los colores.
+- Las fotos tienen años: un edificio pintado o derribado después saldrá como estaba entonces.
+- No se usa Google Street View: sus condiciones no permiten sacar de ahí modelos o mapas.
+- Sigue siendo estimado: el dibujo exacto de ventanas, balcones y rótulos de cada fachada.

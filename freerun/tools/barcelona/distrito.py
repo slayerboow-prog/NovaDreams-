@@ -771,7 +771,7 @@ if VIALS:      # patios de manzana: lo que queda dentro de las casas sin salida 
     _mz = unary_union([v[0] for v in base0]).buffer(3.2, join_style='mitre').buffer(-3.2, join_style='mitre'); _mz = unary_union([Polygon(p.exterior) for p in piezas(_mz, 30)]); PATIOS = _mz.difference(unary_union([v[0].buffer(.02) for v in base0])); shapely.prepare(PATIOS); print('patios de manzana m2', round(PATIOS.area))
 SOLO_BAJO = False; import eixample, iconos, pobles; _YO = sys.modules[__name__]
 FIESTA = [(.85,.16,.12),(.95,.72,.12),(.12,.42,.62),(.20,.55,.28),(.92,.45,.12)]
-CAR = pobles.CAR
+CAR = pobles.CAR; pobles.BL = bl
 if CAR:
     for v in base0:
         if id(v) not in ABI and id(v) not in AOI: pobles.teulada(v, color_techo(v[0], id(v)))
