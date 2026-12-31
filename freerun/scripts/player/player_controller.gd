@@ -383,7 +383,7 @@ func respawn() -> void:
 	zancada.corta()
 	mad_stage = 0; mad_axis = 99; mad_charge = 0.0; roll_on_land = false; super_jump_q = false; super_hold_t = 0.0; land_flip_t = 0.0; perfect_bonus_t = 0.0; perfect_streak = 0; perfect_ready = 0; mad_twisted = false; chutada_q = false; mad_pre_extra = 0; giro_qs = []
 	keep_t = 0.0; air_grab_t = 0.0; wallflip_t = 0.0; wallrun_hold_t = 0.0; precision_t = 0.0
-	extra_twist_t = 0.0; cork_more = 0; pending_twists.clear(); vault_pref = ""
+	extra_twist_t = 0.0; cork_more = 0; pending_twists.clear(); vault_pref = ""; pasa_t = 0.0
 	ground_wait = 0.0
 	roundoff_timer = 0.0
 	momentum = 0.0
@@ -920,6 +920,8 @@ func _state_ground(dt: float) -> void:
 			return
 		if _kong_llega_tick(dt):
 			return
+		if _pasa_tick(dt):
+			return
 		if reverso_t > 0.0 and _llega_al_reverso(spd):
 			return
 		if apoyo_lat.llega(dt, spd):
@@ -974,6 +976,9 @@ func _state_ground(dt: float) -> void:
 			if not flip_over_q and flick_timer <= 0.0 and cork_buffer <= 0.0 and kick_timer <= 0.0 and mad_stage == 0 and not super_jump_q \
 					and salto_pies != 2 and zancada.intenta(spd):
 				return                         # zancada, salto lateral o diagonal: a una pierna
+			if not flip_over_q and flick_timer <= 0.0 and cork_buffer <= 0.0 and kick_timer <= 0.0 and mad_stage == 0 and not super_jump_q \
+					and not one_foot_q and vault_pref == "" and dive_q <= 0.0 and not chain.active() and _pasa_al_llegar(spd):
+				return                         # corriendo hacia algo que se pasa: el toque es el paso de parkour, no el salto que cae encima
 			if not flip_over_q and Settings.parkour_auto and spd > 3.0 and _try_rail_hop(true):
 				# Corriendo y SALTO ya pegado a una valla fina: la pasa con parkour
 				force_vault = true
@@ -4304,6 +4309,52 @@ func _kong_llega_tick(dt: float) -> bool:
 	vault_pref_t = 0.2
 	if _try_vault():
 		kong_llega_t = 0.0
+		return true
+	return false
+
+## SALTO corriendo hacia algo que se pasa (valla, murete, caja): el paso de parkour (pasavallas, reverso) tiene más alcance que el salto
+## que cae encima. Pulsado hasta medio segundo de carrera antes, da los pasos que faltan y lo pasa al llegar. Antes el paso solo salía
+## pulsando a menos de 1,5 m (un cuarto de segundo esprintando); desde más lejos saltaba y se quedaba encima, y casi nunca se veía.
+## Caer encima sigue estando: parado o andando (salto estático, corto), pulsando desde más lejos, soltando el joystick o tocando
+## SALTO otra vez antes de llegar, o SALTO otra vez en el aire.
+const PASA_TIEMPO := 0.5
+var pasa_t := 0.0
+var pasa_dir := Vector3.FORWARD
+var _pasa_no := 0
+func _pasa_al_llegar(spd: float) -> bool:
+	if not Settings.parkour_auto or spd < 3.0 or intent.move.length() < 0.35 or Engine.get_physics_frames() < _pasa_no:
+		return false
+	var dir := ObstacleSensor.flat(horizontal_velocity()).normalized()
+	if wish_dir().normalized().dot(dir) < 0.7:
+		return false
+	var alcance := clampf(spd * PASA_TIEMPO, 1.6, 3.4)
+	var info := sensor.probe_vault(global_position, dir, (alcance - 0.55) / 0.21, t.vault_max_height, t.vault_min_height)
+	if info.is_empty() or bool(info.mount) or float(info.depth) > LONG_TOP or float(info.dist) > alcance:
+		return false
+	if global_position.y - float(info.land_y) > 1.2:
+		return false                       # caída al otro lado: eso lo decide quien salta
+	pasa_dir = dir
+	if _try_vault():
+		return true
+	pasa_t = 0.9
+	return true
+
+func _pasa_tick(dt: float) -> bool:
+	if pasa_t <= 0.0:
+		return false
+	pasa_t -= dt
+	var w := wish_dir()
+	if w.length() < 0.2 or jump_buffer > 0.0:
+		# Suelta el joystick o vuelve a tocar SALTO antes de llegar: no quiere pasarlo, quiere caer encima (equilibrio en la valla)
+		pasa_t = 0.0
+		_pasa_no = Engine.get_physics_frames() + 30
+		jump_buffer = maxf(jump_buffer, 0.12)
+		return false
+	if w.normalized().dot(pasa_dir) < 0.5:
+		pasa_t = 0.0                       # se va hacia otro lado: se deja
+		return false
+	if _try_vault():
+		pasa_t = 0.0
 		return true
 	return false
 

@@ -6905,6 +6905,19 @@ func t_rail_and_bar_side() -> void:
 	await run(func(i, f): i.jump_pressed = f == 3; i.jump_held = f >= 3 and f < 8, 90, func(): return not player.rail.is_empty() and player.state == PlayerController.State.GROUND)
 	var on_top: bool = player.state == PlayerController.State.GROUND and absf(player.global_position.y - 1.0) < 0.08 and not player.rail.is_empty()
 	check("Valla: parado, un solo SALTO hacia ella sube encima y queda de pie (y=%.2f, %s)" % [player.global_position.y, str(moves)], on_top and "Rail Precision" in moves, str(player.state))
+	# Corriendo y sin soltar el joystick: el mismo toque, a 2,7 m, es el paso de parkour (antes solo salía pulsando a menos de 1,5 m)
+	await place(Vector3(-35, 0.1, 27.0), Vector3.FORWARD)
+	moves.clear()
+	var rp := {"t": -1}
+	await run(func(i, f):
+		i.move = Vector2(0, 1)
+		i.jump_pressed = false
+		if rp.t < 0 and player.global_position.z < 24.6 and player.state == PlayerController.State.GROUND:
+			i.jump_pressed = true
+			rp.t = f
+		i.jump_held = i.jump_pressed, 150, func(): return player.global_position.z < 20.5 and player.state == PlayerController.State.GROUND)
+	check("Valla: corriendo sin soltar el joystick, SALTO a 2,7 m la pasa con parkour (z=%.2f, %s)" % [player.global_position.z, str(moves)],
+		player.global_position.z < 21.5 and ("Reverse Vault" in moves or "Speed Vault" in moves) and not "Rail Precision" in moves, str(moves))
 	# Corriendo: un solo SALTO hacia la valla → arriba de ella
 	await place(Vector3(-35, 0.1, 27.0), Vector3.FORWARD)
 	moves.clear()
