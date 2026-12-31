@@ -29,6 +29,7 @@ func _hacia(a: Vector3, b: Vector3, si_no: Vector3) -> Vector3:
 
 func sacude(f: float) -> void:
 	_sacude = maxf(_sacude, f)
+	_golpe_fov = maxf(_golpe_fov, f)
 
 ## LOS PLANOS DE CINE. Cortes de montaje encima del seguimiento normal, durante `dura` segundos reales:
 ##   presenta  rodea a los dos al empezar y acaba detrás del jugador
@@ -44,9 +45,14 @@ var _toma_dura := 0.0
 var _toma_ang := 0.0
 var _rumbo := 0.0
 
+var _ladeo := 0.0                        # el plano torcido (unos grados) de algunos planos de acción
+var _ladeo_ya := 0.0
+var _golpe_fov := 0.0                    # el tirón de la óptica en el impacto
+
 func toma(cual: String, dura: float, eje: Variant = null) -> void:
 	if eje != null:
 		_eje = (eje as Vector3).normalized()
+	_ladeo = (0.11 if (Time.get_ticks_msec() / 7) % 2 == 0 else -0.11) if cual in ["bajo_jugador", "esquiva_frente", "puno", "detras_rival", "vuelo", "vuelo_yo", "forcejeo"] else 0.0
 	_toma = cual
 	_toma_t = 0.0
 	_toma_dura = dura
@@ -131,6 +137,23 @@ func sigue(a: Vector3, b: Vector3, dt: float) -> void:
 				pos = medio + lado * (5.0 - 0.6 * u) + Vector3.UP * 1.9
 				mira = medio + Vector3.UP * 1.0
 				quiero_fov = 48.0
+			"vuelo":         # sigue al rival que sale despedido y cae
+				pos = b - _eje * 1.2 + lado * 3.1 + Vector3.UP * 0.7
+				mira = b + Vector3.UP * 0.55
+				quiero_fov = 46.0
+			"vuelo_yo":      # sigue al jugador cuando es él quien sale despedido
+				pos = a + _eje * 1.2 + lado * 3.1 + Vector3.UP * 0.7
+				mira = a + Vector3.UP * 0.55
+				quiero_fov = 46.0
+			"forcejeo":      # los dos empujándose, muy cerca, la cámara dando la vuelta despacio
+				_toma_ang += dt * 0.7 * _lado
+				pos = medio + (lado * cos(_toma_ang) - _eje * sin(_toma_ang)).normalized() * 1.9 + Vector3.UP * 1.35
+				mira = medio + Vector3.UP * 1.3
+				quiero_fov = 40.0
+			"se_levanta":    # a ras de suelo, el rival incorporándose
+				pos = b - _eje * 2.0 + lado * 1.1 + Vector3.UP * 0.35
+				mira = b + Vector3.UP * (0.5 + 0.7 * u)
+				quiero_fov = 50.0
 			"bajo":
 				pos = b + _eje * 1.35 + lado * 1.9 + Vector3.UP * 0.5
 				mira = medio + Vector3.UP * 1.25
@@ -155,7 +178,11 @@ func sigue(a: Vector3, b: Vector3, dt: float) -> void:
 	var t := Time.get_ticks_msec() * 0.001
 	var tiembla := Vector3(sin(t * 71.0), sin(t * 93.0 + 1.3), 0.0) * 0.045 * _sacude + Vector3(sin(t * 2.3) + sin(t * 5.1) * 0.5, sin(t * 3.1 + 0.7) + sin(t * 6.3) * 0.4, 0.0) * (0.012 if _toma != "" else 0.004)
 	look_at_from_position(global_position, mira + tiembla, Vector3.UP)
-	fov = lerpf(fov, quiero_fov - 3.0 * _sacude, clampf(dt * 10.0, 0.0, 1.0)) if not corte else quiero_fov
+	_ladeo_ya = (_ladeo if _toma != "" else 0.0) if corte else lerpf(_ladeo_ya, _ladeo if _toma != "" else 0.0, clampf(dt * 5.0, 0.0, 1.0))
+	if absf(_ladeo_ya) > 0.001:
+		rotate_object_local(Vector3(0, 0, 1), _ladeo_ya)
+	_golpe_fov = move_toward(_golpe_fov, 0.0, dt * 4.5)
+	fov = (lerpf(fov, quiero_fov, clampf(dt * 10.0, 0.0, 1.0)) if not corte else quiero_fov) - 5.0 * _golpe_fov * dt * 30.0 * 0.2
 
 func lado_libre() -> Vector3:
 	return -_eje.cross(Vector3.UP) * _lado          # el lado contrario al de la cámara

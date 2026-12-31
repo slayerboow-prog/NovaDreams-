@@ -28,6 +28,10 @@ var vidas := -1                         # en cinemática, las vidas del jugador 
 var vidas_max := 3
 var _rojo := 0.0
 var _late := 0.0
+var lento := 0.0                        # 0..1: el tiempo va despacio (líneas de velocidad en los bordes)
+var cuenta_pulsa := ""                  # en el forcejeo: "5 / 9"
+var seguidos := 0                       # golpes encadenados sin recibir: se ve arriba
+var _lento_ya := 0.0
 
 func _ready() -> void:
 	layer = 8
@@ -124,6 +128,7 @@ func _process(dt: float) -> void:
 	_blanco = move_toward(_blanco, 0.0, real * 5.0)
 	_rojo = move_toward(_rojo, 0.0, real * 1.8)
 	_late = move_toward(_late, 0.0, real * 6.0)
+	_lento_ya = move_toward(_lento_ya, lento, real * 6.0)
 	for n: String in _pulsa:
 		_pulsa[n] = move_toward(float(_pulsa[n]), 0.0, real * 5.0)
 	_pint.queue_redraw()
@@ -136,6 +141,13 @@ func _dibuja() -> void:
 		c.draw_rect(Rect2(Vector2.ZERO, tam), Color(0.8, 0.05, 0.03, 0.3 * _rojo))
 	if _blanco > 0.0:
 		c.draw_rect(Rect2(Vector2.ZERO, tam), Color(1, 1, 1, 0.2 * _blanco))
+	if cine and _lento_ya > 0.01:                      # el tiempo se frena: los bordes se oscurecen y se estiran en líneas
+		var cen := tam * 0.5
+		for j in 42:
+			var an := float(j) / 42.0 * TAU + sin(float(j) * 12.9898) * 0.2
+			var v := Vector2.from_angle(an)
+			var r0 := tam.length() * (0.36 + 0.1 * fposmod(float(j) * 0.618 + Time.get_ticks_msec() * 0.0006, 1.0))
+			c.draw_line(cen + v * r0, cen + v * tam.length() * 0.62, Color(1, 1, 1, 0.07 * _lento_ya), (2.0 + float(j % 3)) * g, true)
 	if cine:                                           # franjas de cine
 		c.draw_rect(Rect2(0, 0, tam.x, 40 * g), Color(0, 0, 0, 0.88))
 		c.draw_rect(Rect2(0, tam.y - 40 * g, tam.x, 40 * g), Color(0, 0, 0, 0.88))
@@ -177,6 +189,11 @@ func _dibuja() -> void:
 			c.draw_circle(o, r0 * 0.86, Color(pide_tono.r, pide_tono.g, pide_tono.b, 0.2 + 0.2 * _late))
 			var fp := HudEstilo.recta(int(19 * g), 0.1, 800)
 			c.draw_string(fp, o + Vector2(-r0 * 1.4, 7 * g), pide, HORIZONTAL_ALIGNMENT_CENTER, r0 * 2.8, int(19 * g), Color(1, 1, 1))
+			if cuenta_pulsa != "":
+				c.draw_string(fp, o + Vector2(-r0 * 1.4, 34 * g), cuenta_pulsa, HORIZONTAL_ALIGNMENT_CENTER, r0 * 2.8, int(16 * g), Color(1, 1, 1, 0.85))
+		if seguidos >= 2:
+			var fs := HudEstilo.recta(int(20 * g), 0.12, 800)
+			c.draw_string(fs, Vector2(34 * g, (112 + y0) * g), "x%d SEGUIDOS" % seguidos, HORIZONTAL_ALIGNMENT_LEFT, -1, int(20 * g), Color(1.0, 0.85, 0.3))
 		return
 	# la palanca, donde se apoyó el dedo
 	if _dedo_palanca != -1:

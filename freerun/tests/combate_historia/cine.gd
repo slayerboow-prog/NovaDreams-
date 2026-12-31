@@ -37,6 +37,8 @@ func juega(run: OriginsRun, rival: Luchador, centro: Vector3, eje: Vector3, puls
 	c.fin.connect(func(g: bool) -> void: res.append(g))
 	var datos := {"hay": true, "camara": get_viewport().get_camera_3d() == c.camara, "pedidos": {}, "vidas": c.vidas, "vida_rival": 1.0, "cuenta": c.cuenta, "ataques": {}, "hueco": 0.0}
 	var ultima_fase := ""
+	var ultimo_pedido := ""
+	datos["pedidos_distintos"] = {}
 	var sin_nada := 0.0
 	var visto := 0.0
 	var t := 0.0
@@ -55,10 +57,13 @@ func juega(run: OriginsRun, rival: Luchador, centro: Vector3, eje: Vector3, puls
 		var p := c.pide()
 		if p != "":
 			datos.pedidos[p] = int(datos.pedidos.get(p, 0)) + (1 if visto == 0.0 else 0)
+			if visto == 0.0 and p != ultimo_pedido: datos.pedidos_distintos[p] = true
+			ultimo_pedido = p
 			visto += real
-			if visto > (0.36 if graba else 0.14) and (pulsa == "todo" or (pulsa == "esquivar" and p == "ESQUIVAR")):
+			var forcejeo: bool = p.begins_with("¡PULSA")
+			if visto > (0.09 if forcejeo else (0.36 if graba else 0.14)) and (pulsa == "todo" or (pulsa == "esquivar" and (p == "ESQUIVAR" or p == "BLOQUEAR"))):
 				c.mando.inyecta("accion")
-				visto = 0.0
+				visto = 0.0 if not forcejeo else 0.0001
 		else:
 			visto = 0.0
 		datos.vidas = c.vidas
@@ -117,7 +122,9 @@ func _ready() -> void:
 	check("Dentro de una misión de Origins arranca, con su cámara", bool(a.hay) and bool(a.get("camara", false)))
 	check("Pulsando a tiempo se gana sin perder ninguna vida", a.get("res", []) == [true] and int(a.vidas) == 3, "%s en %.0f s · vidas %d · %s" % [a.get("res", []), float(a.get("t", 0.0)), int(a.get("vidas", -1)), a.get("cuenta", {})])
 	var ped: Dictionary = a.get("pedidos", {})
-	check("Salen los botones de la cinemática: esquivar, contraatacar, encadenar y rematar", ped.has("ESQUIVAR") and ped.has("CONTRAATACAR") and ped.has("REMATAR"), str(ped))
+	check("Salen los botones de la cinemática: esquivar, bloquear, contraatacar, forcejeo y rematar", ped.has("ESQUIVAR") and ped.has("BLOQUEAR") and ped.has("CONTRAATACAR") and ped.has("¡PULSA RÁPIDO!") and ped.has("REMATAR"), str(ped.keys()))
+	var cu: Dictionary = a.get("cuenta", {})
+	check("Hay derribos, bloqueos y un forcejeo en la pelea", int(cu.get("derribos", 0)) >= 1 and int(cu.get("bloqueos", 0)) >= 1 and int(cu.get("forcejeos", 0)) == 1, "derribos %d · bloqueos %d · forcejeos %d · perfectos %d" % [int(cu.get("derribos", 0)), int(cu.get("bloqueos", 0)), int(cu.get("forcejeos", 0)), int(cu.get("perfectos", 0))])
 	var pl: Dictionary = (a.get("cuenta", {}) as Dictionary).get("planos", {})
 	check("La cámara va cambiando de plano: muchos distintos en una misma pelea", pl.size() >= 9 and pl.has("presenta") and pl.has("heroe"), "%d planos distintos: %s" % [pl.size(), pl])
 	check("El rival ataca de muchas maneras", (a.get("ataques", {}) as Dictionary).size() >= 6, "%d ataques distintos: %s" % [(a.get("ataques", {}) as Dictionary).size(), (a.get("ataques", {}) as Dictionary).keys()])
