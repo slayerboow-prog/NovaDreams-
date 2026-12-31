@@ -20,6 +20,8 @@ if os.environ.get('FICHAS') and os.path.exists(os.environ['FICHAS']):      # fic
 def ficha(v):
     t = BL[v[6]][1] if BL is not None and v[6] >= 0 else v[5]
     return FICHA.get(str(t.get('ref:catastro', '')).split('.')[-1][:7])
+def _suau(c, k=.18): g = .3*c[0]+.6*c[1]+.1*c[2]; return tuple(q*(1-k)+g*k for q in c)      # el tono final del juego satura: se descuenta
+def _mao(c): return tuple(min(1.0, q/w*.66) for q, w in zip(_suau(c, .10), (.66, .47, .39)))      # la textura ya es de ladrillo: el color de la foto, respecto al suyo
 def pisos(v): return max(1, round(v[2]/P))
 def clave(v): return (v[6] if v[6] >= 0 else v[7])*7+3
 def tipo(v):      # el uso lo dice el Catastro; si no, una planta enorme y baja es una nave
@@ -28,8 +30,8 @@ def tipo(v):      # el uso lo dice el Catastro; si no, una planta enorme y baja 
     return 'casa' if pisos(v) <= 3 else 'bloc'
 def aspecto(v):
     h = clave(v); c = COL[CAR][h % 10]; r = real(v); k = ficha(v)
-    if k: return ('rajola', tuple(min(1, q*1.45+.16) for q in k['pared'])) if k['mat'] == 'b' else ('revoco', k['pared'])
-    if r: return ('rajola', tuple(min(1, q*1.45+.16) for q in r['pared'])) if r['ladrillo'] else ('revoco', tuple(r['pared']))
+    if k: return ('rajola', _mao(k['pared'])) if k['mat'] == 'b' else ('revoco', _suau(k['pared']))
+    if r: return ('rajola', _mao(r['pared'])) if r['ladrillo'] else ('revoco', _suau(r['pared']))
     if tipo(v) == 'nau': return 'revoco', [(.86,.87,.86),(.78,.81,.83),(.90,.88,.82),(.70,.74,.76)][h % 4]
     return ('rajola', (.93,.80,.70)) if CAR == 'poble' and tipo(v) == 'bloc' and h % 3 == 0 else ('revoco', c)
 def teulada(v, color):
