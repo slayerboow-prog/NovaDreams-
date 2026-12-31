@@ -29,7 +29,7 @@ func _ready() -> void:
 	var fo := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--lugar="): lu = a.substr(8)
-		if a.begins_with("--fotos="): fo = a.substr(8) + "/b_" + (lu if lu != "" else "gotic")
+		if a.begins_with("--fotos="): fo = a.substr(8) + "/b_" + (lu if lu != "" else "centro")
 	SaveData.reset_progress_for_tests()
 	RenderingServer.render_loop_enabled = false          # solo se dibujan las fotos (con --fixed-fps)
 	game = load("res://scenes/main.tscn").instantiate()

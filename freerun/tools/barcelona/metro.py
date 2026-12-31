@@ -19,7 +19,7 @@ def eje(lineas, zona):
     a = LineString(P); n = int(a.length//4); return np.array([a.interpolate(k*a.length/n).coords[0] for k in range(n+1)])
 def construye(A, SUB, suelo, zona, vias, estaciones, entradas, libre, ocupa):
     """vias: [(tipo, LineString)], estaciones: [(tipo, nombre, xz)], entradas: [xz] -> (lista para el juego, ascensores)"""
-    lineas, asc, hechos = [], [], []; SUB.extra = getattr(SUB, 'extra', [])
+    A.ANDENES = []; A.ROTULOS = []; lineas, asc, hechos = [], [], []; SUB.extra = getattr(SUB, 'extra', [])
     for tipo in ('subway', 'rail'):
         P = eje([l for t, l in vias if t == tipo], zona) if any(t == tipo for t, _ in vias) else None
         if P is None: continue
@@ -67,12 +67,18 @@ def construye(A, SUB, suelo, zona, vias, estaciones, entradas, libre, ocupa):
                 for sz in (-1.15, 1.15): A.caja('estimado', 'detalle', 'hierro', (hit[0]+sx, gy+1.4, hit[1]+sz), (.12, 2.8, .12), (1, 0), (1, 1, 1), True)
             A.caja('estimado', 'detalle', 'hierro', (hit[0], gy+2.9, hit[1]), (2.6, .22, 2.6), (1, 0), (1, 1, 1), True); A.caja('estimado', 'detalle', 'cl_luz', (hit[0]+1.32, gy+2.9, hit[1]), (.04, .26, 1.8), (1, 0), az); A.caja('estimado', 'detalle', 'cl_luz', (hit[0], gy+.04, hit[1]), (1.5, .05, 1.5), (1, 0), (.15, .4, .7))
             A.caja('subsol', 'detalle', 'cl_luz', (pl[0], yp+.03, pl[1]), (1.5, .05, 1.2), tuple(D[i]), (.10, .5, .22)); SUB.extra.append((pl[0], yp+1.4, pl[1], (.4, 1.0, .6), 1.4)); a_ = pl+fr*3.0
-            asc.append([float(hit[0]), gy, float(hit[1]), float(a_[0]), float(yp)+.15, float(a_[1]), float(fr[0]), float(fr[1])]); asc.append([float(pl[0]), float(yp), float(pl[1]), float(hit[0]+3.2), float(suelo(hit[0]+3.2, hit[1]))+.2, float(hit[1]), 1.0, 0.0]); n += 1
+            asc.append([float(hit[0]), gy, float(hit[1]), float(a_[0]), float(yp)+.15, float(a_[1]), float(fr[0]), float(fr[1])]); A.ANDENES.append((es[1], (float(a_[0]), float(yp)+.15, float(a_[1])), (float(fr[0]), float(fr[1])), (float((pl+fr*6.5)[0]), float(yp), float((pl+fr*6.5)[1])))) if n == 0 else None; _totem(A, hit, gy, es[1], tipo); asc.append([float(pl[0]), float(yp), float(pl[1]), float(hit[0]+3.2), float(suelo(hit[0]+3.2, hit[1]))+.2, float(hit[1]), 1.0, 0.0]); n += 1
         r2 = lambda Q: [[round(float(v), 2) for v in q] for q in Q]
         lineas.append({'tipo': tipo, 'nombre': es[1], 'vias': [r2(np.c_[(P+W*VIA)[:, 0], y+.14, (P+W*VIA)[:, 1]]), r2(np.c_[(P-W*VIA)[:, 0], y+.14, (P-W*VIA)[:, 1]][::-1])], 'para': [round(sc, 2), round(float(L-sc), 2)], 'coches': 3, 'bajo': True})
         print('metro', tipo, es[1], 'túnel', round(L), 'm, vía entre', round(float(y.min()), 1), 'y', round(float(y.max()), 1), 'pendiente %.1f %%' % (100*m), 'ascensores', n)
     return lineas, asc
 
+def _totem(A, q, y, nom, tipo):
+    """Poste alto con rombo iluminado: la boca se ve desde lejos."""
+    c = (q[0]-1.9, q[1]); col = (.40, .02, .02) if tipo == 'subway' else (.36, .14, .02); A.prisma('estimado', 'detalle', 'hierro', (c[0], y, c[1]), .09, .07, 4.0, 8, (1, 1, 1), True)
+    for u in ((1, 0), (0, 1)):
+        k = .62; m = (c[0], y+4.55, c[1]); vs = [(m[0]-u[0]*k, m[1], m[2]-u[1]*k), (m[0], m[1]-k, m[2]), (m[0]+u[0]*k, m[1], m[2]+u[1]*k), (m[0], m[1]+k, m[2])]; A.add((A.sec(*q), 'estimado', 'detalle', 'cl_luz'), vs, [(0, 1, 2), (0, 2, 3), (0, 2, 1), (0, 3, 2)], col)
+    A.ROTULOS.append([float(c[0]), float(y)+3.45, float(c[1]), 0, 0, 'boca', ('METRO · ' if tipo == 'subway' else 'TREN · ')+nom, 0, 0]); A.est['tótems de metro'] += 1
 def tranvia(A, lineas, para, suelo, zona, nombre, tierra):
     """Tranvía por la calle (railway=tram de OSM): carriles a ras de suelo y dos recorridos para el juego"""
     u = unary_union(lineas).intersection(zona.buffer(-7)); u = linemerge(u) if u.geom_type != 'LineString' else u; g = sorted([l for l in (u.geoms if hasattr(u, 'geoms') else [u]) if l.geom_type == 'LineString'], key=lambda l: -l.length)[:2]; vias = []; pa = []

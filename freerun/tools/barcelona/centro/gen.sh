@@ -1,0 +1,2 @@
+S=/tmp/claude-0/s/230363906054/scratchpad; cd $S; mkdir -p salida_centro; rm -f centro/fin; date > centro/ini
+PASEO='la Rambla' v/bin/python -u centro/lanza.py centro/pila.txt tubo/distrito.py osm/centro_l.json mdt_centro2.tif salida_centro 41.3785 2.1660 41.3852 2.1790 ${ANCHO:-3} osm/centro_comercios.json copia/freerun/assets/fonts/BarlowCondensed-600.woff2 osm/horizonte.json osm/sagrada.json > centro/gen.log 2>&1; date > centro/fin

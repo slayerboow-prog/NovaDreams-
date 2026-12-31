@@ -18,7 +18,7 @@ const LEJOS_DE_SALIDA := 25.0
 static var semilla := -1                        # las pruebas fijan el sorteo; -1 = al azar
 static var todas := false                       # las pruebas las ponen todas
 const PREMIO_TODAS := 500
-const BARRIOS := ["", "sagrada_f", "arc", "rambla", "fabra", "macba", "forum"]
+const BARRIOS := ["centro", "sagrada_f", "eix", "arc", "mj", "fabra", "forum"]
 
 var run: BcnRun
 var donde := ""
@@ -29,7 +29,7 @@ static func sitios(barrio: String) -> Array:
 	if not FileAccess.file_exists(FICHERO):
 		return []
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(FICHERO))
-	return d.get(barrio if barrio != "" else "gotic", []) if d is Dictionary else []
+	return d.get(barrio if barrio != "" else "centro", []) if d is Dictionary else []
 
 ## Lo guardado: barrio -> piezas que se tienen de él (0…A_LA_VEZ)
 static func _guardado() -> Dictionary:
@@ -50,7 +50,7 @@ static func cogidas() -> int:
 
 func monta(r: BcnRun, barrio: String) -> void:
 	run = r
-	donde = barrio if barrio != "" else "gotic"
+	donde = barrio if barrio != "" else "centro"
 	var sal: Vector3 = r.distrito.salida()[0]
 	var bo := BcnBocas.sitios(barrio)
 	var l := sitios(barrio).filter(func(e): return sal.distance_to(Vector3(e[0], e[1], e[2])) > LEJOS_DE_SALIDA and bo.all(func(b): return Vector2(b[0] - e[0], b[2] - e[2]).length() > 16.0))      # nunca delante de donde se empieza
@@ -84,7 +84,7 @@ func _apunta() -> bool:
 	var g := _guardado().duplicate(true)
 	var v: Variant = g.get(donde, 0)
 	var n := int(v) if v is float or v is int else 0
-	if n >= mini(sitios(donde if donde != "gotic" else "").size(), A_LA_VEZ):
+	if n >= mini(sitios(donde if donde != "centro" else "").size(), A_LA_VEZ):
 		return false
 	g[donde] = n + 1
 	SaveData.records[CLAVE] = g

@@ -1,6 +1,6 @@
 shader_type spatial;
 #include "luces.gdshaderinc"
-// Suelo de Barcelona recién llovido. 0 = panot de flor, 1 = adoquín, 2 = asfalto. Los reflejos salen de los mapas horneados:
+// Suelo de Barcelona recién llovido. 0 = panot de flor, 1 = adoquín, 2 = asfalto, 3 = ondas de La Rambla, 4 = hexágonos de Gaudí. Los reflejos salen de los mapas horneados:
 // se sigue el rayo reflejado y se mira qué farola o neón hay a esa altura y si un edificio tapa el cielo.
 uniform sampler2D ta : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D na : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -24,11 +24,22 @@ void fragment() {
 		li = max(li, (1.0 - smoothstep(0.010, 0.024 + px, min(abs(f.x), abs(f.y)))) * smoothstep(0.09 - px, 0.09 + px, r) * (1.0 - smoothstep(0.30 - px, 0.30 + px, r))); li *= 1.0 - smoothstep(0.12, 0.45, px); float ju = smoothstep(0.466 - px, 0.488, max(abs(f.x), abs(f.y))) * (1.0 - smoothstep(0.2, 0.5, px));
 		float v = fract(sin(dot(floor(g), vec2(12.9898, 78.233))) * 43758.5); c *= 0.84 + 0.30 * v; float su = max(li * 0.30, ju * 0.55); c *= 1.0 - su * mix(0.4, 1.0, ce); hueco = max(hueco * 0.5, su);
 	}
+	if (tipo == 0) {                 // aceras anchas: encintado de granito cada 4,2 m y paños con distinto tono, para que de lejos se lea el dibujo
+		vec2 gb = wp.xz / 4.2; vec2 fb = abs(fract(gb) - 0.5); float pb = clamp(fwidth(gb.x) + fwidth(gb.y), 0.0, 0.5); float ci = smoothstep(0.455 - pb, 0.462 + pb, max(fb.x, fb.y)) * (1.0 - smoothstep(0.10, 0.5, pb));
+		vec2 ib = floor(gb); float tb = fract(sin(dot(ib, vec2(27.17, 61.7))) * 5813.3); c *= mix(0.88 + 0.18 * tb, 0.76, ci);
+	}
 	if (tipo == 3) {                 // pavimento de ondas de La Rambla
 		float on = fract((wp.x + wp.z) * 0.78 + 0.16 * sin((wp.x - wp.z) * 3.1)); float px3 = clamp(fwidth((wp.x + wp.z) * 0.78), 0.0, 0.5); float ba = smoothstep(0.5 - px3 - 0.02, 0.5 + px3 + 0.02, abs(on - 0.5) * 2.0);
 		c *= mix(vec3(0.72, 0.70, 0.67), vec3(1.16, 1.10, 0.98), mix(ba, 0.5, smoothstep(0.15, 0.5, px3)));
 	}
-	c *= 0.70 + 0.55 * n1;
+	if (tipo == 4) {                 // panot de Gaudí de Passeig de Gràcia: hexágonos azulados de 25 cm con relieve marino
+		vec2 h = wp.xz / 0.43; vec2 s2 = vec2(1.0, 1.7320508); vec2 ha = mod(h, s2) - s2 * 0.5, hb = mod(h - s2 * 0.5, s2) - s2 * 0.5; vec2 gv = dot(ha, ha) < dot(hb, hb) ? ha : hb; vec2 id = h - gv;
+		float pxg = clamp(fwidth(h.x) + fwidth(h.y), 0.0, 0.5); vec2 ag = abs(gv); float bo = 0.5 - max(dot(ag, vec2(0.5, 0.8660254)), ag.x); float ju = 1.0 - smoothstep(0.010, 0.026 + pxg, bo);
+		float rr = length(gv), an = atan(gv.y, gv.x) + floor(fract(sin(dot(id, vec2(12.98, 78.23))) * 437.5) * 6.0) * 1.0471976;
+		float re4 = smoothstep(0.02, 0.10 + pxg, abs(fract(rr * 5.0 - an * 0.4774648) - 0.5)) * (1.0 - smoothstep(0.36, 0.42, rr)); float ce = 1.0 - smoothstep(9.0, 26.0, d);
+		c *= (1.0 - 0.42 * ju) * mix(0.93, 0.78 + 0.30 * re4, ce) * (0.92 + 0.16 * fract(sin(dot(id, vec2(41.3, 17.1))) * 913.7)); hueco = max(hueco * 0.4, ju);
+	}
+	c *= tipo == 0 ? 0.86 + 0.26 * n1 : 0.70 + 0.55 * n1;
 	// calle usada: tapas de registro de fundición, parches de obra, chicles y manchas, y mugre acumulada al pie de las paredes
 	float met = 0.0;
 	{
@@ -40,7 +51,7 @@ void fragment() {
 		vec2 gp = wp.xz / vec2(7.0, 5.0) + 3.7; vec2 ip = floor(gp); float hp = fract(sin(dot(ip, vec2(7.1, 63.7))) * 3571.1); vec2 fp2 = fract(gp) - 0.5;
 		if (tipo != 0 && hp > 0.80) { float pa = (1.0 - smoothstep(0.22, 0.24, abs(fp2.x))) * (1.0 - smoothstep(0.30, 0.32, abs(fp2.y))); c = mix(c, c * vec3(0.62, 0.62, 0.64), pa * 0.8); }      // parche de zanja
 		float ch = texture(ruido, wp.xz * 1.1).b; float chi = smoothstep(0.86, 0.96, ch) * (1.0 - smoothstep(6.0, 14.0, d)); c = mix(c, c * 0.62, chi * 0.5);                      // chicles y gotas
-		float ma2 = smoothstep(0.62, 0.86, texture(ruido, wp.xz * 0.027 + 0.61).g); c *= 1.0 - 0.28 * ma2;                                                                             // manchas grandes
+		float ma2 = smoothstep(0.62, 0.86, texture(ruido, wp.xz * 0.027 + 0.61).g); c *= 1.0 - (tipo == 0 ? 0.12 : 0.28) * ma2;                                                                             // manchas grandes
 	}
 	float agua = smoothstep(0.50, 0.60, n1 * 0.62 + n2 * 0.30 + hueco * 0.16) * (tipo == 0 ? 0.75 : 1.0);
 	agua *= smoothstep(1.0 - lluvia, 1.35 - lluvia, n1 * 0.6 + n2 * 0.6); float moja = clamp(0.45 * lluvia + 0.55 * agua, 0.0, 1.0); c *= mix(1.0, 0.50, moja);
@@ -57,7 +68,7 @@ void fragment() {
 		tapa = max(tapa, smoothstep(-1.0, 1.5, a.g * 100.0 - 10.0 - p.y));
 	} }
 	float fr = 0.04 + 0.96 * pow(1.0 - clamp(dot(-V, N), 0.0, 1.0), 5.0);
-	vec2 qm = en_mapa(wp.xz); vec4 am = textureLod(m_alto, qm, 0.0); float hm = wp.y - (am.r * 24.0 - 12.0); bool enm = qm.x > 0.004 && qm.y > 0.004 && qm.x < 0.996 && qm.y < 0.996;
+	vec2 qm = en_mapa(wp.xz); vec4 am = textureLod(m_alto, qm, 0.0); float hm = wp.y - (am.r * cota.y + cota.x); bool enm = qm.x > 0.004 && qm.y > 0.004 && qm.x < 0.996 && qm.y < 0.996;
 	vec3 li = enm ? farolas_q(qm, hm, vec3(0.0, 1.0, 0.0)) : vec3(0.0); float ri = am.b;
 	float ao = mix(0.45, 1.0, smoothstep(0.35, 0.95, ri)); c = mix(c * vec3(0.50, 0.50, 0.44), c, smoothstep(0.30, 0.80, ri + (n2 - 0.5) * 0.25));      // mugre y verdín junto a las paredes
 	ALBEDO = c * mix(1.0, ao, 0.5); AO = clamp(ao * cielo_suelo(wp), 0.0, 1.0); AO_LIGHT_AFFECT = 0.2; ROUGHNESS = mix(clamp(n.z * 0.75, 0.35, 0.9), 0.07 + 0.16 * smoothstep(3.0, 30.0, d), agua); SPECULAR = mix(0.5, 0.06, tapa) * moja; v_f0 = 0.16 * SPECULAR * SPECULAR;

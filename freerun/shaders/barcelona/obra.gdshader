@@ -31,7 +31,7 @@ void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize(MODE
 void fragment() {
 	vec3 a = abs(wn);
 	// una sola lectura del suelo de la calle para todo lo que la necesita (zócalo, farolas y sombra)
-	vec2 qm = en_mapa(wp.xz + wn.xz * 0.9); float hm = wp.y - (textureLod(m_alto, qm, 0.0).r * 24.0 - 12.0); bool enm = qm.x > 0.004 && qm.y > 0.004 && qm.x < 0.996 && qm.y < 0.996;
+	vec2 qm = en_mapa(wp.xz + wn.xz * 0.9); float hm = wp.y - (textureLod(m_alto, qm, 0.0).r * cota.y + cota.x); bool enm = qm.x > 0.004 && qm.y > 0.004 && qm.x < 0.996 && qm.y < 0.996;
 	vec2 so = vec2(1.0); if (sol_fijo > 0.5 && enm) { so = sol_q(qm, hm); }
 	vec3 T; vec3 B; vec2 q;
 	if (a.y > 0.62) { q = wp.xz; T = vec3(1.0, 0.0, 0.0); B = vec3(0.0, 0.0, -1.0); }
@@ -115,7 +115,7 @@ void fragment() {
 	float ao = 1.0;
 	if (a.y < 0.5) {
 		if (COLOR.a < 0.98) {                       // sombra bajo cada cornisa y mugre que baja de los alféizares
-			float f = fract((wp.y - (COLOR.a * 24.0 - 12.0)) / 3.2);
+			float f = fract((wp.y - (COLOR.a * cota.y + cota.x)) / 3.2);
 			ao *= mix(0.50, 1.0, smoothstep(0.0, 0.16, 1.0 - f)) * mix(0.72, 1.0, smoothstep(0.0, 0.05, f));
 		}
 		float hs = hm;

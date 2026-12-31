@@ -12,7 +12,7 @@ func _ready() -> void:
 	var man: Dictionary = BcnDistrito._json(d + "distrito.json")
 	var G := {}
 	for s in man.sectores:
-		var k := Vector2i.ZERO
+		var k := BcnBloques.de(Vector2i(int(s[0]), int(s[1])), int(man.por_bloque)) if man.has("por_bloque") else Vector2i.ZERO
 		if not G.has(k): G[k] = []
 		G[k].append(Vector2i(int(s[0]), int(s[1])))
 	var antes := 0
@@ -81,7 +81,7 @@ func _ready() -> void:
 			mi.owner = raiz
 		var ps := PackedScene.new()
 		ps.pack(raiz)
-		var f := d + "j_base.scn"
+		var f := d + ("j_%d_%d.scn" % [k.x, k.y] if man.has("por_bloque") else "j_base.scn")
 		ResourceSaver.save(ps, f, ResourceSaver.FLAG_COMPRESS)
 		bytes += FileAccess.get_file_as_bytes(f).size()
 		raiz.free()

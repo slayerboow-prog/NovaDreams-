@@ -1,15 +1,23 @@
 """Sombra del sol y cielo visible, calculados de antemano (el sol de la ciudad no se mueve): mapa_sol.png
 R: cuánto sol llega al suelo · G: hasta qué altura sobre el suelo llega la sombra (0-51 m), para paredes y objetos · B: cielo visible
 uso: sombras.py carpeta_del_barrio huellas.json"""
-import sys, json, gzip, glob, math, numpy as np
+import os, sys, json, gzip, glob, math, numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 A, HU = sys.argv[1].rstrip('/')+'/', sys.argv[2]; N = 1536; SOL = np.array((.652, .44, -.758)); SOL /= np.linalg.norm(SOL)
-m = json.load(gzip.open(A+'distrito.json.gz')); x0, z0, LAD = m['mapa']; px = LAD/N; h = SOL[[0, 2]]; tg = SOL[1]/np.hypot(*h); h /= np.hypot(*h)
-al = Image.open(A+'mapa_alto.png').convert('RGB'); G = np.array(al.getchannel(0).convert('F').resize((N, N), Image.BICUBIC))/255*24-12
+m = json.load(gzip.open(A+'distrito.json.gz')); x0, z0, LAD = m['mapa']; BQ = [int(q) for q in sys.argv[3].split(',')] if len(sys.argv) > 3 else None
+if BQ:      # ciudad grande: un bloque de 256 m con 24 de margen, calculado con 150 m más alrededor (las sombras de fuera también caen dentro)
+    LB, MG, CX = m['sector_m']*m['por_bloque'], m['margen_mapa'], 150.0; T_ = np.load(sys.argv[4]); mapa0 = (x0, z0, LAD); x0, z0, LAD = BQ[0]*LB-MG-CX, BQ[1]*LB-MG-CX, LB+2*(MG+CX); N = round(1536*LAD/(LB+2*MG))
+px = LAD/N; h = SOL[[0, 2]]; tg = SOL[1]/np.hypot(*h); h /= np.hypot(*h)
+if BQ:
+    from scipy.ndimage import map_coordinates
+    nt = T_['h'].shape[0]; q_ = (np.arange(N)+.5)*px; f_ = lambda v, o: (v-float(o))/float(T_['lad'])*nt-.5; I_, J_ = np.meshgrid(f_(q_+z0, T_['z0']), f_(q_+x0, T_['x0']), indexing='ij'); G = map_coordinates(T_['h'], [I_, J_], order=1, mode='nearest').astype(np.float32)
+else: al = Image.open(A+'mapa_alto.png').convert('RGB'); G = np.array(al.getchannel(0).convert('F').resize((N, N), Image.BICUBIC))/255*m.get('cota_mapa', (-12, 24))[1]+m.get('cota_mapa', (-12, 24))[0]
 im = Image.new('F', (N, N), -99.0); dr = ImageDraw.Draw(im); P = lambda x, z: ((x-x0)/px, (z-z0)/px); L = []
 for y, r in json.load(open(HU)): L.append((y, [P(*c) for c in r[0]], [[P(*c) for c in q] for q in r[1:]]))
 arb = []
-for f in glob.glob(A+'s_*.json.gz'):
+_fs = glob.glob(A+'s_*.json.gz')
+if BQ: _k = lambda f: [int(v) for v in os.path.basename(f)[2:-8].split('_')]; _S = m['sector_m']; _fs = [f for f in _fs if (_k(f)[0]+1)*_S > x0 and _k(f)[0]*_S < x0+LAD and (_k(f)[1]+1)*_S > z0 and _k(f)[1]*_S < z0+LAD]
+for f in _fs:
     d = json.load(gzip.open(f))
     for q in d['cajas']:
         _, x, y, z, a, b, c, g = q
@@ -39,4 +47,6 @@ for w in np.arange(0, 6.28, math.pi/4):
     for t in (1.2, 3, 7, 15, 28): an = np.maximum(an, (mueve(H, max(1, t/px))-G)/t)
     v += 1/np.sqrt(1+np.maximum(an, 0)**2)/8      # parte del cielo que queda sobre el horizonte en esa dirección
 v = b(v, .5)
-Image.fromarray(np.dstack([sol*255, alt*255, v*255]).round().astype(np.uint8)).save(A+'mapa_sol.png', optimize=True); print(A.split('/')[-2], 'px', round(px, 2), 'm · suelo al sol', round(float(sol[(im_ := np.array(im)) < -90].mean()), 2))
+o_ = Image.fromarray(np.dstack([sol*255, alt*255, v*255]).round().astype(np.uint8))
+if BQ: c_ = round(CX/px); o_ = o_.crop((c_, c_, N-c_, N-c_)).resize((1536, 1536), Image.BILINEAR)
+o_.save(A+('b_%d_%d_sol.png' % tuple(BQ) if BQ else 'mapa_sol.png'), optimize=True); print(A.split('/')[-2], 'px', round(px, 2), 'm · suelo al sol', round(float(sol[(im_ := np.array(im)) < -90].mean()), 2))

@@ -149,6 +149,11 @@ func cerca(q: Vector3) -> Array:
 			return [k, a, lat, d2, f]
 	return []
 
+## Bajo tierra y en los toboganes hay que ver lo que viene: sin el plano de cine del deslizamiento, la cámara de siempre
+func _process(_dt: float) -> void:
+	if is_instance_valid(p) and (en >= 0 or run.distrito.bajo_tierra):
+		run.game.camera._cine = 0.0
+
 func _physics_process(dt: float) -> void:
 	if not is_instance_valid(p):
 		return

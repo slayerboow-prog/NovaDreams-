@@ -53,7 +53,7 @@ var _cita := false
 func levanta() -> void:
 	titulo = "BARCELONA · EL GÒTIC"
 	meta = "La tarde es vuestra"
-	BcnDistrito.lugar = BcnDistrito.DIR
+	BcnDistrito.lugar = BcnDistrito.DIR + BcnRun.entero("") + "/"      # el casco antiguo es hoy el barrio «centro»
 	BcnDistrito.noche = false
 	var man: Dictionary = BcnDistrito._json(BcnDistrito.lugar + "distrito.json")
 	var s: Array = man.salida

@@ -158,7 +158,7 @@ Pruebas del atleta en la última versión (piloto automático que esquiva con ra
 - Pruebas (piloto automático): objetos sueltos, sostienen al atleta en 60 de 66 intentos; módulos del Arc, 8 de 10 saltados y 3 de 4 barras agarradas; escalada, Arc hasta 14,5 m y Sagrada Família 9,2 m; muros, Sagrada Família 48 carreras 0/0 y Arc 56 carreras con 1 roce de 19 cm en una esquina (repetido 5 veces: el atleta siempre sale).
 - Regenerados y vueltos a probar: muros Gòtic 48, La Rambla 36, MACBA 48, Fabra i Puig 44 y Fòrum 80 carreras, todas 0/0; módulos del Fòrum 24 de 24 saltados y 23 de 24 barras agarradas; metro de Fabra i Puig completo; Atajo 1 del Gòtic completo. Metro de la Sagrada Família: entra y viaja 57 m; por el techo salta 1 de 2 vagones.
 - Paquetes: Arc 77,6 MB, Sagrada Família 105,3 MB; total de Barcelona 550 MB (con lo demás publicado, por debajo del límite de 1 GB, pero sin sitio para mucho más).
-- Montjuïc: descartado de momento; con los datos solos sale una explanada vacía. Necesita la Font Màgica, las columnas y las escalinatas hechas a medida.
+- Montjuïc: rehecho con las calles reales y sus monumentos hechos a mano (`iconos.py`); ver «Zonas nuevas».
 
 ## Rendimiento (sin bajar los gráficos)
 
@@ -215,3 +215,84 @@ Contado en el navegador imitando un iPhone (`tools/barcelona/mide_web.js`), Arc 
 - Dos por barrio (`BcnBocas`, `bocas.json`), una cerca de la salida. Son pabellones **añadidos para jugar**, no las bocas reales. Al entrar sale el plano (`BcnPlano`), se elige barrio y se aparece delante de la boca de allí. En la web se descarga el barrio elegido (entre 30 y 105 MB).
 - Los trenes de La Rambla y Fabra i Puig siguen viajando entre sí.
 - Los sitios los busca `tools/barcelona/busca_tapiados.tscn -- --bocas --lugar=…`. Prueba: `tests/barcelona/bocas.tscn -- --movil`, la vuelta a los siete barrios.
+
+## Peatones y sonido
+
+- `BcnGente`: diez personas inventadas (`tools/barcelona/gente.py`: MakeHuman CC0 + animaciones CC0 de Quaternius), dibujadas con MultiMesh y huesos en textura. Andan por
+  `gente.bin` (lo calcula `tools/barcelona/busca_caminos.tscn`), charlan, se sientan, se apartan y miran los trucos. No tienen choque. En el móvil salen 14-26; en el ordenador, 24-64.
+- `BcnSonido`: capas en bucle según el sitio (calle, azotea, interior, subsuelo), aire en los oídos según la velocidad y pasos según el suelo. Grabaciones CC0 en
+  `assets/barcelona/son` (`tools/barcelona/sonidos.py`). Sin efectos de audio: en la web no los hay.
+- Red de seguridad en `BcnDistrito`: quien se sale del mundo o se queda encajado en el aire vuelve al último sitio firme.
+- Pruebas: `ambiente`, `barras`, `pasarelas`, `cloacas`, `suelto`, `tejados` y `diagnostico` en `tests/barcelona`.
+
+## El centro entero (en preparación, sin activar)
+
+Raval, Rambla y Gòtic en un solo mapa de 1,6 x 1,5 km de juego, por bloques de 256 m (`BcnBloques`). Se genera con `tools/barcelona/centro/`. Los modelos (unos 540 MB)
+no están en el repositorio.
+
+## Eixample (en preparación, sin activar)
+
+Calles a tamaño real generadas por `tools/barcelona/vials.py`: anchura y número de carriles, carril bus, flechas, carril bici, medianas, islas y rotonda de OpenStreetMap;
+pasos de peatones (tacos o cebra), semáforos, bancos y bolardos del inventario municipal (Open Data BCN, CC BY 4.0, por su API); alturas y relieve láser y color de las
+azoteas de la foto aérea (ICGC, CC BY 4.0). Los colores de fachada NO vienen de ningún dato: los de edificios conocidos están puestos a mano y el resto son tonos habituales.
+`BcnTrafico` mueve coches y autobuses por esos carriles (`trafico.json.gz`).
+
+## Zonas nuevas (en preparación, sin activar)
+
+Se generan con `tools/barcelona/centro/zona.sh` (colas en `cola2.sh`, `cola3.sh`, `cola6.sh`): Montjuïc, Barceloneta y Port Vell, Park Güell, La Pedrera, Ripollet, Sabadell, Born y Palau de la Música, Sant Pau, Fabra i Puig, Cerdanyola, Montcada, Tibidabo, Búnkers del Carmel, Castell de Montjuïc, zona olímpica y CosmoCaixa.
+
+- `mar.py`: mar, dársenas, playas, muelles y pantalanes de OSM. Lo añadido (no real): rampas de varada, veleros, sombrillas y espuma.
+- `iconos.py`: Torres Venecianes, Les Arenes, Palau Nacional (cúpulas), Font Màgica, Quatre Columnes, monumento de Plaça d'Espanya, Colom, Torre de Sant Sebastià, Torre del Rellotge, azotea de La Pedrera, pabellones, banco, dragón y sala hipóstila del Park Güell. Planta y altura, de los datos; la forma fina es interpretación propia y los salientes para trepar van en la capa «parkour».
+- Los modelos no están en el repositorio (pesan demasiado) ni en el menú.
+
+### Aceras, calzadas y bordillos
+
+- `bordillos.py` baja la línea oficial de cada bordillo, mediana e isleta (ICGC, topografia territorial, CC BY 4.0). La calle va de fachada a fachada: entre bordillos, calzada; del bordillo a la fachada, acera.
+- Donde el mapa oficial no dibuja bordillo (calles tipo del Eixample) la acera se deduce del ancho real entre fachadas: un cuarto a cada lado, hasta 5 m. Es una estimación, no un dato.
+- Doble comprobación obligatoria antes de dar por buena una zona: `centro/calles.sh` dibuja el plano sobre la foto aérea y `revisa_calles.py` mide coincidencia con el bordillo oficial y fachadas sin acera (Eixample 0,0 %, Sant Pau 0,3 %, Cerdanyola 1,1 %).
+- Farolas: de pie, separadas al menos 24 m; de pared, solo en calle estrecha.
+
+### Peso: menos cosas repetidas
+
+- Farolas: ver arriba. Terrazas en uno de cada dos bares y con dos sillas por mesa; macetas en uno de cada tres comercios.
+- Patios de manzana con fachada sencilla (`eixample.patio`), y del tercer piso para arriba marcos de ventana planos. La fachada de la calle no cambia hasta el tercero.
+- Medido en el mismo trozo de Passeig de Gràcia: 2,24 → 1,53 millones de triángulos (−32 %); por imagen, en dos puntos, −17 % y −18 %. En iPhone, sin medir. `pesa.py <zona>` dice qué pesa.
+
+### Lo que sirve para parkour no se quita
+
+Regla del usuario: casetas, balcones, cornisas, tendederos, barras y demás agarres se quedan. Se aligeran farolas, chimeneas (una por azotea), mesas, jardineras, coches y adornos que no se tocan. `agarres.py salida_a salida_b` compara los agarres de dos generaciones.
+
+### Se carga por donde se pasa
+
+- `BcnDistrito.reparte` pide el detalle hacia donde corre el atleta (`ADELANTO`) y suelta lo de atrás. `plantas()`: desde la calle no se dibuja el subsuelo ni al revés, salvo cerca de un hueco.
+- `tests/barcelona/carga.tscn -- <zona>`: en un trozo de 62 sectores, 12 con detalle a la vez y ningún paso sin suelo ni detalle. Calle 1,05 → 0,80 M triángulos; subsuelo 0,84 → 0,27 M.
+
+### Alcantarillas
+
+- `suburbio.py`: obstáculos cada ~6 m, carteles con flecha y metros a la salida y al metro, escalerillas a la acera (también para bajar) y puerta al andén. `metro.py`: poste con rombo en cada boca, y las bocas reales de OSM llevan a su estación.
+- En toboganes y bajo tierra no hay plano de cine al deslizarse (`BcnTobogan._process` pone a cero `CameraRig._cine`; estaría mejor un interruptor en la cámara).
+- `tests/barcelona/suburbio.tscn -- <zona> 0|1|2|fotos` y `cloacas.tscn -- --lugar=<zona>`.
+
+### Cantidades de verdad en la acera (`mobiliario.py`)
+
+- Se quita lo que el generador se inventaba (cubos, armarios, jardineras, pizarras, vapor, mesas) y se ponen las terrazas con licencia, cada una en su dirección y con su número de mesas y sillas: *Terrasses de comerços vigents* (2.º semestre de 2019, Open Data BCN, CC BY 4.0). Semáforos, bancos, pilones, señales, árboles, bicis y papeleras ya salían del inventario municipal y de OpenStreetMap.
+- Sigue siendo invención: farolas (cada 24 m), obras, andamios, casetas y lo que lleva la capa `parkour`.
+- Los carriles siguen la calzada de verdad: antes entre un 22 % y un 33 % del recorrido se subía a la acera. `estorbos.py <zona>` cuenta lo que hay en el paso de un coche.
+
+### Bordillos
+
+- `BcnEscalon` sube al atleta en bordillos, peldaños y resaltos de hasta 31 cm. El jugador no tiene «subir escalón»: estaría mejor en su propio controlador, para todos los mapas. Prueba: `bordillos.tscn` (con `--sin` se compara sin la ayuda).
+
+### Un camino a cada azotea (`bajantes.py`)
+
+- Cada edificio tiene una bajante con abrazaderas a pasos que el atleta alcanza: de 1,85 a 2,5 m de pie, de 0,45 a 0,78 colgado. En esa columna la cornisa se recorta a 30 cm. Es añadido (capa `parkour`), no dato real.
+- Prueba: `azoteas.tscn -- --lugar=<zona> --parte=pisar|trepar`.
+
+### Sonido
+
+- `BcnSonido` pone coches, trenes, manos (piedra o metal), roce, caída, cristal, terraza, obra y cotorras donde pasan. Grabaciones CC0 o de dominio público, varias hechas en la propia Barcelona (`assets/barcelona/son/CREDITS.md`). Prueba: `oido.tscn`.
+
+### Paquetes de la web por bloques (`empaqueta.gd`)
+
+- Los seis barrios grandes no tienen preajuste: `empaqueta.gd` hace un paquete principal y uno por bloque de 256 m, que `BcnBloques` baja jugando. El detalle va en `.scn.br`.
+

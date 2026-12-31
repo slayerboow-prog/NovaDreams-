@@ -155,7 +155,7 @@ func _ready() -> void:
 		check("Si se deniega, no hay persecución ni combate ni premio", ev.resultados.back() == "denegada" and Combate.cine == null and SaveData.coins == m3)
 	for i in 60 * 15: await get_tree().physics_frame
 	# --- si se le deja ir, se escapa
-	rp = ruta[450]
+	rp = ruta[mini(450, ruta.size() - 20)]
 	al_suelo.call(float(rp[0]), float(rp[1]), float(rp[2]))
 	for i in 60 * 7: await get_tree().physics_frame
 	if ev.roba("tienda"):

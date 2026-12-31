@@ -21,11 +21,11 @@ static func sitios(barrio: String) -> Array:
 	if not FileAccess.file_exists(FICHERO):
 		return []
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(FICHERO))
-	return d.get(barrio if barrio != "" else "gotic", []) if d is Dictionary else []
+	return d.get(barrio if barrio != "" else "centro", []) if d is Dictionary else []
 
 func monta(r: BcnRun, barrio: String) -> void:
 	run = r
-	donde = barrio if barrio != "" else "gotic"
+	donde = barrio if barrio != "" else "centro"
 	var g: Variant = SaveData.records.get(CLAVE, {})
 	var ya: Array = ((g if g is Dictionary else {}).get(donde, []) as Array).map(func(x): return int(x))
 	var l := sitios(barrio)
