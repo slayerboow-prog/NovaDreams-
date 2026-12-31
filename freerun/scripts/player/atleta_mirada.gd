@@ -265,7 +265,7 @@ func _process_modification() -> void:
 	if captura.is_empty() and _emo.length_squared() > 0.00001:
 		var con_m := con_musculos and gesto_fijo == null      # con músculos la mandíbula la abre la expresión, y la sonrisa pide menos (si no, la boca se rasga)
 		for k in 6:
-			emo_f[k] = BocaHabla.SONRIE[k] * _emo.x * (0.20 if con_m else 1.0) + BocaHabla.ABRE[k] * _emo.w * (0.0 if con_m else 1.0)
+			emo_f[k] = BocaHabla.SONRIE[k] * _emo.x * (0.10 if con_m else 1.0) + BocaHabla.ABRE[k] * _emo.w * (0.0 if con_m else 1.0)
 			formas[k] += emo_f[k]
 		if not (con_musculos and gesto_fijo == null):      # con músculos, la ceja y el ceño los llevan ellos (ver _tira)
 			cara.y = clampf(cara.y + _emo.y, -0.3, 1.4)
@@ -356,19 +356,19 @@ func _process_modification() -> void:
 ## frustrado, cansado, dolor, desmayo, alivio. Fuerza 0–1,5. No pisa el habla ni el parpadeo: se suma. Devuelve false si el nombre no existe.
 const EMOCIONES := {      # [sonrisa, cejas arriba, ceño, boca abierta] · expresión de músculos y su fuerza · cabeza [cabeceo (+ abajo), giro, ladeo] · ojos (− muy abiertos, + cerrados)
 	"neutro": [Vector4(0.0, 0.0, 0.0, 0.0), "", 0.0, Vector3.ZERO, 0.0],
-	"alegre": [Vector4(0.80, 0.20, 0.0, 0.10), "sonrisa", 1.0, Vector3(-0.03, 0.0, 0.03), 0.08],
-	"feliz": [Vector4(1.10, 0.30, 0.0, 0.34), "risa", 0.55, Vector3(-0.07, 0.0, 0.05), 0.14],
+	"alegre": [Vector4(0.80, 0.20, 0.0, 0.10), "sonrisa", 0.85, Vector3(-0.03, 0.0, 0.03), 0.08],
+	"feliz": [Vector4(1.10, 0.30, 0.0, 0.34), "risa", 0.8, Vector3(-0.07, 0.0, 0.05), 0.14],
 	"risa": [Vector4(1.20, 0.25, 0.0, 0.72), "risa", 1.0, Vector3(-0.30, 0.05, 0.14), 0.80],
 	"enojado": [Vector4(-0.2, -0.30, 1.0, 0.0), "rabia", 1.0, Vector3(0.10, 0.0, 0.0), 0.14],
 	"furia": [Vector4(0.0, -0.30, 1.0, 0.95), "grito_a", 0.9, Vector3(0.04, 0.0, 0.0), 0.30],
 	"triste": [Vector4(0.0, 0.10, 0.35, 0.0), "tristeza", 1.35, Vector3(0.30, 0.05, 0.06), 0.38],
 	"muy_triste": [Vector4(0.0, 0.10, 0.45, 0.10), "tristeza", 1.5, Vector3(0.44, 0.06, 0.08), 0.62],
-	"sorprendido": [Vector4(0.0, 1.40, 0.0, 0.62), "sorpresa", 1.0, Vector3(-0.08, 0.0, 0.0), -0.09],
-	"atonito": [Vector4(0.0, 1.40, 0.0, 0.90), "sorpresa", 1.3, Vector3(-0.05, 0.0, 0.0), -0.125],
+	"sorprendido": [Vector4(0.0, 1.40, 0.0, 0.62), "sorpresa", 1.3, Vector3(-0.08, 0.0, 0.0), -0.09],
+	"atonito": [Vector4(0.0, 1.40, 0.0, 0.90), "sorpresa", 1.5, Vector3(-0.05, 0.0, 0.0), -0.125],
 	"con_miedo": [Vector4(0.0, 0.70, 0.30, 0.42), "miedo", 1.3, Vector3(-0.06, 0.10, -0.05), -0.09],
 	"terror": [Vector4(0.0, 0.90, 0.20, 1.0), "miedo", 1.5, Vector3(-0.12, 0.0, 0.0), -0.125],
 	"determinado": [Vector4(0.0, -0.20, 0.90, 0.0), "concentrado", 1.1, Vector3(0.22, 0.0, 0.0), 0.14],
-	"confiado": [Vector4(0.30, 0.10, 0.0, 0.0), "sonrisa", 0.45, Vector3(-0.22, 0.0, 0.0), 0.20],
+	"confiado": [Vector4(0.30, 0.10, 0.0, 0.0), "sonrisa", 0.7, Vector3(-0.22, 0.0, 0.0), 0.20],
 	"soberbio": [Vector4(-0.10, 0.35, 0.10, 0.0), "desprecio", 1.3, Vector3(-0.30, 0.06, 0.0), 0.32],
 	"confundido": [Vector4(0.0, 0.35, 0.45, 0.06), "duda", 1.3, Vector3(0.0, 0.05, 0.14), 0.08],
 	"pensativo": [Vector4(-0.10, 0.20, 0.55, 0.0), "duda", 0.9, Vector3(0.12, 0.14, 0.10), 0.18],
@@ -499,6 +499,7 @@ func _tira(dt: float) -> void:
 		if not habla.habla(): labios = m.labios
 	else:
 		gesto[0] = maxf(float(gesto[0]), m.boca)
+		gesto[1] = maxf(float(gesto[1]), m.son * 0.5)      # la sonrisa de la expresión también cuenta fuera del cine (antes se perdía: «alegre» no sonreía)
 		labios = Vector4(maxf(labios.x, m.labios.x), maxf(labios.y, m.labios.y), maxf(labios.z, m.labios.z), maxf(labios.w, m.labios.w * (1.0 - smoothstep(0.04, 0.2, float(gesto[0])))))
 	gesto[2] = float(gesto[2]) * 0.2      # la ceja y el ceño ya los llevan los músculos
 	gesto[3] = float(gesto[3]) * 0.2
