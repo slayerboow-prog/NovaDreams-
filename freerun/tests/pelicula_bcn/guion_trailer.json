@@ -1,10 +1,10 @@
 {"dura": 70.0, "titulo_en": 63.4, "musica": {"entra": 0.0, "pico": 40.0, "final": 64.0},
  "planos": [
   {"plano": "aereo_sagrada", "t": 0.0, "d": 4.0, "ancla": "inicio", "pre": 0.8, "amb": "azotea"},
-  {"plano": "aereo_catedral", "t": 4.0, "d": 4.0, "ancla": "inicio", "pre": 0.4, "amb": "azotea"},
-  {"plano": "retrato", "t": 8.0, "d": 3.0, "ancla": "fin", "pre": 0.0, "amb": "azotea"},
-  {"plano": "r_esprint_freno", "t": 11.0, "d": 2.5, "ancla": 0.5, "pre": 0.0, "amb": "plaza"},
-  {"plano": "pareja_lateral", "t": 13.5, "d": 1.5, "ancla": 1.6, "pre": 0.0, "amb": "calle"},
+  {"plano": "aereo_catedral", "t": 4.0, "d": 3.5, "ancla": "inicio", "pre": 0.4, "amb": "azotea"},
+  {"plano": "retrato", "t": 7.5, "d": 3.5, "ancla": "inicio", "pre": 0.07, "amb": "azotea"},
+  {"plano": "r_esprint_freno", "t": 11.0, "d": 2.5, "ancla": "inicio", "pre": 0.07, "amb": "plaza"},
+  {"plano": "pareja_lateral", "t": 13.5, "d": 1.5, "ancla": 2.3, "pre": 0.0, "amb": "calle"},
   {"plano": "r_pivote", "t": 15.0, "d": 1.5, "ancla": 2.9, "pre": 0.8, "amb": "calle"},
   {"plano": "r_vault_kong", "t": 16.5, "d": 1.5, "ancla": 1.05, "pre": 0.6, "amb": "calle"},
   {"plano": "r_precision", "t": 18.0, "d": 2.5, "ancla": 0.3, "pre": 0.0, "amb": "plaza"},
@@ -26,8 +26,8 @@
   {"plano": "t_frontflip", "t": 49.0, "d": 1.0, "ancla": "salto", "pre": 0.2, "amb": "plaza"},
   {"plano": "t_cheat", "t": 50.0, "d": 1.0, "ancla": "salto", "pre": 0.2, "amb": "plaza"},
   {"plano": "t_piru", "t": 51.0, "d": 1.0, "ancla": "salto", "pre": 0.2, "amb": "azotea"},
-  {"plano": "t_360", "t": 52.0, "d": 1.0, "ancla": "salto", "pre": 0.2, "amb": "calle"},
-  {"plano": "t_cadena", "t": 53.0, "d": 3.0, "ancla": "fin", "pre": 0.9, "amb": "plaza"},
+  {"plano": "t_360", "t": 52.0, "d": 1.5, "ancla": "salto", "pre": 0.2, "amb": "calle"},
+  {"plano": "t_cadena", "t": 53.5, "d": 2.5, "ancla": "fin", "pre": 1.0, "amb": "plaza"},
   {"plano": "t_cork720", "t": 56.0, "d": 4.0, "ancla": "salto", "pre": 0.7, "amb": "plaza"},
   {"plano": "final", "t": 60.0, "d": 10.0, "ancla": "inicio", "pre": 0.1, "amb": "calle"}
  ]}

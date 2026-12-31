@@ -120,7 +120,7 @@ def main():
         "[v][t]overlay=0:0:eof_action=repeat:enable='gte(t,%.3f)',format=yuv420p[o]" % (dura - 1.2, tit, dura - 1.2, tit))
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-framerate", str(FPS), "-i", os.path.join(tmp, "m_%05d.jpg"),
                     "-framerate", str(FPS), "-i", os.path.join(titulo_dir, "t_%04d.png"), "-i", salida + ".wav",
-                    "-filter_complex", filtro, "-map", "[o]", "-map", "2:a", "-c:v", "libx264", "-crf", "17", "-preset", "slow",
+                    "-filter_complex", filtro, "-map", "[o]", "-map", "2:a", "-c:v", "libx264", "-crf", "19", "-preset", "slow",
                     "-c:a", "aac", "-b:a", "256k", "-t", "%.3f" % dura, "-movflags", "+faststart", salida], check=True)
     print("\n".join(resumen))
     print("fotogramas %d (%.1f s), huecos rellenados %d, eventos de sonido %d, título desde %.1f s (%d fotogramas)" % (total_f, dura, huecos, len(eventos), tit, n_tit))
