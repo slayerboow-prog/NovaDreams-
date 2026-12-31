@@ -1,4 +1,4 @@
-N=$1; W=$2
+N=$1; W=$2; export N
 S=/tmp/claude-0/s/230363906054/scratchpad; cd $S/copia/freerun; G=$(ls $S/godot/Godot*x86_64); A=assets/barcelona/$N; date
 timeout 900 $G --headless res://tools/barcelona/cocina.tscn -- --lugar=$N 2>&1 | grep -E "sectores|SCRIPT|at:" | head -4
 timeout 900 $G --headless res://tools/barcelona/junta_bases.tscn -- --lugar=$N 2>&1 | grep -E "BASES|SCRIPT|at:" | head -4; ls $A/j_*.scn | wc -l; date

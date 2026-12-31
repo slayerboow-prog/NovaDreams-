@@ -235,7 +235,7 @@ func _levanta() -> void:
 	var s: DirectionalLight3D = game.sun
 	s.basis = Basis.looking_at(-(SOL_NOCHE if BcnDistrito.noche else SOL_TARDE).normalized())
 	s.light_color = Color(1.0, 0.60, 0.34) if BcnDistrito.noche else Color(1.0, 0.83, 0.60)
-	s.light_energy = 1.6 if BcnDistrito.noche else 2.15
+	s.light_energy = 1.6 if BcnDistrito.noche else 1.95
 	s.directional_shadow_max_distance = 14.0 if BcnDistrito.sol_fijo else 90.0      # con las sombras de la ciudad ya calculadas, solo queda la del atleta
 
 ## Cielos fotografiados (Poly Haven, CC0): tarde mediterránea o noche recién llovida
@@ -255,8 +255,8 @@ static func ambiente() -> Environment:
 	e.background_mode = Environment.BG_SKY
 	e.sky = sk
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color(0.62, 0.60, 0.76) if n else Color(0.83, 0.79, 0.77) if BcnDistrito.sol_fijo else Color(0.74, 0.76, 0.82)
-	e.ambient_light_energy = 0.62 if n else 1.6 if BcnDistrito.sol_fijo else 1.05      # con sombras de verdad en el móvil, lo que queda a la sombra necesita la luz del cielo
+	e.ambient_light_color = Color(0.62, 0.60, 0.76) if n else Color(0.83, 0.79, 0.77) if BcnDistrito.sol_fijo else Color(0.80, 0.79, 0.80)
+	e.ambient_light_energy = 0.62 if n else 1.6 if BcnDistrito.sol_fijo else 1.3      # con sombras de verdad en el móvil, lo que queda a la sombra necesita la luz del cielo
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
 	e.tonemap_exposure = 1.18 if n else 0.96

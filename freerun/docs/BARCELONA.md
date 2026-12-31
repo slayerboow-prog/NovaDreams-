@@ -158,7 +158,7 @@ Pruebas del atleta en la última versión (piloto automático que esquiva con ra
 - Pruebas (piloto automático): objetos sueltos, sostienen al atleta en 60 de 66 intentos; módulos del Arc, 8 de 10 saltados y 3 de 4 barras agarradas; escalada, Arc hasta 14,5 m y Sagrada Família 9,2 m; muros, Sagrada Família 48 carreras 0/0 y Arc 56 carreras con 1 roce de 19 cm en una esquina (repetido 5 veces: el atleta siempre sale).
 - Regenerados y vueltos a probar: muros Gòtic 48, La Rambla 36, MACBA 48, Fabra i Puig 44 y Fòrum 80 carreras, todas 0/0; módulos del Fòrum 24 de 24 saltados y 23 de 24 barras agarradas; metro de Fabra i Puig completo; Atajo 1 del Gòtic completo. Metro de la Sagrada Família: entra y viaja 57 m; por el techo salta 1 de 2 vagones.
 - Paquetes: Arc 77,6 MB, Sagrada Família 105,3 MB; total de Barcelona 550 MB (con lo demás publicado, por debajo del límite de 1 GB, pero sin sitio para mucho más).
-- Montjuïc: descartado de momento; con los datos solos sale una explanada vacía. Necesita la Font Màgica, las columnas y las escalinatas hechas a medida.
+- Montjuïc: rehecho con las calles reales y sus monumentos hechos a mano (`iconos.py`); ver «Zonas nuevas».
 
 ## Rendimiento (sin bajar los gráficos)
 
@@ -236,3 +236,11 @@ Calles a tamaño real generadas por `tools/barcelona/vials.py`: anchura y númer
 pasos de peatones (tacos o cebra), semáforos, bancos y bolardos del inventario municipal (Open Data BCN, CC BY 4.0, por su API); alturas y relieve láser y color de las
 azoteas de la foto aérea (ICGC, CC BY 4.0). Los colores de fachada NO vienen de ningún dato: los de edificios conocidos están puestos a mano y el resto son tonos habituales.
 `BcnTrafico` mueve coches y autobuses por esos carriles (`trafico.json.gz`).
+
+## Zonas nuevas (en preparación, sin activar)
+
+Se generan con `tools/barcelona/centro/zona.sh` (colas en `cola2.sh`, `cola3.sh`, `cola6.sh`): Montjuïc, Barceloneta y Port Vell, Park Güell, La Pedrera, Ripollet, Sabadell, Born y Palau de la Música, Sant Pau, Fabra i Puig, Cerdanyola, Montcada, Tibidabo, Búnkers del Carmel, Castell de Montjuïc, zona olímpica y CosmoCaixa.
+
+- `mar.py`: mar, dársenas, playas, muelles y pantalanes de OSM. Lo añadido (no real): rampas de varada, veleros, sombrillas y espuma.
+- `iconos.py`: Torres Venecianes, Les Arenes, Palau Nacional (cúpulas), Font Màgica, Quatre Columnes, monumento de Plaça d'Espanya, Colom, Torre de Sant Sebastià, Torre del Rellotge, azotea de La Pedrera, pabellones, banco, dragón y sala hipóstila del Park Güell. Planta y altura, de los datos; la forma fina es interpretación propia y los salientes para trepar van en la capa «parkour».
+- Los modelos no están en el repositorio (pesan demasiado) ni en el menú.
