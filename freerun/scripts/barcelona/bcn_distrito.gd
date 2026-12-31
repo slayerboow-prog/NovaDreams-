@@ -9,6 +9,7 @@ static var lugar := DIR
 const TEX := "res://assets/barcelona/mat/"      # (copia propia del ruido y la madera: en la web las Ruinas van en otro paquete)
 const DENTRO := 78.0                   # m del atleta al sector para pedir su detalle
 const FUERA := 105.0                   # y para soltarlo
+const ADELANTO := 20.0                 # m que se adelanta la carga en el sentido de la carrera
 const DENTRO_MOVIL := 52.0             # en el móvil se pide más tarde y se suelta antes: menos sectores con detalle a la vez
 const FUERA_MOVIL := 74.0
 const CHOQUE := 40.0                   # la colisión, mucho antes de pisarla
@@ -319,6 +320,7 @@ func monta(quien: Node3D) -> void:
 		if ResourceLoader.exists(f):
 			var n: Node3D = (load(f) as PackedScene).instantiate()
 			add_child(n)
+			_suelo_y_casas.append(n)
 			_viste(n)
 			if por_bloque > 0:
 				_bases[bq] = n
@@ -334,6 +336,7 @@ func monta(quien: Node3D) -> void:
 				_llega(b)
 	var fo: Node3D = (load(_ruta("s_f_f_base")) as PackedScene).instantiate()
 	add_child(fo)
+	_suelo_y_casas.append(fo)
 	_viste(fo)
 	for mi: MeshInstance3D in fo.find_children("*", "MeshInstance3D", true, false):
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -443,6 +446,51 @@ func _viste(raiz: Node, b = null) -> void:
 		if "parkour" in n:
 			mi.visible = con_parkour
 
+## Por plantas: desde la calle no se dibujan las alcantarillas, y desde las alcantarillas no se dibuja la ciudad. Cerca de un hueco (pozo, ascensor)
+## se ve todo. hondo = metros sobre la calle (negativo, bajo tierra); lo dice BcnSonido, que ya lo calcula
+var planta := 0                          # 0 todo, 1 calle, -1 subsuelo
+var _huecos := PackedVector2Array()
+var bajo_tierra := false
+func plantas(q: Vector3, hondo: float) -> void:
+	bajo_tierra = hondo < -2.6
+	if _huecos.is_empty():
+		for z: Array in man.get("pozos", []):
+			_huecos.append(Vector2(z[0], z[2]))
+		for z: Array in man.get("ascensores", []):
+			_huecos.append(Vector2(z[0], z[2]))
+			_huecos.append(Vector2(z[3], z[5]))
+		for z: Dictionary in man.get("toboganes", []):
+			if z.has("entrada"):
+				_huecos.append(Vector2(z.entrada[0], z.entrada[2]))
+	var c := INF
+	for h in _huecos:
+		c = minf(c, h.distance_squared_to(Vector2(q.x, q.z)))
+	c = sqrt(c)
+	var va := planta
+	if hondo > -0.6 and c > (24.0 if planta == 1 else 28.0):
+		va = 1
+	elif hondo < -4.0 and c > (18.0 if planta == -1 else 22.0):
+		va = -1
+	else:
+		va = 0
+	if va == planta:
+		return
+	planta = va
+	for b: Node3D in _suelo_y_casas:
+		if is_instance_valid(b):
+			b.visible = planta >= 0
+	for k: Vector2i in detalle:
+		if detalle[k]:
+			_planta_de(detalle[k])
+
+var _suelo_y_casas: Array[Node3D] = []
+func _planta_de(n: Node3D) -> void:
+	for h: Node in n.find_children("*", "GeometryInstance3D", true, false):
+		var nm := String(h.name)
+		if "parkour" in nm and not con_parkour:
+			continue
+		(h as GeometryInstance3D).visible = planta == 0 or ("subsol" in nm) == (planta < 0)
+
 ## Los volúmenes reales tapan lo que hay detrás (occlusion culling)
 func _oculta(raiz: Node) -> void:
 	for mi: MeshInstance3D in raiz.find_children("*base*", "MeshInstance3D", true, false):
@@ -512,8 +560,12 @@ func _fdet(k: Vector2i) -> String:
 func reparte(p: Vector3, ya := false) -> void:
 	if ya:
 		_espera = Engine.get_physics_frames() + 20     # reaparición lejos: el atleta tarda en llegar y no hay que soltar lo recién pedido
+	# se carga hacia donde se corre: el detalle se mide también desde donde estará el atleta dentro de un segundo, y lo que queda atrás espera más
+	var va := Vector3.ZERO
+	if not ya and atleta is CharacterBody3D:
+		va = ((atleta as CharacterBody3D).velocity * Vector3(1, 0, 1)).limit_length(ADELANTO)
 	if bloques:
-		bloques.mira(p)
+		bloques.mira(p + va * 2.0)
 	for k: Vector2i in _alrededor(p):
 		if not esta(k):
 			continue
@@ -532,6 +584,8 @@ func reparte(p: Vector3, ya := false) -> void:
 			if not detalle.has(k):
 				_datos.erase(k)
 		var f := _fdet(k)
+		if va.length_squared() > 9.0:
+			d = minf(d, _dist(k, p + va)) if (_centro(k) - p).dot(va) > 0.0 else d + (8.0 if d > 20.0 else 0.0)
 		var lejos_ := 1.9 if _movil and _monu.has(k) else 1.0      # los monumentos conservan su detalle desde más lejos también en el móvil
 		if d < (DENTRO_MOVIL if _movil else DENTRO) * lejos_ and not detalle.has(k):
 			if ya:
@@ -682,6 +736,8 @@ func _pon(k: Vector2i, ps: PackedScene, ya := true) -> void:
 		if _movil and _monu.has(k):
 			for mi: MeshInstance3D in n.find_children("*detalle*", "MeshInstance3D", true, false):
 				mi.visibility_range_end = 190.0
+		if planta != 0:
+			_planta_de(n)
 		add_child(n)
 		if ya:
 			_amuebla(n, k)

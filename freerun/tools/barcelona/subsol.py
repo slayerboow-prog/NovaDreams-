@@ -104,6 +104,7 @@ class Red:
                 if all(math.dist(c, p) > sep for p in s.pozos) and not s.CO.buffer(1).contains(Point(c)) and all(math.dist(c, q) > 13 for q in s.cis) and tierra(*c) and not prohibido.intersects(Point(c).buffer(2.6)) and np.ptp(suelo(c[0]+np.array([-1.3, 1.3, -1.3, 1.3]), c[1]+np.array([-1.3, -1.3, 1.3, 1.3]))) < .9: s.pozos.append(c)
         s.atajo = {}; s.fin = []                                # ATAJOS: boca discreta sobre el arranque de cada colector y, al final, un punto libre de la calle para volver a subir
         libre_ = lambda c, r: tierra(*c) and not prohibido.intersects(Point(c).buffer(r)) and np.ptp(suelo(c[0]+np.array([-1.3, 1.3, -1.3, 1.3]), c[1]+np.array([-1.3, -1.3, 1.3, 1.3]))) < .9
+        s.libre = libre_
         for k, l in enumerate(s.col):
             for t in np.arange(3.0, min(60.0, l.length/3), 2.0):
                 c = np.array(l.interpolate(t).coords[0])
@@ -144,7 +145,7 @@ class Red:
         def muro(r, ya, yb, mat, fuera, paso=2.0):
             for a, b in zip(r[:-1], r[1:]):
                 L = math.dist(a, b); k = max(1, int(L/paso))
-                if L < .02: continue
+                if L < 1e-4: continue      # saltarse los tramos de 1 cm dejaba rendijas en la pared
                 n = np.array([b[1]-a[1], a[0]-b[0]])/L*(1 if fuera else -1)
                 for w in range(k):
                     p, q = a+(b-a)*w/k, a+(b-a)*(w+1)/k; m = (p+q)/2; vs = [(p[0], ya(*p), p[1]), (q[0], ya(*q), q[1]), (q[0], yb(*q), q[1]), (p[0], yb(*p), p[1])]; f = np.cross(np.subtract(vs[1], vs[0]), np.subtract(vs[2], vs[0])); malla(A.sec(*m), mat, vs, [(0,1,2),(0,2,3)] if f[0]*n[0]+f[2]*n[1] > 0 else [(0,2,1),(0,3,2)], (1,1,1), True)
@@ -198,11 +199,12 @@ class Red:
                 yb = Y(*e)-.62; yt_ = float(s.suelo(*top)); s.salidas.append([float(e[0]), yb, float(e[1]), float(top[0]), yt_+.25, float(top[1]), 1.0, 0.0]); d_['salida'] = [round(float(v), 2) for v in (top[0], yt_, top[1])]
                 A.caja('subsol', 'detalle', 'cl_luz', (e[0], yb+.14, e[1]), (1.8, .05, 1.8), (1, 0), (.10,.5,.22)); lam.append((e[0], yb+.9, e[1], (.3,1.0,.5), 1.4)); A.caja('subsol', 'base', 'cl_tapa', (top[0], yt_+.04, top[1]), (1.2, .05, 1.2), (1, 0), (.5,.5,.5))
             s.tob.append(d_)
+        import suburbio; suburbio.llena(s, A, lam)
         # luz horneada en los vértices
         T = cKDTree([q[:3] for q in lam]); LC = np.array([[*q[3], q[4]] for q in lam])
         for k, (v, t, c, uv) in A.G.items():
             if k[1] != 'subsol' or k[2] == 'base' or k[3] in ('cl_luz', 'corrent') or not len(v): continue
-            V = np.array(v, float).reshape(-1, 3); d, i = T.query(V, k=min(6, len(lam))); f = .62*LC[i][..., 3]/(1+(d/2.1)**2)*np.clip(1.15-d/13, 0, 1); col = (LC[i][..., :3]*f[..., None]).sum(1)+np.array([.045, .055, .065]); C = np.array(c, float).reshape(-1, 4)*np.c_[np.clip(col, 0, 1.9)*.5, np.zeros(len(V))]+(0, 0, 0, 1.0); c[:] = type(c)('f', C.ravel().tolist())
+            V = np.array(v, float).reshape(-1, 3); d, i = T.query(V, k=min(6, len(lam))); f = .62*LC[i][..., 3]/(1+(d/2.1)**2)*np.clip(1.15-d/13, 0, 1); col = (LC[i][..., :3]*f[..., None]).sum(1)+np.array([.095, .105, .115]); C = np.array(c, float).reshape(-1, 4)*np.c_[np.clip(col, 0, 1.9)*.5, np.zeros(len(V))]+(0, 0, 0, 1.0); c[:] = type(c)('f', C.ravel().tolist())
     barras = None
     def boca(s, A, c, g, discreta=False):
         """Lo que se ve desde la calle: marco, tapas levantadas y valla baja con hueco para entrar. discreta: solo la reja abierta (entrada de atajo)"""

@@ -847,7 +847,7 @@ for v in base0:
         w = (1.0, 0.0) if v[7] % 2 else (0.0, 1.0); P_ = [(q[0]+w[0]*s*1.9, q[1]+w[1]*s*1.9) for s in (-1, 1)]
         for c in P_: caja('estimado', 'detalle', 'hierro', (c[0], top+1.14, c[1]), (.07, 2.28, .07), u, choca=True)
         cable('estimado', P_[0], P_[1], top+2.25, r=.025); est['tendederos'] += 1
-    for _ in range(min(2 if VIALS else 4, int(a//40)+1)):
+    for _ in range(1 if VIALS else min(4, int(a//40)+1)):
         if q := sitio(.8):
             hh = random.choice((.9, 1.3, 1.8)); caja('estimado', 'detalle', 'ladrillo', (q[0], top+hh/2, q[1]), (.6, hh, .9), u, (1,1,1), True); caja('estimado', 'detalle', 'piedra', (q[0], top+hh+.05, q[1]), (.8, .1, 1.1), u, (1,1,1), True); est['chimeneas'] += 1
 # --- suelo, calzadas y bordillos
@@ -878,7 +878,7 @@ for l_, _ in EJES:
             of_ = [g_] if CZ.intersection(g_).length < .15*g_.length else []; of_ += [g_.parallel_offset(k_, l__) for k_ in (4.5, 6.5, 8.5, 10.5, 13, 16) for l__ in ('left', 'right')]
             of_ = [q for q in of_ if not q.is_empty and q.length > .4*g_.length]; o_ = min(of_, key=lambda q: (q.intersection(CZ).length+1.5*q.intersection(m_).length)/q.length) if of_ else o_
         lin_s += [q for q in (o_.geoms if hasattr(o_, 'geoms') else [o_]) if q.geom_type == 'LineString' and q.length > 8]
-SUB = subsol.nueva(lin_s, zona, suelo, tierra, unary_union([OC.buffer(2.5), CZ.buffer(.4)]) if VIALS else OC.buffer(2.5), ncol=3, seps=(95, 75) if VIALS else (36, 27), maxcol=round(700*FA**.5), directo=1.45); POZ = SUB.pozos
+SUB = subsol.nueva(lin_s, zona, suelo, tierra, unary_union([OC.buffer(2.5), CZ.buffer(.4)]) if VIALS else OC.buffer(2.5), ncol=3, seps=(52, 38) if VIALS else (36, 27), maxcol=round(700*FA**.5), directo=1.45); POZ = SUB.pozos
 ACERA = OC.simplify(.5).buffer(3.0, join_style='mitre'); x0, z0, x1, z1 = libre.bounds; CEL = 6.0
 # paseo central señalado (La Rambla): su polígono real de OSM lleva pavimento de ondas y doble fila de árboles
 if _np:
@@ -1305,12 +1305,12 @@ PARA = [(.93,.90,.82),(.72,.16,.13),(.16,.36,.30),(.95,.75,.35)]
 for c, n, ti, lib, w, u in tiendas:
     c = np.array(c); n = np.array(n); u = np.array(u)
     if lib < 5: continue
-    ter_ = int(abs(c[0])*7+abs(c[1])*3)      # en las zonas de calles reales, una terraza de cada dos y macetas en uno de cada tres comercios
-    if VIALS and (ter_ % 2 if ti in (2, 5, 10, 11, 14, 16) else ter_ % 3): continue
+    ter_ = int(abs(c[0])*7+abs(c[1])*3)
+    if VIALS and ti not in (3, 6) and ter_ % 3 == 0: continue      # una terraza o una jardinera menos de cada tres
     if ti == 3: mete('flores', c+n*.75+u*w*.2, .9, n, 0); mete('flores', c+n*.75-u*w*.45, .9, n, 0)
     elif ti == 6: mete('fruta', c+n*.75, .9, n, 0); mete('fruta', c+n*.75+u*1.95, .9, n, 0)
     elif ti in (2, 5, 10, 11, 14, 16):
-        pc = PARA[(ti+int(c[0])) % 4]; mete('pizarra', c+n*.8+u*(w/2+.2), .35, n, 0)
+        pc = PARA[(ti+int(c[0])) % 4]; None if VIALS and ter_ % 3 else mete('pizarra', c+n*.8+u*(w/2+.2), .35, n, 0)      # la pizarra es solo adorno; mesas y jardineras se saltan: no se quitan
         for o in (-1.5, 1.5):
             q = c+n*2.3+u*o
             if mete('mesa', q, 1.05, n, .3, col=(1,1,1)):
@@ -1323,9 +1323,9 @@ for A_, B_, u, n, l, gy, lib in sorted(frentes, key=lambda f: -f[4]):
     if lib < 7 or l < 9: continue
     esq += 1
     if VIALS: continue
-    if esq % 2 == 0:      # fila de coches aparcados en paralelo
+    if esq % 4 == 0:      # fila de coches aparcados en paralelo
         for q in np.arange(3.0, l-2.4, 5.6):
-            nom = random.choices(('turismo', 'ranchera', 'taxi', 'furgoneta', 'coche_tapado', 'a4b'), (1, 0, 2, 1.5, .5, 8))[0]; c = A_+u*q+n*5.4
+            nom = random.choices(('turismo', 'ranchera', 'taxi', 'furgoneta', 'coche_tapado', 'a4b'), (4, 3, 2, 1.5, .5, 1))[0]; c = A_+u*q+n*5.4
             if all(cabe(c+u*o, 1.1, .1) for o in (-1.6, 0, 1.6)): [OCU2.append((*(c+u*o), 1.2)) for o in (-1.6, 0, 1.6)]; pon(nom, c[0], c[1], u if random.random() < .8 else -u, col=(.95,.72,.05) if nom == 'taxi' else (1,1,1) if nom == 'coche_tapado' else random.choice(A4C) if nom == 'a4b' else random.choice(COLO)); est['coches'] += 1
     elif esq % 4 == 1:    # motos en batería
         for q in np.arange(2.0, min(l-1, 9), 1.15): mete('moto', A_+u*q+n*3.9, .5, n, .3, col=random.choice(COLO)) if random.random() < .75 else None
@@ -1367,7 +1367,7 @@ for i_, nm in enumerate(noms[:PC_*PF_]):
         dr_.text((x+256, y_+yy), t_, font=f, fill=(24, 24, 30), anchor='mm')
 im_.save(OUT+'/mapa_placas.png'); print('calles con placa', len(noms), noms[:6])
 # semáforos y pasos de cebra donde hay calzada
-sem = []
+sem = []; BOCAS_M = []
 if VIALS:
     _DM = json.load(open(os.environ['VIALS'])); _pt = lambda q: np.array(xz(Point(*plano(q[0], q[1]))).coords[0]); _PS = [(_pt(q), q[2]) for q in _DM['pasos']]; _SM = [(_pt(q), q[2]) for q in _DM['semaforos']]
     VI.pinta(_PS, [p for p, _ in _SM])
@@ -1410,6 +1410,7 @@ if VIALS:
         b_ = np.array(shapely.shortest_line(CZ.boundary, Point(q_)).coords[0]); v_ = b_-q_; v_ = v_/max(np.linalg.norm(v_), 1e-6); v_ = -v_ if CZ.contains(Point(q_)) else v_
         if bus_: q_ = b_-v_*1.5
         if tope(np.array([q_, q_-v_*1.2])).max() > -50 or CZ.contains(Point(q_)) or any(math.hypot(q_[0]-o[0], q_[1]-o[1]) < 1.6+o[2]*.7 for o in OCU2): continue
+        None if bus_ else BOCAS_M.append((np.array(q_), np.array(v_)))
         pon('marquesina' if bus_ else 'boca_metro', q_[0], q_[1], v_, capa='real'); OCU2.append((*q_, 2.4)); est['marquesinas' if bus_ else 'bocas de metro reales'] += 1
     # lo demás de la acera, cada cosa donde está de verdad: OpenStreetMap y el inventario municipal
     def real(nom, q, rr, v=None, dentro=.55, **k):
@@ -1685,7 +1686,17 @@ _vm = [(e['tags']['railway'], deforma(xz(LineString([plano(p['lat'], p['lon']) f
 _es = [('subway' if e['tags'].get('station') == 'subway' else 'rail', e['tags'].get('name', ''), np.array(_en(e).coords[0])) for e in E if e['type'] == 'node' and e.get('tags', {}).get('railway') == 'station']
 _bo = [np.array(_en(e).coords[0]) for e in E if e['type'] == 'node' and e.get('tags', {}).get('railway') == 'subway_entrance']; METRO, _ascm = metro.construye(_A, SUB, suelo, zona, _vm, [q for q in _es if zona.buffer(30).contains(Point(q[2]))], [q for q in _bo if zona.buffer(-6).contains(Point(q))],
     lambda q: bool(tierra(*q)) and all(math.hypot(q[0]-o[0], q[1]-o[1]) > o[2]+1.9 for o in OCU2) and OC.distance(Point(q)) > 3, lambda q: OCU2.append((q[0], q[1], 2.2)))
-SUB.construye(_A); est['pozos de alcantarilla'] = len(SUB.pozos); est['galerías (m)'] = round(sum(g.length for g in SUB.L)); est['cisternas'] = len(SUB.cis)
+for q_, v_ in BOCAS_M:      # cada boca de metro real lleva a su estación: placa luminosa delante de la escalera
+    es_ = min(METRO, key=lambda m: min(math.dist(q_, (a_[0], a_[2])) for a_ in (m['vias'][0][len(m['vias'][0])//2],))) if METRO else None
+    if es_ is None: break
+    an_ = next((a_ for n_, a_, f_, _ in _A.ANDENES if n_ == es_['nombre']), None); fr_ = next((f_ for n_, a_, f_, _ in _A.ANDENES if n_ == es_['nombre']), None)
+    for s_ in (1, -1):
+        p_ = q_+v_*3.4*s_
+        if an_ is None or tope(np.array([p_, p_+[.8, 0], p_-[.8, 0], p_+[0, .8], p_-[0, .8]])).max() > -50 or CZ.distance(Point(p_)) < .9: continue
+        y_ = float(suelo(*p_)); _ascm.append([float(p_[0]), y_, float(p_[1]), *an_, *fr_]); caja('estimado', 'detalle', 'cl_luz', (p_[0], y_+.04, p_[1]), (1.6, .05, 1.6), (1, 0), (.15, .4, .9)); metro._totem(_A, p_, y_, es_['nombre'], es_['tipo']); est['bocas de metro que funcionan'] += 1; break
+_cn = [(xz(LineString([plano(p['lat'], p['lon']) for p in e['geometry']])), e['tags']['name']) for e in E if e['type'] == 'way' and 'highway' in e.get('tags', {}) and e['tags'].get('name') and len(e.get('geometry') or []) > 1]; _ct = STRtree([l for l, _ in _cn]) if _cn else None
+SUB.calle_de = lambda q: _cn[int(_ct.nearest(Point(q)))][1] if _ct is not None else ''
+SUB.carteles = []; SUB.construye(_A); est['pozos de alcantarilla'] = len(SUB.pozos); est['galerías (m)'] = round(sum(g.length for g in SUB.L)); est['cisternas'] = len(SUB.cis)
 sectores = sorted(({k[0] for k in G} | set(COL) | set(INST) | set(ROM))-{('f', 'f')}); arr = {}
 for (s, capa, niv, mat), (v, t, c, uv_) in G.items():
     n = f'{s[0]}_{s[1]}|{capa}|{niv}|{mat}'; arr[n+'|v'] = np.frombuffer(v, np.float32).reshape(-1, 3); arr[n+'|t'] = np.frombuffer(t, np.int32).reshape(-1, 3); arr[n+'|c'] = np.frombuffer(c, np.float32).reshape(-1, 4)
@@ -1713,7 +1724,7 @@ man = {**({'mar': round(MARX.nivel, 3), 'mar_red': MARX.red} if MARX.hay else {}
        'azoteas': [[round(v[0].representative_point().x, 2), round(v[8]+v[2], 2), round(v[0].representative_point().y, 2), round(v[0].area, 1), v[7]] for v in base0 if v[3] == 0]}
 _r2 = lambda *a: [round(float(q), 2) for q in a]
 _cer = lambda q: min(man['sitios'], key=lambda w: math.hypot(w['x']-q[0], w['z']-q[2]))['nombre'] if man.get('sitios') else ''
-man.update({'toboganes': TOBS+[dict(t, nombre='Atajo %d' % (k+1), destino=_cer(t['salida']) if 'salida' in t else '') for k, t in enumerate(SUB.tob)], 'metro': METRO, 'ascensores': [_r2(*q) for q in _ascm]+ASC+[_r2(*q) for q in SUB.salidas], 'n_ascensores': len(ASC)+len(_ascm), 'pozos': [_r2(c[0], suelo(*c), c[1], SUB.y(*c)) for c in SUB.pozos], 'cisternas': [_r2(*c) for c in SUB.salas], 'tubos': [_r2(p_[0], y_, p_[1], w_[0], w_[1]) for p_, y_, w_ in SUB.barras]})
+man.update({'carteles': [[round(v, 2) if isinstance(v, float) else v for v in q] for q in SUB.carteles+_A.ROTULOS], 'toboganes': TOBS+[dict(t, nombre='Atajo %d' % (k+1), destino=_cer(t['salida']) if 'salida' in t else '') for k, t in enumerate(SUB.tob)], 'metro': METRO, 'ascensores': [_r2(*q) for q in _ascm]+ASC+[_r2(*q) for q in SUB.salidas], 'n_ascensores': len(ASC)+len(_ascm), 'pozos': [_r2(c[0], suelo(*c), c[1], SUB.y(*c)) for c in SUB.pozos], 'cisternas': [_r2(*c) for c in SUB.salas], 'tubos': [_r2(p_[0], y_, p_[1], w_[0], w_[1]) for p_, y_, w_ in SUB.barras]})
 if VIALS: json.dump(json.loads(json.dumps(VI.trafico(), default=float)), open(OUT+'/trafico.json', 'w'), separators=(',', ':'))
 json.dump(json.loads(json.dumps(man, default=float)), open(OUT+'/distrito.json', 'w'), ensure_ascii=False, indent=0)
 tr = collections.Counter()

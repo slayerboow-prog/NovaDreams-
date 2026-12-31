@@ -177,6 +177,7 @@ func _calle(q: Vector3) -> float:
 func _situa() -> void:
 	var q := p.global_position
 	altura = q.y - _calle(q)
+	run.distrito.plantas(q, altura)
 	var arriba := p.sensor.ray(q + Vector3.UP * 2.1, q + Vector3.UP * 9.0)
 	if altura < -2.6:
 		sitio = "subsuelo"

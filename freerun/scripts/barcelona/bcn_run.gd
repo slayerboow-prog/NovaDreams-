@@ -62,6 +62,10 @@ static func entrar(g: Node, donde := "") -> BcnRun:
 		c.secretos.monta(c)
 	if c.distrito.man.has("mar"):          # mar de verdad: se nada y puntúan las entradas de cabeza (lo activa BcnDistrito donde hay agua)
 		c._agua = g.player.water_volumes
+	if not (c.distrito.man.get("carteles", []) as Array).is_empty():
+		var ro := BcnRotulos.new()
+		c.root.add_child(ro)
+		ro.monta(c)
 	if c.distrito.man.has("toboganes"):
 		c.tobogan = BcnTobogan.new()
 		c.root.add_child(c.tobogan)

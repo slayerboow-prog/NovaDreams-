@@ -8,7 +8,7 @@ varying vec3 wp; varying vec3 wn;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize(MODEL_NORMAL_MATRIX * NORMAL); }
 void fragment() {
 	vec3 n = normalize(wn); vec2 uv = abs(n.y) > 0.7 ? wp.xz : vec2(wp.x + wp.z, wp.y); float r = texture(ruido, uv * 0.09).r; vec3 c;
-	if (tipo == 0) { c = texture(ta, uv * 0.5).rgb * 2.6 * mix(0.55, 1.15, r); c = mix(c, vec3(0.05, 0.09, 0.06), smoothstep(0.62, 0.80, texture(ruido, uv * vec2(0.5, 0.06)).g) * 0.7); }
+	if (tipo == 0) { c = texture(ta, uv * 0.5).rgb * 2.6 * mix(0.55, 1.15, r); c = mix(c, vec3(0.05, 0.09, 0.06), smoothstep(0.62, 0.80, texture(ruido, uv * vec2(0.5, 0.06)).g) * 0.38); }
 	else if (tipo == 1) { c = texture(ta, uv * 0.33).rgb * 3.6 * mix(0.6, 1.1, r); }
 	else if (tipo == 2) { c = vec3(0.20, 0.23, 0.24) * mix(0.6, 1.2, r); }
 	else if (tipo == 3) { c = vec3(0.26, 0.34, 0.30) * mix(0.7, 1.15, r); }

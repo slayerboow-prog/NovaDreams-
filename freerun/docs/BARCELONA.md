@@ -257,3 +257,18 @@ Se generan con `tools/barcelona/centro/zona.sh` (colas en `cola2.sh`, `cola3.sh`
 - Farolas: ver arriba. Terrazas en uno de cada dos bares y con dos sillas por mesa; macetas en uno de cada tres comercios.
 - Patios de manzana con fachada sencilla (`eixample.patio`), y del tercer piso para arriba marcos de ventana planos. La fachada de la calle no cambia hasta el tercero.
 - Medido en el mismo trozo de Passeig de Gràcia: 2,24 → 1,53 millones de triángulos (−32 %); por imagen, en dos puntos, −17 % y −18 %. En iPhone, sin medir. `pesa.py <zona>` dice qué pesa.
+
+### Lo que sirve para parkour no se quita
+
+Regla del usuario: casetas, balcones, cornisas, tendederos, barras y demás agarres se quedan. Se aligeran farolas, chimeneas (una por azotea), mesas, jardineras, coches y adornos que no se tocan. `agarres.py salida_a salida_b` compara los agarres de dos generaciones.
+
+### Se carga por donde se pasa
+
+- `BcnDistrito.reparte` pide el detalle hacia donde corre el atleta (`ADELANTO`) y suelta lo de atrás. `plantas()`: desde la calle no se dibuja el subsuelo ni al revés, salvo cerca de un hueco.
+- `tests/barcelona/carga.tscn -- <zona>`: en un trozo de 62 sectores, 12 con detalle a la vez y ningún paso sin suelo ni detalle. Calle 1,05 → 0,80 M triángulos; subsuelo 0,84 → 0,27 M.
+
+### Alcantarillas
+
+- `suburbio.py`: obstáculos cada ~6 m, carteles con flecha y metros a la salida y al metro, escalerillas a la acera (también para bajar) y puerta al andén. `metro.py`: poste con rombo en cada boca, y las bocas reales de OSM llevan a su estación.
+- En toboganes y bajo tierra no hay plano de cine al deslizarse (`BcnTobogan._process` pone a cero `CameraRig._cine`; estaría mejor un interruptor en la cámara).
+- `tests/barcelona/suburbio.tscn -- <zona> 0|1|2|fotos` y `cloacas.tscn -- --lugar=<zona>`.

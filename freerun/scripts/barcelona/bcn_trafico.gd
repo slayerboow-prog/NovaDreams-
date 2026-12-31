@@ -9,7 +9,7 @@ const LEJOS := 135.0
 const NACE := 70.0
 ## clase -> [largo, ancho, alto, peso en el sorteo, solo carril bus, cajas de choque]
 const CLASE := {
-	"turismo": [4.1, 1.75, 1.46, 3.0], "a4b": [4.6, 1.8, 1.43, 2.0], "taxi": [4.6, 1.8, 1.43, 3.0], "furgoneta": [4.9, 1.95, 2.05, 1.6], "autobus": [11.9, 2.52, 3.16, 1.0]}
+	"turismo": [4.1, 1.75, 1.46, 5.0], "a4b": [4.6, 1.8, 1.43, 1.0], "taxi": [4.6, 1.8, 1.43, 2.0], "furgoneta": [4.9, 1.95, 2.05, 1.6], "autobus": [11.9, 2.52, 3.16, 1.0]}
 const COLOR := [Color(0.86, 0.87, 0.88), Color(0.08, 0.09, 0.10), Color(0.55, 0.57, 0.60), Color(0.45, 0.07, 0.06), Color(0.10, 0.20, 0.42), Color(0.30, 0.31, 0.33), Color(0.90, 0.88, 0.80)]
 const VERDE := 14.0                      # s de cada dirección
 const AMBAR := 3.0
@@ -41,7 +41,7 @@ func monta(r: BcnRun) -> void:
 		for k in range(1, v.size()): rec.append(rec[-1] + v[k].distance_to(v[k - 1]))
 		C.append({"p": v, "rec": rec, "L": rec[-1], "sig": q.sig, "bus": q.bus, "rap": float(q.rap), "para": q.para, "eje": int(q.eje)})
 	var pr := clampi(Settings.graphics_preset, 0, 2)
-	cuantos = [8, 11, 14][pr] if Settings.is_mobile() else [16, 26, 38][pr]
+	cuantos = [5, 7, 9][pr] if Settings.is_mobile() else [10, 17, 25][pr]
 	for n: String in CLASE:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D

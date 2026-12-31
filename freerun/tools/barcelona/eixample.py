@@ -76,14 +76,16 @@ def fachada(A, v, a, b, u, n, L, y0, yb, top, col, mat, libre, nom=''):
 
 def patio(A, v, a, b, u, n, L, y0, yb, top, col, mat, libre):
     """Fachada de patio de manzana: ventanas con alféizar, algún balcón de losa y una faja por planta para trepar. Sin molduras."""
-    y = v[8]; m = lambda s, d=0.0: (a[0]+u[0]*s+n[0]*d, a[1]+u[1]*s+n[1]*d); rn = random.Random(v[7]*17+int(L*10)); est = A.est; cl = tuple(min(1, q*1.04) for q in col); nv = max(1, int(L//3.3)); pas = L/nv
+    y = v[8]; m = lambda s, d=0.0: (a[0]+u[0]*s+n[0]*d, a[1]+u[1]*s+n[1]*d); rn = random.Random(v[7]*17+int(L*10)); est = A.est; cl = tuple(min(1, q*1.04) for q in col); nv = max(1, int(L//2.95)); pas = L/nv
     def C(s, yy, d, t, mt='piedra', ver=True, ch=True): c = m(s, d); A.caja0('estimado', 'detalle', mt, (c[0], yy, c[1]), t, u, cl if mt == 'piedra' else (1, 1, 1), choca=ch, ver=ver, n=n)
     def Q(s, yy, d, w, h, mt, c_): A.cuadro('estimado', 'detalleuv', mt, (m(s, d)[0], yy, m(s, d)[1]), w, h, u, n, c_)
+    C(L/2, top-.12, .24, (L+.1, .26, .50))      # la cornisa: hace falta para agarrarse y subir a la azotea
     for k in range(max(1, math.ceil((yb-y+.3)/P)), 40):
         yk = y+k*P
         if yk+2.7 >= top: break
+        if k == 1 and tipo(v) == 'clasica' and L > 5 and libre > 4: C(L/2, yk+.02, .36, (L-.5, .16, .72)); Q(L/2, yk+.60, .69, L-.5, .95, 'reixa', (.09, .09, .10)); C(L/2, yk+1.08, .69, (L-.5, .05, .08), 'hierro'); C(L/2, yk+.6, .69, (L-.5, .95, .05), 'hierro', ver=False); est['balcones corridos'] += 1; [Q(pas*(i+.5), yk+1.31, .03, 1.05, 2.42, 'ventana', (rn.random(), rn.random(), 1.0)) for i in range(nv)]; continue
         for i in range(nv):
             s = pas*(i+.5)
-            if (i+k+v[7]) % 4 == 0 and libre > 2.6 and L > 3.4: C(s, yk+.03, .42, (2.0, .12, .84)); Q(s, yk+.6, .82, 2.0, .95, 'reixa', (.12, .12, .13)); C(s, yk+1.08, .82, (2.0, .05, .06), 'hierro'); C(s, yk+.6, .82, (2.0, .95, .05), 'hierro', ver=False); Q(s, yk+1.25, .03, 1.1, 2.3, 'ventana', (rn.random(), rn.random(), 1.0)); est['balcones'] += 1
+            if libre > 2.4 and not (yk+P+2.7 >= top and k > 3): bw = min(1.10, pas*.5)+.75; C(s, yk+.03, .3, (bw, .12, .6)); Q(s, yk+.6, .57, bw, .95, 'reixa', (.12, .12, .13)); C(s, yk+1.08, .57, (bw, .05, .06), 'hierro'); C(s, yk+.6, .57, (bw, .95, .05), 'hierro', ver=False); Q(s, yk+1.25, .03, 1.1, 2.3, 'ventana', (rn.random(), rn.random(), 1.0)); est['balcones'] += 1
             else: Q(s, yk+1.6, .03, 1.05, 1.35, 'ventana', (rn.random(), rn.random(), .6)); C(s, yk+.88, .10, (1.35, .09, .22)); est['ventanas'] += 1
     est['fachadas de patio'] += 1

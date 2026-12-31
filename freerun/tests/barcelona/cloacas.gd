@@ -59,6 +59,10 @@ func _ready() -> void:
 					for o2: Vector3 in [Vector3(0.09, 0, 0.05), Vector3(-0.07, 0, 0.09), Vector3(0.06, 0, -0.1), Vector3(-0.1, 0, -0.06)]:
 						g = rayo.call(b + o2 + Vector3.UP * 0.9, b + o2 + Vector3.DOWN * 6.0)
 						if not g.is_empty(): break
+				elif e[1] - (g.position as Vector3).y > 1.6:      # lo mismo si debajo hay otra cosa (el techo del metro): es caída si también caen los rayos de alrededor
+					for o2: Vector3 in [Vector3(0.09, 0, 0.05), Vector3(-0.07, 0, 0.09), Vector3(0.06, 0, -0.1), Vector3(-0.1, 0, -0.06)]:
+						var g2: Dictionary = rayo.call(b + o2 + Vector3.UP * 0.9, b + o2 + Vector3.DOWN * 6.0)
+						if not g2.is_empty() and (g2.position as Vector3).y > (g.position as Vector3).y + 0.5: g = g2
 				if g.is_empty():
 					var kk := Vector3i(n.x, -9999, n.y)
 					if not vis.has(kk):
