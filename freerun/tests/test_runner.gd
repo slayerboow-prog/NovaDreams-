@@ -1075,8 +1075,8 @@ func t_dive_hold_touch() -> void:
 	var fr := touch.collect()
 	check("SALTO tocado = salto (sin dive)", fr.jump_pressed and String(fr.pattern.get("id", "")) != "dive", "%s %s" % [fr.jump_pressed, fr.pattern])
 	check("SALTO tocado = con una pierna", fr.jump_pies == 1, str(fr.jump_pies))
-	# Mantenido 0,6 s = a pies juntos · 0,9 s = se prepara y se tira de cabeza solo al soltar
-	for caso in [[0.6, 2], [0.9, 0]]:
+	# Mantenido 0,6 s (o 1,2 s) = a pies juntos · 1,7 s (más de 1,5) = se prepara y se tira de cabeza solo al soltar
+	for caso in [[0.6, 2], [1.2, 2], [1.7, 0]]:
 		ev.pressed = true
 		touch._on_touch(ev)
 		var antes := false
@@ -1092,9 +1092,9 @@ func t_dive_hold_touch() -> void:
 		var after := touch.collect()
 		var dive := String(after.pattern.get("id", "")) == "dive"
 		if caso[1] == 2:
-			check("SALTO mantenido 0,6 s = salto a pies juntos al soltar", not antes and after.jump_pressed and after.jump_pies == 2 and not dive and not prep, "%s %s %s" % [antes, after.jump_pies, dive])
+			check("SALTO mantenido %.1f s = salto a pies juntos al soltar" % caso[0], not antes and after.jump_pressed and after.jump_pies == 2 and not dive and not prep, "%s %s %s" % [antes, after.jump_pies, dive])
 		else:
-			check("SALTO mantenido 0,9 s = se prepara y se tira de cabeza al soltar, no antes", not antes and prep and dive and not after.jump_pressed, "antes %s · al soltar %s" % [antes, dive])
+			check("SALTO mantenido 1,7 s = se prepara y se tira de cabeza al soltar, no antes", not antes and prep and dive and not after.jump_pressed, "antes %s · al soltar %s" % [antes, dive])
 	touch.visible = false
 	Settings.trick_controls = old_mode
 	touch.rebuild_moves()
@@ -4620,6 +4620,7 @@ func t_chutada_walls() -> void:
 				break
 		if sal.pressed:
 			sal.pressed = false; touch._on_touch(sal)
+			await frames(40)                           # el salto de soltar SALTO es de este caso: que no se cuele en el siguiente
 		if st.giro == 1:
 			tg.pressed = false; touch._on_touch(tg)
 		touch.air_mode = false
