@@ -132,7 +132,7 @@ func _process(dt: float) -> void:
 	if not armado:
 		armado = d > ARMA
 		return
-	var ocupado: bool = is_instance_valid(ev.ladron) or is_instance_valid(Combate.activo) or is_instance_valid(Combate.cine) or ev.game.in_menu
+	var ocupado: bool = is_instance_valid(ev.ladron) or is_instance_valid(Combate.activo) or is_instance_valid(Combate.cine) or is_instance_valid(CombateLibre.activo) or ev.game.in_menu
 	if cerca and not preguntando and _pausa <= 0.0 and not ocupado and ev._preg.is_empty():
 		preguntando = true
 		ev.pregunta("CAPÍTULO %d · %s" % [int(cap.n), String(cap.nombre)], String(cap.donde) + ". ¿Empezar ahora?", _responde)

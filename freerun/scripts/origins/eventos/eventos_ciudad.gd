@@ -95,7 +95,7 @@ func responde(si: bool) -> void:
 
 ## Un robo ahora (las pruebas lo piden; el juego lo llama solo cada cierto tiempo). `cual` vacío: uno distinto al último
 func roba(cual := "") -> bool:
-	if is_instance_valid(ladron) or is_instance_valid(Combate.activo) or is_instance_valid(Combate.cine):
+	if is_instance_valid(ladron) or is_instance_valid(Combate.activo) or is_instance_valid(Combate.cine) or is_instance_valid(CombateLibre.activo):
 		return false
 	if cual == "":
 		var casos := Ladron.CASOS.keys()
@@ -113,7 +113,7 @@ func roba(cual := "") -> bool:
 
 func _process(dt: float) -> void:
 	_aviso_t += dt
-	if not is_instance_valid(ladron) and not is_instance_valid(Combate.activo) and not is_instance_valid(Combate.cine) and not game.in_menu:
+	if not is_instance_valid(ladron) and not is_instance_valid(Combate.activo) and not is_instance_valid(Combate.cine) and not is_instance_valid(CombateLibre.activo) and not game.in_menu:
 		_proximo -= dt
 		if _proximo <= 0.0:
 			_proximo = 20.0                              # si ahora no hay calle cerca, se vuelve a intentar enseguida

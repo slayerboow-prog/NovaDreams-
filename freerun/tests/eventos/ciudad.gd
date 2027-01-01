@@ -17,11 +17,15 @@ func _ready() -> void:
 		var kv := x.trim_prefix("--").split("=")
 		a[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	var fotos := String(a.get("fotos", ""))
+	var desde := int(a.get("desde", 0))
+	var hasta := int(a.get("hasta", 99999))
+	var video := String(a.get("video", ""))          # graba la pelea con el ladrón, fotograma a fotograma (con --solo=ladron va directo)
 	SaveData.reset_progress_for_tests()
 	game = load("res://scenes/main.tscn").instantiate()
 	add_child(game)
 	await get_tree().process_frame
-	if fotos != "":
+	if video != "": Settings.force_touch_ui = true
+	if fotos != "" or video != "":
 		RenderingServer.render_loop_enabled = false      # sin GPU: solo se dibuja lo que se guarda (pide --fixed-fps 60)
 	var ojo := Camera3D.new()
 	add_child(ojo)
@@ -50,15 +54,17 @@ func _ready() -> void:
 	var al_suelo := func(x: float, y: float, z: float) -> void:      # reaparece ahí, de pie (un simple cambio de sitio lo dejaría colgado de lo que tuviera cogido)
 		pl.set_spawn(Transform3D(Basis(), Vector3(x, y + 0.4, z)), Vector3.FORWARD)
 		pl.respawn()
+	if a.has("solo"): ev.azar.seed = 5                # siempre la misma pelea: así se puede grabar por trozos
 	# --- TURISTAS
+	var solo: bool = a.has("solo")
 	var st: Dictionary = ev.turistas.sitios[0]
 	var plaza: Vector3 = st.p                         # ya es la plaza donde se ponen
 	al_suelo.call(plaza.x + 5.0, plaza.y + 1.0, plaza.z + 2.0)
 	var tope := 0
-	while ev.turistas.grupo.is_empty() and tope < 60 * 20:
+	while ev.turistas.grupo.is_empty() and tope < 60 * 20 and not solo:
 		tope += 1
 		await get_tree().physics_frame
-	for i in 60 * 3: await get_tree().physics_frame
+	for i in (60 * 3 if not solo else 1): await get_tree().physics_frame
 	var hay := ev.turistas.grupo.size()
 	check("En un sitio turístico aparece un grupo de turistas con cámara", hay == 3, "%d en «%s», a %.0f m" % [hay, st.nombre, ev.turistas.centro().distance_to(pl.global_position) if hay > 0 else -1.0])
 	if hay > 0:
@@ -115,28 +121,59 @@ func _ready() -> void:
 		pl.global_position = l.ladron.global_position - Vector3(0.9, -0.1, 0.0)
 		pl.velocity = Vector3.ZERO
 		var t2 := 0
-		while not is_instance_valid(Combate.cine) and t2 < 120:
+		while not is_instance_valid(CombateLibre.activo) and t2 < 120:
 			t2 += 1
 			await get_tree().physics_frame
-		var c := Combate.cine
-		check("Al alcanzarlo empieza el combate contra él (la cinemática interactiva)", c != null and l.estado == "pelea" and ev.rival.visible and ev.rival.nombre == "LADRÓN")
+		var c := CombateLibre.activo
+		check("Al alcanzarlo empieza el combate libre a espada contra él", c != null and l.estado == "pelea" and ev.rival.visible and ev.rival.nombre == "LADRÓN" and c.ellos.size() == 1)
 		if c != null:
-			for i in 100: await get_tree().process_frame
+			for i in 40: await get_tree().process_frame
+			check("Con la cámara del juego, los botones de atacar y esquivar, y sin fusión (aún no descubierta)", get_viewport().get_camera_3d() == game.camera.cam and c.botones.visto > 0.9 and not c.botones.con_fusion and not c.pide("fusion"))
 			await foto.call("ladron_combate")
-			var visto := 0.0
+			# se pelea de verdad: palanca hacia él, atacar seguido, y parar cuando avisa
+			var mando_antes: Callable = game.router.scripted
+			var tec := {}
+			var aparta := [70, 0]
+			var ult := [0]
+			c.tecnica.connect(func(n: String) -> void: tec[n] = true)
+			game.router.scripted = func(i: InputIntent, _f: int) -> void:
+				i.move = Vector2.ZERO
+				if is_instance_valid(c) and c.vivos() > 0:
+					var d := c._hacia(pl.global_position, c.ellos[0].l.sitio())
+					var lj := c._lejos(c._pos(), c.ellos[0].l.sitio())
+					if (aparta[0] > 0 or c.ellos[0].estado in ["tumbado", "levanta"]) and lj < 5.0: d = -d                             # se aparta un poco para volver a entrar lanzado
+					elif lj > 2.7 and lj <= 7.0 and aparta[1] % 2 == 1: d = d.cross(Vector3.UP)      # una vez recto, otra en zigzag
+					elif lj <= 7.0: return
+					i.move = Vector2(d.dot(Vector3(cos(pl.camera_yaw), 0, -sin(pl.camera_yaw))), d.dot(Vector3(-sin(pl.camera_yaw), 0, -cos(pl.camera_yaw))))
 			var t3 := 0.0
-			while is_instance_valid(c) and c.fase != "fin" and t3 < 150.0:
-				await get_tree().process_frame
-				var real := get_process_delta_time() / maxf(Engine.time_scale, 0.05)
-				t3 += real
+			var n3 := 0
+			while is_instance_valid(c) and c.estado != "fin" and t3 < 90.0:
+				if video != "" and n3 >= desde and n3 <= hasta:
+					RenderingServer.render_loop_enabled = true
+					await RenderingServer.frame_post_draw
+					get_viewport().get_texture().get_image().save_jpg("%s/f_%05d.jpg" % [video, n3], 0.93)
+					RenderingServer.render_loop_enabled = false
+				else: await get_tree().process_frame
+				n3 += 1
+				t3 += get_process_delta_time() / maxf(Engine.time_scale, 0.05)
 				if not is_instance_valid(c): break
-				visto = visto + real if c.pide() != "" else 0.0
-				if visto > 0.14:
-					c.mando.inyecta("accion")
-					visto = 0.0
-			for i in 30: await get_tree().process_frame
-			check("Derrotado, la secundaria se completa y da su premio", ev.resultados == ["atrapado"] and SaveData.coins - m2 == int(Ladron.CASOS.bolso.premio), "%s, +%d monedas, en %.0f s" % [ev.resultados, SaveData.coins - m2, t3])
-			check("Después se sigue corriendo como siempre", Combate.cine == null and get_viewport().get_camera_3d() == game.camera.cam and game.ui.hud.visible)
+				var q = c._ataca
+				if q != null and q.estado == "ataca" and not q.dado and q.aviso < 0.35 and c.estado == "libre": c.pide("esquivar")
+				elif c._contra > 0.0: c.pide("atacar")
+				elif aparta[0] > 0 or c.vivos() > 0 and c.ellos[0].estado in ["tumbado", "levanta"]: aparta[0] = maxi(aparta[0] - 1, 0)
+				elif c._id == "remate" and c.estado == "ataca": pass      # tras el remate no se aporrea el botón: se deja respirar
+				elif n3 % 10 == 0 and c.vivos() > 0 and q == null: c.pide("atacar")
+				if c._id == "remate" and c.estado == "libre" and ult[0] != c._sello:
+					ult[0] = c._sello; aparta[0] = 60; aparta[1] += 1
+				if n3 == 150: await foto.call("ladron_combate_2")
+			for i in 60: await get_tree().process_frame
+			game.router.scripted = mando_antes
+			check("Derrotado, la secundaria se completa y da su premio", ev.resultados == ["atrapado"] and SaveData.coins - m2 == int(Ladron.CASOS.bolso.premio), "%s, +%d monedas, en %.0f s, técnicas %s" % [ev.resultados, SaveData.coins - m2, t3, tec.keys()])
+			check("Después se sigue corriendo como siempre", CombateLibre.activo == null and get_viewport().get_camera_3d() == game.camera.cam and game.ui.hud.visible and Engine.time_scale == 1.0 and game.get_node_or_null("Espada") == null)
+	if solo:
+		print("%d bien, %d mal" % [_ok, _mal])
+		get_tree().quit()
+		return
 	for i in 60 * 7: await get_tree().physics_frame
 	# --- otra vez: es distinto, y se puede denegar
 	rp = ruta[300]
@@ -148,7 +185,7 @@ func _ready() -> void:
 	if otro:
 		ev.responde(false)
 		for i in 30: await get_tree().physics_frame
-		check("Si se deniega, no hay persecución ni combate ni premio", ev.resultados.back() == "denegada" and Combate.cine == null and SaveData.coins == m3)
+		check("Si se deniega, no hay persecución ni combate ni premio", ev.resultados.back() == "denegada" and CombateLibre.activo == null and SaveData.coins == m3)
 	for i in 60 * 15: await get_tree().physics_frame
 	# --- si se le deja ir, se escapa
 	rp = ruta[mini(450, ruta.size() - 20)]

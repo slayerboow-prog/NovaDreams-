@@ -49,7 +49,7 @@ func _paso() -> void:
 		for k: String in ps:
 			if _antes.has(k):
 				var d: float = (ps[k] as Vector3).distance_to(_antes[k])
-				if k == "yo" and (c._id == "entrada" or c.estado == "finta"): d *= 0.55      # lanzarse es lanzarse
+				if k == "yo" and (c._id == "entrada" or c.estado in ["finta", "amago"]): d *= 0.55      # lanzarse es lanzarse
 				if k == "yo" and c._id == "picado": d *= 0.7      # y caer en picado, caer
 				if k != "yo" and c.ellos[int(k.substr(1))].estado in ["muerto", "tumbado", "aire"]: d *= 0.8      # despedidos por un remate
 				if d > 0.25 and OS.has_environment("LOG"): print("TIRON %s f%d %.2f %s" % [k, _n, d, "" if k == "yo" else c.ellos[int(k.substr(1))].estado + " " + c.ellos[int(k.substr(1))].l.acto.id + " t%.2f" % c.ellos[int(k.substr(1))].l.acto.t])
@@ -119,6 +119,8 @@ func _ready() -> void:
 	check("En una misión arranca", c != null)
 	var golpes := {}
 	c.golpe_dado.connect(func(id: String, _q: int) -> void: golpes[id] = int(golpes.get(id, 0)) + 1)
+	var tecp := {}
+	c.tecnica.connect(func(q: String) -> void: tecp[q] = int(tecp.get(q, 0)) + 1)
 	var esq := [0, 0]
 	c.esquivado.connect(func(p: bool) -> void: esq[0] += 1; esq[1] += 1 if p else 0)
 	var res := []
@@ -140,13 +142,14 @@ func _ready() -> void:
 	while c._lejos(c._pos(), _cerca().l.sitio()) > 4.6 and _n < 400: _hacia(_cerca().l.sitio()); await _paso()
 	_mueve = Vector2.ZERO
 	c.pide("atacar")
-	await espera(0.10)
+	while c.estado == "amago": await _paso()
+	check("Dash recto hacia el enemigo y llega pegado a él", tecp.has("dash") and c._lejos(c._pos(), _cerca().l.sitio()) < 2.0, "%s a %.2f m" % [str(tecp), c._lejos(c._pos(), _cerca().l.sitio())])
 	# 2 · la cadena entera, pulsando seguido
 	for i in 16:
 		c.pide("atacar"); await espera(0.16)
 	await espera(0.5)
 	print("golpes en el suelo: ", golpes)
-	check("La entrada y la cadena tocan", golpes.has("entrada") and golpes.size() >= 3, str(golpes))
+	check("La entrada y la cadena tocan", (golpes.has("dash") or golpes.has("entrada")) and golpes.size() >= 3, str(golpes))
 	# 3 · salto y combo en el aire
 	await _acerca(1.8)
 	_salta = true
@@ -163,7 +166,8 @@ func _ready() -> void:
 	var t0 := _n
 	var k := 0
 	var espalda := -9.0
-	while is_instance_valid(c) and c.vivos() > 0 and _n - t0 < 60 * 16 and k < 3:
+	var intentos := 0
+	while is_instance_valid(c) and c.vivos() > 0 and _n - t0 < 60 * 30 and k < 3:
 		var q = c._ataca
 		if q != null and q.estado == "ataca" and not q.dado and q.aviso < 0.40 and q.aviso > 0.0 and c.estado == "libre":
 			if k == 0: _mueve = Vector2.ZERO
@@ -178,11 +182,25 @@ func _ready() -> void:
 			if k == 0:
 				for i in 7: c.pide("atacar"); await espera(0.15)
 			await espera(0.5)
-			k += 1
+			if k == 0: intentos += 1
+			if k != 0 or tec.has("parada") or intentos >= 5: k += 1      # parar es cuestión de ocasión: si el golpe no llega a venir, se espera al siguiente
 		await _paso()
-	check("Parada con la espada y contraataque hacia arriba", tec.has("parada") and tec.has("contra_parada"), str(tec))
+	check("Parada con la espada y contraataque hacia arriba", tec.has("parada") and tec.has("contra_parada"), "%s en %d intentos" % [str(tec), intentos])
 	check("Finta: acaba a su espalda y contraataca", tec.has("finta") and tec.has("contra_finta") and espalda < -0.2, "%s espalda %.2f" % [str(tec), espalda])
 	check("La esquiva de lado a tiempo es perfecta", esq[1] >= 2, str(esq))
+	# 4a · finta en zigzag: de lejos, atacar con la palanca a un lado
+	if c.vivos() > 0:
+		var t4 := _n                                         # se aparta para tener carrera
+		while c.vivos() > 0 and (c.estado != "libre" or c._lejos(c._pos(), _cerca().l.sitio()) < 3.6) and _n - t4 < 240:
+			_hacia(c._pos() - c._hacia(c._pos(), _cerca().l.sitio()) * 4.0)
+			await _paso()
+		if c.vivos() > 0:
+			_hacia(c._pos() + c._hacia(c._pos(), _cerca().l.sitio()).cross(Vector3.UP) * 3.0)
+			await _paso()
+			c.pide("atacar"); await _paso(); _mueve = Vector2.ZERO
+			while c.estado == "amago": await _paso()
+			check("Con la palanca a un lado, entra con una finta en zigzag", tecp.has("amago") and c._lejos(c._pos(), _cerca().l.sitio()) < 2.2, str(tecp))
+			await espera(0.5)
 	# 4b · corte, corte, pausa… y al aire
 	if c.vivos() > 0:
 		await _acerca(1.8)

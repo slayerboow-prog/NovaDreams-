@@ -1,7 +1,7 @@
 class_name Ladron
 extends Node3D
 ## SECUNDARIA «ATRAPAR AL LADRÓN». En mitad de la ciudad alguien grita: le han robado. Sale la secundaria con ACEPTAR o
-## DENEGAR. Si se acepta hay que alcanzar al ladrón, que huye corriendo por las calles; al alcanzarlo empieza el combate
+## DENEGAR. Si se acepta hay que alcanzar al ladrón, que huye corriendo por las calles; al alcanzarlo empieza el combate libre
 ## y, derrotado, se completa. Cada vez es distinto: el bolso de una señora, un teléfono, una mochila o una tienda.
 signal acabada(resultado: String)       # atrapado · escapado · denegada
 
@@ -153,7 +153,8 @@ func _alcanzado() -> void:
 	rival.nombre = "LADRÓN"
 	rival.planta(Vector3(aqui.x, j.y, aqui.z), a_ti.normalized() if a_ti.length() > 0.05 else Vector3.BACK)
 	ev.calla()
-	var c := CombateCine.empieza(ev.run, rival, {"vida": 80.0})
+	# combate libre a espada, con la cámara y los mandos de siempre. Sin fusión: se descubre más adelante en la historia
+	var c := CombateLibre.empieza(ev.run, [rival], {"vida": 130.0, "fusion": false, "huye": 32.0, "semilla": ev.azar.randi() % 1000})
 	if c == null:
 		_acaba("escapado")
 		return

@@ -163,7 +163,7 @@ func _traza(dt: float, t: Transform3D) -> void:
 			var a: Array = _pts[0]
 			var da: Vector3 = a[1]; var ang := da.angle_to(d)
 			_rec += (punta - ((a[0] as Vector3) + da * LARGO)).length()
-			var n := clampi(int(ang / 0.10), 0, 14)
+			var n := clampi(int(ang / 0.06), 0, 40)
 			var rec0 := float(a[3])
 			for i in range(1, n + 1):
 				var k := float(i) / (n + 1)

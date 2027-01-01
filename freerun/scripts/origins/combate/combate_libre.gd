@@ -9,7 +9,7 @@ signal golpe_dado(id: String, a_quien: int)
 signal esquivado(perfecto: bool)
 signal tecnica(nombre: String)             # parada · finta · contra_parada · contra_finta · alza · giro
 
-const LLEGA := 6.6                          # m: hasta dónde busca a quién pegar
+const LLEGA := 9.0                          # m: hasta dónde busca a quién pegar
 const TIRON := 1.5                          # m: lo que se desliza dentro de la cadena
 const ENTRA := 5.4                          # m: lo que se lanza en la entrada
 const DE_ELLOS := ["directo", "zarpazo", "frontal", "reves", "mazazo"]
@@ -33,6 +33,11 @@ class Enemigo:
 	var dado := false
 	var aviso := 0.0
 	var barrido := false
+	var lat := Vector3.ZERO                 # el latigazo del último corte: cuánto está doblado el tronco y a qué velocidad vuelve
+	var lat_v := Vector3.ZERO
+	var furia := false                      # el contraataque tras apartarse: no se lo cortas pegando, hay que pararlo o esquivarlo
+	var golpes := 0                         # seguidos sin respirar: a la cuarta se aparta y contraataca
+	var golpes_t := 9.0
 	var confuso := 0.0                      # s sin saber dónde estás, tras una finta
 	var aturdido := 0.0                     # s vendido tras una parada
 	var empujon := Vector3.ZERO
@@ -87,6 +92,7 @@ var _cola_t := 0.0
 var _turno := 0.9                           # s hasta el próximo ataque de alguno
 var _ataca: Enemigo = null
 var _para := 0.0                            # s reales de micro-pausa
+var _ts := 1.0
 var _lenta := 0.0                           # s reales de cámara lenta
 var _extra := 1.0                           # el golpe tras una esquiva perfecta pega más
 var _libre_t := 9.0
@@ -104,6 +110,8 @@ static func empieza(r: OriginsRun, rivales: Array, op := {}) -> CombateLibre:
 	c.game = r.game
 	c._azar.seed = int(op.get("semilla", 7))
 	c.cual_forma = int(op.get("forma", 1))
+	c.con_fusion = bool(op.get("fusion", true))
+	c.huye = float(op.get("huye", 0.0))
 	for i in rivales.size():
 		var e := Enemigo.new()
 		e.l = rivales[i]
@@ -124,6 +132,7 @@ func _ready() -> void:
 	_yo = h.acto
 	botones = BotonesCombate.pon(self, game)
 	botones.boton.connect(pide)
+	botones.con_fusion = con_fusion
 	fx = EfectosCombate.new()
 	add_child(fx)
 	fx._frente.light_energy = 0.0; fx._contra.light_energy = 0.0      # la luz, la del sitio
@@ -147,6 +156,9 @@ func _ready() -> void:
 		_acecha(e)
 var _capa_antes := 0
 var _charla: Node
+var con_fusion := true                      # en una misión solo si ya se ha descubierto en la historia
+var huye := 0.0                             # > 0: si te alejas tantos metros durante 3 s, se acaba y el rival se va
+var _lejos_t := 0.0
 
 func _exit_tree() -> void:
 	Engine.time_scale = 1.0
@@ -157,6 +169,8 @@ func _exit_tree() -> void:
 		_charla.visible = true; _charla.process_mode = Node.PROCESS_MODE_INHERIT
 	if is_instance_valid(escena): escena.queue_free()
 	if is_instance_valid(espada): espada.queue_free()
+	for e in ellos:
+		if is_instance_valid(e.l): e.l.acto.ritmo = 1.0
 	if activo == self: activo = null
 
 func _pos() -> Vector3: return game.player.global_position
@@ -201,18 +215,18 @@ func pide(n: String) -> bool:
 	if estado in ["fin", "caido", "fusion"]: return false
 	match n:
 		"atacar":
-			if estado == "ataca" and _yo.t < _libre_en() - 0.02 or estado in ["encaja", "esquiva", "finta"] or estado == "para" and _contra <= 0.0 or not _en_suelo() and not _en_aire():
+			if estado == "ataca" and _yo.t < _libre_en() - 0.02 or estado in ["encaja", "esquiva", "finta", "amago"] or estado == "para" and _contra <= 0.0 or not _en_suelo() and not _en_aire():
 				_cola = n; _cola_t = 0.50
 				return false
 			return _pega()
 		"esquivar":
-			if estado == "esquiva" and _yo.t < _yo.dura() * 0.72 or estado in ["finta", "para"] or not _en_suelo():
+			if estado == "esquiva" and _yo.t < _yo.dura() * 0.72 or estado in ["finta", "para", "amago"] or not _en_suelo():
 				_cola = n; _cola_t = 0.25
 				return false
 			return _esquiva()
 		"fusion":
 			if fusion_t > 0.0: fusion_t = 0.0; return true
-			if energia < 1.0: return false
+			if energia < 1.0 or not con_fusion: return false
 			_fusiona()
 			return true
 	return false
@@ -261,7 +275,13 @@ func _pega() -> bool:
 	elif _contra > 0.0 and _obj != null and lejos < 3.4: _id = "contra_" + _contra_de
 	elif _n >= 2 and not sigue and _n_t > 0.10 and _obj != null and lejos < 2.8: _id = "alza"      # corte, corte… pausa… ¡arriba!
 	elif _obj != null and lejos < 2.6 and _palanca().length() > 0.5 and _palanca().normalized().dot(_hacia(a, _obj.l.sitio())) < -0.5: _id = "giro"
-	elif _n == 0 and _obj != null and lejos > 2.1: _id = "entrada"
+	elif _n == 0 and _obj != null and lejos > 2.7 and not _tras_amago:
+		# de lejos se entra lanzado: recto hacia él, o en zigzag si empujas la palanca a un lado
+		var pq := _palanca()
+		var lado := pq.length() > 0.4 and absf(pq.normalized().dot(_hacia(a, _obj.l.sitio()).cross(Vector3.UP))) > 0.55
+		return _lanza(lejos, not lado)
+	elif _n == 0 and _obj != null and _tras_amago and _recto: _id = "dash"
+	elif _n == 0 and _obj != null and (lejos > 2.1 or _tras_amago): _id = "entrada"
 	else: _id = Tajos.SUELO[_n % 4]
 	_n = (_n + 1) % (3 if aire else 4)
 	if _id in ["alza", "contra_parada"]: _n = 0                 # al subir empieza el combo del aire
@@ -270,6 +290,7 @@ func _pega() -> bool:
 		botones.letrero("¡CONTRAATAQUE!", Color(1.0, 0.82, 0.38))
 		_contra = 0.0
 	if _id in ["alza", "giro"] or _id.begins_with("contra_"): tecnica.emit(_id)
+	_tras_amago = false
 	var antes := _ficha
 	_ficha = Tajos.F[_id]
 	var dir: Vector3 = game.player.facing
@@ -279,19 +300,20 @@ func _pega() -> bool:
 		dir = _hacia(a, _obj.l.sitio())
 		_paso = (_obj.l.sitio() - dir * float(_ficha.alcance)) - a
 		_paso.y = 0.0
-		var tope := ENTRA if _id == "entrada" or aire else TIRON
+		var tope := ENTRA if _id == "entrada" or aire else (0.9 if _id == "remate" else TIRON)      # el remate ya salta él solo metro y medio
 		if _paso.length() > tope: _paso = _paso.normalized() * tope
 		if _paso.dot(dir) < -0.35: _paso = -dir * 0.35
 		if aire: _alto = maxf(_alto, _piso + 1.15)
 	else: _paso = dir * (1.6 if _id == "entrada" else 0.45)
 	_paso = _cabe(a, _paso)
+	if not aire: _paso = _pisa(a, _paso)
 	game.player.velocity = Vector3.ZERO
 	_rumbo_a = dir
 	_rumbo_de = _yo.rumbo_ahora() if _yo.activa() and sigue else game.player.facing
 	if sigue and String(antes.get("clip", "")) == String(_ficha.clip) and _yo.t <= float(_ficha.cortes[0][0]) - 0.04:
 		_rumbo_de = _yo._rumbo                                   # misma toma: sigue rodando, sin costura
-	else: _pon_desde(String(_ficha.clip), float(_ficha.de), _rumbo_de, 0.11)
-	_yo.ritmo = float(_ficha.ritmo) * (1.18 if fusion_t > 0.0 else 1.0)
+	else: _pon_desde(String(_ficha.clip), float(_ficha.de), _rumbo_de, 0.15)
+	if not sigue: _yo.ritmo = float(_ficha.ritmo)
 	_de_t = _yo.t
 	_paso_dado = 0.0; _corte = -1; _vuelta = 0.0
 	estado = "ataca"
@@ -301,6 +323,85 @@ func _pega() -> bool:
 	espada.aire_meta = 1.0 if aire and _id != "picado" else 0.0
 	return true
 var _de_t := 0.0
+
+# --- LA FINTA PARA ENTRAR: amagas a un lado, cortas hacia el otro y le apareces por el costado
+var _amagos := 0
+var _tras_amago := false
+var _am: Array = []                        # los cuatro puntos de la curva
+var _am_d := 0.34
+var _am_lado := 1.0
+var _recto := false                        # dash en línea recta
+func _lanza(lejos: float, recto: bool) -> bool:
+	_recto = recto
+	var a := _pos(); var al := _hacia(a, _obj.l.sitio()); var der := al.cross(Vector3.UP)
+	_am_lado = -_am_lado if _amagos > 0 else (1.0 if _azar.randf() > 0.5 else -1.0)
+	var q := _palanca()                                     # si empujas hacia un lado, amagas hacia ese
+	if q.length() > 0.4 and absf(q.normalized().dot(der)) > 0.35: _am_lado = signf(q.dot(der))
+	var ancho := clampf(lejos * 0.34, 0.9, 1.7)
+	var meta: Vector3 = _obj.l.sitio() + (-al * 0.55 - der * _am_lado * 1.0).normalized() * 1.45      # entra por el costado contrario al amago
+	var p1 := a + al * lejos * 0.30 + der * _am_lado * ancho * 1.5
+	var p2 := a + al * lejos * 0.72 + der * _am_lado * ancho * 0.55
+	if recto:
+		meta = _obj.l.sitio() - al * 1.30
+		p1 = a.lerp(meta, 0.34); p2 = a.lerp(meta, 0.67)
+	# si por ahí hay pared o no hay suelo, se entra de frente
+	for z: Array in [[a, p1.lerp(a.lerp(meta, 0.3), 0.4)], [p1.lerp(a.lerp(meta, 0.3), 0.4), meta]]:
+		var d: Vector3 = (z[1] as Vector3) - (z[0] as Vector3); d.y = 0.0
+		if _cabe(z[0], d).length() < d.length() - 0.05 or _pisa(z[0], d).length() < d.length() - 0.05:
+			_tras_amago = true
+			return _pega()
+	_am = [a, p1, p2, meta]
+	_amagos += 1
+	_am_d = clampf(lejos / 10.5, 0.30, 0.52) if not recto else clampf(lejos / 17.0, 0.17, 0.44)
+	_f_t = 0.0
+	game.player.velocity = Vector3.ZERO
+	_yo.ritmo = 1.5
+	if recto:
+		_yo.pon("sword_dash_rm", a, al, 0.07, false)           # ya agachado y con la hoja atrás
+		_yo.t = 0.26
+		_yo._suelo += a - _yo.sitio_ahora()
+		_yo.ritmo = 1.2
+	else: _yo.pon("dodge_right_rm" if _am_lado > 0.0 else "dodge_left_rm", a, al, 0.09, false)
+	estado = "amago"
+	_coge_mando()
+	espada.saca(); _sin = 0.0
+	if not recto: _obj.confuso = maxf(_obj.confuso, _am_d + 0.28)         # se va con el amago: tarda en volverse
+	_suena("whoosh", 0.9)
+	fx.polvo(a)
+	if recto:                                                # el dash deja una ráfaga de luz detrás y un golpe de aire al salir
+		for h: String in ["spine_03", "Head", "hand_l", "hand_r", "foot_l", "foot_r"]:
+			fx.estela(_miembro.bind(h), Color(0.60, 0.82, 1.0, 0.42) if fusion_t <= 0.0 else Color(espada.tonos[0], 0.55), _am_d + 0.05, 0.28 if h == "spine_03" else 0.07)
+		fx.onda(a)
+		_suena("whoosh", 1.0)
+	else:
+		for h: String in ["spine_03", "foot_l", "foot_r"]: fx.estela(_miembro.bind(h), Color(0.55, 0.78, 1.0, 0.30) if fusion_t <= 0.0 else Color(espada.tonos[0], 0.45), _am_d, 0.07 if h != "spine_03" else 0.20)
+	tecnica.emit("dash" if recto else "amago")
+	return true
+
+func _curva(k: float) -> Vector3:
+	return (_am[0] as Vector3).bezier_interpolate(_am[1], _am[2], _am[3], k)
+
+func _vive_amago(dt: float) -> void:
+	_f_t += dt / _am_d
+	var x := clampf(_f_t, 0.0, 1.0); var k := x * x * (3.0 - 2.0 * x) * 0.55 + x * 0.45      # sale con fuerza y llega lanzado
+	if _recto: k = 1.0 - pow(1.0 - x, 1.45)                   # sale disparado y llega con inercia
+	var s := _yo.sitio_ahora(); var q := _curva(k)
+	_yo._suelo += Vector3(q.x - s.x, 0, q.z - s.z)
+	var al := _hacia(q, _obj.l.sitio()) if _obj != null else _yo._rumbo
+	var tg := _hacia(_curva(maxf(k - 0.04, 0.0)), _curva(minf(k + 0.04, 1.0)))
+	var r := al.lerp(tg, 0.45 * (1.0 - x)).normalized()       # el cuerpo mira al rival, con la cadera en la curva
+	_encarado(_yo._rumbo.slerp(r, 1.0 - exp(-dt * 16.0)).normalized() if _yo._rumbo.dot(r) > -0.98 else r)
+	# a media curva cambia de pie: del paso lateral a la zancada de entrada
+	if _f_t > 0.52 and _yo.id != "sword_dash_rm":
+		_yo.pon("sword_dash_rm", null, null, 0.13, false)
+		_yo.t = 0.36
+		_yo._suelo += Vector3(q.x - _yo.sitio_ahora().x, 0, q.z - _yo.sitio_ahora().z)
+		_yo.ritmo = 1.0
+	if _f_t >= 1.0:
+		_asienta()
+		estado = "libre"
+		_tras_amago = true; _n = 0
+		if not _pega(): _queda_libre(0.2)
 
 func _suelo_bajo(p: Vector3) -> float:
 	var r: Dictionary = game.player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 1.3, p + Vector3.DOWN * 30.0, 1, [game.player.get_rid()]))
@@ -353,7 +454,7 @@ func _para_golpe(e: Enemigo) -> bool:
 func _desvia(e: Enemigo) -> void:
 	botones.letrero("¡PARADA!", Color(0.6, 0.88, 1.0))
 	tecnica.emit("parada")
-	_para = 0.09; _lenta = 0.55
+	_para = 0.05; _lenta = 0.50
 	_contra = 1.1; _contra_de = "parada"; _extra = 1.0
 	energia = minf(energia + 0.16, 1.0)
 	_corre = Vector3(0.3, 0.6, 0.1)
@@ -437,7 +538,7 @@ func _vive_escena() -> void:
 		e.vy = 0.0; e.tope = -1.0
 		if e.vida <= 0.0: _mata(e)
 		else: _tumba(e, 6.0)
-		e.empujon = _hacia(_pos(), e.l.sitio()) * maxf(1.9 - _lejos(_pos(), e.l.sitio()) * 0.15, 0.3)
+		e.empujon = _hacia(_pos(), e.l.sitio()) * maxf(1.45 - _lejos(_pos(), e.l.sitio()) * 0.10, 0.3)
 
 ## ¿Cabe ese paso? Si hay pared, se queda antes
 func _cabe(a: Vector3, d: Vector3) -> Vector3:
@@ -446,6 +547,14 @@ func _cabe(a: Vector3, d: Vector3) -> Vector3:
 	var r: Dictionary = game.player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(de, de + d + d.normalized() * 0.35, 1, [game.player.get_rid()]))
 	if r.is_empty(): return d
 	return d.normalized() * maxf(de.distance_to(r.position) - 0.4, 0.0)
+
+## ¿Hay suelo ahí? Un ataque en tierra no te saca por el borde de una azotea
+func _pisa(a: Vector3, d: Vector3) -> Vector3:
+	if d.length() < 0.001: return d
+	for k in [1.0, 0.66, 0.33]:
+		var q := a + d * float(k) + d.normalized() * 0.15
+		if _suelo_bajo(Vector3(q.x, a.y, q.z)) > a.y - 0.7: return d * float(k)
+	return Vector3.ZERO
 
 func _miembro(n: String) -> Vector3:
 	var sk: Skeleton3D = game.rig.human.skeleton
@@ -480,11 +589,12 @@ func _physics_process(_dt: float) -> void:
 		var piso := _suelo_bajo(q)
 		if q.y < piso - 0.02 and piso - q.y < 1.3: game.player.global_position.y = piso + 0.03
 	# durante una toma el cuerpo de verdad acompaña a la figura (la cámara lo sigue y choca donde toca)
-	if estado in ["ataca", "esquiva", "finta", "para", "encaja", "caido"] and _yo.activa():
+	if estado in ["ataca", "esquiva", "finta", "amago", "para", "encaja", "caido"] and _yo.activa():
 		var p: PlayerController = game.player
 		var s := _yo.sitio_ahora()
 		var d := Vector3(s.x - p.global_position.x, 0, s.z - p.global_position.z)
 		var c := _cabe(p.global_position, d)
+		if not _aereo and estado != "caido": c = _pisa(p.global_position, c)
 		if c.length() < d.length() - 0.02: _yo._suelo -= d - c      # contra la pared, la figura también se para
 		p.global_position += c
 		if _aereo:                                               # suspendido mientras corta; en el picado baja con la hoja
@@ -501,10 +611,20 @@ func _physics_process(_dt: float) -> void:
 			p.velocity = Vector3(0, minf(p.velocity.y, 0.0), 0)
 
 func _process(dt: float) -> void:
+	if not is_instance_valid(run) or game.in_menu:            # se ha salido de la misión en plena pelea
+		queue_free()
+		return
 	var real := dt / maxf(Engine.time_scale, 0.02)
+	if huye > 0.0 and estado == "libre":
+		_lejos_t = _lejos_t + real if ellos.all(func(e: Enemigo) -> bool: return e.estado == "muerto" or _lejos(_pos(), e.l.sitio()) > huye) and vivos() > 0 else 0.0
+		if _lejos_t > 3.0: termina(false)
 	_para = maxf(_para - real, 0.0); _lenta = maxf(_lenta - real, 0.0)
 	var en_escena := is_instance_valid(escena) and escena.t < FusionEscena.ESTALLA
-	Engine.time_scale = 0.06 if en_escena else 0.04 if _para > 0.0 else (0.30 if _lenta > 0.0 else 1.0)
+	# el tiempo nunca se congela: el golpe lo frena un instante y vuelve en curva, sin escalones
+	var meta_ts := 0.06 if en_escena else (0.34 if _para > 0.0 else (0.42 if _lenta > 0.0 else 1.0))
+	_ts = lerpf(_ts, meta_ts, 1.0 - exp(-real * (34.0 if meta_ts < _ts else 12.0)))
+	if meta_ts == 1.0 and _ts > 0.985: _ts = 1.0
+	Engine.time_scale = _ts
 	_n_t += dt; _libre_t += dt; _sin += dt
 	for b: Array in _brillos:
 		if float(b[2]) >= 1.0: continue
@@ -523,6 +643,7 @@ func _process(dt: float) -> void:
 		"esquiva":
 			if _yo.t >= _yo.dura() * 0.80 or _yo.acabada(): _queda_libre(0.14)
 		"finta": _vive_finta(dt)
+		"amago": _vive_amago(dt)
 		"para":
 			_f_t += dt
 			if _f_t > 0.46 or _yo.acabada(): _queda_libre(0.16)
@@ -530,7 +651,7 @@ func _process(dt: float) -> void:
 			if _yo.t >= 0.42 or _yo.acabada(): _queda_libre(0.18)
 		"caido":
 			if _yo.acabada() and _acaba < 0.0: _acaba = 0.0
-	if _cola != "" and _cola_t > 0.0 and estado in ["libre", "ataca", "esquiva", "finta", "para"]:
+	if _cola != "" and _cola_t > 0.0 and estado in ["libre", "ataca", "esquiva", "finta", "para", "amago"]:
 		var q := _cola
 		_cola = ""
 		if not pide(q) and _cola_t > dt: _cola = q
@@ -545,7 +666,9 @@ func _process(dt: float) -> void:
 		if is_instance_valid(forma): forma.apaga()
 	_vive_escena()
 	_dirige(dt)
-	for e in ellos: _vive(e, dt)
+	for e in ellos:
+		_vive(e, dt)
+		_dobla(e, minf(dt, 0.02))
 	fx.vive(dt, get_viewport().get_camera_3d())
 	_pantalla(real)
 	if vivos() == 0 and estado != "fin":
@@ -570,7 +693,7 @@ func _pantalla(real: float) -> void:
 func _vive_golpe() -> void:
 	var t := _yo.t; var cortes: Array = _ficha.cortes; var en := float(cortes[0][0])
 	if _paso_dado < 1.0:
-		var h := clampf((t - _de_t) / maxf(en + 0.03 - _de_t, 0.06), 0.0, 1.0); h = h * h * (3.0 - 2.0 * h)
+		var h := clampf((t - _de_t) / maxf(en + 0.03 - _de_t, maxf(0.06, _paso.length() / (11.0 if _id in ["entrada", "dash"] else 7.0) * _yo.ritmo)), 0.0, 1.0); h = h * h * (3.0 - 2.0 * h)
 		_yo._suelo += _paso * (h - _paso_dado)
 		_paso_dado = h
 		var g := clampf((t - _de_t) / maxf(en - _de_t, 0.06), 0.0, 1.0); g = g * g * (3.0 - 2.0 * g)
@@ -600,9 +723,13 @@ func _vive_golpe() -> void:
 		fx.onda(_pos()); fx.polvo(_pos())
 		_suena("land", 1.0)
 		if fusion_t > 0.0 or _desde_mortal: botones.letrero("¡CAÍDA DEL MORTAL!" if _desde_mortal else "REMATE", Color(1.0, 0.8, 0.35))
+	# la curva del golpe: coge aire un pelo más lento, el filo pasa deprisa y se posa. La velocidad cambia en rampa, nunca de golpe
+	var base := float(_ficha.ritmo) * (1.18 if fusion_t > 0.0 else 1.0)
+	var quiere := base * (1.22 if dentro >= 0 else (0.94 if _corte < 0 else 1.0))
+	_yo.ritmo = lerpf(_yo.ritmo, quiere, 1.0 - exp(-get_process_delta_time() * 26.0))
 	_n_t = 0.0; _sin = 0.0
 	if t >= _libre_en():
-		if _cola == "" and (_palanca().length() > 0.3 or t >= float(_ficha.libre) + (0.12 if _aereo else 0.30)) or _yo.acabada(): _queda_libre(0.20)
+		if _cola == "" and (_palanca().length() > 0.3 or t >= float(_ficha.libre) + (0.12 if _aereo else 0.30)) or _yo.acabada(): _queda_libre(0.30)
 
 ## Gira la toma sin que los pies se vayan del sitio
 func _encarado(r: Vector3) -> void:
@@ -623,6 +750,11 @@ func _corta(pasado: bool) -> void:
 		var fijado := e == _obj and pasado and _lejos(yo, s) < float(_ficha.alcance) + 0.60 and absf(s.y - yo.y) < 1.9
 		if not toca and not fijado: continue
 		e.cortado = _sello
+		if e.estado == "esquiva": continue
+		if e.golpes >= 4 and String(_ficha.efecto) in ["encaja", "remate"] and not _id.begins_with("contra_") and fusion_t <= 0.0 and e.aturdido <= 0.0 and e.confuso <= 0.0:
+			_se_aparta(e)
+			continue
+		e.golpes += 1; e.golpes_t = 0.0
 		_toca(e, r[1].lerp(s + Vector3.UP * 1.15, 0.0 if toca else 1.0), f)
 
 func _toca(e: Enemigo, donde: Vector3, f: float) -> void:
@@ -632,8 +764,12 @@ func _toca(e: Enemigo, donde: Vector3, f: float) -> void:
 	energia = minf(energia + 0.035 + 0.04 * f, 1.0)
 	botones.suma_combo()
 	_brilla(donde, f if ultimo else 0.45)
+	# el cuerpo se dobla con el corte: hacia donde empuja la hoja y algo girado, y vuelve como un muelle
+	var va := _corre; va.y *= 0.5
+	var emp := (_hacia(yo, s) * 0.75 + (va.normalized() if va.length() > 0.001 else Vector3.ZERO) * 0.65)
+	e.lat_v += (Vector3.UP.cross(emp) + Vector3.UP * signf(va.dot(_hacia(yo, s).cross(Vector3.UP)) + 0.001) * -0.55) * (8.5 + 9.0 * f)
 	fx.chispas(donde, _hacia(yo, s) + Vector3.UP * 0.35, 0.4 + 0.6 * f)
-	_para = maxf(_para, 0.035 + (0.065 * f if ultimo else 0.02))
+	_para = maxf(_para, 0.022 + (0.040 * f if ultimo else 0.010))
 	_suena("slap", 0.55 + 0.45 * f)
 	if f > 0.55: _suena("land", f)
 	var ef := String(_ficha.efecto)
@@ -641,12 +777,14 @@ func _toca(e: Enemigo, donde: Vector3, f: float) -> void:
 	elif ef == "remate" and ultimo:
 		_tumba(e, 3.0)
 		_lenta = 0.20
+		if game.camera.has_method("golpe"): game.camera.golpe(0.30)      # el remate se nota en la cámara, apenas un empujón
 		fx.onda(s)
 	elif ef == "eleva" or ef == "clava" and not ultimo: _eleva(e)
 	elif ef == "clava":
 		e.vy = -16.0; e.tope = -1.0
 		if e.estado != "aire": _tumba(e, 3.0)
 		_lenta = 0.20
+	elif e.furia and e.estado in ["entra", "ataca"]: pass      # lanzado: encaja el corte sin soltar el golpe
 	else: _encaja(e, String(_ficha.encaja), float(_ficha.empuje))
 	if ultimo and ef != "eleva": _extra = 1.0
 	golpe_dado.emit(_id, ellos.find(e))
@@ -676,6 +814,7 @@ func _pone(e: Enemigo, est: String) -> void:
 	if e == _ataca and est != "ataca" and est != "entra": _ataca = null
 
 func _acecha(e: Enemigo) -> void:
+	e.furia = false
 	_pone(e, "acecha")
 	e.l.acto.ritmo = 1.0
 	e.l.actua("fighting_idle", null, null if e.confuso > 0.0 else _hacia(e.l.sitio(), _pos()), 0.22, true)
@@ -683,7 +822,7 @@ func _acecha(e: Enemigo) -> void:
 ## Un clip que anda: cambia solo si es otro, para no empezar la zancada a cada fotograma
 func _anda(e: Enemigo, clip: String, ritmo := 1.0) -> void:
 	e.l.acto.ritmo = ritmo
-	if e.l.acto.id != clip: e.l.actua(clip, null, null if e.confuso > 0.0 else _hacia(e.l.sitio(), _pos()), 0.20, true)
+	if e.l.acto.id != clip and e.l.acto._mez >= 0.9: e.l.actua(clip, null, null if e.confuso > 0.0 else _hacia(e.l.sitio(), _pos()), 0.20, true)
 
 ## Lo encara sin que los pies se vayan del sitio
 func _encara(e: Enemigo, dt: float, rapido := 7.0) -> void:
@@ -705,14 +844,33 @@ func _dirige(dt: float) -> void:
 		var d := _lejos(e.l.sitio(), _pos()) + _azar.randf() * 1.2
 		if d < md and d < 9.0: md = d; mejor = e
 	if mejor == null: return
-	_ataca = mejor
-	_pone(mejor, "entra")
-	_ataca = mejor
-	mejor.id = DE_ELLOS[_azar.randi() % DE_ELLOS.size()]
-	mejor.ficha = (GolpesCombate.DEL_RIVAL[mejor.id] if GolpesCombate.DEL_RIVAL.has(mejor.id) else GolpesCombate.FICHAS[mejor.id])
+	_manda(mejor)
+
+## Le toca a este: elige golpe y va a por ti
+func _manda(e: Enemigo) -> void:
+	_ataca = e
+	_pone(e, "entra")
+	_ataca = e
+	if OS.has_environment("LOG"): print("LE TOCA")
+	var cual: String = e.id
+	while cual == e.id: cual = DE_ELLOS[_azar.randi() % DE_ELLOS.size()]      # nunca el mismo dos veces seguidas
+	e.id = cual
+	e.ficha = (GolpesCombate.DEL_RIVAL[e.id] if GolpesCombate.DEL_RIVAL.has(e.id) else GolpesCombate.FICHAS[e.id])
 	_turno = _azar.randf_range(0.7, 1.4)
 
+## No es un saco: cuando lo coses a cortes, se echa atrás y vuelve con un golpe
+func _se_aparta(e: Enemigo) -> void:
+	e.golpes = 0; e.furia = true
+	if OS.has_environment("LOG"): print("SE APARTA")
+	_pone(e, "esquiva")
+	e.l.acto.ritmo = 1.55
+	e.l.actua("dodge_back_rm", null, _hacia(e.l.sitio(), _pos()), 0.07, false)
+	_suena("whoosh", 0.8)
+	fx.polvo(e.l.sitio())
+
 func _vive(e: Enemigo, dt: float) -> void:
+	e.golpes_t += dt
+	if e.golpes_t > 1.6: e.golpes = 0
 	e.t += dt; e.confuso = maxf(e.confuso - dt, 0.0)
 	var a := e.l.acto
 	var s := e.l.sitio(); var d := _lejos(s, _pos())
@@ -737,6 +895,7 @@ func _vive(e: Enemigo, dt: float) -> void:
 			elif a._mez < 0.9 and e.t < 4.0: _encara(e, dt, 10.0)      # a media mezcla de la zancada no se corta: daría un tirón
 			else:
 				_pone(e, "ataca")
+				if OS.has_environment("LOG"): print("ATACA ", e.id)
 				_ataca = e
 				e.dado = false
 				a.ritmo = 0.86 if float(e.ficha.en) < 0.6 else 1.0
@@ -770,6 +929,10 @@ func _vive(e: Enemigo, dt: float) -> void:
 					if e.vida <= 0.0: _mata(e)
 					else: _tumba(e, 2.0)
 			_encara(e, dt, 4.0)
+		"esquiva":
+			if a.t >= a.dura() * 0.72 or a.acabada():
+				if _ataca == null and not estado in ["fin", "caido", "fusion"]: _manda(e)
+				else: _acecha(e)
 		"tumbado":
 			if a.acabada() and e.t > 1.3:
 				_pone(e, "levanta"); a.ritmo = 1.15
@@ -795,6 +958,22 @@ func _vive(e: Enemigo, dt: float) -> void:
 	var r: Dictionary = game.player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(s + Vector3.UP * 1.0, s + Vector3.DOWN * 1.6, 1, [game.player.get_rid()]))
 	if not r.is_empty() and e.estado != "aire": a._suelo.y = lerpf(a._suelo.y, r.position.y, 1.0 - exp(-dt * 14.0))
 
+## El muelle del latigazo, sobre el tronco ya animado
+func _dobla(e: Enemigo, dt: float) -> void:
+	e.lat_v += (-e.lat * 150.0 - e.lat_v * 13.0) * dt
+	e.lat += e.lat_v * dt
+	e.lat = e.lat.limit_length(1.15)
+	if e.lat.length() < 0.004: return
+	var sk: Skeleton3D = e.l.rig.human.skeleton
+	var inv := sk.global_transform.basis.orthonormalized().inverse()
+	var eje := (inv * e.lat).normalized(); var ang := e.lat.length()
+	for h: Array in [["spine_01", 0.26], ["spine_02", 0.26], ["spine_03", 0.24], ["neck_01", 0.22], ["Head", 0.26], ["upperarm_l", -0.20], ["upperarm_r", -0.20]]:
+		var i := sk.find_bone(h[0])
+		if i < 0: continue
+		var g := sk.get_bone_global_pose(i)
+		g.basis = Basis(eje, ang * float(h[1])) * g.basis
+		sk.set_bone_global_pose(i, g)
+
 func _encaja(e: Enemigo, clip: String, empuje: float) -> void:
 	_pone(e, "encaja")
 	e.l.acto.ritmo = 1.0
@@ -818,11 +997,11 @@ func _me_dan(e: Enemigo) -> void:
 	if estado == "para" and _f_t < 0.42:
 		_desvia(e)
 		return
-	if invulnerable or _aereo or estado in ["fin", "caido", "finta", "fusion"] or estado == "esquiva" and _yo.t < _yo.dura() * 0.62: return
+	if invulnerable or _aereo or estado in ["fin", "caido", "finta", "fusion", "amago"] or estado == "esquiva" and _yo.t < _yo.dura() * 0.62: return
 	var dano := float(DANO_DE.get(e.id, 10.0)) * (0.5 if fusion_t > 0.0 else 1.0)
 	vida = maxf(vida - dano, 0.0)
 	botones.golpeado(); botones.combo = 0
-	_para = 0.06
+	_para = 0.04
 	_suena("slap", 0.9)
 	fx.chispas(_pos() + Vector3.UP * 1.3, _hacia(e.l.sitio(), _pos()), 0.5)
 	if vida <= 0.0:

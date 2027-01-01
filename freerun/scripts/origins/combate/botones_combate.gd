@@ -11,6 +11,7 @@ var visto := 0.0                           # 0..1: entran y salen suaves
 var quiere := false
 var energia := 0.0                         # 0..1: lo que falta para la fusión
 var fusionado := false
+var con_fusion := true                     # false: todavía no la has descubierto en la historia, y el botón no sale
 var vida := 1.0
 var vida_lenta := 1.0
 var enemigos: Array = []                   # [{p: Vector3, vida, nombre, aviso}] los pone el combate
@@ -64,13 +65,14 @@ func _input(e: InputEvent) -> void:
 	if visto < 0.5: return
 	if e is InputEventScreenTouch and (e as InputEventScreenTouch).pressed:
 		for n: String in SITIOS:
+			if n == "fusion" and not con_fusion: continue
 			if (e as InputEventScreenTouch).position.distance_to(centro(n)) < radio(n) * 1.12:
 				pulsa(n)
 				get_viewport().set_input_as_handled()
 				return
 	elif e is InputEventKey and (e as InputEventKey).pressed and not (e as InputEventKey).echo:
 		var n: String = {KEY_J: "atacar", KEY_K: "esquivar", KEY_L: "fusion"}.get((e as InputEventKey).keycode, "")
-		if n != "": pulsa(n)
+		if n != "" and (n != "fusion" or con_fusion): pulsa(n)
 
 func pulsa(n: String) -> void:
 	_pulsa[n] = 0.0
@@ -138,6 +140,7 @@ func _dibuja() -> void:
 	if _letrero_t < 1.1:
 		_texto(_letrero, Vector2(tam.x * 0.5, tam.y * 0.24), 50.0 * s * (1.0 + 0.35 * exp(-_letrero_t * 11.0)), Color(_letrero_c, a * smoothstep(1.1, 0.7, _letrero_t)))
 	for n: String in SITIOS:
+		if n == "fusion" and not con_fusion: continue
 		var c := centro(n); var r := radio(n) * (1.0 - 0.10 * exp(-float(_pulsa[n]) * 9.0)); var tono: Color = TONOS[n]
 		var lleno := energia >= 1.0 or fusionado
 		if n == "fusion" and not lleno: tono = tono.lerp(Color(0.45, 0.45, 0.5), 0.55)
