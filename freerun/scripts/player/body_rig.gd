@@ -838,7 +838,9 @@ func _process(dt: float) -> void:
 						ground_contacts["fr"] = pis
 					blend_speed = 34.0
 			_rueda_pis = maxf((1.0 - _smooth((ang - 0.45) / 0.4)) if p0 < 0.2 else 0.0, _smooth((ang - 5.2) / 0.5))
-			_rueda_t = 0.45
+			_rueda_t = 0.75
+			_rueda_lomo = _smooth((ang - 1.7) / 0.6) * (1.0 - _rueda_pis)
+			_rueda_cede = (1.0 - _smooth((ang - 0.45) / 0.5)) * _smooth((float(player.last_landing.get("impact", 0.0)) - 8.0) / 5.0) if p0 < 0.2 else 0.0
 		PlayerController.State.SLIDE:
 			# Sobre la espinilla, con una mano en el suelo, y arriba por encima del pie de delante (Deslizo)
 			var ph := player.slide_phase()
@@ -1582,6 +1584,17 @@ func _capa_caida(st: int) -> void:
 	elif st != PlayerController.State.ROLL:
 		_rueda_t = 0.0
 		_rueda_pis = 0.0
+	if st != PlayerController.State.ROLL:
+		_rueda_lomo = 0.0
+		_rueda_cede = 0.0
+	human.rueda_lomo = _rueda_lomo
+	human.rueda_cede = _rueda_cede
+	human.rueda_s = player.state_time
+	human.rueda_w = 1.0 if st != PlayerController.State.GROUND else clampf(_rueda_t / 0.15, 0.0, 1.0)
+	var ve := player.speed()
+	human.rueda_alza = st == PlayerController.State.GROUND and player.jump_load <= 0.0 and ve < 3.0 and player.intent.move.length() < 0.15      # se queda en el sitio
+	human.rodando = st == PlayerController.State.ROLL
+	if st == PlayerController.State.GROUND and not human.rueda_alza: _rueda_t = minf(_rueda_t, 0.15)      # sigue corriendo: pies libres ya
 	human.rueda_pis = _rueda_pis
 	human.rueda = _rueda_t > 0.0 and (st == PlayerController.State.AIR or player.is_on_floor() and player.get_floor_normal().y > 0.995)
 	human.rueda_suelo = player.global_position.y
@@ -1759,6 +1772,8 @@ const APOYA := [["neck", Vector3(0, 0.17, 0), 0.105], ["neck", Vector3(0, 0.03, 
 	["knee_l", Vector3.ZERO, 0.06], ["knee_r", Vector3.ZERO, 0.06], ["knee_l", Vector3(0, -0.45, 0), 0.05], ["knee_r", Vector3(0, -0.45, 0), 0.05]]
 var _apoya_v := 0.0
 var _rueda_pis := 0.0                  # al rodar: cuánto sostienen los pies
+var _rueda_lomo := 0.0                 # cuánto sostiene la espalda
+var _rueda_cede := 0.0                 # recién tocado el suelo desde alto: la cadera se hunde
 var _rueda_t := 0.0                    # s que quedan de levantarse tras rodar
 var _palmas := {}                      # dónde ha apoyado cada mano al recibir un mortal atrás corto
 var _palmas_t := 0.0

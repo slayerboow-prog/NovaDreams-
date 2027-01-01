@@ -966,6 +966,7 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 	else: _tras_subir = maxf(_tras_subir - get_process_delta_time(), 0.0)
 	_clava_pies(get_process_delta_time())
 	if rueda and choque: _asienta_rueda()
+	else: _pisa_r = {}; _alza_w = 0.0
 	if (maxf(zanc_w, capa_w) > 0.0 or heroe_sube or pivotando or recien or _tras_subir > 0.0) and suelo_y > -INF and choque: _piernas_vivas(1.0)
 	_pies_sin_tiron(get_process_delta_time())
 	heroe_sube = false
@@ -2010,23 +2011,161 @@ func _clava_pies(dt: float) -> void:
 var rueda := false
 var rueda_pis := 0.0
 var rueda_suelo := 0.0
+var _suela := {}             # talón, bola y puntera de cada zapatilla, en su hueso
 func suela_y(sd: String) -> float:
 	var W := skeleton.global_transform
-	return minf((W * skeleton.get_bone_global_pose(skeleton.find_bone("ball_" + sd)).origin).y - 0.014, (W * skeleton.get_bone_global_pose(skeleton.find_bone("foot_" + sd)).origin).y - 0.085)
+	var fi := skeleton.find_bone("foot_" + sd)
+	var bi := skeleton.find_bone("ball_" + sd)
+	if not _suela.has(sd):
+		var rf := skeleton.get_bone_global_rest(fi)
+		var rb := skeleton.get_bone_global_rest(bi)
+		var base := rb.origin.y - 0.014
+		_suela[sd] = [rf.affine_inverse() * Vector3(rf.origin.x, base, rf.origin.z - 0.045), rb.affine_inverse() * Vector3(rb.origin.x, base, rb.origin.z), rb.affine_inverse() * Vector3(rb.origin.x, base + 0.012, rb.origin.z + 0.085)]
+	var pf := W * skeleton.get_bone_global_pose(fi)
+	var pb := W * skeleton.get_bone_global_pose(bi)
+	return minf((pf * (_suela[sd][0] as Vector3)).y, minf((pb * (_suela[sd][1] as Vector3)).y, (pb * (_suela[sd][2] as Vector3)).y))
 func _sube_cadera(alto: float) -> void:
 	var pv := skeleton.find_bone("pelvis")
 	var t := skeleton.get_bone_global_pose(pv)
 	t.origin += skeleton.global_transform.affine_inverse().basis * (Vector3.UP * alto)
 	skeleton.set_bone_global_pose(pv, t)
+var rueda_w := 1.0
+var rueda_s := 0.0           # s desde que tocó / desde que se levanta
+var rueda_lomo := 0.0        # 0..1 sostiene la espalda
+var rueda_cede := 0.0        # 0..1 las piernas ceden al tocar desde alto
+var rodando := false
+var rueda_alza := false      # ya rodó y se pone de pie en el sitio
+## hueso -> lo que hay de ahí a la piel (o la camiseta) por detrás
+const LOMO := {"neck_01": 0.07, "upperarm_l": 0.07, "upperarm_r": 0.07, "spine_03": 0.10, "spine_02": 0.10, "spine_01": 0.10, "pelvis": 0.12}
+var _pisa_r := {}            # pie -> [dónde apoyó (tobillo, mundo), cuándo da el paso]
+var _cad_r := 0.0            # altura de la cadera al levantarse
+var _cad_v := 0.0
+var _alza_w := 0.0
+func _alto_hueso(b: String) -> float:
+	return (skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(b)).origin).y
 func _asienta_rueda() -> void:
+	var dt := get_process_delta_time()
 	var aire := minf(suela_y("l"), suela_y("r")) - rueda_suelo
 	if aire > 0.0 and rueda_pis > 0.0: _sube_cadera(-minf(aire, 0.5) * rueda_pis)
-	var era := suelo_y
-	suelo_y = rueda_suelo
-	_piernas_vivas(1.0)
-	suelo_y = era
+	if rueda_cede > 0.0:                    # desde el primer instante de contacto baja la cadera, con los pies ya en el suelo
+		var h := _alto_hueso("pelvis") - rueda_suelo
+		_sube_cadera((minf(h, lerpf(0.92, 0.50, smoothstep(0.0, 0.10, rueda_s + 0.016))) - h) * rueda_cede)
+	if rueda_lomo > 0.0:                    # rodando: la espalda toca el suelo, no pasa por encima
+		var bajo := INF
+		for b: String in LOMO: bajo = minf(bajo, _alto_hueso(b) - float(LOMO[b]))
+		_sube_cadera(clampf(rueda_suelo - bajo, -0.25, 0.1) * rueda_lomo)
+	for sd: String in ["l", "r"]:
+		_suela_plana(sd)
+		var hondo := rueda_suelo - suela_y(sd)
+		if hondo <= 0.0: continue
+		var pf := skeleton.get_bone_global_pose(skeleton.find_bone("foot_" + sd))
+		_pie_a(sd, pf.origin + skeleton.global_transform.affine_inverse().basis * (Vector3.UP * hondo * rueda_w), pf.basis)
 	var falta := rueda_suelo - minf(suela_y("l"), suela_y("r"))      # pierna ya del todo encogida: sube el cuerpo
-	if falta > 0.0: _sube_cadera(minf(falta, 0.15))
+	if falta > 0.0: _sube_cadera(minf(falta, 0.15) * rueda_w)
+	_levanta(dt)
+	_manos_rodando()
+
+## Ninguna mano atraviesa el suelo mientras rueda: se queda apoyada encima y el codo cede.
+func _manos_rodando() -> void:
+	var W := skeleton.global_transform
+	var inv := W.affine_inverse()
+	for sd: String in ["l", "r"]:
+		var mi := skeleton.find_bone("hand_" + sd)
+		var mano := skeleton.get_bone_global_pose(mi)
+		var bajo := INF
+		for b: String in ["hand_", "middle_01_", "middle_03_", "thumb_03_", "pinky_03_"]:
+			bajo = minf(bajo, _alto_hueso(b + sd) - (0.035 if b == "hand_" else 0.014))
+		var hondo := rueda_suelo - bajo
+		if hondo > 0.0:
+			var cod := skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_" + sd)).origin
+			choque._ik("upperarm_" + sd, "lowerarm_" + sd, "hand_" + sd, mano.origin + inv.basis * (Vector3.UP * hondo * rueda_w), cod + inv.basis * Vector3.UP * 0.1)
+			skeleton.set_bone_global_pose(mi, Transform3D(mano.basis, skeleton.get_bone_global_pose(mi).origin))
+
+## PONERSE DE PIE tras rodar: cada pie se queda donde apoyó y luego da su paso, uno detrás de otro; la cadera sube con peso.
+func _levanta(dt: float) -> void:
+	var W := skeleton.global_transform
+	if not rueda_alza and not rodando:
+		_pisa_r = {}
+		return
+	if not rueda_alza:
+		_alza_w = move_toward(_alza_w, 0.0, dt / 0.12)
+		if rueda_pis >= 1.0 and rueda_s > 0.3 and _alza_w <= 0.0:      # los últimos fotogramas rodando: se apunta dónde queda cada pie
+			for sd: String in ["l", "r"]:
+				if suela_y(sd) - rueda_suelo < 0.03 and not _pisa_r.has(sd): _pisa_r[sd] = [W * skeleton.get_bone_global_pose(skeleton.find_bone("foot_" + sd)).origin, -1.0]
+		elif rueda_pis < 1.0: _pisa_r = {}
+		_cad_r = _alto_hueso("pelvis") - rueda_suelo
+		_cad_v = 1.5                       # sale ya empujando, con la inercia de la voltereta
+		if _pisa_r.size() < 2 or rueda_pis < 1.0: return
+	else: _alza_w = 1.0
+	if _pisa_r.size() < 2: return
+	var inv := W.affine_inverse()
+	if rueda_alza:
+		if float(_pisa_r.l[1]) < 0.0:          # primero, el pie que ha quedado más lejos de la cadera
+			var c := W * skeleton.get_bone_global_pose(skeleton.find_bone("pelvis")).origin
+			var dl := Vector2(c.x - _pisa_r.l[0].x, c.z - _pisa_r.l[0].z).length()
+			var dr := Vector2(c.x - _pisa_r.r[0].x, c.z - _pisa_r.r[0].z).length()
+			_pisa_r.l[1] = 0.05 if dl >= dr else 0.27
+			_pisa_r.r[1] = 0.27 if dl >= dr else 0.05
+		var h := _alto_hueso("pelvis") - rueda_suelo
+		var ac := 125.0 * (h - _cad_r) - 19.0 * _cad_v
+		_cad_v = minf(_cad_v + ac * dt, 2.6)
+		_cad_r += _cad_v * dt
+		var metas := {}
+		for sd: String in ["l", "r"]:
+			var pie := skeleton.get_bone_global_pose(skeleton.find_bone("foot_" + sd))
+			var t := W * pie.origin
+			t.y -= suela_y(sd) - rueda_suelo
+			var a: Vector3 = _pisa_r[sd][0]
+			var u := clampf((rueda_s - float(_pisa_r[sd][1])) / 0.24, 0.0, 1.0)
+			var d := Vector2(t.x - a.x, t.z - a.z).length()
+			var m := a.lerp(t, smoothstep(0.0, 1.0, u))
+			m.y += minf(d * 0.35, 0.09) * sin(PI * u)
+			metas[sd] = [(W * pie.origin).lerp(m, rueda_w), pie.basis]
+		_sube_cadera((_cad_r - h) * rueda_w)
+		# en cuclillas la cadera va detrás de los talones y el pecho delante; se endereza según sube
+		var bajo := clampf((0.88 - _cad_r) / 0.45, 0.0, 1.0) * smoothstep(0.0, 0.12, rueda_s) * rueda_w
+		var rot := W.basis.orthonormalized()
+		var fr := Vector3(rot.z.x, 0.0, rot.z.z).normalized()
+		if bajo > 0.0:
+			var pv := skeleton.find_bone("pelvis")
+			var gp := skeleton.get_bone_global_pose(pv)
+			var gira := Basis((rot.inverse() * Vector3.UP.cross(fr)).normalized(), deg_to_rad(38.0) * bajo)
+			skeleton.set_bone_global_pose(pv, Transform3D(gira * gp.basis, gp.origin - inv.basis * (fr * 0.17 * bajo)))
+			var cu := skeleton.find_bone("neck_01")       # la mirada sigue al frente
+			var gc := skeleton.get_bone_global_pose(cu)
+			skeleton.set_bone_global_pose(cu, Transform3D(Basis((rot.inverse() * Vector3.UP.cross(fr)).normalized(), -deg_to_rad(24.0) * bajo) * gc.basis, gc.origin))
+		for sd: String in metas:
+			var fuera := Vector3.UP.cross(fr) * (0.3 if sd == "l" else -0.3)
+			_pie_a(sd, inv * (metas[sd][0] as Vector3), metas[sd][1], (rot.inverse() * (fr + fuera)).normalized() * smoothstep(0.0, 0.1, rueda_s))
+	else:
+		for sd: String in ["l", "r"]:
+			var pie := skeleton.get_bone_global_pose(skeleton.find_bone("foot_" + sd))
+			var w := W * pie.origin
+			_pie_a(sd, inv * Vector3(_pisa_r[sd][0].x, w.y, _pisa_r[sd][0].z), pie.basis)
+
+## La zapatilla que apoya se asienta entera, no de canto.
+func _suela_plana(sd: String) -> void:
+	var w := rueda_pis * rueda_w * (1.0 - smoothstep(0.02, 0.16, suela_y(sd) - rueda_suelo))
+	if w <= 0.0: return
+	var fi := skeleton.find_bone("foot_" + sd)
+	var rot := skeleton.global_transform.basis.orthonormalized()
+	var gp := skeleton.get_bone_global_pose(fi)
+	var q := rot * (gp.basis.orthonormalized() * skeleton.get_bone_global_rest(fi).basis.orthonormalized().inverse())
+	var lado := Vector3.UP.cross(q.z)
+	if lado.length() < 0.3: return
+	var g := Basis(q.z.normalized(), clampf(q.x.signed_angle_to(lado.normalized(), q.z.normalized()), -0.8, 0.8) * w)
+	gp.basis = (rot.inverse() * g * rot) * gp.basis
+	skeleton.set_bone_global_pose(fi, gp)
+
+func _pie_a(sd: String, meta: Vector3, base: Basis, rumbo := Vector3.ZERO) -> void:
+	var fi := skeleton.find_bone("foot_" + sd)
+	var cad := skeleton.get_bone_global_pose(skeleton.find_bone("thigh_" + sd)).origin
+	var rod := skeleton.get_bone_global_pose(skeleton.find_bone("calf_" + sd)).origin
+	var fuera := rod - (cad + skeleton.get_bone_global_pose(fi).origin) * 0.5
+	var hacia := fuera.normalized() if fuera.length() > 0.02 else (skeleton.global_transform.basis.inverse() * zanc_rumbo).normalized()
+	hacia = (hacia * (1.0 - rumbo.length()) + rumbo).normalized()
+	choque._ik("thigh_" + sd, "calf_" + sd, "foot_" + sd, meta, (cad + meta) * 0.5 + hacia * 0.4)
+	skeleton.set_bone_global_pose(fi, Transform3D(base, skeleton.get_bone_global_pose(fi).origin))
 
 func _piernas_vivas(w: float) -> void:
 	var W := skeleton.global_transform
