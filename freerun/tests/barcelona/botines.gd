@@ -69,7 +69,6 @@ func _ready() -> void:
 		var pre: int = BcnBotines.PREMIO[d.clase]
 		check("%d clase %d: se abre, se entra y paga %d" % [i, d.clase, pre], d.abierta and d.ya and l.z < 0.3 and absf(l.y) < 0.4 and SaveData.coins - m0 >= pre and SaveData.coins - m0 < pre + 40, "z %.1f y %.1f · +%d" % [l.z, l.y, SaveData.coins - m0])
 		if fo != "" and d.clase > 0 and fotos < 2:
-			d.luz.visible = true; d.luz.scale = Vector3.ONE
 			await foto(t, Vector3(0.35, 1.75, 1.5), Vector3(0, 0.5, -1.0), "%s_abierta%d.png" % [fo, fotos])
 			fotos += 1
 			var e: Array = BcnBotines.sitios(lu)[i][5]

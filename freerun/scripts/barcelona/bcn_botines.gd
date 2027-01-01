@@ -15,7 +15,7 @@ const COLOR := [Color.WHITE, Color(0.50, 0.33, 0.18), Color(0.16, 0.34, 0.42), C
 
 var run: BcnRun
 var donde := ""
-var cuartos: Array = []                        # {n, hoja, choque, abierta, clase, tapa, luz, ya}
+var cuartos: Array = []                        # {n, hoja, choque, abierta, clase, cofre, ya}
 
 static func sitios(barrio: String) -> Array:
 	if not FileAccess.file_exists(FICHERO):
@@ -66,51 +66,29 @@ func _cuarto(e: Array, ya: bool) -> Dictionary:
 	cs.position.y = HOJA.y * 0.5
 	b.add_child(cs)
 	n.add_child(b)
-	var d := {"n": n, "hoja": hoja, "choque": b, "abierta": false, "clase": int(e[4]), "tapa": null, "luz": null, "ya": ya}
+	var d := {"n": n, "hoja": hoja, "choque": b, "abierta": false, "clase": int(e[4]), "cofre": null, "ya": ya}
 	if d.clase > 0:
 		_cofre(d)
 	if ya:
 		b.queue_free()
 		hoja.rotation.y = -1.9
 		d.abierta = true
-		if d.tapa:
-			d.tapa.rotation.x = -1.7
-			d.luz.visible = false
+		if d.cofre:
+			(d.cofre as Cofre).vacio()
 	return d
 
-## Cofre de madera con herrajes; el metal dice de qué clase es
+## Cofre (el mismo modelo que en el resto del juego); los herrajes dicen de qué clase es: bronce, plata u oro
 func _cofre(d: Dictionary) -> void:
-	var c := Node3D.new()
+	var c := Cofre.crea(d.clase, false)
 	d.n.add_child(c)
-	c.position = Vector3(0, 0, -MEDIDA.z + 0.42)
-	var m := BcnDistrito.material("madera_v")
-	var h := _liso(COLOR[d.clase], 0.35, 0.7)
-	_caja(c, Vector3(0, 0.19, 0), Vector3(0.80, 0.38, 0.46), m)
-	for x: float in [-0.30, 0.30]:
-		_caja(c, Vector3(x, 0.19, 0), Vector3(0.07, 0.40, 0.48), h)
-	var tapa := Node3D.new()
-	c.add_child(tapa)
-	tapa.position = Vector3(0, 0.38, -0.23)
-	_caja(tapa, Vector3(0, 0.07, 0.23), Vector3(0.82, 0.14, 0.48), m)
-	for x: float in [-0.30, 0.30]:
-		_caja(tapa, Vector3(x, 0.07, 0.23), Vector3(0.07, 0.16, 0.50), h)
-	_caja(tapa, Vector3(0, 0.02, 0.48), Vector3(0.12, 0.14, 0.03), h)
-	var luz := _caja(c, Vector3(0, 0.40, 0), Vector3(0.66, 0.07, 0.34), _brilla(Color(1.0, 0.78, 0.30)))      # el montón de monedas
-	d.tapa = tapa
-	d.luz = luz
+	c.position = Vector3(0, 0, -MEDIDA.z + 0.62)      # sitio detrás para la tapa abierta
+	d.cofre = c
 
 static func _liso(c: Color, rug := 0.5, metal := 0.0) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = c
 	m.roughness = rug
 	m.metallic = metal
-	return m
-
-static func _brilla(c: Color) -> StandardMaterial3D:
-	var m := _liso(c)
-	m.emission_enabled = true
-	m.emission = c
-	m.emission_energy_multiplier = 0.9
 	return m
 
 static func _caja(n: Node3D, pos: Vector3, t: Vector3, m: Material) -> MeshInstance3D:
@@ -171,8 +149,4 @@ func _coge(i: int) -> void:
 	SaveData.save()
 	run.interactivo.suena("premio", d.n.global_position)
 	run.game.ui.popup("%s · +%d monedas" % [NOMBRE[d.clase], PREMIO[d.clase]], KitUI.YEL)
-	var t := create_tween()
-	t.tween_property(d.tapa, "rotation:x", -1.7, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	t.tween_interval(0.5)
-	t.tween_property(d.luz, "scale", Vector3.ONE * 0.01, 0.3)
-	t.tween_callback(func(): d.luz.visible = false)
+	(d.cofre as Cofre).abre()

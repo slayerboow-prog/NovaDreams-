@@ -250,7 +250,7 @@ func _run_all() -> void:
 	t_movil()
 	t_encargos()
 	t_suelta_guiones()
-	t_heroe_rodilla()
+	await t_heroe_rodilla()
 	await t_twist_zones()
 	await t_chutada_walls()
 	await t_double_presses()
@@ -4491,11 +4491,37 @@ func t_suelta_guiones() -> void:
 		and g.resource_path == "res://scripts/core/settings.gd" and is_instance_of(player, load("res://scripts/player/player_controller.gd")), "%d %s %s" % [n, ok, g.resource_path])
 	Settings.trick_controls = antes
 
-## Caída épica: la rodilla doblada se abre hacia fuera (cerrada, atravesaba el pecho).
+## Clavada de héroe, medida en el cuerpo que se ve: rodilla y palma derechas en el suelo, la otra pierna tendida a un lado, el brazo
+## contrario arriba, y la pierna plegada quieta (el suelo la empujaba y la rodilla daba vueltas alrededor del cuerpo).
 func t_heroe_rodilla() -> void:
-	for p: String in ["heroe", "heroe_mira"]:
-		var q: Dictionary = SkillLibrary.POSES[p]
-		check("Caída épica (%s): la rodilla doblada queda fuera del pecho" % p, (q["hip_l"] as Vector3).y >= 1.4, str(q["hip_l"]))
+	await place(Vector3(-35, 0.1, 36), Vector3.FORWARD)
+	player.global_position.y = 25.0
+	player.velocity = Vector3(0, -20, 0)
+	player._set_state(PlayerController.State.AIR)
+	player.caida_libre = true
+	var st := {"n": 0, "salto": 0.0, "bota": 0.0, "mal": "", "ant": {}}
+	var sk: Skeleton3D = game.rig.human.skeleton
+	await run(func(_i, _f):
+		if player.state != PlayerController.State.SKILL or String(player.skill.get("id", "")) != "heroe": return
+		var b := Basis.looking_at(ObstacleSensor.flat(player.facing), Vector3.UP).inverse()
+		var q := {}
+		for h: String in ["calf_r", "calf_l", "foot_r", "foot_l", "hand_r", "hand_l", "lowerarm_r", "lowerarm_l", "Head", "pelvis"]:
+			q[h] = b * ((sk.global_transform * sk.get_bone_global_pose(sk.find_bone(h))).origin - player.global_position)
+			if st.ant.has(h) and float(player.skill.s) > 0.14: st.salto = maxf(st.salto, (q[h] as Vector3).distance_to(st.ant[h]) if float(player.skill.s) < 0.6 else 0.0)
+			if h in ["foot_l", "calf_r", "pelvis"] and st.ant.has(h) and float(player.skill.s) > 0.085 and float(player.skill.s) < 0.6: st.bota = maxf(st.bota, (q[h] as Vector3).y - (st.ant[h] as Vector3).y)
+		st.ant = q
+		if float(player.skill.s) < 0.2 or float(player.skill.s) > 0.6: return
+		st.n += 1
+		for c in [["rodilla derecha en el suelo", q.calf_r.y < 0.13 and q.calf_r.x > 0.1], ["pie derecho recogido bajo la cadera", absf(q.foot_r.x) < 0.14 and q.foot_r.y < 0.2],
+			["palma derecha en el suelo", q.hand_r.y < 0.14 and q.hand_r.z < -0.4], ["codo derecho doblado hacia fuera", q.lowerarm_r.x > q.hand_r.x + 0.12],
+			["pierna izquierda tendida a un lado", q.foot_l.x < -0.65 and q.foot_l.y < 0.16], ["rodilla izquierda alta", q.calf_l.y > 0.25],
+			["brazo izquierdo arriba", q.lowerarm_l.y > 0.68 and q.hand_l.y > 0.6], ["cadera baja", q.pelvis.y < 0.45]]:
+			if not c[1]: st.mal = "%s en %.2f: %s" % [c[0], float(player.skill.s), q], 400,
+		func(): return st.n > 0 and player.state != PlayerController.State.SKILL)
+	player.caida_libre = false      # si no, todo salto de las pruebas siguientes acababa en otra clavada
+	check("Clavada de héroe: la postura es la de la referencia en todos los fotogramas (%d)" % st.n, st.n > 30 and st.mal == "", st.mal)
+	check("Clavada de héroe: al apoyar no rebota contra el suelo (%.1f cm)" % (st.bota * 100.0), st.bota < 0.012, "")
+	check("Clavada de héroe: nada da tirones mientras aguanta (%.1f cm)" % (st.salto * 100.0), st.salto < 0.04, "")
 
 func t_encargos() -> void:
 	var era_movil: Dictionary = SaveData.movil.duplicate(true)

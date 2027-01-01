@@ -561,7 +561,11 @@ func calma_codos(dt: float) -> void:
 		_giro_codo[sd] = dir
 
 ## Devuelve lo que no ha podido sacar.
+var posada := ""                     # pierna arrodillada en el suelo: ya está donde debe, y plegada del todo el suelo la haría girar
 func _pierna(sd: String, dt: float) -> Vector3:
+	if sd == posada:
+		_emp["f" + sd] = Vector3.ZERO
+		return Vector3.ZERO
 	var g := sk.global_transform
 	var inv := g.affine_inverse()
 	var fi := sk.find_bone("foot_" + sd)

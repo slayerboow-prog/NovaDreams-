@@ -99,8 +99,12 @@ func _baja() -> bool:
 	_k = 0.0
 	var parado := 0.0
 	var visto := 0
+	var sitio := false
 	while true:
 		var fin := int(d.fin) == 1
+		if not sitio and int(d.t) > 0:
+			sitio = true
+			f.resize(int(d.t))      # todo el sitio de una vez: creciendo a trozos, el navegador copiaba el fichero entero (70 MB) cada vez
 		if int(d.q.length) > 0:
 			f.store_buffer(JavaScriptBridge.js_buffer_to_packed_byte_array(d.saca()))
 		elif fin:
@@ -113,6 +117,8 @@ func _baja() -> bool:
 		_k = clampf(float(f.get_position()) / float(d.t), 0.0, 1.0) if int(d.t) > 0 else 0.0
 		_c.queue_redraw()
 		await get_tree().process_frame
+	if sitio and f.get_length() != f.get_position():
+		f.resize(f.get_position())  # (el servidor dijo otro tamaño)
 	f.close()
 	JavaScriptBridge.eval("delete window.__frpck", true)
 	return ProjectSettings.load_resource_pack(fichero, false) and ResourceLoader.exists(_prueba)

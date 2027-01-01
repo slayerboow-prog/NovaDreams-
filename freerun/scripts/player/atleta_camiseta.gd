@@ -68,6 +68,7 @@ const SUELTA := 0.17         # m, lo más que se queda por encima del muslo que 
 var _suelta := PackedFloat32Array()      # 0-1 por punto del bajo
 var _vp0 := PackedVector3Array()
 var _tira := 0.0             # 0-1, cuánto tira ese aire
+var posa := 0.0              # 0-1: pose sostenida con el pecho sobre el muslo: sin brisa, y el faldón de delante queda doblado dentro del pliegue
 var suelo := -INF           # altura del suelo (mundo) cuando está rodando, sentado o tendido: la tela se posa en él
 
 static func crear(sk: Skeleton3D) -> AtletaCamiseta:
@@ -226,7 +227,7 @@ func _process_modification() -> void:
 			var meta := (cose[i] if i < 16 else _t[i]) - atras
 			var su: float = _suelta[i - 8] if i > 7 and i < 16 else 0.0
 			var v := _v[i].lerp(vm.lerp(vpel[i - 8], su) if su > 0.0 else vm, roce) * aire
-			v += (g + brisa(_hora, float(i % 8) * 0.8) * (0.9 if i < 8 else 1.8) / esc + (meta - _p[i]) * (FORMA * (1.0 - 0.7 * su) if i < 16 else FORMA_MANGA)) * h
+			v += (g + brisa(_hora, float(i % 8) * 0.8) * (0.9 if i < 8 else 1.8) * (1.0 - posa) / esc + (meta - _p[i]) * (FORMA * (1.0 - 0.7 * su) if i < 16 else FORMA_MANGA)) * h
 			if _tira > 0.0:
 				# El aire aplasta la tela contra el lado que da la cara y la hincha y la hace ondear por detrás y por los costados;
 				# las ondas bajan del pecho al bajo, y cada tira va a su aire
@@ -284,7 +285,15 @@ func _process_modification() -> void:
 		for k in 8:
 			var i := 16 + k
 			var piso := _t[i] - (_t[i] - viejo[i]) * (1.0 - u)
-			_p[i] = _codo(T, k, piso + (_p[i] - piso).limit_length(MANGA_JUEGO + 0.022 * _tira))
+			var d := (_p[i] - piso).limit_length(MANGA_JUEGO + 0.022 * _tira)
+			# la boca se abre hacia fuera, pero no se mete en el brazo: con la inercia el lado de delante lo atravesaba
+			var br: Transform3D = T.upperarm_l if k < 4 else T.upperarm_r
+			var cd: Vector3 = (T.lowerarm_l if k < 4 else T.lowerarm_r) * _cod[0 if k < 4 else 1]
+			var ej := (cd - br * _hom[0 if k < 4 else 1]).normalized()
+			var ra := piso - cd
+			ra = (ra - ej * ra.dot(ej)).normalized()
+			d -= ra * minf(d.dot(ra) - 0.004, 0.0)
+			_p[i] = _codo(T, k, piso + d)
 		for i in 24:
 			_v[i] = ((_p[i] - ant[i]) / h).limit_length(30.0)
 	_muslos(T)
@@ -293,6 +302,9 @@ func _process_modification() -> void:
 		var recta := anc[k].lerp(_p[8 + k], LARGO_A / (LARGO_A + LARGO_B * CORTA))
 		var falta := (recta - _p[k]).dot(nor[k])
 		if falta > 0.0: _p[k] += nor[k] * falta * 0.9
+	if posa > 0.0:      # el muslo tendido aprieta el faldón contra la barriga: no asoma por el otro lado
+		for k in [6, 7]: _p[8 + k] = _p[8 + k].lerp(_p[k].lerp(anc[k], 0.35), 0.85 * posa)
+		for k in [3, 4, 5]: _p[8 + k] = _p[8 + k].lerp(_p[k], 0.75 * posa)      # y el del otro costado se recoge en la cintura: la cadera plegada lo sacaba hacia fuera como una lengüeta
 	_avisa_muslos(sk)
 	# huesos
 	var inv := W.affine_inverse()
@@ -340,7 +352,9 @@ func _codo(T: Dictionary, k: int, p: Vector3) -> Vector3:
 	var a: Vector3 = (T.upperarm_l if l == 0 else T.upperarm_r) * _r0[8 + k]
 	var c: Vector3 = (T.lowerarm_l if l == 0 else T.lowerarm_r) * _cod[l]
 	var m: Vector3 = (T.lowerarm_l if l == 0 else T.lowerarm_r) * _mun[l]
-	var dobla := smoothstep(0.7, 1.9, (T.upperarm_l if l == 0 else T.upperarm_r).basis.y.angle_to((T.lowerarm_l if l == 0 else T.lowerarm_r).basis.y))
+	var ang: float = (T.upperarm_l if l == 0 else T.upperarm_r).basis.y.angle_to((T.lowerarm_l if l == 0 else T.lowerarm_r).basis.y)
+	var dobla := smoothstep(0.7, 1.9, ang)
+	var cierra := smoothstep(0.75, 1.25, ang)      # casi estirado el brazo no hay pliegue: empujar ahí pasaba la tela de un lado al otro y asomaba la piel
 	var alza := smoothstep(0.2, 0.9, (c - (T.upperarm_l if l == 0 else T.upperarm_r) * _hom[l]).normalized().dot((T.spine_03 as Transform3D).basis.y.normalized()))
 	p = a + (p - a) * (1.0 - maxf(RECOGE * dobla, SUBE_ALTO * alza))
 	var h: Vector3 = (T.upperarm_l if l == 0 else T.upperarm_r) * _hom[l]
@@ -356,7 +370,7 @@ func _codo(T: Dictionary, k: int, p: Vector3) -> Vector3:
 			if cer.distance_to(c) > 0.015 and n.length() > 0.03:
 				n = n.normalized()
 				var lado := (d - n * d.dot(n)).length()
-				if lado < R_CODO: p += n * (maxf(sqrt(R_CODO * R_CODO - lado * lado) - d.dot(n), 0.0) / u)
+				if lado < R_CODO: p += n * cierra * (maxf(sqrt(R_CODO * R_CODO - lado * lado) - d.dot(n), 0.0) / u)
 			elif d.length() < R_CODO: p += d.normalized() * ((R_CODO - d.length()) / u)
 	return p
 

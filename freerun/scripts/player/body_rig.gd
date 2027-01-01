@@ -1203,6 +1203,7 @@ func _process(dt: float) -> void:
 					if sd == "l": apoyo.x = maxf(apoyo.x, ras)      # mientras siga a ras, los dedos no se cierran contra la tapa
 					else: apoyo.y = maxf(apoyo.y, ras)
 			human.mano_fija = Vector2(maxf(contact_w.hl, float(human.apoyo_plano.l[2]) if human.apoyo_plano.has("l") else 0.0), maxf(contact_w.hr, float(human.apoyo_plano.r[2]) if human.apoyo_plano.has("r") else 0.0))
+		_palma_heroe(st)
 		if human.nuevo and human.choque == null:
 			human.choque = AtletaChoque.new(human)
 			human.escalera = AtletaEscalera.new(human)
@@ -1267,8 +1268,8 @@ func _process(dt: float) -> void:
 		var clavado: bool = st == PlayerController.State.SKILL and String(player.skill.get("id", "")) == "heroe" and float(player.skill.s) < 0.8
 		human.dedos_abanico = move_toward(human.dedos_abanico, 1.0 if clavado else 0.0, dt * 8.0)
 		if clavado:      # palma entera con los dedos abiertos; la otra mano, relajada y separada
-			human.dedos_gesto["l"] = [[0.0, 0.0, 0.0, 0.0, 0.0], 1.0]
-			human.dedos_gesto["r"] = [[0.14, 0.18, 0.22, 0.26, 0.1], 1.0]
+			human.dedos_gesto["r"] = [[0.0, 0.0, 0.0, 0.0, 0.0], 1.0]
+			human.dedos_gesto["l"] = [[0.14, 0.18, 0.22, 0.26, 0.1], 1.0]
 		if st == PlayerController.State.VAULT and player.vault.get("lanzado", false) or player.empuje.activo: human.brazos_t = 0.3
 		if player.zancada.cae.has("paso"): human.piernas_t = 0.1
 		human.canto = _canto_que_pasa()
@@ -1591,11 +1592,55 @@ func _suelo_malla(st: int) -> void:
 		var h := player.sensor.ray(p + Vector3.UP * 0.45, p - Vector3.UP * 0.45)
 		if not h.is_empty() and (h.normal as Vector3).y > 0.6:
 			human.suelo_pies[sd] = [float(h.position.y), asienta]
-		if (tendido or contact_w["h" + sd] > 0.05 or (heroe and sd == "l" and float(player.skill.s) > 0.07 and float(player.skill.s) < 0.7)) and not human.mano_roza.has(sd):
+		if (tendido or contact_w["h" + sd] > 0.05 or (heroe and sd == "r" and float(player.skill.s) > 0.07 and float(player.skill.s) < 0.7)) and not human.mano_roza.has(sd):
 			var m := limb_end("h" + sd)
 			var hm := player.sensor.ray(m + Vector3.UP * 0.4, m - Vector3.UP * 0.4)
 			if not hm.is_empty() and (hm.normal as Vector3).y > 0.6:
 				human.suelo_manos[sd] = float(hm.position.y)
+
+## Clavada de héroe: la palma derecha apoyada de verdad, plana y con los dedos abiertos hacia delante (la captura del brazo la
+## dejaba del revés, sobre el dorso). El sitio se fija al tocar: la mano no patina mientras aguanta.
+var _heroe_mano := Vector3.INF
+func _palma_heroe(st: int) -> void:
+	var s: float = float(player.skill.s) if st == PlayerController.State.SKILL and String(player.skill.get("id", "")) == "heroe" else -1.0
+	var w := _smooth((s - 0.015) / 0.045) * (1.0 - _smooth((s - 0.64) / 0.12))
+	_pierna_heroe(s)
+	if s < 0.0 or w <= 0.0 or not ik_enabled:
+		_heroe_mano = Vector3.INF
+		return
+	var de := ObstacleSensor.flat(player.facing).normalized()
+	var dr := de.cross(Vector3.UP)
+	if _heroe_mano == Vector3.INF:      # por dentro de la rodilla: es lo que obliga al codo a doblarse hacia fuera
+		_heroe_mano = player.global_position - dr * 0.10 + de * 0.60
+		var h := player.sensor.ray(_heroe_mano + Vector3.UP * 0.5, _heroe_mano - Vector3.UP * 0.5)
+		_heroe_mano.y = (float(h.position.y) if not h.is_empty() else player.global_position.y) + PALMA_ALTO
+	var codo := (joints.elbow_r as Node3D).global_position - ((joints.shoulder_r as Node3D).global_position + _heroe_mano) * 0.5
+	human.apoyo_plano["r"] = [_heroe_mano, (de - dr * 0.25).normalized(), w, _heroe_mano.y, w, codo.normalized()]
+	human.mano_fija.y = maxf(human.mano_fija.y, w)
+
+## Pierna que se arrodilla en la clavada de héroe: el pie va en línea recta de donde ha pisado a debajo de la cadera y vuelve al
+## levantarse. Interpolando solo ángulos daba la vuelta por fuera, y con la pierna tan plegada la rodilla no sabía hacia dónde ir.
+const HEROE_PIE := Vector3(0.05, 0.165, 0.07)           # derecha, altura y detrás, respecto al centro: talón arriba, puntera en el suelo
+const HEROE_ROD := Vector3(0.24, -0.75, -0.35)          # hacia dónde apunta la rodilla
+var _heroe_pie := Vector3.INF
+func _pierna_heroe(s: float) -> void:
+	if human.choque: human.choque.posada = "r" if s >= 0.0 and s < 0.84 else ""
+	if s < 0.0 or s >= 0.84 or not ik_enabled:
+		_heroe_pie = Vector3.INF
+		if human and human.camiseta: human.camiseta.posa = 0.0
+		return
+	var b := Basis.looking_at(ObstacleSensor.flat(player.facing).normalized(), Vector3.UP)
+	var o := player.global_position
+	var ahora := b.inverse() * (limb_end("fr") - o)
+	if _heroe_pie == Vector3.INF: _heroe_pie = ahora
+	var k := _ease_in_out(clampf(s / 0.085, 0.0, 1.0))
+	var u := _ease_in_out(clampf((s - 0.64) / 0.2, 0.0, 1.0))
+	var pie := _heroe_pie.lerp(HEROE_PIE, k).lerp(ahora, u)
+	var polo := Vector3(0.0, 0.0, -1.0).lerp(HEROE_ROD.normalized(), k * (1.0 - u))
+	_ik(joints.hip_r, joints.knee_r, o + b * pie, LEG_L1, LEG_L2, b * polo, -1.0, 1.0)
+	if human:
+		human.media_planta["r"] = k * (1.0 - u)
+		if human.camiseta: human.camiseta.posa = k * (1.0 - _ease_in_out(clampf((s - 0.62) / 0.08, 0.0, 1.0)))
 
 ## Fotogramas de la voltereta de seguridad que se usan rodando (después solo queda ponerse de pie)
 const ROLL_INI := 3.0
@@ -2417,7 +2462,11 @@ func _limb_ik(c: String, target: Vector3, w: float) -> void:
 	else:
 		var pelvis: Node3D = joints.pelvis
 		# La rodilla apunta hacia delante (la pierna se flexiona hacia atrás)
-		_ik(joints["hip_" + side], joints["knee_" + side], target, LEG_L1, LEG_L2, -pelvis.global_basis.z, -1.0, w)
+		var hacia := -pelvis.global_basis.z
+		if c == "fl" and player.state == PlayerController.State.SKILL and String(player.skill.get("id", "")) == "heroe" and float(player.skill.s) < 0.84:
+			# clavada de héroe: la rodilla alta se queda en el lado en que la pone la postura
+			hacia = (joints["knee_" + side] as Node3D).global_position - ((joints["hip_" + side] as Node3D).global_position + limb_end("f" + side)) * 0.5
+		_ik(joints["hip_" + side], joints["knee_" + side], target, LEG_L1, LEG_L2, hacia, -1.0, w)
 
 ## Manos en la barra: agarradas a la anchura de los hombros sobre el eje de la barra. El cuerpo
 ## cuelga de ellas: los hombros se colocan bajo la barra a la distancia que llega el brazo (codos

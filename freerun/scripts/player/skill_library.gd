@@ -164,17 +164,11 @@ const POSES := {
 	"land_low": {"spine": Vector3(-0.4, 0, 0), "shoulder_l": Vector3(1.2, 0, -0.5), "shoulder_r": Vector3(1.0, 0, 0.5),
 		"hip_l": Vector3(1.3, 0, -0.1), "hip_r": Vector3(1.2, 0, 0.1), "knee_l": Vector3(-1.9, 0, 0), "knee_r": Vector3(-1.8, 0, 0)},
 	# Macaco: muy bajo, mano derecha atrás al suelo, tronco girado hacia ella
-	# entrada de héroe: sentadilla honda y muy abierta con las dos plantas en el suelo, una rodilla alta junto al hombro y la otra
-	# pierna tendida a un lado; torso volcado, una mano en el suelo delante, el otro brazo tendido atrás y la cara al frente
-	# (la rodilla doblada va por fuera del costado, nunca delante del pecho: lo atravesaba)
-	"heroe": {"spine": Vector3(-1.05, -0.45, 0.2), "neck": Vector3(0.60, 0.3, -0.3), "shoulder_l": Vector3(1.15, 0, 0.45), "elbow_l": Vector3(0.30, 0, 0),
-		"shoulder_r": Vector3(0.10, -0.3, 1.5), "elbow_r": Vector3(0.30, 0, 0),
-		"hip_l": Vector3(1.8, 1.5, 0.0), "knee_l": Vector3(-2.3, 0, 0), "ankle_l": Vector3(0.3, 0, 0),
-		"hip_r": Vector3(1.47, -1.35, 0.0), "knee_r": Vector3(-0.2, 0, 0), "ankle_r": Vector3(-0.1, 0, 0)},
-	"heroe_mira": {"spine": Vector3(-1.02, -0.45, 0.2), "neck": Vector3(1.05, 0.3, -0.3), "shoulder_l": Vector3(1.15, 0, 0.43), "elbow_l": Vector3(0.27, 0, 0),
-		"shoulder_r": Vector3(0.08, -0.29, 1.51), "elbow_r": Vector3(0.30, 0, 0),
-		"hip_l": Vector3(1.8, 1.5, 0.0), "knee_l": Vector3(-2.3, 0, 0), "ankle_l": Vector3(0.3, 0, 0),
-		"hip_r": Vector3(1.47, -1.35, 0.0), "knee_r": Vector3(-0.2, 0, 0), "ankle_r": Vector3(-0.1, 0, 0)},
+	# entrada de héroe: rodilla y palma derechas en el suelo, codo muy doblado, tronco volcado y girado sobre el muslo izquierdo,
+	# pierna izquierda tendida a un lado con la rodilla alta y el brazo izquierdo atrás y arriba. Ángulos resueltos por cálculo
+	# a partir de dónde cae cada articulación, no a ojo.
+	"heroe": {"pelvis": Vector3(-0.567, 0.154, -0.324), "spine": Vector3(-0.993, 0.900, -0.173), "neck": Vector3(0.50, -1.000, -0.299), "shoulder_l": Vector3(0.314, 0.342, -1.360), "shoulder_r": Vector3(0.250, -0.296, 1.058), "hip_l": Vector3(1.738, 0.061, -0.900), "hip_r": Vector3(1.726, 0.147, 0.649), "elbow_l": Vector3(1.148, 0.000, 0.000), "elbow_r": Vector3(2.170, 0.000, 0.000), "knee_l": Vector3(-0.702, 0.000, 0.000), "knee_r": Vector3(-2.650, 0.000, 0.000)},
+	"heroe_mira": {"pelvis": Vector3(-0.567, 0.154, -0.324), "spine": Vector3(-0.993, 0.900, -0.173), "neck": Vector3(0.63, -1.000, -0.299), "shoulder_l": Vector3(0.314, 0.342, -1.360), "shoulder_r": Vector3(0.250, -0.296, 1.058), "hip_l": Vector3(1.738, 0.061, -0.900), "hip_r": Vector3(1.726, 0.147, 0.649), "elbow_l": Vector3(1.148, 0.000, 0.000), "elbow_r": Vector3(2.170, 0.000, 0.000), "knee_l": Vector3(-0.702, 0.000, 0.000), "knee_r": Vector3(-2.650, 0.000, 0.000)},
 	"crouch_hand_back": {"spine": Vector3(-0.35, -0.45, 0), "neck": Vector3(0.1, -0.3, 0), "shoulder_r": Vector3(-1.35, 0, 0.35),
 		"elbow_r": Vector3(0.1, 0, 0), "shoulder_l": Vector3(1.1, 0, -0.3), "elbow_l": Vector3(0.9, 0, 0),
 		"hip_l": Vector3(1.75, 0, -0.15), "hip_r": Vector3(1.6, 0, 0.15), "knee_l": Vector3(-2.3, 0, 0), "knee_r": Vector3(-2.2, 0, 0)},
@@ -501,14 +495,14 @@ const SKILLS := {
 	"heroe": {"name": "Hero Landing", "dur": 1.75, "travel": Vector2(0, 0), "keep": 0.0, "leg": 0.2, "arm": 0.0,
 		"vmin": 0.0, "vmax": 40.0, "conv": 0.0, "rebound": 0.0, "land_drop": 0.3, "stability": 1.0,
 		"exit_yaw": 0.0, "link_at": 0.9, "window": 0.3, "difficulty": 0.5, "chain_start": 0.0,
-		"rot": "cae de la caída libre: sentadilla honda y abierta, una mano en el suelo y la otra atrás",
+		"rot": "cae de la caída libre: rodilla y mano derechas al suelo, la otra pierna tendida y el brazo atrás",
 		"keys": [[0.00, -0.25, 0, 0, 0, 0.66, "land_low", 0.0, "toca"],
-			[0.09, -0.1, 0, 0, 0, 0.24, "heroe", 0.0, "se hunde abierto: mano al suelo"],
-			[0.16, -0.06, 0, 0, 0, 0.26, "heroe", 0.0, "rebota un dedo"],
-			[0.62, -0.06, 0, 0, 0, 0.26, "heroe_mira", 0.0, "aguanta y levanta la mirada"],
+			[0.09, 0, 0, 0, 0, 0.350, "heroe", 0.0, "se hunde abierto: mano al suelo"],
+			[0.16, 0, 0, 0, 0, 0.334, "heroe", 0.0, "rebota un dedo"],
+			[0.62, 0, 0, 0, 0, 0.334, "heroe_mira", 0.0, "aguanta y levanta la mirada"],
 			[0.84, -0.1, 0, 0, 0, 0.72, "land_low", 0.0, "se levanta"],
 			[1.00, 0, 0, 0, 0, 0.93, "stand", 0.0, "de pie"]],
-		"contacts": {"fl": [[0.0, 1.0]], "fr": [[0.0, 1.0]]}},
+		"contacts": {"fl": [[0.0, 1.0]], "fr": [[0.0, 0.05], [0.84, 1.0]]}},
 	"patada_delante": {"name": "Kick Landing", "dur": 0.68, "travel": Vector2(0, 1), "keep": 0.75, "leg": 0.2, "arm": 0.0,
 		"vmin": 0.15, "vmax": 6.0, "conv": 0.0, "rebound": 0.14, "land_drop": 0.25, "stability": 0.8,
 		"exit_yaw": 0.0, "link_at": 0.05, "window": 0.6, "difficulty": 0.3, "chain_start": 0.0,

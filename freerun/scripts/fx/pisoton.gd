@@ -261,6 +261,11 @@ func golpe(sitio: Vector3, n: Vector3, d: Vector3, c: Color, suelo: Color, fuerz
 		q.gira = randf_range(-9.0, 9.0)
 		var fu := Vector3(q.p.x, 0, q.p.z).normalized() * randf_range(0.5, 2.0)
 		q.v = (fu + Vector3(0, randf_range(2.4, 5.6), randf_range(0.4, 3.2))) * lerpf(0.8, 1.0, fuerza)
+		if chato < 1.0:                       # entrada de héroe: saltan por detrás y por los lados, nunca entre la cámara y él
+			var an := randf_range(-0.15, PI + 0.15)
+			var ra := randf_range(1.0, 1.7)
+			q.p = Vector3(cos(an) * ra, q.p.y, sin(an) * ra * 0.8 + 0.25)
+			q.v = Vector3(cos(an) * randf_range(0.6, 2.0), q.v.y, maxf(sin(an), 0.25) * randf_range(0.8, 2.6)) * lerpf(0.8, 1.0, fuerza)
 	for i in NUBES:                                                       # dos alas de polvo hacia atrás y una corona baja
 		var q: Dictionary = _n[i]
 		var a := randf() * TAU

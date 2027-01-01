@@ -168,8 +168,8 @@ func _process(dt: float) -> void:
 		if not is_instance_valid(_obj[id]): continue
 		var p: Vector3 = _pos[id]
 		var n: Node3D = _obj[id]
-		n.rotation.y = _t * 1.2
-		n.position.y = p.y + 0.75 + 0.12 * sin(_t * 2.4)
+		if j.distance_squared_to(p) > 36.0:      # de lejos se va encarando al atleta; de cerca ya no se mueve
+			n.rotation.y = atan2(j.x - p.x, j.z - p.z)
 		var d := j.distance_to(p)
 		if viaje and d < ALEJA: _veto[id] = true      # has aparecido al lado: así no vale
 		elif d >= ALEJA: _veto.erase(id)
@@ -193,7 +193,14 @@ func _completa(id: String) -> void:
 	if game.waypoint and game.waypoint.target is Vector3 and p is Vector3 and (game.waypoint.target as Vector3).distance_to(p) < 1.0:
 		game.waypoint.clear()
 	if _obj.has(id):
-		if is_instance_valid(_obj[id]): _obj[id].queue_free()
+		if is_instance_valid(_obj[id]):
+			var c: Cofre = _obj[id]
+			c.get_node("Haz").queue_free()
+			c.abre()
+			var t := c.create_tween()             # se queda abierto un rato y se hunde
+			t.tween_interval(6.0)
+			t.tween_property(c, "scale", Vector3.ONE * 0.01, 0.5).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_BACK)
+			t.tween_callback(c.queue_free)
 		_obj.erase(id)
 	_pos.erase(id)
 	_act.erase(id)
@@ -203,93 +210,30 @@ func _completa(id: String) -> void:
 		if nom != "":
 			game.ui.popup(nom + " te ha escrito  ·  mira MENSAJES en el móvil", ORO, 3.6)
 
-## El tesoro: un cofre dorado que gira y se ve de lejos
+## El tesoro: un cofre apoyado en el suelo, con un haz de luz para verlo de lejos
 func _tesoro(p: Vector3) -> Node3D:
-	var n := Node3D.new()
+	var n := Cofre.crea(3)
 	n.name = "Tesoro"
-	var oro := StandardMaterial3D.new()
-	oro.albedo_color = Color(1.0, 0.74, 0.22)
-	oro.metallic = 0.9
-	oro.roughness = 0.28
-	oro.emission_enabled = true
-	oro.emission = Color(1.0, 0.62, 0.15)
-	oro.emission_energy_multiplier = 0.9
-	var madera := StandardMaterial3D.new()
-	madera.albedo_color = Color(0.34, 0.19, 0.09)
-	madera.roughness = 0.8
-	var caja := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.80, 0.42, 0.52)
-	bm.material = madera
-	caja.mesh = bm
-	n.add_child(caja)
-	var tapa := MeshInstance3D.new()
+	var haz := MeshInstance3D.new()
+	haz.name = "Haz"
 	var cm := CylinderMesh.new()
-	cm.top_radius = 0.26
-	cm.bottom_radius = 0.26
-	cm.height = 0.80
-	cm.radial_segments = 14
-	cm.material = madera
-	tapa.mesh = cm
-	tapa.rotation.z = PI * 0.5
-	tapa.position.y = 0.21
-	n.add_child(tapa)
-	for x: float in [-0.33, 0.0, 0.33]:      # herrajes dorados: abrazan la caja y la tapa curva
-		var h := MeshInstance3D.new()
-		var hm := BoxMesh.new()
-		hm.size = Vector3(0.08, 0.45, 0.55)
-		hm.material = oro
-		h.mesh = hm
-		h.position = Vector3(x, 0.0, 0.0)
-		n.add_child(h)
-		var ha := MeshInstance3D.new()
-		var am := CylinderMesh.new()
-		am.top_radius = 0.275
-		am.bottom_radius = 0.275
-		am.height = 0.08
-		am.radial_segments = 14
-		am.material = oro
-		ha.mesh = am
-		ha.rotation.z = PI * 0.5
-		ha.position = Vector3(x, 0.21, 0.0)
-		n.add_child(ha)
-	var base := MeshInstance3D.new()      # zócalo dorado
-	var zm := BoxMesh.new()
-	zm.size = Vector3(0.86, 0.07, 0.58)
-	zm.material = oro
-	base.mesh = zm
-	base.position.y = -0.20
-	n.add_child(base)
-	var cierre := MeshInstance3D.new()
-	var km := BoxMesh.new()
-	km.size = Vector3(0.14, 0.16, 0.06)
-	km.material = oro
-	cierre.mesh = km
-	cierre.position = Vector3(0.0, 0.12, 0.28)
-	n.add_child(cierre)
-	var halo := MeshInstance3D.new()      # aro de luz en el suelo: se ve dónde está aunque lo tape algo
-	var tm := TorusMesh.new()
-	tm.inner_radius = 0.82
-	tm.outer_radius = 0.92
-	tm.rings = 28
-	tm.ring_segments = 6
-	var brillo := StandardMaterial3D.new()
-	brillo.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	brillo.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	brillo.albedo_color = Color(1.0, 0.84, 0.40, 0.75)
-	tm.material = brillo
-	halo.mesh = tm
-	halo.position.y = -0.42
-	n.add_child(halo)
-	for c: Node in n.get_children():
-		(c as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	n.scale = Vector3.ONE * 1.35
-	var luz := OmniLight3D.new()
-	luz.light_color = ORO
-	luz.light_energy = 1.6
-	luz.omni_range = 6.0
-	luz.position.y = 0.7
-	n.add_child(luz)
+	cm.top_radius = 0.34
+	cm.bottom_radius = 0.52
+	cm.height = 9.0
+	cm.radial_segments = 20
+	cm.rings = 0
+	cm.cap_top = false
+	cm.cap_bottom = false
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/haz_tesoro.gdshader")
+	cm.material = m
+	haz.mesh = cm
+	haz.position.y = 4.5
+	haz.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(haz)
 	game.add_child(n)
-	n.global_position = p + Vector3.UP * 0.75
+	# al suelo de debajo (los puntos del mapa están a la altura del atleta) y mirando a quien llega
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.6, p + Vector3.DOWN * 3.0, 1)
+	var c := game.get_viewport().world_3d.direct_space_state.intersect_ray(q)
+	n.global_position = (c.position as Vector3) if not c.is_empty() else p
 	return n

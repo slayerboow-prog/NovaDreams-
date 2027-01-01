@@ -1211,17 +1211,17 @@ func _plano_heroe(dt: float) -> void:
 	if _heroe_w <= 0.0: return
 	_heroe_t += dt
 	var w := smoothstep(0.0, 1.0, _heroe_w)
-	_heroe_en = move_toward(_heroe_en, 1.0 if en else 0.0, dt / 0.4)
+	_heroe_en = move_toward(_heroe_en, 1.0 if en else 0.0, dt / (0.2 if en else 0.4))      # llega abajo a la vez que él: la mano y los pies no se salen por la banda
 	var ya := smoothstep(0.0, 1.0, _heroe_en)
 	# mientras cae, la cámara baja con él (un palmo por debajo, mirándolo desde abajo) y se queda en el suelo cuando él llega
 	var pie := Vector3(pp.x, maxf(_heroe_suelo, pp.y - 1.7), pp.z)
 	var izq := -_heroe_eje.cross(Vector3.UP).normalized()
-	var lejos := lerpf(4.7, lerpf(3.9, 3.3, smoothstep(0.0, 2.0, _heroe_t)), ya)      # de cuerpo entero cayendo; primer plano y travelling lento al clavar
-	var desde := pie + _heroe_eje * lejos * 0.95 + izq * lejos * 0.3 + Vector3.UP * lerpf(1.3, 0.42, ya)
-	# encuadra el cuerpo que hay, no un punto fijo: al clavar el centro baja con la cadera y se va hacia la pierna estirada;
-	# al levantarse vuelve a subir con él
 	var hundido := clampf((rig.body_drop if rig else 0.0) / 0.7, 0.0, 1.0) * ya
-	var mira := Vector3(pp.x, maxf(pp.y, _heroe_suelo) + lerpf(0.95, 0.34, hundido), pp.z) - izq * 0.38 * hundido
+	var lejos := lerpf(5.3, lerpf(3.9, 3.3, smoothstep(0.0, 2.0, _heroe_t)) + 1.1 * (1.0 - hundido), ya)      # de cuerpo entero cayendo; primer plano y travelling lento al clavar
+	var desde := pie + _heroe_eje * lejos * 0.95 + izq * lejos * lerpf(0.3, 0.06, ya) + Vector3.UP * lerpf(1.3, 0.42, ya)
+	# encuadra el cuerpo que hay, no un punto fijo: al clavar el centro baja con la cadera y se va hacia la pierna estirada (la izquierda);
+	# al levantarse vuelve a subir con él
+	var mira := Vector3(pp.x, maxf(pp.y, _heroe_suelo) + lerpf(0.95, 0.34, hundido), pp.z) + izq * 0.24 * hundido
 	# de detrás a delante rodeándolo, no atravesándolo: se interpola el ángulo alrededor del atleta
 	var a0 := cam.global_position - mira
 	var a1 := desde - mira
