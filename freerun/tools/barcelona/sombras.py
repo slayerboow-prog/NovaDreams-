@@ -3,7 +3,7 @@ R: cuánto sol llega al suelo · G: hasta qué altura sobre el suelo llega la so
 uso: sombras.py carpeta_del_barrio huellas.json"""
 import os, sys, json, gzip, glob, math, numpy as np
 from PIL import Image, ImageDraw, ImageFilter
-A, HU = sys.argv[1].rstrip('/')+'/', sys.argv[2]; N = 1536; SOL = np.array((.652, .44, -.758)); SOL /= np.linalg.norm(SOL)
+A, HU = sys.argv[1].rstrip('/')+'/', sys.argv[2]; N = 1536; SOL = np.array((.368, .743, .559) if __import__('os').environ.get('CARACTER') == 'costa' else (.652, .44, -.758)); SOL /= np.linalg.norm(SOL)
 m = json.load(gzip.open(A+'distrito.json.gz')); x0, z0, LAD = m['mapa']; BQ = [int(q) for q in sys.argv[3].split(',')] if len(sys.argv) > 3 else None
 if BQ:      # ciudad grande: un bloque de 256 m con 24 de margen, calculado con 150 m más alrededor (las sombras de fuera también caen dentro)
     LB, MG, CX = m['sector_m']*m['por_bloque'], m['margen_mapa'], 150.0; T_ = np.load(sys.argv[4]); mapa0 = (x0, z0, LAD); x0, z0, LAD = BQ[0]*LB-MG-CX, BQ[1]*LB-MG-CX, LB+2*(MG+CX); N = round(1536*LAD/(LB+2*MG))
@@ -24,7 +24,7 @@ for f in _fs:
         i, j = int((z-z0)/px), int((x-x0)/px)
         if min(a, c) < .25 or not (0 <= i < N and 0 <= j < N) or y-b/2 > G[i, j]+2.4 or y+b/2 < G[i, j]+.35: continue
         co, s = math.cos(g), math.sin(g); L.append((y+b/2, [P(x+u*co*a/2+w*s*c/2, z-u*s*a/2+w*co*c/2) for u, w in ((-1, -1), (1, -1), (1, 1), (-1, 1))], []))
-    for n, alt, ra in (('platano', 6.0, 3.0), ('palmera', 7.6, 2.0), ('naranjo', 2.2, 1.0)): arb += [(e[0], e[2], alt*e[4], ra*e[4]) for e in d['piezas'].get(n, [])]
+    for n, alt, ra in (('platano', 6.0, 3.0), ('palmera', 7.6, 2.0), ('naranjo', 2.2, 1.0), ('pino', 6.4, 2.6)): arb += [(e[0], e[2], alt*e[4], ra*e[4]) for e in d['piezas'].get(n, [])]
 for y, r, hu in sorted(L, key=lambda q: q[0]):
     if len(r) > 2: dr.polygon(r, fill=float(y))
 H = np.maximum(np.array(im), G)

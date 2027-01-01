@@ -5,6 +5,7 @@
 - Relieve: **MDT02 © Instituto Geográfico Nacional de España**, CC BY 4.0 — https://www.ign.es
 - Perfil de montañas del horizonte: Terrain Tiles (AWS Open Data; Mapzen/Tilezen y sus fuentes) — https://registry.opendata.aws/terrain-tiles/
 - Texturas, cielos y algunos modelos: **Poly Haven**, CC0 — https://polyhaven.com
+- Torrevieja (en preparación): plantas y alturas del **Catastro** (INSPIRE), ortofoto **PNOA** y relieve **MDT02** del **IGN** (CC BY 4.0). En las calas son reales la planta de la roca, las alturas y las escaleras; el grano de la roca y la profundidad del mar son estimados.
 La base de datos adaptada (`tools/barcelona/datos` y los ficheros que salen de ella) sigue siendo ODbL.
 
 ## Qué es real y qué no
@@ -296,3 +297,45 @@ Regla del usuario: casetas, balcones, cornisas, tendederos, barras y demás agar
 
 - Los seis barrios grandes no tienen preajuste: `empaqueta.gd` hace un paquete principal y uno por bloque de 256 m, que `BcnBloques` baja jugando. El detalle va en `.scn.br`.
 
+
+## Ripollet, Cerdanyola y Montcada (2026.12.31-b)
+- Son la parte central de cada pueblo, no el término entero: Ripollet va de 41.4945 a 41.5005 N y de 2.1535 a 2.1615 E.
+- **Real:** planta y altura de los edificios (OpenStreetMap y láser del ICGC), calles y desniveles, y los bancos, semáforos, pilones y hileras de árboles que figuran en OpenStreetMap.
+- **Medido:** aquí no hay inventario municipal de árboles; `arboles_foto.py` los saca de la foto aérea y el láser, junto con el tipo de suelo (tierra, hierba, pavimento). Se le escapan algunos.
+- **Inventado:** el dibujo de las fachadas, sus colores y los rótulos, con el estilo del generador. También los elementos de parkour, puestos solo en parques y plazas reales.
+- `mueve_salida.py` pone la salida en una plaza abierta; `junta_barrios.py` rehace bocas, tapiados y botines de todos los barrios.
+- Comprobado jugando: ambiente, alcantarillas, botines, bocas de metro de los diez barrios. Trepando desde la calle se llega arriba en 7 de 11 fachadas probadas en Ripollet, 13 de 16 en Cerdanyola y 18 de 20 en Montcada.
+
+## Fachadas medidas (Torrevieja y Ripollet, en preparación, sin publicar)
+- El Catastro tiene un servicio libre con una foto de la fachada de casi cada edificio. `fachadas_baja.py` las baja de una en una y `fachadas_color.py` mide el color de la pared y el segundo color; el juego usa esos números en cada edificio.
+- **Las fotos no se suben al proyecto ni se pegan en las paredes:** salen personas y matrículas. Solo se guardan los colores.
+- Las fotos tienen años: un edificio pintado o derribado después saldrá como estaba entonces.
+- No se usa Google Street View: sus condiciones no permiten sacar de ahí modelos o mapas.
+- Sigue siendo estimado: el dibujo exacto de ventanas, balcones y rótulos de cada fachada.
+
+## Montjuïc a medida (en curso, sin publicar)
+- `palau.py`: Palau Nacional entero. Reales: planta (OpenStreetMap) y sitio y altura de cuerpos, torres y cúpulas (láser ICGC, CC BY 4.0). Estimado: reparto de ventanas, columnas y adornos, mirando fotos libres de Wikimedia Commons (no se guardan en el repositorio). También los estanques y cascadas.
+- `fira.py`: palacios de la Exposición de 1929 y monumento de Plaça d'Espanya, con el mismo criterio.
+- `vista.py`: lo que se ve alrededor de la zona, a su sitio y tamaño: relieve (IGN), color (foto aérea ICGC), copas (láser) y edificios de fuera (OpenStreetMap). No se pisa. Se activa con la variable `VISTA`.
+- `COLOR=1`: pavimento con el color de la foto aérea.
+- El cielo de día estaba girado media vuelta respecto a la luz: corregido en `bcn_run.gd` para todos los mapas.
+
+## Torrevieja · Los Locos: primera revisión independiente (1-1-2027)
+Puerta 1: pasa. Puerta 2: **rechazado** (notas de 4 a 7; hace falta un 8 en todo). Pendiente, por orden: orilla y arena con detalle, lejanía sin cajas repetidas, color de cubiertas de la foto aérea, modelos de coche, toldos con grosor, más gente y bañistas, comprobar los muros de piedra, comercios y terrazas. Ya corregido: coches fuera de la calzada, lunas celestes.
+
+### Los Locos: segunda revisión independiente
+Puerta 1: pasa, muy justa en móvil (319 de 320 órdenes, 698 de 700 mil triángulos). Puerta 2: **rechazado** (notas de 4 a 7). Ya corregido desde la primera: aceras leídas en las fotos de fachada, bordillo, arena y huellas, color de tejados, toldos, muretes con reja, sombrillas. Pendiente, por orden: aligerar; banda gris del horizonte; final de la playa tras el espigón; orilla (espuma, arena mojada, transparencia); chalés con teja, celosía y balaustrada; fachadas repetidas de lejos; edificio hueco; coches; gente en bañador y toallas; sombras demasiado oscuras.
+
+### Aceras de Barcelona, revisadas con las fotos de fachada del Catastro
+Muestra mirada: 70 fotos en casco antiguo, Eixample, Sagrada Família, Fabra i Puig y Plaça d'Espanya, y 60 o más en Arc de Triomf (solo para mirar; no se guardan en el proyecto).
+- Panot gris claro y cálido, no azulado. De día el suelo va seco.
+- Callejones del casco: losa de piedra de pared a pared (`aceras_bcn.py`, según el pavimento de OpenStreetMap). El tamaño de la losa, 62 x 40 cm, es estimado.
+- Passeig de Gràcia: hexágono de Gaudí en gris neutro. Alcorque cuadrado de tierra. Bordillo de granito claro de 27 cm (sale al regenerar cada barrio).
+- Ripollet: el Catastro no da ninguna foto de fachada válida (160 pedidas); su acera sigue sin comprobar.
+
+## Publicación 2027.01.01-a
+
+- **Faltaban archivos en la web desde antes de esta versión**: `bocas.json` (bocas de metro) y `botines.json` no iban en ningún paquete, así que en el navegador no había ni metro entre barrios ni cofres. En local sí, porque allí el archivo está suelto. Ya van en `barcelona_comun_*`, y la publicación se para si faltan.
+- Regla: lo que lee el juego con `FileAccess` o por nombre hay que añadirlo a `export_presets.cfg` (o a `preajustes.py`) y probarlo con la web exportada, no solo en local.
+- Torrevieja no va en esta versión: ningún mapa suyo ha pasado las dos puertas de `CALIDAD_MAPAS.md`.
+- Atascos conocidos en bordillos, iguales que en la versión anterior: Sagrada Família 1 de 40 y Cerdanyola 2 de 40. En el centro, 1 de 40 (sin comparar).

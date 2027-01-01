@@ -18,7 +18,7 @@ const LEJOS_DE_SALIDA := 25.0
 static var semilla := -1                        # las pruebas fijan el sorteo; -1 = al azar
 static var todas := false                       # las pruebas las ponen todas
 const PREMIO_TODAS := 500
-const BARRIOS := ["centro", "sagrada_f", "eix", "arc", "mj", "fabra", "forum"]
+const BARRIOS := ["centro", "sagrada_f", "eix", "arc", "mj", "fabra", "forum", "ripollet", "cerdanyola", "montcada"]
 
 var run: BcnRun
 var donde := ""

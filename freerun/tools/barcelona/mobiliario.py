@@ -10,7 +10,8 @@ def suelo(x,z):
     return float(H[j,i]*(1-a)*(1-b)+H[j,i+1]*a*(1-b)+H[j+1,i]*(1-a)*b+H[j+1,i+1]*a*b)
 def xz(la,lo): e,n=(lo-CLO)*KX,(la-CLA)*KY; return np.array([e*C-n*Sn,-(e*Sn+n*C)])
 FUERA={'cubo','armario','jardinera','pizarra','vapor','mesa','silla','sombrilla'}
-bk=A+'/antes_mob'; os.makedirs(bk,exist_ok=True); D={}; MOL={}; est=collections.Counter()
+bk=os.environ.get('BK') or A+'/antes_mob'; os.makedirs(bk,exist_ok=True); D={}; MOL={}; est=collections.Counter()
+SAL={(round(q[0],2),round(q[1],2)) for q in json.loads(gzip.open(A+'/distrito.json.gz').read()).get('a_mano',[])}      # sitio medido en la foto: se queda
 for f in glob.glob(A+'/s_*_*.json'):
     n=os.path.basename(f)
     if not os.path.exists(bk+'/'+n): shutil.copy(f,bk+'/'+n)
@@ -18,7 +19,7 @@ for f in glob.glob(A+'/s_*_*.json'):
     for k in FUERA&set(d['piezas']):
         ok=[]
         for p in d['piezas'][k]:
-            if abs(p[1]-suelo(p[0],p[2]))>1.2 or (k in('mesa','silla') and OC.contains(Point(p[0],p[2]))): ok.append(p); continue
+            if (round(p[0],2),round(p[2],2)) in SAL or abs(p[1]-suelo(p[0],p[2]))>1.2 or (k in('mesa','silla') and OC.contains(Point(p[0],p[2]))): ok.append(p); continue
             est['fuera: '+k]+=1; q.add((round(p[0],2),round(p[2],2)))
             if k in('mesa','silla','sombrilla') and k not in MOL:
                 c=[c for c in d['cajas'] if abs(c[1]-p[0])<.02 and abs(c[3]-p[2])<.02]

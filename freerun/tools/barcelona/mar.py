@@ -24,10 +24,21 @@ def prepara(D):
                         if cars[i].contains(p): voto[i] += L*sg
         ag = [f for f, v in zip(cars, voto) if v > 0]
     AG = unary_union([p.buffer(0) for p in ag+dar]).intersection(Z)
+    import cala; AG = cala.orilla(D, AG)
     pue = [p for e in D.E if e.get('tags', {}).get('man_made') == 'bridge' for p in D.polys(e)]
     if pue: AG = AG.difference(unary_union(pue).buffer(0))       # los puentes (Rambla de Mar) son suelo firme
     s.agua = D.xz(AG).buffer(-.05).buffer(.05); s.arena = D.xz(unary_union([p.buffer(0) for e in D.E if e.get('tags', {}).get('natural') in ('beach', 'sand') for p in D.polys(e)])).buffer(0); s.hay = s.agua.area > 400
     if not s.hay: return s
+    if not s.arena.is_empty:      # entre la playa dibujada en el mapa y el agua no hay acera: los primeros 5 m son arena mojada y el resto, mar (la espuma engaña a la foto)
+        fir = [v_.buffer(0) for e in D.E if 'building' in e.get('tags', {}) or e.get('tags', {}).get('man_made') in ('pier', 'breakwater', 'groyne') for v_ in D.polys(e)]+[LineString([D.plano(p['lat'], p['lon']) for p in e['geometry']]).buffer(2) for e in D.E if e['type'] == 'way' and ('highway' in e.get('tags', {}) or e.get('tags', {}).get('man_made') in ('pier', 'breakwater', 'groyne')) and len(e.get('geometry') or []) > 1]
+        fir = D.xz(unary_union(fir)).buffer(0); zz = D.xz(Z); hue = zz.difference(s.agua).difference(s.arena.buffer(.3)).intersection(s.arena.buffer(55)).difference(fir.buffer(3)); xs = []; hondo = s.agua.buffer(-6)
+        for p in D.piezas(hue, 1.0) if not hondo.is_empty else []:
+            x0, z0, x1, z1 = p.bounds
+            for i in range(int(x0//3), int(x1//3)+1):
+                for k in range(int(z0//3), int(z1//3)+1):
+                    q = box(i*3, k*3, i*3+3, k*3+3); c = q.centroid
+                    if p.intersects(q) and s.agua.distance(c) < 45 and hondo.distance(c) < fir.distance(c) and hondo.distance(c) < 60: xs.append(q)
+        if xs: ga = unary_union(xs).buffer(1.6).buffer(-1.6).intersection(hue); mo = ga.intersection(s.arena.buffer(5.0)); s.agua = unary_union([s.agua, ga.difference(mo)]).buffer(.6).buffer(-.6).difference(s.arena); s.arena = unary_union([s.arena, mo]).buffer(.6).buffer(-.6).difference(s.agua); print('orilla corregida m2: arena', round(mo.area), 'mar', round(ga.area-mo.area))
     from scipy import ndimage as ndi
     A = D.A; jj, ii = np.meshgrid(np.arange(A.shape[1]), np.arange(A.shape[0])); lo = D.tp[3]+(jj+.5)*D.sc[0]; la = D.tp[4]-(ii+.5)*D.sc[1]
     e, n = (lo-D.CLO)*D.KX, (la-D.CLA)*D.KY; x, z = e*D.COSG-n*D.SENG, -(e*D.SENG+n*D.COSG); M = s.agua.buffer(1.2); shapely.prepare(M); w = shapely.contains_xy(M, x.ravel(), z.ravel()).reshape(A.shape)
@@ -61,7 +72,7 @@ def monta(D, s):
         for q in celdas(OR, 8.0): pieza('real', 'base', 'arena', q, lambda x, z: np.maximum(baja(x, z), NIV-FONDO))
     for q in celdas(AG.difference(OR), C): pieza('real', 'base', 'arena', q, fon, (.45,.55,.55))
     if not ori.is_empty:      # rompiente: una franja de espuma pegada a la arena y otra ola más adentro
-        for r0, r1 in ((0, .55), (3.2, 3.6)): pieza('ambiente', 'base', 'blanco', AG.intersection(ori.buffer(r1).difference(ori.buffer(r0))) if r0 else AG.intersection(ori.buffer(r1)), lambda x, z: np.full(len(x), NIV+.03), choca=False)
+        for r0, r1 in ((0, 2.2),): pieza('ambiente', 'base', 'espuma', AG.intersection(ori.buffer(r1).difference(ori.buffer(r0))) if r0 else AG.intersection(ori.buffer(r1)), lambda x, z: np.full(len(x), NIV+.03), choca=False)
     # lámina: dentro de la zona, lo que es agua; fuera, sigue recta hasta el horizonte por donde el mar toca el borde
     FK = ('f', 'f'); lam = [AG.buffer(.06)]; xa, za, xb, zb = hz.bounds; R = 3000.0; cont = AG.buffer(.5)
     lados = [((xa, za), (xb, za), (0, -1)), ((xb, za), (xb, zb), (1, 0)), ((xb, zb), (xa, zb), (0, 1)), ((xa, zb), (xa, za), (-1, 0))]
@@ -78,8 +89,9 @@ def monta(D, s):
     for i, ns in toca.items():
         if len(ns) == 2: lam.append(Polygon([P[i], P[i]+ns[0]*R, P[i]+(ns[0]+ns[1])*R, P[i]+ns[1]*R]).convex_hull)
     s.lamina = unary_union([shapely.set_precision(g, .01) for g in lam]); pieza('real', 'base', 'aigua', s.lamina, lambda x, z: np.full(len(x), NIV), choca=False, k=FK)
-    # muros de muelle donde la orilla no es playa
-    bor = []
+    # muros de muelle donde la orilla no es playa; en costa abierta, además, escollera y roca por la que se puede trepar y salir del agua
+    bor = []; CAR = getattr(D, 'CAR', ''); rr = np.random.default_rng(5); import costa as COSTA, random; RN_ = random.Random(6)
+    mue = unary_union([g for e in D.E if e.get('tags', {}).get('man_made') in ('pier', 'quay') or e.get('tags', {}).get('leisure') == 'marina' for g in ([D.xz(q).buffer(9) for q in D.polys(e)] if e['type'] != 'node' and (e['type'] == 'relation' or e['geometry'][0] == e['geometry'][-1]) else [D.xz(LineString([D.plano(p['lat'], p['lon']) for p in e['geometry']])).buffer(9)] if e['type'] == 'way' else [])]) if CAR == 'costa' else Polygon()
     for q in piezas(AG, 5):
         for r in D.anillos(q):
             for a, b in zip(r[:-1], r[1:]):
@@ -89,8 +101,13 @@ def monta(D, s):
                     A_, B_ = a+(b-a)*k/m, a+(b-a)*(k+1)/m; c = (A_+B_)/2; u = (b-a)/L0; n = np.array([u[1], -u[0]]); n = n if AG.contains(Point(c+n*.2)) else -n
                     if not hz.buffer(-.1).contains(Point(c)) or D.OCB.distance(Point(c)) < .1: continue
                     pla = PL.contains(Point(c)); ya, yb = (float(suelo(*w)) for w in (A_, B_))
-                    if pla: continue
-                    muro('real', A_, B_, NIV-FONDO, NIV-FONDO, ya, yb, n, 'piedra', (.74,.72,.68)); est['metros de muelle'] += int(round(L0/m)); bor.append((c, n, min(ya, yb), u))
+                    if pla or getattr(s, 'roca', None) is not None and s.roca.distance(Point(c)) < 1.5: continue
+                    muro('real', A_, B_, NIV-FONDO, NIV-FONDO, ya, yb, n, 'piedra', (.90,.80,.66) if CAR == 'costa' else (.74,.72,.68))
+                    if CAR == 'costa' and mue.distance(Point(c)) > 0:
+                        al = max(.5, min(ya, yb)-NIV)
+                        for f_ in range(3):
+                            for t_ in np.arange(.5, L0/m, 1.7-.2*f_): r_ = float(rr.uniform(.75, 1.3)); w_ = A_+u*(t_+rr.uniform(-.3, .3))+n*(.35+f_*1.25+rr.uniform(-.2, .3)); h_ = al*(1.02-.42*f_)+rr.uniform(-.25, .2); COSTA.roca(D, float(w_[0]), float(w_[1]), NIV-1.2, r_, 1.3+max(.15, float(h_)), RN_); est['rocas de la orilla'] += 1
+                    est['metros de muelle'] += int(round(L0/m)); bor.append((c, n, min(ya, yb), u))
     # pantalanes: tablas a 85 cm del agua
     pan = []
     for e in D.E:
@@ -111,6 +128,7 @@ def monta(D, s):
     # para salir del agua andando: rampas de varada cada ~45 m (añadidas)
     ram = []; ocu = []
     for c, n, y, u in bor:
+        if getattr(s, 'roca', None) is not None and s.roca.distance(Point(c)) < 6: continue      # en la roca se sale por la repisa
         L = max(5.0, (y-NIV+2.2)*1.9)
         if y-NIV > 6 or any(math.dist(c, w) < 45 for w in ram) or not lib.contains(LineString([c+n*.6, c+n*(L+.5)]).buffer(1.8, cap_style='flat')) or not zona.contains(Point(c+n*L)) or D.OCB.distance(Point(c-n*2)) < 2: continue
         t = np.array([-n[1], n[0]]); i0, i1 = c-n*.3, c+n*L; ks = sec(*c); V = [(i0[0]+t[0]*w, y+.02, i0[1]+t[1]*w) for w in (-1.7, 1.7)]+[(i1[0]+t[0]*w, NIV-2.2, i1[1]+t[1]*w) for w in (1.7, -1.7)]; VB = [(q[0], q[1]-1.2, q[2]) for q in V]
@@ -140,4 +158,5 @@ def monta(D, s):
     s.lib = lib; s.celda = 2.5
     from PIL import Image
     nx, nz = int((x1-x0)/2.5), int((z1-z0)/2.5); X, Z = np.meshgrid(x0+(np.arange(nx)+.5)*2.5, z0+(np.arange(nz)+.5)*2.5); M = s.lamina.buffer(.2); shapely.prepare(M)
-    Image.fromarray((shapely.contains_xy(M, X.ravel(), Z.ravel()).reshape(nz, nx)*255).astype(np.uint8)).save(D.OUT+'/mapa_mar.png'); s.red = [round(x0, 3), round(z0, 3), 2.5]
+    _mm = shapely.contains_xy(M, X.ravel(), Z.ravel()).reshape(nz, nx); _ab = _mm if getattr(s, 'roca', None) is None or s.roca.is_empty else _mm | shapely.contains_xy(s.roca.buffer(3), X.ravel(), Z.ravel()).reshape(nz, nx)
+    Image.fromarray((np.dstack([_mm, _ab, _mm])*255).astype(np.uint8)).save(D.OUT+'/mapa_mar.png'); s.red = [round(x0, 3), round(z0, 3), 2.5]

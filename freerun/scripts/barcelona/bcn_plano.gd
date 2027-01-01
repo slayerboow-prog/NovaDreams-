@@ -1,6 +1,6 @@
 class_name BcnPlano
 extends CanvasLayer
-## El plano del metro: los siete barrios con su foto. Para el juego mientras está abierto (así los mandos táctiles no se quedan los toques).
+## El plano del metro: todos los barrios con su foto, en dos filas. Para el juego mientras está abierto (así los mandos táctiles no se quedan los toques).
 
 signal elegido(barrio: String)
 signal cerrado
@@ -27,7 +27,7 @@ func _ready() -> void:
 	_c.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_c)
 	_c.draw.connect(_pinta)
-	for b: String in BcnTapiados.BARRIOS:
+	for b: String in BcnBocas.destinos(_aqui):
 		var bt := _boton()
 		bt.disabled = b == _aqui
 		bt.set_meta("barrio", b)
@@ -66,26 +66,30 @@ func _coloca() -> void:
 	var s := _c.size
 	var m := maxf(s.x * 0.045, 24.0)
 	var hueco := s.x * 0.011
-	var an := (s.x - m * 2.0 - hueco * 6.0) / 7.0
-	var al := minf(an * 1.38, s.y * 0.52)
-	for i in 7:
-		_botones[i].position = Vector2(m + i * (an + hueco), s.y * 0.27)
+	var n := _botones.size() - 1
+	var fila := ceili(n / 2.0)
+	var al := s.y * 0.29                       # dos filas: caben y el dedo acierta también en el móvil
+	var an := minf((s.x - m * 2.0 - hueco * (fila - 1)) / fila, al * 1.35)
+	for i in n:
+		_botones[i].position = Vector2(m + (i % fila) * (an + hueco), s.y * (0.235 if i < fila else 0.575))
 		_botones[i].size = Vector2(an, al)
 		_botones[i].queue_redraw()
-	_botones[7].size = Vector2(maxf(s.x * 0.16, 130.0), maxf(s.y * 0.105, 44.0))
-	_botones[7].position = Vector2(m, s.y - _botones[7].size.y - s.y * 0.05)
+	_botones[n].size = Vector2(maxf(s.x * 0.16, 130.0), maxf(s.y * 0.095, 40.0))
+	_botones[n].position = Vector2(s.x - m - _botones[n].size.x, s.y * 0.05)
 	_c.queue_redraw()
 
 func _pinta() -> void:
 	var s := _c.size
 	_c.draw_rect(Rect2(Vector2.ZERO, s), Color(KitUI.INK, 0.90))
-	KitUI.titulo(_c, Vector2(maxf(s.x * 0.045, 24.0), s.y * 0.045), "BARCELONA\nELIGE BARRIO", int(s.y * 0.075), s.x * 0.6)
-	var y := s.y * 0.235                       # la línea del metro que une los siete
-	var a := _botones[0].position.x + _botones[0].size.x * 0.5
-	var b := _botones[6].position.x + _botones[6].size.x * 0.5
-	_c.draw_line(Vector2(a, y), Vector2(b, y), Color(KitUI.YEL, 0.75), maxf(s.y * 0.006, 2.0))
-	for i in 7:
-		var q := Vector2(_botones[i].position.x + _botones[i].size.x * 0.5, y)
+	KitUI.titulo(_c, Vector2(maxf(s.x * 0.045, 24.0), s.y * 0.045), BcnBocas.ciudad(_aqui) + "\nELIGE BARRIO", int(s.y * 0.075), s.x * 0.6)
+	var n := _botones.size() - 1
+	var fila := ceili(n / 2.0)
+	for f in 2:                                # la línea del metro que une cada fila
+		var u := mini((f + 1) * fila, n) - 1
+		var y := _botones[f * fila].position.y - s.y * 0.022
+		_c.draw_line(Vector2(_botones[f * fila].position.x + _botones[0].size.x * 0.5, y), Vector2(_botones[u].position.x + _botones[0].size.x * 0.5, y), Color(KitUI.YEL, 0.75), maxf(s.y * 0.006, 2.0))
+	for i in n:
+		var q := Vector2(_botones[i].position.x + _botones[i].size.x * 0.5, _botones[i].position.y - s.y * 0.022)
 		var aqui: bool = _botones[i].disabled
 		_c.draw_circle(q, s.y * 0.016, KitUI.YEL if aqui else KitUI.WHITE)
 		_c.draw_circle(q, s.y * 0.009, KitUI.INK)
@@ -100,7 +104,7 @@ func _tarjeta(b: Button) -> void:
 		var r := s / k
 		b.draw_texture_rect_region(f, Rect2(Vector2.ZERO, s), Rect2((ts - r) * 0.5, r), Color(1, 1, 1) if not b.disabled else Color(0.38, 0.40, 0.45))
 	b.draw_rect(Rect2(0, s.y * 0.76, s.x, s.y * 0.24), Color(KitUI.INK, 0.82))
-	var nom := String(BcnBocas.NOMBRES[b.get_meta("barrio")]).to_upper()
+	var nom := BcnBocas.nombre(b.get_meta("barrio")).to_upper()
 	var fs := int(s.y * 0.085)
 	while fs > 9 and KitUI.tw(nom, fs) > s.x - 12.0:
 		fs -= 1

@@ -13,6 +13,7 @@ var fases := {}                          # lo que ha tardado cada fase (ms), par
 var _titulo := ""
 var _nota := "Levantando el barrio"
 var _tex: Texture2D
+var _ciudad := "BARCELONA"
 var _c: Control
 var _visto := 0.0
 var _consejo := 0
@@ -23,7 +24,8 @@ static func entra(g: Node, donde: String, titulo: String, foto: Texture2D = null
 		return null
 	var p := BcnCarga.new()
 	viva = p
-	p._titulo = titulo if titulo != "BARCELONA" else String(BcnBocas.NOMBRES.get(donde, titulo)).to_upper()
+	p._titulo = titulo if titulo not in ["BARCELONA", "TORREVIEJA"] else BcnBocas.nombre(donde).to_upper()
+	p._ciudad = BcnBocas.ciudad(donde)
 	p._tex = foto
 	g.get_tree().root.add_child(p)
 	for i in 3:                            # que se vea antes de que empiece lo pesado
@@ -68,7 +70,7 @@ func _pinta() -> void:
 		_c.draw_rect(Rect2(Vector2.ZERO, s), Color(KitUI.INK, 0.52))
 	var x := maxf(s.x * 0.07, 40.0)
 	var an := s.x - x * 2.0
-	KitUI.titulo(_c, Vector2(x, s.y * 0.60), "BARCELONA\n" + _titulo.trim_prefix("BARCELONA · "), int(52 * u), an * 0.8)
+	KitUI.titulo(_c, Vector2(x, s.y * 0.60), _ciudad + "\n" + _titulo.trim_prefix(_ciudad + " · "), int(52 * u), an * 0.8)
 	var y := s.y - maxf(78.0 * u, 46.0)
 	_c.draw_rect(Rect2(x, y, an, 2.0 * u), Color(1, 1, 1, 0.16))
 	_c.draw_rect(Rect2(x, y, an * _visto, 2.0 * u), KitUI.YEL)

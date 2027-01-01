@@ -52,7 +52,27 @@ func _ready() -> void:
 			r.distrito.reparte(o, true)
 			await fr(2)
 			var techo := p.sensor.ray(o + Vector3.UP * 30.0, o - Vector3.UP * 3.0)
-			if not techo.is_empty() and (techo.position as Vector3).y > o.y: o.y = (techo.position as Vector3).y + 0.2      # un tejado inclinado o una caseta encima
+			# un tendedero o el balcón del vecino por encima no quitan la azotea de debajo; dentro de una caseta (pared en los cuatro lados) sí se sube a su techo
+			var lados := 0
+			var pegado := false
+			for k in 4:
+				if not p.sensor.ray(o + Vector3.FORWARD.rotated(Vector3.UP, k * PI / 2.0) * 3.0, o).is_empty(): lados += 1
+				pegado = pegado or not p.sensor.ray(o, o + Vector3.FORWARD.rotated(Vector3.UP, k * PI / 2.0) * 0.45).is_empty()
+			var libre_aqui := lados < 4 and not pegado and p.sensor.ray(o, o + Vector3.UP * 1.5).is_empty() and not p.sensor.ray(o, o - Vector3.UP * 0.9).is_empty()
+			if techo.is_empty() or (techo.position as Vector3).y < float(a[1]) - 0.5:      # el hueco de la escalera por la que se sale a la azotea (hay peldaño a menos de una planta): se prueba al lado. Sin peldaño es un agujero, y falla
+				var peldano := false
+				for k in 9:
+					var q := o + (Vector3.FORWARD.rotated(Vector3.UP, k * PI / 4.0) * 0.8 if k < 8 else Vector3.ZERO)
+					var h := p.sensor.ray(q, q - Vector3.UP * 3.0)
+					peldano = peldano or not h.is_empty() and (h.position as Vector3).y < float(a[1]) - 0.5
+				if peldano:
+					for k in 8:
+						var q := o + Vector3.FORWARD.rotated(Vector3.UP, k * PI / 4.0) * 2.4
+						if not p.sensor.ray(q + Vector3.UP * 0.4, q - Vector3.UP * 0.5).is_empty() and p.sensor.ray(q + Vector3.UP * 0.4, q + Vector3.UP * 1.9).is_empty():
+							o = q
+							libre_aqui = true
+							break
+			if not libre_aqui and not techo.is_empty() and (techo.position as Vector3).y > o.y: o.y = (techo.position as Vector3).y + 0.2      # un tejado inclinado o una caseta encima
 			await pon(r, o, Vector3.FORWARD)
 			await fr(25)
 			var y0 := p.global_position.y

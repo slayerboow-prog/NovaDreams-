@@ -28,5 +28,6 @@ for z in sys.argv[1:]:
     import pickle,os
     if os.path.exists(f'/tmp/claude-0/s/230363906054/scratchpad/topo/{z}.pkl'):
         cz=pickle.load(open(f'/tmp/claude-0/s/230363906054/scratchpad/topo/{z}.pkl','rb'))['cz']; shapely.prepare(cz); print(' DENTRO DE CALZADA:')
+        fu=[(k,round(q[0],1),round(q[2],1)) for f in glob.glob(A+z+'/s_*.json') for k,v in json.load(open(f))['piezas'].items() if k in COCHE for q in v if not cz.contains(Point(q[0],q[2]))]; print(' COCHES FUERA DE LA CALZADA',len(fu),fu[:8])
         for k,v in sorted(mal.items(),key=lambda q:-len(q[1]))[:16]: print('   ',k,sum(cz.contains(Point(p[0],p[2])) for p in v),'de',len(v))
         L=shapely.union_all([LineString([(p[0],p[2]) for p in c['p']]) for c in T]); print('  carril fuera de calzada: %.1f %%'%(100*L.difference(cz).length/L.length))

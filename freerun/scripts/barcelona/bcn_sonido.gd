@@ -266,6 +266,8 @@ func _superficie() -> String:
 			if Vector2(z[0] - q.x, z[2] - q.z).length() < 40.0:
 				return "agua" if q.y < float(z[3]) - 0.45 and q.y > float(z[3]) - 2.0 else "tunel"
 		return "tunel"
+	if run.arena and p.is_on_floor() and run.arena.suelo != "":
+		return "arena"
 	if p.is_on_floor() and p.get_floor_normal().y < 0.93:
 		return "teja"
 	for z: Array in run.distrito.man.get("parques", []):
@@ -285,11 +287,14 @@ func _calle(q: Vector3) -> float:
 				var y := g.alto(q + Vector3(cos(TAU * k / 8.0), 0, sin(TAU * k / 8.0)) * r)
 				if y != -INF:
 					return y
-	return float(run.salida[0].y)
+	var m := run.distrito.calle_en(q)      # lejos de cualquier camino (una plaza grande, un parque): lo que dice el mapa de alturas
+	return m if m != -INF else float(run.salida[0].y)
 
 func _situa() -> void:
 	var q := p.global_position
 	altura = q.y - _calle(q)
+	if altura < 0.0 and run.distrito.a_cielo(q):      # al pie de un acantilado o en el mar se está al aire libre, por muy arriba que quede la calle
+		altura = 0.0
 	run.distrito.plantas(q, altura)
 	var arriba := p.sensor.ray(q + Vector3.UP * 2.1, q + Vector3.UP * 9.0)
 	if altura < -2.6:

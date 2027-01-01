@@ -126,9 +126,13 @@ jobs:
             timeout 300 "$HOME/godot" --headless --export-pack "Barcelona ${n%%:*}" "export/web/barcelona_${n##*:}.pck"
             test -s "export/web/barcelona_${n##*:}.pck"
           done
+          # lo que el juego lee de esos paquetes tiene que ir dentro (bocas de metro, botines y ramas de los árboles)
+          for f in comun_movil comun_pc; do for r in bocas.json botines.json tapiados.json tex/ramas.png; do
+            grep -qa "assets/barcelona/$r" "export/web/barcelona_$f.pck" || { echo "falta $r en $f"; exit 1; }
+          done; done
           test -s export/web/sebas_movil.pck && test -s export/web/sebas_pc.pck
           # Los barrios grandes van por bloques de 256 m, que se bajan jugando
-          Z="centro sagrada_f eix arc mj fabra"
+          Z="centro sagrada_f eix arc mj fabra ripollet cerdanyola montcada"
           timeout 600 "$HOME/godot" --headless --script res://tools/barcelona/empaqueta.gd -- export/web $Z
           for z in $Z; do test -s "export/web/barcelona_$z.pck"; done
           du -sm export/web

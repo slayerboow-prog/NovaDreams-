@@ -26,7 +26,7 @@ for nom, forum, movil in NOM:
     base = 'Ruinas movil' if movil else 'Ruinas PC'; a = [b for b in pre if 'name="%s"' % base in b][0]; k0 = int(re.match(r'\[preset\.(\d+)\]', a).group(1))
     a = a.replace('[preset.%d]' % k0, '[preset.%d]' % n).replace('[preset.%d.options]' % k0, '[preset.%d.options]' % n).replace('name="%s"' % base, 'name="%s"' % nom)
     L = lista(forum, movil); a = re.sub(r'(?m)^export_files=.*$', lambda m: 'export_files=PackedStringArray('+', '.join('"%s"' % x for x in L)+')', a)
-    bl = isinstance(forum, tuple); b = 'assets/barcelona/'+('centro/' if bl else forum+'/' if forum else ''); a = re.sub(r'(?m)^include_filter=.*$', 'include_filter="%s"' % ('assets/barcelona/tapiados.json' if forum is None else ','.join('res://'[6:]+x[len(B):].replace('_det.scn', '.bin') for x in BLO[forum[1]]) if bl else b+'gente.bin,'+b+'distrito.json.gz' if forum == 'centro' else b+'s_*.bin,'+b+'gente.bin,'+b+'distrito.json.gz'), a)
+    bl = isinstance(forum, tuple); b = 'assets/barcelona/'+('centro/' if bl else forum+'/' if forum else ''); a = re.sub(r'(?m)^include_filter=.*$', 'include_filter="%s"' % ('assets/barcelona/tapiados.json,assets/barcelona/bocas.json,assets/barcelona/botines.json' if forum is None else ','.join('res://'[6:]+x[len(B):].replace('_det.scn', '.bin') for x in BLO[forum[1]]) if bl else b+'gente.bin,'+b+'distrito.json.gz' if forum == 'centro' else b+'s_*.bin,'+b+'gente.bin,'+b+'distrito.json.gz'), a)
     a = re.sub(r'(?m)^export_path=.*$', 'export_path="export/web/barcelona_%s.pck"' % (('comun_movil' if movil else 'comun_pc') if forum is None else 'centro_%d_%d' % forum[1] if bl else forum or 'gotic'), a)
     out += a.strip('\n')+'\n\n'; n += 1; print(nom, len(L), 'ficheros')
 open(p, 'w').write(out.rstrip('\n')+'\n')

@@ -1,18 +1,30 @@
 class_name BcnBocas
 extends Node3D
-## BOCAS DE METRO: unen los siete barrios. Al entrar en una sale el plano (BcnPlano); se elige barrio y se aparece en la boca de allí.
+## BOCAS DE METRO: unen todos los barrios. Al entrar en una sale el plano (BcnPlano); se elige barrio y se aparece en la boca de allí.
 ## Son pabellones añadidos para jugar, no las bocas reales. Los sitios (bocas.json: x, y, z, giro) los busca
 ## tools/barcelona/busca_tapiados.gd con --bocas. Origen: centro de la entrada, a ras de suelo; +Z mira a la calle.
 
 const FICHERO := "res://assets/barcelona/bocas.json"
 const MEDIDA := Vector3(3.6, 3.1, 3.4)
-const NOMBRES := {"centro": "El centro", "sagrada_f": "Sagrada Família", "eix": "Passeig de Gràcia", "arc": "Arc de Triomf", "mj": "Montjuïc", "fabra": "Fabra i Puig", "forum": "El Fòrum"}
+const NOMBRES := {"centro": "El centro", "sagrada_f": "Sagrada Família", "eix": "Passeig de Gràcia", "arc": "Arc de Triomf", "mj": "Montjuïc", "fabra": "Fabra i Puig", "forum": "El Fòrum", "ripollet": "Ripollet", "cerdanyola": "Cerdanyola", "montcada": "Montcada"}
+## Segundo mapa: Torrevieja y su costa. Allí no hay metro: se viaja en autobús
+const TORREVIEJA := {"cura": "Playa del Cura", "torre": "El puerto", "locos": "Los Locos", "europa": "Plaza de Europa", "acq": "Parque de la Estación", "nac": "Parque de las Naciones", "salinas": "Las Salinas", "siesta": "La Siesta", "mata": "La Mata", "zorra": "Cala de la Zorra", "azul": "Mar Azul", "mosca": "Cala La Mosca", "capitan": "Cala Capitán", "zenia": "La Zenia"}
 
 var run: BcnRun
 var donde := ""
 var bocas: Array[Node3D] = []
 var plano: BcnPlano
 var _lista := true                             # false: hay que salir de la boca antes de que vuelva a abrir el plano
+
+static func ciudad(b: String) -> String:
+	return "TORREVIEJA" if TORREVIEJA.has(b) else "BARCELONA"
+
+static func nombre(b: String) -> String:
+	return String(TORREVIEJA.get(b, NOMBRES.get(b, b)))
+
+## Los sitios a los que se puede ir desde aquí: los de la misma ciudad
+static func destinos(b: String) -> Array:
+	return TORREVIEJA.keys() if TORREVIEJA.has(b) else Array(BcnTapiados.BARRIOS)
 
 static func sitios(barrio: String) -> Array:
 	if not FileAccess.file_exists(FICHERO):
@@ -44,7 +56,7 @@ func anuncia() -> void:
 	var de := d.dot(f)
 	var la := d.dot(Vector3(-f.z, 0, f.x))
 	var lado := "detrás de ti" if de < 0.0 and absf(la) < -de else "a tu derecha" if la > 0.0 else "a tu izquierda"
-	run.game.ui.popup("Metro a %d m, %s · lleva a los otros barrios" % [int(d.length()), lado], KitUI.YEL)
+	run.game.ui.popup("%s a %d m, %s · lleva a los otros barrios" % ["Autobús" if TORREVIEJA.has(donde) else "Metro", int(d.length()), lado], KitUI.YEL)
 
 func _pabellon(n: Node3D) -> void:
 	var a := MEDIDA.x * 0.5
@@ -67,8 +79,8 @@ func _pabellon(n: Node3D) -> void:
 		g.albedo_color = Color(k, k, k * 1.05)
 		g.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		BcnBotines._caja(n, Vector3(0, 0.10 + i * 0.17, -f + t + 0.045), Vector3(2.2 - i * 0.16, 0.05, 0.012), g)
-	_rotulo(n, "METRO", Vector3(0, h - 0.24, 0.065), 0.0045, 72, Color(0.98, 0.80, 0.30), 160.0)
-	_rotulo(n, "TODA BARCELONA", Vector3(0, 1.95, -f + t + 0.06), 0.0035, 56, Color(0.96, 0.94, 0.88), 30.0)
+	_rotulo(n, "AUTOBÚS" if TORREVIEJA.has(donde) else "METRO", Vector3(0, h - 0.24, 0.065), 0.0045, 72, Color(0.98, 0.80, 0.30), 160.0)
+	_rotulo(n, "TODA " + ciudad(donde), Vector3(0, 1.95, -f + t + 0.06), 0.0035, 56, Color(0.96, 0.94, 0.88), 30.0)
 
 func _rotulo(n: Node3D, t: String, pos: Vector3, px: float, tam: int, c: Color, vista: float) -> void:
 	var l := Label3D.new()
