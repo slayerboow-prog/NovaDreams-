@@ -1,6 +1,6 @@
 shader_type spatial;
 // Láminas de la cabeza de la súper nova: pétalos de obsidiana ámbar con los cantos encendidos
-render_mode unshaded, fog_disabled, blend_premul_alpha, cull_disabled, depth_draw_opaque, shadows_disabled;
+render_mode unshaded, fog_disabled, cull_disabled, depth_draw_opaque, shadows_disabled;      // maciza: nada se ve a través
 uniform float fuerza = 1.0;
 uniform sampler2D ruido : filter_linear_mipmap, repeat_enable;
 varying float az;
@@ -25,9 +25,7 @@ void fragment() {
 	float lin = exp(-pow((vs - 0.42 * sin(u * 4.2 + az * 9.0) + 0.10) / max(0.040, fw), 2.0)) * smoothstep(0.02, 0.20, u) * smoothstep(0.95, 0.45, u), lin2 = 0.0;
 	float corre = pow(0.5 + 0.5 * sin(u * 8.0 - TIME * 2.6 + az * 30.0), 4.0);
 	vec3 c = mix(vec3(0.016, 0.006, 0.003), vec3(0.170, 0.062, 0.012), vol * (0.5 + 0.9 * n)) + oro * (fr * 0.22 + raiz * raiz * 0.22 * n + exp(-(1.0 - v) * 7.0) * 0.70) + cal * (canto * (1.25 + 0.7 * corre) + lin * (0.34 + 0.4 * corre) + lin2 * 0.26) + oro * punta * 0.10;
-	float dest = step(abs(az - 0.0), 0.001) + step(abs(az - 0.31), 0.001);
-	c += cal * dest * (exp(-pow((u - 0.17) * 9.0, 2.0)) * exp(-v * v * 9.0) * 0.28 + exp(-pow((u - 0.17) * 18.0, 2.0)) * exp(-v * v * 30.0) * 1.1);
-	float aa = smoothstep(1.0, 1.0 - max(fw * 1.6, 0.04), v);              // el borde se funde: no se ve recortado
-	float a = smoothstep(1.0, 0.72, u) * aa * fuerza;
-	ALBEDO = c * a; ALPHA = a * mix(0.98, 0.55, punta);
+	float dest = 1.0;                                          // todas salen encendidas del ojo
+	c += cal * dest * (exp(-pow((u - 0.05) * 9.0, 2.0)) * exp(-v * v * 9.0) * 0.28 + exp(-pow((u - 0.05) * 16.0, 2.0)) * exp(-v * v * 30.0) * 1.1);
+	ALBEDO = c * fuerza;
 }

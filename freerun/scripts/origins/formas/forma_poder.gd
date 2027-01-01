@@ -205,7 +205,6 @@ func _monta_cuerpo() -> void:
 	_cuerpo.set_surface_override_material(1, _tz)
 	_cuerpo.set_surface_override_material(2, _em)
 	_lm = _mat("lamina"); _lm.set_shader_parameter("ruido", ruido())
-	_lm.next_pass = _mat("lamina_halo")
 	_cabeza = _cuerpo.duplicate() as MeshInstance3D
 	_cabeza.name = "CabezaNova"
 	_cabeza.mesh = load(ruta.replace("cuerpo.res", "cabeza_nova.res"))

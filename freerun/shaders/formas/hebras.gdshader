@@ -30,6 +30,8 @@ float hilo(float f, float n, float fase, float ancho, float pix) {
 	return exp(-d * d / (a * a)) * smoothstep(0.60, 0.20, fw);
 }
 void fragment() {
+	if (c4.w > 5.0) discard;                                   // el casco de la súper nova va limpio: ni hilos ni llamas encima
+
 	float pix = length(dFdx(w)) * 0.7 + length(dFdy(w)) * 0.7;
 	float n1 = texture(ruido, vec2(w.x + w.z, w.y * 0.7) * 1.3 + vec2(capa, -TIME * 0.25)).r, n2 = texture(ruido, vec2(w.x - w.z, w.y) * 2.6 + vec2(-capa, -TIME * 0.4)).r;
 	vec4 c = c4 + (vec4(n1, n2, n2, n1) - 0.5) * vec4(0.55, 0.50, 0.30, 0.60);

@@ -22,19 +22,7 @@ float polvo(vec2 p, float cuantos) {
 	vec2 o = (vec2(h, fract(h * 57.3)) - 0.5) * 0.5;
 	return exp(-dot(f - o, f - o) * 70.0) * step(1.0 - cuantos, fract(h * 91.7));
 }
-// EL CASCO de la súper nova (p = sitio en reposo, metros): visera partida por la cresta nasal, placas y mandíbula en pico
-float seg(vec3 p, vec3 a, vec3 b) { vec3 e = b - a; return length(p - a - e * clamp(dot(p - a, e) / dot(e, e), 0.0, 1.0)); }
-float visera(vec2 p) {
-	vec2 q[5] = vec2[5](vec2(0.0085, 1.8440), vec2(0.0600, 1.8800), vec2(0.0660, 1.8300), vec2(0.0430, 1.7340), vec2(0.0085, 1.6740));
-	float d = 9.0, s = 1.0;
-	for (int i = 0, j = 4; i < 5; j = i, i++) {
-		vec2 e = q[j] - q[i], w2 = p - q[i], b = w2 - e * clamp(dot(w2, e) / dot(e, e), 0.0, 1.0);
-		d = min(d, dot(b, b));
-		bvec3 c = bvec3(p.y >= q[i].y, p.y < q[j].y, e.x * w2.y > e.y * w2.x);
-		if (all(c) || all(not(c))) s = -s;
-	}
-	return s * sqrt(d);
-}
+// LA CABEZA de la súper nova se dibuja por píxel con su sitio en reposo (c4.xyz, metros; c4.w > 5)
 // líneas en los niveles de un campo, con el ancho medido en píxeles y en metros: finas de lejos, nítidas de cerca
 float hilos(float f, float n, float fase, float ancho, float pix) {
 	float x = f * n + fase;
@@ -117,26 +105,23 @@ void fragment() {
 	// la máscara: obsidiana lisa; solo el perfil y un reflejo de ámbar
 	if (c4.w > 5.0) {
 		float casco = smoothstep(7.2, 8.2, c4.w);
-		vec3 h = c4.xyz; float X = abs(h.x), del = smoothstep(0.030, 0.050, h.z);
-		float pw = max(pix, 0.0006);
-		float dv = visera(vec2(X, h.y)), vis = smoothstep(pw, -pw, dv) * del;
-		float lz = exp(-pow(dv / max(0.0013, pw * 1.3), 2.0)) * del;                                   // el marco de la visera
-		float an = 0.0052 + 0.0070 * exp(-pow((h.y - 1.856) / 0.016, 2.0)), cr = smoothstep(pw, -pw, X - an) * step(0.0, h.z);      // la cresta nasal, con punta de lanza en el entrecejo
-		float lc = exp(-pow((X - an) / max(0.0011, pw * 1.2), 2.0)) * step(0.0, h.z), filo_c = exp(-pow(X / max(0.0012, pw), 2.0)) * step(-0.02, h.z);
+		vec3 h = c4.xyz; float X = abs(h.x), del = smoothstep(0.020, 0.060, h.z), pw = max(pix, 0.0006);
 		vec3 m = vec3(X, h.y, h.z);
-		float dj = min(min(seg(m, vec3(0.070, 1.806, -0.055), vec3(0.067, 1.750, -0.008)), seg(m, vec3(0.067, 1.750, -0.008), vec3(0.0395, 1.702, 0.045))), seg(m, vec3(0.040, 1.706, 0.055), vec3(0.002, 1.650, 0.128)));
-		float dp = min(min(seg(m, vec3(0.066, 1.830, 0.062), vec3(0.074, 1.812, 0.000)), seg(m, vec3(0.074, 1.812, 0.000), vec3(0.067, 1.750, -0.008))), min(seg(m, vec3(0.060, 1.880, 0.070), vec3(0.058, 1.938, 0.010)), seg(m, vec3(0.058, 1.938, 0.010), vec3(0.036, 1.962, -0.050))));
-		float lj = exp(-pow(dj / max(0.0022, pw * 1.3), 2.0)), lp = exp(-pow(dp / max(0.0012, pw), 2.0));
-		// metal pulido: el mundo reflejado en franjas, como en una armadura
-		vec3 rw = (INV_VIEW_MATRIX * vec4(refl, 0.0)).xyz; float az = atan(rw.x, rw.z);
-		float cieloR = smoothstep(-0.05, 0.30, rw.y) * (1.0 - smoothstep(0.55, 0.95, rw.y)), vent = smoothstep(0.55, 0.95, sin(az * 3.0 + 0.6)) * smoothstep(-0.2, 0.4, rw.y);
-		vec3 chapa = mix(vec3(0.030, 0.011, 0.005), vec3(0.34, 0.145, 0.034), vol) + vec3(0.80, 0.36, 0.085) * (cieloR * 0.42 + vent * 0.25) + vec3(1.0, 0.80, 0.50) * esp * 0.9 + q1 * pow(fl, 3.0) * 0.5;
-		float hdo = smoothstep(0.003, 0.010, -dv);
-		vec3 cristal = vec3(0.004, 0.002, 0.004) + mix(vec3(0.95, 0.42, 0.09), vec3(0.45, 0.14, 1.0), smoothstep(-0.4, 0.5, rw.x)) * (cieloR * 0.20 + vent * 0.16 * hdo + pow(fl, 2.5) * 0.5 * hdo) + vec3(1.0, 0.92, 0.80) * esp * 1.1 * hdo
-			+ vec3(0.95, 0.40, 0.07) * exp(-abs(dv) * 190.0) * 0.30;
-		vec3 cas = mix(chapa, cristal, vis);
-		cas = mix(cas, chapa * 1.25 + cal * 0.16, cr * (1.0 - vis));
-		cas += clara * (lz * (0.80 + 0.5 * viaje) + lc * 0.65 * del + filo_c * (0.55 + 0.6 * viaje) + lj * 1.0 + lp * 0.45 + canto * 1.2) + vec3(0.85, 0.36, 0.06) * (exp(-dj * 120.0) * 0.30 + exp(-X * 170.0) * 0.20 * step(0.0, h.z));
+		// de la misma carne que el cuerpo: ámbar casi negro, macizo, con la brasa por debajo; la luz le da volumen
+		vec3 cas = mix(vec3(0.014, 0.006, 0.004), vec3(0.205, 0.082, 0.022), pow(vol, 1.25)) * (0.80 + 0.35 * fuego) + vec3(0.95, 0.60, 0.28) * esp * 0.42 + vec3(0.66, 0.26, 0.045) * pow(fl, 3.0) * 0.45;
+		// donde irían los ojos, una rasgadura encendida: de ahí nacen las llamas. Ni nariz ni boca: todo lo demás, liso y cerrado
+		vec3 ra = vec3(0.008, 1.808, 0.131), rb = vec3(0.054, 1.850, 0.104), re = rb - ra; float ru = clamp(dot(m - ra, re) / dot(re, re), 0.0, 1.0), rd = length(m - ra - re * ru);
+		cas += vec3(1.0, 0.80, 0.48) * exp(-pow(rd / (0.0022 + 0.0060 * sin(3.14159 * clamp(ru * 0.85 + 0.12, 0.0, 1.0))), 2.0)) * 1.9 + vec3(0.92, 0.40, 0.07) * exp(-rd * 62.0) * (0.85 + 0.20 * viaje);
+		// reflejo largo y suave, como en una carcasa pulida
+		vec3 rw = (INV_VIEW_MATRIX * vec4(refl, 0.0)).xyz; float bar = smoothstep(0.16, 0.36, rw.y + rw.x * 0.25) * (1.0 - smoothstep(0.40, 0.62, rw.y + rw.x * 0.25));
+		cas += vec3(0.46, 0.215, 0.065) * bar * 0.34;
+		// la línea que la parte por la mitad, de la coronilla a la barbilla, y el filo de la mandíbula
+		float cre = smoothstep(1.636, 1.650, h.y) * smoothstep(1.975, 1.900, h.y) * step(0.0, h.z), tal = clamp((COLOR.g - 0.5) * 2.0, 0.0, 1.0);
+		cas += clara * exp(-pow(X / max(0.0013, pw * 1.2), 2.0)) * cre * (0.70 + 0.40 * viaje) + vec3(0.85, 0.35, 0.06) * exp(-X * 150.0) * cre * 0.34;
+		cas += clara * pow(tal, 2.0) * (0.95 + 0.45 * viaje) + vec3(0.85, 0.35, 0.06) * tal * 0.26;
+		// los filamentos del cuerpo suben por la nuca y las sienes y se deshacen antes de la cara
+		float nuca = 1.0 - smoothstep(-0.02, 0.07, h.z);
+		cas += vec3(1.0, 0.62, 0.24) * red * (0.30 + 0.5 * vol) * (0.15 + 0.85 * nuca) + clara * canto * 1.1;
 		s = mix(s, cas, casco);
 	}
 	vec3 x = mix(mix(a, o, oscura), s, nova);
