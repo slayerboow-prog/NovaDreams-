@@ -50,16 +50,17 @@ func pose(rig: BodyRig, p: Pivote, o: Dictionary) -> Array:
 	var sale := smoothstep(0.62, 1.0, x)
 	# Primero se echa atrás para frenar, con los pies por delante; después se vuelca hacia el rumbo nuevo
 	var frena := smoothstep(0.0, 0.10, x) * (1.0 - smoothstep(lerpf(0.26, 0.40, p.k), lerpf(0.55, 0.68, p.k), x))
-	o.pelvis = Vector3(lerpf(-0.16 - 0.12 * b - 0.10 * sale, -0.10, frena), 0, p.lado * (0.06 * b + 0.16 * frena))
-	o.spine = Vector3(lerpf(-0.10 - 0.24 * b * f, -0.32, frena), giro, p.lado * (-0.10 * b - 0.10 * frena))
-	o.neck = Vector3(lerpf(0.16 + 0.12 * b - 0.30 * sale, 0.10, frena), cab, 0)
+	var corte := 1.0 - p.k      # recorte de ~90°: tronco volcado sobre la cadera, bajo y hacia dentro
+	o.pelvis = Vector3(lerpf(-0.16 - 0.12 * b - 0.10 * sale, -0.10, frena) - 0.14 * corte * b, 0, p.lado * (0.06 * b + 0.16 * frena))
+	o.spine = Vector3(lerpf(-0.10 - 0.24 * b * f, -0.32, frena) - 0.20 * corte * b, giro, p.lado * (-0.10 * b - 0.10 * frena))
+	o.neck = Vector3(lerpf(0.16 + 0.12 * b - 0.30 * sale, 0.10, frena) + 0.26 * corte * b, cab, 0)
 	# Brazos: se abren para equilibrar; al salir, el de fuera delante y el de dentro atrás (contrarios a las piernas)
 	var de := "l" if p.lado > 0.0 else "r"
 	var fu := "r" if p.lado > 0.0 else "l"
 	var sg := {"l": -1.0, "r": 1.0}
 	var abre := 0.16 + lerpf(0.40, 0.80, p.k) * sin(PI * clampf(x * 1.06, 0.0, 1.0))
 	o["shoulder_" + fu] = Vector3(lerpf(lerpf(-0.25, 0.20, smoothstep(0.1, 0.6, x)), 1.12, sale), 0, sg[fu] * abre)
-	o["shoulder_" + de] = Vector3(lerpf(lerpf(0.20, -0.35, smoothstep(0.0, 0.5, x)), -1.25, sale), 0, sg[de] * abre * 0.9)
+	o["shoulder_" + de] = Vector3(lerpf(lerpf(0.20, -0.35, smoothstep(0.0, 0.5, x)), lerpf(-0.62, -1.25, p.k), sale), 0, sg[de] * lerpf(abre * 0.9, maxf(abre * 0.9, 0.42), sale))      # codo atrás junto a la cadera: el hombro no llega por encima de la espalda
 	o["elbow_" + fu] = Vector3(lerpf(lerpf(1.35, 1.10, b), 1.75, sale), 0, 0)
 	o["elbow_" + de] = Vector3(lerpf(lerpf(1.35, 1.00, b), 1.60, sale), 0, 0)
 	for s in ["l", "r"]:                      # base de las piernas: luego mandan los apoyos
@@ -69,11 +70,11 @@ func pose(rig: BodyRig, p: Pivote, o: Dictionary) -> Array:
 	var ac := p.acel(t)
 	var hacia := rig.global_basis.orthonormalized().inverse() * ac
 	hacia.y = 0.0
-	var inc := minf(ac.length() / 9.81 * lerpf(0.17, 0.22, frena), lerpf(0.46, 0.56, frena)) * smoothstep(0.0, 0.13, x) * (1.0 - 0.35 * sale)
+	var inc := minf(ac.length() / 9.81 * lerpf(0.17, 0.22, frena) * (1.0 + 0.25 * corte), lerpf(0.46, 0.56, frena)) * smoothstep(0.0, 0.13, x) * (1.0 - 0.35 * sale)
 	var til := Basis()
 	if hacia.length() > 0.1:
 		til = Basis(Vector3.UP.cross(hacia.normalized()).normalized(), inc)
-	return [lerpf(0.33, 0.25, p.k) * b * f * (1.0 - 0.10 * frena) * (1.0 - 0.45 * smoothstep(0.66, 1.0, x)) + 0.05 * x, til]          # frenando, piernas casi estiradas: baja al clavar
+	return [lerpf(0.42, 0.25, p.k) * b * f * (1.0 - 0.10 * frena) * (1.0 - 0.45 * smoothstep(0.66, 1.0, x)) + 0.05 * x, til]          # frenando, piernas casi estiradas: baja al clavar
 
 ## DERRAPE en cinco tiempos que se funden: clava el pie de fuera y resbala abierto (`abre`), la mano baja, se comprime mirando ya a
 ## la salida (`carga`) y se dispara (`sale`). Todo se mide con la velocidad y el ángulo de verdad (Pivote.hondo).

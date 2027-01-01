@@ -106,9 +106,13 @@ func _process(_dt: float) -> void:
 ## Las dos suelas arañan el suelo mientras el cuerpo sigue yéndose por inercia: el polvo sale hacia donde va la marcha.
 func _derrapa() -> void:
 	var pi := player.pivote
-	var va := pi.activo and pi.derrape and pi.t > 0.12 and pi.t < pi.ts and player.velocity.length() > 1.5 and player.is_on_floor()
+	var suelo := pi.activo and player.velocity.length() > 1.5 and player.is_on_floor()
 	for s: String in _roce:
 		var q: CPUParticles3D = _roce[s]
+		var va := suelo and pi.derrape and pi.t > 0.12 and pi.t < pi.ts
+		if suelo and not pi.derrape and s == ("r" if pi.lado > 0.0 else "l"):      # recorte: muerde el suelo el pie de fuera al clavarse
+			var cl: float = pi.pies.fuera[0][0]
+			va = pi.t > cl and pi.t < cl + 0.14
 		if va:
 			var pie: Vector3 = _rig.plants.get("f" + s, _rig.limb_end("f" + s))
 			q.global_position = Vector3(pie.x, player.global_position.y + 0.06, pie.z)

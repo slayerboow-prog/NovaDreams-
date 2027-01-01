@@ -155,11 +155,11 @@ func _planta() -> void:
 	solape = dur - t3
 	var para := origen + d0 * v0 * tb * 0.5
 	var p1 := sitio(t1) + d0 * 0.36 - fuera * 0.10
-	var p2 := (para + d0 * 0.25 + d1 * 0.02).lerp(sitio(tb) + d0 * 0.27 + fuera * 0.05, k)
+	var p2 := (para + d0 * 0.46 - d1 * 0.06).lerp(sitio(tb) + d0 * 0.27 + fuera * 0.05, k)
 	var p3 := sitio(t3) + d1 * lerpf(0.36, 0.30, k) + d1.cross(Vector3.UP) * -lado * 0.09
 	if uno:
 		t2 = 0.085
-		p2 = sitio(t2) + d0 * 0.42 + fuera * 0.04 * k
+		p2 = sitio(t2) + d0 * lerpf(0.54, 0.42, k) + fuera * 0.04 * k
 	pies = {
 		"dentro": [[t1, maxf(ts + 0.02, t2 + 0.02), p1, ang * 0.16], [t3, INF, p3, ang * 0.97]],
 		"fuera": [[t2, dur - lerpf(0.12, 0.095, k), p2, ang * lerpf(0.42, 0.5, k)]]}
@@ -198,9 +198,9 @@ func _s(x: float, a: float, b: float) -> float:
 	return smoothstep(a, b, x / dur)
 
 ## La mirada va primero, luego la cadera y al final los hombros
-func cadera(x: float) -> float: return ang * (smoothstep(0.0, tb * GIRA_EN, x) if derrape else _s(x, 0.08, 0.90))
-func hombros(x: float) -> float: return ang * (smoothstep(-0.02, tb * (GIRA_EN - 0.04), x) if derrape else _s(x, 0.24, 1.04))
-func mirada(x: float) -> float: return ang * (smoothstep(-0.05, tb * (GIRA_EN - 0.18), x) if derrape else _s(x, -0.10, 0.62))
+func cadera(x: float) -> float: return ang * (smoothstep(0.0, tb * GIRA_EN, x) if derrape else _s(x, lerpf(0.0, 0.08, k), lerpf(0.60, 0.90, k)))      # en el recorte la cadera gira pronto: la pierna que frena queda al costado y no por delante, como sentado
+func hombros(x: float) -> float: return ang * (smoothstep(-0.02, tb * (GIRA_EN - 0.04), x) if derrape else _s(x, lerpf(0.08, 0.24, k), lerpf(0.72, 1.04, k)))
+func mirada(x: float) -> float: return ang * (smoothstep(-0.05, tb * (GIRA_EN - 0.18), x) if derrape else _s(x, -0.10, lerpf(0.46, 0.62, k)))
 
 func rumbo(x: float) -> Vector3:
 	return d0.rotated(Vector3.UP, cadera(x))
