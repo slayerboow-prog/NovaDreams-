@@ -221,6 +221,7 @@ func _run_all() -> void:
 	await t_wrist_reset()
 	await t_candado()
 	await t_kong_recepcion()
+	await t_rodillas()
 	await t_giro_camara()
 	t_cara_musculos()
 	await t_air_control()
@@ -2016,7 +2017,7 @@ func t_flow() -> void:
 	await run(func(i, f):
 		player.flow_boost = 1.0
 		i.move = Vector2(0, 1); i.sprint = true
-		st.max = maxf(st.max, player.speed()), 120)
+		if f > 45: st.max = maxf(st.max, player.speed()), 120)      # pasado el empujón de salida: aquí se mide la carrera
 	player.flow_boost = 0.0
 	check("Flow en juego: sprint +6 % como máximo", st.max > player.t.sprint_speed * 1.03 and st.max < player.t.sprint_speed * 1.08, "vel %.2f" % st.max)
 	# El juego conecta el flow: un vault real lo sube
@@ -5887,6 +5888,26 @@ func _move_case(pos: Vector3, face: Vector3, drive: Callable, frames_max := 320)
 	st["q"] = landings.map(func(l): return l.quality)
 	st["pos"] = player.global_position
 	return st
+
+## Las rodillas solo doblan hacia delante: salida desde parado, carrera, media vuelta con dash y otra vez a correr.
+func t_rodillas() -> void:
+	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
+	var sk: Skeleton3D = game.rig.human.skeleton
+	var o := func(b: String) -> Vector3: return sk.get_bone_global_pose(sk.find_bone(b)).origin
+	var st := {"peor": 180.0, "f": 0, "giro": false, "dash": 0.0}
+	await run(func(i, f):
+		i.move = Vector2(0, 1 if f < 85 else -1); i.sprint = true
+		player.camera_yaw = 0.0
+		if player.pivote.activo: st.giro = true
+		if f < 40: st.dash = maxf(st.dash, player.speed())
+		var der: Vector3 = (o.call("thigh_r") - o.call("thigh_l")).normalized()
+		for z in ["l", "r"]:
+			var mu: Vector3 = o.call("calf_" + z) - o.call("thigh_" + z)
+			var es: Vector3 = o.call("foot_" + z) - o.call("calf_" + z)
+			var g := rad_to_deg(atan2(-mu.cross(es).dot(der), mu.dot(es)))
+			if g < st.peor: st.peor = g; st.f = f, 190)
+	check("Rodillas: nunca doblan al revés al salir, correr y dar la media vuelta (la peor, %.0f° en el fotograma %d)" % [st.peor, st.f], st.giro and st.peor > -5.0, "")
+	check("Salida desde parado: empujón por encima de la carrera (%.1f m/s)" % st.dash, st.dash > player.t.sprint_speed * 1.05 and st.dash < 8.5, "")
 
 ## Kong con mortal atrás: recibe en cuclillas con las dos palmas en el suelo cerca de un segundo, sin sentarse (la cadera no llega
 ## al suelo) y se levanta andando, sin despegar los pies.

@@ -73,7 +73,7 @@ func pose(rig: BodyRig, p: Pivote, o: Dictionary) -> Array:
 	var til := Basis()
 	if hacia.length() > 0.1:
 		til = Basis(Vector3.UP.cross(hacia.normalized()).normalized(), inc)
-	return [lerpf(0.27, 0.25, p.k) * b * f * (1.0 - 0.10 * frena) * (1.0 - 0.45 * smoothstep(0.66, 1.0, x)) + 0.05 * x, til]          # frenando, piernas casi estiradas: baja al clavar
+	return [lerpf(0.33, 0.25, p.k) * b * f * (1.0 - 0.10 * frena) * (1.0 - 0.45 * smoothstep(0.66, 1.0, x)) + 0.05 * x, til]          # frenando, piernas casi estiradas: baja al clavar
 
 ## DERRAPE en cinco tiempos que se funden: clava el pie de fuera y resbala abierto (`abre`), la mano baja, se comprime mirando ya a
 ## la salida (`carga`) y se dispara (`sale`). Todo se mide con la velocidad y el ángulo de verdad (Pivote.hondo).
@@ -193,7 +193,7 @@ func _pies_derrape(rig: BodyRig, p: Pivote, t: float) -> void:
 		if rig.human:
 			rig.human.media_planta[s] = smoothstep(0.0, 0.2, emp) if pisa or (t > p.ts and s == de) else 0.0
 			rig.human.pie_clava[s] = [rig.plants[c] + Vector3.UP * (PIE_MALLA - BodyRig.SOLE), clava]
-			rig.human.pie_rumbo[s] = [p.d0.rotated(Vector3.UP, rum + (0.10 if s == "l" else -0.10)), 1.0]
+			rig.human.pie_rumbo[s] = [p.d0.rotated(Vector3.UP, rum + (0.10 if s == "l" else -0.10)), smoothstep(0.0, 0.10, t)]      # entra poco a poco: el pie que venía arriba se torcía de golpe
 	# la mano de dentro se apoya por delante y al lado, donde de verdad hay suelo, y resbala con él; en giros abiertos no baja
 	var w := smoothstep(p.tb * 0.24, p.tb * 0.42, t) * (1.0 - smoothstep(p.ts + 0.02, p.ts + 0.13, t)) * smoothstep(0.35, 0.75, p.hondo)
 	if w > 0.0 and rig.human:
@@ -289,7 +289,7 @@ func pies(rig: BodyRig, p: Pivote) -> void:
 		if rig.human:
 			rig.human.media_planta[s] = emp if pisa else 0.0
 			rig.human.pie_clava[s] = [rig.plants[c] + Vector3.UP * (PIE_MALLA - BodyRig.SOLE), 1.0 if pisa else clava]
-			rig.human.pie_rumbo[s] = [p.d0.rotated(Vector3.UP, rum + (0.10 if s == "l" else -0.10)), 1.0]
+			rig.human.pie_rumbo[s] = [p.d0.rotated(Vector3.UP, rum + (0.10 if s == "l" else -0.10)), smoothstep(0.0, 0.10, t)]
 
 ## Al terminar, la carrera sigue por el pie que acaba de pisar
 func entrega(rig: BodyRig, p: Pivote) -> void:
@@ -310,6 +310,7 @@ func entrega(rig: BodyRig, p: Pivote) -> void:
 	rig._fase_pisa(de, hace)
 	if not p.derrape and rig.human:      # el brazo contrario al pie que pisa va delante
 		rig.human.braceo = {"l": 1.0, "r": -1.0} if de == "r" else {"l": -1.0, "r": 1.0}
-		rig._brazo_suave = 0.35
+		rig._brazo_suave = 0.36
+		rig.human.limit_t = 0.36
 	rig._tronco_m = lerpf(9.0, 0.0, p.k)
 	rig._sale_bajo = SALE_BAJO * lerpf(0.55, 1.0, p.hondo) if p.derrape else 0.0

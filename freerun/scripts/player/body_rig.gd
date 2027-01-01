@@ -1439,6 +1439,8 @@ var _parado_q := 0.0
 const ESPRINT_IZQ := 0.90      # punto de la zancada de captura con la pierna izquierda más adelantada
 var _capa_sigue := false
 var _quieto := 0.0             # s que lleva parado: cruzar la velocidad cero en una media vuelta no es salir de parado
+var _apoyo_s := "l"
+var _apoyo_p := Vector3.ZERO
 var _de_parado := 0.0          # s que quedan de la salida desde parado
 var _capa_n := 0
 func _capa_caida(st: int) -> void:
@@ -1455,9 +1457,16 @@ func _capa_caida(st: int) -> void:
 		if player.speed() < 0.35: _de_parado = 0.0
 		elif corre_ya and _quieto > 0.12 and _de_parado == 0.0 and player.speed() < 2.0 and human.zanc_w <= 0.0:
 			_de_parado = 0.45
+			_apoyo_s = "l" if (human.punta("l") - human.punta("r")).dot(player.facing) > 0.0 else "r"
+			var skp := human.skeleton
+			_apoyo_p = (skp.global_transform * skp.get_bone_global_pose(skp.find_bone("foot_" + _apoyo_s))).origin
+			if player.dash_t > 0.0: _zanc_gr = 1.0
 			_fase_pisa("l" if (human.punta("l") - human.punta("r")).dot(player.facing) > 0.0 else "r", 0.05)
 		if _de_parado > 0.0:
 			_de_parado = maxf(_de_parado - dt, 0.001)
+			var ya := 0.45 - _de_parado
+			if player.dash_t > 0.0: _sale_bajo = maxf(_sale_bajo, 0.15 * _smooth(ya / 0.10))      # sale agachado y sube poco a poco
+			if ya < 0.20: human.pie_clava[_apoyo_s] = [_apoyo_p, 1.0 - _smooth((ya - 0.11) / 0.08)]      # el pie que empuja no se arrastra con el cuerpo
 			if corre_ya: zm = maxf(zm, smoothstep(0.35, 2.4, player.speed()) * smoothstep(0.35, 0.95, _tronco_libre))
 		for x in [human.escalera, human.subida, human.muro]:
 			if x: zm *= 1.0 - float(x.w)
@@ -1550,7 +1559,7 @@ func _capa_caida(st: int) -> void:
 	if st == PlayerController.State.GROUND and human.limit_t > 0.0:
 		human.tope_giro = 0.62
 		if player.pivote.activo and player.pivote.derrape and pivota.tiempo(player.pivote) > player.pivote.ts: human.tope_piernas = 1.2
-		elif not player.pivote.activo: human.tope_piernas = lerpf(1.2, 3.0, clampf(1.0 - human.limit_t / 0.22, 0.0, 1.0))      # se suelta poco a poco: al apagarse de golpe, la pierna recuperaba el retraso en un tirón
+		elif not player.pivote.activo: human.tope_piernas = lerpf(1.2, 3.0, clampf(1.0 - human.limit_t / (0.36 if _brazo_suave > 0.0 else 0.22), 0.0, 1.0))      # se suelta poco a poco: al apagarse de golpe, la pierna recuperaba el retraso en un tirón
 		elif player.pivote.activo and not player.pivote.derrape: human.tope_piernas = 2.0      # el pie llega a su apoyo cuando pisa: frenado, seguía resbalando ya "clavado"
 	human.pasando = _sobre_muro(st)
 	var heroe_de_pie := st == PlayerController.State.SKILL and String(player.skill.get("id", "")) == "heroe" and heroe_t(player.skill) > 0.66
@@ -3820,7 +3829,9 @@ func _air_pose_base(p: Dictionary) -> void:
 	var tr := player.tricks
 	if tr.active:
 		_trick_pose(p, tr)
+		_cae_tras_mortal(p, tr)
 		return
+	_tras = 0.0
 	if player.air_kind == "stride":
 		var tq := player.time_to_ground()
 		var av := clampf(tr.air_time / maxf(tr.air_time + tq, 0.05), 0.0, 1.0)
@@ -3883,6 +3894,39 @@ func _air_pose_base(p: Dictionary) -> void:
 			_apply(p, falling_clip.pose_at(lf), clampf((-vy - 4.0) / 5.0, 0.0, 0.8))
 	_vuelo_vivo(p, tr, ttg)
 	_pre_land(p)
+
+## El giro ha terminado y aún queda caída: el cuerpo no se queda en la pose de recibir, cae vivo (brazos que equilibran, piernas
+## que buscan) y se prepara para la recepción que toque según la altura. La decisión se toma al acabar el giro y ya no se deshace.
+var _tras := 0.0
+func _cae_tras_mortal(p: Dictionary, tr: TrickSystem) -> void:
+	var ttg := player.time_to_ground()
+	# el giro puede acabar justo antes del suelo: cayendo de alto también se encoge y abre los brazos, no llega de pie y tieso
+	var llega := player.velocity.y < -7.0 and ttg < 0.42 and tr.upright_error() < 0.95
+	if not llega and (not tr.all_settled() or not tr.has_rotation() or tr.upright_error() > 0.9):
+		_tras = move_toward(_tras, 0.0, get_process_delta_time() / 0.10)
+	elif _tras > 0.0 or llega or (ttg > 0.34 and player.velocity.y < -1.0):
+		_tras = move_toward(maxf(_tras, 0.001), 1.0, get_process_delta_time() / 0.22)
+	if _tras <= 0.0: return
+	var des := player.takeoff_y - (player.global_position.y + player.velocity.y * ttg - 0.5 * player.t.gravity * ttg * ttg)
+	var alto := Recepciones._s((des - 0.8) / 1.6)
+	var vivo := p.duplicate()
+	if alto < 1.0:
+		if tr.all_settled(): _vuelo_vivo(vivo, tr, ttg)
+		_pre_land(vivo)
+	# de alto: rodillas recogidas y brazos abiertos que corrigen el equilibrio (cada uno a su aire); al final las piernas se alargan
+	# hacia el suelo, una antes que la otra y sin llegar rectas, para que al tocar puedan ceder
+	var e := _smooth((0.26 - ttg) / 0.20)
+	var b1 := sin(tr.air_time * 11.0)
+	var b2 := sin(tr.air_time * 9.0 + 1.7)
+	var k := 1.0 - e
+	_apply(vivo, {"spine": Vector3(-0.34 + 0.08 * e, 0.06 * b1 * k, 0.05 * b2 * k), "neck": Vector3(-0.16, 0, 0),
+		"hip_l": Vector3(lerpf(1.42 + 0.10 * b1, 0.86, e), 0, -0.20), "hip_r": Vector3(lerpf(0.98 - 0.10 * b1, 0.62, e), 0, 0.20),
+		"knee_l": Vector3(lerpf(-1.50, -0.98, e), 0, 0), "knee_r": Vector3(lerpf(-1.38, -0.84, e), 0, 0),
+		"ankle_l": Vector3(lerpf(-0.25, 0.10, e), 0, 0), "ankle_r": Vector3(lerpf(-0.35, 0.10, e), 0, 0),
+		"shoulder_l": Vector3(lerpf(0.85 + 0.38 * b1, 0.55, e), 0, lerpf(-1.42 + 0.18 * b2, -0.95, e)),
+		"shoulder_r": Vector3(lerpf(0.65 - 0.38 * b1, 0.45, e), 0, lerpf(1.36 + 0.18 * b2, 0.95, e)),
+		"elbow_l": Vector3(lerpf(0.45, 0.55, e), 0, 0), "elbow_r": Vector3(lerpf(0.60, 0.55, e), 0, 0)}, alto)
+	_apply(p, vivo, _smooth(_tras))
 
 ## En el aire nadie se queda quieto. Salto de parado hacia delante: los brazos lanzan, las rodillas suben al pecho a mitad
 ## del vuelo y las piernas se abren buscando dónde caer. Caída: los brazos dan vueltas para no volcar y las piernas pedalean,

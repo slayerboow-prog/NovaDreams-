@@ -166,6 +166,10 @@ var patada: RefCounted = preload("res://scripts/player/patada_mortal.gd").new(se
 var empuje: RefCounted = preload("res://scripts/player/empuje_muro.gd").new(self)      # sideflip a esprint que empuja en el muro
 var carrera_mortal := 0.0                # velocidad que traía el mortal antes de la batida
 var arrancada := Arrancada.new(self)    # de parado a correr a tope
+const DASH_SALE := 0.46        # s
+const DASH_MAS := 2.8         # m/s de más en lo mejor del empujón
+var dash_t := 0.0
+var _parado_t := 0.0
 var _sale_t := 0.0            # s que quedan desde que sale de un giro o de una arrancada
 var pivote := Pivote.new(self)          # cambio brusco de dirección en pleno esprint
 var momentum := 0.0                     # carrera acumulada 0..1: el sprint completo se gana corriendo
@@ -760,7 +764,9 @@ func _state_ground(dt: float) -> void:
 	if jump_load <= 0.0 and stun <= 0.0 and is_on_floor() and pivote.viaja(wish, hv, dt): wish = hv.normalized()
 	var mag := wish.length()
 	var spd := hv.length()
+	_parado_t = _parado_t + dt if spd < 0.35 else _parado_t if spd < 1.0 else 0.0
 	if mag <= 0.08:
+		dash_t = 0.0
 		pivote.suelta()
 		arrancada.suelta()
 	if mag > 0.08:
@@ -804,6 +810,17 @@ func _state_ground(dt: float) -> void:
 		# sin arcos; contra una pared solo avanza la parte paralela a ella (no se desliza con toda
 		# la velocidad haciendo semicírculos). La inercia y el giro abierto, solo corriendo.
 		var precise := target_speed <= t.walk_speed + 0.01 and spd < t.walk_speed + 0.6
+		# DASH DE SALIDA: desde parado un empujón lo lleva unos tres metros más deprisa de lo que corre y cae ya en la carrera. No es
+		# otro estado: se puede saltar o girar en cualquier momento, y el suelo no se rompe.
+		if running and stun <= 0.0 and jump_load <= 0.0 and _parado_t > 0.12 and not pivote.activo and absf(facing.signed_angle_to(desired, Vector3.UP)) < 1.2:
+			_parado_t = 0.0
+			# con un obstáculo cerca no se lanza: llega a él con la carrera de siempre, medida para pasarlo
+			var o := global_position + Vector3.UP * 0.35
+			if sensor.ray(o, o + desired * 6.0).is_empty(): dash_t = DASH_SALE
+		if not running: dash_t = 0.0
+		if dash_t > 0.0:
+			dash_t = maxf(dash_t - dt, 0.0)
+			target_speed += DASH_MAS * pow(sin(PI * clampf(1.0 - dash_t / DASH_SALE, 0.0, 1.0)), 2.0)
 		_sale_t = 0.7 if pivote.activo or arrancada.activo else maxf(_sale_t - dt, 0.0)
 		if pivote.activo:
 			hv = pivote.paso(dt, wish)
@@ -835,7 +852,7 @@ func _state_ground(dt: float) -> void:
 			heading = heading.rotated(Vector3.UP, clampf(turn_step, -turn_rate * dt, turn_rate * dt))
 			# Arranque explosivo: acelera mucho al salir y menos cerca de la velocidad máxima.
 			if _sale_t > 0.0 and running: target_speed = maxf(target_speed, spd)      # acaba de dispararse: no pierde lo que ha ganado
-			var acc := t.overspeed_decel
+			var acc := t.overspeed_decel if dash_t <= 0.0 else 22.0
 			if spd < target_speed:
 				acc = lerpf(t.accel_start, t.accel, clampf(spd / t.sprint_speed, 0.0, 1.0))
 				if pivot:
@@ -2204,7 +2221,9 @@ func _state_air(dt: float) -> void:
 	var land_y := _ground_y_at(global_position + horizontal_velocity() * ttg_now)
 	tricks.ground_cap = 2 if (land_y > -INF and takeoff_y - land_y < 2.0 and not buoy_air) else 0
 	tricks.side_yaw = facing.signed_angle_to(side_axis, Vector3.UP) if tricks.style == "side" and side_axis != Vector3.ZERO else 0.0
+	tricks.reserva = clampf((tricks.air_time + ttg_now - 1.0) * 0.8, 0.0, 0.5)
 	ttg_now = caida_l.tick(dt, ttg_now)
+	if caida_l.activa or caida_l.vino: tricks.reserva = 0.0
 	if caida_l.vino:
 		tricks.ground_cap = 0
 	tricks.step(dt, trick_push(), ttg_now, Settings.assist_strength(), t)

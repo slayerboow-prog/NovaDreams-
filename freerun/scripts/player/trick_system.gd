@@ -959,6 +959,8 @@ func twist_quarters() -> int:
 
 ## `push`: 0..1 cuánto se agrupa/empuja el jugador (botón AGRUPAR, dedo en SALTO, joystick
 ## derecho inclinado hacia el giro); negativo = tirar en contra: abrirse y frenar.
+## Cayendo de alto el giro no se reparte hasta el suelo: acaba antes y quedan estos segundos para preparar la recepción.
+var reserva := 0.0
 func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning) -> void:
 	_time_left = time_left
 	if sin_fuerza != 0.0 and active and (dir.pitch != 0 or dir.roll != 0):
@@ -1006,7 +1008,7 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 	if not twist_queue.is_empty() and dir.twist != 0 and settled.twist:
 		_next_twist_segment()
 	var raw_left := time_left
-	time_left = maxf(time_left, 0.25)
+	time_left = maxf(maxf(time_left - reserva, minf(time_left, 0.6)), 0.25)
 	for ax in _new_axes:
 		var period := TAU
 		var lo := t.flip_rate_min
@@ -1070,7 +1072,9 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 			# Tirabuzón pedido de una vez (cork, mortal con giro): la misma velocidad de principio a fin
 			var mio: float = maxf(goal.twist * twist_period - absf(total.twist), 0.0)
 			if _flip_prog() >= (_pronto() if goal.twist * twist_period > TAU * 1.5 else TB_DESDE):
-				var v := minf((mio + TAU * twist_queue.size()) / maxf(raw_left - TB_FIN, dt), TB_MAX * 1.3)
+				var mio_q := raw_left - TB_FIN
+				mio_q = maxf(mio_q - reserva, minf(mio_q, mio / 11.0))
+				var v := minf((mio + TAU * twist_queue.size()) / maxf(mio_q, dt), TB_MAX * 1.3)
 				var da := minf(v * dt, mio)
 				rate.twist = s * v
 				total.twist += s * da
@@ -1148,6 +1152,7 @@ func step(dt: float, push: float, time_left: float, assist: float, t: MoveTuning
 				_mortal_t0 = air_time - dt
 			var falta: float = goal[ax] * TAU - prog
 			var queda := maxf(raw_left - (0.0 if takeoff_detail.contains("Kong") else MORTAL_FIN), dt)      # desde el kong apura hasta el suelo
+			queda = maxf(queda - reserva, minf(queda, falta / 9.0))      # de alto acaba antes, pero nunca a costa de girar como un molinillo
 			var v := minf(_ritmo_mortal(falta, queda, goal[ax]), (22.0 if seguro else APURA * 1.1) if apura or seguro else HUMAN_FLIP_MAX * minf(spin_bonus, 1.1))
 			spotting = falta < TAU * 0.3
 			var da := minf(v * dt, falta)

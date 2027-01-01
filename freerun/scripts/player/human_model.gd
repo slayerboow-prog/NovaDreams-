@@ -1957,6 +1957,15 @@ var pie_clava := {}
 var pivotando := false                 # cambio de dirección: al cargar el pie se inclina antes de que suba el tobillo y la puntera se hundía
 var heroe_sube := false                # levantándose de la clavada: la suela nunca baja del suelo
 var _clavo := {}
+## Una rodilla solo dobla hacia delante. En el suelo (carrera, salida, cambio de dirección) la dirección no se copia de la postura
+## anterior: si la articulación venía retrasada se quedaba doblada al revés, como dislocada.
+func _dobla_bien(rod: Vector3, hacia: Vector3, cad: Vector3, pie: Vector3) -> Vector3:
+	if not pivotando and zanc_w <= 0.0: return rod + hacia * 0.1
+	var der := skeleton.get_bone_global_pose(skeleton.find_bone("thigh_r")).origin - skeleton.get_bone_global_pose(skeleton.find_bone("thigh_l")).origin
+	var fr := der.cross(pie - cad).normalized()
+	var d := hacia.dot(fr)
+	return rod + hacia * 0.1 if d > 0.5 else (cad + pie) * 0.5 + (hacia + fr * (0.5 - d) * 2.0).normalized() * 0.4
+
 func _clava_pies(dt: float) -> void:
 	if choque == null: return
 	for sd: String in ["l", "r"]:
@@ -1971,7 +1980,8 @@ func _clava_pies(dt: float) -> void:
 		var cad := skeleton.get_bone_global_pose(skeleton.find_bone("thigh_" + sd)).origin
 		var rod := skeleton.get_bone_global_pose(skeleton.find_bone("calf_" + sd)).origin
 		var fuera := rod - (cad + pie.origin) * 0.5
-		choque._ik("thigh_" + sd, "calf_" + sd, "foot_" + sd, pie.origin.lerp(meta, c[1]), rod + (fuera.normalized() if fuera.length() > 0.02 else pie.basis.y.normalized()) * 0.1)
+		var fin := pie.origin.lerp(meta, c[1])
+		choque._ik("thigh_" + sd, "calf_" + sd, "foot_" + sd, fin, _dobla_bien(rod, fuera.normalized() if fuera.length() > 0.02 else pie.basis.y.normalized(), cad, fin))
 		skeleton.set_bone_global_pose(fi, Transform3D(pie.basis, skeleton.get_bone_global_pose(fi).origin))
 	pie_clava.clear()
 
@@ -1998,9 +2008,10 @@ func _piernas_vivas(w: float) -> void:
 		if pivotando:      # una rodilla no se cierra del todo: el pie pasa recogido, no pegado a la cadera
 			var corto := sqrt(a * a + b * b - 2.0 * a * b * cos(deg_to_rad(44.0)))
 			if meta.distance_to(cad) < corto: meta = cad + (meta - cad).normalized() * corto
-		if meta.distance_squared_to(pie.origin) < 0.000001: continue
 		var fuera := rod - (cad + pie.origin) * 0.5
-		choque._ik("thigh_" + sd, "calf_" + sd, "foot_" + sd, pie.origin.lerp(meta, w), rod + (fuera.normalized() if fuera.length() > 0.02 else skeleton.get_bone_global_pose(fi).basis.y.normalized()) * 0.1)
+		var mal := pivotando and fuera.length() > 0.02 and _dobla_bien(rod, fuera.normalized(), cad, pie.origin) != rod + fuera.normalized() * 0.1
+		if not mal and meta.distance_squared_to(pie.origin) < 0.000001: continue
+		choque._ik("thigh_" + sd, "calf_" + sd, "foot_" + sd, pie.origin.lerp(meta, w), _dobla_bien(rod, fuera.normalized() if fuera.length() > 0.02 else skeleton.get_bone_global_pose(fi).basis.y.normalized(), cad, pie.origin.lerp(meta, w)))
 		skeleton.set_bone_global_pose(fi, Transform3D(pie.basis, skeleton.get_bone_global_pose(fi).origin))
 		_estira_hueso("foot_" + sd, "ball_" + sd, bm - skeleton.get_bone_global_pose(fi).origin, w)      # la puntera se queda donde pisaba
 
