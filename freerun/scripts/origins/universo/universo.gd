@@ -12,7 +12,7 @@ const MUNDOS := {
 		"piel": [Color("0d2a4a"), Color("2f5a3c"), Color("c9b98a"), Color("7fc4ff")], "nubes": 0.75, "anillo": 0.0,
 		"regiones": ["barcelona"]},
 	"ruinas": {"nombre": "RUINAS OLVIDADAS", "lema": "El planeta de los que se fueron", "sitio": Vector2(0.60, 0.42), "tam": 0.29,
-		"que": "Un desierto rojo alrededor de una ciudad que alguien vació. El agua es lo único que despierta la piedra.",
+		"que": "Una isla verde y partida alrededor de una ciudad que alguien vació. El agua es lo único que despierta la piedra.",
 		"piel": [Color("5a2416"), Color("b25a30"), Color("e8c08a"), Color("ffb36b")], "nubes": 0.18, "anillo": 0.0,
 		"regiones": ["foro", "sala1", "cascada"]},
 	"soles": {"nombre": "DOS SOLES", "lema": "Una calzada que se cae detrás de ti", "sitio": Vector2(0.28, 0.17), "tam": 0.095,
