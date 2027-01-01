@@ -322,3 +322,6 @@ Regla del usuario: casetas, balcones, cornisas, tendederos, barras y demás agar
 
 ## Torrevieja · Los Locos: primera revisión independiente (1-1-2027)
 Puerta 1: pasa. Puerta 2: **rechazado** (notas de 4 a 7; hace falta un 8 en todo). Pendiente, por orden: orilla y arena con detalle, lejanía sin cajas repetidas, color de cubiertas de la foto aérea, modelos de coche, toldos con grosor, más gente y bañistas, comprobar los muros de piedra, comercios y terrazas. Ya corregido: coches fuera de la calzada, lunas celestes.
+
+### Los Locos: segunda revisión independiente
+Puerta 1: pasa, muy justa en móvil (319 de 320 órdenes, 698 de 700 mil triángulos). Puerta 2: **rechazado** (notas de 4 a 7). Ya corregido desde la primera: aceras leídas en las fotos de fachada, bordillo, arena y huellas, color de tejados, toldos, muretes con reja, sombrillas. Pendiente, por orden: aligerar; banda gris del horizonte; final de la playa tras el espigón; orilla (espuma, arena mojada, transparencia); chalés con teja, celosía y balaustrada; fachadas repetidas de lejos; edificio hueco; coches; gente en bañador y toallas; sombras demasiado oscuras.
