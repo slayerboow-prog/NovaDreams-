@@ -21,7 +21,7 @@ tp=STRtree(PO); so=[];sy=[];ref=[]
 for d in D.values():
     for c in d['cajas']:
         if c[0]=='interior' or min(c[4],c[6])<.05 and c[5]<.05: continue
-        u=np.array([math.cos(c[7]),-math.sin(c[7])]); w=np.array([-u[1],u[0]]); m=np.array([c[1],c[3]]); so.append(Polygon([m+u*a*c[4]/2+w*b*c[6]/2 for a,b in((-1,-1),(1,-1),(1,1),(-1,1))])); sy.append((c[2]-c[5]/2,c[2]+c[5]/2)); ref.append(c if c[5]<=.34 and c[6]<=.62 and c[4]>=1.3 and c[0]!='parkour' else None)      # cornisas: se pasan por encima
+        u=np.array([math.cos(c[7]),-math.sin(c[7])]); w=np.array([-u[1],u[0]]); m=np.array([c[1],c[3]]); so.append(Polygon([m+u*a*c[4]/2+w*b*c[6]/2 for a,b in((-1,-1),(1,-1),(1,1),(-1,1))])); sy.append((c[2]-c[5]/2,c[2]+c[5]/2)); ref.append(c if c[5]<=.62 and c[6]<=.62 and c[4]>=.9 and c[0]!='parkour' else None)      # cornisas: se pasan por encima
     for c in d['convexos']: q=np.array(c[1:]).reshape(-1,3); so.append(shapely.MultiPoint(q[:,[0,2]]).convex_hull); sy.append((q[:,1].min(),q[:,1].max())); ref.append(None)
 for d in D.values():
     for r in d['rompibles']: so.append(Point(r[0],r[2]).buffer(max(r[3],.4)/2+.05)); sy.append((r[1],r[1]+max(r[4],1.2))); ref.append(None)
@@ -34,16 +34,23 @@ def estorba(q,n,u,base,top):
     """Lo que tapa el camino: delante de la columna, al pie para arrimarse y arriba para poner los pies en la azotea."""
     return tapa(q,n,u,.06,.30,.40,base+.4,top-.3)*.5+tapa(q,n,u,.32,.95,.45,base+.35,top-.25)+tapa(q,n,u,.12,1.45,.36,base+.33,base+2.3)*1.5+tapa(q,n,u,-1.25,-.42,.36,top+1.15,top+2.7)*1.5
 
+def pisa(q,n,base):
+    """Lo macizo que ocupa el sitio donde habría que ponerse (zócalos, terrazas, cuerpos salientes): se sale de ahí arriba, no de abajo."""
+    for _ in range(3):
+        k=[sy[i][1] for i in ts.query(Point(q+n*.55),predicate='intersects') if sy[i][0]<base+.9 and sy[i][1]>base+.5 and ref[i] is None]
+        if not k: return base
+        base=max(k)
+    return base
 def reparte(a,b,suelo_):
     """Apoyos entre a y b con pasos cortos (0,45-0,78 m, colgado) o largos (1,85-2,5 m, de pie); el primero desde el suelo, de 1,4 a 2,4 m."""
     G=b-a
-    if G<=(2.45 if suelo_ else 2.5): return []
-    for m in (0,1,2):
+    if G<=(2.45 if suelo_ else .85): return []      # desde una repisa estrecha se sigue colgado: no se alcanzan 2,5 m
+    for m in range(0 if suelo_ else 1,6):      # desde una repisa, el primer paso siempre es corto
         for k in range(0,40):
-            if suelo_: lo,hi=1.4+m*.45+k*1.85,2.4+m*.78+k*2.5
-            else: lo,hi=m*.45+k*1.85,m*.78+k*2.5
+            if suelo_: lo,hi=1.4+m*.45+k*1.85,2.4+m*.78+k*2.1
+            else: lo,hi=m*.45+k*1.85,m*.78+k*2.1
             if k+m>0 and lo<=G<=hi:
-                f=(G-lo)/max(hi-lo,1e-6); pa=([1.4+f] if suelo_ else [])+[.45+.33*f]*m+[1.85+.65*f]*k; r=[];y=a
+                f=(G-lo)/max(hi-lo,1e-6); pa=([1.4+f] if suelo_ else [])+[.45+.33*f]*m+[1.85+.25*f]*k; r=[];y=a
                 for q_ in pa[:-1]: y+=q_; r.append(y)
                 return r
     return [a+G/2]
@@ -64,27 +71,29 @@ for i,(p,top) in enumerate(zip(PO,AL)):
                 elif t<top-1.2: base=t; calle=0
                 else: continue
                 if CZ.contains(Point(q+n*.4)): continue
-                e=estorba(q,n,u,base,top); c=e*3+(0 if calle else 6)+min(CZ.distance(Point(f)),25)*.12*calle+max(0,1.3-min(s,L-s))*1.6
+                if calle==0:
+                    base=pisa(q,n,base)
+                    if base>top-1.2: continue
+                e=estorba(q,n,u,base,top); c=e*14+(0 if calle else 6)+min(CZ.distance(Point(f)),25)*.12*calle+max(0,1.3-min(s,L-s))*1.6
                 if mejor is None or c<mejor[0]: mejor=(c,q,n,u,base,calle,e)
     if mejor is None: est['sin pared libre (azotea a ras de la vecina)']+=1; continue
     c,q,n,u,base,calle,e=mejor; est['desde la calle' if calle else 'desde la azotea de al lado']+=1; est['con algo delante']+=e>0; alto=top-base
     yaw=math.atan2(n[0],n[1]); cor=None; nive=[]; g=Polygon([q+u*a+n*b for a,b in((-.5,-.05),(.5,-.05),(.5,.8),(-.5,.8))])
-    for w_ in ts.query(g,predicate='intersects'):      # en la columna, la cornisa vuela 30 cm como mucho (el cuerpo trepa a 41 de la pared); a los lados sigue entera
+    for w_ in ts.query(g,predicate='intersects'):      # en la columna, las molduras quedan casi a ras para el choque (se trepa por delante sin enganchar la cabeza); a los lados y a la vista siguen enteras
         b=ref[w_]
         if b is None or not(base+1.0<b[2]<top+.4): continue
         bu=np.array([math.cos(b[7]),-math.sin(b[7])]); 
         if abs(bu@u)<.95: continue
-        cb=np.array([b[1],b[3]]); co=(cb-q)@n; sale=co+b[6]/2
-        if abs(b[2]+b[5]/2-top)<.12 and sale>.14: cor=True
-        elif sale>.12: nive.append(b[2]+b[5]/2)
-        if sale<=.33 or b[4]<1.3 or id(b) in cort and any(abs((q-p_)@bu)<1.2 for p_ in cort[id(b)]): continue
+        cb=np.array([b[1],b[3]]); co=(cb+bu*((q-cb)@bu)-q)@n      # lo que vuela justo en la columna, aunque la cornisa no sea paralela
+        sale=co+b[6]/2
+        if sale<=.09 or id(b) in cort and any(abs((q-p_)@bu)<1.2 for p_ in cort[id(b)]): continue
         cort.setdefault(id(b),[]).append(q)
         t=(q-cb)@bu; L=b[4]; de=co-b[6]/2; nm=next((k_ for k_ in casa(b) if k_ in D and any(x_ is b for x_ in D[k_]['cajas'])),None)
         if nm is None or abs(t)>L/2+.5: continue
         for a0,a1 in((-L/2,min(t-.55,L/2)),(max(t+.55,-L/2),L/2)):
             if a1-a0>.12: m_=cb+bu*(a0+a1)/2; D[nm]['cajas'].append([b[0],round(float(m_[0]),3),b[2],round(float(m_[1]),3),round(float(a1-a0),3),b[5],b[6],b[7]])
-        a0,a1=max(t-.55,-L/2),min(t+.55,L/2); m_=cb+bu*(a0+a1)/2; m_=m_+n*((de+.30)/2-co); quita.add(id(b))
-        if a1-a0>.1 and .30-de>.04: D[nm]['cajas'].append([b[0],round(float(m_[0]),3),b[2],round(float(m_[1]),3),round(float(a1-a0),3),b[5],round(float(.30-de),3),b[7]])
+        a0,a1=max(t-.55,-L/2),min(t+.55,L/2); m_=cb+bu*(a0+a1)/2; m_=m_+n*((de+.07)/2-co); quita.add(id(b))
+        if a1-a0>.1 and .07-de>.04: D[nm]['cajas'].append([b[0],round(float(m_[0]),3),b[2],round(float(m_[1]),3),round(float(a1-a0),3),b[5],round(float(.07-de),3),b[7]])
         est['cornisas recortadas']+=1
     # alturas de los apoyos: las cornisas que ya hay sirven, y entre ellas se ponen abrazaderas a pasos que el atleta alcanza
     N=[]
@@ -97,9 +106,18 @@ for i,(p,top) in enumerate(zip(PO,AL)):
     else:
         for b_ in N+[fin]:
             ys+=reparte(a,b_,suelo_); a=b_; suelo_=False
-    ys=sorted({round(y,3) for y in ys if y>base+.7})
-    rut.append([round(float(v),2) for v in(q[0],base,q[1],top,n[0],n[1])]+[calle])
-    for y in ys:
+    pe=[sy[k][1] for k in ts.query(Polygon([q+u*a+n*b for a,b in((-.2,-.3),(.2,-.3),(.2,-.04),(-.2,-.04))]),predicate='intersects') if sy[k][0]<top+.35 and top+.5<sy[k][1]<top+1.5]      # el peto de la azotea también hay que pasarlo
+    if pe: ys+=([] if cor else [fin])+reparte(fin,max(pe),False)
+    ys=sorted({round(y,3) for y in ys if y>base+.7}); PT=[(q,y) for y in ys]; q0_=q
+    if e>.6:      # terrazas corridas delante: el tubo sube por fuera de ellas hasta la última y de ahí se sigue por la pared
+        col=Polygon([q+u*a+n*b for a,b in((-.3,.2),(.3,.2),(.3,2.0),(-.3,2.0))]); ob=[k for k in ts.query(col,predicate='intersects') if sy[k][0]>base+1.9 and sy[k][1]<top-.2 and sy[k][1]-sy[k][0]<1.4]
+        if ob:
+            vu=lambda k: max((np.array(v)-q)@n for v in (so[k].intersection(col).exterior.coords if so[k].intersection(col).geom_type=='Polygon' else [q]))
+            D_=max(vu(k) for k in ob); q2=q+n*(D_+.01); ult=max(sy[k][1] for k in ob); los=max([sy[k][1] for k in ob if min((np.array(v)-q)@n for v in so[k].exterior.coords)<.25 and sy[k][1]-sy[k][0]<.35] or [ult-.95])
+            if .35<D_<1.95 and cont.contains(Point(q2+n*.7)) and not CZ.contains(Point(q2+n*.45)) and tapa(q2,n,u,.06,.95,.42,base+.35,ult+1.6)<.05:
+                PT=[(q2,round(y,3)) for y in reparte(base,ult,True)+[ult-.06]]+[(q,round(y,3)) for y in (reparte(los,top-.1,True)+[top-.1] if top-los>1.4 else [])]; q0_=q2; est['por fuera de las terrazas']+=1
+    rut.append([round(float(v),2) for v in(q0_[0],base,q0_[1],top,n[0],n[1])]+[calle])
+    for q,y in PT:
         sa=0.0      # la pared puede salir unos centímetros a esa altura: la abrazadera va por delante
         for k in ts.query(Polygon([q+u*a+n*b for a,b in((-.3,.02),(.3,.02),(.3,.33),(-.3,.33))]),predicate='intersects'):
             if sy[k][0]-.05<y<sy[k][1]+.02:

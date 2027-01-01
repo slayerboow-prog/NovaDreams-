@@ -76,6 +76,17 @@ func _ready() -> void:
 			ap = true
 			break
 	check("se apartan de quien viene corriendo", ap)
+	for a in g.L.duplicate().slice(0, 12):      # si la carrera de antes acabó en choque, unos metros más en otra acera
+		if s.pasos > 3: break
+		if a.modo != "anda" or a.has("ido"): continue
+		var d := Vector3(sin(a.g), 0, cos(a.g))
+		if not g.recto(a.p, a.p + d * 7.0): continue
+		(OriginsRun.active as BcnRun).distrito.reparte(a.p, true)
+		game.place_player_at(a.p + d * 1.2 + Vector3.UP * 0.1, d)
+		p.camera_yaw = atan2(-d.x, -d.z)
+		_it = func(i): i.move = Vector2(0, 1)
+		for k in 110: await get_tree().physics_frame
+		_it = Callable()
 	check("suenan mis pasos", s.pasos > 3, "%d, en %s" % [s.pasos, s.suelo])
 	var m0 := g.miradas
 	g._miran(40.0)

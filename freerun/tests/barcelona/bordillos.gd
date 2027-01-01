@@ -19,6 +19,8 @@ func _ready() -> void:
 	var T: Array = BcnDistrito._json(BcnDistrito.lugar + "trafico.json")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
+	for g: String in OS.get_cmdline_user_args():
+		if g.begins_with("--semilla="): rng.seed = int(g.substr(10))
 	var cruza := 0
 	var atasco := 0
 	var pared := 0
@@ -54,6 +56,6 @@ func _ready() -> void:
 		elif not h.is_empty(): pared += 1
 		else:
 			atasco += 1
-			donde.append([q.snappedf(0.1), snappedf(q.y - y0, 0.01)])
+			donde.append([q.snappedf(0.1), snappedf(q.y - y0, 0.01), PlayerController.STATE_NAMES[p.state], d.snappedf(0.01), range(p.get_slide_collision_count()).map(func(w): return [p.get_slide_collision(w).get_normal().snappedf(0.01), (p.get_slide_collision(w).get_position() - q).snappedf(0.01), str((p.get_slide_collision(w).get_collider() as Node).name)])])
 	print("BORDILLOS %s: %d pasan, %d acaban en algo alto, %d ATASCADOS, subidas %d " % [lu, cruza, pared, atasco, r.escalon.subidos], donde.slice(0, 5))
 	get_tree().quit()

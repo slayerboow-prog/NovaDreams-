@@ -30,6 +30,7 @@ class Vials:
                 elif h == 'footway' and t.get('footway') == 'crossing': s.cruces.append((l, t))
             if t.get('area:highway') == 'traffic_island' or t.get('landuse') == 'traffic_island' or t.get('leisure') == 'garden' or t.get('landuse') == 'grass' or t.get('amenity') == 'fountain' or t.get('natural') == 'water':
                 for p in A.polys(e): islas.append((xz(p).buffer(0), 'agua' if t.get('amenity') == 'fountain' or t.get('natural') == 'water' else 'isla'))
+        if __import__('os').environ.get('CARACTER') == 'costa': s.ensancha()
         U = unary_union([v['l'].buffer(v['w']/2, cap_style='round', join_style='round') for v in s.vias]) if s.vias else Polygon()
         # esquinas: el bordillo dobla en curva; las medianas largas se respetan
         re = [p for p in A.piezas(U.buffer(6.0).buffer(-6.0).difference(U), .2) if p.area < 90]
@@ -76,7 +77,7 @@ class Vials:
             if fach > 1.5 and f.area <= u*3.2+30:       # sin bordillo dibujado a un lado: la acera sale del ancho de la calle entre fachadas (5+10+5 m en una calle tipo del Eixample)
                 c = [CO[i] for i in tc.query(f.buffer(9))]
                 if c:
-                    W = float(np.median([q[1] for q in c])); dos = np.mean([q[2] and q[3] for q in c]) > .5; a = float(np.clip(W*(.25 if dos else .38), .9, 5.0)); g = f.difference(A.OCB.intersection(box(*f.buffer(a+1).bounds)).buffer(a, join_style='mitre')); si.append(g); acera += g.area; continue
+                    W = float(np.median([q[1] for q in c])); dos = np.mean([q[2] and q[3] for q in c]) > .5; a = float(np.clip(W*(.25 if dos else .38), .9, 5.0)); a = min(a, max(.9, 1.7 if W < 15 else W*.2)) if os.environ.get('CARACTER') == 'costa' else a; g = f.difference(A.OCB.intersection(box(*f.buffer(a+1).bounds)).buffer(a, join_style='mitre')); si.append(g); acera += g.area; continue
             if f.area <= u*2.1+12: si.append(f); buenas += f.area
             else: si.append(U.intersection(f)); malas += u
         R = unary_union([shapely.make_valid(p).buffer(.03) for p in si]).buffer(-.03).buffer(.9).buffer(-1.8).buffer(.9)
@@ -215,6 +216,27 @@ class Vials:
                     s.raya(c-d*.45, c+d*.1, .06, dentro=False); s.raya(c+d*.1, c+d*.45+n_*.02, .06, dentro=False); s.est['bicis pintadas'] += 1
             s.est['m de carril bici'] += round(l.length)
 
+    def ensancha(s):
+        """Sin bordillos oficiales: la calzada real va de acera a acera, con sitio para aparcar. Se mide el hueco entre fachadas, se descuentan dos aceras de 1,7 m y se centra la vía."""
+        A = s.A; oc = A.OCB; B = STRtree(list(getattr(oc, 'geoms', [oc]))); G = B.geometries; cu = 0
+        def rayo(m, n):
+            l = LineString([m, m+n*16]); d = [Point(m).distance(l.intersection(G[i])) for i in B.query(l, predicate='intersects')]; return min(d) if d else None
+        for v in s.vias:
+            v['ancha'] = False
+            if v['h'] not in ('residential', 'unclassified', 'living_street', 'tertiary') or v['l'].length < 14: continue
+            l = v['l']; D = []
+            for t in np.arange(5, l.length-4, 6):
+                a, b = (np.array(l.interpolate(t+o).coords[0]) for o in (-.8, .8)); d = (b-a)/max(math.dist(a, b), 1e-6); n = perp(d); r0, r1 = rayo((a+b)/2, n), rayo((a+b)/2, -n)
+                if r0 is not None and r1 is not None: D.append((r0+r1, (r0-r1)/2))
+            k = len(np.arange(5, l.length-4, 6)); W = np.median([q[0] for q in D]) if D else 99
+            if k and len(D) >= .5*k and W < 15:
+                w = float(np.clip(W-3.4, min(v['w'], W-2.2), 9.4)); of = float(np.median([q[1] for q in D]))
+                if abs(of) > .25 and np.std([q[1] for q in D]) < 1.4:
+                    m = shapely.offset_curve(l, float(np.clip(of, -2.2, 2.2)))
+                    if m.geom_type == 'LineString' and m.length > l.length*.8: v['l'] = m if np.dot(np.subtract(m.coords[-1], m.coords[0]), np.subtract(l.coords[-1], l.coords[0])) > 0 else shapely.reverse(m)
+            else: w = max(v['w'], 7.0)      # chalés con jardín: la calle mide unos 7 m en la foto aérea
+            if w > v['w']+.3: v['w'] = w; v['ancha'] = True; cu += 1
+        s.est['calles con el ancho medido entre fachadas'] += cu; print('calles ensanchadas', cu, 'de', len(s.vias))
     def trafico(s):
         """Carriles para los coches que circulan: puntos cada ~4 m por el eje de cada carril y por cuáles se puede seguir."""
         A = s.A; L = []; ini = collections.defaultdict(list); CI_ = s.calz.buffer(-.95).simplify(.1); shapely.prepare(CI_); s.calz_int = CI_
@@ -236,10 +258,10 @@ class Vials:
             if v['h'] == 'service' or v['l'].length < 6 or len(v['nodos']) < 2: continue
             hechos = []
             for sentido in ((1,) if v['uno'] else (1, -1)):
-                l = v['l'] if sentido == 1 else shapely.reverse(v['l']); nn = v['nodos'] if sentido == 1 else v['nodos'][::-1]; n = v['n'] if v['uno'] else max(1, v['n']//2); lw = v['w']/v['n']
+                l = v['l'] if sentido == 1 else shapely.reverse(v['l']); nn = v['nodos'] if sentido == 1 else v['nodos'][::-1]; n = v['n'] if v['uno'] else max(1, v['n']//2); lw = min(v['w']/v['n'], 2.25 if v['n'] == 2 else 2.6) if v.get('ancha') else v['w']/v['n']      # con coches aparcados a los lados se circula por el centro
                 T = np.linspace(0, l.length, max(2, int(l.length/4)+1)); C = np.array([l.interpolate(t).coords[0] for t in T]); D = np.gradient(C, axis=0); D /= np.maximum(np.linalg.norm(D, axis=1), 1e-6)[:, None]; N = np.c_[D[:, 1], -D[:, 0]]      # izquierda
                 for i in range(n):
-                    of = v['w']/2-(i+.5)*lw if v['uno'] else -(i+.5)*lw; P = encarrila(C+N*of, N, v['w'], i, n, v['uno'])
+                    of = ((n-1)/2-i)*lw if v['uno'] else -(i+.5)*lw; P = encarrila(C+N*of, N, v['w'], i, n, v['uno'])
                     if P is None or any(shapely.LineString(P).hausdorff_distance(shapely.LineString(h)) < 1.9 or np.median([np.min(np.linalg.norm(h-q, axis=1)) for q in P]) < 1.7 for h in hechos): s.est['carriles sin calzada'] = s.est.get('carriles sin calzada', 0)+1; continue
                     hechos.append(P); bus = v['uno'] and len(v['bus']) == n and v['bus'][i] == 'designated'
                     para = [round(float(l.project(l.intersection(LineString([m-d*(LL/2+1), m+d*(LL/2+1)])))-4.2), 1) for m, d, LL, sem in s.zc if sem and not l.intersection(LineString([m-d*(LL/2+1), m+d*(LL/2+1)])).is_empty and l.intersection(LineString([m-d*(LL/2+1), m+d*(LL/2+1)])).geom_type == 'Point']

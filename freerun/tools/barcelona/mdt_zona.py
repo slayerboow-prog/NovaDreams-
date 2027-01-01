@@ -15,6 +15,7 @@ def q(p):
     return float('nan')
 P = [(la, lo) for la in LA for lo in LO]
 with cf.ThreadPoolExecutor(4) as x: H = np.array(list(x.map(q, P))).reshape(ny, nx)
+H[H < -50] = np.nan      # mar o sin dato
 print('puntos', H.size, 'sin dato', int(np.isnan(H).sum()), 'mín', np.nanmin(H).round(2), 'máx', np.nanmax(H).round(2))
 if np.isnan(H).any():
     from scipy.interpolate import griddata
