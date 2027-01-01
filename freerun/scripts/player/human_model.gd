@@ -2014,16 +2014,40 @@ var espaldas_suelo := 0.0
 var espaldas_va := Vector3.ZERO      # hacia dónde marcha
 var _esp_pie := {}           # lado -> [tobillo en el mundo, peso]
 var _esp_uno := ""
+var _esp_paso := {}          # el primer paso del otro pie: {s, p (hasta donde ha llegado), w, fin}
+## Donde llega el pie libre, ahí se queda: el cuerpo le pasa por encima y empuja; no vuelve hacia atrás
+func _paso_libre(sd: String, pie: Vector3, bola: Vector3, dt: float) -> void:
+	if _esp_paso.is_empty(): _esp_paso = {"s": sd, "p": bola, "w": 0.0, "fin": false}
+	var va := espaldas_va
+	var cad := (skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("thigh_" + sd))).origin
+	var va_atras := (bola - (_esp_paso.p as Vector3)).dot(va) < 0.0
+	if not va_atras and _esp_paso.w <= 0.0: _esp_paso.p = bola
+	elif va_atras and _esp_paso.w <= 0.0 and not _esp_paso.fin:      # cae bajo su cadera, no delante del otro pie
+		var de_lado := Vector3(cad.x - _esp_paso.p.x, 0.0, cad.z - _esp_paso.p.z)
+		_esp_paso.p += (de_lado - va * de_lado.dot(va)) * 0.8
+	if cad.distance_to(_esp_paso.p) > 0.96 or espaldas_f != 2 and _esp_paso.w <= 0.0: _esp_paso.fin = true
+	_esp_paso.w = move_toward(float(_esp_paso.w), 1.0 if va_atras and not _esp_paso.fin else 0.0, dt / (0.05 if not _esp_paso.fin else 0.1))
+	if _esp_paso.fin and _esp_paso.w <= 0.0:
+		if espaldas_f != 2: _esp_paso = {}
+		return
+	if _esp_paso.w <= 0.0: return
+	var punta := Vector3(bola.x - pie.x, 0.0, bola.z - pie.z)
+	var y := pie.y + clampf(espaldas_suelo - suela_y(sd), -0.6, 0.1)
+	pie_clava[sd] = [Vector3(_esp_paso.p.x - punta.x, y, _esp_paso.p.z - punta.z), _esp_paso.w, punta.normalized()]
+
 func _pies_de_espaldas(dt: float) -> void:
 	if espaldas_f == 0 and _esp_pie.is_empty():
 		_esp_uno = ""
-		return
+		if _esp_paso.is_empty(): return
 	if espaldas_f < 2: _esp_uno = ""
 	elif _esp_uno == "": _esp_uno = "l" if suela_y("l") < suela_y("r") else "r"
 	for sd: String in ["l", "r"]:
 		var fi := skeleton.find_bone("foot_" + sd)
 		var pie := (skeleton.global_transform * skeleton.get_bone_global_pose(fi)).origin
 		var bola := (skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("ball_" + sd))).origin
+		if espaldas_f == 2 and _esp_uno != sd and not _esp_pie.has(sd) or _esp_paso.get("s", "") == sd:
+			_paso_libre(sd, pie, bola, dt)
+			continue
 		if not _esp_pie.has(sd):
 			if espaldas_f != 1: continue
 			var ca0 := (skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("thigh_" + sd))).origin
