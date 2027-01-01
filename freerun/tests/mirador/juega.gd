@@ -53,8 +53,10 @@ func _ready() -> void:
 		get_tree().quit()
 		return
 	_espera = a.has("video")
+	var monedas: int = SaveData.coins
 	game.router.scripted = _maneja
 	while _f < 60 * 60 and not run._hecho and is_instance_valid(d):
+		monedas = SaveData.coins                          # las de los saltos del camino, hasta el paso de antes de la puerta
 		await get_tree().physics_frame
 		_f += 1
 		if a.has("video") and _f > int(a.get("a", 1 << 30)): break
@@ -63,8 +65,18 @@ func _ready() -> void:
 			await _foto(String(a.video), "f_%05d" % _f)
 	if a.has("video"): print("fotogramas ", _f); get_tree().quit(); return
 	check("Se cruza hasta la puerta sin caerse", run._hecho and run.falls == 0, "%.0f s de juego · caídas %d" % [_f / 60.0, run.falls])
+	var tras := SaveData.coins
+	game.router.scripted = Callable()                  # el piloto ya ha llegado
 	for i in 200: await get_tree().physics_frame
 	check("Por la puerta se entra en las Ruinas", OriginsRun.active is RuinasRun)
+	check("…y se puede seguir jugando", game.router.enabled and pl.state == PlayerController.State.GROUND and not get_tree().paused, PlayerController.State.keys()[pl.state])
+	check("La puerta no regala nada", tras == monedas, "%d → %d" % [monedas, tras])
+	# la tarjeta del menú lleva al mismo sitio, y quien ya ha estado no espera la bajada entera
+	(game.ui.find_children("*", "KitMenu", true, false)[0]._ruins_cb() as Callable).call()
+	for i in 240:
+		if OriginsRun.active is MiradorRun: break
+		await get_tree().physics_frame
+	check("Desde el menú también se llega por aquí, con la bajada corta", OriginsRun.active is MiradorRun and ((OriginsRun.active as MiradorRun).act as DimMirador)._t > 4.0)
 	print("bien, %d · mal, %d" % [bien, mal])
 	get_tree().quit()
 

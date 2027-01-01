@@ -87,7 +87,7 @@ func _ready() -> void:
 	_lam.show_behind_parent = true
 	_lam.visible = false
 	add_child(_lam)
-	mundo = "ruinas" if OriginsRun.active is RuinasRun or OriginsRun.active is CascadaRun else "tierra"
+	mundo = "ruinas" if OriginsRun.active is RuinasRun or OriginsRun.active is CascadaRun or OriginsRun.active is MiradorRun else "tierra"
 	if not game.in_menu and not game.paused:
 		_mia = true
 		game.paused = true

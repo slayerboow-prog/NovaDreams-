@@ -156,7 +156,7 @@ func _luz() -> void:
 
 ## La llegada: se baja desde el arco, se ve la isla entera y la cámara se queda detrás del atleta
 const LLEGA := 7.0
-var _t := 0.0
+var _t := LLEGA - 2.5 if bool(SaltoRun.hecho_de(MiradorRun.REG_M).get("done", false)) else 0.0      # quien ya ha estado ve solo el final
 func _llegada(dt: float, run: SaltoRun) -> void:
 	_t += dt
 	var x := clampf(_t / LLEGA, 0.0, 1.0)

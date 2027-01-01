@@ -30,23 +30,32 @@ func _capitulo() -> Array:
 func _abre_mision(_con_rotulo: bool) -> void:
 	pass
 
-func _premio() -> Vector2i:
-	return Vector2i(50, 80)
-
-func _despedida() -> Array:
-	return ["", ""]
-
-func _vuelve_a_la_ciudad() -> bool:
-	return false
+## Es una entrada, no una misión: al cruzar la puerta no hay rótulo ni premio, se está dentro
+func _acaba() -> void:
+	_hecho = true
+	SaveData.records[REG_M] = {"done": true}
+	SaveData.save()
 
 static func entrar(g: Node) -> SaltoRun:
 	return SaltoRun.empieza(g, MiradorRun.new())
 
-var _sale := 0.0
+var _pasa := false
 func tick(dt: float) -> void:
 	super.tick(dt)
-	if _hecho and is_instance_valid(root):
-		_sale += dt
-		if _sale > 0.4:
-			_sale = -1e9
-			_fade(func() -> void: RuinasRun.entrar.call_deferred(game))
+	if _hecho and not _pasa and is_instance_valid(root):
+		_pasa = true
+		_cruza_puerta()
+
+## El cartel tapa los segundos que tardan en levantarse las Ruinas
+func _cruza_puerta() -> void:
+	var g := game
+	var ok: bool = await RuinasPaquete.traer(g.ui)
+	if active != self: return                          # se ha ido a otro sitio mientras tanto
+	if ok:
+		RuinasRun.entrar(g)
+		return
+	g.ui.popup("No se han podido descargar las Ruinas. Revisa la conexión y vuelve a intentarlo.", HudEstilo.ORO)
+	_hecho = false
+	_pasa = false
+	_fin_t = -1.0
+	_go(_control(act.controles.size() - 1))

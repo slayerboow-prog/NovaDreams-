@@ -123,6 +123,14 @@ func _ready() -> void:
 		var en_bcn := OriginsRun.active is BcnRun
 		await Universo.viaja(game, "ruinas")
 		for i in 20: await get_tree().physics_frame
+		# se llega por el mirador; allí el mapa ya dice que se está en las Ruinas
+		var por_mirador := OriginsRun.active is MiradorRun and Universo.pega("ruinas") != ""
+		if por_mirador: game.player.global_position = (OriginsRun.active as MiradorRun).act.marca() + Vector3.DOWN * 1.2
+		for i in 240:
+			if OriginsRun.active is RuinasRun: break
+			await get_tree().physics_frame
+		for i in 20: await get_tree().physics_frame
+		if v == 0: check("Al viajar a las Ruinas se llega por el mirador, y por la puerta se entra", por_mirador and OriginsRun.active is RuinasRun)
 		obj.append(int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)))
 		mem.append(int(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0))
 		sueltos.append(int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)))

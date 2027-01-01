@@ -106,7 +106,7 @@ static func progreso(m: String) -> float:
 static func pega(m: String) -> String:
 	if m in ["soles", "hielo"]:
 		return "Solo se llega cayendo por un portal"
-	if m == "ruinas" and OriginsRun.active is RuinasRun:
+	if m == "ruinas" and (OriginsRun.active is RuinasRun or OriginsRun.active is MiradorRun):
 		return "Estás aquí"
 	if m == "tierra" and OriginsRun.active is BcnRun:
 		return "Estás aquí"
@@ -123,7 +123,7 @@ static func viaja(g: Node, m: String) -> bool:
 		"ruinas":
 			Companero.suelta()
 			if await RuinasPaquete.traer(g.ui):
-				RuinasRun.entrar(g)
+				MiradorRun.entrar(g)                       # se llega por la cornisa: de ahí, por la puerta, a las Ruinas
 				ok = true
 			else:
 				g.ui.popup("No se han podido descargar las Ruinas. Revisa la conexión y vuelve a intentarlo.", HudEstilo.ORO)

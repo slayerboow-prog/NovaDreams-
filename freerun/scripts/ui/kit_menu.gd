@@ -263,7 +263,7 @@ func _ruins_cb() -> Callable:
 		if not await RuinasPaquete.traer(self):
 			ui.popup("No se han podido descargar las Ruinas. Revisa la conexión y vuelve a intentarlo.", KitUI.YEL)
 			return
-		RuinasRun.entrar(ui.game)
+		MiradorRun.entrar(ui.game)
 
 func _origins_cb(i: int) -> Callable:
 	return func():
