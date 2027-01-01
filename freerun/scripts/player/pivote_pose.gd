@@ -289,7 +289,7 @@ func pies(rig: BodyRig, p: Pivote) -> void:
 		if rig.human:
 			rig.human.media_planta[s] = emp if pisa else 0.0
 			rig.human.pie_clava[s] = [rig.plants[c] + Vector3.UP * (PIE_MALLA - BodyRig.SOLE), 1.0 if pisa else clava]
-			rig.human.pie_rumbo[s] = [p.d0.rotated(Vector3.UP, rum + (0.10 if s == "l" else -0.10)), smoothstep(0.0, 0.10, t)]
+			rig.human.pie_rumbo[s] = [p.d0.rotated(Vector3.UP, rum + (0.10 if s == "l" else -0.10)), smoothstep(0.0, 0.10, t) * (1.0 - smoothstep(0.05, 0.20, y))]      # en alto el pie va con su pierna: orientarlo en planta lo retorcía
 
 ## Al terminar, la carrera sigue por el pie que acaba de pisar
 func entrega(rig: BodyRig, p: Pivote) -> void:

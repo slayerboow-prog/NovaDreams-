@@ -824,6 +824,13 @@ func _process(dt: float) -> void:
 					var man := _smooth((ang - 0.35) / 0.35) * (1.0 - _smooth((ang - 1.7) / 0.5))
 					if man > 0.02:
 						ground_contacts = {"hl": man, "hr": man}
+					# cayendo de alto las piernas ceden desde el primer instante: cuclillas hondas y de ahí, sin parar, a rodar
+					var cede := _smooth((player.state_time + 0.012) / 0.035) * (1.0 - _smooth((ang - 0.55) / 0.6)) * _smooth((float(player.last_landing.get("impact", 0.0)) - 8.0) / 5.0) if big else 0.0
+					if cede > 0.0:
+						_apply(target, {"spine": Vector3(-0.72, 0, 0), "neck": Vector3(0.10, 0, 0), "hip_l": Vector3(1.95, 0, -0.22), "hip_r": Vector3(1.75, 0, 0.22),
+							"knee_l": Vector3(-2.05, 0, 0), "knee_r": Vector3(-1.95, 0, 0), "ankle_l": Vector3(0.45, 0, 0), "ankle_r": Vector3(0.45, 0, 0),
+							"shoulder_l": Vector3(1.15, 0, -0.55), "shoulder_r": Vector3(1.05, 0, 0.55), "elbow_l": Vector3(0.45, 0, 0), "elbow_r": Vector3(0.45, 0, 0)}, cede)
+						blend_speed = lerpf(blend_speed, 95.0, cede)
 					# los pies pisan hasta que el peso pasa a las manos
 					var pis := maxf(1.0 - _smooth((ang - 0.45) / 0.4), _smooth((ang - 5.5) / 0.5))
 					if pis > 0.02:
@@ -3915,16 +3922,17 @@ func _cae_tras_mortal(p: Dictionary, tr: TrickSystem) -> void:
 		_pre_land(vivo)
 	# de alto: rodillas recogidas y brazos abiertos que corrigen el equilibrio (cada uno a su aire); al final las piernas se alargan
 	# hacia el suelo, una antes que la otra y sin llegar rectas, para que al tocar puedan ceder
-	var e := _smooth((0.26 - ttg) / 0.20)
+	var e := clampf((0.40 - ttg) / 0.36, 0.0, 1.0)      # sin parar quieto en ninguna postura: desde que se abre hasta que toca, todo se mueve
+	e = lerpf(e, _smooth(e), 0.5)
 	var b1 := sin(tr.air_time * 11.0)
 	var b2 := sin(tr.air_time * 9.0 + 1.7)
 	var k := 1.0 - e
-	_apply(vivo, {"spine": Vector3(-0.34 + 0.08 * e, 0.06 * b1 * k, 0.05 * b2 * k), "neck": Vector3(-0.16, 0, 0),
-		"hip_l": Vector3(lerpf(1.42 + 0.10 * b1, 0.86, e), 0, -0.20), "hip_r": Vector3(lerpf(0.98 - 0.10 * b1, 0.62, e), 0, 0.20),
-		"knee_l": Vector3(lerpf(-1.50, -0.98, e), 0, 0), "knee_r": Vector3(lerpf(-1.38, -0.84, e), 0, 0),
+	_apply(vivo, {"spine": Vector3(-0.34 + 0.08 * e, 0.06 * b1 * k, 0.05 * b2 * k), "neck": Vector3(-0.16 - 0.24 * e, 0, 0),
+		"hip_l": Vector3(lerpf(1.50 + 0.10 * b1, 0.66, e), 0, -0.20), "hip_r": Vector3(lerpf(1.02 - 0.10 * b1, 0.44, e), 0, 0.20),
+		"knee_l": Vector3(lerpf(-1.62, -0.62, e), 0, 0), "knee_r": Vector3(lerpf(-1.48, -0.46, e), 0, 0),
 		"ankle_l": Vector3(lerpf(-0.25, 0.10, e), 0, 0), "ankle_r": Vector3(lerpf(-0.35, 0.10, e), 0, 0),
-		"shoulder_l": Vector3(lerpf(0.85 + 0.38 * b1, 0.55, e), 0, lerpf(-1.42 + 0.18 * b2, -0.95, e)),
-		"shoulder_r": Vector3(lerpf(0.65 - 0.38 * b1, 0.45, e), 0, lerpf(1.36 + 0.18 * b2, 0.95, e)),
+		"shoulder_l": Vector3(lerpf(0.75 + 0.38 * b1, 0.85, e), 0, lerpf(-1.62 + 0.18 * b2, -0.52, e)),
+		"shoulder_r": Vector3(lerpf(0.55 - 0.38 * b1, 0.70, e), 0, lerpf(1.56 + 0.18 * b2, 0.56, e)),
 		"elbow_l": Vector3(lerpf(0.45, 0.55, e), 0, 0), "elbow_r": Vector3(lerpf(0.60, 0.55, e), 0, 0)}, alto)
 	_apply(p, vivo, _smooth(_tras))
 

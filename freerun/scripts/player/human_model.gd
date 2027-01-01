@@ -966,6 +966,7 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 	else: _tras_subir = maxf(_tras_subir - get_process_delta_time(), 0.0)
 	_clava_pies(get_process_delta_time())
 	if (maxf(zanc_w, capa_w) > 0.0 or heroe_sube or pivotando or recien or _tras_subir > 0.0) and suelo_y > -INF and choque: _piernas_vivas(1.0)
+	_pies_sin_tiron(get_process_delta_time())
 	heroe_sube = false
 	pivotando = false
 	_brazos_sin_tiron(get_process_delta_time())
@@ -1965,6 +1966,24 @@ func _dobla_bien(rod: Vector3, hacia: Vector3, cad: Vector3, pie: Vector3) -> Ve
 	var fr := der.cross(pie - cad).normalized()
 	var d := hacia.dot(fr)
 	return rod + hacia * 0.1 if d > 0.5 else (cad + pie) * 0.5 + (hacia + fr * (0.5 - d) * 2.0).normalized() * 0.4
+
+## Al entrar en un cambio de dirección el pie que viene por el aire gira sobre su tobillo poco a poco, desde como lo traía la carrera.
+var _pie_era := {}
+var _gira_t := 0.0      # s que lleva en el cambio de dirección
+func _pies_sin_tiron(dt: float) -> void:
+	_gira_t = _gira_t + dt if pivotando else 0.0
+	for sd: String in ["l", "r"]:
+		var fi := skeleton.find_bone("foot_" + sd)
+		var pie := skeleton.get_bone_global_pose(fi)
+		var tib := skeleton.get_bone_global_pose(skeleton.find_bone("calf_" + sd)).basis.orthonormalized()
+		var q := (tib.inverse() * pie.basis.orthonormalized()).get_rotation_quaternion()
+		if pivotando and _gira_t < 0.16 and _pie_era.has(sd) and suelo_y > -INF and (skeleton.global_transform * pie.origin).y > suelo_y + 0.20:
+			var era: Quaternion = _pie_era[sd]
+			var g := era.angle_to(q)
+			if g > 15.0 * dt:
+				q = era.slerp(q, 15.0 * dt / g)
+				skeleton.set_bone_global_pose(fi, Transform3D(Basis(tib.get_rotation_quaternion() * q).scaled(pie.basis.get_scale()), pie.origin))
+		_pie_era[sd] = q
 
 func _clava_pies(dt: float) -> void:
 	if choque == null: return

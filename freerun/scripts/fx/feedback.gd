@@ -22,7 +22,8 @@ func setup(p: PlayerController, rig: BodyRig, combo: ComboSystem) -> void:
 		a.bus = "Master"
 		add_child(a)
 		_players.append(a)
-	_dust = _make_particles(Color(0.82, 0.8, 0.76, 0.8), 18, 0.5, 2.2, 0.12)
+	_dust = _make_particles(Color(0.82, 0.8, 0.76, 0.8), 18, 0.75, 2.2, 0.12)
+	_nube(_dust, 0.62, Color(0.66, 0.62, 0.56, 0.42))
 	_splash = _make_particles(Color(0.75, 0.9, 1.0, 0.9), 40, 0.9, 6.5, 0.1)
 	p.landed.connect(_on_landed)
 	p.move_performed.connect(_on_move)
@@ -125,6 +126,38 @@ func _make_particles(color: Color, amount: int, life: float, speed: float, size:
 	p.top_level = true
 	add_child(p)
 	return p
+
+## Polvo de verdad: tarjetas suaves que crecen, frenan y se deshacen, en vez de bolas macizas.
+func _nube(p: CPUParticles3D, lado: float, col: Color) -> void:
+	var gr := Gradient.new()
+	gr.colors = PackedColorArray([Color(1, 1, 1, 0.9), Color(1, 1, 1, 0.32), Color(1, 1, 1, 0)])
+	gr.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
+	var gt := GradientTexture2D.new()
+	gt.width = 64; gt.height = 64
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5); gt.fill_to = Vector2(1.0, 0.5)
+	gt.gradient = gr
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.vertex_color_use_as_albedo = true
+	m.albedo_color = col
+	m.albedo_texture = gt
+	var q := QuadMesh.new()
+	q.size = Vector2(lado, lado)
+	q.material = m
+	p.mesh = q
+	var fin := Gradient.new()
+	fin.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0)])
+	p.color_ramp = fin
+	var cr := Curve.new()
+	cr.add_point(Vector2(0, 0.35)); cr.add_point(Vector2(1, 1.0))
+	p.scale_amount_curve = cr
+	p.gravity = Vector3(0, -0.6, 0)
+	p.spread = 84.0
+	p.damping_min = 3.0
+	p.damping_max = 5.0
 
 func _burst(p: CPUParticles3D, pos: Vector3, count: int) -> void:
 	p.global_position = pos + Vector3.UP * 0.05
