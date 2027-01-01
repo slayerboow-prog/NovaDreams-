@@ -30,7 +30,7 @@ func _physics_process(dt: float) -> void:
 	var t := p.global_transform
 	var paso := d * (ObstacleSensor.flat(p.velocity).length() * dt + 0.05)
 	var c := KinematicCollision3D.new()
-	if not p.test_move(t, paso, c) or c.get_normal().y > 0.67:      # nada delante, o una rampa que ya sube sola
+	if not p.test_move(t, paso, c) or c.get_normal().y > 0.71:      # nada delante, o una rampa que ya sube sola (con margen: el atleta admite hasta 48°)
 		return
 	if p.test_move(t, Vector3.UP * ALTO):
 		return
@@ -63,9 +63,18 @@ func _del_canto(dt: float) -> void:
 				_hacia = u if a <= b else -u
 		if _hacia == Vector3.ZERO:
 			return
+	for i in p.get_slide_collision_count():      # si ya se está escurriendo por un lado, por ahí
+		var nr := p.get_slide_collision(i).get_normal()
+		if nr.y > 0.3 and nr.y < 0.97 and _hondo(p.get_world_3d().direct_space_state, ObstacleSensor.flat(nr).normalized()) > 0.45:
+			_hacia = ObstacleSensor.flat(nr).normalized()
+			break
 	var paso := _hacia * 1.7 * dt
 	if not p.test_move(p.global_transform, paso):
 		p.global_position += paso
+	elif not p.test_move(p.global_transform, Vector3.UP * 0.07) and not p.test_move(p.global_transform.translated(Vector3.UP * 0.07), paso * 3.0):      # enganchado en el propio canto: se libra por encima
+		p.global_position += paso * 3.0 + Vector3.UP * 0.07
+	else:
+		_hacia = -_hacia                       # por ese lado hay algo: se prueba el otro
 
 ## Cuánto baja el suelo a 40 cm del cuerpo en esa dirección
 func _hondo(w: PhysicsDirectSpaceState3D, u: Vector3) -> float:

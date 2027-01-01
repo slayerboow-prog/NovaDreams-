@@ -34,6 +34,13 @@ def estorba(q,n,u,base,top):
     """Lo que tapa el camino: delante de la columna, al pie para arrimarse y arriba para poner los pies en la azotea."""
     return tapa(q,n,u,.06,.30,.40,base+.4,top-.3)*.5+tapa(q,n,u,.32,.95,.45,base+.35,top-.25)+tapa(q,n,u,.12,1.45,.36,base+.33,base+2.3)*1.5+tapa(q,n,u,-1.25,-.42,.36,top+1.15,top+2.7)*1.5
 
+def pisa(q,n,base):
+    """Lo macizo que ocupa el sitio donde habría que ponerse (zócalos, terrazas, cuerpos salientes): se sale de ahí arriba, no de abajo."""
+    for _ in range(3):
+        k=[sy[i][1] for i in ts.query(Point(q+n*.55),predicate='intersects') if sy[i][0]<base+.9 and sy[i][1]>base+.5 and ref[i] is None]
+        if not k: return base
+        base=max(k)
+    return base
 def reparte(a,b,suelo_):
     """Apoyos entre a y b con pasos cortos (0,45-0,78 m, colgado) o largos (1,85-2,5 m, de pie); el primero desde el suelo, de 1,4 a 2,4 m."""
     G=b-a
@@ -64,6 +71,9 @@ for i,(p,top) in enumerate(zip(PO,AL)):
                 elif t<top-1.2: base=t; calle=0
                 else: continue
                 if CZ.contains(Point(q+n*.4)): continue
+                if calle==0:
+                    base=pisa(q,n,base)
+                    if base>top-1.2: continue
                 e=estorba(q,n,u,base,top); c=e*14+(0 if calle else 6)+min(CZ.distance(Point(f)),25)*.12*calle+max(0,1.3-min(s,L-s))*1.6
                 if mejor is None or c<mejor[0]: mejor=(c,q,n,u,base,calle,e)
     if mejor is None: est['sin pared libre (azotea a ras de la vecina)']+=1; continue
@@ -74,7 +84,8 @@ for i,(p,top) in enumerate(zip(PO,AL)):
         if b is None or not(base+1.0<b[2]<top+.4): continue
         bu=np.array([math.cos(b[7]),-math.sin(b[7])]); 
         if abs(bu@u)<.95: continue
-        cb=np.array([b[1],b[3]]); co=(cb-q)@n; sale=co+b[6]/2
+        cb=np.array([b[1],b[3]]); co=(cb+bu*((q-cb)@bu)-q)@n      # lo que vuela justo en la columna, aunque la cornisa no sea paralela
+        sale=co+b[6]/2
         if abs(b[2]+b[5]/2-top)<.12 and sale>.14: cor=True
         elif sale>.12 and abs((q-cb)@bu)<b[4]/2-.12: nive.append(b[2]+b[5]/2)      # solo si pasa por delante de la columna
         if sale<=.33 or b[4]<1.3 or id(b) in cort and any(abs((q-p_)@bu)<1.2 for p_ in cort[id(b)]): continue
