@@ -36,6 +36,7 @@ const ANG_DERRAPE := 1.80       # ~103°: por debajo es un recorte de pie, sin m
 var derrape := false
 var hondo := 1.0                # 0 derrape de pie · 1 cadera a ras de suelo y mano apoyada (según el ángulo y la velocidad)
 var arco := 0.0                 # m/s hacia dentro: el cuerpo no se para en seco, describe la curva
+var tarda := 0.0                # s de más: el pie de dentro venía arriba y necesita tiempo para bajar sin pegar un latigazo
 var clavado := {}               # el pie que ya pisaba al empezar: {"dentro"|"fuera": dónde}. No se levanta para volver a pisar
 var pies := {}                  # "dentro"/"fuera": [[t_apoya, t_suelta, punto, rumbo], ...]
 
@@ -80,6 +81,7 @@ func intenta(wish: Vector3, hv: Vector3, corriendo: bool) -> void:
 	d0 = hv.normalized()
 	uno = false
 	clavado = {}
+	tarda = 0.0
 	_apunta(wish.normalized(), a)
 
 func _apunta(hacia: Vector3, a: float) -> void:
@@ -103,7 +105,7 @@ func _tiempos() -> void:
 		return
 	arco = 0.0
 	k = clampf((absf(ang) - 1.75) / 1.05, 0.0, 1.0)
-	tb = maxf(v0 / lerpf(36.0 if uno else 27.0, 23.0, k), 0.20 if uno else 0.27)
+	tb = maxf(v0 / lerpf(36.0 if uno else 27.0, 23.0, k), 0.20 if uno else 0.27) + tarda
 	ts = tb * lerpf(0.36, 0.94, k)
 	dur = ts + lerpf(0.37, 0.33, k)
 	ve = v0 * lerpf(0.80, 0.62, k)
@@ -130,7 +132,7 @@ func sitio(x: float) -> Vector3:
 func _planta() -> void:
 	var fuera := d0.cross(Vector3.UP) * lado                     # hacia el lado contrario al giro
 
-	var t1 := maxf(tb * 0.24, 0.07)    # frena el de dentro, por delante del cuerpo
+	var t1 := maxf(tb * 0.24, 0.07) + tarda    # frena el de dentro, por delante del cuerpo
 	var t2 := maxf(tb * lerpf(0.55, 0.58, k), t1 + 0.07)         # se clava el de fuera, más allá de donde se para el cuerpo
 	solape = lerpf(0.16, 0.10, k)
 	var t3 := maxf(dur - solape, t2 + 0.11)                      # el de dentro pisa ya hacia el rumbo nuevo con el de fuera aún clavado

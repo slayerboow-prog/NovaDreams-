@@ -1501,6 +1501,9 @@ func _capa_caida(st: int) -> void:
 		human.zanc_largo = 2.0 * player.speed() / cadence(player.speed())
 		human.zanc_suelo = player.get_global_transform_interpolated().origin
 		human.zanc_rumbo = -global_basis.orthonormalized().z
+	human.braceo_sd = {"l": 1.0, "r": 1.0}
+	human.braceo_dobla = 0.0
+	human.braceo_abre = 0.0
 	# braceo: en la salida lo marca cada despegue; corriendo, la propia zancada
 	var enc := st == PlayerController.State.GROUND and player.arrancada.activo and player.jump_load <= 0.0
 	human.sale_w = move_toward(human.sale_w, 1.0 if enc else 0.0, dt / (0.10 if enc else 0.25))
@@ -1511,8 +1514,15 @@ func _capa_caida(st: int) -> void:
 	elif st == PlayerController.State.GROUND and player.pivote.activo and player.pivote.derrape:      # sale del derrape: la mano del suelo sube a la frente
 		var pi := player.pivote
 		var sv := smoothstep(pi.ts - 0.03, pi.ts + 0.20, pivota.tiempo(pi))      # desde el empujón: una mano delante y la otra atrás, a tope
-		human.braceo_w = maxf(human.braceo_w, sv) if sv > 0.0 else human.braceo_w
-		human.braceo = {"l": sv * pi.lado, "r": -sv * pi.lado}
+		# y antes, derrapando, el brazo de fuera va lanzado atrás y abierto, contra la inercia: de lado, con el tronco tumbado, el codo tapaba la cara
+		var fue := smoothstep(pi.tb * 0.02, pi.tb * 0.42, pivota.tiempo(pi))
+		var de := "l" if pi.lado > 0.0 else "r"
+		var fu := "r" if pi.lado > 0.0 else "l"
+		human.braceo_w = maxf(sv, fue)
+		human.braceo = {de: sv, fu: -fue}
+		human.braceo_sd = {de: sv / maxf(human.braceo_w, 0.001), fu: 1.0}
+		human.braceo_abre = fue * (1.0 - smoothstep(pi.ts - 0.02, pi.ts + 0.14, pivota.tiempo(pi)))
+		human.braceo_dobla = PivotePose.carga(pi, pivota.tiempo(pi))
 		human.braceo_su = lerpf(0.35, 0.75, sv)
 	elif zm > 0.0:
 		var q := clampf(1.18 * cos(TAU * (human.zanc_fase - ESPRINT_IZQ)), -1.0, 1.0)      # llega al extremo y lo aguanta: brazos separados casi toda la zancada
@@ -1581,6 +1591,11 @@ func _suelo_malla(st: int) -> void:
 			var y0: float = float(hs.position.y) if not hs.is_empty() and (hs.normal as Vector3).y > 0.6 else -INF
 			human.mano_roza["r" if l > 0.0 else "l"] = [y0, 1.0 - smoothstep(0.16, 0.4, pm.y - y0) if y0 > -1e6 else 0.0]
 	if human.camiseta:
+		human.camiseta.sujeta = move_toward(human.camiseta.sujeta, 1.0 if player.pivote.activo and st == S.GROUND else 0.0, get_process_delta_time() / (0.08 if player.pivote.activo else 0.9))
+		var tp := player.pivote.t - player.pivote.ts
+		var sopla := smoothstep(0.0, 0.05, tp) * (1.0 - smoothstep(0.16, 0.30, tp)) * player.pivote.hondo if player.pivote.activo and player.pivote.derrape else 0.0
+		human.camiseta.rafaga = maxf(sopla, move_toward(human.camiseta.rafaga, 0.0, get_process_delta_time() / 0.40))
+		if human.cuerpo: human.cuerpo.levanta(human.camiseta.rafaga > 0.01)
 		human.camiseta.suelo = ground_y if st in [S.ROLL, S.CRASH] or _apoya_v > 0.0 or (st == S.GROUND and body_drop > 0.4) else -INF
 	_capa_caida(st)
 	if human.capa_w > 0.5:
@@ -1652,7 +1667,7 @@ func _cara_heroe(s: float) -> void:
 		if serio:      # el ceño, sin bajar la barbilla ni cerrar los ojos: la mirada tiene que llegar a la cámara
 			human.mirada._emo_cab_meta = Vector3(-0.06, 0.0, 0.0)
 			human.mirada._emo_ojo_meta = 0.0
-			human.mirada._emo_mf = 0.6      # labios cerrados: con más fuerza se entreabrían
+			human.mirada._emo_mf = 0.35      # labios cerrados: con más fuerza se entreabrían
 func _pierna_heroe(s: float) -> void:
 	if human.choque: human.choque.posada = "r" if s >= 0.0 and s < 0.90 else ""
 	if s < 0.0 or not ik_enabled:
@@ -2441,7 +2456,14 @@ func _pisa_corriendo(dt: float, spd: float) -> void:
 		if q.w > 0.0:
 			var dp2 := ((q.p as Vector3) - cad).dot(fw)
 			var punta := 0.11 * smoothstep(-0.12, -PISA_TRAS, dp2)
+			if q.on: q.erase("alto")
+			punta = maxf(punta, float(q.get("alto", 0.0)))      # venía por el aire: sigue por el aire
 			_limb_ik(c, Vector3(q.p.x, ground_y + SOLE + _talon(c) + punta, q.p.z), _smooth(float(q.w)) * _tronco_w)
+			if human and q.get("malla", false):      # el primer paso tras el pivotaje: la malla también lo deja donde pisó hasta que despega
+				if q.on:
+					human.pie_clava[sd] = [Vector3(q.p.x, ground_y + PivotePose.PIE_MALLA + punta, q.p.z), 1.0]
+					human.media_planta[sd] = smoothstep(0.0, 0.05, punta)
+				else: q.malla = false
 
 ## Quieto de pie: el peso descansa siempre en un pie. La captura de reposo mueve la cadera y las
 ## rodillas; el cuerpo baja lo justo para que el pie más bajo pise y el otro se asienta con la pierna.

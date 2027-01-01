@@ -77,6 +77,7 @@ var pasa_canto: AtletaCanto
 var canto := {}                      # el obstáculo que se está pasando (lo pone el BodyRig)
 var tiras: AtletaTiras              # cinchas del pantalón
 var camiseta: AtletaCamiseta
+var cuerpo: CuerpoBase              # el cuerpo bajo la ropa y el vestidor (personaje de todos)
 var tela: SkeletonModifier3D      # física de la ropa (sólo el atleta del jugador)
 
 func build(joints: Dictionary, ruta := "") -> bool:
@@ -124,6 +125,7 @@ func build(joints: Dictionary, ruta := "") -> bool:
 				if mirada: mirada.capas(CHAR_LAYER)
 				camiseta = skeleton.get_node_or_null("Camiseta") as AtletaCamiseta
 			elif not mio and mat_ojos != null:
+				cuerpo = CuerpoBase.crear(skeleton, mat_piel, CHAR_LAYER)
 				mirada = AtletaMirada.crear_gen(skeleton, mat_piel, mat_ojos, mat_pestanas, mat_cejas)
 				if mirada: mirada.capas(CHAR_LAYER)
 	# Calibración en reposo: base del hueso = base de la articulación * C
@@ -962,8 +964,9 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 	if subida and sube_muro and subida.w > 0.0: _tras_subir = 0.0 if sube_muro.act else 0.35      # la primera zancada encima del muro
 	else: _tras_subir = maxf(_tras_subir - get_process_delta_time(), 0.0)
 	_clava_pies(get_process_delta_time())
-	if (maxf(zanc_w, capa_w) > 0.0 or heroe_sube or recien or _tras_subir > 0.0) and suelo_y > -INF and choque: _piernas_vivas(1.0)
+	if (maxf(zanc_w, capa_w) > 0.0 or heroe_sube or pivotando or recien or _tras_subir > 0.0) and suelo_y > -INF and choque: _piernas_vivas(1.0)
 	heroe_sube = false
+	pivotando = false
 	_brazos_sin_tiron(get_process_delta_time())
 	_planta_mano()
 	if not canto.is_empty() and nuevo:
@@ -1885,6 +1888,9 @@ const FUERA := 0.21                            # m hacia su lado: la mano sube d
 ## el antebrazo colgando. Van sobre la zancada de captura y a su compás: brazo derecho delante cuando va delante la pierna izquierda.
 var braceo := {"l": 0.0, "r": 0.0}      # −1 atrás … 1 delante
 var braceo_w := 0.0
+var braceo_sd := {"l": 1.0, "r": 1.0}      # cuánto manda en cada brazo
+var braceo_abre := 0.0                  # 0-1: el brazo de atrás, abierto al lado del pecho (derrape), no a la espalda
+var braceo_dobla := 0.0                 # el brazo de atrás, con el codo doblado
 var braceo_su := 0.0                    # 0 salida … 1 lanzado
 var _echado := 0.0             # 1 = tronco muy inclinado (salida): las manos no pasan de la barbilla ni el codo del hombro
 func _brazos_corre() -> void:
@@ -1914,21 +1920,36 @@ func _brazos_corre() -> void:
 			var f0 := f.normalized()
 			f = _baja(f0, -Vector3.UP + la * 0.1, (la * 0.15 + Vector3.UP * lerpf(-0.25, -0.80, su) - fr * lerpf(1.0, 0.72, su)).normalized(), x)
 			# arrancando el codo nunca se estira: tira hacia atrás doblado, con el antebrazo colgando
-			f = f.normalized().slerp(f0.slerp((la * 0.10 - Vector3.UP - fr * 0.45).normalized(), x), sale_w)
+			f = f.normalized().slerp(f0.slerp((la * 0.10 - Vector3.UP - fr * 0.45).normalized(), x), maxf(sale_w, braceo_dobla))
+			if braceo_abre > 0.0:
+				var ot := "r" if sd == "l" else "l"
+				var lp := skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_" + sd)).origin - skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_" + ot)).origin
+				lp = Vector3(lp.x, 0.0, lp.z).normalized()
+				var at := Vector3.UP.cross(lp) * (1.0 if sd == "r" else -1.0)
+				if at.dot(fr) > 0.0: at = -at
+				# comprimido, el brazo va pegado al tronco hacia la cadera, codo arriba: un velocista en los tacos. Nunca por delante de la cara
+				var th := Vector3(tronco.x, 0.0, tronco.z).normalized()
+				var lt := th.cross(Vector3.UP) * (1.0 if sd == "r" else -1.0)
+				var uc := (-th + Vector3.UP * 0.38 + lt * 0.14).normalized()
+				u = u.normalized().slerp((lp * 0.85 + at * 0.60 + Vector3.UP * lerpf(0.45, 0.10, braceo_dobla)).normalized().slerp(uc, smoothstep(0.0, 0.35, braceo_dobla)), braceo_abre)
+				f = f.normalized().slerp((lp * 0.45 + at * 0.75 + Vector3.UP * 0.35).normalized().slerp((lt * 0.05 + th * 0.38 - Vector3.UP).normalized(), smoothstep(0.0, 0.6, braceo_dobla)), braceo_abre)
 		else:
 			_gira_hueso("clavicle_" + sd, Quaternion(Vector3.UP, (-0.40 if sd == "l" else 0.40) * x * w))      # el hombro acompaña hacia delante
 			var br := _a_la_frente(sd, fr, la)
 			u = u.normalized().slerp(br[0], x)
 			f = f.normalized().slerp(br[1], x)
-		_estira_hueso("upperarm_" + sd, "lowerarm_" + sd, u, w)
-		_gira_codo(sd, u.normalized(), f, iz, w)
-		_estira_hueso("lowerarm_" + sd, "hand_" + sd, f, w)
+		var ws: float = w * float(braceo_sd[sd])
+		if ws <= 0.0: continue
+		_estira_hueso("upperarm_" + sd, "lowerarm_" + sd, u, ws)
+		_gira_codo(sd, u.normalized(), f, iz, ws)
+		_estira_hueso("lowerarm_" + sd, "hand_" + sd, f, ws)
 
 ## Lo último al correr: ninguna rodilla llega a bloquearse y ninguna zapatilla se hunde en el suelo.
 const RODILLA_MIN := 0.44      # rad (25°)
 ## Cambio de dirección: el tobillo de la malla va donde el plan dice que pisa. Los restos de la zancada lo dejaban 10 cm corto,
 ## llegaba cuatro fotogramas tarde y resbalaba. {lado: [tobillo en el mundo, fuerza 0..1]}; al soltarlo se va en 0,1 s.
 var pie_clava := {}
+var pivotando := false                 # cambio de dirección: al cargar el pie se inclina antes de que suba el tobillo y la puntera se hundía
 var heroe_sube := false                # levantándose de la clavada: la suela nunca baja del suelo
 var _clavo := {}
 func _clava_pies(dt: float) -> void:
@@ -1969,6 +1990,9 @@ func _piernas_vivas(w: float) -> void:
 				bm.y += hunde
 		var largo := sqrt(a * a + b * b + 2.0 * a * b * cos(RODILLA_MIN))
 		if meta.distance_to(cad) > largo: meta = cad + (meta - cad).normalized() * largo
+		if pivotando:      # una rodilla no se cierra del todo: el pie pasa recogido, no pegado a la cadera
+			var corto := sqrt(a * a + b * b - 2.0 * a * b * cos(deg_to_rad(44.0)))
+			if meta.distance_to(cad) < corto: meta = cad + (meta - cad).normalized() * corto
 		if meta.distance_squared_to(pie.origin) < 0.000001: continue
 		var fuera := rod - (cad + pie.origin) * 0.5
 		choque._ik("thigh_" + sd, "calf_" + sd, "foot_" + sd, pie.origin.lerp(meta, w), rod + (fuera.normalized() if fuera.length() > 0.02 else skeleton.get_bone_global_pose(fi).basis.y.normalized()) * 0.1)

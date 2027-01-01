@@ -251,6 +251,7 @@ func _run_all() -> void:
 	t_encargos()
 	t_suelta_guiones()
 	await t_heroe_rodilla()
+	await t_cuerpo_base()
 	await t_twist_zones()
 	await t_chutada_walls()
 	await t_double_presses()
@@ -4493,6 +4494,24 @@ func t_suelta_guiones() -> void:
 
 ## Clavada de héroe, medida en el cuerpo que se ve: rodilla y palma derechas en el suelo, la otra pierna tendida a un lado, el brazo
 ## contrario arriba, y la pierna plegada quieta (el suelo la empujaba y la rodilla daba vueltas alrededor del cuerpo).
+## El cuerpo base bajo la ropa: cada prenda que se quita enseña su parte, y nunca se queda sin el bóxer
+func t_cuerpo_base() -> void:
+	await place(Vector3(-35, 0.1, 36), Vector3.FORWARD)
+	var c: CuerpoBase = game.rig.human.cuerpo
+	check("Cuerpo base: cargado con sus cuatro piezas", c != null and c.piezas.size() == 4)
+	if c == null: return
+	var ve := func(n: String) -> bool: return (c.piezas[n] as MeshInstance3D).visible
+	check("Cuerpo base: vestido no se dibuja nada debajo", not ve.call("tronco") and not ve.call("piernas") and not ve.call("boxer"))
+	c.levanta(true)
+	check("Cuerpo base: si el aire levanta la camiseta se ve el tronco", ve.call("tronco") and not ve.call("piernas"))
+	c.levanta(false)
+	c.viste("top", false)
+	c.viste("bottom", false)
+	check("Cuerpo base: sin ropa de calle lleva siempre el bóxer", ve.call("tronco") and ve.call("piernas") and ve.call("boxer"))
+	c.viste("top", true)
+	c.viste("bottom", true)
+	check("Cuerpo base: al vestirse vuelve a quedar como estaba", not ve.call("tronco") and not ve.call("piernas") and not ve.call("boxer"))
+
 func t_heroe_rodilla() -> void:
 	await place(Vector3(-35, 0.1, 36), Vector3.FORWARD)
 	player.global_position.y = 25.0

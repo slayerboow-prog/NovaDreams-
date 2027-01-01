@@ -362,7 +362,7 @@ const NITRO_FOV := 4.0
 const NITRO_ATRAS := 0.45
 const GIRO_FOV := -2.0
 const GIRO_MIRA := 0.75
-const CORRE_MIRA := 0.30               # m que baja la mira a la carrera: con la mira adelantada, los pies se salían por abajo
+const CORRE_MIRA := 0.38               # m que baja la mira a la carrera: con la mira adelantada, los pies se salían por abajo
 const NITRO_MIRA := 0.30
 const GIRO_BAJA := 0.10
 const GIRO_LADEA := 0.02
@@ -1198,6 +1198,9 @@ const CAIDA_GIRO := 1.1       # s que tarda en rodearlo hasta la cámara de jueg
 var _heroe_suelo := 0.0
 var _heroe_en := 0.0
 var _heroe_hundido := 0.0
+var _heroe_ult := Vector3.ZERO         # dónde estaba la cámara en el último fotograma de la clavada
+var _heroe_obj := Vector3.ZERO
+var _heroe_lente := HEROE_FOV
 var _relleno: OmniLight3D
 func _plano_heroe(dt: float) -> void:
 	if _lente_mat:
@@ -1242,9 +1245,17 @@ func _plano_heroe(dt: float) -> void:
 		var gy: float = player.sensor.ground_below(pp)
 		_heroe_suelo = gy if gy > -1e6 else pp.y
 	elif en: _heroe_suelo = pp.y
-	_heroe_w = move_toward(_heroe_w, 1.0 if aguanta else 0.0, dt / (0.45 if aguanta else 1.2))
+	if aguanta: _barre = false
+	elif _heroe_w > 0.0 and not _barre: _barre_empieza(pp)
+	var prisa: bool = player.state == PlayerController.State.AIR or player.speed() > 1.5      # ya se va: el barrido se da prisa, sin cortarse
+	_barre_v = move_toward(_barre_v, 1.0 if prisa else BARRIDO, dt * 3.0)
+	_heroe_w = move_toward(_heroe_w, 1.0 if aguanta else 0.0, dt / (0.6 if aguanta else _barre_v))
 	if _heroe_w <= 0.0:
 		_cara_cerca = false
+		_barre = false
+		return
+	if _barre:
+		_barrido(pp, 1.0 - _heroe_w)
 		return
 	_heroe_t += dt
 	var w := smoothstep(0.0, 1.0, _heroe_w)
@@ -1301,6 +1312,55 @@ func _plano_heroe(dt: float) -> void:
 			if l.z < -0.1: bajo = minf(bajo, l.y / -l.z / tv)
 		var sobra := clampf(-0.58 - bajo, 0.0, 0.5) * tv * w * (1.0 - smoothstep(1.02, 1.20, ht))
 		cam.rotate_object_local(Vector3.RIGHT, -atan(sobra))
+	_heroe_ult = cam.global_position
+	_heroe_obj = mira
+	_heroe_lente = cam.fov
+
+## BARRIDO DE SALIDA de la clavada: desde la cara, la cámara baja casi al suelo, lo rodea de izquierda a derecha mirándolo desde
+## abajo y sube por detrás hasta el sitio de siempre.
+const BARRIDO := 1.9                 # s
+var _barre := false
+var _barre_v := BARRIDO
+var _barre_ang := 0.0
+var _barre_gira := 0.0               # rad que le quedan hasta quedar detrás, siempre hacia el mismo lado
+var _barre_r := 2.3
+var _barre_y := 1.3
+var _barre_mira := 1.5
+var _barre_fov := HEROE_FOV
+func _barre_empieza(pp: Vector3) -> void:
+	_barre = true
+	_barre_v = BARRIDO
+	var d := _heroe_ult - pp
+	_barre_ang = atan2(d.z, d.x)
+	_barre_r = Vector2(d.x, d.z).length()
+	_barre_y = d.y
+	_barre_mira = clampf(_heroe_obj.y - pp.y, 0.3, 1.8)
+	_barre_fov = _heroe_lente
+	# de izquierda a derecha en pantalla: la cámara se va hacia su propia derecha
+	var der := Vector3.UP.cross(d * Vector3(1, 0, 1))
+	var sg := signf(Vector2(d.x, d.z).angle_to(Vector2(der.x, der.z)))
+	var g := cam.global_position - pp
+	_barre_gira = sg * wrapf(angle_difference(_barre_ang, atan2(g.z, g.x)) * sg, 0.35, TAU + 0.35)
+
+func _barrido(pp: Vector3, x: float) -> void:
+	var juego := cam.global_transform
+	var g := juego.origin - pp
+	_barre_gira += angle_difference(_barre_ang + _barre_gira, atan2(g.z, g.x))      # si giras la cámara o corres, el final se mueve contigo
+	var u := x * x * x * (x * (x * 6.0 - 15.0) + 10.0)
+	var abajo := smoothstep(0.0, 0.34, x) * (1.0 - smoothstep(0.58, 1.0, x))
+	var fin := smoothstep(0.5, 1.0, x)
+	var a := _barre_ang + _barre_gira * u
+	var r := lerpf(lerpf(_barre_r, 2.9, smoothstep(0.0, 0.4, x)), Vector2(g.x, g.z).length(), fin)
+	var y := lerpf(lerpf(_barre_y, g.y, fin), 0.24, abajo)
+	var pos := pp + Vector3(cos(a) * r, y, sin(a) * r)
+	var gy: float = player.sensor.ground_below(Vector3(pos.x, maxf(pos.y, pp.y + 0.9), pos.z))
+	if gy > pp.y - 1.0: pos.y = maxf(pos.y, gy + 0.2)
+	var ojo := pp + Vector3.UP * 0.95
+	pos = ojo + (pos - ojo) * maxf(_cast(ojo, pos), 0.35)
+	var mira := pp + Vector3.UP * lerpf(_barre_mira, 1.0, smoothstep(0.0, 0.34, x))
+	cam.global_transform = Transform3D(Basis.IDENTITY, pos).looking_at(mira, Vector3.UP)
+	cam.global_basis = cam.global_basis.slerp(juego.basis.orthonormalized(), smoothstep(0.62, 1.0, x)).orthonormalized()
+	cam.fov = lerpf(lerpf(_barre_fov, 46.0, smoothstep(0.0, 0.4, x)), cam.fov, fin)
 
 ## EL ATLETA SIEMPRE EN CUADRO: pase lo que pase en un plano (barridos, órbitas, caídas a 20 m/s), si el pecho del atleta
 ## queda fuera de la zona segura de la imagen o detrás de la cámara, el eje óptico gira lo justo para devolverlo dentro.

@@ -25,7 +25,7 @@ void vertex() {
 	if (hay_cara > 0.5 && UV.y > 0.085 && UV.y < 0.23) {
 		float lado_ = abs(UV.x - 0.38055);
 		float tapada = max(smoothstep(0.074, 0.083, lado_) * smoothstep(0.096, 0.104, UV.y), smoothstep(0.136, 0.150, UV.y)) * smoothstep(0.150, 0.125, lado_) * smoothstep(0.23, 0.20, UV.y);
-		VERTEX -= NORMAL * 0.019 * tapada;
+		VERTEX -= NORMAL * 0.024 * tapada;
 	}
 	if (hay_cara > 0.5) {
 		vec3 o = (a_reposo * vec4(VERTEX, 1.0)).xyz;

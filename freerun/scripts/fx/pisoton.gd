@@ -158,7 +158,7 @@ func _placas(luz: float) -> ArrayMesh:
 			var a1 := (i + g + randf_range(0.86, 0.97)) / n * TAU
 			var am := (a0 + a1) * 0.5
 			var atras := 0.55 + 0.45 * sin(am)                      # +Z = atrás
-			var alto := randf_range(an[3], an[4]) * lerpf(0.55, 1.25, atras)
+			var alto := randf_range(an[3], an[4]) * lerpf(0.22, 1.25, atras)
 			var r0: float = an[0] * randf_range(0.9, 1.1)
 			var r1: float = an[1] * randf_range(0.88, 1.14)
 			var tor := randf_range(-0.35, 0.35) * alto
@@ -170,8 +170,8 @@ func _placas(luz: float) -> ArrayMesh:
 			for k in 5:
 				var a: Vector3 = p[k]
 				var b: Vector3 = p[(k + 1) % 5]
-				var gr := Vector3.DOWN * 0.16
-				var co := Color.WHITE * randf_range(0.26, 0.42)
+				var gr := Vector3.DOWN * 0.09
+				var co := Color.WHITE * randf_range(0.42, 0.60)
 				_cara(st, a, a + gr, b, co)
 				_cara(st, b, a + gr, b + gr, co)
 	return st.commit()
@@ -321,8 +321,9 @@ func _pon() -> void:
 	_m.set_shader_parameter("luz", smoothstep(0.0, 0.03, t) * (1.0 - smoothstep(0.06, 0.95, t)))
 	_m.set_shader_parameter("ver", va)
 	_losas.visible = true
-	var h := smoothstep(0.0, 0.07, t) * (1.0 + 0.28 * exp(-t * 9.0) * cos(t * 34.0)) * va          # saltan, se pasan y asientan
-	_losas.scale = Vector3(_tam, maxf(h * _tam * chato, 0.001), _tam)
+	var h := smoothstep(0.0, 0.15, t) * (1.0 + 0.16 * exp(-t * 9.0) * cos(t * 30.0)) * va          # saltan, se pasan y asientan
+	var ab := _tam * lerpf(0.30, 1.0, 1.0 - pow(1.0 - clampf(t / 0.10, 0.0, 1.0), 2.0))      # el suelo se abre desde el pie, no aparece entero de golpe
+	_losas.scale = Vector3(ab, maxf(h * _tam * chato, 0.001), ab)
 	_losas.position = Vector3.DOWN * 0.05 * (1.0 - va)
 	_fogon.visible = t < 0.30
 	_fogon.scale = Vector3.ONE * 0.55

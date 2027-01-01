@@ -23,3 +23,4 @@ Montado con los scripts de `tools/atleta/` (cuerpo, patrón y simulación de la 
   (https://creativecommons.org/licenses/by/4.0/), modificadas (color, tamaño y variantes de material retiradas).
 - Tejidos: Fabric061 y Fabric069 de ambientCG, CC0.
 - Camiseta, pantalón, pelo, muñequeras y pendientes: hechos para este proyecto.
+- Cuerpo base bajo la ropa (cuerpo.glb, cuerpo.jpg): malla y piel de MakeHuman, CC0; musculatura, bóxer y ajuste hechos para este proyecto.
