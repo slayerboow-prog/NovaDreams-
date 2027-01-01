@@ -6,6 +6,7 @@ extends RefCounted
 
 const ARCHIVO := "res://assets/characters/atleta/cuerpo.glb"
 const PRENDAS := {"top": ["camiseta"], "bottom": ["pantalon"], "shoes": ["zapatillas"]}
+const CINTURA := 1.045    # m en reposo: desde aquí la cinturilla sustituye al borde del pantalón
 const METE := 0.016      # m que se encoge el pecho debajo de la camiseta
 
 var sk: Skeleton3D
@@ -71,6 +72,10 @@ func _repasa() -> void:
 	(piezas.cintura as MeshInstance3D).visible = puesto.bottom and (not puesto.top or asoma)
 	(piezas.boxer as MeshInstance3D).visible = not puesto.bottom
 	(piezas.piernas as MeshInstance3D).visible = not puesto.bottom      # los pies van con las piernas: con zapatillas se recortan en el sombreado
+	for m: MeshInstance3D in sk.find_children("pantalon*", "MeshInstance3D", true, false):
+		for i in m.mesh.get_surface_count():
+			var t := m.get_active_material(i) as ShaderMaterial
+			if t and t.shader.resource_path.ends_with("atleta_tela.gdshader"): t.set_shader_parameter("corte", CINTURA if (piezas.cintura as MeshInstance3D).visible else 9.0)
 	mat.set_shader_parameter("mete", METE if puesto.top else 0.0)
 	mat.set_shader_parameter("tapado", 1.0 if puesto.top else 0.0)
 	mat.set_shader_parameter("calzado", 1.0 if puesto.shoes else 0.0)

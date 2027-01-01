@@ -65,7 +65,10 @@ vec3 fuera_del_muslo(vec3 p, vec2 uv) {
 	return p;
 }
 varying float estampa;              // 1 en el logotipo (o en el polvo): refleja la luz entera
+uniform float corte = 9.0;      // m: por encima de esta altura (en reposo) la tela no se dibuja; ahí va la cinturilla
+varying float alto_r;
 void vertex() {
+	alto_r = VERTEX.y;
 	zona = COLOR.rgb;
 	if (viento > 0.001) VERTEX += NORMAL * rizo(UV).x * 0.009 * viento;
 	if (muslo_a[0].w > 0.5 && UV.y > 0.80) VERTEX = mix(VERTEX, fuera_del_muslo(VERTEX, UV), smoothstep(0.80, 0.87, UV.y));
@@ -80,6 +83,7 @@ float marca(vec2 uv, vec4 r) {
 	return any(lessThan(q, vec2(0.0))) || any(greaterThan(q, vec2(1.0))) ? 0.0 : texture(logo, q).r;
 }
 void fragment() {
+	if (alto_r > corte) discard;
 	// Donde la postura dobla mucho la tela (entrepierna, pliegue del muslo) la normal acaba mirando hacia dentro y la prenda
 	// cogía el sol del otro lado: un parche blanco. Ahí manda la cara real del triángulo.
 	vec3 cara = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));

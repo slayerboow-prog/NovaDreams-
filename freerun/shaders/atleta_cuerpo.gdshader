@@ -16,6 +16,7 @@ varying float viejo;      // 1 junto a la piel de siempre
 void vertex() { viejo = COLOR.a; VERTEX -= NORMAL * mete * COLOR.g; }
 void fragment() {
 	if (calzado > 0.5 && COLOR.b < 0.5) discard;
+	if (COLOR.g > 0.5 && COLOR.b > 0.5 && COLOR.b < 0.56) discard;      // más allá del solape ya está la piel de siempre
 	if (tapado > 0.5 && COLOR.g > 0.75) discard;
 	float som = mix(COLOR.r * 1.15, 1.0, COLOR.a);
 	vec3 m = mix(vec3(1.0, 0.56, 0.0), texture(mapa_m, UV).rgb, COLOR.a);
@@ -34,7 +35,7 @@ void fragment() {
 }
 void light() {
 	float nl = dot(NORMAL, LIGHT);
-	vec3 env = mix(vec3(0.165, 0.125, 0.105), vec3(0.27, 0.14, 0.09), viejo);      // en un pecho tan ancho la franja roja del borde de la sombra parecía una quemadura
+	vec3 env = mix(vec3(0.115, 0.100, 0.090), vec3(0.27, 0.14, 0.09), viejo);      // en un pecho tan ancho la franja roja del borde de la sombra parecía una quemadura
 	vec3 d = clamp((vec3(nl) + env) / (1.0 + env), 0.0, 1.0);
 	d = mix(d, d * d * (3.0 - 2.0 * d), 0.35);
 	DIFFUSE_LIGHT += d * ATTENUATION * LIGHT_COLOR / PI;

@@ -27,5 +27,5 @@ C = m * (1 + (B - base) / np.maximum(base, 8) * .9); C = np.clip(C, m * .6, m * 
 w = np.clip((v - .44) / .05, 0, 1); w = (w * w * (3 - 2 * w))[..., None]
 O = A * (1 - w) + C * w
 for cu in (.3235, .4355):
-    f = np.exp(-(((u - cu) ** 2 + (v - .3015) ** 2) / .010 ** 2))[..., None]; O = O * (1 - .55 * f) + (m * np.array([.88, .80, .78])) * .55 * f
+    f = np.exp(-(((u - cu) ** 2 + (v - .3015) ** 2) / .010 ** 2))[..., None]; O = O * (1 - .70 * f) + (m * np.array([.89, .80, .78])) * .70 * f
 Image.fromarray(O.clip(0, 255).astype('u1')).save(__import__('sys').argv[1], quality=90); print(m, M, g)
