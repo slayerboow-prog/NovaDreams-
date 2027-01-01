@@ -981,8 +981,8 @@ for p in piezas(CZ):
                 if math.dist(A_, B_) < .05 or tope(m_[None])[0] > -50 or not hz.buffer(-.1).contains(Point(m_)): continue
                 u = (B_-A_)/math.dist(A_, B_); n = np.array([u[1], -u[0]]); ya, yb = (float(suelo(*w)) for w in (A_, B_)); s = sec(*m_)
                 vs = [(A_[0], ya-.13, A_[1]), (B_[0], yb-.13, B_[1]), (B_[0], yb, B_[1]), (A_[0], ya, A_[1])]; nn = np.cross(np.subtract(vs[1], vs[0]), np.subtract(vs[2], vs[0])); t = [(0,1,2),(0,2,3)] if nn[0]*n[0]+nn[2]*n[1] < 0 else [(0,2,1),(0,3,2)]
-                if CAR == 'costa':      # bordillo de hormigón claro de 15 cm, con su cara y su canto de arriba, como en las fotos de las calles
-                    _cb = (.70,.68,.63); add((s, 'real', 'base', 'blanco'), vs, t, tuple(w_*.93 for w_ in _cb)); k_ = .15*(-1 if p.contains(Point(m_+n*.3)) else 1); w4 = [(A_[0], ya+.006, A_[1]), (B_[0], yb+.006, B_[1]), (B_[0]+n[0]*k_, yb+.006, B_[1]+n[1]*k_), (A_[0]+n[0]*k_, ya+.006, A_[1]+n[1]*k_)]; nn = np.cross(np.subtract(w4[1], w4[0]), np.subtract(w4[2], w4[0])); add((s, 'real', 'base', 'blanco'), w4, [(0,1,2),(0,2,3)] if nn[1] > 0 else [(0,2,1),(0,3,2)], _cb)
+                if CAR == 'costa' or VIALS:      # bordillo claro: de hormigón y 15 cm en la costa, de granito y 27 cm en Barcelona, con su cara y su canto de arriba, como en las fotos de las calles
+                    _cb = (.70,.68,.63) if CAR else (.68,.665,.635); add((s, 'real', 'base', 'blanco'), vs, t, tuple(w_*.93 for w_ in _cb)); k_ = (.15 if CAR else .27)*(-1 if p.contains(Point(m_+n*.3)) else 1); w4 = [(A_[0], ya+.006, A_[1]), (B_[0], yb+.006, B_[1]), (B_[0]+n[0]*k_, yb+.006, B_[1]+n[1]*k_), (A_[0]+n[0]*k_, ya+.006, A_[1]+n[1]*k_)]; nn = np.cross(np.subtract(w4[1], w4[0]), np.subtract(w4[2], w4[0])); add((s, 'real', 'base', 'blanco'), w4, [(0,1,2),(0,2,3)] if nn[1] > 0 else [(0,2,1),(0,3,2)], _cb)
                 else: add((s, 'real', 'base', 'piedra'), vs, t, (.8,.8,.8))
                 COL[s]['suelo'].extend(round(w, 3) for q_ in t for i in q_ for w in vs[i])
 # --- sitios míticos: arco rebajado bajo los puentes de calle (estimado)

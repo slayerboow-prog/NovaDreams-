@@ -325,3 +325,10 @@ Puerta 1: pasa. Puerta 2: **rechazado** (notas de 4 a 7; hace falta un 8 en todo
 
 ### Los Locos: segunda revisión independiente
 Puerta 1: pasa, muy justa en móvil (319 de 320 órdenes, 698 de 700 mil triángulos). Puerta 2: **rechazado** (notas de 4 a 7). Ya corregido desde la primera: aceras leídas en las fotos de fachada, bordillo, arena y huellas, color de tejados, toldos, muretes con reja, sombrillas. Pendiente, por orden: aligerar; banda gris del horizonte; final de la playa tras el espigón; orilla (espuma, arena mojada, transparencia); chalés con teja, celosía y balaustrada; fachadas repetidas de lejos; edificio hueco; coches; gente en bañador y toallas; sombras demasiado oscuras.
+
+### Aceras de Barcelona, revisadas con las fotos de fachada del Catastro
+Muestra mirada: 70 fotos en casco antiguo, Eixample, Sagrada Família, Fabra i Puig y Plaça d'Espanya, y 60 o más en Arc de Triomf (solo para mirar; no se guardan en el proyecto).
+- Panot gris claro y cálido, no azulado. De día el suelo va seco.
+- Callejones del casco: losa de piedra de pared a pared (`aceras_bcn.py`, según el pavimento de OpenStreetMap). El tamaño de la losa, 62 x 40 cm, es estimado.
+- Passeig de Gràcia: hexágono de Gaudí en gris neutro. Alcorque cuadrado de tierra. Bordillo de granito claro de 27 cm (sale al regenerar cada barrio).
+- Ripollet: el Catastro no da ninguna foto de fachada válida (160 pedidas); su acera sigue sin comprobar.

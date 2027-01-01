@@ -55,7 +55,7 @@ static func _con_mapas(m: ShaderMaterial) -> ShaderMaterial:
 		m.set_shader_parameter("pasos", 2)          # reflejos del suelo con menos lecturas
 		m.set_shader_parameter("lejos_d", Vector2(56.0, 72.0))      # el detalle se quita a 72 m: ahí ya están las ventanas pintadas
 	m.set_shader_parameter("encendido", 1.0 if noche else 0.40)
-	m.set_shader_parameter("lluvia", 1.0 if noche else 0.0 if caracter == "costa" else 0.12 if ensanche else 0.45)      # en el Eixample, calle seca: se tienen que leer los carriles
+	m.set_shader_parameter("lluvia", 1.0 if noche else 0.0)      # en el Eixample, calle seca: se tienen que leer los carriles
 	m.set_shader_parameter("m_luz", load(lugar + "mapa_luz.png"))
 	m.set_shader_parameter("m_focos", load(lugar + "mapa_focos.png"))
 	m.set_shader_parameter("m_alto", load(lugar + "mapa_alto.png"))
@@ -245,7 +245,7 @@ static func _especial(n: String) -> Material:
 		"vorera": return _sombreador("suelo", {"ruido": ruido, "tipo": 7 if caracter == "costa" else 6, "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.175, 0.112, 0.094), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})      # acera rojiza de Torrevieja
 		"gaudi": return _sombreador("suelo", {"ruido": ruido, "tipo": 4, "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.150, 0.157, 0.156), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})
 		"llamborda": return _sombreador("suelo", {"ruido": ruido, "tipo": 1, "ta": load(FOTO + "adoquin_c.jpg"), "na": load(FOTO + "adoquin_n.png"), "tinte": Vector3(0.215, 0.205, 0.19), "escala": 0.4, "media": Vector3(0.216, 0.194, 0.160), "pasos": 3 if Settings.is_mobile() else 7})
-		"suelo": return _sombreador("suelo", {"ruido": ruido, "tipo": 2, "ta": load(FOTO + "asfalto_c.jpg"), "na": load(FOTO + "asfalto_n.png"), "nuevo": 0.85 if caracter == "costa" else 0.0, "tinte": Vector3(0.082, 0.080, 0.079) if caracter == "costa" else Vector3(0.072, 0.073, 0.077) if ensanche else Vector3(0.055, 0.056, 0.060), "escala": 0.33, "media": Vector3(0.0715, 0.0695, 0.0615), "pasos": 3 if Settings.is_mobile() else 7})
+		"suelo": return _sombreador("suelo", {"ruido": ruido, "tipo": 2, "ta": load(FOTO + "asfalto_c.jpg"), "na": load(FOTO + "asfalto_n.png"), "nuevo": 0.85 if caracter == "costa" else 0.5, "tinte": Vector3(0.082, 0.080, 0.079) if caracter == "costa" else Vector3(0.088, 0.085, 0.082) if ensanche else Vector3(0.055, 0.056, 0.060), "escala": 0.33, "media": Vector3(0.0715, 0.0695, 0.0615), "pasos": 3 if Settings.is_mobile() else 7})
 		"rotulo":
 			var a := _liso(Color.WHITE, false)
 			a.albedo_texture = load(DIR + ("tex/rotulos_es.png" if caracter == "costa" else "tex/rotulos.png"))

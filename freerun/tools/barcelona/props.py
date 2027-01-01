@@ -49,8 +49,12 @@ for i in range(NS):
     p, q = (1.48*math.cos(a), 2.30, 1.48*math.sin(a)), (1.48*math.cos(b), 2.30, 1.48*math.sin(b)); m.add('tela', [p, q, (q[0], 2.13, q[2]), (p[0], 2.13, p[2])], [(0,1,2),(0,2,3)], c, [(0,0),(1,0),(1,.35),(0,.35)])
     m.tubo((0.05*math.cos(a), 2.80, 0.05*math.sin(a)), (1.47*math.cos(a), 2.285, 1.47*math.sin(a)), .009, .009, (.46,.30,.16), 3)      # varillas
     m.tubo((0, 2.05, 0), (.72*math.cos(a), 2.60, .72*math.sin(a)), .007, .007, (.46,.30,.16), 3)
+def alcorque(m):
+    """Hueco cuadrado de tierra con su marco de piedra, como en las aceras de Barcelona"""
+    m.caja((0, .006, 0), (.96, .024, .96), (.78,.62,.45), 'prop')
+    for a_, b_, l_, n_ in ((0, .51, 1.10, .08), (0, -.51, 1.10, .08), (.51, 0, .08, .94), (-.51, 0, .08, .94)): m.caja((a_, .010, b_), (l_, .036, n_), (.80,.78,.74), 'prop')
 m = M('platano'); co = (.47,.42,.32); m.tubo((0,-.2,0),(.05,3.5,0),.21,.15,co,9,'corteza',False); m.tubo((.05,3.5,0),(.9,5.6,.4),.12,.05,co,6,'corteza'); m.tubo((.05,3.4,0),(-.8,5.6,-.3),.11,.05,co,6,'corteza'); m.tubo((.05,3.4,0),(0,6.6,.1),.11,.04,co,6,'corteza'); m.ramas((0,6.2,0),(2.3,1.9),62,(1.0,1.0,.95),2.3)
-m.tubo((0,.0,0),(0,.02,0),.52,.52,(.16,.11,.07),12)
+alcorque(m)
 m = M('naranjo'); m.tubo((0,0,0),(0,.62,0),.42,.52,TE,10); m.tubo((0,.5,0),(0,1.7,0),.07,.05,MA,6); m.ramas((0,2.35,0),(.72,.68),30,(.80,.95,.82),1.05,(1,0))
 for i in range(16): a, b = i*2.4, math.acos(1-2*(i+.5)/16); c = (.88*math.sin(b)*math.cos(a), 2.35+.8*math.cos(b), .88*math.sin(b)*math.sin(a)); m.tubo((c[0], c[1]-.055, c[2]), (c[0], c[1], c[2]), .02, .055, (.93,.45,.06), 5, tapa=False); m.tubo((c[0], c[1], c[2]), (c[0], c[1]+.055, c[2]), .055, .02, (.93,.45,.06), 5)
 m = M('palmera')      # datilera: tronco anillado, corona de hojas arqueadas con foliolos y falda de hojas secas

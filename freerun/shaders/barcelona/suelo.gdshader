@@ -23,11 +23,17 @@ void fragment() {
 	if (banda < 0.5) { t = mix(vec3(1.0), t, 0.38); n = mix(vec3(0.5, 0.5, 1.0), n, 0.45); }
 	float n1 = texture(ruido, wp.xz * 0.043).r; float n2 = texture(ruido, wp.xz * 0.21).g;
 	vec3 c = t * tinte; float hueco = clamp(1.15 - dot(t, vec3(0.34)), 0.0, 1.0);
-	if (tipo == 0) {
+	float losas = tipo == 0 ? step(0.5, textureLod(m_acera, en_mapa(wp.xz), 0.0).r) : 0.0;
+	if (tipo == 0) { c = vec3(0.350, 0.338, 0.314) * mix(1.0, dot(t, vec3(0.34)), 0.30); }      // hormigón gris claro y cálido, medido a ojo en las fotos de fachada del Catastro
+	if (tipo == 0 && losas > 0.5) {      // callejones del casco antiguo: losas de piedra de 60 x 40 a rompejuntas
+		vec2 g = wp.xz / vec2(0.62, 0.40); g.x += 0.5 * mod(floor(g.y), 2.0) + 0.17 * fract(sin(floor(g.y) * 7.7) * 91.3); vec2 f = abs(fract(g) - 0.5); vec2 px = clamp(fwidth(wp.xz) / vec2(0.62, 0.40), vec2(0.0), vec2(0.5)); vec2 j2 = smoothstep(vec2(0.478, 0.468) - px, vec2(0.492, 0.488), f);
+		float ju = max(j2.x, j2.y) * (1.0 - smoothstep(0.2, 0.5, max(px.x, px.y))); float v = fract(sin(dot(floor(g), vec2(12.9898, 78.233))) * 43758.5); c = vec3(0.335, 0.325, 0.305) * mix(1.0, dot(t, vec3(0.34)), 0.40) * (0.90 + 0.17 * v) * (1.0 - 0.42 * ju); hueco = max(hueco * 0.4, ju);
+	}
+	else if (tipo == 0) {
 		vec2 g = wp.xz / 0.21; vec2 f = fract(g) - 0.5; float an = atan(f.y, f.x); float r = length(f); float ce = 1.0 - smoothstep(12.0, 30.0, d);
 		float px = clamp(fwidth(g.x) + fwidth(g.y), 0.0, 0.5); float pet = 0.27 + 0.10 * cos(an * 4.0); float li = 1.0 - smoothstep(0.014, 0.032 + px, abs(r - pet)); li = max(li, 1.0 - smoothstep(0.012, 0.028 + px, abs(r - 0.09)));
 		li = max(li, (1.0 - smoothstep(0.010, 0.024 + px, min(abs(f.x), abs(f.y)))) * smoothstep(0.09 - px, 0.09 + px, r) * (1.0 - smoothstep(0.30 - px, 0.30 + px, r))); li *= 1.0 - smoothstep(0.12, 0.45, px); float ju = smoothstep(0.466 - px, 0.488, max(abs(f.x), abs(f.y))) * (1.0 - smoothstep(0.2, 0.5, px));
-		float v = fract(sin(dot(floor(g), vec2(12.9898, 78.233))) * 43758.5); c *= 0.84 + 0.30 * v; float su = max(li * 0.30, ju * 0.55); c *= 1.0 - su * mix(0.4, 1.0, ce); hueco = max(hueco * 0.5, su);
+		float v = fract(sin(dot(floor(g), vec2(12.9898, 78.233))) * 43758.5); c *= 0.84 + 0.30 * v; float su = max(li * 0.20, ju * 0.30); c *= 1.0 - su * mix(0.4, 1.0, ce); hueco = max(hueco * 0.5, su);
 	}
 	bool liso = tipo == 0 || tipo >= 5;
 	float cenefa = 1.0; vec3 real = vec3(0.0);
@@ -50,9 +56,9 @@ void fragment() {
 		if (tipo == 5) { float gb = abs(fract((wp.x * 0.94 + wp.z * 0.34) / 17.0) - 0.5); float pb = clamp(fwidth(wp.x / 17.0) + fwidth(wp.z / 17.0), 0.0, 0.5); c *= mix(1.0, 0.42, banda * cenefa * smoothstep(0.488 - pb, 0.490 + pb, gb) * (1.0 - smoothstep(0.12, 0.5, pb))); }
 	}
 	if (con_color > 0.5 && tipo == 5) { c = c / tinte * real * 0.23; }
-	if (tipo == 0) {                 // aceras anchas: encintado de granito cada 4,2 m y paños con distinto tono, para que de lejos se lea el dibujo
+	if (tipo == 0 && losas < 0.5) {                 // aceras anchas: encintado de granito cada 4,2 m y paños con distinto tono, para que de lejos se lea el dibujo
 		vec2 gb = wp.xz / 4.2; vec2 fb = abs(fract(gb) - 0.5); float pb = clamp(fwidth(gb.x) + fwidth(gb.y), 0.0, 0.5); float ci = smoothstep(0.455 - pb, 0.462 + pb, max(fb.x, fb.y)) * (1.0 - smoothstep(0.10, 0.5, pb));
-		vec2 ib = floor(gb); float tb = fract(sin(dot(ib, vec2(27.17, 61.7))) * 5813.3); c *= mix(0.88 + 0.18 * tb, 0.76, ci);
+		vec2 ib = floor(gb); float tb = fract(sin(dot(ib, vec2(27.17, 61.7))) * 5813.3); c *= mix(0.94 + 0.09 * tb, 0.90, ci);
 	}
 	if (tipo == 3) {                 // pavimento de ondas de La Rambla
 		float on = fract((wp.x + wp.z) * 0.78 + 0.16 * sin((wp.x - wp.z) * 3.1)); float px3 = clamp(fwidth((wp.x + wp.z) * 0.78), 0.0, 0.5); float ba = smoothstep(0.5 - px3 - 0.02, 0.5 + px3 + 0.02, abs(on - 0.5) * 2.0);
@@ -63,7 +69,7 @@ void fragment() {
 		float pxg = clamp(fwidth(h.x) + fwidth(h.y), 0.0, 0.5); vec2 ag = abs(gv); float bo = 0.5 - max(dot(ag, vec2(0.5, 0.8660254)), ag.x); float ju = 1.0 - smoothstep(0.010, 0.026 + pxg, bo);
 		float rr = length(gv), an = atan(gv.y, gv.x) + floor(fract(sin(dot(id, vec2(12.98, 78.23))) * 437.5) * 6.0) * 1.0471976;
 		float re4 = smoothstep(0.02, 0.10 + pxg, abs(fract(rr * 5.0 - an * 0.4774648) - 0.5)) * (1.0 - smoothstep(0.36, 0.42, rr)); float ce = 1.0 - smoothstep(9.0, 26.0, d);
-		c *= (1.0 - 0.42 * ju) * mix(0.93, 0.78 + 0.30 * re4, ce) * (0.92 + 0.16 * fract(sin(dot(id, vec2(41.3, 17.1))) * 913.7)); hueco = max(hueco * 0.4, ju);
+		c = vec3(0.275, 0.283, 0.278) * mix(1.0, dot(t, vec3(0.34)), 0.25); c *= (1.0 - 0.26 * ju) * mix(0.96, 0.86 + 0.18 * re4, ce) * (0.92 + 0.16 * fract(sin(dot(id, vec2(41.3, 17.1))) * 913.7)); hueco = max(hueco * 0.4, ju);
 	}
 	c *= liso ? 0.86 + 0.26 * n1 : 0.70 + 0.55 * n1;
 	// calle usada: tapas de registro de fundición, parches de obra, chicles y manchas, y mugre acumulada al pie de las paredes
@@ -101,6 +107,6 @@ void fragment() {
 	ALBEDO = c * mix(1.0, ao, 0.5); AO = clamp(ao * cielo_suelo(wp), 0.0, 1.0); AO_LIGHT_AFFECT = 0.2; ROUGHNESS = mix(clamp(n.z * 0.75, 0.35, 0.9), 0.07 + 0.16 * smoothstep(3.0, 30.0, d), agua); SPECULAR = mix(0.5, 0.06, tapa) * moja; v_f0 = 0.16 * SPECULAR * SPECULAR;
 	if (sol_fijo > 0.5) { vec2 so = enm ? sol_q(qm, max(hm, 0.0)) : vec2(1.0); v_sol = so.x; AO *= mix(0.55, 1.0, so.y); } else { v_sol = 1.0; }
 	NORMAL = normalize((VIEW_MATRIX * vec4(N, 0.0)).xyz);
-	AO = max(AO, tipo >= 5 ? 0.85 : 0.52);      // acera a la sombra, no negra
+	AO = max(AO, tipo >= 4 || tipo == 0 ? 0.85 : 0.52);      // acera a la sombra, no negra
 	EMISSION = c * li * 1.25 + re * (fr * 1.7 + 0.05) * moja + vec3(0.045, 0.040, 0.050) * tapa * fr * moja + li * fr * 0.25 * tapa * moja;
 }
