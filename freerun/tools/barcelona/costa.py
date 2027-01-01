@@ -1,5 +1,5 @@
 """Piezas propias de Torrevieja con dato real de sitio y tamaño: el submarino museo S-61 Delfín (contorno de OpenStreetMap; la forma, simplificada) y las fuentes."""
-import math, os, json, random, numpy as np
+import math, os, json, random, shapely, numpy as np
 from shapely.geometry import Point
 from shapely.ops import unary_union
 def roca(D, x, z, y0, r, h, rn):
@@ -13,7 +13,7 @@ SALVO = []      # lo que tiene sitio medido: que el repaso del mobiliario invent
 def pon(D, nom, x, z, *a): D.pon(nom, x, z, *a); SALVO.append([round(float(x), 3), round(float(z), 3)])
 def monta(D, M):
     import cala, naciones, patio; naciones.monta(D); patio.monta(D); import sal; sal.monta(D)
-    if M.hay: cala.monta(D, M, M.roca); playa(D, M); espigones(D, M); paseo(D, M)
+    if M.hay: cala.monta(D, M, M.roca); playa(D, M); dunas(D, M); espigones(D, M); paseo(D, M)
     for e in D.E:
         t = e.get('tags', {})
         if t.get('historic') == 'ship' and 'S-61' in t.get('name', ''):
@@ -46,6 +46,19 @@ def submarino(D, p, M):
 
 def _datos(n):
     f = os.environ.get('VIALS', '').replace('_municipal.json', '_'+n+'.json'); return json.load(open(f)) if f and os.path.exists(f) else []
+def dunas(D, M):
+    """Matorral de las dunas: una mata donde la foto aérea se ve más oscura que la arena de alrededor."""
+    f = os.environ.get('ORTO', ''); ps = [D.xz(p).buffer(-1.5) for e in D.E if e.get('tags', {}).get('natural') in ('dune', 'scrub', 'heath') for p in D.polys(e)]
+    if not ps or not os.path.exists(f): return
+    o = np.load(f); im = o['im'].astype(np.float32); rn = np.random.default_rng(5); P = []
+    for p in ps:
+        p = p.intersection(D.zona.buffer(-6)).difference(D.OC.buffer(2)).difference(D.CZ.buffer(3))
+        if p.is_empty: continue
+        x0, z0, x1, z1 = p.bounds; X, Z = np.meshgrid(np.arange(x0, x1, 2.6), np.arange(z0, z1, 2.6)); X, Z = X.ravel()+rn.uniform(-1, 1, X.size), Z.ravel()+rn.uniform(-1, 1, X.size); k = shapely.contains_xy(p, X, Z); X, Z = X[k], Z[k]
+        if len(X) < 5: continue
+        n = -Z; e = X*D.COSG+n*D.SENG; no = -X*D.SENG+n*D.COSG; i = np.clip(((float(o['lat1'])-(no/D.KY+D.CLA))/float(o['dla'])).astype(int), 1, im.shape[0]-2); j = np.clip(((e/D.KX+D.CLO-float(o['lon0']))/float(o['dlo'])).astype(int), 1, im.shape[1]-2); c = (im[i, j]+im[i+1, j]+im[i, j+1]+im[i-1, j]+im[i, j-1])/5; l = c.sum(1)/3; ve = c[:, 1]/(c.sum(1)+1); s_ = np.maximum(0, np.median(l)-l)/40+np.maximum(0, ve-.345)*30
+        for q in np.nonzero(s_ > .32)[0]: P.append((float(s_[q]), float(X[q]), float(Z[q])))
+    for s_, x, z in sorted(P, reverse=True)[:900]: pon(D, 'arbusto', x, z, (math.cos(x), math.sin(x)), None, float(np.clip(.35+.55*s_, .4, 1.25)), (float(rn.uniform(.75, 1.0)),)*3); D.est['matorral de las dunas (visto en la foto)'] += 1
 def playa(D, M):
     """Sombrillas (posición y color de la foto aérea) y terrazas de restaurante medidas a mano sobre ella."""
     rn = random.Random(8)

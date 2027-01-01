@@ -287,7 +287,8 @@ func _calle(q: Vector3) -> float:
 				var y := g.alto(q + Vector3(cos(TAU * k / 8.0), 0, sin(TAU * k / 8.0)) * r)
 				if y != -INF:
 					return y
-	return float(run.salida[0].y)
+	var m := run.distrito.calle_en(q)      # lejos de cualquier camino (una plaza grande, un parque): lo que dice el mapa de alturas
+	return m if m != -INF else float(run.salida[0].y)
 
 func _situa() -> void:
 	var q := p.global_position

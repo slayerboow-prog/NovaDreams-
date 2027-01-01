@@ -523,6 +523,22 @@ func a_cielo(q: Vector3) -> bool:
 	var i := Vector2i(int((q.x - float(r[0])) / float(r[2])), int((q.z - float(r[1])) / float(r[2])))
 	return i.x < 0 or i.y < 0 or i.x >= _mar.get_width() or i.y >= _mar.get_height() or _mar.get_pixel(i.x, i.y).g > 0.5
 
+## Altura de la calle en un punto según el mapa de alturas; -INF si no hay mapa. Para plazas y parques sin camino cerca
+var _alturas: Image
+func calle_en(q: Vector3) -> float:
+	if not man.has("cota_mapa") or not man.has("mapa"):
+		return -INF
+	if not _alturas:
+		_alturas = (load(lugar + "mapa_alto.png") as Texture2D).get_image()
+		if _alturas.is_compressed():
+			_alturas.decompress()
+	var r: Array = man.mapa
+	var n := _alturas.get_width()
+	var i := Vector2i(int((q.x - float(r[0])) / float(r[2]) * n), int((q.z - float(r[1])) / float(r[2]) * n))
+	if i.x < 0 or i.y < 0 or i.x >= n or i.y >= _alturas.get_height():
+		return -INF
+	return _alturas.get_pixelv(i).r * float(man.cota_mapa[1]) + float(man.cota_mapa[0])
+
 func plantas(q: Vector3, hondo: float) -> void:
 	bajo_tierra = hondo < -2.6
 	if _huecos.is_empty():
