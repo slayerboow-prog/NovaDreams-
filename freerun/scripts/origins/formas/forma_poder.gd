@@ -205,6 +205,8 @@ func _monta_cuerpo() -> void:
 	_cuerpo.set_surface_override_material(1, _tz)
 	_cuerpo.set_surface_override_material(2, _em)
 	_lm = _mat("lamina"); _lm.set_shader_parameter("ruido", ruido())
+	var calco: Texture2D = load("res://assets/formas/calco_nova.png")      # las líneas de la cabeza de la súper nova (tools/formas/calco.py)
+	_lm.set_shader_parameter("calco", calco); _em.set_shader_parameter("calco", calco)
 	_cabeza = _cuerpo.duplicate() as MeshInstance3D
 	_cabeza.name = "CabezaNova"
 	_cabeza.mesh = load(ruta.replace("cuerpo.res", "cabeza_nova.res"))

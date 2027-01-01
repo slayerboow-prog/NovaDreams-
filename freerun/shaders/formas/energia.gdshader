@@ -9,6 +9,7 @@ uniform float pulso = 0.0;
 uniform vec3 pecho = vec3(0.0);
 uniform vec3 mano_l = vec3(0.0);
 uniform vec3 mano_r = vec3(0.0);
+uniform sampler2D calco : filter_linear_mipmap, repeat_disable;
 uniform sampler2D ruido : filter_linear_mipmap, repeat_enable;
 varying vec4 c4;
 varying vec3 w;
@@ -109,16 +110,16 @@ void fragment() {
 		vec3 m = vec3(X, h.y, h.z);
 		// de la misma carne que el cuerpo: ámbar casi negro, macizo, con la brasa por debajo; la luz le da volumen
 		vec3 cas = mix(vec3(0.014, 0.006, 0.004), vec3(0.205, 0.082, 0.022), pow(vol, 1.25)) * (0.80 + 0.35 * fuego) + vec3(0.95, 0.60, 0.28) * esp * 0.42 + vec3(0.66, 0.26, 0.045) * pow(fl, 3.0) * 0.45;
-		// donde irían los ojos, una rasgadura encendida: de ahí nacen las llamas. Ni nariz ni boca: todo lo demás, liso y cerrado
-		vec3 ra = vec3(0.008, 1.808, 0.131), rb = vec3(0.054, 1.850, 0.104), re = rb - ra; float ru = clamp(dot(m - ra, re) / dot(re, re), 0.0, 1.0), rd = length(m - ra - re * ru);
-		cas += vec3(1.0, 0.80, 0.48) * exp(-pow(rd / (0.0022 + 0.0060 * sin(3.14159 * clamp(ru * 0.85 + 0.12, 0.0, 1.0))), 2.0)) * 1.9 + vec3(0.92, 0.40, 0.07) * exp(-rd * 62.0) * (0.85 + 0.20 * viaje);
+		// las líneas calcadas: se proyectan sobre la cabeza desde el mismo ángulo en que están dibujadas, y en espejo al otro lado
+		vec2 cu = vec2((720.0 + 2400.0 * (-X * 0.9304 + h.z * 0.3665)) / 1240.0, (1343.0 - (h.y - 1.642) * 2400.0) / 1520.0);
+		vec3 tc = texture(calco, cu).rgb * smoothstep(-0.075, -0.015, h.z + X * 0.25);
+		cas += vec3(0.86, 0.345, 0.055) * (tc.b * 1.25 * (0.35 + 0.5 * n1) + tc.g * 0.50) + vec3(1.0, 0.84, 0.56) * tc.r * (1.15 + 0.35 * viaje);
 		// reflejo largo y suave, como en una carcasa pulida
 		vec3 rw = (INV_VIEW_MATRIX * vec4(refl, 0.0)).xyz; float bar = smoothstep(0.16, 0.36, rw.y + rw.x * 0.25) * (1.0 - smoothstep(0.40, 0.62, rw.y + rw.x * 0.25));
 		cas += vec3(0.46, 0.215, 0.065) * bar * 0.34;
-		// la línea que la parte por la mitad, de la coronilla a la barbilla, y el filo de la mandíbula
-		float cre = smoothstep(1.636, 1.650, h.y) * smoothstep(1.975, 1.900, h.y) * step(0.0, h.z), tal = clamp((COLOR.g - 0.5) * 2.0, 0.0, 1.0);
-		cas += clara * exp(-pow(X / max(0.0013, pw * 1.2), 2.0)) * cre * (0.70 + 0.40 * viaje) + vec3(0.85, 0.35, 0.06) * exp(-X * 150.0) * cre * 0.34;
-		cas += clara * pow(tal, 2.0) * (0.95 + 0.45 * viaje) + vec3(0.85, 0.35, 0.06) * tal * 0.26;
+		// la línea que la parte por la mitad, del destello a la barbilla
+		float cre = smoothstep(1.636, 1.650, h.y) * smoothstep(1.800, 1.745, h.y) * step(0.0, h.z);
+		cas += clara * exp(-pow(X / max(0.0012, pw * 1.2), 2.0)) * cre * 0.55 + vec3(0.85, 0.35, 0.06) * exp(-X * 150.0) * cre * 0.30;
 		// los filamentos del cuerpo suben por la nuca y las sienes y se deshacen antes de la cara
 		float nuca = 1.0 - smoothstep(-0.02, 0.07, h.z);
 		cas += vec3(1.0, 0.62, 0.24) * red * (0.30 + 0.5 * vol) * (0.15 + 0.85 * nuca) + clara * canto * 1.1;

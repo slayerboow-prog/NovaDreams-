@@ -48,9 +48,9 @@ ca, ro, to, pu = H['thigh_l'], H['calf_l'], H['foot_l'], H['ball_l']
 # ---------- cabeza: lisa y cerrada como un casco de moto (sin nariz, boca ni ojos), con mandíbula y la barbilla en pico ----------
 cono((0, 1.60, -.004), (0, 1.79, .006), .054, .044, .035); huso((.050, 1.755, .006), (.016, 1.640, .050), .014, .010, .6, .6)      # cuello
 from scipy.interpolate import PchipInterpolator as PC
-SEC = np.array([  # altura, medio ancho, frente, nuca
-    (1.640, .0015, .1060, .101), (1.652, .0095, .1110, .084), (1.674, .0225, .1175, .058), (1.698, .0385, .1230, .028), (1.722, .0545, .1270, .002), (1.746, .0670, .1295, -.020), (1.774, .0725, .1305, -.042),
-    (1.804, .0745, .1295, -.066), (1.834, .0760, .1265, -.088), (1.864, .0768, .1205, -.101), (1.895, .0750, .1095, -.104), (1.925, .0685, .0930, -.096), (1.950, .0555, .0700, -.078), (1.969, .0365, .0400, -.052), (1.980, .0100, .0060, -.022)])
+SEC = np.array([  # altura, medio ancho, frente, nuca (medido sobre el calco: barbilla adelantada y mandíbula ancha que llega hasta el ala)
+    (1.640, .0015, .1400, .134), (1.652, .0135, .1420, .108), (1.674, .0335, .1420, .066), (1.698, .0530, .1405, .026), (1.722, .0675, .1390, -.014), (1.746, .0755, .1370, -.040), (1.774, .0780, .1350, -.060),
+    (1.804, .0785, .1325, -.078), (1.834, .0785, .1285, -.092), (1.864, .0780, .1215, -.102), (1.895, .0755, .1100, -.104), (1.925, .0685, .0930, -.096), (1.950, .0555, .0700, -.078), (1.969, .0365, .0400, -.052), (1.980, .0100, .0060, -.022)])
 sc = caja((0, 1.815, .02), (.10, .20, .16)); xs, ys, zs = puntos(sc); yc = np.clip(ys, SEC[0, 0], SEC[-1, 0])
 an_, fr_, nu_ = [PC(SEC[:, 0], SEC[:, k_])(yc) for k_ in (1, 2, 3)]; cz = nu_ + .46 * (fr_ - nu_); dz = np.where(zs > cz, fr_ - cz, cz - nu_); px_ = np.where(zs > cz, 1.88, 2.1)
 q_ = ((np.abs(xs) / np.maximum(an_, 1e-4)) ** px_ + (np.abs(zs - cz) / np.maximum(dz, 1e-4)) ** px_) ** (1 / px_); d_h = (q_ - 1) * np.minimum(np.maximum(an_, 1e-4), dz) * .9 + np.abs(ys - yc)
@@ -211,31 +211,21 @@ TV, TN, TU, TC, TF = [np.concatenate(x_) for x_ in (TV, TN, TU, TC, TF)]
 M = np.zeros((len(PV), len(EN)), np.float32)
 for q_ in range(4): np.add.at(M, (np.arange(len(PV)), PO[:, q_]), PW[:, q_])
 _, it = t.query(TV, 6); TM = M[it].mean(1); TO = np.argsort(-TM, 1)[:, :4]; TW = np.take_along_axis(TM, TO, 1); TW /= TW.sum(1)[:, None]
-# ---------- láminas de la cabeza: pétalos afilados que nacen en la mandíbula y la sien y suben hacia atrás ----------
-# nacen de donde irían los ojos, repartidas por la rasgadura, y barren hacia atrás pegadas a la sien
-LAM = [[(.010, 1.812, .136), (.054, 1.866, .122), (.096, 1.928, .010), (.130, 2.060, -.150), .038],      # la grande: del arranque del ojo hacia atrás
-       [(.032, 1.842, .126), (.060, 1.912, .100), (.086, 1.985, .000), (.088, 2.165, -.105), .032],
-       [(.046, 1.848, .112), (.086, 1.866, .060), (.113, 1.894, -.045), (.150, 1.985, -.195), .034],
-       [(.050, 1.841, .106), (.085, 1.842, .050), (.110, 1.860, -.050), (.146, 1.930, -.188), .029],
-       [(.048, 1.832, .108), (.080, 1.810, .056), (.103, 1.812, -.042), (.130, 1.862, -.165), .021]]
-LV, LN, LU, LC, LF = [], [], [], [], []; NS, NW = 30, 7
-for j_, (p0, p1, p2, p3, an) in enumerate(LAM):
+# ---------- plumas de la cabeza: calcadas (tools/formas/calco.py). Cada contorno es una superficie; las líneas van en la textura ----------
+import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import calco
+LV, LN, LU, LC, LF = [], [], [], [], []
+for j_, (P_, pone, sep) in enumerate(((calco.ALA, calco.al_ala, .0045), (calco.ALTA, calco.a_lo_alto, .0080))):
+    C2, F2 = calco.malla(P_); Q3 = pone(C2)
+    for _ in range(4):                                    # lo que caería dentro de la cabeza sale a su superficie
+        q_ = np.stack([Q3[:, 0] / PASO + cx, (Q3[:, 1] - y0) / PASO, (Q3[:, 2] - z0) / PASO]); d_ = nd.map_coordinates(Cc, q_, order=1, mode='nearest'); g_ = np.stack([nd.map_coordinates(x_, q_, order=1, mode='nearest') for x_ in gD], 1); g_ /= np.linalg.norm(g_, axis=1)[:, None] + 1e-9
+        Q3 = Q3 + g_ * np.maximum(sep - d_, 0)[:, None] * .9
+    v2 = [[] for _ in range(len(C2))]
+    for a_, b_, c_ in F2: v2[a_] += [b_, c_]; v2[b_] += [a_, c_]; v2[c_] += [a_, b_]
+    for _ in range(10): Q3 = .5 * Q3 + .5 * np.array([Q3[n_].mean(0) for n_ in v2]) * 1.0 if _ < 0 else Q3 + .5 * (np.array([Q3[n_].mean(0) for n_ in v2]) - Q3) * [0, 0, 1] * .6      # solo alisa la profundidad
     for sg in (1, -1):
-        u_ = np.linspace(0, 1, NS)[:, None]; P0, P1, P2, P3 = [np.array(x_) * [sg, 1, 1] for x_ in (p0, p1, p2, p3)]
-        C0 = (1 - u_) ** 3 * P0 + 3 * (1 - u_) ** 2 * u_ * P1 + 3 * (1 - u_) * u_ ** 2 * P2 + u_ ** 3 * P3; tg = np.gradient(C0, axis=0); tg /= np.linalg.norm(tg, axis=1)[:, None]
-        fu = C0 - np.array([0, 1.86, .0]); fu[:, 1] *= .25; fu /= np.linalg.norm(fu, axis=1)[:, None]; fu = fu + np.array([sg * .35, 0, 0]); fu -= (fu * tg).sum(1)[:, None] * tg; fu /= np.linalg.norm(fu, axis=1)[:, None]; la_ = np.cross(tg, fu)
-        C0 = C0 + np.array([sg, 0, 0]) * (.016 * np.sin(2 * np.pi * u_[:, 0] + j_ * 1.3) * u_[:, 0])[:, None] + np.array([0, 0, 1.]) * (.014 * np.sin(2.6 * np.pi * u_[:, 0] + j_) * u_[:, 0])[:, None]      # ondea como una lengua de fuego
-        an_ = an * np.interp(u_[:, 0], [0, .07, .20, .36, .55, .76, 1], [.03, .26, .78, 1, .66, .26, 0])
-        b0 = sum(len(x_) for x_ in LV)
-        for i_ in range(NS):
-            for k_ in range(NW):
-                s_ = (k_ / (NW - 1) - .5) * 2; LV.append((C0[i_] + la_[i_] * an_[i_] * s_ - fu[i_] * an_[i_] * .38 * s_ * s_)[None]); n_ = fu[i_] + la_[i_] * .70 * s_; LN.append((n_ / np.linalg.norm(n_))[None]); LU.append([[u_[i_, 0], k_ / (NW - 1)]]); LC.append([[(j_ * .137 + (sg > 0) * .31) % 1, .5, 0, 1]])
-        for i_ in range(NS - 1):
-            for k_ in range(NW - 1): q_ = b0 + i_ * NW + k_; LF += [[[q_, q_ + 1, q_ + NW]], [[q_ + NW, q_ + 1, q_ + NW + 1]]]
+        V3 = Q3 * [sg, 1, 1]; N3 = normales(V3, F2); N3 = N3 * np.sign((N3 * [sg, 0, .3]).sum(1) + 1e-9)[:, None]
+        LF.append(F2 + sum(len(x_) for x_ in LV)); LV.append(V3); LN.append(N3); LU.append(C2 / [calco.AN, calco.AL]); LC.append(np.tile([.31 * j_ + .05 * (sg > 0), 0, 0, 1], (len(V3), 1)))
 LV, LN, LU, LC, LF = [np.concatenate(x_).astype(float) for x_ in (LV, LN, LU, LC, LF)]; LF = LF.astype(int)
-for cap in range(3):                                      # pegadas al casco: lo que quedaría dentro se saca a la superficie, cada pluma un poco por encima de la anterior
-    q_ = np.stack([LV[:, 0] / PASO + cx, (LV[:, 1] - y0) / PASO, (LV[:, 2] - z0) / PASO]); d_ = nd.map_coordinates(Cc, q_, order=1, mode='nearest'); g_ = np.stack([nd.map_coordinates(x_, q_, order=1, mode='nearest') for x_ in gD], 1); g_ /= np.linalg.norm(g_, axis=1)[:, None] + 1e-9
-    quiere = .0025 + .012 * LU[:, 0] + .0022 * np.round((LC[:, 0] * 7.3) % 1 * 5); LV += g_ * np.maximum(quiere - d_, 0)[:, None] * .9
 LO = np.tile([ix['Head'], 0, 0, 0], (len(LV), 1)); LW = np.tile([1., 0, 0, 0], (len(LV), 1))
 print('trazos', len(TV), 'láminas', len(LV))
 def manda(o_, V_, N_, U_, C_, W4, O4, F_):
