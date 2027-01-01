@@ -319,3 +319,6 @@ Regla del usuario: casetas, balcones, cornisas, tendederos, barras y demás agar
 - `vista.py`: lo que se ve alrededor de la zona, a su sitio y tamaño: relieve (IGN), color (foto aérea ICGC), copas (láser) y edificios de fuera (OpenStreetMap). No se pisa. Se activa con la variable `VISTA`.
 - `COLOR=1`: pavimento con el color de la foto aérea.
 - El cielo de día estaba girado media vuelta respecto a la luz: corregido en `bcn_run.gd` para todos los mapas.
+
+## Torrevieja · Los Locos: primera revisión independiente (1-1-2027)
+Puerta 1: pasa. Puerta 2: **rechazado** (notas de 4 a 7; hace falta un 8 en todo). Pendiente, por orden: orilla y arena con detalle, lejanía sin cajas repetidas, color de cubiertas de la foto aérea, modelos de coche, toldos con grosor, más gente y bañistas, comprobar los muros de piedra, comercios y terrazas. Ya corregido: coches fuera de la calzada, lunas celestes.

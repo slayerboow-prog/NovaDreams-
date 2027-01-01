@@ -74,6 +74,8 @@ def datos(z):
     k = re.findall(r'ESTORBOS (\d+)', open(f).read()) if hay else []
     viejo = hay and os.path.getmtime(f) < nuevo
     L.append(('objetos en la calzada', bool(k) and int(k[-1]) == 0 and not viejo, (k[-1] if k else 'sin comprobar')+(' (informe viejo)' if viejo else '')))
+    k = re.findall(r'COCHES FUERA DE LA CALZADA (\d+)', open(f).read()) if hay else []
+    L.append(('coches fuera de la calzada', bool(k) and int(k[-1]) == 0 and not viejo, k[-1] if k else 'sin comprobar'))
     c = [q for q in glob.glob(f'{TR}/capturas/{z}_*.jpg') if os.path.getmtime(q) >= nuevo] if TR else []
     L.append(('capturas recientes', len(c) >= 4, str(len(c))))
     return L

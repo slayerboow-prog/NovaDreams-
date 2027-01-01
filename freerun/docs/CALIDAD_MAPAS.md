@@ -20,6 +20,7 @@ Ningún mapa se da por terminado ni se propone publicar si no pasa **las dos pue
 | Móvil: texturas y mallas en memoria, sin soltar bloques | 500 y 130 MB como mucho |
 | Móvil: la memoria crece en la segunda vuelta | no |
 | Objetos dentro de la calzada | 0 |
+| Coches fuera de la calzada (en la arena, en la acera) | 0 |
 | Bancos y semáforos | ni uno más que en los datos reales |
 | Capturas del juego para el revisor | 4 o más, recientes |
 
