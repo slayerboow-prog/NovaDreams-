@@ -4,7 +4,8 @@ import math, os, json, random, numpy as np
 from shapely.geometry import Polygon, Point
 from shapely.ops import unary_union
 DRAGON = (37.98224, -.68980); CABEZA = (.87, -.50)      # centro y hacia dónde mira (este, norte)
-TOLDOS = (((37.982500, -.689830), (37.982498, -.689722), (37.982419, -.689722), (37.982418, -.689835), (.10, .22, .62)), ((37.982300, -.689600), (37.982209, -.689561), (37.982172, -.689671), (37.982257, -.689710), (.93, .74, .20)))
+TOLDOS = (((37.982500, -.689830), (37.982498, -.689722), (37.982419, -.689722), (37.982418, -.689835), (.10, .22, .62)), ((37.982300, -.689600), (37.982209, -.689561), (37.982172, -.689671), (37.982257, -.689710), (.93, .74, .20)),
+    ((37.9798219, -0.6668237), (37.9798402, -0.6667115), (37.9797484, -0.6667115), (37.9797408, -0.6668281), (.24, .38, .50)))      # este, en la plaza de la Marina Española
 VER, VER2, MOR, ROJ, AZU, NEG, BLA = (.07,.27,.06), (.17,.38,.09), (.40,.12,.32), (.44,.08,.05), (.06,.17,.36), (.03,.03,.04), (.92,.92,.90)
 def _lago(D):
     f = os.environ.get('VIALS', '').replace('_municipal.json', '_lago.json')
@@ -18,7 +19,8 @@ def cerca(D, x, z):      # donde están el dragón y los toldos no crece ningún
     return any(math.dist((x, z), c) < r for c, r in D.CLARO)
 def monta(D):
     if not getattr(D, 'LAGO', Polygon()).is_empty: lago(D, D.LAGO)
-    if dentro(D, *DRAGON): dragon(D); toldos(D)
+    if dentro(D, *DRAGON): dragon(D)
+    toldos(D)
 def lago(D, g):
     rn = random.Random(4); y = min(float(D.suelo(*c)) for p in D.piezas(g, 1) for c in p.exterior.coords[::4]); ag, fo = y-.28, y-.95
     def capa(p, h, mat, col, choca):
@@ -97,6 +99,7 @@ def dragon(D):
     D.est['tobogán del dragón (sitio real, medidas estimadas)'] += 1
 def toldos(D):
     for *P, col in TOLDOS:
+        if not all(dentro(D, *p) for p in P): continue
         Q = [np.array(D.xz(Point(*D.plano(*p))).coords[0]) for p in P]; ys = [float(D.suelo(*q))+(4.4 if i % 2 else 3.3) for i, q in enumerate(Q)]; n = 8; c = np.mean(Q, 0); s = D.sec(*c)
         for q, y in zip(Q, ys): D.prisma('real', 'detalle', 'hierro', (float(q[0]), y-(3.3 if y-ys[0] < .5 else 4.4), float(q[1])), .09, .08, (3.35 if y-ys[0] < .5 else 4.45), 8, (.35,.35,.37), choca=True)
         G = [[(*(Q[0]*(1-u)*(1-v)+Q[1]*u*(1-v)+Q[2]*u*v+Q[3]*(1-u)*v), ys[0]*(1-u)*(1-v)+ys[1]*u*(1-v)+ys[2]*u*v+ys[3]*(1-u)*v) for u in np.arange(n+1)/n] for v in np.arange(n+1)/n]

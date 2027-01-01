@@ -14,7 +14,16 @@ for e in json.load(open(S+f'osm/{z}_l.json'))['elements']:
     if ('building' in t or t.get('leisure')=='swimming_pool') and len(g)>2: q.polygon([px(p) for p in g],fill=255)
 d=D(np.asarray(co)==0)*m; r,g,b=(G(R[...,i],.5/m) for i in range(3)); L=(r+g+b)/3
 azul=(b>r*1.10)&(g>r*1.04)&(np.asarray(ed)==0); lb,n=label(BO(BC(azul,iterations=2),iterations=1)); t=np.bincount(lb.ravel()); mar=np.isin(lb,[i for i in range(1,n+1) if t[i]*m*m>25]); lejos=mar&(d<BANDA)
+# del lado del mar (según el mapa), con reflejos u oscuro, es agua salvo que se vea roca: ocre, seca o con algas
+lb,n=label(np.asarray(co)==0); t=np.bincount(lb.ravel(),weights=mar.ravel().astype(float)); t[0]=0; lado=lb==t.argmax(); r2,g2,b2=(G(R[...,i],1.3/m) for i in range(3)); L2=(r2+g2+b2)/3
+roca=((r2>b2*1.06)|(g2>b2*1.10)&(r2>b2*.98))&(L2>52); roca=BO(roca,iterations=max(1,int(.8/m))); mar|=lado&~roca&(d<BANDA)
 esp=(L>172)&(abs(r-b)<22)&(D(~mar)*m<7); mar=BC(mar|esp,iterations=int(1/m)); lb,n=label(mar); t=np.bincount(lb.ravel()); mar=np.isin(lb,[i for i in range(1,n+1) if t[i]*m*m>25])&(d<BANDA)
+pl=Image.new('L',(W,H),0); qp=ImageDraw.Draw(pl)      # charcos y arena mojada de una playa no son mar: dentro de ella solo cuenta el agua unida al mar
+for e in json.load(open(S+f'osm/{z}_l.json'))['elements']:
+    if e.get('tags',{}).get('natural') in('beach','sand'):
+        for g in ([e['geometry']] if e.get('geometry') else [v['geometry'] for v in e.get('members',[]) if v.get('geometry') and v.get('role')!='inner']):
+            if len(g)>2: qp.polygon([px(p) for p in g],fill=255)
+lb,n=label(mar); gm=np.bincount(lb.ravel()); gm[0]=0; mar&=(lb==gm.argmax())|(np.asarray(pl)==0)
 tie=~mar&(d<BANDA); lb,n=label(tie); t=np.bincount(lb.ravel()); mar|=np.isin(lb,[i for i in range(1,n+1) if t[i]*m*m<9]); ban=d<BANDA
 def poli(M):      # tiras de píxel unidas: exacto y sin bibliotecas de imagen
     F=[]

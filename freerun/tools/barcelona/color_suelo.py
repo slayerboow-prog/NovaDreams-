@@ -1,0 +1,13 @@
+"""Color real del pavimento, de la foto aérea (PNOA, CC BY 4.0), sin coches, sombras, árboles ni tejados: lo tapado se rellena con lo que tiene alrededor. Sale mapa_color.jpg."""
+import os, numpy as np, shapely
+from PIL import Image
+from scipy import ndimage as ndi
+def haz(D, x0, z0, lad, N=1280):
+    f = os.environ.get('ORTO', ''); g = os.path.join(os.path.dirname(f), os.path.basename(f).replace('orto_', 'orto_paseo_')); f = g if os.path.exists(g) else f
+    if not f or not os.path.exists(f): return
+    o = np.load(f); im = o['im']; c = (np.arange(N)+.5)/N*lad; X, Z = np.meshgrid(c+x0, c+z0); n = -Z; e = X*D.COSG+n*D.SENG; no = -X*D.SENG+n*D.COSG; px = lad/N
+    i = ((float(o['lat1'])-(no/D.KY+D.CLA))/float(o['dla'])).astype(int); j = ((e/D.KX+D.CLO-float(o['lon0']))/float(o['dlo'])).astype(int); den = (i >= 0) & (j >= 0) & (i < im.shape[0]) & (j < im.shape[1]); k = max(1, int(px/(float(o['dla'])*111200))); im = ndi.uniform_filter(im.astype(np.float32), (k, k, 1)); R = np.zeros((N, N, 3), np.float32); R[den] = im[i[den], j[den]]
+    L = R.mean(2); r, v, b = R[..., 0], R[..., 1], R[..., 2]; su = D.libre.difference(D.CZ.buffer(.6)).buffer(-.5); shapely.prepare(su); ok = den & shapely.contains_xy(su, X.ravel(), Z.ravel()).reshape(N, N) & (L > 82) & ~((v > r*1.03) & (v > b*1.08)) & (L < 246)
+    ok = ndi.binary_erosion(ok, iterations=1); w = ok.astype(np.float32); s1, s2 = 1.6/px, 9.0/px; a1, a2 = ndi.gaussian_filter(w, s1), ndi.gaussian_filter(w, s2); M = np.dstack([ndi.median_filter(np.where(ok, R[..., q], 0), max(3, int(2.2/px)|1)) for q in range(3)]); M = np.where(M.sum(2, keepdims=True) > 200, M, R)
+    f1 = np.dstack([ndi.gaussian_filter(M[..., q]*w, s1) for q in range(3)])/np.maximum(a1, 1e-4)[..., None]; f2 = np.dstack([ndi.gaussian_filter(M[..., q]*w, s2) for q in range(3)])/np.maximum(a2, 1e-4)[..., None]; me = np.median(R[ok], 0) if ok.any() else np.array([170, 160, 150]); q = np.clip(a1*3, 0, 1)[..., None]; q2 = np.clip(a2*20, 0, 1)[..., None]; C = f1*q+(f2*q2+me*(1-q2))*(1-q)
+    Image.fromarray(C.clip(0, 255).astype(np.uint8)).save(D.OUT+'/mapa_color.jpg', quality=90); print('color del suelo: medido en el %.0f %% del pavimento, medio' % (100*ok.sum()/max(1, (shapely.contains_xy(su, X.ravel(), Z.ravel())).sum())), me.round())

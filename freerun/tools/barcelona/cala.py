@@ -22,11 +22,13 @@ def _malla(D, g):
 def region(D):
     """Lo que es roca: junto al mar, donde el suelo cae a plomo o es la repisa baja. Fuera quedan la arena, las casas y las calles."""
     M = D.MARX; nada = Polygon()
-    if not _dat() or not M.hay or not any(e.get('tags', {}).get('natural') == 'cliff' for e in D.E): return nada      # playa abierta con dunas: no hay roca
+    if not _dat() or not M.hay: return nada
     tie = D.hz.intersection(M.agua.buffer(70)).difference(M.agua)
     if tie.is_empty: return nada
     X, Z, XX, ZZ = _malla(D, tie); h = D.suelo(XX.ravel(), ZZ.ravel()).reshape(XX.shape); niv = -D.Y0; r = ndi.maximum_filter(h, 5)-ndi.minimum_filter(h, 5)
-    d = shapely.distance(M.agua, shapely.points(XX.ravel(), ZZ.ravel())).reshape(XX.shape); w = ndi.maximum_filter(r > 1.7, 5) | (h < niv+5.0) & (d < 34) | (d < 4); w = ndi.binary_closing(np.pad(w, 4), iterations=3)[4:-4, 4:-4]; F = []
+    d = shapely.distance(M.agua, shapely.points(XX.ravel(), ZZ.ravel())).reshape(XX.shape)
+    if not any(e.get('tags', {}).get('natural') == 'cliff' for e in D.E) and ((r > 3.0) & (d < 35)).sum() < 250: return nada      # playa abierta con dunas: no hay roca
+    w = ndi.maximum_filter(r > 1.7, 5) | (h < niv+5.0) & (d < 34) | (d < 4); w = ndi.binary_closing(np.pad(w, 4), iterations=3)[4:-4, 4:-4]; F = []
     for j in range(w.shape[0]):
         t = np.flatnonzero(np.diff(np.r_[0, w[j].astype(np.int8), 0])); F += [box(X[0]+(a-.5)*PASO, Z[j]-.5*PASO, X[0]+(b-.5)*PASO, Z[j]+.5*PASO) for a, b in zip(t[::2], t[1::2])]
     via = unary_union([D.xz(LineString([D.plano(p['lat'], p['lon']) for p in e['geometry']])).buffer(4.5) for e in D.E if e['type'] == 'way' and e.get('tags', {}).get('highway') in ('residential', 'secondary', 'tertiary', 'primary', 'unclassified', 'living_street', 'service') and len(e.get('geometry') or []) > 1]+[Point(9e6, 9e6).buffer(1)])

@@ -9,6 +9,8 @@ uniform vec3 media = vec3(0.2);
 uniform vec3 tinte = vec3(0.2);
 uniform float escala = 0.5;
 uniform int tipo = 0;
+uniform sampler2D m_color : source_color, filter_linear, repeat_disable;      // color real del pavimento, de la foto aérea (solo en la costa)
+uniform float con_color = 0.0;
 uniform float lluvia = 1.0;          // 1 = recién llovido, 0.3 = calle regada
 uniform int pasos = 6;
 varying vec3 wp;
@@ -25,13 +27,16 @@ void fragment() {
 		float v = fract(sin(dot(floor(g), vec2(12.9898, 78.233))) * 43758.5); c *= 0.84 + 0.30 * v; float su = max(li * 0.30, ju * 0.55); c *= 1.0 - su * mix(0.4, 1.0, ce); hueco = max(hueco * 0.5, su);
 	}
 	bool liso = tipo == 0 || tipo >= 5;
+	float cenefa = 1.0; vec3 real = vec3(0.0);
+	if (con_color > 0.5 && tipo == 5) { real = textureLod(m_color, en_mapa(wp.xz), 0.0).rgb; float sat = max(real.r, max(real.g, real.b)) - min(real.r, min(real.g, real.b)); cenefa = 1.0 - smoothstep(0.05, 0.10, sat); }
 	if (tipo >= 5) {                 // 5 = costa: losa gris clara de 60 x 40 y cenefa más oscura cada 7 m, como se ve en la foto aérea del paseo; 6 = pueblo: baldosa gris de 20 cm con nueve pastillas
 		vec2 lo = tipo == 5 ? vec2(1.20, 0.60) : vec2(0.20); vec2 g = wp.xz / lo; g.x += tipo == 5 ? 0.5 * mod(floor(g.y), 2.0) : 0.0; vec2 f = abs(fract(g) - 0.5); vec2 px5 = clamp(fwidth(g), vec2(0.0), vec2(0.5));
 		vec2 ju2 = smoothstep(vec2(0.485) - px5, vec2(0.495), f); float ju = max(ju2.x, ju2.y) * (1.0 - smoothstep(0.15, 0.5, max(px5.x, px5.y)));
 		if (tipo == 6) { vec2 f9 = abs(fract(g * 3.0) - 0.5); vec2 p9 = clamp(fwidth(g) * 3.0, vec2(0.0), vec2(0.5)); vec2 j9 = smoothstep(vec2(0.40) - p9, vec2(0.47), f9); ju = max(ju, 0.55 * max(j9.x, j9.y) * (1.0 - smoothstep(0.12, 0.4, max(p9.x, p9.y)))); }
 		c *= (0.93 + 0.14 * fract(sin(dot(floor(g), vec2(12.9898, 78.233))) * 43758.5)) * (1.0 - (tipo == 5 ? 0.17 : 0.32) * ju); hueco = max(hueco * 0.3, tipo == 5 ? ju * 0.35 : ju);
-		if (tipo == 5) { float gb = abs(fract((wp.x * 0.94 + wp.z * 0.34) / 17.0) - 0.5); float pb = clamp(fwidth(wp.x / 17.0) + fwidth(wp.z / 17.0), 0.0, 0.5); c *= mix(1.0, 0.42, smoothstep(0.488 - pb, 0.490 + pb, gb) * (1.0 - smoothstep(0.12, 0.5, pb))); }
+		if (tipo == 5) { float gb = abs(fract((wp.x * 0.94 + wp.z * 0.34) / 17.0) - 0.5); float pb = clamp(fwidth(wp.x / 17.0) + fwidth(wp.z / 17.0), 0.0, 0.5); c *= mix(1.0, 0.42, cenefa * smoothstep(0.488 - pb, 0.490 + pb, gb) * (1.0 - smoothstep(0.12, 0.5, pb))); }
 	}
+	if (con_color > 0.5 && tipo == 5) { c = c / tinte * real * 0.23; }
 	if (tipo == 0) {                 // aceras anchas: encintado de granito cada 4,2 m y paños con distinto tono, para que de lejos se lea el dibujo
 		vec2 gb = wp.xz / 4.2; vec2 fb = abs(fract(gb) - 0.5); float pb = clamp(fwidth(gb.x) + fwidth(gb.y), 0.0, 0.5); float ci = smoothstep(0.455 - pb, 0.462 + pb, max(fb.x, fb.y)) * (1.0 - smoothstep(0.10, 0.5, pb));
 		vec2 ib = floor(gb); float tb = fract(sin(dot(ib, vec2(27.17, 61.7))) * 5813.3); c *= mix(0.88 + 0.18 * tb, 0.76, ci);

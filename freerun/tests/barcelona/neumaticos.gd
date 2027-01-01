@@ -30,5 +30,23 @@ func _ready() -> void:
 			if p.global_position.y < base + 0.35: toca = true
 			if toca: top = maxf(top, p.global_position.y - base)
 		alt.append(snappedf(top, 0.01))
+	# pulsando salto en cada caída, como hace el jugador: tiene que superar con claridad el salto normal
+	var mejor := 0.0; var normal := 0.0
+	if not tol.is_empty():
+		var t: Array = tol[0]; var b := float(t[2])
+		g.place_player_at(Vector3(t[0], b + 1.0, t[1]), Vector3.FORWARD)
+		for i in 420:
+			if p.velocity.y < -0.5 and p.global_position.y < b + 1.2 and not Input.is_action_pressed("jump"): Input.action_press("jump")
+			elif p.velocity.y > 0.5: Input.action_release("jump")
+			await get_tree().physics_frame
+			mejor = maxf(mejor, p.global_position.y - b)
+		g.place_player_at(Vector3(float(t[0]) + 3.0, b + 0.2, float(t[1]) + 3.0), Vector3.FORWARD)
+		for i in 90: await get_tree().physics_frame
+		var y0: float = p.global_position.y; Input.action_release("jump"); await get_tree().physics_frame; Input.action_press("jump")
+		for i in 90:
+			await get_tree().physics_frame
+			if i == 20: Input.action_release("jump")
+			normal = maxf(normal, p.global_position.y - y0)
+	print("NEUMATICOS pulsando salto: %.2f m · salto normal: %.2f m · %s" % [mejor, normal, "BIEN" if normal > 0.3 and mejor > normal * 1.5 else "MAL"])
 	print("NEUMATICOS ", tol.size(), " cerca · altura del rebote dejándose caer desde 1,3 m: ", alt)
 	get_tree().quit()

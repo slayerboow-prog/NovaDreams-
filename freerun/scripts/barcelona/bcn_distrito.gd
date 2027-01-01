@@ -31,6 +31,8 @@ const MAT := {
 	"asfalto": ["asfalto", Vector3(0.205, 0.195, 0.180), 0.55, 0.30, 0.9, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, Vector3(0.0715, 0.0695, 0.0615), 0.8],
 	"cesped": ["cesped", Vector3(0.078, 0.108, 0.040), 0.75, 0.42, 1.1, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, Vector3(0.324, 0.238, 0.103), 0.9],
 	"roca": ["roca", Vector3(0.235, 0.195, 0.150), 0.15, 0.42, 1.7, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, Vector3(0.400, 0.339, 0.272), 1.15],      # costa de Torrevieja: caliza ocre (Poly Haven, CC0)
+	"sal": ["arena", Vector3(0.66, 0.66, 0.69), 1.0, 0.55, 1.2, 0.0, 0.0, 0.8, 0.0, 0.0, 0.0, Vector3(0.288, 0.241, 0.199), 0.45],
+	"pista": ["asfalto", Vector3(0.9, 0.9, 0.9), 0.9, 0.5, 0.7, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, Vector3(0.0715, 0.0695, 0.0615), 0.5],
 	"arena": ["arena", Vector3(0.42, 0.33, 0.21), 0.2, 0.30, 0.9, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, Vector3(0.288, 0.241, 0.199), 0.8],
 	"corteza": ["corteza", Vector3(0.19, 0.16, 0.115), 0.1, 0.9, 1.2, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, Vector3(0.087, 0.056, 0.038), 1.0],
 	"madera_v": ["@wood", Vector3(0.24, 0.13, 0.07), 0.2, 0.55, 1.0, 0.0, 0.0, 0.8, 0.0, 1.0, 0.0, Vector3(0.18, 0.12, 0.08), 1.0],
@@ -57,6 +59,9 @@ static func _con_mapas(m: ShaderMaterial) -> ShaderMaterial:
 	m.set_shader_parameter("m_luz", load(lugar + "mapa_luz.png"))
 	m.set_shader_parameter("m_focos", load(lugar + "mapa_focos.png"))
 	m.set_shader_parameter("m_alto", load(lugar + "mapa_alto.png"))
+	if caracter == "costa" and ResourceLoader.exists(lugar + "mapa_color.jpg"):
+		m.set_shader_parameter("m_color", load(lugar + "mapa_color.jpg"))
+		m.set_shader_parameter("con_color", 1.0)
 	return m
 
 static var _mats := {}
@@ -192,6 +197,15 @@ static func _especial(n: String) -> Material:
 		"chapa": return _sombreador("chapa", {"modo": 0})
 		"c_pintura", "c_cristal", "c_piezas", "c_piloto", "c_sombra":
 			return _sombreador("coche_" + n.substr(2), {} if n == "c_sombra" else {"cielo": cielo()[0], "fuerza_cielo": cielo()[1], "aire": Vector3(0.24, 0.23, 0.30) if noche else Vector3(0.80, 0.82, 0.88)})
+		"sal_luz", "sal_viva":      # cueva de sal: la luz atraviesa la pared
+			var a := StandardMaterial3D.new()
+			a.vertex_color_use_as_albedo = true
+			a.roughness = 0.6
+			a.emission_enabled = true
+			a.emission = Color(0.95, 0.66, 0.66) if n == "sal_luz" else Color(1.0, 0.93, 0.92)
+			a.emission_energy_multiplier = 0.34 if n == "sal_luz" else 0.75
+			return a
+		"rosa": return _sombreador("aigua", {"ruido": ruido, "cielo": cielo()[0], "fuerza_cielo": cielo()[1], "aire": Vector3(0.24, 0.23, 0.30) if noche else Vector3(0.80, 0.82, 0.88), "rosa": 1.0})
 		"aigua", "solar":
 			return _sombreador(n, {"ruido": ruido, "cielo": cielo()[0], "fuerza_cielo": cielo()[1], "aire": Vector3(0.24, 0.23, 0.30) if noche else Vector3(0.80, 0.82, 0.88)})
 		"cl_ladrillo", "cl_suelo", "cl_metal", "cl_tubo", "cl_aviso", "cl_madera", "cl_tapa", "cl_luz", "cl_tobo":
