@@ -20,6 +20,7 @@ var alas := false
 var vuela := 2.6                          # s de planeo por vuelo
 var planea := false
 var abre := 0.0                           # 0..1 lo abiertas que están las alas
+var evolucion := false                    # estado evolucionado (por diseñar): solo entonces el cambio de sentido enfoca la cara a cámara lenta
 var golpes := 0                           # caídas de las que rompen el suelo (Nitro las dibuja)
 var planeos := 0
 var _lista := false

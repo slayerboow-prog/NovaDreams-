@@ -1265,11 +1265,15 @@ func _process(dt: float) -> void:
 			gestos.suelta = not plantado and not gestos.aguanta
 			gestos.aplica(dt)
 		elif not human.dedos_gesto.is_empty(): human.dedos_gesto.clear()
-		var clavado: bool = st == PlayerController.State.SKILL and String(player.skill.get("id", "")) == "heroe" and float(player.skill.s) < 0.8
+		var clavado: bool = st == PlayerController.State.SKILL and String(player.skill.get("id", "")) == "heroe" and heroe_t(player.skill) < 1.50
 		human.dedos_abanico = move_toward(human.dedos_abanico, 1.0 if clavado else 0.0, dt * 8.0)
 		if clavado:      # palma entera con los dedos abiertos; la otra mano, relajada y separada
-			human.dedos_gesto["r"] = [[0.0, 0.0, 0.0, 0.0, 0.0], 1.0]
-			human.dedos_gesto["l"] = [[0.14, 0.18, 0.22, 0.26, 0.1], 1.0]
+			var ht := heroe_t(player.skill)
+			var puno := smoothstep(0.72, 0.96, ht)      # al erguirse cierra los puños
+			var suelta_p := 1.0 - smoothstep(1.38, 1.50, ht)
+			human.dedos_gesto["r"] = [[puno, puno, puno, puno, puno * 0.85], suelta_p]
+			human.dedos_gesto["l"] = [[lerpf(0.14, 1.0, puno), lerpf(0.18, 1.0, puno), lerpf(0.22, 1.0, puno), lerpf(0.26, 1.0, puno), lerpf(0.1, 0.85, puno)], suelta_p]
+			human.dedos_abanico = minf(human.dedos_abanico, 1.0 - puno)
 		if st == PlayerController.State.VAULT and player.vault.get("lanzado", false) or player.empuje.activo: human.brazos_t = 0.3
 		if player.zancada.cae.has("paso"): human.piernas_t = 0.1
 		human.canto = _canto_que_pasa()
@@ -1520,9 +1524,11 @@ func _capa_caida(st: int) -> void:
 	if st == PlayerController.State.GROUND and human.limit_t > 0.0:
 		human.tope_giro = 0.62
 		if player.pivote.activo and player.pivote.derrape and pivota.tiempo(player.pivote) > player.pivote.ts: human.tope_piernas = 1.2
+		elif player.pivote.activo and not player.pivote.derrape: human.tope_piernas = 2.0      # el pie llega a su apoyo cuando pisa: frenado, seguía resbalando ya "clavado"
 	human.pasando = _sobre_muro(st)
+	var heroe_de_pie := st == PlayerController.State.SKILL and String(player.skill.get("id", "")) == "heroe" and heroe_t(player.skill) > 0.66
 	human.recien = st == PlayerController.State.GROUND and player.state_time < 0.2
-	human.suelo_y = player.global_position.y if st == PlayerController.State.GROUND and player.is_on_floor() and player.get_floor_normal().y > 0.995 else -INF
+	human.suelo_y = player.global_position.y if (st == PlayerController.State.GROUND or heroe_de_pie) and player.is_on_floor() and player.get_floor_normal().y > 0.995 else -INF
 	human.se_desliza = st == PlayerController.State.SLIDE or player.escalada.activa()
 	if st == PlayerController.State.CRASH and player.caida.has("clip"):
 		human.capa = ClipCuerpo.carga(player.caida.clip)
@@ -1592,7 +1598,7 @@ func _suelo_malla(st: int) -> void:
 		var h := player.sensor.ray(p + Vector3.UP * 0.45, p - Vector3.UP * 0.45)
 		if not h.is_empty() and (h.normal as Vector3).y > 0.6:
 			human.suelo_pies[sd] = [float(h.position.y), asienta]
-		if (tendido or contact_w["h" + sd] > 0.05 or (heroe and sd == "r" and float(player.skill.s) > 0.07 and float(player.skill.s) < 0.7)) and not human.mano_roza.has(sd):
+		if (tendido or contact_w["h" + sd] > 0.05 or (heroe and sd == "r" and heroe_t(player.skill) > 0.07 and heroe_t(player.skill) < 0.7)) and not human.mano_roza.has(sd):
 			var m := limb_end("h" + sd)
 			var hm := player.sensor.ray(m + Vector3.UP * 0.4, m - Vector3.UP * 0.4)
 			if not hm.is_empty() and (hm.normal as Vector3).y > 0.6:
@@ -1601,10 +1607,16 @@ func _suelo_malla(st: int) -> void:
 ## Clavada de héroe: la palma derecha apoyada de verdad, plana y con los dedos abiertos hacia delante (la captura del brazo la
 ## dejaba del revés, sobre el dorso). El sitio se fija al tocar: la mano no patina mientras aguanta.
 var _heroe_mano := Vector3.INF
+## Reloj de la clavada, en tramos de 1,75 s: 0-0,62 clavado · 0,98 de pie, plantado como un héroe · 1,42 se relaja · 1,57 fin
+static func heroe_t(sk: Dictionary) -> float:
+	var h := float(sk.s) * float(sk.dur) / 1.75
+	if h <= 0.62: return h
+	return minf(0.62 + (h - 0.62) / 1.35, 1.0) + maxf(h - 1.133, 0.0)      # levantarse va más despacio que clavarse: con peso
 func _palma_heroe(st: int) -> void:
-	var s: float = float(player.skill.s) if st == PlayerController.State.SKILL and String(player.skill.get("id", "")) == "heroe" else -1.0
+	var s: float = heroe_t(player.skill) if st == PlayerController.State.SKILL and String(player.skill.get("id", "")) == "heroe" else -1.0
 	var w := _smooth((s - 0.015) / 0.045) * (1.0 - _smooth((s - 0.64) / 0.12))
 	_pierna_heroe(s)
+	_cara_heroe(s)
 	if s < 0.0 or w <= 0.0 or not ik_enabled:
 		_heroe_mano = Vector3.INF
 		return
@@ -1622,11 +1634,30 @@ func _palma_heroe(st: int) -> void:
 ## levantarse. Interpolando solo ángulos daba la vuelta por fuera, y con la pierna tan plegada la rodilla no sabía hacia dónde ir.
 const HEROE_PIE := Vector3(0.05, 0.165, 0.07)           # derecha, altura y detrás, respecto al centro: talón arriba, puntera en el suelo
 const HEROE_ROD := Vector3(0.24, -0.75, -0.35)          # hacia dónde apunta la rodilla
+const HEROE_ANCHO := 0.21
 var _heroe_pie := Vector3.INF
+var _heroe_izq := Vector3.INF
+## Clavado en el suelo mira al frente, serio y con el ceño fruncido: decidido. La cámara da la vuelta hasta ponerse delante de su cara.
+var cara_heroe := 0.0
+var pie_heroe := 0.0                 # ya erguido, con la cámara casi de frente: la busca también con la cabeza
+var _heroe_serio := false
+func _cara_heroe(s: float) -> void:
+	cara_heroe = smoothstep(0.12, 0.38, s) * (1.0 - smoothstep(0.64, 0.86, s)) if s >= 0.0 else 0.0
+	pie_heroe = smoothstep(0.84, 1.04, s) * (1.0 - smoothstep(1.38, 1.52, s)) if s >= 0.0 else 0.0
+	if human == null or human.mirada == null: return
+	var serio := s >= 0.06 and s < 1.42
+	if serio != _heroe_serio:
+		_heroe_serio = serio
+		human.mirada.emocion("determinado" if serio else "neutro", 1.3)
+		if serio:      # el ceño, sin bajar la barbilla ni cerrar los ojos: la mirada tiene que llegar a la cámara
+			human.mirada._emo_cab_meta = Vector3(-0.06, 0.0, 0.0)
+			human.mirada._emo_ojo_meta = 0.0
+			human.mirada._emo_mf = 0.6      # labios cerrados: con más fuerza se entreabrían
 func _pierna_heroe(s: float) -> void:
-	if human.choque: human.choque.posada = "r" if s >= 0.0 and s < 0.84 else ""
-	if s < 0.0 or s >= 0.84 or not ik_enabled:
+	if human.choque: human.choque.posada = "r" if s >= 0.0 and s < 0.90 else ""
+	if s < 0.0 or not ik_enabled:
 		_heroe_pie = Vector3.INF
+		_heroe_izq = Vector3.INF
 		if human and human.camiseta: human.camiseta.posa = 0.0
 		return
 	var b := Basis.looking_at(ObstacleSensor.flat(player.facing).normalized(), Vector3.UP)
@@ -1634,13 +1665,25 @@ func _pierna_heroe(s: float) -> void:
 	var ahora := b.inverse() * (limb_end("fr") - o)
 	if _heroe_pie == Vector3.INF: _heroe_pie = ahora
 	var k := _ease_in_out(clampf(s / 0.085, 0.0, 1.0))
-	var u := _ease_in_out(clampf((s - 0.64) / 0.2, 0.0, 1.0))
-	var pie := _heroe_pie.lerp(HEROE_PIE, k).lerp(ahora, u)
+	var u := _ease_in_out(clampf((s - 0.66) / 0.20, 0.0, 1.0))
+	var pie := _heroe_pie.lerp(HEROE_PIE, k).lerp(Vector3(HEROE_ANCHO, SOLE, 0.11), u)
+	var baja := _ease_in_out(clampf((s - 0.70) / 0.17, 0.0, 1.0))      # al levantarse el talón baja según la pierna carga el peso
+	if baja > 0.0: pie.y = lerpf(HEROE_PIE.y, SOLE, baja)
 	var polo := Vector3(0.0, 0.0, -1.0).lerp(HEROE_ROD.normalized(), k * (1.0 - u))
 	_ik(joints.hip_r, joints.knee_r, o + b * pie, LEG_L1, LEG_L2, b * polo, -1.0, 1.0)
+	# la pierna tendida: cuando la otra ya carga el peso, recoge con un paso corto y se planta a la anchura de los hombros
+	if s > 0.62:
+		if _heroe_izq == Vector3.INF: _heroe_izq = b.inverse() * (limb_end("fl") - o)
+		var v := clampf((s - 0.74) / 0.20, 0.0, 1.0)
+		var izq := _heroe_izq.lerp(Vector3(-HEROE_ANCHO, SOLE, -0.13), _ease_in_out(v))
+		izq.y += 0.16 * sin(PI * pow(v, 0.8))
+		_ik(joints.hip_l, joints.knee_l, o + b * izq, LEG_L1, LEG_L2, b * Vector3(-0.25 * (1.0 - v) - 0.10, 0.5 * (1.0 - v), -1.0), -1.0, 1.0)
 	if human:
-		human.media_planta["r"] = k * (1.0 - u)
-		if human.camiseta: human.camiseta.posa = k * (1.0 - _ease_in_out(clampf((s - 0.62) / 0.08, 0.0, 1.0)))
+		human.media_planta["r"] = k * (1.0 - smoothstep(0.92, 1.0, baja))      # hasta que el talón toca, la puntera no se mueve del suelo
+		human.heroe_sube = s > 0.66
+		if s > 0.74 and s < 0.94: human.tob_libre = 0.30      # el pie que da el paso entra con el talón, no con la punta colgando
+		if s > 0.6 and s < 1.0: human.pie_falta["r"] = 0.0      # de puntillas la punta "se hundía", el pie subía para librarla y ya no volvía a bajar
+		if human.camiseta: human.camiseta.posa = k * (1.0 - _ease_in_out(clampf((s - 0.80) / 0.20, 0.0, 1.0)))
 
 ## Fotogramas de la voltereta de seguridad que se usan rodando (después solo queda ponerse de pie)
 const ROLL_INI := 3.0
@@ -2463,7 +2506,7 @@ func _limb_ik(c: String, target: Vector3, w: float) -> void:
 		var pelvis: Node3D = joints.pelvis
 		# La rodilla apunta hacia delante (la pierna se flexiona hacia atrás)
 		var hacia := -pelvis.global_basis.z
-		if c == "fl" and player.state == PlayerController.State.SKILL and String(player.skill.get("id", "")) == "heroe" and float(player.skill.s) < 0.84:
+		if c == "fl" and player.state == PlayerController.State.SKILL and String(player.skill.get("id", "")) == "heroe" and heroe_t(player.skill) < 0.72:
 			# clavada de héroe: la rodilla alta se queda en el lado en que la pone la postura
 			hacia = (joints["knee_" + side] as Node3D).global_position - ((joints["hip_" + side] as Node3D).global_position + limb_end("f" + side)) * 0.5
 		_ik(joints["hip_" + side], joints["knee_" + side], target, LEG_L1, LEG_L2, hacia, -1.0, w)

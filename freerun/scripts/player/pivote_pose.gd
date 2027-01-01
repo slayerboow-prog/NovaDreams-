@@ -21,8 +21,18 @@ func pose(rig: BodyRig, p: Pivote, o: Dictionary) -> Array:
 		n = p.n
 		sono = {}
 		ini = {"l": [0.0, rig.limb_end("fl"), 0.0], "r": [0.0, rig.limb_end("fr"), 0.0]}
+		if rig.human and rig.human.skeleton:      # corriendo, la zancada la mueve la malla: se sale del pie que se ve
+			var sk := rig.human.skeleton
+			for s: String in ini: ini[s][1] = (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("foot_" + s))).origin - Vector3.UP * (PIE_MALLA - BodyRig.SOLE)
 		var d := "l" if p.lado > 0.0 else "r"
 		p.venia(((ini[d][1] as Vector3) - (ini["r" if d == "l" else "l"][1] as Vector3)).dot(p.d0) < 0.0)
+		if not p.derrape:
+			d = "l" if p.lado > 0.0 else "r"
+			var cual := "fuera" if p.uno else "dentro"
+			var pie: Vector3 = ini[("r" if d == "l" else "l") if p.uno else d][1]
+			if pie.y - p.origen.y < BodyRig.SOLE + 0.06 and (pie - p.origen).dot(p.d0) > (0.10 if p.uno else -0.25):
+				p.clavado = {cual: pie}
+				p._planta()
 	if p.derrape: return _derrapa(p, o, t)
 	var f := clampf(p.v0 / 8.0, 0.7, 1.1)
 	var b := _campana(x, lerpf(0.42, 0.52, p.k))
@@ -33,18 +43,18 @@ func pose(rig: BodyRig, p: Pivote, o: Dictionary) -> Array:
 	var sale := smoothstep(0.62, 1.0, x)
 	# Primero se echa atrás para frenar, con los pies por delante; después se vuelca hacia el rumbo nuevo
 	var frena := smoothstep(0.0, 0.10, x) * (1.0 - smoothstep(lerpf(0.26, 0.40, p.k), lerpf(0.55, 0.68, p.k), x))
-	o.pelvis = Vector3(lerpf(-0.16 - 0.12 * b - 0.10 * sale, 0.10, frena), 0, p.lado * 0.06 * b)
-	o.spine = Vector3(lerpf(-0.10 - 0.24 * b * f, -0.02, frena), giro, p.lado * -0.10 * b)
-	o.neck = Vector3(lerpf(0.16 + 0.12 * b - 0.30 * sale, -0.10, frena), cab, 0)
+	o.pelvis = Vector3(lerpf(-0.16 - 0.12 * b - 0.10 * sale, -0.10, frena), 0, p.lado * (0.06 * b + 0.08 * frena))
+	o.spine = Vector3(lerpf(-0.10 - 0.24 * b * f, -0.24, frena), giro, p.lado * (-0.10 * b - 0.10 * frena))
+	o.neck = Vector3(lerpf(0.16 + 0.12 * b - 0.30 * sale, 0.10, frena), cab, 0)
 	# Brazos: se abren para equilibrar; al salir, el de fuera delante y el de dentro atrás (contrarios a las piernas)
 	var de := "l" if p.lado > 0.0 else "r"
 	var fu := "r" if p.lado > 0.0 else "l"
 	var sg := {"l": -1.0, "r": 1.0}
-	var abre := 0.16 + lerpf(0.72, 0.92, p.k) * sin(PI * clampf(x * 1.06, 0.0, 1.0))
-	o["shoulder_" + fu] = Vector3(lerpf(lerpf(-0.25, 0.42, smoothstep(0.1, 0.6, x)), 1.12, sale), 0, sg[fu] * abre)
-	o["shoulder_" + de] = Vector3(lerpf(lerpf(0.35, 0.10, smoothstep(0.0, 0.5, x)), -1.25, sale), 0, sg[de] * abre * 0.9)
-	o["elbow_" + fu] = Vector3(lerpf(lerpf(1.35, 0.70, b), 1.75, sale), 0, 0)
-	o["elbow_" + de] = Vector3(lerpf(lerpf(1.35, 0.60, b), 1.60, sale), 0, 0)
+	var abre := 0.16 + lerpf(0.40, 0.80, p.k) * sin(PI * clampf(x * 1.06, 0.0, 1.0))
+	o["shoulder_" + fu] = Vector3(lerpf(lerpf(-0.25, 0.20, smoothstep(0.1, 0.6, x)), 1.12, sale), 0, sg[fu] * abre)
+	o["shoulder_" + de] = Vector3(lerpf(lerpf(0.20, -0.35, smoothstep(0.0, 0.5, x)), -1.25, sale), 0, sg[de] * abre * 0.9)
+	o["elbow_" + fu] = Vector3(lerpf(lerpf(1.35, 1.10, b), 1.75, sale), 0, 0)
+	o["elbow_" + de] = Vector3(lerpf(lerpf(1.35, 1.00, b), 1.60, sale), 0, 0)
 	for s in ["l", "r"]:                      # base de las piernas: luego mandan los apoyos
 		o["hip_" + s] = Vector3(0.55, 0, sg[s] * 0.12)
 		o["knee_" + s] = Vector3(-0.95, 0, 0)
@@ -56,7 +66,7 @@ func pose(rig: BodyRig, p: Pivote, o: Dictionary) -> Array:
 	var til := Basis()
 	if hacia.length() > 0.1:
 		til = Basis(Vector3.UP.cross(hacia.normalized()).normalized(), inc)
-	return [lerpf(0.17, 0.23, p.k) * b * f * (1.0 - 0.75 * frena) + 0.05 * x, til]          # frenando, piernas casi estiradas: baja al clavar
+	return [lerpf(0.27, 0.25, p.k) * b * f * (1.0 - 0.10 * frena) + 0.05 * x, til]          # frenando, piernas casi estiradas: baja al clavar
 
 ## DERRAPE en cinco tiempos que se funden: clava el pie de fuera y resbala abierto (`abre`), la mano baja, se comprime mirando ya a
 ## la salida (`carga`) y se dispara (`sale`). Todo se mide con la velocidad y el ángulo de verdad (Pivote.hondo).
@@ -98,7 +108,7 @@ func _derrapa(p: Pivote, o: Dictionary, t: float) -> Array:
 	var fr := smoothstep(0.0, 0.11, t) * (1.0 - smoothstep(p.tb * 0.55, p.tb, t)) * h
 	var hacia := Basis(Vector3.UP, -ca) * Vector3.BACK      # (en el marco del cuerpo: contra la marcha)
 	var til := Basis(Vector3.UP.cross(hacia).normalized(), 0.44 * fr)
-	return [0.49 * b + 0.12 * c + 0.06 * tira * h, til]      # la cadera baja, pero la rodilla de atrás no llega a tumbarse en el suelo
+	return [0.485 * b + lerpf(0.16, -0.15, smoothstep(0.35, 0.8, p.hondo)) * c * smoothstep(p.tb * 0.62, p.ts, t) + 0.03 * tira * h, til]      # al cargar la cadera sube, como en unos tacos; más baja, la rodilla de atrás topa con el suelo y todo el cuerpo (pies incluidos) sube 14 cm
 
 ## Altura del suelo de verdad bajo un punto (rampas, bordillos); si ahí no hay suelo cercano, la del cuerpo
 func _suelo(rig: BodyRig, q: Vector3, tope: float) -> float:
@@ -107,6 +117,7 @@ func _suelo(rig: BodyRig, q: Vector3, tope: float) -> float:
 
 ## Pies del derrape: el de fuera se clava y barre abierto; al comprimir se recoge detrás, como en unos tacos. En la salida el de
 ## dentro empuja hasta estirarse y el de fuera pasa con la rodilla arriba y da el primer paso.
+const PIE_MALLA := 0.092                 # tobillo de la malla con la suela plana en el suelo
 func _pies_derrape(rig: BodyRig, p: Pivote, t: float) -> void:
 	var de := "l" if p.lado > 0.0 else "r"
 	var h := lerpf(0.55, 1.0, p.hondo)
@@ -117,40 +128,46 @@ func _pies_derrape(rig: BodyRig, p: Pivote, t: float) -> void:
 		var f := p.rumbo(tq)
 		var la := f.cross(Vector3.UP) * (1.0 if s == "r" else -1.0)
 		var b := smoothstep(0.0, p.tb * 0.40, t) * h
-		var q := p.sitio(tq)
+		var tf := p.tb * 0.62      # clavados los dos, ya no resbalan: el cuerpo termina la curva por encima de ellos
+		var q := p.sitio(tq) if tq <= tf else p.sitio(tf).lerp(p.sitio(tq), 0.35)
 		if s == de: q += f * lerpf(0.10, 0.14, b) + la * lerpf(0.13, 0.17, b)
-		else: q += -f * lerpf(0.26, lerpf(0.38, 0.42, ab), b) + la * lerpf(0.13, lerpf(0.24, 0.76, ab), b)      # recogido: cerca, sobre la puntera, como en unos tacos (más lejos la tibia se tumbaba en el suelo)
+		else: q += -f * lerpf(0.26, lerpf(0.34, 0.42, ab), b) + la * lerpf(0.13, lerpf(0.24, 0.76, ab), b)      # recogido: cerca, sobre la puntera, como en unos tacos (más lejos la tibia se tumbaba en el suelo)
 		var gy := _suelo(rig, q, 0.30)
-		var base: float = (gy if gy != INF else rig.ground_y) + BodyRig.SOLE + rig._talon(c)
+		var base: float = (gy if gy != INF else rig.ground_y) + BodyRig.SOLE
 		var y := 0.0
-		var emp := 0.0 if s == de else 0.34 * b * (1.0 - ab)                 # abierto resbala con la suela; recogido, con la puntera
+		# agachado del todo el tobillo no da más: los dos talones suben y las punteras se quedan en el suelo
+		var emp := 0.70 * carga(p, t) * h if s == de else 0.85 * b * (1.0 - ab)                 # abierto resbala con la suela; recogido, con la puntera
 		var rum := p.cadera(tq) + (0.0 if s == de else (-1.0 if s == "r" else 1.0) * lerpf(0.30, 0.62, ab) * b)
 		var pisa := true
+		var clava := 1.0
 		var entra := 0.12 if s != de else 0.17
 		if t < entra:
 			var u := t / entra
 			var p0: Vector3 = ini[s][1]
 			y = lerpf(maxf(p0.y - base, 0.0), 0.0, u) + 0.05 * sin(PI * u)
 			q = p0.lerp(q, smoothstep(0.0, 1.0, u))
-			pisa = u > 0.8
+			pisa = u > 0.97
+			clava = smoothstep(0.0, 0.5, u)
 		if t > p.ts:
 			if s == de:
-				emp = smoothstep(p.ts + 0.04, p.dur - 0.12, t)
+				emp = maxf(emp, smoothstep(p.ts + 0.04, p.dur - 0.12, t))
 				var va := smoothstep(p.dur - 0.13, p.dur, t)          # estirado del todo, despega: el cuerpo ya se ha ido
 				if va > 0.0:
 					q = q.lerp(p.sitio(t) - p.d1 * 0.62 + la * 0.10, va)
 					y = 0.17 * va
+					clava = 1.0 - va
 					pisa = false
 			else:
 				var u := clampf((t - p.ts) / (p.dur - 0.03 - p.ts), 0.0, 1.0)
 				var pone := p.sitio(p.dur - 0.03) + p.d1 * 0.32 + la * 0.10
 				q = q.lerp(pone, lerpf(u, smoothstep(0.0, 1.0, u), 0.6))
 				q += la * 0.24 * sin(PI * u)                       # pasa rasante y por fuera: la cadera va tan baja que por debajo no cabe
-				y = 0.09 * sin(PI * u)
-				emp = 0.55 * (1.0 - smoothstep(0.0, 0.3, u))
+				y = 0.17 * sin(PI * pow(u, 0.85))
+				emp *= 1.0 - smoothstep(0.0, 0.3, u)
 				rum = lerpf(rum, p.ang, u)
 				pisa = u <= 0.0 or u >= 1.0
-		y += 0.08 * emp - (0.0 if s == de or t > p.ts else 0.05 * b * (1.0 - ab))
+				clava = maxf(1.0 - smoothstep(0.0, 0.3, u), smoothstep(0.7, 1.0, u))
+		y += 0.115 * emp + 0.024 * smoothstep(0.0, 0.25, emp)
 		if pisa and not sono.has(s + str(t > p.ts)):
 			sono[s + str(t > p.ts)] = true
 			rig.footstep.emit(1.0)
@@ -159,7 +176,8 @@ func _pies_derrape(rig: BodyRig, p: Pivote, t: float) -> void:
 		rig.plants[c] = Vector3(q.x, base + y, q.z)
 		rig._limb_ik(c, rig.plants[c], 1.0)
 		if rig.human:
-			rig.human.media_planta[s] = emp
+			rig.human.media_planta[s] = smoothstep(0.0, 0.2, emp) if pisa or t > p.ts else 0.0
+			rig.human.pie_clava[s] = [rig.plants[c] + Vector3.UP * (PIE_MALLA - BodyRig.SOLE), clava]
 			rig.human.pie_rumbo[s] = [p.d0.rotated(Vector3.UP, rum + (0.10 if s == "l" else -0.10)), 1.0]
 	# la mano de dentro se apoya por delante y al lado, donde de verdad hay suelo, y resbala con él; en giros abiertos no baja
 	var w := smoothstep(p.tb * 0.24, p.tb * 0.42, t) * (1.0 - smoothstep(p.ts + 0.02, p.ts + 0.13, t)) * smoothstep(0.35, 0.75, p.hondo)
@@ -196,12 +214,13 @@ func pies(rig: BodyRig, p: Pivote) -> void:
 		var pisa := false
 		var emp := 0.0
 		var r_pisa := 0.0
+		var clava := 0.0
 		for e in p.pies[q[0]]:
 			if t < e[0]:                              # en el aire hacia el siguiente apoyo
 				var u := clampf((t - a0) / maxf(e[0] - a0, 0.02), 0.0, 1.0)
 				var h0 := maxf(p0.y - base, 0.0)
 				pos = p0.lerp(e[2], smoothstep(0.0, 1.0, u))
-				y = lerpf(h0, 0.0, u * u) + 0.13 * sin(PI * u) * minf((e[0] - a0) / 0.14, 1.0)
+				y = lerpf(h0, 0.0, u * u) + 0.17 * sin(PI * u) * minf((e[0] - a0) / 0.14, 1.0)
 				var largo := smoothstep(0.12, 0.24, float(e[0]) - a0)
 				if largo > 0.0:                     # vuelo largo: la rodilla dobla y el pie pasa recogido por debajo de la cadera
 					var tm: float = lerpf(a0, e[0], 0.42)
@@ -212,6 +231,7 @@ func pies(rig: BodyRig, p: Pivote) -> void:
 					y = lerpf(y, lerpf(h0, 0.0, u) + 0.23 * sin(PI * pow(u, 0.8)), largo)
 				rum = lerpf(r0, e[3], u)
 				pisa = false
+				clava = smoothstep(0.0, 0.5, u) if a0 <= 0.0 else maxf(smoothstep(0.25, 0.95, u), 1.0 - smoothstep(0.0, 0.3, u))
 				break
 			pos = e[2]
 			rum = e[3]
@@ -230,6 +250,7 @@ func pies(rig: BodyRig, p: Pivote) -> void:
 			var u2 := clampf((t - a0) / 0.10, 0.0, 1.0)
 			pos = p0.lerp(p.sitio(t) - p.d1 * 0.34, u2)
 			y = 0.10 + 0.26 * u2
+			clava = 1.0 - u2
 		var ca := p.cadera(t)                         # la pierna no se retuerce: el pie gira sobre la media planta si la cadera se va
 		rum = clampf(rum, ca - 0.75, ca + 0.75)
 		if pisa:
@@ -240,6 +261,7 @@ func pies(rig: BodyRig, p: Pivote) -> void:
 		rig._limb_ik(c, rig.plants[c], w)
 		if rig.human:
 			rig.human.media_planta[s] = emp if pisa else 0.0
+			rig.human.pie_clava[s] = [rig.plants[c] + Vector3.UP * (PIE_MALLA - BodyRig.SOLE), 1.0 if pisa else clava]
 			rig.human.pie_rumbo[s] = [p.d0.rotated(Vector3.UP, rum + (0.10 if s == "l" else -0.10)), 1.0]
 
 ## Al terminar, la carrera sigue por el pie que acaba de pisar
@@ -256,5 +278,6 @@ func entrega(rig: BodyRig, p: Pivote) -> void:
 		var cad := (rig.joints["hip_" + s] as Node3D).global_position
 		rig._pisa[s] = {"d": ((ult[s].p as Vector3) - cad).dot(fw), "w": 1.0, "on": s == de and p.fin_n == p.n, "p": ult[s].p, "t": p.solape if s == de else 0.0}
 	rig._pisa_ult = de
-	rig._fase_en(de, 0.05 + p.solape)
+	var hace := 0.03 if p.derrape else p.solape      # lo que lleva pisando `de`: el siguiente en pisar es el otro
+	rig._fase_en(fu, maxf(1.0 / rig.cadence(maxf(rig.player.speed(), 3.0)) - hace, 0.06) + 0.07)      # (_fase_en cuenta hasta tener el cuerpo encima del pie)
 	rig._tronco_m = lerpf(9.0, 0.0, p.k)

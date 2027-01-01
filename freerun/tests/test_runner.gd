@@ -4507,16 +4507,16 @@ func t_heroe_rodilla() -> void:
 		var q := {}
 		for h: String in ["calf_r", "calf_l", "foot_r", "foot_l", "hand_r", "hand_l", "lowerarm_r", "lowerarm_l", "Head", "pelvis"]:
 			q[h] = b * ((sk.global_transform * sk.get_bone_global_pose(sk.find_bone(h))).origin - player.global_position)
-			if st.ant.has(h) and float(player.skill.s) > 0.14: st.salto = maxf(st.salto, (q[h] as Vector3).distance_to(st.ant[h]) if float(player.skill.s) < 0.6 else 0.0)
-			if h in ["foot_l", "calf_r", "pelvis"] and st.ant.has(h) and float(player.skill.s) > 0.085 and float(player.skill.s) < 0.6: st.bota = maxf(st.bota, (q[h] as Vector3).y - (st.ant[h] as Vector3).y)
+			if st.ant.has(h) and BodyRig.heroe_t(player.skill) > 0.14: st.salto = maxf(st.salto, (q[h] as Vector3).distance_to(st.ant[h]) if BodyRig.heroe_t(player.skill) < 0.6 else 0.0)
+			if h in ["foot_l", "calf_r", "pelvis"] and st.ant.has(h) and BodyRig.heroe_t(player.skill) > 0.085 and BodyRig.heroe_t(player.skill) < 0.6: st.bota = maxf(st.bota, (q[h] as Vector3).y - (st.ant[h] as Vector3).y)
 		st.ant = q
-		if float(player.skill.s) < 0.2 or float(player.skill.s) > 0.6: return
+		if BodyRig.heroe_t(player.skill) < 0.2 or BodyRig.heroe_t(player.skill) > 0.6: return
 		st.n += 1
 		for c in [["rodilla derecha en el suelo", q.calf_r.y < 0.13 and q.calf_r.x > 0.1], ["pie derecho recogido bajo la cadera", absf(q.foot_r.x) < 0.14 and q.foot_r.y < 0.2],
 			["palma derecha en el suelo", q.hand_r.y < 0.14 and q.hand_r.z < -0.4], ["codo derecho doblado hacia fuera", q.lowerarm_r.x > q.hand_r.x + 0.12],
 			["pierna izquierda tendida a un lado", q.foot_l.x < -0.65 and q.foot_l.y < 0.16], ["rodilla izquierda alta", q.calf_l.y > 0.25],
 			["brazo izquierdo arriba", q.lowerarm_l.y > 0.68 and q.hand_l.y > 0.6], ["cadera baja", q.pelvis.y < 0.45]]:
-			if not c[1]: st.mal = "%s en %.2f: %s" % [c[0], float(player.skill.s), q], 400,
+			if not c[1]: st.mal = "%s en %.2f: %s" % [c[0], BodyRig.heroe_t(player.skill), q], 400,
 		func(): return st.n > 0 and player.state != PlayerController.State.SKILL)
 	player.caida_libre = false      # si no, todo salto de las pruebas siguientes acababa en otra clavada
 	check("Clavada de héroe: la postura es la de la referencia en todos los fotogramas (%d)" % st.n, st.n > 30 and st.mal == "", st.mal)

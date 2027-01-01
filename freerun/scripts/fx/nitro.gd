@@ -152,20 +152,20 @@ func _process(dt: float) -> void:
 		lado = pi.lado
 		if pi.n != _giro_n:                                       # la cámara acompaña el giro desde el primer instante
 			_giro_n = pi.n
-			if fx > 0.05 and camara and camara.acompana_giro(pi.d1, pi.ang, pi.ts):
+			if fx > 0.05 and camara and camara.acompana_giro(pi.d1, pi.ang, pi.ts) and player.poderes.evolucion:      # sin evolucionar, la cámara solo acompaña
 				_cara_t = 0.0
 				_cara_ts = pi.ts
 				_a_cine(pi, pi.n, pi.ts, pi.sitio(pi.ts))
 	if ar.activo and ar.n != _sale_n:                             # arranca hacia la cámara: también la rodea, sin ralentizar (de parado manda la respuesta)
 		_sale_n = ar.n
-		if fx > 0.05 and camara and camara.acompana_giro(ar.d, ar.ang, EMPUJA + ar.retraso()):
+		if fx > 0.05 and camara and camara.acompana_giro(ar.d, ar.ang, EMPUJA + ar.retraso()) and player.poderes.evolucion:
 			_cara_t = 0.0
 			_cara_ts = EMPUJA + ar.retraso()
 	_cara_t = minf(_cara_t + dt, 9.0)
 	if player.state != PlayerController.State.GROUND: _cara_t = 9.0
 	var qc := smoothstep(0.05, 0.26, _cara_t) * (1.0 - smoothstep(_cara_ts + CARA_SIGUE - 0.34, _cara_ts + CARA_SIGUE, _cara_t)) * clampf(fx, 0.0, 1.0)
 	cara = lerpf(cara, qc, 1.0 - exp(-14.0 * dt))
-	if rig.human and rig.human.mirada: rig.human.mirada.plano = cara if cara > 0.02 else 0.0
+	if rig.human and rig.human.mirada: rig.human.mirada.plano = maxf(cara if cara > 0.02 else 0.0, maxf(0.05 * rig.cara_heroe, 0.6 * rig.pie_heroe))      # en la clavada solo los ojos: es la cámara la que se pone delante, sin torcerle el cuello
 	_carga(ar, pi, fx, dt)
 	giro = lerpf(giro, g * fx, 1.0 - exp(-(9.0 if g > 0.0 else 5.0) * dt))
 	_calienta = maxi(_calienta - 1, 0)

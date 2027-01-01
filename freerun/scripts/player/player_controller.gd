@@ -6609,6 +6609,10 @@ func _state_skill(dt: float) -> void:
 			_set_state(State.GROUND)
 			_ground_gesture(ev)
 			return                       # la habilidad ya terminó (skill vacío): no seguir aquí
+	if skill.id == "heroe" and BodyRig.heroe_t(skill) > 0.98 and intent.move.length() > 0.3:      # ya de pie: el joystick manda, no espera a que acabe de posar
+		_finish_skill(true)
+		_set_state(State.GROUND)
+		return
 	if skill.s >= 1.0 and not hold:
 		if d.get("cork_takeoff", false):
 			var side := int(skill.side)

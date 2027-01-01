@@ -340,6 +340,7 @@ func _process(dt: float) -> void:
 	_place_camera(dt / maxf(Engine.time_scale, 0.05) if _vuelta.has("real") else dt)
 	_plano_heroe(dt)
 	_no_lo_pierde()
+	_sujeta_mando()
 	# la cámara se ha puesto detrás sola: mientras no se suelte o se mueva el joystick, su dirección sigue siendo la misma
 	if _mando_yaw != 0.0 and (player.intent.move.length() < 0.25 or absf(player.intent.move.angle_to(_mando_dir)) > 0.6):
 		_mando_yaw = 0.0
@@ -361,6 +362,7 @@ const NITRO_FOV := 4.0
 const NITRO_ATRAS := 0.45
 const GIRO_FOV := -2.0
 const GIRO_MIRA := 0.75
+const CORRE_MIRA := 0.30               # m que baja la mira a la carrera: con la mira adelantada, los pies se salían por abajo
 const NITRO_MIRA := 0.30
 const GIRO_BAJA := 0.10
 const GIRO_LADEA := 0.02
@@ -374,12 +376,38 @@ var _vuelta := {}                         # {t, dur, de, da, v, mando, marco}
 var _mando_yaw := 0.0
 var _mando_dir := Vector2.ZERO
 
+## Cambio de dirección sin vuelta de cámara (el jugador la acaba de mover, efectos quitados…): la alineación automática también la
+## gira, y el rumbo pedido se torcía con ella hasta cortar el giro a la mitad. Con el joystick quieto, el rumbo no cambia.
+var _sujeta_n := 0
+var _sujeta := false
+var _sujeta_marco := 0.0
+func _sujeta_mando() -> void:
+	var pi := player.pivote
+	if pi.activo and pi.n != _sujeta_n:
+		_sujeta_n = pi.n
+		_sujeta = true
+		_sujeta_marco = player.camera_yaw
+		_mando_dir = player.intent.move
+	if not _sujeta: return
+	if not _vuelta.is_empty() or manual_timer <= 0.0 or player.intent.move.length() < 0.25 or player.state != PlayerController.State.GROUND:
+		_sujeta = false                      # manda la vuelta de cine, la mano del jugador o ya no corre: el rumbo sigue desde donde está
+		return
+	if absf(player.intent.move.angle_to(_mando_dir)) > 0.6:
+		if not pi.activo:
+			_sujeta = false
+			return
+		_mando_dir = player.intent.move      # el pulgar aún viajaba
+	_mando_yaw = angle_difference(yaw, _sujeta_marco)
+
 ## Devuelve si va a pasar por delante de su cara
 func acompana_giro(rumbo: Vector3, ang: float, dura: float) -> bool:
 	if view != 0 or rumbo.length() < 0.1: return false
 	if Settings.camera_mode == 1 or manual_timer < 1.2: return false       # la ha colocado el jugador: se queda donde la puso
 	var da := angle_difference(yaw, atan2(-rumbo.x, -rumbo.z))
-	if absf(da) < 0.6: return false
+	if absf(da) < 0.6:      # ya mira hacia donde va a salir (venía corriendo hacia la cámara): se queda, no da un bandazo de ida y vuelta
+		_vuelta = {"t": 0.0, "dur": dura + 0.4, "de": yaw, "da": da, "v": 0.0, "mando": true, "marco": player.camera_yaw}
+		_mando_dir = player.intent.move
+		return false
 	if absf(da) > 1.9 and signf(da) != signf(ang): da -= signf(da) * TAU       # por el mismo lado por el que gira el cuerpo
 	_vuelta = {"t": 0.0, "dur": dura + ACOMPANA, "de": yaw, "da": da, "v0": clampf(float(_vuelta.get("v", 0.0)), -GIRO_TOPE, GIRO_TOPE), "v": 0.0, "mando": true, "marco": player.camera_yaw}
 	_mando_dir = player.intent.move
@@ -546,14 +574,20 @@ var _aparta := Vector3.ZERO
 const CARA_FOV := -4.0
 const CARA_LEJOS := 2.60
 var _cara_foco := Vector3.INF
+var _corre_mira := 0.0
 const GIRO_TOPE := 4.7                 # rad/s
 var _giro_ant := Quaternion(0, 0, 0, 0)
 func _place_camera(dt: float) -> void:
 	var from := _focus
 	var largo := _len
 	var ca := smoothstep(0.0, 1.0, nitro.cara) if nitro and view == 0 else 0.0
+	if view == 0 and player.state == PlayerController.State.GROUND or _corre_mira > 0.0:
+		_corre_mira = move_toward(_corre_mira, smoothstep(3.5, 6.0, player.speed()) if player.state == PlayerController.State.GROUND else 0.0, dt / 0.6)
+		from.y -= CORRE_MIRA * smoothstep(0.0, 1.0, _corre_mira)
 	if nitro:                                   # el cuerpo va por los suelos: la mira baja con él y no se sale por abajo
 		from.y -= GIRO_MIRA * nitro.giro + NITRO_MIRA * nitro.k
+		var suyo_ := player.get_global_transform_interpolated().origin      # el punto de mira iba por delante de la carrera: al frenar en seco, él se iba al borde de abajo
+		from = from.lerp(Vector3(suyo_.x, from.y, suyo_.z), 0.85 * smoothstep(0.0, 1.0, nitro.giro))
 	if ca > 0.005 and rig and rig.human:
 		var sk: Skeleton3D = rig.human.skeleton
 		var cz := (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Head"))).origin - Vector3.UP * (0.08 if _vuelta.has("real") else 0.22) - player.global_position
@@ -1163,6 +1197,7 @@ const CAIDA_PLANO := 1.7      # s de primer plano por delante al empezar a caer
 const CAIDA_GIRO := 1.1       # s que tarda en rodearlo hasta la cámara de juego
 var _heroe_suelo := 0.0
 var _heroe_en := 0.0
+var _heroe_hundido := 0.0
 var _relleno: OmniLight3D
 func _plano_heroe(dt: float) -> void:
 	if _lente_mat:
@@ -1199,7 +1234,7 @@ func _plano_heroe(dt: float) -> void:
 		cam.fov = lerpf(cam.fov, lerpf(40.0, 50.0, u), cw)
 	var en: bool = player.state == PlayerController.State.SKILL and String(player.skill.get("id", "")) == "heroe"
 	var entra: bool = cl.heroe and player.state == PlayerController.State.AIR
-	var aguanta: bool = entra or (en and float(player.skill.s) < 0.74)
+	var aguanta: bool = entra or (en and BodyRig.heroe_t(player.skill) < 1.42)
 	if aguanta and _heroe_w <= 0.0:
 		_heroe_eje = ObstacleSensor.flat(player.facing).normalized()
 		_heroe_t = 0.0
@@ -1207,8 +1242,10 @@ func _plano_heroe(dt: float) -> void:
 		var gy: float = player.sensor.ground_below(pp)
 		_heroe_suelo = gy if gy > -1e6 else pp.y
 	elif en: _heroe_suelo = pp.y
-	_heroe_w = move_toward(_heroe_w, 1.0 if aguanta else 0.0, dt / (0.45 if aguanta else 0.7))
-	if _heroe_w <= 0.0: return
+	_heroe_w = move_toward(_heroe_w, 1.0 if aguanta else 0.0, dt / (0.45 if aguanta else 1.2))
+	if _heroe_w <= 0.0:
+		_cara_cerca = false
+		return
 	_heroe_t += dt
 	var w := smoothstep(0.0, 1.0, _heroe_w)
 	_heroe_en = move_toward(_heroe_en, 1.0 if en else 0.0, dt / (0.2 if en else 0.4))      # llega abajo a la vez que él: la mano y los pies no se salen por la banda
@@ -1217,11 +1254,33 @@ func _plano_heroe(dt: float) -> void:
 	var pie := Vector3(pp.x, maxf(_heroe_suelo, pp.y - 1.7), pp.z)
 	var izq := -_heroe_eje.cross(Vector3.UP).normalized()
 	var hundido := clampf((rig.body_drop if rig else 0.0) / 0.7, 0.0, 1.0) * ya
+	_heroe_hundido = hundido
 	var lejos := lerpf(5.3, lerpf(3.9, 3.3, smoothstep(0.0, 2.0, _heroe_t)) + 1.1 * (1.0 - hundido), ya)      # de cuerpo entero cayendo; primer plano y travelling lento al clavar
 	var desde := pie + _heroe_eje * lejos * 0.95 + izq * lejos * lerpf(0.3, 0.06, ya) + Vector3.UP * lerpf(1.3, 0.42, ya)
 	# encuadra el cuerpo que hay, no un punto fijo: al clavar el centro baja con la cadera y se va hacia la pierna estirada (la izquierda);
 	# al levantarse vuelve a subir con él
 	var mira := Vector3(pp.x, maxf(pp.y, _heroe_suelo) + lerpf(0.95, 0.34, hundido), pp.z) + izq * 0.24 * hundido
+	# clavado, se acerca un poco a su cara: se le ve mirar a la cámara
+	var acerca: float = rig.cara_heroe if rig else 0.0
+	if acerca > 0.0 and rig.human and rig.human.skeleton:
+		var hb: int = rig.human.skeleton.find_bone("Head")
+		var cara: Vector3 = (rig.human.skeleton.global_transform * rig.human.skeleton.get_bone_global_pose(hb)).origin + Vector3.UP * 0.05
+		var q := smoothstep(0.0, 1.0, acerca)
+		mira = mira.lerp(cara, 0.20 * q)
+		var al := -(rig.joints.neck as Node3D).global_basis.z
+		al = Vector3(al.x, 0.0, al.z).normalized()
+		desde = desde.lerp(cara + al * 2.75 - Vector3.UP * 0.16, q)
+	# se levanta de cuerpo entero, con los pies en cuadro hasta que los planta; entonces la cámara avanza hacia la cara
+	var ht := BodyRig.heroe_t(player.skill) if en else 0.0
+	var erguido := smoothstep(0.66, 0.90, ht)
+	_cara_cerca = ht > 1.06
+	if erguido > 0.0:
+		var va := smoothstep(1.06, 1.42, ht)
+		var cabeza := pp + Vector3.UP * 1.68
+		if rig and rig.human and rig.human.skeleton:
+			cabeza.y = (rig.human.skeleton.global_transform * rig.human.skeleton.get_bone_global_pose(rig.human.skeleton.find_bone("Head"))).origin.y
+		mira = mira.lerp((pp + Vector3.UP * 0.90).lerp(cabeza - Vector3.UP * 0.10, smoothstep(0.0, 0.7, va)), erguido)      # sube antes de acercarse: la cabeza no se sale
+		desde = desde.lerp(pp + _heroe_eje * lerpf(5.7, 2.3, va) + izq * lerpf(0.9, 0.45, va) + Vector3.UP * lerpf(0.55, 1.30, va), erguido)
 	# de detrás a delante rodeándolo, no atravesándolo: se interpola el ángulo alrededor del atleta
 	var a0 := cam.global_position - mira
 	var a1 := desde - mira
@@ -1231,6 +1290,17 @@ func _plano_heroe(dt: float) -> void:
 	var obj := mira                              # el eje óptico no suelta al atleta en ningún fotograma del barrido
 	cam.global_transform = Transform3D(Basis.IDENTITY, pos2).looking_at(obj, Vector3.UP)
 	cam.fov = lerpf(cam.fov, HEROE_FOV, w)
+	# manos y pies enteros dentro de las bandas (miden un 13 % cada una) hasta que están plantados: si algo asoma por abajo, la cámara baja lo justo
+	if rig and rig.human and rig.human.skeleton and en:
+		var sk: Skeleton3D = rig.human.skeleton
+		var inv := cam.global_transform.affine_inverse()
+		var tv := tan(deg_to_rad(cam.fov) * 0.5)
+		var bajo := 0.0
+		for bn in ["ball_l", "ball_r", "foot_l", "foot_r", "hand_l", "hand_r"]:
+			var l := inv * ((sk.global_transform * sk.get_bone_global_pose(sk.find_bone(bn))).origin - Vector3.UP * 0.07)
+			if l.z < -0.1: bajo = minf(bajo, l.y / -l.z / tv)
+		var sobra := clampf(-0.58 - bajo, 0.0, 0.5) * tv * w * (1.0 - smoothstep(1.02, 1.20, ht))
+		cam.rotate_object_local(Vector3.RIGHT, -atan(sobra))
 
 ## EL ATLETA SIEMPRE EN CUADRO: pase lo que pase en un plano (barridos, órbitas, caídas a 20 m/s), si el pecho del atleta
 ## queda fuera de la zona segura de la imagen o detrás de la cámara, el eje óptico gira lo justo para devolverlo dentro.
@@ -1238,10 +1308,12 @@ const CUADRO_SEGURO := 0.72               # fracción del medio campo (vertical 
 ## Única excepción: un plano que enfoca a propósito otra cosa (un enemigo, algo que se acerca). Ese plano lo pone a true
 ## mientras dura y lo devuelve a false al acabar.
 var otro_objetivo := false
+var _cara_cerca := false               # primer plano de la cara en la clavada: el pecho puede quedar abajo
 func _no_lo_pierde() -> void:
+	if _cara_cerca: return
 	# los planos que enseñan el camino (laberintos, pruebas, intros) usan su propia cámara: si la del juego no es la activa, no se toca
 	if view != 0 or player == null or otro_objetivo or not cam.current: return
-	var pecho := player.get_global_transform_interpolated().origin + Vector3.UP * 0.9
+	var pecho := player.get_global_transform_interpolated().origin + Vector3.UP * lerpf(0.9, 0.45, _heroe_hundido * _heroe_w)      # clavado en el suelo el pecho está a medio metro
 	var loc := cam.global_transform.affine_inverse() * pecho
 	var ty := tan(deg_to_rad(cam.fov) * 0.5) * CUADRO_SEGURO * lerpf(1.0, 0.6, _heroe_w)      # con bandas de cine, menos alto útil
 	var tam := get_viewport().get_visible_rect().size

@@ -36,6 +36,7 @@ const ANG_DERRAPE := 1.80       # ~103°: por debajo es un recorte de pie, sin m
 var derrape := false
 var hondo := 1.0                # 0 derrape de pie · 1 cadera a ras de suelo y mano apoyada (según el ángulo y la velocidad)
 var arco := 0.0                 # m/s hacia dentro: el cuerpo no se para en seco, describe la curva
+var clavado := {}               # el pie que ya pisaba al empezar: {"dentro"|"fuera": dónde}. No se levanta para volver a pisar
 var pies := {}                  # "dentro"/"fuera": [[t_apoya, t_suelta, punto, rumbo], ...]
 
 func _init(jug: PlayerController) -> void:
@@ -78,6 +79,7 @@ func intenta(wish: Vector3, hv: Vector3, corriendo: bool) -> void:
 	v0 = minf(hv.length(), 9.0)
 	d0 = hv.normalized()
 	uno = false
+	clavado = {}
 	_apunta(wish.normalized(), a)
 
 func _apunta(hacia: Vector3, a: float) -> void:
@@ -93,7 +95,7 @@ func _tiempos() -> void:
 	if derrape:
 		k = 1.0
 		hondo = smoothstep(1.75, 2.45, absf(ang)) * smoothstep(4.4, 5.8, v0)
-		tb = v0 / lerpf(11.6, 9.4, hondo)      # resbala más rato: el giro se hace con calma, no de un latigazo
+		tb = v0 / lerpf(11.6, 10.0, hondo)      # resbala más rato: el giro se hace con calma, no de un latigazo
 		ts = tb * lerpf(0.80, 0.94, hondo)
 		dur = ts + 0.42
 		ve = v0 * (j.poderes.empuje if j.poderes.lanza else 0.96)      # Talón del Trueno: sale más rápido de lo que venía; sale con casi todo lo que traía: el impulso es horizontal
@@ -145,6 +147,14 @@ func _planta() -> void:
 		"fuera": [[t2, dur - lerpf(0.12, 0.095, k), p2, ang * lerpf(0.42, 0.5, k)]]}
 	if uno:
 		pies.dentro.pop_front()
+	if clavado.has("dentro") and not uno:
+		pies.dentro[0][0] = 0.0
+		pies.dentro[0][1] = minf(pies.dentro[0][1], maxf(t2 - 0.02, 0.08))      # empuja y pasa; el que frena es el otro
+		pies.dentro[0][2] = clavado.dentro
+		pies.dentro[0][3] = 0.0
+	elif clavado.has("fuera") and uno:
+		pies.fuera[0][0] = 0.0
+		pies.fuera[0][2] = clavado.fuera
 
 ## La pose avisa de con qué pie venía corriendo. Si el de fuera va delante, un recorte se clava directamente con él, de un
 ## solo paso y frenando más; en la media vuelta se gira hacia el lado que ese pie pide.

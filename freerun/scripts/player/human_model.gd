@@ -961,7 +961,9 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 		fluidez.aplica(jugador, apoyado or en_vuelta or calma > 0.0 or not limit_enabled, get_process_delta_time(), fijas)
 	if subida and sube_muro and subida.w > 0.0: _tras_subir = 0.0 if sube_muro.act else 0.35      # la primera zancada encima del muro
 	else: _tras_subir = maxf(_tras_subir - get_process_delta_time(), 0.0)
-	if (maxf(zanc_w, capa_w) > 0.0 or recien or _tras_subir > 0.0) and suelo_y > -INF and choque: _piernas_vivas(1.0)
+	_clava_pies(get_process_delta_time())
+	if (maxf(zanc_w, capa_w) > 0.0 or heroe_sube or recien or _tras_subir > 0.0) and suelo_y > -INF and choque: _piernas_vivas(1.0)
+	heroe_sube = false
 	_brazos_sin_tiron(get_process_delta_time())
 	_planta_mano()
 	if not canto.is_empty() and nuevo:
@@ -1924,6 +1926,29 @@ func _brazos_corre() -> void:
 
 ## Lo último al correr: ninguna rodilla llega a bloquearse y ninguna zapatilla se hunde en el suelo.
 const RODILLA_MIN := 0.44      # rad (25°)
+## Cambio de dirección: el tobillo de la malla va donde el plan dice que pisa. Los restos de la zancada lo dejaban 10 cm corto,
+## llegaba cuatro fotogramas tarde y resbalaba. {lado: [tobillo en el mundo, fuerza 0..1]}; al soltarlo se va en 0,1 s.
+var pie_clava := {}
+var heroe_sube := false                # levantándose de la clavada: la suela nunca baja del suelo
+var _clavo := {}
+func _clava_pies(dt: float) -> void:
+	if choque == null: return
+	for sd: String in ["l", "r"]:
+		var c: Array = _clavo.get(sd, [Vector3.ZERO, 0.0])
+		if pie_clava.has(sd): c = [pie_clava[sd][0], pie_clava[sd][1]]
+		elif c[1] > 0.0: c[1] = move_toward(float(c[1]), 0.0, dt / 0.1)
+		_clavo[sd] = c
+		if float(c[1]) <= 0.0: continue
+		var fi := skeleton.find_bone("foot_" + sd)
+		var pie := skeleton.get_bone_global_pose(fi)
+		var meta := skeleton.global_transform.affine_inverse() * (c[0] as Vector3)
+		var cad := skeleton.get_bone_global_pose(skeleton.find_bone("thigh_" + sd)).origin
+		var rod := skeleton.get_bone_global_pose(skeleton.find_bone("calf_" + sd)).origin
+		var fuera := rod - (cad + pie.origin) * 0.5
+		choque._ik("thigh_" + sd, "calf_" + sd, "foot_" + sd, pie.origin.lerp(meta, c[1]), rod + (fuera.normalized() if fuera.length() > 0.02 else pie.basis.y.normalized()) * 0.1)
+		skeleton.set_bone_global_pose(fi, Transform3D(pie.basis, skeleton.get_bone_global_pose(fi).origin))
+	pie_clava.clear()
+
 func _piernas_vivas(w: float) -> void:
 	var W := skeleton.global_transform
 	var k := maxf(W.basis.get_scale().y, 0.1)

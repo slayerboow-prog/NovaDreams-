@@ -21,6 +21,12 @@ varying float hoyo;
 varying vec4 rep;      // posición de reposo (cabeza) y hacia dónde mira la superficie (z)
 void vertex() {
 	rep = vec4(0.0);
+	// bajo la ropa, junto al cuello: con un brazo en alto la piel asomaba por el canalé. La zona va por UV, que no depende de cómo gire la cabeza
+	if (hay_cara > 0.5 && UV.y > 0.085 && UV.y < 0.23) {
+		float lado_ = abs(UV.x - 0.38055);
+		float tapada = max(smoothstep(0.074, 0.083, lado_) * smoothstep(0.096, 0.104, UV.y), smoothstep(0.136, 0.150, UV.y)) * smoothstep(0.150, 0.125, lado_) * smoothstep(0.23, 0.20, UV.y);
+		VERTEX -= NORMAL * 0.019 * tapada;
+	}
 	if (hay_cara > 0.5) {
 		vec3 o = (a_reposo * vec4(VERTEX, 1.0)).xyz;
 		if (o.y > 1.655 && o.z > 0.02) {
