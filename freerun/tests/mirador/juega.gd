@@ -44,7 +44,7 @@ func _ready() -> void:
 		for k: Array in [[2, "abre"], [350, "llegada"], [60, "juego"]]:
 			for i in int(k[0]): await get_tree().physics_frame
 			await _foto(String(a.fotos), k[1])
-		for k: Array in [["cornisa", Vector3(0.9, 0.5, -4.6), 0.0], ["puente", Vector3(24.0, 1.7, -6.2), 0.25], ["puerta", Vector3(40.5, 1.4, -4.4), 0.9]]:
+		for k: Array in [["cornisa", Vector3(0.9, 0.7, -4.6), 0.0], ["puente", d.controles[1][0], -0.24], ["puerta", d.controles[2][0], -0.24]]:
 			pl.teleport(d.position + k[1], 0.0) if pl.has_method("teleport") else pl.set_global_position(d.position + k[1])
 			game.router.scripted = func(i: InputIntent, _x: int) -> void: i.move = Vector2.ZERO; pl.camera_yaw = k[2]
 			game.camera.yaw = k[2]

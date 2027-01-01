@@ -4,7 +4,7 @@ extends Dimension
 ## la misma luz (tools/isla): aquí solo se levantan, se les pone colisión, viento, agua que corre y niebla.
 
 const DE := "res://assets/historia/mirador/"
-var fin := Vector3(45.6, 1.3, -2.0)           # la puerta a las Ruinas
+var fin := Vector3.ZERO                       # la puerta a las Ruinas
 var _niebla: Array = []
 var _h: Dictionary
 
@@ -42,8 +42,12 @@ func levanta() -> void:
 	for c: Array in _h.cajas:
 		var t := Vector3(c[3], c[5], c[4])
 		o.forma(Vector3(c[0], c[2], -c[1]), CiudadObra._box(t), Transform3D(Basis(Vector3.UP, c[6]), Vector3(c[0], c[2], -c[1])))
-	controles = [[Vector3(0.9, 0.3, 1.2), Vector3.FORWARD], [Vector3(24.0, 1.7, -6.2), Vector3.RIGHT], [Vector3(41.5, 1.5, -3.4), Vector3.RIGHT]]
-	ruta = [Vector2(6.8, -1.2), Vector2(10.6, -2.5), Vector2(15.1, -4.3), Vector2(19.3, -5.5), Vector2(24.0, -6.2), Vector2(33.0, -6.2), Vector2(40.0, -4.6), Vector2(45.6, -2.0)]
+	var pie: Array = (_h.ruta as Array).map(func(q: Array) -> Vector3: return Vector3(q[0], q[2], -q[1]))
+	fin = pie.back()
+	var va := (fin - (pie[3] as Vector3)) * Vector3(1, 0, 1)
+	controles = [[Vector3(0.9, 0.3, 1.2), Vector3.FORWARD], [pie[3] + Vector3.UP * 0.15, va.normalized()], [pie[5] + Vector3.UP * 0.3, va.normalized()]]
+	ruta = [Vector2(1.3, -5.0)]
+	for q: Vector3 in pie: ruta.append(Vector2(q.x, q.z))
 	_plantas(dat)
 	_estandarte()
 	_nieblas(ruido)
@@ -171,12 +175,12 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 	if ca.manual_timer > 0.8 or run.run_t < 2.0: ca.pitch = lerpf(ca.pitch, 0.04, 1.0 - exp(-7.0 * dt))
 	var c: Vector3 = run.game.camera.global_position - position
 	for n: MeshInstance3D in _niebla: n.rotation.y = atan2(c.x - n.position.x, c.z - n.position.z)
-	if Vector2(p.x - fin.x, p.z - fin.z).length() < 1.6 and absf(p.y - fin.y) < 2.0: run.termina()
+	if Vector2(p.x - fin.x, p.z - fin.z).length() < 1.6 and absf(p.y - fin.y) < 2.0 and run._fin_t < 0.0: run._fin_t = 1.99      # sin rótulos: se cruza y ya se está dentro
 
 func marca() -> Variant:
 	return position + fin + Vector3.UP * 1.6
 
 func piloto(p: Vector3) -> Vector2:
 	for q: Vector2 in ruta:
-		if q.x > p.x + 0.4: return q
+		if q.y < p.z - 0.5: return q                 # el camino va siempre hacia el Templo
 	return ruta.back()

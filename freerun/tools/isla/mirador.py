@@ -19,26 +19,35 @@ def mod(o,t,**k):
 def une(obs,n):
     bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in obs]; bpy.context.view_layer.objects.active=obs[0]; bpy.ops.object.join(); o=bpy.context.view_layer.objects.active; o.name=n; return o
 # ------------------------------------------------ roca: peñas que se funden, se rompen y se alisan por arriba
+# el camino se dibuja hacia la derecha (x > 8.6) y luego se gira entero: sale de la punta de la cornisa hacia el Templo
+GA=math.radians(76); GC,GS=math.cos(GA),math.sin(GA); ORI=np.array([8.2,2.5]); DES=np.array([1.9,9.7]); DZ=-2.
+def gira(v):
+    v=np.array(v,float); k=v[...,0]>8.6; d=v[...,:2]-ORI; n=np.stack([d[...,0]*GC-d[...,1]*GS+DES[0],d[...,0]*GS+d[...,1]*GC+DES[1]],-1); v[...,:2]=np.where(k[...,None],n,v[...,:2])
+    if v.shape[-1]>2: v[...,2]=v[...,2]+np.where(k,DZ,0.)
+    return v
 # [cx,cy,rx,ry,cima,hondo,abre]  abre: cuánto se ensancha hacia abajo
-PENAS=[(0,-2.5,8.,7.2,0.,20,1.35),(1.3,4.6,2.9,3.2,.42,16,1.7),(.9,2.2,5.2,4.2,.05,18,1.4),(-8,0,4.5,7,.15,20,1.3),(-3,-15,17,5.6,8.5,30,1.05),(-13,-6,6,7,5.5,28,1.1),(9,-14,7,6,5.,26,1.1),(-12.5,5,2.6,3.2,2.4,20,1.2),
- (10.5,2.5,2.1,1.9,.35,22,1.4),(15.1,4.3,1.9,1.9,.85,22,1.5),(19.3,5.5,1.9,1.9,1.35,22,1.4),(24.,6.4,2.1,2.,-.4,20,1.5),(34.6,6.2,2.2,2.1,-.4,20,1.5),(44,3.4,7.,6.,1.2,22,1.3),(52,-3,7,8,6.5,28,1.1),(44,-6,7,4,4.5,26,1.1)]
+PENAS=[(0,-2.5,8.,7.2,0.,20,1.35),(1.3,4.6,2.9,3.2,.42,16,1.7),(.9,2.2,5.2,4.2,.05,18,1.4),(-8,0,4.5,7,.15,20,1.3),(-3,-15,17,5.6,8.5,30,1.05),(-13,-6,6,7,5.5,28,1.1),(8.5,-14,7,6,5.,26,1.1),(-12.5,5,2.6,3.2,2.4,20,1.2),
+ (10.5,2.5,2.1,1.9,.35,22,1.4),(15.1,4.3,1.9,1.9,.85,22,1.5),(19.3,5.5,1.9,1.9,1.35,22,1.4),(24.,6.4,2.1,2.,-.4,20,1.5),(34.6,6.2,2.2,2.1,-.4,20,1.5),(44,3.4,7.,6.,1.2,22,1.3),(53.5,-3.5,6,7,3.6,28,1.1),(44,-7,7,3.5,1.9,26,1.1)]
 def pena(c):
     cx,cy,rx,ry,top,ho,ab=c; n=40; a=np.linspace(0,2*np.pi,n,endpoint=False); rs=1+.16*rui(np.stack([np.cos(a)*1.5+cx,np.sin(a)*1.5+cy,0*a],1),2.4,3)
     V=[];F=[]; niv=[(0.,.0),(0.,.6),(.0,.90),(.10,1.0),(.45,1.06),(.75,1.0+.5*(ab-1)),(1.,ab)]
     for (d,k) in niv: V.append(np.stack([cx+np.cos(a)*rx*rs*max(k,.02),cy+np.sin(a)*ry*rs*max(k,.02),np.full(n,top-d*ho)],1))
     i=np.arange(n); j=(i+1)%n
     for l in range(len(niv)-1): F+=np.stack([i+l*n,i+(l+1)*n,j+(l+1)*n,j+l*n],1).tolist()
-    F.append((i[::-1]+(len(niv)-1)*n).tolist()); F.append(i.tolist()); return obj('p',np.concatenate(V),F)
+    F.append((i[::-1]+(len(niv)-1)*n).tolist()); F.append(i.tolist()); V=np.concatenate(V); G_=gira(np.array([[cx,cy,0.]])); k=cx>8.6; d=V[:,:2]-ORI; V=np.c_[d[:,0]*GC-d[:,1]*GS+DES[0],d[:,0]*GS+d[:,1]*GC+DES[1],V[:,2]+DZ] if k else V; return obj('p',V,F)
 R=une([pena(c) for c in PENAS],'roca'); mod(R,'REMESH',mode='VOXEL',voxel_size=float(A.get('vox',.16)))
 v=verts(R); nn=np.zeros(len(v)*3); R.data.vertices.foreach_get('normal',nn); nn=nn.reshape(-1,3)
 top=np.full(len(v),-99.)
-for cx,cy,rx,ry,t,ho,ab in PENAS: top=np.where(np.hypot((v[:,0]-cx)/rx,(v[:,1]-cy)/ry)<1.12,np.maximum(top,t),top)
+for cx,cy,rx,ry,t,ho,ab in PENAS:
+    if cx>8.6: d=v[:,:2]-DES; lx,ly,t=d[:,0]*GC+d[:,1]*GS+ORI[0],-d[:,0]*GS+d[:,1]*GC+ORI[1],t+DZ
+    else: lx,ly=v[:,0],v[:,1]
+    top=np.where(np.hypot((lx-cx)/rx,(ly-cy)/ry)<1.12,np.maximum(top,t),top)
 piso=np.clip((v[:,2]-top+.9)/.7,0,1)*np.clip(nn[:,2]*1.6,0,1); est=rui(v*np.array([.25,.25,1.6]),3.2,3); gr=rui(v,5.,4); fi=rui(v,1.1,4); gri=np.abs(rui(v*np.array([1,1,.45]),3.6,3))
 d=(1-piso)*(gr*.30+est*.34+fi*.12-np.exp(-(gri/.16)**2)*.38)+piso*(fi*.030+gr*.030); v=v+nn*d[:,None]; v=v[:] ; pon(R,v)
 mod(R,'DECIMATE',ratio=min(1.,float(A.get('caras',78000))/max(len(R.data.polygons)*2,1))); print('roca',len(R.data.polygons),time.time()-t0)
 from mathutils.bvhtree import BVHTree
 BV=BVHTree.FromObject(R,bpy.context.evaluated_depsgraph_get())
-def suelo(x,y,d=0.): h=BV.ray_cast(Vector((x,y,20)),Vector((0,0,-1))); return h[0].z if h[0] else d
+def suelo(x,y,d=0.): X,Y=gira(np.array([[x,y]]))[0]; h=BV.ray_cast(Vector((X,Y,20)),Vector((0,0,-1))); return h[0].z-(DZ if x>8.6 else 0.) if h[0] else d
 # ------------------------------------------------ piedra labrada, bloque a bloque
 BL=[]; CAJAS=[]
 def blo(c,t,g=0.,choca=False,inc=(0,0),tap=1.,mella=.05):
@@ -124,10 +133,16 @@ for (x,y,r,n) in ((-5.2,-2.5,2.6,13),(5.6,-3.6,1.8,8),(43,.2,3.2,12),(-4.5,5.2,1
         a=rg.uniform(0,6.28); q=rg.random()**.6*r; X,Y=x+np.cos(a)*q,y+np.sin(a)*q; h=suelo(X,Y,-9)
         if h<-.5: continue
         t=rg.uniform(.28,.72,3)*np.array([1.35,1.,.75]); blo((X,Y,h+t[2]*.32),t,rg.uniform(0,3.1),False,tuple(rg.normal(0,.22,2)),.95)
+def giro_de(q):                                            # una pieza gira entera, por donde tiene el centro
+    q=np.array(q,float)
+    if q[:,0].mean()<=8.6: return q
+    d=q[:,:2]-ORI; return np.c_[d[:,0]*GC-d[:,1]*GS+DES[0],d[:,0]*GS+d[:,1]*GC+DES[1],q[:,2]+DZ]
+for c in CAJAS:
+    if c[0]>8.6: c[0],c[1],c[2]=map(float,gira(np.array([c[:3]]))[0]); c[6]+=GA
 V=[];F=[];k=0
-for q in BL: V.append(q); F+=[[a+k for a in f] for f in ([3,2,1,0],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7])]; k+=8
+for q in BL: V.append(giro_de(q)); F+=[[a+k for a in f] for f in ([3,2,1,0],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7])]; k+=8
 for (q,zz,h,r) in TB:
-    n=len(q); V.append(np.concatenate([np.c_[q,np.full(n,zz)],np.c_[q,np.full(n,zz+h)]])); i=np.arange(n); F+=[[a+k,(a+1)%n+k,(a+1)%n+n+k,a+n+k] for a in i]; F.append((i[::-1]+k).tolist()); F.append((i+n+k).tolist()); k+=2*n
+    n=len(q); V.append(giro_de(np.concatenate([np.c_[q,np.full(n,zz)],np.c_[q,np.full(n,zz+h)]]))); i=np.arange(n); F+=[[a+k,(a+1)%n+k,(a+1)%n+n+k,a+n+k] for a in i]; F.append((i[::-1]+k).tolist()); F.append((i+n+k).tolist()); k+=2*n
 O=obj('obra',np.concatenate(V),F); mod(O,'BEVEL',width=.045,segments=1,limit_method='ANGLE'); print('obra',len(O.data.polygons),time.time()-t0)
 # peñas escaneadas sueltas
 def trae(f):
@@ -138,7 +153,7 @@ def trae(f):
     return n
 mus=trae('juego/musgo.glb'); SUE=[]
 for (x,y,e,i) in ((-4.9,-.8,.62,0),(4.9,2.3,.50,1),(5.9,.6,.42,2),(-3.4,4.6,.8,2),(-5.,6.2,1.2,1),(5.9,-7.2,1.5,0),(-2.6,-8.,1.6,1),(40.2,5.,1.,0),(42,-3.,1.3,1),(5.4,-9.,1.1,2)):
-    o=mus[i%len(mus)].copy(); o.data=o.data.copy(); sc.collection.objects.link(o); mod(o,'DECIMATE',ratio=min(1,1400/len(o.data.polygons)) ); o.scale=(e,)*3; o.rotation_euler=(0,0,rg.uniform(0,6)); o.location=(x,y,suelo(x,y)-.18*e); SUE.append(o)
+    o=mus[i%len(mus)].copy(); o.data=o.data.copy(); sc.collection.objects.link(o); mod(o,'DECIMATE',ratio=min(1,1400/len(o.data.polygons)) ); o.scale=(e,)*3; o.rotation_euler=(0,0,rg.uniform(0,6)); o.location=gira(np.array([[x,y,suelo(x,y)-.18*e]]))[0]; SUE.append(o)
 for o in mus: bpy.data.objects.remove(o)
 bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in SUE]; bpy.context.view_layer.objects.active=SUE[0]; bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
 # ------------------------------------------------ materiales (los mismos que la isla, de cerca)
@@ -164,6 +179,7 @@ for (x,y,r,n) in ((-5.6,1.2,1.8,15),(-3.6,5.4,1.2,9),(-6.,-3.6,1.8,10),(4.6,2.2,
     for _ in range(n): a=rg.uniform(0,6.28); q=rg.random()**.5*r; planta('helecho' if rg.random()<.68 else 'mata',x+np.cos(a)*q,y+np.sin(a)*q,rg.uniform(1.1,2.3))
 COL={}
 for k in PL:
+    for q in PL[k]: q[:3]=map(float,gira(np.array([q[:3]]))[0])
     c=trae(f'juego/{k}.glb'); c=sorted(c,key=lambda o:o.name); COL[k]=c
     for q in PL[k]: o=c[q[5]%len(c)].copy(); sc.collection.objects.link(o); o.location=q[:3]; o.scale=(q[3],)*3; o.rotation_euler=(0,0,q[4]); o.name='pl'
     for o in c: o.location=(0,0,-500)
@@ -185,13 +201,13 @@ for s in np.linspace(0,1,16): cuelga((-10.25-.6*s+.5,2.2-8.7*s,zc+rg.uniform(3.2
 for x in np.linspace(-1.3,3.7,18): cuelga((x,-7.95,suelo(1.,-7.)+4.9),rg.uniform(.4,1.5),2)
 for y in np.linspace(-1.9,4.9,18): cuelga((45.4,y,suelo(45.5,2.)+5.9),rg.uniform(.4,1.8),2)
 for x in np.r_[np.linspace(21.8,28,22),np.linspace(31.3,37,20)]: cuelga((x,4.6,1.45),rg.uniform(.4,2.6),2)
-E_=obj('hiedra',np.concatenate(HV),HF); Lh=N('hiedra'); g_=Lh.n('ShaderNodeNewGeometry'); c_=Lh.mix(Lh.rampa(Lh.ruido(g_.outputs['Position'],3.,3.,.6),.3,.7),(.030,.058,.014),(.095,.135,.032)); piel(Lh,c_,.7); E_.data.materials.append(Lh.m); print('hiedra',len(HF),time.time()-t0)
+HV=[giro_de(q) for q in HV]; E_=obj('hiedra',np.concatenate(HV),HF); Lh=N('hiedra'); g_=Lh.n('ShaderNodeNewGeometry'); c_=Lh.mix(Lh.rampa(Lh.ruido(g_.outputs['Position'],3.,3.,.6),.3,.7),(.030,.058,.014),(.095,.135,.032)); piel(Lh,c_,.7); E_.data.materials.append(Lh.m); print('hiedra',len(HF),time.time()-t0)
 # ------------------------------------------------ luz: la de la isla
 w=bpy.data.worlds.new('w'); sc.world=w; w.use_nodes=True; wn=w.node_tree; bg=[q for q in wn.nodes if q.type=='BACKGROUND'][0]; et=wn.nodes.new('ShaderNodeTexEnvironment'); et.image=bpy.data.images.load(os.path.abspath('cielo2.hdr')); mp=wn.nodes.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value=(1,-1,1); mp.inputs['Rotation'].default_value=(0,0,math.radians(90+131.4-54)); tc=wn.nodes.new('ShaderNodeTexCoord'); wn.links.new(tc.outputs['Generated'],mp.inputs[0]); wn.links.new(mp.outputs[0],et.inputs[0]); wn.links.new(et.outputs[0],bg.inputs[0])
 ds=Vector((math.cos(math.radians(-20))*math.cos(math.radians(24)),math.sin(math.radians(-20))*math.cos(math.radians(24)),math.sin(math.radians(24)))); sol=bpy.data.lights.new('sol','SUN'); sol.energy=5.5; sol.angle=.012; sol.color=(1.,.86,.70); so=bpy.data.objects.new('sol',sol); so.rotation_euler=ds.to_track_quat('Z','Y').to_euler(); sc.collection.objects.link(so)
 fo=obj('valle',[[-900,-900,-40],[900,-900,-40],[900,900,-40],[-900,900,-40]],[[0,1,2,3]]); mf=N('valle'); piel(mf,mf.mix(0.,(.10,.13,.09),(.10,.13,.09)),.9); fo.data.materials.append(mf.m)
 sc.render.engine='CYCLES'; cy=sc.cycles; cy.device='CPU'; cy.samples=SP; cy.use_denoising=True; cy.max_bounces=4; cy.diffuse_bounces=3; cy.use_adaptive_sampling=True
-json.dump({'cajas':CAJAS,'plantas':PL,'sol':list(ds)},open(f'{OUT}.json','w'))
+json.dump({'cajas':CAJAS,'plantas':PL,'sol':list(ds),'ruta':gira(np.array([(10.5,2.5,.4),(15.1,4.3,.9),(19.3,5.5,1.4),(24.,6.2,1.6),(33.,6.2,1.6),(40.,4.6,1.3),(45.8,2.,1.3)])).tolist()},open(f'{OUT}.json','w'))
 if 'foto' in A:
     cam=bpy.data.cameras.new('c'); cam.lens=24; cam.clip_end=5000; co=bpy.data.objects.new('c',cam); sc.collection.objects.link(co); sc.camera=co; sc.render.resolution_x=int(A.get('rx',960)); sc.render.resolution_y=sc.render.resolution_x*9//16; sc.view_settings.view_transform='AgX'; sc.render.film_transparent=False
     for i,l in enumerate(A['foto'].split(';')): q=[float(x) for x in l.split(',')]; co.location=q[:3]; co.rotation_euler=(Vector(q[3:])-co.location).to_track_quat('-Z','Y').to_euler(); sc.render.filepath=os.path.abspath(f'{OUT}_f{i}.png'); bpy.ops.render.render(write_still=True)
