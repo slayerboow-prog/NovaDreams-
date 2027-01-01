@@ -19,13 +19,14 @@ varying float fina;
 varying float hoyo;
 #include "res://shaders/atleta_cara.gdshaderinc"
 varying vec4 rep;      // posición de reposo (cabeza) y hacia dónde mira la superficie (z)
+uniform float hunde = 0.024;      // m que baja el faldón del cuello; sin camiseta baja más, lo sustituye la piel del cuerpo base
 void vertex() {
 	rep = vec4(0.0);
 	// bajo la ropa, junto al cuello: con un brazo en alto la piel asomaba por el canalé. La zona va por UV, que no depende de cómo gire la cabeza
 	if (hay_cara > 0.5 && UV.y > 0.085 && UV.y < 0.23) {
 		float lado_ = abs(UV.x - 0.38055);
 		float tapada = max(smoothstep(0.074, 0.083, lado_) * smoothstep(0.096, 0.104, UV.y), smoothstep(0.136, 0.150, UV.y)) * smoothstep(0.150, 0.125, lado_) * smoothstep(0.23, 0.20, UV.y);
-		VERTEX -= NORMAL * 0.024 * tapada;
+		VERTEX -= NORMAL * hunde * tapada;
 	}
 	if (hay_cara > 0.5) {
 		vec3 o = (a_reposo * vec4(VERTEX, 1.0)).xyz;
@@ -37,6 +38,8 @@ void vertex() {
 	}
 }
 void fragment() {
+	float lado_uv = abs(UV.x - 0.38055);
+	if (hunde > 0.04 && UV.y < 0.135 && lado_uv < 0.20 && lado_uv + 2.2 * UV.y > 0.2132) discard;      // sin camiseta, del cuello para abajo manda el cuerpo base
 	vec3 m = texture(mapa_m, UV).rgb;
 	ALBEDO = mix(texture(color, UV).rgb, texture(rostro, UV2).rgb, COLOR.a * con_rostro) * tono * mix(vec3(1.0, 0.98, 0.97), vec3(1.0), smoothstep(0.0, 0.8, m.r));      // sin cerco rojo bajo la manga
 	if (sucio > 0.001) {

@@ -4506,10 +4506,20 @@ func t_cuerpo_base() -> void:
 	check("Cuerpo base: si el aire levanta la camiseta se ve el tronco", ve.call("tronco") and not ve.call("piernas"))
 	c.levanta(false)
 	c.viste("top", false)
+	# el borde del pantalón se cambia por la cinturilla según la altura EN REPOSO: con la altura animada, boca abajo desaparecían las perneras
+	for m: MeshInstance3D in c.mallas:
+		var v0 := (c.mallas[m][0] as Mesh).surface_get_arrays(0)
+		var v1 := m.mesh.surface_get_arrays(0)
+		var mal := 0
+		for i in (v0[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
+			if absf(v1[Mesh.ARRAY_TEX_UV2][i].x - v0[Mesh.ARRAY_VERTEX][i].y) > 0.002: mal += 1
+		check("Cuerpo base: el pantalón sabe la altura en reposo de cada punto (%d)" % mal, m.mesh == c.mallas[m][1] and mal == 0 and m.mesh.get_surface_count() == (c.mallas[m][0] as Mesh).get_surface_count())
+	check("Cuerpo base: hay pantalón que recortar", c.mallas.size() > 0)
 	c.viste("bottom", false)
 	check("Cuerpo base: sin ropa de calle lleva siempre el bóxer", ve.call("tronco") and ve.call("piernas") and ve.call("boxer"))
 	c.viste("top", true)
 	c.viste("bottom", true)
+	for m: MeshInstance3D in c.mallas: check("Cuerpo base: vestido recupera la malla de siempre", m.mesh == c.mallas[m][0])
 	check("Cuerpo base: al vestirse vuelve a quedar como estaba", not ve.call("tronco") and not ve.call("piernas") and not ve.call("boxer"))
 
 func t_heroe_rodilla() -> void:

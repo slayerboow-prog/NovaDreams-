@@ -13,13 +13,14 @@ uniform float calzado = 0.0;   // 1: el pie no se dibuja, lo tapa la zapatilla
 uniform float sudor = 0.25;
 varying float hoyo;
 varying float viejo;      // 1 junto a la piel de siempre
-void vertex() { viejo = COLOR.a; VERTEX -= NORMAL * mete * COLOR.g; }
+void vertex() { viejo = COLOR.a * mix(0.45, 1.0, smoothstep(0.95, 0.60, COLOR.b)); VERTEX -= NORMAL * mete * COLOR.g; }
 void fragment() {
 	if (calzado > 0.5 && COLOR.b < 0.5) discard;
 	if (COLOR.g > 0.5 && COLOR.b > 0.5 && COLOR.b < 0.56) discard;      // más allá del solape ya está la piel de siempre
 	if (tapado > 0.5 && COLOR.g > 0.75) discard;
 	float som = mix(COLOR.r * 1.15, 1.0, COLOR.a);
 	vec3 m = mix(vec3(1.0, 0.56, 0.0), texture(mapa_m, UV).rgb, COLOR.a);
+	m.r = 1.0;      // esa oclusión se midió con la camiseta puesta: aquí oscurecía el brazo justo donde empezaba la manga
 	ALBEDO = texture(color, UV).rgb * tono * mix(vec3(1.0, 0.98, 0.97), vec3(1.0), smoothstep(0.0, 0.8, m.r));
 	float lz = dot(ALBEDO, vec3(0.30, 0.59, 0.11));
 	ALBEDO = mix(ALBEDO, max(mix(vec3(lz), ALBEDO, 1.08) * vec3(1.0, 0.975, 0.955) * mix(0.95, 0.83, smoothstep(0.15, 0.60, lz)), vec3(0.0)), vivo);

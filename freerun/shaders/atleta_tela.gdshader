@@ -68,7 +68,7 @@ varying float estampa;              // 1 en el logotipo (o en el polvo): refleja
 uniform float corte = 9.0;      // m: por encima de esta altura (en reposo) la tela no se dibuja; ahí va la cinturilla
 varying float alto_r;
 void vertex() {
-	alto_r = VERTEX.y;
+	alto_r = UV2.x;      // altura en reposo, guardada por CuerpoBase: VERTEX ya viene animado y en un mortal cortaba las perneras
 	zona = COLOR.rgb;
 	if (viento > 0.001) VERTEX += NORMAL * rizo(UV).x * 0.009 * viento;
 	if (muslo_a[0].w > 0.5 && UV.y > 0.80) VERTEX = mix(VERTEX, fuera_del_muslo(VERTEX, UV), smoothstep(0.80, 0.87, UV.y));
