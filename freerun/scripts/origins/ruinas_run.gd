@@ -24,8 +24,13 @@ var agua: RuinasAgua
 var tajo: TajoCanteros
 var pre: Precursores
 var rel: Reliquias
+var nyra: VidaPersona
 var cas: CascadaFuera
 ## Lugares con historia: se nombran la primera vez que se pisan. [centro, radio, nombre, lo que cuenta]
+## Nyra, en el campamento: el arco caído, la losa del camino y la fuente. [dónde se pone, qué mira, qué hace, segundos, cómo llega]
+const NYRA := [[Vector3(-101.7, 4.0, -22.0), Vector3(-99.6, 4.8, -23.4), "alcanza", 14.0, "walk_relaxed"],
+	[Vector3(-106.5, 4.0, -31.6), Vector3(-106.5, 4.0, -33.4), "idle_lantern", 11.0, "texting_walk"],
+	[Vector3(-102.7, 4.0, -32.9), Vector3(-102.0, 5.2, -35.0), "idle_foldarms", 9.0, "walk_relaxed"]]
 const LUGARES := [
 	[Vector3(29.5, 0, -7.5), 5.0, "LA GALERÍA DE LOS GUARDIANES", "Tres guardaban el agua del sur. Solo uno sigue en pie… y los carriles llevan a la losa."],
 	[Vector3(9.4, 0, -4.8), 3.0, "LA CLEPSIDRA", "Siete marcas, siete segundos. El agua medía cuánto quedaba abierta la cámara."],
@@ -172,6 +177,8 @@ func _levanta() -> void:
 	cas = CascadaFuera.new()
 	root.add_child(cas)
 	cas.montar(self)
+	nyra = VidaPersona.nueva(self, "nyra", NYRA)
+	root.add_child(nyra)
 	var ver := RuinasVerde.new()
 	root.add_child(ver)
 	ver.montar()
@@ -370,7 +377,7 @@ func tick(dt: float) -> void:
 		if _puente_roto:
 			cuenta("r_puente")
 		cuenta("r_foro")
-	game.ui.touch.usable = {"cadena": "TIRAR", "rueda": "GIRAR"}.get(mec.pz[mec.cerca_de_palanca()].get("estilo", ""), "ACCIONAR") if mec.cerca_de_palanca() >= 0 else (rel.etiqueta() + cas.etiqueta())
+	game.ui.touch.usable = {"cadena": "TIRAR", "rueda": "GIRAR"}.get(mec.pz[mec.cerca_de_palanca()].get("estilo", ""), "ACCIONAR") if mec.cerca_de_palanca() >= 0 else (rel.etiqueta() + cas.etiqueta() + nyra.etiqueta())
 	if mec.cerca_de_palanca() >= 0:
 		hud.hint({"cadena": "AGARRAR: tira de la cadena", "rueda": "AGARRAR: gira la rueda"}.get(mec.pz[mec.cerca_de_palanca()].get("estilo", ""), "AGARRAR: echa la palanca"))
 	agua.clepsidra(float(mec.pz[311].get("queda", 0.0)))
