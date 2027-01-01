@@ -234,7 +234,7 @@ static func _especial(n: String) -> Material:
 		"persianeta": return _sombreador("persianeta")
 		"calado": return _sombreador("calado")
 		"reixa": return _sombreador("reixa")
-		"monte", "mar": return _sombreador("monte", {"mar": 1.0 if n == "mar" else 0.0, "aire": Color(0.40, 0.37, 0.46) if noche else Color(0.80, 0.80, 0.80), "luz": 0.55 if noche else 1.0})
+		"monte", "mar": return _sombreador("monte", {"mar": 1.0 if n == "mar" else 0.0, "aire": Color(0.40, 0.37, 0.46) if noche else Color(0.84, 0.80, 0.73) if caracter == "costa" else Color(0.80, 0.80, 0.80), "luz": 0.55 if noche else 1.0})
 		"placa":
 			var a := _liso(Color(0.92, 0.90, 0.86), false)
 			a.albedo_texture = load(lugar + "mapa_placas.png")
@@ -388,8 +388,8 @@ func monta(quien: Node3D) -> void:
 	if man.has("mar_red"):
 		_mar = (load(lugar + "mapa_mar.png") as Texture2D).get_image()
 		_aguas = [AABB(Vector3(-3000, float(man.mar) - 30.0, -3000), Vector3(6000, 30.0, 6000))] as Array[AABB]
-		if caracter == "costa":
-			_contorno()
+	if caracter == "costa":
+		_contorno()
 	for e: String in man.get("estimado", {}):       # los modelos del mobiliario, ya: cargarlos al verlos por primera vez era un tirón
 		if e.begins_with("mobiliario: "):
 			var nom := e.trim_prefix("mobiliario: ")
@@ -1286,12 +1286,15 @@ func _contorno() -> void:
 	var g := deg_to_rad(float(man.get("giro_grados", 0.0)))
 	var x0 := float(man.mapa[0]); var z0 := float(man.mapa[1]); var l := float(man.mapa[2])
 	var c := Vector2(x0 + l * 0.5, z0 + l * 0.5)
-	var y := float(man.mar) - 0.7
+	var mar := man.has("mar") and man.get("mar") != null
 	for t in 2:
+		if t == 0 and not mar: continue      # mapa de interior: todo alrededor es tierra
+		var y := float(man.mar) - 0.7 if mar else -14.0
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var a0 := 12.0 if t == 0 else 205.0
 		var a1 := 205.0 if t == 0 else 372.0
+		if not mar: a0 = 0.0; a1 = 360.0
 		var q := []
 		for k in 25:
 			var az := deg_to_rad(lerpf(a0, a1, k / 24.0))
@@ -1301,11 +1304,11 @@ func _contorno() -> void:
 		for k in 24:
 			for v: Vector2 in [q[k][0], q[k][1], q[k + 1][1], q[k][0], q[k + 1][1], q[k + 1][0]]:
 				st.set_normal(Vector3.UP)
-				st.set_color(Color(0.86, 0.82, 0.72))
+				st.set_color(Color(0.46, 0.43, 0.39))
 				st.add_vertex(Vector3(v.x, y, v.y))
 		var mi := MeshInstance3D.new()
 		mi.mesh = st.commit()
-		mi.material_override = material("aigua") if t == 0 else _sombreador("monte", {"mar": 0.0, "aire": Color(0.80, 0.80, 0.80), "luz": 1.0})
+		mi.material_override = material("aigua") if t == 0 else _sombreador("monte", {"mar": 0.0, "aire": Color(0.84, 0.80, 0.73), "luz": 1.0})
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.name = "contorno%d" % t
 		add_child(mi)

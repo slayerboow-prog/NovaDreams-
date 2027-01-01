@@ -55,7 +55,7 @@ void fragment() {
 		c *= (0.93 + 0.14 * fract(sin(dot(floor(g), vec2(12.9898, 78.233))) * 43758.5)) * (1.0 - (tipo == 5 ? 0.17 : 0.32) * ju); hueco = max(hueco * 0.3, tipo == 5 ? ju * 0.35 : ju);
 		if (tipo == 5) { float gb = abs(fract((wp.x * 0.94 + wp.z * 0.34) / 17.0) - 0.5); float pb = clamp(fwidth(wp.x / 17.0) + fwidth(wp.z / 17.0), 0.0, 0.5); c *= mix(1.0, 0.42, banda * cenefa * smoothstep(0.488 - pb, 0.490 + pb, gb) * (1.0 - smoothstep(0.12, 0.5, pb))); }
 	}
-	if (con_color > 0.5 && tipo == 5) { c = c / tinte * real * 0.23; }
+	if (con_color > 0.5 && tipo == 5) { float gs = dot(real, vec3(0.3, 0.6, 0.1)); c = c / tinte * max(mix(vec3(gs), real, 1.7), vec3(0.0)) * vec3(1.05, 1.0, 0.90) * 0.205; }      // la foto aérea llega lavada por la bruma
 	if (tipo == 0 && losas < 0.5) {                 // aceras anchas: encintado de granito cada 4,2 m y paños con distinto tono, para que de lejos se lea el dibujo
 		vec2 gb = wp.xz / 4.2; vec2 fb = abs(fract(gb) - 0.5); float pb = clamp(fwidth(gb.x) + fwidth(gb.y), 0.0, 0.5); float ci = smoothstep(0.455 - pb, 0.462 + pb, max(fb.x, fb.y)) * (1.0 - smoothstep(0.10, 0.5, pb));
 		vec2 ib = floor(gb); float tb = fract(sin(dot(ib, vec2(27.17, 61.7))) * 5813.3); c *= mix(0.94 + 0.09 * tb, 0.90, ci);

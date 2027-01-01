@@ -68,6 +68,7 @@ AS = A.copy()
 for _ in range(6):
     P = np.pad(AS, 1, 'edge'); AS = (P[:-2,1:-1]+P[2:,1:-1]+P[1:-1,:-2]+P[1:-1,2:]+4*P[1:-1,1:-1])/8
 import cala, sal; cala.afina(sys.modules[__name__]); sal.afina(sys.modules[__name__])
+import puentes; puentes.afina(sys.modules[__name__])      # pasos elevados: la tierra de debajo, excavada
 Y0 = 0.0; Y0 = float(suelo(0, 0)); _ch = AS-Y0; COTA = (-12.0, 24.0) if not VIALS else (math.floor(float(_ch.min()))-3.0, math.ceil(float(_ch.max()-_ch.min()))+6.0)      # intervalo de alturas de la calle que guardan los mapas
 # --- volúmenes
 MONU = {'cathedral','church','chapel','palace','townhall','synagogue'}
@@ -1721,6 +1722,7 @@ if HZ:
     for a0 in range(60, 176, 4) if not MARX.hay and not CAR else ():      # el mar
         d0_, d1_ = rumbo(math.radians(a0)), rumbo(math.radians(a0+4)); a, b = cz_+d0_*300*KH, cz_+d1_*300*KH; c_, d_ = cz_+d1_*452*KH, cz_+d0_*452*KH; add((FK, 'real', 'base', 'mar'), [(a[0], -6, a[1]), (b[0], -6, b[1]), (c_[0], 7.2, c_[1]), (d_[0], 7.2, d_[1])], [(0,1,2),(0,2,3),(0,2,1),(0,3,2)], (.3,.45,.6))
 if MARX.hay: _mar.monta(_YO, MARX)
+puentes.monta(_YO)
 if CAR == 'costa': import costa; costa.monta(_YO, MARX)
 iconos.extra(_YO)
 # --- RELLENO: ningún trozo de calle sin algo que usar cerca (relleno.py)
