@@ -23,8 +23,8 @@ void fragment() {
 	vec3 n = texture(na, uv).xyz * 2.0 - 1.0; vec3 t = texture(ta, uv).rgb / media; vec3 t2 = texture(ta, uv * 0.23 + 0.37).rgb / media;
 	float n1 = texture(ruido, q * 0.043).r; float n2 = texture(ruido, q * 0.21).g;
 	vec3 c = mix(t, t2, 0.45); c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.5) * tinte * pow(COLOR.rgb, vec3(1.45)) * (0.80 + 0.26 * n1 + 0.14 * n2);
-	float s = con_orilla > 0.5 ? textureLod(m_orilla, en_mapa(q), 0.0).r * 31.875 - 16.0 : -16.0;
-	if (con_color > 0.5) { vec3 real = textureLod(m_color, en_mapa(q), 0.0).rgb; if (s > -14.5) real = mix(real, vec3(0.44, 0.395, 0.335), max(smoothstep(-10.0, -5.0, s), smoothstep(-0.03, 0.01, real.g - real.r)));      // el día de la foto el mar llegaba a otro sitio
+	float s = con_orilla > 0.5 ? textureLod(m_orilla, en_todo(q), 0.0).r * 31.875 - 16.0 : -16.0;
+	if (con_color > 0.5) { vec3 real = textureLod(m_color, en_todo(q), 0.0).rgb; if (s > -14.5) real = mix(real, vec3(0.55, 0.49, 0.40), max(smoothstep(-10.0, -5.0, s), smoothstep(-0.03, 0.01, real.g - real.r))); real *= mix(1.0, max(1.0, 0.46 / max(dot(real, vec3(0.3, 0.6, 0.1)), 0.2)), smoothstep(-15.9, -11.0, s));      // el día de la foto el mar llegaba a otro sitio
 		 float lu = dot(c / max(tinte * pow(COLOR.rgb, vec3(1.45)), vec3(0.01)), vec3(0.3, 0.6, 0.1)); c = mix(min(lu, 1.4), 1.0, 0.86) * real * vec3(1.03, 1.0, 0.93) * 0.56 * (0.96 + 0.05 * n1 + 0.03 * n2); }
 	float cerca = 1.0 - smoothstep(9.0, 26.0, d); vec2 g = n.xy * 0.55;
 	float fa = (q.x * 0.83 + q.y * 0.56) * 46.0 + n2 * 9.0 + n1 * 14.0; float am = ondas * smoothstep(0.42, 0.62, n1) * cerca; g += vec2(0.83, 0.56) * cos(fa) * 0.07 * am; c *= 1.0 + 0.02 * sin(fa) * am;      // rizos

@@ -7,6 +7,8 @@ uniform float movil = 0.0;           // 1 = móvil: menos lecturas de textura po
 uniform vec3 mapa = vec3(0.0, 0.0, 1.0);
 uniform vec2 cota = vec2(-12.0, 24.0);      // de qué altura a qué altura va la calle en m_alto
 vec2 en_mapa(vec2 p) { return (p - mapa.xy) / mapa.z; }
+uniform vec3 mapa_t = vec3(0.0, 0.0, 1.0);      // la zona entera: los mapas de color real, aceras y orilla no van por bloques, los de luz y altura sí
+vec2 en_todo(vec2 p) { return (p - mapa_t.xy) / mapa_t.z; }
 float suelo_en(vec2 p) { return textureLod(m_alto, en_mapa(p), 0.0).r * cota.y + cota.x; }
 vec3 farolas_q(vec2 q, float h, vec3 wn) {
 	float f = h < 3.0 ? 1.0 : exp(-(h - 3.0) * 0.36);

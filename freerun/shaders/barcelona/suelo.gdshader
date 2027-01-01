@@ -23,7 +23,7 @@ void fragment() {
 	if (banda < 0.5) { t = mix(vec3(1.0), t, 0.38); n = mix(vec3(0.5, 0.5, 1.0), n, 0.45); }
 	float n1 = texture(ruido, wp.xz * 0.043).r; float n2 = texture(ruido, wp.xz * 0.21).g;
 	vec3 c = t * tinte; float hueco = clamp(1.15 - dot(t, vec3(0.34)), 0.0, 1.0);
-	float losas = tipo == 0 ? step(0.5, textureLod(m_acera, en_mapa(wp.xz), 0.0).r) : 0.0;
+	float losas = tipo == 0 ? step(0.5, textureLod(m_acera, en_todo(wp.xz), 0.0).r) : 0.0;
 	if (tipo == 0) { c = vec3(0.350, 0.338, 0.314) * mix(1.0, dot(t, vec3(0.34)), 0.30); }      // hormigón gris claro y cálido, medido a ojo en las fotos de fachada del Catastro
 	if (tipo == 0 && losas > 0.5) {      // callejones del casco antiguo: losas de piedra de 60 x 40 a rompejuntas
 		vec2 g = wp.xz / vec2(0.62, 0.40); g.x += 0.5 * mod(floor(g.y), 2.0) + 0.17 * fract(sin(floor(g.y) * 7.7) * 91.3); vec2 f = abs(fract(g) - 0.5); vec2 px = clamp(fwidth(wp.xz) / vec2(0.62, 0.40), vec2(0.0), vec2(0.5)); vec2 j2 = smoothstep(vec2(0.478, 0.468) - px, vec2(0.492, 0.488), f);
@@ -37,14 +37,14 @@ void fragment() {
 	}
 	bool liso = tipo == 0 || tipo >= 5;
 	float cenefa = 1.0; vec3 real = vec3(0.0);
-	if (con_color > 0.5 && tipo == 5) { real = textureLod(m_color, en_mapa(wp.xz), 0.0).rgb; float sat = max(real.r, max(real.g, real.b)) - min(real.r, min(real.g, real.b)); cenefa = 1.0 - smoothstep(0.05, 0.10, sat); }
+	if (con_color > 0.5 && tipo == 5) { real = textureLod(m_color, en_todo(wp.xz), 0.0).rgb; float sat = max(real.r, max(real.g, real.b)) - min(real.r, min(real.g, real.b)); cenefa = 1.0 - smoothstep(0.05, 0.10, sat); }
 	if (tipo == 7) {                 // aceras de Torrevieja: adoquín rosado de 10 x 20 en espiga o cemento pintado de verde
 		vec2 p = wp.xz / 0.105; vec2 ip = floor(p); vec2 f = p - ip; float m = mod(ip.x - ip.y, 4.0); vec2 id = ip; float j = 0.05; float px = clamp(max(fwidth(p.x), fwidth(p.y)), 0.0, 1.0);
 		vec4 bo = vec4(f.x, 1.0 - f.x, f.y, 1.0 - f.y);
 		if (m < 0.5) { bo.y = 1.0; } else if (m < 1.5) { bo.x = 1.0; id.x -= 1.0; } else if (m < 2.5) { bo.z = 1.0; } else { bo.w = 1.0; id.y += 1.0; }
 		float ju = (1.0 - smoothstep(j, j + 0.05 + px, min(min(bo.x, bo.y), min(bo.z, bo.w)))) * (1.0 - smoothstep(0.25, 0.8, px)); float r = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5);
 		float lt = dot(t, vec3(0.34)); vec3 rosa = vec3(0.300, 0.222, 0.200) * (0.88 + 0.24 * r * (1.0 - px)) * mix(1.0, lt, 0.30) * (1.0 - 0.42 * ju);
-		float ve = smoothstep(0.35, 0.65, textureLod(m_acera, en_mapa(wp.xz), 0.0).r); float gas = smoothstep(0.50, 0.72, n1 * 0.55 + n2 * 0.45); vec2 pa = abs(fract(wp.xz / 2.4) - 0.5); float co = smoothstep(0.494, 0.498, max(pa.x, pa.y)) * (1.0 - smoothstep(20.0, 40.0, d));
+		float ve = smoothstep(0.35, 0.65, textureLod(m_acera, en_todo(wp.xz), 0.0).r); float gas = smoothstep(0.50, 0.72, n1 * 0.55 + n2 * 0.45); vec2 pa = abs(fract(wp.xz / 2.4) - 0.5); float co = smoothstep(0.494, 0.498, max(pa.x, pa.y)) * (1.0 - smoothstep(20.0, 40.0, d));
 		vec3 verde = mix(vec3(0.105, 0.205, 0.120), vec3(0.235, 0.245, 0.215), gas * 0.75) * mix(1.0, lt, 0.25) * (1.0 - 0.4 * co);
 		c = mix(rosa, verde, ve); hueco = ju * (1.0 - ve) * 0.5;
 	}

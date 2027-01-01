@@ -4,7 +4,7 @@ render_mode ambient_light_disabled, shadows_disabled;
 // El mar: olas cortas, cielo reflejado y brillo del sol; se aplana a lo lejos
 uniform float rosa = 0.0;      // laguna salada de Torrevieja
 uniform sampler2D ruido : filter_linear_mipmap, repeat_enable;
-uniform sampler2D m_color : source_color, filter_linear, repeat_disable; uniform float con_color = 0.0; uniform vec3 mapa = vec3(0.0, 0.0, 1.0);
+uniform sampler2D m_color : source_color, filter_linear, repeat_disable; uniform float con_color = 0.0; uniform vec3 mapa_t = vec3(0.0, 0.0, 1.0);
 uniform sampler2D m_orilla : filter_linear, repeat_disable, hint_default_white; uniform float con_orilla = 0.0;      // metros a la línea de agua (tools/barcelona/orilla.py)
 // hasta dónde llega el agua en cada vaivén: se retira 1 m y sube otro tanto por la arena
 float vaiven(vec2 p, float n) { return 0.75 * sin(TIME * 0.62 + n * 5.0) + 0.35 * sin(TIME * 0.37 + (p.x + p.y) * 0.06) - 0.1; }
@@ -17,13 +17,13 @@ void fragment() {
 	vec3 n = normalize(vec3(o.x, 1.0, o.y)); vec3 v = normalize(CAMERA_POSITION_WORLD - wp); float nv = clamp(dot(n, v), 0.0, 1.0); vec3 r = reflect(-v, n); r.y = abs(r.y) + 0.02; r.y = max(r.y, 0.26); r = normalize(r);
 	float fr = 0.02 + 0.98 * pow(1.0 - nv, 5.0); vec3 fondo = mix(vec3(0.022, 0.150, 0.190), vec3(0.045, 0.260, 0.275), clamp(o.x * 2.0 + 0.4, 0.0, 1.0));
 	if (con_color > 0.5) {      // color real del mar en la foto aérea; fuera del mapa, el azul de mar adentro
-		vec2 q = (wp.xz - mapa.xy) / mapa.z; vec2 bo = min(q, 1.0 - q); vec3 re = textureLod(m_color, clamp(q, 0.002, 0.998), 0.0).rgb; float g = dot(re, vec3(0.3, 0.5, 0.2)); re = max(mix(vec3(g), re, 1.35), vec3(0.0)) * (2.5 + 1.5 * o.x) * aire;
+		vec2 q = (wp.xz - mapa_t.xy) / mapa_t.z; vec2 bo = min(q, 1.0 - q); vec3 re = textureLod(m_color, clamp(q, 0.002, 0.998), 0.0).rgb; float g = dot(re, vec3(0.3, 0.5, 0.2)); re = max(mix(vec3(g), re, 1.35), vec3(0.0)) * (2.5 + 1.5 * o.x) * aire;
 		fondo = mix(fondo, re, smoothstep(-0.02, 0.05, min(bo.x, bo.y)));
 	}
 	fondo = mix(fondo, mix(vec3(0.66, 0.34, 0.41), vec3(0.74, 0.43, 0.48), clamp(o.x * 2.0 + 0.4, 0.0, 1.0)), rosa) * aire;
 	float playa = 1.0; float esp = 0.0;
 	if (con_orilla > 0.5) {
-		float s = textureLod(m_orilla, (wp.xz - mapa.xy) / mapa.z, 0.0).r * 31.875 - 16.0;
+		float s = textureLod(m_orilla, (wp.xz - mapa_t.xy) / mapa_t.z, 0.0).r * 31.875 - 16.0;
 		if (s < 15.0) {
 			float n1 = textureLod(ruido, wp.xz * 0.043, 0.0).r; float n2 = textureLod(ruido, wp.xz * 0.37 + vec2(t * 0.011, -t * 0.008), clamp(d / 40.0, 0.0, 4.0)).g; float n3 = textureLod(ruido, wp.zx * 1.1 - vec2(t * 0.016, 0.0), clamp(d / 22.0, 0.0, 5.0)).r;
 			playa = smoothstep(0.0, 9.0, s);

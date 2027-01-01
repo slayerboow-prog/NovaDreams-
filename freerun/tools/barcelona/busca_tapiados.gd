@@ -140,6 +140,7 @@ func _ready() -> void:
 						if sb.is_empty(): continue
 						base.y = sb.position.y
 						if not _vale(Transform3D(Basis(Vector3.UP, g0), base), abierto): continue
+						if _moja(base): continue      # ni en el agua ni donde llegan las olas
 						if [Vector3(-2.6, 0, 0), Vector3(2.6, 0, 0), Vector3(-2.6, 0, -4.6), Vector3(2.6, 0, -4.6), Vector3(0, 0, -2.3)].any(func(q): return en_calzada(Transform3D(Basis(Vector3.UP, g0), base) * q)): continue
 						if abierto and not libre(Transform3D(Basis(Vector3.UP, g0), base), Vector3(0, 2.0, -2.8), Vector3(6.4 if fino else 8.0, 3.0, 6.0 if fino else 7.0)): continue      # paso alrededor
 						var rin := 0          # cuántas paredes la rodean de cerca: cuanto más recogido, más escondida
@@ -188,6 +189,20 @@ func _ready() -> void:
 	if out != "":
 		FileAccess.open(out, FileAccess.WRITE).store_string(JSON.stringify(S))
 	get_tree().quit()
+
+var _ori: Image
+var _ori_visto := false
+func _moja(p: Vector3) -> bool:
+	if not _ori_visto:
+		_ori_visto = true
+		var f := ProjectSettings.globalize_path(BcnDistrito.lugar + "mapa_orilla.png")
+		if FileAccess.file_exists(f): _ori = Image.load_from_file(f)
+	if _ori == null: return false
+	var m: Vector3 = BcnDistrito._mapa
+	var q := Vector2(p.x - m.x, p.z - m.y) / m.z * _ori.get_width()
+	if q.x < 0 or q.y < 0 or q.x >= _ori.get_width() or q.y >= _ori.get_height(): return false
+	return (_ori.get_pixelv(Vector2i(q)).r * 255.0 - 128.0) / 8.0 > -12.0
+
 
 func _vale(t: Transform3D, abierto: bool) -> bool:
 	var M := BcnTapiados.MEDIDA

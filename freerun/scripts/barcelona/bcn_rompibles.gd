@@ -4,6 +4,7 @@ extends Rompibles
 ## y cada una era una orden de dibujo. Cada pieza conserva su nodo (sin malla): al esconderse, se esconde su copia del conjunto.
 
 const LEJOS := {"cristal": 62.0, "carton": 52.0, "botella": 30.0}
+static var _vacia := ArrayMesh.new()
 var _mm := {}                           # clase -> MultiMesh
 
 func monta(pl: PlayerController, l: Array) -> void:
@@ -32,6 +33,7 @@ func monta(pl: PlayerController, l: Array) -> void:
 		for i: int in por[c].size():
 			var e: Array = por[c][i]
 			var mi := MeshInstance3D.new()
+			mi.mesh = _vacia      # sin caras, pero malla: quien recorre las mallas no tropieza
 			mi.transform = Transform3D(Basis(Vector3.UP, e[3]) * Basis.from_scale(e[1]), e[0] + Vector3.UP * e[1].y * 0.5)
 			mm.set_instance_transform(i, mi.transform)
 			mi.visibility_changed.connect(_cambia.bind(c, i, mi))

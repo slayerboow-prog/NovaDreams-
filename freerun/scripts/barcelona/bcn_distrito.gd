@@ -46,6 +46,7 @@ static var caracter := ""               # "poble" o "costa": fuera de Barcelona 
 static var ensanche := false             # barrio de calles anchas con tráfico
 static func _con_mapas(m: ShaderMaterial) -> ShaderMaterial:
 	m.set_shader_parameter("mapa", _mapa)
+	m.set_shader_parameter("mapa_t", _mapa)
 	m.set_shader_parameter("cota", _cota)
 	m.set_shader_parameter("sol_fijo", 1.0 if sol_fijo else 0.0)
 	if sol_fijo:
