@@ -18,6 +18,13 @@ const LISTA := {
 	"mortal_atras": {"dura": 75, "desde": 6, "mortal": -2, "hace": "Backflip"},
 	"mortal_adelante": {"dura": 75, "desde": 6, "mortal": 2, "hace": "Frontflip"},
 	"mortal_lateral": {"dura": 75, "desde": 6, "mortal": 0},
+	"mortal_tras_rondada_y_salida": {"dura": 120, "desde": 2, "rondada": "-2"},      # desde que despega: cae de espaldas, gira y sale corriendo
+}
+## Lo que suben los mortales después de una rondada, en centímetros: [qué mortal, tirabuzones, cuánto sube]
+const ALTO_MARGEN := 4.0
+const ALTOS := {
+	"mortal simple": ["-2", 0.0, 54.0], "mortal con SALTO": ["s-2", 0.0, 63.0], "mortal con tirabuzón": ["-2", 1.0, 72.0],
+	"mortal con 3 tirabuzones": ["-2", 3.0, 72.0], "cork": ["cork", 0.0, 72.0], "doble mortal": ["doble", 0.0, 99.0],
 }
 
 var t: Node
@@ -40,8 +47,15 @@ func pasa() -> void:
 			t.check("Candado: %s está guardado" % n, false, "falta " + f)
 			continue
 		var r := _compara(hoy, ant, LISTA[n])
-		t.check("Candado: %s sigue como se aprobó (media %.1f°, peor %.0f° en %s)" % [n, r.media, r.peor, r.donde], r.media < MEDIA and r.peor < PEOR and hoy.size() == ant.size(), "")
+		t.check("Candado: %s sigue como se aprobó (media %.1f°, peor %.0f° en %s)" % [n, r.media, r.peor, r.donde], r.media < MEDIA and r.peor < PEOR and hoy.size() == ant.size() and hoy.size() > int(LISTA[n].get("desde", 0)) + 5, "")
+	for n: String in ALTOS:
+		var a: Array = ALTOS[n]
+		subida = 0.0
+		await _mide({"dura": 45, "rondada": a[0], "gira": a[1]})
+		t.check("Candado: tras la rondada, %s sube lo aprobado (%.0f cm, aprobado %.0f)" % [n, subida, a[2]], absf(subida - float(a[2])) <= ALTO_MARGEN, "")
 	Settings.trick_controls = mandos
+
+var subida := 0.0                      # cm que ha subido el último mortal medido tras la rondada
 
 func _mide(c: Dictionary) -> Array:
 	seed(7)
@@ -57,6 +71,7 @@ func _mide(c: Dictionary) -> Array:
 	rig.fija_captura = 0
 	t.player.zancada = Zancada.new(t.player)
 	t.game.flow.reset()                # con el FLOW de otros trucos correría más deprisa
+	if rig.gestos == null: await t.run(func(i, f): pass, 5)      # recién arrancado el juego aún no existen
 	rig.gestos.rasca = -1.0            # ni se está rascando cuando salta
 	rig.gestos._pronto = -1.0
 	rig.gestos._espera = 60.0
@@ -78,6 +93,10 @@ func _mide(c: Dictionary) -> Array:
 			for v: float in [q.x, q.y, q.z, q.w]: fila.append(snappedf(v, 0.001))
 		res.append(fila)
 	t.moves.clear()
+	if c.has("rondada"):
+		await _tras_rondada(c, gira)
+		rig.fija_captura = -1
+		return res
 	await t.run(func(i, f):
 		if c.has("mueve"): i.move = c.mueve
 		if c.has("vuelve"):
@@ -92,6 +111,35 @@ func _mide(c: Dictionary) -> Array:
 	rig.fija_captura = -1
 	if c.has("hace"): t.check("Candado: hace el movimiento (%s)" % c.hace, c.hace in t.moves, str(t.moves))
 	return res
+
+## Corre, hace la rondada, pide el mortal dentro de ella y sigue corriendo. Se guarda desde que despega el mortal.
+func _tras_rondada(c: Dictionary, gira: Callable) -> void:
+	var p: PlayerController = t.player
+	var st := {"paso": 0, "va": -1, "y": 0.0, "top": 0.0, "fin": false}
+	await t.run(func(i, f):
+		p.camera_yaw = 0.0
+		i.move = Vector2(0, 1)
+		i.sprint = true
+		if st.paso == 0 and f == 55:
+			st.paso = 1
+			i.giro = {"id": "rondada", "side": 1}
+		elif st.paso == 1 and p.state == p.State.SKILL and float(p.skill.get("s", 0.0)) > 0.45:
+			st.paso = 2
+			match str(c.rondada):
+				"cork": i.jump_pressed = true; i.cork_request = true
+				"doble": i.jump_pressed = true; i.jump_held = true; i.flick = Vector2(0, -1); i.double_flip = true
+				"s-2": i.jump_pressed = true; i.jump_held = true; i.flip_press = -2
+				_: i.flip_press = int(c.rondada)
+		elif st.paso == 2 and p.state == p.State.AIR:
+			if st.va < 0: st.va = 0; st.y = p.global_position.y; st.top = st.y
+			if not st.fin: st.top = maxf(st.top, p.global_position.y)
+			if float(c.get("gira", 0.0)) > 0.0 and p.tricks.active and absf(p.tricks.total.twist) / TAU < float(c.gira) - 0.02: i.twist = 1.0
+		elif st.va > 0: st.fin = true
+		if st.va >= 0:
+			if st.va % CADA == 0: gira.call()
+			st.va += 1, 400,
+		func(): return st.va >= int(c.dura))
+	subida = (float(st.top) - float(st.y)) * 100.0
 
 func _compara(a: Array, b: Array, c: Dictionary) -> Dictionary:
 	var r := {"media": 0.0, "peor": 0.0, "donde": "-"}
