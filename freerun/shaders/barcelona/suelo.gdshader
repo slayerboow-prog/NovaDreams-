@@ -71,8 +71,9 @@ void fragment() {
 	{
 		vec2 gt = wp.xz / 13.0; vec2 it = floor(gt); float ht = fract(sin(dot(it, vec2(41.3, 17.9))) * 9173.3); vec2 ct = (it + 0.25 + 0.5 * vec2(ht, fract(ht * 7.3))) * 13.0; vec2 dt = wp.xz - ct; float rt = length(dt); float ce2 = 1.0 - smoothstep(30.0, 70.0, d);
 		if (ht > 0.62 && rt < 0.42) {
-			float an2 = atan(dt.y, dt.x); float dib = step(0.5, fract(rt * 9.0)) * step(0.3, fract(an2 * 2.546)) * step(rt, 0.30) + step(0.33, rt) * step(rt, 0.36);
-			c = mix(c, vec3(0.085, 0.080, 0.075) * (0.75 + 0.5 * dib), ce2); c *= 1.0 - 0.5 * smoothstep(0.385, 0.42, rt) * ce2; met = 0.55 * ce2; hueco = 0.0;
+			// tapa de fundición gris: aro, dibujo de tacos en relieve y junta con el asfalto
+			float an2 = atan(dt.y, dt.x); float pt = clamp(fwidth(rt) * 9.0, 0.0, 1.0); float taco = smoothstep(0.35, 0.50, abs(fract(rt * 9.0) - 0.5)) * step(0.3, fract(an2 * 2.546)) * step(rt, 0.30); float aro = smoothstep(0.325, 0.335, rt) * (1.0 - smoothstep(0.37, 0.38, rt));
+			float junta = smoothstep(0.380, 0.390, rt) * (1.0 - smoothstep(0.410, 0.420, rt)); c = mix(c, vec3(0.300, 0.292, 0.280) * (0.82 + 0.40 * mix(taco, 0.3, pt) + 0.35 * aro) * (0.85 + 0.3 * n2), ce2); c *= 1.0 - 0.55 * junta * ce2; met = 0.12 * ce2; hueco = 0.0;
 		}
 		vec2 gp = wp.xz / vec2(7.0, 5.0) + 3.7; vec2 ip = floor(gp); float hp = fract(sin(dot(ip, vec2(7.1, 63.7))) * 3571.1); vec2 fp2 = fract(gp) - 0.5;
 		if (!liso && hp > 0.80) { float pa = (1.0 - smoothstep(0.22, 0.24, abs(fp2.x))) * (1.0 - smoothstep(0.30, 0.32, abs(fp2.y))); c = mix(c, c * vec3(0.62, 0.62, 0.64), pa * 0.8); }      // parche de zanja
