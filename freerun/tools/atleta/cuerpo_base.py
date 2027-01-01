@@ -184,10 +184,15 @@ P3 = P3 + mov
 ax3 = np.abs(P3[:, 0]); zt = ss(cue - .165, cue - .055, P3[:, 1]) * ss(.165, .120, ax3) * ss(.062, .020, P3[:, 2]) * (pega < 1) * ~brazo
 for _ in range(220): P3 = P3 + (suave(P3, 1) - P3) * zt[:, None]
 N3 = normales(P3)
+# el hueco entre los omóplatos era un valle en V de 3 cm que empezaba de golpe: se rellena hasta dejar solo un surco estrecho y suave
+yb = np.linspace(cue - .62, cue - .02, 61); lo_ = (N3[:, 2] < -.2) & ~brazo & (np.abs(P3[:, 0]) < .105) & (pega < 1)
+rb = np.array([P3[lo_ & (np.abs(P3[:, 1] - q) < .012), 2].min(initial=0) for q in yb]); rb = np.convolve(np.pad(rb, 3, mode='edge'), np.ones(7) / 7, 'valid')
+te = np.interp(P3[:, 1], yb, rb) + .0045 + .0075 * ga(P3[:, 0], .017); hu = np.clip(P3[:, 2] - te, 0, .04) * lo_ * ss(.105, .070, np.abs(P3[:, 0])) * ss(cue - .60, cue - .48, P3[:, 1]) * ss(cue - .05, cue - .13, P3[:, 1]) * .85
+P3[:, 2] -= suave(hu, 5); N3 = normales(P3)
 # y encima, la espalda marcada igual a los dos lados: surco de la columna, rombo del trapecio y borde largo del omóplato
 es3 = ss(.25, .6, -N3[:, 2]) * ~brazo * (pega < 1); ax3 = np.abs(P3[:, 0]); y3 = P3[:, 1]
 ov = lambda cx, cy, sx, sy, g_: np.exp(-(((ax3 - cx) * math.cos(g_) + (y3 - cy) * math.sin(g_)) / sx) ** 2 - ((-(ax3 - cx) * math.sin(g_) + (y3 - cy) * math.cos(g_)) / sy) ** 2)
-ma = es3 * (-.0036 * ga(ax3, .011) * ss(cue - .36, cue - .22, y3) * ss(cue - .03, cue - .10, y3) + .0042 * ov(.040, cue - .13, .020, .075, .22) + .0062 * ov(.100, cue - .200, .024, .070, -.28) + .0035 * ov(.125, cue - .33, .030, .060, .42))
+ma = es3 * (-.0014 * ga(ax3, .012) * ss(cue - .36, cue - .22, y3) * ss(cue - .03, cue - .10, y3) + .0058 * ov(.042, cue - .13, .022, .085, .22) + .0066 * ov(.100, cue - .195, .026, .078, -.28) + .0034 * ov(.105, cue - .105, .050, .016, -.18) + .0035 * ov(.125, cue - .33, .030, .060, .42))
 P3 = P3 + N3 * suave(ma, 3)[:, None]; N3 = normales(P3)
 ytop = P3[~brazo][:, 1].max(); dB = np.where(brazo, np.clip(.034 - muneca(P3), 0, .034), np.where(y > cue - .02, np.clip(.034 - (cue + .068 + .045 * np.clip((P3[:, 2] - .01) / .06, 0, 1) - P3[:, 1]), 0, .034), 0.)); print('pegados por UV: %d' % pega.sum())
 P3 += N3 * (fijo * (.0009 - .0016 * ss(.012, .034, dB)))[:, None]
@@ -230,6 +235,12 @@ for _ in range(36): pe = np.where(fijo, 1., suave(pe, 1))
 pe = ss(.02, .98, pe)
 for _ in range(14): dn = np.where(fijo[:, None], dn, suave(dn, 1))
 N3 = N3 + dn; N3 /= np.linalg.norm(N3, axis=1, keepdims=True)
+# por dentro, el brazo adelgaza poco a poco hasta el codo: se aplastaba contra el dorsal y acababa en un escalón
+for l_, sg in (('l', 1), ('r', -1)):
+    a_ = HA['upperarm_' + l_]; e_ = HA['lowerarm_' + l_] - a_; L_ = np.linalg.norm(e_); e_ = e_ / L_; h_ = np.array([-sg, 0., 0.]); h_ = h_ - (h_ @ e_) * e_; h_ /= np.linalg.norm(h_)
+    k_ = np.where(brazo & (P3[:, 0] * sg > .18))[0]; t_ = (P3[k_] - a_) @ e_; rd = P3[k_] - a_ - t_[:, None] * e_; lr = np.maximum(np.linalg.norm(rd, axis=1), 1e-6); d_ = np.clip(rd @ h_ / lr, 0, 1)
+    P3[k_] -= (rd / lr[:, None]) * (.0062 * d_ * ss(.06, .11, t_) * ss(.262, .200, t_) * bz[k_])[:, None]
+N3 = normales(P3)
 # piernas de saltador: volumen en cuádriceps, isquios y gemelos; rodilla y tobillo se quedan finos
 dP = np.zeros(len(P3)); N3 = normales(P3)
 for l_, sg in (('l', 1), ('r', -1)):
@@ -243,8 +254,9 @@ for l_, sg in (('l', 1), ('r', -1)):
     mus += .0120 * bu(t, g, .46, 2.55, .25, .50) + .0110 * bu(t, g, .50, -2.60, .24, .48) - .0040 * bu(t, g, .52, 1.75, .28, .20) - .0025 * bu(t, g, .55, .48, .22, .15)      # isquios y los surcos que los separan
     mus -= .0030 * bu(t, g, .93, .0, .05, .9)
     k_ = en & (t < 1.0); dP[k_] = mus[k_]
-    t, g, r = marco(ro_, to_); mu2 = .0035 * ss(.02, .22, t) * ss(.72, .45, t) + .0165 * bu(t, g, .30, -2.45, .17, .62) + .0135 * bu(t, g, .26, 2.50, .15, .58) + .0050 * bu(t, g, .30, .55, .20, .40) + .0045 * bu(t, g, .52, 1.9, .16, .40) - .0030 * bu(t, g, .28, 3.14, .16, .16) - .0030 * bu(t, g, .80, 2.4, .12, .30) - .0030 * bu(t, g, .80, -2.4, .12, .30)
+    t, g, r = marco(ro_, to_); mu2 = .0035 * ss(.02, .22, t) * ss(.72, .45, t) + .0140 * bu(t, g, .335, -2.45, .20, .66) + .0112 * bu(t, g, .30, 2.50, .18, .62) + .0050 * bu(t, g, .30, .55, .20, .40) + .0045 * bu(t, g, .52, 1.9, .16, .40) - .0030 * bu(t, g, .28, 3.14, .16, .16) - .0030 * bu(t, g, .80, 2.4, .12, .30) - .0030 * bu(t, g, .80, -2.4, .12, .30)
     k_ = en & (P3[:, 1] < ro_[1]) & (t >= 0); dP[k_] = mu2[k_]
+    dy_ = (P3[:, 1] - ro_[1]); dP += en * (.0034 * np.exp(-(dy_ / .050) ** 2) * np.abs(np.sin(g)) ** 2 + .0042 * np.exp(-((dy_ - .012) / .026) ** 2 - (g / .55) ** 2) - .0022 * np.exp(-((dy_ - .012) / .030) ** 2 - ((np.abs(g) - .95) / .22) ** 2))      # rodilla algo más ancha y la rótula
 for l_ in 'lr':
     for nom, cm in (('muslo', HA['thigh_' + l_] * .5 + HA['calf_' + l_] * .5), ('gemelo', HA['calf_' + l_] * .70 + HA['foot_' + l_] * .30)):
         k_ = (np.abs(P3[:, 1] - cm[1]) < .008) & (np.abs(P3[:, 0] - cm[0]) < .13) & ~brazo; Z_ = P3[k_]; Y_ = Z_ + (N3 * suave(dP, 4)[:, None])[k_]; print(nom, l_, 'ancho %.1f -> %.1f cm, fondo %.1f -> %.1f cm' % tuple(100 * q for q in (np.ptp(Z_[:, 0]), np.ptp(Y_[:, 0]), np.ptp(Z_[:, 2]), np.ptp(Y_[:, 2]))))

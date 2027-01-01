@@ -26,7 +26,7 @@ void fragment() {
 	ALBEDO = mix(ALBEDO, max(mix(vec3(lz), ALBEDO, 1.08) * vec3(1.0, 0.975, 0.955) * mix(0.95, 0.83, smoothstep(0.15, 0.60, lz)), vec3(0.0)), vivo);
 	ALBEDO *= pow(vec3(clamp(som, 0.0, 1.15)), vec3(0.72, 0.84, 0.92));      // en los surcos la piel es más rojiza
 	vec3 pc = texture(poros, UV * 38.0).rgb, pg = texture(poros, UV.yx * 14.0 + 0.31).rgb;
-	NORMAL_MAP = vec3(mix(vec2(0.5), texture(mapa_n, UV).rg, COLOR.a) + ((pc.xy - 0.5) * 0.50 + (pg.xy - 0.5) * 0.30) * poro, 1.0);
+	NORMAL_MAP = vec3(mix(vec2(0.5), texture(mapa_n, UV).rg, COLOR.a) + ((pc.xy - 0.5) * 0.50 + (pg.xy - 0.5) * 0.30) * poro * mix(0.55, 1.0, COLOR.a), 1.0);      // tronco y piernas: poro más fino que el de la cara
 	hoyo = poro * clamp(1.0 - (0.7 * pc.b + 0.3 * pg.b), 0.0, 1.0);
 	ALBEDO *= mix(vec3(1.0), vec3(0.76, 0.62, 0.59), 0.62 * hoyo);
 	AO = min(clamp(som, 0.5, 1.0), max(m.r, 0.75));

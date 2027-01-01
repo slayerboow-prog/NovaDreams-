@@ -520,7 +520,8 @@ func _process(dt: float) -> void:
 				# zancada sube y baja un poco el cuerpo (más cuanto más rápido)
 				var amt := clampf(spd / 9.0, 0.0, 1.0)
 				target.spine.x -= clampf(_accel * 0.035, -0.35, 0.4 * (1.0 - _tronco_w))      # esprintando ya lo lleva el cuerpo entero
-				drop += _tronco_baja
+				drop += _tronco_baja + _sale_bajo
+				_sale_bajo = move_toward(_sale_bajo, 0.0, dt * 0.36)
 				# En las curvas el cuerpo entero se inclina hacia dentro (como un corredor real),
 				# más cuanto más rápido y más cerrada es la curva; la cabeza se mantiene nivelada
 				var yr := angle_difference(_bank_yaw, _yaw) / maxf(dt, 0.001)
@@ -1534,6 +1535,7 @@ func _capa_caida(st: int) -> void:
 	if st == PlayerController.State.GROUND and human.limit_t > 0.0:
 		human.tope_giro = 0.62
 		if player.pivote.activo and player.pivote.derrape and pivota.tiempo(player.pivote) > player.pivote.ts: human.tope_piernas = 1.2
+		elif not player.pivote.activo: human.tope_piernas = lerpf(1.2, 3.0, clampf(1.0 - human.limit_t / 0.22, 0.0, 1.0))      # se suelta poco a poco: al apagarse de golpe, la pierna recuperaba el retraso en un tirón
 		elif player.pivote.activo and not player.pivote.derrape: human.tope_piernas = 2.0      # el pie llega a su apoyo cuando pisa: frenado, seguía resbalando ya "clavado"
 	human.pasando = _sobre_muro(st)
 	var heroe_de_pie := st == PlayerController.State.SKILL and String(player.skill.get("id", "")) == "heroe" and heroe_t(player.skill) > 0.66
@@ -3472,6 +3474,7 @@ const TRONCO_FASES := [[0.0, 55.0], [10.0, 51.0], [20.0, 48.0], [30.0, 45.0]]
 const TRONCO_BASE := 0.14
 const CORRE_BAJO := 0.072     # la cadera va algo más baja que de pie: si no, los pies no llegan al suelo
 const TRONCO_GIRO := 0.35     # lo que queda del giro de hombros y cadera de la captura: el tronco no se tuerce
+var _sale_bajo := 0.0         # lo que aún le queda por subir al salir de un derrape
 var _tronco_m := 0.0          # metros corridos en este esprint
 var _tronco_w := 0.0
 var _tronco_baja := 0.0
