@@ -322,12 +322,12 @@ const PLANOS := {
 	"n_maria2": ["mj", "_calle", ["", "webster_gainer", "espalda", {"sitio": [10.0, 60.0, 0.0, 1.0], "sol": [-0.5, 0.6, 0.45]}]],
 	"n_maria3": ["mj", "_calle", ["", "side_cork", "cruza", {"sitio": [-10.0, 260.0, 0.0, -1.0], "sol": [0.5, 0.6, 0.45]}]],
 	# LAS DEL MONTAJE (marca fija: salen igual siempre). Trucos enlazados en el bote, sin volver a arrancar entre uno y otro
-	"z_g_azo": ["?", "_salto", ["azoteas_sagrada", [Vector2(0, 1)], true, 0, "lado", {"lado": 1.0, "desde": "s1-0.3", "hasta": "c1+0.9", "claves": [{"t": 0.0, "az": 60.0, "d": 6.4, "h": 1.1, "mh": 1.0, "fov": 42.0, "sy": 1.0}, {"t": "s1+0.6", "az": 76.0, "d": 5.6, "h": 0.3, "mh": 0.9, "fov": 42.0, "sy": 1.0}, {"t": "c1", "az": 68.0, "d": 5.4, "h": 0.5, "mh": 0.9, "fov": 42.0, "sy": 1.0}, {"t": "fin", "az": 52.0, "d": 5.4, "h": 0.6, "mh": 1.0, "fov": 42.0, "sy": 1.0}]}]],
-	"z_l_azo": ["?", "_salto", ["azoteas_centro", [Vector2(1, 0)], false, 22, "lado", {"lado": 1.0, "desde": "s1-0.2", "claves": [{"t": 0.0, "az": 60.0, "d": 6.4, "h": 1.1, "mh": 1.0, "fov": 42.0, "sy": 1.0}, {"t": "s1+0.6", "az": 76.0, "d": 5.6, "h": 0.3, "mh": 0.9, "fov": 42.0, "sy": 1.0}, {"t": "c1", "az": 68.0, "d": 5.4, "h": 0.5, "mh": 0.9, "fov": 42.0, "sy": 1.0}, {"t": "fin", "az": 52.0, "d": 5.4, "h": 0.6, "mh": 1.0, "fov": 42.0, "sy": 1.0}]}]],
-	"z_gg_cen": ["?", "_salto", ["centro", [Vector2(0, 1), Vector2(0, 1)], true, 0, "trípode", {"lado": 1.0, "desde": "s1-0.15"}]],
-	"z_ff_arc": ["?", "_salto", ["arc", [Vector2(0, 1), Vector2(0, 1)], true, 0, "trípode", {"lado": 1.0, "desde": "s1+0.1", "hasta": "c1+0.9"}]],
-	"z_gg_eix": ["?", "_salto", ["eix", [Vector2(0, 1), Vector2(0, 1)], true, 14, "trípode", {"lado": 1.0, "desde": "s1-0.1", "hasta": "c1+1.0"}]],
-	"z_duo": ["?", "_salto", ["sagrada", [Vector2(0, 1)], true, 0, "frente", {"lado": 1.0, "sebas": true, "desde": "s1-1.7", "hasta": "c1+0.4", "claves": [{"t": 0.0, "az": 42.0, "d": 9.0, "h": 1.2, "mh": 1.0, "zoom": 5.2, "sy": 1.0}, {"t": "s1+0.6", "az": 46.0, "d": 8.0, "h": 0.2, "mh": 0.9, "zoom": 4.6, "sy": 1.0}, {"t": "c1", "az": 44.0, "d": 7.0, "h": 0.6, "mh": 0.9, "zoom": 4.4, "sy": 1.0}, {"t": "fin", "az": 38.0, "d": 6.5, "h": 0.7, "mh": 1.0, "zoom": 4.2, "sy": 1.0}]}]],
+	"z_g_azo": ["?", "_salto", ["azoteas_sagrada", [Vector2(0, 1), Vector2(0, 1)], false, 34, "lado", {"lado": 1.0, "desde": "s1-0.3", "hasta": "c1+0.9", "claves": [{"t": 0.0, "az": 60.0, "d": 6.4, "h": 1.1, "mh": 1.0, "fov": 42.0, "sy": 1.0}, {"t": "s1+0.6", "az": 76.0, "d": 5.6, "h": 0.3, "mh": 0.9, "fov": 42.0, "sy": 1.0}, {"t": "c1", "az": 68.0, "d": 5.4, "h": 0.5, "mh": 0.9, "fov": 42.0, "sy": 1.0}, {"t": "fin", "az": 52.0, "d": 5.4, "h": 0.6, "mh": 1.0, "fov": 42.0, "sy": 1.0}]}]],
+	"z_l_azo": ["?", "_salto", ["azoteas_centro", [Vector2(1, 0)], false, 26, "lado", {"lado": 1.0, "desde": "s1-0.2", "claves": [{"t": 0.0, "az": 60.0, "d": 6.4, "h": 1.1, "mh": 1.0, "fov": 42.0, "sy": 1.0}, {"t": "s1+0.6", "az": 76.0, "d": 5.6, "h": 0.3, "mh": 0.9, "fov": 42.0, "sy": 1.0}, {"t": "c1", "az": 68.0, "d": 5.4, "h": 0.5, "mh": 0.9, "fov": 42.0, "sy": 1.0}, {"t": "fin", "az": 52.0, "d": 5.4, "h": 0.6, "mh": 1.0, "fov": 42.0, "sy": 1.0}]}]],
+	"z_gg_cen": ["?", "_salto", ["centro", [Vector2(0, 1), Vector2(0, 1)], false, 36, "trípode", {"lado": 1.0, "desde": "s1-0.15"}]],
+	"z_ff_arc": ["?", "_salto", ["arc", [Vector2(0, 1), Vector2(0, 1)], false, 72, "trípode", {"lado": 1.0, "desde": "s1+0.1", "hasta": "c1+0.9"}]],
+	"z_gg_eix": ["?", "_salto", ["eix", [Vector2(0, 1), Vector2(0, 1)], false, 58, "trípode", {"lado": 1.0, "desde": "s1-0.1", "hasta": "c1+1.0"}]],
+	"z_duo": ["?", "_salto", ["sagrada", [Vector2(0, 1)], false, 30, "frente", {"lado": 1.0, "sebas": true, "desde": "s1-1.7", "hasta": "c1+0.4", "claves": [{"t": 0.0, "az": 42.0, "d": 9.0, "h": 1.2, "mh": 1.0, "zoom": 5.2, "sy": 1.0}, {"t": "s1+0.6", "az": 46.0, "d": 8.0, "h": 0.2, "mh": 0.9, "zoom": 4.6, "sy": 1.0}, {"t": "c1", "az": 44.0, "d": 7.0, "h": 0.6, "mh": 0.9, "zoom": 4.4, "sy": 1.0}, {"t": "fin", "az": 38.0, "d": 6.5, "h": 0.7, "mh": 1.0, "zoom": 4.2, "sy": 1.0}]}]],
 	"z_torre": ["?", "_gran", ["heroe_triple_full",
 		[{"t": "s1", "az": 62.0, "d": 7.5, "h": 1.6, "mh": 0.6, "fov": 46.0, "sy": 1.0}, {"t": "s1+1.5", "az": 72.0, "d": 6.0, "h": 0.8, "mh": 0.5, "fov": 44.0, "sy": 1.0},
 		 {"t": "c1-0.2", "az": 60.0, "d": 6.0, "h": 0.2, "mh": 0.9, "fov": 44.0, "sy": 1.0}, {"t": "c1+1.0", "az": 48.0, "d": 5.0, "h": 0.5, "mh": 0.9, "fov": 44.0, "sy": 1.0}],
@@ -356,8 +356,8 @@ const PLANOS := {
 		[{"t": 0.3, "az": 20.0, "d": 5.0, "h": 0.2, "mh": 1.3, "fov": 50.0, "sy": 0.5}, {"t": 1.4, "az": 44.0, "d": 4.0, "h": 0.25, "mh": 1.4, "fov": 50.0, "sy": 0.5}, {"t": 2.9, "az": 92.0, "d": 4.4, "h": 0.5, "mh": 1.2, "fov": 48.0, "sy": 0.5}],
 		{"lado": -1.0, "desde": 0.5, "hasta": 2.8, "guarda": false, "trazada": true, "limpia": true}]],
 	# --- COMBOS ENTEROS (la lista de Sebastián), cada uno en un plano seguido
-	"k_ven": ["mj", "_combo", ["side_ro_piru_34_triple", [6.98, -279.2, -0.5, -0.866], "heroica", {}]],
-	"k_mac": ["centro", "_combo", ["cork_st_back_st_cork", [-287.2, -337.4, 1, 0], "grua", {}]],
+	"k_ven": ["mj", "_combo", ["side_ro_piru_34_triple", [6.98, -279.2, -0.5, -0.866], "heroica", {"sol": [0.35, 0.75, 0.5]}]],
+	"k_mac": ["centro", "_combo", ["cork_st_cork_34_ro_2piru", [-287.2, -337.4, 1, 0], "grua", {}]],
 	"k_rav": ["centro", "_combo", ["webster_rudi_ro_2piru5", [-366.94, 255.1, 0.5, -0.866], "combo", {}]],
 	"k_bat": ["eix", "_combo", ["cork_in_back_ro_doble_piru", [-12.76, -316.47, -0.966, 0.259], "combo2", {}]],
 	"k_ram": ["centro", "_combo", ["webster_ro_doble_back", [-88.8, 472, 0, -1], "heroica", {}]],
@@ -365,6 +365,10 @@ const PLANOS := {
 	"k_arc": ["arc", "_combo", ["piru_st_back_st_doble_piru", [-53.7, -23.0, 0, 1], "grua", {}]],
 	"k_for": ["forum", "_combo", ["doble_cork_34_chutada", [290.0, 79.5, 0.866, 0.5], "lejana", {}]],
 	"k_cat": ["centro", "_combo", ["rudi_back", [329.2, 88.2, 0.966, 0.259], "combo2", {}]],
+	"q_pared": ["?", "_arranca", ["pared_2piru_st_piru_34_triple", [{"t": 0.0, "az": 50.0, "d": 4.8, "h": 0.3, "mh": 1.2, "fov": 50.0, "sy": 0.5}, {"t": "fin-3.4", "az": 78.0, "d": 4.4, "h": 0.25, "mh": 1.25, "fov": 50.0, "sy": 0.5}, {"t": "fin", "az": 112.0, "d": 5.0, "h": 0.7, "mh": 1.15, "fov": 48.0, "sy": 0.5}], {"lado": -1.0}]],
+	"q_barra2": ["?", "_arranca", ["barra_doble_back", [{"t": 0.0, "az": 118.0, "d": 6.2, "h": 0.9, "mh": 0.9, "fov": 46.0, "sy": 1.0}, {"t": "fin-3.0", "az": 92.0, "d": 5.6, "h": 0.3, "mh": 1.0, "fov": 46.0, "sy": 1.0}, {"t": "fin", "az": 58.0, "d": 5.2, "h": 0.5, "mh": 1.1, "fov": 46.0, "sy": 1.0}], {"lado": 1.0, "desde": "fin-4.2"}]],
+	"q_barra3": ["?", "_arranca", ["barra_2piru_st_2piru_34_side", [{"t": 0.0, "az": 118.0, "d": 6.2, "h": 0.9, "mh": 0.9, "fov": 46.0, "sy": 1.0}, {"t": "fin-3.0", "az": 92.0, "d": 5.6, "h": 0.3, "mh": 1.0, "fov": 46.0, "sy": 1.0}, {"t": "fin", "az": 58.0, "d": 5.2, "h": 0.5, "mh": 1.1, "fov": 46.0, "sy": 1.0}], {"lado": 1.0, "desde": "fin-6.4"}]],
+	"q_kong": ["?", "_arranca", ["kong_in_piru", "combo", {"lado": 1.0}]],
 	"prueba": ["sagrada_f", "_prueba", ["Basílica"]],
 	# herramienta: qué monumentos tienen una recta llana para rodar (no graba nada)
 	"e_mj": ["mj", "_explora", [["Palau Nacional", "Font de la Plaça", "CaixaForum", "Arenas", "Alfons XIII", "Mies", "Albéniz", "Mercat de les Flors", "Cartogràfic", "Victòria Eugènia", "Metal·lúrgia", "Venecianes"]]],
@@ -410,6 +414,9 @@ var ojo: Camera3D
 var out := ""
 var cada := 1
 var _mide_p := Vector3.ZERO
+var _postura := 0
+var _fuera := 0                          # fotogramas en los que el atleta no está en cuadro o está escondido
+var _rueda_quieta := 0
 var _mc_p := Vector3.ZERO
 var _mc_v := Vector3.ZERO
 var _mc_d := Vector3.ZERO
@@ -731,6 +738,11 @@ func _guarda(pos: Vector3, mira: Vector3) -> Vector3:
 
 ## Nadie se planta delante del objetivo: el vecino que vaya a taparlo se retira antes de entrar en cuadro
 func _despeja(cam: Vector3, mira: Vector3) -> void:
+	if run.trafico != null:                            # ningún coche se cruza por delante del objetivo ni pisa la toma
+		for i in range(run.trafico.V.size() - 1, -1, -1):
+			var x: Vector3 = run.trafico.V[i].x
+			if x.distance_to(cam) < 16.0 or x.distance_to(pl.global_position) < 14.0:
+				run.trafico._quita(i)
 	if run.gente == null:
 		return
 	var eje := (mira - cam)
@@ -790,6 +802,8 @@ func rueda(tope: float, cola := 0.5) -> void:
 		if _con_sebas:
 			sebas.vive(Engine.time_scale / 60.0, false)
 		run.distrito.reparte(pl.global_position)
+		if game.camera.rig != null:
+			game.camera.rig.visible = true                 # la cámara del juego lo esconde si la tiene pegada a la cabeza, y aquí está apagada
 		_ps = _ps.lerp(pl.global_position, 0.22)
 		_suena()
 		_lentas_vive()
@@ -809,6 +823,11 @@ func rueda(tope: float, cola := 0.5) -> void:
 		tt += 1.0 / 60.0
 		if _ensayo:
 			_ruta.append(pl.global_position)
+		if _mide and not _ensayo and tt >= _graba_ini and pl.state == S.AIR and pl.tricks.active:
+			if pl.tricks.all_settled() and pl.time_to_ground() > 0.08:
+				_postura += 1                              # mortal acabado y aún en el aire: el juego deja la postura genérica
+		if _mide and not _ensayo and tt >= _graba_ini and pl.state == S.ROLL and Vector2(pl.velocity.x, pl.velocity.z).length() < 1.0:
+			_rueda_quieta += 1                             # voltereta contra un muro: rueda en el sitio
 		if _mide and not _ensayo and tt >= _graba_ini and k % 3 == 0:
 			var vh := Vector2(pl.global_position.x - _mide_p.x, pl.global_position.z - _mide_p.z).length() * 20.0 if _mide_p != Vector3.ZERO else 0.0
 			_mide_p = pl.global_position
@@ -824,6 +843,12 @@ func rueda(tope: float, cola := 0.5) -> void:
 			var pos: Vector3 = _guarda(c[0], c[1]) if _guardar else c[0]
 			ojo.look_at_from_position(pos, c[1], c[3] if c.size() > 3 else Vector3.UP)
 			ojo.fov = c[2]
+			if _mide:
+				var hom := pl.global_position + Vector3.UP * 1.0
+				var ve: Vector3 = ojo.global_transform.affine_inverse() * hom
+				var med := tan(deg_to_rad(ojo.fov) * 0.5)
+				if ve.z > -0.2 or absf(ve.y / -ve.z) > med * 0.92 or absf(ve.x / -ve.z) > med * 1.6 or not game.camera.rig.is_visible_in_tree():
+					_fuera += 1
 			if _mide:                                        # ¿la cámara va a tirones? cambio de velocidad entre fotogramas
 				var vc := (pos - _mc_p) * 60.0
 				var mir := (c[1] as Vector3 - pos).normalized()
@@ -1253,6 +1278,7 @@ func _rueda_toma(sitio: Vector3, rumbo: Vector3, lado: Vector3, lanza: Callable,
 		if _ensayo:
 			_ruta.clear()
 		_rec = {}
+		_combinado = null                                # el piloto de la pasada anterior seguía trotando mientras se colocaba
 		for intento in 6:                                # recién llegado al barrio el juego aún lo recoloca: hasta que se quede en su marca
 			await _ve_a(sitio - Vector3.UP * float(op.get("baja", 0.0)), int(op.get("reposo", 70)), rumbo)
 			if Vector2(pl.global_position.x - sitio.x, pl.global_position.z - sitio.z).length() < 0.6 and pl.state == S.GROUND:
@@ -1305,7 +1331,7 @@ func _rueda_toma(sitio: Vector3, rumbo: Vector3, lado: Vector3, lanza: Callable,
 			h0 = hitos.duplicate(true)
 			fin0 = tt
 			print("ENSAYO → ", hechos)
-			if hechos.is_empty() and not (op.get("espera", []) as Array).is_empty():      # recién llegado al barrio aún no obedecía: se ensaya otra vez
+			if hechos.is_empty() and (op.has("combo") or not (op.get("espera", []) as Array).is_empty()):      # recién llegado al barrio aún no obedecía: se ensaya otra vez
 				_fin = false
 				await _ve_a(sitio - Vector3.UP * float(op.get("baja", 0.0)), 120, rumbo)
 				hitos = []
@@ -1318,7 +1344,7 @@ func _rueda_toma(sitio: Vector3, rumbo: Vector3, lado: Vector3, lanza: Callable,
 				print("ENSAYO (2) → ", hechos)
 	_rec = {}
 	if _mide:
-		print("CAMARA salto de velocidad ", snappedf(_mc_a, 0.01), " m/s · salto de giro ", snappedf(_mc_w, 0.1), " grados/s")
+		print("CAMARA salto de velocidad ", snappedf(_mc_a, 0.01), " m/s · salto de giro ", snappedf(_mc_w, 0.1), " grados/s · POSTURA genérica ", _postura, " fotogramas · voltereta parada ", _rueda_quieta, " · FUERA de cuadro ", _fuera)
 	# lo que suena, contado desde el primer fotograma guardado
 	var ev2: Array = []
 	for e: Array in ev:
@@ -1434,9 +1460,13 @@ func _combo(id: String, marca: Array, camara: String, op: Dictionary) -> void:
 	de = _suelo(de)
 	var lado := ru.cross(Vector3.UP) * float(op.get("lado", 1.0))
 	_pon_sol(de, ru, 14.0, lado)
+	if op.has("sol"):                                  # [adelante, hacia la cámara, arriba]
+		var sv: Array = op.sol
+		SOL = (ru * float(sv[0]) + lado * float(sv[1]) + Vector3.UP * float(sv[2])).normalized()
+		(game.sun as DirectionalLight3D).basis = Basis.looking_at(-SOL)
 	Settings.parkour_auto = false
 	Settings.trick_controls = 1
-	var o := {"desde": "s1-0.8", "hasta": "fin-0.1", "limpia": true, "trazada": true, "espera": ["x"]}
+	var o := {"desde": "s1-0.8", "hasta": "fin-0.1", "limpia": true, "trazada": true, "combo": true}
 	o.merge(op, true)
 	var lanza := func() -> void:
 		_combinado = CombosReales.new(pl, ru, CombosReales.LISTA[id])
@@ -1447,6 +1477,31 @@ func _combo(id: String, marca: Array, camara: String, op: Dictionary) -> void:
 			_fin = true
 		vigila.call()
 	await _rueda_toma(de, ru, lado, lanza, OJOS[camara], o)
+	_combinado = null
+
+## Lo mismo, pero el combo empieza en una pared, una barra o un kong (CombosReales.DESDE) y sigue por el suelo sin cortar
+func _arranca(id: String, camara: Variant, op: Dictionary) -> void:
+	var r: Dictionary = CombosReales.base(id, run)
+	var dir: Vector3 = (r.dir as Vector3).normalized()
+	await _ve_a((r.pos as Vector3) - Vector3.UP * 0.3, 60, dir)
+	_mobiliario(String(CombosReales.DESDE[id][0]) == "barra")
+	Settings.parkour_auto = bool(r.auto)
+	Settings.trick_controls = 1
+	var lado := dir.cross(Vector3.UP).normalized() * float(op.get("lado", 1.0))
+	_pon_sol(r.pos, dir, 12.0, lado)
+	var o := {"desde": "s1-0.8", "hasta": "fin-0.1", "limpia": true, "trazada": true, "combo": true, "baja": 0.3, "reposo": 40}
+	o.merge(op, true)
+	var lanza := func() -> void:
+		_combinado = CombosReales.new(pl, dir, CombosReales.DESDE[id][2])
+		_combinado._base = CombosReales.base(id, run).mando
+		_combinado._bmin = 130 if String(CombosReales.DESDE[id][0]) == "kong" else 0
+		var c := _combinado
+		var vigila := func() -> void:
+			while not c.fin:
+				await f(1)
+			_fin = true
+		vigila.call()
+	await _rueda_toma(r.pos, dir, lado, lanza, OJOS[camara] if camara is String else camara, o)
 	_combinado = null
 
 func _receta_de(nombre: String, op: Dictionary) -> Dictionary:
@@ -1869,7 +1924,7 @@ func _ready() -> void:
 	Settings.rotation_assist = 2
 	if String(plano[0]) == "?":
 		plano = plano.duplicate()
-		plano[0] = RecetasBcn.barrio_de(("truco@" if String(plano[1]) == "_salto" else "") + String(plano[2][0]))
+		plano[0] = "centro" if String(plano[1]) == "_arranca" else RecetasBcn.barrio_de(("truco@" if String(plano[1]) == "_salto" else "") + String(plano[2][0]))
 	run = BcnRun.entrar(game, String(plano[0]))
 	pl = game.player
 	acro = Acrobata.new(pl)

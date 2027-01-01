@@ -9,6 +9,29 @@ var pl: PlayerController
 var _c: CombosReales
 var _nombres: Array = []
 var _caidas := 0
+var _en_centro := false
+var _giros := ""                         # hacia qué lado gira cada truco: + / - (tirabuzón) · L+ / L- (lateral) · R+ / R- (rondada)
+var _tw := 0.0
+var _ro := 0.0
+var _volo := false
+var _sk := -1
+func _mira_giro() -> void:
+	if pl.state == S.SKILL and pl.skill_serial != _sk:
+		_sk = pl.skill_serial
+		if String(pl.skill.get("id", "")) in ["roundoff", "cartwheel"]:
+			_giros += "R%s " % ("+" if int(pl.skill.get("side", 1)) > 0 else "-")
+	if pl.state == S.AIR and pl.tricks.active:
+		_volo = true
+		_tw = float(pl.tricks.total.twist); _ro = float(pl.tricks.total.roll)
+	elif _volo and pl.state != S.AIR:
+		_volo = false
+		if absf(_tw) > 1.0: _giros += "%s%.1f " % ["+" if _tw > 0 else "-", absf(_tw) / TAU]
+		elif absf(_ro) > 3.0: _giros += "L%s " % ("+" if _ro > 0 else "-")
+		_tw = 0.0; _ro = 0.0
+func _sentido_ok() -> String:
+	var mas := _giros.contains("+")
+	var menos := _giros.contains("-")
+	return ("¡CAMBIA DE LADO! " if mas and menos else "mismo lado ") + _giros
 
 func _ready() -> void:
 	var solo := ""
@@ -49,13 +72,49 @@ func _ready() -> void:
 		_c = CombosReales.new(pl, dir, COMBOS[id])
 		var vel := ""
 		var p0 := pl.global_position
+		_giros = ""
+		var atras := 0.0
+		var xmax := -99.0
 		for f in 900:
 			await get_tree().physics_frame
+			_mira_giro()
+			var xx := (pl.global_position - sitio).dot(dir)
+			xmax = maxf(xmax, xx)
+			atras = maxf(atras, xmax - xx)
 			if f % 6 == 0:
 				var q := pl.global_position
 				vel += "%s%.1f " % [S.keys()[pl.state].left(1), Vector2(q.x - p0.x, q.z - p0.z).length() * 10.0]
 				p0 = q
 			if _c.fin: break
 		print("COMBO %-26s %s caídas %d  %s" % [id, "TODOS" if _c.fin and _c.hechos >= (COMBOS[id] as Array).size() else "a medias (%d de %d)" % [_c.hechos, (COMBOS[id] as Array).size()], _caidas, _nombres.filter(func(x: String) -> bool: return x != "Perfect Bonus" and not x.contains(":"))])
+		print("    SENTIDO %s · retrocede %.2f m" % [_sentido_ok(), atras])
 		if solo != "": print("  ", vel)
+	for id: String in CombosReales.DESDE:
+		n += 1
+		if solo != "" and id != solo or solo == "" and n % de != lote:
+			continue
+		if not _en_centro:
+			_en_centro = true
+			_c = null
+			run = BcnRun.entrar(game, "centro")
+			for i in 300: await get_tree().physics_frame
+		_c = null
+		game.combo.reset_all(); game.flow.reset()
+		var r := CombosReales.base(id, run)
+		run.distrito.reparte(r.pos, true)
+		Settings.parkour_auto = bool(r.auto)
+		pl.set_spawn(Transform3D(Basis(), r.pos), r.dir); pl.respawn()
+		for i in 50: await get_tree().physics_frame
+		_nombres.clear(); _caidas = 0
+		var c := CombosReales.new(pl, (r.dir as Vector3).normalized(), CombosReales.DESDE[id][2])
+		c._base = r.mando
+		c._bmin = 130 if CombosReales.DESDE[id][0] == "kong" else 0
+		_c = c
+		_giros = ""
+		for f in 1100:
+			await get_tree().physics_frame
+			_mira_giro()
+			if c.fin: break
+		print("COMBO %-30s %s caídas %d  %s" % [id, "TODOS" if c.fin and c.hechos > (CombosReales.DESDE[id][2] as Array).size() else "a medias (%d)" % c.hechos, _caidas, _nombres.filter(func(x: String) -> bool: return x != "Perfect Bonus" and not x.contains(":"))])
+		print("    SENTIDO ", _sentido_ok())
 	get_tree().quit()

@@ -651,7 +651,7 @@ static func _coreo_batllo(b: String) -> Dictionary:
 	return r
 
 ## Barras entre azoteas: salta a la primera, lache de barra en barra y, en la última, se suelta con mortal atrás; cae rodando en la otra azotea.
-static func _coreo_barras(b: String, cadenas: Array, cerca: Vector3) -> Dictionary:
+static func _coreo_barras(b: String, cadenas: Array, cerca: Vector3, salida := [B]) -> Dictionary:
 	var z := _mas_cerca(cadenas, cerca)
 	var o := Vector3(z[0], z[1], z[2])
 	var d := Vector3(z[3], 0, z[4]).normalized()
@@ -675,9 +675,11 @@ static func _coreo_barras(b: String, cadenas: Array, cerca: Vector3) -> Dictiona
 		var listo: bool = hg and pl.state_time > 0.3 and float(pl.hang.phi) > 0.5 and float(pl.hang.omega) > 0.3
 		if listo and e.n >= nb and e.suelta < 0:
 			e.suelta = f
-			i.flick = B                                     # última barra: se suelta con mortal atrás
+			i.flick = salida[0]                             # última barra: se suelta con mortal atrás (y lo que siga en `salida`)
 		else:
 			i.jump_pressed = (pl.state == S.GROUND and f == 10) or listo or (pl.state == S.HANG and not hg and f % 20 == 0)
+		var kb := (f - int(e.suelta)) if e.suelta >= 0 else -1
+		if kb > 0 and kb % 7 == 0 and kb / 7 < salida.size() and pl.state == S.AIR: i.flick = salida[kb / 7]
 		i.jump_held = pl.state == S.AIR
 		i.grab_pressed = pl.state == S.AIR and f % 3 == 0 and e.suelta < 0
 		i.grab_held = pl.state == S.AIR and e.suelta < 0
