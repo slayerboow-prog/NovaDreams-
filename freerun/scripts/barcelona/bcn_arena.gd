@@ -31,7 +31,9 @@ func monta(r: BcnRun) -> bool:
 	run = r
 	p = r.player
 	var f: String = BcnDistrito.lugar + "mapa_arena.png"
-	if not ResourceLoader.exists(f):
+	if not ResourceLoader.exists(f) or not run.distrito.man.has("arena_red"):      # mapa sin arena: no hay nada que hacer
+		set_process(false)
+		set_physics_process(false)
 		return false
 	_im = (load(f) as Texture2D).get_image()
 	if _im.is_compressed():
