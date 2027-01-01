@@ -30,6 +30,10 @@ var dura := 0.55                           # lo que tarda en cubrirlo
 var _mats: Array[ShaderMaterial] = []
 var _mallas: Array[MeshInstance3D] = []
 var _llamas: Array[ShaderMaterial] = []
+var _cuerpo: MeshInstance3D                # la figura de energía del modo dominado: sin ropa ni rostro
+var _em: ShaderMaterial
+var _tapados: Array = []                   # [malla, si se veía] mientras la figura la sustituye
+var _brote := 9.0
 var _logos: Array = []                     # de cada logo: {cpu, base: Transform en spine_03, pts}
 var _motas: CPUParticles3D
 var _chispas: CPUParticles3D
@@ -114,15 +118,10 @@ func _ready() -> void:
 				m.set_shader_parameter("hebras", om.get_shader_parameter("hebras"))
 				m.set_shader_parameter("con_hebras", 1.0)
 		m.set_shader_parameter("delante", {"camiseta": 0.17, "pantalon": 0.05, "pelo": 0.035, "ojos": 0.01}.get(n, 0.004))
-		if n in ["piel", "camiseta", "pantalon"]:
-			for g: float in [0.034, 0.090]:
-				var l := _mat("llama")
-				l.set_shader_parameter("ruido", ruido())
-				l.set_shader_parameter("grosor", g)
-				_llamas.append(l)
 		_mats.append(m)
 		_mallas.append(mi)
 		if n in ["camiseta", "pantalon"]: _lee_prenda(mi, m)
+	_monta_cuerpo()
 	_motas = _nube(620, 1.35, "mota", 0.024)
 	_chispas = _nube(240, 0.7, "chispa", 0.016)
 	_jirones = _nube(240, 1.15, "jiron", 0.30)
@@ -168,6 +167,51 @@ func _ready() -> void:
 		_brillos.append(_pieza(QuadMesh.new(), _mat("destello")))
 	for n: String in ["hand_l", "hand_r", "foot_l", "foot_r"]:
 		_ojos.append({"hueso": n, "pts": [], "malla": _tira()})
+
+func _monta_cuerpo() -> void:
+	var piel := sk.find_child("piel", true, false) as MeshInstance3D
+	var ruta := "res://assets/formas/%s/cuerpo.res" % ("sebas" if rig.human.pro else "atleta")
+	if piel == null or not ResourceLoader.exists(ruta): return
+	_cuerpo = MeshInstance3D.new()
+	_cuerpo.name = "CuerpoEnergia"
+	_cuerpo.mesh = load(ruta)
+	_cuerpo.skin = piel.skin
+	_cuerpo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_cuerpo.visible = false
+	piel.get_parent().add_child(_cuerpo)
+	_cuerpo.transform = piel.transform
+	_cuerpo.skeleton = piel.skeleton
+	_em = _mat("energia")
+	_em.set_shader_parameter("ruido", ruido())
+	_cuerpo.material_override = _em
+	var ant := _em
+	for g: float in [0.030, 0.085]:
+		var l := _mat("llama")
+		l.set_shader_parameter("ruido", ruido()); l.set_shader_parameter("grosor", g)
+		_llamas.append(l)
+		ant.next_pass = l
+		ant = l
+
+## Cambia a la persona por la figura de energía, o la devuelve
+func _sustituye(si: bool) -> void:
+	if _cuerpo == null or _cuerpo.visible == si: return
+	_cuerpo.visible = si
+	if si:
+		_brote = 0.0
+		for n: Node in sk.get_children():                       # la boca cuelga de su propio nudo
+			if n is Node3D and n != _cuerpo and not (n is MeshInstance3D):
+				_tapados.append([n, (n as Node3D).visible]); (n as Node3D).visible = false
+		for mi: MeshInstance3D in sk.find_children("*", "MeshInstance3D", true, false):
+			if mi != _cuerpo:
+				_tapados.append([mi, mi.visible]); mi.visible = false
+	else:
+		for q: Array in _tapados:
+			if is_instance_valid(q[0]): (q[0] as Node3D).visible = q[1]
+		_tapados.clear()
+
+func _exit_tree() -> void:
+	_sustituye(false)
+	if is_instance_valid(_cuerpo): _cuerpo.queue_free()
 
 ## Lo que la prenda ya tiene: logo, dónde va y costuras. Se lee de su propio material, así vale para la que lleve puesta.
 func _lee_prenda(mi: MeshInstance3D, m: ShaderMaterial) -> void:
@@ -364,6 +408,9 @@ func transforma(cual: int, dominado := false) -> void:
 		_mallas[i].material_overlay = _mats[i]
 	for m: ShaderMaterial in _llamas + [_rast_m, _cm, _hm, _sm, _am] as Array[ShaderMaterial]:
 		m.set_shader_parameter("oscura", osc)
+	if _em != null:
+		_em.set_shader_parameter("oscura", osc); _em.set_shader_parameter("nova", nov)
+		for l in _llamas: l.set_shader_parameter("manos", nov)
 	_cm.set_shader_parameter("nova", nov); _am.set_shader_parameter("nova", nov)
 	for n: Node3D in [_motas, _chispas, _onda, _brillos[0], _brillos[1]]:
 		((n as GeometryInstance3D).material_override as ShaderMaterial).set_shader_parameter("tinte", col)
@@ -429,15 +476,21 @@ func _process(dt: float) -> void:
 	for l: String in ["l", "r"]:
 		var mu := _hueso("hand_" + l)
 		_mats[_mallas.find_custom(func(x: MeshInstance3D) -> bool: return String(x.name) == "piel")].set_shader_parameter("mano_" + l, mu + (mu - _hueso("lowerarm_" + l)).normalized() * 0.09)
-	var ll := clampf(dom * 1.6 - 0.6, 0.0, 1.0) * k
-	var li := 0
-	for m in _llamas: m.set_shader_parameter("suelo_y", _piso.y if _piso_d < 1.6 else -99.0)
-	for i in _mallas.size():                                   # las llamas solo cuestan cuando arden
-		if String(_mallas[i].name) in ["piel", "camiseta", "pantalon"]:
-			_mats[i].next_pass = _llamas[li] if ll > 0.0 else null
-			_llamas[li].next_pass = _llamas[li + 1]
-			for j in 2: _llamas[li + j].set_shader_parameter("fuerza", ll * (0.35 if forma == NOVA else 1.0) * ((1.0 if anc else 0.85) if j == 0 else 0.6) * ((2.6 if forma == NOVA else 0.45) if String(_mallas[i].name) == "piel" else 1.0))
-			li += 2
+	# a mitad de camino la ropa ya es todo luz: ahí se cambia por la figura de energía
+	_sustituye(dom >= 0.5 and k > 0.0)
+	for q: Array in _tapados:                                  # la boca se enciende sola cada fotograma: se vuelve a apagar
+		if is_instance_valid(q[0]): (q[0] as Node3D).visible = false
+	_brote += dt
+	if _cuerpo != null and _cuerpo.visible:
+		_em.set_shader_parameter("brote", exp(-_brote * 3.2))
+		_em.set_shader_parameter("pulso", pulso)
+		_em.set_shader_parameter("pecho", pecho)
+		for l: String in ["l", "r"]:
+			var mu := _hueso("hand_" + l)
+			_em.set_shader_parameter("mano_" + l, mu + (mu - _hueso("lowerarm_" + l)).normalized() * 0.09)
+		for j in _llamas.size():
+			_llamas[j].set_shader_parameter("suelo_y", _piso.y if _piso_d < 1.6 else -99.0)
+			_llamas[j].set_shader_parameter("fuerza", k * (0.5 if forma == NOVA else 1.0) * (1.0 if j == 0 else 0.65) * (1.0 + 1.5 * exp(-_brote * 2.5)))
 	for l: Dictionary in _logos:
 		var c := l.cpu as CPUParticles3D
 		c.global_transform = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("spine_03")) * (l.base as Transform3D)
@@ -555,9 +608,9 @@ func _alrededor(dt: float, pelvis: Vector3, cab: Vector3) -> void:
 		_rocas.multimesh.set_instance_transform(i, Transform3D(Basis(d.e, _t * (0.4 + d.v) + d.f) * Basis.from_scale(Vector3.ONE * maxf(s, 0.0001)), o))
 
 func _termina() -> void:
+	_sustituye(false)
 	for i in _mallas.size():
 		_mallas[i].material_overlay = null
-		_mats[i].next_pass = null
 	for l: Dictionary in _logos: (l.cpu as CPUParticles3D).emitting = false
 	for n: Node3D in [_brillos[0], _brillos[1], _aura, _cintas, _haz, _cresta, _fuente, _suelo, _rocas, _onda]: n.visible = false
 	_luz.light_energy = 0.0

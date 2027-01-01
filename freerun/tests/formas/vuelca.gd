@@ -14,6 +14,11 @@ func _ready() -> void:
 	for i in sk.get_bone_count():
 		var o := sk.get_bone_global_rest(i)
 		info.huesos[sk.get_bone_name(i)] = [o.origin.x, o.origin.y, o.origin.z]
+	info["padres"] = {}
+	for i in sk.get_bone_count(): info.padres[sk.get_bone_name(i)] = sk.get_bone_name(sk.get_bone_parent(i)) if sk.get_bone_parent(i) >= 0 else ""
+	info["enlaces"] = []                                  # hueso de cada índice de la piel
+	var piel := (sk.find_child("piel", true, false) as MeshInstance3D).skin
+	for i in piel.get_bind_count(): info.enlaces.append(String(piel.get_bind_name(i)) if piel.get_bind_name(i) != &"" else sk.get_bone_name(piel.get_bind_bone(i)))
 	for mi: MeshInstance3D in sk.find_children("*", "MeshInstance3D", true, false):
 		var n := String(mi.name)
 		if n.begins_with("@") or n == "cejas": continue
@@ -24,7 +29,7 @@ func _ready() -> void:
 			var nr: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
 			var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
 			var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
-			for par: Array in [["v", v.to_byte_array()], ["n", nr.to_byte_array()], ["uv", uv.to_byte_array()], ["i", ix.to_byte_array()]]:
+			for par: Array in [["v", v.to_byte_array()], ["n", nr.to_byte_array()], ["uv", uv.to_byte_array()], ["i", ix.to_byte_array()], ["b", PackedInt32Array(a[Mesh.ARRAY_BONES]).to_byte_array()], ["w", PackedFloat32Array(a[Mesh.ARRAY_WEIGHTS]).to_byte_array()]]:
 				var f := FileAccess.open("%s/%s.%s" % [out, id, par[0]], FileAccess.WRITE)
 				f.store_buffer(par[1]); f.close()
 			var m := mi.get_active_material(s)

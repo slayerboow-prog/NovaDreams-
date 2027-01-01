@@ -14,8 +14,8 @@ func construye(osc: bool, con_agujero := false, nova := false) -> void:
 	oscura = 1.0 if osc else 0.0
 	agujero = 1.0 if con_agujero else 0.0
 	_r.seed = 21
-	var roca := _piedra("m_cliff", Color(0.62, 0.55, 0.50) if not osc else Color(0.40, 0.38, 0.46), 0.55)
-	var sillar := _piedra("plaster", Color(0.72, 0.62, 0.52) if not osc else Color(0.44, 0.41, 0.52), 0.30)
+	var roca := _piedra("m_cliff", Color(0.36, 0.30, 0.27) if not osc else Color(0.22, 0.20, 0.27), 0.55)
+	var sillar := _piedra("plaster", Color(0.34, 0.285, 0.25) if not osc else Color(0.21, 0.19, 0.26), 0.30)
 	_monte(roca)
 	for c: Array in [[-5.2, -7.0, 6.8, 0.62, 0.05], [-8.6, -11.5, 10.5, 0.8, -0.04], [6.2, -9.0, 8.4, 0.7, -0.06], [9.6, -13.0, 12.5, 0.95, 0.03], [3.6, -15.0, 5.2, 0.6, 0.10], [-3.0, -17.0, 7.4, 0.7, -0.08], [12.5, -7.5, 5.6, 0.8, 0.12], [-11.5, -6.0, 7.6, 0.8, 0.02]]:
 		_columna(Vector3(c[0], -3.2, c[1]), c[2] + 2.0, c[3], c[4], sillar)
@@ -39,7 +39,7 @@ func construye(osc: bool, con_agujero := false, nova := false) -> void:
 	entorno.background_mode = Environment.BG_SKY
 	entorno.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	entorno.ambient_light_color = Color(0.55, 0.52, 0.72) if not osc else Color(0.46, 0.38, 0.72)
-	entorno.ambient_light_energy = 0.34
+	entorno.ambient_light_energy = 0.30
 	entorno.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	entorno.fog_enabled = true; entorno.fog_density = 0.016; entorno.fog_light_energy = 1.0
 	entorno.fog_light_color = Color(0.30, 0.28, 0.46) if not osc else Color(0.12, 0.07, 0.27); entorno.fog_sky_affect = 0.0

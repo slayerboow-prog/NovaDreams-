@@ -16,7 +16,7 @@ void fragment() {
 	float llega = smoothstep(1.0, 0.35, r);
 	float pulso = 0.7 + 0.5 * sin(r * 11.0 - TIME * 5.5);
 	vec3 c1 = mix(vec3(1.0, 0.46, 0.07), vec3(0.45, 0.07, 1.0), oscura), c2 = mix(vec3(1.0, 0.85, 0.52), vec3(0.90, 0.62, 1.0), oscura);
-	vec3 c = c1 * pow(max(1.0 - r, 0.0), 2.4) * mix(0.34, 0.75, dominado) + (c2 * g * 1.3 + c1 * halo_g * 0.45) * llega * pulso * dominado;
+	vec3 c = c1 * pow(max(1.0 - r, 0.0), 2.4) * mix(0.30, 0.42, dominado) + (c2 * g * 1.3 + c1 * halo_g * 0.45) * llega * pulso * dominado;
 	ALBEDO = c * fuerza;
 	ALPHA = 1.0;
 }

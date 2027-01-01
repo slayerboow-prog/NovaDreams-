@@ -128,12 +128,12 @@ void fragment() {
 		+ oro * mano * (0.5 + 1.3 * fuego) * 0.9 + calido * mano * fl * 0.9;
 	d_n = mix(d_n, vec3(0.018, 0.008, 0.005) + oro * (fl * fl * 1.5 + 0.10 * fuego) + calido * pow(fr, 1.3) * 1.5, casco);
 	vec3 d = mix(mix(d_a, d_o, oscura), d_n, nova);
-	float paso = smoothstep(0.0, 0.16, dominado * 1.35 - (1.0 - mp.b * con) * 0.25 - (n1 - 0.3) * 0.35) * step(0.001, dominado);
+	float paso = smoothstep(0.0, 0.16, dominado * 2.7 - (1.0 - mp.b * con) * 0.25 - (n1 - 0.3) * 0.35) * step(0.001, dominado);
 	float q2 = paso * (1.0 - paso) * 4.0 * step(dominado, 0.99);
 
 	ALBEDO = mix(tela, vec3(0.0), paso);
 	ROUGHNESS = 0.8;
 	SPECULAR = 0.15 * (1.0 - paso);
-	EMISSION = mix(em, d, paso) + c2 * (quema * 2.6 + q2 * 2.0);
+	EMISSION = mix(em, d, paso) + c2 * (quema * 2.6 + q2 * 2.0) + mix(vec3(1.0, 0.80, 0.45), vec3(0.72, 0.34, 1.0), oscura) * smoothstep(0.15, 0.5, dominado) * 2.4 * m;
 	ALPHA = m * max(mix(al, 1.0, paso), quema) * pelo;
 }

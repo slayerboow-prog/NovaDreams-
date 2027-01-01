@@ -16,6 +16,7 @@ uniform sampler2D ruido : filter_linear_mipmap, repeat_enable;
 varying float vida;
 varying float az;
 varying float sobra;
+varying float prof;                        // delante del cuerpo, fuerte; detrás, apagada: así se lee la profundidad
 // COLOR: radio, altura, vueltas, inclinación · UV2: azar, desde qué fuerza aparece
 vec3 punto(float u, vec4 c, float a, float t) {
 	float x = clamp(u, 0.0, 1.0) * 10.9;
@@ -36,7 +37,7 @@ void vertex() {
 	vec3 lado = cr / max(canto, 0.001);
 	float punta = smoothstep(0.0, 0.16, u) * smoothstep(1.0, 0.40, u);
 	float an = mix(0.040, 0.062, oscura) * (0.55 + 0.9 * fract(az * 7.31)) * (0.04 + 0.96 * punta) * (1.0 + 0.35 * dominado);
-	p += lado * (UV.y - 0.5) * 2.0 * an * smoothstep(0.0, 0.42, canto);
+	p += lado * (UV.y - 0.5) * 2.0 * an * (1.0 + 0.30 * clamp((length(torso - camara) - length(p - camara)) / 0.75, -1.0, 1.0)) * smoothstep(0.0, 0.42, canto);
 	sobra = clamp((fuerza - UV2.y) * 4.0, 0.0, 1.0);
 	// en el modo base la cara manda: la cinta se abre antes de cruzarla
 	vec3 cc = cabeza - camara; float lc = length(cc);
@@ -46,6 +47,7 @@ void vertex() {
 	cc = torso - camara; lc = length(cc); av = dot(p - camara, cc / lc);
 	cruza = length(p - camara - cc / lc * av) * lc / max(av, 0.1);
 	limpia *= mix(1.0, mix(mix(0.10, 1.0, smoothstep(0.20, 0.50, cruza)), 1.0, step(lc, av)), oscura * (1.0 - dominado));      // la tinta se abre por delante del pecho
+	prof = clamp((lc - av) / 0.75, -1.0, 1.0);
 	vida = punta * sobra * limpia;
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(p, 1.0);
 	if (sobra <= 0.0) POSITION = vec4(2.0, 2.0, 2.0, 1.0);
@@ -71,6 +73,9 @@ void fragment() {
 	float rota = smoothstep(0.10, 0.32, (1.0 - abs(v)) * 0.85 * mecha + 0.25 * mecha - (1.0 - n3) * (0.42 + 0.75 * u) + 0.12);
 	float filo = exp(-pow((v - 0.55 + 0.5 * (n - 0.5)) * 9.0, 2.0)) + 0.7 * exp(-pow((v + 0.30 + 0.9 * (n - 0.5) * u) * 11.0, 2.0)) * dominado;
 	vec3 o = (vec3(0.42, 0.06, 1.0) * filo * 1.3 + vec3(0.92, 0.62, 1.0) * pow(filo, 5.0) * 1.0) * mix(0.14, 1.0, dominado) * corre;
+	float pf = prof > 0.0 ? 1.0 + 0.35 * prof : 1.0 + 0.72 * prof;
+	a *= pf; o *= pf;
+	a *= 1.5 / (1.5 + max(a.r, a.b) * 0.55);                  // donde se juntan muchos hilos no se quema en blanco
 	ALBEDO = mix(a, o * vida, oscura);
 	ALPHA = mix(0.0, rota * 0.97 * smoothstep(0.0, 0.25, vida), oscura);
 }
