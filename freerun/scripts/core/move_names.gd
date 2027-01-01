@@ -21,7 +21,7 @@ const ES := {
 	"Front Double Full": "Mortal adelante con doble tirabuzón", "Arabian": "Árabe",
 	"Double Arabian": "Doble árabe", "Barani": "Barani (adelante con medio giro)",
 	"Rudi": "Rudi (adelante con tirabuzón y medio)", "Layout": "Mortal en plancha", "Pike": "Mortal carpado",
-	"Ledge Backflip": "Mortal atrás desde borde", "Webster": "Webster (mortal adelante a una pierna)",
+	"Ledge Backflip": "Mortal atrás desde borde", "Webster": "Webster (mortal adelante a una pierna)", "Axe": "Axe (patada atrás que lanza el webster)",
 	# Gainers
 	"Gainer": "Mortal atrás en carrera", "Double Gainer": "Doble mortal atrás en carrera",
 	"Cheat Gainer": "Mortal atrás en carrera cruzado", "Kick the Moon": "Patada a la luna",

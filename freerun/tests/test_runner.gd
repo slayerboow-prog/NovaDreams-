@@ -197,6 +197,7 @@ func _run_all() -> void:
 	await t_dual_stick()
 	await t_new_controls()
 	await t_wheel_twist()
+	await t_axe()
 	await t_twist_halves()
 	await t_touch_ghost_finger()
 	await t_roundoff_queue()
@@ -1718,6 +1719,48 @@ func t_twist_halves() -> void:
 
 ## Rueda de mortales + joystick GIRO (doble joystick): un solo joystick para los giros de
 ## todos los mortales, en cuartos de vuelta; cork; sideflip de lado en carrera.
+## AXE: caído a una pierna de un giro y medio, WEBSTER no salta a pies juntos: la pierna libre patea atrás y lanza el mortal
+## adelante, siga pulsado antes de caer o ya en el suelo, por los dos lados; y de ahí encadena la rondada.
+func t_axe() -> void:
+	for caso in [[1.0, false], [-1.0, true]]:
+		await place(Vector3(-35, 0.1, 40), Vector3.FORWARD)
+		player.inercia_libre = true
+		var antes: bool = caso[1]
+		var st := {"ids": [], "web": false, "ron": false, "front": false, "lado": 0, "pie": Vector3.INF, "resb": 0.0, "libre": 9.0}
+		await run(func(i, f):
+			i.move = Vector2(0, 1)
+			i.flip_press = -2 if f == 50 else 99
+			i.stick_twist = true
+			var aire: bool = player.state == PlayerController.State.AIR and player.tricks.active
+			i.twist = float(caso[0]) if aire and st.ids.is_empty() and absf(player.tricks.total.twist) < TAU * 1.2 else 0.0
+			var id := String(player.skill.get("id", "")) if player.state == PlayerController.State.SKILL else ""
+			if id != "" and (st.ids.is_empty() or st.ids[-1] != id): st.ids.append(id)
+			var pide: bool = (aire and player.velocity.y < 0.0 and player.time_to_ground() < 0.12 and player.tricks.uno_y_medio() != 0) if antes else (id == "patada_delante" and float(player.skill.s) > 0.1)
+			if pide and not st.web:
+				st.web = true
+				player._apply_pattern({"id": "webster"})
+			if id == "axe":
+				var za := int(player.skill.side) > 0
+				st.libre = minf(st.libre, game.rig.limb_end("fl" if za else "fr").y - game.rig.limb_end("fr" if za else "fl").y)
+				if player.skill.get("planta") != null:
+					if st.pie == Vector3.INF: st.pie = player.skill.planta
+					st.resb = maxf(st.resb, (player.skill.planta as Vector3).distance_to(st.pie))
+				if not st.ron:
+					st.ron = true
+					player._apply_giro({"id": "rondada", "side": 1})
+			if aire and player.axe_lado != 0:
+				st.front = player.tricks.style == "front"
+				st.lado = player.axe_lado, 330,
+			func(): return st.ids.size() >= 3 and player.state == PlayerController.State.GROUND)
+		player.inercia_libre = false
+		var n := "derecha" if caso[0] > 0.0 else "izquierda"
+		check("AXE (%s): patada a una pierna → axe → webster → rondada" % n, st.ids == ["patada_delante", "axe", "roundoff"] and st.front, "%s front=%s" % [st.ids, st.front])
+		check("AXE (%s): el pie de apoyo no resbala" % n, st.pie != Vector3.INF and st.resb < 0.01, "%.3f m" % st.resb)
+		check("AXE (%s): todo a un pie, la que patea no toca el suelo" % n, st.libre > 0.1 and st.libre < 9.0, "%.3f m" % st.libre)
+		lados_axe.append(st.lado)
+	check("AXE: patea la pierna libre de cada lado", lados_axe.size() == 2 and lados_axe[0] == -lados_axe[1] and lados_axe[0] != 0, str(lados_axe))
+var lados_axe := []
+
 func t_wheel_twist() -> void:
 	# Mortal atrás parado + GIRO durante distintos tiempos → ¼ (Hyper), ½, 1 vuelta
 	var res := {}

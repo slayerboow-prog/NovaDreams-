@@ -93,7 +93,8 @@ func _tick_trail(dt: float) -> void:
 		if _rig == null:
 			return
 	var spinning := (player.state == PlayerController.State.AIR and player.tricks.active and player.tricks.has_rotation()) \
-		or player.state == PlayerController.State.SKILL
+		or (player.state == PlayerController.State.SKILL \
+			and not (String(player.skill.get("id", "")).begins_with("patada_") and float(player.skill.get("s", 0.0)) > 0.3))   # levantarse no lleva estela
 	for k in TRAIL_LIMBS:
 		var arr: Array = _trail.get(k, [])
 		for e in arr:

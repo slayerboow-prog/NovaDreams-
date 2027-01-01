@@ -315,6 +315,7 @@ func _cara_habilidad(id: String, side: int) -> Vector3:
 
 ## CAÍDAS POR INERCIA: un mortal contrario a la marcha no se completa. Solo un objeto de ORIGINS lo permitirá (inercia_libre).
 var inercia_libre := false
+var sale_pie := ""                         # pie que queda empujando al salir corriendo de una recepción
 var une_pide := 0.0                        # s: el cuerpo funde la postura que tenía con la siguiente
 var caida_roza := 0.0                      # m/s² con que frena el suelo esa caída (0 = la normal)
 const INERCIA_HS := 3.0                    # primer mortal: por debajo no hay carrera que lo impida
@@ -738,6 +739,7 @@ func _physics_process(dt: float) -> void:
 	elif jump_load <= 0.0:
 		flick_timer = maxf(0.0, flick_timer - dt)    # durante la flexión el gesto pedido se conserva
 	kick_timer = 0.25 if intent.kick else maxf(0.0, kick_timer - dt)
+	axe_q = maxf(0.0, axe_q - dt)
 	vault_buffer = 0.3 if intent.vault_pressed else maxf(0.0, vault_buffer - dt)
 	usa_buffer = 0.3 if intent.usar else maxf(0.0, usa_buffer - dt)
 	grab_buffer = 0.3 if intent.grab_pressed else maxf(0.0, grab_buffer - dt)
@@ -2192,6 +2194,7 @@ func _enter_air(kind: String) -> void:
 	peak_y = takeoff_y
 	# Velocidad de despegue hacia donde mira (gainer = mortal atrás avanzando) y total
 	tricks.reset(kind if kind != "fall" else "run", horizontal_velocity().dot(facing))
+	axe_lado = 0
 	tricks.un_pie = one_foot_q and kind != "fall"
 	tricks.pie_lado = one_foot_side
 	tricks.travel_speed = speed()
@@ -2814,6 +2817,10 @@ func _land() -> void:
 	if pat != 0:
 		_set_state(State.GROUND)
 		_start_skill("patada_delante" if pat > 0 else "patada_detras", pat_lado)
+		if state == State.SKILL and String(skill.get("id", "")).begins_with("patada_") and intent.move.length() > 0.3:
+			skill.power.exit_speed = float(skill.power.travel) * 0.6
+			skill.postura = String(skill.id) + "_corre"      # sigue corriendo: la pierna de la patada da el primer paso
+			skill.dur = float(SkillLibrary.get_def(skill.postura).dur)
 		return
 	if do_one:
 		# Botón 1 PIE: cae sobre una pierna (alternando) y enlaza lo siguiente sin apoyar la otra
@@ -3355,6 +3362,11 @@ func _apply_giro(g: Dictionary) -> void:
 	var sd := 1 if int(g.get("side", 1)) >= 0 else -1
 	if id in ["rondada", "rueda"] and state == State.AIR and not tricks.active and escalada.giro_muro():
 		return
+	if id in ["rondada", "flicflac", "rueda"] and state == State.SKILL and skill.id == "axe":
+		if giro_qs.is_empty(): giro_q_serial = -1
+		if giro_qs.size() < GIRO_Q_MAX: giro_qs.append(g)          # pedida mientras patea: sale al caer del webster
+		giro_q_t = 1.5
+		return
 	if id in ["rondada", "flicflac", "rueda"] and state in [State.AIR, State.VAULT, State.WALLRUN, State.WALLCLIMB]:
 		# Dibujada en el aire (p. ej. durante un frontflip): sale en cuanto toca el suelo. Varias
 		# seguidas (rondada y flic-flac) quedan en cola y salen encadenadas, en el orden dibujado.
@@ -3501,6 +3513,9 @@ func _apply_pattern(p: Dictionary) -> void:
 		"webster", "gainer", "aerial", "aerial_twist":
 			var d := Vector2(-0.71, 0.71)
 			if id == "webster":
+				if state == State.AIR and tricks.active and velocity.y < 0.0 and tricks.uno_y_medio() != 0 and time_to_ground() < 0.35:
+					axe_q = 0.6                       # pedido justo antes de caer a una pierna: sale en cuanto reciba el peso
+					return
 				d = Vector2(0.71, 0.71)
 			elif id == "gainer":
 				d = Vector2(0.71, -0.71)
@@ -6637,7 +6652,76 @@ func _start_skill(id: String, side: int, start_s := -1.0, strong := false) -> vo
 func skill_sample() -> Dictionary:
 	if skill.is_empty():
 		return {}
-	return SkillLibrary.sample(String(skill.get("postura", skill.id)), clampf(skill.s, 0.0, 1.0), skill.side)
+	var smp := SkillLibrary.sample(String(skill.get("postura", skill.id)), clampf(skill.s, 0.0, 1.0), skill.side)
+	if String(skill.get("postura", "")).ends_with("_corre"):
+		# el cuerpo se abre hacia la marcha mientras recoge la pierna (llegaba de lado y se encaraba de golpe al salir)
+		if not skill.has("abre"):
+			var va := _marcha_patada()
+			skill.abre = 0.0 if va == Vector3.ZERO else wrapf((skill.facing0 as Vector3).signed_angle_to(va, Vector3.UP) + 1.4 * float(skill.side), -PI, PI)
+		smp.basis = Basis(Vector3.UP, float(skill.abre) * smoothstep(0.12, 0.6, float(skill.s))) * (smp.basis as Basis)
+	elif String(skill.id).begins_with("patada_"):
+		# acaba con los pies como en el reposo (el derecho algo por delante): no se cruzan al quedarse quieto
+		var w := smoothstep(0.47, 0.68, float(skill.s))
+		if w > 0.0:
+			smp.pose = (smp.pose as Dictionary).duplicate()
+			var hl: Vector3 = smp.pose.hip_l
+			var hr: Vector3 = smp.pose.hip_r
+			smp.pose.hip_l = Vector3(lerpf(hl.x, 0.125, w), hl.y, lerpf(hl.z, -0.115, w))
+			smp.pose.hip_r = Vector3(lerpf(hr.x, 0.14, w), hr.y, lerpf(hr.z, 0.08, w))
+			var k: String = "knee_r" if (skill.id == "patada_delante") == (int(skill.side) > 0) else "knee_l"
+			smp.pose[k] = (smp.pose[k] as Vector3) + Vector3(-0.55 * sin(PI * clampf((float(skill.s) - 0.5) / 0.22, 0.0, 1.0)), 0, 0)   # levanta el pie al darlo
+	elif skill.id == "axe" and skill.has("giro0"):
+		smp.basis = (smp.basis as Basis) * Basis(Vector3.UP, float(skill.giro0) * (1.0 - smoothstep(0.0, 0.5, float(skill.s))))
+	return smp
+
+## AXE: recién caído de un giro y medio sobre una pierna, WEBSTER no salta a pies juntos: la libre, que está arriba delante,
+## baja y patea hacia atrás, y esa patada lo lanza en mortal adelante (el swing del cork, al revés).
+var axe_q := 0.0                          # WEBSTER pedido para la recepción a una pierna (s que le quedan)
+var axe_lado := 0                         # pierna que patea en el webster en curso: 1 la izquierda, -1 la derecha, 0 no viene de un axe
+func _empieza_axe() -> void:
+	var va := _marcha_patada()
+	var f0: Vector3 = skill.facing0
+	var cuerpo := ObstacleSensor.flat(Basis(Vector3.UP, atan2(-f0.x, -f0.z)) * (skill_sample().basis as Basis) * Vector3.FORWARD).normalized()
+	if va == Vector3.ZERO: va = cuerpo
+	var lado := 1 if (skill.id == "patada_delante") == (int(skill.side) > 0) else -1
+	axe_q = 0.0
+	var pisa: Variant = skill.get("planta")
+	var trae := maxf(horizontal_velocity().dot(va), 0.0)
+	_finish_skill(false)
+	_set_state(State.GROUND)
+	facing = va
+	_fija_pasada(va)
+	velocity = va * maxf(trae, 1.6)
+	flick_timer = 0.0
+	_start_skill("axe", lado)
+	skill.giro0 = va.signed_angle_to(cuerpo, Vector3.UP)
+	if pisa != null: skill.planta = pisa          # el pie que ha recibido no se mueve de donde está
+	une_pide = 0.07
+
+func _sale_axe() -> void:
+	var lado := int(skill.side)
+	_finish_skill(false)
+	_set_state(State.GROUND)
+	velocity = facing * clampf(float(last_skill.power.travel), AXE_HS, 4.5)
+	velocity.y = MORTAL_VY + AXE_VY
+	jump_load = 0.0
+	_fija_pasada(facing)
+	_enter_air("run")
+	axe_lado = lado
+	une_pide = 0.1                            # el pie que empuja se despega desde donde estaba
+	tricks.takeoff_detail = "axe"
+	tricks.linked = true
+	tricks.takeoff_speed = maxf(tricks.takeoff_speed, 4.5)
+	tricks.apply_flick(Vector2(0, 1))          # webster limpio: el tirabuzón, solo si lo pide con GIRO
+	if not queued_flip_btn.is_empty() and tricks.active:
+		_air_flip_button(String(queued_flip_btn[0]), int(queued_flip_btn[1]))
+	queued_flip_btn = []
+	move_and_slide()
+const AXE_HS := 2.8
+const AXE_VY := 0.15
+
+func _marcha_patada() -> Vector3:
+	return pasada if pasada != Vector3.ZERO else ObstacleSensor.flat(wish_dir()).normalized()
 
 const CLIP_ENTRA := 0.1                  # s en los que el cuerpo pasa de la carrera a la primera postura del clip
 
@@ -6703,9 +6787,21 @@ func _state_skill(dt: float) -> void:
 		hv = hv * 0.6 + (skill.deriva as Vector3).limit_length(0.3) * 14.0
 		if pasada != Vector3.ZERO:      # la marcha no se clava con el pie: la planta resbala mientras gira encima y nunca lo devuelve atrás
 			if not skill.has("resbala"): skill.resbala = clampf(float(pw.entry), 0.0, 3.5)
-			skill.resbala = maxf(float(skill.resbala) - 3.0 * dt, minf(float(skill.resbala), 1.0))
-			skill.planta += pasada * float(skill.resbala) * (1.0 - smoothstep(0.1, 0.34, float(skill.s))) * dt
-			hv += pasada * maxf(float(skill.resbala) - hv.dot(pasada), 0.0)
+			var para: bool = skill.id != "axe" and not skill.has("postura")          # se queda: la inercia se gasta del todo
+			skill.resbala = maxf(float(skill.resbala) - (4.5 if para else 3.0) * dt, 0.0 if para else minf(float(skill.resbala), 1.0))
+			if skill.id != "axe": skill.planta += pasada * float(skill.resbala) * (1.0 - smoothstep(0.068, 0.23, float(skill.s) * float(skill.dur))) * dt
+			var pide := float(skill.resbala)
+			if skill.id == "axe":      # el empujón llega con el pie aún en el suelo, no al despegar
+				var em := smoothstep(0.6, 1.0, float(skill.s))
+				pide = lerpf(pide, AXE_HS, em)
+				hv = hv.limit_length(lerpf(2.0, AXE_HS, em))
+			elif not para:             # y la salida a correr, igual: acelera mientras empuja
+				pide = lerpf(pide, 3.4, smoothstep(0.24, 0.42, float(skill.s) * float(skill.dur)))
+			else:                      # se para: la velocidad solo baja, sin tirones al abrir la zancada
+				# y al levantarse el cuerpo pasa encima del pie de delante: el de atrás da un paso de verdad
+				pide = maxf(pide, 1.05 * sin(PI * clampf((float(skill.s) * float(skill.dur) - 0.8) / 0.62, 0.0, 1.0)))
+				hv = hv.limit_length(maxf(pide, 0.35) + 0.25)
+			hv += pasada * maxf(pide - hv.dot(pasada), 0.0)
 	if d.has("clip"):
 		# Movimiento reconstruido de vídeo: el jugador avanza justo lo que avanza el cuerpo; la carrera se frena en la zancada
 		var cc := ClipCuerpo.carga(clip_skill())
@@ -6772,6 +6868,14 @@ func _state_skill(dt: float) -> void:
 				cork_buffer = 0.25
 			skill.kick_q = false
 			skill.cork_q = false
+		if String(skill.id).begins_with("patada_"):
+			if jump_buffer > 0.0 and flick_timer > 0.0 and TouchControls.sector_of(flick_buffer) == 1:
+				axe_q = 0.6
+				jump_buffer = 0.0
+				flick_timer = 0.0
+			if axe_q > 0.0 and float(skill.s) * float(skill.dur) >= 0.03:      # con el pie ya puesto: la patada con la que cae y el axe son el mismo movimiento
+				_empieza_axe()
+				return
 		# Enlace en la recepción: SALTO (mortal con rebote) o un gesto (siguiente habilidad)
 		if jump_buffer > 0.0:
 			jump_buffer = 0.0
@@ -6804,14 +6908,20 @@ func _state_skill(dt: float) -> void:
 		_finish_skill(true)
 		_set_state(State.GROUND)
 		return
-	if skill.s > 0.54 and String(skill.id).begins_with("patada_") and pasada != Vector3.ZERO and intent.move.length() > 0.3:
+	if String(skill.id).begins_with("patada_") and float(skill.s) * float(skill.dur) > 0.42 and intent.move.length() > 0.3:
+		var corre := String(skill.get("postura", "")).ends_with("_corre")
+		var va := _marcha_patada()
+		sale_pie = ("r" if (skill.id == "patada_delante") == (int(skill.side) > 0) else "l") if corre else ""
 		_finish_skill(true)            # con el pie ya en el suelo sigue corriendo: no se planta a posar
 		_set_state(State.GROUND)
-		facing = pasada
-		velocity = pasada * 2.6 + Vector3.DOWN
-		une_pide = 0.22
+		facing = va
+		velocity = va * (3.4 if corre else 2.2) + Vector3.DOWN
+		une_pide = 0.16 if corre else 0.26
 		return
 	if skill.s >= 1.0 and not hold:
+		if skill.id == "axe":
+			_sale_axe()
+			return
 		if d.get("cork_takeoff", false):
 			var side := int(skill.side)
 			var via := String(skill.id)
@@ -6821,8 +6931,10 @@ func _state_skill(dt: float) -> void:
 		if skill.id in ["one_foot", "one_foot_cork"]:
 			one_foot_q = false                 # se acabó el segundo: apoya los dos pies
 		var cae: bool = skill.get("cae", false)
-		_finish_skill(true)
+		if String(skill.id).begins_with("patada_"): une_pide = 0.3      # de la parada al reposo se funde, no salta
+		_finish_skill(not String(skill.id).begins_with("patada_"))
 		_set_state(State.GROUND)
+		if une_pide > 0.0: state_time = 1.1      # ya viene erguido: el reposo no vuelve a encogerse
 		if cae: _se_vence()
 
 ## Mortal en carrera hacia un murete o un borde al alcance (chutada de muro a muro): ajusta la
@@ -6935,7 +7047,7 @@ func _finish_skill(keep_speed: bool) -> void:
 	if skill.id in ["one_foot", "one_foot_cork"]:
 		# La libre barre desde el contacto: el salto sigue ese barrido donde vaya; pasada la patada, vuelve antes atrás
 		var tq := float(skill.s) * float(SkillLibrary.SKILLS[skill.id].dur)
-		if skill.has("postura") or skill.id == "one_foot_cork":
+		if skill.get("postura", "") == "one_foot_mortal" or skill.id == "one_foot_cork":
 			carga_uno = -PATADA_T * clampf((tq + 0.07) / 0.34, 0.0, 1.0) if tq < PATADA_FIN else 0.12
 	sale_uno = one_foot_q and skill.id in ["one_foot", "one_foot_cork"] and float(skill.s) < 1.0
 	skill = {}

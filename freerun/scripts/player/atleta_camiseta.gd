@@ -73,6 +73,7 @@ var _baja: Array[Vector3] = []
 var _baja_t := 0.0
 var _junta := 0.0            # cuánto cae la tela toda a una: dura un poco más que la onda
 var rafaga := 0.0            # 0-1: la onda del pisotón: aire de abajo arriba que infla el bajo
+var bola := 0.0              # 0-1: agrupado en el aire: el bajo de la espalda envuelve los glúteos (seguía recto y acababa en pico)
 var sujeta := 0.0            # 0-1: cambio de dirección violento: el bajo ondea pero no se da la vuelta ni enseña el forro
 var suelo := -INF           # altura del suelo (mundo) cuando está rodando, sentado o tendido: la tela se posa en él
 
@@ -193,6 +194,7 @@ func _process_modification() -> void:
 	for k in [1, 2, 3]:
 		_t[8 + k] = _t[8 + k].lerp(_t[k], (0.55 if k == 2 else 0.4) * cuc)
 		cose[8 + k] = cose[8 + k].lerp(_t[8 + k], cuc)
+	var hecho := bola * smoothstep(0.2, 0.65, minf(flex[0], flex[1]))
 	for k in 8:
 		_t[16 + k] = (T.upperarm_l if k < 4 else T.upperarm_r) * _r1[8 + k]
 	if not _listo or viejo[0].distance_to(_t[0]) > 1.2:      # arranque o cambio de sitio
@@ -346,6 +348,20 @@ func _process_modification() -> void:
 					var red := 0.5 * _junta
 					_p[8 + k] = q[k] + yo.normalized().slerp(me, red).normalized() * lerpf(yo.length(), (q[8 + ka].distance_to(q[ka]) + q[8 + kb].distance_to(q[kb])) * 0.5, red)
 		if rafaga > 0.02: _baja_t = 0.25
+	if hecho > 0.0:
+		# Hecho una bola la tela va tirante: dobla en la cintura y sigue el trasero del pantalón (los mismos huesos que él).
+		# Recta hasta el bajo sobresalía un palmo por detrás y acababa en pico.
+		for k in 8:
+			if k == 5 or k == 6 or k == 7: continue
+			var m1: Transform3D = T.thigh_l if IZQ[k] else T.thigh_r
+			var m2: Transform3D = T.thigh_r if IZQ[k] else T.thigh_l
+			for a in 2:
+				var w: Array = PISO[a][TIRA[k]]
+				var r := _r1[k] if a == 0 else _r1[k].lerp(_r2[k], 0.15)
+				var q: Vector3 = pel * r * w[0] + s1 * r * w[1] + m1 * r * w[2] + m2 * r * w[3]
+				q += nor[a * 8 + k] * ((0.012 if TIRA[k] != 0 else 0.03) if a == 0 else 0.0)      # el borde se remete: no asoma en punta
+				if a == 1: q = q.lerp((m1 * _cad[0 if IZQ[k] else 1].lerp(_rod[0 if IZQ[k] else 1], 0.25)).lerp(m2 * _cad[1 if IZQ[k] else 0].lerp(_rod[1 if IZQ[k] else 0], 0.25), 0.25), 0.1)
+				_p[a * 8 + k] = _p[a * 8 + k].lerp(q, hecho * (1.0 if k == 2 else (0.1 if TIRA[k] == 0 else 0.6)))
 	_baja_t = maxf(_baja_t - dt, 0.0)
 	_baja.resize(8)
 	for k in 8: _baja[k] = pel.basis.orthonormalized().inverse() * (_p[8 + k] - _p[k]).normalized()

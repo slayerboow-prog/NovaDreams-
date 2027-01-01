@@ -113,6 +113,7 @@ const MOVES := [
 	# --- Aerials y Websters ---
 	{"name": "Aerial (rueda sin manos)", "cat": "Aerials y Websters", "lvl": 2, "input": "Joystick GIRO ↖ en el suelo, parado", "status": "ok", "note": "es la misma técnica que el Aerial Cartwheel"},
 	{"name": "Webster (front a una pierna)", "cat": "Aerials y Websters", "lvl": 1, "input": "Rueda: ADELANTE corriendo", "status": "ok"},
+	{"name": "Axe (patada atrás a webster)", "cat": "Aerials y Websters", "lvl": 3, "input": "Cae a una pierna de un tirabuzón y medio + WEBSTER", "status": "ok"},
 	{"name": "Aerial Twist", "cat": "Aerials y Websters", "lvl": 3, "input": "Aerial + GIRO", "status": "parcial"},
 	{"name": "Double Aerial", "cat": "Aerials y Websters", "lvl": 4, "input": "Aerial + volver a inclinar", "status": "parcial"},
 	# --- Gainers ---

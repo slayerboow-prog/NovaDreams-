@@ -469,6 +469,9 @@ func _process(dt: float) -> void:
 			_tilt = Basis()
 	if player.une_pide > 0.0 and human and not _dry:
 		human.une(player.une_pide)
+		if player.sale_pie != "":
+			_fase_pisa(player.sale_pie, 0.16)      # la zancada sigue por el pie que ya está empujando
+			player.sale_pie = ""
 		player.une_pide = 0.0
 	if st == PlayerController.State.CRASH and _caida_n != player.caida_n:
 		# La caída sigue desde la orientación exacta con la que venía el cuerpo (sin salto)
@@ -716,6 +719,8 @@ func _process(dt: float) -> void:
 					_bisagra_sale = maxf(0.0, _bisagra_sale - dt / 0.16)
 					tilt = Basis(Vector3.RIGHT, -SaltoPrecision.bisagra(target, maxf(_smooth(_bisagra_sale), _bisagra_abre)) - _endereza - _uno_inclina)
 					tilt = _patada_gira(tilt)
+					if player.axe_lado != 0:      # el mortal sigue desde donde lo ha volcado la patada: el cuerpo no se endereza al despegar
+						tilt = Basis(Vector3.RIGHT, -0.62 * (1.0 - _smooth((absf(float(player.tricks.total.pitch)) - 0.7) / 3.3))) * tilt
 				tilt = _caida_tilt(tilt)
 			blend_speed = 34.0 if player.tricks.active and player.tricks.air_time < 0.3 else 22.0   # se agrupa ya
 		PlayerController.State.VAULT:
@@ -867,7 +872,7 @@ func _process(dt: float) -> void:
 				drop = COM_HEIGHT - float(smp.com)
 				last_phase = String(smp.phase)
 				last_kind = String(player.skill.get("id", ""))
-				if player.skill.has("postura") or player.skill.get("id", "") == "one_foot_cork":
+				if player.skill.get("postura", "") == "one_foot_mortal" or player.skill.get("id", "") == "one_foot_cork":
 					var tq := float(player.skill.s) * float(player.skill.dur)
 					_barre_libre(target, "r" if int(player.skill.side) > 0 else "l", BARRE_ANTES + tq, _echado(tilt), -1.75 if player.skill.id == "one_foot_cork" else -1.62, 1.0 - _smooth((tq - 0.17) / 0.1))
 			blend_speed = 30.0
@@ -1092,16 +1097,24 @@ func _process(dt: float) -> void:
 				player.skill.erase("planta")          # en el saltito: al volver a caer se clava donde caiga
 			var pa: Vector3 = player.skill.apoyo - fa * 0.13 + player.skill.get("corrige", Vector3.ZERO)
 			_solve_contacts(smp.contacts, dt, {ca: smp.contacts[ca]}, {ca: Vector3(pa.x, (gya if gya != -INF else player.global_position.y) + SOLE + _talon(ca), pa.z)})
-		elif st == PlayerController.State.SKILL and String(player.skill.get("id", "")).begins_with("patada_"):
+		elif st == PlayerController.State.SKILL and (String(player.skill.get("id", "")).begins_with("patada_") or player.skill.get("id", "") == "axe"):
 			# El pie que recibe se queda donde ha caído y es el cuerpo el que pasa por encima (player.skill.deriva lo arrastra)
-			var ca := "fr" if (player.skill.id == "patada_delante") == (int(player.skill.side) > 0) else "fl"
+			var ca := "fr" if (player.skill.id != "patada_detras") == (int(player.skill.side) > 0) else "fl"
 			var en := limb_end(ca)
 			if not player.skill.has("planta"):
 				player.skill.planta = en
 			var pl := player.skill.planta as Vector3
+			if float(smp.contacts[ca]) <= 0.0:      # ya se ha levantado apoyado en la otra: da el paso y se junta
+				player.skill.planta = en
+				pl = en
 			player.skill.deriva = Vector3(pl.x - en.x, 0.0, pl.z - en.z)
 			var gya := player.sensor.ground_below(player.global_position + Vector3.UP * 0.5)
 			_solve_contacts(smp.contacts, dt, {ca: smp.contacts[ca]}, {ca: Vector3(pl.x, (gya if gya != -INF else player.global_position.y) + SOLE + _talon(ca), pl.z)})
+			if player.skill.id == "axe":      # todo a un pie: la que patea pasa rozando, pero nunca toca
+				var li := "fl" if ca == "fr" else "fr"
+				var pe := limb_end(li)
+				var falta := (gya if gya != -INF else player.global_position.y) + SOLE + 0.29 - pe.y
+				if falta > -0.06: _limb_ik(li, pe + Vector3.UP * (falta if falta > 0.06 else (falta + 0.06) * (falta + 0.06) / 0.24), 1.0)
 		else:
 			_solve_contacts(smp.get("contacts", ground_contacts), dt)
 			if st == PlayerController.State.GROUND and _tronco_w > 0.0 and ground_contacts.is_empty() and not smp.has("contacts") and ik_enabled and not _dry:
@@ -1660,6 +1673,7 @@ func _suelo_malla(st: int) -> void:
 			var y0: float = float(hs.position.y) if not hs.is_empty() and (hs.normal as Vector3).y > 0.6 else -INF
 			human.mano_roza["r" if l > 0.0 else "l"] = [y0, 1.0 - smoothstep(0.16, 0.4, pm.y - y0) if y0 > -1e6 else 0.0]
 	if human.camiseta:
+		human.camiseta.bola = move_toward(human.camiseta.bola, 1.0 if st == S.AIR and player.tricks.active else 0.0, get_process_delta_time() / 0.15)
 		human.camiseta.sujeta = move_toward(human.camiseta.sujeta, 1.0 if player.pivote.activo and st == S.GROUND else 0.0, get_process_delta_time() / (0.08 if player.pivote.activo else 0.9))
 		var tp := player.pivote.t - player.pivote.ts
 		var sopla := smoothstep(0.0, 0.05, tp) * (1.0 - smoothstep(0.20, 0.34, tp)) * player.pivote.hondo if player.pivote.activo and player.pivote.derrape else 0.0
@@ -4911,7 +4925,7 @@ func _postura_mortal(p: Dictionary, tr: TrickSystem) -> void:
 			mk = "chutada"
 		elif kind == "front" and use_mixamo and _front_mix:
 			mk = "front"
-		elif kind == "webster" and _front_mix:
+		elif kind == "webster" and _front_mix and player.axe_lado == 0:
 			mk = "webster"
 	if kind in ["butterfly", "kick"] and use_mixamo and _front_mix and butterfly_clip and not tr.all_settled():
 		# Giro capturado (patada 360 / mariposa): cuerpo tumbado y piernas en tijera; la forma sigue el progreso del vuelo
@@ -5076,6 +5090,7 @@ func _postura_mortal(p: Dictionary, tr: TrickSystem) -> void:
 	if kind == "kick":
 		ph = absf(tr.total_twist)
 	var g := _gather_pose(kind, rs, ph)
+	if player.axe_lado < 0 and kind == "webster": g = SkillLibrary.mirror_pose(g)
 	var alcanza := 1.0
 	if kind == "webster":
 		# la tijera es solo para despegar a una pierna: la de atrás alcanza a la otra y se agrupan juntas
@@ -5147,7 +5162,9 @@ func _postura_mortal(p: Dictionary, tr: TrickSystem) -> void:
 			var hk: String = "hip_" + sd
 			var fv: Vector3 = p[hk]
 			p[hk] = Vector3(lerpf(fv.x, maxf(fv.x, 0.3 + rem_r * 0.6), wf), fv.y, fv.z)
-	_apply(p, _impulse_pose(kind, rs), imp)
+	var sale := _impulse_pose(kind, rs)
+	if player.axe_lado != 0 and kind == "webster": sale = SkillLibrary.POSES["axe_sale"] if player.axe_lado > 0 else SkillLibrary.mirror_pose(SkillLibrary.POSES["axe_sale"])
+	_apply(p, sale, imp)
 	var chut := 0.0
 	if kind == "chutada":
 		# Primer tercio del mortal: la patada y el pecho fuera; después se agrupa
@@ -5452,10 +5469,21 @@ func _patada_y_medio(p: Dictionary) -> void:
 	var q: Dictionary = SkillLibrary.POSES.pat_toca.duplicate()
 	if pat == "r":
 		q = SkillLibrary.mirror_pose(q)
-	q["hip_" + pat] = Vector3(0.0, 0, lerpf(1.45, 1.62, llega) * o)
-	q["hip_" + ap] = Vector3(lerpf(0.05, 0.3, llega), 0, lerpf(0.75, 0.62, llega) * -o)
-	q["knee_" + ap] = Vector3(-0.12 - 0.22 * fl, 0, 0)
-	q["spine"] = (q.spine as Vector3) * lerpf(0.35, 1.0, llega)
+	# Nunca llega quieto: la pierna alta latiguea y va bajando, los brazos se abren para frenar el giro, la cabeza busca el suelo
+	# antes que el tronco y la de apoyo lo espera blanda
+	var va := _smooth(1.0 - (ttg - 0.02) / 0.36)
+	var lat := sin(PI * clampf(1.0 - (ttg - 0.06) / 0.3, 0.0, 1.0))
+	q["hip_" + pat] = Vector3(0.12 * va + 0.25 * lat, 0, lerpf(1.72, 1.32, va) * o)
+	q["knee_" + pat] = Vector3(-0.14 - 0.75 * lat, 0, 0)
+	q["hip_" + ap] = Vector3(lerpf(0.0, 0.5, llega), 0, lerpf(0.85, 0.5, va) * -o)
+	q["knee_" + ap] = Vector3(-0.1 - 0.2 * va - 0.42 * llega, 0, 0)
+	q["spine"] = (q.spine as Vector3) * lerpf(0.2, 1.0, llega)
+	q["neck"] = (q.neck as Vector3) * lerpf(0.3, 1.0, _smooth(va * 1.6))
+	var abre := _smooth(va * 1.25)
+	for sd: String in ["l", "r"]:
+		var b0: Vector3 = Vector3(0.75, 0, 0.1 * (1.0 if sd == "r" else -1.0))
+		q["shoulder_" + sd] = b0.lerp(q["shoulder_" + sd], abre)
+		q["elbow_" + sd] = Vector3(1.6, 0, 0).lerp(q["elbow_" + sd], abre)
 	_apply(p, q, _smooth(_pat_w))
 	_inclina *= 1.0 - _pat_w
 	wrap_w *= 1.0 - _pat_w
