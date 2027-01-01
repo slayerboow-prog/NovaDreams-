@@ -62,7 +62,7 @@ static func _con_mapas(m: ShaderMaterial) -> ShaderMaterial:
 static var _mats := {}
 static var _piezas := {}
 ## hasta dónde se dibuja cada pieza del mobiliario (m)
-const VISTA := {"platano": 170.0, "pino": 170.0, "palmera": 170.0, "naranjo": 110.0, "quiosco": 130.0, "puesto": 120.0, "sombrilla": 100.0, "fuente": 110.0, "contenedor": 80.0,
+const VISTA := {"platano": 170.0, "pino": 170.0, "arbusto": 90.0, "palmera": 170.0, "naranjo": 110.0, "quiosco": 130.0, "puesto": 120.0, "sombrilla": 100.0, "fuente": 110.0, "contenedor": 80.0,
 	"halo": 130.0, "bajante": 62.0, "a4": 150.0, "barca": 420.0, "a4b": 110.0, "turismo": 120.0, "ranchera": 120.0, "taxi": 120.0, "furgoneta": 120.0, "coche_tapado": 110.0, "moto": 60.0, "drac": 120.0, "semaforo": 110.0, "bolsa": 45.0, "cono": 45.0, "vapor": 60.0, "farol_pared": 60.0, "clima": 45.0, "persiana": 90.0, "silla": 38.0, "mesa": 45.0, "bici": 45.0, "maceta": 40.0, "colgante": 60.0, "ropa": 60.0, "pizarra": 45.0, "papelera": 50.0}
 const SOMBRA := ["a4", "barca", "a4b", "turismo", "ranchera", "taxi", "furgoneta", "coche_tapado", "moto", "drac", "e_caballo", "e_gotica", "e_gato", "e_ballena", "e_toro", "platano", "pino", "palmera", "naranjo", "quiosco", "puesto", "sombrilla", "fuente", "contenedor", "banco", "jardinera"]
 

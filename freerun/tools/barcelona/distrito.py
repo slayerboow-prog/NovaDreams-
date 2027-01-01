@@ -904,7 +904,7 @@ if _np:
     if _pr: PASEO = unary_union([PASEO]+[deforma(xz(p).buffer(0), 4) for p in _pr]).buffer(0).intersection(libre).intersection(zona)
     if PASEO.area < 3000: PASEO = unary_union([deforma(xz(LineString([plano(p['lat'], p['lon']) for p in e['geometry']])), 4).buffer(6.5, cap_style='flat') for e in E if e['type'] == 'way' and e.get('tags', {}).get('name') == _np and e['tags'].get('highway') in ('living_street', 'pedestrian') and len(e['geometry']) > 1]).buffer(1).buffer(-1).intersection(libre).intersection(zona)      # sin polígono en este tramo: 13 m a lo largo de su eje
     print('paseo m2', round(PASEO.area))
-_vp = lambda e: e.get('tags', {}).get('leisure') in ('park', 'garden') or e.get('tags', {}).get('landuse') in ('grass', 'flowerbed', 'village_green') or e.get('tags', {}).get('natural') in ('grassland', 'scrub', 'wood')
+_vp = lambda e: e.get('tags', {}).get('leisure') in ('park', 'garden') or e.get('tags', {}).get('landuse') in ('grass', 'flowerbed', 'village_green') or e.get('tags', {}).get('natural') in (('grassland', 'wood') if pobles.CAR == 'costa' else ('grassland', 'scrub', 'wood'))
 _SU = json.load(open(os.environ['VIALS'])).get('suelo_parques', {}) if VIALS else {}      # suelo de cada parque, medido en la foto aérea (arboles_foto.py)
 _ve = [p for e in E if _vp(e) and _SU.get(str(e.get('id')), 'cesped') == 'cesped' for p in polys(e)]; VERDE = Polygon()
 if _ve:
@@ -926,6 +926,7 @@ if VIALS:
         else: _t.append(_m.difference(VERDE))
         print('monte', _k, round(_m.area))
     if pobles.CAR == 'costa': import costa; _t = _t+[costa.zona_roca(sys.modules[__name__]).intersection(libre)]
+    if CAR == 'costa': _t += [xz(p).buffer(0).difference(OC.buffer(1.0)).difference(CZ) for e in E if e.get('tags', {}).get('natural') in ('scrub', 'dune', 'sand', 'heath') for p in polys(e)]      # matorral y dunas: arena y tierra, no césped
     if CAR == 'costa' and MARX.hay and not MARX.roca.is_empty:      # sobre los acantilados no hay acera por todas partes: lo que queda a más de 3 m de calles, caminos y casas es tierra
         _cm = [xz(LineString([plano(p['lat'], p['lon']) for p in e['geometry']])).buffer(1.6) for e in E if e['type'] == 'way' and e.get('tags', {}).get('highway') in ('footway', 'pedestrian', 'path', 'steps') and e['tags'].get('surface') not in _sv and len(e.get('geometry', [])) > 1]
         _t.append(libre.difference(unary_union(_cm+[CZ.buffer(3.0), OCB.buffer(2.6)])).buffer(-2.2).buffer(2.2).difference(VERDE))
@@ -1441,12 +1442,15 @@ if VIALS:
             p_ = _pt(q)
             if MARX.hay and (MARX.agua.distance(Point(p_)) < 2.5 or MARX.arena.contains(Point(p_)) or MARX.roca.distance(Point(p_)) < 2): continue      # algas, barcos y rocas: un árbol sobre el agua o la playa solo vale si está en el mapa
             if zona.buffer(-1).contains(Point(p_)) and tope(p_[None])[0] < -50 and (_ta is None or not len(_ta.query(Point(p_).buffer(2.5), predicate='intersects'))): ARB.append((float(p_[0]), float(p_[1]), {'species': q[2], 'foto': 1}))
+    _MAT = unary_union([xz(p).buffer(0) for e in E if e.get('tags', {}).get('natural') in ('scrub', 'dune', 'heath') for p in polys(e)]+[Point(9e6, 9e6).buffer(1)]); shapely.prepare(_MAT)
     _PQ = unary_union([xz(p).buffer(0) for e in E if e.get('tags', {}).get('leisure') in ('park', 'garden') or e.get('tags', {}).get('natural') == 'wood' for p in polys(e)]+[Point(9e6, 9e6).buffer(1)]); shapely.prepare(_PQ); _enparque = lambda q: _PQ.contains(Point(q)); _LAG = getattr(sys.modules[__name__], 'LAGO', Polygon())
     for x_, z_, t in ARB:      # árboles reales, uno a uno
         q_ = np.array([x_, z_])
         if CZ.contains(Point(q_)) or (MARX.hay and MARX.agua.contains(Point(q_))): continue
         sp = (t.get('species') or t.get('genus') or '').lower(); _pin = 'pinus' in sp or 'cupress' in sp or 'pine' in sp or (CAR == 'costa' and not sp and _enparque(q_) and (int(x_*7)+int(z_*11)) % 5 < 2)
         if CAR == 'costa' and (_LAG.contains(Point(q_)) or naciones.cerca(sys.modules[__name__], x_, z_)): continue
+        if CAR == 'costa' and t.get('foto') and not sp and not _enparque(q_) and (_MAT.contains(Point(q_)) or CZ.distance(Point(q_)) > 11 and TIERRA.contains(Point(q_))):      # mancha verde en duna o solar: matorral
+            pon('arbusto', x_, z_, (math.cos(x_), math.sin(x_)), e=random.uniform(.8, 1.7), col=(random.uniform(.8, 1.1),)*3); est['arbustos vistos en la foto'] += 1; continue
         _pal = not _pin and any(w_ in sp for w_ in ('phoenix', 'washington', 'chamaerops', 'palm')) or (CAR == 'costa' and not sp and ((MARX.hay and MARX.agua.distance(Point(q_)) < 170) or (int(x_*3)+int(z_*5)) % (6 if _enparque(q_) else 3) == 0)); pon('pino' if _pin else 'palmera' if _pal else 'naranjo' if CAR == 'costa' and not sp and int(x_*7) % 2 and not _enparque(q_) else 'platano', x_, z_, (1, 0), e=random.uniform(.95, 1.3), col=(random.uniform(.88, 1.1),)*3); OCU2.append((x_, z_, .7)); est['árboles vistos en la foto aérea (posición medida, especie estimada)' if t.get('foto') else 'árboles reales'] += 1; est['palmeras'] += int(_pal)
         cuadro_ = [(x_+a*.55, z_+b*.55) for a, b in ((-1,-1),(1,-1),(1,1),(-1,1))]; VI.poli(cuadro_, 'suelo', (.45,.36,.28), .01)
     for q in _DM['bancos']:      # bancos del inventario municipal, de cara a la acera

@@ -22,7 +22,7 @@ def _malla(D, g):
 def region(D):
     """Lo que es roca: junto al mar, donde el suelo cae a plomo o es la repisa baja. Fuera quedan la arena, las casas y las calles."""
     M = D.MARX; nada = Polygon()
-    if not _dat() or not M.hay: return nada
+    if not _dat() or not M.hay or not any(e.get('tags', {}).get('natural') == 'cliff' for e in D.E): return nada      # playa abierta con dunas: no hay roca
     tie = D.hz.intersection(M.agua.buffer(70)).difference(M.agua)
     if tie.is_empty: return nada
     X, Z, XX, ZZ = _malla(D, tie); h = D.suelo(XX.ravel(), ZZ.ravel()).reshape(XX.shape); niv = -D.Y0; r = ndi.maximum_filter(h, 5)-ndi.minimum_filter(h, 5)

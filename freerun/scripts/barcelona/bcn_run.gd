@@ -295,6 +295,7 @@ static func ambiente() -> Environment:
 	e.adjustment_saturation = 1.02 if n else 1.08
 	if BcnDistrito.caracter == "costa" and not n:
 		e.adjustment_contrast = 1.0
+		e.tonemap_exposure = 0.80      # las fachadas claras al sol no se queman
 		e.adjustment_saturation = 0.96
 		e.ambient_light_color = Color(0.74, 0.80, 0.88)      # la sombra la llena el cielo azul
 	return e
