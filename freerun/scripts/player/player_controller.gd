@@ -428,6 +428,11 @@ const FLIP_ARM_VY := 0.15                 # mortales y patadas: el lanzamiento d
 const MORTAL_VY := 3.0                   # tope de un mortal de suelo a suelo: 46 cm de subida, 0,61 s de vuelo
 const GIRO_TARDE := 0.12                   # aún extiende las piernas: pedir el giro aquí cuenta como pedirlo al despegar
 var giro_guardado := 0.0                   # impulso que se reserva en el mortal sin giro
+## El rebote de la rondada o del flic-flac es para girar más, no para flotar: un mortal simple solo coge un poco (~55 cm),
+## con tirabuzón llega a ~75 cm y el resto se guarda por si, aún despegando, se pide el doble.
+const REBOTE_SIMPLE := 0.35
+const GIRO_TOPE_VY := 3.85
+var rebote_guardado := 0.0
 const HOP_VY := 1.6                      # botón de mortal sin SALTO: saltito sin impulso (13 cm)
 var twist_wait_t := 0.0                  # ventana para combinar el círculo con un mortal del dorado
 const TWIST_WAIT := 0.4
@@ -490,7 +495,7 @@ func respawn() -> void:
 	caida_l.suelta()
 	empuje.brinco = false; empuje.brinco_t = 0.0; empuje.activo = false; empuje.corre_t = 0.0
 	apoyo_lat.espera = 0.0; reverso_t = 0.0; _rev_espera = false
-	giro_guardado = 0.0; _esp_emp = 0.0
+	giro_guardado = 0.0; rebote_guardado = 0.0; _esp_emp = 0.0
 	stun = 0.0
 	jump_load = 0.0
 	zancada.corta()
@@ -821,6 +826,12 @@ func _physics_process(dt: float) -> void:
 		giro_guardado = 0.0
 	if giro_guardado > 0.0 and (state != State.AIR or tricks.air_time > GIRO_TARDE):
 		giro_guardado = 0.0                  # no se usó en este despegue: no se queda para un vuelo posterior
+	if rebote_guardado > 0.0:
+		if state != State.AIR or velocity.y <= 0.0:
+			rebote_guardado = 0.0
+		elif tricks.active and maxi(int(tricks.goal.get("pitch", 0)), int(tricks.goal.get("roll", 0))) >= 2:
+			velocity.y += rebote_guardado      # pide otra vuelta subiendo: ahora sí hace falta toda la altura
+			rebote_guardado = 0.0
 	if tricks.active and not _trick_was_active and state == State.AIR:
 		if vuelo_flojo:
 			tricks.sin_fuerza = 1.0 if ritmo_lado > 0 else -1.0
@@ -1675,10 +1686,18 @@ func _do_jump(kind: String, link := {}) -> void:
 		if takeoff_style in ["back", "front", "side"] and not con_salto:
 			# lo que sube de verdad una persona: ni la carrera ni la técnica lo pasan; solo suman el rebote, la carga y el giro
 			# (con tirabuzón no se recorta: esa altura es la que le da tiempo a girar y abrirse)
-			var tope := MORTAL_VY + float(link.get("rebound_vy", 0.0)) + mad_charge / MAD_CHARGE_MAX * 0.5
+			var rebote := float(link.get("rebound_vy", 0.0))
+			var tope := MORTAL_VY + minf(rebote, REBOTE_SIMPLE) + mad_charge / MAD_CHARGE_MAX * 0.5
+			var con_giro := maxf(GIRO_TOPE_VY, tope)
+			rebote_guardado = maxf(minf(velocity.y, MORTAL_VY + rebote) - tope, 0.0)
 			if absf(intent.twist) <= TrickSystem.TWIST_DEAD:
-				giro_guardado = maxf(velocity.y - tope, 0.0) + GIRO_VY
+				giro_guardado = minf(maxf(velocity.y - tope, 0.0) + GIRO_VY, con_giro - tope)
 				velocity.y = minf(velocity.y, tope)
+			elif rebote > 0.0:
+				velocity.y = minf(velocity.y, con_giro)
+		elif takeoff_style in ["cork", "gainer", "aerial", "butterfly", "chutada"] and float(link.get("rebound_vy", 0.0)) > 0.0:
+			rebote_guardado = maxf(velocity.y - GIRO_TOPE_VY, 0.0)
+			velocity.y = minf(velocity.y, GIRO_TOPE_VY)
 		var slow := 1.0 - clampf(spd / 5.0, 0.0, 1.0)
 		# Mortal en el sitio: sin joystick el empuje de la técnica casi no desplaza (para caer donde
 		# se despega o encima del mismo muro); con el joystick, desplaza. Gainer y aerial siempre avanzan.
