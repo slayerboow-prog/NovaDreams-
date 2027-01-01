@@ -33,6 +33,9 @@ def region(D):
         t = np.flatnonzero(np.diff(np.r_[0, w[j].astype(np.int8), 0])); F += [box(X[0]+(a-.5)*PASO, Z[j]-.5*PASO, X[0]+(b-.5)*PASO, Z[j]+.5*PASO) for a, b in zip(t[::2], t[1::2])]
     via = unary_union([D.xz(LineString([D.plano(p['lat'], p['lon']) for p in e['geometry']])).buffer(4.5) for e in D.E if e['type'] == 'way' and e.get('tags', {}).get('highway') in ('residential', 'secondary', 'tertiary', 'primary', 'unclassified', 'living_street', 'service') and len(e.get('geometry') or []) > 1]+[Point(9e6, 9e6).buffer(1)])
     g = unary_union(F).intersection(tie).difference(M.arena.buffer(.6)).difference(D.OCB.buffer(1.2)).difference(via).buffer(-.7).buffer(.7).simplify(.35); g = unary_union([Polygon(p.exterior, [i for i in p.interiors if Polygon(i).area > 25]) for p in D.piezas(g, 3)]) if not g.is_empty else g
+    M = getattr(D, 'MARX', None); ar = M.arena if M is not None and M.hay else None
+    if ar is not None and not ar.is_empty and not g.is_empty:      # el escalón del paseo, con la playa por medio, no es un acantilado: ahí va acera
+        fuera = ar.buffer(14).difference(M.agua.buffer(16)); n = g.area; g = g.difference(fuera).buffer(-.6).buffer(.6); g = unary_union([q for q in D.piezas(g, 30)]) if not g.is_empty else g; print('paseo que no es roca m2', round(n-g.area))
     print('roca de costa m2', round(g.area)); return g
 def corta(h, r):
     """El relieve de 2 m redondea los cortes: donde hay más de 1,6 m de salto en 7 m, se devuelve la pared casi vertical, en el mismo sitio y con la misma altura."""

@@ -21,7 +21,7 @@ tp=STRtree(PO); so=[];sy=[];ref=[]
 for d in D.values():
     for c in d['cajas']:
         if c[0]=='interior' or min(c[4],c[6])<.05 and c[5]<.05: continue
-        u=np.array([math.cos(c[7]),-math.sin(c[7])]); w=np.array([-u[1],u[0]]); m=np.array([c[1],c[3]]); so.append(Polygon([m+u*a*c[4]/2+w*b*c[6]/2 for a,b in((-1,-1),(1,-1),(1,1),(-1,1))])); sy.append((c[2]-c[5]/2,c[2]+c[5]/2)); ref.append(c if c[5]<=.62 and c[6]<=.62 and c[4]>=1.3 and c[0]!='parkour' else None)      # cornisas: se pasan por encima
+        u=np.array([math.cos(c[7]),-math.sin(c[7])]); w=np.array([-u[1],u[0]]); m=np.array([c[1],c[3]]); so.append(Polygon([m+u*a*c[4]/2+w*b*c[6]/2 for a,b in((-1,-1),(1,-1),(1,1),(-1,1))])); sy.append((c[2]-c[5]/2,c[2]+c[5]/2)); ref.append(c if c[5]<=.62 and c[6]<=.62 and c[4]>=.9 and c[0]!='parkour' else None)      # cornisas: se pasan por encima
     for c in d['convexos']: q=np.array(c[1:]).reshape(-1,3); so.append(shapely.MultiPoint(q[:,[0,2]]).convex_hull); sy.append((q[:,1].min(),q[:,1].max())); ref.append(None)
 for d in D.values():
     for r in d['rompibles']: so.append(Point(r[0],r[2]).buffer(max(r[3],.4)/2+.05)); sy.append((r[1],r[1]+max(r[4],1.2))); ref.append(None)
@@ -79,23 +79,21 @@ for i,(p,top) in enumerate(zip(PO,AL)):
     if mejor is None: est['sin pared libre (azotea a ras de la vecina)']+=1; continue
     c,q,n,u,base,calle,e=mejor; est['desde la calle' if calle else 'desde la azotea de al lado']+=1; est['con algo delante']+=e>0; alto=top-base
     yaw=math.atan2(n[0],n[1]); cor=None; nive=[]; g=Polygon([q+u*a+n*b for a,b in((-.5,-.05),(.5,-.05),(.5,.8),(-.5,.8))])
-    for w_ in ts.query(g,predicate='intersects'):      # en la columna, la cornisa vuela 30 cm como mucho (el cuerpo trepa a 41 de la pared); a los lados sigue entera
+    for w_ in ts.query(g,predicate='intersects'):      # en la columna, las molduras quedan casi a ras para el choque (se trepa por delante sin enganchar la cabeza); a los lados y a la vista siguen enteras
         b=ref[w_]
         if b is None or not(base+1.0<b[2]<top+.4): continue
         bu=np.array([math.cos(b[7]),-math.sin(b[7])]); 
         if abs(bu@u)<.95: continue
         cb=np.array([b[1],b[3]]); co=(cb+bu*((q-cb)@bu)-q)@n      # lo que vuela justo en la columna, aunque la cornisa no sea paralela
         sale=co+b[6]/2
-        if abs(b[2]+b[5]/2-top)<.12 and sale>.14: cor=True
-        elif sale>.12 and abs((q-cb)@bu)<b[4]/2-.12: nive.append(b[2]+b[5]/2)      # solo si pasa por delante de la columna
-        if sale<=.33 or b[4]<1.3 or id(b) in cort and any(abs((q-p_)@bu)<1.2 for p_ in cort[id(b)]): continue
+        if sale<=.09 or id(b) in cort and any(abs((q-p_)@bu)<1.2 for p_ in cort[id(b)]): continue
         cort.setdefault(id(b),[]).append(q)
         t=(q-cb)@bu; L=b[4]; de=co-b[6]/2; nm=next((k_ for k_ in casa(b) if k_ in D and any(x_ is b for x_ in D[k_]['cajas'])),None)
         if nm is None or abs(t)>L/2+.5: continue
         for a0,a1 in((-L/2,min(t-.55,L/2)),(max(t+.55,-L/2),L/2)):
             if a1-a0>.12: m_=cb+bu*(a0+a1)/2; D[nm]['cajas'].append([b[0],round(float(m_[0]),3),b[2],round(float(m_[1]),3),round(float(a1-a0),3),b[5],b[6],b[7]])
-        a0,a1=max(t-.55,-L/2),min(t+.55,L/2); m_=cb+bu*(a0+a1)/2; m_=m_+n*((de+.30)/2-co); quita.add(id(b))
-        if a1-a0>.1 and .30-de>.04: D[nm]['cajas'].append([b[0],round(float(m_[0]),3),b[2],round(float(m_[1]),3),round(float(a1-a0),3),b[5],round(float(.30-de),3),b[7]])
+        a0,a1=max(t-.55,-L/2),min(t+.55,L/2); m_=cb+bu*(a0+a1)/2; m_=m_+n*((de+.07)/2-co); quita.add(id(b))
+        if a1-a0>.1 and .07-de>.04: D[nm]['cajas'].append([b[0],round(float(m_[0]),3),b[2],round(float(m_[1]),3),round(float(a1-a0),3),b[5],round(float(.07-de),3),b[7]])
         est['cornisas recortadas']+=1
     # alturas de los apoyos: las cornisas que ya hay sirven, y entre ellas se ponen abrazaderas a pasos que el atleta alcanza
     N=[]
