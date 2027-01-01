@@ -134,6 +134,7 @@ func place(pos: Vector3, facing: Vector3, assist := 2) -> void:
 	game.ui.touch.flip_page = 0            # siempre desde el primer juego de cinco trucos
 	player.set_spawn(Transform3D(Basis(), pos), facing)
 	player.respawn()
+	player.inercia_libre = false           # las pruebas de forma del ATRÁS corriendo lo activan (sin el objeto de Origins, cae)
 	player.camera_yaw = atan2(-facing.x, -facing.z)
 	moves.clear(); landings.clear(); bails.clear(); waters.clear()
 	await frames(20)
@@ -223,6 +224,7 @@ func _run_all() -> void:
 	await t_kong_recepcion()
 	await t_rodillas()
 	await t_vuelta_inercia()
+	await t_pasada()
 	await t_rodar_pisa()
 	await t_giro_camara()
 	t_cara_musculos()
@@ -582,6 +584,7 @@ func t_backflip() -> void:
 	check("Backflip: aterrizaje no fallido", landings.size() > 0 and landings[-1].quality != "crash", str(landings.map(func(l): return l.quality)))
 	# Desde carrera = Gainer
 	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
+	player.inercia_libre = true
 	await run(func(i, f):
 		i.move = Vector2(0, 1)
 		i.jump_pressed = f == 30
@@ -1363,6 +1366,7 @@ func t_tirabuzon_atras() -> void:
 	var rig: BodyRig = game.rig
 	for caso in [[0.0, 0.45, 1], [1.0, 0.45, 2]]:
 		await place(Vector3(-35, 0.1, 40), Vector3.FORWARD)
+		player.inercia_libre = caso[0] > 0.0
 		var st := {"sale": 0.0, "bola": 0.0, "fin": 9.0, "cuello": 0.0, "tw": 0.0, "n": 0}
 		var t0 := 80 if caso[0] > 0.0 else 4
 		await run(func(i, f):
@@ -1396,6 +1400,7 @@ func t_mortal_en_su_centro() -> void:
 	var mal := []
 	for c in [[0, 2, 0.0], [0, -2, 0.0], [0, -2, 0.45], [0, 0, 0.45], [0, 4, 1.0], [1, 2, 0.0], [1, -2, 0.0], [1, -2, 1.0], [1, 0, 0.0], [1, 4, 1.0]]:
 		await place(Vector3(-35, 0.1, 40), Vector3.FORWARD)
+		player.inercia_libre = c[0] > 0
 		var st := {"ant": INF, "mal": 0.0, "n": 0}
 		var t0: int = 45 if c[0] > 0 else 4
 		await run(func(i, f):
@@ -1471,6 +1476,7 @@ func t_dobles_encadenados() -> void:
 	var rig: BodyRig = game.rig
 	for corre in [0.0, 1.0]:
 		await place(Vector3(-35, 0.1, 40), Vector3.FORWARD)
+		player.inercia_libre = corre > 0.0
 		landings.clear()
 		var st := {"ritmo": 0.0, "u": 0.0, "hecho": -1.0, "inclina": 0.0, "atras": 9.0, "piernas": 0.0, "vuelos": 0, "aire": false, "pedido": false}
 		var t0 := 62 if corre > 0.0 else 4
@@ -1745,6 +1751,7 @@ func t_wheel_twist() -> void:
 	# Cork: mortal atrás corriendo + vuelta completa de GIRO; Cork 720 con dos vueltas
 	for c in [[26, "Piru"], [52, "Piru 540|Piru 720"]]:       # (con un salto real en carrera: 540 o 720)
 		await place(Vector3(-35, 0.1, 40), Vector3.FORWARD)
+		player.inercia_libre = true
 		var hold: int = c[0]
 		var st := {"t0": -1}
 		await run(func(i, f):
@@ -1763,6 +1770,7 @@ func t_wheel_twist() -> void:
 		check("Rueda ATRÁS corriendo + GIRO (suelto) = %s" % c[1].replace("|", " o "), moves.any(func(m): return names.any(func(nm): return String(m) == nm or String(m).begins_with(nm + " "))), str(moves))
 	# Cork y rondada ya no se confunden: GIRO inclinado antes de saltar no hace rondada
 	await place(Vector3(-35, 0.1, 40), Vector3.FORWARD)
+	player.inercia_libre = true
 	await run(func(i, f):
 		i.stick_twist = true
 		i.move = Vector2(0, 1)
@@ -4245,6 +4253,7 @@ func t_mortal_avance() -> void:
 				continue
 			await place(Vector3(0, 60.05 + h, 13.0 if c[2] else (0.25 if filo else 5.0)), Vector3.BACK if c[1] == -2 and not c[2] else Vector3.FORWARD)
 			landings.clear()
+			player.inercia_libre = h == 0.0 and c[2]
 			var st := {"n": false, "p": Vector3.INF, "vy": 0.0, "q": Vector3.INF}
 			await run(func(i, f):
 				i.move = Vector2(0, 1.0 if c[2] and st.p == Vector3.INF else 0.0); i.sprint = true
@@ -5941,6 +5950,99 @@ func t_vuelta_inercia() -> void:
 		st.codo = minf(st.codo, rad_to_deg(br.angle_to(o.call("hand_" + z) - o.call("lowerarm_" + z)))), 190)
 	check("Media vuelta: gira con la inercia (ya de espaldas a la marcha a %.1f m/s, y resbala %.2f m más)" % [st.v, st.resto], st.giro and st.v > 3.0 and st.resto > 0.5, "")
 	check("Media vuelta: el brazo de fuera no se descoloca (%.0f° hacia atrás, codo a %.0f° o más)" % [st.atras, st.codo], st.giro and st.atras < 40.0 and st.codo > 40.0, "")
+
+## Encadena trucos con los botones (número = sector del mortal, texto = acrobacia de suelo) y devuelve hacia dónde avanza cada uno.
+func _pasada(pasos: Array, palo := Vector2.ZERO, corre := false, uno := false, lado := 0.0, libre := false) -> Dictionary:
+	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
+	player.inercia_libre = libre
+	if uno: player.one_foot_q = true
+	var st := {"k": 0, "ini": Vector3.ZERO, "av": [], "cae": false, "en": false, "gira": [], "mano": [], "fac": []}
+	await run(func(i, f):
+		i.move = palo
+		if lado != 0.0 and st.k <= 1: i.move = Vector2(lado, palo.y).limit_length(1.0)
+		if corre: i.sprint = true
+		player.camera_yaw = 0.0
+		if uno: player.one_foot_q = true
+		var vuela: bool = player.state == S().AIR or player.state == S().SKILL
+		var toca := false
+		if st.k == 0: toca = f == (50 if corre else 2)
+		elif st.en and st.k < pasos.size() and st.av.size() == int(st.k) - 1:
+			if player.state == S().AIR: toca = player.tricks.active and player.velocity.y < 0.0 and player.time_to_ground() < 0.14
+			else: toca = float(player.skill.get("s", 0.0)) > 0.45
+		if toca:
+			var q = pasos[st.k]
+			if q is String and q == "cork":
+				i.jump_pressed = true; i.cork_request = true
+			elif q is String and q in ["piru", "doble"]:
+				i.jump_pressed = true; i.jump_held = true; i.flick = Vector2(0, -1)
+				i.kick = q == "piru"
+				i.double_flip = q == "doble"
+			elif q is String: i.giro = {"id": q, "side": 1}
+			else: i.flip_press = int(q)
+			st.k += 1
+		var clave := player.skill_serial if player.state == S().SKILL else -1
+		var nuevo: bool = vuela and st.en and st.has("clave") and st.clave != clave
+		if st.en and (not vuela or nuevo):
+			st.av.append(ObstacleSensor.flat(player.global_position - (st.ini as Vector3)))
+			st.en = false
+		if vuela and not st.en:
+			st.en = true
+			st.ini = player.global_position
+			st.clave = clave
+			st.fac.append(rad_to_deg(player.facing.signed_angle_to(Vector3.FORWARD, Vector3.UP)))
+			if player.state == S().SKILL: st.mano.append(int(player.skill.side))
+		if player.state == S().AIR and player.velocity.y < 0.0 and absf(float(player.tricks.total.twist)) > PI * 0.8: st.tw = signf(float(player.tricks.total.twist))
+		if player.state == S().AIR: st.vivo = true
+		elif st.has("tw"): st.gira.append(st.tw); st.erase("tw")
+		if player.state == S().CRASH: st.cae = true, 260, func(): return _f > 60 and st.k >= pasos.size() and not st.en and st.av.size() >= pasos.size())
+	return st
+
+## LA PASADA: todos los trucos de un combo avanzan en el sentido que eligió el jugador y ninguno lo invierte.
+func t_pasada() -> void:
+	var tc := Settings.trick_controls
+	Settings.trick_controls = 5
+	var n := {-2: "atrás", 2: "adelante", 0: "lateral", "rondada": "rondada", "flicflac": "flic-flac", "rueda": "rueda"}
+	for corre in [false, true]:
+		var mal := []
+		var va := 0
+		for a in n: for b in n:
+			var st: Dictionary = await _pasada([a, b], Vector2(0, 1) if corre else Vector2.ZERO, corre)
+			va += 1
+			if st.cae: continue
+			if st.av.size() < 2 or (st.av[0] as Vector3).dot(st.av[1]) < -0.0025: mal.append("%s→%s %s caras %s" % [n[a], n[b], st.av.map(func(v): return "(%.2f %.2f)" % [v.x, v.z]), st.fac.map(func(v): return roundi(v))])
+		check("Pasada %s: las %d parejas de trucos siguen el mismo sentido" % ["corriendo" if corre else "parado", va], mal.is_empty(), " · ".join(mal))
+	for palo in [Vector2.ZERO, Vector2(0, 1)]:
+		var st: Dictionary = await _pasada(["rondada", -2, -2, -2], palo)
+		check("Pasada: rondada y tres mortales atrás, todos hacia delante (joystick %s)" % palo, not st.cae and st.av.size() >= 4 and st.av.all(func(d): return (d as Vector3).z < 0.02), str(st.av))
+	# lo contrario a la inercia acaba en caída; lo compatible, de pie
+	for c in [["atrás corriendo en llano", [-2], true, true], ["rondada → adelante", ["rondada", 2], false, true], ["adelante → atrás", [2, -2], false, true],
+			["flic-flac corriendo de frente", ["flicflac"], true, true], ["rondada → rondada", ["rondada", "rondada"], false, true],
+			["atrás parado", [-2], false, false], ["adelante corriendo", [2], true, false], ["adelante → adelante", [2, 2], true, false], ["rondada → atrás", ["rondada", -2], true, false],
+			["lateral corriendo", [0], true, false], ["rondada → flic-flac → atrás", ["rondada", "flicflac", -2], true, false]]:
+		var st: Dictionary = await _pasada(c[1], Vector2(0, 1) if c[2] else Vector2.ZERO, c[2])
+		check("Inercia: %s %s" % [c[0], "cae" if c[3] else "sale de pie"], st.cae == c[3] and (c[3] or st.av.size() >= (c[1] as Array).size()), str(st.av))
+	var dob: Dictionary = await _pasada(["doble"])
+	check("Inercia: doble atrás parado en llano cae", dob.cae, str(dob.av))
+	dob = await _pasada(["rondada", "doble"], Vector2(0, 1), true)
+	check("Inercia: rondada → doble atrás sale de pie", not dob.cae and dob.av.size() >= 2, str(dob.av))
+	# EL LADO: lo fija el primer truco y los siguientes giran igual aunque ya no se toque el joystick
+	for c in [["rondada → cork", ["rondada", "cork"], false], ["rondada → piru", ["rondada", "piru"], false], ["cork → cork a un pie", ["cork", "cork"], true], ["rondada → flic → piru", ["rondada", "flicflac", "piru"], false]]:
+		var g := []
+		for lado in [-1.0, 1.0]:
+			var st: Dictionary = await _pasada(c[1], Vector2.ZERO, false, c[2], lado)
+			g.append([st.mano, st.gira, st.cae])
+		var bien: bool = not g[0][2] and not g[1][2] and g[0][1].size() > 0 and g[1][1].size() == g[0][1].size()
+		if bien:
+			for k in 2:
+				var todos: Array = g[k][1].duplicate()
+				if c[1][0] == "rondada": todos.append(float(g[k][0][0]))       # (el flic-flac no tiene lado)
+				bien = bien and todos.all(func(v): return v == todos[0])
+			bien = bien and g[0][1][0] == -g[1][1][0]
+		check("Lado del combo: %s gira siempre igual, a izquierda y a derecha" % c[0], bien, str(g))
+	var lib: Dictionary = await _pasada([-2], Vector2(0, 1), true, false, 0.0, true)
+	player.inercia_libre = false
+	check("Inercia: con el objeto de Origins el atrás corriendo sale de pie", not lib.cae and lib.av.size() >= 1, str(lib.av))
+	Settings.trick_controls = tc
 
 ## Mortal desde altura: llega rodando, las zapatillas que se ven pisan el suelo desde el primer instante, no se hunden y no
 ## despegan al levantarse.

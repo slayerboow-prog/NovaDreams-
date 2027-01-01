@@ -62,6 +62,7 @@ func _ready() -> void:
 	await trick("Sideflip", [Vector2(1, 0)], false, "tap")
 	await trick("Sideflip", [Vector2(-1, 0)], true, "tap")   # con carrera: también encogido
 	await trick("Aerial", [Vector2(-0.7, 0.7)], false, "tap")
+	# El ATRÁS corriendo a dos pies va contra la inercia: solo sale con el objeto de Origins (sin él cae: t_pasada)
 	await trick("Gainer", [Vector2(0, -1)], true, "tap")
 	await trick("Webster", [Vector2(0, 1)], true, "tap")
 	# (Butterfly Kick eliminado del juego: el gesto ↖ con carrera es un Aerial)
@@ -243,6 +244,7 @@ func seq(name: String, steps: Array, expect: Array) -> void:
 	player.set_spawn(Transform3D(Basis(), SPOT), Vector3.FORWARD)
 	player.respawn()
 	game.camera.snap()
+	player.inercia_libre = name in ["Gainer → Piru", "Piru 540 + aterrizaje controlado"]
 	player.camera_yaw = 0.0
 	await frames(25)
 	moves.clear()
@@ -385,6 +387,7 @@ func trick(name: String, swipes: Array, running: bool, hold: String) -> void:
 	player.set_spawn(Transform3D(Basis(), SPOT), Vector3.FORWARD)
 	player.respawn()
 	game.camera.snap()
+	player.inercia_libre = running and name in ["Gainer", "Cheat Gainer", "Piru", "Piru 540"]
 	player.camera_yaw = 0.0
 	await frames(15)
 	moves.clear()

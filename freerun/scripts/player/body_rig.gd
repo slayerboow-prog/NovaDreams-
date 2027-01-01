@@ -470,6 +470,7 @@ func _process(dt: float) -> void:
 	if st == PlayerController.State.CRASH and _caida_n != player.caida_n:
 		# La caída sigue desde la orientación exacta con la que venía el cuerpo (sin salto)
 		_caida_n = player.caida_n
+		if player.caida.has("clip") and human and human.capa_w > 0.3: human.une(0.32)      # de la acrobacia al traspié
 		var antes := Basis(Vector3.UP, _yaw) * pivot.basis
 		_yaw = yaw_target
 		_tilt = (Basis(Vector3.UP, _yaw).inverse() * antes).orthonormalized()
@@ -4746,7 +4747,7 @@ func _mortal_un_pie(p: Dictionary, tr: TrickSystem) -> void:
 			grab_w *= 1.0 - w
 			_force_blend = 60.0
 	if player.one_foot_q and player.velocity.y < 0.0:
-		var ap := "l" if (player.cork_side > 0 if tr.style == "chutada" else player.one_foot_side < 0) else "r"          # el lado cambia al caer; de la chutada, sobre la contraria a la que patea
+		var ap := "l" if (player.cork_side > 0 if tr.style == "chutada" else player.lado_recibe() > 0) else "r"          # el lado cambia al caer; de la chutada, sobre la contraria a la que patea
 		_separa_piernas(p, ap)
 		var w := _smooth(1.0 - (player.time_to_ground() - 0.08) / 0.17)
 		if w > 0.0:
@@ -5208,7 +5209,7 @@ func _postura_mortal(p: Dictionary, tr: TrickSystem) -> void:
 	if player.one_foot_q and player.velocity.y < 0.0:
 		# Va a caer a un pie: una pierna baja a buscar el suelo y la otra se queda recogida detrás
 		var ck: bool = tr.active and tr.style == "cork"
-		var ap := "l" if (player.cork_side > 0 if ck else player.one_foot_side < 0) else "r"        # (el lado alterna; el cork, sobre la contraria a la que patea)
+		var ap := "l" if (player.cork_side > 0 if ck else player.lado_recibe() > 0) else "r"        # (el lado alterna; el cork, sobre la contraria a la que patea)
 		if ck:
 			# Acabado el tirabuzón, la de apoyo se estira hacia el suelo y la libre se queda atrás, cargada para la patada
 			_separa_piernas(p, ap)

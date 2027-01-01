@@ -1367,13 +1367,15 @@ func _tope_muneca(sd: String) -> void:
 ## fotograma anterior y llega a la nueva en un instante, nunca de golpe.
 const UNE_T := 0.18
 var une_t := 9.0
+var une_dura := UNE_T
 var _une_de := {}
 var _une_ult := {}
 var _une_pel := Transform3D()              # cadera respecto al jugador, para que tampoco salte el cuerpo entero
 var _une_pel_ult := Transform3D()
-func une() -> void:
+func une(dura := UNE_T) -> void:
 	if _une_ult.is_empty(): return
 	une_t = 0.0
+	une_dura = dura
 	_une_de = _une_ult.duplicate()
 	_une_pel = _une_pel_ult
 ## El punto de referencia del jugador ha cambiado de sitio (de los pies a la cadera al soltarse de la barra) y el cuerpo no.
@@ -1381,9 +1383,9 @@ func reubica(v: Vector3) -> void:
 	_une_pel_ult.origin -= v
 	if inercia: inercia._jug += v
 func _une_posturas(dt: float) -> void:
-	if une_t < UNE_T:
+	if une_t < une_dura:
 		une_t += dt
-		var u := smoothstep(0.0, UNE_T, une_t)
+		var u := smoothstep(0.0, une_dura, une_t)
 		var g := skeleton.global_transform
 		var ahora := g * skeleton.get_bone_global_pose(_pelvis_bone)
 		var esc := ahora.basis.get_scale()
