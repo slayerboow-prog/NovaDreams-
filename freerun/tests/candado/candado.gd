@@ -13,6 +13,8 @@ const PEOR := 22.0                    # y una articulación suelta en un fotogra
 const LISTA := {
 	"arrancada_y_carrera": {"dura": 130, "mueve": Vector2(0, 1)},
 	"media_vuelta": {"dura": 170, "desde": 26, "mueve": Vector2(0, 1), "vuelve": 84},      # corre, se da la vuelta con la inercia y sale
+	"giro_90_izq": {"dura": 140, "desde": 26, "mueve": Vector2(0, 1), "vuelve": 84, "hacia": Vector2(-1, 0)},
+	"giro_90_der": {"dura": 140, "desde": 26, "mueve": Vector2(0, 1), "vuelve": 84, "hacia": Vector2(1, 0)},
 	"mortal_atras": {"dura": 75, "desde": 6, "mortal": -2, "hace": "Backflip"},
 	"mortal_adelante": {"dura": 75, "desde": 6, "mortal": 2, "hace": "Frontflip"},
 	"mortal_lateral": {"dura": 75, "desde": 6, "mortal": 0},
@@ -67,7 +69,7 @@ func _mide(c: Dictionary) -> Array:
 		if c.has("vuelve"):
 			i.sprint = true
 			t.player.camera_yaw = 0.0
-			if f >= int(c.vuelve): i.move = -i.move
+			if f >= int(c.vuelve): i.move = c.get("hacia", -i.move)
 		if c.has("mortal"):
 			i.jump_pressed = f == 2
 			i.jump_held = f >= 2 and f < 12
