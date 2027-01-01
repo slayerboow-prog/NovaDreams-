@@ -294,7 +294,7 @@ static func material(n: String) -> Material:
 		_arenas.append(a)
 		_mats[n] = a
 		return a
-	var d: Array = MAT[{"esgrafiat": "revoco", "carreus": "revoco", "hidraulic": "losa", "rajola": "ladrillo"}.get(n, n)]
+	var d: Array = MAT[{"seto": "cesped", "esgrafiat": "revoco", "carreus": "revoco", "hidraulic": "losa", "rajola": "ladrillo"}.get(n, n)]
 	var m := _con_mapas(ShaderMaterial.new())
 	var b: String = (TEX + String(d[0]).substr(1)) if String(d[0]).begins_with("@") else FOTO + d[0]
 	m.set_shader_parameter("ta", load(b + "_c.jpg"))

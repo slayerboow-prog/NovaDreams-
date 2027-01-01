@@ -29,6 +29,16 @@ def prepara(D):
     if pue: AG = AG.difference(unary_union(pue).buffer(0))       # los puentes (Rambla de Mar) son suelo firme
     s.agua = D.xz(AG).buffer(-.05).buffer(.05); s.arena = D.xz(unary_union([p.buffer(0) for e in D.E if e.get('tags', {}).get('natural') in ('beach', 'sand') for p in D.polys(e)])).buffer(0); s.hay = s.agua.area > 400
     if not s.hay: return s
+    if not s.arena.is_empty:      # entre la playa dibujada en el mapa y el agua no hay acera: los primeros 5 m son arena mojada y el resto, mar (la espuma engaña a la foto)
+        fir = [v_.buffer(0) for e in D.E if 'building' in e.get('tags', {}) or e.get('tags', {}).get('man_made') in ('pier', 'breakwater', 'groyne') for v_ in D.polys(e)]+[LineString([D.plano(p['lat'], p['lon']) for p in e['geometry']]).buffer(2) for e in D.E if e['type'] == 'way' and ('highway' in e.get('tags', {}) or e.get('tags', {}).get('man_made') in ('pier', 'breakwater', 'groyne')) and len(e.get('geometry') or []) > 1]
+        fir = D.xz(unary_union(fir)).buffer(0); zz = D.xz(Z); hue = zz.difference(s.agua).difference(s.arena.buffer(.3)).intersection(s.arena.buffer(55)).difference(fir.buffer(3)); xs = []; hondo = s.agua.buffer(-6)
+        for p in D.piezas(hue, 1.0) if not hondo.is_empty else []:
+            x0, z0, x1, z1 = p.bounds
+            for i in range(int(x0//3), int(x1//3)+1):
+                for k in range(int(z0//3), int(z1//3)+1):
+                    q = box(i*3, k*3, i*3+3, k*3+3); c = q.centroid
+                    if p.intersects(q) and s.agua.distance(c) < 45 and hondo.distance(c) < fir.distance(c) and hondo.distance(c) < 60: xs.append(q)
+        if xs: ga = unary_union(xs).buffer(1.6).buffer(-1.6).intersection(hue); mo = ga.intersection(s.arena.buffer(5.0)); s.agua = unary_union([s.agua, ga.difference(mo)]).buffer(.6).buffer(-.6).difference(s.arena); s.arena = unary_union([s.arena, mo]).buffer(.6).buffer(-.6).difference(s.agua); print('orilla corregida m2: arena', round(mo.area), 'mar', round(ga.area-mo.area))
     from scipy import ndimage as ndi
     A = D.A; jj, ii = np.meshgrid(np.arange(A.shape[1]), np.arange(A.shape[0])); lo = D.tp[3]+(jj+.5)*D.sc[0]; la = D.tp[4]-(ii+.5)*D.sc[1]
     e, n = (lo-D.CLO)*D.KX, (la-D.CLA)*D.KY; x, z = e*D.COSG-n*D.SENG, -(e*D.SENG+n*D.COSG); M = s.agua.buffer(1.2); shapely.prepare(M); w = shapely.contains_xy(M, x.ravel(), z.ravel()).reshape(A.shape)

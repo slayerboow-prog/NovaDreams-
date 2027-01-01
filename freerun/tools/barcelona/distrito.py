@@ -921,7 +921,7 @@ if VIALS:
     for _k, _r in _MO.items():
         if not _r: continue
         _m = unary_union([xz(Polygon([plano(la1, lo1), plano(la1, lo2), plano(la2, lo2), plano(la2, lo1)])) for la1, lo1, la2, lo2 in _r]).buffer(1.2).buffer(-1.2).simplify(.8).difference(OC.buffer(1.8)).difference(CZ.buffer(2.6)).difference(PASEO).intersection(libre).buffer(-.6).buffer(.6); _m = unary_union([g for g in piezas(_m, 40)]) if not _m.is_empty else _m
-        if CAR == 'costa' and MARX.hay: _m = _m.difference(MARX.agua.buffer(45)); _m = unary_union(piezas(_m, 25)) if not _m.is_empty else _m      # junto al mar es roca, no césped
+        if CAR == 'costa' and MARX.hay: _m = _m.difference(MARX.agua.buffer(45)).difference(MARX.arena.buffer(1)); _m = unary_union(piezas(_m, 25)) if not _m.is_empty else _m      # junto al mar es roca, no césped
         if COLOR and _k == 'verde': _m = _m.difference(unary_union([xz(LineString([plano(p['lat'], p['lon']) for p in e['geometry']])).buffer(2.6) for e in E if e['type'] == 'way' and e.get('tags', {}).get('highway') in ('footway', 'pedestrian', 'path', 'steps', 'cycleway') and len(e.get('geometry', [])) > 1]+[xz(p).buffer(1.0) for e in E if e.get('tags', {}).get('natural') == 'water' for p in polys(e)]+[xz(p).buffer(.3) for p in _pl])).buffer(-.5).buffer(.5); _m = unary_union(piezas(_m, 12))      # bajo las copas hay caminos, escalinatas y plazas: ahí no hay césped
         if COLOR and _k == 'tierra': _m = _m.intersection(unary_union([xz(p).buffer(0) for e in E if e.get('tags', {}).get('leisure') in ('park', 'garden') or e.get('tags', {}).get('natural') == 'wood' for p in polys(e)]+[Polygon()])).buffer(-.5).buffer(.5); _m = unary_union(piezas(_m, 30))      # fuera de los jardines es pavimento claro, no arena
         if _k == 'verde': VERDE = VERDE.union(_m); shapely.prepare(VERDE)
@@ -1456,6 +1456,7 @@ if VIALS:
     for x_, z_, t in ARB:      # árboles reales, uno a uno
         q_ = np.array([x_, z_])
         if CZ.contains(Point(q_)) or (MARX.hay and MARX.agua.contains(Point(q_))): continue
+        if palau.piedras(sys.modules[__name__]) is not None and palau.piedras(sys.modules[__name__]).contains(Point(q_)): continue      # los cipreses de les Cascades los pone palau.py
         sp = (t.get('species') or t.get('genus') or '').lower(); _pin = 'pinus' in sp or 'cupress' in sp or 'pine' in sp or (CAR == 'costa' and not sp and _enparque(q_) and (int(x_*7)+int(z_*11)) % 5 < 2)
         if CAR == 'costa' and (_LAG.contains(Point(q_)) or naciones.cerca(sys.modules[__name__], x_, z_)): continue
         if CAR == 'costa' and t.get('foto') and not sp and not _enparque(q_) and (_MAT.contains(Point(q_)) or CZ.distance(Point(q_)) > 11 and TIERRA.contains(Point(q_))):      # mancha verde en duna o solar: matorral
@@ -1517,13 +1518,15 @@ if VIALS:
     for e in E:
         t = e.get('tags', {})
         if e['type'] != 'way' or t.get('highway') != 'steps' or t.get('tunnel') or t.get('indoor') == 'yes' or 'level' in t or (num(t.get('layer')) or 0) != 0: continue
-        l_ = xz(LineString([plano(p['lat'], p['lon']) for p in e['geometry']]))
+        if e['id'] in palau.LINEAS and palau.piedras(sys.modules[__name__]) is not None: continue
+        l_ = xz(LineString([plano(p['lat'], p['lon']) for p in e['geometry']])).simplify(1.2)
         if l_.length < 1.2 or not zona.buffer(-3).contains(l_) or OC.intersects(l_): continue
-        a, b = np.array(l_.coords[0]), np.array(l_.coords[-1]); ya, yb = float(suelo(*a)), float(suelo(*b)); H_ = abs(yb-ya)
-        if H_ < .5: continue
-        n_ = max(2, round(H_/.17)); an = num(t.get('width')) or 3.0; lo_, hi_ = (a, b) if ya < yb else (b, a); d = (hi_-lo_)/np.linalg.norm(hi_-lo_); L_ = np.linalg.norm(hi_-lo_); y0_ = min(ya, yb)
-        for i in range(n_): c = lo_+d*L_*(i+.5)/n_; y_ = y0_+H_*(i+1)/n_; caja('real', 'detalle', 'piedra', (c[0], y_-.35, c[1]), (an, .7, L_/n_+.02), (-d[1], d[0]), (1,1,1), True)
-        est['escaleras reales'] += 1
+        for a, b in zip(map(np.array, l_.coords[:-1]), map(np.array, l_.coords[1:])):      # tramo a tramo: una escalera en zigzag no es una diagonal
+            ya, yb = float(suelo(*a)), float(suelo(*b)); H_ = abs(yb-ya)
+            if H_ < .5 or math.dist(a, b) < .8: continue
+            n_ = max(2, round(H_/.17)); an = num(t.get('width')) or 3.0; lo_, hi_ = (a, b) if ya < yb else (b, a); d = (hi_-lo_)/np.linalg.norm(hi_-lo_); L_ = np.linalg.norm(hi_-lo_); y0_ = min(ya, yb)
+            for i in range(n_): c = lo_+d*L_*(i+.5)/n_; y_ = y0_+H_*(i+1)/n_; caja('real', 'detalle', 'piedra', (c[0], y_-.35, c[1]), (an, .7, L_/n_+.02), (-d[1], d[0]), (1,1,1), True)
+            est['escaleras reales'] += 1
     est['semáforos reales'] = len(sem); est.update(VI.est)
     for c_, r_ in VI.rot:      # rotonda con fuente: bordillo, césped, vaso de piedra y surtidor
         y = float(suelo(*c_)); R_ = r_+3.3; prisma('real', 'detalle', 'piedra', (c_[0], y-.3, c_[1]), R_, R_, .42, 40, choca=False); prisma('real', 'detalle', 'cesped', (c_[0], y+.1, c_[1]), R_-.35, r_+.9, .35, 40)

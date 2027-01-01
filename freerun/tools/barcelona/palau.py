@@ -173,6 +173,8 @@ def torre(D, c, ua, vb, y0, yr, yt):
     torno(D, c, [(4.3, y2+.5), (4.0, y2+1.5), (2.7, y3-.6), (2.5, y3)], 8, 'piedra', MU, giro=math.pi/8); torno(D, c, [(2.9, y3), (2.9, y3+.5), (2.3, y3+.5)], 8, 'piedra', CO, giro=math.pi/8); linterna(D, c, y3+.4, 1.9, yt-y3+4.0)
 PILAS = (126852911, 126852914, 126852916, 126852917, 126852919, 126852920, 560649528, 126852909, 9385567, 9385566, 126852910, 126852912, 126852913, 126852908)
 def cascadas(D):
+    gradas(D); _cascadas(D)
+def _cascadas(D):
     """Estanques escalonados bajo el Palau: cada uno a su altura, con pretil, y el agua cayendo de uno al siguiente."""
     Q = []
     for e in D.E:
@@ -189,6 +191,46 @@ def cascadas(D):
                 L = math.dist(a, b)
                 if L < .3: continue
                 u = (b-a)/L; n = np.array([u[1], -u[0]]); c = (a+b)/2; n = n if not p.contains(Point(c+n*.05)) else -n; fu = c+n*2.2; yf = float(D.suelo(*fu)); ot = [q for q in Q if q[0] is not p and q[0].distance(Point(c)) < 9 and q[1] < y-.5 and np.dot(np.array(q[0].centroid.coords[0])-c, n) > 0]; ya = min([q[1] for q in ot]+[yf]); D.caja0('real', 'base', 'piedra', (float(c[0]), (y+.55+min(ya, y)-1.2)/2, float(c[1])), (L+.3, y+.55-min(ya, y)+1.2, .5), (float(u[0]), float(u[1])), TR, choca=True)
-                if ot and np.dot(n, c-c0) > .6*np.linalg.norm(c-c0) and y-ya > .7:      # el agua rebosa por el lado de la ciudad
+                if ot and np.dot(n, c-c0) > .30*np.linalg.norm(c-c0) and y-ya > .7:      # el agua rebosa por el lado de la ciudad
                     f = F(D, a, b); f = f if f.n@n > 0 else F(D, b, a); f.bx('cascada', L/2, .27, .33, ya+.2, y+.62, L, (1,1,1)); f.bx('cascada', L/2, -.25, .33, y+.57, y+.63, L, (1,1,1)); D.est['metros de cascada'] += int(round(L))
     D.est['estanques de la cascada'] += len(Q)
+# --- Les Cascades: los bloques de piedra que bajan en escalera, las dos escalinatas anchas y los cipreses en cubo.
+# Reales: sitio, número y planta (leídos en la ortofoto de 10 cm del ICGC, CC BY 4.0) y el desnivel (láser). Estimado: el alto de cada bloque, por fotos libres.
+LA1, LO0, KLA, KLO = 41.3701, 2.1521, .0007/1399, .0010/1500      # recuadro de la ortofoto en que están medidos los puntos de abajo, en píxeles
+BLO = ((516, 440, 808, 1022), (893, 248, 1180, 830)); ESCA = ((312, 560, 600, 1165), (1147, 128, 1445, 735)); MECA = ((440, 455, 745, 1090), (960, 185, 1275, 820))
+CIP = ((395, 490), (460, 640), (545, 785), (600, 880), (655, 1020), (475, 450), (555, 590), (610, 730), (665, 840), (735, 975), (797, 1080), (1020, 175), (1075, 310), (1140, 450), (1210, 580), (1285, 700), (935, 220), (990, 360), (1055, 490), (1120, 620), (1190, 750), (1230, 840))
+LINEAS = (61885577, 61885618, 61885621, 61885591)      # estas escaleras de OpenStreetMap se hacen aquí, con su ancho de verdad
+def _q(D, x, y): p = D.xz(Point(*D.plano(LA1-y*KLA, LO0+x*KLO))); return np.array([p.x, p.y])
+def piedras(D):
+    """Zona ocupada por los bloques y escalinatas (ni árboles ni trastos encima); None si queda fuera del mapa."""
+    if not hasattr(D, '_PIED'): z = Polygon([tuple(_q(D, *c)) for c in ((200, 560), (1260, 60), (1570, 740), (500, 1230))]); D._PIED = z if D.zona.buffer(-6).contains(z) else None
+    return D._PIED
+def gradas(D):
+    if piedras(D) is None: return
+    SIL = (1.0, .83, .62); ca = lambda c, y0, y1, l, w, u, mat, col=(1, 1, 1), ch=True, niv='base': D.caja0('real', niv, mat, (float(c[0]), (y0+y1)/2, float(c[1])), (l, y1-y0, w), (float(u[0]), float(u[1])), col, choca=ch); su = lambda c: float(D.suelo(*c))
+    a0, a1 = _q(D, *ESCA[1][:2]), _q(D, *ESCA[1][2:]); d = (a1-a0)/np.linalg.norm(a1-a0); w = np.array([-d[1], d[0]])      # d = cuesta arriba, hacia el Palau
+    for x0, y0, x1, y1 in BLO:
+        p, q = _q(D, x0, y0), _q(D, x1, y1); n = 13; ba, al = su(p-d*3.0), su(q+d*3.0); sube = (al-ba)/n
+        for i in range(n):
+            c = p+(q-p)*i/(n-1); top = ba+1.35+sube*(i+.55); fo = min(su(c-d*1.8), su(c+d*1.8), su(c))-.8; ca(c, fo, top-.42, 3.02, 3.36, d, 'carreus', SIL); ca(c, top-.42, top-.38, 2.4, 2.7, d, 'aigua', (1, 1, 1), False)
+            for g, l, an in ((1, 3.36, w), (-1, 3.36, w)): ca(c+d*g*1.36, top-.45, top, l, .30, an, 'piedra', (1.05, .98, .88))
+            for g in (-1, 1): ca(c+w*g*1.53, top-.45, top, 2.42, .30, d, 'piedra', (1.05, .98, .88))
+        D.est['bloques de piedra de les Cascades'] += n
+    for x0, y0, x1, y1 in ESCA:      # seis tramos de peldaños con descansillo
+        p, q = _q(D, x0, y0), _q(D, x1, y1); L = float(np.linalg.norm(q-p)); ba, al = su(p-d*1.5), su(q+d*1.5); N, T, AN = 74, 6, 11.0; de = 1.5; hu = (L-de*(T-1))/N; s = 0.0; k = 0
+        for t in range(T):
+            m = N//T+(1 if t < N % T else 0)
+            for j in range(m): k += 1; yt = ba+(al-ba)*k/N; c = p+d*(s+hu/2); ca(c, yt-.9, yt, AN, hu+.03, w, 'piedra', (.96, .93, .88)); s += hu
+            if t < T-1: yt = ba+(al-ba)*k/N; ca(p+d*(s+de/2), yt-.9, yt, AN, de+.03, w, 'piedra', (.92, .89, .84)); s += de
+        for g in (-1, 1):      # pretil de balaustres en pendiente, con pilares y jarrones
+            o = w*g*(AN/2+.25); f = F(D, p+o, q+o); y = lambda x: ba+(al-ba)*x/L
+            for x0_, x1_ in zip(np.linspace(0, L, T+1)[:-1], np.linspace(0, L, T+1)[1:]):
+                f.ex('carreus', [(x0_, y(x0_)-1.6), (x1_, y(x1_)-1.6), (x1_, y(x1_)+.35), (x0_, y(x0_)+.35)], -.25, .25, SIL, ch=True); f.ex('piedra', [(x0_, y(x0_)+.95), (x1_, y(x1_)+.95), (x1_, y(x1_)+1.15), (x0_, y(x0_)+1.15)], -.26, .26, CO, ch=True)
+                for b in np.arange(x0_+.5, x1_-.4, .42): v = f.P(b, 0); D.prisma('estimado', 'detalle', 'piedra', (float(v[0]), y(b)+.33, float(v[1])), .09, .13, .64, 5, CO)
+            for i, x in enumerate(np.linspace(0, L, T+1)): v = f.P(x, 0); ca(v, y(x)-1.6, y(x)+1.45, .85, .85, d, 'carreus', SIL); ca(v, y(x)+1.45, y(x)+1.6, 1.05, 1.05, d, 'piedra', CO); urna(D, v, y(x)+1.6, .8) if i % 2 == 0 else None
+        D.est['escalinatas anchas de les Cascades'] += 1
+    for x0, y0, x1, y1 in MECA:      # escalera mecánica al aire libre
+        p, q = _q(D, x0, y0), _q(D, x1, y1); L = float(np.linalg.norm(q-p)); ba, al = su(p), su(q); N = max(8, int(abs(al-ba)/.2))
+        for j in range(N): yt = ba+(al-ba)*(j+1)/N; ca(p+(q-p)*(j+.5)/N, yt-.5, yt, 1.3, L/N+.02, w, 'hierro', (.34, .35, .37))
+        for g in (-1, 1): f = F(D, p+w*g*.8, q+w*g*.8); f.ex('hierro', [(0, ba-.4), (L, al-.4), (L, al+.95), (0, ba+.95)], -.07, .07, (.55, .57, .60), ch=True)
+    for x, y in CIP: c = _q(D, x, y); g = su(c); ca(c, g+.25, g+3.9, 3.3, 3.3, d, 'seto', (.42, .55, .46)); D.prisma('estimado', 'base', 'corteza', (float(c[0]), g-.3, float(c[1])), .22, .18, .7, 6, (1, 1, 1)); D.est['cipreses recortados'] += 1

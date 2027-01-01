@@ -11,6 +11,8 @@ uniform float escala = 0.4;
 uniform float ondas = 1.0;            // rizos que hace el viento en la arena seca
 uniform float ventana = 0.0;          // metros que abarca la textura de huellas; 0 = no hay
 uniform vec3 centro = vec3(0.0);
+uniform sampler2D m_color : source_color, filter_linear, repeat_disable, hint_default_white;
+uniform float con_color = 0.0;      // color real de la foto aérea, metro a metro
 varying vec3 wp; varying vec3 wn;
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize(MODEL_NORMAL_MATRIX * NORMAL); }
 void fragment() {
@@ -18,6 +20,7 @@ void fragment() {
 	vec3 n = texture(na, uv).xyz * 2.0 - 1.0; vec3 t = texture(ta, uv).rgb / media; vec3 t2 = texture(ta, uv * 0.23 + 0.37).rgb / media;
 	float n1 = texture(ruido, q * 0.043).r; float n2 = texture(ruido, q * 0.21).g;
 	vec3 c = mix(t, t2, 0.45); c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.5) * tinte * pow(COLOR.rgb, vec3(1.45)) * (0.80 + 0.26 * n1 + 0.14 * n2);
+	if (con_color > 0.5) { vec3 real = textureLod(m_color, en_mapa(q), 0.0).rgb; float lu = dot(c / max(tinte * pow(COLOR.rgb, vec3(1.45)), vec3(0.01)), vec3(0.3, 0.6, 0.1)); c = mix(lu, 1.0, 0.25) * real * 0.34 * (0.70 + 0.36 * n1 + 0.24 * n2); }
 	float cerca = 1.0 - smoothstep(9.0, 26.0, d); vec2 g = n.xy * 0.55;
 	float fa = (q.x * 0.83 + q.y * 0.56) * 46.0 + n2 * 9.0 + n1 * 14.0; float am = ondas * smoothstep(0.42, 0.62, n1) * cerca; g += vec2(0.83, 0.56) * cos(fa) * 0.20 * am; c *= 1.0 + 0.05 * sin(fa) * am;      // rizos
 	float gr = fract(sin(dot(floor(q * 420.0), vec2(12.9898, 78.233))) * 43758.5); c *= mix(1.0, 0.86 + 0.28 * gr, 1.0 - smoothstep(1.5, 5.0, d));      // granos

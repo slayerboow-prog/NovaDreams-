@@ -19,4 +19,4 @@ def tinte(D, x, z, base):
     if D._SUAVE is None: return np.ones((len(x), 3))
     im, la1, lo0, dla, dlo = D._SUAVE; n = -np.asarray(z, float); x = np.asarray(x, float); e = x*D.COSG+n*D.SENG; no = -x*D.SENG+n*D.COSG; i = np.clip(((la1-(no/D.KY+D.CLA))/dla).astype(int), 0, im.shape[0]-1); j = np.clip(((e/D.KX+D.CLO-lo0)/dlo).astype(int), 0, im.shape[1]-1)
     c = np.clip(im[i, j]/255., .30, .92)**2.2; c[:, 1] = np.minimum(c[:, 1], c[:, 0]*.86); c[:, 2] = np.clip(c[:, 2], c[:, 0]*.42, c[:, 0]*.80)      # arena mojada y algas no la vuelven verde
-    return np.clip(c*.62/np.array(base), .25, 1.9)**(1/1.45)
+    return np.clip(c*.52/np.array(base), .25, 1.9)**(1/1.45)
