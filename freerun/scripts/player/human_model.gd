@@ -2011,28 +2011,36 @@ func _pies_sin_tiron(dt: float) -> void:
 ## más cargado, que no se suelta hasta que la pierna se ha estirado.
 var espaldas_f := 0
 var espaldas_suelo := 0.0
+var espaldas_va := Vector3.ZERO      # hacia dónde marcha
 var _esp_pie := {}           # lado -> [tobillo en el mundo, peso]
 var _esp_uno := ""
 func _pies_de_espaldas(dt: float) -> void:
-	if espaldas_f == 0 and _esp_pie.is_empty(): return
+	if espaldas_f == 0 and _esp_pie.is_empty():
+		_esp_uno = ""
+		return
 	if espaldas_f < 2: _esp_uno = ""
 	elif _esp_uno == "": _esp_uno = "l" if suela_y("l") < suela_y("r") else "r"
 	for sd: String in ["l", "r"]:
 		var fi := skeleton.find_bone("foot_" + sd)
 		var pie := (skeleton.global_transform * skeleton.get_bone_global_pose(fi)).origin
+		var bola := (skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("ball_" + sd))).origin
 		if not _esp_pie.has(sd):
 			if espaldas_f != 1: continue
-			_esp_pie[sd] = [pie, 0.0]
+			var ca0 := (skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("thigh_" + sd))).origin
+			var atras := (bola - ca0).dot(espaldas_va)
+			_esp_pie[sd] = [bola + espaldas_va * maxf(-0.04 - atras, 0.0), 0.0]      # recibe debajo del cuerpo, no se lo deja atrás
 		var c: Array = _esp_pie[sd]
 		var cad := (skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("thigh_" + sd))).origin
-		var agarra := espaldas_f == 1 or espaldas_f == 2 and _esp_uno == sd and not c.has(true)
-		if espaldas_f == 2 and cad.distance_to(c[0]) > 0.86: c.append(true)      # pierna estirada: ya ha empujado
+		var agarra := espaldas_f == 1 or espaldas_f == 2 and _esp_uno == sd and c.size() < 3
+		if espaldas_f == 2 and cad.distance_to(c[0]) > 0.96 and c.size() < 3: c.append(true)      # pierna estirada: ya ha empujado
 		c[1] = move_toward(float(c[1]), 1.0 if agarra else 0.0, dt / (0.05 if agarra else 0.1))
 		if not agarra and float(c[1]) <= 0.0:
 			_esp_pie.erase(sd)
 			continue
 		var y := pie.y + clampf(espaldas_suelo - suela_y(sd), -0.3, 0.1)
-		pie_clava[sd] = [Vector3(c[0].x, y if agarra else pie.y, c[0].z), c[1]]
+		var punta := Vector3(bola.x - pie.x, 0.0, bola.z - pie.z)
+		# gira sobre la bola del pie, con la rodilla hacia donde apunta la puntera
+		pie_clava[sd] = [Vector3(c[0].x - punta.x, y if agarra else pie.y, c[0].z - punta.z), c[1], punta.normalized()]
 
 ## Pie que sostiene todo el cuerpo (lado -> altura del suelo): la suela toca de verdad; si la rodilla se dobla, cede la pierna y no se levanta el pie.
 var pie_pisa := {}
@@ -2055,6 +2063,7 @@ func _clava_pies(dt: float) -> void:
 		var c: Array = _clavo.get(sd, [Vector3.ZERO, 0.0])
 		if pie_clava.has(sd): c = [pie_clava[sd][0], pie_clava[sd][1]]
 		elif c[1] > 0.0: c[1] = move_toward(float(c[1]), 0.0, dt / 0.1)
+		var hacia: Vector3 = pie_clava[sd][2] if pie_clava.has(sd) and pie_clava[sd].size() > 2 else Vector3.ZERO
 		_clavo[sd] = c
 		if float(c[1]) <= 0.0: continue
 		var fi := skeleton.find_bone("foot_" + sd)
@@ -2064,6 +2073,9 @@ func _clava_pies(dt: float) -> void:
 		var rod := skeleton.get_bone_global_pose(skeleton.find_bone("calf_" + sd)).origin
 		var fuera := rod - (cad + pie.origin) * 0.5
 		var fin := pie.origin.lerp(meta, c[1])
+		if hacia != Vector3.ZERO:
+			fuera = (skeleton.global_transform.affine_inverse().basis * hacia).normalized() * maxf(fuera.length(), 0.05)
+			rod = (cad + fin) * 0.5 + fuera
 		choque._ik("thigh_" + sd, "calf_" + sd, "foot_" + sd, fin, _dobla_bien(rod, fuera.normalized() if fuera.length() > 0.02 else pie.basis.y.normalized(), cad, fin))
 		skeleton.set_bone_global_pose(fi, Transform3D(pie.basis, skeleton.get_bone_global_pose(fi).origin))
 	pie_clava.clear()
