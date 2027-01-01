@@ -42,6 +42,7 @@ const LISTA := {
 	"webster_rudi_ro_2piru5": [["trota", [F, G, G, G]], ["ro", [B, G, G, G, G, G]]],
 	"webster_ro_doble_back": [["trota", [F]], ["ro", [B, B]]],
 	"piru_st_back_st_doble_piru": [["ro", [B, G, G]], ["st", [B]], ["st", [B, G, G, G, G]]],
+	"doble_piru_st_cork_medio_ro_triple": [["ro", [B, G, G, G, G]], ["st", "cork_medio"], ["ro", [B, G, G, G, G, G, G]]],
 	"doble_piru_st_piru_34_triple": [["ro", [B, G, G, G, G]], ["st", [B, G, G, G]], ["ro", [B, G, G, G, G, G, G]]],
 }
 
@@ -92,11 +93,27 @@ func _va(x: int) -> void:
 	_fase = ["entra", "rueda", "vuela", "cola"][x]
 	_t = 0
 
+## Segundos de vuelo que pide cada truco, según sus medios tirabuzones: lo justo para acabar el giro y pisar, sin quedarse flotando.
+## (Decisión de Sebastián: «sube mucho y hay mucha caída». Aquí se baja el impulso al despegar; en el juego lo lleva el control.)
+const VUELO := {0: 0.58, 1: 0.60, 2: 0.65, 3: 0.70, 4: 0.76, 5: 0.79, 6: 0.82}
+func _ajusta_vuelo(truco: Variant) -> void:
+	var medios := 0
+	if truco is Array:
+		if (truco as Array).size() > 1 and truco[1] in [B, F]: return          # los dobles necesitan todo el vuelo
+		if truco[0] == L: medios = 1
+		for z in range(1, (truco as Array).size()): medios += 1
+	elif truco == "cork_medio": medios = 3
+	elif truco in ["cork", "chutada"]: medios = 2
+	else: return
+	pl.velocity.y = minf(pl.velocity.y, pl.t.gravity * float(VUELO[mini(medios, 6)]) * 0.5)
+
 func _pide(i: InputIntent, truco: Variant) -> void:
 	if truco is String:
+		if pl.state == S.SKILL:
+			pl.one_foot_side = lado                     # el juego alterna la pierna y el cork saldría al otro lado: en un combo, siempre el mismo
 		match truco:
 			"cork": i.pattern_request({"id": "cork", "twist": 1, "loops": 1}) if i.has_method("pattern_request") else pl._apply_pattern({"id": "cork", "twist": lado, "loops": 1})
-			"doble_cork", "triple_cork": pl._apply_pattern({"id": "cork", "twist": lado, "loops": 1})
+			"doble_cork", "triple_cork", "cork_medio": pl._apply_pattern({"id": "cork", "twist": lado, "loops": 1})
 			"chutada": pl._apply_pattern({"id": "chutada", "side": lado})
 	else:
 		i.jump_pressed = true
@@ -179,6 +196,9 @@ func mando(i: InputIntent) -> void:
 			var desde := 1 if truco is Array else 0
 			if pl.state == S.AIR:
 				_aire += 1
+				if _aire == 1: _ajusta_vuelo(truco)
+				if _aire == 6 and truco is String and truco == "cork_medio":
+					pl.tricks.add_twist_halves(1, signf(pl.tricks.rate.twist) if pl.tricks.rate.twist != 0.0 else float(lado))
 				var q := _aire - 4
 				if q >= 0 and q % 6 == 0 and q / 6 + desde < gs.size():
 					i.flick = _esp(gs[q / 6 + desde])

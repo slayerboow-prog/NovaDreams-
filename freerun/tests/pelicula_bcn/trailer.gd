@@ -361,7 +361,7 @@ const PLANOS := {
 	"k_rav": ["centro", "_combo", ["webster_rudi_ro_2piru5", [-366.94, 255.1, 0.5, -0.866], "combo", {}]],
 	"k_bat": ["eix", "_combo", ["cork_in_back_ro_doble_piru", [-12.76, -316.47, -0.966, 0.259], "combo2", {}]],
 	"k_ram": ["centro", "_combo", ["webster_ro_doble_back", [-88.8, 472, 0, -1], "heroica", {}]],
-	"k_sag": ["sagrada_f", "_combo", ["doble_piru_st_piru_34_triple", [2.0, 38.2, 1, 0], "combo", {}]],
+	"k_sag": ["sagrada_f", "_combo", ["doble_piru_st_cork_medio_ro_triple", [2.0, 38.2, 1, 0], "combo", {}]],
 	"k_arc": ["arc", "_combo", ["piru_st_back_st_doble_piru", [-53.7, -23.0, 0, 1], "grua", {"mano": -1}]],
 	"k_for": ["forum", "_combo", ["doble_cork_34_chutada", [290.0, 79.5, 0.866, 0.5], "lejana", {}]],
 	"k_cat": ["centro", "_combo", ["rudi_back", [329.2, 88.2, 0.966, 0.259], "combo2", {}]],

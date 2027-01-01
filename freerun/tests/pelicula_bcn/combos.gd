@@ -28,6 +28,24 @@ func _mira_giro() -> void:
 		if absf(_tw) > 1.0: _giros += "%s%.1f " % ["+" if _tw > 0 else "-", absf(_tw) / TAU]
 		elif absf(_ro) > 3.0: _giros += "L%s " % ("+" if _ro > 0 else "-")
 		_tw = 0.0; _ro = 0.0
+# altura y caída de cada truco: [s de vuelo, m que suben los pies, s cayendo con el giro ya acabado]
+var _alturas := ""
+var _v0 := 0.0
+var _y0 := 0.0
+var _ymax := 0.0
+var _gira_fin := 0.0
+var _en := false
+func _mira_altura() -> void:
+	if pl.state == S.AIR:
+		if not _en:
+			_en = true; _v0 = 0.0; _y0 = pl.global_position.y; _ymax = _y0; _gira_fin = 0.0
+		_v0 += 1.0 / 60.0
+		_ymax = maxf(_ymax, pl.global_position.y)
+		if pl.tricks.active and not pl.tricks.all_settled(): _gira_fin = _v0
+	elif _en:
+		_en = false
+		if _v0 > 0.3: _alturas += "[%.2f s · sube %.2f m · sobra %.2f s] " % [_v0, _ymax - _y0, _v0 - _gira_fin]
+
 func _sentido_ok() -> String:
 	var mas := _giros.contains("+")
 	var menos := _giros.contains("-")
@@ -78,7 +96,7 @@ func _ready() -> void:
 		var xmax := -99.0
 		for f in 900:
 			await get_tree().physics_frame
-			_mira_giro()
+			_mira_giro(); _mira_altura()
 			var xx := (pl.global_position - sitio).dot(dir)
 			xmax = maxf(xmax, xx)
 			atras = maxf(atras, xmax - xx)
@@ -88,6 +106,7 @@ func _ready() -> void:
 				p0 = q
 			if _c.fin: break
 		print("COMBO %-26s %s caídas %d  %s" % [id, "TODOS" if _c.fin and _c.hechos >= (COMBOS[id] as Array).size() else "a medias (%d de %d)" % [_c.hechos, (COMBOS[id] as Array).size()], _caidas, _nombres.filter(func(x: String) -> bool: return x != "Perfect Bonus" and not x.contains(":"))])
+		print("    ALTURAS ", _alturas); _alturas = ""
 		print("    SENTIDO %s · retrocede %.2f m" % [_sentido_ok(), atras])
 		if solo != "": print("  ", vel)
 	for id: String in CombosReales.DESDE:
@@ -114,7 +133,7 @@ func _ready() -> void:
 		_giros = ""
 		for f in 1100:
 			await get_tree().physics_frame
-			_mira_giro()
+			_mira_giro(); _mira_altura()
 			if c.fin: break
 		print("COMBO %-30s %s caídas %d  %s" % [id, "TODOS" if c.fin and c.hechos > (CombosReales.DESDE[id][2] as Array).size() else "a medias (%d)" % c.hechos, _caidas, _nombres.filter(func(x: String) -> bool: return x != "Perfect Bonus" and not x.contains(":"))])
 		print("    SENTIDO ", _sentido_ok())
