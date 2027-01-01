@@ -345,7 +345,7 @@ const PLANOS := {
 	"z_sagrada": ["sagrada_f", "_calle", ["", "ro_ff_doble", "lejana", {"sitio": [2.0, 38.2, 1, 0], "guarda": false, "espera": ["Round-off"]}]],
 	"z_arc": ["arc", "_calle", ["", "ro_tirabuzon", "grua", {"sitio": [-53.7, -23.0, 0, 1], "guarda": false, "espera": ["Round-off"]}]],
 	"z_forum": ["forum", "_calle", ["", "ro_plancha", "lejana", {"sitio": [290.0, 79.5, 0.866, 0.5], "guarda": false, "espera": ["Round-off"]}]],
-	"v_salto": ["?", "_salto", ["azoteas_centro", [], true, 0, "lado", {"lado": 1.0, "pov": true, "desde": "s1-1.3", "hasta": "c1+0.9", "espera": []}]],
+	"v_salto": ["?", "_salto", ["azoteas_centro", [], true, 0, "lado", {"lado": 1.0, "pov": true, "desde": "s1-1.0", "hasta": "c1+0.55", "espera": []}]],
 	"v_moto": ["?", "_gran", ["kong_moto_espanya", [{"t": 0.0, "az": 90.0}, {"t": "fin", "az": 90.0}], {"lado": 1.0, "pov": true, "guarda": false, "desde": "s1-0.8", "hasta": "c1+0.6", "limpia": true}]],
 	"v_pared": ["?", "_gran", ["walljump_catedral", [{"t": 0.0, "az": 90.0}, {"t": "fin", "az": 90.0}], {"lado": 1.0, "pov": true, "guarda": false, "desde": "s1-0.9", "hasta": "c1+0.6", "limpia": true}]],
 	"v_barras": ["?", "_gran", ["cadena", [{"t": 0.0, "az": 90.0}, {"t": "fin", "az": 90.0}], {"lado": 1.0, "pov": true, "guarda": false, "desde": 0.6, "hasta": 4.2, "limpia": true, "mobiliario": true}]],
@@ -365,7 +365,7 @@ const PLANOS := {
 	"k_arc": ["arc", "_combo", ["piru_st_back_st_doble_piru", [-53.7, -23.0, 0, 1], "grua", {}]],
 	"k_for": ["forum", "_combo", ["doble_cork_34_chutada", [290.0, 79.5, 0.866, 0.5], "lejana", {}]],
 	"k_cat": ["centro", "_combo", ["rudi_back", [329.2, 88.2, 0.966, 0.259], "combo2", {}]],
-	"q_pared": ["?", "_arranca", ["pared_2piru_st_piru_34_triple", [{"t": 0.0, "az": 50.0, "d": 4.8, "h": 0.3, "mh": 1.2, "fov": 50.0, "sy": 0.5}, {"t": "fin-3.4", "az": 78.0, "d": 4.4, "h": 0.25, "mh": 1.25, "fov": 50.0, "sy": 0.5}, {"t": "fin", "az": 112.0, "d": 5.0, "h": 0.7, "mh": 1.15, "fov": 48.0, "sy": 0.5}], {"lado": -1.0}]],
+	"q_pared": ["?", "_arranca", ["pared_2piru_st_piru_34_triple", [{"t": 0.0, "az": 50.0, "d": 4.8, "h": 0.3, "mh": 1.2, "fov": 50.0, "sy": 0.5}, {"t": "fin-3.4", "az": 78.0, "d": 4.4, "h": 0.25, "mh": 1.25, "fov": 50.0, "sy": 0.5}, {"t": "fin", "az": 88.0, "d": 3.6, "h": 0.45, "mh": 1.15, "fov": 52.0, "sy": 0.5}], {"lado": -1.0}]],
 	"q_barra2": ["?", "_arranca", ["barra_doble_back", [{"t": 0.0, "az": 118.0, "d": 6.2, "h": 0.9, "mh": 0.9, "fov": 46.0, "sy": 1.0}, {"t": "fin-3.0", "az": 92.0, "d": 5.6, "h": 0.3, "mh": 1.0, "fov": 46.0, "sy": 1.0}, {"t": "fin", "az": 58.0, "d": 5.2, "h": 0.5, "mh": 1.1, "fov": 46.0, "sy": 1.0}], {"lado": 1.0, "desde": "fin-4.2"}]],
 	"q_barra3": ["?", "_arranca", ["barra_2piru_st_2piru_34_side", [{"t": 0.0, "az": 118.0, "d": 6.2, "h": 0.9, "mh": 0.9, "fov": 46.0, "sy": 1.0}, {"t": "fin-3.0", "az": 92.0, "d": 5.6, "h": 0.3, "mh": 1.0, "fov": 46.0, "sy": 1.0}, {"t": "fin", "az": 58.0, "d": 5.2, "h": 0.5, "mh": 1.1, "fov": 46.0, "sy": 1.0}], {"lado": 1.0, "desde": "fin-6.4"}]],
 	"q_kong": ["?", "_arranca", ["kong_in_piru", "combo", {"lado": 1.0}]],
@@ -1158,16 +1158,16 @@ func _subjetiva() -> Array:
 		add_child(_pov_cam)
 	Replay._pov(_pov_cam, game.camera.rig)
 	var g := _pov_cam.global_transform
-	var rel := g.origin - pl.global_position
+	var rel := g.origin - pl.global_position + pl.velocity / 60.0       # el cuerpo se dibuja un fotograma más tarde: se adelanta lo que va a correr
 	var q := g.basis.get_rotation_quaternion()
 	if _pov_q == Quaternion.IDENTITY:
 		_pov_q = q
 		_pov_p = rel
 	_pov_q = _pov_q.slerp(q, 0.3)
-	_pov_p = _pov_p.lerp(rel, 0.45)
-	ojo.near = 0.06
+	_pov_p = rel
+	ojo.near = 0.1                                   # por delante de la cara y el pelo; las manos quedan más lejos
 	var b := Basis(_pov_q)
-	return [pl.global_position + _pov_p, pl.global_position + _pov_p - b.z * 4.0, 92.0, b.y]
+	return [pl.global_position + _pov_p - b.z * 0.15, pl.global_position + _pov_p - b.z * 4.0, 88.0, b.y]
 var _pov_cam: Camera3D = null
 
 ## Cada clave: {t, az (grados: 0 delante · 90 del lado libre, con el monumento detrás · 180 detrás), d, h, mh, ad, la, fov, sy}
@@ -1888,7 +1888,10 @@ func _luz() -> void:
 	e.fog_light_color = Color(0.86, 0.72, 0.62)
 	e.fog_density = 0.0016
 	e.fog_sun_scatter = 0.45
-	e.glow_intensity = 0.42
+	e.glow_intensity = 0.14                         # el halo del cielo se comía al atleta cuando la cámara mira hacia el sol
+	e.glow_bloom = 0.0
+	e.glow_hdr_threshold = 1.6
+	e.background_energy_multiplier = 0.52          # cielo con color, no quemado
 	e.adjustment_enabled = true
 	e.adjustment_contrast = 1.07
 	e.adjustment_saturation = 1.12
