@@ -7,7 +7,7 @@ void fragment() {
 	float vida = COLOR.a;
 	float hilo = smoothstep(0.42, 0.0, c);
 	float halo = pow(max(1.0 - c, 0.0), 1.8);
-	vec3 oro = vec3(1.0, 0.70, 0.20) * halo * 2.6 + vec3(1.0, 0.95, 0.80) * hilo * 3.2;
+	vec3 oro = vec3(0.85, 0.38, 0.05) * halo * 2.6 + vec3(1.0, 0.64, 0.24) * hilo * 3.2;
 	float borde = smoothstep(0.25, 0.6, c) * smoothstep(1.0, 0.72, c);
 	vec3 negro = vec3(0.004, 0.0, 0.008) + vec3(0.55, 0.10, 1.0) * borde * 1.7;
 	ALBEDO = mix(oro, negro, oscura);

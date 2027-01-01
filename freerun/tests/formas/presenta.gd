@@ -7,8 +7,8 @@ const BASE := 1.3
 const DOM := 5.0
 const FIN := 9.0
 ## t, azimut, distancia, altura de la cámara, altura a la que mira, campo de visión
-const CAM := [[0.0, 30.0, 2.9, 1.00, 1.02, 40.0], [1.6, 17.0, 2.50, 0.58, 0.98, 48.0], [3.4, -15.0, 2.30, 0.60, 1.00, 49.0], [5.1, 4.0, 2.55, 0.42, 1.03, 50.0], [7.0, 20.0, 2.25, 0.50, 1.05, 51.0], [9.2, 33.0, 2.50, 0.42, 1.10, 51.0]]
-const CAM_N := [[0.0, -26.0, 2.9, 0.95, 1.05, 42.0], [1.6, -10.0, 2.6, 0.55, 1.15, 48.0], [3.6, 16.0, 2.55, 0.50, 1.38, 52.0], [6.0, -8.0, 2.35, 0.62, 1.38, 52.0], [9.2, -28.0, 2.60, 0.50, 1.40, 52.0]]
+const CAM := [[0.0, 30.0, 2.9, 1.00, 1.02, 40.0], [1.6, 17.0, 2.50, 0.58, 0.98, 48.0], [3.4, -15.0, 2.30, 0.60, 1.00, 49.0], [5.1, 4.0, 2.40, 0.30, 1.02, 52.0], [7.0, 18.0, 1.95, 0.16, 1.08, 62.0], [9.2, 30.0, 2.05, 0.16, 1.12, 62.0]]
+const CAM_N := [[0.0, -26.0, 2.9, 0.95, 1.05, 42.0], [1.6, -10.0, 2.6, 0.75, 1.20, 46.0], [3.4, 2.0, 1.45, 1.92, 1.98, 42.0], [4.8, 8.0, 1.40, 1.95, 2.00, 42.0], [6.8, -4.0, 2.05, 0.95, 1.46, 58.0], [9.2, -24.0, 2.15, 0.75, 1.47, 58.0]]
 func _ready() -> void:
 	SaveData.reset_progress_for_tests()
 	for a in OS.get_cmdline_user_args():
@@ -19,6 +19,7 @@ func _ready() -> void:
 			"forma": forma = int(p[1])
 			"sebas": HumanModel.modelo = HumanModel.SEBAS
 	DirAccess.make_dir_recursive_absolute(out)
+	get_viewport().msaa_3d = Viewport.MSAA_4X
 	RenderingServer.render_loop_enabled = false            # solo se dibuja lo que se guarda: necesita --fixed-fps
 	var game: Node = load("res://scenes/main.tscn").instantiate(); add_child(game)
 	for i in 80: await get_tree().process_frame

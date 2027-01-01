@@ -56,7 +56,11 @@ func _process(dt: float) -> void:
 		var ip := int(_b.pelvis)
 		var gp := sk.get_bone_global_pose(ip)
 		gp.origin.y += (0.46 + 0.035 * sin(_t * 1.3)) * nova * w
+		gp.basis = Basis(Vector3.UP, 0.26 * nova * w) * Basis(Vector3.BACK, 0.10 * nova * w) * gp.basis       # la cadera gira a un lado…
 		sk.set_bone_global_pose(ip, gp)
+		for q: Array in [["spine_01", -0.13, -0.06], ["spine_02", -0.13, -0.06], ["spine_03", -0.10, -0.04]]:       # …y el pecho al contrario: el cuerpo hace una S
+			_gira(sk, q[0], Vector3.UP, q[1] * nova * w)
+			_gira(sk, q[0], Vector3.BACK, q[2] * nova * w)
 	# en el espacio del esqueleto: +X izquierda, +Y arriba, +Z delante
 	_gira(sk, "spine_02", Vector3.RIGHT, (-0.07 - 0.015 * res + 0.06 * oscura) * w)
 	_gira(sk, "spine_03", Vector3.RIGHT, (-0.08 + 0.05 * oscura) * w)
@@ -64,13 +68,13 @@ func _process(dt: float) -> void:
 		var s := 1.0 if l == "l" else -1.0
 		var ad := 0.10 if l == "l" else -0.04                   # un pie algo por delante del otro
 		var suelo := sk.get_bone_global_pose(int(_b["foot_" + l]))
-		_apunta(sk, "thigh_" + l, "calf_" + l, Vector3(0.19 * s, -1.0, 0.12 + ad).lerp(Vector3(-0.055 * s, -1.0, 0.10 + ad * 2.2), nova), w)
-		_apunta(sk, "calf_" + l, "foot_" + l, Vector3(0.15 * s, -1.0, -0.10 + ad).lerp(Vector3(-0.05 * s, -1.0, -0.20 - ad * 1.5), nova), w)
+		_apunta(sk, "thigh_" + l, "calf_" + l, Vector3(0.19 * s, -1.0, 0.12 + ad).lerp(Vector3(0.07, -1.0, 0.30) if s > 0.0 else Vector3(-0.07, -1.0, 0.0), nova), w)
+		_apunta(sk, "calf_" + l, "foot_" + l, Vector3(0.15 * s, -1.0, -0.10 + ad).lerp(Vector3(0.0, -1.0, -0.36) if s > 0.0 else Vector3(0.0, -1.0, -0.24), nova), w)
 		var f := sk.get_bone_global_pose(int(_b["foot_" + l]))
-		f.basis = Basis(Vector3.RIGHT, 0.95 * nova * w) * Basis(Vector3.UP, 0.22 * s * w * (1.0 - nova)) * suelo.basis      # al levitar, los pies en punta
+		f.basis = Basis(Vector3.RIGHT, 1.10 * nova * w) * Basis(Vector3.UP, 0.22 * s * w * (1.0 - nova)) * suelo.basis      # al levitar, los pies en punta
 		sk.set_bone_global_pose(int(_b["foot_" + l]), f)
-		_apunta(sk, "upperarm_" + l, "lowerarm_" + l, Vector3((0.62 + 0.02 * res) * s, -1.0, -0.10).lerp(Vector3((1.0 + 0.03 * res) * s, -0.78, -0.05), nova), w)
-		_apunta(sk, "lowerarm_" + l, "hand_" + l, Vector3(0.42 * s, -1.0, 0.52 + 0.03 * res).lerp(Vector3(0.95 * s, -0.16 + 0.03 * res, 0.62), nova), w)
+		_apunta(sk, "upperarm_" + l, "lowerarm_" + l, Vector3((0.62 + 0.02 * res) * s, -1.0, -0.10).lerp(Vector3((0.72 + 0.03 * res) * s, -1.0, -0.06) if s > 0.0 else Vector3(-0.92, -0.86, 0.02), nova), w)
+		_apunta(sk, "lowerarm_" + l, "hand_" + l, Vector3(0.42 * s, -1.0, 0.52 + 0.03 * res).lerp(Vector3(0.95, -0.34 + 0.03 * res, 0.58) if s > 0.0 else Vector3(-1.0, 0.02 + 0.03 * res, 0.52), nova), w)
 		_apunta(sk, "hand_" + l, "middle_01_" + l, Vector3(0.34 * s, -1.0, 0.62).lerp(Vector3(1.0 * s, 0.02, 0.55), nova), w * 0.8)
 		if nova > 0.001: _palma(sk, l, s)
 		var nud := (sk.get_bone_global_pose(int(_b["pinky_01_" + l])).origin - sk.get_bone_global_pose(int(_b["index_01_" + l])).origin).normalized()
@@ -82,5 +86,5 @@ func _process(dt: float) -> void:
 					_gira(sk, "%s_0%d_%s" % [d, q + 1, l], nud, c * s * w)
 			n += 1
 	_gira(sk, "neck_01", Vector3.RIGHT, lerpf(-0.06, 0.05, oscura) * w)
-	_gira(sk, "Head", Vector3.RIGHT, lerpf(-0.14, 0.10, oscura) * w)
+	_gira(sk, "Head", Vector3.RIGHT, lerpf(lerpf(-0.14, 0.10, oscura), 0.06, nova) * w)
 	_gira(sk, "Head", Vector3.UP, lerpf(-0.25, -0.20, oscura) * w)

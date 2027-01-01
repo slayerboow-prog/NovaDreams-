@@ -26,7 +26,7 @@ void fragment() {
 	float b = texture(ruido, vec2(w.x - w.z, w.y * 0.6) * 4.7 + vec2(0.3, -TIME * 1.5)).r;
 	float f = smoothstep(0.50, 0.78, a * 0.62 + b * 0.38);
 	float suave = smoothstep(0.0, 0.42, ca) * (1.0 - 0.96 * smoothstep(0.45, 0.95, ca));
-	vec3 c = mix(mix(vec3(1.0, 0.40, 0.05), vec3(1.0, 0.82, 0.45), f), mix(vec3(0.36, 0.04, 0.95), vec3(0.80, 0.42, 1.0), f), oscura);
+	vec3 c = mix(mix(vec3(0.80, 0.27, 0.022), vec3(1.0, 0.58, 0.17), f), mix(vec3(0.36, 0.04, 0.95), vec3(0.80, 0.42, 1.0), f), oscura);
 	ALBEDO = c * f * suave * fuerza * mix(0.95, 1.05, oscura) * mix(1.0, 1.7, pies) * mix(1.0, 3.2, manos * mano_v);
 	ALPHA = 1.0;
 }

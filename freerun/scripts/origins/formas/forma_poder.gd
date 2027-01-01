@@ -13,11 +13,13 @@ const TRAMOS := [["pelvis", "spine_02"], ["spine_02", "neck_01"], ["neck_01", "H
 	["upperarm_r", "lowerarm_r"], ["lowerarm_r", "hand_r"], ["thigh_l", "calf_l"], ["calf_l", "foot_l"], ["thigh_r", "calf_r"], ["calf_r", "foot_r"]]
 const DIR := "res://shaders/formas/"
 const RASTRO := 0.62                       # s que dura el rastro de los ojos
-const ORO := Color(1.0, 0.62, 0.17)
+const ORO := Color(0.95, 0.52, 0.13)      # oro oscuro
 const VIOLETA := Color(0.56, 0.13, 1.0)
 const HIST := 12                           # puntos del pasado del cuerpo que siguen las cintas
 const HIST_S := 0.045                      # s entre punto y punto
 
+## Cuánto se ve cada capa de fuera en el modo dominado: [llama, hilos pegados, hilos medios, hilos lejanos]
+const FUERA := {1: [0.26, 0.20, 0.20, 0.16], 2: [1.1, 0.16, 0.24, 0.20], 3: [0.40, 0.14, 0.18, 0.15]}
 static var _ruido_t: ImageTexture
 var rig: BodyRig
 var sk: Skeleton3D
@@ -30,8 +32,12 @@ var dura := 0.55                           # lo que tarda en cubrirlo
 var _mats: Array[ShaderMaterial] = []
 var _mallas: Array[MeshInstance3D] = []
 var _llamas: Array[ShaderMaterial] = []
-var _cuerpo: MeshInstance3D                # la figura de energía del modo dominado: sin ropa ni rostro
+var _cuerpo: MeshInstance3D                # el personaje hecho de energía (modo dominado y súper nova)
+var _cabeza: MeshInstance3D                # la cabeza especial de la súper nova: máscara y plumas
 var _em: ShaderMaterial
+var _tz: ShaderMaterial                    # trazos colocados sobre la anatomía
+var _nada: ShaderMaterial
+var _lm: ShaderMaterial                    # láminas de la cabeza (solo súper nova)
 var _tapados: Array = []                   # [malla, si se veía] mientras la figura la sustituye
 var _brote := 9.0
 var _logos: Array = []                     # de cada logo: {cpu, base: Transform en spine_03, pts}
@@ -123,7 +129,7 @@ func _ready() -> void:
 		if n in ["camiseta", "pantalon"]: _lee_prenda(mi, m)
 	_monta_cuerpo()
 	_motas = _nube(620, 1.35, "mota", 0.024)
-	_chispas = _nube(240, 0.7, "chispa", 0.016)
+	_chispas = _nube(320, 0.8, "chispa", 0.013)
 	_jirones = _nube(240, 1.15, "jiron", 0.30)
 	_luz = OmniLight3D.new()
 	_luz.omni_range = 5.5
@@ -183,11 +189,26 @@ func _monta_cuerpo() -> void:
 	_cuerpo.skeleton = piel.skeleton
 	_em = _mat("energia")
 	_em.set_shader_parameter("ruido", ruido())
-	_cuerpo.material_override = _em
+	_cuerpo.set_surface_override_material(0, _em)
+	_tz = _mat("trazo"); _tz.set_shader_parameter("ruido", ruido())
+	_cuerpo.set_surface_override_material(1, _tz)
+	_cuerpo.set_surface_override_material(2, _em)
+	_lm = _mat("lamina"); _lm.set_shader_parameter("ruido", ruido())
+	_cabeza = _cuerpo.duplicate() as MeshInstance3D
+	_cabeza.name = "CabezaNova"
+	_cabeza.mesh = load(ruta.replace("cuerpo.res", "cabeza_nova.res"))
+	piel.get_parent().add_child(_cabeza)
+	_cabeza.skeleton = piel.skeleton
+	_cabeza.set_surface_override_material(0, _em)
+	_cabeza.set_surface_override_material(1, _lm)
+	_nada = _mat("nada")
+	# por fuera: llamas pegadas a la silueta y tres marañas de hilos sueltos, cada una más lejos del cuerpo
 	var ant := _em
-	for g: float in [0.030, 0.085]:
-		var l := _mat("llama")
-		l.set_shader_parameter("ruido", ruido()); l.set_shader_parameter("grosor", g)
+	for q: Array in [["llama", 0.045, 0.0], ["hebras", 0.016, 0.0], ["hebras", 0.040, 0.37], ["hebras", 0.075, 0.71]]:
+		var l := _mat(q[0])
+		l.set_shader_parameter("ruido", ruido())
+		l.set_shader_parameter("grosor" if q[0] == "llama" else "alto", q[1])
+		l.set_shader_parameter("capa", q[2])
 		_llamas.append(l)
 		ant.next_pass = l
 		ant = l
@@ -196,13 +217,15 @@ func _monta_cuerpo() -> void:
 func _sustituye(si: bool) -> void:
 	if _cuerpo == null or _cuerpo.visible == si: return
 	_cuerpo.visible = si
+	_cabeza.visible = si and forma == NOVA
+	_cuerpo.set_surface_override_material(2, _nada if forma == NOVA else _em)      # en la súper nova la cabeza es otra
 	if si:
 		_brote = 0.0
 		for n: Node in sk.get_children():                       # la boca cuelga de su propio nudo
-			if n is Node3D and n != _cuerpo and not (n is MeshInstance3D):
+			if n is Node3D and not (n is MeshInstance3D):
 				_tapados.append([n, (n as Node3D).visible]); (n as Node3D).visible = false
 		for mi: MeshInstance3D in sk.find_children("*", "MeshInstance3D", true, false):
-			if mi != _cuerpo:
+			if mi != _cuerpo and mi != _cabeza and not (String(mi.name) == "pelo" and forma != NOVA):      # su pelo se queda, encendido
 				_tapados.append([mi, mi.visible]); mi.visible = false
 	else:
 		for q: Array in _tapados:
@@ -211,7 +234,7 @@ func _sustituye(si: bool) -> void:
 
 func _exit_tree() -> void:
 	_sustituye(false)
-	if is_instance_valid(_cuerpo): _cuerpo.queue_free()
+	if is_instance_valid(_cuerpo): _cuerpo.queue_free(); _cabeza.queue_free()
 
 ## Lo que la prenda ya tiene: logo, dónde va y costuras. Se lee de su propio material, así vale para la que lleve puesta.
 func _lee_prenda(mi: MeshInstance3D, m: ShaderMaterial) -> void:
@@ -410,7 +433,10 @@ func transforma(cual: int, dominado := false) -> void:
 		m.set_shader_parameter("oscura", osc)
 	if _em != null:
 		_em.set_shader_parameter("oscura", osc); _em.set_shader_parameter("nova", nov)
-		for l in _llamas: l.set_shader_parameter("manos", nov)
+		_tz.set_shader_parameter("oscura", osc); _tz.set_shader_parameter("nova", nov)
+		_lm.set_shader_parameter("fuerza", nov)
+		for l in _llamas:
+			l.set_shader_parameter("manos", nov); l.set_shader_parameter("nova", nov)
 	_cm.set_shader_parameter("nova", nov); _am.set_shader_parameter("nova", nov)
 	for n: Node3D in [_motas, _chispas, _onda, _brillos[0], _brillos[1]]:
 		((n as GeometryInstance3D).material_override as ShaderMaterial).set_shader_parameter("tinte", col)
@@ -484,13 +510,14 @@ func _process(dt: float) -> void:
 	if _cuerpo != null and _cuerpo.visible:
 		_em.set_shader_parameter("brote", exp(-_brote * 3.2))
 		_em.set_shader_parameter("pulso", pulso)
+		_tz.set_shader_parameter("fuerza", k * ({1: 0.62, 2: 0.62, 3: 1.0}[forma] as float) * (1.0 + 1.2 * exp(-_brote * 2.5)))
 		_em.set_shader_parameter("pecho", pecho)
 		for l: String in ["l", "r"]:
 			var mu := _hueso("hand_" + l)
 			_em.set_shader_parameter("mano_" + l, mu + (mu - _hueso("lowerarm_" + l)).normalized() * 0.09)
 		for j in _llamas.size():
 			_llamas[j].set_shader_parameter("suelo_y", _piso.y if _piso_d < 1.6 else -99.0)
-			_llamas[j].set_shader_parameter("fuerza", k * (0.5 if forma == NOVA else 1.0) * (1.0 if j == 0 else 0.65) * (1.0 + 1.5 * exp(-_brote * 2.5)))
+			_llamas[j].set_shader_parameter("fuerza", k * (FUERA[forma][j] as float) * (1.0 + 1.5 * exp(-_brote * 2.5)))
 	for l: Dictionary in _logos:
 		var c := l.cpu as CPUParticles3D
 		c.global_transform = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("spine_03")) * (l.base as Transform3D)
@@ -563,7 +590,7 @@ func _alrededor(dt: float, pelvis: Vector3, cab: Vector3) -> void:
 	_cintas.global_position = pelvis
 	# cabeza
 	var nova := forma == NOVA
-	_cresta.visible = nova and dom > 0.3
+	_cresta.visible = false
 	_fuente.visible = nova and dom > 0.2 and _piso_d < 3.0
 	if nova:
 		var hb := sk.find_bone("Head")

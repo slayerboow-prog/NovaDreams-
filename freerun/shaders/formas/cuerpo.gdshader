@@ -65,7 +65,7 @@ void fragment() {
 	float mano = pieza == 0 ? max(smoothstep(0.20, 0.06, distance(w, mano_l)), smoothstep(0.20, 0.06, distance(w, mano_r))) : 0.0;
 	float bajo = pieza == 2 || pieza == 3 ? smoothstep(0.62, 0.95, mp.b) : 0.0;        // de la rodilla al pie, más encendido
 
-	vec3 oro = vec3(1.0, 0.50, 0.085), calido = vec3(1.0, 0.86, 0.52);
+	vec3 oro = vec3(0.84, 0.35, 0.036), calido = vec3(1.0, 0.64, 0.22);
 	vec3 violeta = vec3(0.50, 0.085, 1.0), lila = vec3(0.90, 0.62, 1.0);
 	vec3 c1 = mix(oro, violeta, oscura), c2 = mix(calido, lila, oscura);
 
@@ -99,7 +99,7 @@ void fragment() {
 		em += piel_m * (c1 * (0.20 + 0.45 * n1 + fr * 1.3) + c2 * (fr * 0.7 + hilo * 1.2));
 		al = max(al, piel_m * 0.85);
 	}
-	if (pieza == 5) { em = mix(vec3(4.2, 2.3, 0.45), vec3(2.4, 0.55, 4.6), oscura); al = 1.0; }
+	if (pieza == 5) { em = mix(vec3(3.6, 1.75, 0.28), vec3(2.4, 0.55, 4.6), oscura); al = 1.0; }
 
 	// ---------- DOMINADO ----------
 	float cab = smoothstep(0.34, 0.06, distance(w, cabeza));
@@ -134,6 +134,6 @@ void fragment() {
 	ALBEDO = mix(tela, vec3(0.0), paso);
 	ROUGHNESS = 0.8;
 	SPECULAR = 0.15 * (1.0 - paso);
-	EMISSION = mix(em, d, paso) + c2 * (quema * 2.6 + q2 * 2.0) + mix(vec3(1.0, 0.80, 0.45), vec3(0.72, 0.34, 1.0), oscura) * smoothstep(0.15, 0.5, dominado) * 2.4 * m;
+	EMISSION = mix(em, d, paso) + c2 * (quema * 2.6 + q2 * 2.0) + mix(vec3(1.0, 0.80, 0.45), vec3(0.72, 0.34, 1.0), oscura) * smoothstep(0.15, 0.5, dominado) * smoothstep(0.95, 0.55, dominado) * 2.4 * m;
 	ALPHA = m * max(mix(al, 1.0, paso), quema) * pelo;
 }

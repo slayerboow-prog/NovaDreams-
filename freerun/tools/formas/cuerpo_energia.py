@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""El cuerpo de las fusiones en modo dominado y de la súper nova: una figura atlética sin ropa ni rostro, esculpida aquí con piezas de músculo
-sobre el esqueleto del atleta (nada descargado).
+"""El cuerpo de las fusiones en modo dominado y de la súper nova: EL DEL PERSONAJE (sus propias mallas: camiseta, pantalón, zapatillas y piel),
+aligerado y con los datos para dibujar la energía. Aparte, la cabeza especial de la súper nova, esculpida aquí (máscara y plumas).
   python3 tools/formas/cuerpo_energia.py DIR_VOLCADO salida.bin      (DIR_VOLCADO = el de tests/formas/vuelca.gd)
   godot --headless res://tests/formas/cuece.tscn -- --bin=salida.bin --res=res://assets/formas/atleta/cuerpo.res
 Por vértice: posición, normal, pesos y seis datos para dibujar la energía: cuatro campos cuyas curvas de nivel recorren los músculos, la distancia al pecho y el surco."""
@@ -44,43 +44,10 @@ def cono(a, b, ra, rb, k=.02):
     t = np.clip(((x - a[0]) * u[0] + (y - a[1]) * u[1] + (z - a[2]) * u[2]) / L2, 0, 1)
     junta(s, (np.sqrt((x - a[0] - u[0] * t) ** 2 + (y - a[1] - u[1] * t) ** 2 + (z - a[2] - u[2] * t) ** 2) - (ra + (rb - ra) * t)).astype(np.float32), k)
 
-# ---------- tronco ----------
-elip((0, 1.40, -.006), (.172, .215, .108)); elip((0, 1.18, .004), (.138, .17, .088), .05); elip((0, 1.035, 0), (.140, .100, .092), .05)
-huso((.185, 1.53, -.030), (.085, 1.12, -.045), .074, .018, .45, .25, .30, .60)                                 # dorsal: la V de la espalda
-elip((.088, 1.462, .050), (.100, .082, .050), .02, gz=-.18, gy=.30)                                             # pectoral: placa en abanico del esternón al brazo
-for q0, q1, r in (((.014, 1.540, .074), (.225, 1.560, .034), .034), ((.014, 1.490, .088), (.225, 1.540, .036), .038), ((.016, 1.435, .088), (.222, 1.515, .034), .038)): huso(q0, q1, r, .016, .55, .4, .42, .62, (0, 0, 1))
-huso((.022, 1.402, .086), (.165, 1.440, .060), .026, .012, .7, .5, .45, .7, (0, 0, 1))                         # canto inferior del pectoral
-for y, rx, ry, rz, z in [(1.318, .038, .034, .026, .080), (1.250, .040, .034, .026, .079), (1.184, .039, .033, .025, .076)]: elip((.037, y, z), (rx, ry, rz), .007)
-huso((.034, 1.160, .074), (.022, 1.005, .078), .038, .012, .8, .5, .35, .55, (0, 0, 1))                         # abdomen bajo
-huso((.128, 1.315, .030), (.118, 1.060, .046), .044, .014, .4, .5, .55, .8, (0, 0, 1))                         # oblicuo
-huso((.150, 1.115, .030), (.040, .985, .076), .020, .010, .6, .5)                                              # la línea de la cadera
-for i in range(4): huso((.118 + .004 * i, 1.392 - .036 * i, .070 - .005 * i), (.166, 1.368 - .036 * i, .006), .019, .008, .35, .35)   # serrato
-cono((.030, 1.625, -.004), (.205, 1.565, -.002), .068, .062, .03); huso((.028, 1.70, -.014), (.215, 1.612, -.004), .050, .024, .7, .45, .35); huso((.046, 1.62, -.064), (.032, 1.28, -.090), .056, .016, .6, .25, .35, .55)   # trapecio
-elip((.120, 1.500, -.070), (.090, .080, .036), .028, gz=.5); huso((.075, 1.44, -.088), (.205, 1.51, -.045), .034, .020, .4, .4)      # escápula
-huso((.036, 1.36, -.086), (.038, 1.06, -.086), .030, .012, .5, .6)                                             # lumbares
-cono((0, 1.58, -.002), (0, 1.77, .028), .064, .058, .035); huso((.054, 1.752, .010), (.016, 1.610, .058), .017, .010, .6, .6)      # cuello
-huso((.016, 1.604, .062), (.205, 1.618, .034), .013, .010, .9, .8)                                             # clavícula
-elip((.076, 1.000, -.064), (.082, .088, .068), .014, gz=-.15)                                                  # glúteo
-# ---------- brazo (sigue a sus articulaciones) ----------
-ho, co, mu = H['upperarm_l'], H['lowerarm_l'], H['hand_l']; u = (co - ho) / np.linalg.norm(co - ho); ar = np.array([.74, .67, 0.])
-B = lambda t, n, z: ho + (co - ho) * t + ar * n + np.array([0, 0, z])
-cono((.155, 1.53, 0), ho, .078, .066, .03)                                                                      # el hombro, unido al tronco
-elip(B(.16, .016, 0), (.064, .104, .074), .012, gz=.74); huso(B(-.10, .020, .040), B(.56, .012, .026), .044, .009, .6, .2, .42); huso(B(-.10, .020, -.040), B(.54, .012, -.024), .043, .009, .6, .2, .42)   # deltoides, tres cabezas
-cono(B(0, 0, 0), B(1, 0, 0), .044, .039); huso(B(.24, .004, .034), B(1.00, .000, .022), .046, .010, .3, .18, .55); huso(B(.16, -.010, -.028), B(.96, .004, -.018), .052, .012, .45, .2, .45); huso(B(.30, -.030, -.006), B(.92, -.010, -.006), .034, .012, .3, .2, .45)     # bíceps y tríceps
-a = (mu - co) / np.linalg.norm(mu - co); la = np.cross(a, [0, 1, 0]); la /= np.linalg.norm(la); up = np.cross(la, a)
-F = lambda t, n, l: co + (mu - co) * t + up * n + la * l
-cono(F(0, 0, 0), F(1, 0, 0), .039, .027); huso(F(-.20, .012, -.014), F(.86, .008, -.006), .044, .014, .25, .2, .40); huso(F(-.10, -.012, .014), F(.86, -.008, .010), .043, .014, .3, .2, .38); huso(F(0, .006, .028), F(.78, .010, .016), .029, .009, .5, .3, .36)
-# ---------- pierna ----------
+cono((0, 1.60, -.004), (0, 1.79, .006), .054, .044, .035); huso((.050, 1.755, .006), (.016, 1.640, .050), .014, .010, .6, .6)      # cuello
 ca, ro, to, pu = H['thigh_l'], H['calf_l'], H['foot_l'], H['ball_l']
-T = lambda t, x, z: ca + (ro - ca) * t + np.array([x, 0, z]); G = lambda t, x, z: ro + (to - ro) * t + np.array([x, 0, z])
-cono(T(.02, -.012, 0), T(1, 0, 0), .082, .044, .035); huso(T(.02, .002, .056), T(.92, .000, .044), .060, .011, .5, .25, .42); huso(T(.06, .050, .014), T(.93, .032, .024), .060, .011, .5, .2, .44)
-huso(T(.40, -.032, .042), T(.99, -.030, .032), .044, .009, .2, .4, .74); huso(T(.04, .006, -.052), T(.97, .018, -.032), .062, .014, .55, .25, .40); huso(T(.08, -.034, -.046), T(.97, -.026, -.030), .052, .011, .5, .25, .42)
-huso(T(-.04, -.054, .004), T(.62, -.040, .000), .050, .016, .6, .2, .35); elip(ro + [0, .010, .040], (.029, .036, .021), .010)
-cono(G(0, 0, 0), G(1, 0, 0), .040, .029, .02); huso(G(.02, -.024, -.034), G(.66, -.014, -.030), .052, .009, .4, .2, .36); huso(G(.00, .024, -.032), G(.60, .010, -.030), .049, .009, .4, .2, .36)
-huso(G(.08, .012, .018), G(.84, -.006, .010), .029, .009, .5, .4, .35); huso(G(.06, .030, -.006), G(.80, .016, -.010), .028, .009, .5, .3, .35); huso(G(.50, 0, -.036), G(1.02, 0, -.034), .018, .010, .8, .9)
-elip(to + [.004, .004, .0], (.036, .032, .038), .012); huso(to + [0, -.040, -.036], pu + [.002, .016, .062], .050, .02, .75, .55, .45, .62, (0, 1, 0)); elip(pu + [0, .014, .030], (.044, .020, .055), .014)
-# ---------- cabeza: máscara lisa, con ceja y mentón apuntados ----------
-elip((0, 1.866, .030), (.079, .100, .100), .02); elip((0, 1.806, .068), (.064, .088, .068), .03); huso((0, 1.84, .120), (0, 1.716, .116), .036, .03, .8, .5, .4); huso((.014, 1.842, .130), (.076, 1.880, .064), .017, .008, .8, .5); huso((.070, 1.83, .030), (.022, 1.722, .105), .020, .012, .7, .7)
+# ---------- cabeza: máscara lisa, ovalada, que se afila hasta el mentón ----------
+elip((0, 1.880, .010), (.068, .092, .098), .02); elip((0, 1.840, .058), (.056, .100, .070), .03, gx=-.16); huso((0, 1.90, .092), (0, 1.705, .122), .046, .03, .95, .20, .25); huso((.044, 1.825, .030), (.008, 1.716, .108), .026, .025, .8, .4)
 
 D[:] = nd.gaussian_filter(D, .55)
 if len(sys.argv) > 3:                                     # vista de escultor: delante, lado y espalda en gris
@@ -95,86 +62,172 @@ if len(sys.argv) > 3:                                     # vista de escultor: d
     A = [vista(2, True), vista(0, True), np.fliplr(vista(2, False))]; h = max(a.shape[0] for a in A)
     im = Image.fromarray(np.concatenate(A, 1)); im.resize((im.width * 3, im.height * 3), Image.BICUBIC).save(sys.argv[3]); 
     if len(sys.argv) > 4: sys.exit()
-v, f, _, _ = measure.marching_cubes(D[max(np.searchsorted(X, 0) - 3, 0):], 0, spacing=(PASO,) * 3)
-V = v + [X[max(np.searchsorted(X, 0) - 3, 0)], y0, z0]
-# mitad izquierda + espejo
-def corta(V, F):
-    k = (V[F][:, :, 0] > -PASO * .6).all(1); return F[k]
-f = corta(V, f); V[:, 0] = np.where(V[:, 0] < PASO * .55, 0, V[:, 0]); us = np.unique(f); m = np.full(len(V), -1); m[us] = np.arange(len(us)); V = V[us]; f = m[f]
-n = len(V); esp = np.arange(n) + n; eje = V[:, 0] == 0; esp[eje] = np.where(eje)[0]
-V = np.concatenate([V, V * [-1, 1, 1]]); f = np.concatenate([f, esp[f][:, ::-1]]); us = np.unique(f); m = np.full(len(V), -1); m[us] = np.arange(len(us)); V = V[us]; f = m[f]
-f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2])]
-print('bruto', len(V), len(f))
-V, f = fs.simplify(V.astype(np.float32), f.astype(np.int32), target_count=30000); V = V.astype(float)
-# manos: las del atleta, con sus dedos
-pv = np.fromfile(SRC + 'piel_0.v', '<f4').reshape(-1, 3).astype(float); pi = np.fromfile(SRC + 'piel_0.i', '<i4').reshape(-1, 3)
-d = [(pv - H['hand_' + l]) @ ((H['hand_' + l] - H['lowerarm_' + l]) / np.linalg.norm(H['hand_' + l] - H['lowerarm_' + l])) for l in 'lr']
-en = ((d[0] > -.030) & (pv[:, 0] > .3)) | ((d[1] > -.030) & (pv[:, 0] < -.3)); hf = pi[en[pi].all(1)]
-g, inv = np.unique(np.round(pv, 5), axis=0, return_inverse=True); hf = inv.reshape(-1)[hf]; us = np.unique(hf); m = np.full(len(g), -1); m[us] = np.arange(len(us)); hv, hf = g[us], m[hf]
-hv, hf = fs.simplify(hv.astype(np.float32), hf.astype(np.int32), target_count=min(len(hf), 9000)); nb = len(V)
-cr = np.cross(V[f[:, 1]] - V[f[:, 0]], V[f[:, 2]] - V[f[:, 0]]); ce = V[f].mean(1); tr = (np.abs(ce[:, 0]) < .1) & (ce[:, 1] > 1.1) & (ce[:, 1] < 1.5)
-if np.sum(cr[tr][:, 2] * np.sign(ce[tr][:, 2])) < 0: f = f[:, ::-1]                 # todas las caras hacia fuera
-f = np.concatenate([f, hf[:, ::-1] + nb]); V = np.concatenate([V, hv.astype(float)])      # en Godot las caras van al revés
-# normales
+EN = J['enlaces']; ix = {h: i for i, h in enumerate(EN)}
 def normales(V, f):
     N = np.zeros_like(V); c = np.cross(V[f[:, 1]] - V[f[:, 0]], V[f[:, 2]] - V[f[:, 0]])
     for i in range(3): np.add.at(N, f[:, i], c)
     return N / np.maximum(np.linalg.norm(N, axis=1), 1e-12)[:, None]
-N = normales(V, f)
-# surco entre músculos: cuánto se hunde respecto a sus vecinos
-t = cKDTree(V); dd, ii = t.query(V, 14)
+def limpia(V, f):
+    us = np.unique(f); m = np.full(len(V), -1); m[us] = np.arange(len(us)); return V[us], m[f], us
+# ---------- el personaje: sus mallas, con menos triángulos pero con sus mismos huesos (también los de la tela) ----------
+lee = lambda m_, e_, t_, k_: np.fromfile(SRC + m_ + e_, t_).reshape(-1, k_)
+PZ = []; CAB = None
+for m_, tri in (('camiseta_0', 9000), ('pantalon_0', 9000), ('zapatillas_0', 5000), ('piel_0', 16000)):
+    v0 = lee(m_, '.v', '<f4', 3).astype(float); n0 = lee(m_, '.n', '<f4', 3).astype(float); i0 = lee(m_, '.i', '<i4', 3)[:, ::-1]; b0 = lee(m_, '.b', '<i4', 4); w0 = lee(m_, '.w', '<f4', 4)
+    g, inv = np.unique(np.round(v0, 5), axis=0, return_inverse=True); inv = inv.reshape(-1); F0 = inv[i0]; F0 = F0[(F0[:, 0] != F0[:, 1]) & (F0[:, 1] != F0[:, 2]) & (F0[:, 0] != F0[:, 2])]
+    trozos = [(F0, tri)]
+    if m_ == 'piel_0':
+        c_ = g[F0].mean(1); es_cab = (c_[:, 1] > 1.685) & (np.abs(c_[:, 0]) < .15); trozos = [(F0[~es_cab], 11000), (F0[es_cab], 5000)]
+    t0 = cKDTree(v0); dd, ii = t0.query(v0, 40); pe = np.exp(-(dd / .014) ** 2); hueco = (((v0[ii] * pe[..., None]).sum(1) / pe.sum(1)[:, None] - v0) * n0).sum(1); hueco = hueco[ii[:, :8]].mean(1)
+    for q_, (F1, k_) in enumerate(trozos):
+        V1, F1, _ = limpia(g, F1)
+        if len(F1) > k_: V1, F1 = fs.simplify(V1.astype(np.float32), F1.astype(np.int32), target_count=k_); V1 = V1.astype(float)
+        V1, F1, _ = limpia(V1, F1); _, ce = t0.query(V1); pieza = dict(V=V1, f=F1, N=normales(V1, F1), O=b0[ce], W=w0[ce], h=hueco[ce], mano=np.zeros(len(V1)))
+        if np.mean((pieza['N'] * n0[ce]).sum(1)) < 0: pieza['f'] = F1[:, ::-1]; pieza['N'] *= -1
+        h_ = pieza['h']; qs = np.percentile(h_, [5, 50, 80, 98.5]); pieza['h'] = np.where(h_ > qs[1], np.clip((h_ - qs[2]) / (qs[3] - qs[2]), 0, 1), np.clip((h_ - qs[1]) / (qs[1] - qs[0] + 1e-9), -1, 0))
+        if m_ == 'piel_0' and q_ == 0:
+            for l in 'lr': pieza['mano'] = np.maximum(pieza['mano'], np.clip(((V1 - H['hand_' + l]) @ ((H['hand_' + l] - H['lowerarm_' + l]) / np.linalg.norm(H['hand_' + l] - H['lowerarm_' + l])) + .01) / .03, 0, 1) * (V1[:, 0] * (1 if l == 'l' else -1) > 0))
+        if m_ == 'piel_0' and q_ == 1: CAB = pieza
+        else: PZ.append(pieza)
+def une(P):
+    n_ = np.cumsum([0] + [len(x['V']) for x in P]); return [np.concatenate([x[k] for x in P]) for k in ('V', 'N', 'O', 'W', 'h', 'mano')] + [np.concatenate([x['f'] + n_[i] for i, x in enumerate(P)])]
 Cc = np.concatenate([D[max(np.searchsorted(X, 0), 0) + 1:][::-1], D[max(np.searchsorted(X, 0), 0):]], 0); cx = len(D) - max(np.searchsorted(X, 0), 0) - 1
-def lap(sg): return Cc - nd.gaussian_filter(Cc, sg)
-q = np.stack([V[:, 0] / PASO + cx, (V[:, 1] - y0) / PASO, (V[:, 2] - z0) / PASO])
-surco = nd.map_coordinates(lap(1.5), q, order=1, mode='nearest') * 1.3 + nd.map_coordinates(lap(3.2), q, order=1, mode='nearest') * .55      # sobre la escultura, no sobre los triángulos
-es_mano = np.arange(len(V)) >= nb
-q = np.percentile(surco[~es_mano], [4, 50, 76, 99]); surco = np.where(surco > q[1], np.clip((surco - q[2]) / (q[3] - q[2]), 0, 1), np.clip((surco - q[1]) / (q[1] - q[0]), -1, 0)); surco[es_mano] = 0
-# pesos: los de la ropa y la piel del atleta; los huesos de la tela se suman al hueso del que cuelgan
-EN = J['enlaces']; pad = J['padres']
-def real(h):
-    while h.startswith('tela_') or h.startswith('hombro'): h = pad[h]
-    return h
-ix = {h: i for i, h in enumerate(EN)}; rem = np.array([ix[real(h)] for h in EN])
-PV, PB, PW = [], [], []
-for m_ in ('piel_0', 'camiseta_0', 'pantalon_0'):
-    q = np.fromfile(SRC + m_ + '.v', '<f4').reshape(-1, 3); b = np.fromfile(SRC + m_ + '.b', '<i4').reshape(-1, 4); w = np.fromfile(SRC + m_ + '.w', '<f4').reshape(-1, 4)
-    if m_ == 'camiseta_0': k = np.ones(len(q), bool)
-    else: k = np.ones(len(q), bool)
-    PV.append(q[k]); PB.append(rem[b[k]]); PW.append(w[k])
-PV, PB, PW = np.concatenate(PV), np.concatenate(PB), np.concatenate(PW)
-dd, ii = cKDTree(PV).query(V, 24); ww = 1 / (dd + .004) ** 2; M = np.zeros((len(V), len(EN)))
-for j in range(24):
-    for q in range(4): np.add.at(M, (np.arange(len(V)), PB[ii[:, j], q]), ww[:, j] * PW[ii[:, j], q])
-M /= M.sum(1)[:, None]
-_, vi = t.query(V, 14); es_mano = np.arange(len(V)) >= len(V) - len(hv)
-for _ in range(3): M2 = M[vi].mean(1); M[~es_mano] = M2[~es_mano]
-pie = V[:, 1] < .11                                       # los pies, de una pieza con su tobillo y su punta
-for l, s in (('l', 1), ('r', -1)):
-    k = pie & (V[:, 0] * s > 0); z = np.clip((V[k, 2] - .09) / .07, 0, 1); M[k] = 0; M[k, ix['foot_' + l]] = 1 - z; M[k, ix['ball_' + l]] = z
-cabz = V[:, 1] > 1.80; M[cabz] = 0; M[cabz, ix['Head']] = 1
-o = np.argsort(-M, 1)[:, :4]; W = np.take_along_axis(M, o, 1); W /= W.sum(1)[:, None]
+# ---------- cabeza de la súper nova ----------
+v, f, _, _ = measure.marching_cubes(Cc, 0, spacing=(PASO,) * 3); VC = v - [cx * PASO, 0, 0] + [0, y0, z0]; VC[:, 0] *= 1
+VC, f, _ = limpia(VC, f[(VC[f][:, :, 1] > 1.66).all(1)]); VC, f = fs.simplify(VC.astype(np.float32), f.astype(np.int32), target_count=9000); VC = VC.astype(float); NC = normales(VC, f)
+if np.mean((NC * (VC - [0, VC[:, 1].mean(), .03])).sum(1)) < 0: f = f[:, ::-1]; NC = -NC
+NOV = dict(V=VC, N=NC, f=f, O=np.tile([ix['Head'], ix['neck_01'], 0, 0], (len(VC), 1)), h=np.zeros(len(VC)), mano=np.zeros(len(VC))); z_ = np.clip((VC[:, 1] - 1.69) / .06, 0, 1); NOV['W'] = np.stack([z_, 1 - z_, 0 * z_, 0 * z_], 1)
 # campos: cos del ángulo alrededor de cada miembro, girando a lo largo; mezclados entre miembros para que no haya cortes
 SEG = [(H['pelvis'] - [0, .12, 0], H['neck_01'], .15, 0)] + [(H['neck_01'], H['Head'] + [0, .16, 0], .08, 1.2)]
 for l, s in (('l', 1), ('r', -1)):
     SEG += [(H['upperarm_' + l], H['lowerarm_' + l], .05, .9 * s), (H['lowerarm_' + l], H['hand_' + l], .04, 2.1 * s), (H['hand_' + l], H['hand_' + l] + (H['hand_' + l] - H['lowerarm_' + l]) * .7, .04, 3.0 * s), (H['thigh_' + l], H['calf_' + l], .08, .4 * s), (H['calf_' + l], H['foot_' + l], .05, 1.6 * s)]
-F4 = np.zeros((len(V), 4)); SW = np.zeros(len(V)); ds = []
-for A_, B_, r, fa in SEG:
-    u = B_ - A_; L = np.linalg.norm(u); tt = np.clip((V - A_) @ u / L ** 2, 0, 1); ds.append(np.linalg.norm(V - A_ - tt[:, None] * u, axis=1) / r)
-ds = np.array(ds); pe = np.exp(-(ds - ds.min(0)) * 5.0)
-for (A_, B_, r, fa), w_ in zip(SEG, pe):
-    u = (B_ - A_); L = np.linalg.norm(u); u = u / L; fz_ = np.array([0, 0, 1.]); fz_ -= (fz_ @ u) * u; fz_ /= np.linalg.norm(fz_); s_ = np.cross(u, fz_)
-    e = V - A_; h = e @ u; e = e - h[:, None] * u; an = np.arctan2(e @ s_, e @ fz_); rr = np.linalg.norm(e, axis=1); g_ = np.clip(rr / r, .0, 1.)
-    for i, (tw, de) in enumerate(((3.2, 0.), (-4.6, 1.1), (8.5, 2.3), (-1.4, 4.0))): F4[:, i] += w_ * g_ * np.cos(an + tw * h + fa + de)
-    SW += w_
-F4 /= SW[:, None]
-# distancia al pecho siguiendo el cuerpo
-fase = np.abs(V[:, 1] - 1.40)
-for l, s in (('l', 1), ('r', -1)):
-    w_ = M[:, [ix[h] for h in EN if h.endswith('_' + l) and h.startswith(('upperarm', 'lowerarm', 'hand', 'thumb', 'index', 'middle', 'ring', 'pinky'))]].sum(1)
-    p = .24 + np.linalg.norm(V - H['upperarm_' + l], axis=1); fase = fase * (1 - w_) + p * w_
-surco = np.where(es_mano, surco * .6, surco)
-print('final', len(V), len(f), 'surco', np.percentile(surco, [5, 50, 95]).round(2))
-with open(SAL, 'wb') as o_:
-    o_.write(struct.pack('<ii', len(V), len(f)))
-    for a_ in (V, N, F4, np.stack([fase / 1.6, surco * .5 + .5, es_mano * 1., V[:, 1] / 2], 1), W): o_.write(a_.astype('<f4').tobytes())
-    o_.write(o.astype('<i4').tobytes()); o_.write(f[:, ::-1].astype('<i4').tobytes())
+def datos(V, O, W, h, mano):
+    F4 = np.zeros((len(V), 4)); SW = np.zeros(len(V)); ds = []
+    for A_, B_, r, fa in SEG:
+        u = B_ - A_; L = np.linalg.norm(u); tt = np.clip((V - A_) @ u / L ** 2, 0, 1); ds.append(np.linalg.norm(V - A_ - tt[:, None] * u, axis=1) / r)
+    ds = np.array(ds); pe = np.exp(-(ds - ds.min(0)) * 5.0)
+    for (A_, B_, r, fa), w_ in zip(SEG, pe):
+        u = (B_ - A_); L = np.linalg.norm(u); u = u / L; fz_ = np.array([0, 0, 1.]); fz_ -= (fz_ @ u) * u; fz_ /= np.linalg.norm(fz_); s_ = np.cross(u, fz_)
+        e = V - A_; al_ = e @ u; e = e - al_[:, None] * u; an = np.arctan2(e @ s_, e @ fz_); rr = np.linalg.norm(e, axis=1); g_ = np.clip(rr / r, .0, 1.)
+        for i, (tw, de) in enumerate(((3.2, 0.), (-4.6, 1.1), (8.5, 2.3), (-1.4, 4.0))): F4[:, i] += w_ * g_ * np.cos(an + tw * al_ + fa + de)
+        SW += w_
+    F4 /= SW[:, None]
+    fase = np.abs(V[:, 1] - 1.40); nom = np.array(EN)[O]
+    for l in 'lr':
+        es = np.char.endswith(nom.astype(str), '_' + l) & np.isin(np.char.partition(nom.astype(str), '_')[..., 0], ['upperarm', 'lowerarm', 'hand', 'thumb', 'index', 'middle', 'ring', 'pinky'])
+        w_ = (W * es).sum(1); fase = fase * (1 - w_) + (.24 + np.linalg.norm(V - H['upperarm_' + l], axis=1)) * w_
+    return F4, np.stack([fase / 1.6, h * .5 + .5, mano, V[:, 1] / 2], 1)
+# ---------- trazos colocados a mano sobre la anatomía (como en la lámina) ----------
+gD = np.gradient(Cc, PASO); ses = np.random.default_rng(5)
+PV, PN, PO, PW, _, _, _ = une(PZ); t = cKDTree(PV)
+def a_piel(P, alto):
+    """Lleva cada punto a la superficie de la ropa o la piel del personaje y lo separa `alto` metros"""
+    P = P.copy()
+    for _ in range(5):
+        dd_, ii_ = t.query(P, 10); w_ = 1 / (dd_ + .004) ** 2; w_ /= w_.sum(1)[:, None]; n_ = (PN[ii_] * w_[..., None]).sum(1); n_ /= np.linalg.norm(n_, axis=1)[:, None] + 1e-9; c_ = (PV[ii_] * w_[..., None]).sum(1); P = P - n_ * ((P - c_) * n_).sum(1)[:, None]
+    return P + n_ * np.asarray(alto)[:, None]
+def curva(Q, n=44):
+    Q = np.array(Q, float); d_ = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1) ** .5)]); t_ = np.linspace(0, d_[-1], n); R = np.zeros((n, 3))
+    E = np.concatenate([[2 * Q[0] - Q[1]], Q, [2 * Q[-1] - Q[-2]]]); de = np.concatenate([[d_[0] - (d_[1] - d_[0])], d_, [d_[-1] + d_[-1] - d_[-2]]])
+    for j in range(n):
+        i_ = min(np.searchsorted(d_, t_[j], 'right') - 1, len(Q) - 2); p_ = E[i_:i_ + 4]; u_ = de[i_:i_ + 4]; x_ = t_[j]      # Catmull-Rom con paso variable
+        A1 = [((u_[k + 1] - x_) * p_[k] + (x_ - u_[k]) * p_[k + 1]) / (u_[k + 1] - u_[k]) for k in range(3)]
+        B1 = [((u_[k + 2] - x_) * A1[k] + (x_ - u_[k]) * A1[k + 1]) / (u_[k + 2] - u_[k]) for k in range(2)]; R[j] = ((u_[2] - x_) * B1[0] + (x_ - u_[1]) * B1[1]) / (u_[2] - u_[1])
+    return R
+E_, K_, W_ = H['upperarm_l'], H['lowerarm_l'], H['hand_l']
+def br(t_, an, r):                                       # punto alrededor del brazo: 0..1 hombro-codo, 1..2 codo-muñeca
+    A_, B_ = (E_, K_) if t_ <= 1 else (K_, W_); f_ = t_ if t_ <= 1 else t_ - 1; u_ = (B_ - A_) / np.linalg.norm(B_ - A_); z_ = np.array([0, 0, 1.]); z_ = z_ - (z_ @ u_) * u_; z_ /= np.linalg.norm(z_); x_ = np.cross(u_, z_); return A_ + (B_ - A_) * f_ + (z_ * np.cos(an) + x_ * np.sin(an)) * r
+def pi_(t_, an, r):                                      # alrededor de la pierna: 0..1 cadera-rodilla, 1..2 rodilla-tobillo
+    A_, B_ = (ca, ro) if t_ <= 1 else (ro, to); f_ = t_ if t_ <= 1 else t_ - 1; return A_ + (B_ - A_) * f_ + np.array([np.sin(an), 0, np.cos(an)]) * r
+h_ = E_ - np.array([.251, 1.568, .022])                  # si el hombro está en otro sitio, los lazos van con él
+S_ = lambda x, y, z: tuple(np.array([x, y, z]) + h_)
+# [puntos, grosor (m), despegue (m), brillo, violeta]
+DOS = [  # en los dos lados
+    [[(.052, 1.700, -.020), (.110, 1.660, .010), S_(.200, 1.645, .020), S_(.290, 1.620, .030), S_(.345, 1.540, .050), S_(.325, 1.455, .070), (.225, 1.455, .070)], .0066, .034, 1.05, 0],       # lazo grande del hombro
+    [[(.030, 1.690, -.050), (.100, 1.690, -.030), S_(.210, 1.680, .000), S_(.320, 1.635, .015), S_(.385, 1.530, .040), S_(.350, 1.430, .060), (.215, 1.400, .060)], .0052, .046, .95, 0],
+    [[(.090, 1.660, -.040), S_(.190, 1.640, -.040), S_(.280, 1.590, -.030), S_(.322, 1.500, .000), S_(.290, 1.440, .050), (.205, 1.420, .070)], .0044, .020, .85, 1],
+    [[(.070, 1.665, .020), S_(.170, 1.640, .045), S_(.262, 1.605, .065), S_(.312, 1.530, .078), S_(.285, 1.462, .080), (.205, 1.440, .078)],   .0050, .018, .95, 0],
+    [[(.095, 1.630, .045), S_(.190, 1.612, .060), S_(.250, 1.560, .080), S_(.262, 1.490, .085), (.200, 1.425, .078)], .0036, .004, .8, 0],
+    [[(.024, 1.500, .100), (.080, 1.492, .105), (.140, 1.455, .098), (.172, 1.395, .078), (.158, 1.325, .070), (.112, 1.262, .084), (.074, 1.215, .090)], .0068, .012, 1.1, 0],              # arco del pectoral que baja al costado
+    [[(.016, 1.540, .092), (.070, 1.530, .096), (.140, 1.500, .092), (.190, 1.440, .070), (.182, 1.350, .055), (.150, 1.240, .060)], .0044, .010, .9, 0],
+    [[(.010, 1.470, .104), (.060, 1.462, .108), (.115, 1.425, .104), (.140, 1.365, .085), (.120, 1.300, .080)], .0034, .006, .8, 0],
+    [[(.150, 1.500, .085), (.100, 1.440, .108), (.055, 1.395, .105), (.020, 1.385, .100)], .0034, .003, .7, 0],                                                                          # canto inferior del pecho
+    [[(.215, 1.490, .030), (.196, 1.400, .035), (.168, 1.290, .040), (.104, 1.170, .050), (.120, 1.070, .055), (.100, 1.000, .085), (.060, .955, .085)], .0052, .005, .95, 0],               # costado hasta la cadera
+    [[(.195, 1.460, -.040), (.175, 1.330, -.030), (.100, 1.170, -.015), (.126, 1.050, .010), (.190, .930, .040)], .0042, .005, .8, 1],                                                  # dorsal
+    [[(.030, 1.330, .095), (.072, 1.300, .092), (.050, 1.262, .096), (.084, 1.226, .088)], .0018, .003, .55, 0], [[(.022, 1.240, .095), (.060, 1.205, .090), (.030, 1.165, .090), (.070, 1.120, .084)], .0018, .003, .5, 0],   # zigzag del abdomen
+    [[(.050, 1.740, .030), (.040, 1.680, .050), (.030, 1.625, .060), (.012, 1.590, .068)], .0026, .003, .8, 0], [[(.030, 1.735, .050), (.026, 1.670, .060), (.020, 1.610, .065)], .0016, .002, .6, 0],      # tendones del cuello
+    [[(.030, 1.690, -.060), (.050, 1.590, -.090), (.120, 1.510, -.110), (.190, 1.470, -.080), (.170, 1.380, -.085), (.080, 1.260, -.100), (.030, 1.120, -.095)], .0052, .005, .9, 0],          # espalda
+    [[(.020, 1.560, -.095), (.090, 1.420, -.110), (.120, 1.280, -.085), (.060, 1.100, -.090), (.110, .985, -.130), (.150, .900, -.070)], .0040, .005, .8, 1],
+    [[br(.02, 2.2, .08), br(.25, 1.2, .07), br(.55, .4, .06), br(.85, -.5, .055), br(1.10, -1.3, .06), br(1.45, -2.2, .05), br(1.85, -3.0, .04)], .0046, .005, .95, 0],                      # brazo, en espiral
+    [[br(.20, -1.0, .07), br(.50, -.2, .06), br(.80, .7, .055), br(1.08, 1.3, .055), br(1.40, 2.0, .05), br(1.95, 2.9, .035)], .0036, .004, .8, 1],
+    [[br(.35, 2.6, .07), br(.70, 3.1, .06), br(1.05, 3.9, .055), br(1.55, 4.6, .05), br(1.98, 5.4, .035)], .0030, .004, .75, 0],
+    [[(.060, 1.060, .090), (.120, 1.020, .090), pi_(.12, 1.1, .11), pi_(.35, .7, .10), pi_(.60, .0, .09), pi_(.85, -.7, .07), pi_(1.10, -1.5, .06), pi_(1.40, -2.4, .06), pi_(1.85, -3.4, .05)], .0082, .016, 1.0, 0],       # muslo y gemelo, en espiral
+    [[pi_(.02, 2.2, .11), pi_(.25, 1.7, .11), pi_(.50, 1.1, .10), pi_(.78, .4, .08), pi_(1.05, -.3, .06), pi_(1.35, -1.1, .06), pi_(1.9, -2.0, .045)], .0062, .012, .85, 1],
+    [[pi_(.10, -.5, .10), pi_(.35, -.1, .10), pi_(.62, .5, .09), pi_(.90, 1.2, .065), pi_(1.20, 2.0, .065), pi_(1.60, 2.9, .05), pi_(1.98, 3.6, .04)], .0066, .014, .9, 0],
+    [[pi_(.05, 3.4, .11), pi_(.35, 3.0, .10), pi_(.70, 2.5, .08), pi_(1.10, 3.0, .07), pi_(1.55, 3.5, .055), pi_(1.95, 3.9, .04)], .0038, .005, .8, 0],]
+UNO = [  # el trazo que cruza el pecho de hombro a costado, y los dos lazos que envuelven el torso
+    [[(.240, 1.590, -.010), (.150, 1.640, .020), (.070, 1.612, .068), (-.020, 1.565, .092), (-.100, 1.520, .102), (-.168, 1.455, .088), (-.196, 1.370, .050), (-.160, 1.240, .050)], .0078, .008, 1.15, 0],
+    [[(-.230, 1.590, .000), (-.140, 1.632, .030), (-.060, 1.598, .075), (.030, 1.548, .096), (.110, 1.500, .100), (.180, 1.440, .078), (.200, 1.350, .030)], .0046, .005, .9, 0],
+    [[(-.190, 1.330, .010), (-.130, 1.262, .070), (-.040, 1.225, .096), (.060, 1.170, .092), (.135, 1.100, .055), (.150, 1.030, -.010)], .0054, .008, 1.0, 1],
+    [[(.165, 1.150, -.010), (.100, 1.085, .070), (.010, 1.040, .092), (-.080, .990, .092), (-.160, .920, .060)], .0048, .007, .95, 0]]
+if h_[0] < -.02:                                          # Sebas: hombros algo más juntos
+    for q_ in DOS[:3]: pass
+TV, TN, TU, TC, TF = [], [], [], [], []
+def trazo(Q, an, al, br_, vi_, azar):
+    n_ = len(Q); u_ = np.linspace(0, 1, n_); P = a_piel(Q, .011 + al * np.sin(np.pi * u_) ** 1.5); P = nd.gaussian_filter1d(P, 1.2, axis=0, mode='nearest'); tg = np.gradient(P, axis=0); tg /= np.linalg.norm(tg, axis=1)[:, None] + 1e-9
+    b0 = sum(len(x_) for x_ in TV)
+    for v_ in (0, 1): pass
+    V_ = np.repeat(P, 2, 0); TV.append(V_); TN.append(np.repeat(tg, 2, 0)); TU.append(np.stack([np.repeat(u_, 2), np.tile([0., 1.], n_)], 1)); TC.append(np.tile([azar, an * 100, vi_, min(br_ / 1.5, 1)], (2 * n_, 1)))
+    i_ = np.arange(n_ - 1) * 2 + b0; TF.append(np.stack([i_, i_ + 1, i_ + 2, i_ + 2, i_ + 1, i_ + 3], 1).reshape(-1, 3))
+def familia(Q, an, al, br_, vi_, hijos=3):
+    hijos = int(hijos * 1.7)
+    R = curva(Q); trazo(R, an, al, br_, vi_, ses.random())
+    for k_ in range(hijos):                               # cada trazo lleva hilos finos que se separan y vuelven
+        n_ = len(R); i0, i1 = sorted(ses.integers(0, n_, 2)); 
+        if i1 - i0 < 14: i0, i1 = max(0, i0 - 10), min(n_, i0 + 22)
+        q_ = R[i0:i1].copy(); w_ = np.sin(np.pi * np.linspace(0, 1, len(q_))); q_ += (ses.normal(size=3) * .012)[None] * w_[:, None] + (ses.normal(size=3) * .006)[None]
+        trazo(q_, an * .32, al * 1.6, br_ * .75, vi_ if ses.random() < .7 else 1 - vi_, ses.random())
+for q_ in DOS:
+    familia(q_[0], *q_[1:], hijos=1 if q_[1] < .003 else 3); familia(np.array(q_[0]) * [-1, 1, 1], *q_[1:], hijos=1 if q_[1] < .003 else 3)
+for q_ in UNO: familia(q_[0], *q_[1:], hijos=5)
+TV, TN, TU, TC, TF = [np.concatenate(x_) for x_ in (TV, TN, TU, TC, TF)]
+M = np.zeros((len(PV), len(EN)), np.float32)
+for q_ in range(4): np.add.at(M, (np.arange(len(PV)), PO[:, q_]), PW[:, q_])
+_, it = t.query(TV, 6); TM = M[it].mean(1); TO = np.argsort(-TM, 1)[:, :4]; TW = np.take_along_axis(TM, TO, 1); TW /= TW.sum(1)[:, None]
+# ---------- láminas de la cabeza: pétalos afilados que nacen en la mandíbula y la sien y suben hacia atrás ----------
+LAM = [[(.020, 1.822, .138), (.066, 1.905, .100), (.110, 1.930, -.060), (.074, 2.085, -.085), .042],      # la del destello: arranca junto a la nariz, cruza la ceja y se echa atrás
+       [(.044, 1.790, .108), (.088, 1.850, .060), (.138, 1.870, -.070), (.104, 2.045, -.130), .046],
+       [(.040, 1.735, .096), (.084, 1.775, .050), (.132, 1.790, -.060), (.128, 1.955, -.150), .040],      # la de la mandíbula
+       [(.058, 1.745, .020), (.112, 1.775, -.020), (.172, 1.930, -.050), (.096, 2.140, -.060), .056],     # la alta de fuera: el perfil de la llama
+       [(.014, 1.925, .104), (.044, 1.985, .050), (.066, 1.995, -.050), (.030, 2.120, -.070), .034]]      # la de la coronilla
+LV, LN, LU, LC, LF = [], [], [], [], []; NS, NW = 22, 5
+for j_, (p0, p1, p2, p3, an) in enumerate(LAM):
+    for sg in (1, -1):
+        u_ = np.linspace(0, 1, NS)[:, None]; P0, P1, P2, P3 = [np.array(x_) * [sg, 1, 1] for x_ in (p0, p1, p2, p3)]
+        C0 = (1 - u_) ** 3 * P0 + 3 * (1 - u_) ** 2 * u_ * P1 + 3 * (1 - u_) * u_ ** 2 * P2 + u_ ** 3 * P3; tg = np.gradient(C0, axis=0); tg /= np.linalg.norm(tg, axis=1)[:, None]
+        fu = C0 - np.array([0, 1.86, .0]); fu[:, 1] *= .25; fu /= np.linalg.norm(fu, axis=1)[:, None]; fu = fu + np.array([sg * .55, 0, 0]); fu -= (fu * tg).sum(1)[:, None] * tg; fu /= np.linalg.norm(fu, axis=1)[:, None]; la_ = np.cross(tg, fu)
+        an_ = an * np.interp(u_[:, 0], [0, .10, .30, .55, .80, 1], [.02, .30, .82, 1, .55, 0])
+        b0 = sum(len(x_) for x_ in LV)
+        for i_ in range(NS):
+            for k_ in range(NW):
+                s_ = (k_ / (NW - 1) - .5) * 2; LV.append((C0[i_] + la_[i_] * an_[i_] * s_ - fu[i_] * an_[i_] * .38 * s_ * s_)[None]); n_ = fu[i_] + la_[i_] * .70 * s_; LN.append((n_ / np.linalg.norm(n_))[None]); LU.append([[u_[i_, 0], k_ / (NW - 1)]]); LC.append([[(j_ * .137 + (sg > 0) * .31) % 1, .5, 0, 1]])
+        for i_ in range(NS - 1):
+            for k_ in range(NW - 1): q_ = b0 + i_ * NW + k_; LF += [[[q_, q_ + 1, q_ + NW]], [[q_ + NW, q_ + 1, q_ + NW + 1]]]
+LV, LN, LU, LC, LF = [np.concatenate(x_).astype(float) for x_ in (LV, LN, LU, LC, LF)]; LF = LF.astype(int)
+for cap in range(3):                                      # pegadas al casco: lo que quedaría dentro se saca a la superficie, cada pluma un poco por encima de la anterior
+    q_ = np.stack([LV[:, 0] / PASO + cx, (LV[:, 1] - y0) / PASO, (LV[:, 2] - z0) / PASO]); d_ = nd.map_coordinates(Cc, q_, order=1, mode='nearest'); g_ = np.stack([nd.map_coordinates(x_, q_, order=1, mode='nearest') for x_ in gD], 1); g_ /= np.linalg.norm(g_, axis=1)[:, None] + 1e-9
+    quiere = .004 + .010 * LU[:, 0] + .0022 * np.round((LC[:, 0] * 7.3) % 1 * 5); LV += g_ * np.maximum(quiere - d_, 0)[:, None] * .9
+LO = np.tile([ix['Head'], 0, 0, 0], (len(LV), 1)); LW = np.tile([1., 0, 0, 0], (len(LV), 1))
+print('trazos', len(TV), 'láminas', len(LV))
+def manda(o_, V_, N_, U_, C_, W4, O4, F_):
+    o_.write(struct.pack('<ii', len(V_), len(F_)))
+    for a_ in (V_, N_, U_, C_, W4): o_.write(np.asarray(a_).astype('<f4').tobytes())
+    o_.write(O4.astype('<i4').tobytes()); o_.write(F_.astype('<i4').tobytes())
+def manda4(o_, P):
+    F4_, C_ = datos(P['V'], P['O'], P['W'], P['h'], P['mano']); o_.write(struct.pack('<ii', len(P['V']), len(P['f'])))
+    for a_ in (P['V'], P['N'], F4_, C_, P['W']): o_.write(np.asarray(a_).astype('<f4').tobytes())
+    o_.write(P['O'].astype('<i4').tobytes()); o_.write(P['f'][:, ::-1].astype('<i4').tobytes())
+V_, N_, O_, W_2, h2, m2, f2 = une(PZ); CUE = dict(V=V_, N=N_, O=O_, W=W_2, h=h2, mano=m2, f=f2)
+print('cuerpo', len(V_), len(f2), 'cabeza', len(CAB['f']), 'nova', len(NOV['f']))
+with open(SAL, 'wb') as o_:                               # cuerpo · trazos · cabeza de siempre · máscara · plumas
+    manda4(o_, CUE); manda(o_, TV, TN, TU, TC, TW, TO, TF); manda4(o_, CAB); manda4(o_, NOV); manda(o_, LV, LN, LU, LC, LW, LO, LF)

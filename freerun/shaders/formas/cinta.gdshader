@@ -43,11 +43,12 @@ void vertex() {
 	vec3 cc = cabeza - camara; float lc = length(cc);
 	float av = dot(p - camara, cc / lc);
 	float cruza = length(p - camara - cc / lc * av) * lc / max(av, 0.1);
-	float limpia = mix(mix(smoothstep(0.17, 0.42, cruza), 1.0, step(lc + 0.12, av)), 1.0, dominado);
+	float limpia = mix(smoothstep(0.17, 0.42, cruza), 1.0, step(lc + 0.12, av));
 	cc = torso - camara; lc = length(cc); av = dot(p - camara, cc / lc);
 	cruza = length(p - camara - cc / lc * av) * lc / max(av, 0.1);
 	limpia *= mix(1.0, mix(mix(0.10, 1.0, smoothstep(0.20, 0.50, cruza)), 1.0, step(lc, av)), oscura * (1.0 - dominado));      // la tinta se abre por delante del pecho
 	prof = clamp((lc - av) / 0.75, -1.0, 1.0);
+	limpia *= smoothstep(0.34, 0.62, av / lc);                  // la que pasa pegada a la cámara se aparta
 	vida = punta * sobra * limpia;
 	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(p, 1.0);
 	if (sobra <= 0.0) POSITION = vec4(2.0, 2.0, 2.0, 1.0);
@@ -66,7 +67,7 @@ void fragment() {
 	float banda = pow(max(1.0 - abs(v), 0.0), 1.5);
 	float corre = 0.55 + 0.9 * smoothstep(0.45, 0.75, n);
 	float vi = nova * step(0.52, fract(az * 3.7));
-	vec3 a = (mix(vec3(1.0, 0.46, 0.07), vec3(0.46, 0.08, 1.0), vi) * (luz * 0.55 + banda * banda * 0.10) + mix(vec3(1.0, 0.80, 0.44), vec3(0.86, 0.50, 1.0), vi) * nucleo) * corre * vida;
+	vec3 a = (mix(vec3(0.82, 0.33, 0.032), vec3(0.36, 0.055, 0.82), vi) * (luz * 0.55 + banda * banda * 0.10) + mix(vec3(1.0, 0.62, 0.20), vec3(0.66, 0.34, 0.90), vi) * nucleo) * corre * vida;
 	// tinta: mechones negros que se abren y se rompen, con algún hilo violeta dentro
 	float n3 = texture(ruido, vec2(u * 5.5 + az * 3.0 + TIME * 0.5, v * 0.45 + az * 2.0)).r;
 	float mecha = smoothstep(0.30, 0.62, texture(ruido, vec2(u * 0.9 + az, v * 1.15 + 0.35 * (n - 0.5) + az * 3.0)).r + 0.16 * (1.0 - abs(v)));

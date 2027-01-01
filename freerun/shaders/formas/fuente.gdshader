@@ -18,7 +18,7 @@ void fragment() {
 	float lengua = smoothstep(0.46, 0.72, n * 0.6 + n2 * 0.4);
 	float raya = exp(-pow(abs(n2 - 0.5) * 30.0, 2.0));
 	float cae = exp(-r * 2.9) * smoothstep(1.55, 0.9, abs(a) + 0.15);
-	vec3 c = vec3(1.0, 0.48, 0.09) * (lengua * cae * 2.6 + cae * 0.55) + vec3(1.0, 0.88, 0.60) * (raya * cae * 1.9 + exp(-r * r * 26.0) * 1.9);
+	vec3 c = vec3(0.85, 0.34, 0.04) * (lengua * cae * 1.7 + cae * 0.35) + vec3(1.0, 0.64, 0.24) * (raya * cae * 1.9 + exp(-r * r * 34.0) * 1.1);
 	c += vec3(0.55, 0.14, 1.0) * raya * exp(-r * 1.6) * smoothstep(0.4, 0.9, abs(a)) * 0.8;
 	ALBEDO = c * fuerza;
 	ALPHA = 1.0;

@@ -20,7 +20,7 @@ void fragment() {
 	float n = texture(ruido, vec2(x * 0.22, h * 1.4 - TIME * 0.9)).r;
 	float n2 = texture(ruido, vec2(x * 0.5 + 0.4, h * 0.55 - TIME * 1.1)).r;
 	float d = abs(x + (n - 0.5) * 0.10);
-	vec3 a = vec3(1.0, 0.86, 0.55) * exp(-d * d * 1900.0) * 1.9 + vec3(1.0, 0.50, 0.09) * (exp(-d * d * 90.0) * 0.34 + exp(-d * d * 9.0) * 0.13 * (0.5 + n));
+	vec3 a = vec3(1.0, 0.64, 0.24) * exp(-d * d * 1900.0) * 1.9 + vec3(0.85, 0.34, 0.04) * (exp(-d * d * 90.0) * 0.34 + exp(-d * d * 9.0) * 0.13 * (0.5 + n));
 	a *= smoothstep(0.0, 0.02, h) * pow(1.0 - h, 0.8) * (0.8 + 0.5 * n);
 	float xo = x + (n2 - 0.5) * 1.5 * h + 0.12 * sin(h * 7.0 - TIME * 5.0) * h;
 	float an = mix(0.34, 0.02, pow(h, 0.7));

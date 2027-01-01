@@ -20,8 +20,8 @@ void fragment() {
 	float n = texture(ruido, vec2(u * 0.8 - TIME * 0.55 + az, UV.y * 0.45 + az * 3.0)).r;
 	float canto = exp(-pow((v - 0.80) * 8.5, 2.0));
 	float veta = exp(-pow(abs(n - 0.5) * 24.0, 2.0));
-	vec3 c = vec3(1.0, 0.50, 0.09) * (canto * 1.5 + veta * 0.9 + 0.30 * smoothstep(0.4, 0.7, n)) + vec3(1.0, 0.86, 0.55) * (pow(canto, 3.0) * 1.3 + veta * veta * 0.7);
+	vec3 c = vec3(0.82, 0.33, 0.035) * (canto * 1.5 + veta * 0.9 + 0.30 * smoothstep(0.4, 0.7, n)) + vec3(1.0, 0.62, 0.20) * (pow(canto, 3.0) * 1.3 + veta * veta * 0.7);
 	float f = smoothstep(1.0, 0.72, u) * smoothstep(1.0, 0.93, v) * fuerza;
-	ALBEDO = (c * 1.35 + vec3(0.10, 0.03, 0.005)) * f;
-	ALPHA = 0.72 * f * (1.0 - u * 0.6);
+	ALBEDO = (c * 0.85 + vec3(0.06, 0.018, 0.004)) * f;
+	ALPHA = 0.88 * f * (1.0 - u * 0.6);
 }

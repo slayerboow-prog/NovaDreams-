@@ -45,7 +45,7 @@ func construye(osc: bool, con_agujero := false, nova := false) -> void:
 	entorno.fog_light_color = Color(0.30, 0.28, 0.46) if not osc else Color(0.12, 0.07, 0.27); entorno.fog_sky_affect = 0.0
 	if nova:
 		entorno.fog_light_color = Color(0.26, 0.15, 0.26); entorno.ambient_light_color = Color(0.62, 0.44, 0.60)
-	entorno.glow_enabled = true; entorno.glow_intensity = 0.75; entorno.glow_bloom = 0.04; entorno.glow_hdr_threshold = 0.95
+	entorno.glow_enabled = true; entorno.glow_intensity = 0.62 if nova else 0.78; entorno.glow_bloom = 0.04; entorno.glow_hdr_threshold = 0.95
 	for l: Array in [[Vector3(-0.72, -0.55, 0.30), 1.05, Color(1.0, 0.80, 0.58) if not osc else Color(0.66, 0.42, 1.0)], [Vector3(0.62, -0.42, -0.60), 0.75, Color(0.72, 0.76, 1.0) if not osc else Color(0.55, 0.50, 1.0)]]:
 		var d := DirectionalLight3D.new()
 		d.light_energy = l[1]; d.light_color = l[2]; d.shadow_enabled = l[1] > 0.5

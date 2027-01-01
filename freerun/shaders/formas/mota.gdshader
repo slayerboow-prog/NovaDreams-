@@ -13,6 +13,6 @@ void fragment() {
 	float d = length(UV - 0.5) * 2.0;
 	float nucleo = smoothstep(0.34, 0.0, d) * con_nucleo;
 	float halo = pow(max(1.0 - d, 0.0), 2.6);
-	ALBEDO = (tinte.rgb * halo + vec3(1.0, 0.96, 0.88) * nucleo * 0.9) * COLOR.rgb * fuerza;
+	ALBEDO = (tinte.rgb * halo + mix(tinte.rgb, vec3(1.0, 0.96, 0.88), 0.35) * nucleo * 0.9) * COLOR.rgb * fuerza;
 	ALPHA = clamp(halo + nucleo, 0.0, 1.0) * COLOR.a;
 }

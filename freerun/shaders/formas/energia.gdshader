@@ -61,20 +61,24 @@ void fragment() {
 	float cab = smoothstep(0.865, 0.905, COLOR.a), piel = 1.0 - cab;
 	float baja = smoothstep(0.66, 0.99, fase);
 	float mano = max(COLOR.b, max(smoothstep(0.22, 0.08, distance(w, mano_l)), smoothstep(0.22, 0.08, distance(w, mano_r))));
-	vec3 oro = vec3(1.0, 0.43, 0.055), cal = vec3(1.0, 0.80, 0.42), vio = vec3(0.42, 0.055, 1.0), lil = vec3(0.86, 0.56, 1.0);
+	vec3 oro = vec3(0.80, 0.320, 0.030), cal = vec3(1.0, 0.60, 0.185), vio = vec3(0.42, 0.055, 1.0), lil = vec3(0.86, 0.56, 1.0);
 
 	// ANCESTRAL: metal al rojo. Sombra de brasa oscura, luz de ámbar, oro en los cantos
-	vec3 a = mix(vec3(0.050, 0.013, 0.003), vec3(0.62, 0.235, 0.040), vol) * oclu * (0.65 + 0.7 * fuego) + oro * (venas * 0.30 + nucleo * 0.34) * (0.45 + 0.75 * ca) + oro * (surco * (0.55 + 0.9 * viaje) + cerca * 0.22 + suelo * 0.42)
-		+ cal * (trazo * 1.15 + fino * 0.5 + surco * surco * 0.55 + contra * 2.3 + esp * 0.75) + vec3(1.0, 0.66, 0.26) * (cab * (0.22 + 0.55 * vol + 0.4 * fuego) + baja * fuego * 0.9 + mano * (0.15 + 0.35 * fuego));
+	vec3 a = mix(vec3(0.060, 0.016, 0.003), vec3(0.34, 0.120, 0.020), vol) * oclu * (0.55 + 0.9 * fuego) + oro * (venas * 0.42 + nucleo * 0.30) * (0.45 + 0.75 * ca) + oro * (surco * (0.55 + 0.9 * viaje) + cerca * 0.22 + suelo * 0.42)
+		+ cal * (trazo * 1.0 + fino * 0.45 + surco * surco * 0.45 + contra * 1.5 + fr * 0.35 + esp * 0.22) + vec3(0.90, 0.44, 0.10) * (cab * (0.22 + 0.55 * vol + 0.4 * fuego) + baja * (0.10 + 0.8 * fuego) + mano * (0.10 + 0.4 * fuego));
+	a *= vec3(1.0, 0.86, 0.80) * 0.95 / (0.95 + max(a.r, 0.0) * 0.75);      // oro viejo: donde se suma mucha luz no se va al amarillo
 	// OSCURA: vacío. Solo se ve lo que la luz violeta toca
-	vec3 o = mix(vec3(0.002, 0.001, 0.005), vec3(0.060, 0.012, 0.150), vol) * oclu + vio * (venas * 0.20 + nucleo * 0.16) * (0.35 + 0.8 * ca) + vio * (surco * (0.40 + 0.9 * viaje) + cerca * 0.16 + suelo * 0.30)
-		+ lil * (trazo * 0.95 + fino * 0.40 + surco * surco * 0.30 + contra * 1.9 + esp * 0.42) + vio * (baja * fuego * 0.8 + mano * fuego * 0.5);
+	vec3 o = mix(vec3(0.001, 0.0, 0.003), vec3(0.020, 0.004, 0.055), vol) * oclu + vio * (venas * 0.10 + nucleo * 0.07) * ca + vio * (surco * (0.10 + 0.9 * viaje) * 0.55 + cerca * 0.10 + suelo * 0.16)
+		+ mix(vio, lil, 0.45) * (trazo * 0.42 + fino * 0.10) + lil * (contra * 1.25 + (g1 + g2) * viaje * 0.9) + vio * (fl * fl * 0.75 + baja * fuego * 1.1 + mano * fuego * 0.5)
+		+ vec3(0.85, 0.75, 1.0) * smoothstep(0.80, 0.86, texture(ruido, vec2(d1.x + d1.z, d1.y) * 5.5).r) * 0.9 * ca;      // dentro se ven estrellas
 	// SÚPER NOVA: obsidiana pulida, oro derretido en los surcos; el contraluz pasa del oro al violeta
 	float lado = smoothstep(-0.25, 0.45, N.x + (texture(ruido, vec2(w.x * 0.8 + w.z * 0.5, w.y * 0.40 + 0.2 + TIME * 0.015)).r - 0.5) * 1.6);
 	vec3 q1 = mix(oro, vio, lado), q2 = mix(cal, lil, lado);
-	vec3 s = mix(vec3(0.008, 0.003, 0.002), vec3(0.072, 0.026, 0.010), vol) * oclu + oro * (venas * 0.15 + nucleo * 0.10) * (0.35 + 0.8 * ca) * piel + oro * (surco * (0.65 + 1.0 * viaje) + cerca * 0.18) * piel + vec3(1.0, 0.50, 0.12) * suelo * 0.45
-		+ q2 * (contra * 2.7 + trazo * 1.45 * piel) + q1 * cerca * 0.30 * piel + q1 * fl * fl * 0.35 + cal * (surco * surco * 0.55 * piel + fino * 0.45 * piel + baja * fuego * 1.0) + vec3(1.0, 0.66, 0.34) * esp * 0.42 + oro * mano * fuego * 0.8;
+	vec3 s = mix(vec3(0.001, 0.0, 0.002), vec3(0.020, 0.008, 0.008), vol) * oclu + (vec3(0.20, 0.03, 0.55) * nucleo * 0.07 + vec3(0.80, 0.27, 0.03) * venas * 0.06) * (0.35 + 0.8 * ca) * piel + vec3(1.0, 0.36, 0.045) * (surco * (0.16 + 0.45 * viaje) + cerca * 0.05) * piel + vec3(1.0, 0.42, 0.08) * suelo * 0.32
+		+ q2 * (contra * 1.15 + trazo * 0.10 * piel) + q1 * cerca * 0.06 * piel + cal * smoothstep(0.80, 0.88, texture(ruido, vec2(d1.x + d1.z, d1.y) * 6.5).r) * 0.55 * ca + q1 * fl * fl * 0.35 + cal * (surco * surco * 0.16 * piel + fino * 0.10 * piel + baja * fuego * 1.0) + vec3(1.0, 0.66, 0.34) * esp * 0.26 + oro * mano * fuego * 0.8;
+	float nz = smoothstep(0.55, 0.95, ca);
+	s += cal * nova * cab * (1.0 - nz) * pow(fl, 1.4) * 0.9;
 	vec3 x = mix(mix(a, o, oscura), s, nova);
-	x += mix(vec3(1.0, 0.80, 0.45), vec3(0.72, 0.34, 1.0), oscura) * brote * (1.6 + 1.6 * fuego);
+	x += mix(vec3(1.0, 0.62, 0.22), vec3(0.72, 0.34, 1.0), oscura) * brote * (1.6 + 1.6 * fuego);
 	ALBEDO = x;
 }

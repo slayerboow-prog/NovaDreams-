@@ -20,7 +20,7 @@ void sky() {
 	float nu = smoothstep(0.44, 0.82, n);
 	c += mix(vec3(0.50, 0.33, 0.24), vec3(0.20, 0.06, 0.50), oscura) * nu * (0.35 + 0.9 * n2) * mix(0.85, 0.35, smoothstep(0.0, 0.9, h));
 	c += mix(vec3(0.16, 0.12, 0.34), vec3(0.14, 0.10, 0.48), oscura) * smoothstep(0.46, 0.85, n2) * 0.6;
-	c += nova * (vec3(0.62, 0.34, 0.24) * smoothstep(0.46, 0.80, n2 * 0.6 + w * 0.4) * smoothstep(0.45, -0.1, h) * 0.9 + vec3(0.20, 0.06, 0.34) * nu * 0.5);      // nubes bajas encendidas
+	c += nova * (vec3(0.80, 0.40, 0.22) * smoothstep(0.44, 0.80, n2 * 0.6 + w * 0.4) * smoothstep(0.45, -0.1, h) * 0.9 + vec3(0.20, 0.06, 0.34) * nu * 0.5);      // nubes bajas encendidas
 	c *= 0.55 + 0.75 * smoothstep(0.30, 0.62, w);
 	vec2 e = vec2(atan(d.z, d.x) * 90.0, asin(clamp(d.y, -1.0, 1.0)) * 90.0);
 	vec2 ce = floor(e), fe = fract(e) - 0.5;
@@ -53,5 +53,5 @@ void sky() {
 		float lado = mix(0.25 + 0.95 * smoothstep(-0.5, 0.9, dot(normalize(s), normalize(vec2(-0.7, 0.6)))), 0.65 + 0.9 * texture(ruido, vec2(atan(s.y, s.x) * 0.32, r * 0.25 - TIME * 0.03)).r, agujero);
 		c += vec3(0.62, 0.20, 1.0) * aro * lado * mix(0.55, 1.1, agujero) + vec3(1.0, 0.75, 1.0) * exp(-abs(r - 1.02) * mix(80.0, 20.0, agujero)) * lado * mix(0.75, 1.1, agujero);
 	}
-	COLOR = c * mix(vec3(0.72, 0.70, 0.74), vec3(0.62), oscura);
+	COLOR = c * mix(mix(vec3(0.72, 0.70, 0.74), vec3(0.62), oscura), vec3(0.66, 0.52, 0.48), nova);
 }
