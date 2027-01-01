@@ -402,10 +402,11 @@ const CHUTADA_AVANCE := 1.9            # m/s que añade el joystick a la chutada
 const PATADA_T := 0.33                  # UN PIE: lo que tarda la pierna libre en ir de atrás a la patada
 const ENLACE_MIN := 0.075               # empuje mínimo si se pide con la flexión ya hecha
 const ESPALDAS_T := 0.28                # cae de espaldas a la marcha y quiere seguir: amortigua esto y se da la vuelta
-const ESPALDAS_V := 1.1
+const ESPALDAS_V := 0.5
+var espaldas_f := 0                     # 1 amortigua sobre los dos pies · 2 se gira y empuja con uno
 func _cae_de_espaldas() -> bool:
 	var hv := horizontal_velocity()
-	return land_trick and land_timer < 0.7 and hv.length() > 0.3 and facing.dot(hv.normalized()) < 0.2 and intent.move.length() > 0.2 and wish_dir().dot(hv) > 0.0 and not pivote.activo and not arrancada.activo
+	return land_trick and land_timer < 0.7 and hv.length() > 0.3 and (facing.dot(hv.normalized()) < 0.2 or espaldas_f > 0) and intent.move.length() > 0.2 and wish_dir().dot(hv) > 0.0 and not pivote.activo and not arrancada.activo
 
 const ENLACE_VENTANA := 0.42            # hasta aquí tras caer sigue siendo un enlace
 ## RITMO: tras un mortal el siguiente sale del rebote de la recepción, y el momento lo pone el jugador. Pulsado cuando las
@@ -1017,10 +1018,12 @@ func _state_ground(dt: float) -> void:
 		else: punteo_v = 0.0
 	if jump_load > 0.0 and patea_uno():          # plantado sobre un pie: el palo no lo echa a correr mientras patea
 		hv = hv.limit_length(maxf(Vector2(velocity.x, velocity.z).length(), 1.2))
-	if _cae_de_espaldas() and jump_load <= 0.0 and hv.length() > 0.1:
+	var de_esp := _cae_de_espaldas() and jump_load <= 0.0
+	espaldas_f = (1 if land_timer < ESPALDAS_T else 2) if de_esp else 0
+	if de_esp and hv.length() > 0.1:
 		# ha caído de espaldas a la marcha: amortigua frenando, se da la vuelta sobre el pie y solo entonces corre
 		var va0 := Vector2(velocity.x, velocity.z).length()
-		hv = hv.normalized() * (move_toward(va0, ESPALDAS_V, 9.0 * dt) if land_timer < ESPALDAS_T else minf(hv.length(), maxf(va0, ESPALDAS_V) + 4.0 * dt))
+		hv = hv.normalized() * (move_toward(va0, ESPALDAS_V, 11.0 * dt) if land_timer < ESPALDAS_T else minf(hv.length(), maxf(va0, ESPALDAS_V) + (4.0 if facing.dot(hv.normalized()) < 0.5 else 17.0) * dt))
 	velocity.x = hv.x
 	velocity.z = hv.z
 	velocity.y = -1.0

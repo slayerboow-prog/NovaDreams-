@@ -1635,6 +1635,8 @@ func _capa_caida(st: int) -> void:
 	human.rueda = _rueda_t > 0.0 and (st == PlayerController.State.AIR or player.is_on_floor() and player.get_floor_normal().y > 0.995)
 	human.rueda_suelo = player.global_position.y
 	human.recien = st == PlayerController.State.GROUND and player.state_time < 0.2
+	human.espaldas_f = player.espaldas_f if st == PlayerController.State.GROUND and player.jump_load <= 0.0 else 0
+	human.espaldas_suelo = player.global_position.y
 	human.suelo_y = player.global_position.y if (st == PlayerController.State.GROUND or heroe_de_pie) and player.is_on_floor() and player.get_floor_normal().y > 0.995 else -INF
 	human.se_desliza = st == PlayerController.State.SLIDE or player.escalada.activa()
 	if st == PlayerController.State.CRASH and player.caida.has("clip"):
