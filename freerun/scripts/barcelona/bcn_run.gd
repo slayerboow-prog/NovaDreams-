@@ -260,6 +260,8 @@ func _levanta() -> void:
 	s.light_color = Color(1.0, 0.60, 0.34) if BcnDistrito.noche else Color(1.0, 0.95, 0.86) if BcnDistrito.caracter == "costa" else Color(1.0, 0.83, 0.60)
 	s.light_energy = 1.6 if BcnDistrito.noche else 1.95
 	s.directional_shadow_max_distance = 14.0 if BcnDistrito.sol_fijo else 90.0      # con las sombras de la ciudad ya calculadas, solo queda la del atleta
+	s.shadow_bias = 0.1 if BcnDistrito.sol_fijo else 0.14      # sin esto el suelo llano se da sombra a sí mismo en los primeros metros
+	s.shadow_normal_bias = 1.6 if BcnDistrito.sol_fijo else 2.6
 
 ## Cielos fotografiados (Poly Haven, CC0): tarde mediterránea o noche recién llovida
 const SOL_TARDE := Vector3(0.652, 0.44, -0.758)

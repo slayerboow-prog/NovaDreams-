@@ -304,12 +304,18 @@ func _situa() -> void:
 	else:
 		sitio = "azotea" if altura > 5.0 else "calle"
 
-## Un toldo o un balcón encima no es estar dentro: tiene que haber techo en casi todas las direcciones
+## Un toldo o un balcón encima no es estar dentro: el techo tiene que seguir un par de metros a cada lado (o hasta la pared)
 func _tapado(q: Vector3) -> bool:
-	var n := 0
-	for d: Vector3 in [Vector3(1.6, 5, 0), Vector3(-1.6, 5, 0), Vector3(0, 5, 1.6), Vector3(0, 5, -1.6)]:
-		n += int(not p.sensor.ray(q + Vector3.UP * 1.9, q + Vector3.UP * 1.9 + d).is_empty())
-	return n >= 4
+	var ojo := q + Vector3.UP * 1.9
+	for d: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.BACK, Vector3.FORWARD]:
+		var h := p.sensor.ray(ojo, ojo + d * 2.4)
+		var l := 2.2 if h.is_empty() else maxf(ojo.distance_to(h.position) - 0.25, 0.0)
+		if p.sensor.ray(ojo + d * l, ojo + d * l + Vector3.UP * 7.0).is_empty():
+			return false
+	var pared := 0      # una terraza cubierta o un soportal dan a la calle: dentro hay pared casi todo alrededor
+	for k in 8:
+		pared += int(not p.sensor.ray(ojo, ojo + Vector3.RIGHT.rotated(Vector3.UP, TAU * k / 8.0) * 12.0).is_empty())
+	return pared >= 6
 
 func _process(dt: float) -> void:
 	if not is_instance_valid(p):
@@ -354,7 +360,7 @@ func _mezcla() -> void:
 	if g and g.cerca_n > 0:
 		hay = clampf(g.cerca_n / 14.0, 0.0, 1.0) * clampf(1.3 - g.centro.distance_to(p.global_position) / 45.0, 0.0, 1.0)
 	meta.viento_calle = MUDO if bajo else -34.0 if dentro else lerpf(-20.0, -13.0, racha)
-	meta.viento_alto = MUDO if bajo or dentro or alto < 0.1 else lerpf(-26.0, -8.0, alto) + lerpf(-5.0, 4.0, racha)
+	meta.viento_alto = MUDO if bajo or dentro or alto < 0.1 else lerpf(-21.0, -8.0, alto) + lerpf(-5.0, 4.0, racha)
 	meta.trafico = MUDO if bajo else -34.0 if dentro else lerpf(-23.0, -17.0, alto)
 	meta.pajaros = MUDO if bajo or BcnDistrito.noche else -36.0 if dentro else lerpf(-16.0, -24.0, alto)
 	meta.gente = MUDO if bajo or hay < 0.03 else linear_to_db(hay) - (9.0 if not dentro else 20.0) - alto * 12.0

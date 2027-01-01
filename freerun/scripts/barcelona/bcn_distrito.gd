@@ -62,6 +62,9 @@ static func _con_mapas(m: ShaderMaterial) -> ShaderMaterial:
 	if ResourceLoader.exists(lugar + "mapa_color.jpg"):
 		m.set_shader_parameter("m_color", load(lugar + "mapa_color.jpg"))
 		m.set_shader_parameter("con_color", 1.0)
+	if ResourceLoader.exists(lugar + "mapa_orilla.png"):      # playas: espuma y arena mojada
+		m.set_shader_parameter("m_orilla", load(lugar + "mapa_orilla.png"))
+		m.set_shader_parameter("con_orilla", 1.0)
 	if ResourceLoader.exists(lugar + "mapa_acera.png"):
 		m.set_shader_parameter("m_acera", load(lugar + "mapa_acera.png"))
 	return m
