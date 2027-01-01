@@ -1490,9 +1490,64 @@ var _apoyo_s := "l"
 var _apoyo_p := Vector3.ZERO
 var _de_parado := 0.0          # s que quedan de la salida desde parado
 var _capa_n := 0
+## BATIDA EN CARRERA y primer apoyo al caer: el pie que se ve delante pisa, se queda clavado mientras el cuerpo le pasa por encima
+## y solo se suelta cuando ya ha empujado.
+const BATIDA_DELANTE := 0.26            # m por delante de la cadera donde cae el pie
+const BATIDA_TRAS := 0.36               # m por detrás donde se suelta
+var _bat := {}
+var _volaba_largo := false
+func _clava_batida(st: int, dt: float) -> void:
+	var v := player.horizontal_velocity()
+	var suelo := st == PlayerController.State.GROUND
+	var empieza := ""
+	if suelo and player.batida_v > 0.0 and player.jump_flip in ["jump", "gainer"]:
+		if _bat.is_empty() or _bat.tipo != "sale": empieza = "sale"
+	elif suelo and _volaba_largo and v.length() > 3.0 and player.stun <= 0.0 and player.jump_load <= 0.0: empieza = "cae"
+	_volaba_largo = st == PlayerController.State.AIR and player.air_kind == "long"
+	if empieza != "":
+		var d := v.normalized()
+		var cad := player.get_global_transform_interpolated().origin
+		var del := "l" if (human.punta("l") - human.punta("r")).dot(d) > 0.0 else "r"
+		var sd := del
+		for s: String in ["l", "r"]:      # si un pie ya está pisando y no se ha quedado atrás, es ese
+			if empieza == "sale" and human.suela_y(s) < ground_y + 0.035 and (_tobillo(s) - cad).dot(d) > -0.12: sd = s
+		var p := _tobillo(sd)
+		var x := (p - cad).dot(d)
+		var pisa := human.suela_y(sd) < ground_y + 0.035
+		if not pisa or empieza == "cae": p += d * (maxf(BATIDA_DELANTE, minf(x, 0.38)) + v.length() * 0.025 - x)
+		_bat = {"sd": sd, "p": p, "t": 0.0, "tipo": empieza, "w": 1.0 if pisa and empieza == "sale" else 0.0, "d": d}
+		if empieza == "sale":
+			player.zancada.pierna = 1 if sd == "r" else -1
+			if player.jump_flip == "jump":      # la libre pasa como en un paso de carrera: rodilla doblada y arriba
+				human.une(0.16)
+				human.une_rumbo = d
+				human.une_delante = "l" if sd == "r" else "r"
+		else:
+			_fase_pisa(sd, 0.02)
+			human.une(0.15)
+			human.une_cae = sd      # el cuerpo sigue bajando y esta pierna pisa ya; la otra pierna se recoge poco a poco hacia atrás, sin latigazo a ras de suelo
+	if _bat.is_empty(): return
+	_bat.t += dt
+	var tras := (player.get_global_transform_interpolated().origin - (_bat.p as Vector3)).dot(_bat.d)
+	var suelta: bool = _bat.t > 0.4 or tras > BATIDA_TRAS or (not suelo if _bat.tipo == "cae" else st != PlayerController.State.AIR and player.batida_v <= 0.0)
+	if _bat.tipo == "sale" and st == PlayerController.State.AIR:
+		_bat.aire = float(_bat.get("aire", 0.0)) + dt      # la puntera aguanta en el suelo hasta que la pierna se ha estirado del todo
+		suelta = _bat.aire > 0.034 or tras > 0.45
+	_bat.w = move_toward(float(_bat.w), 0.0 if suelta else 1.0, dt / (0.07 if suelta else 0.034))
+	if suelta and float(_bat.w) <= 0.0:
+		_bat = {}
+		return
+	var sd2: String = _bat.sd
+	var alto := _tobillo(sd2).y - human.suela_y(sd2)      # lo que levanta el tobillo la postura del pie (talón arriba al empujar)
+	human.pie_clava[sd2] = [Vector3(_bat.p.x, ground_y + alto, _bat.p.z), _smooth(float(_bat.w))]
+
+func _tobillo(sd: String) -> Vector3:
+	var sk := human.skeleton
+	return (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("foot_" + sd))).origin
 func _capa_caida(st: int) -> void:
 	human.en_barra = move_toward(human.en_barra, 1.0 if st == PlayerController.State.HANG and player.hang.has("pivot") else 0.0, get_process_delta_time() / 0.15)
 	var dt := get_process_delta_time()
+	_clava_batida(st, dt)
 	# ESPRINT DE CAPTURA: manda en llano y a la carrera; en salida, giros, escaleras, muros y cargas de salto manda lo suyo
 	var zm := 0.0
 	if st == PlayerController.State.GROUND and player.is_on_floor() and not player.arrancada.activo and not player.pivote.activo and player.jump_load <= 0.0 and player.stun <= 0.0 and player.get_floor_normal().y > 0.97:
@@ -5646,7 +5701,19 @@ func _load_pose(p: Dictionary) -> float:
 	var kind := player.jump_flip
 	var prog := clampf(1.0 - player.jump_load / maxf(player.jump_load_total, 0.01), 0.0, 1.0)
 	if player.batida_uno and player.jump_load_kind == "run" and kind == "jump":
+		if player.batida_v > 0.0: _force_blend = 55.0      # son cuatro fotogramas: la rodilla libre ya pasa doblada y subiendo
 		return Unilateral.impulso(self, p)        # corriendo: batida a un pie, con la rodilla libre y el brazo arriba
+	if kind == "gainer" and player.batida_v > 0.0:
+		# GAINER en carrera: batida a un pie con la otra rodilla arriba y los dos brazos subiendo mientras el pecho se endereza
+		var gd := Unilateral.impulso(self, p)
+		var gb := _smooth((prog - 0.15) / 0.85)
+		for sd: String in ["l", "r"]:
+			p["shoulder_" + sd] = Vector3(lerpf(-0.55, 1.75, gb), 0, -0.2 if sd == "l" else 0.2)
+			p["elbow_" + sd] = Vector3(lerpf(0.9, 0.5, gb), 0, 0)
+		p.spine = Vector3(lerpf(-0.3, 0.1, _smooth(prog / 0.8)), 0, 0)
+		p.neck = Vector3(0.1, 0, 0)
+		_force_blend = lerpf(18.0, 45.0, _smooth(prog / 0.4))
+		return gd
 	if player.patea_uno():
 		var pt := "l" if player.one_foot_side < 0 else "r"
 		var e := _barrido(player.patada_u())

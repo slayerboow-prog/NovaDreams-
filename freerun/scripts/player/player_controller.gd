@@ -997,6 +997,7 @@ func _state_ground(dt: float) -> void:
 				acc = lerpf(t.accel_start, t.accel, clampf(spd / t.sprint_speed, 0.0, 1.0))
 				if pivot:
 					acc *= 0.25
+				if land_timer < 0.5 and not (last_landing.get("trick", {}) as Dictionary).is_empty(): acc = minf(acc, SALE_MORTAL)
 				if target_speed < t.walk_speed:
 					acc = minf(acc, 7.0)               # pasos cortos: arranque suave y preciso (sin tirón)
 			elif target_speed < t.walk_speed:
@@ -1020,6 +1021,16 @@ func _state_ground(dt: float) -> void:
 			# último paso y bloqueo: la carrera se frena mientras los dos pies se clavan delante (antes se deslizaba agachado)
 			hv = hv.normalized() * minf(punteo_v, lerpf(punteo_v, punteo_sale, smoothstep(0.0, 0.62, punteo_u())))
 		else: punteo_v = 0.0
+	if batida_v > 0.0:
+		if jump_load > 0.0 and hv.length() > 0.5:
+			# la batida gasta la carrera mientras el pie pisa, no de golpe al despegar
+			# (si se afloja el joystick, la carrera que se guarda para el salto baja igual que siempre)
+			var afloja := minf(hv.length() - Vector2(velocity.x, velocity.z).length(), 0.0)
+			batida_v = maxf(batida_v + afloja, 0.5)
+			batida_sale = minf(batida_sale, batida_v)
+			hv = hv.normalized() * minf(batida_v, lerpf(batida_v, batida_sale, smoothstep(0.0, 1.0, punteo_u())))
+			batida_falta += (batida_v - hv.length()) * dt
+		else: batida_v = 0.0
 	if jump_load > 0.0 and patea_uno():          # plantado sobre un pie: el palo no lo echa a correr mientras patea
 		hv = hv.limit_length(maxf(Vector2(velocity.x, velocity.z).length(), 1.2))
 	var de_esp := _cae_de_espaldas() and jump_load <= 0.0
@@ -1240,6 +1251,12 @@ func _state_ground(dt: float) -> void:
 				if not mu.is_empty() and not mu.mount: punteo_sale = spd * 0.84
 			punteo_v = spd if spd > 3.2 and jump_load >= 0.18 and jump_flip in PUNTEO and not chain.active() and not patea_uno() \
 				and not (jump_flip == "front" and Settings.flip_anim_style > 0) else 0.0      # el estilo «capturado» es un webster: batida a un pie
+			batida_v = 0.0
+			if punteo_v <= 0.0 and spd > 3.2 and jump_load > 0.03 and jump_flip in BATIDA_FRENA and not chain.active() and not patea_uno() \
+					and sensor.ray(global_position + Vector3.UP * 0.35, global_position + Vector3.UP * 0.35 + hv.normalized() * 3.0).is_empty():
+				batida_v = spd
+				batida_falta = 0.0
+				batida_sale = clampf(spd * BATIDA_HS, 3.5, 6.0) if jump_flip == "jump" else FLIP_HS_NEAR + 0.2
 			batida_uno = salto_pies != 2 and (kind == "run" and spd > 3.0 or salto_pies == 1) and jump_flip == "jump" and not chain.active() and load > 0.0
 			if batida_uno:
 				zancada.pierna = zancada._de_apoyo()     # corriendo se bate siempre con una pierna
@@ -1431,6 +1448,8 @@ func _takeoff(kind: String) -> void:
 	giro_guardado = 0.0
 	jump_load = 0.0
 	a_dos_pies = punteo_v > 0.0
+	punteo_v = maxf(punteo_v, batida_v)
+	batida_v = 0.0
 	carrera_mortal = maxf(punteo_v, speed())
 	if punteo_v > 0.0:                    # el salto se calcula con la carrera que traía
 		var pd := horizontal_velocity().normalized() * punteo_v
@@ -1943,6 +1962,12 @@ var punteo_sale := PUNTEO_SALE          # a esprint contra un muro (sideflip con
 const PUNTEO := ["back", "double_back", "front", "double_front", "side", "double_side"]
 var a_dos_pies := false                 # el último despegue fue punteando con los dos pies
 var punteo_v := 0.0                     # velocidad que traía (0 = no hay punteo)
+## BATIDA a un pie (salto en carrera, gainer, aerial, mariposa, chutada): igual, la carrera se gasta en el último apoyo
+const BATIDA_FRENA := ["jump", "gainer", "aerial", "butterfly", "chutada"]
+var batida_v := 0.0                     # velocidad que traía (0 = no frena)
+var batida_sale := 0.0
+const SALE_MORTAL := 13.0               # m/s²: tras un mortal la carrera vuelve en varias zancadas, no de un tirón
+var batida_falta := 0.0                 # m que no ha avanzado por frenar: el salto en carrera los recupera en el vuelo y llega igual de lejos
 func punteo_u() -> float:
 	return clampf(1.0 - jump_load / maxf(jump_load_total, 0.01), 0.0, 1.0)
 var batida_hs := 0.0                    # velocidad con la que se pisó el despegue
@@ -2153,6 +2178,8 @@ func _long_jump() -> void:
 	# Salto de longitud real: arco bajo y rápido. En la batida se frena (las piernas convierten parte
 	# de la carrera en altura): a sprint ~4,3 m con ~0,7 m de subida, como un traceur (antes 5,4 m).
 	var hs := clampf(spd * BATIDA_HS, 3.5, 6.0)
+	hs += batida_falta * t.gravity / (2.0 * vy)
+	batida_falta = 0.0
 	var natural := hs * 2.0 * vy / t.gravity
 	jump_target = Vector3.INF
 	var edge := _buoy_target(dir, 1.0, 9.5)

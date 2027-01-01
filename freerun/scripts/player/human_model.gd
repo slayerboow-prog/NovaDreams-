@@ -1381,6 +1381,7 @@ func une(dura := UNE_T) -> void:
 	_une_pel = _une_pel_ult
 	une_rumbo = Vector3.ZERO
 	_une_pasa = ""
+	une_cae = ""
 ## El punto de referencia del jugador ha cambiado de sitio (de los pies a la cadera al soltarse de la barra) y el cuerpo no.
 func reubica(v: Vector3) -> void:
 	_une_pel_ult.origin -= v
@@ -1389,6 +1390,7 @@ func reubica(v: Vector3) -> void:
 var une_rumbo := Vector3.ZERO
 var une_delante := "r"                 # el pie que tiene que quedar delante
 var _une_pasa := ""
+var une_cae := ""                       # pierna que recibe una caída: ella y la cadera no se suavizan (se pararían en el aire)
 var _une_pies := Vector3.ZERO           # del pie izquierdo al derecho, en el último fotograma
 func _entre_pies() -> Vector3:
 	return skeleton.global_basis * (skeleton.get_bone_global_pose(skeleton.find_bone("foot_r")).origin - skeleton.get_bone_global_pose(skeleton.find_bone("foot_l")).origin)
@@ -1434,8 +1436,9 @@ func _une_posturas(dt: float) -> void:
 		var ahora := g * skeleton.get_bone_global_pose(_pelvis_bone)
 		var esc := ahora.basis.get_scale()
 		var q := _une_pel.basis.get_rotation_quaternion().slerp(ahora.basis.get_rotation_quaternion(), u)
-		skeleton.set_bone_global_pose(_pelvis_bone, g.affine_inverse() * Transform3D(Basis(q) * Basis.from_scale(esc), (_une_pel.origin + jugador).lerp(ahora.origin, u)))
+		if une_cae == "": skeleton.set_bone_global_pose(_pelvis_bone, g.affine_inverse() * Transform3D(Basis(q) * Basis.from_scale(esc), (_une_pel.origin + jugador).lerp(ahora.origin, u)))
 		for b: int in _une_de:
+			if une_cae != "" and skeleton.get_bone_name(b) in ["thigh_" + une_cae, "calf_" + une_cae, "foot_" + une_cae]: continue
 			if not _tob_fin.is_empty() and skeleton.get_bone_name(b).begins_with("foot"): continue      # escalando lo lleva el tobillo
 			var de_medio := une_rumbo != Vector3.ZERO and not skeleton.get_bone_name(b).get_slice("_", 0) in ["thigh", "calf", "foot"]
 			skeleton.set_bone_pose_rotation(b, (_une_de[b] as Quaternion).slerp(skeleton.get_bone_pose_rotation(b), une_t / une_dura if de_medio else u))
