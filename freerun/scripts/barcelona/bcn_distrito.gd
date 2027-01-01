@@ -314,7 +314,7 @@ static func material(n: String) -> Material:
 	m.set_shader_parameter("propia", 0.42 if n == "hidraulic" else 0.0)
 	m.set_shader_parameter("tope", 0.80 if n == "blanco" else 0.37)
 	m.shader = _fija("obra", {"movil": 1.0 if Settings.is_mobile() else 0.0, "gira": d[9], "descon": d[5], "mojado": d[6], "metal": d[8], "suave": d[10],
-		"lejos": m.get_shader_parameter("lejos"), "dibujo": m.get_shader_parameter("dibujo"), "propia": m.get_shader_parameter("propia"), "sol_fijo": 1.0 if sol_fijo else 0.0})
+		"lejos": m.get_shader_parameter("lejos"), "dibujo": m.get_shader_parameter("dibujo"), "propia": m.get_shader_parameter("propia"), "sol_fijo": 1.0 if sol_fijo else 0.0, "limpio": 1.0 if caracter == "costa" else 0.0, "costa": 1.0 if caracter == "costa" else 0.0})
 	_mats[n] = m
 	return m
 

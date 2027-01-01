@@ -22,6 +22,7 @@ uniform float contraste = 1.0;
 uniform float propia = 0.0;          // luz propia (interiores encendidos)
 uniform float siempre = 0.0;        // edificios de fondo: ventanas pintadas también de cerca
 uniform float costa = 0.0;          // fachadas lejanas de apartamento de playa: puerta corredera ancha y terraza de antepecho blanco
+uniform float limpio = 0.0;         // pueblo encalado junto al mar: sin verdín en el zócalo y con pocos churretes
 uniform float lejos = 0.0;          // 1: a lo lejos se pintan las ventanas (el detalle de verdad ya no está cargado)
 uniform float dibujo = 0.0;
 uniform float tope = 0.37;                    // claridad máxima de una fachada al sol (los paneles blancos de un museo moderno la suben)
@@ -101,7 +102,7 @@ void fragment() {
 	}
 	if (a.y < 0.5) {
 		float ch = textureLod(ruido, vec2(q.x * 0.33, q.y * 0.045), 1.0).g;      // churretes
-		c *= 1.0 - 0.30 * smoothstep(0.50, 0.86, ch) * smoothstep(0.35, 0.65, r2);
+		c *= 1.0 - mix(0.30, 0.10, limpio) * smoothstep(0.50, 0.86, ch) * smoothstep(0.35, 0.65, r2);
 	}
 	if (metal < 0.3) {
 		vec2 gr = grietas(wp, wn, length(VERTEX));
@@ -122,8 +123,8 @@ void fragment() {
 			ao *= mix(0.50, 1.0, smoothstep(0.0, 0.16, 1.0 - f)) * mix(0.72, 1.0, smoothstep(0.0, 0.05, f));
 		}
 		float hs = hm;
-		ao *= mix(0.38, 1.0, smoothstep(-0.1, 1.3 + r2, hs));
-		c *= mix(vec3(0.62, 0.60, 0.52), vec3(1.0), smoothstep(0.2, 1.1 + r1 * 1.2, hs));      // humedad del zócalo
+		ao *= mix(mix(0.38, 0.74, limpio), 1.0, smoothstep(-0.1, mix(1.3 + r2, 0.5, limpio), hs));
+		c *= mix(mix(vec3(0.62, 0.60, 0.52), vec3(0.88, 0.86, 0.82), limpio), vec3(1.0), smoothstep(0.0, mix(1.1 + r1 * 1.2, 0.35 + r1 * 0.4, limpio), hs));      // humedad del zócalo
 	}
 	float cv = sol_fijo > 0.5 ? mix(0.55, 1.0, so.y) : a.y < 0.5 ? cielo_pared(wp, wn) : (wn.y > 0.5 ? cielo_suelo(wp) : 0.55);
 	if (a.y < 0.5 && metal < 0.3) { c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.86); }      // ocres apagados, no pintura nueva
