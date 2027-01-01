@@ -45,10 +45,24 @@ func pasa() -> void:
 
 func _mide(c: Dictionary) -> Array:
 	seed(7)
+	var rig: BodyRig = t.game.rig
+	# el balanceo de estar quieto decide con qué pierna arranca, y el azar del cuerpo elige entre dos formas de agarrarse
+	# en el mortal: los dos empiezan siempre igual, o el resultado dependería de las pruebas de antes (o de la suerte)
+	rig._nat_t = 0.0
+	rig._peso = 0.0
+	rig._peso_w = 0.0
+	rig._quieto = 0.0
+	rig.idle_t = 0.0
+	rig._var_rng.seed = 7
+	rig.fija_captura = 0
+	t.player.zancada = Zancada.new(t.player)
+	t.game.flow.reset()                # con el FLOW de otros trucos correría más deprisa
+	rig.gestos.rasca = -1.0            # ni se está rascando cuando salta
+	rig.gestos._pronto = -1.0
+	rig.gestos._espera = 60.0
 	await t.place(Vector3(-35, 0.1, 45), Vector3.FORWARD)
 	await t.run(func(i, f): pass, 40)
 	var res := []
-	var rig: BodyRig = t.game.rig
 	# siempre desde el mismo punto del paso y con la misma pierna: si no, según lo que se hubiera ejecutado antes
 	# arrancaba con la otra y la misma animación salía reflejada
 	rig.phase = 0.0
@@ -75,6 +89,7 @@ func _mide(c: Dictionary) -> Array:
 			i.jump_held = f >= 2 and f < 12
 			if f == 4: i.flip_press = int(c.mortal)
 		if f % CADA == 0: gira.call(), int(c.dura))
+	rig.fija_captura = -1
 	if c.has("hace"): t.check("Candado: hace el movimiento (%s)" % c.hace, c.hace in t.moves, str(t.moves))
 	return res
 

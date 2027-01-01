@@ -5384,7 +5384,7 @@ func t_un_pie_backflip_patada() -> void:
 		if st.vuelos == 1 and not en:
 			st.suelo += 1
 			if st.suelo == 1: st.rod = -(rig.pose["knee_" + de] as Vector3).x
-			if st.suelo == 13: st.pasa = ((pie.call(li) as Vector3) - (pie.call(de) as Vector3)).dot(frente)
+			if st.suelo == 16: st.pasa = ((pie.call(li) as Vector3) - (pie.call(de) as Vector3)).dot(frente)
 			if st.suelo <= 2:
 				st.libre = minf(st.libre, ((pie.call(de) as Vector3) - (pie.call(li) as Vector3)).dot(frente))
 				st.nmin = minf(st.nmin, (pie.call(li) as Vector3).y - (pie.call(de) as Vector3).y)
@@ -5396,7 +5396,7 @@ func t_un_pie_backflip_patada() -> void:
 		func(): return _f > 30 and st.vuelos >= 2 and player.state != PlayerController.State.AIR)
 	player.one_foot_q = false
 	check("BACKFLIP a un pie: la de apoyo toca un poco flexionada, lista para empujar", st.rod > 0.12 and st.rod < 0.6, str(st))
-	check("BACKFLIP a un pie: toca con la libre y los brazos atrás y a las dos décimas la patada ya ha pasado delante", st.libre > 0.3 and st.nmin > 0.1 and st.brazo < -0.5 and st.pasa > 0.1, str(st))
+	check("BACKFLIP a un pie: toca con la libre y los brazos atrás y antes de tres décimas la patada ya ha pasado delante", st.libre > 0.3 and st.nmin > 0.1 and st.brazo < -0.5 and st.pasa > 0.1, str(st))
 	check("BACKFLIP a un pie: menos de 0,4 s en el suelo", st.suelo <= 24, str(st))
 	check("BACKFLIP a un pie: el siguiente sale de la patada con los brazos arriba", st.pata > 1.6 and st.sube > 2.0, str(st))
 

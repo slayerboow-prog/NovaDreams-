@@ -2007,8 +2007,22 @@ func _pies_sin_tiron(dt: float) -> void:
 				skeleton.set_bone_global_pose(fi, Transform3D(Basis(tib.get_rotation_quaternion() * q).scaled(pie.basis.get_scale()), pie.origin))
 		_pie_era[sd] = q
 
+## Pie que sostiene todo el cuerpo (lado -> altura del suelo): la suela toca de verdad; si la rodilla se dobla, cede la pierna y no se levanta el pie.
+var pie_pisa := {}
 func _clava_pies(dt: float) -> void:
 	if choque == null: return
+	for sd: String in pie_pisa:
+		var sube := clampf(float(pie_pisa[sd]) - suela_y(sd), -0.1, 0.1)      # también la puntera: la suela entera queda por encima
+		if absf(sube) < 0.002: continue
+		var fi := skeleton.find_bone("foot_" + sd)
+		var pie := skeleton.get_bone_global_pose(fi)
+		var cad := skeleton.get_bone_global_pose(skeleton.find_bone("thigh_" + sd)).origin
+		var rod := skeleton.get_bone_global_pose(skeleton.find_bone("calf_" + sd)).origin
+		var fuera := rod - (cad + pie.origin) * 0.5
+		var fin := pie.origin + skeleton.global_transform.affine_inverse().basis * (Vector3.UP * sube)
+		choque._ik("thigh_" + sd, "calf_" + sd, "foot_" + sd, fin, _dobla_bien(rod, fuera.normalized() if fuera.length() > 0.02 else pie.basis.y.normalized(), cad, fin))
+		skeleton.set_bone_global_pose(fi, Transform3D(pie.basis, skeleton.get_bone_global_pose(fi).origin))
+	pie_pisa.clear()
 	for sd: String in ["l", "r"]:
 		var c: Array = _clavo.get(sd, [Vector3.ZERO, 0.0])
 		if pie_clava.has(sd): c = [pie_clava[sd][0], pie_clava[sd][1]]

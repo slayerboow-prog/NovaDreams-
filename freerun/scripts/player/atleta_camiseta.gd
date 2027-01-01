@@ -148,11 +148,13 @@ func _process_modification() -> void:
 	var pel: Transform3D = T.pelvis
 	var hondo := [0.0, 0.0]      # agrupado del todo (backflip): el pantalón arrugado en la ingle abulta hacia los lados
 	# Más allá de PLIEGUE el muslo ya aprieta la tela contra la barriga: ahí se queda, no la empuja a través del tronco
+	var abre := smoothstep(1.3, 2.3, (T.thigh_l as Transform3D).basis.y.angle_to((T.thigh_r as Transform3D).basis.y))      # una pierna delante y la otra muy atrás: el pliegue de la cadera doblada empuja el faldón
 	for l in 2:
 		var n := "thigh_l" if l == 0 else "thigh_r"
 		var m: Transform3D = T[n]
 		var an := pel.basis.y.angle_to(m.basis.y)
 		hondo[l] = smoothstep(PLIEGUE + 0.15, 2.1, an)
+		if m.basis.y.dot(pel.basis.z) < 0.0: hondo[l] = maxf(hondo[l], 1.4 * abre * smoothstep(0.9, 1.5, an))
 		if an > PLIEGUE:
 			var eje := pel.basis.y.cross(m.basis.y).normalized()
 			var c := m * _cad[l]
