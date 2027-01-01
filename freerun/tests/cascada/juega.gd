@@ -58,7 +58,7 @@ func _ready() -> void:
 	while _f < tope and not run._hecho and _i < hasta:
 		await get_tree().physics_frame
 		_f += 1
-		if graba and _f >= int(a.get("de", 0)) and _f <= int(a.get("a", 1 << 30)):
+		if graba and _f >= int(a.get("de", 0)) and _f <= int(a.get("a", 1 << 30)) and _f % int(a.get("cada_img", 1)) == 0:
 			RenderingServer.render_loop_enabled = true
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_jpg("%s/f_%05d.jpg" % [a.video, _f], 0.92)

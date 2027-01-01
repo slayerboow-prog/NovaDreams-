@@ -5,7 +5,7 @@ extends Node3D
 
 const PIEDRA := Vector3(-97.2, 4.0, -84.6)           # al pie de la piedra, mirando a +Z
 const AGUA := Vector3(-72.0, 4.0, -99.2)             # donde toca la poza
-const ALTO := 21.0
+const ALTO := 18.5
 const ANCHO := 9.5
 const CERCA := 2.0
 
@@ -62,10 +62,12 @@ func _piedra() -> void:
 ## La roca del farallón se parte en dos labios y deja un hueco negro detrás del agua
 func _farallon() -> void:
 	var o := DimObra.new(self)
-	var t := Color(1.10, 0.86, 0.72)
-	for q: Array in [[-8.2, 5.0, 1.0, 7.0, 13.0, 7.0], [8.0, 6.0, 1.2, 6.6, 15.0, 7.0], [-7.4, 15.5, -0.4, 6.0, 12.0, 6.0], [7.2, 17.0, -0.6, 5.6, 11.0, 6.0],
-			[0.0, 21.6, -2.0, 11.0, 3.4, 7.0], [-5.2, 1.2, 3.6, 3.0, 3.4, 3.0], [5.6, 1.0, 3.9, 3.2, 2.8, 2.6]]:
-		o.roca(AGUA + Vector3(q[0], q[1], q[2]), Vector3(q[3], q[4], q[5]), "roca", float(q[0]) + float(q[1]), true, t, 9)
+	var t := Color(1.62, 0.92, 0.66)                              # la misma piedra roja del farallón
+	# contrafuertes que bajan en escalón a los dos lados y una cornisa rota arriba, de la que salta el agua
+	for q: Array in [[-7.4, 4.0, -0.6, 7.5, 12.0, 8.0], [7.6, 4.6, -0.2, 8.0, 13.0, 8.0], [-12.5, 2.4, -0.8, 7.0, 8.5, 7.5], [13.0, 2.0, -0.6, 7.5, 8.0, 7.0],
+			[-7.9, 12.6, -2.6, 8.5, 9.5, 7.0], [8.2, 13.6, -2.8, 9.0, 9.0, 7.0], [-14.0, 9.0, -3.4, 8.0, 9.0, 6.0], [14.6, 9.6, -3.4, 8.5, 9.5, 6.0],
+			[-3.6, 18.6, -4.4, 7.0, 3.6, 6.5], [3.4, 18.2, -4.6, 7.5, 3.0, 6.5], [-4.9, 0.7, 3.6, 2.8, 2.4, 2.8], [5.4, 0.6, 3.9, 3.4, 2.0, 2.6], [-9.5, 0.6, 3.8, 3.2, 2.2, 2.6]]:
+		o.roca(AGUA + Vector3(q[0], q[1], q[2]), Vector3(q[3], q[4], q[5]), "roca", float(q[0]) * 1.7 + float(q[1]), true, t * (0.92 + 0.08 * sin(float(q[0]))), 11)
 	# la orilla de la poza: piedras rodadas
 	var r := RandomNumberGenerator.new(); r.seed = 515
 	for i in 26:
@@ -73,7 +75,7 @@ func _farallon() -> void:
 		var g := r.randf_range(0.5, 1.5)
 		if absf(a - PI * 0.5) < 0.30: g *= 0.35                       # por delante se entra andando
 		o.roca(AGUA + Vector3(cos(a) * r.randf_range(7.2, 8.4), g * 0.16, 1.5 + sin(a) * r.randf_range(6.6, 7.8)), Vector3(g * 1.3, g * 0.75, g), "roca", float(i), g > 0.9, t * r.randf_range(0.7, 0.95), 5)
-	o.b(AGUA.x - 3.6, 3.9, AGUA.z - 3.2, AGUA.x + 3.6, 24.0, AGUA.z - 3.0, "luz", false, DimObra.brillo(Color(0, 0, 0), 0.0))
+	o.b(AGUA.x - 3.6, 3.9, AGUA.z - 3.2, AGUA.x + 3.6, 20.0, AGUA.z - 3.0, "luz", false, DimObra.brillo(Color(0, 0, 0), 0.0))
 	o.acaba()
 
 func _agua() -> void:

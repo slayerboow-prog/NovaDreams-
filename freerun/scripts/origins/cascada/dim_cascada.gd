@@ -60,9 +60,9 @@ func levanta() -> void:
 	tris = o.acaba()
 	ambiente({"alto": Vector3(0.004, 0.004, 0.007), "medio": Vector3(0.008, 0.007, 0.010), "bajo": Vector3(0.012, 0.009, 0.010), "suelo": Vector3.ZERO,
 		"sol_a": Vector3.UP, "sol_a_c": Vector3.ZERO, "sol_a_t": 0.001, "estrellas": 0.0, "nubes": 0.0, "nube_c": Vector3.ZERO, "aurora": 0.0},
-		FRIO, 1.25, Color(0.040, 0.050, 0.070), 0.0075)
+		FRIO, 1.25, Color(0.075, 0.090, 0.120), 0.0090)
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.020, 0.025, 0.036)
+	env.background_color = Color(0.045, 0.054, 0.074)
 	sol(Vector3(0.35, 1.0, 0.60), Color(0.66, 0.78, 1.0), 0.95)          # claridad que baja de arriba: da volumen a la piedra
 	sol(Vector3(-0.80, 0.25, -0.35), Color(1.0, 0.66, 0.38), 0.34)       # y un contraluz cálido
 
@@ -111,34 +111,75 @@ func _hito(p: Vector3, que := "") -> void:
 func _control_en(p: Vector3) -> void:
 	controles.append([p + Vector3.UP * 0.05, Vector3.FORWARD])
 
-## Muros a los lados, techo y fondo de una sala larga. `y`: suelo; `hondo`: lo que baja el foso
-func _nave(x: float, y: float, z0: float, z1: float, ancho: float, alto: float, hondo: float) -> void:
-	var h := ancho * 0.5
-	for s: float in [-1.0, 1.0]:
-		o.b(x + s * h, y - hondo, z1, x + s * (h + 1.6), y + alto, z0, "sillar", true, PIED * 0.86)
-		o.b(x + s * (h - 0.5), y + alto - 1.1, z1, x + s * h, y + alto - 0.4, z0, "piedra", false, PIED * 0.9)
-		o.b(x + s * (h - 0.04), y + 2.9, z1, x + s * h, y + 3.02, z0, "signo", false, DimObra.brillo(ORO, 0.55))
-		var z := z0 - 3.0
-		while z > z1 + 1.0:                                   # pilastras, y entre ellas hornacinas a oscuras
-			o.b(x + s * (h - 0.55), y - hondo, z - 0.6, x + s * h, y + alto - 1.1, z + 0.6, "piedra", false, PIED * 0.96)
-			o.b(x + s * (h - 0.75), y + alto - 1.9, z - 0.8, x + s * h, y + alto - 1.1, z + 0.8, "piedra", false, PIED)
-			if z - 4.0 > z1 + 1.0:
-				o.b(x + s * (h - 0.35), y - 0.1, z - 3.8, x + s * h, y + 0.15, z - 2.2, "piedra", false, PIED)
-				o.b(x + s * (h - 0.05), y + 0.15, z - 3.7, x + s * (h - 0.01), y + 2.5, z - 2.3, "basalto", false, Color(1.6, 1.6, 1.8))
-				o.cil(Vector3(x + s * (h - 0.2), y + 0.55, z - 3.0), 0.26, 0.8, "titan", false, Basis(), 12, 0.16, PIED)      # una urna en cada hornacina
-			z -= 6.0
-	o.b(x - h - 1.6, y + alto, z1, x + h + 1.6, y + alto + 1.5, z0, "sillar", false, PIED * 0.8)
-	var zl := z0 - 7.0
-	var lad := 1.0
-	while zl > z1 + 2.0:
-		_lucernario(Vector3(x + lad * h * 0.35, y + alto, zl), alto + minf(hondo, 7.0))
-		lad = -lad
-		zl -= 14.0
-	o.b(x - h, y - hondo - 1.0, z1, x + h, y - hondo, z0, "basalto", true, Color(0.5, 0.5, 0.55))
+var _tramo_n := 0
+## Cada sala está al aire, en medio de una caverna sin fondo: dos hileras de columnas de titán que salen de la niebla, el farallón
+## detrás, cascadas que no se sabe dónde acaban y los creadores, esculpidos a tamaño de montaña, mirando el camino.
+static var _me: StandardMaterial3D
+## Un creador, pero tallado: la misma figura de siempre en piedra gastada, sin galaxias ni órbitas. Solo le queda oro en los filos
+func _estatua(pose: int) -> Node3D:
+	if _me == null:
+		_me = StandardMaterial3D.new()
+		_me.albedo_texture = load(DimObra.TEX + "plaster_c.jpg")
+		_me.albedo_color = Color(0.72, 0.68, 0.64)
+		_me.normal_enabled = true
+		_me.normal_texture = load(DimObra.TEX + "m_cliff_n.png")
+		_me.normal_scale = 1.3
+		_me.uv1_triplanar = true
+		_me.uv1_scale = Vector3.ONE * 0.45
+		_me.roughness = 0.92
+		_me.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var a := Ancestral.crea(pose)
+	a.set_process(false)
+	for i in a.get_child_count():
+		var q := a.get_child(i) as MeshInstance3D
+		if i > 0:
+			q.visible = false
+			continue
+		q.set_surface_override_material(0, _me)
+		for k in range(1, q.mesh.get_surface_count()):
+			q.set_surface_override_material(k, DimObra.mat("oro"))
+	return a
+
+func _nave(x: float, y: float, z0: float, z1: float, _ancho: float, _alto: float, hondo: float) -> void:
+	var largo := z0 - z1
+	var fondo := y - maxf(hondo, 9.0)
+	var nb := plano(Vector2(150.0, largo + 60.0), fondo + 1.5, "niebla", {"luz": Vector3(0.235, 0.265, 0.315), "sombra": Vector3(0.050, 0.060, 0.080), "sol": Vector3(0, 0.3, -1), "radio": 150.0})
+	nb.position = Vector3(x, fondo + 1.5, (z0 + z1) * 0.5)
+	var z := z0 - 4.0
+	var i := 0
+	while z > z1 + 1.0:
+		for s: float in [-1.0, 1.0]:
+			o.columna(Vector3(x + s * 17.5, fondo - 12.0, z), 2.1, 56.0, "piedra", 300 + i * 2 + int(s), true, PIED * 0.92)
+			o.cil(Vector3(x + s * 17.5, y + 3.0, z), 2.14, 0.22, "signo", false, Basis(), 32, 2.14, DimObra.brillo(ORO, 0.8))
+			o.cil(Vector3(x + s * 17.5, y + 18.0, z), 2.00, 0.22, "signo", false, Basis(), 32, 2.00, DimObra.brillo(ORO, 0.5))
+			o.roca(Vector3(x + s * (48.0 + (i % 2) * 5.0), y + 6.0 + (i % 3) * 5.0, z - 4.0), Vector3(26.0, 84.0, 24.0), "roca", i * 3.1 + s + _tramo_n, false, Color(1.25, 1.30, 1.50), 6)
+		o.b(x - 20.5, y + 40.5, z - 1.5, x + 20.5, y + 43.5, z + 1.5, "sillar", false, PIED * 0.7)
+		if i % 2 == 0:
+			_lucernario(Vector3(x + (5.0 if i % 4 == 0 else -6.0), y + 40.0, z - 8.0), 46.0, 5.0, 4.0)
+			luz(Vector3(x, y + 7.0, z - 8.0), Color(0.62, 0.77, 1.0), 2.4, 20.0)
+		i += 1
+		z -= 16.0
+	o.b(x - 60.0, y + 44.0, z1, x + 60.0, y + 47.0, z0, "roca", false, Color(0.4, 0.42, 0.5))
+	var lado := 1.0 if _tramo_n % 2 == 0 else -1.0
+	var an := _estatua(_tramo_n % 3)                               # 34 m de piedra
+	an.scale = Vector3.ONE * 3.4
+	an.position = Vector3(x + lado * 31.0, fondo - 4.0, lerpf(z0, z1, 0.62))
+	an.rotation.y = -lado * PI * 0.5 + lado * 0.35
+	add_child(an)
+	luz(an.position + Vector3(-lado * 9.0, 22.0, 6.0), ORO, 7.0, 40.0)
+	for q: Array in [[-lado * 33.0, 0.35, 11.0], [lado * 36.0, 0.12, 8.0]]:
+		var h := _cortina(float(q[2]), 58.0, 1.0)
+		h.position = Vector3(x + float(q[0]), fondo - 2.0, lerpf(z0, z1, float(q[1])))
+		h.rotation.y = -signf(float(q[0])) * PI * 0.5
+		(h.material_override as ShaderMaterial).set_shader_parameter("luz", 0.42)
+		add_child(CascadaFuera.niebla(h.position + Vector3(0, 3.0, 0), Vector3(4.0, 0.5, 5.0), 10))
+	_tramo_n += 1
 
 ## Portal entre prueba y prueba: una pared con su vano, su símbolo encima, un descansillo y dos fuegos
 func _umbral(x: float, y: float, z0: float, z1: float, n: int) -> void:
 	o.b(x - 4.2, y - 1.6, z1, x + 4.2, y, z0, "losa", true, PIED)
+	for k in 3:
+		o.roca(Vector3(x + (k - 1) * 2.4, y - 5.5 - (k % 2) * 2.0, (z0 + z1) * 0.5), Vector3(8.0 - k, 9.0, z0 - z1 + 1.0), "roca", z0 + k, false, Color(1.15, 1.10, 1.10), 6)
 	for s: float in [-1.0, 1.0]:
 		o.b(x + s * 4.2, y - 6.0, z1, x + s * 5.8, y + 7.0, z0, "sillar", true, PIED * 0.86)
 		o.b(x + s * 1.7, y, z1 + 0.9, x + s * 4.2, y + 7.0, z1 + 2.0, "sillar", true, PIED * 0.92)
