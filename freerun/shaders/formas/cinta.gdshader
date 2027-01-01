@@ -24,8 +24,9 @@ vec3 punto(float u, vec4 c, float a, float t) {
 	vec3 o = mix(pos[i], pos[i + 1], f), y = normalize(mix(eje[i], eje[i + 1], f)), s = normalize(mix(lat[i], lat[i + 1], f));
 	vec3 z = cross(s, y);
 	float giro = (a > 0.5 ? 1.0 : 1.0) * (t * (1.5 + a * 1.1)) + a * 41.0 - u * c.z * 2.0 * 6.2832;
+	c.x *= mix(1.0, 0.46 + 0.42 * fract(a * 13.7), nova);      // súper nova: espirales ceñidas al cuerpo, no aros
 	float r = c.x * (1.0 + 0.16 * sin(u * 7.0 + a * 23.0 + t * 0.9)) * mix(0.82, 1.12, u);
-	float alto = (c.y - 0.5) * 2.2 + (u - 0.5) * (c.w - 0.5) * 1.8 + (0.10 + 0.14 * fract(a * 5.7)) * sin(giro + a * 9.0) + 0.05 * sin(u * 13.0 + t * 1.7);
+	float alto = (c.y - 0.5) * 2.2 + (u - 0.5) * (c.w - 0.5) * 1.8 + nova * (u - 0.5) * (1.5 * step(0.5, fract(a * 9.1)) + 0.55) + (0.10 + 0.14 * fract(a * 5.7)) * sin(giro + a * 9.0) + 0.05 * sin(u * 13.0 + t * 1.7);
 	return o + s * cos(giro) * r + z * sin(giro) * r + y * alto;
 }
 void vertex() {
@@ -37,7 +38,7 @@ void vertex() {
 	float canto = length(cr);                                  // en la curva, vista de punta, se afina en vez de quebrarse
 	vec3 lado = cr / max(canto, 0.001);
 	float punta = smoothstep(0.0, 0.16, u) * smoothstep(1.0, 0.40, u);
-	float an = mix(0.040, 0.062, oscura) * (0.55 + 0.9 * fract(az * 7.31)) * (0.04 + 0.96 * punta) * (1.0 + 0.35 * dominado);
+	float an = mix(0.040, 0.062, oscura) * (0.55 + 0.9 * fract(az * 7.31)) * (0.04 + 0.96 * punta) * (1.0 + 0.35 * dominado) * mix(1.0, 0.80, nova) * smoothstep(0.5, 2.2, length(camara - p));      // junto a la cámara se estrecha: no hace de viga
 	// en una curva cerrada la cinta no puede ser más ancha que la curva: así no se pliega en dientes de sierra
 	vec3 ta = q - p, tb = p - o; ta -= cv * dot(ta, cv); tb -= cv * dot(tb, cv);
 	float la = length(ta), lb = length(tb), gi = length(ta / max(la, 1e-5) - tb / max(lb, 1e-5));
@@ -67,12 +68,13 @@ void fragment() {
 		float c = 0.78 * sin(u * (5.0 + fi * 1.7) + fi * 2.1 + az * 17.0 + TIME * (0.5 + 0.2 * fi)) * (0.35 + 0.65 * u) * (1.0 - fi * 0.04);
 		float d = abs(v - c);
 		luz += exp(-d * d * 42.0) * (0.35 + 0.65 * fract(fi * 0.37 + az));
-		nucleo += exp(-d * d * 420.0);
+		nucleo += exp(-d * d * mix(420.0, 640.0, nova));
 	}
+	luz *= mix(1.0, 0.85, nova);
 	float banda = pow(max(1.0 - abs(v), 0.0), 1.5);
 	float corre = 0.55 + 0.9 * smoothstep(0.45, 0.75, n);
 	float vi = nova * step(0.52, fract(az * 3.7));
-	vec3 a = (mix(vec3(0.82, 0.33, 0.032), vec3(0.36, 0.055, 0.82), vi) * (luz * 0.55 + banda * banda * 0.10) + mix(vec3(1.0, 0.62, 0.20), vec3(0.66, 0.34, 0.90), vi) * nucleo) * corre * vida;
+	vec3 a = (mix(vec3(0.82, 0.33, 0.032), vec3(0.36, 0.055, 0.82), vi) * (luz * 0.55 + banda * banda * 0.10) + mix(vec3(1.0, 0.62, 0.20), vec3(0.66, 0.34, 0.90), vi) * nucleo + nova * mix(vec3(1.0, 0.72, 0.36), vec3(0.80, 0.52, 1.0), vi) * exp(-pow((u - 0.25 - 0.5 * fract(az * 5.3 + TIME * 0.05)) * 26.0, 2.0)) * exp(-v * v * 9.0) * 1.1) * corre * vida;
 	// tinta: mechones negros que se abren y se rompen, con algún hilo violeta dentro
 	float n3 = texture(ruido, vec2(u * 5.5 + az * 3.0 + TIME * 0.5, v * 0.45 + az * 2.0)).r;
 	float mecha = smoothstep(0.30, 0.62, texture(ruido, vec2(u * 0.9 + az, v * 1.15 + 0.35 * (n - 0.5) + az * 3.0)).r + 0.16 * (1.0 - abs(v)));

@@ -33,7 +33,9 @@ void fragment() {
 	vec3 o = vec3(0.20, 0.030, 0.62) * (silueta * 0.95 * (0.25 + nube) + cae * 0.22 * nube) + vec3(0.58, 0.20, 1.0) * filo * silueta * 0.85 + vec3(0.70, 0.40, 1.0) * brasa * silueta * 0.9;
 	o *= 1.0 - 0.90 * grumo;
 	float f = fuerza * mix(mix(1.25, 0.70, oscura), mix(2.1, 1.25, oscura), dominado);
-	a = mix(a, mix(a * 0.75, o * 0.42, smoothstep(0.42, 0.60, w + p.x * 0.10)), nova);
+	float h2 = exp(-pow(abs(n2 - 0.5) * 34.0, 2.0)) * smoothstep(0.40, 0.66, n) * cae;
+	vec3 sn = mix(vec3(0.62, 0.23, 0.035), vec3(0.17, 0.050, 0.40), smoothstep(0.38, 0.64, w + p.x * 0.16)) * (cae * (0.08 + 0.16 * nube) + silueta * 0.20) + mix(vec3(1.0, 0.62, 0.26), vec3(0.62, 0.32, 1.0), smoothstep(0.38, 0.64, w + p.x * 0.16)) * (hebra * cae * 0.16 + h2 * 0.16 + brasa * silueta * 0.5);
+	a = mix(a, sn, nova);
 	ALBEDO = mix(a, o, oscura) * f;
 	ALPHA = oscura * clamp(grumo * silueta * 1.5, 0.0, 0.88) * clamp(fuerza, 0.0, 1.0);
 }

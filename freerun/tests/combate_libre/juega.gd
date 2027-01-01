@@ -59,12 +59,10 @@ func _paso() -> void:
 		if OS.has_environment("LOG") and c._id == "picado" and c.estado == "ataca": print("   p%d t%.3f pie %.2f cad %.2f ts %.2f" % [_n, c._yo.t, pl.global_position.y - _suelo0, (ps.yo as Vector3).y - _suelo0, Engine.time_scale])
 		if _n % 30 == 0 and OS.has_environment("LOG"): print("f%d %s %s vida %.0f alto %.2f · %s" % [_n, c.estado, c._id, c.vida, pl.global_position.y - c._suelo_bajo(pl.global_position), str(c.ellos.map(func(e): return "%s %.0f %.1fm" % [e.estado, e.vida, c._lejos(c._pos(), e.l.sitio())]))])
 
-func _limpia(run: Node) -> void:
-	for n: Node in game.find_children("*", "", true, false):
-		var g := String((n.get_script() as Script).resource_path) if n.get_script() != null else ""
-		if g.ends_with("dialogo.gd") or g.ends_with("dialogo_mision.gd") or g.ends_with("companero.gd"):
-			if n is CanvasLayer or n is Node3D or n is CanvasItem: n.set("visible", false)
-			n.process_mode = Node.PROCESS_MODE_DISABLED
+func _limpia(run: SaltoRun) -> void:
+	if is_instance_valid(run.sebas): run.sebas.escondido = true      # aquí no se prueba a Sebas: que no tape
+	for n: Node in game.find_children("*", "Label", true, false):
+		if String((n as Label).text).begins_with("PUNTO DE"): (n as Label).visible = false
 
 func espera(s: float) -> void:
 	var n := int(s * 60.0)
@@ -128,6 +126,15 @@ func _ready() -> void:
 		_limpia.call_deferred(run)
 	await espera(0.5)
 	check("Salen los botones y la cámara sigue siendo la del juego", c.botones.visto > 0.9 and get_viewport().get_camera_3d() == game.camera.cam)
+	if a.has("fusion"):                                      # solo el momento de la fusión, rodeado
+		c.cual_forma = int(a.fusion)
+		c.energia = 1.0
+		await espera(1.2)
+		_desde = _n if _video != "" else 0
+		c.pide("fusion"); await espera(3.2)
+		print("vidas tras la onda ", c.ellos.map(func(e): return "%s %.0f %.1f m" % [e.estado, e.vida, c._lejos(c._pos(), e.l.sitio())]))
+		get_tree().quit()
+		return
 	# 1 · corre hacia ellos y entra deslizándose
 	while c._lejos(c._pos(), _cerca().l.sitio()) > 4.6 and _n < 400: _hacia(_cerca().l.sitio()); await _paso()
 	_mueve = Vector2.ZERO
@@ -193,7 +200,7 @@ func _ready() -> void:
 		c.pide("atacar"); await espera(1.3)
 	# 6 · fusión y a por los que queden
 	c.energia = 1.0
-	c.pide("fusion"); await espera(1.0)
+	c.pide("fusion"); await espera(2.4)
 	check("Se fusiona en plena pelea", c.fusion_t > 0.0)
 	t0 = _n
 	while is_instance_valid(c) and c.estado != "fin" and _n - t0 < 60 * 30:

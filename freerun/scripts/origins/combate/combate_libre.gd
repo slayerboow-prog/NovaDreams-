@@ -10,7 +10,7 @@ signal esquivado(perfecto: bool)
 signal tecnica(nombre: String)             # parada · finta · contra_parada · contra_finta · alza · giro
 
 const LLEGA := 6.6                          # m: hasta dónde busca a quién pegar
-const TIRON := 2.2                          # m: lo que se desliza dentro de la cadena
+const TIRON := 1.5                          # m: lo que se desliza dentro de la cadena
 const ENTRA := 5.4                          # m: lo que se lanza en la entrada
 const DE_ELLOS := ["directo", "zarpazo", "frontal", "reves", "mazazo"]
 const DANO_DE := {"directo": 9.0, "zarpazo": 10.0, "frontal": 11.0, "reves": 10.0, "mazazo": 17.0}
@@ -32,6 +32,7 @@ class Enemigo:
 	var id := ""
 	var dado := false
 	var aviso := 0.0
+	var barrido := false
 	var confuso := 0.0                      # s sin saber dónde estás, tras una finta
 	var aturdido := 0.0                     # s vendido tras una parada
 	var empujon := Vector3.ZERO
@@ -133,6 +134,9 @@ func _ready() -> void:
 		var mi := MeshInstance3D.new(); mi.mesh = q; mi.material_override = m; mi.visible = false
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.top_level = true
 		add_child(mi); _brillos.append([mi, m, 1.0])
+	if "charla" in run and is_instance_valid(run.charla):      # peleando no se charla: el cuadro taparía los botones. Al acabar sigue donde estaba
+		_charla = run.charla
+		_charla.visible = false; _charla.process_mode = Node.PROCESS_MODE_DISABLED
 	var cam: Camera3D = game.camera.cam
 	_capa_antes = cam.cull_mask
 	cam.cull_mask |= Luchador.CAPA
@@ -142,12 +146,16 @@ func _ready() -> void:
 		if not e.l.visible: e.l.planta(s, _hacia(s, _pos()))
 		_acecha(e)
 var _capa_antes := 0
+var _charla: Node
 
 func _exit_tree() -> void:
 	Engine.time_scale = 1.0
 	_suelta_mando()
 	if is_instance_valid(game) and is_instance_valid(game.camera): game.camera.cam.cull_mask = _capa_antes
 	if is_instance_valid(forma): forma.apaga()
+	if is_instance_valid(_charla):
+		_charla.visible = true; _charla.process_mode = Node.PROCESS_MODE_INHERIT
+	if is_instance_valid(escena): escena.queue_free()
 	if is_instance_valid(espada): espada.queue_free()
 	if activo == self: activo = null
 
@@ -190,7 +198,7 @@ func _en_suelo() -> bool:
 
 ## Por aquí pasan los botones, el teclado y las pruebas
 func pide(n: String) -> bool:
-	if estado in ["fin", "caido"]: return false
+	if estado in ["fin", "caido", "fusion"]: return false
 	match n:
 		"atacar":
 			if estado == "ataca" and _yo.t < _libre_en() - 0.02 or estado in ["encaja", "esquiva", "finta"] or estado == "para" and _contra <= 0.0 or not _en_suelo() and not _en_aire():
@@ -253,7 +261,7 @@ func _pega() -> bool:
 	elif _contra > 0.0 and _obj != null and lejos < 3.4: _id = "contra_" + _contra_de
 	elif _n >= 2 and not sigue and _n_t > 0.10 and _obj != null and lejos < 2.8: _id = "alza"      # corte, corte… pausa… ¡arriba!
 	elif _obj != null and lejos < 2.6 and _palanca().length() > 0.5 and _palanca().normalized().dot(_hacia(a, _obj.l.sitio())) < -0.5: _id = "giro"
-	elif _n == 0 and _obj != null and lejos > 2.7: _id = "entrada"
+	elif _n == 0 and _obj != null and lejos > 2.1: _id = "entrada"
 	else: _id = Tajos.SUELO[_n % 4]
 	_n = (_n + 1) % (3 if aire else 4)
 	if _id in ["alza", "contra_parada"]: _n = 0                 # al subir empieza el combo del aire
@@ -399,17 +407,37 @@ func _vive_finta(dt: float) -> void:
 	_encarado(_hacia(meta, c))
 	if _f_t >= 1.0: _queda_libre(0.16)
 
+var escena: FusionEscena
 func _fusiona() -> void:
 	if not is_instance_valid(forma): forma = FormaPoder.pon(game)
-	forma.transforma(cual_forma)
-	espada.colores(cual_forma == 1, cual_forma == 2)
-	TituloFusion.pon(self, cual_forma, false, 2.4)
-	fusion_t = FUSION_S
-	_lenta = 0.6
-	# la explosión aparta a los que estén pegados
-	fx.onda(_pos())
+	_asienta()
+	game.player.velocity = Vector3.ZERO
+	_yo.ritmo = 1.0
+	_yo.pon("fighting_idle", _pos(), game.player.facing, 0.15, true)
+	estado = "fusion"
+	_coge_mando()
+	_n = 0; _contra = 0.0
+	escena = FusionEscena.empieza(game, forma, cual_forma)
+	escena.estalla.connect(func() -> void:
+		espada.colores(cual_forma == 1, cual_forma == 2)
+		TituloFusion.pon(self, cual_forma, false, 2.4).en_juego()
+		fusion_t = FUSION_S)
+	for e in ellos: e.barrido = false
+
+## La onda barre a cada uno cuando le llega
+func _vive_escena() -> void:
+	if not is_instance_valid(escena):
+		if estado == "fusion": _queda_libre(0.25)
+		return
+	var r := escena.radio()
 	for e in ellos:
-		if e.estado != "muerto" and _lejos(_pos(), e.l.sitio()) < 3.4: _tumba(e, 6.0)
+		if r < 0.0 or e.barrido or e.estado == "muerto" or _lejos(_pos(), e.l.sitio()) > r: continue
+		e.barrido = true
+		e.vida = maxf(e.vida - 15.0, 0.0)
+		e.vy = 0.0; e.tope = -1.0
+		if e.vida <= 0.0: _mata(e)
+		else: _tumba(e, 6.0)
+		e.empujon = _hacia(_pos(), e.l.sitio()) * maxf(1.9 - _lejos(_pos(), e.l.sitio()) * 0.15, 0.3)
 
 ## ¿Cabe ese paso? Si hay pared, se queda antes
 func _cabe(a: Vector3, d: Vector3) -> Vector3:
@@ -475,7 +503,8 @@ func _physics_process(_dt: float) -> void:
 func _process(dt: float) -> void:
 	var real := dt / maxf(Engine.time_scale, 0.02)
 	_para = maxf(_para - real, 0.0); _lenta = maxf(_lenta - real, 0.0)
-	Engine.time_scale = 0.04 if _para > 0.0 else (0.30 if _lenta > 0.0 else 1.0)
+	var en_escena := is_instance_valid(escena) and escena.t < FusionEscena.ESTALLA
+	Engine.time_scale = 0.06 if en_escena else 0.04 if _para > 0.0 else (0.30 if _lenta > 0.0 else 1.0)
 	_n_t += dt; _libre_t += dt; _sin += dt
 	for b: Array in _brillos:
 		if float(b[2]) >= 1.0: continue
@@ -511,6 +540,7 @@ func _process(dt: float) -> void:
 	elif botones.fusionado:
 		botones.fusionado = false; energia = 0.0
 		if is_instance_valid(forma): forma.apaga()
+	_vive_escena()
 	_dirige(dt)
 	for e in ellos: _vive(e, dt)
 	fx.vive(dt, get_viewport().get_camera_3d())
@@ -663,7 +693,7 @@ func _encara(e: Enemigo, dt: float, rapido := 7.0) -> void:
 
 ## Reparte los turnos: ataca uno cada vez, y el siguiente espera
 func _dirige(dt: float) -> void:
-	if estado in ["fin", "caido"] or _ataca != null: return
+	if estado in ["fin", "caido", "fusion"] or _ataca != null: return
 	_turno -= dt
 	if _turno > 0.0: return
 	var mejor: Enemigo = null; var md := 1e9
@@ -784,7 +814,7 @@ func _me_dan(e: Enemigo) -> void:
 	if estado == "para" and _f_t < 0.42:
 		_desvia(e)
 		return
-	if invulnerable or _aereo or estado in ["fin", "caido", "finta"] or estado == "esquiva" and _yo.t < _yo.dura() * 0.62: return
+	if invulnerable or _aereo or estado in ["fin", "caido", "finta", "fusion"] or estado == "esquiva" and _yo.t < _yo.dura() * 0.62: return
 	var dano := float(DANO_DE.get(e.id, 10.0)) * (0.5 if fusion_t > 0.0 else 1.0)
 	vida = maxf(vida - dano, 0.0)
 	botones.golpeado(); botones.combo = 0

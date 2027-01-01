@@ -80,10 +80,28 @@ void fragment() {
 	// SÚPER NOVA: obsidiana pulida, oro derretido en los surcos; el contraluz pasa del oro al violeta
 	float lado = smoothstep(-0.25, 0.45, N.x + (texture(ruido, vec2(w.x * 0.8 + w.z * 0.5, w.y * 0.40 + 0.2 + TIME * 0.015)).r - 0.5) * 1.6);
 	vec3 q1 = mix(oro, vio, lado), q2 = mix(cal, lil, lado);
-	vec3 s = mix(vec3(0.001, 0.0, 0.002), vec3(0.020, 0.008, 0.008), vol) * oclu + (vec3(0.20, 0.03, 0.55) * nucleo * 0.07 + vec3(0.80, 0.27, 0.03) * venas * 0.06) * (0.35 + 0.8 * ca) * piel + vec3(1.0, 0.36, 0.045) * (surco * (0.16 + 0.45 * viaje) + cerca * 0.05) * piel + vec3(1.0, 0.42, 0.08) * suelo * 0.32
-		+ q2 * (contra * 1.15 + trazo * 0.10 * piel) + q1 * cerca * 0.06 * piel + cal * polvo(vec2(d1.x + d1.z, d1.y) * 48.0, 0.10) * 1.0 * ca + q1 * fl * fl * 0.35 + cal * (surco * surco * 0.16 * piel + fino * 0.10 * piel + baja * fuego * 1.0) + vec3(1.0, 0.66, 0.34) * esp * 0.26 + oro * mano * fuego * 0.8;
+	// por dentro, ámbar casi negro; por encima, una red de filamentos de oro a tres profundidades que fluye con el cuerpo
+	vec3 d3 = w - vw * 0.02 / max(ca, 0.35);
+	vec2 al = vec2((texture(ruido, d3.xy * 0.9 + 0.17).r - 0.5), (texture(ruido, d3.zy * 0.9 + 0.61).r - 0.5)) * 0.34;
+	float r1 = texture(ruido, vec2(d3.x + d3.z * 0.9, d3.y * 0.42) * 2.3 + al + vec2(0.0, -TIME * 0.05)).r, r2 = texture(ruido, vec2(d1.x - d1.z * 0.9, d1.y * 0.50) * 3.9 - al * 1.4 + vec2(0.3, -TIME * 0.08)).r, r3 = texture(ruido, vec2(d2.x + d2.z * 0.7, d2.y * 0.60) * 6.5 + al * 2.0 + vec2(0.7, -TIME * 0.11)).r;
+	float h1 = exp(-pow((r1 - 0.5) / max(0.0085, fwidth(r1) * 0.9), 2.0)), h2 = exp(-pow((r2 - 0.5) / max(0.0100, fwidth(r2) * 0.9), 2.0)), h3 = exp(-pow((r3 - 0.5) / max(0.0130, fwidth(r3) * 0.9), 2.0));
+	float viv = smoothstep(0.36, 0.66, n1), viv2 = smoothstep(0.38, 0.64, n2);
+	float red = h1 * 0.60 * viv * viv + h2 * 0.26 * viv2 * viv + h3 * 0.16 * viv;
+	float aura_r = exp(-abs(r1 - 0.5) * 20.0) * viv;
+	float flujo = hilos(c.x, 2.6, TIME * 0.05, 0.0010 + 0.0022 * vive1, pix) * vive1 + hilos(c.w, 2.2, -TIME * 0.04, 0.0010 + 0.0020 * vive2, pix) * vive2 + 0.45 * hilos(c.y, 4.6, TIME * 0.06, 0.0009, pix) * vive2 + 0.35 * hilos(c.z, 4.2, -TIME * 0.05, 0.0009, pix) * vive1;
+	float brillo_f = exp(-abs(fract(c.x * 2.6 + TIME * 0.05) - 0.5) * 9.0) * vive1 + exp(-abs(fract(c.w * 2.2 - TIME * 0.04) - 0.5) * 9.0) * vive2;
+	float borde_px = ca / max(fwidth(ca), 2e-3);                      // px hasta la silueta: un filo fino aunque la tela esté de canto
+	float canto = exp(-pow(borde_px / 3.2, 2.0)) * smoothstep(0.55, 0.90, fl) * 1.35 + exp(-pow(borde_px / 9.0, 2.0)) * smoothstep(0.5, 0.9, fl) * 0.22;
+	vec3 clara = mix(vec3(1.0, 0.74, 0.40), vec3(0.90, 0.66, 1.0), lado * 0.55);
+	vec3 s = mix(vec3(0.022, 0.0075, 0.0035), vec3(0.155, 0.058, 0.018), vol) * oclu * (0.55 + 0.85 * fuego)
+		+ vec3(0.72, 0.265, 0.040) * (brillo_f * (0.14 + 0.26 * vol) + aura_r * 0.10 + nucleo * 0.16 + surco * 0.20 + suelo * 0.18 + fl * fl * 0.12)
+		+ vec3(1.0, 0.62, 0.24) * clamp(0.0022 / pix, 0.45, 1.0) * (red * (0.20 + 0.42 * vol + 0.55 * viaje) + flujo * (0.34 + 0.62 * vol + 0.60 * viaje)) * (0.35 + 0.65 * smoothstep(0.05, 0.45, ca)) * (piel + 0.25 * cab)
+		+ mix(q2, clara, 0.5) * canto * (0.60 + 0.50 * contra) + q1 * pow(fl, 3.0) * 0.14
+		+ cal * (polvo(vec2(d1.x + d1.z, d1.y) * 48.0, 0.14) * 1.1 * ca + surco * surco * 0.22 + baja * fuego * 0.9 + mano * (0.10 + fuego * 0.35)) + vec3(1.0, 0.70, 0.38) * esp * 0.20;
+	s *= 1.0 / (1.0 + max(max(s.r, s.b) - 0.9, 0.0) * 0.45);
 	float nz = smoothstep(0.55, 0.95, ca);
-	s += cal * nova * cab * (1.0 - nz) * pow(fl, 1.4) * 0.9;
+	// la máscara: obsidiana lisa; solo el perfil y un reflejo de ámbar
+	s = mix(s, mix(vec3(0.010, 0.004, 0.003), vec3(0.120, 0.046, 0.014), pow(vol, 1.6)) + vec3(0.80, 0.34, 0.07) * (esp * 0.45 + pow(fl, 2.0) * 0.60) + clara * canto * 1.3 + clara * red * 0.10 * (1.0 - nz), cab);
 	vec3 x = mix(mix(a, o, oscura), s, nova);
 	x += mix(vec3(1.0, 0.62, 0.22), vec3(0.72, 0.34, 1.0), oscura) * brote * (1.6 + 1.6 * fuego);
 	ALBEDO = x;

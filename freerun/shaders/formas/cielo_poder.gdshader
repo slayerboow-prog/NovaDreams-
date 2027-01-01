@@ -53,5 +53,5 @@ void sky() {
 		float lado = mix(0.25 + 0.95 * smoothstep(-0.5, 0.9, dot(normalize(s), normalize(vec2(-0.7, 0.6)))), 0.65 + 0.9 * texture(ruido, vec2(atan(s.y, s.x) * 0.32, r * 0.25 - TIME * 0.03)).r, agujero);
 		c += vec3(0.62, 0.20, 1.0) * aro * lado * mix(0.55, 1.1, agujero) + vec3(1.0, 0.75, 1.0) * exp(-abs(r - 1.02) * mix(80.0, 20.0, agujero)) * lado * mix(0.75, 1.1, agujero);
 	}
-	COLOR = c * mix(mix(vec3(0.72, 0.70, 0.74), vec3(0.62), oscura), vec3(0.66, 0.52, 0.48), nova);
+	COLOR = c * mix(mix(vec3(0.72, 0.70, 0.74), vec3(0.62), oscura), vec3(0.40, 0.33, 0.36), nova);
 }

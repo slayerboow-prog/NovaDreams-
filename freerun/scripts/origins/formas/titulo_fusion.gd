@@ -44,6 +44,12 @@ func _monta(cual: int, dominado: bool) -> void:
 	_l2.position = Vector2(-an * 0.5 + e.size.x + 4.0 * u, -24.0 * u)
 	_l1.position = Vector2(_l2.position.x + 8.0 * u, -46.0 * u)
 
+## En plena partida: centrado y por debajo del marcador, que arriba a la izquierda ya hay cosas
+func en_juego() -> void:
+	var vp := get_viewport().get_visible_rect().size
+	var an := _l2.position.x + _l2.get_minimum_size().x
+	_raiz.position = Vector2(vp.x * 0.60 - an * 0.5, vp.y * 0.205)
+
 func _letras(tx: String, tam: float, aire: float, c: Color, halo: Color) -> Label:
 	var fv := FontVariation.new(); fv.base_font = load(LETRA); fv.spacing_glyph = int(aire); fv.variation_embolden = 0.55
 	var l: Label
