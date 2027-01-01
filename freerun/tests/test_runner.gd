@@ -5477,6 +5477,37 @@ func t_un_pie_apoyos() -> void:
 
 ## Cork: con UN PIE cae sobre la izquierda y, sin tocar nada, la otra chuta y arrastra media vuelta; un mortal pulsado a mitad
 ## se encadena a un pie; sin UN PIE recibe con los dos pies y no hay patada
+## CORK / CHUTADA pedidos justo antes de caer de un mortal: no giran a ras de suelo, salen al recepcionar
+func t_cork_antes_de_caer() -> void:
+	var antes := Settings.trick_controls
+	Settings.trick_controls = 5
+	for caso in ["cork_1pie", "cork_2pies", "chutada_1pie"]:
+		player.one_foot_q = false
+		await place(Vector3(-35, 0.1, 40), Vector3.FORWARD)
+		moves.clear()
+		var st := {"v": 0, "aire": false, "ped": false, "tw": 0.0, "estilo": "", "giro": 0.0, "suelo": 0}
+		await run(func(i, f):
+			if f == 4: i.flip_press = -2
+			var en: bool = player.state == PlayerController.State.AIR
+			if en and not st.aire: st.v += 1
+			st.aire = en
+			if not en and st.v == 1: st.suelo += 1
+			if en and st.v == 1:
+				if caso.ends_with("1pie") and player.tricks.air_time > 0.2 and not player.one_foot_q: i.one_foot = true
+				if not st.ped and player.velocity.y < 0.0 and player.time_to_ground() < 0.14:
+					st.ped = true
+					if caso.begins_with("cork"): i.jump_pressed = true; i.cork_request = true
+					else: i.pattern = {"id": "chutada", "ok": true, "kind": "pattern", "side": 1}
+				if st.ped: st.tw = maxf(st.tw, absf(float(player.tricks.total.twist)))
+			if en and st.v == 2:
+				st.estilo = player.tricks.style if player.tricks.active else st.estilo
+				st.giro = maxf(st.giro, absf(float(player.tricks.total.get("pitch", 0.0)))), 320,
+			func(): return st.v >= 2 and player.state != PlayerController.State.AIR)
+		check("%s pedido justo antes de caer: no gira en el aire y sale al recepcionar (%s)" % [caso, str(moves)],
+			st.ped and st.tw < 0.2 and st.v == 2 and st.estilo == ("cork" if caso.begins_with("cork") else "chutada") and st.giro > 5.5, str(st))
+	player.one_foot_q = false
+	Settings.trick_controls = antes
+
 func t_un_pie_cork_patada() -> void:
 	var old_mode := Settings.trick_controls
 	Settings.trick_controls = 5
@@ -5781,6 +5812,7 @@ func t_one_foot_chain() -> void:
 	await t_un_pie_chutada_st()
 	await t_un_pie_apoyos()
 	await t_un_pie_cork_patada()
+	await t_cork_antes_de_caer()
 	await t_scoot_cork()
 	await t_un_pie_cadena_larga()
 	await t_escalada_rapida()

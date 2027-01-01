@@ -1379,12 +1379,55 @@ func une(dura := UNE_T) -> void:
 	une_dura = dura
 	_une_de = _une_ult.duplicate()
 	_une_pel = _une_pel_ult
+	une_rumbo = Vector3.ZERO
+	_une_pasa = ""
 ## El punto de referencia del jugador ha cambiado de sitio (de los pies a la cadera al soltarse de la barra) y el cuerpo no.
 func reubica(v: Vector3) -> void:
 	_une_pel_ult.origin -= v
 	if inercia: inercia._jug += v
+## Al unir con una zancada que pide delante el pie que viene detrás: ese pie da un paso de carrera (rodilla arriba), no se arrastra
+var une_rumbo := Vector3.ZERO
+var une_delante := "r"                 # el pie que tiene que quedar delante
+var _une_pasa := ""
+var _une_pies := Vector3.ZERO           # del pie izquierdo al derecho, en el último fotograma
+func _entre_pies() -> Vector3:
+	return skeleton.global_basis * (skeleton.get_bone_global_pose(skeleton.find_bone("foot_r")).origin - skeleton.get_bone_global_pose(skeleton.find_bone("foot_l")).origin)
+const BRAZO_FUERA := 0.33
+## El brazo que va de detrás a delante (o al revés) pasa colgando junto a la cadera, repartido por todo el paso
+func _bracea_al_unir(u: float) -> void:
+	var inv := skeleton.global_basis.orthonormalized().inverse()
+	var k := 0.75 * sin(PI * clampf(u, 0.0, 1.0))
+	for sd: String in ["l", "r"]:
+		var b := skeleton.find_bone("upperarm_" + sd)
+		var g := skeleton.get_bone_global_pose(b)
+		var de := (skeleton.get_bone_global_pose(skeleton.find_bone("lowerarm_" + sd)).origin - g.origin).normalized()
+		var lado := (g.origin - skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_" + ("r" if sd == "l" else "l"))).origin).normalized()
+		var a := (inv * Vector3.DOWN + lado * 0.25).normalized()
+		if de.dot(a) < -0.98: continue
+		skeleton.set_bone_global_pose(b, Transform3D(Basis(Quaternion().slerp(Quaternion(de, a), k)) * g.basis, g.origin))
+		# por fuera de la cadera, no por dentro de la camiseta
+		var cad := skeleton.get_bone_global_pose(skeleton.find_bone("thigh_" + sd)).origin
+		var cad2 := skeleton.get_bone_global_pose(skeleton.find_bone("thigh_" + ("r" if sd == "l" else "l"))).origin
+		var fuera := (cad - cad2).normalized()
+		var mano := skeleton.get_bone_global_pose(skeleton.find_bone("hand_" + sd)).origin
+		var falta := BRAZO_FUERA * smoothstep(0.0, 0.25, u) * smoothstep(1.0, 0.6, u) - (mano - (cad + cad2) * 0.5).dot(fuera)
+		if falta <= 0.0: continue
+		g = skeleton.get_bone_global_pose(b)
+		var br := mano - g.origin
+		var eje := br.cross(fuera)
+		if eje.length() < 0.05: continue
+		skeleton.set_bone_global_pose(b, Transform3D(Basis(eje.normalized(), minf(falta / br.length(), 0.9)) * g.basis, g.origin))
+func _paso_al_unir(u: float) -> void:
+	var lat := (skeleton.global_basis.orthonormalized().inverse() * Vector3.DOWN.cross(une_rumbo)).normalized()
+	var k := sin(PI * clampf(u, 0.0, 1.0))
+	for par in [["thigh_", 0.5], ["calf_", -1.25]]:
+		var b := skeleton.find_bone(par[0] + _une_pasa)
+		var g := skeleton.get_bone_global_pose(b)
+		skeleton.set_bone_global_pose(b, Transform3D(Basis(lat, par[1] * k) * g.basis, g.origin))
 func _une_posturas(dt: float) -> void:
 	if une_t < une_dura:
+		if une_t <= 0.0 and une_rumbo != Vector3.ZERO:
+			if _une_pies.dot(une_rumbo) * (1.0 if une_delante == "r" else -1.0) < -0.15: _une_pasa = une_delante
 		une_t += dt
 		var u := smoothstep(0.0, une_dura, une_t)
 		var g := skeleton.global_transform
@@ -1394,9 +1437,13 @@ func _une_posturas(dt: float) -> void:
 		skeleton.set_bone_global_pose(_pelvis_bone, g.affine_inverse() * Transform3D(Basis(q) * Basis.from_scale(esc), (_une_pel.origin + jugador).lerp(ahora.origin, u)))
 		for b: int in _une_de:
 			if not _tob_fin.is_empty() and skeleton.get_bone_name(b).begins_with("foot"): continue      # escalando lo lleva el tobillo
-			skeleton.set_bone_pose_rotation(b, (_une_de[b] as Quaternion).slerp(skeleton.get_bone_pose_rotation(b), u))
+			var de_medio := une_rumbo != Vector3.ZERO and not skeleton.get_bone_name(b).get_slice("_", 0) in ["thigh", "calf", "foot"]
+			skeleton.set_bone_pose_rotation(b, (_une_de[b] as Quaternion).slerp(skeleton.get_bone_pose_rotation(b), une_t / une_dura if de_medio else u))
+		if une_rumbo != Vector3.ZERO: _bracea_al_unir(une_t / une_dura)
+		if _une_pasa != "": _paso_al_unir(une_t / une_dura)
 	_une_pel_ult = skeleton.global_transform * skeleton.get_bone_global_pose(_pelvis_bone)
 	_une_pel_ult.origin -= jugador
+	_une_pies = _entre_pies()
 	for bn in SALE + ["spine_01", "spine_02", "spine_03", "clavicle_l", "clavicle_r", "neck_01", "head"]:
 		var b := skeleton.find_bone(bn)
 		if b >= 0: _une_ult[b] = skeleton.get_bone_pose_rotation(b)

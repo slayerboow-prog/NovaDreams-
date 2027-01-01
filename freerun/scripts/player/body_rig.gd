@@ -1650,7 +1650,15 @@ func _capa_caida(st: int) -> void:
 	elif st == PlayerController.State.SKILL and player.clip_skill() != "":
 		human.capa = ClipCuerpo.carga(player.clip_skill())
 		human.capa_t = maxf(float(player.skill.s) * float(player.skill.dur) - PlayerController.CLIP_ENTRA, 0.0)
+		# llega corriendo: la captura empieza casi de pie, con los pies juntos; se entra por su zancada, que es la que ya lleva
+		var lanzado: float = float(player.skill.get("v0", 0.0)) if player.skill.id == "roundoff" else 0.0
+		human.capa_t = maxf(human.capa_t, RONDADA_ZANCADA * lanzado)
 		human.capa_rumbo = player.skill.power.dir
+		if lanzado > 0.5 and human.capa_w < 1.0:      # de la postura que lleva corriendo, directo a la captura
+			human.une(RONDADA_ENTRA)
+			human.une_rumbo = player.skill.power.dir
+			human.une_delante = "r" if int(player.skill.side) > 0 else "l"
+			human.capa_w = 1.0
 		human.capa_w = move_toward(human.capa_w, 1.0, dt / 0.13)
 		_rebota = player.skill.id == "roundoff"
 	elif _rebota and (st == PlayerController.State.GROUND and player.jump_load > 0.0 or st == PlayerController.State.AIR and player.tricks.air_time < REBOTA_SUELTA):
@@ -3167,6 +3175,8 @@ const ABRE_PUNTA := 0.22
 var atiende := 0.0
 var _caida_v := 0.0
 var joyas: Joyas                    # collar y pulsera
+const RONDADA_ZANCADA := 0.05      # s de la captura en los que ya está en zancada
+const RONDADA_ENTRA := 0.17
 var gestos: GestosManos            # manos que acompañan a la palabra (cinemáticas y diálogos)
 
 func _idle_pose(p: Dictionary) -> void:

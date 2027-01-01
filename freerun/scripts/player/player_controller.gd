@@ -509,7 +509,7 @@ func respawn() -> void:
 	stun = 0.0
 	jump_load = 0.0
 	zancada.corta()
-	mad_stage = 0; mad_axis = 99; mad_charge = 0.0; roll_on_land = false; super_jump_q = false; super_hold_t = 0.0; land_flip_t = 0.0; perfect_bonus_t = 0.0; perfect_streak = 0; perfect_ready = 0; mad_twisted = false; chutada_q = false; mad_pre_extra = 0; giro_qs = []
+	mad_stage = 0; mad_axis = 99; mad_charge = 0.0; roll_on_land = false; super_jump_q = false; super_hold_t = 0.0; land_flip_t = 0.0; cork_cae_t = 0.0; perfect_bonus_t = 0.0; perfect_streak = 0; perfect_ready = 0; mad_twisted = false; chutada_q = false; mad_pre_extra = 0; giro_qs = []
 	keep_t = 0.0; air_grab_t = 0.0; wallflip_t = 0.0; wallrun_hold_t = 0.0; precision_t = 0.0
 	extra_twist_t = 0.0; cork_more = 0; pending_twists.clear(); vault_pref = ""; pasa_t = 0.0
 	ground_wait = 0.0
@@ -792,6 +792,7 @@ func _physics_process(dt: float) -> void:
 		butterfly_buffer = 0.25
 	elif jump_load <= 0.0:
 		butterfly_buffer = maxf(0.0, butterfly_buffer - dt)
+	_suelta_cork_pedido(dt)
 	if intent.cork_request:
 		cork_buffer = 0.25
 		cork_side = _lado(-1 if intent.move.x > 0.3 else 1)     # el tirabuzón gira hacia donde empujas
@@ -2358,7 +2359,9 @@ func _state_air(dt: float) -> void:
 		# Botón CORK en el aire: durante un cork = ST (caer a un pie, sin enlazar nada solo); si no hay
 		# mortal (cayendo de una altura, desde el borde) empieza el cork justo en ese punto; durante
 		# un mortal atrás le añade el tirabuzón del cork.
-		if tricks.style == "cork":
+		if _cork_para_despues(false):
+			pass
+		elif tricks.style == "cork":
 			st_queued = true
 		elif not tricks.active or tricks.style == "back":
 			_make_cork()
@@ -2486,7 +2489,7 @@ func _state_air(dt: float) -> void:
 	# Volver a pulsar SALTO en el aire (lejos de paredes): giro 360/540/720 o tirabuzón completo.
 	# (Con doble joystick la rueda de SALTO nunca gira: los giros son solo del joystick GIRO.)
 	var a_punto: bool = not tricks.active and velocity.y < 0.0 and time_to_ground() < 0.16     # a punto de pisar: el SALTO es para encadenar
-	if intent.jump_pressed and jump_buffer > 0.0 and air_kind != "fall" and not a_punto and not intent.stick_twist:
+	if intent.jump_pressed and jump_buffer > 0.0 and air_kind != "fall" and not a_punto and not intent.stick_twist and not intent.cork_request:      # el botón CORK trae también SALTO: su giro lo pone el cork
 		tricks.apply_kick(_kick_dir())
 		jump_buffer = 0.0
 
@@ -3599,7 +3602,9 @@ func _apply_pattern(p: Dictionary) -> void:
 			cork_buffer = 0.25
 			chutada_q = true
 			chutada_t = 1.0
-			if air:
+			if air and _cork_para_despues(true):
+				cork_buffer = 0.0
+			elif air:
 				_make_chutada()
 				cork_buffer = 0.0
 			elif state == State.SKILL and not skill.is_empty() and not skill.get("linked", false):
@@ -7056,6 +7061,30 @@ func _make_chutada() -> void:
 
 ## Convierte el salto/caída actual en un CORK: mortal atrás fuera de eje con tirabuzón de 360 que
 ## arranca solo (el GIRO en el mismo sentido lo alarga a 540, 720...).
+## CORK o CHUTADA pedidos en el último tramo antes de caer: ya no caben en este vuelo (giraban un instante en el aire y se
+## perdían). Quedan para la recepción, igual que los mortales. En un cork sin 1 PIE, CORK sigue siendo el ST.
+var cork_cae_t := 0.0
+var cork_cae_chut := false
+func _cork_para_despues(chut: bool) -> bool:
+	if state != State.AIR or velocity.y >= 0.0 or tricks.style == "cork" and not one_foot_q and not chut: return false
+	var tt := time_to_ground()
+	if tt >= (LAND_FLIP_TIME if tricks.active else 0.16): return false
+	if cork_cae_t <= 0.0: _marca_ritmo_vuelo()
+	cork_cae_t = tt + 0.4
+	cork_cae_chut = chut
+	return true
+func _suelta_cork_pedido(dt: float) -> void:
+	if cork_cae_t <= 0.0: return
+	cork_cae_t -= dt
+	if state in [State.GROUND, State.SKILL]:
+		cork_cae_t = 0.0
+		intent.cork_request = true
+		intent.jump_pressed = true
+		jump_buffer = t.jump_buffer_time
+		chutada_q = cork_cae_chut
+		if chutada_q: chutada_t = 1.0
+	elif state != State.AIR: cork_cae_t = 0.0
+
 func _make_cork() -> void:
 	if not tricks.active:
 		tricks.apply_flick(Vector2(0, -1))
