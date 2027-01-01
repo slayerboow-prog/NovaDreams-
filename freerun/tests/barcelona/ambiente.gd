@@ -63,6 +63,9 @@ func _ready() -> void:
 		var d := Vector3(sin(a.g), 0, cos(a.g))
 		var de: Vector3 = a.p + d * 7.0
 		if not g.recto(a.p, de): continue
+		var yd: float = g.alto(de)      # en cuesta, siete metros más allá el suelo está a otra altura
+		if yd == -INF: continue
+		de.y = yd
 		var antes := g.sustos
 		(OriginsRun.active as BcnRun).distrito.reparte(de, true)
 		game.place_player_at(de + Vector3.UP * 0.1, -d)

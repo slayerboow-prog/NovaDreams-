@@ -101,9 +101,9 @@ class Red:
         cand = [np.array(g.interpolate(t).coords[0]) for g in s.L for t in np.arange(3, max(g.length-2, 3.1), 3.0)]; s.rn.shuffle(cand)
         for sep in seps:
             for c in cand:
-                if all(math.dist(c, p) > sep for p in s.pozos) and not s.CO.buffer(1).contains(Point(c)) and all(math.dist(c, q) > 13 for q in s.cis) and tierra(*c) and not prohibido.intersects(Point(c).buffer(2.6)) and np.ptp(suelo(c[0]+np.array([-1.3, 1.3, -1.3, 1.3]), c[1]+np.array([-1.3, -1.3, 1.3, 1.3]))) < .9: s.pozos.append(c)
+                if all(math.dist(c, p) > sep for p in s.pozos) and not s.CO.buffer(1).contains(Point(c)) and all(math.dist(c, q) > 13 for q in s.cis) and tierra(*c) and not prohibido.intersects(Point(c).buffer(2.6)) and np.ptp(suelo(c[0]+np.array([-1.3, 1.3, -1.3, 1.3]), c[1]+np.array([-1.3, -1.3, 1.3, 1.3]))) < .45: s.pozos.append(c)
         s.atajo = {}; s.fin = []                                # ATAJOS: boca discreta sobre el arranque de cada colector y, al final, un punto libre de la calle para volver a subir
-        libre_ = lambda c, r: tierra(*c) and not prohibido.intersects(Point(c).buffer(r)) and np.ptp(suelo(c[0]+np.array([-1.3, 1.3, -1.3, 1.3]), c[1]+np.array([-1.3, -1.3, 1.3, 1.3]))) < .9
+        libre_ = lambda c, r: tierra(*c) and not prohibido.intersects(Point(c).buffer(r)) and np.ptp(suelo(c[0]+np.array([-1.3, 1.3, -1.3, 1.3]), c[1]+np.array([-1.3, -1.3, 1.3, 1.3]))) < .45
         s.libre = libre_
         for k, l in enumerate(s.col):
             for t in np.arange(3.0, min(60.0, l.length/3), 2.0):

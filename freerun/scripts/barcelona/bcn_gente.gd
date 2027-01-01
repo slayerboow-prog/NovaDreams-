@@ -48,8 +48,10 @@ func monta(j: PlayerController, d: BcnDistrito) -> bool:
 	if not FileAccess.file_exists(f) or not ResourceLoader.exists(DIR + "p0.res"):
 		return false
 	var b := FileAccess.get_file_as_bytes(f).decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP)
+	var fondo := int((float(d.man.mar) - 0.9) * 100.0) if d.man.get("mar") != null else -999999      # por el fondo del mar no pasea nadie
 	for i in range(0, b.size(), 7):
-		red[Vector2i(b.decode_s16(i), b.decode_s16(i + 2))] = b.decode_s16(i + 4) * 16 + b[i + 6]
+		if b.decode_s16(i + 4) > fondo:
+			red[Vector2i(b.decode_s16(i), b.decode_s16(i + 2))] = b.decode_s16(i + 4) * 16 + b[i + 6]
 	var pr := clampi(Settings.graphics_preset, 0, 2)
 	var movil := Settings.is_mobile()
 	cuantos = [14, 20, 26][pr] if movil else [24, 44, 64][pr]
