@@ -22,6 +22,19 @@ float polvo(vec2 p, float cuantos) {
 	vec2 o = (vec2(h, fract(h * 57.3)) - 0.5) * 0.5;
 	return exp(-dot(f - o, f - o) * 70.0) * step(1.0 - cuantos, fract(h * 91.7));
 }
+// EL CASCO de la súper nova (p = sitio en reposo, metros): visera partida por la cresta nasal, placas y mandíbula en pico
+float seg(vec3 p, vec3 a, vec3 b) { vec3 e = b - a; return length(p - a - e * clamp(dot(p - a, e) / dot(e, e), 0.0, 1.0)); }
+float visera(vec2 p) {
+	vec2 q[5] = vec2[5](vec2(0.0085, 1.8440), vec2(0.0600, 1.8800), vec2(0.0660, 1.8300), vec2(0.0430, 1.7340), vec2(0.0085, 1.6740));
+	float d = 9.0, s = 1.0;
+	for (int i = 0, j = 4; i < 5; j = i, i++) {
+		vec2 e = q[j] - q[i], w2 = p - q[i], b = w2 - e * clamp(dot(w2, e) / dot(e, e), 0.0, 1.0);
+		d = min(d, dot(b, b));
+		bvec3 c = bvec3(p.y >= q[i].y, p.y < q[j].y, e.x * w2.y > e.y * w2.x);
+		if (all(c) || all(not(c))) s = -s;
+	}
+	return s * sqrt(d);
+}
 // líneas en los niveles de un campo, con el ancho medido en píxeles y en metros: finas de lejos, nítidas de cerca
 float hilos(float f, float n, float fase, float ancho, float pix) {
 	float x = f * n + fase;
@@ -54,7 +67,8 @@ void fragment() {
 	float venas = exp(-pow(abs(i1 - 0.5) * 26.0, 2.0)) * 0.9 + exp(-pow(abs(i2 - 0.5) * 20.0, 2.0)) * 0.55;
 	float nucleo = smoothstep(0.46, 0.80, i2) * ca;
 	float viaje = pow(0.5 + 0.5 * sin(fase * 20.0 - TIME * 5.0 + n1 * 3.0), 4.0);
-	vec4 c = c4 + (vec4(n1, n2, n1, n2) - 0.5) * vec4(0.16, 0.16, 0.07, 0.20);
+	vec4 cq = c4.w > 5.0 ? vec4(c4.x * 9.0, c4.y * 3.0, c4.z * 9.0, c4.x * 7.0 + c4.y * 2.0) : c4;
+	vec4 c = cq + (vec4(n1, n2, n1, n2) - 0.5) * vec4(0.16, 0.16, 0.07, 0.20);
 	// pocos trazos y con vida propia: nacen, engordan y mueren a lo largo del músculo
 	float vive1 = smoothstep(0.40, 0.66, texture(ruido, c4.yz * 0.16 + fase * 0.34 + TIME * 0.02).r), vive2 = smoothstep(0.43, 0.68, texture(ruido, c4.zw * 0.18 - fase * 0.40 + TIME * 0.03).r);
 	float g1 = hilos(c.x, 2.3, TIME * 0.05, 0.0010 + 0.0042 * vive1, pix) * vive1, g2 = hilos(c.w, 2.0, -TIME * 0.04, 0.0010 + 0.0036 * vive2, pix) * vive2;
@@ -101,7 +115,30 @@ void fragment() {
 	s *= 1.0 / (1.0 + max(max(s.r, s.b) - 0.9, 0.0) * 0.45);
 	float nz = smoothstep(0.55, 0.95, ca);
 	// la máscara: obsidiana lisa; solo el perfil y un reflejo de ámbar
-	s = mix(s, mix(vec3(0.010, 0.004, 0.003), vec3(0.120, 0.046, 0.014), pow(vol, 1.6)) + vec3(0.80, 0.34, 0.07) * (esp * 0.45 + pow(fl, 2.0) * 0.60) + clara * canto * 1.3 + clara * red * 0.10 * (1.0 - nz), cab);
+	if (c4.w > 5.0) {
+		float casco = smoothstep(7.2, 8.2, c4.w);
+		vec3 h = c4.xyz; float X = abs(h.x), del = smoothstep(0.030, 0.050, h.z);
+		float pw = max(pix, 0.0006);
+		float dv = visera(vec2(X, h.y)), vis = smoothstep(pw, -pw, dv) * del;
+		float lz = exp(-pow(dv / max(0.0013, pw * 1.3), 2.0)) * del;                                   // el marco de la visera
+		float an = 0.0052 + 0.0070 * exp(-pow((h.y - 1.856) / 0.016, 2.0)), cr = smoothstep(pw, -pw, X - an) * step(0.0, h.z);      // la cresta nasal, con punta de lanza en el entrecejo
+		float lc = exp(-pow((X - an) / max(0.0011, pw * 1.2), 2.0)) * step(0.0, h.z), filo_c = exp(-pow(X / max(0.0012, pw), 2.0)) * step(-0.02, h.z);
+		vec3 m = vec3(X, h.y, h.z);
+		float dj = min(min(seg(m, vec3(0.070, 1.806, -0.055), vec3(0.067, 1.750, -0.008)), seg(m, vec3(0.067, 1.750, -0.008), vec3(0.0395, 1.702, 0.045))), seg(m, vec3(0.040, 1.706, 0.055), vec3(0.002, 1.650, 0.128)));
+		float dp = min(min(seg(m, vec3(0.066, 1.830, 0.062), vec3(0.074, 1.812, 0.000)), seg(m, vec3(0.074, 1.812, 0.000), vec3(0.067, 1.750, -0.008))), min(seg(m, vec3(0.060, 1.880, 0.070), vec3(0.058, 1.938, 0.010)), seg(m, vec3(0.058, 1.938, 0.010), vec3(0.036, 1.962, -0.050))));
+		float lj = exp(-pow(dj / max(0.0022, pw * 1.3), 2.0)), lp = exp(-pow(dp / max(0.0012, pw), 2.0));
+		// metal pulido: el mundo reflejado en franjas, como en una armadura
+		vec3 rw = (INV_VIEW_MATRIX * vec4(refl, 0.0)).xyz; float az = atan(rw.x, rw.z);
+		float cieloR = smoothstep(-0.05, 0.30, rw.y) * (1.0 - smoothstep(0.55, 0.95, rw.y)), vent = smoothstep(0.55, 0.95, sin(az * 3.0 + 0.6)) * smoothstep(-0.2, 0.4, rw.y);
+		vec3 chapa = mix(vec3(0.030, 0.011, 0.005), vec3(0.34, 0.145, 0.034), vol) + vec3(0.80, 0.36, 0.085) * (cieloR * 0.42 + vent * 0.25) + vec3(1.0, 0.80, 0.50) * esp * 0.9 + q1 * pow(fl, 3.0) * 0.5;
+		float hdo = smoothstep(0.003, 0.010, -dv);
+		vec3 cristal = vec3(0.004, 0.002, 0.004) + mix(vec3(0.95, 0.42, 0.09), vec3(0.45, 0.14, 1.0), smoothstep(-0.4, 0.5, rw.x)) * (cieloR * 0.20 + vent * 0.16 * hdo + pow(fl, 2.5) * 0.5 * hdo) + vec3(1.0, 0.92, 0.80) * esp * 1.1 * hdo
+			+ vec3(0.95, 0.40, 0.07) * exp(-abs(dv) * 190.0) * 0.30;
+		vec3 cas = mix(chapa, cristal, vis);
+		cas = mix(cas, chapa * 1.25 + cal * 0.16, cr * (1.0 - vis));
+		cas += clara * (lz * (0.80 + 0.5 * viaje) + lc * 0.65 * del + filo_c * (0.55 + 0.6 * viaje) + lj * 1.0 + lp * 0.45 + canto * 1.2) + vec3(0.85, 0.36, 0.06) * (exp(-dj * 120.0) * 0.30 + exp(-X * 170.0) * 0.20 * step(0.0, h.z));
+		s = mix(s, cas, casco);
+	}
 	vec3 x = mix(mix(a, o, oscura), s, nova);
 	x += mix(vec3(1.0, 0.62, 0.22), vec3(0.72, 0.34, 1.0), oscura) * brote * (1.6 + 1.6 * fuego);
 	ALBEDO = x;

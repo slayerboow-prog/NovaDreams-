@@ -47,7 +47,25 @@ def cono(a, b, ra, rb, k=.02):
 cono((0, 1.60, -.004), (0, 1.79, .006), .054, .044, .035); huso((.050, 1.755, .006), (.016, 1.640, .050), .014, .010, .6, .6)      # cuello
 ca, ro, to, pu = H['thigh_l'], H['calf_l'], H['foot_l'], H['ball_l']
 # ---------- cabeza: máscara lisa, ovalada, que se afila hasta el mentón ----------
-elip((0, 1.880, .010), (.068, .092, .098), .02); elip((0, 1.840, .058), (.056, .100, .070), .03, gx=-.16); huso((0, 1.90, .092), (0, 1.705, .122), .046, .03, .95, .20, .25); huso((.044, 1.825, .030), (.008, 1.716, .108), .026, .025, .8, .4)
+from scipy.interpolate import PchipInterpolator as PC
+SEC = np.array([  # altura, medio ancho, frente, nuca: casco cerrado, mandíbula recta y barbilla en pico
+    (1.644, .0015, .100, .095), (1.657, .010, .1060, .080), (1.680, .0235, .1140, .056), (1.704, .0400, .1210, .027), (1.728, .0565, .1260, .001), (1.750, .0680, .1300, -.020), (1.776, .0710, .1300, -.038),
+    (1.802, .0705, .1295, -.062), (1.832, .0715, .1270, -.088), (1.862, .0745, .1215, -.102), (1.895, .0745, .1100, -.105), (1.925, .0685, .0930, -.097), (1.950, .0550, .0690, -.078), (1.968, .0360, .0390, -.052), (1.978, .0100, .0060, -.022)])
+VIS = np.array([(.0085, 1.8440), (.0600, 1.8800), (.0660, 1.8300), (.0430, 1.7340), (.0085, 1.6740)])      # un lado de la visera, visto de frente
+def poli(x_, y_, Q):                                      # distancia con signo a un polígono (dentro, negativa)
+    d_ = np.full(np.broadcast(x_, y_).shape, 9.); dn = np.zeros(d_.shape, bool)
+    for (ax, ay), (bx, by) in zip(Q, np.roll(Q, -1, 0)):
+        ex, ey = bx - ax, by - ay; t_ = np.clip(((x_ - ax) * ex + (y_ - ay) * ey) / (ex * ex + ey * ey), 0, 1); d_ = np.minimum(d_, np.hypot(x_ - ax - t_ * ex, y_ - ay - t_ * ey))
+        dn ^= ((ay > y_) != (by > y_)) & (x_ < (bx - ax) * (y_ - ay) / (by - ay + 1e-12) + ax)
+    return np.where(dn, -d_, d_)
+sc = caja((0, 1.815, .02), (.10, .20, .16)); xs, ys, zs = puntos(sc); yc = np.clip(ys, SEC[0, 0], SEC[-1, 0])
+an_, fr_, nu_ = [np.maximum(PC(SEC[:, 0], SEC[:, k_])(yc), -1) for k_ in (1, 2, 3)]; cz = nu_ + .46 * (fr_ - nu_); dz = np.where(zs > cz, fr_ - cz, cz - nu_); px_ = np.where(zs > cz, 1.80, 2.1)
+q_ = ((np.abs(xs) / an_) ** px_ + (np.abs(zs - cz) / np.maximum(dz, 1e-4)) ** px_) ** (1 / px_); d_h = (q_ - 1) * np.minimum(an_, dz) * .9 + np.abs(ys - yc)
+dv = poli(np.abs(xs), ys, VIS); del_ = np.clip((zs - .035) / .02, 0, 1)
+d_h = d_h + np.interp(ys, [1.68, 1.76], [.0018, .0048]) * np.clip(.5 - dv / .004, 0, 1) * del_                                                   # la visera, hundida
+d_h = d_h - .0085 * np.clip(1 - np.abs(xs) / .0100, 0, 1) * np.clip((zs - cz) / .03, 0, 1)                  # la cresta nasal: de la coronilla a la barbilla
+DH = np.full_like(D, .5); DH[sc] = np.broadcast_to(d_h, D[sc].shape)
+junta(sc, np.broadcast_to(d_h, D[sc].shape).astype(np.float32), .006)
 
 D[:] = nd.gaussian_filter(D, .55)
 if len(sys.argv) > 3:                                     # vista de escultor: delante, lado y espalda en gris
@@ -93,10 +111,21 @@ def une(P):
     n_ = np.cumsum([0] + [len(x['V']) for x in P]); return [np.concatenate([x[k] for x in P]) for k in ('V', 'N', 'O', 'W', 'h', 'mano')] + [np.concatenate([x['f'] + n_[i] for i, x in enumerate(P)])]
 Cc = np.concatenate([D[max(np.searchsorted(X, 0), 0) + 1:][::-1], D[max(np.searchsorted(X, 0), 0):]], 0); cx = len(D) - max(np.searchsorted(X, 0), 0) - 1
 # ---------- cabeza de la súper nova ----------
-v, f, _, _ = measure.marching_cubes(Cc, 0, spacing=(PASO,) * 3); VC = v - [cx * PASO, 0, 0] + [0, y0, z0]; VC[:, 0] *= 1
-VC, f, _ = limpia(VC, f[(VC[f][:, :, 1] > 1.66).all(1)]); VC, f = fs.simplify(VC.astype(np.float32), f.astype(np.int32), target_count=9000); VC = VC.astype(float); NC = normales(VC, f)
+jy = np.searchsorted(Y, 1.60); ix0 = cx - 24; Cs = Cc[ix0:cx + 25, jy:, :]; Cz = nd.zoom(Cs, 2, order=3); esc_ = (np.array(Cs.shape) - 1) * PASO / (np.array(Cz.shape) - 1)      # la cabeza, al doble de detalle
+v, f, _, _ = measure.marching_cubes(Cz, 0, spacing=tuple(esc_)); VC = v + [-24 * PASO, Y[jy], z0]
+VC, f, _ = limpia(VC, f[(VC[f][:, :, 1] > 1.66).all(1)]); VC, f = fs.simplify(VC.astype(np.float32), f.astype(np.int32), target_count=min(18000, len(f) - 1)); VC = VC.astype(float); NC = normales(VC, f)
 if np.mean((NC * (VC - [0, VC[:, 1].mean(), .03])).sum(1)) < 0: f = f[:, ::-1]; NC = -NC
-NOV = dict(V=VC, N=NC, f=f, O=np.tile([ix['Head'], ix['neck_01'], 0, 0], (len(VC), 1)), h=np.zeros(len(VC)), mano=np.zeros(len(VC))); z_ = np.clip((VC[:, 1] - 1.69) / .06, 0, 1); NOV['W'] = np.stack([z_, 1 - z_, 0 * z_, 0 * z_], 1)
+def filo(P, Q, r):                                       # cuánto cae cada vértice sobre una línea quebrada
+    Q = np.array(Q, float); d_ = np.full(len(P), 9.)
+    for a_, b_ in zip(Q[:-1], Q[1:]): u_ = b_ - a_; t_ = np.clip((P - a_) @ u_ / (u_ @ u_), 0, 1); d_ = np.minimum(d_, np.linalg.norm(P - a_ - t_[:, None] * u_, axis=1))
+    return d_
+AB = np.abs(VC) * [1, 0, 0] + VC * [0, 1, 1]; SUP = cKDTree(AB)
+def posa(Q): return AB[SUP.query(np.array(Q, float))[1]]
+q0 = curva_ = posa([(.069, 1.812, -.040), (.066, 1.748, -.002), (.050, 1.724, .050), (.029, 1.692, .100), (.003, 1.649, .150)])
+hm = np.exp(-(filo(AB, q0, 1) / .0042) ** 2)              # el filo de la mandíbula, encendido hasta la barbilla
+hm = np.maximum(hm, np.exp(-(VC[:, 0] / .0030) ** 2) * (VC[:, 2] > .085) * np.interp(VC[:, 1], [1.64, 1.66, 1.84, 1.90, 1.93], [1, 1, 1, .5, 0]))      # la línea que parte la cara, de la ceja a la barbilla
+ce = posa([(.006, 1.842, .126), (.030, 1.858, .110), (.056, 1.880, .074)]); hm = np.maximum(hm, .75 * np.exp(-(filo(AB, ce, 1) / .0034) ** 2))
+NOV = dict(V=VC, N=NC, f=f, O=np.tile([ix['Head'], ix['neck_01'], 0, 0], (len(VC), 1)), h=hm*1.0, mano=np.zeros(len(VC))); z_ = np.clip((VC[:, 1] - 1.69) / .06, 0, 1); NOV['W'] = np.stack([z_, 1 - z_, 0 * z_, 0 * z_], 1)
 # campos: cos del ángulo alrededor de cada miembro, girando a lo largo; mezclados entre miembros para que no haya cortes
 SEG = [(H['pelvis'] - [0, .12, 0], H['neck_01'], .15, 0)] + [(H['neck_01'], H['Head'] + [0, .16, 0], .08, 1.2)]
 for l, s in (('l', 1), ('r', -1)):
@@ -195,11 +224,12 @@ M = np.zeros((len(PV), len(EN)), np.float32)
 for q_ in range(4): np.add.at(M, (np.arange(len(PV)), PO[:, q_]), PW[:, q_])
 _, it = t.query(TV, 6); TM = M[it].mean(1); TO = np.argsort(-TM, 1)[:, :4]; TW = np.take_along_axis(TM, TO, 1); TW /= TW.sum(1)[:, None]
 # ---------- láminas de la cabeza: pétalos afilados que nacen en la mandíbula y la sien y suben hacia atrás ----------
-LAM = [[(.010, 1.838, .140), (.060, 1.922, .112), (.114, 1.985, .010), (.096, 2.165, -.085), .052],      # la del destello: nace en el entrecejo, cruza la ceja y se echa atrás
-       [(.050, 1.738, .066), (.104, 1.795, .040), (.158, 1.930, .005), (.118, 2.225, -.030), .056],       # la de fuera: de la mandíbula a lo alto, el perfil de la llama
-       [(.046, 1.796, .100), (.088, 1.872, .066), (.128, 1.945, -.035), (.100, 2.090, -.105), .046],      # la sien
-       [(.058, 1.756, -.016), (.108, 1.806, -.066), (.132, 1.915, -.125), (.092, 2.085, -.170), .056],    # detrás
-       [(.008, 1.952, .094), (.026, 2.006, .046), (.040, 2.045, -.035), (.022, 2.165, -.080), .034]]      # la coronilla
+LAM = [[(.014, 1.858, .130), (.062, 1.905, .092), (.094, 1.950, -.010), (.106, 2.065, -.165), .030],      # la ceja del casco: nace en la cresta y se echa atrás
+       [(.068, 1.846, .050), (.092, 1.868, .000), (.112, 1.905, -.090), (.124, 1.995, -.215), .040],      # las aletas del costado, de arriba abajo
+       [(.068, 1.806, .034), (.092, 1.816, -.014), (.112, 1.846, -.095), (.126, 1.925, -.205), .037],
+       [(.062, 1.762, .016), (.080, 1.762, -.026), (.100, 1.788, -.090), (.112, 1.860, -.175), .029],
+       [(.068, 1.888, .012), (.092, 1.945, -.030), (.102, 2.015, -.095), (.090, 2.135, -.190), .032],      # las dos altas
+       [(.020, 1.962, -.006), (.036, 2.012, -.060), (.046, 2.050, -.125), (.034, 2.150, -.225), .032]]
 LV, LN, LU, LC, LF = [], [], [], [], []; NS, NW = 30, 7
 for j_, (p0, p1, p2, p3, an) in enumerate(LAM):
     for sg in (1, -1):
@@ -225,7 +255,9 @@ def manda(o_, V_, N_, U_, C_, W4, O4, F_):
     for a_ in (V_, N_, U_, C_, W4): o_.write(np.asarray(a_).astype('<f4').tobytes())
     o_.write(O4.astype('<i4').tobytes()); o_.write(F_.astype('<i4').tobytes())
 def manda4(o_, P):
-    F4_, C_ = datos(P['V'], P['O'], P['W'], P['h'], P['mano']); o_.write(struct.pack('<ii', len(P['V']), len(P['f'])))
+    F4_, C_ = datos(P['V'], P['O'], P['W'], P['h'], P['mano'])
+    if P is NOV: F4_ = np.concatenate([P['V'], np.where(nd.map_coordinates(DH, [(np.abs(P['V'][:, 0]) - x0) / PASO, (P['V'][:, 1] - y0) / PASO, (P['V'][:, 2] - z0) / PASO], order=1) < .007, 9., 6.)[:, None]], 1)      # el casco se dibuja por píxel con su sitio en reposo
+    o_.write(struct.pack('<ii', len(P['V']), len(P['f'])))
     for a_ in (P['V'], P['N'], F4_, C_, P['W']): o_.write(np.asarray(a_).astype('<f4').tobytes())
     o_.write(P['O'].astype('<i4').tobytes()); o_.write(P['f'][:, ::-1].astype('<i4').tobytes())
 V_, N_, O_, W_2, h2, m2, f2 = une(PZ); CUE = dict(V=V_, N=N_, O=O_, W=W_2, h=h2, mano=m2, f=f2)
