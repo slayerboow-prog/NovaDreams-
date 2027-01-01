@@ -45,6 +45,8 @@ func aplica(jug: Vector3, libre: bool, dt: float, fijas := {}) -> void:
 	if dt > 0.1 or jug.distance_to(_jug) > 1.2: _n = 0
 	_jug = jug
 	var g := sk.global_basis.get_rotation_quaternion()
+	var pa := sk.get_bone_parent(_b[0])          # la cadera cuelga de un hueso raíz girado: sin él, un cambio de rumbo del jugador parecía un salto del cuerpo
+	if pa >= 0: g = g * sk.get_bone_global_pose(pa).basis.get_rotation_quaternion()
 	var n := _b.size()
 	var salta := PackedInt32Array(); salta.resize(CADENA.size())
 	for k in n:

@@ -10366,7 +10366,7 @@ func _flip_dist(start: Vector3, stick: float, trig: Callable) -> float:
 			st.air0 = player.global_position
 		if airish:
 			st.was_air = true
-		if st.was_air and player.state == PlayerController.State.GROUND and st.land == Vector3.INF:
+		if st.was_air and not airish and st.land == Vector3.INF:
 			st.land = player.global_position, 360,
 		func(): return st.land != Vector3.INF)
 	if st.land == Vector3.INF or st.air0 == Vector3.INF:

@@ -137,6 +137,7 @@ func reset(kind := "run", speed := 0.0) -> void:
 	max_flips = 0
 	seguro = false
 	sin_fuerza = 0.0
+	de_espaldas = false
 	twist_in_flip = false
 	active = false
 	flicks = 0
@@ -1222,18 +1223,20 @@ const SF_LATERAL := 0.79                # lateral: se queda corto y cae sobre el
 const SF_VUELCO := 1.36
 const SF_POCO := 0.1                    # pronto: lo que llega a voltear adelante / atrás
 const SF_POCO_LAT := 0.225              # pronto: lateral, se queda tumbado de lado
+var de_espaldas := false                # adelante contra la marcha: la inercia le frena la vuelta y cae tumbado sobre la espalda
+const SF_ESPALDA := 0.79
 var sin_giro := false                   # true = pronto (altura sin giro)
 func _paso_sin_fuerza(dt: float, time_left: float) -> void:
 	air_time += dt
 	var p := clampf(air_time / maxf(air_time + time_left, 0.1), 0.0, 1.0)
-	tuck_amount = move_toward(tuck_amount, (0.4 if sin_giro else 0.85) if p < (0.45 if a_manos() else 0.6) else 0.0, dt * 4.0)
+	tuck_amount = move_toward(tuck_amount, (0.4 if sin_giro else 0.85) if p < (0.45 if a_manos() or de_espaldas else 0.6) else 0.0, dt * 4.0)
 	var ax := "pitch" if dir.pitch != 0 else "roll"
 	sf_p = p
 	var manos := a_manos()
 	var antes: float = total[ax]
-	total[ax] = float(dir[ax]) * TAU * ((SF_POCO if sin_giro else (SF_MANOS if manos else SF_VUELTA)) if ax == "pitch" else (SF_POCO_LAT if sin_giro else SF_LATERAL)) * pow(p, 1.12)
+	total[ax] = float(dir[ax]) * TAU * ((SF_POCO if sin_giro else (SF_MANOS if manos else (SF_ESPALDA if de_espaldas else SF_VUELTA))) if ax == "pitch" else (SF_POCO_LAT if sin_giro else SF_LATERAL)) * pow(p, 1.12)
 	rate[ax] = (total[ax] - antes) / maxf(dt, 0.001)
-	vuelco = sin_fuerza * SF_VUELCO * smoothstep(0.3, 1.0, p) if ax == "pitch" and not manos else 0.0
+	vuelco = sin_fuerza * SF_VUELCO * smoothstep(0.3, 1.0, p) if ax == "pitch" and not manos and not de_espaldas else 0.0
 	_update_basis()
 	basis = (Basis(Vector3.BACK, vuelco) * basis).orthonormalized()
 var vuelco := 0.0

@@ -467,10 +467,13 @@ func _process(dt: float) -> void:
 		_yaw = yaw_target
 		if st != PlayerController.State.SKILL:
 			_tilt = Basis()
+	if player.une_pide > 0.0 and human and not _dry:
+		human.une(player.une_pide)
+		player.une_pide = 0.0
 	if st == PlayerController.State.CRASH and _caida_n != player.caida_n:
 		# La caída sigue desde la orientación exacta con la que venía el cuerpo (sin salto)
 		_caida_n = player.caida_n
-		if player.caida.has("clip") and human and human.capa_w > 0.3: human.une(0.32)      # de la acrobacia al traspié
+		if player.caida.has("clip") and human and (human.capa_w > 0.3 or player.caida.has("roza")): human.une(0.32 if human.capa_w > 0.3 else 0.2)      # de la acrobacia al traspié
 		var antes := Basis(Vector3.UP, _yaw) * pivot.basis
 		_yaw = yaw_target
 		_tilt = (Basis(Vector3.UP, _yaw).inverse() * antes).orthonormalized()
@@ -886,7 +889,7 @@ func _process(dt: float) -> void:
 		# Ve venir el suelo: suelta las piernas y mete los brazos entre la cabeza y el suelo
 		var am := player.tricks.a_manos()
 		var bw := smoothstep(0.42, 0.72, player.tricks.sf_p) if am else smoothstep(0.55, 0.88, player.tricks.sf_p)
-		_apply(target, Caidas.pose_busca(am, 1.0 if player.tricks.basis.y.x >= 0.0 else -1.0), bw)
+		_apply(target, Caidas.pose_busca(am, 1.0 if player.tricks.basis.y.x >= 0.0 else -1.0, player.tricks.de_espaldas), bw)
 		grab_w *= 1.0 - smoothstep(0.0, 0.25, bw)
 		if am: _busca_w = smoothstep(0.4, 1.0, bw)
 	if st in [PlayerController.State.AIR, PlayerController.State.VAULT, PlayerController.State.WALLRUN,
@@ -1002,6 +1005,9 @@ func _process(dt: float) -> void:
 		var rb := Basis(Vector3.RIGHT, _bar_angle()) * Basis(Vector3.UP, PI * float(player.hang.get("turn", 0.0)))
 		pivot.basis = rb * pivot.basis
 		pivot.position = rb * pivot.position
+	if st == PlayerController.State.AIR and player.tricks.sin_fuerza != 0.0 and not player.tricks.a_manos():
+		# llega tumbado: el cuerpo baja del todo y toca el suelo cuando toca el jugador (antes golpeaba en el aire)
+		pivot.global_position.y -= maxf(_mas_bajo() - player.global_position.y, 0.0) * smoothstep(0.35, 1.0, player.tricks.sf_p)
 	if _apoya_v > 0.0 and st in [PlayerController.State.ROLL, PlayerController.State.CRASH, PlayerController.State.GROUND]:
 		apoya_cuerpo(_apoya_v)
 		if st != PlayerController.State.GROUND:
@@ -1606,6 +1612,7 @@ func _capa_caida(st: int) -> void:
 		human.capa = ClipCuerpo.carga(player.caida.clip)
 		human.capa_t = player.caida_t
 		human.capa_rumbo = player.caida.rumbo
+		human.cuelga = smoothstep(1.4, 1.58, player.caida_t) * (1.0 - smoothstep(1.95, 2.15, player.caida_t)) if player.caida.tipo == "atras" else 0.0
 		human.capa_w = move_toward(human.capa_w, 1.0, dt / 0.1)
 	elif st == PlayerController.State.SKILL and player.clip_skill() != "":
 		human.capa = ClipCuerpo.carga(player.clip_skill())
@@ -1783,13 +1790,17 @@ var _caida_n := 0
 
 ## Rodando o tendido: la altura del cuerpo es la que deja en contacto con el suelo la parte más baja
 ## (hombro, espalda, cadera, rodilla, pie). Ni flota ni se hunde, sea cual sea la postura.
+func _mas_bajo() -> float:
+	var bajo := INF
+	for a in APOYA:
+		bajo = minf(bajo, ((joints[a[0]] as Node3D).global_transform * (a[1] as Vector3)).y - float(a[2]))
+	return bajo
+
 func apoya_cuerpo(w: float) -> void:
 	var gy := player.sensor.ground_below(player.global_position + Vector3.UP * 0.5)
 	if gy == -INF or player.global_position.y - gy > 0.35:
 		return                                    # aún en el aire
-	var bajo := INF
-	for a in APOYA:
-		bajo = minf(bajo, ((joints[a[0]] as Node3D).global_transform * (a[1] as Vector3)).y - float(a[2]))
+	var bajo := _mas_bajo()
 	if player.state == PlayerController.State.CRASH and String(player.caida.tipo) == "manos":
 		# primero sostienen las manos; al llegar las rodillas, comparten el peso
 		var cede := 0.5 * smoothstep(0.16, 0.34, player.caida_t)
@@ -2400,6 +2411,11 @@ func _planta_palmas() -> void:
 	_palmas_t = player.caida_t
 	var gy := player.sensor.ground_below(player.global_position + Vector3.UP * 0.5)
 	var pw := {}
+	if player.caida.has("roza"):      # venía lanzado: las palmas resbalan con él hasta que la inercia se gasta
+		var d := player.horizontal_velocity() * get_process_delta_time()
+		for c in _palmas: _palmas[c] += d
+		if human:
+			for sd in human._firme: human._firme[sd][0] += d
 	if _palmas.size() == 2:
 		# Las manos no se mueven: es el tronco el que pivota sobre ellas (la cadera se va atrás, los hombros quedan encima)
 		var f: Vector3 = ((_palmas.hl + _palmas.hr) - (limb_end("hl") + limb_end("hr"))) * 0.5
@@ -5025,6 +5041,9 @@ func _postura_mortal(p: Dictionary, tr: TrickSystem) -> void:
 			var back_like := kind in ["back", "gainer", "chutada"]
 			var o0 := 0.36 if back_like else (0.13 if kind == "side" else (0.4 if kind in OPEN_KINDS else 0.2))
 			open = _smooth((period * o0 - (next_stop - prog)) / (period * (0.17 if back_like else (0.15 if kind == "side" else 0.25 if kind in OPEN_KINDS else 0.11))))
+	if not tr.all_settled() and kind in ["back", "front", "side", "gainer"]:
+		# en los saltos altos la vuelta es lenta: se abre cuando ya llega el suelo, no a media caída
+		open = minf(open, _smooth((0.46 - player.time_to_ground()) / 0.18))
 	var imp := _smooth(1.0 - tr.air_time / (0.06 if early else 0.13))
 	if tr.takeoff_kind == "vault" and kind in ["back", "gainer"]:
 		# Mortal que sale del apoyo de un vault (kong gainer): ya viene agrupado de las manos,

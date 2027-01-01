@@ -315,6 +315,8 @@ func _cara_habilidad(id: String, side: int) -> Vector3:
 
 ## CAÍDAS POR INERCIA: un mortal contrario a la marcha no se completa. Solo un objeto de ORIGINS lo permitirá (inercia_libre).
 var inercia_libre := false
+var une_pide := 0.0                        # s: el cuerpo funde la postura que tenía con la siguiente
+var caida_roza := 0.0                      # m/s² con que frena el suelo esa caída (0 = la normal)
 const INERCIA_HS := 3.0                    # primer mortal: por debajo no hay carrera que lo impida
 const INERCIA_CAIDA := 0.8                 # desde esta altura da tiempo a completarlo
 ## ATRÁS exige la espalda hacia la marcha; ADELANTE, el pecho. El lateral y las técnicas a un pie valen siempre.
@@ -353,7 +355,7 @@ func _enlace_imposible(ev: Dictionary) -> bool:
 ## Pide una acrobacia contra la marcha: trastabilla hacia donde lo lleva la inercia y cae.
 func _se_vence() -> void:
 	_crash("inercia", true)
-	if caida.has("clip"): caida_t = 0.22      # la captura empieza de pie y quieto: entra ya desequilibrado
+	if caida.has("clip"): caida_t = 0.4      # la captura empieza de pie y quieto: entra ya desequilibrado
 
 ## El primer truco con lado manda en todo el combo: los demás giran hacia el mismo
 func _lado(pedido: int) -> int:
@@ -836,6 +838,8 @@ func _physics_process(dt: float) -> void:
 			if not vuelo_flojo and gap_hs <= 0.0 and flip_over_hs <= 0.0 and _contra_inercia():
 				tricks.sin_fuerza = float(lado_combo if lado_combo != 0 else (1 if ritmo_lado > 0 else -1))
 				tricks.sin_giro = false
+				tricks.de_espaldas = int(tricks.dir.pitch) < 0 and facing.dot(pasada) < -0.35
+				caida_roza = 5.0
 		if perfect_ready > 0 and tricks.air_time < 0.3:
 			_apply_perfect_bonus(perfect_ready)
 		perfect_ready = 0
@@ -6697,6 +6701,11 @@ func _state_skill(dt: float) -> void:
 		hv = Vector3(va.x, 0.0, va.z).limit_length(4.0 * dt) / dt
 	if skill.has("deriva"):
 		hv = hv * 0.6 + (skill.deriva as Vector3).limit_length(0.3) * 14.0
+		if pasada != Vector3.ZERO:      # la marcha no se clava con el pie: la planta resbala mientras gira encima y nunca lo devuelve atrás
+			if not skill.has("resbala"): skill.resbala = clampf(float(pw.entry), 0.0, 3.5)
+			skill.resbala = maxf(float(skill.resbala) - 3.0 * dt, minf(float(skill.resbala), 1.0))
+			skill.planta += pasada * float(skill.resbala) * (1.0 - smoothstep(0.1, 0.34, float(skill.s))) * dt
+			hv += pasada * maxf(float(skill.resbala) - hv.dot(pasada), 0.0)
 	if d.has("clip"):
 		# Movimiento reconstruido de vídeo: el jugador avanza justo lo que avanza el cuerpo; la carrera se frena en la zancada
 		var cc := ClipCuerpo.carga(clip_skill())
@@ -6794,6 +6803,13 @@ func _state_skill(dt: float) -> void:
 	if skill.id == "heroe" and BodyRig.heroe_t(skill) > 0.98 and intent.move.length() > 0.3:      # ya de pie: el joystick manda, no espera a que acabe de posar
 		_finish_skill(true)
 		_set_state(State.GROUND)
+		return
+	if skill.s > 0.54 and String(skill.id).begins_with("patada_") and pasada != Vector3.ZERO and intent.move.length() > 0.3:
+		_finish_skill(true)            # con el pie ya en el suelo sigue corriendo: no se planta a posar
+		_set_state(State.GROUND)
+		facing = pasada
+		velocity = pasada * 2.6 + Vector3.DOWN
+		une_pide = 0.22
 		return
 	if skill.s >= 1.0 and not hold:
 		if d.get("cork_takeoff", false):
@@ -8203,9 +8219,14 @@ func _crash(reason: String, empujado := false) -> void:
 	if not empujado:
 		caida.t0 = caida_t                 # contacto: desde aquí ceden las articulaciones
 		caida_dur += caida_t
+	if caida_roza > 0.0 and not empujado: caida.roza = caida_roza
+	caida_roza = 0.0
 	caida_n += 1
 	facing = caida.facing
 	var toma := Caidas.clip_de(caida)
+	if tricks.de_espaldas and caida.tipo == "atras" and Caidas.captura and toma != "":      # la captura entra cuando ya está sentándose
+		caida_t = 0.86
+		empujado = true
 	if Caidas.captura and empujado and toma != "":
 		var cc := ClipCuerpo.carga(toma)
 		if cc:
@@ -8213,14 +8234,24 @@ func _crash(reason: String, empujado := false) -> void:
 			caida.rumbo = facing
 			caida.empuje = horizontal_velocity()
 			caida_dur = cc.dur
+			if pasada != Vector3.ZERO:      # se incorpora girando hacia la marcha que eligió el jugador, nunca hacia atrás
+				caida.rumbo0 = facing
+				var falta := wrapf(facing.signed_angle_to(pasada, Vector3.UP) - cc.rumbo_fin, -PI, PI)
+				if signf(falta) != signf(cc.rumbo_fin) and absf(falta) > 2.0: falta += TAU * signf(cc.rumbo_fin)
+				caida.vira = falta
+				caida_dur -= 0.18            # suelta con la marcha puesta, antes de que la captura se pare
 	tricks.reset()
 	stun = 0.0
 	_set_state(State.CRASH)
 	bailed.emit(reason)
 
 ## Caída con captura: el jugador avanza lo que avanza el cuerpo capturado, más el empujón que se apaga.
+const VIRA_DE := 0.46
+const VIRA_A := 0.88
 func _caida_clip(dt: float) -> void:
 	var cc := ClipCuerpo.carga(caida.clip)
+	if caida.has("vira"):
+		caida.rumbo = (caida.rumbo0 as Vector3).rotated(Vector3.UP, float(caida.vira) * smoothstep(cc.dur * VIRA_DE, cc.dur * VIRA_A, caida_t))
 	var r: Vector3 = caida.rumbo
 	var p := cc.paso(caida_t, caida_t + dt) * (0.907 / dt)
 	caida.empuje = (caida.empuje as Vector3).move_toward(Vector3.ZERO, 14.0 * dt)
@@ -8233,10 +8264,10 @@ func _caida_postura(dt: float) -> void:
 	if Caidas.de_rodilla(caida) and caida_t > caida_dur - 0.44 and is_on_floor():
 		move_and_collide(facing * Caidas.AVANZA * dt / 0.44)       # el peso pasa sobre el pie de delante
 	if caida.has("al_apoyo") and caida_t > 0.2:       # el cuerpo se queda donde han apoyado las manos (la malla ya está ahí)
-		var va: Vector3 = caida.al_apoyo * (1.0 - exp(-9.0 * dt))
+		var va: Vector3 = caida.al_apoyo * (1.0 - exp(-(4.0 if caida.has("roza") else 9.0) * dt))
 		caida.al_apoyo -= va
 		move_and_collide(va)
-	var hv := horizontal_velocity().move_toward(Vector3.ZERO, (26.0 if caida.tipo == "manos" else 12.0) * dt)   # manos y rodillas agarran
+	var hv := horizontal_velocity().move_toward(Vector3.ZERO, float(caida.get("roza", 26.0 if caida.tipo == "manos" else 12.0)) * dt)   # manos y rodillas agarran
 	velocity.x = hv.x
 	velocity.z = hv.z
 	velocity.y = maxf(velocity.y - t.gravity * dt, -t.max_fall)
@@ -8272,6 +8303,7 @@ func _state_crash(dt: float) -> void:
 		if caida.has("clip"):      # ya va andando: la carrera sigue con la velocidad que lleva
 			facing = (caida.rumbo as Vector3).rotated(Vector3.UP, ClipCuerpo.carga(caida.clip).rumbo_fin)
 			velocity = facing * minf(horizontal_velocity().length(), 2.4)
+			if caida.has("vira"): une_pide = 0.24
 		else:
 			velocity = Vector3.ZERO
 		_set_state(State.GROUND)

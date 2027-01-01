@@ -892,6 +892,7 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 			skeleton.set_bone_global_pose(fi, Transform3D(Basis(ax.normalized(), fv.angle_to(want)) * fp.basis, fp.origin))
 	if capa_w > 0.0 and capa != null:
 		capa.aplica(skeleton, capa_t, capa_w, capa_suelo, capa_rumbo)
+		if cuelga > 0.0: _brazo_cuelga("l", cuelga)
 		_ancla_pies()
 		if not capa_ancla.is_empty():
 			_comprime(capa_w)
@@ -1399,6 +1400,25 @@ func _une_posturas(dt: float) -> void:
 	for bn in SALE + ["spine_01", "spine_02", "spine_03", "clavicle_l", "clavicle_r", "neck_01", "head"]:
 		var b := skeleton.find_bone(bn)
 		if b >= 0: _une_ult[b] = skeleton.get_bone_pose_rotation(b)
+
+## Incorporándose doblado hacia delante: el brazo cae por delante del pecho, no se queda pegado a la espalda.
+var cuelga := 0.0
+func _brazo_cuelga(sd: String, w: float) -> void:
+	var b := skeleton.find_bone("upperarm_" + sd)
+	var e := skeleton.find_bone("lowerarm_" + sd)
+	var inv := skeleton.global_transform.affine_inverse().basis.orthonormalized()
+	var g := skeleton.get_bone_global_pose(b)
+	var de := (skeleton.get_bone_global_pose(e).origin - g.origin).normalized()
+	var ant := skeleton.find_bone("spine_03")
+	var cab := skeleton.get_bone_global_pose(skeleton.find_bone("neck_01")).origin - skeleton.get_bone_global_pose(ant).origin
+	var a := (inv * Vector3.DOWN + cab.normalized() * 0.35).normalized()
+	var q := Quaternion(de, a) if de.dot(a) > -0.98 else Quaternion()
+	skeleton.set_bone_global_pose(b, Transform3D(Basis(Quaternion().slerp(q, w)) * g.basis, g.origin))
+	var ge := skeleton.get_bone_global_pose(e)
+	de = (skeleton.get_bone_global_pose(skeleton.find_bone("hand_" + sd)).origin - ge.origin).normalized()
+	a = (inv * Vector3.DOWN + cab.normalized() * 0.9).normalized()
+	q = Quaternion(de, a) if de.dot(a) > -0.98 else Quaternion()
+	skeleton.set_bone_global_pose(e, Transform3D(Basis(Quaternion().slerp(q, w)) * ge.basis, ge.origin))
 
 ## Hombro: dos huesos de reparto (tools/atleta/hombro.py) llevan 1/3 y 2/3 del giro del brazo, para que con los brazos en
 ## alto la carne y la manga rodeen la articulación en vez de estrangularse en ella.

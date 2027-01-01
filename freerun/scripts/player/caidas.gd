@@ -216,7 +216,8 @@ static func _amortigua(p: Dictionary, c: Dictionary, x: float) -> float:
 
 ## Brazos que van a buscar el suelo antes de tocar, para que nunca llegue la cabeza primero. De costado, un brazo busca y el otro
 ## tapa la cara; en el mortal atrás corto, las dos palmas.
-static func pose_busca(manos: bool, lado: float) -> Dictionary:
+static func pose_busca(manos: bool, lado: float, espalda := false) -> Dictionary:
+	if espalda: return _clave("at_nalgas", lado).pose
 	return _clave("manos_busca" if manos else "la_busca", lado).pose
 
 static func _clave(n: String, lado: float) -> Dictionary:
