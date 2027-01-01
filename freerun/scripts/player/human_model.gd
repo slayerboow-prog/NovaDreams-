@@ -51,6 +51,7 @@ var mano_salida := {}
 var brazos: AtletaBrazos            # los brazos no atraviesan las piernas en el aire
 var foot_dirs := {}
 var media_planta := {}                 # lado -> peso: el pie apoya solo metatarso y dedos (talón arriba)
+var pie_vuela := {}                    # lado -> [hacia dónde va el pie por el aire (mundo), puntera arriba (rad), peso]: no se tuerce con la espinilla
 var pie_rumbo := {}                    # lado -> [hacia dónde apunta la puntera en planta (mundo), peso]: el pie plantado no pivota
 ## Fluidez: ningún hueso de la malla gira más deprisa que esto entre dos fotogramas. Los cambios
 ## de golpe (agarrarse a un borde, empezar a subir, soltarse) se reparten en unos pocos fotogramas
@@ -2077,6 +2078,15 @@ func _tobillos() -> void:
 		var meta := tob_libre
 		var gp := skeleton.get_bone_global_pose(fi)
 		var r := rot * (gp.basis.orthonormalized() * skeleton.get_bone_global_rest(fi).basis.orthonormalized().inverse())
+		var recto := 0.0
+		if pie_vuela.has(sd):
+			recto = float(pie_vuela[sd][2])
+			var pf: Vector3 = ((pie_vuela[sd][0] as Vector3).normalized() * cos(float(pie_vuela[sd][1])) + Vector3.UP * sin(float(pie_vuela[sd][1]))).normalized()
+			var px := Vector3.UP.cross(pf).normalized()
+			var rv := Basis(r.get_rotation_quaternion().slerp(Basis(px, pf.cross(px), pf).get_rotation_quaternion(), recto))
+			gp.basis = (rot.inverse() * rv * r.inverse() * rot) * gp.basis
+			r = rv
+			skeleton.set_bone_global_pose(fi, gp)
 		if pie_rumbo.has(sd):
 			var plan := Vector3(r.z.x, 0.0, r.z.z)
 			if plan.length() > 0.2:
@@ -2134,6 +2144,7 @@ func _tobillos() -> void:
 		var mp: float = media_planta.get(sd, 0.0)
 		if mp > 0.0:
 			meta = lerpf(meta, _de_puntas(ad, ar, lat, ((g * gp.origin).y - float(suelo_pies[sd][0])) / esc if suelo_pies.has(sd) else 0.17, act), mp)
+		meta *= 1.0 - recto
 		act = move_toward(act, meta, 26.0 * dt) if dt > 0.0 else act
 		_tob[sd] = act
 		var falta := 0.0

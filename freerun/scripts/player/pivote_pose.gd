@@ -160,24 +160,28 @@ func _pies_derrape(rig: BodyRig, p: Pivote, t: float) -> void:
 			pisa = u > 0.97
 			clava = smoothstep(0.0, 0.5, u)
 		if t > p.ts:
-			if s == de:
-				emp = maxf(emp, smoothstep(p.ts + 0.02, p.dur - 0.19, t))
-				var va := smoothstep(p.dur - 0.20, p.dur, t)          # estirado del todo, despega: el cuerpo ya se ha ido
+			var cu := p.sitio(t)
+			var vue := clampf((t - p.ts) / (p.dur - 0.03 - p.ts), 0.0, 1.0)
+			if s == de:      # empuja hasta estirarse y se queda atrás, larga, mientras el cuerpo vuela a ras de suelo; al caer, el talón ya sube
+				emp = maxf(emp, smoothstep(p.ts + 0.02, p.ts + 0.13, t))
+				var va := smoothstep(p.ts + 0.12, p.ts + 0.22, t)
 				if va > 0.0:
-					q = q.lerp(p.sitio(t) - p.d1 * 0.36 + la * 0.10, va)
-					y = 0.27 * va
+					var rec := smoothstep(0.62, 1.0, vue)
+					q = q.lerp(cu - p.d1 * lerpf(0.84, 0.52, rec) + la * 0.10, va)
+					y = lerpf(0.13, 0.31, rec) * va
 					clava = 1.0 - va
 					pisa = false
-			else:
-				var u := clampf((t - p.ts) / (p.dur - 0.03 - p.ts), 0.0, 1.0)
-				var pone := p.sitio(p.dur - 0.03) + p.d1 * 0.20 + la * 0.10
-				q = q.lerp(pone, lerpf(u, smoothstep(0.0, 1.0, u), 0.6))
-				q += la * 0.24 * sin(PI * u)                       # pasa rasante y por fuera: la cadera va tan baja que por debajo no cabe
-				y = 0.17 * sin(PI * pow(u, 0.85))
-				emp *= 1.0 - smoothstep(0.0, 0.3, u)
-				rum = lerpf(rum, p.ang, u)
-				pisa = u <= 0.0 or u >= 1.0
-				clava = maxf(1.0 - smoothstep(0.0, 0.3, u), smoothstep(0.7, 1.0, u))
+			else:            # la rodilla sube con el cuerpo y el pie busca el suelo lejos
+				var rel := q - p.sitio(p.ts)
+				var pone := p.sitio(p.dur - 0.03) + p.d1 * 0.24 + la * 0.10
+				var aire := cu + rel.lerp(p.d1 * 0.50 + la * 0.11, smoothstep(0.0, 0.62, vue)) + la * 0.05 * sin(PI * minf(vue * 1.6, 1.0))
+				q = aire.lerp(pone, smoothstep(0.60, 1.0, vue))
+				y = 0.36 * sin(PI * pow(vue, 0.72))
+				emp *= 1.0 - smoothstep(0.0, 0.3, vue)
+				rum = lerpf(rum, p.ang, vue)
+				if rig.human: rig.human.pie_vuela[s] = [p.d1, 0.34 * (1.0 - smoothstep(0.72, 1.0, vue)), smoothstep(0.10, 0.42, vue)]
+				pisa = vue <= 0.0 or vue >= 1.0
+				clava = maxf(1.0 - smoothstep(0.0, 0.2, vue), smoothstep(0.8, 1.0, vue))
 		y += 0.115 * emp + 0.024 * smoothstep(0.0, 0.25, emp)
 		if pisa and not sono.has(s + str(t > p.ts)):
 			sono[s + str(t > p.ts)] = true
@@ -187,7 +191,7 @@ func _pies_derrape(rig: BodyRig, p: Pivote, t: float) -> void:
 		rig.plants[c] = Vector3(q.x, base + y, q.z)
 		rig._limb_ik(c, rig.plants[c], 1.0)
 		if rig.human:
-			rig.human.media_planta[s] = smoothstep(0.0, 0.2, emp) if pisa or t > p.ts else 0.0
+			rig.human.media_planta[s] = smoothstep(0.0, 0.2, emp) if pisa or (t > p.ts and s == de) else 0.0
 			rig.human.pie_clava[s] = [rig.plants[c] + Vector3.UP * (PIE_MALLA - BodyRig.SOLE), clava]
 			rig.human.pie_rumbo[s] = [p.d0.rotated(Vector3.UP, rum + (0.10 if s == "l" else -0.10)), 1.0]
 	# la mano de dentro se apoya por delante y al lado, donde de verdad hay suelo, y resbala con él; en giros abiertos no baja
@@ -199,7 +203,7 @@ func _pies_derrape(rig: BodyRig, p: Pivote, t: float) -> void:
 		var m := p.sitio(tq) + f * lerpf(0.46, 0.38, ab) + la * lerpf(0.20, 0.36, ab)
 		var gy := _suelo(rig, m, 0.22)
 		if gy == INF: return                                  # un hueco o un escalón alto: se queda en el aire, equilibrando
-		m.y = gy + 0.043
+		m.y = gy + 0.050
 		rig.human.hand_goals[de] = [rig.limb_end("h" + de).lerp(m, w), (la * 0.8 - f * 0.4 + Vector3.UP * 0.2).normalized(), (f * 0.75 + la * 0.65).normalized(), Vector3.DOWN, w]
 
 ## Dónde cae la bola del pie de dentro si fuera con el cuerpo en el instante tq
@@ -302,6 +306,10 @@ func entrega(rig: BodyRig, p: Pivote) -> void:
 		rig._pisa[s] = {"d": ((ult[s].p as Vector3) - cad).dot(fw), "w": 1.0, "on": s == de and p.fin_n == p.n, "p": ult[s].p, "t": p.solape if s == de else 0.0, "malla": s == de, "alto": 0.0 if s == de else maxf((ult[s].p as Vector3).y, 0.0)}
 	rig._pisa_ult = de
 	var hace := 0.03 if p.derrape else p.solape      # lo que lleva pisando `de`: el siguiente en pisar es el otro
-	rig._fase_en(fu, maxf(1.0 / rig.cadence(maxf(rig.player.speed(), 3.0)) - hace, 0.06) + (-0.02 if p.derrape else 0.07))      # (_fase_en cuenta hasta tener el cuerpo encima del pie)
+	rig._zanc_gr = lerpf(0.5, 1.0, p.hondo) if p.derrape else 0.0
+	rig._fase_pisa(de, hace)
+	if not p.derrape and rig.human:      # el brazo contrario al pie que pisa va delante
+		rig.human.braceo = {"l": 1.0, "r": -1.0} if de == "r" else {"l": -1.0, "r": 1.0}
+		rig._brazo_suave = 0.35
 	rig._tronco_m = lerpf(9.0, 0.0, p.k)
 	rig._sale_bajo = SALE_BAJO * lerpf(0.55, 1.0, p.hondo) if p.derrape else 0.0

@@ -183,5 +183,5 @@ func entrega(rig: BodyRig, p: Arrancada) -> void:
 		var cad := (rig.joints["hip_" + s] as Node3D).global_position
 		rig._pisa[s] = {"d": ((ult[s].p as Vector3) - cad).dot(fw), "w": 1.0, "on": s == libre, "p": ult[s].p, "t": 0.0}
 	rig._pisa_ult = libre
-	rig._fase_en(libre, 0.05)
+	rig._fase_pisa(libre, 0.01)
 	rig._tronco_m = 2.0

@@ -71,6 +71,7 @@ var _tira := 0.0             # 0-1, cuánto tira ese aire
 var posa := 0.0              # 0-1: pose sostenida con el pecho sobre el muslo: sin brisa, y el faldón de delante queda doblado dentro del pliegue
 var _baja: Array[Vector3] = []
 var _baja_t := 0.0
+var _junta := 0.0            # cuánto cae la tela toda a una: dura un poco más que la onda
 var rafaga := 0.0            # 0-1: la onda del pisotón: aire de abajo arriba que infla el bajo
 var sujeta := 0.0            # 0-1: cambio de dirección violento: el bajo ondea pero no se da la vuelta ni enseña el forro
 var suelo := -INF           # altura del suelo (mundo) cuando está rodando, sentado o tendido: la tela se posa en él
@@ -325,16 +326,7 @@ func _process_modification() -> void:
 			var ve := ((q[8 + (k + 1) % 8] - q[(k + 1) % 8]) + (q[8 + (k + 7) % 8] - q[(k + 7) % 8])) * 0.5
 			var vo := ((_t[8 + (k + 1) % 8] - _t[(k + 1) % 8]) + (_t[8 + (k + 7) % 8] - _t[(k + 7) % 8])) * 0.5
 			_p[8 + k] += (ve - vo - (q[8 + k] - q[k] - _t[8 + k] + _t[k])) * 0.45 * sujeta
-		if rafaga > 0.05:      # y el borde levantado, redondo: la tira más alta arrastra a sus vecinas en vez de acabar en punta
-			for pasada in 3:
-				q = _p.duplicate()
-				for k in 8:
-					var ka := (k + 1) % 8
-					var kb := (k + 7) % 8
-					var me := ((q[8 + ka] - q[ka]).normalized() + (q[8 + kb] - q[kb]).normalized()).normalized()
-					var yo := q[8 + k] - q[k]
-					var red := 0.5 * smoothstep(0.05, 0.4, rafaga)
-					_p[8 + k] = q[k] + yo.normalized().slerp(me, red).normalized() * lerpf(yo.length(), (q[8 + ka].distance_to(q[ka]) + q[8 + kb].distance_to(q[kb])) * 0.5, red)
+		_junta = maxf(smoothstep(0.05, 0.4, rafaga), _junta - dt / 0.5)
 		# después de la onda baja como un paracaídas: de la cintura al muslo en un fotograma parecía un corte
 		for k in 8:
 			var cu := (_p[8 + k] - _p[k]).normalized()
@@ -343,6 +335,16 @@ func _process_modification() -> void:
 				var gi := cb.angle_to(cu)
 				var va := 7.0 + 7.0 * maxf(gi - 0.5, 0.0)      # cuanto más arriba se ha quedado, más deprisa cae: por detrás tardaba 22 fotogramas y parecía un lazo
 				if gi > va * dt and gi < 3.0 and cu.dot(pel.basis.y) < cb.dot(pel.basis.y): _p[8 + k] = _p[k] + cb.slerp(cu, va * dt / gi) * _p[8 + k].distance_to(_p[k])
+		if _junta > 0.02:      # y el borde levantado, redondo: la tira más alta arrastra a sus vecinas en vez de acabar en punta
+			for pasada in 3:      # (ninguna tira se queda arriba sola mientras sus vecinas ya han caído)
+				q = _p.duplicate()
+				for k in 8:
+					var ka := (k + 1) % 8
+					var kb := (k + 7) % 8
+					var me := ((q[8 + ka] - q[ka]).normalized() + (q[8 + kb] - q[kb]).normalized()).normalized()
+					var yo := q[8 + k] - q[k]
+					var red := 0.5 * _junta
+					_p[8 + k] = q[k] + yo.normalized().slerp(me, red).normalized() * lerpf(yo.length(), (q[8 + ka].distance_to(q[ka]) + q[8 + kb].distance_to(q[kb])) * 0.5, red)
 		if rafaga > 0.02: _baja_t = 0.25
 	_baja_t = maxf(_baja_t - dt, 0.0)
 	_baja.resize(8)

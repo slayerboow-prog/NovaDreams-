@@ -166,6 +166,7 @@ var patada: RefCounted = preload("res://scripts/player/patada_mortal.gd").new(se
 var empuje: RefCounted = preload("res://scripts/player/empuje_muro.gd").new(self)      # sideflip a esprint que empuja en el muro
 var carrera_mortal := 0.0                # velocidad que traía el mortal antes de la batida
 var arrancada := Arrancada.new(self)    # de parado a correr a tope
+var _sale_t := 0.0            # s que quedan desde que sale de un giro o de una arrancada
 var pivote := Pivote.new(self)          # cambio brusco de dirección en pleno esprint
 var momentum := 0.0                     # carrera acumulada 0..1: el sprint completo se gana corriendo
 var flow_boost := 0.0                   # 0..1 lo fija el FlowSystem (algo más de velocidad y recuperación)
@@ -803,6 +804,7 @@ func _state_ground(dt: float) -> void:
 		# sin arcos; contra una pared solo avanza la parte paralela a ella (no se desliza con toda
 		# la velocidad haciendo semicírculos). La inercia y el giro abierto, solo corriendo.
 		var precise := target_speed <= t.walk_speed + 0.01 and spd < t.walk_speed + 0.6
+		_sale_t = 0.7 if pivote.activo or arrancada.activo else maxf(_sale_t - dt, 0.0)
 		if pivote.activo:
 			hv = pivote.paso(dt, wish)
 			spd = hv.length()
@@ -832,6 +834,7 @@ func _state_ground(dt: float) -> void:
 			turn_step = signf(ang) * minf(absf(ang), maxf(absf(turn_step), 2.5 * dt))
 			heading = heading.rotated(Vector3.UP, clampf(turn_step, -turn_rate * dt, turn_rate * dt))
 			# Arranque explosivo: acelera mucho al salir y menos cerca de la velocidad máxima.
+			if _sale_t > 0.0 and running: target_speed = maxf(target_speed, spd)      # acaba de dispararse: no pierde lo que ha ganado
 			var acc := t.overspeed_decel
 			if spd < target_speed:
 				acc = lerpf(t.accel_start, t.accel, clampf(spd / t.sprint_speed, 0.0, 1.0))

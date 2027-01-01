@@ -423,6 +423,7 @@ func _process(dt: float) -> void:
 		quieta = false
 		human.foot_dirs.clear()
 		human.pie_rumbo.clear()
+		human.pie_vuela.clear()
 		human.media_planta.clear()
 		human.hand_goals.clear()                # agarres de la malla: solo los del fotograma actual
 		human.wrist_aim.clear()
@@ -1437,6 +1438,8 @@ func _salto_parado(st: int) -> bool:
 var _parado_q := 0.0
 const ESPRINT_IZQ := 0.90      # punto de la zancada de captura con la pierna izquierda más adelantada
 var _capa_sigue := false
+var _quieto := 0.0             # s que lleva parado: cruzar la velocidad cero en una media vuelta no es salir de parado
+var _de_parado := 0.0          # s que quedan de la salida desde parado
 var _capa_n := 0
 func _capa_caida(st: int) -> void:
 	human.en_barra = move_toward(human.en_barra, 1.0 if st == PlayerController.State.HANG and player.hang.has("pivot") else 0.0, get_process_delta_time() / 0.15)
@@ -1444,7 +1447,18 @@ func _capa_caida(st: int) -> void:
 	# ESPRINT DE CAPTURA: manda en llano y a la carrera; en salida, giros, escaleras, muros y cargas de salto manda lo suyo
 	var zm := 0.0
 	if st == PlayerController.State.GROUND and player.is_on_floor() and not player.arrancada.activo and not player.pivote.activo and player.jump_load <= 0.0 and player.stun <= 0.0 and player.get_floor_normal().y > 0.97:
-		zm = _smooth((player.speed() - 3.0) / 1.6) * smoothstep(0.35, 0.95, _tronco_libre)
+		zm = _smooth((player.speed() - CORRE_DESDE) / 1.0) * smoothstep(0.35, 0.95, _tronco_libre)
+		# DE PARADO A CORRER: la postura de carrera entra desde el primer instante y por el pie que ya está delante. Esperando a los
+		# 2,2 m/s llegaba de pie y se tumbaba en tres fotogramas.
+		var corre_ya: bool = player.intent.sprint or player.intent.move.length() > 0.93
+		_quieto = _quieto + dt if player.speed() < 0.35 else _quieto if player.speed() < 2.0 and _de_parado == 0.0 else 0.0
+		if player.speed() < 0.35: _de_parado = 0.0
+		elif corre_ya and _quieto > 0.12 and _de_parado == 0.0 and player.speed() < 2.0 and human.zanc_w <= 0.0:
+			_de_parado = 0.45
+			_fase_pisa("l" if (human.punta("l") - human.punta("r")).dot(player.facing) > 0.0 else "r", 0.05)
+		if _de_parado > 0.0:
+			_de_parado = maxf(_de_parado - dt, 0.001)
+			if corre_ya: zm = maxf(zm, smoothstep(0.35, 2.4, player.speed()) * smoothstep(0.35, 0.95, _tronco_libre))
 		for x in [human.escalera, human.subida, human.muro]:
 			if x: zm *= 1.0 - float(x.w)
 	var em: float = player.empuje.mano()
@@ -1495,11 +1509,11 @@ func _capa_caida(st: int) -> void:
 			player.brazo_delante = 1.0 if (sk.global_basis * (sk.get_bone_global_pose(bl).origin - sk.get_bone_global_pose(br).origin)).dot(player.facing) > 0.0 else -1.0
 	var puntea := st == PlayerController.State.GROUND and player.punteo_v > 0.0
 	human.prisa = 2.8 if puntea else 1.0
-	human.zanc_w = move_toward(human.zanc_w, zm, dt / (0.09 if puntea else 0.16 if st == PlayerController.State.GROUND else 0.08))
+	human.zanc_w = move_toward(human.zanc_w, zm, dt / (0.09 if puntea else 0.24 if _de_parado > 0.002 else 0.16 if st == PlayerController.State.GROUND else 0.08))
 	if human.zanc_w > 0.0:
 		if _fase_izq < 0.0: _fase_izq = _busca_fase_izq()
 		human.zanc_fase = (phase - _fase_izq) / TAU + ESPRINT_IZQ
-		human.zanc_largo = 2.0 * player.speed() / cadence(player.speed())
+		human.zanc_largo = 2.0 * player.speed() / _cadencia(player.speed())
 		human.zanc_suelo = player.get_global_transform_interpolated().origin
 		human.zanc_rumbo = -global_basis.orthonormalized().z
 	human.braceo_sd = {"l": 1.0, "r": 1.0}
@@ -1527,7 +1541,8 @@ func _capa_caida(st: int) -> void:
 		human.braceo_su = lerpf(0.35, 0.75, sv)
 	elif zm > 0.0:
 		var q := clampf(1.18 * cos(TAU * (human.zanc_fase - ESPRINT_IZQ)), -1.0, 1.0)      # llega al extremo y lo aguanta: brazos separados casi toda la zancada
-		if human.braceo_w > 0.3: q = move_toward(float(human.braceo.r), q, 13.0 * dt)      # sigue donde lo dejó la salida
+		_brazo_suave = maxf(_brazo_suave - dt, 0.0)
+		if human.braceo_w > 0.3 or _brazo_suave > 0.0: q = move_toward(float(human.braceo.r), q, (7.0 if _brazo_suave > 0.0 else 13.0) * dt)      # sigue donde lo dejó la salida
 		human.braceo = {"l": -q, "r": q}
 		human.braceo_su = move_toward(human.braceo_su, 1.0, dt / 1.3)
 	if st == PlayerController.State.GROUND and player.pivote.activo:      # cambio de dirección: tronco y brazos no saltan de una postura a otra
@@ -3363,6 +3378,16 @@ func _fase_en(s: String, antes := 0.12) -> void:
 	# a los 0,2 s (cuando la carrera ya manda) estará en ese punto
 	phase = cual * TAU - PI * cadence(maxf(player.speed(), 3.0)) * antes
 
+func _cadencia(spd: float) -> float:
+	return cadence(spd) * (1.0 - ZANC_GR_LENTA * _smooth(_zanc_gr * 1.6))
+
+## La carrera entra justo donde la dejan la salida o el giro: el pie `s` pisó hace `hace` segundos, y en la zancada capturada también.
+func _fase_pisa(s: String, hace: float) -> void:
+	if not loco.has("run"): return
+	if _fase_izq < 0.0: _fase_izq = _busca_fase_izq()
+	var z := (0.0 if s == "l" else 0.5) + hace * 0.5 * _cadencia(maxf(player.speed(), 3.0))
+	phase = _fase_izq + TAU * (z - ESPRINT_IZQ)
+
 func _loco_bob(name: String, cyc: float) -> float:
 	var b: PackedFloat32Array = loco[name].bob
 	var n := b.size()
@@ -3404,7 +3429,8 @@ func _busca_fase_izq() -> float:
 
 func _mocap_run_pose(p: Dictionary, spd: float, dt: float) -> void:
 	var prev_half := floori(phase / PI)
-	phase += PI * cadence(spd) * dt
+	_zanc_gr = move_toward(_zanc_gr, ZANC_SIEMPRE * smoothstep(CORRE_DESDE, CORRE_DESDE + 1.0, spd), dt * 1.1)
+	phase += PI * _cadencia(spd) * dt
 	if human.escalera and human.escalera.w > 0.3 and player.escalera.act:      # bajando escaleras el paso lo marcan los peldaños
 		if _fase_izq < 0.0: _fase_izq = _busca_fase_izq()
 		phase = lerp_angle(phase, PI * (human.escalera.fase + 0.15) + _fase_izq, human.escalera.w)
@@ -3523,6 +3549,14 @@ const GIRO_BRAZO := 0.22      # el brazo rota hacia fuera lo justo: el antebrazo
 ## RODILLA ARRIBA: la pierna que avanza se recoge (talón al glúteo) y sube la rodilla hasta la altura de la cadera; en cuanto
 ## empieza a bajar se suelta y se estira para pisar. La que empuja no se toca.
 const SUBE_MUSLO := 0.62
+## Las primeras zancadas al salir de un derrape: menos pasos y más largos, con la rodilla más arriba (1 al salir).
+## Y corriendo a cualquier velocidad se corre igual, con la zancada del esprint: despacio solo mide menos
+const ZANC_SIEMPRE := 0.55
+const CORRE_DESDE := 2.2       # m/s: por debajo se anda
+var _zanc_gr := 0.0
+var _brazo_suave := 0.0        # s: tras un recorte los brazos siguen desde donde los dejó, sin latigazo
+const ZANC_GR_LENTA := 0.20
+const ZANC_GR_MUSLO := 0.34
 const RECOGE := 0.85
 const RODILLA_VIVA := 0.44                          # rad (25°): lo mínimo que va doblada la rodilla corriendo
 var _rod := {"l": [0.0, 0.0], "r": [0.0, 0.0]}      # [cadera del paso anterior, cuánto va recogida]
@@ -3536,7 +3570,7 @@ func _rodillas(p: Dictionary, w: float) -> void:
 		var meta := smoothstep(0.3, 3.0, v) * smoothstep(-0.35, 0.25, h.x) if absf(v) < 40.0 else 0.0
 		_rod[sd][1] = lerpf(_rod[sd][1], meta, 1.0 - exp(-(22.0 if meta > float(_rod[sd][1]) else 13.0) * dt))
 		var f := float(_rod[sd][1]) * w
-		p["hip_" + sd] = Vector3(minf(h.x + SUBE_MUSLO * f, maxf(h.x, 1.62)), h.y, h.z)
+		p["hip_" + sd] = Vector3(minf(h.x + (SUBE_MUSLO + ZANC_GR_MUSLO * _zanc_gr) * f, maxf(h.x, 1.62 + 0.12 * _zanc_gr)), h.y, h.z)
 		p["knee_" + sd] = Vector3(maxf(k.x - RECOGE * f, minf(k.x, -2.3)), k.y, k.z)
 		p["knee_" + sd].x = minf(p["knee_" + sd].x, -RODILLA_VIVA * w)      # nunca bloqueada
 

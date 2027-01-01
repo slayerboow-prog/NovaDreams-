@@ -35,6 +35,11 @@ var uno := false                # recorte de un solo paso (el pie de fuera ya ve
 const ANG_DERRAPE := 1.80       # ~103°: por debajo es un recorte de pie, sin mano
 var derrape := false
 var hondo := 1.0                # 0 derrape de pie · 1 cadera a ras de suelo y mano apoyada (según el ángulo y la velocidad)
+## DASH: el empujón lo lanza unos tres metros a ras de suelo y cae ya corriendo, sin escalón de velocidad
+const DASH := 3.0               # m desde que empuja hasta que pisa
+const DASH_T := 0.45
+const DASH_SUBE := 0.34         # parte del dash en la que ya lleva la velocidad de carrera; encima va el golpe
+var golpe := 0.0                # m/s de más a mitad del dash
 var arco := 0.0                 # m/s hacia dentro: el cuerpo no se para en seco, describe la curva
 var tarda := 0.0                # s de más: el pie de dentro venía arriba y necesita tiempo para bajar sin pegar un latigazo
 var clavado := {}               # el pie que ya pisaba al empezar: {"dentro"|"fuera": dónde}. No se levanta para volver a pisar
@@ -98,12 +103,14 @@ func _tiempos() -> void:
 		k = 1.0
 		hondo = smoothstep(1.75, 2.45, absf(ang)) * smoothstep(4.4, 5.8, v0)
 		tb = v0 / lerpf(11.6, 10.0, hondo)      # resbala más rato: el giro se hace con calma, no de un latigazo
-		ts = tb * lerpf(0.80, 0.94, hondo)
-		dur = ts + 0.42
+		ts = tb * lerpf(0.80, 0.96, hondo)
+		dur = ts + lerpf(0.42, DASH_T, hondo)
 		ve = v0 * (j.poderes.empuje if j.poderes.lanza else 0.96)      # Talón del Trueno: sale más rápido de lo que venía; sale con casi todo lo que traía: el impulso es horizontal
-		arco = v0 * 0.30 * smoothstep(1.9, PI, absf(ang))
+		arco = v0 * 0.28 * smoothstep(1.9, PI, absf(ang))
+		golpe = maxf(DASH * hondo - ve * (dur - ts) * (1.0 - DASH_SUBE * 0.5), 0.0) * 2.0 / (dur - ts)
 		return
 	arco = 0.0
+	golpe = 0.0
 	k = clampf((absf(ang) - 1.75) / 1.05, 0.0, 1.0)
 	tb = maxf(v0 / lerpf(36.0 if uno else 27.0, 23.0, k), 0.20 if uno else 0.27) + tarda
 	ts = tb * lerpf(0.36, 0.94, k)
@@ -112,8 +119,9 @@ func _tiempos() -> void:
 
 func vel(x: float) -> Vector3:
 	var vieja := 1.0 - clampf(x / tb, 0.0, 1.0)
-	var nueva := clampf((x - ts) / (dur - ts), 0.0, 1.0)
-	return d0 * v0 * vieja + d1 * ve * nueva + _dentro() * arco * pow(sin(PI * _u(x)), 2.0)
+	var q := clampf((x - ts) / (dur - ts), 0.0, 1.0)
+	var nueva := ve * (minf(q / DASH_SUBE, 1.0) if derrape else q) + golpe * pow(sin(PI * q), 2.0)
+	return d0 * v0 * vieja + d1 * nueva + _dentro() * arco * pow(sin(PI * _u(x)), 2.0)
 
 func _dentro() -> Vector3: return Vector3.UP.cross(d0) * lado
 func _u(x: float) -> float: return clampf((x - tb * 0.30) / (dur - tb * 0.30), 0.0, 1.0)
@@ -125,7 +133,10 @@ func acel(x: float) -> Vector3:
 func sitio(x: float) -> Vector3:
 	var a := clampf(x, 0.0, tb)
 	var b := clampf(x - ts, 0.0, dur - ts)
-	return origen + d0 * v0 * (a - a * a / (2.0 * tb)) + d1 * ve * (b * b / (2.0 * (dur - ts)) + maxf(x - dur, 0.0)) \
+	var l := dur - ts
+	var c := b * b / (2.0 * l)
+	if derrape: c = b * b / (2.0 * l * DASH_SUBE) if b < l * DASH_SUBE else b - l * DASH_SUBE * 0.5
+	return origen + d0 * v0 * (a - a * a / (2.0 * tb)) + d1 * (ve * (c + maxf(x - dur, 0.0)) + golpe * (b * 0.5 - l * sin(TAU * b / l) / (4.0 * PI))) \
 		+ _dentro() * arco * (dur - tb * 0.30) * (_u(x) * 0.5 - sin(TAU * _u(x)) / (4.0 * PI))
 
 ## Dónde y cuándo pisa cada pie
