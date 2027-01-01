@@ -23,9 +23,12 @@ func _init() -> void:
 			e.free()
 	for f: String in L:
 		var raiz: Node = (load(d + f) as PackedScene).instantiate()
-		if raiz.has_meta("troceada"): raiz.free(); continue
-		var fondo := f.begins_with("s_f_f"); var partir := fondo or f == "j_base.scn"
-		for mi: MeshInstance3D in raiz.find_children("*", "MeshInstance3D", true, false):
+		var fondo := f.begins_with("s_f_f"); var ya := raiz.has_meta("troceada")
+		if ya and not (fondo and not R.is_empty()): raiz.free(); continue
+		if ya:      # el contorno ya estaba partido: solo se renuevan los materiales sueltos
+			for q in raiz.find_children("real_base_sueltos*", "", true, false): q.get_parent().remove_child(q); q.free()
+		var partir := fondo or f == "j_base.scn"
+		for mi: MeshInstance3D in (raiz.find_children("*", "MeshInstance3D", true, false) if not ya else []):
 			var me := mi.mesh as ArrayMesh; var x := mi.transform; var padre := mi.get_parent(); var nombre := String(mi.name); var B := {}      # [bloque, clase] -> superficies
 			for i in me.get_surface_count():
 				var ar := me.surface_get_arrays(i); var mat := me.surface_get_material(i); var nom := String(mat.resource_name) if mat else "piedra"; var idx: PackedInt32Array = ar[Mesh.ARRAY_INDEX]; A += idx.size() / 3

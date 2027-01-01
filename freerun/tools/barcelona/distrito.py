@@ -655,7 +655,7 @@ def hueco(v):
                 ab = [L*(i+.5)/nv for i in range(nv) if lib > 2 and not blo(L*(i+.5)/nv-.8, L*(i+.5)/nv+.8) and (k > 0 or abs(float(suelo(*(a+u*L*(i+.5)/nv+n*.4)))-y) < .42)]; x_ = 0.0
                 def muro(s0, s1, y0, y1):
                     if s1-s0 < .03: return
-                    c = a+u*(s0+s1)/2-n*.1; caja('real', 'base', 'revoco', (c[0], (y0+y1)/2, c[1]), (s1-s0, y1-y0, .2), u, (*col, (y-COTA[0])/COTA[1]), True); c = a+u*(s0+s1)/2-n*.215; cuadro('interior', 'base', 'interior', (c[0], (y0+y1)/2, c[1]), s1-s0, y1-y0, u, -n, (*[(.86,.80,.68),(.62,.72,.70),(.84,.66,.56),(.75,.74,.62)][(v[7]+k)%4], (y-COTA[0])/COTA[1]))
+                    c = a+u*(s0+s1)/2-n*.1; caja('real', 'base', 'revoco', (c[0], (y0+y1)/2, c[1]), (s1-s0, y1-y0, .2), u, (*col, (y-COTA[0])/COTA[1]), True, n=n, sin=(1,) if y0 > yk+2 else (1, -1)); c = a+u*(s0+s1)/2-n*.215; cuadro('interior', 'base', 'interior', (c[0], (y0+y1)/2, c[1]), s1-s0, y1-y0, u, -n, (*[(.86,.80,.68),(.62,.72,.70),(.84,.66,.56),(.75,.74,.62)][(v[7]+k)%4], (y-COTA[0])/COTA[1]))
                 for s_ in ab:
                     muro(x_, s_-an/2, yk if k else gmin, yk+PLANTA); muro(s_-an/2, s_+an/2, yk+2.42, yk+PLANTA); x_ = s_+an/2
                     if k == 0: muro(s_-an/2, s_+an/2, gmin, y+.02)
