@@ -369,6 +369,11 @@ const PLANOS := {
 	"q_barra2": ["?", "_arranca", ["barra_doble_back", [{"t": 0.0, "az": 118.0, "d": 6.2, "h": 0.9, "mh": 0.9, "fov": 46.0, "sy": 1.0}, {"t": "fin-3.0", "az": 92.0, "d": 5.6, "h": 0.3, "mh": 1.0, "fov": 46.0, "sy": 1.0}, {"t": "fin", "az": 58.0, "d": 5.2, "h": 0.5, "mh": 1.1, "fov": 46.0, "sy": 1.0}], {"lado": 1.0, "desde": "fin-4.2"}]],
 	"q_barra3": ["?", "_arranca", ["barra_2piru_st_2piru_34_side", [{"t": 0.0, "az": 118.0, "d": 6.2, "h": 0.9, "mh": 0.9, "fov": 46.0, "sy": 1.0}, {"t": "fin-3.0", "az": 92.0, "d": 5.6, "h": 0.3, "mh": 1.0, "fov": 46.0, "sy": 1.0}, {"t": "fin", "az": 58.0, "d": 5.2, "h": 0.5, "mh": 1.1, "fov": 46.0, "sy": 1.0}], {"lado": 1.0, "desde": "fin-6.4"}]],
 	"q_kong": ["?", "_arranca", ["kong_in_piru", "combo", {"lado": 1.0}]],
+	# LAS DOS FORMAS de ORIGINS (ancestral y oscura) en mitad de un combo
+	"f_anc": ["centro", "_combo", ["webster_rudi_ro_2piru5", [-366.94, 255.1, 0.5, -0.866], "forma", {"formas": [["s1+0.12", 1]]}]],
+	"f_osc": ["centro", "_combo", ["webster_rudi_ro_2piru5", [-366.94, 255.1, 0.5, -0.866], "forma", {"formas": [["s1+0.12", 2]]}]],
+	"f_cara_a": ["centro", "_toma", ["", 14.0, [["anda", 230]], [{"t": 0.0, "az": 24.0, "d": 1.75, "h": 1.5, "mh": 1.5, "ad": 0.0, "fov": 40.0, "sy": 1.0}, {"t": 1.6, "az": 12.0, "d": 1.45, "h": 1.5, "mh": 1.54, "ad": 0.0, "fov": 38.0, "sy": 1.0}, {"t": "fin", "az": -14.0, "d": 1.7, "h": 1.45, "mh": 1.5, "ad": 0.0, "fov": 40.0, "sy": 1.0}], {"sitio": [-366.94, 255.1, 0.5, -0.866], "trazada": true, "limpia": true, "desde": 0.5, "hasta": "fin-0.1", "formas": [[1.25, 1]]}]],
+	"f_cara_o": ["centro", "_toma", ["", 14.0, [["anda", 230]], [{"t": 0.0, "az": 24.0, "d": 1.75, "h": 1.5, "mh": 1.5, "ad": 0.0, "fov": 40.0, "sy": 1.0}, {"t": 1.6, "az": 12.0, "d": 1.45, "h": 1.5, "mh": 1.54, "ad": 0.0, "fov": 38.0, "sy": 1.0}, {"t": "fin", "az": -14.0, "d": 1.7, "h": 1.45, "mh": 1.5, "ad": 0.0, "fov": 40.0, "sy": 1.0}], {"sitio": [-366.94, 255.1, 0.5, -0.866], "trazada": true, "limpia": true, "desde": 0.5, "hasta": "fin-0.1", "formas": [[1.25, 2]]}]],
 	"prueba": ["sagrada_f", "_prueba", ["Basílica"]],
 	# herramienta: qué monumentos tienen una recta llana para rodar (no graba nada)
 	"e_mj": ["mj", "_explora", [["Palau Nacional", "Font de la Plaça", "CaixaForum", "Arenas", "Alfons XIII", "Mies", "Albéniz", "Mercat de les Flors", "Cartogràfic", "Victòria Eugènia", "Metal·lúrgia", "Venecianes"]]],
@@ -413,6 +418,8 @@ var sebas: Companero
 var ojo: Camera3D
 var out := ""
 var cada := 1
+var _formas: Array = []                 # [segundo, FormaPoder.ANCESTRAL / OSCURA / 0 apaga, hecho]
+var _forma: FormaPoder = null
 var _mide_p := Vector3.ZERO
 var _postura := 0
 var _fuera := 0                          # fotogramas en los que el atleta no está en cuadro o está escondido
@@ -593,6 +600,8 @@ func _explanada(m: Dictionary, carrera: float) -> Dictionary:
 
 ## El sol, puesto para este plano: bajo y de tres cuartos, por el lado de la cámara, y que dé de lleno en la carrera
 func _pon_sol(c: Vector3, dir: Vector3, largo: float, lado: Vector3) -> void:
+	if BcnDistrito.noche:
+		return
 	var mejor := SOL
 	var nota := -1.0
 	for alto: float in [0.36, 0.5, 0.7]:
@@ -821,6 +830,15 @@ func rueda(tope: float, cola := 0.5) -> void:
 			if run.vida != null and is_instance_valid(run.vida._hojas):                # hojas al viento: pegadas a la lente son triángulos amarillos
 				run.vida._hojas.visible = false
 		tt += 1.0 / 60.0
+		if not _ensayo and not _formas.is_empty():
+			for fo: Array in _formas:
+				if not bool(fo[2]) and tt >= float(fo[0]):
+					fo[2] = true
+					if _forma == null:
+						_forma = FormaPoder.pon(game)
+					if int(fo[1]) == 0: _forma.apaga()
+					else: _forma.transforma(int(fo[1]))
+					ev.append([snappedf(tt, 0.001), "rayo", 1])
 		if _ensayo:
 			_ruta.append(pl.global_position)
 		if _mide and not _ensayo and tt >= _graba_ini and pl.state == S.AIR and pl.tricks.active:
@@ -1278,6 +1296,7 @@ func _rueda_toma(sitio: Vector3, rumbo: Vector3, lado: Vector3, lanza: Callable,
 		if _ensayo:
 			_ruta.clear()
 		_rec = {}
+		joystick(false)
 		_combinado = null                                # el piloto de la pasada anterior seguía trotando mientras se colocaba
 		for intento in 6:                                # recién llegado al barrio el juego aún lo recoloca: hasta que se quede en su marca
 			await _ve_a(sitio - Vector3.UP * float(op.get("baja", 0.0)), int(op.get("reposo", 70)), rumbo)
@@ -1312,6 +1331,9 @@ func _rueda_toma(sitio: Vector3, rumbo: Vector3, lado: Vector3, lanza: Callable,
 				c2["_t"] = _cuando(c.t, h0, fin0)
 				_d_claves.append(c2)
 			_d_claves.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return float(x._t) < float(y._t))
+			_formas = []
+			for fo: Array in op.get("formas", []):
+				_formas.append([_cuando(fo[0], h0, fin0), fo[1], false])
 			_graba_ini = _cuando(op.get("desde", 0.0), h0, fin0)
 			_graba_fin = _cuando(op.get("hasta", "fin"), h0, fin0)
 			if bool(op.get("pov", false)):
@@ -1409,6 +1431,8 @@ const OJOS := {
 		{"t": "c1", "az": 62.0, "d": 4.4, "h": 0.4, "mh": 1.2, "fov": 40.0}, {"t": "fin", "az": 96.0, "d": 4.8, "h": 0.6, "mh": 1.2, "fov": 40.0}],
 	"combo": [{"t": 0.0, "az": 62.0, "d": 5.4, "h": 0.45, "mh": 1.15, "fov": 42.0}, {"t": "c1", "az": 78.0, "d": 4.7, "h": 0.4, "mh": 1.3, "fov": 42.0},
 		{"t": "fin-0.7", "az": 98.0, "d": 4.5, "h": 0.45, "mh": 1.25, "fov": 42.0}, {"t": "fin", "az": 108.0, "d": 4.8, "h": 0.5, "mh": 1.2, "fov": 42.0}],
+	"forma": [{"t": 0.0, "az": 34.0, "d": 4.0, "h": 0.3, "mh": 1.25, "fov": 42.0}, {"t": "s1+0.3", "az": 50.0, "d": 3.5, "h": 0.4, "mh": 1.35, "fov": 42.0},
+		{"t": "fin-0.8", "az": 84.0, "d": 3.7, "h": 0.5, "mh": 1.2, "fov": 42.0}, {"t": "fin", "az": 96.0, "d": 3.9, "h": 0.6, "mh": 1.2, "fov": 42.0}],
 	"heroica": [{"t": 0.0, "az": 24.0, "d": 4.4, "h": 0.16, "mh": 1.25, "fov": 52.0}, {"t": "c1", "az": 40.0, "d": 3.4, "h": 0.16, "mh": 1.45, "fov": 52.0},
 		{"t": "fin", "az": 72.0, "d": 3.4, "h": 0.3, "mh": 1.3, "fov": 50.0}],
 	"lejana": [{"t": 0.0, "az": 74.0, "d": 12.0, "h": 1.0, "mh": 1.1, "zoom": 4.6}, {"t": "c1", "az": 82.0, "d": 11.0, "h": 0.9, "mh": 1.2, "zoom": 4.0}, {"t": "fin", "az": 92.0, "d": 10.0, "h": 0.8, "mh": 1.2, "zoom": 3.8}],
@@ -1928,6 +1952,7 @@ func _ready() -> void:
 	if String(plano[0]) == "?":
 		plano = plano.duplicate()
 		plano[0] = "centro" if String(plano[1]) == "_arranca" else RecetasBcn.barrio_de(("truco@" if String(plano[1]) == "_salto" else "") + String(plano[2][0]))
+	BcnDistrito.noche = id.begins_with("f_")          # las formas se ven mejor de noche
 	run = BcnRun.entrar(game, String(plano[0]))
 	pl = game.player
 	acro = Acrobata.new(pl)
@@ -1952,7 +1977,8 @@ func _ready() -> void:
 	ojo.far = 4000.0
 	add_child(ojo)
 	ojo.make_current()
-	_luz()
+	if not BcnDistrito.noche:
+		_luz()
 	await callv(String(plano[1]), plano[2])
 	var fa := FileAccess.open(out + "/eventos.json", FileAccess.WRITE)
 	fa.store_string(JSON.stringify({"plano": id, "fotogramas": n, "fps": 60 / paso_f, "dura": n * paso_f / 60.0, "eventos": ev, "hechos": hechos}))
