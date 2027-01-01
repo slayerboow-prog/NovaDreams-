@@ -222,6 +222,7 @@ func _run_all() -> void:
 	await t_candado()
 	await t_kong_recepcion()
 	await t_rodillas()
+	await t_rodar_pisa()
 	await t_giro_camara()
 	t_cara_musculos()
 	await t_air_control()
@@ -5908,6 +5909,27 @@ func t_rodillas() -> void:
 			if g < st.peor: st.peor = g; st.f = f, 190)
 	check("Rodillas: nunca doblan al revés al salir, correr y dar la media vuelta (la peor, %.0f° en el fotograma %d)" % [st.peor, st.f], st.giro and st.peor > -5.0, "")
 	check("Salida desde parado: empujón por encima de la carrera (%.1f m/s)" % st.dash, st.dash > player.t.sprint_speed * 1.05 and st.dash < 8.5, "")
+
+## Mortal desde altura: llega rodando, las zapatillas que se ven pisan el suelo desde el primer instante, no se hunden y no
+## despegan al levantarse.
+func t_rodar_pisa() -> void:
+	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
+	player.global_position.y += 14.0
+	player.velocity = Vector3(0, 4.5, -3.5)
+	var st := {"rueda": 0, "toca": 9.0, "hunde": 9.0, "flota": 0.0, "pie": 0}
+	await run(func(i, f):
+		i.flick = Vector2(0, -1) if f == 3 else Vector2.ZERO
+		if f < 20: return
+		var b := minf(game.rig.human.suela_y("l"), game.rig.human.suela_y("r")) - player.global_position.y
+		if player.state == PlayerController.State.ROLL:
+			st.rueda += 1
+			if st.rueda == 3: st.toca = b
+			if st.rueda > 2: st.hunde = minf(st.hunde, b)
+		elif st.rueda > 0 and player.state == PlayerController.State.GROUND and st.pie < 24:
+			st.pie += 1
+			if st.pie > 2: st.flota = maxf(st.flota, b); st.hunde = minf(st.hunde, b), 200)
+	check("Caída rodando: pisa al tocar (%.1f cm), no se hunde (%.1f cm) ni flota al levantarse (%.1f cm)" % [st.toca * 100.0, st.hunde * 100.0, st.flota * 100.0],
+		st.rueda > 20 and st.pie > 15 and absf(st.toca) < 0.03 and st.hunde > -0.03 and st.flota < 0.03, "")
 
 ## Kong con mortal atrás: recibe en cuclillas con las dos palmas en el suelo cerca de un segundo, sin sentarse (la cadera no llega
 ## al suelo) y se levanta andando, sin despegar los pies.

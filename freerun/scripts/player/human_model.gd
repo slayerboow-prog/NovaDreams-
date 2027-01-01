@@ -965,6 +965,7 @@ func sync(grip := 0.0, palma := Vector2.ZERO) -> void:
 	if subida and sube_muro and subida.w > 0.0: _tras_subir = 0.0 if sube_muro.act else 0.35      # la primera zancada encima del muro
 	else: _tras_subir = maxf(_tras_subir - get_process_delta_time(), 0.0)
 	_clava_pies(get_process_delta_time())
+	if rueda and choque: _asienta_rueda()
 	if (maxf(zanc_w, capa_w) > 0.0 or heroe_sube or pivotando or recien or _tras_subir > 0.0) and suelo_y > -INF and choque: _piernas_vivas(1.0)
 	_pies_sin_tiron(get_process_delta_time())
 	heroe_sube = false
@@ -2003,6 +2004,29 @@ func _clava_pies(dt: float) -> void:
 		choque._ik("thigh_" + sd, "calf_" + sd, "foot_" + sd, fin, _dobla_bien(rod, fuera.normalized() if fuera.length() > 0.02 else pie.basis.y.normalized(), cad, fin))
 		skeleton.set_bone_global_pose(fi, Transform3D(pie.basis, skeleton.get_bone_global_pose(fi).origin))
 	pie_clava.clear()
+
+## RODAR Y LEVANTARSE: lo que se ve pisa el suelo de verdad. Mientras sostienen los pies, la cadera baja hasta que la suela
+## toca (al encoger las piernas baja el cuerpo, no suben los pies), y ninguna zapatilla queda por debajo del suelo.
+var rueda := false
+var rueda_pis := 0.0
+var rueda_suelo := 0.0
+func suela_y(sd: String) -> float:
+	var W := skeleton.global_transform
+	return minf((W * skeleton.get_bone_global_pose(skeleton.find_bone("ball_" + sd)).origin).y - 0.014, (W * skeleton.get_bone_global_pose(skeleton.find_bone("foot_" + sd)).origin).y - 0.085)
+func _sube_cadera(alto: float) -> void:
+	var pv := skeleton.find_bone("pelvis")
+	var t := skeleton.get_bone_global_pose(pv)
+	t.origin += skeleton.global_transform.affine_inverse().basis * (Vector3.UP * alto)
+	skeleton.set_bone_global_pose(pv, t)
+func _asienta_rueda() -> void:
+	var aire := minf(suela_y("l"), suela_y("r")) - rueda_suelo
+	if aire > 0.0 and rueda_pis > 0.0: _sube_cadera(-minf(aire, 0.5) * rueda_pis)
+	var era := suelo_y
+	suelo_y = rueda_suelo
+	_piernas_vivas(1.0)
+	suelo_y = era
+	var falta := rueda_suelo - minf(suela_y("l"), suela_y("r"))      # pierna ya del todo encogida: sube el cuerpo
+	if falta > 0.0: _sube_cadera(minf(falta, 0.15))
 
 func _piernas_vivas(w: float) -> void:
 	var W := skeleton.global_transform

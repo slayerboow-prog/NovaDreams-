@@ -837,6 +837,8 @@ func _process(dt: float) -> void:
 						ground_contacts["fl"] = pis
 						ground_contacts["fr"] = pis
 					blend_speed = 34.0
+			_rueda_pis = maxf((1.0 - _smooth((ang - 0.45) / 0.4)) if p0 < 0.2 else 0.0, _smooth((ang - 5.2) / 0.5))
+			_rueda_t = 0.45
 		PlayerController.State.SLIDE:
 			# Sobre la espinilla, con una mano en el suelo, y arriba por encima del pie de delante (Deslizo)
 			var ph := player.slide_phase()
@@ -1570,6 +1572,19 @@ func _capa_caida(st: int) -> void:
 		elif player.pivote.activo and not player.pivote.derrape: human.tope_piernas = 2.0      # el pie llega a su apoyo cuando pisa: frenado, seguía resbalando ya "clavado"
 	human.pasando = _sobre_muro(st)
 	var heroe_de_pie := st == PlayerController.State.SKILL and String(player.skill.get("id", "")) == "heroe" and heroe_t(player.skill) > 0.66
+	if st == PlayerController.State.GROUND and _rueda_t > 0.0:
+		_rueda_t = maxf(_rueda_t - dt, 0.0)
+		_rueda_pis = 1.0 if _rueda_t > 0.15 else _rueda_t / 0.15
+	elif st == PlayerController.State.AIR and _tras > 0.0 and player.velocity.y < 0.0 and player.time_to_ground() < 0.26:
+		# los pies buscan el suelo antes de llegar: al tocar ya están ahí y el cuerpo no cae de golpe a su sitio
+		_rueda_pis = _smooth((0.26 - player.time_to_ground()) / 0.24) * minf(_tras, 1.0)
+		_rueda_t = 0.45
+	elif st != PlayerController.State.ROLL:
+		_rueda_t = 0.0
+		_rueda_pis = 0.0
+	human.rueda_pis = _rueda_pis
+	human.rueda = _rueda_t > 0.0 and (st == PlayerController.State.AIR or player.is_on_floor() and player.get_floor_normal().y > 0.995)
+	human.rueda_suelo = player.global_position.y
 	human.recien = st == PlayerController.State.GROUND and player.state_time < 0.2
 	human.suelo_y = player.global_position.y if (st == PlayerController.State.GROUND or heroe_de_pie) and player.is_on_floor() and player.get_floor_normal().y > 0.995 else -INF
 	human.se_desliza = st == PlayerController.State.SLIDE or player.escalada.activa()
@@ -1743,6 +1758,8 @@ const APOYA := [["neck", Vector3(0, 0.17, 0), 0.105], ["neck", Vector3(0, 0.03, 
 	["spine", Vector3(0, 0.14, 0.02), 0.115], ["pelvis", Vector3(-0.09, -0.03, 0.03), 0.105], ["pelvis", Vector3(0.09, -0.03, 0.03), 0.105],
 	["knee_l", Vector3.ZERO, 0.06], ["knee_r", Vector3.ZERO, 0.06], ["knee_l", Vector3(0, -0.45, 0), 0.05], ["knee_r", Vector3(0, -0.45, 0), 0.05]]
 var _apoya_v := 0.0
+var _rueda_pis := 0.0                  # al rodar: cuánto sostienen los pies
+var _rueda_t := 0.0                    # s que quedan de levantarse tras rodar
 var _palmas := {}                      # dónde ha apoyado cada mano al recibir un mortal atrás corto
 var _palmas_t := 0.0
 var _busca_w := 0.0                   # palmas abiertas hacia el suelo, a punto de recibir
