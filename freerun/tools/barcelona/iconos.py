@@ -139,6 +139,8 @@ def pieza(D, v, nom, y):
     if palau.esta(D) is not None and palau.esta(D).contains(v[0].centroid):      # el Palau Nacional va entero y a medida, con sus torres y cúpulas
         if not hasattr(D, 'PALHECHO'): D.PALHECHO = True; palau.palacio(D)
         return True
+    import estacion
+    if estacion.casa(D, v): return True      # la antigua estación de Torrevieja
     import fira
     if fira.es(D, v): return True      # los palacios de la Fira, también a medida
     if nom == "font de la plaça d'espanya": return True      # la hace extra()
@@ -154,7 +156,7 @@ def _el(D, *n):
     return [(e, [D.xz(p).buffer(0) for p in D.polys(e)]) for e in D.E if e.get('tags', {}).get('name', '') in n]
 def extra(D):
     """Monumentos que no son edificios."""
-    import palau; palau.cascadas(D)
+    import palau, estacion; palau.cascadas(D); estacion.monta(D)
     dentro = lambda c: D.zona.buffer(-3).contains(Point(c)); hechos = set()
     for e, ps in _el(D, 'Font Màgica de Montjuïc'):
         if not ps or not dentro(ps[0].centroid): continue
@@ -349,7 +351,7 @@ def _clase(D, v):
     if b in ('castle', 'fort', 'fortress', 'bastion') or 'castell de montjuïc' in n: return 'fuerte'
     return None
 def prepara(D):
-    _prep1(D); import palau, fira; _pl = [palau.esta(D)]+[q[0].buffer(1) for q in fira.plantas(D)]
+    _prep1(D); import palau, fira, estacion; _pl = [palau.esta(D)]+[q[0].buffer(1) for q in fira.plantas(D)]+estacion.solares(D)
     for v in D.base0+D.alto_v:
         if any(q is not None and q.contains(v[0].centroid) for q in _pl): v[9] = True; v[3] = 99.0; continue      # hechos a medida: sin trastos ni tiendas encima
         if aspecto(D, v, nombre(D, v)): v[9] = True      # ni obras, ni bajos abiertos, ni trastos: la fachada sigue siendo la suya

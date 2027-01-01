@@ -932,6 +932,8 @@ if VIALS:
     if CAR == 'costa' and (MARX.hay and not MARX.roca.is_empty or not SALR.is_empty):      # sobre los acantilados no hay acera por todas partes: lo que queda a más de 3 m de calles, caminos y casas es tierra
         _cm = [xz(LineString([plano(p['lat'], p['lon']) for p in e['geometry']])).buffer(1.6) for e in E if e['type'] == 'way' and e.get('tags', {}).get('highway') in ('footway', 'pedestrian', 'path', 'steps') and e['tags'].get('surface') not in _sv and len(e.get('geometry', [])) > 1]
         _t.append(libre.difference(unary_union(_cm+[CZ.buffer(3.0), OCB.buffer(2.6)])).buffer(-2.2).buffer(2.2).difference(VERDE))
+    import estacion; _pz = estacion.plaza(sys.modules[__name__])
+    if _pz is not None: _t = [g_.difference(_pz) for g_ in _t]; VERDE = VERDE.difference(_pz); shapely.prepare(VERDE)
     if _t: TIERRA = unary_union(_t+[TIERRA]).intersection(zona.buffer(8)).buffer(0); print('tierra m2', round(TIERRA.area))
 _tz = {}
 def trozo(n_, g, gx, gz):
@@ -1085,6 +1087,8 @@ if VIALS:      # con calles reales, solo dentro de parques, jardines, zonas de j
     _pq = unary_union(_pq) if _pq else Polygon(); _ar = unary_union([Point(q[0], q[1]).buffer(1.6) for q in ARB]) if ARB else Polygon(); hue = hue.intersection(_pq).difference(_ar).difference(CZ.buffer(4)).difference(PASEO); _fx = unary_union([g_ for e in E if e.get('tags', {}).get('amenity') == 'fountain' or e.get('tags', {}).get('historic') or e.get('tags', {}).get('tourism') == 'artwork' for g_ in ([xz(Point(*plano(e['lat'], e['lon']))).buffer(26)] if e['type'] == 'node' else [xz(q_).buffer(24) for q_ in polys(e)])]) if CAR else Polygon(); hue = hue.difference(_fx)      # nunca encima de una fuente o un monumento
     if CAR: hue = hue.difference(unary_union([xz(q_).buffer(1) for e in E if (e.get('tags', {}).get('name') or '').lower().startswith(('plaza', 'plaça', 'paseo', 'passeig')) for q_ in polys(e)]))
     print('parques y plazas reales m2', round(_pq.area), 'aprovechables', round(hue.area))
+import estacion
+if estacion.zona(sys.modules[__name__]) is not None: _ez = estacion.zona(sys.modules[__name__]); hue = hue.difference(_ez.buffer(4)); RES = RES.union(_ez)      # el skatepark de la Estación ocupa su sitio
 if COLOR:      # el eje monumental se queda como es: los módulos de parkour, apartados
     _ej = [xz(LineString([plano(41.37535, 2.1488), plano(41.3686, 2.1535)])).buffer(75)]+([palau.esta(sys.modules[__name__]).buffer(60)] if palau.esta(sys.modules[__name__]) is not None else []); hue = hue.difference(unary_union(_ej))
 for _ in range(4 if VIALS else round(4*FA)):
