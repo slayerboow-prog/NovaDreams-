@@ -29,7 +29,7 @@ func _zona(sal: String, z: String) -> int:
 	var gr := {"": []}
 	for f0 in DirAccess.get_files_at(d):
 		var f := f0.trim_suffix(".import") if f0.ends_with(".import") else f0
-		if f.get_extension() in ["scn", "br", "bin", "png"] or f in ["distrito.json.gz", "trafico.json.gz"]:
+		if f.get_extension() in ["scn", "br", "bin", "png", "jpg"] or f in ["distrito.json.gz", "trafico.json.gz"]:
 			var t := f.get_basename().split("_")
 			var b := ""
 			if n > 0 and t[0] == "b":

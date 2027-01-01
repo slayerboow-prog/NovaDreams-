@@ -4,6 +4,7 @@ import sys, json, math, numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as ndi
 M = np.load(sys.argv[1], allow_pickle=True); A = sys.argv[2].rstrip('/'); m = json.load(open(A+'/distrito.json')); X0, Z0, LAD = m['mapa']['x'] if isinstance(m['mapa'], dict) else m['mapa'][0], m['mapa']['z'] if isinstance(m['mapa'], dict) else m['mapa'][1], m['mapa']['lado'] if isinstance(m['mapa'], dict) else m['mapa'][2]; N = 1024
+if m.get('mar') is None: print(A.split('/')[-1], 'sin mar (un estanque no tiene olas)'); sys.exit()
 def tris(mat):
     for k in M.files:
         if k.endswith('|'+mat+'|v'):

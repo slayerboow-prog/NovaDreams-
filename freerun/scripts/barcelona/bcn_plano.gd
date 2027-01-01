@@ -1,6 +1,6 @@
 class_name BcnPlano
 extends CanvasLayer
-## El plano del metro: todos los barrios con su foto, en dos filas. Para el juego mientras está abierto (así los mandos táctiles no se quedan los toques).
+## El plano del metro: todos los barrios con su foto, en dos filas (tres si son muchos). Para el juego mientras está abierto (así los mandos táctiles no se quedan los toques).
 
 signal elegido(barrio: String)
 signal cerrado
@@ -62,16 +62,21 @@ func _boton() -> Button:
 	_c.add_child(b)
 	return b
 
+func _filas(n: int) -> int:
+	return 2 if n <= 14 else 3
+
 func _coloca() -> void:
 	var s := _c.size
 	var m := maxf(s.x * 0.045, 24.0)
 	var hueco := s.x * 0.011
 	var n := _botones.size() - 1
-	var fila := ceili(n / 2.0)
-	var al := s.y * 0.29                       # dos filas: caben y el dedo acierta también en el móvil
-	var an := minf((s.x - m * 2.0 - hueco * (fila - 1)) / fila, al * 1.35)
+	var filas := _filas(n)
+	var fila := ceili(n / float(filas))
+	var paso := 0.68 / filas
+	var al := s.y * (0.29 if filas == 2 else 0.18)      # caben y el dedo acierta también en el móvil
+	var an := minf((s.x - m * 2.0 - hueco * (fila - 1)) / fila, al * (1.35 if filas == 2 else 1.9))
 	for i in n:
-		_botones[i].position = Vector2(m + (i % fila) * (an + hueco), s.y * (0.235 if i < fila else 0.575))
+		_botones[i].position = Vector2(m + (i % fila) * (an + hueco), s.y * (0.235 + paso * (i / fila)))
 		_botones[i].size = Vector2(an, al)
 		_botones[i].queue_redraw()
 	_botones[n].size = Vector2(maxf(s.x * 0.16, 130.0), maxf(s.y * 0.095, 40.0))
@@ -83,8 +88,8 @@ func _pinta() -> void:
 	_c.draw_rect(Rect2(Vector2.ZERO, s), Color(KitUI.INK, 0.90))
 	KitUI.titulo(_c, Vector2(maxf(s.x * 0.045, 24.0), s.y * 0.045), BcnBocas.ciudad(_aqui) + "\nELIGE BARRIO", int(s.y * 0.075), s.x * 0.6)
 	var n := _botones.size() - 1
-	var fila := ceili(n / 2.0)
-	for f in 2:                                # la línea del metro que une cada fila
+	var fila := ceili(n / float(_filas(n)))
+	for f in _filas(n):                                # la línea del metro que une cada fila
 		var u := mini((f + 1) * fila, n) - 1
 		var y := _botones[f * fila].position.y - s.y * 0.022
 		_c.draw_line(Vector2(_botones[f * fila].position.x + _botones[0].size.x * 0.5, y), Vector2(_botones[u].position.x + _botones[0].size.x * 0.5, y), Color(KitUI.YEL, 0.75), maxf(s.y * 0.006, 2.0))

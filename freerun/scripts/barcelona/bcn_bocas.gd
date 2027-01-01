@@ -8,7 +8,7 @@ const FICHERO := "res://assets/barcelona/bocas.json"
 const MEDIDA := Vector3(3.6, 3.1, 3.4)
 const NOMBRES := {"centro": "El centro", "sagrada_f": "Sagrada Família", "eix": "Passeig de Gràcia", "arc": "Arc de Triomf", "mj": "Montjuïc", "fabra": "Fabra i Puig", "forum": "El Fòrum", "ripollet": "Ripollet", "cerdanyola": "Cerdanyola", "montcada": "Montcada"}
 ## Segundo mapa: Torrevieja y su costa. Allí no hay metro: se viaja en autobús
-const TORREVIEJA := {"cura": "Playa del Cura", "torre": "El puerto", "locos": "Los Locos", "europa": "Plaza de Europa", "acq": "Parque de la Estación", "nac": "Parque de las Naciones", "salinas": "Las Salinas", "siesta": "La Siesta", "mata": "La Mata", "zorra": "Cala de la Zorra", "azul": "Mar Azul", "mosca": "Cala La Mosca", "capitan": "Cala Capitán", "zenia": "La Zenia"}
+const TORREVIEJA := {"cura": "Playa del Cura", "torre": "El puerto", "locos": "Los Locos", "europa": "Plaza de Europa", "acq": "Parque de la Estación", "nac": "Parque de las Naciones", "salinas": "Las Salinas", "siesta": "La Siesta", "mata": "La Mata", "zorra": "Cala de la Zorra", "azul": "Mar Azul", "mosca": "Cala La Mosca", "capitan": "Cala Capitán", "zenia": "La Zenia", "campo": "Campoamor", "mil": "Mil Palmeras", "altos": "Los Altos y el Hospital", "balcones": "Los Balcones", "torretas": "Las Torretas", "laguna": "Laguna Rosa"}
 
 var run: BcnRun
 var donde := ""
@@ -24,7 +24,7 @@ static func nombre(b: String) -> String:
 
 ## Los sitios a los que se puede ir desde aquí: los de la misma ciudad
 static func destinos(b: String) -> Array:
-	return TORREVIEJA.keys() if TORREVIEJA.has(b) else Array(BcnTapiados.BARRIOS)
+	return TORREVIEJA.keys().filter(func(z: String): return not sitios(z).is_empty()) if TORREVIEJA.has(b) else Array(BcnTapiados.BARRIOS)
 
 static func sitios(barrio: String) -> Array:
 	if not FileAccess.file_exists(FICHERO):

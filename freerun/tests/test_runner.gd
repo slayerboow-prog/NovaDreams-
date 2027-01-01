@@ -10412,7 +10412,7 @@ func t_modalities() -> void:
 	var need := ["hub:race", "hub:freestyle", "hub:flip", "generated", "freestyle", "challenge", "bcn:"]
 	var miss := need.filter(func(n): return not n in ids)
 	check("Modalidades: competición online, circuitos, contrarreloj y Barcelona, accesibles", miss.is_empty(), str(miss))
-	check("Entrenamiento: una sola Barcelona, sin lista de barrios (pedido por el autor)", KitMenu.TRAIN.size() == 1 and String(KitMenu.TRAIN[0][2]) == "bcn:", str(KitMenu.TRAIN.size()))
+	check("Entrenamiento: dos ciudades, Barcelona y Torrevieja, sin lista de barrios (pedido por el autor)", KitMenu.TRAIN.size() == 2 and String(KitMenu.TRAIN[0][2]) == "bcn:" and BcnBocas.ciudad(String(KitMenu.TRAIN[1][2]).substr(4)) == "TORREVIEJA", str(KitMenu.TRAIN.size()))
 	var parks := KitMenu.challenge_list().filter(func(e): return String(e[0]).begins_with("park:"))
 	check("Modalidades: DESAFÍOS abre con las %d pruebas del Parque Extremo" % parks.size(), parks.size() == ChallengePark.LIST.size() and parks.size() >= 3, "")
 	for s in ["comp", "train", "challenges", "origins"]:

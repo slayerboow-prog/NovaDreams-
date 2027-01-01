@@ -43,8 +43,9 @@ const CHALLENGES := [
 	["challenge", "CONTRA-\nRRELOJ", "ffd21f"],
 ]
 ## Entrenamiento libre: mundos y las instalaciones de práctica
-const TRAIN := [      # una sola Barcelona (pedido por el autor): se entra por El Gòtic. El resto de mundos y barrios sigue en el juego, pero no se ofrece aquí
+const TRAIN := [      # una tarjeta por ciudad (pedido por el autor): a Barcelona se entra por el centro. El resto de mundos y barrios sigue en el juego, pero no se ofrece aquí
 	["bcn", "BARCELONA", "bcn:", "", "ffb347", "bcn_centro"],
+	["tor", "TORREVIEJA", "bcn:cura", "", "27c8ff", "bcn_cura"],      # segundo mapa (pedido por el autor): se entra por la Playa del Cura
 ]
 ## Circuito generado: dificultades (el entorno se elige al azar con la semilla)
 const GEN_MODULES := [6, 8, 10, 12]      # más difícil = más largo (pide más resistencia)

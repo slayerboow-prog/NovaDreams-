@@ -388,6 +388,8 @@ func monta(quien: Node3D) -> void:
 	if man.has("mar_red"):
 		_mar = (load(lugar + "mapa_mar.png") as Texture2D).get_image()
 		_aguas = [AABB(Vector3(-3000, float(man.mar) - 30.0, -3000), Vector3(6000, 30.0, 6000))] as Array[AABB]
+		if caracter == "costa":
+			_contorno()
 	for e: String in man.get("estimado", {}):       # los modelos del mobiliario, ya: cargarlos al verlos por primera vez era un tirón
 		if e.begins_with("mobiliario: "):
 			var nom := e.trim_prefix("mobiliario: ")
@@ -1278,3 +1280,32 @@ func _physics_process(dt: float) -> void:
 		var fuera := i.x < 0 or i.y < 0 or i.x >= _mar.get_width() or i.y >= _mar.get_height()      # más allá del mapa solo hay mar
 		var agua := q.y > float(man.mar) - 5.0 and (fuera or _mar.get_pixel(i.x, i.y).r > 0.5)
 		(atleta as PlayerController).water_volumes = _aguas if agua else _sin_agua
+
+## Alrededor del mapa, hasta el horizonte: mar del norte-nordeste al sur-suroeste (así corre esta costa) y tierra por el otro lado. Sin esto, desde una azotea se ve el vacío.
+func _contorno() -> void:
+	var g := deg_to_rad(float(man.get("giro_grados", 0.0)))
+	var x0 := float(man.mapa[0]); var z0 := float(man.mapa[1]); var l := float(man.mapa[2])
+	var c := Vector2(x0 + l * 0.5, z0 + l * 0.5)
+	var y := float(man.mar) - 0.7
+	for t in 2:
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var a0 := 12.0 if t == 0 else 205.0
+		var a1 := 205.0 if t == 0 else 372.0
+		var q := []
+		for k in 25:
+			var az := deg_to_rad(lerpf(a0, a1, k / 24.0))
+			var d := Vector2(sin(az) * cos(g) - cos(az) * sin(g), -(sin(az) * sin(g) + cos(az) * cos(g)))
+			var r := l * 0.5 / maxf(absf(d.x), absf(d.y))      # del borde cuadrado del mapa hacia fuera
+			q.append([c + d * r, c + d * 6000.0])
+		for k in 24:
+			for v: Vector2 in [q[k][0], q[k][1], q[k + 1][1], q[k][0], q[k + 1][1], q[k + 1][0]]:
+				st.set_normal(Vector3.UP)
+				st.set_color(Color(0.86, 0.82, 0.72))
+				st.add_vertex(Vector3(v.x, y, v.y))
+		var mi := MeshInstance3D.new()
+		mi.mesh = st.commit()
+		mi.material_override = material("aigua") if t == 0 else _sombreador("monte", {"mar": 0.0, "aire": Color(0.80, 0.80, 0.80), "luz": 1.0})
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.name = "contorno%d" % t
+		add_child(mi)

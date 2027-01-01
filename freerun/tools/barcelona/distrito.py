@@ -972,6 +972,10 @@ for gx, gz, TC in list(casillas()):
                     import color_suelo; g_ = G[(s, 'real', 'base', mat)]; b_ = len(g_[0])//3; g_[0].extend(w_ for v_ in vs for w_ in map(float, v_)); g_[1].extend(i+b_ for t in tr for i in t); g_[2].extend(w_ for k_ in color_suelo.tinte(_YO, vv[:,0], vv[:,1], (.42,.33,.21)) for w_ in (*map(float, k_), 1.0))
                 else: add((s, 'real', 'base', mat), vs, tr, (1,1,1))
                 COL[s]['suelo'].extend(round(q, 3) for t in tr for i in t for q in vs[i])
+                if mat == 'arena':      # faldón en el borde del cuadro: al lado puede haber uno de otro tamaño, que no coincide en altura y dejaba una grieta
+                    for a_, b_ in zip(list(p.exterior.coords)[:-1], list(p.exterior.coords)[1:]):
+                        if math.dist(a_, b_) < .02 or not any(abs(a_[k_]-o_) < 1e-4 and abs(b_[k_]-o_) < 1e-4 for k_, o_ in ((0, gx*CEL), (0, gx*CEL+TC), (1, gz*CEL), (1, gz*CEL+TC))): continue
+                        ya, yb = (float(suelo(*w_))+dy for w_ in (a_, b_)); add((s, 'real', 'base', 'arena'), [(a_[0], ya-.35, a_[1]), (b_[0], yb-.35, b_[1]), (b_[0], yb, b_[1]), (a_[0], ya, a_[1])], [(0,1,2),(0,2,3),(0,2,1),(0,3,2)], (.42,.33,.21))
 print('cuadros de suelo', dict(_ncas)); libre, PASEO, CZ, VERDE, ACERA, GAU = (_g[k_] for k_ in ('libre', 'PASEO', 'CZ', 'VERDE', 'ACERA', 'GAU'))
 for p in piezas(CZ):
     for r in anillos(p):
@@ -1442,7 +1446,7 @@ for A_, B_, u, n, l, gy, lib in frentes:
 FPAR = []      # farolas de pared: de pie en calle ancha, de pared solo en la estrecha y separadas
 for A_, B_, u, n, l, gy, lib in frentes:
     for q in (np.arange(2.7, l-.5, 10.8) if not VIALS else [l/2] if lib < 7.5 and all(math.dist((A_+B_)/2, o_) > 22 for o_ in FPAR+fars) else []): c = A_+u*q; FPAR.append(np.array(c)); pon('farol_pared', c[0], c[1], n, float(suelo(*(c+n)))+2.35, .82); c = c+n*.42; emite(c[0], gy+3.5, c[1], CAL, .6, 1.0)
-    for q in np.arange(random.uniform(2, 9), l, 21): c = A_+u*q+n*.5; nom = random.choice(('armario', 'cubo', 'cubo')); mete(nom, c, .4, n, 0) if tope(np.array([c]))[0] < -50 else None
+    for q in np.arange(random.uniform(2, 60), l, 60): c = A_+u*q+n*.5; nom = 'armario'; mete(nom, c, .4, n, 0) if tope(np.array([c]))[0] < -50 else None
 for q in pas_[::11]:
     c = q+np.array([.9, .5]); y = float(suelo(*c)); INST[sec(*c)]['vapor'].append([round(float(w_), 3) for w_ in (c[0], y, c[1], random.random()*6.28, random.uniform(.8, 1.3), 1, 1, 1)]); prisma('ambiente', 'detalle', 'hierro', (c[0], y-.02, c[1]), .34, .34, .035, 12)
 from PIL import ImageDraw as _ID, ImageFont as _IF
