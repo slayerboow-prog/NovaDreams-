@@ -135,6 +135,12 @@ def pieza(D, v, nom, y):
         for _ in range(6): tr += [w[0] for w in ot if w[0] not in tr and any(w[0].distance(q) < 1.5 for q in tr)]
         P_ = unary_union([q.buffer(.05) for q in tr]); P_ = max(P_.geoms, key=lambda q: q.area) if hasattr(P_, 'geoms') else P_; g.append(P_); w = list(v); w[0] = Polygon(P_.exterior).simplify(.1); b_ = np.array(w[0].exterior.coords); UNI[nom](D, w, float(np.median(D.suelo(b_[:, 0], b_[:, 1])))); return True
     if _ascensor(D, v): c = np.array(v[0].centroid.coords[0]); q = K(D, c, (1, 0), (0, 1)); q.ci('blanco', 0, 0, y-.6, y+20, 3.2, 3.2, 16, (.9,.92,.95), True, capa='real'); q.ci('hormigon', 0, 0, y+20, y+20.6, 5.2, 5.2, 16, (.8,.8,.8)); [q.ci('hierro', 0, 0, y+z-.16, y+z, 3.6, 3.6, 16, (.6,.6,.62), True, 'detalle', 'parkour') for z in np.arange(2, 20, 2.0)]; return True
+    import palau
+    if palau.esta(D) is not None and palau.esta(D).contains(v[0].centroid):      # el Palau Nacional va entero y a medida, con sus torres y cúpulas
+        if not hasattr(D, 'PALHECHO'): D.PALHECHO = True; palau.palacio(D)
+        return True
+    import fira
+    if fira.es(D, v): return True      # los palacios de la Fira, también a medida
     if nom == "font de la plaça d'espanya": return True      # la hace extra()
     for i, (la, lo) in enumerate(PAVS):
         if _cerca(D, v[0].centroid, la, lo, 13):       # todas las partes del pabellón se hacen de una vez, con su contorno entero
@@ -148,10 +154,11 @@ def _el(D, *n):
     return [(e, [D.xz(p).buffer(0) for p in D.polys(e)]) for e in D.E if e.get('tags', {}).get('name', '') in n]
 def extra(D):
     """Monumentos que no son edificios."""
+    import palau; palau.cascadas(D)
     dentro = lambda c: D.zona.buffer(-3).contains(Point(c)); hechos = set()
     for e, ps in _el(D, 'Font Màgica de Montjuïc'):
         if not ps or not dentro(ps[0].centroid): continue
-        p = max(ps, key=lambda q: q.area); c, d, L, w, W = ejes(p); b = np.array(p.exterior.coords); y = float(np.max(D.suelo(b[:, 0], b[:, 1])))-.35; k = K(D, c, d, w); n = 36      # por el borde más alto: si no, el terreno asomaba dentro del agua; el = lambda f, t: k.P(L/2*f*math.cos(t), W/2*f*math.sin(t))
+        p = max(ps, key=lambda q: q.area); c, d, L, w, W = ejes(p); b = np.array(p.exterior.coords); y = float(np.max(D.suelo(b[:, 0], b[:, 1])))-.35; k = K(D, c, d, w); n = 36; el = lambda f, t: k.P(L/2*f*math.cos(t), W/2*f*math.sin(t))      # por el borde más alto: si no, el terreno asomaba dentro del agua
         for f0, h, ag in ((.96, .75, .55), (.62, 1.7, 1.5), (.30, 3.0, 2.8)):        # tres tazas ovaladas en escalera
             for i in range(n):
                 t0, t1 = 2*math.pi*i/n, 2*math.pi*(i+1)/n; A, B = el(f0, t0), el(f0, t1); m = (A+B)/2; u = (B-A)/math.dist(A, B); D.caja('real', 'base', 'piedra', (m[0], y+h/2-1.4, m[1]), (math.dist(A, B)+.15, h+2.8, .8), tuple(u), PIE, True)
@@ -167,7 +174,8 @@ def extra(D):
             for z in np.arange(3.6, 17.5, 2.0): k.ci('piedra', 0, 0, y+z-.16, y+z, 1.45, 1.45, 12, CRE, True, 'detalle', 'parkour')
             D.est['Les Quatre Columnes'] += 1
     for e, ps in _el(D, "Font de la Plaça d'Espanya"):
-        for p in ps[:1]: _espanya(D, p)
+        for p in ps[:1]:
+            import fira; fira.fuente_espanya(D, p)
     b_ = _el(D, 'Banc del Park Güell'); [_banc(D, e) for e, ps in b_]
     if b_: _hipostila(D, [e for e, _ in b_])
     for e, _ in _el(D, 'El Drac'): _drac(D, e)
@@ -341,8 +349,9 @@ def _clase(D, v):
     if b in ('castle', 'fort', 'fortress', 'bastion') or 'castell de montjuïc' in n: return 'fuerte'
     return None
 def prepara(D):
-    _prep1(D)
+    _prep1(D); import palau, fira; _pl = [palau.esta(D)]+[q[0].buffer(1) for q in fira.plantas(D)]
     for v in D.base0+D.alto_v:
+        if any(q is not None and q.contains(v[0].centroid) for q in _pl): v[9] = True; v[3] = 99.0; continue      # hechos a medida: sin trastos ni tiendas encima
         if aspecto(D, v, nombre(D, v)): v[9] = True      # ni obras, ni bajos abiertos, ni trastos: la fachada sigue siendo la suya
         c = _clase(D, v)
         if c: v[9] = True; v[3] = 99.0 if c != 'fuerte' else v[3]

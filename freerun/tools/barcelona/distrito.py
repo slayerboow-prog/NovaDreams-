@@ -245,7 +245,7 @@ def desp(P):
 def deforma(g, paso=0):
     if paso: g = shapely.segmentize(g, paso)
     return shapely.transform(g, lambda c: np.round(c+desp(c), 5))
-zona_r = zona; suelo_r = suelo; xz_r = xz
+zona_r = zona; suelo_r = suelo; xz_r = xz; import vista
 if ANCHO_CALLE > 1:
     from scipy.interpolate import LinearNDInterpolator, NearestNDInterpolator
     x0, z0, x1, z1 = zona_r.bounds; gx, gz = np.meshgrid(np.arange(x0-14, x1+14, 4.0), np.arange(z0-14, z1+14, 4.0)); P = np.c_[gx.ravel(), gz.ravel()]; Q = P+desp(P); hs = suelo_r(P[:,0], P[:,1])
@@ -772,7 +772,7 @@ if VIALS:      # patios de manzana: lo que queda dentro de las casas sin salida 
     _mz = unary_union([v[0] for v in base0]).buffer(3.2, join_style='mitre').buffer(-3.2, join_style='mitre'); _mz = unary_union([Polygon(p.exterior) for p in piezas(_mz, 30)]); PATIOS = _mz.difference(unary_union([v[0].buffer(.02) for v in base0])); shapely.prepare(PATIOS); print('patios de manzana m2', round(PATIOS.area))
 SOLO_BAJO = False; import eixample, iconos, pobles; _YO = sys.modules[__name__]
 FIESTA = [(.85,.16,.12),(.95,.72,.12),(.12,.42,.62),(.20,.55,.28),(.92,.45,.12)]
-CAR = pobles.CAR; pobles.BL = bl; pobles.MAR = MARX.agua.union(MARX.arena) if MARX.hay else None
+COLOR = bool(os.environ.get('COLOR')); CAR = pobles.CAR; pobles.BL = bl; pobles.MAR = MARX.agua.union(MARX.arena) if MARX.hay else None
 if CAR:
     for v in base0:
         if id(v) not in ABI and id(v) not in AOI: pobles.teulada(v, color_techo(v[0], id(v)))
@@ -866,7 +866,7 @@ for v in base0:
         if q := sitio(.8):
             hh = random.choice((.9, 1.3, 1.8)); caja('estimado', 'detalle', 'ladrillo', (q[0], top+hh/2, q[1]), (.6, hh, .9), u, (1,1,1), True); caja('estimado', 'detalle', 'piedra', (q[0], top+hh+.05, q[1]), (.8, .1, 1.1), u, (1,1,1), True); est['chimeneas'] += 1
 # --- suelo, calzadas y bordillos
-OCB = unary_union([v[0] for v in base0]); hz = zona.buffer(6, join_style='mitre'); MARX.roca = cala.region(sys.modules[__name__]); OC = unary_union([OCB, MARX.agua, MARX.roca, MARX.agua.buffer(2.5).intersection(MARX.roca.buffer(4))]) if MARX.hay else OCB; import naciones; _la = naciones.hueco(sys.modules[__name__]) if pobles.CAR == 'costa' else Polygon(); _la = _la if pobles.CAR != 'costa' else unary_union([_la, sal.hueco(sys.modules[__name__])]); OC = OC if _la.is_empty else unary_union([OC, _la]); libre = shapely.set_precision(hz.difference(OC.buffer(-.02)), .01)
+import palau; OCB = unary_union([v[0] for v in base0]+([palau.esta(sys.modules[__name__])] if palau.esta(sys.modules[__name__]) is not None else [])); hz = zona.buffer(6, join_style='mitre'); MARX.roca = cala.region(sys.modules[__name__]); OC = unary_union([OCB, MARX.agua, MARX.roca, MARX.agua.buffer(2.5).intersection(MARX.roca.buffer(4))]) if MARX.hay else OCB; import naciones; _la = naciones.hueco(sys.modules[__name__]) if pobles.CAR == 'costa' else Polygon(); _la = _la if pobles.CAR != 'costa' else unary_union([_la, sal.hueco(sys.modules[__name__])]); OC = OC if _la.is_empty else unary_union([OC, _la]); libre = shapely.set_precision(hz.difference(OC.buffer(-.02)), .01)
 calz = []
 ANCHO = {'secondary': 6.5, 'residential': 3.0, 'primary': 7, 'tertiary': 4, 'service': 2.2}
 for e in E:
@@ -922,6 +922,7 @@ if VIALS:
         if not _r: continue
         _m = unary_union([xz(Polygon([plano(la1, lo1), plano(la1, lo2), plano(la2, lo2), plano(la2, lo1)])) for la1, lo1, la2, lo2 in _r]).buffer(1.2).buffer(-1.2).simplify(.8).difference(OC.buffer(1.8)).difference(CZ.buffer(2.6)).difference(PASEO).intersection(libre).buffer(-.6).buffer(.6); _m = unary_union([g for g in piezas(_m, 40)]) if not _m.is_empty else _m
         if CAR == 'costa' and MARX.hay: _m = _m.difference(MARX.agua.buffer(45)); _m = unary_union(piezas(_m, 25)) if not _m.is_empty else _m      # junto al mar es roca, no césped
+        if COLOR and _k == 'verde': _m = _m.difference(unary_union([xz(LineString([plano(p['lat'], p['lon']) for p in e['geometry']])).buffer(2.6) for e in E if e['type'] == 'way' and e.get('tags', {}).get('highway') in ('footway', 'pedestrian', 'path', 'steps', 'cycleway') and len(e.get('geometry', [])) > 1]+[xz(p).buffer(1.0) for e in E if e.get('tags', {}).get('natural') == 'water' for p in polys(e)]+[xz(p).buffer(.3) for p in _pl])).buffer(-.5).buffer(.5); _m = unary_union(piezas(_m, 12))      # bajo las copas hay caminos, escalinatas y plazas: ahí no hay césped
         if _k == 'verde': VERDE = VERDE.union(_m); shapely.prepare(VERDE)
         else: _t.append(_m.difference(VERDE))
         print('monte', _k, round(_m.area))
@@ -937,6 +938,7 @@ def trozo(n_, g, gx, gz):
     if q not in _tz: _tz[q] = g.intersection(box(q[1]*64-CEL-1, q[2]*64-CEL-1, q[1]*64+65+CEL, q[2]*64+65+CEL))
     return _tz[q]
 _g = dict(libre=libre, PASEO=PASEO if _np else Polygon(), CZ=CZ, VERDE=VERDE, ACERA=zona.buffer(20) if VIALS else ACERA, GAU=GAU, ARE=TIERRA, HO=SUB.HO if POZ else Polygon()); _CP = CZ.difference(PASEO) if _np else CZ
+_CZ5 = CZ.buffer(5.0) if COLOR else None
 for gx in range(math.floor(x0/CEL), math.ceil(x1/CEL)):
     for gz in range(math.floor(z0/CEL), math.ceil(z1/CEL)):
         libre, PASEO, CZ, VERDE, ACERA, GAU, ARE, HO_ = (trozo(k_, g_, gx, gz) for k_, g_ in _g.items())
@@ -944,10 +946,10 @@ for gx in range(math.floor(x0/CEL), math.ceil(x1/CEL)):
         if POZ and L.intersects(HO_): L = L.difference(HO_)
         if L.is_empty: continue
         Lp = L.intersection(PASEO) if _np and L.intersects(PASEO) else Polygon(); Lr = L.difference(CZ) if Lp.is_empty else L.difference(CZ).difference(PASEO); Lv = Lr.intersection(VERDE) if L.intersects(VERDE) else Polygon(); Lr = Lr if Lv.is_empty else Lr.difference(VERDE); La = Lr.intersection(ARE) if not ARE.is_empty else Polygon(); Lr = Lr if La.is_empty else Lr.difference(ARE)
-        for g, mat, dy in ((Lp, 'ones' if (_np or '').lower() == 'la rambla' else 'panot', 0), (Lv, 'cesped', 0), (La, 'arena', 0), (Lr.intersection(ACERA).difference(GAU), 'panot', 0), (Lr.intersection(GAU), 'vorera' if pobles.CAR == 'costa' else 'gaudi', 0), (Lr.difference(ACERA), 'panot' if MODERNO else 'llamborda', 0), (L.intersection(trozo('CP', _CP, gx, gz)), 'suelo', -.13)):
+        for g, mat, dy in ((Lp, 'pavi' if COLOR else 'ones' if (_np or '').lower() == 'la rambla' else 'panot', 0), (Lv, 'cesped', 0), (La, 'arena', 0), *(((Lr.intersection(ACERA).difference(GAU).intersection(_CZ5), 'panot', 0), (Lr.intersection(ACERA).difference(GAU).difference(_CZ5), 'pavi', 0)) if COLOR else ((Lr.intersection(ACERA).difference(GAU), 'panot', 0),)), (Lr.intersection(GAU), 'vorera' if pobles.CAR == 'costa' else 'gaudi', 0), (Lr.difference(ACERA), 'pavi' if COLOR else 'panot' if MODERNO else 'llamborda', 0), (L.intersection(trozo('CP', _CP, gx, gz)), 'suelo', -.13)):
             for p in piezas(g, .02):
                 vv, tr = tria(p); ys = suelo(vv[:,0], vv[:,1])+dy; s = sec((gx+.5)*CEL, (gz+.5)*CEL); vs = [(a[0], float(q), a[1]) for a, q in zip(vv, ys)]
-                if CAR == 'costa' and mat == 'arena':
+                if (CAR == 'costa' or COLOR) and mat == 'arena':
                     import color_suelo; g_ = G[(s, 'real', 'base', mat)]; b_ = len(g_[0])//3; g_[0].extend(w_ for v_ in vs for w_ in map(float, v_)); g_[1].extend(i+b_ for t in tr for i in t); g_[2].extend(w_ for k_ in color_suelo.tinte(_YO, vv[:,0], vv[:,1], (.42,.33,.21)) for w_ in (*map(float, k_), 1.0))
                 else: add((s, 'real', 'base', mat), vs, tr, (1,1,1))
                 COL[s]['suelo'].extend(round(q, 3) for t in tr for i in t for q in vs[i])
@@ -1607,7 +1609,7 @@ for e in E:
     if h is None: continue
     for p in polys(e):
         p = xz_r(p).buffer(0)
-        if p.is_empty or p.geom_type != 'Polygon' or p.intersects(zona_r): continue
+        if p.is_empty or p.geom_type != 'Polygon' or p.intersects(zona_r) or vista.hay(): continue      # con paisaje real, los edificios de fuera los pone vista.py en su sitio
         c = np.array(p.centroid.coords[0]); y = float(suelo_r(*c)); d = desp(c[None])[0]; f_ = c-np.array(zona_r.centroid.coords[0]); f_ /= np.linalg.norm(f_)
         for k in range(14):       # lo más cerca posible sin pisar la zona jugable ni a otro
             q = shapely.affinity.translate(p, *(d*.8+f_*k*4)).simplify(.5)
@@ -1620,6 +1622,7 @@ for e in E:
                 L = math.dist(a, b)
                 if L < .1: continue
                 u = (b-a)/L; n = np.array([u[1], -u[0]]); vs = [(a[0], y-12, a[1]), (b[0], y-12, b[1]), (b[0], y+h, b[1]), (a[0], y+h, a[1])]; nn = np.cross(np.subtract(vs[1], vs[0]), np.subtract(vs[2], vs[0])); add((FK, 'real', 'base', 'revoco'), vs, [(0,1,2),(0,2,3)] if nn[0]*n[0]+nn[2]*n[1] > 0 else [(0,2,1),(0,3,2)], col)
+FONDO_ = vista.monta(_YO, 385*max(1.0, (math.hypot(zona.bounds[2]-zona.bounds[0], zona.bounds[3]-zona.bounds[1])/2+15)/300)) if vista.hay() else None
 c = shapely.segmentize(zona.buffer(-.2).exterior, 3.0).coords       # vallas de obra: cierran la calle donde acaba la prueba
 for a, b in zip(c[:-1], c[1:]):
     a, b = np.array(a), np.array(b); L = math.dist(a, b); m_ = (a+b)/2
@@ -1627,7 +1630,7 @@ for a, b in zip(c[:-1], c[1:]):
     u = (b-a)/L; n = np.array([u[1], -u[0]]); n = n if zona.contains(Point(m_+n*.6)) else -n; y = float(suelo(*m_)); caja0('ambiente', 'detalle', 'pintada', (m_[0], y+1.2, m_[1]), (L+.02, 2.5, .08), u, (.30,.36,.40), True); caja0('ambiente', 'detalle', 'hierro', (a[0], y+1.3, a[1]), (.08, 2.7, .12), u); caja0('ambiente', 'detalle', 'pintada', (m_[0], y+2.48, m_[1]), (L, .10, .14), u, (.85,.30,.08))
     if random.random() < .55: gx = random.randrange(6); cuadro('ambiente', 'detalleuv', 'pintadas', (m_[0]+n[0]*.06, y+1.25, m_[1]+n[1]*.06), min(L, 2.7), 1.35, u, n, (1,1,1), ((gx%3)/3, (gx//3)*.45+.05, (gx%3)/3+1/3, (gx//3)*.45+.45))
     est['vallas de obra'] += 1
-_yb = np.array(shapely.segmentize(zona.exterior if zona.geom_type == 'Polygon' else zona.convex_hull.exterior, 6).coords); YFK = min(-9.0, float(suelo(_yb[:,0], _yb[:,1]).min())-1.5)      # el suelo de alrededor, siempre por debajo de la calle más baja del borde
+_yb = np.array(shapely.segmentize(zona.exterior if zona.geom_type == 'Polygon' else zona.convex_hull.exterior, 6).coords); YFK = min(-9.0, float(suelo(_yb[:,0], _yb[:,1]).min())-1.5, (FONDO_ or 0)-3.0)      # el suelo de alrededor, siempre por debajo de la calle más baja del borde
 KH = max(1.0, (math.hypot(zona.bounds[2]-zona.bounds[0], zona.bounds[3]-zona.bounds[1])/2+15)/300); sx, sz = zona.centroid.x, zona.centroid.y; _vv, _tr = tria(Point(sx, sz).buffer(470*KH, 6).difference(zona.buffer(-14))); add((FK, 'real', 'base', 'monte' if VIALS else 'suelo'), [(a[0], YFK, a[1]) for a in _vv], _tr, (.46,.43,.39) if VIALS else (1,1,1))      # con hueco bajo la ciudad: ahí van las alcantarillas; est['edificios de fondo'] = nf
 cz_ = np.array([zona.centroid.x, zona.centroid.y]); rumbo = lambda b: np.array([math.sin(b)*COSG-math.cos(b)*SENG, -(math.sin(b)*SENG+math.cos(b)*COSG)]); HZ = json.load(open(sys.argv[11])) if len(sys.argv) > 11 and CAR != 'costa' else None
 if HZ:
@@ -1637,7 +1640,7 @@ if HZ:
         for k in range(360):
             d0_, d1_ = rumbo(math.radians(k)), rumbo(math.radians(k+1)); h0, h1 = P_[k]*R_*EX, P_[(k+1)%360]*R_*EX
             if max(h0, h1) < .4: continue
-            a, b = cz_+d0_*R_, cz_+d1_*R_; add((FK, 'real', 'base', 'monte'), [(a[0], -10, a[1]), (b[0], -10, b[1]), (b[0], 8+h1, b[1]), (a[0], 8+h0, a[1])], [(0,1,2),(0,2,3)], cl)
+            a, b = cz_+d0_*R_, cz_+d1_*R_; add((FK, 'real', 'base', 'monte'), [(a[0], min(-10, YFK-4), a[1]), (b[0], min(-10, YFK-4), b[1]), (b[0], 8+h1-(0 if CAR else 14*max(0, 1-h1/8)), b[1]), (a[0], 8+h0-(0 if CAR else 14*max(0, 1-h0/8)), a[1])], [(0,1,2),(0,2,3)], cl)
     def lejano(la_, lo_, fn):      # hito a su rumbo y tamaño aparente verdaderos
         x, y_ = plano(la_, lo_); g = xz_r(Point(x, y_)); v_ = np.array([g.x, g.y])-np.array(zona_r.centroid.coords[0]); R0 = np.linalg.norm(v_)
         if R0 < 900 or (CAR and (la_, lo_) not in ((41.4225, 2.1187), (41.4173, 2.1143))): return      # desde un pueblo de tierra adentro solo asoma Collserola; está aquí mismo: no hace falta dibujarlo en el horizonte
@@ -1695,7 +1698,7 @@ ce_ = (np.arange(N1)+.5)/N1*LAD; X_, Z_ = np.meshgrid(ce_+bx0, ce_+bz0); hs = su
 for v in sorted(base0, key=lambda v: v[8]+v[2]): dr.polygon([((a-bx0)/LAD*N1, (b-bz0)/LAD*N1) for a, b in v[0].exterior.coords], fill=float(v[8]+v[2]))
 tj = np.array(ti_); ed = Image.fromarray(((tj > -9)*255).astype(np.uint8)); ao = .55*np.array(ed.filter(ImageFilter.GaussianBlur(.9/LAD*N1)))/255.+.45*np.array(ed.filter(ImageFilter.GaussianBlur(7/LAD*N1)))/255.
 Image.fromarray(np.dstack([np.clip((hs-COTA[0])/COTA[1], 0, 1)*255, np.clip((tj+10)/100, 0, 1)*255, (1-ao)*255]).astype(np.uint8)).save(OUT+'/mapa_alto.png')
-if CAR == 'costa': import color_suelo; color_suelo.haz(_YO, bx0, bz0, LAD)
+if CAR == 'costa' or COLOR: import color_suelo; color_suelo.haz(_YO, bx0, bz0, LAD)
 _ar = [MARX.arena if MARX.hay else Polygon(), TIERRA if not isinstance(TIERRA, list) else Polygon(), getattr(sys.modules[__name__], 'SALR', Polygon())]      # dónde se dejan huellas: arena, tierra suelta y sal
 if CAR == 'costa': _ar[0] = unary_union([_ar[0]]+[xz(p).buffer(0) for e in E if e.get('tags', {}).get('natural') in ('dune', 'sand') or e.get('tags', {}).get('leisure') == 'playground' and e['tags'].get('surface') == 'sand' for p in polys(e)]).difference(MARX.agua if MARX.hay else Polygon())
 if any(not g.is_empty for g in _ar):

@@ -280,6 +280,8 @@ static func ambiente() -> Environment:
 	sk.process_mode = Sky.PROCESS_MODE_QUALITY
 	e.background_mode = Environment.BG_SKY
 	e.sky = sk
+	if not n:
+		e.sky_rotation = Vector3(0, PI, 0)      # el sol del cielo, por el mismo lado del que viene la luz
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color(0.62, 0.60, 0.76) if n else Color(0.83, 0.79, 0.77) if BcnDistrito.sol_fijo else Color(0.80, 0.79, 0.80)
 	e.ambient_light_energy = 0.62 if n else 2.9 if BcnDistrito.caracter != "" else 1.6      # con sombras de verdad en el móvil, lo que queda a la sombra necesita la luz del cielo

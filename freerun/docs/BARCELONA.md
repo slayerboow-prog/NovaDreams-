@@ -312,3 +312,10 @@ Regla del usuario: casetas, balcones, cornisas, tendederos, barras y demás agar
 - Las fotos tienen años: un edificio pintado o derribado después saldrá como estaba entonces.
 - No se usa Google Street View: sus condiciones no permiten sacar de ahí modelos o mapas.
 - Sigue siendo estimado: el dibujo exacto de ventanas, balcones y rótulos de cada fachada.
+
+## Montjuïc a medida (en curso, sin publicar)
+- `palau.py`: Palau Nacional entero. Reales: planta (OpenStreetMap) y sitio y altura de cuerpos, torres y cúpulas (láser ICGC, CC BY 4.0). Estimado: reparto de ventanas, columnas y adornos, mirando fotos libres de Wikimedia Commons (no se guardan en el repositorio). También los estanques y cascadas.
+- `fira.py`: palacios de la Exposición de 1929 y monumento de Plaça d'Espanya, con el mismo criterio.
+- `vista.py`: lo que se ve alrededor de la zona, a su sitio y tamaño: relieve (IGN), color (foto aérea ICGC), copas (láser) y edificios de fuera (OpenStreetMap). No se pisa. Se activa con la variable `VISTA`.
+- `COLOR=1`: pavimento con el color de la foto aérea.
+- El cielo de día estaba girado media vuelta respecto a la luz: corregido en `bcn_run.gd` para todos los mapas.

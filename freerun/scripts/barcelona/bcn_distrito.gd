@@ -59,7 +59,7 @@ static func _con_mapas(m: ShaderMaterial) -> ShaderMaterial:
 	m.set_shader_parameter("m_luz", load(lugar + "mapa_luz.png"))
 	m.set_shader_parameter("m_focos", load(lugar + "mapa_focos.png"))
 	m.set_shader_parameter("m_alto", load(lugar + "mapa_alto.png"))
-	if caracter == "costa" and ResourceLoader.exists(lugar + "mapa_color.jpg"):
+	if ResourceLoader.exists(lugar + "mapa_color.jpg"):
 		m.set_shader_parameter("m_color", load(lugar + "mapa_color.jpg"))
 		m.set_shader_parameter("con_color", 1.0)
 	return m
@@ -192,6 +192,8 @@ static func _especial(n: String) -> Material:
 		"hoja": return _sombreador("hoja", {"ta": load(DIR + "tex/hojas.png")})
 		"hoja2": return _sombreador("hoja", {"ta": load(DIR + "tex/ramas.png"), "viveza": 0.25, "tono": 0.58})      # ramas dibujadas en tools/barcelona/ramas.py
 		"valla": return _sombreador("valla")
+		"vista", "vistacopa": return _sombreador(n, {"ruido": ruido, "aire": Color(0.40, 0.37, 0.46) if noche else Color(0.80, 0.80, 0.80), "luz": 0.30 if noche else 1.0})
+		"cascada": return _sombreador("cascada", {"ruido": ruido})
 		"tela": return _sombreador("tela")
 		"toldo": return _sombreador("tela", {"rayas": 1.0, "aire": 0.25})
 		"ala": return _sombreador("paloma")
@@ -236,6 +238,7 @@ static func _especial(n: String) -> Material:
 		"ventana": return _sombreador("ventana")
 		"aparador": return _sombreador("aparador", {"ruido": ruido})
 		"panot": return _sombreador("suelo", {"ruido": ruido, "tipo": {"costa": 5, "poble": 6}.get(caracter, 0), "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.108, 0.103, 0.097) if caracter == "costa" else Vector3(0.105, 0.102, 0.097) if caracter == "poble" else Vector3(0.150, 0.146, 0.140) if ensanche else Vector3(0.27, 0.26, 0.245), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})
+		"pavi": return _sombreador("suelo", {"ruido": ruido, "tipo": 5, "banda": 0.0, "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.108, 0.103, 0.097), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})      # pavimento con el color de la foto aérea
 		"ones": return _sombreador("suelo", {"ruido": ruido, "tipo": 3, "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.27, 0.26, 0.245), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})
 		"vorera": return _sombreador("suelo", {"ruido": ruido, "tipo": 6, "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.175, 0.112, 0.094), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})      # acera rojiza de Torrevieja
 		"gaudi": return _sombreador("suelo", {"ruido": ruido, "tipo": 4, "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.150, 0.157, 0.156), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})
@@ -287,7 +290,7 @@ static func material(n: String) -> Material:
 		return s
 	if n == "arena" or n == "sal":      # se hunde al pisarla (BcnArena)
 		var z: Array = MAT[n]
-		var a := _sombreador("arena", {"ta": load(FOTO + "arena_c.jpg"), "na": load(FOTO + "arena_n.png"), "ruido": load(TEX + "ruido.png"), "media": z[12], "tinte": z[1], "escala": z[3], "ondas": 1.0 if n == "arena" else 0.0})
+		var a := _sombreador("arena", {"ta": load(FOTO + "arena_c.jpg"), "na": load(FOTO + "arena_n.png"), "ruido": load(TEX + "ruido.png"), "media": z[11], "tinte": z[1], "escala": z[3], "ondas": 1.0 if n == "arena" else 0.0})
 		_arenas.append(a)
 		_mats[n] = a
 		return a
@@ -568,7 +571,7 @@ func _oculta(raiz: Node) -> void:
 		for i in mi.mesh.get_surface_count():
 			var a := mi.mesh.surface_get_arrays(i)
 			var m := mi.mesh.surface_get_material(i)
-			if m and m.resource_name in ["losa", "suelo", "asfalto", "cesped", "arena", "panot", "gaudi", "vorera"]:
+			if m and m.resource_name in ["losa", "suelo", "asfalto", "cesped", "arena", "panot", "gaudi", "vorera", "pavi"]:
 				continue
 			var o := v.size()
 			v.append_array(a[Mesh.ARRAY_VERTEX])

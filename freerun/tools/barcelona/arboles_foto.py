@@ -2,7 +2,7 @@
 Los apunta en el inventario de la zona. uso: arboles_foto.py zona [--mide] (compara con los árboles que sí están en OpenStreetMap)"""
 import sys, json, math, numpy as np
 from PIL import Image, ImageDraw, ImageFilter
-S=__import__('os').environ.get('TRABAJO','./'); z=sys.argv[1]; o=np.load(S+f'orto_{z}.npz'); a=np.load(S+f'alt_{z}.npz'); la1,lo0=float(o['lat1']),float(o['lon0']); H,W=o['im'].shape[:2]; dla,dlo=float(o['dla']),float(o['dlo']); MY,MX=111200,83300
+S='/tmp/claude-0/s/230363906054/scratchpad/'; z=sys.argv[1]; o=np.load(S+f'orto_{z}.npz'); a=np.load(S+f'alt_{z}.npz'); la1,lo0=float(o['lat1']),float(o['lon0']); H,W=o['im'].shape[:2]; dla,dlo=float(o['dla']),float(o['dlo']); MY,MX=111200,83300
 SL=bool(__import__('os').environ.get('SIN_LASER'))      # fuera de Cataluña no hay láser: copas solo por color y sombra
 mh,mw=int(H*dla*MY/.5),int(W*dlo*MX/.5)      # rejilla de medio metro
 R=np.asarray(Image.fromarray(o['im']).resize((mw,mh),Image.BOX)).astype(float); h=np.asarray(Image.fromarray(a['h']).resize((mw,mh),Image.BILINEAR)); px=lambda la,lo:((lo-lo0)*MX/.5,(la1-la)*MY/.5)

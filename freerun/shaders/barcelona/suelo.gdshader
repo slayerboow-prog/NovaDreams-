@@ -10,7 +10,7 @@ uniform vec3 tinte = vec3(0.2);
 uniform float escala = 0.5;
 uniform int tipo = 0;
 uniform sampler2D m_color : source_color, filter_linear, repeat_disable;      // color real del pavimento, de la foto aérea (solo en la costa)
-uniform float con_color = 0.0;
+uniform float con_color = 0.0; uniform float banda = 1.0;
 uniform float lluvia = 1.0;          // 1 = recién llovido, 0.3 = calle regada
 uniform int pasos = 6;
 varying vec3 wp;
@@ -18,6 +18,7 @@ void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
 	float d = length(VERTEX); vec2 uv = wp.xz * escala;
 	vec3 t = texture(ta, uv).rgb / media; vec3 n = texture(na, uv).xyz;
+	if (banda < 0.5) { t = mix(vec3(1.0), t, 0.38); n = mix(vec3(0.5, 0.5, 1.0), n, 0.45); }
 	float n1 = texture(ruido, wp.xz * 0.043).r; float n2 = texture(ruido, wp.xz * 0.21).g;
 	vec3 c = t * tinte; float hueco = clamp(1.15 - dot(t, vec3(0.34)), 0.0, 1.0);
 	if (tipo == 0) {
@@ -34,7 +35,7 @@ void fragment() {
 		vec2 ju2 = smoothstep(vec2(0.485) - px5, vec2(0.495), f); float ju = max(ju2.x, ju2.y) * (1.0 - smoothstep(0.15, 0.5, max(px5.x, px5.y)));
 		if (tipo == 6) { vec2 f9 = abs(fract(g * 3.0) - 0.5); vec2 p9 = clamp(fwidth(g) * 3.0, vec2(0.0), vec2(0.5)); vec2 j9 = smoothstep(vec2(0.40) - p9, vec2(0.47), f9); ju = max(ju, 0.55 * max(j9.x, j9.y) * (1.0 - smoothstep(0.12, 0.4, max(p9.x, p9.y)))); }
 		c *= (0.93 + 0.14 * fract(sin(dot(floor(g), vec2(12.9898, 78.233))) * 43758.5)) * (1.0 - (tipo == 5 ? 0.17 : 0.32) * ju); hueco = max(hueco * 0.3, tipo == 5 ? ju * 0.35 : ju);
-		if (tipo == 5) { float gb = abs(fract((wp.x * 0.94 + wp.z * 0.34) / 17.0) - 0.5); float pb = clamp(fwidth(wp.x / 17.0) + fwidth(wp.z / 17.0), 0.0, 0.5); c *= mix(1.0, 0.42, cenefa * smoothstep(0.488 - pb, 0.490 + pb, gb) * (1.0 - smoothstep(0.12, 0.5, pb))); }
+		if (tipo == 5) { float gb = abs(fract((wp.x * 0.94 + wp.z * 0.34) / 17.0) - 0.5); float pb = clamp(fwidth(wp.x / 17.0) + fwidth(wp.z / 17.0), 0.0, 0.5); c *= mix(1.0, 0.42, banda * cenefa * smoothstep(0.488 - pb, 0.490 + pb, gb) * (1.0 - smoothstep(0.12, 0.5, pb))); }
 	}
 	if (con_color > 0.5 && tipo == 5) { c = c / tinte * real * 0.23; }
 	if (tipo == 0) {                 // aceras anchas: encintado de granito cada 4,2 m y paños con distinto tono, para que de lejos se lea el dibujo
