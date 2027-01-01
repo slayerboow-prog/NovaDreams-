@@ -20,6 +20,11 @@ const LISTA := {
 	"mortal_lateral": {"dura": 75, "desde": 6, "mortal": 0},
 	"mortal_tras_rondada_y_salida": {"dura": 120, "desde": 2, "rondada": "-2"},      # desde que despega: cae de espaldas, gira y sale corriendo
 }
+## La carrera que entra en la rondada, de frente y en diagonal: hasta que apoya las manos. Dura poco: se guarda cada fotograma.
+const ENTRADAS := {
+	"entrada_rondada": {"dura": 24, "cada": 1, "en": 74, "entra": Vector2(0, 1)},
+	"entrada_rondada_diagonal": {"dura": 24, "cada": 1, "en": 59, "entra": Vector2(-1, 1)},
+}
 ## Lo que suben los mortales después de una rondada, en centímetros: [qué mortal, tirabuzones, cuánto sube]
 const ALTO_MARGEN := 4.0
 const ALTOS := {
@@ -35,8 +40,9 @@ func pasa() -> void:
 	var graba := OS.get_environment("GRABA_CANDADO")
 	var mandos := Settings.trick_controls
 	Settings.trick_controls = 5
-	for n: String in LISTA:
-		var hoy: Array = await _mide(LISTA[n])
+	var lista := LISTA.merged(ENTRADAS)
+	for n: String in lista:
+		var hoy: Array = await _mide(lista[n])
 		var f := "res://tests/candado/%s.json" % n
 		if graba == n or graba == "todo":
 			var fa := FileAccess.open(f, FileAccess.WRITE)
@@ -46,8 +52,8 @@ func pasa() -> void:
 		if ant == null:
 			t.check("Candado: %s está guardado" % n, false, "falta " + f)
 			continue
-		var r := _compara(hoy, ant, LISTA[n])
-		t.check("Candado: %s sigue como se aprobó (media %.1f°, peor %.0f° en %s)" % [n, r.media, r.peor, r.donde], r.media < MEDIA and r.peor < PEOR and hoy.size() == ant.size() and hoy.size() > int(LISTA[n].get("desde", 0)) + 5, "")
+		var r := _compara(hoy, ant, lista[n])
+		t.check("Candado: %s sigue como se aprobó (media %.1f°, peor %.0f° en %s)" % [n, r.media, r.peor, r.donde], r.media < MEDIA and r.peor < PEOR and hoy.size() == ant.size() and hoy.size() > int(lista[n].get("desde", 0)) + 5, "")
 	for n: String in ALTOS:
 		var a: Array = ALTOS[n]
 		subida = 0.0
@@ -97,6 +103,10 @@ func _mide(c: Dictionary) -> Array:
 		await _tras_rondada(c, gira)
 		rig.fija_captura = -1
 		return res
+	if c.has("entra"):
+		await _entra_en_rondada(c, gira)
+		rig.fija_captura = -1
+		return res
 	await t.run(func(i, f):
 		if c.has("mueve"): i.move = c.mueve
 		if c.has("vuelve"):
@@ -111,6 +121,22 @@ func _mide(c: Dictionary) -> Array:
 	rig.fija_captura = -1
 	if c.has("hace"): t.check("Candado: hace el movimiento (%s)" % c.hace, c.hace in t.moves, str(t.moves))
 	return res
+
+func _entra_en_rondada(c: Dictionary, gira: Callable) -> void:
+	var p: PlayerController = t.player
+	var st := {"va": -1, "pasa": ""}
+	await t.run(func(i, f):
+		p.camera_yaw = 0.0
+		i.move = c.entra
+		i.sprint = true
+		if f == int(c.en): i.giro = {"id": "rondada", "side": 1}
+		if st.va < 0 and p.state == p.State.SKILL and p.skill.get("id", "") == "roundoff": st.va = 0
+		if st.va >= 0:
+			if t.game.rig.human._une_pasa != "": st.pasa = t.game.rig.human._une_pasa
+			gira.call()
+			st.va += 1, 200,
+		func(): return st.va >= int(c.dura))
+	t.check("Candado: entra en la rondada dando un paso de carrera", st.pasa != "", str(st))
 
 ## Corre, hace la rondada, pide el mortal dentro de ella y sigue corriendo. Se guarda desde que despega el mortal.
 func _tras_rondada(c: Dictionary, gira: Callable) -> void:
@@ -155,7 +181,7 @@ func _compara(a: Array, b: Array, c: Dictionary) -> Dictionary:
 				g = minf(g, rad_to_deg(2.0 * acos(clampf(absf(q.dot(p)), 0.0, 1.0))))
 			r.media += g
 			n += 1
-			todos.append([g, "%s, fotograma %d" % [HUESOS[h], k * CADA]])
+			todos.append([g, "%s, fotograma %d" % [HUESOS[h], k * int(c.get("cada", CADA))]])
 	r.media /= maxi(n, 1)
 	todos.sort_custom(func(x, y): return x[0] < y[0])
 	if n > 0: r.peor = todos[int(n * 0.97)][0]; r.donde = todos[int(n * 0.97)][1]      # sin contar algún fotograma suelto de un despegue
