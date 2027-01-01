@@ -332,3 +332,10 @@ Muestra mirada: 70 fotos en casco antiguo, Eixample, Sagrada Família, Fabra i P
 - Callejones del casco: losa de piedra de pared a pared (`aceras_bcn.py`, según el pavimento de OpenStreetMap). El tamaño de la losa, 62 x 40 cm, es estimado.
 - Passeig de Gràcia: hexágono de Gaudí en gris neutro. Alcorque cuadrado de tierra. Bordillo de granito claro de 27 cm (sale al regenerar cada barrio).
 - Ripollet: el Catastro no da ninguna foto de fachada válida (160 pedidas); su acera sigue sin comprobar.
+
+## Publicación 2027.01.01-a
+
+- **Faltaban archivos en la web desde antes de esta versión**: `bocas.json` (bocas de metro) y `botines.json` no iban en ningún paquete, así que en el navegador no había ni metro entre barrios ni cofres. En local sí, porque allí el archivo está suelto. Ya van en `barcelona_comun_*`, y la publicación se para si faltan.
+- Regla: lo que lee el juego con `FileAccess` o por nombre hay que añadirlo a `export_presets.cfg` (o a `preajustes.py`) y probarlo con la web exportada, no solo en local.
+- Torrevieja no va en esta versión: ningún mapa suyo ha pasado las dos puertas de `CALIDAD_MAPAS.md`.
+- Atascos conocidos en bordillos, iguales que en la versión anterior: Sagrada Família 1 de 40 y Cerdanyola 2 de 40. En el centro, 1 de 40 (sin comparar).
