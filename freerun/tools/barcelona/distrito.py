@@ -78,6 +78,7 @@ for e in E:
         for p in polys(e):
             p = xz(p).buffer(0)
             if p.is_empty or not p.intersects(zona): continue
+            if p.area < 60 and p.buffer(-.55).is_empty: continue      # recortes del Catastro de menos de 1,1 m de ancho: no son un edificio ni una azotea
             (pa if 'building:part' in t or t.get('man_made') == 'tower' else bl).append((p, t, e['id']))
 btree = STRtree([b[0] for b in bl])
 def alturas(t):
@@ -866,7 +867,7 @@ for v in base0:
         if q := sitio(.8):
             hh = random.choice((.9, 1.3, 1.8)); caja('estimado', 'detalle', 'ladrillo', (q[0], top+hh/2, q[1]), (.6, hh, .9), u, (1,1,1), True); caja('estimado', 'detalle', 'piedra', (q[0], top+hh+.05, q[1]), (.8, .1, 1.1), u, (1,1,1), True); est['chimeneas'] += 1
 # --- suelo, calzadas y bordillos
-import palau; OCB = unary_union([v[0] for v in base0]+([palau.esta(sys.modules[__name__])] if palau.esta(sys.modules[__name__]) is not None else [])); hz = zona.buffer(6, join_style='mitre'); MARX.roca = cala.region(sys.modules[__name__]); OC = unary_union([OCB, MARX.agua, MARX.roca, MARX.agua.buffer(2.5).intersection(MARX.roca.buffer(4))]) if MARX.hay else OCB; import naciones; _la = naciones.hueco(sys.modules[__name__]) if pobles.CAR == 'costa' else Polygon(); _la = _la if pobles.CAR != 'costa' else unary_union([_la, sal.hueco(sys.modules[__name__])]); OC = OC if _la.is_empty else unary_union([OC, _la]); libre = shapely.set_precision(hz.difference(OC.buffer(-.02)), .01)
+import palau; OCB = unary_union([v[0] for v in base0]+([palau.esta(sys.modules[__name__])] if palau.esta(sys.modules[__name__]) is not None else [])); hz = zona.buffer(6, join_style='mitre'); MARX.roca = cala.region(sys.modules[__name__]); OC = unary_union([OCB, MARX.agua, MARX.roca, MARX.agua.buffer(2.5).intersection(MARX.roca.buffer(4)).difference(MARX.arena)]) if MARX.hay else OCB; import naciones; _la = naciones.hueco(sys.modules[__name__]) if pobles.CAR == 'costa' else Polygon(); _la = _la if pobles.CAR != 'costa' else unary_union([_la, sal.hueco(sys.modules[__name__])]); OC = OC if _la.is_empty else unary_union([OC, _la]); libre = shapely.set_precision(hz.difference(OC.buffer(-.02)), .01)
 calz = []
 ANCHO = {'secondary': 6.5, 'residential': 3.0, 'primary': 7, 'tertiary': 4, 'service': 2.2}
 for e in E:
@@ -935,6 +936,9 @@ if VIALS:
     import estacion; _pz = estacion.plaza(sys.modules[__name__])
     if _pz is not None: _t = [g_.difference(_pz) for g_ in _t]; VERDE = VERDE.difference(_pz); shapely.prepare(VERDE)
     if _t: TIERRA = unary_union(_t+[TIERRA]).intersection(zona.buffer(8)).buffer(0); print('tierra m2', round(TIERRA.area))
+_np0 = [shapely.get_num_coordinates(g_) for g_ in (CZ, GAU, VERDE, TIERRA)]      # las curvas de acera y césped llegan con un punto cada pocos centímetros: con 4 cm de margen se ve igual
+CZ, GAU, VERDE, TIERRA = (g_ if g_.is_empty else g_.simplify(.04).buffer(0) for g_ in (CZ, GAU, VERDE, TIERRA)); print('puntos de borde', _np0, '->', [shapely.get_num_coordinates(g_) for g_ in (CZ, GAU, VERDE, TIERRA)])
+for g_ in (CZ, GAU, VERDE, TIERRA): shapely.prepare(g_)
 _tz = {}
 def trozo(n_, g, gx, gz):
     q = (n_, math.floor(gx*CEL/64), math.floor(gz*CEL/64))

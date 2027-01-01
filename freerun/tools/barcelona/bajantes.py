@@ -37,13 +37,13 @@ def estorba(q,n,u,base,top):
 def reparte(a,b,suelo_):
     """Apoyos entre a y b con pasos cortos (0,45-0,78 m, colgado) o largos (1,85-2,5 m, de pie); el primero desde el suelo, de 1,4 a 2,4 m."""
     G=b-a
-    if G<=(2.45 if suelo_ else 2.5): return []
-    for m in (0,1,2):
+    if G<=(2.45 if suelo_ else .85): return []      # desde una repisa estrecha se sigue colgado: no se alcanzan 2,5 m
+    for m in range(0 if suelo_ else 1,6):      # desde una repisa, el primer paso siempre es corto
         for k in range(0,40):
-            if suelo_: lo,hi=1.4+m*.45+k*1.85,2.4+m*.78+k*2.5
-            else: lo,hi=m*.45+k*1.85,m*.78+k*2.5
+            if suelo_: lo,hi=1.4+m*.45+k*1.85,2.4+m*.78+k*2.1
+            else: lo,hi=m*.45+k*1.85,m*.78+k*2.1
             if k+m>0 and lo<=G<=hi:
-                f=(G-lo)/max(hi-lo,1e-6); pa=([1.4+f] if suelo_ else [])+[.45+.33*f]*m+[1.85+.65*f]*k; r=[];y=a
+                f=(G-lo)/max(hi-lo,1e-6); pa=([1.4+f] if suelo_ else [])+[.45+.33*f]*m+[1.85+.25*f]*k; r=[];y=a
                 for q_ in pa[:-1]: y+=q_; r.append(y)
                 return r
     return [a+G/2]
@@ -76,7 +76,7 @@ for i,(p,top) in enumerate(zip(PO,AL)):
         if abs(bu@u)<.95: continue
         cb=np.array([b[1],b[3]]); co=(cb-q)@n; sale=co+b[6]/2
         if abs(b[2]+b[5]/2-top)<.12 and sale>.14: cor=True
-        elif sale>.12: nive.append(b[2]+b[5]/2)
+        elif sale>.12 and abs((q-cb)@bu)<b[4]/2-.12: nive.append(b[2]+b[5]/2)      # solo si pasa por delante de la columna
         if sale<=.33 or b[4]<1.3 or id(b) in cort and any(abs((q-p_)@bu)<1.2 for p_ in cort[id(b)]): continue
         cort.setdefault(id(b),[]).append(q)
         t=(q-cb)@bu; L=b[4]; de=co-b[6]/2; nm=next((k_ for k_ in casa(b) if k_ in D and any(x_ is b for x_ in D[k_]['cajas'])),None)
@@ -97,6 +97,8 @@ for i,(p,top) in enumerate(zip(PO,AL)):
     else:
         for b_ in N+[fin]:
             ys+=reparte(a,b_,suelo_); a=b_; suelo_=False
+    pe=[sy[k][1] for k in ts.query(Polygon([q+u*a+n*b for a,b in((-.2,-.3),(.2,-.3),(.2,-.04),(-.2,-.04))]),predicate='intersects') if sy[k][0]<top+.35 and top+.5<sy[k][1]<top+1.5]      # el peto de la azotea también hay que pasarlo
+    if pe: ys+=([] if cor else [fin])+reparte(fin,max(pe),False)
     ys=sorted({round(y,3) for y in ys if y>base+.7})
     rut.append([round(float(v),2) for v in(q[0],base,q[1],top,n[0],n[1])]+[calle])
     for y in ys:

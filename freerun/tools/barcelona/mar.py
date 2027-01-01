@@ -72,7 +72,7 @@ def monta(D, s):
         for q in celdas(OR, 8.0): pieza('real', 'base', 'arena', q, lambda x, z: np.maximum(baja(x, z), NIV-FONDO))
     for q in celdas(AG.difference(OR), C): pieza('real', 'base', 'arena', q, fon, (.45,.55,.55))
     if not ori.is_empty:      # rompiente: una franja de espuma pegada a la arena y otra ola más adentro
-        for r0, r1 in ((0, .55), (3.2, 3.6)): pieza('ambiente', 'base', 'blanco', AG.intersection(ori.buffer(r1).difference(ori.buffer(r0))) if r0 else AG.intersection(ori.buffer(r1)), lambda x, z: np.full(len(x), NIV+.03), choca=False)
+        for r0, r1 in ((0, 2.2),): pieza('ambiente', 'base', 'espuma', AG.intersection(ori.buffer(r1).difference(ori.buffer(r0))) if r0 else AG.intersection(ori.buffer(r1)), lambda x, z: np.full(len(x), NIV+.03), choca=False)
     # lámina: dentro de la zona, lo que es agua; fuera, sigue recta hasta el horizonte por donde el mar toca el borde
     FK = ('f', 'f'); lam = [AG.buffer(.06)]; xa, za, xb, zb = hz.bounds; R = 3000.0; cont = AG.buffer(.5)
     lados = [((xa, za), (xb, za), (0, -1)), ((xb, za), (xb, zb), (1, 0)), ((xb, zb), (xa, zb), (0, 1)), ((xa, zb), (xa, za), (-1, 0))]

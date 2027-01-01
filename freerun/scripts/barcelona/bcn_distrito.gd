@@ -193,7 +193,7 @@ static func _especial(n: String) -> Material:
 		"hoja2": return _sombreador("hoja", {"ta": load(DIR + "tex/ramas.png"), "viveza": 0.25, "tono": 0.58})      # ramas dibujadas en tools/barcelona/ramas.py
 		"valla": return _sombreador("valla")
 		"vista", "vistacopa": return _sombreador(n, {"ruido": ruido, "aire": Color(0.40, 0.37, 0.46) if noche else Color(0.80, 0.80, 0.80), "luz": 0.30 if noche else 1.0})
-		"cascada": return _sombreador("cascada", {"ruido": ruido})
+		"cascada", "espuma": return _sombreador(n, {"ruido": ruido})
 		"tela": return _sombreador("tela")
 		"toldo": return _sombreador("tela", {"rayas": 1.0, "aire": 0.25})
 		"ala": return _sombreador("paloma")
