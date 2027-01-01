@@ -24,6 +24,7 @@ var agua: RuinasAgua
 var tajo: TajoCanteros
 var pre: Precursores
 var rel: Reliquias
+var cas: CascadaFuera
 ## Lugares con historia: se nombran la primera vez que se pisan. [centro, radio, nombre, lo que cuenta]
 const LUGARES := [
 	[Vector3(29.5, 0, -7.5), 5.0, "LA GALERÍA DE LOS GUARDIANES", "Tres guardaban el agua del sur. Solo uno sigue en pie… y los carriles llevan a la losa."],
@@ -168,6 +169,9 @@ func _levanta() -> void:
 	rel = Reliquias.new()
 	root.add_child(rel)
 	rel.montar(self)
+	cas = CascadaFuera.new()
+	root.add_child(cas)
+	cas.montar(self)
 	Artefactos.aplica(player, true)
 	for p in [[Vector3(20, 3.6, -12.2), 300], [Vector3(32.4, 3.6, 0), 310]]:   # la luz entra en las cámaras cuando se abren
 		var l := OmniLight3D.new()
@@ -361,7 +365,7 @@ func tick(dt: float) -> void:
 		if _puente_roto:
 			cuenta("r_puente")
 		cuenta("r_foro")
-	game.ui.touch.usable = {"cadena": "TIRAR", "rueda": "GIRAR"}.get(mec.pz[mec.cerca_de_palanca()].get("estilo", ""), "ACCIONAR") if mec.cerca_de_palanca() >= 0 else rel.etiqueta()
+	game.ui.touch.usable = {"cadena": "TIRAR", "rueda": "GIRAR"}.get(mec.pz[mec.cerca_de_palanca()].get("estilo", ""), "ACCIONAR") if mec.cerca_de_palanca() >= 0 else (rel.etiqueta() + cas.etiqueta())
 	if mec.cerca_de_palanca() >= 0:
 		hud.hint({"cadena": "AGARRAR: tira de la cadena", "rueda": "AGARRAR: gira la rueda"}.get(mec.pz[mec.cerca_de_palanca()].get("estilo", ""), "AGARRAR: echa la palanca"))
 	agua.clepsidra(float(mec.pz[311].get("queda", 0.0)))
