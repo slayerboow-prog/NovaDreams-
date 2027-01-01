@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b44wrwehob1ox"
-path="res://.godot/imported/ruinas.jpg-a9a69cd7995c41a4fce7fbf0bf0bd27f.ctex"
+uid="uid://pn3an12lmp04"
+path="res://.godot/imported/valle.jpg-8be97448cf89d8c197f651ff758ee666.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/historia/atlas/ruinas.jpg"
-dest_files=["res://.godot/imported/ruinas.jpg-a9a69cd7995c41a4fce7fbf0bf0bd27f.ctex"]
+source_file="res://assets/historia/atlas/valle.jpg"
+dest_files=["res://.godot/imported/valle.jpg-8be97448cf89d8c197f651ff758ee666.ctex"]
 
 [params]
 

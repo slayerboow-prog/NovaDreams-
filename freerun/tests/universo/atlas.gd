@@ -64,7 +64,11 @@ func _ready() -> void:
 			await _foto(fotos, p[0])
 	if fotos != "":
 		at.haz("paguniverso"); at.haz("mundoruinas"); at.haz("mapa")
+		for i in 30: await get_tree().process_frame
 		await _foto(fotos, "mapa")
+		at.haz("lugartemplo"); at._mira = Vector2(0.5, 0.3); at.haz("mas")
+		for i in 50: await get_tree().process_frame
+		await _foto(fotos, "mapa_cerca")
 		SaveData.records[SaltoRun.REG] = {"done": true}
 		SaveData.records[GoticRun.REG_G] = {"done": true}
 		at.haz("cierra"); await get_tree().process_frame
@@ -73,6 +77,30 @@ func _ready() -> void:
 		await _foto(fotos, "universo4")
 		get_tree().quit()
 		return
+	at.haz("paguniverso"); at.haz("mundoruinas"); at.haz("mapa")
+	for i in 3: await get_tree().process_frame
+	# de una vez o arrastrando (en pantallas cuadradas las fichas tapan más): a todos se llega
+	var faltan: Array = []
+	for k: String in Universo.MAPA.ruinas:
+		var hay := false
+		for c: Vector2 in [Vector2(0.5, 0.0), Universo.MAPA.ruinas[k].en, Vector2(1.0, 0.0)]:
+			at._mira = c
+			for i in 2: await get_tree().process_frame
+			hay = hay or at._zonas.any(func(z: Array) -> bool: return z[1] == "lugar" + k)
+		if not hay: faltan.append(k)
+	at._mira = Vector2(0.5, 0.0)
+	for i in 2: await get_tree().process_frame
+	check("El mapa de las Ruinas llena la pantalla y enseña todos sus lugares", at._lam.visible and at._lam.size == at.size and faltan.is_empty(), "%s %s" % [at.size, faltan])
+	check("Cada sitio del juego cae en su dibujo", at._a_mapa(Vector2(-83, -66)).distance_to(Universo.MAPA.ruinas.palacio.en) < 0.02 and at._a_mapa(Vector2(-58, -26)).distance_to(Universo.MAPA.ruinas.anfiteatro.en) < 0.02, str(at._a_mapa(Vector2(20, 0))))
+	check("Solo está pisado lo que se ha pisado", Universo.pisado("ruinas", "palacio") and not Universo.pisado("ruinas", "foro") and not Universo.pisado("ruinas", "templo"))
+	for i in 8: at.haz("mas")
+	for i in 60: await get_tree().process_frame
+	at._mira = Vector2(9, 9)
+	for i in 3: await get_tree().process_frame
+	var ven := at._ventana()
+	check("Se acerca y nunca se sale del dibujo", at._zoom > 3.0 and at._mira.x + ven.x * 0.5 <= 1.001 and at._mira.y + ven.y * 0.5 <= 1.001, "%s %s" % [at._mira, ven])
+	at.haz("vuelve")
+	await get_tree().process_frame
 	var u := at._u()
 	var chicas: Array = at._zonas.filter(func(z: Array) -> bool: return minf((z[0] as Rect2).size.x, (z[0] as Rect2).size.y) < 38.0 * u)
 	check("Todo lo que se toca cabe bajo un dedo", chicas.is_empty(), str(chicas))

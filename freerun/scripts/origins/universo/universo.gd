@@ -30,6 +30,22 @@ const REGIONES := {
 	"sala1": {"nombre": "LA SALA DEL SALTO", "que": "La primera del Templo, al fondo del Tajo."},
 	"cascada": {"nombre": "DETRÁS DEL AGUA", "que": "No está en ningún plano."}}
 
+## Lo que se ve en el mapa pintado de cada mundo: nombre, sitio en la imagen (0..1), clase y qué es. `de`: la zona de las Ruinas que lo
+## abre; los que no la tienen aún no se pueden pisar: se ven de lejos, y el mapa lo dice
+const MAPA := {"ruinas": {
+	"palacio": {"nombre": "PALACIO CAÍDO", "en": Vector2(0.2903, 0.190), "clase": "ruina", "de": "PALACIO CAÍDO", "que": "Cayó hacia dentro. Nadie lo empujó desde fuera."},
+	"anfiteatro": {"nombre": "ANFITEATRO", "en": Vector2(0.2937, 0.385), "clase": "ruina", "de": "ANFITEATRO", "que": "No hay puertas para el público. Solo una para los que iban a hablar."},
+	"foro": {"nombre": "EL FORO", "en": Vector2(0.420, 0.468), "clase": "principal", "de": "EL FORO", "que": "Tres aguas llegaban aquí."},
+	"templo": {"nombre": "TEMPLO ANCESTRAL", "en": Vector2(0.5007, 0.155), "clase": "principal", "de": "", "que": "Se ve desde toda la isla. La luz no se apaga nunca."},
+	"antiguas": {"nombre": "RUINAS ANTIGUAS", "en": Vector2(0.2005, 0.545), "clase": "ruina", "de": "", "que": "Una ciudad entera, calle por calle."},
+	"lago": {"nombre": "LAGO SAGRADO", "en": Vector2(0.5054, 0.580), "clase": "natural", "de": "", "que": "Todo lo que cae de la montaña acaba aquí."},
+	"desierto": {"nombre": "DESIERTO SULFÚRICO", "en": Vector2(0.7463, 0.545), "clase": "natural", "de": "", "que": "La arena quema aunque no haya sol."},
+	"cuevas": {"nombre": "CUEVAS DEL ORIGEN", "en": Vector2(0.7565, 0.175), "clase": "anomalia", "de": "", "que": "La roca brilla por dentro."}}}
+
+static func pisado(m: String, l: String) -> bool:
+	var de := String(MAPA[m][l].de)
+	return de != "" and Memoria.sitios(m).has(de)
+
 static func estado(m: String) -> int:
 	match m:
 		"tierra":

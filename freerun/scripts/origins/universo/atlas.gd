@@ -6,7 +6,9 @@ extends Control
 
 const H := preload("res://scripts/ui/hud_estilo.gd")
 const PAG := [["universo", "UNIVERSO"], ["diario", "DIARIO"], ["codice", "CÓDICE"], ["piezas", "ARTEFACTOS"]]
-const FOTO := {"ruinas": ["res://assets/historia/atlas/ruinas.jpg", Rect2(-172.0, -116.0, 264.0, 180.0)]}     # foto aérea y lo que abarca (x, z)
+## El mapa pintado de cada mundo (la isla está hecha en 3D: tools/isla) y tres puntos para saber dónde cae en él un sitio del juego (x, z)
+const FOTO := {"ruinas": ["res://assets/historia/atlas/valle.jpg", "VALLE ETERNO", [[Vector2(-83, -66), Vector2(0.2903, 0.200)], [Vector2(-58, -26), Vector2(0.2937, 0.395)], [Vector2(20, 0), Vector2(0.420, 0.478)]]]}
+const CLASES := {"principal": [Color("ffc62e"), "Historia"], "ruina": [Color("8fd0ff"), "Ruinas"], "natural": [Color("8be0a4"), "Territorio"], "anomalia": [Color("c07bff"), "Anomalía"]}
 const TINTA := Color(0.035, 0.045, 0.075)
 static var abierto: Atlas
 
@@ -30,6 +32,13 @@ var _mov := 0.0
 var _aparta := {}
 var _mia := false
 var _foto: Texture2D
+var _lam: ColorRect                       # el mapa pintado
+var _zoom := 1.0
+var _quiere := 1.0
+var _mira := Vector2(0.5, 0.5)            # centro de lo que se ve (0..1)
+var _lugar := ""
+var _dedos := {}
+var _pinza := 0.0
 
 static func abre(g: Node, que := "universo") -> Atlas:
 	if is_instance_valid(abierto) or g == null or Universo.yendo:
@@ -72,6 +81,12 @@ func _ready() -> void:
 		b.material = q
 		add_child(b)
 		_bolas[k] = b
+	_lam = ColorRect.new()
+	_lam.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_lam.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lam.show_behind_parent = true
+	_lam.visible = false
+	add_child(_lam)
 	mundo = "ruinas" if OriginsRun.active is RuinasRun or OriginsRun.active is CascadaRun else "tierra"
 	if not game.in_menu and not game.paused:
 		_mia = true
@@ -112,7 +127,22 @@ func _process(dt: float) -> void:
 		b.size = Vector2.ONE * r * 2.0 / 0.52
 		b.position = c - b.size * 0.5
 		(b.material as ShaderMaterial).set_shader_parameter("elegido", 1.0 if k == mundo else 0.0)
+	_lam.visible = pag == "universo" and FOTO.has(dentro)
+	if _lam.visible:
+		_zoom = lerpf(_zoom, _quiere, 1.0 - exp(-dt * 9.0))
+		var t := _ventana()
+		_mira = _mira.clamp(t * 0.5, Vector2.ONE - t * 0.5)
+		var m := _lam.material as ShaderMaterial
+		m.set_shader_parameter("o", _mira - t * 0.5); m.set_shader_parameter("t", t)
 	queue_redraw()
+
+## Cuánto mapa cabe en la pantalla (0..1 de la imagen)
+func _ventana() -> Vector2:
+	var a := size.x / maxf(size.y, 1.0) / (_foto.get_size().x / _foto.get_size().y if _foto else 1.7778)
+	return (Vector2(1.0, 1.0 / a) if a > 1.0 else Vector2(a, 1.0)) / _zoom
+
+func _en(p: Vector2) -> Vector2:            # de la imagen a la pantalla
+	return ((p - _mira) / _ventana() + Vector2(0.5, 0.5)) * size
 
 func _campo() -> Rect2:                     # donde flotan los mundos: lo que deja libre la ficha
 	var u := _u()
@@ -127,7 +157,38 @@ func _radio(k: String) -> float:
 
 # ------------------------------------------------------------------ toques
 
+func _acerca(k: float, donde: Vector2) -> void:
+	var v := _quiere
+	_quiere = clampf(_quiere * k, 1.0, 3.2)
+	_mira += (donde / size - Vector2(0.5, 0.5)) * _ventana() * (1.0 - v / _quiere)
+
+func _input(e: InputEvent) -> void:         # dos dedos: acercar y alejar
+	if not _lam.visible: return
+	if e is InputEventScreenTouch:
+		if e.pressed: _dedos[e.index] = e.position
+		else: _dedos.erase(e.index)
+		_pinza = 0.0
+	elif e is InputEventScreenDrag:
+		_dedos[e.index] = e.position
+		if _dedos.size() >= 2:
+			var p: Array = _dedos.values()
+			var d := (p[0] as Vector2).distance_to(p[1])
+			if _pinza > 1.0: _acerca(d / _pinza, (p[0] + p[1]) * 0.5)
+			_pinza = d; _mov = 1e3
+			get_viewport().set_input_as_handled()
+	elif e is InputEventMagnifyGesture:
+		_acerca(e.factor, e.position)
+
 func _gui_input(e: InputEvent) -> void:
+	if _lam.visible and e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		accept_event()
+		_acerca(1.16 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.16, e.position)
+		return
+	if _lam.visible and e is InputEventMouseMotion and _dedo != Vector2.INF:
+		accept_event()
+		_mov += e.relative.length()
+		if _dedos.size() < 2: _mira -= e.relative / size * _ventana()
+		return
 	if e is InputEventMouseButton:
 		accept_event()
 		if e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and e.pressed:
@@ -186,7 +247,19 @@ func haz(que: String) -> void:
 	elif que.begins_with("mundo"):
 		mundo = que.substr(5); _rueda2 = 0.0
 	elif que == "mapa":
-		dentro = mundo; _rueda2 = 0.0
+		dentro = mundo; _rueda2 = 0.0; _lugar = ""
+		if FOTO.has(dentro):
+			if _foto == null: _foto = load(FOTO[dentro][0])
+			var m := ShaderMaterial.new(); m.shader = preload("res://shaders/universo/mapa.gdshader")
+			m.set_shader_parameter("mapa", _foto); m.set_shader_parameter("ruido", load("res://assets/historia/cosmos/ruido.png"))
+			m.set_shader_parameter("haz", Universo.MAPA[dentro].templo.en)
+			_lam.material = m
+			_zoom = 1.0; _quiere = 1.0
+			_mira = Vector2(0.5, 0.0)                     # se abre enseñando lo alto: el Templo
+	elif que.begins_with("lugar"):
+		_lugar = que.substr(5)
+	elif que in ["mas", "menos"]:
+		_acerca(1.5 if que == "mas" else 1.0 / 1.5, size * 0.5)
 	elif que == "viaja" and pag == "universo" and Universo.pega(mundo) == "":
 		var g := game; var m := mundo
 		cierra()
@@ -237,6 +310,11 @@ func _cabecera(u: float) -> void:
 	for s: float in [-1.0, 1.0]:
 		draw_line(c + Vector2(-6, -6 * s) * u, c + Vector2(6, 6 * s) * u, H.BLANCO, 2.2 * u, true)
 	_zonas.append([Rect2(size.x - 54 * u, 0, 54 * u, 46 * u), "cierra"])
+	if pag == "universo" and dentro != "" and FOTO.has(dentro):      # la región, en la barra: el dibujo queda libre
+		var wn := H.mide_recta(Universo.MUNDOS[dentro].nombre, int(14.5 * u), 0.02)
+		var wr := H.mide("REGIÓN · %s" % FOTO[dentro][1], int(11 * u), 0.05, 600, false)
+		H.txt_recta(self, Vector2(size.x - 62 * u - wn, 22 * u), Universo.MUNDOS[dentro].nombre, int(14.5 * u), H.BLANCO, 0.02)
+		H.txt(self, Vector2(size.x - 62 * u - wr, 37 * u), "REGIÓN · %s" % FOTO[dentro][1], int(11 * u), H.ORO, 0.05, 600, false)
 
 func _panel(r: Rect2, u: float) -> void:
 	var k := 12.0 * u
@@ -331,48 +409,86 @@ func _ficha(u: float) -> void:
 	else:
 		_parrafo(Vector2(x + (w * 0.42 + 12 * u if hay_mapa else 0.0), by + (11 * u if not hay_mapa or pega.length() < 16 else 4 * u)), pega, w * 0.56 if hay_mapa else w, int(13 * u), H.HIELO)
 
-## El mapa de un mundo por dentro: foto aérea con los sitios que ya se han pisado (los demás no salen)
+## El mapa de un mundo por dentro, a pantalla entera: se arrastra, se acerca y se tocan sus lugares
 func _mapa(u: float) -> void:
-	var f := Rect2(14 * u, 56 * u, size.x - 318 * u, size.y - 68 * u)
 	var d: Dictionary = Universo.MUNDOS[dentro]
-	if FOTO.has(dentro):
-		if _foto == null: _foto = load(FOTO[dentro][0])
-		var tam := _foto.get_size()
-		var k := maxf(f.size.x / tam.x, f.size.y / tam.y)
-		var ve := f.size / k
-		var o := (tam - ve) * 0.5
-		var area: Rect2 = FOTO[dentro][1]
-		var aqui: bool = dentro == "ruinas" and OriginsRun.active is RuinasRun and not (OriginsRun.active as RuinasRun).tajo.dentro
-		var yo := Vector2.INF
-		if aqui:
-			var g: Vector3 = game.player.global_position
-			yo = (Vector2(g.x, g.z) - area.position) / area.size * tam
-			o = (yo - ve * 0.5).clamp(Vector2.ZERO, tam - ve)               # el mapa se centra donde estás
-		draw_texture_rect_region(_foto, f, Rect2(o, ve))
-		draw_rect(f, Color(H.ORO, 0.35), false, maxf(u, 1.0))
-		var s := Memoria.sitios(dentro)
-		var puestos: Array[Rect2] = []
-		for n: String in s:
-			var q := f.position + ((Vector2(float(s[n][0]), float(s[n][2])) - area.position) / area.size * tam - o) * k
-			if not f.grow(-6 * u).has_point(q): continue
-			H.rombo(self, q, 6.5 * u)
-			var fs := int(12 * u); var w := H.mide(n, fs, 0.03, 700, false)
-			var tx := q + Vector2(11 * u, 4 * u) if q.x + 14 * u + w < f.end.x else q + Vector2(-11 * u - w, 4 * u)
-			var hueco := Rect2(tx - Vector2(0, fs), Vector2(w, fs * 1.3))
-			for i in 4:                                                       # dos rótulos no se pisan: el segundo baja
-				if puestos.any(func(z: Rect2) -> bool: return z.intersects(hueco)):
-					tx.y += fs * 1.25; hueco.position.y += fs * 1.25
-			puestos.append(hueco)
-			H.txt(self, tx, n, fs, H.BLANCO, 0.03, 700, false)
-		if aqui:
-			var q := f.position + (yo - o) * k
-			draw_circle(q, (9.0 + 3.0 * sin(_t * 4.0)) * u, Color(H.HIELO, 0.25))
-			var v: Vector3 = game.player.facing
-			var di := Vector2(v.x, v.z).normalized(); var la := di.orthogonal()
-			draw_colored_polygon(PackedVector2Array([q + di * 9 * u, q - di * 5 * u + la * 6 * u, q - di * 2 * u, q - di * 5 * u - la * 6 * u]), H.HIELO)
-		if s.is_empty() and not aqui:
-			H.centro(self, f.get_center(), "AÚN NO HAS PISADO NINGÚN SITIO CON NOMBRE", int(14 * u), H.BLANCO, 0.04, 700, false)
-	# a la derecha, sus regiones
+	if not FOTO.has(dentro):
+		_regiones(u, d)
+		return
+	var l: Dictionary = Universo.MAPA[dentro]
+	# lo que tapan las fichas: ahí no se pinta ni se toca ningún sitio
+	var fichas: Array[Rect2] = [Rect2(size.x - 132 * u, 56 * u, 120 * u, (14 + 21 * CLASES.size()) * u), Rect2(size.x - 56 * u, 160 * u, 44 * u, 96 * u), Rect2(size.x - 152 * u, size.y - 52 * u, 140 * u, 40 * u), Rect2(12 * u, size.y - 84 * u, 288 * u, 72 * u)]
+	var puestos: Array[Rect2] = []
+	for k: String in l:
+		var q := _en(l[k].en)
+		if fichas.any(func(f: Rect2) -> bool: return f.grow(6 * u).has_point(q)): continue
+		if q.x < -60 * u or q.x > size.x + 60 * u or q.y < 58 * u or q.y > size.y + 20 * u: continue
+		var si := Universo.pisado(dentro, k)
+		var on := k == _lugar
+		var col: Color = CLASES[l[k].clase][0]
+		var c := Color(col, 1.0 if si or on else 0.62)
+		if on: draw_arc(q, (15 + 1.5 * sin(_t * 4.0)) * u, 0, TAU, 32, Color(col, 0.9), 1.6 * u, true)
+		H.rombo(self, q, (10.0 if si or on else 8.0) * u, c)
+		var fs := int(12.5 * u)
+		var w := H.mide(l[k].nombre, fs, 0.05, 700, false)
+		var r := Rect2(q + Vector2(15, -11) * u, Vector2(w + 16 * u, 22 * u))
+		# el letrero, al lado que no tape una ficha ni otro letrero
+		var iz := q.x - 15 * u - r.size.x
+		for o: Vector2 in [Vector2(r.position.x, 0), Vector2(iz, 0), Vector2(r.position.x, 25 * u), Vector2(iz, 25 * u), Vector2(r.position.x, -25 * u), Vector2(iz, -25 * u)]:
+			var t := Rect2(Vector2(o.x, q.y - 11 * u + o.y), r.size)
+			if t.end.x > size.x - 8 * u or t.position.x < 8 * u or (fichas + puestos).any(func(f: Rect2) -> bool: return f.intersects(t)): continue
+			r = t
+			break
+		puestos.append(r)
+		draw_rect(r, Color(TINTA, 0.90 if on else 0.72))
+		draw_rect(Rect2(r.position, Vector2(2 * u, r.size.y)), c)
+		H.txt(self, r.position + Vector2(9 * u, 15.5 * u), l[k].nombre, fs, H.BLANCO if si or on else Color(H.GRIS, 0.88), 0.05, 700, false)
+		_zonas.append([Rect2(minf(q.x - 20 * u, r.position.x), q.y - 20 * u, r.size.x + 40 * u, 40 * u), "lugar" + k])
+	# dónde estás
+	if dentro == "ruinas" and OriginsRun.active is RuinasRun and not (OriginsRun.active as RuinasRun).tajo.dentro:
+		var g: Vector3 = game.player.global_position
+		var q := _en(_a_mapa(Vector2(g.x, g.z)))
+		var v: Vector3 = game.player.facing
+		var di := (_a_mapa(Vector2(g.x + v.x, g.z + v.z)) - _a_mapa(Vector2(g.x, g.z))).normalized(); var la := di.orthogonal()
+		draw_circle(q, (13.0 + 4.0 * sin(_t * 3.5)) * u, Color(H.HIELO, 0.22))
+		var pf := PackedVector2Array([q + di * 12 * u, q - di * 7 * u + la * 8 * u, q - di * 3 * u, q - di * 7 * u - la * 8 * u])
+		draw_colored_polygon(pf, H.BLANCO); H.contorno(self, pf, Color(TINTA, 0.9), 1.6 * u)
+	# leyenda
+	var e := Rect2(size.x - 132 * u, 56 * u, 120 * u, (14 + 21 * CLASES.size()) * u)
+	_panel(e, u)
+	var y := e.position.y + 17 * u
+	for k: String in CLASES:
+		H.rombo(self, Vector2(e.position.x + 18 * u, y), 5.5 * u, CLASES[k][0])
+		H.txt(self, Vector2(e.position.x + 32 * u, y + 4.5 * u), CLASES[k][1], int(12.5 * u), H.BLANCO, 0.0, 600, false)
+		y += 21 * u
+	for i in 2:
+		_boton(Rect2(size.x - 56 * u, e.end.y + (10 + i * 48) * u, 44 * u, 42 * u), ["+", "–"][i], ["mas", "menos"][i], u, false)
+	_boton(Rect2(size.x - 152 * u, size.y - 52 * u, 140 * u, 40 * u), "UNIVERSO", "vuelve", u, false)
+	# abajo a la izquierda: el lugar tocado o, si no, lo que toca hacer
+	var f := Rect2(12 * u, size.y - 84 * u, 288 * u, 72 * u)
+	_panel(f, u)
+	var x := f.position.x + 16 * u
+	if _lugar != "":
+		var q: Dictionary = l[_lugar]
+		H.txt_recta(self, Vector2(x, f.position.y + 22 * u), q.nombre, int(16 * u), H.BLANCO, 0.02)
+		var si := Universo.pisado(dentro, _lugar)
+		var es := "VISITADO" if si else ("SIN PISAR TODAVÍA" if q.de != "" else "SOLO SE VE DE LEJOS")
+		H.txt(self, Vector2(x, f.position.y + 37 * u), es, int(12 * u), CLASES[q.clase][0], 0.06, 700, false)
+		_parrafo(Vector2(x, f.position.y + 42 * u), q.que, f.size.x - 32 * u, int(12 * u), H.GRIS)
+	else:
+		var a := Diario.actual()
+		H.txt(self, Vector2(x, f.position.y + 19 * u), "MISIÓN PRINCIPAL", int(11.5 * u), H.ORO, 0.08, 700, false)
+		H.txt_recta(self, Vector2(x, f.position.y + 38 * u), a.get("titulo", "TODO HECHO, DE MOMENTO"), int(16 * u), H.BLANCO, 0.02)
+		_parrafo(Vector2(x, f.position.y + 44 * u), a.get("nota", ""), f.size.x - 32 * u, int(12.5 * u), H.GRIS, 600, Rect2(x, f.position.y + 44 * u, 999 * u, 18 * u))
+
+## Del suelo del juego (x, z) a la imagen: tres sitios que están en los dos lados fijan todo lo demás
+func _a_mapa(p: Vector2) -> Vector2:
+	var c: Array = FOTO[dentro][2]
+	var a: Vector2 = c[0][0]; var b: Vector2 = c[1][0] - a; var d: Vector2 = c[2][0] - a
+	var k := b.cross(d); var q := p - a
+	return c[0][1] + (c[1][1] - c[0][1]) * (q.cross(d) / k) + (c[2][1] - c[0][1]) * (b.cross(q) / k)
+
+func _regiones(u: float, d: Dictionary) -> void:
 	var r := Rect2(size.x - 290.0 * u, 56.0 * u, 278.0 * u, size.y - 68.0 * u)
 	_panel(r, u)
 	var x := r.position.x + 16 * u; var w := r.size.x - 32 * u
