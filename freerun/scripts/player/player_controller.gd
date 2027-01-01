@@ -401,6 +401,12 @@ const PATADA_FIN := 0.34               # s desde el contacto en que la patada de
 const CHUTADA_AVANCE := 1.9            # m/s que añade el joystick a la chutada parada o andando
 const PATADA_T := 0.33                  # UN PIE: lo que tarda la pierna libre en ir de atrás a la patada
 const ENLACE_MIN := 0.075               # empuje mínimo si se pide con la flexión ya hecha
+const ESPALDAS_T := 0.28                # cae de espaldas a la marcha y quiere seguir: amortigua esto y se da la vuelta
+const ESPALDAS_V := 1.1
+func _cae_de_espaldas() -> bool:
+	var hv := horizontal_velocity()
+	return land_trick and land_timer < 0.7 and hv.length() > 0.3 and facing.dot(hv.normalized()) < 0.2 and intent.move.length() > 0.2 and wish_dir().dot(hv) > 0.0 and not pivote.activo and not arrancada.activo
+
 const ENLACE_VENTANA := 0.42            # hasta aquí tras caer sigue siendo un enlace
 ## RITMO: tras un mortal el siguiente sale del rebote de la recepción, y el momento lo pone el jugador. Pulsado cuando las
 ## piernas acaban de recibir, empujan con la inercia (un poco más de impulso). Pulsado antes de caer o a contrabote (cuando ya
@@ -1011,6 +1017,10 @@ func _state_ground(dt: float) -> void:
 		else: punteo_v = 0.0
 	if jump_load > 0.0 and patea_uno():          # plantado sobre un pie: el palo no lo echa a correr mientras patea
 		hv = hv.limit_length(maxf(Vector2(velocity.x, velocity.z).length(), 1.2))
+	if _cae_de_espaldas() and jump_load <= 0.0 and hv.length() > 0.1:
+		# ha caído de espaldas a la marcha: amortigua frenando, se da la vuelta sobre el pie y solo entonces corre
+		var va0 := Vector2(velocity.x, velocity.z).length()
+		hv = hv.normalized() * (move_toward(va0, ESPALDAS_V, 9.0 * dt) if land_timer < ESPALDAS_T else minf(hv.length(), maxf(va0, ESPALDAS_V) + 4.0 * dt))
 	velocity.x = hv.x
 	velocity.z = hv.z
 	velocity.y = -1.0
@@ -1027,7 +1037,7 @@ func _state_ground(dt: float) -> void:
 		var cara := _cara_para(jump_flip if jump_flip != "jump" else _flip_kind(speed()))
 		var falta := facing.angle_to(cara)
 		if falta < INERCIA_ANG: _turn_facing(cara, falta / maxf(jump_load, dt), dt)
-	elif pasada != Vector3.ZERO and land_trick and land_timer < ENLACE_VENTANA and facing.dot(pasada) < -0.35 and not _palo_cambia():
+	elif pasada != Vector3.ZERO and land_trick and land_timer < (ESPALDAS_T if intent.move.length() > 0.2 else ENLACE_VENTANA) and facing.dot(pasada) < -0.35 and not _palo_cambia():
 		pass        # ha caído de espaldas a la marcha y aún puede enlazar: no se da la vuelta solo
 	elif jump_load > 0.0 and patea_uno():
 		pass        # sale hacia donde mira: sobre un pie no se gira a mitad de la patada
