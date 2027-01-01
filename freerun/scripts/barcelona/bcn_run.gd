@@ -12,6 +12,7 @@ var botines: BcnBotines
 var bocas: BcnBocas
 var tobogan: BcnTobogan
 var escalon: BcnEscalon
+var arena: BcnArena
 var metro: BcnMetro
 var gente: BcnGente
 var sonido: BcnSonido
@@ -69,6 +70,12 @@ static func entrar(g: Node, donde := "") -> BcnRun:
 		var ro := BcnRotulos.new()
 		c.root.add_child(ro)
 		ro.monta(c)
+	var ar := BcnArena.new()
+	c.root.add_child(ar)
+	if ar.monta(c):
+		c.arena = ar
+	else:
+		ar.queue_free()
 	c.escalon = BcnEscalon.new()
 	c.root.add_child(c.escalon)
 	c.escalon.monta(c)

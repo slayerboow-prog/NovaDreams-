@@ -11,3 +11,12 @@ def haz(D, x0, z0, lad, N=1280):
     ok = ndi.binary_erosion(ok, iterations=1); w = ok.astype(np.float32); s1, s2 = 1.6/px, 9.0/px; a1, a2 = ndi.gaussian_filter(w, s1), ndi.gaussian_filter(w, s2); M = np.dstack([ndi.median_filter(np.where(ok, R[..., q], 0), max(3, int(2.2/px)|1)) for q in range(3)]); M = np.where(M.sum(2, keepdims=True) > 200, M, R)
     f1 = np.dstack([ndi.gaussian_filter(M[..., q]*w, s1) for q in range(3)])/np.maximum(a1, 1e-4)[..., None]; f2 = np.dstack([ndi.gaussian_filter(M[..., q]*w, s2) for q in range(3)])/np.maximum(a2, 1e-4)[..., None]; me = np.median(R[ok], 0) if ok.any() else np.array([170, 160, 150]); q = np.clip(a1*3, 0, 1)[..., None]; q2 = np.clip(a2*20, 0, 1)[..., None]; C = f1*q+(f2*q2+me*(1-q2))*(1-q)
     Image.fromarray(C.clip(0, 255).astype(np.uint8)).save(D.OUT+'/mapa_color.jpg', quality=90); print('color del suelo: medido en el %.0f %% del pavimento, medio' % (100*ok.sum()/max(1, (shapely.contains_xy(su, X.ravel(), Z.ravel())).sum())), me.round())
+def tinte(D, x, z, base):
+    """Color de vértice para que un material de tinte `base` (lineal) salga del color que tiene el suelo en la foto (media de 4 m). El sombreador eleva el color a 1,45."""
+    if not hasattr(D, '_SUAVE'):
+        f = os.environ.get('ORTO', ''); D._SUAVE = None
+        if f and os.path.exists(f): o = np.load(f); m = float(o['dla'])*111200; k = max(1, int(2/m)); im = np.asarray(Image.fromarray(o['im']).resize((o['im'].shape[1]//k, o['im'].shape[0]//k), Image.BOX)).astype(np.float32); D._SUAVE = (np.dstack([ndi.median_filter(im[..., q], 3) for q in range(3)]), float(o['lat1']), float(o['lon0']), float(o['dla'])*o['im'].shape[0]/im.shape[0], float(o['dlo'])*o['im'].shape[1]/im.shape[1])
+    if D._SUAVE is None: return np.ones((len(x), 3))
+    im, la1, lo0, dla, dlo = D._SUAVE; n = -np.asarray(z, float); x = np.asarray(x, float); e = x*D.COSG+n*D.SENG; no = -x*D.SENG+n*D.COSG; i = np.clip(((la1-(no/D.KY+D.CLA))/dla).astype(int), 0, im.shape[0]-1); j = np.clip(((e/D.KX+D.CLO-lo0)/dlo).astype(int), 0, im.shape[1]-1)
+    c = np.clip(im[i, j]/255., .30, .92)**2.2; c[:, 1] = np.minimum(c[:, 1], c[:, 0]*.86); c[:, 2] = np.clip(c[:, 2], c[:, 0]*.42, c[:, 0]*.80)      # arena mojada y algas no la vuelven verde
+    return np.clip(c*.62/np.array(base), .25, 1.9)**(1/1.45)

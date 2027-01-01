@@ -266,6 +266,8 @@ func _superficie() -> String:
 			if Vector2(z[0] - q.x, z[2] - q.z).length() < 40.0:
 				return "agua" if q.y < float(z[3]) - 0.45 and q.y > float(z[3]) - 2.0 else "tunel"
 		return "tunel"
+	if run.arena and p.is_on_floor() and run.arena.suelo != "":
+		return "arena"
 	if p.is_on_floor() and p.get_floor_normal().y < 0.93:
 		return "teja"
 	for z: Array in run.distrito.man.get("parques", []):

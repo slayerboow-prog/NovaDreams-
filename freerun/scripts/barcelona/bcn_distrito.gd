@@ -91,6 +91,9 @@ static func pieza(n: String) -> Mesh:
 		_piezas[n] = ml
 		eg.free()
 		el.free()
+	if not _piezas.has(n) and not ResourceLoader.exists(DIR + "pieza_%s.glb" % n):      # mejor un mapa sin esa pieza que un mapa que no arranca
+		push_error("falta la pieza " + n)
+		_piezas[n] = ArrayMesh.new()
 	if not _piezas.has(n):
 		var e: Node = (load(DIR + "pieza_%s.glb" % n) as PackedScene).instantiate()
 		var mi: MeshInstance3D = e.find_children("*", "MeshInstance3D", true, false)[0]
@@ -143,7 +146,7 @@ static func _sombreador(f: String, prm := {}) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	if f == "suelo":
 		m.shader = _fija(f, {"tipo": prm.tipo, "movil": 1.0 if Settings.is_mobile() else 0.0, "pasos": 2 if Settings.is_mobile() else prm.pasos, "sol_fijo": 1.0 if sol_fijo else 0.0})
-	elif sol_fijo and f in ["pieza", "hoja", "gente"]:
+	elif sol_fijo and f in ["pieza", "hoja", "gente", "arena"]:
 		m.shader = _fija(f, {"sol_fijo": 1.0})
 	else:
 		m.shader = load("res://shaders/barcelona/%s.gdshader" % f)
@@ -201,9 +204,10 @@ static func _especial(n: String) -> Material:
 			var a := StandardMaterial3D.new()
 			a.vertex_color_use_as_albedo = true
 			a.roughness = 0.6
+			a.albedo_color = Color(0.56, 0.47, 0.48) if n == "sal_luz" else Color(0.95, 0.93, 0.93)
 			a.emission_enabled = true
 			a.emission = Color(0.95, 0.66, 0.66) if n == "sal_luz" else Color(1.0, 0.93, 0.92)
-			a.emission_energy_multiplier = 0.34 if n == "sal_luz" else 0.75
+			a.emission_energy_multiplier = 0.045 if n == "sal_luz" else 0.30
 			return a
 		"rosa": return _sombreador("aigua", {"ruido": ruido, "cielo": cielo()[0], "fuerza_cielo": cielo()[1], "aire": Vector3(0.24, 0.23, 0.30) if noche else Vector3(0.80, 0.82, 0.88), "rosa": 1.0})
 		"aigua", "solar":
@@ -281,6 +285,12 @@ static func material(n: String) -> Material:
 		s.emission_energy_multiplier = 2.6 if noche else 1.1
 		_mats[n] = s
 		return s
+	if n == "arena" or n == "sal":      # se hunde al pisarla (BcnArena)
+		var z: Array = MAT[n]
+		var a := _sombreador("arena", {"ta": load(FOTO + "arena_c.jpg"), "na": load(FOTO + "arena_n.png"), "ruido": load(TEX + "ruido.png"), "media": z[12], "tinte": z[1], "escala": z[3], "ondas": 1.0 if n == "arena" else 0.0})
+		_arenas.append(a)
+		_mats[n] = a
+		return a
 	var d: Array = MAT[{"esgrafiat": "revoco", "carreus": "revoco", "hidraulic": "losa", "rajola": "ladrillo"}.get(n, n)]
 	var m := _con_mapas(ShaderMaterial.new())
 	var b: String = (TEX + String(d[0]).substr(1)) if String(d[0]).begins_with("@") else FOTO + d[0]
@@ -432,7 +442,13 @@ static func material_de(n: String, b: Vector2i) -> Material:
 		if sol_fijo and ResourceLoader.exists(pre + "sol.png"):
 			c.set_shader_parameter("m_sol", load(pre + "sol.png"))
 		t[n] = c
+		if n == "arena" or n == "sal":
+			_arenas.append(c)
 	return t[n]
+
+static var _arenas: Array[ShaderMaterial] = []
+static func arenas() -> Array[ShaderMaterial]:
+	return _arenas
 
 static var _mapa_b := Callable()
 
