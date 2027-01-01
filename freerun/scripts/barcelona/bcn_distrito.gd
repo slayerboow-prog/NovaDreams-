@@ -10,8 +10,8 @@ const TEX := "res://assets/barcelona/mat/"      # (copia propia del ruido y la m
 const DENTRO := 78.0                   # m del atleta al sector para pedir su detalle
 const FUERA := 105.0                   # y para soltarlo
 const ADELANTO := 20.0                 # m que se adelanta la carga en el sentido de la carrera
-const DENTRO_MOVIL := 52.0             # en el móvil se pide más tarde y se suelta antes: menos sectores con detalle a la vez
-const FUERA_MOVIL := 74.0
+const DENTRO_MOVIL := 49.0             # en el móvil se pide más tarde y se suelta antes: menos sectores con detalle a la vez
+const FUERA_MOVIL := 70.0
 const CHOQUE := 40.0                   # la colisión, mucho antes de pisarla
 const CHOQUE_FUERA := 70.0
 ## [foto, tinte (color final en lineal), gris, repeticiones/m, relieve, revoco caído, mojado, rugosidad, metal, veta, suave, color medio de la foto, contraste]
@@ -1079,16 +1079,10 @@ func _remata(n: Node3D, k: Vector2i, pz: Dictionary) -> void:
 	pz["_escaparates"] = d.escaparates
 	puesto.emit(k, pz)
 	if not d.rompibles.is_empty() and atleta is PlayerController:
-		var r := Rompibles.new()
+		var r := BcnRompibles.new()
 		n.add_child(r)
 		r.monta(atleta, d.rompibles.map(func(e): return [Vector3(e[0], e[1], e[2]), Vector3(e[3], e[4], e[5]), e[6], e[7]]))
 		r.roto.connect(func(c2, p2): roto.emit(c2, p2))
-		for mi: Node in r.get_children():      # luna de escaparate de calle: casi incolora, que se vea lo de dentro
-			if mi is MeshInstance3D:
-				var mt: Material = mi.material_override if mi.material_override else mi.mesh.surface_get_material(0) if mi.mesh.get_surface_count() > 0 else null
-				if mt is StandardMaterial3D and is_equal_approx(mt.albedo_color.a, 0.30):
-					mt.albedo_color = Color(0.70, 0.78, 0.80, 0.10)
-					mt.metallic_specular = 0.45
 
 ## El choque de un sector se monta a ratitos, sin pasar de PLAZO por paso, para que no haya tirones al avanzar.
 const PLAZO := 1200                        # microsegundos por paso de física

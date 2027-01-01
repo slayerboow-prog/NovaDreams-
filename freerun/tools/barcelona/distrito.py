@@ -883,6 +883,8 @@ if VIALS:      # barrio con tráfico: calzadas con sus carriles reales (vials.py
         import pickle; _DM = json.load(open(os.environ['VIALS'])); _pt = lambda q: np.array(xz(Point(*plano(q[0], q[1]))).coords[0]); VI.pinta([(_pt(q), q[2]) for q in _DM['pasos']], [_pt(q) for q in _DM['semaforos']]); pickle.dump(dict(cz=CZ, l=VI.lineas, v=[(v['l'], v['w'], v['nom']) for v in VI.vias], oc=OCB, giro=(COSG, SENG), c=(CLA, CLO, KX, KY), libre=libre, tr=json.loads(json.dumps(VI.trafico(), default=float))), open(os.environ['SOLO_CALLES'], 'wb')); sys.exit()
     _g0 = [v['l'] for v in VI.vias if v['nom'] == 'Passeig de Gràcia']; GAU = unary_union(_g0).buffer(31).intersection(libre).difference(CZ) if _g0 else Polygon()      # el panot hexagonal de Gaudí
     if pobles.CAR == 'costa': _pe = [xz(q_).buffer(.5) for e in E if e.get('tags', {}).get('highway') == 'pedestrian' or e.get('tags', {}).get('leisure') == 'park' or e.get('tags', {}).get('place') == 'square' for q_ in polys(e)]; GAU = CZ.buffer(5.5).difference(CZ).difference(unary_union(_pe) if _pe else Polygon()).intersection(libre)      # acera de calle: baldosa rojiza, como en las fotos; el paseo y las plazas, gris
+    if pobles.CAR == 'costa':      # la autovía y sus ramales no tienen acera: arcén y tierra, con el color de la foto
+        _au = [v['l'].buffer(v['w']/2+7.0) for v in VI.vias if v['h'].split('_')[0] in ('motorway', 'trunk')]; GAU = GAU.difference(unary_union(_au)) if _au else GAU
 # ---------------------------------------------------------------- SUBSUELO (añadido, no es dato real): alcantarillas bajo las calles, a un lado del eje
 import subsol
 from shapely.prepared import prep as _prep
