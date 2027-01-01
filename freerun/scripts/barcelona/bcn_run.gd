@@ -284,7 +284,7 @@ static func ambiente() -> Environment:
 		e.sky_rotation = Vector3(0, PI, 0)      # el sol del cielo, por el mismo lado del que viene la luz
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color(0.62, 0.60, 0.76) if n else Color(0.83, 0.79, 0.77) if BcnDistrito.sol_fijo else Color(0.80, 0.79, 0.80)
-	e.ambient_light_energy = 0.62 if n else 2.9 if BcnDistrito.caracter != "" else 1.6      # con sombras de verdad en el móvil, lo que queda a la sombra necesita la luz del cielo
+	e.ambient_light_energy = 0.62 if n else 2.8 if BcnDistrito.caracter != "" else 1.6      # con sombras de verdad en el móvil, lo que queda a la sombra necesita la luz del cielo
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
 	e.tonemap_exposure = 1.18 if n else 0.96
@@ -304,8 +304,8 @@ static func ambiente() -> Environment:
 	e.adjustment_saturation = 1.02 if n else 1.08
 	if BcnDistrito.caracter == "costa" and not n:
 		e.adjustment_contrast = 1.0
-		e.tonemap_exposure = 0.80      # las fachadas claras al sol no se queman
-		e.adjustment_saturation = 0.96
+		e.tonemap_exposure = 0.66      # las fachadas claras y los tejados de terracota al sol conservan su color
+		e.adjustment_saturation = 1.12
 		e.ambient_light_color = Color(0.74, 0.80, 0.88)      # la sombra la llena el cielo azul
 	return e
 

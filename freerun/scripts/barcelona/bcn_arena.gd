@@ -144,15 +144,19 @@ func _mira_pie(sk: Skeleton3D, l: String, dt: float) -> void:
 		var v := Vector2(p.velocity.x, p.velocity.z).length()
 		if v > 2.6 and b > 0.5:      # a la carrera la arena seca se abre: un hoyo ancho y, detrás, el montón que empuja la punta
 			var at := dir.normalized()
-			_cola.append([_tex.empuje, medio - at * 0.06, dir.angle() + PI * 0.5, Vector2(0.38, 0.60) * lerpf(0.85, 1.25, clampf((v - 2.6) / 5.0, 0.0, 1.0))])
+			_cola.append([_tex.empuje, medio - at * 0.06, dir.angle() + PI * 0.5, Vector2(0.44, 0.68) * lerpf(0.90, 1.35, clampf((v - 2.6) / 5.0, 0.0, 1.0))])
 		_cola.append([_tex["corre" if v > 4.5 else "anda"], medio, dir.angle() + PI * 0.5, Vector2(0.17 if l == "r" else -0.17, 0.37) * lerpf(0.82, 1.0, b)])
 		if v > 2.6:
 			_salta(pun, -p.velocity.normalized() * 0.7 + Vector3.UP * 0.8, clampf(v * 0.26, 0.7, 2.3), clampf(v / 9.0, 0.3, 1.0) * b)
 	elif e.abajo and alto > 0.13:
 		e.abajo = false
 	elif e.abajo and (pun - (e.pos as Vector3)).length() > 0.07 and alto < 0.075:      # el pie resbala: arrastra la arena
+		var des := Vector2(medio.x - float(e.pos.x), medio.y - float(e.pos.z))
 		e.pos = pun
-		_cola.append([_tex.surco, medio, Vector2(va.x, va.z).angle() + PI * 0.5, Vector2(0.20, 0.22)])
+		if des.length() < 0.8:
+			var n := clampi(ceili(des.length() / 0.05), 1, 12)      # surco seguido, sin cortes entre una imagen y la siguiente
+			for i in n:
+				_cola.append([_tex.surco, medio - des * (float(i) / n), Vector2(va.x, va.z).angle() + PI * 0.5, Vector2(0.20, 0.24)])
 
 # ---------------------------------------------------------------- la textura
 ## La textura es un mosaico que se repite cada `ventana` metros: lo que entra por delante borra lo que se dejó muy atrás

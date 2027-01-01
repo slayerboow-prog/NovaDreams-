@@ -1629,6 +1629,11 @@ class _Tapa:      # lo ya ocupado: se mira solo lo que cae cerca (unirlo todo a 
     def pon(s, q):
         if not q.is_empty: s.g.append(q); s.b.append(q.bounds)
 tapa_ = _Tapa(tapa_z)
+_LEJ = [tuple(v_['pared']) for v_ in pobles.REAL.values()] if CAR == 'costa' else []      # en la costa, los de lejos llevan los colores medidos en las fachadas del barrio, en la misma proporción
+def _pared_lejos(a, b, y0, y1, col):
+    L = math.dist(a, b)
+    if L < .1: return
+    u = (b-a)/L; n = np.array([u[1], -u[0]]); vs = [(a[0], y0, a[1]), (b[0], y0, b[1]), (b[0], y1, b[1]), (a[0], y1, a[1])]; nn = np.cross(np.subtract(vs[1], vs[0]), np.subtract(vs[2], vs[0])); add((FK, 'real', 'base', 'revoco'), vs, [(0,1,2),(0,2,3)] if nn[0]*n[0]+nn[2]*n[1] > 0 else [(0,2,1),(0,3,2)], col)
 for e in E:
     t = e.get('tags', {})
     if 'building' not in t: continue
@@ -1643,7 +1648,13 @@ for e in E:
             if q.geom_type == 'Polygon' and not tapa_.toca(q): break
         else: continue
         tapa_.pon(q.buffer(-.4))
-        nf += 1; col = TONOS[e['id'] % 9]; vv, tr = tria(q); ct_ = color_techo(p, e['id']); add((FK, 'real', 'base', 'terrat' if ct_ else 'azotea'), [(a[0], y+h, a[1]) for a in vv], tr, ct_ or (1,1,1))
+        nf += 1; col = _LEJ[(e['id']*7919) % len(_LEJ)] if _LEJ else TONOS[e['id'] % 9]; vv, tr = tria(q); ct_ = color_techo(p, e['id']); add((FK, 'real', 'base', 'terrat' if ct_ else 'azotea'), [(a[0], y+h, a[1]) for a in vv], tr, ct_ or (1,1,1))
+        if CAR == 'costa' and q.area > 90 and h > 5 and e['id'] % 10 < 8:      # casetón de la escalera (estimado): sin él, la silueta de lejos es una fila de cajas
+            m_ = q.representative_point(); kq = shapely.affinity.rotate(box(m_.x-2.1, m_.y-1.6, m_.x+2.1, m_.y+1.6), math.degrees(math.atan2(*(np.subtract(q.exterior.coords[1], q.exterior.coords[0])[::-1]))))
+            if q.buffer(-.4).contains(kq):
+                v2, t2 = tria(kq); add((FK, 'estimado', 'base', 'azotea'), [(a[0], y+h+2.5, a[1]) for a in v2], t2, (1,1,1))
+                for r_ in anillos(kq):
+                    for a, b in zip(r_[:-1], r_[1:]): _pared_lejos(np.array(a), np.array(b), y+h-.1, y+h+2.5, tuple(min(1., w_*1.04) for w_ in col))
         for r_ in anillos(q):
             for a, b in zip(r_[:-1], r_[1:]):
                 L = math.dist(a, b)

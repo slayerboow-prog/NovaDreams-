@@ -64,6 +64,10 @@ def fachada(A, v, a, b, u, n, L, y0, yb, top, col, mat, libre, tienda=False):
     y = v[8]; m = lambda s, d=0.0: (a[0]+u[0]*s+n[0]*d, a[1]+u[1]*s+n[1]*d); est = A.est; h = clave(v); rn = random.Random(v[7]*131+int(L*10)); cl = tuple(min(1, q*1.05) for q in col); tp = tipo(v); re_ = real(v); c2 = tuple(re_['segundo']) if re_ and re_['segundo'] else cl; est['fachadas con su color medido'] += bool(re_)
     def C(s, yy, d, t, mt='piedra', c_=(1, 1, 1), ch=False, niv='detalle', ver=True): c = m(s, d); A.caja0('estimado', niv, mt, (c[0], yy, c[1]), t, u, c_, choca=ch, ver=ver, n=n if niv != 'fino' else None)
     Q = lambda s, yy, d, w, hh, mt, c_, inc=0.0, uv=(0, 0, 1, 1): A.cuadro('estimado', 'detalleuv', mt, (m(s, d)[0], yy, m(s, d)[1]), w, hh, u, n, c_, uv, inc)
+    def toldo(s, yy, d, w, hh, c_, inc):
+        """Toldo de brazos: cofre arriba, lona, barra de carga, faldón que cuelga y los dos brazos."""
+        Q(s, yy, d, w, hh, 'tela', c_, inc); f = d+inc; yf = yy-hh/2; Q(s, yf-.12, f, w, .24, 'tela', tuple(q*.9 for q in c_)); C(s, yf, f, (w+.04, .05, .05), 'pintada', (.9, .9, .88)); C(s, yy+hh/2+.05, d+.05, (w+.08, .13, .13), 'pintada', (.9, .9, .88))
+        for q in (-w*.42, w*.42): C(s+q, yf+.03, d+inc/2, (.035, .035, inc), 'pintada', (.9, .9, .88), niv='fino')
     ks = [k for k in range(max(1, math.ceil((yb-y+.3)/P)), 40) if y+k*P+2.6 < top+.2]; est['fachadas de '+CAR+': '+tp] += 1; bajo = yb-y0 < .8 and top-y0 > 2.4
     pers = [(.86,.85,.82),(.44,.30,.20),(.72,.70,.64),(.30,.38,.30)][h % 4]; per = [(.36,.55,.45),(.66,.42,.26),(.46,.58,.62),(.72,.52,.32),(.80,.78,.72)][v[7] % 5]
     def ventana(s, yv, w, hv, caida):
@@ -102,7 +106,7 @@ def fachada(A, v, a, b, u, n, L, y0, yb, top, col, mat, libre, tienda=False):
                 else:
                     ventana(s, yk+.95, 1.05, 1.25, caida); C(s, yk+.88, .12, (1.35, .09, .26), c_=(.93,.92,.88), ch=True); est['ventanas'] += 1
                     if h % 4 == 0: C(s, yk+2.28, .04, (1.35, .16, .10), c_=cl)
-                    if CAR == 'costa' and rn.random() < .35: Q(s, yk+2.05, .10, 1.7, .85, 'tela', TOL['costa'][h % 4], .75); est['toldos'] += 1
+                    if CAR == 'costa' and rn.random() < .35: toldo(s, yk+2.05, .10, 1.7, .85, TOL['costa'][h % 4], .75); est['toldos'] += 1
                     elif rn.random() < .08: c = m(s+.2, 0); A.pon('clima', c[0], c[1], n, yk-.15, .8)
     else:
         nb = max(1, int(L//3.7)); pas = L/nb; corrida = CAR == 'costa' and h % 3 and L > 5 and libre > 4; macizo = h % 2
@@ -122,7 +126,7 @@ def fachada(A, v, a, b, u, n, L, y0, yb, top, col, mat, libre, tienda=False):
                         if macizo: C(s, yk+.55, d-.04, (2.9, .92, .08), 'revoco', c2, ch=True); [C(s+q, yk+.55, d/2, (.07, .92, d-.1), 'revoco', c2, ch=True) for q in (-1.41, 1.41)]
                         else: reja(s, yk+.08, 2.9, d-.05)
                     ventana(s, yk+.12, 2.1, 2.15, caida)
-                    if rn.random() < (.42 if CAR == 'costa' else .30): Q(s, yk+2.10, .12, 2.7, 1.0, 'tela', t_, d*.9); est['toldos'] += 1
+                    if rn.random() < (.42 if CAR == 'costa' else .30): toldo(s, yk+2.10, .12, 2.7, 1.0, t_, d*.9); est['toldos'] += 1
                     if rn.random() < .10: c = m(s, d+.05); A.pon('ropa', c[0], c[1], n, yk+1.0, .8)
                 else:
                     ventana(s, yk+.95, 1.5, 1.25, caida); C(s, yk+.88, .12, (1.8, .09, .26), c_=(.93,.92,.88), ch=True); est['ventanas'] += 1
@@ -162,7 +166,7 @@ def _segun_ficha(A, v, f, C, Q, ventana, reja, y, y0, yb, top, L, ks, bajo, libr
         if van == 'C' and libre > 2.4 and L > 3.2 and alto_ok:
             C(L/2, yk, d/2, (L-.12, .18, d), c_=ac, ch=True); ante(L/2, yk, L-.2, d-.05); nb = max(1, round(L/3.9))
             for i in range(nb):
-                s = L*(i+.5)/nb; ventana(s, yk+.10, 2.3, 2.2, rn.choice((0, 0, .25, .5))); (Q(s, yk+2.35, .16, 3.0, .9, 'tela', f['tol'], d*.95) if f.get('tol') and rn.random() < .38 else None)
+                s = L*(i+.5)/nb; ventana(s, yk+.10, 2.3, 2.2, rn.choice((0, 0, .25, .5))); (toldo(s, yk+2.35, .16, 3.0, .9, f['tol'], d*.95) if f.get('tol') and rn.random() < .38 else None)
                 if i: C(L*i/nb, yk+1.45, d/2-.03, (.12, 2.75, d-.1), 'revoco', cl, ch=True)
             est['balcones'] += 1; continue
         p = _reparte('V' if van == 'C' else van, L, 3.1); w = L/len(p)

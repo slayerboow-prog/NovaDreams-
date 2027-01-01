@@ -26,7 +26,8 @@ def agua(D, C, R, den, X, Z, px):
     zo = f(D.zona.buffer(2)); w0 = f(M.agua.buffer(.4)); ie = ndi.distance_transform_edt(~zo, return_distances=False, return_indices=True); w = np.where(zo, w0, w0[ie[0], ie[1]]); ok = f(M.agua.buffer(-1.5)) & den & ~(R.min(2) > 168)
     if ok.sum() < 200: return C
     s = 3.0/px; a = ndi.gaussian_filter(ok.astype(np.float32), s); G = np.dstack([ndi.gaussian_filter(np.where(ok, R[..., q], 0).astype(np.float32), s) for q in range(3)])/np.maximum(a, 1e-4)[..., None]
-    ix = ndi.distance_transform_edt(a < .25, return_distances=False, return_indices=True); G = G[ix[0], ix[1]]; print('color del mar: medio', np.median(G[w & (a > .25)], 0).round()); C = C.copy(); C[w] = G[w]; return C
+    di, ix = ndi.distance_transform_edt(a < .25, return_indices=True); G = G[ix[0], ix[1]]; su = np.dstack([ndi.gaussian_filter(G[..., q], 30/px) for q in range(3)]); k = np.clip(di*px/25, 0, 1)[..., None]; G = G*(1-k)+su*k      # fuera de la foto, el color se funde sin rayas
+    print('color del mar: medio', np.median(G[w & (a > .25)], 0).round()); C = C.copy(); C[w] = G[w]; return C
 def tinte(D, x, z, base):
     """Color de vértice para que un material de tinte `base` (lineal) salga del color que tiene el suelo en la foto (media de 4 m). El sombreador eleva el color a 1,45."""
     if not hasattr(D, '_SUAVE'):
