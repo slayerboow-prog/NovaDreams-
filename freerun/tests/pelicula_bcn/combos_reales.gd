@@ -38,20 +38,20 @@ const LISTA := {
 	"roff_doble_back": [["roff", [B, B]]],
 	"cork_in_back_ro_doble_piru": [["trota", "cork"], ["in", [B]], ["ro", [B, G, G, G, G]]],
 	"doble_piru_st_doble_piru": [["ro", [B, G, G, G, G]], ["st", [B, G, G, G, G]]],
-	"side_ro_piru_34_triple": [["trota", [L]], ["ro", [B, G, G]], ["34", [B, G, G, G, G, G, G]]],
+	"side_ro_piru_34_triple": [["trota", [L]], ["ro", [B, G, G, G]], ["ro", [B, G, G, G, G, G, G]]],
 	"webster_rudi_ro_2piru5": [["trota", [F, G, G, G]], ["ro", [B, G, G, G, G, G]]],
 	"webster_ro_doble_back": [["trota", [F]], ["ro", [B, B]]],
 	"piru_st_back_st_doble_piru": [["ro", [B, G, G]], ["st", [B]], ["st", [B, G, G, G, G]]],
-	"doble_piru_st_piru_34_triple": [["ro", [B, G, G, G, G]], ["st", [B, G, G]], ["34", [B, G, G, G, G, G, G]]],
+	"doble_piru_st_piru_34_triple": [["ro", [B, G, G, G, G]], ["st", [B, G, G, G]], ["ro", [B, G, G, G, G, G, G]]],
 }
 
 ## Los que empiezan en una pared, una barra o un kong: [receta de arranque, [gestos del primer truco], pasos que siguen]
 const DESDE := {
-	"pared_2piru_st_piru_34_triple": ["pared", [B, G, G, G, G], [["st", [B, G, G]], ["34", [B, G, G, G, G, G, G]]]],
+	"pared_2piru_st_piru_34_triple": ["pared", [B, G, G, G, G], [["st", [B, G, G, G]], ["ro", [B, G, G, G, G, G, G]]]],
 	"pared_piru_in_back": ["pared", [B, G, G], [["in", [B]]]],
 	"barra_doble_back": ["barra", [B, B], []],
 	"barra_piru_in_piru": ["barra", [B, G, G], [["in", [B, G, G]]]],
-	"barra_2piru_st_2piru_34_side": ["barra", [B, G, G, G, G], [["st", [B, G, G, G, G]], ["ro", [B, G, G]]]],
+	"barra_2piru_st_2piru_34_side": ["barra", [B, G, G, G, G], [["st", [B, G, G, G, G, G]], ["ro", [B, G, G]]]],
 	"kong_in_piru": ["kong", [], [["in", [B, G, G]]]],
 }
 static func base(id: String, run: BcnRun) -> Dictionary:
@@ -68,6 +68,7 @@ var _bmin := 0                           # fotograma a partir del que una recepc
 var pl: PlayerController
 var dir := Vector3.FORWARD
 var pasos: Array = []
+var lado := 1                            # 1: el combo va por la derecha (rondada con la mano derecha primero) · -1: por la izquierda, todo en espejo
 var k := 0                               # paso en curso
 var hechos := 0
 var fin := false
@@ -84,6 +85,9 @@ func _init(p: PlayerController, d: Vector3, lista: Array) -> void:
 	dir = d
 	pasos = lista
 
+func _esp(v: Vector2) -> Vector2:
+	return Vector2(v.x * lado, v.y)
+
 func _va(x: int) -> void:
 	_fase = ["entra", "rueda", "vuela", "cola"][x]
 	_t = 0
@@ -91,12 +95,12 @@ func _va(x: int) -> void:
 func _pide(i: InputIntent, truco: Variant) -> void:
 	if truco is String:
 		match truco:
-			"cork": i.pattern_request({"id": "cork", "twist": 1, "loops": 1}) if i.has_method("pattern_request") else pl._apply_pattern({"id": "cork", "twist": 1, "loops": 1})
-			"doble_cork", "triple_cork": pl._apply_pattern({"id": "cork", "twist": 1, "loops": 1})
-			"chutada": pl._apply_pattern({"id": "chutada", "side": 1})
+			"cork": i.pattern_request({"id": "cork", "twist": 1, "loops": 1}) if i.has_method("pattern_request") else pl._apply_pattern({"id": "cork", "twist": lado, "loops": 1})
+			"doble_cork", "triple_cork": pl._apply_pattern({"id": "cork", "twist": lado, "loops": 1})
+			"chutada": pl._apply_pattern({"id": "chutada", "side": lado})
 	else:
 		i.jump_pressed = true
-		i.flick = (truco as Array)[0]
+		i.flick = _esp((truco as Array)[0])
 	_aire = 0
 	_pies = false
 	_va(2)
@@ -141,17 +145,20 @@ func mando(i: InputIntent) -> void:
 				"ro", "roff", "34":
 					if k == 0 and _t <= 50:
 						i.move = Vector2(0, 1); i.sprint = true
-					elif pl.state == S.SKILL and String(pl.skill.get("id", "")) != "roundoff" and pl.facing.dot(dir) < 0.75:
-						# Cae a un pie con la pierna libre apuntando a la marcha: pisa con ESE pie y entra directo en la rondada, mano derecha
-						# primero, sin paso de vuelta. (El juego aún no lo hace solo: está encargado al control del personaje.)
-						if float(pl.skill.get("s", 0.0)) > DIRECTA_S:
+					elif k > 0:
+						# La rondada que sigue a otro truco entra PISANDO, sin el saltito de la carrera: hacia la marcha y con la mano del lado del
+						# combo. Si cae a un pie, pisa con la pierna libre cuando ya baja. (El juego aún no lo hace solo: encargado al control.)
+						var a_un_pie: bool = pl.state == S.SKILL and String(pl.skill.get("id", "")) != "roundoff"
+						if a_un_pie and float(pl.skill.get("s", 0.0)) < DIRECTA_S:
+							pass
+						elif not a_un_pie and pl.facing.dot(dir) < 0.2 and _t < 46:
+							i.move = Vector2(0, 0.85)        # ha caído de espaldas: pivota antes
+						elif pl.state in [S.GROUND, S.SKILL]:
 							pl.facing = dir
 							pl.velocity = dir * 3.2
-							pl._start_skill("roundoff", 1, 0.13)
+							pl._start_skill("roundoff", lado, 0.13)
 							_serie = -1
 							_va(1)
-					elif pl.facing.dot(dir) < 0.75 and _t < 46:
-						i.move = Vector2(0, 0.85)            # ha caído de espaldas: el paso de tres cuartos lo pone otra vez de cara a la marcha
 					elif pl.state in [S.GROUND, S.SKILL]:
 						i.skill_request = "roundoff"
 						_serie = pl.skill_serial
@@ -163,7 +170,7 @@ func mando(i: InputIntent) -> void:
 				else:
 					_serie = pl.skill_serial
 					i.jump_pressed = true
-					i.flick = (truco as Array)[0]
+					i.flick = _esp((truco as Array)[0])
 					_aire = 0; _pies = false
 					_va(2)
 			elif _t > 90: _sigue()
@@ -174,7 +181,7 @@ func mando(i: InputIntent) -> void:
 				_aire += 1
 				var q := _aire - 4
 				if q >= 0 and q % 6 == 0 and q / 6 + desde < gs.size():
-					i.flick = (gs[q / 6 + desde] as Vector2)
+					i.flick = _esp(gs[q / 6 + desde])
 				# si lo siguiente sale de un pie, se avisa en el aire (botón 1 PIE)
 				if not _pies and _aire == 10 and k + 1 < pasos.size() and String(pasos[k + 1][0]) == "st" and not pl.one_foot_q:
 					i.one_foot = true

@@ -362,7 +362,7 @@ const PLANOS := {
 	"k_bat": ["eix", "_combo", ["cork_in_back_ro_doble_piru", [-12.76, -316.47, -0.966, 0.259], "combo2", {}]],
 	"k_ram": ["centro", "_combo", ["webster_ro_doble_back", [-88.8, 472, 0, -1], "heroica", {}]],
 	"k_sag": ["sagrada_f", "_combo", ["doble_piru_st_piru_34_triple", [2.0, 38.2, 1, 0], "combo", {}]],
-	"k_arc": ["arc", "_combo", ["piru_st_back_st_doble_piru", [-53.7, -23.0, 0, 1], "grua", {}]],
+	"k_arc": ["arc", "_combo", ["piru_st_back_st_doble_piru", [-53.7, -23.0, 0, 1], "grua", {"mano": -1}]],
 	"k_for": ["forum", "_combo", ["doble_cork_34_chutada", [290.0, 79.5, 0.866, 0.5], "lejana", {}]],
 	"k_cat": ["centro", "_combo", ["rudi_back", [329.2, 88.2, 0.966, 0.259], "combo2", {}]],
 	"q_pared": ["?", "_arranca", ["pared_2piru_st_piru_34_triple", [{"t": 0.0, "az": 50.0, "d": 4.8, "h": 0.3, "mh": 1.2, "fov": 50.0, "sy": 0.5}, {"t": "fin-3.4", "az": 78.0, "d": 4.4, "h": 0.25, "mh": 1.25, "fov": 50.0, "sy": 0.5}, {"t": "fin", "az": 88.0, "d": 3.6, "h": 0.45, "mh": 1.15, "fov": 52.0, "sy": 0.5}], {"lado": -1.0}]],
@@ -1494,6 +1494,7 @@ func _combo(id: String, marca: Array, camara: String, op: Dictionary) -> void:
 	o.merge(op, true)
 	var lanza := func() -> void:
 		_combinado = CombosReales.new(pl, ru, CombosReales.LISTA[id])
+		_combinado.lado = int(op.get("mano", 1))             # -1: el combo va por la izquierda
 		var c := _combinado
 		var vigila := func() -> void:
 			while not c.fin:
@@ -1519,6 +1520,7 @@ func _arranca(id: String, camara: Variant, op: Dictionary) -> void:
 		_combinado = CombosReales.new(pl, dir, CombosReales.DESDE[id][2])
 		_combinado._base = CombosReales.base(id, run).mando
 		_combinado._bmin = 130 if String(CombosReales.DESDE[id][0]) == "kong" else 0
+		_combinado.lado = int(op.get("mano", 1))             # -1: el combo va por la izquierda
 		var c := _combinado
 		var vigila := func() -> void:
 			while not c.fin:

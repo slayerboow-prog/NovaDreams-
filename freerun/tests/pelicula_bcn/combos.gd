@@ -70,6 +70,7 @@ func _ready() -> void:
 		for i in 50: await get_tree().physics_frame
 		_nombres.clear(); _caidas = 0
 		_c = CombosReales.new(pl, dir, COMBOS[id])
+		if "--izquierda" in OS.get_cmdline_user_args(): _c.lado = -1
 		var vel := ""
 		var p0 := pl.global_position
 		_giros = ""
