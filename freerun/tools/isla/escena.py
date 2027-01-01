@@ -53,9 +53,9 @@ def piel(nm,col,rug,bump=None,fb=1.,dist=1.):
 def sep(nm,a): q=nm.n('ShaderNodeSeparateColor'); nm.c(a,q.inputs[0]); return q.outputs
 T=N('tierra'); g=T.n('ShaderNodeNewGeometry'); P=g.outputs['Position']; at=T.n('ShaderNodeAttribute',attribute_name='zona'); z=sep(T,at.outputs['Color']); z2=sep(T,T.n('ShaderNodeAttribute',attribute_name='zona2').outputs['Color'])
 nz=T.n('ShaderNodeSeparateXYZ'); T.c(g.outputs['Normal'],nz.inputs[0]); nz=nz.outputs[2]; grano=T.ruido(P,.05,8.,.65); fino=T.ruido(P,.35,6.,.6)
-hierba=T.mix(T.rampa(grano,.35,.68),(.022,.036,.013),(.085,.092,.040)); hierba=T.mix(.45,hierba,T.foto(P,'aerial_grass_rock',46),'OVERLAY'); 
-roca=T.mix(.80,(.20,.175,.15),T.mix(1.,T.foto(P,'marble_cliff_03',95),(.90,.86,.80),'MULTIPLY')); roca=T.mix(T.mat('MULTIPLY',T.rampa(grano,.42 if VI else .46,.58 if VI else .62),.88 if VI else .80),roca,(.042,.062,.018))
-if VI: roca=T.mix(.45,roca,T.mix(1.,roca,(.62,.66,.70),'MULTIPLY'))
+hierba=T.mix(T.rampa(grano,.35,.68),(.022,.036,.013),(.050,.078,.024) if VI else (.085,.092,.040)); hierba=T.mix(.45,hierba,T.foto(P,'aerial_grass_rock',46),'OVERLAY'); 
+roca=T.mix(.80,(.20,.175,.15),T.mix(1.,T.foto(P,'marble_cliff_03',95),(.90,.86,.80),'MULTIPLY')); roca=T.mix(T.mat('MULTIPLY',T.rampa(grano,.42 if VI else .46,.58 if VI else .62),.88 if VI else .80),roca,(.026,.050,.014))
+if VI: hs_=T.n('ShaderNodeHueSaturation'); hs_.inputs['Saturation'].default_value=.42; hs_.inputs['Value'].default_value=.86; T.c(roca,hs_.inputs['Color']); roca=T.mix(.9,roca,T.mix(1.,hs_.outputs[0],(.86,.88,.90),'MULTIPLY'))
 rojo=T.mix(1.,T.foto(P,'rock_face_03',80),(.80,.43,.33),'MULTIPLY'); arena=T.mix(1.,T.foto(P,'aerial_sand',70),(.98,.66,.43),'MULTIPLY'); arena=T.mix(T.rampa(grano,.55,.75),arena,(.30,.13,.055))
 pend=T.mat('ADD',nz,T.mat('MULTIPLY',T.mat('SUBTRACT',fino,.5),.35)); llano=T.rampa(pend,.66,.84)
 base=T.mix(llano,roca,hierba); base=T.mix(z2[0],base,T.mix(.5,(.24,.185,.12),T.foto(P,'aerial_rocks_02',30)))          # sendas y suelos pisados
@@ -99,7 +99,7 @@ prl=LAGO-h; charco('lago',(D['lag']<175)&(prl>-3),np.full((H,W),LAGO),M_rio,ss(1
 gy_,gx_=np.gradient(D['riz']); charco('rio',(D['rio']>.25)&(D['riz']>70)&(yy>520),D['riz']-.6,M_rio,np.full((H,W),.7),ss(.18,.8,np.hypot(gx_,gy_)*1.))
 # cascadas: láminas que siguen la pared hacia abajo
 C=N('cascada'); uv=C.n('ShaderNodeAttribute',attribute_name='orilla'); a=sep(C,uv.outputs['Color']); cv=C.n('ShaderNodeCombineXYZ'); C.c(C.mat('MULTIPLY',a[0],9.),cv.inputs[0]); C.c(C.mat('MULTIPLY',a[1],1.1),cv.inputs[1]); C.c(a[2],cv.inputs[2])
-al=C.rampa(C.mat('ADD',C.ruido(cv.outputs[0],1.9,7.,.7),C.mat('MULTIPLY',C.mat('SUBTRACT',1.,C.mat('ABSOLUTE',C.mat('SUBTRACT',C.mat('MULTIPLY',a[0],2.),1.))),.34)),.46,.72)
+al=C.rampa(C.mat('ADD',C.ruido(cv.outputs[0],1.9,7.,.7),C.mat('MULTIPLY',C.mat('SUBTRACT',1.,C.mat('ABSOLUTE',C.mat('SUBTRACT',C.mat('MULTIPLY',a[0],2.),1.))),.34)),.50 if VI else .46,.80 if VI else .72)
 bs=C.n('ShaderNodeBsdfDiffuse'); bs.inputs[0].default_value=(.88,.94,.97,1); em=C.n('ShaderNodeEmission'); em.inputs[0].default_value=(.70,.84,.95,1); em.inputs[1].default_value=.30; ad=C.n('ShaderNodeAddShader'); C.c(bs.outputs[0],ad.inputs[0]); C.c(em.outputs[0],ad.inputs[1]); tr=C.n('ShaderNodeBsdfTransparent'); mx=C.n('ShaderNodeMixShader'); C.c(al,mx.inputs[0]); C.c(tr.outputs[0],mx.inputs[1]); C.c(ad.outputs[0],mx.inputs[2]); C.c(mx.outputs[0],C.o.inputs[0])
 hs=nd.gaussian_filter(h,5); GY,GX=np.gradient(hs); CV,CF,CC=[],[],[]; nc=0; PIES=[]
 def cascada(x,y,w,cae=None):
@@ -126,7 +126,12 @@ rc=np.random.default_rng(12)
 for a in np.linspace(2.5,5.4,30):
     for rr in (96,150,215,285,345):
         if rc.random()<(.55 if VI else .30): cascada(1000+np.cos(a)*rr,985+np.sin(a)*rr*.93,rc.uniform(5,12))
-malla('cascadas',CV,np.concatenate(CF),C.m,True,{'orilla':CC}); np.save('pies.npy',np.array(PIES)); print('cascadas',len(PIES))
+if VI:                                                     # las que se ven de frente desde el mirador
+    for a in np.linspace(3.55,4.85,24):
+        for rr in (80,118,160,205,250,300,350):
+            if rc.random()<.42: cascada(1000+np.cos(a)*rr,985+np.sin(a)*rr*.93,rc.uniform(6,14))
+malla('cascadas',CV,np.concatenate(CF),C.m,True,{'orilla':CC}); np.save('pies.npy',np.array(PIES)); np.savez('caidas.npz',v=np.array(CV,'f4'),f=np.concatenate(CF),c=np.array(CC,'f4')); print('cascadas',len(PIES))
+if 'solo_agua' in A: sys.exit()
 # ---------------------------------------------------------------- lo construido
 O=Obra(11); R=O.r
 def suelto(cx,cy,r0,r1,n,a=(8,17),hh=(9,36),ang=None):
@@ -199,7 +204,7 @@ ce=(1275,1325,118); O.aro(ce,128,8.5,10,((.94,-.34,0),(0,0,1)),-.25,np.pi*1.02,7
 for i in range(14): a=i/13*np.pi; O.caja((ce[0]+np.cos(a)*.94*128,ce[1]-np.cos(a)*.34*128,ce[2]+np.sin(a)*128),(20,26,7),-.34)
 M=N('obra'); g=M.n('ShaderNodeNewGeometry'); P=g.outputs['Position']; nz=M.n('ShaderNodeSeparateXYZ'); M.c(g.outputs['Normal'],nz.inputs[0]); gr=M.ruido(P,.13,8.,.7); pz=M.n('ShaderNodeSeparateXYZ'); M.c(P,pz.inputs[0])
 pie=M.mix(.72,(.40,.335,.255),M.mix(1.,M.foto(P,'white_sandstone_blocks_02',16),(1.0,.86,.68),'MULTIPLY')); pie=M.mix(M.rampa(gr,.44,.72),pie,(.155,.125,.092)); mus=M.mat('MULTIPLY',M.rampa(nz.outputs[2],.2,.8),M.rampa(gr,.44,.58)); mus=M.mat('MAXIMUM',mus,M.mat('MULTIPLY',M.rampa(M.ruido(P,.06,7.,.72),.55,.63),.85)); des=M.rampa(pz.outputs[0],1290.,1370.)
-pie=M.mix(.5 if VI else 0.,pie,M.mix(1.,pie,(.60,.64,.68),'MULTIPLY')); pie=M.mix(M.mat('MULTIPLY',mus,M.mat('SUBTRACT',1.,des)),pie,(.050,.075,.020)); pie=M.mix(M.mat('MULTIPLY',des,.5),pie,(.42,.22,.12)); piel(M,pie,.9,gr,.7,.9)
+pie=M.mix(.9 if VI else 0.,pie,M.mix(1.,pie,(.56,.64,.76),'MULTIPLY')); pie=M.mix(M.mat('MULTIPLY',mus,M.mat('SUBTRACT',1.,des)),pie,(.028,.054,.015) if VI else (.050,.075,.020)); pie=M.mix(M.mat('MULTIPLY',des,.5),pie,(.42,.22,.12)); piel(M,pie,.9,gr,.7,.9)
 v,f=O.datos(); malla('obra',v,f,M.m); print('obra',len(f),time.time()-t0)
 # ---------------------------------------------------------------- bosque
 def blob(sem,n=3):
@@ -225,12 +230,14 @@ if VI:
         col.objects.link(o)
 n=int(A.get('arb',210000 if VI else 150000)); px=rg.uniform(4,W-5,n*6); py=rg.uniform(4,H-5,n*6); I=(py.astype(int),px.astype(int)); pen=np.hypot(GX,GY)
 den=ss(.43,.60,D['hum'])*.95+.10; oc=np.zeros((H,W),bool); ob=np.concatenate(O.v); q=(ob[:,0]>0)&(ob[:,0]<W-1)&(ob[:,1]>0)&(ob[:,1]<H-1); oc[ob[q,1].astype(int),ob[q,0].astype(int)]=True; oc=nd.binary_dilation(oc,iterations=3)
-ok=(h[I]>24)&(pen[I]<1.05)&(D['mr'][I]<.16)&(D['md'][I]<.25)&(D['rio'][I]<.1)&(sen[I]<.3)&~oc[I]&~((D['lag'][I]<150)&(h[I]<LAGO+2))&(rg.random(n*6)<den[I]*(1-pis[I]*.9)); px,py=px[ok][:n],py[ok][:n]; pz=h[py.astype(int),px.astype(int)]
+ok=(h[I]>24)&(pen[I]<(2.2 if VI else 1.05))&(D['mr'][I]<.16)&(D['md'][I]<.25)&(D['rio'][I]<.1)&(sen[I]<.3)&~oc[I]&~((D['lag'][I]<150)&(h[I]<LAGO+2))&(rg.random(n*6)<den[I]*(1-pis[I]*.9)); px,py=px[ok][:n],py[ok][:n]; pz=h[py.astype(int),px.astype(int)]
 if VI:
     ov,of=O.datos(); tr_=ov[of[:,[0,1,2]]]; nn_=np.cross(tr_[:,1]-tr_[:,0],ov[of[:,3]]-tr_[:,0]); ar=np.linalg.norm(nn_,axis=1); arr=(nn_[:,2]>.8*ar)&(ar>6)
-    fa=np.flatnonzero(arr); fa=rg.choice(fa,min(int(A.get('matas',170000)),len(fa)*3),p=ar[fa]/ar[fa].sum()); u_,v_=rg.random(len(fa)),rg.random(len(fa)); Q=ov[of[fa]]; pq=Q[:,0]+(Q[:,1]-Q[:,0])*u_[:,None]+(Q[:,3]-Q[:,0])*v_[:,None]
+    fa=np.flatnonzero(arr); fa=rg.choice(fa,int(A.get('matas',170000)),p=ar[fa]/ar[fa].sum()); u_,v_=rg.random(len(fa)),rg.random(len(fa)); Q=ov[of[fa]]; pq=Q[:,0]+(Q[:,1]-Q[:,0])*u_[:,None]+(Q[:,3]-Q[:,0])*v_[:,None]
     px=np.concatenate([px,pq[:,0]]); py=np.concatenate([py,pq[:,1]]); pz=np.concatenate([pz,pq[:,2]+.5]); print('matas',len(fa))
-m=bpy.data.meshes.new('pts'); m.vertices.add(len(px)); m.vertices.foreach_set('co',np.stack([px,py,pz-.6],1).astype('f4').ravel()); es=m.attributes.new('es','FLOAT','POINT'); es.data.foreach_set('value',(rg.lognormal(.93,.34,len(px))*(np.r_[np.ones(len(px)-len(fa)),np.full(len(fa),.42)] if VI else 1.)).astype('f4')); bo=bpy.data.objects.new('bosque',m); sc.collection.objects.link(bo)
+if VI:
+    ojo_=[float(q) for q in A['vistas'].split(';')[0].split(',')]; le=np.hypot(px-ojo_[0],py-ojo_[1])>42; fa=fa[le[len(px)-len(fa):]]; px,py,pz=px[le],py[le],pz[le]
+m=bpy.data.meshes.new('pts'); m.vertices.add(len(px)); m.vertices.foreach_set('co',np.stack([px,py,pz-.6],1).astype('f4').ravel()); es=m.attributes.new('es','FLOAT','POINT'); es.data.foreach_set('value',(rg.lognormal(1.05,.38,len(px))*(np.r_[np.ones(len(px)-len(fa)),np.full(len(fa),.42)] if VI else 1.)).astype('f4')); bo=bpy.data.objects.new('bosque',m); sc.collection.objects.link(bo)
 gn=bpy.data.node_groups.new('siembra','GeometryNodeTree'); gn.interface.new_socket('G',in_out='INPUT',socket_type='NodeSocketGeometry'); gn.interface.new_socket('G',in_out='OUTPUT',socket_type='NodeSocketGeometry'); nn=gn.nodes; gi=nn.new('NodeGroupInput'); go=nn.new('NodeGroupOutput'); ip=nn.new('GeometryNodeInstanceOnPoints'); ci=nn.new('GeometryNodeCollectionInfo'); ci.inputs[0].default_value=col; ci.inputs['Separate Children'].default_value=True; ci.inputs['Reset Children'].default_value=True; na=nn.new('GeometryNodeInputNamedAttribute'); na.data_type='FLOAT'; na.inputs[0].default_value='es'; rv=nn.new('FunctionNodeRandomValue'); rv.data_type='FLOAT_VECTOR'; rv.inputs[1].default_value=(0.12 if VI else 0,0.12 if VI else 0,6.28)
 lk=gn.links.new; lk(gi.outputs[0],ip.inputs['Points']); lk(ci.outputs[0],ip.inputs['Instance']); ip.inputs['Pick Instance'].default_value=True; lk(na.outputs[0],ip.inputs['Scale']); lk(rv.outputs[0],ip.inputs['Rotation']); lk(ip.outputs[0],go.inputs[0]); bo.modifiers.new('s','NODES').node_group=gn; print('árboles',len(px),time.time()-t0)
 # rocas que flotan junto al aro, farallones en el mar y los cristales de las Cuevas
@@ -275,7 +282,11 @@ if 'vistas' in A:
     lado=float(A.get('lado',88)); ele=math.radians(float(A.get('ele',24)))
     for i,l in enumerate(A['vistas'].split(';')):
         x,y,al,tx,ty,tz=[float(q) for q in l.split(',')]; va=math.atan2(ty-y,tx-x); sa_=va-math.radians(lado); ds=Vector((math.cos(sa_)*math.cos(ele),math.sin(sa_)*math.cos(ele),math.sin(ele)))
-        mp.inputs['Rotation'].default_value=(0,0,va+math.radians(131.4-float(A.get('nubes',54)))); so.rotation_euler=ds.to_track_quat('Z','Y').to_euler(); sol.energy=float(A.get('sol',5.5)); sol.color=(1.,.76,.52); cam.lens=float(A.get('lente',24)); zz=max(zt(x,y),2)+al; co.location=(x,y,zz); co.rotation_euler=(Vector((tx,ty,tz))-co.location).to_track_quat('-Z','Y').to_euler(); cam.clip_start=.3
-        sc.render.filepath=__import__('os').path.abspath(f'{OUT}{i}.exr'); bpy.context.view_layer.update(); json.dump({'m':[list(r) for r in co.matrix_world],'lens':cam.lens,'sw':cam.sensor_width,'sol':list(ds)},open(f'cam_{OUT}{i}.json','w')); bpy.ops.render.render(write_still=True); print('VISTA',i,zz,time.time()-t0)
+        mp.inputs['Rotation'].default_value=(0,0,va+math.radians(131.4-float(A.get('nubes',54)))); so.rotation_euler=ds.to_track_quat('Z','Y').to_euler(); sol.energy=float(A.get('sol',5.5)); sol.color=(1.,.86,.70); cam.lens=float(A.get('lente',24)); zz=max(zt(x,y),2)+al; co.location=(x,y,zz); co.rotation_euler=(Vector((tx,ty,tz))-co.location).to_track_quat('-Z','Y').to_euler(); cam.clip_start=.3
+        PN=None
+        if 'pan' in A:                                  # trozo de esfera: lon0,lon1,lat0,lat1 en grados, mirando al horizonte
+            PN=[math.radians(float(q)) for q in A['pan'].split(',')]; cam.type='PANO'; cam.panorama_type='EQUIRECTANGULAR'; cam.longitude_min,cam.longitude_max,cam.latitude_min,cam.latitude_max=PN
+            co.rotation_euler=(math.pi/2,0,va-math.pi/2); sc.render.resolution_y=int(round(RX*(PN[3]-PN[2])/(PN[1]-PN[0])))
+        sc.render.filepath=__import__('os').path.abspath(f'{OUT}{i}.exr'); bpy.context.view_layer.update(); json.dump({'m':[list(r) for r in co.matrix_world],'lens':cam.lens,'sw':cam.sensor_width,'sol':list(ds),'pan':PN},open(f'cam_{OUT}{i}.json','w')); bpy.ops.render.render(write_still=True); print('VISTA',i,zz,time.time()-t0)
     sys.exit()
 print('a render',time.time()-t0); bpy.ops.render.render(write_still=True); print('LISTO',time.time()-t0)
