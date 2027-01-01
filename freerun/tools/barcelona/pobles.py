@@ -68,6 +68,7 @@ def fachada(A, v, a, b, u, n, L, y0, yb, top, col, mat, libre, tienda=False):
         """Toldo de brazos: cofre arriba, lona, barra de carga, faldón que cuelga y los dos brazos."""
         Q(s, yy, d, w, hh, 'tela', c_, inc); f = d+inc; yf = yy-hh/2; Q(s, yf-.12, f, w, .24, 'tela', tuple(q*.9 for q in c_)); C(s, yf, f, (w+.04, .05, .05), 'pintada', (.9, .9, .88)); C(s, yy+hh/2+.05, d+.05, (w+.08, .13, .13), 'pintada', (.9, .9, .88))
         for q in (-w*.42, w*.42): C(s+q, yf+.03, d+inc/2, (.035, .035, inc), 'pintada', (.9, .9, .88), niv='fino')
+    Q.toldo = toldo
     ks = [k for k in range(max(1, math.ceil((yb-y+.3)/P)), 40) if y+k*P+2.6 < top+.2]; est['fachadas de '+CAR+': '+tp] += 1; bajo = yb-y0 < .8 and top-y0 > 2.4
     pers = [(.86,.85,.82),(.44,.30,.20),(.72,.70,.64),(.30,.38,.30)][h % 4]; per = [(.36,.55,.45),(.66,.42,.26),(.46,.58,.62),(.72,.52,.32),(.80,.78,.72)][v[7] % 5]
     def ventana(s, yv, w, hv, caida):
@@ -166,7 +167,7 @@ def _segun_ficha(A, v, f, C, Q, ventana, reja, y, y0, yb, top, L, ks, bajo, libr
         if van == 'C' and libre > 2.4 and L > 3.2 and alto_ok:
             C(L/2, yk, d/2, (L-.12, .18, d), c_=ac, ch=True); ante(L/2, yk, L-.2, d-.05); nb = max(1, round(L/3.9))
             for i in range(nb):
-                s = L*(i+.5)/nb; ventana(s, yk+.10, 2.3, 2.2, rn.choice((0, 0, .25, .5))); (toldo(s, yk+2.35, .16, 3.0, .9, f['tol'], d*.95) if f.get('tol') and rn.random() < .38 else None)
+                s = L*(i+.5)/nb; ventana(s, yk+.10, 2.3, 2.2, rn.choice((0, 0, .25, .5))); (Q.toldo(s, yk+2.35, .16, 3.0, .9, f['tol'], d*.95) if f.get('tol') and rn.random() < .38 else None)
                 if i: C(L*i/nb, yk+1.45, d/2-.03, (.12, 2.75, d-.1), 'revoco', cl, ch=True)
             est['balcones'] += 1; continue
         p = _reparte('V' if van == 'C' else van, L, 3.1); w = L/len(p)

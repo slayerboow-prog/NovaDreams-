@@ -1054,6 +1054,13 @@ for e in E:
                         if pil and k_ % 2 == 0: caja('real', 'detalle', 'revoco', (A1[0], y+(hv+.15)/2, A1[1]), (.42, hv+.15, .42), u_, (.80,.76,.68), True)
                         else: caja('real', 'detalle', 'hierro', (A1[0], y+hv/2, A1[1]), (.06, hv, .06), u_, (.7,.7,.7), False)
                     cuenta['tramos de '+ba] += 1; continue
+                if ba == 'wall' and CAR == 'costa' and not t.get('height'):      # linde de chalé o patio: murete encalado y reja encima (el sitio es real; el alto y el tipo, los habituales de allí)
+                    u_ = (b-a)/L; n_ = np.array([u_[1], -u_[0]]); c_ = ((.95,.94,.90),(.95,.94,.90),(.93,.88,.76),(.90,.80,.62),(.88,.72,.60))[e['id'] % 5]
+                    for k_ in range(q_ := max(1, round(L/6.0))):
+                        A1, B1 = a+(b-a)*k_/q_, a+(b-a)*(k_+1)/q_; m_ = (A1+B1)/2; y = float(suelo(*m_)); l_ = L/q_
+                        caja('real', 'detalle', 'revoco', (m_[0], y+.40, m_[1]), (l_, 1.10, .20), u_, c_, True); caja('real', 'detalle', 'piedra', (m_[0], y+.98, m_[1]), (l_, .06, .28), u_, (1,1,1), False)
+                        cuadro('estimado', 'detalleuv', 'valla', (m_[0], y+1.36, m_[1]), l_, .70, u_, n_, (.14,.15,.16)); COL[sec(*m_)]['cajas'].append(['real']+[round(float(w_), 3) for w_ in (m_[0], y+1.36, m_[1], l_, .70, .08, math.atan2(-u_[1], u_[0]))])
+                    cuenta['muretes con reja'] += 1; continue
                 m_ = (a+b)/2; y = float(suelo(*m_)); caja('real', 'detalle', 'mamposteria' if hh > 1.2 else 'piedra' if w > .1 else 'hierro', (m_[0], y+hh/2-.2, m_[1]), (L, hh+.4, w), (b-a)/L, (1,1,1), True); cuenta['tramos de '+ba] += 1
 arb = 0; ARB = []
 for e in E:
