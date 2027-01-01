@@ -1932,7 +1932,11 @@ func _brazos_corre() -> void:
 				var lt := th.cross(Vector3.UP) * (1.0 if sd == "r" else -1.0)
 				var uc := (-th + Vector3.UP * 0.38 + lt * 0.14).normalized()
 				u = u.normalized().slerp((lp * 0.85 + at * 0.60 + Vector3.UP * lerpf(0.45, 0.10, braceo_dobla)).normalized().slerp(uc, smoothstep(0.0, 0.35, braceo_dobla)), braceo_abre)
+				# de alto a recogido baja en arco por fuera del costado: por el camino recto el codo iba a la cabeza y la mano cruzaba el tronco
+				var arco := sin(PI * smoothstep(0.0, 0.6, braceo_dobla))
+				u = (u.normalized() + (lt * 1.05 - th * 1.00 - Vector3.UP * 0.10) * arco * braceo_abre).normalized()
 				f = f.normalized().slerp((lp * 0.45 + at * 0.75 + Vector3.UP * 0.35).normalized().slerp((lt * 0.05 + th * 0.38 - Vector3.UP).normalized(), smoothstep(0.0, 0.6, braceo_dobla)), braceo_abre)
+				f = (f.normalized() + (lt * 1.70 - Vector3.UP * 0.55) * arco * braceo_abre).normalized()
 		else:
 			_gira_hueso("clavicle_" + sd, Quaternion(Vector3.UP, (-0.40 if sd == "l" else 0.40) * x * w))      # el hombro acompaña hacia delante
 			var br := _a_la_frente(sd, fr, la)

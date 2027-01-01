@@ -159,16 +159,16 @@ func _pies_derrape(rig: BodyRig, p: Pivote, t: float) -> void:
 			clava = smoothstep(0.0, 0.5, u)
 		if t > p.ts:
 			if s == de:
-				emp = maxf(emp, smoothstep(p.ts + 0.04, p.dur - 0.12, t))
-				var va := smoothstep(p.dur - 0.13, p.dur, t)          # estirado del todo, despega: el cuerpo ya se ha ido
+				emp = maxf(emp, smoothstep(p.ts + 0.02, p.dur - 0.19, t))
+				var va := smoothstep(p.dur - 0.20, p.dur, t)          # estirado del todo, despega: el cuerpo ya se ha ido
 				if va > 0.0:
-					q = q.lerp(p.sitio(t) - p.d1 * 0.62 + la * 0.10, va)
-					y = 0.17 * va
+					q = q.lerp(p.sitio(t) - p.d1 * 0.36 + la * 0.10, va)
+					y = 0.27 * va
 					clava = 1.0 - va
 					pisa = false
 			else:
 				var u := clampf((t - p.ts) / (p.dur - 0.03 - p.ts), 0.0, 1.0)
-				var pone := p.sitio(p.dur - 0.03) + p.d1 * 0.08 + la * 0.10
+				var pone := p.sitio(p.dur - 0.03) + p.d1 * 0.20 + la * 0.10
 				q = q.lerp(pone, lerpf(u, smoothstep(0.0, 1.0, u), 0.6))
 				q += la * 0.24 * sin(PI * u)                       # pasa rasante y por fuera: la cadera va tan baja que por debajo no cabe
 				y = 0.17 * sin(PI * pow(u, 0.85))
@@ -300,5 +300,5 @@ func entrega(rig: BodyRig, p: Pivote) -> void:
 		rig._pisa[s] = {"d": ((ult[s].p as Vector3) - cad).dot(fw), "w": 1.0, "on": s == de and p.fin_n == p.n, "p": ult[s].p, "t": p.solape if s == de else 0.0, "malla": s == de, "alto": 0.0 if s == de else maxf((ult[s].p as Vector3).y, 0.0)}
 	rig._pisa_ult = de
 	var hace := 0.03 if p.derrape else p.solape      # lo que lleva pisando `de`: el siguiente en pisar es el otro
-	rig._fase_en(fu, maxf(1.0 / rig.cadence(maxf(rig.player.speed(), 3.0)) - hace, 0.06) + (0.03 if p.derrape else 0.07))      # (_fase_en cuenta hasta tener el cuerpo encima del pie)
+	rig._fase_en(fu, maxf(1.0 / rig.cadence(maxf(rig.player.speed(), 3.0)) - hace, 0.06) + (-0.02 if p.derrape else 0.07))      # (_fase_en cuenta hasta tener el cuerpo encima del pie)
 	rig._tronco_m = lerpf(9.0, 0.0, p.k)

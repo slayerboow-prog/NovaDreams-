@@ -69,6 +69,8 @@ var _suelta := PackedFloat32Array()      # 0-1 por punto del bajo
 var _vp0 := PackedVector3Array()
 var _tira := 0.0             # 0-1, cuánto tira ese aire
 var posa := 0.0              # 0-1: pose sostenida con el pecho sobre el muslo: sin brisa, y el faldón de delante queda doblado dentro del pliegue
+var _baja: Array[Vector3] = []
+var _baja_t := 0.0
 var rafaga := 0.0            # 0-1: la onda del pisotón: aire de abajo arriba que infla el bajo
 var sujeta := 0.0            # 0-1: cambio de dirección violento: el bajo ondea pero no se da la vuelta ni enseña el forro
 var suelo := -INF           # altura del suelo (mundo) cuando está rodando, sentado o tendido: la tela se posa en él
@@ -231,7 +233,7 @@ func _process_modification() -> void:
 			var v := _v[i].lerp(vm.lerp(vpel[i - 8], su) if su > 0.0 else vm, roce) * aire
 			v += (g + brisa(_hora, float(i % 8) * 0.8) * (0.9 if i < 8 else 1.8) * (1.0 - posa) / esc + (meta - _p[i]) * (FORMA * (1.0 - 0.7 * su) if i < 16 else FORMA_MANGA)) * h
 			if rafaga > 0.0 and i < 16:
-				v += (Vector3.UP * 120.0 + nor[i] * 38.0) * rafaga * (0.22 if i < 8 else 1.0) * (1.0 + 0.5 * sin(_hora * 23.0 + float(i % 8) * 1.7)) / esc * h
+				v += (Vector3.UP * 165.0 + nor[i] * 42.0) * rafaga * (0.75 if i < 8 else 1.0) * (1.0 + 0.5 * sin(_hora * 23.0 + float(i % 8) * 1.7)) / esc * h
 			if _tira > 0.0:
 				# El aire aplasta la tela contra el lado que da la cara y la hincha y la hace ondear por detrás y por los costados;
 				# las ondas bajan del pecho al bajo, y cada tira va a su aire
@@ -275,7 +277,7 @@ func _process_modification() -> void:
 				var piso := _t[i] - (_t[i] - viejo[i]) * (1.0 - u)
 				var d := _p[i] - piso
 				var f := d.dot(nor[i])
-				_p[i] = piso + nor[i] * clampf(f, 0.0, (SUELTA * (_suelta[i - 8] if i > 7 else 0.5 * _suelta[i]) * maxf(nor[i].dot(pel.basis.y.normalized()), 0.0) + rafaga * (0.03 + 0.20 * a) + VUELO[a] * (0.55 * (1.0 - 0.75 * cuc) if TIRA[i % 8] == 1 or TIRA[i % 8] == 2 else 1.0) + VUELO_AIRE[a] * _tira * clampf(nor[i].dot(viento), 0.0, 1.0))) + (d - nor[i] * f).limit_length(RESBALA[a] + rafaga * (0.02 + 0.22 * a) + SUELTA * (_suelta[i - 8] if i > 7 else 0.0) * (1.0 - 0.65 * cuc))
+				_p[i] = piso + nor[i] * clampf(f, 0.0, (SUELTA * (_suelta[i - 8] if i > 7 else 0.5 * _suelta[i]) * maxf(nor[i].dot(pel.basis.y.normalized()), 0.0) + rafaga * (0.03 + 0.20 * a) + VUELO[a] * (0.55 * (1.0 - 0.75 * cuc) if TIRA[i % 8] == 1 or TIRA[i % 8] == 2 else 1.0) + VUELO_AIRE[a] * _tira * clampf(nor[i].dot(viento), 0.0, 1.0))) + (d - nor[i] * f).limit_length(RESBALA[a] + rafaga * rafaga * (0.15 + 0.30 * a) + SUELTA * (_suelta[i - 8] if i > 7 else 0.0) * (1.0 - 0.65 * cuc))
 				if _p[i].y < y_suelo:
 					# el cuerpo está encima: la tela se recoge sobre él hacia la cintura (no asoma por detrás)
 					var c := anc[i % 8]
@@ -312,10 +314,10 @@ func _process_modification() -> void:
 	if sujeta > 0.0:
 		for k in 8:
 			var m1: Transform3D = T.thigh_l if IZQ[k] else T.thigh_r
-			var tope := 0.45 if TIRA[k] >= 3 else 0.75
-			tope = lerpf(tope, 2.05, rafaga)      # por delante, con el tronco tumbado, colgaba en pico
+			var tope := 0.35 if TIRA[k] >= 3 else 0.55
+			tope = lerpf(tope, 2.45, rafaga * rafaga)      # por delante, con el tronco tumbado, colgaba en pico
 			var c0 := (pel * _r1[k] - pel * _r0[k]).normalized()
-			_p[k] = anc[k] + _no_vuelve(_p[k] - anc[k], c0, minf(tope, lerpf(0.6, 0.85, rafaga)), LARGO_A * 0.8)
+			_p[k] = anc[k] + _no_vuelve(_p[k] - anc[k], c0, minf(tope, lerpf(0.6, 1.5, rafaga * rafaga)), LARGO_A * 0.8)
 			var cae := (pel * _r2[k] - pel * _r1[k]).normalized().slerp((m1 * _r2[k] - m1 * _r1[k]).normalized(), 0.2 if TIRA[k] == 1 or TIRA[k] == 2 else 0.5)
 			_p[8 + k] = _p[k] + _no_vuelve(_p[8 + k] - _p[k], cae, tope, LARGO_B * 0.85)
 		var q := _p.duplicate()      # el bajo es una sola costura: se mueve en onda, no en picos sueltos
@@ -323,6 +325,17 @@ func _process_modification() -> void:
 			var ve := ((q[8 + (k + 1) % 8] - q[(k + 1) % 8]) + (q[8 + (k + 7) % 8] - q[(k + 7) % 8])) * 0.5
 			var vo := ((_t[8 + (k + 1) % 8] - _t[(k + 1) % 8]) + (_t[8 + (k + 7) % 8] - _t[(k + 7) % 8])) * 0.5
 			_p[8 + k] += (ve - vo - (q[8 + k] - q[k] - _t[8 + k] + _t[k])) * 0.45 * sujeta
+		# después de la onda baja como un paracaídas: de la cintura al muslo en un fotograma parecía un corte
+		for k in 8:
+			var cu := (_p[8 + k] - _p[k]).normalized()
+			if _baja.size() == 8 and _baja_t > 0.0:
+				var cb := (pel.basis.orthonormalized() * (_baja[k] as Vector3)).normalized()
+				var gi := cb.angle_to(cu)
+				if gi > 7.0 * dt and gi < 3.0 and cu.dot(pel.basis.y) < cb.dot(pel.basis.y): _p[8 + k] = _p[k] + cb.slerp(cu, 7.0 * dt / gi) * _p[8 + k].distance_to(_p[k])
+		if rafaga > 0.02: _baja_t = 0.25
+	_baja_t = maxf(_baja_t - dt, 0.0)
+	_baja.resize(8)
+	for k in 8: _baja[k] = pel.basis.orthonormalized().inverse() * (_p[8 + k] - _p[k]).normalized()
 	_avisa_muslos(sk)
 	# huesos
 	var inv := W.affine_inverse()

@@ -19,7 +19,7 @@ grupo = lambda *p: {g.index for g in ob.vertex_groups if g.name.split('_')[0] in
 peso = lambda v, G: sum(w for g, w in v[dl].items() if g in G)
 mano = grupo('hand', 'thumb', 'index', 'middle', 'ring', 'pinky', 'lowerarm'); cab_ = grupo('head')
 bra = grupo('upperarm')
-fu = [v for v in bm.verts if gi not in v[dl] or peso(v, mano) > .12 or peso(v, cab_) > .05 or v.co.z > cue + .02]
+fu = [v for v in bm.verts if gi not in v[dl] or peso(v, mano) > .30 or peso(v, cab_) > .05 or v.co.z > cue + .055]
 bmesh.ops.delete(bm, geom=fu, context='VERTS')
 # solo la pieza del tronco (fuera restos sueltos)
 bm.verts.ensure_lookup_table(); se = min(bm.verts, key=lambda v: (v.co - mw @ rig.data.bones['spine_02'].head_local).length); vi = {se}; pi = [se]
@@ -33,7 +33,7 @@ for g in ob.vertex_groups: o.vertex_groups.new(name=g.name)
 s = o.modifiers.new('s', 'SUBSURF'); s.levels = 1; s.boundary_smooth = 'PRESERVE_CORNERS'; s.uv_smooth = 'NONE'
 bpy.context.view_layer.update(); ev = o.evaluated_get(bpy.context.evaluated_depsgraph_get()); m = bpy.data.meshes.new_from_object(ev)
 # cortes limpios para el bóxer: cintura y pernera a una altura exacta
-CIN, PER = cad + .050, cad - .225
+CIN, PER = cad + .050, cad - .290
 bm = bmesh.new(); bm.from_mesh(m)
 for zc in (CIN, PER, CIN - .030, PER + .012, CIN + .012, CIN - .052): bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=.0004, plane_co=(0, 0, zc), plane_no=(0, 0, 1))
 bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4]); m2 = bpy.data.meshes.new('m2'); bm.to_mesh(m2); m = m2
@@ -69,8 +69,8 @@ cor = [.08, .40, .72]; sur = sum(ga(u - c - izq + .07 * (ax / an) ** 2, .045) fo
 d += .0068 * dentro * (1 - ga(ax / an - .0, .16)) * np.sqrt(np.clip(1 - (np.clip(ax / an - .5, -1, 1) / .62) ** 2, 0, 1))
 d -= .0074 * dentro * sur * ss(.10, .3, ax / an)
 blq = np.cos(np.clip((ax / an - .5) / .5, -1, 1) * math.pi / 2); d += .0024 * dentro * blq * (1 - np.clip(sur, 0, 1))
-alba = ga(ax, .0070) * del_ * ss(-.55, -.1, u) * ss(1.15, 1.0, u); d -= .0026 * alba
-semi = ga(ax / an - 1.10, .22) * del_ * ss(-.9, -.3, u) * ss(1.12, .9, u); d -= .0050 * semi
+alba = ga(ax, .0070) * del_ * ss(-.55, -.1, u) * ss(1.15, 1.0, u); d -= .0013 * alba; d += .0034 * ga(ax, .010) * del_ * ss(yx - .05, yx, y)
+semi = ga(ax / an - 1.10, .22) * del_ * ss(-.9, -.3, u) * ss(1.12, .9, u); d -= .0038 * semi
 # la V de la ingle
 yv = cad + .005 + (ax - .035) * .95; ve = ga(y - yv, .011) * ss(.03, .055, ax) * ss(.150, .115, ax) * np.clip(del_ + .5 * lad, 0, 1); d -= .0036 * ve
 d += .0045 * ga(y - yv - .034, .024) * ss(.05, .09, ax) * np.clip(del_ + lad, 0, 1) * ss(.9, .2, u)      # oblicuo externo, por encima
@@ -84,6 +84,7 @@ es = ss(1.35, .7, u); d -= .0036 * ga(ax, .013) * esp * ss(1.9, 1.5, u); d += .0
 d -= .0024 * ga(ax - .074, .014) * esp * es * ss(-.8, -.2, u)
 for lx in (-1, 1): d -= .0030 * ga(np.hypot(x - lx * .030, y - (cad + .045)), .011) * esp      # hoyuelos
 d += .0045 * ga(ax - .125, .030) * esp * ss(.2, .9, u)      # dorsal
+d += .0032 * ga(ax / an - 1.55, .34) * np.clip(del_ + lad, 0, 1) * ss(-.5, 0, u) * ss(1.0, .6, u) * (1 + .5 * np.cos((y + .7 * ax) / .034 * math.pi))      # oblicuos
 bor = tron
 P2 = P + N * (d * bor)[:, None]
 # suaviza una pizca los escalones
@@ -105,19 +106,25 @@ D = W @ DB
 from mathutils.bvhtree import BVHTree
 from mathutils import Vector
 P3 = P2 + suave(D, 4); N3 = normales(P3)
-arbol = BVHTree.FromPolygons([tuple(q) for q in PA], [tuple(map(int, t)) for t in IA]); fijo = np.zeros(len(P), bool); des = np.zeros(len(P))
-for vuelta in range(2):
+arbol = BVHTree.FromPolygons([tuple(q) for q in PA], [tuple(map(int, t)) for t in IA]); bz = ss(.25, .6, W[:, [i for i, q in enumerate(bn) if q.startswith(('upperarm', 'lowerarm'))]].sum(1)); fijo = np.zeros(len(P), bool); des = np.zeros(len(P))
+for vuelta in range(4):
     fijo[:] = False
-    for i in np.where(y > cad + .30)[0]:
+    for i in np.where((y > cad + .30) | (bz > .5))[0]:
         q, nq, _, dq = arbol.find_nearest(Vector(P3[i]), .045)
         if q is None or np.dot(np.array(nq), N3[i]) < .35: continue
         v = np.array(q) - P3[i]; h_ = float(v @ N3[i])
         if np.linalg.norm(v - h_ * N3[i]) < .006: fijo[i] = True; des[i] = h_
     for _ in range(160):      # el desnivel se reparte hacia el pecho y la espalda sin escalón
         l_ = suave(des, 1); des = np.where(fijo, des, l_)
-    P3 = P3 + N3 * (des * ss(cad + .18, cad + .36, y))[:, None]; N3 = normales(P3); des[:] = 0
+    P3 = P3 + N3 * (des * np.maximum(ss(cad + .18, cad + .36, y), bz))[:, None]; N3 = normales(P3); des[:] = 0
 print('casados con la piel del atleta: %d de %d' % (fijo.sum(), len(P)))
-P3 -= N3 * (.0011 * fijo)[:, None]
+# por encima del borde dentado de la piel de siempre y, cuatro centímetros más allá, por debajo de ella: el cruce de las dos no se ve
+_, mi_ = np.unique(np.round(PA, 5), axis=0, return_inverse=True); mi_ = mi_.ravel(); ar_ = np.sort(mi_[np.concatenate([IA[:, [0, 1]], IA[:, [1, 2]], IA[:, [2, 0]]])], 1); au, ac_ = np.unique(ar_, axis=0, return_counts=True)
+inv = np.zeros(mi_.max() + 1, int); inv[mi_] = np.arange(len(mi_)); bo = PA[inv[np.unique(au[ac_ == 1])]]; bo = bo[(bo[:, 1] > cad + .2) & ((np.abs(bo[:, 0]) > .2) | (bo[:, 1] < cue + .03))]
+bo = bo[~((np.abs(bo[:, 0]) > .30) & (bo[:, 1] < 1.45))]
+dB = np.full(len(P), 9.)
+for i in np.where(y > cad + .25)[0]: dB[i] = np.min(np.linalg.norm(bo - P3[i], axis=1))
+P3 += N3 * (fijo * (.0012 - .0062 * ss(.014, .040, dB)))[:, None]
 # en la unión, la misma luz que la piel de al lado: se copia su normal y se reparte hacia dentro
 f_ = np.cross(PA[IA[:, 1]] - PA[IA[:, 0]], PA[IA[:, 2]] - PA[IA[:, 0]]); _, mis = np.unique(np.round(PA, 5), axis=0, return_inverse=True); mis = mis.ravel(); na = np.zeros((mis.max() + 1, 3))
 for k in range(3): np.add.at(na, mis[IA[:, k]], f_)
@@ -136,7 +143,13 @@ PB += normales(PB) * (.0030 + .0016 * np.clip(ss(CIN - .031, CIN - .029, y) + ss
 arr = y[Q].mean(1) > cad - .08; piel_ = ~cara | (np.minimum(CIN - y[Q].max(1), y[Q].min(1) - PER) < .022)
 sup = [(P3, N3, piel_ & arr, som), (P3, N3, piel_ & ~arr, som), (PB, NB, cara, som * 0 + 1)]
 # cinturilla del pantalón
-bc = (y < CIN + .0126) & (y > CIN - .0526); PC = suave(PB if False else P3 + N3 * .0, 6); PC = PC + normales(PC) * (.0125 - .0035 * ss(CIN + .004, CIN + .0125, y))[:, None]; cc_ = bc[Q].all(1)
+bc = (y < CIN + .0126) & (y > CIN - .0526); cc_ = bc[Q].all(1); PC = P3.copy()
+qp = [q for m_ in J['meshes'] if m_['name'] == 'pantalon' for q in m_['primitives']][0]; PP_ = acc(qp['attributes']['POSITION']); zp = PP_[(PP_[:, 1] > cad - .01) & (PP_[:, 1] < cad + .06)]
+cz = float((zp[:, 2].max() + zp[:, 2].min()) / 2); tp = np.arctan2(zp[:, 0], zp[:, 2] - cz); rp = np.hypot(zp[:, 0], zp[:, 2] - cz); gr = np.linspace(-math.pi, math.pi, 73)[:-1]
+ri = np.array([rp[np.abs(np.angle(np.exp(1j * (tp - g_)))) < .16].max() for g_ in gr]); ker = np.exp(-(np.arange(-6, 7) / 2.6) ** 2); ker /= ker.sum(); ri = np.convolve(np.concatenate([ri[-6:], ri, ri[:6]]), ker, 'valid')
+tc = np.arctan2(PC[:, 0], PC[:, 2] - cz); rr = np.interp(tc, np.append(gr, math.pi), np.append(ri, ri[0])) + .003; rb = np.hypot(PC[:, 0], PC[:, 2] - cz); rr = np.maximum(rr, rb + .004)
+rr = rr + (rb + .005 - rr) * ss(.62, 1., (PC[:, 1] - (CIN - .0526)) / .065)      # arriba el elástico aprieta la cintura
+PC[:, 0] = np.sin(tc) * rr; PC[:, 2] = cz + np.cos(tc) * rr
 sup.append((PC, normales(PC), cc_, som * 0 + 1))
 # glb
 buf = bytearray(); G = {"asset": {"version": "2.0", "generator": "cuerpo_base.py"}, "scene": 0, "scenes": [dict(J['scenes'][0])], "nodes": [], "skins": [], "meshes": [{"name": q, "primitives": []} for q in ("tronco", "piernas", "boxer", "cintura")], "materials": [{"name": q} for q in ("cb_tronco", "cb_piernas", "cb_boxer", "cb_cintura")], "accessors": [], "bufferViews": []}

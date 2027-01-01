@@ -28,12 +28,12 @@ static func crear(s: Skeleton3D, piel: ShaderMaterial, capa: int) -> CuerpoBase:
 			var v: Variant = piel.get_shader_parameter(k)
 			if v != null: c.mat.set_shader_parameter(k, v)
 	var tela := StandardMaterial3D.new()
-	tela.albedo_color = Color(0.115, 0.12, 0.135)
+	tela.albedo_color = Color(0.20, 0.21, 0.235)
 	tela.roughness = 0.82
 	tela.metallic_specular = 0.25
 	tela.rim_enabled = true
 	tela.rim = 0.15
-	c.pretina.albedo_color = Color(0.215, 0.215, 0.22)
+	c.pretina.albedo_color = Color(0.34, 0.335, 0.33)
 	c.pretina.roughness = 0.9
 	c.pretina.metallic_specular = 0.15
 	c.pretina.cull_mode = BaseMaterial3D.CULL_DISABLED

@@ -12,7 +12,8 @@ uniform float mete = 0.0;      // m que se encoge el pecho bajo la camiseta: nun
 uniform float calzado = 0.0;   // 1: el pie no se dibuja, lo tapa la zapatilla
 uniform float sudor = 0.25;
 varying float hoyo;
-void vertex() { VERTEX -= NORMAL * mete * COLOR.g; }
+varying float viejo;      // 1 junto a la piel de siempre
+void vertex() { viejo = COLOR.a; VERTEX -= NORMAL * mete * COLOR.g; }
 void fragment() {
 	if (calzado > 0.5 && COLOR.b < 0.5) discard;
 	if (tapado > 0.5 && COLOR.g > 0.75) discard;
@@ -21,7 +22,7 @@ void fragment() {
 	ALBEDO = texture(color, UV).rgb * tono * mix(vec3(1.0, 0.98, 0.97), vec3(1.0), smoothstep(0.0, 0.8, m.r));
 	float lz = dot(ALBEDO, vec3(0.30, 0.59, 0.11));
 	ALBEDO = mix(ALBEDO, max(mix(vec3(lz), ALBEDO, 1.08) * vec3(1.0, 0.975, 0.955) * mix(0.95, 0.83, smoothstep(0.15, 0.60, lz)), vec3(0.0)), vivo);
-	ALBEDO *= pow(vec3(clamp(som, 0.0, 1.15)), vec3(0.80, 1.05, 1.20));      // en los surcos la piel es más rojiza
+	ALBEDO *= pow(vec3(clamp(som, 0.0, 1.15)), vec3(0.72, 0.84, 0.92));      // en los surcos la piel es más rojiza
 	vec3 pc = texture(poros, UV * 38.0).rgb, pg = texture(poros, UV.yx * 14.0 + 0.31).rgb;
 	NORMAL_MAP = vec3(mix(vec2(0.5), texture(mapa_n, UV).rg, COLOR.a) + ((pc.xy - 0.5) * 0.50 + (pg.xy - 0.5) * 0.30) * poro, 1.0);
 	hoyo = poro * clamp(1.0 - (0.7 * pc.b + 0.3 * pg.b), 0.0, 1.0);
@@ -33,7 +34,7 @@ void fragment() {
 }
 void light() {
 	float nl = dot(NORMAL, LIGHT);
-	vec3 env = vec3(0.27, 0.14, 0.09);
+	vec3 env = mix(vec3(0.165, 0.125, 0.105), vec3(0.27, 0.14, 0.09), viejo);      // en un pecho tan ancho la franja roja del borde de la sombra parecía una quemadura
 	vec3 d = clamp((vec3(nl) + env) / (1.0 + env), 0.0, 1.0);
 	d = mix(d, d * d * (3.0 - 2.0 * d), 0.35);
 	DIFFUSE_LIGHT += d * ATTENUATION * LIGHT_COLOR / PI;

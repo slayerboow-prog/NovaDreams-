@@ -1593,8 +1593,8 @@ func _suelo_malla(st: int) -> void:
 	if human.camiseta:
 		human.camiseta.sujeta = move_toward(human.camiseta.sujeta, 1.0 if player.pivote.activo and st == S.GROUND else 0.0, get_process_delta_time() / (0.08 if player.pivote.activo else 0.9))
 		var tp := player.pivote.t - player.pivote.ts
-		var sopla := smoothstep(0.0, 0.05, tp) * (1.0 - smoothstep(0.16, 0.30, tp)) * player.pivote.hondo if player.pivote.activo and player.pivote.derrape else 0.0
-		human.camiseta.rafaga = maxf(sopla, move_toward(human.camiseta.rafaga, 0.0, get_process_delta_time() / 0.40))
+		var sopla := smoothstep(0.0, 0.05, tp) * (1.0 - smoothstep(0.20, 0.34, tp)) * player.pivote.hondo if player.pivote.activo and player.pivote.derrape else 0.0
+		human.camiseta.rafaga = maxf(sopla, move_toward(human.camiseta.rafaga, 0.0, get_process_delta_time() / 0.22))
 		if human.cuerpo: human.cuerpo.levanta(human.camiseta.rafaga > 0.01)
 		human.camiseta.suelo = ground_y if st in [S.ROLL, S.CRASH] or _apoya_v > 0.0 or (st == S.GROUND and body_drop > 0.4) else -INF
 	_capa_caida(st)
