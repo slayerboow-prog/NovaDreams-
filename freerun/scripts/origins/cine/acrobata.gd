@@ -5,7 +5,7 @@ extends RefCounted
 ##   var a := Acrobata.new(player); a.rumbo = Vector3.FORWARD; a.haz(["corre:1.2", "webster", "corre:0.6", "gainer"])
 ##   game.router.scripted = a.mando
 ## Actos: corre:s · anda:s · quieto:s · salta · webster · gainer · lateral · atras · adelante · doble_atras · doble_adelante
-##        · cadena:roundoff,bhs,flip_back · cork · mariposa · rueda · macaco · rondada
+##        · cadena:roundoff,bhs,flip_back (o double_back, o full_back = plancha con tirabuzón) · cork · mariposa · rueda · macaco · rondada
 const S := PlayerController.State
 var pl: PlayerController
 var rumbo := Vector3.FORWARD
@@ -124,13 +124,21 @@ func mando(i: InputIntent, _x: int) -> void:
 					_st.giro = maxf(float(_st.giro), absf(pl.tricks.total_pitch))
 					i.flip_held = float(_st.giro) < float(_st.meta) - 0.9
 					i.tuck = i.flip_held
+					if int(_st.get("tirabuzon", 0)) > 0:         # el tirabuzón se pide ya en el aire
+						_st["f_aire"] = int(_st.get("f_aire", 0)) + 1
+						i.tuck = false
+						if int(_st.f_aire) == 5:
+							i.kick = true                        # el mismo toque de SALTO en el aire que da el jugador para el giro
+							_st.tirabuzon = 0
 				elif posado and q.is_empty():
 					_sig()
 					return
 				elif not q.is_empty() and pl.state == S.SKILL and pl.skill_serial != int(_st.serie) and float(pl.skill.s) > 0.5:
 					var nx := String(q.pop_front())
 					_st.serie = pl.skill_serial
-					if nx.begins_with("flip_") or nx.begins_with("double_"):
+					if nx.begins_with("full_"):
+						_st["tirabuzon"] = 1
+					if nx.begins_with("flip_") or nx.begins_with("double_") or nx.begins_with("full_"):
 						i.flip_press = -2 if nx.ends_with("back") else 2
 						_st.meta = TAU * (2.0 if nx.begins_with("double") else 1.0)
 						_st.doble = nx.begins_with("double")

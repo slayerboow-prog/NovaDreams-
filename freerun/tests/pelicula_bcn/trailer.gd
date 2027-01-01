@@ -12,7 +12,7 @@ const PLANOS := {
 	"aereo_arc": ["arc", "_aereo", ["Arc de Triomf", 2.3, 1.5, 0.75, 0.4, 0.28, 4.0]],
 	"aereo_arc_l": ["arc", "_aereo", ["Arc de Triomf", 2.3, 1.5, 0.75, 0.4, 0.28, 4.8]],
 	"aereo_batllo": ["eix", "_aereo", ["Casa Batlló", 2.2, 1.3, 0.5, -1.2, 0.5, 5.0]],
-	"aereo_palau": ["mj", "_aereo", ["Palau Nacional", 3.2, 2.0, 0.6, -1.9, 0.5, 5.0]],
+	"aereo_palau": ["mj", "_aereo", ["Palau Nacional", 3.0, 2.2, 0.9, -1.75, 0.35, 5.0]],
 	"aereo_espanya": ["mj", "_aereo", ["Font de la Plaça", 4.5, 2.6, 1.6, -1.57, 0.6, 5.0]],
 	"aereo_venecianes": ["mj", "_aereo", ["Torres Venecianes", 2.4, 1.5, 0.5, -1.2, 0.5, 5.0]],
 	"aereo_forum": ["forum", "_aereo", ["Pèrgola", 2.4, 1.6, 0.9, 2.6, 0.30, 4.0]],
@@ -211,6 +211,25 @@ const PLANOS := {
 	"r_sag2_sal": ["?", "_gran", ["truco_triple_cork@sagrada2",
 		[{"t": "c1-0.6", "az": 30.0, "d": 6.4, "h": -0.6, "mh": 0.9, "fov": 42.0, "sy": 1.0}, {"t": "c1+0.3", "az": 20.0, "d": 4.8, "h": 0.3, "mh": 0.8, "fov": 44.0, "sy": 1.0}, {"t": "fin", "az": 14.0, "d": 4.4, "h": 0.35, "mh": 0.9, "fov": 42.0, "sy": 1.0}],
 		{"lado": -1.0, "desde": "c1-0.6", "hasta": "c1+1.2", "guarda": false, "limpia": true, "pecho": 4}]],
+	"h_torre_cae2": ["?", "_gran", ["heroe_triple_full",
+		[{"t": "s1", "az": 104.0, "d": 6.0, "h": 0.4, "mh": 0.6, "fov": 42.0, "sy": 1.0}, {"t": "s1+1.2", "az": 90.0, "d": 4.4, "h": -0.6, "mh": 0.5, "fov": 40.0, "sy": 1.0},
+		 {"t": "c1-0.2", "az": 60.0, "d": 7.0, "h": -0.5, "mh": 0.9, "fov": 40.0, "sy": 1.0}, {"t": "c1+0.6", "az": 50.0, "d": 5.5, "h": 0.4, "mh": 0.8, "fov": 42.0, "sy": 1.0}],
+		{"lado": 1.0, "desde": "s1+0.6", "hasta": "s1+2.2", "guarda": false, "limpia": true, "vuelo": [66, [Vector2(0, -1), Vector2(0, -1), Vector2(0, -1), Vector2(1, 0), Vector2(1, 0), Vector2(1, 0), Vector2(1, 0)]]}]],
+	"p_arranque3": ["sagrada_f", "_toma", ["Basílica", 46.0,
+		[["corre", 240]],
+		[{"t": 0.2, "az": 8.0, "d": 5.6, "h": 0.3, "mh": 1.15, "la": -0.6, "fov": 40.0}, {"t": 1.6, "az": 14.0, "d": 4.8, "h": 0.3, "mh": 1.25, "la": -0.6, "fov": 42.0},
+		 {"t": 3.0, "az": 22.0, "d": 4.2, "h": 0.35, "mh": 1.3, "la": -0.6, "fov": 44.0}],
+		{"desde": 0.25, "hasta": 2.95, "sebas": true, "limpia": true}]],
+	"v_kong": ["?", "_gran", ["kong_banco_gracia",
+		[{"t": 0.6, "az": 30.0, "d": 4.4, "h": 0.25, "mh": 1.1, "fov": 46.0}, {"t": 1.2, "az": 62.0, "d": 3.4, "h": 0.3, "mh": 1.2, "fov": 46.0}, {"t": 2.2, "az": 100.0, "d": 3.8, "h": 0.5, "mh": 1.15, "fov": 44.0}],
+		{"lado": 1.0, "desde": 0.65, "hasta": 2.15, "limpia": true}]],
+	"v_coche": ["?", "_gran", ["kongup_coche",
+		[{"t": 0.6, "az": 24.0, "d": 5.4, "h": 0.3, "mh": 1.2, "fov": 46.0, "sy": 0.6}, {"t": 1.4, "az": 40.0, "d": 4.6, "h": 0.4, "mh": 1.3, "fov": 46.0, "sy": 0.6}, {"t": 2.8, "az": 74.0, "d": 4.4, "h": 0.5, "mh": 1.2, "fov": 44.0, "sy": 0.6}],
+		{"lado": -1.0, "desde": 0.65, "hasta": 2.75, "limpia": true}]],
+	"k_azo": ["?", "_gran", ["coreo_azotea_plaza",
+		[{"t": "c1-0.1", "az": 18.0, "d": 4.8, "h": 0.3, "mh": 0.9, "fov": 44.0}, {"t": "s2-0.2", "az": 30.0, "d": 4.6, "h": 0.3, "mh": 1.2, "fov": 44.0},
+		 {"t": "s2+0.4", "az": 58.0, "d": 3.8, "h": 0.3, "mh": 1.35, "fov": 46.0}, {"t": "fin", "az": 84.0, "d": 4.2, "h": 0.5, "mh": 1.15, "fov": 44.0}],
+		{"lado": 1.0, "desde": "c1", "hasta": "c2+0.6", "guarda": false, "limpia": true, "lentas": [["s2", 14, 0.35, 34]]}]],
 	"x_pecho": ["?", "_gran", ["truco_triple_cork@sagrada",
 		[{"t": 0.0, "fija": [26.5, 2.5, -10.45], "mh": 1.0, "zoom": 3.4}, {"t": "c1-0.3", "fija": [26.5, 2.5, -10.45], "mh": 1.0, "zoom": 3.2}, {"t": "fin", "fija": [26.5, 2.5, -10.45], "mh": 0.8, "zoom": 3.0}],
 		{"lado": 1.0, "desde": "s1+0.1", "hasta": "c1+1.0", "guarda": false, "limpia": true, "pecho": 4}]],
@@ -262,7 +281,87 @@ const PLANOS := {
 		 {"t": "c1+0.3", "az": 110.0, "d": 3.8, "h": 0.5, "mh": 1.2, "fov": 44.0}, {"t": "s2+0.2", "az": 96.0, "d": 3.4, "h": 0.3, "mh": 1.35, "fov": 46.0},
 		 {"t": "s3", "az": 70.0, "d": 3.6, "h": 0.3, "mh": 1.3, "fov": 46.0}, {"t": "fin", "az": 30.0, "d": 4.6, "h": 0.4, "mh": 1.2, "fov": 44.0}],
 		{"desde": "s1-1.0", "hasta": "fin", "espera": ["Webster", "Gainer", "Cork"]}]],
+	# --- RONDA 3: trucos de verdad, a ritmo humano y que se lean enteros (carrera → despegue → truco → recepción → sigue corriendo)
+	"n_palau_t": ["?", "_gran", ["heroe_palau",
+		[{"t": "s1-0.4", "az": 160.0, "d": 6.0, "h": 1.4, "mh": 0.9, "fov": 50.0, "sy": 1.0}, {"t": "s1+1.2", "az": 150.0, "d": 6.0, "h": 2.2, "mh": 0.6, "fov": 52.0, "sy": 1.0},
+		 {"t": "c1", "az": 120.0, "d": 6.0, "h": 1.0, "mh": 0.8, "fov": 46.0, "sy": 1.0}, {"t": "fin", "az": 90.0, "d": 5.0, "h": 0.5, "mh": 0.9, "fov": 42.0, "sy": 1.0}],
+		{"lado": 1.0, "desde": "s1-0.4", "hasta": "c1+1.0", "guarda": false, "limpia": true, "vuelo": [30, [Vector2(0, -1), Vector2(0, -1)], true]}]],
+	"n_g_sag": ["?", "_salto", ["sagrada", [Vector2(0, -1)], true, 0, "trípode", {"lado": 1.0}]],
+	"n_f_sag": ["?", "_salto", ["sagrada", [Vector2(0, 1)], true, 0, "trípode", {"lado": 1.0}]],
+	"n_gg_cen": ["?", "_salto", ["centro", [Vector2(0, -1), Vector2(0, -1)], true, 0, "trípode", {"lado": 1.0}]],
+	"n_gg_sag2": ["?", "_salto", ["sagrada2", [Vector2(0, -1), Vector2(0, -1)], true, 0, "trípode", {"lado": 1.0}]],
+	"n_ff_arc": ["?", "_salto", ["arc", [Vector2(0, 1), Vector2(0, 1)], true, 0, "trípode", {"lado": 1.0}]],
+	"n_gg_eix": ["?", "_salto", ["eix", [Vector2(0, -1), Vector2(0, -1)], true, 14, "trípode", {"lado": 1.0}]],
+	"n_cc_cen": ["?", "_salto", ["centro", [Vector2(0.7, -0.7), Vector2(0.7, -0.7)], true, 22, "lado", {"lado": 1.0}]],
+	"n_l_azo": ["?", "_salto", ["azoteas_centro", [Vector2(1, 0)], false, 22, "lado", {"lado": 1.0}]],
+	"n_g_azo": ["?", "_salto", ["azoteas_sagrada", [Vector2(0, -1)], true, 0, "lado", {"lado": 1.0}]],
+	"n_c_sag": ["?", "_salto", ["sagrada", [Vector2(0.7, -0.7)], true, 22, "lado", {"lado": -1.0}]],
+	"n_muro": ["?", "_gran", ["wallgainer_catedral",
+		[{"t": "s1-0.8", "az": 58.0, "d": 5.2, "h": 0.5, "mh": 1.1, "fov": 42.0}, {"t": "s1+0.3", "az": 66.0, "d": 4.8, "h": 0.6, "mh": 1.2, "fov": 42.0, "sy": 0.7}, {"t": "c1", "az": 80.0, "d": 4.6, "h": 0.5, "mh": 1.1, "fov": 42.0, "sy": 0.7}, {"t": "fin", "az": 96.0, "d": 5.0, "h": 0.6, "mh": 1.1, "fov": 42.0}],
+		{"lado": -1.0, "desde": "s1-0.8", "hasta": "c1+0.9", "limpia": true}]],
+	"n_muro_b": ["?", "_gran", ["wallgainer_batllo",
+		[{"t": "s1-0.8", "az": 58.0, "d": 5.2, "h": 0.5, "mh": 1.1, "fov": 42.0}, {"t": "s1+0.3", "az": 66.0, "d": 4.8, "h": 0.6, "mh": 1.2, "fov": 42.0, "sy": 0.7}, {"t": "c1", "az": 80.0, "d": 4.6, "h": 0.5, "mh": 1.1, "fov": 42.0, "sy": 0.7}, {"t": "fin", "az": 96.0, "d": 5.0, "h": 0.6, "mh": 1.1, "fov": 42.0}],
+		{"lado": 1.0, "desde": "s1-0.8", "hasta": "c1+0.9", "limpia": true}]],
+	"n_moto": ["?", "_gran", ["kong_moto_espanya",
+		[{"t": "s1-0.8", "az": 58.0, "d": 5.2, "h": 0.5, "mh": 1.1, "fov": 42.0}, {"t": "s1+0.3", "az": 66.0, "d": 4.8, "h": 0.6, "mh": 1.2, "fov": 42.0, "sy": 0.7}, {"t": "c1", "az": 80.0, "d": 4.6, "h": 0.5, "mh": 1.1, "fov": 42.0, "sy": 0.7}, {"t": "fin", "az": 96.0, "d": 5.0, "h": 0.6, "mh": 1.1, "fov": 42.0}],
+		{"lado": 1.0, "desde": "s1-0.8", "hasta": "c1+0.9", "limpia": true}]],
+	"n_moto2": ["?", "_gran", ["reverso_moto_espanya",
+		[{"t": "s1-0.8", "az": 58.0, "d": 5.2, "h": 0.5, "mh": 1.1, "fov": 42.0}, {"t": "s1+0.3", "az": 66.0, "d": 4.8, "h": 0.6, "mh": 1.2, "fov": 42.0, "sy": 0.7}, {"t": "c1", "az": 80.0, "d": 4.6, "h": 0.5, "mh": 1.1, "fov": 42.0, "sy": 0.7}, {"t": "fin", "az": 96.0, "d": 5.0, "h": 0.6, "mh": 1.1, "fov": 42.0}],
+		{"lado": -1.0, "desde": "s1-0.8", "hasta": "c1+0.9", "limpia": true}]],
+	"n_walljump": ["?", "_gran", ["walljump_gracia",
+		[{"t": "s1-0.8", "az": 58.0, "d": 5.2, "h": 0.5, "mh": 1.1, "fov": 42.0}, {"t": "s1+0.3", "az": 66.0, "d": 4.8, "h": 0.6, "mh": 1.2, "fov": 42.0, "sy": 0.7}, {"t": "c1", "az": 80.0, "d": 4.6, "h": 0.5, "mh": 1.1, "fov": 42.0, "sy": 0.7}, {"t": "fin", "az": 96.0, "d": 5.0, "h": 0.6, "mh": 1.1, "fov": 42.0}],
+		{"lado": 1.0, "desde": "s1-0.8", "hasta": "c1+0.9", "limpia": true}]],
+	"n_torre_cae": ["?", "_gran", ["heroe_triple_full",
+		[{"t": "s1", "az": 112.0, "d": 7.0, "h": 1.2, "mh": 0.6, "fov": 44.0, "sy": 1.0}, {"t": "s1+1.4", "az": 98.0, "d": 6.0, "h": 0.6, "mh": 0.5, "fov": 42.0, "sy": 1.0},
+		 {"t": "c1-0.2", "az": 70.0, "d": 6.5, "h": 0.0, "mh": 0.9, "fov": 42.0, "sy": 1.0}, {"t": "c1+0.8", "az": 56.0, "d": 5.5, "h": 0.5, "mh": 0.9, "fov": 42.0, "sy": 1.0}],
+		{"lado": 1.0, "desde": "s1+0.2", "hasta": "c1+0.9", "guarda": false, "limpia": true, "vuelo": [50, [Vector2(0, -1), Vector2(0, -1)], true]}]],
+	"n_duo": ["?", "_salto", ["sagrada2", [Vector2(0, -1), Vector2(0, -1)], true, 0, "trípode", {"lado": 1.0, "sebas": true}]],
+	"n_duo2": ["?", "_salto", ["sagrada", [Vector2(0, -1)], true, 0, "trípode", {"lado": 1.0, "sebas": true}]],
+	# Montjuïc: por la avenida, con el Palau Nacional al fondo en lo alto
+	"n_maria1": ["mj", "_calle", ["", "gainer_sola", "espalda", {"sitio": [-19.0, -215.0, 0.0, 1.0], "sol": [-0.5, 0.6, 0.45]}]],
+	"n_maria2": ["mj", "_calle", ["", "webster_gainer", "espalda", {"sitio": [10.0, 60.0, 0.0, 1.0], "sol": [-0.5, 0.6, 0.45]}]],
+	"n_maria3": ["mj", "_calle", ["", "side_cork", "cruza", {"sitio": [-10.0, 260.0, 0.0, -1.0], "sol": [0.5, 0.6, 0.45]}]],
+	# LAS DEL MONTAJE (marca fija: salen igual siempre). Trucos enlazados en el bote, sin volver a arrancar entre uno y otro
+	"z_g_azo": ["?", "_salto", ["azoteas_sagrada", [Vector2(0, 1)], true, 0, "lado", {"lado": 1.0, "desde": "s1-0.3", "hasta": "c1+0.9", "claves": [{"t": 0.0, "az": 60.0, "d": 6.4, "h": 1.1, "mh": 1.0, "fov": 42.0, "sy": 1.0}, {"t": "s1+0.6", "az": 76.0, "d": 5.6, "h": 0.3, "mh": 0.9, "fov": 42.0, "sy": 1.0}, {"t": "c1", "az": 68.0, "d": 5.4, "h": 0.5, "mh": 0.9, "fov": 42.0, "sy": 1.0}, {"t": "fin", "az": 52.0, "d": 5.4, "h": 0.6, "mh": 1.0, "fov": 42.0, "sy": 1.0}]}]],
+	"z_l_azo": ["?", "_salto", ["azoteas_centro", [Vector2(1, 0)], false, 22, "lado", {"lado": 1.0, "desde": "s1-0.2", "claves": [{"t": 0.0, "az": 60.0, "d": 6.4, "h": 1.1, "mh": 1.0, "fov": 42.0, "sy": 1.0}, {"t": "s1+0.6", "az": 76.0, "d": 5.6, "h": 0.3, "mh": 0.9, "fov": 42.0, "sy": 1.0}, {"t": "c1", "az": 68.0, "d": 5.4, "h": 0.5, "mh": 0.9, "fov": 42.0, "sy": 1.0}, {"t": "fin", "az": 52.0, "d": 5.4, "h": 0.6, "mh": 1.0, "fov": 42.0, "sy": 1.0}]}]],
+	"z_gg_cen": ["?", "_salto", ["centro", [Vector2(0, 1), Vector2(0, 1)], true, 0, "trípode", {"lado": 1.0, "desde": "s1-0.15"}]],
+	"z_ff_arc": ["?", "_salto", ["arc", [Vector2(0, 1), Vector2(0, 1)], true, 0, "trípode", {"lado": 1.0, "desde": "s1+0.1", "hasta": "c1+0.9"}]],
+	"z_gg_eix": ["?", "_salto", ["eix", [Vector2(0, 1), Vector2(0, 1)], true, 14, "trípode", {"lado": 1.0, "desde": "s1-0.1", "hasta": "c1+1.0"}]],
+	"z_duo": ["?", "_salto", ["sagrada", [Vector2(0, 1)], true, 0, "frente", {"lado": 1.0, "sebas": true, "desde": "s1-1.7", "hasta": "c1+0.4", "claves": [{"t": 0.0, "az": 42.0, "d": 9.0, "h": 1.2, "mh": 1.0, "zoom": 5.2, "sy": 1.0}, {"t": "s1+0.6", "az": 46.0, "d": 8.0, "h": 0.2, "mh": 0.9, "zoom": 4.6, "sy": 1.0}, {"t": "c1", "az": 44.0, "d": 7.0, "h": 0.6, "mh": 0.9, "zoom": 4.4, "sy": 1.0}, {"t": "fin", "az": 38.0, "d": 6.5, "h": 0.7, "mh": 1.0, "zoom": 4.2, "sy": 1.0}]}]],
+	"z_torre": ["?", "_gran", ["heroe_triple_full",
+		[{"t": "s1", "az": 62.0, "d": 7.5, "h": 1.6, "mh": 0.6, "fov": 46.0, "sy": 1.0}, {"t": "s1+1.5", "az": 72.0, "d": 6.0, "h": 0.8, "mh": 0.5, "fov": 44.0, "sy": 1.0},
+		 {"t": "c1-0.2", "az": 60.0, "d": 6.0, "h": 0.2, "mh": 0.9, "fov": 44.0, "sy": 1.0}, {"t": "c1+1.0", "az": 48.0, "d": 5.0, "h": 0.5, "mh": 0.9, "fov": 44.0, "sy": 1.0}],
+		{"lado": 1.0, "desde": "c1-3.6", "hasta": "c1+1.2", "sol": [0.62, 0.5, 0.42], "guarda": false, "trazada": true, "limpia": true, "vuelo": [50, [Vector2(0, 1), Vector2(0, 1)], true]}]],
+	"z_moto": ["?", "_gran", ["kong_moto_espanya",
+		[{"t": "s1-0.8", "az": 58.0, "d": 5.0, "h": 0.5, "mh": 1.1, "fov": 42.0}, {"t": "s1+0.3", "az": 68.0, "d": 4.6, "h": 0.6, "mh": 1.15, "fov": 42.0, "sy": 0.6}, {"t": "fin", "az": 88.0, "d": 4.8, "h": 0.9, "mh": 1.1, "fov": 42.0}],
+		{"lado": 1.0, "desde": "s1-0.9", "hasta": "c1+0.4", "trazada": true, "limpia": true}]],
+	# CALLE, con la inercia bien puesta (marca fija: la toma sale igual siempre)
+	"z_venecianes": ["mj", "_calle", ["", "ad_giro", "heroica", {"sitio": [6.98, -279.2, -0.5, -0.866], "guarda": false, "espera": ["Front"]}]],
+	"z_macba": ["centro", "_calle", ["", "ad_giro", "grua", {"sitio": [-287.2, -337.4, 1, 0], "guarda": false, "espera": ["Front"]}]],
+	"z_raval": ["centro", "_calle", ["", "ad_ad", "lejana", {"sitio": [-366.94, 255.1, 0.5, -0.866], "guarda": false, "espera": ["Front"]}]],
+	"z_batllo": ["eix", "_calle", ["", "ad_lado", "detras", {"sitio": [-12.76, -316.47, -0.966, 0.259], "guarda": false, "espera": ["Front"]}]],
+	"z_rambla": ["centro", "_calle", ["", "ad_giro", "heroica", {"sitio": [-88.8, 470, 0, -1], "guarda": false, "espera": ["Front"]}]],
+	"z_catedral": ["centro", "_calle", ["", "ad_ad", "combo2", {"sitio": [329.2, 88.2, 0.966, 0.259], "guarda": false, "espera": ["Front"]}]],
+	"z_sagrada": ["sagrada_f", "_calle", ["", "ro_ff_doble", "lejana", {"sitio": [2.0, 38.2, 1, 0], "guarda": false, "espera": ["Round-off"]}]],
+	"z_arc": ["arc", "_calle", ["", "ro_tirabuzon", "grua", {"sitio": [-53.7, -23.0, 0, 1], "guarda": false, "espera": ["Round-off"]}]],
+	"z_forum": ["forum", "_calle", ["", "ro_plancha", "lejana", {"sitio": [290.0, 79.5, 0.866, 0.5], "guarda": false, "espera": ["Round-off"]}]],
+	"v_salto": ["?", "_salto", ["azoteas_centro", [], true, 0, "lado", {"lado": 1.0, "pov": true, "desde": "s1-1.3", "hasta": "c1+0.9", "espera": []}]],
+	"v_moto": ["?", "_gran", ["kong_moto_espanya", [{"t": 0.0, "az": 90.0}, {"t": "fin", "az": 90.0}], {"lado": 1.0, "pov": true, "guarda": false, "desde": "s1-0.8", "hasta": "c1+0.6", "limpia": true}]],
+	"v_pared": ["?", "_gran", ["walljump_catedral", [{"t": 0.0, "az": 90.0}, {"t": "fin", "az": 90.0}], {"lado": 1.0, "pov": true, "guarda": false, "desde": "s1-0.9", "hasta": "c1+0.6", "limpia": true}]],
+	"v_barras": ["?", "_gran", ["cadena", [{"t": 0.0, "az": 90.0}, {"t": "fin", "az": 90.0}], {"lado": 1.0, "pov": true, "guarda": false, "desde": 0.6, "hasta": 4.2, "limpia": true, "mobiliario": true}]],
+	"z_muro": ["?", "_gran", ["wallgainer_catedral",
+		[{"t": "s1-0.9", "az": 64.0, "d": 4.6, "h": 0.35, "mh": 1.15, "fov": 48.0}, {"t": "s1+0.4", "az": 82.0, "d": 4.2, "h": 0.2, "mh": 1.3, "fov": 50.0, "sy": 0.5}, {"t": "c1+0.3", "az": 112.0, "d": 4.6, "h": 0.4, "mh": 1.2, "fov": 48.0, "sy": 0.5}, {"t": "fin", "az": 124.0, "d": 4.8, "h": 0.5, "mh": 1.2, "fov": 48.0}],
+		{"lado": -1.0, "desde": "s1-0.9", "hasta": 4.4, "guarda": false, "trazada": true, "limpia": true, "espera": ["Wall Run"]}]],
+	"z_coche": ["?", "_gran", ["kongup_coche",
+		[{"t": 0.3, "az": 20.0, "d": 5.0, "h": 0.2, "mh": 1.3, "fov": 50.0, "sy": 0.5}, {"t": 1.4, "az": 44.0, "d": 4.0, "h": 0.25, "mh": 1.4, "fov": 50.0, "sy": 0.5}, {"t": 2.9, "az": 92.0, "d": 4.4, "h": 0.5, "mh": 1.2, "fov": 48.0, "sy": 0.5}],
+		{"lado": -1.0, "desde": 0.5, "hasta": 2.8, "guarda": false, "trazada": true, "limpia": true}]],
 	"prueba": ["sagrada_f", "_prueba", ["Basílica"]],
+	# herramienta: qué monumentos tienen una recta llana para rodar (no graba nada)
+	"e_mj": ["mj", "_explora", [["Palau Nacional", "Font de la Plaça", "CaixaForum", "Arenas", "Alfons XIII", "Mies", "Albéniz", "Mercat de les Flors", "Cartogràfic", "Victòria Eugènia", "Metal·lúrgia", "Venecianes"]]],
+	"e_centro": ["centro", "_explora", [["Boqueria", "Liceu", "Museu d'Art", "Santa Maria del Pi", "Palau Reial Major", "Casa de la Ciutat", "Catedral de la Santa", "Santa Caterina", "Betlem", "Teatre Principal", "Francesc Macià", "Barceló Raval", "Bruno Cuadros"]]],
+	"e_eix": ["eix", "_explora", [["Batlló", "Malagrida", "Universitat de Barcelona", "Sagrat Cor", "Puig Colom", "Palace Hotel"]]],
+	"e_arc": ["arc", "_explora", [["Arc de Triomf", "Tres Dragons", "Estació del Nord", "Palau de Justícia"]]],
+	"e_forum": ["forum", "_explora", [["Edifici Fòrum", "Bosc de columnes", "Pèrgola", "Ocellets", "Port Fòrum", "Auditoris"]]],
 	"retrato": ["centro", "_retrato", ["Catedral"]],
 	"arranque": ["arc", "_arranque", ["Arc de Triomf"]],
 	"pareja_lateral": ["arc", "_pareja", ["Arc de Triomf", "lateral"]],
@@ -300,6 +399,15 @@ var sebas: Companero
 var ojo: Camera3D
 var out := ""
 var cada := 1
+var _mide_p := Vector3.ZERO
+var _mc_p := Vector3.ZERO
+var _mc_v := Vector3.ZERO
+var _mc_d := Vector3.ZERO
+var _mc_wa := 0.0
+var _mc_a := 0.0                         # mayor salto de velocidad de la cámara (m/s en un fotograma)
+var _mc_w := 0.0                         # mayor salto de giro (grados/s en un fotograma)
+var _mc_n := 0
+var _mide := false                      # --mide: velocidad del atleta fotograma a fotograma
 var seco := false                       # --seco: ensayo sin dibujar (se puede en headless)
 var paso_f := 1                         # 1: 60 fotogramas por segundo (lo normal) · 2: 30 (--fps=30)
 var n := 0
@@ -352,7 +460,7 @@ func _apunta_trastos(centro: Vector3, radio: float) -> void:
 			if mm.mesh == null or mm.transform_format != MultiMesh.TRANSFORM_3D:
 				continue
 			var caja := mm.mesh.get_aabb()
-			if caja.size.y < 0.4 or minf(caja.size.x, caja.size.z) < 0.2:
+			if caja.size.y < 0.4 or minf(caja.size.x, caja.size.z) < 0.08:
 				continue
 			var cuenta := mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count
 			for i in cuenta:
@@ -403,13 +511,14 @@ func _monumento(trozo: String) -> Dictionary:
 	return {"lugar": Vector3(lugar.x, base, lugar.z), "alto": minf(alto, 175.0)}
 
 ## Un sitio llano y despejado cerca del monumento, con `carrera` metros libres y el monumento a la vista
+var _sentido := 0.0                     # 1: en pantalla siempre corre hacia la derecha
 func _explanada(m: Dictionary, carrera: float) -> Dictionary:
 	var lugar: Vector3 = m.lugar
 	_apunta_trastos(lugar, 140.0)
 	var mejor := {}
 	var nota := -1.0
 	var cuenta := [0, 0, 0, 0, 0, 0]           # por qué se descartan: muro, suelo, trastos, barras, cámara, sombra
-	for lejos: float in [30.0, 36.0, 42.0, 48.0, 55.0, 62.0, 70.0, 78.0, 87.0, 96.0, 106.0, 118.0, 130.0]:
+	for lejos: float in ([16.0, 20.0, 25.0] if carrera < 20.0 else []) + [30.0, 36.0, 42.0, 48.0, 55.0, 62.0, 70.0, 78.0, 87.0, 96.0, 106.0, 118.0, 130.0]:
 		for k in 36:
 			var an := TAU * k / 36.0
 			var r := pl.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(lugar.x + cos(an) * lejos, lugar.y + 4.0, lugar.z + sin(an) * lejos), Vector3(lugar.x + cos(an) * lejos, lugar.y - 7.0, lugar.z + sin(an) * lejos), 1))
@@ -424,7 +533,7 @@ func _explanada(m: Dictionary, carrera: float) -> Dictionary:
 			al = al.normalized()
 			for j in 24:
 				var dir := Vector3(cos(TAU * j / 24.0), 0, sin(TAU * j / 24.0))
-				if absf(dir.dot(al)) > 0.72:
+				if absf(dir.dot(al)) > 0.72 or _sentido * dir.dot(al.cross(Vector3.UP)) < 0.0:
 					continue                               # se corre de lado al monumento: queda detrás, en el plano lateral
 				var ok := true
 				for h: float in [0.35, 1.0, 1.7, 2.6]:
@@ -444,6 +553,12 @@ func _explanada(m: Dictionary, carrera: float) -> Dictionary:
 					continue
 				if not _pasillo(_trastos, c - dir * 2.0, c + dir * (carrera + 2.0), 1.7):
 					cuenta[2] += 1
+					continue
+				var tapa := false                          # nada entre la cámara y él: ni árboles, ni farolas, ni puestos
+				for la: float in [1.6, 2.8, 4.0, 5.2]:
+					tapa = tapa or not _pasillo(_trastos, c - al * la - dir * 1.0, c - al * la + dir * (carrera + 3.0), 0.95)
+				if tapa:
+					cuenta[5] += 1
 					continue
 				if not _pasillo(_barras, c - dir * 2.0, c + dir * (carrera + 7.0), 2.2) or not _techo_libre(c, dir, carrera + 7.0):
 					cuenta[3] += 1
@@ -679,6 +794,12 @@ func rueda(tope: float, cola := 0.5) -> void:
 			if run.vida != null and is_instance_valid(run.vida._hojas):                # hojas al viento: pegadas a la lente son triángulos amarillos
 				run.vida._hojas.visible = false
 		tt += 1.0 / 60.0
+		if _ensayo:
+			_ruta.append(pl.global_position)
+		if _mide and not _ensayo and tt >= _graba_ini and k % 3 == 0:
+			var vh := Vector2(pl.global_position.x - _mide_p.x, pl.global_position.z - _mide_p.z).length() * 20.0 if _mide_p != Vector3.ZERO else 0.0
+			_mide_p = pl.global_position
+			print("VEL %.2f %s v %.1f vy %.1f y %.2f clip %s" % [tt, S.keys()[pl.state], vh, pl.velocity.y, pl.global_position.y, str(pl.get("anim_name") if "anim_name" in pl else "")])
 		if _fin:
 			if resto < 0.0:
 				resto = cola
@@ -688,8 +809,16 @@ func rueda(tope: float, cola := 0.5) -> void:
 		if k % paso_f == 0 and not _ensayo and tt >= _graba_ini:
 			var c: Array = _cam.call()
 			var pos: Vector3 = _guarda(c[0], c[1]) if _guardar else c[0]
-			ojo.look_at_from_position(pos, c[1], Vector3.UP)
+			ojo.look_at_from_position(pos, c[1], c[3] if c.size() > 3 else Vector3.UP)
 			ojo.fov = c[2]
+			if _mide:                                        # ¿la cámara va a tirones? cambio de velocidad entre fotogramas
+				var vc := (pos - _mc_p) * 60.0
+				var mir := (c[1] as Vector3 - pos).normalized()
+				var wc := rad_to_deg(mir.angle_to(_mc_d)) * 60.0 if _mc_d != Vector3.ZERO else 0.0
+				if _mc_n > 2:
+					_mc_a = maxf(_mc_a, (vc - _mc_v).length())
+					_mc_w = maxf(_mc_w, absf(wc - _mc_wa))
+				_mc_p = pos; _mc_v = vc; _mc_d = mir; _mc_wa = wc; _mc_n += 1
 			_despeja(pos, c[1])
 			if n % cada == 0 and not seco:
 				RenderingServer.render_loop_enabled = true      # sin GPU: solo se dibuja lo que se guarda (pide --fixed-fps 60)
@@ -880,6 +1009,129 @@ func _herm(cs: Array, i: int, k: String, def: float, u: float) -> float:
 	var u3 := u2 * u
 	return (2.0 * u3 - 3.0 * u2 + 1.0) * v0 + (u3 - 2.0 * u2 + u) * dt * m0 + (-2.0 * u3 + 3.0 * u2) * v1 + (u3 - u2) * dt * m1
 
+# ------------------------------------------------------------------ LA CÁMARA SE CALCULA ENTERA ANTES DE RODAR
+## En el ensayo se apunta por dónde pasa el atleta fotograma a fotograma. Con eso se traza el camino de la cámara de toda la toma,
+## se aparta de lo que tenga delante y se alisa mirando hacia delante y hacia atrás: no va con retraso ni frena cuando él pisa.
+var _ruta: PackedVector3Array = []
+var _plan_p: PackedVector3Array = []
+var _plan_m: PackedVector3Array = []
+var _plan_f: PackedFloat32Array = []
+
+func _alisa(v: PackedVector3Array, sigma: float) -> PackedVector3Array:
+	var r := int(ceil(sigma * 2.6))
+	var w: PackedFloat32Array = []
+	for j in range(-r, r + 1):
+		w.append(exp(-0.5 * (j / sigma) * (j / sigma)))
+	var o: PackedVector3Array = []
+	o.resize(v.size())
+	for i in v.size():
+		var a := Vector3.ZERO
+		var q := 0.0
+		for j in range(-r, r + 1):
+			var k := i + j
+			var x: Vector3
+			if k < 0:
+				x = v[0] * 2.0 - v[mini(-k, v.size() - 1)]                    # se prolonga con la misma velocidad
+			elif k >= v.size():
+				x = v[-1] * 2.0 - v[maxi(2 * v.size() - 2 - k, 0)]
+			else:
+				x = v[k]
+			a += x * w[j + r]
+			q += w[j + r]
+		o[i] = a / q
+	return o
+
+func _traza(op: Dictionary) -> void:
+	_plan_p.clear(); _plan_m.clear(); _plan_f.clear()
+	if _ruta.size() < 20:
+		return
+	var suave := _alisa(_ruta, 9.0)
+	var tope := _ruta.size()
+	var pos: PackedVector3Array = []
+	var mir: PackedVector3Array = []
+	var guarda_tt := tt
+	var tapados := 0
+	var ini := maxi(int(_graba_ini * 60.0) - 20, 0)
+	var fin := mini(int(_graba_fin * 60.0) + 20, tope)
+	for k in tope:
+		tt = k / 60.0
+		var q := _geom(suave[k])
+		var p: Vector3 = q[0]
+		if k >= ini and k < fin:
+			var yo := _ruta[k] + Vector3.UP * 1.0
+			var b := _rayo(Vector3(p.x, maxf(p.y, yo.y) + 2.5, p.z), Vector3(p.x, p.y - 0.6, p.z))
+			if not b.is_empty():
+				p.y = maxf(p.y, (b.position as Vector3).y + 0.25)
+			if not _ve(p, yo):                                # algo en medio: se acerca lo justo para verlo
+				var libre := 0.0
+				for s in range(9, 3, -1):
+					if _ve(yo.lerp(p, s / 10.0), yo):
+						libre = s / 10.0
+						break
+				if libre > 0.0:
+					p = yo.lerp(p, maxf(libre - 0.08, 0.3))
+				else:
+					tapados += 1
+		pos.append(p)
+		mir.append(q[1])
+		_plan_f.append(q[2])
+	tt = guarda_tt
+	_plan_p = _alisa(pos, float(op.get("suave", 8.0)))
+	_plan_m = _alisa(mir, 5.0)
+	var malos := 0
+	for k in range(maxi(int(_graba_ini * 60.0), 0), mini(int(_graba_fin * 60.0), tope)):
+		if not _ve(_plan_p[k], _ruta[k] + Vector3.UP * 1.0):
+			malos += 1
+	print("PLAN ", _plan_p.size(), " fotogramas · tapados ", malos)
+
+func _del_plan() -> Array:
+	var k := clampi(int(round(tt * 60.0)), 0, _plan_p.size() - 1)
+	return [_plan_p[k], _plan_m[k], _plan_f[k]]
+
+## La geometría de las claves para un instante, con el atleta en `yo` (ya alisado)
+func _geom(yo: Vector3) -> Array:
+	var cs := _d_claves
+	var i := 0
+	while i < cs.size() - 2 and tt > float(cs[i + 1]._t):
+		i += 1
+	var a: Dictionary = cs[i]
+	var b: Dictionary = cs[mini(i + 1, cs.size() - 1)]
+	var u := clampf((tt - float(a._t)) / maxf(float(b._t) - float(a._t), 0.001), 0.0, 1.0)
+	var base := Vector3(yo.x, lerpf(_d_sitio.y, yo.y, _herm(cs, i, "sy", 0.35, u)), yo.z)
+	var mira := yo + Vector3.UP * _herm(cs, i, "mh", 1.15, u) + _d_rumbo * _herm(cs, i, "ad", 0.4, u) + _d_lado * _herm(cs, i, "la", 0.0, u)
+	var fov := _herm(cs, i, "fov", 42.0, u)
+	var pos := Vector3.ZERO
+	if a.has("fija") or b.has("fija"):
+		pos = _pos_clave(a, base).lerp(_pos_clave(b, base), u * u * u * (u * (u * 6.0 - 15.0) + 10.0))
+	else:
+		var az := deg_to_rad(_herm(cs, i, "az", 90.0, u))
+		pos = base + (_d_rumbo * cos(az) + _d_lado * sin(az)) * _herm(cs, i, "d", 4.0, u) + Vector3.UP * _herm(cs, i, "h", 0.8, u)
+	var zoom := _herm(cs, i, "zoom", 0.0, u)
+	if zoom > 0.0:
+		fov = clampf(rad_to_deg(2.0 * atan(zoom * 0.5 / maxf(pos.distance_to(mira), 0.5))), 7.0, 75.0)
+	return [pos, mira, fov]
+
+## Primera persona: la cámara de acción del propio juego (Replay._pov), filtrada para que no tiemble con cada zancada
+var _pov_q := Quaternion.IDENTITY
+var _pov_p := Vector3.ZERO
+func _subjetiva() -> Array:
+	if _pov_cam == null:
+		_pov_cam = Camera3D.new()
+		add_child(_pov_cam)
+	Replay._pov(_pov_cam, game.camera.rig)
+	var g := _pov_cam.global_transform
+	var rel := g.origin - pl.global_position
+	var q := g.basis.get_rotation_quaternion()
+	if _pov_q == Quaternion.IDENTITY:
+		_pov_q = q
+		_pov_p = rel
+	_pov_q = _pov_q.slerp(q, 0.3)
+	_pov_p = _pov_p.lerp(rel, 0.45)
+	ojo.near = 0.06
+	var b := Basis(_pov_q)
+	return [pl.global_position + _pov_p, pl.global_position + _pov_p - b.z * 4.0, 92.0, b.y]
+var _pov_cam: Camera3D = null
+
 ## Cada clave: {t, az (grados: 0 delante · 90 del lado libre, con el monumento detrás · 180 detrás), d, h, mh, ad, la, fov, sy}
 ##             o {t, fija: [adelante, al lado, alto], mh, fov}: la cámara espera clavada en ese punto de la calle
 func _dirige() -> Array:
@@ -926,7 +1178,9 @@ func _pos_clave(c: Dictionary, base: Vector3) -> Vector3:
 
 ## El piloto de una toma: una lista de actos, uno tras otro, sin soltar la carrera
 ##   ["corre", fotogramas] · ["gesto", [toques]] · ["acro", "cadena:roundoff,bhs,flip_back"] · ["salta"] · ["anda", fotogramas]
+var _trote := 0.0
 func _actua(actos: Array) -> void:
+	_trote = 0.0
 	for ac: Array in actos:
 		match String(ac[0]):
 			"corre":
@@ -938,13 +1192,27 @@ func _actua(actos: Array) -> void:
 					await f(1)
 					if k > 30 and pl.speed() > float(ac[1]):
 						break
+			"trota":                                   # carrera suave de tricking: el mortal casi no le quita velocidad, no se ve frenazo
+				m_move = Vector2(0, float(ac[2]) if ac.size() > 2 else 0.62)
+				m_sprint = false
+				_trote = m_move.y
+				await f(int(ac[1]))
+			"enlaza":                                  # cae y sale otra vez en el mismo bote, sin correr entre medias
+				for g: Array in ac[1]:
+					await gesto(g)
+					await f(int(ac[2]) if ac.size() > 2 else 1)
+				if _trote > 0.0:
+					m_move = Vector2(0, _trote)
 			"anda":
 				m_move = Vector2(0, 0.45)
 				m_sprint = false
 				await f(int(ac[1]))
 			"gesto":
 				await gesto(ac[1])
-				joystick(true)
+				if _trote > 0.0:
+					m_move = Vector2(0, _trote)
+				else:
+					joystick(true)
 			"salta":
 				m_jump = true
 				await tierra()
@@ -969,6 +1237,8 @@ func _rueda_toma(sitio: Vector3, rumbo: Vector3, lado: Vector3, lanza: Callable,
 	var fin0 := 0.0
 	for pasada in 2:
 		_ensayo = pasada == 0
+		if _ensayo:
+			_ruta.clear()
 		_rec = {}
 		for intento in 6:                                # recién llegado al barrio el juego aún lo recoloca: hasta que se quede en su marca
 			await _ve_a(sitio - Vector3.UP * float(op.get("baja", 0.0)), int(op.get("reposo", 70)), rumbo)
@@ -1005,7 +1275,15 @@ func _rueda_toma(sitio: Vector3, rumbo: Vector3, lado: Vector3, lanza: Callable,
 			_d_claves.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return float(x._t) < float(y._t))
 			_graba_ini = _cuando(op.get("desde", 0.0), h0, fin0)
 			_graba_fin = _cuando(op.get("hasta", "fin"), h0, fin0)
-			_cam = _dirige
+			if bool(op.get("pov", false)):
+				_cam = _subjetiva
+			elif bool(op.get("trazada", false)):
+				_traza(op)
+				_cam = _del_plan if _plan_p.size() > 0 else _dirige
+				_guardar = false
+			else:
+				_cam = _dirige
+			_pov_q = Quaternion.IDENTITY
 			print("HITOS ensayo ", h0, " fin ", snappedf(fin0, 0.01), " · graba ", snappedf(_graba_ini, 0.01), "–", snappedf(_graba_fin, 0.01))
 		lanza.call()
 		await rueda(60.0, 0.0)
@@ -1018,6 +1296,7 @@ func _rueda_toma(sitio: Vector3, rumbo: Vector3, lado: Vector3, lanza: Callable,
 				_fin = false
 				await _ve_a(sitio - Vector3.UP * float(op.get("baja", 0.0)), 120, rumbo)
 				hitos = []
+				_ruta.clear()
 				tt = 0.0
 				lanza.call()
 				await rueda(60.0, 0.0)
@@ -1025,6 +1304,8 @@ func _rueda_toma(sitio: Vector3, rumbo: Vector3, lado: Vector3, lanza: Callable,
 				fin0 = tt
 				print("ENSAYO (2) → ", hechos)
 	_rec = {}
+	if _mide:
+		print("CAMARA salto de velocidad ", snappedf(_mc_a, 0.01), " m/s · salto de giro ", snappedf(_mc_w, 0.1), " grados/s")
 	# lo que suena, contado desde el primer fotograma guardado
 	var ev2: Array = []
 	for e: Array in ev:
@@ -1041,16 +1322,118 @@ func _rueda_toma(sitio: Vector3, rumbo: Vector3, lado: Vector3, lanza: Callable,
 func _toma(trozo: String, carrera: float, actos: Array, claves: Array, op: Dictionary) -> void:
 	if bool(op.get("sebas", false)):
 		await _trae_sebas()
-	var sp: Dictionary = await _prepara_truco(trozo, carrera, true)
+	var sp: Dictionary
+	if op.has("sitio"):                                # marca puesta a mano: [x, z] y hacia dónde corre; `al` = lado contrario a la cámara
+		var q: Array = op.sitio
+		var ru := Vector3(float(q[2]), 0, float(q[3])).normalized()
+		await _ve_a(_suelo(Vector3(float(q[0]), 0, float(q[1]))), 240, ru)
+		_mobiliario(false)
+		sp = {"sitio": _suelo(Vector3(float(q[0]), 0, float(q[1]))), "rumbo": ru, "al": -ru.cross(Vector3.UP) * float(op.get("lado", 1.0))}
+		_pon_sol(sp.sitio, ru, carrera, -(sp.al as Vector3))
+		if op.has("sol"):
+			var sv: Array = op.sol
+			SOL = (ru * float(sv[0]) - (sp.al as Vector3) * float(sv[1]) + Vector3.UP * float(sv[2])).normalized()
+			(game.sun as DirectionalLight3D).basis = Basis.looking_at(-SOL)
+		print("MARCA ", sp, " recta libre ", _libre(sp.sitio + Vector3.UP, ru, 60.0))
+	else:
+		sp = await _prepara_truco(trozo, carrera, true)
 	if sp.is_empty():
 		return
 	Settings.parkour_auto = false
 	await _rueda_toma(sp.sitio, sp.rumbo, -(sp.al as Vector3), func() -> void: _actua(actos), claves, op)
 
+## Líneas de freerunning de las de verdad: uno o dos trucos con su carrera, nada de encadenar giros sin parar
+const LINEAS := {
+	"gainer_sola": [["gesto", [Vector2(0, -1)]], ["corre", 60]],
+	"cork720_sola": [["gesto", [Vector2(0.7, -0.7), Vector2(1, 0)]], ["corre", 60]],
+	"webster_gainer": [["gesto", [Vector2(0, 1)]], ["corre", 30], ["gesto", [Vector2(0, -1)]], ["corre", 60]],
+	"gainer_cork": [["gesto", [Vector2(0, -1)]], ["corre", 30], ["gesto", [Vector2(0.7, -0.7)]], ["corre", 60]],
+	"cork_piru": [["gesto", [Vector2(0.7, -0.7)]], ["corre", 30], ["gesto", [Vector2(0, -1), Vector2.ZERO]], ["corre", 60]],
+	"cheat_side": [["gesto", [Vector2(0, -1), Vector2(1, 0)]], ["corre", 30], ["gesto", [Vector2(-1, 0)]], ["corre", 60]],
+	"side_cork": [["gesto", [Vector2(-1, 0)]], ["corre", 30], ["gesto", [Vector2(0.7, -0.7)]], ["corre", 60]],
+	"frontfull_gainer": [["gesto", [Vector2(0.7, 0.7)]], ["corre", 30], ["gesto", [Vector2(0, -1)]], ["corre", 60]],
+	# COHERENTES CON LA INERCIA: corriendo hacia delante solo se gira hacia delante o de lado; hacia atrás, siempre tras una rondada
+	"ad_ad": [["trota", 66, 0.75], ["enlaza", [[Vector2(0, 1)], [Vector2(0, 1)]]], ["trota", 40, 0.75]],
+	"ad_lado": [["trota", 66, 0.75], ["enlaza", [[Vector2(0, 1)], [Vector2(-1, 0)]]], ["trota", 40, 0.75]],
+	"ad_giro": [["trota", 66, 0.75], ["enlaza", [[Vector2(0, 1)], [Vector2(0.7, 0.7)]]], ["trota", 40, 0.75]],
+	"ro_plancha": [["veloz", 6.0], ["acro", "cadena:roundoff,flip_back"], ["corre", 40]],
+	"ro_tirabuzon": [["veloz", 6.0], ["acro", "cadena:roundoff,full_back"], ["corre", 40]],
+	"ro_ff_doble": [["veloz", 6.0], ["acro", "cadena:roundoff,bhs,double_back"], ["corre", 40]],
+	"ro_ff_tirabuzon": [["veloz", 6.0], ["acro", "cadena:roundoff,bhs,full_back"], ["corre", 40]],
+	"tumbling": [["acro", "cadena:roundoff,bhs,flip_back"], ["corre", 60]],
+}
+## Cámaras tranquilas, de las que graban freerunning: cuerpo entero siempre en cuadro, pocos grados de vuelta y sin tirones
+const OJOS := {
+	"lateral": [{"t": 0.0, "az": 78.0, "d": 4.6, "h": 0.55, "mh": 1.15, "fov": 40.0}, {"t": "s1", "az": 82.0, "d": 4.3, "h": 0.45, "mh": 1.3, "fov": 40.0},
+		{"t": "c1", "az": 90.0, "d": 4.3, "h": 0.5, "mh": 1.2, "fov": 40.0}, {"t": "fin", "az": 104.0, "d": 4.8, "h": 0.6, "mh": 1.2, "fov": 40.0}],
+	"cruza": [{"t": 0.0, "az": 36.0, "d": 5.6, "h": 0.4, "mh": 1.15, "fov": 40.0}, {"t": "s1", "az": 48.0, "d": 4.7, "h": 0.35, "mh": 1.35, "fov": 40.0},
+		{"t": "c1", "az": 62.0, "d": 4.4, "h": 0.4, "mh": 1.2, "fov": 40.0}, {"t": "fin", "az": 96.0, "d": 4.8, "h": 0.6, "mh": 1.2, "fov": 40.0}],
+	"combo": [{"t": 0.0, "az": 62.0, "d": 5.4, "h": 0.45, "mh": 1.15, "fov": 42.0}, {"t": "c1", "az": 78.0, "d": 4.7, "h": 0.4, "mh": 1.3, "fov": 42.0},
+		{"t": "fin-0.7", "az": 98.0, "d": 4.5, "h": 0.45, "mh": 1.25, "fov": 42.0}, {"t": "fin", "az": 108.0, "d": 4.8, "h": 0.5, "mh": 1.2, "fov": 42.0}],
+	"heroica": [{"t": 0.0, "az": 24.0, "d": 4.4, "h": 0.16, "mh": 1.25, "fov": 52.0}, {"t": "c1", "az": 40.0, "d": 3.4, "h": 0.16, "mh": 1.45, "fov": 52.0},
+		{"t": "fin", "az": 72.0, "d": 3.4, "h": 0.3, "mh": 1.3, "fov": 50.0}],
+	"lejana": [{"t": 0.0, "az": 74.0, "d": 12.0, "h": 1.0, "mh": 1.1, "zoom": 4.6}, {"t": "c1", "az": 82.0, "d": 11.0, "h": 0.9, "mh": 1.2, "zoom": 4.0}, {"t": "fin", "az": 92.0, "d": 10.0, "h": 0.8, "mh": 1.2, "zoom": 3.8}],
+	"detras": [{"t": 0.0, "az": 168.0, "d": 3.4, "h": 0.9, "mh": 1.3, "fov": 58.0}, {"t": "c1", "az": 150.0, "d": 3.6, "h": 0.5, "mh": 1.35, "fov": 56.0}, {"t": "fin", "az": 122.0, "d": 3.8, "h": 0.4, "mh": 1.3, "fov": 52.0}],
+	"grua": [{"t": 0.0, "az": 50.0, "d": 4.2, "h": 0.25, "mh": 1.25, "fov": 48.0}, {"t": "c1", "az": 66.0, "d": 4.6, "h": 0.9, "mh": 1.2, "fov": 48.0}, {"t": "fin", "az": 96.0, "d": 6.0, "h": 2.8, "mh": 1.0, "fov": 46.0}],
+	"combo2": [{"t": 0.0, "az": 30.0, "d": 6.2, "h": 0.5, "mh": 1.15, "fov": 42.0}, {"t": "c1", "az": 46.0, "d": 5.2, "h": 0.4, "mh": 1.3, "fov": 42.0},
+		{"t": "fin-0.7", "az": 74.0, "d": 4.6, "h": 0.45, "mh": 1.25, "fov": 42.0}, {"t": "fin", "az": 88.0, "d": 4.8, "h": 0.5, "mh": 1.2, "fov": 42.0}],
+	"combo3": [{"t": 0.0, "az": 128.0, "d": 5.0, "h": 0.5, "mh": 1.2, "fov": 44.0}, {"t": "c1", "az": 112.0, "d": 4.6, "h": 0.4, "mh": 1.3, "fov": 43.0},
+		{"t": "fin-0.7", "az": 84.0, "d": 4.5, "h": 0.45, "mh": 1.25, "fov": 42.0}, {"t": "fin", "az": 72.0, "d": 5.0, "h": 0.5, "mh": 1.2, "fov": 42.0}],
+	"espalda": [{"t": 0.0, "az": 152.0, "d": 4.8, "h": 0.5, "mh": 1.3, "fov": 46.0}, {"t": "s1", "az": 158.0, "d": 4.6, "h": 0.35, "mh": 1.5, "fov": 46.0},
+		{"t": "c1", "az": 160.0, "d": 4.8, "h": 0.4, "mh": 1.4, "fov": 46.0}, {"t": "fin", "az": 150.0, "d": 5.4, "h": 0.6, "mh": 1.4, "fov": 46.0}],
+	"tumbling": [{"t": 0.0, "az": 70.0, "d": 5.2, "h": 0.5, "mh": 1.1, "fov": 40.0}, {"t": "fin-1.4", "az": 84.0, "d": 4.8, "h": 0.4, "mh": 1.3, "fov": 40.0},
+		{"t": "fin", "az": 96.0, "d": 5.2, "h": 0.5, "mh": 1.2, "fov": 40.0}],
+}
+func _calle(trozo: String, linea: String, camara: String, op: Dictionary) -> void:
+	var actos: Array = [] if String(LINEAS[linea][0][0]) == "trota" else [["veloz", 6.4]]
+	actos.append_array(LINEAS[linea])
+	var o := {"desde": "s1-0.9", "hasta": "fin-0.05", "limpia": true, "trazada": true}
+	if linea.begins_with("ro_"):
+		o["desde"] = "s1-1.9"                          # desde la carrera: se ve la rondada que da sentido al mortal atrás
+	if true:
+		_sentido = 1.0                                 # todas avanzan hacia la derecha: al cortar de una a otra el movimiento sigue
+	o.merge(op, true)
+	await _toma(trozo, float(op.get("carrera", 38.0)), actos, OJOS[camara], o)
+
+## Salto grande de los de verdad desde una azotea: uno o dos mortales ESTIRADOS que llenan el vuelo entero (medido: el agrupado
+## acaba a media altura y luego cae de pie; el estirado va a 1–1,5 vueltas por segundo y termina justo para pisar)
+func _salto(sitio: String, gestos: Array, estirado: bool, espera: int, camara: String, op: Dictionary) -> void:
+	var claves: Array
+	if camara == "trípode":                            # clavada en la plaza, de lado: se ve el edificio, el arco entero y dónde cae
+		claves = [{"t": 0.0, "az": 80.0, "d": 13.0, "h": -1.5, "mh": 0.9, "zoom": 5.4, "sy": 1.0}, {"t": "s1+0.6", "az": 84.0, "d": 10.0, "h": -1.0, "mh": 0.9, "zoom": 4.4, "sy": 1.0},
+			{"t": "c1", "az": 74.0, "d": 7.0, "h": 0.4, "mh": 0.9, "zoom": 4.0, "sy": 1.0}, {"t": "fin", "az": 60.0, "d": 6.0, "h": 0.7, "mh": 1.0, "zoom": 3.8, "sy": 1.0}]
+	else:                                              # pegada a su altura, baja con él
+		claves = [{"t": 0.0, "az": 66.0, "d": 6.0, "h": 0.2, "mh": 1.0, "fov": 40.0, "sy": 1.0}, {"t": "s1+0.6", "az": 78.0, "d": 5.4, "h": 0.0, "mh": 0.9, "fov": 40.0, "sy": 1.0},
+			{"t": "c1", "az": 66.0, "d": 5.2, "h": 0.4, "mh": 0.9, "fov": 40.0, "sy": 1.0}, {"t": "fin", "az": 50.0, "d": 5.2, "h": 0.6, "mh": 1.0, "fov": 40.0, "sy": 1.0}]
+	var o := {"desde": "s1-0.5", "hasta": "c1+1.1", "guarda": false, "trazada": true, "limpia": true, "espera": ["Safety Roll"], "suelto": [gestos, estirado, espera]}
+	o.merge(op, true)
+	if o.has("claves"):
+		claves = o.claves
+	await _gran("truco@" + sitio, claves, o)
+
+func _receta_de(nombre: String, op: Dictionary) -> Dictionary:
+	if not op.has("suelto"):
+		return RecetasBcn.receta(nombre, run, pl)
+	var su: Array = op.suelto
+	var r: Dictionary = RecetasBcn.truco_en(nombre.get_slice("@", 1), [], [])
+	r["mando"] = _mando_suelto(r.mando, su[0], bool(su[1]), int(su[2]))
+	return r
+
+func _mando_suelto(base: Callable, gestos: Array, estirado: bool, espera: int) -> Callable:
+	var e := {"a": -1}
+	return func(i: InputIntent, fr: int, p: PlayerController) -> void:
+		base.call(i, fr, p)
+		i.flick = Vector2.ZERO
+		if e.a < 0 and p.state == S.AIR and fr > 20: e.a = fr
+		if e.a >= 0 and p.state == S.AIR:
+			var k := fr - int(e.a) - 1 - espera
+			if k >= 0 and k % 7 == 0 and k / 7 < gestos.size(): i.flick = (gestos[k / 7] as Vector2).normalized()
+		i.tuck = not estirado and p.state == S.AIR and p.tricks.active and p.tricks.has_rotation() and not p.tricks.all_settled()
+
 ## El salto desde una torre, como se cae en el juego desde muy alto: en cuanto deja el borde se echa de pecho, VOLANDO
 ## (la caída libre del juego, que por sí sola tarda medio segundo en entrar); tras `espera` fotogramas volando hace el truco
 ## (un gesto cada 7 fotogramas), vuelve a la postura de vuelo y cerca del suelo el juego saca solo el mortal de entrada y cae como un héroe.
-func _mando_torre(pos: Vector3, d: Vector3, gestos: Array, espera: int) -> Callable:
+func _mando_torre(pos: Vector3, d: Vector3, gestos: Array, espera: int, estirado := false) -> Callable:
 	var yaw := atan2(-d.x, -d.z)
 	var e := {"cae": false, "act": -1, "suelo": false}
 	return func(i: InputIntent, fr: int, p: PlayerController) -> void:
@@ -1072,7 +1455,7 @@ func _mando_torre(pos: Vector3, d: Vector3, gestos: Array, espera: int) -> Calla
 			var k := fr - int(e.act) - espera
 			if k >= 0 and k % 7 == 0 and k / 7 < gestos.size():
 				i.flick = gestos[k / 7]
-			i.tuck = p.tricks.active and p.tricks.has_rotation() and not p.tricks.all_settled()
+			i.tuck = not estirado and p.tricks.active and p.tricks.has_rotation() and not p.tricks.all_settled()
 		if p.state == S.SKILL or (e.act >= 0 and p.state == S.GROUND):
 			e.suelo = true
 			p.caida_libre = false
@@ -1107,7 +1490,7 @@ func _mando_pecho(base: Callable, pos: Vector3, gestos: Array, espera: int) -> C
 func _gran(nombre: String, claves: Array, op: Dictionary) -> void:
 	if bool(op.get("sebas", false)):
 		await _trae_sebas()
-	var r: Dictionary = RecetasBcn.receta(nombre, run, pl)
+	var r: Dictionary = _receta_de(nombre, op)
 	Settings.parkour_auto = bool(r.auto)
 	Settings.rotation_assist = int(r.asiste)
 	for k: String in (r.get("ajustes", {}) as Dictionary):
@@ -1128,10 +1511,10 @@ func _gran(nombre: String, claves: Array, op: Dictionary) -> void:
 	if not o2.has("espera"):
 		o2["espera"] = (r.espera as Array).filter(func(e: String) -> bool: return not e.begins_with("~"))
 	var lanza := func() -> void:
-		_rec = RecetasBcn.receta(nombre, run, pl)        # una receta nueva en cada pasada: guarda por dónde va
+		_rec = _receta_de(nombre, op)        # una receta nueva en cada pasada: guarda por dónde va
 		pl.caida_libre = false
 		if op.has("vuelo"):
-			_rec.mando = _mando_torre(r.pos, dir, op.vuelo[1], int(op.vuelo[0]))
+			_rec.mando = _mando_torre(r.pos, dir, op.vuelo[1], int(op.vuelo[0]), (op.vuelo as Array).size() > 2)
 		elif op.has("pecho"):
 			_rec.mando = _mando_pecho(_rec.mando, r.pos, RecetasBcn.TRUCOS[nombre.get_slice("@", 0)][0], int(op.pecho))
 		_rec_f = 0
@@ -1358,6 +1741,17 @@ func _receta(nombre: String, cam: String, args: Array, desde: int, hasta: int, c
 	print("PLANO ", nombre, " → ", hechos, " visto ", r.get("visto", {}), " ", "BIEN" if (r.espera as Array).all(func(e: String) -> bool: return e.begins_with("~") or hechos.has(e)) else "MAL")
 
 ## Ensayo: todos los trucos de gesto, uno tras otro, en el mismo sitio (con --seco, sin dibujar)
+func _explora(trozos: Array) -> void:
+	_cam = func() -> Array: return [_ps + Vector3(4, 2, 4), _ps, 50.0]
+	for t: String in trozos:
+		var m: Dictionary = await _monumento(t)
+		_mobiliario(false)
+		for largo: float in [38.0, 26.0]:
+			print("== ", t, " alto ", snappedf(float(m.alto), 1.0), " recta ", largo)
+			if not _explanada(m, largo).is_empty():
+				break
+	_fin = true
+
 func _prueba(trozo: String) -> void:
 	var sp: Dictionary = await _prepara_truco(trozo, 20.0, true)
 	if sp.is_empty():
@@ -1420,6 +1814,7 @@ func _ready() -> void:
 	out = String(a.get("out", ""))
 	cada = maxi(int(a.get("cada", 1)), 1)
 	seco = a.has("seco")
+	_mide = a.has("mide")
 	paso_f = 2 if String(a.get("fps", "60")) == "30" else 1
 	DirAccess.make_dir_recursive_absolute(out)
 	SaveData.reset_progress_for_tests()
@@ -1436,7 +1831,7 @@ func _ready() -> void:
 	Settings.rotation_assist = 2
 	if String(plano[0]) == "?":
 		plano = plano.duplicate()
-		plano[0] = RecetasBcn.barrio_de(String(plano[2][0]))
+		plano[0] = RecetasBcn.barrio_de(("truco@" if String(plano[1]) == "_salto" else "") + String(plano[2][0]))
 	run = BcnRun.entrar(game, String(plano[0]))
 	pl = game.player
 	acro = Acrobata.new(pl)
