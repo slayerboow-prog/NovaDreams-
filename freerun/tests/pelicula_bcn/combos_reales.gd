@@ -9,6 +9,7 @@ const B := Vector2(0, -1)
 const F := Vector2(0, 1)
 const L := Vector2(1, 0)
 const G := Vector2(1, 0)                 # medio tirabuzón más, ya en el aire
+const DIRECTA_S := 0.42                  # momento de la caída a un pie en que la pierna libre ya baja
 const LISTA := {
 	"chutada": [["corre", "chutada"]],
 	"cork_in_back": [["trota", "cork"], ["in", [B]]],
@@ -140,6 +141,15 @@ func mando(i: InputIntent) -> void:
 				"ro", "roff", "34":
 					if k == 0 and _t <= 50:
 						i.move = Vector2(0, 1); i.sprint = true
+					elif pl.state == S.SKILL and String(pl.skill.get("id", "")) != "roundoff" and pl.facing.dot(dir) < 0.75:
+						# Cae a un pie con la pierna libre apuntando a la marcha: pisa con ESE pie y entra directo en la rondada, mano derecha
+						# primero, sin paso de vuelta. (El juego aún no lo hace solo: está encargado al control del personaje.)
+						if float(pl.skill.get("s", 0.0)) > DIRECTA_S:
+							pl.facing = dir
+							pl.velocity = dir * 3.2
+							pl._start_skill("roundoff", 1, 0.13)
+							_serie = -1
+							_va(1)
 					elif pl.facing.dot(dir) < 0.75 and _t < 46:
 						i.move = Vector2(0, 0.85)            # ha caído de espaldas: el paso de tres cuartos lo pone otra vez de cara a la marcha
 					elif pl.state in [S.GROUND, S.SKILL]:
