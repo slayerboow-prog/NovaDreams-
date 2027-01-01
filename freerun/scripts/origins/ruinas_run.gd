@@ -172,6 +172,9 @@ func _levanta() -> void:
 	cas = CascadaFuera.new()
 	root.add_child(cas)
 	cas.montar(self)
+	var ver := RuinasVerde.new()
+	root.add_child(ver)
+	ver.montar()
 	Artefactos.aplica(player, true)
 	for p in [[Vector3(20, 3.6, -12.2), 300], [Vector3(32.4, 3.6, 0), 310]]:   # la luz entra en las cámaras cuando se abren
 		var l := OmniLight3D.new()

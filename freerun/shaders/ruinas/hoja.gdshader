@@ -14,13 +14,13 @@ void vertex() {
 }
 void fragment() {
 	vec4 t = texture(tex, UV);
-	vec3 c = t.rgb * mix(vec3(1.22, 1.05, 0.5), vec3(0.8, 0.98, 0.55), K.b);
+	vec3 c = t.rgb * mix(vec3(1.30, 1.22, 0.52), vec3(0.86, 1.14, 0.56), K.b);
 	c *= 0.8 + 0.45 * fract(K.b * 7.31);
 	float ao = K.g;
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz * (FRONT_FACING ? 1.0 : -1.0)), 0.0)).xyz);
 	ALBEDO = c * mix(0.45, 1.0, ao);
 	BACKLIGHT = c * vec3(0.55, 0.6, 0.2) * ao;
-	EMISSION = c * cielo * ao * 1.5;
+	EMISSION = c * cielo * ao * 1.9;
 	ROUGHNESS = 0.75;
 	SPECULAR = 0.2;
 	vec2 s = vec2(textureSize(tex, 0)) * UV;

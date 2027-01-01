@@ -2,7 +2,7 @@
 import OpenEXR,numpy as np,sys,json
 from scipy import ndimage as nd
 from PIL import Image
-N=sys.argv[1]; ex=float(sys.argv[2]) if len(sys.argv)>2 else 1.
+N=sys.argv[1]; ex=float(sys.argv[2]) if len(sys.argv)>2 else 1.; NI=float(sys.argv[3]) if len(sys.argv)>3 else 1.
 f=OpenEXR.File(N+'.exr'); ch={k:v for p in f.parts for k,v in p.channels.items()}; im=[c.pixels for k,c in ch.items() if 'ombined' in k or k in('RGBA','RGB')][0][...,:3].astype('f4'); z=[c.pixels for k,c in ch.items() if 'Depth' in k][0].reshape(im.shape[:2]).astype('f4'); H,W=z.shape
 C=json.load(open(f'cam_{N}.json')); PN=C.get('pan'); PAN=bool(PN); M=np.array(C['m']); o=M[:3,3]
 if PAN:
@@ -21,7 +21,7 @@ MI=nd.gaussian_filter(MI,2.2)*9; hT=nd.gaussian_filter(np.load('isla.npz')['h'],
 for i in range(ns):
     a_=8.*(1700/8.)**((i+ji)/ns); b_=8.*(1700/8.)**((i+1+ji)/ns); p=o+Rs*a_[...,None]; q=[np.clip(p[...,1]/20,0,74),np.clip(p[...,0]/20,0,99)]; su=np.maximum(nd.map_coordinates(hT,q,order=1),0); m=np.clip(nd.map_coordinates(MI,q,order=1),0,2.2)
     al=np.clip(p[...,2]-su+6,0,400); de=(np.exp(-al/(20+16*m))*(.0019+.0062*m)*np.clip(fbm(p*np.array([1,1,1.5]))*4.8-1.85,0,2.2)*(1+1.5*np.exp(-((a_-170)/110)**2))+.00034*np.exp(-np.clip(p[...,2],0,900)/300))*np.clip((a_-25)/90,0,1)
-    a=1-np.exp(-de*(b_-a_)); a=np.where(a_<ts,a,0); fa=.55+1.5*np.clip(ms,0,1)**5+.35*np.clip(al/70,0,1); c=(fri*.50+cal*.42*fa[...,None]); acc+=c*(tr*a)[...,None]; tr*=1-a
+    a=1-np.exp(-de*NI*(b_-a_)); a=np.where(a_<ts,a,0); fa=.55+1.5*np.clip(ms,0,1)**5+.35*np.clip(al/70,0,1); c=(fri*.50+cal*.42*fa[...,None]); acc+=c*(tr*a)[...,None]; tr*=1-a
 amp=lambda q:np.stack([nd.zoom(q[...,i],(H/q.shape[0],W/q.shape[1]),order=1) for i in range(3)],-1) if q.ndim==3 else nd.zoom(q,(H/q.shape[0],W/q.shape[1]),order=1)
 acc=nd.gaussian_filter(acc,(1.,1.,0)); tr=nd.gaussian_filter(tr,1.); im=np.where(ci[...,None],im*1.0,im); im=im*amp(tr)[...,None]+amp(acc)
 # haz del Templo

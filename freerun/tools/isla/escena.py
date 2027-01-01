@@ -283,6 +283,8 @@ if 'vistas' in A:
     for i,l in enumerate(A['vistas'].split(';')):
         x,y,al,tx,ty,tz=[float(q) for q in l.split(',')]; va=math.atan2(ty-y,tx-x); sa_=va-math.radians(lado); ds=Vector((math.cos(sa_)*math.cos(ele),math.sin(sa_)*math.cos(ele),math.sin(ele)))
         mp.inputs['Rotation'].default_value=(0,0,va+math.radians(131.4-float(A.get('nubes',54)))); so.rotation_euler=ds.to_track_quat('Z','Y').to_euler(); sol.energy=float(A.get('sol',5.5)); sol.color=(1.,.86,.70); cam.lens=float(A.get('lente',24)); zz=max(zt(x,y),2)+al; co.location=(x,y,zz); co.rotation_euler=(Vector((tx,ty,tz))-co.location).to_track_quat('-Z','Y').to_euler(); cam.clip_start=.3
+        if 'gsol' in A:                                 # el sol lo pone el propio cielo escaneado, en el rumbo que se le diga (para casar con las sombras de las Ruinas)
+            gs=math.radians(float(A['gsol'])); mp.inputs['Scale'].default_value=(1,1,1); mp.inputs['Rotation'].default_value=(0,0,math.radians(325.8)-gs); sol.energy=0.; ds=Vector((math.cos(gs)*math.cos(ele),math.sin(gs)*math.cos(ele),math.sin(ele)))
         PN=None
         if 'pan' in A:                                  # trozo de esfera: lon0,lon1,lat0,lat1 en grados, mirando al horizonte
             PN=[math.radians(float(q)) for q in A['pan'].split(',')]; cam.type='PANO'; cam.panorama_type='EQUIRECTANGULAR'; cam.longitude_min,cam.longitude_max,cam.latitude_min,cam.latitude_max=PN

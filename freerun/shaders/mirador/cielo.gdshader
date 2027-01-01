@@ -6,10 +6,12 @@ uniform sampler2D frente : source_color, filter_linear;
 uniform sampler2D vuelta : source_color, filter_linear, repeat_enable;
 uniform sampler2D aguas : filter_linear;              // dónde cae agua
 uniform sampler2D ruido : filter_linear, repeat_enable;
-const vec4 CAMPO = vec4(-1.2217305, 1.2217305, -0.6632251, 0.7330383);
+uniform vec4 campo = vec4(-1.2217305, 1.2217305, -0.6632251, 0.7330383);      // lo que abarca `frente`: de izquierda a derecha y de abajo arriba, en radianes
+uniform vec4 calima = vec4(0.0);                      // bruma del horizonte: color y fuerza
+uniform float giro = 0.0;                             // hacia dónde queda el Templo
 void sky() {
-	float lo = atan(EYEDIR.x, -EYEDIR.z); float la = asin(clamp(EYEDIR.y, -1.0, 1.0));
-	vec2 u = vec2((lo - CAMPO.x) / (CAMPO.y - CAMPO.x), (CAMPO.w - la) / (CAMPO.w - CAMPO.z));
+	float lo = atan(EYEDIR.x, -EYEDIR.z) - giro; lo -= TAU * round(lo / TAU); float la = asin(clamp(EYEDIR.y, -1.0, 1.0));
+	vec2 u = vec2((lo - campo.x) / (campo.y - campo.x), (campo.w - la) / (campo.w - campo.z));
 	vec2 b = smoothstep(vec2(0.0), vec2(0.06, 0.05), u) * smoothstep(vec2(0.0), vec2(0.06, 0.05), 1.0 - u);
 	float k = b.x * b.y;
 	vec3 c = vec3(0.0);
@@ -30,5 +32,6 @@ void sky() {
 		}
 		c = mix(c, f, k);
 	}
+	c = mix(c, calima.rgb, calima.a * (1.0 - smoothstep(0.02, 0.20, la)) * smoothstep(-0.5, -0.1, la));
 	COLOR = sin_tono(c);
 }
