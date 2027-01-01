@@ -32,12 +32,17 @@ void vertex() {
 	float u = UV.x; az = UV2.x;
 	vec3 p = punto(u, COLOR, az, TIME), q = punto(u + 0.012, COLOR, az, TIME), o = punto(u - 0.012, COLOR, az, TIME);
 	vec3 tg = normalize(q - o + vec3(1e-5));
-	vec3 cr = cross(tg, normalize(camara - p));
+	vec3 cv = normalize(camara - p);
+	vec3 cr = cross(tg, cv);
 	float canto = length(cr);                                  // en la curva, vista de punta, se afina en vez de quebrarse
 	vec3 lado = cr / max(canto, 0.001);
 	float punta = smoothstep(0.0, 0.16, u) * smoothstep(1.0, 0.40, u);
 	float an = mix(0.040, 0.062, oscura) * (0.55 + 0.9 * fract(az * 7.31)) * (0.04 + 0.96 * punta) * (1.0 + 0.35 * dominado);
-	p += lado * (UV.y - 0.5) * 2.0 * an * (1.0 + 0.30 * clamp((length(torso - camara) - length(p - camara)) / 0.75, -1.0, 1.0)) * smoothstep(0.0, 0.42, canto);
+	// en una curva cerrada la cinta no puede ser más ancha que la curva: así no se pliega en dientes de sierra
+	vec3 ta = q - p, tb = p - o; ta -= cv * dot(ta, cv); tb -= cv * dot(tb, cv);
+	float la = length(ta), lb = length(tb), gi = length(ta / max(la, 1e-5) - tb / max(lb, 1e-5));
+	an = min(an, 0.45 * (la + lb) / max(gi, 0.02));
+	p += lado * (UV.y - 0.5) * 2.0 * an * (1.0 + 0.30 * clamp((length(torso - camara) - length(p - camara)) / 0.75, -1.0, 1.0)) * smoothstep(0.02, 0.75, canto);
 	sobra = clamp((fuerza - UV2.y) * 4.0, 0.0, 1.0);
 	// en el modo base la cara manda: la cinta se abre antes de cruzarla
 	vec3 cc = cabeza - camara; float lc = length(cc);

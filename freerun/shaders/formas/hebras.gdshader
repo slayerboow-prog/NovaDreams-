@@ -40,6 +40,6 @@ void fragment() {
 	float vi = nova * smoothstep(0.50, 0.60, n1);
 	c1 = mix(c1, vec3(0.42, 0.06, 1.0), vi); c2 = mix(c2, vec3(0.80, 0.46, 1.0), vi);
 	float late = 0.55 + 0.9 * smoothstep(0.4, 0.7, n2);
-	ALBEDO = (c2 * a * 1.15 + c1 * b * 0.20) * late * fuerza * (1.0 + 0.35 * pies) * smoothstep(0.0, 0.03, w.y - suelo_y);
+	ALBEDO = (c2 * a * 1.15 + c1 * b * 0.20) * late * fuerza * (1.0 - 0.45 * pies) * smoothstep(0.0, 0.03, w.y - suelo_y);
 	ALPHA = 1.0;
 }

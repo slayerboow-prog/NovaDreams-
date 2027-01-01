@@ -19,7 +19,7 @@ const HIST := 12                           # puntos del pasado del cuerpo que si
 const HIST_S := 0.045                      # s entre punto y punto
 
 ## Cuánto se ve cada capa de fuera en el modo dominado: [llama, hilos pegados, hilos medios, hilos lejanos]
-const FUERA := {1: [0.26, 0.20, 0.20, 0.16], 2: [1.1, 0.16, 0.24, 0.20], 3: [0.40, 0.14, 0.18, 0.15]}
+const FUERA := {1: [0.26, 0.20, 0.20, 0.16], 2: [0.55, 0.16, 0.22, 0.18], 3: [0.40, 0.14, 0.18, 0.15]}
 static var _ruido_t: ImageTexture
 var rig: BodyRig
 var sk: Skeleton3D
@@ -51,6 +51,8 @@ var _aura: MeshInstance3D
 var _cintas: MeshInstance3D
 var _haz: MeshInstance3D
 var _cresta: MeshInstance3D
+var _nebula: MeshInstance3D                # la cabeza de la materia oscura
+var _rendijas: Array[MeshInstance3D] = []  # los ojos encendidos de las fusiones
 var _fuente: MeshInstance3D
 var _suelo: MeshInstance3D
 var _rocas: MultiMeshInstance3D
@@ -84,9 +86,9 @@ static func ruido() -> ImageTexture:
 	if _ruido_t == null:
 		var fn := FastNoiseLite.new()
 		fn.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-		fn.frequency = 0.016
-		fn.fractal_octaves = 4
-		var im := fn.get_seamless_image(256, 256)
+		fn.frequency = 0.008
+		fn.fractal_octaves = 6
+		var im := fn.get_seamless_image(512, 512)
 		im.generate_mipmaps()
 		_ruido_t = ImageTexture.create_from_image(im)
 	return _ruido_t
@@ -152,6 +154,15 @@ func _ready() -> void:
 	var qh := PlaneMesh.new(); qh.orientation = PlaneMesh.FACE_Z; qh.subdivide_depth = 20
 	_haz = _pieza(qh, _hm)
 	_haz.custom_aabb = AABB(Vector3(-8, -8, -8), Vector3(16, 16, 16))
+	var nm := _mat("nebulosa"); nm.set_shader_parameter("ruido", ruido()); nm.render_priority = 5
+	_nebula = _pieza(QuadMesh.new(), nm)
+	_nebula.custom_aabb = AABB(Vector3(-1, -1, -1), Vector3(2, 2, 2))
+	for i in 2:
+		var om3 := _mat("ojo"); om3.render_priority = 6
+		om3.set_shader_parameter("ruido", ruido()); om3.set_shader_parameter("azar", i * 0.43)
+		var qo := QuadMesh.new(); qo.subdivide_width = 14
+		_rendijas.append(_pieza(qo, om3))
+		_rendijas[i].custom_aabb = AABB(Vector3.ONE * -0.5, Vector3.ONE)
 	var crm := _mat("cresta"); crm.set_shader_parameter("ruido", ruido())
 	_cresta = _pieza(_malla_cresta(), crm)
 	_cresta.custom_aabb = AABB(Vector3(-1, 1, -1), Vector3(2, 2, 2))
@@ -218,14 +229,14 @@ func _sustituye(si: bool) -> void:
 	if _cuerpo == null or _cuerpo.visible == si: return
 	_cuerpo.visible = si
 	_cabeza.visible = si and forma == NOVA
-	_cuerpo.set_surface_override_material(2, _nada if forma == NOVA else _em)      # en la súper nova la cabeza es otra
+	_cuerpo.set_surface_override_material(2, _em if forma == ANCESTRAL else _nada)      # súper nova: otra cabeza · oscura: una nebulosa
 	if si:
 		_brote = 0.0
 		for n: Node in sk.get_children():                       # la boca cuelga de su propio nudo
 			if n is Node3D and not (n is MeshInstance3D):
 				_tapados.append([n, (n as Node3D).visible]); (n as Node3D).visible = false
 		for mi: MeshInstance3D in sk.find_children("*", "MeshInstance3D", true, false):
-			if mi != _cuerpo and mi != _cabeza and not (String(mi.name) == "pelo" and forma != NOVA):      # su pelo se queda, encendido
+			if mi != _cuerpo and mi != _cabeza and not (String(mi.name) == "pelo" and forma == ANCESTRAL):      # su pelo se queda, encendido
 				_tapados.append([mi, mi.visible]); mi.visible = false
 	else:
 		for q: Array in _tapados:
@@ -305,17 +316,19 @@ func _malla_cintas() -> ArrayMesh:
 	var L := [[0.60, 0.26, 0.55, 0.64, 0.0], [0.70, 0.40, 0.50, 0.40, 0.0], [0.56, 0.13, 0.60, 0.60, 0.0], [0.58, 0.15, 0.42, 0.34, 0.1], [0.52, 0.56, 0.34, 0.80, 0.2],
 		[0.60, 0.88, 0.60, 0.55, 1.1], [0.84, 0.62, 0.62, 0.64, 1.1], [0.50, 1.00, 0.55, 0.42, 1.2], [0.90, 0.22, 0.55, 0.36, 1.2], [0.72, 0.78, 0.50, 0.25, 1.3], [0.66, 0.12, 0.60, 0.52, 1.3], [0.98, 0.50, 0.46, 0.75, 1.4]]
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	const N := 84
+	const N := 150
+	const AN := 5                                          # puntos a lo ancho: en las curvas cerradas la luz no se quiebra
 	var b := 0
 	for q: Array in L:
 		var a := r.randf()
 		for i in N + 1:
-			for v in 2:
-				st.set_color(Color(q[0], q[1], q[2], q[3])); st.set_uv(Vector2(i / float(N), v)); st.set_uv2(Vector2(a, q[4]))
+			for v in AN:
+				st.set_color(Color(q[0], q[1], q[2], q[3])); st.set_uv(Vector2(i / float(N), v / float(AN - 1))); st.set_uv2(Vector2(a, q[4]))
 				st.add_vertex(Vector3(i * 0.01, v * 0.01, 0))
 		for i in N:
-			for x: int in [0, 1, 2, 2, 1, 3]: st.add_index(b + i * 2 + x)
-		b += (N + 1) * 2
+			for v in AN - 1:
+				for x: int in [0, 1, AN, AN, 1, AN + 1]: st.add_index(b + i * AN + v + x)
+		b += (N + 1) * AN
 	return st.commit()
 
 ## Los cuernos de llama: líneas curvas en el espacio de reposo de la cabeza, que el sombreado ensancha hacia la cámara
@@ -542,6 +555,7 @@ func _process(dt: float) -> void:
 			h.append(ho + at * _rng.randf_range(0.02, 0.18) + Vector3(_rng.randf_range(-0.1, 0.1), _rng.randf_range(-0.05, 0.16), _rng.randf_range(-0.1, 0.1)) - pecho)
 		_jirones.global_position = pecho
 		_jirones.emission_points = h
+		(_jirones.material_override as ShaderMaterial).set_shader_parameter("cabeza", cab + (cab - _hueso("neck_01")).normalized() * 0.07)
 	_luz.global_position = pecho + Vector3.UP * 0.1
 	_luz.light_energy = k * (0.35 + 0.1 * pulso + 0.9 * dom) + golpe * (4.0 if anc else 6.0)
 	_luz_pie.global_position = pelvis + Vector3.DOWN * 0.75
@@ -600,7 +614,16 @@ func _alrededor(dt: float, pelvis: Vector3, cab: Vector3) -> void:
 		_fuente.global_position = _piso
 		fu.set_shader_parameter("pie", Vector3(pelvis.x, _piso.y, pelvis.z)); fu.set_shader_parameter("camara", cam.global_position)
 		fu.set_shader_parameter("fuerza", k * smoothstep(0.2, 1.0, dom) * clampf(1.9 - _piso_d * 0.55, 0.0, 1.0))
-	_haz.visible = dom > 0.3 and not nova
+	_haz.visible = dom > 0.3 and forma == ANCESTRAL
+	_nebula.visible = forma == OSCURA and dom > 0.15
+	if _nebula.visible:
+		var cn := cab + recto * 0.075
+		var nm := _nebula.material_override as ShaderMaterial
+		_nebula.global_position = cn
+		nm.set_shader_parameter("centro", cn)
+		nm.set_shader_parameter("camara", cam.global_position)
+		nm.set_shader_parameter("deriva", (pelvis - (_hist[4][0] as Vector3)).limit_length(0.9))
+		nm.set_shader_parameter("fuerza", k * smoothstep(0.15, 0.5, dom))
 	if _haz.visible:
 		_haz.global_position = cab
 		_hm.set_shader_parameter("pie", cab + recto * (0.10 if anc else 0.02))
@@ -639,7 +662,7 @@ func _termina() -> void:
 	for i in _mallas.size():
 		_mallas[i].material_overlay = null
 	for l: Dictionary in _logos: (l.cpu as CPUParticles3D).emitting = false
-	for n: Node3D in [_brillos[0], _brillos[1], _aura, _cintas, _haz, _cresta, _fuente, _suelo, _rocas, _onda]: n.visible = false
+	for n: Node3D in [_brillos[0], _brillos[1], _aura, _cintas, _haz, _nebula, _rendijas[0], _rendijas[1], _cresta, _fuente, _suelo, _rocas, _onda]: n.visible = false
 	_luz.light_energy = 0.0
 	_luz_pie.light_energy = 0.0
 	if rig.player != null: rig.player.poderes.estela = _estela_antes
@@ -663,6 +686,24 @@ func _rastros(dt: float) -> void:
 			bm.set_shader_parameter("fuerza", ve * smoothstep(0.5, 1.0, k) * (1.0 - 0.8 * dom) * (1.25 + 0.15 * sin(_t * 9.0)))
 			var de := cam.global_transform.basis.inverse() * (sk.global_transform.basis * sk.get_bone_global_pose(sk.find_bone("Head")).basis * sk.get_bone_global_rest(sk.find_bone("Head")).basis.inverse() * Vector3.RIGHT)
 			bm.set_shader_parameter("giro", atan2(de.y, de.x))
+			# el ojo encendido, puesto en la cara (en la ancestral dominada la cabeza ya es toda luz)
+			br.visible = false
+			var re := _rendijas[j]
+			var fz := k * smoothstep(0.5, 1.0, k) * (1.0 if forma == OSCURA else 1.0 - smoothstep(0.1, 0.5, dom))
+			re.visible = forma != NOVA and ve > 0.0 and fz > 0.01
+			if re.visible:
+				var ba := sk.global_transform.basis * sk.get_bone_global_pose(sk.find_bone("Head")).basis * sk.get_bone_global_rest(sk.find_bone("Head")).basis.inverse()
+				re.global_position = p + (ba * Vector3(0.012 * (1.0 if j == 1 else -1.0), 0, 0)) * dom      # en la nebulosa, algo más separados
+				var rm := re.material_override as ShaderMaterial
+				rm.set_shader_parameter("oscura", 1.0 if forma == OSCURA else 0.0)
+				rm.set_shader_parameter("fuera", (ba * (Vector3.RIGHT if j == 1 else Vector3.LEFT)).normalized())
+				rm.set_shader_parameter("arriba", (ba * Vector3.UP).normalized())
+				rm.set_shader_parameter("frente", (ba * Vector3.BACK).normalized())
+				rm.set_shader_parameter("acerca", lerpf(0.05, 0.34, dom if forma == OSCURA else 0.0))
+				var osd := dom if forma == OSCURA else 0.0
+				rm.set_shader_parameter("relleno", osd)                 # sin cara debajo, el ojo entero lo pone el sombreado
+				rm.set_shader_parameter("escala", lerpf(1.0, 1.30 + 0.65 * smoothstep(1.2, 2.6, cam.global_position.distance_to(p)), osd))
+				rm.set_shader_parameter("fuerza", ve * fz * (1.0 + 0.5 * osd * smoothstep(1.2, 2.6, cam.global_position.distance_to(p))))
 		var ps: Array = o.pts
 		for q: Array in ps: q[1] += dt if ojo else dt * 1.9      # manos y pies, más corto: mandan los ojos
 		while not ps.is_empty() and float(ps[-1][1]) > RASTRO: ps.pop_back()

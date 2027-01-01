@@ -54,11 +54,13 @@ void fragment() {
 	float ca = clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0);
 	float fr = pow(1.0 - ca, 2.6);
 
-	vec4 mp = texture(mapa, UV);
+	// la tira que cierra la costura del costado salta de un borde al otro de la textura: ahí no se lee el dibujo (salía un parche plano en la axila)
+	float salto = step(1.9 * (length(dFdx(VERTEX)) + length(dFdy(VERTEX))), length(dFdx(UV)) + length(dFdy(UV))) * ((pieza == 1 || pieza == 2) ? 1.0 : 0.0);
+	vec4 mp = texture(mapa, UV) * (1.0 - salto);
 	float con = pieza <= 3 ? 1.0 : 0.0;
 	float viaje = pow(0.5 + 0.5 * sin(mp.b * 21.0 - TIME * 6.5 + n1 * 3.0), 3.0);      // la luz sale del pecho hacia pies y manos
 	float salta = smoothstep(0.44, 0.64, texture(ruido, UV * 1.7 + vec2(TIME * 0.21, -TIME * 0.17)).r);
-	float ancho = textureLod(mapa, UV, 4.2).r;                                         // resplandor ancho alrededor de los hilos
+	float ancho = textureLod(mapa, UV, 4.2).r * (1.0 - salto);                                         // resplandor ancho alrededor de los hilos
 	float hilo = con * (pow(mp.r, 6.0) * 1.25 + pow(mp.r, 18.0) * 1.6) * (0.38 + 1.35 * viaje);
 	float rama = con * pow(mp.g, 7.0) * (0.10 + salta * 1.25);
 	float halo = con * (pow(mp.r, 2.0) * 0.42 + ancho * 0.42 + pow(mp.g, 2.5) * 0.18 * salta) * (0.55 + 0.75 * viaje);
@@ -78,10 +80,10 @@ void fragment() {
 	al = max(max(al, canto * 0.75), bajo * 0.35);
 	vec3 tela = vec3(0.0);
 	if (pieza == 1 || pieza == 2) {                       // la prenda que lleve: logo encendido, costuras y bordes de luz
-		vec2 lg = max(marca(UV, zona_p), marca(UV, zona_e));
+		vec2 lg = max(marca(UV, zona_p), marca(UV, zona_e)) * (1.0 - salto);
 		float brillo = pow(0.5 + 0.5 * sin((w.x + w.z) * 9.0 + w.y * 15.0 - TIME * 4.2), 14.0);      // un reflejo que la recorre
 		float chisp = smoothstep(0.60, 0.72, texture(ruido, UV * 9.0 + vec2(TIME * 0.13, -TIME * 0.19)).r);
-		float costura = smoothstep(0.35, 0.8, texture(mapa_m, UV).b);
+		float costura = smoothstep(0.35, 0.8, texture(mapa_m, UV).b) * (1.0 - salto);
 		float orilla = pow(mp.a, 1.6), filo = smoothstep(0.62, 0.90, mp.a);
 		float marco = clamp(lg.y * 2.2, 0.0, 1.0) * (1.0 - lg.x);
 		em *= 1.0 - 0.8 * lg.x;                              // sobre el logo no cruzan hilos: se lee entero
@@ -99,7 +101,7 @@ void fragment() {
 		em += piel_m * (c1 * (0.20 + 0.45 * n1 + fr * 1.3) + c2 * (fr * 0.7 + hilo * 1.2));
 		al = max(al, piel_m * 0.85);
 	}
-	if (pieza == 5) { em = mix(vec3(3.6, 1.75, 0.28), vec3(2.4, 0.55, 4.6), oscura); al = 1.0; }
+	if (pieza == 5) { em = mix(vec3(1.5, 0.75, 0.16), vec3(0.9, 0.22, 1.7), oscura); al = 1.0; }
 
 	// ---------- DOMINADO ----------
 	float cab = smoothstep(0.34, 0.06, distance(w, cabeza));

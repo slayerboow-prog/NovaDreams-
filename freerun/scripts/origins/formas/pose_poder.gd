@@ -86,5 +86,5 @@ func _process(dt: float) -> void:
 					_gira(sk, "%s_0%d_%s" % [d, q + 1, l], nud, c * s * w)
 			n += 1
 	_gira(sk, "neck_01", Vector3.RIGHT, lerpf(-0.06, 0.05, oscura) * w)
-	_gira(sk, "Head", Vector3.RIGHT, lerpf(lerpf(-0.14, 0.10, oscura), 0.06, nova) * w)
+	_gira(sk, "Head", Vector3.RIGHT, lerpf(lerpf(-0.14, 0.20, oscura), 0.06, nova) * w)
 	_gira(sk, "Head", Vector3.UP, lerpf(-0.25, -0.20, oscura) * w)

@@ -16,6 +16,12 @@ void vertex() {
 	c4 = CUSTOM0;
 	w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
+// polvo de estrellas: puntos redondos en una rejilla, nunca parches
+float polvo(vec2 p, float cuantos) {
+	vec2 c = floor(p), f = fract(p) - 0.5; float h = fract(sin(dot(c, vec2(12.98, 78.23))) * 43758.5);
+	vec2 o = (vec2(h, fract(h * 57.3)) - 0.5) * 0.5;
+	return exp(-dot(f - o, f - o) * 70.0) * step(1.0 - cuantos, fract(h * 91.7));
+}
 // líneas en los niveles de un campo, con el ancho medido en píxeles y en metros: finas de lejos, nítidas de cerca
 float hilos(float f, float n, float fase, float ancho, float pix) {
 	float x = f * n + fase;
@@ -70,12 +76,12 @@ void fragment() {
 	// OSCURA: vacío. Solo se ve lo que la luz violeta toca
 	vec3 o = mix(vec3(0.001, 0.0, 0.003), vec3(0.020, 0.004, 0.055), vol) * oclu + vio * (venas * 0.10 + nucleo * 0.07) * ca + vio * (surco * (0.10 + 0.9 * viaje) * 0.55 + cerca * 0.10 + suelo * 0.16)
 		+ mix(vio, lil, 0.45) * (trazo * 0.42 + fino * 0.10) + lil * (contra * 1.25 + (g1 + g2) * viaje * 0.9) + vio * (fl * fl * 0.75 + baja * fuego * 1.1 + mano * fuego * 0.5)
-		+ vec3(0.85, 0.75, 1.0) * smoothstep(0.80, 0.86, texture(ruido, vec2(d1.x + d1.z, d1.y) * 5.5).r) * 0.9 * ca;      // dentro se ven estrellas
+		+ vec3(0.85, 0.75, 1.0) * polvo(vec2(d1.x + d1.z, d1.y) * 48.0, 0.10) * 1.2 * ca;      // dentro se ven estrellas
 	// SÚPER NOVA: obsidiana pulida, oro derretido en los surcos; el contraluz pasa del oro al violeta
 	float lado = smoothstep(-0.25, 0.45, N.x + (texture(ruido, vec2(w.x * 0.8 + w.z * 0.5, w.y * 0.40 + 0.2 + TIME * 0.015)).r - 0.5) * 1.6);
 	vec3 q1 = mix(oro, vio, lado), q2 = mix(cal, lil, lado);
 	vec3 s = mix(vec3(0.001, 0.0, 0.002), vec3(0.020, 0.008, 0.008), vol) * oclu + (vec3(0.20, 0.03, 0.55) * nucleo * 0.07 + vec3(0.80, 0.27, 0.03) * venas * 0.06) * (0.35 + 0.8 * ca) * piel + vec3(1.0, 0.36, 0.045) * (surco * (0.16 + 0.45 * viaje) + cerca * 0.05) * piel + vec3(1.0, 0.42, 0.08) * suelo * 0.32
-		+ q2 * (contra * 1.15 + trazo * 0.10 * piel) + q1 * cerca * 0.06 * piel + cal * smoothstep(0.80, 0.88, texture(ruido, vec2(d1.x + d1.z, d1.y) * 6.5).r) * 0.55 * ca + q1 * fl * fl * 0.35 + cal * (surco * surco * 0.16 * piel + fino * 0.10 * piel + baja * fuego * 1.0) + vec3(1.0, 0.66, 0.34) * esp * 0.26 + oro * mano * fuego * 0.8;
+		+ q2 * (contra * 1.15 + trazo * 0.10 * piel) + q1 * cerca * 0.06 * piel + cal * polvo(vec2(d1.x + d1.z, d1.y) * 48.0, 0.10) * 1.0 * ca + q1 * fl * fl * 0.35 + cal * (surco * surco * 0.16 * piel + fino * 0.10 * piel + baja * fuego * 1.0) + vec3(1.0, 0.66, 0.34) * esp * 0.26 + oro * mano * fuego * 0.8;
 	float nz = smoothstep(0.55, 0.95, ca);
 	s += cal * nova * cab * (1.0 - nz) * pow(fl, 1.4) * 0.9;
 	vec3 x = mix(mix(a, o, oscura), s, nova);

@@ -1,7 +1,7 @@
 extends Node
 ## Presentación de una fusión en el santuario, en un solo plano: normal → base → dominado.
 ##   --forma=1|2 --out=DIR --cada=N [--sebas] (usar con --fixed-fps 60)
-var out := "user://f"; var cada := 1; var forma := 1
+var out := "user://f"; var cada := 1; var hasta := 99999; var cara := -99.0; var forma := 1
 var cam_p: Array = CAM
 const BASE := 1.3
 const DOM := 5.0
@@ -16,6 +16,8 @@ func _ready() -> void:
 		match p[0]:
 			"out": out = p[1]
 			"cada": cada = int(p[1])
+			"cara": cara = float(p[1])                     # primer plano de la cabeza, a esos grados
+			"hasta": hasta = int(p[1])
 			"forma": forma = int(p[1])
 			"sebas": HumanModel.modelo = HumanModel.SEBAS
 	DirAccess.make_dir_recursive_absolute(out)
@@ -41,7 +43,7 @@ func _ready() -> void:
 
 	var hecho := 0
 	var n := 0
-	while n < int(FIN * 60.0):
+	while n < mini(int(FIN * 60.0), hasta):
 		var t := n / 60.0
 		if hecho == 0 and t >= BASE: hecho = 1; f.transforma(forma); TituloFusion.pon(self, forma, false, 3.3 if forma != 3 else 6.5)
 		if hecho == 1 and forma != 3 and t >= DOM: hecho = 2; f.domina(); TituloFusion.pon(self, forma, true, 3.8)
@@ -55,6 +57,9 @@ func _ready() -> void:
 		cam.global_position = pie + fr.rotated(Vector3.UP, deg_to_rad(v[0])) * v[1] + Vector3.UP * (v[2] + golpe)
 		cam.fov = v[4]
 		cam.look_at(pie + Vector3.UP * (v[3] + golpe * 0.5)); cam.make_current()
+		if cara > -90.0:
+			var hb := sk.find_bone("Head"); var ca := (sk.global_transform * sk.get_bone_global_pose(hb)).origin + Vector3.UP * 0.07
+			cam.global_position = ca + fr.rotated(Vector3.UP, deg_to_rad(cara)) * 1.15 + Vector3.UP * 0.02; cam.fov = 34.0; cam.look_at(ca)
 		RenderingServer.render_loop_enabled = n % cada == cada - 1 or cada == 1
 		await get_tree().process_frame
 		if n % cada == cada - 1:

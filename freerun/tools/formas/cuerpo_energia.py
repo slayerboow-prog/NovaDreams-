@@ -72,7 +72,7 @@ def limpia(V, f):
 # ---------- el personaje: sus mallas, con menos triángulos pero con sus mismos huesos (también los de la tela) ----------
 lee = lambda m_, e_, t_, k_: np.fromfile(SRC + m_ + e_, t_).reshape(-1, k_)
 PZ = []; CAB = None
-for m_, tri in (('camiseta_0', 9000), ('pantalon_0', 9000), ('zapatillas_0', 5000), ('piel_0', 16000)):
+for m_, tri in (('camiseta_0', 13000), ('pantalon_0', 13000), ('zapatillas_0', 5000), ('piel_0', 16000)):
     v0 = lee(m_, '.v', '<f4', 3).astype(float); n0 = lee(m_, '.n', '<f4', 3).astype(float); i0 = lee(m_, '.i', '<i4', 3)[:, ::-1]; b0 = lee(m_, '.b', '<i4', 4); w0 = lee(m_, '.w', '<f4', 4)
     g, inv = np.unique(np.round(v0, 5), axis=0, return_inverse=True); inv = inv.reshape(-1); F0 = inv[i0]; F0 = F0[(F0[:, 0] != F0[:, 1]) & (F0[:, 1] != F0[:, 2]) & (F0[:, 0] != F0[:, 2])]
     trozos = [(F0, tri)]
