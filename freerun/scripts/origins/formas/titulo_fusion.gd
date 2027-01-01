@@ -66,6 +66,6 @@ func _process(dt: float) -> void:
 	var sale := smoothstep(dura, dura - 0.5, t)
 	var a1 := smoothstep(0.25, 0.60, t) * sale; var a2 := smoothstep(0.35, 0.80, t) * sale
 	_l1.modulate.a = a1; _l2.modulate.a = a2
-	_raiz.modulate.a = sale
+	_em.set_shader_parameter("vis", sale)
 	_raiz.scale = Vector2.ONE * (1.0 + 0.10 * exp(-t * 6.0))
 	if t >= dura: queue_free()
