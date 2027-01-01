@@ -34,9 +34,18 @@ const SEASON_DAYS = 28;
 const SEASON_EPOCH = 1767571200;
 const START_DELAY_MS = 7000; // tiempo para la presentación VS antes de la cuenta atrás
 const REPORT_WAIT_MS = 25000; // espera al informe del rival antes de darlo por desconectado
+const CLOCK_SLACK_S = 3; // margen entre el reloj del servidor y el del juego
+const STALE_MS = 15 * 60000; // partida sin ningún informe: se anula pasado este tiempo
+const MAX_BODY = 16384;
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
+}
+
+// El detalle del error se queda en el registro del servidor, no se enseña fuera
+function fail(e: unknown) {
+  console.error(e);
+  return json({ error: "error del servidor" }, 500);
 }
 
 async function sha256(s: string): Promise<string> {
@@ -83,6 +92,15 @@ function plausible(mode: string, tier: number, score: number, duration: number):
     if (duration < 58) return "batalla incompleta";
   } else return "modo desconocido";
   return "";
+}
+
+// Nadie puede jugar más deprisa que el reloj del SERVIDOR: la duración (y el tiempo de carrera) que
+// dice el jugador tiene que caber entre el inicio de la partida y la llegada de su informe.
+function clockError(m: any, rep: any): string {
+  const real = (Date.parse(rep.at) - Date.parse(m.start_at)) / 1000;
+  const said = Math.max(Number(rep.duration), m.mode === "race" ? Number(rep.my) : 0);
+  if (!Number.isFinite(real) || !Number.isFinite(said)) return "datos no numéricos";
+  return said > real + CLOCK_SLACK_S ? "más rápido que el reloj" : "";
 }
 
 async function auth(body: any) {
@@ -148,12 +166,12 @@ async function register(body: any) {
     device_id: device, secret_hash: await sha256(secret + device), name: cleanName(body.name),
     season: seasonAt(Date.now() / 1000),
   }).select("*").single();
-  if (error) return json({ error: error.message }, 500);
+  if (error) return fail(error);
   return json({ profile: publicProfile(data), now: Date.now() });
 }
 
 async function rename(p: any, body: any) {
-  const { data } = await db.from("profiles").update({ name: cleanName(body.name), title: String(body.title ?? "").slice(0, 32) })
+  const { data } = await db.from("profiles").update({ name: cleanName(body.name), title: String(body.title ?? "").replace(/[\u0000-\u001f<>]/g, "").slice(0, 32) })
     .eq("id", p.id).select("*").single();
   return json({ profile: publicProfile(data), now: Date.now() });
 }
@@ -173,7 +191,7 @@ async function claimedMe(p: any): Promise<string> {
 async function queue(p: any, body: any) {
   const mode = String(body.mode);
   const tier = Number(body.tier);
-  if (!MODES.includes(mode) || !(tier >= 0 && tier <= 2)) return json({ error: "modo no válido" }, 400);
+  if (!MODES.includes(mode) || ![0, 1, 2].includes(tier)) return json({ error: "modo no válido" }, 400);
   const now = new Date();
   let { data: mine } = await db.from("tickets").select("*").eq("profile_id", p.id).maybeSingle();
   if (mine?.match_id) return await matchedReply(p, mine.match_id);
@@ -259,13 +277,16 @@ async function cancel(p: any) {
 async function botMatch(p: any, body: any) {
   const mode = String(body.mode);
   const tier = Number(body.tier);
-  if (!MODES.includes(mode) || !(tier >= 0 && tier <= 2)) return json({ error: "modo no válido" }, 400);
+  if (!MODES.includes(mode) || ![0, 1, 2].includes(tier)) return json({ error: "modo no válido" }, 400);
+  // una sola partida abierta a la vez: no se pueden acumular para cobrarlas todas juntas
+  await db.from("matches").update({ status: "void", result: { status: "void", reason: "se empezó otra partida" } })
+    .eq("a", p.id).is("b", null).eq("status", "ready");
   const oppCups = Math.max(0, Math.min(p.cups + 90, Math.max(p.cups - 90, Number(body.opp_cups) || p.cups)));
   const { data: m, error } = await db.from("matches").insert({
     mode, tier, seed: Math.floor(Math.random() * 2147483647), a: p.id, b: null, a_cups: p.cups, b_cups: oppCups,
     start_at: new Date().toISOString(),
   }).select("*").single();
-  if (error) return json({ error: error.message }, 500);
+  if (error) return fail(error);
   return json({ match: await matchView(m, p.id), opp_cups: oppCups, now: Date.now() });
 }
 
@@ -307,30 +328,37 @@ async function applyCups(id: string, result: string, tier: number, opp: number, 
 
 // Decide el resultado SIN tocar las copas (plan). Devuelve null si aún hay que esperar.
 // outcomes: [id, resultado, copas del rival, abandono]
-function resolve(m: any, force = false): any {
+function resolve(m: any): any {
   const reps = m.reports ?? {};
   const ra = reps[m.a];
   const rb = m.b ? reps[m.b] : null;
   if (!m.b) {
     // contra rival del juego: solo el informe del jugador
     if (!ra) return null;
-    const err = ra.abandon ? "" : plausible(m.mode, m.tier, ra.my, ra.duration);
+    const err = ra.abandon ? "" : plausible(m.mode, m.tier, ra.my, ra.duration) || clockError(m, ra);
     if (err) return { status: "void", reason: err };
     const r = ra.abandon ? "loss" : ra.result;
     if (!["win", "loss", "draw"].includes(r)) return { status: "void", reason: "resultado desconocido" };
+    if (r === "win" && m.mode === "race" && !(ra.my > 0)) return { status: "void", reason: "ganó sin llegar a la meta" };
     return { status: "done", outcomes: [[m.a, r, m.b_cups, !!ra.abandon]] };
   }
   const late = Date.now() - Math.max(Date.parse(ra?.at ?? 0) || 0, Date.parse(rb?.at ?? 0) || 0) > REPORT_WAIT_MS;
   if (!ra || !rb) {
-    if (!force && !late) return null;
     const present = ra ? "a" : rb ? "b" : "";
-    if (!present) return { status: "void", reason: "nadie informó" };
+    if (!present) {
+      // preguntar sin haber informado no puede anular la partida del rival
+      return Date.now() - Date.parse(m.start_at) > STALE_MS ? { status: "void", reason: "nadie informó" } : null;
+    }
+    // el plazo lo mide el servidor: el cliente no puede saltárselo
+    if (!late) return null;
     const rep = present === "a" ? ra : rb;
     const me = present === "a" ? m.a : m.b;
     const other = present === "a" ? m.b : m.a;
     const meOpp = present === "a" ? m.b_cups : m.a_cups;
     const otherOpp = present === "a" ? m.a_cups : m.b_cups;
     if (rep.abandon) return { status: "done", outcomes: [[me, "loss", meOpp, true], [other, "win", otherOpp, false]] };
+    const err = clockError(m, rep);
+    if (err) return { status: "void", reason: err };
     // el rival desapareció: gana quien queda solo si la partida iba avanzada
     if ((rep.progress ?? 0) >= 0.5) {
       return { status: "done", reason: "rival desconectado", outcomes: [[me, "win", meOpp, false], [other, "loss", otherOpp, true]] };
@@ -343,7 +371,7 @@ function resolve(m: any, force = false): any {
     return { status: "done", outcomes: [[m.a, aLost ? "loss" : "win", m.b_cups, aLost], [m.b, aLost ? "win" : "loss", m.a_cups, !aLost]] };
   }
   for (const r of [ra, rb]) {
-    const err = plausible(m.mode, m.tier, r.my, r.duration);
+    const err = plausible(m.mode, m.tier, r.my, r.duration) || clockError(m, r);
     if (err) return { status: "void", reason: err };
   }
   if (!agrees(m.mode, ra.my, rb.opp_seen) || !agrees(m.mode, rb.my, ra.opp_seen)) {
@@ -380,7 +408,7 @@ async function report(p: any, body: any) {
     const v = m.reports[k];
     if (v && v.opp_seen === null) v.opp_seen = NaN;
   }
-  const plan = resolve(m, !!body.final);
+  const plan = resolve(m);
   if (!plan) return json({ status: "waiting", now: Date.now() });
   // solo UNA petición resuelve la partida (la que la reserva); así las copas se aplican una vez
   const { data: claimed } = await db.from("matches").update({ status: "resolving" }).eq("id", mid).eq("status", "ready").select("id");
@@ -419,7 +447,10 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ error: "solo POST" }, 405);
   let body: any;
   try {
-    body = await req.json();
+    const raw = await req.text();
+    if (raw.length > MAX_BODY) return json({ error: "petición demasiado grande" }, 413);
+    body = JSON.parse(raw);
+    if (!body || typeof body !== "object") throw new Error("vacío");
   } catch {
     return json({ error: "JSON no válido" }, 400);
   }
@@ -440,6 +471,6 @@ Deno.serve(async (req: Request) => {
     }
     return json({ error: "acción desconocida" }, 400);
   } catch (e) {
-    return json({ error: String(e) }, 500);
+    return fail(e);
   }
 });
