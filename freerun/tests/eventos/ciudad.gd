@@ -166,8 +166,8 @@ func _ready() -> void:
 				if c._id == "remate" and c.estado == "libre" and ult[0] != c._sello:
 					ult[0] = c._sello; aparta[0] = 60; aparta[1] += 1
 				if n3 == 150: await foto.call("ladron_combate_2")
-			for i in 60: await get_tree().process_frame
 			game.router.scripted = mando_antes
+			for i in 60: await get_tree().process_frame
 			check("Derrotado, la secundaria se completa y da su premio", ev.resultados == ["atrapado"] and SaveData.coins - m2 == int(Ladron.CASOS.bolso.premio), "%s, +%d monedas, en %.0f s, técnicas %s" % [ev.resultados, SaveData.coins - m2, t3, tec.keys()])
 			check("Después se sigue corriendo como siempre", CombateLibre.activo == null and get_viewport().get_camera_3d() == game.camera.cam and game.ui.hud.visible and Engine.time_scale == 1.0 and game.get_node_or_null("Espada") == null)
 	if solo:
