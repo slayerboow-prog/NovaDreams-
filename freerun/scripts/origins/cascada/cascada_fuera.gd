@@ -211,6 +211,7 @@ func _process(dt: float) -> void:
 			lee()
 	if absf(q.x - AGUA.x) < 3.2 and q.z < AGUA.z - 0.2 and q.z > AGUA.z - 5.0 and q.y < AGUA.y + 5.0:
 		_entrando = true
+		Memoria.pisa("ruinas", "LA CASCADA", AGUA)
 		run._fade(func() -> void: CascadaRun.entrar.call_deferred(run.game))
 
 func lee() -> void:

@@ -140,7 +140,7 @@ func _page(d: int) -> void:
 const RUINAS_LISTA := true
 
 func _ruinas_n() -> int:
-	return 5 if RUINAS_LISTA else 0        # La caída de la tarde, El salto entre universos, No hagas ruido, Barcelona y las Ruinas
+	return 6 if RUINAS_LISTA else 0        # La caída de la tarde, El salto entre universos, No hagas ruido, Barcelona, las Ruinas y el Atlas
 
 func _pages() -> int:
 	if screen in ["challenges", "comp", "train"]:
@@ -195,6 +195,10 @@ func _build_cards() -> void:
 						var rc := _card("RUINAS\nOLVIDADAS", KitUI.YEL, "ruinas", _ruins_cb())
 						rc.foot = RuinasRun.resumen()
 						rc.tooltip_text = "El Foro dormido",
+					func():
+						var ac := _card("ATLAS", KitUI.CYAN, "atlas", func(): Atlas.abre(ui.game))
+						ac.foot = "%d MUNDOS" % Universo.conocidos().size()
+						ac.tooltip_text = "Universo, diario y códice",
 				]
 			for k in range(page * PER_PAGE, mini((page + 1) * PER_PAGE, propias.size())):
 				propias[k].call()

@@ -171,11 +171,13 @@ func _acaba(como: String) -> void:
 		"atrapado":
 			var premio := int(CASOS[caso].premio)
 			SaveData.add_coins(premio)
+			Memoria.suma("ladron.atrapados")
 			ev.avisa("LADRÓN ATRAPADO", "+%d MONEDAS" % premio, Color(1.0, 0.85, 0.3))
 			if is_instance_valid(victima):
 				victima.gesto("arriba", 3.0)
 				victima.dice("¡Gracias!", 3.0)
 		"escapado":
+			Memoria.suma("ladron.escapados")
 			ev.avisa("SE HA ESCAPADO", "Otra vez será", Color(0.8, 0.84, 0.91))
 	acabada.emit(como)
 	# se van de escena al rato (y el ladrón, si no se le persigue, sigue corriendo hasta perderse)

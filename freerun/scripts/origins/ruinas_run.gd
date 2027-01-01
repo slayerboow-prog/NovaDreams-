@@ -336,6 +336,7 @@ func tick(dt: float) -> void:
 		for q in RuinasExteriores.PUNTOS:
 			var c: Vector3 = q[1]
 			if cp[0] != c and Vector2(p.x - c.x, p.z - c.z).length() < 4.0 and absf(p.y - c.y) < 1.2:
+				Memoria.pisa("ruinas", q[0], c)
 				cp = [c, (q[2] as Vector3).normalized()]
 				hud.flash(q[0])
 				_objetivo()
@@ -359,6 +360,7 @@ func tick(dt: float) -> void:
 	var en_foro := Vector2(p.x - 20.0, p.z).length() < 19.0 and p.y > -0.5 and player.state == PlayerController.State.GROUND
 	if en_foro and (float(cp[0].x) < 0.0 or cp[0] == TajoCanteros.VUELTA):
 		cp = [Vector3(3.5, 0.1, 0), Vector3.RIGHT]
+		Memoria.pisa("ruinas", "EL FORO", Vector3(20.0, 0.0, 0.0))
 		_en_tajo(false)
 		_objetivo()
 		hud.flash("PUNTO DE CONTROL")
@@ -372,6 +374,7 @@ func tick(dt: float) -> void:
 	for l: Array in LUGARES:
 		if not l[2] in _vistos and p.y > -0.5 and Vector2(p.x - l[0].x, p.z - l[0].z).length() < float(l[1]):
 			_vistos.append(l[2])
+			Memoria.pisa("ruinas", l[2], l[0])
 			hud.flash(l[2])
 			hud.hint(l[3])
 			if l[2] == "LA GALERÍA DE LOS GUARDIANES":

@@ -163,9 +163,10 @@ static func _entra(g: Node, n: int) -> void:
 
 ## De vuelta a la ciudad, libre, con su gente y con el capítulo que toca esperando. Devuelve la ciudad (o null)
 static func a_la_ciudad(g: Node) -> BcnRun:
-	if not await BcnRun.trae(g.ui, "", "BARCELONA"):
+	var z := BcnRun.entero("")                       # el centro entero: los barrios sueltos del principio ya no existen
+	if not await BcnRun.trae(g.ui, z, "BARCELONA"):
 		return null
-	var r := await BcnCarga.entra(g, "", "BARCELONA")
+	var r := await BcnCarga.entra(g, z, "BARCELONA")
 	if r == null or r.distrito == null:
 		return r
 	var e := EventosCiudad.monta(r, r.distrito)

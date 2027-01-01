@@ -565,6 +565,9 @@ var map_screen: MapScreen
 
 ## Mapa del mundo a pantalla completa (pausa el juego mientras está abierto).
 func open_map() -> void:
+	if OriginsRun.active != null and not OriginsRun.active is BcnRun:      # fuera de la ciudad, el mapa es el del Atlas
+		Atlas.abre(game)
+		return
 	if map_screen == null:
 		map_screen = MapScreen.new()
 		map_screen.name = "MapScreen"

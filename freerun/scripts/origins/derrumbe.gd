@@ -372,6 +372,14 @@ func _exit_tree() -> void:
 		var nada: Array[RID] = []
 		camara.ignora(nada)
 
+## Los trozos que no han llegado a caerse no están en la escena: nadie más los suelta (548 piezas y 5 MB por cada visita)
+func _notification(que: int) -> void:
+	if que == NOTIFICATION_PREDELETE:
+		for v: Vano in vanos.values():
+			for t: Trozo in v.trozos:
+				if is_instance_valid(t.body) and not t.body.is_inside_tree():
+					t.body.free()
+
 ## Engancha el derrumbe a la partida: sacudida de cámara y golpes (apartan y quitan vida, pero un golpe nunca mata).
 func enlazar(game: Node) -> void:
 	jugador = game.player
