@@ -14,6 +14,7 @@ def pon(D, nom, x, z, *a): D.pon(nom, x, z, *a); SALVO.append([round(float(x), 3
 def monta(D, M):
     import cala, naciones, patio; naciones.monta(D); patio.monta(D); import sal; sal.monta(D)
     if M.hay: cala.monta(D, M, M.roca); playa(D, M); dunas(D, M); espigones(D, M); paseo(D, M)
+    aparcados(D)
     for e in D.E:
         t = e.get('tags', {})
         if t.get('historic') == 'ship' and 'S-61' in t.get('name', ''):
@@ -46,6 +47,40 @@ def submarino(D, p, M):
 
 def _datos(n):
     f = os.environ.get('VIALS', '').replace('_municipal.json', '_'+n+'.json'); return json.load(open(f)) if f and os.path.exists(f) else []
+def leidos(D, solo=None):
+    """Coches aparcados que se ven en la foto aérea: tramos de 3,2 a 5,6 m junto al bordillo que no son del color del asfalto. Devuelve (x, z, dirección, color)."""
+    f = os.environ.get('ORTO', ''); g = os.path.join(os.path.dirname(f), os.path.basename(f).replace('orto_', 'orto_paseo_')); f = g if os.path.exists(g) else f
+    if not f or not os.path.exists(f): return []
+    o = np.load(f); im = o['im']; la1, lo0, dla, dlo = (float(o[k]) for k in ('lat1', 'lon0', 'dla', 'dlo')); R = []
+    def lee(x, z): n = -z; e = x*D.COSG+n*D.SENG; no = -x*D.SENG+n*D.COSG; i = np.clip(((la1-(no/D.KY+D.CLA))/dla).astype(int), 0, im.shape[0]-1); j = np.clip(((e/D.KX+D.CLO-lo0)/dlo).astype(int), 0, im.shape[1]-1); return im[i, j].astype(np.float32)
+    LAT = np.array([.6, .9, 1.2, 1.5])
+    for p in D.piezas(D.CZ, 60):
+        for r in D.anillos(p.simplify(.35)):
+            for a, b in zip(r[:-1], r[1:]):
+                a, b = np.array(a), np.array(b); L = math.dist(a, b)
+                if L < 11: continue
+                u = (b-a)/L; n = np.array([-u[1], u[0]]); n = n if p.contains(Point((a+b)/2+n*.5)) else -n
+                if not p.contains(Point((a+b)/2+n*4.3)): continue      # calle estrecha: no hay sitio para aparcar
+                s = np.arange(2.5, L-2.5, .25); q = a+np.outer(s, u); c = np.stack([lee(q[:, 0]+n[0]*d, q[:, 1]+n[1]*d) for d in LAT], 1); m = c.mean(1); asf = np.median(np.stack([lee(q[:, 0]+n[0]*d, q[:, 1]+n[1]*d) for d in (3.2, 3.8, 4.4)], 1).reshape(-1, 3), 0)
+                lu = m.mean(1); raro = (np.abs(m-asf).max(1) > 26) | (c.mean(2).std(1) > 17); raro &= ~((m[:, 1] > m[:, 0]*1.06) & (m[:, 1] > m[:, 2]*1.1)); raro &= ~((m[:, 0] > m[:, 2]*1.25) & (lu > 120))      # ni árboles ni acera rojiza
+                i = 0
+                while i < len(s):
+                    if not raro[i]: i += 1; continue
+                    j = i
+                    while j < len(s) and raro[j]: j += 1
+                    w = (j-i)*.25
+                    if w >= 3.2:
+                        k = max(1, round(w/5.0))
+                        if w/k <= 6.2:
+                            for t in range(k): c0 = a+u*(s[i]+w*(t+.5)/k)+n*1.05; i2 = i+int((j-i)*(t+.3)/k); j2 = max(i2+1, i+int((j-i)*(t+.7)/k)); R.append((float(c0[0]), float(c0[1]), (float(u[0]), float(u[1])), tuple(float(v) for v in np.median(c[i2:j2].reshape(-1, 3), 0))))
+                    i = j
+    return R
+def aparcados(D):
+    """Uno de cada dos coches vistos en la foto, en su sitio y de su color."""
+    rn = random.Random(4); V = leidos(D); D.est['coches aparcados vistos en la foto aérea'] += len(V); z = D.zona.buffer(-5)
+    for k, (x, y, u, c) in enumerate(V):
+        if k % 2 or not z.contains(Point(x, y)) or D.tope(np.array([[x, y]]))[0] > -50: continue
+        m = max(c); col = tuple(min(.95, (v/255.)**1.25) for v in c) if m-min(c) > 22 else (lambda g: (g, g, g*1.02))(min(.92, max(.05, (m/255.)**1.4))); pon(D, rn.choices(('turismo', 'ranchera', 'furgoneta'), (6, 3, 1))[0], x, y, u if rn.random() < .5 else (-u[0], -u[1]), None, 1.0, col); D.est['coches aparcados puestos'] += 1
 def dunas(D, M):
     """Matorral de las dunas: una mata donde la foto aérea se ve más oscura que la arena de alrededor."""
     f = os.environ.get('ORTO', ''); ps = [D.xz(p).buffer(-1.5) for e in D.E if e.get('tags', {}).get('natural') in ('dune', 'scrub', 'heath') for p in D.polys(e)]

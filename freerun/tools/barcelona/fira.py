@@ -49,8 +49,8 @@ def _palacio(D, p, tipo, nom):
             f = F(D, a, b); m = (a+b)/2
             if p.contains(Point(m+f.n*.15)): a, b = b, a; f = F(D, a, b)
             gl = float(min(D.suelo(*a), D.suelo(*b), D.suelo(*m))); ga = float(max(D.suelo(*a), D.suelo(*b))); f.ex('revoco' if tipo == 'puig' else 'carreus', [(0, y0), (L, y0), (L, yt), (0, yt)], -.35, 0, col)
-            if L < 3: f.bx('piedra', L/2, 0, .8, yt-.95, yt-.35, L+1.2, CO, True); f.bx('piedra', L/2, -.2, .3, yt-.35, yt+1.0, L, CO, True); continue
-            yb = max(ga+1.0, gl+1.6); n = max(1, round(L/7.2)); w = L/n; f.bx('mamposteria', L/2, 0, .4, gl-1.2, yb, L+.6, (.95, .86, .74), True); f.bx('piedra', L/2, 0, .9, yt-.95, yt-.35, L+1.3, CO, True); f.bx('piedra', L/2, 0, .5, yt-1.5, yt-.95, L+.7, TR); f.bx('piedra', L/2, 0, .28, yt-2.6, yt-2.3, L+.3, TR); ha = yt-2.9-yb; grande = L > 55; mid = {n//2, (n-1)//2} if grande else set()
+            if L < 3: f.bx('piedra', L/2, 0, .50, yt-.95, yt-.35, L+1.2, CO, True); f.bx('piedra', L/2, -.2, .3, yt-.35, yt+1.0, L, CO, True); continue
+            yb = max(ga+1.0, gl+1.6); n = max(1, round(L/7.2)); w = L/n; f.bx('mamposteria', L/2, 0, .4, gl-1.2, yb, L+.6, (.95, .86, .74), True); f.bx('piedra', L/2, 0, .52, yt-.95, yt-.35, L+1.3, CO, True); f.bx('piedra', L/2, 0, .5, yt-1.5, yt-.95, L+.7, TR); f.bx('piedra', L/2, 0, .28, yt-2.6, yt-2.3, L+.3, TR); ha = yt-2.9-yb; grande = L > 55; mid = {n//2, (n-1)//2} if grande else set()
             for i in range(n+1):
                 x = min(max(i*w, .5), L-.5)
                 if tipo == 'colum' and ha > 5: columna(D, f.P(x, .75), yb, yt-2.6, .48, n=10); f.bx('piedra', x, 0, 1.4, yt-2.6, yt-1.5, 1.35, TR, True); f.bx('piedra', x, 0, 1.45, yb-1.1, yb, 1.5, TR, True)

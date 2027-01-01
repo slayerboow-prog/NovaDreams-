@@ -21,7 +21,7 @@ tp=STRtree(PO); so=[];sy=[];ref=[]
 for d in D.values():
     for c in d['cajas']:
         if c[0]=='interior' or min(c[4],c[6])<.05 and c[5]<.05: continue
-        u=np.array([math.cos(c[7]),-math.sin(c[7])]); w=np.array([-u[1],u[0]]); m=np.array([c[1],c[3]]); so.append(Polygon([m+u*a*c[4]/2+w*b*c[6]/2 for a,b in((-1,-1),(1,-1),(1,1),(-1,1))])); sy.append((c[2]-c[5]/2,c[2]+c[5]/2)); ref.append(c if c[5]<=.34 and c[6]<=.62 and c[4]>=1.3 and c[0]!='parkour' else None)      # cornisas: se pasan por encima
+        u=np.array([math.cos(c[7]),-math.sin(c[7])]); w=np.array([-u[1],u[0]]); m=np.array([c[1],c[3]]); so.append(Polygon([m+u*a*c[4]/2+w*b*c[6]/2 for a,b in((-1,-1),(1,-1),(1,1),(-1,1))])); sy.append((c[2]-c[5]/2,c[2]+c[5]/2)); ref.append(c if c[5]<=.62 and c[6]<=.62 and c[4]>=1.3 and c[0]!='parkour' else None)      # cornisas: se pasan por encima
     for c in d['convexos']: q=np.array(c[1:]).reshape(-1,3); so.append(shapely.MultiPoint(q[:,[0,2]]).convex_hull); sy.append((q[:,1].min(),q[:,1].max())); ref.append(None)
 for d in D.values():
     for r in d['rompibles']: so.append(Point(r[0],r[2]).buffer(max(r[3],.4)/2+.05)); sy.append((r[1],r[1]+max(r[4],1.2))); ref.append(None)
@@ -64,7 +64,7 @@ for i,(p,top) in enumerate(zip(PO,AL)):
                 elif t<top-1.2: base=t; calle=0
                 else: continue
                 if CZ.contains(Point(q+n*.4)): continue
-                e=estorba(q,n,u,base,top); c=e*3+(0 if calle else 6)+min(CZ.distance(Point(f)),25)*.12*calle+max(0,1.3-min(s,L-s))*1.6
+                e=estorba(q,n,u,base,top); c=e*14+(0 if calle else 6)+min(CZ.distance(Point(f)),25)*.12*calle+max(0,1.3-min(s,L-s))*1.6
                 if mejor is None or c<mejor[0]: mejor=(c,q,n,u,base,calle,e)
     if mejor is None: est['sin pared libre (azotea a ras de la vecina)']+=1; continue
     c,q,n,u,base,calle,e=mejor; est['desde la calle' if calle else 'desde la azotea de al lado']+=1; est['con algo delante']+=e>0; alto=top-base

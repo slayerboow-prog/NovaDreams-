@@ -53,7 +53,7 @@ def lienzo(D, a, b, yg, yt, yb, paso=5.4, bajo='ranuras', alto='ventana', orden=
     """Pared con orden de pilastras: zócalo, planta baja, imposta (repisa), planta noble, entablamento y balaustrada."""
     f = F(D, a, b); L = f.L
     if L < 1: return f
-    f.bx('mamposteria', L/2, 0, .38, yg-1.2, yg+zoc, L+.6, MU, True); f.bx('piedra', L/2, 0, .55, yb-.25, yb+.30, L+.8, TR, True); f.bx('piedra', L/2, 0, .30, yt-2.7, yt-1.9, L+.4, TR); f.bx('piedra', L/2, 0, .95, yt-.95, yt-.35, L+1.3, CO, True); f.bx('piedra', L/2, 0, .55, yt-1.25, yt-.95, L+.8, TR)
+    f.bx('mamposteria', L/2, 0, .38, yg-1.2, yg+zoc, L+.6, MU, True); f.bx('piedra', L/2, 0, .55, yb-.25, yb+.30, L+.8, TR, True); f.bx('piedra', L/2, 0, .30, yt-2.7, yt-1.9, L+.4, TR); f.bx('piedra', L/2, 0, .52, yt-.95, yt-.35, L+1.0, CO, True); f.bx('piedra', L/2, 0, .55, yt-1.25, yt-.95, L+.8, TR)
     for k in range(3): f.bx('mamposteria', L/2, 0, .07, yg+zoc+(yb-yg-zoc)*(k+.30)/3, yg+zoc+(yb-yg-zoc)*(k+.95)/3-.06, L, MU)
     n = max(1, int(round(L/paso))); w = L/n; hv = yt-2.9-(yb+.3)
     for i in range(n+1):

@@ -8,7 +8,7 @@ const SUELO := ["pavi", "panot", "cesped", "suelo", "vorera", "arena", "gaudi", 
 const MENUDO := 0.50
 const TROZO := 128.0
 const LADO := 512.0
-const RARO := 22000      # un material con menos triángulos que esto en toda la zona va junto en el contorno: una orden de dibujo en vez de una por bloque
+const RARO := 34000      # un material con menos triángulos que esto en toda la zona va junto en el contorno: una orden de dibujo en vez de una por bloque
 const POCO := 700        # y lo menudo de un trozo solo se aparta si compensa la orden de más
 func _init() -> void:
 	var d := "res://assets/barcelona/%s/" % OS.get_cmdline_user_args()[0]; var A := 0; var M := 0; var C := 0

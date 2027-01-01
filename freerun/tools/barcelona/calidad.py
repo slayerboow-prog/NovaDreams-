@@ -69,7 +69,7 @@ def datos(z):
     f0 = D+z+'/distrito.json.gz'; m = json.load(gzip.open(f0)); e = m['estimado']; L = []; nuevo = os.path.getmtime(f0)
     for nom, real, puesto in (('bancos', 'bancos reales', 'mobiliario: banco'), ('semáforos', 'semáforos reales', 'mobiliario: semaforo')):
         a, b = e.get(puesto, 0), e.get(real)
-        L.append((f'{nom}: puestos frente a reales', b is not None and a <= b, f'{a} puestos, {b} reales'))
+        L.append((f'{nom}: puestos frente a reales', a <= (b or 0), f'{a} puestos, {b or 0} reales'))
     f = f'{TR}/est_{z}.txt'; hay = bool(TR) and os.path.exists(f)
     k = re.findall(r'ESTORBOS (\d+)', open(f).read()) if hay else []
     viejo = hay and os.path.getmtime(f) < nuevo
