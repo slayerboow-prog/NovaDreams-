@@ -490,7 +490,7 @@ func _draw() -> void:
 		"modes":
 			_head("SELECCIONA UN MODO")
 		"train":
-			_head("BARCELONA · ENTRENAMIENTO LIBRE")
+			_head("ELIGE CIUDAD · ENTRENAMIENTO LIBRE")
 		"comp":
 			_head("COMPETITIVO")
 		"challenges":

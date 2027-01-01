@@ -84,7 +84,7 @@ func _pide(b: Vector2i) -> void:
 			listo.emit(b)
 		else:
 			_fallos[b] = Time.get_ticks_msec() + 3000)
-	if h.request(_base + fichero(d.zona(), b) + "?v=" + GameUI.VERSION) != OK:
+	if h.request(_base + BcnBocas.sitio(d.zona()) + fichero(d.zona(), b) + "?v=" + GameUI.VERSION) != OK:
 		_bajando.erase(b)
 		_fallos[b] = Time.get_ticks_msec() + 3000
 		h.queue_free()

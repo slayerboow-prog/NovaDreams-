@@ -94,7 +94,7 @@ func _baja() -> bool:
 	var f := FileAccess.open(fichero, FileAccess.WRITE)
 	if f == null:
 		return false
-	JavaScriptBridge.eval(JS % ("%s%s.pck?v=%s" % [_que, "" if _unico else "_pc" if OS.has_feature("s3tc") else "_movil", GameUI.VERSION]), true)
+	JavaScriptBridge.eval(JS % ("%s%s%s.pck?v=%s" % [BcnBocas.sitio(_que.trim_prefix("barcelona_")), _que, "" if _unico else "_pc" if OS.has_feature("s3tc") else "_movil", GameUI.VERSION]), true)
 	var d = JavaScriptBridge.get_interface("__frpck")
 	_k = 0.0
 	var parado := 0.0

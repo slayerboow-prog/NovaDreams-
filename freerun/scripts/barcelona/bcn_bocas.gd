@@ -19,6 +19,10 @@ var _lista := true                             # false: hay que salir de la boca
 static func ciudad(b: String) -> String:
 	return "TORREVIEJA" if TORREVIEJA.has(b) else "BARCELONA"
 
+## De dónde se bajan sus paquetes en la web, respecto a la página del juego. Torrevieja tiene página propia: las dos ciudades juntas no caben en una (1 GB)
+static func sitio(b: String) -> String:
+	return "../freerun-torrevieja/" if TORREVIEJA.has(b) else ""
+
 static func nombre(b: String) -> String:
 	return String(TORREVIEJA.get(b, NOMBRES.get(b, b)))
 
