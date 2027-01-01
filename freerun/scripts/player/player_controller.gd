@@ -1683,13 +1683,13 @@ func _do_jump(kind: String, link := {}) -> void:
 		if takeoff_style != "jump":
 			velocity.y += FLIP_ARM_VY + (AERIAL_VY if takeoff_style == "aerial" else 0.0)      # lanzamiento de brazos del mortal
 			if absf(intent.twist) > TrickSystem.TWIST_DEAD: velocity.y += GIRO_VY + (0.16 if one_foot_q else 0.0)      # va a girar: extiende del todo para que le dé tiempo a abrirse
-		if takeoff_style in ["back", "front", "side"] and not con_salto:
+		if takeoff_style in ["back", "front", "side"] and (not con_salto or float(link.get("rebound_vy", 0.0)) > 0.0):
 			# lo que sube de verdad una persona: ni la carrera ni la técnica lo pasan; solo suman el rebote, la carga y el giro
 			# (con tirabuzón no se recorta: esa altura es la que le da tiempo a girar y abrirse)
 			var rebote := float(link.get("rebound_vy", 0.0))
-			var tope := MORTAL_VY + minf(rebote, REBOTE_SIMPLE) + mad_charge / MAD_CHARGE_MAX * 0.5
+			var tope := MORTAL_VY + minf(rebote, REBOTE_SIMPLE) + mad_charge / MAD_CHARGE_MAX * 0.5 + (0.25 if con_salto else 0.0)
 			var con_giro := maxf(GIRO_TOPE_VY, tope)
-			rebote_guardado = maxf(minf(velocity.y, MORTAL_VY + rebote) - tope, 0.0)
+			rebote_guardado = maxf((velocity.y if con_salto else minf(velocity.y, MORTAL_VY + rebote)) - tope, 0.0)
 			if absf(intent.twist) <= TrickSystem.TWIST_DEAD:
 				giro_guardado = minf(maxf(velocity.y - tope, 0.0) + GIRO_VY, con_giro - tope)
 				velocity.y = minf(velocity.y, tope)
@@ -6884,8 +6884,9 @@ func _state_skill(dt: float) -> void:
 		chain.open(skill.id, String(d.name), float(d.window) * (0.7 + 0.3 * float(d.stability)), lpw)
 	if not skill.linked and intent.jump_pressed:
 		# SALTO un poco antes de recibir: queda en cola (con su zona de la rueda) para el rebote
+		if intent.flick != Vector2.ZERO or not skill.get("jump_q", false):
+			skill.jump_flick = intent.flick      # (con el mortal ya en cola, SALTO no se lo quita)
 		skill.jump_q = true
-		skill.jump_flick = intent.flick
 		skill.jump_double = intent.double_flip
 	if not skill.linked and (intent.kick or intent.cork_request):
 		# GIRO (piru) o CORK pulsados durante la rondada / flic-flac: salen en el rebote, con el
