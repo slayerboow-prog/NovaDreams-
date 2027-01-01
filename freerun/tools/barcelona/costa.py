@@ -12,7 +12,8 @@ def roca(D, x, z, y0, r, h, rn):
 SALVO = []      # lo que tiene sitio medido: que el repaso del mobiliario inventado no lo quite
 def pon(D, nom, x, z, *a): D.pon(nom, x, z, *a); SALVO.append([round(float(x), 3), round(float(z), 3)])
 def monta(D, M):
-    import cala; cala.monta(D, M, M.roca); playa(D, M); espigones(D, M); paseo(D, M)
+    import cala, naciones; naciones.monta(D)
+    if M.hay: cala.monta(D, M, M.roca); playa(D, M); espigones(D, M); paseo(D, M)
     for e in D.E:
         t = e.get('tags', {})
         if t.get('historic') == 'ship' and 'S-61' in t.get('name', ''):

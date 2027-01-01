@@ -13,6 +13,7 @@ for vuelta in range(4):      # el servicio corta alguna conexión suelta: las qu
         try:
             b=urllib.request.urlopen(urllib.request.Request('http://ovc.catastro.meh.es/OVCServWeb/OVCWcfLibres/OVCFotoFachada.svc/RecuperarFotoFachadaGet?ReferenciaCatastral='+r,headers={'User-Agent':'map-tool/1.0'}),timeout=25).read()
             if b[:2]!=b'\xff\xd8': open(D+r+'.no','w').close(); no+=1
+            elif sorted(Image.open(io.BytesIO(b)).size)!=[768,1024]: open(D+r+'.no','w').close(); no+=1      # panorámicas y recortes: suelen ser capturas de Google, que no dejan usarse para hacer mapas
             else: Image.open(io.BytesIO(b)).convert('RGB').resize((640,480),Image.LANCZOS).save(D+r+'.jpg',quality=82); n+=1
         except Exception: luego.append(r); time.sleep(1.0)
         time.sleep(.3)

@@ -218,6 +218,11 @@ func _levanta() -> void:
 	var ms := ShaderMaterial.new()
 	ms.shader = load("res://shaders/barcelona/acabado.gdshader")
 	ms.set_shader_parameter("nitidez", 0.0 if Settings.is_mobile() else 0.42)      # en móvil sin nitidez: son cuatro lecturas más por píxel
+	if BcnDistrito.caracter == "costa" and not BcnDistrito.noche:      # luz de playa a mediodía: sin contraste añadido ni esquinas oscuras
+		ms.set_shader_parameter("contraste", 0.05)
+		ms.set_shader_parameter("vineta", 0.05)
+		ms.set_shader_parameter("grano", 0.006)
+		ms.set_shader_parameter("nitidez", 0.0 if Settings.is_mobile() else 0.22)
 	rc.material = ms
 	ac.add_child(rc)
 	if Settings.is_mobile():          # móvil: la viñeta va como un degradado encima (no lee la pantalla, no cuesta); el color ya lo pone el entorno
@@ -288,6 +293,10 @@ static func ambiente() -> Environment:
 	e.adjustment_enabled = true
 	e.adjustment_contrast = 1.06 if n else 1.07
 	e.adjustment_saturation = 1.02 if n else 1.08
+	if BcnDistrito.caracter == "costa" and not n:
+		e.adjustment_contrast = 1.0
+		e.adjustment_saturation = 0.96
+		e.ambient_light_color = Color(0.74, 0.80, 0.88)      # la sombra la llena el cielo azul
 	return e
 
 ## Las licencias obligan a citar las fuentes: una línea diminuta y casi transparente en la esquina, unos segundos.

@@ -37,7 +37,7 @@ for e in d:
             if len(g)>2: w.polygon([px(p['lat'],p['lon']) for p in g],fill=255)
         k=(np.asarray(m)>0)&(h<1.0)&~ed&(c<.2)
         if k.sum()<60: continue
-        r=R[k]; ve=verde[k].mean(); cl=(r.mean(1)>125)&(r[:,0]>r[:,2]*1.16); SU[str(e['id'])]='cesped' if ve>.45 else 'tierra' if cl.mean()>.35 else 'duro'
+        r=R[k]; ve=verde[k].mean(); cl=(r.mean(1)>(112 if SL else 125))&(r[:,0]>r[:,2]*(1.09 if SL else 1.16)); SU[str(e['id'])]='cesped' if ve>.45 else 'tierra' if cl.mean()>.35 else 'duro'
 import collections; print(z,'árboles medidos',len(L),'parques',dict(collections.Counter(SU.values())))
 # suelo sin asfaltar fuera de los parques: casillas de 2 m, unidas por filas
 B=4; hb,wb=mh//B,mw//B; blo=lambda m:m[:hb*B,:wb*B].reshape(hb,B,wb,B).mean((1,3)); tapa=np.asarray(Image.fromarray((ed*255).astype(np.uint8)).filter(ImageFilter.MaxFilter(7)))>0; r_,g_,b_=(R[...,k] for k in range(3)); vg=((g_>r_*.96)&(g_>b_*1.06))|((g_>r_*.89)&(g_>b_*1.05)&(R.mean(2)<118))|copa; ti=(r_>b_*1.17)&(r_<g_*1.22)&(R.mean(2)>85)&~vg&(h<2); MO={}

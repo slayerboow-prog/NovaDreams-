@@ -24,7 +24,7 @@ for f in _fs:
         i, j = int((z-z0)/px), int((x-x0)/px)
         if min(a, c) < .25 or not (0 <= i < N and 0 <= j < N) or y-b/2 > G[i, j]+2.4 or y+b/2 < G[i, j]+.35: continue
         co, s = math.cos(g), math.sin(g); L.append((y+b/2, [P(x+u*co*a/2+w*s*c/2, z-u*s*a/2+w*co*c/2) for u, w in ((-1, -1), (1, -1), (1, 1), (-1, 1))], []))
-    for n, alt, ra in (('platano', 6.0, 3.0), ('palmera', 7.6, 2.0), ('naranjo', 2.2, 1.0)): arb += [(e[0], e[2], alt*e[4], ra*e[4]) for e in d['piezas'].get(n, [])]
+    for n, alt, ra in (('platano', 6.0, 3.0), ('palmera', 7.6, 2.0), ('naranjo', 2.2, 1.0), ('pino', 6.4, 2.6)): arb += [(e[0], e[2], alt*e[4], ra*e[4]) for e in d['piezas'].get(n, [])]
 for y, r, hu in sorted(L, key=lambda q: q[0]):
     if len(r) > 2: dr.polygon(r, fill=float(y))
 H = np.maximum(np.array(im), G)

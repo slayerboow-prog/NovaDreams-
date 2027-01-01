@@ -27,6 +27,12 @@ class M:
         for _ in range(n):
             a, b = random.uniform(0, 6.28), math.acos(random.uniform(-.75, 1)); k = random.uniform(.55, 1); p = np.array(c)+np.array([r[0]*math.sin(b)*math.cos(a), r[1]*math.cos(b), r[0]*math.sin(b)*math.sin(a)])*k
             u = np.array([math.cos(a*3.1), random.uniform(-.4, .4), math.sin(a*3.1)]); u /= np.linalg.norm(u); w = np.cross(u, [math.sin(a), .35, math.cos(a)]); w /= max(np.linalg.norm(w), .1); h = q*random.uniform(.8, 1.2)/2; g = .62+.38*k*(.5+.5*math.cos(b)); s.quad('hoja', [p-u*h-w*h, p+u*h-w*h, p+u*h+w*h, p-u*h+w*h], (col[0]*g, col[1]*g, col[2]*g))
+    def ramas(s, c, r, n, col, q=1.7, cel=(0, 0), abre=.35):
+        """Copa hecha de ramas: cada una sale del interior hacia fuera y lleva dos láminas cruzadas (atlas de ramas.py)."""
+        for i in range(n):
+            y = 1-1.62*(i+.5)/n; a = i*2.39996+random.uniform(-.3, .3); h_ = math.sqrt(max(0, 1-y*y)); o = np.array([h_*math.cos(a), y, h_*math.sin(a)]); k = random.uniform(.62, 1.0) if i % 3 else random.uniform(.25, .55); p = np.array(c)+o*np.array([r[0], r[1], r[0]])*k
+            e = o+np.array([random.uniform(-.4, .4), abre+random.uniform(-.2, .2), random.uniform(-.4, .4)]); e /= np.linalg.norm(e); w = np.cross(e, [math.sin(a*1.7), .3, math.cos(a*1.7)]); w /= max(np.linalg.norm(w), .1); v = np.cross(e, w); l = q*random.uniform(.8, 1.2); g = .58+.42*min(1, k)*(.62+.38*y); b = p-e*l*.62; t = p+e*l*.38
+            for m_ in (w, v): m2 = m_*l*.46; s.quad('hoja2', [b-m2, b+m2, t+m2, t-m2], (col[0]*g, col[1]*g, col[2]*g), [((cel[0]+x)/2, (cel[1]+z)/2) for x, z in ((.01,.99),(.99,.99),(.99,.01),(.01,.01))])
 FE = (.07,.08,.09); MA = (.42,.26,.13); PI = (.62,.58,.50); TE = (.62,.28,.15); BL = (.85,.83,.78)
 m = M('silla')
 for x in (-.2, .2):
@@ -43,28 +49,30 @@ for i in range(NS):
     p, q = (1.48*math.cos(a), 2.30, 1.48*math.sin(a)), (1.48*math.cos(b), 2.30, 1.48*math.sin(b)); m.add('tela', [p, q, (q[0], 2.13, q[2]), (p[0], 2.13, p[2])], [(0,1,2),(0,2,3)], c, [(0,0),(1,0),(1,.35),(0,.35)])
     m.tubo((0.05*math.cos(a), 2.80, 0.05*math.sin(a)), (1.47*math.cos(a), 2.285, 1.47*math.sin(a)), .009, .009, (.46,.30,.16), 3)      # varillas
     m.tubo((0, 2.05, 0), (.72*math.cos(a), 2.60, .72*math.sin(a)), .007, .007, (.46,.30,.16), 3)
-m = M('platano'); co = (.47,.42,.32); m.tubo((0,-.2,0),(.05,3.5,0),.21,.15,co,9,'corteza',False); m.tubo((.05,3.5,0),(.9,5.6,.4),.12,.05,co,6,'corteza'); m.tubo((.05,3.4,0),(-.8,5.6,-.3),.11,.05,co,6,'corteza'); m.tubo((.05,3.4,0),(0,6.6,.1),.11,.04,co,6,'corteza'); m.hojas((0,6.1,0),(2.5,2.0),96,(.95,1.0,.85),1.25)
+m = M('platano'); co = (.47,.42,.32); m.tubo((0,-.2,0),(.05,3.5,0),.21,.15,co,9,'corteza',False); m.tubo((.05,3.5,0),(.9,5.6,.4),.12,.05,co,6,'corteza'); m.tubo((.05,3.4,0),(-.8,5.6,-.3),.11,.05,co,6,'corteza'); m.tubo((.05,3.4,0),(0,6.6,.1),.11,.04,co,6,'corteza'); m.ramas((0,6.2,0),(2.3,1.9),62,(1.0,1.0,.95),2.3)
 m.tubo((0,.0,0),(0,.02,0),.52,.52,(.16,.11,.07),12)
-m = M('naranjo'); m.tubo((0,0,0),(0,.62,0),.42,.52,TE,10); m.tubo((0,.5,0),(0,1.7,0),.07,.05,MA,6); m.hojas((0,2.35,0),(.85,.8),30,(.62,.86,.55),.95)
+m = M('naranjo'); m.tubo((0,0,0),(0,.62,0),.42,.52,TE,10); m.tubo((0,.5,0),(0,1.7,0),.07,.05,MA,6); m.ramas((0,2.35,0),(.72,.68),30,(.80,.95,.82),1.05,(1,0))
 for i in range(16): a, b = i*2.4, math.acos(1-2*(i+.5)/16); c = (.88*math.sin(b)*math.cos(a), 2.35+.8*math.cos(b), .88*math.sin(b)*math.sin(a)); m.tubo((c[0], c[1]-.055, c[2]), (c[0], c[1], c[2]), .02, .055, (.93,.45,.06), 5, tapa=False); m.tubo((c[0], c[1], c[2]), (c[0], c[1]+.055, c[2]), .055, .02, (.93,.45,.06), 5)
 m = M('palmera')      # datilera: tronco anillado, corona de hojas arqueadas con foliolos y falda de hojas secas
 _r = random.Random(12); _h = 7.2; _tr = [(.27, 0), (.22, .5), (.20, 1.6), (.195, 3.2), (.20, 5.0), (.24, 6.2), (.33, 6.9), (.20, _h)]
 for (r0, y0), (r1, y1) in zip(_tr[:-1], _tr[1:]):
     n_ = max(1, int((y1-y0)/.42))
     for k in range(n_): a_, b_ = y0+(y1-y0)*k/n_, y0+(y1-y0)*(k+1)/n_; ra, rb = r0+(r1-r0)*k/n_, r0+(r1-r0)*(k+1)/n_; g = .92+.16*(k % 2); m.tubo((.05*math.sin(a_*.5), a_, 0), (.05*math.sin(b_*.5), b_, 0), ra*1.10, rb*.94, (.36*g, .33*g, .28*g), 7, tapa=False)
-def _hoja(az, alza, largo, col, seca=False):
-    d = np.array([math.cos(az), 0, math.sin(az)]); lado = np.array([-d[2], 0, d[0]]); P = []; o = np.array([.05*math.sin(_h*.5), _h+.05, 0.])
-    for k in range(8): t = k/7; P.append(o+d*(largo*(t*math.cos(alza)+.10*t*t)*(1 if not seca else .55))+np.array([0, largo*(t*math.sin(alza)-(.62 if not seca else 1.0)*t*t), 0]))
-    v, tr = [], []
-    for k in range(7):
-        a, b = P[k], P[k+1]; e = (b-a); w0 = .035*(1-k/8); q = len(v); v += [a-lado*w0, a+lado*w0, b]; tr += [(q, q+1, q+2)]
-        for h_ in (.15, .62):
-            c = a+e*h_; t = (k+h_)/7; l = (.62 if not seca else .34)*math.sin(math.pi*min(1, .18+t*.80))+.08
-            for s_ in (-1, 1): tip = c+lado*s_*l*.86+e/np.linalg.norm(e)*l*.52+np.array([0, -.22*l-_r.uniform(0, .07), 0]); q = len(v); v += [c-e*.23, c+e*.23, tip]; tr += [(q, q+1, q+2)]
-    m.add('verde', np.array(v), tr, col)
-for k in range(22): z_ = k/21; g = _r.uniform(.85, 1.12); _hoja(k*2.39996, 1.15-1.05*z_, 2.9-.35*abs(z_-.5), (.45*g, .58*g, .26*g))
-for k in range(9): g = _r.uniform(.85, 1.1); _hoja(k*2.39996+.4, -.25, 1.7, (.44*g, .34*g, .19*g), True)
+def _hoja(az, alza, largo, col, seca=False):      # hoja entera de datilera: tira arqueada y doblada en V, con el dibujo de ramas.py
+    d = np.array([math.cos(az), 0, math.sin(az)]); lado = np.array([-d[2], 0, d[0]]); o = np.array([.05*math.sin(_h*.5), _h+.05, 0.]); n = 6; P = []; an = .60 if not seca else .34; v, tr, uv = [], [], []
+    for k in range(n+1): t = k/n; P.append(o+d*(largo*(t*math.cos(alza)+.10*t*t)*(1 if not seca else .55))+np.array([0, largo*(t*math.sin(alza)-(.62 if not seca else 1.0)*t*t), 0]))
+    for k, p in enumerate(P):
+        t = k/n; e = P[min(k+1, n)]-P[max(k-1, 0)]; e /= np.linalg.norm(e); ar = np.cross(lado, e); ar = ar if ar[1] > 0 else -ar; y = 1-.49*t
+        for s_ in (-1, 0, 1): v.append(p+lado*s_*an+ar*(.20*an if s_ else 0)-np.array([0, .10*t if s_ else 0, 0])); uv.append((.75+.245*s_, y-.002))
+    for k in range(n):
+        for s_ in (0, 1): q = 3*k+s_; tr += [(q, q+1, q+4), (q, q+4, q+3)]
+    m.add('hoja2', np.array(v), tr, col, uv)
+for k in range(30): z_ = k/29; g = _r.uniform(.82, 1.12); _hoja(k*2.39996, 1.20-1.22*z_, 3.1-.4*abs(z_-.5), (.92*g, 1.0*g, .92*g))
+for k in range(9): g = _r.uniform(.85, 1.1); _hoja(k*2.39996+.4, -.25, 1.7, (1.15*g, .78*g, .55*g), True)
 for k in range(5): a_ = k*1.2566+.3; m.tubo((.08, _h-.1, 0), (.08+.55*math.cos(a_), _h-.62, .55*math.sin(a_)), .02, .06, (.46, .30, .11), 5)
+m = M('pino'); _c = (.30,.23,.17)      # pino carrasco o piñonero: tronco algo torcido y copa en pisos
+for q, w, r0, r1 in (((0,-.2,0),(.12,2.6,.05),.20,.16), ((.12,2.6,.05),(-.05,5.0,.10),.16,.11), ((.12,2.4,.05),(1.3,4.2,.5),.09,.04), ((.05,3.2,.06),(-1.2,4.8,-.6),.08,.04), ((0,4.2,.08),(.5,5.8,-1.0),.07,.03), ((-.05,5.0,.10),(-.2,6.4,.2),.10,.03)): m.tubo(q, w, r0, r1, _c, 7, 'corteza', False)
+m.ramas((0,5.9,0),(2.1,1.25),44,(.95,1.0,.90),2.0,(0,1)); m.ramas((1.2,4.7,.5),(1.0,.55),12,(.88,.95,.85),1.6,(0,1)); m.ramas((-1.1,5.0,-.6),(1.0,.55),12,(.88,.95,.85),1.6,(0,1))
 m = M('banco')
 for x in (-.75, .75): m.caja((x,.22,0),(.06,.44,.5),FE); m.tubo((x,.44,-.2),(x,.9,-.32),.02,.02,FE,4)
 for z in (-.18,-.05,.08,.21): m.caja((0,.45,z),(1.9,.035,.10),MA)

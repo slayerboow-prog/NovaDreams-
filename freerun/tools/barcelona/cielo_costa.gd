@@ -18,6 +18,9 @@ func _init() -> void:
 	var o := Image.create(2048, 1024, false, Image.FORMAT_RGBF)
 	for y in 1024:
 		for x in 2048:
-			var c := im.get_pixel(posmod(x - d, 2048), y) * 1.15; var mx := maxf(c.r, maxf(c.g, c.b))
-			o.set_pixel(x, y, c / mx if mx > 1.0 else c)
+			var c := im.get_pixel(posmod(x - d, 2048), y)
+			var lu := c.r * 0.3 + c.g * 0.6 + c.b * 0.1
+			var bruma := pow(clampf(1.0 - absf(float(y) / 512.0 - 1.0), 0.0, 1.0), 3.0)      # cielo mediterráneo: menos saturado, y más claro y blanquecino hacia el horizonte
+			c = c.lerp(Color(lu, lu, lu), 0.22 + 0.25 * bruma) * 1.75 + Color(0.035, 0.055, 0.085) + Color(0.10, 0.125, 0.15) * bruma
+			o.set_pixel(x, y, Color(c.r / (1.0 + 0.42 * c.r), c.g / (1.0 + 0.42 * c.g), c.b / (1.0 + 0.42 * c.b)) * 1.05)
 	o.convert(Image.FORMAT_RGB8); print(o.save_jpg(a[1], 0.9)); quit()
