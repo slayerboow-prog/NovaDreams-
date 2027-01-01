@@ -4,6 +4,7 @@ render_mode unshaded, fog_disabled, blend_add, cull_disabled, depth_draw_never, 
 uniform float fuerza = 0.0;
 uniform float oscura = 0.0;
 uniform float dominado = 0.0;
+uniform float nova = 0.0;
 uniform sampler2D ruido : filter_linear_mipmap, repeat_enable;
 void vertex() {
 	vec4 c = VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0);
@@ -22,6 +23,7 @@ void fragment() {
 	float hebra = exp(-pow(abs(n - 0.5) * 34.0, 2.0)) * smoothstep(0.42, 0.62, n2);
 	vec3 a = vec3(1.0, 0.52, 0.14) * cae * (0.14 + 0.34 * nube) + vec3(1.0, 0.74, 0.36) * hebra * cae * 0.28;
 	vec3 o = vec3(0.36, 0.07, 0.98) * cae * (0.14 + 0.72 * nube) + vec3(0.78, 0.44, 1.0) * hebra * cae * 0.50;
+	a = mix(a, mix(a * 0.9, o * 0.8, smoothstep(0.42, 0.60, w + p.x * 0.10)), nova);
 	ALBEDO = mix(a, o, oscura) * fuerza * mix(mix(1.25, 0.95, oscura), mix(2.1, 1.35, oscura), dominado);
 	ALPHA = 1.0;
 }

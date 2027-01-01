@@ -19,6 +19,7 @@ func _ready() -> void:
 			"mira": mira_y = float(p[1])
 			"fov": fov = float(p[1])
 	DirAccess.make_dir_recursive_absolute(out)
+	RenderingServer.render_loop_enabled = false
 	var game: Node = load("res://scenes/main.tscn").instantiate(); add_child(game)
 	for i in 40: await get_tree().process_frame
 	for c in game.find_children("*", "CanvasLayer", true, false): (c as CanvasLayer).visible = false

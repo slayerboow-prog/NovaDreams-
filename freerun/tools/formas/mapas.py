@@ -70,6 +70,10 @@ def campo(p, nr, cual, borde=None):
     r1, r2 = ruido(w, .11, 0), ruido(w, .045, 2)
     G = np.maximum(np.clip(1 - np.abs(r1) / .16, 0, 1) * (.55 + .45 * sm(-.6, .8, ruido(p, .19, 3))), np.clip(1 - np.abs(r2) / .26, 0, 1) * (.45 + .5 * sm(-.3, 1.0, ruido(p, .13, 5))))
     R = R * junta
+    if cual == 'pantalon':                                    # la cadera, tranquila: la luz empieza en el muslo
+        z = sm(.80, .92, p[:, 1]) * sm(.26, .16, np.abs(p[:, 0])); R = R * (1 - z); G = G * (1 - z)
+    if cual == 'camiseta':                                    # y la axila, donde se juntan las telas
+        z = sm(.13, .07, np.linalg.norm(np.stack([np.abs(p[:, 0]) - .215, p[:, 1] - 1.42], 1), axis=1)); R = R * (1 - z); G = G * (1 - z)
     if cual == 'piel': R = R * (1 - .9 * sm(1.70, 1.76, p[:, 1]))      # la cara, limpia
     return np.stack([R, np.clip(G, 0, 1), np.clip(B / 1.6, 0, 1), np.clip(A, 0, 1)], 1)
 
@@ -105,7 +109,10 @@ def hornea(m, n):
     B = None
     if m in ('camiseta', 'pantalon'):
         from scipy.spatial import cKDTree
-        B = cKDTree(orillas(v, ix)).query(P[M])[0]
+        o = orillas(v, ix); x = np.abs(o[:, 0]); y = o[:, 1]
+        # solo los bordes que se ven: cuello, mangas y bajo; en el pantalón, los tobillos (la cintura va tapada)
+        o = o[((y > 1.56) & (x < .17)) | (x > .33) | (y < .93)] if m == 'camiseta' else o[y < .30]
+        B = cKDTree(o).query(P[M])[0]
     O[M] = campo(P[M], N[M], m, B)
     near = nd.distance_transform_edt(~M, return_distances=False, return_indices=True)
     O = O[near[0], near[1]]

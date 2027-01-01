@@ -5,6 +5,7 @@ extends Node
 var rig: BodyRig
 var w := 0.0
 var oscura := 0.0                          # 0 cabeza alta · 1 mirada desde abajo
+var nova := 0.0                            # 0 firme en el suelo · 1 levita, piernas juntas, brazos abiertos y palmas arriba
 var _t := 0.0
 var _b := {}
 
@@ -34,11 +35,28 @@ func _gira(sk: Skeleton3D, hueso: String, eje: Vector3, ang: float) -> void:
 	g.basis = Basis(eje, ang) * g.basis
 	sk.set_bone_global_pose(i, g)
 
+## Gira la mano sobre el antebrazo hasta que la palma mira arriba
+func _palma(sk: Skeleton3D, l: String, s: float) -> void:
+	var im := int(_b["hand_" + l])
+	var g := sk.get_bone_global_pose(im)
+	var eje := (sk.get_bone_global_pose(int(_b["middle_01_" + l])).origin - g.origin).normalized()
+	var anc := sk.get_bone_global_pose(int(_b["index_01_" + l])).origin - sk.get_bone_global_pose(int(_b["pinky_01_" + l])).origin
+	var palma := eje.cross(anc).normalized() * s
+	var meta := (Vector3.UP - eje * eje.y).normalized()
+	palma = (palma - eje * palma.dot(eje)).normalized()
+	g.basis = Basis(eje, palma.signed_angle_to(meta, eje) * nova * w) * g.basis
+	sk.set_bone_global_pose(im, g)
+
 func _process(dt: float) -> void:
 	_t += dt
 	if w < 0.001: return
 	var sk := rig.human.skeleton
 	var res := sin(_t * 1.7)
+	if nova > 0.001:
+		var ip := int(_b.pelvis)
+		var gp := sk.get_bone_global_pose(ip)
+		gp.origin.y += (0.46 + 0.035 * sin(_t * 1.3)) * nova * w
+		sk.set_bone_global_pose(ip, gp)
 	# en el espacio del esqueleto: +X izquierda, +Y arriba, +Z delante
 	_gira(sk, "spine_02", Vector3.RIGHT, (-0.07 - 0.015 * res + 0.06 * oscura) * w)
 	_gira(sk, "spine_03", Vector3.RIGHT, (-0.08 + 0.05 * oscura) * w)
@@ -46,14 +64,15 @@ func _process(dt: float) -> void:
 		var s := 1.0 if l == "l" else -1.0
 		var ad := 0.10 if l == "l" else -0.04                   # un pie algo por delante del otro
 		var suelo := sk.get_bone_global_pose(int(_b["foot_" + l]))
-		_apunta(sk, "thigh_" + l, "calf_" + l, Vector3(0.19 * s, -1.0, 0.12 + ad), w)
-		_apunta(sk, "calf_" + l, "foot_" + l, Vector3(0.15 * s, -1.0, -0.10 + ad), w)
+		_apunta(sk, "thigh_" + l, "calf_" + l, Vector3(0.19 * s, -1.0, 0.12 + ad).lerp(Vector3(-0.055 * s, -1.0, 0.10 + ad * 2.2), nova), w)
+		_apunta(sk, "calf_" + l, "foot_" + l, Vector3(0.15 * s, -1.0, -0.10 + ad).lerp(Vector3(-0.05 * s, -1.0, -0.20 - ad * 1.5), nova), w)
 		var f := sk.get_bone_global_pose(int(_b["foot_" + l]))
-		f.basis = Basis(Vector3.UP, 0.22 * s * w) * suelo.basis
+		f.basis = Basis(Vector3.RIGHT, 0.95 * nova * w) * Basis(Vector3.UP, 0.22 * s * w * (1.0 - nova)) * suelo.basis      # al levitar, los pies en punta
 		sk.set_bone_global_pose(int(_b["foot_" + l]), f)
-		_apunta(sk, "upperarm_" + l, "lowerarm_" + l, Vector3((0.62 + 0.02 * res) * s, -1.0, -0.10), w)
-		_apunta(sk, "lowerarm_" + l, "hand_" + l, Vector3(0.42 * s, -1.0, 0.52 + 0.03 * res), w)
-		_apunta(sk, "hand_" + l, "middle_01_" + l, Vector3(0.34 * s, -1.0, 0.62), w * 0.8)
+		_apunta(sk, "upperarm_" + l, "lowerarm_" + l, Vector3((0.62 + 0.02 * res) * s, -1.0, -0.10).lerp(Vector3((1.0 + 0.03 * res) * s, -0.78, -0.05), nova), w)
+		_apunta(sk, "lowerarm_" + l, "hand_" + l, Vector3(0.42 * s, -1.0, 0.52 + 0.03 * res).lerp(Vector3(0.95 * s, -0.16 + 0.03 * res, 0.62), nova), w)
+		_apunta(sk, "hand_" + l, "middle_01_" + l, Vector3(0.34 * s, -1.0, 0.62).lerp(Vector3(1.0 * s, 0.02, 0.55), nova), w * 0.8)
+		if nova > 0.001: _palma(sk, l, s)
 		var nud := (sk.get_bone_global_pose(int(_b["pinky_01_" + l])).origin - sk.get_bone_global_pose(int(_b["index_01_" + l])).origin).normalized()
 		var n := 0
 		for d: String in ["index", "middle", "ring", "pinky"]:   # la mano abierta con los dedos en garra

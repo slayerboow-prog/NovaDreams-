@@ -11,6 +11,7 @@ uniform vec3 torso = vec3(0.0);
 uniform float fuerza = 0.0;
 uniform float oscura = 0.0;
 uniform float dominado = 0.0;
+uniform float nova = 0.0;                  // súper nova: unas de oro y otras de violeta
 uniform sampler2D ruido : filter_linear_mipmap, repeat_enable;
 varying float vida;
 varying float az;
@@ -30,10 +31,12 @@ void vertex() {
 	float u = UV.x; az = UV2.x;
 	vec3 p = punto(u, COLOR, az, TIME), q = punto(u + 0.012, COLOR, az, TIME), o = punto(u - 0.012, COLOR, az, TIME);
 	vec3 tg = normalize(q - o + vec3(1e-5));
-	vec3 lado = normalize(cross(tg, camara - p) + vec3(1e-5));
+	vec3 cr = cross(tg, normalize(camara - p));
+	float canto = length(cr);                                  // en la curva, vista de punta, se afina en vez de quebrarse
+	vec3 lado = cr / max(canto, 0.001);
 	float punta = smoothstep(0.0, 0.16, u) * smoothstep(1.0, 0.40, u);
 	float an = mix(0.040, 0.062, oscura) * (0.55 + 0.9 * fract(az * 7.31)) * (0.04 + 0.96 * punta) * (1.0 + 0.35 * dominado);
-	p += lado * (UV.y - 0.5) * 2.0 * an;
+	p += lado * (UV.y - 0.5) * 2.0 * an * smoothstep(0.0, 0.42, canto);
 	sobra = clamp((fuerza - UV2.y) * 4.0, 0.0, 1.0);
 	// en el modo base la cara manda: la cinta se abre antes de cruzarla
 	vec3 cc = cabeza - camara; float lc = length(cc);
@@ -60,7 +63,8 @@ void fragment() {
 	}
 	float banda = pow(max(1.0 - abs(v), 0.0), 1.5);
 	float corre = 0.55 + 0.9 * smoothstep(0.45, 0.75, n);
-	vec3 a = (vec3(1.0, 0.46, 0.07) * (luz * 0.55 + banda * banda * 0.10) + vec3(1.0, 0.80, 0.44) * nucleo * 1.0) * corre * vida;
+	float vi = nova * step(0.52, fract(az * 3.7));
+	vec3 a = (mix(vec3(1.0, 0.46, 0.07), vec3(0.46, 0.08, 1.0), vi) * (luz * 0.55 + banda * banda * 0.10) + mix(vec3(1.0, 0.80, 0.44), vec3(0.86, 0.50, 1.0), vi) * nucleo) * corre * vida;
 	// tinta: mechones negros que se abren y se rompen, con algún hilo violeta dentro
 	float n3 = texture(ruido, vec2(u * 5.5 + az * 3.0 + TIME * 0.5, v * 0.45 + az * 2.0)).r;
 	float mecha = smoothstep(0.30, 0.62, texture(ruido, vec2(u * 0.9 + az, v * 1.15 + 0.35 * (n - 0.5) + az * 3.0)).r + 0.16 * (1.0 - abs(v)));

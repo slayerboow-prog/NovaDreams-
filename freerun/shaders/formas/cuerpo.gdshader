@@ -7,6 +7,7 @@ shader_type spatial;
 render_mode blend_mix, cull_disabled, depth_draw_never, diffuse_burley;
 uniform float k : hint_range(0.0, 1.0) = 0.0;
 uniform float oscura : hint_range(0.0, 1.0) = 0.0;
+uniform float nova : hint_range(0.0, 1.0) = 0.0;       // súper nova: obsidiana con filamentos de oro y cantos violeta
 uniform float dominado : hint_range(0.0, 1.0) = 0.0;
 uniform float pulso = 0.0;
 uniform vec3 pecho = vec3(0.0);
@@ -72,7 +73,7 @@ void fragment() {
 	float e = hilo * 1.5 + rama * 0.75;
 	vec3 em = c2 * (hilo * 1.5 + rama * 0.7) + c1 * (hilo * 1.0 + rama * 1.2 + halo * (0.95 + 1.1 * bajo));
 	float al = clamp(e + halo * 0.5, 0.0, 1.0);
-	float canto = fr * mix(0.85, 0.75, oscura) * (pieza == 4 ? 0.45 : (pieza == 0 && mano < 0.05 && mp.a < 0.1 ? 0.35 : 1.0));
+	float canto = fr * mix(0.85, 0.75, oscura) * (pieza == 4 ? mix(0.10, 0.30, oscura) : (pieza == 0 && mano < 0.05 && mp.a < 0.1 ? 0.35 : 1.0));
 	em += c1 * canto * 1.45 + c2 * pow(fr, 2.2) * 0.7 + c1 * bajo * (0.10 + 0.30 * n1) * mix(1.0, 0.6, oscura);
 	al = max(max(al, canto * 0.75), bajo * 0.35);
 	vec3 tela = vec3(0.0);
@@ -102,6 +103,9 @@ void fragment() {
 
 	// ---------- DOMINADO ----------
 	float cab = smoothstep(0.34, 0.06, distance(w, cabeza));
+	float casco = nova * smoothstep(0.235, 0.17, distance(w, cabeza));
+	vec3 esf = normalize((VIEW_MATRIX * vec4(w - cabeza, 0.0)).xyz);
+	ca = mix(ca, clamp(abs(dot(esf, VIEW)), 0.0, 1.0), casco); fr = pow(1.0 - ca, 2.6);      // súper nova: la cabeza es una máscara lisa, sin rasgos
 	float n2 = texture(ruido, vec2(w.x - w.z, w.y * 0.7) * 2.3 + vec2(0.0, -TIME * 0.42)).r;
 	float fuego = smoothstep(0.42, 0.74, n1 * 0.55 + n2 * 0.45);
 	float fl = pow(1.0 - ca, 1.5);
@@ -117,7 +121,13 @@ void fragment() {
 	float estrella = smoothstep(0.79, 0.86, texture(ruido, s * 9.0).r);
 	vec3 d_o = vec3(0.006, 0.002, 0.012) + vec3(0.17, 0.02, 0.42) * smoothstep(0.52, 0.84, g1) * 0.55 + lila * estrella * 0.7
 		+ violeta * (halo * 1.35 + fl * fl * 1.5) + lila * (hilo * 1.7 + rama * 1.4 + pow(fr, 2.0) * 1.1) + mix(violeta, lila, 0.35) * flujo * 0.75 + violeta * cab * fuego * 1.3;
-	vec3 d = mix(d_a, d_o, oscura);
+	float vio = smoothstep(0.50, 0.66, texture(ruido, vec2(w.x * 0.9 + w.z * 0.5, w.y * 0.45 + 0.2)).r);      // dónde manda el violeta
+	vec3 nv1 = mix(oro, violeta, vio), nv2 = mix(calido, lila, vio);
+	vec3 d_n = vec3(0.022, 0.010, 0.006) + vec3(0.30, 0.10, 0.018) * fuego * 0.28 + calido * estrella * 0.5
+		+ nv1 * (halo * 2.0 + fl * fl * 1.5 + bajo * smoothstep(0.35, 0.8, fuego) * 1.3) + calido * bajo * flujo * 1.2 + nv2 * (hilo * 2.6 + rama * 1.8 + flujo * 1.0 + pow(fr, 1.7) * 1.25)
+		+ oro * mano * (0.5 + 1.3 * fuego) * 0.9 + calido * mano * fl * 0.9;
+	d_n = mix(d_n, vec3(0.018, 0.008, 0.005) + oro * (fl * fl * 1.5 + 0.10 * fuego) + calido * pow(fr, 1.3) * 1.5, casco);
+	vec3 d = mix(mix(d_a, d_o, oscura), d_n, nova);
 	float paso = smoothstep(0.0, 0.16, dominado * 1.35 - (1.0 - mp.b * con) * 0.25 - (n1 - 0.3) * 0.35) * step(0.001, dominado);
 	float q2 = paso * (1.0 - paso) * 4.0 * step(dominado, 0.99);
 

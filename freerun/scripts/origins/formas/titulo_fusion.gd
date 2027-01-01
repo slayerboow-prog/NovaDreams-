@@ -21,23 +21,25 @@ static func pon(padre: Node, cual: int, dominado := false, segundos := 3.2) -> T
 
 func _monta(cual: int, dominado: bool) -> void:
 	var osc := cual == FormaPoder.OSCURA
+	var nova := cual == FormaPoder.NOVA
 	var vp := get_viewport().get_visible_rect().size
 	var u := minf(vp.x / 1280.0, vp.y / 720.0)
-	if vp.y > vp.x: u = vp.x / 720.0
+	u = vp.x / 720.0 if vp.y > vp.x else u * 0.80
 	_raiz = Control.new(); _raiz.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_raiz)
-	_raiz.position = Vector2(vp.x * 0.5, 84.0 * u)
+	_raiz.position = Vector2(46.0 * u if vp.x > vp.y else vp.x * 0.5, 92.0 * u)
 	var e := TextureRect.new(); e.texture = load("res://assets/formas/emblema/emblema.png")
 	e.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; e.size = Vector2.ONE * 168.0 * u
 	_em = ShaderMaterial.new(); _em.shader = load("res://shaders/formas/emblema.gdshader")
-	_em.set_shader_parameter("ruido", FormaPoder.ruido()); _em.set_shader_parameter("oscura", 1.0 if osc else 0.0); _em.set_shader_parameter("k", 0.0)
+	_em.set_shader_parameter("ruido", FormaPoder.ruido()); _em.set_shader_parameter("oscura", 1.0 if osc else 0.0); _em.set_shader_parameter("nova", 1.0 if nova else 0.0); _em.set_shader_parameter("k", 0.0)
 	e.material = _em; e.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_raiz.add_child(e)
 	var claro := Color(1.0, 0.965, 0.87) if not osc else Color(0.83, 0.50, 1.0)
 	var halo := Color(1.0, 0.55, 0.14) if not osc else Color(0.50, 0.12, 1.0)
-	_l1 = _letras("MODO DOMINADO" if dominado else "MODO", 25.0 * u, 3.0 * u, claro, halo)
-	_l2 = _letras("ANCESTRAL" if not osc else "MATERIA OSCURA", 52.0 * u, 1.6 * u, claro, halo)
+	_l1 = _letras("FASE" if nova else ("MODO DOMINADO" if dominado else "MODO"), 25.0 * u, 3.0 * u, claro, halo)
+	_l2 = _letras("SÚPER NOVA" if nova else ("ANCESTRAL" if not osc else "MATERIA OSCURA"), 52.0 * u, 1.6 * u, claro, halo)
 	var an := e.size.x + 4.0 * u + _l2.get_minimum_size().x
+	if vp.x > vp.y: an = 0.0                               # en horizontal, arriba a la izquierda: no tapa al personaje
 	e.position = Vector2(-an * 0.5 - 14.0 * u, -e.size.y * 0.5)
 	_l2.position = Vector2(-an * 0.5 + e.size.x + 4.0 * u, -24.0 * u)
 	_l1.position = Vector2(_l2.position.x + 8.0 * u, -46.0 * u)

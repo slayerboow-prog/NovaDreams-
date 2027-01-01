@@ -4,10 +4,11 @@ extends Node3D
 ##   ANCESTRAL: manos de oro, hilos de luz por los pliegues, cintas doradas alrededor y ojos que dejan rastro dorado.
 ##   OSCURA: hilos violeta, tinta negra que sale de los hombros, trozos flotando y ojos que dejan rastro negro.
 ## La ropa es la que lleve puesta, y reacciona: su logo se enciende y echa chispas, y sus costuras y bordes brillan.
+##   NOVA (súper nova): la mezcla de las dos, 50 % y 50 %. Obsidiana con filamentos de oro, cresta de fuego y cintas de los dos colores.
 ## Cada una tiene dos modos: BASE (se le ve la cara y la ropa) y DOMINADO (todo el cuerpo es energía, sin rostro).
 ## Va por encima del atleta (una capa de material): no cambia su modelo, su ropa ni su física, y al apagarla todo vuelve a como estaba.
 ##   var f := FormaPoder.pon(game); f.transforma(FormaPoder.ANCESTRAL); … f.domina(); … f.apaga()
-enum { NINGUNA, ANCESTRAL, OSCURA }
+enum { NINGUNA, ANCESTRAL, OSCURA, NOVA }
 const TRAMOS := [["pelvis", "spine_02"], ["spine_02", "neck_01"], ["neck_01", "Head"], ["upperarm_l", "lowerarm_l"], ["lowerarm_l", "hand_l"],
 	["upperarm_r", "lowerarm_r"], ["lowerarm_r", "hand_r"], ["thigh_l", "calf_l"], ["calf_l", "foot_l"], ["thigh_r", "calf_r"], ["calf_r", "foot_r"]]
 const DIR := "res://shaders/formas/"
@@ -39,6 +40,8 @@ var _onda: MeshInstance3D
 var _aura: MeshInstance3D
 var _cintas: MeshInstance3D
 var _haz: MeshInstance3D
+var _cresta: MeshInstance3D
+var _fuente: MeshInstance3D
 var _suelo: MeshInstance3D
 var _rocas: MultiMeshInstance3D
 var _roca_d: Array = []
@@ -144,6 +147,13 @@ func _ready() -> void:
 	var qh := PlaneMesh.new(); qh.orientation = PlaneMesh.FACE_Z; qh.subdivide_depth = 20
 	_haz = _pieza(qh, _hm)
 	_haz.custom_aabb = AABB(Vector3(-8, -8, -8), Vector3(16, 16, 16))
+	var crm := _mat("cresta"); crm.set_shader_parameter("ruido", ruido())
+	_cresta = _pieza(_malla_cresta(), crm)
+	_cresta.custom_aabb = AABB(Vector3(-1, 1, -1), Vector3(2, 2, 2))
+	var fm2 := _mat("fuente"); fm2.set_shader_parameter("ruido", ruido())
+	var qf := PlaneMesh.new(); qf.orientation = PlaneMesh.FACE_Z
+	_fuente = _pieza(qf, fm2)
+	_fuente.custom_aabb = AABB(Vector3(-4, -4, -4), Vector3(8, 8, 8))
 	_sm = _mat("suelo"); _sm.set_shader_parameter("ruido", ruido())
 	var ps := PlaneMesh.new(); ps.size = Vector2.ONE
 	_suelo = _pieza(ps, _sm)
@@ -225,8 +235,8 @@ func _tira() -> MeshInstance3D:
 func _malla_cintas() -> ArrayMesh:
 	var r := RandomNumberGenerator.new(); r.seed = 11
 	# radio, altura 0..1, vueltas (/2), inclinación, desde qué fuerza
-	var L := [[0.60, 0.26, 0.55, 0.64, 0.0], [0.70, 0.40, 0.50, 0.40, 0.0], [0.56, 0.06, 0.60, 0.60, 0.0], [0.58, 0.15, 0.42, 0.34, 0.1], [0.52, 0.56, 0.34, 0.80, 0.2],
-		[0.60, 0.88, 0.60, 0.55, 1.1], [0.84, 0.62, 0.62, 0.64, 1.1], [0.50, 1.00, 0.55, 0.42, 1.2], [0.90, 0.22, 0.55, 0.36, 1.2], [0.72, 0.78, 0.50, 0.25, 1.3], [0.66, 0.04, 0.60, 0.52, 1.3], [0.98, 0.50, 0.46, 0.75, 1.4]]
+	var L := [[0.60, 0.26, 0.55, 0.64, 0.0], [0.70, 0.40, 0.50, 0.40, 0.0], [0.56, 0.13, 0.60, 0.60, 0.0], [0.58, 0.15, 0.42, 0.34, 0.1], [0.52, 0.56, 0.34, 0.80, 0.2],
+		[0.60, 0.88, 0.60, 0.55, 1.1], [0.84, 0.62, 0.62, 0.64, 1.1], [0.50, 1.00, 0.55, 0.42, 1.2], [0.90, 0.22, 0.55, 0.36, 1.2], [0.72, 0.78, 0.50, 0.25, 1.3], [0.66, 0.12, 0.60, 0.52, 1.3], [0.98, 0.50, 0.46, 0.75, 1.4]]
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	const N := 84
 	var b := 0
@@ -239,6 +249,29 @@ func _malla_cintas() -> ArrayMesh:
 		for i in N:
 			for x: int in [0, 1, 2, 2, 1, 3]: st.add_index(b + i * 2 + x)
 		b += (N + 1) * 2
+	return st.commit()
+
+## Los cuernos de llama: líneas curvas en el espacio de reposo de la cabeza, que el sombreado ensancha hacia la cámara
+func _malla_cresta() -> ArrayMesh:
+	# arranque, control, punta (x hacia fuera), ancho
+	var L := [[Vector3(0.072, 1.80, 0.02), Vector3(0.19, 1.93, 0.00), Vector3(0.150, 2.30, -0.06), 0.042], [Vector3(0.060, 1.88, 0.00), Vector3(0.13, 2.00, -0.03), Vector3(0.075, 2.40, -0.10), 0.036],
+		[Vector3(0.078, 1.76, 0.03), Vector3(0.21, 1.84, 0.01), Vector3(0.235, 2.12, -0.05), 0.032], [Vector3(0.035, 1.92, 0.04), Vector3(0.07, 2.02, 0.01), Vector3(0.020, 2.20, -0.06), 0.028],
+		[Vector3(0.050, 1.85, -0.07), Vector3(0.12, 1.96, -0.14), Vector3(0.090, 2.16, -0.24), 0.036]]
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const N := 16
+	var b := 0
+	for q: Array in L:
+		for lado: float in [-1.0, 1.0]:
+			var m := Vector3(lado, 1, 1)
+			for i in N + 1:
+				var u := i / float(N)
+				var p: Vector3 = (q[0] as Vector3).bezier_interpolate(q[1], ((q[1] as Vector3) + (q[2] as Vector3)) * 0.5 + Vector3(0.02, 0, 0), q[2], u) * m
+				var d: Vector3 = (q[0] as Vector3).bezier_derivative(q[1], ((q[1] as Vector3) + (q[2] as Vector3)) * 0.5 + Vector3(0.02, 0, 0), q[2], u) * m
+				for v in 2:
+					st.set_normal(d.normalized()); st.set_uv(Vector2(u, v)); st.set_uv2(Vector2(fmod(b * 0.137 + 0.3, 1.0), q[3])); st.add_vertex(p)
+			for i in N:
+				for x: int in [0, 1, 2, 2, 1, 3]: st.add_index(b + i * 2 + x)
+			b += (N + 1) * 2
 	return st.commit()
 
 func _haz_rocas() -> void:
@@ -268,7 +301,7 @@ func _haz_rocas() -> void:
 	_rocas.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF      # las mueve _process, no la física
 	add_child(_rocas)
 	for i in mm.instance_count:
-		_roca_d.append({"a": r.randf() * TAU, "r": r.randf_range(0.65, 1.75), "y": r.randf_range(0.05, 2.5), "t": r.randf_range(0.022, 0.060) * (1.6 if r.randf() < 0.2 else 1.0),
+		_roca_d.append({"a": r.randf() * TAU, "r": r.randf_range(0.95, 2.0), "y": r.randf_range(0.05, 2.5), "t": r.randf_range(0.022, 0.060) * (1.6 if r.randf() < 0.2 else 1.0),
 			"v": r.randf_range(0.10, 0.38), "e": Vector3(r.randfn(), r.randfn(), r.randfn()).normalized(), "f": r.randf() * TAU})
 
 func _nube(cuantas: int, vida: float, sombreado: String, tam: float) -> CPUParticles3D:
@@ -321,27 +354,30 @@ func transforma(cual: int, dominado := false) -> void:
 	meta = 1.0
 	k = 0.0
 	dom = 0.0
-	dom_meta = 1.0 if dominado else 0.0
+	dom_meta = 1.0 if dominado or cual == NOVA else 0.0      # la súper nova no tiene modo base
+	var nov := 1.0 if cual == NOVA else 0.0
 	var osc := 1.0 if cual == OSCURA else 0.0
 	var col := VIOLETA if cual == OSCURA else ORO
 	for i in _mallas.size():
 		_mats[i].set_shader_parameter("oscura", osc)
+		_mats[i].set_shader_parameter("nova", nov)
 		_mallas[i].material_overlay = _mats[i]
 	for m: ShaderMaterial in _llamas + [_rast_m, _cm, _hm, _sm, _am] as Array[ShaderMaterial]:
 		m.set_shader_parameter("oscura", osc)
+	_cm.set_shader_parameter("nova", nov); _am.set_shader_parameter("nova", nov)
 	for n: Node3D in [_motas, _chispas, _onda, _brillos[0], _brillos[1]]:
 		((n as GeometryInstance3D).material_override as ShaderMaterial).set_shader_parameter("tinte", col)
 	for l: Dictionary in _logos: ((l.cpu as CPUParticles3D).material_override as ShaderMaterial).set_shader_parameter("tinte", col)
-	(_motas.material_override as ShaderMaterial).set_shader_parameter("fuerza", 2.4 if cual == ANCESTRAL else 1.5)
+	(_motas.material_override as ShaderMaterial).set_shader_parameter("fuerza", 2.4 if cual != OSCURA else 1.5)
 	_motas.emitting = true
 	_chispas.emitting = true
 	_jirones.emitting = cual == OSCURA
 	_luz.light_color = col
 	_luz_pie.light_color = col
 	var rm := _rocas.material_override as StandardMaterial3D
-	rm.albedo_color = Color(0.30, 0.19, 0.09) if cual == ANCESTRAL else Color(0.018, 0.014, 0.026)
+	rm.albedo_color = Color(0.30, 0.19, 0.09) if cual != OSCURA else Color(0.018, 0.014, 0.026)
 	rm.emission_enabled = true
-	rm.emission = Color(0.10, 0.045, 0.008) if cual == ANCESTRAL else Color(0.010, 0.002, 0.022)
+	rm.emission = Color(0.10, 0.045, 0.008) if cual != OSCURA else Color(0.010, 0.002, 0.022)
 	_onda_t = 0.0
 
 ## Del modo base al dominado (o de vuelta con false)
@@ -378,7 +414,7 @@ func _process(dt: float) -> void:
 	if meta <= 0.0 and k <= 0.0 and _ojos.all(func(o: Dictionary) -> bool: return (o.pts as Array).is_empty()):
 		_termina()
 		return
-	var anc := forma == ANCESTRAL
+	var anc := forma != OSCURA
 	var pecho := _hueso("spine_03")
 	var pelvis := _hueso("pelvis")
 	var cab := _hueso("Head")
@@ -400,7 +436,7 @@ func _process(dt: float) -> void:
 		if String(_mallas[i].name) in ["piel", "camiseta", "pantalon"]:
 			_mats[i].next_pass = _llamas[li] if ll > 0.0 else null
 			_llamas[li].next_pass = _llamas[li + 1]
-			for j in 2: _llamas[li + j].set_shader_parameter("fuerza", ll * ((1.0 if anc else 0.85) if j == 0 else 0.6) * (0.45 if String(_mallas[i].name) == "piel" else 1.0))
+			for j in 2: _llamas[li + j].set_shader_parameter("fuerza", ll * (0.35 if forma == NOVA else 1.0) * ((1.0 if anc else 0.85) if j == 0 else 0.6) * ((2.6 if forma == NOVA else 0.45) if String(_mallas[i].name) == "piel" else 1.0))
 			li += 2
 	for l: Dictionary in _logos:
 		var c := l.cpu as CPUParticles3D
@@ -446,9 +482,10 @@ func _process(dt: float) -> void:
 func _alrededor(dt: float, pelvis: Vector3, cab: Vector3) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null: return
-	var anc := forma == ANCESTRAL
+	var anc := forma != OSCURA
 	# el pasado reciente del cuerpo: las cintas lo persiguen
-	var eje := (cab - pelvis).normalized()
+	var recto := (cab - pelvis).normalized()
+	var eje := (Vector3.UP + recto * 0.30).normalized()       # casi de pie aunque el cuerpo dé vueltas: las cintas no se enredan
 	var lat: Vector3 = _hist[0][2] if not _hist.is_empty() else Vector3.RIGHT
 	lat = (lat - eje * lat.dot(eje))
 	lat = lat.normalized() if lat.length() > 0.05 else eje.cross(Vector3.FORWARD).normalized()
@@ -465,17 +502,28 @@ func _alrededor(dt: float, pelvis: Vector3, cab: Vector3) -> void:
 		for i in range(1, HIST): v.append((_hist[i + 1][c[1]] as Vector3).lerp(_hist[i][c[1]], fr))
 		_cm.set_shader_parameter(c[0], v)
 	_cm.set_shader_parameter("camara", cam.global_position)
-	_cm.set_shader_parameter("cabeza", cab + eje * 0.07)
-	_cm.set_shader_parameter("torso", pelvis + eje * 0.34)
+	_cm.set_shader_parameter("cabeza", cab + recto * 0.07)
+	_cm.set_shader_parameter("torso", pelvis + recto * 0.34)
 	_cm.set_shader_parameter("fuerza", k * (0.55 + 1.35 * dom))
 	_cm.set_shader_parameter("dominado", dom)
 	_cintas.visible = true
 	_cintas.global_position = pelvis
 	# cabeza
-	_haz.visible = dom > 0.3
+	var nova := forma == NOVA
+	_cresta.visible = nova and dom > 0.3
+	_fuente.visible = nova and dom > 0.2 and _piso_d < 3.0
+	if nova:
+		var hb := sk.find_bone("Head")
+		_cresta.global_transform = sk.global_transform * sk.get_bone_global_pose(hb) * sk.get_bone_global_rest(hb).affine_inverse()
+		(_cresta.material_override as ShaderMaterial).set_shader_parameter("fuerza", k * smoothstep(0.3, 0.9, dom))
+		var fu := _fuente.material_override as ShaderMaterial
+		_fuente.global_position = _piso
+		fu.set_shader_parameter("pie", Vector3(pelvis.x, _piso.y, pelvis.z)); fu.set_shader_parameter("camara", cam.global_position)
+		fu.set_shader_parameter("fuerza", k * smoothstep(0.2, 1.0, dom) * clampf(1.9 - _piso_d * 0.55, 0.0, 1.0))
+	_haz.visible = dom > 0.3 and not nova
 	if _haz.visible:
 		_haz.global_position = cab
-		_hm.set_shader_parameter("pie", cab + eje * (0.10 if anc else 0.02))
+		_hm.set_shader_parameter("pie", cab + recto * (0.10 if anc else 0.02))
 		_hm.set_shader_parameter("camara", cam.global_position)
 		_hm.set_shader_parameter("deriva", (pelvis - (_hist[5][0] as Vector3)).limit_length(1.2))
 		_hm.set_shader_parameter("fuerza", k * smoothstep(0.3, 1.0, dom))
@@ -496,15 +544,22 @@ func _alrededor(dt: float, pelvis: Vector3, cab: Vector3) -> void:
 		var d: Dictionary = _roca_d[i]
 		var a: float = d.a + _t * d.v
 		var s: float = d.t * clampf(k * 3.0 - fmod(i * 0.37, 1.0) * 1.5, 0.0, 1.0) * (1.0 if anc else 1.35)
-		_rocas.multimesh.set_instance_transform(i, Transform3D(Basis(d.e, _t * (0.4 + d.v) + d.f) * Basis.from_scale(Vector3.ONE * maxf(s, 0.0001)),
-			Vector3(cos(a) * d.r, d.y + 0.10 * sin(_t * 0.9 + d.f), sin(a) * d.r)))
+		var o := Vector3(cos(a) * d.r, d.y + 0.10 * sin(_t * 0.9 + d.f), sin(a) * d.r)
+		var w := _roca_c + o                                        # la que pasa entre la cámara y el cuerpo se encoge: nunca lo tapa
+		var vp := pelvis + Vector3.UP * 0.1 - cam.global_position
+		var av := (w - cam.global_position).dot(vp) / vp.length_squared()
+		if av < 1.05 and av > 0.0:
+			var l := (w - cam.global_position - vp * av) / maxf(av, 0.2)
+			s *= smoothstep(0.55, 0.95, Vector2(Vector2(l.x, l.z).length(), l.y * 0.55).length())
+		if av < 0.45: s *= 0.4
+		_rocas.multimesh.set_instance_transform(i, Transform3D(Basis(d.e, _t * (0.4 + d.v) + d.f) * Basis.from_scale(Vector3.ONE * maxf(s, 0.0001)), o))
 
 func _termina() -> void:
 	for i in _mallas.size():
 		_mallas[i].material_overlay = null
 		_mats[i].next_pass = null
 	for l: Dictionary in _logos: (l.cpu as CPUParticles3D).emitting = false
-	for n: Node3D in [_brillos[0], _brillos[1], _aura, _cintas, _haz, _suelo, _rocas, _onda]: n.visible = false
+	for n: Node3D in [_brillos[0], _brillos[1], _aura, _cintas, _haz, _cresta, _fuente, _suelo, _rocas, _onda]: n.visible = false
 	_luz.light_energy = 0.0
 	_luz_pie.light_energy = 0.0
 	if rig.player != null: rig.player.poderes.estela = _estela_antes
@@ -550,7 +605,7 @@ func _rastros(dt: float) -> void:
 			var tg := q1.cubic_interpolate(q2, q0, q3, minf(fr + 0.05, 1.05)) - q1.cubic_interpolate(q2, q0, q3, fr - 0.05)
 			var u := clampf(lerpf(float(ps[j0][1]), float(ps[j0 + 1][1]), fr) / RASTRO, 0.0, 1.0)
 			var lado := tg.cross(cam.global_position - c).normalized()
-			var an := (0.022 if forma == ANCESTRAL else 0.034) * (1.0 if ojo else 0.95) * (1.0 - u * 0.8) * smoothstep(0.0, 0.06, u + 0.02)
+			var an := (0.022 if forma != OSCURA else 0.034) * (1.0 if ojo else 0.95) * (1.0 - u * 0.8) * smoothstep(0.0, 0.06, u + 0.02)
 			var col := Color(1, 1, 1, pow(1.0 - u, 1.3))
 			im.surface_set_color(col); im.surface_set_uv(Vector2(u, 0.0)); im.surface_add_vertex(c + lado * an)
 			im.surface_set_color(col); im.surface_set_uv(Vector2(u, 1.0)); im.surface_add_vertex(c - lado * an)

@@ -370,8 +370,8 @@ const PLANOS := {
 	"q_barra3": ["?", "_arranca", ["barra_2piru_st_2piru_34_side", [{"t": 0.0, "az": 118.0, "d": 6.2, "h": 0.9, "mh": 0.9, "fov": 46.0, "sy": 1.0}, {"t": "fin-3.0", "az": 92.0, "d": 5.6, "h": 0.3, "mh": 1.0, "fov": 46.0, "sy": 1.0}, {"t": "fin", "az": 58.0, "d": 5.2, "h": 0.5, "mh": 1.1, "fov": 46.0, "sy": 1.0}], {"lado": 1.0, "desde": "fin-6.4"}]],
 	"q_kong": ["?", "_arranca", ["kong_in_piru", "combo", {"lado": 1.0}]],
 	# LAS DOS FORMAS de ORIGINS (ancestral y oscura) en mitad de un combo
-	"f_anc": ["centro", "_combo", ["webster_rudi_ro_2piru5", [-366.94, 255.1, 0.5, -0.866], "forma", {"formas": [["s1+0.12", 1], ["s3-0.1", 3]]}]],
-	"f_osc": ["centro", "_combo", ["webster_rudi_ro_2piru5", [-366.94, 255.1, 0.5, -0.866], "forma", {"formas": [["s1+0.12", 2], ["s3-0.1", 3]]}]],
+	"f_anc": ["centro", "_combo", ["webster_rudi_ro_2piru5", [-366.94, 255.1, 0.5, -0.866], "forma", {"formas": [["s1+0.12", 1], ["s2-0.05", 3]]}]],
+	"f_osc": ["centro", "_combo", ["webster_rudi_ro_2piru5", [-366.94, 255.1, 0.5, -0.866], "forma", {"formas": [["s1+0.12", 2], ["s2-0.05", 3]]}]],
 	"f_cara_a": ["centro", "_toma", ["", 14.0, [["anda", 230]], [{"t": 0.0, "az": 24.0, "d": 1.75, "h": 1.5, "mh": 1.5, "ad": 0.0, "fov": 40.0, "sy": 1.0}, {"t": 1.6, "az": 12.0, "d": 1.45, "h": 1.5, "mh": 1.54, "ad": 0.0, "fov": 38.0, "sy": 1.0}, {"t": "fin", "az": -14.0, "d": 1.7, "h": 1.45, "mh": 1.5, "ad": 0.0, "fov": 40.0, "sy": 1.0}], {"sitio": [-366.94, 255.1, 0.5, -0.866], "trazada": true, "limpia": true, "desde": 0.5, "hasta": "fin-0.1", "formas": [[1.25, 1]]}]],
 	"f_cara_o": ["centro", "_toma", ["", 14.0, [["anda", 230]], [{"t": 0.0, "az": 24.0, "d": 1.75, "h": 1.5, "mh": 1.5, "ad": 0.0, "fov": 40.0, "sy": 1.0}, {"t": 1.6, "az": 12.0, "d": 1.45, "h": 1.5, "mh": 1.54, "ad": 0.0, "fov": 38.0, "sy": 1.0}, {"t": "fin", "az": -14.0, "d": 1.7, "h": 1.45, "mh": 1.5, "ad": 0.0, "fov": 40.0, "sy": 1.0}], {"sitio": [-366.94, 255.1, 0.5, -0.866], "trazada": true, "limpia": true, "desde": 0.5, "hasta": "fin-0.1", "formas": [[1.25, 2]]}]],
 	"prueba": ["sagrada_f", "_prueba", ["Basílica"]],

@@ -8,13 +8,14 @@ var agujero := 0.0
 var cielo: ShaderMaterial
 var entorno: Environment
 var _r := RandomNumberGenerator.new()
+var _im: Image
 
-func construye(osc: bool, con_agujero := false) -> void:
+func construye(osc: bool, con_agujero := false, nova := false) -> void:
 	oscura = 1.0 if osc else 0.0
 	agujero = 1.0 if con_agujero else 0.0
 	_r.seed = 21
-	var roca := _piedra("m_cliff", Color(0.62, 0.55, 0.50) if not osc else Color(0.34, 0.30, 0.42), 0.55)
-	var sillar := _piedra("plaster", Color(0.72, 0.62, 0.52) if not osc else Color(0.36, 0.31, 0.46), 0.30)
+	var roca := _piedra("m_cliff", Color(0.62, 0.55, 0.50) if not osc else Color(0.40, 0.38, 0.46), 0.55)
+	var sillar := _piedra("plaster", Color(0.72, 0.62, 0.52) if not osc else Color(0.44, 0.41, 0.52), 0.30)
 	_monte(roca)
 	for c: Array in [[-5.2, -7.0, 6.8, 0.62, 0.05], [-8.6, -11.5, 10.5, 0.8, -0.04], [6.2, -9.0, 8.4, 0.7, -0.06], [9.6, -13.0, 12.5, 0.95, 0.03], [3.6, -15.0, 5.2, 0.6, 0.10], [-3.0, -17.0, 7.4, 0.7, -0.08], [12.5, -7.5, 5.6, 0.8, 0.12], [-11.5, -6.0, 7.6, 0.8, 0.02]]:
 		_columna(Vector3(c[0], -3.2, c[1]), c[2] + 2.0, c[3], c[4], sillar)
@@ -26,19 +27,24 @@ func construye(osc: bool, con_agujero := false) -> void:
 		m.mesh = _pedrusco(_r.randf_range(0.5, 2.8)); m.material_override = roca
 		m.position = Vector3(cos(a) * _r.randf_range(4.0, 20.0), _r.randf_range(-3.6, -2.0), sin(a) * _r.randf_range(4.0, 20.0))
 		add_child(m)
+	if nova:
+		for c: Array in [[-10.0, 2.6, -13.0, 4.6], [11.0, 4.2, -14.0, 5.0], [-6.5, 6.8, -22.0, 4.2], [7.5, 0.2, -18.0, 4.0], [15.0, 8.0, -24.0, 5.5]]: _isla(Vector3(c[0], c[1], c[2]), c[3], roca, sillar)
 	entorno = Environment.new()
 	cielo = ShaderMaterial.new(); cielo.shader = load("res://shaders/formas/cielo_poder.gdshader")
 	cielo.set_shader_parameter("ruido", FormaPoder.ruido())
+	cielo.set_shader_parameter("nova", 1.0 if nova else 0.0)
 	cielo.set_shader_parameter("oscura", oscura); cielo.set_shader_parameter("agujero", agujero)
 	var sk := Sky.new(); sk.sky_material = cielo; sk.process_mode = Sky.PROCESS_MODE_QUALITY; sk.radiance_size = Sky.RADIANCE_SIZE_64
 	entorno.sky = sk
 	entorno.background_mode = Environment.BG_SKY
 	entorno.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	entorno.ambient_light_color = Color(0.55, 0.52, 0.72) if not osc else Color(0.42, 0.30, 0.80)
+	entorno.ambient_light_color = Color(0.55, 0.52, 0.72) if not osc else Color(0.46, 0.38, 0.72)
 	entorno.ambient_light_energy = 0.34
 	entorno.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	entorno.fog_enabled = true; entorno.fog_density = 0.028; entorno.fog_light_energy = 1.0
-	entorno.fog_light_color = Color(0.30, 0.28, 0.46) if not osc else Color(0.24, 0.13, 0.56); entorno.fog_sky_affect = 0.0
+	entorno.fog_enabled = true; entorno.fog_density = 0.016; entorno.fog_light_energy = 1.0
+	entorno.fog_light_color = Color(0.30, 0.28, 0.46) if not osc else Color(0.12, 0.07, 0.27); entorno.fog_sky_affect = 0.0
+	if nova:
+		entorno.fog_light_color = Color(0.26, 0.15, 0.26); entorno.ambient_light_color = Color(0.62, 0.44, 0.60)
 	entorno.glow_enabled = true; entorno.glow_intensity = 0.75; entorno.glow_bloom = 0.04; entorno.glow_hdr_threshold = 0.95
 	for l: Array in [[Vector3(-0.72, -0.55, 0.30), 1.05, Color(1.0, 0.80, 0.58) if not osc else Color(0.66, 0.42, 1.0)], [Vector3(0.62, -0.42, -0.60), 0.75, Color(0.72, 0.76, 1.0) if not osc else Color(0.55, 0.50, 1.0)]]:
 		var d := DirectionalLight3D.new()
@@ -56,16 +62,15 @@ func _piedra(n: String, c: Color, escala: float) -> StandardMaterial3D:
 	return m
 
 func _h(x: float, z: float) -> float:
-	var im := FormaPoder.ruido().get_image()
+	var im := _im
 	var r := Vector2(x, z).length()
 	var t := smoothstep(0.55, 6.0, r)
 	var n := im.get_pixel(posmod(int(x * 21.0 + 400.0), 256), posmod(int(z * 21.0 + 400.0), 256)).r - 0.5
 	var n2 := im.get_pixel(posmod(int(x * 67.0 + 90.0), 256), posmod(int(z * 67.0 + 30.0), 256)).r - 0.5
-	return -3.6 * t + (n * 2.6 + absf(n2) * -0.55) * smoothstep(0.45, 1.6, r) * 0.55 - 0.02
+	return -3.6 * t + (n * 2.6 + absf(n2) * -0.55) * smoothstep(1.15, 2.8, r) * 0.55 - 0.02
 
 func _monte(mat: Material) -> void:
-	var im := FormaPoder.ruido().get_image()
-	if im.is_compressed(): im.decompress()
+	_im = FormaPoder.ruido().get_image()
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_smooth_group(-1)
 	const N := 64
 	const L := 9.0
@@ -110,6 +115,19 @@ func _columna(p: Vector3, alto: float, r: float, inclina: float, mat: Material) 
 		var b := MeshInstance3D.new(); var bm := CylinderMesh.new(); bm.radial_segments = 14; bm.height = 0.34; bm.top_radius = r * q[1]; bm.bottom_radius = r * q[1]
 		b.mesh = bm; b.material_override = mat; b.position.y = q[0]; g.add_child(b)
 	var t := MeshInstance3D.new(); t.mesh = _pedrusco(r * 2.1); t.material_override = mat; t.position.y = y; g.add_child(t)
+
+## Isla de roca flotante con ruinas encima y una cascada que cae
+func _isla(p: Vector3, t: float, roca: Material, sillar: Material) -> void:
+	var g := Node3D.new(); g.position = p; add_child(g)
+	for i in 3:
+		var m := MeshInstance3D.new(); m.mesh = _pedrusco(t * (1.0 - i * 0.24)); m.material_override = roca
+		m.scale = Vector3(1.0, 0.62 + i * 0.2, 1.0); m.position = Vector3(_r.randf_range(-0.4, 0.4), -t * 0.30 * i, 0); g.add_child(m)
+	for i in 3:
+		_columna(p + Vector3((i - 1) * t * 0.24, t * 0.16, t * 0.10), _r.randf_range(0.9, 2.2), 0.26, _r.randf_range(-0.05, 0.05), sillar)
+	_arco(p + Vector3(t * 0.05, t * 0.30, -t * 0.1), t * 0.24, sillar)
+	var c := MeshInstance3D.new(); var q := PlaneMesh.new(); q.orientation = PlaneMesh.FACE_Z; q.size = Vector2(t * 0.15, t * 1.5)
+	c.mesh = q; var m2 := ShaderMaterial.new(); m2.shader = load("res://shaders/formas/cascada.gdshader"); m2.set_shader_parameter("ruido", FormaPoder.ruido())
+	c.material_override = m2; c.position = Vector3(t * 0.16 * signf(-p.x), -t * 0.62, t * 0.50); g.add_child(c)
 
 func _arco(p: Vector3, r: float, mat: Material) -> void:
 	var g := Node3D.new(); g.position = p; g.rotation.y = 0.35 * signf(-p.x); add_child(g)
