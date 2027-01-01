@@ -1,0 +1,9 @@
+"Heroic Age" Kevin MacLeod (incompetech.com)
+Licensed under Creative Commons: By Attribution 4.0 License
+http://creativecommons.org/licenses/by/4.0/
+
+Archivo: Heroic_Age.mp3, sin modificar, bajado de
+https://incompetech.com/music/royalty-free/mp3-royaltyfree/Heroic%20Age.mp3
+ISRC USUAN1100848. El texto de arriba es el crédito que da el propio catálogo del autor
+(https://incompetech.com/music/royalty-free/pieces.json) y hay que ponerlo tal cual en los créditos
+del vídeo y del juego. Si se recorta o se mezcla (como aquí), la licencia pide indicar que hay cambios.

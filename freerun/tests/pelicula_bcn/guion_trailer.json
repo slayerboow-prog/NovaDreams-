@@ -1,0 +1,395 @@
+{
+ "dura": 70.0,
+ "titulo_en": 64.0,
+ "golpe_final": 64.0,
+ "crf": 17,
+ "musica": {
+  "archivo": "../../../assets/music/menu.ogg",
+  "desde": 8.947,
+  "saltos": [
+   [
+    27.347,
+    36.947
+   ],
+   [
+    77.747,
+    96.947
+   ]
+  ]
+ },
+ "destellos": [
+  40.0,
+  64.0
+ ],
+ "extras": [
+  [
+   0.6,
+   "pajaros",
+   0.8
+  ],
+  [
+   2.9,
+   "pajaros",
+   0.6
+  ],
+  [
+   5.0,
+   "campana",
+   0.7
+  ],
+  [
+   8.8,
+   "riser",
+   2.4
+  ],
+  [
+   11.2,
+   "stinger",
+   0.8
+  ],
+  [
+   30.4,
+   "riser",
+   2.4
+  ],
+  [
+   30.4,
+   "stinger",
+   0.7
+  ],
+  [
+   38.8,
+   "silencio_ini",
+   0
+  ],
+  [
+   39.9,
+   "silencio_fin",
+   0
+  ],
+  [
+   40.0,
+   "riser",
+   1.2
+  ],
+  [
+   40.0,
+   "subdrop",
+   1.0
+  ],
+  [
+   40.0,
+   "impacto_cine",
+   1.0
+  ],
+  [
+   40.0,
+   "suelo_roto",
+   1.0
+  ],
+  [
+   40.05,
+   "derrumbe",
+   0.9
+  ],
+  [
+   40.0,
+   "rayo",
+   0.8
+  ],
+  [
+   40.25,
+   "chispa",
+   0.9
+  ],
+  [
+   40.5,
+   "chispa",
+   0.7
+  ],
+  [
+   40.9,
+   "chispa",
+   0.6
+  ],
+  [
+   41.2,
+   "stinger",
+   0.8
+  ],
+  [
+   64.0,
+   "riser",
+   2.4
+  ],
+  [
+   64.0,
+   "subdrop",
+   1.0
+  ],
+  [
+   64.0,
+   "rayo",
+   1.0
+  ],
+  [
+   64.3,
+   "chispa",
+   0.8
+  ],
+  [
+   64.8,
+   "chispa",
+   0.6
+  ]
+ ],
+ "planos": [
+  {
+   "plano": "aereo_arc_l",
+   "t": 0.0,
+   "d": 4.6,
+   "ancla": "inicio",
+   "pre": 0.0,
+   "amb": "azotea"
+  },
+  {
+   "plano": "aereo_catedral_c",
+   "t": 4.6,
+   "d": 3.6,
+   "ancla": "inicio",
+   "pre": 0.0,
+   "amb": "azotea"
+  },
+  {
+   "plano": "p_arranque2_c",
+   "t": 8.2,
+   "d": 1.8,
+   "ancla": "inicio",
+   "pre": 0.25,
+   "amb": "plaza"
+  },
+  {
+   "plano": "r_torre_arriba",
+   "t": 10.0,
+   "d": 1.2,
+   "ancla": "inicio",
+   "pre": 0.2,
+   "amb": "azotea"
+  },
+  {
+   "plano": "c_batllo2",
+   "t": 11.2,
+   "d": 3.0,
+   "ancla": "inicio",
+   "pre": 0.28,
+   "amb": "calle"
+  },
+  {
+   "plano": "c_sagrada",
+   "t": 14.2,
+   "d": 4.8,
+   "ancla": "inicio",
+   "pre": 0.2,
+   "amb": "plaza"
+  },
+  {
+   "plano": "m_muro_f",
+   "t": 19.0,
+   "d": 4.2,
+   "ancla": "inicio",
+   "pre": 0.27,
+   "amb": "calle"
+  },
+  {
+   "plano": "c_forum",
+   "t": 23.2,
+   "d": 3.6,
+   "ancla": "inicio",
+   "pre": 0.03,
+   "amb": "plaza"
+  },
+  {
+   "plano": "c_arc",
+   "t": 26.8,
+   "d": 3.6,
+   "ancla": "inicio",
+   "pre": 1.8,
+   "amb": "plaza"
+  },
+  {
+   "plano": "b_barras",
+   "t": 30.4,
+   "d": 2.4,
+   "ancla": "fin",
+   "pre": 0.0,
+   "amb": "azotea"
+  },
+  {
+   "plano": "r_eix_lat",
+   "t": 32.8,
+   "d": 2.4,
+   "ancla": "fin",
+   "pre": 0.0,
+   "amb": "calle",
+   "gran": true,
+   "gran_min": 3.0
+  },
+  {
+   "plano": "r_sag2_lat",
+   "t": 35.2,
+   "d": 1.8,
+   "ancla": "fin",
+   "pre": 0.0,
+   "amb": "plaza",
+   "gran": true,
+   "gran_min": 3.0
+  },
+  {
+   "plano": "h_torre_cae",
+   "t": 37.0,
+   "d": 1.433,
+   "ancla": "inicio",
+   "pre": 0.03,
+   "amb": "azotea"
+  },
+  {
+   "plano": "r_torre_suelo",
+   "t": 38.433,
+   "d": 2.767,
+   "ancla": "inicio",
+   "pre": 0.0,
+   "amb": "calle"
+  },
+  {
+   "plano": "r_sag_pla",
+   "t": 41.2,
+   "d": 1.2,
+   "ancla": "inicio",
+   "pre": 0.03,
+   "amb": "plaza"
+  },
+  {
+   "plano": "r_sag_sal",
+   "t": 42.4,
+   "d": 1.2,
+   "ancla": "inicio",
+   "pre": 0.5,
+   "amb": "plaza",
+   "gran": true,
+   "gran_min": 3.0
+  },
+  {
+   "plano": "r_sag2_pla",
+   "t": 43.6,
+   "d": 2.4,
+   "ancla": "fin",
+   "pre": 0.0,
+   "amb": "plaza",
+   "gran": true,
+   "gran_min": 3.0
+  },
+  {
+   "plano": "r_duo_pla",
+   "t": 46.0,
+   "d": 1.8,
+   "ancla": "fin",
+   "pre": 0.1,
+   "amb": "plaza",
+   "gran": true,
+   "gran_min": 3.0
+  },
+  {
+   "plano": "r_cen_pla",
+   "t": 47.8,
+   "d": 1.2,
+   "ancla": "fin",
+   "pre": 0.0,
+   "amb": "plaza"
+  },
+  {
+   "plano": "r_cen_sal",
+   "t": 49.0,
+   "d": 1.2,
+   "ancla": "inicio",
+   "pre": 0.5,
+   "amb": "plaza",
+   "gran": true,
+   "gran_min": 3.0
+  },
+  {
+   "plano": "g_cork_1440_fre",
+   "t": 50.2,
+   "d": 1.8,
+   "ancla": "inicio",
+   "pre": 0.58,
+   "amb": "plaza",
+   "fx": [
+    [
+     0.02,
+     "cae",
+     5.0
+    ]
+   ]
+  },
+  {
+   "plano": "gs_triple_cork_pla",
+   "t": 52.0,
+   "d": 3.0,
+   "ancla": "fin",
+   "pre": 0.0,
+   "amb": "plaza"
+  },
+  {
+   "plano": "r_cen_lat",
+   "t": 55.0,
+   "d": 2.4,
+   "ancla": "fin",
+   "pre": 0.0,
+   "amb": "plaza",
+   "gran": true,
+   "gran_min": 3.0
+  },
+  {
+   "plano": "gs_doble_cork_sal",
+   "t": 57.4,
+   "d": 1.8,
+   "ancla": "inicio",
+   "pre": 0.28,
+   "amb": "plaza"
+  },
+  {
+   "plano": "r_sag2_sal",
+   "t": 59.2,
+   "d": 1.2,
+   "ancla": "inicio",
+   "pre": 0.5,
+   "amb": "plaza",
+   "gran": true,
+   "gran_min": 3.0
+  },
+  {
+   "plano": "g_triple_full_lat",
+   "t": 60.4,
+   "d": 1.2,
+   "ancla": "fin",
+   "pre": 0.0,
+   "amb": "plaza"
+  },
+  {
+   "plano": "r_eix_det",
+   "t": 61.6,
+   "d": 2.4,
+   "ancla": "inicio",
+   "pre": 0.2,
+   "amb": "azotea"
+  },
+  {
+   "plano": "aereo_final",
+   "t": 64.0,
+   "d": 6.0,
+   "ancla": "inicio",
+   "pre": 0.0,
+   "amb": "azotea"
+  }
+ ]
+}

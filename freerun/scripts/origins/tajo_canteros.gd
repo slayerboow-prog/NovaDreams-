@@ -232,7 +232,7 @@ func _roca() -> void:
 				var vv := []
 				_proy = n
 				for k: int in t: vv.append((n * 0.35 + m[k]).normalized())
-				_tri(st, "m_cliff", a, vv, n, 15.0, Vector2.ZERO, 0.95, 0.1, 0.0)
+				_tri(st, "m_cliff", a, vv, n, 15.0, Vector2.ZERO, 0.95, 0.05, 0.40)
 				cara.append_array(a)
 	_proy = Vector3.ZERO
 	var cs := CollisionShape3D.new()

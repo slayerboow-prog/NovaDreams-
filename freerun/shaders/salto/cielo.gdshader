@@ -15,6 +15,9 @@ uniform vec3 astro = vec3(-0.5, 0.45, -1.0);
 uniform float astro_t = 0.0;
 uniform vec3 astro_c = vec3(0.75, 0.70, 0.85);
 uniform float estrellas = 0.0;
+uniform float fugaz = -1.0;              // 0..1: por dónde va la estrella fugaz (fuera de ese margen, no hay)
+uniform vec3 fugaz_de = vec3(-0.5, 0.75, -0.6);
+uniform vec3 fugaz_a = vec3(0.35, 0.45, -0.9);
 uniform float nubes = 0.5;
 uniform vec3 nube_c = vec3(1.0, 0.8, 0.65);
 uniform float aurora = 0.0;
@@ -31,9 +34,22 @@ void sky() {
 	if (estrellas > 0.0 && y > 0.0) {
 		vec3 q = d * 190.0; vec3 i = floor(q);
 		float s = h(i.xy + i.z * 17.0);
-		c += vec3(0.8, 0.9, 1.0) * step(0.9965, s) * smoothstep(0.5, 0.1, length(fract(q) - 0.5)) * estrellas * smoothstep(0.05, 0.5, y) * (0.5 + s);
+		// cada estrella parpadea a su ritmo; unas pocas, las más vivas, casi se apagan y vuelven
+		float guino = 0.62 + 0.38 * sin(TIME * (1.6 + 5.0 * fract(s * 91.7)) + s * 640.0);
+		guino *= 0.8 + 0.2 * sin(TIME * 9.0 * fract(s * 37.3) + s * 211.0);
+		c += vec3(0.8, 0.9, 1.0) * step(0.9965, s) * smoothstep(0.5, 0.1, length(fract(q) - 0.5)) * estrellas * smoothstep(0.05, 0.5, y) * (0.5 + s) * guino * 1.25;
 		float v = texture(ruido, d.xz * 0.35 + d.y * 0.2).r;                                   // un brazo de galaxia
 		c += vec3(0.35, 0.22, 0.60) * smoothstep(0.45, 0.85, v) * smoothstep(0.35, 0.0, abs(d.x * 0.6 + d.y - 0.75)) * estrellas * 0.55;
+	}
+	if (fugaz > 0.0 && fugaz < 1.0) {                                                      // una estrella fugaz: la cabeza y su cola, que se apaga
+		vec3 fb = normalize(mix(fugaz_de, fugaz_a, fugaz));
+		vec3 fa = normalize(mix(fugaz_de, fugaz_a, max(fugaz - 0.24, 0.0)));
+		vec3 ab = fb - fa;
+		float ft = clamp(dot(d - fa, ab) / max(dot(ab, ab), 0.00001), 0.0, 1.0);
+		float fd = length(d - (fa + ab * ft));
+		float cola = smoothstep(0.0035, 0.0, fd) * ft * ft + smoothstep(0.014, 0.0, fd) * 0.22 * ft;
+		float cabeza = smoothstep(0.011, 0.0, length(d - fb));
+		c += vec3(1.0, 0.95, 0.84) * (cola * 1.7 + cabeza * 2.6) * sin(fugaz * 3.14159);
 	}
 	if (astro_t > 0.0) {                                                                   // planeta con anillo, iluminado por el primer sol
 		vec3 pz = normalize(astro); vec3 px = normalize(cross(vec3(0.0, 1.0, 0.0), pz)); vec3 py = cross(pz, px);

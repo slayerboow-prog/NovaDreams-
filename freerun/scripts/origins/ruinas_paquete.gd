@@ -1,11 +1,13 @@
 class_name RuinasPaquete
 extends CanvasLayer
-## En la web la región de Ruinas va en un paquete aparte (ruinas_movil.pck o ruinas_pc.pck, según
-## el formato de textura del aparato) que se descarga al entrar por primera vez en la sesión:
+## En la web la región de Ruinas va aparte: lo que vale para todos (ruinas.pck) y las texturas en el formato del aparato
+## (ruinas_tex_movil.pck o ruinas_tex_pc.pck). Se descargan al entrar por primera vez en la sesión:
 ## así el juego no tarda más en abrirse. En la aplicación ya viene dentro.
 
 const PRUEBA := "res://assets/ruinas/plaza.res"
 const FICHERO := "/tmp/ruinas.pck"
+const TEXTURAS := "/tmp/ruinas_tex.pck"
+const COMUN := 0.56                       # lo que pesa la parte común en la descarga
 var _que := "ruinas"             # paquete que se baja: ruinas o vor
 var _titulo := "RUINAS OLVIDADAS"
 var _prueba := PRUEBA
@@ -25,8 +27,11 @@ static func trae(r: String) -> Resource:
 	return vivo[r]
 
 static func montada() -> void:
-	if OS.has_feature("web") and FileAccess.file_exists(FICHERO):
-		DirAccess.remove_absolute(FICHERO)
+	if not OS.has_feature("web"):
+		return
+	for f: String in [FICHERO, TEXTURAS]:
+		if FileAccess.file_exists(f):
+			DirAccess.remove_absolute(f)
 
 static func suelta() -> void:
 	vivo.clear()
@@ -62,7 +67,17 @@ static func traer(ui: Node, titulo := "RUINAS OLVIDADAS", levanta := "Levantando
 	await p.get_tree().process_frame
 	var ok := listo()
 	if not ok and OS.has_feature("web"):
+		# primero las texturas: si la descarga se corta, «listo» (que mira la parte común) sigue siendo que no
+		p._que = "ruinas_tex"
+		p._prueba = ""
+		p._tramo = Vector2(0.0, 1.0 - COMUN)
 		ok = await p._baja()
+		if ok:
+			p._que = "ruinas"
+			p._prueba = PRUEBA
+			p._unico = true
+			p._tramo = Vector2(1.0 - COMUN, 1.0)
+			ok = await p._baja()
 	if ok:
 		p._nota = levanta
 		p._c.queue_redraw()
@@ -88,6 +103,7 @@ window.__frpck = {q: [], n: 0, t: 0, fin: 0, mal: 0, saca: function () {
 """
 var _k := -1.0
 var _unico := false
+var _tramo := Vector2(0.0, 1.0)            # qué parte de la barra llena esta descarga
 
 func _baja() -> bool:
 	var fichero := "/tmp/%s.pck" % _que
@@ -96,7 +112,7 @@ func _baja() -> bool:
 		return false
 	JavaScriptBridge.eval(JS % ("%s%s.pck?v=%s" % [_que, "" if _unico else "_pc" if OS.has_feature("s3tc") else "_movil", GameUI.VERSION]), true)
 	var d = JavaScriptBridge.get_interface("__frpck")
-	_k = 0.0
+	_k = _tramo.x
 	var parado := 0.0
 	var visto := 0
 	while true:
@@ -110,12 +126,12 @@ func _baja() -> bool:
 		if int(d.mal) == 1 or (parado > 25.0 and not fin):
 			f.close()
 			return false
-		_k = clampf(float(f.get_position()) / float(d.t), 0.0, 1.0) if int(d.t) > 0 else 0.0
+		_k = lerpf(_tramo.x, _tramo.y, clampf(float(f.get_position()) / float(d.t), 0.0, 1.0) if int(d.t) > 0 else 0.0)
 		_c.queue_redraw()
 		await get_tree().process_frame
 	f.close()
 	JavaScriptBridge.eval("delete window.__frpck", true)
-	return ProjectSettings.load_resource_pack(fichero, false) and ResourceLoader.exists(_prueba)
+	return ProjectSettings.load_resource_pack(fichero, false) and (_prueba == "" or ResourceLoader.exists(_prueba))
 
 func _cartel() -> void:
 	_c = Control.new()

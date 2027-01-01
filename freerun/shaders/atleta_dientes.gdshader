@@ -3,6 +3,7 @@ render_mode cull_disabled;
 // Dentro de la boca del atleta: dientes de arriba (fijos al cráneo), de abajo y lengua (van con la mandíbula) y fondo.
 // UV2.x: 0 dientes de arriba · 1 de abajo · 2 lengua · 3 fondo
 uniform float hueco = 0.0;      // mm entre los labios
+uniform float risa = 0.0;       // sonriendo o enseñando los dientes les da la luz aunque la boca abra poco
 const vec3 QUIJADA = vec3(0.0, 1.800, 0.035);
 varying float pieza;
 void vertex() {
@@ -13,7 +14,7 @@ void vertex() {
 	}
 }
 void fragment() {
-	float luz = mix(0.26, 0.74, smoothstep(0.0, 12.0, hueco));      // con la boca casi cerrada dentro no entra luz
+	float luz = max(mix(0.26, 0.74, smoothstep(0.0, 12.0, hueco)), 0.80 * clamp(risa, 0.0, 1.0));      // con la boca casi cerrada dentro no entra luz
 	if (pieza < 1.5) {
 		float abajo = step(0.5, pieza), v = mix(UV.y, 1.0 - UV.y, abajo);      // v: 0 encía → 1 filo
 		float x = abs(UV.x - 0.5) * 2.0;
@@ -23,12 +24,13 @@ void fragment() {
 		diente *= 1.0 - 0.55 * junta;
 		vec3 encia = vec3(0.50, 0.20, 0.21);
 		float borde = 0.30 + 0.06 * cos(fract(n) * 6.2832);      // la encía hace su onda en cada diente
-		ALBEDO = mix(encia, diente, smoothstep(borde - 0.03, borde + 0.03, v)) * mix(1.0, 0.30, smoothstep(0.25, 1.0, x)) * luz;
+		ALBEDO = mix(encia, diente, smoothstep(borde - 0.03, borde + 0.03, v)) * mix(1.0, 0.42, smoothstep(0.35, 1.0, x)) * max(luz, 0.56 * abajo * smoothstep(3.0, 9.0, hueco));
 		ROUGHNESS = mix(0.5, 0.22, smoothstep(borde, borde + 0.05, v));
 		SPECULAR = 0.5;
 	} else if (pieza < 2.5) {
 		ALBEDO = vec3(0.50, 0.19, 0.20) * mix(0.35, 1.0, UV.y) * luz;
-		ROUGHNESS = 0.4;
+		ROUGHNESS = 0.72;
+		SPECULAR = 0.18;      // mojada, pero sin espejo: reflejaba el cielo en azul
 	} else {
 		ALBEDO = vec3(0.045, 0.012, 0.016);
 		ROUGHNESS = 1.0;

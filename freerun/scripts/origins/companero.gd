@@ -17,6 +17,7 @@ var cuerpo: PlayerController
 var rig: BodyRig
 var rotulo: Label3D
 var mirada: AtletaMirada
+var escondido := false                   # una escena lo quiere fuera de plano (está, pero no se dibuja)
 var en_escena := false                   # lo dirige una escena de película
 var cuadros: Array = []                  # lo que ha hecho el jugador: {t, s, p, r, pv, b, j, h, g}
 var _nombres: Array = []
@@ -321,7 +322,9 @@ func vive(dt: float, cayendo: bool) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam:
 		var d := cam.global_position.distance_to(x.origin + Vector3.UP * 1.0)
-		if cuerpo.visible and d < 1.25:
+		if escondido:
+			cuerpo.visible = false
+		elif cuerpo.visible and d < 1.25:
 			cuerpo.visible = false
 		elif not cuerpo.visible and d > 1.7:
 			cuerpo.visible = true

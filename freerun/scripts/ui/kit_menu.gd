@@ -140,7 +140,7 @@ func _page(d: int) -> void:
 const RUINAS_LISTA := true
 
 func _ruinas_n() -> int:
-	return 5 if RUINAS_LISTA else 0        # La caída de la tarde, El salto entre universos, No hagas ruido, Barcelona y las Ruinas
+	return 6 if RUINAS_LISTA else 0        # La caída de la tarde, El salto entre universos, No hagas ruido, Barcelona, las Ruinas y el Atlas
 
 func _pages() -> int:
 	if screen in ["challenges", "comp", "train"]:
@@ -169,8 +169,11 @@ func _build_cards() -> void:
 				propias = [
 					func():
 						var mc := _card("LA CAÍDA\nDE LA TARDE", KitUI.YEL, "meteorito", func():
-							if ui.game: Companero.con_sebas(ui, func(): MeteoritoRun.entrar(ui.game)))
-						mc.foot = MeteoritoRun.resumen()
+							# la misión ocurre en El Gòtic abierto: en la web hay que bajar antes el barrio, como en el modo libre
+							if ui.game: Companero.con_sebas(ui, func():
+								if await BcnRun.trae(ui, "", "LA CAÍDA DE LA TARDE"):
+									GoticRun.entrar(ui.game)))
+						mc.foot = SaltoRun.resumen_de(GoticRun.REG_G)
 						mc.tooltip_text = "Barcelona · las azoteas",
 					func():
 						var sc := _card("EL SALTO ENTRE\nUNIVERSOS", KitUI.CYAN, "salto", func():
@@ -183,13 +186,19 @@ func _build_cards() -> void:
 						gc.foot = SigiloRun.resumen()
 						gc.tooltip_text = "Barcelona · los saqueadores",
 					func():
-						var bc := _card("BARCELONA", Color("ffb347"), "bcn_centro", func(): _barcelona("", "BARCELONA"))
+						var bc := _card("BARCELONA", Color("ffb347"), "bcn_centro", func():
+							_barcelona("", "BARCELONA")
+							if ui.game: EventosCiudad.cuando_este(ui.game))      # en Origins, la ciudad tiene su gente: turistas y sucesos
 						bc.foot = "CIUDAD ABIERTA"
 						bc.tooltip_text = "Barcelona · antes del templo",
 					func():
 						var rc := _card("RUINAS\nOLVIDADAS", KitUI.YEL, "ruinas", _ruins_cb())
 						rc.foot = RuinasRun.resumen()
 						rc.tooltip_text = "El Foro dormido",
+					func():
+						var ac := _card("ATLAS", KitUI.CYAN, "atlas", func(): Atlas.abre(ui.game))
+						ac.foot = "%d MUNDOS" % Universo.conocidos().size()
+						ac.tooltip_text = "Universo, diario y códice",
 				]
 			for k in range(page * PER_PAGE, mini((page + 1) * PER_PAGE, propias.size())):
 				propias[k].call()
@@ -254,7 +263,7 @@ func _ruins_cb() -> Callable:
 		if not await RuinasPaquete.traer(self):
 			ui.popup("No se han podido descargar las Ruinas. Revisa la conexión y vuelve a intentarlo.", KitUI.YEL)
 			return
-		RuinasRun.entrar(ui.game)
+		MiradorRun.entrar(ui.game)
 
 func _origins_cb(i: int) -> Callable:
 	return func():

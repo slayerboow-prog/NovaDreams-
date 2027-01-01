@@ -29,6 +29,13 @@ var _negro := 0.0
 var _gj: GestosCine           # la interpretación de quien juega
 var _gs: GestosCine           # y la de Sebas
 var _acto_j: Actuacion        # la actuación de cuerpo entero (capturas de actores) de quien juega; la de Sebas la lleva él
+const SALE := 1.1               # lo que tarda la cámara en volver a la del juego
+var _sale_t := -1.0             # volviendo a la cámara del juego (-1: no)
+var _sale_de := Transform3D.IDENTITY
+var _sale_fov := 50.0
+var _cerca := 1.0               # cuánto se ha tenido que acercar la cámara para que nada la tape (1: nada)
+var tapadas := 0                # fotogramas en que ha hecho falta
+var choque: Variant = null       # punto (del mundo) donde chocan el puño los dos (null: no)
 var _capt := false            # hay una captura puesta
 
 static func campo(mm: float) -> float:
@@ -162,8 +169,17 @@ func _sig() -> void:
 	_suelta_capturas()
 	_k += 1
 	_t = 0.0
+	_cerca = 1.0
 	_cov = {}
 	if _k >= _planos.size():
+		# la escena ha acabado: en vez de cortar, la cámara vuela hasta ponerse donde la del juego (salvo que el último plano pida corte)
+		var ultimo: Dictionary = _planos[_planos.size() - 1] if not _planos.is_empty() else {}
+		if _sale_t < 0.0 and not bool(ultimo.get("corte", false)) and _negro < 0.5 and run._cine and is_instance_valid(run.cine):
+			_sale_t = 0.0
+			_sale_de = run.cine.global_transform
+			_sale_fov = run.cine.fov
+			run.game.camera.snap()
+			return
 		_acaba(false)
 		return
 	rodadas[nombre] = _k + 1
@@ -193,6 +209,9 @@ func _vale(v: Variant) -> Array:
 func salta() -> void:
 	if not activa:
 		return
+	if _sale_t >= 0.0:                      # ya estaba acabando: se acaba
+		_acaba(false)
+		return
 	# lo que los planos que faltan iban a hacer, se hace; lo que iban a decir, se da por dicho
 	for i in range(_k + 1, _planos.size()):
 		var p: Dictionary = _planos[i]
@@ -210,6 +229,8 @@ func salta() -> void:
 
 func _acaba(cortada: bool) -> void:
 	activa = false
+	choque = null
+	_sale_t = -1.0
 	_fuera_actores()
 	Engine.time_scale = 1.0
 	_saltar.visible = false
@@ -230,12 +251,23 @@ func _acaba(cortada: bool) -> void:
 
 func tick(dt: float) -> void:
 	var real := dt / maxf(Engine.time_scale, 0.05)
-	_bandas = move_toward(_bandas, 1.0 if activa else 0.0, real * (2.4 if activa else 1.6))
+	_bandas = move_toward(_bandas, 1.0 if activa and _sale_t < 0.0 else 0.0, real * (2.4 if activa and _sale_t < 0.0 else 1.6))
 	_negro = move_toward(_negro, 0.0, real * 1.2)
 	queue_redraw()
 	if not activa:
 		return
 	_vida += real
+	if _sale_t >= 0.0:
+		# de la escena al juego, de un tirón: la cámara de cine va hasta donde espera la del juego y entonces se cambia
+		_sale_t += real
+		_saltar.visible = false
+		var u := smoothstep(0.0, 1.0, clampf(_sale_t / SALE, 0.0, 1.0))
+		var meta: Camera3D = run.game.camera.cam
+		run.cine.global_transform = _sale_de.interpolate_with(meta.global_transform, u)
+		run.cine.fov = lerpf(_sale_fov, meta.fov, u)
+		if _sale_t >= SALE:
+			_acaba(false)
+		return
 	_saltar.visible = _vida > 1.0
 	var p: Dictionary = _planos[_k]
 	_t += real
@@ -269,7 +301,11 @@ func tick(dt: float) -> void:
 		Engine.time_scale = float(p.lento)
 	if p.has("sigue"):
 		(p.sigue as Callable).call(u, real)
-	if _t >= dura and not (bool(p.get("espera", false)) and run.charla.hablando() and _t < dura + 45.0):
+	# un plano dura lo que dice, o hasta que pase algo (`hasta`: se pregunta cada fotograma; `tope`: por si no pasa nunca)
+	var cumplido := _t >= dura
+	if p.has("hasta"):
+		cumplido = bool((p.hasta as Callable).call()) or _t >= float(p.get("tope", 14.0))
+	if cumplido and not (bool(p.get("espera", false)) and run.charla.hablando() and _t < dura + 45.0):
 		if p.has("lento"):
 			Engine.time_scale = 1.0
 		if p.has("mando"):
@@ -338,7 +374,42 @@ func _cubre(p: Dictionary, real: float) -> void:
 	var e := smoothstep(0.0, 1.0, clampf(float(_cov.t) / 7.0, 0.0, 1.0))
 	_pon(((_cov.de as Array)[0] as Vector3).lerp((_cov.a as Array)[0], e), ((_cov.de as Array)[1] as Vector3).lerp((_cov.a as Array)[1], e), float(_cov.mm), 0.0, 0.012)
 
+## Nada entre la cámara y ellos. Si una pared, un murete o un trasto se cruza entre la cámara y a quien se está mirando,
+## la cámara se adelanta hasta pasarlo (de golpe: mejor un salto que un fotograma tapado) y luego vuelve despacio a su sitio.
+func _despeja(pos: Vector3, mira: Vector3) -> Vector3:
+	if not is_instance_valid(run.player) or not run.player.is_inside_tree():
+		return pos
+	# a quién se mira: al que esté más cerca del punto de mira (si el plano mira a otra cosa, lejos de los dos, no hay a quién tapar)
+	var quien := j() + Vector3.UP * 1.05
+	var lejos := quien.distance_to(mira)
+	if is_instance_valid(run.sebas) and is_instance_valid(run.sebas.cuerpo) and run.sebas.cuerpo.visible:
+		var cs := s() + Vector3.UP * 1.05
+		if cs.distance_to(mira) < lejos:
+			quien = cs
+			lejos = cs.distance_to(mira)
+	var tramo := pos - quien
+	var largo := tramo.length()
+	if lejos > 9.0 or largo < 1.0 or largo > 70.0:
+		_cerca = 1.0
+		return pos
+	var esp := run.player.get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(quien, pos, 1)
+	var fuera: Array[RID] = [run.player.get_rid()]
+	if is_instance_valid(run.sebas) and run.sebas.cuerpo is CollisionObject3D:
+		fuera.append((run.sebas.cuerpo as CollisionObject3D).get_rid())
+	q.exclude = fuera
+	var r := esp.intersect_ray(q)
+	var quiere := 1.0
+	if not r.is_empty():
+		quiere = clampf((quien.distance_to(r.position) - 0.35) / largo, minf(0.9 / largo, 1.0), 1.0)
+	_cerca = quiere if quiere < _cerca else move_toward(_cerca, quiere, 0.012)
+	if _cerca >= 0.999:
+		return pos
+	tapadas += 1
+	return quien + tramo * _cerca
+
 func _pon(pos: Vector3, mira: Vector3, mm: float, ladeo: float, mano: float) -> void:
+	pos = _despeja(pos, mira)
 	if mano > 0.0:
 		var t := _vida
 		pos += Vector3(sin(t * 1.7) + sin(t * 4.1) * 0.4, sin(t * 2.3 + 1.0) + sin(t * 5.2) * 0.35, sin(t * 1.3 + 2.0)) * mano
@@ -479,6 +550,19 @@ func _actua(quien: String, texto: String, miran: Variant, senala: String, gesto 
 		_gs.habla *= 0.55
 	_gj.senala = punto if senala == "j" and punto is Vector3 else null
 	_gs.senala = punto if senala == "s" and punto is Vector3 else null
+	# chocan el puño: cada uno lleva el de dentro (el del lado del otro) al mismo punto, entre los dos
+	_gj.toca = null
+	_gs.toca = null
+	if choque != null:
+		var sebas_a_la_derecha := (ps - pj).dot(fj.cross(Vector3.UP)) > 0.0
+		_gj.mano = 0 if sebas_a_la_derecha else 1
+		_gs.mano = 1 if (pj - ps).dot(fs.cross(Vector3.UP)) < 0.0 else 0
+		_gj.toca = choque
+		_gs.toca = choque
+		_gj.gira = _vuelta(pj, fj, ps) * 0.6
+		_gs.gira = _vuelta(ps, fs, pj) * 0.6
+		_gj.postura = ""
+		_gs.postura = ""
 	_caras(quien, texto, punto, cj, cs)
 
 ## Los ojos y la cara de cada uno: adónde miran y cómo reacciona quien escucha
@@ -490,10 +574,10 @@ func _caras(quien: String, texto: String, punto: Variant, cj: Vector3, cs: Vecto
 	if is_instance_valid(mj):
 		mj.sitio = punto if punto is Vector3 else cs
 		# quien escucha reacciona a lo que oye: cejas arriba con las preguntas, media sonrisa con las bromas, ceño con lo serio
-		mj.gesto_fijo = _reaccion(texto) if habla_s else null
+		mj.gesto_fijo = _reaccion(texto) if habla_s else (_emocion() if habla_j else null)
 	if is_instance_valid(ms):
 		ms.sitio = punto if punto is Vector3 else cj
-		ms.gesto_fijo = _reaccion(texto) if habla_j else null
+		ms.gesto_fijo = _reaccion(texto) if habla_j else (_emocion() if habla_s else null)
 
 func _reaccion(texto: String) -> Array:
 	if texto.contains("?"):
@@ -507,18 +591,24 @@ func _reaccion(texto: String) -> Array:
 ## La dirección de actores de las escenas escritas: por cada frase, [lo que hace quien la dice, lo que hace quien la oye].
 ## Se elige por lo que muestra de verdad cada captura (su ficha en el catálogo), no por su nombre.
 const ACTOS := {"s_demo": [
-	["senala_y_avisa", "espera"],            # «No te muevas. Mira al fondo.»: avisa y señala
-	["idle_talking", "idle_listening"],      # «Lo estoy mirando. Dime que es una montaña.»
-	["reject", "habla_escucha"],             # «Las montañas no tienen manos.»: las manos por delante, que no
-	["confused", "espera"],                  # «¿Está vivo?»: la mano a la cabeza, sin entender
-	["encoge_hombros", "idle_listening"],    # «No lo sé…»: se encoge de hombros, y luego explica
-	["idle_talking", "habla_escucha"],       # «Pues tu cuento mide trescientos metros.»
-	["habla_explica", "espera"],             # «Y lleva ahí desde antes de que hubiera nadie…»
-	["idle_talking", "espera"],              # «¿Tienes miedo?»
-	["habla_explica", "idle_listening"],     # «Mucho. Pero de pequeño…»: lo cuenta despacio
-	["idle_talking", "habla_escucha"],       # «Entonces vamos a verlo de cerca.»
-	["confused", "espera"],                  # «¿Así, sin plan?»
-	["encoge_hombros", "rie"]]}              # «El plan es no caernos.»: y el otro se ríe
+	["senala_y_avisa", "espera", "sorpresa"],          # «No te muevas. Mira al fondo.»: avisa, con los ojos muy abiertos
+	["idle_talking", "habla_escucha", "sorpresa"],     # «Lo estoy mirando. Dime que es una montaña.»
+	["reject", "habla_escucha", "serio"],              # «Las montañas no tienen manos.»: las manos por delante, que no
+	["confused", "espera", "duda"],                    # «¿Está vivo?»: la mano a la cabeza, sin entender
+	["encoge_hombros", "habla_escucha", "duda"],       # «No lo sé…»: se encoge de hombros, y luego explica
+	["idle_talking", "habla_escucha", "ironia"],       # «Pues tu cuento mide trescientos metros.»: media sonrisa
+	["habla_explica", "espera", "serio"],              # «Y lleva ahí desde antes de que hubiera nadie…»
+	["idle_talking", "espera", "ternura"],             # «¿Tienes miedo?»: lo pregunta bajito
+	["habla_explica", "habla_escucha", "emocion"],     # «Mucho. Pero de pequeño…»: lo cuenta despacio, tocado
+	["idle_talking", "habla_escucha", "decidido"],     # «Entonces vamos a verlo de cerca.»
+	["confused", "espera", "alegre"],                  # «¿Así, sin plan?»: se le escapa la risa
+	["encoge_hombros", "rie", "ironia"]]}              # «El plan es no caernos.»: y el otro se ríe
+
+## La cara de cada emoción al empezar la frase: [boca, sonrisa, cejas, ceño]. Dura un instante y luego deja hablar a la boca.
+const EMOCIONES := {
+	"sorpresa": [0.35, 0.0, 0.95, 0.0], "alegre": [0.12, 0.75, 0.35, 0.0], "serio": [0.0, -0.1, 0.0, 0.6], "duda": [0.0, 0.0, 0.6, 0.3],
+	"ironia": [0.0, 0.45, 0.55, 0.1], "ternura": [0.0, 0.3, 0.3, 0.0], "emocion": [0.05, 0.1, 0.45, 0.35], "decidido": [0.0, 0.15, 0.0, 0.45],
+	"pensativo": [0.0, 0.0, 0.2, 0.4]}
 
 ## Qué captura le toca a una frase que no tiene dirección escrita: según lo que dice
 func _elige(texto: String, gesto: String, antes: String) -> String:
@@ -556,12 +646,15 @@ func _capturas(quien: String, texto: String, gesto: String) -> void:
 	if hacia.length() < 0.3:
 		return
 	var escrita: Array = ACTOS.get(run.charla._id, [])
+	_cov["emo"] = gesto                       # la emoción de la frase: la del guion, o la de la dirección escrita
 	var k: int = run.charla._n
 	var dice := ""
 	var oye := ""
 	if k >= 0 and k < escrita.size():
 		dice = String(escrita[k][0])
 		oye = String(escrita[k][1])
+		if (escrita[k] as Array).size() > 2:
+			_cov.emo = String(escrita[k][2])
 	else:
 		dice = _elige(texto, gesto, String(_cov.cj) if habla_j else String(_cov.cs))
 		oye = ["idle_listening", "habla_escucha", "espera"][k % 3]
@@ -601,10 +694,10 @@ func _sigue_capturas(quien: String) -> void:
 		return
 	var habla_j := quien == "MÁXIMO" or quien == "TÚ"
 	if _acto_j != null and _acto_j.activa() and _acto_j.acabada():
-		_cov.cj = "idle_talking" if habla_j else "idle_listening"
+		_cov.cj = "idle_talking" if habla_j else "habla_escucha"
 		_acto_j.pon(String(_cov.cj))
 	if "acto" in run.sebas and run.sebas.acto != null and run.sebas.acto.activa() and run.sebas.acto.acabada():
-		_cov.cs = "idle_listening" if habla_j else "idle_talking"
+		_cov.cs = "habla_escucha" if habla_j else "idle_talking"
 		run.sebas.actua(String(_cov.cs))
 
 func _suelta_capturas() -> void:
@@ -615,3 +708,13 @@ func _suelta_capturas() -> void:
 		_acto_j.para()
 	if is_instance_valid(run.sebas) and "acto" in run.sebas and run.sebas.acto != null:
 		run.sebas.acto.para()
+
+## La emoción de quien habla, en la cara: al empezar la frase y otra vez hacia la mitad; el resto del tiempo, la boca habla
+func _emocion() -> Variant:
+	var e := String(_cov.get("emo", ""))
+	if not EMOCIONES.has(e):
+		return null
+	var t := float(_cov.get("lt", 0.0))
+	if t < 0.55 or (t > 2.6 and t < 3.0):
+		return EMOCIONES[e]
+	return null

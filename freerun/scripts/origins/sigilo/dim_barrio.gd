@@ -33,6 +33,13 @@ var _saq: Array = []
 var _r := RandomNumberGenerator.new()
 var viva: CiudadViva
 var _pint := 0
+var guardian: Luchador                   # el que guarda la reja: no se pasa sin vérselas con él
+var _duelo: CombateCine                  # el combate con él: una cinemática interactiva
+var duelo_ganado := false
+## El duelo se libra a lo largo del muro de la reja, en la franja despejada entre el muro y las cajas: así la cámara
+## (que va por el lado del muro) no tiene nada delante
+const PIE_DUELO := Vector3(0.65, -4.5, -178.1)         # el centro de esa franja: la pelea se mueve, y que tenga sitio a los cuatro lados
+const MIRA_DUELO := Vector3(-1, 0, 0)
 const PINTURAS := [Color(0.93, 0.86, 0.72), Color(0.90, 0.74, 0.58), Color(0.82, 0.80, 0.76), Color(0.94, 0.80, 0.66), Color(0.78, 0.74, 0.66), Color(0.92, 0.88, 0.80)]
 
 func levanta() -> void:
@@ -386,6 +393,8 @@ func en_refugio(p: Vector3) -> bool:
 func rehace() -> void:
 	_visto = 0.0
 	_oido = 0.0
+	if _duelo == null and not duelo_ganado and guardian != null and fase == 4:
+		guardian.planta(position + REJA + Vector3(0, 0, 0.9), Vector3(0, 0, 1))
 
 func marca() -> Variant:
 	return position + REJA + Vector3(0, 1.0, 0)
@@ -435,6 +444,8 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 	_bus.position = Vector3(clampf(bus_x, -90.0, 90.0), -4.5, -189.0)
 	_bus.visible = bus_x > -90.0 and bus_x < 62.0
 	var pe := run.pelicula
+	if run.abriendo:                        # el cartel del capítulo va delante
+		return
 	if not _abierta:
 		# apertura: el barrio desde arriba con los rayos buscando, lo que se dicen en la terraza, y la bajada que les espera
 		_abierta = true
@@ -469,14 +480,32 @@ func vive(dt: float, p: Vector3, run: SaltoRun) -> void:
 		run.charla.di("k_24", true)
 		run.hud.objective("LA CORNISA", "Tres vigilan la reja. Pasa por arriba solo cuando suene el autobús")
 		run.titulo.muestra("LA CORNISA")
-	elif fase == 4 and p.distance_to(REJA) < 2.6:
+		if guardian == null:                              # se trae ahora, con tiempo, y espera de pie junto a la reja
+			guardian = Luchador.crea(run.game, "saqueador")
+		guardian.planta(position + REJA + Vector3(0, 0, 0.9), Vector3(0, 0, 1))
+	elif fase == 4 and not duelo_ganado and _duelo == null and guardian != null and not pe.activa and not run.charla.hablando() and p.y < REJA.y + 0.6 and p.distance_to(REJA) < 3.6:
+		# al pie de la reja, el cuarto: un duelo. Si se pierde, se vuelve a intentar desde donde se bajó
+		run.charla.calla()
+		run.player.global_position = position + PIE_DUELO + Vector3(0, 0.05, 0)        # (el corte de presentación tapa el cambio de sitio)
+		run.player.velocity = Vector3.ZERO
+		guardian.planta(position + PIE_DUELO + MIRA_DUELO * 1.6, -MIRA_DUELO)
+		_duelo = CombateCine.empieza(run, guardian, {"vida": 110.0})
+		if _duelo == null:
+			return
+		_duelo.fin.connect(func(gana: bool) -> void:
+			_duelo = null
+			duelo_ganado = gana
+			if not gana:
+				guardian.planta(position + REJA + Vector3(0, 0, 0.9), Vector3(0, 0, 1))
+				run.caido())
+	elif fase == 4 and duelo_ganado:
 		fase = 5
 		run.hud.objective("DENTRO", "La reja de las alcantarillas")
 		run.son("a_salvo", ["chime", 0.9, 0.9])
 		# el último plano: la cámara sube desde la reja y deja el barrio con los rayos todavía buscando
 		var w := position + REJA
 		pe.rueda("m4_final", [pe.general(w + Vector3(3, 2.2, 5), w + Vector3(8, 16, 18), position + Vector3(0, 2, -120), 6.0, 14.0).merged({"son": "completado"})], func() -> void: run.termina())
-	if fase >= 5:
+	if fase >= 5 or _duelo != null:
 		return
 	# ¿os ve algún rayo?
 	var lit := false

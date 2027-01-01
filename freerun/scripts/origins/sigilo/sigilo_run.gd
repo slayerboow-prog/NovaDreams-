@@ -25,6 +25,9 @@ func _mundos() -> Array[String]:
 func _crea(_k: String) -> Dimension:
 	return DimBarrio.new()
 
+func _capitulo() -> Array:
+	return ["CAPÍTULO 3", "NO HAGAS RUIDO", "Esa misma noche. Ya no están solos."]
+
 func _primera() -> String:
 	return "k_20"
 

@@ -28,6 +28,16 @@ var _cielo: ShaderMaterial
 func levanta() -> void:
 	pass
 
+## Cruza el cielo una estrella fugaz (los cielos que la tienen), de una dirección a otra, en `dura` segundos
+func estrella_fugaz(de: Vector3, a: Vector3, dura := 1.3) -> void:
+	if _cielo == null:
+		return
+	_cielo.set_shader_parameter("fugaz_de", de.normalized())
+	_cielo.set_shader_parameter("fugaz_a", a.normalized())
+	var t := create_tween()
+	t.tween_method(func(x: float) -> void: _cielo.set_shader_parameter("fugaz", x), 0.001, 1.0, dura)
+	t.tween_callback(func() -> void: _cielo.set_shader_parameter("fugaz", -1.0))
+
 ## Cada fotograma, con el atleta ya dentro. `p` es su posición en las medidas de este mundo.
 func vive(_dt: float, _p: Vector3, _run: SaltoRun) -> void:
 	pass

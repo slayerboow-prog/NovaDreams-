@@ -24,7 +24,13 @@ var agua: RuinasAgua
 var tajo: TajoCanteros
 var pre: Precursores
 var rel: Reliquias
+var nyra: VidaPersona
+var cas: CascadaFuera
 ## Lugares con historia: se nombran la primera vez que se pisan. [centro, radio, nombre, lo que cuenta]
+## Nyra, en el campamento: el arco caído, la losa del camino y la fuente. [dónde se pone, qué mira, qué hace, segundos, cómo llega]
+const NYRA := [[Vector3(-101.7, 4.0, -22.0), Vector3(-99.6, 4.8, -23.4), "alcanza", 14.0, "walk_relaxed"],
+	[Vector3(-106.5, 4.0, -31.6), Vector3(-106.5, 4.0, -33.4), "idle_lantern", 11.0, "texting_walk"],
+	[Vector3(-102.7, 4.0, -32.9), Vector3(-102.0, 5.2, -35.0), "idle_foldarms", 9.0, "walk_relaxed"]]
 const LUGARES := [
 	[Vector3(29.5, 0, -7.5), 5.0, "LA GALERÍA DE LOS GUARDIANES", "Tres guardaban el agua del sur. Solo uno sigue en pie… y los carriles llevan a la losa."],
 	[Vector3(9.4, 0, -4.8), 3.0, "LA CLEPSIDRA", "Siete marcas, siete segundos. El agua medía cuánto quedaba abierta la cámara."],
@@ -168,6 +174,14 @@ func _levanta() -> void:
 	rel = Reliquias.new()
 	root.add_child(rel)
 	rel.montar(self)
+	cas = CascadaFuera.new()
+	root.add_child(cas)
+	cas.montar(self)
+	nyra = VidaPersona.nueva(self, "nyra", NYRA)
+	root.add_child(nyra)
+	var ver := RuinasVerde.new()
+	root.add_child(ver)
+	ver.montar()
 	Artefactos.aplica(player, true)
 	for p in [[Vector3(20, 3.6, -12.2), 300], [Vector3(32.4, 3.6, 0), 310]]:   # la luz entra en las cámaras cuando se abren
 		var l := OmniLight3D.new()
@@ -332,6 +346,7 @@ func tick(dt: float) -> void:
 		for q in RuinasExteriores.PUNTOS:
 			var c: Vector3 = q[1]
 			if cp[0] != c and Vector2(p.x - c.x, p.z - c.z).length() < 4.0 and absf(p.y - c.y) < 1.2:
+				Memoria.pisa("ruinas", q[0], c)
 				cp = [c, (q[2] as Vector3).normalized()]
 				hud.flash(q[0])
 				_objetivo()
@@ -355,19 +370,21 @@ func tick(dt: float) -> void:
 	var en_foro := Vector2(p.x - 20.0, p.z).length() < 19.0 and p.y > -0.5 and player.state == PlayerController.State.GROUND
 	if en_foro and (float(cp[0].x) < 0.0 or cp[0] == TajoCanteros.VUELTA):
 		cp = [Vector3(3.5, 0.1, 0), Vector3.RIGHT]
+		Memoria.pisa("ruinas", "EL FORO", Vector3(20.0, 0.0, 0.0))
 		_en_tajo(false)
 		_objetivo()
 		hud.flash("PUNTO DE CONTROL")
 		if _puente_roto:
 			cuenta("r_puente")
 		cuenta("r_foro")
-	game.ui.touch.usable = {"cadena": "TIRAR", "rueda": "GIRAR"}.get(mec.pz[mec.cerca_de_palanca()].get("estilo", ""), "ACCIONAR") if mec.cerca_de_palanca() >= 0 else rel.etiqueta()
+	game.ui.touch.usable = {"cadena": "TIRAR", "rueda": "GIRAR"}.get(mec.pz[mec.cerca_de_palanca()].get("estilo", ""), "ACCIONAR") if mec.cerca_de_palanca() >= 0 else (rel.etiqueta() + cas.etiqueta() + nyra.etiqueta())
 	if mec.cerca_de_palanca() >= 0:
 		hud.hint({"cadena": "AGARRAR: tira de la cadena", "rueda": "AGARRAR: gira la rueda"}.get(mec.pz[mec.cerca_de_palanca()].get("estilo", ""), "AGARRAR: echa la palanca"))
 	agua.clepsidra(float(mec.pz[311].get("queda", 0.0)))
 	for l: Array in LUGARES:
 		if not l[2] in _vistos and p.y > -0.5 and Vector2(p.x - l[0].x, p.z - l[0].z).length() < float(l[1]):
 			_vistos.append(l[2])
+			Memoria.pisa("ruinas", l[2], l[0])
 			hud.flash(l[2])
 			hud.hint(l[3])
 			if l[2] == "LA GALERÍA DE LOS GUARDIANES":

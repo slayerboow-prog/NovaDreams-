@@ -26,9 +26,12 @@ func _ready() -> void:
 		add_child(c2)
 		c2.current = true
 		c2.fov = 50
+		if a.has("paso"):
+			ap.empieza_en(int(a["paso"]), 1.0)
 		if a.has("video"):
-			for i in 420:
-				var u := float(i) / 419.0
+			var largo := int(a.get("largo", "840"))
+			for i in largo:
+				var u := float(i) / float(largo - 1)
 				var pc := Vector3(lerpf(-2.2, 2.2, 0.5 - 0.5 * cos(u * PI * 2.0)), 8.5 + sin(u * PI) * 1.0, lerpf(23.0, 15.0, u))
 				c2.look_at_from_position(pc, Vector3(pc.x * 0.6, 9.5, 0))
 				await get_tree().process_frame
@@ -37,7 +40,7 @@ func _ready() -> void:
 					get_viewport().get_texture().get_image().save_jpg(String(a.get("out", "user://")) + "/v_%04d.jpg" % (i / 2), 0.9)
 			get_tree().quit()
 			return
-		for k: Array in [["centro", Vector3(0, 9, 21)], ["izq", Vector3(-1.2, 9, 21)], ["dch", Vector3(1.2, 9, 21)], ["cerca", Vector3(0, 9, 14)]]:
+		for k: Array in [["centro", Vector3(0, 9, 26)], ["izq", Vector3(-3.0, 9, 26)], ["dch", Vector3(3.0, 9, 26)], ["cerca", Vector3(0, 9, 22)]]:
 			c2.look_at_from_position(k[1], Vector3((k[1] as Vector3).x, 9, 0))
 			for i in 30: await get_tree().process_frame
 			await RenderingServer.frame_post_draw

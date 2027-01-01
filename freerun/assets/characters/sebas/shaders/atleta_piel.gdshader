@@ -102,7 +102,8 @@ void fragment() {
 		une_ = ab_ * max(smoothstep(1.0, 0.985, COLOR.r), lab.w * humedo * (1.0 - smoothstep(0.0042, 0.0092, bj_)));      // de dentro a fuera sin canto: el cambio se reparte en varios milímetros y los surcos siguen
 		lab_c *= mix(1.0, lu_, lab.w * smoothstep(0.35, 0.95, COLOR.r));
 		ALBEDO = mix(ALBEDO, lab_c, mix(smoothstep(0.999, 0.975, COLOR.r) * ab_, une_, lab.w)); NORMAL = normalize(mix(NORMAL, normalize((VIEW_MATRIX * vec4(0.0, 0.25, 0.0, 0.0)).xyz + VIEW), 0.92 * lab.w * une_ * smoothstep(0.0215, 0.0165, lx_)));      // mira hacia dentro, pero la carne mojada recoge la luz de delante
-		ALBEDO = mix(ALBEDO, hondo, ab_ * max(max(mix(smoothstep(0.46, 0.24, COLOR.r), smoothstep(0.12, 0.03, COLOR.r), lab.w), rin), forro * smoothstep(0.014, 0.018, lx_)));
+		float ab2_ = max(smoothstep(0.30, 0.80, pomulo), suelta) * COLOR.a * smoothstep(0.020, 0.016, abs(lab.y - 1.7485));      // el forro de las comisuras también queda oscuro con la boca abierta sin sonreír
+		ALBEDO = mix(ALBEDO, hondo, max(ab_ * max(mix(smoothstep(0.46, 0.24, COLOR.r), smoothstep(0.12, 0.03, COLOR.r), lab.w), rin), ab2_ * forro * smoothstep(0.014, 0.018, lx_)));
 		float esc_ = ab_ * lab.w * smoothstep(1.7486, 1.7493, lab.y) * smoothstep(0.013, 0.016, lx_); ALBEDO = mix(ALBEDO, vec3(0.040, 0.012, 0.013), esc_);      // piel doblada dentro de la comisura: es fondo, no labio
 		float bajo_ = puesta.z - _cara_dientes(puesta.x); ALBEDO *= mix(vec3(1.0), vec3(0.42, 0.26, 0.27), ab_ * lab.w * smoothstep(1.0, 0.98, COLOR.r) * smoothstep(0.0012, -0.0004, bajo_));      // sombra fina que dejan los dientes en el labio
 	}

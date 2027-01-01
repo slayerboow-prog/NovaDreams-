@@ -14,8 +14,9 @@ uniform float capa = 0.0;            // 1: lleva revoco (K.r)
 uniform float vari = 0.3;            // diferencia de tono entre piezas
 uniform float bump = 1.0;
 uniform float suave = 0.0;           // rebaja el contraste de la foto
-uniform float cielo_e = 1.9;
+uniform float cielo_e = 2.5;
 uniform float agua_y = -999.0;
+uniform float verde = 0.0;           // cuánta hierba y musgo se ha comido la piedra
 uniform float fijo = 0.0;            // 1: piedra que se mueve; el dibujo va pegado a su sitio de origen
 uniform float grieta = 0.0;          // 0 sana, 1 a punto de partirse
 varying vec4 K;
@@ -65,6 +66,18 @@ void fragment() {
 	float mus = smoothstep(0.38, 0.62, K.a + (r3 - 0.5) * 0.45 + (r2 - 0.5) * 0.5 + clamp(wn.y, 0.0, 1.0) * 0.06);
 	c = mix(c, vec3(0.115, 0.15, 0.035) * (0.55 + 1.1 * r3), mus * 0.82);
 	rough = mix(rough, 1.0, mus);
+	if (verde > 0.0) {
+		float v = r1 * 0.55 + r2 * 0.30 + (r3 - 0.5) * 0.22 + clamp(wn.y, 0.0, 1.0) * 0.20 + (verde - 0.5) * 0.42;
+		if (verde > 0.95) {                  // el suelo: a claros, con tierra y hierba seca
+			float g1 = texture(ruido, wp.xz * 0.023 + 0.41).g;
+			v -= 0.30 * smoothstep(0.42, 0.62, g1) + 0.10;
+			c *= 1.25;
+		}
+		v = smoothstep(0.50, 0.68, v);
+		vec3 h = mix(vec3(0.125, 0.180, 0.040), vec3(0.290, 0.320, 0.100), r3 * 0.6 + r2 * 0.4);
+		h = mix(h, vec3(0.40, 0.35, 0.17), smoothstep(0.50, 0.75, texture(ruido, q * 0.047 + 0.2).b) * 0.55);
+		c = mix(c, h * (0.45 + 1.3 * lum), v * 0.88);
+	}
 	float moj = 1.0 - smoothstep(agua_y + 0.05, agua_y + 0.5 + r2 * 0.3, wp.y);
 	c *= mix(vec3(1.0), vec3(0.42, 0.45, 0.42), moj);
 	rough = mix(rough, 0.25, moj * 0.8);

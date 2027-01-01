@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/pelicula_bcn/sonido/saca_sfx_juego.gd" id="1"]
+
+[node name="SacaSfx" type="Node"]
+script = ExtResource("1")

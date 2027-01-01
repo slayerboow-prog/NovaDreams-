@@ -33,6 +33,7 @@ var _last_room := -1
 var _t := 0.0
 var _pre := Vector2i.ZERO                  # Precursores: los que se llevan y los que hay
 var _pre_t := 0.0
+var _toque: Button
 
 func attach(r: OriginsRun) -> void:
 	run = r
@@ -46,6 +47,13 @@ func attach(r: OriginsRun) -> void:
 	dialogo.ocupado = func() -> bool: return not _lines.is_empty() or (not _card.is_empty() and _card_t < 4.0) or _fade > 0.05
 	dialogo.quieto = func() -> bool: return not is_instance_valid(run.game) or run.game.in_menu
 	_layer.add_child(dialogo)
+	_toque = Button.new()                       # tocar el objetivo abre el Atlas
+	_toque.flat = true
+	_toque.focus_mode = Control.FOCUS_NONE
+	_toque.visible = false
+	for e: String in ["normal", "hover", "pressed", "focus"]: _toque.add_theme_stylebox_override(e, StyleBoxEmpty.new())
+	_toque.pressed.connect(func() -> void: Atlas.abre(run.game, "diario"))
+	_layer.add_child(_toque)
 
 func close() -> void:
 	_layer.queue_free()
@@ -120,6 +128,11 @@ func _process(dt: float) -> void:
 			c.v_offset = cos(_t * 73.0) * 0.05 * _shake
 	queue_redraw()
 
+func _unhandled_key_input(e: InputEvent) -> void:
+	if e.pressed and not e.echo and (e as InputEventKey).physical_keycode == KEY_N and is_instance_valid(run.game) and not run.game.in_menu and not run.game.paused:
+		get_viewport().set_input_as_handled()
+		Atlas.abre(run.game)
+
 func _s() -> float:
 	return clampf(size.y / 720.0, 0.55, 2.4)
 
@@ -139,6 +152,7 @@ func _draw() -> void:
 	var slide := 1.0 - pow(1.0 - clampf(_obj_t / 0.4, 0.0, 1.0), 3.0)
 	var r := Rect2(Vector2(x - (1.0 - slide) * 60.0 * s, 12 * s), Vector2(w, 58 * s))
 	_panel(r, slide)
+	_toque.position = r.position; _toque.size = r.size; _toque.visible = _fade < 0.5
 	H.rombo(self, r.position + Vector2(28, 29) * s, 15.0 * s, H.ORO, slide)
 	H.txt(self, r.position + Vector2(54, 23) * s, _title, int(16 * s), Color(H.ORO, slide), 0.08, 700, false)
 	H.txt(self, r.position + Vector2(54, 46) * s, _goal, fs, Color(H.BLANCO, slide), 0.0, 600, false)

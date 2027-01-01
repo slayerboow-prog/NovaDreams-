@@ -36,6 +36,7 @@ func _ready() -> void:
 			SaltoRun.fuerza = Array(x.trim_prefix("--entres=").split(","))
 	if SaltoRun.fuerza.is_empty():
 		SaltoRun.fuerza = ["entre", "puente"]
+	Prologo.sin_presentacion = true                  # la presentación tiene su prueba: tests/prologo
 	run = SaltoRun.entrar(game)
 	pl = game.player
 	var a := {}

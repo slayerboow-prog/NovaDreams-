@@ -43,9 +43,12 @@ var _mc := {}                            # el mando lo lleva una escena
 var _mc_antes := Callable()
 var _fl: ShaderMaterial
 var _capa: CanvasLayer
+var abriendo := false                   # se está rodando la presentación (prólogo o cartel de capítulo): la misión aún no empieza
+var prologo: Prologo
 var _antes := {}
 var _lado := 1.0
 var _fin_t := -1.0
+var _vuelve_t := -1.0                    # hecho el capítulo, lo que falta para volver a la ciudad (-1: no se vuelve)
 var _hecho := false
 
 func _init() -> void:
@@ -54,6 +57,10 @@ func _init() -> void:
 
 ## Lo propio de cada misión de la historia. Las demás heredan de esta (portales, cámara de cine, compañero, rótulos, puntos de
 ## control) y cambian solo esto: su registro, su nombre, su guion, sus mundos y cómo se despide.
+## Dónde se pone el primer mundo. Un mapa abierto con sus propias medidas (Barcelona) va en el origen
+func _base() -> Vector3:
+	return BASE
+
 func _reg() -> String:
 	return REG
 
@@ -82,7 +89,11 @@ func _premio() -> Vector2i:
 	return Vector2i(MONEDAS, PX)
 
 func _despedida() -> Array:
-	return ["OTRA VEZ EN CASA", "Sal al menú cuando quieras"]
+	return ["OTRA VEZ EN CASA", "Volviendo a la ciudad…"]
+
+## Si, hecho el capítulo, hay que volver a la ciudad (las misiones que ya ocurren en ella dicen que no)
+func _vuelve_a_la_ciudad() -> bool:
+	return true
 
 ## La misión ha llegado a su final (lo dice el mundo cuando no acaba en un portal)
 func termina() -> void:
@@ -150,14 +161,35 @@ static func empieza(g: Node, s: SaltoRun) -> SaltoRun:
 	s.cp = s._control(0)
 	s._go(s.cp)
 	s.hud.objective(s.act.titulo, s.act.meta)
-	s.titulo.muestra(s.act.titulo, s._nombre())
-	s.son("titulo", [], 0.8)
-	s.charla.di(s._primera())
+	var cap := s._capitulo()
+	if cap.is_empty() or Prologo.sin_presentacion:
+		s._abre_mision(true)
+	else:
+		s.prologo = Prologo.abre(s, cap, s._con_prologo())
 	var st := hecho_de(s._reg()).duplicate(true)
 	st.veces = int(st.get("veces", 0)) + 1
 	SaveData.records[s._reg()] = st
 	g._prewarm_shaders.call_deferred()
 	return s
+
+## El cartel con que se abre: [«CAPÍTULO 1», nombre, cuándo y dónde]. Vacío: sin cartel
+func _capitulo() -> Array:
+	return ["CAPÍTULO 2", "EL SALTO ENTRE UNIVERSOS", "Tres días después. El piso de Sebas."]
+
+## Si delante del cartel va la presentación entera de la historia
+func _con_prologo() -> bool:
+	return false
+
+## La misión echa a andar: su rótulo (si no lo ha puesto ya el cartel del capítulo) y lo primero que se dicen
+func _abre_mision(con_rotulo: bool) -> void:
+	if con_rotulo:
+		var cap := _capitulo()
+		if cap.is_empty():
+			titulo.muestra(act.titulo, _nombre())
+		else:
+			titulo.muestra(String(cap[0]), String(cap[1]))
+		son("titulo", [], 0.8)
+	charla.di(_primera())
 
 # ------------------------------------------------------------------ montar y quitar
 
@@ -197,7 +229,7 @@ func _levanta() -> void:
 	game.atmosphere.process_mode = Node.PROCESS_MODE_DISABLED
 	n = 0
 	act = dims[0]
-	act.position = BASE
+	act.position = _base()
 	root.add_child(act)
 	game.env.environment = act.env
 	act.pisado(true)
@@ -365,6 +397,15 @@ func _fall() -> void:
 func caido() -> void:
 	_fall()
 
+# ------------------------------------------------------------------ duelos dentro de la misión
+
+var duelo_ahora: Duelo
+
+## Un duelo en mitad de la misión, con el guion largo, lo que se lanza y Sebas peleando por su cuenta (ver DueloMision)
+func duelo(rival: Luchador, sitio: Vector3, mira: Vector3, guion: Array = DueloMision.GUION_LARGO, vidas := 4) -> Duelo:
+	duelo_ahora = DueloMision.lanza(self, rival, sitio, mira, guion, vidas)
+	return duelo_ahora
+
 func tiembla(f: float, tono := 1.0) -> void:
 	_sfx("quake", clampf(f, 0.2, 1.0), tono)
 	hud.shake(f)
@@ -393,7 +434,7 @@ func tick(dt: float) -> void:
 	if act == null or _busy:
 		return
 	lp = p - act.position
-	if player.state == PlayerController.State.GROUND:
+	if player.state == PlayerController.State.GROUND and not abriendo:      # en la presentación se rueda: no se guarda nada
 		for i in act.controles.size():
 			var c := _control(i)
 			var d: Vector3 = (c[0] as Vector3) - p
@@ -407,6 +448,12 @@ func tick(dt: float) -> void:
 		_fin_t += dt
 		if _fin_t > 2.0 and not charla.hablando() and not pelicula.activa:
 			_acaba()
+	elif _hecho and _vuelve_t >= 0.0 and not Prologo.sin_presentacion:
+		# capítulo hecho: tras el rótulo, de vuelta a la ciudad, libre, con el siguiente esperando
+		_vuelve_t += dt
+		if _vuelve_t > 7.5 and not charla.hablando() and not pelicula.activa:
+			_vuelve_t = -1.0
+			CapitulosCiudad.a_la_ciudad(game)
 
 func _mira_portal(p: Vector3) -> void:
 	if portal == null or portal.roto:
@@ -511,6 +558,8 @@ func _acaba() -> void:
 	titulo.muestra("COMPLETADO", _nombre(), "+%d MONEDAS · +%d XP" % [pr.x, pr.y] if primera else "", 5.5)
 	var dp := _despedida()
 	hud.objective(String(dp[0]), String(dp[1]))
+	if _vuelve_a_la_ciudad():
+		_vuelve_t = 0.0
 
 # ------------------------------------------------------------------ cámara de cine
 
@@ -633,7 +682,7 @@ func _mando_cine(i: InputIntent, _f: int) -> void:
 	i.jump_held = false
 	var fl := int(_mc.get("flick", 0))
 	if fl > 0 and player.state == PlayerController.State.AIR:
-		i.flick = Vector2(0, 1)
+		i.flick = _mc.get("flick_dir", Vector2(0, 1))        # hacia dónde gira: adelante (mortal), a un lado (lateral) o atrás
 		_mc["flick"] = fl - 1
 	var sa := int(_mc.get("salta", 0))
 	if sa > 0:
@@ -727,6 +776,13 @@ func _truco_en_el_aire(nombre: String, _info: Dictionary) -> void:
 func on_move(nombre: String, q: float, _info: Dictionary) -> void:
 	if act:
 		act.truco(nombre, q)
+
+## Lo que se lleva ganado en la misión (objetivos cumplidos, cosas encontradas): las misiones abiertas lo van sumando
+var cumplidos := 0
+var secretos := 0
+func registro(objetivos: int, hallados: int) -> void:
+	cumplidos += objetivos
+	secretos += hallados
 
 func goal() -> String:
 	return act.meta if act else ""

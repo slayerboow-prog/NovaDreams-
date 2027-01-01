@@ -15,6 +15,8 @@ var estados := {}
 var _antes := {}
 var _ahora := {}
 
+var _visto := 0.0
+
 func check(n: String, ok: bool, d := "") -> void:
 	print(("[OK]   " if ok else "[FAIL] ") + n + "  " + d)
 	if ok: bien += 1
@@ -25,6 +27,7 @@ func _ready() -> void:
 	game = load("res://scenes/main.tscn").instantiate()
 	add_child(game)
 	await get_tree().process_frame
+	Prologo.sin_presentacion = true                  # la presentación tiene su prueba: tests/prologo
 	run = SigiloRun.entrar(game)
 	pl = game.player
 	bz = run.act as DimBarrio
@@ -48,6 +51,7 @@ func _ready() -> void:
 	var f := 0
 	var cayo := 0
 	var fases := {}
+	var duelos := {}
 	while f < 60 * 420 and not run._hecho:
 		await get_tree().physics_frame
 		f += 1
@@ -65,10 +69,19 @@ func _ready() -> void:
 				get_viewport().get_texture().get_image().save_jpg("%s/%s_%05d.jpg" % [a.cine, run.pelicula.nombre, f], 0.88)
 		if graba:
 			if f > hasta: break
-			if f >= de - 6: RenderingServer.render_loop_enabled = true
-			if f >= de and f % 2 == 0:
+			if f >= de and f % 2 == 0:               # solo se dibuja el fotograma que se guarda (a cámara lenta, entre uno y otro pasan varios)
+				RenderingServer.render_loop_enabled = true
 				await RenderingServer.frame_post_draw
 				get_viewport().get_texture().get_image().save_jpg("%s/f_%05d.jpg" % [a.video, f / 2], 0.9)
+				RenderingServer.render_loop_enabled = false
+		# el combate de la reja (cinemática interactiva): el piloto pulsa el botón cuando aparece
+		if bz._duelo != null and is_instance_valid(bz._duelo):
+			duelos[bz._duelo.get_instance_id()] = true
+			_visto = _visto + get_physics_process_delta_time() / maxf(Engine.time_scale, 0.05) if bz._duelo.pide() != "" else 0.0
+			if _visto > 0.14:
+				bz._duelo.mando.inyecta("accion")
+				_visto = 0.0
+			continue
 		estados[PlayerController.STATE_NAMES[pl.state]] = true
 		if not fases.has(bz.fase):
 			fases[bz.fase] = f
@@ -83,6 +96,7 @@ func _ready() -> void:
 			print("  … %d s  (%.1f, %.1f, %.1f)  %s  veces %d  tramo %d  parada %d" % [f / 60, lp.x, lp.y, lp.z, PlayerController.STATE_NAMES[pl.state], run.falls, bz.fase, _i])
 	check("Baja por los patios y cruza el patio del rastreador", fases.has(2), str(fases.keys()))
 	check("Pasa los tejados y la cornisa", fases.has(4), str(fases.keys()))
+	check("Al pie de la reja hay un duelo con el que la guarda, y ganándolo se entra", bz.duelo_ganado and duelos.size() >= 1, "duelos: %d, ganado: %s" % [duelos.size(), bz.duelo_ganado])
 	check("Llega a la reja de las alcantarillas", bz.fase == 5, "tramo %d" % bz.fase)
 	check("La misión se da por completada y se guarda", run._hecho and bool(SaltoRun.hecho_de(SigiloRun.REG_S).get("done", false)), "%.0f s de juego" % (f / 60.0))
 	check("Con paciencia se pasa: pocas veces visto u oído", run.falls <= 6, "%d veces" % run.falls)

@@ -16,6 +16,7 @@ var grupos := {}          # vanos que caen: número -> cuerpo con sus mallas y s
 var _mat := {}
 var optimo := false       # trozos de CELDA metros con niveles de detalle automáticos
 const CELDA := 22.0
+const EXPO := 0.72
 
 func tex(f: String, mip := true) -> Texture2D:
 	if dir.begins_with("res://"):
@@ -90,12 +91,12 @@ func material(n: String) -> Material:
 		return _mat[n]
 	# nombre: textura, tinte, gris, variación, relieve
 	var D := {
-		"wall": ["brick", Vector3(1.2, 1.02, 0.79), 0.35, 0.0, 1.0], "rubble": ["rubble", Vector3(1.18, 0.95, 0.68), 0.2, 0.0, 1.2],
-		"trim": ["trim", Vector3(0.95, 0.88, 0.76), 0.4, 0.34, 0.8], "floor": ["trim", Vector3(0.95, 0.86, 0.72), 0.45, 0.42, 0.9],
+		"wall": ["brick", Vector3(1.17, 1.04, 0.86), 0.48, 0.0, 1.0], "rubble": ["rubble", Vector3(1.14, 0.97, 0.77), 0.40, 0.0, 1.2],
+		"trim": ["trim", Vector3(0.97, 0.92, 0.83), 0.58, 0.34, 0.8], "floor": ["trim", Vector3(0.97, 0.91, 0.80), 0.60, 0.42, 0.9],
 		"ground": ["ground", Vector3(1.25, 1.06, 0.8), 0.2, 0.0, 1.0], "roof": ["roof", Vector3(1.55, 1.15, 0.92), 0.15, 0.75, 0.5],
 		"under": ["roof", Vector3(0.5, 0.4, 0.35), 0.0, 0.0, 0.5], "wood": ["wood", Vector3(0.82, 0.70, 0.56), 0.35, 0.6, 1.0],
 		"blue": ["wood", Vector3(0.42, 1.0, 1.35), 0.75, 0.5, 1.0], "iron": ["wood", Vector3(0.22, 0.2, 0.2), 0.8, 0.0, 0.5],
-		"m_cliff": ["m_cliff", Vector3(1.75, 0.98, 0.62), 0.25, 0.0, 1.3], "m_vase": ["m_vase", Vector3(0.62, 0.42, 0.28), 0.3, 0.3, 1.0], "m_boulder": ["m_boulder", Vector3(1.1, 0.95, 0.78), 0.2, 0.0, 1.0],
+		"m_cliff": ["m_cliff", Vector3(1.34, 1.24, 1.08), 0.86, 0.0, 1.3], "m_vase": ["m_vase", Vector3(0.62, 0.42, 0.28), 0.3, 0.3, 1.0], "m_boulder": ["m_boulder", Vector3(1.12, 1.04, 0.92), 0.70, 0.0, 1.0],
 	}
 	var ruido := tex("ruido.png")
 	var m := ShaderMaterial.new()
@@ -123,6 +124,7 @@ func material(n: String) -> Material:
 		m.set_shader_parameter("ruido", ruido)
 		m.set_shader_parameter("agua_y", global_position.y + float(man.water))
 		m.set_shader_parameter("suave", {"trim": 0.45, "floor": 0.4, "roof": 0.15, "wall": 0.15}.get(n, 0.0))
+		m.set_shader_parameter("verde", {"m_cliff": 0.85, "ground": 1.0, "m_boulder": 0.55, "rubble": 0.45, "wall": 0.30, "trim": 0.22, "floor": 0.28, "roof": 0.35}.get(n, 0.0))
 		if n == "wall":
 			m.set_shader_parameter("capa", 1.0)
 			m.set_shader_parameter("tb", tex("plaster_c.jpg"))
@@ -425,40 +427,40 @@ func _colision() -> void:
 		cs.shape = cp
 		b.add_child(cs)
 
-## Cielo escaneado, sol y tono. La luz indirecta ya va horneada con este mismo cielo.
+## La isla entera alrededor, con el Templo al nordeste: pintada con este mismo sol (tools/isla), así que sus sombras casan con las de aquí.
+const TEMPLO := 0.8378                     # rumbo del Templo: radianes desde el norte (-Z) hacia el este
 func ambiente(e: Environment, sun: DirectionalLight3D) -> void:
 	var sky := Sky.new()
 	var pm := ShaderMaterial.new()
-	var s := Shader.new()
-	s.code = "shader_type sky;\nuniform sampler2D t : filter_linear, repeat_enable;\nuniform float g = 0.0;\nvoid sky() { vec2 u = SKY_COORDS; vec3 c = texture(t, vec2(u.x + g, min(u.y, 0.497))).rgb; c = min(c, vec3(6.0)); float h = 1.0 - smoothstep(0.0, 0.16, EYEDIR.y); c = pow(c, vec3(0.78)) * vec3(1.0, 1.12, 1.12); c = mix(c, vec3(dot(c, vec3(0.2, 0.7, 0.1))), 0.12); COLOR = mix(c, vec3(0.72, 0.78, 0.82), max(h * 0.5, 1.0 - smoothstep(-0.03, 0.03, EYEDIR.y))); }"
-	pm.shader = s
-	var im := (load(dir + "/tex/cielo.hdr") as Texture2D).get_image() if dir.begins_with("res://") else Image.load_from_file(dir + "/tex/cielo.exr") if FileAccess.file_exists(dir + "/tex/cielo.exr") else Image.load_from_file(dir + "/tex/cielo.hdr")
-	pm.set_shader_parameter("t", ImageTexture.create_from_image(im))
-	pm.set_shader_parameter("g", 0.5 - float(man.sky_az) / TAU - (0.5 + atan2(sun_dir.x, -sun_dir.z) / TAU))
+	pm.shader = load("res://shaders/mirador/cielo.gdshader")
+	pm.set_shader_parameter("frente", RuinasPaquete.trae("res://assets/ruinas/isla_frente.jpg"))
+	pm.set_shader_parameter("vuelta", RuinasPaquete.trae("res://assets/ruinas/isla_vuelta.jpg"))
+	pm.set_shader_parameter("aguas", RuinasPaquete.trae("res://assets/ruinas/isla_aguas.png"))
+	pm.set_shader_parameter("ruido", tex("ruido.png"))
+	pm.set_shader_parameter("campo", Vector4(deg_to_rad(-70), deg_to_rad(70), deg_to_rad(-10), deg_to_rad(46)))
+	pm.set_shader_parameter("giro", TEMPLO)
+	pm.set_shader_parameter("exposicion", EXPO)
+	pm.set_shader_parameter("calima", Vector4(0.72, 0.80, 0.90, 0.72))
 	sky.sky_material = pm
 	sky.radiance_size = Sky.RADIANCE_SIZE_128
+	sky.process_mode = Sky.PROCESS_MODE_QUALITY
 	e.background_mode = Environment.BG_SKY
 	e.sky = sky
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	e.ambient_light_sky_contribution = 1.0
-	# Luz contenida: la piedra al sol no se quema y las sombras pesan (relleno de cielo bajo también en
-	# piedra, hoja y tela: cielo_e, cielo y la EMISSION de cada shader)
-	e.ambient_light_energy = 0.75
+	e.ambient_light_energy = 0.85
 	e.background_energy_multiplier = 1.0
 	e.tonemap_mode = Environment.TONE_MAPPER_ACES
 	e.tonemap_white = 6.0
-	e.tonemap_exposure = 0.59
+	e.tonemap_exposure = EXPO
 	e.fog_enabled = true
-	e.fog_light_color = Color(0.72, 0.76, 0.78)
-	e.fog_density = 0.0022
-	e.fog_aerial_perspective = 0.3
+	e.fog_light_color = Color(0.70, 0.78, 0.88)
+	e.fog_density = 0.0030
+	e.fog_aerial_perspective = 0.0
 	e.fog_sky_affect = 0.0
 	e.glow_enabled = true
-	e.glow_intensity = 0.35
-	e.glow_hdr_threshold = 1.3
-	e.adjustment_enabled = true
-	e.adjustment_contrast = 1.03
-	e.adjustment_saturation = 0.93
+	e.glow_intensity = 0.25
+	e.glow_hdr_threshold = 1.5
 	sun.look_at_from_position(sun_dir * 50.0, Vector3.ZERO)
 	sun.light_color = Color(1.0, 0.89, 0.74)
 	sun.light_energy = 1.4

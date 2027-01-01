@@ -1,5 +1,5 @@
 """Añade (o rehace) en export_presets.cfg los paquetes de Barcelona: el común (texturas y piezas) para móvil y para PC, y uno por barrio, igual en los dos.
-uso: preajustes.py carpeta_de_freerun      (copia las opciones de «Ruinas movil» y «Ruinas PC»)"""
+uso: preajustes.py carpeta_de_freerun      (copia las opciones de «Ruinas tex movil» y «Ruinas tex PC»)"""
 import re, glob, sys
 B = sys.argv[1].rstrip('/')+'/'; p = B+'export_presets.cfg'; s = open(p).read(); A = B+'assets/barcelona/'
 SITIOS = (('forum', 'Forum'),)      # los demás barrios los empaqueta empaqueta.gd
@@ -23,7 +23,7 @@ for k, b in enumerate(pre):
     k0 = int(re.match(r'\[preset\.(\d+)\]', b).group(1)); out += b.replace('[preset.%d]' % k0, '[preset.%d]' % k).replace('[preset.%d.options]' % k0, '[preset.%d.options]' % k).strip('\n')+'\n\n'
 n = len(pre)
 for nom, forum, movil in NOM:
-    base = 'Ruinas movil' if movil else 'Ruinas PC'; a = [b for b in pre if 'name="%s"' % base in b][0]; k0 = int(re.match(r'\[preset\.(\d+)\]', a).group(1))
+    base = 'Ruinas tex movil' if movil else 'Ruinas tex PC'; a = [b for b in pre if 'name="%s"' % base in b][0]; k0 = int(re.match(r'\[preset\.(\d+)\]', a).group(1))
     a = a.replace('[preset.%d]' % k0, '[preset.%d]' % n).replace('[preset.%d.options]' % k0, '[preset.%d.options]' % n).replace('name="%s"' % base, 'name="%s"' % nom)
     L = lista(forum, movil); a = re.sub(r'(?m)^export_files=.*$', lambda m: 'export_files=PackedStringArray('+', '.join('"%s"' % x for x in L)+')', a)
     bl = isinstance(forum, tuple); b = 'assets/barcelona/'+('centro/' if bl else forum+'/' if forum else ''); a = re.sub(r'(?m)^include_filter=.*$', 'include_filter="%s"' % ('assets/barcelona/tapiados.json,assets/barcelona/bocas.json,assets/barcelona/botines.json' if forum is None else ','.join('res://'[6:]+x[len(B):].replace('_det.scn', '.bin') for x in BLO[forum[1]]) if bl else b+'gente.bin,'+b+'distrito.json.gz' if forum == 'centro' else b+'s_*.bin,'+b+'gente.bin,'+b+'distrito.json.gz'), a)

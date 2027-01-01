@@ -1,0 +1,36 @@
+# Materiales de la ropa de Nyra (sirven para mirar y para hornear). `borde` = metros hasta el borde de la pieza
+def tela(n,c1,c2,mug,trama=520.,rug=.88,man=.5,hilo=None,cenefa=None):
+    T=N(n); g=T.n('ShaderNodeNewGeometry'); P=g.outputs['Position']; a=T.ruido(P,7.,8.,.7); b=T.ruido(P,26.,7.,.66); s=T.n('ShaderNodeSeparateXYZ'); T.c(P,s.inputs[0]); bd=T.n('ShaderNodeAttribute',attribute_name='borde').outputs['Fac']; M=T.mat; pt=g.outputs['Pointiness']
+    mp=T.n('ShaderNodeMapping'); mp.inputs['Scale'].default_value=(1,1,.10); T.c(P,mp.inputs[0]); ve=T.ruido(mp.outputs[0],300.,5.,.6)      # hilos caídos, a lo largo
+    dg=M('ADD',s.outputs[0],s.outputs[1]); w1=M('SINE',M('MULTIPLY',dg,trama*3.1)); w2=M('SINE',M('MULTIPLY',s.outputs[2],trama*3.3)); tr=M('MULTIPLY',w1,w2)
+    c=T.mix(T.rampa(b,.35,.68),c1,c2); c=T.mix(M('MULTIPLY',T.rampa(ve,.46,.70),.32),c,tuple(x*1.35 for x in c2)); c=T.mix(M('MULTIPLY',T.rampa(ve,.50,.32),.38),c,tuple(x*.45 for x in c1)); c=T.mix(M('MULTIPLY',T.rampa(a,.48,.70),man),c,mug)
+    if hilo: h=T.ruido(P,64.,2.,.5); c=T.mix(M('MULTIPLY',T.rampa(M('ABSOLUTE',M('SUBTRACT',h,.5)),.022,.004),.45),c,hilo)
+    rel=M('MULTIPLY',ve,.5)
+    if cenefa:      # greca bordada junto al borde, con su pespunte a los dos lados
+        al=M('MULTIPLY',M('ADD',dg,M('MULTIPLY',s.outputs[2],1.0)),1.); zz=M('MULTIPLY',M('ABSOLUTE',M('SUBTRACT',M('FRACT',M('MULTIPLY',al,46.)),.5)),.014); ln=M('ABSOLUTE',M('SUBTRACT',bd,M('ADD',.0135,zz))); gre=M('SUBTRACT',1.,T.rampa(ln,.0006,.0016)); dos=M('MAXIMUM',M('SUBTRACT',1.,T.rampa(M('ABSOLUTE',M('SUBTRACT',bd,.0095)),.0004,.0012)),M('SUBTRACT',1.,T.rampa(M('ABSOLUTE',M('SUBTRACT',bd,.0255)),.0004,.0012)))
+        fon=M('MULTIPLY',T.rampa(bd,.0080,.0095),M('SUBTRACT',1.,T.rampa(bd,.0255,.0270))); c=T.mix(M('MULTIPLY',fon,.55),c,tuple(x*.55 for x in c1)); gg=M('MULTIPLY',M('MAXIMUM',gre,dos),T.rampa(b,.66,.44)); c=T.mix(M('MULTIPLY',gg,.85),c,cenefa); rel=M('ADD',rel,M('MULTIPLY',gg,.6))
+    pes=M('MULTIPLY',M('SUBTRACT',1.,T.rampa(M('ABSOLUTE',M('SUBTRACT',bd,.0052)),.0004,.0011)),T.rampa(M('SINE',M('MULTIPLY',M('ADD',dg,s.outputs[2]),900.)),-.2,.3)); c=T.mix(M('MULTIPLY',pes,.6),c,tuple(min(1,x*1.9+.02) for x in c2)); rel=M('ADD',rel,M('MULTIPLY',pes,.5))
+    gas=M('SUBTRACT',1.,T.rampa(M('ADD',bd,M('MULTIPLY',M('SUBTRACT',b,.5),.016)),.0,.0055)); c=T.mix(M('MULTIPLY',gas,.55),c,tuple(min(1,x*1.5+.02) for x in c2))      # filo gastado
+    c=T.mix(M('MULTIPLY',T.rampa(pt,.51,.56),.45),c,tuple(min(1,x*1.6+.015) for x in c2)); c=T.mix(M('MULTIPLY',M('SUBTRACT',1.,T.rampa(pt,.435,.495)),.75),c,tuple(x*.25 for x in c1))      # lomos claros y huecos sucios
+    bajo=M('SUBTRACT',1.,T.rampa(M('ADD',s.outputs[2],M('MULTIPLY',M('SUBTRACT',a,.5),.45)),.02,.36)); c=T.mix(M('MULTIPLY',bajo,.60),c,(.070,.050,.034))      # bajos con polvo del camino
+    c=T.mix(.10,c,T.mix(T.rampa(tr,-.6,.6),(.0,.0,.0),c)); piel(T,c,rug,M('ADD',M('MULTIPLY',tr,.10),M('ADD',M('MULTIPLY',b,.35),rel)),.45,.0011); return T.m
+def cuero(n,c1,c2,rug=.55,pes=0.,oro=0.,grano=260.):      # pes = metros del canto al pespunte; oro = restos de dorado en lo grabado
+    T=N(n); M=T.mat; g=T.n('ShaderNodeNewGeometry'); P=g.outputs['Position']; a=T.ruido(P,16.,8.,.7); b=T.ruido(P,160.,5.,.6); d=T.ruido(P,44.,8.,.72); q=T.n('ShaderNodeTexVoronoi',feature='DISTANCE_TO_EDGE'); q.inputs['Scale'].default_value=grano; T.c(P,q.inputs['Vector']); bd=T.n('ShaderNodeAttribute',attribute_name='borde').outputs['Fac']
+    c=T.mix(T.rampa(a,.32,.66),c1,c2); c=T.mix(M('MULTIPLY',T.rampa(d,.56,.72),.45),c,tuple(x*2.1+.01 for x in c2)); pt=g.outputs['Pointiness']; c=T.mix(M('MULTIPLY',T.rampa(M('ADD',pt,M('MULTIPLY',M('SUBTRACT',d,.5),.05)),.512,.560),.75),c,tuple(min(1,x*2.9+.02) for x in c2)); c=T.mix(M('MULTIPLY',M('SUBTRACT',1.,T.rampa(pt,.43,.495)),.85),c,tuple(x*.2 for x in c1)); rel=M('MULTIPLY',b,.35)
+    gas=M('SUBTRACT',1.,T.rampa(M('ADD',bd,M('MULTIPLY',M('SUBTRACT',d,.5),.010)),.0,.0032)); c=T.mix(M('MULTIPLY',gas,.6),c,tuple(min(1,x*3.2+.025) for x in c2))
+    if pes:
+        s=T.n('ShaderNodeSeparateXYZ'); T.c(P,s.inputs[0]); dg=M('ADD',M('ADD',s.outputs[0],M('MULTIPLY',s.outputs[1],.8)),s.outputs[2]); pu=M('MULTIPLY',M('SUBTRACT',1.,T.rampa(M('ABSOLUTE',M('SUBTRACT',bd,pes)),.0004,.0010)),T.rampa(M('SINE',M('MULTIPLY',dg,760.)),-.3,.1)); c=T.mix(M('MULTIPLY',pu,.85),c,(.30,.21,.11)); rel=M('ADD',rel,M('MULTIPLY',pu,.9))
+    if oro: li=M('ADD',M('SUBTRACT',1.,T.rampa(M('ABSOLUTE',M('SUBTRACT',bd,.034)),.0008,.0020)),M('SUBTRACT',1.,T.rampa(M('ABSOLUTE',M('SUBTRACT',bd,.046)),.0008,.0020)),cl=True); c=T.mix(M('MULTIPLY',M('MULTIPLY',li,T.rampa(d,.60,.44)),oro),c,(.34,.20,.075))
+    piel(T,c,M('ADD',rug-.13,M('MULTIPLY',a,.26)),M('ADD',M('MULTIPLY',T.rampa(q.outputs[0],.0,.12),.35),M('ADD',rel,M('MULTIPLY',d,.5))),.45,.0009); return T.m
+def metal(n,c,rug): T=N(n); g=T.n('ShaderNodeNewGeometry'); a=T.ruido(g.outputs['Position'],30.,8.,.7); k=T.mix(T.rampa(a,.4,.66),c,tuple(x*.35 for x in c)); b=piel(T,k,T.mat('ADD',rug,T.mat('MULTIPLY',a,.35)),a,.25,.001); b.inputs['Metallic'].default_value=.9; return T.m
+def luz_(n): T=N(n); piel(T,T.mix(0.,(.06,.30,.85),(0,0,0)),.2); return T.m
+TELAS=dict(lino=lambda:tela('lino',(.098,.102,.120),(.190,.190,.205),(.068,.070,.084)),falda=lambda:tela('falda',(.011,.015,.027),(.030,.041,.070),(.008,.009,.014),rug=.84,man=.22),pano=lambda:tela('pano',(.010,.013,.023),(.026,.034,.056),(.018,.014,.010),rug=.86,man=.22),pano_cl=lambda:tela('pano_cl',(.024,.019,.015),(.060,.046,.032),(.012,.010,.009)),
+ manga=lambda:cuero('manga',(.007,.010,.020),(.021,.030,.056),.56),ocre=lambda:tela('ocre',(.034,.020,.010),(.080,.049,.023),(.026,.017,.010),trama=430.),
+ cuero=lambda:cuero('cuero',(.020,.010,.006),(.062,.030,.014),pes=.0055),cuero2=lambda:cuero('cuero2',(.012,.008,.006),(.034,.020,.012),.60,pes=.004),cuero_az=lambda:cuero('cuero_az',(.009,.013,.026),(.028,.040,.072),.50,oro=.9),ribete=lambda:cuero('ribete',(.030,.016,.008),(.082,.046,.020),.62,pes=.0032),ribete2=lambda:cuero('ribete2',(.018,.013,.010),(.050,.034,.022),.62,pes=.0032),
+ laton=lambda:metal('laton',(.34,.22,.095),.36),placa=lambda:metal('placa',(.050,.066,.115),.40),luz=lambda:luz_('luz'),garra=lambda:cuero('garra',(.006,.006,.009),(.030,.028,.036),.30,grano=900.))
+def piel_brazo():
+    T=N('brazo'); g=T.n('ShaderNodeNewGeometry'); P=g.outputs['Position']; z=sep(T,T.n('ShaderNodeAttribute',attribute_name='zona').outputs['Color']); gr=T.ruido(P,30.,8.,.65); fi=T.ruido(P,170.,5.,.6); q=T.n('ShaderNodeTexVoronoi',feature='DISTANCE_TO_EDGE'); q.inputs['Scale'].default_value=150.; T.c(P,q.inputs['Vector'])
+    mm=T.rampa(T.mat('ADD',z[0],T.mat('MULTIPLY',T.mat('SUBTRACT',gr,.5),.5)),.36,.62); c=T.mix(mm,T.mix(T.rampa(gr,.35,.65),(.105,.12,.21),(.27,.28,.36)),T.mix(T.rampa(gr,.4,.65),(.007,.010,.026),(.020,.042,.125))); c=T.mix(T.mat('MULTIPLY',T.rampa(q.outputs[0],.05,.0),.3),c,(.05,.06,.11)); c=T.mix(T.mat('MULTIPLY',z[1],.55),c,(.20,.28,.44))
+    b=piel(T,c,T.mat('ADD',.36,T.mat('MULTIPLY',gr,.2)),T.mat('ADD',T.rampa(q.outputs[0],.0,.1),T.mat('MULTIPLY',fi,.4)),.5,.0012); return T.m
+def zona_brazo(v):
+    d=-v[:,2]; k=ss(.88,.95,v[:,2]); u=ss(.835,.78,v[:,2]); return np.stack([np.clip(.55*k+.75*u+.10,0,1),0*d,0*d,0*d+1],1)
