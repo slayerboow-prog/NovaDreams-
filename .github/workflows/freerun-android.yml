@@ -113,12 +113,13 @@ jobs:
           test -s export/web/index.wasm
           timeout 300 "$HOME/godot" --headless --export-pack "Web PC" export/web/index_pc.pck
           test -s export/web/index_pc.pck
-          timeout 300 "$HOME/godot" --headless --export-pack "Ruinas movil" export/web/ruinas_movil.pck
-          timeout 300 "$HOME/godot" --headless --export-pack "Ruinas PC" export/web/ruinas_pc.pck
-          test -s export/web/ruinas_movil.pck && test -s export/web/ruinas_pc.pck
-          timeout 300 "$HOME/godot" --headless --export-pack "VOR movil" export/web/vor_movil.pck
-          timeout 300 "$HOME/godot" --headless --export-pack "VOR PC" export/web/vor_pc.pck
-          test -s export/web/vor_movil.pck && test -s export/web/vor_pc.pck
+          # Ruinas: lo que vale para todos, una vez; las texturas, en el formato de cada aparato
+          for n in "comun:ruinas" "tex movil:ruinas_tex_movil" "tex PC:ruinas_tex_pc"; do
+            timeout 300 "$HOME/godot" --headless --export-pack "Ruinas ${n%%:*}" "export/web/${n##*:}.pck"
+            test -s "export/web/${n##*:}.pck"
+          done
+          timeout 300 "$HOME/godot" --headless --export-pack "VOR" export/web/vor.pck
+          test -s export/web/vor.pck
           timeout 300 "$HOME/godot" --headless --export-pack "Sebas movil" export/web/sebas_movil.pck
           timeout 300 "$HOME/godot" --headless --export-pack "Sebas PC" export/web/sebas_pc.pck
           # Barcelona: una parte común (móvil u ordenador) y el Fòrum

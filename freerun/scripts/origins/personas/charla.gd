@@ -148,7 +148,7 @@ func _process(dt: float) -> void:
 	t += dt
 	_plano_t += dt
 	_a = minf(_a + dt * 3.0, 1.0)
-	_baja = lerpf(_baja, 0.07 * opciones().size(), 1.0 - exp(-dt * 5.0))
+	_baja = lerpf(_baja, 0.045 * opciones().size(), 1.0 - exp(-dt * 5.0))
 	_enfoca()
 	if not _cam.current: _cam.make_current()
 	_ui.queue_redraw()

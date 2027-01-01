@@ -107,7 +107,7 @@ func _rows_for(i: int) -> Array:
 		4:                                   # zonas de prueba: no dan progreso ni tocan la historia
 			return [["button", "VOR — Cámara de manifestación", "", func():
 					Companero.suelta()
-					if await RuinasPaquete.traer_extra(ui, "vor", "VOR", "res://assets/vor/vor.glb"):
+					if await RuinasPaquete.traer_extra(ui, "vor", "VOR", "res://assets/vor/vor.glb", true):
 						VorPrueba.abrir(ui.game)
 					else:
 						ui.popup("No se ha podido descargar VOR: prueba otra vez con conexión", KitUI.YEL), "ENTRAR"],

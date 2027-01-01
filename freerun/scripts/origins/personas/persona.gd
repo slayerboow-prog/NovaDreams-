@@ -11,6 +11,7 @@ const APUNTA := {"upperarm_l": "lowerarm_l", "lowerarm_l": "hand_l", "thigh_l": 
 ## cómo lleva la cresta: [levantada, temblor, rapidez]
 const ANIMO := {"calma": [0.12, 0.01, 2.0], "atenta": [0.42, 0.015, 5.0], "alerta": [1.0, 0.05, 11.0], "miedo": [-0.55, 0.10, 8.0], "alegre": [0.66, 0.03, 4.0], "triste": [-0.35, 0.0, 1.2], "furia": [1.0, 0.12, 9.0]}
 const CUELLO := [["spine_03", 0.10], ["neck_01", 0.24], ["neck_02", 0.26], ["Head", 0.40]]
+const ERGUIDA := {"neck_01": 0.30, "Head": 0.40}
 const YAW := 1.15
 const ABRE := 0.06                          # brazos algo separados: lleva bolsas a los lados
 
@@ -58,7 +59,7 @@ static func _lee_atleta() -> void:
 func _ready() -> void:
 	_rg.seed = hash(quien)
 	_lee_atleta()
-	var m: Node3D = (load(DIR + "%s/%s.glb" % [quien, quien]) as PackedScene).instantiate()
+	var m: Node3D = (RuinasPaquete.trae(DIR + "%s/%s.glb" % [quien, quien]) as PackedScene).instantiate()
 	add_child(m)
 	sk = m.find_children("*", "Skeleton3D", true, false)[0]
 	_viste(m)
@@ -187,6 +188,8 @@ func _process(dt: float) -> void:
 	_guia.global_transform = Transform3D(sk.global_basis.scaled(Vector3.ONE * _k), sk.global_position)
 	act.aplica(_guia)
 	var inv := sk.global_transform.affine_inverse() * _guia.global_transform
+	for h: String in ["neck_02", "cintura", "espalda"]:      # los que no mueve el gesto vuelven a su sitio: si no, los giros se irían sumando
+		sk.set_bone_pose_rotation(_ojo[h], sk.get_bone_rest(_ojo[h]).basis.get_rotation_quaternion())
 	var hecho := {}
 	for q: Array in _copia:                # de padre a hijo: la orientación del gesto, en sus huesos
 		var i: int = q[0]
@@ -194,7 +197,11 @@ func _process(dt: float) -> void:
 		var p := sk.get_bone_parent(i)
 		var pb: Basis = hecho.get(p, sk.get_bone_global_pose(p).basis.orthonormalized())
 		hecho[i] = b
-		sk.set_bone_pose_rotation(i, (pb.inverse() * b).get_rotation_quaternion())
+		var suyo := (pb.inverse() * b).get_rotation_quaternion()
+		if ERGUIDA.has(sk.get_bone_name(i)):      # el cuello largo no se dobla como el nuestro: conserva su porte
+			suyo = sk.get_bone_rest(i).basis.get_rotation_quaternion().slerp(suyo, ERGUIDA[sk.get_bone_name(i)])
+			hecho[i] = pb * Basis(suyo)
+		sk.set_bone_pose_rotation(i, suyo)
 		if sk.get_bone_name(i) == "pelvis": sk.set_bone_pose_position(i, sk.get_bone_global_pose(p).affine_inverse() * (inv * _guia.get_bone_global_pose(q[1]).origin))
 	for l: Array in [["upperarm_l", 1.0], ["upperarm_r", -1.0]]: _gira(_ojo[l[0]], Basis(Vector3(0, 0, 1), ABRE * l[1]))
 	for l: Array in [["cintura", 0.85], ["espalda", 0.7]]:      # lo que cuelga, cuelga a plomo aunque la cadera o la espalda se inclinen
@@ -217,7 +224,7 @@ func _mirada(dt: float) -> void:
 		var d := sk.global_basis.orthonormalized().inverse() * (p - c)
 		var frente := sk.get_bone_global_pose(_ojo.spine_03).basis * (sk.get_bone_global_rest(_ojo.spine_03).basis.inverse() * Vector3(0, 0, 1))
 		var y := wrapf(atan2(d.x, d.z) - atan2(frente.x, frente.z), -PI, PI)
-		if absf(y) < 2.2: meta = Vector2(clampf(y, -YAW, YAW), clampf(atan2(d.y, Vector2(d.x, d.z).length()), -0.6, 0.5))
+		if absf(y) < 2.2: meta = Vector2(clampf(y, -YAW, YAW), clampf(atan2(d.y, Vector2(d.x, d.z).length()), -0.22, 0.45))
 	# un muelle sin rebote: la cabeza arranca y frena como una cabeza
 	var w := 6.0
 	_giro_v += ((meta - _giro) * w * w - _giro_v * 2.0 * w) * minf(dt, 0.033)
@@ -286,9 +293,9 @@ func _telas() -> void:
 	s.name = "Telas"
 	sk.add_child(s)
 	var cad := []
-	for n in "abcdefgh": cad.append(["falda_%s0" % n, "falda_%s3" % n, 1.6, 0.5, 0.2, 0.045])
-	cad.append(["delantal_0", "delantal_2", 1.2, 0.45, 0.35, 0.025])
-	for j in 6: cad.append(["capa_%d0" % j, "capa_%d3" % j, 0.9, 0.45, 0.35, 0.03])
+	for n in "abcdefgh": cad.append(["falda_%s0" % n, "falda_%s3" % n, 3.0, 0.3, 0.2, 0.045])
+	cad.append(["delantal_0", "delantal_2", 2.4, 0.3, 0.3, 0.025])
+	for j in 6: cad.append(["capa_%d0" % j, "capa_%d3" % j, 1.6, 0.3, 0.3, 0.03])
 	s.setting_count = cad.size()
 	for i in cad.size():
 		var q: Array = cad[i]
@@ -323,7 +330,7 @@ func _viste(m: Node) -> void:
 			x.set_surface_override_material(i, _material(n))
 
 func _tex(f: String) -> Texture2D:
-	return load(DIR + "%s/%s" % [quien, f])
+	return RuinasPaquete.trae(DIR + "%s/%s" % [quien, f])      # el fichero descargado se borra en cuanto la región está en pie
 
 func _material(n: String) -> Material:
 	if n in ["ojo", "luz"]:

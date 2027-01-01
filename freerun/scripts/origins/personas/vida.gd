@@ -128,6 +128,6 @@ func _oye(pl: PlayerController) -> void:
 	_visto = true
 	estado = "mira"
 	_t = 0.0
-	p.mira(pl, 1.5)
+	p.mira(pl, 1.68)
 	p.siente("alerta" if memoria().is_empty() or String(memoria().get("quien", "")) == "mentira" else "atenta")
 	p.haz("idle_listening", 0.6)
