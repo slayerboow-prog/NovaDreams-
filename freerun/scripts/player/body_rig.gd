@@ -1537,8 +1537,8 @@ func _capa_caida(st: int) -> void:
 		human.zanc_suelo = player.get_global_transform_interpolated().origin
 		human.zanc_rumbo = -global_basis.orthonormalized().z
 	human.braceo_sd = {"l": 1.0, "r": 1.0}
-	human.braceo_dobla = 0.0
-	human.braceo_abre = 0.0
+	human.braceo_abre = move_toward(human.braceo_abre, 0.0, dt / 0.30) if st == PlayerController.State.GROUND else 0.0      # tras el derrape el brazo de atrás se suelta poco a poco
+	if human.braceo_abre <= 0.0: human.braceo_dobla = 0.0
 	# braceo: en la salida lo marca cada despegue; corriendo, la propia zancada
 	var enc := st == PlayerController.State.GROUND and player.arrancada.activo and player.jump_load <= 0.0
 	human.sale_w = move_toward(human.sale_w, 1.0 if enc else 0.0, dt / (0.10 if enc else 0.25))
@@ -1556,8 +1556,8 @@ func _capa_caida(st: int) -> void:
 		human.braceo_w = maxf(sv, fue)
 		human.braceo = {de: sv, fu: -fue}
 		human.braceo_sd = {de: sv / maxf(human.braceo_w, 0.001), fu: 1.0}
-		human.braceo_abre = fue * (1.0 - smoothstep(pi.ts - 0.02, pi.ts + 0.14, pivota.tiempo(pi)))
-		human.braceo_dobla = PivotePose.carga(pi, pivota.tiempo(pi))
+		human.braceo_abre = fue      # y en el disparo: codo atrás junto a la cadera, nunca por encima de la espalda
+		human.braceo_dobla = PivotePose.carga(pi, minf(pivota.tiempo(pi), pi.ts))
 		human.braceo_su = lerpf(0.35, 0.75, sv)
 	elif zm > 0.0:
 		var q := clampf(1.18 * cos(TAU * (human.zanc_fase - ESPRINT_IZQ)), -1.0, 1.0)      # llega al extremo y lo aguanta: brazos separados casi toda la zancada

@@ -1934,8 +1934,9 @@ func _brazos_corre() -> void:
 				lp = (lp - tronco * lp.dot(tronco)).normalized()
 				var de3 := lp.cross(tronco) * (1.0 if sd == "l" else -1.0)
 				var k := smoothstep(0.0, 1.0, braceo_dobla)
-				var ua := (lp * 0.78 - tronco * 0.62 + de3 * 0.02).normalized().slerp((lp * 0.34 - tronco * 0.80 - de3 * 0.50).normalized(), k)
-				var fa := (de3 * 0.85 + lp * 0.42 + tronco * 0.10).normalized().slerp((de3 * 0.86 - tronco * 0.42 + lp * 0.05).normalized(), k)
+				var suelto := smoothstep(0.42, 0.56, braceo_su)      # en el disparo el brazo pasa por fuera de la camiseta, que va hinchada
+				var ua := (lp * 0.78 - tronco * 0.62 + de3 * 0.02).normalized().slerp((lp * lerpf(0.32, 0.72, suelto) - tronco * 0.90 - de3 * lerpf(lerpf(0.40, -0.05, smoothstep(0.35, 0.52, braceo_su)), 0.55, smoothstep(0.58, 0.75, braceo_su))).normalized(), k)
+				var fa := (de3 * 0.85 + lp * 0.42 + tronco * 0.10).normalized().slerp((de3 * 0.86 - tronco * 0.42 + lp * lerpf(0.05, 0.34, suelto)).normalized(), k)
 				u = u.normalized().slerp(ua, braceo_abre)
 				f = f.normalized().slerp(fa, braceo_abre)
 		else:

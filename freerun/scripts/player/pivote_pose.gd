@@ -98,7 +98,7 @@ func _derrapa(p: Pivote, o: Dictionary, t: float) -> Array:
 	var sg := {"l": -1.0, "r": 1.0}
 	var tira := smoothstep(p.ts, p.ts + 0.12, t) * (1.0 - 0.12 * smoothstep(p.ts + 0.28, p.dur, t))        # el disparo: tronco tendido hacia delante
 	o.pelvis = Vector3(-0.10 - 0.50 * b - 0.24 * c - 0.68 * tira, 0, sg[de] * -0.24 * a)
-	o.spine = Vector3(-0.08 - 0.30 * b - 0.50 * c - 0.32 * tira, giro + sg[fu] * (0.56 * a + 0.40 * c), sg[de] * (-0.24 * a - 0.12 * c))
+	o.spine = Vector3(-0.08 - 0.30 * b - 0.66 * c - 0.26 * tira, giro + sg[fu] * (0.56 * a + 0.40 * c), sg[de] * (-0.24 * a - 0.12 * c))
 	o.neck = Vector3(0.06 + 0.42 * b + 0.54 * c + 0.78 * tira, cab - sg[fu] * (0.46 * a + 0.34 * c), 0)      # la cabeza arriba, mirando a donde va
 	# la mano de dentro baja al suelo con el codo blando y, al salir, sube a la frente mientras la otra tira atrás
 	var mano := smoothstep(p.tb * 0.12, p.tb * 0.42, t) * (1.0 - smoothstep(p.ts, p.ts + 0.16, t)) * p.hondo
@@ -118,7 +118,7 @@ func _derrapa(p: Pivote, o: Dictionary, t: float) -> Array:
 	var fr := smoothstep(0.0, 0.11, t) * (1.0 - smoothstep(p.tb * 0.70, p.tb, t)) * h
 	var hacia := Basis(Vector3.UP, -ca) * Vector3.BACK      # (en el marco del cuerpo: contra la marcha)
 	var til := Basis(Vector3.UP.cross(hacia).normalized(), 0.44 * fr)
-	return [0.485 * b + lerpf(0.16, -0.25, smoothstep(0.35, 0.8, p.hondo)) * c * smoothstep(p.tb * 0.62, p.ts, t) + 0.03 * tira * h + 0.07 * sale + SALE_BAJO * h * smoothstep(p.ts + 0.02, p.ts + 0.18, t), til]      # al cargar la cadera sube, como en unos tacos; más baja, la rodilla de atrás topa con el suelo y todo el cuerpo (pies incluidos) sube 14 cm
+	return [0.485 * b + lerpf(0.16, -0.19, smoothstep(0.35, 0.8, p.hondo)) * c * smoothstep(p.tb * 0.62, p.ts, t) + 0.03 * tira * h + 0.07 * sale + SALE_BAJO * h * smoothstep(p.ts + 0.02, p.ts + 0.18, t), til]      # al cargar la cadera sube, como en unos tacos; más baja, la rodilla de atrás topa con el suelo y todo el cuerpo (pies incluidos) sube 14 cm
 
 ## Altura del suelo de verdad bajo un punto (rampas, bordillos); si ahí no hay suelo cercano, la del cuerpo
 func _suelo(rig: BodyRig, q: Vector3, tope: float) -> float:

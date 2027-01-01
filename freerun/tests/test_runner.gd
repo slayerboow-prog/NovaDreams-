@@ -222,6 +222,7 @@ func _run_all() -> void:
 	await t_candado()
 	await t_kong_recepcion()
 	await t_rodillas()
+	await t_vuelta_inercia()
 	await t_rodar_pisa()
 	await t_giro_camara()
 	t_cara_musculos()
@@ -5909,6 +5910,37 @@ func t_rodillas() -> void:
 			if g < st.peor: st.peor = g; st.f = f, 190)
 	check("Rodillas: nunca doblan al revés al salir, correr y dar la media vuelta (la peor, %.0f° en el fotograma %d)" % [st.peor, st.f], st.giro and st.peor > -5.0, "")
 	check("Salida desde parado: empujón por encima de la carrera (%.1f m/s)" % st.dash, st.dash > player.t.sprint_speed * 1.05 and st.dash < 8.5, "")
+
+## Media vuelta corriendo: gira mientras la inercia se lo sigue llevando hacia donde iba, y el brazo de fuera no pasa de lo que da un
+## hombro hacia atrás ni se estira.
+func t_vuelta_inercia() -> void:
+	await place(Vector3(-35, 0.1, 35), Vector3.FORWARD)
+	var sk: Skeleton3D = game.rig.human.skeleton
+	var o := func(b: String) -> Vector3: return sk.get_bone_global_pose(sk.find_bone(b)).origin
+	var st := {"giro": false, "atras": -90.0, "codo": 180.0, "v": 0.0, "resto": 0.0, "ant": Vector3.ZERO}
+	await run(func(i, f):
+		i.move = Vector2(0, 1 if f < 85 else -1); i.sprint = true
+		player.camera_yaw = 0.0
+		var pi := player.pivote
+		if not pi.activo or not pi.derrape: return
+		st.giro = true
+		if player.facing.angle_to(pi.d1) < 0.5 and pi.t < pi.ts:      # ya mira a la salida y el cuerpo aún se va
+			if st.v == 0.0: st.v = player.velocity.dot(pi.d0)
+			else: st.resto += (player.global_position - (st.ant as Vector3)).dot(pi.d0)
+		st.ant = player.global_position
+		if pi.t < 0.12: return
+		var z := "r" if pi.lado > 0.0 else "l"
+		var arr: Vector3 = (o.call("neck_01") - o.call("spine_01")).normalized()
+		var lat: Vector3 = (o.call("upperarm_r") - o.call("upperarm_l")).normalized()
+		lat = (lat - arr * lat.dot(arr)).normalized()
+		var s3 := sk.find_bone("spine_03")
+		var del := arr.cross(lat)
+		if del.dot(sk.get_bone_global_pose(s3).basis * (sk.get_bone_global_rest(s3).basis.inverse() * Vector3.BACK)) < 0.0: del = -del
+		var br: Vector3 = (o.call("lowerarm_" + z) - o.call("upperarm_" + z)).normalized()
+		st.atras = maxf(st.atras, rad_to_deg(asin(clampf(-br.dot(del), -1.0, 1.0))))
+		st.codo = minf(st.codo, rad_to_deg(br.angle_to(o.call("hand_" + z) - o.call("lowerarm_" + z)))), 190)
+	check("Media vuelta: gira con la inercia (ya de espaldas a la marcha a %.1f m/s, y resbala %.2f m más)" % [st.v, st.resto], st.giro and st.v > 3.0 and st.resto > 0.5, "")
+	check("Media vuelta: el brazo de fuera no se descoloca (%.0f° hacia atrás, codo a %.0f° o más)" % [st.atras, st.codo], st.giro and st.atras < 40.0 and st.codo > 40.0, "")
 
 ## Mortal desde altura: llega rodando, las zapatillas que se ven pisan el suelo desde el primer instante, no se hunden y no
 ## despegan al levantarse.
