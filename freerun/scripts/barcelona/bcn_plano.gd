@@ -27,7 +27,7 @@ func _ready() -> void:
 	_c.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_c)
 	_c.draw.connect(_pinta)
-	for b: String in BcnTapiados.BARRIOS:
+	for b: String in BcnBocas.destinos(_aqui):
 		var bt := _boton()
 		bt.disabled = b == _aqui
 		bt.set_meta("barrio", b)
@@ -81,7 +81,7 @@ func _coloca() -> void:
 func _pinta() -> void:
 	var s := _c.size
 	_c.draw_rect(Rect2(Vector2.ZERO, s), Color(KitUI.INK, 0.90))
-	KitUI.titulo(_c, Vector2(maxf(s.x * 0.045, 24.0), s.y * 0.045), "BARCELONA\nELIGE BARRIO", int(s.y * 0.075), s.x * 0.6)
+	KitUI.titulo(_c, Vector2(maxf(s.x * 0.045, 24.0), s.y * 0.045), BcnBocas.ciudad(_aqui) + "\nELIGE BARRIO", int(s.y * 0.075), s.x * 0.6)
 	var n := _botones.size() - 1
 	var fila := ceili(n / 2.0)
 	for f in 2:                                # la línea del metro que une cada fila
@@ -104,7 +104,7 @@ func _tarjeta(b: Button) -> void:
 		var r := s / k
 		b.draw_texture_rect_region(f, Rect2(Vector2.ZERO, s), Rect2((ts - r) * 0.5, r), Color(1, 1, 1) if not b.disabled else Color(0.38, 0.40, 0.45))
 	b.draw_rect(Rect2(0, s.y * 0.76, s.x, s.y * 0.24), Color(KitUI.INK, 0.82))
-	var nom := String(BcnBocas.NOMBRES[b.get_meta("barrio")]).to_upper()
+	var nom := BcnBocas.nombre(b.get_meta("barrio")).to_upper()
 	var fs := int(s.y * 0.085)
 	while fs > 9 and KitUI.tw(nom, fs) > s.x - 12.0:
 		fs -= 1

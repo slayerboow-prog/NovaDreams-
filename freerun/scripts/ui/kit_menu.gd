@@ -334,7 +334,7 @@ func _barcelona(barrio: String, titulo: String) -> void:
 		return
 	barrio = BcnRun.entero(barrio)
 	if not await BcnRun.trae(ui, barrio, titulo):
-		ui.popup("Barcelona no está disponible en este dispositivo o no se ha podido descargar. Revisa la conexión y vuelve a intentarlo.", KitUI.YEL)
+		ui.popup(BcnBocas.ciudad(barrio).capitalize() + " no está disponible en este dispositivo o no se ha podido descargar. Revisa la conexión y vuelve a intentarlo.", KitUI.YEL)
 		return
 	var r := await BcnCarga.entra(ui.game, barrio, titulo, _thumb("bcn_" + barrio))
 	if r and r.bocas:

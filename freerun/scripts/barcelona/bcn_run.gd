@@ -156,7 +156,7 @@ static func trae(ui: Node, donde: String, titulo: String) -> bool:
 static func suelta_paquetes(menos := "-") -> void:
 	if not OS.has_feature("web"):
 		return
-	for z: String in BcnBocas.NOMBRES:
+	for z: String in BcnBocas.NOMBRES.keys() + BcnBocas.TORREVIEJA.keys():
 		var f := "/tmp/%s.pck" % _fichero(z)
 		if z != menos and FileAccess.file_exists(f):
 			DirAccess.remove_absolute(f)
@@ -171,9 +171,9 @@ static func viajar(g: Node, donde: String, tipo: String) -> void:
 
 ## Desde una boca de metro a cualquier barrio: se aparece delante de la boca de allí. Si no se puede descargar, se vuelve a la de aquí
 static func viajar_a(g: Node, donde: String) -> void:
-	var nom: String = BcnBocas.NOMBRES[donde]
+	var nom: String = BcnBocas.nombre(donde)
 	g.router.enabled = false                   # mientras se descarga, el atleta no se va
-	var ok: bool = await trae(g.ui, donde, "BARCELONA · " + nom.to_upper())
+	var ok: bool = await trae(g.ui, donde, BcnBocas.ciudad(donde) + " · " + nom.to_upper())
 	g.router.enabled = true
 	if not ok:
 		g.ui.popup("No se ha podido llegar a %s. Revisa la conexión y vuelve a intentarlo." % nom, KitUI.YEL)
@@ -181,7 +181,7 @@ static func viajar_a(g: Node, donde: String) -> void:
 		if r and r.bocas:
 			r.bocas.fuera(0)
 		return
-	await BcnCarga.entra(g, donde, "BARCELONA · " + nom.to_upper(), BcnBocas.foto(donde), func(c: BcnRun): c.bocas.fuera(0))
+	await BcnCarga.entra(g, donde, BcnBocas.ciudad(donde) + " · " + nom.to_upper(), BcnBocas.foto(donde), func(c: BcnRun): c.bocas.fuera(0))
 
 func _levanta() -> void:
 	root = Node3D.new()
