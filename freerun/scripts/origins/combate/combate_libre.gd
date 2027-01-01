@@ -513,6 +513,9 @@ func _process(dt: float) -> void:
 		(b[0] as MeshInstance3D).visible = float(b[2]) < 1.0
 	if estado == "libre":                                    # las manos, libres para trepar; y si no peleas, se deshace sola
 		if not game.player.state in [PlayerController.State.GROUND, PlayerController.State.AIR] or _sin > 4.0: espada.guarda()
+		elif espada.meta > 0.5 and _sin > 0.25:                # y si la hoja va a atravesar una pared, tampoco se queda fuera
+			var w := game.player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(_pos() + Vector3.UP * 1.0, espada.punta, 1, [game.player.get_rid()])) as Dictionary
+			if not w.is_empty() and absf((w.normal as Vector3).y) < 0.5: espada.guarda()
 	_cola_t -= dt; _contra = maxf(_contra - real, 0.0)
 	botones.contra = clampf(_contra / 0.4, 0.0, 1.0) if estado != "finta" else 0.0
 	match estado:
@@ -731,6 +734,7 @@ func _vive(e: Enemigo, dt: float) -> void:
 				_anda(e, "run_anime" if d > 2.6 else "walk_large", 1.0 if d > 2.6 else 1.9)
 				_encara(e, dt, 10.0)
 				if e.t > 3.5: _acecha(e)
+			elif a._mez < 0.9 and e.t < 4.0: _encara(e, dt, 10.0)      # a media mezcla de la zancada no se corta: daría un tirón
 			else:
 				_pone(e, "ataca")
 				_ataca = e

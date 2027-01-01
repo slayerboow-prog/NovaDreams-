@@ -52,6 +52,7 @@ func _paso() -> void:
 				if k == "yo" and (c._id == "entrada" or c.estado == "finta"): d *= 0.55      # lanzarse es lanzarse
 				if k == "yo" and c._id == "picado": d *= 0.7      # y caer en picado, caer
 				if k != "yo" and c.ellos[int(k.substr(1))].estado in ["muerto", "tumbado", "aire"]: d *= 0.8      # despedidos por un remate
+				if d > 0.25 and OS.has_environment("LOG"): print("TIRON %s f%d %.2f %s" % [k, _n, d, "" if k == "yo" else c.ellos[int(k.substr(1))].estado + " " + c.ellos[int(k.substr(1))].l.acto.id + " t%.2f" % c.ellos[int(k.substr(1))].l.acto.t])
 				if d > _peor:
 					_peor = d; _peor_tx = "%s f%d %s/%s" % [k, _n, c.estado, c._id] + ("" if k == "yo" else " " + c.ellos[int(k.substr(1))].estado)
 		_antes = ps
@@ -218,7 +219,17 @@ func _ready() -> void:
 	check("Nadie da tirones: lo más que se mueve una cadera en un fotograma es %.2f m" % _peor, _peor < 0.34, _peor_tx)
 	check("Al acabar vuelve todo: mando, tiempo, sin combate ni espada", game.router.scripted == Callable(self, "_mando") and Engine.time_scale == 1.0 and CombateLibre.activo == null and game.get_node_or_null("Espada") == null)
 	var p0 := pl.global_position
-	_mueve = Vector2(0, 1); await espera(1.0); _mueve = Vector2.ZERO
+	# hacia donde haya sitio: la pelea acaba en cualquier parte, a veces de cara a una pared
+	var sp := pl.get_world_3d().direct_space_state; var mejor := Vector3.FORWARD; var ml := -1.0
+	for q in 16:
+		var d := Vector3.FORWARD.rotated(Vector3.UP, TAU * q / 16.0)
+		var h := sp.intersect_ray(PhysicsRayQueryParameters3D.create(p0 + Vector3.UP * 0.6, p0 + Vector3.UP * 0.6 + d * 14.0, 1, [pl.get_rid()]))
+		var l := 14.0 if h.is_empty() else (p0 + Vector3.UP * 0.6).distance_to(h.position)
+		if l > ml: ml = l; mejor = d
+	var de_cara := sp.intersect_ray(PhysicsRayQueryParameters3D.create(p0 + Vector3.UP * 0.6, p0 + Vector3.UP * 0.6 + Vector3(-sin(pl.camera_yaw), 0, -cos(pl.camera_yaw)) * 2.0, 1, [pl.get_rid()]))
+	print("de cara a la cámara había pared: ", not de_cara.is_empty(), " · estado ", pl.state)
+	for q in 60: _hacia(p0 + mejor * 12.0); await _paso()
+	_mueve = Vector2.ZERO
 	check("Y se vuelve a correr", pl.global_position.distance_to(p0) > 2.0, "%.1f m" % pl.global_position.distance_to(p0))
 	game.router.scripted = antes
 	print("golpes ", golpes, " · esquivas ", esq, " · fotogramas ", _n)
