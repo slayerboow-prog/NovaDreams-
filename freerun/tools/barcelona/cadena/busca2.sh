@@ -1,0 +1,2 @@
+S=/tmp/claude-0/s/230363906054/scratchpad; cd $S/copia/freerun; G=$(ls ../../godot/Godot*x86_64); b(){ timeout 900 $G --path . --headless --fixed-fps 60 --audio-driver Dummy res://tools/barcelona/$1.tscn -- --lugar=$2 --out=$S/$3_$2.json $4 $5 > $S/$3_$2.log 2>&1; }
+for z in $@; do rm -f $S/{boca,tap,to}_$z.json; b busca_tapiados $z boca --bocas & b busca_tapiados $z tap & b busca_tapiados $z to --abierto & wait; done; date > $S/busca2_fin

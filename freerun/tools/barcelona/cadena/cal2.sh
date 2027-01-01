@@ -1,0 +1,1 @@
+S=/tmp/claude-0/s/230363906054/scratchpad; cd $S/copia/freerun; for z in "$@"; do until [ -f $S/${z}g/listo ]; do sleep 5; done; [ $z = mj ] || $S/v/bin/python $S/py/mete_bot.py $z; GODOT=$(ls $S/godot/Godot*x86_64) TRABAJO=$S/ $S/v/bin/python /home/user/NovaDreams-/freerun/tools/barcelona/calidad.py $z > $S/cal_$z.txt 2>&1; done

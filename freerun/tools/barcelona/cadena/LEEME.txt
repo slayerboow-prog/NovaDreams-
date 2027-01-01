@@ -1,0 +1,2 @@
+Cadena de trabajo con la que se construyen los mapas de la costa, tal como se usa (rutas de la máquina de trabajo incluidas).
+trio.sh zona: de los datos al juego. final2.sh zona...: repaso y control. datos_costa.sh: baja los datos abiertos. lista13: salida y recuadro de cada zona.

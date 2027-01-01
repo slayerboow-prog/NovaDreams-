@@ -1,0 +1,2 @@
+S=/tmp/claude-0/s/230363906054/scratchpad; cd $S; N=$1; set -- $(grep " $N " lista13 | awk '{print $4,$5,$6,$7}'); rm -f topo/$N.pkl
+SOLO_CALLES=topo/$N.pkl BORD=osm/${N}_bord.json ORTO=orto_$N.npz VIALS=osm/${N}_municipal.json ALT=alt_$N.npz v/bin/python -W ignore -u centro/lanza.py topo/pila_$N.txt tubo/distrito.py osm/${N}_l.json mdt_$N.tif salida_calles $1 $2 $3 $4 1 osm/${N}_comercios.json copia/freerun/assets/fonts/BarlowCondensed-600.woff2 osm/horizonte.json osm/sagrada.json > topo/c_$N.txt 2>&1
