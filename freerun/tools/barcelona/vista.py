@@ -37,7 +37,7 @@ def monta(D, R):
             y = cota(x, z); dz = shapely.distance(zona, shapely.points(np.c_[x, z])); la, lo = geo(x, z)
             if cop and P > 9: y = y+np.where(ofs(verde, la, lo), np.minimum(ofs(hh, la, lo), 14), 0)*np.clip((dz-30)/60, 0, 1)*.8
             return y-.35*np.clip(1-dz/6, 0, 1)-.15
-        def tono(x, z): la, lo = geo(x, z); return color(ofs(g3, la, lo))
+        def tono(x, z): la, lo = geo(x, z); q = np.minimum(color(ofs(g3, la, lo)), .60); return q*.6+np.array([.40, .41, .28])*.4      # sin los blancos sueltos de un tejado o un coche
         ll = ~toca; C = ce[ll]; h_ = P/2; X4 = np.stack([C[:, 0]-h_, C[:, 0]-h_, C[:, 0]+h_, C[:, 0]+h_], 1).ravel(); Z4 = np.stack([C[:, 1]-h_, C[:, 1]+h_, C[:, 1]+h_, C[:, 1]-h_], 1).ravel(); kk = np.round(np.c_[X4, Z4]*4).astype(np.int64); _, pri, inv = np.unique(kk, axis=0, return_index=True, return_inverse=True); inv = inv.ravel(); ux, uz = X4[pri], Z4[pri]; i = np.arange(len(C))*4; t = np.r_[np.c_[i, i+1, i+2], np.c_[i, i+2, i+3]]; malla(ux, uz, alto(ux, uz), inv[t], tono(ux, uz)); nT += len(t)
         for k in np.nonzero(toca & ~den)[0]:
             for p in D.piezas(cel[k].difference(zi), .05):
