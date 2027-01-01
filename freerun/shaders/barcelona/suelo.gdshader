@@ -33,7 +33,7 @@ void fragment() {
 		vec2 g = wp.xz / 0.21; vec2 f = fract(g) - 0.5; float an = atan(f.y, f.x); float r = length(f); float ce = 1.0 - smoothstep(12.0, 30.0, d);
 		float px = clamp(fwidth(g.x) + fwidth(g.y), 0.0, 0.5); float pet = 0.27 + 0.10 * cos(an * 4.0); float li = 1.0 - smoothstep(0.014, 0.032 + px, abs(r - pet)); li = max(li, 1.0 - smoothstep(0.012, 0.028 + px, abs(r - 0.09)));
 		li = max(li, (1.0 - smoothstep(0.010, 0.024 + px, min(abs(f.x), abs(f.y)))) * smoothstep(0.09 - px, 0.09 + px, r) * (1.0 - smoothstep(0.30 - px, 0.30 + px, r))); li *= 1.0 - smoothstep(0.12, 0.45, px); float ju = smoothstep(0.466 - px, 0.488, max(abs(f.x), abs(f.y))) * (1.0 - smoothstep(0.2, 0.5, px));
-		float v = fract(sin(dot(floor(g), vec2(12.9898, 78.233))) * 43758.5); c *= 0.84 + 0.30 * v; float su = max(li * 0.20, ju * 0.30); c *= 1.0 - su * mix(0.4, 1.0, ce); hueco = max(hueco * 0.5, su);
+		float v = fract(sin(dot(floor(g), vec2(12.9898, 78.233))) * 43758.5); c *= 0.93 + 0.12 * v; float su = max(li * 0.20, ju * 0.30); c *= 1.0 - su * mix(0.4, 1.0, ce); hueco = max(hueco * 0.5, su);
 	}
 	bool liso = tipo == 0 || tipo >= 5;
 	float cenefa = 1.0; vec3 real = vec3(0.0);
