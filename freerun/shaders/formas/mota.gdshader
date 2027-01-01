@@ -1,6 +1,6 @@
 shader_type spatial;
 // Partícula de la transformación. tipo 0 = mota de luz (suma) · 1 = jirón de nebulosa negra (tapa) — el modo de mezcla lo pone render_mode
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+render_mode unshaded, fog_disabled, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
 uniform vec4 tinte : source_color = vec4(1.0, 0.8, 0.4, 1.0);
 uniform float fuerza = 2.0;
 uniform float con_nucleo = 1.0;

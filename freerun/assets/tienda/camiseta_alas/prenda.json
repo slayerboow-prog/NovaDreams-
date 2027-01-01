@@ -1,0 +1,58 @@
+{
+	"nombre": "ALAS",
+	"que_es": "Camiseta con el emblema de las fusiones, grande en el pecho y en la espalda.",
+	"estado": "guardada para la tienda: falta ponerle precio y engancharla en la tienda",
+	"logo": "res://assets/tienda/camiseta_alas/logo.png",
+	"versiones": {
+		"ancestral": {
+			"tinte": [
+				0.8,
+				0.765,
+				0.7
+			],
+			"hilo": [
+				0.86,
+				0.82,
+				0.74
+			],
+			"estampado": [
+				0.03,
+				0.024,
+				0.022
+			],
+			"sol": 0.62
+		},
+		"oscura": {
+			"tinte": [
+				0.04,
+				0.036,
+				0.05
+			],
+			"hilo": [
+				0.075,
+				0.065,
+				0.095
+			],
+			"estampado": [
+				0.62,
+				0.3,
+				1.0
+			],
+			"sol": 0.5
+		}
+	},
+	"colocacion_atleta": {
+		"pecho": [
+			0.755,
+			0.655,
+			0.175,
+			0
+		],
+		"espalda": [
+			0.245,
+			0.678,
+			0.2,
+			0
+		]
+	}
+}

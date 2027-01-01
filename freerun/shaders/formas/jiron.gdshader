@@ -1,6 +1,6 @@
 shader_type spatial;
 // Jirón de materia oscura: humo negro deshilachado con el filo violeta
-render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled;
+render_mode unshaded, fog_disabled, blend_mix, cull_disabled, depth_draw_never, shadows_disabled;
 uniform sampler2D ruido : filter_linear_mipmap, repeat_enable;
 varying flat float azar;
 void vertex() {
@@ -11,10 +11,14 @@ void vertex() {
 	MODELVIEW_MATRIX = mv * mat4(vec4(cos(a) * t, sin(a) * t, 0, 0), vec4(-sin(a) * t, cos(a) * t, 0, 0), vec4(0, 0, t, 0), vec4(0, 0, 0, 1));
 }
 void fragment() {
-	float d = length(UV - 0.5) * 2.0;
-	float n = texture(ruido, UV * 0.55 + vec2(azar * 3.1, azar * 7.7) + vec2(0.0, TIME * 0.06)).r;
-	float a = smoothstep(0.0, 0.55, (1.0 - d) * 1.25 - (1.0 - n) * 0.55);
-	float filo = smoothstep(0.02, 0.35, a) * (1.0 - smoothstep(0.35, 0.95, a));
-	ALBEDO = vec3(0.006, 0.003, 0.012) + vec3(0.34, 0.06, 0.62) * filo * (0.35 + n);
-	ALPHA = a * COLOR.a;
+	vec2 q = UV - 0.5;
+	vec2 o = vec2(azar * 3.1, azar * 7.7);
+	vec2 tw = vec2(texture(ruido, UV * 0.35 + o).r, texture(ruido, UV * 0.35 + o.yx + 0.4).r) - 0.5;
+	float d = length(q + tw * 0.55) * 2.0;
+	float n = texture(ruido, UV * 1.15 + o + tw * 0.7 + vec2(0.0, TIME * 0.05)).r;
+	float borde = max(abs(q.x), abs(q.y)) * 2.0;
+	float a = smoothstep(0.0, 0.10, n * 1.35 - d * 0.95 - 0.22 - (1.0 - COLOR.a) * 0.55) * smoothstep(1.0, 0.8, borde);      // tinta en el agua: se deshace por dentro
+	float filo = a * (1.0 - smoothstep(0.10, 0.40, n * 1.35 - d * 0.95 - 0.22));
+	ALBEDO = vec3(0.004, 0.002, 0.009) + vec3(0.30, 0.05, 0.62) * filo * 0.55;
+	ALPHA = a * 0.96 * smoothstep(0.0, 0.3, COLOR.a);
 }

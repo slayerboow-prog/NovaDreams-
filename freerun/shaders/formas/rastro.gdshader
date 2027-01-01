@@ -1,6 +1,6 @@
 shader_type spatial;
 // Rastro de un ojo. oscura 0 = hilo de luz dorada · 1 = hilo negro con el borde violeta
-render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabled;
+render_mode unshaded, fog_disabled, blend_mix, cull_disabled, depth_draw_never, shadows_disabled;
 uniform float oscura = 0.0;
 void fragment() {
 	float c = abs(UV.y - 0.5) * 2.0;

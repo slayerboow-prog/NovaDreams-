@@ -1,16 +1,21 @@
 class_name FormaPoder
 extends Node3D
-## LAS DOS FORMAS de ORIGINS (idea de Sebastián): al usar una habilidad escondida el cuerpo se transforma.
-##   ANCESTRAL: blanco y oro, muchísimas partículas de luz saliendo del cuerpo y ojos que dejan un rastro dorado.
-##   OSCURA: negro, morado y violeta, jirones de nebulosa negra saliendo del cuerpo y ojos que dejan un rastro negro.
-## Va por encima del atleta (capa de material): no cambia su modelo, su ropa ni su física.
-##   var f := FormaPoder.pon(game); f.transforma(FormaPoder.ANCESTRAL); … f.apaga()
+## LAS FORMAS de ORIGINS (idea y láminas de Sebastián): al usar una habilidad escondida el cuerpo se transforma.
+##   ANCESTRAL: manos de oro, hilos de luz por los pliegues, cintas doradas alrededor y ojos que dejan rastro dorado.
+##   OSCURA: hilos violeta, tinta negra que sale de los hombros, trozos flotando y ojos que dejan rastro negro.
+## La ropa es la que lleve puesta, y reacciona: su logo se enciende y echa chispas, y sus costuras y bordes brillan.
+## Cada una tiene dos modos: BASE (se le ve la cara y la ropa) y DOMINADO (todo el cuerpo es energía, sin rostro).
+## Va por encima del atleta (una capa de material): no cambia su modelo, su ropa ni su física, y al apagarla todo vuelve a como estaba.
+##   var f := FormaPoder.pon(game); f.transforma(FormaPoder.ANCESTRAL); … f.domina(); … f.apaga()
 enum { NINGUNA, ANCESTRAL, OSCURA }
 const TRAMOS := [["pelvis", "spine_02"], ["spine_02", "neck_01"], ["neck_01", "Head"], ["upperarm_l", "lowerarm_l"], ["lowerarm_l", "hand_l"],
 	["upperarm_r", "lowerarm_r"], ["lowerarm_r", "hand_r"], ["thigh_l", "calf_l"], ["calf_l", "foot_l"], ["thigh_r", "calf_r"], ["calf_r", "foot_r"]]
+const DIR := "res://shaders/formas/"
 const RASTRO := 0.62                       # s que dura el rastro de los ojos
-const ORO := Color(1.0, 0.74, 0.28)
-const VIOLETA := Color(0.62, 0.16, 1.0)
+const ORO := Color(1.0, 0.62, 0.17)
+const VIOLETA := Color(0.56, 0.13, 1.0)
+const HIST := 12                           # puntos del pasado del cuerpo que siguen las cintas
+const HIST_S := 0.045                      # s entre punto y punto
 
 static var _ruido_t: ImageTexture
 var rig: BodyRig
@@ -18,20 +23,40 @@ var sk: Skeleton3D
 var forma := NINGUNA
 var k := 0.0                               # 0..1 cuánto cuerpo está transformado
 var meta := 0.0
+var dom := 0.0                             # 0 base · 1 dominado
+var dom_meta := 0.0
 var dura := 0.55                           # lo que tarda en cubrirlo
 var _mats: Array[ShaderMaterial] = []
 var _mallas: Array[MeshInstance3D] = []
+var _llamas: Array[ShaderMaterial] = []
+var _logos: Array = []                     # de cada logo: {cpu, base: Transform en spine_03, pts}
 var _motas: CPUParticles3D
 var _chispas: CPUParticles3D
 var _jirones: CPUParticles3D
 var _luz: OmniLight3D
+var _luz_pie: OmniLight3D
 var _onda: MeshInstance3D
 var _aura: MeshInstance3D
+var _cintas: MeshInstance3D
+var _haz: MeshInstance3D
+var _suelo: MeshInstance3D
+var _rocas: MultiMeshInstance3D
+var _roca_d: Array = []
+var _roca_c := Vector3.ZERO
+var _am: ShaderMaterial
+var _cm: ShaderMaterial
+var _hm: ShaderMaterial
+var _sm: ShaderMaterial
+var _hist: Array = []                      # [[pelvis, eje, lateral], …] del más nuevo al más viejo
+var _hist_t := 0.0
 var _onda_t := 9.0
-var _ojos: Array = []                      # por ojo: {off, pts: [[pos, edad]], malla}
+var _ojos: Array = []                      # {off | hueso, pts: [[pos, edad]], malla}
 var _rast_m: ShaderMaterial
 var _brillos: Array[MeshInstance3D] = []
 var _t := 0.0
+var _piso := Vector3.ZERO
+var _piso_n := Vector3.UP
+var _piso_d := 9.0
 var _estela_antes := true
 var _rng := RandomNumberGenerator.new()
 
@@ -53,89 +78,198 @@ static func ruido() -> ImageTexture:
 		_ruido_t = ImageTexture.create_from_image(im)
 	return _ruido_t
 
+func _mat(n: String) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load(DIR + n + ".gdshader")
+	return m
+
+func _pieza(malla: Mesh, m: Material) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = malla
+	mi.material_override = m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visible = false
+	add_child(mi)
+	return mi
+
 func _ready() -> void:
 	top_level = true
 	process_priority = 900                                 # después de que el cuerpo se haya movido
 	sk = rig.human.skeleton
-	var sh: Shader = load("res://shaders/formas/cuerpo.gdshader")
 	for mi: MeshInstance3D in sk.find_children("*", "MeshInstance3D", true, false):
-		if String(mi.name) == "cejas" or mi.mesh == null or String(mi.name).begins_with("@"):
+		var n := String(mi.name)
+		if n == "cejas" or mi.mesh == null or n.begins_with("@"):
 			continue
-		var m := ShaderMaterial.new()
-		m.shader = sh
+		var m := _mat("cuerpo")
 		m.set_shader_parameter("ruido", ruido())
-		m.set_shader_parameter("escala_uv", 2.2 if String(mi.name) in ["piel", "pelo"] else 3.0)
-		if String(mi.name) == "pelo":
+		m.set_shader_parameter("pieza", {"piel": 0, "camiseta": 1, "pantalon": 2, "zapatillas": 3, "pelo": 4, "ojos": 5}.get(n, 0))
+		var fm := "res://assets/formas/%s/%s.png" % ["sebas" if rig.human.pro else "atleta", n]
+		if ResourceLoader.exists(fm): m.set_shader_parameter("mapa", load(fm))
+		if n == "pelo":
 			var om := mi.get_active_material(0) as ShaderMaterial
 			if om != null and om.get_shader_parameter("hebras") != null:
 				m.set_shader_parameter("hebras", om.get_shader_parameter("hebras"))
 				m.set_shader_parameter("con_hebras", 1.0)
-		m.set_shader_parameter("delante", {"camiseta": 0.17, "pantalon": 0.05, "pelo": 0.035, "ojos": 0.01}.get(String(mi.name), 0.004))
-		m.set_shader_parameter("cubre", 0.74 if String(mi.name) == "piel" else 0.92)
-		m.set_shader_parameter("es_ojo", 1.0 if String(mi.name) == "ojos" else 0.0)
+		m.set_shader_parameter("delante", {"camiseta": 0.17, "pantalon": 0.05, "pelo": 0.035, "ojos": 0.01}.get(n, 0.004))
+		if n in ["piel", "camiseta", "pantalon"]:
+			for g: float in [0.034, 0.090]:
+				var l := _mat("llama")
+				l.set_shader_parameter("ruido", ruido())
+				l.set_shader_parameter("grosor", g)
+				_llamas.append(l)
 		_mats.append(m)
 		_mallas.append(mi)
-	_motas = _nube(820, 1.35, "mota", 0.062)
-	_chispas = _nube(200, 0.6, "mota", 0.034)
-	_jirones = _nube(230, 1.05, "jiron", 0.52)
+		if n in ["camiseta", "pantalon"]: _lee_prenda(mi, m)
+	_motas = _nube(620, 1.35, "mota", 0.024)
+	_chispas = _nube(240, 0.7, "chispa", 0.016)
+	_jirones = _nube(240, 1.15, "jiron", 0.30)
 	_luz = OmniLight3D.new()
 	_luz.omni_range = 5.5
 	_luz.light_energy = 0.0
 	_luz.shadow_enabled = false
 	add_child(_luz)
-	_onda = MeshInstance3D.new()
+	_luz_pie = _luz.duplicate()
+	_luz_pie.omni_range = 3.2
+	add_child(_luz_pie)
 	var es := SphereMesh.new()
 	es.radial_segments = 40; es.rings = 20
-	_onda.mesh = es
-	var om2 := ShaderMaterial.new()
-	om2.shader = load("res://shaders/formas/onda.gdshader")
-	_onda.material_override = om2
-	_onda.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_onda.visible = false
-	add_child(_onda)
-	_aura = MeshInstance3D.new()
-	_aura.mesh = QuadMesh.new()
-	_aura.scale = Vector3.ONE * 3.0
-	var am := ShaderMaterial.new()
-	am.shader = load("res://shaders/formas/mota.gdshader")
-	am.set_shader_parameter("con_nucleo", 0.0)
-	_aura.material_override = am
-	_aura.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_aura.visible = false
-	add_child(_aura)
-	_rast_m = ShaderMaterial.new()
-	_rast_m.shader = load("res://shaders/formas/rastro.gdshader")
+	_onda = _pieza(es, _mat("onda"))
+	_am = _mat("aura"); _am.set_shader_parameter("ruido", ruido())
+	_aura = _pieza(QuadMesh.new(), _am)
+	_aura.custom_aabb = AABB(Vector3(-4, -4, -4), Vector3(8, 8, 8))
+	_cm = _mat("cinta"); _cm.set_shader_parameter("ruido", ruido())
+	_cintas = _pieza(_malla_cintas(), _cm)
+	_cintas.custom_aabb = AABB(Vector3(-6, -6, -6), Vector3(12, 12, 12))
+	_hm = _mat("haz"); _hm.set_shader_parameter("ruido", ruido())
+	var qh := PlaneMesh.new(); qh.orientation = PlaneMesh.FACE_Z; qh.subdivide_depth = 20
+	_haz = _pieza(qh, _hm)
+	_haz.custom_aabb = AABB(Vector3(-8, -8, -8), Vector3(16, 16, 16))
+	_sm = _mat("suelo"); _sm.set_shader_parameter("ruido", ruido())
+	var ps := PlaneMesh.new(); ps.size = Vector2.ONE
+	_suelo = _pieza(ps, _sm)
+	_haz_rocas()
+	_rast_m = _mat("rastro")
 	var oj := sk.find_child("ojos", true, false) as MeshInstance3D
 	var hb := sk.find_bone("Head")
 	var c := oj.mesh.get_aabb().get_center() if oj != null else Vector3(0, 1.62, 0.09)
 	var ancho := oj.mesh.get_aabb().size.x * 0.5 - 0.016 if oj != null else 0.032
 	for lado: float in [-1.0, 1.0]:
-		var mi := MeshInstance3D.new()
-		mi.mesh = ImmediateMesh.new()
-		mi.material_override = _rast_m
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.extra_cull_margin = 50.0
-		add_child(mi)
-		_ojos.append({"off": sk.get_bone_global_rest(hb).affine_inverse() * (c + Vector3(ancho * lado, 0.0, 0.016)), "pts": [], "malla": mi})
-		var br := MeshInstance3D.new()
-		var q := QuadMesh.new()
-		br.mesh = q
-		br.scale = Vector3.ONE * 0.10
-		var bm := ShaderMaterial.new()
-		bm.shader = load("res://shaders/formas/mota.gdshader")
-		br.material_override = bm
-		br.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		br.visible = false
-		add_child(br)
-		_brillos.append(br)
+		_ojos.append({"off": sk.get_bone_global_rest(hb).affine_inverse() * (c + Vector3(ancho * lado, 0.0, 0.016)), "pts": [], "malla": _tira()})
+		_brillos.append(_pieza(QuadMesh.new(), _mat("destello")))
 	for n: String in ["hand_l", "hand_r", "foot_l", "foot_r"]:
-		var mi := MeshInstance3D.new()
-		mi.mesh = ImmediateMesh.new()
-		mi.material_override = _rast_m
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mi.extra_cull_margin = 50.0
-		add_child(mi)
-		_ojos.append({"hueso": n, "pts": [], "malla": mi})
+		_ojos.append({"hueso": n, "pts": [], "malla": _tira()})
+
+## Lo que la prenda ya tiene: logo, dónde va y costuras. Se lee de su propio material, así vale para la que lleve puesta.
+func _lee_prenda(mi: MeshInstance3D, m: ShaderMaterial) -> void:
+	var t := mi.get_active_material(0) as ShaderMaterial
+	if t == null: return
+	if t.get_shader_parameter("mapa_m") != null: m.set_shader_parameter("mapa_m", t.get_shader_parameter("mapa_m"))
+	var lg := t.get_shader_parameter("logo") as Texture2D
+	if lg == null: return
+	m.set_shader_parameter("logo", lg)
+	var bord := float(t.get_shader_parameter("bordado") if t.get_shader_parameter("bordado") != null else 0.0)
+	m.set_shader_parameter("bordado", bord)
+	for q: Array in [["pecho", "zona_p"], ["espalda", "zona_e"]]:
+		var z: Variant = t.get_shader_parameter(q[0])
+		if not (z is Vector4): continue
+		m.set_shader_parameter(q[1], z)
+		_chispas_logo(mi, lg, z, bord > 0.5)
+
+## Un surtidor de chispas con la forma del logo, pegado al pecho o a la espalda
+func _chispas_logo(mi: MeshInstance3D, lg: Texture2D, z: Vector4, bord: bool) -> void:
+	var a := mi.mesh.surface_get_arrays(0)
+	var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var c := Vector2(z.x, z.y)
+	var mejor := -1; var md := INF
+	for i in range(0, ix.size(), 3):
+		var d := (uv[ix[i]] + uv[ix[i + 1]] + uv[ix[i + 2]]).distance_squared_to(c * 3.0)
+		if d < md: md = d; mejor = i
+	if mejor < 0 or md > 0.01: return
+	var i0 := ix[mejor]; var i1 := ix[mejor + 1]; var i2 := ix[mejor + 2]
+	var e1 := uv[i1] - uv[i0]; var e2 := uv[i2] - uv[i0]
+	var det := e1.x * e2.y - e1.y * e2.x
+	if absf(det) < 1e-12: return
+	var p1 := v[i1] - v[i0]; var p2 := v[i2] - v[i0]
+	var du := (p1 * e2.y - p2 * e1.y) / det                     # metros por unidad de UV, a lo ancho y a lo alto
+	var dv := (p2 * e1.x - p1 * e2.x) / det
+	var q := c - uv[i0]
+	var o := v[i0] + du * q.x + dv * q.y
+	var fuera := Vector3(0, 0, signf(o.z - sk.get_bone_global_rest(sk.find_bone("spine_03")).origin.z))
+	var alto := z.z * ((z.w if z.w > 0.0 else 0.43) if bord else 1.0)
+	var im := lg.get_image()
+	if im.is_compressed(): im.decompress()
+	var pts: PackedVector3Array = []
+	for i in 900:
+		if pts.size() >= 90: break
+		var x := _rng.randf(); var y := _rng.randf()
+		var px := im.get_pixel(int(x * (im.get_width() - 1)), int(y * (im.get_height() - 1)))
+		if (px.a if bord else px.r) > 0.5: pts.append(du * (x - 0.5) * z.z + dv * (y - 0.5) * alto + fuera * 0.015)
+	if pts.is_empty(): return
+	var cpu := _nube(70, 0.55, "chispa", 0.011)
+	cpu.direction = (fuera + Vector3.UP * 0.5).normalized()
+	cpu.spread = 48.0
+	cpu.initial_velocity_min = 0.35; cpu.initial_velocity_max = 1.5
+	cpu.gravity = Vector3(0, -2.6, 0)
+	cpu.emission_points = pts
+	_logos.append({"cpu": cpu, "base": sk.get_bone_global_rest(sk.find_bone("spine_03")).affine_inverse() * Transform3D(Basis(), o)})
+
+func _tira() -> MeshInstance3D:
+	var mi := _pieza(ImmediateMesh.new(), _rast_m)
+	mi.extra_cull_margin = 50.0
+	mi.visible = true
+	return mi
+
+## Las cintas: una sola malla; el sombreado las enrolla y las mueve. fuerza_min dice cuáles salen ya en el modo base.
+func _malla_cintas() -> ArrayMesh:
+	var r := RandomNumberGenerator.new(); r.seed = 11
+	# radio, altura 0..1, vueltas (/2), inclinación, desde qué fuerza
+	var L := [[0.60, 0.26, 0.55, 0.64, 0.0], [0.70, 0.40, 0.50, 0.40, 0.0], [0.56, 0.06, 0.60, 0.60, 0.0], [0.58, 0.15, 0.42, 0.34, 0.1], [0.52, 0.56, 0.34, 0.80, 0.2],
+		[0.60, 0.88, 0.60, 0.55, 1.1], [0.84, 0.62, 0.62, 0.64, 1.1], [0.50, 1.00, 0.55, 0.42, 1.2], [0.90, 0.22, 0.55, 0.36, 1.2], [0.72, 0.78, 0.50, 0.25, 1.3], [0.66, 0.04, 0.60, 0.52, 1.3], [0.98, 0.50, 0.46, 0.75, 1.4]]
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const N := 84
+	var b := 0
+	for q: Array in L:
+		var a := r.randf()
+		for i in N + 1:
+			for v in 2:
+				st.set_color(Color(q[0], q[1], q[2], q[3])); st.set_uv(Vector2(i / float(N), v)); st.set_uv2(Vector2(a, q[4]))
+				st.add_vertex(Vector3(i * 0.01, v * 0.01, 0))
+		for i in N:
+			for x: int in [0, 1, 2, 2, 1, 3]: st.add_index(b + i * 2 + x)
+		b += (N + 1) * 2
+	return st.commit()
+
+func _haz_rocas() -> void:
+	var r := RandomNumberGenerator.new(); r.seed = 5
+	var s := SphereMesh.new(); s.radial_segments = 7; s.rings = 4; s.radius = 0.5; s.height = 1.0
+	var a := s.get_mesh_arrays()
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_smooth_group(-1)
+	for i in ix:
+		var p := v[i]
+		var h := fmod(absf(sin(p.snappedf(0.01).dot(Vector3(12.9, 78.2, 37.7))) * 437.5), 1.0)
+		st.add_vertex(p * Vector3(0.72, 1.15, 0.8) * (0.66 + 0.5 * h))
+	st.generate_normals()
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = st.commit()
+	mm.instance_count = 26
+	_rocas = MultiMeshInstance3D.new()
+	_rocas.multimesh = mm
+	var m := StandardMaterial3D.new()
+	m.roughness = 0.7; m.metallic = 0.25; m.rim_enabled = true; m.rim = 0.6; m.rim_tint = 0.2
+	_rocas.material_override = m
+	_rocas.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_rocas.custom_aabb = AABB(Vector3(-6, -6, -6), Vector3(12, 12, 12))
+	_rocas.visible = false
+	_rocas.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF      # las mueve _process, no la física
+	add_child(_rocas)
+	for i in mm.instance_count:
+		_roca_d.append({"a": r.randf() * TAU, "r": r.randf_range(0.65, 1.75), "y": r.randf_range(0.05, 2.5), "t": r.randf_range(0.022, 0.060) * (1.6 if r.randf() < 0.2 else 1.0),
+			"v": r.randf_range(0.10, 0.38), "e": Vector3(r.randfn(), r.randfn(), r.randfn()).normalized(), "f": r.randf() * TAU})
 
 func _nube(cuantas: int, vida: float, sombreado: String, tam: float) -> CPUParticles3D:
 	var c := CPUParticles3D.new()
@@ -150,26 +284,26 @@ func _nube(cuantas: int, vida: float, sombreado: String, tam: float) -> CPUParti
 	var q := QuadMesh.new()
 	q.size = Vector2.ONE
 	c.mesh = q
-	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/formas/%s.gdshader" % sombreado)
+	var m := _mat(sombreado)
 	if sombreado == "jiron":
 		m.set_shader_parameter("ruido", ruido())
 	c.material_override = m
 	c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	c.scale_amount_min = tam * 0.45
-	c.scale_amount_max = tam * 1.25
+	c.scale_amount_min = tam * 0.30
+	c.scale_amount_max = tam * 1.35
+	if sombreado == "chispa": c.particle_flag_align_y = true
 	var cu := Curve.new()
 	var g := Gradient.new()
 	if sombreado == "jiron":
 		c.gravity = Vector3(0, 0.5, 0)
 		c.initial_velocity_min = 0.15; c.initial_velocity_max = 0.7
-		cu.add_point(Vector2(0, 0.35)); cu.add_point(Vector2(1, 1.25))
-		g.colors = PackedColorArray([Color(1, 1, 1, 0), Color(1, 1, 1, 0.85), Color(1, 1, 1, 0)])
-		g.offsets = PackedFloat32Array([0.0, 0.18, 1.0])
+		cu.add_point(Vector2(0, 0.55)); cu.add_point(Vector2(1, 1.1))
+		g.colors = PackedColorArray([Color(1, 1, 1, 0.5), Color(1, 1, 1, 1.0), Color(1, 1, 1, 0)])
+		g.offsets = PackedFloat32Array([0.0, 0.15, 1.0])
 	else:
 		c.gravity = Vector3(0, 1.1, 0)
 		c.initial_velocity_min = 0.2; c.initial_velocity_max = 1.1
-		cu.add_point(Vector2(0, 0.2)); cu.add_point(Vector2(0.15, 1.0)); cu.add_point(Vector2(1, 0.0))
+		cu.add_point(Vector2(0, 0.1)); cu.add_point(Vector2(0.15, 1.0)); cu.add_point(Vector2(1, 0.0))
 		g.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.9), Color(1, 1, 1, 0)])
 		g.offsets = PackedFloat32Array([0.0, 0.6, 1.0])
 	c.scale_amount_curve = cu
@@ -177,31 +311,43 @@ func _nube(cuantas: int, vida: float, sombreado: String, tam: float) -> CPUParti
 	add_child(c)
 	return c
 
-func transforma(cual: int) -> void:
-	if rig.player != null and forma == NINGUNA:
-		_estela_antes = rig.player.poderes.estela
-		rig.player.poderes.estela = false              # las estelas del combo son de otro color: mientras dura, las pone la forma
+func transforma(cual: int, dominado := false) -> void:
+	if forma == NINGUNA:
+		if rig.player != null:
+			_estela_antes = rig.player.poderes.estela
+			rig.player.poderes.estela = false              # las estelas del combo son de otro color: mientras dura, las pone la forma
+	_hist.clear()
 	forma = cual
 	meta = 1.0
 	k = 0.0
+	dom = 0.0
+	dom_meta = 1.0 if dominado else 0.0
 	var osc := 1.0 if cual == OSCURA else 0.0
 	var col := VIOLETA if cual == OSCURA else ORO
 	for i in _mallas.size():
 		_mats[i].set_shader_parameter("oscura", osc)
 		_mallas[i].material_overlay = _mats[i]
-	_rast_m.set_shader_parameter("oscura", osc)
-	(_motas.material_override as ShaderMaterial).set_shader_parameter("tinte", col)
-	(_motas.material_override as ShaderMaterial).set_shader_parameter("fuerza", 2.6 if cual == ANCESTRAL else 1.6)
-	(_chispas.material_override as ShaderMaterial).set_shader_parameter("tinte", col)
-	_motas.emitting = cual == ANCESTRAL
+	for m: ShaderMaterial in _llamas + [_rast_m, _cm, _hm, _sm, _am] as Array[ShaderMaterial]:
+		m.set_shader_parameter("oscura", osc)
+	for n: Node3D in [_motas, _chispas, _onda, _brillos[0], _brillos[1]]:
+		((n as GeometryInstance3D).material_override as ShaderMaterial).set_shader_parameter("tinte", col)
+	for l: Dictionary in _logos: ((l.cpu as CPUParticles3D).material_override as ShaderMaterial).set_shader_parameter("tinte", col)
+	(_motas.material_override as ShaderMaterial).set_shader_parameter("fuerza", 2.4 if cual == ANCESTRAL else 1.5)
+	_motas.emitting = true
 	_chispas.emitting = true
 	_jirones.emitting = cual == OSCURA
 	_luz.light_color = col
-	(_onda.material_override as ShaderMaterial).set_shader_parameter("tinte", col)
+	_luz_pie.light_color = col
+	var rm := _rocas.material_override as StandardMaterial3D
+	rm.albedo_color = Color(0.30, 0.19, 0.09) if cual == ANCESTRAL else Color(0.018, 0.014, 0.026)
+	rm.emission_enabled = true
+	rm.emission = Color(0.10, 0.045, 0.008) if cual == ANCESTRAL else Color(0.010, 0.002, 0.022)
 	_onda_t = 0.0
-	for b in _brillos:
-		(b.material_override as ShaderMaterial).set_shader_parameter("tinte", col)
-		(b.material_override as ShaderMaterial).set_shader_parameter("fuerza", 2.4 if cual == ANCESTRAL else 1.5)
+
+## Del modo base al dominado (o de vuelta con false)
+func domina(si := true) -> void:
+	dom_meta = 1.0 if si else 0.0
+	if si: _onda_t = 0.0
 
 func apaga() -> void:
 	meta = 0.0
@@ -213,25 +359,53 @@ func activa() -> bool:
 func _hueso(n: String) -> Vector3:
 	return (sk.global_transform * sk.get_bone_global_pose(sk.find_bone(n))).origin
 
+func _physics_process(_dt: float) -> void:
+	if forma == NINGUNA: return
+	var d := _hueso("pelvis")
+	var q := PhysicsRayQueryParameters3D.create(d, d + Vector3.DOWN * 4.0, 1)
+	if rig.player is CollisionObject3D: q.exclude = [(rig.player as CollisionObject3D).get_rid()]
+	var r := get_world_3d().direct_space_state.intersect_ray(q)
+	if r.is_empty(): _piso_d = 9.0
+	else:
+		_piso = r.position; _piso_n = r.normal; _piso_d = d.y - _piso.y
+
 func _process(dt: float) -> void:
 	if forma == NINGUNA:
 		return
 	_t += dt
 	k = move_toward(k, meta, dt / dura)
+	dom = move_toward(dom, dom_meta, dt / 0.9)
 	if meta <= 0.0 and k <= 0.0 and _ojos.all(func(o: Dictionary) -> bool: return (o.pts as Array).is_empty()):
-		for mi in _mallas: mi.material_overlay = null
-		for b in _brillos: b.visible = false
-		_luz.light_energy = 0.0
-		_aura.visible = false
-		rig.player.poderes.estela = _estela_antes
-		forma = NINGUNA
+		_termina()
 		return
+	var anc := forma == ANCESTRAL
 	var pecho := _hueso("spine_03")
+	var pelvis := _hueso("pelvis")
+	var cab := _hueso("Head")
 	var pulso := 0.5 + 0.5 * sin(_t * 5.2)
+	var golpe := exp(-_onda_t * 6.0)
 	for m in _mats:
 		m.set_shader_parameter("k", k)
+		m.set_shader_parameter("dominado", dom)
 		m.set_shader_parameter("pulso", pulso)
 		m.set_shader_parameter("pecho", pecho)
+		m.set_shader_parameter("cabeza", cab + (cab - _hueso("neck_01")).normalized() * 0.07)
+	for l: String in ["l", "r"]:
+		var mu := _hueso("hand_" + l)
+		_mats[_mallas.find_custom(func(x: MeshInstance3D) -> bool: return String(x.name) == "piel")].set_shader_parameter("mano_" + l, mu + (mu - _hueso("lowerarm_" + l)).normalized() * 0.09)
+	var ll := clampf(dom * 1.6 - 0.6, 0.0, 1.0) * k
+	var li := 0
+	for m in _llamas: m.set_shader_parameter("suelo_y", _piso.y if _piso_d < 1.6 else -99.0)
+	for i in _mallas.size():                                   # las llamas solo cuestan cuando arden
+		if String(_mallas[i].name) in ["piel", "camiseta", "pantalon"]:
+			_mats[i].next_pass = _llamas[li] if ll > 0.0 else null
+			_llamas[li].next_pass = _llamas[li + 1]
+			for j in 2: _llamas[li + j].set_shader_parameter("fuerza", ll * ((1.0 if anc else 0.85) if j == 0 else 0.6) * (0.45 if String(_mallas[i].name) == "piel" else 1.0))
+			li += 2
+	for l: Dictionary in _logos:
+		var c := l.cpu as CPUParticles3D
+		c.global_transform = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("spine_03")) * (l.base as Transform3D)
+		c.emitting = meta > 0.0 and k > 0.5 and dom < 0.5
 	# partículas: nacen por todo el cuerpo, a lo largo de cada miembro
 	var pts: PackedVector3Array = []
 	var extremos: Array = []
@@ -239,36 +413,121 @@ func _process(dt: float) -> void:
 		extremos.append([_hueso(tr[0]), _hueso(tr[1])])
 	for i in 66:
 		var e: Array = extremos[i % extremos.size()]
-		var r := 0.13 if i % extremos.size() < 2 else 0.07
+		var r := 0.15 if i % extremos.size() < 2 else 0.09
 		pts.append((e[0] as Vector3).lerp(e[1], _rng.randf()) + Vector3(_rng.randf_range(-r, r), _rng.randf_range(-r, r), _rng.randf_range(-r, r)) - pecho)
-	for c: CPUParticles3D in [_motas, _chispas, _jirones]:
+	for c: CPUParticles3D in [_motas, _chispas]:
 		c.global_position = pecho
 		c.emission_points = pts
+	if not anc:                                                # la tinta sale de los hombros y la espalda
+		var at := -(sk.global_transform.basis.z).normalized()
+		var h: PackedVector3Array = []
+		for i in 24:
+			var ho: Vector3 = [_hueso("upperarm_l"), _hueso("upperarm_r"), pecho, _hueso("lowerarm_r")][i % 4]
+			h.append(ho + at * _rng.randf_range(0.02, 0.18) + Vector3(_rng.randf_range(-0.1, 0.1), _rng.randf_range(-0.05, 0.16), _rng.randf_range(-0.1, 0.1)) - pecho)
+		_jirones.global_position = pecho
+		_jirones.emission_points = h
 	_luz.global_position = pecho + Vector3.UP * 0.1
-	var golpe := exp(-_onda_t * 6.0)
-	_luz.light_energy = k * (0.55 + 0.15 * pulso if forma == ANCESTRAL else 0.9) + golpe * (4.0 if forma == ANCESTRAL else 7.0)
+	_luz.light_energy = k * (0.35 + 0.1 * pulso + 0.9 * dom) + golpe * (4.0 if anc else 6.0)
+	_luz_pie.global_position = pelvis + Vector3.DOWN * 0.75
+	_luz_pie.light_energy = k * (0.9 + 0.3 * pulso + 1.1 * dom)
 	_aura.visible = true
-	_aura.global_position = _hueso("pelvis") + Vector3.UP * 0.1
-	(_aura.material_override as ShaderMaterial).set_shader_parameter("tinte", ORO if forma == ANCESTRAL else VIOLETA)
-	(_aura.material_override as ShaderMaterial).set_shader_parameter("fuerza", k * ((0.26 + 0.06 * pulso) if forma == ANCESTRAL else 0.13) + golpe * 0.5)
+	_aura.global_position = pelvis
+	_am.set_shader_parameter("dominado", dom)
+	_am.set_shader_parameter("fuerza", k * (0.9 + 0.12 * pulso) + golpe * 1.2)
 	_onda_t += dt
 	_onda.visible = _onda_t < 0.6
 	if _onda.visible:
 		_onda.global_position = pecho
 		_onda.scale = Vector3.ONE * (0.4 + 7.0 * (1.0 - exp(-_onda_t * 4.2)))
 		(_onda.material_override as ShaderMaterial).set_shader_parameter("vida", pow(1.0 - _onda_t / 0.6, 2.0))
+	_alrededor(dt, pelvis, cab)
 	_rastros(dt)
+
+func _alrededor(dt: float, pelvis: Vector3, cab: Vector3) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null: return
+	var anc := forma == ANCESTRAL
+	# el pasado reciente del cuerpo: las cintas lo persiguen
+	var eje := (cab - pelvis).normalized()
+	var lat: Vector3 = _hist[0][2] if not _hist.is_empty() else Vector3.RIGHT
+	lat = (lat - eje * lat.dot(eje))
+	lat = lat.normalized() if lat.length() > 0.05 else eje.cross(Vector3.FORWARD).normalized()
+	if _hist.is_empty():
+		for i in HIST + 1: _hist.append([pelvis, eje, lat])
+	_hist_t += dt
+	while _hist_t >= HIST_S:
+		_hist_t -= HIST_S
+		_hist.push_front([pelvis, eje, lat]); _hist.pop_back()
+	_hist[0] = [pelvis, eje, lat]
+	var fr := _hist_t / HIST_S
+	for c: Array in [["pos", 0], ["eje", 1], ["lat", 2]]:
+		var v: PackedVector3Array = [_hist[0][c[1]]]
+		for i in range(1, HIST): v.append((_hist[i + 1][c[1]] as Vector3).lerp(_hist[i][c[1]], fr))
+		_cm.set_shader_parameter(c[0], v)
+	_cm.set_shader_parameter("camara", cam.global_position)
+	_cm.set_shader_parameter("cabeza", cab + eje * 0.07)
+	_cm.set_shader_parameter("torso", pelvis + eje * 0.34)
+	_cm.set_shader_parameter("fuerza", k * (0.55 + 1.35 * dom))
+	_cm.set_shader_parameter("dominado", dom)
+	_cintas.visible = true
+	_cintas.global_position = pelvis
+	# cabeza
+	_haz.visible = dom > 0.3
+	if _haz.visible:
+		_haz.global_position = cab
+		_hm.set_shader_parameter("pie", cab + eje * (0.10 if anc else 0.02))
+		_hm.set_shader_parameter("camara", cam.global_position)
+		_hm.set_shader_parameter("deriva", (pelvis - (_hist[5][0] as Vector3)).limit_length(1.2))
+		_hm.set_shader_parameter("fuerza", k * smoothstep(0.3, 1.0, dom))
+	# suelo
+	var cerca := clampf(1.0 - (_piso_d - 1.15) / 1.3, 0.0, 1.0) * k
+	_suelo.visible = cerca > 0.01
+	if _suelo.visible:
+		var x := _piso_n.cross(Vector3.FORWARD).normalized()
+		_suelo.global_transform = Transform3D(Basis(x, _piso_n, x.cross(_piso_n)) * Basis.from_scale(Vector3(1, 1, 1) * lerpf(2.6, 4.6, dom)), _piso + _piso_n * 0.02)
+		_sm.set_shader_parameter("fuerza", cerca)
+		_sm.set_shader_parameter("dominado", dom)
+	# rocas: flotan alrededor y lo siguen con calma
+	_rocas.visible = k > 0.05
+	var pie := pelvis + Vector3.DOWN * 1.0
+	_roca_c = pie if _roca_c.distance_to(pie) > 6.0 else _roca_c.lerp(pie, 1.0 - exp(-dt * 7.0))
+	_rocas.global_position = _roca_c
+	for i in _roca_d.size():
+		var d: Dictionary = _roca_d[i]
+		var a: float = d.a + _t * d.v
+		var s: float = d.t * clampf(k * 3.0 - fmod(i * 0.37, 1.0) * 1.5, 0.0, 1.0) * (1.0 if anc else 1.35)
+		_rocas.multimesh.set_instance_transform(i, Transform3D(Basis(d.e, _t * (0.4 + d.v) + d.f) * Basis.from_scale(Vector3.ONE * maxf(s, 0.0001)),
+			Vector3(cos(a) * d.r, d.y + 0.10 * sin(_t * 0.9 + d.f), sin(a) * d.r)))
+
+func _termina() -> void:
+	for i in _mallas.size():
+		_mallas[i].material_overlay = null
+		_mats[i].next_pass = null
+	for l: Dictionary in _logos: (l.cpu as CPUParticles3D).emitting = false
+	for n: Node3D in [_brillos[0], _brillos[1], _aura, _cintas, _haz, _suelo, _rocas, _onda]: n.visible = false
+	_luz.light_energy = 0.0
+	_luz_pie.light_energy = 0.0
+	if rig.player != null: rig.player.poderes.estela = _estela_antes
+	dom = 0.0
+	forma = NINGUNA
 
 func _rastros(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	var head := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Head"))
+	var mira := (sk.global_transform.basis * (sk.get_bone_global_pose(sk.find_bone("Head")).basis * sk.get_bone_global_rest(sk.find_bone("Head")).basis.inverse()) * Vector3.BACK).normalized()
 	for j in _ojos.size():
 		var o: Dictionary = _ojos[j]
 		var ojo := o.has("off")
 		var p: Vector3 = head * (o.off as Vector3) if ojo else _hueso(o.hueso)
-		if ojo:
-			_brillos[j].visible = k > 0.6
-			_brillos[j].global_position = p
+		if ojo and cam != null:
+			var br := _brillos[j]
+			var ve := smoothstep(0.05, 0.45, mira.dot((cam.global_position - p).normalized()))
+			br.visible = k > 0.5 and ve > 0.0
+			br.global_position = p
+			var bm := br.material_override as ShaderMaterial
+			bm.set_shader_parameter("fuerza", ve * smoothstep(0.5, 1.0, k) * (1.0 - 0.8 * dom) * (1.25 + 0.15 * sin(_t * 9.0)))
+			var de := cam.global_transform.basis.inverse() * (sk.global_transform.basis * sk.get_bone_global_pose(sk.find_bone("Head")).basis * sk.get_bone_global_rest(sk.find_bone("Head")).basis.inverse() * Vector3.RIGHT)
+			bm.set_shader_parameter("giro", atan2(de.y, de.x))
 		var ps: Array = o.pts
 		for q: Array in ps: q[1] += dt if ojo else dt * 1.9      # manos y pies, más corto: mandan los ojos
 		while not ps.is_empty() and float(ps[-1][1]) > RASTRO: ps.pop_back()
@@ -291,7 +550,7 @@ func _rastros(dt: float) -> void:
 			var tg := q1.cubic_interpolate(q2, q0, q3, minf(fr + 0.05, 1.05)) - q1.cubic_interpolate(q2, q0, q3, fr - 0.05)
 			var u := clampf(lerpf(float(ps[j0][1]), float(ps[j0 + 1][1]), fr) / RASTRO, 0.0, 1.0)
 			var lado := tg.cross(cam.global_position - c).normalized()
-			var an := (0.030 if forma == ANCESTRAL else 0.042) * (1.0 if ojo else 0.95) * (1.0 - u * 0.8) * smoothstep(0.0, 0.06, u + 0.02)
+			var an := (0.022 if forma == ANCESTRAL else 0.034) * (1.0 if ojo else 0.95) * (1.0 - u * 0.8) * smoothstep(0.0, 0.06, u + 0.02)
 			var col := Color(1, 1, 1, pow(1.0 - u, 1.3))
 			im.surface_set_color(col); im.surface_set_uv(Vector2(u, 0.0)); im.surface_add_vertex(c + lado * an)
 			im.surface_set_color(col); im.surface_set_uv(Vector2(u, 1.0)); im.surface_add_vertex(c - lado * an)
