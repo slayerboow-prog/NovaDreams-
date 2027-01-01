@@ -23,10 +23,10 @@ def borra(x, r):
     return x
 den = borra(borra(K, 45), 45) + 1e-4
 base = np.stack([borra(borra(B[..., c] * K, 45), 45) / den for c in range(3)], -1)      # claridad media de cada zona: la pierna y el pie quedan iguales
-C = m * (1 + (B - base) / np.maximum(base, 8) * .9); C = np.clip(C, m * np.where(v < .828, .87, .6)[..., None], m * 1.2)      # en la pierna, sin la franja oscura del tobillo
+C = m * (1 + (B - base) / np.maximum(base, 8) * .9); C = np.clip(C, m * np.where(v < .862, .87, .6)[..., None], m * 1.2)      # en la pierna, sin la franja oscura del tobillo
 C = np.where(K[..., None] > 0, C, m)
 w = np.clip((v - .44) / .05, 0, 1); w = (w * w * (3 - 2 * w))[..., None]
 O = A * (1 - w) + C * w
 for cu in (.3235, .4355):
-    f = np.exp(-(((u - cu) ** 2 + (v - .3015) ** 2) / .010 ** 2))[..., None]; O = O * (1 - .70 * f) + (m * np.array([.89, .80, .78])) * .70 * f
+    f = np.exp(-(((u - cu) ** 2 + (v - .3015) ** 2) / .0125 ** 2)).clip(0, 1)[..., None]; f = np.minimum(f * 1.35, 1); O = O * (1 - .92 * f) + (m * np.array([.90, .80, .77])) * .92 * f
 Image.fromarray(O.clip(0, 255).astype('u1')).save(__import__('sys').argv[1], quality=90); print(m, M, g)

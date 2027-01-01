@@ -3038,6 +3038,7 @@ const IDLE_ACTIONS := ["brazos", "hombros", "botar", "mirar"]
 const EJE_PELVIS := -0.015       # pecho fuera: la pelvis bascula un poco, el lomo se arquea y la cabeza queda a plomo
 const EJE_LOMO := 0.155
 const EJE_CUELLO := -0.115
+const ABRE_TORSO := 0.12          # rad que se abre cada brazo en reposo cuando va sin camiseta
 const ABRE_PIERNA := 0.068
 const ABRE_PUNTA := 0.22
 ## conversación: 1 = atiende a quien le habla (deja de curiosear alrededor)
@@ -3122,6 +3123,9 @@ func _idle_pose(p: Dictionary) -> void:
 	# pecho abierto y brazos colgando separados del costado, con las manos a la altura del muslo
 	p.hip_l = Vector3((p.hip_l as Vector3).x, ABRE_PUNTA, -ABRE_PIERNA + (p.hip_l as Vector3).z * 0.4)
 	p.hip_r = Vector3((p.hip_r as Vector3).x, -ABRE_PUNTA, ABRE_PIERNA + (p.hip_r as Vector3).z * 0.4)
+	# sin camiseta los brazos van algo más abiertos: los dorsales ocupan sitio y se tiene que ver aire entre el brazo y el costado
+	if human and human.cuerpo and not human.cuerpo.puesto.top and p.has("shoulder_l") and p.has("shoulder_r"):
+		p.shoulder_l = (p.shoulder_l as Vector3) + Vector3(0, 0, -ABRE_TORSO); p.shoulder_r = (p.shoulder_r as Vector3) + Vector3(0, 0, ABRE_TORSO)
 	# Mirar alrededor: giros de cabeza lentos con pausas
 	var look := sin(tm * 0.37) * _smooth(absf(sin(tm * 0.21)) * 1.6 - 0.4)
 	p.neck = (p.neck as Vector3) + Vector3(0.05 * sin(tm * 0.53), 0.45 * look, 0)

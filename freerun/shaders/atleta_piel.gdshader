@@ -39,7 +39,8 @@ void vertex() {
 }
 void fragment() {
 	float lado_uv = abs(UV.x - 0.38055);
-	if (hunde > 0.04 && UV.y < 0.135 && lado_uv < 0.20 && lado_uv + 2.2 * UV.y > 0.2132) discard;      // sin camiseta, del cuello para abajo manda el cuerpo base
+	if (hunde > 0.04 && UV.y < 0.135 && lado_uv < 0.20 && lado_uv + 2.2 * UV.y > 0.2132) discard;
+	if (hunde > 0.04 && UV.y > 0.08 && UV.y < 0.26 && lado_uv > 0.17 && lado_uv < 0.355 - 1.6 * max(UV.y - 0.20, 0.0)) discard;      // y los brazos hasta la muñequera: la piel vieja asomaba en triángulos por dentro del codo      // sin camiseta, del cuello para abajo manda el cuerpo base
 	vec3 m = texture(mapa_m, UV).rgb;
 	ALBEDO = mix(texture(color, UV).rgb, texture(rostro, UV2).rgb, COLOR.a * con_rostro) * tono * mix(vec3(1.0, 0.98, 0.97), vec3(1.0), smoothstep(0.0, 0.8, m.r));      // sin cerco rojo bajo la manga
 	if (sucio > 0.001) {

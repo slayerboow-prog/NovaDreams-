@@ -6,7 +6,7 @@ extends RefCounted
 
 const ARCHIVO := "res://assets/characters/atleta/cuerpo.glb"
 const PRENDAS := {"top": ["camiseta"], "bottom": ["pantalon"], "shoes": ["zapatillas"]}
-const CINTURA := 1.045    # m en reposo: desde aquí la cinturilla sustituye al borde del pantalón
+const CINTURA := 1.037    # m en reposo: desde aquí la cinturilla sustituye al borde del pantalón
 const METE := 0.016      # m que se encoge el pecho debajo de la camiseta
 
 var sk: Skeleton3D
