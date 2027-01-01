@@ -355,6 +355,16 @@ const PLANOS := {
 	"z_coche": ["?", "_gran", ["kongup_coche",
 		[{"t": 0.3, "az": 20.0, "d": 5.0, "h": 0.2, "mh": 1.3, "fov": 50.0, "sy": 0.5}, {"t": 1.4, "az": 44.0, "d": 4.0, "h": 0.25, "mh": 1.4, "fov": 50.0, "sy": 0.5}, {"t": 2.9, "az": 92.0, "d": 4.4, "h": 0.5, "mh": 1.2, "fov": 48.0, "sy": 0.5}],
 		{"lado": -1.0, "desde": 0.5, "hasta": 2.8, "guarda": false, "trazada": true, "limpia": true}]],
+	# --- COMBOS ENTEROS (la lista de Sebastián), cada uno en un plano seguido
+	"k_ven": ["mj", "_combo", ["side_ro_piru_34_triple", [6.98, -279.2, -0.5, -0.866], "heroica", {}]],
+	"k_mac": ["centro", "_combo", ["cork_st_back_st_cork", [-287.2, -337.4, 1, 0], "grua", {}]],
+	"k_rav": ["centro", "_combo", ["webster_rudi_ro_2piru5", [-366.94, 255.1, 0.5, -0.866], "combo", {}]],
+	"k_bat": ["eix", "_combo", ["cork_in_back_ro_doble_piru", [-12.76, -316.47, -0.966, 0.259], "combo2", {}]],
+	"k_ram": ["centro", "_combo", ["webster_ro_doble_back", [-88.8, 472, 0, -1], "heroica", {}]],
+	"k_sag": ["sagrada_f", "_combo", ["doble_piru_st_piru_34_triple", [2.0, 38.2, 1, 0], "combo", {}]],
+	"k_arc": ["arc", "_combo", ["piru_st_back_st_doble_piru", [-53.7, -23.0, 0, 1], "grua", {}]],
+	"k_for": ["forum", "_combo", ["doble_cork_34_chutada", [290.0, 79.5, 0.866, 0.5], "lejana", {}]],
+	"k_cat": ["centro", "_combo", ["rudi_back", [329.2, 88.2, 0.966, 0.259], "combo2", {}]],
 	"prueba": ["sagrada_f", "_prueba", ["Basílica"]],
 	# herramienta: qué monumentos tienen una recta llana para rodar (no graba nada)
 	"e_mj": ["mj", "_explora", [["Palau Nacional", "Font de la Plaça", "CaixaForum", "Arenas", "Alfons XIII", "Mies", "Albéniz", "Mercat de les Flors", "Cartogràfic", "Victòria Eugènia", "Metal·lúrgia", "Venecianes"]]],
@@ -633,6 +643,9 @@ func _mando(i: InputIntent, x: int) -> void:
 		if _rec_f < int(_rec.frames):
 			(_rec.mando as Callable).call(i, _rec_f, pl)
 		_rec_f += 1
+		return
+	if _combinado != null:
+		_combinado.mando(i)
 		return
 	if acro != null and not acro.libre():
 		acro.mando(i, x)
@@ -1410,6 +1423,31 @@ func _salto(sitio: String, gestos: Array, estirado: bool, espera: int, camara: S
 	if o.has("claves"):
 		claves = o.claves
 	await _gran("truco@" + sitio, claves, o)
+
+## UN COMBO ENTERO EN UN SOLO PLANO (CombosReales): nunca se corta por dentro. marca = [x, z, rumbo x, rumbo z]
+var _combinado: CombosReales = null
+func _combo(id: String, marca: Array, camara: String, op: Dictionary) -> void:
+	var ru := Vector3(float(marca[2]), 0, float(marca[3])).normalized()
+	var de := Vector3(float(marca[0]), 0, float(marca[1]))
+	await _ve_a(_suelo(de), 240, ru)
+	_mobiliario(false)
+	de = _suelo(de)
+	var lado := ru.cross(Vector3.UP) * float(op.get("lado", 1.0))
+	_pon_sol(de, ru, 14.0, lado)
+	Settings.parkour_auto = false
+	Settings.trick_controls = 1
+	var o := {"desde": "s1-0.8", "hasta": "fin-0.1", "limpia": true, "trazada": true, "espera": ["x"]}
+	o.merge(op, true)
+	var lanza := func() -> void:
+		_combinado = CombosReales.new(pl, ru, CombosReales.LISTA[id])
+		var c := _combinado
+		var vigila := func() -> void:
+			while not c.fin:
+				await f(1)
+			_fin = true
+		vigila.call()
+	await _rueda_toma(de, ru, lado, lanza, OJOS[camara], o)
+	_combinado = null
 
 func _receta_de(nombre: String, op: Dictionary) -> Dictionary:
 	if not op.has("suelto"):
