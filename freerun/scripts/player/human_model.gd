@@ -2063,6 +2063,21 @@ func _asienta_rueda() -> void:
 	var falta := rueda_suelo - minf(suela_y("l"), suela_y("r"))      # pierna ya del todo encogida: sube el cuerpo
 	if falta > 0.0: _sube_cadera(minf(falta, 0.15) * rueda_w)
 	_levanta(dt)
+	for sd: String in ["l", "r"]: _tope_tobillo(sd)
+	# cuclilla tan honda que el pie no cabe: sube la cadera lo justo y el otro pie no se mueve
+	for k in 2:
+		var hl := rueda_suelo - suela_y("l")
+		var hr := rueda_suelo - suela_y("r")
+		if maxf(hl, hr) < 0.004: break
+		var donde := {}
+		for sd: String in ["l", "r"]:
+			var gp := skeleton.get_bone_global_pose(skeleton.find_bone("foot_" + sd))
+			gp.origin += skeleton.global_transform.affine_inverse().basis * (Vector3.UP * maxf(hl if sd == "l" else hr, 0.0) * rueda_w)
+			donde[sd] = gp
+		_sube_cadera(minf(maxf(hl, hr), 0.12) * rueda_w)
+		for sd: String in donde:
+			_pie_a(sd, (donde[sd] as Transform3D).origin, (donde[sd] as Transform3D).basis)
+			_dedos_planos(sd, _talon_alto.get(sd, 0.0))
 	_manos_rodando()
 
 ## Ninguna mano atraviesa el suelo mientras rueda: se queda apoyada encima y el codo cede.
@@ -2156,6 +2171,49 @@ func _suela_plana(sd: String) -> void:
 	var g := Basis(q.z.normalized(), clampf(q.x.signed_angle_to(lado.normalized(), q.z.normalized()), -0.8, 0.8) * w)
 	gp.basis = (rot.inverse() * g * rot) * gp.basis
 	skeleton.set_bone_global_pose(fi, gp)
+
+## Un tobillo no da más de sí: si la espinilla se echa más encima del pie, se despega el talón y se apoya en la bola.
+const TOBILLO_MAX := 0.64
+func tobillo_ang(sd: String) -> float:
+	var fi := skeleton.find_bone("foot_" + sd)
+	var gp := skeleton.get_bone_global_pose(fi)
+	var q := gp.basis.orthonormalized() * skeleton.get_bone_global_rest(fi).basis.orthonormalized().inverse()
+	var esp := skeleton.get_bone_global_pose(skeleton.find_bone("calf_" + sd)).origin - gp.origin
+	return atan2(esp.dot(q.z), esp.dot(q.y))
+## Con el talón en alto los dedos se doblan hacia delante y quedan planos en el suelo.
+var _talon_alto := {}
+func _dedos_planos(sd: String, w: float) -> void:
+	if w <= 0.0: return
+	var fi := skeleton.find_bone("foot_" + sd)
+	var bi := skeleton.find_bone("ball_" + sd)
+	var q := skeleton.get_bone_global_pose(fi).basis.orthonormalized() * skeleton.get_bone_global_rest(fi).basis.orthonormalized().inverse()
+	var arr := (skeleton.global_transform.basis.orthonormalized().inverse() * Vector3.UP).normalized()
+	var de := q.z - arr * q.z.dot(arr)
+	if de.length() < 0.2: return
+	de = de.normalized()
+	var b := skeleton.get_bone_global_pose(bi)
+	var plano := Basis(arr.cross(de), arr, de) * skeleton.get_bone_global_rest(bi).basis.orthonormalized()
+	var esc := b.basis.get_scale()
+	skeleton.set_bone_global_pose(bi, Transform3D(Basis(b.basis.get_rotation_quaternion().slerp(plano.get_rotation_quaternion(), w)).scaled(esc), b.origin))
+
+func _tope_tobillo(sd: String) -> void:
+	_talon_alto[sd] = 0.0
+	if suela_y(sd) - rueda_suelo > 0.12: return
+	var fi := skeleton.find_bone("foot_" + sd)
+	var bi := skeleton.find_bone("ball_" + sd)
+	var subido := 0.0
+	for k in 5:
+		var sobra := (tobillo_ang(sd) - TOBILLO_MAX) * rueda_w
+		if sobra < 0.01 or subido > 0.84: break
+		sobra = minf(sobra, 0.85 - subido)
+		subido += sobra
+		var pie := skeleton.get_bone_global_pose(fi)
+		var bola := skeleton.get_bone_global_pose(bi)
+		var q := pie.basis.orthonormalized() * skeleton.get_bone_global_rest(fi).basis.orthonormalized().inverse()
+		var g := Basis(q.x.normalized(), sobra)
+		_pie_a(sd, bola.origin + g * (pie.origin - bola.origin), g * pie.basis)
+		_dedos_planos(sd, clampf(subido / 0.25, 0.0, 1.0))
+	_talon_alto[sd] = clampf(subido / 0.25, 0.0, 1.0)
 
 func _pie_a(sd: String, meta: Vector3, base: Basis, rumbo := Vector3.ZERO) -> void:
 	var fi := skeleton.find_bone("foot_" + sd)
