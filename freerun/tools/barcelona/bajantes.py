@@ -108,9 +108,16 @@ for i,(p,top) in enumerate(zip(PO,AL)):
             ys+=reparte(a,b_,suelo_); a=b_; suelo_=False
     pe=[sy[k][1] for k in ts.query(Polygon([q+u*a+n*b for a,b in((-.2,-.3),(.2,-.3),(.2,-.04),(-.2,-.04))]),predicate='intersects') if sy[k][0]<top+.35 and top+.5<sy[k][1]<top+1.5]      # el peto de la azotea también hay que pasarlo
     if pe: ys+=([] if cor else [fin])+reparte(fin,max(pe),False)
-    ys=sorted({round(y,3) for y in ys if y>base+.7})
-    rut.append([round(float(v),2) for v in(q[0],base,q[1],top,n[0],n[1])]+[calle])
-    for y in ys:
+    ys=sorted({round(y,3) for y in ys if y>base+.7}); PT=[(q,y) for y in ys]; q0_=q
+    if e>.6:      # terrazas corridas delante: el tubo sube por fuera de ellas hasta la última y de ahí se sigue por la pared
+        col=Polygon([q+u*a+n*b for a,b in((-.3,.2),(.3,.2),(.3,2.0),(-.3,2.0))]); ob=[k for k in ts.query(col,predicate='intersects') if sy[k][0]>base+1.9 and sy[k][1]<top-.2 and sy[k][1]-sy[k][0]<1.4]
+        if ob:
+            vu=lambda k: max((np.array(v)-q)@n for v in (so[k].intersection(col).exterior.coords if so[k].intersection(col).geom_type=='Polygon' else [q]))
+            D_=max(vu(k) for k in ob); q2=q+n*(D_+.01); ult=max(sy[k][1] for k in ob); los=max([sy[k][1] for k in ob if min((np.array(v)-q)@n for v in so[k].exterior.coords)<.25 and sy[k][1]-sy[k][0]<.35] or [ult-.95])
+            if .35<D_<1.95 and cont.contains(Point(q2+n*.7)) and not CZ.contains(Point(q2+n*.45)) and tapa(q2,n,u,.06,.95,.42,base+.35,ult+1.6)<.05:
+                PT=[(q2,round(y,3)) for y in reparte(base,ult,True)+[ult-.06]]+[(q,round(y,3)) for y in (reparte(los,top-.1,True)+[top-.1] if top-los>1.4 else [])]; q0_=q2; est['por fuera de las terrazas']+=1
+    rut.append([round(float(v),2) for v in(q0_[0],base,q0_[1],top,n[0],n[1])]+[calle])
+    for q,y in PT:
         sa=0.0      # la pared puede salir unos centímetros a esa altura: la abrazadera va por delante
         for k in ts.query(Polygon([q+u*a+n*b for a,b in((-.3,.02),(.3,.02),(.3,.33),(-.3,.33))]),predicate='intersects'):
             if sy[k][0]-.05<y<sy[k][1]+.02:

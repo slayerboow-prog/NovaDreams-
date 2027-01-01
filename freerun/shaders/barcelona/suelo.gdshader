@@ -10,6 +10,7 @@ uniform vec3 tinte = vec3(0.2);
 uniform float escala = 0.5;
 uniform int tipo = 0;
 uniform sampler2D m_color : source_color, filter_linear, repeat_disable;      // color real del pavimento, de la foto aérea (solo en la costa)
+uniform sampler2D m_acera : filter_linear, repeat_disable, hint_default_black;      // 0 = adoquín rosado, 1 = cemento verde (leído en las fotos de las calles)
 uniform float con_color = 0.0; uniform float banda = 1.0; uniform float nuevo = 0.0;
 uniform float lluvia = 1.0;          // 1 = recién llovido, 0.3 = calle regada
 uniform int pasos = 6;
@@ -31,7 +32,17 @@ void fragment() {
 	bool liso = tipo == 0 || tipo >= 5;
 	float cenefa = 1.0; vec3 real = vec3(0.0);
 	if (con_color > 0.5 && tipo == 5) { real = textureLod(m_color, en_mapa(wp.xz), 0.0).rgb; float sat = max(real.r, max(real.g, real.b)) - min(real.r, min(real.g, real.b)); cenefa = 1.0 - smoothstep(0.05, 0.10, sat); }
-	if (tipo >= 5) {                 // 5 = costa: losa gris clara de 60 x 40 y cenefa más oscura cada 7 m, como se ve en la foto aérea del paseo; 6 = pueblo: baldosa gris de 20 cm con nueve pastillas
+	if (tipo == 7) {                 // aceras de Torrevieja: adoquín rosado de 10 x 20 en espiga o cemento pintado de verde
+		vec2 p = wp.xz / 0.105; vec2 ip = floor(p); vec2 f = p - ip; float m = mod(ip.x - ip.y, 4.0); vec2 id = ip; float j = 0.05; float px = clamp(max(fwidth(p.x), fwidth(p.y)), 0.0, 1.0);
+		vec4 bo = vec4(f.x, 1.0 - f.x, f.y, 1.0 - f.y);
+		if (m < 0.5) { bo.y = 1.0; } else if (m < 1.5) { bo.x = 1.0; id.x -= 1.0; } else if (m < 2.5) { bo.z = 1.0; } else { bo.w = 1.0; id.y += 1.0; }
+		float ju = (1.0 - smoothstep(j, j + 0.05 + px, min(min(bo.x, bo.y), min(bo.z, bo.w)))) * (1.0 - smoothstep(0.25, 0.8, px)); float r = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5);
+		float lt = dot(t, vec3(0.34)); vec3 rosa = vec3(0.300, 0.222, 0.200) * (0.88 + 0.24 * r * (1.0 - px)) * mix(1.0, lt, 0.30) * (1.0 - 0.42 * ju);
+		float ve = smoothstep(0.35, 0.65, textureLod(m_acera, en_mapa(wp.xz), 0.0).r); float gas = smoothstep(0.50, 0.72, n1 * 0.55 + n2 * 0.45); vec2 pa = abs(fract(wp.xz / 2.4) - 0.5); float co = smoothstep(0.494, 0.498, max(pa.x, pa.y)) * (1.0 - smoothstep(20.0, 40.0, d));
+		vec3 verde = mix(vec3(0.105, 0.205, 0.120), vec3(0.235, 0.245, 0.215), gas * 0.75) * mix(1.0, lt, 0.25) * (1.0 - 0.4 * co);
+		c = mix(rosa, verde, ve); hueco = ju * (1.0 - ve) * 0.5;
+	}
+	else if (tipo >= 5) {                 // 5 = costa: losa gris clara de 60 x 40 y cenefa más oscura cada 7 m, como se ve en la foto aérea del paseo; 6 = pueblo: baldosa gris de 20 cm con nueve pastillas
 		vec2 lo = tipo == 5 ? vec2(1.20, 0.60) : vec2(0.20); vec2 g = wp.xz / lo; g.x += tipo == 5 ? 0.5 * mod(floor(g.y), 2.0) : 0.0; vec2 f = abs(fract(g) - 0.5); vec2 px5 = clamp(fwidth(g), vec2(0.0), vec2(0.5));
 		vec2 ju2 = smoothstep(vec2(0.485) - px5, vec2(0.495), f); float ju = max(ju2.x, ju2.y) * (1.0 - smoothstep(0.15, 0.5, max(px5.x, px5.y)));
 		if (tipo == 6) { vec2 f9 = abs(fract(g * 3.0) - 0.5); vec2 p9 = clamp(fwidth(g) * 3.0, vec2(0.0), vec2(0.5)); vec2 j9 = smoothstep(vec2(0.40) - p9, vec2(0.47), f9); ju = max(ju, 0.55 * max(j9.x, j9.y) * (1.0 - smoothstep(0.12, 0.4, max(p9.x, p9.y)))); }

@@ -981,7 +981,10 @@ for p in piezas(CZ):
                 if math.dist(A_, B_) < .05 or tope(m_[None])[0] > -50 or not hz.buffer(-.1).contains(Point(m_)): continue
                 u = (B_-A_)/math.dist(A_, B_); n = np.array([u[1], -u[0]]); ya, yb = (float(suelo(*w)) for w in (A_, B_)); s = sec(*m_)
                 vs = [(A_[0], ya-.13, A_[1]), (B_[0], yb-.13, B_[1]), (B_[0], yb, B_[1]), (A_[0], ya, A_[1])]; nn = np.cross(np.subtract(vs[1], vs[0]), np.subtract(vs[2], vs[0])); t = [(0,1,2),(0,2,3)] if nn[0]*n[0]+nn[2]*n[1] < 0 else [(0,2,1),(0,3,2)]
-                add((s, 'real', 'base', 'piedra'), vs, t, (.8,.8,.8)); COL[s]['suelo'].extend(round(w, 3) for q_ in t for i in q_ for w in vs[i])
+                if CAR == 'costa':      # bordillo de hormigón claro de 15 cm, con su cara y su canto de arriba, como en las fotos de las calles
+                    add((s, 'real', 'base', 'blanco'), vs, t, (.66,.64,.59)); k_ = .15*(-1 if p.contains(Point(m_+n*.3)) else 1); w4 = [(A_[0], ya+.006, A_[1]), (B_[0], yb+.006, B_[1]), (B_[0]+n[0]*k_, yb+.006, B_[1]+n[1]*k_), (A_[0]+n[0]*k_, ya+.006, A_[1]+n[1]*k_)]; nn = np.cross(np.subtract(w4[1], w4[0]), np.subtract(w4[2], w4[0])); add((s, 'real', 'base', 'blanco'), w4, [(0,1,2),(0,2,3)] if nn[1] > 0 else [(0,2,1),(0,3,2)], (.72,.70,.65))
+                else: add((s, 'real', 'base', 'piedra'), vs, t, (.8,.8,.8))
+                COL[s]['suelo'].extend(round(w, 3) for q_ in t for i in q_ for w in vs[i])
 # --- sitios míticos: arco rebajado bajo los puentes de calle (estimado)
 for v in alto_v:
     if 'pont del bisbe' not in v[5].get('name', '').lower(): continue
@@ -1269,7 +1272,7 @@ for A_, B_, u, n, l, gy, lib in sorted(frentes, key=lambda f: -f[4]):
     est['andamios'] += 1
 # la grúa, en el claro más grande (en un pueblo recreado, ninguna: ahí no hay grúa de verdad)
 _cjg, _cbg = caja, cable
-if CAR: caja = cable = lambda *a_, **k_: None
+if CAR or COLOR: caja = cable = lambda *a_, **k_: None      # ni en Montjuïc, que se copia tal como es
 from shapely.ops import polylabel
 VISTA = Polygon()
 if cand: _, v_, mp_, up_, np_, L_ = max(cand, key=lambda c: c[0]); VISTA = Polygon([mp_-up_*9, mp_+up_*9, mp_+up_*24+np_*75, mp_-up_*24+np_*75])      # delante de la Catedral se ve la Catedral
@@ -1288,9 +1291,9 @@ for s0 in np.arange(-10, LB, 6.0):
     c = gc+dg*(s0+3); caja('parkour', 'lejos', 'madera_v', (c[0], gy+HG, c[1]), (6.0, .12, 1.1), dg, (1,.9,.7), True)
     for b in (-.6, .6): c2 = c+wg*b; caja('parkour', 'lejos', 'pintada', (c2[0], gy+HG+.03, c2[1]), (6.0, .16, .1), dg, AM); caja('parkour', 'lejos', 'pintada', (c2[0], gy+HG+.95, c2[1]), (6.0, .05, .05), dg, AM)
 caja('parkour', 'lejos', 'pintada', (gc[0], gy+HG+2.8, gc[1]), (.7, 5.4, .7), dg, AM); c = gc-dg*9; caja('parkour', 'detalle', 'piedra', (c[0], gy+HG-.9, c[1]), (2.2, 1.6, 1.4), dg, choca=True)
-for q in np.arange(4, LB-1, 3.0): c = gc+dg*q; cable('parkour', c-wg*1.1, c+wg*1.1, gy+HG-.45, r=.035); None if CAR else red.append((c, gy+HG-.45, 'grua', wg))
+for q in np.arange(4, LB-1, 3.0): c = gc+dg*q; cable('parkour', c-wg*1.1, c+wg*1.1, gy+HG-.45, r=.035); None if CAR or COLOR else red.append((c, gy+HG-.45, 'grua', wg))
 caja, cable = _cjg, _cbg
-if not CAR: est['grúas'] += 1
+if not (CAR or COLOR): est['grúas'] += 1
 OCU = [gc]
 # ruta larga que une los sitios míticos por las calles
 import heapq
@@ -1744,6 +1747,7 @@ for v in sorted(base0, key=lambda v: v[8]+v[2]): dr.polygon([((a-bx0)/LAD*N1, (b
 tj = np.array(ti_); ed = Image.fromarray(((tj > -9)*255).astype(np.uint8)); ao = .55*np.array(ed.filter(ImageFilter.GaussianBlur(.9/LAD*N1)))/255.+.45*np.array(ed.filter(ImageFilter.GaussianBlur(7/LAD*N1)))/255.
 Image.fromarray(np.dstack([np.clip((hs-COTA[0])/COTA[1], 0, 1)*255, np.clip((tj+10)/100, 0, 1)*255, (1-ao)*255]).astype(np.uint8)).save(OUT+'/mapa_alto.png')
 if CAR == 'costa' or COLOR: import color_suelo; color_suelo.haz(_YO, bx0, bz0, LAD)
+if CAR == 'costa': import aceras; aceras.haz(_YO, bx0, bz0, LAD)
 _ar = [MARX.arena if MARX.hay else Polygon(), TIERRA if not isinstance(TIERRA, list) else Polygon(), getattr(sys.modules[__name__], 'SALR', Polygon())]      # dónde se dejan huellas: arena, tierra suelta y sal
 if CAR == 'costa': _ar[0] = unary_union([_ar[0]]+[xz(p).buffer(0) for e in E if e.get('tags', {}).get('natural') in ('dune', 'sand') or e.get('tags', {}).get('leisure') == 'playground' and e['tags'].get('surface') == 'sand' for p in polys(e)]).difference(MARX.agua if MARX.hay else Polygon())
 if any(not g.is_empty for g in _ar):

@@ -62,6 +62,8 @@ static func _con_mapas(m: ShaderMaterial) -> ShaderMaterial:
 	if ResourceLoader.exists(lugar + "mapa_color.jpg"):
 		m.set_shader_parameter("m_color", load(lugar + "mapa_color.jpg"))
 		m.set_shader_parameter("con_color", 1.0)
+	if ResourceLoader.exists(lugar + "mapa_acera.png"):
+		m.set_shader_parameter("m_acera", load(lugar + "mapa_acera.png"))
 	return m
 
 static var _mats := {}
@@ -240,7 +242,7 @@ static func _especial(n: String) -> Material:
 		"panot": return _sombreador("suelo", {"ruido": ruido, "tipo": {"costa": 5, "poble": 6}.get(caracter, 0), "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.108, 0.103, 0.097) if caracter == "costa" else Vector3(0.105, 0.102, 0.097) if caracter == "poble" else Vector3(0.150, 0.146, 0.140) if ensanche else Vector3(0.27, 0.26, 0.245), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})
 		"pavi": return _sombreador("suelo", {"ruido": ruido, "tipo": 5, "banda": 0.0, "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.108, 0.103, 0.097), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})      # pavimento con el color de la foto aérea
 		"ones": return _sombreador("suelo", {"ruido": ruido, "tipo": 3, "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.27, 0.26, 0.245), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})
-		"vorera": return _sombreador("suelo", {"ruido": ruido, "tipo": 6, "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.175, 0.112, 0.094), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})      # acera rojiza de Torrevieja
+		"vorera": return _sombreador("suelo", {"ruido": ruido, "tipo": 7 if caracter == "costa" else 6, "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.175, 0.112, 0.094), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})      # acera rojiza de Torrevieja
 		"gaudi": return _sombreador("suelo", {"ruido": ruido, "tipo": 4, "ta": load(FOTO + "losa_c.jpg"), "na": load(FOTO + "losa_n.png"), "tinte": Vector3(0.150, 0.157, 0.156), "escala": 0.5, "media": Vector3(0.173, 0.142, 0.106), "pasos": 3 if Settings.is_mobile() else 7})
 		"llamborda": return _sombreador("suelo", {"ruido": ruido, "tipo": 1, "ta": load(FOTO + "adoquin_c.jpg"), "na": load(FOTO + "adoquin_n.png"), "tinte": Vector3(0.215, 0.205, 0.19), "escala": 0.4, "media": Vector3(0.216, 0.194, 0.160), "pasos": 3 if Settings.is_mobile() else 7})
 		"suelo": return _sombreador("suelo", {"ruido": ruido, "tipo": 2, "ta": load(FOTO + "asfalto_c.jpg"), "na": load(FOTO + "asfalto_n.png"), "nuevo": 0.85 if caracter == "costa" else 0.0, "tinte": Vector3(0.082, 0.080, 0.079) if caracter == "costa" else Vector3(0.072, 0.073, 0.077) if ensanche else Vector3(0.055, 0.056, 0.060), "escala": 0.33, "media": Vector3(0.0715, 0.0695, 0.0615), "pasos": 3 if Settings.is_mobile() else 7})
