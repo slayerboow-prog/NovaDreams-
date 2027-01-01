@@ -21,6 +21,8 @@ var _peor := 0.0
 var _peor_tx := ""
 var _suelo0 := -999.0
 var _hundido := 0
+var _visto := 0
+var _total := 0
 
 func check(q: String, b: bool, n := "") -> void:
 	if b: _ok += 1
@@ -58,6 +60,12 @@ func _paso() -> void:
 		_antes = ps
 		if c.estado != "fin" and pl.global_position.y < _suelo0 - 0.25: _hundido += 1
 		if OS.has_environment("LOG") and c._id == "picado" and c.estado == "ataca": print("   p%d t%.3f pie %.2f cad %.2f ts %.2f" % [_n, c._yo.t, pl.global_position.y - _suelo0, (ps.yo as Vector3).y - _suelo0, Engine.time_scale])
+		if c.estado != "fin" and c.foco != null and c.foco.estado != "muerto" and c._lejos(c._pos(), c.foco.l.sitio()) < 9.0:
+			_total += 1
+			var ca: Camera3D = game.camera.cam
+			var q: Vector3 = c.foco.l.sitio() + Vector3.UP
+			if not ca.is_position_behind(q) and get_viewport().get_visible_rect().has_point(ca.unproject_position(q)): _visto += 1
+			elif OS.has_environment("LOG"): print("FUERA f%d %s %s %.1fm err %.2f tuya %.1f v %.1f" % [_n, c.estado, c.foco.estado, c._lejos(c._pos(), c.foco.l.sitio()), angle_difference(float(game.camera.yaw), atan2(-c._hacia(c._pos(), c.foco.l.sitio()).x, -c._hacia(c._pos(), c.foco.l.sitio()).z)), c._cam_tuya, c._cam_v])
 		if _n % 30 == 0 and OS.has_environment("LOG"): print("f%d %s %s vida %.0f alto %.2f · %s" % [_n, c.estado, c._id, c.vida, pl.global_position.y - c._suelo_bajo(pl.global_position), str(c.ellos.map(func(e): return "%s %.0f %.1fm" % [e.estado, e.vida, c._lejos(c._pos(), e.l.sitio())]))])
 
 func _limpia(run: SaltoRun) -> void:
@@ -233,6 +241,7 @@ func _ready() -> void:
 	check("Los derrota a todos", res == [true], str(res))
 	await espera(1.5)
 	check("Nunca pegan dos a la vez", int(_cuenta.get("max_ataques", 0)) == 1, str(_cuenta))
+	check("El rival está en pantalla casi siempre", _visto > _total * 0.90, "%d %% de la pelea" % int(100.0 * _visto / maxf(_total, 1)))
 	check("Nunca se hunde en el suelo", _hundido == 0, str(_hundido))
 	check("Nadie da tirones: lo más que se mueve una cadera en un fotograma es %.2f m" % _peor, _peor < 0.34, _peor_tx)
 	check("Al acabar vuelve todo: mando, tiempo, sin combate ni espada", game.router.scripted == Callable(self, "_mando") and Engine.time_scale == 1.0 and CombateLibre.activo == null and game.get_node_or_null("Espada") == null)

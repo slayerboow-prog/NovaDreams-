@@ -670,12 +670,39 @@ func _process(dt: float) -> void:
 		_vive(e, dt)
 		_dobla(e, minf(dt, 0.02))
 	fx.vive(dt, get_viewport().get_camera_3d())
+	_encuadra(real)
 	_pantalla(real)
 	if vivos() == 0 and estado != "fin":
 		_acaba = maxf(_acaba, 0.0)
 	if _acaba >= 0.0:
 		_acaba += real
 		if _acaba > 1.6: termina(vida > 0.0)
+
+# --- LA CÁMARA DEL JUEGO ACOMPAÑA AL RIVAL: la misma de siempre, solo que gira despacio para que no se salga de la pantalla.
+# Si la mueves tú, manda tu dedo; y si huyes de él, te deja ir.
+var _cam_tuya := 9.0
+var _cam_v := 0.0
+var foco: Enemigo = null                    # a quién sigue la cámara
+func _encuadra(real: float) -> void:
+	var cam = game.camera
+	if float(cam.manual_timer) < 0.05: _cam_tuya = 0.0
+	_cam_tuya += real
+	var e: Enemigo = _ataca if _ataca != null else _obj
+	if e == null or e.estado == "muerto":
+		e = null
+		for o in ellos:
+			if o.estado != "muerto" and (e == null or _lejos(_pos(), o.l.sitio()) < _lejos(_pos(), e.l.sitio())): e = o
+	foco = e
+	var quiere := 0.0
+	if e != null and _cam_tuya > 1.1 and not estado in ["fin", "caido", "fusion"]:
+		var d := _hacia(_pos(), e.l.sitio()); var lj := _lejos(_pos(), e.l.sitio())
+		var err := angle_difference(float(cam.yaw), atan2(-d.x, -d.z))
+		var huyo := _palanca().length() > 0.5 and _palanca().normalized().dot(d) < -0.3 and absf(err) > 1.7
+		if lj < 16.0 and lj > 0.9 and not huyo:
+			cam.manual_timer = minf(float(cam.manual_timer), 0.95)      # mientras, no se pone detrás de ti por su cuenta
+			quiere = signf(err) * clampf((absf(err) - 0.24) * 4.4, 0.0, 3.3)
+	_cam_v = lerpf(_cam_v, quiere, 1.0 - exp(-real * 7.0))      # arranca y frena en curva: sin tirones
+	if absf(_cam_v) > 0.002: cam.yaw = wrapf(float(cam.yaw) + _cam_v * real, -PI, PI)
 
 func _pantalla(real: float) -> void:
 	botones.vida = vida / VIDA
@@ -875,7 +902,8 @@ func _vive(e: Enemigo, dt: float) -> void:
 	var a := e.l.acto
 	var s := e.l.sitio(); var d := _lejos(s, _pos())
 	if e.empujon.length() > 0.01:                            # el empujón del golpe, frenándose
-		a._suelo += _cabe(s, e.empujon * minf(dt * 9.0, 1.0)); e.empujon *= exp(-dt * 9.0)
+		var fre := 5.0 if e.estado == "tumbado" else 9.0
+		a._suelo += _cabe(s, e.empujon * minf(dt * fre, 1.0)); e.empujon *= exp(-dt * fre)
 	match e.estado:
 		"acecha":
 			if e.confuso > 0.0: _anda(e, "fighting_idle")
