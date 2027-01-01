@@ -938,25 +938,37 @@ if VIALS:
 _tz = {}
 def trozo(n_, g, gx, gz):
     q = (n_, math.floor(gx*CEL/64), math.floor(gz*CEL/64))
-    if q not in _tz: _tz[q] = g.intersection(box(q[1]*64-CEL-1, q[2]*64-CEL-1, q[1]*64+65+CEL, q[2]*64+65+CEL))
+    if q not in _tz: _tz[q] = g.intersection(box(q[1]*64-25, q[2]*64-25, q[1]*64+89, q[2]*64+89))
     return _tz[q]
 _g = dict(libre=libre, PASEO=PASEO if _np else Polygon(), CZ=CZ, VERDE=VERDE, ACERA=zona.buffer(20) if VIALS else ACERA, GAU=GAU, ARE=TIERRA, HO=SUB.HO if POZ else Polygon()); _CP = CZ.difference(PASEO) if _np else CZ
 _CZ5 = CZ.buffer(5.0) if COLOR else None
-for gx in range(math.floor(x0/CEL), math.ceil(x1/CEL)):
-    for gz in range(math.floor(z0/CEL), math.ceil(z1/CEL)):
-        libre, PASEO, CZ, VERDE, ACERA, GAU, ARE, HO_ = (trozo(k_, g_, gx, gz) for k_, g_ in _g.items())
-        c = box(gx*CEL, gz*CEL, (gx+1)*CEL, (gz+1)*CEL); L = libre.intersection(c)
+def casillas():
+    """Cuadros del suelo: de 24 o 12 m donde el terreno es un plano (menos de 2 cm de diferencia) y de 6 m donde hay cuesta. Menos triángulos y menos choque, mismo relieve."""
+    def plano_(x, z, T): X, Z = np.meshgrid(np.linspace(x, x+T, 6), np.linspace(z, z+T, 6)); X, Z = X.ravel(), Z.ravel(); Y = suelo(X, Z); M_ = np.c_[X-x, Z-z, np.ones(len(X))]; return np.abs(M_@np.linalg.lstsq(M_, Y, rcond=None)[0]-Y).max() < .02
+    def baja(x, z, T):
+        if T == CEL or plano_(x, z, T): yield x/CEL, z/CEL, T
+        else:
+            for dx in (0, T/2):
+                for dz in (0, T/2): yield from baja(x+dx, z+dz, T/2)
+    for gx in range(math.floor(x0/24), math.ceil(x1/24)):
+        for gz in range(math.floor(z0/24), math.ceil(z1/24)):
+            if libre.intersects(box(gx*24, gz*24, gx*24+24, gz*24+24)): yield from baja(gx*24., gz*24., 24.)
+_ncas = collections.Counter()
+for gx, gz, TC in list(casillas()):
+    if True:
+        _ncas[TC] += 1; libre, PASEO, CZ, VERDE, ACERA, GAU, ARE, HO_ = (trozo(k_, g_, gx, gz) for k_, g_ in _g.items())
+        c = box(gx*CEL, gz*CEL, gx*CEL+TC, gz*CEL+TC); L = libre.intersection(c)
         if POZ and L.intersects(HO_): L = L.difference(HO_)
         if L.is_empty: continue
         Lp = L.intersection(PASEO) if _np and L.intersects(PASEO) else Polygon(); Lr = L.difference(CZ) if Lp.is_empty else L.difference(CZ).difference(PASEO); Lv = Lr.intersection(VERDE) if L.intersects(VERDE) else Polygon(); Lr = Lr if Lv.is_empty else Lr.difference(VERDE); La = Lr.intersection(ARE) if not ARE.is_empty else Polygon(); Lr = Lr if La.is_empty else Lr.difference(ARE)
         for g, mat, dy in ((Lp, 'pavi' if COLOR else 'ones' if (_np or '').lower() == 'la rambla' else 'panot', 0), (Lv, 'cesped', 0), (La, 'arena', 0), *(((Lr.intersection(ACERA).difference(GAU).intersection(_CZ5), 'panot', 0), (Lr.intersection(ACERA).difference(GAU).difference(_CZ5), 'pavi', 0)) if COLOR else ((Lr.intersection(ACERA).difference(GAU), 'panot', 0),)), (Lr.intersection(GAU), 'vorera' if pobles.CAR == 'costa' else 'gaudi', 0), (Lr.difference(ACERA), 'pavi' if COLOR else 'panot' if MODERNO else 'llamborda', 0), (L.intersection(trozo('CP', _CP, gx, gz)), 'suelo', -.13)):
             for p in piezas(g, .02):
-                vv, tr = tria(p); ys = suelo(vv[:,0], vv[:,1])+dy; s = sec((gx+.5)*CEL, (gz+.5)*CEL); vs = [(a[0], float(q), a[1]) for a, q in zip(vv, ys)]
+                vv, tr = tria(p); ys = suelo(vv[:,0], vv[:,1])+dy; s = sec(gx*CEL+TC/2, gz*CEL+TC/2); vs = [(a[0], float(q), a[1]) for a, q in zip(vv, ys)]
                 if (CAR == 'costa' or COLOR) and mat == 'arena':
                     import color_suelo; g_ = G[(s, 'real', 'base', mat)]; b_ = len(g_[0])//3; g_[0].extend(w_ for v_ in vs for w_ in map(float, v_)); g_[1].extend(i+b_ for t in tr for i in t); g_[2].extend(w_ for k_ in color_suelo.tinte(_YO, vv[:,0], vv[:,1], (.42,.33,.21)) for w_ in (*map(float, k_), 1.0))
                 else: add((s, 'real', 'base', mat), vs, tr, (1,1,1))
                 COL[s]['suelo'].extend(round(q, 3) for t in tr for i in t for q in vs[i])
-libre, PASEO, CZ, VERDE, ACERA, GAU = (_g[k_] for k_ in ('libre', 'PASEO', 'CZ', 'VERDE', 'ACERA', 'GAU'))
+print('cuadros de suelo', dict(_ncas)); libre, PASEO, CZ, VERDE, ACERA, GAU = (_g[k_] for k_ in ('libre', 'PASEO', 'CZ', 'VERDE', 'ACERA', 'GAU'))
 for p in piezas(CZ):
     for r in anillos(p):
         for a, b in zip(r[:-1], r[1:]):

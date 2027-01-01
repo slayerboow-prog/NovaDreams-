@@ -15,9 +15,15 @@ Ningún mapa se da por terminado ni se propone publicar si no pasa **las dos pue
 | Azoteas y tejados que se pueden pisar | todos los probados |
 | Fachadas por las que se llega arriba desde la calle | 90 % |
 | Botines y ambiente (gente, sonido) | todo |
+| Móvil: órdenes de dibujo por imagen (95 % de las vistas) | 320 como mucho |
+| Móvil: triángulos por imagen (95 % de las vistas) | 700.000 como mucho |
+| Móvil: texturas y mallas en memoria, sin soltar bloques | 500 y 130 MB como mucho |
+| Móvil: la memoria crece en la segunda vuelta | no |
 | Objetos dentro de la calzada | 0 |
 | Bancos y semáforos | ni uno más que en los datos reales |
 | Capturas del juego para el revisor | 4 o más, recientes |
+
+Los topes de móvil salen de lo que gastan los barrios ya publicados una vez aligerados (`trocea.gd`); **no son una medida de fluidez**: los FPS solo los da un teléfono de verdad y se miden aparte.
 
 Los mínimos no se bajan para que un mapa pase. Si uno está mal puesto, se le dice al usuario y decide él.
 

@@ -1,11 +1,21 @@
 """Puerta 1 del control de calidad (docs/CALIDAD_MAPAS.md). Lo que no se puede comprobar, suspende.
 uso: GODOT=ruta [TRABAJO=carpeta con est_<zona>.txt y capturas/] python3 tools/barcelona/calidad.py zona [zona...]"""
-import sys, os, re, json, gzip, glob, subprocess, time, tempfile, concurrent.futures as cf
+import threading, sys, os, re, json, gzip, glob, subprocess, time, tempfile, concurrent.futures as cf
 G = os.environ['GODOT']; TR = os.environ.get('TRABAJO', ''); D = 'assets/barcelona/'; PAR = int(os.environ.get('A_LA_VEZ', '2'))
+
+VENTANA = ('rendimiento', 'memoria')      # miden lo que se dibuja: necesitan ventana
+
+def tope(pat, maximo, unidad=''):
+    def f(s):
+        v = [int(q) for q in re.findall(pat, s)]
+        return bool(v) and max(v) <= maximo, f'{max(v)}{unidad} (tope {maximo})' if v else 'sin cifra'
+    return f
 
 def corre(t, z, *a):
     with tempfile.TemporaryDirectory() as x:      # partida limpia en cada prueba
         try:
+            if t in VENTANA: return subprocess.run(['xvfb-run', '-a', G, '--rendering-driver', 'opengl3', '--audio-driver', 'Dummy', '--resolution', '320x180', '--fixed-fps', '60', f'res://tests/barcelona/{t}.tscn', '--', '--lugar='+z, *a],
+                                  capture_output=True, text=True, timeout=900, env=dict(os.environ, XDG_DATA_HOME=x)).stdout
             return subprocess.run([G, '--headless', '--fixed-fps', '60', '--audio-driver', 'Dummy', f'res://tests/barcelona/{t}.tscn', '--', '--lugar='+z, *a],
                                   capture_output=True, text=True, timeout=900, env=dict(os.environ, XDG_DATA_HOME=x)).stdout
         except subprocess.TimeoutExpired as e:
@@ -33,11 +43,23 @@ P = [('alcantarillas: agujeros y caídas', 'cloacas', (), cero(r'agujeros (\d+)'
      ('azoteas pisables', 'azoteas', ('--parte=pisar',), parte(r'pisables: (\d+) de (\d+)', 1)),
      ('fachadas hasta arriba (90 %)', 'azoteas', ('--parte=trepar', '--seg=90'), parte(r'desde la calle: (\d+) de (\d+)', .9)),
      ('botines', 'botines', (), parte(r'BOTIN (\d+)/(\d+)', 1)),
+     ('móvil: órdenes de dibujo', 'rendimiento', ('--movil', '--n=9'), tope(r'órdenes medio \d+, p95 (\d+)', 320)),
+     ('móvil: miles de triángulos', 'rendimiento', ('--movil', '--n=9'), tope(r'triángulos medio \d+ mil, p95 (\d+) mil', 700)),
+     ('móvil: MB de texturas', 'rendimiento', ('--movil', '--n=9'), tope(r'texturas (\d+) MB', 500)),
+     ('móvil: MB de mallas', 'rendimiento', ('--movil', '--n=9'), tope(r'mallas (\d+) MB', 130)),
+     ('móvil: la memoria no crece', 'memoria', (), lambda s: ('BIEN' in s, (re.findall(r'crece (-?\d+ MB)', s) or ['sin cifra'])[0])),
      ('ambiente', 'ambiente', (), parte(r'AMBIENTE (\d+)/(\d+)', 1))]
+
+HECHAS = {}; CERROJO = threading.Lock()
+def una(t, z, a):      # cada medición se hace una sola vez aunque la usen varios requisitos
+    with CERROJO: c = HECHAS.setdefault((t, z, a), threading.Lock())
+    with c:
+        if (t, z, a, 1) not in HECHAS: HECHAS[(t, z, a, 1)] = corre(t, z, *a)
+        return HECHAS[(t, z, a, 1)]
 
 def prueba(z, q):
     n, t, a, f = q
-    s = corre(t, z, *a)
+    s = una(t, z, a)
     ok, v = f(s)
     if 'SCRIPT ERROR' in s: ok, v = False, v+' (error de código)'
     if 'SE CORTA' in s: ok, v = False, v+' (se corta)'
