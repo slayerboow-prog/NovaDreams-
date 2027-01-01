@@ -34,6 +34,10 @@ var uno := false                # recorte de un solo paso (el pie de fuera ya ve
 ## cargado mirando ya al rumbo nuevo y sale disparado como de unos tacos.
 const ANG_DERRAPE := 1.80       # ~103°: por debajo es un recorte de pie, sin mano
 var derrape := false
+## LA INERCIA MANDA: al clavar apenas pierde velocidad; el medio giro lo da mientras el cuerpo sigue yéndose hacia donde iba, y el final
+## lo resbala ya de cara a la salida, de espaldas a la marcha.
+const INERCIA := 2.0            # 1 = frena por igual todo el rato · más = aguanta la velocidad y la pierde al final
+const GIRA_EN := 0.60           # parte de la frenada en la que completa el giro
 var hondo := 1.0                # 0 derrape de pie · 1 cadera a ras de suelo y mano apoyada (según el ángulo y la velocidad)
 ## DASH: el empujón lo lanza unos tres metros a ras de suelo y cae ya corriendo, sin escalón de velocidad
 const DASH := 3.0               # m desde que empuja hasta que pisa
@@ -102,7 +106,7 @@ func _tiempos() -> void:
 	if derrape:
 		k = 1.0
 		hondo = smoothstep(1.75, 2.45, absf(ang)) * smoothstep(4.4, 5.8, v0)
-		tb = v0 / lerpf(11.6, 10.0, hondo)      # resbala más rato: el giro se hace con calma, no de un latigazo
+		tb = v0 / lerpf(10.6, 8.5, hondo)      # resbala más rato: el giro se hace con calma, no de un latigazo
 		ts = tb * lerpf(0.80, 0.96, hondo)
 		dur = ts + lerpf(0.42, DASH_T, hondo)
 		ve = v0 * (j.poderes.empuje if j.poderes.lanza else 0.96)      # Talón del Trueno: sale más rápido de lo que venía; sale con casi todo lo que traía: el impulso es horizontal
@@ -118,11 +122,12 @@ func _tiempos() -> void:
 	ve = v0 * lerpf(0.80, 0.62, k)
 
 func vel(x: float) -> Vector3:
-	var vieja := 1.0 - clampf(x / tb, 0.0, 1.0)
+	var vieja := 1.0 - pow(clampf(x / tb, 0.0, 1.0), _ine())
 	var q := clampf((x - ts) / (dur - ts), 0.0, 1.0)
 	var nueva := ve * (minf(q / DASH_SUBE, 1.0) if derrape else q) + golpe * pow(sin(PI * q), 2.0)
 	return d0 * v0 * vieja + d1 * nueva + _dentro() * arco * pow(sin(PI * _u(x)), 2.0)
 
+func _ine() -> float: return INERCIA if derrape else 1.0
 func _dentro() -> Vector3: return Vector3.UP.cross(d0) * lado
 func _u(x: float) -> float: return clampf((x - tb * 0.30) / (dur - tb * 0.30), 0.0, 1.0)
 
@@ -136,7 +141,7 @@ func sitio(x: float) -> Vector3:
 	var l := dur - ts
 	var c := b * b / (2.0 * l)
 	if derrape: c = b * b / (2.0 * l * DASH_SUBE) if b < l * DASH_SUBE else b - l * DASH_SUBE * 0.5
-	return origen + d0 * v0 * (a - a * a / (2.0 * tb)) + d1 * (ve * (c + maxf(x - dur, 0.0)) + golpe * (b * 0.5 - l * sin(TAU * b / l) / (4.0 * PI))) \
+	return origen + d0 * v0 * (a - pow(a / tb, _ine()) * a / (_ine() + 1.0)) + d1 * (ve * (c + maxf(x - dur, 0.0)) + golpe * (b * 0.5 - l * sin(TAU * b / l) / (4.0 * PI))) \
 		+ _dentro() * arco * (dur - tb * 0.30) * (_u(x) * 0.5 - sin(TAU * _u(x)) / (4.0 * PI))
 
 ## Dónde y cuándo pisa cada pie
@@ -193,9 +198,9 @@ func _s(x: float, a: float, b: float) -> float:
 	return smoothstep(a, b, x / dur)
 
 ## La mirada va primero, luego la cadera y al final los hombros
-func cadera(x: float) -> float: return ang * (smoothstep(0.0, tb * 0.90, x) if derrape else _s(x, 0.08, 0.90))
-func hombros(x: float) -> float: return ang * (smoothstep(-0.02, tb * 0.84, x) if derrape else _s(x, 0.24, 1.04))
-func mirada(x: float) -> float: return ang * (smoothstep(-0.05, tb * 0.60, x) if derrape else _s(x, -0.10, 0.62))
+func cadera(x: float) -> float: return ang * (smoothstep(0.0, tb * GIRA_EN, x) if derrape else _s(x, 0.08, 0.90))
+func hombros(x: float) -> float: return ang * (smoothstep(-0.02, tb * (GIRA_EN - 0.04), x) if derrape else _s(x, 0.24, 1.04))
+func mirada(x: float) -> float: return ang * (smoothstep(-0.05, tb * (GIRA_EN - 0.18), x) if derrape else _s(x, -0.10, 0.62))
 
 func rumbo(x: float) -> Vector3:
 	return d0.rotated(Vector3.UP, cadera(x))

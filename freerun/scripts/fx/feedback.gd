@@ -11,6 +11,8 @@ var _players: Array[AudioStreamPlayer] = []
 var _next := 0
 var _dust: CPUParticles3D
 var _splash: CPUParticles3D
+var _roce := {}                 # polvo de fricción de cada suela mientras derrapa
+var _rig: BodyRig
 var _rng := RandomNumberGenerator.new()
 
 func setup(p: PlayerController, rig: BodyRig, combo: ComboSystem) -> void:
@@ -24,6 +26,14 @@ func setup(p: PlayerController, rig: BodyRig, combo: ComboSystem) -> void:
 		_players.append(a)
 	_dust = _make_particles(Color(0.82, 0.8, 0.76, 0.8), 18, 0.75, 2.2, 0.12)
 	_nube(_dust, 0.62, Color(0.66, 0.62, 0.56, 0.42))
+	_rig = rig
+	for s: String in ["l", "r"]:
+		var q := _make_particles(Color.WHITE, 16, 0.55, 1.1, 0.1)
+		_nube(q, 0.40, Color(0.70, 0.66, 0.60, 0.40))
+		q.one_shot = false
+		q.explosiveness = 0.0
+		q.local_coords = false
+		_roce[s] = q
 	_splash = _make_particles(Color(0.75, 0.9, 1.0, 0.9), 40, 0.9, 6.5, 0.1)
 	p.landed.connect(_on_landed)
 	p.move_performed.connect(_on_move)
@@ -91,6 +101,20 @@ func _process(_dt: float) -> void:
 	if player and player.state == PlayerController.State.AIR and player.tricks.flicks > _last_flicks:
 		play("whoosh", 0.55, _rng.randf_range(0.9, 1.15))
 	_last_flicks = player.tricks.flicks if player else 0
+	if player: _derrapa()
+
+## Las dos suelas arañan el suelo mientras el cuerpo sigue yéndose por inercia: el polvo sale hacia donde va la marcha.
+func _derrapa() -> void:
+	var pi := player.pivote
+	var va := pi.activo and pi.derrape and pi.t > 0.12 and pi.t < pi.ts and player.velocity.length() > 1.5 and player.is_on_floor()
+	for s: String in _roce:
+		var q: CPUParticles3D = _roce[s]
+		if va:
+			var pie: Vector3 = _rig.plants.get("f" + s, _rig.limb_end("f" + s))
+			q.global_position = Vector3(pie.x, player.global_position.y + 0.06, pie.z)
+			q.direction = (pi.d0 + Vector3.UP * 0.55).normalized()
+			q.initial_velocity_max = player.velocity.length() * 0.55
+		if q.emitting != va: q.emitting = va
 
 var _last_flicks := 0
 
@@ -141,6 +165,7 @@ func _nube(p: CPUParticles3D, lado: float, col: Color) -> void:
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.billboard_keep_scale = true      # sin esto las motas que aún no han nacido (tamaño cero) salen enteras y negras
 	m.vertex_color_use_as_albedo = true
 	m.albedo_color = col
 	m.albedo_texture = gt

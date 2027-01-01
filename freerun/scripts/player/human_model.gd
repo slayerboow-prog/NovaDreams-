@@ -1926,21 +1926,18 @@ func _brazos_corre() -> void:
 			# arrancando el codo nunca se estira: tira hacia atrás doblado, con el antebrazo colgando
 			f = f.normalized().slerp(f0.slerp((la * 0.10 - Vector3.UP - fr * 0.45).normalized(), x), maxf(sale_w, braceo_dobla))
 			if braceo_abre > 0.0:
-				var ot := "r" if sd == "l" else "l"
-				var lp := skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_" + sd)).origin - skeleton.get_bone_global_pose(skeleton.find_bone("upperarm_" + ot)).origin
-				lp = Vector3(lp.x, 0.0, lp.z).normalized()
-				var at := Vector3.UP.cross(lp) * (1.0 if sd == "r" else -1.0)
-				if at.dot(fr) > 0.0: at = -at
-				# comprimido, el brazo va pegado al tronco hacia la cadera, codo arriba: un velocista en los tacos. Nunca por delante de la cara
-				var th := Vector3(tronco.x, 0.0, tronco.z).normalized()
-				var lt := th.cross(Vector3.UP) * (1.0 if sd == "r" else -1.0)
-				var uc := (-th + Vector3.UP * 0.30 + lt * 0.18).normalized()
-				u = u.normalized().slerp((lp * 0.85 + at * 0.60 + Vector3.UP * lerpf(0.02, 0.10, braceo_dobla)).normalized().slerp(uc, smoothstep(0.0, 0.35, braceo_dobla)), braceo_abre)
-				# de alto a recogido baja en arco por fuera del costado: por el camino recto el codo iba a la cabeza y la mano cruzaba el tronco
-				var arco := sin(PI * smoothstep(0.0, 0.6, braceo_dobla))
-				u = (u.normalized() + (lt * 1.05 - th * 1.00 - Vector3.UP * 0.10) * arco * braceo_abre).normalized()
-				f = f.normalized().slerp((lp * 0.55 + at * 0.80 - Vector3.UP * 0.30).normalized().slerp((lt * 0.05 + th * 0.38 - Vector3.UP).normalized(), smoothstep(0.0, 0.6, braceo_dobla)), braceo_abre)
-				f = (f.normalized() + (lt * 1.70 - Vector3.UP * 0.55) * arco * braceo_abre).normalized()
+				# derrapando, todo medido en el propio pecho: un hombro no llega por encima de la espalda. Primero equilibra abierto al costado
+				# con el codo doblado; al cargar baja junto a la cadera, codo atrás y antebrazo colgando, como en unos tacos de salida
+				var s3 := skeleton.find_bone("spine_03")
+				var pe3 := skeleton.get_bone_global_pose(s3).basis.orthonormalized() * skeleton.get_bone_global_rest(s3).basis.orthonormalized().inverse()
+				var lp := (pe3 * Vector3.RIGHT) * (1.0 if sd == "l" else -1.0)
+				lp = (lp - tronco * lp.dot(tronco)).normalized()
+				var de3 := lp.cross(tronco) * (1.0 if sd == "l" else -1.0)
+				var k := smoothstep(0.0, 1.0, braceo_dobla)
+				var ua := (lp * 0.78 - tronco * 0.62 + de3 * 0.02).normalized().slerp((lp * 0.34 - tronco * 0.80 - de3 * 0.50).normalized(), k)
+				var fa := (de3 * 0.85 + lp * 0.42 + tronco * 0.10).normalized().slerp((de3 * 0.86 - tronco * 0.42 + lp * 0.05).normalized(), k)
+				u = u.normalized().slerp(ua, braceo_abre)
+				f = f.normalized().slerp(fa, braceo_abre)
 		else:
 			_gira_hueso("clavicle_" + sd, Quaternion(Vector3.UP, (-0.40 if sd == "l" else 0.40) * x * w))      # el hombro acompaña hacia delante
 			var br := _a_la_frente(sd, fr, la)

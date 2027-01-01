@@ -316,9 +316,9 @@ func _process_modification() -> void:
 		for k in 8:
 			var m1: Transform3D = T.thigh_l if IZQ[k] else T.thigh_r
 			var tope := 0.35 if TIRA[k] >= 3 else (0.35 if TIRA[k] == 1 or TIRA[k] == 2 else 0.55)
-			tope = lerpf(tope, 2.45, rafaga * rafaga)      # por delante, con el tronco tumbado, colgaba en pico
+			tope = lerpf(tope, 0.95, rafaga * rafaga)      # se levanta y enseña la cintura, pero no se planta tiesa por encima de la espalda
 			var c0 := (pel * _r1[k] - pel * _r0[k]).normalized()
-			_p[k] = anc[k] + _no_vuelve(_p[k] - anc[k], c0, minf(tope, lerpf(0.6, 1.5, rafaga * rafaga)), LARGO_A * 0.8)
+			_p[k] = anc[k] + _no_vuelve(_p[k] - anc[k], c0, minf(tope, lerpf(0.6, 0.80, rafaga * rafaga)), LARGO_A * 0.8)
 			var cae := (pel * _r2[k] - pel * _r1[k]).normalized().slerp((m1 * _r2[k] - m1 * _r1[k]).normalized(), 0.2 if TIRA[k] == 1 or TIRA[k] == 2 else 0.5)
 			_p[8 + k] = _p[k] + _no_vuelve(_p[8 + k] - _p[k], cae, tope, LARGO_B * 0.85)
 		var q := _p.duplicate()      # el bajo es una sola costura: se mueve en onda, no en picos sueltos
