@@ -80,7 +80,7 @@ def aparcados(D):
     rn = random.Random(4); V = leidos(D); D.est['coches aparcados vistos en la foto aérea'] += len(V); z = D.zona.buffer(-5)
     for k, (x, y, u, c) in enumerate(V):
         if k % 2 or not z.contains(Point(x, y)) or D.tope(np.array([[x, y]]))[0] > -50: continue
-        m = max(c); col = tuple(min(.95, (v/255.)**1.25) for v in c) if m-min(c) > 22 else (lambda g: (g, g, g*1.02))(min(.92, max(.05, (m/255.)**1.4))); pon(D, rn.choices(('turismo', 'ranchera', 'furgoneta'), (6, 3, 1))[0], x, y, u if rn.random() < .5 else (-u[0], -u[1]), None, 1.0, col); D.est['coches aparcados puestos'] += 1
+        m = max(c); col = tuple(min(.95, (v/255.)**1.25) for v in c) if m-min(c) > 22 else (lambda g: (g, g, g*1.02))(min(.92, max(.05, (m/255.)**1.4))); pon(D, rn.choices(('turismo', 'a4b', 'ranchera', 'furgoneta'), (5, 2, 2, 1))[0], x, y, u if rn.random() < .5 else (-u[0], -u[1]), None, 1.0, col); D.est['coches aparcados puestos'] += 1
 def dunas(D, M):
     """Matorral de las dunas: una mata donde la foto aérea se ve más oscura que la arena de alrededor."""
     f = os.environ.get('ORTO', ''); ps = [D.xz(p).buffer(-1.5) for e in D.E if e.get('tags', {}).get('natural') in ('dune', 'scrub', 'heath') for p in D.polys(e)]

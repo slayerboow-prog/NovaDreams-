@@ -1473,9 +1473,10 @@ if VIALS:
     _MAT = unary_union([xz(p).buffer(0) for e in E if e.get('tags', {}).get('natural') in ('scrub', 'dune', 'heath') for p in polys(e)]+[Point(9e6, 9e6).buffer(1)]); shapely.prepare(_MAT)
     _PQ = unary_union([xz(p).buffer(0) for e in E if e.get('tags', {}).get('leisure') in ('park', 'garden') or e.get('tags', {}).get('natural') == 'wood' for p in polys(e)]+[Point(9e6, 9e6).buffer(1)]); shapely.prepare(_PQ); _enparque = lambda q: _PQ.contains(Point(q)); _LAG = getattr(sys.modules[__name__], 'LAGO', Polygon())
     if CAR == 'costa': _LAG = unary_union([_LAG, PUMP.buffer(1.0), SALR, ROSA]+[xz(p).buffer(0) for e in E if e.get('tags', {}).get('leisure') in ('pitch', 'swimming_pool', 'track') for p in polys(e)]); shapely.prepare(_LAG)      # ni en pistas, ni en piscinas, ni en la sal
+    _FUE = unary_union([xz(p).buffer(.3) for e in E if e.get('tags', {}).get('amenity') == 'fountain' for p in polys(e)]+[Point(9e6, 9e6).buffer(1)]); shapely.prepare(_FUE)      # la foto aérea confunde el agua de las fuentes con copas
     for x_, z_, t in ARB:      # árboles reales, uno a uno
         q_ = np.array([x_, z_])
-        if CZ.contains(Point(q_)) or (MARX.hay and MARX.agua.contains(Point(q_))): continue
+        if _FUE.contains(Point(q_)) or CZ.contains(Point(q_)) or (MARX.hay and MARX.agua.contains(Point(q_))): continue
         if palau.piedras(sys.modules[__name__]) is not None and palau.piedras(sys.modules[__name__]).contains(Point(q_)): continue      # los cipreses de les Cascades los pone palau.py
         sp = (t.get('species') or t.get('genus') or '').lower(); _pin = 'pinus' in sp or 'cupress' in sp or 'pine' in sp or (CAR == 'costa' and not sp and _enparque(q_) and (int(x_*7)+int(z_*11)) % 5 < 2)
         if CAR == 'costa' and (_LAG.contains(Point(q_)) or naciones.cerca(sys.modules[__name__], x_, z_)): continue

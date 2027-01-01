@@ -145,7 +145,7 @@ def loft(m, sec, mat, col, n=16, tapas=True):
         for k in range(n): a, b = i*n+k, i*n+(k+1)%n; t += [(a, b, a+n), (b, b+n, a+n)]
     if tapas:
         for i, inv in ((0, 1), (len(sec)-1, 0)):
-            o = len(v); z, w, y0, y1, e = sec[i]; v.append((0, (y0+y1)/2, z)); t += [((i*n+k, o, i*n+(k+1)%n) if not inv else (i*n+(k+1)%n, o, i*n+k)) for k in range(n)]
+            o = len(v); z, w, y0, y1, e = sec[i]; v.append((0, (y0+y1)/2, z)); t += [((i*n+k, o, i*n+(k+1)%n) if inv else (i*n+(k+1)%n, o, i*n+k)) for k in range(n)]
     p = np.array(v); q = t[0]; ce = p[:n].mean(0); nn = np.cross(p[q[1]]-p[q[0]], p[q[2]]-p[q[0]])
     if nn@(p[q[0]]-ce) < 0: t = [(a, c, b) for a, b, c in t]
     m.add(mat, v, t, col)
