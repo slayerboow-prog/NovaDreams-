@@ -19,7 +19,7 @@ for f in sorted(glob.glob(S+f'fach_{z}/*.jpg')):
 json.dump(R,open(S+f'osm/{z}_aceras.json','w')); n=[sum(r[2]==c for r in R) for c in range(3)]; print(z,len(R),'aceras: rosado',n[0],'gris',n[1],'verde',n[2],'| color',[np.median([r[3] for r in R if r[2]==c],0).round().tolist() if n[c] else None for c in range(3)])
 if len(sys.argv)>2:
     im=Image.new('RGB',(1750,1080)); d=ImageDraw.Draw(im); i=0
-    for c in range(3):
+    for c in (0,2):
         L=[f for f,k in H if k==c]; 
         for f in L[::max(1,len(L)//10)][:10]: a=Image.open(f); w,h=a.size; x,y=i%5*350,i//5*180; im.paste(a.crop((0,int(h*.5),w,h)).resize((350,175)),(x,y)); d.text((x+5,y+5),'RGV'[c],fill=(255,255,0),stroke_width=2,stroke_fill=(0,0,0)); i+=1
     im.save(S+sys.argv[2],quality=88)

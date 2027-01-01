@@ -727,14 +727,19 @@ func _copa(palmera: bool) -> ArrayMesh:
 			st.set_color(Color(0.13, 0.20, 0.08) * (0.8 + 0.08 * (k % 4)))
 			for v: Vector3 in [o, m + w, m - w, m - w, m + w, o + d * 2.7 + Vector3.UP * (u - 1.35)]:
 				st.add_vertex(v)
-	else:
-		for k in 6:
-			for s: float in [-1.0, 1.0]:
-				var a := Vector3(2.0, 0, 0).rotated(Vector3.UP, k * TAU / 6.0)
-				var b := Vector3(2.0, 0, 0).rotated(Vector3.UP, (k + 1) * TAU / 6.0)
-				st.set_color(Color(0.09, 0.15, 0.05) if s < 0 else Color(0.15, 0.23, 0.08))
-				for v: Vector3 in [a, b, Vector3.UP * 1.75 * s]:
-					st.add_vertex(v + Vector3.UP * (h + 1.2))
+	else:      # copa redondeada e irregular: tres anillos de cinco puntos, treinta caras, más clara arriba
+		var an := [[-0.5, 0.0], [0.35, 1.55], [1.55, 2.05], [2.75, 1.35], [3.45, 0.0]]
+		var q := func(f: int, k: int) -> Vector3:
+			var r: float = an[f][1] * (0.84 + 0.32 * fposmod(sin((k % 5) * 12.9 + f * 4.7) * 43.7, 1.0))
+			return Vector3(r, 0, 0).rotated(Vector3.UP, (k + 0.5 * (f % 2)) * TAU / 5.0) + Vector3.UP * (h + float(an[f][0]))
+		for f in 4:
+			for k in 5:
+				var cu := [q.call(f, k), q.call(f, k + 1), q.call(f + 1, k), q.call(f + 1, k + 1)]
+				st.set_color(Color(0.075, 0.125, 0.045).lerp(Color(0.16, 0.24, 0.085), f / 3.0) * (0.88 + 0.06 * ((k * 3 + f) % 4)))
+				if f < 3:
+					for v: Vector3 in [cu[0], cu[1], cu[3], cu[0], cu[3], cu[2]] if f > 0 else [cu[0], cu[3], cu[2]]: st.add_vertex(v)
+				else:
+					for v: Vector3 in [cu[0], cu[1], cu[2]]: st.add_vertex(v)
 	st.generate_normals()
 	var mt := StandardMaterial3D.new()
 	mt.vertex_color_use_as_albedo = true
