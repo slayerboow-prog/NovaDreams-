@@ -10,7 +10,7 @@ uniform vec3 tinte = vec3(0.2);
 uniform float escala = 0.5;
 uniform int tipo = 0;
 uniform sampler2D m_color : source_color, filter_linear, repeat_disable;      // color real del pavimento, de la foto aérea (solo en la costa)
-uniform float con_color = 0.0; uniform float banda = 1.0;
+uniform float con_color = 0.0; uniform float banda = 1.0; uniform float nuevo = 0.0;
 uniform float lluvia = 1.0;          // 1 = recién llovido, 0.3 = calle regada
 uniform int pasos = 6;
 varying vec3 wp;
@@ -18,6 +18,7 @@ void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
 	float d = length(VERTEX); vec2 uv = wp.xz * escala;
 	vec3 t = texture(ta, uv).rgb / media; vec3 n = texture(na, uv).xyz;
+	if (tipo == 2 && nuevo > 0.0) { vec3 md = textureLod(ta, uv, 9.0).rgb / media; t = mix(t, max(t, md * 0.84), nuevo); n = mix(n, vec3(0.5, 0.5, 1.0), nuevo); }      // asfalto cuidado: casi sin grietas
 	if (banda < 0.5) { t = mix(vec3(1.0), t, 0.38); n = mix(vec3(0.5, 0.5, 1.0), n, 0.45); }
 	float n1 = texture(ruido, wp.xz * 0.043).r; float n2 = texture(ruido, wp.xz * 0.21).g;
 	vec3 c = t * tinte; float hueco = clamp(1.15 - dot(t, vec3(0.34)), 0.0, 1.0);
